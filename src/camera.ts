@@ -1,5 +1,6 @@
 import { MathUtils, PerspectiveCamera, Vector3 } from 'three'
-import { diff, clamp, obstacles, gap, type Vec } from './yard.ts'
+import { diff, clamp, gap, type Vec } from './game/geometry.ts'
+import { obstacles } from './game/yard.ts'
 
 export class Follow {
   camera = new PerspectiveCamera(54, 1, 0.055, 245)

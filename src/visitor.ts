@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { Models, type Model } from './models.ts'
-import { tune, type World } from './yard.ts'
+import { tune } from './game/rules.ts'
+import { type World } from './game/world.ts'
 
 export function visitor(scene: T.Scene, m: Models, renderer: T.WebGLRenderer) {
   const ink = new T.MeshBasicMaterial({

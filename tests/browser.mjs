@@ -1,13 +1,16 @@
+import { monitorAudio, audioReport } from './audio.mjs'
 import { chromium } from 'playwright'
+import { url } from '../src/endpoint.ts'
 import { unpack } from 'msgpackr'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { setTimeout as sleep } from 'node:timers/promises'
 import assert from 'node:assert/strict'
-import { dist, bearing, diff, tune, wood, berry, mill, tree } from '../src/yard.ts'
+import { dist, bearing, diff } from '../src/game/geometry.ts'
+import { tune } from '../src/game/rules.ts'
+import { wood, berry, mill, tree } from '../src/game/yard.ts'
 const folder = (process.env.EVIDENCE_DIR || 'evidence') + '/'
 await mkdir(folder, { recursive: true })
 const mode = process.argv[2] || 'full'
-const url = 'http://127.0.0.1:' + (process.env.PORT || 4188) + '/'
 const hardware = process.env.GALLIUM_DRIVER === 'd3d12'
 const browser = await chromium.launch({
   headless: !hardware,
@@ -40,6 +43,7 @@ async function open(link, i, w = 1280, h = 720) {
     viewport: { width: w, height: h },
     permissions: ['clipboard-write', 'clipboard-read'],
   })
+  if (mode === 'full' && i < 2) await ctx.addInitScript(monitorAudio)
   const page = await ctx.newPage()
   const a = {
     page,
@@ -178,17 +182,17 @@ async function here(a, label) {
 }
 async function take(a, n) {
   if (dist(a.p, mill) > 2.23) await go(a, -9 + (a.i ? 0.66 : -0.64), -4.55)
-  await until(() => a.s.output === n, 15500, 'car ' + n + ' not ready')
+  await until(() => a.s.machines.mill.output?.id === n, 15500, 'car ' + n + ' not ready')
   await sleep(120)
   await aimUse(a, mill, 'Take car')
-  await until(() => a.p.car === n, 2000, 'take ' + n)
+  await until(() => a.p.toy?.id === n, 2000, 'take ' + n)
   await look(a, 0)
 }
 async function simultaneous(name) {
   await Promise.all([shot(red, name + '-red'), shot(blue, name + '-blue')])
 }
 async function parked(n, carrier) {
-  await until(() => [red, blue].every((a) => a.s.parked.length === n && a.s.parked[n - 1] === n))
+  await until(() => [red, blue].every((a) => a.s.parked.length === n && a.s.parked[n - 1].id === n))
   await Promise.all(
     [red, blue].map((a) =>
       a.page.waitForFunction(
@@ -396,8 +400,13 @@ try {
     }
     console.log('three wood and three berries collected')
     await Promise.all([unload(red), unload(blue)])
-    const finish = red.s.finish
-    await both((a) => a.s.finish === finish && a.s.stock[0] === 1 && a.s.stock[1] === 2)
+    const finish = red.s.machines.mill.finish
+    await both(
+      (a) =>
+        a.s.machines.mill.finish === finish &&
+        a.s.machines.mill.stock.wood === 1 &&
+        a.s.machines.mill.stock.berry === 2,
+    )
     console.log('job', finish - red.s.now)
     if (!loss) {
       await go(red, -9.78, -2.62)
@@ -413,7 +422,7 @@ try {
     }
     await go(blue, 0.18, -1.48)
     if (!loss) {
-      await until(() => red.s.output === 1, 14500, 'first car did not finish')
+      await until(() => red.s.machines.mill.output?.id === 1, 14500, 'first car did not finish')
       await sleep(150)
       await shot(red, 'ready')
       await look(blue, bearing(blue.p, { x: -10.99, z: -10.61 }), -114)
@@ -432,7 +441,7 @@ try {
       await sleep(66)
       await simultaneous('swing')
     }
-    await both((a) => a.s.dropped.length === 1 && a.s.dropped[0].id === 1, 2000, 'no drop')
+    await both((a) => a.s.dropped.length === 1 && a.s.dropped[0].toy.id === 1, 2000, 'no drop')
     if (!loss) await simultaneous('impact')
     await sleep(460)
     const drop = blue.s.dropped[0]
@@ -440,7 +449,7 @@ try {
     await aimUse(blue, drop, 'Pick up')
     await both(
       (a) =>
-        Object.values(a.s.players).some((p) => p.i === 1 && p.car === 1) && !a.s.dropped.length,
+        Object.values(a.s.players).some((p) => p.i === 1 && p.toy?.id === 1) && !a.s.dropped.length,
     )
     console.log('slap and recovery on both screens')
     if (!loss) await simultaneous('recover')
@@ -458,7 +467,7 @@ try {
     await unload(red)
     await take(blue, 2)
     await deliver(blue, 2)
-    await both((a) => a.s.finish > 0)
+    await both((a) => a.s.machines.mill.finish > 0)
     await Promise.all([take(red, 3), gather(blue, 3, 'wood')])
     await Promise.all([
       go(red, -3.22, 12.77),
@@ -478,7 +487,7 @@ try {
     if (!loss) await shot(red, 'delivery')
     await Promise.all([gather(red), gather(blue)])
     await Promise.all([unload(red), unload(blue)])
-    assert.deepEqual(red.s.stock, [4, 2])
+    assert.deepEqual(red.s.machines.mill.stock, { wood: 4, berry: 2 })
     await take(red, 4)
     await deliver(red, 4)
     await take(blue, 5)
@@ -492,12 +501,12 @@ try {
       await sleep(1000)
       await shot(red, 'sweep')
       await both((a) => a.s.phase === 'lost' && a.s.parked.length === 5, 19500, 'expiration')
-      assert.equal(red.p.car, 6)
+      assert.equal(red.p.toy.id, 6)
       await red.page.waitForSelector('#outcome:visible')
       assert.equal(await red.page.textContent('h1'), '1 car short')
       report.loss = {
         seconds: (red.s.ended - red.s.deadline + tune.duration) / 1000,
-        held: red.p.car,
+        held: red.p.toy.id,
         heading: await red.page.textContent('h1'),
       }
       await shot(red, 'loss')
@@ -506,7 +515,11 @@ try {
       // keyboard and mouse events, including this final contested delivery.
       await Promise.all([go(red, -9.65, -4.54), go(blue, 0.18, -1.48)])
       await look(blue, -0.68, -92)
-      await both((a) => a.s.output === 6 && a.s.deadline - a.s.now < 8500, 100000, 'final beacon')
+      await both(
+        (a) => a.s.machines.mill.output?.id === 6 && a.s.deadline - a.s.now < 8500,
+        100000,
+        'final beacon',
+      )
       await until(() => red.s.deadline - red.s.now < 8000, 2000)
       await shot(blue, 'eight-seconds')
       await take(red, 6)
@@ -515,7 +528,7 @@ try {
       await go(red, -1.12, -1.73)
       await here(blue, 'Slap')
       await blue.page.keyboard.press('f')
-      await both((a) => a.s.dropped.length === 1 && a.s.dropped[0].id === 6, 1200, 'last slap')
+      await both((a) => a.s.dropped.length === 1 && a.s.dropped[0].toy.id === 6, 1200, 'last slap')
       await simultaneous('last-slap')
       await both((a) => a.s.now >= a.s.dropped[0].at + tune.flight)
       const loose = blue.s.dropped[0]
@@ -523,7 +536,8 @@ try {
       await aimUse(blue, loose, 'Pick up')
       await both(
         (a) =>
-          Object.values(a.s.players).some((p) => p.i === 1 && p.car === 6) && !a.s.dropped.length,
+          Object.values(a.s.players).some((p) => p.i === 1 && p.toy?.id === 6) &&
+          !a.s.dropped.length,
       )
       await look(blue, 0, 92)
       await go(blue, 4.96, 0.43)
@@ -544,10 +558,11 @@ try {
     await a.page.keyboard.press('e')
     await both((a) => a.s.round === round + 1 && a.s.phase === 'working')
     for (const d of [red, blue]) {
-      assert.equal(d.p.car, 0)
+      assert.equal(d.p.toy, null)
       assert.deepEqual(d.p.bag, [])
-      assert.equal(d.s.parked.length + d.s.output + d.s.finish + d.s.dropped.length + d.s.total, 0)
-      assert.deepEqual(d.s.stock, [0, 0])
+      assert.equal(d.s.parked.length + d.s.machines.mill.finish + d.s.dropped.length + d.s.total, 0)
+      assert.equal(d.s.machines.mill.output, null)
+      assert.deepEqual(d.s.machines.mill.stock, { wood: 0, berry: 0 })
       assert(d.s.deadline - d.s.now > 179000)
     }
     await sleep(300)
@@ -563,6 +578,11 @@ try {
   }
   assert.deepEqual(errors, [])
   if (mode === 'full') {
+    report.audio = {
+      red: await audioReport(red.page, folder + 'mix-red'),
+      blue: await audioReport(blue.page, folder + 'mix-blue'),
+    }
+    console.log('Audio checks', report.audio)
     await writeFile(folder + 'playtest.json', JSON.stringify(report, null, 2) + '\n')
   }
   console.log('passed', mode)

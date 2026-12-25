@@ -1,5 +1,7 @@
 import * as T from 'three'
-import { clamp, tune, type World } from './yard.ts'
+import { clamp } from './game/geometry.ts'
+import { tune } from './game/rules.ts'
+import { type World } from './game/world.ts'
 import { mix, glow } from './models.ts'
 const skyShader = `
  uniform float night;

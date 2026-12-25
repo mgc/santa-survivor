@@ -1,6 +1,9 @@
 import * as T from 'three'
 import { Models, random, glow, radial } from './models.ts'
-import { limits, stones, lanterns, tree, wood, berry, dist, type Elf } from './yard.ts'
+import { dist } from './game/geometry.ts'
+import { limits, stones, lanterns, tree, wood, berry } from './game/yard.ts'
+import { type Elf } from './game/player.ts'
+import { tune } from './game/rules.ts'
 import { elevation, trail } from './snow.ts'
 const white = 0xffffff
 export function landscape(s: T.Scene, m: Models) {
@@ -233,7 +236,7 @@ export function landscape(s: T.Scene, m: Models) {
 export function pickups(s: T.Scene, m: Models) {
   const logs: T.Mesh[] = [],
     clusters: T.Mesh[] = []
-  for (let i = 0; i < 6; i++) {
+  for (let i = 0; i < tune.patchSize; i++) {
     const row = i < 3 ? 0 : i < 5 ? 1 : 2,
       col = i < 3 ? i - 1 : i < 5 ? i - 3.5 : 0
     const l = m.make('Log', s, wood.x + col * 0.497, 0.249 + row * 0.429, wood.z + 0.024 * i, 1.27)
@@ -249,10 +252,10 @@ export function pickups(s: T.Scene, m: Models) {
   }
   return (w: number, b: number) => {
     logs.forEach((l, i) => {
-      l.visible = i < 6 - w
+      l.visible = i < tune.patchSize - w
     })
     clusters.forEach((l, i) => {
-      l.visible = i < 6 - b
+      l.visible = i < tune.patchSize - b
     })
   }
 }

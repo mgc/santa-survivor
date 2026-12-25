@@ -1,6 +1,8 @@
 import * as T from 'three'
 import { Models, contact, type Model, mix } from './models.ts'
-import { clamp, diff, tune, type Elf } from './yard.ts'
+import { clamp, diff } from './game/geometry.ts'
+import { tune } from './game/rules.ts'
+import { type Elf } from './game/player.ts'
 const V = T.Vector3
 const down = new V(0, -1, 0)
 const ease = (dt: number, speed: number) => 1 - Math.exp(-dt * speed)
@@ -77,7 +79,7 @@ export function elf(scene: T.Scene, m: Models, index: number) {
   }))
   const load = new T.Group()
   root.add(load)
-  const items = Array.from({ length: 3 }, (_, i) => {
+  const items = Array.from({ length: tune.capacity }, (_, i) => {
     const x = i === 0 ? -0.118 : i === 1 ? 0.118 : 0,
       y = i < 2 ? 0 : 0.177
     const log = m.make('Log', load, x, y, 0, 0.65)
@@ -136,16 +138,16 @@ export function elf(scene: T.Scene, m: Models, index: number) {
         new V(x, y, z).applyQuaternion(torso.quaternion).add(torso.position)
       cap(lag, run, time)
       cape(lag, run, time)
-      const carrying = !!p.car || p.bag.length > 0
+      const carrying = !!p.toy || p.bag.length > 0
       const armSide = index === 1 ? -1 : 1
       load.position.set(
-        p.car ? 0.316 : 0.352 * armSide,
+        p.toy ? 0.316 : 0.352 * armSide,
         0.974 + bob + 0.046 * reach,
         -0.399 - 0.076 * run - 0.081 * reach,
       )
       load.rotation.set(
         0.041 * run * Math.cos(phase),
-        p.car ? 0.084 : -0.788 * armSide,
+        p.toy ? 0.084 : -0.788 * armSide,
         -0.048 + turn * 0.084,
       )
       items.forEach(({ fruit, log }, i) => {
@@ -179,9 +181,9 @@ export function elf(scene: T.Scene, m: Models, index: number) {
         )
         if (carrying) {
           const target = new V(
-            d * (p.car ? 0.219 : 0.177),
-            p.car ? 0.024 : -0.034,
-            p.car ? 0.046 : 0.077,
+            d * (p.toy ? 0.219 : 0.177),
+            p.toy ? 0.024 : -0.034,
+            p.toy ? 0.046 : 0.077,
           )
           hand.copy(target.applyQuaternion(load.quaternion).add(load.position))
         } else if (reach > 0) {

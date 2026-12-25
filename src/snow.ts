@@ -1,5 +1,6 @@
 import * as T from 'three'
-import { clamp, lanterns, tree, mill, wood, berry, stones } from './yard.ts'
+import { clamp } from './game/geometry.ts'
+import { lanterns, tree, mill, wood, berry, stones } from './game/yard.ts'
 export function trail(z: number) {
   const d = -z - 10
   return 1.09 + 0.126 * d + Math.sin(0.212 * d) * Math.min(6, d * 0.235)

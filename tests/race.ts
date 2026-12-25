@@ -1,9 +1,13 @@
 import { Client, type Room } from '@colyseus/sdk'
 import { setTimeout as sleep } from 'node:timers/promises'
 import assert from 'node:assert/strict'
-import { bearing, dist, berry, wood, mill, tune, type World, type Vec } from '../src/yard.ts'
+import { bearing, dist, type Vec } from '../src/game/geometry.ts'
+import { type World } from '../src/game/world.ts'
+import { berry, wood, mill, stations } from '../src/game/yard.ts'
+import { tune } from '../src/game/rules.ts'
+import { url } from '../src/endpoint.ts'
 
-const client = new Client('http://127.0.0.1:' + (process.env.PORT || 4188))
+const client = new Client(url)
 class Driver {
   room: Room
   s!: World
@@ -75,30 +79,35 @@ try {
     Promise.all(pair.map((d) => d.until(() => fn(d), timeout)))
   await both((d) => d.s.phase === 'working')
   await Promise.all(pair.map((d) => d.supply()))
-  await both((d) => !!d.s.finish && d.s.stock[0] === 1 && d.s.stock[1] === 2)
-  const due = a.s.finish
-  await both((d) => d.s.output === 1, tune.job + 2000)
+  await both(
+    (d) =>
+      !!d.s.machines.mill.finish &&
+      d.s.machines.mill.stock.wood === 1 &&
+      d.s.machines.mill.stock.berry === 2,
+  )
+  const due = a.s.machines.mill.finish
+  await both((d) => d.s.machines.mill.output?.id === 1, stations.mill.recipe.duration + 2000)
   assert(a.s.now >= due && a.s.now - due < 300)
   for (const d of pair) d.act()
-  await both((d) => !d.s.output)
+  await both((d) => !d.s.machines.mill.output)
   const owners = pair.map((d) =>
     Object.entries(d.s.players)
-      .filter(([, p]) => p.car === 1)
+      .filter(([, p]) => p.toy?.id === 1)
       .map(([id]) => id),
   )
   assert.equal(owners[0].length, 1)
   assert.deepEqual(owners[0], owners[1])
   console.log('One owner after concurrent and repeated chute grabs')
-  const [carrier, slapper] = a.p.car ? [a, b] : [b, a]
+  const [carrier, slapper] = a.p.toy ? [a, b] : [b, a]
   slapper.act('f', bearing(slapper.p, carrier.p))
   await both((d) => d.s.dropped.length === 1)
   const snow = a.s.dropped[0]
-  assert.equal(snow.id, 1)
+  assert.equal(snow.toy.id, 1)
   await both((d) => d.s.now > snow.at + tune.flight)
   for (const d of pair) d.act('e', bearing(d.p, snow))
   await both((d) => !d.s.dropped.length)
   for (const d of pair)
-    assert.equal(Object.values(d.s.players).filter((p) => p.car === 1).length, 1)
+    assert.equal(Object.values(d.s.players).filter((p) => p.toy?.id === 1).length, 1)
   console.log('Only one recovery of the same car from snow')
 } finally {
   await Promise.all(pair.map((d) => d.room.leave()))

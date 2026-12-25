@@ -1,5 +1,5 @@
 import type { WebGLRenderer } from 'three'
-import { tune } from './yard.ts'
+import { tune } from './game/rules.ts'
 
 // Only the opt-in /check/ build calls this. Measurements stay in the tab.
 // Both passes use the actual game renderer.

@@ -2,11 +2,13 @@ import { Room, Server, type Client } from 'colyseus'
 import { WebSocketTransport } from '@colyseus/ws-transport'
 import { createServer } from 'node:http'
 import express from 'express'
-import { Shift } from './src/shift.ts'
-import { tune } from './src/yard.ts'
+import { Shift } from './src/game/shift.ts'
+import { tune } from './src/game/rules.ts'
+import { spawn } from './src/game/yard.ts'
+import { port, url } from './src/endpoint.ts'
 
 class Workshop extends Room {
-  maxClients = 2
+  maxClients = spawn.length
   shift = new Shift()
   async onCreate() {
     await this.setPrivate(true)
@@ -36,6 +38,5 @@ const game = new Server({
   greet: false,
 })
 game.define('workshop', Workshop)
-const port = Number(process.env.PORT || 4188)
 await game.listen(port, '127.0.0.1')
-console.log('One Shift · http://127.0.0.1:' + port + '/')
+console.log('One Shift · ' + url)

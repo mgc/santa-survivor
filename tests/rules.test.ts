@@ -1,23 +1,16 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { Shift, landing } from '../src/shift.ts'
-import {
-  tune,
-  newWorld,
-  newElf,
-  target,
-  free,
-  clear,
-  dist,
-  walk,
-  mill,
-  tree,
-  wood,
-  berry,
-  type Action,
-  type Vec,
-  type World,
-} from '../src/yard.ts'
+import { Shift } from '../src/game/shift.ts'
+import { landing } from '../src/game/slap.ts'
+import { tune } from '../src/game/rules.ts'
+import { newWorld, type World } from '../src/game/world.ts'
+import { newElf, type Action } from '../src/game/player.ts'
+import { target } from '../src/game/interaction.ts'
+import { free, clear, walk } from '../src/game/movement.ts'
+import { dist, type Vec } from '../src/game/geometry.ts'
+import { mill, tree, wood, berry } from '../src/game/yard.ts'
+
+const car = (id: number) => ({ kind: 'car' as const, id })
 
 function pair() {
   const game = new Shift()
@@ -55,37 +48,37 @@ test('two players pool loads, preserve surplus and block until the chute clears'
   a.bag = ['wood', 'wood', 'wood']
   b.bag = ['berry', 'berry', 'wood']
   act()
-  assert.deepEqual(s.stock, [3, 0])
+  assert.deepEqual(s.machines.mill.stock, { wood: 3, berry: 0 })
   act('b')
-  assert.equal(s.finish, s.now + 12000)
-  assert.deepEqual(s.stock, [2, 1])
+  assert.equal(s.machines.mill.finish, s.now + 12000)
+  assert.deepEqual(s.machines.mill.stock, { wood: 2, berry: 1 })
   a.bag = ['berry', 'wood']
   act()
-  assert.deepEqual(s.stock, [3, 2])
+  assert.deepEqual(s.machines.mill.stock, { wood: 3, berry: 2 })
   tick(11849)
-  assert.equal(s.output, 0)
+  assert.deepEqual(s.machines.mill.output, null)
   tick(1)
-  assert.equal(s.output, 1)
-  assert.equal(s.finish, 0)
+  assert.deepEqual(s.machines.mill.output, car(1))
+  assert.equal(s.machines.mill.finish, 0)
   tick(15000)
   assert.equal(s.total, 1)
   act('a', 'e', 0, 0)
   act('b', 'e', 0, 0)
-  assert.equal(a.car, 1)
-  assert.equal(b.car, 0)
-  assert.equal(s.output, 0)
-  assert.equal(s.finish, s.now + 12000)
-  assert.deepEqual(s.stock, [1, 1])
+  assert.deepEqual(a.toy, car(1))
+  assert.deepEqual(b.toy, null)
+  assert.deepEqual(s.machines.mill.output, null)
+  assert.equal(s.machines.mill.finish, s.now + 12000)
+  assert.deepEqual(s.machines.mill.stock, { wood: 1, berry: 1 })
   assert.match(act()!, /car/)
   tick(12000)
-  assert.equal(s.output, 2)
+  assert.deepEqual(s.machines.mill.output, car(2))
   b.bag = ['wood']
   act('b')
-  assert.deepEqual(s.stock, [2, 1])
-  assert.equal(b.car, 0)
+  assert.deepEqual(s.machines.mill.stock, { wood: 2, berry: 1 })
+  assert.deepEqual(b.toy, null)
   act('b')
-  assert.equal(b.car, 2)
-  assert.deepEqual(s.stock, [0, 0])
+  assert.deepEqual(b.toy, car(2))
+  assert.deepEqual(s.machines.mill.stock, { wood: 0, berry: 0 })
 })
 test('limited pickups, replenishment, mixture, blocked messages, repeated packets', () => {
   const { s, a, game, act, tick } = pair()
@@ -110,27 +103,27 @@ test('slap checks reach at impact, windup, cooldown, ingredients and same-car re
   a.z = 1
   b.x = 0
   b.z = 0
-  b.car = 4
+  b.toy = car(4)
   game.slapEnabled = false
   act('a', 'f')
   tick(300)
-  assert.equal(b.car, 4)
+  assert.deepEqual(b.toy, car(4))
   game.slapEnabled = true
   act('a', 'f')
   tick(166)
-  assert.equal(b.car, 4)
+  assert.deepEqual(b.toy, car(4))
   tick(1)
-  assert.equal(b.car, 0)
+  assert.deepEqual(b.toy, null)
   const toy = s.dropped[0]
-  assert.equal(toy.id, 4)
+  assert.deepEqual(toy.toy, car(4))
   assert(free(toy, 0.46))
   assert(clear(b, toy))
   assert(dist(b, toy) < 1.5)
   act('a', 'e', 0, 25)
-  assert.equal(a.car, 0)
+  assert.deepEqual(a.toy, null)
   tick(440)
   act()
-  assert.equal(a.car, 4)
+  assert.deepEqual(a.toy, car(4))
   assert.equal(s.dropped.length, 0)
   const last = a.swingAt
   act('a', 'f')
@@ -144,13 +137,13 @@ test('slap checks reach at impact, windup, cooldown, ingredients and same-car re
   act('b', 'f', Math.PI)
   a.z = 3.2
   tick(180)
-  assert.equal(a.car, 4)
+  assert.deepEqual(a.toy, car(4))
 })
 test('choose a loose car over berries and reject occlusion', () => {
   const { s, a } = pair()
   Object.assign(a, { x: berry.x, z: berry.z + 1.7 })
-  s.dropped.push({ id: 3, x: berry.x + 0.65, z: berry.z + 1.3, at: 0, from: berry })
-  assert.equal(target(a, s)?.kind, 'car')
+  s.dropped.push({ toy: car(3), x: berry.x + 0.65, z: berry.z + 1.3, at: 0, from: berry })
+  assert.equal(target(a, s)?.kind, 'drop')
   assert(!clear(a, { x: berry.x, z: berry.z - 1 }))
   assert(!clear({ x: 4.92, z: 10.67 }, { x: 4.92, z: 12.07 }))
   a.x = -5.7
@@ -175,10 +168,12 @@ test('drop spots stay clear of posts, the chute, a trunk and the edge', () => {
   }
 })
 function five(s: World) {
-  Object.assign(s, { total: 7, parked: [1, 2, 3, 4, 5], output: 7 })
-  Object.assign(s.players.a, { x: tree.x, z: tree.z + 2.5, car: 6 })
+  s.total = 7
+  s.parked = [1, 2, 3, 4, 5].map(car)
+  s.machines.mill.output = car(7)
+  Object.assign(s.players.a, { x: tree.x, z: tree.z + 2.5, toy: car(6) })
   s.players.b.bag = ['berry']
-  s.stock = [2, 1]
+  s.machines.mill.stock = { wood: 2, berry: 1 }
   s.patches.berry = [s.deadline + 1]
 }
 for (const win of [true, false])
@@ -192,7 +187,7 @@ for (const win of [true, false])
       tick(tune.duration - 100)
       act('a', 'e', 0, win ? 99 : 100)
       assert.equal(s.phase, win ? 'won' : 'lost')
-      assert.equal(a.car, win ? 0 : 6)
+      assert.deepEqual(a.toy, win ? null : car(6))
       assert.equal(s.parked.length, win ? 6 : 5)
       act()
       assert.equal(s.parked.length, win ? 6 : 5)
@@ -253,30 +248,31 @@ test('timed clear running routes from mill to patches and delivery fir', () => {
 
 test('delivered toys stay parked when either player tries to pick them up', () => {
   const { s, a, b, act } = pair()
-  s.parked = [2]
+  s.parked = [car(2)]
   for (const p of [a, b]) Object.assign(p, { x: tree.x, z: tree.z + 2.4 })
   assert.equal(act('a'), 'Bring a red car')
   assert.equal(act('b'), 'Bring a red car')
-  assert.equal(a.car + b.car, 0)
-  assert.deepEqual(s.parked, [2])
+  assert.equal(a.toy, null)
+  assert.equal(b.toy, null)
+  assert.deepEqual(s.parked, [car(2)])
 })
 test('a fence post blocks a slap and a grab even inside the distance limit', () => {
   const { s, a, b, act, tick } = pair()
   Object.assign(a, { x: 4.92, z: 12.03 })
-  Object.assign(b, { x: 4.92, z: 10.68, car: 1 })
+  Object.assign(b, { x: 4.92, z: 10.68, toy: car(1) })
   act('a', 'f')
   tick(220)
   assert.equal(a.swingAt, 0)
-  assert.equal(b.car, 1)
-  s.dropped = [{ id: 2, x: b.x, z: b.z, from: b, at: s.now - tune.flight }]
+  assert.deepEqual(b.toy, car(1))
+  s.dropped = [{ toy: car(2), x: b.x, z: b.z, from: b, at: s.now - tune.flight }]
   act('a')
-  assert.equal(a.car, 0)
+  assert.deepEqual(a.toy, null)
   assert.equal(s.dropped.length, 1)
 })
 test('a struck carrier can get their own car back and a full bag cannot steal it', () => {
   const { s, a, b, act, tick } = pair()
   Object.assign(a, { x: 0, z: 1, bag: ['wood', 'berry', 'wood'] })
-  Object.assign(b, { x: 0, z: 0, car: 3 })
+  Object.assign(b, { x: 0, z: 0, toy: car(3) })
   act('a', 'f')
   tick(185)
   tick(450)
@@ -284,7 +280,7 @@ test('a struck carrier can get their own car back and a full bag cannot steal it
   assert.match(act('a', 'e', Math.atan2(drop.x - a.x, a.z - drop.z))!, /Empty/)
   assert.equal(a.bag.length, 3)
   act('b', 'e', Math.atan2(drop.x - b.x, b.z - drop.z))
-  assert.equal(b.car, 3)
+  assert.deepEqual(b.toy, car(3))
   assert.equal(s.dropped.length, 0)
 })
 test('the timer freezes a partially complete job and rejects late interactions', () => {
@@ -294,12 +290,12 @@ test('the timer freezes a partially complete job and rejects late interactions',
   tick(tune.duration - 500)
   a.bag = ['berry', 'wood', 'wood']
   act()
-  const due = s.finish
+  const due = s.machines.mill.finish
   tick(400)
   assert.equal(s.phase, 'lost')
   tick(15000)
   act('b')
-  assert.equal(s.finish, due)
+  assert.equal(s.machines.mill.finish, due)
   assert.equal(s.total, 0)
-  assert.equal(b.car, 0)
+  assert.deepEqual(b.toy, null)
 })

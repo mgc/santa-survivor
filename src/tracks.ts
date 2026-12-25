@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { type Elf } from './yard.ts'
+import { type Elf } from './game/player.ts'
 // One fixed two-channel heightfield covers the yard. MAX blending keeps a
 // thousand crossings of the same spot from digging through the snow.
 export function tracks(renderer: T.WebGLRenderer, scene: T.Scene, step: (p: Elf) => void) {

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { chromium } from 'playwright'
+import { url } from '../src/endpoint.ts'
 
-const url = 'http://127.0.0.1:' + (process.env.PORT || 4188) + '/'
 const browser = await chromium.launch({
   args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
 })

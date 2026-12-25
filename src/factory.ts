@@ -1,6 +1,8 @@
 import * as T from 'three'
 import { Models, glow } from './models.ts'
-import { tune, mill, type World, clamp } from './yard.ts'
+import { stations, mill } from './game/yard.ts'
+import { type Machine } from './game/machine.ts'
+import { clamp } from './game/geometry.ts'
 
 export function factory(s: T.Scene, m: Models) {
   const base = new T.Group()
@@ -68,21 +70,23 @@ export function factory(s: T.Scene, m: Models) {
   const o = new T.Object3D()
   base.add(smoke)
   smoke.frustumCulled = false
-  return (s: World, now: number, dt: number) => {
+  return (machine: Machine, total: number, now: number, dt: number) => {
     const t = (now * 0.001) % 10000,
-      active = !!s.finish
+      active = !!machine.finish
     pipe.uniforms.t.value = t
-    pipe.uniforms.f.value = active ? clamp(1 - (s.finish - now) / tune.job, 0, 1) : 0.04
+    pipe.uniforms.f.value = active
+      ? clamp(1 - (machine.finish - now) / stations.mill.recipe.duration, 0, 1)
+      : 0.04
     if (active) {
       big.rotation.z += dt * 1.14
       small.rotation.z -= dt * 1.74
-    } else if (!s.total) {
+    } else if (!total) {
       big.rotation.z = small.rotation.z = 0
     }
     mint.material.opacity = active ? 0.68 : 0.3
     engine.intensity = active ? 3.43 + 0.75 * Math.cos(t * 6) : 0.52
     fire.intensity = 8 + 0.3 * Math.sin(t * 10) + 0.24 * Math.cos(17 * t)
-    signal.visible = beacon.visible = !!s.output
+    signal.visible = beacon.visible = !!machine.output
     beacon.material.opacity = 1.12 + 0.85 * Math.sin(t * 7.8)
     for (let i = 0; i < smoke.count; i++) {
       const age = (t * 0.195 + i / 24) % 1

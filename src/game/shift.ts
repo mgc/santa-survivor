@@ -1,37 +1,17 @@
-import {
-  newElf,
-  newWorld,
-  target,
-  tune,
-  walk,
-  clamp,
-  bearing,
-  canSlap,
-  clear,
-  dist,
-  free,
-  forward,
-  type Action,
-  type Input,
-  type Elf,
-  type World,
-} from './yard.ts'
+import { clamp } from './geometry.ts'
+import { use } from './interaction.ts'
+import { ingredientIds } from './items.ts'
+import { finishJob } from './machine.ts'
+import { walk } from './movement.ts'
+import { newElf, type Action, type Input } from './player.ts'
+import { tune } from './rules.ts'
+import { impact, swing } from './slap.ts'
+import { newWorld, type World } from './world.ts'
+import { spawn, stationIds, stations } from './yard.ts'
+
 type Pad = Input & { at: number; lastPress: number }
 function pad(round: number): Pad {
   return { round, seq: 0, x: 0, z: 0, yaw: 0, at: 0, lastPress: 0 }
-}
-
-export function landing(p: Elf, q: Elf, s: World) {
-  // Try either side of the impact first, then spiral in from every direction.
-  for (const r of [1.14, 0.85, 0.58, 0.32, 0.15]) {
-    for (let i = 0; i < 32; i++) {
-      const dir = forward(p.aim + 1.67 + i * 2.39996)
-      const spot = { x: q.x + dir.x * r, z: q.z + dir.z * r }
-      if (free(spot, 0.49) && clear(q, spot) && s.dropped.every((c) => dist(c, spot) > 0.67))
-        return spot
-    }
-  }
-  return { x: q.x, z: q.z }
 }
 
 export class Shift {
@@ -39,7 +19,9 @@ export class Shift {
   s: World = newWorld()
   pads = new Map<string, Pad>()
   join(id: string) {
-    const i = Object.values(this.s.players).some((p) => !p.i) ? 1 : 0
+    const players = Object.values(this.s.players)
+    const i = spawn.findIndex((_, slot) => !players.some((p) => p.i === slot))
+    if (i < 0 || this.pads.has(id)) throw new Error('No free elf slot')
     this.s.players[id] = newElf(i)
     this.pads.set(id, pad(this.s.round))
   }
@@ -52,7 +34,7 @@ export class Shift {
     const p = this.s.players[id]
     if (!p || p.ready) return
     p.ready = true
-    if (this.pads.size === 2 && Object.values(this.s.players).every((x) => x.ready))
+    if (this.pads.size === spawn.length && Object.values(this.s.players).every((x) => x.ready))
       this.reset(now, true)
   }
   reset(now: number, start: boolean) {
@@ -89,15 +71,7 @@ export class Shift {
     u.x = clamp(m.x, -1, 1)
     u.z = clamp(m.z, -1, 1)
   }
-  startJob() {
-    const s = this.s,
-      [w, b] = tune.recipe
-    if (!s.finish && !s.output && s.stock[0] >= w && s.stock[1] >= b) {
-      s.stock[0] -= w
-      s.stock[1] -= b
-      s.finish = s.now + tune.job
-    }
-  }
+
   end(won: boolean) {
     const s = this.s
     s.phase = won ? 'won' : 'lost'
@@ -107,15 +81,7 @@ export class Shift {
       p.impactAt = 0
     }
   }
-  impact(p: Elf, q: Elf) {
-    const s = this.s
-    p.impactAt = 0
-    if (!q || dist(p, q) > tune.slapRange + 0.18 || !clear(p, q)) return
-    q.hitAt = s.now
-    if (!q.car) return
-    s.dropped.push({ ...landing(p, q, s), id: q.car, at: s.now, from: { x: q.x, z: q.z } })
-    q.car = 0
-  }
+
   advance(now: number) {
     const s = this.s
     s.now = now
@@ -127,15 +93,16 @@ export class Shift {
     const players = Object.values(s.players)
     for (const p of players)
       if (p.impactAt && now >= p.impactAt)
-        this.impact(
+        impact(
           p,
-          players.find((o) => o !== p)!,
+          players.find((o) => o !== p),
+          s,
         )
-    for (const k of ['wood', 'berry'] as const) while (s.patches[k][0] <= now) s.patches[k].shift()
-    if (s.finish && now >= s.finish) {
-      s.finish = 0
-      s.output = ++s.total
+    for (const item of ingredientIds) {
+      const replenishing = s.patches[item]
+      while (replenishing[0] <= now) replenishing.shift()
     }
+    for (const id of stationIds) finishJob(s.machines[id], stations[id].recipe, s)
   }
   press(id: string, m: Action, now: number) {
     if (!this.accept(id, m)) return
@@ -152,47 +119,18 @@ export class Shift {
     if (s.phase !== 'working' || p.impactAt) return
     p.yaw = m.yaw
     if (m.key === 'f') {
-      const other = Object.values(s.players).find((x) => x !== p)
-      if (!this.slapEnabled || !other || !canSlap(p, other, now)) return
-      p.swingAt = now
-      p.aim = bearing(p, other)
-      p.face = p.aim
-      p.impactAt = now + tune.windup
+      if (this.slapEnabled)
+        swing(
+          p,
+          Object.values(s.players).find((x) => x !== p),
+          now,
+        )
       return
     }
-    if (m.key !== 'e' || now - p.useAt < tune.pickDelay) return
-    const q = target(p, s)
-    if (!q) return
-    if (q.blocked) return q.blocked
-    p.useAt = now
-    p.aim = bearing(p, q.pos)
-    p.face = p.aim
-    switch (q.kind) {
-      case 'wood':
-      case 'berry':
-        p.bag.push(q.kind)
-        s.patches[q.kind].push(now + tune.replenish)
-        break
-      case 'mill':
-        if (p.bag.length) {
-          for (const item of p.bag) s.stock[item === 'wood' ? 0 : 1]++
-          p.bag = []
-        } else {
-          p.car = s.output
-          s.output = 0
-        }
-        this.startJob()
-        break
-      case 'tree':
-        s.parked.push(p.car)
-        p.car = 0
-        if (s.parked.length === tune.quota) this.end(true)
-        break
-      case 'car':
-        p.car = q.id!
-        s.dropped = s.dropped.filter((c) => c.id !== p.car)
-        break
-    }
+    if (m.key !== 'e') return
+    const reason = use(p, s)
+    if (s.parked.length === tune.quota) this.end(true)
+    return reason
   }
   step(now: number) {
     this.advance(now)

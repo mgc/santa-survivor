@@ -1,5 +1,8 @@
 import * as T from 'three'
-import { dist, type Elf, type World, mill, tree } from './yard.ts'
+import { dist } from './game/geometry.ts'
+import { type Elf } from './game/player.ts'
+import { type World } from './game/world.ts'
+import { mill, tree } from './game/yard.ts'
 const names = ['step', 'slap', 'clack', 'mill', 'chime'] as const
 type Clip = (typeof names)[number]
 
@@ -121,6 +124,7 @@ export function effects(s: T.Scene) {
       events.clear()
     },
     update(state: World, people: Elf[], now: number, dt: number) {
+      const { finish, output } = state.machines.mill
       me = people[0]
       for (const p of people) {
         const vol = 1 / (1 + dist(me, p) * 0.13)
@@ -133,14 +137,9 @@ export function effects(s: T.Scene) {
           burst(p.x + 0.37 * Math.sin(p.aim), 0.9, p.z - 0.37 * Math.cos(p.aim), 9, 0.871)
         }
       }
-      if (
-        changed(
-          'whirr',
-          !state.ended && state.finish && now >= state.finish - 790 ? state.finish : 0,
-        )
-      )
+      if (changed('whirr', !state.ended && finish && now >= finish - 790 ? finish : 0))
         sounds.play('mill', 0.56 / (1 + 0.052 * dist(me, mill)))
-      if (changed('output', state.output)) burst(mill.x, 0.92, mill.z + 0.29, 43, 1.75)
+      if (changed('output', output?.id ?? 0)) burst(mill.x, 0.92, mill.z + 0.29, 43, 1.75)
       if (changed('won', state.phase === 'won' ? 1 : 0)) {
         sounds.play('chime', 0.65)
         burst(tree.x, 8.8, tree.z, 140, 3.7)
