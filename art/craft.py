@@ -1,4 +1,4 @@
-"""Small sculpting tools for One Shift. Author in Y-up, looking towards -Z.
+"""Small sculpting tools for Santa Survivor. Author in Y-up, looking towards -Z.
 Every layer becomes one indexed, vertex-painted mesh, including movable pivots.
 """
 
@@ -90,7 +90,7 @@ class Clay:
             f = (a[i], a[j], b[j], b[i])
             self.face(f[::-1] if flip else f, smooth)
 
-    def tube(self, pts, r, c, n=8, ref=None, smooth=True, curve=1, cap=True):
+    def tube(self, pts, r, c, n=8, ref=None, smooth=True, curve=1, cap=True, profile=None):
         if curve > 1:
             pts = path(pts, curve)
         prev = None
@@ -110,7 +110,8 @@ class Clay:
             for j in range(n):
                 a = tau * j / n
                 col = c(f, a) if callable(c) else c
-                ring.append(self.pt(V(p[:3]) + ax * (w * cos(a)) + bx * (h * sin(a)), col))
+                scale = profile(f, a) if profile else 1
+                ring.append(self.pt(V(p[:3]) + ax * (w * cos(a) * scale) + bx * (h * sin(a) * scale), col))
             if prev:
                 self.join(prev, ring, smooth)
             elif cap:
@@ -226,7 +227,7 @@ def clean():
     np.random.seed(624)
 
 
-def bake(obj):
+def bake(obj, sources=None):
     # Cycles' vertex AO pass adds contact shading to fixed details without
     # baking the moving sun. All components of a turning part share its pivot.
     if os.getenv("FAST"):
@@ -259,7 +260,7 @@ def bake(obj):
     # characters and snow in real time.
     lamps = []
     scene.world.color = (0, 0, 0)
-    for x, z, y, power in [
+    for x, z, y, power in sources if sources is not None else [
         (-3.6, 0.06, 2.14, 65),
         (3.6, 0.06, 2.14, 65),
         (0, 0.44, 1.37, 82),

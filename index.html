@@ -3,49 +3,80 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Santa Survivor · One Shift</title>
+    <title>Santa Survivor · The Longest Night</title>
     <link rel="icon" href="/car.svg" />
   </head>
   <body>
     <canvas id="yard"></canvas>
+
     <main>
-      <div class="plaque corner" id="order">
-        <b id="count">0 / 6</b>
+      <div id="loading" class="plaque">Opening the workshop…</div>
+      <div id="lobby" hidden>
+        <header class="plaque wordmark">
+          <span></span>
+          <div>Santa Survivor<small>December 20 – 24</small></div>
+        </header>
+        <section class="plaque panel">
+          <div class="eyebrow">Private room · 2–6 players</div>
+          <h1 id="status"></h1>
+          <p id="join-hint"></p>
+          <div id="roster"></div>
+          <button id="ready" class="gold"></button>
+          <small id="decision"></small>
+        </section>
       </div>
-      <div class="plaque corner" id="clock">
-        <img src="/sun.svg" alt="Time left" /><b id="time">03:00</b>
+      <div id="play" hidden>
+        <div id="order"></div>
+        <div id="clock"></div>
+        <div id="danger"></div>
+        <div id="dot"></div>
+        <div id="labels"></div>
+        <div id="guide" hidden></div>
+        <div id="mill" class="plaque" hidden></div>
+        <div id="prompt" class="plaque" hidden></div>
+        <div id="belt"></div>
+        <div id="context"></div>
       </div>
-      <div id="room">
-        <span id="status">Opening workshop…</span>
+      <aside id="room" hidden>
+        <button id="controls" title="Controls (H)" hidden>Controls <kbd>H</kbd></button>
         <button id="invite" hidden>
           <svg viewBox="0 0 20 20">
             <path d="M8 6l3-3a4.2 4.2 0 0 1 6 6l-3 3m-2 2-3 3a4.2 4.2 0 0 1-6-6l3-3m1 5 6-6" /></svg
           >Invite
         </button>
-      </div>
-      <div id="dot"></div>
-      <div id="mill" class="plaque" hidden></div>
-      <div id="prompt" class="plaque" hidden><kbd>E</kbd><span></span></div>
-      <div id="note" hidden></div>
-      <div id="belt">
-        <div id="recipe" class="plaque"></div>
-        <div id="slots" class="plaque"></div>
-      </div>
-      <aside id="controls">
-        WASD move &ensp;·&ensp; Click to look &ensp;·&ensp; E use &ensp;·&ensp; F slap
       </aside>
+      <section id="modal" hidden></section>
+      <section id="tally" hidden></section>
+      <section id="snowflake" hidden></section>
       <section id="outcome" hidden>
-        <div class="plaque">
-          <small></small>
-          <h1></h1>
-          <button id="again"><kbd>E</kbd> Another shift</button>
+        <div class="plaque panel">
+          <div id="closing-score"></div>
+          <button id="again" class="gold">Play again</button>
+          <div id="votes"></div>
         </div>
       </section>
-      <div id="error" class="plaque" hidden>
+      <div id="announcements">
+        <div id="boss" hidden></div>
+        <div id="lesson" class="plaque" hidden></div>
+        <div id="warning" hidden></div>
+        <div id="note" class="plaque" role="status" hidden></div>
+      </div>
+      <div id="error" class="plaque panel" hidden>
         <p></p>
         <a href="/">Start a new room</a>
       </div>
     </main>
+    <section id="interrupted" role="alert" hidden>
+      <div class="plaque panel">
+        <h2>Restoring the workshop…</h2>
+        <p>Your browser paused the 3D view. The room clock keeps running.</p>
+        <p>
+          If the view stays frozen, reload this tab to reconnect. Anything in your hands will drop
+          nearby.
+        </p>
+        <button class="gold">Reload this tab</button>
+      </div>
+    </section>
     <dialog>
       <form method="dialog">
         <label for="link">Invite a friend</label><button aria-label="Close">×</button>

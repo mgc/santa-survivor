@@ -1,133 +1,115 @@
-import * as T from 'three'
-import { tree, mill, bays, spawn } from './game/yard.ts'
-import { tune } from './game/rules.ts'
-import { clamp } from './game/geometry.ts'
-import { type Elf } from './game/player.ts'
-import { type World } from './game/world.ts'
-import { Models, contact } from './models.ts'
-import { lighting } from './light.ts'
-import { snow } from './snow.ts'
-import { tracks } from './tracks.ts'
-import { factory } from './factory.ts'
-import { landscape, pickups, yule } from './land.ts'
-import { effects } from './effects.ts'
+import type { ChaseCamera } from './camera.ts'
+import { clear } from './game/movement.ts'
+import { blastPreview } from './blast.ts'
+import { visibility } from './visibility.ts'
 import { visitor } from './visitor.ts'
+import * as T from 'three'
+import { spawn } from './game/yard.ts'
+import { live, type World } from './game/world.ts'
+import type { Vec } from './game/geometry.ts'
+import type { Elf } from './game/player.ts'
+import { elevation } from './game/terrain.ts'
+import { Models } from './models.ts'
+import { createEnvironment } from './environment.ts'
+import { effects } from './effects.ts'
+import { tracks } from './tracks.ts'
+import { goods, marker } from './goods.ts'
 import { elf } from './elf.ts'
+import { holiday } from './holiday.ts'
+import { finales } from './endings.ts'
 
 export async function build(scene: T.Scene, renderer: T.WebGLRenderer) {
+  renderer.localClippingEnabled = true
   const m = new Models()
-  await m.load()
-  const light = lighting(scene, renderer)
+  await m.load(['kit', 'beasts', 'shore'])
   const fx = effects(scene)
   const trail = tracks(renderer, scene, fx.step)
-  snow(scene, trail.texture, m.paint)
-  landscape(scene, m)
-  const shop = factory(scene, m)
-  const shadow = visitor(scene, m, renderer)
-  const star = yule(scene, m)
-  const supplies = pickups(scene, m)
+  const environment = createEnvironment(scene, m, renderer, trail.texture)
   m.flush(scene)
   const avatars = spawn.map((_, i) => elf(scene, m, i))
-  const toys = new Map<number, T.Mesh>()
-  const shades = new Map<number, ReturnType<typeof contact>>()
-  function shade(id: number) {
-    if (!shades.has(id)) shades.set(id, contact(scene, 1.92, 1.07, 0.9))
-    return shades.get(id)!
-  }
-  function car(
-    id: number,
-    parent: T.Object3D,
-    x: number,
-    y: number,
-    z: number,
-    scale: number,
-    angle: number,
-  ) {
-    let toy = toys.get(id)
-    if (!toy) {
-      toy = m.make('Roadster', parent)
-      toys.set(id, toy)
-    }
-    if (toy.parent !== parent) parent.add(toy)
-    toy.visible = true
-    toy.position.set(x, y, z)
-    toy.scale.setScalar(scale)
-    toy.rotation.set(0, angle, 0)
-    return toy
-  }
+  const outlines = avatars.map((a) => visibility(m, a.root))
+  const props = goods(scene, m),
+    ring = marker(scene)
+  const enemies = visitor(scene, m)
+  const blast = blastPreview(scene)
+  const endings = finales(scene, m)
+  const vacation = holiday(m)
   return {
-    reset() {
-      avatars.forEach((a) => a.reset())
-      trail.reset()
-      fx.reset()
-      for (const o of toys.values()) o.removeFromParent()
-      toys.clear()
-      for (const o of shades.values()) {
-        o.removeFromParent()
-        o.geometry.dispose()
-        o.material.dispose()
+    restore: trail.reset,
+    reset(dawn: boolean) {
+      if (dawn) {
+        avatars.forEach((a) => a.reset())
+        trail.reset()
+        environment.reset()
       }
-      shades.clear()
+      fx.reset()
     },
-    update(s: World, people: Elf[], now: number, dt: number, yaw: number, camera: T.Camera) {
-      const animationTime = s.ended || now
-      const { win, night } = light(s, now)
-      m.daylight.value = Math.max(win, 1 - night)
-      m.eyeTarget.value.set(people[0].x, 1, people[0].z).applyMatrix4(camera.matrixWorldInverse)
+    update(s: World, people: Elf[], now: number, dt: number, camera: ChaseCamera, guide?: Vec) {
+      const age = Math.max(0, now - s.started) / 1000
       fx.update(s, people, now, dt)
-      shadow(s, now)
-      trail.update(people, dt)
-      avatars.forEach((a) => (a.root.visible = false))
-      for (const o of toys.values()) o.visible = false
-      shades.forEach((o) => (o.visible = false))
-      for (const p of people) {
-        const avatar = avatars[p.i]
-        avatar.update(
+      // The cabin fills the screen. Keep its sounds, votes and frost moving
+      // without rendering the entire hidden valley behind it.
+      if (s.phase === 'snowflake') return null
+      if (s.phase === 'vacation') return vacation(people, age, camera)
+      const { cinema, actors } = endings(s, people, age, camera)
+      const me = people[0]
+      if (cinema) m.eyeTarget.value.set(0, 0, -4.11)
+      else
+        m.eyeTarget.value
+          .set(me.x, elevation(me.x, me.z) + me.y + 1, me.z)
+          .applyMatrix4(camera.matrixWorldInverse)
+      if (cinema) {
+        m.wall.normal.set(0, 1, 0)
+        m.wall.constant = camera.far
+      } else m.wall.copy(camera.wall)
+      environment.update(
+        s,
+        cinema ? (actors.length ? actors : [{ ...me, x: 7.33, z: -4.21 }]) : people,
+        now,
+        dt,
+        camera,
+      )
+      m.shadows.begin(camera.position.x, camera.position.z)
+      enemies(s, now, dt, me, cinema)
+      blast(s, me)
+      const boss = s.phase === 'siege' ? s.enemies.find((e) => e.kind === 'santa') : undefined
+      const danger = boss && Math.hypot(me.x - boss.x, me.z - boss.z) < 12.58
+      avatars.forEach((a, i) => {
+        a.root.visible = false
+        outlines[i](i === me.i && !!danger)
+      })
+      props.begin()
+      for (const p of actors) {
+        const rig = avatars[p.i]
+        if (!cinema && p.i !== me.i && m.hidden(p) && !clear(me, p, undefined, s)) continue
+        // The simulation puts the axe away on a successful chop. Let the
+        // stroke connect first, then lift the actual logs into both hands.
+        const tool =
+          p.hand?.kind === 'bundle' && now - p.chopAt < 293
+            ? p.pack.find(
+                (t) =>
+                  t?.kind ===
+                  (p.hand?.kind === 'bundle' && p.hand.items[0] === 'wood' ? 'axe' : 'pickaxe'),
+              )
+            : undefined
+        const item = tool ?? p.hand
+        rig.update(
           p,
           now,
           dt,
-          people.find((q) => q !== p),
+          actors,
+          item,
+          s.phase === 'freedom' ? age : null,
+          live(s) ? trail.stamp : undefined,
         )
-        if (p.toy) car(p.toy.id, avatar.load, 0, 0.038, 0, 0.891, 0)
+        if (item) props.inHand(item, rig.load)
       }
-      const machine = s.machines.mill
-      if (machine.output) car(machine.output.id, scene, mill.x, 0.334, mill.z + 0.373, 1.12, 0)
-      if (machine.finish && animationTime > machine.finish - 900) {
-        const f = clamp(1 - (machine.finish - animationTime) / 900, 0, 1)
-        car(s.total + 1, scene, mill.x, 0.566 - 0.232 * f, mill.z - 0.426 + 0.799 * f, 1.12, 0)
-      }
-      for (const drop of s.dropped) {
-        const f = clamp((now - drop.at) / tune.flight, 0, 1)
-        const x = T.MathUtils.lerp(drop.from.x, drop.x, f),
-          z = T.MathUtils.lerp(drop.from.z, drop.z, f)
-        const mark = shade(drop.toy.id)
-        mark.visible = true
-        mark.position.set(x, 0.052, z)
-        mark.material.opacity = 0.34 + f * 0.5
-        const toy = car(
-          drop.toy.id,
-          scene,
-          x,
-          (1 - f) * 1.14 + Math.sin(f * Math.PI) * 0.781 + 0.028,
-          z,
-          1.22,
-          0.78 * f,
-        )
-        toy.rotation.z = 0.61 * Math.sin(f * Math.PI * 2)
-      }
-      s.parked.forEach(({ id }, i) => {
-        const [x, z, yaw] = bays[i]
-        const toy = car(id, scene, tree.x + x, 0.025, tree.z + z, 1.58, yaw)
-        fx.delivered(id, toy.position)
-        const mark = shade(id)
-        mark.visible = true
-        mark.position.copy(toy.position)
-        mark.position.y = 0.047
-        mark.material.opacity = 0.84
-      })
-      star(yaw, win, people[0])
-      supplies(s.patches.wood.length, s.patches.berry.length)
-      shop(machine, s.total, animationTime, s.ended ? 0 : dt)
+      if (live(s)) trail.update(s.sleds, dt)
+      props.update(s, me, now, dt, fx.delivered)
+      props.finish()
+      m.shadows.render(renderer)
+      ring(now, live(s) ? guide : undefined)
+      return scene
     },
   }
 }

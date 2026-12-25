@@ -1,40 +1,60 @@
-import { bearing, dist, forward } from './geometry.ts'
-import { clear, free, near } from './movement.ts'
+import { bearing, dist } from './geometry.ts'
+import { clear, near } from './movement.ts'
+import { releaseHand } from './inventory.ts'
+import { lower } from './hauling.ts'
+import { blast, bodyRadius, strike } from './damage.ts'
 import type { Elf } from './player.ts'
 import { tune } from './rules.ts'
-import type { World } from './world.ts'
+import { online, type World, type Enemy, type Barrel } from './world.ts'
+export { landing } from './inventory.ts'
 
-export function canSlap(p: Elf, q: Elf, now: number) {
-  return tune.slap && now - p.swingAt >= tune.cooldown && near(p, q, tune.slapRange)
+type Victim = Elf | Enemy | Barrel
+const reach = (q: Victim) => tune.slapRange + ('kind' in q ? bodyRadius(q.kind) : 0)
+export function canSlap(p: Elf, q: Victim, now: number, s?: World) {
+  return (
+    tune.slap &&
+    p.hp > 0 &&
+    (!p.swingAt || now - p.swingAt >= tune.cooldown) &&
+    (!('hp' in q) || q.hp > 0) &&
+    (!('y' in q) || Math.abs(q.y - p.y) < 1.9) &&
+    near(p, q, reach(q), undefined, s)
+  )
 }
 
-export function landing(p: Elf, q: Elf, s: World) {
-  // Try either side of the impact first, then spiral in from every direction.
-  for (const r of [1.14, 0.85, 0.58, 0.32, 0.15]) {
-    for (let i = 0; i < 32; i++) {
-      const dir = forward(p.aim + 1.67 + i * 2.39996)
-      const spot = { x: q.x + dir.x * r, z: q.z + dir.z * r }
-      if (free(spot, 0.49) && clear(q, spot) && s.dropped.every((c) => dist(c, spot) > 0.67))
-        return spot
-    }
-  }
-  return { x: q.x, z: q.z }
+export function slapTarget(p: Elf, s: World) {
+  const score = (q: Victim) =>
+    dist(p, q) - 1.52 * Math.cos(bearing(p, q) - p.yaw) - Number('kind' in q) * 0.5
+  return [...online(s).filter((q) => q.id !== p.id), ...s.enemies, ...s.barrels]
+    .filter((q) => canSlap(p, q, s.now, s))
+    .sort((a, b) => score(a) - score(b))[0] as Victim | undefined
 }
-
-export function swing(p: Elf, other: Elf | undefined, now: number) {
-  if (!other || !canSlap(p, other, now)) return
-  p.swingAt = now
-  p.aim = bearing(p, other)
+export function swing(p: Elf, s: World) {
+  const q = slapTarget(p, s)
+  if (!q) return
+  p.swingAt = s.now
+  p.aim = bearing(p, q)
   p.face = p.aim
-  p.impactAt = now + tune.windup
+  p.impactAt = s.now + tune.windup
+  return q.id
 }
 
-// Reach and occlusion are checked again at mitten contact.
-export function impact(p: Elf, q: Elf | undefined, s: World) {
+// Recheck the same target at mitten contact. If it moved or vanished, the
+// swing misses rather than being redirected to an innocent bystander.
+export function impact(p: Elf, id: string | number | undefined, s: World) {
   p.impactAt = 0
-  if (!q || dist(p, q) > tune.slapRange + 0.18 || !clear(p, q)) return
-  q.hitAt = s.now
-  if (!q.toy) return
-  s.dropped.push({ ...landing(p, q, s), toy: q.toy, at: s.now, from: { x: q.x, z: q.z } })
-  q.toy = null
+  const q =
+    typeof id === 'string'
+      ? s.players[id]
+      : (s.enemies.find((e) => e.id === id) ?? s.barrels.find((b) => b.id === id))
+  if (!q || !p.hp || dist(p, q) > reach(q) + 0.18 || !clear(p, q, undefined, s)) return
+  if ('kind' in q) strike(s, q, 18, p, 1.25)
+  else if ('hp' in q) {
+    if (!q.connected || Math.abs(q.y - p.y) >= 1.9) return
+    q.hitAt = s.now
+    releaseHand(s, q, p)
+    lower(s, q)
+  } else {
+    s.barrels.splice(s.barrels.indexOf(q), 1)
+    blast(s, q)
+  }
 }

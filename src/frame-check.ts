@@ -9,8 +9,8 @@ export function frameCheck(renderer: WebGLRenderer, gpu: string) {
   const duration = 5000
   const panel = document.createElement('section')
   panel.id = 'frame-check'
-  panel.style.cssText = `position:fixed;top:max(70px,5.4vw);left:1.32vw;
-    width:min(415px,94vw);max-height:72vh;overflow:auto;padding:15px 18px;
+  panel.style.cssText = `position:fixed;top:calc(var(--inset) + 4.35rem);left:var(--inset);
+    width:min(415px,94vw);max-height:calc(100dvh - 2 * var(--inset) - 4.35rem);overflow:auto;padding:15px 18px;
     border:1px solid #c79951;border-radius:9px;background:#061d27f5;
     font:14px/1.45 system-ui;color:#fff6dd;user-select:text;overflow-wrap:anywhere;
     box-shadow:0 4px 14px #04091444`
@@ -71,7 +71,7 @@ export function frameCheck(renderer: WebGLRenderer, gpu: string) {
   get('run').onclick = run
   get('copy').onclick = async () => {
     try {
-      await navigator.clipboard.writeText('One Shift · frame check\n' + report.textContent)
+      await navigator.clipboard.writeText('Santa Survivor · frame check\n' + report.textContent)
       status.textContent = 'Report copied'
     } catch {
       window.getSelection()?.selectAllChildren(report)

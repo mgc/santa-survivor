@@ -1,285 +1,617 @@
 import * as T from 'three'
 import { Models, random, glow, radial } from './models.ts'
+import { alpine } from './alpine.ts'
 import { dist } from './game/geometry.ts'
-import { limits, stones, lanterns, tree, wood, berry } from './game/yard.ts'
-import { type Elf } from './game/player.ts'
-import { tune } from './game/rules.ts'
-import { elevation, trail } from './snow.ts'
-const white = 0xffffff
-export function landscape(s: T.Scene, m: Models) {
+import {
+  flags,
+  fences,
+  forest,
+  gateSpruce,
+  tree,
+  patches,
+  wood,
+  berry,
+  limits,
+} from './game/yard.ts'
+import { elevation, trailDistance } from './game/terrain.ts'
+import type { Elf } from './game/player.ts'
+import type { World } from './game/world.ts'
+
+// Hide a foreground sign as a unit, including the lamp and its glow.
+// The arrow, letters and cloth all share the same post coordinates.
+function marked<TMat extends T.Material>(base: TMat, hidden: { value: T.Vector2 }) {
+  const mat = base.clone()
+  mat.customProgramCacheKey = () => base.customProgramCacheKey() + '-sign'
+  mat.onBeforeCompile = (s, r) => {
+    base.onBeforeCompile(s, r)
+    s.uniforms.hidden = hidden
+    s.vertexShader =
+      'uniform vec2 hidden;\n' +
+      s.vertexShader.replace(
+        '#include <project_vertex>',
+        `
+      #include <project_vertex>
+      vec4 localSign=vec4(transformed,1.);
+      #ifdef USE_INSTANCING
+        localSign=instanceMatrix*localSign;
+      #endif
+      if(distance(localSign.xz,hidden)<2.54)gl_Position=vec4(1.,1.,2.,1.);
+    `,
+      )
+  }
+  return mat
+}
+
+// Raised wooden pointers carry hand-painted labels on both faces. The arrow
+// itself points along the route, so the name stays correct on the way back.
+function trailBoards(s: T.Scene, m: Models, post: T.Material, hidden: { value: T.Vector2 }) {
+  const names = ['Holly Hollow', 'Wisp Fen', 'Timber Run', 'Split Crown', 'Outpost']
+  const map = document.createElement('canvas')
+  map.width = 512
+  map.height = 128 * names.length
+  const g = map.getContext('2d')!
+  g.font = 'bold 76px Georgia,serif'
+  g.textAlign = 'center'
+  g.lineWidth = 7
+  for (let i = 0; i < names.length; i++) {
+    g.strokeStyle = '#311b20'
+    g.strokeText(names[i], 256, 128 * i + 90, 492)
+    g.fillStyle = '#ffe8a9'
+    g.fillText(names[i], 256, 128 * i + 89, 492)
+  }
+  const ink = new T.CanvasTexture(map)
+  ink.colorSpace = T.SRGBColorSpace
+  ink.anisotropy = 4
+  const vertices: number[] = [],
+    uv: number[] = [],
+    indices: number[] = []
+  const directions = [
+    [1, 0, Math.PI],
+    [2, 1, 0],
+    [3, 3, Math.PI - 0.23],
+    [3, 2, 0.242, 1],
+    [4, 0, Math.PI + 0.639],
+    [5, 3, Math.PI * 0.68],
+    [6, 4, -0.529],
+    [7, 3, Math.PI],
+    [7, 2, 0.136, 1],
+    [8, 1, 0.072],
+    [10, 4, -0.573],
+  ]
+  for (const [i, name, yaw, lower] of directions) {
+    const [x, z] = flags[i],
+      a = Math.sin(yaw),
+      b = Math.cos(yaw)
+    const y = elevation(x, z) + (lower ? 3.896 : 3.939)
+    const u = x + 0.091 * a + 0.424 * b,
+      v = z + 0.091 * b - 0.424 * a
+    m.place('ArrowBoard', u, y, v, 1, yaw, 0xffffff, true, post)
+    for (const side of [-1, 1]) {
+      const start = vertices.length / 3
+      for (const [h, k] of [
+        [0, 0],
+        [1, 0],
+        [1, 1],
+        [0, 1],
+      ]) {
+        const px = 0.677 + side * (h - 0.5) * 1.489,
+          pz = 0.099 * side
+        vertices.push(u + b * px + a * pz, y + 0.353 * (k - 0.5), v - a * px + b * pz)
+        uv.push(h, 1 - (name + 1 - k) / names.length)
+      }
+      indices.push(start, start + 1, start + 2, start, start + 2, start + 3)
+    }
+  }
+  const geometry = new T.BufferGeometry()
+  geometry.setAttribute('position', new T.Float32BufferAttribute(vertices, 3))
+  geometry.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
+  geometry.setIndex(indices)
+  const board = new T.Mesh(
+    geometry,
+    marked(new T.MeshBasicMaterial({ map: ink, alphaTest: 0.28 }), hidden),
+  )
+  s.add(board)
+}
+
+function guideposts(s: T.Scene, m: Models) {
+  const fabric = document.createElement('canvas')
+  fabric.width = 128
+  fabric.height = 256
+  const g = fabric.getContext('2d')!
+  g.fillStyle = '#ce2c16'
+  g.fillRect(0, 0, 128, 256)
+  g.lineWidth = 5
+  g.strokeStyle = '#ffe5b1'
+  g.beginPath()
+  g.moveTo(64, 21)
+  g.lineTo(64, 190)
+  for (let i = 0; i < 3; i++) {
+    const y = 39 + 36 * i
+    g.moveTo(23, y + 45)
+    g.lineTo(64, y)
+    g.lineTo(105, y + 45)
+  }
+  g.stroke()
+  const tex = new T.CanvasTexture(fabric)
+  tex.colorSpace = T.SRGBColorSpace
+  const cloth = new T.MeshLambertMaterial({ map: tex, side: T.DoubleSide, emissive: 0x490b08 })
+  const wind = { value: 0 }
+  cloth.onBeforeCompile = (shader) => {
+    shader.uniforms.wind = wind
+    shader.vertexShader =
+      'uniform float wind;\n' +
+      shader.vertexShader.replace(
+        '#include <begin_vertex>',
+        `#include <begin_vertex>
+      float sway=wind+instanceMatrix[3].x*1.16+uv.y*3.;
+      transformed.z+=(1.-uv.y)*(.108*sin(sway)+.061*sin(sway*2.+uv.x*3.));
+      transformed.x+=(1.-uv.y)*(.092+.096*sin(sway*.7));`,
+      )
+  }
+  const shape = new T.PlaneGeometry(0.538, 1.483, 8, 7)
+  const v = shape.getAttribute('position')
+  for (let i = 0; i < v.count; i++) {
+    const f = v.getX(i),
+      t = v.getY(i)
+    v.setZ(i, 0.031 * Math.cos(f * 17) + 0.026 * Math.sin(t * 3))
+    if (t < -0.7) v.setY(i, t + 0.252 - 0.69 * Math.abs(f))
+  }
+  shape.computeVertexNormals()
+  const hidden = { value: new T.Vector2(-100, -100) }
+  const banners = new T.InstancedMesh(shape, marked(cloth, hidden), flags.length)
+  const pose = new T.Object3D()
+  const pools: T.Vector3[] = []
+  const post = marked(m.painted, hidden)
+  const lamp = marked(m.lit, hidden)
+  trailBoards(s, m, post, hidden)
+  flags.forEach(([x, z, yaw], i) => {
+    const y = elevation(x, z),
+      sign = Math.cos(yaw)
+    m.place('Hook', x, y, z, 1.952, yaw, 0xffffff, true, post)
+    m.place('Flame', x, y, z, 1.952, yaw, 0xffffff, false, lamp)
+    pools.push(new T.Vector3(x + 1.2 * sign, y + 2.3, z))
+    pose.position.set(x + 0.589 * sign, y + 2.194, z + 0.197 * sign)
+    pose.rotation.y = yaw
+    pose.updateMatrix()
+    banners.setMatrixAt(i, pose.matrix)
+  })
+  banners.castShadow = true
+  const flares = new T.Points(
+    new T.BufferGeometry().setFromPoints(pools),
+    new T.PointsMaterial({
+      map: radial(['#fff', '#ffffff59', '#ffffff22', '#ffffff00']),
+      size: 4,
+      color: 0xff8620,
+      blending: T.AdditiveBlending,
+      transparent: true,
+      depthWrite: false,
+    }),
+  )
+  flares.material = marked(flares.material, hidden)
+  s.add(banners, flares)
+  return (camera: T.Camera, me: Elf, now: number) => {
+    wind.value = (now * 0.0031) % 10000
+    const from = camera.position
+    const dx = me.x - from.x,
+      dz = me.z - from.z
+    const d = Math.max(0.01, dx * dx + dz * dz)
+    hidden.value.set(-100, -100)
+    for (const [x, z] of flags) {
+      const u = x - from.x,
+        v = z - from.z
+      const f = (u * dx + v * dz) / d
+      if (f < -0.27 || f > 0.978) continue
+      if ((u - dx * f) ** 2 + (v - dz * f) ** 2 < (3.8 - 2.129 * f) ** 2) {
+        hidden.value.set(x, z)
+        break
+      }
+    }
+  }
+}
+
+// Fade the whole foreground spruce as the boom passes underneath it.
+// Clipping only the tips leaves a sharp ring in the low branches when
+// the player looks uphill or cuts across the back of the fen.
+function trailSpruce(m: Models) {
+  const mat = m.canopy(m.painted)
+  const apply = mat.onBeforeCompile.bind(mat)
+  mat.customProgramCacheKey = () => 'trail-spruce'
+  mat.onBeforeCompile = (s, renderer) => {
+    apply(s, renderer)
+    s.vertexShader =
+      'varying float standCoverage; uniform vec3 eyeTarget;\n' +
+      s.vertexShader.replace(
+        '#include <project_vertex>',
+        `
+      #include <project_vertex>
+      vec2 origin=instanceMatrix[3].xz;
+      vec2 sight=(transpose(mat3(viewMatrix))*eyeTarget).xz;
+      vec2 delta=origin-cameraPosition.xz;
+      float t=clamp(dot(delta,sight)/max(.001,dot(sight,sight)),0.,1.);
+      float lateral=length(delta-t*sight);
+      float radius=mix(4.08,1.337,t)+1.116*length(instanceMatrix[0].xz);
+      vec2 target=cameraPosition.xz+sight;
+      float trail=smoothstep(0.,3.6,max(abs(target.x)-22.,-target.y-13.));
+      float foreground=trail*(1.-smoothstep(.632,.929,t));
+      standCoverage=mix(1.,smoothstep(radius-.662,radius+.447,lateral),foreground);
+      `,
+      )
+    s.fragmentShader =
+      'varying float standCoverage;\n' +
+      s.fragmentShader
+        .replace(
+          '#include <clipping_planes_fragment>',
+          `
+      #include <clipping_planes_fragment>
+      if(standCoverage<.019)discard;
+      `,
+        )
+        .replace(
+          '#include <opaque_fragment>',
+          `
+      diffuseColor.a*=standCoverage;
+      #include <opaque_fragment>
+      `,
+        )
+  }
+  return mat
+}
+
+// Keep shadow-casting boughs near the camera and lighter silhouettes on the slopes.
+function woodland(scene: T.Scene, m: Models) {
+  const r = random(321)
+  type Stand = { x: number; z: number; matrix: T.Matrix4; tint: T.Color }
+  const trees: Stand[] = []
+  const dummy = new T.Object3D()
+  const add = (x: number, z: number, scale: number, yaw: number) => {
+    const y = alpine(x, z)
+    const exterior = Math.max(Math.abs(x), Math.abs(z + 36)) > 72
+    dummy.position.set(x, y - (exterior ? 0.754 : 0.142), z)
+    // A notch between the trees leaves the hillside above the sled road open.
+    const opening =
+      z < -12 ? T.MathUtils.smoothstep(Math.abs(x - 0.9 - (z - 23.2) * 0.315), 1.6, 8.3) : 1
+    const height = Math.min(scale * (0.919 + r() * 0.32), 1.01 + opening)
+    dummy.scale.set(scale, height, scale)
+    dummy.rotation.y = yaw
+    dummy.updateMatrix()
+    if (exterior && y > 30.5) return
+    trees.push({
+      x,
+      z,
+      matrix: dummy.matrix.clone(),
+      tint: new T.Color().setScalar(0.819 + r() * 0.393),
+    })
+  }
+  const canopy = trailSpruce(m)
+  for (const f of forest) {
+    if (f.x === gateSpruce.x && f.z === gateSpruce.z) {
+      // A tall, open trunk at the west gate. Keep this tree casting
+      // a long morning shadow even beyond the near LOD boundary.
+      const r = f.size * 0.411
+      m.place(
+        'FlagFir',
+        f.x,
+        alpine(f.x, f.z) - 0.142,
+        f.z,
+        [r, f.size * 0.868, r],
+        f.angle,
+        0xffffff,
+        true,
+        canopy,
+      )
+    } else if (f.z < -20 && flags.some(([x, z]) => (x - f.x) ** 2 + (z - f.z) ** 2 < 5.2 ** 2)) {
+      m.place('FlagFir', f.x, elevation(f.x, f.z), f.z, f.size, f.angle, 0xffffff, true, canopy)
+    } else add(f.x, f.z, f.size, f.angle)
+  }
+  for (let i = 0; i < 4050; i++) {
+    const x = 352 * r() - 176,
+      z = 336 * r() - 201
+    if (
+      x > limits.left - 1.2 &&
+      x < limits.right + 1.2 &&
+      z > limits.north - 1.2 &&
+      z < limits.south + 1.2
+    )
+      continue
+    add(x, z, 0.478 + r() * 1.04, r() * Math.PI * 2)
+  }
+  const near = new T.InstancedMesh(m.geometry('BlueSpruce'), canopy, 120)
+  const mid = new T.InstancedMesh(m.geometry('BlueSpruceMid'), m.painted, 420)
+  const far = new T.InstancedMesh(
+    m.geometry('BlueSpruceFar'),
+    new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide }),
+    trees.length,
+  )
+  near.castShadow = near.receiveShadow = true
+  near.frustumCulled = mid.frustumCulled = far.frustumCulled = false
+  near.instanceMatrix.setUsage(T.DynamicDrawUsage)
+  far.instanceMatrix.setUsage(T.DynamicDrawUsage)
+  mid.instanceMatrix.setUsage(T.DynamicDrawUsage)
+  near.name = 'SpruceNear'
+  mid.name = 'SpruceMid'
+  far.name = 'SpruceFar'
+  scene.add(near, mid, far)
+  let x = Infinity,
+    z = Infinity,
+    ax = 0,
+    az = 0
+  const direction = new T.Vector3()
+  return (camera: T.Camera) => {
+    const from = camera.position
+    camera.getWorldDirection(direction)
+    direction.y = 0
+    direction.normalize()
+    if (
+      Math.abs(from.x - x) + Math.abs(from.z - z) < 1.44 &&
+      Math.abs(direction.x - ax) + Math.abs(direction.z - az) < 0.08
+    )
+      return
+    x = from.x
+    z = from.z
+    ax = direction.x
+    az = direction.z
+    m.thinScenery(x, z, ax, az)
+    near.count = mid.count = far.count = 0
+    for (const f of trees) {
+      const dx = f.x - x,
+        dz = f.z - z,
+        d = dx * dx + dz * dz
+      if (d > 127 * 127) continue
+      const facing = dx * ax + dz * az
+      const close = d < 18 * 18 && (facing > -2 || d < 10 * 10) && near.count < 120
+      if (!close && facing < Math.sqrt(d) * 0.507 - 10) continue
+      const mesh = close ? near : d < 49 * 49 && mid.count < 420 ? mid : far
+      mesh.setMatrixAt(mesh.count, f.matrix)
+      mesh.setColorAt(mesh.count++, f.tint)
+    }
+    for (const b of [near, mid, far]) {
+      b.instanceMatrix.needsUpdate = true
+      if (b.instanceColor) b.instanceColor.needsUpdate = true
+    }
+  }
+}
+
+export function landscape(scene: T.Scene, m: Models) {
   const r = random(442)
   const put = m.place.bind(m)
-  function fence(x: number, z: number, b: number, d: number, scale = 1) {
-    const n = Math.ceil(Math.hypot(x - b, z - d) / (2.1 * scale)),
-      a = Math.atan2(z - d, b - x)
-    let px = x,
-      pz = z,
-      py = elevation(x, z)
-    for (let i = 0; i <= n; i++) {
-      const f = i / n,
-        x1 = x + (b - x) * f,
-        z1 = z + (d - z) * f,
-        y = elevation(x1, z1)
+  // Boulders mark the end of the traversable snow below the outer pines.
+  // Seed these separately to keep the trees and route dressing stable.
+  const rim = random(1941)
+  const outerBank = trailSpruce(m)
+  for (let i = 0; i < 184; i++) {
+    const north = i >= 118
+    const edge = 1.76 + rim() * 2.26
+    const x = north ? limits.left + 2.136 * (i - 118) : (i % 2 ? 1 : -1) * (limits.right + edge)
+    const z = north ? limits.north - edge : limits.north + Math.floor(i / 2) * 2.18 + rim() * 1.46
+    const scale = 0.598 + rim() * 1.194
+    put(
+      'Snowstone',
+      x,
+      alpine(x, z) - 0.407,
+      z,
+      [1.032 * scale, 0.38 + 0.674 * scale, scale],
+      6 * rim(),
+      0xffffff,
+      true,
+      outerBank,
+    )
+    if (i % 3 === 0) {
+      const u = x + (north ? 1.48 : -Math.sign(x) * 0.52),
+        v = z + (north ? 0.51 : 1.35)
       put(
-        'Post',
-        x1,
-        y - 0.048,
-        z1,
-        scale,
-        a + r() * 0.3,
-        white,
-        scale >= 0.8,
-        m.painted,
-        (r() - 0.5) * 0.13,
+        'FrostBank',
+        u,
+        alpine(u, v) - 0.19,
+        v,
+        1.12 + rim() * 0.48,
+        6 * rim(),
+        0xffffff,
+        true,
+        outerBank,
       )
-      if (i !== 0)
+    }
+  }
+  for (const b of fences) {
+    const n = Math.ceil(Math.max(b.w, b.d) / 1.031),
+      h = b.w > b.d
+    const a = h ? 0 : Math.PI / 2
+    let ox = 0,
+      oz = 0,
+      oy = 0
+    for (let i = 0; i <= n; i++) {
+      const t = (2 * i) / n - 1
+      const x = b.x + (h ? t * b.w : 0),
+        z = b.z + (h ? 0 : t * b.d),
+        y = elevation(x, z)
+      put('Post', x, y - 0.035, z, 1, a + 0.13 * r())
+      if (i)
         put(
           'Rail',
-          (x1 + px) / 2,
-          (py + y) / 2,
-          (z1 + pz) / 2,
-          [Math.hypot(x1 - px, y - py, z1 - pz) / 2.03, scale, scale],
+          (ox + x) / 2,
+          (oy + y) / 2,
+          (oz + z) / 2,
+          [Math.hypot(x - ox, z - oz) / 2.049, 1, 1],
           a,
-          white,
-          scale >= 0.8,
-          m.painted,
-          Math.atan2(y - py, Math.hypot(x1 - px, z1 - pz)),
         )
-      px = x1
-      py = y
-      pz = z1
+      ox = x
+      oz = z
+      oy = y
     }
   }
-  const { north, south, right, left } = limits
-  fence(left - 0.35, north, left - 0.35, south + 0.47)
-  fence(right + 0.4, north, right + 0.4, south + 0.42)
-  fence(left - 0.22, south + 0.46, right + 0.39, south + 0.46)
-  fence(-1.24, north - 0.43, -0.16, north - 0.43)
-  fence(3.66, north - 0.5, right + 0.25, north - 0.5)
-  for (let j = -13; j > -81; j -= 3.77) {
-    for (const side of [-1, 1]) {
-      const x = trail(j) + side * 3.15,
-        z = j - 3.77,
-        b = trail(z) + side * 3.15
-      fence(x, j, b, z, 0.76)
-    }
-  }
-  // Fir stands. The carved trail is open all the way to the high ridge.
-  const distant = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide })
-  for (let i = 0; i < 3150; i++) {
-    const a = r() * Math.PI * 2,
-      d = 19 + Math.sqrt(r()) * 121
-    const x = Math.sin(a) * d,
-      z = Math.cos(a) * d
-    if (
-      (x > left - 8 && x < right + 8 && z > north - 7 && z < south + 8) ||
-      (z < -10 && Math.abs(x - trail(z)) < 4.92)
-    )
-      continue
-    const h = 0.24 + r() * 0.79
+  for (let j = 0; j < 272; j++) {
+    const limit = j < 105
+    const x = limit ? r() * 46 - 23 : (j % 2 === 0 ? -1 : 1) * (22.4 + 1.464 * r())
+    const z = limit ? 26.5 + r() * 1.62 : r() * 19.6 + 6.1
+    const d = 0.397 + r() * 1.283
     put(
-      'Copse',
+      'Snowstone',
       x,
-      elevation(x, z) - 0.19,
+      elevation(x, z) - 0.296,
       z,
-      [h, h * (0.94 + r() * 0.42), h],
-      a,
-      new T.Color().setScalar(0.65 + r() * 0.5),
+      [d, 0.48 + r() * 0.79, d * 0.89],
+      r() * 6,
+      0xf3f7ff,
       false,
-      distant,
     )
   }
-  for (let j = 0; j < 710; j++) {
-    const x = r() * 146 - 73,
-      z = -17 - r() * 84
-    if (Math.abs(x - trail(z)) < 6.02 || (x < -20 && x > -49 && z > -48)) continue
-    const h = 0.42 + 0.71 * r()
-    put(
-      'Copse',
-      x,
-      elevation(x, z) - 0.34,
-      z,
-      [h * 0.89, h * (0.7 + r() * 0.4), h * 0.89],
-      j,
-      0xe4eeff,
-      false,
-      distant,
-    )
-  }
-  for (let j = 0; j < 152; j++) {
-    const a = r() * Math.PI * 2,
-      d = 22 + r() * 28
-    const x = Math.sin(a) * d,
-      z = Math.cos(a) * d
-    if (
-      (x > left - 9 && x < right + 9 && z > north - 13 && z < south + 9) ||
-      (z < -10 && Math.abs(x - trail(z)) < 6.62)
-    )
-      continue
-    const h = 0.52 + r() * 0.84
-    put('Fir', x, elevation(x, z) - 0.24, z, h, a, white, false)
-  }
-  for (const [x, z, h] of [
-    [-28, 5, 1.59],
-    [26.86, -0.14, 1.48],
-    [-28, -9, 1.8],
-    [10, -21, 1.69],
-    [6.84, -22, 1.25],
-    [-5, -24, 1.62],
-    [-16, 35, 1.81],
+  // The last drift on the south approach. Low grass and frozen sprigs
+  // frame the yard without closing the passage between starter piles.
+  for (const [x, z, side] of [
+    [-3.076, 16.67, -1],
+    [8.184, 16.54, 1],
   ]) {
-    put('Fir', x, elevation(x, z) - 0.14, z, h * 0.81, 1, white, false)
+    put('HollySprig', x + 0.223 * side, -0.025, z + 0.116, side < 0 ? 1.13 : 0.72, side * 0.43)
+    put(
+      'Snowstone',
+      x + 0.36 * side,
+      side > 0 ? -0.23 : -0.166,
+      z + 0.403,
+      [0.962, 0.837, 0.906],
+      0.21 * side,
+    )
+    if (side < 0) put('Snowstone', x - 0.15 * side, -0.122, z + 0.54, [0.55, 0.528, 0.466], 0.51)
+    put('Straw', x - 0.392 * side, -0.024, z + 0.035, 1.15, side * 2.1)
+    put('Straw', x - 0.73 * side, -0.02, z + 0.558, 0.83, side * 0.31)
+    put('Pebble', x - 0.796 * side, -0.035, z + 0.336, 0.465, 0)
   }
-  // Snow-capped granite, grass and smaller sprigs along the working routes.
-  for (const [x, z, scale] of stones) put('Rune', x, 0, z, scale, -0.5 + r(), white)
-  const patches = [
-    [-11, 7.8],
-    [10, 5.7],
-    [-4.75, 11.94],
-    [4.97, 11.74],
-    [-14.51, -1],
-    [13.8, 8.4],
-    [3.75, -5.56],
-    [11.73, 0.56],
-    [-0.82, -8],
-    [15, 22],
-    [-12, 21.5],
-    [3, 25.3],
-  ]
-  for (const [x, z] of [...patches, ...stones, ...lanterns]) {
-    const side = x > 0 ? -1 : 1
-    for (let i = 0; i < 4; i++) {
-      const d = 0.16 + r() * 0.518
+  // Sparse foliage tidies up the feet of rocks and posts, leaving the
+  // workshop apron and lane open for passing sleds.
+  for (const [x, z] of [
+    [-17.621, -3.84],
+    [-16.682, -3.14],
+    [-19.789, 7.69],
+    [-21.49, 3.7],
+    [21.2, 7.761],
+    [-10.427, 9.733],
+    [11.354, 10.344],
+    [-7.57, 17.232],
+    [8.633, 17.482],
+    [-14.92, 16.45],
+    [15.68, 18.643],
+    [-21.749, 17.239],
+    [22.514, 16.488],
+    ...flags,
+    ...forest.filter((_, i) => i % 6 === 0).map((v) => [v.x, v.z]),
+  ]) {
+    for (let j = 0; j < 4; j++) {
+      const dx = x + (r() - 0.5) * 1.661,
+        dz = z + (r() - 0.5) * 1.72,
+        d = 0.139 + r() * 0.512
       put(
-        'Stone',
-        x + side * (0.39 + r() * 1.27),
-        -0.13,
-        z + 1.45 * r() - 0.74,
-        [d, d * 0.9, d * 0.84],
+        z > -12 ? 'Snowstone' : 'Pebble',
+        dx,
+        elevation(dx, dz) - 0.117,
+        dz,
+        [d, d * 0.95, d * 0.89],
         r() * 6,
       )
+      const tx = x + (r() - 0.5) * 2.4,
+        tz = z + (r() - 0.5) * 2.2
+      put('Straw', tx, elevation(tx, tz), tz, 0.67 + 0.545 * r(), r() * 4.9)
     }
-    for (let i = 0; i < 4; i++)
-      put('Tuft', x + (r() - 0.5) * 3.6, 0, z + (r() - 0.5) * 2.03, 0.56 + r() * 0.78, r() * 5)
+    if (z > -15) {
+      put('HollySprig', x, elevation(x, z) - 0.03, z, 1.06, 1)
+    }
   }
-  for (const [x, z] of patches) {
-    put('Twigs', x, 0, z, 0.39, 1)
-    put('Fruit', x, 0, z, 0.39, 1)
-  }
-  for (const [x, z] of lanterns) {
-    const a = x > 0 ? Math.PI : 0
-    put('Hook', x, 0, z, 1, a)
-    put('Flame', x, 0, z, 1, a, white, false, m.lit)
-    glow(s, x + 0.615 * Math.cos(a), 1.18, z, 1.54)
-  }
-  // Drifts bank against the split rails around the clearing.
-  for (let i = 0; i < 246; i++) {
-    const side = i % 2 === 0 ? -1 : 1
-    const x = i < 170 ? side * (19 + r() * 2.2) - 1 : r() * 40 - 20
-    const z = i < 170 ? r() * 41 - 13 : 28 + r() * 1.4
-    const d = 0.7 + r() * 2.25
+  for (let i = 0; i < 720; i++) {
+    const x = r() * 137 - 68.5,
+      z = r() * 102 - 98
+    if ((Math.abs(x) < 25 && z > -16) || trailDistance(x, z) < 3.7) continue
+    const size = 0.17 + 0.479 * r()
     put(
-      'Stone',
+      'Pebble',
       x,
-      elevation(x, z) - 0.426,
+      elevation(x, z) - 0.117,
       z,
-      [d, 0.64 + r() * 0.67, d * 0.81],
+      [size, size * 0.97, size],
       r() * 6,
-      0xf4f8ff,
+      0xffffff,
       false,
     )
   }
-  // Framing banners are visible from either resource corner.
-  for (const side of [-1, 1]) {
-    const x = -9 + side * 8.39,
-      z = -5.25
-    put('Hook', x, 0, z, 1.89, side < 0 ? 0 : Math.PI)
-    const c = document.createElement('canvas')
-    c.width = 128
-    c.height = 256
-    const g = c.getContext('2d')!
-    g.fillStyle = '#a92f21'
-    g.fillRect(0, 0, 128, 256)
-    g.lineWidth = 5
-    g.strokeStyle = '#ffe2ad'
-    g.beginPath()
-    g.moveTo(64, 20)
-    g.lineTo(64, 190)
-    for (let j = 0; j < 3; j++) {
-      const y = 38 + 36 * j
-      g.moveTo(23, y + 45)
-      g.lineTo(64, y)
-      g.lineTo(105, y + 45)
-    }
-    g.stroke()
-    g.clearRect(0, 245, 128, 11)
-    const tex = new T.CanvasTexture(c)
-    tex.colorSpace = T.SRGBColorSpace
-    const banner = new T.Mesh(
-      new T.PlaneGeometry(0.76, 1.65, 10, 9),
-      new T.MeshLambertMaterial({ map: tex, side: T.DoubleSide, alphaTest: 0.3 }),
-    )
-    const v = banner.geometry.getAttribute('position')
-    for (let k = 0; k < v.count; k++) {
-      const f = v.getX(k),
-        t = v.getY(k)
-      v.setZ(k, 0.057 * Math.cos(f * 15) + 0.051 * Math.sin(t * 3))
-      if (t < -0.8) v.setY(k, t + 0.273 - 0.73 * Math.abs(f))
-    }
-    banner.geometry.computeVertexNormals()
-    banner.position.set(x - side * 0.747, 2.17, z + 0.18)
-    banner.castShadow = true
-    s.add(banner)
+  const flagsUpdate = guideposts(scene, m)
+  const woods = woodland(scene, m)
+  return (camera: T.Camera, me: Elf, now: number) => {
+    flagsUpdate(camera, me, now)
+    woods(camera)
   }
 }
 
 export function pickups(s: T.Scene, m: Models) {
-  const logs: T.Mesh[] = [],
-    clusters: T.Mesh[] = []
-  for (let i = 0; i < tune.patchSize; i++) {
-    const row = i < 3 ? 0 : i < 5 ? 1 : 2,
-      col = i < 3 ? i - 1 : i < 5 ? i - 3.5 : 0
-    const l = m.make('Log', s, wood.x + col * 0.497, 0.249 + row * 0.429, wood.z + 0.024 * i, 1.27)
-    l.rotation.y = 0.34
-    logs.push(l)
-    const a = (i * Math.PI) / 3,
-      px = berry.x + 0.612 * Math.sin(a),
-      pz = berry.z + 0.56 * Math.cos(a)
-    m.place('Twigs', px, 0, pz, 0.86, a)
-    const b = m.make('Fruit', s, px, 0, pz, 0.86)
-    b.rotation.y = a
-    clusters.push(b)
-  }
-  return (w: number, b: number) => {
-    logs.forEach((l, i) => {
-      l.visible = i < tune.patchSize - w
+  const pile = new T.Group()
+  pile.position.set(wood.x, 0, wood.z)
+  pile.rotation.y = 0.546
+  s.add(pile)
+  m.make('WoodCradle', pile)
+  // In every crew size each upper billet rests on two lower neighbours.
+  // Pull them off from the top without repositioning the surviving pile.
+  const logs = [
+    [-1, 0],
+    [0, 0],
+    [1, 0],
+    [-0.5, 1],
+    [0.5, 1],
+    [0, 2],
+    [-2, 0],
+    [-1.5, 1],
+    [-1, 2],
+    [-0.5, 3],
+    [2, 0],
+    [1.5, 1],
+    [1, 2],
+    [0.5, 3],
+    [0, 4],
+  ].map(([col, row], i) =>
+    m.make('SnowLog', pile, 0.401 * col, 0.275 + row * 0.352, 0.043 * Math.sin(i * 4.32), 1.023),
+  )
+  const fields = patches
+    .filter((p) => p.item === 'berry' && !p.starter)
+    .map((p) => {
+      const h = elevation(p.x, p.z)
+      m.place('Twigs', p.x, h, p.z, 1.014)
+      return { id: p.id, berries: m.make('Fruit', s, p.x, h, p.z, 1.014) }
     })
-    clusters.forEach((l, i) => {
-      l.visible = i < tune.patchSize - b
+  m.place('Twigs', berry.x, 0, berry.z, 1.087)
+  const clusters = [0, 2, 4, 1, 3, 5].map((i) =>
+    m.make('Berries' + i, s, berry.x, 0, berry.z, 1.087),
+  )
+  return (world: World) => {
+    const count = world.phase === 'waiting' ? 10 : world.patches.wood
+    const n = world.phase === 'waiting' ? 5 : world.patches.berry
+    logs.forEach((o, i) => {
+      o.visible = i < count
     })
+    clusters.forEach((o, i) => {
+      o.visible = i < n
+    })
+    for (const f of fields) f.berries.visible = world.phase === 'waiting' || world.patches[f.id] > 0
   }
 }
 export function yule(scene: T.Scene, m: Models) {
   const root = new T.Group()
   root.position.set(tree.x, 0, tree.z)
+  root.scale.setScalar(0.865)
   scene.add(root)
-  m.make('Yule', root, 0, 0, 0, 1, m.canopy(m.painted))
-  const cord = m.canopy(new T.MeshLambertMaterial({ color: 0x573e25 }))
-  const gold = m.canopy(new T.MeshBasicMaterial({ color: 0xffe490 }))
+  m.make('Yule', root, 0, 0, 0, 1, m.canopy(m.painted, 'fir'))
+  const cord = m.canopy(new T.MeshLambertMaterial({ color: 0x573e25 }), 'fir')
+  const gold = m.canopy(new T.MeshBasicMaterial({ color: 0xffe490 }), 'fir')
   const bulbs: T.Vector3[] = []
   for (let k = 0; k < 5; k++) {
     const pts: T.Vector3[] = []
     for (let j = 0; j <= 90; j++) {
       const a = (j * Math.PI * 2) / 90
-      const radius = 3.25 - 0.477 * k + 0.048 * Math.cos(7 * a)
-      const h = 1.93 + k * 1.215 + 0.212 * Math.cos(4 * a + k * 1.8)
+      const swoop = 0.324 * Math.sin(a + k * 0.47)
+      const radius = 3.784 - 0.546 * k + 0.064 * Math.cos(7 * a) - 0.446 * swoop
+      const h = 1.646 + k * 1.227 + swoop + 0.146 * Math.cos(4 * a + k * 1.8)
       const v = new T.Vector3(radius * Math.sin(a), h, radius * Math.cos(a))
       pts.push(v)
       if (j % (k < 3 ? 2 : 3) === 0 && j < 90) bulbs.push(v)
     }
-    root.add(new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(pts), 94, 0.014, 4, false), cord))
+    root.add(new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(pts), 94, 0.021, 4, false), cord))
   }
-  const beads = new T.InstancedMesh(new T.SphereGeometry(0.053, 7, 6), gold, bulbs.length)
+  const brass = m.canopy(new T.MeshLambertMaterial({ color: 0xe79933, emissive: 0x904017 }), 'fir')
+  const dormant = new T.InstancedMesh(new T.SphereGeometry(0.069, 6, 5), brass, bulbs.length)
+  const beads = new T.InstancedMesh(new T.SphereGeometry(0.084, 7, 6), gold, bulbs.length)
   const lights = new T.BufferGeometry().setFromPoints(bulbs)
   const glints = new T.Points(
     lights,
@@ -287,15 +619,20 @@ export function yule(scene: T.Scene, m: Models) {
       new T.PointsMaterial({
         map: radial(['#fff', '#ffffff87', '#ffffff1b', '#ffffff00']),
         color: 0xff8518,
-        size: 0.65,
+        size: 0.83,
         blending: T.AdditiveBlending,
         depthWrite: false,
         transparent: true,
       }),
+      'fir',
     ),
   )
-  bulbs.forEach((v, i) => beads.setMatrixAt(i, new T.Matrix4().makeTranslation(v)))
-  root.add(beads, glints)
+  bulbs.forEach((v, i) => {
+    const tr = new T.Matrix4().makeTranslation(v)
+    beads.setMatrixAt(i, tr)
+    dormant.setMatrixAt(i, tr)
+  })
+  root.add(dormant, beads, glints)
   const star = new T.Group()
   star.position.y = 8.84
   const outline: T.Vector3[] = []
@@ -328,13 +665,40 @@ export function yule(scene: T.Scene, m: Models) {
   const light = glow(star, 0, 0, -0.26, 6.23, 0xff9b18, 0.71)
   star.add(core)
   root.add(star)
-  return (yaw: number, win: number, me: Elf) => {
-    m.lift.value = 0.77 * (1 - win) * (1 - T.MathUtils.smoothstep(dist(me, tree), 2.48, 5.42))
-    star.rotation.y = -yaw
-    core.visible = light.visible = win > 0
-    star.scale.setScalar(1 + win * 0.48)
-    edge.color.setHex(win ? 0xffbd37 : 0xffc354)
-    gold.color.setHex(win ? 0xfff3bd : 0xffed88)
-    glints.material.opacity = 0.9 + win * 0.6
+  const look = new T.Vector3()
+  return (
+    camera: T.Camera,
+    win: boolean,
+    ratio: number,
+    me: Elf,
+    now: number,
+    assault: boolean,
+  ) => {
+    // Raise the lower boughs and garlands together before the follow
+    // camera passes underneath. In the high placement view, draw them
+    // inward instead so there's room to see both the kit and the elf.
+    const separation = dist(me, tree)
+    const foreground =
+      (camera.position.x - me.x) * (tree.x - me.x) + (camera.position.z - me.z) * (tree.z - me.z)
+    const overShoulder = T.MathUtils.smoothstep(foreground, -4, 11)
+    const overhead = T.MathUtils.smoothstep(camera.position.y, 4.12, 7.67)
+    const near = 1 - T.MathUtils.smoothstep(separation, 2.65, 6.59)
+    const behind = overShoulder * (1 - T.MathUtils.smoothstep(separation, 6.15, 10.4))
+    m.lift.value = (1.05 * near * (1 - overShoulder) + 2.22 * behind) * (1 - overhead)
+    m.fold.value = (0.091 * near + 0.181 * behind) * overhead
+    camera.getWorldDirection(look)
+    star.rotation.y = Math.atan2(-look.x, -look.z)
+    star.rotation.z = win ? 0.054 * Math.sin(now * 0.0026) : 0
+    star.scale.setScalar(1 + Number(win) * 0.241)
+    core.visible = light.visible = win || assault
+    core.material.color.setHex(assault ? 0xff4732 : 0xffffff)
+    edge.color.setHex(assault ? 0xff371f : win ? 0xffbd37 : 0xffcc6b)
+    light.material.color.setHex(assault ? 0xfb321e : 0xffa717)
+    light.material.opacity = 0.78 + 0.23 * Math.sin(now * 0.0041)
+    gold.color.setHex(assault ? 0xfa3817 : win ? 0xfff3bd : 0xffe78a)
+    glints.material.opacity = win ? 1.41 : 1.05
+    glints.material.color.setHex(assault ? 0xff3818 : 0xff8518)
+    beads.count = Math.round(bulbs.length * (assault || win ? 1 : 0.158 + 0.842 * ratio))
+    lights.setDrawRange(0, beads.count)
   }
 }

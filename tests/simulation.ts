@@ -1,0 +1,90 @@
+import assert from 'node:assert/strict'
+import { bearing, type Vec } from '../src/game/geometry.ts'
+import { price, designs, type Design } from '../src/game/designs.ts'
+import type { Action } from '../src/game/player.ts'
+import { tune } from '../src/game/rules.ts'
+import { Shift } from '../src/game/shift.ts'
+import { chest, bench, mill, wrap, tree } from '../src/game/yard.ts'
+
+export type Choice = Pick<Action, 'choice' | 'qty' | 'id' | 'price'>
+
+// Controlled-clock fixture. Only deterministic rule tests place actors
+// directly. The expedition driver moves through the real physics instead.
+export class Trial {
+  game: Shift
+  sequence = 0
+  ids: string[] = []
+  get s() {
+    return this.game.s
+  }
+  get a() {
+    return this.s.players.a
+  }
+  get b() {
+    return this.s.players.b
+  }
+  constructor(crew = 2, seed = 72566) {
+    this.game = new Shift(seed)
+    for (const id of 'abcdef'.slice(0, crew)) {
+      this.game.join(id, 1_000_000)
+      this.ids.push(id)
+    }
+    this.unanimous()
+  }
+  send(id: string, key: Action['key'], args: Choice = {}, yaw = this.s.players[id].yaw, delay = 0) {
+    const quote =
+      key === 'buy' && args.choice && Object.hasOwn(designs, args.choice)
+        ? price(this.s, args.choice as Design)
+        : undefined
+    return this.game.press(
+      id,
+      { key, seq: ++this.sequence, round: this.s.round, yaw, price: quote, ...args },
+      this.s.now + delay,
+    )
+  }
+  ok(id: string, key: Action['key'], args: Choice = {}, yaw = this.s.players[id].yaw, delay = 150) {
+    assert.equal(
+      this.send(id, key, args, yaw, delay),
+      undefined,
+      id + ' ' + key + ' ' + JSON.stringify(args),
+    )
+  }
+  unanimous() {
+    for (const id of this.ids) this.ok(id, 'ready', {}, 0, 0)
+  }
+  advance(ms: number) {
+    this.game.advance(this.s.now + ms)
+  }
+  step(n = 1) {
+    for (let i = 0; i < n; i++) this.game.step(this.s.now + 1000 / tune.hz)
+  }
+  by(id: string, v: Vec, dx = 0, dz = v === tree ? 2.5 : 1.65) {
+    const p = this.s.players[id]
+    Object.assign(p, { x: v.x + dx, z: v.z + dz, vx: 0, vz: 0, y: 0, vy: 0 })
+    p.face = p.yaw = bearing(p, v)
+    return p
+  }
+  settings(id: string, k: 'mill' | 'bench' | 'chest' | 'wrap') {
+    return this.by(id, { mill, bench, chest, wrap }[k])
+  }
+  bell() {
+    assert.equal(this.s.phase, 'working')
+    this.game.advance(this.s.deadline)
+  }
+  reveal() {
+    assert.equal(this.s.phase, 'tally')
+    this.game.advance(this.s.deadline)
+  }
+  next(...choices: Design[]) {
+    this.bell()
+    this.reveal()
+    if (this.s.phase === 'snowflake') {
+      for (const choice of choices) this.ok('a', 'buy', { choice })
+      this.unanimous()
+    }
+  }
+  siege() {
+    for (let i = 0; i < 5; i++) this.next()
+    assert.equal(this.s.phase, 'siege')
+  }
+}

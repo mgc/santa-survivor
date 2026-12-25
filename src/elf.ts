@@ -2,8 +2,13 @@ import * as T from 'three'
 import { Models, contact, type Model, mix } from './models.ts'
 import { clamp, diff } from './game/geometry.ts'
 import { tune } from './game/rules.ts'
+import { elevation, onBridge, onDeck } from './game/terrain.ts'
+import { snowHeight } from './snow.ts'
+import { canStow, isToy, type Item } from './game/items.ts'
 import { type Elf } from './game/player.ts'
+import { bootPose, stepLength } from './stride.ts'
 const V = T.Vector3
+const leaps = [0, 0.457, 0.731, 0.27, 0.68, 1.09]
 const down = new V(0, -1, 0)
 const ease = (dt: number, speed: number) => 1 - Math.exp(-dt * speed)
 
@@ -33,24 +38,24 @@ function cloth(mesh: Model, hat: boolean) {
         y = base[3 * j + 1],
         z = base[3 * j + 2]
       if (hat) {
-        const t = clamp((-x - 0.14) * 1.45, 0, 1)
+        const t = clamp((-x - 0.14) * 1.39, 0, 1)
         a.setXYZ(
           j,
-          x + t * (swing * 0.16 - 0.039 * run),
+          x + t * (swing * 0.16 - 0.039 * run) + t * t * 0.031 * Math.sin(3.62 * time + 4 * t),
           y +
             t *
-              (0.15 * run +
+              (0.184 * run +
                 0.059 * Math.sin(time * 4 + t * 4) +
                 0.036 * run * Math.cos(time * 17 - 4 * t)),
           z + t * (run * 0.22 + 0.043 * Math.sin(time * 2.6 - t * 3)),
         )
       } else {
         const t = clamp((1.143 - y) * 1.19, 0, 1)
-        const ripple = t * t * (0.328 * run + 0.044 * Math.sin(time * 5 - 3 * t + x * 10))
+        const ripple = t * t * (0.271 * run + 0.044 * Math.sin(time * 5 - 3 * t + x * 10))
         a.setXYZ(
           j,
-          x + t * (0.31 * swing + 0.039 * Math.sin(time * 3 - t * 3)),
-          y + 0.079 * t + ripple + 0.056 * t * run * Math.sin(time * 18 - t * 5),
+          x + t * (0.31 * swing + 0.044 * Math.sin(time * 3 - t * 3) - 0.119 * t * run),
+          y + 0.121 * t + ripple + 0.056 * t * run * Math.sin(time * 18 - t * 5),
           z + t * (0.395 * run + 0.079 * Math.sin(time * 3 + x * 7 - t * 4)),
         )
       }
@@ -63,10 +68,10 @@ export function elf(scene: T.Scene, m: Models, index: number) {
     torso = new T.Group()
   scene.add(root)
   root.add(torso)
-  m.make('Coat' + index, torso)
+  m.make('Coat' + index, torso, 0, 0, 0, 1, m.wool)
   const head = m.make('Head' + index, torso)
-  const cap = cloth(m.make('Cap' + index, torso), true)
-  const cape = cloth(m.make('Cape' + index, torso), false)
+  const cap = cloth(m.make('Cap' + index, torso, 0, 0, 0, 1, m.wool), true)
+  const cape = cloth(m.make('Cape' + index, torso, 0, 0, 0, 1, m.wool), false)
   const shade = contact(root, 1.44, 1.02, 0.79)
   const sides = [-1, 1].map((side) => ({
     side,
@@ -79,33 +84,54 @@ export function elf(scene: T.Scene, m: Models, index: number) {
   }))
   const load = new T.Group()
   root.add(load)
-  const items = Array.from({ length: tune.capacity }, (_, i) => {
-    const x = i === 0 ? -0.118 : i === 1 ? 0.118 : 0,
-      y = i < 2 ? 0 : 0.177
-    const log = m.make('Log', load, x, y, 0, 0.65)
-    log.rotation.y = -0.06
-    const fruit = m.make('Fruit', load, x, y - 0.148, 0, 0.21)
-    return { log, fruit }
-  })
   let run = 0,
     phase = 0,
     yaw = 0,
     turn = 0,
-    lag = 0
+    lag = 0,
+    raising = 0
   root.visible = false
   function reset() {
     root.visible = false
-    run = phase = yaw = turn = lag = 0
+    run = phase = yaw = turn = lag = raising = 0
   }
   return {
     root,
     load,
     reset,
-    update(p: Elf, now: number, dt: number, partner?: Elf) {
+    update(
+      p: Elf,
+      now: number,
+      dt: number,
+      people: Elf[],
+      item: Item | null = p.hand,
+      victoryAge: number | null = null,
+      stamp?: (x: number, z: number, yaw: number, p: Elf) => void,
+    ) {
+      const cheering = victoryAge !== null
+      // Stagger the first two leaps, with a bent knee and the other foot
+      // reaching down before the landing. Leave the shadow on the rampart.
+      const jumpTime = (victoryAge ?? 0) - 0.357 - leaps[index]
+      const takeoff = jumpTime < 1.1 ? 5.07 : 3.83
+      const flight = Math.max(0, jumpTime < 1.1 ? jumpTime : jumpTime - 1.368)
+      const hop = Math.max(0, flight * (takeoff - 0.5 * tune.gravity * flight))
+      const spring = cheering ? Math.min(1, hop * 2) : 0
+      const riding = !!p.sled && !p.pushing
+      const downed = !p.hp
+      const jumping = !cheering && !p.on && !riding && p.y > 0.025
+      const lifting = people.some((q) => q.on === p.id)
+      raising = clamp(raising + (lifting ? dt / 0.36 : -dt / 0.225), 0, 1)
+      const arms = T.MathUtils.smoothstep(raising, 0, 1)
+      const partner = people
+        .filter((q) => q !== p)
+        .sort((a, b) => Math.hypot(p.x - a.x, p.z - a.z) - Math.hypot(p.x - b.x, p.z - b.z))[0]
+      const ground = elevation(p.x, p.z)
+      const travelled = Math.hypot(root.position.x - p.x, root.position.z - p.z)
       root.visible = true
-      root.position.set(p.x, 0, p.z)
+      root.position.set(p.x, ground + p.y + hop, p.z)
       const time = (now * 0.001) % 1000
-      const speed = Math.min(1, Math.hypot(p.vx, p.vz) / tune.speed)
+      const pace = riding || p.on || cheering ? 0 : Math.hypot(p.vx, p.vz)
+      const speed = Math.min(1, pace / tune.speed)
       run = mix(run, speed, ease(dt, 16))
       const since = now - p.swingAt,
         hs = now - p.hitAt,
@@ -113,82 +139,193 @@ export function elf(scene: T.Scene, m: Models, index: number) {
       const swing = since < 480 ? Math.sin(Math.PI * clamp(since / 480, 0, 1)) : 0
       const hit = hs < 390 ? Math.sin((Math.PI * hs) / 390) : 0
       const reach = used < 395 ? Math.sin((Math.PI * used) / 395) : 0
-      const target = since < 380 || used < 245 ? p.aim : p.face
+      const fired = now - p.fireAt
+      const attack = Math.sin(Math.PI * clamp(fired / 410, 0, 1))
+      const recoiling = item?.kind === 'shotgun' || item?.kind === 'bow'
+      const recoil = recoiling
+        ? Math.exp(-Math.max(0, fired) * 0.009) *
+          Math.sin(Math.min(Math.PI, Math.max(0, fired) * 0.016))
+        : 0
+      const boost = now - Math.max(p.boostAt, p.chopAt)
+      const stroke = Math.sin(Math.PI * clamp(boost / 325, 0, 1))
+      const sighted = item?.kind === 'bow' || item?.kind === 'shotgun' || item?.kind === 'grenade'
+      const placing =
+        item?.kind === 'sled' ||
+        item?.kind === 'barricade' ||
+        item?.kind === 'trap' ||
+        item?.kind === 'turret'
+      const target =
+        since < 380 || used < 245 || boost < 295 || fired < 370
+          ? p.aim
+          : (sighted || placing) && !riding && !cheering
+            ? p.yaw
+            : p.face
       const error = diff(target, yaw)
       yaw += error * ease(dt, since < 330 ? 28 : 16)
       turn = mix(turn, clamp(error * 0.93, -1, 1), ease(dt, 9))
       lag = mix(lag, turn, ease(dt, 7))
       root.rotation.y = -yaw
-      phase += (speed * tune.speed * dt * Math.PI) / 0.818
-      const bob = run * (0.018 + 0.045 * Math.cos(2 * phase)) + 0.009 * Math.sin(time * 3.1)
+      const length = stepLength(pace)
+      const advance =
+        pace > 0.05 && travelled < 1.51
+          ? Math.min(Math.PI * 0.91, (travelled * Math.PI) / length)
+          : 0
+      phase = (phase + advance) % (Math.PI * 2)
+      const bob =
+        (cheering ? 0.026 * Math.sin(5.83 * time + index) : 0) +
+        run * (0.018 + 0.045 * Math.cos(2 * phase)) +
+        0.009 * Math.sin(time * 3.1)
       const lunge = swing * T.MathUtils.smoothstep(since, 66, 150)
-      const lean = 0.195 * run + 0.256 * reach + 0.37 * lunge - 0.32 * hit
+      const lean = downed
+        ? 1.09
+        : riding
+          ? -0.081
+          : 0.195 * run +
+            0.256 * reach +
+            0.37 * lunge -
+            0.32 * hit +
+            0.27 * stroke -
+            0.22 * recoil +
+            (p.pushing ? 0.29 : 0)
       torso.rotation.set(
-        -lean,
+        cheering ? 0.106 + spring * 0.106 : -lean,
         0.11 * run * Math.sin(phase) - 0.49 * swing,
-        -turn * 0.265 + 0.13 * hit,
+        cheering ? (index % 2 === 0 ? 0.1 : -0.11) * (0.59 + spring) : -turn * 0.265 + 0.13 * hit,
         'YXZ',
       )
       // Pivot the upper body around the hips.
       torso.position
-        .set(0, 0.72 + bob - 0.095 * lunge, -0.218 * lunge)
+        .set(0, (downed ? 0.278 : riding ? 0.074 : 0.72) + bob - 0.095 * lunge, -0.218 * lunge)
         .sub(new V(0, 0.72, 0).applyQuaternion(torso.quaternion))
       head.rotation.y = -0.042 * Math.sin(time * 2.12 + index)
       const body = (x: number, y: number, z: number) =>
         new V(x, y, z).applyQuaternion(torso.quaternion).add(torso.position)
-      cap(lag, run, time)
-      cape(lag, run, time)
-      const carrying = !!p.toy || p.bag.length > 0
-      const armSide = index === 1 ? -1 : 1
-      load.position.set(
-        p.toy ? 0.316 : 0.352 * armSide,
-        0.974 + bob + 0.046 * reach,
-        -0.399 - 0.076 * run - 0.081 * reach,
-      )
-      load.rotation.set(
-        0.041 * run * Math.cos(phase),
-        p.toy ? 0.084 : -0.788 * armSide,
-        -0.048 + turn * 0.084,
-      )
-      items.forEach(({ fruit, log }, i) => {
-        log.visible = p.bag[i] === 'wood'
-        fruit.visible = p.bag[i] === 'berry'
-        if (i === 0) log.position.x = fruit.position.x = p.bag.length === 1 ? 0 : -0.118
-      })
+      const gust = cheering ? 0.44 + 0.24 * Math.cos(time * 2.47 + index) + spring * 0.39 : run
+      cap(lag, gust, time)
+      cape(cheering ? -0.514 + lag : lag, riding ? 0.947 : gust, time)
+      const carrying = !!item
+      const tool = canStow(item)
+      const action = Math.max(stroke, attack)
+      const armSide = index === 1 && !tool ? -1 : 1
+      const span = isToy(item) ? 0.238 : item?.kind === 'bundle' ? 0.181 : 0.27
+      if (tool) {
+        const low = item.kind === 'shotgun' || item.kind === 'bow'
+        load.position.set(
+          0.38 - 0.086 * action,
+          0.953 + bob + 0.113 * action + 0.128 * recoil,
+          -0.404 - 0.292 * action + 0.147 * recoil,
+        )
+        load.rotation.set(
+          low
+            ? -0.21 * recoil
+            : 0.24 - 0.096 * run - 1.29 * stroke - (recoiling ? 0 : 1.42 * attack),
+          low ? 0.082 : -0.39 * attack,
+          -0.244 - 0.101 * Math.sin(phase) * run + 0.26 * stroke,
+          'YXZ',
+        )
+      } else {
+        // Cradle the bottom edge with one hand and steady the side with
+        // the other. The parcel and its tag peek out beyond the cape.
+        load.position.set(
+          0.413 * armSide,
+          0.891 + bob + 0.046 * reach,
+          -0.377 - 0.076 * run - 0.081 * reach,
+        )
+        load.rotation.set(
+          0.041 * run * Math.cos(phase),
+          item?.kind === 'bundle' ? -0.655 * armSide : 0.084,
+          -0.048 + turn * 0.084,
+        )
+      }
+      if (cheering) {
+        load.position.set(
+          0.512,
+          1.769 + 0.16 * spring + 0.095 * Math.sin(time * 6.72 + index * 2),
+          -0.079,
+        )
+        load.rotation.set(-0.17, -0.25, -0.33)
+      }
       for (const { side: d, thigh, shin, boot, arm, fore, mitt } of sides) {
         const stride = phase + (d === 1 ? Math.PI : 0)
         const step = Math.cos(stride) * run
-        const air = Math.pow(Math.max(0, -Math.sin(stride)), 1.43) * run
+        const { z: sole, air, landed } = bootPose(stride, advance, length, run)
         const hip = body(d * 0.104, 0.699, 0.018)
-        const f = (stride / (2 * Math.PI)) % 1
-        // Constant ground speed on the stance half, relaxed swing on return.
-        const sole = f < 0.5 ? 0.818 * (f * 2 - 0.5) : 0.409 * Math.cos((f - 0.5) * Math.PI * 2)
-        const ankle = new V(
-          d * (0.108 + 0.023 * run),
-          0.112 + air * 0.279,
-          sole * run + 0.073 * air,
-        )
-        const knee = joint(hip, ankle, new V(d * 0.145, 0, -1), 0.326)
+        const ankle = new V(d * (0.108 + 0.023 * run), 0.112 + air * 0.279, sole + 0.073 * air)
+        if ((sighted || placing) && run > 0.01) {
+          // Align the supporting foot to actual travel when strafing.
+          const angle = diff(Math.atan2(p.vx, -p.vz), yaw)
+          ankle.x -= ankle.z * Math.sin(angle)
+          ankle.z *= Math.cos(angle)
+        }
+        if (downed) ankle.set(0.119 * d, 0.099, 0.656 + step * 0.176)
+        else if (riding) ankle.set(0.163 * d, -0.382, -0.325)
+        else if (jumping) ankle.set(0.124 * d, 0.222 + d * 0.07, 0.093 + d * 0.29)
+        else if (cheering) {
+          const leading = d === (index % 2 ? 1 : -1)
+          ankle.set(
+            0.187 * d,
+            0.105 + spring * (leading ? 0.303 : 0.061),
+            leading ? -0.192 - spring * 0.172 : 0.148 + 0.206 * spring,
+          )
+        } else if (!p.on) {
+          const x = p.x + ankle.x * Math.cos(yaw) - ankle.z * Math.sin(yaw),
+            z = p.z + ankle.x * Math.sin(yaw) + ankle.z * Math.cos(yaw)
+          const hard = onDeck(x, z) || onBridge(x, z)
+          const sink = hard ? 0 : 0.036
+          ankle.y += clamp(snowHeight(x, z) - sink - ground, -0.13, 0.145)
+          m.shadows.cast(
+            x + 0.055 * Math.sin(yaw),
+            z - 0.055 * Math.cos(yaw),
+            0.291,
+            0.476,
+            0.91 * (1 - air) ** 2,
+            yaw + d * 0.087,
+          )
+          if (landed) stamp?.(x, z, yaw + d * 0.087, p)
+        }
+        const knee = joint(hip, ankle, new V(d * 0.145, downed ? -1 : riding ? 0.21 : 0, -1), 0.326)
         segment(thigh, hip, knee, 0.32)
         segment(shin, knee, ankle, 0.306)
         boot.position.copy(ankle)
-        boot.rotation.set(-0.99 * air, -d * 0.087, 0.01)
+        boot.rotation.set(
+          downed ? -1.03 : cheering ? -0.489 * spring : -0.99 * air,
+          -d * 0.087,
+          0.01,
+        )
         const shoulder = body(d * 0.178, 1.072, 0)
         const hand = new V(
           0.264 * d + turn * 0.03,
           0.646 + bob + 0.078 * run + 0.149 * step * step,
           0.375 * step - 0.076,
         )
-        if (carrying) {
-          const target = new V(
-            d * (p.toy ? 0.219 : 0.177),
-            p.toy ? 0.024 : -0.034,
-            p.toy ? 0.046 : 0.077,
-          )
+        if (downed) hand.set(0.287 * d, 0.105, -0.494 - 0.172 * step)
+        else if (raising && !carrying && !cheering && !riding) {
+          hand.lerp(new V(0.13 * d, 1.743, -0.015), arms)
+          hand.z -= Math.sin(Math.PI * arms) * 0.41
+        } else if (p.pushing) hand.set(0.277 * d, 0.927, -0.319)
+        else if (cheering) {
+          if (d > 0 && tool) hand.copy(load.position)
+          else {
+            const cheer = time * (6.13 + index * 0.275) + index * 1.91 + d * 0.4
+            const raised = index % 3 !== 0 || d > 0
+            hand.set(
+              d * (0.536 + 0.128 * Math.cos(cheer)),
+              raised
+                ? 1.657 + 0.124 * Math.sin(cheer) + 0.115 * spring
+                : 1.105 + 0.134 * Math.cos(cheer),
+              -0.112 - 0.09 * Math.cos(cheer),
+            )
+          }
+        } else if (tool) {
+          if (d === 1) hand.copy(load.position)
+          else if (item?.kind === 'shotgun' || item?.kind === 'bow') hand.set(0.013, 1.019, -0.686)
+          else if (action > 0.01) hand.lerp(new V(0.253, 1.01, -0.638), action)
+        } else if (carrying) {
+          const target = new V(d * span, 0.018, 0.058)
           hand.copy(target.applyQuaternion(load.quaternion).add(load.position))
-        } else if (reach > 0) {
-          hand.lerp(new V(d * 0.117, 0.694, -0.588), reach)
-        }
+        } else if (reach > 0) hand.lerp(new V(d * 0.117, 0.694, -0.588), reach)
+        else if (riding) hand.set(0.221 * d, 0.167, -0.29)
+        else if (jumping) hand.set(0.641 * d, 1.038, 0.161)
         if (d === 1 && since < 422) {
           const wind = clamp(since / 98, 0, 1),
             punch = T.MathUtils.smoothstep(since, 92, tune.windup)
@@ -208,7 +345,19 @@ export function elf(scene: T.Scene, m: Models, index: number) {
         mitt.rotation.x = -0.54 * step
         mitt.scale.x = d
       }
-      shade.material.opacity = 0.72 - 0.19 * run
+      const solid = cheering || onDeck(p.x, p.z) || onBridge(p.x, p.z)
+      shade.visible = !p.on && !riding && solid
+      if (!p.on && !riding && !cheering)
+        m.shadows.cast(
+          p.x,
+          p.z,
+          0.894,
+          downed ? 1.11 : 0.763,
+          0.74 - 0.17 * run - 0.21 * Math.min(1, p.y),
+          yaw,
+        )
+      shade.position.y = cheering ? 0.006 - hop : 0.046 - p.y
+      shade.material.opacity = 0.72 - 0.19 * run - 0.21 * Math.min(1, p.y)
     },
   }
 }

@@ -1,3 +1,5 @@
+import { movingShadows } from './groundlight.ts'
+import type { Vec } from './game/geometry.ts'
 import * as T from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
@@ -7,63 +9,90 @@ export function random(seed: number) {
 }
 export type Model = T.Mesh<T.BufferGeometry, T.Material>
 export class Models {
+  readonly shadows = movingShadows()
   meshes = new Map<string, T.BufferGeometry>()
   painted = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide })
+  wool = this.painted.clone()
   lit = new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide })
   batches = new Map<
     string,
     { mat: T.Material; shadow: boolean; matrices: T.Matrix4[]; colors: T.Color[] }
   >()
+  // Keep one plane instance shared by the painted deck and all its fixtures.
+  readonly wall = new T.Plane(new T.Vector3(0, 1, 0), 300)
+  hidden(p: Vec) {
+    return this.wall.normal.x * p.x + this.wall.normal.z * p.z + this.wall.constant < -0.1
+  }
   paint = new T.Texture()
   daylight = { value: 1 }
   lift = { value: 0 }
+  fold = { value: 0 }
   eyeTarget = { value: new T.Vector3() }
+  private scenery: ((x: number, z: number, dx: number, dz: number) => void)[] = []
   // Hollow out just the obstructing foreground foliage along the boom.
   // All boughs and garlands share the same cutoff, including the tiny bulbs.
-  canopy<TMat extends T.Material>(base: TMat) {
+  canopy<TMat extends T.Material>(base: TMat, kind: 'fir' | 'roof' | 'foliage' = 'foliage') {
+    const lift = kind === 'fir'
+    const aperture = kind === 'roof' ? '1.55,.838' : lift ? '1.85,.56' : '3.619,1.339'
     const mat = base.clone()
-    mat.customProgramCacheKey = () => base.customProgramCacheKey() + '-canopy'
+    mat.alphaToCoverage = !base.transparent
+    mat.customProgramCacheKey = () => base.customProgramCacheKey() + '-' + kind
     mat.onBeforeCompile = (s, r) => {
       base.onBeforeCompile(s, r)
       s.uniforms.eyeTarget = this.eyeTarget
-      s.uniforms.lift = this.lift
-      s.vertexShader =
-        'varying vec3 viewFromCamera;uniform float lift;\n' +
-        s.vertexShader.replace(
-          '#include <project_vertex>',
-          `
-    #include <project_vertex>
+      if (lift) {
+        s.uniforms.lift = this.lift
+        s.uniforms.fold = this.fold
+      }
+      const boughs = lift
+        ? `
     vec3 localBranch=transformed;
     #ifdef USE_INSTANCING
      localBranch=(instanceMatrix*vec4(transformed,1.)).xyz;
     #endif
-    float bend=smoothstep(1.,2.98,length(localBranch.xz))*(1.-smoothstep(1.85,4.5,localBranch.y));
-    mvPosition.xyz+=mat3(viewMatrix)*vec3(0.,lift*bend,0.);
+    float base=smoothstep(.38,1.28,localBranch.y);
+    float outer=smoothstep(.4,2.6,length(localBranch.xz));
+    float bend=base*(.76+.24*outer)*(1.-smoothstep(1.89,8.13,localBranch.y));
+    vec2 tuck=localBranch.xz*(-fold*base);
+    mvPosition.xyz+=mat3(viewMatrix)*vec3(tuck.x,lift*bend,tuck.y);
     gl_Position=projectionMatrix*mvPosition;
-    viewFromCamera=mvPosition.xyz;
-   `,
+   `
+        : ''
+      s.vertexShader =
+        'varying vec3 viewFromCamera;uniform float lift, fold;\n' +
+        s.vertexShader.replace(
+          '#include <project_vertex>',
+          `#include <project_vertex>
+    ${boughs}
+    viewFromCamera=mvPosition.xyz;`,
         )
       s.fragmentShader =
         'varying vec3 viewFromCamera;uniform vec3 eyeTarget;\n' +
-        s.fragmentShader.replace(
-          '#include <clipping_planes_fragment>',
-          `
+        s.fragmentShader
+          .replace(
+            '#include <clipping_planes_fragment>',
+            `
     #include <clipping_planes_fragment>
-    float f=clamp(dot(viewFromCamera,eyeTarget)/max(.001,dot(eyeTarget,eyeTarget)),0.,1.);
+    float f=max(0.,dot(viewFromCamera,eyeTarget)/max(.001,dot(eyeTarget,eyeTarget)));
     float gap=length(viewFromCamera-eyeTarget*f);
-    float limit=mix(1.56,1.06,f);
-    float amount=smoothstep(limit-.018,limit+.028,gap);
-    float grain=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.005837))));
-    if(amount<1.&&grain>=amount)discard;
+    float limit=mix(${aperture},f)*(1.-smoothstep(.867,1.055,f));
+    if(f<1.055&&gap<limit)discard;
+    float coverage = f<1.055 ? smoothstep(limit,limit+.024,gap) : 1.;
    `,
-        )
+          )
+          .replace(
+            '#include <opaque_fragment>',
+            `
+    diffuseColor.a*=coverage;
+    #include <opaque_fragment>`,
+          )
     }
     return mat
   }
-  async load() {
+  async load(extra: string[] = []) {
     const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
     await Promise.all(
-      ['mill', 'grove', 'cast'].map(async (name) => {
+      ['mill', 'outpost', 'landmarks', 'grove', 'cast', ...extra].map(async (name) => {
         const { scene } = await loader.loadAsync('/models/' + name + '.glb')
         scene.updateMatrixWorld(true)
         scene.traverse((o) => {
@@ -118,6 +147,22 @@ export class Models {
    `,
           )
     }
+    // Bounce snow light onto coats in shadow. The bright embroidery
+    // catches more light than the wool, even as the sun goes down.
+    this.wool.onBeforeCompile = (shader, renderer) => {
+      this.painted.onBeforeCompile(shader, renderer)
+      shader.fragmentShader = shader.fragmentShader.replace(
+        '#include <opaque_fragment>',
+        `
+    float seam = smoothstep(.38, .77, min(diffuseColor.r, diffuseColor.g));
+    float velvet = 1.-abs(dot(normal,dir));
+    float bounce = .073 + .11*daylight + .14*seam + .086*velvet*velvet;
+    outgoingLight += diffuseColor.rgb * vec3(1.,.924,.863) * bounce;
+    outgoingLight += edging * mix(vec3(.052,.094,.169),vec3(.38,.157,.059),daylight);
+    #include <opaque_fragment>
+        `,
+      )
+    }
   }
   geometry(name: string) {
     const g = this.meshes.get(name)
@@ -169,17 +214,67 @@ export class Models {
   }
   flush(scene: T.Scene) {
     for (const [key, b] of this.batches) {
-      const mesh = new T.InstancedMesh(this.geometry(key.split(':')[0]), b.mat, b.matrices.length)
+      const name = key.split(':')[0]
+      const mesh = new T.InstancedMesh(this.geometry(name), b.mat, b.matrices.length)
       b.matrices.forEach((m, i) => {
         mesh.setMatrixAt(i, m)
         mesh.setColorAt(i, b.colors[i])
       })
-      mesh.receiveShadow = mesh.castShadow = b.shadow
+      mesh.castShadow = b.shadow
+      mesh.receiveShadow = b.shadow || b.mat === this.painted
       mesh.name = key
       scene.add(mesh)
+      // One draw per prop type. Compact just the instances in range when the
+      // camera changes cells, including a margin for off-screen shadow casters.
+      const radius = detailRange[name]
+      const margin = name === 'FlagFir' ? 40 : 17
+      if (!radius) continue
+      mesh.frustumCulled = false
+      mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
+      if (mesh.instanceColor) mesh.instanceColor.setUsage(T.DynamicDrawUsage)
+      this.scenery.push((x, z, dx, dz) => {
+        let count = 0
+        for (let i = 0; i < b.matrices.length; i++) {
+          const matrix = b.matrices[i]
+          const u = matrix.elements[12] - x,
+            v = matrix.elements[14] - z
+          const d = u * u + v * v
+          if (d > radius * radius || u * dx + v * dz < Math.sqrt(d) * 0.46 - margin) continue
+          mesh.setMatrixAt(count, matrix)
+          mesh.setColorAt(count++, b.colors[i])
+        }
+        mesh.count = count
+        mesh.visible = count > 0
+        mesh.instanceMatrix.needsUpdate = true
+        if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true
+      })
     }
     this.batches.clear()
   }
+  thinScenery(x: number, z: number, dx: number, dz: number) {
+    for (const cull of this.scenery) cull(x, z, dx, dz)
+  }
+}
+const detailRange: Record<string, number> = {
+  Basalt: 112,
+  DriftRock: 43,
+  Scree: 33,
+  GrassFan: 44,
+  SnowFern: 48,
+  Rowan: 50,
+  FlagFir: 99,
+  CliffRibs: 51,
+  IceFringe: 54,
+  HollySprig: 29,
+  Shale: 72,
+  FrostBank: 45,
+  PoolIce: 45,
+  Pebble: 33,
+  Reeds: 52,
+  Snowstone: 41,
+  Straw: 29,
+  Twigs: 64,
+  VeinRock: 67,
 }
 // A soft transparent contact or pool of light on the snow.
 export function radial(stops: string[]) {

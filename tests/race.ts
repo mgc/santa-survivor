@@ -1,114 +1,268 @@
-import { Client, type Room } from '@colyseus/sdk'
-import { setTimeout as sleep } from 'node:timers/promises'
+import { Client } from '@colyseus/sdk'
+import { setTimeout as delay } from 'node:timers/promises'
 import assert from 'node:assert/strict'
-import { bearing, dist, type Vec } from '../src/game/geometry.ts'
-import { type World } from '../src/game/world.ts'
-import { berry, wood, mill, stations } from '../src/game/yard.ts'
+import { mkdir, writeFile } from 'node:fs/promises'
+import type { World } from '../src/game/world.ts'
+import { Driver } from './peer.ts'
+import { mill, bench, tree } from '../src/game/yard.ts'
+import { bearing } from '../src/game/geometry.ts'
 import { tune } from '../src/game/rules.ts'
-import { url } from '../src/endpoint.ts'
 
+process.env.PORT = process.env.TEST_PORT ?? '4194'
+const { fixtures, Laboratory } = await import('./fixture.ts')
+const { url } = await import('../src/endpoint.ts')
+const game = await fixtures()
 const client = new Client(url)
-class Driver {
-  room: Room
-  s!: World
-  seq = 0
-  constructor(room: Room) {
-    this.room = room
-    room.onMessage('snap', (s: World) => (this.s = s))
-    room.onMessage('blocked', () => {})
-  }
-  get p() {
-    return this.s.players[this.room.sessionId]
-  }
-  async until(ok: () => boolean, timeout = 9000) {
-    const end = Date.now() + timeout
-    while (!this.s || !ok()) {
-      if (Date.now() > end) throw Error('SDK timeout ' + JSON.stringify(this.s))
-      await sleep(20)
-    }
-  }
-  move(x: number, z: number, yaw: number) {
-    this.room.send('input', { x, z, yaw, round: this.s.round, seq: ++this.seq })
-  }
-  async go(x: number, z: number, aim: Vec) {
-    await this.until(() => {
-      const p = this.p,
-        d = dist(p, { x, z }),
-        yaw = bearing(p, aim)
-      if (d < 0.27) {
-        this.move(0, 0, yaw)
-        return true
-      }
-      this.move((x - p.x) / d, (z - p.z) / d, yaw)
-      return false
-    })
-    await sleep(175)
-  }
-  act(key = 'e', yaw = this.p.yaw) {
-    const packet = { key, yaw, round: this.s.round, seq: ++this.seq }
-    this.room.send('press', packet)
-    this.room.send('press', packet)
-  }
-  async supply() {
-    const i = this.p.i
-    if (i) await this.go(11.2, 11.6, berry)
-    else await this.go(-4.56, 20.87, wood)
-    for (let j = 0; j < 3; j++) {
-      this.act()
-      await sleep(165)
-    }
-    assert.equal(this.p.bag.length, 3)
-    if (!i) await this.go(-7.8, 16, mill)
-    await this.go(i ? -8.44 : -9.56, -4.64, mill)
-    this.act()
-  }
+const folder = process.env.EVIDENCE_DIR ?? 'evidence/full'
+const checks: string[] = []
+function passed(name: string) {
+  console.log('✓', name)
+  checks.push(name)
 }
-const a = new Driver(await client.create('workshop'))
-const b = new Driver(await client.joinById(a.room.roomId))
-const pair = [a, b]
+let a: Driver | undefined, b: Driver | undefined
 try {
-  a.room.send('ready')
-  await b.until(() => Object.keys(b.s.players).length === 2)
-  assert.equal(b.s.phase, 'waiting')
-  await assert.rejects(client.joinById(a.room.roomId), (e) => {
-    console.log('third join refused', String(e))
-    return /locked|full|available|join|seat/i.test(String(e))
+  const red = (a = new Driver(await client.create('workshop')))
+  let blue = (b = new Driver(await client.joinById(red.room.roomId)))
+  const t = Laboratory.current
+  const until = async (test: (d: Driver) => boolean, both = true) => {
+    const deadline = Date.now() + 5000
+    while (!(both ? [red, blue] : [red]).every((r) => r.s && test(r))) {
+      if (Date.now() >= deadline)
+        throw Error('Race timeout · ' + test + ' · ' + JSON.stringify(t.s))
+      await delay(12)
+    }
+  }
+  await until((d) => Object.keys(d.s.players).length === 2)
+  // Simulate the transport closing between the two halves of JOIN_ROOM.
+  // Colyseus exposes the pending queue until acknowledgement, then removes it.
+  const pending = {
+    sessionId: 'loading',
+    _enqueuedMessages: [],
+  } as unknown as import('colyseus').Client
+  t.onJoin(pending)
+  t.onDrop(pending)
+  t.onLeave(pending)
+  await delay(64)
+  assert(!t.s.players.loading)
+  await until((d) => Object.keys(d.s.players).length === 2)
+  passed('A pre-acknowledgement disconnect leaves existing seats usable')
+  red.send('ready')
+  await until((d) => d.s.players[red.p.id].ready)
+  assert.equal(t.s.phase, 'waiting')
+  blue.send('ready')
+  await until((d) => d.s.phase === 'working')
+  passed('Explicit readiness ignores unoccupied seats')
+  const startRound = red.s.round
+  // Compete for one piece of wood. A mill order and barricade cannot
+  // each claim the same input. The waiting job remains unpaid.
+  t.change((s) => {
+    s.owned.push('barricade', 'mechanical', 'pickaxe')
+    Object.assign(s.stock, { wood: 1, ore: 1, stick: 1 })
   })
-  b.room.send('ready')
-  const both = (fn: (d: Driver) => boolean, timeout?: number) =>
-    Promise.all(pair.map((d) => d.until(() => fn(d), timeout)))
-  await both((d) => d.s.phase === 'working')
-  await Promise.all(pair.map((d) => d.supply()))
-  await both(
+  t.pose(0, mill.x, mill.z + 1.82, mill)
+  t.pose(1, bench.x, bench.z + 1.72, bench)
+  await until((d) => d.s.stock.wood === 1)
+  red.send('queue', { choice: 'robot', qty: 1 })
+  blue.send('craft', { choice: 'barricade', qty: 1 })
+  await until((d) => d.s.stock.wood === 0)
+  await delay(160)
+  for (const d of [red, blue]) {
+    const s = d.s
+    assert.equal(Number(!!s.mill.running) + Number(!!s.players[blue.p.id].hand), 1)
+    assert.equal(s.stock.stick + s.stock.ore, 1)
+    assert.equal(s.stock.wood, 0)
+  }
+  passed('Last input claimed once across two stations')
+  t.change((s, crew) => {
+    crew[1].hand = null
+    s.mill = { output: [{ id: ++s.serial, kind: 'car' }], queue: [], running: null }
+  })
+  const gift = t.s.serial
+  t.pose(0, mill.x - 0.56, mill.z + 1.65, mill)
+  t.pose(1, mill.x + 0.56, mill.z + 1.65, mill)
+  await until((d) => d.s.mill.output[0]?.id === gift)
+  red.send('e')
+  blue.send('e')
+  await until((d) => !d.s.mill.output.length)
+  function owner(s: World) {
+    const owners = Object.values(s.players).filter((p) => p.hand?.id === gift)
+    assert.equal(owners.length, 1)
+    return owners[0].id
+  }
+  assert.equal(owner(red.s), owner(blue.s))
+  passed('Repeated and concurrent chute grabs have one owner')
+  t.change((s) => {
+    const p = s.players[owner(s)]
+    p.hand = { id: gift, kind: 'car', wrap: 'ribbon' }
+  })
+  await until((d) => Object.values(d.s.players).some((p) => p.hand && 'wrap' in p.hand))
+  const [holder, slapper] = red.p.hand ? [red, blue] : [blue, red]
+  slapper.send('f', { yaw: bearing(slapper.p, holder.p) })
+  await until((d) => d.s.dropped[0]?.item?.id === gift)
+  const parcel = red.s.dropped[0]
+  t.pose(0, parcel.x - 0.42, parcel.z + 0.62, parcel)
+  t.pose(1, parcel.x + 0.42, parcel.z + 0.62, parcel)
+  await until((d) => d.s.now > parcel.at + tune.flight)
+  red.send('e', { yaw: bearing(red.p, parcel) })
+  blue.send('e', { yaw: bearing(blue.p, parcel) })
+  await until((d) => !d.s.dropped.length)
+  assert.equal(owner(red.s), owner(blue.s))
+  assert.deepEqual(t.s.players[owner(t.s)].hand, { id: gift, kind: 'car', wrap: 'ribbon' })
+  passed('One intact ribbon parcel after a slap and contested recovery')
+  const carrier = red.p.hand ? red : blue
+  t.pose(carrier.p.i, tree.x, tree.z + 2.32, tree)
+  await delay(210)
+  carrier.send('e', { yaw: 0 })
+  await until((d) => d.s.parked[0]?.id === gift)
+  assert.equal(t.s.parked.length, 1)
+  t.change((s) => {
+    s.bank = 0
+  })
+  t.advance(t.s.deadline - t.s.now)
+  await until((d) => d.s.phase === 'tally')
+  assert.equal(red.s.tally!.fancy, 1)
+  t.advance(tune.tally)
+  await until((d) => d.s.phase === 'snowflake')
+  t.change((s) => {
+    s.bank = 1
+    s.owned = ['basic', 'wooden']
+  })
+  await until((d) => d.s.bank === 1)
+  red.send('buy', { choice: 'axe' })
+  blue.send('buy', { choice: 'cane' })
+  await until((d) => d.s.bank === 0)
+  await delay(100)
+  assert.deepEqual(red.s.chosen, blue.s.chosen)
+  assert.equal(Object.keys(red.s.chosen).length, 1)
+  passed('The last banked point cannot be spent twice')
+  const won = Object.keys(red.s.chosen)[0]
+  blue.send('undo', { choice: won })
+  await until((d) => d.s.bank === 1)
+  red.send('buy', { choice: 'axe' })
+  blue.send('buy', { choice: 'axe' })
+  await until((d) => d.s.bank === 0 && !!d.s.chosen.axe)
+  assert.deepEqual(Object.keys(red.s.chosen), ['axe'])
+  const token = blue.room.reconnectionToken
+  const blueId = blue.room.sessionId
+  await blue.room.leave(false)
+  await until((d) => !d.s.players[blueId].connected, false)
+  blue = b = new Driver(await client.reconnect(token))
+  await until((d) => !!d.s.players[blueId]?.connected)
+  assert.equal(blue.room.sessionId, blueId)
+  assert.equal(blue.p.ready, false)
+  assert.equal(blue.s.bank, 0)
+  passed('Reservation reconnect during voting keeps the seat and shared edit')
+  blue.send('ready')
+  await until((d) => d.s.players[blueId].ready)
+  red.send('undo', { choice: 'axe' })
+  await until((d) => !d.s.players[blueId].ready)
+  red.send('buy', { choice: 'axe' })
+  await until((d) => d.s.bank === 0)
+  red.send('ready')
+  blue.send('ready')
+  await until((d) => d.s.phase === 'working' && d.s.day === 2)
+  assert.equal(t.s.owned.filter((k) => k === 'axe').length, 1)
+  passed('Edit cancels consent and unanimous ready installs exactly once')
+  t.change((s) => {
+    s.day = 5
+    for (const o of s.orders) o.done = o.qty
+  })
+  t.advance(t.s.deadline - t.s.now)
+  t.advance(tune.lastTally)
+  await until((d) => d.s.phase === 'vacation')
+  red.send('ready')
+  blue.send('ready')
+  await until((d) => d.s.phase === 'working' && d.s.day === 1)
+  red.send('jump', { round: startRound })
+  await delay(140)
+  assert.equal(t.crew[0].y, 0)
+  assert.equal(t.s.score, 0)
+  assert.equal(t.s.shelf.length + t.s.dropped.length + t.s.parked.length, 0)
+  passed('Same-room replay resets the campaign and rejects stale actions')
+  assert.deepEqual(t.s.designOrder, [])
+  t.advance(t.s.deadline - t.s.now)
+  t.advance(tune.tally)
+  await until((d) => d.s.phase === 'snowflake')
+  t.change((s) => {
+    s.bank = 60
+    s.owned.push(
+      'axe',
+      'pickaxe',
+      'mechanical',
+      'electronic',
+      'saw',
+      'ribbon',
+      'bow',
+      'shotgun',
+      'sled',
+      'iron',
+      'scissors',
+    )
+    s.designOrder = s.owned.slice(3)
+  })
+  await until((d) => d.s.bank === 60 && d.s.designOrder.length === 10)
+  red.blocked = []
+  blue.blocked = []
+  red.send('buy', { choice: 'trap', price: 4 })
+  blue.send('buy', { choice: 'barricade', price: 1 })
+  await until(
     (d) =>
-      !!d.s.machines.mill.finish &&
-      d.s.machines.mill.stock.wood === 1 &&
-      d.s.machines.mill.stock.berry === 2,
+      d.s.designOrder.length === 11 &&
+      [...red.blocked, ...blue.blocked].some((r) => r.startsWith('Price changed')),
   )
-  const due = a.s.machines.mill.finish
-  await both((d) => d.s.machines.mill.output?.id === 1, stations.mill.recipe.duration + 2000)
-  assert(a.s.now >= due && a.s.now - due < 300)
-  for (const d of pair) d.act()
-  await both((d) => !d.s.machines.mill.output)
-  const owners = pair.map((d) =>
-    Object.entries(d.s.players)
-      .filter(([, p]) => p.toy?.id === 1)
-      .map(([id]) => id),
+  assert.deepEqual(red.s.chosen, blue.s.chosen)
+  assert.equal(Object.keys(red.s.chosen).length, 1)
+  const first = red.s.chosen.trap ? 'trap' : 'barricade'
+  const second = first === 'trap' ? 'barricade' : 'trap'
+  const retryPrice = second === 'trap' ? 10 : 7
+  assert.equal(t.s.bank, first === 'trap' ? 56 : 59)
+  blue.send('buy', { choice: second, price: retryPrice })
+  await until((d) => d.s.bank === 49)
+  red.send('undo', { choice: first })
+  await until((d) => d.s.bank === 60 - retryPrice && !d.s.chosen[first])
+  blue.send('undo', { choice: second })
+  await until((d) => d.s.bank === 60)
+  passed(
+    'Simultaneous purchases across a price increase require a new quote and refund exact amounts',
   )
-  assert.equal(owners[0].length, 1)
-  assert.deepEqual(owners[0], owners[1])
-  console.log('One owner after concurrent and repeated chute grabs')
-  const [carrier, slapper] = a.p.toy ? [a, b] : [b, a]
-  slapper.act('f', bearing(slapper.p, carrier.p))
-  await both((d) => d.s.dropped.length === 1)
-  const snow = a.s.dropped[0]
-  assert.equal(snow.toy.id, 1)
-  await both((d) => d.s.now > snow.at + tune.flight)
-  for (const d of pair) d.act('e', bearing(d.p, snow))
-  await both((d) => !d.s.dropped.length)
-  for (const d of pair)
-    assert.equal(Object.values(d.s.players).filter((p) => p.toy?.id === 1).length, 1)
-  console.log('Only one recovery of the same car from snow')
+  red.send('ready')
+  blue.send('ready')
+  await until((d) => d.s.phase === 'working')
+  t.change((s) => (s.day = 5))
+  t.advance(t.s.deadline - t.s.now)
+  t.advance(tune.lastTally)
+  await until((d) => d.s.phase === 'siege')
+  t.change((_, [down]) => (down.hp = 0))
+  t.pose(0, 0, 9)
+  t.pose(1, 1, 9)
+  await until((d) => d.s.players[red.p.id].hp === 0)
+  const siegeRound = t.s.round
+  const rescuer = blue.room.reconnectionToken
+  await blue.room.leave(false)
+  await until((d) => !d.s.players[blueId].connected, false)
+  await delay(280)
+  assert.equal(red.s.phase, 'siege')
+  blue = b = new Driver(await client.reconnect(rescuer))
+  await until((d) => d.s.players[blueId]?.connected)
+  blue.send('e')
+  await until((d) => d.s.players[red.p.id].hp === 50)
+  assert.equal(red.s.round, siegeRound)
+  assert.equal(blue.room.sessionId, blueId)
+  passed('The last standing elf reconnects during the siege and revives a downed friend')
+  await mkdir(folder, { recursive: true })
+  await writeFile(
+    folder + '/races.json',
+    JSON.stringify(
+      {
+        clients: 2,
+        fixture: 'Isolated clock and stock, real Colyseus clients, duplicate packets',
+        checks,
+      },
+      null,
+      2,
+    ) + '\n',
+  )
 } finally {
-  await Promise.all(pair.map((d) => d.room.leave()))
+  await Promise.all([a, b].map((r) => r?.room.leave()))
+  await game.gracefullyShutdown(false)
 }

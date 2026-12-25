@@ -1,0 +1,551 @@
+// Normal-clock run. Playwright only, with no test room or access to the
+// server's clock, seed, inventory, mutable world or future orders.
+import {
+  agree,
+  action,
+  assert,
+  dist,
+  face,
+  key,
+  look,
+  menu,
+  paper,
+  phase,
+  save,
+  shot,
+  shots,
+  sleep,
+  take,
+  tune,
+  until,
+  deliver,
+} from './driver.mjs'
+import { arrive, buy, collect, gather, make, stow, store, walkTo, seconds } from './journey.mjs'
+import { designs, buyBlock, price } from '../src/game/designs.ts'
+import { demand } from '../src/game/orders.ts'
+import { ingredients, emptyStock } from '../src/game/items.ts'
+import { recipes, crafts } from '../src/game/recipes.ts'
+import { east, fen, mill, patches } from '../src/game/yard.ts'
+import { replay } from './driver.mjs'
+import { slapTarget } from '../src/game/slap.ts'
+
+const round = (t) => Math.round(t * 1000) / 1000
+const asClock = (s) => round(seconds(s))
+const beforeBell = (s) => s.deadline - s.now
+export function compare(d) {
+  const { s } = d.crew[0]
+  for (const a of d.crew.slice(1)) {
+    for (const name of [
+      'phase',
+      'day',
+      'round',
+      'started',
+      'deadline',
+      'weather',
+      'score',
+      'delivered',
+      'orders',
+      'owned',
+      'chosen',
+      'designOrder',
+      'bank',
+      'tally',
+    ]) {
+      assert.deepEqual(a.s[name], s[name], name + ' mismatch')
+    }
+  }
+}
+async function waitDay(a, test, end = 545000) {
+  const limit = Date.now() + end
+  while (!test()) {
+    if (Date.now() >= limit || a.s.phase !== 'working')
+      throw Error('day changed unexpectedly · ' + a.s.phase)
+    await sleep(124)
+  }
+}
+async function ensureTool(a, tool, log) {
+  if (a.p.pack.some((item) => item?.kind === tool)) return
+  for (const [item, amount] of Object.entries(crafts[tool]))
+    await gather(a, item, amount - a.s.stock[item], log)
+  await make(a, tool)
+  await shot(a, 'made-' + tool)
+  await stow(a)
+}
+export async function orders(a, jobs) {
+  await arrive(a, 'mill')
+  // Leave expensive jobs waiting in front so ready lines must pass them.
+  for (const k of ['console', 'robot', 'train', 'car', 'bird']) {
+    if (jobs[k]) await menu(a, 'queue', k, jobs[k])
+  }
+}
+async function dropOff(d, day) {
+  const [red] = d.crew
+  const { id } = red.p.hand
+  await arrive(red, 'tree')
+  const elapsed = await deliver(red)
+  await agree(d.crew, (q) => q.s.parked.some((t) => t.id === id), 3500, 'staging mismatch')
+  const parcel = red.s.parked.find((t) => t.id === id)
+  day.parcels.push({ ...parcel, seconds: elapsed })
+  console.log('day', day.day, '· parcel', parcel, 'at', elapsed)
+  return parcel
+}
+
+async function retrieve(d, day, parcel) {
+  const [red] = d.crew
+  assert.equal(day.openStock.wisp, 1)
+  assert.deepEqual(red.s.shelf, [parcel])
+  await arrive(red, 'chest')
+  await menu(red, 'take', parcel.id)
+  await agree(d.crew, (a) => a.s.players[red.p.id].hand?.id === parcel.id && !a.s.shelf.length)
+  assert.deepEqual(red.p.hand, parcel)
+  await shot(red, 'retrieved-robot')
+  const staged = await dropOff(d, day)
+  // A matching new line takes priority, even with yesterday's tag.
+  assert.deepEqual(staged, { ...parcel, forDay: 5 })
+  await shot(red, 'today-first')
+}
+
+async function assembly(d, n, day) {
+  const [red] = d.crew
+  for (let j = 0; j < n; j++) {
+    await arrive(red, 'mill')
+    await guardChute(red, day)
+    const id = await take(red)
+    const kind = red.p.hand.kind
+    await arrive(red, 'wrap')
+    await paper(red, red.s.owned.includes('ribbon') ? 'ribbon' : 'basic')
+    if (!j || kind === 'console') await shot(red, 'present-' + day.day + '-' + kind)
+    // In the two debt runs Red sets one finished, wrapped robot aside.
+    // Only the physical delivery earns credit, even on the final day.
+    if (day.reserve && kind === 'robot' && !day.stored) {
+      const parcel = red.p.hand
+      await store(red)
+      await agree(d.crew, (q) => q.s.shelf.some((t) => t.id === id))
+      day.stored = parcel
+      await shot(red, 'on-shelf')
+      console.log('Shelved', parcel, 'at', asClock(red.s))
+      continue
+    }
+    await dropOff(d, day)
+  }
+}
+
+// A wolf may chase the courier straight through the east gate, then
+// switch to the stationary elf at the mill. Look behind before swinging.
+const closest = (a) =>
+  a.s.enemies.filter((e) => e.hp).sort((x, y) => dist(a.p, x) - dist(a.p, y))[0]
+const fallen = (a) =>
+  Object.values(a.s.players).find((q) => q.id !== a.p.id && q.connected && !q.hp)
+async function protect(a, record) {
+  if (!a.p.hp) return
+  const friend = fallen(a)
+  if (friend) {
+    await walkTo(a, friend, 1.38)
+    await action(a, 'revive')
+    await until(() => a.s.players[friend.id].hp > 0, 2000, 'revive ' + friend.name)
+    record.revives = (record.revives || 0) + 1
+    await shot(a, 'rescue-' + a.s.day)
+    return
+  }
+  const enemy = closest(a)
+  if (!enemy || dist(a.p, enemy) > 2.25 || a.s.now - a.p.swingAt < tune.cooldown) return
+  await face(a, enemy)
+  if (slapTarget(a.p, a.s)?.id !== enemy.id) return
+  await key(a, 'f')
+  record.defended = (record.defended || 0) + 1
+  if (record.defended === 1) await shot(a, 'defend-' + a.s.day + '-' + a.p.name)
+}
+export async function guardChute(a, day) {
+  // Do not reach for a console when under attack, or leave a buddy down.
+  const stop = Date.now() + beforeBell(a.s) + 2000
+  while (a.s.phase === 'working') {
+    const e = closest(a)
+    if (a.p.hp && !fallen(a) && a.s.mill.output.length && (!e || dist(a.p, e) > 4.5)) break
+    assert(Date.now() < stop, 'waiting for chute')
+    if (a.s.dusk) await protect(a, day)
+    await sleep(123)
+  }
+  assert.equal(a.s.phase, 'working')
+  if (dist(a.p, mill) > tune.reach.mill) await arrive(a, 'mill')
+  else await face(a, mill)
+}
+export async function trip(a, n, record) {
+  const start = a.s.now
+  record.departure = asClock(a.s)
+  await walkTo(a, { x: 12, z: 1.36 })
+  await walkTo(a, east)
+  await walkTo(a, fen)
+  record.arrival = asClock(a.s)
+  for (let j = 0; j < n; j++) {
+    const choices = patches.filter((q) => q.item === 'wisp' && a.s.patches[q.id])
+    choices.sort((p, q) => dist(a.p, p) - dist(a.p, q))
+    const q = choices[0]
+    if (j === 0) {
+      await face(a, q)
+      await shot(a, 'fen-' + a.s.day)
+    }
+    await collect(a, q)
+  }
+  assert.equal(a.p.hand.items.length, n)
+  record.gathered = asClock(a.s)
+  await shot(a, 'wisps-' + a.s.day)
+  record.wildlife = a.s.enemies.map((e) => ({ kind: e.kind, distance: round(dist(e, a.p)) }))
+  await walkTo(a, east)
+  await walkTo(a, { x: 9.7, z: 1.5 })
+  await store(a)
+  record.atChest = asClock(a.s)
+  record.trip = (a.s.now - start) / 1000
+  console.log('Wisp Fen, returning', n, 'in', record.trip, 's')
+  const end = Date.now() + 15000
+  while (Date.now() < end && a.s.phase === 'working') {
+    await protect(a, record)
+    await sleep(141)
+  }
+}
+async function supply(a, jobs, day) {
+  const log = day.loads
+  if (day.day === 1) {
+    await gather(a, 'wood', 4, log)
+    // Bring back a few sticks and stones for the morning. The tools
+    // themselves stay locked until voted into the workshop at night.
+    await gather(a, 'stick', 3, log)
+    await gather(a, 'stone', 3, log)
+    return
+  }
+  const needs = emptyStock()
+  for (const [k, n] of Object.entries(jobs))
+    for (const [item, amount] of Object.entries(recipes[k].inputs)) {
+      needs[item] += n * amount
+    }
+  // Subtract existing stock after tool crafts and before starting the queue.
+  for (const item of Object.keys(ingredients)) {
+    needs[item] = Math.max(0, needs[item] - day.millStock[item])
+  }
+  for (const item of ['wood', 'berry', 'stick', 'cone', 'ore']) {
+    if (needs[item]) await gather(a, item, needs[item], log, true)
+  }
+  day.stockTime = asClock(a.s)
+  console.log('raw inputs, day', day.day, needs, day.stockTime)
+  if (needs.wisp) {
+    await waitDay(a, () => a.s.dusk)
+    const quantity = needs.wisp + Number(!!day.saveWisp)
+    assert(quantity <= tune.capacity)
+    const record = (day.wisps = { quantity, needed: needs.wisp })
+    await trip(a, quantity, record)
+  }
+}
+export async function work(d, day, recovery) {
+  const [red, blue] = d.crew
+  // The alternative strategy repays the whole empty first day. On the fifth
+  // date, fill only today's lines, leaving yesterday's robot in the chest.
+  const jobs = demand(red.s.orders.filter((o) => !recovery || day.day !== 5 || o.day === 5))
+  if (day.reserve) assert(jobs.robot > 0)
+  const n = Object.values(jobs).reduce((x, y) => x + y)
+  if (day.day === 1 && recovery) {
+    await shot(red, 'untouched-yard')
+    return
+  }
+  if (day.day === 1) {
+    // The opening left one paid job, one waiting and one delivered.
+    // Use the last two logs on the first extra of the run.
+    await Promise.all([
+      supply(blue, jobs, day),
+      (async () => {
+        await orders(red, { car: 1 })
+        await assembly(d, n + 1, day)
+      })(),
+    ])
+  } else {
+    for (const tool of ['axe', 'pickaxe'])
+      if (blue.s.owned.includes(tool)) await ensureTool(blue, tool, day.loads)
+    day.millStock = blue.s.stock
+    await Promise.all([
+      supply(blue, jobs, day),
+      (async () => {
+        await orders(red, jobs)
+        await assembly(d, n, day)
+      })(),
+    ])
+  }
+  await sleep(208)
+  compare(d)
+  const outstanding = red.s.orders.filter((o) => o.done !== o.qty)
+  if (day.reserve || (recovery && day.day === 5)) {
+    assert.equal(outstanding.length, 1)
+    const [line] = outstanding
+    assert.equal(line.kind, 'robot')
+    assert.equal(line.day, 4)
+    assert.equal(line.qty - line.done, 1)
+    assert(red.s.shelf.some((t) => t.kind === 'robot' && t.wrap === 'ribbon'))
+  } else assert.equal(outstanding.length, 0)
+  day.filled = asClock(red.s)
+  console.log('last delivery day', day.day, 'at', day.filled)
+  await shot(red, (outstanding.length && day.day === 5 ? 'owing-' : 'lit-') + day.day)
+}
+
+export async function finishShift(d, day) {
+  const [red] = d.crew
+  await walkTo(red, { x: 1.4, z: 10.65 })
+  await look(red, 0)
+  // A wolf can follow the runner through the east gate and catch an
+  // idle crew. Keep watch until the real bell; an all-down closes early.
+  let evening = false
+  day.defended ??= 0
+  const untilBell = Date.now() + beforeBell(red.s) + 8000
+  while (red.s.phase === 'working' && beforeBell(red.s) > 4900) {
+    assert(Date.now() < untilBell, 'no final countdown')
+    if (!evening && beforeBell(red.s) < 109000) {
+      evening = true
+      await shot(red, 'evening-' + day.day)
+    }
+    if (red.s.dusk) {
+      await Promise.all(d.crew.map((a) => protect(a, day)))
+    }
+    await sleep(red.s.dusk ? 132 : 452)
+  }
+  day.health = d.crew.map((a) => a.p.hp)
+  day.early = red.s.phase !== 'working'
+  if (!day.early) await shot(red, 'last-' + day.day)
+}
+
+async function decide(d, day, recovery) {
+  const [red, blue] = d.crew
+  await phase(d.crew, 'snowflake', 23500)
+  await sleep(1720)
+  compare(d)
+  assert.equal(red.s.day, day.day)
+  await shot(red, 'night-' + day.day)
+  const revealStarted = red.s.started - tune.tally
+  if (day.day === 1) {
+    await buy(red, 'axe')
+    await blue.page.click('[data-ready]')
+    await agree(d.crew, (a) => a.s.players[blue.p.id].ready)
+    await buy(blue, 'axe', true)
+    await agree(d.crew, (a) => !a.s.players[blue.p.id].ready)
+  }
+  if (day.day === 2 && recovery) {
+    // A tab refresh while voting must restore the same seat and the same
+    // workshop, including the axe. An absent voter must not keep a ballot.
+    const session = blue.p.id
+    const score = red.s.score
+    const stamp = blue.s.now
+    await blue.page.click('[data-ready]')
+    await agree(d.crew, (q) => q.s.players[session].ready)
+    await blue.page.reload()
+    await blue.page.waitForSelector('[data-ready]:visible', { timeout: 16000 })
+    await agree(
+      d.crew,
+      (q) => q.s.now > stamp && q.s.players[session]?.connected && !q.s.players[session]?.ready,
+    )
+    assert.equal(blue.p.id, session)
+    assert.equal(blue.s.score, score)
+    assert(blue.p.pack.some((item) => item?.kind === 'axe'))
+    await shot(blue, 'voting-again')
+    day.rejoined = true
+  }
+  const preferences = recovery
+    ? [['axe'], ['pickaxe', 'mechanical'], ['ribbon'], []][day.day - 1]
+    : [
+        ['axe', 'walk'],
+        ['ribbon'],
+        ['pickaxe', 'mechanical', 'electronic', 'bag'],
+        ['swiftMill', 'shoes', 'sled', 'bigChute', 'saw'],
+      ][day.day - 1]
+  day.purchases = []
+  for (const id of preferences) {
+    if (buyBlock(red.s, id)) continue
+    const actor = day.purchases.length % 2 ? blue : red
+    await buy(actor, id)
+    await agree(d.crew, (a) => a.s.chosen[id] === actor.p.name)
+    day.purchases.push({ design: id, price: price(red.s, id), by: actor.p.name })
+  }
+  await shot(blue, 'plan-' + day.day)
+  await red.page.click('[data-ready]')
+  await agree(d.crew, (a) => a.s.players[red.p.id].ready)
+  // Leave one player studying the prices. This is an ordinary open
+  // Snowflake, with no special clock or timeout on the real server.
+  const planTime = Number(process.env.NIGHT_MS || 0)
+  if (planTime > 0) {
+    await sleep(Math.max(1, revealStarted + planTime - red.s.now))
+    compare(d)
+    assert.equal(red.s.phase, 'snowflake')
+    assert(red.p.ready && !blue.p.ready)
+  }
+  await blue.page.click('[data-ready]')
+  await phase(d.crew, 'working')
+  await settleCrew(d)
+  day.nightSeconds = round((red.s.started - revealStarted) / 1000)
+  for (const { design } of day.purchases) assert(red.s.owned.includes(design))
+  console.log('day', red.s.day, 'bank', red.s.bank, 'learned', day.purchases)
+}
+async function settleCrew(d) {
+  await sleep(1110)
+  compare(d)
+  assert(d.crew.every((p) => p.p.hp === 100))
+}
+export async function campaign(d, report) {
+  const [red] = d.crew
+  const recovery = report.mode === 'recovery'
+  const catchup = report.mode === 'catchup'
+  if (catchup)
+    report.strategy =
+      'Real clock. Keep a ribbon robot and spare wisp overnight, take the parcel back out and repay the debt on Christmas Eve.'
+  if (recovery)
+    report.strategy =
+      'Real clock, no opening harvest. Repay three cars, reload during voting, deliberately shelve one robot through Christmas Eve and fight unarmed.'
+  const begin = Date.now() - (red.s.now - red.s.started)
+  report.days = []
+  const sessions = await Promise.all(d.crew.map((a) => a.ctx.newCDPSession(a.page)))
+  const sample = async (label) => {
+    const heaps = await Promise.all(
+      sessions.map(async (session) => {
+        const { usedSize, totalSize } = await session.send('Runtime.getHeapUsage')
+        return { usedSize, totalSize }
+      }),
+    )
+    ;(report.samples ??= []).push({
+      label,
+      elapsed: round((Date.now() - begin) / 1000),
+      heaps,
+      network: d.network(),
+    })
+  }
+  await sample('opening')
+  for (let day = 1; day <= 5; day++) {
+    await phase(d.crew, 'working')
+    await settleCrew(d)
+    const s = red.s
+    assert.equal(s.day, day)
+    assert.equal(s.deadline - s.started, 540000)
+    const current = {
+      day,
+      duration: s.deadline - s.started,
+      weather: s.weather,
+      opening: s.orders,
+      openStock: s.stock,
+      deliveriesAtStart: s.delivered,
+      owned: s.owned,
+      score: s.score,
+      bank: s.bank,
+      loads: [],
+      parcels: [],
+    }
+    if (day === 1 && !recovery) {
+      current.opening = report.initial.orders
+      current.openStock = report.initial.stock
+      current.parcels.push({ ...report.first.toy, seconds: report.first.seconds })
+    }
+    report.days.push(current)
+    console.log('workday', day, s.orders, 'weather', s.weather)
+    await shots(d.crew, 'morning-' + day)
+    if (day === 4 && (recovery || catchup)) {
+      current.reserve = true
+      current.saveWisp = catchup
+    }
+    if (day === 5 && catchup) await retrieve(d, current, report.days[3].stored)
+    await work(d, current, recovery)
+    await finishShift(d, current)
+    await phase(d.crew, 'tally', 9400)
+    compare(d)
+    current.tally = red.s.tally
+    const missed = (recovery && (day === 1 || day >= 4)) || (catchup && day === 4)
+    assert.equal(current.tally.missing.length, Number(missed))
+    if (recovery && day === 1) {
+      assert.equal(current.tally.earned, 1)
+      assert.equal(current.tally.made, 0)
+      assert.equal(current.tally.today, 0)
+      assert(Object.values(red.s.stock).every((q) => !q))
+    }
+    if (recovery && day === 2) assert.equal(current.tally.makeup, 3)
+    if (catchup && day === 5) {
+      assert.equal(current.tally.makeup, 1)
+      const makeup = current.parcels.filter((t) => t.forDay === 4)
+      assert.equal(makeup.length, 1)
+      assert.equal(makeup[0].kind, 'robot')
+      assert.notEqual(makeup[0].id, report.days[3].stored.id)
+      assert(
+        current.parcels.some(
+          (t) => t.kind === 'console' && t.seconds * 1000 < tune.duration - tune.duskStart,
+        ),
+      )
+    }
+    if (recovery && day === 5) {
+      assert.equal(current.tally.makeup, 0)
+      assert.equal(current.tally.target, current.tally.today)
+      assert.deepEqual(red.s.shelf, [report.days[3].stored])
+    }
+    current.finishedClock = red.s.started - s.started
+    await sample('bell-' + day)
+    console.log(
+      'cutoff',
+      current.finishedClock,
+      'crew HP',
+      current.health,
+      'dusk swings',
+      current.defended,
+    )
+    await sleep(day === 5 ? 4560 : 14130)
+    const expected = [
+      '4 days until Christmas Eve',
+      '3 days until Christmas Eve',
+      '2 days until Christmas Eve',
+      '1 day until Christmas Eve',
+      'Christmas Eve · 0 days remaining',
+    ][day - 1]
+    current.countdown = await Promise.all(
+      d.crew.map(async (a) => {
+        const header = a.page.locator('#tally header')
+        assert(await header.isVisible())
+        assert.equal(await header.locator('h1').textContent(), 'Day ' + day + ' complete')
+        const label = await header.locator('.eyebrow').textContent()
+        assert.equal(label, expected)
+        return label
+      }),
+    )
+    await shot(red, 'tally-' + day)
+    if (day < 5) await decide(d, current, recovery)
+    report.network = d.network()
+    await save(report.mode, report)
+  }
+  if (recovery) {
+    await phase(d.crew, 'siege', 15000)
+    compare(d)
+    assert(
+      red.s.owned.every((k) => !['Weapons', 'Defenses', 'Mobility'].includes(designs[k].family)),
+    )
+    const { play } = await import('./skirmish.mjs')
+    const record = (report.active = {
+      initial: red.s.enemies.find((e) => e.kind === 'santa').hp,
+      retreat: red.s.retreat,
+      crew: d.crew.length,
+      score: red.s.score,
+      presses: 0,
+      revives: 0,
+      evasions: 0,
+      damage: 0,
+      hits: 0,
+      details: [],
+    })
+    const total = red.s.delivered
+    report.beforeSiege = round((Date.now() - begin) / 1000)
+    await sample('siege')
+    await play(d, report, record)
+    report.result = { phase: record.outcome, score: record.score, delivered: total }
+    report.elapsedSeconds = round(report.beforeSiege + record.seconds)
+    await sample('replay')
+    console.log(report.result, report.elapsedSeconds)
+    return
+  }
+  await phase(d.crew, 'vacation', 15000)
+  compare(d)
+  report.elapsedSeconds = round((Date.now() - begin) / 1000)
+  report.result = { phase: red.s.phase, score: red.s.score, delivered: red.s.delivered }
+  await sleep(985)
+  await shots(d.crew, 'holiday')
+  await red.page.waitForSelector('#outcome:visible', { timeout: 7350 })
+  await sleep(1270)
+  await shot(red, 'final-score')
+  await replay(d, report)
+  await sample('replay')
+  console.log(report.result, report.elapsedSeconds)
+}

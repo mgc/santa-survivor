@@ -1,43 +1,105 @@
-import { angle, bearing, clamp, dist, gap, type Vec } from './geometry.ts'
+import { angle, bearing, clamp, dist, gap, type Vec, type Obstacle } from './geometry.ts'
 import type { Control, Elf } from './player.ts'
+import type { Defense, World } from './world.ts'
+import { hasBench } from './designs.ts'
 import { tune } from './rules.ts'
-import { limits, obstacles } from './yard.ts'
+import { limits, nearby } from './yard.ts'
+import { elevation, onDeck } from './terrain.ts'
 
-export function free(p: Vec, r: number) {
+// Adjacent posts approximate a two-and-a-half metre barricade. This keeps
+// placement, steering, projectile traces and enemy navigation in agreement.
+export function posts(b: Vec & { yaw: number }): Vec[] {
+  const dx = 0.86 * Math.cos(b.yaw),
+    dz = 0.86 * Math.sin(b.yaw)
+  return [{ x: b.x - dx, z: b.z - dz }, b, { x: b.x + dx, z: b.z + dz }]
+}
+export function barrierGap(p: Vec, b: Defense) {
+  return Math.min(...posts(b).map((v) => dist(p, v))) - 0.48
+}
+function solid(b: Obstacle, s?: World) {
+  return b.site !== 'bench' || !s || hasBench(s)
+}
+
+export function free(p: Vec, r: number, s?: World) {
   return (
     p.x > limits.left + r &&
     p.x < limits.right - r &&
     p.z > limits.north + r &&
     p.z < limits.south - r &&
-    obstacles.every((b) => gap(p, b) > r)
+    nearby(p.x, p.z, r).every((b) => !solid(b, s) || gap(p, b) > r) &&
+    !s?.defenses.some((b) => b.kind === 'barricade' && b.hp > 0 && barrierGap(p, b) <= r)
   )
 }
-export function resolve(p: Vec) {
-  const r = tune.radius
+
+function repel(p: Vec, dx: number, dz: number, min: number) {
+  const d2 = dx * dx + dz * dz
+  if (d2 >= min * min) return
+  if (!d2) {
+    p.x += min
+    return
+  }
+  const k = min / Math.sqrt(d2) - 1
+  p.x += dx * k
+  p.z += dz * k
+}
+
+export function resolve(p: Vec, r: number = tune.radius, s?: World) {
   for (let pass = 0; pass < 2; pass++) {
-    for (const b of obstacles) {
-      let dx = p.x - b.x,
+    for (const b of nearby(p.x, p.z, r)) {
+      const dx = p.x - b.x,
         dz = p.z - b.z
-      if (Math.abs(dx) > b.w + r || Math.abs(dz) > b.d + r) continue
-      if (!b.round) {
-        dx -= clamp(dx, -b.w, b.w)
-        dz -= clamp(dz, -b.d, b.d)
+      if (Math.abs(dx) > b.w + r || Math.abs(dz) > b.d + r || !solid(b, s)) continue
+      if (b.round) {
+        repel(p, dx, dz, r + b.w)
+        continue
       }
-      const d = Math.hypot(dx, dz),
-        min = r + (b.round ? b.w : 0)
-      if (d > 0 && d < min) {
-        p.x += dx * (min / d - 1)
-        p.z += dz * (min / d - 1)
-      }
+      const x = dx - clamp(dx, -b.w, b.w),
+        z = dz - clamp(dz, -b.d, b.d)
+      if (x || z) repel(p, x, z, r)
+      else if (b.w - Math.abs(dx) < b.d - Math.abs(dz)) p.x = b.x + (Math.sign(dx) || 1) * (b.w + r)
+      else p.z = b.z + (Math.sign(dz) || 1) * (b.d + r)
     }
-    p.x = clamp(p.x, limits.left, limits.right)
-    p.z = clamp(p.z, limits.north, limits.south)
+    if (s)
+      for (const b of s.defenses) {
+        if (
+          b.kind !== 'barricade' ||
+          b.hp <= 0 ||
+          Math.abs(p.x - b.x) > r + 1.4 ||
+          Math.abs(p.z - b.z) > r + 1.4
+        )
+          continue
+        for (const v of posts(b)) repel(p, p.x - v.x, p.z - v.z, r + 0.48)
+      }
+    p.x = clamp(p.x, limits.left + r, limits.right - r)
+    p.z = clamp(p.z, limits.north + r, limits.south - r)
   }
 }
-export function walk(p: Elf, u: Control, dt: number, other?: Vec) {
+
+export function speed(p: Elf, s?: World) {
+  if (!p.hp) return 0.96
+  let k = 1
+  if (s) {
+    if (s.owned.includes('walk')) k += 0.15
+    if (s.owned.includes('shoes') && !onDeck(p.x, p.z)) k += 0.2
+    if (Object.values(s.players).some((q) => q.on === p.id)) k *= 0.8
+  }
+  if (p.pushing) {
+    const dx = Math.sin(p.face),
+      dz = -Math.cos(p.face)
+    const grade = elevation(p.x - dx, p.z - dz) - elevation(p.x + dx, p.z + dz)
+    k *= clamp(0.9 + grade * 0.94, 0.72, 1.7)
+  } else if (p.hand?.kind === 'bundle') k *= 1 - 0.033 * p.hand.items.length
+  return tune.speed * k
+}
+
+// Used both by prediction and the authoritative room. Stack and seat
+// transforms are driven by the carrier and runners, never the rider.
+export function walk(p: Elf, u: Control, dt: number, others: Elf[] = [], s?: World) {
   p.yaw = u.yaw
-  const len = Math.hypot(u.x, u.z),
-    k = tune.speed / Math.max(1, len)
+  if (!p.connected || p.on || (p.sled && !p.pushing)) return
+  const len = Math.hypot(u.x, u.z)
+  if (len > 0.08) p.face = angle(u.x, u.z)
+  const k = speed(p, s) / Math.max(1, len)
   const dx = u.x * k - p.vx,
     dz = u.z * k - p.vz
   const t = Math.min(1, ((len ? tune.acceleration : tune.brake) * dt) / (Math.hypot(dx, dz) || 1))
@@ -45,31 +107,67 @@ export function walk(p: Elf, u: Control, dt: number, other?: Vec) {
   p.vz += dz * t
   p.x += p.vx * dt
   p.z += p.vz * dt
-  if (len > 0.08) p.face = angle(u.x, u.z)
-  if (other) {
+  if (p.y || p.vy) {
+    p.vy -= tune.gravity * dt
+    p.y += p.vy * dt
+    if (p.y <= 0) p.y = p.vy = 0
+  }
+  for (const other of others) {
+    if (other === p || other.i === p.i || other.on || other.sled || !other.connected || !other.hp)
+      continue
     const d = dist(p, other)
-    // Soft separation leaves enough give to slip past a teammate at the chute.
     if (d > 0 && d < 0.7) {
       const push = Math.min(1, dt * 13) * (0.7 / d - 1)
       p.x += (p.x - other.x) * push
       p.z += (p.z - other.z) * push
     }
   }
-  resolve(p)
+  resolve(p, tune.radius, s)
 }
-export function clear(a: Vec, b: Vec, ignore?: string) {
-  const steps = Math.ceil(dist(a, b) / 0.12)
-  for (let i = 1; i < steps; i++) {
-    const q = { x: a.x + ((b.x - a.x) * i) / steps, z: a.z + ((b.z - a.z) * i) / steps }
-    if (obstacles.some((o) => (!ignore || o.site !== ignore) && gap(q, o) < 0)) return false
+
+function disk(a: Vec, dx: number, dz: number, b: Vec, r: number) {
+  const x = b.x - a.x,
+    z = b.z - a.z
+  const t = clamp((x * dx + z * dz) / (dx * dx + dz * dz || 1), 0, 1)
+  return (dx * t - x) ** 2 + (dz * t - z) ** 2 < r * r
+}
+// Exact segment checks avoid missing thin posts on long ranged attacks.
+export function clear(a: Vec, b: Vec, ignore?: string, s?: World, ignoreDefense?: number, pad = 0) {
+  const dx = b.x - a.x,
+    dz = b.z - a.z
+  for (const o of nearby(a.x, a.z, Math.max(Math.abs(dx), Math.abs(dz)) + pad)) {
+    if ((ignore && o.site === ignore) || !solid(o, s)) continue
+    if (o.round) {
+      if (disk(a, dx, dz, o, o.w + pad)) return false
+      continue
+    }
+    const x = o.x - a.x,
+      z = o.z - a.z,
+      w = o.w + pad,
+      d = o.d + pad
+    if ((!dx && Math.abs(x) >= w) || (!dz && Math.abs(z) >= d)) continue
+    const x0 = dx ? (x - Math.sign(dx) * w) / dx : 0,
+      x1 = dx ? (x + Math.sign(dx) * w) / dx : 1
+    const z0 = dz ? (z - Math.sign(dz) * d) / dz : 0,
+      z1 = dz ? (z + Math.sign(dz) * d) / dz : 1
+    if (Math.max(x0, z0, 0) < Math.min(x1, z1, 1)) return false
   }
+  if (s)
+    for (const d of s.defenses) {
+      if (d.id === ignoreDefense || d.kind !== 'barricade' || d.hp <= 0) continue
+      if (posts(d).some((v) => disk(a, dx, dz, v, 0.48 + pad))) return false
+    }
   return true
 }
-export function near(p: Elf, q: Vec, r: number, site?: string) {
+
+export function near(p: Elf, q: Vec, r: number, site?: string, s?: World) {
+  const d = dist(p, q)
+  if (d > r) return false
   const a = bearing(p, q)
   return (
-    dist(p, q) <= r &&
-    (Math.cos(a - p.yaw) > -0.12 || Math.cos(a - p.face) > 0.05 || dist(p, q) < 0.89) &&
-    clear(p, q, site)
+    (Math.cos(a - p.yaw) > -0.12 || Math.cos(a - p.face) > 0.05 || d < 0.89) && clear(p, q, site, s)
   )
+}
+export function aiming(p: Elf, q: Vec, r: number, arc: number, site?: string, s?: World) {
+  return dist(p, q) <= r && Math.cos(bearing(p, q) - p.yaw) >= Math.cos(arc) && clear(p, q, site, s)
 }

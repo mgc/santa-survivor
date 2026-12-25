@@ -1,0 +1,430 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { bearing, dist, type Vec } from '../src/game/geometry.ts'
+import { speed, free } from '../src/game/movement.ts'
+import { elevation } from '../src/game/terrain.ts'
+import { cargoSize } from '../src/game/hauling.ts'
+import { target } from '../src/game/interaction.ts'
+import { flightTime } from '../src/game/inventory.ts'
+import { tune } from '../src/game/rules.ts'
+import { designs } from '../src/game/designs.ts'
+import { bench, chest, patches, routes, west } from '../src/game/yard.ts'
+import { wispNeed, wispMissing, starLit } from '../src/game/orders.ts'
+import { Trial } from './simulation.ts'
+
+function follow(t: Trial, points: Vec[], id = 'a', tolerance = 0.32) {
+  const p = t.s.players[id]
+  const started = t.s.now
+  for (const goal of points) {
+    let steps = 0
+    while (dist(p, goal) > tolerance) {
+      const d = dist(p, goal)
+      if (steps++ > 400)
+        throw Error(
+          'Stuck approaching ' + JSON.stringify(goal) + ' at ' + JSON.stringify({ x: p.x, z: p.z }),
+        )
+      t.game.input(
+        id,
+        {
+          round: t.s.round,
+          seq: ++t.sequence,
+          yaw: bearing(p, goal),
+          x: (goal.x - p.x) / d,
+          z: (goal.z - p.z) / d,
+        },
+        t.s.now,
+      )
+      t.step()
+    }
+  }
+  t.game.input(id, { round: t.s.round, seq: ++t.sequence, yaw: p.yaw, x: 0, z: 0 }, t.s.now)
+  t.step(6)
+  return (t.s.now - started) / 1000
+}
+
+test('the full marked circuit works both ways, both shortcuts connect, and the south fence is continuous', () => {
+  const t = new Trial()
+  const loop = [...routes.west, ...routes.ridge, ...routes.east, { x: 0, z: 1 }, west]
+  t.by('a', west, 0, 0)
+  const outbound = follow(t, loop)
+  const back = follow(t, loop.reverse())
+  assert(outbound > 65 && back > 65)
+  assert(Math.abs(outbound - back) < 3)
+  for (const name of ['split', 'timber'] as const) {
+    const q = new Trial()
+    q.by('a', routes[name][0], 0, 0)
+    const y = elevation(q.a.x, q.a.z)
+    const sec = follow(q, [...routes[name], ...routes.lane])
+    assert(y > 9 && sec < 27)
+    assert(dist(q.a, routes.lane.at(-1)!) < 0.42)
+  }
+  for (let x = -23; x < 23; x += 0.11) assert(!free({ x, z: 26.8 }, tune.radius, t.s))
+})
+
+test('powered movement perks apply only after commitment, terrain and bulky loads affect travel', () => {
+  const t = new Trial(),
+    { s, a } = t
+  const base = speed(a, s)
+  s.made = designs.walk.price + designs.shoes.price
+  t.bell()
+  t.reveal()
+  t.ok('a', 'buy', { choice: 'walk' })
+  t.ok('a', 'buy', { choice: 'shoes' })
+  assert.equal(speed(a, s), base)
+  t.unanimous()
+  assert(Math.abs(speed(a, s) - base * 1.35) < 0.01)
+  t.by('a', bench)
+  assert(Math.abs(speed(a, s) - base * 1.15) < 0.01)
+  a.hand = { kind: 'bundle', items: ['ore', 'ore', 'ore', 'ore'], id: 20 }
+  assert(speed(a, s) < base * 1.1)
+})
+
+test('a successful chop or cut reports the next possible action while the bundle occupies both hands', () => {
+  for (const tool of ['axe', 'pickaxe'] as const) {
+    const t = new Trial(),
+      { s, a } = t
+    s.owned.push(tool)
+    const site = patches.find((p) => p.tool === tool)!
+    t.by('a', site)
+    a.hand = { id: ++s.serial, kind: tool }
+    t.ok('a', 'e')
+    assert.equal(a.pack[0]?.kind, tool)
+    assert.match(target(a, s)?.blocked ?? '', /Hands full/)
+    assert.match(t.send('a', 'e', {}, 0, 500)!, /unload/)
+    assert.equal(s.patches[site.id], site.capacity - tune.capacity)
+    a.hand = { id: ++s.serial, kind: 'bundle', items: ['stone'] }
+    assert.match(target(a, s)?.blocked ?? '', /Unload your bundle/)
+  }
+})
+
+test('six-elf stacks reach high supplies, follow a jumping carrier and separate safely on a slap', () => {
+  const t = new Trial(6),
+    { s } = t
+  const high = patches.find((p) => p.high === 5)!
+  t.by('f', high, 1.36, -0.34)
+  assert.match(t.send('f', 'e')!, /Stack/)
+  for (let i = 4; i >= 0; i--) {
+    const me = t.ids[i],
+      other = s.players[t.ids[i + 1]]
+    t.by(me, other, 0.8, 0)
+    t.ok(me, 'lift')
+    assert.equal(other.on, me)
+  }
+  assert(s.players.f.y > 8)
+  t.by('a', high, 0, 1.7)
+  t.ok('a', 'jump')
+  t.step(8)
+  assert(s.players.f.y > 9 && s.players.f.z === t.a.z)
+  t.ok('f', 'e', {}, 0)
+  assert.equal(s.players.f.hand?.kind, 'bundle')
+  assert.equal(s.patches[high.id], high.capacity - 1)
+  t.step(25)
+  t.ok('f', 'lift')
+  assert.equal(s.players.f.on, '')
+  t.by('f', t.a, 0, 0.84)
+  t.ok('f', 'f')
+  t.advance(tune.windup)
+  for (const p of Object.values(s.players)) {
+    assert.equal(p.on, '')
+    assert.equal(p.y, 0)
+    assert.equal(p.hp, 100)
+  }
+})
+
+test('a stack carrier needs both hands until the upper elf is lowered', () => {
+  const t = new Trial(),
+    { a, b, s } = t
+  t.by('a', { x: 0, z: 4 }, 0, 0)
+  t.by('b', a, 0, -1.1)
+  const item = { id: ++s.serial, kind: 'bow' as const }
+  a.pack[0] = item
+  t.ok('a', 'lift', {}, 0)
+  assert.equal(b.on, a.id)
+  assert.match(t.send('a', 'equip', { qty: 1 })!, /Lower/)
+  assert.equal(a.hand, null)
+  assert.equal(a.pack[0], item)
+  t.ok('a', 'lift')
+  t.ok('a', 'equip', { qty: 1 })
+  assert.equal(b.on, '')
+  assert.equal(a.hand, item)
+})
+
+test('a physical sled loads 16 units, seats two riders, pushes and unloads at the chest without consuming rider slots', () => {
+  const t = new Trial(4),
+    { s, a, b } = t
+  s.owned.push('axe', 'sled')
+  s.stock.wood = 3
+  s.stock.stick = 1
+  t.by('a', bench)
+  t.ok('a', 'craft', { choice: 'sled' })
+  assert.equal(a.hand?.kind, 'sled')
+  assert.equal(s.sleds.length, 0)
+  t.by('a', { x: -1.7, z: 6 }, 0, 0)
+  t.ok('a', 'e', {}, 0)
+  const v = s.sleds[0]
+  assert(v)
+  for (let i = 0; i < 4; i++) {
+    a.hand = { kind: 'bundle', id: ++s.serial, items: ['ore', 'wood', 'wood', 'wood'] }
+    t.ok('a', 'e')
+  }
+  assert.equal(cargoSize(v), 16)
+  a.hand = { kind: 'bundle', id: ++s.serial, items: ['ice'] }
+  assert.match(t.send('a', 'e', {}, 0, 150)!, /full/)
+  t.ok('a', 'x')
+  for (const id of ['b', 'c', 'd']) {
+    t.by(id, v, 1.6, 0)
+    if (id === 'd') assert.match(t.send(id, 'ride')!, /Both/)
+    else t.ok(id, 'ride')
+  }
+  t.ok('a', 'push')
+  assert.equal(v.riders.length, 2)
+  assert.equal(v.pusher, a.id)
+  assert.equal(cargoSize(v), 16)
+  follow(t, [{ x: chest.x, z: 0 }])
+  assert(dist(v, chest) < 5.6)
+  assert.equal(target(a, s)?.kind, 'sled')
+  t.ok('a', 'e')
+  assert.equal(cargoSize(v), 0)
+  assert.equal(s.stock.wood, 12)
+  assert.equal(s.stock.ore, 4)
+  assert.equal(b.sled, v.id)
+  t.game.disconnect('b', s.now + 1)
+  assert.deepEqual(v.riders, ['c'])
+  t.ok('a', 'push')
+  assert.equal(v.pusher, '')
+  t.game.join('b', s.now + 50)
+  t.next()
+  assert.equal(s.sleds[0], v)
+  assert.equal(v.riders.length, 0)
+  assert.equal(s.stock.ore, 4)
+})
+
+test('a loaded two-rider sled can steer down the central shortcut faster than carrying a bundle on foot', () => {
+  const course = [...routes.timber, ...routes.lane]
+  const t = new Trial(),
+    { s } = t
+  const v = {
+    ...course[0],
+    yaw: Math.PI,
+    riders: [] as string[],
+    pusher: '',
+    id: 77,
+    vx: 0,
+    vz: 0,
+    cargo: Array.from({ length: 4 }, (_, i) => ({
+      id: 90 + i,
+      kind: 'bundle' as const,
+      items: Array(4).fill('wood'),
+    })),
+  }
+  s.sleds.push(v)
+  for (const id of t.ids) {
+    t.by(id, v, id === 'a' ? 1 : -1, 0)
+    t.ok(id, 'ride')
+  }
+  t.step()
+  assert.equal(cargoSize(v), 16)
+  const ride = follow(t, course.slice(1), 'a', 1.12)
+  assert.equal(cargoSize(v), 16)
+  const q = new Trial()
+  q.by('a', course[0], 0, 0)
+  q.a.hand = { kind: 'bundle', id: 81, items: ['wood', 'wood', 'wood', 'wood'] }
+  const foot = follow(q, course.slice(1))
+  assert(ride < foot, 'sled ' + ride + 's vs feet ' + foot + 's')
+})
+
+test('only dusk supplies wild wisps, in every weather; uncollected lights vanish but stored wisps stay', () => {
+  for (const weather of ['sun', 'storm', 'snow', 'fog'] as const) {
+    const t = new Trial(),
+      { s } = t
+    s.weather = weather
+    s.orders = [{ day: 1, kind: 'console', qty: 3, done: 0 }]
+    s.stock.wisp = 1
+    const raw = () => patches.filter((p) => p.item === 'wisp' && s.patches[p.id])
+    assert.equal(wispNeed(s), 3)
+    assert.equal(wispMissing(s), 2)
+    t.game.advance(s.deadline - tune.duskStart - 1)
+    assert.equal(raw().length, 0)
+    assert.equal(s.enemies.length, 0)
+    t.advance(1)
+    assert(s.dusk)
+    assert(raw().length >= 2)
+    assert(s.enemies.some((e) => e.kind === 'wolf'))
+    const w = raw()[0]
+    t.by('a', w, 0, 0)
+    t.ok('a', 'e')
+    t.by('a', chest)
+    t.ok('a', 'e')
+    assert.equal(s.stock.wisp, 2)
+    t.bell()
+    assert.equal(raw().length, 0)
+    assert.equal(s.enemies.length, 0)
+    t.reveal()
+    t.unanimous()
+    assert.equal(s.stock.wisp, 2)
+    assert.equal(raw().length, 0)
+    assert.equal(s.enemies.length, 0)
+  }
+})
+
+test('a lit star leaves the dusk threat and the full shift playable', () => {
+  const t = new Trial(),
+    { s } = t
+  for (const o of s.orders) o.done = o.qty
+  assert(starLit(s))
+  t.game.advance(s.deadline - tune.duskStart)
+  assert(starLit(s))
+  assert(s.enemies.length > 0)
+  assert.equal(s.phase, 'working')
+  assert(s.deadline > s.now)
+})
+
+test('A full shelf leaves refused cargo on the runner and still unloads the raw supplies beneath it', () => {
+  const t = new Trial()
+  const { s, a } = t
+  const lower = { kind: 'car' as const, wrap: 'ribbon' as const, id: ++s.serial }
+  const upper = { kind: 'axe' as const, id: ++s.serial }
+  const log = { kind: 'bundle' as const, items: ['wood' as const], id: ++s.serial }
+  const ice = { kind: 'bundle' as const, items: ['ice' as const], id: ++s.serial }
+  s.shelf = Array.from({ length: tune.shelf - 1 }, () => ({ kind: 'car', id: ++s.serial }))
+  s.sleds.push({
+    x: -5.2,
+    z: -2.59,
+    vx: 0,
+    vz: 0,
+    id: ++s.serial,
+    yaw: 2.373,
+    riders: [],
+    pusher: '',
+    cargo: [log, lower, upper, ice],
+  })
+  const v = s.sleds[0]
+  t.by('a', v, 1.3, 0.37)
+  assert.equal(target(a, s)?.kind, 'sled')
+  const wood = s.stock.wood
+  assert.match(t.send('a', 'e', {}, a.yaw, 150)!, /shelf full/)
+  assert.equal(s.shelf.at(-1), upper)
+  assert.deepEqual(v.cargo, [lower])
+  assert.equal(s.stock.wood, wood + 1)
+  assert.equal(s.stock.ice, 1)
+  const receipt = v.unloadedAt
+  assert.equal(receipt, s.now)
+  assert.match(t.send('a', 'e', {}, a.yaw, 150)!, /shelf full/)
+  assert.equal(receipt, v.unloadedAt)
+  s.shelf.shift()
+  t.ok('a', 'e')
+  assert.equal(s.shelf.at(-1), lower)
+  assert.equal(s.shelf.length, tune.shelf)
+  assert(!v.cargo.length)
+  assert.equal(s.stock.wood, wood + 1)
+})
+
+test('climbing down, lowering and losing a connection leave separate standing positions', () => {
+  for (const mode of ['rider', 'base', 'disconnect'] as const) {
+    const t = new Trial(),
+      { a, b, s } = t
+    t.by('a', { x: 1, z: 4 }, 0, 0)
+    t.by('b', a, 0, -1.21)
+    t.ok('a', 'lift')
+    assert.equal(b.on, a.id)
+    t.step(10)
+    if (mode === 'disconnect') {
+      t.game.disconnect('b', s.now)
+      t.game.join('b', s.now + 120)
+    } else t.ok(mode === 'rider' ? 'b' : 'a', 'lift')
+    t.step(20)
+    assert.equal(b.on, '')
+    assert.equal(b.y, 0)
+    assert(dist(a, b) > 0.69 && free(b, tune.radius, s), 'overlap after ' + mode)
+  }
+})
+
+test('a clear landing is visible to both elves even if they turned during the lift', () => {
+  const t = new Trial(),
+    { a, b } = t
+  for (let i = 0; i <= 12; ++i) {
+    t.by('a', { x: 0, z: 5 }, 0, 0)
+    t.by('b', a, 0, -1.1)
+    t.ok('a', 'lift')
+    a.yaw = 0.2
+    b.yaw = a.yaw + (i * Math.PI) / 6
+    t.ok('a', 'lift')
+    for (const { yaw } of [a, b]) {
+      const across = (b.x - a.x) * Math.cos(yaw) + (b.z - a.z) * Math.sin(yaw)
+      assert(Math.abs(across) > 0.7)
+    }
+  }
+})
+
+test('taking a sled by the handles cannot snap the riders and cargo through the fence', () => {
+  const t = new Trial()
+  const { s, a, b } = t
+  t.by('a', { x: 19.62, z: 16 }, 0, 0)
+  a.hand = { kind: 'sled', id: ++s.serial }
+  t.ok('a', 'e', {}, Math.PI / 2)
+  const v = s.sleds[0]
+  v.cargo.push({ kind: 'car', wrap: 'ribbon', id: ++s.serial })
+  t.by('b', v, -1.3, 0)
+  t.ok('b', 'ride')
+  t.step()
+  t.by('a', v, -0.15, 0)
+  const parked = structuredClone(v)
+  assert.match(t.send('a', 'push')!, /Runners blocked/)
+  t.step()
+  assert.deepEqual(v, parked)
+  assert(b.x < 23 && !a.pushing)
+  t.by('a', v, -1.52, 0)
+  t.ok('a', 'push')
+  t.step()
+  assert(a.pushing && v.x < 23 && b.x < 23)
+  assert.deepEqual(v.cargo, parked.cargo)
+})
+
+test('each lift reaches its own bough and cannot pluck supplies from ground level', () => {
+  const wood = patches.find((p) => p.id === 'wood')!
+  for (let n = 2; n <= 6; n++) {
+    const t = new Trial(n),
+      { s, ids } = t
+    const top = ids[n - 1]
+    const spot = patches.find((p) => p.high === n - 1)!
+    for (let i = 0; i < n; i++) t.by(ids[i], { x: 3, z: 15 }, 0, -1.28 * i)
+    for (let i = n - 2; i >= 0; i--) t.ok(ids[i], 'lift', {}, 0)
+    const original = s.patches.wood
+    t.by('a', wood)
+    t.step()
+    assert.match(t.send(top, 'e', {}, 0)!, /Climb down/)
+    assert.equal(s.patches.wood, original)
+    assert.equal(s.players[top].hand, null)
+    if (n > 2) {
+      t.by(
+        'a',
+        patches.find((q) => q.high === 1)!,
+      )
+      t.step()
+      assert.match(t.send(top, 'e', {}, 0)!, /Too high/)
+      assert.equal(s.players[top].hand, null)
+    }
+    const current = s.patches[spot.id]
+    t.by('a', spot, 1, -1.19)
+    t.step()
+    t.ok(top, 'e', {}, bearing(t.a, spot))
+    assert.equal(s.patches[spot.id], current - 1)
+    const item = t.s.players[top].hand
+    assert(item?.kind === 'bundle')
+    assert.deepEqual(item.items, ['cone'])
+    assert.equal(t.a.hand, null)
+    t.ok(top, 'x')
+    const falling = s.dropped[0]
+    assert.equal(falling.height, (n - 1) * tune.liftHeight)
+    assert.equal(falling.item.id, item.id)
+    assert.equal(dist(falling, t.a), 0)
+    t.ok('a', 'lift', {}, 0, 0)
+    t.advance(flightTime(falling) - 1)
+    assert.notEqual(target(t.a, s)?.kind, 'drop')
+    t.advance(1)
+    assert.equal(target(t.a, s)?.kind, 'drop')
+    t.ok('a', 'e', {}, 0, 0)
+    assert.deepEqual(t.a.hand, item)
+    assert.equal(s.dropped.length, 0)
+  }
+})

@@ -1,0 +1,535 @@
+// A shared set of isolated physical scenarios. Change the location between
+// scenarios, then drive the built client through the real inventory, attack,
+// placement, riding, crafting and party controls.
+import {
+  action,
+  agree,
+  assert,
+  bearing,
+  diff,
+  dist,
+  face,
+  go,
+  key,
+  keys,
+  look,
+  menu,
+  phase,
+  shot,
+  shots,
+  sleep,
+  target,
+  tune,
+  until,
+  use,
+} from './driver.mjs'
+import { arrive, collect, equip, make, stow, walkTo } from './journey.mjs'
+import { chest, bench, patches, routes } from '../src/game/yard.ts'
+import { cargoSize } from '../src/game/hauling.ts'
+import { placement, flightTime } from '../src/game/inventory.ts'
+import { designIds } from '../src/game/designs.ts'
+import { crafts } from '../src/game/recipes.ts'
+import { weaponStats } from '../src/game/damage.ts'
+
+const rest = () => sleep(470)
+const same = (d, test, why) => agree(d.crew, test, 4000, why)
+async function mark(t, a, x, z, heading) {
+  t.pose(a.i, x, z, heading)
+  await until(() => dist(a.p, { x, z }) < 0.26)
+  await sleep(174)
+  await look(a, typeof heading === 'number' ? heading : bearing(a.p, heading))
+}
+async function positioning(d, t, A, B) {
+  await Promise.all(d.crew.slice(0, 2).map((a, i) => mark(t, a, ...(i ? B : A))))
+  await rest()
+}
+export async function pressToPlace(d, a, name) {
+  const id = a.p.hand.id
+  const pos = placement(a.p, a.s)
+  assert(!pos.blocked, JSON.stringify(pos))
+  await rest()
+  await shot(a, name + '-plan')
+  await action(a, 'place')
+  const find = (q) => (name === 'sled' ? q.s.sleds : q.s.defenses).find((x) => x.id === id)
+  await same(d, (q) => !!find(q) && !q.s.players[a.p.id].hand, 'unable to place ' + name)
+  assert.equal(find(a).yaw, pos.yaw)
+  await sleep(190)
+  await shot(a, name + '-built')
+  return id
+}
+async function defenses(d, report, t) {
+  const [a, b] = d.crew
+  const before = { ...a.s.stock }
+  await make(a, 'trap')
+  const tag = a.p.hand
+  await rest()
+  await shot(a, 'kit-at-bench')
+  const failSpot = { x: 5.1, z: -2.633 }
+  await walkTo(a, failSpot)
+  await look(a, 0)
+  await rest()
+  assert.equal(target(a.p, a.s)?.kind, 'place')
+  assert(placement(a.p, a.s).blocked)
+  await shot(a, 'blocked')
+  await use(a)
+  assert.deepEqual(a.p.hand, tag)
+  assert(!a.s.defenses.length)
+  await go(a, 4.15, 3.92)
+  await go(b, 5.63, 3.84)
+  await face(b, a.p)
+  await key(b, 'r')
+  await same(
+    d,
+    (q) => q.s.players[b.p.id].hand?.id === tag.id && !q.s.players[a.p.id].hand,
+    'snatch',
+  )
+  await shots(d.crew, 'snatched')
+  await face(a, b.p)
+  await key(a, 'f')
+  await same(d, (q) => q.s.dropped[0]?.item.id === tag.id && !q.s.defenses.length, 'dislodge trap')
+  await sleep(tune.flight + 133)
+  const drop = a.s.dropped[0]
+  if (dist(drop, a.p) > 1.91) await go(a, drop.x, drop.z, 0.85)
+  await face(a, drop)
+  await action(a, 'drop')
+  assert.equal(a.p.hand?.id, tag.id)
+  await go(a, 2.15, 6.34)
+  await look(a, 0)
+  await key(a, 'x')
+  await same(
+    d,
+    (q) => q.s.dropped[0]?.item.id === tag.id && !q.s.defenses.length,
+    'X does not place',
+  )
+  await sleep(tune.flight + 108)
+  await action(a, 'drop')
+  await pressToPlace(d, a, 'trap')
+  await make(a, 'barricade')
+  await go(a, -3.66, 6.211)
+  await look(a, 0)
+  await pressToPlace(d, a, 'barricade')
+  await make(a, 'turret')
+  await go(a, -0.22, 10.14)
+  await look(a, 0.689)
+  await pressToPlace(d, a, 'turret')
+  const bill = { ...before }
+  for (const k of ['trap', 'barricade', 'turret'])
+    for (const [item, n] of Object.entries(crafts[k])) bill[item] -= n
+  assert.deepEqual(a.s.stock, bill)
+  assert.equal(a.s.made, 0)
+  report.placement = {
+    craftAndPay: true,
+    snatch: true,
+    slap: true,
+    reject: true,
+    loose: true,
+    units: a.s.defenses,
+  }
+  console.log('placed three individually paid defenses')
+}
+async function combat(d, report, t) {
+  const [a, b] = d.crew
+  await make(a, 'shotgun')
+  await mark(t, b, 2.6, 0.795, 0)
+  await look(a, Math.PI)
+  await rest()
+  const before = a.p.fireAt
+  await key(a, 'Tab')
+  await a.page.waitForSelector('#modal:visible')
+  await key(a, 'c')
+  const toggle = a.page.locator('#modal [data-quantity="1"]')
+  await toggle.click()
+  await sleep(273)
+  assert.equal(a.p.fireAt, before)
+  assert.equal(b.p.hp, 100)
+  await key(a, 'Escape')
+  await a.page.waitForSelector('#modal', { state: 'hidden' })
+  await face(a, b.p)
+  // Walk clear of the post and confront Blue on open ground.
+  await go(a, 2.55, -1.683)
+  await face(a, b.p)
+  const injuries = []
+  for (let i = 0; i < 4; i++) {
+    const hp = b.p.hp
+    await until(() => a.s.now - a.p.fireAt > weaponStats.shotgun.cooldown + 51)
+    await key(a, 'c')
+    await until(() => b.p.hp < hp, 1700, 'shotgun fire')
+    if (!i) await shots(d.crew, 'fire')
+    injuries.push(b.p.hp)
+  }
+  assert.equal(b.p.hp, 0)
+  await face(b, a.p)
+  const origin = b.p
+  await keys(b, 'w')
+  await sleep(873)
+  await keys(b)
+  await rest()
+  assert(dist(b.p, origin) > 0.49 && dist(b.p, origin) < 1.02)
+  await face(a, b.p)
+  if (dist(a.p, b.p) > 1.87) await go(a, b.p.x, b.p.z, 1.446)
+  await shots(d.crew, 'rescue')
+  const place = { x: b.p.x, z: b.p.z }
+  await action(a, 'revive')
+  await same(d, (q) => q.s.players[b.p.id].hp === 50, 'revive')
+  assert(dist(b.p, place) < 0.16)
+  await shots(d.crew, 'revived')
+  await stow(a)
+  await make(a, 'bow')
+  await positioning(d, t, [10, 5.14, Math.PI / 2], [16.64, 5.23, Math.PI / 2])
+  const barrel = a.s.barrels.find((v) => v.x === 20)
+  await face(a, barrel)
+  // Do not shoot through the friendly target.
+  await go(b, 18.69, 7.41)
+  await face(a, barrel)
+  const life = b.p.hp
+  await key(a, 'c')
+  await same(
+    d,
+    (q) => q.s.barrels.every((v) => v.id !== barrel.id) && q.s.players[b.p.id].hp < life,
+    'barrel detonation',
+  )
+  await shots(d.crew, 'explosion')
+  report.fire = {
+    menuSafe: true,
+    injuries,
+    crawl: dist(place, origin),
+    revive: 50,
+    explosiveDamage: life - b.p.hp,
+  }
+  console.log('menu, keyboard attack, crawl and explosive', report.fire)
+  await stow(a)
+}
+const controls = ['w', 'wd', 'd', 'ds', 's', 'sa', 'a', 'aw']
+async function guide(a, waypoint, tolerance, measures) {
+  const end = Date.now() + 6500
+  do {
+    const v = a.s.sleds[0]
+    const yaw = bearing(v, waypoint)
+    const d = dist(v, waypoint)
+    const speed = Math.hypot(v.vx, v.vz)
+    measures.peak = Math.max(speed, measures.peak)
+    if (d < tolerance + speed * 0.061) {
+      await keys(a)
+      break
+    }
+    if (Date.now() > end)
+      throw Error('Sled stopped at ' + v.x + ',' + v.z + ' en route to ' + JSON.stringify(waypoint))
+    const k = Math.round((diff(yaw, a.p.yaw) * 4) / Math.PI)
+    await keys(a, controls[(k + 8) % 8])
+    await sleep(24)
+  } while (true)
+}
+async function sled(d, report, t) {
+  const [a, b] = d.crew
+  await make(a, 'sled')
+  await make(b, 'axe')
+  await positioning(d, t, [12, -81.41, Math.PI], [9.03, -81.53, 0])
+  await haul(d, a, b, report)
+}
+
+// A continuous ride in one camera. Only the supplies, orders, designs
+// and starting positions are fixtures. The pair pay for both items.
+export async function descent(d, report, t) {
+  report.setup =
+    'Two clients, a third-day order, exact stock for an axe and a sled. Move to Timber Run before placement. Normal controls and time throughout the descent.'
+  t.change((s) => {
+    s.day = 3
+    s.owned.push('axe', 'sled')
+    s.orders = [{ day: 3, kind: 'car', qty: 8, done: 0 }]
+    s.patches.wood = s.patches.berry = 0
+    Object.assign(s.stock, { wood: 3, stone: 1, stick: 3 })
+  })
+  await same(d, (a) => a.s.owned.includes('sled'), 'ready to build')
+  d.crew[0].dragStep = 9
+  await sled(d, report, t)
+  await same(
+    d,
+    (a) => a.s.stock.wood === 16 && a.s.sleds[0].cargo.length === 0,
+    'ready for eight cars',
+  )
+  await sleep(1280)
+}
+
+// Shared with the six-player campaign. The callers supply two elves at
+// Timber Run, one carrying a paid sled kit and one with a working axe.
+export async function haul(d, a, b, report) {
+  const started = a.s.stock.wood
+  const record = (report.haul = { peak: 0 })
+  await pressToPlace(d, a, 'sled')
+  const source = patches.find((q) => q.id === 'wood6')
+  const start = b.s.now
+  assert(b.s.patches[source.id] >= 16)
+  const runner = () => a.s.sleds[0]
+  if (report.mode === 'descent') {
+    await go(a, 14.58, -80.46, 0.18)
+    // Watch the space between the axe and the sled so even the near
+    // end of Blue's walk is clear of Red's hat.
+    await look(a, -1.594, 22)
+    await shot(a, 'woodcutters')
+  } else await go(a, 14.56, -79)
+  for (let i = 0; i < 4; i++) {
+    await equip(b, 'axe')
+    await collect(b, source)
+    if (!i) await shot(b, 'chopped')
+    await walkTo(b, { x: runner().x - 0.95, z: runner().z - 0.89 })
+    await face(b, runner())
+    await action(b, 'sled')
+    await same(d, (q) => cargoSize(q.s.sleds[0]) === 4 * (i + 1), 'load sled')
+  }
+  record.loading = (a.s.now - start) / 1000
+  assert.equal(a.s.patches[source.id], 0)
+  await walkTo(a, { x: runner().x, z: runner().z - 1.51 })
+  await face(a, runner())
+  await key(a, 'g')
+  await same(d, (q) => q.s.sleds[0].pusher === a.p.id, 'push')
+  await key(b, 'v')
+  await same(d, (q) => q.s.sleds[0].riders.length === 1, 'board')
+  await look(b, Math.PI)
+  await keys(a, 'w')
+  await until(() => runner().z > -76.61, 2200, 'motion while pushing')
+  await shots([a, b], 'pushing')
+  assert.doesNotMatch(await b.page.textContent('#context'), /WASD steer/)
+  await keys(a)
+  await key(a, 'g')
+  await same(d, (q) => !q.s.sleds[0].pusher, 'release')
+  await key(a, 'v')
+  await same(d, (q) => q.s.sleds[0].riders.length === 2, 'two riders')
+  assert.equal(runner().riders[0], b.p.id)
+  await rest()
+  await shots([a, b], 'riding')
+  assert.match(await b.page.textContent('#context'), /WASD steer/)
+  await look(a, 1.725, 29)
+  await rest()
+  await shot(a, 'side')
+  await look(a, Math.PI, 0)
+  const departure = a.s.now
+  const points = [...routes.timber.slice(1), ...routes.lane.slice(1, -1)]
+  for (const [i, q] of points.entries()) {
+    await guide(b, q, i === points.length - 1 ? 0.49 : 0.99, record)
+    if (report.mode === 'descent') {
+      const v = runner()
+      const route = (record.route ??= [])
+      route.push({
+        seconds: (b.s.now - departure) / 1000,
+        x: v.x,
+        z: v.z,
+        speed: Math.hypot(v.vx, v.vz),
+        riders: v.riders.length,
+        load: cargoSize(v),
+      })
+    }
+    if ([0, 4, 7, 9].includes(i)) await shot(b, 'ride-' + i)
+  }
+  await keys(b)
+  await sleep(630)
+  if (dist(runner(), chest) > 5.22) {
+    await guide(b, { x: -5.33, z: -5.93 }, 0.468, record)
+    await sleep(560)
+  }
+  record.ride = (a.s.now - departure) / 1000
+  record.load = cargoSize(runner())
+  assert.equal(record.load, 16)
+  assert(record.peak > 6)
+  await shot(b, 'chest-side')
+  assert.match(target(b.p, b.s).label, /Unload/)
+  await action(b, 'sled')
+  await same(
+    d,
+    (q) => q.s.stock.wood === started + 16 && !q.s.sleds[0].cargo.length,
+    'unload all 16',
+  )
+  await b.page.waitForFunction(() => /Dismount/.test(document.querySelector('#prompt').textContent))
+  assert.doesNotMatch(await b.page.textContent('#prompt'), /Push|Ride/)
+  await key(a, 'v')
+  await key(b, 'v')
+  await same(d, (q) => !q.s.sleds[0].riders.length, 'dismount')
+  await walkTo(a, { x: -5.761, z: 1.027 })
+  if (report.mode === 'descent') await face(a, runner(), 41)
+  else await look(a, 0, 118)
+  await rest()
+  await shot(a, 'tracks')
+  console.log('16 logs hauled by two riders', record)
+}
+async function stacking(d, report, t) {
+  const { crew } = d
+  for (let i = crew.length; i < 6; i++) await d.open(crew[0].page.url(), i)
+  await same(d, (q) => Object.keys(q.s.players).length === 6, 'six elves')
+  const x = 4.31,
+    z = 13.46
+  await Promise.all(crew.map((a) => mark(t, a, x, z - a.i * 1.21, 0)))
+  // Begin with the top pair, then lift the standing base of each stack.
+  for (let i = 4; i >= 0; i--) {
+    await key(crew[i], 'q')
+    await same(d, (a) => a.s.players[crew[i + 1].p.id].on === crew[i].p.id, 'lift ' + i)
+  }
+  await rest()
+  await keys(crew[0], 'w')
+  await sleep(560)
+  await shots([crew[0], crew[3], crew[5]], 'six-high')
+  await keys(crew[0])
+  assert(crew[5].p.y > 8.7)
+  report.lift = { count: crew.length, height: crew[5].p.y }
+  const base = crew[0],
+    picker = crew[5]
+  const low = patches.find((q) => q.id === 'cone4')
+  const high = patches.find((q) => q.high === 5)
+  await mark(t, base, low.x, low.z - 1.65, low)
+  await face(picker, low)
+  await rest()
+  assert.match(target(picker.p, picker.s).blocked, /Climb down/)
+  await key(picker, 'e')
+  await rest()
+  assert(!picker.p.hand && picker.s.patches[low.id] === low.capacity)
+  // Start on the ridge, then walk the intact stack from ground supplies
+  // toward the marked branches. Only Teal can pick the highest cluster.
+  await walkTo(base, { x: high.x + 1.13, z: high.z - 1.19 }, 0.21)
+  await Promise.all([
+    look(base, bearing(base.p, high) - 0.4, -102),
+    look(crew[3], bearing(crew[3].p, high) + 0.38),
+    look(picker, bearing(picker.p, high) - 0.44, 40),
+  ])
+  await rest()
+  assert.equal(target(picker.p, picker.s).patch?.id, high.id)
+  await shots([base, crew[3], picker], 'bough')
+  await use(picker)
+  await same(
+    d,
+    (a) =>
+      a.s.players[picker.p.id].hand?.items[0] === 'cone' &&
+      a.s.patches[high.id] === high.capacity - 1,
+    'pinecone from the highest bough',
+  )
+  report.lift.harvest = {
+    height: picker.p.y,
+    patch: high.id,
+    by: picker.p.name,
+    item: picker.p.hand,
+  }
+  await shot(picker, 'high-cone')
+  const { item } = report.lift.harvest
+  const fallen = (a) => a.s.dropped.find((g) => g.item.id === item.id)
+  await key(picker, 'x')
+  await same(d, (a) => fallen(a)?.height === picker.p.y, 'drop from shoulder height')
+  const falling = fallen(base)
+  report.lift.airtime = flightTime(falling)
+  assert(report.lift.airtime > 1000)
+  await sleep(382)
+  await shot(crew[3], 'falling')
+  await key(base, 'q')
+  await same(d, (a) => Object.values(a.s.players).every((p) => !p.y && !p.on), 'safe lowering')
+  await until(() => base.s.now >= falling.at + report.lift.airtime)
+  await rest()
+  await action(base, 'drop')
+  await same(
+    d,
+    (a) => !fallen(a) && a.s.players[base.p.id].hand?.id === item.id,
+    'recover high cone',
+  )
+  report.lift.recovered = base.p.hand
+  await shot(base, 'lowered')
+  console.log('lift and lower, all six')
+}
+async function morning(d, report, t) {
+  const [a] = d.crew
+  const before = a.s
+  t.advance(t.s.deadline - t.s.now + 40)
+  await phase(d.crew, 'tally')
+  t.advance(tune.tally + 50)
+  await phase(d.crew, 'snowflake')
+  await Promise.all(d.crew.map((q) => q.page.click('[data-ready]')))
+  await phase(d.crew, 'working')
+  await sleep(1500)
+  await same(d, (q) => q.s.day === 4, 'dawn')
+  assert.deepEqual(a.s.defenses, before.defenses)
+  assert.deepEqual(a.s.stock, before.stock)
+  assert.equal(a.s.sleds.length, before.sleds.length)
+  assert.equal(a.s.sleds[0].x, before.sleds[0].x)
+  await mark(t, a, -5.761, 1.027, 0)
+  if (report.mode === 'descent') await face(a, runner(), 41)
+  else await look(a, 0, 118)
+  await rest()
+  await shot(a, 'fresh-snow')
+  report.morning = { defenses: a.s.defenses.length, sleds: a.s.sleds.length, day: a.s.day }
+}
+export async function field(d, report, t) {
+  t.change((s) => {
+    s.day = 3
+    s.bank = 2
+    s.score = 40
+    s.delivered = 9
+    s.orders = [
+      { day: 1, kind: 'car', qty: 3, done: 3 },
+      { day: 2, kind: 'train', qty: 4, done: 4 },
+      { day: 3, kind: 'bird', qty: 4, done: 2 },
+      { day: 3, kind: 'robot', qty: 3, done: 0 },
+    ]
+    s.owned = [...designIds]
+    for (const k of Object.keys(s.stock)) s.stock[k] = 25
+    s.patches.wood = s.patches.berry = 0
+  })
+  await same(d, (q) => q.s.day === 3, 'field setup')
+  await defenses(d, report, t)
+  await combat(d, report, t)
+  await sled(d, report, t)
+  await stacking(d, report, t)
+  await morning(d, report, t)
+}
+
+// In a separate room supply only designs and ingredients. Inspect both sides
+// before and after live shots, including indirect harm and a clear throw.
+export async function aim(d, report, t) {
+  const [a, b] = d.crew
+  t.change((s) => {
+    s.day = 3
+    s.orders = [{ day: 3, kind: 'robot', qty: 2, done: 0 }]
+    s.owned = [...designIds]
+    for (const k of Object.keys(s.stock)) s.stock[k] = 12
+  })
+  await same(d, (q) => q.s.day === 3, 'practice yard')
+  const check = async (name, expected) => {
+    await rest()
+    const label = await a.page.locator('#context .exposed').allTextContents()
+    assert.deepEqual(label, expected ? [expected] : [])
+    assert.equal(await a.page.locator('#dot.risk').count(), Number(!!expected))
+    assert.equal(await b.page.locator('#dot.risk').count(), 0)
+    assert.equal(
+      await a.page.locator('#labels .exposed').count(),
+      Number(!!expected?.includes('Blue')),
+    )
+    await shots(d.crew, name)
+    report.warnings.push({ name, label })
+  }
+  report.warnings = []
+  await make(a, 'shotgun')
+  await positioning(d, t, [3.2, 12, 0], [5.25, 6.61, Math.PI])
+  await check('spread', 'Friendly fire · Blue')
+  await key(a, 'c')
+  await same(d, (q) => q.s.players[b.p.id].hp === 75, 'spread can hit Blue')
+  await stow(a)
+  await make(a, 'bow')
+  await positioning(d, t, [10, 5, Math.PI / 2], [18.64, 7.53, Math.PI / 2])
+  await check('powder', 'Friendly fire · Blue')
+  await key(a, 'c')
+  await same(d, (q) => q.s.players[b.p.id].hp === 31, 'barrel can hit Blue')
+  await stow(a)
+  await make(a, 'grenade')
+  await positioning(d, t, [4.1, 14, 0], [7.49, 5.4, Math.PI])
+  await check('in-circle', 'Friendly fire · Blue')
+  await positioning(d, t, [8.17, 14, 0], [1.5, 6, Math.PI])
+  await check('clear')
+  const life = b.p.hp
+  await key(a, 'c')
+  await same(
+    d,
+    (q) => !q.s.players[a.p.id].hand && q.s.flashes.some((e) => e.kind === 'blast'),
+    'grenade thrown',
+  )
+  await shot(a, 'thrown')
+  assert(b.p.hp >= life)
+  await make(a, 'grenade')
+  await positioning(d, t, [-13.5, 0.32, 0], [2.13, 4.5, Math.PI])
+  await check('wall', 'Blast zone · You')
+  await key(a, 'c')
+  await same(d, (q) => q.s.players[a.p.id].hp === 38, 'rebound harms thrower')
+  report.damage = { spread: 25, chain: 44, self: 62 }
+}

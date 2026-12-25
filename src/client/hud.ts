@@ -1,150 +1,301 @@
-import * as T from 'three'
-import { bearing, clamp, diff, dist } from '../game/geometry.ts'
-import { target } from '../game/interaction.ts'
-import { ingredients, ingredientIds, products, type Ingredient } from '../game/items.ts'
-import { shortage } from '../game/machine.ts'
+import type { Camera } from 'three'
+import { muted, toggleSound } from '../audio.ts'
+import { designs, type Design } from '../game/designs.ts'
+import { dist } from '../game/geometry.ts'
+import { stationAt, target } from '../game/interaction.ts'
+import { isToy, itemName } from '../game/items.ts'
 import type { Elf } from '../game/player.ts'
-import { tune } from '../game/rules.ts'
-import { canSlap } from '../game/slap.ts'
-import type { World } from '../game/world.ts'
-import { mill, stations } from '../game/yard.ts'
+import { live, ended, online, type World } from '../game/world.ts'
+import { dayView } from './day.ts'
+import { destination, guidance, places, type Destination, type Guide } from './guide.ts'
+import { icon, installIcons } from './icons.ts'
+import { menus } from './menus.ts'
+import { el, html, swatch, txt, type Send } from './signs.ts'
+import { snowflake } from './snowflake.ts'
+import { tally } from './tally.ts'
+export { el } from './signs.ts'
 
-export const el = <E extends HTMLElement = HTMLElement>(s: string) => document.querySelector<E>(s)!
-
-function quantity(item: Ingredient, n: number) {
-  const labels = ingredients[item]
-  return n + ' ' + (n === 1 ? labels.singular : labels.plural)
+function lobbyView(send: Send) {
+  const status = el('#status'),
+    roster = el('#roster'),
+    ready = el('#ready')
+  html(el('.wordmark span'), icon('tree'))
+  ready.onclick = () => send({ key: 'ready' })
+  return (s: World, p: Elf) => {
+    const crew = online(s),
+      n = crew.filter((q) => q.ready).length,
+      total = crew.length
+    const alone = total < 2
+    txt(status, alone ? 'Waiting for an elf' : n + ' of ' + total + ' ready')
+    txt(
+      el('#join-hint'),
+      alone
+        ? 'Invite 1–5 friends. Wrap and deliver all five orders by Christmas Eve.'
+        : 'Deliver five days of presents by Christmas Eve. Leave work unfinished and face Santa.',
+    )
+    txt(
+      el('#decision'),
+      alone
+        ? 'Two elves can start together.'
+        : 'The first shift starts when everyone here is ready.',
+    )
+    txt(
+      ready,
+      p.ready ? 'Ready · Cancel' : n === total - 1 && !alone ? 'Ready & start' : 'Ready up',
+    )
+    ready.className = p.ready ? 'chosen' : 'gold'
+    const list = Object.values(s.players).sort((a, b) => a.i - b.i)
+    html(
+      roster,
+      list
+        .map(
+          (q) =>
+            '<div class="seat' +
+            (q.ready ? ' ready' : '') +
+            (!q.connected ? ' out' : '') +
+            (list.length === 1 ? ' first' : '') +
+            '">' +
+            swatch(q) +
+            '<p><strong>' +
+            q.name +
+            (p.id === q.id ? ' · You' : '') +
+            '</strong><small>' +
+            (!q.connected ? 'Reconnecting…' : q.ready ? 'Ready' : 'Not ready') +
+            '</small></p>' +
+            (q.ready ? icon('tick') : '') +
+            '</div>',
+        )
+        .join(''),
+    )
+  }
 }
 
-export function createHud(camera: T.Camera) {
-  let started = 0,
+export function createHud(camera: Camera, send: Send, clear: () => void) {
+  installIcons()
+  const lobby = el('#lobby'),
+    room = el('#room'),
+    controls = el('#controls'),
+    play = el('#play'),
+    note = el('#note')
+  const cabin = el('#snowflake'),
+    shipment = el('#tally'),
+    ending = el('#outcome')
+  const day = dayView(camera),
+    waiting = lobbyView(send),
+    flake = snowflake(send),
+    review = tally(send)
+  let state: World | undefined, local: Elf | undefined, guide: Guide | undefined
+  let requested = false,
+    dismissed = false,
+    pinned: Destination | undefined
+  let begun = 0,
     notice = 0
-  const { recipe } = stations.mill
-  const inputs = ingredientIds.filter((item) => recipe.inputs[item])
-  const order = el('#order')
-  order.prepend(products[recipe.output].order)
-  const icon = document.createElement('img')
-  icon.src = '/' + recipe.output + '.svg'
-  icon.alt = ''
-  order.prepend(icon)
-  el('#recipe').innerHTML =
-    'Recipe ' +
-    inputs
-      .map(
-        (item) =>
-          '<b>' + recipe.inputs[item] + '</b><img src="/' + item + '.svg" alt="' + item + '" />',
-      )
-      .join('+ ')
-  const slots = Array.from({ length: tune.capacity }, () => document.createElement('i'))
-  el('#slots').append(...slots)
+  let previous: World | undefined
+  const station = menus(send, release, navigate)
+  controls.onclick = () => station.open('help')
 
+  function release() {
+    if (document.pointerLockElement) document.exitPointerLock()
+    clear()
+  }
+  function navigate(where: Destination | 'guide' | undefined) {
+    if (!state || !local) return
+    dismissed = false
+    requested = where === 'guide'
+    pinned = where === 'guide' ? undefined : where
+    if (pinned) {
+      const found = destination(pinned, state, local)
+      if (!found) {
+        toast('No supplies left here')
+        pinned = undefined
+      } else toast('Following ' + found.label + ' · J to clear')
+    }
+  }
+  function toast(message: string) {
+    txt(note, message)
+    note.hidden = false
+    notice = performance.now() + 2500
+  }
   function reset(time: number) {
-    started = time
+    begun = time
     notice = 0
-    el('#outcome').hidden = true
+    station.close()
+    pinned = guide = undefined
+    requested = dismissed = false
+    const dawn = state?.phase === 'snowflake'
+    state = local = undefined
+    el('#loading').hidden = true
+    lobby.hidden = play.hidden = shipment.hidden = ending.hidden = note.hidden = true
+    cabin.hidden = !dawn
+    cabin.inert = dawn
+    cabin.classList.toggle('waking', dawn)
   }
-  function toast(msg: string) {
-    el('#note').textContent = msg
-    notice = performance.now() + 1650
+  cabin.onanimationend = (e) => {
+    if (e.target === cabin && cabin.inert) cabin.hidden = true
   }
-
-  const proj = new T.Vector3()
-  function anchor(element: HTMLElement, pos: { x: number; z: number }, y: number, offset: number) {
-    proj.set(pos.x, y, pos.z).project(camera)
-    element.style.left = clamp(((1 + proj.x) * innerWidth) / 2, 100, innerWidth - 100) + 'px'
-    // When the target lines up with the elf, slide the cue below the boots.
-    const clearance =
-      offset > 0
-        ? innerHeight * 0.835 * (1 - T.MathUtils.smoothstep(Math.abs(proj.x), 0.147, 0.246))
-        : 0
-    element.style.top =
-      clamp(
-        Math.max(((1 - proj.y) * innerHeight) / 2 + offset, clearance),
-        64,
-        innerHeight * 0.868,
-      ) + 'px'
+  function key(code: string, latest?: World) {
+    if (code === 'KeyN') {
+      toggleSound()
+      toast(muted() ? 'Sound off' : 'Sound on')
+      return true
+    }
+    if (!state || !local) return false
+    // An item can arrive after the latest drawn frame. Resolve a new
+    // interaction against the freshest state we have received, too.
+    const s = latest ?? state,
+      p = local
+    if (s.phase === 'snowflake' && code === 'Escape') {
+      flake.escape()
+      return true
+    }
+    if (station.active) {
+      if (code === 'KeyH' && station.active !== 'help') station.open('help')
+      else if (code === 'KeyM' && station.active !== 'orders' && live(s)) station.open('orders')
+      else if (['Escape', 'Tab', 'KeyH', 'KeyM', 'KeyE'].includes(code)) station.close()
+      else return false
+      return true
+    }
+    if (code === 'KeyH' && (live(s) || s.phase === 'waiting')) {
+      station.open('help')
+      return true
+    }
+    if (!live(s)) return false
+    if (code === 'KeyJ') {
+      if (!pinned && !s.delivered && s.phase === 'working') {
+        dismissed = !dismissed
+        requested = false
+        toast(dismissed ? 'Guide hidden · J to show' : 'Next-step guide on')
+        return true
+      }
+      const active = !!pinned || requested
+      navigate(active ? undefined : 'guide')
+      toast(active ? 'Waypoint cleared' : 'Next-step guide on')
+      return true
+    }
+    if (code === 'KeyM') {
+      station.open('orders')
+      return true
+    }
+    if (code === 'Tab') {
+      const k = stationAt(p, s)
+      station.open(k && !(s.phase === 'siege' && (k === 'mill' || k === 'wrap')) ? k : 'orders')
+      return true
+    }
+    if (code === 'KeyE') {
+      const at = target(p, s)
+      if (at?.menu && !at.blocked) {
+        station.open(at.menu)
+        return true
+      }
+    }
+    return false
   }
-  function clock(ms: number) {
-    const n = Math.ceil(Math.max(0, ms) / 1000)
-    return String(Math.floor(n / 60)).padStart(2, '0') + ':' + String(n % 60).padStart(2, '0')
+  function changes(s: World, p: Elf) {
+    if (previous) {
+      for (const q of Object.values(s.players)) {
+        if (q.id === p.id) continue
+        const before = previous.players[q.id]
+        if (!before) toast(q.name + ' joined the crew')
+        else if (q.connected !== before.connected)
+          toast(q.name + (q.connected ? ' is back' : ' disconnected · Seat held for 60s'))
+      }
+      for (const q of Object.values(previous.players))
+        if (!s.players[q.id]) toast(q.name + ' left the room')
+      if (s.phase === 'snowflake' && previous.phase === 'snowflake') {
+        for (const [k, who] of Object.entries(s.chosen)) {
+          if (!Object.hasOwn(previous.chosen, k)) toast(who + ' chose ' + designs[k as Design].name)
+        }
+        for (const k of Object.keys(previous.chosen))
+          if (!Object.hasOwn(s.chosen, k)) toast(designs[k as Design].name + ' refunded')
+      }
+      if (live(s) && s.round === previous.round) {
+        const before = previous.players[p.id]
+        if (before?.hp === 0 && p.hp > 0) toast('Revived · Half health')
+        if (
+          s.phase === 'working' &&
+          s.delivered &&
+          !requested &&
+          isToy(p.hand) &&
+          !isToy(before?.hand)
+        )
+          toast(
+            itemName(p.hand) +
+              (p.hand.wrap ? ' · Deliver under the tree' : ' · Take to the wrapping table'),
+          )
+        if (s.made > previous.made && s.delivered > 0) toast('Toy ready at the chute')
+        if (s.delivered > previous.delivered) {
+          const today = s.orders.filter((o) => o.day === s.day)
+          const done = today.reduce((n, o) => n + o.done, 0),
+            total = today.reduce((n, o) => n + o.qty, 0)
+          const gift = s.parked.at(-1)
+          toast(
+            !gift?.forDay
+              ? 'Extra delivered · +1 at the bell'
+              : gift.forDay !== s.day
+                ? 'Make up delivered · Dec ' + (gift.forDay + 19)
+                : done + ' of ' + total + ' delivered',
+          )
+        }
+      }
+    }
+    previous = s
   }
-  let bag = ''
-  function update(s: World, p: Elf, remote: Elf | undefined, now: number, time: number) {
-    const waiting = s.phase === 'waiting',
-      playing = s.phase === 'working'
-    const remain = waiting ? tune.duration : s.deadline - (s.ended || now)
-    el('#time').textContent = clock(remain)
-    el('#clock').classList.toggle('urgent', remain < 20000)
-    el('#count').textContent = s.parked.length + ' / ' + tune.quota
-    el('#status').textContent = waiting
-      ? s.round
-        ? 'Your partner left · Waiting for an elf'
-        : 'Waiting for an elf'
-      : ''
-    const items = p.toy ? [p.toy.kind] : p.bag
-    if (bag !== items.join()) {
-      bag = items.join()
-      el('#slots').classList.toggle('loaded', !!p.toy)
-      slots.forEach(
-        (i, n) =>
-          (i.innerHTML = items[n]
-            ? '<img src="/' + items[n] + '.svg" alt="' + items[n] + '">'
-            : ''),
+  function update(s: World, p: Elf, others: Elf[], now: number, time: number) {
+    if (!state && s.phase === 'working' && s.day === 2 && now - s.started < 3000)
+      toast(
+        s.owned.includes('axe')
+          ? 'Make an axe with 2 sticks and 1 stone.'
+          : 'Gather sticks and pinecones for birds.',
       )
+    state = s
+    local = p
+    if (s !== previous) changes(s, p)
+    if (time >= notice) note.hidden = true
+    if (station.active) station.update(s, p, now, pinned)
+    room.hidden =
+      !!station.active || (!live(s) && s.phase !== 'waiting' && !(ended(s) && online(s).length < 2))
+    room.classList.toggle('live', live(s))
+    controls.hidden = s.phase !== 'waiting'
+    if (s.phase === 'waiting') {
+      lobby.hidden = !!station.active
+      waiting(s, p)
+      return
     }
-    const q = target(p, s),
-      prompt = el('#prompt')
-    prompt.hidden = !q || !!q.blocked
-    if (playing && prompt.hidden && remote && canSlap(p, remote, now)) {
-      prompt.hidden = false
-      el('#prompt kbd').textContent = 'F'
-      el('#prompt span').textContent = 'Slap'
-      anchor(prompt, remote, 2.15, -32)
+    if (live(s)) {
+      play.hidden = !!station.active
+      if (station.active) {
+        guide = undefined
+        return
+      }
+      if (
+        pinned &&
+        ((Object.hasOwn(places, pinned) && dist(p, places[pinned as keyof typeof places]) < 2.8) ||
+          (!s.delivered && p.hand?.kind === 'bundle' && p.hand.items.some((k) => k === pinned)))
+      )
+        pinned = undefined
+      guide = guidance(s, p, others, pinned, requested, dismissed)
+      const guiding = requested || !!pinned || (s.phase === 'working' && !s.delivered && !dismissed)
+      day(s, p, others, now, time - begun, guide, muted(), guiding)
+      return
     }
-    if (q && !q.blocked) {
-      el('#prompt kbd').textContent = 'E'
-      el('#prompt span').textContent = q.label
-      anchor(prompt, q.pos, 0.14, 18)
+    if (s.phase === 'snowflake') {
+      cabin.hidden = false
+      flake.update(s, p)
+      return
     }
-    const bin = el('#mill')
-    bin.hidden = !playing || dist(p, mill) > 7.8 || Math.abs(diff(bearing(p, mill), p.yaw)) > 1.7
-    if (!bin.hidden) {
-      const machine = s.machines.mill
-      const demand = inputs
-        .flatMap((item) => {
-          const missing = shortage(machine, recipe, item)
-          return missing ? [quantity(item, missing)] : []
-        })
-        .join(' + ')
-      const line = machine.output
-        ? 'Car ready'
-        : machine.finish
-          ? 'Making · ' + Math.max(1, Math.ceil((machine.finish - now) / 1000)) + 's'
-          : 'Needs ' + demand
-      const stock = inputs.map((item) => quantity(item, machine.stock[item])).join(' · ')
-      const content = '<strong>' + line + '</strong><span>Bin · ' + stock + '</span>'
-      if (bin.innerHTML !== content) bin.innerHTML = content
-      anchor(bin, { x: mill.x, z: mill.z - 1.1 }, 3.6, 0)
-    }
-    el('#note').hidden = time > notice
-    const won = s.phase === 'won',
-      ended = won || s.phase === 'lost'
-    el('#dot').hidden = ended
-    el('#belt').hidden = ended
-    if (ended && el('#outcome').hidden && now - s.ended > (won ? 990 : 1930)) {
-      if (document.pointerLockElement) document.exitPointerLock()
-      const missing = tune.quota - s.parked.length
-      el('#outcome').hidden = false
-      el('#outcome small').textContent = won ? 'Santa’s order · complete' : 'Time’s up'
-      el('#outcome h1').textContent = won
-        ? 'Six cars before dark'
-        : missing + ' car' + (missing === 1 ? '' : 's') + ' short'
-    }
-    el('#controls').style.opacity = waiting || (playing && time - started < 8000) ? '1' : '0'
-    el('#controls').textContent = document.pointerLockElement
-      ? 'WASD move  ·  Esc release  ·  E use  ·  F slap'
-      : 'WASD move  ·  Click to look  ·  E use  ·  F slap'
+    shipment.hidden = s.phase !== 'tally'
+    review(s, p, now)
   }
-
-  return { reset, toast, update }
+  return {
+    toast,
+    reset,
+    update,
+    key,
+    get modal() {
+      return !!station.active
+    },
+    get guide() {
+      return guide
+    },
+  }
 }

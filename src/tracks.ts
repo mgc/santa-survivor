@@ -1,9 +1,11 @@
 import * as T from 'three'
 import { type Elf } from './game/player.ts'
-// One fixed two-channel heightfield covers the yard. MAX blending keeps a
+import { type Sled } from './game/world.ts'
+import { elevation, onDeck } from './game/terrain.ts'
+// One fixed two-channel heightfield covers the entire valley. MAX blending keeps a
 // thousand crossings of the same spot from digging through the snow.
 export function tracks(renderer: T.WebGLRenderer, scene: T.Scene, step: (p: Elf) => void) {
-  const field = new T.WebGLRenderTarget(1536, 1536, { format: T.RGFormat, depthBuffer: false })
+  const field = new T.WebGLRenderTarget(4096, 4096, { format: T.RGFormat, depthBuffer: false })
   const pass = new T.Scene(),
     eye = new T.Camera()
   const brush = new T.InstancedMesh(
@@ -20,7 +22,7 @@ export function tracks(renderer: T.WebGLRenderer, scene: T.Scene, step: (p: Elf)
   void main(){
     q=position.xy*2.;
     vec2 p=(instanceMatrix*vec4(position,1.)).xy;
-    gl_Position=vec4((p-vec2(-1.,7.))/20.,0.,1.);
+    gl_Position=vec4((p-vec2(0.,-36.))/72.,0.,1.);
   }`,
       fragmentShader: `varying vec2 q;
   void main(){
@@ -32,7 +34,7 @@ export function tracks(renderer: T.WebGLRenderer, scene: T.Scene, step: (p: Elf)
     gl_FragColor=vec4(heel,rim,0.,1.);
   }`,
     }),
-    32,
+    128,
   )
   brush.frustumCulled = false
   brush.count = 0
@@ -56,20 +58,26 @@ export function tracks(renderer: T.WebGLRenderer, scene: T.Scene, step: (p: Elf)
   )
   powder.frustumCulled = false
   scene.add(powder)
-  const last = new Map<number, { x: number; z: number; side: number; d: number }>()
   let next = 0
-  function stamp(x: number, z: number, a: number, p: Elf) {
-    if (brush.count >= 32) return
+  const runners = new Map<number, { x: number; z: number }>()
+  function mark(x: number, z: number, a: number, w: number, d: number) {
+    if (brush.count >= 128 || onDeck(x, z)) return
     temp.position.set(x, z, 0)
-    temp.scale.set(0.349, 0.488, 1)
+    temp.scale.set(w, d, 1)
     temp.rotation.z = a
     temp.updateMatrix()
     brush.setMatrixAt(brush.count++, temp.matrix)
+  }
+  function stamp(x: number, z: number, a: number, p: Elf) {
+    if (p.y > 0.11 || p.on || (p.sled && !p.pushing)) return
+    mark(x, z, a, 0.359, 0.512)
+    const ground = elevation(x, z)
     step(p)
+    if (onDeck(x, z)) return
     for (let n = 0; n < 12; n++) {
       const i = next++ % N,
         j = i * 3
-      positions.set([x, 0.026, z], j)
+      positions.set([x, ground + 0.026, z], j)
       vel.set(
         [
           Math.random() * 1.54 - 0.77 - 0.14 * p.vx,
@@ -82,9 +90,10 @@ export function tracks(renderer: T.WebGLRenderer, scene: T.Scene, step: (p: Elf)
     }
   }
   function reset() {
-    last.clear()
+    runners.clear()
     life.fill(0)
     brush.count = 0
+    if (renderer.getContext().isContextLost()) return
     const c = renderer.getClearColor(new T.Color()),
       a = renderer.getClearAlpha()
     renderer.setRenderTarget(field)
@@ -97,37 +106,29 @@ export function tracks(renderer: T.WebGLRenderer, scene: T.Scene, step: (p: Elf)
   return {
     texture: field.texture,
     reset,
-    update(people: Elf[], dt: number) {
-      for (const p of people) {
-        let l = last.get(p.i)
-        if (!l || Math.hypot(l.x - p.x, l.z - p.z) > 1.8) {
-          l = { x: p.x, z: p.z, d: 0, side: 1 }
-          last.set(p.i, l)
-          continue
+    stamp,
+    update(sleds: Sled[], dt: number) {
+      for (const v of sleds) {
+        const prev = runners.get(v.id)
+        if (prev) {
+          const dx = v.x - prev.x,
+            dz = v.z - prev.z,
+            d = Math.hypot(dx, dz)
+          if (d < 0.098) continue
+          if (d < 2.5) {
+            for (const side of [-0.564, 0.564]) {
+              const x = (v.x + prev.x) / 2 + side * Math.cos(v.yaw)
+              const z = (v.z + prev.z) / 2 + side * Math.sin(v.yaw)
+              mark(x, z, Math.atan2(dx, -dz), 0.189, Math.max(0.74, d * 1.8))
+            }
+          }
         }
-        const dx = p.x - l.x,
-          dz = p.z - l.z,
-          d = Math.hypot(dx, dz)
-        if (d < 0.028) continue
-        l.d += d
-        if (l.d > 0.818) {
-          l.d -= 0.818
-          l.side *= -1
-          const a = Math.atan2(dx, -dz)
-          stamp(
-            p.x - (l.side * 0.107 * dz) / d,
-            p.z + (l.side * 0.107 * dx) / d,
-            a + l.side * 0.093,
-            p,
-          )
-        }
-        l.x = p.x
-        l.z = p.z
+        runners.set(v.id, { x: v.x, z: v.z })
       }
       for (let i = 0; i < N; i++) {
         const k = i * 3
         if (life[i] <= 0) {
-          positions[k + 1] = -2
+          positions[k + 1] = -100
           continue
         }
         life[i] -= dt

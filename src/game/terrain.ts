@@ -1,0 +1,171 @@
+import { clamp, type Vec } from './geometry.ts'
+
+// One heightfield shared by the renderer, camera, movement and runners.
+// North is -Z. The crown and spruce arch both sit on the high ridge.
+export const deck = { left: -3.5, right: 15.5, north: -11.5, south: -3.25, h: 0.15 }
+export const pond = { x: 55, z: -48, r: 5.85, h: 3.29 }
+export const bridge = { x: -37, z: -10, w: 5, d: 2.7, h: 0.67 }
+export const limits = { left: -70, right: 70, north: -100, south: 27 }
+export const west = { x: -23, z: 0 }
+export const east = { x: 23, z: 1 }
+export const timber = { x: 12, z: -79 }
+export const split = { x: -44, z: -77 }
+export const holly = { x: -49, z: -19 }
+export const fen = { x: pond.x, z: pond.z + 8 }
+export const fork = { x: -6.5, z: -28 }
+export const lane = { x: -6.5, z: -8 }
+
+export const routes: Record<'west' | 'east' | 'ridge' | 'split' | 'timber' | 'lane', Vec[]> = {
+  west: [
+    west,
+    { x: -27, z: -0.5 },
+    { x: -30, z: -5.5 },
+    { x: -31.5, z: -10 },
+    { x: -42.5, z: -10 },
+    { x: -47, z: -13 },
+    holly,
+    { x: -54, z: -23 },
+    { x: -56, z: -28 },
+    { x: -53, z: -33 },
+    { x: -44, z: -37 },
+    { x: -43, z: -41 },
+    { x: -48, z: -44 },
+    { x: -56, z: -46 },
+    { x: -59, z: -49 },
+    { x: -58, z: -52 },
+    { x: -44, z: -56 },
+    { x: -41, z: -60 },
+    { x: -44, z: -63 },
+    { x: -53, z: -67 },
+    { x: -53, z: -71 },
+    split,
+  ],
+  ridge: [
+    split,
+    { x: -38, z: -79 },
+    { x: -30, z: -79 },
+    { x: -24, z: -82 },
+    { x: -20, z: -86 },
+    { x: -13, z: -87 },
+    { x: -4, z: -83 },
+    { x: 2, z: -80 },
+    timber,
+  ],
+  east: [
+    timber,
+    { x: 19, z: -77 },
+    { x: 28, z: -80 },
+    { x: 35, z: -78 },
+    { x: 38, z: -72 },
+    { x: 35, z: -63 },
+    { x: 37, z: -58 },
+    { x: 43, z: -56 },
+    { x: 46, z: -52 },
+    { x: 46, z: -46 },
+    { x: 49, z: -42 },
+    fen,
+    { x: 59, z: -36 },
+    { x: 58, z: -30 },
+    { x: 51, z: -28 },
+    { x: 44, z: -28 },
+    { x: 39, z: -24 },
+    { x: 38, z: -18 },
+    { x: 31, z: -12 },
+    { x: 28, z: -4 },
+    { x: 26, z: 0.5 },
+    east,
+  ],
+  split: [
+    split,
+    { x: -39, z: -74 },
+    { x: -35, z: -70 },
+    { x: -28, z: -67 },
+    { x: -25, z: -63 },
+    { x: -26, z: -58 },
+    { x: -30, z: -52 },
+    { x: -29, z: -47 },
+    { x: -20, z: -43 },
+    { x: -10, z: -38 },
+    fork,
+  ],
+  timber: [
+    timber,
+    { x: 12, z: -72 },
+    { x: 10, z: -67 },
+    { x: 4, z: -63 },
+    { x: 2, z: -59 },
+    { x: 3, z: -54 },
+    { x: 5, z: -50 },
+    { x: 4, z: -46 },
+    { x: -3.5, z: -38 },
+    fork,
+  ],
+  lane: [fork, { x: -6.5, z: -17 }, lane, { x: -6.5, z: -2 }],
+}
+
+// Distance to a marked route. Used at world construction only.
+const segments = Object.values(routes).flatMap((path) =>
+  path.slice(1).map((b, i) => {
+    const a = path[i],
+      dx = b.x - a.x,
+      dz = b.z - a.z
+    return { x: a.x, z: a.z, dx, dz, k: 1 / (dx * dx + dz * dz) }
+  }),
+)
+export function trailDistance(x: number, z: number) {
+  let best = Infinity
+  for (const v of segments) {
+    const u = x - v.x,
+      w = z - v.z,
+      t = clamp((u * v.dx + w * v.dz) * v.k, 0, 1)
+    const dx = u - t * v.dx,
+      dz = w - t * v.dz
+    best = Math.min(best, dx * dx + dz * dz)
+  }
+  return Math.sqrt(best)
+}
+function smooth(from: number, to: number, t: number) {
+  const f = clamp((t - from) / (to - from), 0, 1)
+  return f * f * (3 - 2 * f)
+}
+export function onDeck(x: number, z: number) {
+  return x > deck.left && x < deck.right && z > deck.north && z < deck.south
+}
+export function onBridge(x: number, z: number) {
+  return Math.abs(x - bridge.x) < bridge.w && Math.abs(z - bridge.z) < bridge.d
+}
+export function bridgeRise(x: number) {
+  const a = (x - bridge.x) / bridge.w
+  return bridge.h + 1.27 * Math.max(0, 1 - a * a)
+}
+export function elevation(x: number, z: number) {
+  const edge = Math.max(Math.abs(x) - 21, -z - 12, z - 22)
+  if (edge <= 0) {
+    const outside = Math.max(deck.left - x, x - deck.right, deck.north - z, z - deck.south)
+    return deck.h * (1 - smooth(0, 0.35, outside))
+  }
+  const ridge = smooth(13, 94, -z)
+  const high = 14.8 + 4.9 * smooth(-15, -47, x) - 4 * smooth(28, 52, x)
+  const roll =
+    0.48 * Math.sin(0.177 * x + 0.086 * z) +
+    0.375 * Math.cos(0.23 * z) +
+    0.52 * Math.sin(0.13 * x - 0.117 * z)
+  const rim = Math.min(19, Math.max(0, Math.abs(x) - 63, -z - 93, z - 21))
+  let y =
+    ridge * high +
+    smooth(0, 15, edge) * (0.53 + roll) +
+    ((rim * rim) / (rim + 8)) * (0.47 + 0.18 * Math.sin(0.245 * x + 0.091 * z))
+  if (x < -25 && x > -49 && z < 8 && z > -30) {
+    const dx = Math.abs(x - bridge.x),
+      dz = Math.abs(z - bridge.z)
+    y += (bridge.h - y) * smooth(12, 6, dx) * smooth(16, 6, dz)
+    if (dx <= bridge.w && dz <= bridge.d) return bridgeRise(x)
+    y -= 1.58 * smooth(5, 3.6, dx) * smooth(17, 13, dz)
+  }
+  if (x > 30 && z < -23 && z > -73) {
+    const d = Math.sqrt((x - pond.x) ** 2 + (z - pond.z) ** 2)
+    y += (pond.h + 0.14 - y) * smooth(24, 9, d)
+    y -= 0.65 * smooth(6.46, 5.35, d)
+  }
+  return y
+}

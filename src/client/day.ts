@@ -1,0 +1,636 @@
+import { Vector3, type Camera } from 'three'
+import { exposed } from './aim.ts'
+import { weaponStats } from '../game/damage.ts'
+import { bearing, clamp, diff, dist, type Vec } from '../game/geometry.ts'
+import { above, closestElf, nearestSled, cargoSize } from '../game/hauling.ts'
+import { target, stationAt, assist, type Target } from '../game/interaction.ts'
+import { canStow, gearNames, isToy, itemName, products, weapons } from '../game/items.ts'
+import { hopper, shortage } from '../game/machine.ts'
+import { wispNeed } from '../game/orders.ts'
+import type { Elf } from '../game/player.ts'
+import { recipes } from '../game/recipes.ts'
+import { tune } from '../game/rules.ts'
+import { slapTarget } from '../game/slap.ts'
+import { elevation } from '../game/terrain.ts'
+import type { World } from '../game/world.ts'
+import { chest, mill, spawn, tree, wrap } from '../game/yard.ts'
+import { type Guide } from './guide.ts'
+import { labelLayout } from './label-layout.ts'
+import { icon, itemIcon } from './icons.ts'
+import { clock, duskTime, el, hostile, html, names, preview, swatch, threat, txt } from './signs.ts'
+
+const weather = { sun: 'Clear', snow: 'Snow', storm: 'Storm', fog: 'Fog' }
+const frames = (n: number) => Math.min(100, Math.max(0, Math.round(n * 100))) + '%'
+const bar = (pct: number) => '<span class="meter"><i style="width:' + frames(pct) + '"></i></span>'
+const key = (code: string, verb: string) => '<kbd>' + code + '</kbd> ' + verb
+type Opponent = ReturnType<typeof slapTarget>
+const strikeLabel = (opponent: NonNullable<Opponent>) =>
+  'name' in opponent
+    ? 'Slap ' + opponent.name
+    : 'kind' in opponent
+      ? 'Strike ' + hostile[opponent.kind]
+      : 'Detonate barrel'
+const line = (...parts: string[]) => {
+  const content = parts.filter(Boolean).join('<i>·</i>')
+  return content ? '<div>' + content + '</div>' : ''
+}
+
+function ledger(s: World, p: Elf) {
+  const today = s.orders.filter((o) => o.day === s.day)
+  const debt = s.orders.filter((o) => o.day < s.day && o.done < o.qty)
+  const extras = s.parked.filter((o) => !o.forDay).length
+  const here = dist(p, chest) < 8.8 || dist(p, mill) < 9.9 || dist(p, tree) < 7.5
+  const lines = today
+    .map(
+      (o, i) =>
+        icon(o.kind) +
+        '<span>' +
+        products[o.kind].order +
+        '</span><b' +
+        (i ? '' : ' id="count"') +
+        (o.done === o.qty ? ' class="positive"' : '') +
+        '>' +
+        o.done +
+        ' / ' +
+        o.qty +
+        '</b>',
+    )
+    .join('')
+  const makeup = s.parked.filter((g) => g.forDay && g.forDay < s.day).length
+  const some = here || debt.length || extras || makeup
+  const short = names(debt).replace(/(\d) /g, '$1&nbsp;')
+  const wisp = wispNeed(s)
+  return (
+    '<div class="plaque' +
+    (today.length > 1 ? ' condensed' : '') +
+    '">' +
+    (some ? '<span class="caption">Today</span>' : '') +
+    lines +
+    '</div>' +
+    (some
+      ? '<div class="extra"><em>Make up</em> ' +
+        (short || (makeup ? makeup + ' filled' : '—')) +
+        ' &nbsp; <em>Extra</em> ' +
+        extras +
+        '</div>'
+      : '') +
+    (wisp ||
+    s.stock.wisp ||
+    (s.now - s.started < 15000 && s.orders.some((o) => o.kind === 'console' && o.done < o.qty))
+      ? '<div class="extra">' +
+        icon('wisp') +
+        '<em>Wisps</em> ' +
+        wisp +
+        ' needed · ' +
+        s.stock.wisp +
+        ' in stock' +
+        (wisp > s.stock.wisp
+          ? '<br>Wisp Fen at dusk' + (s.dusk ? '' : ' · ' + duskTime + ' left')
+          : '') +
+        '</div>'
+      : '')
+  )
+}
+function inventory(p: Elf) {
+  const h = p.hand
+  const hand = h
+    ? '<div id="held" class="plaque hand">' +
+      icon(itemIcon(h)) +
+      '<span class="label">' +
+      itemName(h) +
+      (h.kind === 'bundle' ? ' · ' + h.items.length + '/' + tune.capacity : '') +
+      '</span>' +
+      key('X', 'Drop') +
+      '</div>'
+    : ''
+  const pack = p.pack
+    .map(
+      (k, i) =>
+        '<span title="' +
+        (k ? itemName(k) : 'Empty') +
+        '">' +
+        (k ? icon(k.kind) : '') +
+        '<b>' +
+        (i + 1) +
+        '</b></span>',
+    )
+    .join('')
+  return (
+    '<div class="plaque hp' +
+    (p.hp <= 35 ? ' hurt' : '') +
+    '">' +
+    icon('heart') +
+    Math.ceil(p.hp) +
+    '</div>' +
+    hand +
+    '<div id="slots" class="plaque pack">' +
+    pack +
+    '</div>'
+  )
+}
+function directions(
+  s: World,
+  p: Elf,
+  time: number,
+  muted: boolean,
+  guiding: boolean,
+  opponent: Opponent,
+  q?: Target,
+) {
+  const station = stationAt(p, s)
+  const sled = nearestSled(s, p)
+  const seat = p.sled ? (p.pushing ? key('G', 'Release') : key('V', 'Dismount')) : ''
+  const h = p.hand
+  const stacked = above(s, p)
+  const standing = !p.y && !p.on && !stacked && !p.sled
+  const vehicle = sled
+    ? line(
+        'Sled ' + cargoSize(sled) + ' / ' + tune.sledCapacity,
+        seat || (standing && !h && !sled.pusher ? key('G', 'Push') : ''),
+        standing && sled.riders.length < 2 ? key('V', 'Ride') : '',
+        p.sled && !sled.pusher && sled.riders[0] === p.id ? 'WASD steer' : '',
+      )
+    : ''
+  const weapon = weapons.some((k) => k === h?.kind)
+  const gear = canStow(h)
+  const hand = gear
+    ? line(weapon ? key('Click', 'or ' + key('C', 'Attack')) : '', key('1–3', 'Stow or swap'))
+    : !h && !p.pushing && !stacked && p.pack.some(Boolean)
+      ? line(key('1–3', 'Equip'))
+      : ''
+  const heldUp = p.on ? key('Q', 'Climb down') : stacked ? key('Q', 'Lower') : ''
+  const lift =
+    standing &&
+    !h &&
+    closestElf(s, p, (friend) => !friend.sled && friend.hp > 0 && !friend.on && !friend.y)
+  const carrier =
+    !h &&
+    !p.pushing &&
+    !stacked &&
+    closestElf(s, p, (friend) => !!friend.hand && Math.abs(friend.y - p.y) < 1.9)
+  const friends = heldUp
+    ? line(heldUp)
+    : q?.kind !== 'revive'
+      ? line(
+          q && opponent && 'name' in opponent ? key('F', strikeLabel(opponent)) : '',
+          lift ? key('Q', 'Lift ' + lift.name) : '',
+          carrier ? key('R', 'Snatch from ' + carrier.name) : '',
+        )
+      : ''
+  // A station, pickup or revive owns the main prompt. Keep a valid strike
+  // in view there too, including with gear carried over from day five.
+  const siege = s.phase === 'siege'
+  const opening = siege && time < 10_000
+  const combat = line(
+    opponent && q && !('name' in opponent)
+      ? key('F', strikeLabel(opponent))
+      : opening && !opponent && (!p.swingAt || s.now - p.swingAt >= tune.cooldown)
+        ? key('F', 'Strike')
+        : '',
+    opening && !q && !p.on ? key('E', 'Revive a fallen elf') : '',
+  )
+  const basic =
+    station &&
+    !q?.menu &&
+    !(s.phase === 'siege' && (station === 'mill' || station === 'wrap')) &&
+    (station !== 'wrap' || (!s.fold && isToy(h) && !h.wrap))
+      ? key(
+          'Tab',
+          station === 'wrap'
+            ? 'Choose paper'
+            : station === 'mill'
+              ? 'Mill orders'
+              : station === 'bench'
+                ? 'Workbench'
+                : 'Chest',
+        )
+      : ''
+  return (
+    (p.hp ? vehicle + friends + hand + combat : '') +
+    (!siege &&
+    (time < 10_000 || (s.day === 1 && !s.made && dist(p, spawn[p.i]) < 1.2)) &&
+    p.hp &&
+    !h &&
+    !friends &&
+    !q &&
+    !opponent
+      ? line(
+          'WASD move',
+          document.pointerLockElement ? 'Esc release' : 'Click to look',
+          key('E', 'Use'),
+          key('Space', 'Jump'),
+        )
+      : '') +
+    line(
+      basic,
+      key('M', s.phase === 'siege' ? 'Map & stock' : 'Map & orders'),
+      key('H', 'Help'),
+      p.hp ? key('J', guiding ? 'Hide guide' : siege ? 'Find Santa' : 'Guide') : '',
+      muted ? icon('muted') : '',
+    )
+  )
+}
+
+function prompt(s: World, p: Elf, q: Target) {
+  const t = p.hand
+  // Give the next possible action. A chop auto-stows the tool and replaces
+  // it with a load that has to leave the player's hands before re-equipping.
+  if (q.blocked && q.patch?.tool && t?.kind === 'bundle')
+    return (
+      '<span>Unload at the chest or a sled<small>' +
+      s.patches[q.patch.id] +
+      ' left here</small></span>'
+    )
+  if (q.blocked && q.patch?.tool && !t) {
+    const slot = p.pack.findIndex((item) => item?.kind === q.patch?.tool)
+    if (slot >= 0) return '<kbd>' + (slot + 1) + '</kbd><span>Equip the ' + q.patch.tool + '</span>'
+  }
+  if (
+    q.kind === 'wrap' &&
+    s.phase === 'working' &&
+    s.fold &&
+    !s.fold.toy.wrap &&
+    s.fold.owner === p.id
+  )
+    return '<span>Stay nearby to collect the parcel</span>'
+  if (q.kind === 'wrap' && s.phase === 'working' && !s.fold && isToy(t) && t.wrap)
+    return '<span>Ready to deliver<small>' + preview(s, t) + '</small></span>'
+  if (
+    q.kind === 'tree' &&
+    s.phase === 'working' &&
+    !t &&
+    s.orders.every((order) => order.done === order.qty)
+  )
+    return '<span>All orders filled<small>Each extra parcel earns +1</small></span>'
+  const detail =
+    q.kind === 'tree' && s.phase === 'working' && isToy(t) && t.wrap
+      ? preview(s, t)
+      : q.kind === 'mill' && s.mill.output.length && t
+        ? 'Empty your hands to take a toy'
+        : q.kind === 'wrap' && !s.fold && !q.blocked
+          ? 'Basic paper' +
+            (s.owned.some((a) => a === 'ribbon' || a === 'fancy' || a === 'bag')
+              ? ' · Tab for finishes'
+              : '')
+          : q.kind === 'gather' && q.patch
+            ? s.patches[q.patch.id] + ' left'
+            : q.kind === 'place' && !q.blocked
+              ? 'Turn to aim · X drops loose'
+              : ''
+  return (
+    (q.blocked ? '' : '<kbd>E</kbd>') +
+    '<span>' +
+    (q.blocked || q.label) +
+    (detail ? '<small>' + detail + '</small>' : '') +
+    '</span>'
+  )
+}
+function machine(s: World, p: Elf, now: number, atTable: boolean) {
+  const m = s.mill
+  const r = m.running
+  const f = s.fold
+  const boost = assist(p, s)
+  const owner = s.players[f?.owner ?? '']
+  if (atTable && f) {
+    return f.toy.wrap
+      ? '<strong>Parcel ready</strong>'
+      : '<strong>Folding · ' +
+          Math.ceil(Math.max(0, f.finish - now) / 1000) +
+          's</strong>' +
+          bar(1 - (f.finish - now) / f.duration) +
+          (boost && p.hand?.kind === 'scissors'
+            ? '<small class="punch">Click or C · ' + boost + '</small>'
+            : '<small>' +
+              (owner?.connected ? owner.name : 'On the table') +
+              ' · ' +
+              products[f.toy.kind].name +
+              '</small>')
+  }
+  const waiting = m.queue[0]
+  const demand = waiting ? shortage(s.stock, recipes[waiting.kind].inputs) : ''
+  const title = m.output.length
+    ? '<strong>' + m.output.length + ' / ' + hopper(s) + ' in chute</strong>'
+    : ''
+  if (r)
+    return (
+      title +
+      '<div>' +
+      products[r.kind].name +
+      ' · ' +
+      Math.ceil(Math.max(0, r.finish - now) / 1000) +
+      's</div>' +
+      bar(1 - (r.finish - now) / r.duration) +
+      (boost && p.hand?.kind !== 'scissors'
+        ? '<small class="punch">Click or C · ' + boost + '</small>'
+        : s.owned.includes(recipes[r.kind].tool)
+          ? '<small>Faster with ' + gearNames[recipes[r.kind].tool] + '</small>'
+          : '<small>Runs on its own</small>')
+    )
+  return title + (demand ? '<small>Need ' + demand + '</small>' : '')
+}
+
+export function dayView(camera: Camera) {
+  const order = el('#order'),
+    timer = el('#clock'),
+    belt = el('#belt'),
+    help = el('#context'),
+    cursor = el('#dot')
+  const banner = el('#lesson'),
+    marker = el('#guide'),
+    tip = el('#prompt'),
+    meter = el('#mill')
+  const tags = el('#labels'),
+    danger = el('#danger'),
+    warning = el('#warning'),
+    boss = el('#boss')
+  const entries: HTMLElement[] = []
+  const v = new Vector3()
+  let used = 0
+  const { put, reset } = labelLayout()
+  function project(pos: Vec, lift: number) {
+    v.set(pos.x, elevation(pos.x, pos.z) + lift, pos.z).project(camera)
+    return {
+      x: (v.x + 1) * innerWidth * 0.5,
+      y: (1 - v.y) * innerHeight * 0.5,
+      behind: v.z > 1 || v.z < -1,
+    }
+  }
+  function tag(pos: Vec, lift: number, title: string, cls = '', stacked = false) {
+    const { x, y, behind } = project(pos, lift)
+    if (behind || x < 20 || y < 25 || x > innerWidth - 20 || y > innerHeight * 0.86) return
+    if (!entries[used]) {
+      const node = document.createElement('div')
+      entries.push(node)
+      tags.append(node)
+    }
+    const node = entries[used++]
+    // In a lift, the next pair of boots occupies the usual label space.
+    // Put each name beside its wearer's shoulder instead.
+    let offset = 0
+    if (stacked) {
+      const left = x > innerWidth * 0.8
+      const depth = Math.hypot(pos.x - camera.position.x, pos.z - camera.position.z)
+      offset = (left ? -1 : 1) * (10 + (innerHeight * 0.68) / Math.max(4.2, depth))
+      cls = (left ? 'stack-left ' : 'stack-right ') + cls
+    }
+    if (node.className !== cls) node.className = cls
+    html(node, title)
+    put(node, x, y, true, offset)
+    return !node.hidden
+  }
+  function labels(s: World, p: Elf, others: Elf[], risk?: Set<string>) {
+    used = 0
+    for (const q of others) {
+      if (!q.connected || dist(p, q) > 27) continue
+      const health =
+        q.hp < 100 && q.hp
+          ? '<span class="health"><i style="width:' + frames(q.hp / 100) + '"></i></span>'
+          : ''
+      const stacked = !!q.on || !!above(s, q)
+      tag(
+        q,
+        q.y + (stacked ? 1.22 : q.hp ? 2.3 : 1.1),
+        swatch(q) +
+          q.name +
+          health +
+          (!q.hp ? ' · Down' : isToy(q.hand) ? icon(itemIcon(q.hand)) : ''),
+        !q.hp ? 'down' : risk?.has(q.id) ? 'exposed' : '',
+        stacked,
+      )
+    }
+    const shown = new Set<string>()
+    for (const z of s.enemies) {
+      const d = dist(p, z)
+      if (z.hp <= 0 || d > 35) continue
+      const strike = z.attackAt > s.now
+      if (z.kind !== 'santa') {
+        const compact = !strike && shown.has(z.kind)
+        const name = compact ? '' : hostile[z.kind]
+        const hp =
+          '<span class="health"><i style="width:' + frames(z.hp / z.maxHp) + '"></i></span>'
+        if (
+          tag(
+            z,
+            z.kind === 'bear' ? 2.5 : 1.9,
+            name + hp,
+            strike ? 'enemy warning' : compact ? 'enemy group' : 'enemy',
+          )
+        )
+          shown.add(z.kind)
+      }
+    }
+    for (const b of s.barrels) if (dist(p, b) < 5) tag(b, 1.6, 'Explosive', 'enemy')
+    // The east gate may be busy. Give friends and threats label priority,
+    // then show the closest few defenses while they are doing work.
+    const active = s.defenses.filter((b) => {
+      if (b.kind === 'trap') return b.fireAt && s.now - b.fireAt < tune.trapReset && dist(p, b) < 11
+      if (!b.hitAt) return false
+      return (b.hp ? s.now - b.hitAt < 4800 : s.now - b.hitAt < 2400) && dist(p, b) < 19
+    })
+    active.sort((a, b) => dist(p, a) - dist(p, b))
+    let placed = 0
+    for (const b of active) {
+      const name = gearNames[b.kind]
+      const caption =
+        b.kind === 'trap'
+          ? 'Trap resets in ' + Math.ceil((tune.trapReset - s.now + b.fireAt) / 1000) + 's'
+          : b.hp
+            ? name +
+              ' · ' +
+              b.hp +
+              ' HP<span class="health"><i style="width:' +
+              frames(b.hp / tune.defenseHP[b.kind]) +
+              '"></i></span>'
+            : name + ' broken'
+      if (
+        tag(b, b.kind === 'trap' || !b.hp ? 0.74 : 1.54, icon(b.kind) + caption, 'defense') &&
+        ++placed >= 3
+      )
+        break
+    }
+    for (let j = used; j < entries.length; j++) entries[j].hidden = true
+    const waiting =
+      !p.hp &&
+      !others.some((q) => q.connected && q.hp) &&
+      Object.values(s.players).some((q) => !q.connected && q.hp)
+    let alert = p.hp
+      ? threat(s, p)
+      : waiting
+        ? 'Downed · Waiting for a teammate to reconnect'
+        : 'Downed · Use WASD to crawl to a friend'
+    if (
+      !alert &&
+      s.dusk &&
+      s.phase === 'working' &&
+      s.now - s.started > tune.duration - tune.duskStart &&
+      s.now - s.started < tune.duration - tune.duskStart + 6000
+    )
+      alert = 'Dusk · Wisps and wildlife are out'
+    warning.hidden = !alert
+    if (alert) txt(warning, alert)
+  }
+  function objective(p: Elf, g: Guide | undefined, q: Target | undefined, measured?: Vec) {
+    banner.hidden = !g?.tip
+    marker.hidden = !g
+    if (!g) return
+    if (g.tip) html(banner, icon(g.icon) + '<span>' + g.tip + '</span>')
+    const d = dist(p, g)
+    if ((d < 3.7 && q && dist(g, q.pos) < 0.8) || (measured && dist(g, measured) < 0.8)) {
+      marker.hidden = true
+      return
+    }
+    const { x, y, behind } = project(g, 2.2)
+    const leftLimit = Math.min(171, innerWidth * 0.158),
+      rightLimit = innerWidth - leftLimit
+    const off = behind || x < 0 || x > innerWidth || y < 0 || y > innerHeight
+    const a = diff(bearing(p, g), p.yaw)
+    const left = a < 0
+    marker.classList.toggle('off', off)
+    marker.classList.toggle('left', off && left)
+    const label =
+      '<div class="plaque">' +
+      icon(g.icon) +
+      g.label +
+      (d > 8 ? ' · ' + Math.ceil(d) + ' m' : '') +
+      '</div>'
+    html(marker, label + '<i class="shaft">' + icon('arrow') + '</i>')
+    marker.style.setProperty('--turn', off ? a.toFixed(3) + 'rad' : '180deg')
+    if (off) {
+      const xx = left ? leftLimit : rightLimit
+      const yy = innerHeight * (0.5 - 0.23 * Math.cos(a))
+      put(marker, xx, yy)
+    } else {
+      const padding = Math.min(140, 46 + g.label.length * 4.5)
+      put(
+        marker,
+        clamp(x, padding, innerWidth - padding),
+        clamp(y, innerHeight * 0.21, innerHeight * 0.78),
+      )
+    }
+  }
+  function action(s: World, p: Elf, q: Target | undefined, now: number, opponent: Opponent) {
+    // Working side by side, the nearer meter must not cover another
+    // station’s marker or steal the tool user's progress display.
+    const atTable =
+      !!s.fold &&
+      dist(p, wrap) < 5.6 &&
+      (q?.kind === 'wrap' || (q?.kind !== 'mill' && dist(p, wrap) < dist(p, mill)))
+    const station = atTable ? wrap : mill
+    const visible =
+      s.phase === 'working' &&
+      dist(p, station) < 6.8 &&
+      Math.abs(diff(bearing(p, station), p.yaw)) < 1.68
+    const stats = visible ? machine(s, p, now, atTable) : ''
+    meter.hidden = !stats
+    if (stats) {
+      html(meter, stats)
+      const pt = project(station, atTable ? 2.35 : 3.2)
+      put(
+        meter,
+        clamp(pt.x, innerWidth * 0.16, innerWidth * 0.84),
+        clamp(pt.y, innerHeight * 0.22, innerHeight * 0.42),
+      )
+    }
+    tip.hidden = !q && !opponent
+    if (!q && !opponent) return stats ? station : undefined
+    const pt = project(q ? q.pos : (opponent as Vec), 0.45)
+    const centre = Math.abs(pt.x - innerWidth * 0.5) < innerWidth * 0.11
+    const px = clamp(pt.x, innerWidth * 0.21, innerWidth * 0.79)
+    // Put the prompt below the object. Leave room to see the ribbon on a
+    // dropped gift and the point of contact between a tool and its seam.
+    const low = q?.kind === 'drop' || q?.kind === 'gather'
+    const py =
+      pt.behind || centre
+        ? innerHeight * 0.85
+        : clamp(
+            pt.y + innerHeight * (low ? 0.145 : 0.048),
+            innerHeight * 0.35,
+            innerHeight * (low ? 0.88 : 0.79),
+          )
+    if (q) html(tip, prompt(s, p, q))
+    else if (opponent) {
+      html(tip, '<kbd>F</kbd><span>' + strikeLabel(opponent) + '</span>')
+    }
+    tip.classList.toggle('blocked', !!q?.blocked)
+    put(tip, pt.behind ? innerWidth * 0.5 : px, py)
+    return stats ? station : undefined
+  }
+  return function update(
+    s: World,
+    p: Elf,
+    others: Elf[],
+    now: number,
+    elapsed: number,
+    g: Guide | undefined,
+    muted: boolean,
+    guiding: boolean,
+  ) {
+    const siege = s.phase === 'siege'
+    order.hidden = timer.hidden = siege
+    boss.hidden = !siege
+    if (!siege) {
+      const remain = s.deadline - now
+      html(order, ledger(s, p))
+      html(
+        timer,
+        '<div class="plaque">' +
+          icon(s.dusk ? 'moon' : 'sun') +
+          '<b id="time">' +
+          clock(remain) +
+          '</b></div><small>Dec ' +
+          (s.day + 19) +
+          ' · ' +
+          (s.dusk ? 'Dusk' : weather[s.weather]) +
+          '</small>',
+      )
+      timer.classList.toggle('urgent', remain < 20000)
+    } else {
+      const santa = s.enemies.find((z) => z.kind === 'santa')
+      if (santa) {
+        html(
+          boss,
+          '<div class="plaque"><header><b>Santa · ' +
+            Math.ceil(santa.hp) +
+            ' / ' +
+            santa.maxHp +
+            '</b><small>Retreat at ' +
+            s.retreat +
+            ' HP</small></header><span class="meter"><i style="width:' +
+            frames(santa.hp / santa.maxHp) +
+            '"></i><u style="left:' +
+            frames(s.retreat / santa.maxHp) +
+            '"></u></span></div>',
+        )
+      }
+    }
+    reset()
+    const q = target(p, s)
+    const opponent = slapTarget(p, s)
+    const measured = action(s, p, q, now, opponent)
+    objective(p, g, q, measured)
+    const weapon = weapons.find((k) => k === p.hand?.kind)
+    const risk = weapon ? exposed(s, p, weapon) : undefined
+    labels(s, p, others, risk)
+    html(belt, inventory(p))
+    const exposedNames = risk?.size
+      ? [...risk].map((id) => (id === p.id ? 'You' : s.players[id].name))
+      : []
+    const caution = exposedNames.length
+      ? '<div class="exposed">' +
+        (risk?.has(p.id) ? 'Blast zone' : 'Friendly fire') +
+        ' · ' +
+        exposedNames.join(', ') +
+        '</div>'
+      : ''
+    html(help, caution + directions(s, p, elapsed, muted, guiding, opponent, q))
+    cursor.classList.toggle('risk', !!risk?.size)
+    const ready = weapon && p.fireAt ? (now - p.fireAt) / weaponStats[weapon].cooldown : 1
+    cursor.classList.toggle('aim', !!weapon)
+    cursor.classList.toggle('cooling', ready < 1)
+    if (ready < 1) cursor.style.setProperty('--charge', frames(ready))
+    cursor.classList.toggle('hit', now - p.boostAt < 145)
+    danger.style.opacity = String(
+      Math.max(p.hp < 25 ? 0.44 : 0, p.hitAt ? clamp(1 - (now - p.hitAt) / 420, 0, 1) : 0),
+    )
+  }
+}

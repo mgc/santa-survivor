@@ -1,13 +1,34 @@
-import type { Product, Stock } from './items.ts'
+import type { Gear, Product, Stock, Tool } from './items.ts'
+import type { Design } from './designs.ts'
 
-export type Recipe = {
-  readonly inputs: Readonly<Partial<Stock>>
-  readonly duration: number
-  readonly output: Product
+export type Cost = Readonly<Partial<Stock>>
+export type Recipe = { inputs: Cost; duration: number; tool: Tool; requires: Design }
+export const recipes: Record<Product, Recipe> = {
+  car: { inputs: { wood: 2 }, duration: 15_000, tool: 'saw', requires: 'wooden' },
+  train: { inputs: { wood: 2, berry: 1 }, duration: 17_000, tool: 'saw', requires: 'wooden' },
+  bird: { inputs: { stick: 2, cone: 1 }, duration: 17_000, tool: 'saw', requires: 'wooden' },
+  robot: {
+    inputs: { wood: 1, ore: 1 },
+    duration: 21_000,
+    tool: 'screwdriver',
+    requires: 'mechanical',
+  },
+  console: { inputs: { ore: 2, wisp: 1 }, duration: 24_000, tool: 'iron', requires: 'electronic' },
 }
-
-export const roadster: Recipe = {
-  inputs: { wood: 2, berry: 1 },
-  duration: 12_000,
-  output: 'car',
+export const crafts: Record<Gear, Cost> = {
+  axe: { stick: 2, stone: 1 },
+  pickaxe: { stick: 1, stone: 2 },
+  saw: { wood: 1, stone: 2 },
+  scissors: { stick: 1, ore: 1 },
+  screwdriver: { wood: 1, ore: 1 },
+  iron: { ore: 2, stone: 1 },
+  sled: { wood: 3, stick: 1 },
+  barricade: { wood: 1, stick: 1 },
+  trap: { stick: 2, stone: 1 },
+  turret: { wood: 2, ore: 2 },
+  cane: { stick: 1, berry: 1 },
+  sword: { wood: 1, ore: 1 },
+  bow: { stick: 2, wood: 1 },
+  shotgun: { wood: 2, ore: 3 },
+  grenade: { ice: 1, ore: 1 },
 }

@@ -1,0 +1,804 @@
+// Controlled room only. The production client has no way to change any of
+// these clocks, positions or supplies. Exercise its actual pointer targets,
+// not just the simulation calls behind them.
+import assert from 'node:assert/strict'
+import { mkdir, writeFile } from 'node:fs/promises'
+import { setTimeout as wait } from 'node:timers/promises'
+import { Client } from '@colyseus/sdk'
+import { chromium } from 'playwright'
+import { spawnEnemy } from '../src/game/combat.ts'
+import { designIds, designs } from '../src/game/designs.ts'
+import { newMachine } from '../src/game/machine.ts'
+import { mill, chest, bench, tree, wrap, patches } from '../src/game/yard.ts'
+import { tune } from '../src/game/rules.ts'
+process.env.PORT = process.env.TEST_PORT ?? '4395'
+const { fixtures, Laboratory } = await import('./fixture.ts')
+const { url } = await import('../src/endpoint.ts')
+const folder = process.env.EVIDENCE_DIR ?? 'evidence/full/hud'
+await mkdir(folder, { recursive: true })
+const checks = [],
+  errors = []
+const mark = (label) => {
+  checks.push(label)
+  console.log('✓', label)
+}
+const hardware = process.env.GALLIUM_DRIVER === 'd3d12'
+const browser = await chromium.launch({
+  headless: !hardware,
+  args: hardware
+    ? [
+        '--use-gl=angle',
+        '--use-angle=gl',
+        '--enable-gpu',
+        '--ignore-gpu-blocklist',
+        '--disable-software-rasterizer',
+      ]
+    : ['--enable-unsafe-swiftshader'],
+})
+const game = await fixtures()
+const crew = []
+const viewport = { width: 1280, height: 720 }
+const viewports = [viewport, { width: 1366, height: 768 }, { width: 1440, height: 900 }]
+const page = await browser.newPage({ viewport })
+const button = (k, key) => '[' + k + '="' + key + '"]'
+const click = (sel) => page.locator(sel).click()
+const visible = (sel) => page.locator(sel).waitFor({ state: 'visible' })
+const hidden = (sel) => page.locator(sel).waitFor({ state: 'hidden' })
+const text = (sel, term) =>
+  page.locator(sel).filter({ hasText: term }).waitFor({ state: 'visible' })
+const key = (code) => page.keyboard.press(code)
+const shot = (name) => page.screenshot({ path: folder + '/hud-' + name + '.png' })
+async function until(ok) {
+  const end = Date.now() + 7000
+  while (!ok()) {
+    assert.ok(Date.now() < end, 'HUD fixture timeout · ' + ok)
+    await wait(25)
+  }
+}
+async function fit(selector) {
+  const overflow = await page.locator(selector).evaluateAll((nodes) =>
+    nodes
+      .filter((el) => {
+        const b = el.getBoundingClientRect()
+        return (
+          b.left < 0 ||
+          b.top < 0 ||
+          b.right > innerWidth ||
+          b.bottom > innerHeight ||
+          el.scrollWidth - el.clientWidth > 2 ||
+          el.scrollHeight - el.clientHeight > 2
+        )
+      })
+      .map((el) => el.id || el.className),
+  )
+  assert.deepEqual(overflow, [], 'Overflow in ' + selector)
+}
+async function sizes(check) {
+  for (const size of viewports) {
+    await page.setViewportSize(size)
+    await wait(220)
+    await check(size.width)
+  }
+  await page.setViewportSize(viewport)
+}
+async function unobstructed(selectors) {
+  const collisions = await page.locator(selectors).evaluateAll((nodes) => {
+    const boxes = nodes
+      .map((el) => ({
+        id: el.id || el.dataset.missing || el.innerText,
+        b: el.getBoundingClientRect(),
+      }))
+      .filter((o) => o.b.width && o.b.height)
+    const hits = []
+    for (let i = 0; i < boxes.length; i++)
+      for (const second of boxes.slice(i + 1)) {
+        const first = boxes[i],
+          a = first.b,
+          b = second.b
+        if (
+          a.left < b.right - 1 &&
+          a.right > b.left + 1 &&
+          a.top < b.bottom - 1 &&
+          a.bottom > b.top + 1
+        )
+          hits.push([first.id, second.id])
+      }
+    return hits
+  })
+  assert.deepEqual(collisions, [], 'Overlapping messages or labels at ' + page.viewportSize().width)
+}
+page.setDefaultTimeout(hardware ? 7000 : 30000)
+page.on('pageerror', (e) => errors.push(e.message))
+page.on('console', (m) => {
+  if (m.type() === 'error' || /WebGL:.*(ERROR|INVALID)/i.test(m.text())) errors.push(m.text())
+})
+page.on('response', (res) => {
+  if (res.status() >= 400) errors.push(res.url() + ' ' + res.status())
+})
+
+try {
+  await page.goto(url)
+  await visible('#ready')
+  if (await page.isVisible('#graphics-warning .dismiss')) await click('#graphics-warning .dismiss')
+  const t = Laboratory.current,
+    client = new Client(url)
+  for (let i = 1; i < 6; i++) {
+    const room = await client.joinById(t.roomId)
+    room.reconnection.enabled = false
+    room.onMessage('snap', () => {})
+    room.onMessage('patch', () => {})
+    room.onMessage('blocked', (msg) => errors.push(msg))
+    crew.push(room)
+  }
+  let seq = 0
+  function send(room, action = 'ready', choice) {
+    room.send('press', {
+      key: action,
+      round: t.s.round,
+      seq: ++seq,
+      yaw: 0,
+      ...(choice && { choice }),
+    })
+  }
+  await text('#status', '0 of 6')
+  await fit('#lobby .panel, #status, #roster')
+  for (const room of crew) send(room)
+  await text('#status', '5 of 6')
+  await click('#ready')
+  await text('#lesson', 'wood')
+  await fit('#clock,#lesson,#order,#belt,#context')
+  await shot('opening')
+  await key('j')
+  await hidden('#lesson')
+  await key('j')
+  await text('#lesson', 'wood')
+  mark('Six ready seats and the opening guide fit on screen')
+  await hidden('#note')
+  await key('h')
+  await text('#modal', 'press C')
+  await fit('#modal .panel')
+  await shot('controls')
+  await key('Escape')
+  // A blocked queue and cancellation while the shared chest is empty.
+  t.pose(0, mill.x, mill.z + 1.75)
+  await text('#prompt', 'Magic Mill')
+  await key('e')
+  await click('[data-quantity="1"]')
+  await text('#quantity', '2')
+  await text('#modal', '4 wood')
+  await click('[data-queue="car"]')
+  await until(() => t.s.mill.queue[0]?.qty === 2)
+  await key('Tab')
+  await click('[data-cancel]')
+  await until(() => t.s.mill.queue.length === 0)
+  await key('Escape')
+  await hidden('#modal')
+  mark('Mill menu reports the whole batch shortage and cancels unpaid jobs')
+
+  t.change((s) => (s.stock.wood = 2))
+  await key('Tab')
+  await click('[data-queue="car"]')
+  await text('#mill', 'Runs on its own')
+  assert(!t.s.owned.includes('saw'))
+  assert(!t.s.mill.queue.length && t.s.mill.running)
+  await key('m')
+  await click('[data-pin="wood"]')
+  await text('#guide', 'Wood')
+  t.advance(t.s.mill.running.finish - t.s.now + 1)
+  await text('#lesson', 'Pick it up')
+  mark('A first car can finish unattended and reclaim the guide from a pinned resource')
+  // Leave a second job in the meter while the first loose gift changes
+  // hands. Neither the pin nor that active job can hide the new waypoint.
+  t.change((s) => {
+    s.mill.running = {
+      kind: 'car',
+      id: ++s.serial,
+      finish: s.now + 15000,
+      duration: 15000,
+      lastBoost: 0,
+    }
+  })
+  await key('e')
+  await text('#lesson', 'wrapping table')
+  await text('#guide', 'Wrapping table')
+  await text('#mill', 'Runs on its own')
+  await shot('second-car')
+  t.change((s) => {
+    s.mill.running = null
+  })
+  await key('j') // clear the wood waypoint once the handoff has been exercised
+  mark('The active mill meter and the new wrapping marker remain visible together')
+  t.pose(0, 0, 6)
+  t.pose(1, 0, 7.2)
+  send(crew[0], 'snatch')
+  await until(() => t.crew[1].hand?.kind === 'car')
+  await hidden('#lesson')
+  t.pose(1, 0, 4.6)
+  await text('#context', 'Snatch from Blue')
+  await visible('#labels .icon')
+  await shot('handoff')
+  await key('r')
+  await text('#lesson', 'wrapping table')
+  assert.equal(t.crew[1].hand, null)
+  mark('Two snatches transfer the lesson, show the carrier and update the handoff target')
+  t.pose(0, tree.x, tree.z + 2.38)
+  await text('#prompt', 'wrapping table')
+  await key('e')
+  assert.equal(t.s.delivered, 0)
+  await key('x')
+  await text('#lesson', 'Pick up the toy')
+  await text('#prompt', 'Pick up')
+  await key('e')
+  await text('#lesson', 'wrapping table')
+  t.pose(0, wrap.x, wrap.z + 2.08)
+  await text('#prompt', 'Wrap')
+  await wait(180)
+  await key('e')
+  await until(() => !!t.s.fold)
+  await text('#prompt', 'Stay nearby')
+  t.advance(tune.fold + 100)
+  await text('#lesson', 'present under the tree')
+  t.pose(0, tree.x, tree.z + 2.38)
+  await text('#prompt', 'Today')
+  await key('n')
+  await visible('#note')
+  const [hint, note, prompt] = await Promise.all(
+    ['#lesson', '#note', '#prompt'].map((sel) => page.locator(sel).boundingBox()),
+  )
+  assert.ok(
+    hint && note && prompt && hint.y + hint.height < note.y && note.y + note.height < prompt.y,
+    'Notice collides with guidance or the delivery prompt',
+  )
+  await shot('at-tree')
+  await key('n')
+  mark('A notification leaves the active lesson and delivery key unobstructed')
+  await key('e')
+  await until(() => t.s.delivered === 1)
+  await text('#note', 'delivered')
+  await hidden('#lesson')
+  mark('Guide follows a loose drop and recovery and redirects loose toys at the roots')
+  t.advance(t.s.deadline - t.s.now)
+  t.advance(13000)
+  await text('#tally', '4 days until Christmas Eve')
+  await wait(850)
+  await fit('#tally .panel')
+  await shot('first-tally')
+  t.advance(tune.tally)
+  await visible('[data-buy="axe"]')
+  await click('[data-ready]')
+  await visible('#axe-warning')
+  assert.equal(t.crew[0].ready, false)
+  assert.equal(await page.locator('#branches').evaluate((el) => el.inert), true)
+  await click('[data-back]')
+  await hidden('#axe-warning')
+  await wait(1100)
+  await shot('first-night')
+  mark('Reviewing the Axe warning sends no ready vote')
+
+  const all = await page.locator('[data-node]').evaluateAll((nodes) =>
+    nodes.map((btn) => {
+      const r = btn.getBoundingClientRect()
+      return document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)?.closest('button') ===
+        btn
+        ? btn.dataset.node
+        : null
+    }),
+  )
+  assert.deepEqual(all, designIds)
+  // Banked stock is raised only in the isolated fixture to visit every
+  // design with the production mouse handler in a single test run.
+  t.change((s) => {
+    s.bank = 100
+  })
+  await text('#team-points', '100')
+  for (const d of designIds) {
+    await click(button('data-node', d))
+    await text('#plan h2', designs[d].name)
+    await fit('#plan,#branches,#night-go')
+  }
+  mark(designIds.length + ' separate designs are clickable, read correctly and fit at 1280 × 720')
+  const buy = async (d) => {
+    await click(button('data-node', d))
+    await click(button('data-buy', d))
+    await text('#plan', 'Chosen tonight')
+  }
+  await buy('axe')
+  send(crew[0], 'buy', 'saw')
+  await until(() => !!t.s.chosen.saw)
+  await text('#plan', 'Undo first')
+  assert.equal(await page.isDisabled('[data-undo="axe"]'), true)
+  await click('[data-select="saw"]')
+  await text('#plan', 'Blue')
+  await click('[data-undo="saw"]')
+  await until(() => !t.s.chosen.saw)
+  await click('[data-node="axe"]')
+  await click('[data-undo="axe"]')
+  await text('#team-points', '100')
+  mark('Cross-player refund shows buyer, lists dependents and restores points')
+  for (const d of [
+    'axe',
+    'pickaxe',
+    'mechanical',
+    'electronic',
+    'saw',
+    'ribbon',
+    'barricade',
+    'bow',
+    'shotgun',
+    'sled',
+    'iron',
+    'scissors',
+  ])
+    await buy(d)
+  await text('#team-points', '35 team points')
+  await text('#planning', 'Prices include +6 points.')
+  await click('[data-node="trap"]')
+  await text('#plan', 'Unlock · 10 points')
+  await click('[data-buy="trap"]')
+  await text('#plan', 'Undo · +10 points')
+  await text('#team-points', '25 team points')
+  await shot('price')
+  await click('[data-undo="trap"]')
+  await text('#team-points', '35 team points')
+  mark(
+    'A late design shows its full cost, warns about the next increase and refunds the exact points',
+  )
+  await click('[data-node="pickaxe"]')
+  await text('#plan', 'Undo first')
+  await page.mouse.move(4, 4)
+  await sizes(async (width) => {
+    await fit('#planning,#plan,#key,#night-go,#branches')
+    await unobstructed('#planning,#plan,#key,#night-go,[data-node],#central-points,#note')
+    await shot('night-' + width)
+  })
+  mark('All snowflake controls and multi-design refund requirements fit at three resolutions')
+  await click('[data-ready]')
+  await text('#sleepers', '1 / 6')
+  for (const room of crew) send(room)
+  await text('#clock', 'Dec 21')
+  await hidden('#snowflake')
+  await text('#context', 'J Guide')
+  await shot('day-two')
+  await key('j')
+  await text('#context', 'J Hide guide')
+  await text('#lesson', 'for an axe')
+  t.change((s) => {
+    s.stock.stick = 2
+    s.stock.stone = 1
+  })
+  await text('#lesson', 'at the Workbench')
+  t.change((s, crew) => {
+    crew[0].pack[1] = { kind: 'axe', id: ++s.serial }
+  })
+  await text('#lesson', '2 to equip the axe')
+  const timber = patches.find((patch) => patch.tool === 'axe')
+  t.pose(0, timber.x, timber.z + 2.03)
+  await text('#prompt', 'Equip the axe')
+  await key('2')
+  await text('#lesson', 'Chop timber')
+  await text('#prompt', 'Chop timber')
+  await key('e')
+  await text('#prompt', 'Unload')
+  await text('#held', '4 wood')
+  await shot('chopped')
+  t.pose(0, chest.x, chest.z + 1.9)
+  await text('#prompt', 'Unload all')
+  await key('e')
+  await until(() => !t.crew[0].hand)
+  await key('j')
+  mark('The guide toggles and follows day-two axe supplies, workbench, belt slot and forest')
+  t.change((s) => {
+    for (const k of Object.keys(s.stock)) s.stock[k] = 25
+  })
+  t.pose(0, bench.x, bench.z + 2)
+  await text('#prompt', 'Workbench')
+  await key('Tab')
+  await click('[data-family="Weapons"]')
+  await visible('[data-craft="shotgun"]')
+  await hidden('#note')
+  await shot('bench')
+  await click('[data-craft="shotgun"]')
+  await until(() => t.crew[0].hand?.kind === 'shotgun')
+  await hidden('#modal')
+  await key('m')
+  await visible('[data-pin="fen"]')
+  await fit('#modal .panel,.map-page,.map')
+  for (const code of ['w', 'f', 'x', 'c', 'Space']) await key(code)
+  await page.locator('[data-pin="fen"]').hover()
+  await text('.map-note', 'Wisp Fen')
+  await visible('.map-target')
+  await shot('map')
+  await click('[data-pin="fen"]')
+  await text('#guide', 'Wisp Fen')
+  assert.equal(t.crew[0].hand?.kind, 'shotgun')
+  assert.equal(t.crew[0].fireAt, 0)
+  assert.equal(t.crew[0].swingAt, 0)
+  assert.equal(t.crew[0].y, 0)
+  await key('j')
+  await text('#context', 'Attack')
+  await key('c')
+  await until(() => t.crew[0].fireAt > 0)
+  await visible('#dot.cooling')
+  await key('2')
+  await until(() => !t.crew[0].hand)
+  mark('Map pins a waypoint without firing, jumping, dropping or slapping')
+  t.change((s, crew) => {
+    crew[0].pack[2] = { kind: 'saw', id: ++s.serial }
+  })
+  t.pose(0, mill.x, mill.z + 1.8)
+  await text('#prompt', 'Magic Mill')
+  await key('3')
+  await text('#held', 'Saw')
+  await key('e')
+  await click('[data-queue="car"]')
+  await text('#mill', 'Click or C')
+  const finish = t.s.mill.running.finish
+  await key('Tab')
+  await visible('#modal')
+  await key('c')
+  await key('Escape')
+  await hidden('#modal')
+  assert.equal(t.crew[0].boostAt, 0)
+  await key('c')
+  await until(() => t.crew[0].boostAt > 0)
+  assert.equal(t.s.mill.running.finish, finish - tune.clickGain)
+  await shot('boost')
+  await key('3')
+  await until(() => !t.crew[0].hand)
+  mark('C fires a weapon and boosts the mill once per stroke while menus block both')
+  t.pose(0, chest.x, chest.z + 1.8)
+  t.change((s) => s.shelf.push({ id: ++s.serial, kind: 'console' }))
+  await text('#prompt', 'Shared chest')
+  await key('e')
+  await click('[data-take]')
+  await until(() => t.crew[0].hand?.kind === 'console')
+  t.pose(0, wrap.x, wrap.z + 2.02)
+  await text('#prompt', 'Wrap')
+  await key('Tab')
+  await click('[data-wrap="ribbon"]')
+  await until(() => t.s.fold?.wrap === 'ribbon')
+  t.advance(3000)
+  await until(() => t.crew[0].hand?.wrap === 'ribbon')
+  mark('A physical shelf item reaches the chosen finish through the station menus')
+  // A dropped mixed bundle may be the last source of a needed ingredient.
+  t.change((s, crew) => {
+    s.shelf.push(crew[0].hand)
+    crew[0].hand = null
+    for (const patch of patches) if (patch.item === 'cone') s.patches[patch.id] = 0
+    s.dropped.push({
+      at: s.now - 1000,
+      x: -6.5,
+      z: -28,
+      from: { x: -6.5, z: -28 },
+      item: { id: ++s.serial, kind: 'bundle', items: ['stick', 'cone', 'stick'] },
+    })
+  })
+  await key('m')
+  await click('[data-pin="cone"]')
+  await text('#guide', 'Pinecone bundle')
+  await key('j')
+  mark('A material pin finds a dropped mixed bundle after the last patch is spent')
+
+  // Console first in the ledger and then first in the unpaid queue. A
+  // crew following J still has six minutes of useful daylight for cars.
+  t.change((s) => {
+    s.day = 3
+    s.shelf = []
+    s.mill = newMachine()
+    s.orders = [
+      { kind: 'console', day: 3, qty: 1, done: 0 },
+      { kind: 'car', day: 3, qty: 3, done: 0 },
+    ]
+    s.stock.wood = 6
+    s.stock.ore = 2
+    s.stock.wisp = 0
+  })
+  t.pose(0, mill.x, mill.z + 1.8)
+  await text('#prompt', 'Magic Mill')
+  await key('j')
+  await text('#order', '03:00 left')
+  await text('#lesson', 'Queue a car')
+  await key('e')
+  await click('[data-queue="console"]')
+  await until(() => t.s.mill.queue[0]?.kind === 'console')
+  await text('#mill', 'Wisp Fen at dusk')
+  await text('#lesson', 'Queue a car')
+  await hidden('#note')
+  await shot('before-dusk')
+  t.advance(t.s.deadline - t.s.now - tune.duskStart)
+  await text('#lesson', 'Gather 1 wisp')
+  await text('#guide', 'Wisp')
+  await text('#warning', 'Dusk')
+  await shot('wisp-time')
+  await key('j')
+  mark('J guides players past a waiting console to a car, then locates a live wisp at dusk')
+
+  // A deliberately busy yard. Hold attackers in place during the viewport
+  // changes so the test stresses layout rather than player survivability.
+  function crowd(siege) {
+    const spots = [
+      [0, 14],
+      [-0.35, 12.6],
+      [0.55, 11.4],
+      [0.05, 10.6],
+      [-0.5, 11.5],
+      [0.88, 12.4],
+    ]
+    spots.forEach(([x, z], i) => t.pose(i, x, z))
+    t.change((s, crew) => {
+      crew.forEach((q, i) => {
+        q.hp = i === 1 ? 0 : 22 + i * 8
+        q.hitAt = s.now
+      })
+      const local = crew[0]
+      local.hand = siege
+        ? { kind: 'shotgun', id: ++s.serial }
+        : { kind: 'bundle', id: ++s.serial, items: ['stick', 'cone', 'stone', 'wisp'] }
+      local.pack = ['bow', 'saw', 'scissors'].map((kind) => ({ kind, id: ++s.serial }))
+      s.enemies = []
+      const spawn = (kind, x, z) => {
+        const e = spawnEnemy(s, kind, { x, z }, 30_000)
+        e.stunUntil = s.now + 30_000
+        return e
+      }
+      if (siege) spawn('santa', -2, 6)
+      for (const [x, z] of [
+        [-1, 10],
+        [0, 8.5],
+        [2, 9],
+        [-2, 12],
+        [1, 7],
+      ]) {
+        spawn(siege ? 'minion' : x === 0 ? 'bear' : 'wolf', x, z)
+      }
+    })
+  }
+  const overlay =
+    '#boss,#lesson,#warning,#note,#clock,#order,#context,#belt,#guide,#prompt,#labels > div'
+  async function checkCrowd(name) {
+    await text('#prompt', 'Revive Blue')
+    await visible('#warning')
+    await wait(500)
+    await sizes(async (width) => {
+      await key('n')
+      await visible('#note')
+      await wait(100)
+      await shot(name + '-' + width)
+      await fit(overlay)
+      await unobstructed(overlay)
+      assert.ok((await page.locator('#labels .swatch:visible').count()) >= 4)
+      assert.ok((await page.locator('#labels .enemy:visible').count()) >= 3)
+    })
+  }
+  t.change((s) => {
+    s.day = 4
+    s.dusk = true
+    s.deadline = s.now + 90000
+    s.started = s.deadline - tune.duration
+    s.score = 59
+    s.bank = 17
+    s.made = 24
+    s.orders = ['car', 'train', 'bird', 'robot', 'console', 'robot', 'train', 'console'].map(
+      (kind, i) => ({ kind, day: [1, 2, 2, 3, 3, 4, 4, 4][i], qty: i + 4, done: 1 }),
+    )
+    s.parked = ['robot', 'train', 'console'].map((kind) => ({
+      kind,
+      wrap: 'ribbon',
+      id: ++s.serial,
+      forDay: 4,
+    }))
+  })
+  crowd(false)
+  await checkCrowd('dusk')
+  mark(
+    'Dusk, long inventory, three current orders, five debts, ally HP, revive and wildlife fit together',
+  )
+  await key('e')
+  await until(() => t.crew[1].hp === 50)
+  t.pose(0, -6, 17)
+  t.change((s, crew) => {
+    crew[0].hp = 0
+    crew[0].hand = null
+  })
+  await text('#guide', 'Crawl to')
+  await text('#warning', 'WASD')
+  await key('m')
+  await visible('.map-elf.down.self')
+  await text('#menu-health', 'Downed')
+  await text('#modal footer', 'Down')
+  await key('Escape')
+  mark(
+    'E revives a fallen teammate at half health. Downed elves see a helper and a distinct map symbol.',
+  )
+  t.advance(t.s.deadline - t.s.now)
+  t.advance(13000)
+  await text('#tally', 'Day 4 complete')
+  await wait(900)
+  assert.equal(await page.locator('[data-missing]').count(), 5)
+  await text('[data-missing="train"]', '13 trains')
+  await sizes(async (width) => {
+    await fit('#tally .panel,.review,.missing')
+    await unobstructed('[data-missing],#next-night,.groups,.postal,.scoreline')
+    await shot('tally-' + width)
+  })
+  mark(
+    'Eight incomplete order lines roll up to five illustrated, counted designs at all three sizes',
+  )
+  t.advance(t.s.deadline - t.s.now)
+  await visible('[data-ready]')
+  for (const room of crew) send(room)
+  await click('[data-ready]')
+  await text('#clock', 'Dec 24')
+  t.advance(t.s.deadline - t.s.now)
+  t.advance(tune.lastTally)
+  t.change((s, crew) => {
+    crew[0].hand = { kind: 'shotgun', id: ++s.serial }
+  })
+  await text('#context', 'Revive a fallen elf')
+  await text('#context', 'F Strike')
+  await text('#context', 'Attack')
+  await text('#context', 'Find Santa')
+  crowd(true)
+  await visible('#boss')
+  await checkCrowd('siege')
+  await key('m')
+  await text('#modal', 'Fight together')
+  t.change((s, crew) => {
+    crew[1].hp = 50
+  })
+  await click('[data-guide]')
+  await text('#guide', 'Santa')
+  mark(
+    'Boss threshold, damage warning and team labels remain clear. The siege map can pinpoint Santa.',
+  )
+  // A revive or station can own E while the player can still strike a
+  // minion. Verify the displayed target and that the real stroke lands.
+  const minion = t.s.enemies.find((e) => e.kind === 'minion')
+  const initialHP = minion.hp
+  t.change((s, crew) => {
+    crew[1].hp = 0
+    minion.x = crew[0].x
+    minion.z = crew[0].z - 1
+  })
+  await text('#prompt', 'Revive Blue')
+  await text('#context', 'F Strike Minion')
+  await hidden('#note')
+  await shot('revive-and-strike')
+  await key('f')
+  await until(() => minion.hp < initialHP)
+  assert.equal(t.crew[1].hp, 0)
+  mark('An equipped fighter sees the siege controls and can strike while E offers a revive')
+  await key('m')
+  await text('#menu-health', 'Minion nearby')
+  t.change((s, crew) => {
+    crew[0].hp = 22
+    crew[0].hitAt = s.now
+    minion.z = crew[0].z - 1
+    minion.attackPos = { x: crew[0].x, z: crew[0].z }
+    minion.attackAt = s.now + 30_000
+    minion.stunUntil = minion.readyAt = 0
+  })
+  await text('#menu-health', 'Dodge!')
+  await fit('#modal .panel,#modal header')
+  await unobstructed('#modal header > *')
+  await shot('map-danger')
+  minion.attackAt = t.s.now
+  await until(() => t.crew[0].hp === 12)
+  minion.stunUntil = t.s.now + 30_000
+  await text('#menu-health', '12')
+  await key('h')
+  await text('#menu-health', '12')
+  await key('Escape')
+  await text('#belt .hp', '12')
+  mark(
+    'The map and help show live health and warn of incoming attacks while the world keeps moving',
+  )
+  // An eastern guard can read remaining cover and the trap timer without
+  // losing the oncoming threat. Damage labels clear as the dust settles.
+  t.pose(0, 16, 11)
+  t.change((s) => {
+    for (const e of s.enemies) e.stunUntil = s.now + 90000
+    s.defenses = ['barricade', 'trap', 'turret'].map((kind, i) => ({
+      id: ++s.serial,
+      kind,
+      x: 11.8 + i * 3.15,
+      z: 5,
+      yaw: 0,
+      hp: [170, 85, 45][i],
+      hitAt: i === 1 ? 0 : s.now,
+      fireAt: i === 1 ? s.now : 0,
+    }))
+  })
+  await text('#labels .defense:visible', 'Barricade · 170 HP')
+  await text('#labels .defense:visible', 'Turret · 45 HP')
+  await text('#labels .defense:visible', 'Trap resets in')
+  await wait(460)
+  await fit(overlay)
+  await unobstructed(overlay)
+  await shot('cover')
+  t.change((s) => {
+    s.defenses[0].hp = 0
+    s.defenses[0].hitAt = s.now
+    s.defenses[1].fireAt = s.now - tune.trapReset
+  })
+  await text('#labels .defense:visible', 'Barricade broken')
+  await hidden('#labels .defense:visible:has-text("Trap resets")')
+  await shot('broken')
+  t.change((s) => {
+    s.defenses[0].hitAt = s.now - 3000
+    s.defenses[2].hitAt = s.now - 6000
+  })
+  await page.waitForFunction(() => !document.querySelector('#labels .defense:not([hidden])'))
+  mark('Damaged cover, broken barricades and trap reset times are visible at the point of use')
+  // A dropped connection from the last possible rescuer must not end
+  // the siege. On return that player can help as usual.
+  const blue = crew[0]
+  const id = blue.sessionId
+  const token = blue.reconnectionToken
+  t.change((s, seats) => {
+    for (const e of s.enemies) e.stunUntil = s.now + 90000
+    for (const p of seats) p.hp = p.id === id ? 100 : 0
+  })
+  await text('#warning', 'crawl')
+  await blue.leave(false)
+  await text('#warning', 'reconnect')
+  await shot('rescuer-away')
+  const back = await client.reconnect(token)
+  back.onMessage('snap', () => {})
+  back.onMessage('patch', () => {})
+  crew[0] = back
+  await text('#warning', 'crawl')
+  assert.equal(t.s.phase, 'siege')
+  assert.equal(back.sessionId, id)
+  mark('Downed players can see that their last rescuer is reconnecting')
+  t.change((_, seats) => {
+    for (const p of seats) p.hp = 0
+  })
+  await until(() => t.s.phase === 'defeat')
+  t.advance(7500)
+  await visible('#again')
+  await Promise.all(crew.splice(0).map((room) => room.leave()))
+  await text('#votes', 'Invite another elf')
+  await click('#again')
+  await text('#again', 'Cancel')
+  await shot('invite-again')
+  await click('#invite')
+  await page.waitForFunction(
+    () =>
+      (!document.querySelector('#note').hidden &&
+        document.querySelector('#note').textContent.includes('Invite copied')) ||
+      document.querySelector('dialog').open,
+  )
+  if (await page.isVisible('dialog')) await key('Escape')
+  const fresh = await client.joinById(t.roomId)
+  fresh.onMessage('snap', () => {})
+  fresh.onMessage('patch', () => {})
+  crew.push(fresh)
+  await text('#votes', '1 / 2 ready')
+  send(fresh)
+  await text('#clock', 'Dec 20')
+  assert.equal(t.s.score, 0)
+  mark('An elf alone after defeat can click Invite and replay with a replacement')
+  assert.deepEqual(errors, [])
+  await writeFile(
+    folder + '/hud.json',
+    JSON.stringify(
+      {
+        viewports,
+        fixture: 'Built client, five SDK peers, controlled state, positions and clock',
+        checks,
+        errors,
+      },
+      null,
+      2,
+    ) + '\n',
+  )
+} catch (error) {
+  await shot('failure').catch(() => {})
+  console.error(errors, error)
+  process.exitCode = 1
+} finally {
+  await Promise.all(crew.map((room) => room.leave()))
+  await browser.close()
+  await game.gracefullyShutdown(false)
+}

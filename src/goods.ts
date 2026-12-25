@@ -1,0 +1,475 @@
+import * as T from 'three'
+import { clamp, dist, diff, type Vec } from './game/geometry.ts'
+import {
+  canStow,
+  isToy,
+  isGear,
+  products,
+  type Ingredient,
+  type Gear,
+  type Item,
+  type Toy,
+} from './game/items.ts'
+import type { World, Sled } from './game/world.ts'
+import type { Elf } from './game/player.ts'
+import { flightTime, placement } from './game/inventory.ts'
+import { elevation, onBridge, onDeck } from './game/terrain.ts'
+import { snowHeight } from './snow.ts'
+import { chest, mill, tree, wrap } from './game/yard.ts'
+import { tune } from './game/rules.ts'
+import { contact, glow, Models, mix, radial } from './models.ts'
+
+const toys = { car: 'Roadster', robot: 'Robot', console: 'Console', bird: 'Bird', train: 'Train' }
+const gifts = { basic: 'Package', fancy: 'Gala', ribbon: 'BowGift', bag: 'Bag' }
+const kits: Record<Gear, string> = {
+  axe: 'KitAxe',
+  pickaxe: 'KitPick',
+  saw: 'KitSaw',
+  iron: 'KitIron',
+  screwdriver: 'KitDriver',
+  scissors: 'KitSnips',
+  sword: 'KitSword',
+  cane: 'KitCane',
+  grenade: 'KitGrenade',
+  bow: 'KitBow',
+  shotgun: 'KitGun',
+  sled: 'Runner',
+  trap: 'Spring',
+  turret: 'TurretBase',
+  barricade: 'Palisade',
+}
+const materials: Record<Ingredient, string> = {
+  wood: 'Log',
+  stone: 'Stone',
+  berry: 'Holly',
+  stick: 'Stick',
+  cone: 'Pinecone',
+  ore: 'Copper',
+  ice: 'Iceshard',
+  wisp: 'Lanternbug',
+}
+
+function tag(text: string) {
+  const c = document.createElement('canvas')
+  c.width = 240
+  c.height = 120
+  const g = c.getContext('2d')!
+  g.fillStyle = '#311820'
+  g.font = 'bold 46px Georgia'
+  g.textAlign = 'center'
+  const words = text.split(' ')
+  if (words.length > 1) {
+    g.fillText(words[0], 120, 50, 224)
+    g.fillText(words[1], 120, 100, 224)
+  } else g.fillText(text, 120, 73, 223)
+  const map = new T.CanvasTexture(c)
+  map.colorSpace = T.SRGBColorSpace
+  return new T.MeshBasicMaterial({ map, transparent: true, depthWrite: false })
+}
+
+export function goods(scene: T.Scene, m: Models) {
+  const tags = new Map<string, T.MeshBasicMaterial>()
+  const labelGeo = new T.PlaneGeometry(0.138, 0.088)
+  // Only live item serials have a pose. Shared geometry stays in Models.
+  const views = new Map<number, T.Group>()
+  const shadows = new Map<number, ReturnType<typeof contact>>()
+  function shadow(
+    id: number,
+    x: number,
+    y: number,
+    z: number,
+    w = 1.6,
+    d = 1.1,
+    yaw = 0,
+    strength = 0.78,
+  ) {
+    m.shadows.cast(x, z, w * 0.54, d * 0.56, strength, yaw)
+    if (!onDeck(x, z) && !onBridge(x, z)) return
+    if (!shadows.has(id)) shadows.set(id, contact(scene, 1, 1, 0.79))
+    const a = shadows.get(id)!
+    a.visible = true
+    a.position.set(x, y + 0.048, z)
+    a.scale.set(w, d, 1)
+  }
+  function get(id: number, key: string, parent: T.Object3D, init: (g: T.Group) => void) {
+    let o = views.get(id)
+    if (!o) {
+      o = new T.Group()
+      views.set(id, o)
+    }
+    if (o.name !== key) {
+      o.clear()
+      // The same serial can leave the hand as a miniature, become a full
+      // vehicle or defense, and carry other serials with their own poses.
+      o.scale.setScalar(1)
+      o.position.set(0, 0, 0)
+      o.rotation.set(0, 0, 0)
+      o.userData = {}
+      init(o)
+      o.name = key
+    }
+    if (parent !== o.parent) parent.add(o)
+    o.visible = true
+    return o
+  }
+  function part(item: Item, g: T.Group) {
+    if (isToy(item)) {
+      m.make(item.wrap ? gifts[item.wrap] : toys[item.kind], g)
+      if (item.wrap) {
+        if (!tags.has(item.kind)) tags.set(item.kind, tag(products[item.kind].name))
+        const label = new T.Mesh(labelGeo, tags.get(item.kind))
+        label.position.set(0.178, item.wrap === 'bag' ? 0.564 : 0.384, 0.305)
+        label.rotation.z = 0.15
+        g.add(label)
+      }
+    } else if (isGear(item)) {
+      m.make(kits[item.kind], g)
+      if (item.kind === 'turret') m.make('TurretGun', g, 0, 0.69)
+    } else {
+      const n = item.items.length
+      item.items.forEach((k, i) => {
+        const t = n === 1 ? 0 : n === 3 && i === 2 ? 0 : i % 2 === 1 ? 0.132 : -0.132
+        const obj = m.make(
+          materials[k],
+          g,
+          t,
+          i < 2 ? 0 : 0.22,
+          0,
+          k === 'wood' ? 0.632 : 1,
+          k === 'wisp' ? m.lit : m.painted,
+        )
+        obj.rotation.y = k === 'stick' ? 1.3 : 0.063 * i
+      })
+    }
+  }
+  function show(
+    item: Item,
+    parent: T.Object3D,
+    x: number,
+    y: number,
+    z: number,
+    size = 1,
+    yaw = 0,
+  ) {
+    const key = isToy(item)
+      ? item.kind + (item.wrap ?? '')
+      : isGear(item)
+        ? item.kind
+        : item.items.join('/')
+    const o = get(item.id, parent.name === 'runner' ? 'cargo-' + key : key, parent, (g) =>
+      part(item, g),
+    )
+    o.position.set(x, y, z)
+    o.scale.setScalar(size)
+    o.rotation.set(0, yaw, 0)
+    return o
+  }
+  function inHand(item: Item, parent: T.Group) {
+    const miniature =
+      item.kind === 'sled'
+        ? 0.34
+        : item.kind === 'barricade'
+          ? 0.34
+          : item.kind === 'turret'
+            ? 0.49
+            : item.kind === 'trap'
+              ? 0.58
+              : 0
+    const size = miniature || (isToy(item) ? (item.wrap ? 0.96 : 0.857) : 1)
+    show(
+      item,
+      parent,
+      0,
+      miniature ? -0.14 : canStow(item) || item.kind === 'bundle' ? 0 : 0.019,
+      0,
+      size,
+    )
+  }
+  function outputs(s: World, now: number) {
+    const job = s.mill.running
+    if (s.phase === 'working' && job && now > job.finish - 850) {
+      const f = clamp(1 - (job.finish - now) / 850, 0, 1)
+      const x = s.mill.output.length ? mill.x - 1.71 : mill.x
+      show(job, scene, x, 0.72 - 0.236 * f, mill.z - 0.426 + 0.799 * f, 0.93)
+    }
+    for (const [i, t] of s.mill.output.entries()) {
+      if (!i) show(t, scene, mill.x, 0.484, mill.z + 0.373, 0.986)
+      else show(t, scene, mill.x - 1.71, 0.575 + 0.571 * (i - 1), mill.z - 0.445, 0.65)
+    }
+    if (s.fold) {
+      const f = s.fold
+      const progress = clamp(1 - (f.finish - now) / f.duration, 0, 1)
+      const item: Toy = progress > 0.76 ? { ...f.toy, wrap: f.wrap } : f.toy
+      const amount = Math.sin(progress * Math.PI)
+      show(item, scene, wrap.x, 1.267 + amount * 0.106, wrap.z + 0.15, 1, 0.22 * amount)
+    }
+  }
+  function snow(s: World, now: number, me: Elf) {
+    for (const drop of s.dropped) {
+      if (dist(drop, me) > 52) continue
+      const f = clamp((now - drop.at) / flightTime(drop), 0, 1)
+      // Fall clear of the stack, then settle at the carrier's footprint.
+      const drift = drop.height ? f ** 5 : f
+      const x = mix(drop.from.x, drop.x, drift),
+        z = mix(drop.from.z, drop.z, drift)
+      const h = snowHeight(x, z),
+        gear = canStow(drop.item)
+      const base = drop.item.kind === 'bundle' ? 0.16 : gear ? 0.132 : 0.017
+      const y =
+        h + base + (1 - f) * 1.17 + Math.sin(f * Math.PI) * 0.724 + (drop.height ?? 0) * (1 - f * f)
+      const obj = show(drop.item, scene, x, y, z, isGear(drop.item) && !gear ? 0.423 : 1, 0.787 * f)
+      obj.rotation.z = 0.63 * Math.sin(f * Math.PI * 2) + (gear ? Math.PI * 0.48 * f : 0)
+      shadow(drop.item.id, x, h, z, 1.52, 1.23, 0.787 * f, 0.27 + 0.54 * f * f)
+    }
+  }
+  function sled(v: Sled, dt: number, now: number) {
+    const root = get(v.id, 'runner', scene, (g) => {
+      m.make('Runner', g)
+      m.make('Cinches', g, 0, 0.382, 0)
+    })
+    const k = root.userData.new ? 1 - Math.exp(-dt * 26) : 1
+    const x = mix(root.position.x, v.x, k),
+      z = mix(root.position.z, v.z, k)
+    const h = elevation(x, z),
+      yaw = -root.rotation.y + diff(v.yaw, -root.rotation.y) * k
+    const dx = Math.sin(yaw),
+      dz = -Math.cos(yaw)
+    const pitch = Math.atan((elevation(x + dx, z + dz) - elevation(x - dx, z - dz)) * 0.5)
+    const bank = Math.atan((elevation(x - dz, z + dx) - elevation(x + dz, z - dx)) * 0.5)
+    const speed = Math.hypot(v.vx, v.vz)
+    root.userData.new = true
+    root.position.set(x, h + 0.022, z)
+    root.rotation.set(
+      pitch,
+      -yaw,
+      bank + Math.min(1, speed * 0.2) * 0.018 * Math.sin(now * 0.011),
+      'YXZ',
+    )
+    shadow(v.id, x, h, z, 2.84, 3.55, yaw)
+    let n = 0
+    for (const item of v.cargo) {
+      const stack = Math.floor(n / 4),
+        col = n % 4
+      const width = item.kind === 'bundle' ? item.items.length : 1
+      const o = show(item, root, (col - 1.5) * 0.263, 0.507 + stack * 0.247, -0.343, 0.85)
+      if (item.kind === 'bundle') {
+        o.children.forEach((mesh, i) => {
+          const index = n + i
+          mesh.position.set(((index % 4) - col) * 0.31, Math.floor((col + i) / 4) * 0.282, 0)
+          if (item.items[i] === 'wood') {
+            mesh.scale.set(0.721, 0.721, 1.255)
+            mesh.rotation.y = 0
+          } else mesh.scale.setScalar(0.95)
+        })
+      } else {
+        o.scale.setScalar(canStow(item) ? 0.51 : 0.32)
+        if (canStow(item)) o.rotation.x = -Math.PI * 0.5
+      }
+      n += width
+    }
+    const straps = root.children[1]
+    straps.visible =
+      n > 0 &&
+      n % 4 === 0 &&
+      v.cargo.every((o) => o.kind === 'bundle' && o.items.every((k) => k === 'wood'))
+    straps.scale.y = 0.247 * (n / 4)
+    // Follow the actual load to the chest once the server has accepted
+    // it. Leave blocked items on the bed. No extra item copies are made.
+    if (v.unloadedAt && root.userData.receipt !== v.unloadedAt) {
+      const load = root.children.filter((o) => !o.visible && o.name.startsWith('cargo-')).reverse()
+      load.forEach((o, i) => {
+        scene.attach(o)
+        o.userData.unload = {
+          at: v.unloadedAt! + (i * 308) / load.length,
+          from: o.position.clone(),
+          size: o.scale.x,
+        }
+      })
+      root.userData.receipt = v.unloadedAt
+    }
+  }
+  function unloading(now: number) {
+    for (const o of views.values()) {
+      const flight = o.userData.unload
+      if (!flight || o.visible) continue
+      const f = clamp((now - flight.at) / 571, 0, 1)
+      if (f >= 1) continue
+      const rise = Math.sin(Math.PI * f)
+      o.position.set(
+        mix(flight.from.x, chest.x, f),
+        mix(flight.from.y, 0.85, f) + 2.071 * rise,
+        mix(flight.from.z, chest.z, f),
+      )
+      o.scale.setScalar(flight.size * (1 - 0.77 * f ** 4))
+      o.rotation.x = 0.32 * rise
+      o.visible = true
+    }
+  }
+  const preview = new T.Group()
+  const ghost = new T.MeshBasicMaterial({
+    color: 0x7affdf,
+    transparent: true,
+    opacity: 0.54,
+    depthWrite: false,
+  })
+  const arrow = new T.ArrowHelper(
+    new T.Vector3(0, 0, -1),
+    new T.Vector3(0, 0.47, 0),
+    3.37,
+    0x6cffe0,
+    0.49,
+    0.54,
+  )
+  const fan = new T.Mesh(
+    new T.RingGeometry(1.1, 4.2, 40, 1, Math.PI / 6, (Math.PI * 2) / 3),
+    new T.MeshBasicMaterial({
+      transparent: true,
+      opacity: 0.24,
+      depthWrite: false,
+      color: 0x5bffdc,
+      side: T.DoubleSide,
+    }),
+  )
+  fan.position.y = 0.094
+  fan.rotation.x = -Math.PI / 2
+  scene.add(preview)
+  function previewPlacement(s: World, p: Elf) {
+    const q = placement(p, s)
+    const item = p.hand
+    preview.visible = !!q && !!item && !!p.hp && (s.phase === 'working' || s.phase === 'siege')
+    if (!preview.visible || !q || !isGear(item)) return
+    if (preview.name !== item.kind) {
+      preview.name = item.kind
+      preview.clear()
+      const base = m.make(kits[item.kind], preview, 0, 0, 0, 1, ghost)
+      base.castShadow = base.receiveShadow = false
+      if (item.kind === 'turret') {
+        const gun = m.make('TurretGun', preview, 0, 0.69, 0, 1, ghost)
+        gun.castShadow = gun.receiveShadow = false
+        preview.add(arrow, fan)
+      }
+    }
+    ghost.color.set(q.blocked ? 0xff4a39 : 0x55ffc3)
+    arrow.setColor(ghost.color)
+    fan.material.color.copy(ghost.color)
+    preview.position.set(q.x, elevation(q.x, q.z) + 0.04, q.z)
+    preview.rotation.y = -q.yaw
+  }
+  function defenses(s: World, now: number) {
+    for (const b of s.barrels) {
+      const o = get(b.id, 'barrel', scene, (g) => m.make('Powder', g))
+      o.position.set(b.x, elevation(b.x, b.z), b.z)
+      shadow(b.id, b.x, o.position.y, b.z)
+    }
+    for (const d of s.defenses) {
+      const o = get(d.id, d.hp ? 'placed-' + d.kind : 'broken', scene, (g) => {
+        if (!d.hp) m.make('Broken', g, 0, 0, 0, d.kind === 'barricade' ? 1 : 0.52)
+        else part(d, g)
+      })
+      o.position.set(d.x, elevation(d.x, d.z), d.z)
+      o.rotation.set(0, -d.yaw, 0.073 * Math.sin(Math.PI * clamp((now - d.hitAt) / 220, 0, 1)))
+      if (d.hp && d.kind === 'turret') {
+        o.children[1].position.z = 0.227 * Math.sin(Math.PI * clamp((now - d.fireAt) / 220, 0, 1))
+      }
+      if (d.kind === 'trap') o.scale.y = d.fireAt && now - d.fireAt < tune.trapReset ? 0.36 : 1
+      shadow(d.id, d.x, o.position.y, d.z, d.kind === 'barricade' ? 3.52 : 1.62, 1.76, d.yaw)
+    }
+  }
+  return {
+    inHand,
+    begin() {
+      views.forEach((o) => (o.visible = false))
+      shadows.forEach((o) => (o.visible = false))
+      preview.visible = false
+    },
+    update(
+      s: World,
+      me: Elf,
+      now: number,
+      dt: number,
+      delivered: (id: number, p: T.Vector3) => void,
+    ) {
+      // The camera moves to a composed final view, potentially through
+      // player-built cover or a dropped kit. Keep the foreground clear.
+      if (s.phase === 'defeat' || s.phase === 'freedom') return
+      outputs(s, now)
+      snow(s, now, me)
+      for (const v of s.sleds) sled(v, dt, now)
+      unloading(now)
+      defenses(s, now)
+      previewPlacement(s, me)
+      s.parked.slice(-45).forEach((parcel, i) => {
+        const a = ((i % 15) * Math.PI * 2) / 15 + 0.26 * Math.floor(i / 15)
+        const radius = 2.008 + 0.171 * Math.cos(i * 19)
+        const x = tree.x + radius * Math.sin(a),
+          z = tree.z + radius * Math.cos(a)
+        const o = show(
+          parcel,
+          scene,
+          x,
+          snowHeight(x, z) + 0.006 + 0.573 * Math.floor(i / 15),
+          z,
+          1.092,
+          a,
+        )
+        delivered(parcel.id, o.position)
+        shadow(parcel.id, x, 0, z)
+      })
+    },
+    finish() {
+      for (const [id, o] of views)
+        if (!o.visible) {
+          o.removeFromParent()
+          views.delete(id)
+        }
+      for (const [id, o] of shadows)
+        if (!o.visible) {
+          o.removeFromParent()
+          o.material.dispose()
+          o.geometry.dispose()
+          shadows.delete(id)
+        }
+    },
+  }
+}
+
+// In-world twin of the HUD compass. The snow ring follows the current
+// carrier's actual objective and also works on a dropped parcel.
+export function marker(scene: T.Scene) {
+  const group = new T.Group()
+  scene.add(group)
+  const mat = new T.MeshBasicMaterial({
+    map: radial(['#fff1ae44', '#ffcc4866', '#ffc23bb5', '#ffcb3457', '#ffac2000']),
+    transparent: true,
+    depthWrite: false,
+    side: T.DoubleSide,
+    blending: T.AdditiveBlending,
+  })
+  const halo = new T.Mesh(new T.PlaneGeometry(3.8, 3.8), mat)
+  halo.rotation.x = -Math.PI * 0.5
+  group.add(halo)
+  const gold = new T.MeshBasicMaterial({ color: 0xffc44c, transparent: true, depthWrite: false })
+  const ring = new T.Mesh(new T.RingGeometry(0.99, 1.031, 56), gold)
+  ring.rotation.x = -Math.PI * 0.5
+  group.add(ring)
+  const points = Array.from({ length: 7 }, () => glow(group, 0, 0, 0, 0.27, 0xffd439, 1))
+  group.visible = false
+  return (now: number, dest?: Vec) => {
+    group.visible = !!dest
+    if (!dest) return
+    const { x, z } = dest
+    group.position.set(x, elevation(x, z) + 0.074, z)
+    const phase = now * 0.004
+    const pulse = 0.5 + 0.5 * Math.sin(phase)
+    mat.opacity = 0.69 + pulse * 0.3
+    gold.opacity = 0.67 + pulse * 0.26
+    const r = dist(tree, dest) < 0.005 ? 2.45 : dist(wrap, dest) < 0.005 ? 1.78 : 1.19
+    group.scale.set(r * (1 + 0.074 * pulse), 1, r * (1 + 0.074 * pulse))
+    points.forEach((p, i) => {
+      const a = i * 2.228 + phase * 0.29
+      const f = (phase * 0.21 + i * 0.147) % 1
+      p.position.set(Math.cos(a) * 0.9, f * 1.53, Math.sin(a) * 0.9)
+      p.material.opacity = Math.sin(f * Math.PI) * 1.47
+    })
+  }
+}

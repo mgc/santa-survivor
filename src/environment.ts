@@ -1,0 +1,49 @@
+import type { ChaseCamera } from './camera.ts'
+import type * as T from 'three'
+import type { Elf } from './game/player.ts'
+import type { World } from './game/world.ts'
+import { progress, starLit } from './game/orders.ts'
+import type { Models } from './models.ts'
+import { groundLight } from './groundlight.ts'
+import { snow } from './snow.ts'
+import { lighting } from './light.ts'
+import { landscape, pickups, yule } from './land.ts'
+import { factory } from './factory.ts'
+import { resources, landmarks } from './trails.ts'
+
+export function createEnvironment(
+  scene: T.Scene,
+  m: Models,
+  renderer: T.WebGLRenderer,
+  trackTexture: T.Texture,
+) {
+  const illumination = lighting(scene, renderer, m.paint)
+  const contact = groundLight()
+  const ground = snow(scene, trackTexture, m.paint, contact.texture, m.shadows)
+  const scenery = landscape(scene, m)
+  const supplies = resources(scene, m)
+  const valley = landmarks(scene, m, contact.texture, trackTexture)
+  const workshop = factory(scene, m)
+  const tree = yule(scene, m)
+  const starter = pickups(scene, m)
+  contact.paint(m)
+  let fraction = 0
+  return {
+    reset() {
+      fraction = 0
+    },
+    update(s: World, people: Elf[], now: number, dt: number, camera: ChaseCamera) {
+      const me = people[0]
+      if (!me) return
+      fraction += (progress(s) - fraction) * (1 - Math.exp(-5.6 * dt))
+      m.daylight.value = 1 - illumination(s, me, now, camera, fraction)
+      ground(camera.position)
+      scenery(camera, me, now)
+      supplies(s, me, now)
+      valley(now, me, camera.position)
+      workshop(s, now, dt, camera, me)
+      tree(camera, starLit(s), fraction, me, now, s.phase === 'siege' || s.phase === 'defeat')
+      starter(s)
+    },
+  }
+}

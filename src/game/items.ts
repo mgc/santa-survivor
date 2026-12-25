@@ -1,15 +1,94 @@
-// Ingredient stacks share bag slots. Each finished toy occupies both hands
-// and keeps its identity as it passes from machine to elf, snow and fir.
+// Only serializable data crosses the room boundary. A toy is never converted to
+// a stock number, even after wrapping. Its serial stays on the tag for life.
 export const ingredients = {
   wood: { singular: 'wood', plural: 'wood' },
   berry: { singular: 'berry', plural: 'berries' },
+  stick: { singular: 'stick', plural: 'sticks' },
+  stone: { singular: 'stone', plural: 'stones' },
+  cone: { singular: 'pinecone', plural: 'pinecones' },
+  ice: { singular: 'icicle', plural: 'icicles' },
+  ore: { singular: 'ore', plural: 'ore' },
+  wisp: { singular: 'wisp', plural: 'wisps' },
 } as const
 export type Ingredient = keyof typeof ingredients
 export const ingredientIds = Object.keys(ingredients) as Ingredient[]
 export type Stock = Record<Ingredient, number>
 
+export function emptyStock(): Stock {
+  return { wood: 0, berry: 0, stick: 0, stone: 0, cone: 0, ice: 0, ore: 0, wisp: 0 }
+}
+export function quantity(k: Ingredient, n: number) {
+  return n + ' ' + ingredients[k][n === 1 ? 'singular' : 'plural']
+}
+export function stockText(cost: Readonly<Partial<Stock>>) {
+  return ingredientIds.flatMap((k) => (cost[k] ? [quantity(k, cost[k]!)] : [])).join(' + ')
+}
+
 export const products = {
-  car: { name: 'car', order: 'Red cars' },
+  car: { name: 'Wooden car', order: 'Cars' },
+  train: { name: 'Berry train', order: 'Trains' },
+  bird: { name: 'Pine bird', order: 'Birds' },
+  robot: { name: 'Mechanical robot', order: 'Robots' },
+  console: { name: 'Game console', order: 'Consoles' },
 } as const
 export type Product = keyof typeof products
-export type Toy = { readonly id: number; readonly kind: Product }
+export const productIds = Object.keys(products) as Product[]
+export const papers = {
+  basic: 'Basic paper',
+  fancy: 'Fancy paper',
+  ribbon: 'Ribbon',
+  bag: 'Gift bag',
+} as const
+export type Finish = keyof typeof papers
+export const tools = ['axe', 'pickaxe', 'saw', 'scissors', 'screwdriver', 'iron'] as const
+export const weapons = ['cane', 'sword', 'bow', 'shotgun', 'grenade'] as const
+export const defenses = ['barricade', 'trap', 'turret'] as const
+export const gearIds = [...tools, ...weapons, ...defenses, 'sled'] as const
+export type Tool = (typeof tools)[number]
+export type Weapon = (typeof weapons)[number]
+export type DefenseKind = (typeof defenses)[number]
+export type Gear = (typeof gearIds)[number]
+export const gearNames: Record<Gear, string> = {
+  axe: 'Axe',
+  pickaxe: 'Pickaxe',
+  saw: 'Saw',
+  scissors: 'Scissors',
+  screwdriver: 'Screwdriver',
+  iron: 'Soldering iron',
+  cane: 'Sharpened candy cane',
+  sword: 'Sword',
+  bow: 'Bow',
+  shotgun: 'Shotgun',
+  grenade: 'Grenade',
+  barricade: 'Barricade',
+  trap: 'Trap',
+  turret: 'Turret',
+  sled: 'Sled',
+}
+export type Toy = { id: number; kind: Product; wrap?: Finish }
+export type GearItem = { id: number; kind: Gear }
+export type Bundle = { id: number; kind: 'bundle'; items: Ingredient[] }
+export type Item = Bundle | Toy | GearItem
+
+export function isToy(item?: Item | null): item is Toy {
+  return !!item && Object.hasOwn(products, item.kind)
+}
+export function isGear(item?: Item | null): item is GearItem {
+  return !!item && Object.hasOwn(gearNames, item.kind)
+}
+export function isDefense(item?: Item | null): item is GearItem & { kind: DefenseKind } {
+  return !!item && defenses.some((k) => k === item.kind)
+}
+export function canStow(item?: Item | null): item is GearItem {
+  return isGear(item) && !isDefense(item) && item.kind !== 'sled'
+}
+export function fancy(t: Toy) {
+  return t.wrap === 'fancy' || t.wrap === 'ribbon'
+}
+export function itemName(item: Item) {
+  if (isToy(item)) return products[item.kind].name + (item.wrap ? ' · ' + papers[item.wrap] : '')
+  if (isGear(item)) return gearNames[item.kind]
+  const stock = emptyStock()
+  for (const k of item.items) stock[k]++
+  return stockText(stock)
+}

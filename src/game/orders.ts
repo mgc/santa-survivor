@@ -1,0 +1,86 @@
+import { fancy, productIds, isToy, type Product, type Toy } from './items.ts'
+import type { Order, Tally, World } from './world.ts'
+
+// Each act of staging chooses exactly one line. No staging action can pay
+// ahead. The same function is used for the preview at the roots.
+export function match(s: World, kind: Product) {
+  const open = s.orders.filter((o) => o.kind === kind && o.done < o.qty)
+  return open.find((o) => o.day === s.day) ?? open.sort((a, b) => a.day - b.day)[0]
+}
+export function stage(s: World, t: Toy) {
+  if (!t.wrap || s.phase !== 'working' || s.now >= s.deadline) return false
+  const line = match(s, t.kind)
+  if (line) line.done++
+  s.parked.push({ ...t, forDay: line?.day ?? 0 })
+  s.delivered++
+  return true
+}
+export function progress(s: World) {
+  const today = s.orders.filter((o) => o.day === s.day)
+  if (!today.length) return 0
+  const left = s.orders.reduce(
+    (n, o) => n + (s.day === 5 || o.day === s.day ? o.qty - o.done : 0),
+    0,
+  )
+  const done =
+    today.reduce((n, o) => n + o.done, 0) +
+    (s.day === 5 ? s.parked.filter((g) => g.forDay && g.forDay !== 5).length : 0)
+  return left ? done / (done + left) : 1
+}
+export function starLit(s: World) {
+  return progress(s) >= 1
+}
+
+export function goods(s: World) {
+  return [
+    ...s.mill.output,
+    ...s.shelf,
+    s.fold?.toy,
+    ...Object.values(s.players).map((p) => p.hand),
+    ...s.dropped.map((d) => d.item),
+    ...s.sleds.flatMap((k) => k.cargo),
+  ].filter(isToy)
+}
+export function demand(lines: Order[]) {
+  const n: Record<Product, number> = { car: 0, train: 0, bird: 0, robot: 0, console: 0 }
+  for (const o of lines) n[o.kind] += o.qty - o.done
+  return n
+}
+export function unmade(s: World, lines = s.orders) {
+  const n = demand(lines)
+  for (const item of goods(s)) n[item.kind]--
+  if (s.mill.running) n[s.mill.running.kind]--
+  for (const kind of productIds) n[kind] = Math.max(n[kind], 0)
+  return n
+}
+export function wispNeed(s: World) {
+  return unmade(s).console
+}
+export function wispMissing(s: World) {
+  return Math.max(0, wispNeed(s) - s.stock.wisp)
+}
+
+export function settle(s: World) {
+  const today = s.orders.filter((o) => o.day === s.day)
+  const extra = s.parked.filter((t) => !t.forDay).length
+  const bonus = s.parked.filter(fancy).length
+  const award = Number(s.day === 1)
+  const earned = s.made + award + extra + bonus
+  s.score += earned
+  s.bank += earned
+  const tally: Tally = {
+    day: s.day,
+    made: s.made,
+    today: today.reduce((n, o) => n + o.done, 0),
+    target: today.reduce((n, o) => n + o.qty, 0),
+    makeup: s.parked.filter((t) => t.forDay && t.forDay !== s.day).length,
+    extra,
+    fancy: bonus,
+    award,
+    earned,
+    missing: s.orders.filter((o) => o.done < o.qty).map((o) => ({ ...o })),
+    score: s.score,
+    bank: s.bank,
+  }
+  s.tally = tally
+}

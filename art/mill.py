@@ -1,371 +1,12 @@
+"""All workshop stations. A mill model origin is the chute on the deck."""
 import os, sys
 
 sys.path.insert(0, os.path.dirname(__file__))
-from craft import *
+from carving import *
 
 clean()
-M = Clay()
-L = Clay()
-A = Clay()
+M,L=Clay(),Clay()
 
-
-def boards(x, y, z, w, h, n, color=wood):
-    M.box((x, y, z - 0.16), (w, h, 0.27), bark)
-    for i in range(n):
-        px = x + (i + 0.5) * w / n - w / 2
-        M.box((px, y, z), (w / n - 0.005, h, 0.16), shade(color, rand(0.7, 1.28)), 0.018)
-        for j in range(2):
-            g = px + rand(-0.34, 0.34) * w / n
-            t = rand(-0.38, 0.22) * h + y
-            M.tube(
-                [
-                    (g, t, z + 0.081, 0.002),
-                    (g + 0.013, t + 0.12 * h, z + 0.081, 0.009),
-                    (g - 0.008, t + 0.2 * h, z + 0.081, 0.001),
-                ],
-                0,
-                choice([bark, oak]),
-                4,
-            )
-
-
-def post(x, z, h):
-    M.box((x, h * 0.5, z), (0.39, h, 0.45), "623528", 0.045)
-    for y, w, t, c in [
-        (0.18, 0.55, 0.36, bark),
-        (0.38, 0.48, 0.09, iron),
-        (h - 0.22, 0.53, 0.41, wood),
-        (h - 0.45, 0.47, 0.085, iron),
-    ]:
-        M.box((x, y, z), (w, t, w + 0.05), c, 0.025)
-        for d in [-1, 1]:
-            M.ball((x + d * w * 0.26, y, z + w * 0.5 + 0.03), 0.03, bronze, 6, 4)
-    for i in [-1, 1]:
-        # Curved, doubled knee braces.
-        ps = [
-            (x, 1.93, z, 0.112),
-            (x + 0.24 * i, 2.68, z, 0.116),
-            (x + 0.72 * i, 3.28, z, 0.14),
-            (x + 1.4 * i, h - 0.08, z, 0.13),
-        ]
-        M.tube(ps, 0, oak, 8, ref=(0, 0, 1), curve=4)
-        M.tube([(a, b, c + 0.117, r * 0.22) for a, b, c, r in ps], 0, bronze, 6, curve=4)
-
-
-def lantern(x, y, z, s=1):
-    L.tube(
-        [(x, y - 0.18 * s, z, 0.105 * s), (x, y + 0.13 * s, z, 0.146 * s)],
-        0,
-        "ffe79d",
-        6,
-        smooth=False,
-    )
-    M.tube(
-        [
-            (x, y - 0.26 * s, z, 0.05 * s),
-            (x, y - 0.2 * s, z, 0.17 * s),
-            (x, y - 0.16 * s, z, 0.15 * s),
-        ],
-        0,
-        bronze,
-        8,
-    )
-    M.tube(
-        [
-            (x, y + 0.12 * s, z, 0.207 * s),
-            (x, y + 0.16 * s, z, 0.2 * s),
-            (x, y + 0.28 * s, z, 0.046 * s),
-        ],
-        0,
-        bronze,
-        8,
-    )
-    for a in range(4):
-        i = sin(a * pi / 2 + 0.78)
-        k = cos(a * pi / 2 + 0.78)
-        M.tube(
-            [
-                (x + i * 0.12 * s, y - 0.17 * s, z + k * 0.12 * s),
-                (x + i * 0.17 * s, y + 0.12 * s, z + k * 0.17 * s),
-            ],
-            0.019 * s,
-            bark,
-            5,
-        )
-    M.torus((x, y + 0.31 * s, z), 0.056 * s, 0.014 * s, brass, 10, 5)
-    M.beam((x, y + 0.36 * s, z), (x, y + 0.36 * s, z - 0.49 * s), 0.06, 0.07, bark)
-
-
-def window(x, y, z, w, h):
-    M.box((x, y, z), (w + 0.22, h + 0.24, 0.22), bark)
-    L.box((x, y, z + 0.117), (w, h, 0.048), fire)
-    for i in (-1, 1):
-        M.box((x + i * (w / 2 + 0.051), y, z + 0.14), (0.095, h + 0.15, 0.14), oak)
-        M.box((x, y + i * (h / 2 + 0.055), z + 0.14), (w + 0.21, 0.114, 0.18), wood)
-        for j in range(-3, 4):
-            low = max(-h * 0.5, (-w * 0.5 - j * w * 0.525) * 1.5)
-            high = min(h * 0.5, (w * 0.5 - j * w * 0.525) * 1.5)
-            if low >= high:
-                continue
-            M.beam(
-                (x + i * (j * w * 0.525 + low / 1.5), y + low, z + 0.162),
-                (x + i * (j * w * 0.525 + high / 1.5), y + high, z + 0.162),
-                0.037,
-                0.04,
-                wood,
-                0.006,
-            )
-    M.box((x, y, z + 0.17), (0.067, h, 0.11), wood)
-    M.box((x, y - h / 2 - 0.1, z + 0.19), (w + 0.36, 0.12, 0.31), oak)
-    M.ball((x - 0.03, y - h / 2 - 0.021, z + 0.275), (w * 0.6, 0.07, 0.09), snow, 12, 5, noise=0.09)
-
-
-def roof(x, z, h, w, peak, depth, long=False):
-    def pos(t, d, extra=0):
-        v = abs(t)
-        # concave curve with ridgeline rising towards either gable
-        lift = peak * ((1 - v) ** 2 * 0.68 + (1 - v) * 0.32)
-        curl = 0.61 * (abs(2 * d / depth - 1) ** 4) * ((1 - v) ** 3 + 0.12)
-        a = t * w
-        if long:
-            return (x - d, h + lift + curl + extra, z + a)
-        return (x + a, h + lift + curl + extra, z - d)
-
-    N = 18 if long else 10
-    H = 10 if long else 8
-    for i in [-1, 1]:
-        for level, col in [(0, wood), (0.17, snow)]:
-            rows = []
-            for k in range(N + 1):
-                d = depth * k / N
-                row = []
-                for j in range(H + 1):
-                    t = i * j / H
-                    v = rand(-0.035, 0.055) if level else 0
-                    row.append((pos(t, d, level + v), shade(col, rand(0.83, 1.04))))
-                rows.append(row)
-            M.grid(rows, flip=(i < 0) != long if level else (i > 0) != long)
-        for d in [0, depth]:
-            ps = [pos(i * k / H, d, -0.058) for k in range(H + 1)]
-            M.tube(ps, 0.176, oak, 8)
-            M.tube([pos(i * k / H, d, 0.08) for k in range(H + 1)], 0.053, "b07747", 6)
-            M.tube(
-                [
-                    pos(
-                        i * k / H,
-                        d,
-                        0.18,
-                    )
-                    for k in range(H + 1)
-                ],
-                0.116,
-                snow,
-                8,
-            )
-            for k in range(H):
-                M.ball(
-                    pos(i * (k + 0.37) / H, d, 0.19),
-                    (0.18, 0.13, 0.25) if long else (0.24, 0.13, 0.18),
-                    snow,
-                    7,
-                    4,
-                )
-        M.tube([pos(i, depth * k / N, -0.055) for k in range(N + 1)], 0.158, wood, 8)
-        for j in range(N * 3):
-            d = depth * (j + 0.5) / (N * 3)
-            s = rand(0.077, 0.225)
-            M.ball(
-                pos(i, d, 0.137),
-                (0.27, s, 0.18) if long else (0.18, s, 0.27),
-                choice([snow, snow, "dbe6ff"]),
-                7,
-                5,
-                noise=0.13,
-            )
-            if j % 3 == 0:
-                M.tube([pos(i * 0.97, d, -0.18), pos(i * 1.015, d, -0.22)], 0.086, bark, 6)
-            if j % 5 == 1:
-                M.tube(
-                    [(*pos(i, d, 0.15), 0.055), (*pos(i, d, -rand(0.15, 0.34)), 0.002)], 0, ice, 5
-                )
-    for k in range(N):
-        M.tube([pos(0, depth * k / N, 0.115), pos(0, depth * (k + 1) / N, 0.11)], 0.15, snow, 8)
-    # Crossing carved tips sweeping above the snowline.
-    for i in (-1, 1):
-        M.tube(
-            [
-                (*pos(i * 0.29, 0, -0.12), 0.12),
-                (*pos(i * 0.07, 0, 0.02), 0.125),
-                (*pos(0, 0, 0.11), 0.13),
-                (*pos(-i * 0.075, -0.07, 0.8), 0.084),
-                (*pos(-i * 0.086, -0.13, 1), 0.008),
-            ],
-            0,
-            oak,
-            8,
-            curve=3,
-        )
-    if not long:
-        for k in range(-12, 13):
-            t = 0.9 * k / 12
-            top = pos(t, 0, -0.09)[1]
-            ht = top - h + 0.34
-            M.box(
-                (x + t * w, h - 0.34 + ht / 2, z - 0.18),
-                (w * 0.075, ht, 0.18),
-                shade(wood, rand(0.67, 1.14)),
-                0.012,
-            )
-        M.box((x, h - 0.13, z - 0.14), (w * 1.79, 0.2, 0.32), oak)
-
-
-# Base, wings and open bay
-boards(0, 1.85, -3.22, 15, 3.9, 45)
-M.box((0, 0.06, -2.06), (7.32, 0.16, 3.06), bark)
-for k in range(19):
-    M.box(((k - 9) * 0.374, 0.142, -2.08), (0.367, 0.088, 3.16), shade(oak, rand(0.55, 1.02)))
-for sign in [-1, 1]:
-    x = sign * 5.49
-    M.box((x, 1.75, -4.03), (4, 3.58, 6.53), wood)
-    boards(x, 1.77, -0.76, 3.96, 3.69, 14)
-    for j in range(19):
-        M.box(
-            (sign * 7.49, 1.78, -1.05 - j * 0.34), (0.24, 3.68, 0.337), shade(oak, rand(0.62, 0.98))
-        )
-        M.box(
-            (sign * 3.47, 1.78, -1.05 - j * 0.34),
-            (0.24, 3.68, 0.337),
-            shade(wood, rand(0.65, 0.98)),
-        )
-    for offset in [-1.82, 1.82]:
-        post(x + offset, -0.48, 3.56)
-        lantern(x + offset, 2.14, -0.058, 1.32)
-    roof(x, 0.58, 3.43, 2.42, 1.83, 8.24)
-    window(x - 0.92, 1.72, -0.55, 0.88, 1.14)
-    if sign < 0:
-        window(x + 0.75, 1.72, -0.55, 1.03, 1.14)
-    else:
-        boards(x + 0.61, 1.21, -0.55, 1.46, 2.41, 6, "603127")
-        M.tube(
-            [
-                (x + 0.61 + 0.83 * cos(k * pi / 16), 2.18 + 0.68 * sin(k * pi / 16), -0.29)
-                for k in range(17)
-            ],
-            0.103,
-            oak,
-            8,
-        )
-        for d in [-0.82, 0.82]:
-            M.box((x + 0.61 + d, 1.16, -0.32), (0.17, 2.27, 0.22), wood)
-        for y in [0.42, 1.85]:
-            M.box((x + 0.25, y, -0.32), (0.71, 0.081, 0.09), iron)
-        M.torus((x + 1, 1.13, -0.3), 0.09, 0.025, brass)
-        M.box((x + 0.57, 0.084, -0.21), (2.04, 0.195, 0.69), wood)
-    # Festive wreath
-    M.torus((x, 3.82, 0.66), 0.46, 0.126, pine, 26)
-    for k in range(32):
-        a = k * tau / 32
-        M.ball(
-            (x + 0.458 * cos(a), 3.82 + 0.458 * sin(a), 0.735),
-            (0.118, 0.163, 0.108),
-            choice(["244631", "335434", "213d27"]),
-            6,
-            4,
-            rot(a + 0.53, "Z"),
-        )
-        if k % 2 == 0:
-            M.ball(
-                (x + 0.46 * cos(a), 3.82 + 0.46 * sin(a), 0.859),
-                0.081,
-                choice([red, red, brass]),
-                7,
-                4,
-            )
-    M.box((x, 3.41, 0.846), (0.36, 0.163, 0.12), red)
-    for d in [-1, 1]:
-        M.beam((x, 3.41, 0.83), (x + d * 0.16, 3.12, 0.81), 0.104, 0.07, red)
-
-# Main roof with tall dormer and swept eaves
-M.box((0, 4.46, -5.16), (11.44, 1.47, 4.18), wood)
-M.box((0, 3.69, -0.7), (8.66, 0.37, 0.57), oak, 0.048)
-M.box((0, 3.47, -0.59), (8.46, 0.095, 0.44), bark)
-roof(4.45, -5.18, 3.85, 5.34, 3.39, 9.18, True)
-roof(-1.06, -1.63, 4.94, 1.84, 1.76, 3.52)
-window(-1.06, 5.52, -1.72, 0.97, 1.18)
-roof(2.61, -1.36, 4.64, 1.86, 2.88, 4.45)
-window(2.61, 5.57, -1.44, 1.04, 1.55)
-for side in (-1, 1):
-    M.tube([(2.61, 6.92, -1.16, 0.047), (2.61 + side * 0.58, 6.34, -1.16, 0.047)], 0, oak, 6)
-# Side gable planks
-for sign, xx in [(1, 4.23), (-1, -4.51)]:
-    for k in range(-12, 13):
-        f = abs(k / 13)
-        height = (1 - f) ** 2 * 2.63 + (1 - f) * 1.17
-        M.box(
-            (xx, 3.78 + height * 0.5, -5.18 + k * 0.424),
-            (0.28, height + 0.45, 0.42),
-            shade(oak, rand(0.6, 1.06)),
-        )
-for x in [-2.8, 2.8]:
-    M.box((x, 3.7, -0.36), (0.29, 0.53, 0.29), wood)
-    M.tube([(x, 3.62, -0.28), (x, 2.98, -0.28)], 0.023, iron)
-    lantern(x, 2.8, -0.27, 0.87)
-# Stone chimney with bands and clay cap
-for j in range(10):
-    for k in range(2):
-        t = 0.258 if k else -0.258
-        M.box(
-            (-1.99 + (t if j % 2 else 0), 5.95 + 0.345 * j, -4.61 + (0 if j % 2 else t)),
-            (0.498 if j % 2 else 1.03, 0.339, 1.03 if j % 2 else 0.498),
-            choice(["634e4c", "5c4c50", "4e4046", "866054"]),
-            0.026,
-        )
-for y, w, h, c in [
-    (8.74, 1.19, 0.105, iron),
-    (9.18, 1.3, 0.22, iron),
-    (9.31, 1.19, 0.07, bronze),
-    (9.39, 1.32, 0.134, snow),
-]:
-    M.box((-1.99, y, -4.61), (w, h, w), c, 0.04)
-M.box((-1.99, 9.46, -4.61), (0.87, 0.09, 0.87), coal)
-
-# Shelving and tools inside the working bay
-for y in [0.54, 1.29, 1.99, 2.79]:
-    M.box((2.23, y, -2.59), (2.01, 0.11, 0.83), oak)
-    for i in range(6):
-        x = 1.48 + i * 0.31
-        t = rand(0.19, 0.5)
-        M.tube(
-            [(x, y + 0.068, -2.44), (x, y + t, -2.44)], 0.116, choice([wood, oak, bronze, iron]), 9
-        )
-        M.tube([(x, y + t - 0.05, -2.44), (x, y + t, -2.44)], 0.128, brass, 9)
-# Copper-banded casks against the side walls, with little caps of snow
-for x, z, r, h in [
-    (-6.78, -0.11, 0.36, 1.13),
-    (-6.16, 0.11, 0.28, 0.69),
-    (-4.07, -0.02, 0.304, 0.92),
-    (3.96, -0.1, 0.31, 0.876),
-    (4.54, -0.04, 0.268, 0.71),
-    (7.12, -0.01, 0.369, 1.07),
-]:
-    M.tube(
-        [(x, 0, z, r * 0.86), (x, h * 0.5, z, r), (x, h, z, r * 0.86)],
-        0,
-        lambda t, a: shade(oak, rand(0.59, 1.33)),
-        14,
-        smooth=False,
-    )
-    for level in [0.14, 0.78, 0.97]:
-        M.torus(
-            (x, level * h, z),
-            r * (0.88 + 0.12 * sin(level * pi)),
-            0.032,
-            iron,
-            16,
-            5,
-            rot(pi / 2, "X"),
-        )
-    M.ball((x, h + 0.021, z), (r * 0.98, 0.099, r * 0.98), snow, 12, 5, noise=0.123)
 # Aurora engine (glass, turning parts and moving toy separate)
 g = -1.95
 for y, r, h, c in [
@@ -463,31 +104,291 @@ def gear(n, name):
     G.build(name)
 
 
-# The long walls come into view on the walk from the berry patch.
-# Turn matching casements outwards, including the emissive panes.
-for side in (-1, 1):
-    for center in (-2.36, -5.57):
-        first = len(M.v), len(L.v)
-        window(0, 1.69, 0, 1.45, 1.36)
-        for layer, start in zip((M, L), first):
-            for j in range(start, len(layer.v)):
-                x, minus_z, y = layer.v[j]
-                layer.v[j] = (side * (7.605 - minus_z), side * x - center, y)
-    for y, width in ((0.18, 0.34), (3.18, 0.25), (3.37, 0.12)):
-        M.box((side * 7.6, y, -4.01), (0.23, width, 6.67), bark if y < 1 else oak, 0.027)
-    for z in (-0.85, -3.92, -7.15):
-        px = side * 7.58
-        M.box((px, 1.73, z), (0.34, 3.48, 0.35), wood, 0.036)
-        for y in (0.45, 2.79):
-            M.box((px, y, z), (0.37, 0.086, 0.388), iron, 0.012)
-            M.ball((px + side * 0.189, y, z), 0.045, bronze, 7, 4)
-        for direction in (-1, 1):
-            if -7.3 < z + direction < -0.66:
-                M.beam((px, 2.45, z), (px, 3.24, z + direction * 0.91), 0.19, 0.18, oak, 0.021)
+gear(18,"Wheel")
+# A brass cowl, turning valve and hot copper flue outline the glass.
+for y,r,h,c in [(3.39,.39,.15,brass),(3.53,.28,.16,bronze),(3.65,.37,.09,brass)]:
+    M.tube([(0,y-h/2,g),(0,y+h/2,g)],r,c,16)
+M.tube([(0,3.639,g),(0,3.97,g),(.02,4.293,-2.451),(0,4.437,-2.636),(0,7.005,-2.636)],
+       .21,bronze,12,curve=3)
+for y in [4.71,5.69,6.744]:
+    M.torus((0,y,-2.636),.222,.048,brass,12,6,rot(pi/2,"X"))
+for sign in [-1,1]:
+    M.tube([(1.059*sign,.84,-1.156),(1.308*sign,.818,-.903),(1.46*sign,.536,-.922),
+            (1.436*sign,.17,-1.336)],.117,bronze,9,curve=3)
+    for h in [.36,1.852,2.76]:
+        M.torus((sign*1.398,h,g),.109,.032,brass,12,5,rot(pi/2,"X"))
+# Car racks pivot around the same x,z as the chute. The three upper levels
+# are added by the larger hopper upgrade.
+def racks(M,start,count):
+    bottom=0 if not start else .317+start*.571
+    top=.368+(start+count)*.571
+    for sign in [-1,1]:
+        x=-1.71+.529*sign
+        M.box((x,(bottom+top)/2,-.947),(.11,top-bottom,.174),wood)
+        M.box((x,top,-.947),(.148,.079,.186),brass)
+    for i in range(start,start+count):
+        y=.415+.571*i
+        M.box((-1.71,y-.036,-.614),(1.13,.072,.84),"562c21")
+        M.box((-1.71,y-.039,-.188),(1.153,.078,.066),bronze)
+        for sign in [-1,1]:
+            M.ball((-1.71+.431*sign,y-.039,-.15),.023,brass,6,4)
+            M.beam((-1.71+.408*sign,y-.36,-.94),(-1.71+.408*sign,y-.083,-.325),
+                   .044,.074,bronze)
+racks(M,0,2)
+# Steel blade emerges from its bronze seat for wooden toys.
+M.box((-.978,.802,-.657),(.449,.127,.52),bronze)
+M.box((-.965,.854,-.659),(.386,.063,.137),coal)
+M.build("MagicMill")
+L.build("Furnace")
+M=Clay()
+racks(M,2,3)
+M.build("LongChute")
+
+M=Clay()
+M.tube([(0,0,-.032),(0,0,.023)],.361,"c7c9cd",28)
+for j in range(24):
+    a=tau*j/24
+    M.tube([(.32*cos(a),.32*sin(a),0,.064),
+            (.439*cos(a+.054),.439*sin(a+.054),0,.004)],
+           0,"b0acb8",4,ref=(0,0,1),smooth=False)
+M.tube([(0,0,.021),(0,0,.087)],.148,bronze,12)
+M.tube([(0,0,.088),(0,0,.119)],.071,iron,6,smooth=False)
+M.build("MillSaw")
+
+# Articulated gripper, link pivots modelled in positive local Y.
+M=Clay()
+for y,w,t,c in [(.151,.467,.301,iron),(.271,.504,.115,brass),(.542,.363,.437,bronze),
+                (.81,.293,.319,wood),(.961,.534,.116,brass),(1.046,.431,.061,iron)]:
+    M.tube([(1.64,y-t/2,-1.127),(1.64,y+t/2,-1.127)],w,c,14)
+M.build("ArmSocket")
+M=Clay()
+M.box((0,.453,0),(.196,.97,.157),brass,.049)
+M.box((0,.45,.081),(.083,.768,.011),bronze)
+for y in [0,.91]:
+    M.tube([(0,y,-.103),(0,y,.113)],.149,bronze,12)
+    M.tube([(0,y,.113),(0,y,.146)],.124,brass,12)
+    M.tube([(0,y,.146),(0,y,.166)],.069,iron,7,smooth=False)
+M.build("ArmLink")
+M=Clay()
+for sign in [-1,1]:
+    M.tube([(0,0,0),(.173*sign,-.077,0),(.144*sign,-.294,0),(.094*sign,-.359,0)],
+           .042,iron,6,curve=2)
+    M.ball((.133*sign,-.264,0),(.041,.064,.059),brass,7,4)
+M.build("ArmClaw")
+M=Clay()
+for j in range(10):
+    a=tau*j/10
+    M.tube([(.36*sin(a),3.565,g+.36*cos(a)),(.382*sin(a),3.799,g+.382*cos(a))],
+           .057,brass,6)
+M.torus((0,3.799,g),.382,.039,brass,16,6,rot(pi/2,"X"))
+M.tube([(-.968,2.381,g),(-1.56,2.391,g),(-1.87,2.747,g),(-1.793,3.198,g),(-1.323,3.467,g),
+        (-.772,3.513,g),(-.435,3.684,g)],.103,bronze,10,curve=3)
+M.build("Booster")
+
+# Shared chest with a hinged, coopered lid and brass runners.
+M=Clay()
+# The team can see into the chest when the brass lid swings open.
+M.box((0,.084,0),(1.976,.155,1.167),shade(bark,.66))
+M.box((0,.174,0),(1.779,.037,.985),"3c1418",.009)
+for i in range(8):
+    tint=shade(wood,rand(.76,1.11))
+    for side in [-1,1]:
+        M.box((-.836+.239*i,.438,.515*side),(.232,.818,.103),tint,.006)
+for z in [-.403,.403]:
+    M.box((0,.191,z),(1.746,.012,.028),brass)
+for x in [-.811,.811]:
+    M.box((x,.191,0),(.021,.012,.84),brass)
+for sign in [-1,1]:
+    M.box((.937*sign,.444,0),(.125,.878,1.225),bronze)
+    M.torus((.988*sign,.57,0),.131,.029,iron,12,5,rot(pi/2))
+    for x in [-.792,-.483,.483,.792]:
+        M.box((x,.437,sign*.573),(.09,.845,.042),bronze,.008)
+for y in [.119,.811]:
+    for sign in [-1,1]:
+        M.box((0,y,.527*sign),(2.027,.112,.174),bronze)
+        M.box((0,y+.037,.531*sign),(2.038,.034,.177),brass)
+        M.box((.934*sign,y,0),(.161,.112,.899),bronze)
+        M.box((.934*sign,y+.037,0),(.167,.034,.896),brass)
+    for i in range(10):
+        M.ball((-.902+i*.2,y-.009,.617),.024,brass,6,4)
+snowflake(M,0,.41,.612,.241,brass,.022)
+M.box((0,.797,.619),(.215,.211,.065),iron)
+M.torus((0,.774,.671),.059,.022,brass,10,5)
+M.build("TeamChest")
+M=Clay()
+for i in range(12):
+    a=(i+.5)*pi/12
+    M.box((0,.413*sin(a),.553+.561*cos(a)),(1.948,.097,.146),shade(oak,rand(.6,.97)),.019,rot(a-pi/2,"X"))
+for x in [-.938,-.484,.484,.938]:
+    for i in range(12):
+        a=i*pi/12
+        b=(i+1)*pi/12
+        M.tube([(x,.499*sin(a),.553+.611*cos(a)),(x,.499*sin(b),.553+.611*cos(b))],
+               .054,brass if i%2 else bronze,6)
+        if i%2: M.ball((x,.554*sin(a),.553+.656*cos(a)),.033,brass,6,4)
+M.box((0,.048,.562),(2.025,.094,1.204),wood)
+# Raised lozenge inside the lid, visible only during deposits.
+for side in [-1,1]:
+    M.box((side*.823,-.007,.557),(.061,.025,1.07),bronze)
+    M.box((0,-.007,.557+side*.496),(1.772,.025,.062),bronze)
+    for d in [-1,1]:
+        M.tube([(.427*side,-.0194,.562),(0,-.019,.562+d*.349)],.016,brass,6)
+for i in range(6):
+    a=pi*i/3
+    M.tube([(0,-.025,.562),(.219*cos(a),-.025,.562+.219*sin(a))],.018,brass,6)
+for sign in [-1,1]:
+    M.face([M.pt((.94*sign,.442*sin(i*pi/12),.553+.601*cos(i*pi/12)),wood) for i in range(13)],False)
+M.build("ChestLid")
 
 
-gear(18, "Wheel")
-M.build("Workshop")
-L.build("Windows")
-bake(bpy.data.objects["Workshop"])
+def table(M,x=-.7):
+    for i in range(5):
+        M.box((0,1.014,-.644+i*.322),(3.596,.206,.317),shade(oak,rand(.87,1.19)),.021)
+    for sign in [-1,1]:
+        for z in [-.61,.61]:
+            px=1.528*sign
+            M.box((px,.471,z),(.238,.942,.234),wood,.026)
+            for h in [.114,.798,.891]:
+                M.box((px,h,z),(.263,.091,.269),iron if h<.8 else bronze,.012)
+                M.ball((px,h,z+.136),.023,brass,6,4)
+        M.box((0,.797,.633*sign),(3.092,.196,.164),wood)
+        M.box((1.521*sign,.314,0),(.093,.114,1.261),wood)
+    M.box((0,.315,-.23),(3.083,.119,.561),wood)
+    # Flat, cloth-covered work surface at y=1.267 in world space.
+    M.box((x,.774,.827),(1.194,.651,.034),red,.009)
+    M.box((x,1.128,.263),(1.202,.032,1.121),red,.013)
+    for sign in [-1,1]:
+        M.box((x+.553*sign,.774,.847),(.024,.623,.015),ivory,.006)
+        M.tube([(x-.579,.734+.236*sign,.847),(x+.579,.734+.236*sign,.847)],.012,ivory,4)
+    snowflake(M,x,.742,.852,.192,ivory,.012)
+    for sign in [-1,1]:
+        for i in range(3):
+            M.ball((x+(.257+.083*i)*sign,.743,.851),.019,ivory,6,4)
+
+
+M=Clay()
+table(M,.274)
+# A weighty anvil and a red-painted carpenter's vise.
+for y,width,h,depth in [(1.205,.774,.164,.571),(1.313,.673,.114,.516),(1.403,.478,.151,.437),
+                        (1.546,.662,.192,.432),(1.71,1.064,.191,.474)]:
+    M.box((-.915,y,0),(width,h,depth),iron,.032)
+M.tube([(-1.353,1.689,0,.188),(-1.801,1.744,0,.029)],0,"777484",9)
+M.box((-.914,1.823,0),(1.101,.056,.499),"9a8f8c",.014)
+for x in [1.131,1.59]:
+    M.box((x,1.246,.377),(.247,.244,.391),red,.036)
+    M.box((x,1.401,.377),(.254,.094,.428),iron,.012)
+M.tube([(1.222,1.217,.377),(1.866,1.217,.377)],.057,iron,9)
+M.tube([(1.866,1.063,.377),(1.866,1.372,.377)],.027,brass,6)
+for y in [1.051,1.389]: M.ball((1.866,y,.377),.046,bronze,8,4)
+for i in range(5):
+    x=.534+.215*i
+    M.tube([(x,1.124,-.54),(x,1.143+rand(.154,.536),-.54)],.092,choice([iron,bronze,wood]),8)
+M.build("Workbench")
+# The pegboard must leave with the rear wall during the camera cutaway.
+M=Clay()
+# Tools hung on a pair of pegs below a round red shield.
+M.box((-.22,2.842,-3.546),(4.12,.221,.302),oak)
+for j in range(5):
+    x=-1.943+j*.506
+    h=1.577+rand(-.109,.134)
+    M.tube([(x,h,-3.303),(x,2.931,-3.295)],.064,oak,8)
+    for pos in [.064,.126,.182]:
+        M.torus((x,h+pos,-3.303),.063,.011,red,8,4,rot(pi/2,"X"))
+    for sign in [-1,1]:
+        M.ball((x+.13*sign,2.801,-3.334),.051,brass,7,4)
+    if j%2==0:
+        M.box((x,2.732,-3.295),(.442,.226,.231),iron,.031)
+        M.box((x-.171,2.732,-3.295),(.11,.264,.247),"aba2a1",.016)
+    else:
+        M.tube([(x-.11,2.733,-3.294,.153),(x+.225,2.697,-3.294,.244)],
+               0,"a5a3a6",6,ref=(0,1,0),smooth=False)
+M.tube([(1.14,2.451,-3.581),(1.14,2.451,-3.359)],.794,red,26)
+M.torus((1.14,2.451,-3.352),.784,.046,brass,30,6)
+for i in range(8):
+    a=tau*i/8
+    M.beam((1.14,2.451,-3.337),(1.14+.714*cos(a),2.451+.714*sin(a),-3.337),.059,.029,ivory)
+    M.ball((1.14+.675*cos(a),2.451+.675*sin(a),-3.297),.031,brass,6,4)
+M.ball((1.14,2.451,-3.301),(.291,.291,.164),bronze,16,6)
+M.torus((1.14,2.451,-3.279),.289,.036,brass,18,6)
+# Painted planks, shield rivets, mounting hooks and worn brass edges.
+for j in range(16):
+    a=tau*(j+.5)/16
+    M.ball((1.14+.709*cos(a),2.451+.709*sin(a),-3.326),.032,brass,7,4)
+M.torus((1.14,2.451,-3.323),.65,.015,"fac887",30,5)
+M.torus((1.14,2.451,-3.323),.719,.016,"e38e54",30,4)
+M.ball((1.14,2.451,-3.153),(.121,.121,.055),brass,11,5)
+for j in range(5):
+    x=-1.943+j*.506
+    M.box((x,2.18,-3.601),(.493,1.628,.144),shade("492626",1+j*.082),.013)
+    M.box((x,2.52,-3.304),(.162,.077,.166),"f7ab53",.012)
+    for d in [-1,1]:
+        M.tube([(x+d*.121,2.86,-3.398),(x+d*.121,2.81,-3.164),(x+d*.116,2.899,-3.132)],.022,brass,6)
+        M.ball((x+d*.116,2.91,-3.132),.032,brass,6,3)
+for y in [1.37,2.991]:
+    M.box((-.912,y,-3.541),(2.702,.094,.162),bronze,.011)
+M.build("ToolRack")
+
+
+def roll(M,x,y,z,width,r,c):
+    M.tube([(x-width/2,y,z),(x+width/2,y,z)],r,c,14)
+    for sign in [-1,1]:
+        a=x+width/2*sign
+        M.tube([(a-.05,y,z),(a+.051,y,z)],r*1.08,ivory,14)
+        M.tube([(a-.129,y,z),(a+.129,y,z)],r*.411,wood,10)
+    for i in range(1,8):
+        a=x+width*(i/8-.5)
+        if i%2:
+            snowflake(M,a,y,z+r,.162,ivory if c!=ivory else red,.011)
+        else:
+            M.torus((a,y,z),r,.019,brass,14,5,rot(pi/2))
+
+
+M=Clay()
+table(M,-.357)
+# Paper rolls, ribbon spools and brushes. Center remains free for live toys.
+M.tube([(-1.354,1.121,-.372),(-1.354,1.606,-.372)],.321,oak,12,smooth=False)
+for h in [1.173,1.549]:
+    M.torus((-1.354,h,-.372),.321,.021,brass,12,5,rot(pi/2,"X"))
+for i in range(4):
+    x=-1.354+(-.137 if i%2 else .137)
+    z=-.372+(-.131 if i>1 else .131)
+    u=x-.29 if i%2 else x+.217
+    y=2.166+rand(-.151,.169)
+    M.tube([(x,1.536,z),(u,y,z)],.118,choice([ivory,red]),9)
+    M.ball((u,y,z),(.117,.012,.117),ivory,7,4)
+    M.ball((u,y+.007,z),(.061,.014,.061),bronze,7,4)
+for x in [1.112,1.544]:
+    M.tube([(x,1.121,.291),(x,1.428,.291)],.161,brass,10)
+    for y in [1.151,1.427]:
+        M.torus((x,y,.291),.168,.022,oak,10,5,rot(pi/2,"X"))
+M.tube([(1.126,1.391,.329),(1.165,1.148,.626),(1.164,1.134,.812),
+        (1.207,.78,.937),(1.084,.519,.836)],.056,brass,6,curve=2)
+for x in [-1.793,1.793]:
+    M.box((x,2.281,-3.451),(.164,2.526,.236),oak)
+    M.ball((x,3.584,-3.451),.122,brass,7,4)
+    M.box((x,2.131,-3.206),(.114,.082,.661),wood)
+roll(M,0,2.286,-3.202,3.21,.23,red)
+M.build("Wrapping")
+M=Clay()
+roll(M,0,2.842,-3.202,3.21,.23,"395bb0")
+roll(M,0,3.398,-3.202,3.21,.23,ivory)
+M.build("FancyRolls")
+M=Clay()
+M.tube([(-1.822,1.667,-3.185),(1.816,1.667,-3.185)],.04,brass,8)
+for i in range(10):
+    x=-1.494+.332*i
+    M.tube([(x-.141,1.667,-3.185),(x+.141,1.667,-3.185)],.199,
+           choice([red,brass,pine,"1a60a4"]),10)
+    M.torus((x-.142,1.667,-3.185),.194,.031,ivory,10,4,rot(pi/2))
+M.build("RibbonSpools")
+M=Clay()
+for i in range(3):
+    x=.714+i*.326
+    M.box((x,.584,-.067),(.286,.476,.149),choice([red,brass,"3869a4"]),.017)
+    snowflake(M,x,.575,.014,.088,ivory,.009)
+    M.torus((x,.829,-.068),.079,.013,wood,10,4)
+M.build("GiftBags")
+
+for model in ["MagicMill","Workbench","Wrapping","TeamChest"]:
+    bake(bpy.data.objects[model],[(0,1.916,3.253,106),(-1.306,-.183,2.364,44)])
 export("mill")

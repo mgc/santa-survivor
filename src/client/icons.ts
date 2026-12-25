@@ -1,0 +1,326 @@
+import type { Design } from '../game/designs.ts'
+import type { Item } from '../game/items.ts'
+
+// One illustrated SVG plate. The diagrams on the glass inherit a frost palette,
+// while recipes, the belt and the ledger use the full-colour enamels.
+const gradients: Record<string, string[]> = {
+  gold: ['#fff6bd', '#ffd96e', '#cc7227', '#8f4016'],
+  bronze: ['#ffc783', '#d68b4a', '#914823', '#613120'],
+  iron: ['#f3faff', '#c3ddef', '#7094b8', '#384668'],
+  blue: ['#96f2ff', '#4b91df', '#24478a', '#172843'],
+  ruby: ['#ffa454', '#f55031', '#af1e25', '#641224'],
+  mint: ['#edffb8', '#92ffe6', '#24c3c0', '#066475'],
+  fir: ['#ccf284', '#84b462', '#326955', '#164432'],
+}
+const color = (k: string) => 'var(--enamel,url(#enamel-' + k + '))'
+const gold = color('gold'),
+  iron = color('iron'),
+  red = color('ruby'),
+  wood = color('bronze'),
+  blue = color('blue'),
+  mint = color('mint'),
+  green = color('fir')
+const dark = 'var(--ink-line,#182035)',
+  ivory = 'var(--detail,#fff4d4)'
+const path = (d: string, fill: string, stroke = dark, w = 1.5) =>
+  '<path d="' + d + '" fill="' + fill + '" stroke="' + stroke + '" stroke-width="' + w + '"/>'
+const ink = (d: string, stroke = dark, width = 1.6) => path(d, 'none', stroke, width)
+const disc = (x: number, y: number, r: number, c: string, stroke = dark, width = 1.3) =>
+  '<circle cx="' +
+  x +
+  '" cy="' +
+  y +
+  '" r="' +
+  r +
+  '" fill="' +
+  c +
+  '" stroke="' +
+  stroke +
+  '" stroke-width="' +
+  width +
+  '"/>'
+const handle = path('M4 26L18 6L22 8L8 30Q3 31 4 26Z', wood) + ink('M6 25L18 9', '#ffdda77a', 1.1)
+const cog =
+  path(
+    'M13 2H19L20 6L23 7L27 5L30 11L26 14V18L30 21L27 27L23 25L20 26L19 30H13L12 26L9 25L5 27L2 21L6 18V14L2 11L5 5L9 7L12 6Z',
+    gold,
+  ) +
+  disc(16, 16, 7, blue) +
+  disc(16, 16, 3, gold)
+const boot =
+  path('M6 4H18L17 19Q25 23 27 16Q34 24 26 28Q20 32 9 28L5 29L3 24Q8 16 6 4Z', wood) +
+  path('M3 3H20L19 9H4Z', gold) +
+  ink('M6 22H18M6 18H17')
+const parcel =
+  path('M4 14H28V28H4Z', red) +
+  path('M3 10H29V16H3Z', red) +
+  path('M13 10H19V29H13Z', gold) +
+  path('M16 10C-4 10 7 -6 16 7C25 -6 36 10 16 10Z', gold) +
+  ink('M10 5L15 9L22 5')
+const paper =
+  path('M7 26Q0 25 5 17L18 3Q24 0 28 6Q31 9 27 13L14 28Q10 32 7 26Z', red) +
+  disc(9, 24, 5, ivory) +
+  disc(9, 24, 2, wood) +
+  ink('M13 13L19 19M18 8L24 14', ivory, 2)
+const robot =
+  ink('M12 8L8 4M20 8L24 4', gold, 2) +
+  disc(8, 4, 2.5, gold) +
+  disc(24, 4, 2.5, gold) +
+  path('M2 15H30V23H2Z', iron) +
+  path('M5 12Q5 8 9 8H23Q27 8 27 12V24Q27 28 22 28H10Q5 28 5 24Z', iron) +
+  path('M8 15Q8 12 12 12H20Q24 12 24 15V20Q24 23 20 23H12Q8 23 8 20Z', blue) +
+  disc(12, 17, 2.1, gold) +
+  disc(20, 17, 2.1, gold) +
+  ink('M14 25H18', dark, 1.5)
+const pad =
+  path('M4 13Q5 6 12 10L20 10Q28 6 29 15L31 24Q28 30 22 22H11Q5 30 2 24Z', iron) +
+  ink('M7 16H13M10 13V19', dark, 2.3) +
+  disc(21, 18, 1.9, red) +
+  disc(25, 14, 1.9, blue)
+const log =
+  path('M2 21Q1 16 6 13L21 4C27 1 35 13 27 19L14 28Q7 33 2 21Z', wood) +
+  path('M4 15C10 10 19 22 13 27C6 32 -1 20 4 15Z', gold) +
+  ink('M9 13L21 6M14 17L24 10M16 23L28 15M6 18Q5 24 11 25Q13 22 10 19', '#6b311e', 1.5)
+const car =
+  path('M3 24L2 18Q2 14 7 14L11 8Q12 6 16 6H22Q26 6 27 14L30 16V24Z', red) +
+  path('M11 14L14 9H23L24 14Z', blue) +
+  ink('M18 9V14') +
+  disc(9, 24, 4, wood) +
+  disc(24, 24, 4, wood) +
+  disc(9, 24, 1.8, gold) +
+  disc(24, 24, 1.8, gold)
+const fir =
+  path('M14 22H18V31H14Z', wood) +
+  path('M16 1L26 13L22 12L28 19H23L30 27L16 25L2 27L9 19H4L10 12L6 13Z', green) +
+  ink('M8 13L16 7L25 12M6 20L13 17M18 15L22 17', ivory)
+const star =
+  path(
+    'M16 0L19 11L28 5L22 14L32 16L22 19L27 28L18 22L16 32L14 22L5 28L11 19L0 16L11 14L5 5L13 11Z',
+    gold,
+    '#f8bb60',
+    0.5,
+  ) + path('M16 4L17 15L28 16L17 17L16 28L15 17L3 16L15 15Z', ivory, 'none')
+const flake = Array.from(
+  { length: 6 },
+  (_, i) =>
+    '<g transform="rotate(' +
+    60 * i +
+    ' 16 16)">' +
+    ink('M16 16V2M11 6L16 10L21 6M14 3L16 5L18 3', 'currentColor', 1.7) +
+    '</g>',
+).join('')
+const blade = path('M10 20L24 4L30 2L29 8L12 23Z', iron) + ink('M13 19L25 7', ivory, 1.5)
+const arch = ink('M4 28L28 4', wood, 3.1)
+const scroll = path('M17 26H3L19 10H30Z', ivory) + ink('M11 22H18M16 17H23') + paper
+const designs: Record<Design, string> = {
+  basic: paper,
+  fancy: scroll,
+  ribbon:
+    path('M14 16L7 29L6 23L1 24L8 14Z', red) +
+    path('M19 16L25 29L26 23L31 24L24 14Z', red) +
+    path('M16 11Q2 -5 2 10Q2 22 16 16Q30 22 30 10Q30 -5 16 11Z', gold) +
+    ink('M6 11L15 14L26 11') +
+    disc(16, 14, 4, red),
+  bag:
+    path('M11 12L6 4Q16 0 26 4L21 12Q37 30 18 30H11Q-4 27 11 12Z', red) +
+    ink('M9 12H23M21 12L27 18', gold, 3) +
+    disc(16, 21, 3, gold),
+  wooden: car,
+  mechanical: robot,
+  electronic: pad,
+  swiftMill: cog,
+  bigChute:
+    path('M7 6H28V16L15 28H2V19Z', wood) +
+    ink('M12 6L6 20H15L27 6M15 20V28', gold, 2) +
+    disc(18, 10, 4, red),
+  axe:
+    handle +
+    path('M12 3L22 5Q30 8 30 20Q19 22 14 15L10 13L15 8Z', iron) +
+    path('M28 12Q27 21 18 20L20 23Q31 21 30 17Z', ivory),
+  pickaxe: handle + path('M2 4Q16 -3 26 8Q30 13 30 26Q25 15 18 12L15 10L12 10L13 6Z', iron),
+  saw:
+    path('M3 26L21 5L28 11L21 15L22 18L16 18L16 22L11 22L10 26L5 26Z', iron) +
+    path('M16 5L23 1L31 8L26 17L22 14L24 11L21 8L19 9Z', wood),
+  scissors:
+    ink('M12 21L28 2M20 21L4 2', iron, 4) +
+    disc(8, 24, 5, gold) +
+    disc(24, 24, 5, gold) +
+    disc(8, 24, 2.4, blue) +
+    disc(24, 24, 2.4, blue) +
+    disc(16, 15, 2.8, wood),
+  screwdriver:
+    ink('M13 19L26 6', iron, 3.3) +
+    path('M22 7L27 2L30 5L24 10Z', iron) +
+    path('M5 21L12 14L18 20L10 29Q3 32 2 25Z', gold) +
+    ink('M7 25L12 20'),
+  iron:
+    blade +
+    path('M3 21L12 13L19 20L12 28L8 29Q3 28 3 21Z', blue) +
+    ink('M10 12L21 23', gold, 3) +
+    disc(27, 4, 3, red),
+  cane:
+    path('M3 28L17 6C24 -4 37 6 28 15L23 12Q27 7 22 9L8 31Z', ivory) +
+    ink('M7 22L11 25M12 15L16 18M16 8L21 11M23 4L24 7M29 7L26 10', red, 3),
+  sword: arch + blade + path('M4 15L8 14L19 24L17 28Z', gold) + disc(4, 28, 3, red),
+  bow:
+    path('M4 3Q31 4 29 29L26 25Q26 8 8 6Z', wood) +
+    ink('M4 3V27H29', ivory, 1.3) +
+    ink('M5 27L25 7', gold, 2.4) +
+    path('M19 8L29 2L25 12Z', iron),
+  shotgun:
+    path('M2 23L14 13L19 17L5 30Z', wood) +
+    path('M12 13L26 1L31 7L17 19Z', iron) +
+    ink('M16 15L28 4') +
+    path('M11 14L21 11L19 18L13 20Z', wood),
+  grenade:
+    ink('M16 12Q14 4 26 3', wood, 3) +
+    disc(14, 19, 11, blue) +
+    path('M9 5H20V11H9Z', gold) +
+    ink('M5 18H24M6 23H23M10 12V25M17 13V27', dark) +
+    disc(27, 4, 3.6, red),
+  barricade:
+    path('M6 29L3 9L5 2L10 9L13 27ZM19 28L23 8L27 2L29 10L26 29Z', wood) +
+    path('M2 11H30V22H2Z', wood) +
+    ink('M4 16H28', gold, 1.6) +
+    disc(8, 16, 2, iron) +
+    disc(24, 16, 2, iron),
+  trap:
+    disc(16, 24, 5, wood) +
+    path(
+      'M14 25Q0 19 2 4L9 8L5 10L12 14L8 16L16 21L24 16L20 13L26 11L23 7L30 4Q33 21 18 25Z',
+      iron,
+    ) +
+    disc(16, 23, 2, gold),
+  turret:
+    path('M12 19H20L27 30H4Z', wood) +
+    path('M9 12L27 2L31 10L13 19Z', iron) +
+    ink('M25 4L28 11') +
+    disc(12, 16, 7, blue) +
+    disc(12, 16, 3, gold),
+  walk: boot,
+  shoes: disc(11, 21, 9, blue) + boot + ink('M5 10L20 20M18 10L6 20', ivory, 2),
+  sled:
+    path('M7 9L27 5L28 15L5 20Z', wood) +
+    ink('M9 20V27M24 17V24M3 14L2 20Q2 31 10 28L30 23', gold, 2.4) +
+    ink('M7 15L28 10', gold, 1.4),
+}
+const images = {
+  ...designs,
+  car,
+  robot,
+  console: pad,
+  train:
+    path('M3 21L7 19V11H5V6H13V11H11L18 12V4H30V8H27V20L30 22V24H3Z', blue) +
+    path('M18 5H30V9H18Z', red) +
+    disc(9, 24, 4, gold) +
+    disc(22, 24, 6, red) +
+    disc(22, 24, 3, gold) +
+    ink('M9 24H22', iron, 2),
+  bird:
+    path('M2 21Q9 24 13 9Q22 0 27 10L31 13L26 16Q22 33 6 26L1 29Z', gold) +
+    path('M6 24L17 14Q26 24 6 24Z', red) +
+    disc(21, 11, 1.5, dark),
+  wood: log,
+  berry:
+    disc(12, 13, 7, red) +
+    disc(8, 23, 7, red) +
+    disc(22, 23, 7, red) +
+    path('M14 8Q21 0 28 4Q23 12 14 8Z', green),
+  stick: arch + ink('M13 18L12 9M16 14L26 13', wood, 2.5),
+  stone:
+    path('M3 12L11 5H22L30 17L27 24L15 29L4 26L1 20Z', iron) +
+    ink('M4 15L16 19L27 14M16 19L15 27', '#344460'),
+  cone:
+    path('M11 5L16 1L24 6L28 15L24 24L16 30L8 24L5 15Z', wood) +
+    ink('M8 10L16 17L25 10M7 16L16 23L26 16M10 8L16 11L21 6', gold),
+  ice: path('M4 3L14 4L10 29ZM14 3H27L21 24Z', mint) + ink('M7 6L9 17M18 6L20 15', ivory),
+  ore:
+    path('M4 12L10 5L20 4L28 14L30 24L14 29L2 25Z', wood) +
+    path('M10 5L20 4L16 18L2 25L4 10Z', gold) +
+    ink('M16 18L27 13M17 19L21 26'),
+  wisp:
+    path('M25 1Q34 14 16 19Q11 22 14 29Q-3 22 9 13Q14 8 14 5Q18 9 16 12Q25 9 25 1Z', mint) +
+    disc(11, 22, 5, ivory, 'none'),
+  chest:
+    path('M3 11Q5 3 15 5Q28 2 29 10V27H3Z', wood) +
+    ink('M3 14H29M8 7V26M23 7V26', gold, 2.3) +
+    path('M13 13H19V20H13Z', gold) +
+    disc(16, 16, 1, dark),
+  mill:
+    path('M7 9Q16 -2 25 9V22Q26 29 16 29Q6 29 7 22Z', mint) +
+    path('M4 8H28V12H4ZM4 23H28V27H4Z', gold) +
+    ink('M11 22Q12 15 18 17L21 12', ivory, 2.3) +
+    disc(16, 5, 3, gold),
+  hammer: path('M7 27L16 10L21 12L12 29Z', wood) + path('M7 11L12 1L29 11L25 18Z', iron),
+  tree: fir,
+  parcel,
+  star,
+  flake,
+  heart:
+    path('M16 29C-4 16 1 2 9 4Q14 4 16 10Q18 4 23 4C33 2 36 16 16 29Z', red) +
+    ink('M6 14Q6 9 9 9', ivory),
+  lock:
+    path('M6 13H26V29H6Z', iron) +
+    ink('M10 13V9A6 6 0 0 1 22 9V13', ivory, 3) +
+    disc(16, 20, 2, blue) +
+    ink('M16 20V24'),
+  tick: ink('M4 17L12 25L28 7', 'currentColor', 4),
+  moon: path('M26 24C3 28 6 5 19 2C-6 1 -3 35 21 30Q27 28 30 21Z', gold, '#ffe79b', 1),
+  sun:
+    disc(16, 17, 8, gold, '#ffcc57') +
+    ink('M16 1V5M5 6L8 9M27 6L24 9M1 17H4M28 17H31M4 26H26M10 30H22', gold, 2.3),
+  heartLine: ink('M16 30C-4 16 1 2 9 4Q14 4 16 10Q18 4 23 4C33 2 36 16 16 30Z', 'currentColor', 2),
+  link: ink(
+    'M11 9L16 4A8 8 0 0 1 28 16L23 21M9 11L4 16A8 8 0 0 0 16 28L21 23M10 22L22 10',
+    'currentColor',
+    2.8,
+  ),
+  audio:
+    path('M2 12H9L16 4V28L9 20H2Z', gold) + ink('M21 11Q27 16 21 21M25 6Q35 16 25 26', gold, 2.6),
+  muted: path('M2 12H9L16 4V28L9 20H2Z', gold) + ink('M21 12L29 20M21 20L29 12', red, 3),
+  arrow: path('M16 2L29 29L16 22L3 29Z', gold),
+  map:
+    path('M3 7L12 3L21 7L29 3V25L21 29L12 25L3 29Z', wood) +
+    ink('M12 4V24M21 8V28', gold) +
+    ink('M6 22Q8 14 12 17Q25 23 25 8', ivory, 1.3),
+  threat: path('M16 2L31 29H1Z', red) + ink('M16 11V19M16 23V24', ivory, 3.2),
+}
+export type Icon = keyof typeof images
+export function icon(key: Icon) {
+  return (
+    '<svg class="icon i-' +
+    key +
+    '" viewBox="0 0 32 32" aria-hidden="true"><use href="#stamp-' +
+    key +
+    '"/></svg>'
+  )
+}
+export function itemIcon(item: Item): Icon {
+  return item.kind === 'bundle' ? item.items[0] : 'wrap' in item && item.wrap ? 'parcel' : item.kind
+}
+export function installIcons() {
+  const defs = Object.entries(gradients)
+    .map(
+      ([key, stops]) =>
+        '<linearGradient id="enamel-' +
+        key +
+        '" x1=".3" y1="0" x2=".6" y2="1">' +
+        stops
+          .map((s, i) => '<stop offset="' + i / (stops.length - 1) + '" stop-color="' + s + '"/>')
+          .join('') +
+        '</linearGradient>',
+    )
+    .join('')
+  document.body.insertAdjacentHTML(
+    'beforeend',
+    '<svg width="0" height="0" aria-hidden="true" style="position:fixed"><defs>' +
+      defs +
+      Object.entries(images)
+        .map(
+          ([k, v]) =>
+            '<g id="stamp-' + k + '" stroke-linecap="round" stroke-linejoin="round">' + v + '</g>',
+        )
+        .join('') +
+      '</defs></svg>',
+  )
+}

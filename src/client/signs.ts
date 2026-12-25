@@ -1,0 +1,103 @@
+import type { Elf, Action } from '../game/player.ts'
+import { type World, type Order, online } from '../game/world.ts'
+import { dist } from '../game/geometry.ts'
+import { tune } from '../game/rules.ts'
+import { fancy, products, type Toy } from '../game/items.ts'
+import { match } from '../game/orders.ts'
+import { icon } from './icons.ts'
+
+export type Send = (press: Omit<Action, 'round' | 'seq' | 'yaw'>) => void
+export const el = <E extends HTMLElement = HTMLElement>(s: string) => document.querySelector<E>(s)!
+export const colors = ['#ef3e32', '#499af4', '#5ab66a', '#eabe33', '#b781dd', '#22c8bd']
+export const swatch = (p: Elf) => '<span class="swatch" style="--elf:' + colors[p.i] + '"></span>'
+export const count = (n: number, one: string, more = one + 's') => n + ' ' + (n === 1 ? one : more)
+export const points = (n: number) => count(n, 'point')
+export function clock(ms: number) {
+  const n = Math.ceil(Math.max(ms, 0) / 1000)
+  return String(Math.floor(n / 60)).padStart(2, '0') + ':' + String(n % 60).padStart(2, '0')
+}
+export const duskTime = clock(tune.duskStart)
+export const hostile = { wolf: 'Wolf', bear: 'Bear', minion: 'Minion', santa: 'Santa' }
+
+// Help and the map do not pause the room. Use the same warning whether
+// the player is reading a recipe or running through the woods.
+export function threat(s: World, p: Elf) {
+  let text = '',
+    urgency = Infinity
+  for (const e of s.enemies) {
+    if (e.hp <= 0) continue
+    const d = dist(p, e)
+    const danger = d < 10 && e.attackAt > s.now && dist(p, e.attackPos) < 3.6
+    const rank = danger ? d - 10 : d
+    if ((danger || d < 4.5) && rank < urgency) {
+      text = hostile[e.kind] + (danger ? ' · Dodge!' : ' nearby')
+      urgency = rank
+    }
+  }
+  return text
+}
+
+// Avoid touching DOM when a newly received snapshot is visually identical.
+// Caching the source (not browser-reserialized HTML) keeps SVGs stable.
+const shown = new WeakMap<Element, string>()
+export function html(node: Element, content: string) {
+  if (shown.get(node) === content) return
+  shown.set(node, content)
+  node.innerHTML = content
+}
+export function txt(node: Element, value: string) {
+  if (node.textContent !== value) node.textContent = value
+}
+export function names(orders: Order[]) {
+  const result = new Map<string, number>()
+  for (const o of orders)
+    if (o.qty > o.done) result.set(o.kind, (result.get(o.kind) ?? 0) + o.qty - o.done)
+  return [...result].map(([kind, n]) => count(n, kind)).join(' · ')
+}
+
+export function preview(s: World, t: Toy): string {
+  if (s.phase === 'siege') return 'Collection closed'
+  if (!t.wrap) return 'Loose toy · Visit the wrapping table first'
+  const line = match(s, t.kind)
+  const due =
+    s.orders.find((o) => o.done < o.qty && o.day === s.day) ?? s.orders.find((o) => o.done < o.qty)
+  const matchType = !line
+    ? 'Extra +1'
+    : line.day === s.day
+      ? 'Today'
+      : 'Make up · Dec ' + (line.day + 19)
+  const left =
+    !line && due
+      ? ' · Still need ' +
+        (due.qty - due.done) +
+        ' ' +
+        (due.qty - due.done === 1 ? due.kind : products[due.kind].order.toLowerCase())
+      : ''
+  const credit = line ? ' · ' + (line.done + 1) + ' / ' + line.qty : ''
+  return matchType + credit + (fancy(t) ? ' · Fancy +1' : '') + left
+}
+export function votes(s: World) {
+  const crew = online(s)
+  return (
+    '<span>' +
+    crew.filter((q) => q.ready).length +
+    ' / ' +
+    crew.length +
+    ' ready</span> ' +
+    crew
+      .sort((a, b) => a.i - b.i)
+      .map(
+        (q) =>
+          '<span class="vote ' +
+          (q.ready ? 'yes' : '') +
+          '" title="' +
+          q.name +
+          (q.ready ? ' · Ready' : ' · Waiting') +
+          '">' +
+          swatch(q) +
+          (q.ready ? icon('tick') : '') +
+          '</span>',
+      )
+      .join('')
+  )
+}

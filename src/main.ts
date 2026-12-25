@@ -2,22 +2,26 @@ import * as T from 'three'
 import { Client, type Room } from '@colyseus/sdk'
 import './hud.css'
 import { clamp, diff } from './game/geometry.ts'
-import type { World } from './game/world.ts'
+import { live, ended, type World } from './game/world.ts'
+import type { Action } from './game/player.ts'
 import { tune } from './game/rules.ts'
 import { spawn } from './game/yard.ts'
 import { createHud, el } from './client/hud.ts'
 import { Prediction } from './client/prediction.ts'
+import { Lifts } from './client/lifts.ts'
+import { receive, type Patch } from './wire.ts'
 import { Follow } from './camera.ts'
 import { build } from './scene.ts'
 import { frameCheck } from './frame-check.ts'
 import { graphicsWarning, isSoftwareRenderer, rendererName } from './graphics.ts'
 
-const canvas = el<HTMLCanvasElement>('canvas'),
-  dialog = el<HTMLDialogElement>('dialog')
+const canvas = el<HTMLCanvasElement>('#yard'),
+  dialog = el<HTMLDialogElement>('dialog'),
+  interruption = el('#interrupted')
 const scene = new T.Scene(),
   follow = new Follow(),
   camera = follow.camera
-const hud = createHud(camera)
+const hud = createHud(camera, press, clear)
 const { toast } = hud
 let renderer: T.WebGLRenderer
 let check: ReturnType<typeof frameCheck> | undefined
@@ -34,20 +38,23 @@ let last = performance.now(),
   connected = false,
   round = -1
 let prediction: Prediction
+let lifts: Lifts
 const keys = new Set<string>()
 let drag = false,
-  moved = 0
+  moved = 0,
+  dragX = 0,
+  dragY = 0
 const down = (code: string) => Number(keys.has('Key' + code))
 
 function control() {
   const s = Math.sin(follow.yaw),
-    c = Math.cos(follow.yaw),
-    f = down('W') - down('S'),
+    c = Math.cos(follow.yaw)
+  const f = down('W') - down('S'),
     r = down('D') - down('A')
   return { x: f * s + r * c, z: r * s - f * c, yaw: follow.yaw }
 }
 function send() {
-  if (!room || !state || !connected) return
+  if (!room || !state || !connected || !live(state)) return
   const msg = { ...control(), round, seq: ++seq }
   room.send('input', msg)
   sent = performance.now()
@@ -58,43 +65,78 @@ function clear() {
   keys.clear()
   send()
 }
-function press(key: 'e' | 'f' | 'again') {
-  if (!room || !state || !connected) return
-  room.send('press', { key, round, seq: ++seq, yaw: follow.yaw })
+type Press = Omit<Action, 'round' | 'seq' | 'yaw'>
+function press(action: Press) {
+  if (!room || !state || !connected || !interruption.hidden) return
+  room.send('press', { ...action, round, seq: ++seq, yaw: follow.yaw })
+}
+function stroke() {
+  if (!room || !state || !live(state) || hud.modal || dialog.open) return
+  const p = state.players[room.sessionId]
+  const id = p.hand?.kind === 'scissors' ? state.fold?.toy.id : state.mill.running?.id
+  press(id === undefined ? { key: 'click' } : { key: 'click', id })
+}
+const bindings: Record<string, Action['key']> = {
+  KeyE: 'e',
+  KeyF: 'f',
+  KeyX: 'x',
+  Space: 'jump',
+  KeyR: 'snatch',
+  KeyQ: 'lift',
+  KeyV: 'ride',
+  KeyG: 'push',
 }
 el('#invite').onclick = async () => {
   if (!room) return
   clear()
   const link = location.origin + '/#' + room.roomId
+  const loopback = ['127.0.0.1', 'localhost'].includes(location.hostname)
   try {
     await navigator.clipboard.writeText(link)
-    toast(
-      location.hostname === '127.0.0.1' || location.hostname === 'localhost'
-        ? 'Invite copied · Works on this computer'
-        : 'Invite copied',
-    )
+    toast(loopback ? 'Invite copied · Works on this computer' : 'Invite copied')
   } catch {
     const input = el<HTMLInputElement>('#link')
     input.value = link
-    el('dialog small').textContent =
-      location.hostname === '127.0.0.1' || location.hostname === 'localhost'
-        ? 'Copy this link on the same computer.'
-        : 'Select and copy this link.'
+    el('dialog small').textContent = loopback
+      ? 'Copy this link on the same computer.'
+      : 'Select and copy this link.'
     dialog.showModal()
     input.select()
   }
 }
-el('#again').onclick = () => press('again')
 addEventListener('keydown', (e) => {
-  if (dialog.open || e.ctrlKey || e.altKey || e.metaKey || e.repeat || keys.has(e.code)) return
-  if (e.code === 'Escape' && document.pointerLockElement) {
+  if (
+    !interruption.hidden ||
+    dialog.open ||
+    e.ctrlKey ||
+    e.altKey ||
+    e.metaKey ||
+    e.repeat ||
+    !connected
+  )
+    return
+  const code = e.code
+  if (code === 'Escape' && document.pointerLockElement) {
     document.exitPointerLock()
     return
   }
-  keys.add(e.code)
-  if (e.code === 'KeyE') press(state?.phase === 'won' || state?.phase === 'lost' ? 'again' : 'e')
-  if (e.code === 'KeyF') press('f')
-  if (/^Key[WASD]$/.test(e.code)) send()
+  if (hud.key(code, state)) {
+    e.preventDefault()
+    return
+  }
+  if (hud.modal || !state || !live(state) || keys.has(code)) return
+  if (code === 'KeyC') {
+    // Drag-only play and browsers without pointer lock can still fire or help.
+    e.preventDefault()
+    stroke()
+    return
+  }
+  if (!/^Key[WASD]$/.test(code) && !bindings[code] && !/^Digit[1-3]$/.test(code)) return
+  e.preventDefault()
+  keys.add(code)
+  if (bindings[code]) press({ key: bindings[code] })
+  else if (code.startsWith('Digit')) press({ key: 'equip', qty: Number(code.slice(-1)) })
+  else send()
 })
 addEventListener('keyup', (e) => {
   if (keys.delete(e.code) && /^Key[WASD]$/.test(e.code)) send()
@@ -103,20 +145,44 @@ addEventListener('blur', clear)
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) clear()
 })
+
+function aiming() {
+  return (
+    interruption.hidden &&
+    connected &&
+    state &&
+    (live(state) || state.phase === 'waiting') &&
+    !hud.modal &&
+    !dialog.open
+  )
+}
 canvas.onpointerdown = (e) => {
-  if (e.button !== 0 || dialog.open) return
-  drag = true
-  moved = 0
-  if (!document.pointerLockElement) canvas.setPointerCapture(e.pointerId)
+  if (e.button !== 0 || !aiming()) return
+  if (document.pointerLockElement === canvas) {
+    stroke()
+  } else {
+    drag = true
+    dragX = e.clientX
+    dragY = e.clientY
+    moved = 0
+    canvas.setPointerCapture(e.pointerId)
+  }
 }
 canvas.onpointermove = (e) => {
-  if (!drag && document.pointerLockElement !== canvas) return
-  moved += Math.abs(e.movementX) + Math.abs(e.movementY)
-  follow.yaw = diff(follow.yaw + e.movementX * 0.004, 0)
-  follow.pitch = clamp(follow.pitch + e.movementY * 0.003, -0.18, 0.94)
+  if (!aiming() || (!drag && document.pointerLockElement !== canvas)) return
+  // Absolute pointer coordinates stay on the canvas through a captured
+  // drag, even when a window switch resets the OS relative-mouse origin.
+  const locked = document.pointerLockElement === canvas
+  const dx = locked ? e.movementX : e.clientX - dragX
+  const dy = locked ? e.movementY : e.clientY - dragY
+  dragX = e.clientX
+  dragY = e.clientY
+  moved += Math.abs(dx) + Math.abs(dy)
+  follow.yaw = diff(follow.yaw + dx * 0.004, 0)
+  follow.pitch = clamp(follow.pitch + dy * 0.003, -0.18, 0.94)
 }
 canvas.onpointerup = () => {
-  if (drag && moved < 4 && !document.pointerLockElement && connected && el('#outcome').hidden) {
+  if (drag && moved < 4 && !document.pointerLockElement && aiming() && state && live(state)) {
     try {
       canvas.requestPointerLock()?.catch(() => toast('Drag to look around'))
     } catch {
@@ -125,6 +191,7 @@ canvas.onpointerup = () => {
   }
   drag = false
 }
+canvas.onpointercancel = clear
 document.addEventListener('pointerlockchange', () => {
   drag = false
   if (!document.pointerLockElement) clear()
@@ -132,80 +199,159 @@ document.addEventListener('pointerlockchange', () => {
 
 function snapshot(s: World) {
   const me = s.players[room!.sessionId]
-  if (!me) return
+  if (!me?.connected) return
   received = performance.now()
   check?.packet(received, s.now)
+  const prev = state
   state = s
-  const other = Object.values(s.players).find((p) => p !== me)
   if (s.round !== round) {
     round = s.round
     keys.clear()
+    drag = false
+    if (!live(s) && document.pointerLockElement) document.exitPointerLock()
     follow.reset(me)
-    art.reset()
-    hud.reset(received)
+    follow.resize(innerWidth, innerHeight)
     prediction = new Prediction(me)
+    lifts = new Lifts()
+    art.reset(!prev || s.phase === 'working')
+    hud.reset(received)
   }
-  prediction.reconcile(me, other, s.phase === 'working')
+  prediction.reconcile(me, s)
 }
 
 function frame(time: number) {
   const s = state
-  if (!room || !s || !connected) return
+  if (!room || !s || !connected || !interruption.hidden) return
   const before = check ? performance.now() : 0
   const dt = clamp((time - last) * 0.001, 0, 0.075)
   last = time
-  const now = s.now + Math.max(0, time - received)
-  if (time - sent >= 1000 / tune.hz - 1 && s.phase !== 'lost' && s.phase !== 'won') send()
-  const people = prediction.advance(control(), s.phase === 'working', dt)
-  const { local, remote } = prediction
-  follow.update(local, dt, s.ended ? now - s.ended : 0, s.phase === 'won')
-  art.update(s, people, now, dt, follow.yaw, camera)
-  hud.update(s, local, remote, now, time)
-  renderer.render(scene, camera)
+  const now = s.now + clamp(time - received, 0, 500)
+  if (live(s) && time - sent >= 1000 / tune.hz - 1) send()
+  const people = lifts.update(prediction.advance(control(), dt), dt)
+  const local = prediction.local
+  if (!ended(s))
+    follow.update(
+      people[0],
+      dt,
+      people,
+      s.phase === 'siege' ? s.enemies.find((e) => e.kind === 'santa') : undefined,
+    )
+  hud.update(s, local, people.slice(1), now, time)
+  const active = art.update(s, people, now, dt, camera, hud.guide)
+  if (active) renderer.render(active, camera)
   check?.frame(time, performance.now() - before)
 }
 function fail(message: string) {
   connected = false
-  document.exitPointerLock()
+  clear()
+  if (document.pointerLockElement) document.exitPointerLock()
   el('#room').hidden = true
   el('#error').hidden = false
   el('#error p').textContent = message
+}
+function saveSeat() {
+  try {
+    sessionStorage.setItem('workshop-seat', room!.reconnectionToken)
+  } catch {
+    /* storage optional */
+  }
 }
 async function connect() {
   const client = new Client(location.origin.replace(/^http/, 'ws'))
   const id = location.hash.slice(1)
   if (id && !/^[a-zA-Z0-9_-]{1,64}$/.test(id)) return fail('This invite is invalid')
   try {
-    room = id ? await client.joinById(id) : await client.create('workshop')
+    let token: string | null = null
+    try {
+      token = sessionStorage.getItem('workshop-seat')
+    } catch {
+      /* no persistent seat */
+    }
+    // A refresh has a fresh SDK but the same tab's secret. A copied invite
+    // contains only the room ID, so a friend gets a separate seat.
+    if (id && token?.startsWith(id + ':')) {
+      try {
+        room = await client.reconnect(token)
+      } catch {
+        /* reservation elapsed */
+      }
+    }
+    room ??= id ? await client.joinById(id) : await client.create('workshop')
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e)
     return fail(
       /locked|full|seat/i.test(msg)
-        ? 'Room full · Two elves already here'
+        ? 'Room full · Six elf seats taken'
         : id
           ? 'This invite has expired'
           : 'Workshop unavailable',
     )
   }
-  room.reconnection.enabled = false
+  Object.assign(room.reconnection, {
+    minUptime: 0,
+    maxRetries: 26,
+    maxDelay: 2400,
+    maxEnqueuedMessages: 0,
+  })
   history.replaceState(null, '', import.meta.env.BASE_URL + '#' + room.roomId)
   connected = true
+  saveSeat()
   room.onMessage('blocked', toast)
   room.onMessage('snap', snapshot)
-  room.onLeave(() => fail('Disconnected · Reopen your invite'))
+  room.onMessage('patch', (patch: Patch) => {
+    if (state) snapshot(receive(state, patch))
+  })
+  room.onDrop(() => {
+    state = undefined
+    prediction?.suspend()
+    fail('Disconnected · Reconnecting to your crew…')
+  })
+  room.onReconnect(() => {
+    connected = true
+    queueMicrotask(saveSeat)
+    el('#room').hidden = false
+    el('#error').hidden = true
+    toast('Reconnected · Back in the workshop')
+  })
+  room.onLeave(() => fail('Disconnected · Reopen your invite to rejoin'))
   el('#invite').hidden = false
   renderer.setAnimationLoop(frame)
-  room.send('ready')
 }
 async function boot() {
   try {
-    renderer = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' })
+    renderer = new T.WebGLRenderer({
+      canvas,
+      antialias: true,
+      stencil: true,
+      powerPreference: 'high-performance',
+    })
   } catch (error) {
     console.error(error)
     el('main').hidden = true
     document.body.append(graphicsWarning('unavailable'))
     return
   }
+  // Keep consuming authoritative snapshots while the GPU is unavailable.
+  // Release held controls immediately so a walker can't run off blind.
+  canvas.addEventListener('webglcontextlost', (event) => {
+    event.preventDefault()
+    clear()
+    if (document.pointerLockElement) document.exitPointerLock()
+    if (dialog.open) dialog.close()
+    el('main').inert = true
+    interruption.hidden = false
+  })
+  el('#interrupted button').onclick = () => location.reload()
+  // Three restores its context first. Our footprints are a separate GPU
+  // target, so clear and bind it again before sampling the snow shader.
+  canvas.addEventListener('webglcontextrestored', () => {
+    resize()
+    art?.restore()
+    last = performance.now()
+    el('main').inert = false
+    interruption.hidden = true
+    if (connected) toast('Workshop restored')
+  })
   resize()
   window.addEventListener('resize', resize)
   const gpu = rendererName(renderer.getContext())
@@ -215,7 +361,6 @@ async function boot() {
     if (check) check.panel.prepend(warning)
     else document.body.append(warning)
   }
-
   art = await build(scene, renderer)
   follow.reset(spawn[0])
   follow.update(spawn[0], 0)

@@ -1,0 +1,594 @@
+import { designs } from '../game/designs.ts'
+import { stationAt, type Station } from '../game/interaction.ts'
+import {
+  gearIds,
+  ingredientIds,
+  ingredients,
+  isToy,
+  itemName,
+  papers,
+  productIds,
+  products,
+  stockText,
+  type Finish,
+} from '../game/items.ts'
+import { cycle, foldTime, hopper, shortage } from '../game/machine.ts'
+import { match, unmade, wispNeed } from '../game/orders.ts'
+import type { Elf } from '../game/player.ts'
+import { recipes, crafts } from '../game/recipes.ts'
+import { tune } from '../game/rules.ts'
+import { live, type World } from '../game/world.ts'
+import { clamp } from '../game/geometry.ts'
+import { muted, toggleSound } from '../audio.ts'
+import type { Destination } from './guide.ts'
+import { icon, itemIcon, type Icon } from './icons.ts'
+import {
+  clock,
+  count,
+  duskTime,
+  el,
+  html,
+  preview,
+  swatch,
+  threat,
+  txt,
+  type Send,
+} from './signs.ts'
+import { mapView, movePins } from './valley-map.ts'
+
+const titles = {
+  help: 'How to play',
+  orders: 'Santa’s orders',
+  mill: 'Magic Mill',
+  bench: 'Workbench',
+  wrap: 'Wrapping table',
+  chest: 'Shared chest',
+}
+const symbols: Record<Menu, Icon> = {
+  help: 'flake',
+  orders: 'map',
+  mill: 'mill',
+  bench: 'hammer',
+  wrap: 'basic',
+  chest: 'chest',
+}
+type Menu = Station | 'help' | 'orders'
+
+function supplies(s: World) {
+  return (
+    '<div class="supplies">' +
+    ingredientIds
+      .map(
+        (k) =>
+          '<button data-pin="' +
+          k +
+          '" title="Show nearest ' +
+          ingredients[k].singular +
+          ' on the snow">' +
+          icon(k) +
+          '<span>' +
+          ingredients[k].singular +
+          '</span><b>' +
+          s.stock[k] +
+          '</b></button>',
+      )
+      .join('') +
+    '</div>'
+  )
+}
+function orderBook(s: World, p: Elf) {
+  const due = s.orders.filter((o) => o.day < s.day && o.done < o.qty)
+  const n = unmade(s)
+  const today = s.orders.filter((o) => o.day === s.day)
+  const extra = s.parked.filter((t) => !t.forDay).length
+  const makeups = s.parked.filter((t) => t.forDay && t.forDay < s.day).length
+  const lines = (list: typeof due) =>
+    list
+      .map(
+        (o) =>
+          '<div class="line">' +
+          icon(o.kind) +
+          '<span>' +
+          products[o.kind].name +
+          (o.day < s.day ? ' · Dec ' + (19 + o.day) : '') +
+          '<small>' +
+          stockText(recipes[o.kind].inputs) +
+          '</small></span>' +
+          '<b class="' +
+          (o.done === o.qty ? 'positive' : '') +
+          '">' +
+          o.done +
+          ' / ' +
+          o.qty +
+          '</b></div>',
+      )
+      .join('')
+  const jobs = productIds.flatMap((k) => (n[k] ? [n[k] + ' × ' + products[k].name] : []))
+  return (
+    '<div class="order-book"><h3>Today <small>Dec ' +
+    (s.day + 19) +
+    '</small></h3>' +
+    lines(today) +
+    '<h3>Make up <small>' +
+    makeups +
+    ' repaid today</small></h3>' +
+    (due.length ? lines(due) : '<p class="small">No outstanding work.</p>') +
+    '<h3>Extra <small>' +
+    count(extra, 'delivery', 'deliveries') +
+    '</small></h3><p class="small">+1 for each extra and +1 for each fancy parcel at the bell.</p>' +
+    (isToy(p.hand)
+      ? '<div class="tag-preview">' + icon(itemIcon(p.hand)) + preview(s, p.hand) + '</div>'
+      : '') +
+    '<h3>Still to make</h3><p class="small">' +
+    (jobs.join(' · ') || 'Every requested toy has been started.') +
+    '</p>' +
+    '<p class="small wisps">' +
+    icon('wisp') +
+    ' Wisps · ' +
+    wispNeed(s) +
+    ' needed · ' +
+    s.stock.wisp +
+    ' in stock<br>Console · Requires a wisp · Wisp Fen at dusk</p></div>'
+  )
+}
+function siegeBook(s: World) {
+  return (
+    '<div class="order-book"><h3>Hold the workshop</h3>' +
+    '<p class="small">Santa retreats at ' +
+    s.retreat +
+    ' HP. Dodge his swing. Strike with F. For a weapon attack, click or press C.</p>' +
+    '<h3>Fight together</h3><p class="small">Press E near a fallen elf to restore half their health. If everyone falls, Santa wins.</p>' +
+    '<h3>Stay supplied</h3><p class="small">The mill is closed. Make unlocked gear at the Workbench. Spare gear goes to the shared chest.</p>' +
+    '<h3>Watch your aim</h3><p class="small">Explosions and stray shots can hit friends. Swing at a barrel to detonate it.</p></div>'
+  )
+}
+
+function mill(s: World, n: number) {
+  const m = s.mill
+  const need = unmade(s)
+  const total = m.queue.reduce((a, b) => a + b.qty, 0)
+  const list = productIds
+    .filter((k) => s.owned.includes(recipes[k].requires))
+    .sort((a, b) => Number(!!need[b]) - Number(!!need[a]))
+    .map((k) => {
+      const r = recipes[k]
+      const queued = m.queue.reduce((sum, j) => sum + (j.kind === k ? j.qty : 0), 0)
+      const remaining = Math.max(0, need[k] - queued)
+      const next = remaining ? remaining + ' to queue' : match(s, k) ? 'Covered' : 'Extra'
+      const short = shortage(s.stock, r.inputs, n)
+      return (
+        '<article class="entry">' +
+        icon(k) +
+        '<div><h4>' +
+        products[k].name +
+        ' <small>' +
+        next +
+        '</small></h4><p>' +
+        stockText(r.inputs) +
+        ' each · ' +
+        cycle(s, k) / 1000 +
+        's</p>' +
+        '<p class="hasten">' +
+        icon(r.tool) +
+        ' ' +
+        designs[r.tool].name +
+        ' speeds this up.</p>' +
+        (k === 'console'
+          ? '<p class="positive">' + icon('wisp') + ' Requires a wisp · Wisp Fen at dusk</p>'
+          : '') +
+        (short ? '<p class="negative">Batch needs ' + short + '</p>' : '') +
+        '</div><button data-queue="' +
+        k +
+        '" class="' +
+        (remaining ? 'gold' : '') +
+        '"' +
+        (total + n > tune.queue ? ' disabled' : '') +
+        '>Queue ×' +
+        n +
+        '</button></article>'
+      )
+    })
+    .join('')
+  const waiting = m.queue
+    .map((j) => {
+      const short = shortage(s.stock, recipes[j.kind].inputs)
+      return (
+        '<div class="line">' +
+        icon(j.kind) +
+        '<span>' +
+        products[j.kind].name +
+        ' ×' +
+        j.qty +
+        '<small class="' +
+        (short ? 'negative' : 'positive') +
+        '">' +
+        (short ? 'Need ' + short : 'Materials ready') +
+        '</small></span><button data-cancel="' +
+        j.id +
+        '">Cancel</button></div>'
+      )
+    })
+    .join('')
+  return (
+    '<section><div class="menu-heading"><h3>Toys</h3>' +
+    quantity(n) +
+    '</div>' +
+    list +
+    '</section>' +
+    '<section class="sidebar"><h3>At the chute <small>' +
+    m.output.length +
+    ' / ' +
+    hopper(s) +
+    '</small></h3>' +
+    (m.output.length
+      ? '<p class="small">' +
+        m.output.map((t) => icon(t.kind) + ' ' + products[t.kind].name).join('<br>') +
+        '</p><p class="positive">Close and press E to take one.</p>'
+      : '<p class="small">A finished toy is worth 1 point. Wrap it before delivery.</p>') +
+    '<h3>Running</h3><p class="small">' +
+    (m.running
+      ? icon(m.running.kind) + ' ' + products[m.running.kind].name + ' · Paid'
+      : m.output.length >= hopper(s)
+        ? 'Collect a toy to restart.'
+        : 'Mill idle') +
+    '</p>' +
+    '<h3>Queue <small>' +
+    total +
+    ' / ' +
+    tune.queue +
+    '</small></h3>' +
+    waiting +
+    '<p class="small">Each toy draws from the chest when it starts. A ready job can pass a waiting one.</p></section>'
+  )
+}
+function quantity(n: number) {
+  return (
+    '<div class="stepper"><span>Quantity</span><button data-quantity="-1" aria-label="Decrease quantity"' +
+    (n === 1 ? ' disabled' : '') +
+    '>−</button><b id="quantity">' +
+    n +
+    '</b><button data-quantity="1" aria-label="Increase quantity"' +
+    (n === tune.queue ? ' disabled' : '') +
+    '>+</button></div>'
+  )
+}
+
+function bench(s: World, p: Elf, n: number, family: string) {
+  const space = tune.shelf - s.shelf.length + (p.hand ? 0 : 1)
+  const owned = gearIds.filter((k) => s.owned.includes(k))
+  const families = ['All', ...new Set(owned.map((k) => designs[k].family))]
+  const tabs =
+    owned.length > 4
+      ? '<nav>' +
+        families
+          .map(
+            (f) =>
+              '<button data-family="' +
+              f +
+              '" class="' +
+              (f === family ? 'chosen' : '') +
+              '">' +
+              f +
+              '</button>',
+          )
+          .join('') +
+        '</nav>'
+      : ''
+  return (
+    '<section><div class="menu-heading"><h3>Team designs</h3>' +
+    quantity(n) +
+    tabs +
+    '</div>' +
+    owned
+      .filter((k) => family === 'All' || designs[k].family === family)
+      .map((k) => {
+        const d = designs[k]
+        const need = shortage(s.stock, crafts[k], n)
+        const shortageText = need ? 'Need ' + need : n > space ? 'Clear the chest shelf' : ''
+        return (
+          '<article class="entry">' +
+          icon(k) +
+          '<div><h4>' +
+          d.name +
+          ' <small>' +
+          d.family +
+          '</small></h4><p>' +
+          stockText(crafts[k]) +
+          ' each</p><p>' +
+          d.effect +
+          '</p>' +
+          (shortageText ? '<p class="negative">' + shortageText + '</p>' : '') +
+          '</div><button data-craft="' +
+          k +
+          '" class="gold"' +
+          (shortageText ? ' disabled' : '') +
+          '>Craft ×' +
+          n +
+          '</button></article>'
+        )
+      })
+      .join('') +
+    '</section><section class="sidebar"><h3>After crafting</h3><p class="small">' +
+    (p.hand
+      ? 'Your hands are full. Take your crafts from the shared chest.'
+      : 'Take the first item in hand. Collect any others from the shared chest.') +
+    '</p>' +
+    '<h3>Tools & weapons</h3><p class="small">Press 1, 2 or 3 to stow or swap. Your equipment stays in your belt through a slap.</p><h3>Defenses & sleds</h3><p class="small">Carry to open snow. Turn to aim, then press E to place. Dropping a kit leaves it inactive.</p></section>'
+  )
+}
+function chest(s: World, p: Elf) {
+  const hand = p.hand
+  return (
+    '<section><h3>Chest shelf <small>' +
+    s.shelf.length +
+    ' / ' +
+    tune.shelf +
+    '</small></h3>' +
+    (s.shelf
+      .map(
+        (item) =>
+          '<article class="entry">' +
+          icon(itemIcon(item)) +
+          '<div><h4>' +
+          itemName(item) +
+          '</h4><p>Tag ' +
+          item.id +
+          (isToy(item) ? ' · ' + preview(s, item) : '') +
+          '</p></div><button data-take="' +
+          item.id +
+          '"' +
+          (hand ? ' disabled' : '') +
+          '>Take</button></article>',
+      )
+      .join('') ||
+      '<p class="small">Nothing stored. Bring a toy, parcel, tool or kit here to save it for later.</p>') +
+    '</section>' +
+    '<section class="sidebar"><h3>In hand</h3><p>' +
+    (hand
+      ? icon(itemIcon(hand)) +
+        ' ' +
+        itemName(hand) +
+        '</p><button class="gold" data-store>' +
+        (hand.kind === 'bundle' ? 'Unload all' : 'Store item') +
+        '</button>'
+      : 'Empty</p>') +
+    (s.phase === 'siege'
+      ? '<h3>Last stand</h3><p class="small">Collection has closed. Store spare gifts to free your hands. The Workbench can still make weapons and defenses from stock.</p>'
+      : '<h3>Shared supplies</h3><p class="small">The mill and the Workbench draw straight from stock. Only parcels delivered to the fir before the bell count.</p><h3>Chute → Wrap → Tree</h3><p class="small">Use E at each stop. Your crew can take over after a drop or handoff.</p>') +
+    '</section>'
+  )
+}
+function wrapping(s: World, p: Elf) {
+  const toy = isToy(p.hand) && !p.hand.wrap ? p.hand : undefined
+  const finishes = Object.keys(papers) as Finish[]
+  return (
+    '<section><h3>Choose a finish</h3>' +
+    finishes
+      .map((k) => {
+        const owned = s.owned.includes(k)
+        return (
+          '<article class="entry">' +
+          icon(k) +
+          '<div><h4>' +
+          papers[k] +
+          ' <small>' +
+          foldTime(k) / 1000 +
+          's</small></h4><p>' +
+          designs[k].effect +
+          '</p></div><button data-wrap="' +
+          k +
+          '"' +
+          (!owned || s.fold || !toy ? ' disabled' : ' class="gold"') +
+          '>' +
+          (owned ? 'Wrap' : 'Locked') +
+          '</button></article>'
+        )
+      })
+      .join('') +
+    '</section><section class="sidebar"><h3>At the table</h3><p>' +
+    (s.fold
+      ? itemName(s.fold.toy) + ' · ' + (s.fold.toy.wrap ? 'Parcel ready' : 'Folding')
+      : toy
+        ? icon(toy.kind) + ' ' + itemName(toy) + ' · Tag ' + toy.id
+        : 'Bring a loose toy from the mill.') +
+    '</p>' +
+    '<h3>Faster folds</h3><p class="small">Carry scissors in your belt. Aim at the table, then click or press C for each snip. Stay close to collect the parcel.</p><h3>Finish the trip</h3><p class="small">Carry your parcel to the fir. Press E to deliver it before the bell.</p></section>'
+  )
+}
+
+function controls() {
+  const row = (keys: string, label: string) =>
+    '<div class="binding"><b>' +
+    keys
+      .split('/')
+      .map((k) => '<kbd>' + k + '</kbd>')
+      .join(' ') +
+    '</b><span>' +
+    label +
+    '</span></div>'
+  return (
+    '<section><h3>In the yard</h3>' +
+    row('WASD', 'Move relative to your view') +
+    row('Drag', 'Turn the camera') +
+    row('Click/Esc', 'Capture or release the mouse') +
+    row('Space', 'Jump with your load') +
+    row('E', 'Revive, gather, unload, wrap, deliver or place') +
+    row('Tab', 'Use the nearest station') +
+    row('M', 'Map, orders and stock') +
+    row('J', 'Toggle the next-step guide') +
+    row('N', 'Toggle sound') +
+    '<button data-sound>' +
+    icon(muted() ? 'muted' : 'audio') +
+    (muted() ? ' Turn sound on' : ' Mute effects') +
+    '</button></section>' +
+    '<section><h3>Together</h3>' +
+    row('X', 'Drop a visible load') +
+    row('1/2/3', 'Stow or equip tools and weapons') +
+    row('F', 'Slap or fight at close range') +
+    row('R', 'Snatch from a carrier') +
+    row('Q', 'Lift, set down or climb down') +
+    row('G/V', 'Push or ride a sled. Repeat to leave.') +
+    row(
+      'Click/C',
+      'Attack or speed up work. Click with the mouse captured or press C. The ring fills between shots. An exclamation mark warns of friendly fire or a nearby blast.',
+    ) +
+    '<h3>After dusk</h3><p class="small">With ' +
+    duskTime +
+    ' left, wisps appear at Wisp Fen. Avoid claws, friendly fire and exploding barrels. If you fall, crawl to a friend for a revive.</p></section>'
+  )
+}
+
+type Navigate = (where: Destination | 'guide' | undefined) => void
+export function menus(send: Send, release: () => void, navigate: Navigate) {
+  const host = el('#modal')
+  let page: Menu | undefined,
+    qty = 1,
+    last = -Infinity,
+    family = 'All'
+  function close() {
+    host.hidden = true
+    page = undefined
+    host.replaceChildren()
+  }
+  function open(next: Menu) {
+    release()
+    page = next
+    qty = 1
+    family = 'All'
+    last = -Infinity
+    host.hidden = false
+    host.innerHTML =
+      '<article class="plaque panel"><header><h2>' +
+      icon(symbols[next]) +
+      '<span>' +
+      titles[next] +
+      '</span></h2><div id="menu-health" hidden></div><div id="station-time"></div><button data-close aria-label="Close">Close <kbd>Esc</kbd></button></header><div class="stock"></div><div class="menu-body"></div><footer></footer></article>'
+  }
+  host.onclick = (e) => {
+    if (e.target === host) {
+      close()
+      return
+    }
+    const btn = (e.target as Element).closest('button')
+    if (!btn || btn.disabled) return
+    const d = btn.dataset
+    if ('quantity' in d) {
+      qty = clamp(qty + Number(d.quantity), 1, tune.queue)
+      last = -Infinity
+      return
+    }
+    if (d.family) {
+      family = d.family
+      last = -Infinity
+      el('#modal .menu-body').scrollTop = 0
+      return
+    }
+    if ('sound' in d) {
+      toggleSound()
+      last = -Infinity
+      return
+    }
+    if ('cancel' in d) {
+      send({ key: 'cancel', id: Number(d.cancel) })
+      return
+    }
+    if ('queue' in d) send({ key: 'queue', choice: d.queue, qty })
+    if ('craft' in d) send({ key: 'craft', choice: d.craft, qty })
+    if ('take' in d) send({ key: 'take', id: Number(d.take) })
+    if ('store' in d) send({ key: 'store' })
+    if ('wrap' in d) send({ key: 'wrap', choice: d.wrap })
+    if ('pin' in d) navigate(d.pin as Destination)
+    if ('clear' in d) navigate(undefined)
+    if ('guide' in d) navigate('guide')
+    if ('open' in d) {
+      open(d.open as Menu)
+      return
+    }
+    close()
+  }
+  function update(s: World, p: Elf, now: number, where?: Destination) {
+    if (!page) return
+    const book = page === 'orders' || page === 'help'
+    if (!book && (!live(s) || stationAt(p, s) !== page)) {
+      close()
+      return
+    }
+    if (now - last < 160) return
+    last = now
+    const health = el('#menu-health')
+    health.hidden = !live(s) || (s.phase !== 'siege' && !s.dusk && p.hp === 100)
+    if (!health.hidden) {
+      const alert = p.hp ? threat(s, p) : 'Downed · Esc to crawl'
+      health.classList.toggle('danger', !!alert || p.hp <= 35)
+      html(health, icon('heart') + Math.ceil(p.hp) + (alert ? ' · ' + alert : ''))
+    }
+    txt(
+      el('#station-time'),
+      s.phase === 'working'
+        ? 'Dec ' + (s.day + 19) + ' · ' + clock(s.deadline - now)
+        : s.phase === 'siege'
+          ? 'Christmas Eve'
+          : '',
+    )
+    html(
+      el('#modal .stock'),
+      page === 'help'
+        ? ''
+        : '<div class="stock-label">Chest stock <small>Click to locate</small></div>' + supplies(s),
+    )
+    const body = el('#modal .menu-body')
+    const siege = s.phase === 'siege'
+    if (page === 'orders') txt(el('#modal h2 span'), siege ? 'Defend the workshop' : titles.orders)
+    const copy =
+      page === 'help'
+        ? controls()
+        : page === 'orders'
+          ? (siege ? siegeBook(s) : orderBook(s, p)) +
+            '<section class="map-page">' +
+            mapView(s, p, where) +
+            '</section>'
+          : page === 'mill'
+            ? mill(s, qty)
+            : page === 'bench'
+              ? bench(s, p, qty, family)
+              : page === 'chest'
+                ? chest(s, p)
+                : wrapping(s, p)
+    html(body, copy)
+    if (page === 'orders') movePins(body, s, p, where)
+    if (!body.classList.contains(page)) body.className = 'menu-body ' + page
+    const team = Object.values(s.players)
+      .sort((a, b) => a.i - b.i)
+      .map(
+        (q) =>
+          '<span class="person">' +
+          swatch(q) +
+          q.name +
+          (q.id === p.id ? ' · You' : '') +
+          (!q.connected ? ' · Away' : !q.hp ? '<b class="negative">Down</b>' : '') +
+          '</span>',
+      )
+      .join('')
+    html(
+      el('#modal footer'),
+      '<div>' +
+        team +
+        '</div><div>' +
+        (page !== 'orders' && live(s)
+          ? '<button data-open="orders">Map & ' +
+            (siege ? 'stock' : 'orders') +
+            ' <kbd>M</kbd></button>'
+          : '') +
+        (page !== 'help' ? '<button data-open="help">Help <kbd>H</kbd></button>' : '') +
+        '</div>',
+    )
+  }
+  return {
+    get active() {
+      return page
+    },
+    close,
+    open,
+    update,
+  }
+}

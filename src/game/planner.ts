@@ -1,0 +1,282 @@
+// Dawn planning is deliberately separate from both presentation and the
+// network snapshot. Never send a list of future offers or a random seed.
+import { dist, forward, type Vec } from './geometry.ts'
+import { crafts, recipes } from './recipes.ts'
+import { demand, goods, unmade } from './orders.ts'
+import { cycle, start } from './machine.ts'
+import { tune } from './rules.ts'
+import { emptyStock, ingredientIds, productIds, type Item, type Product } from './items.ts'
+import { chest, fen, fork, patches, routes, spawn, type Patch } from './yard.ts'
+import { free } from './movement.ts'
+import { online, type World, type Order } from './world.ts'
+
+// Estimate travel using marked bends and shortcuts, not straight lines
+// through the forest. Side paths join their nearest trail segment.
+const paths = [
+  [...routes.west],
+  [...routes.east].reverse(),
+  [...routes.lane.slice(0, -1)]
+    .reverse()
+    .concat([...routes.split].reverse().slice(1), routes.ridge.slice(1)),
+  [...routes.lane.slice(0, -1)]
+    .reverse()
+    .concat([...routes.timber].reverse().slice(1), routes.east.slice(1)),
+]
+const mapped = paths.flatMap((path) => {
+  let length = dist(chest, path[0]) + 4
+  return path.map((v, i) => {
+    if (i) length += dist(v, path[i - 1])
+    return { v, length }
+  })
+})
+export function trailMetres(q: Vec) {
+  let best = Infinity,
+    total = 0
+  for (const p of mapped) {
+    const d = dist(p.v, q)
+    if (d < best || (d === best && p.length + d < total)) {
+      best = d
+      total = p.length + d
+    }
+  }
+  return total
+}
+const sources = patches
+  .filter((p) => !p.high)
+  .map((p) => ({ p, m: p.starter ? dist(p, chest) : trailMetres(p) }))
+  .sort((a, b) => a.m - b.m)
+export function openingSize(crew: number) {
+  return goalSize(1, crew)
+}
+export function goalSize(day: number, crew: number) {
+  return Math.min(20, Math.round([3, 4, 7, 9, 11][day - 1] * (Math.max(2, crew) / 2) ** 0.58))
+}
+export function stockYard(s: World, crew: number) {
+  for (const p of patches) s.patches[p.id] = p.item === 'wisp' ? 0 : p.capacity
+  s.patches.wood = 2 * openingSize(crew) + 2
+  s.patches.berry = openingSize(crew)
+}
+
+function available(p: Patch, s: World) {
+  return !p.tool || s.owned.includes(p.tool) ? (s.patches[p.id] ?? 0) : 0
+}
+
+// An overnight batch can claim scarce ingredients before anyone has
+// walked to the controls. Include that claim and toy without mutating
+// the real queue. Even the fastest unassisted cycle takes over ten seconds.
+function atMillArrival(s: World): World {
+  const { running, queue, output } = s.mill
+  if (!running || !queue.length || running.finish - s.now > 10_000) return s
+  const copy: World = {
+    ...s,
+    stock: { ...s.stock },
+    mill: {
+      running: null,
+      queue: queue.map((job) => ({ ...job })),
+      output: [...output, { id: running.id, kind: running.kind }],
+    },
+  }
+  start(copy, running.finish)
+  return copy.mill.running ? copy : s
+}
+export function budget(world: World, proposed: Order[], crew = online(world).length) {
+  const s = atMillArrival(world)
+  const lines = [...s.orders, ...proposed],
+    jobs = unmade(s, lines)
+  const count = Object.values(demand(lines)).reduce((a, b) => a + b, 0)
+  const materials = emptyStock()
+  const problems: string[] = []
+  let millMs = Math.max(0, (s.mill.running?.finish ?? 0) - s.now)
+  for (const k of productIds) {
+    if (!jobs[k]) continue
+    if (!s.owned.includes(recipes[k].requires)) problems.push('Locked ' + k)
+    millMs += cycle(s, k) * jobs[k]
+    for (const a of ingredientIds) materials[a] += jobs[k] * (recipes[k].inputs[a] ?? 0)
+  }
+  const carried: (Item | null)[] = [
+    ...s.shelf,
+    ...s.dropped.map((d) => d.item),
+    ...s.sleds.flatMap((v) => v.cargo),
+    ...Object.values(s.players).flatMap((p) => [p.hand, ...p.pack]),
+  ]
+  const portable = emptyStock()
+  const bundles: { pos: Vec; items: typeof ingredientIds }[] = []
+  function account(pos: Vec, item: Item | null) {
+    if (item?.kind !== 'bundle') return
+    bundles.push({ pos, items: item.items })
+    for (const k of item.items) portable[k]++
+  }
+  for (const d of s.dropped) account(d, d.item)
+  for (const p of Object.values(s.players)) account(p, p.hand)
+  for (const v of s.sleds) for (const item of v.cargo) account(v, item)
+  // A first cut and first seam each need one physical tool. Both recipes
+  // compete for the same loose stones and sticks as every other item.
+  let tools = 0
+  for (const [a, k] of [
+    ['wood', 'axe'],
+    ['ore', 'pickaxe'],
+  ] as const) {
+    const loose = sources.reduce(
+      (n, { p }) => n + (p.item === a && !p.tool ? available(p, s) : 0),
+      s.stock[a] + portable[a],
+    )
+    if (materials[a] <= loose || carried.some((v) => v?.kind === k)) continue
+    if (!s.owned.includes(k)) {
+      problems.push('Need ' + k)
+      continue
+    }
+    for (const i of ingredientIds) materials[i] += crafts[k][i] ?? 0
+    tools++
+  }
+  const loads: number[] = []
+  const shortages = emptyStock()
+  let wisp = 0
+  for (const item of ingredientIds) {
+    let units = Math.max(0, materials[item] - s.stock[item])
+    if (item === 'wisp') {
+      wisp = units
+      continue
+    }
+    for (const { p, m } of sources) {
+      if (!units) break
+      if (p.item !== item) continue
+      let n = Math.min(units, available(p, s))
+      units -= n
+      while (n > 0) {
+        const qty = Math.min(tune.capacity, n)
+        // Empty outbound, fully loaded return, bend and deposit allowance.
+        loads.push((m / tune.speed + m / (0.868 * tune.speed) + 4 + 0.3 * qty) * 1000)
+        n -= qty
+      }
+    }
+    shortages[item] = units
+  }
+  // A visible load on the snow, in hand or on a sled is still recoverable.
+  // Count its return trip once even when the bundle contains mixed supplies.
+  for (const b of bundles) {
+    let used = false
+    for (const k of b.items)
+      if (shortages[k]) {
+        shortages[k]--
+        used = true
+      }
+    if (used) loads.push(((trailMetres(b.pos) * 2.2) / tune.speed + 5) * 1000)
+  }
+  for (const item of ingredientIds)
+    if (shortages[item]) problems.push('Need ' + shortages[item] + ' ' + item)
+  const returnMs = ((trailMetres(fen) * 2.2) / tune.speed + 22) * 1000
+  const possible = patches.filter((p) => p.item === 'wisp').length
+  if (wisp > Math.min(possible, tune.capacity)) problems.push('Too many wisps for one trip')
+  const handling = 12_000 // collect, fold, stage and return at walking speed
+  const duskMs = wisp ? returnMs + cycle(s, 'console') * wisp + handling : 0
+  if (duskMs > tune.duskStart) problems.push('Dusk window')
+  const gatheringMs = loads.reduce((a, b) => a + b, 0) + tools * 6_000 + (wisp ? returnMs : 0)
+  const first = goods(s).length || s.mill.running || !loads.length ? 0 : Math.min(...loads)
+  // One elf may always haul while the other tends the mill. Reserve one
+  // basic line per later date even after a sequence of completely idle days.
+  const reserve = (5 - s.day) * 22_000
+  const assembly = first + millMs + handling
+  const work = (gatheringMs + count * handling + 8_000) / Math.max(1, crew)
+  // Leave room for a slow first batch, sorting mixed supplies, and evading
+  // wildlife. The robot and console lines share one mill, not parallel lanes.
+  const totalMs = Math.max(assembly, work, ...loads) + 95_000
+  if (totalMs + reserve > tune.duration) problems.push('Shift window')
+  return {
+    ok: !problems.length,
+    problems,
+    jobs,
+    materials,
+    shortages,
+    loads: loads.length,
+    wisp,
+    millMs,
+    duskMs,
+    gatheringMs,
+    totalMs,
+  }
+}
+
+function line(day: number, kind: Product, qty: number): Order {
+  return { day, kind, qty, done: 0 }
+}
+function groups(day: number, units: Product[]) {
+  const kinds = [...new Set(units)]
+  return kinds.map((k) => line(day, k, units.filter((id) => id === k).length))
+}
+export function offer(s: World, roll: () => number, crew = online(s).length): Order[] {
+  const { day, owned } = s
+  const count = goalSize(day, crew)
+  if (day === 1) {
+    const first = [line(day, 'car', count)]
+    if (budget(s, first, crew).ok) return first
+  }
+  const logging = owned.includes('axe')
+  const high = owned.includes('pickaxe') && owned.includes('electronic') && day >= 3
+  const mechanical = owned.includes('pickaxe') && owned.includes('mechanical') && day >= 3
+  const wishlist: Product[] = []
+  const robots = mechanical ? Math.max(1, Math.floor(count * (roll() < 0.5 ? 0.25 : 0.35))) : 0
+  const advanced = high
+    ? Math.max(1, Math.floor((count + (day === 5 ? 1 : 0)) * (roll() < 0.5 ? 0.18 : 0.25)))
+    : 0
+  if (high) wishlist.push('console')
+  if (mechanical) wishlist.push('robot')
+  const easy: Product = logging ? (roll() < 0.62 ? 'car' : 'train') : 'bird'
+  wishlist.push(easy)
+  for (let i = 1; i < advanced; i++) wishlist.push('console')
+  for (let i = 1; i < robots; i++) wishlist.push('robot')
+  const second = easy === 'car' ? 'train' : 'car'
+  if (logging && wishlist.length < count) wishlist.push(second)
+  while (wishlist.length < count) wishlist.push(logging && roll() < 0.34 ? second : easy)
+  // Add only complete, jointly feasible lines. A blocked wisp or timber line
+  // can be replaced with an entirely hand-foraged toy, even after a miss.
+  const accepted: Product[] = []
+  for (const aim of wishlist) {
+    const choices = new Set<Product>([aim, ...(logging ? ['car' as const] : []), 'bird'])
+    for (const k of choices) {
+      const proposed = groups(day, [...accepted, k])
+      if (!budget(s, proposed, crew).ok) continue
+      accepted.push(k)
+      break
+    }
+  }
+  if (accepted.length) return groups(day, accepted)
+  // Try every learned recipe before invoking the trail fallback. A team
+  // may have manufactured and stored an otherwise impossible order.
+  for (const k of productIds) {
+    const test = [line(day, k, 1)]
+    if (owned.includes(recipes[k].requires) && budget(s, test, crew).ok) return test
+  }
+  return windfall(s, crew)
+}
+
+// A crew can turn an entire valley of supplies into optional gear and gifts.
+// Only then can a final hand-foraged design need fresh loose material. Leave
+// that material physically on the trail. Never refill a harvested patch, grant
+// ownership of a tool, supply ore/wisps or write anything into shared stock.
+function windfall(s: World, crew: number): Order[] {
+  const fallback = [line(s.day, 'bird', 1)]
+  const { shortages } = budget(s, fallback, crew)
+  const items = ingredientIds
+    .filter((k) => k !== 'ore' && k !== 'wisp')
+    .flatMap((k) => Array.from({ length: shortages[k] }, () => k))
+  while (items.length) {
+    // Player-built barricades can occupy the fork overnight. Search outward,
+    // keeping the reserved spawn clear as an always-reachable last resort.
+    let pos: Vec = spawn[0]
+    for (let j = 0; j < 240; j++) {
+      const f = forward(j * 2.39996)
+      const r = 1 + j * 0.04
+      const q = { x: fork.x + f.x * r, z: fork.z + f.z * r }
+      if (!free(q, 0.65, s) || s.dropped.some((d) => dist(d, q) < 0.72)) continue
+      pos = q
+      break
+    }
+    s.dropped.push({
+      ...pos,
+      at: s.now,
+      from: { ...pos },
+      item: { id: ++s.serial, kind: 'bundle', items: items.splice(0, tune.capacity) },
+    })
+  }
+  return fallback
+}

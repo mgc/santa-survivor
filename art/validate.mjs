@@ -8,10 +8,22 @@ await MeshoptDecoder.ready
 const io = new NodeIO()
   .registerExtensions([EXTMeshoptCompression, KHRMeshQuantization])
   .registerDependencies({ 'meshopt.decoder': MeshoptDecoder })
+const nodeNames = new Set()
 for (const file of await readdir('public/models')) {
   if (!file.endsWith('.glb')) continue
   const data = await readFile('public/models/' + file)
   const doc = await io.readBinary(data)
+  // Runtime lookup uses a shared registry for all loaded GLBs. Reject two
+  // distinct assets with the same node name, regardless of download order.
+  for (const node of doc.getRoot().listNodes()) {
+    if (!node.getMesh()) continue
+    const name = node.getName()
+    assert(name && !nodeNames.has(name), file + ' has missing or duplicate mesh name ' + name)
+    nodeNames.add(name)
+    for (const primitive of node.getMesh().listPrimitives()) {
+      assert(primitive.getAttribute('COLOR_0'), name + ' has no vertex paint')
+    }
+  }
   const ext = doc
     .getRoot()
     .listExtensionsUsed()

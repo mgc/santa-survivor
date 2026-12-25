@@ -1,0 +1,742 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import type { Finish, Product, Toy } from '../src/game/items.ts'
+import { ingredientIds } from '../src/game/items.ts'
+import { cycle, foldTime, hopper, shortage } from '../src/game/machine.ts'
+import { crafts, recipes } from '../src/game/recipes.ts'
+import { hasBench, designIds, designs, price, treeCost, type Design } from '../src/game/designs.ts'
+import { match, starLit, wispMissing } from '../src/game/orders.ts'
+import { tune } from '../src/game/rules.ts'
+import { mill, wrap, bench, tree, chest, patches, wood } from '../src/game/yard.ts'
+import { Trial } from './simulation.ts'
+
+function deliver(t: Trial, kind: Product = 'car', paper: Finish = 'basic') {
+  const p = t.by('a', tree)
+  p.hand = { kind, id: ++t.s.serial, wrap: paper }
+  t.ok('a', 'e')
+}
+
+test('three exact cars earn four points for any crew, and a fourth earns one in storage or two as an extra', () => {
+  for (const crew of [2, 6])
+    for (const fourth of ['none', 'shelf', 'deliver']) {
+      const t = new Trial(),
+        { s } = t
+      // Late joiners keep the original opening order. Their number is used at the next dawn.
+      for (const id of 'cdef'.slice(0, crew - 2)) t.game.join(id, s.now)
+      const count = fourth === 'none' ? 3 : 4
+      for (const id of ['a', 'b']) {
+        t.by(id, wood)
+        for (let i = 0; i < count; i++) t.ok(id, 'e')
+        t.by(id, chest)
+        t.ok(id, 'e')
+      }
+      t.by('a', mill)
+      t.ok('a', 'queue', { choice: 'car', qty: count })
+      for (let i = 0; i < count; i++) {
+        t.game.advance(s.mill.running!.finish)
+        t.by('a', mill)
+        t.ok('a', 'e')
+        if (i === 3 && fourth === 'shelf') {
+          t.by('a', chest)
+        } else {
+          t.by('a', wrap)
+          t.ok('a', 'e')
+          t.advance(tune.fold)
+          t.by('a', tree)
+        }
+        t.ok('a', 'e')
+      }
+      t.bell()
+      assert.equal(s.tally?.made, count)
+      assert.equal(s.tally?.today, 3)
+      assert.equal(s.tally?.extra, Number(fourth === 'deliver'))
+      assert.equal(s.bank, 1 + count + Number(fourth === 'deliver'))
+      assert.equal(s.shelf.length, Number(fourth === 'shelf'))
+    }
+})
+
+test('a waiting console lets a car pass and atomically claims ore and one wisp when ready', () => {
+  const t = new Trial(),
+    { s } = t
+  s.owned.push('pickaxe', 'electronic')
+  t.by('a', mill)
+  s.stock.ore = 2
+  s.stock.wood = 2
+  t.ok('a', 'queue', { choice: 'console', qty: 2 })
+  assert.equal(s.mill.running, null)
+  assert.equal(s.stock.ore, 2)
+  assert.match(shortage(s.stock, recipes.console.inputs), /1 wisp · Wisp Fen at dusk/)
+  t.ok('a', 'queue', { choice: 'car' })
+  assert.equal(t.s.mill.running?.kind, 'car')
+  assert.equal(s.stock.wood, 0)
+  t.advance(recipes.car.duration)
+  assert.equal(s.mill.output[0].kind, 'car')
+  assert.equal(s.mill.running, null)
+  t.by('b', chest)
+  t.b.hand = { kind: 'bundle', id: ++s.serial, items: ['wisp'] }
+  t.ok('b', 'e')
+  assert.equal(t.s.mill.running?.kind, 'console')
+  assert.equal(s.mill.queue[0].qty, 1)
+  assert.equal(s.stock.ore, 0)
+  assert.equal(s.stock.wisp, 0)
+  t.advance(recipes.console.duration)
+  assert.deepEqual(
+    s.mill.output.map((x) => x.kind),
+    ['car', 'console'],
+  )
+  assert.equal(s.made, 2)
+  t.ok('a', 'cancel', { id: s.mill.queue[0].id })
+  assert.equal(s.mill.queue.length, 0)
+  assert.equal(s.stock.ore, 0)
+})
+
+test('station authority rejects distant use, missing designs, invalid quantities and competition for the same last inputs', () => {
+  const t = new Trial(),
+    { s } = t
+  const queue = { choice: 'car' }
+  assert.match(t.send('a', 'queue', queue)!, /closer/)
+  t.by('a', mill)
+  for (const qty of [-4, 0, 999]) assert.match(t.send('a', 'queue', { ...queue, qty })!, /limit/)
+  t.send('a', 'queue', { ...queue, qty: 1.1 })
+  assert.equal(s.mill.queue.length, 0)
+  assert.match(t.send('a', 'queue', { choice: 'console' })!, /learned/)
+  assert.match(t.send('a', 'queue', { choice: 'constructor' })!, /Choose/)
+  s.owned.push('barricade')
+  t.by('b', bench)
+  s.stock.wood = 2
+  s.stock.stick = 1
+  t.ok('a', 'queue', queue)
+  assert.equal(s.stock.wood, 0)
+  assert.match(t.send('b', 'craft', { choice: 'barricade' })!, /1 wood/)
+  assert.equal(s.stock.stick, 1)
+  assert.match(t.send('a', 'cancel', { id: s.mill.running!.id })!, /waiting/)
+  assert.equal(s.stock.wood, 0)
+})
+
+test('only a personally held matching tool and discrete aimed presses speed up the current job', () => {
+  const t = new Trial(),
+    { s, a, b } = t
+  s.owned.push('pickaxe', 'mechanical', 'screwdriver')
+  s.stock.wood = 2
+  s.stock.ore = 2
+  t.by('a', mill)
+  t.by('b', mill, 0.85)
+  t.ok('a', 'queue', { choice: 'robot', qty: 2 })
+  const job = s.mill.running!,
+    due = job.finish
+  a.hand = { kind: 'saw', id: ++s.serial }
+  t.ok('a', 'click', { id: job.id })
+  assert.equal(job.finish, due)
+  a.hand = { kind: 'screwdriver', id: ++s.serial }
+  t.ok('a', 'click', { id: job.id }, Math.PI)
+  assert.equal(job.finish, due)
+  t.ok('a', 'click', { id: job.id }, 0)
+  assert.equal(job.finish, due - tune.clickGain)
+  for (let i = 0; i < 20; i++) t.send('a', 'click', { id: job.id }, 0, 4)
+  assert.equal(job.finish, due - tune.clickGain)
+  t.advance(900)
+  assert.equal(job.finish, due - tune.clickGain)
+  t.ok('a', 'click', { id: job.id }, 0)
+  const boosted = job.finish
+  assert.equal(boosted, due - 2 * tune.clickGain)
+  t.ok('b', 'f', {}, -Math.PI / 2)
+  t.advance(tune.windup)
+  assert.equal(a.hand, null)
+  assert.equal(s.dropped[0].item.kind, 'screwdriver')
+  t.ok('a', 'click', { id: job.id }, 0)
+  assert.equal(job.finish, boosted)
+  b.hand = { kind: 'screwdriver', id: ++s.serial }
+  t.game.advance(boosted - 80)
+  t.send('b', 'click', { id: job.id }, -0.42)
+  const next = s.mill.running!
+  assert.notEqual(next.id, job.id)
+  assert.equal(s.mill.output[0].id, job.id)
+  assert.equal(s.stock.wood, 0)
+  assert.equal(s.stock.ore, 0)
+  const d = next.finish
+  t.send('b', 'click', { id: job.id }, -0.42, 1)
+  t.send('b', 'click', { id: job.id }, -0.42, 500)
+  assert.equal(next.finish, d)
+  t.game.advance(d)
+  assert.equal(s.made, 2)
+  assert.equal(s.mill.running, null)
+})
+
+test('hopper capacity, unlocked cycles and per-serial chute pickup apply to real batches', () => {
+  const t = new Trial(),
+    { s } = t
+  s.owned.push('swiftMill', 'bigChute')
+  t.by('a', mill)
+  s.stock.wood = 14
+  t.ok('a', 'queue', { choice: 'car', qty: 7 })
+  assert.equal(cycle(s, 'car'), 11250)
+  assert.equal(hopper(s), 6)
+  t.advance(100_000)
+  assert.equal(s.made, 6)
+  assert.equal(s.mill.queue[0].qty, 1)
+  assert.equal(s.stock.wood, 2)
+  assert.equal(new Set(s.mill.output.map((x) => x.id)).size, 6)
+  const first = s.mill.output[0]
+  t.ok('a', 'e')
+  assert.equal(t.a.hand, first)
+  assert.equal(s.stock.wood, 0)
+  t.advance(cycle(s, 'car'))
+  assert.equal(s.made, 7)
+  assert.equal(s.mill.output.length, 6)
+  assert.equal(s.mill.queue.length, 0)
+})
+
+test('basic, fancy, ribbon and bag finishes persist; the scissors leave and return to the carrier’s own belt', () => {
+  for (const choice of ['basic', 'fancy', 'ribbon', 'bag'] as const) {
+    const t = new Trial(),
+      { s, a } = t
+    s.owned.push('pickaxe', 'scissors')
+    t.by('a', wrap)
+    const toy = { kind: 'car' as const, id: 92 }
+    const tool = { kind: 'scissors' as const, id: 73 }
+    a.hand = toy
+    a.pack[1] = tool
+    if (choice !== 'basic') {
+      assert.match(t.send('a', 'wrap', { choice })!, /unlocked/)
+      s.owned.push(choice)
+    }
+    t.ok('a', 'wrap', { choice })
+    assert.equal(s.fold?.toy, toy)
+    assert.equal(s.fold?.duration, foldTime(choice))
+    assert.equal(a.hand, tool)
+    assert.equal(a.pack[1], null)
+    const due = s.fold!.finish
+    t.ok('a', 'click', { id: toy.id })
+    assert(s.fold!.finish < due)
+    t.game.advance(due)
+    assert.equal(s.fold, null)
+    assert.deepEqual(a.hand, { id: 92, kind: 'car', wrap: choice })
+    assert.equal(a.pack[1], tool)
+    t.by('a', tree)
+    t.ok('a', 'e')
+    t.bell()
+    assert.equal(s.tally?.fancy, Number(choice === 'fancy' || choice === 'ribbon'))
+  }
+  assert(foldTime('bag') < foldTime('basic'))
+})
+
+test('unattended folds stay on the table for a teammate', () => {
+  const t = new Trial(),
+    { s, a, b } = t
+  t.by('a', wrap)
+  a.hand = { kind: 'robot', id: 56 }
+  t.ok('a', 'e')
+  t.by('a', mill)
+  t.advance(tune.fold)
+  assert.equal(a.hand, null)
+  assert.equal(s.fold?.toy.wrap, 'basic')
+  t.by('b', wrap)
+  t.ok('b', 'e')
+  assert.deepEqual(b.hand, { kind: 'robot', id: 56, wrap: 'basic' })
+  assert.equal(s.fold, null)
+})
+
+test('the last millisecond counts; the bell itself rejects delivery and suspends work until dawn exactly once', () => {
+  for (const offset of [-1, 0]) {
+    const t = new Trial(),
+      { s, a } = t
+    t.by('a', mill)
+    s.stock.wood = 2
+    t.game.advance(s.deadline - 1200)
+    t.ok('a', 'queue', { choice: 'car' })
+    const job = s.mill.running!,
+      remaining = job.finish - s.deadline
+    t.by('a', tree)
+    a.hand = { kind: 'car', id: 51, wrap: 'ribbon' }
+    const old = s.round
+    t.game.press('a', { key: 'e', round: old, seq: ++t.sequence, yaw: 0 }, s.deadline + offset)
+    if (offset < 0) t.bell()
+    assert.equal(s.phase, 'tally')
+    assert.equal(s.parked.length, 0)
+    assert.equal(s.orders[0].done, Number(offset < 0))
+    assert.equal(s.tally?.earned, 1 + Number(offset < 0))
+    assert.equal(s.stock.wood, 0)
+    const oldTally = structuredClone(s.tally)
+    for (let n = 0; n < 7; n++) t.advance(100)
+    assert.deepEqual(s.tally, oldTally)
+    t.reveal()
+    t.unanimous()
+    assert.equal(s.mill.running?.id, job.id)
+    assert.equal(s.mill.running?.finish, s.now + remaining)
+    t.advance(remaining - 1)
+    assert.equal(s.mill.output.length, 0)
+    t.advance(1)
+    assert.equal(s.mill.output.length, 1)
+    assert.equal(s.stock.wood, 0)
+    assert.equal(s.made, 1)
+  }
+})
+
+test('jobs finishing just before, exactly at and just after the bell are paid only once', () => {
+  for (const offset of [-1, -0.25, 0, 0.25, 1]) {
+    const t = new Trial(),
+      { s } = t
+    s.stock.wood = 2
+    t.by('a', mill)
+    t.game.advance(s.deadline - recipes.car.duration + offset)
+    t.ok('a', 'queue', { choice: 'car' }, 0, 0)
+    t.bell()
+    assert.equal(s.tally?.made, Number(offset < 0))
+    assert.equal(s.stock.wood, 0)
+    t.reveal()
+    t.unanimous()
+    t.advance(5)
+    assert.equal(s.made, Number(offset >= 0))
+    assert.equal(s.mill.output.length, 1)
+    assert.equal(s.stock.wood, 0)
+  }
+})
+
+test('the cutoff freezes an unfinished fold and its serial through voting, including a last fractional tick', () => {
+  for (const offset of [-0.25, 0, 725]) {
+    const t = new Trial(),
+      { s, a, b } = t
+    t.by('a', wrap)
+    const item: Toy = { id: ++s.serial, kind: 'car' }
+    const scissors = { id: ++s.serial, kind: 'scissors' as const }
+    a.hand = item
+    a.pack[2] = scissors
+    t.game.advance(s.deadline - tune.fold + offset)
+    t.ok('a', 'e', {}, 0, 0)
+    t.bell()
+    assert.equal(s.tally?.today, 0)
+    assert.equal(s.tally?.made, 0)
+    if (offset < 0) {
+      assert.equal(s.fold, null)
+      assert.equal(a.hand, item)
+      assert.equal(a.pack[2], scissors)
+      continue
+    }
+    const end = s.fold!.finish
+    assert.equal(a.hand, scissors)
+    t.reveal()
+    t.advance(210_000)
+    assert.equal(s.fold!.toy, item)
+    assert.equal(s.fold!.toy.wrap, undefined)
+    assert.equal(s.fold!.finish, end)
+    t.unanimous()
+    assert.equal(s.fold!.finish, s.now + offset)
+    t.advance(offset)
+    assert.equal(s.fold!.toy.wrap, 'basic')
+    assert.equal(a.hand, scissors)
+    t.by('b', wrap)
+    t.ok('b', 'e')
+    assert.equal(b.hand, item)
+    assert.equal(s.fold, null)
+  }
+})
+
+test('every raw supply survives in the sled, on the snow or in hand through collection and can still be deposited', () => {
+  const t = new Trial(3),
+    { s, a, b } = t,
+    c = s.players.c
+  s.made = 3
+  t.next('axe', 'sled')
+  t.by('a', { x: 0, z: 7 }, 0, 0)
+  a.hand = { id: ++s.serial, kind: 'sled' }
+  t.ok('a', 'e', {}, 0)
+  const sled = s.sleds[0]
+  const cargo = { id: ++s.serial, kind: 'bundle' as const, items: ingredientIds.slice(0, 3) }
+  const dropped = { id: ++s.serial, kind: 'bundle' as const, items: ingredientIds.slice(3, 6) }
+  const held = { id: ++s.serial, kind: 'bundle' as const, items: ingredientIds.slice(6) }
+  a.hand = cargo
+  t.ok('a', 'e', {}, 0)
+  assert.equal(sled.cargo[0], cargo)
+  t.ok('a', 'ride', {}, 0)
+  t.by('b', { x: -13, z: 11 }, 0, 0)
+  b.hand = dropped
+  t.ok('b', 'x')
+  c.hand = held
+  t.next()
+  assert.deepEqual(sled.riders, [])
+  assert.equal(sled.cargo[0], cargo)
+  assert.equal(s.dropped[0].item, dropped)
+  assert.equal(c.hand, held)
+  t.by('a', sled)
+  t.by('b', s.dropped[0], 0, 0)
+  t.ok('a', 'e')
+  t.ok('b', 'e')
+  assert.equal(a.hand, cargo)
+  assert.equal(b.hand, dropped)
+  for (const id of t.ids) {
+    t.by(id, chest)
+    t.ok(id, 'e')
+  }
+  for (const k of ingredientIds) assert.equal(s.stock[k], 1, k)
+  assert.equal(sled.cargo.length + s.dropped.length + s.shelf.length, 0)
+})
+
+test('incapacitated and restored seats can vote at night and after a wipe, but neither can spend during play', () => {
+  const t = new Trial(),
+    { s, a, b } = t
+  a.hp = b.hp = 0
+  t.step()
+  t.reveal()
+  assert.equal(s.phase, 'snowflake')
+  assert.equal(a.hp + b.hp, 0)
+  t.ok('a', 'buy', { choice: 'axe' })
+  t.ok('a', 'ready')
+  assert(a.ready)
+  t.game.disconnect('b', s.now)
+  assert.equal(s.day, 2)
+  assert.equal(a.hp, 100)
+  assert.equal(b.hp, 100)
+  t.game.join('b', s.now)
+  assert.match(t.send('b', 'buy', { choice: 'saw' })!, /Snowflake/)
+  for (let day = 2; day <= 5; day++) t.next()
+  a.hp = b.hp = 0
+  t.step()
+  assert.equal(s.phase, 'defeat')
+  t.unanimous()
+  assert.equal(t.s.phase, 'working')
+  assert.equal(t.a.hp + t.b.hp, 200)
+})
+
+test('today, oldest matching debt, extras and quality points stay separate and never buy future credit', () => {
+  const t = new Trial(),
+    { s } = t
+  s.day = 3
+  s.orders = [
+    { kind: 'car', day: 1, qty: 2, done: 1 },
+    { kind: 'car', day: 2, qty: 1, done: 0 },
+    { kind: 'car', day: 3, qty: 3, done: 0 },
+  ]
+  s.made = 7
+  deliver(t, 'train', 'fancy')
+  assert.equal(s.parked[0].forDay, 0)
+  assert.equal(s.orders[2].done, 0)
+  for (const day of [3, 3, 3, 1, 2, undefined]) {
+    assert.equal(match(s, 'car')?.day, day)
+    deliver(t)
+  }
+  assert.equal(starLit(s), true)
+  assert.deepEqual(
+    s.parked.map((g) => g.forDay),
+    [0, 3, 3, 3, 1, 2, 0],
+  )
+  t.bell()
+  assert.deepEqual(s.tally, {
+    day: 3,
+    made: 7,
+    today: 3,
+    target: 3,
+    makeup: 2,
+    extra: 2,
+    fancy: 1,
+    award: 0,
+    earned: 10,
+    bank: 10,
+    score: 10,
+    missing: [],
+  })
+  t.reveal()
+  t.unanimous()
+  assert(s.orders.filter((o) => o.day === 4).every((o) => o.done === 0))
+  assert.equal(s.parked.length, 0)
+})
+
+test('a shelf parcel earns its production point once and its delivery bonuses on the later day', () => {
+  const t = new Trial(),
+    { s } = t
+  s.stock.wood = 2
+  t.by('a', mill)
+  t.ok('a', 'queue', { choice: 'car' })
+  t.advance(recipes.car.duration)
+  t.ok('a', 'e')
+  s.owned.push('fancy')
+  t.by('a', wrap)
+  t.ok('a', 'wrap', { choice: 'fancy' })
+  t.advance(foldTime('fancy'))
+  const toy = t.a.hand!
+  t.by('a', chest)
+  t.ok('a', 'e')
+  assert.equal(s.shelf[0], toy)
+  t.bell()
+  assert.equal(s.tally?.earned, 2)
+  assert.equal(s.tally?.today, 0)
+  t.reveal()
+  t.unanimous()
+  t.by('b', chest)
+  t.ok('b', 'take', { id: toy.id })
+  assert.equal(t.b.hand, toy)
+  t.by('b', tree)
+  t.ok('b', 'e')
+  t.bell()
+  assert.equal(s.tally?.made, 0)
+  assert.equal(s.tally?.makeup, 1)
+  assert.equal(s.tally?.extra, 0)
+  assert.equal(s.tally?.fancy, 1)
+  assert.equal(s.score, 3)
+})
+
+test('forced day-one award, shared buy/refund, and a hand-crafted axe after an empty first day', () => {
+  const t = new Trial(),
+    { s } = t
+  assert.match(t.send('a', 'buy', { choice: 'axe' })!, /Snowflake/)
+  t.bell()
+  assert.equal(s.score, 1)
+  assert.equal(s.bank, 1)
+  assert.equal(s.tally?.award, 1)
+  t.reveal()
+  assert.equal(s.phase, 'snowflake')
+  t.ok('a', 'buy', { choice: 'axe' })
+  assert.equal(s.chosen.axe, 'Red')
+  assert.equal(s.bank, 0)
+  assert(!hasBench(s))
+  assert.match(t.send('b', 'buy', { choice: 'axe' })!, /Chosen/)
+  assert.match(t.send('b', 'buy', { choice: 'cane' })!, /more/)
+  assert.match(t.send('b', 'undo', { choice: 'basic' })!, /tonight/)
+  t.ok('a', 'ready')
+  t.ok('b', 'undo', { choice: 'axe' })
+  assert.equal(t.a.ready, false)
+  assert.equal(s.bank, 1)
+  t.ok('b', 'buy', { choice: 'axe' })
+  t.unanimous()
+  assert.equal(s.day, 2)
+  assert.equal(s.patches.wood + s.patches.berry, 0)
+  assert.equal(s.score, 1)
+  assert.equal(s.bank, 0)
+  assert.equal(s.orders[0].done, 0)
+  assert(hasBench(s))
+  assert.deepEqual(crafts.axe, { stick: 2, stone: 1 })
+  for (const id of ['stick0', 'stick0', 'stone0']) {
+    const patch = patches.find((p) => p.id === id)!
+    t.by('a', patch, 0, 1)
+    t.ok('a', 'e')
+  }
+  t.by('a', chest)
+  t.ok('a', 'e')
+  t.by('a', bench)
+  t.ok('a', 'craft', { choice: 'axe' })
+  assert.equal(t.a.hand?.kind, 'axe')
+  assert.equal(s.stock.stone + s.stock.stick, 0)
+  const wood = patches.find((p) => p.id === 'wood0')!
+  t.by('a', wood, 0, 1.4)
+  t.ok('a', 'e')
+  assert.equal(t.a.pack[0]?.kind, 'axe')
+  assert.equal(s.patches.wood0, wood.capacity - 4)
+  const load = s.players.a.hand
+  assert(load?.kind === 'bundle')
+  assert.deepEqual(load.items, ['wood', 'wood', 'wood', 'wood'])
+  t.next()
+  assert.equal(s.day, 3)
+  assert.equal(s.patches.wood0, wood.capacity - 4)
+  assert.equal(s.tally, null)
+})
+
+test('edits clear votes, dependencies block undo, previous purchases are permanent, and disconnects cannot deadlock readiness', () => {
+  const t = new Trial(3),
+    { s, game } = t
+  s.made = 10
+  t.bell()
+  t.reveal()
+  const points = s.bank
+  assert.match(t.send('a', 'buy', { choice: 'electronic' })!, /Pickaxe/)
+  for (const choice of ['pickaxe', 'electronic', 'mechanical']) t.ok('a', 'buy', { choice })
+  assert.equal(
+    s.bank,
+    points - designs.pickaxe.price - designs.electronic.price - designs.mechanical.price,
+  )
+  t.ok('a', 'ready')
+  assert.match(t.send('b', 'undo', { choice: 'pickaxe' })!, /Mechanical toys and Electronic toys/)
+  assert.equal(t.a.ready, true)
+  t.ok('b', 'undo', { choice: 'mechanical' })
+  assert.equal(t.a.ready, false)
+  t.ok('b', 'undo', { choice: 'electronic' })
+  t.ok('b', 'undo', { choice: 'pickaxe' })
+  assert.equal(s.bank, points)
+  t.ok('c', 'buy', { choice: 'axe' })
+  game.disconnect('c', s.now)
+  assert.equal(s.chosen.axe, 'Green')
+  t.ok('a', 'ready')
+  game.join('c', s.now)
+  t.ok('b', 'ready')
+  assert.equal(s.phase, 'snowflake')
+  game.disconnect('c', s.now)
+  assert.equal(s.phase, 'working')
+  assert.equal(s.owned.filter((x) => x === 'axe').length, 1)
+  assert.equal(s.day, 2)
+  assert.equal(s.score, points)
+  game.leave('c', s.now)
+  t.bell()
+  assert.equal(s.tally?.earned, 0)
+  t.reveal()
+  assert.equal(s.phase, 'snowflake')
+  assert.match(t.send('a', 'undo', { choice: 'axe' })!, /tonight/)
+  assert(s.owned.includes('axe'))
+})
+
+test('zero-income nights use banked points if present and skip only with an empty bank', () => {
+  const t = new Trial(),
+    { s } = t
+  t.next()
+  const bank = s.bank
+  t.bell()
+  t.reveal()
+  assert.equal(s.phase, 'snowflake')
+  assert.equal(bank, 1)
+  t.ok('b', 'buy', { choice: 'barricade' })
+  t.unanimous()
+  assert.equal(s.bank, 0)
+  assert(hasBench(s))
+  t.bell()
+  t.reveal()
+  assert.equal(s.day, 4)
+  t.bell()
+  t.reveal()
+  assert.equal(s.day, 5)
+  assert.equal(s.score, 1)
+})
+
+test('an idle connected teammate keeps the vote open without advancing work, then departure commits once', () => {
+  const t = new Trial(3),
+    { s, game } = t
+  s.stock.wood = 2
+  t.by('a', mill)
+  game.advance(s.deadline - 1_500)
+  t.ok('a', 'queue', { choice: 'car' })
+  const job = s.mill.running!,
+    before = job.finish,
+    remaining = job.finish - s.deadline
+  t.bell()
+  t.reveal()
+  t.ok('a', 'buy', { choice: 'axe' })
+  t.ok('a', 'ready')
+  t.ok('b', 'ready')
+  t.advance(30 * 60_000)
+  assert.equal(s.phase, 'snowflake')
+  assert.equal(job.finish, before)
+  assert.equal(s.stock.wood, 0)
+  assert.equal(s.mill.output.length, 0)
+  game.disconnect('c', s.now)
+  assert.equal(s.phase, 'working')
+  assert.equal(s.day, 2)
+  assert.equal(job.finish, s.now + remaining)
+  assert.equal(s.owned.filter((k) => k === 'axe').length, 1)
+  game.join('c', s.now + 100)
+  t.advance(remaining)
+  assert.equal(s.mill.output.length, 1)
+  assert.equal(s.mill.output[0].id, job.id)
+  assert.equal(s.made, 1)
+})
+
+test('a recovered miss still earns Vacation; one short at any score launches the siege with no fifth vote', () => {
+  for (const clear of [true, false]) {
+    const t = new Trial(),
+      { s } = t
+    const remaining: number[] = []
+    for (let day = 1; day <= 5; day++) {
+      assert.equal(s.day, day)
+      assert.equal(s.phase, 'working')
+      if (day === 5 && !clear) s.score = 5000
+      for (const o of s.orders.filter((o) => o.day === day)) {
+        const n = o.qty - Number(day === 1)
+        for (let i = 0; i < n; i++) deliver(t, o.kind)
+      }
+      if (day === 2) {
+        assert(starLit(s))
+        if (clear) deliver(t, 'car')
+      }
+      if (day === 5) assert.equal(starLit(s), clear)
+      assert.equal(s.phase, 'working')
+      s.made = day === 1 ? 2 : 4
+      t.bell()
+      remaining.push(5 - s.day)
+      assert.equal(s.tally?.award, Number(day === 1))
+      assert.equal(s.tally?.made, day === 1 ? 2 : 4)
+      assert.equal(s.enemies.length, 0)
+      t.reveal()
+      if (day < 5) {
+        assert.equal(s.phase, 'snowflake')
+        t.unanimous()
+      }
+    }
+    assert.deepEqual(remaining, [4, 3, 2, 1, 0])
+    assert.equal(s.phase, clear ? 'vacation' : 'siege')
+    assert.equal(s.score, clear ? 19 : 5004)
+    assert.equal(wispMissing(s), 0)
+    t.advance(2000)
+    assert.equal(s.score, clear ? 19 : 5004)
+    assert.equal(s.day, 5)
+  }
+})
+
+test('a fold finished while the owner lifts a friend waits for a free pair of hands', () => {
+  const t = new Trial(),
+    { s, a, b } = t
+  t.by('a', wrap)
+  t.by('b', a, 1.2, 0)
+  const tag = ++s.serial
+  a.hand = { kind: 'car', id: tag }
+  t.ok('a', 'e')
+  t.ok('a', 'lift', {}, Math.PI / 2)
+  assert.equal(b.on, a.id)
+  t.advance(tune.fold)
+  assert.equal(a.hand, null)
+  assert.deepEqual(s.fold?.toy, { kind: 'car', id: tag, wrap: 'basic' })
+  t.ok('a', 'lift')
+  t.ok('a', 'e', {}, 0)
+  assert.deepEqual(a.hand, { kind: 'car', id: tag, wrap: 'basic' })
+  assert.equal(s.fold, null)
+})
+
+test('night prices retain exact refunds, reuse free slots and always leave Axe at one point', () => {
+  const t = new Trial(),
+    { s } = t
+  t.bell()
+  t.reveal()
+  assert.equal(treeCost(), 355)
+  s.bank = treeCost()
+  const sequence: Design[] = [
+    'pickaxe',
+    'mechanical',
+    'electronic',
+    'ribbon',
+    'barricade',
+    'cane',
+    'shotgun',
+    'iron',
+    'scissors',
+    'bag',
+    'walk',
+  ]
+  for (const choice of sequence) {
+    assert.equal(price(s, choice), designs[choice].price)
+    t.ok('a', 'buy', { choice })
+  }
+  assert.equal(price(s, 'axe'), 1)
+  assert.equal(price(s, 'trap'), 10)
+  assert.match(t.send('b', 'buy', { choice: 'trap', price: 4 })!, /Price changed/)
+  assert.match(t.send('b', 'buy', { choice: 'trap', price: undefined })!, /Price changed/)
+  t.ok('b', 'buy', { choice: 'trap' })
+  const beforeUndo = s.bank
+  t.ok('b', 'undo', { choice: 'ribbon' })
+  assert.equal(s.bank, beforeUndo + 5)
+  assert.equal(price(s, 'trap'), 10)
+  assert.equal(price(s, 'fancy'), 4)
+  t.ok('a', 'buy', { choice: 'fancy' })
+  t.ok('a', 'undo', { choice: 'trap' })
+  assert.equal(s.bank, beforeUndo + 5 - 4 + 10)
+  assert.equal(price(s, 'ribbon'), 11)
+  t.ok('b', 'buy', { choice: 'axe' })
+  for (const choice of designIds) {
+    if (s.owned.includes(choice) || s.chosen[choice]) continue
+    const extra = s.designOrder.filter(Boolean).length < 17 ? 6 : 24
+    assert.equal(price(s, choice), designs[choice].price + extra)
+    t.ok('a', 'buy', { choice })
+  }
+  assert.equal(s.bank, 0)
+  assert.equal(s.score, 1)
+  t.unanimous()
+  assert.deepEqual(s.owned.slice().sort(), designIds.slice().sort())
+  assert.equal(s.designOrder.length, 23)
+  assert.equal(price(s, 'axe'), 1)
+  assert.equal(price(s, 'fancy'), 4)
+  assert.equal(price(s, 'ribbon'), 11)
+  assert.equal(price(s, 'shoes'), 37)
+})

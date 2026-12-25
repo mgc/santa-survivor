@@ -1,25 +1,120 @@
 import type { Vec } from './geometry.ts'
-import type { Ingredient, Toy } from './items.ts'
+import {
+  emptyStock,
+  type DefenseKind,
+  type Finish,
+  type Item,
+  type Product,
+  type Stock,
+  type Toy,
+} from './items.ts'
 import { newMachine, type Machine } from './machine.ts'
 import type { Elf } from './player.ts'
-import type { Station } from './yard.ts'
+import type { Design } from './designs.ts'
 
-export type Drop = Vec & { toy: Toy; at: number; from: Vec }
-export type Phase = 'waiting' | 'working' | 'won' | 'lost'
+export type Drop = Vec & { item: Item; at: number; from: Vec; height?: number }
+export type Phase =
+  'waiting' | 'working' | 'tally' | 'snowflake' | 'siege' | 'vacation' | 'freedom' | 'defeat'
+export type Weather = 'sun' | 'snow' | 'storm' | 'fog'
+export type Order = { day: number; kind: Product; qty: number; done: number }
+export type Delivery = Toy & { forDay: number } // 0 = extra
+export type Tally = {
+  day: number
+  made: number
+  today: number
+  target: number
+  makeup: number
+  extra: number
+  fancy: number
+  award: number
+  earned: number
+  missing: Order[]
+  score: number
+  bank: number
+}
+export type Fold = {
+  toy: Toy
+  wrap: Finish
+  owner: string
+  finish: number
+  duration: number
+  slot?: number
+  lastBoost?: number
+}
+export type Sled = Vec & {
+  id: number
+  cargo: Item[]
+  unloadedAt?: number
+  yaw: number
+  vx: number
+  vz: number
+  riders: string[]
+  pusher: string
+}
+export type EnemyKind = 'wolf' | 'bear' | 'minion' | 'santa'
+export type Enemy = Vec & {
+  id: number
+  kind: EnemyKind
+  hp: number
+  maxHp: number
+  yaw: number
+  hitAt: number
+  attackAt: number
+  readyAt: number
+  stunUntil: number
+  attackPos: Vec
+}
+export type Defense = Vec & {
+  id: number
+  kind: DefenseKind
+  yaw: number
+  hp: number
+  fireAt: number
+  hitAt: number
+}
+export type Barrel = Vec & { id: number; explosive: true }
+export type Flash = Vec & {
+  at: number
+  id: number
+  kind: 'blast' | 'bow' | 'shotgun' | 'turret' | 'hit' | 'revive' | 'wood' | 'ore'
+  from: Vec
+}
 
-// Plain snapshot data. Each room and replay gets its own mutable state.
+// The room sends current state only. The random seed, future orders and
+// player commands are not network state.
 export type World = {
   players: Record<string, Elf>
   round: number
   phase: Phase
   now: number
+  started: number
   deadline: number
-  ended: number
-  patches: Record<Ingredient, number[]>
-  machines: Record<Station, Machine>
-  total: number
-  parked: Toy[]
+  day: number
+  weather: Weather
+  dusk: boolean
+  serial: number
+  patches: Record<string, number>
+  stock: Stock
+  shelf: Item[]
+  mill: Machine
+  fold: Fold | null
+  orders: Order[]
+  made: number
+  parked: Delivery[]
   dropped: Drop[]
+  delivered: number
+  score: number
+  bank: number
+  tally: Tally | null
+  owned: Design[]
+  designOrder: (Design | null)[]
+  chosen: Partial<Record<Design, string>>
+  sleds: Sled[]
+  enemies: Enemy[]
+  defenses: Defense[]
+  barrels: Barrel[]
+  flashes: Flash[]
+  retreat: number
 }
 
 export function newWorld(round = 0): World {
@@ -28,12 +123,42 @@ export function newWorld(round = 0): World {
     players: {},
     phase: 'waiting',
     now: 0,
+    started: 0,
     deadline: 0,
-    ended: 0,
-    patches: { wood: [], berry: [] },
-    machines: { mill: newMachine() },
-    total: 0,
+    day: 1,
+    weather: 'sun',
+    dusk: false,
+    serial: 0,
+    patches: {},
+    stock: emptyStock(),
+    shelf: [],
+    mill: newMachine(),
+    fold: null,
+    orders: [],
+    made: 0,
     parked: [],
     dropped: [],
+    delivered: 0,
+    score: 0,
+    bank: 0,
+    tally: null,
+    owned: ['basic', 'wooden'],
+    designOrder: [],
+    chosen: {},
+    sleds: [],
+    enemies: [],
+    defenses: [],
+    barrels: [],
+    flashes: [],
+    retreat: 0,
   }
+}
+export function online(s: World) {
+  return Object.values(s.players).filter((p) => p.connected)
+}
+export function live(s: World) {
+  return s.phase === 'working' || s.phase === 'siege'
+}
+export function ended(s: World) {
+  return s.phase === 'vacation' || s.phase === 'freedom' || s.phase === 'defeat'
 }

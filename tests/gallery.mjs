@@ -1,0 +1,399 @@
+// A file:// viewer. The browser never needs a local server or the studies.
+import { readFile, writeFile } from 'node:fs/promises'
+import { existsSync } from 'node:fs'
+import { join } from 'node:path'
+import { products, papers, stockText } from '../src/game/items.ts'
+import { designs } from '../src/game/designs.ts'
+
+const subjects = [
+  [
+    'Christmas Eve',
+    [
+      [
+        'film',
+        'One log left',
+        'Four-player fixture',
+        'Play the last delivery from both sides of the same decision. These edits use normal-speed browser footage and each elf’s own game audio. The setup starts late on December 24.',
+      ],
+      [
+        'last-log',
+        'Robot or barricade',
+        'Four-player fixture',
+        'Blue fetches a wisp. Red spends the last log. Green helps the mill. Gold loses the wrapped console just before the bell.',
+      ],
+      [
+        'siege',
+        'Santa arrives',
+        'Combat fixtures',
+        'Look for the retreat marker, the wind-up ring and both sides of a rescue.',
+      ],
+      [
+        'crossfire',
+        'Four views of Santa',
+        'Production clock',
+        'The same instant in a siege after five full shifts. Compare Santa’s health, the retreat marker, the crew’s equipment and everyone’s line of fire.',
+      ],
+      [
+        'endings',
+        'Three endings',
+        'Design comparison',
+        'Watch the same four elves reach Vacation, Freedom and Defeat. Only a clean order book reaches the beach.',
+      ],
+      [
+        'curtain',
+        'The final score',
+        'Ending fixtures',
+        'The celebration, the retreat, the last light and the return to a shared vote.',
+      ],
+    ],
+  ],
+  [
+    'Full campaigns',
+    [
+      [
+        'campaign',
+        'Five shifts',
+        'Production clock',
+        'Two browser contexts share an invite and work through all five dates. The bell keeps running as they gather supplies, meet quotas and wait for dusk.',
+      ],
+      [
+        'recovery',
+        'One robot short',
+        'Production clock',
+        'An empty day one earns an axe. Three cars clear the old debt, but a robot left in the chest on December 24 brings Santa to the yard.',
+      ],
+      [
+        'catchup',
+        'A second chance',
+        'Production clock',
+        'Keep a wisp and one wrapped robot overnight. See which line takes the stored parcel and which delivery clears the debt.',
+      ],
+      [
+        'quartet',
+        'Hold the east gate',
+        'Production clock',
+        'Follow four independent browsers from the first car to a real debt, the last-log choice and the siege. They bring their own bows, shotgun and traps.',
+      ],
+      [
+        'holiday',
+        'Pay for the robot',
+        'Production clock',
+        'A fresh four-player room makes the same preparations and chooses the other use for the last log. Follow the debt from the mill to the fir.',
+      ],
+      [
+        'party',
+        'Six elves, one mill',
+        'Production clock',
+        'Everyone skips Axe the first night. Follow the pine birds, a paid sled and the cost of letting three defenses fight on their own.',
+      ],
+    ],
+  ],
+  [
+    'Around the yard',
+    [
+      [
+        'workshop',
+        'The detached workshop',
+        'Design comparison',
+        'Follow the lane from the sleeping cabin to the chest, the Workbench bay, the mill and the wrapping table. Watch the empty bay fill in after the first purchase.',
+      ],
+      [
+        'installation',
+        'A working deck',
+        'Four-player fixture',
+        'Red has a screwdriver, Blue brings sixteen logs, Green helps the mill and Gold carries a parcel. Follow the console through the next handoff.',
+      ],
+      [
+        'relay',
+        'Five elves, one gift',
+        'Production clock',
+        'Red tries to deliver a loose car. Two new elves join while it sits in the snow. Follow the same tag through wrapping, a slap, two drops at the roots and one delivery.',
+      ],
+      [
+        'handoff',
+        'A contested parcel',
+        'Production clock',
+        'Red and Blue see the same transfer. A slap sends the parcel into the snow. The recovered gift keeps its tag and wrapping.',
+      ],
+      [
+        'glass',
+        'Frost on Glass',
+        'Design comparison',
+        'The six branches show shared knowledge, equipment and prices. Anyone can buy or undo a design tonight. An edit clears everyone’s Ready mark.',
+      ],
+      [
+        'night',
+        'The nightly review',
+        'Campaign and fixtures',
+        'The tally keeps production and bonuses separate. Only the connected crew can commit the nightly purchases.',
+      ],
+      [
+        'light',
+        'From day to night',
+        'Design comparison',
+        'The raised camera, long morning shadows, the end of a shift and the siege.',
+      ],
+    ],
+  ],
+  [
+    'Across the valley',
+    [
+      [
+        'valley',
+        'Four trails',
+        'Design comparison',
+        'The spruce arch, the lift at the mine, the old stone crossing and the standing stones are waypoints on a continuous circuit.',
+      ],
+      [
+        'harvest',
+        'At arm’s length',
+        'Design comparison',
+        'Step off the marked paths for an up-close look at each region. The prompts are live, with a real harvest following each view.',
+      ],
+      [
+        'foraging',
+        'Gathering together',
+        'Three-player fixture',
+        'See the same moments from another player’s camera. The higher pinecones take two elves to reach.',
+      ],
+      [
+        'route',
+        'The return routes',
+        'Design comparison',
+        'The loop has two ways down to the fork behind the cabin. Follow the red cloth to get home.',
+      ],
+      [
+        'lift',
+        'Above the snow',
+        'Two to six elves',
+        'Reach over the path at Holly Hollow, then climb to the top of a six-elf stack. The highest pinecones at Timber Run hang more than ten metres above the snow.',
+      ],
+      [
+        'rescue',
+        'A wolf at the mill',
+        'Two-player fixture',
+        'Bring two wisps back from the Fen. Get a friend to their feet on the deck, fight off the wolf and deliver both consoles.',
+      ],
+      [
+        'descent',
+        'From spruce to chest',
+        'Two-player fixture',
+        'Watch an uninterrupted descent through Red’s eyes. Blue chops and loads four bundles. Red pushes, then climbs aboard. Blue steers the full sled home.',
+      ],
+      [
+        'runners',
+        'Loaded sled',
+        'Field fixture',
+        'Track a sixteen-log load down the hill with two riders, then check the same snow after dawn.',
+      ],
+    ],
+  ],
+  [
+    'Checks',
+    [
+      [
+        'crew',
+        'Invites and seats',
+        'Production clock',
+        'Start with four, add two, refuse a seventh. Recover an interrupted session and check an expired link.',
+      ],
+      [
+        'entrances',
+        'Six starting views',
+        'Production clock',
+        'Four elves start together. Violet and Teal enter the same shift through the original invite.',
+      ],
+      [
+        'hud',
+        'Controls and HUD',
+        'Interaction fixtures',
+        'The first cue, workbench and map, followed by dusk, voting, and the siege.',
+      ],
+      [
+        'sightlines',
+        'Chase camera',
+        'Live and fixture views',
+        'Turn under the eaves, back across the deck, walk under the fir and try a stack of six.',
+      ],
+      [
+        'aim',
+        'Watch your aim',
+        'Two-player fixture',
+        'The spread can catch a friend outside the crosshair. Check the amber names and the grenade circle before firing. Cover can bring the blast closer.',
+      ],
+      [
+        'placement',
+        'Placing equipment',
+        'Camera comparison',
+        'The camera rises over the hat when you carry a kit into the snow. Check the trap, the firing arc, the lane and the sled.',
+      ],
+      [
+        'corners',
+        'Walls and corners',
+        'Camera fixture',
+        'Check the narrow angles between buildings, by the mill and at the gate.',
+      ],
+      [
+        'outskirts',
+        'Beyond the paths',
+        'Camera fixture',
+        'Turn from the edge of the snow towards the mine, then see the view clear as the camera passes through the Timber Run arch.',
+      ],
+      [
+        'restore',
+        'Recovering the view',
+        'GPU interruption test',
+        'The earlier blank view exposed a failure. The new build stops movement. Force a GPU interruption and recover in place, then reload the same seat and pick up the dropped bundle.',
+      ],
+      [
+        'motion',
+        'Motion strips',
+        'Opening route',
+        'Short sequences from Red’s and Blue’s regular-speed game recordings. Each strip reads left to right.',
+      ],
+      [
+        'load',
+        'Warmed frame checks',
+        'Six players',
+        'Two rendered browsers and four moving SDK peers. Sample the yard and a busy siege at 1440 × 900. The final pair shows the optional single-player graphics check.',
+      ],
+      [
+        'regions',
+        'Trail performance',
+        'Two-player fixtures',
+        'Both players strafe through the same locations while the browser measures frame intervals.',
+      ],
+    ],
+  ],
+]
+const sources = {
+  'last-log': ['christmas/christmas'],
+  film: ['review/christmas-eve'],
+  descent: ['review/timber-run'],
+  crew: ['crew/crew', 'controls/controls', 'latency/latency', 'seats'],
+  entrances: ['crew/crew'],
+  placement: ['field/field'],
+  handoff: ['yard/full'],
+  relay: ['relay/relay'],
+  outskirts: ['edges/edges'],
+  restore: ['context/context', 'graphics/software'],
+  siege: ['skirmish/skirmish', 'field/field'],
+  crossfire: ['quartet/quartet'],
+  route: ['trails/trails', 'trails/advanced'],
+  valley: ['trails/trails'],
+  lift: ['field/field', 'landmarks/landmarks'],
+  runners: ['field/field'],
+  harvest: ['landmarks/landmarks'],
+  foraging: ['landmarks/landmarks'],
+  load: ['performance/perf', 'performance/siege', 'performance/panel'],
+  regions: ['performance/regions'],
+  motion: ['review/motion'],
+  workshop: ['yard/full', 'scenes/scenes'],
+  light: ['yard/full', 'crew/crew', 'campaign/campaign', 'skirmish/skirmish'],
+  sightlines: ['yard/full', 'field/field'],
+  installation: ['scenes/scenes'],
+  endings: ['scenes/scenes'],
+  curtain: ['scenes/scenes'],
+  glass: ['hud/hud'],
+  night: ['campaign/campaign', 'recovery/recovery'],
+}
+const strips = {
+  boots: 'First footsteps',
+  shoulder: 'Turning at the chute',
+  car: 'Picking up a car',
+  'slap-red': 'Red loses the parcel',
+  'slap-blue': 'Blue strikes',
+  tree: 'Circling the fir',
+  lift: 'Lifting a friend',
+  landing: 'Climbing down',
+}
+
+// Keep a compact copy of each production ledger with the images so a
+// reviewer can switch days without a local server or cross-file fetches.
+function ledger(run) {
+  if (run.clock !== 'live' || run.days?.length !== 5 || !run.result) return
+  const orders = (lines) =>
+    lines
+      .filter((q) => q.done < q.qty)
+      .map((q) => products[q.kind].order + ' × ' + (q.qty - q.done))
+      .join(' · ')
+  return {
+    crew: run.network.length,
+    outcome: run.result.phase,
+    delivered: run.result.delivered,
+    score: run.result.score,
+    days: run.days.map(
+      ({ day, weather, openStock, opening, parcels, purchases = [], tally: t }) => ({
+        day,
+        weather,
+        stock: stockText(openStock) || 'Empty',
+        today: t.today,
+        target: t.target,
+        makeup: t.makeup,
+        extra: t.extra,
+        made: t.made,
+        earned: t.earned,
+        fancy: t.fancy,
+        bank: t.bank - purchases.reduce((n, q) => n + q.price, 0),
+        order: orders(opening.filter((q) => q.day === day)),
+        overdue: orders(opening.filter((q) => q.day < day)),
+        unpaid: orders(t.missing),
+        purchases: purchases.map(
+          (q) => q.by + ' · ' + designs[q.design].name + ' (−' + q.price + ')',
+        ),
+        parcels: parcels
+          .toSorted((a, b) => a.seconds - b.seconds)
+          .map((q) => ({
+            id: q.id,
+            name: products[q.kind].name,
+            paper: papers[q.wrap],
+            seconds: q.seconds,
+            forDay: q.forDay,
+          })),
+      }),
+    ),
+  }
+}
+
+export async function gallery(output, pages) {
+  const have = (path) => existsSync(join(output, path))
+  const groups = []
+  for (const [title, list] of subjects) {
+    const items = []
+    for (const [id, name, kind, note] of list) {
+      const sheet = pages.find((page) => page.name === id)
+      const files = []
+      if (sheet) {
+        files.push([id + '.webp', 'Contact sheet'])
+        for (const f of sheet.frames)
+          if (!f.ref) files.push(['../' + f.file + '.png', f.title.replace(/^Game\s*·\s*/, '')])
+      }
+      if (id === 'film' && have('christmas-eve.mp4'))
+        files.push(['christmas-eve.mp4', 'Christmas Eve'])
+      if (id === 'descent' && have('timber-run.mp4')) files.push(['timber-run.mp4', 'Timber Run'])
+      if (id === 'motion')
+        for (const [key, label] of Object.entries(strips)) {
+          const file = 'motion-' + key + '.webp'
+          if (have(file)) files.push([file, label])
+        }
+      if (!files.length) continue
+      const reports = (sources[id] ?? [id + '/' + id]).filter((file) =>
+        have('../' + file + '.json'),
+      )
+      const item = { id, name, kind, note, files, reports }
+      if (title === 'Full campaigns' && reports.length) {
+        const raw = await readFile(join(output, '..', reports[0] + '.json'), 'utf8')
+        item.log = ledger(JSON.parse(raw))
+      }
+      items.push(item)
+    }
+    if (items.length) groups.push({ title, items })
+  }
+  if (!groups.length) return
+  const template = await readFile(new URL('./gallery.html', import.meta.url), 'utf8')
+  const data = JSON.stringify(groups).replaceAll('<', '\\u003c')
+  await writeFile(
+    join(output, 'index.html'),
+    template.replace('/*GALLERY*/ []', () => data),
+  )
+}

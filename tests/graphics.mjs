@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict'
 import { chromium } from 'playwright'
 import { url } from '../src/endpoint.ts'
+import { mkdir, writeFile } from 'node:fs/promises'
+
+const folder = process.env.EVIDENCE_DIR || 'evidence/full/graphics'
+await mkdir(folder, { recursive: true })
 
 const browser = await chromium.launch({
   args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
@@ -37,7 +41,7 @@ try {
     return gl.getParameter(gl.getExtension('WEBGL_debug_renderer_info').UNMASKED_RENDERER_WEBGL)
   })
   assert.match(renderer, /SwiftShader/i)
-  await page.screenshot({ path: (process.env.EVIDENCE_DIR || 'evidence') + '/graphics.png' })
+  await page.screenshot({ path: folder + '/graphics.png' })
   await warning.getByTitle('Copy settings address').click()
   await warning.getByText('Copied').waitFor()
   assert.equal(
@@ -52,6 +56,22 @@ try {
   )
   assert.equal(await page.evaluate(() => navigator.clipboard.readText()), page.url())
   assert.deepEqual(errors, [])
+  await writeFile(
+    folder + '/software.json',
+    JSON.stringify(
+      {
+        renderer,
+        errors,
+        unavailable: true,
+        recovered: true,
+        warning: true,
+        dismissed: true,
+        invite: true,
+      },
+      null,
+      2,
+    ) + '\n',
+  )
   console.log('WebGL recovery, CPU warning, settings copy, dismissal and invite passed', renderer)
 } finally {
   await browser.close()

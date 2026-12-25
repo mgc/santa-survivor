@@ -1,0 +1,316 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import * as T from 'three'
+import { Follow } from '../src/camera.ts'
+import { newElf } from '../src/game/player.ts'
+import { newWorld } from '../src/game/world.ts'
+import type { Bundle, DefenseKind, GearItem } from '../src/game/items.ts'
+import { elevation } from '../src/game/terrain.ts'
+import { tree } from '../src/game/yard.ts'
+
+// Camera framing is checked in projection, including both ends of the orbit.
+test('All six hats and the base elf fit when the carrier tilts the view up', () => {
+  const players = Array.from({ length: 6 }, (_, i) => newElf(i))
+  const root = players[0]
+  root.x = 2.62
+  root.z = 10.04
+  root.yaw = 0
+  for (let i = 1; i < 6; i++) players[i].on = players[i - 1].id
+  for (const [w, h] of [
+    [1280, 720],
+    [1440, 900],
+  ]) {
+    const rig = new Follow()
+    rig.reset(root)
+    rig.resize(w, h)
+    for (const pitch of [-0.18, 0.166, 0.66]) {
+      rig.pitch = pitch
+      for (let i = 0; i < 120; i++) rig.update(root, 1 / 60, players)
+      for (const y of [0, 5 * 1.76 + 2]) {
+        const q = new T.Vector3(root.x, elevation(root.x, root.z) + y, root.z).project(rig.camera)
+        assert(q.y < 0.97 && q.y > -0.97, 'outside frame at ' + [w, h, y, pitch, q.y])
+      }
+    }
+  }
+})
+
+async function loadModels() {
+  // The only DOM access during this test is for the shared radial shadow texture.
+  const canvas = {
+    getContext: () => ({ createRadialGradient: () => ({ addColorStop() {} }), fillRect() {} }),
+  }
+  Reflect.set(globalThis, 'document', { createElement: () => canvas })
+  try {
+    const { Models } = await import('../src/models.ts')
+    return new Models()
+  } finally {
+    Reflect.deleteProperty(globalThis, 'document')
+  }
+}
+
+test('A miniature in hand deploys at full scale, cargo leaves the stack intact', async () => {
+  const models = await loadModels()
+  const { goods } = await import('../src/goods.ts')
+  for (const name of ['Runner', 'Cinches', 'Log', 'Spring', 'Palisade', 'TurretGun', 'TurretBase'])
+    models.meshes.set(name, new T.BoxGeometry())
+  const scene = new T.Scene(),
+    hand = new T.Group(),
+    view = goods(scene, models)
+  scene.add(hand)
+  const me = newElf(0)
+  const s = newWorld()
+  s.players[me.id] = me
+  s.phase = 'working'
+  const refresh = () => {
+    view.begin()
+    if (me.hand) view.inHand(me.hand, hand)
+    view.update(s, me, 3000, 1 / 60, () => {})
+    view.finish()
+  }
+  for (const kind of ['trap', 'turret', 'barricade', 'sled'] as (DefenseKind | 'sled')[]) {
+    const item: GearItem = { id: ++s.serial, kind }
+    me.hand = item
+    refresh()
+    const small = hand.children[0]
+    assert(small.scale.x < 0.6)
+    me.hand = null
+    const place = { id: item.id, x: 4, z: 1, yaw: 0.2 }
+    if (kind === 'sled') s.sleds.push({ ...place, vx: 0, vz: 0, riders: [], pusher: '', cargo: [] })
+    else s.defenses.push({ ...place, kind, fireAt: 0, hitAt: 0, hp: 40 })
+    refresh()
+    assert(small.parent === scene)
+    assert.deepEqual(small.scale.toArray(), [1, 1, 1])
+    assert(Math.abs(small.rotation.y + 0.2) < 0.0001)
+  }
+  const bundle: Bundle = { id: ++s.serial, kind: 'bundle', items: ['wood', 'wood', 'wood', 'wood'] }
+  me.hand = bundle
+  refresh()
+  const pose = () =>
+    hand.children[0].children.map((o) => [...o.position.toArray(), ...o.scale.toArray()])
+  const inHand = pose()
+  me.hand = null
+  s.sleds[0].cargo = [bundle]
+  refresh()
+  assert(!hand.children.length)
+  const stack = scene.getObjectByName('Log')!.parent!
+  assert.equal(stack.parent!.name, 'runner')
+  assert.equal(stack.children.length, 4)
+  me.hand = bundle
+  s.sleds[0].cargo = []
+  refresh()
+  assert.deepEqual(pose(), inHand)
+})
+
+test('Thirty-six simultaneous turrets and an oversized burst fit the bounded tracer buffer', async () => {
+  const models = await loadModels()
+  const { visitor } = await import('../src/visitor.ts')
+  const { spawnEnemy } = await import('../src/game/combat.ts')
+  const { place } = await import('../src/game/inventory.ts')
+  const { bearing, forward } = await import('../src/game/geometry.ts')
+  const { tune } = await import('../src/game/rules.ts')
+  const { Trial } = await import('./simulation.ts')
+  const t = new Trial()
+  const { a, s } = t
+  const boss = spawnEnemy(s, 'santa', { x: 0, z: -0.5 })
+  for (let i = 0; i < 36; i++) {
+    const pos = { x: ((i % 6) - 2.5) * 1.7, z: 2 + 1.75 * Math.floor(i / 6) }
+    const yaw = bearing(pos, boss),
+      dir = forward(yaw)
+    Object.assign(a, { x: pos.x - 2.28 * dir.x, z: pos.z - 2.28 * dir.z, yaw })
+    a.hand = { kind: 'turret', id: ++s.serial }
+    assert.equal(place(s, a), undefined)
+  }
+  t.step()
+  assert.equal(s.flashes.filter((f) => f.kind === 'turret').length, 36)
+  assert(s.flashes.length <= tune.maxFlashes)
+  const scene = new T.Scene(),
+    render = visitor(scene, models)
+  s.enemies = [] // test just the effects buffer in isolation
+  render(s, s.now, 1 / 60, a)
+  const lines = scene.children.find((o) => o instanceof T.LineSegments) as T.LineSegments
+  assert.equal(lines.geometry.drawRange.count, 72)
+  s.flashes = Array(tune.maxFlashes + 16).fill(s.flashes.find((f) => f.kind === 'turret'))
+  render(s, s.now, 1 / 60, a)
+  assert.equal(lines.geometry.drawRange.count, 2 * tune.maxFlashes)
+  t.step()
+  assert(s.flashes.length <= tune.maxFlashes)
+  render(s, s.now + 260, 1 / 60, a)
+  assert(!lines.visible)
+})
+
+test('At a walk, a run and with upgraded boots, the planted foot holds its contact point', async () => {
+  const { bootPose, stepLength } = await import('../src/stride.ts')
+  for (const speed of [2.1, 3.6, 5.15, 6.95]) {
+    const length = stepLength(speed),
+      run = Math.min(1, speed / 5.15)
+    const advance = (speed * Math.PI) / length / 60
+    let contacts = 0
+    for (const side of [0, 1]) {
+      let planted: number | undefined
+      for (let i = 1; i <= 360; i++) {
+        const stride = i * advance + side * Math.PI
+        const { landed, air, z } = bootPose(stride, advance, length, run)
+        if (landed) {
+          contacts++
+          planted = undefined
+        }
+        if (air > 1e-6) {
+          planted = undefined
+          continue
+        }
+        const soil = z - (i * speed) / 60
+        if (planted !== undefined) assert(Math.abs(planted - soil) < 1e-6, 'heel slid at ' + speed)
+        planted = soil
+      }
+    }
+    assert.equal(contacts, Math.floor((6 * speed) / length))
+  }
+})
+
+test('A slide into a wall keeps head and boots in the playable view in either direction', () => {
+  const a = newElf(0),
+    rig = new Follow()
+  rig.resize(1280, 720)
+  for (const [x, z, yaw] of [
+    [-4.02, -8.92, -1.69],
+    [-8.98, -8.66, 1.39],
+    [-2.36, -9.65, 1.62],
+    [-8.98, -3.73, 2.39],
+    [-15.37, -3.63, 3.08],
+    [-1.68, -10.2, Math.PI],
+    [-1.1, -12.15, 0],
+    [7.28, -5.38, Math.PI],
+    [4.92, -8.63, -1.59],
+    [-1.72, -5, Math.PI],
+    [14.95, -6.8, 1.56],
+  ]) {
+    Object.assign(a, { x, z, yaw })
+    for (const pitch of [-0.18, 0.166, 0.94]) {
+      rig.reset(a)
+      rig.pitch = pitch
+      for (let i = 0; i < 46; i++) rig.update(a, 1 / 60, [a], { x: -6.5, z: -9.2 })
+      for (const y of [0, 1.84]) {
+        const q = new T.Vector3(x, elevation(x, z) + y, z).project(rig.camera)
+        assert(
+          Math.abs(q.x) < 1 && Math.abs(q.y) < 1 && Math.abs(q.z) <= 1,
+          JSON.stringify({ x, z, yaw, pitch, y, q }),
+        )
+      }
+    }
+  }
+})
+
+test('A stopped head-on handoff clears both hats without steering the player', () => {
+  for (const offset of [-0.23, 0, 0.23]) {
+    const [red, blue] = [newElf(0), newElf(1)]
+    Object.assign(blue, { x: 1.1, z: 6, yaw: 0 })
+    Object.assign(red, {
+      x: blue.x + 1.51 * Math.sin(offset),
+      z: blue.z - 1.51 * Math.cos(offset),
+      hand: { id: 7, kind: 'car', wrap: 'basic' },
+    })
+    const follow = new Follow()
+    follow.resize(1280, 720)
+    const centre = (p: typeof red) =>
+      new T.Vector3(p.x, elevation(p.x, p.z) + 1.2, p.z).project(follow.camera).x * 640
+    const settle = (boss?: typeof red) => {
+      for (let f = 0; f < 64; f++) follow.update(blue, 1 / 60, [blue, red], boss)
+      assert.equal(follow.yaw, 0)
+      return Math.abs(centre(red) - centre(blue))
+    }
+    follow.reset(blue)
+    assert(settle() > 74, 'carrier hidden by hat')
+    const side = Math.sign(centre(blue))
+    if (!offset) {
+      red.x += 0.13 * side
+      settle()
+      assert.equal(Math.sign(centre(blue)), side, 'small turn should not swap shoulders')
+      red.x = blue.x
+    }
+    blue.vx = 4
+    settle()
+    assert(Math.abs(centre(blue)) < 1, 'still offset when walking')
+    blue.vx = 0
+    follow.reset(blue)
+    settle(red)
+    assert(Math.abs(centre(blue)) < 1, 'still offset during siege')
+    blue.hand = { kind: 'bow', id: 18 }
+    settle()
+    assert(Math.abs(centre(blue)) < 1, 'still offset when aiming')
+  }
+})
+
+test('opening sightlines leave the fir clear of the clock for all six seats', () => {
+  for (const [w, h] of [
+    [1280, 720],
+    [1440, 900],
+  ]) {
+    for (let i = 0; i < 6; i++) {
+      const p = newElf(i)
+      const rig = new Follow()
+      rig.resize(w, h)
+      rig.reset(p)
+      rig.update(p, 1 / 60)
+      const point = (x: number, y: number, z: number) => {
+        const q = new T.Vector3(x, y, z).project(rig.camera)
+        return { x: ((q.x + 1) * w) / 2, y: ((1 - q.y) * h) / 2 }
+      }
+      const ground = elevation(p.x, p.z)
+      const feet = point(p.x, ground, p.z)
+      const hat = point(p.x, ground + 1.81, p.z)
+      const body = (feet.y - hat.y) / h
+      assert(Math.abs(feet.x - w / 2) < 1)
+      assert(feet.y / h > 0.77 && feet.y / h < 0.82)
+      assert(body > 0.21 && body < 0.27)
+      // Highest tip, center and outer points of the star at its unlit scale.
+      const star = point(tree.x, 8.84 * 0.865, tree.z)
+      const tip = point(tree.x, (8.84 + 0.855) * 0.865, tree.z)
+      const edge = point(tree.x + 0.855 * 0.865, 8.84 * 0.865, tree.z)
+      assert(tip.y > 0 && edge.x < w)
+      assert(edge.x < w - 140 || tip.y > 0.115 * h, 'star touches clock for ' + p.name)
+      assert(star.x > w * 0.75)
+      assert(point(-13.4, 2, -3.8).x > 0)
+    }
+  }
+})
+
+test('the near edge of a placement preview clears the hat without changing yaw', () => {
+  const p = newElf(0)
+  Object.assign(p, { x: 2.32, z: 6.11, yaw: 0 })
+  const rig = new Follow()
+  rig.resize(1280, 720)
+  p.z = -4
+  p.hand = { id: 1, kind: 'barricade' }
+  rig.reset(p)
+  rig.update(p, 1 / 60)
+  const deck = rig.camera.position.clone()
+  for (let n = 0; n < 50; n++) rig.update(p, 1 / 60)
+  assert(deck.distanceTo(rig.camera.position) < 0.01, 'camera rose through the eaves')
+  p.z = 6.11
+  p.hand = null
+  for (const kind of ['trap', 'turret', 'barricade', 'sled'] as const) {
+    for (const pitch of [-0.18, 0.166, 0.94]) {
+      rig.reset(p)
+      rig.pitch = pitch
+      rig.update(p, 1 / 60)
+      const original = rig.camera.position.clone()
+      const project = (h: number, forward: number) => {
+        const q = new T.Vector3(p.x, elevation(p.x, p.z - forward) + h, p.z - forward).project(
+          rig.camera,
+        )
+        assert(Math.abs(q.x) < 0.01 && Math.abs(q.y) < 1 && Math.abs(q.z) < 1)
+        return (1 - q.y) * 360
+      }
+      p.hand = { id: 1, kind }
+      for (let n = 0; n < 50; n++) rig.update(p, 1 / 60)
+      const gap = () => project(1.86, 0) - project(0, 2.28 - 0.48)
+      assert(gap() > 25, kind + ' blocked by hat · ' + gap())
+      assert.equal(rig.pitch, pitch)
+      p.hand = null
+      for (let n = 0; n < 17; n++) rig.update(p, 1 / 60)
+      assert(gap() > 25)
+      for (let n = 0; n < 112; n++) rig.update(p, 1 / 60)
+      assert(original.distanceTo(rig.camera.position) < 0.01)
+    }
+  }
+})

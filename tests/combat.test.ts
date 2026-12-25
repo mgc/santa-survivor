@@ -1,0 +1,511 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { exposed } from '../src/client/aim.ts'
+import { Trial } from './simulation.ts'
+import { fight } from './scripted-fight.ts'
+import { spawnEnemy } from '../src/game/combat.ts'
+import { weaponStats, bodyRadius, clearShot } from '../src/game/damage.ts'
+import { bearing, dist } from '../src/game/geometry.ts'
+import { clear } from '../src/game/movement.ts'
+import { target, placement } from '../src/game/interaction.ts'
+import { hasBench } from '../src/game/designs.ts'
+import { tune } from '../src/game/rules.ts'
+import { bench, bridge, mill, tree } from '../src/game/yard.ts'
+import { weapons } from '../src/game/items.ts'
+import type { Phase } from '../src/game/world.ts'
+
+test('all weapons have cooldown, reach, friendly-fire and damage; a grenade is single-use', () => {
+  for (const k of weapons) {
+    const t = new Trial(),
+      { s, a, b } = t
+    const cfg = weaponStats[k]
+    t.by('a', { x: 0, z: 7 }, 0, 0)
+    t.by('b', a, 0, -(k === 'grenade' ? 8 : 1.35))
+    a.hand = { kind: k, id: ++s.serial }
+    a.yaw = 0
+    const before = structuredClone(s)
+    assert.deepEqual([...exposed(s, a, k)], [b.id])
+    assert.deepEqual(s, before)
+    t.ok('a', 'click', {}, 0)
+    assert(b.hp < 100, k + ' friendly fire')
+    assert.equal(a.hand === null, k === 'grenade')
+    const hp = b.hp
+    t.ok('a', 'click', {}, 0, cfg.cooldown - 1)
+    assert.equal(b.hp, hp, k + ' cooldown')
+    if (k === 'grenade') continue
+    t.by('b', tree)
+    const e = spawnEnemy(s, 'bear', { x: a.x, z: a.z - 1.5 })
+    t.ok('a', 'click', {}, 0, cfg.cooldown)
+    assert.equal(e.hp, e.maxHp - cfg.damage)
+    if (k === 'cane') assert(dist(e, a) > 2.3)
+  }
+})
+
+test('a barrel is dangerous to friends, detonates once and drops the visible load on a down', () => {
+  const t = new Trial(),
+    { s, b } = t
+  const barrel = s.barrels[0]
+  t.by('a', barrel)
+  t.by('b', barrel, 1.2, 0)
+  b.hand = { kind: 'scissors', id: 52 }
+  b.hp = 30
+  t.ok('a', 'f')
+  t.advance(tune.windup)
+  assert(!s.barrels.includes(barrel))
+  assert.equal(s.flashes.filter((f) => f.kind === 'blast').length, 1)
+  assert.equal(b.hp, 0)
+  assert.equal(b.hand, null)
+  assert.equal(s.dropped[0].item.kind, 'scissors')
+  assert(t.a.hp < 100 && t.a.hp > 0)
+})
+
+test('a full defense or sled footprint must clear the deck before placement can consume a kit', () => {
+  for (const kind of ['barricade', 'trap', 'turret', 'sled'] as const) {
+    const t = new Trial(),
+      { a, s } = t
+    t.by('a', { x: 2, z: -0.74 }, 0, 0)
+    const kit = { kind, id: ++s.serial }
+    a.hand = kit
+    assert.match(placement(a, s)?.blocked ?? '', /workshop/)
+    assert.match(t.send('a', 'e', {}, 0)!, /workshop/)
+    assert.equal(a.hand, kit)
+    assert.equal(s.defenses.length + s.sleds.length, 0)
+    t.by('a', { x: 2, z: 1 }, 0, 0)
+    assert.equal(placement(a, s)?.blocked, undefined)
+    t.ok('a', 'e', {}, 0)
+    assert.equal(a.hand, null)
+    assert.equal((s.defenses[0] ?? s.sleds[0]).id, kit.id)
+  }
+})
+
+test('a bridge crest occludes a bow and turret until the shooter gains elevation', () => {
+  const t = new Trial(),
+    { a, s } = t
+  t.by('a', bridge, 5.6, 0)
+  const wolf = spawnEnemy(s, 'wolf', { x: bridge.x - 5.6, z: bridge.z }, 10_000)
+  const yaw = bearing(a, wolf)
+  a.hand = { kind: 'bow', id: ++s.serial }
+  s.defenses.push({
+    x: a.x,
+    z: a.z,
+    yaw,
+    kind: 'turret',
+    id: ++s.serial,
+    hp: 85,
+    hitAt: 0,
+    fireAt: 0,
+  })
+  assert(clear(a, wolf, undefined, s))
+  assert(!clearShot(a, wolf, s))
+  t.ok('a', 'click', {}, yaw)
+  t.step()
+  assert.equal(wolf.hp, wolf.maxHp)
+  assert.equal(s.defenses[0].fireAt, 0)
+  t.by('a', bridge, 0, 0)
+  s.defenses[0].x = a.x
+  assert(clearShot(a, wolf, s))
+  t.ok('a', 'click', {}, yaw, weaponStats.bow.cooldown)
+  t.step()
+  assert.equal(wolf.hp, wolf.maxHp - weaponStats.bow.damage - 12)
+})
+
+test('a crawling elf stays where they fell, can move, and a revive overrides a ready toy', () => {
+  const t = new Trial(),
+    { s, a, b } = t
+  t.by('a', mill)
+  t.by('b', mill, 0.83)
+  b.hp = 0
+  s.mill.output.push({ id: 62, kind: 'car' })
+  const x = b.x
+  t.game.input('b', { round: s.round, seq: ++t.sequence, yaw: 0, x: 1, z: 0 }, s.now)
+  t.step(10)
+  assert(b.x > x && b.x < x + 0.5)
+  t.ok('b', 'e')
+  assert.equal(b.hand, null)
+  a.yaw = -Math.PI / 2
+  assert.equal(target(a, s)?.kind, 'revive')
+  const here = { x: b.x, z: b.z }
+  t.ok('a', 'e')
+  assert.equal(b.hp, 50)
+  assert.deepEqual({ x: b.x, z: b.z }, here)
+  assert.equal(s.mill.output.length, 1)
+  assert.equal(a.hand, null)
+  t.ok('a', 'e', {}, 0)
+  assert.equal(t.a.hand?.kind, 'car')
+})
+
+test('one Workbench installs with the first defense, paid twice for two kits, X leaves loose gear inert, valid placement survives dawn', () => {
+  const t = new Trial(),
+    { s, a } = t
+  s.made = 4
+  t.next('trap', 'barricade')
+  assert(hasBench(s))
+  s.stock.stick = 4
+  s.stock.stone = 2
+  t.by('a', bench)
+  t.ok('a', 'craft', { choice: 'trap', qty: 2 })
+  assert.equal(s.stock.stick + s.stock.stone, 0)
+  assert.equal(s.shelf.length, 1)
+  assert.equal(s.shelf[0].kind, 'trap')
+  assert.equal(a.hand?.kind, 'trap')
+  assert.equal(s.made, 0)
+  assert.equal(s.defenses.length, 0)
+  t.by('a', { x: 0, z: 8 }, 0, 0)
+  assert(!placement(a, s)?.blocked)
+  t.ok('a', 'x')
+  assert.equal(s.defenses.length, 0)
+  assert.equal(s.dropped[0].item.kind, 'trap')
+  t.advance(tune.flight)
+  t.ok('a', 'e')
+  t.by('b', a, 1, 0)
+  t.ok('b', 'f', {}, -Math.PI / 2)
+  t.advance(tune.windup)
+  assert.equal(a.hand, null)
+  t.advance(tune.flight)
+  t.ok('a', 'e', {}, bearing(a, s.dropped[0]))
+  const trap = t.a.hand!
+  t.by('a', tree, 0, 2.4)
+  assert(placement(a, s)?.blocked)
+  assert.match(t.send('a', 'e', {}, 0, 150)!, /Blocked|clear/)
+  assert.equal(s.defenses.length, 0)
+  assert.equal(t.a.hand, trap)
+  t.by('a', { x: 0, z: 10 }, 0, 0)
+  t.ok('a', 'e', {}, 0)
+  assert.equal(s.defenses[0].id, trap.id)
+  t.next()
+  assert.equal(s.day, 3)
+  assert.equal(s.defenses[0].id, trap.id)
+})
+
+test('a barricade blocks attacks and buys enough time to revive before it breaks', () => {
+  const t = new Trial(),
+    { a, b, s } = t
+  t.by('a', { x: 0, z: 7 }, 0, 0)
+  a.hand = { kind: 'barricade', id: ++s.serial }
+  t.ok('a', 'e', {}, 0)
+  const wall = s.defenses[0]
+  assert(wall)
+  t.by('b', a, 0.65, 0)
+  b.hp = 0
+  const wolf = spawnEnemy(s, 'wolf', { x: 0, z: wall.z - 1.25 }, 0)
+  assert(!clear(wolf, a, undefined, s))
+  t.step()
+  assert(wolf.attackAt > s.now)
+  t.ok('a', 'e')
+  assert.equal(b.hp, 50)
+  t.step(35)
+  assert(wall.hp < 180 && wall.hp > 0)
+  assert.equal(a.hp, 100)
+  assert.equal(b.hp, 50)
+  assert(wolf.z < wall.z)
+})
+
+test('unplaced defenses stay inert; a trap stuns and a turret fires only in its visible field', () => {
+  const t = new Trial(),
+    { s, a } = t
+  t.by('a', { x: 0, z: 7 }, 0, 0)
+  a.hand = { kind: 'turret', id: ++s.serial }
+  const forward = spawnEnemy(s, 'bear', { x: 0, z: -3 }, 10_000)
+  const back = spawnEnemy(s, 'bear', { x: 0, z: 10 }, 10_000)
+  t.step(5)
+  assert.equal(forward.hp, forward.maxHp)
+  t.ok('a', 'e', {}, 0)
+  t.step()
+  assert.equal(s.defenses[0].yaw, 0)
+  assert.equal(forward.hp, forward.maxHp - 12)
+  assert.equal(back.hp, back.maxHp)
+  t.by('a', { x: 10, z: 6 }, 0, 0)
+  a.hand = { kind: 'trap', id: ++s.serial }
+  t.ok('a', 'e', {}, 0)
+  const trap = s.defenses[1]
+  const bear = spawnEnemy(s, 'bear', trap, 0)
+  t.step()
+  assert(bear.stunUntil > s.now)
+  const hp = bear.hp
+  t.step(10)
+  assert.equal(bear.hp, hp)
+  t.advance(12_000)
+  t.step()
+  assert.equal(bear.hp, hp - 40)
+})
+
+test('a telegraphed wolf strike can be evaded, and a group can repel it with slaps', () => {
+  const t = new Trial(),
+    { s, a } = t
+  t.by('a', { x: 0, z: 7 }, 0, 0)
+  const wolf = spawnEnemy(s, 'wolf', { x: 0, z: 5.58 }, 0)
+  t.step()
+  assert(wolf.attackAt > s.now)
+  t.game.input('a', { round: s.round, seq: ++t.sequence, x: 0, z: 1, yaw: 0 }, s.now)
+  t.step(26)
+  assert.equal(a.hp, 100)
+  for (const id of ['a', 'b', 'a']) {
+    t.by(id, wolf, 0, 1.26)
+    t.ok(id, 'f', {}, 0, 1500)
+    t.advance(tune.windup)
+  }
+  assert.equal(wolf.hp, 0)
+  t.step()
+  assert(!s.enemies.includes(wolf))
+})
+
+test('a non-final wipe closes the shift early, retains work and pays once; a final wipe evaluates the ledger first', () => {
+  const t = new Trial(),
+    { s } = t
+  s.made = 1
+  for (const p of [t.a, t.b]) p.hp = 0
+  t.step()
+  assert.equal(s.phase, 'tally')
+  assert.equal(s.tally?.earned, 2)
+  t.reveal()
+  t.unanimous()
+  assert.equal(t.a.hp, 100)
+  assert.equal(t.b.hp, 100)
+  assert.equal(s.score, 2)
+  for (const complete of [false, true]) {
+    const q = new Trial()
+    q.s.day = 5
+    if (complete) for (const o of q.s.orders) o.done = o.qty
+    q.a.hp = q.b.hp = 0
+    q.s.made = 3
+    q.step()
+    assert.equal(q.s.tally?.earned, 3)
+    q.reveal()
+    assert.equal(q.s.phase, complete ? 'vacation' : 'siege')
+    if (!complete) {
+      assert.equal(q.a.hp, 100)
+      assert.equal(q.b.hp, 100)
+      assert(q.s.enemies.some((e) => e.kind === 'santa'))
+    }
+  }
+})
+
+test('survival grants no passive win; Santa remains alive at retreat even when finished by the last hit', () => {
+  const t = new Trial()
+  t.siege()
+  const santa = t.s.enemies.find((e) => e.kind === 'santa')!
+  t.advance(12 * 60_000)
+  assert.equal(t.s.phase, 'siege')
+  assert.equal(santa.hp, santa.maxHp)
+  t.by('a', santa, 0, bodyRadius('santa') + 1)
+  t.a.hand = { kind: 'shotgun', id: 82 }
+  santa.hp = t.s.retreat + 2
+  t.ok('a', 'click', {}, 0)
+  assert.equal(t.s.phase, 'freedom')
+  assert.equal(santa.hp, t.s.retreat)
+  assert(santa.hp > 0)
+})
+
+test('the unprepared two-elf party can drive off Santa manually with movement and timed slaps', () => {
+  const t = new Trial()
+  t.siege()
+  assert.deepEqual(t.s.owned, ['basic', 'wooden'])
+  const sample = fight(t)
+  assert.equal(sample.outcome, 'freedom')
+  assert(sample.seconds > 330 && sample.seconds < 530)
+  assert(sample.remaining > 0 && sample.remaining === sample.retreat)
+  assert(sample.presses > 400)
+})
+
+test('even repeated automatic hits leave the last point over retreat for an elf to contest', () => {
+  const t = new Trial()
+  t.siege()
+  const { s } = t
+  const boss = s.enemies.find((e) => e.kind === 'santa')!
+  boss.hp = s.retreat + 8
+  s.defenses.push({
+    x: boss.x,
+    z: boss.z + 3,
+    yaw: 0,
+    kind: 'turret',
+    id: ++s.serial,
+    hitAt: 0,
+    fireAt: 0,
+    hp: 85,
+  })
+  t.step()
+  assert.equal(boss.hp, s.retreat + 1)
+  const first = s.defenses[0].fireAt
+  t.step(40)
+  assert(s.defenses[0].fireAt > first)
+  assert.equal(s.phase, 'siege')
+  assert.equal(boss.hp, s.retreat + 1)
+  t.by('a', boss)
+  t.ok('a', 'f', {}, 0)
+  t.advance(tune.windup)
+  assert.equal(s.phase, 'freedom')
+  assert.equal(boss.hp, s.retreat)
+})
+
+test('standing idle in a live assault ends in Defeat when the entire party is down', () => {
+  const t = new Trial()
+  t.siege()
+  for (let i = 0; i < 90 * tune.hz && t.s.phase === 'siege'; i++) t.step()
+  assert.equal(t.s.phase, 'defeat')
+  assert.equal(t.a.hp + t.b.hp, 0)
+})
+
+function assertReplay(phase: Phase) {
+  const t = new Trial(),
+    old = t.s
+  if (phase === 'vacation') {
+    for (let day = 1; day <= 5; day++) {
+      for (const o of t.s.orders) o.done = o.qty
+      t.next()
+    }
+  } else t.siege()
+  if (phase === 'defeat') {
+    t.a.hp = t.b.hp = 0
+    t.step()
+  }
+  if (phase === 'freedom') {
+    old.enemies.find((e) => e.kind === 'santa')!.hp = old.retreat
+    t.step()
+  }
+  assert.equal(old.phase, phase)
+  old.stock.ore = 48
+  old.chosen.iron = 'Gold'
+  old.owned.push('axe')
+  t.a.pack[0] = { kind: 'axe', id: 982 }
+  old.shelf.push({ kind: 'car', id: 567, wrap: 'ribbon' })
+  t.ok('b', 'ready')
+  assert.equal(t.s, old)
+  const stale = old.round
+  t.ok('a', 'ready')
+  const s = t.s
+  assert.notEqual(s, old)
+  assert(s.round > stale)
+  assert.equal(s.phase, 'working')
+  assert.equal(s.day, 1)
+  assert.equal(s.score + s.bank, 0)
+  assert.deepEqual(Object.keys(s.players), ['a', 'b'])
+  assert.deepEqual(s.owned, ['basic', 'wooden'])
+  assert.deepEqual(s.chosen, {})
+  assert.equal(s.stock.ore, 0)
+  assert.equal(
+    s.sleds.length +
+      s.enemies.length +
+      s.defenses.length +
+      s.parked.length +
+      s.dropped.length +
+      s.shelf.length,
+    0,
+  )
+  assert.deepEqual(t.a.pack, [null, null, null])
+  assert.equal(s.orders.length, 1)
+  const staleFrame = { round: stale, seq: 9999, yaw: 1 }
+  t.game.press('a', { ...staleFrame, key: 'jump' }, s.now)
+  t.game.input('a', { ...staleFrame, x: 1, z: 1 }, s.now)
+  t.step(2)
+  assert.equal(t.a.vx + t.a.vz + t.a.y, 0)
+  assert.equal(t.a.ack, 0)
+  t.ok('a', 'jump')
+  assert(t.a.vy > 0)
+}
+for (const phase of ['freedom', 'vacation', 'defeat'] as const)
+  test('unanimous replay clears ' + phase + ' and rejects stale actions', () => assertReplay(phase))
+
+test('aim warning respects single hits, spread, barrel chains and nearby cover', () => {
+  const t = new Trial(3),
+    { a, b, s } = t
+  const c = s.players.c
+  t.by('a', { x: 5, z: 12 }, 0, 0)
+  t.by('b', a, 0, -3)
+  t.by('c', a, 2, -6)
+  a.yaw = 0
+  assert.deepEqual([...exposed(s, a, 'bow')], ['b'])
+  assert.deepEqual([...exposed(s, a, 'shotgun')], ['b', 'c'])
+  const nearer = spawnEnemy(s, 'wolf', { x: a.x, z: a.z - 1.6 })
+  assert.deepEqual([...exposed(s, a, 'bow')], [])
+  assert.deepEqual([...exposed(s, a, 'shotgun')], ['b', 'c'])
+  a.hand = { kind: 'bow', id: ++s.serial }
+  t.ok('a', 'click', {}, 0)
+  assert(nearer.hp < nearer.maxHp && b.hp === 100 && c.hp === 100)
+  s.enemies = []
+  t.by('b', a, 6, -4)
+  t.by('c', a, 12, -4)
+  s.barrels = [
+    { id: ++s.serial, explosive: true, x: 5, z: 8 },
+    { id: ++s.serial, explosive: true, x: 9, z: 8 },
+  ]
+  // Only the second barrel is close enough to Blue.
+  assert.deepEqual(new Set(exposed(s, a, 'bow')), new Set(['a', 'b']))
+  t.ok('a', 'click', {}, 0, weaponStats.bow.cooldown)
+  assert.equal(s.barrels.length, 0)
+  assert(a.hp < 100 && b.hp < 100 && c.hp === 100)
+  t.by('a', { x: -13.4, z: 0.32 }, 0, 0)
+  t.by('b', { x: -13.4, z: -13.5 }, 0, 0)
+  a.yaw = 0
+  assert.deepEqual([...exposed(s, a, 'grenade')], ['a'])
+  assert.deepEqual([...exposed(s, a, 'bow')], [])
+})
+
+test('a standing seat can reconnect to rescue a downed crew, even during the siege', () => {
+  for (const fight of [false, true]) {
+    const t = new Trial()
+    if (fight) t.siege()
+    const { game, a, b, s } = t
+    const { phase, deadline, round } = s
+    a.hp = 0
+    game.disconnect(b.id, s.now + 1)
+    t.step(40)
+    assert.equal(s.phase, phase)
+    assert.equal(s.deadline, deadline)
+    assert.equal(s.round, round)
+    assert.equal(game.join(b.id, s.now + 80), b)
+    t.by(b.id, a, 1, 0)
+    t.ok(b.id, 'e')
+    assert.equal(a.hp, 50)
+    assert.equal(s.phase, phase)
+    assert.equal(s.round, round)
+    a.hp = 0
+    game.disconnect(b.id, s.now + 30)
+    t.advance(59_990)
+    assert.equal(s.phase, phase)
+    game.leave(b.id, s.now + 10)
+    assert.equal(s.phase, fight ? 'defeat' : 'tally')
+    assert.equal(s.round, round + 1)
+  }
+})
+
+test('a reservation cannot delay the bell and a downed reserved elf cannot rescue the party', () => {
+  const t = new Trial()
+  const { s, game, a, b } = t
+  a.hp = 0
+  game.disconnect(b.id, s.deadline - 90)
+  assert.equal(s.phase, 'working')
+  t.bell()
+  assert.equal(s.phase, 'tally')
+  game.join(b.id, s.now + 40)
+  t.reveal()
+  t.unanimous()
+  assert.equal(s.day, 2)
+  b.hp = 0
+  game.disconnect(b.id, s.now + 10)
+  a.hp = 0
+  t.step()
+  assert.equal(s.phase, 'tally')
+})
+
+test('a fence stops attacks and explosions reaching the turret beside it', async () => {
+  const { blast } = await import('../src/game/damage.ts')
+  const t = new Trial()
+  const { a, s } = t
+  t.by('a', { x: 19.87, z: 16 }, 0, 0)
+  a.hand = { kind: 'turret', id: ++s.serial }
+  t.ok('a', 'e', {}, Math.PI / 2)
+  const turret = s.defenses[0]
+  const hp = turret.hp
+  const wolf = spawnEnemy(s, 'wolf', { x: 23.55, z: 16 }, 0)
+  assert(!clear(wolf, turret, undefined, s))
+  t.step()
+  assert.equal(wolf.attackAt, 0)
+  wolf.attackAt = s.now
+  wolf.attackPos = { x: turret.x, z: turret.z }
+  t.step()
+  assert.equal(turret.hp, hp)
+  blast(s, { x: 23.55, z: 16 })
+  assert.equal(turret.hp, hp)
+  blast(s, { x: 21.35, z: 16 })
+  assert.equal(turret.hp, hp - 60)
+})

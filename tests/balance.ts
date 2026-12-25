@@ -1,0 +1,188 @@
+import assert from 'node:assert/strict'
+import { mkdir, writeFile } from 'node:fs/promises'
+import { join } from 'node:path'
+import { treeCost } from '../src/game/designs.ts'
+import { tune } from '../src/game/rules.ts'
+import { Expedition, plans, type Strategy } from './expedition.ts'
+import { stressOrders, duskTest } from './forecast.ts'
+import { haulTrial } from './hauls.ts'
+import { farmingReview, mixedDebt } from './farming.ts'
+import { workshopPace } from './workshop-pace.ts'
+import { prepared } from './prepared.ts'
+import { fight } from './scripted-fight.ts'
+import { Trial } from './simulation.ts'
+
+const directory = process.env.EVIDENCE_DIR || 'evidence/full'
+const crews = [2, 3, 4, 5, 6]
+const variants = Object.keys(plans) as Strategy[]
+const totalCost = treeCost()
+
+const campaigns = crews.flatMap((crew) =>
+  variants.map((strategy, index) => {
+    const seed = 43 + (crew - 2) * 127 + index
+    const run = new Expedition(crew, seed, strategy).campaign()
+    assert.equal(run.outcome, 'vacation', JSON.stringify(run))
+    assert.deepEqual(run.errors, [])
+    assert(run.days[3].remainingDesigns > 0)
+    if (strategy === 'debt') {
+      assert.equal(run.days[0].outstanding, 1)
+      assert.equal(run.days[1].debt, 1)
+      assert.equal(run.days[1].outstanding, 0)
+    }
+    if (strategy === 'handOnly') assert(!run.days.some((x) => x.unlocks.includes('axe')))
+    if (strategy === 'bankWisps') assert(run.days.some((x) => x.startStock.wisp > 0))
+    return run
+  }),
+)
+
+const unprepared = crews.map((crew) => {
+  const t = new Trial(crew)
+  t.siege()
+  const result = fight(t)
+  assert.equal(result.outcome, 'freedom')
+  return { crew, ...result }
+})
+const recovery = crews.flatMap((crew) =>
+  [false, true].map((axe) => {
+    const e = new Expedition(crew, 3, 'balanced')
+    for (let i = 0; i < 4; i++) {
+      if (!i && axe) e.t.next('axe')
+      else e.t.next()
+    }
+    const d = e.day()
+    assert.equal(e.s.phase, 'vacation', JSON.stringify(d))
+    return {
+      crew,
+      axe,
+      old: d.debt,
+      today: d.offer,
+      recovered: d.made,
+      seconds: d.finalParcel,
+      millWait: d.millWaiting,
+    }
+  }),
+)
+
+const orders = stressOrders()
+const dusk = [0, 2, 4].flatMap((stored) =>
+  Array.from({ length: 12 }, (_, i) => duskTest(i + 1, stored)),
+)
+const hauls = [haulTrial(false), haulTrial(true)]
+const farming = farmingReview()
+assert.equal(farming.former.cost, 100)
+assert.equal(farming.flat.cost, 175)
+assert.equal(farming.current.cost, totalCost)
+assert(farming.current.stress.every((run) => run.locked > 0))
+assert(farming.flat.stress.every((run) => !run.locked))
+assert(farming.former.runs.some((run) => run.surplus === 4 && !run.locked))
+assert(farming.current.runs.every((run) => run.locked > 0))
+assert(farming.flat.runs.some((run) => run.surplus === 11 && run.locked === 0))
+assert(
+  farming.current.runs.some(
+    (run) => run.alreadyMade === run.dueAtFifthDawn && run.fifthDay.made === 0,
+  ),
+)
+const advancedRecovery = [43, 301].flatMap((seed) =>
+  [false, true].flatMap((saved) => [
+    mixedDebt(2, saved, seed),
+    mixedDebt(4, saved, seed),
+    mixedDebt(6, saved, seed),
+    mixedDebt(6, saved, seed, true),
+  ]),
+)
+for (const run of advancedRecovery) {
+  assert.equal(run.outcome, 'vacation')
+  assert(run.old.console > 0 && run.old.robot > 0)
+  assert.equal(run.before.ok, true)
+  assert.equal(run.stock.wisp, run.saved ? 3 : 0)
+  assert.deepEqual(run.errors, [])
+}
+const defenses = [0, 12].map((hold) => {
+  const loose = prepared(false, 301, hold)
+  const placed = prepared(true, 301, hold)
+  assert.equal(placed.result.outcome, 'freedom')
+  assert.equal(loose.result.outcome, 'freedom')
+  assert.equal(loose.loose.length, 4)
+  assert.equal(placed.positions.length, 4)
+  assert.deepEqual(placed.stockAfter, loose.stockAfter)
+  assert.equal(placed.score, loose.score)
+  assert.equal(placed.workDone, loose.workDone)
+  assert.equal(loose.result.turretShots + loose.result.trapsSprung, 0)
+  assert(placed.result.turretShots > 0)
+  assert(placed.result.seconds < loose.result.seconds)
+  if (hold) {
+    assert(placed.result.trapsSprung > 0)
+    assert.equal(placed.broken, 1)
+  }
+  return { hold, loose, placed }
+})
+const summary = crews.map((crew) => {
+  const rows = campaigns.filter((c) => c.crew === crew)
+  const base = rows.find((c) => c.strategy === 'balanced')!
+  const debt = rows.find((c) => c.strategy === 'debt')!
+  const days = rows.flatMap((c) => c.days)
+  return {
+    crew,
+    runs: rows.length,
+    dayOneFirst: base.days[0].firstParcel,
+    dayOneOrder: base.days[0].finalParcel,
+    hardestGoal: Math.max(...days.filter((d) => d.day === 5).map((d) => d.made)),
+    latestDelivery: Math.max(...days.map((d) => d.finalParcel)),
+    latestDuskDelivery: Math.max(...days.map((d) => d.duskToTree)),
+    repaidBy: debt.days[1].finalParcel,
+    nightFourBank: base.days[3].bank,
+    nightFourLocked: base.days[3].remainingDesigns,
+    runScore: base.score,
+    unarmedFight: unprepared.find((f) => f.crew === crew)!.seconds,
+  }
+})
+
+const report = {
+  method: {
+    model:
+      'Controlled-clock TypeScript simulation. Scripted input, not human or browser observations.',
+    units: 'Times in seconds. Zero indicates that an optional step was not needed.',
+    stepHz: tune.hz,
+    daySeconds: tune.duration / 1000,
+    duskSeconds: tune.duskStart / 1000,
+    campaigns:
+      'One hauler and one toy maker issue ordinary server inputs from spawn. Remaining seats ready and vote. No sled, direct item grants or tool boosts. Idle time still runs to the fixed bell. A vote takes 90 simulated seconds after the tally.',
+    waiting:
+      'Mill waiting records seconds with pending work and no running job, including waits for dusk and a full chute.',
+    recovery:
+      'Additional controlled cases start after four empty days with and without the first Axe unlock. Seed 3.',
+    orders:
+      'Every earlier line is owed. Committed knowledge varies across six synthetic sets. Does not award points or buy designs.',
+    dusk: 'Isolated day four storm. Eight ore and zero, two or four stored wisps. Two old and two new consoles. Start seven seconds before first glow. No boost or speed design. Deposit and delivery times relative to glow.',
+    hauls:
+      'Isolated fixture with prebuilt equipment at the lane. Same tree and ledger. The loaded return has two riders. Totals include harvesting and chest unloading.',
+    unprepared:
+      'Four zero-output nights and a final shortfall. No designs or defenses. All actors use only walking, aimed slaps and in-place revives. Decisions every three server ticks.',
+    farming:
+      'Same seed, scripts, supplies and votes at the original rates, the higher flat prices and the current rates. Two active seats. Days 1–4 add 4, 6 or 11 cheap cars per day to unmade obligations. Store saves extras on the shelf. Basic and ribbon deliver them, and mixed prioritizes both advanced toy families. StoreBoth saves 5 cars and 5 trains per day and never buys a new toy family. Stress increases daily extra cars to 11/18/20/20 for a pair or 11/14/14/14 with four or six seats. The fifth day uses available shelf stock and makes only what is still needed. Spending figures stop at the fourth vote.',
+    advancedRecovery:
+      'Earn both advanced toy families through ordinary inputs, with or without 3 wisps stored at dusk on day two. Skip days three and four. In reduceToPair runs, four seats leave a six-player crew before the fourth bell. Check the full fifth-day budget and attempt all overdue lines plus the new order. Times in the planner field before use milliseconds.',
+    pace: 'Isolated fifth shift with the exact materials already stocked. One courier queues, walks, folds basic paper, stages at the tree and returns. Five possible assist patterns. Four strokes per job, steady strokes on consoles, steady on every job, a different helper each job and every helper simultaneously, all compared against no strokes. One click per eight ticks per active helper. Times from start in seconds.',
+    defenses:
+      'Two elves earn Axe, Pickaxe, Ribbon and all three defenses. Leave one car short after building a trap, a turret, a barricade and a spare trap. Same stock and spend, deliberately placing with E versus leaving loose with X. The spare crosses into the siege. Hold gives the number of seconds before the pair start fighting, included in elapsed time. No weapon designs.',
+  },
+  totalCost,
+  summary,
+  orders,
+  hauls,
+  recovery,
+  dusk,
+  unprepared,
+  farming,
+  advancedRecovery,
+  defenses,
+  pace: workshopPace(),
+  campaigns,
+}
+await mkdir(directory, { recursive: true })
+const destination = join(directory, 'balance.json')
+await writeFile(destination, JSON.stringify(report, null, 2) + '\n')
+console.table(summary)
+console.log(orders)
+console.log(hauls)
+console.log('Saved', destination)

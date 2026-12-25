@@ -1,7 +1,7 @@
 import os, sys
 
 sys.path.insert(0, os.path.dirname(__file__))
-from craft import *
+from carving import *
 
 clean()
 
@@ -184,7 +184,7 @@ R.build("Rune")
 R = Clay()
 R.ball((0, 0.12, 0), (0.92, 0.57, 0.78), "463f54", 10, 6, noise=0.19)
 R.ball((-0.047, 0.538, -0.07), (0.845, 0.36, 0.72), snow, 11, 6, noise=0.133)
-R.build("Stone")
+R.build("Snowstone")
 
 # Split-rail fences and suspended oil lamps.
 F = Clay()
@@ -207,14 +207,18 @@ for h in [0.35, 0.803]:
     )
 F.build("Rail")
 F = Clay()
-F.box((0, 0.91, 0), (0.263, 1.97, 0.269), wood, 0.029)
+F.box((0, 1.012, 0), (0.263, 2.322, 0.269), wood, 0.029)
 F.beam((0, 1.59, 0), (0.743, 1.68, 0), 0.129, 0.14, oak)
 F.beam((0, 1.21, 0), (0.463, 1.61, 0), 0.09, 0.072, bark)
-F.ball((0, 1.874, 0), (0.219, 0.136, 0.199), snow, 9, 6, noise=0.094)
+F.ball((0, 2.141, 0), (0.193, 0.128, 0.196), snow, 9, 6, noise=0.094)
 F.tube([(0, 1.67, 0, 0.091), (0.52, 1.764, 0, 0.112), (0.753, 1.73, 0, 0.053)], 0, snow, 8)
 for t in [0.63, 1.59]:
     F.box((0, t, 0), (0.295, 0.09, 0.304), iron)
     F.ball((0, t, 0.158), 0.032, bronze, 6, 4)
+for x in [.213,.388]:
+    F.tube([(x,1.625,-.042),(x,1.646,.014),(x,1.569,.089),(x,1.469,.098)],
+           .017,bronze,6)
+    F.ball((x,1.468,.099),.022,brass,6,4)
 F.torus((0.615, 1.531, 0), 0.061, 0.016, bronze, 9, 4)
 for h in [0.97, 1.385]:
     F.box((0.615, h, 0), (0.314, 0.063, 0.313), bronze)
@@ -255,48 +259,66 @@ for i in [-1, 1]:
     W.tube([(0.11, 0.136, z + i * 0.007, 0.01), (0.064, 0.063, z + i * 0.009, 0.002)], 0, bark, 4)
 W.build("Log")
 
-T = Clay()
-B = Clay()
-for k in range(14):
-    angle = k * 2.4
-    v = rand(0.46, 1)
-    x = v * sin(angle)
-    z = v * cos(angle)
-    y = rand(0.86, 1.64)
-    T.tube(
-        [
-            (0, -0.1, 0, 0.068),
-            (0.35 * x, 0.51, 0.4 * z, 0.048),
-            (0.81 * x, y * 0.72, 0.83 * z, 0.038),
-            (x, y, z, 0.014),
-        ],
-        0,
-        wood,
-        6,
-    )
-    for j in range(3):
-        dy = 0.62 + 0.129 * j
-        s = (-1) ** j
-        X = x * dy + 0.29 * cos(angle) * s
-        Z = z * dy - 0.26 * sin(angle) * s
-        H = y * dy + 0.25
-        T.tube(
-            [
-                (x * dy * 0.81, y * dy - 0.12, z * dy * 0.81, 0.032),
-                (X, H - 0.133, Z, 0.018),
-                (X + 0.061, H, Z, 0.011),
-            ],
-            0,
-            bark,
-            5,
-        )
-        B.ball((X + 0.065, H, Z), rand(0.067, 0.102), choice(["fe3721", "eb201a", "cb101b"]), 8, 5)
-        B.ball((X + 0.036, H + 0.052, Z + 0.053), 0.018, "ffb771", 5, 3)
-        if j == 0:
-            T.ball((X, H - 0.12, Z), (0.118, 0.038, 0.083), pine, 5, 4, rot(0.2, "Z"))
-    B.ball((x, y, z), 0.112, "fb271d", 9, 6)
-T.build("Twigs")
-B.build("Fruit")
+# Yard logs carry a few tufts of snow, removed once lifted.
+for i in range(3):
+    W.ball((.014,.192,rand(-.379,.336)),(.11,.039,.182),snow,7,3,noise=.156)
+W.build("SnowLog")
+M=Clay()
+for z in [-.398,.401]:
+    M.box((0,.012,z),(1.828,.149,.217),bark,.017)
+    for k in [-1,1]:
+        M.box((.887*k,.124,z),(.137,.346,.224),wood,.018)
+        M.ball((.887*k,.292,z),(.113,.059,.149),snow,7,3)
+        M.ball((.887*k,.149,z+.121),.027,bronze,6,4)
+for j in range(22):
+    x,z=rand(-1.169,1.194),rand(-.809,.883)
+    M.box((x,.031,z),(rand(.071,.177),.027,.054),choice(["be7136","f1b865","c87b4e"]),.014,rot(rand(-3,3)))
+M.build("WoodCradle")
+
+# Exactly six harvestable clusters can be removed in stages. The branch,
+# green leaves and resting snow stay in place throughout the campaign.
+twigs=Clay()
+fruit=Clay()
+for j in range(6):
+    F=Clay()
+    for k in range(3):
+        a=j*tau/6+k*.41
+        r=rand(.607,.995) if k else rand(.265,.533)
+        x,z=cos(a)*r,sin(a)*r
+        y=rand(.812,1.231) if k else rand(1.133,1.619)
+        twigs.tube([(x*.072,-.137,z*.072,.067),(x*.271,.37*y,z*.311,.056),
+                    (x*.788,.738*y,z*.637,.037),(x,y,z,.018)],0,wood,6)
+        for h in range(2):
+            f=.538+.163*h
+            sign=1 if h else -1
+            x1=x*f-.233*sin(a)*sign
+            z1=z*f+.197*cos(a)*sign
+            y1=y*f+.236
+            twigs.tube([(x*(f-.132),y*(f-.121),z*(f-.156),.038),
+                        (x1,y1-.206,z1,.024),(x1+.037,y1,z1,.011)],0,bark,5)
+            sprout(twigs,x1,y1-.147,z1,a+1.071*sign,rand(.173,.346),
+                   choice(["143d32","31582f","384f16","235334"]))
+            if h==0:
+                sprout(twigs,x1,y1-.147,z1,a-.616*sign,.246,"3d6b25")
+                if k==1:
+                    twigs.ball((x1,y1-.074,z1),(.158,.064,.144),snow,7,3,noise=.141)
+            size=rand(.077,.11)
+            F.ball((x1+.038,y1,z1),size,choice(["d5181b","c41d15","fb3a1b"]),8,5)
+            F.ball((x1+.091,y1+.054,z1+.047),.016,"ffd791",5,3)
+        if k%2:
+            sprout(twigs,x,y,z,a,.284,"467322")
+            twigs.ball((x+.069,y+.072,z),(.174,.083,.141),snow,7,4,noise=.116)
+        else:
+            F.ball((x,y,z),.103,"ea3019",8,5)
+            F.ball((x-.052,y+.057,z+.056),.021,"ffbc85",5,3)
+    F.build("Berries"+str(j))
+    offset=len(fruit.v)
+    fruit.v.extend(F.v)
+    fruit.c.extend(F.c)
+    fruit.s.extend(F.s)
+    for face in F.f:fruit.f.append([i+offset for i in face])
+twigs.build("Twigs")
+fruit.build("Fruit")
 F = Clay()
 for k in range(12):
     x = rand(-0.18, 0.18)

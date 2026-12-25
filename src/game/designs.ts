@@ -1,0 +1,186 @@
+import { gearIds, gearNames, papers, type Finish, type Gear } from './items.ts'
+import type { Elf } from './player.ts'
+import type { World } from './world.ts'
+
+export type Family = 'Wrapping' | 'Toys' | 'Tools' | 'Weapons' | 'Defenses' | 'Mobility'
+export type Design =
+  | Finish
+  | Gear
+  | 'wooden'
+  | 'mechanical'
+  | 'electronic'
+  | 'swiftMill'
+  | 'bigChute'
+  | 'walk'
+  | 'shoes'
+export type Plan = {
+  family: Family
+  name: string
+  price: number
+  effect: string
+  requires: Design[]
+  station?: 'mill' | 'bench' | 'wrap'
+}
+const bench = (
+  family: Family,
+  k: Gear,
+  price: number,
+  effect: string,
+  ...requires: Design[]
+): Plan => ({ family, name: gearNames[k], price, effect, requires, station: 'bench' })
+const paper = (k: Finish, price: number, effect: string, ...requires: Design[]): Plan => ({
+  family: 'Wrapping',
+  name: papers[k],
+  price,
+  effect,
+  requires,
+  station: 'wrap',
+})
+const toy = (name: string, price: number, effect: string, ...requires: Design[]): Plan => ({
+  family: 'Toys',
+  name,
+  price,
+  effect,
+  requires,
+  station: 'mill',
+})
+
+// Keep the order within each branch deterministic for the six-armed window.
+export const designs: Record<Design, Plan> = {
+  basic: paper('basic', 0, 'Wrap a loose toy with unlimited paper.'),
+  fancy: paper('fancy', 4, 'Earn +1 per fancy parcel delivered.', 'basic'),
+  ribbon: paper('ribbon', 5, 'Earn +1 per ribbon parcel with a quicker fold.', 'basic'),
+  bag: paper('bag', 3, 'Finish a parcel in under one second. No quality bonus.', 'basic'),
+  wooden: toy('Wooden toys', 0, 'Make cars, berry trains and pine birds.'),
+  mechanical: toy('Mechanical toys', 3, 'Make robots with wood and raw ore.', 'pickaxe'),
+  electronic: toy(
+    'Electronic toys',
+    4,
+    'Make consoles. Requires a wisp · Wisp Fen at dusk.',
+    'pickaxe',
+  ),
+  swiftMill: toy('Swift mill', 16, 'Shorten new production cycles by 25%.', 'wooden'),
+  bigChute: toy('Long chute', 12, 'Hold six toys at the mill instead of three.', 'wooden'),
+  axe: bench('Tools', 'axe', 1, 'Cut four logs at once at Timber Run.'),
+  pickaxe: bench('Tools', 'pickaxe', 2, 'Mine ore at Split Crown. Opens two toy designs.'),
+  saw: bench('Tools', 'saw', 3, 'Click or press C to help with wooden toys.', 'axe'),
+  scissors: bench(
+    'Tools',
+    'scissors',
+    4,
+    'Click or press C to snip folds faster at the wrapping table.',
+    'pickaxe',
+  ),
+  screwdriver: bench(
+    'Tools',
+    'screwdriver',
+    6,
+    'Click or press C to tighten screws on a robot.',
+    'mechanical',
+  ),
+  iron: bench('Tools', 'iron', 6, 'Click or press C to solder a console.', 'electronic'),
+  cane: bench('Weapons', 'cane', 1, 'Quick melee hits and strong knockback.'),
+  sword: bench('Weapons', 'sword', 12, 'Cleave a group of nearby attackers.', 'pickaxe'),
+  bow: bench('Weapons', 'bow', 10, 'Long-range precision shots. Watch for friends.', 'axe'),
+  shotgun: bench('Weapons', 'shotgun', 24, 'A powerful short-range spread.', 'pickaxe'),
+  grenade: bench('Weapons', 'grenade', 9, 'Throw once. Blasts hurt friends too.', 'pickaxe'),
+  barricade: bench('Defenses', 'barricade', 1, 'Block a lane until attackers break through.'),
+  trap: bench('Defenses', 'trap', 4, 'Stun a passing attacker. Resets after 12 s.'),
+  turret: bench(
+    'Defenses',
+    'turret',
+    26,
+    'Shoot enemies in a forward arc. Aim before placing.',
+    'pickaxe',
+  ),
+  walk: {
+    family: 'Mobility',
+    name: 'Walk faster',
+    price: 4,
+    effect: 'All elves move 15% faster.',
+    requires: [],
+  },
+  sled: bench('Mobility', 'sled', 2, 'Haul 16 items and two riders. Steer downhill.', 'axe'),
+  shoes: {
+    family: 'Mobility',
+    name: 'Snow shoes',
+    price: 13,
+    effect: 'Gain another 20% of base speed on snow.',
+    requires: ['walk'],
+  },
+}
+export const designIds = Object.keys(designs) as Design[]
+export function hasBench(s: World) {
+  return s.owned.some((id) => gearIds.some((k) => k === id))
+}
+export function known(s: World, d: Design) {
+  return s.owned.includes(d) || Object.hasOwn(s.chosen, d)
+}
+// The one-point Axe is exempt. Other designs share a price schedule. Hold the original position of each
+// purchase so an out-of-order undo never reprices somebody else's design.
+// Reuse the earliest free position before charging for a later one.
+export const pricing = [
+  { until: 11, extra: 0 },
+  { until: 17, extra: 6 },
+  { until: 23, extra: 24 },
+]
+export function nextDesign(s: World) {
+  const open = s.designOrder.indexOf(null)
+  return open === -1 ? s.designOrder.length : open
+}
+export function premium(position: number) {
+  return pricing.find((tier) => position < tier.until)?.extra ?? 0
+}
+export function price(s: World, d: Design) {
+  const base = designs[d].price
+  if (!base || d === 'axe') return base
+  const position = s.designOrder.indexOf(d)
+  if (position < 0 && known(s, d)) return base
+  return base + premium(position < 0 ? nextDesign(s) : position)
+}
+export function treeCost() {
+  const paid = designIds.filter((k) => k !== 'axe' && designs[k].price > 0)
+  return paid.reduce((sum, d, i) => sum + designs[d].price + premium(i), designs.axe.price)
+}
+export function buyBlock(s: World, d: Design) {
+  if (s.owned.includes(d)) return 'Already owned'
+  if (s.chosen[d]) return 'Chosen tonight by ' + s.chosen[d]
+  const missing = designs[d].requires.filter((k) => !known(s, k))
+  if (missing.length) return 'Requires ' + missing.map((k) => designs[k].name).join(' + ')
+  const n = price(s, d) - s.bank
+  return n > 0 ? 'Need ' + n + ' more point' + (n === 1 ? '' : 's') : undefined
+}
+export function undoBlock(s: World, d: Design) {
+  if (!s.chosen[d]) return 'Only tonight’s choices can be undone'
+  const children = designIds.filter((k) => s.chosen[k] && designs[k].requires.includes(d))
+  return children.length
+    ? 'Undo ' + children.map((k) => designs[k].name).join(' and ') + ' first'
+    : undefined
+}
+
+export function edit(s: World, p: Elf, choice: string | undefined, undo: boolean, quote?: number) {
+  if (s.phase !== 'snowflake' || !choice || !Object.hasOwn(designs, choice))
+    return 'Select a design on the Snowflake'
+  const d = choice as Design
+  const blocked = undo ? undoBlock(s, d) : buyBlock(s, d)
+  if (blocked) return blocked
+  const cost = price(s, d)
+  if (undo) {
+    const position = s.designOrder.indexOf(d)
+    if (position >= 0) s.designOrder[position] = null
+    delete s.chosen[d]
+    s.bank += cost
+  } else {
+    // Another elf may have bought the last design at the displayed price.
+    // A missing quote may only authorize the original list price.
+    if ((quote ?? designs[d].price) !== cost) return 'Price changed · check the new total'
+    if (d !== 'axe') s.designOrder[nextDesign(s)] = d
+    s.chosen[d] = p.name
+    s.bank -= cost
+  }
+  for (const q of Object.values(s.players)) q.ready = false
+}
+export function commit(s: World) {
+  for (const d of designIds) if (s.chosen[d]) s.owned.push(d)
+  s.chosen = {}
+}

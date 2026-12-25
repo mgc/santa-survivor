@@ -1,6 +1,20 @@
 // Test-only tap. Observe the real Web Audio mix without replacing the speakers,
 // the clock, the random snow takes or the player's normal gesture to unlock.
 export function monitorAudio() {
+  // Track the actual decoded sounds. Many new clips share a duration.
+  const urls = new WeakMap()
+  const read = Response.prototype.arrayBuffer
+  Response.prototype.arrayBuffer = async function (...args) {
+    const bytes = await read.apply(this, args)
+    if (this.url.includes('/sound/')) urls.set(bytes, this.url.split('/').at(-1).split('.')[0])
+    return bytes
+  }
+  const decode = BaseAudioContext.prototype.decodeAudioData
+  BaseAudioContext.prototype.decodeAudioData = async function (bytes, ...args) {
+    const b = await decode.call(this, bytes, ...args)
+    urls.set(b, urls.get(bytes))
+    return b
+  }
   const connect = AudioNode.prototype.connect
   const start = AudioBufferSourceNode.prototype.start
   let tap, recording
@@ -15,8 +29,7 @@ export function monitorAudio() {
   }
   AudioBufferSourceNode.prototype.start = function (...args) {
     const result = start.apply(this, args)
-    const seconds = this.buffer?.duration.toFixed(1)
-    const name = { 0.7: 'clack', 0.8: 'slap', 1.9: 'mill', '2.0': 'step', 3.4: 'chime' }[seconds]
+    const name = urls.get(this.buffer)
     const rate = this.playbackRate.value
     const event = { name, rate, state: this.context.state }
     if (name === 'step') {
@@ -56,9 +69,51 @@ export async function audioReport(page, path) {
     assert(step.rate > 0.839 && step.rate < 1.041)
     assert(step.duration >= 0.15 && step.duration <= 0.195)
   }
-  for (const name of ['slap', 'mill', 'clack', 'chime']) assert(counts[name] > 0, name + ' missing')
+  for (const name of ['slap', 'mill', 'clack', 'chime', 'wind', 'wrap'])
+    assert(counts[name] > 0, name + ' missing')
   assert(sample?.length > 1000, 'no captured mix')
   await writeFile(path + '.webm', Uint8Array.from(sample))
   const pitch = steps.map((e) => e.rate)
   return { counts, snowTakes: 8, minPitch: Math.min(...pitch), maxPitch: Math.max(...pitch) }
+}
+
+// Optional evidence recording. Preserve the live Web Audio output on its
+// original destination. Also tap the post-compressor mix on the game page.
+// We don't have access to a microphone and never ask for one.
+export function recordMix() {
+  const link = AudioNode.prototype.connect
+  let started = false
+  AudioNode.prototype.connect = function (target, ...options) {
+    const result = link.call(this, target, ...options)
+    if (started || target !== this.context.destination) return result
+    const ctx = this.context
+    const copy = ctx.createMediaStreamDestination()
+    link.call(this, copy)
+    const recorder = new MediaRecorder(copy.stream, {
+      mimeType: 'audio/webm;codecs=opus',
+      audioBitsPerSecond: 112000,
+    })
+    const chunks = []
+    recorder.addEventListener('dataavailable', (e) => chunks.push(e.data))
+    const start = () => {
+      if (started || ctx.state !== 'running') return
+      started = true
+      const at = Date.now()
+      recorder.start(1000)
+      window.takeMix = () =>
+        new Promise((resolve, reject) => {
+          const through = Date.now()
+          recorder.addEventListener('stop', () => {
+            const r = new FileReader()
+            r.onload = () => resolve({ at, through, bytes: r.result.split(',')[1] })
+            r.onerror = reject
+            r.readAsDataURL(new Blob(chunks, { type: recorder.mimeType }))
+          })
+          recorder.stop()
+        })
+    }
+    ctx.addEventListener('statechange', start)
+    start()
+    return result
+  }
 }

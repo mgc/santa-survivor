@@ -1,154 +1,361 @@
 import { clamp } from './geometry.ts'
-import { use } from './interaction.ts'
-import { ingredientIds } from './items.ts'
-import { finishJob } from './machine.ts'
+import { stationAt, use } from './interaction.ts'
+import { above, board, lift, moveSleds, release, syncStacks } from './hauling.ts'
+import { boost, cancel, craft, finishJobs, fold, queue, start } from './machine.ts'
+import { drop, equip, recover, releaseHand, snatch, store, take } from './inventory.ts'
+import { edit, commit } from './designs.ts'
 import { walk } from './movement.ts'
-import { newElf, type Action, type Input } from './player.ts'
+import { weapons } from './items.ts'
+import { newElf, keys, type Action, type Input, type Elf } from './player.ts'
 import { tune } from './rules.ts'
 import { impact, swing } from './slap.ts'
-import { newWorld, type World } from './world.ts'
-import { spawn, stationIds, stations } from './yard.ts'
+import { arrive, Battle, wildlife } from './combat.ts'
+import { fire } from './damage.ts'
+import { offer, stockYard } from './planner.ts'
+import { settle, wispMissing } from './orders.ts'
+import { live, ended, newWorld, online, type Phase, type World } from './world.ts'
+import { patches, spawn } from './yard.ts'
 
-type Pad = Input & { at: number; lastPress: number }
-function pad(round: number): Pad {
-  return { round, seq: 0, x: 0, z: 0, yaw: 0, at: 0, lastPress: 0 }
+type Pad = Input & { at: number; latest: number; victim?: number | string }
+function pad(round: number, yaw = 0): Pad {
+  return { round, seq: 0, x: 0, z: 0, yaw, at: 0, latest: 0 }
 }
 
 export class Shift {
   slapEnabled = tune.slap
   s: World = newWorld()
   pads = new Map<string, Pad>()
-  join(id: string) {
-    const players = Object.values(this.s.players)
-    const i = spawn.findIndex((_, slot) => !players.some((p) => p.i === slot))
-    if (i < 0 || this.pads.has(id)) throw new Error('No free elf slot')
-    this.s.players[id] = newElf(i)
-    this.pads.set(id, pad(this.s.round))
+  private seed: number
+  private frozenAt = 0
+  private battle = new Battle()
+
+  constructor(seed = Math.floor(Math.random() * 4294967296)) {
+    this.seed = seed >>> 0
+    stockYard(this.s, 2)
   }
-  leave(id: string, now: number) {
-    this.pads.delete(id)
-    delete this.s.players[id]
-    this.reset(now, false)
-  }
-  ready(id: string, now: number) {
-    const p = this.s.players[id]
-    if (!p || p.ready) return
-    p.ready = true
-    if (this.pads.size === spawn.length && Object.values(this.s.players).every((x) => x.ready))
-      this.reset(now, true)
-  }
-  reset(now: number, start: boolean) {
-    const old = this.s
-    const s = (this.s = newWorld(old.round + 1))
-    for (const [id, p] of Object.entries(old.players)) {
-      s.players[id] = { ...newElf(p.i), ready: p.ready }
-      this.pads.set(id, pad(s.round))
-    }
-    s.now = now
-    if (start) {
-      s.phase = 'working'
-      s.deadline = now + tune.duration
-    }
-  }
-  accept(id: string, m: Input | Action) {
-    return (
-      m &&
-      this.pads.has(id) &&
-      m.round === this.s.round &&
-      Number.isSafeInteger(m.seq) &&
-      m.seq > 0 &&
-      Number.isFinite(m.yaw) &&
-      Math.abs(m.yaw) <= Math.PI + 0.01
-    )
-  }
-  input(id: string, m: Input, now: number) {
-    if (!this.accept(id, m) || !Number.isFinite(m.x) || !Number.isFinite(m.z)) return
-    const u = this.pads.get(id)!
-    if (m.seq <= u.seq) return
-    u.at = now
-    u.seq = m.seq
-    u.yaw = m.yaw
-    u.x = clamp(m.x, -1, 1)
-    u.z = clamp(m.z, -1, 1)
+  private random = () => {
+    this.seed = (Math.imul(1664525, this.seed) + 1013904223) >>> 0
+    return this.seed / 4294967296
   }
 
-  end(won: boolean) {
+  join(id: string, now = this.s.now) {
+    this.advance(now)
     const s = this.s
-    s.phase = won ? 'won' : 'lost'
-    s.ended = won ? s.now : s.deadline
-    for (const p of Object.values(s.players)) {
-      p.vx = p.vz = 0
-      p.impactAt = 0
+    if (!id || Object.hasOwn(Object.prototype, id) || this.pads.has(id))
+      throw new Error('Invalid seat')
+    let p = s.players[id]
+    if (!p) {
+      const i = spawn.findIndex((_, j) => !Object.values(s.players).some((q) => q.i === j))
+      if (i < 0) throw new Error('No free elf slot')
+      p = s.players[id] = newElf(i, id)
     }
+    p.connected = true
+    p.ready = false
+    p.ack = 0
+    this.pads.set(id, pad(s.round, p.yaw))
+    return p
+  }
+  disconnect(id: string, now: number) {
+    this.advance(now)
+    const s = this.s,
+      p = s.players[id]
+    if (!p?.connected) return
+    this.pads.delete(id)
+    p.connected = p.ready = false
+    p.impactAt = 0
+    if (!ended(s)) releaseHand(s, p)
+    if (live(s)) release(s, p)
+    this.checkReady()
+    this.outcome()
+  }
+  leave(id: string, now: number) {
+    this.disconnect(id, now)
+    const s = this.s,
+      p = s.players[id]
+    if (!p) return
+    // Return the absent elf’s inventory in place, including during a vote.
+    releaseHand(s, p)
+    for (const item of p.pack) if (item) drop(s, p, item)
+    delete s.players[id]
+    // A seat that expires may have been the last possible rescuer.
+    this.outcome()
+  }
+
+  private phase(name: Phase, deadline = 0) {
+    const s = this.s
+    s.phase = name
+    s.started = s.now
+    s.deadline = deadline
+    s.round++
+    for (const p of Object.values(s.players)) {
+      p.ready = false
+      p.ack = 0
+      p.impactAt = p.vx = p.vz = 0
+      if (p.connected) this.pads.set(p.id, pad(s.round, p.yaw))
+    }
+  }
+  private checkReady() {
+    const s = this.s,
+      crew = online(s)
+    if (!crew.length || crew.some((p) => !p.ready)) return
+    if (s.phase === 'snowflake') {
+      commit(s)
+      this.morning()
+      return
+    }
+    if (crew.length < 2 || (s.phase !== 'waiting' && !ended(s))) return
+    const fresh = (this.s = newWorld(s.round))
+    fresh.now = s.now
+    for (const [id, p] of Object.entries(s.players))
+      fresh.players[id] = { ...newElf(p.i, id), connected: p.connected }
+    stockYard(fresh, crew.length)
+    this.frozenAt = 0
+    this.morning(true)
+  }
+
+  private stand() {
+    const s = this.s
+    for (const p of Object.values(s.players)) {
+      const { hand, pack, connected } = p
+      Object.assign(p, newElf(p.i, p.id), { hand, pack, connected })
+      if (p.connected) this.pads.set(p.id, pad(s.round, p.yaw))
+    }
+    for (const sled of s.sleds) {
+      sled.riders = []
+      sled.pusher = ''
+      sled.vx = sled.vz = 0
+    }
+    s.flashes = []
+    this.battle = new Battle()
+  }
+  private morning(first = false) {
+    const s = this.s
+    if (!first) {
+      s.day++
+      const pause = s.now - this.frozenAt
+      if (s.mill.running) s.mill.running.finish += pause
+      if (s.fold && !s.fold.toy.wrap) s.fold.finish += pause
+      s.weather = (['sun', 'fog', 'snow', 'storm'] as const)[Math.floor(this.random() * 4)]
+    } else {
+      for (const pos of [
+        { x: -19, z: 4 },
+        { x: 20, z: 5 },
+        { x: -7, z: -2 },
+        { x: 46, z: -39 },
+      ])
+        s.barrels.push({ ...pos, id: ++s.serial, explosive: true })
+    }
+    s.dusk = false
+    s.tally = null
+    s.made = 0
+    s.parked = []
+    this.phase('working', s.now + tune.duration)
+    this.stand()
+    recover(s)
+    start(s)
+    s.orders.push(...offer(s, this.random))
+  }
+  private dusk() {
+    const s = this.s
+    s.dusk = true
+    const n = Math.max(wispMissing(s) + 1, online(s).length, 3)
+    const wisps = patches
+      .filter((p) => p.item === 'wisp')
+      .map((p) => ({ p, rank: p.z + this.random() * 9 }))
+      .sort((a, b) => b.rank - a.rank)
+    for (const { p } of wisps.slice(0, n)) s.patches[p.id] = 1
+    wildlife(s, this.random)
+  }
+  private collect() {
+    const s = this.s
+    if (s.phase !== 'working') return
+    for (const p of Object.values(s.players)) release(s, p)
+    for (const patch of patches) if (patch.starter || patch.item === 'wisp') s.patches[patch.id] = 0
+    s.enemies = []
+    s.flashes = []
+    settle(s)
+    s.parked = []
+    this.frozenAt = Math.min(s.now, s.deadline)
+    this.phase('tally', s.now + (s.day === 5 ? tune.lastTally : tune.tally))
+  }
+  private afterTally() {
+    const s = this.s
+    if (s.day === 5) {
+      if (!s.tally!.missing.length) this.phase('vacation')
+      else {
+        this.phase('siege')
+        this.stand()
+        arrive(s)
+        this.battle.waveAt = s.now + 14_000
+      }
+    } else if (s.bank > 0) this.phase('snowflake')
+    else this.morning()
+  }
+  private outcome() {
+    const s = this.s
+    if (!live(s)) return
+    // A lost connection is not a knockdown. The standing elf can
+    // still return and revive the crew until the room releases the seat.
+    const crew = Object.values(s.players)
+    if (crew.some((p) => p.connected) && crew.every((p) => p.hp === 0)) {
+      if (s.phase === 'working') this.collect()
+      else this.phase('defeat')
+    } else if (
+      s.phase === 'siege' &&
+      s.enemies.some((e) => e.kind === 'santa' && e.hp <= s.retreat)
+    )
+      this.phase('freedom')
   }
 
   advance(now: number) {
     const s = this.s
+    if (!Number.isFinite(now) || now < s.now) return
     s.now = now
-    if (s.phase !== 'working') return
-    if (now >= s.deadline) {
-      this.end(false)
+    if (s.phase === 'tally' && now >= s.deadline) {
+      this.afterTally()
       return
     }
-    const players = Object.values(s.players)
-    for (const p of players)
-      if (p.impactAt && now >= p.impactAt)
-        impact(
-          p,
-          players.find((o) => o !== p),
-          s,
-        )
-    for (const item of ingredientIds) {
-      const replenishing = s.patches[item]
-      while (replenishing[0] <= now) replenishing.shift()
+    if (!live(s)) return
+    if (s.phase === 'working') {
+      finishJobs(s, now)
+      if (now >= s.deadline) {
+        this.collect()
+        return
+      }
+      if (!s.dusk && s.deadline - now <= tune.duskStart) this.dusk()
     }
-    for (const id of stationIds) finishJob(s.machines[id], stations[id].recipe, s)
+    s.flashes = s.flashes.filter((f) => now - f.at < 700).slice(-tune.maxFlashes)
+    for (const p of online(s)) {
+      if (p.impactAt && now >= p.impactAt) impact(p, this.pads.get(p.id)?.victim, s)
+    }
+    this.outcome()
   }
-  press(id: string, m: Action, now: number) {
-    if (!this.accept(id, m)) return
-    const u = this.pads.get(id)!
-    if (m.seq <= u.lastPress) return
-    u.lastPress = m.seq
+
+  private accept(id: string, m: Input | Action) {
+    const u = this.pads.get(id)
+    if (
+      !u ||
+      !m ||
+      typeof m !== 'object' ||
+      m.round !== this.s.round ||
+      !Number.isSafeInteger(m.seq) ||
+      m.seq <= u.latest ||
+      !Number.isFinite(m.yaw) ||
+      Math.abs(m.yaw) > Math.PI + 0.01
+    )
+      return
+    return u
+  }
+  input(id: string, m: Input, now: number) {
+    const u = this.accept(id, m)
+    if (
+      !u ||
+      !live(this.s) ||
+      !Number.isFinite(now) ||
+      now < this.s.now ||
+      (now >= this.s.deadline && this.s.phase === 'working') ||
+      !Number.isFinite(m.x) ||
+      !Number.isFinite(m.z)
+    )
+      return
+    u.at = now
+    u.latest = u.seq = m.seq
+    u.yaw = m.yaw
+    u.x = clamp(m.x, -1, 1)
+    u.z = clamp(m.z, -1, 1)
+  }
+  press(id: string, m: Action, now: number): string | undefined {
+    if (!Number.isFinite(now) || now < this.s.now) return
     this.advance(now)
+    const u = this.accept(id, m)
+    if (
+      !u ||
+      !keys.includes(m.key) ||
+      (m.choice !== undefined && (typeof m.choice !== 'string' || m.choice.length > 48)) ||
+      (m.qty !== undefined && !Number.isSafeInteger(m.qty)) ||
+      (m.price !== undefined && !Number.isSafeInteger(m.price)) ||
+      (m.id !== undefined && !Number.isSafeInteger(m.id))
+    )
+      return
+    u.latest = m.seq
     const s = this.s,
       p = s.players[id]
-    if (m.key === 'again') {
-      if (s.phase === 'lost' || s.phase === 'won') this.reset(now, true)
+    if (m.key === 'ready') {
+      if (s.phase === 'waiting' || s.phase === 'snowflake' || ended(s)) {
+        p.ready = !p.ready
+        this.checkReady()
+      }
       return
     }
-    if (s.phase !== 'working' || p.impactAt) return
+    if (m.key === 'buy' || m.key === 'undo') return edit(s, p, m.choice, m.key === 'undo', m.price)
+    if (!live(s) || !p.hp || p.impactAt) return
     p.yaw = m.yaw
-    if (m.key === 'f') {
-      if (this.slapEnabled)
-        swing(
-          p,
-          Object.values(s.players).find((x) => x !== p),
-          now,
-        )
-      return
-    }
-    if (m.key !== 'e') return
-    const reason = use(p, s)
-    if (s.parked.length === tune.quota) this.end(true)
-    return reason
+    const blocked = this.action(p, u, m)
+    this.outcome()
+    return blocked
   }
+  private action(p: Elf, u: Pad, m: Action): string | undefined {
+    const s = this.s
+    switch (m.key) {
+      case 'e':
+        return use(p, s)
+      case 'x':
+        releaseHand(s, p)
+        return
+      case 'jump':
+        if (p.y === 0 && p.vy === 0 && !p.on && !p.sled) p.vy = tune.jump
+        return
+      case 'f':
+        if (this.slapEnabled) u.victim = swing(p, s)
+        return
+      case 'lift':
+        return lift(s, p)
+      case 'ride':
+      case 'push':
+        return board(s, p, m.key === 'push')
+      case 'snatch':
+        return snatch(s, p)
+      case 'equip':
+        if (above(s, p)) return 'Lower your teammate before equipping'
+        return equip(p, m.qty)
+      case 'click': {
+        const k = weapons.find((w) => w === p.hand?.kind)
+        if (k) fire(s, p, k)
+        else boost(s, p, m.id)
+        return
+      }
+    }
+    const station = stationAt(p, s)
+    if (station === 'chest') {
+      if (m.key === 'store') return store(s, p)
+      if (m.key === 'take') return take(s, p, m.id)
+    }
+    if (station === 'bench' && m.key === 'craft') return craft(s, p, m.choice, m.qty)
+    if (s.phase === 'siege') return 'Collection is closed'
+    if (station === 'mill') {
+      if (m.key === 'queue') return queue(s, m.choice, m.qty)
+      if (m.key === 'cancel') return cancel(s, m.id)
+    }
+    if (station === 'wrap' && m.key === 'wrap') return fold(s, p, m.choice)
+    return 'Move closer and face the station'
+  }
+
   step(now: number) {
+    if (!Number.isFinite(now) || now < this.s.now) return
     this.advance(now)
     const s = this.s
+    if (!live(s)) return
+    const players = online(s)
     for (const [id, u] of this.pads) {
       const p = s.players[id]
       p.ack = u.seq
-      if (s.phase !== 'working') continue
-      if (now - u.at > tune.inputTimeout) {
-        u.x = 0
-        u.z = 0
-      }
-      walk(
-        p,
-        u,
-        1 / tune.hz,
-        Object.values(s.players).find((o) => o !== p),
-      )
+      if (now - u.at > tune.inputTimeout) u.x = u.z = 0
+      walk(p, u, 1 / tune.hz, players, s)
     }
+    syncStacks(s)
+    moveSleds(s, this.pads)
+    this.battle.update(s)
+    if (s.flashes.length > tune.maxFlashes) s.flashes = s.flashes.slice(-tune.maxFlashes)
+    this.outcome()
   }
 }

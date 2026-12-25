@@ -1,69 +1,332 @@
-import type { Obstacle } from './geometry.ts'
-import { roadster } from './recipes.ts'
+import { gap, type Vec, type Obstacle } from './geometry.ts'
+import type { Ingredient } from './items.ts'
+import { bridge, pond, trailDistance, limits } from './terrain.ts'
+export {
+  deck,
+  pond,
+  bridge,
+  limits,
+  west,
+  east,
+  lane,
+  timber,
+  split,
+  holly,
+  fen,
+  fork,
+  routes,
+} from './terrain.ts'
 
-// Static layout shared by physics, targeting, camera and scenery.
-export const mill = { x: -9, z: -6 },
-  tree = { x: 7.6, z: -1.2 },
-  wood = { x: -6, z: 20.6 },
-  berry = { x: 12.3, z: 10.6 }
-export const patches = { wood, berry }
-export const stations = { mill: { position: mill, recipe: roadster } } as const
-export type Station = keyof typeof stations
-export const stationIds = Object.keys(stations) as Station[]
-export const limits = { left: -19, right: 17, north: -11.8, south: 26 }
+// The mill position is its chute. Equipment is ordered from lane to fir.
+export const mill = { x: 7.3, z: -6.6 },
+  chest = { x: -1.7, z: -6.2 },
+  bench = { x: 2.6, z: -7.2 },
+  wrap = { x: 12.5, z: -7.2 },
+  tree = { x: 18, z: -2 },
+  wood = { x: -9, z: 9.5 },
+  berry = { x: 10, z: 10 },
+  cabin = { x: -13.4, z: -7.8 }
 export const spawn = [
-  { x: 0, z: 23 },
-  { x: 2.35, z: 22.6 },
-] as const
-export const lanterns = [
-  [-12.3, 7.6],
-  [12.35, 4.5],
-  [-15.8, 14.5],
-  [4.92, 11.37],
-  [-5.08, 11.23],
-  [15.2, 16.9],
-  [-13.2, 23.8],
-  [9.8, 23.4],
-] as const
-export const stones = [
-  [-15.4, 3.7, 1.18],
-  [13.9, -5.6, 1.05],
-  [-14.7, 19, 1.38],
-  [13.3, 21.5, 1.12],
-  [-2.4, -9.7, 0.76],
-  [4.1, -9.5, 0.93],
+  { x: 2.51, z: 16.46 },
+  { x: -0.35, z: 15.46 },
+  { x: 4.95, z: 15.46 },
+  { x: -3.04, z: 16.09 },
+  { x: 7.37, z: 16.1 },
+  { x: 1.54, z: 18.48 },
 ] as const
 
-export const bays = [
-  [-0.99, 1.69, -0.26],
-  [0.69, 1.61, 0.13],
-  [2.35, 1.49, -0.19],
-  [-1.92, 3.01, 0.07],
-  [-0.14, 3.23, -0.11],
-  [1.65, 3.19, 0.31],
-] as const
-
+export type Patch = Vec & {
+  id: string
+  item: Ingredient
+  capacity: number
+  starter?: boolean
+  high?: number // number of supporting elves needed for this bough
+  tool?: 'axe' | 'pickaxe'
+}
+export const patches: Patch[] = [
+  { ...wood, id: 'wood', item: 'wood', starter: true, capacity: 24 },
+  { ...berry, id: 'berry', item: 'berry', starter: true, capacity: 16 },
+  { x: -9.8, z: -20, id: 'fallen0', item: 'wood', capacity: 6 },
+  { x: -2.9, z: -27, id: 'fallen1', item: 'wood', capacity: 6 },
+  { x: -52.7, z: -18.2, id: 'fallen2', item: 'wood', capacity: 8 },
+]
+function add(item: Ingredient, capacity: number, sites: number[][], tool?: Patch['tool']) {
+  sites.forEach(([x, z, high], i) =>
+    patches.push({ x, z, item, id: item + i, capacity, tool, high }),
+  )
+}
+add('stick', 16, [
+  [-4, -16],
+  [-9.2, -23],
+  [-26, 2.1],
+  [-31.1, -6.6],
+  [-48, -14.5],
+  [-56, -24.8],
+  [9, -74],
+  [28.8, 0.2],
+  [35, -19],
+])
+add('stone', 10, [
+  [-9, -16.5],
+  [-3.9, -20],
+  [-26, -3.4],
+  [-45, -9.8],
+  [-50, -37],
+  [-36.7, -74.9],
+  [25.1, -2.8],
+  [48, -30.9],
+])
+add('berry', 14, [
+  [-23.1, -17.1],
+  [-28.8, 1.7],
+  [-45, -15.5],
+  [-51.9, -15.3],
+  [-47.2, -21.2],
+  [-58.8, -31.3],
+  [-12, -35.8],
+  [34, -10.7],
+])
+add('cone', 16, [
+  [-4, -24.5],
+  [-43, -7.3],
+  [-49, -26.5, 1],
+  [-21, -45.9],
+  [2.7, -77],
+  [17.8, -79.5],
+])
+add('ice', 12, [
+  [-30, -15.5],
+  [-43, -13.6],
+  [-57, -42.8],
+  [-34, -81.5],
+  [42, -53.8],
+  [56, -32.8],
+])
+add(
+  'wood',
+  16,
+  [
+    [-2.9, -30],
+    [-23, -39],
+    [-0.8, -55],
+    [13.6, -65.2],
+    [16.9, -72],
+    [5, -83.6],
+    [10, -84.1],
+    [17.4, -83.5],
+    [23, -81.6],
+    [38.6, -65],
+  ],
+  'axe',
+)
+add(
+  'ore',
+  18,
+  [
+    [-45.3, -32.9],
+    [-52, -41.1],
+    [-49, -51.2],
+    [-49, -57.8],
+    [-46, -68.9],
+    [-45.9, -81.6],
+  ],
+  'pickaxe',
+)
+for (let i = 0; i < 10; i++) {
+  const a = (i * Math.PI) / 5
+  patches.push({
+    x: pond.x + 6.9 * Math.sin(a),
+    z: pond.z + 6.9 * Math.cos(a),
+    id: 'wisp' + i,
+    item: 'wisp',
+    capacity: 1,
+  })
+}
 const circle = (x: number, z: number, r: number, h: number, site?: string): Obstacle => ({
   x,
   z,
   w: r,
   d: r,
   h,
+  site,
   round: true,
+})
+const box = (x: number, z: number, w: number, d: number, h: number, site?: string): Obstacle => ({
+  x,
+  z,
+  w,
+  d,
+  h,
   site,
 })
-// Boxes have half extents. A recessed wall leaves the mill bay open.
-export const obstacles: Obstacle[] = [
-  { x: -9, z: -11.8, w: 7.6, d: 2.65, h: 7.3 },
-  { x: -14.55, z: -8.2, w: 2.05, d: 2.4, h: 5.2 },
-  { x: -3.6, z: -8.2, w: 2.2, d: 2.4, h: 5.7 },
-  { x: -9, z: -8, w: 2.42, d: 1.18, h: 3.5, site: 'mill' },
-  { x: mill.x, z: -6.24, w: 0.72, d: 0.73, h: 0.85, site: 'mill' },
-  circle(tree.x, tree.z, 1.63, 9, 'tree'),
-  circle(wood.x, wood.z, 0.94, 1.36, 'wood'),
-  circle(berry.x, berry.z, 0.82, 1.5, 'berry'),
-  circle(-0.61, -5.25, 0.25, 3.56),
-  circle(-17.39, -5.25, 0.25, 3.56),
-  ...lanterns.map(([x, z]) => circle(x, z, 0.2, 1.65)),
-  ...stones.map(([x, z, r]) => circle(x, z, r, 2.45 * r)),
+export const fences = [
+  box(0, 26.8, 23, 0.12, 1.3),
+  box(-23, 15.2, 0.12, 11.6, 1.3),
+  box(23, 15.4, 0.12, 11.4, 1.3),
+  box(-23, -8.7, 0.12, 5.55, 1.3),
+  box(23, -8.45, 0.12, 5.8, 1.3),
+  box(-16.25, -14.25, 6.75, 0.12, 1.3),
+  box(9.75, -14.25, 13.25, 0.12, 1.3),
 ]
+export const flags = [
+  [-9.78, -3.1, 0],
+  [-22.85, -3.26, 0],
+  [22.9, 4.15, Math.PI],
+  [-9.48, -26.2, 0],
+  [-31.8, -13.85, 0],
+  [-50.65, -23.7, 0],
+  [-40, -71.2, 0],
+  [-26.8, -77.1, Math.PI],
+  [15.63, -75.2, Math.PI],
+  [40.5, -68.6, 0],
+  [49.9, -39, Math.PI],
+  [35.1, -11.7, Math.PI],
+] as const
+export const cliffs = [
+  [-60, -39, 6.6, 2.3, 5.8],
+  [-43.5, -47.4, 3.85, 1.85, 4.4],
+  [-56, -58.7, 5.9, 2.15, 4.9],
+  [-41.5, -68, 3.2, 1.62, 4.8],
+  [-60.4, -73.8, 3.7, 8.4, 7.4],
+  [-50, -86, 8.1, 2.7, 5.6],
+  [-32.4, -88, 8, 2.8, 4.6],
+  [-36.1, -52, 2.3, 3.5, 6.6],
+] as const
+export const crane = { x: -37, z: -83 }
+export const arch = { x: 12, z: -70, halfSpan: 3.46 }
+export const runes = [
+  [50.6, -56.45, 1.67, 0.43],
+  [55, -58.4, 2.32, 0.06],
+  [59.4, -56.5, 1.77, -0.45],
+] as const
+export const porch = [-3.08, 4.73, 15.08].map((x) => box(x, -3.72, 0.29, 0.29, 4.45, 'post'))
+export const obstacles: Obstacle[] = [
+  ...fences,
+  box(cabin.x, cabin.z, 4, 3.73, 7.4, 'cabin'),
+  box(-11.9, -3.37, 1.45, 0.84, 0.89, 'cabin'),
+  box(6, -11.27, 9.5, 0.23, 5.4),
+  box(-3.29, -9.63, 0.21, 1.65, 4.6),
+  box(15.29, -9.63, 0.21, 1.65, 4.6),
+  box(chest.x, chest.z, 1.025, 0.66, 1.36, 'chest'),
+  box(bench.x, bench.z, 1.8, 0.87, 1.37, 'bench'),
+  box(mill.x, mill.z - 1.92, 1.86, 1.21, 3.87, 'mill'),
+  box(mill.x, mill.z - 0.11, 0.73, 0.74, 0.98, 'mill'),
+  box(wrap.x, wrap.z, 1.86, 0.92, 1.42, 'wrap'),
+  ...porch,
+  circle(tree.x, tree.z, 1.44, 9, 'tree'),
+  ...flags.map(([x, z]) => circle(x, z, 0.19, 3.2, 'post')),
+  ...cliffs.map(([x, z, w, d, h]) => box(x, z, w, d, h)),
+  ...runes.map(([x, z, r]) => circle(x, z, r * 0.92, r * 2.55)),
+  circle(pond.x, pond.z, pond.r, 0.21),
+  box(bridge.x, bridge.z - 9.65, 4.64, 7.36, 0.93),
+  box(bridge.x, bridge.z + 9.65, 4.64, 7.36, 0.93),
+  box(crane.x, crane.z, 1.74, 1.45, 5.7),
+  circle(arch.x - arch.halfSpan, arch.z, 0.91, 10, 'forest'),
+  circle(arch.x + arch.halfSpan, arch.z, 0.91, 10, 'forest'),
+]
+for (const p of patches) {
+  if (p.item === 'wood')
+    obstacles.push(circle(p.x, p.z, p.starter ? 0.89 : 0.68, p.tool ? 8 : 1.38, p.id))
+  if (p.item === 'berry') obstacles.push(circle(p.x, p.z, 0.63, 1.42, p.id))
+  if (p.item === 'ore') obstacles.push(circle(p.x, p.z, 1.05, 1.62, p.id))
+}
+
+// Every near tree is also an obstacle. Leave room for a two-rider sled along
+// every marked route and a turnaround apron beside each harvesting spot.
+export const forest: { x: number; z: number; size: number; angle: number }[] = []
+let seed = 192013
+function roll() {
+  return (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
+}
+for (let i = 0; i < 1680; i++) {
+  const x = limits.left + roll() * (limits.right - limits.left),
+    z = limits.north + roll() * (limits.south - limits.north)
+  if ((Math.abs(x) < 26 && z > -16.5) || (z > 7 && Math.abs(x) < 27) || trailDistance(x, z) < 4.6)
+    continue
+  if (
+    (x - pond.x) ** 2 + (z - pond.z) ** 2 < 133 ||
+    (x + 49) ** 2 + (z + 20) ** 2 < 84 ||
+    (x + 48) ** 2 + (z + 63) ** 2 < 495
+  )
+    continue
+  if (patches.some((p) => (x - p.x) ** 2 + (z - p.z) ** 2 < 12.25)) continue
+  if (obstacles.some((o) => gap({ x, z }, o) < 3.47)) continue
+  const size = 0.8 + roll() * 0.79
+  forest.push({ x, z, size, angle: roll() * Math.PI * 2 })
+  obstacles.push(circle(x, z, 0.39 * size, 8 * size, 'forest'))
+}
+
+// Holly's bent fruit tree has a cone high above the adjacent path.
+// A second loose band of spruces frames the outpost from the upper slope.
+export const orchard = { x: -47, z: -27 }
+export const birches = [
+  [-43, -21],
+  [-53.9, -10.2],
+  [-48, -8],
+  [-61, -23],
+  [-59, -16],
+  [-56, -18],
+  [-47, -31.1],
+  [-30, -20],
+] as const
+obstacles.push(circle(orchard.x, orchard.z, 0.68, 6, 'forest'))
+for (const [x, z] of birches) obstacles.push(circle(x, z, 0.71, 7.1, 'forest'))
+for (let i = 0; i < 400; i++) {
+  const x = roll() * 60 - 30,
+    z = -15.8 - roll() * 28
+  if (trailDistance(x, z) < 4.24 || patches.some((p) => (x - p.x) ** 2 + (z - p.z) ** 2 < 9.49))
+    continue
+  if (obstacles.some((o) => gap({ x, z }, o) < 2.28)) continue
+  const size = 0.667 + roll() * 0.747
+  forest.push({ x, z, size, angle: roll() * Math.PI * 2 })
+  obstacles.push(circle(x, z, 0.39 * size, 8 * size, 'forest'))
+}
+
+// Three old firs just outside the side fences frame the entrances.
+export const gateSpruce = { x: -24.24, z: -6.14 }
+for (const [x, z, size] of [
+  [gateSpruce.x, gateSpruce.z, 1.663],
+  [24.26, -7.33, 1.495],
+  [24.28, 7.6, 1.281],
+]) {
+  forest.push({ x, z, size, angle: roll() * Math.PI * 2 })
+  obstacles.push(circle(x, z, 0.39 * size, 8 * size, 'forest'))
+}
+
+// Four reachable boughs on one mature spruce just west of Timber Run.
+// Add these after scattering the wood so the tall host remains in place.
+// The Holly Hollow branch needs only one helper. Every recipe has sources
+// at ground level, even when a party does not have enough elves to lift.
+const ridgeTree = (v: Vec) => (v.x - 3.4) ** 2 + (v.z + 73) ** 2
+export const coneSpruce = forest.reduce((a, b) => (ridgeTree(a) <= ridgeTree(b) ? a : b))
+for (let i = 0; i < 4; i++) {
+  const length = 4.36 - 0.395 * i
+  const angle = i % 2 ? 0.842 : 0.564
+  patches.push({
+    id: 'crown' + (i + 3),
+    item: 'cone',
+    high: i + 2,
+    capacity: 4,
+    x: coneSpruce.x + length * Math.sin(angle),
+    z: coneSpruce.z - length * Math.cos(angle),
+  })
+}
+
+// One prefiltered array per 8-metre cell. The bounding boxes extend six
+// metres past each cell, so a circle or short ray needs no extra allocation.
+const bins = new Map<number, Obstacle[]>()
+const cell = (x: number, z: number) => Math.floor(x / 8) + 256 * Math.floor(z / 8)
+for (const b of obstacles) {
+  const x1 = Math.floor((b.x + b.w + 6) / 8),
+    z1 = Math.floor((b.z + b.d + 6) / 8)
+  for (let x = Math.floor((b.x - b.w - 6) / 8); x <= x1; x++)
+    for (let z = Math.floor((b.z - b.d - 6) / 8); z <= z1; z++) {
+      const key = x + z * 256
+      if (!bins.has(key)) bins.set(key, [])
+      bins.get(key)!.push(b)
+    }
+}
+const empty: Obstacle[] = []
+export function nearby(x: number, z: number, radius = 0): Obstacle[] {
+  return radius > 6 ? obstacles : (bins.get(cell(x, z)) ?? empty)
+}

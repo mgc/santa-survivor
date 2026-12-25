@@ -1,0 +1,255 @@
+import assert from 'node:assert/strict'
+import {
+  buyBlock,
+  designIds,
+  designs,
+  price,
+  pricing,
+  treeCost,
+  type Design,
+} from '../src/game/designs.ts'
+import { isToy } from '../src/game/items.ts'
+import { demand, match, unmade } from '../src/game/orders.ts'
+import { budget } from '../src/game/planner.ts'
+import { tune } from '../src/game/rules.ts'
+import { chest } from '../src/game/yard.ts'
+import { Expedition, seconds } from './expedition.ts'
+
+export const farmingMethods = ['store', 'storeBoth', 'basic', 'ribbon', 'mixed'] as const
+type Method = (typeof farmingMethods)[number]
+type Plan = ReturnType<typeof unmade>
+
+// One hauler and one maker, even in a six-elf room. Keep jobs, travel,
+// readiness, material depletion and match assignment in the production rules.
+export class Farming extends Expedition {
+  *serve(plan: Plan, storage: boolean) {
+    const s = this.s
+    // Fetch only what the current ledger can use. Stock left on a shelf
+    // is not a delivery and cannot be counted against a hidden offer.
+    for (const toy of [...s.shelf]) {
+      if (!isToy(toy) || !match(s, toy.kind)) continue
+      yield* this.station('b', chest)
+      yield* this.press('b', 'take', { id: toy.id }, chest)
+      assert.equal(this.t.b.hand, toy)
+      yield* this.deliver(toy)
+    }
+    if (Object.values(plan).some(Boolean))
+      yield* this.production(plan, storage ? 'store' : 'deliver')
+  }
+
+  purchase(method: Method) {
+    const { s, t } = this
+    const mixed = method === 'mixed'
+    const wish: Design[] = ['axe']
+    if (mixed) wish.push('pickaxe', 'electronic', 'mechanical')
+    if (mixed || method === 'ribbon') wish.push('ribbon')
+    wish.push('walk', 'shoes', 'swiftMill', 'bigChute')
+    // Keep designated simple builds on wood and their chosen paper until
+    // the last vote, then try to buy every remaining affordable design.
+    const late: Design[] = ['mechanical', 'electronic', 'ribbon', 'bag', 'fancy']
+    wish.push(
+      ...designIds.filter((k) => (s.day === 4 && method !== 'storeBoth') || !late.includes(k)),
+    )
+    const chosen: Design[] = []
+    for (let i = 0; i < 2; i++)
+      for (const k of wish) {
+        if (buyBlock(s, k)) continue
+        t.ok('a', 'buy', { choice: k })
+        chosen.push(k)
+      }
+    t.advance(90_000)
+    t.unanimous()
+    return chosen
+  }
+
+  produce(method: Method, surplus: number) {
+    const { s, t } = this
+    this.first = this.dueAt = this.fenTrip = 0
+    const day = s.day
+    const startShelf = s.shelf.length
+    const jobs = unmade(s)
+    const varieties = method === 'storeBoth' ? Math.floor(surplus / 2) : 0
+    jobs.car += surplus - varieties
+    jobs.train += varieties
+    const stored = method === 'store' || method === 'storeBoth'
+    if (s.owned.includes('axe')) this.run(this.tool('a', 'axe'))
+    if (jobs.robot || jobs.console) this.run(this.tool('a', 'pickaxe'))
+    this.run(this.supplies(jobs), this.serve(jobs, stored))
+    const manufactureEnd = seconds(s.now - s.started)
+    if (s.phase === 'working') {
+      while (s.now + 1000 / tune.hz < s.deadline) this.tick()
+      t.bell()
+    }
+    const tally = s.tally!
+    assert(tally)
+    const remaining = tally.missing.reduce((n, o) => n + o.qty - o.done, 0)
+    const shelf = s.shelf.length
+    const order = s.orders.filter((o) => o.day === day).map((o) => o.qty + ' ' + o.kind)
+    t.reveal()
+    const picks = day === 5 ? [] : this.purchase(method)
+    const spent = tally.bank - s.bank
+    this.spent += spent
+    return {
+      day,
+      order,
+      remaining,
+      jobs,
+      startShelf,
+      shelf,
+      extra: tally.extra,
+      fancy: tally.fancy,
+      made: tally.made,
+      earned: tally.earned,
+      score: tally.score,
+      bank: s.bank,
+      spent,
+      picks,
+      manufactureEnd,
+      firstDelivery: this.first,
+      lastDelivery: this.dueAt,
+      fenTrip: this.fenTrip,
+    }
+  }
+}
+
+export function farm(crew: number, method: Method, surplus: number | number[] = 4, seed = 301) {
+  const e = new Farming(crew, seed, 'balanced')
+  const schedule = Array.isArray(surplus) ? surplus : Array<number>(4).fill(surplus)
+  const days = schedule.map((q) => e.produce(method, q))
+  const s = e.s
+  const due = demand(s.orders)
+  const left = unmade(s)
+  const total = (v: Plan) => Object.values(v).reduce((n, q) => n + q, 0)
+  const unowned = designIds.filter((k) => !s.owned.includes(k))
+  assert.equal(
+    e.spent,
+    s.owned.reduce((n, k) => n + price(s, k), 0),
+  )
+  assert.equal(e.spent + s.bank, s.score)
+  const nightFour = {
+    crew,
+    method,
+    surplus,
+    seed,
+    score: s.score,
+    spent: e.spent,
+    bank: s.bank,
+    locked: unowned.length,
+    designsLeft: unowned,
+    shelf: s.shelf.length,
+    dueAtFifthDawn: total(due),
+    alreadyMade: total(due) - total(left),
+    stillNeedToMake: left,
+    owedAfterFour: days[3].remaining,
+    errors: e.errors,
+    days,
+  }
+  const fifthDay = e.produce(method, 0)
+  return { ...nightFour, fifthDay, outcome: s.phase }
+}
+
+// Price comparison uses the former data only in this controlled-clock process.
+// Every purchase still goes through the same dependency, bank and vote checks.
+const oldCosts: Partial<Record<Design, number>> = {
+  swiftMill: 8,
+  bigChute: 6,
+  scissors: 3,
+  screwdriver: 3,
+  iron: 3,
+  sword: 5,
+  bow: 5,
+  shotgun: 10,
+  grenade: 5,
+  trap: 3,
+  turret: 10,
+  shoes: 6,
+}
+
+function sample() {
+  const runs = [2, 4, 6].flatMap((crew) => [
+    farm(crew, 'store'),
+    farm(crew, 'basic'),
+    farm(crew, 'ribbon'),
+    farm(crew, 'mixed'),
+    farm(crew, 'ribbon', 6),
+    farm(crew, 'mixed', 6),
+    farm(crew, 'ribbon', 11),
+    farm(crew, 'storeBoth', 10),
+  ])
+  runs.push(farm(2, 'storeBoth', 10, 300))
+  for (const run of runs) {
+    assert.equal(run.owedAfterFour, 0)
+    assert.equal(run.outcome, 'vacation')
+    assert.deepEqual(run.errors, [])
+    if (run.method === 'store' || run.method === 'storeBoth') {
+      assert(run.days.every((d) => d.extra === 0))
+      assert(run.alreadyMade > 0)
+    } else {
+      assert(run.days.every((d) => d.extra === run.surplus))
+    }
+  }
+  const stress = [2, 4, 6].map((crew) =>
+    farm(crew, 'ribbon', crew === 2 ? [11, 18, 20, 20] : [11, 14, 14, 14]),
+  )
+  for (const run of stress) {
+    assert.equal(run.owedAfterFour, 0)
+    assert.equal(run.outcome, 'vacation')
+    assert.deepEqual(run.errors, [])
+    assert.deepEqual(
+      run.days.map((d) => d.extra),
+      run.surplus,
+    )
+  }
+  const prices = Object.fromEntries(designIds.map((k) => [k, designs[k].price]))
+  return { cost: treeCost(), prices, pricing: structuredClone(pricing), runs, stress }
+}
+
+export function farmingReview() {
+  const current = sample()
+  let former, flat
+  try {
+    for (const tier of pricing) tier.extra = 0
+    flat = sample()
+    for (const k of designIds) designs[k].price = oldCosts[k] ?? designs[k].price
+    former = sample()
+  } finally {
+    for (const k of designIds) designs[k].price = current.prices[k]
+    pricing.forEach((tier, i) => (tier.extra = current.pricing[i].extra))
+  }
+  return { former, flat, current }
+}
+
+// Learn both advanced families through ordinary production. Then do no
+// work on days three and four and try to repay everything on the last day.
+export function mixedDebt(crew: number, saved: boolean, seed = 301, reduceToPair = false) {
+  const e = new Farming(crew, seed, saved ? 'bankWisps' : 'balanced')
+  const { s, t } = e
+  const first = [e.produce('mixed', 4), e.produce('mixed', 4)]
+  assert(s.owned.includes('mechanical') && s.owned.includes('electronic'))
+  for (let i = 0; i < 2; i++) {
+    while (s.now + 1000 / tune.hz < s.deadline) e.tick()
+    if (i === 1 && reduceToPair) for (const id of t.ids.splice(2)) t.game.leave(id, s.now)
+    t.next()
+  }
+  const weather = s.weather
+  const old = demand(s.orders.filter((o) => o.day < 5))
+  const proposed = s.orders.filter((o) => o.day === 5).map((o) => o.qty + ' ' + o.kind)
+  const before = budget(s, [])
+  const stock = { ...s.stock }
+  const finale = e.produce('mixed', 0)
+  return {
+    crew,
+    saved,
+    seed,
+    reduceToPair,
+    first,
+    weather,
+    old,
+    proposed,
+    before,
+    stock,
+    finale,
+    errors: e.errors,
+    outcome: s.phase,
+  }
+}
