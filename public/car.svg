@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 86 54">
+<defs><linearGradient id="r" x2=".1" y2="1"><stop stop-color="#ff9c5f"/><stop offset=".19" stop-color="#e24429"/><stop offset=".7" stop-color="#ae281c"/><stop offset="1" stop-color="#671820"/></linearGradient>
+<radialGradient id="w"><stop stop-color="#aa7052"/><stop offset=".5" stop-color="#69402c"/><stop offset=".9" stop-color="#382523"/></radialGradient></defs>
+<g stroke="#3d201b" stroke-width="2" stroke-linejoin="round"><path fill="url(#r)" stroke="#e59261" d="M4 37Q2 23 13 22L22 21Q24 3 35 3L54 3Q70 3 70 21Q81 22 81 34L80 40 5 41Z"/>
+<path fill="#202632" stroke="#ff9664" d="M26 21Q28 7 36 7H43V21ZM48 21V7H55Q65 7 66 21Z"/>
+<path fill="none" stroke="#781b17" d="M24 22h42M46 21v16M39 25h3M50 25h3"/>
+<path fill="#ffda8f" d="M2 30Q3 25 8 26V32H2ZM2 36h10v4H2Zm72 0h9v4h-9Z"/>
+<g id="wheel"><circle fill="url(#w)" cx="22" cy="40" r="10.5" stroke="#140f14"/><circle cx="22" cy="40" r="8.5" stroke="#bc7a4e" stroke-width="1" fill="none"/><circle cx="22" cy="40" r="3.3" fill="#da995e"/></g><use href="#wheel" x="42"/></g></svg>

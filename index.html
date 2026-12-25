@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Santa Survivor · One Shift</title>
+    <link rel="icon" href="/car.svg" />
+  </head>
+  <body>
+    <canvas id="yard"></canvas>
+    <main>
+      <div class="plaque corner" id="order">
+        <img src="/car.svg" alt="" />Red cars <b id="count">0 / 6</b>
+      </div>
+      <div class="plaque corner" id="clock">
+        <img src="/sun.svg" alt="Time left" /><b id="time">03:00</b>
+      </div>
+      <div id="room">
+        <span id="status">Opening workshop…</span>
+        <button id="invite" hidden>
+          <svg viewBox="0 0 20 20">
+            <path d="M8 6l3-3a4.2 4.2 0 0 1 6 6l-3 3m-2 2-3 3a4.2 4.2 0 0 1-6-6l3-3m1 5 6-6" /></svg
+          >Invite
+        </button>
+      </div>
+      <div id="dot"></div>
+      <div id="mill" class="plaque" hidden></div>
+      <div id="prompt" class="plaque" hidden><kbd>E</kbd><span></span></div>
+      <div id="note" hidden></div>
+      <div id="belt">
+        <div id="recipe" class="plaque">
+          Recipe <b>2</b><img src="/wood.svg" alt="wood" />+ <b>1</b
+          ><img src="/berry.svg" alt="berry" />
+        </div>
+        <div id="slots" class="plaque"><i></i><i></i><i></i></div>
+      </div>
+      <aside id="controls">
+        WASD move &ensp;·&ensp; Click to look &ensp;·&ensp; E use &ensp;·&ensp; F slap
+      </aside>
+      <section id="outcome" hidden>
+        <div class="plaque">
+          <small></small>
+          <h1></h1>
+          <button id="again"><kbd>E</kbd> Another shift</button>
+        </div>
+      </section>
+      <div id="error" class="plaque" hidden>
+        <p></p>
+        <a href="/">Start a new room</a>
+      </div>
+    </main>
+    <dialog>
+      <form method="dialog">
+        <label for="link">Invite a friend</label><button aria-label="Close">×</button>
+        <input id="link" readonly />
+        <small></small>
+      </form>
+    </dialog>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

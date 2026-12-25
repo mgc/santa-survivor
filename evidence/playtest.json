@@ -1,0 +1,36 @@
+{
+  "shifts": [
+    {
+      "name": "Win",
+      "parkedSeconds": [
+        29.08,
+        55.15,
+        71.484,
+        98.366,
+        110.277,
+        176.933
+      ]
+    },
+    {
+      "name": "Loss",
+      "parkedSeconds": [
+        26.459,
+        52.586,
+        68.877,
+        95.581,
+        107.28
+      ]
+    }
+  ],
+  "replays": 2,
+  "network": true,
+  "renderer": "ANGLE (Microsoft Corporation, D3D12 (NVIDIA GeForce RTX 4080), OpenGL 4.6)",
+  "errors": [],
+  "finalGrabSecondsLeft": 7.642,
+  "winSecondsLeft": 3.067,
+  "loss": {
+    "seconds": 180,
+    "held": 6,
+    "heading": "1 car short"
+  }
+}
