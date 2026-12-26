@@ -294,7 +294,9 @@ try {
   await sleep(1250)
   await shot(red, 'letter')
   await phase(crew, 'snowflake', tune.tally)
-  await hear('dreams')
+  await Promise.all(
+    crew.map((a) => a.page.waitForFunction(() => window.playing('dreams')?.level > 0.1)),
+  )
   await sleep(2850)
   await shot(red, 'lullaby')
   await red.page.click('[data-buy=sled]')
@@ -426,7 +428,9 @@ try {
     assert.equal(clips('elf-yell').length, 2, 'bear knockdown and final sweep')
     assert.equal(clips('wallop').length, 1, 'only the final sweep connects')
     assert.equal(clips('stomp').length, 2, 'one jump and one knockdown')
-    for (const name of ['elf-cry', 'bear-bite', 'victory', 'dreams', 'loss'])
+    const firstMorning = clips('daybreak')[0].at
+    assert.equal(clips('dreams').filter((e) => e.at > firstMorning).length, 1)
+    for (const name of ['elf-cry', 'bear-bite', 'victory', 'loss'])
       assert.equal(clips(name).length, 1, name)
     for (const name of ['forest', 'gust', 'dreams', 'last-stand'])
       assert(clips(name).every((e) => e.loop && e.channels === 2))

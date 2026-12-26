@@ -23,6 +23,7 @@ import { graphicsWarning, isSoftwareRenderer, rendererName } from './graphics.ts
 
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)')
 const canvas = el<HTMLCanvasElement>('#yard'),
+  progress = el<HTMLProgressElement>('#load-progress'),
   dialog = el<HTMLDialogElement>('dialog'),
   invite = el<HTMLButtonElement>('#invite'),
   retry = el<HTMLButtonElement>('#retry'),
@@ -344,6 +345,10 @@ function snapshot(s: World) {
   received = performance.now()
   check?.packet(received, s.now)
   const prev = state
+  if (!prev && progress.value < progress.max) {
+    progress.value = progress.max
+    el('#loading').hidden = true
+  }
   state = s
   if (s.round !== round) {
     round = s.round
@@ -436,6 +441,7 @@ async function connect() {
     '',
     import.meta.env.BASE_URL + '#' + room.roomId,
   )
+  progress.value = 97
   connected = true
   saveSeat(room)
   room.onMessage('blocked', toast)
@@ -514,11 +520,17 @@ async function boot() {
     if (check) check.panel.prepend(warning)
     else document.body.append(warning)
   }
-  art = await build(scene, renderer)
+  progress.value = 5
+  art = await build(scene, renderer, (fraction) => {
+    const value = 5 + Math.round(70 * fraction)
+    if (value > progress.value) progress.value = value
+  })
+  progress.value = 84
   follow.reset(spawn[0])
   follow.update(spawn[0], 0)
   art.prepare(camera)
   renderer.render(scene, camera)
+  progress.value = 92
   await connect()
 }
 boot().catch((error) => {

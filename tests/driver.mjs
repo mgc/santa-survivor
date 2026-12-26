@@ -34,7 +34,7 @@ export const phase = (crew, name, timeout = 5000) =>
   )
 export async function driver(
   url,
-  { audio = false, survey = false, onSocket, prepareContext } = {},
+  { audio = false, survey = false, onSocket, prepareContext, autoplayPolicy } = {},
 ) {
   const hardware = process.env.GALLIUM_DRIVER === 'd3d12'
   const browser = await chromium.launch({
@@ -49,6 +49,7 @@ export async function driver(
             '--disable-software-rasterizer',
           ]
         : ['--enable-unsafe-swiftshader']),
+      ...(autoplayPolicy ? ['--autoplay-policy=' + autoplayPolicy] : []),
       '--disable-background-timer-throttling',
       '--disable-backgrounding-occluded-windows',
       '--disable-renderer-backgrounding',
@@ -150,7 +151,11 @@ export async function driver(
       })
       onSocket?.(a, sock)
     })
-    await page.goto(link)
+    // A Playwright selector query can count as a user gesture in Chromium.
+    // For autoplay checks, wait for the audio graph before touching the DOM.
+    if (autoplayPolicy)
+      await Promise.all([page.waitForRequest('**/sound/*', { timeout: 27000 }), page.goto(link)])
+    else await page.goto(link)
     await page.waitForSelector('#invite:visible, #error:visible', { timeout: 27000 })
     if (!refused) {
       if (await page.isVisible('#error')) throw Error(await page.textContent('#error'))

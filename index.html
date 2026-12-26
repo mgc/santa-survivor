@@ -11,7 +11,10 @@
     <canvas id="yard"></canvas>
 
     <main>
-      <div id="loading" class="plaque">Opening the workshop…</div>
+      <div id="loading" class="plaque">
+        <label for="load-progress">Opening the workshop…</label>
+        <progress id="load-progress" max="100"></progress>
+      </div>
       <div id="lobby" hidden>
         <header class="plaque wordmark">
           <span></span>
@@ -57,6 +60,12 @@
         <div id="context"></div>
       </div>
       <aside id="room" hidden>
+        <button id="enable-sound" aria-label="Enable sound" title="Enable sound" hidden>
+          <svg viewBox="0 0 20 20" aria-hidden="true">
+            <path d="M2 7h3l5-4v14l-5-4H2zM13 7q3 3 0 6M16 4q5 6 0 12" />
+          </svg>
+          <span>Enable sound</span>
+        </button>
         <button id="controls" title="Controls (H)" hidden>Controls <kbd>H</kbd></button>
         <button id="invite" title="Copy invite link (I)" aria-keyshortcuts="I" hidden>
           <svg viewBox="0 0 20 20" aria-hidden="true">

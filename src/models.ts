@@ -84,11 +84,26 @@ export class Models {
     }
     return mat
   }
-  async load(extra: string[] = []) {
+  async load(extra: string[], progress: (fraction: number) => void) {
     const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
-    await Promise.all(
-      ['mill', 'outpost', 'landmarks', 'grove', 'cast', ...extra].map(async (name) => {
-        const { scene } = await loader.loadAsync('/models/' + name + '.glb')
+    const files = ['mill', 'outpost', 'landmarks', 'grove', 'cast', ...extra]
+    // One share per model and one for the paint texture. A server without
+    // Content-Length still advances the meter as each mesh finishes decoding.
+    const loaded = new Array<number>(files.length + 1).fill(0)
+    function mark(index: number, fraction = 1) {
+      loaded[index] = fraction
+      progress(loaded.reduce((sum, part) => sum + part, 0) / loaded.length)
+    }
+    const [paint] = await Promise.all([
+      new T.TextureLoader().loadAsync('/paint.png').then((texture) => {
+        mark(files.length)
+        return texture
+      }),
+      ...files.map(async (name, index) => {
+        const { scene } = await loader.loadAsync('/models/' + name + '.glb', (event) => {
+          if (event.lengthComputable && event.total > 0)
+            mark(index, 0.9 * Math.min(1, event.loaded / event.total))
+        })
         scene.updateMatrixWorld(true)
         scene.traverse((o) => {
           if (!(o instanceof T.Mesh)) return
@@ -103,9 +118,10 @@ export class Models {
           geo.applyMatrix4(o.matrixWorld)
           this.meshes.set(o.name, geo)
         })
+        mark(index)
       }),
-    )
-    const paint = (this.paint = await new T.TextureLoader().loadAsync('/paint.png'))
+    ])
+    this.paint = paint
     paint.wrapS = paint.wrapT = T.RepeatWrapping
     paint.anisotropy = 4
     this.painted.onBeforeCompile = (s) => {

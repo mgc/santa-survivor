@@ -1,7 +1,7 @@
 // The fixture supplies the first two cars, spare toys and positions. The
 // last required parcel and the later extra reach the tree through E.
 import { stage } from '../src/game/orders.ts'
-import { tree } from '../src/game/yard.ts'
+import { bench, tree } from '../src/game/yard.ts'
 
 process.env.PORT = process.env.TEST_PORT || '4288'
 process.env.EVIDENCE_DIR ||= 'evidence/full/day-one'
@@ -11,7 +11,7 @@ const { url } = await import('../src/endpoint.ts')
 const { fixtures, Laboratory } = await import('./fixture.ts')
 
 const headline = 'Great work, elves!'
-const subtitle = 'Make extra presents and gather supplies for tomorrow.'
+const subtitle = 'Make extra gifts. Stock up for tomorrow.'
 const report = { mode: 'day-one', clock: 'isolated fixture', checks: [] }
 function note(message) {
   console.log('✓', message)
@@ -47,7 +47,7 @@ const ribbons = (a) => a.page.evaluate(() => window.quotaRibbons.map((q) => q.el
 const text = (a, selector, hasText) =>
   a.page.locator(selector).filter({ hasText }).waitFor({ state: 'visible', timeout: 15000 })
 const hidden = (a, selector) =>
-  a.page.locator(selector).waitFor({ state: 'hidden', timeout: 16000 })
+  a.page.locator(selector).waitFor({ state: 'hidden', timeout: 22_000 })
 async function guide(a, enabled = true) {
   await text(a, '#context', enabled ? /J\s*Hide guide/ : /J\s*Guide/)
   if (enabled) await text(a, '#lesson', /\S/)
@@ -56,30 +56,36 @@ async function guide(a, enabled = true) {
     await hidden(a, '#guide')
   }
 }
+// The scroll ends and folds are inside the viewport too. Measure the
+// actual text against the flat center of the ribbon, with a little padding.
+async function ribbonFits(a) {
+  const outside = await a.page.locator('#shift-ribbon').evaluate((ribbon) => {
+    const box = ribbon.getBoundingClientRect()
+    const inset = 0.15 * box.width
+    return [...ribbon.children]
+      .filter((el) => {
+        const range = document.createRange()
+        range.selectNodeContents(el)
+        const [line, extra] = range.getClientRects()
+        return (
+          !line ||
+          extra ||
+          line.top < 0 ||
+          line.bottom > innerHeight ||
+          line.left < box.left + inset ||
+          line.right > box.right - inset
+        )
+      })
+      .map((el) => el.textContent)
+  })
+  assert.deepEqual(outside, [], 'Text must fit between the folds')
+}
 async function celebrate(a) {
   await text(a, '#shift-ribbon strong', headline)
   await text(a, '#shift-ribbon span', subtitle)
   await sleep(1190)
   await fit(a, ['#clock', '#order'])
-  // The artwork deliberately bleeds above the viewport. Check only the
-  // two text lines, not the padding used for positioning on the ribbon.
-  for (const line of ['strong', 'span'])
-    assert(
-      await a.page.locator('#shift-ribbon ' + line).evaluate((el) => {
-        const range = document.createRange()
-        range.selectNodeContents(el)
-        const [text, second] = range.getClientRects()
-        return (
-          !second &&
-          text &&
-          text.top >= 0 &&
-          text.bottom <= innerHeight &&
-          text.left >= 0 &&
-          text.right <= innerWidth
-        )
-      }),
-      'clipped or wrapped ribbon ' + line,
-    )
+  await ribbonFits(a)
   assert(await a.page.locator('#lesson').isHidden())
   await shot(a, 'great-work-' + a.p.name.toLowerCase())
   await hidden(a, '#shift-ribbon')
@@ -95,7 +101,12 @@ try {
   const crew = d.crew
   const shared = (test, why) => agree(crew, test, 16000, why)
   const all = (fn) => Promise.all(crew.map((a) => fn(a)))
+  // A wider serif exposes lines that just fit the usual Linux fallback.
+  await blue.page.addStyleTag({ content: '#shift-ribbon { font-family: "DejaVu Serif", serif }' })
   await ready(crew)
+  await all((a) => text(a, '#shift-ribbon', '5 days until Christmas!'))
+  await sleep(1000)
+  await all(ribbonFits)
   assert.equal(room.s.difficulty, 'easy')
   assert.deepEqual(room.s.orders, [{ kind: 'car', day: 1, qty: 3, done: 0 }])
   await all((a) => hidden(a, '#shift-ribbon'))
@@ -217,14 +228,27 @@ try {
   await all(async (a) => {
     assert.equal(a.s.day, 2)
     await text(a, '#clock', 'Dec 21')
-    await hidden(a, '#shift-ribbon')
-    await guide(a, false)
+    await text(a, '#guide', 'Workbench')
+    await text(a, '#lesson', '2 sticks and 1 stone')
+    await text(a, '#shift-ribbon', '4 days until Christmas!')
+    await ribbonFits(a)
   })
   await shot(red, 'day-two')
+  // Arriving at the bench retires only this player's marker. Walking
+  // back out of range must not restart it.
+  room.pose(0, bench.x, bench.z + 2, bench)
+  await text(red, '#prompt', 'Workbench')
+  await guide(red, false)
+  room.pose(0, 0, 6)
+  await hidden(red, '#prompt')
+  await guide(red, false)
+  await text(blue, '#guide', 'Workbench')
+  await key(blue, 'j')
+  await guide(blue, false)
   await key(red, 'j')
   await guide(red)
-  await guide(blue, false)
-  note('Day two returns every elf to manual guidance. Red can opt back in with J.')
+  await text(green, '#guide', 'Workbench')
+  note('Day two marks the Workbench once per elf. Arriving or pressing J clears it locally.')
   assert.deepEqual(d.errors, [])
   await save('day-one', { ...report, network: d.network(), errors: d.errors })
   console.log('passed day-one')

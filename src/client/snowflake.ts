@@ -16,9 +16,10 @@ import type { Elf } from '../game/player.ts'
 import { orderGoal } from '../game/planner.ts'
 import { crafts } from '../game/recipes.ts'
 import type { World } from '../game/world.ts'
+import { tune } from '../game/rules.ts'
 import { paintCabin } from './cabin.ts'
 import { icon } from './icons.ts'
-import { el, html, points, txt, votes, type Send } from './signs.ts'
+import { count, el, html, points, txt, votes, type Send } from './signs.ts'
 
 const arms: Family[] = ['Wrapping', 'Toys', 'Tools', 'Weapons', 'Defenses', 'Mobility']
 // Position forks independently of the prerequisite graph. For example both
@@ -55,7 +56,8 @@ function position(family: Family, x: number, r: number) {
   const a = (arms.indexOf(family) * Math.PI) / 3
   const left = 50 + (x * Math.cos(a) + r * Math.sin(a)) / 8,
     top = 50 + (x * Math.sin(a) - r * Math.cos(a)) / 8
-  return 'left:' + left.toFixed(2) + '%;top:' + top.toFixed(2) + '%'
+  // Align the same fraction of each tooltip with its node to keep it over the glass.
+  return '--x:' + left.toFixed(2) + '%;left:var(--x);top:' + top.toFixed(2) + '%'
 }
 function filigree() {
   let crystals = ''
@@ -156,59 +158,170 @@ function nodes() {
 }
 
 function state(s: World, k: Design) {
-  return s.owned.includes(k)
-    ? 'owned'
-    : s.chosen[k]
-      ? 'tonight'
-      : buyBlock(s, k)
-        ? 'locked'
-        : 'available'
+  if (s.owned.includes(k)) return 'owned'
+  if (s.chosen[k]) return 'tonight'
+  if (designs[k].requires.some((id) => !known(s, id))) return 'locked'
+  return price(s, k) > s.bank ? 'unaffordable' : 'available'
 }
 
-function tomorrow(s: World, crew: number) {
-  if (s.day === 1) {
-    const sled = known(s, 'sled')
-    return (
-      '<h3>' +
-      (sled ? 'Sled chosen' : 'Try the sled') +
-      '</h3><p>' +
-      (sled
-        ? 'Craft a sled at the Workbench. Push it with G or hop on with V.'
-        : 'Load up at Timber Run, ride downhill and press E near the chest to unload everything.') +
-      '</p><small>Make an axe at the Workbench with 2 sticks and 1 stone.</small>'
-    )
+type NodeState = ReturnType<typeof state>
+
+function badge(mode: NodeState, cost: number) {
+  switch (mode) {
+    case 'available':
+      return ''
+    case 'owned':
+      return icon('tick')
+    case 'tonight':
+      return icon('undo')
+    case 'locked':
+      return icon('lock')
+    case 'unaffordable':
+      return String(cost)
   }
-  const day = s.day + 1
-  const mechanical = known(s, 'mechanical')
-  const electronic = known(s, 'electronic')
-  const target = orderGoal(day, crew, mechanical, electronic, s.difficulty)
-  const each =
-    orderGoal(day, crew, false, true, s.difficulty) - orderGoal(day, crew, true, true, s.difficulty)
-  const tip =
-    mechanical && electronic
-      ? 'Your crew can make robots and consoles, so Santa asks for ' + 2 * each + ' fewer toys.'
-      : mechanical || electronic
-        ? (mechanical
-            ? 'Learn to make consoles with Electronic toys.'
-            : 'Learn to make robots with Mechanical toys.') +
-          ' Santa will ask for ' +
-          each +
-          ' fewer toys tomorrow.'
-        : 'Learn to make robots or consoles. Each new recipe means ' +
-          each +
-          ' fewer toys to deliver tomorrow.'
+}
+
+function legend() {
+  const sample = (mode: 'available' | 'tonight' | 'owned', label: string) =>
+    '<div><i aria-hidden="true" class="node ' +
+    mode +
+    '"><span class="crystal"></span><span class="pin-state">' +
+    badge(mode, 0) +
+    '</span></i>' +
+    label +
+    '</div>'
   return (
-    '<h3 id="tomorrow" aria-live="polite">Tomorrow · up to ' +
-    target +
-    ' new toys</h3>' +
-    '<p>' +
+    sample('available', 'Available') + sample('tonight', 'Proposed') + sample('owned', 'Unlocked')
+  )
+}
+
+function sledTip(s: World) {
+  const chosen = known(s, 'sled')
+  const cost = price(s, 'sled')
+  const tip = chosen
+    ? 'Craft it tomorrow at the Workbench.'
+    : cost > s.bank
+      ? 'Save your points for another night.'
+      : 'Unlock tonight and craft it tomorrow.'
+  return (
+    '<div class="eyebrow">' +
+    (chosen ? 'Bought tonight' : 'Recommended upgrade') +
+    '</div><button class="suggestion" data-select="sled">' +
+    icon('sled') +
+    'Sled <b>' +
+    (chosen ? icon('tick') : points(cost)) +
+    '</b></button>' +
+    '<p>Haul ' +
+    tune.sledCapacity +
+    ' items in one trip. ' +
     tip +
     '</p>'
   )
 }
+
+function lastNightPicks(s: World) {
+  const toy = (['mechanical', 'electronic'] as const).find((id) => !buyBlock(s, id))
+  const gear = designIds
+    .filter(
+      (id) =>
+        (designs[id].family === 'Weapons' || designs[id].family === 'Defenses') && !buyBlock(s, id),
+    )
+    .sort((a, b) => price(s, b) - price(s, a))
+
+  // Reserve the recipe's slot when possible, including any price rise on the next purchase.
+  if (toy) {
+    const designOrder = [...s.designOrder]
+    designOrder[nextDesign(s)] = toy
+    const afterToy = { ...s, designOrder, bank: s.bank - price(s, toy) }
+    const pair = gear.find((id) => !buyBlock(afterToy, id))
+    if (pair) return { gear: pair, toy }
+  }
+  return { gear: gear[0], toy }
+}
+
+function christmasEve(s: World, saving: number) {
+  const { gear, toy } = lastNightPicks(s)
+  function suggestion(id: Design) {
+    return (
+      '<button class="suggestion" data-select="' +
+      id +
+      '">' +
+      icon(id) +
+      designs[id].name +
+      '<b>' +
+      (id === toy ? '−' + saving + ' toys · ' : '') +
+      points(price(s, id)) +
+      '</b></button>'
+    )
+  }
+  return (
+    (gear || toy ? '<div class="eyebrow">Recommended</div>' : '') +
+    (gear ? suggestion(gear) : '') +
+    (toy ? suggestion(toy) : '') +
+    '<p>Fill every order or prepare to fight Santa.</p>'
+  )
+}
+
+function tomorrow(s: World, crew: number) {
+  const day = s.day + 1
+  const mechanical = known(s, 'mechanical')
+  const electronic = known(s, 'electronic')
+  const goal = (robots: boolean, consoles: boolean) =>
+    orderGoal(day, crew, robots, consoles, s.difficulty)
+  const base = goal(false, false)
+  const target = goal(mechanical, electronic)
+  const remaining = s.orders.reduce((n, o) => n + o.qty - o.done, 0)
+  const heading =
+    '<h3>' +
+    (day === 5 ? 'Christmas Eve' : 'Tomorrow’s order') +
+    '</h3>' +
+    '<div id="tomorrow">Up to ' +
+    (target < base ? '<s aria-hidden="true">' + base + '</s> ' : '') +
+    '<strong>' +
+    target +
+    '</strong> new toys</div>' +
+    (remaining ? '<small>Plus ' + count(remaining, 'unfinished toy') + '</small>' : '')
+  if (day === 2) return heading + sledTip(s)
+
+  const minimum = goal(true, true)
+  const each = base - goal(true, false)
+  if (day === 5) return heading + christmasEve(s, each)
+
+  function recipe(id: 'mechanical' | 'electronic') {
+    const applied = known(s, id)
+    return (
+      '<button class="suggestion' +
+      (applied ? ' applied' : '') +
+      '" data-select="' +
+      id +
+      (applied ? '" aria-label="' + designs[id].name + ' applied, ' + each + ' fewer toys' : '') +
+      '">' +
+      icon(id) +
+      designs[id].name +
+      '<b>' +
+      (applied ? icon('tick') : '') +
+      '−' +
+      each +
+      ' toys</b></button>'
+    )
+  }
+  const hint = known(s, 'pickaxe')
+    ? ''
+    : '<small>Both require the <button data-select="pickaxe">Pickaxe ↗</button></small>'
+  return (
+    heading +
+    '<div class="eyebrow">' +
+    (target === minimum ? 'Order reduced' : 'Unlock to reduce the order') +
+    '</div>' +
+    recipe('mechanical') +
+    recipe('electronic') +
+    hint
+  )
+}
+
 function pricingNote(s: World) {
   const i = nextDesign(s)
-  if (i < pricing[0].until - 2) return '<small>Unspent points carry forward.</small>'
+  if (i < pricing[0].until - 2) return ''
   const level = pricing.findIndex((tier) => i < tier.until)
   if (level < 0) return '<small>All designs chosen.</small>'
   const current = premium(i)
@@ -231,9 +344,11 @@ function preview(s: World, k: Design) {
     ? 'Owned'
     : purchase
       ? 'Chosen tonight · ' + purchase
-      : blocked
-        ? 'Locked'
-        : 'Available'
+      : state(s, k) === 'unaffordable'
+        ? 'Cost'
+        : blocked
+          ? 'Locked'
+          : 'Available'
   const install =
     d.station === 'wrap' ? 'Wrapping table' : d.station === 'mill' ? 'Magic Mill' : 'Workbench'
   const station = d.station
@@ -324,21 +439,18 @@ function frame(s: World) {
     ' Night ' +
     s.day +
     '</span><h1 class="etching">Dream Upgrades</h1>' +
-    '<span>' +
+    '<div class="bank"><span>' +
     icon('star') +
-    '<b id="team-points"></b></span></div>' +
+    '<b id="team-points"></b></span><div id="rates"></div></div></div>' +
     '<div id="branches">' +
     nodes() +
     '</div>' +
     '<section id="plan" class="plaque panel"></section>' +
-    '<section id="planning"></section><section id="night-go"><div id="sleepers"></div><button data-ready class="gold">Ready for dawn</button></section>' +
-    '<section id="key"><span><i></i> Available</span><span><i>' +
-    icon('tick') +
-    '</i> Owned</span><span><i>' +
-    icon('star') +
-    '</i> Tonight</span><span><i>' +
-    icon('lock') +
-    '</i> Locked</span></section>'
+    '<section id="planning" class="plaque panel" aria-live="polite"></section>' +
+    '<section id="night-go"><div id="sleepers"></div><button data-ready class="gold">Ready for dawn</button></section>' +
+    '<section id="key" aria-label="Upgrade key">' +
+    legend() +
+    '</section>'
   )
 }
 
@@ -366,7 +478,11 @@ export function snowflake(send: Send) {
     if (drawn !== s.round) {
       host.innerHTML = frame(s)
       drawn = s.round
-      selected = s.day === 1 ? 'sled' : (designIds.find((k) => !buyBlock(s, k)) ?? 'sled')
+      const picks = s.day === 4 ? lastNightPicks(s) : undefined
+      selected =
+        s.day === 1
+          ? 'sled'
+          : (picks?.gear ?? picks?.toy ?? designIds.find((k) => !buyBlock(s, k)) ?? 'sled')
       lastState = lastVotes = lastCrew = ''
     }
     const crew = Object.values(s.players)
@@ -389,40 +505,28 @@ export function snowflake(send: Send) {
     if (lastState === status) return
     lastState = status
     txt(el('#team-points'), s.bank + ' team ' + (s.bank === 1 ? 'point' : 'points'))
+    html(el('#rates'), pricingNote(s))
     txt(el('#central-points'), String(s.bank))
     for (const k of designIds) {
       const node = el('[data-node="' + k + '"]'),
         mode = state(s, k)
+      const cost = price(s, k)
+      const detail =
+        mode === 'tonight'
+          ? 'chosen by ' + s.chosen[k]
+          : mode === 'owned'
+            ? 'Owned'
+            : (buyBlock(s, k) ?? 'Available') + ' · ' + points(cost)
       node.className = 'node ' + mode + (selected === k ? ' selected' : '')
       node.setAttribute('aria-pressed', String(selected === k))
-      node.setAttribute(
-        'aria-label',
-        designs[k].name + ' · ' + (mode === 'tonight' ? 'chosen by ' + s.chosen[k] : mode),
-      )
-      txt(
-        node.querySelector('.tooltip')!,
-        designs[k].name +
-          (s.chosen[k]
-            ? ' · ' + s.chosen[k]
-            : mode === 'owned'
-              ? ' · Owned'
-              : ' · ' + points(price(s, k))),
-      )
-      html(
-        node.querySelector('.pin-state')!,
-        mode === 'available'
-          ? ''
-          : icon(mode === 'locked' ? 'lock' : mode === 'owned' ? 'tick' : 'star'),
-      )
+      const label = designs[k].name + ' · ' + detail
+      node.setAttribute('aria-label', label)
+      txt(node.querySelector('.tooltip')!, label)
+      html(node.querySelector('.pin-state')!, badge(mode, cost))
       el('[data-line="' + k + '"]').setAttribute('class', mode)
     }
     html(el('#plan'), preview(s, selected))
-    html(
-      el('#planning'),
-      tomorrow(s, crew.length) +
-        '<small class="planning-vote">Anyone can undo tonight’s choices. Changes reset ready votes.</small>' +
-        pricingNote(s),
-    )
+    html(el('#planning'), tomorrow(s, crew.length))
   }
   return { update }
 }

@@ -390,7 +390,7 @@ async function emptyOpening(d, report, t) {
   assert.equal(await red.page.locator('.night-head h1').textContent(), 'Dream Upgrades')
   await shot(red, 'snowflake')
   assert.equal(await red.page.getAttribute('[data-node="sled"]', 'aria-pressed'), 'true')
-  assert.equal(await blue.page.locator('#planning svg').count(), 0)
+  await blue.page.locator('#planning [data-select="sled"] .i-sled').waitFor()
   assert.equal(await blue.page.isDisabled('[data-buy="sled"]'), true)
   await shot(blue, 'sled-suggestion')
   await buy(red, 'barricade')

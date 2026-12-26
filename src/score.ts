@@ -25,6 +25,8 @@ export function needsSeek(
 export function scoreAt(s: World, now: number): Passage | undefined {
   const age = Math.max(0, now - s.started) / 1000
   switch (s.phase) {
+    case 'waiting':
+      return { name: 'dreams', seconds: age, level: 0.125, loop: true }
     case 'working': {
       const left = (s.deadline - now) / 1000
       if (s.dusk) {

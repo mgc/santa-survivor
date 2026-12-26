@@ -1,5 +1,5 @@
 import type { Camera } from 'three'
-import { musicMuted, muted, toggleMusic, toggleSound } from '../audio.ts'
+import { musicMuted, muted, needsAudioGesture, toggleMusic, toggleSound } from '../audio.ts'
 import { designs, type Design } from '../game/designs.ts'
 import { difficulties, difficultyRules } from '../game/difficulty.ts'
 import { dist } from '../game/geometry.ts'
@@ -28,13 +28,15 @@ import { tally } from './tally.ts'
 export { el } from './signs.ts'
 
 const mornings = [
-  ['5 days until Christmas!', 'Make as many presents as you can'],
-  ['4 days until Christmas!', 'Unfinished orders are still on Santa’s list.'],
-  ['3 days until Christmas!', 'Work together. Watch each other’s backs at dusk.'],
-  ['Tomorrow is Christmas Eve!', 'Finish the presents, or prepare for battle.'],
-  ['CHRISTMAS EVE', 'Santa’s coming, and you better watch out.'],
+  ['5 days until Christmas!', 'Make as many presents as you can!'],
+  ['4 days until Christmas!', 'Missed gifts stay on Santa’s list.'],
+  ['3 days until Christmas!', 'Watch each other’s backs at dusk.'],
+  ['2 days until Christmas!', 'Finish the gifts or prepare to fight.'],
+  ['CHRISTMAS EVE', 'Santa’s coming. Watch out!'],
 ]
-const ribbonMs = 4000
+// Includes the unfurl and fade.
+const morningMs = 10_000
+const guidanceMs = 4000
 const praiseMs = 5500
 
 function lobbyView(send: Send) {
@@ -132,6 +134,7 @@ export function createHud(camera: Camera, send: Send, menuChanged: () => void) {
   const lobby = el('#lobby'),
     room = el('#room'),
     controls = el('#controls'),
+    enableSound = el('#enable-sound'),
     play = el('#play'),
     ribbon = el('#shift-ribbon'),
     prompt = el('#prompt'),
@@ -150,7 +153,7 @@ export function createHud(camera: Camera, send: Send, menuChanged: () => void) {
     pinned: Destination | undefined
   let begun = 0,
     notice = 0
-  let praiseLeft = 0,
+  let ribbonLeft = 0,
     lastVisible = 0
   let previous: World | undefined
   const station = menus(send, menuChanged, navigate, selectPaper)
@@ -189,17 +192,37 @@ export function createHud(camera: Camera, send: Send, menuChanged: () => void) {
     note.hidden = false
     notice = performance.now() + 2500
   }
-  function announce(title: string, message: string, duration: number, age = 0) {
+  function announce(title: string, message: string, duration: number) {
     txt(el('#shift-ribbon strong'), title)
     txt(el('#shift-ribbon span'), message)
     ribbon.classList.toggle('complete', duration === praiseMs)
-    ribbon.style.animationDuration = duration + 'ms'
-    ribbon.style.animationDelay = -age + 'ms'
+    ribbon.classList.toggle('opening', duration === morningMs)
+    ribbon.style.setProperty('--duration', duration + 'ms')
+    ribbonLeft = duration
+    lastVisible = 0
     ribbon.hidden = false
+  }
+  function updateRibbon(s: World, time: number) {
+    if (ribbon.hidden) return
+    // The room clock keeps running while a player reads a menu. Pause
+    // only the local ribbon so they never miss the message behind it.
+    if (play.hidden) {
+      lastVisible = 0
+      return
+    }
+    if (lastVisible) ribbonLeft -= time - lastVisible
+    lastVisible = time
+    if (ribbonLeft <= 0) ribbon.hidden = true
+    // Let lessons resume beneath the morning ribbon at their usual time.
+    if (ribbon.classList.contains('opening') && ribbonLeft <= morningMs - guidanceMs) {
+      ribbon.classList.remove('opening')
+      if (s.day === 3 && s.orders.some((o) => o.kind === 'bird' && o.done < o.qty))
+        toast('Pinecones · Lift a friend with Q. The rider picks with E.')
+    }
   }
   function reset(time: number) {
     begun = time
-    praiseLeft = lastVisible = 0
+    ribbonLeft = lastVisible = 0
     ribbon.hidden = true
     notice = 0
     station.close()
@@ -207,7 +230,6 @@ export function createHud(camera: Camera, send: Send, menuChanged: () => void) {
     requested = dismissed = false
     const dawn = state?.phase === 'snowflake'
     state = local = undefined
-    el('#loading').hidden = true
     lobby.hidden = play.hidden = shipment.hidden = ending.hidden = note.hidden = true
     cabin.hidden = !dawn
     cabin.inert = dawn
@@ -328,8 +350,8 @@ export function createHud(camera: Camera, send: Send, menuChanged: () => void) {
         if (s.delivered > previous.delivered && learning(s) && !starLit(previous) && starLit(s)) {
           // Only the required gifts count. An unmatched parcel earns a
           // bonus and never triggers or repeats the celebration.
-          praiseLeft = praiseMs
-          ribbon.hidden = note.hidden = true
+          note.hidden = true
+          announce('Great work, elves!', 'Make extra gifts. Stock up for tomorrow.', praiseMs)
         } else if (s.delivered > previous.delivered) {
           const today = s.orders.filter((o) => o.day === s.day)
           const done = today.reduce((n, o) => n + o.done, 0),
@@ -348,20 +370,12 @@ export function createHud(camera: Camera, send: Send, menuChanged: () => void) {
     previous = s
   }
   function update(s: World, p: Elf, others: Elf[], now: number, time: number) {
-    const age = now - s.started
-    if (!s.drill && !state && s.phase === 'working' && age < 1000) {
+    if (!s.drill && !state && s.phase === 'working' && now - s.started < 1000) {
       const [title, message] = mornings[s.day - 1]
-      announce(title, message, ribbonMs, age)
-    }
-    // Check the crew's current needs after the ribbon, even if the room clock jumped.
-    if (!ribbon.hidden && !praiseLeft && age >= ribbonMs) {
-      ribbon.hidden = true
-      if (age < ribbonMs + 1000 && !station.active) {
-        if (s.day === 2 && p.hand?.kind !== 'axe' && !p.pack.some((item) => item?.kind === 'axe'))
-          toast('Craft an axe at the Workbench with 2 sticks and 1 stone.')
-        else if (s.day === 3 && s.orders.some((o) => o.kind === 'bird' && o.done < o.qty))
-          toast('Pinecones · Lift a friend with Q. The rider picks with E.')
-      }
+      announce(title, message, morningMs)
+      // A single destination on the second morning. Reaching the bench,
+      // choosing another pin or pressing J clears it like a map waypoint.
+      if (s.day === 2) pinned = 'bench'
     }
     state = s
     local = p
@@ -375,6 +389,7 @@ export function createHud(camera: Camera, send: Send, menuChanged: () => void) {
     room.classList.toggle('working', s.phase === 'working')
     room.classList.toggle('dream', s.phase === 'snowflake')
     controls.hidden = s.phase !== 'waiting'
+    enableSound.hidden = controls.hidden || !needsAudioGesture()
     if (s.phase === 'waiting') {
       lobby.hidden = !!station.active
       waiting(s, p)
@@ -382,21 +397,7 @@ export function createHud(camera: Camera, send: Send, menuChanged: () => void) {
     }
     if (live(s)) {
       play.hidden = !!station.active
-      // An elf using a station gets the whole message after closing it.
-      if (praiseLeft) {
-        if (play.hidden) lastVisible = 0
-        else {
-          if (ribbon.hidden)
-            announce(
-              'Great work, elves!',
-              'Make extra presents and gather supplies for tomorrow.',
-              praiseMs,
-            )
-          if (lastVisible) praiseLeft = Math.max(0, praiseLeft - (time - lastVisible))
-          lastVisible = time
-          if (!praiseLeft) ribbon.hidden = true
-        }
-      }
+      updateRibbon(s, time)
       if (station.active) {
         guide = undefined
         return
@@ -404,7 +405,9 @@ export function createHud(camera: Camera, send: Send, menuChanged: () => void) {
       if (pinned) {
         const item = Object.hasOwn(branches, pinned) ? 'cone' : pinned
         const reached =
-          Object.hasOwn(places, pinned) && dist(p, places[pinned as keyof typeof places]) < 2.8
+          pinned === 'bench'
+            ? stationAt(p, s) === 'bench'
+            : Object.hasOwn(places, pinned) && dist(p, places[pinned as keyof typeof places]) < 2.8
         const gathered = p.hand?.kind === 'bundle' && p.hand.items.some((k) => k === item)
         if (reached || (gathered && (learning(s) || item === 'cone'))) pinned = undefined
       }
