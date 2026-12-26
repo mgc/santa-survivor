@@ -169,6 +169,7 @@ export function elf(scene: T.Scene, m: Models, index: number) {
       const stroke = Math.sin(Math.PI * clamp(boost / 325, 0, 1))
       const sighted = item?.kind === 'bow' || item?.kind === 'shotgun' || item?.kind === 'grenade'
       const placing =
+        item?.kind === 'barrel' ||
         item?.kind === 'sled' ||
         item?.kind === 'barricade' ||
         item?.kind === 'trap' ||
@@ -234,7 +235,14 @@ export function elf(scene: T.Scene, m: Models, index: number) {
       const tool = canStow(item)
       const action = Math.max(stroke, attack)
       const armSide = index === 1 && !tool ? -1 : 1
-      const span = isToy(item) ? 0.238 : item?.kind === 'bundle' ? 0.181 : 0.27
+      const span =
+        item?.kind === 'barrel'
+          ? 0.365
+          : isToy(item)
+            ? 0.238
+            : item?.kind === 'bundle'
+              ? 0.181
+              : 0.27
       if (tool) {
         const low = item.kind === 'shotgun' || item.kind === 'bow'
         load.position.set(
@@ -250,6 +258,9 @@ export function elf(scene: T.Scene, m: Models, index: number) {
           -0.244 - 0.101 * Math.sin(phase) * run + 0.26 * stroke,
           'YXZ',
         )
+      } else if (item?.kind === 'barrel') {
+        load.position.set(0, 0.864 + bob + 0.04 * reach, -0.654 - 0.033 * run)
+        load.rotation.set(0.046 * run * Math.cos(phase), 0, turn * 0.074)
       } else {
         // Cradle the bottom edge with one hand and steady the side with
         // the other. The parcel and its tag peek out beyond the cape.

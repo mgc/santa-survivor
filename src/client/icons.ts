@@ -278,6 +278,11 @@ const images = {
   audio:
     path('M2 12H9L16 4V28L9 20H2Z', gold) + ink('M21 11Q27 16 21 21M25 6Q35 16 25 26', gold, 2.6),
   muted: path('M2 12H9L16 4V28L9 20H2Z', gold) + ink('M21 12L29 20M21 20L29 12', red, 3),
+  barrel:
+    path('M7 5Q16 2 25 5Q30 16 25 27Q16 30 7 27Q2 16 7 5Z', red) +
+    path('M7 5Q16 0 25 5Q16 10 7 5Z', wood) +
+    ink('M6 9Q16 13 26 9M5 16Q16 20 27 16M6 24Q16 28 26 24', iron, 2.6) +
+    ink('M16 5Q14 1 21 1', gold, 1.7),
   arrow: path('M16 2L29 29L16 22L3 29Z', gold),
   map:
     path('M3 7L12 3L21 7L29 3V25L21 29L12 25L3 29Z', wood) +

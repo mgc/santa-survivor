@@ -173,6 +173,11 @@ try {
     await key(red, button)
     await agree(d.crew, (a) => !!a.s.players[red.p.id].sled)
     await capture('run-' + button)
+    for (const { page } of d.crew)
+      assert.doesNotMatch(
+        await page.innerText('#play'),
+        /explosive|barrel|instant blast|sled impact/i,
+      )
     const life = red.p.hp,
       at = red.s.now
     await keys(red, 'w')
@@ -197,7 +202,8 @@ try {
     await agree(d.crew, (a) => !a.s.players[red.p.id].sled)
     await sleep(1140)
   }
-  assert(!red.s.barrels.length)
+  assert.equal(red.s.barrels.length, 2)
+  assert(red.s.barrels.every((b) => b.z < -70))
   await place([1.4, 13.3, 0.26, 88], [2.31, 11.53, 1.718, 8])
   room.change((s) => {
     s.sleds = []

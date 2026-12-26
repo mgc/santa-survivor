@@ -293,7 +293,9 @@ export async function rescue(d, report, t) {
   })
   t.pose(0, 7.22, -4.51)
   t.pose(1, -1.66, -4.38)
-  t.advance(t.s.deadline - t.s.now - tune.duskStart - 7000)
+  // Start at the Fen reminder so Blue can use daylight for the outbound
+  // trip. Both mill cycles, rescue and handoffs still run on the room clock.
+  t.advance(t.s.deadline - t.s.now - tune.duskStart - 28000)
   await agree(d.crew, (a) => a.s.day === 4)
   const stats = (report.shift = { day: 4, loads: [], parcels: [] })
   await Promise.all([

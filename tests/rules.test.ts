@@ -29,14 +29,39 @@ test('a private crew needs at least two explicit votes, not six; the seventh is 
   assert.equal(g.s.phase, 'waiting')
   g.disconnect('six', 123)
   assert.equal(g.s.phase, 'working')
-  assert.equal(g.s.deadline, 123 + 360_000)
+  assert.equal(g.s.deadline, 123 + 300_000)
   g.join('six', 124)
   assert.equal(g.s.players.six.i, 5)
   assert.equal(g.s.players.six.ready, false)
-  assert.equal(g.s.deadline, 123 + 360_000)
+  assert.equal(g.s.deadline, 123 + 300_000)
   const pair = new Trial()
   assert.equal(pair.s.phase, 'working')
   assert.equal(pair.s.orders[0].qty, 3)
+})
+
+test('every working date gives four full minutes of daylight, one minute of dusk and one bell', () => {
+  const t = new Trial(2)
+  for (let day = 1; day <= 5; day++) {
+    const { s } = t
+    assert.equal(s.day, day)
+    assert.equal(s.phase, 'working')
+    assert.equal(s.deadline - s.started, 300_000)
+    t.game.advance(s.started + 239_999)
+    assert(!s.dusk && !s.enemies.length)
+    t.game.advance(s.started + 240_000)
+    assert(s.dusk && s.enemies.length)
+    assert.equal(s.deadline - s.now, 60_000)
+    t.game.advance(s.deadline - 1)
+    assert.equal(s.phase, 'working')
+    assert(s.dusk)
+    t.bell()
+    assert.equal(s.phase, 'tally')
+    assert.equal(s.tally?.day, day)
+    assert(!s.enemies.length)
+    t.reveal()
+    if ((s.phase as string) === 'snowflake') t.unanimous()
+  }
+  assert.equal(t.s.phase, 'siege')
 })
 
 test('a complete first toy uses two shared loads, wrapping, drop recovery and one deliberate delivery', () => {

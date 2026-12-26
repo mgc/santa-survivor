@@ -17,11 +17,15 @@ import {
   tune,
 } from './driver.mjs'
 import { spawnEnemy } from '../src/game/combat.ts'
+import { strike } from '../src/game/damage.ts'
 import { eve } from './scenes.mjs'
 import { designIds } from '../src/game/designs.ts'
 
 import { frames } from './sampling.mjs'
 
+// The six-seat stream reaches 51 fallen enemies. Stage the same load
+// before the timed siege sample, scattered along the two approaches.
+const battlefield = 51
 function busyRoom(t) {
   t.change((s, crew) => {
     s.weather = 'snow'
@@ -40,6 +44,16 @@ function busyRoom(t) {
       [-6, -3],
     ])
       spawnEnemy(s, 'minion', { x, z }, 300)
+    for (let i = 0; i < battlefield; i++) {
+      const spot = {
+        x: Math.cos(i * 2.4) * (2.3 + 1.72 * Math.sqrt(i)),
+        z: 3.5 + Math.sin(i * 2.4) * Math.sqrt(i),
+      }
+      const q = spawnEnemy(s, i === 0 ? 'bear' : i <= 3 ? 'wolf' : 'minion', spot)
+      q.yaw = bearing(q, { x: 0, z: 7 })
+      strike(s, q, q.hp, { x: 0, z: 7 })
+      s.enemies.pop()
+    }
     for (const [kind, x, z, yaw] of [
       ['barricade', -7.5, 5.1, 0],
       ['barricade', 5.1, 3.8, -0.58],
@@ -122,6 +136,7 @@ export async function measure(d, report, room) {
     const sample = async () => {
       const moving = [],
         monsters = [],
+        fallen = [],
         hp = [],
         defenses = []
       while (driving) {
@@ -131,6 +146,7 @@ export async function measure(d, report, room) {
             .length,
         )
         monsters.push(s.enemies.length)
+        fallen.push(s.corpses.length)
         defenses.push(s.defenses.filter((b) => b.hp > 0).length)
         hp.push(a.p.hp)
         await sleep(132)
@@ -143,6 +159,7 @@ export async function measure(d, report, room) {
       return {
         teammatesMoving: range(moving),
         enemies: range(monsters),
+        corpses: range(fallen),
         defenses: range(defenses),
         health: range(hp),
       }
@@ -168,7 +185,10 @@ export async function measure(d, report, room) {
     assert(interval.visible)
     assert.equal(a.s.phase, siege ? 'siege' : 'working')
     assert(report.scene.teammatesMoving.mean >= 3.3)
-    if (siege) assert(report.scene.enemies.mean >= 4)
+    if (siege) {
+      assert(report.scene.enemies.mean >= 4)
+      assert(report.scene.corpses.min >= battlefield)
+    }
   } finally {
     driving = false
     clearInterval(timer)
@@ -278,7 +298,7 @@ export async function regions(d, report, t) {
     ],
   ]) {
     if (name === 'wisps') {
-      t.advance(t.s.deadline - t.s.now - tune.duskStart + 59100)
+      t.advance(t.s.deadline - t.s.now - tune.duskStart + 26400)
       await agree(d.crew, (a) => a.s.dusk)
     }
     poses.forEach(([x, z, yaw], i) => t.pose(i, x, z, yaw))
@@ -301,6 +321,7 @@ export async function regions(d, report, t) {
     })()
     const result = await Promise.all(d.crew.map((q) => frames(q.page, 5200)))
     await active
+    assert(d.crew.every((a) => a.s.phase === 'working' && a.s.dusk === (name === 'wisps')))
     report.regions[name] = result
     for (const { intervals, ...summary } of result) {
       assert(summary.visible)

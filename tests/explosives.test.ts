@@ -1,8 +1,18 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { creature, spawnEnemy } from '../src/game/combat.ts'
-import { barrelRadius, blast, inBlast, shotTargets, strike } from '../src/game/damage.ts'
+import {
+  barrelRadius,
+  blast,
+  detonate,
+  hurt,
+  ignite,
+  inBlast,
+  shotTargets,
+  strike,
+} from '../src/game/damage.ts'
 import { dist } from '../src/game/geometry.ts'
+import { target, placement } from '../src/game/interaction.ts'
 import { weapons } from '../src/game/items.ts'
 import { free } from '../src/game/movement.ts'
 import { tune } from '../src/game/rules.ts'
@@ -119,7 +129,7 @@ test('standing at the handles, creeping, and riding out of overlap do not trigge
   assert.equal(t.a.hp, 100)
 })
 
-test('two yard barrels stay clear of the east gate firing lane and wall placement', () => {
+test('two yard barrels and two at Split Crown leave firing lanes and wall placement clear', () => {
   const t = new Trial()
   const { a, b, s } = t
   assert.deepEqual(
@@ -127,6 +137,8 @@ test('two yard barrels stay clear of the east gate firing lane and wall placemen
     [
       [-19, 4],
       [20, 7.5],
+      [-49.5, -79.5],
+      [-42.75, -73.5],
     ],
   )
   for (const powder of s.barrels) assert(free(powder, 1.1, s))
@@ -169,7 +181,7 @@ test('every melee weapon, aimed shot and grenade lights one fuse and leaves time
     assert.equal(a.hp, 100)
     assert.equal(s.flashes.filter((f) => f.kind === 'blast' && f.barrelId === powder.id).length, 1)
     t.next()
-    assert.equal(s.barrels.length, 1)
+    assert.equal(s.barrels.length, 3)
   }
 })
 
@@ -209,7 +221,7 @@ test('competing hits never reset a fuse and the wire state survives flash expiry
   t.game.advance(due)
   t.game.advance(due)
   sync()
-  assert.equal(view.barrels.length, 1)
+  assert.equal(view.barrels.length, 3)
   assert.equal(view.flashes.filter((f) => f.kind === 'blast').length, 1)
   assert.equal(b.hp, 56)
 })
@@ -313,4 +325,100 @@ test('an overdue room tick settles pre-bell explosions and defers the exact cuto
     assert.equal(s.barrels.includes(powder), !before)
     assert.equal(a.hp, before ? 56 : 100)
   }
+})
+
+test('a ridge barrel can be claimed once, carried, previewed and placed under the same ID', () => {
+  const t = new Trial()
+  const { s, a, b } = t
+  const original = s.barrels[2]
+  const start = { ...original }
+  t.by('a', start)
+  t.by('b', start, 1.2, 0)
+  assert.equal(target(a, s)?.kind, 'barrel')
+  t.ok('a', 'e')
+  t.ok('b', 'e', {}, b.yaw, 0)
+  assert.equal(original.carrier, a.id)
+  assert.deepEqual(a.hand, { kind: 'barrel', id: original.id })
+  assert(!b.hand)
+  assert(!s.dropped.length)
+  assert.equal(s.barrels.length, 4)
+  assert.match(t.send('a', 'equip', { qty: 1 })!, /belt/)
+  t.settings('a', 'chest')
+  t.step()
+  assert.match(t.send('a', 'store')!, /barrel/)
+  assert(placement(a, s)?.blocked)
+  assert(t.send('a', 'e', {}, a.yaw, 150))
+  assert.equal(a.hand?.id, original.id)
+  t.by('a', { x: 0, z: 6 })
+  t.step()
+  assert(dist(a, original) < 0.75)
+  assert(dist(start, original) > 60)
+  assert(!slapTarget(a, s))
+  const q = placement(a, s)!
+  assert(!q.blocked)
+  t.ok('a', 'e')
+  assert(!a.hand)
+  assert(!original.carrier)
+  assert(dist(original, q) < 0.001)
+  t.by('b', original, -1.5, 0)
+  t.ok('b', 'e')
+  assert.equal(original.carrier, b.id)
+  t.ok('b', 'x')
+  assert(!b.hand && !original.carrier)
+  assert(!s.dropped.length)
+  assert.equal(s.barrels.length, 4)
+  const last = { ...original }
+  t.next()
+  assert.deepEqual(last, original)
+})
+
+test('a thrown or stolen barrel stays a target, drops on injury and releases on disconnect', () => {
+  const t = new Trial()
+  const { s, a, b } = t
+  const k = s.barrels[0]
+  t.by('a', k)
+  t.ok('a', 'e')
+  t.by('b', a, -1.4, 0)
+  t.ok('b', 'snatch')
+  assert.equal(k.carrier, b.id)
+  assert.equal(b.hand?.id, k.id)
+  assert(!a.hand)
+  hurt(s, b, 100, a)
+  assert(!k.carrier && !b.hand)
+  t.ok('a', 'e')
+  b.x = 3
+  t.by('a', k)
+  t.ok('a', 'e')
+  assert.equal(k.carrier, a.id)
+  t.game.disconnect(a.id, s.now)
+  assert(!k.carrier && !a.hand)
+  assert.equal(s.barrels.length, 4)
+  assert(!s.dropped.length)
+})
+
+test('lighting a held barrel drops it in place and its fuse cannot be pocketed or reset', () => {
+  const t = new Trial()
+  const { s, a, b } = t
+  const k = s.barrels[1]
+  t.by('a', k)
+  t.ok('a', 'e')
+  assert.equal(k.carrier, a.id)
+  ignite(s, k, b)
+  assert(!k.carrier && !a.hand)
+  const due = k.explodeAt!
+  t.ok('a', 'e')
+  assert(!a.hand)
+  ignite(s, k, a)
+  assert.equal(due, k.explodeAt)
+  t.advance(tune.barrelFuse)
+  assert(!s.barrels.includes(k))
+  assert.equal(a.hp, 56)
+  assert(!s.dropped.length)
+  const other = s.barrels[0]
+  t.by('a', other)
+  t.ok('a', 'e')
+  assert.equal(other.carrier, a.id)
+  detonate(s, other)
+  assert(!a.hand)
+  assert(!s.barrels.includes(other))
 })

@@ -1,11 +1,11 @@
 import * as T from 'three'
 import { clear } from './game/movement.ts'
-import { type Enemy, type EnemyKind, type Flash, type World } from './game/world.ts'
-import { bearing, clamp, diff, dist, type Vec } from './game/geometry.ts'
+import { type Enemy, type EnemyKind, type Corpse, type World } from './game/world.ts'
+import { clamp, diff, dist, type Vec } from './game/geometry.ts'
 import { elevation, onBridge, onDeck } from './game/terrain.ts'
 import { tune } from './game/rules.ts'
 import { snowHeight } from './snow.ts'
-import { attackSpec, coalFlight } from './game/combat.ts'
+import { attackSpec, coalFlight, lungeReach, santaTempo } from './game/combat.ts'
 import { contact, glow, Models, mix } from './models.ts'
 
 const smooth = T.MathUtils.smoothstep
@@ -122,6 +122,8 @@ function twoFeet(m: Models, parent: T.Group, boss: boolean, hand?: T.Vector3) {
     lunge: number,
     stagger: number,
     move?: SantaMove,
+    down = 0,
+    sideways = 1,
   ) => {
     const walk = Math.sin(phase) * run
     body.position.x = body.position.z = 0
@@ -151,15 +153,32 @@ function twoFeet(m: Models, parent: T.Group, boss: boolean, hand?: T.Vector3) {
         (boss ? 0.206 : 0.091) * lift
     }
 
-    if (!hood || !move?.kind) return
+    if (!hood) {
+      // Tin guards lose the glow in their eyes. Let the arms swing
+      // wide as the body falls back, then let the heavy boots splay.
+      const out = smooth(down, 12, 325)
+      const rest = smooth(down, 214, 608)
+      for (const { side, arm, leg, eye } of limbs) {
+        eye.visible = down < 87
+        arm.rotation.order = 'ZXY'
+        const near = side === sideways
+        turn(arm, out, -0.063, -side * 1.544 * rest, side * (near ? 0.92 : 1.39))
+        turn(leg, rest, near ? -0.245 : -0.32, 0.46 * side, side * (near ? 0.32 : 0.14))
+      }
+      return
+    }
+    if (!move?.kind) return
     const [left, right] = limbs
     // Freeze a cancelled gesture where it was interrupted, then settle
     // back into the base animation without completing a phantom hit.
     const now = t * 1000
     const flight = move.kind === 'coal' ? coalFlight : 0
-    const ms = (move.cancelled || now) - (move.impact - flight)
-    const p = clamp(1 + ms / (move.windup - flight), 0, 1)
-    const interrupted = move.cancelled ? smooth(now - move.cancelled, 0, 278) : 0
+    // Anchor the keyframes to release (throw) or contact (boot). Interrupts
+    // use the same tempo without changing the duration of a trap stun.
+    const elapsed = (move.cancelled || now) - (move.impact - flight)
+    const p = clamp(1 + elapsed / (move.windup - flight), 0, 1)
+    const ms = elapsed * santaTempo
+    const interrupted = move.cancelled ? smooth((now - move.cancelled) * santaTempo, 0, 278) : 0
     const weight = smooth(p, 0, 0.189) * (1 - smooth(ms, 277, 774)) * (1 - interrupted)
     const boot = right.leg
     if (move.kind === 'coal') {
@@ -270,7 +289,18 @@ function bear(m: Models, parent: T.Group) {
     }),
   )
   parent.scale.setScalar(1.419)
-  return (t: number, phase: number, run: number, wind: number, lunge: number, stagger: number) => {
+  return (
+    t: number,
+    phase: number,
+    run: number,
+    wind: number,
+    lunge: number,
+    stagger: number,
+    _move?: SantaMove,
+    down = 0,
+    sideways = 1,
+  ) => {
+    const slump = smooth(down, 108, 566)
     torso.rotation.set(
       0.089 * wind - 0.359 * lunge + 0.06 * stagger,
       0.071 * run * Math.sin(phase),
@@ -285,13 +315,19 @@ function bear(m: Models, parent: T.Group) {
       -0.061,
       0.243 + 0.069 * run * Math.sin(phase - 0.54) + 0.061 * wind + 0.145 * stagger,
     )
+    if (down) {
+      turn(mask, slump, -0.41, 0.142 * sideways, 0.267 * sideways)
+      crown.rotation.z +=
+        sideways * (0.182 * slump + 0.27 * Math.sin(Math.PI * clamp(down / 363, 0, 1)))
+    }
     for (const { side, end, hip, paw } of stride) {
       const angle = phase + side * end * Math.PI * 0.5 + end * 0.209
       const step = Math.sin(angle) * run
       const air = Math.max(0, -Math.cos(angle)) * run
       const kneeBias = end * (0.113 + 0.477 * air)
       hip.rotation.x = step * 0.498 + kneeBias
-      paw.rotation.x = -2 * kneeBias
+      hip.rotation.x += slump * (side === sideways ? 0.5 : 0.24) * end
+      paw.rotation.x = -2 * kneeBias - slump * 0.428 * end
       hip.position.y = 0.85 - 0.073 * step ** 2 + 0.047 * air
     }
   }
@@ -301,7 +337,7 @@ function bear(m: Models, parent: T.Group) {
 // a fraction of a stride apart. Each then travels backwards through the
 // body by exactly the distance the wolf covers while bearing its weight.
 const strideLength = 2.23
-const fallTime = 646
+const fallTime = 824
 function wolf(m: Models, parent: T.Group) {
   const roll = new T.Group(),
     body = new T.Group()
@@ -339,13 +375,13 @@ function wolf(m: Models, parent: T.Group) {
     sideways = 1,
   ) => {
     const collapse = smooth(down, 64, 381)
-    const sink = smooth(down, 465, fallTime)
+    const settle = smooth(down, 374, 583)
     const rise = Math.sin(Math.PI * clamp(down / 264, 0, 1))
     roll.rotation.z =
       sideways * (collapse * 1.571 + 0.156 * Math.sin(Math.PI * clamp((down - 243) / 209, 0, 1)))
     roll.position.set(
       -0.185 * sideways * collapse,
-      0.781 - 0.424 * collapse + 0.155 * rise - 0.87 * sink,
+      0.781 - 0.311 * collapse + 0.155 * rise - 0.055 * settle,
       0,
     )
     const breath = Math.sin(t * 4.39)
@@ -386,6 +422,8 @@ function wolf(m: Models, parent: T.Group) {
     )
     jaw.rotation.x =
       -0.113 - 0.056 * breath - 0.153 * run - 0.119 * stagger - 0.627 * bite + 0.081 * lunge
+    jaw.rotation.x -= 0.164 * collapse
+    tail.rotation.y += sideways * 0.283 * collapse
     eyes.visible = down < 91
     for (const { ear, light, side } of ears) {
       ear.rotation.set(
@@ -421,7 +459,8 @@ function wolf(m: Models, parent: T.Group) {
           ? snowHeight(px, pz)
           : elevation(px, pz)
       const grade = clamp(ground - parent.position.y, -0.32, 0.32)
-      const height = 0.071 + grade + air + (end < 0 ? 0.09 * lunge : 0) + 0.163 * collapse
+      const height =
+        0.071 + grade * (1 - collapse) + air + (end < 0 ? 0.09 * lunge : 0) + 0.163 * collapse
       if (!collapse)
         m.shadows.cast(
           px - 0.068 * s,
@@ -439,11 +478,39 @@ function wolf(m: Models, parent: T.Group) {
       const angle = Math.atan2(-dz, dy)
       const bend = end * Math.acos(Math.min(1, Math.hypot(dy, dz) / 0.824))
       hip.position.set(x, height + dy, z - dz)
+      hip.rotation.z = -sideways * 0.116 * collapse
       hip.rotation.x = angle + bend
       shin.rotation.x = -2 * bend
       paw.rotation.x = bend - angle - 0.85 * air - 0.376 * collapse
     }
   }
+}
+
+// A sweep only hits the part of its mark that the claw can reach. Cast
+// rays from the mark to the nearer edge of those two overlapping discs.
+function sweepRing(ring: T.RingGeometry, boss: Enemy, ground: number, progress: number) {
+  const { x, z } = boss.attackPos
+  const dx = boss.x - x,
+    dz = boss.z - z
+  const spec = attackSpec(boss)
+  const span = (spec.reach + lungeReach) ** 2 - dx * dx - dz * dz
+  const { thetaSegments: n, innerRadius } = ring.parameters
+  const points = ring.attributes.position
+  for (let i = 0; i <= n; i++) {
+    const a = (i * 2 * Math.PI) / n
+    const u = Math.cos(a),
+      v = -Math.sin(a)
+    const dot = u * dx + v * dz
+    const edge = dot + Math.sqrt(Math.max(0, span + dot * dot))
+    const r = progress * clamp(edge, 0, spec.radius)
+    const px = u * r,
+      pz = v * r
+    const height = Math.max(elevation(x + px, z + pz), snowHeight(x + px, z + pz)) - ground
+    points.setXYZ(i, px * innerRadius, -pz * innerRadius, height)
+    points.setXYZ(i + n + 1, px, -pz, height)
+  }
+  points.needsUpdate = true
+  ring.computeBoundingSphere()
 }
 
 export function visitor(scene: T.Scene, m: Models, hand?: T.Vector3) {
@@ -463,27 +530,38 @@ export function visitor(scene: T.Scene, m: Models, hand?: T.Vector3) {
     side: T.DoubleSide,
     depthWrite: false,
   })
+  function swingMarker(santa: boolean) {
+    const target = new T.Group()
+    const circle = new T.Mesh(santa ? ringGeo.clone() : ringGeo, red),
+      timer = new T.Mesh(santa ? ringGeo.clone() : timerGeo, white)
+    circle.rotation.x = timer.rotation.x = -Math.PI / 2
+    target.add(circle, timer)
+    target.visible = false
+    scene.add(target)
+    return { target, circle, timer }
+  }
   function rig(kind: EnemyKind) {
     const root = new T.Group()
     const shade = contact(root, kind === 'santa' ? 6.72 : 3.15, kind === 'santa' ? 5.9 : 2.75, 0.78)
+    // Tilt the animal or guard independently of its contact shadow.
+    const model = kind === 'bear' || kind === 'minion' ? new T.Group() : root
+    if (model !== root) root.add(model)
     const animal = kind === 'wolf' ? wolf(m, root) : undefined
     const update =
       kind === 'santa' || kind === 'minion'
-        ? twoFeet(m, root, kind === 'santa', hand)
+        ? twoFeet(m, model, kind === 'santa', hand)
         : kind === 'bear'
-          ? bear(m, root)
+          ? bear(m, model)
           : undefined
-    const target = new T.Group()
-    const circle = new T.Mesh(ringGeo, red),
-      timer = new T.Mesh(timerGeo, white)
-    circle.rotation.x = timer.rotation.x = -Math.PI / 2
-    target.add(circle, timer)
-    scene.add(root, target)
+    // A bear rears up and a wolf bares its teeth. Only the visitors
+    // on Christmas Eve mark a target on the snow.
+    const marker = kind === 'santa' || kind === 'minion' ? swingMarker(kind === 'santa') : undefined
+    scene.add(root)
     let phase = 0,
       run = 0,
       id = 0,
       lastSeen = 0,
-      side = 1,
+      settled = false,
       lastStrike = 0
     const gesture: SantaMove | undefined =
       kind === 'santa' ? { impact: 0, windup: 0, cancelled: 0 } : undefined
@@ -493,6 +571,12 @@ export function visitor(scene: T.Scene, m: Models, hand?: T.Vector3) {
       const snap = id !== e.id || move > 2.74 || now - lastSeen > 315
       const f = snap ? 1 : 1 - Math.exp(-dt * 20)
       if (snap) {
+        settled = false
+        root.rotation.set(0, -e.yaw, 0, 'YXZ')
+        if (model !== root) {
+          model.rotation.set(0, 0, 0)
+          model.position.set(0, 0, 0)
+        }
         lastStrike = 0
         phase = run = 0
       }
@@ -512,28 +596,37 @@ export function visitor(scene: T.Scene, m: Models, hand?: T.Vector3) {
         } else if (gesture.kind) {
           if (
             e.attackAt ||
-            now > gesture.impact + 780 ||
-            (gesture.cancelled && now > gesture.cancelled + 280)
+            now > gesture.impact + 780 / santaTempo ||
+            (gesture.cancelled && now > gesture.cancelled + 280 / santaTempo)
           )
             gesture.kind = undefined
           else if (now < gesture.impact && !gesture.cancelled) gesture.cancelled = now
         }
       }
       const swinging = attacking && !gesture?.kind
+      const newStrike = lastStrike !== e.attackAt
       if (swinging) lastStrike = e.attackAt
       else if (stunned || gesture?.kind) lastStrike = 0
       const wind = swinging ? clamp(1 - (e.attackAt - now) / cfg.windup, 0, 1) : 0
-      const lunge = clamp(1 - Math.abs(now - lastStrike) / 264, 0, 1)
+      const lungeTime = kind === 'santa' ? 264 / santaTempo : 264
+      const lunge = clamp(1 - Math.abs(now - lastStrike) / lungeTime, 0, 1)
       const hit = Math.sin(Math.PI * clamp((now - e.hitAt) / 380, 0, 1))
-      target.visible = swinging && !cinema && !stunned
-      if (target.visible) {
+      if (marker && swinging && !cinema && !stunned) {
+        const { target, circle, timer } = marker
+        target.visible = true
         const x = e.attackPos.x,
           z = e.attackPos.z
-        target.position.set(x, elevation(x, z) + 0.103, z)
-        target.scale.setScalar(cfg.radius)
-        timer.scale.setScalar(0.17 + 1.04 * wind)
-        target.rotation.z = Math.atan((elevation(x + 0.3, z) - elevation(x - 0.3, z)) / 0.6)
-        target.rotation.x = -Math.atan((elevation(x, z + 0.3) - elevation(x, z - 0.3)) / 0.6)
+        const ground = elevation(x, z)
+        target.position.set(x, ground + 0.103, z)
+        if (kind === 'santa') {
+          if (newStrike) sweepRing(circle.geometry, e, ground, 1)
+          sweepRing(timer.geometry, e, ground, 0.13 + 0.87 * wind)
+        } else {
+          target.scale.setScalar(cfg.radius)
+          timer.scale.setScalar(0.17 + 1.04 * wind)
+          target.rotation.z = Math.atan((elevation(x + 0.3, z) - elevation(x - 0.3, z)) / 0.6)
+          target.rotation.x = -Math.atan((elevation(x, z + 0.3) - elevation(x, z - 0.3)) / 0.6)
+        }
       }
       root.position.x = mix(root.position.x, e.x, f)
       root.position.z = mix(root.position.z, e.z, f)
@@ -554,8 +647,8 @@ export function visitor(scene: T.Scene, m: Models, hand?: T.Vector3) {
           smooth(step / (Math.max(dt, 0.001) * cfg.speed), 0.126, 0.782),
           1 - Math.exp(-dt * 16),
         )
-        // Compress during the warning ring, then thrust and close the
-        // jaw on the telegraphed strike even if the player dodges it.
+        // Crouch and snarl, then thrust and close the jaw on the
+        // telegraphed strike even if the player dodges it.
         const since = now - lastStrike
         const rush = smooth(since, -155, 8) * (1 - smooth(since, 48, 364))
         const bite = smooth(since, -593, -188) * (1 - smooth(since, -58, 39))
@@ -570,76 +663,76 @@ export function visitor(scene: T.Scene, m: Models, hand?: T.Vector3) {
       phase += dt * (kind === 'santa' ? 3.74 : kind === 'bear' ? 6.97 : 12.9) * run
       update?.(now * 0.001, phase, run, wind * (1 - lunge), lunge, hit, gesture)
     }
-    function fall(v: Flash, now: number) {
-      const age = now - v.at
-      const direction = bearing(v, v.from)
-      if (id !== -v.id) {
-        if (now - lastSeen > 315 || dist(root.position, v) > 1.45) root.rotation.y = -direction
-        id = -v.id
-        side = Math.sin(direction + root.rotation.y) > 0.01 ? 1 : -1
-      }
-      const push = 0.328 * smooth(age, 0, 381)
-      const x = v.x - Math.sin(direction) * push,
-        z = v.z + Math.cos(direction) * push
-      root.visible = true
-      root.position.set(x, elevation(x, z), z)
-      root.rotation.z = 0
+    function fall(v: Corpse, now: number) {
+      const age = clamp(now - v.at, 0, fallTime)
+      const slide = 1 - smooth(age, 0, kind === 'bear' ? 478 : 340)
+      const x = v.x - v.dx * slide,
+        z = v.z - v.dz * slide
+      const size = kind === 'bear' ? 1.72 : kind === 'wolf' ? 1.19 : 0.87
+      m.shadows.cast(x, z, size, size * 1.57, 0.876, v.yaw)
+      if (id === -v.id && settled) return
+      if (id !== v.id && id !== -v.id) run = phase = 0
+      id = -v.id
+      settled = age >= fallTime
+      const { side, yaw } = v
+      const lean = smooth(age, 65, 415)
+      // Fit the body to the drift in its own forward and lateral axes.
+      // Late joiners reconstruct this same resting pose from the room clock.
+      const c = Math.cos(yaw) * 0.5,
+        s = Math.sin(yaw) * 0.5
+      const pitch = Math.atan(snowHeight(x + s, z - c) - snowHeight(x - s, z + c))
+      const tilt = Math.atan(snowHeight(x + c, z + s) - snowHeight(x - c, z - s))
       shade.visible = onDeck(x, z) || onBridge(x, z)
-      const contact = 1 - smooth(age, 426, fallTime)
-      shade.material.opacity = 0.78 * contact
-      m.shadows.cast(x, z, 1.23, 1.78, 0.83 * contact, -root.rotation.y)
-      animal?.(
-        now * 0.001,
-        phase,
-        run * (1 - smooth(age, 0, 177)),
-        0,
-        0,
-        Math.sin(Math.PI * clamp(age / 247, 0, 1)),
-        0,
-        age,
-        side,
-      )
-    }
-    return {
-      root,
-      target,
-      animate,
-      fall,
-      get id() {
-        return id
-      },
-    }
-  }
-  // Reuse one rig per live slot of each species. Respawns never grow the pool.
-  const cache: Record<EnemyKind, ReturnType<typeof rig>[]> = {
-    wolf: [],
-    bear: [],
-    minion: [],
-    santa: [],
-  }
-  // Living wolves use positive enemy IDs. A dying wolf temporarily uses
-  // its negative flash ID so a simultaneous pack kill cannot steal a rig.
-  function wolfSlot(s: World, id: number, at: Vec) {
-    const active = cache.wolf.find((r) => r.id === id)
-    if (active) return active
-    let slot: ReturnType<typeof rig> | undefined
-    let best = Infinity
-    for (const r of cache.wolf) {
-      if (
-        r.root.visible ||
-        (r.id > 0
-          ? s.enemies.some((e) => e.id === r.id && e.hp)
-          : s.flashes.some((f) => f.id === -r.id))
-      )
-        continue
-      const distance = dist(at, r.root.position)
-      if (distance < best) {
-        best = distance
-        slot = r
+      root.position.set(x, mix(elevation(x, z), snowHeight(x, z), lean), z)
+      root.rotation.set(lean * pitch, -yaw, lean * tilt, 'YXZ')
+      const stagger = Math.sin(Math.PI * clamp(age / 247, 0, 1))
+      const speed = run * (1 - smooth(age, 0, 172))
+      const t = (v.at + age) * 0.001
+      if (animal) {
+        animal(t, phase, speed, 0, 0, stagger, 0, age, side)
+        return
       }
+      const bear = v.kind === 'bear'
+      const roll = smooth(age, 50, bear ? 547 : 440)
+      const impact = bear ? 498 : 396
+      const bounce = Math.sin(Math.PI * clamp((age - impact) / 207, 0, 1))
+      if (bear) {
+        // Roll about the centre of the chest, letting the heavy shoulder
+        // meet the snow first. The paper crown stays attached to the mask.
+        const angle = 1.522 * roll + 0.085 * bounce
+        model.rotation.z = side * angle
+        const chest = 0.804 * model.scale.y
+        model.position.set(
+          side * (chest * Math.sin(angle) - 0.277 * roll),
+          chest * (1 - Math.cos(angle)) - 0.478 * roll + 0.041 * bounce,
+          0,
+        )
+      } else {
+        const angle = 1.548 * roll + 0.078 * bounce
+        model.rotation.set(angle, side * 0.19 * roll, side * 0.043 * roll, 'YXZ')
+        model.position.set(0, 0.276 * Math.sin(angle) + 0.058 * bounce, -0.363 * roll)
+      }
+      update?.(t, phase, speed, 0, 0, stagger, undefined, age, side)
     }
-    if (!slot) cache.wolf.push((slot = rig('wolf')))
-    return slot
+    return { root, target: marker?.target, animate, fall, kind }
+  }
+  // Keep the same skeleton through a fatal hit, even if a whole pack
+  // falls in one blast. Recycle it when the field clears at dawn.
+  type Rig = ReturnType<typeof rig>
+  const assigned = new Map<number, Rig>()
+  const spare: Record<EnemyKind, Rig[]> = { wolf: [], bear: [], minion: [], santa: [] }
+  function show(e: Enemy | Corpse) {
+    let current = assigned.get(e.id)
+    if (current && current.kind !== e.kind) {
+      spare[current.kind].push(current)
+      current = undefined
+    }
+    if (!current) {
+      current = spare[e.kind].pop() ?? rig(e.kind)
+      assigned.set(e.id, current)
+    }
+    current.root.visible = true
+    return current
   }
   const tracers = new T.BufferGeometry()
   const vertices = new Float32Array(tune.maxFlashes * 6)
@@ -657,30 +750,25 @@ export function visitor(scene: T.Scene, m: Models, hand?: T.Vector3) {
   scene.add(lines)
   return (s: World, now: number, dt: number, me: Vec, cinema?: Vec & { yaw: number }) => {
     hand?.set(NaN, NaN, NaN)
-    const seen = { bear: 0, minion: 0, santa: 0 }
-    for (const list of Object.values(cache))
-      for (const r of list) r.root.visible = r.target.visible = false
-    // Enemies disappear from the snapshot at death. Match the flash to
-    // the closest departing rig, reserving the rest of the pack by ID.
+    for (const r of assigned.values()) {
+      r.root.visible = false
+      if (r.target) r.target.visible = false
+    }
     if (!cinema)
-      for (const v of s.flashes) {
-        if (
-          v.kind !== 'wolfDeath' ||
-          now - v.at > fallTime ||
-          (m.hidden(v) && !clear(me, v, undefined, s))
-        )
-          continue
-        const r = wolfSlot(s, -v.id, v)
-        r.fall(v, now)
+      for (const v of s.corpses) {
+        if (dist(v, me) > 62 || (m.hidden(v) && !clear(me, v, undefined, s))) continue
+        show(v).fall(v, now)
       }
     for (const entry of s.enemies) {
       if (!entry.hp || (cinema && entry.kind !== 'santa')) continue
       const e = cinema ? { ...entry, ...cinema, attackAt: 0, hitAt: 0, stunUntil: 0 } : entry
       if (!cinema && m.hidden(e) && !clear(me, e, undefined, s)) continue
-      const r =
-        e.kind === 'wolf' ? wolfSlot(s, e.id, e) : (cache[e.kind][seen[e.kind]++] ??= rig(e.kind))
-      r.root.visible = true
-      r.animate(e, now, dt, !!cinema)
+      show(e).animate(e, now, dt, !!cinema)
+    }
+    for (const [id, r] of assigned) {
+      if (r.root.visible) continue
+      spare[r.kind].push(r)
+      assigned.delete(id)
     }
     let n = 0
     for (const v of s.flashes) {

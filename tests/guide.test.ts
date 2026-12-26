@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { destination, guidance } from '../src/client/guide.ts'
+import { destination, fenLead, guidance } from '../src/client/guide.ts'
 import { queue } from '../src/game/machine.ts'
 import { stockYard } from '../src/game/planner.ts'
 import { newElf } from '../src/game/player.ts'
@@ -62,7 +62,51 @@ test('When only a wisp remains, show the player exactly when to visit the fen', 
   const { s, next } = morning()
   s.orders[1].done = 3
   assert.equal(next()?.label, 'Wisp Fen')
-  assert.match(next()!.tip, /dusk · 02:00 left/)
+  assert.match(next()!.tip, /dusk · 01:00 left/)
+})
+
+test('At dusk minus 28 seconds, suggest the Fen without overriding pins or gifts', () => {
+  const { s, p, next } = morning()
+  s.now = s.deadline - tune.duskStart - 28001
+  assert.equal(fenLead(s), 0)
+  assert.equal(next()?.label, 'Magic Mill')
+  s.now++
+  assert.equal(fenLead(s), 28)
+  assert.equal(next()?.label, 'Wisp Fen')
+  assert.equal(guidance(s, p, [], 'chest')?.label, 'Shared chest')
+  p.hand = { id: ++s.serial, kind: 'car' }
+  assert.equal(next()?.label, 'Wrapping table')
+  p.hand = null
+  s.now += 27000
+  assert.equal(fenLead(s), 1)
+  s.now += 1000
+  s.dusk = true
+  assert.equal(fenLead(s), 0)
+})
+
+test('A finished console, a saved wisp or one on its way home avoids the early Fen trip', () => {
+  const { s, p } = morning()
+  s.now = s.deadline - tune.duskStart - 26000
+  s.stock.wisp = 1
+  assert.equal(fenLead(s), 0)
+  s.stock.wisp = 0
+  s.mill.output.push({ kind: 'console', id: ++s.serial })
+  assert.equal(fenLead(s), 0)
+  s.mill.output.length = 0
+  const friend = newElf(1, 'b')
+  s.players.b = friend
+  const item = {
+    kind: 'bundle' as const,
+    id: ++s.serial,
+    items: ['wood' as const, 'wisp' as const],
+  }
+  friend.hand = item
+  assert.equal(fenLead(s), 0)
+  friend.hand = null
+  s.dropped.push({ x: p.x, z: p.z, at: s.now, from: p, item })
+  assert.equal(fenLead(s), 0)
+  s.dropped.length = 0
+  assert.equal(fenLead(s), 26)
 })
 
 test('Pinecones direct the crew to the right bough, including a solo invitation and a three-elf stack', () => {

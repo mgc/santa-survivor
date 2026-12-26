@@ -91,7 +91,7 @@ export class Follow {
     // An elf standing directly behind a trap can completely hide the
     // preview. Look down along the same yaw while carrying a kit. Linger
     // briefly after setting it down so the new object stays in view.
-    const kit = isDefense(p.hand) || p.hand?.kind === 'sled'
+    const kit = isDefense(p.hand) || p.hand?.kind === 'sled' || p.hand?.kind === 'barrel'
     // Stay under the roof at the workbench. Kits deploy out on the snow.
     if (kit && !p.sled && !p.on && !onDeck(p.x, p.z)) this.holdKit = 0.39
     else this.holdKit = p.hand || p.sled || p.on || !p.hp ? 0 : Math.max(0, this.holdKit - dt)
@@ -139,6 +139,11 @@ export class Follow {
       if (weight > Math.abs(pass)) pass = sign * weight
     }
     if (still) {
+      // At pickup range a barrel can fit entirely behind the elf's coat.
+      if (state && !p.sled)
+        for (const b of state.barrels)
+          if (!b.carrier && Math.hypot(b.x - p.x, b.z - p.z) < 3 && clear(p, b, undefined, state))
+            shoulder(b, 1.84, 3)
       for (const q of people) {
         if (
           q.id === p.id ||
@@ -216,8 +221,9 @@ export class Follow {
       }
       for (const b of obstacles) {
         const station = b.site === 'wrap' || b.site === 'chest'
-        if ((b.h < 1.8 && !station) || b.site === 'post' || b.site === 'forest') continue
-        const height = surface + b.h + (station ? 0.63 : 0)
+        const ore = b.site?.startsWith('ore')
+        if ((b.h < 1.8 && !station && !ore) || b.site === 'post' || b.site === 'forest') continue
+        const height = surface + b.h + (station ? 0.63 : ore ? 0.34 : 0)
         if (height < h - 0.25) continue
         const padding = b.site === 'tree' ? -0.28 : b.site === 'mill' ? 0.41 : 0.31
         const d = gap(q, b)

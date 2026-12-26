@@ -157,12 +157,14 @@ try {
   await hidden('#note')
   await key('h')
   await text('#modal', 'press C')
-  await text('#modal', 'Three wolf bites')
-  await text('#modal', 'Shifts last 6 minutes')
+  await text('#modal', 'Shifts last 5 minutes')
+  await text('#modal', '01:00 left')
   await text('#modal', 'pinecones with E')
+  await text('[data-close] kbd', 'X')
+  assert.doesNotMatch(await page.innerText('#modal'), /wolf bites|explosive|ramming|instant blast/i)
   await fit('#modal .panel')
   await shot('controls')
-  await key('Escape')
+  await key('x')
   // A blocked queue and cancellation while the shared chest is empty.
   t.pose(0, mill.x, mill.z + 1.75)
   await text('#prompt', 'Magic Mill')
@@ -175,7 +177,7 @@ try {
   await key('Tab')
   await click('[data-cancel]')
   await until(() => t.s.mill.queue.length === 0)
-  await key('Escape')
+  await key('x')
   await hidden('#modal')
   mark('Mill menu reports the whole batch shortage and cancels unpaid jobs')
 
@@ -275,6 +277,11 @@ try {
   await visible('#axe-warning')
   assert.equal(t.crew[0].ready, false)
   assert.equal(await page.locator('#branches').evaluate((el) => el.inert), true)
+  await key('x')
+  await hidden('#axe-warning')
+  assert.equal(t.crew[0].ready, false)
+  await click('[data-ready]')
+  await visible('#axe-warning')
   await click('[data-back]')
   await hidden('#axe-warning')
   await wait(1100)
@@ -300,6 +307,8 @@ try {
   for (const d of designIds) {
     await click(button('data-node', d))
     await text('#plan h2', designs[d].name)
+    if (d === 'sled')
+      assert.doesNotMatch(await page.innerText('#plan'), /barrel|explosive|ramming|instant blast/i)
     await fit('#plan,#branches,#night-go')
   }
   mark(designIds.length + ' separate designs are clickable, read correctly and fit at 1280 × 720')
@@ -399,6 +408,10 @@ try {
   t.pose(0, bench.x, bench.z + 2)
   await text('#prompt', 'Workbench')
   await key('Tab')
+  await click('[data-family="Mobility"]')
+  const sled = page.locator('.entry:has([data-craft="sled"])')
+  await sled.waitFor({ state: 'visible' })
+  assert.doesNotMatch(await sled.innerText(), /barrel|explosive|ramming|instant blast/i)
   await click('[data-family="Weapons"]')
   await visible('[data-craft="shotgun"]')
   await hidden('#note')
@@ -409,7 +422,12 @@ try {
   await key('m')
   await visible('[data-pin="fen"]')
   await fit('#modal .panel,.map-page,.map')
-  for (const code of ['w', 'f', 'x', 'c', 'Space']) await key(code)
+  for (const code of ['w', 'f', 'c', 'Space']) await key(code)
+  await key('x')
+  await hidden('#modal')
+  await text('#held', 'Shotgun')
+  await key('m')
+  await visible('[data-pin="fen"]')
   await page.locator('[data-pin="fen"]').hover()
   await text('.map-note', 'Wisp Fen')
   await visible('.map-target')
@@ -442,7 +460,7 @@ try {
   await key('Tab')
   await visible('#modal')
   await key('c')
-  await key('Escape')
+  await key('x')
   await hidden('#modal')
   assert.equal(t.crew[0].boostAt, 0)
   await key('c')
@@ -461,6 +479,8 @@ try {
   t.pose(0, wrap.x, wrap.z + 2.02)
   await text('#prompt', 'Wrap')
   await key('Tab')
+  await visible('[data-wrap="basic"][aria-pressed="true"]')
+  await fit('#modal .panel,#modal .menu-body')
   await click('[data-wrap="ribbon"]')
   await until(() => t.s.fold?.wrap === 'ribbon')
   t.advance(3000)
@@ -534,7 +554,7 @@ try {
   t.pose(0, mill.x, mill.z + 1.8)
   await text('#prompt', 'Magic Mill')
   await key('j')
-  await text('#order', '02:00 left')
+  await text('#order', '01:00 left')
   await text('#lesson', 'Queue a car')
   await key('e')
   await click('[data-queue="console"]')
@@ -543,10 +563,16 @@ try {
   await text('#lesson', 'Queue a car')
   await hidden('#note')
   await shot('before-dusk')
+  t.advance(t.s.deadline - t.s.now - tune.duskStart - 27000)
+  await text('#order', 'Head to Wisp Fen · Dusk in')
+  await text('#guide', 'Wisp Fen')
+  await fit('#order,#guide')
+  await shot('head-to-fen')
   t.advance(t.s.deadline - t.s.now - tune.duskStart)
   await text('#lesson', 'Gather 1 wisp')
   await text('#guide', 'Wisp')
-  await text('#warning', 'Dusk')
+  await text('#warning', 'Dusk · Wisps are out!')
+  assert.doesNotMatch(await page.innerText('#warning'), /wolf bites/i)
   await shot('wisp-time')
   await key('j')
   mark('J guides players past a waiting console to a car, then locates a live wisp at dusk')
@@ -611,7 +637,7 @@ try {
   t.change((s) => {
     s.day = 4
     s.dusk = true
-    s.deadline = s.now + 90000
+    s.deadline = s.now + tune.duskStart / 2
     s.started = s.deadline - tune.duration
     s.score = 59
     s.bank = 17
@@ -644,7 +670,8 @@ try {
   await visible('.map-elf.down.self')
   await text('#menu-health', 'Downed')
   await text('#modal footer', 'Down')
-  await key('Escape')
+  await text('#menu-health', 'X to crawl')
+  await key('x')
   mark(
     'E revives a fallen teammate at half health. Downed elves see a helper and a distinct map symbol.',
   )
@@ -726,7 +753,7 @@ try {
   await text('#menu-health', '12')
   await key('h')
   await text('#menu-health', '12')
-  await key('Escape')
+  await key('x')
   await text('#belt .hp', '12')
   mark(
     'The map and help show live health and warn of incoming attacks while the world keeps moving',
@@ -795,6 +822,7 @@ try {
   await until(() => t.s.phase === 'defeat')
   t.advance(7500)
   await visible('#again')
+  await text('#closing-score', 'Santa’s reign of terror continues.')
   await Promise.all(crew.splice(0).map((room) => room.leave()))
   await text('#votes', 'Invite another elf')
   await click('#again')
@@ -807,7 +835,7 @@ try {
         document.querySelector('#note').textContent.includes('Invite copied')) ||
       document.querySelector('dialog').open,
   )
-  if (await page.isVisible('dialog')) await key('Escape')
+  if (await page.isVisible('dialog')) await key('x')
   const fresh = await client.joinById(t.roomId)
   fresh.onMessage('snap', () => {})
   fresh.onMessage('patch', () => {})

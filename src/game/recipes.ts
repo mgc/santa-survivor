@@ -13,7 +13,7 @@ export const recipes: Record<Product, Recipe> = {
     tool: 'screwdriver',
     requires: 'mechanical',
   },
-  console: { inputs: { ore: 2, wisp: 1 }, duration: 14_000, tool: 'iron', requires: 'electronic' },
+  console: { inputs: { ore: 2, wisp: 1 }, duration: 7_000, tool: 'iron', requires: 'electronic' },
 }
 export const crafts: Record<Gear, Cost> = {
   axe: { stick: 2, stone: 1 },

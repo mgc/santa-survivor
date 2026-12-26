@@ -385,7 +385,10 @@ export async function take(a) {
 }
 export async function paper(a, finish = 'basic') {
   const id = a.p.hand.id
-  if (finish === 'basic') await action(a, 'wrap')
+  // E repeats this elf's paper. Open the station only for a change,
+  // including when switching back to basic from a premium finish.
+  const prompt = a.page.locator('#prompt:visible [data-paper]')
+  if ((await prompt.getAttribute('data-paper')) === finish) await action(a, 'wrap')
   else await menu(a, 'wrap', finish)
   await until(() => a.p.hand?.wrap === finish, 5300, 'wrap toy #' + id)
   assert.equal(a.p.hand.id, id)
@@ -419,7 +422,7 @@ export async function replay(d, report) {
     assert.equal(s.score + s.delivered + s.made + s.bank, 0)
     assert.equal(s.tally, null)
     assert.deepEqual(s.blood, [])
-    assert.equal(s.barrels.length, 2)
+    assert.equal(s.barrels.length, 4)
     assert(s.barrels.every((b) => b.explodeAt === undefined))
     assert.equal(s.mill.running, null)
     assert.equal(s.fold, null)

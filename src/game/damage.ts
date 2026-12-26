@@ -1,6 +1,6 @@
 import { bearing, dist, forward, type Vec } from './geometry.ts'
 import { release } from './hauling.ts'
-import { releaseHand } from './inventory.ts'
+import { releaseHand, putBarrel } from './inventory.ts'
 import { clear, resolve } from './movement.ts'
 import { tune } from './rules.ts'
 import { elevation } from './terrain.ts'
@@ -94,6 +94,7 @@ export function strike(s: World, e: Enemy, damage: number, from: Vec, push = 0, 
   // the retreat mark by the elves rather than an unattended timer.
   const floor = e.kind === 'santa' ? s.retreat + Number(automatic) : 0
   e.hp = Math.max(Math.min(floor, e.hp), e.hp - damage)
+  const { x, z } = e
   e.hitAt = s.now
   flash(s, e.kind === 'wolf' && !e.hp ? 'wolfDeath' : 'hit', e, from)
   if (push > 0 && e.kind !== 'santa') {
@@ -110,6 +111,23 @@ export function strike(s: World, e: Enemy, damage: number, from: Vec, push = 0, 
       e.readyAt = s.now + 600
     }
   }
+  if (!e.hp && e.kind !== 'santa') {
+    // Keep the new position reached by the normal obstacle-resolved push.
+    // Reconstruct a side fall even if the final shot was head on.
+    const lateral = Math.sin(bearing({ x, z }, from) - e.yaw)
+    s.corpses.push({
+      id: e.id,
+      kind: e.kind,
+      at: s.now,
+      yaw: e.yaw,
+      side: Math.abs(lateral) > 0.08 ? Math.sign(lateral) : e.id % 2 ? 1 : -1,
+      x: e.x,
+      z: e.z,
+      dx: e.x - x,
+      dz: e.z - z,
+    })
+    if (s.corpses.length > tune.maxCorpses) s.corpses.shift()
+  }
 }
 export const blastRadius = 4.45
 export const barrelRadius = 5.4
@@ -122,12 +140,14 @@ export function inBlast(s: World, at: Vec, q: Vec, radius = blastReach(at)) {
 // visible to anyone joining after the short ignition event has expired.
 export function ignite(s: World, b: Barrel, from: Vec) {
   if (b.explodeAt !== undefined || !s.barrels.includes(b)) return
+  if (b.carrier) putBarrel(s, b)
   b.explodeAt = s.now + tune.barrelFuse
   flash(s, 'fuse', b, from, { barrelId: b.id })
 }
 export function detonate(s: World, b: Barrel) {
   const i = s.barrels.indexOf(b)
   if (i < 0) return
+  if (b.carrier) putBarrel(s, b)
   s.barrels.splice(i, 1)
   blast(s, b)
 }

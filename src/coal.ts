@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { attackSpec, coalFlight, coalImpact } from './game/combat.ts'
+import { attackSpec, coalFlight, coalImpact, santaTempo } from './game/combat.ts'
 import { clamp, dist, type Vec } from './game/geometry.ts'
 import { elevation } from './game/terrain.ts'
 import type { Enemy, World } from './game/world.ts'
@@ -228,15 +228,18 @@ export function assault(scene: T.Scene) {
     const rise = 4 * lift * u * (1 - u)
     q.set(aim.x * (1 - u), mix(aim.y, 0.379, u) + rise, aim.z * (1 - u))
   }
-  function draw(t: number, camera: T.Camera) {
-    clock.value = t
+  function draw(seconds: number, camera: T.Camera) {
+    // The warning pulse still coincides with the elf's jump window.
+    // Accelerate the coals, sparks and impact so the next tell is clear.
+    const t = seconds * santaTempo
+    clock.value = seconds < 0 ? seconds : t
     root.visible = true
     shards.count = 0
     const burning = fire.value,
-      moving = t >= -flight
+      moving = seconds >= -flight
     const live = burning && t < 0
-    const fraction = clamp(1 + t / flight, 0, 1)
-    const scale = live ? smooth(t + duration.value, 0, 0.453) : 1
+    const fraction = clamp(1 + seconds / flight, 0, 1)
+    const scale = live ? smooth((seconds + duration.value) * santaTempo, 0, 0.453) : 1
     const eye = camera.position
     rock.visible = live
     heat.visible = live
@@ -367,7 +370,7 @@ export function assault(scene: T.Scene) {
           place(f.kind, f)
           at = f.at
         }
-      if (!at || now - at > 1300) return reset()
+      if (!at || now - at > 1300 / santaTempo) return reset()
       draw(Math.max(0, (now - at) * 0.001), camera)
     },
   }

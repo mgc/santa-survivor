@@ -240,6 +240,7 @@ export function moveSleds(s: World, input: Map<string, Control>) {
     )
       continue
     for (const b of s.barrels) {
+      if (b.carrier && v.riders.includes(b.carrier)) continue
       const t = Math.min(1, ((b.x - x) * dx + (b.z - z) * dz) / travel)
       if (t <= 0) continue
       const nearest = { x: x + dx * t, z: z + dz * t }

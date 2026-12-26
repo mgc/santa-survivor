@@ -305,6 +305,33 @@ test('SDK races, model runs and controlled rules', () => {
     [2, 3, 4, 5, 6],
   )
   assert.equal(b.campaigns.length, 30)
+  assert.equal(b.finalVotes.length, 20)
+  for (const [crew, either, both] of [
+    [2, 13, 11],
+    [3, 16, 14],
+    [4, 19, 16],
+    [5, 21, 19],
+    [6, 22, 20],
+  ]) {
+    const votes = b.finalVotes.filter((q) => q.crew === crew)
+    assert.deepEqual(
+      votes.map((q) => q.choices),
+      [[], ['mechanical'], ['electronic'], ['mechanical', 'electronic']],
+    )
+    assert.deepEqual(
+      votes.map((q) => q.goal),
+      [2 * either - both, either, either, both],
+    )
+    for (const v of votes) {
+      assert.deepEqual(v.firstFour, votes[0].firstFour)
+      assert.deepEqual(v.stock, votes[0].stock)
+      assert.equal(v.outcome, 'vacation')
+      assert(v.finalParcel > 0 && v.finalParcel < 360)
+      assert.equal(v.due.robot > 0, v.choices.includes('mechanical'))
+      assert.equal(v.due.console > 0, v.choices.includes('electronic'))
+      assert.equal(v.goal, v.basic + v.due.robot + v.due.console)
+    }
+  }
   assert.equal(b.advancedRecovery.length, 16)
   assert.equal(b.orders.days, 15000)
   const { rows } = b.pace
@@ -325,7 +352,7 @@ test('SDK races, model runs and controlled rules', () => {
   const { former, flat, current } = b.farming
   assert.deepEqual([former.cost, flat.cost, current.cost], [100, 175, 355])
   for (const sample of [former, flat, current]) {
-    assert.equal(sample.runs.length, 25)
+    assert.equal(sample.runs.length, 26)
     assert.equal(sample.stress.length, 3)
     for (const run of [...sample.runs, ...sample.stress]) {
       assert.equal(run.spent + run.bank, run.score)
@@ -353,7 +380,9 @@ test('two complete serialized streams and both restarts', () => {
   const fight = run.freedom.combat
   assert(fight.jumps > 200)
   assert(fight.tells.swing >= 36 && fight.tells.stomp >= 36 && fight.tells.coal >= 36)
-  assert(run.peakSpills > 0.5 * tune.maxSpills && run.peakSpills <= tune.maxSpills)
+  assert(run.peakSpills >= fight.revives && run.peakSpills <= tune.maxSpills)
+  assert(run.peakCorpses > 0 && run.peakCorpses <= tune.maxCorpses)
+  assert(run.patchFalls > 0)
   const minimum = (10 * tune.duration) / 1000 + 8 * 90 + fight.seconds
   assert(run.seconds > minimum && run.updates > minimum * tune.hz)
   assert(run.maxFullInterval <= 4034 && run.baselines > 1100)
@@ -479,7 +508,8 @@ function fixture(path) {
 test('mouse look and the first swing on a click', () => {
   const r = browser('mouse/mouse')
   assert.equal(r.mode, 'mouse')
-  assert.equal(r.checks.length, 6)
+  assert.equal(r.checks.length, 7)
+  assert.deepEqual(r.paper, { Red: ['ribbon', 'fancy', 'fancy', 'basic'], Blue: ['bag'] })
 })
 
 test('two mill listeners, a saw stroke, independent mute and a complete recording', () => {
@@ -544,7 +574,7 @@ test('the original link survives five real days and the departure of its creator
   )
   assert.deepEqual(
     rows('dusk').map((e) => e.wildlife),
-    [2, 3, 5, 5, 4],
+    [2, 3, 7, 7, 6],
   )
   for (const event of r.events) {
     const live = event.phase === 'working' && event.day >= 2 && event.day <= 4
@@ -563,6 +593,34 @@ test('the original link survives five real days and the departure of its creator
   assert.equal(rows('replay')[0].morning, 5)
 })
 
+test('voting changes the next order, paired wolves arrive and fallen enemies stay until dawn', () => {
+  const r = fixture('nightfall')
+  assert.deepEqual(r.preview, [11, 9, 7, 9])
+  assert.equal(
+    r.orders.reduce((total, o) => total + o.qty, 0),
+    7,
+  )
+  assert(r.orders.some((o) => o.kind === 'robot') && r.orders.some((o) => o.kind === 'console'))
+  const wolves = r.wildlife.filter((q) => q.kind === 'wolf')
+  const pack = wolves.filter((q) => Math.hypot(q.x + 49, q.z + 19) < 7)
+  assert.equal(wolves.length, 4)
+  assert.equal(pack.length, 2)
+  assert(Math.abs(pack[0].delay - pack[1].delay) > 600)
+  assert.deepEqual(
+    r.falls.map((group) => group.map((c) => c.kind)),
+    [
+      ['wolf', 'bear', 'wolf'],
+      ['minion', 'minion'],
+    ],
+  )
+  for (const group of r.falls) {
+    assert.equal(new Set(group.map((c) => c.id)).size, group.length)
+    assert(group.every((c) => c.at === group[0].at))
+  }
+  assert.equal(r.network.length, 3)
+  assert(r.joinedAfterMs > 700)
+})
+
 test('the three attacks, two responses to a throw and the live siege score', () => {
   const hit = fixture('krampus').attacks
   const dodge = fixture('feedback').siege.combo
@@ -573,17 +631,32 @@ test('the three attacks, two responses to a throw and the live siege score', () 
     )
     assert.deepEqual(
       attempt.moves.map((move) => move.damage),
-      [44, 47, 40],
+      [100, 100, 100],
     )
-    assert(attempt.jumpMs > 0 && attempt.jumpMs <= 400)
-    assert.equal(attempt.afterSwing, 56)
-    assert.equal(attempt.afterStomp, 56)
+    assert.deepEqual(
+      attempt.moves.map((move) => move.windup),
+      [525, 700, 785],
+    )
+    assert(attempt.backstep > 1.5)
+    assert(attempt.jumpMs > 0 && attempt.jumpMs <= 375)
+    assert.equal(attempt.afterSwing, 100)
+    assert.equal(attempt.afterStomp, 100)
     assert(attempt.throwMetres > 6 && attempt.late >= 0 && attempt.late < 128)
     assert.equal(attempt.sounds.length, 2)
     for (const mix of attempt.sounds)
-      assert.deepEqual(mix, ['wallop', 'elf-yell', 'cowbells', 'stomp', 'pitch', 'cinder'])
+      assert.deepEqual(mix, [
+        'cowbells',
+        'stomp',
+        'pitch',
+        ...(attempt === hit ? ['elf-cry'] : []),
+        'cinder',
+      ])
   }
-  assert(hit.afterCoal === 60 && hit.moved < 0.18)
+  assert.deepEqual(fixture('feedback').siege.downs, [
+    { victim: 'Red', move: 'swing', damage: 100, hp: 0 },
+    { victim: 'Blue', move: 'stomp', damage: 100, hp: 0 },
+  ])
+  assert(hit.afterCoal === 0 && hit.moved < 0.18)
   assert(dodge.afterCoal === 100 && dodge.moved > 3.8)
   const { active, waiting, sound, assaults } = fixture('skirmish')
   assert.equal(active.remaining, active.retreat)
@@ -735,7 +808,8 @@ test('a wolf, the crowned bear and the live stereo mix on both pages', () => {
     ])
       assert(clips(name).length, name)
     assert.equal(clips('elf-yell').length, 2)
-    assert.equal(clips('wallop').length, 2)
+    assert.equal(clips('wallop').length, 1)
+    assert.equal(clips('stomp').length, 2)
     for (const name of ['elf-cry', 'bear-bite', 'victory', 'loss'])
       assert.equal(clips(name).length, 1, name)
     assert(clips('blue-hour').some((e) => e.offset >= 25))
@@ -918,7 +992,10 @@ test('full-size benchmark, busy siege, four trail pairs and the optional check p
     assert.equal(r.driver.browsers, 2)
     assert.equal(r.driver.browsers + r.driver.additionalSdk, r.players)
     assert(r.scene.teammatesMoving.mean >= 3.3)
-    if (mode === 'siege') assert(r.scene.enemies.mean >= 4 && r.scene.defenses.mean > 0)
+    if (mode === 'siege') {
+      assert(r.scene.enemies.mean >= 4 && r.scene.defenses.mean > 0)
+      if (path === 'performance/') assert(r.scene.corpses.min >= json('stream').peakCorpses)
+    }
     checkFrameTimes(r.frame, 10000)
   }
   const runs = ['performance/']
@@ -968,6 +1045,7 @@ test('gameplay gallery, original screenshots, motion strips and the cut list', a
     'flock',
     'crows',
     'woodcutters',
+    'nightfall',
     'flywheel',
     'footwear',
     'hauling',
@@ -1141,11 +1219,17 @@ test('gameplay gallery, original screenshots, motion strips and the cut list', a
   )
   present(join(root, 'review/timber-run.png'))
   const film = json('review/christmas-eve')
-  assert.deepEqual(film.run, fixture('christmas'))
+  // A recording must match the clients that actually made it, even when
+  // later gameplay tests have been repeated with new rules.
+  const recorded = (name) =>
+    readdirSync(join(root, 'review')).includes('recorded-' + name + '.json')
+      ? browser('review/recorded-' + name, 'isolated fixture', name)
+      : fixture(name)
+  assert.deepEqual(film.run, recorded('christmas'))
   assert.deepEqual(film.run.replay, ['vacation', 'defeat'])
   assert.equal(film.cuts.filter((cut) => cut.title).length, 2)
   const winter = json('review/winter-in-the-yard')
-  assert.deepEqual(winter.run, fixture('feedback'))
+  assert.deepEqual(winter.run, recorded('feedback'))
   for (const key of ['dusk', 'crown-red', 'ambush-blue', 'impact-blue', 'lullaby', 'strike'])
     assert(winter.cuts.some((cut) => cut.shot === key))
   for (const movie of [film, winter]) {

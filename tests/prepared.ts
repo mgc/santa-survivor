@@ -55,7 +55,7 @@ class Outpost extends Farming {
 
 // Identical bills and manufacturing in both cases. Only E versus X differs
 // at the placement spots. One paid spare crosses into the siege in hand.
-export function prepared(active: boolean, seed = 301, hold = 12) {
+export function prepared(active: boolean, seed = 301, hold = 9) {
   const e = new Outpost(2, seed, 'balanced')
   const { s, t } = e
   const days = Array.from({ length: 4 }, () => e.produce('ribbon', 4))

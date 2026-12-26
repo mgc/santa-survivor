@@ -16,7 +16,7 @@ export function canSlap(p: Elf, q: Victim, now: number, s?: World) {
     p.hp > 0 &&
     (!p.swingAt || now - p.swingAt >= tune.cooldown) &&
     (!('hp' in q) || q.hp > 0) &&
-    (!('explosive' in q) || q.explodeAt === undefined) &&
+    (!('explosive' in q) || (q.explodeAt === undefined && q.carrier !== p.id)) &&
     (!('y' in q) || Math.abs(q.y - p.y) < 1.9) &&
     near(p, q, reach(q), undefined, s)
   )
@@ -58,5 +58,5 @@ export function impact(p: Elf, id: string | number | undefined, s: World) {
     q.hitAt = s.now
     releaseHand(s, q, p)
     lower(s, q)
-  } else ignite(s, q, p)
+  } else if (q.carrier !== p.id) ignite(s, q, p)
 }

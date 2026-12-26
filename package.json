@@ -53,6 +53,8 @@
     "test:sky": "bash scripts/browser.sh sky",
     "test:wolves": "bash scripts/browser.sh wolves",
     "test:crows": "bash scripts/browser.sh crows",
+    "test:relocate": "bash scripts/browser.sh relocate",
+    "test:nightfall": "bash scripts/browser.sh nightfall",
     "test:woodcutters": "bash scripts/browser.sh woodcutters",
     "test:invite": "bash scripts/browser.sh invite",
     "test:krampus": "bash scripts/browser.sh krampus",

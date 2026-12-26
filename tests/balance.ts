@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { treeCost } from '../src/game/designs.ts'
 import { tune } from '../src/game/rules.ts'
 import { Expedition, plans, type Strategy } from './expedition.ts'
-import { stressOrders, duskTest } from './forecast.ts'
+import { stressOrders, duskTest, finalDesigns } from './forecast.ts'
 import { haulTrial } from './hauls.ts'
 import { farmingReview, mixedDebt } from './farming.ts'
 import { workshopPace } from './workshop-pace.ts'
@@ -65,8 +65,9 @@ const recovery = crews.flatMap((crew) =>
 )
 
 const orders = stressOrders()
-const dusk = [0, 2, 4].flatMap((stored) =>
-  Array.from({ length: 12 }, (_, i) => duskTest(i + 1, stored)),
+const finalVotes = crews.flatMap(finalDesigns)
+const dusk = [0, 3, 4].flatMap((stored) =>
+  Array.from({ length: 64 }, (_, i) => duskTest(i + 1, stored)),
 )
 const hauls = [haulTrial(false), haulTrial(true)]
 const farming = farmingReview()
@@ -98,11 +99,18 @@ const advancedRecovery = [43, 301].flatMap((seed) =>
 for (const run of advancedRecovery) {
   assert.equal(run.outcome, 'vacation')
   assert(run.old.console > 0 && run.old.robot > 0)
-  assert.equal(run.before.ok, true)
+  assert.equal(run.originalCrew.ok, true)
+  if (run.reduceToPair) {
+    // The ledger was issued for six. Its safety allowance can exceed
+    // the time budget with only two left. Keep all obligations and test
+    // the real trip, production and deliveries with those two elves.
+    if (!run.before.ok) assert.deepEqual(run.before.problems, ['Shift window'])
+    assert(run.timeLeft >= 15 && run.finale.remaining === 0)
+  } else assert.equal(run.before.ok, true)
   assert.equal(run.stock.wisp, run.saved ? 3 : 0)
   assert.deepEqual(run.errors, [])
 }
-const defenses = [0, 12].map((hold) => {
+const defenses = [0, 9].map((hold) => {
   const loose = prepared(false, 301, hold)
   const placed = prepared(true, 301, hold)
   assert.equal(placed.result.outcome, 'freedom')
@@ -158,15 +166,17 @@ const report = {
       'Additional controlled cases start after four empty days with and without the first Axe unlock. Seed 3.',
     orders:
       'Every earlier line is owed. Committed knowledge varies across six synthetic sets. Does not award points or buy designs.',
-    dusk: 'Isolated day four storm. Eight ore and zero, two or four stored wisps. Two old and two new consoles. Start seven seconds before first glow. No boost or speed design. Deposit and delivery times relative to glow.',
+    finalVotes:
+      'Four full campaigns per crew size using seed 301. Buy Axe, Pickaxe and Walk as points allow. Identical deliveries, weather, supplies, score and depletion through the fourth bell. Only the final vote changes. Mill seconds exclude waiting for materials. An electronic order still requires a trip at dusk.',
+    dusk: 'Day four storms with ore in the chest. One console with no saved wisps, then three owed and one new with three or four saved. No help clicks or speed designs. The courier leaves the workshop at first glow. Deposit, delivery and time left at the bell are in seconds.',
     hauls:
       'Isolated fixture with prebuilt equipment at the lane. Same tree and ledger. The loaded return has two riders. Totals include harvesting and chest unloading.',
     unprepared:
       'Four zero-output nights and a final shortfall. No designs or defenses. Every three ticks the crew can move, slap, jump or revive. Tells count warnings for each of Santa’s attacks, including any interrupted before impact.',
     farming:
-      'Same seed, scripts, supplies and votes at the original rates, the higher flat prices and the current rates. Days 1–4 add 4 or 6 cheap cars a day, or 7 followed by 11 a day, on top of unmade obligations. Store saves extras on the shelf. Basic and ribbon deliver them, and mixed prioritizes both advanced toy families. StoreBoth saves 3 cars and 3 trains the first day, 5 of each on days 2 and 3, and 6 of each on day 4 and never buys a new toy family. Stress increases daily extra cars to 7/17/16/13 for a pair, 7/14/14/14 with four seats and 7/13/11/8 with six. The fifth day uses available shelf stock and makes only what is still needed. Spending figures stop at the fourth vote.',
+      'Identical scripts at the original rates, higher flat prices and current rates. Days 1–4 add 4 or 6 cars per day. Store shelves them, Basic and Ribbon deliver them, and Mixed prioritizes both advanced families. StoreBoth shelves equal batches of cars and trains, 6/10/10/12 toys or 6/10/12/14 in the larger paired run. High-output Ribbon adds 7/11/7/7 extra cars. Stress uses 7/17/12/9 for two, 7/14/10/10 for four and 7/13/8/5 for six. Day five uses shelf stock before making any more toys. Spending stops at the fourth vote.',
     advancedRecovery:
-      'Earn both advanced toy families through ordinary inputs, with or without 3 wisps stored at dusk on day two. Skip days three and four. In reduceToPair runs, four seats leave a six-player crew before the fourth bell. Check the full fifth-day budget and attempt all overdue lines plus the new order. Times in the planner field before use milliseconds.',
+      'Earn both advanced toy families through ordinary inputs, with or without 3 wisps stored at dusk on day two. Skip days three and four. In reduceToPair runs, four seats leave a six-player crew before the fourth bell. Compare the same ledger at its original crew size and its actual size at dawn. The smaller team can lose the planner’s safety margin. It must still finish at least 15 seconds early. Planner times use milliseconds. Time left uses seconds.',
     pace: 'Isolated fifth shift with the exact materials already stocked. One courier queues, walks, folds basic paper, stages at the tree and returns. Five possible assist patterns. Four strokes per job, steady strokes on consoles, steady on every job, a different helper each job and every helper simultaneously, all compared against no strokes. One click per eight ticks per active helper. Times from start in seconds.',
     defenses:
       'Two elves earn Axe, Pickaxe, Ribbon and all three defenses. Leave one car short after building a trap, a turret, a barricade and a spare trap. Same stock and spend, deliberately placing with E versus leaving loose with X. The spare crosses into the siege. Hold gives the number of seconds before the pair start fighting, included in elapsed time. No weapon designs.',
@@ -174,6 +184,7 @@ const report = {
   totalCost,
   summary,
   orders,
+  finalVotes,
   hauls,
   recovery,
   dusk,

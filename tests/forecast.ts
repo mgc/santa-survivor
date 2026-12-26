@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict'
-import { budget, offer, stockYard } from '../src/game/planner.ts'
+import { budget, offer, orderGoal, stockYard } from '../src/game/planner.ts'
+import { demand } from '../src/game/orders.ts'
 import { newWorld } from '../src/game/world.ts'
 import type { Design } from '../src/game/designs.ts'
 import { tune } from '../src/game/rules.ts'
-import { Expedition } from './expedition.ts'
+import { Expedition, seconds } from './expedition.ts'
 
 const builds: Design[][] = [
   [],
@@ -13,6 +14,52 @@ const builds: Design[][] = [
   ['pickaxe', 'mechanical'],
   ['axe', 'pickaxe', 'electronic', 'swiftMill'],
 ]
+
+// Repeat identical earned production through the fourth bell, changing
+// only which toy designs the elves buy immediately before Christmas Eve.
+export function finalDesigns(crew: number) {
+  const seed = 301
+  const families: Design[][] = [[], ['mechanical'], ['electronic'], ['mechanical', 'electronic']]
+  const base: Design[] = ['axe', 'pickaxe', 'walk']
+  let history: unknown
+  return families.map((choices) => {
+    const e = new Expedition(crew, seed, 'balanced')
+    const { s } = e
+    const first = [e.day(base), e.day(base), e.day(base), e.day([...base, ...choices])]
+    const prior = {
+      orders: first.map((d) => d.offer),
+      stock: s.stock,
+      patches: s.patches,
+      score: s.score,
+      weather: s.weather,
+    }
+    history ??= structuredClone(prior)
+    assert.deepEqual(prior, history)
+    assert(first.every((d) => !d.outstanding))
+    assert.deepEqual(first[3].unlocks, choices)
+    const due = demand(s.orders)
+    const proposal = budget(s, [])
+    const goal = orderGoal(5, crew, choices.includes('mechanical'), choices.includes('electronic'))
+    const result = e.day()
+    assert.equal(result.made, goal)
+    assert.equal(s.phase, 'vacation')
+    assert.deepEqual(e.errors, [])
+    return {
+      crew,
+      seed,
+      choices,
+      firstFour: first.map((d) => d.made),
+      stock: result.startStock,
+      goal,
+      due,
+      basic: due.car + due.bird + due.train,
+      millSeconds: seconds(proposal.millMs),
+      wispTrip: result.fenTrip,
+      finalParcel: result.finalParcel,
+      outcome: s.phase,
+    }
+  })
+}
 
 // Deliberately keep all prior obligations open. This independently stresses
 // the aggregate headroom guard, rather than assuming every day went well.
@@ -63,19 +110,18 @@ export function stressOrders(seeds = 100) {
   }
 }
 
-// Deliberately adverse isolated scenario. Four outstanding consoles, no
-// speed designs, no boost clicks, two moving elves and a wolf.
+// No speed designs or help clicks. Leave the yard *at* first glow, not
+// before it. A larger batch includes a missed line and uses saved wisps.
 export function duskTest(seed: number, stored: number) {
   const e = new Expedition(2, seed, 'balanced')
   const { s } = e
   s.day = 4
   s.weather = 'storm'
   s.owned.push('pickaxe', 'electronic')
-  s.orders = [
-    { day: 3, kind: 'console', qty: 2, done: 0 },
-    { day: 4, kind: 'console', qty: 2, done: 0 },
-  ]
-  s.stock.ore = 8
+  const count = stored ? 4 : 1
+  s.orders = [{ day: 4, kind: 'console', qty: 1, done: 0 }]
+  if (stored) s.orders.unshift({ day: 3, kind: 'console', qty: 3, done: 0 })
+  s.stock.ore = count * 2
   s.stock.wisp = stored
   const forecast = budget(s, [])
   assert(forecast.ok)
@@ -86,14 +132,17 @@ export function duskTest(seed: number, stored: number) {
     'Did not deliver ' + JSON.stringify({ seed, stored, orders: s.orders }),
   )
   assert.equal(s.stock.ore + s.stock.wisp, 0)
-  assert(e.duskDelivery > 0 && e.duskDelivery < tune.duskStart / 1000)
+  const margin = seconds(tune.duskStart - e.duskDelivery * 1000)
+  assert(e.duskDelivery > 0 && margin >= 5, JSON.stringify({ seed, stored, margin }))
   return {
     seed,
     stored,
-    wispsNeeded: 4 - stored,
+    consoles: count,
+    wispsNeeded: count - stored,
     slaps: e.slaps,
     roundTrip: e.fenTrip,
     glowToDeposit: e.wispTime,
     glowToLastDelivery: e.duskDelivery,
+    margin,
   }
 }

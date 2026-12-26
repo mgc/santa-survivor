@@ -5,17 +5,183 @@ import { Expedition } from './expedition.ts'
 import { Trial } from './simulation.ts'
 import { haulTrial } from './hauls.ts'
 import { stressOrders, duskTest } from './forecast.ts'
-import { budget, goalSize, offer } from '../src/game/planner.ts'
+import { budget, goalSize, offer, orderGoal, stockYard } from '../src/game/planner.ts'
+import { demand } from '../src/game/orders.ts'
 import { bench, chest, fork, patches } from '../src/game/yard.ts'
 import { free, clear } from '../src/game/movement.ts'
 import { bearing, dist } from '../src/game/geometry.ts'
 import type { Product } from '../src/game/items.ts'
-import type { World } from '../src/game/world.ts'
+import { newWorld, type World } from '../src/game/world.ts'
 
 const unit = (kind: Product) => ({ day: 2, kind, qty: 1, done: 0 })
 function deplete(s: World) {
   for (const k of Object.keys(s.patches)) s.patches[k] = 0
 }
+
+test('each missing toy family adds only basics from day three, including Christmas Eve', () => {
+  const goals = [
+    [3, 4, 6, 7, 9],
+    [4, 5, 8, 9, 11],
+    [4, 6, 9, 10, 13],
+    [5, 7, 10, 12, 15],
+    [6, 8, 11, 13, 16],
+  ]
+  for (let crew = 2; crew <= 6; crew++)
+    for (let day = 1; day <= 5; day++)
+      for (const mechanical of [false, true])
+        for (const electronic of [false, true]) {
+          const s = newWorld()
+          s.day = day
+          s.owned.push('axe', 'pickaxe')
+          if (mechanical) s.owned.push('mechanical')
+          if (electronic) s.owned.push('electronic')
+          stockYard(s, crew)
+          // Compare full targets without a material limit or a faster mill.
+          Object.assign(s.stock, { wood: 48, berry: 24, ore: 24, wisp: 6 })
+          const base = goals[crew - 2][day - 1]
+          const extra = day < 3 ? 0 : 2
+          const count = base + extra * (2 - Number(mechanical) - Number(electronic))
+          assert.equal(orderGoal(day, crew, mechanical, electronic), count)
+          for (const roll of [0, 0.99]) {
+            let draws = 0
+            const proposal = offer(s, () => (draws++, roll), crew)
+            assert(budget(s, proposal, crew).ok)
+            const due = demand(proposal)
+            const robots = mechanical && day >= 3 ? Math.floor(base * (roll ? 0.35 : 0.25)) : 0
+            const consoles =
+              electronic && day >= 3
+                ? Math.floor((base + Number(day === 5)) * (roll ? 0.25 : 0.18))
+                : 0
+            assert.equal(due.robot, robots)
+            assert.equal(due.console, consoles)
+            assert.equal(due.car + due.train + due.bird, count - robots - consoles)
+            // Extra basic parcels should not advance the random stream used
+            // by the rest of the game, even on a full-volume day five.
+            const advanced = Number(robots > 0) + Number(consoles > 0)
+            assert.equal(draws, day === 1 ? 0 : base - robots - consoles - 1 + advanced)
+          }
+        }
+})
+
+test('ordinary first and second shifts pay for either family in a pair or both with three', () => {
+  for (const family of ['mechanical', 'electronic'] as const) {
+    const e = new Expedition(2, 301, 'balanced')
+    const opening = e.day(['axe', 'pickaxe'])
+    const second = e.day([family])
+    assert.equal(opening.earnings + second.earnings, 8)
+    assert.deepEqual(second.unlocks, [family])
+    const due = demand(e.s.orders)
+    assert.equal(
+      Object.values(due).reduce((a, b) => a + b),
+      8,
+    )
+    assert.equal(due.robot > 0, family === 'mechanical')
+    assert.equal(due.console > 0, family === 'electronic')
+  }
+  const e = new Expedition(3, 301, 'balanced')
+  e.day(['axe', 'pickaxe'])
+  const second = e.day(['mechanical', 'electronic'])
+  assert.deepEqual(second.unlocks, ['mechanical', 'electronic'])
+  assert.equal(second.bank, 0)
+  assert.equal(
+    Object.values(demand(e.s.orders)).reduce((a, b) => a + b),
+    8,
+  )
+})
+
+test('the morning uses committed designs after a refund, then a replay clears the discounts', () => {
+  const t = new Trial(6)
+  function finishToday() {
+    for (const o of t.s.orders) o.done = o.qty
+    t.s.made = goalSize(t.s.day, 6)
+  }
+  finishToday()
+  t.next('axe', 'pickaxe')
+  finishToday()
+  t.bell()
+  t.reveal()
+  t.ok('a', 'buy', { choice: 'mechanical' })
+  t.ok('b', 'buy', { choice: 'electronic' })
+  t.ok('a', 'undo', { choice: 'electronic' })
+  t.unanimous()
+  const due = demand(t.s.orders)
+  assert(due.robot && !due.console)
+  assert.equal(due.car + due.train + due.robot, 13)
+  for (let i = 0; i < 3; i++) t.next()
+  assert.equal(t.s.phase, 'siege')
+  for (const p of Object.values(t.s.players)) p.hp = 0
+  t.step()
+  t.unanimous()
+  assert.equal(t.s.day, 1)
+  finishToday()
+  t.next('axe')
+  finishToday()
+  t.next()
+  const again = demand(t.s.orders)
+  assert.equal(again.car + again.train, 15)
+  assert.equal(again.robot + again.console, 0)
+})
+
+test('the enlarged list yields to actual supplies and prior work, including goods on a shelf', () => {
+  const t = new Trial(6)
+  const { s } = t
+  s.day = 5
+  s.owned.push('axe')
+  s.orders = [{ day: 4, kind: 'car', qty: 10, done: 3 }]
+  s.shelf.push({ id: ++s.serial, kind: 'car' }, { id: ++s.serial, kind: 'car' })
+  deplete(s)
+  s.stock.wood = 24
+  const limited = offer(s, () => 0.2)
+  assert.deepEqual(limited, [{ day: 5, kind: 'car', qty: 7, done: 0 }])
+  assert.equal(budget(s, limited).materials.wood, 24)
+  assert(!budget(s, [...limited, unit('car')]).ok)
+  assert.equal(s.dropped.length, 0)
+  s.stock.wood = 100
+  s.stock.berry = 100
+  s.orders = [{ day: 4, kind: 'train', qty: 18, done: 0 }]
+  const short = offer(s, () => 0.2)
+  assert(budget(s, short).ok)
+  assert(short.reduce((n, q) => n + q.qty, 0) < 20)
+  assert(!budget(s, [...short, unit('car')]).ok)
+})
+
+test('a six-elf crew without tools still has a larger fifth day using real remaining fallen wood', () => {
+  const e = new Expedition(6, 301, 'handOnly')
+  const campaign = e.campaign()
+  assert.equal(campaign.outcome, 'vacation')
+  assert.deepEqual(campaign.errors, [])
+  assert.deepEqual(
+    campaign.days.map((day) => day.made),
+    [6, 8, 15, 17, 20],
+  )
+  assert(campaign.days.slice(2).some((d) => d.offer.includes('1 car')))
+  const timber = patches.filter((q) => q.item === 'wood' && !q.starter)
+  for (const q of timber.filter((p) => p.tool)) assert.equal(e.s.patches[q.id], q.capacity)
+  assert.equal(
+    timber.reduce((n, q) => n + q.capacity - e.s.patches[q.id], 0),
+    2,
+  )
+  assert.equal(e.s.dropped.length, 0)
+})
+
+test('six elves can trade some hand gathering for either advanced line without buying an Axe', () => {
+  for (const family of ['mechanical', 'electronic'] as const) {
+    const e = new Expedition(6, 301, 'balanced')
+    for (let day = 1; day <= 5; day++) {
+      const due = demand(e.s.orders)
+      if (day >= 3) {
+        assert.equal(due.robot > 0, family === 'mechanical')
+        assert.equal(due.console > 0, family === 'electronic')
+        assert(due.car + due.train + due.bird < [15, 17, 20][day - 3])
+      }
+      const result = e.day(['pickaxe', family])
+      assert.equal(result.outstanding, 0)
+      assert(!e.s.owned.includes('axe'))
+    }
+    assert.equal(e.s.phase, 'vacation')
+    assert.deepEqual(e.errors, [])
+  }
+})
 
 test('the planner rejects overlapping claims on the same last timber, ore and whole dusk window', () => {
   const t = new Trial(),
@@ -37,6 +203,8 @@ test('the planner rejects overlapping claims on the same last timber, ore and wh
   }
   s.stock.ore = 14
   s.orders = [{ ...unit('console'), day: 1, qty: 4 }]
+  s.stock.wisp = 3
+  assert(budget(s, []).ok)
   assert(!budget(s, [unit('console')]).ok)
   s.stock.wisp++
   assert(budget(s, [unit('console')]).ok)
@@ -57,13 +225,16 @@ test('sublinear crew scaling and seeded whole-order checks include unresolved pr
   }
 })
 
-test('four unsaved wisps, a wolf and a storm leave time for the normal mill and hand deliveries', () => {
+test('one new wisp in a storm leaves five seconds to spare, including with three old consoles', () => {
   const sample = duskTest(8, 0),
+    debt = duskTest(40, 3),
     stored = duskTest(8, 4)
-  assert.equal(sample.wispsNeeded, 4)
+  assert.equal(sample.wispsNeeded, 1)
+  assert.equal(debt.wispsNeeded, 1)
+  assert.equal(debt.consoles, 4)
   assert(sample.roundTrip > 25)
   assert(sample.slaps > 0)
-  assert(sample.glowToLastDelivery < 120)
+  assert(sample.margin >= 5 && debt.margin >= 5)
   assert(stored.glowToLastDelivery < sample.glowToLastDelivery)
   assert.equal(stored.roundTrip, 0)
 })

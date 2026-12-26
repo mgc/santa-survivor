@@ -76,10 +76,7 @@ export class Farming extends Expedition {
     if (jobs.robot || jobs.console) this.run(this.tool('a', 'pickaxe'))
     this.run(this.supplies(jobs), this.serve(jobs, stored))
     const manufactureEnd = seconds(s.now - s.started)
-    if (s.phase === 'working') {
-      while (s.now + 1000 / tune.hz < s.deadline) this.tick()
-      t.bell()
-    }
+    this.waitForBell()
     const tally = s.tally!
     assert(tally)
     const remaining = tally.missing.reduce((n, o) => n + o.qty - o.done, 0)
@@ -173,10 +170,11 @@ function sample() {
     farm(crew, 'mixed'),
     farm(crew, 'ribbon', 6),
     farm(crew, 'mixed', 6),
-    farm(crew, 'ribbon', [7, 11, 11, 11]),
+    farm(crew, 'ribbon', [7, 11, 7, 7]),
     farm(crew, 'storeBoth', [6, 10, 10, 12]),
   ])
   runs.push(farm(2, 'storeBoth', [6, 10, 10, 12], 300))
+  runs.push(farm(2, 'storeBoth', [6, 10, 12, 14]))
   for (const run of runs) {
     assert.equal(
       run.owedAfterFour,
@@ -200,7 +198,7 @@ function sample() {
     farm(
       crew,
       'ribbon',
-      crew === 2 ? [7, 17, 16, 13] : crew === 4 ? [7, 14, 14, 14] : [7, 13, 11, 8],
+      crew === 2 ? [7, 17, 12, 9] : crew === 4 ? [7, 14, 10, 10] : [7, 13, 8, 5],
     ),
   )
   for (const run of stress) {
@@ -251,6 +249,7 @@ export function mixedDebt(crew: number, saved: boolean, seed = 301, reduceToPair
   const old = demand(s.orders.filter((o) => o.day < 5))
   const proposed = s.orders.filter((o) => o.day === 5).map((o) => o.qty + ' ' + o.kind)
   const before = budget(s, [])
+  const originalCrew = budget(s, [], crew)
   const stock = { ...s.stock }
   const finale = e.produce('mixed', 0)
   return {
@@ -263,8 +262,10 @@ export function mixedDebt(crew: number, saved: boolean, seed = 301, reduceToPair
     old,
     proposed,
     before,
+    originalCrew,
     stock,
     finale,
+    timeLeft: seconds(tune.duration - finale.lastDelivery * 1000),
     errors: e.errors,
     outcome: s.phase,
   }

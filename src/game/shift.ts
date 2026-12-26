@@ -2,7 +2,7 @@ import { clamp } from './geometry.ts'
 import { stationAt, use } from './interaction.ts'
 import { above, board, lift, moveSleds, release, syncStacks } from './hauling.ts'
 import { boost, cancel, craft, finishJobs, fold, queue, start } from './machine.ts'
-import { drop, equip, recover, releaseHand, snatch, store, take } from './inventory.ts'
+import { syncBarrels, drop, equip, recover, releaseHand, snatch, store, take } from './inventory.ts'
 import { edit, commit } from './designs.ts'
 import { walk } from './movement.ts'
 import { weapons } from './items.ts'
@@ -132,6 +132,7 @@ export class Shift {
       sled.pusher = ''
       sled.vx = sled.vz = 0
     }
+    syncBarrels(s)
     s.flashes = []
     this.battle = new Battle()
   }
@@ -147,11 +148,14 @@ export class Shift {
       for (const pos of [
         { x: -19, z: 4 },
         { x: 20, z: 7.5 },
+        { x: -49.5, z: -79.5 },
+        { x: -42.75, z: -73.5 },
       ])
         s.barrels.push({ ...pos, id: ++s.serial, explosive: true })
     }
     s.dusk = false
     s.blood = []
+    s.corpses = []
     s.tally = null
     s.made = 0
     s.parked = []
@@ -311,7 +315,7 @@ export class Shift {
     const s = this.s
     switch (m.key) {
       case 'e':
-        return use(p, s)
+        return use(p, s, undefined, m.choice)
       case 'x':
         releaseHand(s, p)
         return
@@ -372,6 +376,7 @@ export class Shift {
     }
     syncStacks(s)
     const impacts = moveSleds(s, this.pads)
+    syncBarrels(s)
     if (impacts) {
       // Resolve all riders at their actual impact positions before damage.
       for (const b of impacts) detonate(s, b)

@@ -17,11 +17,11 @@ import {
   replay,
   until,
 } from './driver.mjs'
-import { attackSpec } from '../src/game/combat.ts'
+import { attackSpec, lungeReach } from '../src/game/combat.ts'
 import { target } from '../src/game/interaction.ts'
 import { slapTarget } from '../src/game/slap.ts'
 import { clear, free } from '../src/game/movement.ts'
-import { forward } from '../src/game/geometry.ts'
+import { clamp, forward } from '../src/game/geometry.ts'
 import { evade } from './scripted-fight.ts'
 
 const letters = ['w', 'wd', 'd', 'ds', 's', 'sa', 'a', 'aw']
@@ -74,18 +74,20 @@ async function readyForBattle(d, t) {
 }
 
 export async function pan(a, angle, tolerance = 0.174) {
-  const delta = diff(angle, a.p.yaw)
-  if (Math.abs(delta) < tolerance || Date.now() < a.nextPan) return a.p.yaw
-  const before = a.p.yaw
+  const before = a.input?.round === a.s.round ? a.input.yaw : a.p.yaw
+  if (Date.now() < a.nextPan) return a.panYaw ?? before
+  const delta = diff(angle, before)
+  if (Math.abs(delta) < tolerance) return before
   const mouse = a.page.mouse,
     dx = Math.round(delta / 0.004)
   await mouse.move(620 - dx * 0.5, 310)
   await mouse.down()
   await mouse.move(620 + dx * 0.5, 310)
   await mouse.up()
-  a.nextPan = Date.now() + 190
+  a.nextPan = Date.now() + 93
   // The keys rotate with the camera before its new angle can echo back.
-  return diff(before + dx * 0.004, 0)
+  a.panYaw = diff(before + dx * 0.004, 0)
+  return a.panYaw
 }
 export async function leap(a, santa, record) {
   const { s, p } = a
@@ -105,56 +107,100 @@ export async function leap(a, santa, record) {
   return !p.y && !p.vy
 }
 
-export async function fight(a, b, record) {
-  const { s, p } = a,
-    santa = boss(s)
-  if (!santa || s.phase !== 'siege') return
-  const jumping = await leap(a, santa, record)
-  const friend = s.players[b.p.id]
-  const assist = !friend.hp && p.hp
-  const threat = s.enemies
+// Keep eyes on the attacker while making one of the eight WASD directions
+// point along the escape path. Never chase a revive through a lethal tell.
+export async function steer(a, goal, face, stop = 0.29) {
+  const direction = bearing(a.p, goal)
+  const moving = dist(a.p, goal) > stop
+  const octant = Math.PI / 4
+  const yaw = moving ? direction - Math.round(diff(direction, face) / octant) * octant : face
+  const aimed = await pan(a, yaw, moving ? 0.081 : 0.17)
+  const dash = Math.round(diff(direction, aimed) / octant)
+  await keys(a, moving ? letters[(dash + 8) % 8] : '')
+  return aimed
+}
+
+export function danger(s, p) {
+  return s.enemies
     .filter(
       (e) =>
         e.attack !== 'stomp' &&
         e.attackAt > s.now &&
-        e.attackAt - s.now < (e.attack === 'coal' ? 1410 : 1040) &&
-        dist(p, e.attackPos) < attackSpec(e).radius + 1,
+        dist(p, e.attackPos) < attackSpec(e).radius + 0.47,
     )
-    .sort((a, b) => a.attackAt - b.attackAt)[0]
+    .sort(
+      (x, y) => Number(y.kind === 'santa') - Number(x.kind === 'santa') || x.attackAt - y.attackAt,
+    )[0]
+}
+
+export function dodge(a, threat, target, record, radius) {
+  const { p, s } = a
+  if (a.evading !== threat.attackAt) {
+    record.evasions++
+    a.evading = threat.attackAt
+  }
+  if (threat.attack === 'swing') {
+    const reach = attackSpec(threat).reach + lungeReach
+    if (dist(p, threat) > reach + 0.24) return p
+    const retreat = position(threat, forward(bearing(threat, p)), reach + 0.75)
+    if (clear(p, retreat, undefined, s, undefined, 0.32)) return retreat
+  }
+  return evade(p, s, threat, target, radius)
+}
+
+export async function fight(a, b, record) {
+  const { s, p } = a,
+    santa = boss(s)
+  if (!santa || s.phase !== 'siege') return
+  const friend = s.players[b.p.id]
+  const assist = !friend.hp && p.hp
+  if (!p.hp) return steer(a, friend, bearing(p, friend))
+  const jumping = await leap(a, santa, record)
+  const threat = danger(s, p)
   const small = s.enemies
-    .filter((e) => e.kind !== 'santa' && dist(p, e) < 3.69)
+    .filter((e) => e.kind !== 'santa' && dist(p, e) < 4)
     .sort((a, b) => dist(p, a) - dist(p, b))[0]
-  const foe = small ?? santa
-  const angle = small ? bearing(foe, p) : Math.PI * (a.i === 0 ? 1.35 : 0.64)
-  let goal = position(foe, forward(angle), small ? 1.3 : 1.77)
+  // Slap nearby guards without following them under the claw. After a
+  // dodge, circle back to opposite flanks at the long end of slap range.
+  const around = bearing(santa, p)
+  const side = Math.PI * (0.74 + a.i)
+  const angle = around + clamp(diff(side, around), -0.5, 0.5)
+  const spacing = 2.48
+  let goal = position(santa, forward(angle), spacing)
   if (!free(goal, 0.4, s) || !clear(p, goal, undefined, s, undefined, 0.32)) {
-    goal = position(foe, forward(bearing(foe, p)), 1.41)
+    goal = position(santa, forward(around), spacing)
   }
   // Draw the charge through the lane before circling for the first strike.
-  if (!small && santa.z < 0.5 && !santa.attackAt) goal = { x: a.i === 0 ? -4.95 : -8.05, z: 5.6 }
+  if (santa.z < 0.5) goal = { x: a.i % 2 ? -8.22 : -4.78, z: 5.6 }
+  const afterCoal = s.flashes.some((f) => f.kind === 'coal')
   if (assist) {
     goal = friend
+    // Coal is often followed by a swipe. Hold the edge of its reach
+    // instead of crossing under the claw to rescue a distant teammate.
+    if (dist(p, friend) > 3 && afterCoal) {
+      goal = position(santa, forward(around), 3.07)
+    }
     if (!p.impactAt && target(p, s)?.kind === 'revive') {
       await key(a, 'e')
       record.revives++
     }
-  } else if (!p.hp) goal = friend
-  else if (threat) {
-    goal = evade(p, s, threat, foe)
-    const telegraph = threat.id + '@' + threat.attackAt
-    if (a.evading !== telegraph) {
-      record.evasions++
-      a.evading = telegraph
-    }
   }
-  const yaw = bearing(p, assist ? friend : foe)
-  const aimed = await pan(a, yaw)
-  const dash = Math.round((diff(bearing(p, goal), aimed) * 4) / Math.PI)
-  await keys(a, dist(p, goal) > (small ? 0.43 : 0.33) ? letters[(dash + 8) % 8] : '')
+  // When both elves land on the same side, a single swing could end the
+  // run. Brake or backpedal before he winds up instead of rushing in.
+  if (
+    !santa.attackAt &&
+    afterCoal &&
+    dist(p, santa) < 4.25 &&
+    (!friend.hp || dist(friend, p) < 3.6)
+  ) {
+    goal = dist(p, santa) < 2.84 ? position(santa, forward(around), 4.25) : p
+  }
+  if (threat) goal = dodge(a, threat, santa, record, spacing)
+  const face = assist && !threat ? friend : (small ?? santa)
+  const aimed = await steer(a, goal, bearing(p, face))
   if (
     !assist &&
     !jumping &&
-    p.hp &&
     s.now - p.swingAt >= tune.cooldown &&
     slapTarget({ ...p, yaw: aimed }, s)?.kind
   ) {
@@ -236,7 +282,7 @@ export async function play(d, report, record, active) {
       mid = true
       await shots(crews, 'halfway')
     }
-    await sleep(76)
+    await sleep(42)
   }
   await Promise.all(crews.map((a) => keys(a)))
   await agree(crews, (a) => ['freedom', 'defeat'].includes(a.s.phase), 4000)

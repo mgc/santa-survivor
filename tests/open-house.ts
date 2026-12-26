@@ -81,7 +81,7 @@ try {
   const vote = () => members.forEach((q) => q.send('ready'))
   vote()
   const crew = [2, 3, 5, 6, 2]
-  const dusk = [2, 3, 5, 5, 4]
+  const dusk = [2, 3, 7, 7, 6]
   for (let day = 1; day <= 5; day++) {
     await agree((s) => s.phase === 'working' && s.day === day)
     const size = crew[day - 1]

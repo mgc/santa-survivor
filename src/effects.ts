@@ -3,7 +3,7 @@ import { clamp, dist, type Vec } from './game/geometry.ts'
 import { type Elf } from './game/player.ts'
 import { type World } from './game/world.ts'
 import { mill, chest, tree } from './game/yard.ts'
-import { attackSpec, coalFlight } from './game/combat.ts'
+import { attackSpec, coalFlight, santaTempo } from './game/combat.ts'
 import { audio } from './audio.ts'
 import { tallyCues } from './client/tally-timing.ts'
 import { elevation } from './game/terrain.ts'
@@ -266,30 +266,33 @@ export function effects(s: T.Scene) {
         else if (changed('boss', boss.attackAt)) {
           silenceWarning()
           const left = boss.attackAt - now
+          const elapsed = Math.max(0, attackSpec(boss).windup - left)
           if (boss.attack === 'coal') {
             const gain = Math.max(close(boss), close(boss.attackPos))
-            const length = attackSpec(boss).windup - coalFlight
-            const rate = 1180 / length
+            // Skip the quiet lead-in so the rush still peaks at release
+            // (1.18s in the recording) without pitching it up an octave.
+            const rate = 1.36
             warning = sounds.play(
               'pitch',
               0.54 * gain,
               rate,
               pan(boss),
               0,
-              (Math.max(0, length + coalFlight - left) * rate) / 1000,
+              Math.max(0, 1.18 - ((left - coalFlight) * rate) / 1000),
             )
           } else if (boss.attack === 'stomp') {
-            const rate = 0.819
+            const rate = 0.819 * santaTempo
             warning = sounds.play(
               'cowbells',
               0.67 * close(boss),
               rate,
               pan(boss),
               0,
-              (Math.max(0, attackSpec(boss).windup - left) * rate) / 1000,
+              (elapsed * rate) / 1000,
             )
-          } else if (left > attackSpec(boss).windup - 450) {
-            sounds.play('growl', 0.42 * close(boss), 0.72, pan(boss))
+          } else if (elapsed < 450 / santaTempo) {
+            // Cut the snarl on contact or interruption, before the next tell.
+            warning = sounds.play('growl', 0.42 * close(boss), 0.83, pan(boss), 0, 0.08)
           }
         }
         // One spatial reminder at the onset of a nearby wind-up. Events

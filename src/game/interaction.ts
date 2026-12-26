@@ -4,11 +4,11 @@ import { above, cargoSize, nearestSled } from './hauling.ts'
 import { hasBench } from './designs.ts'
 import { clear, near } from './movement.ts'
 import { collectFold, fold, start } from './machine.ts'
-import { store, deposit, place, placement, flightTime } from './inventory.ts'
+import { takeBarrel, store, deposit, place, placement, flightTime } from './inventory.ts'
 import { stage } from './orders.ts'
 import type { Elf } from './player.ts'
 import { tune } from './rules.ts'
-import { live, online, type Drop, type World, type Sled } from './world.ts'
+import { live, online, type Barrel, type Drop, type World, type Sled } from './world.ts'
 import { bench, mill, chest, wrap, patches, tree, type Patch } from './yard.ts'
 export { assist } from './machine.ts'
 export { placement, type Placement } from './inventory.ts'
@@ -18,13 +18,24 @@ export type Station = keyof typeof stations
 const stationIds = Object.keys(stations) as Station[]
 export type Target = {
   kind:
-    'revive' | 'tree' | 'drop' | 'gather' | 'mill' | 'bench' | 'wrap' | 'chest' | 'sled' | 'place'
+    | 'revive'
+    | 'tree'
+    | 'drop'
+    | 'gather'
+    | 'mill'
+    | 'bench'
+    | 'wrap'
+    | 'chest'
+    | 'sled'
+    | 'place'
+    | 'barrel'
   pos: Vec
   label: string
   menu?: Station
   blocked?: string
   patch?: Patch
   drop?: Drop
+  barrel?: Barrel
   sled?: Sled
   elf?: Elf
 }
@@ -180,6 +191,15 @@ export function target(p: Elf, s: World): Target | undefined {
   if (friend && !p.on)
     return { kind: 'revive', pos: friend, elf: friend, label: 'Revive ' + friend.name }
   if (above(s, p)) return
+  if (p.hand?.kind === 'barrel') {
+    const pos = placement(p, s)!
+    return {
+      kind: 'place',
+      pos,
+      label: 'Set down barrel',
+      blocked: p.sled ? 'Dismount to set down' : pos.blocked,
+    }
+  }
   const v = nearestSled(s, p)
   if (v && p.sled) return sledTarget(s, p, v)
   const drop = s.dropped
@@ -187,6 +207,14 @@ export function target(p: Elf, s: World): Target | undefined {
     .sort((a, b) => aimScore(p, a) - aimScore(p, b))[0]
   if (drop && !p.hand && !p.on)
     return { kind: 'drop', pos: drop, drop, label: 'Pick up ' + itemName(drop.item) }
+  if (!p.hand && !p.on && !p.y) {
+    const barrel = s.barrels
+      .filter(
+        (b) => !b.carrier && b.explodeAt === undefined && near(p, b, tune.reach.drop, undefined, s),
+      )
+      .sort((a, b) => aimScore(p, a) - aimScore(p, b))[0]
+    if (barrel) return { kind: 'barrel', pos: barrel, barrel, label: 'Pick up barrel' }
+  }
   const station = stationAt(p, s)
   if (station && (!v || station !== 'chest' || p.hand || !v.cargo.length))
     return atStation(p, s, station)
@@ -242,7 +270,7 @@ export function toolSite(p: Elf, q?: Target) {
   )
     return q.patch.id
 }
-export function use(p: Elf, s: World, site?: string) {
+export function use(p: Elf, s: World, site?: string, paper?: string) {
   if (p.useAt && s.now - p.useAt < tune.pickDelay) return
   const q = target(p, s)
   // A tool click names the patch shown when it was pressed. A late click
@@ -267,6 +295,9 @@ export function use(p: Elf, s: World, site?: string) {
       })
       break
     }
+    case 'barrel':
+      takeBarrel(s, p, q.barrel!)
+      break
     case 'drop':
       p.hand = q.drop!.item
       s.dropped.splice(s.dropped.indexOf(q.drop!), 1)
@@ -283,7 +314,7 @@ export function use(p: Elf, s: World, site?: string) {
     case 'chest':
       return store(s, p)
     case 'wrap':
-      return s.fold ? collectFold(s, p) : fold(s, p)
+      return s.fold ? collectFold(s, p) : fold(s, p, paper)
     case 'sled':
       return cargo(s, p, q.sled!)
     case 'place':

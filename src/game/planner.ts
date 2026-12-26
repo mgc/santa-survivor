@@ -50,7 +50,18 @@ export function openingSize(crew: number) {
   return goalSize(1, crew)
 }
 export function goalSize(day: number, crew: number) {
-  return Math.min(20, Math.round([3, 4, 7, 9, 11][day - 1] * (Math.max(2, crew) / 2) ** 0.58))
+  return Math.min(16, Math.round([3, 4, 6, 7, 9][day - 1] * (Math.max(2, crew) / 2) ** 0.58))
+}
+// The public target can be shown before a vote, without revealing rolls.
+// Unlocking either family saves basic deliveries on every remaining morning.
+// The final offer still has to fit alongside debt, with the tools and stock
+// the crew actually has at dawn.
+export function orderGoal(day: number, crew: number, mechanical: boolean, electronic: boolean) {
+  const missing = day < 3 ? 0 : Number(!mechanical) + Number(!electronic)
+  const count = goalSize(day, crew)
+  // Leave enough room for both discounts at a normal-speed mill. Even
+  // the largest basic order fits the queue in one trip.
+  return count + missing * 2
 }
 export function stockYard(s: World, crew: number) {
   for (const p of patches) s.patches[p.id] = p.item === 'wisp' ? 0 : p.capacity
@@ -60,6 +71,20 @@ export function stockYard(s: World, crew: number) {
 
 function available(p: Patch, s: World) {
   return !p.tool || s.owned.includes(p.tool) ? (s.patches[p.id] ?? 0) : 0
+}
+
+function looseSupplies(s: World) {
+  const portable = emptyStock()
+  const bundles: { pos: Vec; items: typeof ingredientIds }[] = []
+  function account(pos: Vec, item: Item | null) {
+    if (item?.kind !== 'bundle') return
+    bundles.push({ pos, items: item.items })
+    for (const k of item.items) portable[k]++
+  }
+  for (const d of s.dropped) account(d, d.item)
+  for (const p of Object.values(s.players)) account(p, p.hand)
+  for (const v of s.sleds) for (const item of v.cargo) account(v, item)
+  return { portable, bundles }
 }
 
 // An overnight batch can claim scarce ingredients before anyone has
@@ -100,16 +125,7 @@ export function budget(world: World, proposed: Order[], crew = online(world).len
     ...s.sleds.flatMap((v) => v.cargo),
     ...Object.values(s.players).flatMap((p) => [p.hand, ...p.pack]),
   ]
-  const portable = emptyStock()
-  const bundles: { pos: Vec; items: typeof ingredientIds }[] = []
-  function account(pos: Vec, item: Item | null) {
-    if (item?.kind !== 'bundle') return
-    bundles.push({ pos, items: item.items })
-    for (const k of item.items) portable[k]++
-  }
-  for (const d of s.dropped) account(d, d.item)
-  for (const p of Object.values(s.players)) account(p, p.hand)
-  for (const v of s.sleds) for (const item of v.cargo) account(v, item)
+  const { portable, bundles } = looseSupplies(s)
   // A first cut and first seam each need one physical tool. Both recipes
   // compete for the same loose stones and sticks as every other item.
   let tools = 0
@@ -180,24 +196,29 @@ export function budget(world: World, proposed: Order[], crew = online(world).len
   for (const item of ingredientIds)
     if (shortages[item]) problems.push('Need ' + shortages[item] + ' ' + item)
   const returnMs = ((trailMetres(fen) * 2) / tune.speed + 9) * 1000
-  const possible = patches.filter((p) => p.item === 'wisp').length
-  if (wisp > Math.min(possible, tune.capacity)) problems.push('Too many wisps for one trip')
+  // A courier leaving the workshop at first glow can bring back one
+  // wisp in time for the unassisted mill. Larger console lines require
+  // wisps already in the chest, including for outstanding obligations.
+  if (wisp > 1) problems.push('More than one missing wisp')
   // Allow 2.9 s for interactions and about 27 m for the full
   // mill–table–tree circuit including turning to approach each target.
   const paper = s.owned.includes('bag') ? 'bag' : s.owned.includes('ribbon') ? 'ribbon' : 'basic'
   const handling =
     2900 + 4900 / (s.owned.includes('walk') ? 1 + tune.walkGain : 1) + foldTime(paper)
-  const duskMs = wisp ? returnMs + cycle(s, 'console') * wisp + handling : 0
+  // The final courier need not return from the tree to the mill.
+  const lastParcel =
+    2000 + 3200 / (s.owned.includes('walk') ? 1 + tune.walkGain : 1) + foldTime(paper)
+  const duskMs = wisp ? returnMs + cycle(s, 'console') * wisp + lastParcel : 0
   if (duskMs > tune.duskStart) problems.push('Dusk window')
   const gatheringMs = loads.reduce((a, b) => a + b, 0) + tools * 6_000 + (wisp ? returnMs : 0)
   const first = goods(s).length || s.mill.running || !loads.length ? 0 : Math.min(...loads)
   // Reserve one basic line per later date even if nobody worked yet.
-  const reserve = (5 - s.day) * 26_000
+  const reserve = (5 - s.day) * 24_000
   const assembly = first + millMs + handling
   const work = (gatheringMs + count * handling + 8_000) / Math.max(1, crew)
   // Leave room for a slow first batch, sorting mixed supplies, and evading
   // wildlife. The robot and console lines share one mill, not parallel lanes.
-  const totalMs = Math.max(assembly, work, ...loads) + 54_000
+  const totalMs = Math.max(assembly, work, ...loads) + 44_000
   if (totalMs + reserve > tune.duration) problems.push('Shift window')
   return {
     ok: !problems.length,
@@ -222,6 +243,26 @@ function groups(day: number, units: Product[]) {
   const kinds = [...new Set(units)]
   return kinds.map((k) => line(day, k, units.filter((id) => id === k).length))
 }
+
+// A crew still making everything by hand can run out of sticks before
+// Christmas. Share the extra work across the remaining days, leaving the
+// original goals intact. Count only low branches and reachable fallen logs.
+function handGoal(world: World, crew: number, requested: number, oneFamily: boolean) {
+  const s = atMillArrival(world)
+  const { portable } = looseSupplies(s)
+  for (const { p } of sources) if (!p.high || crew >= 2) portable[p.item] += available(p, s)
+  const wood = portable.wood + s.stock.wood
+  const sticks = portable.stick + s.stock.stick
+  const cones = portable.cone + s.stock.cone
+  const capacity = Math.floor(wood / 2) + Math.min(Math.floor(sticks / 2), cones)
+  const debt = s.orders.reduce((n, o) => n + o.qty - o.done, 0)
+  let spare = capacity + goods(s).length + Number(!!s.mill.running) - debt
+  for (let d = s.day; d <= 5; d++) spare -= goalSize(d, crew)
+  const perDay = Math.max(0, Math.ceil(spare / (6 - s.day)))
+  const share = oneFamily ? Math.floor(perDay / 2) : perDay
+  return Math.min(requested, goalSize(s.day, crew) + share)
+}
+
 export function offer(s: World, roll: () => number, crew = online(s).length): Order[] {
   const { day, owned } = s
   const count = goalSize(day, crew)
@@ -246,11 +287,17 @@ export function offer(s: World, roll: () => number, crew = online(s).length): Or
   const second = easy === 'car' ? 'train' : 'car'
   if (logging && wishlist.length < count) wishlist.push(second)
   while (wishlist.length < count) wishlist.push(logging && roll() < 0.34 ? second : easy)
+  // Keep the original advanced mix and number of random draws. Extra
+  // basics never inflate the wisp trip or reroll weather and wildlife.
+  let requested = orderGoal(day, crew, mechanical, high)
+  if (day >= 3 && !logging && requested > count)
+    requested = handGoal(s, crew, requested, mechanical || high)
+  while (wishlist.length < requested) wishlist.push(logging ? 'car' : 'bird')
   // Add only complete, jointly feasible lines. A blocked wisp or timber line
   // can give way to a bird made with hand-gathered supplies after a miss.
   const accepted: Product[] = []
   for (const aim of wishlist) {
-    const choices = new Set<Product>([aim, ...(logging ? ['car' as const] : []), 'bird'])
+    const choices = new Set<Product>([aim, logging ? 'car' : 'bird', logging ? 'bird' : 'car'])
     for (const k of choices) {
       const proposed = groups(day, [...accepted, k])
       if (!budget(s, proposed, crew).ok) continue

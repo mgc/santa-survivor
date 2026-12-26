@@ -3,10 +3,10 @@
 import { agree, assert, face, replay, shot, shots, sleep, until } from './driver.mjs'
 import { demand } from '../src/game/orders.ts'
 import { east, mill as chute, patches } from '../src/game/yard.ts'
-import { goalSize } from '../src/game/planner.ts'
-import { collect, equip, make, seconds, store, stow, walkTo } from './journey.mjs'
+import { goalSize, orderGoal } from '../src/game/planner.ts'
+import { equip, make, seconds, stow, walkTo } from './journey.mjs'
 import { compare, finishShift, trip } from './campaign.mjs'
-import { runCrew, rest, harvest, mill, defense } from './party.mjs'
+import { runCrew, rest, harvest, mill, defense, logging } from './party.mjs'
 import { decision, ironSpot } from './christmas.mjs'
 import { retained } from './sampling.mjs'
 import { armed } from './volley.mjs'
@@ -16,28 +16,6 @@ async function gear(a, kind, log) {
   log.gear.push({ by: a.p.name, ...a.p.hand })
   await stow(a)
   await rest(a)
-}
-
-// Split the logging sites between two people to avoid double-counting
-// a tree. Exhaust the loose piles on day one except for one last log.
-// A tool stroke gives four. Loose wood takes one press at a time.
-async function logging(a, log, sites) {
-  for (const [id, total] of Object.entries(sites)) {
-    const site = patches.find((q) => q.id === id)
-    assert(site && site.item === 'wood' && a.s.patches[id] >= total, id)
-    for (let left = total; left > 0; left -= 4) {
-      const n = Math.min(left, 4)
-      if (site.tool) await equip(a, site.tool)
-      await collect(a, site, n)
-      assert.deepEqual(a.p.hand.items, Array(n).fill('wood'))
-      if (!log.loads.some((e) => e.item === 'wood' && e.by === a.p.name))
-        await shot(a, 'wood-' + a.p.name.toLowerCase() + '-' + log.day)
-      await store(a)
-      log.loads.push({ item: 'wood', site: id, load: n, by: a.p.name, seconds: seconds(a.s) })
-    }
-  }
-  await rest(a)
-  console.log(log.day, a.p.name, 'timber trips complete', seconds(a.s))
 }
 
 async function eve(d, log, jobs, fruit, repay) {
@@ -107,15 +85,18 @@ async function work(d, log, repay) {
   const day = log.day
   log.gear = []
   const jobs = demand(red.s.orders.filter((q) => q.day === day))
+  const goal = orderGoal(day, 4, log.owned.includes('mechanical'), log.owned.includes('electronic'))
   assert.equal(
     Object.values(jobs).reduce((n, k) => n + k),
-    goalSize(day, 4),
+    goal,
   )
   assert.equal(jobs.bird, 0)
   const fruit = () => harvest(gold, 'berry', jobs.train + 3 - log.openStock.berry, log)
   // Keep making extras alongside the named lines, including a mismatch
   // after the team has deliberately left one robot unmade on December 23.
-  jobs.car += [6, 14, 10, 10, 0][day - 1]
+  // Until Electronic is purchased, part of the same production run
+  // goes to the larger basic quota instead of earning extra points.
+  jobs.car += [6, 14, 10, 10, 0][day - 1] - (goal - goalSize(day, 4))
   if (day === 1) {
     await Promise.all([
       mill(d, red, jobs, log),

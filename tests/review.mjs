@@ -133,6 +133,8 @@ await sheet('mouse', 2, 650, [
   ...set('mouse', [
     ['mill-free', 'Picking a recipe'],
     ['mill-locked', 'Back to mouse look'],
+    ['paper-choice', 'Red chooses ribbon at the table'],
+    ['paper-ready', 'The next car remembers the ribbon'],
     ['axe', 'One click with the axe'],
     ['pickaxe', 'A swing of the pickaxe'],
     ['bow', 'Loose an arrow'],
@@ -190,15 +192,33 @@ await sheet(
     ['replay', 'Four elves start the next run'],
   ]),
 )
+await sheet('nightfall', 2, 660, [
+  ...set('nightfall', [
+    ['basic-red', 'Day three   ·   eleven basic toys'],
+    ['mechanical-blue', 'Robots bring the target down to nine'],
+    ['both-red', 'Both designs   ·   seven toys'],
+    ['undo-blue', 'Undo the robot   ·   back to nine'],
+    ['dusk-red', 'Dusk above Holly Hollow'],
+    ['chase-red', 'Two wolves pick up the trail'],
+    ['animals-alive-blue', 'A shared blast   ·   before'],
+    ['animals-fall-red', 'A bear and two wolves go down'],
+    ['animals-rest-blue', 'At rest in the snow'],
+    ['late-green', 'The same scene for a late arrival'],
+    ['guard-fall-blue', 'Two guards fall in the siege'],
+    ['guard-rest-blue', 'After the blast has cleared'],
+  ]),
+])
 await sheet('krampus', 2, 730, [
   ...set('krampus', [
     ['mask', 'A horned mask and a bell belt'],
     ['threat-blue', 'Blue watches the first wind-up'],
-    ['sweep-red', 'A sweep costs ' + attackSpec({ kind: 'santa', attack: 'swing' }).damage + ' HP'],
+    ['sweep-red', 'Red steps back in time'],
     ['boot-red', 'Raised boot   ·   watch the ring'],
     ['jump-red', 'Red jumps just before impact'],
     ['wave-blue', 'The shock passes underneath'],
   ]),
+  frame('feedback/wallop-red', 'Caught in a sweep   ·   Red goes down'),
+  frame('feedback/final-stomp-blue', 'Caught by the stomp   ·   Blue goes down'),
 ])
 await sheet('coal', 2, 702, [
   ...set('krampus', [
@@ -708,7 +728,7 @@ await sheet('holiday', 3, 524, [
     ['cabin-3', 'Prepare for the worst'],
     ['wood-gold-4', 'Felling one of the last trees'],
     ['wisps-4', 'Two wisps for tomorrow'],
-    ['ready-4', 'Ten extras, still a robot short'],
+    ['ready-4', 'Seven extras, still a robot short'],
     ['tally-4', 'Santa’s reaction'],
     ['morning-5-red', 'Christmas Eve'],
     ['positions-red', 'Red   ·   the last log in the valley'],

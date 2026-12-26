@@ -1,0 +1,181 @@
+// Two clients use Dream Upgrades and play the dusk roll. Stage a shared
+// blast after the roll to inspect the fall, then join from the same link.
+import {
+  agree,
+  assert,
+  bearing,
+  dist,
+  driver,
+  key,
+  look,
+  phase,
+  ready,
+  save,
+  shot,
+  shots,
+  sleep,
+  tune,
+  until,
+} from './driver.mjs'
+import { buy } from './journey.mjs'
+import { spawnEnemy } from '../src/game/combat.ts'
+
+process.env.PORT = process.env.TEST_PORT || '4258'
+const { url } = await import('../src/endpoint.ts')
+const { fixtures, Laboratory } = await import('./fixture.ts')
+const seed = 642
+const server = await fixtures(seed)
+const d = await driver(url)
+try {
+  const [red, blue] = await d.pair(1440, 900)
+  const t = Laboratory.current,
+    crew = d.crew
+  const log = { mode: 'nightfall', clock: 'isolated fixture', seed, preview: [], falls: [] }
+  await ready(crew)
+  const vote = async () => {
+    await Promise.all(crew.map((a) => a.page.click('[data-ready]')))
+    await phase(crew, 'working')
+    await Promise.all(crew.map((a) => a.page.waitForSelector('#play:visible')))
+  }
+  const skip = async (last = false) => {
+    t.advance(t.s.deadline - t.s.now + 35)
+    await phase(crew, 'tally')
+    t.advance((last ? tune.lastTally : tune.tally) + 55)
+    await phase(crew, last ? 'siege' : 'snowflake')
+  }
+  const meet = () =>
+    t.change((s) => {
+      s.bank = 50
+      for (const o of s.orders) o.done = o.qty
+    })
+  meet()
+  await skip()
+  await buy(red, 'axe')
+  await vote()
+  meet()
+  await skip()
+  const quota = async (n, name) => {
+    const want = 'Tomorrow · up to ' + n + ' new toys'
+    await Promise.all(
+      crew.map((a) => a.page.locator('#tomorrow').filter({ hasText: want }).waitFor()),
+    )
+    await sleep(215)
+    log.preview.push(n)
+    await shots(crew, name)
+  }
+  await buy(red, 'pickaxe')
+  await quota(10, 'basic')
+  await buy(blue, 'mechanical')
+  await quota(8, 'mechanical')
+  await buy(red, 'electronic')
+  await quota(6, 'both')
+  await buy(blue, 'mechanical', true)
+  await quota(8, 'undo')
+  await buy(blue, 'mechanical')
+  await vote()
+  log.orders = t.s.orders.filter((o) => o.day === 3)
+  assert.equal(
+    log.orders.reduce((n, q) => n + q.qty, 0),
+    6,
+  )
+  assert(log.orders.some((o) => o.kind === 'console') && log.orders.some((o) => o.kind === 'robot'))
+  t.advance(t.s.deadline - t.s.now - tune.duskStart - 2100)
+  t.pose(0, -42, -10, { x: -46, z: -16 })
+  t.pose(1, -34, -10, { x: -46, z: -16 })
+  await Promise.all([
+    look(red, bearing({ x: -42, z: -10 }, { x: -46, z: -16 }), 65),
+    look(blue, -1.31, 20),
+  ])
+  assert(!t.s.enemies.length)
+  await agree(crew, (a) => a.s.dusk)
+  log.wildlife = t.s.enemies.map(({ id, kind, x, z, readyAt }) => ({
+    id,
+    kind,
+    x,
+    z,
+    delay: readyAt - t.s.now,
+  }))
+  const pack = log.wildlife.filter((q) => q.kind === 'wolf' && dist(q, { x: -49, z: -19 }) < 7)
+  assert.equal(pack.length, 2)
+  await sleep(600)
+  await shots(crew, 'dusk')
+  await until(() => red.s.enemies.some((q) => pack.some((b) => q.id === b.id) && q.attackAt > 0))
+  await shots(crew, 'chase')
+  console.log('dusk', log.wildlife)
+
+  async function blast(kinds, name) {
+    const santa = t.s.enemies.find((q) => q.kind === 'santa')
+    t.pose(0, 0, 11, 0)
+    t.pose(1, 5.1, 7, { x: 0, z: 2 })
+    t.change((s, [a, b]) => {
+      s.enemies = santa ? [santa] : []
+      for (const p of [a, b]) Object.assign(p, { hp: 100, hitAt: 0, healAt: 0, fireAt: 0 })
+      a.hand = { kind: 'grenade', id: ++s.serial }
+      for (const [i, kind] of kinds.entries()) {
+        const q = spawnEnemy(s, kind, { x: (i - (kinds.length - 1) / 2) * 2.45, z: 1.5 }, 15000)
+        q.yaw = bearing(q, a)
+      }
+    })
+    await agree(crew, (a) => a.s.players[red.p.id].hand?.kind === 'grenade')
+    await Promise.all([look(red, 0, -25), look(blue, bearing(blue.p, { x: 0, z: 2 }), 17)])
+    await sleep(510)
+    await shots([red, blue], name + '-alive')
+    await key(red, 'c')
+    await agree(crew, (a) => a.s.corpses.length === kinds.length, 2000, name + ' blast')
+    await sleep(221)
+    await shots([red, blue], name + '-fall')
+    await sleep(710)
+    await shots([red, blue], name + '-rest')
+    for (const a of crew) {
+      assert.deepEqual(a.s.corpses, red.s.corpses)
+      assert.deepEqual(
+        a.s.corpses.map((v) => v.kind),
+        kinds,
+      )
+      assert(!a.s.enemies.some((q) => q.kind !== 'santa'))
+      assert(!a.s.flashes.some((f) => f.kind === 'wolfDeath'))
+    }
+    log.falls.push(structuredClone(red.s.corpses))
+  }
+
+  await blast(['wolf', 'bear', 'wolf'], 'animals')
+  const green = await d.open(red.page.url(), 2)
+  await agree(crew, (a) => Object.keys(a.s.players).length === 3)
+  t.pose(2, -5.1, 7, { x: 0, z: 1 })
+  await until(() => green.p.x < -4.8)
+  await look(green, bearing(green.p, { x: 0, z: 1 }), 30)
+  await sleep(435)
+  assert.deepEqual(green.s.corpses, log.falls[0])
+  log.joinedAfterMs = green.s.now - log.falls[0][0].at
+  await shots(crew, 'late')
+  meet()
+  await skip()
+  assert.deepEqual(t.s.corpses, log.falls[0])
+  await vote()
+  await agree(crew, (a) => !a.s.corpses.length)
+  await sleep(500)
+  await shot(red, 'morning')
+  t.change((s) => {
+    s.day = 5
+    s.orders = [{ day: 5, kind: 'car', qty: 1, done: 0 }]
+  })
+  await skip(true)
+  await blast(['minion', 'minion'], 'guard')
+  await sleep(1400)
+  assert.deepEqual(red.s.corpses, log.falls[1])
+  await shots(crew, 'guards')
+  console.log(
+    'Voting, actual dusk roll, three simultaneous falls, late arrival, dawn cleanup and siege',
+    log.preview,
+    log.joinedAfterMs,
+  )
+  assert.deepEqual(d.errors, [])
+  await save('nightfall', { ...log, network: d.network(), errors: d.errors })
+} catch (e) {
+  await d.debug().catch(() => {})
+  console.error(e)
+  process.exitCode = 1
+} finally {
+  await d.browser.close()
+  await server.gracefullyShutdown(false)
+}

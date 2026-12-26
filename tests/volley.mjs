@@ -1,15 +1,13 @@
 // The prepared crew fights in the courtyard. Hold the ends of a loose arc
 // with three bows and a shotgun, break formation to escape or help friends,
 // and use the unarmed tactics again if a weapon is lost.
-import { assert, bearing, diff, dist, key, keys, shot } from './driver.mjs'
+import { assert, bearing, diff, dist, key, keys, shot, target } from './driver.mjs'
 import { exposed } from '../src/client/aim.ts'
 import { equip } from './journey.mjs'
-import { attackSpec } from '../src/game/combat.ts'
 import { clearShot, weaponStats } from '../src/game/damage.ts'
 import { clear, free } from '../src/game/movement.ts'
-import { forward } from '../src/game/geometry.ts'
-import { pan, fight, play, leap } from './skirmish.mjs'
-import { evade } from './scripted-fight.ts'
+import { clamp, forward } from '../src/game/geometry.ts'
+import { pan, fight, play, leap, steer, danger, dodge } from './skirmish.mjs'
 
 const letters = ['w', 'wd', 'd', 'ds', 's', 'sa', 'a', 'aw']
 const boss = (s) => s.enemies.find((e) => e.kind === 'santa')
@@ -25,14 +23,40 @@ const time = (s) => +((s.now - s.started) / 1000).toFixed(3)
 async function archer(a, d, r) {
   const { s, p } = a
   if (s.phase !== 'siege') return
-  const friends = d.crew.filter((v) => v !== a).sort((x, y) => dist(x.p, p) - dist(y.p, p))
-  const other = friends.find((b) => !b.p.hp) ?? friends[0]
-  const weapon = weapons[a.i]
-  if (p.hp && p.hand?.kind !== weapon && p.pack.some((o) => o?.kind === weapon)) {
-    await equip(a, weapon)
+  // Send the nearest standing elf for the rescue. Having the whole
+  // firing line rush the same fallen friend invites a single-hit wipe.
+  const standing = d.crew.filter((b) => b.p.hp)
+  const closest = (q) => standing.slice().sort((x, y) => dist(x.p, q) - dist(y.p, q))[0]
+  if (!p.hp) {
+    const helper = closest(p)
+    if (helper) await fight(a, helper, r)
     return
   }
-  if (!p.hp || !other.p.hp || !p.hand) return fight(a, other, r)
+  const friend = d.crew
+    .filter((b) => !b.p.hp && closest(b.p) === a)
+    .sort((x, y) => dist(x.p, p) - dist(y.p, p))[0]
+  if (friend) return fight(a, friend, r)
+  const weapon = weapons[a.i]
+  if (p.hand?.kind !== weapon) {
+    if (p.pack.some((o) => o?.kind === weapon)) {
+      await equip(a, weapon)
+      return
+    }
+    // A revived elf has two safe seconds to reclaim their dropped bow.
+    const dropped = s.dropped.find((q) => q.item.id === a.weaponId)
+    if (!p.hand && dropped && clear(p, dropped, undefined, s)) {
+      const santa = boss(s)
+      await leap(a, santa, r)
+      const threat = danger(s, p)
+      const goal = threat ? dodge(a, threat, santa, r, 6) : dropped
+      await steer(a, goal, bearing(p, dropped))
+      if (target(a.p, a.s)?.drop?.item.id === dropped.item.id) await key(a, 'e')
+      return
+    }
+    const partner = standing.find((b) => b !== a) ?? a
+    return fight(a, partner, r)
+  }
+  a.weaponId = p.hand.id
   // Green covers the eastern approach first. Watch the minion spend
   // a swing on the barricade, then join the line facing the lane.
   if (a.i === 2 && s.now - s.started < 6600) {
@@ -51,15 +75,7 @@ async function archer(a, d, r) {
   const stat = weaponStats[weapon]
   const santa = boss(s)
   await leap(a, santa, r)
-  const threat = s.enemies
-    .filter(
-      (e) =>
-        e.attack !== 'stomp' &&
-        e.attackAt > s.now &&
-        e.attackAt - s.now < (e.attack === 'coal' ? 1410 : 1190) &&
-        dist(p, e.attackPos) < attackSpec(e).radius + 1,
-    )
-    .sort((x, y) => x.attackAt - y.attackAt)[0]
+  const threat = danger(s, p)
   const minion = s.enemies
     .filter((e) => e !== santa && dist(p, e) < Math.min(10.4, stat.range) && clearShot(p, e, s))
     .sort((x, y) => dist(x, p) - dist(y, p))[0]
@@ -67,11 +83,13 @@ async function archer(a, d, r) {
   const distance = dist(p, foe)
   const angle = bearing(p, foe)
   let goal = posts[a.i]
-  // Stay just outside Santa’s reach, and steer back into the yard instead
-  // of getting cornered if the lane isn't open.
+  // Let the shotgun draw the first swing. The three archers fan out
+  // toward the western, southern and eastern sides of the courtyard.
+  const radius = weapon === 'bow' ? 8 : r.jumps ? 5.4 : 2.94
   if (santa.z > 0 && (!minion || distance > 5)) {
-    const diverge = forward(a.i === 3 ? bearing(santa, p) : 0.5 * Math.PI * (a.i + 1))
-    const radius = a.i === 3 ? 5.6 : 8
+    const around = bearing(santa, p)
+    const side = [1.43, 1, 0.69, 0.48][a.i] * Math.PI
+    const diverge = forward(around + clamp(diff(side, around), -0.54, 0.54))
     const pos = { x: santa.x + diverge.x * radius, z: santa.z + diverge.z * radius }
     if (
       pos.z > 0 &&
@@ -82,17 +100,15 @@ async function archer(a, d, r) {
     )
       goal = pos
   }
+  let aimed
   if (threat) {
-    goal = evade(p, s, threat, foe, weapon === 'bow' ? 8 : 5.6)
-    const telegraph = threat.id + '@' + threat.attackAt
-    if (a.evading !== telegraph) {
-      a.evading = telegraph
-      r.evasions++
-    }
+    goal = dodge(a, threat, foe, r, radius)
+    aimed = await steer(a, goal, angle)
+  } else {
+    aimed = await pan(a, angle, weapon === 'bow' ? 0.043 : 0.184)
+    const dash = Math.round((diff(bearing(p, goal), aimed) * 4) / Math.PI)
+    await keys(a, dist(p, goal) > 0.62 ? letters[(dash + 8) % 8] : '')
   }
-  const aimed = await pan(a, angle, weapon === 'bow' ? 0.043 : 0.184)
-  const dash = Math.round((diff(bearing(p, goal), aimed) * 4) / Math.PI)
-  await keys(a, dist(p, goal) > 0.62 ? letters[(dash + 8) % 8] : '')
   const aim = Math.abs(diff(angle, aimed))
   if (
     distance <= stat.range &&

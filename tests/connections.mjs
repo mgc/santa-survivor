@@ -180,7 +180,7 @@ export async function crew(d, report) {
   await teal.page.waitForSelector('#modal:visible')
   report.map = await fit(teal, ['#modal', '#modal .menu-body'])
   await shot(teal, 'crew-map')
-  await key(teal, 'Escape')
+  await key(teal, 'x')
   await blue.ctx.close()
   await agree(
     d.crew.filter((a) => a !== blue),

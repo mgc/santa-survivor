@@ -29,12 +29,18 @@ export function scoreAt(s: World, now: number): Passage | undefined {
       const left = (s.deadline - now) / 1000
       if (s.dusk) {
         const twilight = tune.duskStart / 1000 - left
-        // The first bow strokes pass, leaving room for wildlife. Bring
-        // back the string pulse as the minute hand nears the bell.
-        if (left <= 46 && left > 0)
-          return { name: 'blue-hour', seconds: 70 - left, level: 0.142 + 0.132 * (1 - left / 46) }
-        if (twilight >= 0 && twilight < 22.5)
+        // Let the opening notes decay into the forest. After 10.5 seconds
+        // of wildlife, re-enter just before the stronger pulse at 36 s.
+        if (twilight >= 0 && twilight < 18.5)
           return { name: 'blue-hour', seconds: twilight, level: 0.43 }
+        if (left <= 31 && left > 0) {
+          const elapsed = 31 - left
+          return {
+            name: 'blue-hour',
+            seconds: 35.8 + elapsed,
+            level: 0.142 + 0.132 * (elapsed / 31),
+          }
+        }
         break
       }
       if (age < 23) return { name: 'daybreak', seconds: age, level: 0.184 }

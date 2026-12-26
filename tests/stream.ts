@@ -25,6 +25,8 @@ class Stream extends Trial {
     maxFullInterval: 0,
     peakFlashes: 0,
     peakSpills: 0,
+    peakCorpses: 0,
+    patchFalls: 0,
     phases: [] as string[],
   }
   sample() {
@@ -38,6 +40,7 @@ class Stream extends Trial {
       this.previous = s.round
     }
     if (delta) {
+      stats.patchFalls += delta.falls?.length ?? 0
       assert(this.view)
       this.view = receive(this.view, data)
     } else {
@@ -59,6 +62,8 @@ class Stream extends Trial {
     stats.maxBytes = Math.max(stats.maxBytes, bytes.length)
     stats.peakFlashes = Math.max(stats.peakFlashes, s.flashes.length)
     stats.peakSpills = Math.max(stats.peakSpills, s.blood.length)
+    stats.peakCorpses = Math.max(stats.peakCorpses, s.corpses.length)
+    assert(s.corpses.length <= tune.maxCorpses)
     assert(s.blood.length <= tune.maxSpills)
     assert(s.flashes.length <= tune.maxFlashes)
     assert(s.mill.queue.reduce((n, j) => n + j.qty, 0) <= tune.queue)
@@ -105,7 +110,10 @@ function opening() {
   assert.equal(s.day, 1)
   assert.equal(s.blood.length, 0)
   assert.equal(s.orders.length, 1)
-  assert.equal(s.delivered + s.score + s.bank + s.dropped.length + s.enemies.length, 0)
+  assert.equal(
+    s.delivered + s.score + s.bank + s.dropped.length + s.enemies.length + s.corpses.length,
+    0,
+  )
   assert(Object.values(s.players).every((p) => !p.hand && !p.pack.some(Boolean)))
 }
 opening()

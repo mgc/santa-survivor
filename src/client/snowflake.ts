@@ -14,6 +14,7 @@ import {
 } from '../game/designs.ts'
 import { gearIds, stockText, type Gear } from '../game/items.ts'
 import type { Elf } from '../game/player.ts'
+import { orderGoal } from '../game/planner.ts'
 import { crafts } from '../game/recipes.ts'
 import type { World } from '../game/world.ts'
 import { paintCabin } from './cabin.ts'
@@ -192,6 +193,31 @@ function layout(s: World, k: Design) {
   )
 }
 
+function tomorrow(s: World, crew: number) {
+  const day = s.day + 1
+  const mechanical = known(s, 'mechanical')
+  const electronic = known(s, 'electronic')
+  const target = orderGoal(day, crew, mechanical, electronic)
+  const each = orderGoal(day, crew, false, true) - orderGoal(day, crew, true, true)
+  const tip =
+    mechanical && electronic
+      ? 'Both designs save ' + 2 * each + ' basic toys.'
+      : mechanical || electronic
+        ? 'Unlock ' +
+          (mechanical ? 'Electronic' : 'Mechanical') +
+          ' to cut ' +
+          each +
+          ' more basic toys.'
+        : 'Mechanical and Electronic each cut ' + each + ' basic toys.'
+  return (
+    '<h3 id="tomorrow" aria-live="polite">Tomorrow · up to ' +
+    target +
+    ' new toys</h3>' +
+    '<p>' +
+    tip +
+    '</p><small>Anyone can undo. Edits clear votes.</small>'
+  )
+}
 function pricingNote(s: World) {
   const i = nextDesign(s)
   if (i < pricing[0].until - 2) return '<small>Unspent points carry forward.</small>'
@@ -329,7 +355,7 @@ function frame(s: World) {
     '</i> Tonight</span><span><i>' +
     icon('lock') +
     '</i> Locked</span></section>' +
-    '<section id="axe-warning" role="dialog" aria-modal="true" aria-labelledby="axe-title" hidden><div class="plaque panel"><h2 id="axe-title">Leave Axe behind?</h2><p>The yard woodpile is empty. To make pine birds, gather loose sticks and lift a friend with Q. The rider picks pinecones with E.</p><button class="gold" data-back>Review Axe</button><button data-skip>Ready without Axe</button></div></section>'
+    '<section id="axe-warning" role="dialog" aria-modal="true" aria-labelledby="axe-title" hidden><div class="plaque panel"><h2 id="axe-title">Leave Axe behind?</h2><p>The yard woodpile is empty. To make pine birds, gather loose sticks and lift a friend with Q. The rider picks pinecones with E.</p><button class="gold" data-back aria-keyshortcuts="X">Review Axe <kbd>X</kbd></button><button data-skip>Ready without Axe</button></div></section>'
   )
 }
 
@@ -367,10 +393,8 @@ export function snowflake(send: Send) {
     else if (d.buy) send({ key: 'buy', choice: d.buy, price: Number(d.price) })
     else if (d.undo) send({ key: 'undo', choice: d.undo })
     else if ('ready' in d) ready()
-    else if ('back' in d) {
-      warning(false)
-      choose('axe')
-    } else if ('skip' in d) {
+    else if ('back' in d) dismiss()
+    else if ('skip' in d) {
       warning(false)
       send({ key: 'ready' })
     }
@@ -400,7 +424,7 @@ export function snowflake(send: Send) {
       txt(btn, p.ready ? 'Ready · Undo' : 'Ready for dawn')
       btn.className = p.ready ? 'chosen' : 'gold'
     }
-    const status = selected + ' ' + s.bank + JSON.stringify([s.chosen, s.designOrder])
+    const status = selected + ' ' + s.bank + JSON.stringify([s.chosen, s.designOrder, crew.length])
     if (lastState === status) return
     lastState = status
     txt(el('#team-points'), s.bank + ' team ' + (s.bank === 1 ? 'point' : 'points'))
@@ -435,15 +459,20 @@ export function snowflake(send: Send) {
     html(el('#plan'), preview(s, selected))
     html(
       el('#planning'),
-      (s.day === 1 && !known(s, 'axe')
-        ? '<h3>The woodpile is empty.</h3><p>Unlock Axe to cut timber tomorrow. Make it at the Workbench with loose sticks and stone.</p>'
-        : '<h3>Plan together</h3><p>Anyone can undo tonight’s choices. Edits clear every ready mark.</p>') +
+      (s.day > 1
+        ? tomorrow(s, crew.length)
+        : !known(s, 'axe')
+          ? '<h3>The woodpile is empty.</h3><p>Unlock Axe to cut timber tomorrow. Make it at the Workbench with loose sticks and stone.</p>'
+          : '<h3>Plan together</h3><p>Anyone can undo tonight’s choices. Edits clear every ready mark.</p>') +
         pricingNote(s) +
         layout(s, selected),
     )
   }
-  function escape() {
-    if (current && drawn === current.round) warning(false)
+  function dismiss() {
+    if (current && drawn === current.round && !el('#axe-warning').hidden) {
+      warning(false)
+      choose('axe')
+    }
   }
-  return { update, escape }
+  return { update, dismiss }
 }

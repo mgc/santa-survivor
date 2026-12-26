@@ -88,7 +88,8 @@ export function speed(p: Elf, s?: World) {
       dz = -Math.cos(p.face)
     const grade = elevation(p.x - dx, p.z - dz) - elevation(p.x + dx, p.z + dz)
     k *= clamp(1.14 + grade * 0.94, 0.86, 1.95)
-  } else if (p.hand?.kind === 'bundle') k *= 1 - 0.033 * p.hand.items.length
+  } else if (p.hand?.kind === 'barrel') k *= 0.87
+  else if (p.hand?.kind === 'bundle') k *= 1 - 0.033 * p.hand.items.length
   return tune.speed * k
 }
 

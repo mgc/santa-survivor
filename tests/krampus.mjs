@@ -1,5 +1,5 @@
 // Both views of a complete, naturally scheduled combination. A dedicated
-// room lets the coal hit. In the film Blue runs out of the red circle.
+// room lets the coal hit. In feedback Blue runs out of the red circle.
 import {
   driver,
   ready,
@@ -7,6 +7,7 @@ import {
   shots,
   sleep,
   key,
+  keys,
   agree,
   save,
   gpu,
@@ -27,19 +28,21 @@ export async function combo(crew, escape) {
   const boss = () => enemy(red)
   const log = { moves: [] }
   const starts = await Promise.all(crew.map((a) => a.page.evaluate(() => window.readCues().length)))
-  const left = (n) =>
-    until(() => boss().attackAt && boss().attackAt - red.s.now < n, 3500, 'missed impact')
+  const at = (time) => until(() => red.s.now >= time, 2200, 'missed impact')
+  const warning = (a, text) =>
+    a.page.locator('#warning').filter({ hasText: text }).waitFor({ timeout: 650 })
   const expect = async (kind) => {
     await agree(
       crew,
       (a) => enemy(a)?.attack === kind && enemy(a).attackAt > a.s.now,
-      5900,
+      kind === 'swing' ? 17500 : 5900,
       'waiting for ' + kind,
     )
     const q = boss()
     assert.deepEqual(enemy(blue).attackPos, q.attackPos)
     assert.equal(q.attackAt, enemy(blue).attackAt)
     const { radius, windup, damage } = attackSpec(q)
+    assert.equal(damage, 100)
     log.moves.push({
       kind,
       at: q.attackAt - red.s.started,
@@ -49,54 +52,89 @@ export async function combo(crew, escape) {
       damage,
     })
     console.log(kind, 'at', q.attackPos, 'impact', q.attackAt - red.s.started)
+    return q.attackAt
   }
 
-  await expect('swing')
-  await agree(crew, (a) => a.s.players[red.p.id].hp === 56, 2600, 'the first blow')
-  await sleep(167)
+  // Back away from the hand. The target point stays put even as Red
+  // leaves Santa's reach, and the next attack requires another approach.
+  const swingAt = await expect('swing')
+  const start = { ...boss().attackPos }
+  assert(dist(start, red.p) < 0.18 && red.p.hp === 100)
+  await keys(red, 's')
+  await at(swingAt - 372)
+  const threat = escape ? shot(red, 'strike') : shots(crew, 'threat')
+  await until(() => dist(start, red.p) > 1.65, 960, 'backpedal')
+  await keys(red)
+  await threat
+  await agree(
+    crew,
+    (a) => a.s.flashes.some((f) => f.kind === 'hit' && f.at >= swingAt && dist(f, start) < 0.001),
+    1300,
+    'no missed sweep at the original mark',
+  )
+  log.backstep = +dist(start, red.p).toFixed(2)
+  await sleep(104)
   await shots(crew, 'sweep')
   log.afterSwing = red.p.hp
-  await expect('stomp')
-  await left(835)
-  assert.match(await red.page.locator('#warning').innerText(), /Stomp.*Jump/i)
-  await shots(crew, 'boot')
-  await left(399)
-  log.jumpMs = boss().attackAt - red.s.now
+  assert(crew.every((a) => a.s.players[red.p.id].hp === 100))
+  const stompAt = await expect('stomp')
+  assert(dist(red.p, boss().attackPos) < attackSpec(boss()).radius)
+  await warning(red, /Stomp.*Jump/i)
+  await at(stompAt - 482)
+  const boot = shots(crew, 'boot')
+  await at(stompAt - 375)
+  log.jumpMs = stompAt - red.s.now
+  assert(log.jumpMs > 0 && log.jumpMs <= 375)
   await key(red, 'Space')
+  await boot
   await until(() => red.p.y > 0.27, 780, 'jump did not start')
   await shots(crew, 'jump')
   await agree(crew, (a) => a.s.flashes.some((f) => f.kind === 'stomp'), 1100, 'ground impact')
-  const h = red.p.hp
+  log.afterStomp = red.p.hp
+  assert(crew.every((a) => a.s.players[red.p.id].hp === 100))
   await sleep(132)
   await shots(crew, 'wave')
-  log.afterStomp = h
-  assert.equal(h, 56)
-  assert(crew.every((a) => a.s.players[red.p.id].hp === 56))
-  await expect('coal')
+  const impact = await expect('coal')
   const mark = { ...boss().attackPos }
-  const impact = boss().attackAt
   const gap = dist(mark, boss())
   assert(dist(mark, blue.p) < 0.18 && gap > 6, 'throw should lock on Blue')
-  await left(1410)
-  assert.match(await blue.page.locator('#warning').innerText(), /coal.*ring/i)
+  assert.equal(blue.p.hp, 100)
+  // React immediately. Taking a screenshot before moving would eat
+  // into the 785 ms now available to clear the fixed mark.
   const run = escape ? go(blue, blue.p.x + 5.23, blue.p.z, 0.39) : Promise.resolve()
-  await left(coalFlight + 320)
-  await shots(crew, 'charge')
-  await left(coalFlight - 125)
-  await shots(crew, 'release')
-  await left(313)
-  await shots(crew, 'falling')
-  await run
+  await warning(blue, /coal.*ring/i)
+  // The whole flight lasts only 350 ms. Schedule the two cameras on
+  // the room clock so encoding a PNG can't postpone the next action.
+  async function frame(time, seat, name) {
+    await at(time)
+    await shot(seat, name)
+  }
+  const airborne = Promise.all([
+    frame(impact - coalFlight - 226, red, 'charge-red'),
+    escape
+      ? frame(impact - coalFlight - 58, blue, 'release-blue')
+      : frame(impact - coalFlight - 15, red, 'release-red'),
+    frame(impact - 162, blue, 'falling-blue'),
+  ])
   await agree(crew, (a) => a.s.flashes.some((f) => f.kind === 'coal'), 3100, 'no coal')
   const hit = red.s.flashes.find((f) => f.kind === 'coal')
   assert(dist(mark, hit) < 0.001)
   assert(hit.at >= impact && hit.at - impact < 128)
-  assert(blue.p.hp === (escape ? 100 : 60))
+  log.impactMetres = +dist(blue.p, mark).toFixed(2)
+  assert.equal(log.impactMetres > log.moves[2].radius, escape)
+  assert.equal(blue.p.hp, escape ? 100 : 0)
   assert.equal(red.s.players[blue.p.id].hp, blue.p.hp)
-  await sleep(120)
-  await shots(crew, 'burst')
-  await sleep(371)
-  await shots(crew, 'embers')
+  for (const a of crew) {
+    const down = a.s.flashes.find((f) => f.kind === 'down' && f.victimId === blue.p.id)
+    assert.equal(down?.at, escape ? undefined : hit.at)
+    if (!escape) assert.equal(a.s.blood.at(-1)[6], 100)
+  }
+  await Promise.all([
+    run,
+    airborne,
+    frame(hit.at + 114, blue, 'burst-blue'),
+    frame(hit.at + 345, red, 'embers-red'),
+  ])
   log.afterCoal = blue.p.hp
   log.throwMetres = +gap.toFixed(2)
   log.moved = +dist(blue.p, mark).toFixed(2)
@@ -109,7 +147,9 @@ export async function combo(crew, escape) {
             .readCues()
             .slice(start)
             .filter((e) =>
-              ['pitch', 'cinder', 'stomp', 'cowbells', 'wallop', 'elf-yell'].includes(e.name),
+              ['pitch', 'cinder', 'stomp', 'cowbells', 'wallop', 'elf-yell', 'elf-cry'].includes(
+                e.name,
+              ),
             )
             .map((e) => e.name),
         starts[i],
@@ -117,7 +157,13 @@ export async function combo(crew, escape) {
     ),
   )
   for (const sounds of log.sounds)
-    assert.deepEqual(sounds, ['wallop', 'elf-yell', 'cowbells', 'stomp', 'pitch', 'cinder'])
+    assert.deepEqual(sounds, [
+      'cowbells',
+      'stomp',
+      'pitch',
+      ...(escape ? [] : ['elf-cry']),
+      'cinder',
+    ])
   console.log('stomp jump and coal', log.jumpMs, 'ms', log.afterStomp, log.afterCoal, log.sounds)
   return log
 }
@@ -148,23 +194,20 @@ async function check() {
     await phase(crew, 'tally')
     t.advance(tune.lastTally + 124)
     await phase(crew, 'siege')
-    t.pose(0, -1, 8, 0)
+    t.pose(0, -1, 2.22, 0)
     t.pose(1, 7.05, 13.69, { x: -1, z: 4.88 })
     const q = t.s.enemies.find((e) => e.kind === 'santa')
-    Object.assign(q, { x: -1, z: 0.48, yaw: Math.PI, readyAt: t.s.now + 1240 })
+    Object.assign(q, { x: -1, z: 0.48, yaw: Math.PI, readyAt: t.s.now + 2310 })
     t.s.enemies = [q]
     await sleep(380)
     await look(blue, bearing(blue.p, { x: -1, z: 4.88 }))
+    // Player-height close-up before Red moves to the start of the fight.
+    await sleep(362)
+    await shot(red, 'mask')
+    t.pose(0, -1, 8, 0)
     await sleep(539)
     await shots(crew, 'krampus')
-    await agree(crew, (a) => enemy(a)?.attack === 'swing', 6100)
-    await sleep(355)
-    await shots(crew, 'threat')
     report.attacks = await combo(crew, false)
-    // A closer view of the mask at player height.
-    t.pose(0, -1, 6.34, 0)
-    await sleep(431)
-    await shot(red, 'mask')
     assert.deepEqual(d.errors, [])
     report.network = d.network()
     await save('krampus', report)

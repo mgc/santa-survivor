@@ -161,7 +161,7 @@ try {
   })
   await red.page.setViewportSize({ width: 1440, height: 900 })
   await blue.page.setViewportSize({ width: 1280, height: 720 })
-  room.advance(room.s.deadline - room.s.now - tune.duskStart + 53000)
+  room.advance(room.s.deadline - room.s.now - tune.duskStart + 22000)
   await agree(d.crew, (a) => a.s.dusk)
   await views(
     [
@@ -173,7 +173,7 @@ try {
       ['dusk-fen', 55, -40, -0.19],
     ],
   )
-  room.advance(room.s.deadline - room.s.now - 42500)
+  room.advance(room.s.deadline - room.s.now - tune.duskStart + 38000)
   await views(
     [
       ['night', 2.5, 16.5, -0.32],
@@ -197,6 +197,7 @@ try {
     ['night-storm', 2.5, 16.5, -0.32],
     ['night-fen-storm', 55, -40, -0.19],
   ])
+  assert(d.crew.every((a) => a.s.phase === 'working' && a.s.dusk))
   await eve(d, room)
   room.change((s) => {
     s.enemies.find((e) => e.kind === 'santa').hp = s.retreat

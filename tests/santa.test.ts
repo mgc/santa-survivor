@@ -43,6 +43,8 @@ function warning(kind: Move, center?: Vec) {
 }
 
 test('Santa opens with the original sweep, then marks his own boots, then a distant elf', () => {
+  const cycle = { swing: [525, 585], stomp: [700, 550], coal: [785, 490] }
+  assert.equal(coalFlight, 350)
   for (const kind of ['swing', 'stomp', 'coal'] as const) {
     const { t, s, a, b, boss } = warning(kind)
     const spec = attackSpec(boss)
@@ -50,14 +52,19 @@ test('Santa opens with the original sweep, then marks his own boots, then a dist
     assert.equal(dist(target, boss.attackPos), 0)
     assert.notEqual(boss.attackPos, target)
     if (kind === 'swing') assert.deepEqual(spec, creature.santa)
-    if (kind === 'coal') assert(coalFlight > 0 && coalFlight < spec.windup)
+    assert.deepEqual([spec.windup, spec.recover], cycle[kind])
+    assert.equal(spec.damage, 100)
     const at = boss.attackAt
     t.game.step(at - 1)
     assert.equal(a.hp + b.hp, 200)
     assert.equal(boss.attackAt, at)
     t.game.step(at)
-    assert.equal(a.hp + b.hp, 200 - spec.damage)
-    assert.equal(kind === 'coal' ? b.hp : a.hp, 100 - spec.damage)
+    assert.equal(a.hp + b.hp, 100)
+    assert.equal(kind === 'coal' ? b.hp : a.hp, 0)
+    assert.deepEqual(
+      s.flashes.filter((f) => f.kind === 'down').map((f) => f.victimId),
+      [kind === 'coal' ? b.id : a.id],
+    )
     assert.equal(boss.readyAt, at + spec.recover)
     assert(!boss.attackAt && !boss.attack)
     t.step()
@@ -68,6 +75,40 @@ test('Santa opens with the original sweep, then marks his own boots, then a dist
     assert.equal(dist(impacts[0], target), 0)
     assert.equal(dist(impacts[0].from, boss), 0)
   }
+})
+
+test('the two-second revival shield still covers all three attacks and expires exactly on time', () => {
+  for (const kind of ['swing', 'stomp', 'coal'] as const) {
+    for (const age of [1999, 2000]) {
+      const { t, s, a, b, boss } = warning(kind)
+      const p = kind === 'coal' ? b : a
+      p.hp = 50
+      p.healAt = boss.attackAt - age
+      t.game.step(boss.attackAt)
+      assert.equal(p.hp, age < 2000 ? 50 : 0)
+      assert.equal(
+        s.flashes.some((f) => f.kind === 'down'),
+        age >= 2000,
+      )
+      assert.equal(s.blood.length, Number(age >= 2000))
+    }
+  }
+})
+
+test('an elf without speed upgrades can retreat beyond the claw before a sweep lands', () => {
+  const { t, s, a, boss } = arena()
+  t.by('a', boss, 0, -2.48)
+  t.step()
+  assert.equal(boss.attack, 'swing')
+  t.step(5)
+  const at = boss.attackAt
+  while (s.now < at) {
+    t.game.input(a.id, { x: 0, z: -1, yaw: Math.PI, seq: ++t.sequence, round: s.round }, s.now)
+    t.step()
+  }
+  assert(dist(a, boss.attackPos) < creature.santa.radius)
+  assert(dist(a, boss) > 4.06)
+  assert.equal(a.hp, 100)
 })
 
 test('a landed sweep cues each hurt elf once, with no cue through a revive shield', () => {
@@ -91,38 +132,39 @@ test('a landed sweep cues each hurt elf once, with no cue through a revive shiel
     }
     assert.deepEqual(
       s.flashes.filter((f) => f.kind === 'down').map((f) => f.victimId),
-      [b.id],
+      shield ? [b.id] : [a.id, b.id],
     )
-    assert.equal(a.hp, shield ? 100 : 56)
+    assert.equal(a.hp, shield ? 100 : 0)
     assert.equal(b.hp, 0)
   }
 })
 
 test('Space clears the boot shock only while airborne, even when a teammate jumps too early', () => {
   const { t, s, a, b, boss } = warning('stomp')
-  const damage = attackSpec(boss).damage
   t.by('b', boss, 4, 0)
   t.ok('b', 'jump', {}, 0, 0)
   while (boss.attackAt - s.now > 360) t.step()
-  assert.equal(b.y, 0)
+  assert(b.y > 0.22)
   t.ok('a', 'jump', {}, 0, 0)
   while (s.now < boss.attackAt) t.step()
   assert(a.y > 0.22)
+  assert.equal(b.y, 0)
   assert.equal(a.hp, 100)
-  assert.equal(b.hp, 100 - damage)
+  assert.equal(b.hp, 0)
 })
 
-test('an unarmed elf can run clear of a stomp or a fixed coal mark, even carrying four logs', () => {
+test('an elf with snowshoes can run clear of a stomp or a fixed coal mark carrying four logs', () => {
   for (const move of ['stomp', 'coal'] as const) {
     const { t, a, b, boss, s } = warning(move)
     const mark = { ...boss.attackPos }
     const p = move === 'stomp' ? a : b
+    s.owned.push('walk', 'shoes')
     p.hand = { kind: 'bundle', id: ++s.serial, items: ['wood', 'wood', 'wood', 'wood'] }
     if (move === 'coal') t.by('a', mark, 0, -1.2)
     const at = boss.attackAt
     const radius = attackSpec(boss).radius
-    // Spend the first half-second reacting, then hold one direction.
-    t.step(15)
+    // Spend five ticks reacting, then run in one direction.
+    t.step(5)
     while (s.now < at) {
       t.game.input(
         p.id,
@@ -140,7 +182,7 @@ test('an unarmed elf can run clear of a stomp or a fixed coal mark, even carryin
     }
     assert(dist(p, mark) > radius)
     assert.equal(p.hp, 100)
-    if (move === 'coal') assert.equal(a.hp, 60, 'the elf who moved into the mark is hit')
+    if (move === 'coal') assert.equal(a.hp, 0, 'the elf who moved into the mark falls')
   }
 })
 
@@ -156,10 +198,12 @@ test('a ranged party gets an opening approach, then visible targets can draw rep
   t.game.step(boss.attackAt)
   t.game.step(boss.readyAt)
   assert(!boss.attackAt)
-  t.game.step(s.started + 29_000)
+  t.game.step(s.started + 23_199)
+  assert(!boss.attackAt)
+  t.game.step(s.started + 23_200)
   assert.equal(boss.attack, 'coal')
   assert.equal(a.hp, 100)
-  assert(b.hp < 100)
+  assert.equal(b.hp, 0)
 })
 
 test('the ordinary walk to spawn opens with a sweep, but circling just beyond it draws coal', () => {
@@ -173,7 +217,9 @@ test('the ordinary walk to spawn opens with a sweep, but circling just beyond it
   t.by('b', boss, -5.6, 0)
   t.game.step(s.started + 20_000)
   assert(!boss.attackAt)
-  t.game.step(s.started + 23_000)
+  t.game.step(s.started + 21_199)
+  assert(!boss.attackAt)
+  t.game.step(s.started + 21_200)
   assert.equal(boss.attack, 'coal')
 })
 
@@ -228,9 +274,9 @@ test('a breaking barricade still shields elves and powder from the same boot sho
       })
     t.game.step(boss.attackAt)
     if (shield) assert.equal(s.defenses[0].hp, 0)
-    assert.equal(b.hp, shield ? 100 : 53)
+    assert.equal(b.hp, shield ? 100 : 0)
     assert.equal(powder.explodeAt, shield ? undefined : s.now + tune.barrelFuse)
-    assert.equal(a.hp, 53)
+    assert.equal(a.hp, 0)
   }
 })
 
@@ -242,12 +288,14 @@ test('coal damages a turret and lights a full fuse without an instant second bla
   t.ok('a', 'e', {}, Math.PI / 2)
   const turret = s.defenses[0]
   assert(turret)
+  t.by('a', powder, 0, 4) // Outside the coal ring but inside the later blast.
   t.game.step(boss.attackAt)
   assert.equal(turret.hp, tune.defenseHP.turret - 80)
-  assert.equal(b.hp, 60)
+  assert.equal(b.hp, 0)
+  assert.equal(a.hp, 100)
   assert.equal(powder.explodeAt, s.now + tune.barrelFuse)
   t.advance(tune.barrelFuse)
-  assert.equal(b.hp, 16)
+  assert.equal(a.hp, 56)
   assert.equal(turret.hp, 0)
 })
 
@@ -272,7 +320,7 @@ test('retreat and defeat both cancel an airborne coal before it lands', () => {
   for (const win of [false, true]) {
     const { t, s, a, b, boss } = warning('coal')
     const at = boss.attackAt
-    t.game.step(at - 400)
+    t.game.step(at - coalFlight / 2)
     if (win) {
       boss.hp = s.retreat + 1
       a.hand = { kind: 'bow', id: ++s.serial }

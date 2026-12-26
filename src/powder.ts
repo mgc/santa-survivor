@@ -238,7 +238,7 @@ function barrel(scene: T.Scene, seed: number) {
 }
 
 export function powder(scene: T.Scene) {
-  const pool = [barrel(scene, 731), barrel(scene, 3701)]
+  const pool = [731, 3701, 1151, 5623].map((seed) => barrel(scene, seed))
   function reset() {
     for (const b of pool) {
       b.id = -1

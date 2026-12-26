@@ -7,8 +7,8 @@ export const tune = {
   acceleration: 43,
   brake: 53,
   radius: 0.34,
-  duration: 360_000,
-  duskStart: 120_000, // daylight left when wisps and wildlife arrive
+  duration: 300_000,
+  duskStart: 60_000, // time left when wisps and wildlife arrive
   tally: 8_000,
   lastTally: 6_500,
   capacity: 4,
@@ -18,6 +18,9 @@ export const tune = {
   shelf: 42,
   // Two events per active turret, plus a simultaneous volley from the crew.
   maxFlashes: 80,
+  // Enough for an entire night, including over 25 minutes of continuous
+  // reinforcements at the six-player spawn rate in an extended siege.
+  maxCorpses: 192,
   maxSpills: 128, // recent impacts retained for a fresh snapshot
   barrelFuse: 2_200,
   defenseHP: { barricade: 180, trap: 85, turret: 85 },

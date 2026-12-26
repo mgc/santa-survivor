@@ -1,22 +1,28 @@
 import type { Elf } from './game/player.ts'
 import { tune } from './game/rules.ts'
-import type { Spill, World } from './game/world.ts'
+import type { Corpse, Spill, World } from './game/world.ts'
 
 // A single, reliable, ordered socket. A patch names only changed top-level
 // fields. Player deltas keep movement independent of inventory and job volume.
 // Seat changes, phase changes, reconnects and slow readers get a new baseline.
-export type Patch = Partial<Omit<World, 'players' | 'blood'>> & {
+export type Patch = Partial<Omit<World, 'players' | 'blood' | 'corpses'>> & {
   poses?: Record<string, Partial<Elf>>
   spills?: Spill[]
+  falls?: Corpse[]
 }
-export function receive(world: World, { poses, spills, ...fields }: Patch): World {
+export function receive(world: World, { poses, spills, falls, ...fields }: Patch): World {
   const players = { ...world.players }
   if (poses)
     for (const [id, changes] of Object.entries(poses)) {
       if (players[id]) players[id] = { ...players[id], ...changes }
     }
   const blood = spills ? world.blood.concat(spills).slice(-tune.maxSpills) : world.blood
-  return { ...world, ...fields, players, blood }
+  const corpses = falls
+    ? falls.length
+      ? world.corpses.concat(falls).slice(-tune.maxCorpses)
+      : []
+    : world.corpses
+  return { ...world, ...fields, players, blood, corpses }
 }
 
 type Version = string | number | boolean | null | undefined
@@ -29,6 +35,7 @@ export class Frames {
   private previousRound = -1
   private roster = ''
   private lastSpill = 0
+  private lastBody?: Corpse
   next(s: World): Patch | null {
     const ids = Object.keys(s.players)
     const roster = ids.join('/')
@@ -48,7 +55,7 @@ export class Frames {
     }
     const frame: Patch = {}
     for (const [key, value] of Object.entries(s)) {
-      if (key !== 'players' && key !== 'blood' && diff(key, value))
+      if (key !== 'players' && key !== 'blood' && key !== 'corpses' && diff(key, value))
         Object.assign(frame, { [key]: value })
     }
     // On this ordered stream, just append the new records. Phase changes
@@ -57,6 +64,14 @@ export class Frames {
     if (!full && newest !== this.lastSpill)
       frame.spills = s.blood.filter(([id]) => id > this.lastSpill)
     this.lastSpill = newest
+    // Enemy IDs are allocated at spawn, not in the order of their
+    // deaths. Append every fall in this tick, including simultaneous kills.
+    const last = s.corpses.at(-1)
+    if (!full && last !== this.lastBody) {
+      const start = this.lastBody ? s.corpses.indexOf(this.lastBody) + 1 : 0
+      frame.falls = s.corpses.slice(start)
+    }
+    this.lastBody = last
     for (const id of ids) {
       for (const [key, val] of Object.entries(s.players[id])) {
         if (!diff(id + '.' + key, val)) continue

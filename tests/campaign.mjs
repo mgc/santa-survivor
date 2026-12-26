@@ -531,7 +531,7 @@ export async function campaign(d, report) {
     await settleCrew(d)
     const s = red.s
     assert.equal(s.day, day)
-    assert.equal(s.deadline - s.started, 360000)
+    assert.equal(s.deadline - s.started, tune.duration)
     const current = {
       day,
       duration: s.deadline - s.started,

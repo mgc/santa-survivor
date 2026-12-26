@@ -23,12 +23,12 @@ import {
   tune,
   until,
 } from './driver.mjs'
-import { arrive, buy, gather, make, seconds, store, walkTo } from './journey.mjs'
+import { arrive, buy, collect, equip, gather, make, seconds, store, walkTo } from './journey.mjs'
 import { compare, orders, guardChute, watchRidge } from './campaign.mjs'
 import { haul, pressToPlace } from './field.mjs'
 import { demand } from '../src/game/orders.ts'
 import { price } from '../src/game/designs.ts'
-import { goalSize } from '../src/game/planner.ts'
+import { orderGoal } from '../src/game/planner.ts'
 import { patches, spawn } from '../src/game/yard.ts'
 
 import { frames, retained } from './sampling.mjs'
@@ -101,6 +101,28 @@ export async function harvest(a, item, count, log, tool = false) {
   )
   await rest(a)
 }
+// Split the logging sites between two people to avoid double-counting
+// a tree. Exhaust the loose piles on day one except for one last log.
+// A tool stroke gives four. Loose wood takes one press at a time.
+export async function logging(a, log, sites) {
+  for (const [id, total] of Object.entries(sites)) {
+    const site = patches.find((q) => q.id === id)
+    assert(site && site.item === 'wood' && a.s.patches[id] >= total, id)
+    for (let left = total; left > 0; left -= 4) {
+      const n = Math.min(left, 4)
+      if (site.tool) await equip(a, site.tool)
+      await collect(a, site, n)
+      assert.deepEqual(a.p.hand.items, Array(n).fill('wood'))
+      if (!log.loads.some((e) => e.item === 'wood' && e.by === a.p.name))
+        await shot(a, 'wood-' + a.p.name.toLowerCase() + '-' + log.day)
+      await store(a)
+      log.loads.push({ item: 'wood', site: id, load: n, by: a.p.name, seconds: seconds(a.s) })
+    }
+  }
+  await rest(a)
+  console.log(log.day, a.p.name, 'timber trips complete', seconds(a.s))
+}
+
 async function pickCones(d, base, picker, log) {
   const site = patches.find((q) => q.id === 'cone2')
   await Promise.all([
@@ -174,7 +196,7 @@ async function shift(d, log) {
   const jobs = demand(red.s.orders)
   assert.equal(
     Object.values(jobs).reduce((a, b) => a + b),
-    goalSize(log.day, 6),
+    orderGoal(log.day, 6, false, false),
   )
   const fruit = () => harvest(green, 'berry', jobs.train + 4 - red.s.stock.berry, log)
   if (log.day === 1) {
@@ -201,11 +223,24 @@ async function shift(d, log) {
   } else if (log.day === 3) {
     await timber(d, log)
     assert.equal(blue.s.stock.wood, 21)
-    await Promise.all([mill(d, teal, jobs, log), harvest(blue, 'wood', 32, log, true), fruit()])
+    // Without either advanced design the 19, 23 and 24 basic orders
+    // take two cutters. Split groves so they never claim the same tree.
+    await make(red, 'axe')
+    await Promise.all([
+      mill(d, teal, jobs, log),
+      logging(blue, log, { wood0: 16, wood1: 16, wood2: 8 }),
+      logging(red, log, { wood9: 16 }),
+      fruit(),
+    ])
   } else if (log.day === 4) {
     await defense(d, gold, 'trap', 2.15, 6.34, 0)
     await defense(d, teal, 'barricade', -3.66, 6.211, 0)
-    await Promise.all([mill(d, gold, jobs, log), harvest(blue, 'wood', 32, log, true), fruit()])
+    await Promise.all([
+      mill(d, gold, jobs, log),
+      logging(blue, log, { wood2: 8, wood3: 16, wood4: 8 }),
+      logging(red, log, { wood5: 16 }),
+      fruit(),
+    ])
   } else {
     // Leave exactly one real order unpaid. Fight only with the automatic
     // defenses to check that a long wait doesn't count as victory.
@@ -329,7 +364,7 @@ export async function runCrew(d, report, { size, strategy, work, plan, missed, f
     compare(d)
     const s = red.s
     assert.equal(s.day, day)
-    assert.equal(s.deadline - s.started, 360000)
+    assert.equal(s.deadline - s.started, tune.duration)
     const log = {
       day,
       opening: s.orders,
@@ -354,7 +389,7 @@ export async function runCrew(d, report, { size, strategy, work, plan, missed, f
     await phase(crew, 'tally', 10400)
     compare(d)
     log.duration = red.s.started - s.started
-    assert(log.duration >= 360000)
+    assert(log.duration >= tune.duration)
     log.tally = red.s.tally
     assert.equal(log.tally.missing.length, Number(missed(day)))
     await sleep(Math.max(1, red.s.started + 3800 - red.s.now))

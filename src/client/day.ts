@@ -4,7 +4,16 @@ import { isToolWeapon, shotTargets, weaponStats, type AttackItem } from '../game
 import { bearing, clamp, diff, dist, type Vec } from '../game/geometry.ts'
 import { above, closestElf, nearestSled, cargoSize } from '../game/hauling.ts'
 import { target, toolSite, stationAt, assist, type Target } from '../game/interaction.ts'
-import { canStow, gearNames, isToy, itemName, products, weapons } from '../game/items.ts'
+import {
+  canStow,
+  gearNames,
+  isToy,
+  itemName,
+  papers,
+  products,
+  weapons,
+  type Finish,
+} from '../game/items.ts'
 import { hopper, shortage } from '../game/machine.ts'
 import { wispNeed } from '../game/orders.ts'
 import type { Elf } from '../game/player.ts'
@@ -14,7 +23,7 @@ import { slapTarget } from '../game/slap.ts'
 import { elevation } from '../game/terrain.ts'
 import type { World } from '../game/world.ts'
 import { chest, mill, spawn, tree, wrap } from '../game/yard.ts'
-import { type Guide } from './guide.ts'
+import { fenLead, places, type Guide } from './guide.ts'
 import { labelLayout } from './label-layout.ts'
 import { icon, itemIcon } from './icons.ts'
 import { clock, duskTime, el, hostile, html, names, preview, swatch, threat, txt } from './signs.ts'
@@ -29,7 +38,7 @@ const strikeLabel = (opponent: NonNullable<Opponent>) =>
     ? 'Slap ' + opponent.name
     : 'kind' in opponent
       ? 'Strike ' + hostile[opponent.kind]
-      : 'Light fuse'
+      : 'Strike'
 const line = (...parts: string[]) => {
   const content = parts.filter(Boolean).join('<i>·</i>')
   return content ? '<div>' + content + '</div>' : ''
@@ -60,6 +69,8 @@ function ledger(s: World, p: Elf) {
   const some = here || debt.length || extras || makeup
   const short = names(debt).replace(/(\d) /g, '$1&nbsp;')
   const wisp = wispNeed(s)
+  const lead = p.hp && fenLead(s, wisp - s.stock.wisp)
+  const fen = lead && dist(p, places.fen) < 15 ? 'Wisp Fen' : 'Head to Wisp Fen'
   return (
     '<div class="plaque' +
     (today.length > 1 ? ' condensed' : '') +
@@ -84,9 +95,11 @@ function ledger(s: World, p: Elf) {
         ' needed · ' +
         s.stock.wisp +
         ' in stock' +
-        (wisp > s.stock.wisp
-          ? '<br>Wisp Fen at dusk' + (s.dusk ? '' : ' · ' + duskTime + ' left')
-          : '') +
+        (lead
+          ? '<br><em>' + fen + ' · Dusk in ' + lead + 's</em>'
+          : wisp > s.stock.wisp
+            ? '<br>Wisp Fen at dusk' + (s.dusk ? '' : ' · ' + duskTime + ' left')
+            : '') +
         '</div>'
       : '')
   )
@@ -196,10 +209,7 @@ function directions(
     opening && !q && !p.on ? key('E', 'Revive a fallen elf') : '',
   )
   const basic =
-    station &&
-    !q?.menu &&
-    !(s.phase === 'siege' && (station === 'mill' || station === 'wrap')) &&
-    (station !== 'wrap' || (!s.fold && isToy(h) && !h.wrap))
+    station && !q?.menu && !(s.phase === 'siege' && (station === 'mill' || station === 'wrap'))
       ? key(
           'Tab',
           station === 'wrap'
@@ -237,7 +247,7 @@ function directions(
   )
 }
 
-function prompt(s: World, p: Elf, q: Target) {
+function prompt(s: World, p: Elf, q: Target, paper: Finish) {
   const t = p.hand
   if (q.patch?.high && !p.on) {
     const n = q.patch.high + 1
@@ -271,6 +281,15 @@ function prompt(s: World, p: Elf, q: Target) {
     return '<span>Stay nearby to collect the parcel</span>'
   if (q.kind === 'wrap' && s.phase === 'working' && !s.fold && isToy(t) && t.wrap)
     return '<span>Ready to deliver<small>' + preview(s, t) + '</small></span>'
+  if (q.kind === 'wrap' && !s.fold && !q.blocked)
+    return (
+      '<kbd>E</kbd><span>Wrap<small data-paper="' +
+      paper +
+      '">' +
+      papers[paper] +
+      (s.owned.some((k) => k !== 'basic' && Object.hasOwn(papers, k)) ? ' · Tab to change' : '') +
+      '</small></span>'
+    )
   if (
     q.kind === 'tree' &&
     s.phase === 'working' &&
@@ -283,18 +302,13 @@ function prompt(s: World, p: Elf, q: Target) {
       ? preview(s, t)
       : q.kind === 'mill' && s.mill.output.length && t
         ? 'Empty your hands to take a toy'
-        : q.kind === 'wrap' && !s.fold && !q.blocked
-          ? 'Basic paper' +
-            (s.owned.some((a) => a === 'ribbon' || a === 'fancy' || a === 'bag')
-              ? ' · Tab for finishes'
-              : '')
-          : q.kind === 'gather' && q.patch
-            ? s.patches[q.patch.id] +
-              ' left' +
-              (q.patch.high && !q.blocked ? ' · Q to climb down' : '')
-            : q.kind === 'place' && !q.blocked
-              ? 'Turn to aim · X drops loose'
-              : ''
+        : q.kind === 'gather' && q.patch
+          ? s.patches[q.patch.id] +
+            ' left' +
+            (q.patch.high && !q.blocked ? ' · Q to climb down' : '')
+          : q.kind === 'place' && !q.blocked
+            ? 'Turn to aim · X drops loose'
+            : ''
   return (
     (q.blocked ? '' : '<kbd>E</kbd>') +
     '<span>' +
@@ -347,7 +361,7 @@ function machine(s: World, p: Elf, now: number, atTable: boolean) {
   return title + (demand ? '<small>Need ' + demand + '</small>' : '')
 }
 
-export function dayView(camera: Camera) {
+export function dayView(camera: Camera, paper: { readonly current: Finish }) {
   const order = el('#order'),
     timer = el('#clock'),
     belt = el('#belt'),
@@ -446,8 +460,7 @@ export function dayView(camera: Camera) {
           icon('threat') + ' Fuse · ' + (Math.ceil(left / 100) / 10).toFixed(1) + ' s',
           'enemy warning fuse',
         )
-      } else if (dist(p, b) < (p.sled ? 12 : 5))
-        tag(b, 1.6, p.sled ? 'Sled impact · Instant blast!' : 'Explosive', 'enemy')
+      }
     }
     // The east gate may be busy. Give friends and threats label priority,
     // then show the closest few defenses while they are doing work.
@@ -494,7 +507,7 @@ export function dayView(camera: Camera) {
       s.now - s.started > tune.duration - tune.duskStart &&
       s.now - s.started < tune.duration - tune.duskStart + 6000
     )
-      alert = 'Dusk · Wisps are out. Three wolf bites can down you!'
+      alert = 'Dusk · Wisps are out!'
     warning.hidden = !alert
     if (alert) {
       txt(warning, alert)
@@ -588,10 +601,9 @@ export function dayView(camera: Camera) {
             innerHeight * 0.35,
             innerHeight * (low ? 0.88 : 0.79),
           )
-    if (q) html(tip, prompt(s, p, q))
+    if (q) html(tip, prompt(s, p, q, paper.current))
     else if (swing && isToolWeapon(p.hand?.kind)) {
-      const hit =
-        'kind' in swing ? 'Swing ' + p.hand.kind + ' at ' + hostile[swing.kind] : 'Light fuse'
+      const hit = 'Swing ' + p.hand.kind + ('kind' in swing ? ' at ' + hostile[swing.kind] : '')
       html(tip, '<kbd>Click</kbd><span>' + hit + '<small>or press C</small></span>')
     } else if (opponent) {
       html(tip, '<kbd>F</kbd><span>' + strikeLabel(opponent) + '</span>')

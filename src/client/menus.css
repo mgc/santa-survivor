@@ -285,6 +285,14 @@
   width: 2.08rem;
   height: 2.08rem;
 }
+#modal .entry.preferred {
+  background: linear-gradient(90deg, #1f695e4d, #1f695e12);
+  border-color: #8ad8ad80;
+}
+.entry.preferred h4 .icon,
+.wrap .sidebar h3 span {
+  color: var(--mint);
+}
 #modal .entry h4 {
   margin: 0 0 0.22rem;
   display: flex;

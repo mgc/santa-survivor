@@ -3,13 +3,14 @@ import { musicMuted, muted, toggleMusic, toggleSound } from '../audio.ts'
 import { designs, type Design } from '../game/designs.ts'
 import { dist } from '../game/geometry.ts'
 import { stationAt, target } from '../game/interaction.ts'
-import { isToy, itemName } from '../game/items.ts'
+import { isToy, itemName, papers } from '../game/items.ts'
 import type { Elf } from '../game/player.ts'
 import { live, online, type World } from '../game/world.ts'
 import { dayView } from './day.ts'
 import { branches, destination, guidance, places, type Destination, type Guide } from './guide.ts'
 import { icon, installIcons } from './icons.ts'
 import { menus } from './menus.ts'
+import { paperPreference } from './paper.ts'
 import { el, html, swatch, txt, type Send } from './signs.ts'
 import { snowflake } from './snowflake.ts'
 import { tally } from './tally.ts'
@@ -80,7 +81,8 @@ export function createHud(camera: Camera, send: Send, menuChanged: () => void) {
   const cabin = el('#snowflake'),
     shipment = el('#tally'),
     ending = el('#outcome')
-  const day = dayView(camera),
+  const paper = paperPreference(),
+    day = dayView(camera, paper),
     waiting = lobbyView(send),
     flake = snowflake(send),
     review = tally(send)
@@ -91,9 +93,18 @@ export function createHud(camera: Camera, send: Send, menuChanged: () => void) {
   let begun = 0,
     notice = 0
   let previous: World | undefined
-  const station = menus(send, menuChanged, navigate)
+  const station = menus(send, menuChanged, navigate, selectPaper)
   controls.onclick = () => station.open('help')
 
+  function selectPaper(choice: string, toy?: string) {
+    if (!state || !local || !paper.choose(state, choice)) return
+    // A teammate can take the toy or start another fold while the menu is
+    // open. Keep the preference without acting on a different parcel.
+    const h = local.hand
+    if (!state.fold && isToy(h) && !h.wrap && toy === String(h.id))
+      send({ key: 'wrap', choice: paper.current })
+    else toast('Next gifts · ' + papers[paper.current])
+  }
   function navigate(where: Destination | 'guide' | undefined) {
     if (!state || !local) return
     dismissed = false
@@ -145,14 +156,14 @@ export function createHud(camera: Camera, send: Send, menuChanged: () => void) {
     // interaction against the freshest state we have received, too.
     const s = latest ?? state,
       p = local
-    if (s.phase === 'snowflake' && code === 'Escape') {
-      flake.escape()
+    if (s.phase === 'snowflake' && (code === 'KeyX' || code === 'Escape')) {
+      flake.dismiss()
       return true
     }
     if (station.active) {
       if (code === 'KeyH' && station.active !== 'help') station.open('help')
       else if (code === 'KeyM' && station.active !== 'orders' && live(s)) station.open('orders')
-      else if (['Escape', 'Tab', 'KeyH', 'KeyM', 'KeyE'].includes(code)) station.close()
+      else if (['KeyX', 'Tab', 'KeyH', 'KeyM', 'KeyE'].includes(code)) station.close()
       else return false
       return true
     }
@@ -186,6 +197,11 @@ export function createHud(camera: Camera, send: Send, menuChanged: () => void) {
       const at = target(p, s)
       if (at?.menu && !at.blocked) {
         station.open(at.menu)
+        return true
+      }
+      if (paper.current !== 'basic' && isToy(p.hand) && !p.hand.wrap) {
+        // The room still resolves E, including a nearby revive or handoff.
+        send({ key: 'e', choice: paper.current })
         return true
       }
     }
@@ -250,9 +266,12 @@ export function createHud(camera: Camera, send: Send, menuChanged: () => void) {
       )
     state = s
     local = p
-    if (s !== previous) changes(s, p)
+    if (s !== previous) {
+      paper.update(s, p.id)
+      changes(s, p)
+    }
     if (time >= notice) note.hidden = true
-    if (station.active) station.update(s, p, now, pinned)
+    if (station.active) station.update(s, p, now, paper.current, pinned)
     room.hidden = !!station.active
     room.classList.toggle('working', s.phase === 'working')
     room.classList.toggle('dream', s.phase === 'snowflake')

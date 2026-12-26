@@ -125,7 +125,8 @@ export function goods(scene: T.Scene, m: Models) {
     return o
   }
   function part(item: Item, g: T.Group) {
-    if (isToy(item)) {
+    if (item.kind === 'barrel') m.make('Powder', g)
+    else if (isToy(item)) {
       m.make(item.wrap ? gifts[item.wrap] : toys[item.kind], g)
       if (item.wrap) {
         if (!tags.has(item.kind)) tags.set(item.kind, tag(products[item.kind].name))
@@ -165,7 +166,7 @@ export function goods(scene: T.Scene, m: Models) {
   ) {
     const key = isToy(item)
       ? item.kind + (item.wrap ?? '')
-      : isGear(item)
+      : isGear(item) || item.kind === 'barrel'
         ? item.kind
         : item.items.join('/')
     const o = get(item.id, parent.name === 'runner' ? 'cargo-' + key : key, parent, (g) =>
@@ -177,6 +178,10 @@ export function goods(scene: T.Scene, m: Models) {
     return o
   }
   function inHand(item: Item, parent: T.Group) {
+    if (item.kind === 'barrel') {
+      show(item, parent, 0, -0.448, 0, 0.88)
+      return
+    }
     const miniature =
       item.kind === 'sled'
         ? 0.34
@@ -391,11 +396,19 @@ export function goods(scene: T.Scene, m: Models) {
     const q = placement(p, s)
     const item = p.hand
     preview.visible = !!q && !!item && !!p.hp && (s.phase === 'working' || s.phase === 'siege')
-    if (!preview.visible || !q || !isGear(item)) return
+    if (!preview.visible || !q || (!isGear(item) && item?.kind !== 'barrel')) return
     if (preview.name !== item.kind) {
       preview.name = item.kind
       preview.clear()
-      const base = m.make(kits[item.kind], preview, 0, 0, 0, 1, ghost)
+      const base = m.make(
+        item.kind === 'barrel' ? 'Powder' : kits[item.kind],
+        preview,
+        0,
+        0,
+        0,
+        1,
+        ghost,
+      )
       base.castShadow = base.receiveShadow = false
       if (item.kind === 'turret') {
         const gun = m.make('TurretGun', preview, 0, 0.69, 0, 1, ghost)
@@ -411,7 +424,8 @@ export function goods(scene: T.Scene, m: Models) {
   }
   function defenses(s: World, now: number) {
     for (const b of s.barrels) {
-      const o = get(b.id, 'barrel', scene, (g) => m.make('Powder', g))
+      if (b.carrier) continue
+      const o = get(b.id, 'ground-barrel', scene, (g) => m.make('Powder', g))
       o.position.set(b.x, elevation(b.x, b.z), b.z)
       shadow(b.id, b.x, o.position.y, b.z)
     }

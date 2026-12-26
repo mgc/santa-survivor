@@ -26,12 +26,19 @@ test('Music follows the room timeline and leaves most of the working day quiet',
   t.advance(9000)
   assert.equal(heard()?.name, 'blue-hour')
   assert.equal(heard()?.seconds, 0)
-  t.advance(62000)
+  t.advance(18499)
+  assert.equal(heard()?.name, 'blue-hour')
+  t.advance(1)
   assert.equal(heard(), undefined)
-  t.advance(day.deadline - day.now - 45000)
-  assert.equal(heard()?.seconds, 25)
+  t.advance(10499)
+  assert.equal(heard(), undefined)
+  t.advance(1)
+  assert.equal(day.deadline - day.now, 31000)
+  assert.equal(heard()?.name, 'blue-hour')
+  assert.equal(heard()?.seconds, 35.8)
   const start = heard()!.level
-  t.advance(34000)
+  t.advance(20000)
+  assert.equal(heard()?.seconds, 55.8)
   assert(heard()!.level > start)
   t.bell()
   assert.equal(heard(), undefined)
@@ -42,6 +49,19 @@ test('Music follows the room timeline and leaves most of the working day quiet',
   assert(heard()?.loop)
   t.unanimous()
   assert.equal(heard()?.name, 'daybreak')
+})
+
+test('Rejoining during dusk preserves the forest break and the final build', () => {
+  const s = newWorld()
+  s.phase = 'working'
+  s.dusk = true
+  s.deadline = tune.duration
+  const heard = (left: number) => scoreAt(s, s.deadline - left * 1000)
+  assert.equal(heard(50)?.seconds, 10)
+  assert.equal(heard(37), undefined)
+  assert.equal(heard(3)?.seconds, 63.8)
+  assert(heard(1)!.level > heard(3)!.level)
+  assert.equal(heard(0), undefined)
 })
 
 test('a delayed frame cannot replay the opening of the victory cue', () => {

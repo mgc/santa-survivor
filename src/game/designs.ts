@@ -53,11 +53,16 @@ export const designs: Record<Design, Plan> = {
   ribbon: paper('ribbon', 5, 'Earn +1 per ribbon parcel with a quicker fold.', 'basic'),
   bag: paper('bag', 3, 'Finish a parcel in under one second. No quality bonus.', 'basic'),
   wooden: toy('Wooden toys', 0, 'Make cars, berry trains and pine birds.'),
-  mechanical: toy('Mechanical toys', 3, 'Make robots with wood and raw ore.', 'pickaxe'),
+  mechanical: toy(
+    'Mechanical toys',
+    3,
+    'Robots use wood and ore. Fewer basic orders from day 3.',
+    'pickaxe',
+  ),
   electronic: toy(
     'Electronic toys',
     4,
-    'Make consoles. Requires a wisp · Wisp Fen at dusk.',
+    'Consoles. Requires a wisp · Wisp Fen at dusk. Fewer basic orders from day 3.',
     'pickaxe',
   ),
   swiftMill: toy('Swift mill', 16, 'Shorten new production cycles by 25%.', 'wooden'),
@@ -101,13 +106,7 @@ export const designs: Record<Design, Plan> = {
     effect: 'All elves move ' + tune.walkGain * 100 + '% faster.',
     requires: [],
   },
-  sled: bench(
-    'Mobility',
-    'sled',
-    2,
-    'Haul 16 items and two riders. Avoid explosive barrels.',
-    'axe',
-  ),
+  sled: bench('Mobility', 'sled', 2, 'Haul 16 items and two riders. Steer downhill.', 'axe'),
   shoes: {
     family: 'Mobility',
     name: 'Snow shoes',

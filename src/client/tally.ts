@@ -128,7 +128,7 @@ function reveal(t: Tally, rows: Parcel[]) {
 const letters = {
   vacation: ['Vacation', '“Every order is filled. You’ve earned a holiday.”'],
   freedom: ['Freedom', 'Santa fled up Timber Run. The workshop is yours.'],
-  defeat: ['Defeat', 'The last light went out. Santa claimed the workshop.'],
+  defeat: ['Defeat', 'Santa’s reign of terror continues.'],
 }
 function final(t: Tally, ending: keyof typeof letters) {
   const [name, story] = letters[ending]

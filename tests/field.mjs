@@ -75,7 +75,7 @@ async function defenses(d, report, t) {
   assert.deepEqual(a.p.hand, tag)
   assert(!a.s.defenses.length)
   await go(a, 4.15, 3.92)
-  await go(b, 5.63, 3.84)
+  await go(b, a.p.x + 1.15, a.p.z, 0.23)
   await face(b, a.p)
   await key(b, 'r')
   await same(
@@ -132,7 +132,7 @@ async function defenses(d, report, t) {
 async function lightPowder(d, report) {
   const [a, b] = d.crew
   const powder = a.s.barrels.find((v) => v.x === 20)
-  assert.equal(a.s.barrels.length, 2)
+  assert.equal(a.s.barrels.length, 4)
   assert(powder && !powder.explodeAt)
   assert.equal(shotTargets(a.s, a.p, 'bow')[0]?.id, powder.id)
   assert(!inBlast(a.s, powder, a.p) && inBlast(a.s, powder, b.p))
@@ -214,7 +214,7 @@ async function combat(d, report, t) {
   await sleep(273)
   assert.equal(a.p.fireAt, before)
   assert.equal(b.p.hp, 100)
-  await key(a, 'Escape')
+  await key(a, 'x')
   await a.page.waitForSelector('#modal', { state: 'hidden' })
   await face(a, b.p)
   // Walk clear of the post and confront Blue on open ground.

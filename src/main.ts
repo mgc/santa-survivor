@@ -139,7 +139,7 @@ function releaseMouse() {
 function menuChanged() {
   // Called in the selection or dismissal gesture so the browser can grant
   // lock immediately. Clearing the drag also rules out a stray release.
-  if (hud.modal) clear()
+  if (hud.modal || dialog.open) clear()
   syncMouse()
 }
 document.addEventListener('pointerlockerror', lockDenied)
@@ -164,17 +164,18 @@ const bindings: Record<string, Action['key']> = {
 // Pasting a different room's link in this tab can be a fragment-only
 // navigation. Never keep playing in a room the address bar no longer names.
 addEventListener('hashchange', () => location.reload())
+dialog.addEventListener('close', syncMouse)
 invite.onclick = () => {
   if (!room || !connected || dialog.open || location.hash !== '#' + room.roomId) return
-  if (!hud.modal) releaseMouse()
   clear()
   const full = !!state && Object.keys(state.players).length >= spawn.length
-  void copyInvite(room, full, toast)
+  void copyInvite(room, full, toast).then(() => {
+    if (dialog.open) menuChanged()
+  })
 }
 addEventListener('keydown', (e) => {
   if (
     !interruption.hidden ||
-    dialog.open ||
     e.ctrlKey ||
     e.altKey ||
     e.metaKey ||
@@ -183,6 +184,16 @@ addEventListener('keydown', (e) => {
   )
     return
   const code = e.code
+  if (dialog.open) {
+    // Consume X only in the topmost dialog. Native cancellation and
+    // clipboard shortcuts remain available for the selected invite link.
+    if (code === 'KeyX') {
+      e.preventDefault()
+      dialog.close()
+      syncMouse()
+    }
+    return
+  }
   if (code === 'KeyI') {
     e.preventDefault()
     invite.click()

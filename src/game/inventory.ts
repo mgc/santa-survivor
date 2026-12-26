@@ -6,7 +6,7 @@ import type { Elf } from './player.ts'
 import { tune } from './rules.ts'
 import { deck, elevation } from './terrain.ts'
 import { patches, spawn, tree } from './yard.ts'
-import { online, type Drop, type World } from './world.ts'
+import { online, type Barrel, type Drop, type World } from './world.ts'
 import { start } from './machine.ts'
 
 export function landing(p: Pick<Elf, 'aim'>, q: Vec, s: World) {
@@ -32,7 +32,42 @@ export function flightTime(d: Drop) {
     ? Math.ceil(Math.hypot(tune.flight, 1000 * Math.sqrt((2 * d.height) / tune.gravity)))
     : tune.flight
 }
+// A held barrel is still a target. Keep its hit position at the carrier's
+// mittens, pulled in at solid cover. Never create a second loose item.
+export function syncBarrels(s: World) {
+  for (const b of s.barrels) {
+    if (!b.carrier) continue
+    const p = s.players[b.carrier]
+    const f = forward(p.yaw)
+    b.x = p.x + f.x * 0.65
+    b.z = p.z + f.z * 0.65
+    if (!free(b, 0.4, s) || !clear(p, b, undefined, s)) {
+      b.x = p.x
+      b.z = p.z
+    }
+  }
+}
+export function takeBarrel(s: World, p: Elf, b: Barrel) {
+  if (p.hand || b.carrier || b.explodeAt !== undefined) return
+  b.carrier = p.id
+  p.hand = { id: b.id, kind: 'barrel' }
+  syncBarrels(s)
+}
+export function putBarrel(s: World, b: Barrel, pos: Vec = b) {
+  if (b.carrier) {
+    const p = s.players[b.carrier]
+    if (p.hand?.id === b.id) p.hand = null
+    delete b.carrier
+  }
+  b.x = pos.x
+  b.z = pos.z
+}
 export function drop(s: World, p: Elf, item: Item, by?: Elf) {
+  if (item.kind === 'barrel') {
+    const b = s.barrels.find((q) => q.id === item.id)
+    if (b) putBarrel(s, b, by ? landing(by, p, s) : b)
+    return
+  }
   const from = { x: p.x, z: p.z }
   const pos = by ? landing(by, p, s) : { ...from }
   if (!free(pos, 0.14, s)) resolve(pos, 0.34, s)
@@ -70,12 +105,19 @@ export function snatch(s: World, p: Elf) {
   if (p.hand || above(s, p) || p.pushing) return 'Empty your hands first'
   const q = closestElf(s, p, (q) => !!q.hand && Math.abs(q.y - p.y) < 1.9)
   if (!q) return 'Face a carrier in reach'
+  if (q.hand?.kind === 'barrel') {
+    const b = s.barrels.find((v) => v.carrier === q.id)
+    if (!b) return
+    b.carrier = p.id
+    syncBarrels(s)
+  }
   p.hand = q.hand
   q.hand = null
   p.useAt = q.hitAt = s.now
 }
 
 export function deposit(s: World, item: Item) {
+  if (item.kind === 'barrel') return 'Set the barrel down outside'
   if (item.kind === 'bundle') {
     for (const k of item.items) s.stock[k]++
     start(s)
@@ -106,7 +148,7 @@ function overlapsDeck(v: Vec, radius: number) {
   return dx * dx + dz * dz <= radius * radius
 }
 export function placement(p: Elf, s: World): Placement | undefined {
-  if (!isDefense(p.hand) && p.hand?.kind !== 'sled') return
+  if (!isDefense(p.hand) && p.hand?.kind !== 'sled' && p.hand?.kind !== 'barrel') return
   const kind = p.hand.kind
   const dir = forward(p.yaw)
   const pos = { x: p.x + dir.x * 2.28, z: p.z + dir.z * 2.28, yaw: p.yaw }
@@ -114,7 +156,7 @@ export function placement(p: Elf, s: World): Placement | undefined {
   const r = kind === 'sled' ? 0.92 : kind === 'trap' ? 0.48 : 0.63
   let blocked: string | undefined
   if (p.y || p.sled || p.on) blocked = 'Stand on the ground'
-  else if (s.defenses.length >= 36 && kind !== 'sled') blocked = 'Defense limit reached'
+  else if (s.defenses.length >= 36 && isDefense(p.hand)) blocked = 'Defense limit reached'
   else if (s.sleds.length >= 6 && kind === 'sled') blocked = 'Sled limit reached'
   else if (parts.some((v) => !free(v, r, s) || !clear(p, v, undefined, s)))
     blocked = 'Blocked · find open snow'
@@ -139,7 +181,7 @@ export function placement(p: Elf, s: World): Placement | undefined {
       (v) =>
         s.defenses.some((q) => q.hp > 0 && dist(q, v) < r + 0.72) ||
         s.sleds.some((q) => dist(q, v) < r + 1.2) ||
-        s.barrels.some((q) => dist(q, v) < r + 0.56) ||
+        s.barrels.some((q) => q.carrier !== p.id && dist(q, v) < r + 0.56) ||
         s.dropped.some((q) => dist(q, v) < r + 0.48) ||
         patches.some((q) => dist(q, v) < r + 0.45),
     )
@@ -153,7 +195,11 @@ export function place(s: World, p: Elf) {
   if (pos.blocked) return pos.blocked
   const { id, kind } = p.hand
   const { x, z, yaw } = pos
-  if (kind === 'sled')
+  if (kind === 'barrel') {
+    const b = s.barrels.find((q) => q.id === id && q.carrier === p.id)
+    if (!b) return 'Barrel unavailable'
+    putBarrel(s, b, pos)
+  } else if (kind === 'sled')
     s.sleds.push({ id, x, z, yaw, cargo: [], vx: 0, vz: 0, riders: [], pusher: '' })
   else if (isDefense(p.hand))
     s.defenses.push({

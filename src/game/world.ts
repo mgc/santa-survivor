@@ -65,6 +65,17 @@ export type Enemy = Vec & {
   stunUntil: number
   attackPos: Vec
 }
+// Once an enemy falls, only its final position and the motion into that
+// pose survive. No health, collision, pursuit, targets or attack timers.
+export type Corpse = Vec & {
+  id: number
+  kind: Exclude<EnemyKind, 'santa'>
+  at: number
+  yaw: number
+  side: number
+  dx: number
+  dz: number
+}
 export type Defense = Vec & {
   id: number
   kind: DefenseKind
@@ -73,7 +84,7 @@ export type Defense = Vec & {
   fireAt: number
   hitAt: number
 }
-export type Barrel = Vec & { id: number; explosive: true; explodeAt?: number }
+export type Barrel = Vec & { id: number; explosive: true; explodeAt?: number; carrier?: string }
 // A crow's position is a function of this leg and the room clock. Each
 // index is permanently paired with a branch, even between swoops.
 export type Crow = {
@@ -158,6 +169,7 @@ export type World = {
   chosen: Partial<Record<Design, string>>
   sleds: Sled[]
   enemies: Enemy[]
+  corpses: Corpse[]
   crows: Crow[]
   defenses: Defense[]
   barrels: Barrel[]
@@ -197,6 +209,7 @@ export function newWorld(round = 0): World {
     chosen: {},
     sleds: [],
     enemies: [],
+    corpses: [],
     crows: [],
     defenses: [],
     barrels: [],

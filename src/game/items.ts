@@ -68,7 +68,9 @@ export const gearNames: Record<Gear, string> = {
 export type Toy = { id: number; kind: Product; wrap?: Finish }
 export type GearItem = { id: number; kind: Gear }
 export type Bundle = { id: number; kind: 'bundle'; items: Ingredient[] }
-export type Item = Bundle | Toy | GearItem
+// The hand holds a reference to the live barrel. Its position and fuse
+// stay in the room's list of barrels throughout the carry.
+export type Item = Bundle | Toy | GearItem | { kind: 'barrel'; id: number }
 
 export function isToy(item?: Item | null): item is Toy {
   return !!item && Object.hasOwn(products, item.kind)
@@ -86,6 +88,7 @@ export function fancy(t: Toy) {
   return t.wrap === 'fancy' || t.wrap === 'ribbon'
 }
 export function itemName(item: Item) {
+  if (item.kind === 'barrel') return 'Barrel'
   if (isToy(item)) return products[item.kind].name + (item.wrap ? ' · ' + papers[item.wrap] : '')
   if (isGear(item)) return gearNames[item.kind]
   const stock = emptyStock()

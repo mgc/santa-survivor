@@ -13,7 +13,7 @@ import {
   weapons,
 } from '../game/items.ts'
 import { missing } from '../game/machine.ts'
-import { match, unmade } from '../game/orders.ts'
+import { match, unmade, wispMissing } from '../game/orders.ts'
 import type { Elf } from '../game/player.ts'
 import { crafts, recipes } from '../game/recipes.ts'
 import { tune } from '../game/rules.ts'
@@ -54,6 +54,23 @@ export const branches = {
   crown2: 'Timber bough',
 }
 export type Destination = keyof typeof places | keyof typeof branches | Ingredient
+
+// Allow time to run to the fen before the one-minute dusk. Wisps from
+// earlier days still count even when they haven't reached the chest.
+export function fenLead(s: World, missing?: number) {
+  const seconds = Math.ceil((s.deadline - tune.duskStart - s.now) / 1000)
+  if (s.phase !== 'working' || s.dusk || seconds < 1 || seconds > 28) return 0
+  let need = missing ?? wispMissing(s)
+  if (need <= 0) return 0
+  function count(item: Item | null) {
+    if (item?.kind === 'bundle') for (const k of item.items) if (k === 'wisp') need--
+  }
+  for (const elf of Object.values(s.players)) count(elf.hand)
+  for (const d of s.dropped) count(d.item)
+  for (const sled of s.sleds) for (const item of sled.cargo) count(item)
+  return need > 0 ? seconds : 0
+}
+
 // Every member of a stack should see the same branch, even though only
 // the top elf can harvest. A group on foot looks for a two-elf bough first.
 function stackSize(s: World, p: Elf) {
@@ -249,7 +266,7 @@ export function guidance(
     .filter((q) => q.connected && !q.hp)
     .sort((a, b) => dist(a, p) - dist(b, p))[0]
   if (fallen) return mark(fallen, 'heart', 'Revive ' + fallen.name, '')
-  if (dismissed) return
+  if (dismissed || p.hand?.kind === 'barrel') return
   // Keep resource pins useful, but let the very first handoff take
   // priority. The carrier, chute and tagged drops can otherwise be lost.
   const firstGift =
@@ -313,6 +330,7 @@ export function guidance(
         s.delivered ? 'Pick up a toy at the chute.' : 'Your first toy is ready! Pick it up.',
       )
     if (s.shelf.some(isToy)) return { ...places.chest, tip: 'Take the gift off the chest shelf.' }
+    if (fenLead(s)) return places.fen
   }
   if (s.mill.output.length && p.hand && canStow(p.hand)) {
     const slot = p.pack.indexOf(null)

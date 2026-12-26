@@ -139,10 +139,10 @@ function siegeBook(s: World) {
     '<p class="small">Santa retreats at ' +
     s.retreat +
     ' HP. Slap with F. Click or press C to swing an axe or use a weapon.</p>' +
-    '<h3>Read his attacks</h3><p class="small">Dodge the swing. Jump with Space as his boot comes down. Run out of the fiery ring before the coal lands.</p>' +
+    '<h3>Read his attacks</h3><p class="small">One hit from Santa downs you. Back away from his swing. Jump with Space at the stomp. Run clear of the coal.</p>' +
     '<h3>Fight together</h3><p class="small">Press E near a fallen elf to restore half their health. If everyone falls, Santa wins.</p>' +
     '<h3>Stay supplied</h3><p class="small">The mill is closed. Make unlocked gear at the Workbench. Spare gear goes to the shared chest.</p>' +
-    '<h3>Watch your aim</h3><p class="small">Shots and blasts hurt friends. Strikes light a barrel’s 2.2 s fuse. Ramming it with a sled sets it off instantly.</p></div>'
+    '<h3>Watch your aim</h3><p class="small">Shots and blasts hurt friends. Keep clear of the blast ring when a fuse starts burning.</p></div>'
   )
 }
 
@@ -351,43 +351,59 @@ function chest(s: World, p: Elf) {
       '<p class="small">Nothing stored. Bring a toy, parcel, tool or kit here to save it for later.</p>') +
     '</section>' +
     '<section class="sidebar"><h3>In hand</h3><p>' +
-    (hand
-      ? icon(itemIcon(hand)) +
-        ' ' +
-        itemName(hand) +
-        '</p><button class="gold" data-store>' +
-        (hand.kind === 'bundle' ? 'Unload all' : 'Store item') +
-        '</button>'
-      : 'Empty</p>') +
+    (hand?.kind === 'barrel'
+      ? icon('barrel') + ' Set the barrel down on open snow.</p>'
+      : hand
+        ? icon(itemIcon(hand)) +
+          ' ' +
+          itemName(hand) +
+          '</p><button class="gold" data-store>' +
+          (hand.kind === 'bundle' ? 'Unload all' : 'Store item') +
+          '</button>'
+        : 'Empty</p>') +
     (s.phase === 'siege'
       ? '<h3>Last stand</h3><p class="small">Collection has closed. Store spare gifts to free your hands. The Workbench can still make weapons and defenses from stock.</p>'
       : '<h3>Shared supplies</h3><p class="small">The mill and the Workbench draw straight from stock. Only parcels delivered to the fir before the bell count.</p><h3>Chute → Wrap → Tree</h3><p class="small">Use E at each stop. Your crew can take over after a drop or handoff.</p>') +
     '</section>'
   )
 }
-function wrapping(s: World, p: Elf) {
+function wrapping(s: World, p: Elf, paper: Finish) {
   const toy = isToy(p.hand) && !p.hand.wrap ? p.hand : undefined
+  const now = toy && !s.fold
   const finishes = Object.keys(papers) as Finish[]
   return (
-    '<section><h3>Choose a finish</h3>' +
+    '<section><h3>' +
+    (now ? 'Wrap this toy' : 'Choose your paper') +
+    '</h3>' +
     finishes
       .map((k) => {
-        const owned = s.owned.includes(k)
+        const owned = s.owned.includes(k),
+          selected = paper === k
+        const action = now ? 'Wrap' : selected ? 'Selected' : 'Select'
         return (
-          '<article class="entry">' +
+          '<article class="entry' +
+          (selected ? ' preferred' : '') +
+          '">' +
           icon(k) +
           '<div><h4>' +
           papers[k] +
+          (selected ? ' ' + icon('tick') : '') +
           ' <small>' +
           foldTime(k) / 1000 +
           's</small></h4><p>' +
           designs[k].effect +
           '</p></div><button data-wrap="' +
           k +
+          '" aria-pressed="' +
+          selected +
+          '" aria-label="' +
+          (now ? 'Wrap with ' : 'Use ') +
+          papers[k] +
           '"' +
-          (!owned || s.fold || !toy ? ' disabled' : ' class="gold"') +
+          (now ? ' data-toy="' + toy.id + '"' : '') +
+          (!owned ? ' disabled' : selected ? ' class="chosen"' : now ? ' class="gold"' : '') +
           '>' +
-          (owned ? 'Wrap' : 'Locked') +
+          (owned ? action : 'Locked') +
           '</button></article>'
         )
       })
@@ -399,6 +415,12 @@ function wrapping(s: World, p: Elf) {
         ? icon(toy.kind) + ' ' + itemName(toy) + ' · Tag ' + toy.id
         : 'Bring a loose toy from the mill.') +
     '</p>' +
+    '<h3>Your choice <span>' +
+    icon(paper) +
+    ' ' +
+    papers[paper] +
+    '</span></h3>' +
+    '<p class="small">Press <kbd>E</kbd> to use this finish on your next toys. Change it here with <kbd>Tab</kbd>. Each elf chooses separately.</p>' +
     '<h3>Faster folds</h3><p class="small">Carry scissors in your belt. Aim at the table, then click or press C for each snip. Stay close to collect the parcel.</p><h3>Finish the trip</h3><p class="small">Carry your parcel to the fir. Press E to deliver it before the bell.</p></section>'
   )
 }
@@ -417,10 +439,10 @@ function controls() {
     '<section><h3>In the yard</h3>' +
     row('WASD', 'Run at ' + tune.speed + ' m/s relative to your view') +
     row('Drag', 'Look around with a free mouse') +
-    row('Click/Esc', 'Capture or release. Menus restore mouse look.') +
+    row('Click/Esc', 'Capture or release the mouse') +
     row('Space', 'Jump with your load') +
     row('E', 'Revive, gather, unload, wrap, deliver or place') +
-    row('Tab', 'Use the nearest station') +
+    row('Tab', 'Open a station or change your wrapping paper') +
     row('M', 'Map, orders and stock') +
     row('J', 'Toggle the next-step guide') +
     row('N', 'Toggle all sound') +
@@ -433,17 +455,12 @@ function controls() {
     '</button></section>' +
     '<section><h3>Together</h3>' +
     row('I', 'Copy the invite link at any time') +
-    row('X', 'Drop a visible load') +
+    row('X', 'Close a menu, or drop your load in the yard') +
     row('1/2/3', 'Stow or equip tools and weapons') +
     row('F', 'Slap or fight at close range') +
     row('R', 'Snatch from a carrier') +
     row('Q', 'Lift or lower a friend. The top elf picks pinecones with E and climbs down with Q.') +
-    row(
-      'G/V',
-      'Push or ride a sled. Repeat to leave. Hitting a barrel at ' +
-        tune.ramSpeed +
-        ' m/s sets it off instantly.',
-    ) +
+    row('G/V', 'Push or ride a sled. Repeat to leave.') +
     row(
       'Click/C',
       'Aim with the camera. Left click or press C to attack, chop, mine or speed up work. The ring refills between attacks. Watch for friendly fire.',
@@ -452,12 +469,17 @@ function controls() {
     tune.duration / 60000 +
     ' minutes. With ' +
     duskTime +
-    ' left, wisps appear at Wisp Fen. Three wolf bites can down you. Crawl to a friend for a revive.</p></section>'
+    ' left, wisps appear at Wisp Fen. Crawl to a friend for a revive.</p></section>'
   )
 }
 
 type Navigate = (where: Destination | 'guide' | undefined) => void
-export function menus(send: Send, changed: () => void, navigate: Navigate) {
+export function menus(
+  send: Send,
+  changed: () => void,
+  navigate: Navigate,
+  selectPaper: (choice: string, toy?: string) => void,
+) {
   const host = el('#modal')
   let page: Menu | undefined,
     qty = 1,
@@ -483,7 +505,7 @@ export function menus(send: Send, changed: () => void, navigate: Navigate) {
       icon(symbols[next]) +
       '<span>' +
       titles[next] +
-      '</span></h2><div id="menu-health" hidden></div><div id="station-time"></div><button data-close aria-label="Close">Close <kbd>Esc</kbd></button></header><div class="stock"></div><div class="menu-body"></div><footer></footer></article>'
+      '</span></h2><div id="menu-health" hidden></div><div id="station-time"></div><button data-close aria-label="Close" aria-keyshortcuts="X">Close <kbd>X</kbd></button></header><div class="stock"></div><div class="menu-body"></div><footer></footer></article>'
   }
   host.onclick = (e) => {
     if (e.target === host) {
@@ -522,7 +544,7 @@ export function menus(send: Send, changed: () => void, navigate: Navigate) {
     if ('craft' in d) send({ key: 'craft', choice: d.craft, qty })
     if ('take' in d) send({ key: 'take', id: Number(d.take) })
     if ('store' in d) send({ key: 'store' })
-    if ('wrap' in d) send({ key: 'wrap', choice: d.wrap })
+    if (d.wrap) selectPaper(d.wrap, d.toy)
     if ('pin' in d) navigate(d.pin as Destination)
     if ('clear' in d) navigate(undefined)
     if ('guide' in d) navigate('guide')
@@ -532,7 +554,7 @@ export function menus(send: Send, changed: () => void, navigate: Navigate) {
     }
     close()
   }
-  function update(s: World, p: Elf, now: number, where?: Destination) {
+  function update(s: World, p: Elf, now: number, paper: Finish, where?: Destination) {
     if (!page) return
     const book = page === 'orders' || page === 'help'
     if (!book && (!live(s) || stationAt(p, s) !== page)) {
@@ -544,7 +566,7 @@ export function menus(send: Send, changed: () => void, navigate: Navigate) {
     const health = el('#menu-health')
     health.hidden = !live(s) || (s.phase !== 'siege' && !s.dusk && p.hp === 100)
     if (!health.hidden) {
-      const alert = p.hp ? threat(s, p) : 'Downed · Esc to crawl'
+      const alert = p.hp ? threat(s, p) : 'Downed · X to crawl'
       health.classList.toggle('danger', !!alert || p.hp <= 35)
       html(health, icon('heart') + Math.ceil(p.hp) + (alert ? ' · ' + alert : ''))
     }
@@ -579,7 +601,7 @@ export function menus(send: Send, changed: () => void, navigate: Navigate) {
               ? bench(s, p, qty, family)
               : page === 'chest'
                 ? chest(s, p)
-                : wrapping(s, p)
+                : wrapping(s, p, paper)
     html(body, copy)
     if (page === 'orders') movePins(body, s, p, where)
     if (!body.classList.contains(page)) body.className = 'menu-body ' + page

@@ -30,6 +30,7 @@ import {
 import { crafts, recipes } from '../src/game/recipes.ts'
 import { match, unmade, wispNeed } from '../src/game/orders.ts'
 import { target } from '../src/game/interaction.ts'
+import { slapTarget } from '../src/game/slap.ts'
 import { budget } from '../src/game/planner.ts'
 import { tune } from '../src/game/rules.ts'
 import type { Action } from '../src/game/player.ts'
@@ -78,6 +79,7 @@ const throughGate = [
 const stand = (v: Vec, d = 1.75) => ({ x: v.x, z: v.z + d })
 export class Expedition {
   t: Trial
+  private gathering = new Set<string>()
   strategy: Strategy
   seed: number
   first = 0
@@ -109,7 +111,12 @@ export class Expedition {
           (e) => e.hp > 0 && dist(p, e) < 2.21 && clear(p, e, undefined, s),
         )
         if (danger) {
-          this.t.send(p.id, 'f', {}, bearing(p, danger))
+          const yaw = bearing(p, danger)
+          // A returning elf can be closer than the chasing wolf. Wait for
+          // a clear swing instead of knocking their whole load into the snow.
+          const aim = slapTarget({ ...p, yaw }, s)
+          if (!aim || !('kind' in aim)) continue
+          this.t.send(p.id, 'f', {}, yaw)
           this.slaps++
         }
       }
@@ -117,6 +124,7 @@ export class Expedition {
   }
   run(...tasks: Generator<void, unknown, void>[]) {
     const s = this.s
+    this.gathering.clear()
     let running = tasks
     while (running.length && s.phase === 'working') {
       running = running.filter((g) => !g.next().done)
@@ -128,6 +136,13 @@ export class Expedition {
   }
   *wait(n = 1): Script {
     for (let i = 0; i < n; i++) yield
+  }
+  waitForBell() {
+    const s = this.s
+    // The pack can still knock everyone down after a final delivery.
+    // Let that close the day once, without advancing through the tally.
+    while (s.phase === 'working' && s.now + 1000 / tune.hz < s.deadline) this.tick()
+    if (s.phase === 'working') this.t.bell()
   }
   input(id: string, x: number, z: number, yaw: number) {
     this.t.game.input(id, { round: this.s.round, seq: ++this.t.sequence, x, z, yaw }, this.s.now)
@@ -218,11 +233,18 @@ export class Expedition {
           this.s.patches[q.id] &&
           (!q.tool || this.s.owned.includes(q.tool)),
       )
+      assert(sites.length, 'Ran out of ' + k + ' day ' + this.s.day)
       const cost = (q: Patch) =>
         (farEnd ? -dist(chest, q) : dist(p, q)) + (preferTool && !q.tool ? 110 : 0)
       sites.sort((a, b) => cost(a) - cost(b))
-      const q = sites[0]
-      assert(q, 'Ran out of ' + k + ' day ' + this.s.day)
+      // Two loggers approaching the last stand should not race for the
+      // same four logs. Wait for a partner to finish cutting if necessary.
+      const q = sites.find((site) => !this.gathering.has(site.id))
+      if (!q) {
+        yield
+        continue
+      }
+      this.gathering.add(q.id)
       if (q.tool) {
         const slot = p.pack.findIndex((t) => t?.kind === q.tool)
         if (p.hand?.kind !== q.tool) {
@@ -233,6 +255,7 @@ export class Expedition {
       yield* this.patch(id, q)
       const units = q.tool ? 1 : Math.min(n, tune.capacity, this.s.patches[q.id])
       for (let i = 0; i < units; i++) yield* this.press(id, 'e', {}, q)
+      this.gathering.delete(q.id)
       if (p.hand?.kind !== 'bundle')
         throw Error(
           'Expected bundle near ' + q.id + ' but got ' + JSON.stringify([p, target(p, this.s)]),
@@ -332,13 +355,18 @@ export class Expedition {
     yield* this.unload(id)
     this.fenTrip = seconds(s.now - begin)
     this.wispTime = seconds(s.now - (s.deadline - tune.duskStart))
-    // A wolf can catch the waiting maker as we run past the workshop.
+    // Draw pursuing wolves across the yard instead of standing shoulder
+    // to shoulder with the courier inside the same bite.
     const maker = this.t.b
     const end = s.now + 9500
     while (s.now < end) {
       const danger = s.enemies.some((e) => dist(e, maker) < 20)
       if (maker.hp && !danger && end - s.now < 6400) break
       if (!p.hp) break
+      if (maker.hp && danger) {
+        yield* this.go(id, { x: p.x < 3 ? 8 : -2, z: 2 }, maker, 0.5)
+        continue
+      }
       const flank = { x: maker.x + 0.4, z: maker.z + 1.32 }
       if (dist(p, flank) > 0.5) yield* this.go(id, flank, maker, 0.25)
       if (!maker.hp && target(p, s)?.kind === 'revive') yield* this.press(id, 'e', {}, maker)
@@ -352,19 +380,27 @@ export class Expedition {
     const s = this.s
     const logging = s.owned.includes('axe')
     const extra = this.t.ids[2]
+    const tasks: Generator<void, unknown, void>[] = []
+    const partner = this.t.ids[3]
+    const picker = this.t.ids[4]
     // Reserve every trip before the first queued job can use its inputs.
     for (const item of ingredientIds) stock[item] = Math.max(0, stock[item] - s.stock[item])
     if (stock.cone) {
       assert(extra)
-      stock.stick = yield* this.pine('a', extra, stock.cone, stock.stick)
+      if (picker && stock.ore && !logging) {
+        // In a large crew without an Axe, send a separate pair to the
+        // boughs while the miner supplies the robot or console line.
+        const bring = Math.min(stock.cone, stock.stick)
+        stock.stick -= bring
+        tasks.push(this.pine(partner, picker, stock.cone, bring))
+      } else stock.stick = yield* this.pine('a', extra, stock.cone, stock.stick)
     }
     const optional = this.strategy === 'bankWisps' && s.day >= 2 && s.day < 5 ? 3 : 0
     const wisps = Math.max(stock.wisp, optional)
     if (extra) {
-      const tasks: Generator<void, unknown, void>[] = []
-      const partner = this.t.ids[3]
-      // Split unusually large felling orders between opposite trail ends.
-      if (partner && stock.wood > 36 && logging) {
+      // Split long logging trips between opposite trail ends. Leave enough
+      // daylight for the miner to return before the evening pack arrives.
+      if (partner && stock.wood > 20 && stock.wood + stock.ore > 28 && logging) {
         const amount = Math.floor(stock.wood / 8) * 4
         stock.wood -= amount
         tasks.push(this.partnerLog(partner, amount))
@@ -436,7 +472,12 @@ export class Expedition {
           pending[k] -= qty
           room -= qty
         }
-      while (!s.mill.output.length || !b.hp) yield
+      while (!s.mill.output.length || !b.hp) {
+        if (b.hp && s.dusk && s.enemies.some((e) => dist(e, b) < 6))
+          yield* this.go('b', { x: b.x < 7 ? 11 : 3, z: -1.9 }, mill, 0.5)
+        else yield
+      }
+      if (dist(b, mill) > tune.reach.mill) yield* this.station('b', mill)
       if (!this.madeAt) this.madeAt = seconds(s.now - s.started)
       yield* this.press('b', 'e', {}, mill)
       const toy = b.hand
@@ -451,7 +492,7 @@ export class Expedition {
       if (i < count - 1) yield* this.station('b', mill)
     }
   }
-  day() {
+  day(priorities = plans[this.strategy]) {
     const { s } = this
     assert.equal(s.phase, 'working')
     this.first =
@@ -484,10 +525,7 @@ export class Expedition {
       this.run(this.pine('a', 'b', cones, sticks))
     }
     this.run(this.supplies(jobs), this.production(jobs))
-    if (s.phase === 'working') {
-      while (s.now + 1000 / tune.hz < s.deadline) this.tick()
-      this.t.bell()
-    }
+    this.waitForBell()
     const tally = s.tally!
     assert(tally, 'Expected tally, got ' + s.phase)
     const outstanding = tally.missing.reduce((n, o) => n + o.qty - o.done, 0)
@@ -496,7 +534,7 @@ export class Expedition {
     const picked: Design[] = []
     if ((s.phase as Phase) === 'snowflake') {
       if (!(day === 1 && this.strategy === 'lateAxe')) {
-        for (const d of plans[this.strategy]) {
+        for (const d of priorities) {
           if (s.owned.includes(d)) continue
           if (buyBlock(s, d)) break
           this.t.ok('a', 'buy', { choice: d })

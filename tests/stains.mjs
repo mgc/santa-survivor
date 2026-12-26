@@ -109,7 +109,7 @@ try {
   await key(blue, 'h')
   await blue.page.getByRole('button', { name: 'Enable music' }).click()
   await blue.page.getByRole('button', { name: 'Mute music' }).waitFor()
-  await key(blue, 'Escape')
+  await key(blue, 'x')
   visible(await snow('rejoined'))
   assert.deepEqual(red.s.blood, blue.s.blood)
   // A saturated log can be crossed even when more than 128 attacks arrive

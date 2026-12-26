@@ -1,6 +1,6 @@
 import type { Elf, Action } from '../game/player.ts'
 import { type World, type Order, online } from '../game/world.ts'
-import { attackSpec, coalImpact } from '../game/combat.ts'
+import { attackSpec, coalImpact, lungeReach } from '../game/combat.ts'
 import { inBlast } from '../game/damage.ts'
 import { dist } from '../game/geometry.ts'
 import { timber } from '../game/terrain.ts'
@@ -40,10 +40,13 @@ export function threat(s: World, p: Elf) {
     const left = e.attackAt - s.now
     const danger =
       left > 0 &&
+      (e.kind === 'santa' || e.kind === 'minion') &&
+      (e.attack !== 'swing' || d <= attackSpec(e).reach + lungeReach) &&
       dist(p, e.attack === 'coal' ? coalImpact(s, e) : e.attackPos) < attackSpec(e).radius + 0.29
     // A distant throw can be aimed right at this elf. Ground marks warn
     // the crew even if Santa is behind the camera or a menu is open.
     if (danger && e.kind === 'santa') {
+      if (e.attack === 'swing') return 'Santa · Back away!'
       if (e.attack === 'coal') return 'Flaming coal · Run out of the ring!'
       if (e.attack === 'stomp') {
         if (p.on || p.sled) return 'Stomp · Get clear!'

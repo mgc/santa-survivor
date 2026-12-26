@@ -3,7 +3,7 @@
 import { assert, driver, gpu, ready, save, shot, sleep, tune, until } from './driver.mjs'
 import { spawnEnemy } from '../src/game/combat.ts'
 import { weaponStats } from '../src/game/damage.ts'
-import { mill, patches } from '../src/game/yard.ts'
+import { mill, patches, wrap } from '../src/game/yard.ts'
 
 process.env.PORT = process.env.TEST_PORT ?? '4228'
 const { fixtures, Laboratory } = await import('./fixture.ts')
@@ -82,8 +82,10 @@ try {
   await shot(red, 'mill-locked')
   mark('Mouse selection resumes captured look. A drag-only player stays free.')
 
-  for (const close of ['Tab', 'e', 'Escape', 'button', 'backdrop', 'map']) {
+  for (const close of ['Tab', 'e', 'x', 'button', 'backdrop', 'map']) {
     await open()
+    const count = red.presses
+    await text('[data-close] kbd', 'X')
     await key('c')
     if (close === 'button') await r.click('[data-close]')
     else if (close === 'backdrop') await r.mouse.click(15, 25)
@@ -97,9 +99,13 @@ try {
       await key('h')
     } else await key(close)
     await closed()
+    assert.equal(red.presses, count)
+    assert.equal(red.p.hand?.kind, 'saw')
     assert.equal(red.s.mill.running.finish, finish - tune.clickGain)
   }
-  mark('Tab, E, Escape, button, backdrop and map to help restore mouse look without boosting')
+  mark(
+    'Tab, E, X, button, backdrop and map to help restore mouse look without boosting or dropping',
+  )
 
   // A permission denial can arrive through the promise or an older event.
   // Neither failure should stick, lock an open menu or block normal play.
@@ -208,8 +214,83 @@ try {
     await shot(red, site.item)
   }
   mark('Captured clicks chop a marked tree and mine ore, leaving the matching tool on the belt.')
+  // One shared table, two independent finishes. Choose with empty hands
+  // before a trip, change an active choice and switch back to basic.
+  const paper = { Red: [], Blue: [] }
+  t.pose(0, wrap.x - 0.56, wrap.z + 1.85)
+  t.pose(1, wrap.x + 0.56, wrap.z + 1.85)
+  t.change((s, [a]) => {
+    s.owned.push('ribbon', 'bag', 'fancy')
+    a.hand = null
+  })
+  const bring = async (seat, finish) => {
+    const id = ++t.s.serial
+    t.change((s, crew) => {
+      const p = crew[seat.i]
+      if (p.hand) s.shelf.push(p.hand)
+      p.hand = { kind: 'car', id }
+    })
+    await until(() => seat.p.hand?.id === id)
+    await seat.page.waitForSelector('#prompt:visible [data-paper="' + finish + '"]')
+    return id
+  }
+  const collect = async (seat, id, finish) => {
+    await until(() => seat.s.fold?.toy.id === id && seat.s.fold.wrap === finish)
+    t.advance(t.s.fold.duration + 60)
+    await until(() => seat.p.hand?.id === id && seat.p.hand.wrap === finish)
+    paper[seat.p.name].push(seat.p.hand.wrap)
+  }
+  await text('#prompt', 'Bring a loose toy')
+  await open()
+  await shown('[data-wrap="basic"][aria-pressed="true"]')
+  await r.click('[data-wrap="ribbon"]')
+  await closed()
+  assert.equal(t.s.fold, null)
+  const first = await bring(red, 'ribbon')
+  await open()
+  await shown('[data-wrap="ribbon"][aria-pressed="true"]')
+  await shot(red, 'paper-choice')
+  const count = red.presses
+  await r.keyboard.down('x')
+  await r.keyboard.down('x')
+  await r.keyboard.up('x')
+  await closed()
+  assert.equal(red.presses, count)
+  assert.equal(red.p.hand.id, first)
+  await text('#prompt', 'Ribbon')
+  await shot(red, 'paper-ready')
+  await key('e')
+  await collect(red, first, 'ribbon')
+  const second = await bring(red, 'ribbon')
+  await open()
+  await r.click('[data-wrap="fancy"]')
+  await closed()
+  await until(() => t.s.fold?.wrap === 'fancy')
+  // Escape still releases mouse capture outside a menu.
+  await key('Escape')
+  await held(false)
+  const b = blue.page
+  await b.keyboard.press('Tab')
+  await b.waitForSelector('[data-wrap="basic"][aria-pressed="true"]')
+  await b.click('[data-wrap="bag"]')
+  assert.equal(t.s.fold?.owner, red.p.id)
+  await collect(red, second, 'fancy')
+  const third = await bring(red, 'fancy')
+  const other = await bring(blue, 'bag')
+  await key('e')
+  await collect(red, third, 'fancy')
+  await b.waitForSelector('#prompt:visible [data-paper="bag"]')
+  await b.keyboard.press('e')
+  await collect(blue, other, 'bag')
+  const last = await bring(red, 'fancy')
+  await open()
+  await r.click('[data-wrap="basic"]')
+  await closed(false)
+  await collect(red, last, 'basic')
+  assert.deepEqual(paper, { Red: ['ribbon', 'fancy', 'fancy', 'basic'], Blue: ['bag'] })
+  mark('Each elf remembers a personal finish. X keeps the toy and E repeats the chosen paper.')
   assert.deepEqual(d.errors, [])
-  await save('mouse', { mode: 'mouse', view: await gpu(red), checks, errors: d.errors })
+  await save('mouse', { mode: 'mouse', view: await gpu(red), checks, paper, errors: d.errors })
 } catch (error) {
   await d.debug().catch(() => {})
   console.error(error)

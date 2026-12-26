@@ -75,6 +75,15 @@ try {
     events: [],
   }
   await ready(crew)
+  const freshBarrels = () => {
+    for (const a of crew) {
+      assert.equal(a.s.barrels.length, 4)
+      assert.equal(a.s.barrels.filter((b) => b.z < -70).length, 2)
+      assert.equal(a.s.barrels.filter((b) => b.z > 0).length, 2)
+      assert(a.s.barrels.every((b) => !b.explodeAt && !b.carrier))
+    }
+  }
+  freshBarrels()
   await Promise.all(crew.map((a) => key(a, 'j')))
   await hear('daybreak')
   await hear('forest')
@@ -191,7 +200,8 @@ try {
 
   // An animal hits the barrel and lights the first fuse. Red escapes, the
   // wolf is caught by its own trap. Blue watches from outside the ring.
-  const barrel = red.s.barrels.find((b) => b.x < 0)
+  const ridge = red.s.barrels.filter((b) => b.z < -70)
+  const barrel = red.s.barrels.find((b) => b.x < 0 && b.z > 0)
   await position(t, [
     [-17.84, 4, -Math.PI / 2],
     [-15.91, 10.18, barrel],
@@ -199,7 +209,7 @@ try {
   t.change((s) => {
     spawnEnemy(s, 'wolf', { x: -20, z: 4 }, 540)
   })
-  await both((a) => a.s.barrels.some((b) => b.explodeAt), 'enemy ignition')
+  await both((a) => a.s.barrels.some((b) => b.id === barrel.id && b.explodeAt), 'enemy ignition')
   const lit = red.s.flashes.find((f) => f.kind === 'fuse')
   assert(lit.from.x < barrel.x + 0.5)
   await shots(crew, 'ambush')
@@ -226,18 +236,19 @@ try {
   console.log('Enemy strike and escape', report.bars.at(-1))
 
   // Light the second one by hand while facing away from the other elf.
-  const east = red.s.barrels[0]
+  const east = red.s.barrels.find((b) => b.x > 0 && b.z > 0)
   await position(t, [
     [18.49, 7.5, east],
     [12.68, 5.63, east],
   ])
   await key(red, 'f')
-  await both((a) => a.s.barrels[0]?.explodeAt, 'mitten ignition')
+  await both((a) => a.s.barrels.some((b) => b.id === east.id && b.explodeAt), 'mitten ignition')
   const contact = red.s.flashes.find((f) => f.kind === 'fuse')
   await sleep(480)
   await shots(crew, 'mitten')
   await go(red, 13.79, 8.2, 0.25)
-  await both((a) => !a.s.barrels.length, 'second detonation')
+  await both((a) => !a.s.barrels.some((b) => b.id === east.id), 'second detonation')
+  for (const a of crew) assert.deepEqual(a.s.barrels, ridge)
   const next = red.s.flashes.find((f) => f.kind === 'blast')
   assert(next && next.at - contact.at >= tune.barrelFuse)
   assert.equal(red.p.hp, life)
@@ -257,7 +268,10 @@ try {
     s.made = 4
     for (let i = 0; i < 4; i++) stage(s, { kind: 'car', id: ++s.serial, wrap: 'basic' })
   })
-  t.advance(t.s.deadline - t.s.now - 34100)
+  // The two fuse escapes can run into the last 31 s of the new dusk.
+  // Only skip ahead if the returning pulse hasn't begun yet.
+  const skip = t.s.deadline - t.s.now - 30900
+  if (skip > 0) t.advance(skip)
   await hear('blue-hour', 2)
   await sleep(1400)
   await shot(red, 'gathering-dark')
@@ -303,23 +317,26 @@ try {
   ])
   t.change((s, [a]) => {
     a.hand = { kind: 'shotgun', id: ++s.serial }
+    // Run out of the fixed coal circle with the two movement upgrades.
+    s.owned.push('walk', 'shoes')
     s.enemies = s.enemies.filter((e) => e.kind === 'santa')
   })
   const boss = () => red.s.enemies.find((e) => e.kind === 'santa')
   await sleep(4350)
   await shot(red, 'arrival')
   const calm = (await track(red, 'last-stand'))[0]
-  await both(
-    (a) => a.s.enemies.some((e) => e.kind === 'santa' && e.attackAt),
-    'boss wind-up',
-    17500,
-  )
-  await sleep(608)
-  const surge = (await track(red, 'last-stand'))[0]
+  async function windup() {
+    await both(
+      (a) => a.s.enemies.some((e) => e.kind === 'santa' && e.attackAt),
+      'boss wind-up',
+      17500,
+    )
+    await sleep(380)
+    return (await track(red, 'last-stand'))[0]
+  }
+  const [attacks, surge] = await Promise.all([combo(crew, true), windup()])
   assert(surge > calm + 0.032)
-  report.siege = { calm, surge }
-  await shot(red, 'strike')
-  report.siege.combo = await combo(crew, true)
+  report.siege = { calm, surge, combo: attacks }
   t.change((s) => {
     s.enemies.find((e) => e.kind === 'santa').hp = s.retreat + 50
   })
@@ -331,15 +348,47 @@ try {
   await shot(red, 'triumph')
   await sleep(5700)
   await replay(d, report)
+  freshBarrels()
   await finalNight()
   await hear('last-stand', 2)
-  t.change((s, [a, b]) => {
+  // Both start at full health. Red stays in reach. Blue is outside
+  // the first swing, but doesn't jump the stomp that follows it.
+  t.pose(0, -1, 7)
+  t.pose(1, 2.6, 9.35, { x: -1, z: 4.05 })
+  t.change((s) => {
     s.enemies = s.enemies.filter((e) => e.kind === 'santa')
     const boss = s.enemies[0]
-    Object.assign(a, { hp: 0 })
-    b.hp = 8
-    Object.assign(boss, { x: b.x, z: b.z - 2.73, readyAt: s.now })
+    Object.assign(boss, { x: -1, z: 4.05, readyAt: s.now + 1200 })
   })
+  report.siege.downs = []
+  async function knockout(victim, move, impact) {
+    await both((a) => a.s.enemies.some((e) => e.attack === move), move + ' wind-up')
+    const at = boss().attackAt
+    assert(crew.every((a) => a.s.players[victim.p.id].hp === 100))
+    await shots(crew, 'final-' + move)
+    await both(
+      (a) => a.s.flashes.some((f) => f.kind === 'down' && f.victimId === victim.p.id),
+      move + ' knockdown',
+    )
+    for (const a of crew) {
+      const down = a.s.flashes.find((f) => f.kind === 'down' && f.victimId === victim.p.id)
+      assert(down.at >= at && down.at - at <= 128)
+      assert(a.s.flashes.some((f) => f.kind === impact && f.at === down.at))
+      assert.equal(a.s.players[victim.p.id].hp, 0)
+      assert.equal(a.s.blood.at(-1)[6], 100)
+    }
+    report.siege.downs.push({
+      victim: victim.p.name,
+      move,
+      damage: red.s.blood.at(-1)[6],
+      hp: victim.p.hp,
+    })
+  }
+  await knockout(red, 'swing', 'sweep')
+  assert.equal(blue.p.hp, 100)
+  await sleep(112)
+  await shots(crew, 'wallop')
+  await knockout(blue, 'stomp', 'stomp')
   await phase(crew, 'defeat')
   await hear('loss')
   await hear('elf-cry')
@@ -367,8 +416,9 @@ try {
       'loss',
     ])
       assert(clips(name).length > 0, name)
-    assert.equal(clips('elf-yell').length, 2, 'bear knockdown and first sweep')
-    assert.equal(clips('wallop').length, 2, 'first and final sweep')
+    assert.equal(clips('elf-yell').length, 2, 'bear knockdown and final sweep')
+    assert.equal(clips('wallop').length, 1, 'only the final sweep connects')
+    assert.equal(clips('stomp').length, 2, 'one jump and one knockdown')
     for (const name of ['elf-cry', 'bear-bite', 'victory', 'dreams', 'loss'])
       assert.equal(clips(name).length, 1, name)
     for (const name of ['forest', 'gust', 'dreams', 'last-stand'])
@@ -377,7 +427,7 @@ try {
     assert(clips('gust')[0].seconds > 60)
     assert(clips('howl')[0].seconds > 10)
     assert(['snowfall', 'snowdrift', 'birds', 'raven', 'flake'].some((n) => clips(n).length))
-    assert(clips('blue-hour').some((e) => e.offset >= 25))
+    assert(clips('blue-hour').some((e) => e.offset >= 35.8 && e.offset < 40))
     assert(cues.every((e) => e.state === 'running' && e.name))
     const compact = cues
       .filter((e) => e.name !== 'step')
@@ -385,6 +435,7 @@ try {
     report.events.push(compact)
   }
   await replay(d, report)
+  freshBarrels()
   assert.deepEqual(d.errors, [])
   report.network = d.network()
   await save('feedback', report)

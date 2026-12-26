@@ -47,7 +47,11 @@ try {
     [16.3, 10.05],
     [-15.6, 6.2],
   ]
-  const powder = red.s.barrels
+  const originals = red.s.barrels
+  const yard = (a) => a.s.barrels.filter((b) => b.z > -50)
+  const powder = yard(red)
+  assert.equal(originals.length, 4)
+  assert.equal(powder.length, 2)
   await Promise.all(
     crew.map(async (a, i) => {
       const [x, z] = positions[i],
@@ -66,17 +70,22 @@ try {
     await Promise.all(crew.slice(0, 2).map((a) => key(a, 'f')))
     await agree(
       crew,
-      (a) => a.s.barrels.length === 2 && a.s.barrels.every((v) => v.explodeAt),
+      (a) => a.s.barrels.length === 4 && yard(a).every((v) => v.explodeAt),
       1900,
       'one fuse failed',
     )
-    const times = red.s.barrels.map((v) => v.explodeAt)
+    const times = yard(red).map((v) => v.explodeAt)
     for (const a of crew)
       assert.deepEqual(
-        a.s.barrels.map((v) => v.explodeAt),
+        yard(a).map((v) => v.explodeAt),
         times,
       )
-    await agree(crew, (a) => !a.s.barrels.length, 3500, 'fuses did not expire')
+    await agree(
+      crew,
+      (a) => !yard(a).length && a.s.barrels.length === 2,
+      3500,
+      'fuses did not expire',
+    )
     const blast = red.s.flashes.filter((f) => f.kind === 'blast')
     assert.equal(blast.length, 2)
     for (const a of crew) {
@@ -96,10 +105,10 @@ try {
   report.first = await trial()
   await shots(crew.slice(0, 2), 'blast-site')
   t.change((s, players) => {
-    s.barrels = powder.map((b) => ({ ...b }))
+    s.barrels = originals.map((b) => ({ ...b }))
     for (const p of players) p.hp = 100
   })
-  await agree(crew, (a) => a.s.barrels.length === 2 && a.p.hp === 100)
+  await agree(crew, (a) => a.s.barrels.length === 4 && a.p.hp === 100)
   report.warm = await trial()
   assert.equal(report.first.spills, size)
   assert.equal(report.warm.spills, 2 * size)

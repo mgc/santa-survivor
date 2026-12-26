@@ -1,6 +1,6 @@
-import { bearing, dist, forward, type Vec } from '../src/game/geometry.ts'
+import { bearing, clamp, diff, dist, forward, type Vec } from '../src/game/geometry.ts'
 import { tune } from '../src/game/rules.ts'
-import { attackSpec } from '../src/game/combat.ts'
+import { attackSpec, lungeReach } from '../src/game/combat.ts'
 import { weaponStats } from '../src/game/damage.ts'
 import { weapons } from '../src/game/items.ts'
 import { clear } from '../src/game/movement.ts'
@@ -8,11 +8,21 @@ import { slapTarget } from '../src/game/slap.ts'
 import { online, type Enemy, type World } from '../src/game/world.ts'
 import type { Trial } from './simulation.ts'
 
+// The hand can only reach so far past Santa. When he swipes, backing up
+// out of reach can be quicker than crossing his entire ground mark.
+function clearance(pos: Vec, e: Enemy) {
+  const spec = attackSpec(e)
+  const ring = dist(pos, e.attackPos) - spec.radius
+  return e.attack === 'swing' ? Math.max(ring, dist(pos, e) - spec.reach - lungeReach) : ring
+}
+
 // Consider the snow an elf can reach before the nearest warning ends.
 // A sidestep can clear two overlapping marks and still be in slap range.
 export function evade(p: Vec, s: World, threat: Enemy, target: Enemy, spacing = 1.8) {
   const heading =
-    dist(p, threat.attackPos) < 0.19 ? bearing(threat, p) : bearing(threat.attackPos, p)
+    threat.attack === 'swing' || dist(p, threat.attackPos) < 0.19
+      ? bearing(threat, p)
+      : bearing(threat.attackPos, p)
   let best = -Infinity,
     goal = p
   const reach = Math.min(4.35, Math.max(1, (threat.attackAt - s.now) * 0.0051))
@@ -21,11 +31,10 @@ export function evade(p: Vec, s: World, threat: Enemy, target: Enemy, spacing = 
     const end = { x: p.x + reach * f.x, z: p.z + reach * f.z }
     if (!clear(p, end, undefined, s, undefined, 0.3)) continue
     let score =
-      Math.min(0, dist(end, threat.attackPos) - attackSpec(threat).radius - 0.46) * 6 -
-      Math.abs(dist(end, target) - spacing) * 0.5
+      Math.min(0, clearance(end, threat) - 0.46) * 6 - Math.abs(dist(end, target) - spacing) * 0.5
     for (const e of s.enemies) {
       if (e !== threat && e.attackAt > s.now && e.attack !== 'stomp')
-        score += Math.min(0, dist(end, e.attackPos) - attackSpec(e).radius - 0.48) * 2
+        score += Math.min(0, clearance(end, e) - 0.48) * 2
     }
     if (score > best) {
       best = score
@@ -72,7 +81,9 @@ export function fight(t: Trial, limit = 750, hold = 0) {
           t.send(p.id, 'jump', {}, p.yaw)
           if (p.vy > 0) jumps++
         }
-        const friend = players.find((q) => !q.hp && q.id !== p.id)
+        const friend = players
+          .filter((q) => !q.hp && q.id !== p.id)
+          .sort((a, b) => dist(p, a) - dist(p, b))[0]
         const rescue = friend && p.hp > 0
         const threat = s.enemies
           .filter(
@@ -92,13 +103,25 @@ export function fight(t: Trial, limit = 750, hold = 0) {
           ? Math.min(6.2, weaponStats[weapon].range - 0.2)
           : nearest
             ? 1.22
-            : 1.82
-        const formation = forward(Math.PI * (0.74 + (1.8 * p.i) / players.length))
+            : 2.48
+        // Circle back onto the line after a throw. Running straight across
+        // the middle leaves no space to dodge the following sweep. Flank
+        // him on either side of the lane when defending a turret.
+        const flank = s.defenses.some((v) => v.kind === 'turret') ? 0.5 : 0.74
+        const desired = Math.PI * (flank + (2 * p.i) / players.length)
+        const angle = bearing(target, p)
+        const formation = forward(angle + clamp(diff(desired, angle), -0.5, 0.5))
         let goal: Vec = { x: target.x + radius * formation.x, z: target.z + radius * formation.z }
         if (nearest) {
           const a = forward(bearing(target, p))
           goal.x = target.x + radius * a.x
           goal.z = target.z + radius * a.z
+        } else if (santa.z < 0.5 && !s.defenses.some((v) => v.kind === 'barricade' && !v.hp)) {
+          // Draw him down the open lane, closing in as the wall falls.
+          goal = { x: -6.5 + (p.i % 2 ? -1.72 : 1.72), z: 5.6 + Math.floor(p.i / 2) }
+        }
+        if (!p.hp) {
+          goal = players.filter((q) => q.hp > 0).sort((a, b) => dist(a, p) - dist(b, p))[0] ?? p
         }
         if (rescue) {
           goal.x = friend.x
@@ -107,12 +130,19 @@ export function fight(t: Trial, limit = 750, hold = 0) {
             t.send(p.id, 'e', {}, bearing(p, friend))
             if (friend.hp > 0) revives++
           }
-        } else if (threat && p.hp) {
-          goal = evade(p, s, threat, target)
+        }
+        if (threat && p.hp) {
+          goal = evade(p, s, threat, target, radius)
           dodges++
         }
-        const yaw = bearing(p, target)
+        // Aim within half a key direction of the target. The intended
+        // movement is now a cardinal or diagonal WASD input at this yaw.
+        const aim = bearing(p, target)
         const d = dist(p, goal)
+        const heading = bearing(p, goal),
+          octant = Math.PI / 4
+        const yaw =
+          d > 0.26 ? diff(heading - Math.round(diff(heading, aim) / octant) * octant, 0) : aim
         const control = { x: 0, z: 0, yaw }
         if (d > 0.26) {
           control.x = (goal.x - p.x) / d

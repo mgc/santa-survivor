@@ -127,7 +127,7 @@ export async function harvest(d, report, t) {
     place(red, 54.1, -39.8, patch('wisp0'), -0.069),
     place(blue, 60, -39, patch('wisp0'), -0.71),
   ])
-  t.advance(t.s.deadline - t.s.now - 77000)
+  t.advance(t.s.deadline - t.s.now - tune.duskStart + 16500)
 
   t.change((s) => {
     s.enemies = []

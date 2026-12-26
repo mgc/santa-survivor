@@ -4,13 +4,18 @@ import test from 'node:test'
 import * as T from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
-import { coalFlight, spawnEnemy } from '../src/game/combat.ts'
+import { attackSpec, coalFlight, lungeReach, spawnEnemy } from '../src/game/combat.ts'
+import { strike } from '../src/game/damage.ts'
+import { snowHeight } from '../src/snow.ts'
+import { dist } from '../src/game/geometry.ts'
 import { elevation } from '../src/game/terrain.ts'
-import { newWorld } from '../src/game/world.ts'
+import { newElf } from '../src/game/player.ts'
+import { type EnemyKind, newWorld } from '../src/game/world.ts'
+import { threat } from '../src/client/signs.ts'
 
 // Load the shipped limb vertices without WebGL. Only the shared glow
 // texture needs a canvas when importing the models module.
-async function loadBoss() {
+async function loadVisitors() {
   const canvas = {
     getContext: () => ({ createRadialGradient: () => ({ addColorStop() {} }), fillRect() {} }),
   }
@@ -24,7 +29,7 @@ async function loadBoss() {
   const { scene } = await loader.parseAsync(new Uint8Array(bytes).buffer, '')
   scene.updateMatrixWorld()
   scene.traverse((mesh) => {
-    if (!(mesh instanceof T.Mesh) || !mesh.name.startsWith('Yule')) return
+    if (!(mesh instanceof T.Mesh)) return
     const points = mesh.geometry.getAttribute('position')
     const vertices = Array.from({ length: points.count }, (_, i) =>
       new T.Vector3().fromBufferAttribute(points, i).applyMatrix4(mesh.matrixWorld),
@@ -34,12 +39,12 @@ async function loadBoss() {
   return m
 }
 
-const models = await loadBoss()
+const models = await loadVisitors()
 const { visitor, coalRelease } = await import('../src/visitor.ts')
 
-function encounter() {
+function encounter(kind: EnemyKind = 'santa') {
   const s = newWorld()
-  const boss = spawnEnemy(s, 'santa', { x: 1.1, z: 13 })
+  const boss = spawnEnemy(s, kind, { x: 1.1, z: 13 })
   const scene = new T.Scene(),
     hand = new T.Vector3()
   const render = visitor(scene, models, hand)
@@ -54,8 +59,67 @@ function encounter() {
     })
     return rings
   }
-  return { boss, scene, hand, frame }
+  return { s, boss, scene, hand, frame }
 }
+
+test('animals telegraph bites with their bodies while minions still mark the snow', () => {
+  for (const kind of ['wolf', 'bear', 'minion'] as const) {
+    const { s, boss: foe, scene, frame } = encounter(kind)
+    const player = newElf(0)
+    player.x = foe.x
+    player.z = foe.z + 1.3
+    foe.attackPos = { x: player.x, z: player.z }
+    foe.attackAt = 10_000
+    if (kind === 'minion') {
+      assert.equal(frame(foe.attackAt - 210), 2)
+      assert.equal(threat(s, player), 'Minion · Dodge!')
+      assert.equal(frame(foe.attackAt), 0)
+      continue
+    }
+    const near = kind === 'wolf' ? 'Wolf nearby' : 'Bear nearby'
+    for (const ms of [attackSpec(foe).windup, 370, 210]) {
+      assert.equal(frame(foe.attackAt - ms), 0)
+      assert.equal(threat(s, player), near)
+    }
+    const part = scene.getObjectByName(kind === 'wolf' ? 'WolfJaw' : 'BearMask')!
+    const wind = part.rotation.x
+    assert.equal(frame(foe.attackAt - 20), 0)
+    foe.attackAt = 0
+    assert.equal(frame(10_045), 0)
+    assert.equal(threat(s, player), near)
+    const snap = part.rotation.x
+    assert(kind === 'wolf' ? snap - wind > 0.4 : wind - snap > 0.26)
+  }
+})
+
+test('the sweep ring and its timer stay inside both the mark and the reach of the claw', () => {
+  const { boss, scene, frame } = encounter()
+  boss.attack = 'swing'
+  const spec = attackSpec(boss)
+  const reach = spec.reach + lungeReach
+  for (const dx of [-2.8, 2.8]) {
+    boss.attackAt = dx < 0 ? 10000 : 12000
+    boss.attackPos = { x: boss.x + dx, z: boss.z }
+    for (const remaining of [450, 278, 25]) {
+      assert.equal(frame(boss.attackAt - remaining), 2)
+      let farthest = 0,
+        widest = 0
+      scene.traverseVisible((o) => {
+        if (!(o instanceof T.Mesh && o.geometry instanceof T.RingGeometry)) return
+        const positions = o.geometry.attributes.position
+        const v = new T.Vector3()
+        for (let i = 0; i < positions.count; i++) {
+          v.fromBufferAttribute(positions, i).applyMatrix4(o.matrixWorld)
+          farthest = Math.max(farthest, dist(v, boss))
+          widest = Math.max(widest, dist(v, boss.attackPos))
+          assert(Number.isFinite(v.y))
+        }
+      })
+      assert(Math.abs(farthest - reach) < 1e-5)
+      assert(Math.abs(widest - spec.radius) < 1e-5)
+    }
+  }
+})
 
 test('The charging coal touches the claw and meets the same release point on a late client', () => {
   const release = 11320
@@ -66,7 +130,7 @@ test('The charging coal touches the claw and meets the same release point on a l
     boss.attackAt = release + coalFlight
     boss.hitAt = release - 96
     const ground = elevation(boss.x, boss.z)
-    assert.equal(frame(release - 275), 0)
+    assert.equal(frame(release - 138), 0)
     assert(hand.y > ground + 7)
     const arm = scene.getObjectsByProperty('name', 'YuleArm').find((o) => o.scale.x < 0)!
     const local = arm.worldToLocal(hand.clone())
@@ -93,7 +157,7 @@ test('A stomp holds one sole high and plants it on impact even after the attack 
   const { boss, scene, frame } = encounter()
   boss.attack = 'stomp'
   boss.attackAt = 9000
-  assert.equal(frame(8730), 0)
+  assert.equal(frame(8865), 0)
   const soleHeights = () =>
     scene
       .getObjectsByProperty('name', 'YuleBoot')
@@ -106,28 +170,81 @@ test('A stomp holds one sole high and plants it on impact even after the attack 
   assert(soleHeights().every((h) => Math.abs(h) < 0.1))
   const head = scene.getObjectByName('YuleHood')!
   const height = () => head.getWorldPosition(new T.Vector3()).y
-  frame(9080)
+  frame(9040)
   const low = height()
-  for (let t = 9200; t <= 9800; t += 100) frame(t)
+  for (let t = 9100; t <= 9400; t += 50) frame(t)
   assert(height() > low + 0.35)
   boss.attack = 'swing'
   boss.attackAt = 11000
-  assert.equal(frame(10000), 2)
+  assert.equal(frame(10475), 2)
 })
 
 test('An interrupted throw drops the socket immediately and relaxes without releasing', () => {
   const { boss, scene, hand, frame } = encounter()
   boss.attack = 'coal'
   boss.attackAt = 7600 + coalFlight
-  frame(7300)
+  frame(7450)
   const arm = scene.getObjectsByProperty('name', 'YuleArm').find((o) => o.scale.x < 0)!
   assert(arm.rotation.x > 2)
   boss.stunUntil = 8200
   boss.attackAt = 0
   delete boss.attack
-  for (let t = 7310; t <= 7810; t += 20) {
+  for (let t = 7460; t <= 7630; t += 10) {
     assert.equal(frame(t), 0)
     assert(Number.isNaN(hand.x))
   }
   assert(Math.abs(arm.rotation.x) < 0.3)
+})
+
+test('fallen bodies settle on the snow, stay still, and match the view of a later arrival', () => {
+  for (const kind of ['wolf', 'bear', 'minion'] as const) {
+    for (const side of [-1, 1]) {
+      const s = newWorld()
+      const e = spawnEnemy(s, kind, { x: 0, z: 6 })
+      e.yaw = 0
+      s.now = 50_000
+      const observer = { x: 1, z: 10 }
+      const view = () => {
+        const scene = new T.Scene()
+        const render = visitor(scene, models)
+        return (dt: number) => {
+          models.shadows.begin(0, 6)
+          render(s, s.now + dt, 1 / 60, observer)
+          scene.updateMatrixWorld()
+          const bodies: number[][] = []
+          let lo = Infinity,
+            hi = -Infinity
+          scene.traverseVisible((o) => {
+            if (!(o instanceof T.Mesh) || !o.name) return
+            bodies.push(o.matrixWorld.toArray())
+            const points = o.geometry.getAttribute('position')
+            const v = new T.Vector3()
+            for (let i = 0; i < points.count; i += 3) {
+              v.fromBufferAttribute(points, i).applyMatrix4(o.matrixWorld)
+              const height = v.y - snowHeight(v.x, v.z)
+              lo = Math.min(lo, height)
+              hi = Math.max(hi, height)
+            }
+          })
+          return { lo, hi, bodies }
+        }
+      }
+      const see = view()
+      const live = see(0)
+      strike(s, e, 200, { x: side, z: 3 })
+      s.enemies = []
+      const falling = see(244)
+      const rest = see(950)
+      assert(rest.lo < 0.052 && rest.lo > -0.22, kind + ' meets the snow at ' + rest.lo)
+      assert(rest.hi < live.hi * 0.74 && rest.hi > 0.5)
+      assert(falling.hi > rest.hi && falling.hi < live.hi)
+      assert.deepEqual(see(51_000), rest)
+      assert.deepEqual(view()(58_000), rest)
+      s.corpses = []
+      assert.equal(see(60_000).bodies.length, 0)
+      const next = spawnEnemy(s, kind, { x: 0, z: 6 })
+      next.yaw = 0
+      assert(see(61_000).hi > rest.hi * 1.33)
+    }
+  }
 })

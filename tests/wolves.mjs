@@ -38,7 +38,7 @@ try {
     if (both) await Promise.all([shot(red, name), shot(blue, name + '-blue')])
     else await shot(red, name)
   }
-  room.advance(room.s.deadline - room.s.now - 82100)
+  room.advance(room.s.deadline - room.s.now - 52000)
   room.change((s, [p]) => {
     s.enemies = []
     s.weather = 'sun'
@@ -207,6 +207,7 @@ try {
     report.duels.push({ item: axe ? 'axe' : 'mitten', states })
   }
   console.log('Standing against one wolf', JSON.stringify(report.duels))
+  assert(d.crew.every((a) => a.s.phase === 'working' && a.s.dusk))
   report.network = d.network()
   await save('wolves', report)
   assert.deepEqual(d.errors, [])

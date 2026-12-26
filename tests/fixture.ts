@@ -37,6 +37,11 @@ export class Laboratory extends Workshop {
     Object.assign(this.shift.pads.get(p.id)!, { x: 0, z: 0, yaw })
   }
 }
-export async function fixtures() {
-  return serve(Laboratory)
+export async function fixtures(seed = 628) {
+  if (seed === 628) return serve(Laboratory)
+  return serve(
+    class extends Laboratory {
+      override shift = new Shift(seed)
+    },
+  )
 }
