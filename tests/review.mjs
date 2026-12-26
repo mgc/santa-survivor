@@ -192,12 +192,48 @@ await sheet(
     ['replay', 'Four elves start the next run'],
   ]),
 )
+await sheet('trees', 2, 660, [
+  ...['split-view', 'logs', 'mark'].flatMap((name, i) => [
+    frame(
+      'trees-before/' + name,
+      ['Before   ·   the fork', 'Before   ·   the logging stand', 'Before   ·   axe marks'][i],
+    ),
+    frame(
+      'trees/' + name,
+      [
+        'After   ·   a shorter fir beside the sign',
+        'After   ·   open trunks above the snow',
+        'After   ·   bark and grain',
+      ][i],
+    ),
+  ]),
+  ...set('trees', [
+    ['distance', 'Timber visible from the mill lane'],
+    ['summit', 'A lone pine on the ridge'],
+    ['cut-before', 'Blue watches Red start cutting'],
+    ['cut-after', 'Blue sees the stump after four loads'],
+    ['last-log', 'The last four logs'],
+    ['cut-stump', 'Red   ·   fresh wood and rings'],
+  ]),
+])
+await sheet('relocate', 2, 680, [
+  ...set('relocate', [
+    ['ridge-red', 'Two more barrels at Split Crown'],
+    ['carry-blue', 'Blue sees Red carry one away'],
+    ['carry-red', 'Aim for clear snow'],
+    ['moved-red', 'Red sets it down'],
+    ['transfer-blue', 'Blue picks up the same barrel'],
+    ['lit-blue', 'After a mitten strike'],
+    ['blast-red', 'The first blast lights the second wick'],
+    ['chain-red', 'The workshop barrels survive'],
+  ]),
+])
 await sheet('nightfall', 2, 660, [
   ...set('nightfall', [
-    ['basic-red', 'Day three   ·   eleven basic toys'],
-    ['mechanical-blue', 'Robots bring the target down to nine'],
-    ['both-red', 'Both designs   ·   seven toys'],
-    ['undo-blue', 'Undo the robot   ·   back to nine'],
+    ['basic-red', 'Day three   ·   ten basic toys'],
+    ['mechanical-blue', 'Robots bring the target down to eight'],
+    ['both-red', 'Both designs   ·   six toys'],
+    ['undo-blue', 'Undo the robot   ·   back to eight'],
     ['dusk-red', 'Dusk above Holly Hollow'],
     ['chase-red', 'Two wolves pick up the trail'],
     ['animals-alive-blue', 'A shared blast   ·   before'],
@@ -241,14 +277,14 @@ await sheet('pack', 2, 684, [
     ['canines', 'Fangs in the wind-up'],
   ]),
   ...set('feedback', [
-    ['lunge-blue', 'Blue   ·   watch the ring'],
+    ['lunge-blue', 'Blue   ·   watch the wolf’s shoulders'],
     ['bite-blue', 'Blue   ·   Red takes a bite'],
     ['yelping-blue', 'Return fire'],
     ['stains-blue', 'The pack leaves its mark'],
   ]),
   ...set('wolves', [
     ['pack-1', 'Three wolves'],
-    ['pack-fall-2', 'Caught by the spread'],
+    ['pack-fall-1', 'Caught by the spread'],
   ]),
 ])
 await sheet('duel', 2, 650, [
@@ -558,8 +594,8 @@ await sheet(
   528,
   set('christmas', [
     ['robot-last-log', 'Red   ·   one log left'],
-    ['robot-chase-stones', 'Blue   ·   a wisp and a wolf'],
-    ['robot-chase-gate', 'The same wolf at the gate'],
+    ['robot-chase-stones', 'Blue   ·   one wisp and two wolves'],
+    ['robot-chase-gate', 'The chase reaches the gate'],
     ['robot-iron', 'Green   ·   soldering'],
     ['robot-chute', 'The last console arrives'],
     ['robot-parcel', 'Gold   ·   ribbon and tag'],
@@ -569,6 +605,9 @@ await sheet(
     ['robot-paid', 'Log spent on the missing robot'],
     ['robot-delivered', 'Last delivery'],
     ['robot-beach', 'All obligations met'],
+    ['barricade-chase-stones', 'Second run   ·   the other shore'],
+    ['barricade-chase-gate', 'Two wolves at the fir'],
+    ['barricade-guard', 'Gold covers Blue’s retreat'],
     ['barricade-ready', 'Log spent at the east gate'],
     ['barricade-contact', 'The east guard meets the wall'],
     ['barricade-attack', 'The shortfall siege'],
@@ -694,7 +733,7 @@ await sheet('quartet', 3, 524, [
     ['barricade-last-log', 'One more log'],
     ['barricade-crafted', 'The wood goes into a barricade'],
     ['barricade-chase-stones', 'Leaving the Fen'],
-    ['barricade-chase-gate', 'Blue and the wolf'],
+    ['barricade-chase-gate', 'Blue draws the chase to Gold'],
     ['barricade-preview', 'Red covers the east gate'],
     ['barricade-ready', 'The defense is live'],
     ['barricade-iron', 'Green helps the mill'],
@@ -727,8 +766,8 @@ await sheet('holiday', 3, 524, [
     ['parcel-1', 'The first car'],
     ['cabin-3', 'Prepare for the worst'],
     ['wood-gold-4', 'Felling one of the last trees'],
-    ['wisps-4', 'Two wisps for tomorrow'],
-    ['ready-4', 'Seven extras, still a robot short'],
+    ['wisps-4', 'One wisp for tomorrow'],
+    ['ready-4', 'Eleven extras, still a robot short'],
     ['tally-4', 'Santa’s reaction'],
     ['morning-5-red', 'Christmas Eve'],
     ['positions-red', 'Red   ·   the last log in the valley'],
@@ -833,6 +872,7 @@ await sheet('hud', 3, 492, [
     ['hud-bench', 'The Workbench'],
     ['hud-map', 'Marked resources'],
     ['hud-boost', 'A saw in hand at the mill'],
+    ['hud-head-to-fen', 'Time to leave for the Fen'],
     ['hud-wisp-time', 'A console waiting at dusk'],
     ['hud-dusk-1280', 'Dusk at 1280 × 720'],
     ['hud-tally-1280', 'Tally at 1280 × 720'],

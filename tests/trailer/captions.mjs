@@ -8,14 +8,16 @@ export function sceneId({ take, anchor, plate }) {
 
 // Time these against the recorded effects and the final mix. Attach them to
 // cuts so new workshop takes can vary in length without shifting the ending.
-const cues = [
+// The film in the gallery predates the extra sled collision. It also
+// has different wolf and close-up sound cues. Use its original timings.
+const cues = (collision) => [
   ['morning', 0.55, 2.1, 'Playful woodwinds'],
   ['morning', 2.82, 1.95, 'Boots crunch in the snow'],
   ['timber', 0.99, 1.57, 'Axe strikes wood'],
   ['pine-cone', 0.55, 1.38, 'Soft pop'],
   ['sled', 0.24, 2.65, 'Sled runners scrape over snow'],
   ['crossing', 0.28, 2.42, 'Wind rushes past'],
-  ['collision', 1.01, 1.37, 'A barrel erupts with a bang'],
+  ...(collision ? [['collision', 1.01, 1.37, 'A barrel erupts with a bang']] : []),
   ['hurry', 0.49, 1.5, 'Sharp slap'],
   ['hurry', 2.28, 1.86, 'Paper crinkles'],
   ['chute', 0.72, 2.47, 'Mill clatters, then dings'],
@@ -24,7 +26,9 @@ const cues = [
   ['tally', 0.04, 3.1, 'Bell tolls over a flurry of chimes'],
   ['dream', 0.24, 2.98, 'Music softens to a lullaby'],
   ['fen', 0.07, 2.9, 'Low strings pulse under the wind'],
-  ['wolf', 0.52, 3.93, 'Two shots, a snarl and a yelp'],
+  collision
+    ? ['wolf', 0.52, 3.93, 'Two shots, a snarl and a yelp']
+    : ['wolf', 1.51, 2.05, 'Wolf snarls, snaps and yelps'],
   ['bear', 0.28, 2.26, 'Bear growls'],
   ['bear', 2.79, 1.12, 'Elf screams'],
   ['rescue', 0.48, 1.1, 'Chime'],
@@ -32,7 +36,9 @@ const cues = [
   ['powder', 2.95, 1.3, 'Explosion'],
   ['aurora', 0.15, 2.54, 'Only the wind remains'],
   ['arrival', 0.04, 3.65, 'Bells jangle over urgent strings'],
-  ['horns', 0.34, 2.42, 'Brass swells, then a thud and a scream'],
+  collision
+    ? ['horns', 0.34, 2.42, 'Brass swells, then a thud and a scream']
+    : ['horns', 0.05, 2.08, 'Brass swells'],
   ['jump', 0.03, 2.29, 'Cowbells, then a heavy stomp'],
   ['throw', 0.14, 2.08, 'Whoosh, then a fiery crack'],
   ['title', 0.22, 4.24, 'Triumphant fanfare'],
@@ -44,7 +50,7 @@ export function trailerCaptions(cuts) {
   const scenes = new Map(cuts.map((cut) => [sceneId(cut), cut.time]))
   return (
     'WEBVTT\n\n' +
-    cues
+    cues(scenes.has('collision'))
       .map(([id, offset, length, sound]) => {
         const at = scenes.get(id) + offset
         return stamp(at) + ' --> ' + stamp(at + length) + '\n[' + sound + ']\n'

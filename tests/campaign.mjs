@@ -235,6 +235,7 @@ export async function trip(a, n, record) {
   await walkTo(a, east)
   await walkTo(a, fen)
   record.arrival = asClock(a.s)
+  await waitDay(a, () => a.s.dusk)
   for (let j = 0; j < n; j++) {
     const choices = patches.filter((q) => q.item === 'wisp' && a.s.patches[q.id])
     choices.sort((p, q) => dist(a.p, p) - dist(a.p, q))
@@ -310,7 +311,8 @@ async function supply(a, jobs, day) {
   day.stockTime = asClock(a.s)
   console.log('raw inputs, day', day.day, needs, day.stockTime)
   if (needs.wisp) {
-    await waitDay(a, () => a.s.dusk)
+    // Leave on the approach cue. The fen starts glowing at dusk.
+    await waitDay(a, () => beforeBell(a.s) <= tune.duskStart + 26000)
     const quantity = needs.wisp + Number(!!day.saveWisp)
     assert(quantity <= tune.capacity)
     const record = (day.wisps = { quantity, needed: needs.wisp })
@@ -409,7 +411,7 @@ export async function finishShift(d, day) {
   const untilBell = Date.now() + beforeBell(red.s) + 8000
   while (red.s.phase === 'working' && beforeBell(red.s) > 4900) {
     assert(Date.now() < untilBell, 'no final countdown')
-    if (!evening && beforeBell(red.s) < 109000) {
+    if (!evening && beforeBell(red.s) < tune.duskStart - 5500) {
       evening = true
       await shot(red, 'evening-' + day.day)
     }

@@ -21,7 +21,7 @@ async function gear(a, kind, log) {
 async function eve(d, log, jobs, fruit, repay) {
   const [red, blue, green, gold] = d.crew
   const count = jobs.console - red.s.stock.wisp
-  assert.equal(red.s.stock.wisp, 2)
+  assert.equal(red.s.stock.wisp, 1)
   assert([1, 2].includes(count))
   jobs.console -= count
   const need = (jobs.car + jobs.train) * 2 + jobs.robot
@@ -60,10 +60,8 @@ async function eve(d, log, jobs, fruit, repay) {
   log.beforeDecision = { seconds: seconds(red.s), stock: red.s.stock, owing }
   console.log('One trip to go', log.beforeDecision)
   await shots(d.crew, 'positions')
-  // Keep the decision open until the last 90 or 105 seconds.
-  // Reserve more time for the second return to the wrapping table.
-  await sleep(Math.max(1, s.deadline - red.s.now - (count === 1 ? 90000 : 105000)))
-  assert(red.s.dusk)
+  // Set out before the first glow. Blue can get to the shore ahead of the wolves.
+  await sleep(Math.max(1, s.deadline - red.s.now - 83200))
   const remaining = (s) =>
     patches.filter((q) => q.item === 'wood' && s.patches[q.id]).map((q) => [q.id, s.patches[q.id]])
   log.beforeDecision.sites = remaining(red.s)
@@ -96,7 +94,7 @@ async function work(d, log, repay) {
   // after the team has deliberately left one robot unmade on December 23.
   // Until Electronic is purchased, part of the same production run
   // goes to the larger basic quota instead of earning extra points.
-  jobs.car += [6, 14, 10, 10, 0][day - 1] - (goal - goalSize(day, 4))
+  if (day < 5) jobs.car += [10, 20, 20, 23][day - 1] - goal
   if (day === 1) {
     await Promise.all([
       mill(d, red, jobs, log),
@@ -130,15 +128,17 @@ async function work(d, log, repay) {
     await Promise.all([
       mill(d, red, jobs, log),
       // Finish the six trips each before the ridge wolf wakes up.
-      logging(blue, log, { wood4: 8, wood7: 16 }),
+      (async () => {
+        await logging(blue, log, { wood4: 8, wood7: 16 })
+        await until(() => red.s.deadline - red.s.now < 86000, 300000)
+        await trip(blue, 1, (log.wisps = { quantity: 1, needed: 0 }))
+      })(),
       logging(gold, log, { wood6: 8, wood8: 16 }),
       defense(d, green, 'trap', 2.15, 6.34, 0).then(() =>
         harvest(green, 'berry', jobs.train + 3 - log.openStock.berry, log),
       ),
     ])
-    await until(() => red.s.dusk, 360000)
-    await trip(blue, 2, (log.wisps = { quantity: 2, needed: 0 }))
-    await agree(d.crew, (a) => a.s.stock.wisp === 2)
+    await agree(d.crew, (a) => a.s.stock.wisp === 1)
   } else await eve(d, log, jobs, fruit, repay)
   compare(d)
   const missing = red.s.orders.filter((q) => q.qty > q.done)

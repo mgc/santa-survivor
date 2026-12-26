@@ -281,7 +281,7 @@ export async function trails(d, report, t) {
 export async function rescue(d, report, t) {
   const [red, blue] = d.crew
   report.setup =
-    'Two ordinary consoles on day four. Down Red at the first mill start and put a wolf on the deck approach.'
+    'Two ordinary consoles on day four. Down Red at the first mill start, ensuring a wolf threatens the deck.'
   t.change((s, [, b]) => {
     s.owned.push('ribbon', 'axe', 'walk', 'pickaxe', 'mechanical', 'electronic', 'bag')
     s.day = 4
@@ -305,15 +305,17 @@ export async function rescue(d, report, t) {
       assert.equal(red.s.mill.running.duration, recipes.console.duration)
       t.change((s, [p]) => {
         hurt(s, p, 100)
-        spawnEnemy(s, 'wolf', { x: 6.4, z: -0.2 })
+        // At first glow the Fen wolf often follows Blue home and is
+        // already attacking Red. Only stage a threat if the deck is clear.
+        if (!s.enemies.some((e) => e.kind === 'wolf' && e.hp && dist(e, p) < 14))
+          spawnEnemy(s, 'wolf', { x: 6.4, z: -0.2 })
       })
       await agree(d.crew, (a) => !a.s.players[red.p.id].hp)
       await shot(blue, 'rescue-needed')
       await agree(d.crew, (a) => a.s.players[red.p.id].hp === 50, 12000)
     })(),
   ])
-  // The placed wolf guarantees a rescue. A second one can follow
-  // Blue all the way home from the Fen and knock either player down.
+  // Red always needs a rescue. The wolf can knock either player down again.
   assert(stats.wisps.revives >= 1)
   assert(stats.wisps.rescues.every((e) => e.by === 'Blue' && e.elf === 'Red' && e.hp === 50))
   const axeId = blue.p.pack.find((t) => t?.kind === 'axe')?.id

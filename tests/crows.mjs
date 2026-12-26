@@ -112,6 +112,9 @@ try {
   async function dawn(day) {
     room.advance(room.s.deadline - room.s.now + 35)
     await phase(crew, 'tally')
+    // A wingbeat can still start during the final dive while the players
+    // are reading the clock. Take the baseline once both see the bell.
+    const atBell = await Promise.all(crew.map(calls))
     room.advance(tune.tally + 40)
     if (day === 2) {
       await phase(crew, 'snowflake')
@@ -123,6 +126,7 @@ try {
     await Promise.all(crew.map((a) => a.page.waitForSelector('#play:visible')))
     assert.deepEqual(red.s.crows, blue.s.crows)
     report.days.push({ day, weather: red.s.weather, count: red.s.crows.length })
+    return atBell
   }
   async function frameRoosts() {
     // Look up the arch between the spruces. Blue can see the swoop from
@@ -362,10 +366,9 @@ try {
   }
   check('Both views agree on the alternating attacks during ten seconds of sustained flight.')
 
-  const lastCalls = await Promise.all(crew.map(calls))
+  const lastCalls = await dawn(3)
   for (const [seat, cues] of lastCalls.entries())
     assert(cues.length >= before[seat].length + 4, 'second takeoff and dive')
-  await dawn(3)
   await frameRoosts()
   assert(crew.every((a) => !a.s.crows.length && !a.s.blood.length))
   assert.deepEqual(await Promise.all(crew.map(calls)), lastCalls)

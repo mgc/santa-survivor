@@ -76,10 +76,18 @@ function initial(t) {
   t.advance(t.s.deadline - t.s.now - 86000)
 }
 
+// Either wolf can take the lead between the Fen and the east gate.
+function nearestHunter(a, record) {
+  return a.s.enemies
+    .filter((e) => e.hp && record.pack.includes(e.id))
+    .sort((p, q) => dist(a.p, p) - dist(a.p, q))[0]
+}
+
 async function wisp(a, record, prefix, count) {
   await walkTo(a, { x: 9.8, z: 1.4 })
   await walkTo(a, east)
   await walkTo(a, fen)
+  await until(() => a.s.dusk, 35000, 'first glow')
   for (let i = 0; i < count; i++) {
     const q = patches
       .filter((q) => q.item === 'wisp' && a.s.patches[q.id])
@@ -92,6 +100,8 @@ async function wisp(a, record, prefix, count) {
     .filter((e) => e.kind === 'wolf')
     .sort((p, q) => dist(a.p, p) - dist(a.p, q))[0]
   record.wolf = wolf.id
+  // The delayed hunter can follow Blue through the very same gate.
+  record.pack = a.s.enemies.filter((e) => e.kind === 'wolf' && dist(e, wolf) < 7).map((e) => e.id)
   console.log(prefix, 'Fen', record.fen, 'wolf', dist(a.p, wolf))
   const chase = (record.chase = [])
   for (const [name, point] of [
@@ -102,12 +112,19 @@ async function wisp(a, record, prefix, count) {
     // Run backwards while watching the wolf. Turning all the way around
     // between checkpoints leaves the courier standing in the next bite.
     if (point !== a.p) await walkTo(a, point, 0.62, false)
-    const pup = () => a.s.enemies.find((e) => e.id === wolf.id)
+    const pup = () => nearestHunter(a, record)
     const gap = () => dist(a.p, pup())
     await face(a, pup())
-    await until(() => gap() < 5.9, 8100, 'wolf did not pursue · ' + name)
+    // The second wolf can be closest at the stones but still asleep.
+    // Wait for pursuit to start, then watch whichever one is biting.
+    await until(
+      () => a.s.now >= pup().readyAt && gap() < 5.9,
+      8100,
+      'wolf did not pursue · ' + name,
+    )
     await face(a, pup())
-    chase.push({ where: name, remaining: left(a), gap: gap(), x: pup().x, z: pup().z })
+    const { id, x, z } = pup()
+    chase.push({ where: name, remaining: left(a), gap: gap(), id, x, z })
     await shot(a, prefix + '-chase-' + name)
     console.log(prefix, name, 'gap', gap(), 'left', left(a))
   }
@@ -221,18 +238,22 @@ async function solder(a, record, prefix, count) {
 async function guard(a, record, prefix) {
   await face(a, east)
   await until(() => !!record.atGate, 62000, 'Blue on path')
-  const wolf = () => a.s.enemies.find((e) => e.id === record.wolf)
+  const wolf = () => {
+    const nearest = nearestHunter(a, record)
+    return nearest && dist(a.p, nearest) < 15 ? nearest : undefined
+  }
   const untilClear = Date.now() + 12000
   record.shells = 0
   while (wolf() && Date.now() < untilClear) {
-    if (a.s.now - a.p.fireAt < weaponStats.shotgun.cooldown || dist(a.p, wolf()) > 8) {
+    const target = wolf()
+    if (a.s.now - a.p.fireAt < weaponStats.shotgun.cooldown || dist(a.p, target) > 8) {
       await sleep(35)
       continue
     }
-    await face(a, wolf())
+    await face(a, target)
     // Give Blue a chance to cross Gold's sights before the first shot.
     const cone = shotTargets(a.s, a.p, 'shotgun')
-    if (cone.some((q) => 'pack' in q) || !cone.includes(wolf())) {
+    if (cone.some((q) => 'pack' in q) || !cone.some((e) => e.id === target.id)) {
       await sleep(25)
       continue
     }
@@ -240,7 +261,7 @@ async function guard(a, record, prefix) {
     if (++record.shells === 1) await shot(a, prefix + '-guard')
     else await sleep(120)
   }
-  assert(!wolf(), 'Gold did not clear the gate')
+  assert(record.shells && !wolf(), 'Gold did not clear the gate')
   record.shot = left(a)
   await stow(a)
   await arrive(a, 'mill')
@@ -411,7 +432,7 @@ export async function christmas(d, report, t) {
   for (const prefix of ['robot', 'barricade']) {
     const record = (report[prefix] = {})
     initial(t)
-    await agree(d.crew, (a) => a.s.day === 5 && a.s.dusk)
+    await agree(d.crew, (a) => a.s.day === 5 && a.s.phase === 'working' && left(a) <= 86000)
     await sleep(350)
     await decision(d.crew, record, prefix)
     await consequence(d, report, record, prefix)

@@ -13,18 +13,19 @@ def bark_color(t, a):
     return shade("744b37", .71 + .28 * sin(a * 6) + rand(-.11, .12) + t * .29)
 
 
-def roots(M, x=0, z=0, r=1):
+def roots(M, x=0, z=0, r=1, steep=False, stump=False):
     for j in range(8):
         yaw = j * tau/8
         s, c = sin(yaw), cos(yaw)
         M.tube([
-            (x+.19*s*r, 1.23*r,z+.19*c*r,.134*r),
-            (x+.48*s*r,.428*r,z+.48*c*r,.159*r),
-            (x+.784*s*r,.102*r,z+.784*c*r,.151*r),
-            (x+1.226*s*r,-.37*r,z+1.226*c*r,.013*r),
+            (x+.19*s*r, (.357 if stump else 1.23)*r,z+.19*c*r,.134*r),
+            (x+.48*s*r,(.238 if stump else .428)*r,z+.48*c*r,.159*r),
+            (x+.784*s*r,(-.018 if steep else .102)*r,z+.784*c*r,.151*r),
+            (x+1.226*s*r,(-.691 if steep else -.37)*r,z+1.226*c*r,.013*r),
         ], 0, bark_color,6)
         if j%2:
-            M.ball((x+.642*s*r,.061*r,z+.642*c*r),(.383*r,.214*r,.348*r),snow,7,3,noise=.13)
+            M.ball((x+.642*s*r,(-.122 if steep else .061)*r,z+.642*c*r),
+                   (.383*r,(.397 if steep else .214)*r,.348*r),snow,7,3,noise=.13)
 
 
 # Each evergreen branch arches to three pendulous tips. Its upper surface
@@ -203,67 +204,60 @@ def furrow(M, points, number):
                    choice([bark,wood,oak]),4)
 
 
-# A few high crowns leave room for the trail signs beneath them.
+# Compact evergreens beside the wayfinding posts. The narrower skirts
+# start close to the snow and leave the sign boards visible above them.
 M=Clay()
-M.tube([(0,-.397,0,.442),(0,1.38,0,.311),(0,10.467,0,.081)],0,bark_color,8)
+M.tube([(0,-.397,0,.442),(0,1.38,0,.311),(0,6.546,0,.081)],0,bark_color,8)
 roots(M,r=.837)
-for j in range(7):
-    a=j*2.481
-    x,z=cos(a),sin(a)
-    h=2.433+j*.436
-    M.tube([(x*.214,h,.214*z,.122),(x*.551,h+.174,.551*z,.072),
-            (.734*x,h+.441,.734*z,.031)],0,wood,6)
-crown(M,0,0,.915,1,6.159)
+first=len(M.v)
+crown(M,0,0,.891,1,1.174)
+for i in range(first,len(M.v)):
+    x,z,y=M.v[i]
+    width=.772-.156*min(1,max(0,y-1.433))
+    M.v[i]=(x*width,z*width,y)
 M.build("FlagFir")
 
+
+# Timber pines stand clear up to the first living bough. Use only the
+# natural grain of the trunk, including at close axe-swinging distance.
+bole=[(0,-.477,0,.773),(0,1.131,0,.578),(0,2.777,0,.485),(0,12.362,0,.058)]
 M=Clay()
-roots(M,r=1.22)
-M.tube([(0,-.167,0,.73),(0,1.131,0,.578),(0,2.777,0,.485),(0,12.362,0,.058)],0,bark_color,15)
+roots(M,r=1.22,steep=True)
+M.tube(bole,0,bark_color,15)
 for j in range(12):
     a=tau*j/12
     s,c=sin(a),cos(a)
     M.tube([
-        (.643*s,.184,.643*c,.066),(.561*s,1.217,.561*c,.033),
-        (.521*s,1.938,.494*c,.061),(.453*s,3.547,.428*c,.023),
+        (.681*s,.015,.681*c,.044),(.561*s,1.217,.561*c,.033),
+        (.521*s,1.938,.494*c,.043),(.433*s,3.547,.428*c,.013),
     ],0,choice([wood,bark]),5)
-for j in range(4):
-    with turn([M],0,0,j*pi/2):
-        # Amber heartwood is visible on each side of a harvestable tree.
-        M.tube([(-.269,.916,.518,.029),(-.151,.994,.561,.124),
-                (.091,1.06,.568,.127),(.326,1.092,.476,.009)],0,"fc9341",5)
-        M.tube([(-.217,1.063,.557,.011),(.028,1.115,.622,.023),
-                (.172,1.132,.528,.005)],0,ivory,5)
-        M.tube([(.062,2.148,.367,.174),(.219,2.569,.876,.091),(.415,2.952,1.092,.033)],0,wood,7)
-furrow(M,[(0,-.167,0,.73),(0,1.131,0,.578),(0,2.777,0,.485),
-          (0,4.716,0,.401),(0,6.245,0,.293)],11)
+furrow(M,bole[:3]+[(0,4.716,0,.401),(0,6.245,0,.293)],11)
 for j in range(8):
     a=j*2.421
-    v=.944 if j%2 else .823
+    v=.862 if j%2 else .741
     x,z=v*cos(a),v*sin(a)
-    M.ball((x,.07,z),(.327,.143,.384),"526337",6,4,noise=.122)
-    M.ball((x,.173,z),(.337,.124,.392),snow,6,4,noise=.144)
+    M.ball((x,-.231,z),(.396,.276,.412),"a0acd2",6,4,noise=.122)
+    M.ball((x,-.181,z),(.381,.357,.434),snow,6,4,noise=.144)
 for j in range(6):
     a=j*2.381
-    x,z=cos(a),sin(a)
-    h=3.34+.382*j
-    M.tube([(.274*x,h,.274*z,.141),(.757*x,h+.361,.757*z,.096),
-            (1.043*x,h+.739,1.043*z,.059)],0,wood,7)
-    M.ball((.876*x,h+.595,.876*z),(.192,.091,.164),snow,7,4,noise=.144)
+    M.ball((.956*cos(a),-.313,.956*sin(a)),(.349,.376,.336),snow,7,4,noise=.144)
 crown(M,0,0,1.112,0,5.016)
 M.build("MarkedPine")
 M=Clay()
-M.tube([(0,-.167,0,.73),(0,1.131,0,.578),(0,2.777,0,.485),(0,12.362,0,.058)],0,bark_color,8)
+M.tube(bole,0,bark_color,8)
 crown(M,0,0,1.112,1,5.016)
 M.build("MarkedPineMid")
 
 M=Clay()
-roots(M)
-M.tube([(0,-.278,0,.711),(0,.491,0,.568)],0,bark_color,13)
+roots(M,steep=True,stump=True)
+M.tube([(0,-.531,0,.711),(0,.491,0,.568)],0,bark_color,13)
 M.tube([(0,.48,0),(0,.528,0)],.489,"e69d53",13)
 for r in [.074,.197,.251,.365,.412]:
     M.torus((.027,.529,-.013),r,.012,"884820",15,4,rot(pi/2,"X"))
 for i in range(7):
-    M.box((rand(-.916,.924),.041,rand(.64,1.09)),(.11,.04,.075),ivory,.01,rot(rand(0,6)))
+    # Leave a few fresh splinters on the cut surface.
+    a,r=rand(0,tau),rand(.31,.418)
+    M.box((r*cos(a),.536,r*sin(a)),(.094,.023,.021),ivory,.005,rot(rand(0,6)))
 M.build("CutStump")
 
 # A disused logging path passes under two bent trunks. Their upper limbs
@@ -484,9 +478,11 @@ M=Clay()
 for j in range(2):
     x=(-.239 if j else .326)
     colors=[birch,"ede0cb","c5b9bd","ffedd1"]
-    points=[(x,-.229,0,.228),(x*1.44,1.72,.071,.211),
-            (x*2.154,3.64,-.153,.157),(x*2.383,5.861,.135,.119),
-            (x*3.817,7.151,.194,.026)]
+    # A pair of low, splayed silver stems rather than the long straight
+    # bole of a timber pine. Keep the orchard's overhead berry sprays.
+    points=[(x,-.274,0,.203),(x*1.487,1.046,.071,.179),
+            (x*2.372,2.414,-.153,.144),(x*2.551,4.517,.135,.097),
+            (x*3.817,5.496,.194,.026)]
     M.tube(points,0,lambda t,a:choice(colors),9,curve=2)
     trunk=path(points,8)
     for k in range(1,len(trunk)-1):

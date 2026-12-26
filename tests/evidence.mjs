@@ -54,9 +54,9 @@ function checkMusic({ counts, passages }, siege) {
   for (let day = 0; day < 5; day++) {
     const [first, last] = dusk.slice(day * 2)
     assert(first.at > dawn[day].last + 210, 'Leave most daylight to the forest')
-    assert(first.offset < 1.5 && seconds(first) > 20 && seconds(first) < 25)
-    assert(last.offset >= 23.95 && last.offset < 26 && seconds(last) > 42 && seconds(last) < 48)
-    assert(last.at > first.last + 48, 'Keep the wildlife break at dusk')
+    assert(first.offset < 1.5 && seconds(first) > 17 && seconds(first) < 21)
+    assert(last.offset >= 35.75 && last.offset < 37.5 && seconds(last) > 29 && seconds(last) < 33)
+    assert(last.at > first.last + 8, 'Keep the wildlife break at dusk')
   }
   const nights = cues('dreams')
   assert.equal(nights.length, 4)
@@ -111,7 +111,9 @@ for (const [name, ending] of Object.entries(campaigns)) {
           assert.equal(hits.length, Number(!!perched))
           if (perched) assert.equal(hits[0].elf, 'Red')
         }
-        assert(hits.every((h) => h.seconds > 0 && h.seconds < 360 && h.crow < perched))
+        assert(
+          hits.every((h) => h.seconds > 0 && h.seconds < tune.duration / 1000 && h.crow < perched),
+        )
       }
       assert.equal(total.day, d.day)
       assert(d.duration >= tune.duration && d.duration < tune.duration + 1000)
@@ -212,7 +214,7 @@ for (const [name, ending] of Object.entries(campaigns)) {
       assert.equal(last.beforeDecision.stock.wood, 0)
       assert.deepEqual(last.beforeDecision.sites, [['fallen0', 1]])
       assert.equal(previous.purchases.at(-1).price, 19)
-      assert.equal(last.openStock.wisp, 2)
+      assert.equal(last.openStock.wisp, 1)
       const missed = previous.tally.missing
       assert.equal(missed.length, 1)
       assert.equal(missed[0].kind, 'robot')
@@ -307,11 +309,11 @@ test('SDK races, model runs and controlled rules', () => {
   assert.equal(b.campaigns.length, 30)
   assert.equal(b.finalVotes.length, 20)
   for (const [crew, either, both] of [
-    [2, 13, 11],
-    [3, 16, 14],
-    [4, 19, 16],
-    [5, 21, 19],
-    [6, 22, 20],
+    [2, 11, 9],
+    [3, 13, 11],
+    [4, 15, 13],
+    [5, 17, 15],
+    [6, 18, 16],
   ]) {
     const votes = b.finalVotes.filter((q) => q.crew === crew)
     assert.deepEqual(
@@ -326,7 +328,7 @@ test('SDK races, model runs and controlled rules', () => {
       assert.deepEqual(v.firstFour, votes[0].firstFour)
       assert.deepEqual(v.stock, votes[0].stock)
       assert.equal(v.outcome, 'vacation')
-      assert(v.finalParcel > 0 && v.finalParcel < 360)
+      assert(v.finalParcel > 0 && v.finalParcel < tune.duration / 1000)
       assert.equal(v.due.robot > 0, v.choices.includes('mechanical'))
       assert.equal(v.due.console > 0, v.choices.includes('electronic'))
       assert.equal(v.goal, v.basic + v.due.robot + v.due.console)
@@ -385,7 +387,11 @@ test('two complete serialized streams and both restarts', () => {
   assert(run.patchFalls > 0)
   const minimum = (10 * tune.duration) / 1000 + 8 * 90 + fight.seconds
   assert(run.seconds > minimum && run.updates > minimum * tune.hz)
-  assert(run.maxFullInterval <= 4034 && run.baselines > 1100)
+  // At least one baseline per four seconds of actual play, allowing
+  // one tick for the publish boundary and the unfinished interval.
+  const interval = 4000 + Math.ceil(1000 / tune.hz)
+  assert(run.maxFullInterval <= interval)
+  assert(run.baselines >= Math.floor((run.seconds * 1000) / interval))
   assert(run.totalBytes > run.maxBytes && run.maxBytes > 0)
   assert.equal(run.phases.filter((p) => p === '1 working').length, 3)
   assert.equal(run.phases.filter((p) => p.endsWith('tally')).length, 10)
@@ -566,7 +572,9 @@ test('one invitation from the lobby through the siege and the next game', () => 
 test('the original link survives five real days and the departure of its creator', () => {
   const r = json('open-house')
   assert.equal(r.clock, 'live')
-  assert(r.seconds >= 38 * 60)
+  const workSeconds = tune.duration / 1000
+  const calendar = 5 * workSeconds + 4 * 120
+  assert(r.seconds >= calendar)
   const rows = (action) => r.events.filter((e) => e.action === action)
   assert.deepEqual(
     rows('dawn').map((e) => e.here),
@@ -589,16 +597,20 @@ test('the original link survives five real days and the departure of its creator
     [[2, 4, 12046]],
   )
   const last = rows('join').at(-1)
-  assert(last.at > 38 * 60 && last.phase === 'defeat')
+  assert(last.at > calendar && last.phase === 'defeat')
+  for (const [index, bell] of rows('bell').entries()) {
+    const elapsed = bell.at - rows('dawn')[index].at
+    assert(Math.abs(elapsed - workSeconds) < 0.5)
+  }
   assert.equal(rows('replay')[0].morning, 5)
 })
 
 test('voting changes the next order, paired wolves arrive and fallen enemies stay until dawn', () => {
   const r = fixture('nightfall')
-  assert.deepEqual(r.preview, [11, 9, 7, 9])
+  assert.deepEqual(r.preview, [10, 8, 6, 8])
   assert.equal(
     r.orders.reduce((total, o) => total + o.qty, 0),
-    7,
+    6,
   )
   assert(r.orders.some((o) => o.kind === 'robot') && r.orders.some((o) => o.kind === 'console'))
   const wolves = r.wildlife.filter((q) => q.kind === 'wolf')
@@ -832,6 +844,37 @@ test('stains after a hit, WebGL restoration, two rejoins and a new dawn', () => 
   assert(Math.abs(snow['saturated-rejoined'] - snow.saturated) < 0.08 * snow.saturated)
 })
 
+test('all ten timber pines offer a chop and both clients see the last cut', () => {
+  const { sites, cut } = fixture('trees')
+  assert.deepEqual(
+    sites.map((site) => site.id).sort(),
+    Array.from({ length: 10 }, (_, i) => 'wood' + i),
+  )
+  assert(sites.every((site) => site.label === 'Chop timber' && site.left === 16))
+  assert.equal(cut.site, 'wood0')
+  assert.deepEqual(cut.loads, [4, 4, 4, 4])
+  assert.deepEqual(cut.remaining, [16, 12, 8, 4, 0])
+})
+
+test('two carriers relocate a Split Crown barrel and ignite the other one', () => {
+  const r = fixture('relocate')
+  assert.equal(r.network.length, 2)
+  assert.equal(r.initial.length, 4)
+  const north = r.initial.filter((b) => b.z < -70)
+  assert.equal(north.length, 2)
+  const first = north.find((b) => b.id === r.placed.id)
+  assert(first && Math.hypot(first.x - r.placed.x, first.z - r.placed.z) > 4)
+  assert.equal(r.placed.id, r.dropped.id)
+  assert.equal(r.blast.barrelId, r.placed.id)
+  assert.equal(r.chain.barrelId, north.find((b) => b !== first).id)
+  assert(r.blast.at >= r.due && r.blast.at < r.due + 200)
+  assert.equal(r.blast.x, r.dropped.x)
+  assert.equal(r.blast.z, r.dropped.z)
+  assert(
+    r.chain.at >= r.blast.at + tune.barrelFuse && r.chain.at < r.blast.at + tune.barrelFuse + 200,
+  )
+})
+
 test('timed explosions from an attack, a mitten and a shot, with two and six full-size views', () => {
   const onTime = (ms) => ms >= tune.barrelFuse && ms < tune.barrelFuse + 200
   const { bars } = fixture('feedback')
@@ -957,6 +1000,13 @@ test('camera, combat and the two last-log choices', () => {
   assert(gate.firstHitSeconds > 0 && gate.firstHitSeconds < gate.brokenSeconds)
   assert.equal(gate.wallRemaining, 0)
   for (const choice of [eve.robot, eve.barricade]) {
+    assert.equal(new Set(choice.pack).size, 2)
+    assert.deepEqual(
+      choice.chase.map((p) => p.where),
+      ['stones', 'trail', 'gate'],
+    )
+    assert(choice.chase.every((p) => choice.pack.includes(p.id) && p.gap < 6.1))
+    assert(choice.shells >= 2)
     checkSolder(choice, recipes.console.duration)
     assert(choice.deliveredWith > 0 && choice.deliveredWith < 2000)
     assert.equal(choice.tally.today, choice.tally.target)
@@ -1046,6 +1096,8 @@ test('gameplay gallery, original screenshots, motion strips and the cut list', a
     'crows',
     'woodcutters',
     'nightfall',
+    'trees',
+    'relocate',
     'flywheel',
     'footwear',
     'hauling',
@@ -1161,13 +1213,18 @@ test('gameplay gallery, original screenshots, motion strips and the cut list', a
   assert.equal(find('hurry').present.wrap, 'ribbon')
   assert.equal(find('window').points, 7)
   assert.equal(find('fen').light.items[0], 'wisp')
-  assert.equal(find('wolf').hp, 64)
-  assert.equal(find('collision').hp, 56)
-  assert.equal(find('collision').cargo, 16)
+  // Compare health with the rules when the footage was captured.
+  // The original gallery trailer includes the hill run and no sled crash.
+  const crash = trailer.takes.some((q) => q.name === 'collision')
+  assert.equal(find('wolf').hp, crash ? 64 : 85)
+  if (crash) {
+    assert.equal(find('collision').hp, 56)
+    assert.equal(find('collision').cargo, 16)
+  }
   assert.equal(find('bear').damage, 29)
   assert(find('powder').ms >= tune.barrelFuse)
-  assert.deepEqual(find('jump').health, [56, 100])
-  assert.deepEqual(find('fireball').health, [56, 60])
+  assert.deepEqual(find('jump').health, crash ? [56, 100] : [68, 100])
+  assert.deepEqual(find('fireball').health, crash ? [56, 60] : [68, 72])
   // Each requested moment has to appear in the edit, even if there
   // are other perfectly good recordings of it in the source directory.
   const shots = trailer.cuts.map((q) => q.take + '/' + q.anchor)
@@ -1176,7 +1233,7 @@ test('gameplay gallery, original screenshots, motion strips and the cut list', a
     'orchard/lift',
     'pine-cone/pick',
     'sled/push',
-    'collision/run',
+    ...(crash ? ['collision/run'] : []),
     'workshop/fold',
     'workshop/gift',
     'bear/bite',

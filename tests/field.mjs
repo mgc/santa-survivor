@@ -108,6 +108,7 @@ async function defenses(d, report, t) {
   await go(a, -3.66, 6.211)
   await look(a, 0)
   await pressToPlace(d, a, 'barricade')
+  await go(a, 0.5, 6.42)
   await make(a, 'turret')
   await go(a, -0.22, 10.14)
   await look(a, 0.689)

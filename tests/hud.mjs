@@ -566,7 +566,9 @@ try {
   t.advance(t.s.deadline - t.s.now - tune.duskStart - 27000)
   await text('#order', 'Head to Wisp Fen · Dusk in')
   await text('#guide', 'Wisp Fen')
-  await fit('#order,#guide')
+  // The rotating arrow can extend past its flex box. Measure the
+  // visible label and arrow separately against the viewport.
+  await fit('#order,#guide .plaque,#guide .shaft .icon')
   await shot('head-to-fen')
   t.advance(t.s.deadline - t.s.now - tune.duskStart)
   await text('#lesson', 'Gather 1 wisp')

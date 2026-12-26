@@ -215,12 +215,19 @@ test('fallen bodies settle on the snow, stay still, and match the view of a late
           let lo = Infinity,
             hi = -Infinity
           scene.traverseVisible((o) => {
-            if (!(o instanceof T.Mesh) || !o.name) return
-            bodies.push(o.matrixWorld.toArray())
+            if (!(o instanceof T.Mesh) || (!o.name && o.material !== models.painted)) return
+            const pose = o.matrixWorld.clone()
+            if (o instanceof T.InstancedMesh) {
+              assert.equal(o.count, 1)
+              const instance = new T.Matrix4()
+              o.getMatrixAt(0, instance)
+              pose.multiply(instance)
+            }
+            bodies.push(pose.toArray())
             const points = o.geometry.getAttribute('position')
             const v = new T.Vector3()
             for (let i = 0; i < points.count; i += 3) {
-              v.fromBufferAttribute(points, i).applyMatrix4(o.matrixWorld)
+              v.fromBufferAttribute(points, i).applyMatrix4(pose)
               const height = v.y - snowHeight(v.x, v.z)
               lo = Math.min(lo, height)
               hi = Math.max(hi, height)
@@ -247,4 +254,68 @@ test('fallen bodies settle on the snow, stay still, and match the view of a late
       assert(see(61_000).hi > rest.hi * 1.33)
     }
   }
+})
+
+test('Fallen guards keep the last pose, reflections and slope in a bounded set of draws', async () => {
+  const { tune } = await import('../src/game/rules.ts')
+  const scene = new T.Scene()
+  const render = visitor(scene, models)
+  const me = newElf(0)
+  const world = newWorld()
+  const body = {
+    id: 1,
+    kind: 'minion' as const,
+    at: 200,
+    x: -8,
+    z: -23,
+    yaw: 2.42,
+    side: -1,
+    dx: 1,
+    dz: -1,
+  }
+  const frame = (age: number) => {
+    render(world, body.at + age, 1 / 60, me)
+    scene.updateMatrixWorld()
+  }
+  world.corpses = [body]
+  frame(823)
+  const pose: T.Matrix4[] = []
+  scene.traverseVisible((node) => {
+    if (node instanceof T.Mesh && node.material === models.painted) {
+      assert(!(node instanceof T.InstancedMesh))
+      pose.push(node.matrixWorld.clone())
+    }
+  })
+  assert.equal(pose.length, 5)
+  const batches = () =>
+    scene.children.filter(
+      (q): q is T.InstancedMesh =>
+        q instanceof T.InstancedMesh && q.material === models.painted && q.visible,
+    )
+  frame(824)
+  assert.equal(batches().length, pose.length)
+  for (const [i, part] of batches().entries()) {
+    const matrix = new T.Matrix4()
+    part.getMatrixAt(0, matrix)
+    assert(matrix.determinant() > 0)
+    matrix.premultiply(part.matrixWorld)
+    assert(matrix.elements.every((n, j) => Math.abs(n - pose[i].elements[j]) < 0.0001))
+    assert(part.castShadow && part.receiveShadow)
+  }
+  world.corpses = Array.from({ length: tune.maxCorpses }, (_, i) => ({
+    ...body,
+    id: i + 1,
+    x: (i % 12) - 4,
+    z: 10 - Math.floor(i / 12),
+    side: i % 2 ? 1 : -1,
+  }))
+  frame(2000)
+  assert.equal(batches().length, 5)
+  assert(batches().every((b) => b.count === tune.maxCorpses))
+  frame(2400)
+  assert.equal(scene.children.filter((b) => b instanceof T.InstancedMesh && b.visible).length, 6)
+  world.corpses = []
+  frame(2600)
+  assert.equal(batches().length, 0)
+  assert(!scene.children.some((b) => b instanceof T.InstancedMesh && b.visible))
 })

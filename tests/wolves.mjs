@@ -169,17 +169,25 @@ try {
   console.log('dual pack frame rate', report.packFps)
   // Same distance and an observer out of reach. Red stands their ground
   // in both takes, first with mittens and then with a physical axe.
-  room.pose(0, 1.1, 9, red.p.yaw)
-  room.pose(1, 5.25, 10.4, blue.p.yaw)
+  // Walk the duel away from the pack. Their bodies stay where they fell.
+  const lane = 8.1
+  room.pose(0, lane, 7.6, red.p.yaw)
+  room.pose(1, lane + 4.15, 9, blue.p.yaw)
   await Promise.all([look(red, 0), look(blue, -1.1, 115)])
   report.duels = []
   for (const axe of [false, true]) {
+    if (axe) {
+      // Blue just took a screenshot. Give the fighting player a focused
+      // canvas and a fresh pointer location for the first unlocked click.
+      await red.page.bringToFront()
+      await red.page.mouse.move(640, 360)
+    }
     room.change((s, [elf]) => {
       s.enemies = []
       elf.hp = 100
       elf.hitAt = elf.healAt = elf.fireAt = elf.swingAt = 0
       elf.hand = axe ? { kind: 'axe', id: ++s.serial } : null
-      spawnEnemy(s, 'wolf', { x: 1.1, z: 7.5 }, axe ? 2900 : 1300)
+      spawnEnemy(s, 'wolf', { x: lane, z: 6.1 }, axe ? 2900 : 1300)
     })
     await agree(d.crew, (a) => a.s.players[red.p.id].hp === 100 && a.s.enemies.length === 1)
     await until(() => beast().attackAt > 0)
@@ -194,7 +202,19 @@ try {
         await until(() => red.s.now - red.p.swingAt > 1220)
         await key(red, 'f')
       }
-      await agree(d.crew, (a) => (a.s.enemies[0]?.hp ?? 0) === hp)
+      await agree(
+        d.crew,
+        (a) => (a.s.enemies[0]?.hp ?? 0) === hp,
+        3400,
+        () =>
+          JSON.stringify({
+            expected: hp,
+            enemy: beast(),
+            elf: red.p,
+            phase: red.s.phase,
+            left: red.s.deadline - red.s.now,
+          }),
+      )
       if (!axe) {
         const health = [64, 28, 0][states.length]
         await agree(d.crew, (a) => a.s.players[red.p.id].hp === health)

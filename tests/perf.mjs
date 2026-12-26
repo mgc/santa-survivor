@@ -104,6 +104,12 @@ export async function measure(d, report, room) {
           peer.dir *= -1
           peer.x = peer.dir * 6.04
         }
+        // Revive a teammate we pass during the sprint. A single sweep
+        // can otherwise take several moving peers out of the sample.
+        const friend =
+          siege && Object.values(s.players).find((v) => !v.hp && dist(p, v) < tune.reach.elf)
+        if (friend)
+          q.send('press', { key: 'e', round: s.round, seq: ++peer.seq, yaw: bearing(p, friend) })
         const yaw = bearing(p, peer)
         q.send('input', {
           round: s.round,

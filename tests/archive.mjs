@@ -67,7 +67,7 @@ try {
   const cc = await movie.evaluate((v) =>
     Array.from(v.textTracks[0].cues, (cue) => [cue.startTime, cue.endTime]),
   )
-  assert.equal(cc.length, 27)
+  assert.equal(cc.length, trailer.cuts.some((cut) => cut.take === 'collision') ? 27 : 26)
   for (const [i, [start, end]] of cc.entries()) {
     assert(start >= (cc[i - 1]?.[1] ?? 0) && end > start && end <= trailer.seconds)
   }
@@ -147,6 +147,16 @@ try {
   })
   const chapters = await page.locator('nav a').count()
   const shot = page.locator('figure img')
+  await page.goto(url + '#holiday/log/5')
+  await page.waitForSelector('.scale .duskmark')
+  // Exercise the minimum timeline width on either side of each layout change.
+  for (const width of [556, 790, 791, 1000, 1001, 1280]) {
+    await page.setViewportSize({ width, height: 720 })
+    const [start, dusk, end] = await page
+      .locator('.scale span')
+      .evaluateAll((nodes) => nodes.map((node) => node.getBoundingClientRect().toJSON()))
+    assert(start.right + 4 <= dusk.left && dusk.right + 4 <= end.left, 'Scale at ' + width)
+  }
   for (const [width, height] of [
     [1440, 900],
     [1280, 720],
@@ -164,6 +174,11 @@ try {
     await page.goto(url + '#recovery/log/1')
     await page.waitForSelector('#daily[aria-pressed=true]')
     assert.equal(await page.locator('button.day-row').count(), 5)
+    assert.equal(await page.locator('.scale span:last-child').innerText(), '5:00')
+    assert.equal(
+      await page.locator('.ledger').evaluate((el) => el.style.getPropertyValue('--dusk')),
+      '80%',
+    )
     assert.match(await page.locator('.tags').innerText(), /No gift/)
     assert(await page.evaluate(() => document.body.scrollWidth <= innerWidth))
     for (const hash of [
@@ -171,6 +186,9 @@ try {
       'workshop/1',
       'flywheel',
       'collision/2',
+      'trees/5',
+      'relocate/3',
+      'nightfall/9',
       'motion/3',
       'last-log/6',
       'crown/1',

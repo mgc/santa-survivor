@@ -4,6 +4,7 @@ import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { products, papers, stockText } from '../src/game/items.ts'
 import { designs } from '../src/game/designs.ts'
+import { tune } from '../src/game/rules.ts'
 import { sceneId, trailerCaptions } from './trailer/captions.mjs'
 
 const subjects = [
@@ -72,7 +73,7 @@ const subjects = [
         'last-log',
         'Robot or barricade',
         'Four-player fixture',
-        'Blue fetches a wisp. Red spends the last log. Green helps the mill. Gold loses the wrapped console just before the bell.',
+        'Two wolves chase Blue home from the Fen. Red spends the last log. Green helps the mill. Gold loses the wrapped console just before the bell.',
       ],
       [
         'siege',
@@ -108,7 +109,7 @@ const subjects = [
         'curtain',
         'The final score',
         'Ending fixtures',
-        'The celebration, the retreat, the last light and the return to a shared vote.',
+        'The celebration, Santa’s retreat, defeat and the return to a shared vote.',
       ],
     ],
   ],
@@ -120,6 +121,18 @@ const subjects = [
         'From dawn to the siege',
         'Two-player film',
         'An earlier two-player recording with sound from both browsers. Listen for winter birds, the wolf pack, a fuse and the change of music at the bell. The fight includes blood and loud impacts.',
+      ],
+      [
+        'trees',
+        'Which pines can I cut?',
+        'Before and after',
+        'The ten timber pines have long stretches of clear bark. Smaller firs carry snow almost to the ground. From Blue’s view, watch the stump appear as Red takes the fourth bundle.',
+      ],
+      [
+        'relocate',
+        'High on Split Crown',
+        'Two browsers',
+        'Red takes a barrel from the quarry and finds a new spot for it. Blue picks it up again. One mitten strike starts a chain reaction.',
       ],
       [
         'nightfall',
@@ -153,7 +166,7 @@ const subjects = [
       ],
       [
         'fuses',
-        'Two powder barrels',
+        'The two yard barrels',
         'Combat fixtures',
         'A wolf, a mitten and a shot start the same 2.2-second fuse. A timed escape saves Red. The last two views show the danger to Blue.',
       ],
@@ -431,6 +444,8 @@ const sources = {
   mouse: ['mouse/mouse', 'hud/hud'],
   winter: ['review/winter-in-the-yard'],
   invite: ['invite/invite', 'open-house'],
+  trees: ['trees/trees'],
+  relocate: ['relocate/relocate'],
   nightfall: ['nightfall/nightfall', 'balance'],
   krampus: ['krampus/krampus', 'feedback/feedback', 'skirmish/skirmish'],
   coal: ['krampus/krampus', 'feedback/feedback'],
@@ -493,6 +508,8 @@ function ledger(run) {
       .map((q) => products[q.kind].order + ' × ' + (q.qty - q.done))
       .join(' · ')
   return {
+    seconds: tune.duration / 1000,
+    dusk: (tune.duration - tune.duskStart) / 1000,
     crew: run.network.length,
     outcome: run.result.phase,
     delivered: run.result.delivered,

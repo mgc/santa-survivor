@@ -89,7 +89,7 @@ function looseSupplies(s: World) {
 
 // An overnight batch can claim scarce ingredients before anyone has
 // walked to the controls. Include that claim and toy without mutating
-// the real queue. A second automatic claim can fit if Swift Mill was installed.
+// the real queue. An early console or Swift Mill can allow a second start.
 function atMillArrival(s: World): World {
   const { running, queue, output } = s.mill
   if (!running || !queue.length || running.finish - s.now > 10_000) return s

@@ -223,7 +223,7 @@ async function shift(d, log) {
   } else if (log.day === 3) {
     await timber(d, log)
     assert.equal(blue.s.stock.wood, 21)
-    // Without either advanced design the 19, 23 and 24 basic orders
+    // Without either advanced design the 15, 17 and 20 basic orders
     // take two cutters. Split groves so they never claim the same tree.
     await make(red, 'axe')
     await Promise.all([

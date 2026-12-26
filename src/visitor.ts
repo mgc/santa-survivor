@@ -540,7 +540,7 @@ export function visitor(scene: T.Scene, m: Models, hand?: T.Vector3) {
     scene.add(target)
     return { target, circle, timer }
   }
-  function rig(kind: EnemyKind) {
+  function rig(kind: EnemyKind, template = false) {
     const root = new T.Group()
     const shade = contact(root, kind === 'santa' ? 6.72 : 3.15, kind === 'santa' ? 5.9 : 2.75, 0.78)
     // Tilt the animal or guard independently of its contact shadow.
@@ -555,8 +555,11 @@ export function visitor(scene: T.Scene, m: Models, hand?: T.Vector3) {
           : undefined
     // A bear rears up and a wolf bares its teeth. Only the visitors
     // on Christmas Eve mark a target on the snow.
-    const marker = kind === 'santa' || kind === 'minion' ? swingMarker(kind === 'santa') : undefined
-    scene.add(root)
+    const marker =
+      !template && (kind === 'santa' || kind === 'minion')
+        ? swingMarker(kind === 'santa')
+        : undefined
+    if (!template) scene.add(root)
     let phase = 0,
       run = 0,
       id = 0,
@@ -663,13 +666,7 @@ export function visitor(scene: T.Scene, m: Models, hand?: T.Vector3) {
       phase += dt * (kind === 'santa' ? 3.74 : kind === 'bear' ? 6.97 : 12.9) * run
       update?.(now * 0.001, phase, run, wind * (1 - lunge), lunge, hit, gesture)
     }
-    function fall(v: Corpse, now: number) {
-      const age = clamp(now - v.at, 0, fallTime)
-      const slide = 1 - smooth(age, 0, kind === 'bear' ? 478 : 340)
-      const x = v.x - v.dx * slide,
-        z = v.z - v.dz * slide
-      const size = kind === 'bear' ? 1.72 : kind === 'wolf' ? 1.19 : 0.87
-      m.shadows.cast(x, z, size, size * 1.57, 0.876, v.yaw)
+    function fall(v: Corpse, age: number, x: number, z: number) {
       if (id === -v.id && settled) return
       if (id !== v.id && id !== -v.id) run = phase = 0
       id = -v.id
@@ -716,8 +713,61 @@ export function visitor(scene: T.Scene, m: Models, hand?: T.Vector3) {
     }
     return { root, target: marker?.target, animate, fall, kind }
   }
+  // After the bounce, every guard uses the same five meshes. Sample the
+  // final pose once per body, including the slope, then submit one draw
+  // per part for the whole field. Late arrivals need just one spare rig.
+  function restingGuards() {
+    const sample = rig('minion', true)
+    const parts: { source: T.Mesh; batch: T.InstancedMesh }[] = []
+    const mirror = new T.Matrix4().makeScale(-1, 1, 1)
+    sample.root.traverse((source) => {
+      if (!(source instanceof T.Mesh)) return
+      const batch = new T.InstancedMesh(source.geometry, source.material, tune.maxCorpses)
+      batch.castShadow = source.castShadow
+      batch.receiveShadow = source.receiveShadow
+      // Put the mirrored arm's reflection on the mesh. Individual
+      // instances must have a positive determinant for backface culling.
+      if (source.scale.x < 0) batch.scale.x = -1
+      batch.frustumCulled = false
+      batch.instanceMatrix.setUsage(T.DynamicDrawUsage)
+      batch.count = 0
+      scene.add(batch)
+      parts.push({ source, batch })
+    })
+    const poses = new WeakMap<Corpse, (T.Matrix4 | null)[]>()
+    return {
+      begin() {
+        for (const { batch } of parts) batch.count = 0
+      },
+      add(v: Corpse) {
+        let pose = poses.get(v)
+        if (!pose) {
+          sample.fall(v, fallTime, v.x, v.z)
+          sample.root.updateMatrixWorld()
+          pose = parts.map(({ source, batch }) => {
+            if (!source.visible) return null
+            const matrix = source.matrixWorld.clone()
+            return batch.scale.x < 0 ? matrix.premultiply(mirror) : matrix
+          })
+          poses.set(v, pose)
+        }
+        for (let i = 0; i < pose.length; i++) {
+          const matrix = pose[i]
+          const { batch } = parts[i]
+          if (matrix) batch.setMatrixAt(batch.count++, matrix)
+        }
+      },
+      finish() {
+        for (const { batch } of parts) {
+          batch.visible = batch.count > 0
+          if (batch.visible) batch.instanceMatrix.needsUpdate = true
+        }
+      },
+    }
+  }
+  let guards: ReturnType<typeof restingGuards> | undefined
   // Keep the same skeleton through a fatal hit, even if a whole pack
-  // falls in one blast. Recycle it when the field clears at dawn.
+  // falls in one blast. Recycle it once the guard has come to rest.
   type Rig = ReturnType<typeof rig>
   const assigned = new Map<number, Rig>()
   const spare: Record<EnemyKind, Rig[]> = { wolf: [], bear: [], minion: [], santa: [] }
@@ -754,11 +804,22 @@ export function visitor(scene: T.Scene, m: Models, hand?: T.Vector3) {
       r.root.visible = false
       if (r.target) r.target.visible = false
     }
+    guards?.begin()
     if (!cinema)
       for (const v of s.corpses) {
         if (dist(v, me) > 62 || (m.hidden(v) && !clear(me, v, undefined, s))) continue
-        show(v).fall(v, now)
+        const age = clamp(now - v.at, 0, fallTime)
+        const slide = 1 - smooth(age, 0, v.kind === 'bear' ? 478 : 340)
+        const x = v.x - v.dx * slide,
+          z = v.z - v.dz * slide
+        const size = v.kind === 'bear' ? 1.72 : v.kind === 'wolf' ? 1.19 : 0.87
+        m.shadows.cast(x, z, size, size * 1.57, 0.876, v.yaw)
+        if (v.kind === 'minion' && age === fallTime) {
+          guards ??= restingGuards()
+          guards.add(v)
+        } else show(v).fall(v, age, x, z)
       }
+    guards?.finish()
     for (const entry of s.enemies) {
       if (!entry.hp || (cinema && entry.kind !== 'santa')) continue
       const e = cinema ? { ...entry, ...cinema, attackAt: 0, hitAt: 0, stunUntil: 0 } : entry

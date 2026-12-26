@@ -213,7 +213,9 @@ try {
     await sleep(165)
     await shot(red, site.item)
   }
-  mark('Captured clicks chop a marked tree and mine ore, leaving the matching tool on the belt.')
+  mark(
+    'Captured clicks chop a tall timber pine and mine ore, leaving the matching tool on the belt.',
+  )
   // One shared table, two independent finishes. Choose with empty hands
   // before a trip, change an active choice and switch back to basic.
   const paper = { Red: [], Blue: [] }

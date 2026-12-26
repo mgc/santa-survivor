@@ -1,4 +1,4 @@
-// The original room stays alive through five real 6-minute shifts. No
+// The original room stays alive through five full-length shifts. No
 // fixture clock or state changes. One witness stays from lobby to replay.
 import { Client } from '@colyseus/sdk'
 import assert from 'node:assert/strict'

@@ -210,6 +210,65 @@ test('the planner rejects overlapping claims on the same last timber, ore and wh
   assert(budget(s, [unit('console')]).ok)
 })
 
+test('a lost Axe is recoverable, but two first tools compete for the same loose ingredients', () => {
+  const t = new Trial()
+  const { s } = t
+  s.day = 5
+  s.orders = []
+  s.owned.push('axe', 'pickaxe', 'mechanical')
+  deplete(s)
+  s.patches.wood0 = 16
+  s.patches.ore0 = 18
+  s.stock.stick = s.stock.stone = 2
+  const request = [{ ...unit('robot'), day: 5, qty: 2 }]
+  const both = budget(s, request)
+  assert(!both.ok)
+  assert.equal(both.shortages.stick, 1)
+  assert.equal(both.shortages.stone, 1)
+  const axe = { kind: 'axe' as const, id: ++s.serial }
+  t.a.hand = axe
+  t.ok('a', 'x')
+  const one = budget(s, request)
+  assert(one.ok)
+  assert.equal(one.materials.stick, 1)
+  assert.equal(one.materials.stone, 2)
+  assert.equal(s.dropped[0].item, axe)
+  t.advance(500)
+  t.by('b', s.dropped[0], 0, 0)
+  t.ok('b', 'e')
+  assert.equal(t.b.hand, axe)
+})
+
+test('two fast console starts at dawn cannot promise their ore to a new robot', () => {
+  const t = new Trial()
+  const { s } = t
+  s.day = 5
+  s.orders = []
+  s.owned.push('axe', 'pickaxe', 'mechanical', 'electronic')
+  deplete(s)
+  Object.assign(s.stock, { wood: 4, ore: 4, wisp: 2 })
+  s.mill.running = {
+    kind: 'car',
+    id: ++s.serial,
+    finish: s.now + 500,
+    duration: 11000,
+    lastBoost: 0,
+  }
+  s.mill.queue.push({ kind: 'console', qty: 2, id: ++s.serial })
+  const before = structuredClone(s)
+  assert(!budget(s, [unit('robot')]).ok)
+  const prepaid = budget(s, [{ ...unit('console'), qty: 2 }])
+  assert(prepaid.ok && prepaid.materials.ore === 0 && prepaid.wisp === 0)
+  assert.deepEqual(s, before)
+  t.advance(8000)
+  assert.equal(s.stock.ore + s.stock.wisp, 0)
+  assert.equal(s.mill.running?.kind, 'console')
+  assert.deepEqual(
+    s.mill.output.map((t) => t.kind),
+    ['car', 'console'],
+  )
+})
+
 test('sublinear crew scaling and seeded whole-order checks include unresolved prior work', () => {
   const { days, offersWithDebt, mostDue, distinct } = stressOrders(6)
   assert.equal(days, 900)

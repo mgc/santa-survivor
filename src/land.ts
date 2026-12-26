@@ -283,24 +283,27 @@ function woodland(scene: T.Scene, m: Models) {
   }
   const canopy = trailSpruce(m)
   for (const f of forest) {
-    if (f.x === gateSpruce.x && f.z === gateSpruce.z) {
-      // A tall, open trunk at the west gate. Keep this tree casting
-      // a long morning shadow even beyond the near LOD boundary.
-      const r = f.size * 0.411
-      m.place(
-        'FlagFir',
-        f.x,
-        alpine(f.x, f.z) - 0.142,
-        f.z,
-        [r, f.size * 0.868, r],
-        f.angle,
-        0xffffff,
-        true,
-        canopy,
-      )
-    } else if (f.z < -20 && flags.some(([x, z]) => (x - f.x) ** 2 + (z - f.z) ** 2 < 5.2 ** 2)) {
-      m.place('FlagFir', f.x, elevation(f.x, f.z), f.z, f.size, f.angle, 0xffffff, true, canopy)
-    } else add(f.x, f.z, f.size, f.angle)
+    const gate = f.x === gateSpruce.x && f.z === gateSpruce.z
+    const post =
+      (gate || f.z < -20) && flags.find(([x, z]) => (x - f.x) ** 2 + (z - f.z) ** 2 < 5.2 ** 2)
+    if (!post) {
+      add(f.x, f.z, f.size, f.angle)
+      continue
+    }
+    // A low sapling under the fork sign keeps both arrows in view.
+    const sapling = Math.hypot(post[0] - f.x, post[1] - f.z) < 3
+    const size = gate ? 1.17 : f.size
+    m.place(
+      'FlagFir',
+      f.x,
+      elevation(f.x, f.z) - 0.082,
+      f.z,
+      sapling ? [0.919, 0.437, 0.919] : size,
+      f.angle,
+      0xffffff,
+      true,
+      canopy,
+    )
   }
   for (let i = 0; i < 4050; i++) {
     const x = 352 * r() - 176,

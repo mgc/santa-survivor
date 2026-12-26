@@ -156,7 +156,7 @@
         box-shadow: 0 9px 35px #03121955;
       }
       #stage img.single {
-        max-height: max(300px, calc(100dvh - 306px));
+        max-height: max(132px, calc(100dvh - var(--stage-top, 306px) - 14px));
         object-fit: contain;
         background: #040e14;
       }
@@ -258,9 +258,6 @@
           font-size: 14px;
           margin-bottom: 12px;
         }
-        #stage img.single {
-          max-height: max(300px, calc(100dvh - 248px));
-        }
         video {
           max-height: max(300px, calc(100dvh - 240px));
         }
@@ -312,7 +309,6 @@
         button {
           padding: 7px 9px;
         }
-        #stage img.single,
         video {
           max-height: none;
         }
@@ -389,19 +385,26 @@
         margin: 0 8px;
       }
       .scale {
+        container-type: inline-size;
         display: flex;
         justify-content: space-between;
         align-items: center;
       }
       .scale .duskmark {
         position: absolute;
-        left: 66.6667%;
+        left: var(--dusk);
         transform: translateX(-50%);
         white-space: nowrap;
       }
+      /* Keep the dusk time clear of the bell on short timelines. */
+      @container (max-width: 350px) {
+        .scale .duskmark {
+          transform: translateX(calc(-100% - 4px));
+        }
+      }
       .timeline {
         height: 22px;
-        background: linear-gradient(90deg, #164344 66.666%, #353753 66.666%);
+        background: linear-gradient(90deg, #164344 var(--dusk), #353753 var(--dusk));
         border-inline: 1px solid #78999b;
       }
       .timeline::before,
@@ -410,11 +413,11 @@
         position: absolute;
         top: 0;
         bottom: 0;
-        left: 33.333%;
+        left: calc(var(--dusk) / 2);
         border-left: 1px dashed #7dacac77;
       }
       .timeline::after {
-        left: 66.666%;
+        left: var(--dusk);
         border-color: #b3c7daaa;
       }
       .dot {
@@ -671,6 +674,8 @@
         const { log } = item
         const board = document.createElement('div')
         board.className = 'ledger'
+        board.style.setProperty('--dusk', (log.dusk / log.seconds) * 100 + '%')
+        const minutes = (s) => Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0')
         function add(parent, name, cls, text) {
           const node = document.createElement(name)
           if (cls) node.className = cls
@@ -690,8 +695,8 @@
         add(labels, 'span', '', 'Date')
         const scale = add(labels, 'span', 'scale')
         add(scale, 'span', '', '0:00')
-        add(scale, 'span', 'duskmark', '4:00 · Dusk')
-        add(scale, 'span', '', '6:00')
+        add(scale, 'span', 'duskmark', minutes(log.dusk) + ' · Dusk')
+        add(scale, 'span', '', minutes(log.seconds))
         for (const title of ['Today', 'Make up', 'Extra', 'Earned', 'Bank'])
           add(labels, 'span', '', title)
         for (const [i, day] of log.days.entries()) {
@@ -721,7 +726,7 @@
             pin.dataset.tag = gift.id
             if (i === selected && gift.id === parcel) pin.classList.add('selected')
             pin.title = stamp(gift.seconds) + ' · #' + gift.id + ' · ' + gift.name
-            pin.style.left = (gift.seconds / 360) * 100 + '%'
+            pin.style.left = (gift.seconds / log.seconds) * 100 + '%'
           }
           for (const text of [
             day.today + '/' + day.target,
@@ -761,7 +766,7 @@
         if (last)
           detail(
             'Last delivery',
-            stamp(last.seconds) + ' · ' + (360 - last.seconds).toFixed(3) + ' s left',
+            stamp(last.seconds) + ' · ' + (log.seconds - last.seconds).toFixed(3) + ' s left',
           )
         detail('At the bell', d.unpaid || 'All obligations met', !!d.unpaid)
         detail(
@@ -944,12 +949,22 @@
           image.src = file
           anchor.append(image)
           stage.replaceChildren(anchor)
+          fitFrame()
         }
         if (chapter) window.scrollTo(0, 0)
         else if (el('#tools').getBoundingClientRect().top < 0) {
           el('#tools').scrollIntoView({ block: 'start' })
         }
       }
+      // A long chapter description or a second row of controls can
+      // change the space left for a full frame even at the same width.
+      function fitFrame() {
+        const stage = el('#stage')
+        if (!stage.querySelector('img.single')) return
+        const top = Math.ceil(stage.getBoundingClientRect().top + window.scrollY)
+        stage.style.setProperty('--stage-top', top + 'px')
+      }
+      window.addEventListener('resize', fitFrame)
       function jump(n) {
         const count = reading ? current.log.days.length : current.files.length
         const i = (count + n) % count

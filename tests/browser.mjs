@@ -25,12 +25,14 @@ const isolated = [
 if (isolated) process.env.PORT = process.env.TEST_PORT || '4195'
 const { url } = await import('../src/endpoint.ts')
 const fixtures = isolated ? await import('./fixture.ts') : null
-const server = fixtures ? await fixtures.fixtures() : null
+// A pair at the Fen in both Christmas Eve runs, on opposite sides of the water.
+const seed = mode === 'christmas' ? 20 : undefined
+const server = fixtures ? await fixtures.fixtures(seed) : null
 // Red keeps the same page open throughout all three pair campaigns.
 const survey = fullCalendar || mode === 'recovery' || mode === 'skirmish'
 const d = await driver(url, { audio: mode === 'full', survey })
 try {
-  const report = { mode, clock: isolated ? 'isolated fixture' : 'live', errors: d.errors }
+  const report = { mode, seed, clock: isolated ? 'isolated fixture' : 'live', errors: d.errors }
   if (mode === 'panel') {
     await (await import('./perf.mjs')).panel(d, report)
   } else if (mode === 'look') {
