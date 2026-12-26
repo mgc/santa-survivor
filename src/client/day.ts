@@ -1,3 +1,4 @@
+import { recovery, melee, wolfNear } from '../game/duel.ts'
 import { Vector3, type Camera } from 'three'
 import { exposed } from './aim.ts'
 import { isToolWeapon, shotTargets, weaponStats, type AttackItem } from '../game/damage.ts'
@@ -208,6 +209,9 @@ function directions(
   const siege = s.phase === 'siege'
   const opening = siege && time < 10_000
   const combat = line(
+    standing && wolfNear(s, p)
+      ? key('Shift', 'Dodge') + (melee(weapon) ? ' · ' + key('RMB', 'Guard') : '')
+      : '',
     opponent && q && !('name' in opponent)
       ? key('F', strikeLabel(opponent))
       : opening && !opponent && (!p.swingAt || s.now - p.swingAt >= tune.cooldown)
@@ -740,11 +744,17 @@ export function dayView(camera: Camera, paper: { readonly current: Finish }) {
       : ''
     html(help, caution + directions(s, p, elapsed, muted, guiding, opponent, weapon, q, !!swing))
     cursor.classList.toggle('risk', !!risk?.size)
-    const ready = weapon && p.fireAt ? (now - p.fireAt) / weaponStats[weapon].cooldown : 1
+    const ready =
+      weapon && p.fireAt
+        ? (now - p.fireAt) / (p.melee ? recovery(p.melee) : weaponStats[weapon].cooldown)
+        : 1
     cursor.classList.toggle('aim', !!weapon)
     cursor.classList.toggle('cooling', ready < 1)
     if (ready < 1) cursor.style.setProperty('--charge', frames(ready))
-    cursor.classList.toggle('hit', now - p.boostAt < 145)
+    cursor.classList.toggle(
+      'hit',
+      now - p.boostAt < 145 || (!!p.melee?.hit && now - p.melee.hit < 112),
+    )
     danger.style.opacity = String(
       Math.max(p.hp < 25 ? 0.44 : 0, p.hitAt ? clamp(1 - (now - p.hitAt) / 420, 0, 1) : 0),
     )

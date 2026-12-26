@@ -1,3 +1,4 @@
+import { swings } from '../src/game/duel.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { exposed } from '../src/client/aim.ts'
@@ -61,8 +62,11 @@ test('clicking an axe or pickaxe strikes just the nearest exposed foe without co
     assert.equal(wolf.hp, wolf.maxHp, 'one millisecond too early')
     t.ok('a', 'click', {}, 0, 1)
     assert.equal(a.fireAt, s.now)
-    assert.equal(wolf.hp, wolf.maxHp - cfg.damage)
-    assert(!wolf.attackAt && wolf.stunUntil > s.now)
+    assert.equal(wolf.hp, wolf.maxHp)
+    t.advance(swings[tool].contact)
+    assert.equal(wolf.hp, wolf.maxHp - swings[tool].damage)
+    assert(wolf.attackAt && !wolf.stunUntil)
+    t.advance(swings[tool].lock)
     assert.equal(minion.hp, minion.maxHp)
     assert.equal(b.hp, 100)
     assert.equal(a.hand, item)
@@ -88,7 +92,8 @@ test('a click with a live job ID can defend the mill or help the job, never both
   a.pack[0] = { kind: 'saw', id: ++s.serial }
   t.ok('a', 'click', { id }, Math.PI)
   assert.equal(job.finish, finish)
-  assert.equal(wolf.hp, wolf.maxHp - weaponStats.axe.damage)
+  t.advance(swings.axe.lock)
+  assert.equal(wolf.hp, wolf.maxHp - swings.axe.damage)
   const fired = a.fireAt
   t.ok('a', 'equip', { qty: 1 })
   t.ok('a', 'click', { id }, 0)
@@ -305,21 +310,25 @@ test('a telegraphed wolf strike can be evaded, and a group can repel it with sla
   t.game.input('a', { round: s.round, seq: ++t.sequence, x: 0, z: 1, yaw: 0 }, s.now)
   t.step(26)
   assert.equal(a.hp, 100)
-  for (let pair = 0; pair < 3; pair++) {
+  for (let pair = 0; pair < 4; pair++) {
     t.by('a', wolf, 0, 1.26)
     t.by('b', wolf, 0, -1.26)
     t.ok('a', 'f', {}, 0, tune.cooldown)
     t.ok('b', 'f', {}, Math.PI, 0)
     t.advance(tune.windup)
     assert(wolf.stunUntil > s.now)
-    assert.equal(wolf.hp, Math.max(0, wolf.maxHp - 36 * (pair + 1)))
+    assert.equal(wolf.hp, Math.max(0, wolf.maxHp - 22 * (pair + 1)))
   }
+  assert.equal(wolf.hp, 4)
+  t.by('a', wolf, 0, 1.26)
+  t.ok('a', 'f', {}, 0, tune.cooldown)
+  t.advance(tune.windup)
   assert.equal(wolf.hp, 0)
   t.step()
   assert(!s.enemies.includes(wolf))
 })
 
-test('a wolf downs a stationary solo slapper in three bites before six mittens can finish it', () => {
+test('a wolf downs a stationary solo slapper in three bites before nine mittens can finish it', () => {
   const t = new Trial()
   const { a, s } = t
   t.by('a', { x: 0, z: 7 }, 0, 0)
@@ -332,7 +341,7 @@ test('a wolf downs a stationary solo slapper in three bites before six mittens c
     if (hp !== a.hp) health.push(a.hp)
   }
   assert.deepEqual(health, [64, 28, 0])
-  assert.equal(wolf.hp, wolf.maxHp - 3 * 18)
+  assert.equal(wolf.hp, wolf.maxHp - 3 * 11)
 })
 
 test('a full load draws a bite unless upgraded boots outpace the wolf, which survives three arrows', () => {

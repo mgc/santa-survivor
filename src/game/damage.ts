@@ -1,3 +1,4 @@
+import { melee, recovery, swings, windup, wolfNear, type Melee } from './duel.ts'
 import { bearing, dist, forward, type Vec } from './geometry.ts'
 import { release } from './hauling.ts'
 import { releaseHand, putBarrel } from './inventory.ts'
@@ -88,7 +89,15 @@ export function hurt(s: World, p: Elf, damage: number, from: Vec = p) {
   return true
 }
 
-export function strike(s: World, e: Enemy, damage: number, from: Vec, push = 0, automatic = false) {
+export function strike(
+  s: World,
+  e: Enemy,
+  damage: number,
+  from: Vec,
+  push = 0,
+  automatic = false,
+  cue?: 'counter' | 'cut' | 'chop',
+) {
   if (!e.hp) return
   // Defenses buy rescue time and clear minions. Santa must be driven over
   // the retreat mark by the elves rather than an unattended timer.
@@ -96,7 +105,13 @@ export function strike(s: World, e: Enemy, damage: number, from: Vec, push = 0, 
   e.hp = Math.max(Math.min(floor, e.hp), e.hp - damage)
   const { x, z } = e
   e.hitAt = s.now
-  flash(s, e.kind === 'wolf' && !e.hp ? 'wolfDeath' : 'hit', e, from)
+  flash(
+    s,
+    e.kind === 'wolf' && !e.hp ? 'wolfDeath' : (cue ?? 'hit'),
+    e,
+    from,
+    cue && 'id' in from && typeof from.id === 'string' ? { victimId: from.id } : undefined,
+  )
   if (push > 0 && e.kind !== 'santa') {
     const aim = forward(bearing(from, e)),
       k = push / (e.kind === 'bear' ? 18 : 9)
@@ -217,9 +232,20 @@ export function shotTargets(s: World, p: Elf, k: AttackItem) {
   return k === 'bow' || k === 'cane' || isToolWeapon(k) ? targets.slice(0, 1) : targets
 }
 
+export function readyAt(p: Elf, k: AttackItem) {
+  if (!p.fireAt) return 0
+  return p.fireAt + (p.melee ? recovery(p.melee) : weaponStats[k].cooldown)
+}
 export function fire(s: World, p: Elf, k: AttackItem) {
   const cfg = weaponStats[k]
-  if (p.fireAt && s.now - p.fireAt < cfg.cooldown) return
+  if (s.now < readyAt(p, k)) return
+  if (melee(k) && wolfNear(s, p)) {
+    p.melee = windup(p, k, s.now, p.yaw)
+    p.fireAt = s.now
+    p.face = p.aim = p.yaw
+    return
+  }
+  p.melee = null
   p.fireAt = s.now
   p.face = p.aim = p.yaw
   if (k === 'grenade') {
@@ -236,5 +262,37 @@ export function fire(s: World, p: Elf, k: AttackItem) {
   }
   if (k === 'bow' || k === 'shotgun') {
     flash(s, k, targets[0] ?? flightEnd(s, p, k), p)
+  }
+}
+
+// Contact is evaluated once in the room, after the attacker has committed.
+// The same sector used by the friendly-fire preview covers the whole swing.
+export function contact(s: World, p: Elf, k: Melee) {
+  const m = p.melee!
+  const cfg = swings[k]
+  const targets = shotTargets(s, { ...p, yaw: m.aim }, k)
+  for (const q of targets) {
+    if ('kind' in q && q.kind === 'wolf') {
+      const open = (q.opening ?? 0) > s.now
+      const heavy = k === 'sword' && m.combo === 3
+      const stagger = (heavy || k === 'cane') && s.now >= (q.resistedUntil ?? 0)
+      if (stagger) q.resistedUntil = s.now + 2050
+      const amount = (open ? cfg.counter : cfg.damage) + (heavy ? 12 : 0)
+      q.recoil = Math.sin(bearing(q, p) - q.yaw) >= 0 ? -1 : 1
+      strike(
+        s,
+        q,
+        amount,
+        p,
+        stagger ? (heavy ? 0.85 : 1.35) : 0,
+        false,
+        open ? 'counter' : isToolWeapon(k) ? 'chop' : 'cut',
+      )
+      q.opening = 0
+      m.hit = s.now
+    } else if ('kind' in q)
+      strike(s, q, weaponStats[k].damage, p, k === 'cane' ? 2 : isToolWeapon(k) ? 0.6 : 0)
+    else if ('hp' in q) hurt(s, q, Math.ceil(weaponStats[k].damage * 0.45), p)
+    else ignite(s, q, p)
   }
 }

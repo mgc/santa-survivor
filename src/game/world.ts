@@ -65,6 +65,11 @@ export type Enemy = Vec & {
   readyAt: number
   stunUntil: number
   attackPos: Vec
+  mitten?: { at: number; by: string }
+  quick?: boolean
+  opening?: number
+  recoil?: number
+  resistedUntil?: number
 }
 // Once an enemy falls, only its final position and the motion into that
 // pose survive. No health, collision, pursuit, targets or attack timers.
@@ -128,6 +133,14 @@ export type Flash = Vec & {
     | 'down'
     | 'wolfDeath'
     | 'wolfBite'
+    | 'parry'
+    | 'block'
+    | 'wolfMiss'
+    | 'glance'
+    | 'chop'
+    | 'cut'
+    | 'counter'
+    | 'evade'
     | 'bearBite'
     | 'caw'
     | 'crowHit'
@@ -142,6 +155,7 @@ export type Flash = Vec & {
 // The room sends current state only. The random seed, future orders and
 // player commands are not network state.
 export type World = {
+  drill?: 'ready' | 'live' | 'won' | 'lost'
   players: Record<string, Elf>
   defeated?: Elf[]
   difficulty: Difficulty

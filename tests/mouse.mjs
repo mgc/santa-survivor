@@ -2,6 +2,7 @@
 // fixture sets up positions, gear and an approaching wolf.
 import { assert, driver, gpu, ready, save, shot, sleep, tune, until } from './driver.mjs'
 import { spawnEnemy } from '../src/game/combat.ts'
+import { swings } from '../src/game/duel.ts'
 import { weaponStats } from '../src/game/damage.ts'
 import { mill, patches, wrap } from '../src/game/yard.ts'
 
@@ -168,13 +169,16 @@ try {
     ['pickaxe', '1'],
     ['bow', '2'],
   ]) {
-    if (slot) await key(slot)
+    if (slot) {
+      await until(() => red.s.now - red.p.fireAt > 570)
+      await key(slot)
+    }
     await until(() => red.p.hand?.kind === item)
     await until(() => red.s.now - red.p.fireAt >= weaponStats[item].cooldown + 50)
     aim()
     await tap()
     await held(true)
-    expected -= weaponStats[item].damage
+    expected -= (swings[item] ?? weaponStats[item]).damage
     await until(() => wolf.hp === expected)
     await shown('#dot.cooling')
     await sleep(121)

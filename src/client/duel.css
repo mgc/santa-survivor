@@ -1,0 +1,143 @@
+.practicing
+  :is(#order, #clock, #guide, #prompt, #belt, #context, #lesson, #shift-ribbon, #warning, #mill) {
+  display: none !important;
+}
+.practicing #room {
+  top: var(--inset);
+}
+#practice {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.duel-vitals,
+.duel-actions {
+  position: absolute;
+  padding: 0.56rem 0.9rem;
+  border-radius: 0.5rem;
+  background: #091f2fe8;
+  box-shadow:
+    inset 0 0 0 1px #ffdb8f80,
+    0 0.22rem 0.6rem #03152442;
+  font: 600 0.8rem var(--sans);
+}
+.duel-vitals {
+  top: var(--inset);
+  left: var(--inset);
+  width: min(16rem, 32vw);
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.2rem;
+}
+.duel-vitals.foe {
+  left: 50%;
+  transform: translateX(-50%);
+}
+.duel-vitals small {
+  grid-area: 1/2;
+  justify-self: end;
+  color: var(--gold);
+  align-self: center;
+}
+.duel-vitals meter {
+  grid-column: span 2;
+  width: 100%;
+  height: 0.81rem;
+  appearance: none;
+  background: transparent;
+}
+.duel-vitals meter::-webkit-meter-bar {
+  background: #050f1c;
+  border: 0;
+}
+.duel-vitals meter::-webkit-meter-optimum-value {
+  background: var(--mint);
+  border-radius: 1rem;
+}
+.foe meter::-webkit-meter-optimum-value {
+  background: linear-gradient(90deg, #db472d, #ff995b);
+}
+
+#practice .duel-menu {
+  display: block;
+  position: absolute;
+  left: 3.6vw;
+  top: 49%;
+  transform: translateY(-50%);
+  width: min(35vw, 25rem);
+  text-align: center;
+  padding: 1.4rem 1.45rem;
+  pointer-events: auto;
+}
+.duel-menu strong {
+  display: block;
+  font: 700 1.52rem Georgia;
+  margin: 0.65rem 0;
+}
+.duel-menu small {
+  font: 750 0.65rem var(--sans);
+  letter-spacing: 0.1em;
+  color: var(--gold);
+}
+.duel-menu p {
+  margin: 0.4rem auto 0.85rem;
+  font: 0.84rem/1.55 var(--sans);
+  color: var(--ice);
+  min-height: 3.1em;
+}
+.duel-menu nav {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.42rem;
+  margin-bottom: 0.65rem;
+}
+.duel-menu nav button {
+  font: 650 0.78rem var(--sans);
+  text-align: left;
+  padding: 0.57rem 0.62rem;
+}
+.duel-menu nav button kbd {
+  margin-right: 0.22rem;
+}
+.duel-menu nav button[aria-pressed='true'] {
+  background: #206358;
+  color: var(--mint);
+  box-shadow: inset 0 0 0 2px var(--mint);
+}
+.duel-menu .gold {
+  padding: 0.45rem 1.5rem;
+  width: 100%;
+  margin-top: 0.4rem;
+}
+.duel-actions,
+.duel-cue {
+  left: 50%;
+  transform: translateX(-50%);
+  text-align: center;
+  bottom: var(--inset);
+  max-width: 96vw;
+  width: max-content;
+}
+.duel-cue {
+  position: absolute;
+  bottom: 65%;
+  font: bold 1.25rem Georgia;
+  color: var(--mint);
+}
+.duel-cue.hurt {
+  color: #ffb991;
+}
+@media (max-width: 940px) {
+  #practice .duel-menu {
+    width: 42vw;
+    left: 1.4vw;
+    padding: 1rem;
+  }
+  #practice .duel-menu strong {
+    font-size: 1.23rem;
+  }
+  #practice nav button {
+    font-size: 0.73rem;
+    padding: 0.45rem 0.2rem;
+  }
+}

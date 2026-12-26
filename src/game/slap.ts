@@ -1,8 +1,9 @@
+import { mittenDamage } from './duel.ts'
 import { bearing, dist } from './geometry.ts'
 import { clear, near } from './movement.ts'
 import { releaseHand } from './inventory.ts'
 import { lower } from './hauling.ts'
-import { bodyRadius, ignite, strike } from './damage.ts'
+import { bodyRadius, ignite, strike, flash } from './damage.ts'
 import type { Elf } from './player.ts'
 import { tune } from './rules.ts'
 import { online, type World, type Enemy, type Barrel } from './world.ts'
@@ -49,10 +50,20 @@ export function impact(p: Elf, id: string | number | undefined, s: World) {
       : (s.enemies.find((e) => e.id === id) ?? s.barrels.find((b) => b.id === id))
   if (!q || !p.hp || dist(p, q) > reach(q) + 0.18 || !clear(p, q, undefined, s)) return
   if ('kind' in q) {
-    // One mitten cannot interrupt a wolf. A second elf following up in
-    // quick succession can still knock it away and rescue the first.
-    const stagger = q.kind !== 'wolf' || (q.hitAt > 0 && s.now - q.hitAt < 520)
-    strike(s, q, 18, p, stagger ? 1.25 : 0)
+    if (q.kind !== 'wolf') return strike(s, q, 18, p, 1.25)
+    if (!q.hp) return
+    const first = q.mitten
+    if (first && first.by !== p.id && s.now - first.at < 520) {
+      delete q.mitten
+      strike(s, q, mittenDamage, p, 1.25)
+      q.readyAt = s.now + 1000
+      return
+    }
+    // A lone slap can finish a badly wounded wolf but never cancels a bite.
+    if (q.hp <= mittenDamage) return strike(s, q, mittenDamage, p)
+    q.hp -= mittenDamage
+    q.mitten = { at: s.now, by: p.id }
+    flash(s, 'glance', q, p, { victimId: p.id })
   } else if ('hp' in q) {
     if (!q.connected || Math.abs(q.y - p.y) >= 1.9) return
     q.hitAt = s.now

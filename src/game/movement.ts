@@ -1,3 +1,4 @@
+import { dodging, guarding, locked, swings } from './duel.ts'
 import { angle, bearing, clamp, dist, gap, type Vec, type Obstacle } from './geometry.ts'
 import type { Control, Elf } from './player.ts'
 import type { Defense, World } from './world.ts'
@@ -100,12 +101,21 @@ export function walk(p: Elf, u: Control, dt: number, others: Elf[] = [], s?: Wor
   if (!p.connected || p.on || (p.sled && !p.pushing)) return
   const len = Math.hypot(u.x, u.z)
   if (len > 0.08) p.face = angle(u.x, u.z)
-  const k = speed(p, s) / Math.max(1, len)
-  const dx = u.x * k - p.vx,
-    dz = u.z * k - p.vz
+  const now = s?.now ?? 0
+  const m = p.melee
+  const planted = s && locked(p, now)
+  const k = (speed(p, s) / Math.max(1, len)) * (planted ? 0.21 : s && guarding(p, now) ? 0.44 : 1)
+  const step = planted && m && Math.abs(now - m.at - swings[m.kind].contact + 35) < 64 ? 1.85 : 0
+  const dx = u.x * k + Math.sin(p.aim) * step - p.vx,
+    dz = u.z * k - Math.cos(p.aim) * step - p.vz
   const t = Math.min(1, ((len ? tune.acceleration : tune.brake) * dt) / (Math.hypot(dx, dz) || 1))
   p.vx += dx * t
   p.vz += dz * t
+  if (p.hp && s && dodging(p, now)) {
+    const rush = 9.6 - (now - p.dodgeAt) * 0.019
+    p.vx = Math.sin(p.dodgeYaw) * rush
+    p.vz = -Math.cos(p.dodgeYaw) * rush
+  }
   p.x += p.vx * dt
   p.z += p.vz * dt
   if (p.y || p.vy) {
@@ -123,6 +133,9 @@ export function walk(p: Elf, u: Control, dt: number, others: Elf[] = [], s?: Wor
       p.z += (p.z - other.z) * push
     }
   }
+  if (s && p.hp && !p.sled && !p.y)
+    for (const q of s.enemies)
+      if (q.kind === 'wolf' && q.hp && dist(p, q) < 1.09) repel(p, p.x - q.x, p.z - q.z, 1.09)
   resolve(p, tune.radius, s)
 }
 

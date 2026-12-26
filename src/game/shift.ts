@@ -1,4 +1,15 @@
-import { clamp } from './geometry.ts'
+import {
+  bufferTime,
+  dodgeDelay,
+  dodging,
+  guarding,
+  guardDelay,
+  locked,
+  melee,
+  swings,
+  wolfNear,
+} from './duel.ts'
+import { angle, clamp, diff } from './geometry.ts'
 import { stationAt, use } from './interaction.ts'
 import { above, board, lift, moveSleds, release, syncStacks } from './hauling.ts'
 import { boost, cancel, craft, finishJobs, fold, queue, start } from './machine.ts'
@@ -12,13 +23,28 @@ import { tune } from './rules.ts'
 import { impact, swing } from './slap.ts'
 import { arrive, Battle, cancelAttacks, wildlife } from './combat.ts'
 import { Flock } from './crows.ts'
-import { detonate, detonateDue, fire, isToolWeapon, shotTargets } from './damage.ts'
+import {
+  detonate,
+  detonateDue,
+  fire,
+  flash,
+  readyAt,
+  contact,
+  isToolWeapon,
+  shotTargets,
+} from './damage.ts'
 import { offer, stockYard } from './planner.ts'
 import { settle, wispMissing } from './orders.ts'
 import { live, ended, newWorld, online, type Phase, type World } from './world.ts'
 import { patches, spawn } from './yard.ts'
 
-type Pad = Input & { at: number; latest: number; victim?: number | string }
+type Pad = Input & {
+  at: number
+  latest: number
+  queued?: { item: number; at: number; yaw: number }
+  pending?: number
+  victim?: number | string
+}
 function pad(round: number, yaw = 0): Pad {
   return { round, seq: 0, x: 0, z: 0, yaw, at: 0, latest: 0 }
 }
@@ -66,6 +92,7 @@ export class Shift {
     if (!p?.connected) return
     this.pads.delete(id)
     p.connected = p.ready = false
+    p.melee = null
     p.impactAt = 0
     if (!ended(s)) releaseHand(s, p)
     if (live(s)) release(s, p)
@@ -95,6 +122,7 @@ export class Shift {
     for (const p of Object.values(s.players)) {
       p.ready = false
       p.ack = 0
+      p.melee = null
       p.impactAt = p.vx = p.vz = 0
       if (p.connected) this.pads.set(p.id, pad(s.round, p.yaw))
     }
@@ -213,6 +241,10 @@ export class Shift {
     // still return and revive the crew until the room releases the seat.
     const crew = Object.values(s.players)
     if (crew.some((p) => p.connected) && crew.every((p) => p.hp === 0)) {
+      if (s.drill) {
+        s.drill = 'lost'
+        return
+      }
       // Preserve the fallen crew and the time of day, even if seats are
       // released or reused before the group starts the next game.
       s.defeated = structuredClone(crew)
@@ -256,6 +288,40 @@ export class Shift {
       if (!s.dusk && s.deadline - now <= tune.duskStart) this.dusk()
     }
     for (const p of online(s)) {
+      const u = this.pads.get(p.id)
+      if (!u) continue
+      const m = p.melee
+      if (!p.hp || (m && m.item !== p.hand?.id)) {
+        p.melee = null
+        u.queued = undefined
+        u.pending = undefined
+      } else if (m && u.pending === m.at) {
+        const left = m.at + swings[m.kind].contact - now
+        if (left > 85) {
+          m.aim = p.aim = diff(m.aim + clamp(diff(p.yaw, m.aim), -0.11, 0.11), 0)
+        }
+        if (left <= 0) {
+          u.pending = undefined
+          contact(s, p, m.kind)
+        }
+      }
+      const next = u.queued
+      if (next && now >= next.at) {
+        u.queued = undefined
+        if (
+          p.hp &&
+          p.hand?.id === next.item &&
+          melee(p.hand.kind) &&
+          wolfNear(s, p) &&
+          !p.impactAt &&
+          !dodging(p, now) &&
+          !guarding(p, now)
+        ) {
+          p.yaw = next.yaw
+          fire(s, p, p.hand.kind)
+          u.pending = p.melee?.at
+        }
+      }
       if (p.impactAt && now >= p.impactAt) impact(p, this.pads.get(p.id)?.victim, s)
     }
     this.outcome()
@@ -324,7 +390,9 @@ export class Shift {
       return
     }
     if (m.key === 'buy' || m.key === 'undo') return edit(s, p, m.choice, m.key === 'undo', m.price)
-    if (!live(s) || !p.hp || p.impactAt) return
+    if (m.key !== 'click' || m.choice !== undefined) u.queued = undefined
+    if (!live(s) || !p.hp || p.impactAt || dodging(p, now) || guarding(p, now) || locked(p, now))
+      return
     p.yaw = m.yaw
     const blocked = this.action(p, u, m)
     this.outcome()
@@ -333,6 +401,25 @@ export class Shift {
   private action(p: Elf, u: Pad, m: Action): string | undefined {
     const s = this.s
     switch (m.key) {
+      case 'unqueue':
+        return
+      case 'guard':
+      case 'dodge': {
+        if (!wolfNear(s, p) || p.sled || p.on || p.y > 0 || p.vy) return
+        if (m.key === 'guard') {
+          if (!melee(p.hand?.kind) || (p.guardAt && s.now - p.guardAt < guardDelay)) return
+          p.guardAt = s.now
+          p.guardItem = p.hand!.id
+          p.aim = p.yaw
+        } else {
+          if (p.dodgeAt && s.now - p.dodgeAt < dodgeDelay) return
+          flash(s, 'evade', p)
+          p.dodgeAt = s.now
+          p.dodgeYaw = Math.hypot(u.x, u.z) > 0.08 ? angle(u.x, u.z) : p.yaw + Math.PI
+          p.aim = p.yaw
+        }
+        return
+      }
       case 'e':
         return use(p, s, undefined, m.choice)
       case 'x':
@@ -361,8 +448,15 @@ export class Shift {
           if (!isToolWeapon(item) || shotTargets(s, p, item).length) return
           return use(p, s, m.choice)
         }
-        if (k) fire(s, p, k)
-        else boost(s, p, m.id)
+        if (k) {
+          const at = readyAt(p, k)
+          if (melee(k) && wolfNear(s, p) && s.now < at && at - s.now <= bufferTime) {
+            u.queued ??= { item: p.hand!.id, at, yaw: p.yaw }
+            return
+          }
+          fire(s, p, k)
+          if (p.melee && p.melee.at === s.now) u.pending = s.now
+        } else boost(s, p, m.id)
         return
       }
     }

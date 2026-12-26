@@ -193,7 +193,10 @@ export class Follow {
           shoulder(q, 2.4, 4.5)
       }
     }
-    const rate = pass ? 5.38 : still ? 3.5 : 8
+    const wolf = !!state?.enemies.some(
+      (q) => q.kind === 'wolf' && q.hp && Math.hypot(q.x - p.x, q.z - p.z) < 5,
+    )
+    const rate = wolf && pass ? 8 : pass ? 5.38 : still ? 3.5 : 8
     this.passing += (pass - this.passing) * (1 - Math.exp(-dt * rate))
     if (Math.abs(this.passing) < 0.0001) this.passing = 0
     const side = this.passing * (1 - this.counter) * (1 - this.table)
@@ -205,14 +208,17 @@ export class Follow {
       MathUtils.smoothstep(Math.abs(a.z + 7), 11, 20),
     )
     const arc =
-      -0.867 * this.table - 0.607 * this.counter + 0.56 * this.hauling * open + side * 0.636
+      -0.867 * this.table -
+      0.607 * this.counter +
+      0.56 * this.hauling * open +
+      side * (wolf ? 0.76 : 0.636)
     const ordinary =
       Math.max(
         this.pitch,
         0.11 * Math.min(1, layers * 0.4) - 0.18 * Math.max(0, 1 - layers * 0.4),
         -0.18 + 0.362 * battle,
       ) +
-      zoom * 0.108 +
+      zoom * (wolf ? 0.185 : 0.108) +
       this.hauling * (0.324 + Math.max(0, 0.131 - this.pitch))
     const pitch = MathUtils.lerp(ordinary, Math.max(ordinary, 0.94), this.placing)
     const dx = -Math.sin(yaw + arc),

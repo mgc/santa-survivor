@@ -437,7 +437,9 @@ function wolf(m: Models, parent: T.Group) {
         -side * (0.094 + 0.237 * crouch + 0.136 * run + 0.453 * collapse),
       )
       light.visible = eyes.visible
-      light.material.opacity = 0.431 + 0.429 * bite + 0.109 * run
+      const glint = smooth(wind, 0.37, 0.57) * (1 - smooth(wind, 0.62, 0.87))
+      light.scale.setScalar(0.295 + 0.29 * glint)
+      light.material.opacity = 0.431 + 0.429 * bite + 0.109 * run + 0.35 * glint
     }
     const c = Math.cos(parent.rotation.y),
       s = Math.sin(parent.rotation.y)
@@ -613,7 +615,10 @@ export function visitor(scene: T.Scene, m: Models, hand?: T.Vector3) {
       const wind = swinging ? clamp(1 - (e.attackAt - now) / cfg.windup, 0, 1) : 0
       const lungeTime = kind === 'santa' ? 264 / santaTempo : 264
       const lunge = clamp(1 - Math.abs(now - lastStrike) / lungeTime, 0, 1)
-      const hit = Math.sin(Math.PI * clamp((now - e.hitAt) / 380, 0, 1))
+      const hit = animal
+        ? smooth(now - e.hitAt, 0, 42) * (1 - smooth(now - e.hitAt, 56, 270)) +
+          0.26 * Math.sin(Math.PI * clamp((now - (e.mitten?.at ?? 0)) / 170, 0, 1))
+        : Math.sin(Math.PI * clamp((now - e.hitAt) / 380, 0, 1))
       if (marker && swinging && !cinema && !stunned) {
         const { target, circle, timer } = marker
         target.visible = true
@@ -641,7 +646,8 @@ export function visitor(scene: T.Scene, m: Models, hand?: T.Vector3) {
       const size =
         kind === 'santa' ? 2.24 : kind === 'minion' ? 0.82 : kind === 'bear' ? 1.51 : 1.04
       m.shadows.cast(x, z, size, 0.63 + size * 0.82, 0.813, -root.rotation.y)
-      root.rotation.z = stunned ? 0.128 * Math.sin(now * 0.024) : 0
+      root.rotation.z =
+        animal && hit ? hit * 0.19 * (e.recoil ?? 1) : stunned ? 0.128 * Math.sin(now * 0.024) : 0
       if (animal) {
         const step = snap || stunned ? 0 : Math.min(move * f, dt * cfg.speed * 1.7)
         phase = (phase + (step * 2 * Math.PI) / strideLength) % (2 * Math.PI)

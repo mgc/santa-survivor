@@ -1,3 +1,5 @@
+import { Anticipation, practice } from './client/duel.ts'
+import { wolfNear } from './game/duel.ts'
 import * as T from 'three'
 import type { Room } from '@colyseus/sdk'
 import './hud.css'
@@ -19,6 +21,7 @@ import { build } from './scene.ts'
 import { frameCheck } from './frame-check.ts'
 import { graphicsWarning, isSoftwareRenderer, rendererName } from './graphics.ts'
 
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)')
 const canvas = el<HTMLCanvasElement>('#yard'),
   dialog = el<HTMLDialogElement>('dialog'),
   invite = el<HTMLButtonElement>('#invite'),
@@ -43,6 +46,8 @@ let last = performance.now(),
   sent = 0,
   connected = false,
   round = -1
+let anticipation = new Anticipation()
+const drill = practice((m) => room?.send('practice', { ...m, round }))
 let prediction: Prediction
 let lifts: Lifts
 const keys = new Set<string>()
@@ -75,11 +80,19 @@ function clear() {
 type Press = Omit<Action, 'round' | 'seq' | 'yaw'>
 function press(action: Press) {
   if (!room || !state || !connected || !interruption.hidden) return
+  if (action.key === 'click' && action.choice === undefined)
+    anticipation.begin(
+      state,
+      state.players[room.sessionId],
+      state.now + performance.now() - received,
+      follow.yaw,
+    )
   room.send('press', { ...action, round, seq: ++seq, yaw: follow.yaw })
 }
 function stroke() {
   if (!room || !state || !live(state) || hud.modal || dialog.open) return
   const p = state.players[room.sessionId]
+  if (state.drill && !p.hand) return press({ key: 'f' })
   if (isToolWeapon(p.hand?.kind)) {
     // Only a deliberate harvest stows the tool. A missed attack stays a
     // swing, even if the wolf has moved off a tree by the next room tick.
@@ -142,7 +155,10 @@ function releaseMouse() {
 function menuChanged() {
   // Called in the selection or dismissal gesture so the browser can grant
   // lock immediately. Clearing the drag also rules out a stray release.
-  if (hud.modal || dialog.open) clear()
+  if (hud.modal || dialog.open) {
+    if (state && room && state.players[room.sessionId]?.melee) press({ key: 'unqueue' })
+    clear()
+  }
   syncMouse()
 }
 document.addEventListener('pointerlockerror', lockDenied)
@@ -198,11 +214,38 @@ addEventListener('keydown', (e) => {
     releaseMouse()
     return
   }
+  if (state?.drill && !hud.modal) {
+    if (
+      code === 'Enter' ||
+      code === 'KeyR' ||
+      (/^Digit[1-4]$/.test(code) && state.drill !== 'live')
+    ) {
+      e.preventDefault()
+      room?.send('practice', {
+        round,
+        start: code === 'Enter',
+        reset: code === 'KeyR',
+        kit: code.startsWith('Digit') ? Number(code.slice(-1)) - 1 : -1,
+      })
+      return
+    }
+    if (
+      !['KeyK', 'KeyN'].includes(code) &&
+      (state.drill !== 'live' || /^(Key[HJM]|Tab|Digit)/.test(code))
+    )
+      return
+  }
   if (hud.key(code, state)) {
     e.preventDefault()
     return
   }
   if (hud.modal || !state || !live(state) || keys.has(code)) return
+  if (code.startsWith('Shift') && wolfNear(state, prediction.local)) {
+    e.preventDefault()
+    send()
+    press({ key: 'dodge' })
+    return
+  }
   if (code === 'KeyC') {
     // Drag-only play and browsers without pointer lock can still fire or help.
     e.preventDefault()
@@ -229,12 +272,21 @@ function aiming() {
     interruption.hidden &&
     connected &&
     state &&
+    (!state.drill || state.drill === 'live') &&
     (live(state) || state.phase === 'waiting') &&
     !hud.modal &&
     !dialog.open
   )
 }
+canvas.oncontextmenu = (e) => {
+  if (aiming()) e.preventDefault()
+}
 canvas.onpointerdown = (e) => {
+  if (e.button === 2 && aiming() && state && wolfNear(state, prediction.local)) {
+    e.preventDefault()
+    press({ key: 'guard' })
+    return
+  }
   if (!e.isPrimary || e.button !== 0 || e.ctrlKey || e.altKey || e.metaKey || !aiming()) return
   if (document.pointerLockElement === canvas) {
     if (!releasing) stroke()
@@ -267,7 +319,11 @@ canvas.onpointerup = (e) => {
   if (tap && !document.pointerLockElement && aiming() && room && state && live(state)) {
     // A short first click uses a held tool or weapon in the view direction,
     // just like C. It works even in a browser that refuses pointer lock.
-    if (e.timeStamp - dragStarted < 500 && canStow(state.players[room.sessionId].hand)) stroke()
+    if (
+      e.timeStamp - dragStarted < 500 &&
+      (state.drill || canStow(state.players[room.sessionId].hand))
+    )
+      stroke()
     mouseLook = true
     syncMouse()
   }
@@ -288,11 +344,13 @@ function snapshot(s: World) {
     releaseMouse()
     follow.reset(me)
     follow.resize(innerWidth, innerHeight)
+    anticipation = new Anticipation()
     prediction = new Prediction(me)
     lifts = new Lifts()
     art.reset(!prev || s.phase === 'working')
     hud.reset(received)
   }
+  if (s.drill && s.drill !== 'live' && prev?.drill === 'live') releaseMouse()
   prediction.reconcile(me, s)
 }
 
@@ -305,7 +363,7 @@ function frame(time: number) {
   const now = s.now + clamp(time - received, 0, 500)
   if (live(s) && time - sent >= 1000 / tune.hz - 1) send()
   const people = lifts.update(prediction.advance(control(), dt), dt)
-  const local = prediction.local
+  const local = (people[0] = anticipation.show(prediction.local, now))
   if (!ended(s))
     follow.update(
       people[0],
@@ -314,7 +372,16 @@ function frame(time: number) {
       s.phase === 'siege' ? s.enemies.find((e) => e.kind === 'santa') : undefined,
       s,
     )
+  if (local.melee?.hit && !reducedMotion.matches) {
+    const elapsed = now - local.melee.hit
+    if (elapsed >= 0 && elapsed < 135) {
+      const pulse = Math.sin(elapsed * 0.055) * (1 - elapsed / 135)
+      camera.rotateX(0.009 * pulse)
+      camera.updateMatrixWorld()
+    }
+  }
   hud.update(s, local, people.slice(1), now, time)
+  if (s.drill) drill(s, local, now)
   const active = art.update(s, people, now, dt, camera, hud.guide)
   if (active) renderer.render(active, camera)
   check?.frame(time, performance.now() - before)

@@ -1,3 +1,4 @@
+import { dodging, guarding, melee } from './duel.ts'
 import { bearing, dist, forward, type Vec } from './geometry.ts'
 import { bodyRadius, clearShot, hurt, strike, flash, ignite } from './damage.ts'
 import { barrierGap, clear, free, resolve } from './movement.ts'
@@ -47,7 +48,8 @@ const coal = {
   recover: 980 / santaTempo,
 }
 
-export function attackSpec(e: Pick<Enemy, 'kind' | 'attack'>) {
+export function attackSpec(e: Pick<Enemy, 'kind' | 'attack' | 'quick'>) {
+  if (e.kind === 'wolf' && e.quick) return { ...creature.wolf, windup: 365 }
   if (e.kind === 'santa') {
     if (e.attack === 'stomp') return stomp
     if (e.attack === 'coal') return coal
@@ -205,7 +207,25 @@ function hit(s: World, e: Enemy) {
   let playerHit = false
   for (const p of victims) {
     const at = { x: p.x, z: p.z } // A fatal hit can dismount an elf.
-    if (!hurt(s, p, enemyDamage(s.difficulty, cfg.damage), origin)) continue
+    let damage = enemyDamage(s.difficulty, cfg.damage)
+    if (e.kind === 'wolf') {
+      if (dodging(p, s.now) && s.now - p.dodgeAt <= 185) continue
+      if (guarding(p, s.now) && melee(p.hand?.kind) && Math.cos(bearing(p, e) - p.aim) > 0.32) {
+        const age = e.attackAt - p.guardAt
+        const perfect = age >= 0 && age <= (p.hand.kind === 'sword' ? 190 : 120)
+        flash(s, perfect ? 'parry' : 'block', at, e, { victimId: p.id })
+        playerHit = true
+        if (perfect) {
+          e.stunUntil = s.now + 515
+          e.hitAt = s.now
+          e.opening = s.now + 720
+          p.guardItem = 0
+          continue
+        }
+        damage = Math.ceil(damage * (p.hand.kind === 'sword' ? 0.38 : 0.68))
+      }
+    }
+    if (!hurt(s, p, damage, origin)) continue
     if (e.kind === 'wolf' || e.kind === 'bear') {
       flash(s, e.kind === 'wolf' ? 'wolfBite' : 'bearBite', at, e, { victimId: p.id })
       playerHit = true
@@ -224,9 +244,13 @@ function hit(s: World, e: Enemy) {
     b.hp = Math.max(0, b.hp - enemyDamage(s.difficulty, structureDamage))
   }
   if (e.attack === 'stomp' || e.attack === 'coal') flash(s, e.attack, center, e)
-  else if (!playerHit) flash(s, 'hit', center, e)
+  else if (!playerHit) flash(s, e.kind === 'wolf' ? 'wolfMiss' : 'hit', center, e)
+  if (e.kind === 'wolf' && !playerHit) e.opening = s.now + 530
+  // A missed bite leaves a punishable opening. The wolf then recovers
+  // faster for a follow-up, so walking backwards in a loop is risky.
+  if (e.kind === 'wolf') e.quick = !playerHit && !defenses.length && e.hp <= e.maxHp * 0.6
   cancel(e)
-  e.readyAt = s.now + cfg.recover
+  e.readyAt = s.now + (e.quick ? 540 : cfg.recover)
 }
 
 export class Battle {

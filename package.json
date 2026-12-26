@@ -8,6 +8,7 @@
   },
   "packageManager": "pnpm@10.34.10",
   "scripts": {
+    "wolf": "pnpm build && PORT=4197 node tests/wolf-room.ts",
     "build": "tsc --noEmit && vite build",
     "build:check": "tsc --noEmit && vite build --mode check --base /check/ --outDir dist-game/check",
     "start": "node server.ts",

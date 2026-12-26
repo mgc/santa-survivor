@@ -1,3 +1,4 @@
+import type { Swing } from './duel.ts'
 import type { Vec } from './geometry.ts'
 import type { GearItem, Item } from './items.ts'
 import { spawn } from './yard.ts'
@@ -28,6 +29,11 @@ export type Elf = Vec & {
   hitAt: number
   impactAt: number
   aim: number
+  melee: Swing | null
+  guardAt: number
+  guardItem: number
+  dodgeAt: number
+  dodgeYaw: number
   fireAt: number
   boostAt: number
   chopAt: number
@@ -51,6 +57,9 @@ export const keys = [
   'push',
   'equip',
   'click',
+  'guard',
+  'dodge',
+  'unqueue',
   'queue',
   'craft',
   'store',
@@ -98,6 +107,11 @@ export function newElf(i: number, id = String(i)): Elf {
     hitAt: 0,
     impactAt: 0,
     aim: 0,
+    melee: null,
+    guardAt: 0,
+    guardItem: 0,
+    dodgeAt: 0,
+    dodgeYaw: 0,
     fireAt: 0,
     boostAt: 0,
     chopAt: 0,

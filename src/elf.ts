@@ -1,3 +1,5 @@
+import { bladeTrail } from './blade.ts'
+import { swings, guarding, dodgeTime } from './game/duel.ts'
 import * as T from 'three'
 import { Models, contact, type Model, mix } from './models.ts'
 import { bearing, clamp, diff, dist } from './game/geometry.ts'
@@ -93,6 +95,7 @@ export function elf(scene: T.Scene, m: Models, index: number) {
   })
   const load = new T.Group()
   root.add(load)
+  const streak = bladeTrail(root, load)
   let run = 0,
     phase = 0,
     yaw = 0,
@@ -164,7 +167,30 @@ export function elf(scene: T.Scene, m: Models, index: number) {
       const hit = hs < 390 ? Math.sin((Math.PI * hs) / 390) : 0
       const reach = used < 395 ? Math.sin((Math.PI * used) / 395) : 0
       const fired = now - p.fireAt
-      const attack = Math.sin(Math.PI * clamp(fired / 410, 0, 1))
+      const attackPose = p.melee && p.melee.item === item?.id && !downed ? p.melee : null
+      const guard =
+        guarding(p, now) && !downed
+          ? Math.min(1, (now - p.guardAt) / 55, (400 - now + p.guardAt) / 95)
+          : 0
+      const evade =
+        p.dodgeAt && !downed ? Math.sin(Math.PI * clamp((now - p.dodgeAt) / dodgeTime, 0, 1)) : 0
+      const cfg = swings[attackPose?.kind ?? 'axe']
+      const elapsed = attackPose ? now - attackPose.at : 10000
+      const contact = cfg.contact
+      const smooth = T.MathUtils.smoothstep
+      // Hold the contact pose only on a confirmed hit, then release the
+      // shoulders through the swing. The feet and room keep moving.
+      const age = elapsed - (attackPose?.hit ? clamp(elapsed - contact, 0, cfg.stop) : 0)
+      const sword = attackPose?.kind === 'sword'
+      const side = attackPose?.combo === 2 ? -1 : 1
+      const wide = sword || attackPose?.kind === 'cane'
+      const loadUp = smooth(age, -14, contact * 0.56) * (1 - smooth(age, contact * 0.56, contact))
+      const drive =
+        smooth(age, contact * 0.54, contact) * (1 - smooth(age, contact + 47, cfg.lock + 80))
+      const across =
+        smooth(age, contact - 36, contact + 78) * (1 - smooth(age, contact + 83, cfg.lock + 80))
+      const weight = (attackPose?.combo === 3 ? 1.18 : 1) * drive
+      const attack = attackPose ? drive : Math.sin(Math.PI * clamp(fired / 410, 0, 1))
       const recoiling = item?.kind === 'shotgun' || item?.kind === 'bow'
       const recoil = recoiling
         ? Math.exp(-Math.max(0, fired) * 0.009) *
@@ -198,7 +224,7 @@ export function elf(scene: T.Scene, m: Models, index: number) {
         (1 - T.MathUtils.smoothstep(weaving, 0.85, 1)) *
         (1 - run)
       const target =
-        since < 380 || used < 245 || boost < 295 || fired < 370
+        guard || evade || loadUp || drive || since < 380 || used < 245 || boost < 295 || fired < 370
           ? p.aim
           : flourish > 0.1
             ? bearing(p, wrap)
@@ -245,6 +271,10 @@ export function elf(scene: T.Scene, m: Models, index: number) {
           : p.pushing
             ? 0.235 + 0.116 * run
             : 0.195 * run +
+              0.31 * weight -
+              0.16 * loadUp +
+              0.31 * evade +
+              0.09 * guard +
               0.256 * reach +
               0.37 * lunge -
               0.32 * hit +
@@ -252,7 +282,9 @@ export function elf(scene: T.Scene, m: Models, index: number) {
               0.22 * recoil
       torso.rotation.set(
         cheering ? 0.106 + spring * 0.106 : -lean,
-        0.11 * run * Math.sin(phase) - 0.49 * swing,
+        0.11 * run * Math.sin(phase) -
+          0.49 * swing +
+          side * (0.53 * loadUp - 0.36 * drive - 0.34 * across),
         cheering ? (index % 2 === 0 ? 0.1 : -0.11) * (0.59 + spring) : -turn * 0.265 + 0.13 * hit,
         'YXZ',
       )
@@ -261,7 +293,11 @@ export function elf(scene: T.Scene, m: Models, index: number) {
       const seat = 0.074 + 0.44 * (item ? 1 : swing)
       const hips = downed ? 0.278 - 0.092 * fall : riding ? seat : 0.72
       torso.position
-        .set(0, hips + bob - 0.095 * lunge, -0.218 * lunge)
+        .set(
+          0,
+          hips + bob - 0.095 * lunge - 0.084 * weight - 0.18 * evade - 0.05 * guard,
+          -0.218 * lunge - 0.16 * drive,
+        )
         .sub(new V(0, 0.72, 0).applyQuaternion(torso.quaternion))
       head.rotation.y = -0.042 * Math.sin(time * 2.12 + index) + 0.415 * fall * (index % 2 ? -1 : 1)
       const body = (x: number, y: number, z: number) =>
@@ -296,6 +332,14 @@ export function elf(scene: T.Scene, m: Models, index: number) {
           -0.244 - 0.101 * Math.sin(phase) * run + 0.26 * stroke,
           'YXZ',
         )
+        if (attackPose || guard) {
+          load.position.x += side * (0.14 * loadUp - (wide ? 0.61 : 0.25) * across) - 0.3 * guard
+          load.position.y += (wide ? 0.16 : 0.41) * loadUp - 0.11 * drive + 0.18 * guard
+          load.position.z += 0.42 * loadUp - 0.115 * drive - 0.17 * guard
+          load.rotation.x += (wide ? 0.2 : 0.72) * loadUp - 0.59 * across - 0.46 * guard
+          load.rotation.y += side * (wide ? 1.02 : 0.32) * (across - loadUp)
+          load.rotation.z += side * (wide ? -0.92 : -0.27) * loadUp + 0.62 * guard
+        }
       } else if (item?.kind === 'barrel') {
         load.position.set(0, 0.864 + bob + 0.04 * reach, -0.654 - 0.033 * run)
         load.rotation.set(0.046 * run * Math.cos(phase), 0, turn * 0.074)
@@ -321,6 +365,7 @@ export function elf(scene: T.Scene, m: Models, index: number) {
         )
         load.rotation.set(-0.17, -0.25, -0.33)
       }
+      streak(attackPose?.kind, age - contact, now)
       for (const { side: d, thigh, shin, boot, shoe, arm, fore, mitt } of sides) {
         shoe.visible = shoes
         const stride = phase + (d === 1 ? Math.PI : 0)
@@ -332,7 +377,9 @@ export function elf(scene: T.Scene, m: Models, index: number) {
           (shoes ? 0.135 : 0.112) + air * 0.279,
           sole + 0.073 * air,
         )
-        if ((sighted || placing) && run > 0.01) {
+        ankle.z += d * (0.16 * drive + 0.08 * guard)
+        ankle.x += d * (0.055 * loadUp + 0.09 * guard)
+        if ((sighted || placing || drive || evade || guard) && run > 0.01) {
           // Align the supporting foot to actual travel when strafing.
           const angle = diff(Math.atan2(p.vx, -p.vz), yaw)
           ankle.x -= ankle.z * Math.sin(angle)
@@ -426,6 +473,8 @@ export function elf(scene: T.Scene, m: Models, index: number) {
         } else if (tool) {
           if (d === 1) hand.copy(load.position)
           else if (item?.kind === 'shotgun' || item?.kind === 'bow') hand.set(0.013, 1.019, -0.686)
+          else if (guard || loadUp || drive)
+            hand.lerp(new V(-0.08, 1.05 + 0.14 * loadUp, -0.475), Math.max(guard, loadUp, drive))
           else if (action > 0.01) hand.lerp(new V(0.253, 1.01, -0.638), action)
         } else if (carrying) {
           const target = new V(d * span, 0.018, 0.058)

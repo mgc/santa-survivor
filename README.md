@@ -1,5 +1,17 @@
 # Santa Survivor
 
+## Wolf playtest
+
+Run `pnpm wolf` and open the [practice yard](http://127.0.0.1:4197/). This separate local server starts with one player and also accepts friends through Invite. Each player picks a weapon. Enter starts the encounter for the room, and R returns everyone to equipment selection. Friends in a live fight can revive each other with E.
+
+Use WASD to move and the mouse to aim. Click or press C to attack. F slaps. Shift dodges along your movement direction or backwards from rest. Tap the right mouse button to guard with a weapon. Face the wolf and time it just before contact to parry. Watch its eyes and shoulders. After a miss or parry there is a short opening for a counterattack. A sword's third cut staggers. A cane pushes enemies away. The wolf resists repeated shoves.
+
+A fresh practice wolf takes nine mitten hits. Damage sticks, even when you retreat. One slap leaves its bite on course. If two different elves land slaps within 520 ms, the second interrupts the bite and knocks the wolf back. Spread out so you don't slap a friend.
+
+In a regular campaign the new melee timing, dodge and guard activate within nine metres of a live wolf. Only wolf bites can be parried or evaded with the short protection window. The campaign keeps its existing inventory keys and R still snatches.
+
+## Campaign
+
 Two to six elves share one workshop on December 20–24. Make the toys on the board, wrap them, then put them under the fir before the bell. Miss a line and it comes back tomorrow. On Christmas Eve, either the crew goes on vacation or Santa comes to collect.
 
 [Play locally](http://127.0.0.1:4191/) · [Latest playtest](evidence/workshop/README.md) · [Gameplay trailer](evidence/full/review/santa-survivor-trailer.mp4) · [Winter in the yard · 2-player video with sound](evidence/full/review/winter-in-the-yard.mp4) · [Christmas Eve gameplay](evidence/full/review/christmas-eve.mp4) · [Timber Run](evidence/full/review/timber-run.mp4) · [Offline gallery](evidence/full/review/index.html) · [Daily logs](evidence/full/review/index.html#holiday/log/5) · [Verification and captures](evidence/full/README.md) · [Tuning and balance](docs/simulation.md) · [First-session observation sheet](docs/playtest.md)

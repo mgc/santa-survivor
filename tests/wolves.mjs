@@ -193,7 +193,7 @@ try {
     await until(() => beast().attackAt > 0)
     const started = red.s.now
     const states = []
-    for (const hp of axe ? [67, 42, 17, 0] : [74, 56, 38]) {
+    for (const hp of axe ? [76, 60, 44] : [81, 70, 59]) {
       if (axe) {
         await until(() => red.s.now - red.p.fireAt > 880)
         await red.page.mouse.down()
@@ -223,7 +223,9 @@ try {
       await sleep(106)
       await capture((axe ? 'cleave' : 'bite') + '-' + states.length)
     }
-    assert.equal(red.p.hp > 0, axe)
+    // Neither standing trade wins. An axe needs clean openings.
+    await agree(d.crew, (a) => a.s.players[red.p.id].hp === 0)
+    assert(beast().hp > 0)
     report.duels.push({ item: axe ? 'axe' : 'mitten', states })
   }
   console.log('Standing against one wolf', JSON.stringify(report.duels))

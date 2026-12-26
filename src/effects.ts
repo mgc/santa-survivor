@@ -395,6 +395,39 @@ export function effects(s: T.Scene) {
             // produces the short thwack and the blood event.
             if (dist(me, f) < 16) sounds.play('slap', 0.38 * vol, 1.58 * jitter, side)
             break
+          case 'glance':
+            sounds.play('slap', 0.19 * vol, 1.44 * jitter, side)
+            break
+          case 'wolfMiss':
+          case 'evade':
+            sounds.play('blade', 0.19 * vol, 0.75 * jitter, side)
+            break
+          case 'block':
+          case 'parry':
+            sounds.play('strike', 0.6 * vol, f.kind === 'parry' ? 1.48 : 0.87, side)
+            if (f.kind === 'parry') sounds.play('chime', 0.37 * vol, 1.41, side)
+            burst(f.x, y + 1.18, f.z, f.kind === 'parry' ? 32 : 10, 2.1)
+            break
+          case 'chop':
+          case 'cut':
+          case 'counter':
+            sounds.play(
+              'wallop',
+              (f.kind === 'counter' ? 0.78 : 0.48) * vol,
+              f.kind === 'cut' ? 1.36 * jitter : 0.95 * jitter,
+              side,
+            )
+            sounds.play(f.kind === 'cut' ? 'slap' : 'chop', 0.32 * vol, 1.15 * jitter, side)
+            if (f.kind === 'counter')
+              sounds.play('wolf-whine', 0.3 * vol, 1.12 * jitter, side, 0.035)
+            burst(
+              0.7 * f.x + 0.3 * f.from.x,
+              y + 0.91,
+              0.7 * f.z + 0.3 * f.from.z,
+              f.kind === 'counter' ? 26 : 12,
+              1.98,
+            )
+            break
           case 'wolfBite':
           case 'bearBite':
             sounds.play(

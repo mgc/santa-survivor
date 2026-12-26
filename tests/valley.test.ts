@@ -114,6 +114,8 @@ test('A deliberate tool click gathers only from the named tree or vein. A missed
     t.ok('a', 'click', { choice }, 0)
     assert.equal(a.hand.kind, item)
     t.ok('a', 'click', {}, 0)
+    assert.equal(wolf.hp, wolf.maxHp)
+    t.advance(250)
     assert(wolf.hp < wolf.maxHp)
     s.enemies = []
     t.advance(1000)
