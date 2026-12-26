@@ -1,5 +1,5 @@
 import { bladeTrail } from './blade.ts'
-import { swings, guarding, dodgeTime } from './game/duel.ts'
+import { swings, guarding, guardTime, dodgeTime } from './game/duel.ts'
 import * as T from 'three'
 import { Models, contact, type Model, mix } from './models.ts'
 import { bearing, clamp, diff, dist } from './game/geometry.ts'
@@ -170,7 +170,7 @@ export function elf(scene: T.Scene, m: Models, index: number) {
       const attackPose = p.melee && p.melee.item === item?.id && !downed ? p.melee : null
       const guard =
         guarding(p, now) && !downed
-          ? Math.min(1, (now - p.guardAt) / 55, (400 - now + p.guardAt) / 95)
+          ? Math.min(1, (now - p.guardAt) / 55, (guardTime - now + p.guardAt) / 80)
           : 0
       const evade =
         p.dodgeAt && !downed ? Math.sin(Math.PI * clamp((now - p.dodgeAt) / dodgeTime, 0, 1)) : 0
@@ -264,6 +264,10 @@ export function elf(scene: T.Scene, m: Models, index: number) {
         run * (0.018 + 0.045 * Math.cos(2 * phase)) +
         0.009 * Math.sin(time * 3.1)
       const lunge = swing * T.MathUtils.smoothstep(since, 66, 150)
+      // Lead with the shoulder in the direction of travel while keeping
+      // the wolf in view, even on a backstep or lateral dodge.
+      const dodgeAngle = p.dodgeYaw - yaw
+      const bank = Math.sin(dodgeAngle) * evade
       const lean = downed
         ? 1.09 + 0.309 * fall
         : riding
@@ -273,7 +277,7 @@ export function elf(scene: T.Scene, m: Models, index: number) {
             : 0.195 * run +
               0.31 * weight -
               0.16 * loadUp +
-              0.31 * evade +
+              (0.12 + 0.28 * Math.cos(dodgeAngle)) * evade +
               0.09 * guard +
               0.256 * reach +
               0.37 * lunge -
@@ -285,7 +289,9 @@ export function elf(scene: T.Scene, m: Models, index: number) {
         0.11 * run * Math.sin(phase) -
           0.49 * swing +
           side * (0.53 * loadUp - 0.36 * drive - 0.34 * across),
-        cheering ? (index % 2 === 0 ? 0.1 : -0.11) * (0.59 + spring) : -turn * 0.265 + 0.13 * hit,
+        cheering
+          ? (index % 2 === 0 ? 0.1 : -0.11) * (0.59 + spring)
+          : -turn * 0.265 + 0.13 * hit - 0.38 * bank,
         'YXZ',
       )
       // Brace above the cargo when aiming or striking from a passenger
@@ -295,7 +301,7 @@ export function elf(scene: T.Scene, m: Models, index: number) {
       torso.position
         .set(
           0,
-          hips + bob - 0.095 * lunge - 0.084 * weight - 0.18 * evade - 0.05 * guard,
+          hips + bob - 0.095 * lunge - 0.084 * weight - 0.22 * evade - 0.05 * guard,
           -0.218 * lunge - 0.16 * drive,
         )
         .sub(new V(0, 0.72, 0).applyQuaternion(torso.quaternion))
@@ -303,8 +309,8 @@ export function elf(scene: T.Scene, m: Models, index: number) {
       const body = (x: number, y: number, z: number) =>
         new V(x, y, z).applyQuaternion(torso.quaternion).add(torso.position)
       const gust = cheering ? 0.44 + 0.24 * Math.cos(time * 2.47 + index) + spring * 0.39 : run
-      cap(lag, gust, time, fall)
-      cape(cheering ? -0.514 + lag : lag, riding ? 0.947 : gust, time, fall)
+      cap(lag - 0.36 * bank, gust, time, fall)
+      cape(cheering ? -0.514 + lag : lag - 0.62 * bank, riding ? 0.947 : gust, time, fall)
       const carrying = !!item
       const tool = canStow(item)
       const action = Math.max(stroke, attack)

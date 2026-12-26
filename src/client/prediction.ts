@@ -1,5 +1,6 @@
 import { MathUtils } from 'three'
 import { diff, dist } from '../game/geometry.ts'
+import { dodging } from '../game/duel.ts'
 import { walk } from '../game/movement.ts'
 import type { Control, Elf, Input } from '../game/player.ts'
 import { tune } from '../game/rules.ts'
@@ -28,6 +29,7 @@ export class Prediction {
   readonly remotes = new Map<string, Elf>()
   private pending: Input[] = []
   private world?: World
+  private now = 0
   private people: Elf[] = []
   constructor(me: Elf) {
     this.local = { ...me }
@@ -50,6 +52,7 @@ export class Prediction {
   reconcile(me: Elf, s: World) {
     const fresh = !this.world || this.world.round !== s.round
     this.world = s
+    this.now = s.now
     const others = Object.values(s.players).filter((p) => p.connected && p.id !== me.id)
     for (const id of this.remotes.keys()) if (!s.players[id]?.connected) this.remotes.delete(id)
     for (const other of others)
@@ -64,7 +67,10 @@ export class Prediction {
       return
     }
     const corrected = { ...me }
-    if (live(s)) for (const u of this.pending) walk(corrected, u, 1 / tune.hz, others, s)
+    // A dodge has a committed direction. Replaying pending steering packets
+    // at its initial speed would teleport the elf ahead on a slow link.
+    if (live(s) && !dodging(me, s.now))
+      for (const u of this.pending) walk(corrected, u, 1 / tune.hz, others, s)
     const blend = fresh || dist(local, corrected) > 1 || changedSupport(local, me) ? 1 : 0.28
     Object.assign(local, me, {
       x: MathUtils.lerp(local.x, corrected.x, blend),
@@ -78,11 +84,13 @@ export class Prediction {
     const s = this.world
     if (!s) return this.people
     const local = this.local
+    // Keep the dash decelerating between snapshots, even if one arrives late.
+    this.now += dt * 1000
     const walking = 1 - Math.exp(-dt * 19)
     const riding = 1 - Math.exp(-dt * 26) // Same rate as the runners in goods.ts.
     if (passenger(local) || local.on) {
       smooth(local, s.players[local.id], passenger(local) ? riding : walking)
-    } else if (live(s)) walk(local, control, dt, this.people.slice(1), s)
+    } else if (live(s)) walk(local, control, dt, this.people.slice(1), s, this.now)
     local.yaw = control.yaw
     for (const [id, remote] of this.remotes) {
       const next = s.players[id]

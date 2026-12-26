@@ -1,4 +1,4 @@
-import { dodging, guarding, melee } from './duel.ts'
+import { dodging, guarding, melee, parryTime } from './duel.ts'
 import { bearing, dist, forward, type Vec } from './geometry.ts'
 import { bodyRadius, clearShot, hurt, strike, flash, ignite } from './damage.ts'
 import { barrierGap, clear, free, resolve } from './movement.ts'
@@ -207,12 +207,18 @@ function hit(s: World, e: Enemy) {
   let playerHit = false
   for (const p of victims) {
     const at = { x: p.x, z: p.z } // A fatal hit can dismount an elf.
-    let damage = enemyDamage(s.difficulty, cfg.damage)
+    const damage = enemyDamage(s.difficulty, cfg.damage)
     if (e.kind === 'wolf') {
       if (dodging(p, s.now) && s.now - p.dodgeAt <= 185) continue
-      if (guarding(p, s.now) && melee(p.hand?.kind) && Math.cos(bearing(p, e) - p.aim) > 0.32) {
+      // The room can resolve a bite up to one tick after contact. Judge
+      // block and parry at contact so that tick cannot shorten a guard.
+      if (
+        guarding(p, e.attackAt) &&
+        melee(p.hand?.kind) &&
+        Math.cos(bearing(p, e) - p.aim) > 0.32
+      ) {
         const age = e.attackAt - p.guardAt
-        const perfect = age >= 0 && age <= (p.hand.kind === 'sword' ? 190 : 120)
+        const perfect = age <= parryTime(p.hand.kind)
         flash(s, perfect ? 'parry' : 'block', at, e, { victimId: p.id })
         playerHit = true
         if (perfect) {
@@ -222,7 +228,10 @@ function hit(s: World, e: Enemy) {
           p.guardItem = 0
           continue
         }
-        damage = Math.ceil(damage * (p.hand.kind === 'sword' ? 0.38 : 0.68))
+        // Chip damage still lands. Keep the block cue instead of playing a
+        // second full bite over it and replacing “Blocked” in the HUD.
+        hurt(s, p, Math.ceil(damage * (p.hand.kind === 'sword' ? 0.38 : 0.68)), origin)
+        continue
       }
     }
     if (!hurt(s, p, damage, origin)) continue

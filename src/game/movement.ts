@@ -1,4 +1,4 @@
-import { dodging, guarding, locked, swings } from './duel.ts'
+import { dodging, dodgeTime, guarding, locked, swings } from './duel.ts'
 import { angle, bearing, clamp, dist, gap, type Vec, type Obstacle } from './geometry.ts'
 import type { Control, Elf } from './player.ts'
 import type { Defense, World } from './world.ts'
@@ -96,12 +96,18 @@ export function speed(p: Elf, s?: World) {
 
 // Used both by prediction and the authoritative room. Stack and seat
 // transforms are driven by the carrier and runners, never the rider.
-export function walk(p: Elf, u: Control, dt: number, others: Elf[] = [], s?: World) {
+export function walk(
+  p: Elf,
+  u: Control,
+  dt: number,
+  others: Elf[] = [],
+  s?: World,
+  now = s?.now ?? 0,
+) {
   p.yaw = u.yaw
   if (!p.connected || p.on || (p.sled && !p.pushing)) return
   const len = Math.hypot(u.x, u.z)
   if (len > 0.08) p.face = angle(u.x, u.z)
-  const now = s?.now ?? 0
   const m = p.melee
   const planted = s && locked(p, now)
   const k = (speed(p, s) / Math.max(1, len)) * (planted ? 0.21 : s && guarding(p, now) ? 0.44 : 1)
@@ -112,7 +118,10 @@ export function walk(p: Elf, u: Control, dt: number, others: Elf[] = [], s?: Wor
   p.vx += dx * t
   p.vz += dz * t
   if (p.hp && s && dodging(p, now)) {
-    const rush = 9.6 - (now - p.dodgeAt) * 0.019
+    // Burst from the planted foot, then ease back to running speed so the
+    // player can immediately steer or brake at the end of the dodge.
+    const progress = (now - p.dodgeAt) / dodgeTime
+    const rush = tune.speed + 9.4 * (1 - progress * progress * (3 - 2 * progress))
     p.vx = Math.sin(p.dodgeYaw) * rush
     p.vz = -Math.cos(p.dodgeYaw) * rush
   }

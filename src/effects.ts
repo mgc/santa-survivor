@@ -398,8 +398,10 @@ export function effects(s: T.Scene) {
           case 'glance':
             sounds.play('slap', 0.19 * vol, 1.44 * jitter, side)
             break
-          case 'wolfMiss':
           case 'evade':
+            sounds.play('blade', 0.29 * vol, 1.08 * jitter, side)
+            break
+          case 'wolfMiss':
             sounds.play('blade', 0.19 * vol, 0.75 * jitter, side)
             break
           case 'block':

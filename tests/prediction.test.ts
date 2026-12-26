@@ -176,3 +176,32 @@ test('assisted hops clear the carrier, land to one side and never move the actua
     assert.equal(lift.update(crew, dt)[1], b)
   }
 })
+
+test('pending inputs and a delayed snapshot cannot repeat the dodge burst', () => {
+  for (const fps of [30, 60, 120]) {
+    const s = newWorld()
+    s.phase = 'working'
+    s.now = 5000
+    const red = (s.players.a = newElf(0, 'a'))
+    red.x = 0
+    red.z = 7
+    const view = new Prediction(red)
+    receive(view, s)
+    for (let seq = 1; seq <= 5; seq++) view.sent({ ...idle, seq, round: s.round })
+    red.dodgeAt = s.now
+    red.dodgeYaw = Math.PI
+    s.now += 1000 / tune.hz
+    // The first snapshot is one step into a backstep. Delay the next one
+    // past the landing and check every visible frame for overshoot.
+    red.z += 0.48
+    red.vz = 14.5
+    receive(view, s)
+    assert(view.local.z <= red.z)
+    for (let i = 0; i < fps / 2; i++) {
+      const z = view.advance(idle, 1 / fps)[0].z
+      assert(z < 9.8)
+    }
+    assert(view.local.z > 9)
+    assert.equal(view.local.vz, 0)
+  }
+})

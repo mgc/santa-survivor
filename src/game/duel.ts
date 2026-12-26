@@ -21,7 +21,8 @@ export type Swing = {
 export const dodgeTime = 235,
   dodgeDelay = 1680,
   guardDelay = 975,
-  guardTime = 400
+  guardTime = 550
+export const parryTime = (kind: Melee) => (kind === 'sword' ? 230 : 175)
 export const mittenDamage = 11
 export const bufferTime = 155
 export function melee(k: unknown): k is Melee {
@@ -37,7 +38,7 @@ export function locked(p: Elf, now: number) {
   return p.melee && now - p.melee.at < swings[p.melee.kind].lock
 }
 export function guarding(p: Elf, now: number) {
-  return p.guardAt && now - p.guardAt < guardTime && p.guardItem === p.hand?.id
+  return p.guardAt && now >= p.guardAt && now - p.guardAt < guardTime && p.guardItem === p.hand?.id
 }
 export function dodging(p: Elf, now: number) {
   return p.dodgeAt && now - p.dodgeAt < dodgeTime

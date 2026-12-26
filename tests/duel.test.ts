@@ -115,6 +115,69 @@ test('early guards take chip damage and a guard facing away fails', () => {
     assert.equal(a.hp, hp)
   }
 })
+test('block and parry are judged at bite contact even when the room resolves it a tick later', () => {
+  for (const [kit, age, cue, hp] of [
+    ['axe', 175, 'parry', 100],
+    ['axe', 176, 'block', 75],
+    ['sword', 230, 'parry', 100],
+    ['sword', 231, 'block', 86],
+    ['axe', 534, 'block', 75],
+    ['axe', 549, 'block', 75],
+    ['axe', 550, 'wolfBite', 64],
+  ] as const) {
+    const { t, s, a, wolf } = fight(kit)
+    t.send('a', 'guard', {}, 0)
+    wolf.attackAt = a.guardAt + age
+    t.game.step(wolf.attackAt + 26)
+    assert.equal(a.hp, hp)
+    const events = s.flashes.filter((f) => f.victimId === a.id)
+    assert.deepEqual(
+      events.map((f) => f.kind),
+      [cue],
+    )
+  }
+})
+test('tapping dodge bursts in the chosen direction and settles quickly on release', () => {
+  for (const [x, z] of [
+    [0, 0],
+    [1, 0],
+    [-1, 1],
+  ]) {
+    const { t, s, a } = fight()
+    const start = { x: a.x, z: a.z }
+    const steer = (x: number, z: number) =>
+      t.game.input(a.id, { round: s.round, seq: ++t.sequence, x, z, yaw: 0 }, s.now)
+    steer(x, z)
+    t.send('a', 'dodge', {}, 0)
+    steer(0, 0)
+    t.step(3)
+    assert(dist(a, start) > 1.2)
+    t.step(10)
+    const distance = dist(a, start)
+    assert(distance > 2.4 && distance < 2.8)
+    assert.equal(Math.hypot(a.vx, a.vz), 0)
+    const expectedX = (distance * x) / (Math.hypot(x, z) || 1)
+    assert(Math.abs(a.x - start.x - expectedX) < 0.001)
+    assert(a.z >= start.z)
+  }
+})
+test('a faster backstep still stops at a barricade', () => {
+  const { t, s, a } = fight()
+  s.defenses.push({
+    kind: 'barricade',
+    x: a.x,
+    z: a.z + 1.7,
+    yaw: 0,
+    id: ++s.serial,
+    hp: 180,
+    fireAt: 0,
+    hitAt: 0,
+  })
+  const start = a.z
+  t.send('a', 'dodge', {}, 0)
+  t.step(12)
+  assert(a.z > start + 0.7 && a.z < start + 0.9)
+})
 test('dodge moves in the held direction, avoids a bite and cannot repeat immediately', () => {
   const { t, s, a } = fight()
   t.step(10)
