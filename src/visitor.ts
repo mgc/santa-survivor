@@ -130,6 +130,9 @@ function twoFeet(m: Models, parent: T.Group, boss: boolean, hand?: T.Vector3) {
     body.position.y =
       (boss ? 0.096 : 0.031) * (Math.sin(t * 2.129) * 0.37 + Math.cos(phase * 2) * run)
     body.rotation.set(0.054 * wind - 0.149 * lunge + 0.067 * stagger, 0.11 * walk, -0.064 * stagger)
+    // Pull back one shoulder, then carry the striking arm across the
+    // target. The other arm stays low so the sweep differs from a stomp.
+    body.rotation.y += 0.34 * wind - 0.48 * lunge
     if (hood) {
       hood.rotation.z = 0
       hood.rotation.x = 0.064 * Math.sin(t * 2.77) + 0.247 * lunge - 0.181 * wind
@@ -142,6 +145,14 @@ function twoFeet(m: Models, parent: T.Group, boss: boolean, hand?: T.Vector3) {
       eye.material.opacity = 0.57 + 0.42 * wind
       arm.rotation.x = (boss ? 0.173 : 0.56) * walk * side + 0.163 + 1.965 * wind + 0.56 * lunge
       arm.rotation.z = side * ((boss ? 0.154 : 0.36) + 0.377 * wind + 0.032 * Math.sin(t * 2.7))
+      if (side === -1) {
+        arm.rotation.x += 0.31 * wind + (boss ? 0.2 : 0.66) * lunge
+        arm.rotation.z += side * (0.44 * wind - 0.53 * lunge)
+        arm.rotation.y = 0.29 * wind - 0.48 * lunge
+      } else {
+        arm.rotation.x -= 1.46 * wind + 0.56 * lunge
+        arm.rotation.z -= 0.22 * wind
+      }
       leg.rotation.x = -walk * side * (boss ? 0.356 : 0.665)
       const lift = Math.max(0, Math.cos(phase) * side) * run
       // Shorten the standing leg at the forward and aft ends of its arc.
@@ -300,14 +311,18 @@ function bear(m: Models, parent: T.Group) {
     down = 0,
     sideways = 1,
   ) => {
+    // The bear plants its back feet and lifts both forepaws. The paws
+    // come down with the jaw, then the weight settles over the front legs.
+    const rear = smooth(wind, 0.08, 0.71)
     const slump = smooth(down, 108, 566)
     torso.rotation.set(
-      0.089 * wind - 0.359 * lunge + 0.06 * stagger,
+      0.265 * rear - 0.235 * lunge + 0.1 * stagger,
       0.071 * run * Math.sin(phase),
       0.035 * Math.sin(t * 3),
     )
     torso.position.y =
-      0.804 + 0.035 * run * Math.cos(phase * 2) + 0.013 * Math.sin(t * 4.1) + 0.072 * wind
+      0.804 + 0.035 * run * Math.cos(phase * 2) + 0.013 * Math.sin(t * 4.1) + 0.14 * rear
+    torso.position.z = 0.084 * rear - 0.19 * lunge + 0.095 * stagger
     mask.rotation.x = -0.08 + 0.108 * Math.sin(phase * 2) * run + 0.421 * wind - 0.112 * lunge
     mask.rotation.y = 0.087 * Math.sin(t * 2.813)
     crown.rotation.set(
@@ -325,10 +340,12 @@ function bear(m: Models, parent: T.Group) {
       const step = Math.sin(angle) * run
       const air = Math.max(0, -Math.cos(angle)) * run
       const kneeBias = end * (0.113 + 0.477 * air)
-      hip.rotation.x = step * 0.498 + kneeBias
+      const lift = end === -1 ? rear : 0
+      hip.rotation.x = step * 0.498 + kneeBias + lift * 0.82
       hip.rotation.x += slump * (side === sideways ? 0.5 : 0.24) * end
-      paw.rotation.x = -2 * kneeBias - slump * 0.428 * end
-      hip.position.y = 0.85 - 0.073 * step ** 2 + 0.047 * air
+      paw.rotation.x = -2 * kneeBias - 0.55 * lift - slump * 0.428 * end
+      hip.position.y = 0.85 - 0.073 * step ** 2 + 0.047 * air + 0.25 * lift
+      hip.position.z = end * 0.517 - (end === -1 ? 0.14 * lunge : 0)
     }
   }
 }
@@ -615,10 +632,11 @@ export function visitor(scene: T.Scene, m: Models, hand?: T.Vector3) {
       const wind = swinging ? clamp(1 - (e.attackAt - now) / cfg.windup, 0, 1) : 0
       const lungeTime = kind === 'santa' ? 264 / santaTempo : 264
       const lunge = clamp(1 - Math.abs(now - lastStrike) / lungeTime, 0, 1)
-      const hit = animal
-        ? smooth(now - e.hitAt, 0, 42) * (1 - smooth(now - e.hitAt, 56, 270)) +
-          0.26 * Math.sin(Math.PI * clamp((now - (e.mitten?.at ?? 0)) / 170, 0, 1))
-        : Math.sin(Math.PI * clamp((now - e.hitAt) / 380, 0, 1))
+      const hit =
+        (animal
+          ? smooth(now - e.hitAt, 0, 42) * (1 - smooth(now - e.hitAt, 56, 270))
+          : Math.sin(Math.PI * clamp((now - e.hitAt) / 380, 0, 1))) +
+        0.26 * Math.sin(Math.PI * clamp((now - (e.mitten?.at ?? 0)) / 170, 0, 1))
       if (marker && swinging && !cinema && !stunned) {
         const { target, circle, timer } = marker
         target.visible = true

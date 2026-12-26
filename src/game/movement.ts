@@ -144,7 +144,10 @@ export function walk(
   }
   if (s && p.hp && !p.sled && !p.y)
     for (const q of s.enemies)
-      if (q.kind === 'wolf' && q.hp && dist(p, q) < 1.09) repel(p, p.x - q.x, p.z - q.z, 1.09)
+      if (q.hp && q.kind !== 'santa') {
+        const gap = q.kind === 'bear' ? 1.52 : q.kind === 'wolf' ? 1.09 : 0.83
+        if (dist(p, q) < gap) repel(p, p.x - q.x, p.z - q.z, gap)
+      }
   resolve(p, tune.radius, s)
 }
 

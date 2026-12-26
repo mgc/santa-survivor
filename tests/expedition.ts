@@ -30,6 +30,8 @@ import {
 import { crafts, recipes } from '../src/game/recipes.ts'
 import { match, unmade, wispNeed } from '../src/game/orders.ts'
 import { target } from '../src/game/interaction.ts'
+import { dodgeDelay, dodging, mittenDelay } from '../src/game/duel.ts'
+import { attackSpec } from '../src/game/combat.ts'
 import { slapTarget } from '../src/game/slap.ts'
 import { budget } from '../src/game/planner.ts'
 import type { Difficulty } from '../src/game/difficulty.ts'
@@ -99,7 +101,22 @@ export class Expedition {
     const s = this.s
     if (s.dusk)
       for (const p of Object.values(s.players)) {
-        if (!p.hp || p.impactAt || s.now - p.swingAt < tune.cooldown) continue
+        if (!p.hp || p.impactAt || dodging(p, s.now)) continue
+        // Save a tap for the bite. A slap started in the last quarter
+        // second would keep our hands busy right through the dodge.
+        if (!p.dodgeAt || s.now - p.dodgeAt >= dodgeDelay) {
+          const threat = s.enemies.find(
+            (e) =>
+              e.attackAt > s.now &&
+              e.attackAt - s.now < 250 &&
+              dist(p, e.attackPos) < attackSpec(e).radius + 0.2,
+          )
+          if (threat) {
+            if (threat.attackAt - s.now < 85) this.t.send(p.id, 'dodge', {}, bearing(p, threat))
+            continue
+          }
+        }
+        if (s.now - p.swingAt < mittenDelay) continue
         const danger = s.enemies.find(
           (e) => e.hp > 0 && dist(p, e) < 2.21 && clear(p, e, undefined, s),
         )
@@ -142,7 +159,7 @@ export class Expedition {
   }
   *press(id: string, key: Action['key'], args: Choice = {}, face?: Vec): Script {
     const p = this.s.players[id]
-    while (p.impactAt) yield
+    while (p.impactAt || dodging(p, this.s.now)) yield
     const yaw = face ? bearing(p, face) : p.yaw
     const block = this.t.send(id, key, args, yaw)
     if (block)
@@ -350,8 +367,8 @@ export class Expedition {
     yield* this.unload(id)
     this.fenTrip = seconds(s.now - begin)
     this.wispTime = seconds(s.now - (s.deadline - tune.duskStart))
-    // Draw pursuing wolves across the yard instead of standing shoulder
-    // to shoulder with the courier inside the same bite.
+    // Run parallel lanes across the yard. They are close enough for a
+    // paired slap, but far enough apart to keep a bite from catching both.
     const maker = this.t.b
     const end = s.now + (this.lead ? 21_000 : 9500)
     while (s.now < end) {
@@ -359,7 +376,7 @@ export class Expedition {
       if (maker.hp && !danger && end - s.now < 6400) break
       if (!p.hp) break
       if (maker.hp && danger) {
-        yield* this.go(id, { x: p.x < 3 ? 8 : -2, z: 2 }, maker, 0.5)
+        yield* this.go(id, { x: p.x < 3 ? 8 : -2, z: 1 }, maker, 0.5)
         continue
       }
       const flank = { x: maker.x + 0.4, z: maker.z + 1.32 }
@@ -479,8 +496,9 @@ export class Expedition {
           room -= qty
         }
       while (!s.mill.output.length || !b.hp) {
+        // Lead the pack past the chest where the courier can join us.
         if (b.hp && s.dusk && s.enemies.some((e) => dist(e, b) < 6))
-          yield* this.go('b', { x: b.x < 7 ? 11 : 3, z: -1.9 }, mill, 0.5)
+          yield* this.go('b', { x: b.x < 2 ? 11 : -2, z: -1.9 }, mill, 0.5)
         else yield
       }
       if (dist(b, mill) > tune.reach.mill) yield* this.station('b', mill)

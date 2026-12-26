@@ -1,4 +1,4 @@
-import { swings } from '../src/game/duel.ts'
+import { melee, swings } from '../src/game/duel.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { exposed } from '../src/client/aim.ts'
@@ -37,8 +37,12 @@ test('all weapons have cooldown, reach, friendly-fire and damage; a grenade is s
     t.by('b', tree)
     const e = spawnEnemy(s, 'bear', { x: a.x, z: a.z - 1.5 })
     t.ok('a', 'click', {}, 0, cfg.cooldown)
-    assert.equal(e.hp, e.maxHp - cfg.damage)
-    if (k === 'cane') assert(dist(e, a) > 2.3)
+    if (melee(k)) {
+      assert.equal(e.hp, e.maxHp)
+      t.advance(swings[k].contact)
+      assert.equal(e.hp, e.maxHp - swings[k].damage)
+      assert.equal(dist(e, a), 1.5, 'a bear holds its ground')
+    } else assert.equal(e.hp, e.maxHp - cfg.damage)
   }
 })
 

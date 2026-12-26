@@ -209,6 +209,10 @@ export function effects(s: T.Scene) {
         // against the live clock so leaving the ridge cancels distant foley.
         for (const c of state.crows) {
           if (c.mode !== 'dive' || !c.mark || !c.hitAt) continue
+          if (c.lockedAt && now < c.hitAt && changed('tuck' + c.id, c.lockedAt)) {
+            const near = 1 - T.MathUtils.smoothstep(dist(me, c.mark), 2, 13)
+            sounds.play('wings', 0.32 * near, 1.36, pan(c.mark))
+          }
           const since = now - c.hitAt
           if (since < -24 || since > 135 || !changed('flight' + c.id, c.hitAt)) continue
           const near = 1 - T.MathUtils.smoothstep(dist(me, c.mark), 2, 13)
@@ -328,12 +332,12 @@ export function effects(s: T.Scene) {
             e.attackAt > now &&
             dist(me, e) < 10.5
           ) {
-            if (e.kind === 'minion') sounds.play('strike', 0.17 * close(e), 0.72)
+            if (e.kind === 'minion') sounds.play('strike', 0.26 * close(e), 0.72, pan(e))
             else
               sounds.play(
                 e.kind === 'wolf' ? 'snarl' : 'growl',
                 0.41 * close(e),
-                0.89 + Math.random() * 0.17,
+                e.kind === 'bear' ? (e.quick ? 1.14 : 0.78) : 0.89 + Math.random() * 0.17,
                 pan(e),
               )
             nextWarning = now + 512
@@ -390,6 +394,8 @@ export function effects(s: T.Scene) {
               sounds.play(bird === 1 ? 'caw-rough' : 'caw', 0.54 * level, rate, side)
             break
           }
+          case 'crowMiss':
+            break
           case 'crowHit':
             // The wing rush is also audible on a miss. Only contact
             // produces the short thwack and the blood event.
@@ -398,8 +404,20 @@ export function effects(s: T.Scene) {
           case 'glance':
             sounds.play('slap', 0.19 * vol, 1.44 * jitter, side)
             break
+          case 'teamSlap':
+            sounds.play('slap', 0.54 * vol, 0.91 * jitter, side)
+            sounds.play('wallop', 0.42 * vol, 1.18 * jitter, side)
+            burst(f.x, y + 0.78, f.z, 20, 1.72)
+            break
           case 'evade':
             sounds.play('blade', 0.29 * vol, 1.08 * jitter, side)
+            break
+          case 'guardHit':
+            sounds.play('strike', 0.47 * vol, 0.8 * jitter, side)
+            sounds.play('wallop', 0.46 * vol, 0.95 * jitter, side)
+            break
+          case 'miss':
+            sounds.play('blade', 0.27 * vol, 0.63 * jitter, side)
             break
           case 'wolfMiss':
             sounds.play('blade', 0.19 * vol, 0.75 * jitter, side)
@@ -420,8 +438,11 @@ export function effects(s: T.Scene) {
               side,
             )
             sounds.play(f.kind === 'cut' ? 'slap' : 'chop', 0.32 * vol, 1.15 * jitter, side)
-            if (f.kind === 'counter')
-              sounds.play('wolf-whine', 0.3 * vol, 1.12 * jitter, side, 0.035)
+            if (f.kind === 'counter') {
+              if (f.enemyKind === 'wolf')
+                sounds.play('wolf-whine', 0.3 * vol, 1.12 * jitter, side, 0.035)
+              else sounds.play('strike', 0.32 * vol, 1.34 * jitter, side, 0.035)
+            }
             burst(
               0.7 * f.x + 0.3 * f.from.x,
               y + 0.91,

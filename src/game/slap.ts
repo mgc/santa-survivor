@@ -15,8 +15,7 @@ export function canSlap(p: Elf, q: Victim, now: number, s?: World) {
   return (
     tune.slap &&
     p.hp > 0 &&
-    (!p.swingAt ||
-      now - p.swingAt >= ('kind' in q && q.kind === 'wolf' ? mittenDelay : tune.cooldown)) &&
+    (!p.swingAt || now - p.swingAt >= ('kind' in q ? mittenDelay : tune.cooldown)) &&
     (!('hp' in q) || q.hp > 0) &&
     (!('explosive' in q) || (q.explodeAt === undefined && q.carrier !== p.id)) &&
     (!('y' in q) || Math.abs(q.y - p.y) < 1.9) &&
@@ -51,17 +50,22 @@ export function impact(p: Elf, id: string | number | undefined, s: World) {
       : (s.enemies.find((e) => e.id === id) ?? s.barrels.find((b) => b.id === id))
   if (!q || !p.hp || dist(p, q) > reach(q) + 0.18 || !clear(p, q, undefined, s)) return
   if ('kind' in q) {
-    if (q.kind !== 'wolf') return strike(s, q, 18, p, 1.25)
     if (!q.hp) return
     const first = q.mitten
-    if (first && first.by !== p.id && s.now - first.at < 520) {
+    if (
+      (q.kind === 'wolf' || q.kind === 'minion') &&
+      first &&
+      first.by !== p.id &&
+      s.now - first.at < 520
+    ) {
       delete q.mitten
-      strike(s, q, mittenDamage, p, 1.25)
+      strike(s, q, mittenDamage, p, 1.25, false, 'teamSlap')
       q.readyAt = s.now + 1000
       return
     }
-    // A lone slap can finish a badly wounded wolf but never cancels a bite.
-    if (q.hp <= mittenDamage) return strike(s, q, mittenDamage, p)
+    // A slap can finish any wounded foe. Bears and Santa hold their ground.
+    if (q.kind === 'santa' || q.hp <= mittenDamage)
+      return strike(s, q, mittenDamage, p, 0, false, 'glance')
     q.hp -= mittenDamage
     q.mitten = { at: s.now, by: p.id }
     flash(s, 'glance', q, p, { victimId: p.id })

@@ -1,8 +1,10 @@
 // Shared by the room, local pose prediction and the HUD. Times use the room clock.
-import { dist } from './geometry.ts'
+import { timber } from './terrain.ts'
+import { bearing, dist, type Vec } from './geometry.ts'
 import type { Elf } from './player.ts'
 import type { World } from './world.ts'
 
+export const trials = ['wolf', 'bear', 'minion', 'crows', 'santa'] as const
 export const swings = {
   axe: { contact: 213, recover: 860, lock: 505, damage: 16, counter: 23, stop: 62 },
   pickaxe: { contact: 229, recover: 900, lock: 540, damage: 14, counter: 20, stop: 66 },
@@ -29,8 +31,15 @@ export const bufferTime = 155
 export function melee(k: unknown): k is Melee {
   return k === 'axe' || k === 'pickaxe' || k === 'sword' || k === 'cane'
 }
-export function wolfNear(s: World, p: Elf) {
-  return s.enemies.some((e) => e.kind === 'wolf' && e.hp && dist(p, e) < 9)
+export function combatNear(s: World, p: Elf) {
+  return (
+    s.enemies.some(
+      (e) => e.hp && (dist(p, e) < 9 || (e.attack === 'coal' && dist(p, e.attackPos) < 6)),
+    ) ||
+    (s.crows.length > 0 &&
+      dist(p, timber) < 15 &&
+      s.crows.some((c) => c.mode !== 'perch' && c.mode !== 'return'))
+  )
 }
 export function recovery(m: Swing) {
   return swings[m.kind].recover + (m.combo === 3 ? 220 : 0)
@@ -43,6 +52,14 @@ export function guarding(p: Elf, now: number) {
 }
 export function dodging(p: Elf, now: number) {
   return p.dodgeAt && now - p.dodgeAt < dodgeTime
+}
+// Check the instant of contact, independent of the next server tick.
+// A dive comes from above. A ground attack requires facing its source.
+export function defense(p: Elf, at: number, source?: Vec) {
+  if (p.dodgeAt && p.dodgeAt <= at && at - p.dodgeAt <= 185) return 'dodge'
+  if (!guarding(p, at) || !melee(p.hand?.kind)) return
+  if (source && Math.cos(bearing(p, source) - p.aim) <= 0.32) return
+  return at - p.guardAt <= parryTime(p.hand.kind) ? 'parry' : 'block'
 }
 export function windup(p: Elf, kind: Melee, at: number, aim: number): Swing {
   const last = p.melee

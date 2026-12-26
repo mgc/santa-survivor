@@ -13,12 +13,12 @@ import {
   shot,
   shots,
   sleep,
-  tune,
   replay,
   until,
 } from './driver.mjs'
 import { attackSpec, lungeReach } from '../src/game/combat.ts'
 import { target } from '../src/game/interaction.ts'
+import { mittenDelay } from '../src/game/duel.ts'
 import { slapTarget } from '../src/game/slap.ts'
 import { clear, free } from '../src/game/movement.ts'
 import { clamp, forward } from '../src/game/geometry.ts'
@@ -198,10 +198,16 @@ export async function fight(a, b, record) {
   if (threat) goal = dodge(a, threat, santa, record, spacing)
   const face = assist && !threat ? friend : (small ?? santa)
   const aimed = await steer(a, goal, bearing(p, face))
+  // Save the end of the sweep for a dodge if we cannot walk clear.
+  if (threat?.attack === 'swing' && threat.attackAt - s.now <= 325) {
+    if (threat.attackAt - s.now <= 170 && dist(p, threat) <= attackSpec(threat).reach + lungeReach)
+      await key(a, 'Shift')
+    return
+  }
   if (
     !assist &&
     !jumping &&
-    s.now - p.swingAt >= tune.cooldown &&
+    s.now - p.swingAt >= mittenDelay &&
     slapTarget({ ...p, yaw: aimed }, s)?.kind
   ) {
     await key(a, 'f')

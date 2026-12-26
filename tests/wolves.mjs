@@ -128,7 +128,7 @@ try {
   await sleep(55)
   await capture('maul')
   await capture('bear-bite')
-  assert.equal(blue.p.hp, 71)
+  assert.equal(blue.p.hp, 48)
   // Two ordinary shotgun volleys take down a pack. The second volley
   // exercises reuse after the fall and the short flash have expired.
   await Promise.all([look(red, 0.146), look(blue, 0.412)])

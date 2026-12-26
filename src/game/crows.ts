@@ -1,3 +1,4 @@
+import { defense } from './duel.ts'
 import { flash, hurt } from './damage.ts'
 import { difficultyRules, enemyDamage } from './difficulty.ts'
 import { bearing, clamp, diff, dist, type Vec } from './geometry.ts'
@@ -96,7 +97,7 @@ export function crowPose(c: Crow, at: number) {
   return { x: p.x, y: p.y, z: p.z, yaw, pitch, bank, airborne: true, progress }
 }
 
-const perched = (id: number): Crow => ({ id, mode: 'perch', epoch: 0, start: 0, end: 0 })
+export const perched = (id: number): Crow => ({ id, mode: 'perch', epoch: 0, start: 0, end: 0 })
 
 const inRange = (p: Vec) => p.z <= -70 && dist(p, timber) <= 13.7
 
@@ -119,7 +120,7 @@ function commit(c: Crow, p: Elf, s: World) {
   const leadTime = seconds * (4.75 / Math.max(4.75, Math.hypot(p.vx, p.vz)))
   for (const lead of [leadTime, 0]) {
     const mark = { x: p.x + lead * p.vx, z: p.z + lead * p.vz }
-    const leg = { ...c, lockedAt: s.now, mark }
+    const leg = { ...c, lockedAt: s.now, mark, targetId: p.id }
     if (inRange(mark) && openFlight(leg, s)) return leg
   }
 }
@@ -131,8 +132,16 @@ function peck(s: World, c: Crow, nearby: Elf[]) {
   const victim = nearby
     .filter((p) => p.hp && p.y < 0.85 && dist(p, at) <= crowRadius && clear(from, p, undefined, s))
     .sort((a, b) => dist(a, at) - dist(b, at))[0]
-  if (victim && hurt(s, victim, enemyDamage(s.difficulty, crowDamage), from))
+  const response = victim && defense(victim, c.hitAt)
+  if (!victim || response === 'dodge') {
+    flash(s, 'crowMiss', at, from, { crowId: c.id, victimId: c.targetId })
+  } else if (response) {
+    // Lift the weapon overhead to turn a dive from any direction.
+    if (response === 'parry') victim.guardItem = 0
+    flash(s, response, victim, from, { crowId: c.id, victimId: victim.id })
+  } else if (hurt(s, victim, enemyDamage(s.difficulty, crowDamage), from)) {
     flash(s, 'crowHit', victim, from, { crowId: c.id, victimId: victim.id })
+  }
 }
 
 export class Flock {

@@ -1,5 +1,5 @@
 import { Anticipation, practice } from './client/duel.ts'
-import { wolfNear } from './game/duel.ts'
+import { combatNear, trials } from './game/duel.ts'
 import * as T from 'three'
 import type { Room } from '@colyseus/sdk'
 import './hud.css'
@@ -216,6 +216,13 @@ addEventListener('keydown', (e) => {
     return
   }
   if (state?.drill && !hud.modal) {
+    if (state.trial && state.drill !== 'live' && (code === 'ArrowLeft' || code === 'ArrowRight')) {
+      e.preventDefault()
+      const i = trials.indexOf(state.trial.kind)
+      const foe = trials[(i + trials.length + (code === 'ArrowRight' ? 1 : -1)) % trials.length]
+      room?.send('practice', { round, foe })
+      return
+    }
     if (
       code === 'Enter' ||
       code === 'KeyR' ||
@@ -241,7 +248,7 @@ addEventListener('keydown', (e) => {
     return
   }
   if (hud.modal || !state || !live(state) || keys.has(code)) return
-  if (code.startsWith('Shift') && wolfNear(state, prediction.local)) {
+  if (code.startsWith('Shift') && combatNear(state, prediction.local)) {
     e.preventDefault()
     send()
     press({ key: 'dodge' })
@@ -283,7 +290,7 @@ canvas.oncontextmenu = (e) => {
   if (aiming()) e.preventDefault()
 }
 canvas.onpointerdown = (e) => {
-  if (e.button === 2 && aiming() && state && wolfNear(state, prediction.local)) {
+  if (e.button === 2 && aiming() && state && combatNear(state, prediction.local)) {
     e.preventDefault()
     press({ key: 'guard' })
     return

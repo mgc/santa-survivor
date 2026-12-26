@@ -41,6 +41,7 @@ import { recipes, crafts } from '../src/game/recipes.ts'
 import { east, fen, mill, patches } from '../src/game/yard.ts'
 import { replay } from './driver.mjs'
 import { shotTargets, weaponStats } from '../src/game/damage.ts'
+import { mittenDelay } from '../src/game/duel.ts'
 import { slapTarget } from '../src/game/slap.ts'
 
 const round = (t) => Math.round(t * 1000) / 1000
@@ -203,7 +204,7 @@ async function protect(a, record) {
   if (!enemy) return
   const axe = a.p.hand?.kind === 'axe'
   if (dist(a.p, enemy) > (axe ? 2.4 : 2.25)) return
-  if (axe ? a.s.now - a.p.fireAt < weaponStats.axe.cooldown : a.s.now - a.p.swingAt < tune.cooldown)
+  if (axe ? a.s.now - a.p.fireAt < weaponStats.axe.cooldown : a.s.now - a.p.swingAt < mittenDelay)
     return
   await face(a, enemy)
   if (axe) {

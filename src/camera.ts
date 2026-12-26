@@ -179,13 +179,20 @@ export class Follow {
         shoulder(q, 1.7, 2.6)
       }
     }
-    // At biting distance the wolf fits entirely behind a pointed cap.
-    // Ease out to the same shoulder as a handoff before the first snap.
+    // At melee distance a pointed cap can hide a bite or raised arm.
+    // Ease out to the same shoulder as a handoff before the first hit.
     // The mouse still controls yaw and the sweep keeps its original aim.
-    if (state?.phase === 'working' && p.hp && !p.y && !this.holdKit && extra < 0.011) {
+    if (
+      state &&
+      (state.phase === 'working' || (state.phase === 'siege' && battle < 0.15)) &&
+      p.hp &&
+      !p.y &&
+      !this.holdKit &&
+      extra < 0.011
+    ) {
       for (const q of state.enemies) {
         if (
-          q.kind === 'wolf' &&
+          q.kind !== 'santa' &&
           q.hp &&
           Math.hypot(q.x - p.x, q.z - p.z) < 4.5 &&
           clear(p, q, undefined, state)
@@ -193,10 +200,10 @@ export class Follow {
           shoulder(q, 2.4, 4.5)
       }
     }
-    const wolf = !!state?.enemies.some(
-      (q) => q.kind === 'wolf' && q.hp && Math.hypot(q.x - p.x, q.z - p.z) < 5,
+    const closeFight = !!state?.enemies.some(
+      (q) => q.kind !== 'santa' && q.hp && Math.hypot(q.x - p.x, q.z - p.z) < 5,
     )
-    const rate = wolf && pass ? 8 : pass ? 5.38 : still ? 3.5 : 8
+    const rate = closeFight && pass ? 8 : pass ? 5.38 : still ? 3.5 : 8
     this.passing += (pass - this.passing) * (1 - Math.exp(-dt * rate))
     if (Math.abs(this.passing) < 0.0001) this.passing = 0
     const side = this.passing * (1 - this.counter) * (1 - this.table)
@@ -211,14 +218,14 @@ export class Follow {
       -0.867 * this.table -
       0.607 * this.counter +
       0.56 * this.hauling * open +
-      side * (wolf ? 0.76 : 0.636)
+      side * (closeFight ? 0.76 : 0.636)
     const ordinary =
       Math.max(
         this.pitch,
         0.11 * Math.min(1, layers * 0.4) - 0.18 * Math.max(0, 1 - layers * 0.4),
         -0.18 + 0.362 * battle,
       ) +
-      zoom * (wolf ? 0.185 : 0.108) +
+      zoom * (closeFight ? 0.185 : 0.108) +
       this.hauling * (0.324 + Math.max(0, 0.131 - this.pitch))
     const pitch = MathUtils.lerp(ordinary, Math.max(ordinary, 0.94), this.placing)
     const dx = -Math.sin(yaw + arc),

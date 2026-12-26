@@ -8,7 +8,7 @@ import {
   melee,
   mittenDelay,
   swings,
-  wolfNear,
+  combatNear,
 } from './duel.ts'
 import { angle, clamp, diff } from './geometry.ts'
 import { stationAt, use } from './interaction.ts'
@@ -235,17 +235,13 @@ export class Shift {
     } else if (s.bank > 0) this.phase('snowflake')
     else this.morning()
   }
-  private outcome() {
+  protected outcome() {
     const s = this.s
     if (!live(s)) return
     // A lost connection is not a knockdown. The standing elf can
     // still return and revive the crew until the room releases the seat.
     const crew = Object.values(s.players)
     if (crew.some((p) => p.connected) && crew.every((p) => p.hp === 0)) {
-      if (s.drill) {
-        s.drill = 'lost'
-        return
-      }
       // Preserve the fallen crew and the time of day, even if seats are
       // released or reused before the group starts the next game.
       s.defeated = structuredClone(crew)
@@ -324,7 +320,7 @@ export class Shift {
           p.hp &&
           p.hand?.id === next.item &&
           melee(p.hand.kind) &&
-          wolfNear(s, p) &&
+          combatNear(s, p) &&
           !p.impactAt &&
           !dodging(p, now) &&
           !guarding(p, now)
@@ -418,7 +414,7 @@ export class Shift {
         return
       case 'guard':
       case 'dodge': {
-        if (!wolfNear(s, p) || p.sled || p.on || p.y > 0 || p.vy) return
+        if (!combatNear(s, p) || p.sled || p.on || p.y > 0 || p.vy) return
         if (m.key === 'guard') {
           if (!melee(p.hand?.kind) || (p.guardAt && s.now - p.guardAt < guardDelay)) return
           p.guardAt = s.now
@@ -446,7 +442,7 @@ export class Shift {
         const at = p.swingAt + mittenDelay
         if (p.swingAt && s.now < at && at - s.now <= bufferTime) {
           const q = slapTarget(p, s, at)
-          if (q && 'kind' in q && q.kind === 'wolf') u.queued = { slap: q.id, at }
+          if (q && 'kind' in q) u.queued = { slap: q.id, at }
           return
         }
         u.victim = swing(p, s)
@@ -471,7 +467,7 @@ export class Shift {
         }
         if (k) {
           const at = readyAt(p, k)
-          if (melee(k) && wolfNear(s, p) && s.now < at && at - s.now <= bufferTime) {
+          if (melee(k) && combatNear(s, p) && s.now < at && at - s.now <= bufferTime) {
             u.queued ??= { item: p.hand!.id, at, yaw: p.yaw }
             return
           }

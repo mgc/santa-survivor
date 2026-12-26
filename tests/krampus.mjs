@@ -68,7 +68,7 @@ export async function combo(crew, escape) {
   await threat
   await agree(
     crew,
-    (a) => a.s.flashes.some((f) => f.kind === 'hit' && f.at >= swingAt && dist(f, start) < 0.001),
+    (a) => a.s.flashes.some((f) => f.kind === 'miss' && f.at >= swingAt && dist(f, start) < 0.001),
     1300,
     'no missed sweep at the original mark',
   )

@@ -62,7 +62,9 @@ export function prepared(active: boolean, seed = 301, hold = 9) {
   assert(purchases.every((k) => s.owned.includes(k)))
   const stockBefore = { ...s.stock }
   e.run(e.deploy('trap', { x: -6.5, z: -7.5 }, active))
-  e.run(e.deploy('turret', { x: -6.5, z: 3 }, active))
+  // Keep the turret behind the front line. Santa can smash it with a
+  // single stomp if the crew arrives late and fights on the threshold.
+  e.run(e.deploy('turret', { x: -6.5, z: 5.6 }, active))
   const jobs = unmade(s)
   jobs.car--
   assert(jobs.car >= 0)

@@ -130,6 +130,10 @@ function bird(scene: T.Scene, m: Models, paint: T.Material) {
       const strike = c.mode === 'dive' && c.hitAt !== undefined ? now - c.hitAt : -2000
       const swoop = smooth(strike, -1160, -820) * (1 - smooth(strike, 64, 411))
       const glide = smooth(strike, -826, -501) * (1 - smooth(strike, -194, 16))
+      // Draw in the wing tips when the bird stops tracking the runner.
+      const tuck = c.lockedAt
+        ? smooth(now - c.lockedAt, 0, 100) * (1 - smooth(strike, -118, 24))
+        : 0
       const call = c.mode === 'rise' ? smooth(elapsed, 0, 81) * (1 - smooth(elapsed, 272, 526)) : 0
       const beak = Math.max(call, swoop)
       const breathing = 0.012 * Math.sin(4 * t)
@@ -156,7 +160,7 @@ function bird(scene: T.Scene, m: Models, paint: T.Material) {
         shoulder.rotation.z = side * air * (lift - Math.sin(beat) * power * (1 - 0.56 * close))
         arm.rotation.set(
           1.39 * fold + 0.147 * air * Math.cos(beat),
-          -1.268 * fold - 0.117 * air - 0.354 * glide,
+          -1.268 * fold - 0.117 * air - 0.354 * glide - 0.58 * tuck,
           0,
           'YXZ',
         )

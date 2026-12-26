@@ -1,4 +1,4 @@
-import { melee, recovery, swings, windup, wolfNear, type Melee } from './duel.ts'
+import { melee, recovery, swings, windup, combatNear, type Melee } from './duel.ts'
 import { bearing, dist, forward, type Vec } from './geometry.ts'
 import { release } from './hauling.ts'
 import { releaseHand, putBarrel } from './inventory.ts'
@@ -50,7 +50,7 @@ export function flash(
   kind: Flash['kind'],
   at: Vec,
   from: Vec = at,
-  details?: Pick<Flash, 'victimId' | 'barrelId' | 'crowId'>,
+  details?: Pick<Flash, 'victimId' | 'barrelId' | 'crowId' | 'enemyKind'>,
 ) {
   s.flashes.push({
     id: ++s.serial,
@@ -96,7 +96,7 @@ export function strike(
   from: Vec,
   push = 0,
   automatic = false,
-  cue?: 'counter' | 'cut' | 'chop',
+  cue?: 'counter' | 'cut' | 'chop' | 'glance' | 'teamSlap',
 ) {
   if (!e.hp) return
   // Defenses buy rescue time and clear minions. Santa must be driven over
@@ -110,7 +110,9 @@ export function strike(
     e.kind === 'wolf' && !e.hp ? 'wolfDeath' : (cue ?? 'hit'),
     e,
     from,
-    cue && 'id' in from && typeof from.id === 'string' ? { victimId: from.id } : undefined,
+    cue && 'id' in from && typeof from.id === 'string'
+      ? { victimId: from.id, enemyKind: e.kind }
+      : undefined,
   )
   if (push > 0 && e.kind !== 'santa') {
     const aim = forward(bearing(from, e)),
@@ -239,7 +241,7 @@ export function readyAt(p: Elf, k: AttackItem) {
 export function fire(s: World, p: Elf, k: AttackItem) {
   const cfg = weaponStats[k]
   if (s.now < readyAt(p, k)) return
-  if (melee(k) && wolfNear(s, p)) {
+  if (melee(k) && combatNear(s, p)) {
     p.melee = windup(p, k, s.now, p.yaw)
     p.fireAt = s.now
     p.face = p.aim = p.yaw
@@ -272,12 +274,17 @@ export function contact(s: World, p: Elf, k: Melee) {
   const cfg = swings[k]
   const targets = shotTargets(s, { ...p, yaw: m.aim }, k)
   for (const q of targets) {
-    if ('kind' in q && q.kind === 'wolf') {
+    if ('kind' in q) {
       const open = (q.opening ?? 0) > s.now
       const heavy = k === 'sword' && m.combo === 3
-      const stagger = (heavy || k === 'cane') && s.now >= (q.resistedUntil ?? 0)
+      const stagger =
+        (q.kind === 'wolf' || q.kind === 'minion') &&
+        (heavy || k === 'cane') &&
+        s.now >= (q.resistedUntil ?? 0)
       if (stagger) q.resistedUntil = s.now + 2050
-      const amount = (open ? cfg.counter : cfg.damage) + (heavy ? 12 : 0)
+      // Preserve the value of bringing workshop weapons to the long siege.
+      const base = q.kind === 'santa' ? (k === 'cane' ? 12 : weaponStats[k].damage) : cfg.damage
+      const amount = base + (open ? cfg.counter - cfg.damage : 0) + (heavy ? 12 : 0)
       q.recoil = Math.sin(bearing(q, p) - q.yaw) >= 0 ? -1 : 1
       strike(
         s,
@@ -290,9 +297,7 @@ export function contact(s: World, p: Elf, k: Melee) {
       )
       q.opening = 0
       m.hit = s.now
-    } else if ('kind' in q)
-      strike(s, q, weaponStats[k].damage, p, k === 'cane' ? 2 : isToolWeapon(k) ? 0.6 : 0)
-    else if ('hp' in q) hurt(s, q, Math.ceil(weaponStats[k].damage * 0.45), p)
+    } else if ('hp' in q) hurt(s, q, Math.ceil(weaponStats[k].damage * 0.45), p)
     else ignite(s, q, p)
   }
 }

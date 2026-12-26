@@ -95,6 +95,39 @@ test('the two-second revival shield still covers all three attacks and expires e
   }
 })
 
+test('a parried sweep gives one clean counter. An early block still hurts', () => {
+  for (const age of [135, 425]) {
+    const { t, boss, a, s } = warning('swing')
+    a.hand = { kind: 'axe', id: ++s.serial }
+    const yaw = bearing(a, boss)
+    t.send('a', 'guard', {}, yaw, boss.attackAt - age - s.now)
+    t.game.step(boss.attackAt)
+    assert.equal(a.hp, age === 135 ? 100 : 32)
+    assert(s.flashes.some((f) => f.kind === (age === 135 ? 'parry' : 'block')))
+    if (age === 135) {
+      t.send('a', 'click', {}, yaw)
+      t.advance(213)
+      assert.equal(boss.hp, boss.maxHp - 32)
+      assert.equal(boss.opening, 0)
+    }
+  }
+})
+
+test('a guard or a last-instant dodge inside the stomp or coal blast cannot absorb it', () => {
+  for (const kind of ['stomp', 'coal'] as const) {
+    for (const action of ['guard', 'dodge'] as const) {
+      const { t, s, a, b, boss } = warning(kind)
+      const victim = kind === 'stomp' ? a : b
+      victim.hand = { kind: 'sword', id: ++s.serial }
+      const when = boss.attackAt - 45
+      t.send(victim.id, action, {}, bearing(victim, boss), when - s.now)
+      assert.equal(action === 'guard' ? victim.guardAt : victim.dodgeAt, when)
+      t.game.step(boss.attackAt)
+      assert.equal(victim.hp, 0)
+    }
+  }
+})
+
 test('an elf without speed upgrades can retreat beyond the claw before a sweep lands', () => {
   const { t, s, a, boss } = arena()
   t.by('a', boss, 0, -2.48)

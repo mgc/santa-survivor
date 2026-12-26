@@ -1,14 +1,20 @@
 # Santa Survivor
 
-## Wolf playtest
+## Combat practice
 
-Run `pnpm wolf` and open the [practice yard](http://127.0.0.1:4197/). This separate local server starts with one player and also accepts friends through Invite. Each player picks a weapon. Enter starts the encounter for the room, and R returns everyone to equipment selection. Friends in a live fight can revive each other with E.
+Run `pnpm wolf` and open the [practice room](http://127.0.0.1:4197/). Play solo or press **I** to invite a friend. Click a tab or use **← / →** to choose the shared encounter. Each player chooses their own gear with **1–4**. **Enter** starts or retries the fight. **R** returns everyone to the menu, keeping each player's selection.
 
-Use WASD to move and the mouse to aim. Click or press C to attack. F slaps. Shift dodges along your movement direction or backwards from rest. Tap the right mouse button to guard with a weapon. Face the wolf and time it just before contact to parry. Watch its eyes and shoulders. After a miss or parry there is a short opening for a counterattack. A sword's third cut staggers. A cane pushes enemies away. The wolf resists repeated shoves.
+| Encounter | What to watch for |
+| --- | --- |
+| Wolf | Watch the eyes and shoulders. A late parry gives the axe time to counter. Nine mitten hits will finish a fresh wolf. |
+| Bear | Watch both front paws. Two bites can down you. The next wind-up gets shorter at half health. |
+| Minion | Watch the raised arm. Turn the swing aside, or land two slaps together to interrupt it. |
+| Crows | Clear three dives at Timber Run. When the wings fold, dodge, jump, change direction or raise a weapon. |
+| Santa | Deal 120 damage. Evade or parry his sweep, jump the stomp and run out of the coal mark. Practice isolates the boss. The campaign keeps the full siege and reinforcements. |
 
-A fresh practice wolf takes nine mitten hits. Tap F to slap every 540 ms. A slightly early tap queues one follow-up on the same wolf. Damage sticks, even when you retreat. One slap leaves its bite on course. If two different elves land slaps within 520 ms, the second interrupts the bite and knocks the wolf back. Spread out so you don't slap a friend.
+Move with **WASD** and aim with the mouse. **Click** or press **C** to attack. Tap **F** to slap. A slightly early tap queues one follow-up against the same enemy. Mittens repeat every 540 ms and the candy cane every 420 ms. Damage sticks when you retreat. Slaps from two different players less than 520 ms apart interrupt wolves and tin guards. Spread out so you don't hit a friend. **E** revives a fallen teammate.
 
-In a regular campaign the new melee timing, dodge and guard activate within nine metres of a live wolf. Only wolf bites can be parried or evaded with the short protection window. The campaign keeps its existing inventory keys and R still snatches.
+Tap **Shift** to dodge along your movement direction or backward from rest. **Right-click** with a melee weapon to guard for 600 ms. Face the attacker and time the guard just before contact to parry. Strike while the target is exposed for bonus damage. See the [combat notes and playtest prompts](docs/wolf-combat.md) for the timing and balance checks.
 
 ## Campaign
 
@@ -72,6 +78,7 @@ Goal increases round up. The planner checks whether the crew can make the order 
 | 1, 2, 3 | Stow, equip or swap a tool or weapon. Picking up an item automatically stows the held tool or leaves it on the ground if the belt is full |
 | X | Close the open menu and resume your previous look mode. In the yard, drop the visible item or whole bundle |
 | F, R | Slap or fight at close range, snatch from a carrier |
+| Right-click, Shift | Guard with a melee weapon or dodge when enemies are close. An overhead guard can turn aside a crow from any direction |
 | Q | Lift a standing friend, set the stack down or climb down. Build a stack of up to six |
 | G, V | Push a sled with empty hands, ride it, repeat to leave. Steer with WASD. E loads or takes cargo and unloads at the chest |
 | Left click or C | Chop or mine, swing at a foe in reach, use a weapon, help the current mill job with a matching tool or snip at the table. Your first click also captures the mouse |
@@ -84,7 +91,7 @@ Click or press a key to hear the room. Listen for the wolf pack at dusk. Music e
 
 Head west for Holly Hollow and the Split Crown mine, or pass the cabin for the two uphill shortcuts. Timber Run is on the ridge. Look for a big oak with a tall, bare trunk to chop with an axe. The smaller firs have snowy branches close to the ground. Four full loads leave a stump. All pinecones grow on branches. Pin a two-elf branch on the map at Holly Hollow, either uphill bend or Timber Run. Face another elf with empty hands and press **Q**. The red bows on the tall spruce at Timber Run also mark branches for stacks of three to six. Pick from the top with **E**. Climb down for supplies on the ground. Follow red cloth home. Dusk begins with **1:00** left. Only then can you collect wild wisps at Wisp Fen through the east gate. Leave early for the Fen, gather as dusk falls and bank any spares in the chest. Each console needs one wisp and seven seconds in a standard mill. The morning plan asks for at most one fresh wisp beyond those already available. Watch for pursuing animals even after the star lights.
 
-On days two through four, each morning has a **50% chance** of three crows roosting in the spruces above Timber Run. Approach and all three rise. Listen for a caw, watch the wings and change direction late. Each swoop can take **15 health** on Easy. There’s no mark on the snow. Head back down the trail to shake them off.
+On days two through four, each morning has a **50% chance** of three crows roosting in the spruces above Timber Run. Approach and all three rise. Listen for a caw and watch the wings fold. You can dodge, jump, turn sharply or guard. Each swoop can take **15 health** on Easy. There’s no mark on the snow. Head back down the trail to shake them off.
 
 The camera rises when you carry a defense, sled kit or barrel. Turn to aim the preview, then press **E** to place it. A blocked placement keeps the item. There are two barrels in the yard and two at Split Crown. Approach an unlit one on foot and use **E** to move it. **X** drops it at your feet.
 

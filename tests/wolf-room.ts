@@ -1,25 +1,43 @@
-// Separate loopback-only playtest entry. The campaign server never registers
-// these messages. Use the same shift, physics, renderer and wire protocol.
+// Loopback practice server only. No practice messages in the campaign.
 import { type Client } from 'colyseus'
 import { Workshop, serve } from '../src/workshop.ts'
 import { Shift } from '../src/game/shift.ts'
 import { spawnEnemy } from '../src/game/combat.ts'
+import { trials } from '../src/game/duel.ts'
+import { crowRoosts, perched } from '../src/game/crows.ts'
 import type { Action } from '../src/game/player.ts'
 import { online } from '../src/game/world.ts'
 import { bearing } from '../src/game/geometry.ts'
+import { timber } from '../src/game/terrain.ts'
+import { resolve } from '../src/game/movement.ts'
 
 const kits = ['axe', 'sword', 'cane', 'mittens'] as const
-class Sparring extends Shift {
+export class Sparring extends Shift {
+  private scored = 0
+  // Hits can land in advance() on a button press between simulation ticks.
+  // End and score the trial atomically, before another attack can resolve.
+  protected override outcome() {
+    const s = this.s
+    const trial = s.trial
+    if (!trial || s.drill !== 'live') return
+    if (trial.kind === 'crows') {
+      for (const f of s.flashes) {
+        if (f.id <= this.scored || f.crowId === undefined) continue
+        this.scored = f.id
+        if (f.kind === 'crowMiss' || f.kind === 'parry' || f.kind === 'block') trial.score++
+      }
+    } else {
+      const foe = s.enemies[0]
+      trial.score = foe ? foe.maxHp - foe.hp : trial.goal
+    }
+    const crew = Object.values(s.players)
+    if (crew.some((p) => p.connected) && crew.every((p) => !p.hp)) s.drill = 'lost'
+    else if (trial.score >= trial.goal) s.drill = 'won'
+  }
   override step(now: number) {
     const s = this.s
-    if (s.drill !== 'live') {
-      s.now = now
-      s.deadline = now + 49000
-      return
-    }
-    s.deadline = now + 49000
+    s.deadline = now + (s.trial?.kind === 'crows' ? 141000 : 49000)
     super.step(now)
-    if (!s.enemies.length && s.drill === 'live') s.drill = 'won'
   }
   override press(id: string, m: Action, now: number) {
     if (
@@ -31,24 +49,32 @@ class Sparring extends Shift {
     return super.press(id, m, now)
   }
 }
-class WolfRoom extends Workshop {
+class PracticeRoom extends Workshop {
   override shift = new Sparring()
   private gear = new Map<string, number>()
+  private foe: (typeof trials)[number] = 'wolf'
   private reset(fight: boolean) {
     const prev = this.shift.s
     const next = new Sparring()
     const s = next.s
+    const kind = this.foe
     s.round = prev.round + 1
-    s.phase = 'working'
+    s.phase = kind === 'santa' ? 'siege' : 'working'
     s.drill = fight ? 'live' : 'ready'
-    s.day = 2
+    s.day = kind === 'santa' ? 5 : 2
     s.started = s.now = this.now()
-    s.deadline = s.now + 49000
-    s.dusk = true
+    s.deadline = s.now + (kind === 'crows' ? 141000 : 49000)
+    s.dusk = kind !== 'crows'
     s.serial = prev.serial
     s.orders = [{ kind: 'car', qty: 1, day: 2, done: 0 }]
-    const wolf = spawnEnemy(s, 'wolf', { x: 0, z: 0 }, fight ? 800 : 1000000)
-    wolf.yaw = Math.PI
+    s.trial = { kind, score: 0, goal: 3 }
+    if (kind === 'crows') s.crows = crowRoosts.map((_, i) => perched(i))
+    else {
+      const foe = spawnEnemy(s, kind, { x: 0, z: 0 }, fight ? 800 : 1000000)
+      // Show one cycle of the real boss without the full siege and waves.
+      s.trial.goal = kind === 'santa' ? 120 : foe.maxHp
+      s.retreat = foe.maxHp - s.trial.goal
+    }
     for (const old of online(prev)) {
       const p = next.join(old.id)
       this.outfit(p.id, next)
@@ -59,9 +85,11 @@ class WolfRoom extends Workshop {
     const s = shift.s,
       p = s.players[id]
     const k = kits[this.gear.get(id) ?? 0]
-    p.x = [0, 2, -2, 4, -4, 1][p.i]
-    p.z = p.i === 5 ? 10 : 8
-    p.yaw = p.face = bearing(p, { x: 0, z: 0 })
+    const ridge = this.foe === 'crows'
+    p.x = (ridge ? timber.x + 1 : 0) + [0, 2, -2, 4, -4, 1][p.i]
+    p.z = (ridge ? timber.z + 1 : 8) + (p.i === 5 ? 2 : 0)
+    resolve(p, undefined, s)
+    p.yaw = p.face = ridge ? 0 : bearing(p, { x: 0, z: 0 })
     p.hand = k === 'mittens' ? null : { kind: k, id: ++s.serial }
   }
   override async onCreate() {
@@ -70,12 +98,16 @@ class WolfRoom extends Workshop {
     this.onMessage('practice', (c, m) => {
       const s = this.shift.s
       if (!s.players[c.sessionId]?.connected || m?.round !== s.round) return
-      if (Number.isInteger(m.kit) && m.kit >= 0 && m.kit < kits.length && s.drill !== 'live') {
+      if (m.reset === true) return this.reset(false)
+      if (s.drill === 'live') return
+      if (trials.includes(m.foe)) {
+        this.foe = m.foe
+        this.reset(false)
+      } else if (Number.isInteger(m.kit) && m.kit >= 0 && m.kit < kits.length) {
         this.gear.set(c.sessionId, m.kit)
         if (!s.players[c.sessionId].hp) this.reset(false)
         else this.outfit(c.sessionId)
-      } else if (m.start === true && s.drill !== 'live') this.reset(true)
-      else if (m.reset === true) this.reset(false)
+      } else if (m.start === true) this.reset(true)
     })
   }
   override onJoin(c: Client) {
@@ -87,4 +119,4 @@ class WolfRoom extends Workshop {
     this.gear.delete(c.sessionId)
   }
 }
-await serve(WolfRoom)
+if (import.meta.main) await serve(PracticeRoom)

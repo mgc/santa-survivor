@@ -562,6 +562,11 @@
 #labels .enemy .health i {
   background: #ff8164;
 }
+#labels .enemy.opening {
+  color: #ffecb8;
+  background: #164440;
+  box-shadow: inset 0 0 0 1px #ffda8c;
+}
 #labels .warning,
 #labels .down {
   background: #8e2520;

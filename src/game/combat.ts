@@ -1,4 +1,4 @@
-import { dodging, guarding, melee, parryTime } from './duel.ts'
+import { defense } from './duel.ts'
 import { bearing, dist, forward, type Vec } from './geometry.ts'
 import { bodyRadius, clearShot, hurt, strike, flash, ignite } from './damage.ts'
 import { barrierGap, clear, free, resolve } from './movement.ts'
@@ -16,8 +16,8 @@ export const lungeReach = 0.84
 
 export const creature = {
   wolf: { hp: 92, speed: 6.05, reach: 1.75, windup: 440, recover: 760, radius: 1.82, damage: 36 },
-  bear: { hp: 112, speed: 2.26, reach: 2.3, windup: 1310, recover: 2030, radius: 2.58, damage: 29 },
-  minion: { hp: 48, speed: 3.55, reach: 1.7, windup: 680, recover: 1260, radius: 1.7, damage: 18 },
+  bear: { hp: 144, speed: 3.05, reach: 2.3, windup: 1150, recover: 1450, radius: 2.58, damage: 52 },
+  minion: { hp: 48, speed: 3.55, reach: 1.7, windup: 680, recover: 990, radius: 1.7, damage: 24 },
   santa: {
     hp: 6500,
     speed: 2.72,
@@ -49,6 +49,7 @@ const coal = {
 }
 
 export function attackSpec(e: Pick<Enemy, 'kind' | 'attack' | 'quick'>) {
+  if (e.kind === 'bear' && e.quick) return { ...creature.bear, windup: 865 }
   if (e.kind === 'wolf' && e.quick) return { ...creature.wolf, windup: 365 }
   if (e.kind === 'santa') {
     if (e.attack === 'stomp') return stomp
@@ -183,6 +184,11 @@ export function coalImpact(s: World, e: Enemy) {
   return point(lo)
 }
 
+function openingTime(e: Enemy, parried: boolean) {
+  if (e.kind === 'bear') return parried ? 1100 : 880
+  if (e.kind === 'santa') return parried ? 650 : 510
+  return parried ? 720 : 530
+}
 function hit(s: World, e: Enemy) {
   const cfg = attackSpec(e)
   const thrown = e.attack === 'coal'
@@ -208,39 +214,34 @@ function hit(s: World, e: Enemy) {
   for (const p of victims) {
     const at = { x: p.x, z: p.z } // A fatal hit can dismount an elf.
     const damage = enemyDamage(s.difficulty, cfg.damage)
-    if (e.kind === 'wolf') {
-      if (dodging(p, s.now) && s.now - p.dodgeAt <= 185) continue
-      // The room can resolve a bite up to one tick after contact. Judge
-      // block and parry at contact so that tick cannot shorten a guard.
-      if (
-        guarding(p, e.attackAt) &&
-        melee(p.hand?.kind) &&
-        Math.cos(bearing(p, e) - p.aim) > 0.32
-      ) {
-        const age = e.attackAt - p.guardAt
-        const perfect = age <= parryTime(p.hand.kind)
-        flash(s, perfect ? 'parry' : 'block', at, e, { victimId: p.id })
-        playerHit = true
-        if (perfect) {
-          e.stunUntil = s.now + 515
-          e.hitAt = s.now
-          e.opening = s.now + 720
-          p.guardItem = 0
-          continue
-        }
-        // Chip damage still lands. Keep the block cue instead of playing a
-        // second full bite over it and replacing “Blocked” in the HUD.
-        hurt(s, p, Math.ceil(damage * (p.hand.kind === 'sword' ? 0.38 : 0.68)), origin)
-        continue
+    // A shield cannot stop a ground shock or burning coal. Jump the
+    // stomp or leave the blast. Other strikes can be evaded or turned.
+    const response =
+      e.attack === 'stomp' || e.attack === 'coal' ? undefined : defense(p, e.attackAt, e)
+    if (response === 'dodge') continue
+    if (response) {
+      flash(s, response, at, e, { victimId: p.id })
+      playerHit = true
+      if (response === 'parry') {
+        if (e.kind !== 'santa') e.stunUntil = s.now + 515
+        e.hitAt = s.now
+        e.opening = s.now + openingTime(e, true)
+        p.guardItem = 0
+      } else {
+        hurt(s, p, Math.ceil(damage * (p.hand?.kind === 'sword' ? 0.38 : 0.68)), origin)
       }
+      continue
     }
     if (!hurt(s, p, damage, origin)) continue
-    if (e.kind === 'wolf' || e.kind === 'bear') {
-      flash(s, e.kind === 'wolf' ? 'wolfBite' : 'bearBite', at, e, { victimId: p.id })
-      playerHit = true
-    } else if (e.kind === 'santa' && (!e.attack || e.attack === 'swing')) {
-      flash(s, 'sweep', at, e, { victimId: p.id })
-      playerHit = true
+    playerHit = true
+    if (e.attack !== 'stomp' && e.attack !== 'coal') {
+      const cue = {
+        wolf: 'wolfBite',
+        bear: 'bearBite',
+        minion: 'guardHit',
+        santa: 'sweep',
+      } as const
+      flash(s, cue[e.kind], at, e, { victimId: p.id })
     }
   }
   // Lure an attacker into the powder and dodge during the wind-up. Its
@@ -253,13 +254,13 @@ function hit(s: World, e: Enemy) {
     b.hp = Math.max(0, b.hp - enemyDamage(s.difficulty, structureDamage))
   }
   if (e.attack === 'stomp' || e.attack === 'coal') flash(s, e.attack, center, e)
-  else if (!playerHit) flash(s, e.kind === 'wolf' ? 'wolfMiss' : 'hit', center, e)
-  if (e.kind === 'wolf' && !playerHit) e.opening = s.now + 530
+  else if (!playerHit) flash(s, e.kind === 'wolf' ? 'wolfMiss' : 'miss', center, e)
+  if (!playerHit && !defenses.length) e.opening = s.now + openingTime(e, false)
   // A missed bite leaves a punishable opening. The wolf then recovers
   // faster for a follow-up, so walking backwards in a loop is risky.
   if (e.kind === 'wolf') e.quick = !playerHit && !defenses.length && e.hp <= e.maxHp * 0.6
   cancel(e)
-  e.readyAt = s.now + (e.quick ? 540 : cfg.recover)
+  e.readyAt = s.now + (e.kind === 'wolf' && e.quick ? 540 : cfg.recover)
 }
 
 export class Battle {
@@ -300,6 +301,7 @@ export class Battle {
     e.yaw = bearing(e, goal)
     const at = e.attack === 'stomp' ? e : goal
     e.attackPos = { x: at.x, z: at.z }
+    if (e.kind === 'bear') e.quick = e.hp <= e.maxHp / 2
     e.attackAt = s.now + attackSpec(e).windup
     return true
   }
@@ -314,7 +316,7 @@ export class Battle {
     defend(s)
     const { extraEnemies, speedPercent } = difficultyRules[s.difficulty]
     const siege = s.phase === 'siege'
-    if (siege && s.now >= this.waveAt) {
+    if (siege && !s.drill && s.now >= this.waveAt) {
       // Keep the morning ceiling even as new helpers arrive. A smaller
       // standing crew still gets the usual breathing space for rescues.
       const crew = Math.min(crewSize(s), elves.length)

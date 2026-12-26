@@ -189,7 +189,7 @@ const report = {
     hauls:
       'Isolated fixture with prebuilt equipment at the lane. Same tree and ledger. The loaded return has two riders. Totals include harvesting and chest unloading.',
     unprepared:
-      'Four zero-output nights and a final shortfall. No purchases or defenses. Every three ticks the crew can move, slap, jump or revive. Tells count warnings for each of Santa’s attacks, including any interrupted before impact.',
+      'Four zero-output nights and a final shortfall. No purchases or defenses. Every three ticks the crew can move, slap, dodge, jump or revive. Tells count warnings for each of Santa’s attacks, including any interrupted before impact.',
     farming:
       'Identical scripts at the original rates, higher flat prices and current rates. Days 1–4 add 4 or 6 cars per day. Store shelves them, Basic and Ribbon deliver them, and Mixed prioritizes both advanced families. StoreBoth shelves equal batches of cars and trains, 6/10/10/12 toys or 6/10/12/14 in the larger paired run. High-output Ribbon adds 7/11/7/7 extra cars. Stress uses 7/17/12/9 for two, 7/14/10/10 for four and 7/13/8/5 for six. Day five uses shelf stock before making any more toys. Spending stops at the fourth vote. Fen departures can begin 24 seconds before dusk.',
     advancedRecovery:

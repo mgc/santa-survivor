@@ -1,0 +1,159 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { attackSpec, spawnEnemy } from '../src/game/combat.ts'
+import { crowRoosts, perched } from '../src/game/crows.ts'
+import { swings, type Melee } from '../src/game/duel.ts'
+import { dist } from '../src/game/geometry.ts'
+import { tune } from '../src/game/rules.ts'
+import { timber } from '../src/game/terrain.ts'
+import { live } from '../src/game/world.ts'
+import { Trial } from './simulation.ts'
+import { Sparring } from './wolf-room.ts'
+
+function face(kind: 'bear' | 'minion', kit: Melee | 'mittens' = 'axe') {
+  const t = new Trial()
+  const { a, s } = t
+  const foe = spawnEnemy(s, kind, { x: 0, z: 5 }, 0)
+  t.by('a', foe, 0, 1.65)
+  t.by('b', foe, 14, 4)
+  if (kit !== 'mittens') a.hand = { kind: kit, id: ++s.serial }
+  t.step()
+  assert(foe.attackAt > s.now)
+  return { t, s, a, foe }
+}
+
+test('two bear bites drop a healthy elf. Crossing half health speeds up only the next tell', () => {
+  const { t, s, a, foe } = face('bear')
+  assert.equal(foe.attackAt - s.now, 1150)
+  foe.hp = foe.maxHp / 2
+  assert.equal(attackSpec(foe).windup, 1150)
+  t.game.step(foe.attackAt)
+  assert.equal(a.hp, 48)
+  t.game.step(foe.readyAt)
+  assert.equal(foe.attackAt - s.now, 865)
+  t.game.step(foe.attackAt)
+  assert.equal(a.hp, 0)
+  assert.equal(foe.hp, 72)
+})
+
+for (const kind of ['bear', 'minion'] as const) {
+  test(kind + ' can be blocked, parried into a counter, or dodged', () => {
+    for (const key of ['block', 'parry', 'dodge'] as const) {
+      const { t, s, a, foe } = face(kind)
+      const at = foe.attackAt
+      t.send(
+        'a',
+        key === 'dodge' ? 'dodge' : 'guard',
+        {},
+        0,
+        at - s.now - (key === 'block' ? 470 : 115),
+      )
+      t.game.step(at + 24)
+      assert.equal(a.hp, key === 'block' ? (kind === 'bear' ? 64 : 83) : 100)
+      assert(s.flashes.some((f) => f.kind === (key === 'dodge' ? 'miss' : key)))
+      if (key !== 'parry') continue
+      t.send('a', 'click', {}, 0)
+      t.advance(swings.axe.contact - 1)
+      assert.equal(foe.hp, foe.maxHp)
+      t.advance(1)
+      assert.equal(foe.hp, foe.maxHp - 23)
+      assert(s.flashes.some((f) => f.kind === 'counter' && f.enemyKind === kind))
+      t.advance(swings.axe.recover - swings.axe.contact)
+      t.send('a', 'click', {}, 0)
+      t.advance(swings.axe.contact)
+      assert.equal(foe.hp, foe.maxHp - 23 - 16)
+    }
+  })
+}
+
+test('a cane can interrupt a guard once per exchange, but cannot move the bear', () => {
+  for (const kind of ['minion', 'bear'] as const) {
+    const { t, a, s, foe } = face(kind, 'cane')
+    const at = foe.attackAt
+    t.send('a', 'click')
+    t.advance(120)
+    assert.equal(foe.hp, foe.maxHp - 8)
+    if (kind === 'bear') {
+      assert.equal(foe.attackAt, at)
+      assert(dist(a, foe) < 1.7)
+      continue
+    }
+    assert.equal(foe.attackAt, 0)
+    assert(dist(a, foe) > 2.9)
+    t.by('a', foe)
+    t.game.step(foe.readyAt)
+    const next = foe.attackAt
+    assert(next > s.now)
+    t.send('a', 'click')
+    t.advance(120)
+    assert.equal(foe.attackAt, next)
+    assert.equal(foe.hp, 32)
+  }
+})
+
+test('two different slappers can interrupt a guard but cannot stun a bear', () => {
+  for (const kind of ['minion', 'bear'] as const) {
+    const { t, s, foe } = face(kind, 'mittens')
+    t.by('b', foe, 0, -1.6)
+    t.send('a', 'f')
+    t.advance(167)
+    assert(foe.attackAt > s.now)
+    t.send('b', 'f')
+    t.advance(167)
+    assert.equal(foe.hp, foe.maxHp - 22)
+    assert.equal(foe.attackAt === 0, kind === 'minion')
+    assert.equal(s.flashes.at(-1)?.kind, kind === 'minion' ? 'teamSlap' : 'glance')
+  }
+})
+
+test('a winning practice hit between ticks finishes the score and freezes the fight', () => {
+  const room = new Sparring()
+  const p = room.join('a', 10000)
+  const s = room.s
+  Object.assign(s, {
+    phase: 'siege',
+    drill: 'live',
+    trial: { kind: 'santa', goal: 120, score: 100 },
+  })
+  const boss = spawnEnemy(s, 'santa', { x: 0, z: 4 }, 0)
+  boss.hp -= 100
+  s.retreat = boss.maxHp - 120
+  Object.assign(p, { x: 0, z: 6, hand: { kind: 'axe', id: ++s.serial } })
+  const action = { round: s.round, yaw: 0, key: 'click' } as const
+  room.press('a', { ...action, seq: 1 }, s.now)
+  room.press('a', { ...action, seq: 2 }, s.now + swings.axe.contact)
+  assert.equal(s.drill, 'won')
+  assert.equal(s.trial?.score, 120)
+  assert.equal(live(s), false)
+  room.step(s.now + 4000)
+  assert.equal(s.enemies.length, 1)
+  assert.equal(boss.attackAt, 0)
+})
+
+test('crow practice counts each escaped dive once and gives no credit for a hit', () => {
+  const room = new Sparring()
+  const p = room.join('a', 10000)
+  const s = room.s
+  s.phase = 'working'
+  s.drill = 'live'
+  s.trial = { kind: 'crows', goal: 3, score: 0 }
+  s.crows = crowRoosts.map((_, i) => perched(i))
+  p.x = timber.x + 1
+  p.z = timber.z
+  p.hand = { kind: 'axe', id: ++s.serial }
+  let passes = 0
+  let last = 0
+  for (let i = 0; i < tune.hz * 16 && live(s); i++) {
+    const dive = s.crows.find((c) => c.mark && c.hitAt && c.hitAt > last)
+    if (dive?.hitAt && dive.hitAt - s.now < 160) {
+      last = dive.hitAt
+      passes++
+      if (passes > 1) room.press('a', { round: s.round, seq: passes, key: 'guard', yaw: 0 }, s.now)
+    }
+    room.step(s.now + 1000 / tune.hz)
+  }
+  assert.equal(passes, 4)
+  assert.equal(p.hp, 85)
+  assert.equal(s.trial.score, 3)
+  assert.equal(s.drill, 'won')
+})

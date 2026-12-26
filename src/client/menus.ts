@@ -472,7 +472,9 @@ function controls() {
       '1/2/3',
       'Stow or equip gear. Picking up an item stows your gear or drops it if your belt is full.',
     ) +
-    row('F', 'Slap or fight at close range') +
+    row('F', 'Slap. Time hits together to interrupt a wolf or guard.') +
+    row('RMB', 'Guard with a melee weapon. Face the blow and tap just before contact to parry.') +
+    row('Shift', 'Dodge in the direction you move, or back from a standstill.') +
     row('R', 'Snatch from a carrier') +
     row('Q', 'Lift or lower a friend. The top elf picks pinecones with E and climbs down with Q.') +
     row('G/V', 'Push or ride a sled. Repeat to leave. Use E for cargo and WASD to steer.') +

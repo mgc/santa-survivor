@@ -349,7 +349,7 @@ export function createHud(camera: Camera, send: Send, menuChanged: () => void) {
   }
   function update(s: World, p: Elf, others: Elf[], now: number, time: number) {
     const age = now - s.started
-    if (!state && s.phase === 'working' && age < 1000) {
+    if (!s.drill && !state && s.phase === 'working' && age < 1000) {
       const [title, message] = mornings[s.day - 1]
       announce(title, message, ribbonMs, age)
     }

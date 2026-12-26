@@ -191,6 +191,29 @@ test('a dive follows a moving runner, then commits soon enough for a late dodge 
   }
 })
 
+test('a committed dive can be intercepted overhead or evaded at contact', () => {
+  for (const [key, age, cue] of [
+    ['guard', 120, 'parry'],
+    ['guard', 350, 'block'],
+    ['dodge', 95, 'crowMiss'],
+  ] as const) {
+    const t = ridge()
+    const { a, s } = t
+    a.hand = { kind: 'axe', id: ++s.serial }
+    waitFor(t, () => !!dive(t)?.mark)
+    const crow = dive(t)!
+    assert.equal(crow.targetId, a.id)
+    t.send('a', key, {}, Math.PI, crow.hitAt! - s.now - age)
+    t.game.step(crow.hitAt! + 14)
+    assert.equal(a.hp, 100)
+    assert.deepEqual(
+      s.flashes.filter((f) => f.crowId === crow.id && f.victimId === a.id).map((f) => f.kind),
+      [cue],
+    )
+    assert.equal(s.blood.length, 0)
+  }
+})
+
 test('one beak cannot wound two elves or hit a protected, down or disconnected elf', () => {
   const t = ridge(),
     { s, a, b } = t

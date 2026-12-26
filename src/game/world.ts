@@ -103,6 +103,7 @@ export type Crow = {
   aim?: Vec
   mark?: Vec
   lockedAt?: number
+  targetId?: string
   hitAt?: number
 }
 // Compact, immutable seed for both a spray and its eventual snow mark.
@@ -132,11 +133,14 @@ export type Flash = Vec & {
     | 'revive'
     | 'down'
     | 'wolfDeath'
+    | 'guardHit'
     | 'wolfBite'
     | 'parry'
     | 'block'
     | 'wolfMiss'
+    | 'miss'
     | 'glance'
+    | 'teamSlap'
     | 'chop'
     | 'cut'
     | 'counter'
@@ -144,17 +148,20 @@ export type Flash = Vec & {
     | 'bearBite'
     | 'caw'
     | 'crowHit'
+    | 'crowMiss'
     | 'wood'
     | 'ore'
   from: Vec
   barrelId?: number
   crowId?: number
+  enemyKind?: EnemyKind
   victimId?: string
 }
 
 // The room sends current state only. The random seed, future orders and
 // player commands are not network state.
 export type World = {
+  trial?: { kind: EnemyKind | 'crows'; score: number; goal: number }
   drill?: 'ready' | 'live' | 'won' | 'lost'
   players: Record<string, Elf>
   defeated?: Elf[]
@@ -241,7 +248,7 @@ export function online(s: World) {
   return Object.values(s.players).filter((p) => p.connected)
 }
 export function live(s: World) {
-  return s.phase === 'working' || s.phase === 'siege'
+  return (s.phase === 'working' || s.phase === 'siege') && (!s.drill || s.drill === 'live')
 }
 export function ended(s: World) {
   return s.phase === 'vacation' || s.phase === 'freedom' || s.phase === 'defeat'

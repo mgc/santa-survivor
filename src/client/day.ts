@@ -1,4 +1,4 @@
-import { recovery, melee, wolfNear } from '../game/duel.ts'
+import { recovery, melee, combatNear } from '../game/duel.ts'
 import { Vector3, type Camera } from 'three'
 import { exposed } from './aim.ts'
 import { isToolWeapon, shotTargets, weaponStats, type AttackItem } from '../game/damage.ts'
@@ -209,7 +209,7 @@ function directions(
   const siege = s.phase === 'siege'
   const opening = siege && time < 10_000
   const combat = line(
-    standing && wolfNear(s, p)
+    standing && combatNear(s, p)
       ? key('Shift', 'Dodge') + (melee(weapon) ? ' · ' + key('RMB', 'Guard') : '')
       : '',
     opponent && q && !('name' in opponent)
@@ -494,8 +494,10 @@ export function dayView(camera: Camera, paper: { readonly current: Finish }) {
       if (z.hp <= 0 || d > 35) continue
       const strike = z.attackAt > s.now
       if (z.kind !== 'santa') {
-        const compact = !strike && shown.has(z.kind)
-        const name = compact ? '' : hostile[z.kind]
+        // In a pack, mark the specific enemy whose next hit gets a bonus.
+        const open = !strike && d < 5 && (z.opening ?? 0) > s.now
+        const compact = !strike && !open && shown.has(z.kind)
+        const name = open ? 'Exposed' : compact ? '' : hostile[z.kind]
         const hp =
           '<span class="health"><i style="width:' + frames(z.hp / z.maxHp) + '"></i></span>'
         if (
@@ -503,7 +505,7 @@ export function dayView(camera: Camera, paper: { readonly current: Finish }) {
             z,
             z.kind === 'bear' ? 2.5 : 1.9,
             name + hp,
-            strike ? 'enemy warning' : compact ? 'enemy group' : 'enemy',
+            strike ? 'enemy warning' : open ? 'enemy opening' : compact ? 'enemy group' : 'enemy',
           )
         )
           shown.add(z.kind)

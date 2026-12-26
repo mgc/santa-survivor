@@ -1,4 +1,5 @@
 import { bearing, clamp, diff, dist, forward, type Vec } from '../src/game/geometry.ts'
+import { mittenDelay } from '../src/game/duel.ts'
 import { tune } from '../src/game/rules.ts'
 import { attackSpec, lungeReach } from '../src/game/combat.ts'
 import { weaponStats } from '../src/game/damage.ts'
@@ -149,6 +150,12 @@ export function fight(t: Trial, limit = 750, hold = 0) {
           control.z = (goal.z - p.z) / d
         }
         t.game.input(p.id, { ...control, seq: ++t.sequence, round: s.round }, s.now)
+        // Keep the final part of a sweep free for a dodge, including
+        // when another guard has cut off the walk out of the ring.
+        if (p.hp && threat?.attack === 'swing' && left > 0 && left <= 325) {
+          if (left <= 160) t.send(p.id, 'dodge', {}, yaw)
+          continue
+        }
         if (!p.hp || rescue || (jump && !p.y && !p.vy)) continue
         if (weapon) {
           if (
@@ -158,7 +165,7 @@ export function fight(t: Trial, limit = 750, hold = 0) {
             t.send(p.id, 'click', {}, yaw)
             presses++
           }
-        } else if (s.now - p.swingAt >= tune.cooldown) {
+        } else if (s.now - p.swingAt >= mittenDelay) {
           const aim = slapTarget({ ...p, yaw }, s)
           if (aim && 'kind' in aim) {
             t.send(p.id, 'f', {}, yaw)
