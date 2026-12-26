@@ -24,6 +24,7 @@ class Stream extends Trial {
     maxBytes: 0,
     maxFullInterval: 0,
     peakFlashes: 0,
+    peakSpills: 0,
     phases: [] as string[],
   }
   sample() {
@@ -57,6 +58,8 @@ class Stream extends Trial {
     stats.totalBytes += bytes.length
     stats.maxBytes = Math.max(stats.maxBytes, bytes.length)
     stats.peakFlashes = Math.max(stats.peakFlashes, s.flashes.length)
+    stats.peakSpills = Math.max(stats.peakSpills, s.blood.length)
+    assert(s.blood.length <= tune.maxSpills)
     assert(s.flashes.length <= tune.maxFlashes)
     assert(s.mill.queue.reduce((n, j) => n + j.qty, 0) <= tune.queue)
     assert(s.shelf.length <= tune.shelf)
@@ -100,6 +103,7 @@ function opening() {
   const s = stream.s
   assert.equal(s.phase, 'working')
   assert.equal(s.day, 1)
+  assert.equal(s.blood.length, 0)
   assert.equal(s.orders.length, 1)
   assert.equal(s.delivered + s.score + s.bank + s.dropped.length + s.enemies.length, 0)
   assert(Object.values(s.players).every((p) => !p.hand && !p.pack.some(Boolean)))

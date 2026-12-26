@@ -227,7 +227,11 @@ export class Follow {
     const y = 2.46 + lift * b - 0.2 * (1 - b) + battle * 0.531 + this.hauling * 0.475 + tight * 1.02
     c.position.set(a.x + dx * away, a.y + y, a.z + dz * away)
     c.cutaway(a, dx, dz, away, r * this.boom, (b - this.boom) * r > 0.001 || battle > 0.32)
-    const near = 0.055 + 1.112 * tight
+    // Match the near-wall clip at the projecting lanterns and eaves.
+    // This lets the lens pass their brackets without swinging the elf
+    // into a steep overhead view while looking up from the porch.
+    const porch = Math.max(Math.abs(c.position.x + 11.91) - 1.49, Math.abs(c.position.z + 3.55))
+    const near = 0.055 + 1.112 * Math.max(tight, 1 - MathUtils.smoothstep(porch, 0.77, 1.7))
     if (c.near !== near) {
       c.near = near
       c.updateProjectionMatrix()
@@ -237,7 +241,7 @@ export class Follow {
         0.208 +
         tight * 0.045 +
         Math.min(0.068, extra * 0.012) -
-        battle * 0.075 * (1 - tight) +
+        battle * 0.111 * (1 - tight) +
         this.hauling * 0.052,
       -0.27,
       1.464,

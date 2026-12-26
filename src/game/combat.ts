@@ -1,13 +1,14 @@
 import { bearing, dist, forward, type Vec } from './geometry.ts'
-import { bodyRadius, clearShot, hurt, strike, flash } from './damage.ts'
+import { bodyRadius, clearShot, hurt, strike, flash, ignite } from './damage.ts'
 import { barrierGap, clear, free, resolve } from './movement.ts'
 import { Pursuit } from './navigation.ts'
+import type { Elf } from './player.ts'
 import { tune } from './rules.ts'
 import { east, west } from './yard.ts'
 import { online, type World, type Enemy, type EnemyKind } from './world.ts'
 
 export const creature = {
-  wolf: { hp: 46, speed: 3.54, reach: 1.55, windup: 780, recover: 1550, radius: 1.6, damage: 15 },
+  wolf: { hp: 54, speed: 4.27, reach: 1.55, windup: 780, recover: 1550, radius: 1.6, damage: 15 },
   bear: { hp: 112, speed: 2.26, reach: 2.3, windup: 1310, recover: 2030, radius: 2.58, damage: 29 },
   minion: { hp: 36, speed: 2.48, reach: 1.6, windup: 900, recover: 2150, radius: 1.55, damage: 10 },
   santa: {
@@ -21,6 +22,35 @@ export const creature = {
   },
 } as const
 
+export const coalFlight = 800 // final part of the tell, in milliseconds
+const stomp = {
+  ...creature.santa,
+  windup: 1720,
+  radius: 4.5,
+  reach: 4.5,
+  damage: 36,
+  recover: 1570,
+}
+const coal = { ...creature.santa, windup: 1980, radius: 3.65, reach: 22, damage: 28, recover: 1370 }
+
+export function attackSpec(e: Pick<Enemy, 'kind' | 'attack'>) {
+  if (e.kind === 'santa') {
+    if (e.attack === 'stomp') return stomp
+    if (e.attack === 'coal') return coal
+  }
+  return creature[e.kind]
+}
+
+function cancel(e: Enemy) {
+  e.attackAt = 0
+  delete e.attack
+}
+export function cancelAttacks(s: World) {
+  for (const e of s.enemies) cancel(e)
+}
+
+const crewSize = (s: World) => s.dayCrew || online(s).length
+
 export function spawnEnemy(s: World, kind: EnemyKind, pos: Vec, delay = 1700) {
   const radius = bodyRadius(kind)
   const spot = { x: pos.x, z: pos.z }
@@ -33,7 +63,7 @@ export function spawnEnemy(s: World, kind: EnemyKind, pos: Vec, delay = 1700) {
   }
   const maxHp =
     kind === 'santa'
-      ? Math.round(creature.santa.hp * Math.max(1.5, online(s).length) ** 0.89)
+      ? Math.round(creature.santa.hp * Math.max(1.5, crewSize(s)) ** 0.89)
       : creature[kind].hp
   const e: Enemy = {
     ...spot,
@@ -56,8 +86,8 @@ export function wildlife(s: World, roll: () => number) {
   spawnEnemy(s, 'wolf', roll() < 0.5 ? { x: 43, z: -46 } : { x: 63, z: -36 }, 3800)
   spawnEnemy(s, roll() < 0.4 ? 'bear' : 'wolf', roll() < 0.5 ? { x: 3, z: -72 } : { x: 23, z: -75 })
   if (s.day >= 2) spawnEnemy(s, 'bear', { x: -53, z: -39 })
-  if (s.day >= 3 || online(s).length >= 4) spawnEnemy(s, 'wolf', { x: -46, z: -16 })
-  if (online(s).length >= 5) spawnEnemy(s, 'wolf', { x: 27, z: -60 })
+  if (s.day >= 3 || crewSize(s) >= 4) spawnEnemy(s, 'wolf', { x: -46, z: -16 })
+  if (crewSize(s) >= 5) spawnEnemy(s, 'wolf', { x: 27, z: -60 })
 }
 export function arrive(s: World) {
   s.enemies = []
@@ -86,45 +116,121 @@ function defend(s: World) {
     strike(s, q, trap ? 40 : 12, v, 0, true)
     if (trap) {
       q.stunUntil = s.now + (q.kind === 'santa' ? 1150 : 2350)
-      q.attackAt = 0
+      cancel(q)
     } else flash(s, 'turret', q, v)
   }
 }
 
-function hit(s: World, e: Enemy) {
-  const cfg = creature[e.kind]
-  for (const p of online(s)) {
-    if (
-      dist(p, e.attackPos) > cfg.radius ||
-      dist(p, e) > cfg.reach + 0.84 ||
-      !clear(e, p, undefined, s)
-    )
-      continue
-    hurt(s, p, cfg.damage)
+// A stack jumps together. Standing on a teammate or sitting on a sled
+// alone never clears the ground shock.
+function jumping(s: World, p: Elf) {
+  for (let i = 0; p.on && i < 6; i++) p = s.players[p.on]
+  return !p.sled && p.y > 0.22
+}
+
+// The mark never follows its target. A wall built across the shot after
+// lock-on intercepts it on the near side, before it can reach the mark.
+export function coalImpact(s: World, e: Enemy) {
+  const end = e.attackPos
+  if (clear(e, end, undefined, s)) return end
+  const point = (t: number) => ({ x: e.x + (end.x - e.x) * t, z: e.z + (end.z - e.z) * t })
+  let lo = 0,
+    hi = 1
+  for (let i = 0; i < 12; i++) {
+    const t = (lo + hi) * 0.5
+    if (clear(e, point(t), undefined, s)) lo = t
+    else hi = t
   }
-  for (const b of s.defenses) {
-    if (
-      !b.hp ||
-      b.kind === 'trap' ||
-      dist(b, e.attackPos) > cfg.radius ||
-      !clear(e, b, undefined, s, b.id)
-    )
-      continue
+  return point(lo)
+}
+
+function hit(s: World, e: Enemy) {
+  const cfg = attackSpec(e)
+  const thrown = e.attack === 'coal'
+  const center = thrown ? coalImpact(s, e) : e.attackPos
+  const origin = thrown ? center : e
+  const connects = (q: Vec) =>
+    dist(q, center) <= cfg.radius &&
+    (thrown || dist(q, e) <= cfg.reach + 0.84) &&
+    clear(origin, q, undefined, s)
+  // Resolve the footprint once. A collapsing stack or breaking wall must
+  // not change who else is struck by the same attack.
+  const victims = online(s).filter(
+    (p) => p.hp && connects(p) && (e.attack !== 'stomp' || !jumping(s, p)),
+  )
+  const defenses = s.defenses.filter(
+    (b) =>
+      b.hp &&
+      b.kind !== 'trap' &&
+      dist(b, center) <= cfg.radius &&
+      clear(origin, b, undefined, s, b.id),
+  )
+  let bite = false
+  for (const p of victims) {
+    if (!hurt(s, p, cfg.damage, origin)) continue
+    if (e.kind === 'wolf' || e.kind === 'bear') {
+      flash(s, e.kind === 'wolf' ? 'wolfBite' : 'bearBite', p, e, { victimId: p.id })
+      bite = true
+    }
+  }
+  // Lure an attacker into the powder and dodge during the wind-up. Its
+  // strike lands at the originally telegraphed spot even if everyone moved.
+  for (const b of s.barrels) if (connects(b)) ignite(s, b, origin)
+  for (const b of defenses) {
     b.hitAt = s.now
     b.hp = Math.max(0, b.hp - cfg.damage * (e.kind === 'santa' ? 2 : 1))
   }
-  flash(s, 'hit', e.attackPos, e)
-  e.attackAt = 0
+  if (e.attack === 'stomp' || e.attack === 'coal') flash(s, e.attack, center, e)
+  else if (!bite) flash(s, 'hit', center, e)
+  cancel(e)
   e.readyAt = s.now + cfg.recover
 }
 
 export class Battle {
   pursuit = new Pursuit()
   waveAt = 0
+  // One Santa per siege. The sequence belongs to the room, while clients
+  // need only the current attack, its fixed centre and the impact deadline.
+  private melee = 0
+  private sinceCoal = 0
+  private nextCoal = 0
+
+  private windup(s: World, e: Enemy, elves: Elf[], goal: Vec, close: boolean) {
+    if (e.kind === 'santa') {
+      // Give the opening charge time to reach the yard. Later, pressure a
+      // retreating party and the archers beyond the close fight.
+      const opening = s.now - s.started < 20_000 && !this.melee
+      // Give a nearby runner one last chance to draw a sweep. Staying in
+      // the narrow gap just outside its reach cannot stop throws forever.
+      const pursuit = s.now - Math.max(e.readyAt, s.started + 20_000)
+      const kiting = !close && !opening && (dist(e, goal) > 6.5 || pursuit >= 2400)
+      if ((this.sinceCoal >= 2 || kiting) && s.now >= this.nextCoal) {
+        const mark = elves
+          .filter((p) => p.hp && dist(e, p) <= coal.reach && clearShot(e, p, s))
+          .sort((a, b) => dist(e, b) - dist(e, a))[0]
+        if (mark) {
+          e.attack = 'coal'
+          this.nextCoal = s.now + 8_500
+          this.sinceCoal = 0
+          goal = mark
+        }
+      }
+      if (e.attack !== 'coal' && close) {
+        e.attack = this.melee++ % 2 === 0 ? 'swing' : 'stomp'
+        this.sinceCoal++
+      }
+    }
+    if (!close && e.attack !== 'coal') return false
+    e.yaw = bearing(e, goal)
+    const at = e.attack === 'stomp' ? e : goal
+    e.attackPos = { x: at.x, z: at.z }
+    e.attackAt = s.now + attackSpec(e).windup
+    return true
+  }
 
   update(s: World) {
     const elves = online(s).filter((q) => q.hp > 0)
-    if (!elves.length) return
+    if (!elves.length) return cancelAttacks(s)
     for (const p of elves) {
       if (p.hp < 100 && s.now - Math.max(p.hitAt, p.healAt) > 12_000)
         p.hp = Math.min(100, p.hp + 2 / tune.hz)
@@ -132,12 +238,15 @@ export class Battle {
     defend(s)
     const siege = s.phase === 'siege'
     if (siege && s.now >= this.waveAt) {
+      // Keep the morning ceiling even as new helpers arrive. A smaller
+      // standing crew still gets the usual breathing space for rescues.
+      const crew = Math.min(crewSize(s), elves.length)
       const count = s.enemies.filter((e) => e.kind === 'minion').length
-      if (count < Math.ceil(elves.length * 1.35) + 1) {
+      if (count < Math.ceil(crew * 1.35) + 1) {
         const at = Math.floor((s.now - s.started) / 1000) % 3 === 0 ? west : east
         spawnEnemy(s, 'minion', at)
       }
-      this.waveAt = s.now + Math.round(25_000 / Math.max(1, elves.length) ** 0.64)
+      this.waveAt = s.now + Math.round(25_000 / crew ** 0.64)
     }
     for (const e of s.enemies) {
       if (!e.hp || s.now < e.stunUntil || s.now < e.readyAt) continue
@@ -167,12 +276,8 @@ export class Battle {
             clear(e, b, undefined, s, b.id),
         )
       const goal = defense ?? target
-      e.yaw = bearing(e, goal)
-      if (defense || (d <= cfg.reach && clear(e, target, undefined, s))) {
-        e.attackAt = s.now + cfg.windup
-        e.attackPos = { x: goal.x, z: goal.z }
-        continue
-      }
+      const close = !!defense || (d <= cfg.reach && clear(e, target, undefined, s))
+      if (this.windup(s, e, elves, goal, close)) continue
       const r = bodyRadius(e.kind)
       const next = this.pursuit.next(e, goal, r, s.now)
       e.yaw = bearing(e, next)

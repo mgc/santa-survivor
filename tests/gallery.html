@@ -227,6 +227,13 @@
       .links {
         gap: 14px;
       }
+      #filename {
+        min-width: 0;
+        max-width: 100%;
+      }
+      #scene {
+        max-width: 100%;
+      }
       #files {
         color: var(--ice);
       }
@@ -621,10 +628,15 @@
             >
           </figcaption>
         </figure>
-        <footer>
+        <footer id="movieNote" hidden>
+          Recorded with Playwright in private multiplayer rooms. The test sets the scene, then the
+          crew plays in real time with regular controls. The trailer hides most of the HUD and
+          mixes the game’s original music with the live effects. Includes blood and loud impacts.
+        </footer>
+        <footer id="photoNote">
           Original PNGs are browser screenshots. Sheets resize and label the frames for comparison.
-          Playwright drove the browser sessions. The six-player frame tests include four SDK
-          clients.
+          Playwright drove the browser sessions. The six-elf yard and siege benchmarks include four SDK
+          clients. The barrel comparison uses six rendering browsers.
         </footer>
       </main>
     </div>
@@ -801,7 +813,9 @@
         const item = all.find((q) => q.id === slug) ?? all[0]
         if (!item) return
         const files = item.files
-        const film = item.id === 'film' || item.id === 'descent'
+        const film = files[0][0].endsWith('.mp4')
+        el('#movieNote').hidden = !item.chapters
+        el('#photoNote').hidden = film
         reading = Boolean(item.log && i === 'log')
         const picked = Number(dayNumber) - 1
         index = reading ? (item.log.days[picked] ? picked : 4) : files[Number(i)] ? Number(i) : 0
@@ -845,7 +859,7 @@
         reports.replaceChildren()
         for (const report of item.reports) {
           if (reports.childElementCount) reports.append(' · ')
-          const a = link('../' + report + '.json', report.split('/').pop() + '.json')
+          const a = link('../' + report + '.json', film ? 'Shot list' : report.split('/').pop() + '.json')
           a.target = '_blank'
           a.rel = 'noopener'
           reports.append(a)
@@ -861,7 +875,45 @@
           video.playsInline = true
           video.preload = 'metadata'
           video.setAttribute('aria-label', title)
-          video.poster = item.id === 'descent' ? 'timber-run.png' : '../scenes/upgraded.png'
+          video.poster = {
+            trailer: 'santa-survivor-trailer.jpg',
+            film: '../scenes/upgraded.png',
+            descent: 'timber-run.png',
+            winter: '../wolves/paper.png',
+          }[item.id]
+          if (item.chapters) {
+            // Keep captions available from file:// even without a server.
+            const track = document.createElement('track')
+            track.kind = 'captions'
+            track.srclang = 'en'
+            track.label = 'English'
+            track.src = 'data:text/vtt;charset=utf-8,' + encodeURIComponent(item.captions)
+            video.append(track)
+            const menu = document.createElement('select')
+            menu.id = 'scene'
+            menu.setAttribute('aria-label', 'Jump to a trailer scene')
+            menu.add(new Option('Jump to a scene…', ''))
+            for (const { label, time } of item.chapters) {
+              const position = Math.floor(time / 60) + ':' + String(Math.floor(time % 60)).padStart(2, '0')
+              menu.add(new Option(position + ' · ' + label, time))
+            }
+            function seek(scene) {
+              video.currentTime = scene.time + 0.008
+              source.href = file + '#t=' + scene.time
+            }
+            const opening = item.chapters.find((scene) => scene.id === i)
+            if (opening) video.addEventListener('loadedmetadata', () => seek(opening), { once: true })
+            menu.onchange = () => {
+              if (!menu.value) return
+              const scene = item.chapters[menu.selectedIndex - 1]
+              seek(scene)
+              // Changing the URL via hashchange would replace the player
+              // and interrupt playback each time a scene is selected.
+              history.replaceState(null, '', '#' + item.id + '/' + scene.id)
+              menu.value = ''
+            }
+            el('#filename').replaceChildren(menu)
+          }
           video.src = file
           stage.replaceChildren(video)
         } else {

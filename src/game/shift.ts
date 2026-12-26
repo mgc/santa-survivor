@@ -9,8 +9,8 @@ import { weapons } from './items.ts'
 import { newElf, keys, type Action, type Input, type Elf } from './player.ts'
 import { tune } from './rules.ts'
 import { impact, swing } from './slap.ts'
-import { arrive, Battle, wildlife } from './combat.ts'
-import { fire } from './damage.ts'
+import { arrive, Battle, cancelAttacks, wildlife } from './combat.ts'
+import { detonateDue, fire } from './damage.ts'
 import { offer, stockYard } from './planner.ts'
 import { settle, wispMissing } from './orders.ts'
 import { live, ended, newWorld, online, type Phase, type World } from './world.ts'
@@ -83,6 +83,7 @@ export class Shift {
 
   private phase(name: Phase, deadline = 0) {
     const s = this.s
+    if (s.phase === 'siege') cancelAttacks(s)
     s.phase = name
     s.started = s.now
     s.deadline = deadline
@@ -115,6 +116,9 @@ export class Shift {
 
   private stand() {
     const s = this.s
+    // A fuse burns only during play, including when the next phase is the siege.
+    if (this.frozenAt)
+      for (const b of s.barrels) if (b.explodeAt !== undefined) b.explodeAt += s.now - this.frozenAt
     for (const p of Object.values(s.players)) {
       const { hand, pack, connected } = p
       Object.assign(p, newElf(p.i, p.id), { hand, pack, connected })
@@ -139,16 +143,18 @@ export class Shift {
     } else {
       for (const pos of [
         { x: -19, z: 4 },
-        { x: 20, z: 5 },
-        { x: -7, z: -2 },
-        { x: 46, z: -39 },
+        { x: 20, z: 7.5 },
       ])
         s.barrels.push({ ...pos, id: ++s.serial, explosive: true })
     }
     s.dusk = false
+    s.blood = []
     s.tally = null
     s.made = 0
     s.parked = []
+    // The number at the bell that starts the shift sets both orders and
+    // danger. An invitation stays useful without moving today's goalposts.
+    s.dayCrew = online(s).length
     this.phase('working', s.now + tune.duration)
     this.stand()
     recover(s)
@@ -158,7 +164,7 @@ export class Shift {
   private dusk() {
     const s = this.s
     s.dusk = true
-    const n = Math.max(wispMissing(s) + 1, online(s).length, 3)
+    const n = Math.max(wispMissing(s) + 1, s.dayCrew, 3)
     const wisps = patches
       .filter((p) => p.item === 'wisp')
       .map((p) => ({ p, rank: p.z + this.random() * 9 }))
@@ -172,7 +178,6 @@ export class Shift {
     for (const p of Object.values(s.players)) release(s, p)
     for (const patch of patches) if (patch.starter || patch.item === 'wisp') s.patches[patch.id] = 0
     s.enemies = []
-    s.flashes = []
     settle(s)
     s.parked = []
     this.frozenAt = Math.min(s.now, s.deadline)
@@ -211,11 +216,15 @@ export class Shift {
     const s = this.s
     if (!Number.isFinite(now) || now < s.now) return
     s.now = now
+    // Keep any final blow visible until its normal short expiry.
+    if (s.flashes.length)
+      s.flashes = s.flashes.filter((f) => now - f.at < 700).slice(-tune.maxFlashes)
     if (s.phase === 'tally' && now >= s.deadline) {
       this.afterTally()
       return
     }
     if (!live(s)) return
+    if (s.barrels.length) detonateDue(s)
     if (s.phase === 'working') {
       finishJobs(s, now)
       if (now >= s.deadline) {
@@ -224,7 +233,6 @@ export class Shift {
       }
       if (!s.dusk && s.deadline - now <= tune.duskStart) this.dusk()
     }
-    s.flashes = s.flashes.filter((f) => now - f.at < 700).slice(-tune.maxFlashes)
     for (const p of online(s)) {
       if (p.impactAt && now >= p.impactAt) impact(p, this.pads.get(p.id)?.victim, s)
     }

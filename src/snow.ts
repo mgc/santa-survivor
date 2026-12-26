@@ -100,7 +100,7 @@ export function snow(
           '#include <color_fragment>',
           `
        #include <color_fragment>
-       vec2 boot=texture2D(prints,place).rg;
+       vec3 boot=texture2D(prints,place).rgb;
        vec2 p=place*144.;
        vec2 edgeUV=abs(place-.5);
        float shadeLevel=texture2D(shade,place).r*(1.-smoothstep(.5,.513,max(edgeUV.x,edgeUV.y)));
@@ -112,6 +112,12 @@ export function snow(
        float lip=texture2D(paint,vec2(p.x*.09-p.y*.062,p.y*.22+p.x*.145)+wash.gb*.056).r-.5;
        diffuseColor.rgb*=.992+.231*wash.r+.227*fleck.r+.367*sugar.r+.265*lip-.41*boot.r+.106*boot.g;
        diffuseColor.rgb+=vec3(.283,.105,-.124)*wash.r+vec3(.21,.083,-.056)*lip;
+       // A soaked edge, deeper centre and small flecks of snow showing
+       // through. Keep both the boot relief and moving shadows intact.
+       float stain=smoothstep(.022,.73,boot.b+.128*sugar.g*boot.b);
+       vec3 red=mix(vec3(.754,.014,.026),vec3(.318,.002,.011),boot.b);
+       diffuseColor.rgb=mix(diffuseColor.rgb,red*(1.+.412*sugar.r-.236*boot.r),stain);
+       totalEmissiveRadiance+=vec3(.041,.00015,.00064)*stain;
        vec2 atlasUV=(p-vec2(72.,108.)-snowCenter)/${2 * moving.half}.+.5;
        float movingShade=texture2D(contactAtlas,atlasUV).r;
        float contact=1.-pow(1.-.963*shadeLevel,1.92);
@@ -203,7 +209,24 @@ export function snow(
   // The last bootprint can be just two metres from the edge of the
   // heightfield. Join the hills to its exact vertices with the same painted
   // snow and shadow receiver. Thin successive rings away from the player.
-  const hills = new T.Mesh(foothills(8 * dense), surface)
+  // Height-dependent haze leaves the peaks catching the last light.
+  // Use radial distance in the high country so the rock keeps the same
+  // tone as the player turns the camera past it.
+  const highland = surface.clone()
+  highland.onBeforeCompile = (s, renderer) => {
+    surface.onBeforeCompile(s, renderer)
+    s.vertexShader = s.vertexShader.replace(
+      '#include <fog_vertex>',
+      `
+        #include <fog_vertex>
+        #ifdef USE_FOG
+          float high=smoothstep(76.,101.,max(abs(position.x),abs(position.z+36.)));
+          float mist=mix(.963,.431,smoothstep(15.,47.,position.y));
+          vFogDepth=mix(vFogDepth,length(mvPosition.xyz)*mist,high);
+        #endif`,
+    )
+  }
+  const hills = new T.Mesh(foothills(8 * dense), highland)
   hills.receiveShadow = true
   scene.add(hills)
   return (position: T.Vector3) => {
@@ -234,17 +257,23 @@ function foothills(samples: number) {
       const x = axis === 0 ? t : axis === 1 ? radius : axis === 2 ? -t : -radius
       const z = (axis === 0 ? -radius : axis === 1 ? t : axis === 2 ? radius : -t) - 36
       const h = alpine(x, z)
-      const cliff = Math.abs(h - alpine(x + 1, z)) + Math.abs(h - alpine(x, z + 1))
-      const cap = T.MathUtils.smoothstep(h, 36, 54)
-      const grain = 0.129 * Math.sin(x * 0.44 + z * 0.2) + 0.074 * Math.cos(2.79 * z + x)
-      const r =
-        0.713 + grain - 0.532 * T.MathUtils.smoothstep(cliff, 0.55, 1.434) * (1 - 0.84 * cap)
+      const dx = alpine(x + 1, z) - h
+      const dz = alpine(x, z + 1) - h
+      const slope = Math.hypot(dx, dz)
+      // Keep a neutral slate base even on bare, steep facets. Painting
+      // blue snow detail over black rock used to produce cyan streaks.
+      const cap = T.MathUtils.smoothstep(h, 22, 46)
+      const grain = 0.057 * Math.sin(x * 0.44 + z * 0.2) + 0.041 * Math.cos(1.31 * z + x)
+      const snow = 1 - T.MathUtils.smoothstep(slope, 0.418 + cap * 0.317, 0.893 + cap * 0.388)
+      // Wind packs a second layer along the high western shoulders.
+      const wind = T.MathUtils.smoothstep(dx - 0.194 * Math.abs(dz), -0.238, 0.851)
+      const r = 0.298 + grain + snow * (0.441 + cap * 0.126) + cap * wind * (0.484 + 0.238 * snow)
       const bank = fade < 1 ? drifts(x, z) : null
       vertices.push(x, h + (bank ? (bank.h - elevation(x, z)) * (1 - fade) : 0), z)
       colors.push(
-        T.MathUtils.lerp(bank?.red ?? 0, r * 0.734, fade),
-        T.MathUtils.lerp(bank?.green ?? 0, r * 0.869, fade),
-        T.MathUtils.lerp(bank?.blue ?? 0, r * 1.122, fade),
+        T.MathUtils.lerp(bank?.red ?? 0, r * 0.86, fade),
+        T.MathUtils.lerp(bank?.green ?? 0, r * 0.904, fade),
+        T.MathUtils.lerp(bank?.blue ?? 0, r * 1.035, fade),
       )
     }
     if (previous) {

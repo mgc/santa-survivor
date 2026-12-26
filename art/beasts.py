@@ -4,6 +4,7 @@ Author facing -Z. Dimensions here correspond to one unit = one metre.
 import os,sys
 sys.path.insert(0,os.path.dirname(__file__))
 from craft import *
+import krampus
 
 clean()
 ink='141122'
@@ -71,38 +72,9 @@ g.tube([(1.215,5.551,.839,.703),(.96,5.959,.642,.257),(.815,6.329,.56,.477)],0,f
 for j in range(4):
     g.torus((.971,5.912+j*.043,.637),.289,.039,bronze,16,6,rot(pi/2,'X'))
 g.tube([(.959,5.934,.533),(1.51,5.167,-.492),(1.063,4.026,-.958),(.37,3.352,-.942)],.074,bronze,8,curve=4)
+krampus.bells(g)
 g.build('YuleMantle')
-
-# A hood whose mouth remains in shadow, lined with broken white fur.
-g=Clay()
-g.tube([(0,-.306,.277,1.015,.814),(0,.134,.089,.874,.836),(0,.742,-.127,.707,.69),
-        (0,1.481,-.328,.313,.288),(.149,1.722,-.327,.031,.028)],0,fur('70182b',edge),22,curve=3)
-g.ball((0,.242,-.514),(.726,.937,.634),ink,20,12)
-g.tube([(-.82,-.413,-.755,.153),(-.807,.359,-.799,.138),(-.5,.961,-.976,.127),
-        (0,1.251,-1.063,.105),(.5,.961,-.976,.127),(.807,.359,-.799,.138),(.82,-.413,-.755,.153)],0,wool,11,curve=4)
-for s in [-1,1]:
-    g.ball((s*.236,.278,-1.136),(.104,.026,.018),'ff9854',8,5,rot(.256*s,'Z'))
-    for i in range(9):
-        x=s*(.033+i*.073)
-        y=.014-.023*i
-        color=shade(mix(ash,'f2f0ff',.74-i*.056),rand(.76,1))
-        g.tube([(x,y+.202,-1.03,.093),(x*1.163,y-.398,-1.123,.187),
-                (x*1.048,y-.842,-1.252,.174),(.691*x-.131,y-1.37,-1.296,.132),
-                (.507*x-.344+.08*sin(i),y-2.779+1.63*abs(x)+rand(-.42,.25),-1.612,.003)],0,color,9,curve=3)
-        if i<7:
-            g.tube([(0,.047,-1.294,.083),(.377*s,-.081,-1.342,.122),
-                    (.648*s,-.268-.033*i,-1.292,.07),(.868*s,-.362+.037*i,-1.173,.003)],0,shade(ash,1.01+i*.043),7,curve=3)
-# Thick folded edge inside the pointed hood, gathered at the cheeks.
-for s in [-1,1]:
-    g.tube([(.012*s,1.215,-.873,.155),(.333*s,1.077,-.754,.209),
-        (.608*s,.772,-.581,.243),(.742*s,.263,-.511,.319),
-        (.694*s,-.172,-.564,.282),(.758*s,-.552,-.383,.208)],0,fur('821828',shadow),10,curve=3)
-    for i in range(7):
-        a=i/6
-        g.ball((s*(.309+.515*sin(a*1.62)),1.085-1.402*a,-.866+.197*a),.071+.057*a,'b23932',8,5)
-    g.ball((s*.256,.273,-1.15),(.043,.031,.021),bone,8,5)
-    g.tube([(.076*s,.379,-1.157,.027),(.31*s,.466,-1.071,.053),(.52*s,.465,-.972,.03)],0,ink,8,curve=2)
-g.build('YuleHood')
+krampus.hood()
 
 g=Clay()
 g.tube([(0,.21,.033,.417),(.123,-.34,0,.491),(.207,-1.02,-.12,.378),(.23,-1.91,-.252,.361),
@@ -117,6 +89,9 @@ for i in range(5):
     x=(i-2)*.139
     g.tube([(.272+x,-2.967,-.618,.106),(.29+x*1.05,-3.32,-.665,.087),
             (.27+x,-3.55+.049*abs(i-2),-.764,.069),(.251+x,-3.644+.086*abs(i-2),-.899,.017)],0,'37202a',8,curve=2)
+    g.tube([(.27+x,-3.51+.049*abs(i-2),-.751,.074),
+            (.251+x,-3.625+.086*abs(i-2),-.889,.053),
+            (.225+x,-3.63+.086*abs(i-2),-1.019,.005)],0,lambda t,a:mix(iron,bone,t),7,curve=2)
 g.build('YuleArm')
 g=Clay()
 g.tube([(0,0,0,.396),(0,-.922,0,.306),(0,-1.629,-.067,.338)],0,fur(iron,bark),12)
@@ -165,56 +140,262 @@ g.ball((0,-.367,-.039),(.116,.093,.178),bark)
 g.torus((0,-.246,0),.096,.019,brass,10,5,rot(pi/2,'X'))
 g.build('GuardBoot')
 
-# Quadrupeds. Separate fore/hind pivot, pastern and paw for planted strides.
-for bear in [False,True]:
-    name='Bear' if bear else 'Wolf'
-    brown='6e4032' if bear else '4a5068'
-    base='30222a' if bear else '22253e'
-    light='b3774e' if bear else 'a3acc9'
-    g=Clay()
-    g.tube([(0,0,.844,.091,.16),(0,.043,.604,.33,.331),(0,.055,.199,.284,.303),
-            (0,.046,-.207,.324,.371),(0,.109,-.554,.37,.46),(0,.276,-.777,.288,.29)],0,
-           lambda t,a:shade(mix(base,brown,.56+.36*cos(a*2)),.89+.25*sin(11*a+3*t)),16,curve=3)
-    for s in [-1,1]:
-        for j in range(9):
-            x=.21+j*.009
-            y=.502-.047*j
-            g.tube([(s*x,y,-.709,.063),(s*(x+.073),y-.089,-.511,.113),
-                    (s*(x+.14),y-.233,-.364+j*.011,.003)],0,shade(brown,rand(.82,1.26)),7,curve=2)
-    if bear:
-        g.ball((0,.094,-.27),(.486,.521,.774),fur(brown,base),16,10,noise=.035)
-    else:
-        g.tube([(0,.094,.694,.102),(.08,.034,.984,.138),(.108,-.201,1.272,.141),
-                (.207,-.262,1.57,.086),(.26,-.346,1.676,.017)],0,fur(brown,light),9,curve=3)
-    g.build(name+'Torso')
-    g=Clay()
-    g.ball((0,.029,-.044),(.327,.329,.336) if bear else (.26,.245,.258),fur(brown,base),14,10)
-    snout=.53 if bear else .568
-    g.tube([(0,-.079,-.093,.206,.141),(0,-.09,-.31,.166,.137),(0,-.104,-snout,.103,.081)],0,light,12)
-    g.ball((0,-.063,-snout),(.114,.076,.065),ink,11,6)
-    g.tube([(0,-.157,-.223,.121,.066),(0,-.148,-snout,.091,.02)],0,ink,9)
-    for s in [-1,1]:
-        g.ball((s*.149,.068,-.222),(.056,.034,.053),'ffb52b',9,6,rot(.23*s,'Z'))
-        g.ball((s*.155,.069,-.261),.018,ink,7,4)
-        g.tube([(.123*s,-.135,-.407,.024),(.121*s,-.221,-.386,.004)],0,bone,7)
-        if bear:
-            g.ball((s*.247,.288,-.008),.127,brown)
-            g.ball((s*.254,.277,-.094),(.087,.087,.045),base)
-        else:
-            g.tube([(s*.13,.124,.041,.104),(s*.156,.219,.043,.093),
-                    (s*.203,.422,.048,.005)],0,base,8)
-            g.tube([(s*.14,.187,-.021,.059),(s*.194,.349,.014,.003)],0,'a26e72',7)
-            for j in range(4):
-                g.tube([(s*.143,-.013,-.05,.116),(s*.246,-.086+.049*j,.038,.079),
-                       (s*(.29+j*.032),-.178+.052*j,.143,.002)],0,shade(light,.56+j*.095),7)
-    g.build(name+'Mask')
-    g=Clay()
-    g.tube([(0,.06,0,.111),(0,-.114,.037,.139),(0,-.31,.004,.079),(0,-.414,0,.059)],0,brown,9)
-    g.build(name+'Thigh')
-    g=Clay()
-    g.tube([(0,.031,0,.064),(0,-.296,0,.043),(0,-.385,0,.056)],0,base,9)
-    g.ball((0,-.389,-.048),(.096,.066,.137),brown if bear else light,9,5)
-    for i in [-1,0,1]:
-        g.tube([(.043*i,-.397,-.135,.021),(.047*i,-.426,-.21,.003)],0,bone,5)
-    g.build(name+'Paw')
+# A stalking wolf. Frost picks out the edges of the hackles and the ear
+# tips. Keep a dark saddle, a deep chest and a narrow waist in silhouette.
+slate='475271'
+silver='becbe3'
+guard='28324d'
+charcoal='14192e'
+sable='747e99'
+fang='fff4c3'
+
+def pelt(a,b):
+    return lambda t,u:shade(mix(a,b,t),.93+.168*sin(u*5+t*4)+.09*cos(u*11+t*9))
+
+def tuft(g,root,neck,point,tint,ref=None):
+    g.tube([root,neck,point+(.003,)],0,tint,7,ref=ref)
+
+g=Clay()
+g.tube([(0,.049,.829,.083,.124),(0,.068,.688,.269,.295),(0,.063,.499,.32,.334),
+        (0,.095,.174,.236,.232),(0,.069,-.172,.304,.337),(0,.109,-.492,.379,.455),
+        (0,.179,-.701,.347,.386),(0,.199,-.966,.246,.27)],0,
+       lambda t,a:shade(mix(guard,slate,.507+.478*sin(a)),1+.188*cos(a*12+7*t)),16,curve=3)
+# Swept-back crest above and behind the forequarters.
+for i in range(8):
+    z=-.836+.132*i
+    rise=.56-.027*i
+    tuft(g,(0,rise-.183,z,.174,.148),(.016*cos(7*i),rise-.018,z+.1,.109,.092),
+         (.034*sin(i*4),rise+.077+.036*sin(i*9),z+.321),pelt(guard,sable))
+for s in [-1,1]:
+    # White throat and silver cheeks flow down into the chest.
+    for i in range(4):
+        x=s*(.044+i*.065)
+        tuft(g,(x,.211,-.894+i*.016,.092,.114),(x*1.251,-.047,-.802,.109,.101),
+             (x*1.398,-.318+i*.036,-.723+i*.037),pelt(silver,sable))
+    for i in range(7):
+        y=.432-.076*i
+        tip=.126*cos(i*7.29)
+        tuft(g,(s*(.17+.019*i),y,-.764,.114,.114),
+             (s*(.317+.064*sin(i*.567)),y+.061,-.566,.108,.111),
+             (s*(.352+.104*sin(i*.441)),y+.097-.049*i,-.31+tip),
+             pelt(slate,shade(silver,.36+.153*cos(i*1.349))))
+    for i in range(4):
+        y=.307-.093*i
+        tuft(g,(s*.261,y,-.511,.116),(s*.339,y+.06,-.273,.107),
+             (s*.29,y+.079-.046*i,.044+.122*sin(4*i)),pelt(guard,slate))
+    for i in range(4):
+        y=.229-.071*i
+        tuft(g,(s*.204,y,.322,.094),(s*.288,y+.091,.515,.086),
+             (s*.266,y-.059,.79-.058*i),pelt(guard,sable))
+g.build('WolfTorso')
+
+# Brush with dark upper ridge and a distinct pale tip. Pivot at the dock.
+g=Clay()
+g.tube([(0,.047,0,.119),(0,.022,.189,.14),(.018,-.129,.394,.173),
+        (.049,-.264,.657,.157),(.131,-.293,.904,.082),(.191,-.309,1.049,.004)],0,
+       lambda t,a:shade(mix(guard,silver,max(0.,(t-.555)*2.22)),.837+.192*sin(a*7)),11,curve=3)
+for s in [-1,1]:
+    for i in range(4):
+        y=.072-.098*i
+        z=.109+.163*i
+        tuft(g,(s*.028,y,z,.079),(s*.108,y-.061,z+.172,.085),
+             (s*(.173+.021*i),y-.175,z+.333),pelt(guard,sable if i<2 else silver))
+g.build('WolfBrush')
+
+g=Clay()
+g.tube([(0,.021,.236,.139,.186),(0,.029,.084,.309,.302),
+        (0,.039,-.147,.307,.281),(0,.02,-.278,.22,.194),
+        (0,.017,-.349,.163,.122)],0,pelt(slate,guard),16,curve=2)
+# Black lip and an angular, pale muzzle.
+g.tube([(0,-.098,-.167,.218,.093),(0,-.097,-.36,.178,.076),
+        (0,-.099,-.553,.142,.051),(0,-.098,-.62,.115,.04)],0,charcoal,12)
+g.tube([(0,-.02,-.187,.199,.118),(0,-.022,-.324,.183,.125),
+        (0,-.051,-.508,.161,.093),(0,-.057,-.633,.118,.079)],0,
+       lambda t,a:shade(mix(silver,sable,max(0,-sin(a))),.911+.092*sin(a*5+t)),13,curve=2)
+g.tube([(0,.144,-.241,.123,.119),(0,.071,-.331,.101,.067),
+        (0,.035,-.473,.078,.036),(0,.006,-.577,.061,.034)],0,pelt(guard,sable),9,curve=2)
+g.ball((0,-.027,-.625),(.129,.079,.071),pelt('070a16','25293b'),12,7)
+g.ball((0,.017,-.669),(.069,.011,.012),sable,7,4)
+# Recessed sockets, folded brows and a broad fan of whiskers.
+for s in [-1,1]:
+    g.ball((s*.076,-.039,-.674),(.037,.024,.014),'050611',7,4,rot(-s*.266,'Z'))
+    g.ball((s*.18,.07,-.277),(.136,.081,.067),'101222',10,6,
+           rot(-s*.588) @ rot(s*.363,'Z'))
+    tuft(g,(s*.042,.094,-.303,.046,.04),(s*.188,.155,-.293,.074,.071),
+         (s*.367,.243,-.122),pelt(guard,slate))
+    tuft(g,(s*.074,.136,-.293,.019),(s*.173,.19,-.296,.023),
+         (s*.297,.216,-.184),pelt(sable,silver))
+    for i in range(5):
+        y=.153-.072*i
+        tuft(g,(s*.177,y,-.135,.091,.098),(s*(.323-.012*i),y+.032,-.022,.114,.115),
+             (s*(.481-.022*i),y+.082-.061*i,.164+.058*sin(i*4)),
+             pelt(slate if i<2 else sable,sable if i<2 else silver))
+    tuft(g,(s*.092,-.003,-.299,.039),(s*.219,-.028,-.23,.061),
+         (s*.392,.017,-.118),pelt(silver,sable))
+    for j in range(3):
+        g.ball((s*(.149-.011*j),-.053-.029*(j%2),-.474-.046*j),.013,guard,6,3)
+    # Two long canines and shorter teeth tucked behind them.
+    for x,z,r,h in [(.115,-.512,.042,.161),(.145,-.393,.033,.099),(.166,-.312,.024,.071)]:
+        g.tube([(s*x,-.099,z,r),(s*(x+.009),-.134-.48*h,z+.002,.67*r),
+                (s*x,-.119-h,z+.034,.004)],0,pelt('bea989',fang),8)
+    for i in range(2):
+        shaft(g,(s*(.022+i*.04),-.123,-.587),(s*(.022+i*.04),-.168,-.583),.022,fang,6)
+g.build('WolfMask')
+
+# Keep the eyes in their own unlit layer. The brow overlaps the upper
+# eyelid and the narrow, dark pupil stays visible against the amber.
+g=Clay()
+for s in [-1,1]:
+    g.ball((s*.17,.071,-.314),(.093,.038,.045),'ffa20d',11,6,
+           rot(-s*.53) @ rot(s*.352,'Z'))
+    g.ball((s*.153,.067,-.342),(.043,.034,.023),'ffdd45',9,6)
+    g.ball((s*.148,.064,-.363),(.013,.028,.007),ink,8,5)
+    g.ball((s*.166,.081,-.364),.012,'fffde6',7,4)
+g.build('WolfEyes')
+
+# A single pinna reflected across the brow. The outer edge is silver,
+# the recessed lining warm and dark.
+g=Clay()
+g.tube([(0,0,.006,.127,.101),(.031,.103,.048,.112,.077),
+        (.073,.216,.104,.078,.048),(.118,.374,.139,.005,.004)],0,
+       pelt(slate,charcoal),9)
+g.tube([(.009,.029,-.047,.082,.063),(.04,.122,-.009,.081,.042),
+        (.094,.289,.105,.004,.003)],0,pelt('a36261','492636'),8)
+for s in [-1,1]:
+    g.tube([(s*.089,.032,-.032,.022),(.04+s*.091,.137,.007,.019),
+            (.111,.347,.117,.004)],0,pelt(silver,sable),6)
+g.build('WolfEar')
+
+# Jaw hinges behind the cheek, at (0, -.109, -.165) in WolfMask space.
+g=Clay()
+g.tube([(0,0,0,.163,.08),(0,-.051,-.129,.159,.093),
+        (0,-.089,-.295,.124,.068),(0,-.101,-.459,.097,.059)],0,pelt(guard,silver),12)
+g.tube([(0,.024,0,.144,.061),(0,-.011,-.17,.138,.061),
+        (0,-.047,-.32,.113,.048),(0,-.065,-.467,.093,.032)],0,pelt('301329','130e19'),11)
+g.tube([(0,.056,-.018,.109,.024),(0,.043,-.188,.098,.03),
+        (0,.006,-.341,.068,.024),(0,-.026,-.388,.019,.007)],0,pelt('671829','dc5756'),10)
+for s in [-1,1]:
+    for x,z,h in [(.093,-.384,.087),(.109,-.279,.061),(.127,-.176,.051)]:
+        g.tube([(s*x,-.062,z,.029),(s*x,-.021,z,.022),
+                (s*(x-.008),-.026+h,z-.012,.003)],0,pelt('baa991',fang),7)
+g.build('WolfJaw')
+
+# Paired links leave the toes level while elbows and hocks flex.
+g=Clay()
+g.tube([(0,.133,0,.094),(0,.025,0,.169),(0,-.141,-.016,.141),
+        (0,-.337,0,.084),(0,-.421,0,.071)],0,pelt(slate,guard),11,curve=2)
+for s in [-1,1]:
+    tuft(g,(s*.056,.041,.052,.064),(s*.089,-.116,.089,.074),
+         (s*.064,-.27,.153),pelt(slate,sable))
+g.build('WolfThigh')
+g=Clay()
+g.tube([(0,.031,0,.072),(0,-.039,0,.079),(0,-.194,.018,.051),
+        (0,-.33,.011,.046),(0,-.412,0,.061)],0,pelt(guard,sable),9,curve=2)
+g.build('WolfShin')
+g=Clay()
+g.ball((0,.012,-.027),(.101,.083,.132),pelt(sable,slate),11,6)
+for i in [-1,0,1]:
+    g.ball((.059*i,-.027,-.111+.026*abs(i)),(.052,.057,.079),pelt(silver,sable),8,5)
+    g.tube([(.059*i,-.01,-.155,.025),(.066*i,-.062,-.213+.013*abs(i),.003)],0,bone,6)
+g.build('WolfPaw')
+
+# Heavy northern bear.
+brown='84513b'
+base='472832'
+light='c5845a'
+g=Clay()
+g.tube([(0,0,.844,.091,.16),(0,.043,.604,.33,.331),(0,.055,.199,.284,.303),
+        (0,.046,-.207,.324,.371),(0,.109,-.554,.37,.46),(0,.276,-.777,.288,.29)],0,
+       lambda t,a:shade(mix(base,brown,.56+.36*cos(a*2)),.89+.25*sin(11*a+3*t)),16,curve=3)
+for s in [-1,1]:
+    for j in range(9):
+        x=.21+j*.009
+        y=.502-.047*j
+        g.tube([(s*x,y,-.709,.063),(s*(x+.073),y-.089,-.511,.113),
+                (s*(x+.14),y-.233,-.364+j*.011,.003)],0,shade(brown,rand(.82,1.26)),7,curve=2)
+g.ball((0,.094,-.27),(.486,.521,.774),fur(brown,base),16,10,noise=.035)
+g.build('BearTorso')
+g=Clay()
+g.ball((0,.029,-.044),(.327,.329,.336),fur(brown,base),14,10)
+snout=.53
+g.tube([(0,-.079,-.093,.206,.141),(0,-.09,-.31,.166,.137),(0,-.104,-snout,.103,.081)],0,light,12)
+g.ball((0,-.063,-snout),(.114,.076,.065),ink,11,6)
+g.tube([(0,-.157,-.223,.121,.066),(0,-.148,-snout,.091,.02)],0,ink,9)
+for s in [-1,1]:
+    g.ball((s*.152,.078,-.327),(.073,.062,.049),ink,10,7)
+    g.ball((s*.151,.073,-.349),(.059,.049,.043),'fff3d4',10,6)
+    g.ball((s*.148,.073,-.384),.034,ink,8,5)
+    g.ball((s*.155,.09,-.413),.012,snow,6,4)
+    g.tube([(.123*s,-.135,-.407,.024),(.121*s,-.221,-.386,.004)],0,bone,7)
+    g.ball((s*.247,.288,-.008),.127,brown)
+    g.ball((s*.254,.277,-.094),(.087,.087,.045),base)
+g.build('BearMask')
+g=Clay()
+g.tube([(0,.06,0,.111),(0,-.114,.037,.139),(0,-.31,.004,.079),(0,-.414,0,.059)],0,brown,9)
+g.build('BearThigh')
+g=Clay()
+g.tube([(0,.031,0,.064),(0,-.296,0,.043),(0,-.385,0,.056)],0,base,9)
+g.ball((0,-.389,-.048),(.096,.066,.137),brown,9,5)
+for i in [-1,0,1]:
+    g.tube([(.043*i,-.397,-.135,.021),(.047*i,-.426,-.21,.003)],0,bone,5)
+g.build('BearPaw')
+# A paper crown cut with uneven scissors. A crease runs down the middle
+# of each point. Make one side shorter and crease the other sideways.
+g=Clay()
+count=10
+step=tau/count
+
+def band(a,y,pad=0):
+    ridge=.007*sin(9*a+4*y)+.005*sin(13*a-8*y)+.003*cos(17*a+5*y)
+    radius=.226+pad+ridge+.033*y
+    return V((radius*sin(a),y+.007*sin(6*a)+.008*cos(3*a),
+              -(.956*radius)*cos(a)))
+
+def sheet(points,colour):
+    g.face([g.pt(p,colour) for p in points],False)
+
+# Front and back, with a dark ochre folded edge. Leave the opening empty.
+for i in range(count):
+    a=i*step
+    corners=[a-step*.5,a,a+step*.5]
+    low=[band(u,0) for u in corners]
+    high=[band(u,.142) for u in corners]
+    rise=[.352,.302,.386,.33,.317,.373,.257,.307,.362,.295][i]-.027
+    lean=[-.177,-.099,.158,-.13,.144,-.078,.115,-.118,.057,.158][i]
+    peak=band(a+lean,rise,.016+.026*sin(5.74*i))
+    crease=band(a+.48*lean,(rise+.162)*.5,.031)
+    ochre='b66e17'
+    paper=shade('edb727',.912+.158*sin(9*i))
+    for j in range(2):
+        mid=band((corners[j]+corners[j+1])*.5,.066+.011*sin(17*i),.004*sin(i+j))
+        left,i0=low[j],high[j]
+        right,i1=low[j+1],high[j+1]
+        sheet([left,mid,right],shade(paper,.743+.151*j))
+        sheet([left,i0,mid],shade(paper,1.128-.258*j))
+        sheet([right,mid,i1],shade(paper,.781+.272*j))
+        sheet([i0,i1,mid],shade(paper,1.072-.161*j))
+        g.tube([left,right],.005,ochre,5)
+    sheet([high[0],crease,high[1]],paper)
+    sheet([high[2],high[1],crease],shade(paper,1.228))
+    sheet([high[0],peak,crease],shade(paper,.726))
+    sheet([high[2],crease,peak],'ffe072')
+    for j in [0,2]:
+        g.tube([high[j],peak],.0047,'8e5b16',5)
+    # The red dots and blue and green stars are glued paper cutouts.
+    star=i%3!=1
+    tint=('43bb60','f3272e','39affb')[i%3] if i!=count-1 else '328cff'
+    if i==count-2:
+        star=False
+        tint='fb2428'
+    for pad,scale,colour in [(.009,1.13,shade(tint,.343)),(.012,1.,tint)]:
+        center=band(a,.084,pad)
+        rim=[]
+        for j in range(10):
+            k=j*tau/10+.247*sin(i*11)
+            rad=scale*((.026 if j%2 else .064) if star else .038)
+            rim.append(band(a+sin(k)*rad/.228,.084+cos(k)*rad,pad))
+        for j in range(10):
+            sheet([center,rim[j-1],rim[j]],shade(colour,.971+.12*cos(j)))
+g.build('BearCrown')
+
 export('beasts')

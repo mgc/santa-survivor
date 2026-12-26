@@ -1,0 +1,157 @@
+// Isolated clock and shipments, two real browser seats. Jump to each bell,
+// then let both clients paint at normal speed. Blue prefers reduced motion.
+import {
+  agree,
+  assert,
+  driver,
+  fit,
+  gpu,
+  phase,
+  ready,
+  save,
+  shot,
+  sleep,
+  tune,
+} from './driver.mjs'
+import { tallyCues } from '../src/client/tally-timing.ts'
+import { stage } from '../src/game/orders.ts'
+process.env.PORT = process.env.TEST_PORT ?? '4207'
+const { fixtures, Laboratory } = await import('./fixture.ts')
+const { url } = await import('../src/endpoint.ts')
+const game = await fixtures()
+const d = await driver(url)
+const waitFor = (a, selector, text) =>
+  a.page.locator(selector).filter({ hasText: text }).waitFor({ state: 'visible' })
+try {
+  const [red, blue] = await d.pair()
+  const t = Laboratory.current
+  const report = {
+    mode: 'dream',
+    clock: 'isolated fixture',
+    view: await gpu(red),
+    days: [],
+    errors: d.errors,
+  }
+  await blue.page.emulateMedia({ reducedMotion: 'reduce' })
+  await ready(d.crew)
+
+  // Fixed deadline independent of output. A client first seeing the
+  // settled part of the reveal should not restart the lid sequence.
+  async function bell(next, late = false) {
+    t.advance(t.s.deadline - t.s.now)
+    if (late) t.advance(tallyCues.santa + 500)
+    await phase(d.crew, 'tally')
+    const { tally, started, deadline } = red.s
+    assert.equal(deadline - started, tally.day === 5 ? tune.lastTally : tune.tally)
+    assert.deepEqual(tally, blue.s.tally)
+    const label = 'Day ' + tally.day + ' complete'
+    const prefix = 'dream-' + tally.day
+    await Promise.all(d.crew.map((a) => waitFor(a, '#tally-heading', label)))
+    const numbers = async (a) => a.page.locator('#tally [data-count]').allTextContents()
+    const expected = (
+      tally.day === 5
+        ? []
+        : [...(tally.award ? [tally.award] : []), tally.made, tally.extra, tally.fancy]
+    )
+      .concat(tally.earned)
+      .map((n) => '+' + n)
+    assert.deepEqual(await numbers(blue), expected)
+    assert.equal(await blue.page.locator('#tally .letter').isVisible(), false)
+    assert.equal(
+      await blue.page
+        .locator('#tally .earned')
+        .evaluate((e) => getComputedStyle(e, '::after').display),
+      'none',
+    )
+    if (late) {
+      assert.deepEqual(await numbers(red), expected)
+      assert.equal(
+        await red.page.locator('#tally .review').evaluate((e) => getComputedStyle(e).opacity),
+        '1',
+      )
+    } else {
+      await sleep(Math.max(0, started + 1150 - red.s.now))
+      await shot(red, prefix + '-magic')
+      await sleep(Math.max(0, started + 3100 - red.s.now))
+    }
+    await Promise.all(
+      d.crew.map(async (a) => {
+        await waitFor(a, '#next-night', next)
+        assert.deepEqual(await numbers(a), expected)
+        assert.equal(
+          await a.page.locator('#tally .scoreline b').last().textContent(),
+          String(tally.score),
+        )
+        const bank = a.page.locator('#tally .scoreline span').filter({ hasText: 'Banked to spend' })
+        if (tally.day === 5) assert.equal(await bank.count(), 0)
+        else assert.equal(await bank.locator('b').textContent(), String(tally.bank))
+        await fit(a, ['#tally .panel', '#tally .review', '#next-night'])
+      }),
+    )
+    await shot(red, prefix)
+    report.days.push({ tally, next, seconds: (deadline - started) / 1000 })
+    console.log(label, next, expected)
+  }
+  // Even with no production the first point buys Axe.
+  await bell('Dream Upgrades')
+  await phase(d.crew, 'snowflake', tune.tally)
+  for (const a of d.crew) {
+    await waitFor(a, '.night-head h1', 'Dream Upgrades')
+    await fit(a, ['.night-head h1', '#plan', '#night-go'])
+  }
+  await sleep(1420)
+  await shot(red, 'dream-upgrades')
+  await red.page.click('[data-buy="axe"]')
+  await agree(d.crew, (a) => a.s.bank === 0 && a.s.chosen.axe === 'Red')
+  await Promise.all(d.crew.map((a) => a.page.click('[data-ready]')))
+  await phase(d.crew, 'working')
+
+  // No new points and no bank skip the vote entirely.
+  await bell('Dawn', true)
+  await phase(d.crew, 'working', tune.tally)
+  assert.equal(red.s.day, 3)
+  await blue.page.setViewportSize({ width: 1440, height: 900 })
+
+  // Make-up, extra and fancy rewards are separate. One delivered fancy
+  // extra qualifies for both bonuses. Outstanding quantities remain visible.
+  t.change((s) => {
+    s.owned.push('ribbon')
+    s.orders = [
+      { day: 2, kind: 'car', qty: 1, done: 0 },
+      { day: 3, kind: 'car', qty: 4, done: 0 },
+      { day: 3, kind: 'bird', qty: 2, done: 0 },
+    ]
+    s.made = 6
+    for (let i = 0; i < s.made; ++i)
+      assert(stage(s, { kind: 'car', id: ++s.serial, wrap: i < 2 ? 'basic' : 'ribbon' }))
+  })
+  await bell('Dream Upgrades')
+  assert.equal(red.s.tally.earned, 11)
+  assert.equal(red.s.tally.makeup, 1)
+  await waitFor(red, '[data-missing="bird"]', '2 birds')
+  await shot(blue, 'dream-reduced')
+  await phase(d.crew, 'snowflake', tune.tally)
+  await Promise.all(d.crew.map((a) => a.page.click('[data-ready]')))
+  await phase(d.crew, 'working')
+
+  // The final shortfall lands on the siege directly. No bank or fifth vote.
+  t.change((s) => {
+    s.day = 5
+    s.orders = [
+      { day: 4, kind: 'robot', qty: 1, done: 0 },
+      { day: 5, kind: 'car', qty: 3, done: 3 },
+    ]
+    s.made = 3
+  })
+  await bell('Siege')
+  await waitFor(red, '[data-missing="robot"]', '1 robot')
+  await phase(d.crew, 'siege', tune.lastTally)
+  assert.equal(red.s.score, 15)
+  assert.deepEqual(d.errors, [])
+  report.network = d.network()
+  await save('dream', report)
+  await d.finishVideo()
+} finally {
+  await d.browser.close()
+  await game.gracefullyShutdown(false)
+}

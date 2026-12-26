@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { Client, type Room } from '@colyseus/sdk'
+import type { Room } from '@colyseus/sdk'
 import './hud.css'
 import { clamp, diff } from './game/geometry.ts'
 import { live, ended, type World } from './game/world.ts'
@@ -7,6 +7,7 @@ import type { Action } from './game/player.ts'
 import { tune } from './game/rules.ts'
 import { spawn } from './game/yard.ts'
 import { createHud, el } from './client/hud.ts'
+import { copyInvite, enterRoom, inviteError, saveSeat } from './client/invite.ts'
 import { Prediction } from './client/prediction.ts'
 import { Lifts } from './client/lifts.ts'
 import { receive, type Patch } from './wire.ts'
@@ -17,6 +18,8 @@ import { graphicsWarning, isSoftwareRenderer, rendererName } from './graphics.ts
 
 const canvas = el<HTMLCanvasElement>('#yard'),
   dialog = el<HTMLDialogElement>('dialog'),
+  invite = el<HTMLButtonElement>('#invite'),
+  retry = el<HTMLButtonElement>('#retry'),
   interruption = el('#interrupted')
 const scene = new T.Scene(),
   follow = new Follow(),
@@ -86,23 +89,15 @@ const bindings: Record<string, Action['key']> = {
   KeyV: 'ride',
   KeyG: 'push',
 }
-el('#invite').onclick = async () => {
-  if (!room) return
+// Pasting a different room's link in this tab can be a fragment-only
+// navigation. Never keep playing in a room the address bar no longer names.
+addEventListener('hashchange', () => location.reload())
+invite.onclick = () => {
+  if (!room || !connected || dialog.open || location.hash !== '#' + room.roomId) return
+  if (document.pointerLockElement) document.exitPointerLock()
   clear()
-  const link = location.origin + '/#' + room.roomId
-  const loopback = ['127.0.0.1', 'localhost'].includes(location.hostname)
-  try {
-    await navigator.clipboard.writeText(link)
-    toast(loopback ? 'Invite copied · Works on this computer' : 'Invite copied')
-  } catch {
-    const input = el<HTMLInputElement>('#link')
-    input.value = link
-    el('dialog small').textContent = loopback
-      ? 'Copy this link on the same computer.'
-      : 'Select and copy this link.'
-    dialog.showModal()
-    input.select()
-  }
+  const full = !!state && Object.keys(state.players).length >= spawn.length
+  void copyInvite(room, full, toast)
 }
 addEventListener('keydown', (e) => {
   if (
@@ -116,6 +111,11 @@ addEventListener('keydown', (e) => {
   )
     return
   const code = e.code
+  if (code === 'KeyI') {
+    e.preventDefault()
+    invite.click()
+    return
+  }
   if (code === 'Escape' && document.pointerLockElement) {
     document.exitPointerLock()
     return
@@ -241,51 +241,36 @@ function frame(time: number) {
   if (active) renderer.render(active, camera)
   check?.frame(time, performance.now() - before)
 }
-function fail(message: string) {
+function fail(title: string, hint: string, button?: string) {
+  art?.silence()
   connected = false
   clear()
   if (document.pointerLockElement) document.exitPointerLock()
+  if (dialog.open) dialog.close()
   el('#room').hidden = true
   el('#error').hidden = false
-  el('#error p').textContent = message
+  el('#error p').textContent = title
+  el('#error small').textContent = hint
+  retry.hidden = !button
+  retry.disabled = false
+  retry.textContent = button ?? ''
 }
-function saveSeat() {
-  try {
-    sessionStorage.setItem('workshop-seat', room!.reconnectionToken)
-  } catch {
-    /* storage optional */
-  }
+retry.onclick = () => {
+  if (room || !art) return location.reload()
+  // A refused invite has no socket, so retry it without reloading the yard.
+  retry.disabled = true
+  retry.textContent = 'Joining…'
+  void connect()
 }
 async function connect() {
-  const client = new Client(location.origin.replace(/^http/, 'ws'))
   const id = location.hash.slice(1)
-  if (id && !/^[a-zA-Z0-9_-]{1,64}$/.test(id)) return fail('This invite is invalid')
+  if (id && !/^[a-zA-Z0-9_-]{1,64}$/.test(id))
+    return fail('This invite is invalid', 'Ask your friend to send the full invite link.')
   try {
-    let token: string | null = null
-    try {
-      token = sessionStorage.getItem('workshop-seat')
-    } catch {
-      /* no persistent seat */
-    }
-    // A refresh has a fresh SDK but the same tab's secret. A copied invite
-    // contains only the room ID, so a friend gets a separate seat.
-    if (id && token?.startsWith(id + ':')) {
-      try {
-        room = await client.reconnect(token)
-      } catch {
-        /* reservation elapsed */
-      }
-    }
-    room ??= id ? await client.joinById(id) : await client.create('workshop')
+    room = await enterRoom(id)
   } catch (e) {
-    const msg = e instanceof Error ? e.message : String(e)
-    return fail(
-      /locked|full|seat/i.test(msg)
-        ? 'Room full · Six elf seats taken'
-        : id
-          ? 'This invite has expired'
-          : 'Workshop unavailable',
-    )
+    const { title, hint, retry } = inviteError(e)
+    return fail(title, hint, retry)
   }
   Object.assign(room.reconnection, {
     minUptime: 0,
@@ -293,9 +278,13 @@ async function connect() {
     maxDelay: 2400,
     maxEnqueuedMessages: 0,
   })
-  history.replaceState(null, '', import.meta.env.BASE_URL + '#' + room.roomId)
+  history.replaceState(
+    { session: room.sessionId },
+    '',
+    import.meta.env.BASE_URL + '#' + room.roomId,
+  )
   connected = true
-  saveSeat()
+  saveSeat(room)
   room.onMessage('blocked', toast)
   room.onMessage('snap', snapshot)
   room.onMessage('patch', (patch: Patch) => {
@@ -304,17 +293,27 @@ async function connect() {
   room.onDrop(() => {
     state = undefined
     prediction?.suspend()
-    fail('Disconnected · Reconnecting to your crew…')
+    fail(
+      'Disconnected · Reconnecting to your crew…',
+      'Your seat is held for 60 seconds. Anything you carried drops nearby.',
+    )
   })
   room.onReconnect(() => {
     connected = true
-    queueMicrotask(saveSeat)
+    queueMicrotask(() => saveSeat(room!))
     el('#room').hidden = false
     el('#error').hidden = true
     toast('Reconnected · Back in the workshop')
   })
-  room.onLeave(() => fail('Disconnected · Reopen your invite to rejoin'))
-  el('#invite').hidden = false
+  room.onLeave(() =>
+    fail(
+      'Disconnected',
+      'Rejoin this room to return to your crew if a seat is still available.',
+      'Rejoin room',
+    ),
+  )
+  el('#error').hidden = true
+  invite.hidden = false
   renderer.setAnimationLoop(frame)
 }
 async function boot() {
@@ -339,6 +338,7 @@ async function boot() {
     if (document.pointerLockElement) document.exitPointerLock()
     if (dialog.open) dialog.close()
     el('main').inert = true
+    art?.silence()
     interruption.hidden = false
   })
   el('#interrupted button').onclick = () => location.reload()
@@ -346,7 +346,7 @@ async function boot() {
   // target, so clear and bind it again before sampling the snow shader.
   canvas.addEventListener('webglcontextrestored', () => {
     resize()
-    art?.restore()
+    art?.prepare(camera)
     last = performance.now()
     el('main').inert = false
     interruption.hidden = true
@@ -364,10 +364,11 @@ async function boot() {
   art = await build(scene, renderer)
   follow.reset(spawn[0])
   follow.update(spawn[0], 0)
+  art.prepare(camera)
   renderer.render(scene, camera)
   await connect()
 }
 boot().catch((error) => {
   console.error(error)
-  fail('Unable to open the yard')
+  fail('Unable to open the yard', 'Reload this tab to try again.', 'Reload')
 })

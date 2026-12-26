@@ -6,7 +6,7 @@ import assert from 'node:assert/strict'
 import { join } from 'node:path'
 import { matchFrames } from './film-sync.mjs'
 
-const raw = '.work/timber'
+const raw = process.env.FILM_DIR || '.work/timber'
 const output = process.env.EVIDENCE_DIR || 'evidence/full/review'
 await mkdir(output, { recursive: true })
 const data = async (name) => JSON.parse(await readFile(join(raw, name + '.json'), 'utf8'))

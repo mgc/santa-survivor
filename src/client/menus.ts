@@ -19,7 +19,7 @@ import { recipes, crafts } from '../game/recipes.ts'
 import { tune } from '../game/rules.ts'
 import { live, type World } from '../game/world.ts'
 import { clamp } from '../game/geometry.ts'
-import { muted, toggleSound } from '../audio.ts'
+import { musicMuted, muted, toggleMusic, toggleSound } from '../audio.ts'
 import type { Destination } from './guide.ts'
 import { icon, itemIcon, type Icon } from './icons.ts'
 import {
@@ -136,10 +136,11 @@ function siegeBook(s: World) {
     '<div class="order-book"><h3>Hold the workshop</h3>' +
     '<p class="small">Santa retreats at ' +
     s.retreat +
-    ' HP. Dodge his swing. Strike with F. For a weapon attack, click or press C.</p>' +
+    ' HP. Slap with F. Click or press C to use a weapon.</p>' +
+    '<h3>Read his attacks</h3><p class="small">Dodge the swing. Jump with Space as his boot comes down. Run out of the fiery ring before the coal lands.</p>' +
     '<h3>Fight together</h3><p class="small">Press E near a fallen elf to restore half their health. If everyone falls, Santa wins.</p>' +
     '<h3>Stay supplied</h3><p class="small">The mill is closed. Make unlocked gear at the Workbench. Spare gear goes to the shared chest.</p>' +
-    '<h3>Watch your aim</h3><p class="small">Explosions and stray shots can hit friends. Swing at a barrel to detonate it.</p></div>'
+    '<h3>Watch your aim</h3><p class="small">Explosions and stray shots can hit friends. Hits, shots and enemy strikes light a barrel’s 2.2 s fuse. Get outside the ring.</p></div>'
   )
 }
 
@@ -416,12 +417,16 @@ function controls() {
     row('Tab', 'Use the nearest station') +
     row('M', 'Map, orders and stock') +
     row('J', 'Toggle the next-step guide') +
-    row('N', 'Toggle sound') +
+    row('N', 'Toggle all sound') +
+    row('K', 'Toggle music') +
     '<button data-sound>' +
     icon(muted() ? 'muted' : 'audio') +
-    (muted() ? ' Turn sound on' : ' Mute effects') +
+    (muted() ? ' Turn sound on' : ' Mute all') +
+    '</button> <button data-music>' +
+    (musicMuted() ? 'Enable music' : 'Mute music') +
     '</button></section>' +
     '<section><h3>Together</h3>' +
+    row('I', 'Copy the invite link at any time') +
     row('X', 'Drop a visible load') +
     row('1/2/3', 'Stow or equip tools and weapons') +
     row('F', 'Slap or fight at close range') +
@@ -472,6 +477,10 @@ export function menus(send: Send, release: () => void, navigate: Navigate) {
     const btn = (e.target as Element).closest('button')
     if (!btn || btn.disabled) return
     const d = btn.dataset
+    if ('invite' in d) {
+      el('#invite').click()
+      return
+    }
     if ('quantity' in d) {
       qty = clamp(qty + Number(d.quantity), 1, tune.queue)
       last = -Infinity
@@ -483,8 +492,9 @@ export function menus(send: Send, release: () => void, navigate: Navigate) {
       el('#modal .menu-body').scrollTop = 0
       return
     }
-    if ('sound' in d) {
-      toggleSound()
+    if ('sound' in d || 'music' in d) {
+      if ('sound' in d) toggleSound()
+      else toggleMusic()
       last = -Infinity
       return
     }
@@ -573,7 +583,7 @@ export function menus(send: Send, release: () => void, navigate: Navigate) {
       el('#modal footer'),
       '<div>' +
         team +
-        '</div><div>' +
+        '</div><div><button data-invite>Invite <kbd>I</kbd></button>' +
         (page !== 'orders' && live(s)
           ? '<button data-open="orders">Map & ' +
             (siege ? 'stock' : 'orders') +

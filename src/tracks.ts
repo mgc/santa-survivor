@@ -1,13 +1,15 @@
 import * as T from 'three'
 import { type Elf } from './game/player.ts'
-import { type Sled } from './game/world.ts'
+import { type World } from './game/world.ts'
+import { blood } from './blood.ts'
 import { elevation, onDeck } from './game/terrain.ts'
-// One fixed two-channel heightfield covers the entire valley. MAX blending keeps a
-// thousand crossings of the same spot from digging through the snow.
+// One fixed texture covers the valley. Pressure, displaced snow and blood use
+// separate channels with MAX blending so repeated crossings never dig deeper.
 export function tracks(renderer: T.WebGLRenderer, scene: T.Scene, step: (p: Elf) => void) {
-  const field = new T.WebGLRenderTarget(4096, 4096, { format: T.RGFormat, depthBuffer: false })
+  const field = new T.WebGLRenderTarget(4096, 4096, { format: T.RGBAFormat, depthBuffer: false })
   const pass = new T.Scene(),
     eye = new T.Camera()
+  const spray = blood(scene, pass)
   const brush = new T.InstancedMesh(
     new T.PlaneGeometry(1, 1),
     new T.ShaderMaterial({
@@ -90,6 +92,7 @@ export function tracks(renderer: T.WebGLRenderer, scene: T.Scene, step: (p: Elf)
     }
   }
   function reset() {
+    spray.reset()
     runners.clear()
     life.fill(0)
     brush.count = 0
@@ -105,10 +108,22 @@ export function tracks(renderer: T.WebGLRenderer, scene: T.Scene, step: (p: Elf)
   reset()
   return {
     texture: field.texture,
+    prepare() {
+      spray.prepare()
+      brush.count = 1
+      const previous = renderer.getRenderTarget()
+      try {
+        renderer.setRenderTarget(field)
+        renderer.render(pass, eye)
+      } finally {
+        renderer.setRenderTarget(previous)
+      }
+    },
     reset,
     stamp,
-    update(sleds: Sled[], dt: number) {
-      for (const v of sleds) {
+    update(s: World, now: number, dt: number) {
+      const splash = spray.update(s.blood, now)
+      for (const v of s.sleds) {
         const prev = runners.get(v.id)
         if (prev) {
           const dx = v.x - prev.x,
@@ -136,11 +151,11 @@ export function tracks(renderer: T.WebGLRenderer, scene: T.Scene, step: (p: Elf)
         for (let j = k; j < k + 3; j++) positions[j] += vel[j] * dt
       }
       g.attributes.position.needsUpdate = true
-      if (brush.count) {
+      if (brush.count || splash) {
         const ac = renderer.autoClear
         renderer.autoClear = false
         renderer.setRenderTarget(field)
-        brush.instanceMatrix.needsUpdate = true
+        if (brush.count) brush.instanceMatrix.needsUpdate = true
         renderer.render(pass, eye)
         renderer.setRenderTarget(null)
         renderer.autoClear = ac

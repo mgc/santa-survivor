@@ -751,7 +751,7 @@
 #tally {
   display: grid;
   place-items: center;
-  background: radial-gradient(ellipse at center, #04112442, #061422cd);
+  background: radial-gradient(ellipse at center, #04112440, #061422cf);
 }
 #tally.scarlet {
   background: radial-gradient(ellipse at center, #27091250, #310e18c4);
@@ -760,139 +760,144 @@
   width: min(91vw, 40rem);
   max-height: 94vh;
   overflow: auto;
-  display: flex;
-  align-items: center;
-  justify-content: center;
   gap: 0.85rem;
-  padding: 1.35rem 1.75rem;
-  animation: reveal 0.75s ease-out both;
+  padding: 1.27rem 1.56rem 1.16rem;
+  animation: reveal 0.31s ease-out var(--age) both;
+}
+#tally .panel > * {
+  flex: none;
 }
 #tally .panel::after {
-  background: radial-gradient(ellipse at 51% -10%, #2a505a, #0d2938 43%, #06111f);
+  background:
+    radial-gradient(ellipse at 50% 36%, #12687061, transparent 62%),
+    radial-gradient(ellipse at top, #1f434d, #0a2131 68%, #06121e);
 }
 #tally.scarlet .panel::after {
-  background: radial-gradient(ellipse at 51% -10%, #652a27, #3d1621 43%, #140e19);
+  background: radial-gradient(ellipse at 51% 19%, #662e2c, #3d1621 46%, #140e19);
+}
+#tally .sprig {
+  position: absolute;
+  left: 0.35rem;
+  top: 0.35rem;
+  width: 17.6%;
+  pointer-events: none;
+}
+#tally .sprig + .sprig {
+  left: auto;
+  right: 0.35rem;
+  transform: scaleX(-1);
 }
 #tally h1 {
   font-size: 2.24rem;
   font-weight: 500;
-  margin-top: 0.3rem;
+  margin-top: 0.22rem;
 }
 #tally .eyebrow {
   font-size: 0.83rem;
 }
-#tally .groups,
 .postal,
+#tally .groups,
 .scoreline,
 .review,
-.last-letter {
+.missing,
+.missing span {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 1.23rem;
+}
+.postal {
+  gap: 1.54rem;
+  width: 94%;
+  padding: 0.44rem 0;
+  font-size: 1rem;
+  color: var(--soft);
+  border-block: 1px solid transparent;
+  border-image: linear-gradient(90deg, transparent, #f6dd958f, transparent) 1;
+  background: linear-gradient(90deg, transparent, #05152372 30% 70%, transparent);
+}
+.postal b {
+  color: var(--ivory);
+  margin-left: 0.19rem;
+}
+.prizes {
   width: 100%;
+  position: relative;
+}
+.spell {
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
 }
 #tally .groups {
-  margin: 0.88rem 0 0.13rem;
-  justify-content: space-evenly;
-  gap: 0.45rem;
+  position: relative;
+  margin-bottom: 0.64rem;
 }
 .shipment {
   display: flex;
   align-items: center;
   flex-direction: column;
-  gap: 0.24rem;
-  min-width: 6rem;
+  flex: 1 1 0;
+  gap: 0.17rem;
 }
 .shipment p {
-  font: 600 max(0.71rem, 12px)/1.26 var(--sans);
+  font: 600 max(0.78rem, 12px)/1.3 var(--sans);
   color: var(--ice);
 }
 .shipment b {
   color: var(--gold);
-  font-size: 1.52rem;
+  font-size: 1.58rem;
+  line-height: 1.1;
   font-variant-numeric: tabular-nums;
+  animation: pop 0.32s ease-out calc(var(--cue) + var(--age) + 110ms) both;
 }
 .surprise {
-  width: 3.43rem;
-  height: 4.24rem;
   position: relative;
-  --ribbon: #ffd57a;
+  width: 5.28rem;
+  height: 5.28rem;
+  transform-origin: 50% 90%;
+  --build: 150ms;
+  animation: rattle var(--build) ease-in-out calc(var(--cue) + var(--age) - var(--build)) both;
 }
-.box,
-.lid {
-  position: absolute;
-  bottom: 0;
-  left: 0;
+#tally.eve .surprise {
+  width: 8rem;
+  height: 8rem;
+  --build: 600ms;
+}
+.surprise > svg {
   width: 100%;
-  height: 52%;
-  background:
-    linear-gradient(90deg, transparent 42%, var(--ribbon) 42%, #db8f33 58%, transparent 58%),
-    linear-gradient(#691719, #ac1923 17%, #d0372f 51%, #8c191a);
-  border: 1px solid #561313;
-  border-radius: 0.15rem;
-  box-shadow:
-    inset 0 0.07rem 0.16rem #fff7c434,
-    0 2px 6px #0006;
+  height: 100%;
+  overflow: visible;
 }
-.lid {
-  width: 110%;
-  height: 18%;
-  bottom: 46%;
-  left: -5%;
-  z-index: 2;
-  transform-origin: 8% 100%;
+.surprise .lid {
+  transform-origin: 22px 69px;
+  animation: unwrap 0.39s ease-out calc(var(--cue) + var(--age)) both;
 }
-.lid::before,
-.lid::after {
-  content: '';
-  position: absolute;
-  width: 28%;
-  height: 93%;
-  border: 0.16rem solid var(--ribbon);
-  border-radius: 85% 85% 0;
-  bottom: 94%;
-  left: 16%;
-  transform: rotate(15deg);
-}
-.lid::after {
-  transform: scaleX(-1) rotate(15deg);
-  left: 52%;
-}
-.shipment:nth-child(2) .surprise {
-  filter: hue-rotate(-20deg);
-}
-.shipment:nth-child(3) .surprise {
-  filter: hue-rotate(12deg);
-}
-.shipment:nth-child(4) .surprise {
-  filter: hue-rotate(-13deg);
+.surprise .shine {
+  animation: reveal-light 0.12s ease-out calc(var(--cue) + var(--age)) both;
 }
 .surprise span {
   position: absolute;
-  top: -12%;
-  left: 16%;
-  width: 68%;
-  height: 55%;
-  filter: drop-shadow(0 0 0.36rem #ffc264);
-  z-index: 1;
+  top: 9%;
+  left: 30%;
+  width: 42%;
+  height: 45%;
+  animation: pop 0.38s ease-out calc(var(--cue) + var(--age) + 75ms) both;
+}
+.surprise span::before {
+  content: '';
+  position: absolute;
+  inset: -62%;
+  background: radial-gradient(ellipse, #fffab88a 0, #ffd9762a 42%, transparent 70%);
+  z-index: -1;
 }
 .surprise .icon {
   width: 100%;
   height: 100%;
 }
-.shipment .lid {
-  animation: unwrap 0.67s cubic-bezier(0.31, 0.94, 0.43, 1.23) both;
-  animation-delay: calc(var(--cue) + var(--age));
-}
-.shipment b,
-.shipment .surprise span {
-  animation: pop 0.64s ease-out both;
-  animation-delay: calc(var(--cue) + var(--age) + 0.21s);
-}
-.reveal {
-  animation: reveal 0.64s ease-out both;
-  animation-delay: calc(var(--cue) + var(--age));
+#tally .reveal {
+  animation: reveal 0.26s ease-out calc(var(--cue) + var(--age)) both;
 }
 @keyframes reveal {
   from {
@@ -904,37 +909,58 @@
     transform: translateY(0);
   }
 }
+@keyframes rattle {
+  0% {
+    transform: rotate(0);
+  }
+  25% {
+    transform: rotate(-7deg) scale(1.04);
+  }
+  55% {
+    transform: rotate(7deg);
+  }
+  80% {
+    transform: rotate(-4deg) scale(1.06, 0.88);
+  }
+  100% {
+    transform: rotate(0);
+  }
+}
+@keyframes reveal-light {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
 @keyframes unwrap {
   from {
     transform: rotate(0);
   }
+  52% {
+    transform: translate(9px, 6px) rotate(-121deg);
+  }
+  78% {
+    transform: translate(9px, 6px) rotate(-98deg);
+  }
   to {
-    transform: translateX(-0.27rem) rotate(-104deg);
+    transform: translate(9px, 6px) rotate(-105deg);
   }
 }
 @keyframes pop {
   0% {
     opacity: 0;
-    transform: translateY(0.95rem) scale(0.45);
+    transform: translateY(0.82em) scale(0.35);
   }
-  60% {
+  58% {
     opacity: 1;
-    transform: translateY(-0.22rem) scale(1.16);
+    transform: translateY(-0.08em) scale(1.12);
   }
   100% {
     opacity: 1;
     transform: scale(1);
   }
-}
-.postal {
-  border-top: 1px solid #e6cd8f6b;
-  padding-top: 0.68rem;
-  color: var(--soft);
-  font-size: 0.93rem;
-}
-.postal b {
-  color: var(--ivory);
-  margin-left: 0.19rem;
 }
 .scoreline {
   color: var(--soft);
@@ -949,53 +975,171 @@
     serif;
   color: var(--gold);
 }
-.review,
-.last-letter {
+#tally .scoreline {
+  position: relative;
+  animation: reveal 0.33s ease-out calc(190ms + var(--age)) both;
+  gap: 0;
+  padding: 0.55rem 0;
+  background: linear-gradient(90deg, transparent, #04112169 15% 85%, transparent);
+  border-block: 1px solid transparent;
+  border-image: linear-gradient(90deg, transparent, #f3d79fba, transparent) 1;
+  font-size: 0.83rem;
+}
+#tally .scoreline span {
+  position: relative;
+  width: 30%;
+}
+#tally .scoreline span::after {
+  content: '';
+  position: absolute;
+  bottom: 0.61rem;
+  width: 1rem;
+  height: 1rem;
+  left: calc(50% - 0.5rem);
+  background: var(--gold);
+  clip-path: polygon(50% 0, 60% 39%, 99% 50%, 60% 61%, 50% 100%, 40% 61%, 1% 50%, 40% 39%);
+  animation: reveal-light 0.17s ease-out calc(var(--cue) + var(--age) - 0.17s) reverse both;
+}
+#tally .scoreline b {
+  font-variant-numeric: tabular-nums;
+  font-size: 1.51rem;
+  line-height: 2.2rem;
+  animation: reveal-light var(--roll) ease-out calc(var(--cue) + var(--age)) both;
+}
+#tally .earned {
+  color: var(--ivory);
+}
+#tally .earned b {
+  font-size: 2.18rem;
+  color: #ffe19b;
+  text-shadow:
+    0 2px 3px #071421,
+    0 0 0.48em #fba13484;
+  animation:
+    reveal-light var(--roll) ease-out calc(var(--cue) + var(--age)) both,
+    jackpot 0.38s ease-out calc(var(--cue) + var(--age) + var(--roll)) both;
+}
+@keyframes jackpot {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  35% {
+    transform: scale(1.18);
+    color: #fffde1;
+  }
+}
+.letter {
+  position: absolute;
+  bottom: 1.55rem;
+  width: 11rem;
+  animation: special-delivery var(--santa) ease-in-out var(--age) both;
+}
+.wing {
+  transform-origin: 60px 40px;
+  animation: flap 0.46s ease-in-out var(--age) 5 both;
+}
+@keyframes special-delivery {
+  0%,
+  10% {
+    opacity: 0;
+    transform: translate(-6rem, 2.2rem) rotate(-18deg) scale(0.38);
+  }
+  40% {
+    opacity: 1;
+    transform: translate(0, -0.27rem) rotate(5deg);
+  }
+  67% {
+    transform: translate(0, 0.14rem) rotate(-4deg);
+  }
+  88% {
+    opacity: 1;
+    transform: translate(0, -0.1rem);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(0, -0.35rem) scale(1.38);
+  }
+}
+@keyframes flap {
+  0%,
+  100% {
+    transform: rotate(10deg);
+  }
+  50% {
+    transform: rotate(-32deg);
+  }
+}
+.review {
   flex-direction: column;
-  gap: 0.3rem;
+  gap: 0.57rem;
 }
-.review p,
-.last-letter p {
-  font-size: 1.18rem;
+.review p {
+  font-size: 1.15rem;
 }
-.review small,
-.last-letter small {
+.review small {
   color: var(--mint);
   font: 600 max(0.82rem, 12px)/1.33 var(--sans);
 }
-.review b {
+.review cite {
   color: var(--gold);
+  margin-left: 0.28rem;
   font-size: 0.96rem;
-  font-style: italic;
+  white-space: nowrap;
 }
 .missing {
-  display: flex;
-  align-items: center;
-  justify-content: center;
   flex-wrap: wrap;
   gap: 0.42rem 0.7rem;
-  margin-top: 0.28rem;
-  font-size: 0.92rem;
+  font-size: 0.94rem;
 }
 .missing span {
-  display: flex;
-  align-items: center;
   gap: 0.27rem;
   white-space: nowrap;
 }
 .missing small {
   color: var(--gold);
 }
-.last-letter {
-  gap: 0.72rem;
-}
-.last-letter .scoreline {
-  margin-top: 0.36rem;
-}
 #next-night {
-  min-height: 1.12rem;
   color: var(--gold);
-  font: 600 0.8rem/1.25 var(--sans);
+  font: 600 0.84rem/1.25 var(--sans);
+}
+#tally.eve .scoreline span {
+  width: 35%;
+}
+#tally.eve .scoreline b {
+  font-size: 1.9rem;
+}
+#tally.eve h2 {
+  font-size: 1.6rem;
+  font-weight: 500;
+}
+@media (max-width: 640px) {
+  #tally .sprig {
+    width: 12%;
+  }
+  #tally .etching::before,
+  #tally .etching::after {
+    display: none;
+  }
+  #tally .panel {
+    padding-inline: 0.8rem;
+  }
+  .shipment p {
+    min-height: 2.6em;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #tally .panel,
+  #tally .panel * {
+    animation-duration: 0.01ms !important;
+    animation-delay: -1ms !important;
+  }
+  #tally .spell,
+  #tally .letter,
+  #tally .scoreline span::after {
+    display: none;
+    animation: none;
+  }
 }
 #outcome {
   pointer-events: none;

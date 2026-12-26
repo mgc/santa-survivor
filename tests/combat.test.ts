@@ -51,8 +51,15 @@ test('a barrel is dangerous to friends, detonates once and drops the visible loa
   b.hp = 30
   t.ok('a', 'f')
   t.advance(tune.windup)
+  assert.equal(barrel.explodeAt, s.now + tune.barrelFuse)
+  assert.equal(b.hp, 30)
+  t.advance(tune.barrelFuse)
   assert(!s.barrels.includes(barrel))
   assert.equal(s.flashes.filter((f) => f.kind === 'blast').length, 1)
+  assert.deepEqual(
+    s.flashes.filter((f) => f.kind === 'down').map((f) => f.victimId),
+    [b.id],
+  )
   assert.equal(b.hp, 0)
   assert.equal(b.hand, null)
   assert.equal(s.dropped[0].item.kind, 'scissors')
@@ -249,6 +256,59 @@ test('a telegraphed wolf strike can be evaded, and a group can repel it with sla
   assert(!s.enemies.includes(wolf))
 })
 
+test('a full load can still outrun the faster wolf, which survives two arrows', () => {
+  const t = new Trial()
+  const { a, s } = t
+  const start = { x: -14, z: 13 }
+  t.by('a', start, 3, 0)
+  t.by('b', start, 30, 0)
+  a.hand = { kind: 'bundle', items: ['ore', 'ore', 'ore', 'ore'], id: ++s.serial }
+  const wolf = spawnEnemy(s, 'wolf', start, 0)
+  for (let i = 0; i < 2 * tune.hz; i++) {
+    t.game.input('a', { round: s.round, seq: ++t.sequence, x: 1, z: 0, yaw: Math.PI / 2 }, s.now)
+    t.step()
+  }
+  assert(dist(wolf, start) > 8.2)
+  assert(dist(a, wolf) > 3 && !wolf.attackAt)
+  a.hand = { kind: 'bow', id: ++s.serial }
+  for (let i = 0; i < 2; i++) t.ok('a', 'click', {}, bearing(a, wolf), weaponStats.bow.cooldown)
+  assert(wolf.hp > 0 && wolf.hp < weaponStats.bow.damage)
+  t.ok('a', 'click', {}, bearing(a, wolf), weaponStats.bow.cooldown)
+  assert.equal(wolf.hp, 0)
+  assert.equal(s.flashes.filter((f) => f.kind === 'wolfDeath').length, 1)
+})
+
+test('only damaging bites emit victim cues, including when the last elf falls', () => {
+  for (const kind of ['wolf', 'bear'] as const) {
+    const t = new Trial()
+    const { a, b, s } = t
+    const spot = { x: 0, z: 5.8 }
+    const e = spawnEnemy(s, kind, spot, 0)
+    for (const p of [a, b]) {
+      t.by(p.id, spot, p === a ? -0.4 : 0.4, 1.2)
+      p.hp = 10
+      p.healAt = s.now
+    }
+    t.step()
+    t.game.step(e.attackAt)
+    assert(!s.flashes.some((f) => f.victimId))
+    t.game.step(e.readyAt)
+    t.game.step(e.attackAt)
+    assert.equal(s.phase, 'tally')
+    for (const p of [a, b]) {
+      const events = s.flashes.filter((f) => f.victimId === p.id)
+      assert.equal(events.filter((f) => f.kind === kind + 'Bite').length, 1)
+      assert.equal(events.filter((f) => f.kind === 'down').length, 1)
+      for (const f of events) {
+        assert.equal(dist(f, p), 0)
+        assert.equal(dist(f.from, spot), 0)
+      }
+    }
+    t.advance(700)
+    assert.equal(s.flashes.length, 0)
+  }
+})
+
 test('a non-final wipe closes the shift early, retains work and pays once; a final wipe evaluates the ledger first', () => {
   const t = new Trial(),
     { s } = t
@@ -426,11 +486,16 @@ test('aim warning respects single hits, spread, barrel chains and nearby cover',
   t.by('c', a, 12, -4)
   s.barrels = [
     { id: ++s.serial, explosive: true, x: 5, z: 8 },
-    { id: ++s.serial, explosive: true, x: 9, z: 8 },
+    { id: ++s.serial, explosive: true, x: 9.95, z: 8 },
   ]
-  // Only the second barrel is close enough to Blue.
+  // The gap exceeds grenade reach. Only the second barrel can hurt Blue.
   assert.deepEqual(new Set(exposed(s, a, 'bow')), new Set(['a', 'b']))
   t.ok('a', 'click', {}, 0, weaponStats.bow.cooldown)
+  assert.equal(s.barrels.length, 2)
+  t.advance(tune.barrelFuse)
+  assert.equal(s.barrels.length, 1)
+  assert.equal(b.hp, 100)
+  t.advance(tune.barrelFuse)
   assert.equal(s.barrels.length, 0)
   assert(a.hp < 100 && b.hp < 100 && c.hp === 100)
   t.by('a', { x: -13.4, z: 0.32 }, 0, 0)

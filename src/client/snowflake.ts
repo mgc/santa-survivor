@@ -313,7 +313,7 @@ function frame(s: World) {
     icon('moon') +
     ' Night ' +
     s.day +
-    '</span><h1 class="etching">Frost on Glass</h1>' +
+    '</span><h1 class="etching">Dream Upgrades</h1>' +
     '<span>' +
     icon('star') +
     '<b id="team-points"></b></span></div>' +

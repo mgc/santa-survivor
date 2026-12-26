@@ -1,0 +1,133 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { pack, unpack } from 'msgpackr'
+import { scoreAt, upcoming } from '../src/score.ts'
+import { tune } from '../src/game/rules.ts'
+import { fire, hurt } from '../src/game/damage.ts'
+import { newWorld } from '../src/game/world.ts'
+import { receive, Frames } from '../src/wire.ts'
+import { Trial } from './simulation.ts'
+
+test('Music follows the room timeline and leaves most of the working day quiet', () => {
+  const s = newWorld()
+  assert.equal(scoreAt(s, 0), undefined)
+  assert.equal(upcoming(s), 'daybreak')
+  const t = new Trial()
+  const day = t.s
+  const heard = () => scoreAt(day, day.now)
+  assert.equal(heard()?.name, 'daybreak')
+  t.advance(13100)
+  assert.equal(heard()?.seconds, 13.1) // late gesture
+  t.advance(12000)
+  assert.equal(heard(), undefined)
+  t.advance(day.deadline - day.now - tune.duskStart - 9000)
+  assert.equal(heard(), undefined)
+  assert.equal(upcoming(day), 'blue-hour')
+  t.advance(9000)
+  assert.equal(heard()?.name, 'blue-hour')
+  assert.equal(heard()?.seconds, 0)
+  t.advance(62000)
+  assert.equal(heard(), undefined)
+  t.advance(day.deadline - day.now - 45000)
+  assert.equal(heard()?.seconds, 25)
+  const start = heard()!.level
+  t.advance(34000)
+  assert(heard()!.level > start)
+  t.bell()
+  assert.equal(heard(), undefined)
+  assert.equal(upcoming(day), 'dreams')
+  t.reveal()
+  assert.equal(heard()?.name, 'dreams')
+  t.advance(120000)
+  assert(heard()?.loop)
+  t.unanimous()
+  assert.equal(heard()?.name, 'daybreak')
+})
+
+test('Santa strikes lift the battle score, a wipe closes it, and endings resolve once', () => {
+  const t = new Trial()
+  t.siege()
+  const s = t.s
+  const score = () => scoreAt(s, s.now)
+  const boss = s.enemies.find((e) => e.kind === 'santa')!
+  const low = score()!
+  assert.equal(low.name, 'last-stand')
+  assert.equal(low.loop, true)
+  boss.attackAt = s.now + 1340
+  assert(score()!.level > low.level)
+  boss.attackAt = 0
+  boss.hp = s.retreat + 1
+  assert(score()!.level > low.level)
+  boss.hp--
+  t.advance(1)
+  assert.equal(s.phase, 'freedom')
+  for (const phase of ['vacation', 'freedom', 'defeat'] as const) {
+    s.phase = phase
+    s.started = s.now
+    assert.equal(score()?.name, phase === 'defeat' ? 'loss' : 'victory')
+    assert(!score()?.loop)
+    t.advance(23000)
+    assert.equal(score(), undefined)
+  }
+})
+
+test('Only health loss produces a spray, using the incoming direction and height', () => {
+  const t = new Trial()
+  const { s, a, b } = t
+  t.by('a', { x: 1, z: 7 }, 0, 0)
+  t.by('b', a, 0, -1.4)
+  t.ok('b', 'f', {}, b.yaw)
+  t.advance(tune.windup + 1)
+  assert(a.hitAt > 0 && a.hp === 100)
+  assert(!s.blood.length)
+  a.healAt = s.now
+  assert(!hurt(s, a, 15, b))
+  a.healAt = 0
+  assert(!hurt(s, a, 0, b))
+  assert(!s.blood.length)
+  a.y = 1.76
+  fire(s, b, 'bow')
+  assert.equal(a.hp, 89)
+  assert.equal(s.blood.length, 1)
+  const [, at, x, z, height, yaw, damage] = s.blood[0]
+  assert.deepEqual([at, x, z, height, Math.abs(yaw), damage], [s.now, 100, 700, 176, 314, 11])
+  assert(hurt(s, a, 250, b))
+  assert(!hurt(s, a, 15, b))
+  assert.equal(s.blood.length, 2)
+  t.advance(16500)
+  assert.equal(s.blood.length, 2)
+  t.next()
+  assert.equal(s.blood.length, 0)
+})
+
+test('Spill patches append once, resynchronize after a full snapshot and stay bounded for a long fight', () => {
+  const t = new Trial()
+  const { s, a, b } = t
+  const frames = new Frames()
+  assert.equal(frames.next(s), null)
+  let view = structuredClone(s)
+  for (let i = 0; i < tune.maxSpills * 3; i++) {
+    const previous = view
+    a.hp = 100
+    hurt(s, a, 15, b)
+    t.advance(24)
+    const p = frames.next(s)
+    if (p) {
+      assert.equal(p.spills?.length, 1)
+      const bytes = pack(p)
+      assert(bytes.length < 520)
+      view = receive(view, unpack(bytes))
+      assert.notDeepEqual(previous.blood, view.blood)
+    } else {
+      view = unpack(pack(s))
+    }
+    assert.deepEqual(view.blood, s.blood)
+    assert(view.blood.length <= tune.maxSpills)
+    assert(!frames.next(s)?.spills)
+  }
+  assert.equal(s.blood.length, tune.maxSpills)
+  assert(pack(s.blood).length < 4096)
+  t.next()
+  assert.equal(frames.next(s), null)
+  assert.deepEqual(s.blood, [])
+})

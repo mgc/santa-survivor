@@ -4,8 +4,20 @@ import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { products, papers, stockText } from '../src/game/items.ts'
 import { designs } from '../src/game/designs.ts'
+import { sceneId, trailerCaptions } from './trailer/captions.mjs'
 
 const subjects = [
+  [
+    'Santa Survivor',
+    [
+      [
+        'trailer',
+        'Gameplay trailer',
+        '2–6 player co-op',
+        'Work together for five days to fill Santa’s list. Leave one gift out on Christmas Eve and he comes to collect.',
+      ],
+    ],
+  ],
   [
     'Christmas Eve',
     [
@@ -28,6 +40,18 @@ const subjects = [
         'Look for the retreat marker, the wind-up ring and both sides of a rescue.',
       ],
       [
+        'krampus',
+        'The raised boot',
+        'Two-player fixture',
+        'Watch the first sweep. Red jumps just before the boot hits the snow. Compare the ring from above and below.',
+      ],
+      [
+        'coal',
+        'Flaming coal',
+        'Two-player fixtures',
+        'Blue takes a hit, then tries running out of the circle in a second encounter. Santa commits to a spot when he starts the throw.',
+      ],
+      [
         'crossfire',
         'Four views of Santa',
         'Production clock',
@@ -44,6 +68,59 @@ const subjects = [
         'The final score',
         'Ending fixtures',
         'The celebration, the retreat, the last light and the return to a shared vote.',
+      ],
+    ],
+  ],
+  [
+    'Winter in the yard',
+    [
+      [
+        'winter',
+        'From dawn to the siege',
+        'Two-player film',
+        'Both browsers supplied their own sound. Listen for winter birds, the wolf pack, a fuse and the change of music at the bell. This fixture sets up the encounters and skips quiet minutes. The fight includes blood and loud impacts.',
+      ],
+      [
+        'pack',
+        'Wolves on the run',
+        'Two-player fixtures',
+        'Look at the shoulders, the jaw and the charge. Blue sees Red take a bite and answer with a close shot.',
+      ],
+      [
+        'crown',
+        'The paper crown',
+        'Two-player fixtures',
+        'The bear wears a crooked folded crown. It rides with the head as the bear runs, bites and knocks Red down.',
+      ],
+      [
+        'blood',
+        'Blood on the snow',
+        'Recovery fixture',
+        'Compare the same patch of snow after an injury, a graphics reset and rejoining. The last row stresses the recent history and shows the morning reset.',
+      ],
+      [
+        'fuses',
+        'Two powder barrels',
+        'Combat fixtures',
+        'A wolf, a mitten and a shot start the same 2.2-second fuse. A timed escape saves Red. The last two views show the danger to Blue.',
+      ],
+      [
+        'payout',
+        'Opening the gifts',
+        'Shared tally',
+        'Compare the bonus, the winged letter and the open ledger. The reduced-motion view shows the complete award immediately.',
+      ],
+      [
+        'ridge',
+        'Ice on the ridges',
+        'Before and after',
+        'Each pair uses the same view. Compare the shaded cliffs, cloud shapes at the horizon and moonlight between the peaks.',
+      ],
+      [
+        'clouds',
+        'Valley weather',
+        'Sky fixtures',
+        'Turn in different directions and follow the light from morning through storms and into the aurora.',
       ],
     ],
   ],
@@ -117,7 +194,7 @@ const subjects = [
       ],
       [
         'glass',
-        'Frost on Glass',
+        'Dream Upgrades',
         'Design comparison',
         'The six branches show shared knowledge, equipment and prices. Anyone can buy or undo a design tonight. An edit clears everyone’s Ready mark.',
       ],
@@ -191,6 +268,12 @@ const subjects = [
   [
     'Checks',
     [
+      [
+        'invite',
+        'One invitation',
+        'Room fixture',
+        'Use the original link to join a vote, swing by the siege or start the next game. A new seat leaves the current orders and attack strength alone.',
+      ],
       [
         'crew',
         'Invites and seats',
@@ -267,6 +350,18 @@ const subjects = [
   ],
 ]
 const sources = {
+  trailer: ['review/santa-survivor-trailer'],
+  winter: ['review/winter-in-the-yard'],
+  invite: ['invite/invite', 'open-house'],
+  krampus: ['krampus/krampus', 'skirmish/skirmish'],
+  coal: ['krampus/krampus', 'feedback/feedback'],
+  pack: ['wolves/wolves', 'feedback/feedback'],
+  crown: ['wolves/wolves', 'feedback/feedback'],
+  blood: ['stains/stains'],
+  fuses: ['field/field', 'powder/powder', 'powder/pair', 'feedback/feedback'],
+  payout: ['dream/dream'],
+  ridge: ['sky-before/sky', 'sky/sky'],
+  clouds: ['sky/sky'],
   'last-log': ['christmas/christmas'],
   film: ['review/christmas-eve'],
   descent: ['review/timber-run'],
@@ -368,8 +463,16 @@ export async function gallery(output, pages) {
         for (const f of sheet.frames)
           if (!f.ref) files.push(['../' + f.file + '.png', f.title.replace(/^Game\s*·\s*/, '')])
       }
+      if (
+        id === 'trailer' &&
+        have('santa-survivor-trailer.mp4') &&
+        have('santa-survivor-trailer.json')
+      )
+        files.push(['santa-survivor-trailer.mp4', 'Santa Survivor'])
       if (id === 'film' && have('christmas-eve.mp4'))
         files.push(['christmas-eve.mp4', 'Christmas Eve'])
+      if (id === 'winter' && have('winter-in-the-yard.mp4'))
+        files.push(['winter-in-the-yard.mp4', 'Winter in the yard'])
       if (id === 'descent' && have('timber-run.mp4')) files.push(['timber-run.mp4', 'Timber Run'])
       if (id === 'motion')
         for (const [key, label] of Object.entries(strips)) {
@@ -381,6 +484,16 @@ export async function gallery(output, pages) {
         have('../' + file + '.json'),
       )
       const item = { id, name, kind, note, files, reports }
+      if (id === 'trailer') {
+        const { cuts, seconds, height, fps } = JSON.parse(
+          await readFile(join(output, 'santa-survivor-trailer.json'), 'utf8'),
+        )
+        const duration =
+          Math.floor(seconds / 60) + ':' + String(Math.floor(seconds % 60)).padStart(2, '0')
+        item.kind += ' · ' + duration + ' · ' + height + 'p' + fps
+        item.chapters = cuts.map((cut) => ({ id: sceneId(cut), label: cut.label, time: cut.time }))
+        item.captions = trailerCaptions(cuts)
+      }
       if (title === 'Full campaigns' && reports.length) {
         const raw = await readFile(join(output, '..', reports[0] + '.json'), 'utf8')
         item.log = ledger(JSON.parse(raw))

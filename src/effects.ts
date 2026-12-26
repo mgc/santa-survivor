@@ -1,10 +1,13 @@
 import * as T from 'three'
-import { dist } from './game/geometry.ts'
+import { clamp, dist, type Vec } from './game/geometry.ts'
 import { type Elf } from './game/player.ts'
 import { type World } from './game/world.ts'
 import { mill, chest, tree } from './game/yard.ts'
+import { attackSpec, coalFlight } from './game/combat.ts'
 import { audio } from './audio.ts'
+import { tallyCues } from './client/tally-timing.ts'
 import { elevation } from './game/terrain.ts'
+import { tune } from './game/rules.ts'
 import { live } from './game/world.ts'
 import { isToy } from './game/items.ts'
 
@@ -47,7 +50,42 @@ export function effects(s: T.Scene) {
     return value > 0 && old !== value
   }
   let seen = 0,
-    nextWarning = 0
+    nextWarning = 0,
+    nextRustle = 0
+  let previousRustle = ''
+  let warning: AudioBufferSourceNode | undefined
+  function silenceWarning() {
+    warning?.stop()
+    warning = undefined
+  }
+  const health = new Map<number, number>()
+  // Skip beats that have already happened on a late join. The pop, the
+  // flying sparks and the envelope share their timing with the tally art.
+  function prizes(state: World, age: number) {
+    const tally = state.tally
+    if (!tally || state.phase !== 'tally') return
+    const beat = (at: number) => age >= at && age < at + 165 && changed('cue' + at, 1)
+    const lid = (at: number, pitch: number, points: number, side: number) => {
+      if (!beat(at)) return
+      sounds.play('clack', 0.34, pitch * 1.32, side)
+      if (points) sounds.play('wisp', 0.36, pitch, side)
+    }
+    if (tally.award) lid(tallyCues.award, 0.91, tally.award, -0.46)
+    if (tally.day !== 5) {
+      lid(tallyCues.made, 1.08, tally.made, -0.27)
+      lid(tallyCues.extra, 1.28, tally.extra, 0.08)
+      lid(tallyCues.fancy, 1.56, tally.fancy, 0.38)
+    } else {
+      lid(tallyCues.made, 0.74, 0, -0.13)
+      lid(tallyCues.extra, 0.91, 0, 0.13)
+      lid(tallyCues.fancy, 1.31, tally.earned, 0)
+    }
+    if (beat(tallyCues.total)) {
+      if (tally.earned) sounds.play('glitter', 0.27, 1.04)
+      sounds.play('chime', tally.earned ? 0.26 : 0.13, tally.earned ? 1.13 : 0.8)
+    }
+    if (beat(tallyCues.santa)) sounds.play('wrap', 0.21, 1.4)
+  }
   return {
     burst,
     delivered(id: number, position: T.Vector3) {
@@ -61,39 +99,94 @@ export function effects(s: T.Scene) {
       const vol = me?.i === p.i ? 0.138 : 0.077 / (1 + 0.19 * dist(p, me ?? p))
       sounds.play('step', vol, 0.84 + Math.random() * 0.2)
     },
-    reset() {
-      sounds.reset()
+    silence: () => sounds.reset(),
+    reset(dawn: boolean) {
+      silenceWarning()
+      sounds.reset(dawn)
       age.fill(0)
       events.clear()
-      seen = nextWarning = 0
+      health.clear()
+      if (dawn) seen = 0
+      nextWarning = nextRustle = 0
     },
-    update(state: World, people: Elf[], now: number, dt: number) {
+    update(state: World, people: Elf[], now: number, dt: number, camera: T.Camera) {
       me = people[0]
       const playing = live(state),
         vacation = state.phase === 'vacation'
-      const close = (v: { x: number; z: number }) => 1 / (1 + 0.135 * dist(me!, v))
+      const close = (v: Vec) => 1 / (1 + 0.135 * dist(me!, v))
+      const right = camera.matrixWorld.elements
+      const pan = (v: Vec) =>
+        (0.73 * ((v.x - me!.x) * right[0] + (v.z - me!.z) * right[2])) / Math.max(3, dist(me!, v))
+      const open = clamp((Math.hypot(me.x, me.z) - 13) / 23, 0, 1)
+      const storm = state.weather === 'storm'
+      const elapsed = now - state.started
+      sounds.music(state, now)
+      prizes(state, elapsed)
       const slide = state.sleds.reduce((n, v) => Math.max(n, Math.hypot(v.vx, v.vz) * close(v)), 0)
-      sounds.ambience(
-        'wind',
-        playing ? (state.weather === 'storm' ? 0.118 : state.dusk ? 0.072 : 0.037) : 0,
-      )
+      const forest = state.phase === 'siege' ? 0.025 : state.dusk ? 0.057 : storm ? 0.08 : 0.117
+      const gust =
+        state.phase === 'siege'
+          ? 0.055
+          : storm
+            ? 0.156
+            : state.dusk
+              ? 0.083
+              : state.weather === 'snow'
+                ? 0.061
+                : 0.032
+      sounds.ambience('forest', playing ? forest * (0.85 + open * 0.49) : 0)
+      sounds.ambience('gust', playing ? gust * (0.82 + open * 0.44) : 0)
       sounds.ambience('surf', vacation ? 0.21 : 0)
       sounds.ambience('sled', playing ? Math.min(0.21, slide * 0.038) : 0, 0.74 + slide * 0.04)
       if (changed('phase', state.round)) {
-        if (state.phase === 'tally') sounds.play('bell', 0.77)
-        if (state.phase === 'siege') sounds.play('ominous', 0.79)
-        if (state.phase === 'freedom') sounds.play('chime', 0.71)
-        if (state.phase === 'snowflake') sounds.play('wisp', 0.27, 0.76)
+        if (state.phase === 'tally' && elapsed < 340) sounds.play('bell', 0.41)
+        if (state.phase === 'siege' && elapsed < 340) sounds.play('ominous', 0.51)
+        if (state.phase === 'freedom' && elapsed < 340) sounds.play('chime', 0.39)
+        if (state.phase === 'snowflake') {
+          sounds.play('wisp', 0.27, 0.76)
+          events.set('knowledge', 1 + Object.keys(state.chosen).length)
+        }
       }
       if (state.phase === 'snowflake' && changed('knowledge', 1 + Object.keys(state.chosen).length))
         sounds.play('wisp', 0.22, 1.49)
       if (playing) {
+        // Rare details move between the trees, with a different recording
+        // each time. Birdsong recedes after dusk or in a storm.
+        if (!nextRustle) nextRustle = now + 8500 + Math.random() * 5100
+        if (now >= nextRustle && state.phase === 'working') {
+          const winter = storm || state.weather === 'snow'
+          const choices = [
+            ...(['snowfall', 'snowdrift'] as const),
+            ...(winter ? (['flake'] as const) : []),
+            ...(!storm && !state.dusk ? (['birds', 'raven'] as const) : []),
+          ].filter((n) => n !== previousRustle)
+          const sound = choices[Math.floor(Math.random() * choices.length)]
+          previousRustle = sound
+          const side = (Math.random() > 0.5 ? 1 : -1) * (0.26 + 0.43 * Math.random())
+          const levels = {
+            flake: 0.088,
+            birds: 0.144,
+            raven: 0.079,
+            snowfall: 0.187,
+            snowdrift: 0.203,
+          }
+          const gain = levels[sound] * (0.83 + 0.46 * open)
+          sounds.play(sound, gain, 0.888 + Math.random() * 0.158, side)
+          nextRustle = now + 17200 + Math.random() * (winter ? 23100 : 40800)
+        }
+        for (const b of state.barrels)
+          if (b.explodeAt) sounds.fuse(b.id, b.explodeAt - now, 0.91 * close(b), pan(b))
         for (const p of people) {
           const vol = close(p),
             y = elevation(p.x, p.z) + p.y
+          const hp = health.get(p.i) ?? 100
+          health.set(p.i, p.hp)
           if (changed('hit' + p.i, p.hitAt) && now - p.hitAt < 510) {
-            sounds.play('slap', 0.72 * vol)
-            burst(p.x, y + 1.39, p.z, 34, 1.96)
+            // A mitten or snatch can knock cargo loose without dealing damage.
+            if (p.hp >= hp) {
+              sounds.play('slap', 0.72 * vol, 1, pan(p))
+              burst(p.x, y + 1.39, p.z, 34, 1.96)
+            }
           }
           if (changed('use' + p.i, p.useAt) && now - p.useAt < 510) {
             const wisp = p.hand?.kind === 'bundle' && p.hand.items.at(-1) === 'wisp'
@@ -138,51 +231,151 @@ export function effects(s: T.Scene) {
           burst(tree.x, 5.8, tree.z, 90, 3.7)
         if (state.phase === 'working') {
           const remaining = Math.max(0, state.deadline - now)
-          if (changed('dusk', state.dusk ? 1 : 0)) sounds.play('howl', 0.27, 0.72)
+          if (changed('dusk', state.dusk ? 1 : 0) && remaining > tune.duskStart - 2000) {
+            const call = (['howl', 'december', 'chorus', 'howl', 'december'] as const)[
+              state.day - 1
+            ]
+            sounds.play(call, 0.172, state.day < 4 ? 1 : 0.938, state.day % 2 ? -0.34 : 0.27)
+          }
           if (remaining < 10000 && changed('last', Math.ceil(remaining / 1000)))
             sounds.play('clack', 0.19, 0.69)
+        }
+        // A trap cancels the sound as well as the wind-up. Joiners pick
+        // up only the remaining part of the throw, timed to release.
+        const boss = state.enemies.find((e) => e.kind === 'santa' && e.attackAt > now)
+        if (!boss) silenceWarning()
+        else if (changed('boss', boss.attackAt)) {
+          silenceWarning()
+          const left = boss.attackAt - now
+          if (boss.attack === 'coal') {
+            const gain = Math.max(close(boss), close(boss.attackPos))
+            const length = attackSpec(boss).windup - coalFlight
+            const rate = 1180 / length
+            warning = sounds.play(
+              'pitch',
+              0.54 * gain,
+              rate,
+              pan(boss),
+              0,
+              (Math.max(0, length + coalFlight - left) * rate) / 1000,
+            )
+          } else if (boss.attack === 'stomp') {
+            const rate = 0.819
+            warning = sounds.play(
+              'cowbells',
+              0.67 * close(boss),
+              rate,
+              pan(boss),
+              0,
+              (Math.max(0, attackSpec(boss).windup - left) * rate) / 1000,
+            )
+          } else if (left > attackSpec(boss).windup - 450) {
+            sounds.play('growl', 0.42 * close(boss), 0.72, pan(boss))
+          }
         }
         // One spatial reminder at the onset of a nearby wind-up. Events
         // are indexed by species and live slot, never by lifetime spawn ID.
         for (const [i, e] of state.enemies.entries()) {
+          if (e.kind === 'santa') continue
           if (
             changed('windup' + i, e.attackAt) &&
             now >= nextWarning &&
             e.attackAt > now &&
             dist(me, e) < 10.5
           ) {
-            if (e.kind === 'santa') sounds.play('growl', 0.42 * close(e), 0.72)
-            else if (e.kind === 'minion') sounds.play('strike', 0.17 * close(e), 0.72)
-            else sounds.play(e.kind === 'wolf' ? 'howl' : 'growl', 0.32 * close(e), 1.11)
+            if (e.kind === 'minion') sounds.play('strike', 0.17 * close(e), 0.72)
+            else
+              sounds.play(
+                e.kind === 'wolf' ? 'snarl' : 'growl',
+                0.41 * close(e),
+                0.89 + Math.random() * 0.17,
+                pan(e),
+              )
             nextWarning = now + 512
           }
           if (e.kind === 'wolf' || e.kind === 'bear') {
             const danger = dist(me, e) < 14
-            if (changed('warn' + e.id, danger ? 1 : 0))
-              sounds.play(e.kind === 'wolf' ? 'howl' : 'growl', 0.34)
+            if (changed('warn' + e.id, danger ? 1 : 0) && !e.attackAt)
+              sounds.play('growl', 0.218, e.kind === 'wolf' ? 1.27 : 0.765, pan(e))
           }
         }
-        for (const f of state.flashes) {
-          if (f.id <= seen) continue
-          seen = f.id
-          const y = elevation(f.x, f.z),
-            vol = close(f)
-          const clip = {
-            wood: 'chop',
-            ore: 'strike',
-            bow: 'bow',
-            shotgun: 'shot',
-            turret: 'shot',
-            blast: 'boom',
-            revive: 'wisp',
-            hit: 'clack',
-          } as const
-          sounds.play(
-            clip[f.kind],
-            f.kind === 'blast' ? 0.69 * vol : 0.42 * close(f.from),
-            f.kind === 'turret' ? 1.45 : 1,
-          )
-          burst(f.x, y + 0.68, f.z, f.kind === 'blast' ? 109 : 16, f.kind === 'blast' ? 3.52 : 1.67)
+      }
+      // A lethal attack and the switch into the tally/defeat can be in
+      // the same packet. Dispatch its last sound once across that boundary.
+      for (const f of state.flashes) {
+        if (f.id <= seen) continue
+        seen = f.id
+        if (now - f.at > 510) continue
+        const y = elevation(f.x, f.z),
+          vol = close(f),
+          side = pan(f)
+        const jitter = 0.93 + Math.random() * 0.115
+        switch (f.kind) {
+          case 'down': {
+            const seat = (f.victimId && state.players[f.victimId]?.i) || 0
+            sounds.play(
+              seat % 2 ? 'elf-cry' : 'elf-yell',
+              0.63 * vol,
+              [0.91, 1.07, 0.82, 0.91, 1.07, 1.22][seat],
+              side,
+              0.115,
+            )
+            break
+          }
+          case 'wolfBite':
+          case 'bearBite':
+            sounds.play(
+              f.kind === 'wolfBite' ? 'wolf-bite' : 'bear-bite',
+              0.79 * vol,
+              jitter,
+              pan(f.from),
+            )
+            break
+          case 'wolfDeath':
+            sounds.play('wolf-fall', 0.681 * vol, jitter * 0.91, side)
+            sounds.play('wolf-whine', 0.328 * vol, jitter * 0.873, side, 0.093)
+            break
+          case 'stomp':
+            sounds.play('stomp', 1.06 / (1 + 0.064 * dist(me, f)), 0.91 * jitter, side * 0.62)
+            break
+          case 'coal':
+            sounds.play('boom', 0.52 * vol, 1.32 * jitter, side)
+            sounds.play('cinder', 0.88 * vol, 0.84 * jitter, side)
+            break
+          case 'fuse':
+            sounds.play('strike', 0.32 * vol, 1.61, side)
+            break
+          case 'blast':
+            if (f.barrelId !== undefined) {
+              sounds.play(
+                'powder',
+                1.06 / (1 + 0.064 * dist(me, f)),
+                0.96 + 0.055 * Math.random(),
+                side * 0.53,
+              )
+            } else {
+              sounds.play('boom', 0.74 * vol, jitter, side)
+              burst(f.x, y + 0.68, f.z, 109, 3.52)
+            }
+            break
+          default: {
+            const clip = {
+              wood: 'chop',
+              ore: 'strike',
+              bow: 'bow',
+              shotgun: 'shot',
+              turret: 'shot',
+              revive: 'wisp',
+              hit: 'clack',
+            } as const
+            sounds.play(
+              clip[f.kind],
+              0.42 * close(f.from),
+              f.kind === 'turret' ? 1.45 : 1,
+              pan(f.from),
+            )
+            burst(f.x, y + 0.68, f.z, 16, 1.67)
+          }
         }
       }
       for (let i = 0; i < count; i++) {

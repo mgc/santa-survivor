@@ -29,7 +29,7 @@ const strikeLabel = (opponent: NonNullable<Opponent>) =>
     ? 'Slap ' + opponent.name
     : 'kind' in opponent
       ? 'Strike ' + hostile[opponent.kind]
-      : 'Detonate barrel'
+      : 'Light fuse'
 const line = (...parts: string[]) => {
   const content = parts.filter(Boolean).join('<i>·</i>')
   return content ? '<div>' + content + '</div>' : ''
@@ -419,7 +419,17 @@ export function dayView(camera: Camera) {
           shown.add(z.kind)
       }
     }
-    for (const b of s.barrels) if (dist(p, b) < 5) tag(b, 1.6, 'Explosive', 'enemy')
+    for (const b of s.barrels) {
+      if (b.explodeAt && dist(p, b) < 27) {
+        const left = Math.max(0, b.explodeAt - s.now)
+        tag(
+          b,
+          2.09,
+          icon('threat') + ' Fuse · ' + (Math.ceil(left / 100) / 10).toFixed(1) + ' s',
+          'enemy warning fuse',
+        )
+      } else if (dist(p, b) < 5) tag(b, 1.6, 'Explosive', 'enemy')
+    }
     // The east gate may be busy. Give friends and threats label priority,
     // then show the closest few defenses while they are doing work.
     const active = s.defenses.filter((b) => {
@@ -467,7 +477,11 @@ export function dayView(camera: Camera) {
     )
       alert = 'Dusk · Wisps and wildlife are out'
     warning.hidden = !alert
-    if (alert) txt(warning, alert)
+    if (alert) {
+      txt(warning, alert)
+      warning.classList.toggle('jump-now', alert.includes('Jump now'))
+      warning.classList.toggle('coal', alert.startsWith('Flaming coal'))
+    }
   }
   function objective(p: Elf, g: Guide | undefined, q: Target | undefined, measured?: Vec) {
     banner.hidden = !g?.tip

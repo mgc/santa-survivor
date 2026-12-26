@@ -26,7 +26,9 @@ if (isolated) process.env.PORT = process.env.TEST_PORT || '4195'
 const { url } = await import('../src/endpoint.ts')
 const fixtures = isolated ? await import('./fixture.ts') : null
 const server = fixtures ? await fixtures.fixtures() : null
-const d = await driver(url, { audio: mode === 'full' })
+// Red keeps the same page open throughout all three pair campaigns.
+const survey = fullCalendar || mode === 'recovery' || mode === 'skirmish'
+const d = await driver(url, { audio: mode === 'full', survey })
 try {
   const report = { mode, clock: isolated ? 'isolated fixture' : 'live', errors: d.errors }
   if (mode === 'panel') {
@@ -74,6 +76,10 @@ try {
     } else throw Error('Unknown browser scenario ' + mode)
   }
   assert.deepEqual(d.errors, [])
+  if (survey) {
+    report.sound = await d.crew[0].page.evaluate(() => window.readScore())
+    console.log('Web Audio starts', report.sound.counts)
+  }
   report.network = d.network()
   await save(mode, report)
   await d.finishVideo()

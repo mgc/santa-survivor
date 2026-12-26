@@ -47,4 +47,6 @@ for (const [label, name, cue, offset, fps] of jobs) {
   ])
   timings.push({ label, name, from: +from.toFixed(3), frames: 12, fps })
 }
+red.video = '../yard/motion-red.webm'
+blue.video = '../yard/motion-blue.webm'
 await writeFile(join(out, 'motion.json'), JSON.stringify({ red, blue, timings }, null, 2) + '\n')

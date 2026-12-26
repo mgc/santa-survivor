@@ -235,7 +235,7 @@ function granite(m: Models, copper = false, distant = false) {
         #include <fog_vertex>
         #ifdef USE_FOG
           float ridgeHeight=smoothstep(36.,77.,-cameraPosition.z);
-          vFogDepth*=mix(1.,.462,ridgeHeight);
+          vFogDepth=length(mvPosition.xyz)*mix(.634,.452,ridgeHeight);
         #endif`,
       )
     }
@@ -268,8 +268,9 @@ function bridgeSnow(m: Models, tracks: T.Texture) {
       #include <normal_fragment_maps>
       if(abs(brush.z)<2.206 && brush.y>=1.27*(1.-brush.x*brush.x/25.)-.002){
         vec2 here=(brush.xz+origin+vec2(0.,36.))/144.+.5;
-        vec2 p=texture2D(prints,here).rg;
+        vec3 p=texture2D(prints,here).rgb;
         diffuseColor.rgb*=1.-.473*p.r+.192*p.g*(1.-p.r);
+        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.65-.29*p.b,.004,.014),smoothstep(.02,.73,p.b));
         vec2 dx=vec2(1./4096.,0.);
         vec2 g=vec2(texture2D(prints,here+dx).r-texture2D(prints,here-dx).r,
           texture2D(prints,here+dx.yx).r-texture2D(prints,here-dx.yx).r);

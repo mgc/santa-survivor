@@ -2,10 +2,11 @@ import { bearing, dist, forward, type Vec } from './geometry.ts'
 import { release } from './hauling.ts'
 import { releaseHand } from './inventory.ts'
 import { clear, resolve } from './movement.ts'
+import { tune } from './rules.ts'
 import { elevation } from './terrain.ts'
 import type { Weapon } from './items.ts'
 import type { Elf } from './player.ts'
-import { online, type Enemy, type Flash, type World } from './world.ts'
+import { online, type Barrel, type Enemy, type Flash, type World } from './world.ts'
 
 export const weaponStats: Record<
   Weapon,
@@ -37,7 +38,13 @@ export function clearShot(a: Vec, b: Vec, s: World) {
   return clear(a, b, undefined, s) && arcFraction(a, b) === 1
 }
 
-export function flash(s: World, kind: Flash['kind'], at: Vec, from: Vec = at) {
+export function flash(
+  s: World,
+  kind: Flash['kind'],
+  at: Vec,
+  from: Vec = at,
+  details?: Pick<Flash, 'victimId' | 'barrelId'>,
+) {
   s.flashes.push({
     id: ++s.serial,
     at: s.now,
@@ -45,18 +52,34 @@ export function flash(s: World, kind: Flash['kind'], at: Vec, from: Vec = at) {
     x: at.x,
     z: at.z,
     from: { x: from.x, z: from.z },
+    ...details,
   })
 }
 
-export function hurt(s: World, p: Elf, damage: number) {
-  if (!p.hp || !p.connected || (p.healAt && s.now - p.healAt < 2_000)) return
+export function hurt(s: World, p: Elf, damage: number, from: Vec = p) {
+  if (damage <= 0 || !p.hp || !p.connected || (p.healAt && s.now - p.healAt < 2_000)) return false
+  // No spray for glancing misses, harmless slaps or revive protection.
+  // All clients reconstruct the same arc without streaming the particles.
+  const angle = from.x === p.x && from.z === p.z ? p.yaw + Math.PI : bearing(from, p)
+  s.blood.push([
+    ++s.serial,
+    s.now,
+    Math.round(p.x * 100),
+    Math.round(p.z * 100),
+    Math.round(p.y * 100),
+    Math.round(angle * 100),
+    damage,
+  ])
+  if (s.blood.length > tune.maxSpills) s.blood.shift()
   p.hp = Math.max(0, p.hp - damage)
   p.hitAt = s.now
   if (!p.hp) {
+    flash(s, 'down', p, from, { victimId: p.id })
     p.impactAt = 0
     releaseHand(s, p)
     release(s, p)
   }
+  return true
 }
 
 export function strike(s: World, e: Enemy, damage: number, from: Vec, push = 0, automatic = false) {
@@ -66,7 +89,7 @@ export function strike(s: World, e: Enemy, damage: number, from: Vec, push = 0, 
   const floor = e.kind === 'santa' ? s.retreat + Number(automatic) : 0
   e.hp = Math.max(Math.min(floor, e.hp), e.hp - damage)
   e.hitAt = s.now
-  flash(s, 'hit', e, from)
+  flash(s, e.kind === 'wolf' && !e.hp ? 'wolfDeath' : 'hit', e, from)
   if (push > 0 && e.kind !== 'santa') {
     const aim = forward(bearing(from, e)),
       k = push / (e.kind === 'bear' ? 18 : 9)
@@ -83,22 +106,42 @@ export function strike(s: World, e: Enemy, damage: number, from: Vec, push = 0, 
   }
 }
 export const blastRadius = 4.45
-export function inBlast(s: World, at: Vec, q: Vec) {
-  return dist(q, at) < blastRadius && clear(at, q, undefined, s)
+export const barrelRadius = 5.4
+const blastReach = (at: Vec) => ('explosive' in at ? barrelRadius : blastRadius)
+export function inBlast(s: World, at: Vec, q: Vec, radius = blastReach(at)) {
+  return dist(q, at) < radius && clear(at, q, undefined, s)
 }
-export function blast(s: World, at: Vec, damage = 120) {
-  flash(s, 'blast', at)
-  for (const p of online(s)) if (inBlast(s, at, p)) hurt(s, p, Math.ceil(damage * 0.36))
-  for (const e of s.enemies) if (inBlast(s, at, e)) strike(s, e, damage, at, 2)
-  for (const v of s.defenses)
-    if (v.hp && dist(v, at) < blastRadius && clear(at, v, undefined, s, v.id)) {
-      v.hp = Math.max(0, v.hp - 60)
-      v.hitAt = s.now
-    }
-  for (const b of [...s.barrels]) {
-    if (!s.barrels.includes(b) || !inBlast(s, at, b)) continue
-    s.barrels.splice(s.barrels.indexOf(b), 1)
-    blast(s, b, 120)
+
+// A second hit never restarts a burning fuse. The absolute deadline remains
+// visible to anyone joining after the short ignition event has expired.
+export function ignite(s: World, b: Barrel, from: Vec) {
+  if (b.explodeAt !== undefined || !s.barrels.includes(b)) return
+  b.explodeAt = s.now + tune.barrelFuse
+  flash(s, 'fuse', b, from, { barrelId: b.id })
+}
+export function detonateDue(s: World) {
+  for (let i = s.barrels.length - 1; i >= 0; i--) {
+    const b = s.barrels[i]
+    if (b.explodeAt === undefined || b.explodeAt > s.now) continue
+    if (s.phase === 'working' && b.explodeAt >= s.deadline) continue
+    s.barrels.splice(i, 1)
+    blast(s, b)
+  }
+}
+export function blast(s: World, at: Vec | Barrel, damage = 120) {
+  const radius = blastReach(at)
+  flash(s, 'blast', at, at, 'explosive' in at ? { barrelId: at.id } : undefined)
+  for (const p of online(s)) if (inBlast(s, at, p, radius)) hurt(s, p, Math.ceil(damage * 0.36), at)
+  for (const e of s.enemies) if (inBlast(s, at, e, radius)) strike(s, e, damage, at, 2)
+  // Cover shields everything behind it from this wave, even if destroyed
+  // by the blast. Any barrel caught in the wave gets its own full warning.
+  for (const b of s.barrels) if (inBlast(s, at, b, radius)) ignite(s, b, at)
+  const exposed = s.defenses.filter(
+    (v) => v.hp && dist(v, at) < radius && clear(at, v, undefined, s, v.id),
+  )
+  for (const v of exposed) {
+    v.hp = Math.max(0, v.hp - 60)
+    v.hitAt = s.now
   }
 }
 
@@ -155,11 +198,8 @@ export function fire(s: World, p: Elf, k: Weapon) {
   const targets = shotTargets(s, p, k)
   for (const q of targets) {
     if ('kind' in q) strike(s, q, cfg.damage, p, k === 'cane' ? 2 : k === 'shotgun' ? 1.4 : 0)
-    else if ('hp' in q) hurt(s, q, Math.ceil(cfg.damage * 0.45))
-    else if (s.barrels.includes(q)) {
-      s.barrels.splice(s.barrels.indexOf(q), 1)
-      blast(s, q)
-    }
+    else if ('hp' in q) hurt(s, q, Math.ceil(cfg.damage * 0.45), p)
+    else ignite(s, q, p)
   }
   if (k === 'bow' || k === 'shotgun') {
     flash(s, k, targets[0] ?? flightEnd(s, p, k), p)

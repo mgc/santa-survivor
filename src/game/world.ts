@@ -59,6 +59,7 @@ export type Enemy = Vec & {
   maxHp: number
   yaw: number
   hitAt: number
+  attack?: 'swing' | 'stomp' | 'coal'
   attackAt: number
   readyAt: number
   stunUntil: number
@@ -72,12 +73,40 @@ export type Defense = Vec & {
   fireAt: number
   hitAt: number
 }
-export type Barrel = Vec & { id: number; explosive: true }
+export type Barrel = Vec & { id: number; explosive: true; explodeAt?: number }
+// Compact, immutable seed for both a spray and its eventual snow mark.
+// Coordinates are centimetres, direction is in hundredths of a radian.
+export type Spill = [
+  id: number,
+  at: number,
+  x: number,
+  z: number,
+  height: number,
+  angle: number,
+  damage: number,
+]
 export type Flash = Vec & {
   at: number
   id: number
-  kind: 'blast' | 'bow' | 'shotgun' | 'turret' | 'hit' | 'revive' | 'wood' | 'ore'
+  kind:
+    | 'blast'
+    | 'fuse'
+    | 'stomp'
+    | 'coal'
+    | 'bow'
+    | 'shotgun'
+    | 'turret'
+    | 'hit'
+    | 'revive'
+    | 'down'
+    | 'wolfDeath'
+    | 'wolfBite'
+    | 'bearBite'
+    | 'wood'
+    | 'ore'
   from: Vec
+  barrelId?: number
+  victimId?: string
 }
 
 // The room sends current state only. The random seed, future orders and
@@ -90,6 +119,7 @@ export type World = {
   started: number
   deadline: number
   day: number
+  dayCrew: number
   weather: Weather
   dusk: boolean
   serial: number
@@ -113,6 +143,7 @@ export type World = {
   enemies: Enemy[]
   defenses: Defense[]
   barrels: Barrel[]
+  blood: Spill[]
   flashes: Flash[]
   retreat: number
 }
@@ -126,6 +157,7 @@ export function newWorld(round = 0): World {
     started: 0,
     deadline: 0,
     day: 1,
+    dayCrew: 0,
     weather: 'sun',
     dusk: false,
     serial: 0,
@@ -149,6 +181,7 @@ export function newWorld(round = 0): World {
     enemies: [],
     defenses: [],
     barrels: [],
+    blood: [],
     flashes: [],
     retreat: 0,
   }

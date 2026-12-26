@@ -2,7 +2,7 @@ import { bearing, dist } from './geometry.ts'
 import { clear, near } from './movement.ts'
 import { releaseHand } from './inventory.ts'
 import { lower } from './hauling.ts'
-import { blast, bodyRadius, strike } from './damage.ts'
+import { bodyRadius, ignite, strike } from './damage.ts'
 import type { Elf } from './player.ts'
 import { tune } from './rules.ts'
 import { online, type World, type Enemy, type Barrel } from './world.ts'
@@ -16,6 +16,7 @@ export function canSlap(p: Elf, q: Victim, now: number, s?: World) {
     p.hp > 0 &&
     (!p.swingAt || now - p.swingAt >= tune.cooldown) &&
     (!('hp' in q) || q.hp > 0) &&
+    (!('explosive' in q) || q.explodeAt === undefined) &&
     (!('y' in q) || Math.abs(q.y - p.y) < 1.9) &&
     near(p, q, reach(q), undefined, s)
   )
@@ -53,8 +54,5 @@ export function impact(p: Elf, id: string | number | undefined, s: World) {
     q.hitAt = s.now
     releaseHand(s, q, p)
     lower(s, q)
-  } else {
-    s.barrels.splice(s.barrels.indexOf(q), 1)
-    blast(s, q)
-  }
+  } else ignite(s, q, p)
 }

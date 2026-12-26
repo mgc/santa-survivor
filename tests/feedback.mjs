@@ -1,0 +1,391 @@
+// Built game, two real seats and their audio destinations. A test-only clock
+// skips quiet minutes and provides encounters. Attacks, misses, detonation,
+// the reveal, a rescue and same-room replays use the usual controls.
+import {
+  driver,
+  ready,
+  shot,
+  shots,
+  save,
+  sleep,
+  until,
+  agree,
+  phase,
+  gpu,
+  look,
+  bearing,
+  dist,
+  go,
+  key,
+  use,
+  replay,
+  assert,
+  tune,
+} from './driver.mjs'
+import { combo } from './krampus.mjs'
+import { spawnEnemy } from '../src/game/combat.ts'
+import { stage } from '../src/game/orders.ts'
+
+process.env.PORT = process.env.TEST_PORT || '4208'
+const { url } = await import('../src/endpoint.ts')
+const { fixtures, Laboratory } = await import('./fixture.ts')
+const server = await fixtures()
+const d = await driver(url, { audio: true })
+const crew = d.crew
+const events = (a) => a.page.evaluate(() => window.readCues())
+const track = (a, n) => a.page.evaluate((name) => window.mixer(name), n)
+async function hear(name, times = 1) {
+  await Promise.all(
+    crew.map((a) =>
+      a.page.waitForFunction(
+        ([n, count]) => window.readCues().filter((e) => e.name === n).length >= count,
+        [name, times],
+        { timeout: 3800 },
+      ),
+    ),
+  )
+}
+async function position(t, positions) {
+  await Promise.all(
+    crew.map(async (a) => {
+      const [x, z, target] = positions[a.i]
+      t.pose(a.i, x, z, target)
+      await until(
+        () => dist(a.p, { x, z }) < 0.21,
+        2100,
+        () => a.p.name + ' pose ' + [a.p.x, a.p.z] + ' -> ' + [x, z],
+      )
+      await sleep(160)
+      await look(a, typeof target === 'number' ? target : bearing(a.p, target))
+    }),
+  )
+  await sleep(540)
+}
+const both = (fn, why, delay = 3600) => agree(crew, fn, delay, why)
+
+try {
+  const [red, blue] = await d.pair()
+  const t = Laboratory.current
+  const report = {
+    mode: 'feedback',
+    clock: 'isolated fixture',
+    errors: d.errors,
+    views: await Promise.all(crew.map(gpu)),
+    bars: [],
+    events: [],
+  }
+  await ready(crew)
+  await Promise.all(crew.map((a) => key(a, 'j')))
+  await hear('daybreak')
+  await hear('forest')
+  await hear('gust')
+  await sleep(700)
+  const count = async (a) => (await events(a)).map((e) => e.name)
+  const levels = async () => Promise.all(crew.map((a) => track(a, 'daybreak')))
+  const before = await levels()
+  await key(blue, 'k')
+  await sleep(400)
+  const solo = await levels()
+  assert(solo[1][1] < 0.001 && solo[1][2] > 0.8)
+  assert(solo[0][1] === 1 && before[1][1] === 1)
+  await key(blue, 'k')
+  await key(blue, 'n')
+  await sleep(350)
+  const muted = await levels()
+  assert(muted[1][1] > 0.99 && muted[1][2] < 0.001)
+  await key(blue, 'n')
+  await sleep(230)
+  const restored = await levels()
+  assert(restored.every((l) => l[2] > 0.84 && l[1] > 0.99))
+  report.gains = { before, solo, muted, restored }
+  await shot(red, 'morning')
+  await go(red, -1.4, 7.15)
+  await sleep(1900)
+  console.log('Independent music and master controls passed')
+
+  // A late part of the morning has forest and weather, no score.
+  t.advance(54000)
+  await sleep(1200)
+  assert((await track(red, 'daybreak'))[0] < 0.001)
+  assert((await track(red, 'forest'))[0] > 0.02)
+  await position(t, [
+    [11, -69, 0],
+    [9, -68, 0],
+  ])
+  await shot(red, 'forest')
+  await sleep(4100)
+  await position(t, [
+    [2.2, 8, Math.PI / 2],
+    [1.1, 11.66, { x: 4.55, z: 8 }],
+  ])
+  t.advance(t.s.deadline - t.s.now - tune.duskStart)
+  t.change((s, [a]) => {
+    s.enemies = []
+    a.hand = { kind: 'shotgun', id: ++s.serial }
+  })
+  await hear('blue-hour')
+  await hear('howl')
+  await shot(blue, 'dusk')
+  await sleep(2420)
+  const health = red.p.hp
+  const wolf = spawnEnemy(t.s, 'wolf', { x: 11, z: 8 }, 260)
+  await both((a) => a.s.enemies.find((e) => e.id === wolf.id)?.attackAt, 'wolf approach')
+  await shots(crew, 'lunge')
+  await both((a) => a.s.players[red.p.id].hp < health, 'first bite')
+  assert.equal(red.p.hp, 85)
+  assert.deepEqual(red.s.blood, blue.s.blood)
+  assert.equal(red.s.blood.length, 1)
+  await sleep(246)
+  await shots(crew, 'bite')
+  await hear('wolf-bite')
+  await key(red, 'c')
+  await both((a) => a.s.flashes.some((f) => f.kind === 'wolfDeath'), 'shotgun kill')
+  await sleep(172)
+  await shots(crew, 'yelping')
+  await hear('wolf-fall')
+  await hear('wolf-whine')
+  await sleep(1420)
+  await shots(crew, 'stains')
+  for (const a of crew) assert(!(await count(a)).includes('slap'))
+  report.wolf = { hp: red.p.hp, damage: red.s.blood[0][6] }
+  console.log('Bite, spray, fatal shot and wolf cry')
+
+  // Knock down Red in front of Blue and revive on the spot.
+  await position(t, [
+    [3.8, 9, 0.575],
+    [1.2, 10.6, { x: 3.8, z: 8.3 }],
+  ])
+  t.change((s, [a]) => {
+    a.hp = 20
+    a.hitAt = s.now - 2000
+    a.hand = null
+    spawnEnemy(s, 'bear', { x: 3.8, z: 2.65 }, 550)
+  })
+  await both((a) => a.s.enemies.some((e) => e.kind === 'bear' && e.attackAt), 'crowned bear', 5800)
+  await sleep(351)
+  await shots(crew, 'crown')
+  await both((a) => !a.s.players[red.p.id].hp, 'knockdown')
+  await sleep(185)
+  await shots(crew, 'bear-bite')
+  await hear('bear-bite')
+  await hear('elf-yell')
+  await sleep(561)
+  await go(blue, 2.59, 9.87, 0.21)
+  await use(blue)
+  await both((a) => a.s.players[red.p.id].hp === 50, 'revive')
+  await shots(crew, 'rescue')
+  await hear('wisp')
+  await sleep(1200)
+  t.change((s) => {
+    s.enemies = []
+  })
+  report.bear = { hp: red.p.hp, damage: blue.s.blood.at(-1)[6] }
+  console.log('Bear bite, down voice and rescue')
+
+  // An animal hits the barrel and lights the first fuse. Red escapes, the
+  // wolf is caught by its own trap. Blue watches from outside the ring.
+  const barrel = red.s.barrels.find((b) => b.x < 0)
+  await position(t, [
+    [-17.84, 4, -Math.PI / 2],
+    [-15.91, 10.18, barrel],
+  ])
+  t.change((s) => {
+    spawnEnemy(s, 'wolf', { x: -20, z: 4 }, 540)
+  })
+  await both((a) => a.s.barrels.some((b) => b.explodeAt), 'enemy ignition')
+  const lit = red.s.flashes.find((f) => f.kind === 'fuse')
+  assert(lit.from.x < barrel.x + 0.5)
+  await shots(crew, 'ambush')
+  const life = red.p.hp
+  await go(red, -12.57, 4, 0.265)
+  await shot(blue, 'dodge')
+  await both(
+    (a) => a.s.flashes.some((f) => f.barrelId === barrel.id && f.kind === 'blast'),
+    'first detonation',
+  )
+  const explosion = blue.s.flashes.find((f) => f.kind === 'blast')
+  const duration = explosion.at - lit.at
+  assert(duration >= tune.barrelFuse && duration < tune.barrelFuse + 150)
+  assert.equal(red.p.hp, life)
+  assert(red.s.flashes.some((f) => f.kind === 'wolfDeath'))
+  report.bars.push({ ignition: 'wolf', duration, health: life })
+  await sleep(151)
+  await shots(crew, 'fireball')
+  await hear('wick')
+  await hear('powder')
+  await sleep(615)
+  await shot(blue, 'smoke')
+  await sleep(2100)
+  console.log('Enemy strike and escape', report.bars.at(-1))
+
+  // Light the second one by hand while facing away from the other elf.
+  const east = red.s.barrels[0]
+  await position(t, [
+    [18.49, 7.5, east],
+    [12.68, 5.63, east],
+  ])
+  await key(red, 'f')
+  await both((a) => a.s.barrels[0]?.explodeAt, 'mitten ignition')
+  const contact = red.s.flashes.find((f) => f.kind === 'fuse')
+  await sleep(480)
+  await shots(crew, 'mitten')
+  await go(red, 13.79, 8.2, 0.25)
+  await both((a) => !a.s.barrels.length, 'second detonation')
+  const next = red.s.flashes.find((f) => f.kind === 'blast')
+  assert(next && next.at - contact.at >= tune.barrelFuse)
+  assert.equal(red.p.hp, life)
+  report.bars.push({ ignition: 'mitten', duration: next.at - contact.at, health: life })
+  await sleep(155)
+  await shots(crew, 'impact')
+  await hear('wick', 2)
+  await hear('powder', 2)
+  await sleep(2410)
+
+  // Hear both dusk entrances, the parcel sequence and the cabin.
+  await position(t, [
+    [1.2, 12, 0],
+    [4, 11, 0],
+  ])
+  t.change((s) => {
+    s.made = 4
+    for (let i = 0; i < 4; i++) stage(s, { kind: 'car', id: ++s.serial, wrap: 'basic' })
+  })
+  t.advance(t.s.deadline - t.s.now - 34100)
+  await hear('blue-hour', 2)
+  await sleep(1400)
+  await shot(red, 'gathering-dark')
+  await sleep(3080)
+  t.advance(t.s.deadline - t.s.now - 7860)
+  await sleep(4200)
+  await shot(red, 'deadline')
+  await phase(crew, 'tally', 5600)
+  await hear('bell')
+  await sleep(1110)
+  await shot(red, 'gifts')
+  await hear('glitter')
+  await sleep(1250)
+  await shot(red, 'letter')
+  await phase(crew, 'snowflake', tune.tally)
+  await hear('dreams')
+  await sleep(2850)
+  await shot(red, 'lullaby')
+  await red.page.click('[data-buy=axe]')
+  await both((a) => !!a.s.chosen.axe, 'axe')
+  await sleep(3570)
+  await Promise.all(crew.map((a) => a.page.click('[data-ready]')))
+  await phase(crew, 'working')
+  assert(crew.every((a) => !a.s.blood.length))
+  await hear('daybreak', 2)
+  console.log('Both twilight passages, tally sounds, Dream Upgrades and clean snow')
+
+  async function finalNight() {
+    t.change((s) => {
+      s.day = 5
+      s.weather = 'sun'
+      s.orders = [{ day: 5, kind: 'car', done: 0, qty: 1 }]
+    })
+    t.advance(t.s.deadline - t.s.now)
+    await phase(crew, 'tally')
+    await phase(crew, 'siege', tune.lastTally + 500)
+  }
+  await finalNight()
+  await hear('last-stand')
+  await position(t, [
+    [-6.55, 4.25, 0],
+    [-1.11, 11.58, { x: -6.5, z: 1.05 }],
+  ])
+  t.change((s, [a]) => {
+    a.hand = { kind: 'shotgun', id: ++s.serial }
+    s.enemies = s.enemies.filter((e) => e.kind === 'santa')
+  })
+  const boss = () => red.s.enemies.find((e) => e.kind === 'santa')
+  await sleep(4350)
+  await shot(red, 'arrival')
+  const calm = (await track(red, 'last-stand'))[0]
+  await both(
+    (a) => a.s.enemies.some((e) => e.kind === 'santa' && e.attackAt),
+    'boss wind-up',
+    17500,
+  )
+  await sleep(608)
+  const surge = (await track(red, 'last-stand'))[0]
+  assert(surge > calm + 0.032)
+  report.siege = { calm, surge }
+  await shot(red, 'strike')
+  report.siege.combo = await combo(crew, true)
+  t.change((s) => {
+    s.enemies.find((e) => e.kind === 'santa').hp = s.retreat + 50
+  })
+  await look(red, bearing(red.p, boss()))
+  await key(red, 'c')
+  await phase(crew, 'freedom')
+  await hear('victory')
+  await sleep(2500)
+  await shot(red, 'triumph')
+  await sleep(5700)
+  await replay(d, report)
+  await finalNight()
+  await hear('last-stand', 2)
+  t.change((s, [a, b]) => {
+    s.enemies = s.enemies.filter((e) => e.kind === 'santa')
+    const boss = s.enemies[0]
+    Object.assign(a, { hp: 0 })
+    b.hp = 8
+    Object.assign(boss, { x: b.x, z: b.z - 2.73, readyAt: s.now })
+  })
+  await phase(crew, 'defeat')
+  await hear('loss')
+  await hear('elf-cry')
+  await sleep(1510)
+  await shot(blue, 'defeat')
+  await sleep(2540)
+  for (const a of crew) {
+    const cues = await events(a)
+    const clips = (name) => cues.filter((e) => e.name === name)
+    for (const name of [
+      'elf-cry',
+      'elf-yell',
+      'wolf-bite',
+      'bear-bite',
+      'wolf-fall',
+      'snarl',
+      'wick',
+      'powder',
+      'glitter',
+      'daybreak',
+      'blue-hour',
+      'dreams',
+      'last-stand',
+      'victory',
+      'loss',
+    ])
+      assert(clips(name).length > 0, name)
+    for (const name of ['elf-yell', 'elf-cry', 'bear-bite', 'victory', 'dreams', 'loss'])
+      assert.equal(clips(name).length, 1, name)
+    for (const name of ['forest', 'gust', 'dreams', 'last-stand'])
+      assert(clips(name).every((e) => e.loop && e.channels === 2))
+    assert(clips('forest')[0].seconds > 80)
+    assert(clips('gust')[0].seconds > 60)
+    assert(clips('howl')[0].seconds > 10)
+    assert(['snowfall', 'snowdrift', 'birds', 'raven', 'flake'].some((n) => clips(n).length))
+    assert(clips('blue-hour').some((e) => e.offset >= 25))
+    assert(cues.every((e) => e.state === 'running' && e.name))
+    const compact = cues
+      .filter((e) => e.name !== 'step')
+      .map((e) => ({ ...e, at: e.at - cues[0].at }))
+    report.events.push(compact)
+  }
+  await replay(d, report)
+  assert.deepEqual(d.errors, [])
+  report.network = d.network()
+  await save('feedback', report)
+  await d.finishVideo()
+  console.log('Passed', report.network, report.siege)
+} catch (error) {
+  console.error(error)
+  await d.debug()
+  process.exitCode = 1
+} finally {
+  await d.browser.close()
+  await server.gracefullyShutdown(false)
+}

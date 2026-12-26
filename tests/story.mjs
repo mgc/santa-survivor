@@ -1,101 +1,20 @@
 // Assemble short, original-speed highlights of a full four-browser test.
 // Only the two dividers are drawn here. All other footage is uncropped
 // Playwright video with the audio from that same game page.
-import { execFileSync } from 'node:child_process'
-import { mkdir, writeFile, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import assert from 'node:assert/strict'
 import sharp from 'sharp'
-import { matchFrames } from './film-sync.mjs'
+import { edit } from './cuts.mjs'
 
-const raw = '.work/recordings',
-  scratch = join(raw, 'edit')
-const output = process.env.EVIDENCE_DIR || 'evidence/full/review'
-for (const dir of [scratch, output]) await mkdir(dir, { recursive: true })
-const data = async (file) => JSON.parse(await readFile(join(raw, file + '.json'), 'utf8'))
-const play = await data('christmas'),
-  cues = await data('cues')
-assert.deepEqual(play.errors, [])
+const raw = process.env.FILM_DIR || '.work/recordings'
+const { excerpt, exportFilm, include, scratch, cuts, play } = await edit(raw, 'christmas', [
+  'red',
+  'blue',
+  'green',
+  'gold',
+])
 assert.deepEqual(play.replay, ['vacation', 'defeat'])
-const tracks = await Promise.all(
-  ['red', 'blue', 'green', 'gold'].map(async (name, i) => {
-    const { video, start, delay } = await matchFrames(raw, cues, i)
-    console.log(name, 'video frame offset', delay)
-    const audio = join(raw, 'sound-' + name + '.webm')
-    const { at, through } = await data('sound-' + name)
-    assert(Number.isFinite(start) && at > start && through > at)
-    return { name, video, start, audio, at, through }
-  }),
-)
-const run = (args) =>
-  execFileSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-nostdin', '-y', ...args], {
-    stdio: 'inherit',
-  })
-const cuts = []
-let seconds = 0
-const fx = (n) => Number(n.toFixed(3))
-function include(args, info, duration) {
-  const length = Math.round(duration * 25) / 25
-  const part = cuts.length + '.mkv'
-  run([
-    ...args,
-    '-t',
-    String(length),
-    '-vf',
-    'fps=25,format=yuv420p',
-    '-af',
-    'afade=t=in:st=0:d=0.04,afade=t=out:st=' + fx(length - 0.07) + ':d=0.07',
-    '-c:v',
-    'libx264',
-    '-crf',
-    '18',
-    '-preset',
-    'fast',
-    '-threads',
-    '4',
-    '-c:a',
-    'pcm_s16le',
-    '-ar',
-    '48000',
-    '-ac',
-    '2',
-    join(scratch, part),
-  ])
-  const cut = { time: fx(seconds), length, ...info }
-  cuts.push(cut)
-  console.log(cut.time, info.shot || info.title)
-  seconds += length
-}
-function excerpt(shot, offset, duration) {
-  const cue = cues[shot]
-  assert(cue, 'Missing cue ' + shot)
-  const { video, name, start, audio, at, through } = tracks[cue.seat]
-  const from = cue.at + 1000 * offset
-  const videoSeek = fx((from - start) / 1000),
-    soundSeek = fx((from - at) / 1000)
-  assert(
-    videoSeek >= 0 && soundSeek >= 0 && from + 1000 * duration <= through,
-    'Audio overlap at ' + shot,
-  )
-  include(
-    [
-      '-ss',
-      String(videoSeek),
-      '-i',
-      video,
-      '-ss',
-      String(soundSeek),
-      '-i',
-      audio,
-      '-map',
-      '0:v',
-      '-map',
-      '1:a',
-    ],
-    { shot, player: name, videoSeek, soundSeek },
-    duration,
-  )
-}
+
 async function card(title, question, top, chapter, duration) {
   const rays = Array.from(
     { length: 6 },
@@ -178,39 +97,7 @@ excerpt('barricade-charge', -1.24, 3.08)
 excerpt('barricade-attack', -0.42, 2.72)
 excerpt('barricade-broken', -2.53, 4.24)
 excerpt('barricade-last-hit', -3.15, 12.64)
-await writeFile(
-  join(scratch, 'parts.txt'),
-  cuts.map((_, i) => 'file ' + i + '.mkv').join('\n') + '\n',
+await exportFilm(
+  'christmas-eve',
+  'Four independent Playwright recordings with the in-game sound from each active view. Two cuts from the same scenario as test:christmas. The two opening cards are editorial. Gameplay plays at recorded speed.',
 )
-run([
-  '-f',
-  'concat',
-  '-safe',
-  '0',
-  '-i',
-  join(scratch, 'parts.txt'),
-  '-c:v',
-  'copy',
-  '-c:a',
-  'aac',
-  '-b:a',
-  '160k',
-  '-movflags',
-  '+faststart',
-  join(output, 'christmas-eve.mp4'),
-])
-await writeFile(
-  join(output, 'christmas-eve.json'),
-  JSON.stringify(
-    {
-      source:
-        'Four independent Playwright recordings with the in-game sound from each active view. Two cuts from the same scenario as test:christmas. The two opening cards are editorial. Gameplay plays at recorded speed.',
-      seconds: fx(seconds),
-      cuts,
-      run: play,
-    },
-    null,
-    2,
-  ) + '\n',
-)
-console.log('Exported', fx(seconds), 'seconds')

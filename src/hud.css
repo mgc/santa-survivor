@@ -271,6 +271,12 @@ kbd {
   white-space: nowrap;
   z-index: 10;
 }
+#error {
+  width: min(29rem, 90vw);
+  padding: 1.35rem 2rem;
+  white-space: normal;
+  text-wrap: balance;
+}
 #error p {
   margin: 0;
   font-size: 1.22rem;

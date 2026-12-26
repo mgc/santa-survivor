@@ -78,6 +78,146 @@ async function sheet(name, cols, w, entries) {
   console.log('Reviewed layout generated', name)
 }
 
+// Matching camera bearings on the old and new renderer. The old browser
+// captures are kept separately so a fresh sky test cannot overwrite them.
+if (existsSync(join(base, 'sky-before/east.png'))) {
+  const beforeAfter = (view, title) => [
+    frame('sky-before/' + view, 'Checkpoint   ·   ' + title),
+    frame('sky/' + view, 'Updated   ·   ' + title),
+  ]
+  await sheet('ridge', 2, 762, [
+    ...beforeAfter('east', 'Looking east'),
+    ...beforeAfter('west-on-bridge', 'West from the stone bridge'),
+    ...beforeAfter('southwest', 'Southwest'),
+    ...beforeAfter('south-east', 'Southeast from the cabin porch'),
+    ...beforeAfter('wide', 'Wide angle'),
+    ...beforeAfter('moon', 'Moonrise'),
+    ...beforeAfter('freedom', 'Northern lights'),
+  ])
+}
+await sheet(
+  'clouds',
+  3,
+  556,
+  set('sky', [
+    ['north', 'North   ·   morning light'],
+    ['south-east', 'Southeast   ·   clear weather'],
+    ['south-ridge', 'South over the ridge'],
+    ['fog', 'Mist and firs'],
+    ['snow-south', 'Falling snow'],
+    ['dusk-crown', 'Dusk at Split Crown'],
+    ['night-seam', 'Looking due south at night'],
+    ['night-fen-storm', 'Storm over the Fen'],
+    ['freedom-motion', 'Retreat   ·   the aurora'],
+  ]),
+)
+await sheet(
+  'invite',
+  2,
+  660,
+  set('invite', [
+    ['waiting', 'Blue joins the lobby'],
+    ['working', 'Copy the invite from the yard'],
+    ['tally', 'A visit at the bell'],
+    ['dream', 'Red waits with the axe unlocked'],
+    ['full', 'Six occupied or reserved seats'],
+    ['siege', 'Reinforcements arrive mid-fight'],
+    ['ending', 'Join the replay vote'],
+    ['replay', 'Four elves start the next run'],
+  ]),
+)
+await sheet('krampus', 2, 730, [
+  ...set('krampus', [
+    ['mask', 'A horned mask and a bell belt'],
+    ['threat-blue', 'Blue watches the first wind-up'],
+    ['sweep-red', 'A sweep costs 32 HP'],
+    ['boot-red', 'Raised boot   ·   watch the ring'],
+    ['jump-red', 'Red jumps just before impact'],
+    ['wave-blue', 'The shock passes underneath'],
+  ]),
+])
+await sheet('coal', 2, 702, [
+  ...set('krampus', [
+    ['charge-red', 'The fire lights in Santa’s hand'],
+    ['release-red', 'Release   ·   0.8 s to impact'],
+    ['falling-blue', 'Blue stands on the mark'],
+    ['burst-blue', 'A direct hit costs 28 HP'],
+  ]),
+  ...set('feedback', [
+    ['falling-blue', 'Second run   ·   clear the mark'],
+    ['burst-blue', 'The coal lands behind Blue'],
+  ]),
+])
+await sheet('pack', 2, 684, [
+  ...set('wolves', [
+    ['pursuit', 'Wolf in pursuit'],
+    ['canines', 'Fangs in the wind-up'],
+  ]),
+  ...set('feedback', [
+    ['lunge-blue', 'Blue   ·   watch the ring'],
+    ['bite-blue', 'Blue   ·   Red takes a bite'],
+    ['yelping-blue', 'Return fire'],
+    ['stains-blue', 'The pack leaves its mark'],
+  ]),
+  ...set('wolves', [
+    ['pack-1', 'Three wolves'],
+    ['pack-fall-2', 'Caught by the spread'],
+  ]),
+])
+await sheet('crown', 2, 738, [
+  ...set('wolves', [
+    ['paper', 'Creased paper and cut-out stars'],
+    ['crown-charge-blue', 'A charge at dusk'],
+  ]),
+  ...set('feedback', [
+    ['crown-red', 'Red   ·   in reach'],
+    ['crown-blue', 'Blue   ·   the same wind-up'],
+    ['bear-bite-blue', 'The bear strikes'],
+    ['rescue-red', 'A friend to the rescue'],
+  ]),
+])
+await sheet(
+  'blood',
+  3,
+  572,
+  set('stains', [
+    ['before', 'Before the shot'],
+    ['spray-red', 'Red   ·   friendly fire'],
+    ['spray-blue', 'Blue   ·   taking damage'],
+    ['stained', 'After the drops land'],
+    ['restored', 'After WebGL recovery'],
+    ['rejoined', 'After reloading Blue’s page'],
+    ['saturated', 'Stress test   ·   150 hits in one update'],
+    ['saturated-rejoined', 'Rejoined with 128 saved impacts'],
+    ['dawn', 'Fresh snow next morning'],
+  ]),
+)
+await sheet('fuses', 2, 674, [
+  ...set('feedback', [
+    ['ambush-red', 'Wolf   ·   the fuse catches'],
+    ['dodge', 'Red makes a run for it'],
+    ['fireball-blue', 'West barrel   ·   blast wave'],
+    ['smoke', 'Smoke over the west gate'],
+    ['mitten-red', 'East barrel   ·   lit with a slap'],
+    ['impact-blue', 'Blue watches Red escape'],
+  ]),
+  ...set('field', [
+    ['fuse-red', 'A shot lights the fuse near Blue'],
+    ['explosion-blue', 'Blue   ·   caught in the burst'],
+  ]),
+])
+await sheet('payout', 2, 717, [
+  ...set('dream', [
+    ['dream-1-magic', 'First night   ·   opening the gifts'],
+    ['dream-1', 'A banked point even on an empty day'],
+    ['dream-3-magic', 'A bonus for each fancy delivery'],
+    ['dream-3', 'Today, make-up and extra orders'],
+    ['dream-5-magic', 'The Christmas Eve present'],
+    ['dream-5', 'A robot still owed'],
+    ['dream-reduced', 'Reduced motion   ·   totals ready at once'],
+    ['dream-upgrades', 'Dream Upgrades   ·   planning by lantern light'],
+  ]),
+])
 await sheet('workshop', 2, 880, [
   ...paired(workshop + 'third-person', 'Approach from the south fence', 'scenes/upgraded'),
   ...paired(workshop + 'day-one', 'Opening shift', 'yard/day-one'),
@@ -124,7 +264,8 @@ await sheet('light', 2, 720, [
   ...paired(art, 'Arrival in the yard', 'skirmish/coming'),
 ])
 await sheet('glass', 2, 820, [
-  ...paired('design/frost-on-glass', 'Frost on Glass', 'scenes/snowflake'),
+  ref('design/frost-on-glass', 'Frost on Glass'),
+  frame('scenes/snowflake', 'Game   ·   Dream Upgrades'),
   ...paired(art + '/workshop-research/00-cabin', 'Sleeping quarters', 'hud/hud-night-1440'),
   ...set('scenes', [
     ['axe-warning', 'Unconfirmed Axe skip'],

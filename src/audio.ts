@@ -1,3 +1,7 @@
+import { tune } from './game/rules.ts'
+import type { World } from './game/world.ts'
+import { scoreAt, upcoming, type Cue } from './score.ts'
+
 const names = [
   'step',
   'slap',
@@ -11,79 +15,176 @@ const names = [
   'chop',
   'strike',
   'surf',
-  'wind',
   'growl',
-  'howl',
   'wrap',
   'wisp',
   'ominous',
   'shot',
   'sled',
+  'snarl',
+  'wolf-bite',
+  'bear-bite',
+  'wolf-fall',
+  'wolf-whine',
+  'elf-cry',
+  'elf-yell',
+  'wick',
+  'glitter',
+  'flake',
+  'stomp',
+  'cowbells',
+  'pitch',
+  'cinder',
 ] as const
-type Clip = (typeof names)[number]
+const compressed = [
+  'forest',
+  'gust',
+  'powder',
+  'howl',
+  'december',
+  'chorus',
+  'birds',
+  'raven',
+  'snowfall',
+  'snowdrift',
+] as const
+type Clip = (typeof names)[number] | (typeof compressed)[number]
+type Lane = { vol: GainNode; source: AudioBufferSourceNode; gain: number; pitch: number }
 
 // step.wav contains eight equal-length snow contacts, each with 16 ms of lead-in.
 const snowTakes = 8
-
-let silent = false
-try {
-  silent = localStorage.getItem('quiet') === 'yes'
-} catch {}
+function preference(key: string) {
+  try {
+    return localStorage.getItem(key) === 'yes'
+  } catch {
+    return false
+  }
+}
+function remember(key: string, off: boolean) {
+  try {
+    localStorage.setItem(key, off ? 'yes' : 'no')
+  } catch {}
+}
+let silent = preference('quiet'),
+  noMusic = preference('no-music')
 export const muted = () => silent
-let master: GainNode | undefined
+export const musicMuted = () => noMusic
+let master: GainNode | undefined, orchestra: GainNode | undefined
 export function toggleSound() {
   silent = !silent
-  try {
-    localStorage.setItem('quiet', silent ? 'yes' : 'no')
-  } catch {}
+  remember('quiet', silent)
   if (master) master.gain.setTargetAtTime(silent ? 0 : 0.85, master.context.currentTime, 0.015)
+}
+export function toggleMusic() {
+  noMusic = !noMusic
+  remember('no-music', noMusic)
+  if (orchestra)
+    orchestra.gain.setTargetAtTime(noMusic ? 0 : 1, orchestra.context.currentTime, 0.047)
 }
 
 export function audio() {
-  const loops = new Map<
-    Clip,
-    { vol: GainNode; source: AudioBufferSourceNode; gain: number; pitch: number }
-  >()
+  const loops = new Map<Clip, Lane>()
   let ctx: AudioContext | undefined
+  let decoder: OfflineAudioContext
   let previousStep = Math.floor(Math.random() * snowTakes)
   const cache = new Map<Clip, AudioBuffer>()
   const playing = new Set<AudioBufferSourceNode>()
+  const scores = new Map<Cue, AudioBuffer>()
+  const pending = new Set<Cue>()
+  const retry = new Map<Cue, number>()
+  async function read(name: Clip | Cue, ext: string) {
+    const result = await fetch('/sound/' + name + '.' + ext)
+    if (!result.ok) throw new Error('Sound unavailable')
+    return decoder.decodeAudioData(await result.arrayBuffer())
+  }
+  function prefetch(name?: Cue) {
+    if (
+      !name ||
+      !ctx ||
+      pending.has(name) ||
+      scores.has(name) ||
+      ctx.currentTime < (retry.get(name) ?? 0)
+    )
+      return
+    pending.add(name)
+    read(name, 'mp3')
+      .then((clip) => {
+        scores.set(name, clip)
+        // A long afternoon, or a replay, costs just two decoded passages.
+        if (scores.size > 2) {
+          for (const old of scores.keys()) {
+            if (old !== name && old !== current?.name) {
+              scores.delete(old)
+              break
+            }
+          }
+        }
+      })
+      .catch(() => {
+        retry.set(name, ctx!.currentTime + 30)
+        console.warn('Unable to load score', name)
+      })
+      .finally(() => pending.delete(name))
+  }
   function unlock() {
     if (!ctx) {
       ctx = new AudioContext()
-      const engine = ctx
+      // Decode into a fixed sample rate, independent of the speaker's
+      // native clock. No second real-time output or microphone is used.
+      decoder = new OfflineAudioContext(2, 1, 24000)
       master = ctx.createGain()
       master.gain.value = silent ? 0 : 0.85
+      orchestra = ctx.createGain()
+      orchestra.gain.value = noMusic ? 0 : 1
+      orchestra.connect(master)
       const limiter = ctx.createDynamicsCompressor()
       limiter.threshold.value = -10
+      limiter.knee.value = 14
       limiter.ratio.value = 5
       master.connect(limiter).connect(ctx.destination)
-      for (const name of names) {
-        fetch('/sound/' + name + '.wav')
-          .then((r) => r.arrayBuffer())
-          .then((r) => engine.decodeAudioData(r))
+      prefetch('daybreak')
+      const load = (name: Clip, extension: string) =>
+        read(name, extension)
           .then((clip) => cache.set(name, clip))
           .catch(() => console.warn('Unable to load effect', name))
-      }
+      for (const name of names) void load(name, 'wav')
+      for (const name of compressed) void load(name, 'mp3')
     }
     if (ctx.state === 'suspended') void ctx.resume()
   }
   addEventListener('pointerdown', unlock)
   addEventListener('keydown', unlock)
-  function play(name: Clip, gain: number, pitch = 1) {
+
+  function play(name: Clip, gain: number, pitch = 1, pan = 0, delay = 0, offset = 0) {
     const clip = cache.get(name)
-    if (!clip || !ctx || ctx.state !== 'running' || playing.size > 18 || gain < 0.014) return
+    if (!clip || offset >= clip.duration) return
+    const priority =
+      name === 'powder' ||
+      name === 'stomp' ||
+      name === 'cinder' ||
+      name === 'pitch' ||
+      name === 'cowbells' ||
+      name.startsWith('elf-') ||
+      name.startsWith('wolf-') ||
+      name === 'bear-bite'
+    if (!ctx || ctx.state !== 'running' || playing.size >= (priority ? 24 : 18) || gain < 0.014)
+      return
     const src = ctx.createBufferSource(),
       vol = ctx.createGain()
     src.buffer = clip
     src.playbackRate.value = pitch
     vol.gain.value = gain
-    src.connect(vol).connect(master!)
+    src.connect(vol)
+    if (Math.abs(pan) > 0.02) {
+      const panner = ctx.createStereoPanner()
+      panner.pan.value = Math.max(-1, Math.min(1, pan))
+      vol.connect(panner).connect(master!)
+    } else vol.connect(master!)
     src.onended = () => playing.delete(src)
     playing.add(src)
     if (name !== 'step') {
-      src.start()
-      return
+      src.start(ctx.currentTime + delay, offset)
+      return src
     }
 
     // Keep the attack on the footprint. Vary the cut inside the recording,
@@ -102,9 +203,15 @@ export function audio() {
     vol.gain.linearRampToValueAtTime(0, end)
     src.start(start, take * span + trim, duration * pitch)
   }
-  // Looped beds retain gain nodes and glide to their new level without
-  // retriggering as the listener moves. Three fixed sources at most.
-  function ambience(name: 'wind' | 'surf' | 'sled', gain: number, pitch = 1) {
+
+  function glide(lane: Lane, gain: number, seconds: number) {
+    if (Math.abs(gain - lane.gain) > 0.001 || (!gain && lane.gain)) {
+      lane.gain = gain
+      lane.vol.gain.setTargetAtTime(gain, lane.vol.context.currentTime, seconds)
+    }
+  }
+  // Four independent field, surf and runner sources at most.
+  function ambience(name: 'forest' | 'gust' | 'surf' | 'sled', gain: number, pitch = 1) {
     const clip = cache.get(name)
     if (!ctx || !clip || ctx.state !== 'running') return
     let lane = loops.get(name)
@@ -115,30 +222,95 @@ export function audio() {
       source.loop = true
       vol.gain.value = 0
       source.connect(vol).connect(master!)
-      source.start()
+      source.start(0, name === 'gust' ? Math.random() * clip.duration : 0)
       lane = { source, vol, gain: 0, pitch: 1 }
       loops.set(name, lane)
     }
     if (!lane) return
-    if (Math.abs(gain - lane.gain) > 0.001 || (!gain && lane.gain)) {
-      lane.gain = gain
-      lane.vol.gain.setTargetAtTime(gain, ctx.currentTime, 0.124)
-    }
+    glide(lane, gain, name === 'sled' ? 0.124 : 0.49)
     if (Math.abs(pitch - lane.pitch) > 0.01) {
       lane.pitch = pitch
       lane.source.playbackRate.setTargetAtTime(pitch, ctx.currentTime, 0.138)
     }
   }
+
+  // The wick follows the authoritative countdown. A player entering
+  // halfway through a burning fuse hears its remaining sputter.
+  const wicks = new Map<
+    number,
+    { source: AudioBufferSourceNode; vol: GainNode; pan: StereoPannerNode }
+  >()
+  function fuse(id: number, left: number, level: number, direction: number) {
+    const clip = cache.get('wick')
+    if (!ctx || !clip || ctx.state !== 'running') return
+    let wick = wicks.get(id)
+    if (!wick) {
+      const offset = Math.max(0, (tune.barrelFuse - left) / 1000)
+      if (offset >= clip.duration || left <= 0 || level < 0.025) return
+      const source = ctx.createBufferSource(),
+        vol = ctx.createGain(),
+        pan = ctx.createStereoPanner()
+      source.buffer = clip
+      source.connect(vol).connect(pan).connect(master!)
+      vol.gain.value = 0
+      source.start(ctx.currentTime, offset, left / 1000)
+      wick = { source, vol, pan }
+      wicks.set(id, wick)
+      source.onended = () => {
+        if (wicks.get(id)?.source === source) wicks.delete(id)
+      }
+    }
+    wick.vol.gain.setTargetAtTime(level, ctx.currentTime, 0.044)
+    wick.pan.pan.setTargetAtTime(direction, ctx.currentTime, 0.078)
+  }
+
+  let current: (Lane & { name: Cue; origin: number }) | undefined
+  function fade() {
+    if (!current) return
+    glide(current, 0, 0.135)
+    current.source.stop(current.source.context.currentTime + 0.81)
+    current = undefined
+  }
+  function music(s: World, now: number) {
+    if (!ctx || ctx.state !== 'running') return
+    const cue = scoreAt(s, now)
+    const time = ctx.currentTime
+    if (
+      current &&
+      (current.name !== cue?.name || Math.abs(time - current.origin - cue.seconds) > 0.85)
+    )
+      fade()
+    if (!current && cue) {
+      const clip = scores.get(cue.name)
+      if (!clip) prefetch(cue.name)
+      else if (cue.loop || cue.seconds < clip.duration) {
+        const source = ctx.createBufferSource(),
+          vol = ctx.createGain()
+        source.buffer = clip
+        source.loop = !!cue.loop
+        vol.gain.value = 0
+        source.connect(vol).connect(orchestra!)
+        source.start(time, cue.seconds % clip.duration)
+        current = { name: cue.name, origin: time - cue.seconds, source, vol, gain: 0, pitch: 1 }
+      }
+    }
+    if (current && cue) glide(current, cue.level, current.gain ? 0.26 : 0.11)
+    prefetch(upcoming(s))
+  }
   return {
     play,
+    music,
+    fuse,
     ambience,
-    reset() {
-      for (const src of playing) src.stop()
-      playing.clear()
-      for (const lane of loops.values()) {
-        lane.gain = 0
-        lane.vol.gain.setTargetAtTime(0, lane.vol.context.currentTime, 0.087)
+    reset(stopEffects = true) {
+      fade()
+      for (const wick of wicks.values()) wick.source.stop()
+      wicks.clear()
+      if (stopEffects) {
+        for (const src of playing) src.stop()
+        playing.clear()
       }
+      for (const lane of loops.values()) glide(lane, 0, 0.087)
     },
   }
 }

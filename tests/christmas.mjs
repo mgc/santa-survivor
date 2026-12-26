@@ -305,7 +305,7 @@ async function consequence(d, report, record, prefix) {
   assert.equal(record.tally.makeup, prefix === 'robot' ? 1 : 0)
   assert.equal(record.tally.today, record.tally.target)
   assert.equal(record.tally.earned, prefix === 'robot' ? 16 : 15)
-  await sleep(6400)
+  await sleep(4000)
   await shot(blue, prefix + '-tally')
   if (prefix === 'robot') {
     await phase(crew, 'vacation')

@@ -39,15 +39,15 @@
       </div>
       <aside id="room" hidden>
         <button id="controls" title="Controls (H)" hidden>Controls <kbd>H</kbd></button>
-        <button id="invite" hidden>
-          <svg viewBox="0 0 20 20">
+        <button id="invite" title="Copy invite link (I)" aria-keyshortcuts="I" hidden>
+          <svg viewBox="0 0 20 20" aria-hidden="true">
             <path d="M8 6l3-3a4.2 4.2 0 0 1 6 6l-3 3m-2 2-3 3a4.2 4.2 0 0 1-6-6l3-3m1 5 6-6" /></svg
-          >Invite
+          >Invite <kbd>I</kbd>
         </button>
       </aside>
       <section id="modal" hidden></section>
-      <section id="tally" hidden></section>
-      <section id="snowflake" hidden></section>
+      <section id="tally" aria-labelledby="tally-heading" hidden></section>
+      <section id="snowflake" aria-label="Dream Upgrades" hidden></section>
       <section id="outcome" hidden>
         <div class="plaque panel">
           <div id="closing-score"></div>
@@ -61,8 +61,10 @@
         <div id="warning" hidden></div>
         <div id="note" class="plaque" role="status" hidden></div>
       </div>
-      <div id="error" class="plaque panel" hidden>
+      <div id="error" class="plaque panel" role="alert" hidden>
         <p></p>
+        <small class="small"></small>
+        <button id="retry" class="gold" hidden></button>
         <a href="/">Start a new room</a>
       </div>
     </main>
@@ -77,9 +79,10 @@
         <button class="gold">Reload this tab</button>
       </div>
     </section>
-    <dialog>
+    <dialog aria-labelledby="invite-label">
       <form method="dialog">
-        <label for="link">Invite a friend</label><button aria-label="Close">×</button>
+        <label id="invite-label" for="link">Invite a friend</label
+        ><button aria-label="Close">×</button>
         <input id="link" readonly />
         <small></small>
       </form>

@@ -321,7 +321,7 @@ export async function runCrew(d, report, { size, strategy, work, plan, missed, f
     assert(log.duration >= 540000)
     log.tally = red.s.tally
     assert.equal(log.tally.missing.length, Number(missed(day)))
-    await sleep(day === 5 ? 4900 : 13800)
+    await sleep(Math.max(1, red.s.started + 3800 - red.s.now))
     await shot(red, 'tally-' + day)
     if (day < 5) await vote(d, log, plan[day - 1])
     report.network = d.network()

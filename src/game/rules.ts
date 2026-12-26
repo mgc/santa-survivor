@@ -7,14 +7,16 @@ export const tune = {
   radius: 0.34,
   duration: 540_000,
   duskStart: 180_000, // daylight left when wisps and wildlife arrive
-  tally: 20_000,
-  lastTally: 9_000,
+  tally: 8_000,
+  lastTally: 6_500,
   capacity: 4,
   sledCapacity: 16,
   queue: 20,
   shelf: 42,
   // Two events per active turret, plus a simultaneous volley from the crew.
   maxFlashes: 80,
+  maxSpills: 128, // recent impacts retained for a fresh snapshot
+  barrelFuse: 2_200,
   defenseHP: { barricade: 180, trap: 85, turret: 85 },
   trapReset: 12_000,
   turretDelay: 1_200,

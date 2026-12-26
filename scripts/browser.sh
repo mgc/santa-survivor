@@ -9,7 +9,7 @@ case "$suite" in
   first|full) suite=yard ;;
   perf|siege|panel|regions) suite=performance ;;
   advanced) suite=trails ;;
-  hud) runner=tests/hud.mjs ;;
+  hud|dream|sky|wolves|feedback|stains|powder|invite|krampus) runner=tests/$suite.mjs ;;
   latency) runner=tests/latency.mjs ;;
 esac
 export EVIDENCE_DIR="${EVIDENCE_DIR:-evidence/full/$suite}"

@@ -40,6 +40,7 @@ const unprepared = crews.map((crew) => {
   t.siege()
   const result = fight(t)
   assert.equal(result.outcome, 'freedom')
+  assert(result.jumps > 0 && Object.values(result.tells).every((count) => count > 0))
   return { crew, ...result }
 })
 const recovery = crews.flatMap((crew) =>
@@ -157,7 +158,7 @@ const report = {
     hauls:
       'Isolated fixture with prebuilt equipment at the lane. Same tree and ledger. The loaded return has two riders. Totals include harvesting and chest unloading.',
     unprepared:
-      'Four zero-output nights and a final shortfall. No designs or defenses. All actors use only walking, aimed slaps and in-place revives. Decisions every three server ticks.',
+      'Four zero-output nights and a final shortfall. No designs or defenses. Every three ticks the crew can move, slap, jump or revive. Tells count warnings for each of Santa’s attacks, including any interrupted before impact.',
     farming:
       'Same seed, scripts, supplies and votes at the original rates, the higher flat prices and the current rates. Two active seats. Days 1–4 add 4, 6 or 11 cheap cars per day to unmade obligations. Store saves extras on the shelf. Basic and ribbon deliver them, and mixed prioritizes both advanced toy families. StoreBoth saves 5 cars and 5 trains per day and never buys a new toy family. Stress increases daily extra cars to 11/18/20/20 for a pair or 11/14/14/14 with four or six seats. The fifth day uses available shelf stock and makes only what is still needed. Spending figures stop at the fourth vote.',
     advancedRecovery:

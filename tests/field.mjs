@@ -29,7 +29,7 @@ import { cargoSize } from '../src/game/hauling.ts'
 import { placement, flightTime } from '../src/game/inventory.ts'
 import { designIds } from '../src/game/designs.ts'
 import { crafts } from '../src/game/recipes.ts'
-import { weaponStats } from '../src/game/damage.ts'
+import { inBlast, shotTargets, weaponStats } from '../src/game/damage.ts'
 
 const rest = () => sleep(470)
 const same = (d, test, why) => agree(d.crew, test, 4000, why)
@@ -127,6 +127,78 @@ async function defenses(d, report, t) {
   }
   console.log('placed three individually paid defenses')
 }
+// Compare independent public snapshots and the countdown each player sees.
+// Keep both clients running at the room's normal rate throughout the fuse.
+async function lightPowder(d, report) {
+  const [a, b] = d.crew
+  const powder = a.s.barrels.find((v) => v.x === 20)
+  assert.equal(a.s.barrels.length, 2)
+  assert(powder && !powder.explodeAt)
+  assert.equal(shotTargets(a.s, a.p, 'bow')[0]?.id, powder.id)
+  assert(!inBlast(a.s, powder, a.p) && inBlast(a.s, powder, b.p))
+  const barrel = (q) => q.s.barrels.find((v) => v.id === powder.id)
+  const cue = (q, kind) => q.s.flashes.find((v) => v.kind === kind && v.barrelId === powder.id)
+  const health = (q) => [q.s.players[a.p.id].hp, q.s.players[b.p.id].hp]
+  const before = health(a)
+  const countdown = (q) => q.page.locator('#labels .fuse')
+  const danger = (q) => q.page.locator('#warning').filter({ hasText: /Barrel/i })
+  async function readTimer(q) {
+    const label = countdown(q)
+    await label.waitFor({ state: 'visible', timeout: 1300 })
+    const text = await label.textContent()
+    const timer = text.match(/Fuse.*?(\d+(?:\.\d+)?)\s*s/i)
+    assert(timer, 'expected seconds on the fuse label, saw ' + text)
+    return Number(timer[1])
+  }
+  await key(a, 'c')
+  await same(d, (q) => barrel(q)?.explodeAt && cue(q, 'fuse'), 'shared ignition')
+  const lit = cue(a, 'fuse')
+  const deadline = lit.at + tune.barrelFuse
+  function checkFuse() {
+    for (const q of d.crew) {
+      assert.equal(barrel(q)?.explodeAt, deadline)
+      assert.deepEqual(health(q), before)
+      assert(!cue(q, 'blast'))
+    }
+  }
+  assert.deepEqual(cue(b, 'fuse'), lit)
+  checkFuse()
+  const first = await Promise.all(d.crew.map(readTimer))
+  await danger(b).waitFor({ state: 'visible', timeout: 900 })
+  assert(!(await danger(a).isVisible()), 'shooter is outside the blast')
+  if (report.mode === 'field') {
+    await same(d, (q) => q.s.now >= lit.at + 430, 'fuse burning')
+    await shots(d.crew, 'fuse')
+  }
+  await same(d, (q) => q.s.now >= deadline - 600, 'fuse running down')
+  checkFuse()
+  const last = await Promise.all(d.crew.map(readTimer))
+  assert(
+    first.every((n, i) => n <= tune.barrelFuse / 1000 && n > last[i] && last[i] > 0),
+    'both timers count down',
+  )
+  await same(d, (q) => !barrel(q) && cue(q, 'blast'), 'shared detonation')
+  const blast = cue(a, 'blast')
+  assert.deepEqual(cue(b, 'blast'), blast)
+  assert(blast.at >= deadline)
+  for (const q of d.crew) assert.deepEqual(health(q), [before[0], before[1] - 44])
+  if (report.mode === 'field') {
+    await same(d, (q) => q.s.now >= blast.at + 205, 'fireball')
+    await shots(d.crew, 'explosion')
+  }
+  for (const q of d.crew) await countdown(q).waitFor({ state: 'hidden' })
+  await danger(b).waitFor({ state: 'hidden' })
+  report.powder = {
+    barrel: powder.id,
+    ignition: lit.at,
+    deadline,
+    detonation: blast.at,
+    elapsedMs: blast.at - lit.at,
+    timers: { first, last },
+    before,
+    after: health(a),
+  }
+}
 async function combat(d, report, t) {
   const [a, b] = d.crew
   await make(a, 'shotgun')
@@ -151,9 +223,15 @@ async function combat(d, report, t) {
   const injuries = []
   for (let i = 0; i < 4; i++) {
     const hp = b.p.hp
-    await until(() => a.s.now - a.p.fireAt > weaponStats.shotgun.cooldown + 51)
+    const prior = a.p.fireAt
+    await until(() => a.s.now - prior > weaponStats.shotgun.cooldown + 51)
     await key(a, 'c')
-    await until(() => b.p.hp < hp, 1700, 'shotgun fire')
+    // Blue can receive damage one network frame before Red sees the new cooldown.
+    await same(
+      d,
+      (q) => q.s.players[a.p.id].fireAt > prior && q.s.players[b.p.id].hp === hp - 25,
+      'shotgun fire',
+    )
     if (!i) await shots(d.crew, 'fire')
     injuries.push(b.p.hp)
   }
@@ -175,20 +253,16 @@ async function combat(d, report, t) {
   await shots(d.crew, 'revived')
   await stow(a)
   await make(a, 'bow')
-  await positioning(d, t, [10, 5.14, Math.PI / 2], [16.64, 5.23, Math.PI / 2])
+  await positioning(d, t, [10, 5.14, Math.PI / 2], [16.64, 6.71, Math.PI / 2])
   const barrel = a.s.barrels.find((v) => v.x === 20)
   await face(a, barrel)
   // Do not shoot through the friendly target.
-  await go(b, 18.69, 7.41)
-  await face(a, barrel)
+  assert.equal(shotTargets(a.s, a.p, 'bow')[0]?.id, b.p.id)
+  await go(b, 18.69, 9.81)
+  await Promise.all([face(a, barrel, 30), look(b, bearing(b.p, barrel) - 0.95)])
   const life = b.p.hp
-  await key(a, 'c')
-  await same(
-    d,
-    (q) => q.s.barrels.every((v) => v.id !== barrel.id) && q.s.players[b.p.id].hp < life,
-    'barrel detonation',
-  )
-  await shots(d.crew, 'explosion')
+  await lightPowder(d, report)
+  await look(a, a.p.yaw, -30)
   report.fire = {
     menuSafe: true,
     injuries,
@@ -507,10 +581,10 @@ export async function aim(d, report, t) {
   await same(d, (q) => q.s.players[b.p.id].hp === 75, 'spread can hit Blue')
   await stow(a)
   await make(a, 'bow')
-  await positioning(d, t, [10, 5, Math.PI / 2], [18.64, 7.53, Math.PI / 2])
+  await positioning(d, t, [10, 7.5, Math.PI / 2], [18.64, 10, -0.45])
   await check('powder', 'Friendly fire · Blue')
-  await key(a, 'c')
-  await same(d, (q) => q.s.players[b.p.id].hp === 31, 'barrel can hit Blue')
+  await lightPowder(d, report)
+  assert.equal(b.p.hp, 31)
   await stow(a)
   await make(a, 'grenade')
   await positioning(d, t, [4.1, 14, 0], [7.49, 5.4, Math.PI])

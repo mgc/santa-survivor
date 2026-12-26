@@ -1,17 +1,22 @@
 import type { Elf } from './game/player.ts'
-import type { World } from './game/world.ts'
+import { tune } from './game/rules.ts'
+import type { Spill, World } from './game/world.ts'
 
 // A single, reliable, ordered socket. A patch names only changed top-level
 // fields. Player deltas keep movement independent of inventory and job volume.
 // Seat changes, phase changes, reconnects and slow readers get a new baseline.
-export type Patch = Partial<Omit<World, 'players'>> & { poses?: Record<string, Partial<Elf>> }
-export function receive(world: World, { poses, ...fields }: Patch): World {
+export type Patch = Partial<Omit<World, 'players' | 'blood'>> & {
+  poses?: Record<string, Partial<Elf>>
+  spills?: Spill[]
+}
+export function receive(world: World, { poses, spills, ...fields }: Patch): World {
   const players = { ...world.players }
   if (poses)
     for (const [id, changes] of Object.entries(poses)) {
       if (players[id]) players[id] = { ...players[id], ...changes }
     }
-  return { ...world, ...fields, players }
+  const blood = spills ? world.blood.concat(spills).slice(-tune.maxSpills) : world.blood
+  return { ...world, ...fields, players, blood }
 }
 
 type Version = string | number | boolean | null | undefined
@@ -23,6 +28,7 @@ export class Frames {
   private lastFull = -Infinity
   private previousRound = -1
   private roster = ''
+  private lastSpill = 0
   next(s: World): Patch | null {
     const ids = Object.keys(s.players)
     const roster = ids.join('/')
@@ -42,8 +48,15 @@ export class Frames {
     }
     const frame: Patch = {}
     for (const [key, value] of Object.entries(s)) {
-      if (key !== 'players' && diff(key, value)) Object.assign(frame, { [key]: value })
+      if (key !== 'players' && key !== 'blood' && diff(key, value))
+        Object.assign(frame, { [key]: value })
     }
+    // On this ordered stream, just append the new records. Phase changes
+    // always send a baseline, including the fresh field at dawn.
+    const newest = s.blood.at(-1)?.[0] ?? 0
+    if (!full && newest !== this.lastSpill)
+      frame.spills = s.blood.filter(([id]) => id > this.lastSpill)
+    this.lastSpill = newest
     for (const id of ids) {
       for (const [key, val] of Object.entries(s.players[id])) {
         if (!diff(id + '.' + key, val)) continue

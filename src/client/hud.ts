@@ -1,11 +1,11 @@
 import type { Camera } from 'three'
-import { muted, toggleSound } from '../audio.ts'
+import { musicMuted, muted, toggleMusic, toggleSound } from '../audio.ts'
 import { designs, type Design } from '../game/designs.ts'
 import { dist } from '../game/geometry.ts'
 import { stationAt, target } from '../game/interaction.ts'
 import { isToy, itemName } from '../game/items.ts'
 import type { Elf } from '../game/player.ts'
-import { live, ended, online, type World } from '../game/world.ts'
+import { live, online, type World } from '../game/world.ts'
 import { dayView } from './day.ts'
 import { destination, guidance, places, type Destination, type Guide } from './guide.ts'
 import { icon, installIcons } from './icons.ts'
@@ -36,8 +36,8 @@ function lobbyView(send: Send) {
     txt(
       el('#decision'),
       alone
-        ? 'Two elves can start together.'
-        : 'The first shift starts when everyone here is ready.',
+        ? 'Start with two. Friends can join at any time.'
+        : 'Start when everyone here is ready. Friends can join later.',
     )
     txt(
       ready,
@@ -134,6 +134,11 @@ export function createHud(camera: Camera, send: Send, clear: () => void) {
     if (e.target === cabin && cabin.inert) cabin.hidden = true
   }
   function key(code: string, latest?: World) {
+    if (code === 'KeyK') {
+      toggleMusic()
+      toast(musicMuted() ? 'Music off' : muted() ? 'Music on · N to unmute sound' : 'Music on')
+      return true
+    }
     if (code === 'KeyN') {
       toggleSound()
       toast(muted() ? 'Sound off' : 'Sound on')
@@ -252,9 +257,9 @@ export function createHud(camera: Camera, send: Send, clear: () => void) {
     if (s !== previous) changes(s, p)
     if (time >= notice) note.hidden = true
     if (station.active) station.update(s, p, now, pinned)
-    room.hidden =
-      !!station.active || (!live(s) && s.phase !== 'waiting' && !(ended(s) && online(s).length < 2))
-    room.classList.toggle('live', live(s))
+    room.hidden = !!station.active
+    room.classList.toggle('working', s.phase === 'working')
+    room.classList.toggle('dream', s.phase === 'snowflake')
     controls.hidden = s.phase !== 'waiting'
     if (s.phase === 'waiting') {
       lobby.hidden = !!station.active

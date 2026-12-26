@@ -1,5 +1,7 @@
 import type { Elf, Action } from '../game/player.ts'
 import { type World, type Order, online } from '../game/world.ts'
+import { attackSpec, coalImpact } from '../game/combat.ts'
+import { inBlast } from '../game/damage.ts'
 import { dist } from '../game/geometry.ts'
 import { tune } from '../game/rules.ts'
 import { fancy, products, type Toy } from '../game/items.ts'
@@ -22,12 +24,32 @@ export const hostile = { wolf: 'Wolf', bear: 'Bear', minion: 'Minion', santa: 'S
 // Help and the map do not pause the room. Use the same warning whether
 // the player is reading a recipe or running through the woods.
 export function threat(s: World, p: Elf) {
+  const powder = s.barrels.find((b) => b.explodeAt && inBlast(s, b, p))
+  if (powder?.explodeAt)
+    return (
+      'Run! · Barrel in ' +
+      (Math.max(0, Math.ceil((powder.explodeAt - s.now) / 100)) / 10).toFixed(1) +
+      ' s'
+    )
   let text = '',
     urgency = Infinity
   for (const e of s.enemies) {
     if (e.hp <= 0) continue
     const d = dist(p, e)
-    const danger = d < 10 && e.attackAt > s.now && dist(p, e.attackPos) < 3.6
+    const left = e.attackAt - s.now
+    const danger =
+      left > 0 &&
+      dist(p, e.attack === 'coal' ? coalImpact(s, e) : e.attackPos) < attackSpec(e).radius + 0.29
+    // A distant throw can be aimed right at this elf. Ground marks warn
+    // the crew even if Santa is behind the camera or a menu is open.
+    if (danger && e.kind === 'santa') {
+      if (e.attack === 'coal') return 'Flaming coal · Run out of the ring!'
+      if (e.attack === 'stomp') {
+        if (p.on || p.sled) return 'Stomp · Get clear!'
+        if (left <= 468) return 'Stomp · Jump now! [Space]'
+        return 'Stomp · Jump in ' + (Math.ceil((left - 468) / 100) / 10).toFixed(1) + ' s'
+      }
+    }
     const rank = danger ? d - 10 : d
     if ((danger || d < 4.5) && rank < urgency) {
       text = hostile[e.kind] + (danger ? ' · Dodge!' : ' nearby')

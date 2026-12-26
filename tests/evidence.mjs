@@ -8,6 +8,7 @@ import { dirname, join, resolve, relative } from 'node:path'
 import sharp from 'sharp'
 import { crafts, recipes } from '../src/game/recipes.ts'
 import { tune } from '../src/game/rules.ts'
+import { sceneId, trailerCaptions } from './trailer/captions.mjs'
 
 const root = resolve(process.env.EVIDENCE_DIR || 'evidence/full')
 const file = (name) => readFileSync(join(root, name), 'utf8')
@@ -16,12 +17,12 @@ function present(path) {
   const info = statSync(path)
   assert(info.isDirectory() || info.size > 0, path + ' is empty')
 }
-function browser(name, clock) {
+function browser(name, clock, mode = name.split('/').at(-1)) {
   const run = json(name)
   assert.deepEqual(run.errors, [], name + ' reported a client error')
   if (clock) {
     assert.equal(run.clock, clock, name)
-    assert.equal(run.mode, name.split('/').at(-1), name)
+    assert.equal(run.mode, mode, name)
     assert(run.network.length > 0)
     for (const client of run.network) {
       assert(client.frames > 0 && client.bytes > 0, name + ' had a silent client')
@@ -37,6 +38,41 @@ function checkSolder(work, duration) {
   assert(work.workMs < duration * 0.82)
   const simulated = work.workMs + work.strokes * tune.clickGain
   assert(simulated >= duration - 75 && simulated < duration + 900)
+}
+
+// Red keeps the original page in each two-player campaign. These are
+// measured AudioBufferSource starts and gains, independent of scoreAt().
+function checkMusic({ counts, passages }, siege) {
+  const cues = (name) => passages.filter((p) => p.name === name)
+  const seconds = (p) => p.last - p.first
+  const dawn = cues('daybreak').filter((p) => seconds(p) > 20)
+  // The replay also starts the morning theme, then the browser closes.
+  assert.equal(dawn.length, 5)
+  assert(dawn.every((p) => !p.loop && seconds(p) < 25 && p.peak <= 0.19))
+  const dusk = cues('blue-hour')
+  assert.equal(dusk.length, 10)
+  for (let day = 0; day < 5; day++) {
+    const [first, last] = dusk.slice(day * 2)
+    assert(first.at > dawn[day].last + 330, 'Leave most daylight to the forest')
+    assert(first.offset < 1.5 && seconds(first) > 20 && seconds(first) < 25)
+    assert(last.offset >= 23.95 && last.offset < 26 && seconds(last) > 42 && seconds(last) < 48)
+    assert(last.at > first.last + 100, 'Keep the wildlife break at dusk')
+  }
+  const nights = cues('dreams')
+  assert.equal(nights.length, 4)
+  assert(nights.every((p) => p.loop && seconds(p) >= 108 && p.peak > 0.12 && p.peak <= 0.15))
+  assert.equal(counts.bell, 5)
+  assert.deepEqual([counts.howl, counts.december, counts.chorus], [2, 2, 1])
+  assert(counts.birds && counts.raven && counts.snowdrift && counts.snowfall)
+  assert.equal(cues('victory').length, 1)
+  assert.equal(cues('loss').length, 0)
+  const danger = cues('last-stand')
+  assert.equal(danger.length, siege ? 1 : 0)
+  if (siege) {
+    assert(danger[0].loop && Math.abs(seconds(danger[0]) - siege.seconds) < 1.5)
+    assert(danger[0].peak > 0.3 && danger[0].peak < 0.41)
+    assert(danger[0].at < cues('victory')[0].at)
+  }
 }
 
 const campaigns = {
@@ -118,6 +154,26 @@ for (const [name, ending] of Object.entries(campaigns)) {
     assert.equal(r.result.delivered, tags.size)
     assert.equal(r.result.score, score)
     assert.deepEqual(r.replay, [ending])
+    if (n === 2) checkMusic(r.sound, r.active)
+    if (ending === 'freedom') {
+      // Each prepared and unarmed fight must play through the boss's own
+      // attack rotation and end at the retreat line with the tally intact.
+      const fight = r.active
+      assert.equal(fight.crew, n)
+      assert.equal(fight.score, score)
+      assert.equal(fight.remaining, Math.ceil(fight.initial * 0.16))
+      assert.equal(fight.retreat, fight.remaining)
+      assert(fight.jumps > 0 && fight.retreat > 0)
+      for (const move of ['swing', 'stomp', 'coal']) assert(fight.attacks[move] > 0)
+      assert(Math.abs(fight.elapsed - fight.seconds) < 2)
+      assert(r.elapsedSeconds >= calendar + fight.seconds - 1)
+      let previous = fight.initial
+      for (const sample of fight.details) {
+        assert(sample.hp <= previous && sample.hp >= fight.remaining)
+        assert.equal(sample.crew.length, n)
+        previous = sample.hp
+      }
+    }
     if (n === 4) {
       // Count from the starting sites to the final two competing recipes.
       // These four-player strategies deliver every finished toy the day
@@ -169,8 +225,6 @@ for (const [name, ending] of Object.entries(campaigns)) {
         assert.deepEqual(last.tally.missing, missed)
         assert.equal(choice.defense.kind, 'barricade')
         assert(r.active.firstHit > 0 && r.active.weapons.every((q) => q.shots > 0))
-        assert.equal(r.active.retreat, r.active.remaining)
-        assert(r.active.retreat > 0)
       } else {
         assert.equal(last.tally.makeup, 1)
         assert.equal(choice.repaid.kind, 'robot')
@@ -274,6 +328,12 @@ test('SDK races, model runs and controlled rules', () => {
 test('two complete serialized streams and both restarts', () => {
   const run = json('stream')
   assert.equal(run.crew, 6)
+  // A timed jump avoids the entire hit. Only actual damage leaves blood.
+  // stains.mjs drives a separate burst past capacity and checks eviction.
+  const fight = run.freedom.combat
+  assert(fight.jumps > 200)
+  assert(fight.tells.swing >= 36 && fight.tells.stomp >= 36 && fight.tells.coal >= 36)
+  assert(run.peakSpills > 0.75 * tune.maxSpills && run.peakSpills <= tune.maxSpills)
   assert(run.seconds > 6400 && run.updates > 190000)
   assert(run.maxFullInterval <= 4034 && run.baselines > 1500)
   assert(run.totalBytes > run.maxBytes && run.maxBytes > 0)
@@ -287,7 +347,10 @@ test('two complete serialized streams and both restarts', () => {
 
 test('rebuilt local 3D, texture and audio files match the supplied checksums', () => {
   const hashes = file('checks/assets.sha256').trim().split('\n')
-  assert.equal(hashes.length, 29)
+  assert.equal(hashes.length, 57)
+  assert.equal(hashes.filter((s) => s.endsWith('.mp3')).length, 16)
+  assert.equal(hashes.filter((s) => s.endsWith('.wav')).length, 32)
+  assert.equal(file('checks/reproducibility.txt').match(/: OK/g)?.length, hashes.length)
   const release = json('checks/release')
   assert.equal(release.files, new Set(release.manifest.map((f) => f.path)).size)
   assert.equal(
@@ -384,6 +447,198 @@ test('the same car on three and five screens, from the first chute through deliv
 function fixture(path) {
   return browser(path.includes('/') ? path : path + '/' + path, 'isolated fixture')
 }
+
+test('one invitation from the lobby through the siege and the next game', () => {
+  const r = browser('invite/invite')
+  assert.deepEqual(r.copies, ['waiting', 'working', 'tally', 'dream', 'siege', 'ending', 'replay'])
+  assert(r.switchedRooms && r.creatorReturnedAfterMs >= 59000)
+  assert(Object.values(r.capacity).every(Boolean))
+  assert.deepEqual(r.nightVote, { waitedMinutes: 15, keptAxe: true, nextDayCrew: 3 })
+  assert.deepEqual(r.siege, { morningCrew: 2, hp: 12009, maxHp: 12046 })
+  assert.deepEqual(
+    new Set(r.arrivals.map((e) => e.phase)),
+    new Set(['waiting', 'working', 'tally', 'snowflake', 'siege', 'freedom']),
+  )
+  assert(r.arrivals.some((e) => e.via === 'return after expiry'))
+  if (json('checks/release').check) assert(r.publicFromCheck)
+})
+
+test('the original link survives five real days and the departure of its creator', () => {
+  const r = json('open-house')
+  assert.equal(r.clock, 'live')
+  assert(r.seconds >= 53 * 60)
+  const rows = (action) => r.events.filter((e) => e.action === action)
+  assert.deepEqual(
+    rows('dawn').map((e) => e.here),
+    [2, 3, 5, 6, 2],
+  )
+  assert.deepEqual(
+    rows('dusk').map((e) => e.wildlife),
+    [2, 3, 5, 5, 4],
+  )
+  assert.equal(rows('creator leaves').length, 1)
+  assert.equal(rows('seventh refused').length, 1)
+  assert.deepEqual(
+    rows('reinforcements').map((e) => [e.morning, e.here, e.hp]),
+    [[2, 4, 12046]],
+  )
+  const last = rows('join').at(-1)
+  assert(last.at > 53 * 60 && last.phase === 'defeat')
+  assert.equal(rows('replay')[0].morning, 5)
+})
+
+test('the three attacks, two responses to a throw and the live siege score', () => {
+  const hit = fixture('krampus').attacks
+  const dodge = fixture('feedback').siege.combo
+  for (const attempt of [hit, dodge]) {
+    assert.deepEqual(
+      attempt.moves.map((move) => move.kind),
+      ['swing', 'stomp', 'coal'],
+    )
+    assert.deepEqual(
+      attempt.moves.map((move) => move.damage),
+      [32, 36, 28],
+    )
+    assert(attempt.jumpMs > 0 && attempt.jumpMs <= 400)
+    assert.equal(attempt.afterSwing, 68)
+    assert.equal(attempt.afterStomp, 68)
+    assert(attempt.throwMetres > 6 && attempt.late >= 0 && attempt.late < 128)
+    assert.equal(attempt.sounds.length, 2)
+    for (const mix of attempt.sounds)
+      assert.deepEqual(mix, ['cowbells', 'stomp', 'pitch', 'cinder'])
+  }
+  assert(hit.afterCoal === 72 && hit.moved < 0.18)
+  assert(dodge.afterCoal === 100 && dodge.moved > 3.65)
+  const { active, waiting, sound } = fixture('skirmish')
+  assert.equal(active.remaining, active.retreat)
+  assert.equal(active.outcome, 'freedom')
+  assert.equal(waiting.outcome, 'defeat')
+  assert.equal(waiting.remaining, waiting.initial)
+  assert(active.jumps >= 40 && Object.values(active.attacks).every((n) => n >= 35))
+  const { counts, passages } = sound
+  assert.equal(counts['last-stand'], 2)
+  assert.equal(counts.victory, 1)
+  assert.equal(counts.loss, 1)
+  assert(counts.cinder >= active.attacks.coal && counts.stomp >= active.attacks.stomp)
+  const [fight, idle] = passages.filter((e) => e.name === 'last-stand')
+  for (const [song, run] of [
+    [fight, active],
+    [idle, waiting],
+  ]) {
+    assert(song.loop && song.peak > 0.2 && song.peak < 0.41)
+    assert(Math.abs(song.last - song.first - run.seconds) < 1)
+  }
+})
+
+test('a wolf, the crowned bear and the live stereo mix on both pages', () => {
+  const wildlife = fixture('wolves')
+  const beast = (name) => wildlife.views.find((v) => v.name === name)
+  assert.equal(beast('canines').kind, 'wolf')
+  assert.equal(beast('paper').kind, 'bear')
+  assert.equal(beast('pack-1').count, 3)
+  assert.equal(wildlife.packFps.length, 2)
+  const f = fixture('feedback')
+  assert.equal(f.events.length, 2)
+  assert.deepEqual(f.replay, ['freedom', 'defeat'])
+  assert.deepEqual(f.wolf, { hp: 85, damage: 15 })
+  assert.deepEqual(f.bear, { hp: 50, damage: 29 })
+  assert(f.gains.solo[0][1] > 0.99 && f.gains.solo[1][1] < 0.001 && f.gains.solo[1][2] > 0.8)
+  assert(f.gains.muted[1][2] < 0.001 && f.gains.restored[1][2] > 0.8)
+  assert(f.siege.surge > f.siege.calm + 0.032)
+  for (const events of f.events) {
+    const clips = (name) => events.filter((e) => e.name === name)
+    assert(events.every((e) => e.state === 'running' && e.name))
+    for (const name of ['forest', 'gust', 'dreams', 'last-stand']) {
+      assert(clips(name).length)
+      assert(clips(name).every((e) => e.loop && e.channels === 2))
+    }
+    for (const name of [
+      'snarl',
+      'howl',
+      'wolf-bite',
+      'wolf-fall',
+      'wolf-whine',
+      'glitter',
+      'daybreak',
+    ])
+      assert(clips(name).length, name)
+    for (const name of ['elf-cry', 'elf-yell', 'bear-bite', 'victory', 'loss'])
+      assert.equal(clips(name).length, 1, name)
+    assert(clips('blue-hour').some((e) => e.offset >= 25))
+    assert(clips('forest')[0].seconds > 80 && clips('gust')[0].seconds > 60)
+    assert(['snowfall', 'snowdrift', 'birds', 'raven', 'flake'].some((n) => clips(n).length))
+    assert.equal(clips('wick').length, 2)
+    assert.equal(clips('powder').length, 2)
+  }
+})
+
+test('stains after a hit, WebGL restoration, two rejoins and a new dawn', () => {
+  const stains = fixture('stains')
+  assert.equal(stains.capacity, tune.maxSpills)
+  const { snow } = stains
+  assert(snow.before < 100 && snow.dawn < snow.before + 120)
+  assert(snow.stained > snow.before + 800)
+  for (const count of [snow.restored, snow.rejoined])
+    assert(Math.abs(count - snow.stained) < 0.21 * snow.stained)
+  assert(snow.saturated > 2 * snow.stained)
+  assert(Math.abs(snow['saturated-rejoined'] - snow.saturated) < 0.08 * snow.saturated)
+})
+
+test('timed explosions from an attack, a mitten and a shot, with two and six full-size views', () => {
+  const onTime = (ms) => ms >= tune.barrelFuse && ms < tune.barrelFuse + 200
+  const { bars } = fixture('feedback')
+  assert.deepEqual(
+    bars.map((b) => b.ignition),
+    ['wolf', 'mitten'],
+  )
+  assert(bars.every((b) => b.health === bars[0].health && onTime(b.duration)))
+  for (const mode of ['aim', 'field']) {
+    const p = fixture(mode).powder
+    assert.equal(p.deadline - p.ignition, tune.barrelFuse)
+    assert.equal(p.detonation - p.ignition, p.elapsedMs)
+    assert(onTime(p.elapsedMs))
+    assert.deepEqual(p.after, [p.before[0], p.before[1] - 44])
+    assert(p.timers.first.every((t, i) => t > p.timers.last[i]))
+  }
+  for (const size of [2, 6]) {
+    const r = browser(size === 2 ? 'powder/pair' : 'powder/powder', 'isolated fixture', 'powder')
+    assert.equal(r.network.length, size)
+    assert.equal(r.views.length, size)
+    assert(r.views.every((v) => v.width === 1440 && v.height === 900 && v.renderer))
+    assert.equal(r.first.spills, size)
+    assert.equal(r.warm.spills, 2 * size)
+    for (const trial of [r.first, r.warm]) {
+      assert.equal(trial.elapsed.length, 2)
+      assert(trial.elapsed.every(onTime))
+      assert.equal(trial.frames.length, size)
+      for (const f of trial.frames) checkFrameTimes(f, 6400)
+    }
+  }
+})
+
+test('shortened reveal, Dream Upgrades and a sweep of the alpine sky', () => {
+  const { days } = fixture('dream')
+  assert.deepEqual(
+    days.map((d) => d.tally.day),
+    [1, 2, 3, 5],
+  )
+  assert.deepEqual(
+    days.map((d) => d.next),
+    ['Dream Upgrades', 'Dawn', 'Dream Upgrades', 'Siege'],
+  )
+  assert(days.every((d) => d.seconds * 1000 === (d.tally.day === 5 ? tune.lastTally : tune.tally)))
+  const sky = fixture('sky'),
+    original = json('sky-before/sky')
+  assert(sky.views.length >= 34)
+  assert(sky.orange < 50, 'porch lantern obstructing the sky')
+  for (const key of ['southwest', 'west-on-bridge', 'east']) {
+    const view = (f) => f.views.find((v) => v.name === key)
+    for (const k of ['width', 'height', 'x', 'z', 'weather'])
+      assert.equal(view(sky)[k], view(original)[k], key + ' ' + k)
+    assert(Math.abs(view(sky).yaw - view(original).yaw) < 0.01)
+    assert(sky.cyan[key] < 24 && sky.cyan[key] < original.cyan[key])
+  }
+})
 
 test('both routes, harvests, a storm with no saved wisps and a two-console rescue', () => {
   const { circuits, downhill } = fixture('trails')
@@ -520,6 +775,18 @@ test('gameplay gallery, original screenshots, motion strips and the cut list', a
     'load',
     'motion',
     'film',
+    'trailer',
+    'winter',
+    'invite',
+    'krampus',
+    'coal',
+    'pack',
+    'crown',
+    'blood',
+    'fuses',
+    'payout',
+    'ridge',
+    'clouds',
     'descent',
     ...Object.keys(campaigns),
   ]) {
@@ -561,10 +828,93 @@ test('gameplay gallery, original screenshots, motion strips and the cut list', a
   }
   for (const { label } of motion.timings)
     assert(media.has(join(root, 'review', 'motion-' + label + '.webp')))
+  // The sky comparison includes a 4:3 screen and an ultrawide one.
+  // Check their actual captured dimensions against the viewport records.
+  const skyViews = new Map()
+  for (const dir of ['sky', 'sky-before']) {
+    for (const view of json(dir + '/sky').views)
+      skyViews.set(join(root, dir, view.name + '.png'), [view.width, view.height])
+  }
   for (const path of originals) {
     const info = await sharp(path).metadata()
-    assert(info.format === 'png' && info.width >= 1280 && info.height >= 720, path)
+    assert.equal(info.format, 'png', path)
+    if (skyViews.has(path)) assert.deepEqual([info.width, info.height], skyViews.get(path), path)
+    else assert(info.width >= 1280 && info.height >= 720, path)
   }
+  const trailer = json('review/santa-survivor-trailer')
+  assert(
+    trailer.seconds > 0 &&
+      trailer.seconds <= 90 &&
+      trailer.fps === 60 &&
+      trailer.width === 1920 &&
+      trailer.height === 1080,
+  )
+  assert(Math.abs(trailer.seconds - trailer.frames / trailer.fps) < 0.001)
+  const mp4 = readFileSync(join(root, 'review/santa-survivor-trailer.mp4'))
+  assert.equal(mp4.length, trailer.bytes)
+  assert.equal(createHash('sha256').update(mp4).digest('hex'), trailer.sha256)
+  present(join(root, 'review/santa-survivor-trailer.jpg'))
+  for (const q of trailer.takes) {
+    assert.deepEqual(q.errors, [])
+    assert(q.network.length >= 2 && q.network.every((p) => p.frames > 0))
+  }
+  const find = (take) => trailer.takes.find((q) => q.name === take).log
+  assert.deepEqual(find('timber').logs, Array(4).fill('wood'))
+  assert.equal(find('pine-cone').cone.held.items[0], 'cone')
+  assert(find('pine-cone').cone.height >= 1.76)
+  for (const name of ['sled', 'crossing', 'riders']) {
+    const path = find(name).path
+    assert(path.length >= 10 && path.every((v) => v.riders === 2 && v.load === 16))
+    assert(path.some((q) => q.speed > 10))
+  }
+  assert.equal(find('workshop').present.forDay, 4)
+  assert.equal(find('workshop').present.kind, 'robot')
+  assert.equal(find('workshop').present.wrap, 'basic')
+  assert.equal(find('hurry').present.wrap, 'ribbon')
+  assert.equal(find('window').points, 7)
+  assert.equal(find('fen').light.items[0], 'wisp')
+  assert.equal(find('wolf').hp, 85)
+  assert.equal(find('bear').damage, 29)
+  assert(find('powder').ms >= tune.barrelFuse)
+  assert.deepEqual(find('jump').health, [68, 100])
+  assert.deepEqual(find('fireball').health, [68, 72])
+  // Each requested moment has to appear in the edit, even if there
+  // are other perfectly good recordings of it in the source directory.
+  const shots = trailer.cuts.map((q) => q.take + '/' + q.anchor)
+  for (const shot of [
+    'timber/axe',
+    'orchard/lift',
+    'pine-cone/pick',
+    'sled/push',
+    'workshop/fold',
+    'workshop/gift',
+    'bear/bite',
+    'rescue/rescue',
+    'arrival/lane',
+    'horns/hit',
+    'jump/wave',
+    'arrival/throw',
+    'fireball/coal-hit',
+  ])
+    assert(shots.includes(shot), shot)
+  assert.equal(trailer.cuts.at(-1).plate, 'title')
+  const trailerPage = items.find((item) => item.id === 'trailer')
+  assert.deepEqual(
+    trailerPage.chapters,
+    trailer.cuts.map((cut) => ({ id: sceneId(cut), time: cut.time, label: cut.label })),
+  )
+  assert.equal(new Set(trailerPage.chapters.map((q) => q.id)).size, trailer.cuts.length)
+  assert.equal(trailerPage.captions, trailerCaptions(trailer.cuts))
+  assert.equal(file('review/santa-survivor-trailer.vtt'), trailerPage.captions)
+  let frame = 0
+  for (const q of trailer.cuts) {
+    assert.equal(q.frame, frame)
+    assert(q.soundSeek >= 0 && q.videoSeek >= 0 && q.frames > 0)
+    assert(Math.abs(q.time - frame / trailer.fps) < 0.0001)
+    assert(trailer.takes.some((t) => q.take === t.name && q.seat === t.seat))
+    frame += q.frames
+  }
+  assert.equal(frame, trailer.frames)
   const ride = json('review/timber-run')
   assert.deepEqual(ride.run.errors, [])
   assert.equal(ride.run.clock, 'isolated fixture')
@@ -581,26 +931,36 @@ test('gameplay gallery, original screenshots, motion strips and the cut list', a
   assert.deepEqual(film.run.errors, [])
   assert.deepEqual(film.run.replay, ['vacation', 'defeat'])
   assert.equal(film.cuts.filter((cut) => cut.title).length, 2)
-  let time = 0
-  for (const cut of film.cuts) {
-    assert(Math.abs(cut.time - time) < 0.01)
-    time += cut.length
+  const winter = json('review/winter-in-the-yard')
+  assert.deepEqual(winter.run, fixture('feedback'))
+  for (const key of ['dusk', 'crown-red', 'ambush-blue', 'impact-blue', 'lullaby', 'strike'])
+    assert(winter.cuts.some((cut) => cut.shot === key))
+  for (const movie of [film, winter]) {
+    let time = 0
+    for (const cut of movie.cuts) {
+      assert(Math.abs(cut.time - time) < 0.01)
+      if (cut.shot) assert(cut.videoSeek >= 0 && cut.soundSeek >= 0)
+      time += cut.length
+    }
+    assert(Math.abs(time - movie.seconds) < 0.01)
   }
-  assert(Math.abs(time - film.seconds) < 0.01)
   t.diagnostic(
     items.length +
       ' chapters, ' +
       originals.size +
       ' original frames, ' +
-      film.seconds +
-      ' s of edited footage',
+      (trailer.seconds + film.seconds + winter.seconds + ride.seconds).toFixed(2) +
+      ' s of footage',
   )
 })
 
 test('local documentation links', () => {
+  const data = file('review/index.html').match(/const groups = (\[.*\])$/m)
+  const pages = JSON.parse(data[1]).flatMap((group) => group.items)
   for (const path of [
     'README.md',
     'THIRD_PARTY.md',
+    'PROGRESS.md',
     'docs/simulation.md',
     'docs/playtest.md',
     join(root, 'README.md'),
@@ -611,6 +971,20 @@ test('local documentation links', () => {
         const local = resolve(dirname(path), decodeURIComponent(link.split('#')[0]))
         assert(!relative(process.cwd(), local).startsWith('..'), path + ' links out of the project')
         present(local)
+        if (link.includes('review/index.html#')) {
+          const [id, part, day, tag] = link.split('#')[1].split('/')
+          const page = pages.find((p) => p.id === id)
+          assert(page, link)
+          if (id === 'trailer' && part)
+            assert(
+              page.chapters.some((c) => c.id === part),
+              link,
+            )
+          if (part === 'log') {
+            const row = page.log.days[Number(day) - 1]
+            assert(row && (!tag || row.parcels.some((q) => q.id === Number(tag))), link)
+          }
+        }
       }
     }
   }

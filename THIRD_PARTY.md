@@ -4,20 +4,38 @@ Santa Survivor builds on the supplied One Shift project. Its original elves, mil
 
 The visual studies in the supplied design folder are art direction for this project. Selected studies appear alongside browser images in offline comparison sheets under `evidence/full/review/`. Neither the game nor its build loads these studies. The Christmas Eve movie uses the four browsers' own game footage and audio with two editorial title cards. See `tests/story.mjs` for the edit.
 
-## Sound effects
+The separate gameplay trailer uses recordings of the built game, the game’s effects and instrumental masters, and original [title artwork](tests/trailer/plates.mjs). C059 and DejaVu Sans render the trailer lettering. The project does not distribute the fonts. The [edit plan](tests/trailer/plan.mjs) lists the cue timings.
 
-All twenty effects are cached locally. The five foundation effects in `public/sound/` are original OpenAI Sound assets. They are chime, clack, mill, slap and step. The last file has eight 250 ms boot contacts from two snow Foley takes with a layer of compacting snow under ice crunch. Web Audio varies the contact, rate and envelope.
+The bear wears a folded gold paper crown modeled from the player's drawing. The banded horns, long tongue and fangs of Santa’s carved mask draw on the Alpine tradition documented by the [Second Face Museum of Cultural Masks](https://www.maskmuseum.org/mask/austria-krampus-7/). The meshes and paint are original to this game. See [art/krampus.py](art/krampus.py) and [art/beasts.py](art/beasts.py).
 
-Fifteen additional original OpenAI Sound effects were generated for this game. The stereo source WAVs are in `art/sound/`. Run `pnpm art:audio` to rebuild the compact mono clips with `art/foley.py`. This trims silence, filters, sets peaks, fades transients and crossfades the wind, runners and surf loops.
+## Sound and music
 
-| Use | Additional clips |
+All 48 game clips are local. Five original OpenAI Sound effects come from the supplied project. They are chime, clack, mill, slap and step. The last file has eight 250 ms boot contacts. Web Audio varies the contact, playback speed and envelope.
+
+OpenAI Sound produced 28 more effects for this game and six original instrumental cues. The source WAVs live in `art/sound/` and `art/music/`. The earlier synthetic wind and howl takes remain in the source archive only.
+
+| Use | Additional OpenAI Sound clips in the game |
 | --- | --- |
-| Work and deadlines | bell, chop, sled, wisp, wrap |
-| Wildlife and Santa | growl, howl, ominous |
-| Combat | blade, boom, bow, shot, strike |
-| Ambience | wind, surf |
+| Work, weather and magic | bell, chop, sled, wisp, wrap, flake, glitter, surf |
+| Wildlife and the crew | growl, snarl, wolf-bite, bear-bite, wolf-fall, wolf-whine, elf-cry, elf-yell |
+| Combat and Santa | blade, boom, bow, shot, strike, wick, powder, ominous, cowbells, stomp, pitch, cinder |
+| Music | daybreak, blue-hour, dreams, last-stand, victory, loss |
 
-There is no music, external reference audio, recorded microphone or runtime generator.
+### Field recordings
+
+The other nine clips come from seven field recordings under `art/field/`. The Freesound sources are the high-quality MP3 previews provided by the recordists under [CC0](https://creativecommons.org/publicdomain/zero/1.0/). The National Park Service identifies the recordings in its [Yellowstone Sound Library](https://www.nps.gov/yell/learn/photosmultimedia/soundlibrary.htm) as public domain.
+
+| Source | Recordist and recording | Use in the game |
+| --- | --- | --- |
+| banff.mp3 | lwdickens, [light wind and birds in the conifers at Banff](https://freesound.org/people/lwdickens/sounds/260634/) | forest |
+| vaud.mp3 | xkeril, [a winter morning near Blonay, Switzerland](https://freesound.org/people/xkeril/sounds/673266/) | birds |
+| milan.mp3 | Barbamiz, [snow falling from trees in Milan](https://freesound.org/people/Barbamiz/sounds/116136/) | snowfall, snowdrift |
+| geyser.mp3 | NPS / Peter Comley, [high wind, Lower Geyser Basin](https://www.nps.gov/yell/learn/photosmultimedia/sounds-soundscapes.htm) | gust |
+| raven.mp3 | NPS / David Restivo, [common raven](https://www.nps.gov/yell/learn/photosmultimedia/sounds-raven.htm) | raven |
+| pack.mp3 | NPS and MSU Acoustic Atlas / Jennifer Jerrett, [wolves near Soda Butte](https://www.nps.gov/yell/learn/photosmultimedia/sounds-wolves.htm) | howl, chorus |
+| december.mp3 | NPS and MSU Acoustic Atlas / Jennifer Jerrett, [wolves outside Officer's Row on Christmas morning, 2013](https://www.nps.gov/yell/learn/photosmultimedia/sounds-wolves.htm) | december |
+
+Run `pnpm art:audio` with Python 3 and FFmpeg with libmp3lame installed. [art/foley.py](art/foley.py) contains the trims, filters, levels and loop overlaps. It creates 27 mono effects and 16 MP3 files alongside the five supplied PCM effects. The browser fetches everything from the game server. The playtest movies use the game pages' own final audio mix.
 
 ## Code and dependencies
 

@@ -17,7 +17,7 @@ import {
   replay,
   until,
 } from './driver.mjs'
-import { creature } from '../src/game/combat.ts'
+import { attackSpec } from '../src/game/combat.ts'
 import { target } from '../src/game/interaction.ts'
 import { slapTarget } from '../src/game/slap.ts'
 import { clear, free } from '../src/game/movement.ts'
@@ -93,7 +93,7 @@ export function evade(p, s, q) {
     if (!free(end, 0.42, s) || !clear(p, end, undefined, s, undefined, 0.29)) continue
     let score = dist(end, q.attackPos) - Math.max(0, dist(end, q) - 5) * 0.31
     for (const e of s.enemies) {
-      if (e !== q && e.attackAt > s.now && dist(end, e.attackPos) < creature[e.kind].radius + 0.46)
+      if (e !== q && e.attackAt > s.now && dist(end, e.attackPos) < attackSpec(e).radius + 0.46)
         score -= 5
     }
     if (score > best) {
@@ -103,18 +103,38 @@ export function evade(p, s, q) {
   }
   return goal
 }
+export async function leap(a, santa, record) {
+  const { s, p } = a
+  const left = santa.attackAt - s.now
+  if (
+    santa.attack !== 'stomp' ||
+    left <= 0 ||
+    left > 630 ||
+    dist(p, santa.attackPos) >= attackSpec(santa).radius + 0.5
+  )
+    return false
+  if (p.hp && !p.y && !p.vy && !p.impactAt && left < 438 && a.jumped !== santa.attackAt) {
+    await key(a, 'Space')
+    a.jumped = santa.attackAt
+    record.jumps++
+  }
+  return !p.y && !p.vy
+}
+
 export async function fight(a, b, record) {
   const { s, p } = a,
     santa = boss(s)
   if (!santa || s.phase !== 'siege') return
+  const jumping = await leap(a, santa, record)
   const friend = s.players[b.p.id]
   const assist = !friend.hp && p.hp
   const threat = s.enemies
     .filter(
       (e) =>
+        e.attack !== 'stomp' &&
         e.attackAt > s.now &&
-        e.attackAt - s.now < 1040 &&
-        dist(p, e.attackPos) < creature[e.kind].radius + 0.38,
+        e.attackAt - s.now < (e.attack === 'coal' ? 1410 : 1040) &&
+        dist(p, e.attackPos) < attackSpec(e).radius + 0.38,
     )
     .sort((a, b) => a.attackAt - b.attackAt)[0]
   const small = s.enemies
@@ -144,7 +164,7 @@ export async function fight(a, b, record) {
   const yaw = bearing(p, assist ? friend : foe)
   const dash = Math.round((diff(bearing(p, goal), p.yaw) * 4) / Math.PI)
   await keys(a, dist(p, goal) > (small ? 0.43 : 0.33) ? letters[(dash + 8) % 8] : '')
-  if (!assist && p.hp && s.now - p.swingAt >= tune.cooldown && slapTarget(p, s)?.kind) {
+  if (!assist && !jumping && p.hp && s.now - p.swingAt >= tune.cooldown && slapTarget(p, s)?.kind) {
     await key(a, 'f')
     record.presses++
   }
@@ -160,12 +180,19 @@ export async function play(d, report, record, active) {
   const start = Date.now(),
     begin = a.s.started
   const health = d.crew.map(() => 100)
-  let last = boss(a.s).hp
+  let last = boss(a.s).hp,
+    lastWarning = 0
+  record.jumps = 0
+  record.attacks = { swing: 0, stomp: 0, coal: 0 }
   const crews = d.crew
   await shots(crews, 'siege-start')
   while (crews.every((v) => v.s.phase === 'siege')) {
     const s = a.s,
       q = boss(s)
+    if (q.attackAt && q.attackAt !== lastWarning) {
+      record.attacks[q.attack ?? 'swing']++
+      lastWarning = q.attackAt
+    }
     if (sec(s) > 890 || Date.now() - start > 930000) throw Error('Assault timeout')
     for (const actor of crews) {
       const i = actor.i

@@ -34,6 +34,27 @@ test('All six hats and the base elf fit when the carrier tilts the view up', () 
   }
 })
 
+test('turning away from either side of the cabin door clears the lanterns', () => {
+  for (const [x, yaw] of [
+    [-8, 2.3293],
+    [-16.1, -2.33],
+  ]) {
+    const elf = Object.assign(newElf(0), { x, z: -1, yaw })
+    const rig = new Follow()
+    rig.resize(1440, 900)
+    for (const pitch of [-0.18, 0, 0.166, 0.3, 0.47]) {
+      rig.reset(elf)
+      rig.pitch = pitch
+      rig.update(elf, 1)
+      for (const lamp of [-13.286, -10.539]) {
+        const gap = rig.camera.position.distanceTo(new T.Vector3(lamp, 2.222, -3.48))
+        assert(gap > 0.84 || rig.camera.near > gap + 0.31, 'lantern at ' + [x, pitch, gap])
+        if (pitch === -0.18) assert(Math.abs(rig.camera.rotation.x) < 0.09, 'steep porch turn')
+      }
+    }
+  }
+})
+
 async function loadModels() {
   // The only DOM access during this test is for the shared radial shadow texture.
   const canvas = {
@@ -313,4 +334,48 @@ test('the near edge of a placement preview clears the hat without changing yaw',
       assert(original.distanceTo(rig.camera.position) < 0.01)
     }
   }
+})
+
+test('Spray follows impact direction, lands in the snow and rebuilds without replaying the hit', async () => {
+  await loadModels()
+  const { blood, droplets } = await import('../src/blood.ts')
+  const { hurt } = await import('../src/game/damage.ts')
+  const { Trial } = await import('./simulation.ts')
+  const t = new Trial()
+  const { s, a, b } = t
+  t.by('a', { x: 0, z: 6 }, 0, 0)
+  t.by('b', a, 0, -1.57)
+  hurt(s, a, 15, b)
+  const samples = () => {
+    const out: number[][] = []
+    droplets(s.blood[0], (d) => out.push([d.x, d.z, d.vz, d.duration, d.size]))
+    return out
+  }
+  const first = samples()
+  assert(first.length > 100)
+  assert.deepEqual(samples(), first)
+  assert(first.filter((d) => d[2] > 0).length > first.length * 0.66)
+  const scene = new T.Scene(),
+    pass = new T.Scene()
+  const splatter = blood(scene, pass)
+  const spray = scene.children[0] as T.InstancedMesh
+  const marks = (pass.children[0] as T.Mesh).geometry as T.InstancedBufferGeometry
+  assert(!splatter.update(s.blood, s.now + 100))
+  assert.equal(spray.count, first.length)
+  assert(splatter.update(s.blood, s.now + 1280))
+  assert.equal(spray.count, 0)
+  assert.equal(marks.instanceCount, first.length)
+  const coordinates = () =>
+    Array.from(marks.attributes.mark.array)
+      .slice(0, marks.instanceCount * 4)
+      .sort((a, b) => a - b)
+  const old = coordinates()
+  assert(!splatter.update(s.blood, s.now + 2300))
+  splatter.reset()
+  assert(splatter.update(s.blood, s.now + 4800))
+  assert.equal(spray.count, 0)
+  assert.deepEqual(coordinates(), old)
+  splatter.reset()
+  assert(!splatter.update([], s.now + 8000))
+  assert.equal(marks.instanceCount, 0)
 })

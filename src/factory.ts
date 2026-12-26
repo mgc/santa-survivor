@@ -126,15 +126,18 @@ function hearth(s: T.Scene, m: Models) {
   const flames = [-1.426, 1.989, 6.197, 10.463, 13.413].map((x) =>
     glow(s, x, 3.493, -3.949, 2.906, 0xff8d16),
   )
-  for (const x of [-13.286, -10.539]) glow(cabin, x, 2.222, -3.48, 3.35, 0xff8d22, 0.95)
-  for (const [x, y, z] of [
+  const lanterns = [
+    [-13.286, 2.222, -3.48],
+    [-10.539, 2.222, -3.48],
     [-15.17, 1.86, -3.89],
     [-15.48, 4.67, -5.28],
     [-8.89, 4.73, -7.4],
     [13.485, 5.624, -2.247],
     [15.99, 5.75, -7.4],
-  ])
-    glow(x < 0 ? cabin : s, x, y, z, 3.46, 0xff8d22, 0.57)
+  ].map(([x, y, z], i) => ({
+    light: glow(x < 0 ? cabin : s, x, y, z, i < 2 ? 3.35 : 3.46, 0xff8d22),
+    intensity: i < 2 ? 0.95 : 0.57,
+  }))
   const smoke = new T.Points(
     new T.BufferGeometry(),
     new T.PointsMaterial({
@@ -178,6 +181,11 @@ function hearth(s: T.Scene, m: Models) {
       eaves.visible = glass.visible = !corners.every((q) => m.hidden(q))
       festive.visible = bulbs.visible = eaves.visible && hasBench(world)
       occupied.value = Number(hasBench(world))
+      for (const { light, intensity } of lanterns) {
+        const fade = T.MathUtils.smoothstep(eye.distanceTo(light.position), 1.38, 3.5)
+        light.visible = fade > 0
+        light.material.opacity = fade * intensity
+      }
       flames.forEach((f, i) => {
         // A lamp can graze the lens while circling the fir. Keep the
         // lit glass but ease out its additive halo before it fills the view.

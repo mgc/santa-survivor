@@ -1,6 +1,8 @@
 import type { ChaseCamera } from './camera.ts'
 import { clear } from './game/movement.ts'
 import { blastPreview } from './blast.ts'
+import { assault } from './coal.ts'
+import { powder } from './powder.ts'
 import { visibility } from './visibility.ts'
 import { visitor } from './visitor.ts'
 import * as T from 'three'
@@ -30,23 +32,48 @@ export async function build(scene: T.Scene, renderer: T.WebGLRenderer) {
   const outlines = avatars.map((a) => visibility(m, a.root))
   const props = goods(scene, m),
     ring = marker(scene)
-  const enemies = visitor(scene, m)
+  const hand = new T.Vector3()
+  const enemies = visitor(scene, m, hand)
+  const assaultFX = assault(scene)
   const blast = blastPreview(scene)
+  const powderFX = powder(scene)
   const endings = finales(scene, m)
   const vacation = holiday(m)
   return {
-    restore: trail.reset,
+    // Some drivers defer pipeline setup until the first actual draw, even
+    // after compileAsync. Pay that cost during loading on one hidden pixel.
+    prepare(camera: T.Camera) {
+      trail.prepare()
+      powderFX.prepare(camera)
+      assaultFX.prepare(camera)
+      const previous = renderer.getScissor(new T.Vector4())
+      const scissor = renderer.getScissorTest()
+      try {
+        renderer.setScissor(0, 0, 1, 1)
+        renderer.setScissorTest(true)
+        renderer.render(scene, camera)
+      } finally {
+        renderer.setScissor(previous)
+        renderer.setScissorTest(scissor)
+        powderFX.reset()
+        assaultFX.reset()
+        trail.reset()
+      }
+    },
+    silence: fx.silence,
     reset(dawn: boolean) {
       if (dawn) {
         avatars.forEach((a) => a.reset())
         trail.reset()
         environment.reset()
       }
-      fx.reset()
+      fx.reset(dawn)
+      assaultFX.reset()
     },
     update(s: World, people: Elf[], now: number, dt: number, camera: ChaseCamera, guide?: Vec) {
       const age = Math.max(0, now - s.started) / 1000
-      fx.update(s, people, now, dt)
+      fx.update(s, people, now, dt, camera)
+      powderFX.update(s, now, camera)
       // The cabin fills the screen. Keep its sounds, votes and frost moving
       // without rendering the entire hidden valley behind it.
       if (s.phase === 'snowflake') return null
@@ -73,6 +100,7 @@ export async function build(scene: T.Scene, renderer: T.WebGLRenderer) {
       enemies(s, now, dt, me, cinema)
       blast(s, me)
       const boss = s.phase === 'siege' ? s.enemies.find((e) => e.kind === 'santa') : undefined
+      assaultFX.update(s, now, boss, hand, camera)
       const danger = boss && Math.hypot(me.x - boss.x, me.z - boss.z) < 12.58
       avatars.forEach((a, i) => {
         a.root.visible = false
@@ -104,7 +132,7 @@ export async function build(scene: T.Scene, renderer: T.WebGLRenderer) {
         )
         if (item) props.inHand(item, rig.load)
       }
-      if (live(s)) trail.update(s.sleds, dt)
+      if (live(s) || s.blood.length) trail.update(s, now, dt)
       props.update(s, me, now, dt, fx.delivered)
       props.finish()
       m.shadows.render(renderer)

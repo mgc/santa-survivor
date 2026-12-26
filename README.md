@@ -2,7 +2,7 @@
 
 Two to six elves share one workshop on December 20–24. Make the toys on the board, wrap them, then put them under the fir before the bell. Miss a line and it comes back tomorrow. On Christmas Eve, either the crew goes on vacation or Santa comes to collect.
 
-[Play locally](http://127.0.0.1:4191/) · [Christmas Eve gameplay](evidence/full/review/christmas-eve.mp4) · [Timber Run](evidence/full/review/timber-run.mp4) · [Offline gallery](evidence/full/review/index.html) · [Daily logs](evidence/full/review/index.html#catchup/log/5/110) · [Verification and captures](evidence/full/README.md) · [Tuning and balance](docs/simulation.md) · [First-session observation sheet](docs/playtest.md)
+[Play locally](http://127.0.0.1:4191/) · [Gameplay trailer · 1 min 23 s](evidence/full/review/santa-survivor-trailer.mp4) · [Winter in the yard · 2-player video with sound](evidence/full/review/winter-in-the-yard.mp4) · [Christmas Eve gameplay](evidence/full/review/christmas-eve.mp4) · [Timber Run](evidence/full/review/timber-run.mp4) · [Offline gallery](evidence/full/review/index.html) · [Daily logs](evidence/full/review/index.html#holiday/log/5/279) · [Verification and captures](evidence/full/README.md) · [Tuning and balance](docs/simulation.md) · [First-session observation sheet](docs/playtest.md)
 
 ![Four elves in the upgraded workshop](evidence/full/scenes/upgraded.png)
 
@@ -17,12 +17,14 @@ pnpm start
 ```
 
 1. Open [the yard](http://127.0.0.1:4191/) once. Each visit to the root creates a **new** private room.
-2. Click **Invite**. Copy the selected address manually if the browser blocks clipboard access. Open the whole address, including the `#` and room ID, in each friend's browser or separate profile on this computer.
-3. Wait for everyone to appear in the roster. Each loaded elf clicks **Ready**. Two to six can start. Empty seats never vote. Keep the link to invite replacements.
+2. Click **Invite** or press **I**. Copy the selected address manually if the browser blocks clipboard access. Open the whole address, including the `#` and room ID, in each friend's browser or separate profile on this computer.
+3. When at least two elves appear, each one clicks **Ready**. Up to six can play. Empty seats never vote.
+
+The same link works throughout the game. Friends can drop in on a working shift, join a decision in Dream Upgrades, help in the siege or vote for a replay. Use **I** to copy it again. Orders, wildlife and Santa’s strength use the number of elves at dawn. They adapt next morning. At six occupied or reserved seats a visitor can wait and retry with the same link.
 
 The server listens on loopback only. No tunnel or public service starts. The client derives the WebSocket address from the page origin and supports HTTP/WS and HTTPS/WSS. A loopback invite works on the server computer. Use `PORT=4192 pnpm start` and set the same `PORT` for tests if 4191 is taken. `pnpm dev` builds once and starts. Builds go into `dist-game/`, separate from the foundation on 4189 and prototype on 4188.
 
-Allow about **53 minutes** for five nine-minute shifts with two minutes per night, plus any siege. Talk as long as you need at the Snowflake. Daylight keeps running while you browse a station or map.
+Allow about **53 minutes** for five nine-minute shifts with two minutes per night, plus any siege. Take as long as you need on **Dream Upgrades**. Daylight keeps running while you browse a station or map.
 
 ## The first parcel
 
@@ -30,7 +32,7 @@ Allow about **53 minutes** for five nine-minute shifts with two minutes per nigh
 * Stand at the glowing **Magic Mill**, open **Tab**, choose the quantity and queue wooden cars. An empty bench bay on day one is normal. A lit chimney signals a toy waiting in the chute.
 * With empty hands, use **E** to take one loose toy. Carry it right to the wrapping table. **E** folds basic paper. Stay for the parcel, take it to the big fir and press **E** when the preview shows the right order. Only a staged parcel counts.
 * Check **M** before the bell. A match fills today's line first, then the oldest matching debt. Anything else is extra. Finishing early leaves daylight for gathering and extra deliveries. The starter patches close after day one.
-* At night, inspect the shipment. Each new toy earns one point at the chute. Extras and fancy or ribbon deliveries earn a point each. Day one adds one even if empty. Click a Snowflake node to see its effect, price and dependencies. Spend the shared bank, undo tonight's purchases in reverse dependency order, then all click Ready. Any edit clears the votes. Score stays earned.
+* At night, inspect the shipment. Each new toy earns one point at the chute. Extras and fancy or ribbon deliveries earn a point each. Day one adds one even if empty. In **Dream Upgrades**, click a node on the snowflake to see its effect, price and dependencies. Spend the shared bank, undo tonight's purchases in reverse dependency order, then all click Ready. Any edit clears the votes. Score stays earned.
 * **Axe** always costs one point. Your first eleven other designs use base prices. The next six add six points each and the last six add 24 each. The window shows the full price. If two purchases cross a price change, review the new quote before buying. Undo restores the exact amount.
 * Axe installs the Workbench. Bring two sticks and one stone to stock, then craft an axe there. Unlocking a design teaches the recipe. Each elf still needs a physical tool. Gather fallen wood by hand if you skip Axe.
 
@@ -49,13 +51,17 @@ Allow about **53 minutes** for five nine-minute shifts with two minutes per nigh
 | G, V | Push a sled with empty hands, ride it, repeat to leave. Steer with WASD. E loads or takes cargo and unloads at the chest |
 | Captured left click or C | Aim and fire, swing a weapon, help the current mill job with a matching tool or snip at the table. Press once per stroke |
 | M, J | View map, stock and orders, pin a destination, toggle or clear guidance |
-| H, N | Open help, toggle sound. Effects unlock on a user gesture |
+| I | Copy the current room invite at any point |
+| H | Open help and audio settings |
+| N, K | Toggle all audio with N or only the score with K. Each browser remembers its own settings |
+
+Click or press a key to hear the room. Listen for the wolf pack at dusk. Music enters briefly at dawn, rises as the bell approaches, softens during Dream Upgrades and swells with Santa’s attacks. Most of a shift leaves room for the wind, falling snow, bird calls and workshop sounds. See the [field recordings and music credits](THIRD_PARTY.md).
 
 Head west for Holly Hollow and the Split Crown mine, or pass the cabin for the two uphill shortcuts. Timber Run is on the ridge. For high pinecones, use **Q** to lift a friend in Holly Hollow. The red bows on a tall spruce at Timber Run mark optional branches for stacks of three to six. Pick from the top with **E**. Climb down for supplies on the ground. Follow red cloth home. Dusk begins with **3:00** left. Only then can you collect wild wisps at Wisp Fen through the east gate. Bank any spares in the chest. Each console uses one. Watch for pursuing animals even after the star lights.
 
-The camera rises when you carry a defense or sled kit. Turn to aim the preview, then press **E** to place it. A blocked placement keeps the item. A damaged barricade or turret shows its remaining health nearby. A sprung trap shows when it will reset. Watch for red ground warnings. An exclamation mark at the aim ring and an amber name tag warn when someone could take friendly fire. The grenade’s dashed circle shows where it would explode. Cover can block a shot or bring a blast closer. Barrels can set off other barrels. A fallen elf can crawl. A friend can revive them to half health. If all fall, the shift closes early.
+The camera rises when you carry a defense or sled kit. Turn to aim the preview, then press **E** to place it. A blocked placement keeps the item. A damaged barricade or turret shows its remaining health nearby. A sprung trap shows when it will reset. Watch for red ground warnings. An exclamation mark at the aim ring and an amber name tag warn when someone could take friendly fire. The grenade’s dashed circle shows where it would explode. Cover can block a shot or bring a blast closer. The two powder barrels in the yard have a **2.2-second fuse**. A slap, melee strike, shot, enemy attack or blast can light one. Get outside the ring or behind cover. An injured elf sprays blood that stains the snow until dawn. A fallen elf can crawl. A friend can revive them to half health. If all fall, the shift closes early.
 
-Clear every obligation by the final cutoff to earn **Vacation**. Any remaining shortfall brings a siege. Drive Santa down to the marked retreat threshold for **Freedom**. If everyone falls together in the fight, the crew suffers **Defeat**. All connected players can vote to start over together in the same room.
+Clear every obligation by the final cutoff to earn **Vacation**. Any remaining shortfall brings a siege. Watch the horns and feet. Dodge the arm sweep, jump as the raised boot comes down, and run out of the marked circle when Santa winds up a flaming lump of coal. A barricade can stop a throw. Drive Santa down to the marked retreat threshold for **Freedom**. If everyone falls together in the fight, the crew suffers **Defeat**. All connected players can vote to start over together in the same room.
 
 ### If someone loses connection
 
@@ -95,11 +101,17 @@ For the browser tests, install Chromium with `pnpm exec playwright install chrom
 | `pnpm test:trails` · `pnpm test:rescue` | Fixture routes in both directions, loaded returns, dusk console, wolf and rescue at the chute |
 | `pnpm test:aim` | Both sides of the shotgun spread, a barrel hit, a grenade throw near friends, a clear throw and the cabin wall |
 | `pnpm test:field` | Fixture weapons, defenses, friendly fire, barrel, crawl, revive, sled and stack |
+| `pnpm test:open-house` | Separate live SDK check. Reuse the original link for five real shifts, including creator departure, late arrivals, an ending and replay. Allow 54 minutes |
+| `pnpm test:invite` | The same invite across six screens, a late vote, siege, replay, full-room retry and a real seat timeout |
+| `pnpm test:krampus` | Two angles on a sweep, a jump over the stomp and a coal impact. The feedback test tries the dodge |
+| `pnpm test:feedback` · `pnpm test:stains` | Two views of the combat, barrel and sound cues, plus snow stains through graphics recovery, reconnect and dawn |
+| `pnpm test:powder` | Simultaneous fuses and explosions at full size on six clients. Add `BARREL_PAIR=1` to measure two on the same GPU |
+| `pnpm test:wolves` · `pnpm test:sky` · `pnpm test:dream` | Animal attacks, crown, skyline in different directions, tally timing, reduced motion and Dream Upgrades |
 | `pnpm test:christmas` | Two four-browser late-shift fixtures. Spend the last log on a robot or a barricade, recover and deliver the console, then live with the outcome |
 | `pnpm test:skirmish` | A fixture reaches the shortfall, then the crew fights at actual speed. Replay and try waiting |
 | `pnpm test:perf` · `pnpm test:regions` · `pnpm test:panel` | Warmed frame intervals in a moving six-elf crew and siege, four trail checks, graphics panel |
 
-The six full campaigns use the regular server. `NIGHT_MS` delays the last Ready vote to the specified elapsed time after the bell. Omit it for faster voting. It cannot change the shift clock. For a four- or six-player playthrough, set `PROFILE_CLIENTS=1` to sample each Chromium client after garbage collection at each dawn and again on replay. These optional measurements exclude GPU memory. Test-only clock and setup methods live in [fixture.ts](tests/fixture.ts) and never run on the game server.
+The six full campaigns use the regular server. In the three pair campaigns, Red’s browser logs the actual starts of the field recordings, the score’s fade times and its peak gain per cue. The `sound` section of each report uses seconds from the first cue. `NIGHT_MS` delays the last Ready vote to the specified elapsed time after the bell. Omit it for faster voting. It cannot change the shift clock. For a four- or six-player playthrough, set `PROFILE_CLIENTS=1` to sample each Chromium client after garbage collection at each dawn and again on replay. These optional measurements exclude GPU memory. Test-only clock and setup methods live in [fixture.ts](tests/fixture.ts) and never run on the game server.
 
 Reports and unaltered browser images default to `evidence/full/<suite>/`. To preserve a run use a **different** output folder for each suite, such as `EVIDENCE_DIR=.work/second/yard pnpm test:browser`. The earlier [Phase 1 evidence](evidence/phase1/README.md) documents the two-player prototype and the old parity test at `playable-prototype`. That test deliberately compared One Shift rules and is retired from the current checks.
 
@@ -107,9 +119,19 @@ Reports and unaltered browser images default to `evidence/full/<suite>/`. To pre
 
 Install FFmpeg with libx264 and AAC support for video and motion review.
 
+[The trailer](evidence/full/review/santa-survivor-trailer.mp4) opens the gallery. Use **Jump to a scene** under the film for an individual action. The address updates to that shot, so you can bookmark the [pinecone](evidence/full/review/index.html#trailer/pine-cone), [bear attack](evidence/full/review/index.html#trailer/bear) or [Santa’s entrance](evidence/full/review/index.html#trailer/arrival). Enable English captions in the player for sound cues. A [WebVTT file](evidence/full/review/santa-survivor-trailer.vtt) accompanies the MP4. The trailer records player views from the built game. An isolated test room provides the starting places, supplies and time of day. Playwright drives the crew with their usual keys, clicks and camera controls. Most shots hide the interface. The edit adds titles and the original game score over the player's own Web Audio effects.
+
+Run `pnpm test:trailer` with FFmpeg and ffprobe to check the trailer offline. It verifies the MP4’s identity, timing, picture, sound, loudness and complete decode against the shot list.
+
+To record on the workspace GPU, build the game, then run `pnpm record:trailer` and `pnpm review:trailer`. Recording uses GPU-PV, a private Xvfb screen, FFmpeg with X11 capture and a temporary room on 4216. The title plates use C059 from URW Base 35 and DejaVu Sans. Allow several GB in `.work/trailer/` for 1920 × 1080 source footage, time codes, sound and cuts. Set `TAKE_DIR` on both steps to choose another directory. Re-record one take by name, for example `pnpm record:trailer orchard`. Use `CUT_ONLY=1 pnpm review:trailer` to assemble a smaller preview. See the [take plan](tests/trailer/plan.mjs), [capture code](tests/trailer/lens.mjs) and [finished shot list](evidence/full/review/santa-survivor-trailer.json). To leave the supplied trailer intact, set a separate `EVIDENCE_DIR` on the final review command.
+
+For the unmodified player views and the other three films, run these steps in sequence.
+
 ```sh
 CAPTURE_MOTION=1 pnpm test:browser
 pnpm review:motion
+pnpm test:reel
+pnpm review:reel
 pnpm test:descent
 pnpm review:descent
 pnpm test:film
@@ -117,7 +139,7 @@ pnpm review:film
 pnpm review
 ```
 
-The first pair saves full opening WebMs and stride, handoff and lift strips. The descent pair records two browsers in `.work/timber/` and exports [the continuous sled ride](evidence/full/review/timber-run.mp4) from Red’s point of view. The film test records fresh four-player audio and video in `.work/recordings/`. The film review cuts the two choices at normal speed, retaining each camera's game mix. The last command builds the [offline viewer](evidence/full/review/index.html) and still comparison sheets after the relevant suites. It can use the supplied design tree at `../docs` or a `DESIGN_DIR` override. Without that tree it skips sheets requiring references. Pass `REVIEW_PARTIAL=1` to skip any missing gameplay frames. The game and its tests run independently of these external studies.
+The first pair saves full opening WebMs and stride, handoff and lift strips. The reel test records both players and their audio in `.work/feedback-reel/` and exports [Winter in the yard](evidence/full/review/winter-in-the-yard.mp4). The descent pair records two browsers in `.work/timber/` and exports [the continuous sled ride](evidence/full/review/timber-run.mp4) from Red’s point of view. The film test records fresh four-player audio and video in `.work/recordings/`. The film review cuts the two choices at normal speed, retaining each camera's game mix. The last command builds the [offline viewer](evidence/full/review/index.html) and still comparison sheets after the relevant suites. It can use the supplied design tree at `../docs` or a `DESIGN_DIR` override. Without that tree it skips sheets requiring references. Pass `REVIEW_PARTIAL=1` to skip any missing gameplay frames. The game and its tests run independently of these external studies.
 
 In a full campaign, click **Daily log**. Each row is one nine-minute shift. Select a date or a mark on the timeline to see the order, carryover, dawn stock, exact parcel tags, packaging, night purchases and unspent bank. Change campaigns with the log open to compare the same date.
 
@@ -131,7 +153,7 @@ Run `pnpm build:check` **after** the normal build to add [the optional frame che
 
 ### Rebuild assets
 
-The supplied GLBs, paint texture and cached WAVs are ready to play. To regenerate them, put Blender 4.5 LTS and Python 3 on your path, then run
+The supplied GLBs, paint texture, WAVs and MP3s are ready to play. To regenerate them, put Blender 4.5 LTS, Python 3 and FFmpeg with libmp3lame on your path, then run
 
 ```sh
 pnpm art
@@ -140,4 +162,6 @@ pnpm validate
 pnpm build
 ```
 
-[The art script](scripts/art.sh) runs background Blender with a private configuration, packs each of eight models with Meshopt, then decodes and validates them. To rebuild a single file run e.g. `bash scripts/art.sh shore`. [Foley](art/foley.py) edits the fifteen new local stereo Sound sources and keeps the five foundation effects. See [credits and licenses](THIRD_PARTY.md) and [asset checksums](evidence/full/checks/assets.sha256).
+Run `pnpm test:art` to rebuild the models, textures and audio in a fresh temporary directory and compare all 57 game assets with the shipped copies.
+
+[The art script](scripts/art.sh) runs background Blender with a private configuration, packs each of eight models with Meshopt, then decodes and validates them. To rebuild a single file run e.g. `bash scripts/art.sh shore`. [Foley](art/foley.py) trims, levels and encodes the new effects, field recordings and music. The five foundation effects are already edited. See [credits and licenses](THIRD_PARTY.md) and [asset checksums](evidence/full/checks/assets.sha256).

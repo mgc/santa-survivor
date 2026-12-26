@@ -4,11 +4,11 @@
 import { assert, bearing, diff, dist, key, keys, shot } from './driver.mjs'
 import { exposed } from '../src/client/aim.ts'
 import { equip } from './journey.mjs'
-import { creature } from '../src/game/combat.ts'
+import { attackSpec } from '../src/game/combat.ts'
 import { clearShot, weaponStats } from '../src/game/damage.ts'
 import { clear, free } from '../src/game/movement.ts'
 import { forward } from '../src/game/geometry.ts'
-import { pan, evade, fight, play } from './skirmish.mjs'
+import { pan, evade, fight, play, leap } from './skirmish.mjs'
 
 const letters = ['w', 'wd', 'd', 'ds', 's', 'sa', 'a', 'aw']
 const boss = (s) => s.enemies.find((e) => e.kind === 'santa')
@@ -49,11 +49,13 @@ async function archer(a, d, r) {
   }
   const stat = weaponStats[weapon]
   const santa = boss(s)
+  await leap(a, santa, r)
   const threat = s.enemies.find(
     (e) =>
+      e.attack !== 'stomp' &&
       e.attackAt > s.now &&
-      e.attackAt - s.now < 1190 &&
-      dist(p, e.attackPos) < creature[e.kind].radius + 0.57,
+      e.attackAt - s.now < (e.attack === 'coal' ? 1410 : 1190) &&
+      dist(p, e.attackPos) < attackSpec(e).radius + 0.57,
   )
   const minion = s.enemies
     .filter((e) => e !== santa && dist(p, e) < Math.min(10.4, stat.range) && clearShot(p, e, s))

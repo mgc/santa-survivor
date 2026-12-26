@@ -484,7 +484,7 @@ export async function campaign(d, report) {
       'dusk swings',
       current.defended,
     )
-    await sleep(day === 5 ? 4560 : 14130)
+    await sleep(Math.max(1, red.s.started + 3800 - red.s.now))
     const expected = [
       '4 days until Christmas Eve',
       '3 days until Christmas Eve',

@@ -199,6 +199,37 @@ test('a physical sled loads 16 units, seats two riders, pushes and unloads at th
   assert.equal(s.stock.ore, 4)
 })
 
+test('even on level snow, a full sled gains on an unladen runner from the seat or handles', () => {
+  for (const key of ['ride', 'push'] as const) {
+    const t = new Trial()
+    const { s, a } = t
+    const start = { x: -12, z: 13 }
+    const v = {
+      ...start,
+      id: ++s.serial,
+      riders: [],
+      pusher: '',
+      yaw: Math.PI / 2,
+      vx: 0,
+      vz: 0,
+      cargo: Array.from({ length: 4 }, () => ({
+        id: ++s.serial,
+        kind: 'bundle' as const,
+        items: Array(4).fill('wood'),
+      })),
+    }
+    s.sleds.push(v)
+    t.by('a', start, -1.45, 0)
+    t.ok('a', key)
+    for (let i = 0; i < tune.hz; i++) {
+      t.game.input(a.id, { round: s.round, seq: ++t.sequence, yaw: a.yaw, x: 1, z: 0 }, s.now)
+      t.step()
+    }
+    assert.equal(cargoSize(v), tune.sledCapacity)
+    assert(v.x - start.x > tune.speed, key)
+  }
+})
+
 test('a loaded two-rider sled can steer down the central shortcut faster than carrying a bundle on foot', () => {
   const course = [...routes.timber, ...routes.lane]
   const t = new Trial(),

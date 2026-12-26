@@ -38,6 +38,12 @@ First **unaided** delivery in ______ seconds. Help used or offered _____________
 * What did they spend time doing between the last order and the bell? Did they take risks after lighting the star?
 * What did they expect to carry over at night? Could they explain a miss, a bonus and an unused point?
 * Which shared decision had a consequence the group noticed on a later date?
+* What did someone hear before spotting a threat? Record any moment when music, workshop sounds or another player’s voice covered a warning.
+* How did the group react to the first wolf, a knockdown and a burning fuse? Note whether they recognized the danger and had time to respond.
+* What did a rider try at the first turn downhill? Did the other rider know who was steering?
+* If a player arrived late, how did they find the link and decide which task to help with? Did anyone expect a new order before dawn?
+* Could they tell which Santa attack was coming? Record the first successful jump over the stomp and who noticed the coal landing mark.
+* After the first tally, what did the group think they could spend? Note any numbers they missed before Dream Upgrades opened.
 
 ## After the result
 

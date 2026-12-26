@@ -5,37 +5,67 @@ import type { Elf } from './game/player.ts'
 import { elevation } from './game/terrain.ts'
 import { tree } from './game/yard.ts'
 import { glow, mix, random } from './models.ts'
+import { turbulence } from './noise.ts'
 
-// A sky painted in angular space. The clouds, stars, sun, moon, and aurora
-// have no fixed location on the near slopes a player can walk up to.
+// Intersect a direction in world space with a shallow layer of clouds.
+// Wind moves this horizontal field over the valley. Longitude is used
+// only for the periodic waves in the aurora so there is no south seam.
 const skyShader = `
  uniform sampler2D pigment;
+ uniform sampler2D clouds;
+ uniform vec3 mist;
  uniform float night;
  uniform float weather;
  uniform float victory;
  uniform float time;
  varying vec3 dir;
+
+ vec3 moonlight(vec3 sky,vec3 ray,vec3 axis,float radius,float strength){
+  float orb=length(ray-axis);
+  sky+=strength*vec3(.135,.21,.385)*exp(-orb*13.);
+  if(orb<radius+.001){
+    vec3 east=normalize(cross(axis,vec3(0.,1.,0.)));
+    vec2 disc=vec2(dot(ray,east),dot(ray,cross(east,axis)))/radius;
+    vec3 grain=texture2D(pigment,disc*.226+vec2(.18,.27)).rgb;
+    float maria=smoothstep(.39,.624,grain.r*.86+.14*grain.g);
+    float rim=smoothstep(.88,.994,length(disc));
+    vec3 lunar=mix(vec3(.347,.46,.687),vec3(.971,.978,1.),.852*maria+.148*grain.b);
+    sky=mix(sky,mix(lunar,vec3(.948,.985,1.),rim),strength*(1.-smoothstep(radius-.001,radius+.001,orb)));
+  }
+  return sky;
+ }
+
  void main(){
   vec3 ray=normalize(dir);
-  float slope=smoothstep(.04,.62,ray.y);
-  float a=atan(ray.x,-ray.z);
-  vec2 cloud=vec2(.15915494*a,ray.y*.814+.061*sin(3.*a)+.022*cos(6.*a));
-  cloud+=time*vec2(.00094,-.00016);
-  vec3 fleck=texture2D(pigment,cloud+ray.xz*.054).rgb-.5;
-  float brush=texture2D(pigment,cloud*vec2(2.,2.51)+fleck.rr*.073).r-.5;
-  vec3 c=mix(vec3(.487,.517,.826),vec3(.086,.234,.633),sqrt(slope));
+  float slope=smoothstep(.036,.695,ray.y);
   vec3 sun=normalize(vec3(-.315,.192,-1.));
   float light=length(ray-sun);
   float warmth=exp(-light*3.37);
-  c+=vec3(.459,.087,-.429)*warmth;
-  c+=vec3(.792,.318,.11)*exp(-light*10.);
-  float wash=smoothstep(-.065,.195,brush*.39+fleck.r);
-  c=mix(c,vec3(.908,.838,.946)+warmth*vec3(.344,-.071,-.39),wash*.41);
-  c=mix(c,vec3(.483,.581,.817)*(1.-.45*slope),weather*.82);
+  float twilight=4.*night*(1.-night);
+  float h=max(0.,ray.y);
+  vec2 layer=ray.xz*.42/(h+sqrt(h*h+.033));
+  vec2 cloud=layer+time*vec2(.0004,-.0001);
+  // A whole number of texture repeats per clock cycle avoids a jump
+  // during a long session, including the much faster high wisps.
+  float curlNoise=texture2D(clouds,layer.yx*1.662+time*vec2(-.0002,.0007)).r-.5;
+  vec2 drift=cloud+curlNoise*.022;
+  float bank=texture2D(clouds,drift).r;
+  vec2 high=mat2(1.84,-1.19,1.85,3.82)*layer+time*vec2(.0012,-.0002);
+  float roll=texture2D(clouds,high).r-.5;
+  vec3 fleck=texture2D(pigment,high*.5).rgb-.5;
+  float density=.5+.83*(bank-.5)+.576*roll+.245*fleck.r;
+  float cloudCover=smoothstep(.551,.712,density+.181*weather)*smoothstep(.044,.242,h);
+  float edge=texture2D(clouds,drift+sun.xz*.013).r;
+  float rim=clamp(.31+5.74*(bank-edge)+.624*roll+.634*fleck.g,0.,1.);
+  vec3 c=mix(vec3(.621,.712,.989),vec3(.096,.349,.874),sqrt(slope));
+  c+=vec3(.522,.146,-.399)*warmth;
+  c+=vec3(.933,.424,.162)*exp(-light*10.);
+  c=mix(c,vec3(.484,.581,.827)*(1.-.38*slope),weather*.78);
   c+=vec3(3.,2.6,.963)*(1.-smoothstep(.017,.019,light))*(1.-weather);
   // The two folded bands share a current but slide past one another.
   // Sweep the fine striations along the folds, never straight down the sky.
-  float phase=time*.061;
+  float a=atan(ray.x,-ray.z);
+  float phase=time*.062831853;
   float turn=sin(a*3.0-phase)+.42*sin(a*7.+phase*.71);
   float curl=a+.56*ray.y+.13*turn+.078*sin(ray.y*7.1+phase);
   float arch=.316+.116*sin(4.*curl+phase)+.053*cos(7.*curl-phase);
@@ -47,7 +77,7 @@ const skyShader = `
   }
   float aurora=ray.y-arch-.014*fleck.r;
   float sweep=.684+.164*cos(curl*12.+phase)+.083*sin(curl*23.-phase);
-  float wisp=texture2D(pigment,vec2(.22*curl+.016*phase,aurora*.184)).r-.5;
+  float wisp=texture2D(pigment,vec2(ray.x+.016*sin(phase),ray.z*.351+aurora*.184)).r-.5;
   float ribbon=exp(-abs(aurora)*mix(48.,14.,step(0.,aurora)));
   float velvet=exp(-abs(aurora)*mix(23.,6.,step(0.,aurora)));
   float crest=exp(-abs(aurora+.011)*121.);
@@ -58,35 +88,37 @@ const skyShader = `
   glow+=vec3(.138,.099,.215)*veil;
   glow*=max(.03,sweep+.397*wisp)*smoothstep(.037,.173,ray.y);
   glow*=1.-smoothstep(.66,.915,ray.y);
-  vec2 grid=vec2(a,ray.y)*135.;
-  float h=fract(sin(dot(floor(grid),vec2(12.71,37.5)))*431.69);
-  float star=step(.953,h)*(1.-smoothstep(0.,.154,length(fract(grid)-.5)));
-  vec3 dusk=mix(vec3(.089,.138,.316),vec3(.004,.011,.051),slope);
+  vec2 grid=ray.xz*(187./(1.+h));
+  float seed=fract(sin(dot(floor(grid),vec2(12.71,37.5)))*431.69);
+  float starSize=.194+.075*step(.995,seed);
+  float star=step(.963,seed)*smoothstep(.08,.277,h)*(1.-smoothstep(0.,starSize,length(fract(grid)-.5)));
+  vec3 dusk=mix(vec3(.089,.138,.31),vec3(.002,.006,.031),slope);
   dusk+=(glow+star*.71)*(.95-.54*weather);
-  float moon=length(ray-normalize(vec3(-.315,.192,-1.)));
-  dusk+=vec3(.28,.46,.81)*exp(-moon*12.);
-  dusk+=vec3(.82,.935,1.)*(1.-smoothstep(.017,.019,moon));
+  vec3 moon=normalize(vec3(-.097,.11+.246*smoothstep(.32,.963,night),-1.));
+  dusk=moonlight(dusk,ray,moon,.032,smoothstep(.389,.79,night)*(1.-weather*.91));
+  vec3 fair=mix(vec3(.521,.614,.819),vec3(1.,.954,.873),rim);
+  fair+=warmth*vec3(.725,.241,-.107);
+  vec3 shade=mix(vec3(.061,.095,.183),vec3(.119,.196,.307),rim);
+  shade+=glow*.31+vec3(.14,.163,.23)*exp(-length(ray-moon)*6.);
+  c=mix(c,dusk,night);
+  vec3 sunset=vec3(.638,.192,.041)*twilight*exp(-h*2.59)*(.152+.848*exp(-light*1.826));
+  c+=sunset*(1.-weather);
+  vec3 cloudTint=mix(fair,shade,night)+sunset*(1.35+rim)*(.733-.493*weather);
+  c=mix(c,cloudTint,cloudCover*(.765-.27*night+.158*weather));
+  // In dense fog the cloud bases disappear into the same haze as
+  // the foothills, leaving the higher part of the sky readable.
+  float haze=smoothstep(.089,.832,weather)*(1.-smoothstep(.251,.635,h));
+  c=mix(c,mist,haze*.976);
   if(victory>0.){
-  float streak=texture2D(pigment,vec2(a*.61,ray.y*2.3-a*.31)+.076*fleck.rr).r-.5;
-  float rise=smoothstep(.266,.518,ray.y+.18*streak-.087*ray.x);
-  vec3 dawn=mix(vec3(.97,.29,.135),vec3(.009,.02,.082),rise);
-  dawn=mix(dawn,vec3(.006,.012,.056),smoothstep(-.24,.243,-ray.x));
-  float fibres=.747+.187*sin(curl*138.+.71*phase)+.272*texture2D(pigment,vec2(1.919*curl,aurora*.42)).g;
-  dawn+=vec3(.61,.982,.65)*glow*fibres+star*.79;
-  vec3 axis=normalize(vec3(-.351,.554,-1.));
-  float orb=length(ray-axis);
-  dawn+=vec3(.098,.154,.34)*exp(-orb*13.);
-  if(orb<.036){
-    vec3 east=normalize(cross(axis,vec3(0.,1.,0.)));
-    vec2 disc=vec2(dot(ray,east),dot(ray,cross(east,axis)))/.035;
-    vec3 grain=texture2D(pigment,disc*.226+vec2(.18,.27)).rgb;
-    float maria=smoothstep(.39,.624,grain.r*.86+.14*grain.g);
-    float rim=smoothstep(.88,.994,length(disc));
-    vec3 lunar=mix(vec3(.347,.46,.687),vec3(.971,.978,1.),.852*maria+.148*grain.b);
-    dawn=mix(dawn,mix(lunar,vec3(.948,.985,1.),rim),1.-smoothstep(.034,.036,orb));
+    float streak=texture2D(pigment,vec2(ray.x*.61,ray.y*2.3-ray.x*.31)+.076*fleck.rr).r-.5;
+    float rise=smoothstep(.266,.518,ray.y+.18*streak-.087*ray.x);
+    vec3 dawn=mix(vec3(.97,.29,.135),vec3(.009,.02,.082),rise);
+    dawn=mix(dawn,vec3(.006,.012,.056),smoothstep(-.24,.243,-ray.x));
+    float fibres=.747+.187*sin(curl*138.+.71*phase)+.272*texture2D(pigment,vec2(1.919*ray.x,aurora*.42)).g;
+    dawn+=vec3(.61,.982,.65)*glow*fibres+star*.79;
+    dawn=moonlight(dawn,ray,normalize(vec3(-.351,.554,-1.)),.035,1.);
+    c=mix(c,dawn,victory);
   }
-  c=mix(mix(c,dusk,night),dawn,victory);
-  }else c=mix(c,dusk,night);
   gl_FragColor=vec4(c,1.);
   #include <colorspace_fragment>
  }`
@@ -146,6 +178,8 @@ function snowflakes(scene: T.Scene) {
 export function lighting(s: T.Scene, renderer: T.WebGLRenderer, paint: T.Texture) {
   renderer.shadowMap.enabled = true
   renderer.shadowMap.type = T.PCFShadowMap
+  const mist = new T.FogExp2(0xacbee3, 0.014)
+  s.fog = mist
   const skydome = new T.Mesh(
     new T.SphereGeometry(202, 48, 28),
     new T.ShaderMaterial({
@@ -157,27 +191,25 @@ export function lighting(s: T.Scene, renderer: T.WebGLRenderer, paint: T.Texture
         weather: { value: 0 },
         victory: { value: 0 },
         pigment: { value: paint },
+        clouds: { value: turbulence },
+        mist: { value: mist.color },
       },
       vertexShader:
-        'varying vec3 dir;void main(){dir=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+        'varying vec3 dir;void main(){dir=position;gl_Position=(projectionMatrix*modelViewMatrix*vec4(position,1.)).xyww;}',
       fragmentShader: skyShader,
     }),
   )
-  // The sun's rim sits behind the nearest two ridges of the forest.
-  // Two soft glows catch the needles crossing the light.
-  const disk = new T.Mesh(
-    new T.SphereGeometry(1.14, 28, 18),
-    new T.MeshBasicMaterial({ color: 0xffffc9, fog: false, depthWrite: false, transparent: true }),
-  )
+  // Draw after opaque scenery. Only fragments still at the far plane
+  // need to evaluate the sky, including on ultrawide displays.
+  skydome.renderOrder = 6
+  // A little low winter sun blooms through the needles. Both discs
+  // live in the sky shader, behind even the farthest ridge.
   const halo = glow(s, 0, 0, 0, 20.4)
   const ember = glow(s, 0, 0, 0, 7.38)
   halo.material.fog = ember.material.fog = false
   const horizon = new T.Vector3(-0.315, 0.192, -1)
   const apricot = new T.Color(0xff8a23)
   const pearl = new T.Color(0x67caff)
-  const cream = new T.Color(0xfffcd0)
-  const mistBlue = new T.Color(0xd3f8ff)
-  s.add(disk)
   const sun = new T.DirectionalLight(),
     hemi = new T.HemisphereLight()
   sun.castShadow = true
@@ -194,7 +226,6 @@ export function lighting(s: T.Scene, renderer: T.WebGLRenderer, paint: T.Texture
   sun.shadow.normalBias = 0.023
   sun.shadow.bias = -0.00016
   sun.shadow.radius = 2.38
-  s.fog = new T.FogExp2(0xacbee3, 0.014)
   s.add(skydome, sun, sun.target, hemi)
   const gold = new T.PointLight(0xffae27, 0, 10, 1.45)
   gold.position.set(tree.x, 3.33, tree.z + 1.1)
@@ -223,19 +254,17 @@ export function lighting(s: T.Scene, renderer: T.WebGLRenderer, paint: T.Texture
       snow = world.weather === 'snow'
     const cloud = storm ? 0.89 : fog ? 0.76 : snow ? 0.28 : 0
     const dusk = 4 * n * (1 - n)
-    disk.position.copy(camera.position).addScaledVector(horizon, 64)
     halo.position.copy(camera.position).addScaledVector(horizon, 34)
     ember.position.copy(camera.position).addScaledVector(horizon, 50)
-    disk.material.color.copy(cream).lerp(mistBlue, n)
     halo.material.color.copy(apricot).lerp(pearl, n)
     ember.material.color.copy(halo.material.color)
-    disk.material.opacity = 1 - cloud
-    halo.material.opacity = (1 - cloud) * (0.85 - 0.48 * n)
-    ember.material.opacity = (1 - cloud) * (0.94 - 0.459 * n)
+    const glare = (1 - cloud) * (1 - T.MathUtils.smoothstep(n, 0.36, 0.878))
+    halo.material.opacity = glare * 0.85
+    ember.material.opacity = glare * 0.94
     skydome.position.copy(camera.position)
     skydome.material.uniforms.night.value = n
     const retreat = world.phase === 'freedom'
-    disk.visible = halo.visible = ember.visible = !retreat
+    halo.visible = ember.visible = !retreat && glare > 0
     skydome.material.uniforms.time.value = retreat ? (now - world.started) * 0.001 : t
     skydome.material.uniforms.weather.value = cloud
     skydome.material.uniforms.victory.value = retreat ? 0.975 : 0
@@ -260,7 +289,6 @@ export function lighting(s: T.Scene, renderer: T.WebGLRenderer, paint: T.Texture
       .lerp(colors[12], cloud * 0.39)
     hemi.groundColor.copy(colors[6]).lerp(colors[7], n)
     hemi.intensity = mix(2.12, 1.504, n) * (1 + 0.18 * cloud)
-    const mist = s.fog as T.FogExp2
     mist.color
       .copy(colors[8])
       .lerp(colors[10], cloud * 0.83)

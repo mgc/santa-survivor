@@ -5,6 +5,7 @@ import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
+import { sceneId } from './trailer/captions.mjs'
 
 const root = resolve(process.env.EVIDENCE_DIR || 'evidence/full', 'review')
 const url = pathToFileURL(resolve(root, 'index.html')).href
@@ -20,7 +21,61 @@ try {
   page.setDefaultTimeout(9000)
   await page.goto(url)
   const movie = page.locator('video')
-  await page.waitForFunction(() => document.querySelector('video').readyState >= 1)
+  const trailer = JSON.parse(await readFile(resolve(root, 'santa-survivor-trailer.json'), 'utf8'))
+  await page.waitForFunction(() => {
+    const v = document.querySelector('video')
+    return v.src.endsWith('santa-survivor-trailer.mp4') && v.readyState >= 1
+  })
+  assert(
+    trailer.seconds <= 90 &&
+      Math.abs((await movie.evaluate((v) => v.duration)) - trailer.seconds) < 0.05,
+  )
+  assert.equal(await page.locator('#scene option').count(), trailer.cuts.length + 1)
+  for (const event of ['axe', 'pick', 'gift', 'bite', 'push', 'lane', 'throw']) {
+    const frame = trailer.cuts.find((q) => q.anchor === event)
+    await page.selectOption('#scene', String(frame.time))
+    await page.waitForFunction((time) => {
+      const v = document.querySelector('video')
+      return (
+        v.readyState >= 2 &&
+        !v.seeking &&
+        v.videoWidth === 1920 &&
+        Math.abs(v.currentTime - time) < 0.04
+      )
+    }, frame.time)
+    assert.equal(await movie.evaluate((v) => v.error), null)
+    assert.equal(page.url(), url + '#trailer/' + sceneId(frame))
+  }
+  // A shared link must land on the requested shot from a cold load. Check
+  // native CC offline, including the scream on the bear's impact.
+  await page.goto(url + '#trailer/bear')
+  await page.reload()
+  const bear = trailer.cuts.find((q) => q.take === 'bear')
+  await page.waitForFunction((t) => {
+    const v = document.querySelector('video')
+    return v.readyState >= 2 && !v.seeking && Math.abs(v.currentTime - t) < 0.04
+  }, bear.time)
+  assert.equal(await movie.evaluate((v) => v.paused), true)
+  await movie.evaluate((v) => {
+    v.textTracks[0].mode = 'showing'
+    v.currentTime += 3
+  })
+  await page.waitForFunction(() => {
+    const c = document.querySelector('video').textTracks[0]
+    return c.activeCues?.[0]?.text === '[Elf screams]'
+  })
+  const cc = await movie.evaluate((v) =>
+    Array.from(v.textTracks[0].cues, (cue) => [cue.startTime, cue.endTime]),
+  )
+  assert.equal(cc.length, 26)
+  for (const [i, [start, end]] of cc.entries()) {
+    assert(start >= (cc[i - 1]?.[1] ?? 0) && end > start && end <= trailer.seconds)
+  }
+  await page.goto(url + '#film')
+  await page.waitForFunction(() => {
+    const v = document.querySelector('video')
+    return v.src.endsWith('christmas-eve.mp4') && v.readyState >= 1
+  })
   const duration = await movie.evaluate((v) => v.duration)
   assert(Math.abs(duration - film.seconds) < 0.08)
   for (const prefix of ['robot-', 'barricade-']) {
@@ -30,6 +85,22 @@ try {
     await page.waitForFunction(() => {
       const v = document.querySelector('video')
       return v.readyState >= 2 && !v.seeking && v.videoWidth > 0
+    })
+    assert.equal(await movie.evaluate((v) => v.error), null)
+  }
+  await page.goto(url + '#winter')
+  const winter = JSON.parse(await readFile(resolve(root, 'winter-in-the-yard.json'), 'utf8'))
+  await page.waitForFunction(() => {
+    const v = document.querySelector('video')
+    return v.src.endsWith('winter-in-the-yard.mp4') && v.readyState >= 1
+  })
+  assert(Math.abs((await movie.evaluate((v) => v.duration)) - winter.seconds) < 0.08)
+  for (const key of ['dusk', 'impact-blue', 'lullaby', 'strike']) {
+    const clip = winter.cuts.find((c) => c.shot === key)
+    await movie.evaluate((v, t) => (v.currentTime = t), clip.time + clip.length / 2)
+    await page.waitForFunction(() => {
+      const v = document.querySelector('video')
+      return !v.seeking && v.readyState >= 2 && v.videoWidth === 1280
     })
     assert.equal(await movie.evaluate((v) => v.error), null)
   }
@@ -54,12 +125,27 @@ try {
     [320, 640],
   ]) {
     await page.setViewportSize({ width, height })
+    await page.goto(url + '#trailer')
+    await page.waitForSelector('#scene')
+    for (const selector of ['video', '#scene', '#original']) {
+      const box = await page.locator(selector).boundingBox()
+      assert(box && box.x >= 0 && box.y >= 0 && box.x + box.width <= width + 1)
+      assert(box.y + box.height <= height + 1, selector + ' below ' + width + '×' + height)
+    }
     await page.goto(url + '#recovery/log/1')
     await page.waitForSelector('#daily[aria-pressed=true]')
     assert.equal(await page.locator('button.day-row').count(), 5)
     assert.match(await page.locator('.tags').innerText(), /No gift/)
     assert(await page.evaluate(() => document.body.scrollWidth <= innerWidth))
-    for (const hash of ['workshop', 'workshop/1', 'motion/3', 'last-log/6']) {
+    for (const hash of [
+      'workshop',
+      'workshop/1',
+      'motion/3',
+      'last-log/6',
+      'crown/1',
+      'fuses',
+      'payout/3',
+    ]) {
       await page.goto(url + '#' + hash)
       await page.waitForFunction(
         (h) =>
@@ -126,9 +212,7 @@ try {
   await page.waitForURL(url + '#recovery')
   await page.waitForSelector('figure img')
   assert.deepEqual(errors, [])
-  console.log(
-    chapters + ' chapters · both decisions and the sled descent decoded · local navigation passed',
-  )
+  console.log(chapters + ' chapters · all four films decoded · local navigation passed')
 } finally {
   await browser.close()
 }

@@ -1,6 +1,6 @@
 // Test-only tap. Observe the real Web Audio mix without replacing the speakers,
 // the clock, the random snow takes or the player's normal gesture to unlock.
-export function monitorAudio() {
+export function monitorAudio(survey = false) {
   // Track the actual decoded sounds. Many new clips share a duration.
   const urls = new WeakMap()
   const read = Response.prototype.arrayBuffer
@@ -19,9 +19,76 @@ export function monitorAudio() {
   const start = AudioBufferSourceNode.prototype.start
   let tap, recording
   const events = []
+  const path = new WeakMap()
+  const voices = new Map()
+  // The long runs retain cue boundaries and fader values.
+  // Count bootsteps without holding their samples in memory. Measure the real sources, including the tail of a fading cue.
+  const passages = [],
+    current = new Map()
+  const music = new Set(['daybreak', 'blue-hour', 'dreams', 'last-stand', 'victory', 'loss'])
+  const weather = new Set([
+    'forest',
+    'gust',
+    'birds',
+    'raven',
+    'snowfall',
+    'snowdrift',
+    'flake',
+    'chorus',
+    'howl',
+    'december',
+  ])
+  const counts = {}
+  if (survey) {
+    setInterval(() => {
+      for (const [voice, entry] of current) {
+        const level = path.get(voice).gain.value
+        entry.peak = Math.max(entry.peak, level)
+        if (level > 0.01) {
+          if (entry.first === undefined) entry.first = Date.now()
+          entry.last = Date.now()
+        }
+      }
+    }, 200)
+    window.readScore = () => {
+      const origin = passages[0].at
+      const seconds = (t) => Math.round((t - origin) / 10) / 100
+      return {
+        counts,
+        seconds: seconds(Date.now()),
+        passages: passages.map((e) => ({
+          name: e.name,
+          at: seconds(e.at),
+          offset: +e.offset.toFixed(2),
+          loop: e.loop,
+          ...(e.peak !== undefined
+            ? {
+                peak: +e.peak.toFixed(4),
+                first: e.first && seconds(e.first),
+                last: e.last && seconds(e.last),
+                end: e.end && seconds(e.end),
+              }
+            : {}),
+        })),
+      }
+    }
+  }
+  window.readCues = () => events
+  window.mixer = (name) => {
+    const src = voices.get(name)
+    if (!src) return null
+    const nodes = []
+    let node = src
+    while ((node = path.get(node))) {
+      if (node.gain) nodes.push(node.gain.value)
+      if (nodes.length > 6) break
+    }
+    return nodes
+  }
   AudioNode.prototype.connect = function (destination, ...rest) {
     const result = connect.call(this, destination, ...rest)
-    if (destination === this.context.destination) {
+    path.set(this, destination)
+    if (!survey && destination === this.context.destination) {
       tap ??= this.context.createMediaStreamDestination()
       connect.call(this, tap)
     }
@@ -31,7 +98,34 @@ export function monitorAudio() {
     const result = start.apply(this, args)
     const name = urls.get(this.buffer)
     const rate = this.playbackRate.value
-    const event = { name, rate, state: this.context.state }
+    if (!survey) voices.set(name, this)
+    const event = {
+      name,
+      rate,
+      state: this.context.state,
+      at: Date.now(),
+      loop: this.loop,
+      offset: args[1] || 0,
+      channels: this.buffer.numberOfChannels,
+      seconds: this.buffer.duration,
+    }
+    if (survey) {
+      counts[name] = (counts[name] || 0) + 1
+      if (music.has(name)) {
+        event.peak = 0
+        current.set(this, event)
+        this.addEventListener(
+          'ended',
+          () => {
+            current.delete(this)
+            event.end = Date.now()
+          },
+          { once: true },
+        )
+      }
+      if (weather.has(name) || music.has(name) || name === 'bell') passages.push(event)
+      return result
+    }
     if (name === 'step') {
       event.take = Math.floor(args[1] / (this.buffer.duration / 8))
       event.duration = args[2] / rate
@@ -69,7 +163,7 @@ export async function audioReport(page, path) {
     assert(step.rate > 0.839 && step.rate < 1.041)
     assert(step.duration >= 0.15 && step.duration <= 0.195)
   }
-  for (const name of ['slap', 'mill', 'clack', 'chime', 'wind', 'wrap'])
+  for (const name of ['slap', 'mill', 'clack', 'chime', 'forest', 'gust', 'daybreak', 'wrap'])
     assert(counts[name] > 0, name + ' missing')
   assert(sample?.length > 1000, 'no captured mix')
   await writeFile(path + '.webm', Uint8Array.from(sample))
@@ -80,7 +174,7 @@ export async function audioReport(page, path) {
 // Optional evidence recording. Preserve the live Web Audio output on its
 // original destination. Also tap the post-compressor mix on the game page.
 // We don't have access to a microphone and never ask for one.
-export function recordMix() {
+export function recordMix(bits = 112000) {
   const link = AudioNode.prototype.connect
   let started = false
   AudioNode.prototype.connect = function (target, ...options) {
@@ -91,7 +185,7 @@ export function recordMix() {
     link.call(this, copy)
     const recorder = new MediaRecorder(copy.stream, {
       mimeType: 'audio/webm;codecs=opus',
-      audioBitsPerSecond: 112000,
+      audioBitsPerSecond: bits,
     })
     const chunks = []
     recorder.addEventListener('dataavailable', (e) => chunks.push(e.data))

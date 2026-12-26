@@ -162,7 +162,7 @@ function move(s: World, v: Sled, pusher: Elf | undefined, rider: Control | undef
     // cannot tow their pusher through an obstacle or cross a fence.
     if (Math.hypot(pusher.vx, pusher.vz) > 0.16) {
       const yaw = Math.atan2(pusher.vx, -pusher.vz)
-      const limit = (5.1 - (1.4 * cargoSize(v)) / tune.sledCapacity) * dt
+      const limit = (6 - (1.6 * cargoSize(v)) / tune.sledCapacity) * dt
       v.yaw = diff(v.yaw + clamp(diff(yaw, v.yaw), -limit, limit), 0)
     }
     pusher.face = v.yaw
@@ -185,8 +185,8 @@ function move(s: World, v: Sled, pusher: Elf | undefined, rider: Control | undef
     const u = rider.x / len,
       w = rider.z / len
     const grade = elevation(x - u, z - w) - elevation(x + u, z + w)
-    const speed = clamp(3.85 + 12 * grade, 1.2, 10.6)
-    const steering = dt * (6.4 - (1.7 * cargoSize(v)) / tune.sledCapacity)
+    const speed = clamp(6.25 + 13 * grade, 2.35, 13.5)
+    const steering = dt * (7.8 - (2 * cargoSize(v)) / tune.sledCapacity)
     v.vx += (u * speed - v.vx) * steering
     v.vz += (w * speed - v.vz) * steering
     v.yaw = Math.atan2(v.vx, -v.vz)

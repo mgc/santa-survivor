@@ -32,7 +32,10 @@ export const phase = (crew, name, timeout = 5000) =>
     timeout,
     () => 'not ' + name + ' · ' + crew.map((a) => a.s?.phase),
   )
-export async function driver(url, { audio = false, onSocket } = {}) {
+export async function driver(
+  url,
+  { audio = false, survey = false, onSocket, prepareContext } = {},
+) {
   const hardware = process.env.GALLIUM_DRIVER === 'd3d12'
   const browser = await chromium.launch({
     headless: !hardware,
@@ -65,7 +68,9 @@ export async function driver(url, { audio = false, onSocket } = {}) {
       permissions: ['clipboard-write', 'clipboard-read'],
     })
     if (reel) await ctx.addInitScript(recordMix)
-    else if (audio && i < 2) await ctx.addInitScript(monitorAudio)
+    await prepareContext?.(ctx, i)
+    if (audio && i < 2) await ctx.addInitScript(monitorAudio)
+    else if (survey && i === 0) await ctx.addInitScript(monitorAudio, true)
     const page = await ctx.newPage()
     page.setDefaultTimeout(5500)
     const a = {
@@ -412,6 +417,9 @@ export async function replay(d, report) {
     assert.equal(s.day, 1)
     assert.equal(s.score + s.delivered + s.made + s.bank, 0)
     assert.equal(s.tally, null)
+    assert.deepEqual(s.blood, [])
+    assert.equal(s.barrels.length, 2)
+    assert(s.barrels.every((b) => b.explodeAt === undefined))
     assert.equal(s.mill.running, null)
     assert.equal(s.fold, null)
     assert.deepEqual(s.owned, ['basic', 'wooden'])
