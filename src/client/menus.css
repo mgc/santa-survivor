@@ -353,8 +353,8 @@
   color: var(--ivory);
 }
 .binding {
-  min-height: 1.86rem;
-  padding-block: 0.22rem;
+  min-height: 1.72rem;
+  padding-block: 0.16rem;
 }
 .menu-body.help h3:not(:first-child) {
   margin-top: 0.65rem;

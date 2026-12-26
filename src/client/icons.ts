@@ -206,6 +206,11 @@ const designs: Record<Design, string> = {
 }
 const images = {
   ...designs,
+
+  mittens:
+    path('M9 25L3 16C0 11 4 8 8 11L10 13V9C10 -1 27 -1 27 10V16Q27 21 24 25Z', red) +
+    ink('M18 8V18M14 11L22 15M14 15L22 11', ivory, 1.5) +
+    path('M7 23H26V30H7Z', ivory),
   car,
   robot,
   console: pad,

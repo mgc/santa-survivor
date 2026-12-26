@@ -12,7 +12,7 @@ import { newMachine, type Machine } from './machine.ts'
 import type { Elf } from './player.ts'
 import type { Design } from './designs.ts'
 import type { Difficulty } from './difficulty.ts'
-import type { Melee } from './duel.ts'
+import type { Melee, PracticeKit } from './duel.ts'
 
 export type Drop = Vec & { item: Item; at: number; from: Vec; height?: number }
 export type Phase =
@@ -163,7 +163,12 @@ export type Flash = Vec & {
 // The room sends current state only. The random seed, future orders and
 // player commands are not network state.
 export type World = {
-  trial?: { kind: EnemyKind | 'crows'; score: number; goal: number }
+  trial?: {
+    kind: EnemyKind | 'crows'
+    score: number
+    goal: number
+    kits: Record<string, PracticeKit>
+  }
   drill?: 'ready' | 'live' | 'won' | 'lost'
   players: Record<string, Elf>
   defeated?: Elf[]

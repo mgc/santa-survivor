@@ -155,7 +155,7 @@ test('a winning practice hit between ticks finishes the score and freezes the fi
   Object.assign(s, {
     phase: 'siege',
     drill: 'live',
-    trial: { kind: 'santa', goal: 120, score: 100 },
+    trial: { kind: 'santa', goal: 120, score: 100, kits: {} },
   })
   const boss = spawnEnemy(s, 'santa', { x: 0, z: 4 }, 0)
   boss.hp -= 100
@@ -178,7 +178,7 @@ test('crow practice counts each escaped dive once and gives no credit for a hit'
   const s = room.s
   s.phase = 'working'
   s.drill = 'live'
-  s.trial = { kind: 'crows', goal: 3, score: 0 }
+  s.trial = { kind: 'crows', goal: 3, score: 0, kits: {} }
   s.crows = crowRoosts.map((_, i) => perched(i))
   p.x = timber.x + 1
   p.z = timber.z

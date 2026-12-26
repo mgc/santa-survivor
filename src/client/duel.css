@@ -6,7 +6,7 @@
     #guide,
     #prompt,
     #belt,
-    #context,
+    #context > :not(.exposed),
     #lesson,
     #shift-ribbon,
     #warning,
@@ -19,6 +19,9 @@
 }
 .practicing #announcements {
   top: calc(var(--inset) + 4rem);
+}
+.practicing #context {
+  bottom: calc(var(--inset) + 3rem);
 }
 #practice {
   position: absolute;
@@ -107,12 +110,19 @@
   margin-bottom: 0.65rem;
 }
 .duel-menu nav button {
+  display: flex;
+  align-items: center;
+  gap: 0.48rem;
   font: 650 0.78rem var(--sans);
   text-align: left;
-  padding: 0.57rem 0.62rem;
+  padding: 0.43rem 0.6rem;
+}
+.duel-menu nav .icon {
+  width: 1.4rem;
+  height: 1.4rem;
 }
 .duel-menu nav button kbd {
-  margin-right: 0.22rem;
+  margin-left: auto;
 }
 .duel-menu nav button[aria-pressed='true'] {
   background: #206358;
@@ -153,7 +163,8 @@
   }
   #practice nav button {
     font-size: 0.73rem;
-    padding: 0.45rem 0.2rem;
+    gap: 0.32rem;
+    padding: 0.37rem;
   }
 }
 
@@ -203,7 +214,7 @@
 }
 @media (max-height: 620px) {
   #practice .duel-menu {
-    max-height: 72vh;
+    max-height: calc(100vh - 9.5rem);
     overflow: auto;
     padding: 0.8rem;
   }
@@ -213,5 +224,38 @@
   .duel-menu p {
     line-height: 1.3;
     min-height: 2.6em;
+  }
+}
+
+@media (max-height: 460px) {
+  #practice .duel-menu {
+    max-height: calc(100vh - 8rem);
+    padding: 0.55rem 0.7rem;
+    width: min(44vw, 26rem);
+  }
+  .duel-menu > small {
+    display: none;
+  }
+  .duel-foes,
+  .duel-menu strong,
+  .duel-menu p {
+    margin: 0.25rem 0;
+  }
+  .duel-foes {
+    margin-top: 0;
+  }
+  .duel-menu p {
+    font-size: 0.78rem;
+  }
+  .duel-menu nav {
+    gap: 0.22rem;
+    margin-bottom: 0;
+  }
+  #practice nav button {
+    padding-block: 0.19rem;
+  }
+  .duel-menu .gold,
+  .duel-foes button {
+    padding-block: 0.3rem;
   }
 }

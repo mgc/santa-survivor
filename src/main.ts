@@ -1,5 +1,5 @@
 import { Anticipation, practice } from './client/duel.ts'
-import { combatNear, trials } from './game/duel.ts'
+import { combatNear, practiceKits, trials } from './game/duel.ts'
 import * as T from 'three'
 import type { Room } from '@colyseus/sdk'
 import './hud.css'
@@ -224,17 +224,14 @@ addEventListener('keydown', (e) => {
       room?.send('practice', { round, foe })
       return
     }
-    if (
-      code === 'Enter' ||
-      code === 'KeyR' ||
-      (/^Digit[1-4]$/.test(code) && state.drill !== 'live')
-    ) {
+    const kit = code.startsWith('Digit') ? Number(code.slice(-1)) - 1 : -1
+    if (code === 'Enter' || code === 'KeyR' || (practiceKits[kit] && state.drill !== 'live')) {
       e.preventDefault()
       room?.send('practice', {
         round,
         start: code === 'Enter',
         reset: code === 'KeyR',
-        kit: code.startsWith('Digit') ? Number(code.slice(-1)) - 1 : -1,
+        kit,
       })
       return
     }

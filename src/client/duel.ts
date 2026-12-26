@@ -10,16 +10,20 @@ import {
   recovery,
   windup,
   combatNear,
+  practiceKits,
   trials,
+  type PracticeKit,
   type Swing,
 } from '../game/duel.ts'
-import { readyAt } from '../game/damage.ts'
+import { readyAt, weaponStats } from '../game/damage.ts'
+import { gearNames } from '../game/items.ts'
 import type { Elf } from '../game/player.ts'
 import { attackSpec } from '../game/combat.ts'
 import { dist } from '../game/geometry.ts'
 import { timber } from '../game/terrain.ts'
 import type { World } from '../game/world.ts'
 import { el, html, txt } from './signs.ts'
+import { icon } from './icons.ts'
 import './duel.css'
 
 // The local blade can start lifting straight away. Hold just before
@@ -68,7 +72,9 @@ export class Anticipation {
   }
 }
 
-const kits = ['Axe', 'Sword', 'Candy cane', 'Mittens']
+function kitName(kit: PracticeKit) {
+  return kit === 'mittens' ? 'Mittens' : kit === 'cane' ? 'Candy cane' : gearNames[kit]
+}
 const names = { wolf: 'Wolf', bear: 'Bear', minion: 'Minion', santa: 'Santa', crows: 'Crows' }
 const titles = {
   wolf: 'One wolf in the yard',
@@ -84,33 +90,39 @@ const goals = {
   santa: 'Santa driven back',
   crows: 'Three dives cleared',
 }
-const hints = [
-  'Watch the eyes. Tap right-click just before the bite, then chop.',
-  'Chain three cuts for a heavy finish. Leave room to defend.',
-  'Knock the wolf back. It resists repeated shoves.',
-  'Land two slaps together with a friend to interrupt a bite.',
-]
-function hint(kind: (typeof trials)[number], kit: number) {
+const wolfHints = {
+  axe: 'Watch the eyes. Tap right-click just before the bite, then chop.',
+  pickaxe: 'The pick takes a long time to recover. Parry the bite, then strike.',
+  sword: 'Chain three cuts for a heavy finish. Leave room to defend.',
+  cane: 'Knock the wolf back. It resists repeated shoves.',
+  mittens: 'Land two slaps together with a friend to interrupt a bite.',
+}
+function hint(kind: (typeof trials)[number], kit: PracticeKit) {
+  if (kind === 'crows')
+    return melee(kit)
+      ? 'Avoid three dives. When the wings fold, dodge, jump or raise your weapon.'
+      : 'Avoid three dives. Watch for the wings to fold, then dodge or jump.'
+  if (kit === 'bow')
+    return 'Aim with the mouse. Arrows hit the first target in line. Dodge while you draw again.'
+  if (kit === 'shotgun')
+    return 'Get within 8.6 m. The spread hits everyone in front of you. Dodge while you reload.'
+  if (kit === 'grenade')
+    return 'One throw per fight. Aim the dashed circle away from friends. Retry for a fresh grenade.'
   switch (kind) {
     case 'wolf':
-      return hints[kit]
+      return wolfHints[kit]
     case 'bear':
-      return kit === 3
+      return kit === 'mittens'
         ? 'Thick fur absorbs most of a slap. Mittens deal just ' +
             mittenDamage('bear') +
             ' damage. Dodge as the paws drop.'
         : 'Watch the front paws. Dodge as they drop, then strike. At half health the bear bites faster.'
     case 'minion':
-      return kit === 3
+      return kit === 'mittens'
         ? 'Bait a swing, then dodge. Pair slaps with a friend to interrupt it.'
         : 'Watch the raised arm. Parry the downswing or dodge to the side, then counter.'
     case 'santa':
       return 'Deal 120 damage. Dodge the sweep, jump the stomp and run clear of flaming coal.'
-    case 'crows':
-      return (
-        'Avoid three dives. When the wings fold, ' +
-        (kit === 3 ? 'dodge or jump.' : 'dodge, jump or raise your weapon.')
-      )
   }
 }
 export function practice(send: (msg: object) => void) {
@@ -126,7 +138,7 @@ export function practice(send: (msg: object) => void) {
       <div class="duel-foes" role="group" aria-label="Choose encounter">${trials.map((k) => '<button data-foe="' + k + '">' + names[k] + '</button>').join('')}</div>
       <strong></strong>
       <p></p>
-      <nav>${kits.map((k, i) => '<button><kbd>' + (i + 1) + '</kbd> ' + k + '</button>').join('')}</nav>
+      <nav aria-label="Choose a weapon">${practiceKits.map((k, i) => '<button data-kit="' + k + '">' + icon(k) + kitName(k) + '<kbd>' + (i + 1) + '</kbd></button>').join('')}</nav>
       <button class="gold"><kbd>Enter</kbd> <span></span></button>
     </div>
     <div class="duel-actions"></div>`
@@ -134,15 +146,14 @@ export function practice(send: (msg: object) => void) {
   const opponents = pane.querySelectorAll<HTMLButtonElement>('[data-foe]')
   opponents.forEach((b) => b.addEventListener('click', () => send({ foe: b.dataset.foe })))
   const tell = el('#practice .duel-tell')
-  const buttons = Array.from(pane.querySelectorAll('nav button'))
+  const buttons = Array.from(pane.querySelectorAll<HTMLButtonElement>('nav button'))
   buttons.forEach((b, i) => b.addEventListener('click', () => send({ kit: i })))
   pane.querySelector('.gold')!.addEventListener('click', () => send({ start: true }))
   const bars = pane.querySelectorAll('meter')
   const menu = el<HTMLElement>('#practice .duel-menu')
   const cue = el('#practice .duel-cue')
   const actions = el('#practice .duel-actions')
-  let index = 0,
-    lastRound = -1,
+  let lastRound = -1,
     endAt = 0
   return (s: World, p: Elf, now: number) => {
     if (!s.drill || !s.trial) return
@@ -159,11 +170,13 @@ export function practice(send: (msg: object) => void) {
     }
     if (!active && s.drill !== 'ready' && !endAt) endAt = now
     menu.hidden = active || (!!endAt && now - endAt < 620)
-    if (p.hp || s.drill === 'ready')
-      index =
-        p.hand?.kind === 'axe' ? 0 : p.hand?.kind === 'sword' ? 1 : p.hand?.kind === 'cane' ? 2 : 3
+    const selected = s.trial.kits[p.id] ?? practiceKits[0]
+    const kit =
+      active && p.hp ? (practiceKits.find((k) => k === p.hand?.kind) ?? 'mittens') : selected
+    const ranged = kit === 'bow' || kit === 'shotgun'
+    const reloading = active && ranged && readyAt(p, kit) > now
     const hp = foe?.hp ?? 0
-    txt(el('#practice b'), p.name + '  ·  ' + kits[index] + '   ' + Math.ceil(p.hp))
+    txt(el('#practice b'), p.name + '  ·  ' + kitName(kit) + '   ' + Math.ceil(p.hp))
     const progress = kind === 'santa' || kind === 'crows'
     txt(el('#practice .foe b'), names[kind] + '   ' + (progress ? score + ' / ' + goal : hp))
     bars[0].value = p.hp
@@ -216,7 +229,11 @@ export function practice(send: (msg: object) => void) {
                 ? 'Slap'
                 : p.melee && now - p.fireAt < recovery(p.melee)
                   ? 'Swing'
-                  : 'Ready',
+                  : reloading
+                    ? kit === 'bow'
+                      ? 'Drawing'
+                      : 'Reloading'
+                    : 'Ready',
     )
     const event = s.flashes.findLast(
       (f) => (f.victimId === p.id || f.kind === 'teamSlap') && now - f.at < 365,
@@ -245,24 +262,27 @@ export function practice(send: (msg: object) => void) {
         el('#practice strong'),
         s.drill === 'won' ? goals[kind] : s.drill === 'lost' ? 'Down in the snow' : titles[kind],
       )
-      txt(el('#practice p'), hint(kind, index))
-      buttons.forEach((b, i) => b.setAttribute('aria-pressed', String(i === index)))
+      txt(el('#practice p'), hint(kind, kit))
+      buttons.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.kit === kit)))
       txt(el('#practice .gold span'), s.drill === 'ready' ? 'Start fight' : 'Fight again')
     }
     const cooldown = (at: number, delay: number) =>
       at && at + delay > now ? ' ' + ((at + delay - now) / 1000).toFixed(1) + 's' : ''
-    const attack =
-      kind === 'crows'
-        ? ''
-        : index === 3
-          ? '<kbd>F</kbd> Slap' + cooldown(p.swingAt, mittenDelay)
-          : '<kbd>Click</kbd> / <kbd>C</kbd> Strike'
+    let attack = ''
+    if (kind !== 'crows') {
+      if (kit === 'mittens') attack = '<kbd>F</kbd> Slap' + cooldown(p.swingAt, mittenDelay)
+      else {
+        const action = ranged ? 'Shoot' : kit === 'grenade' ? 'Throw' : 'Strike'
+        attack = '<kbd>Click</kbd> / <kbd>C</kbd> ' + action
+        if (reloading) attack += cooldown(p.fireAt, weaponStats[kit].cooldown)
+      }
+    }
     html(
       actions,
       [
         '<kbd>WASD</kbd> Move',
         attack,
-        index !== 3 ? '<kbd>RMB</kbd> Guard' + cooldown(p.guardAt, guardDelay) : '',
+        melee(kit) ? '<kbd>RMB</kbd> Guard' + cooldown(p.guardAt, guardDelay) : '',
         '<kbd>Shift</kbd> Dodge' + cooldown(p.dodgeAt, dodgeDelay),
         progress ? '<kbd>Space</kbd> Jump' : '',
         active ? '<kbd>R</kbd> Reset' : '<kbd>←</kbd> <kbd>→</kbd> Encounter',

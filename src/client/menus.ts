@@ -453,6 +453,7 @@ function controls() {
     row('Drag', 'Look around with a free mouse') +
     row('Click/Esc', 'Capture or release the mouse') +
     row('Space', 'Jump with your load') +
+    row('Shift', 'Dodge as you move, or hop back from rest') +
     row('E', 'Revive, gather, unload, wrap, deliver or place') +
     row('Tab', 'Open a station or change your wrapping paper') +
     row('M', 'Map, orders and stock') +
@@ -472,9 +473,8 @@ function controls() {
       '1/2/3',
       'Stow or equip gear. Picking up an item stows your gear or drops it if your belt is full.',
     ) +
-    row('F', 'Slap. Time hits together to interrupt a wolf or guard.') +
-    row('RMB', 'Guard with a melee weapon. Face the blow and tap just before contact to parry.') +
-    row('Shift', 'Dodge in the direction you move, or back from a standstill.') +
+    row('F', 'Slap in pairs to interrupt wolves and guards') +
+    row('RMB', 'Guard with a melee weapon. Face the attack and tap just before it lands to parry.') +
     row('R', 'Snatch from a carrier') +
     row('Q', 'Lift or lower a friend. The top elf picks pinecones with E and climbs down with Q.') +
     row('G/V', 'Push or ride a sled. Repeat to leave. Use E for cargo and WASD to steer.') +

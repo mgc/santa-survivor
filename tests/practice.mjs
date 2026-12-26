@@ -1,0 +1,146 @@
+// Run the same practice server as pnpm wolf, without touching a player's room.
+import { agree, assert, dist, driver, fit, key, keys, look, shot, until } from './driver.mjs'
+import { practiceKits, melee } from '../src/game/duel.ts'
+import { weaponStats } from '../src/game/damage.ts'
+
+process.env.PORT = process.env.TEST_PORT || '4398'
+const { PracticeRoom } = await import('./wolf-room.ts')
+const { serve } = await import('../src/workshop.ts')
+const { url } = await import('../src/endpoint.ts')
+const server = await serve(PracticeRoom)
+const d = await driver(url, { audio: true })
+try {
+  const red = await d.open(url, 0)
+  const page = red.page
+  const menu = page.locator('.duel-menu')
+  const selected = (kit) => menu.locator('[data-kit="' + kit + '"][aria-pressed=true]').waitFor()
+  const stage = (name) => agree(d.crew, (a) => a.s.drill === name)
+  const start = async () => {
+    await key(red, 'Enter')
+    await stage('live')
+  }
+  const reset = async () => {
+    await key(red, 'r')
+    await stage('ready')
+  }
+
+  await page.click('[data-foe=bear]')
+  await until(() => red.s.trial.kind === 'bear')
+  assert.deepEqual([...practiceKits].sort(), [...Object.keys(weaponStats), 'mittens'].sort())
+  const damage = {
+    axe: 16,
+    sword: 18,
+    cane: 8,
+    mittens: 2,
+    bow: 24,
+    shotgun: 54,
+    grenade: 144,
+    pickaxe: 14,
+  }
+  for (const [i, kit] of practiceKits.entries()) {
+    await key(red, String(i + 1))
+    await selected(kit)
+    assert.equal(red.p.hand?.kind ?? 'mittens', kit)
+    const controls = await page.innerText('.duel-actions')
+    assert.equal(controls.includes('Guard'), melee(kit))
+    if (kit === 'bow') await shot(red, 'practice-menu')
+    await start()
+    if (melee(kit) || kit === 'mittens') {
+      await keys(red, 'w')
+      await until(() => dist(red.p, red.s.enemies[0]) < 2)
+      await keys(red)
+    }
+    const before = await page.evaluate(() => window.readCues().length)
+    if (kit === 'shotgun') await page.mouse.click(640, 360)
+    else await key(red, 'c')
+    await until(() => red.s.trial.score > 0, 2000, kit + ' missed')
+    assert.equal(red.s.trial.score, damage[kit])
+    if (melee(kit)) {
+      await page.waitForFunction(
+        (start) =>
+          window
+            .readCues()
+            .slice(start)
+            .some((s) => s.name === 'wrap'),
+        before,
+      )
+      const sounds = await page.evaluate(
+        (start) =>
+          window
+            .readCues()
+            .slice(start)
+            .map((s) => s.name),
+        before,
+      )
+      assert(sounds.includes('cinder'))
+      assert(!sounds.some((k) => ['chop', 'slap', 'wallop'].includes(k)))
+    } else if (kit === 'bow' || kit === 'shotgun') {
+      await page
+        .locator('.duel-vitals small')
+        .filter({ hasText: kit === 'bow' ? 'Drawing' : 'Reloading' })
+        .waitFor()
+      await shot(red, kit)
+    } else if (kit === 'grenade') {
+      assert.equal(red.p.hand, null)
+      await stage('won')
+      await selected('grenade')
+      await start()
+      assert.equal(red.p.hand.kind, 'grenade')
+      // Throw wide. The spare pair of mittens should be usable until reset.
+      await look(red, 1.1)
+      await key(red, 'c')
+      await until(() => !red.p.hand)
+      assert.equal(red.s.trial.score, 0)
+      await page.locator('.duel-actions').filter({ hasText: 'Slap' }).waitFor()
+    } else {
+      await page.locator('.duel-cue').filter({ hasText: '−2' }).waitFor()
+    }
+    await reset()
+    await selected(kit)
+    assert.equal(red.p.hand?.kind ?? 'mittens', kit)
+    console.log('✓', kit, damage[kit], 'damage, restored on reset')
+  }
+
+  const blue = await d.open(await d.invite(red), 1)
+  await page.click('[data-kit=bow]')
+  await blue.page.click('[data-kit=shotgun]')
+  const geared = (a) =>
+    a.s.players[red.p.id].hand?.kind === 'bow' && a.s.players[blue.p.id].hand?.kind === 'shotgun'
+  await agree(d.crew, geared)
+  await key(blue, 'ArrowRight')
+  await agree(d.crew, (a) => a.s.trial.kind === 'minion' && geared(a))
+  await start()
+  await key(red, '8')
+  await key(red, 'c')
+  await agree(d.crew, (a) => geared(a) && a.s.enemies[0]?.hp === 24)
+  await key(blue, 'c')
+  await stage('won')
+  await reset()
+  await agree(d.crew, geared)
+  console.log(
+    '✓ Two different loadouts survived changing encounter, winning and resetting together',
+  )
+
+  await selected('bow')
+  for (const [width, height] of [
+    [1280, 720],
+    [900, 540],
+    [640, 360],
+  ]) {
+    await page.setViewportSize({ width, height })
+    await fit(red, ['.duel-menu', '.duel-menu .gold', '.duel-actions'])
+    assert(
+      await menu.evaluate((el) => el.scrollHeight <= el.clientHeight + 1),
+      'menu scrolls at ' + width,
+    )
+    if (width === 640) await shot(red, 'small-menu')
+  }
+  assert.deepEqual(d.errors, [])
+} catch (e) {
+  console.error(e)
+  await d.debug()
+  process.exitCode = 1
+} finally {
+  await d.browser.close()
+  await server.gracefullyShutdown(false)
+}

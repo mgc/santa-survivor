@@ -53,11 +53,13 @@ The swing sound starts as the weapon moves. Contact adds a short crack and a tea
 
 ## Verification
 
+`pnpm test:practice` checks the eight weapons against a bear with keyboard and mouse controls. It also checks that a player who spends a grenade gets it back on retry and that two players can keep a bow and shotgun through a change of opponent.
+
 In two browser windows the team interrupted a guard at 26 HP, escaped three alternating dives and kept their separate kits through a loss and retry. In a solo browser run, two sweep parries and two jumps over stomps provided four axe counters and cleared the Santa trial. The player also had to run clear of coal.
 
-`pnpm test:balance` exercises six delivery strategies, five crew sizes and three difficulties. All 90 routes reached Vacation. The 15 simulated unarmed crews forced Santa to retreat in 335–420 seconds, rounded to the nearest second. In the two-player Easy comparison, placing a barricade, two traps and a turret behind the front line cut the fight from 415 to 306 seconds. With a nine-second delayed start the times were 416 and 299 seconds. A turret placed too close to the gate could fall to the first stomp.
+`pnpm test:balance` exercises six delivery strategies, five crew sizes and three difficulties. All 90 routes reached Vacation. The 15 simulated unarmed crews forced Santa to retreat in 326–421 seconds, rounded to the nearest second. In the two-player Easy comparison, placing a barricade, two traps and a turret behind the front line cut the fight from 421 to 301 seconds. With a nine-second delayed start the times were 414 and 301 seconds. A turret placed too close to the gate could fall to the first stomp.
 
-`pnpm test:skirmish` took 477 seconds and 38 revives to reach Freedom with two unarmed browser players. Waiting for the attackers in the next run ended in defeat. These runs use scripted controls. Human players still need to judge how easy the tells are to read, how the weapons feel and whether the opportunities to counter feel fair.
+`pnpm test:skirmish` took 481 seconds and 32 revives to reach Freedom with two unarmed browser players. Waiting for the attackers in the next run ended in defeat. These runs use scripted controls. Human players still need to judge how easy the tells are to read, how the weapons feel and whether the opportunities to counter feel fair.
 
 ## What to try
 

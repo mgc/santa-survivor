@@ -5,6 +5,18 @@ import type { Elf } from './player.ts'
 import type { EnemyKind, World } from './world.ts'
 
 export const trials = ['wolf', 'bear', 'minion', 'crows', 'santa'] as const
+// Menu order is also the number-key layout and the room's kit index.
+export const practiceKits = [
+  'axe',
+  'sword',
+  'cane',
+  'mittens',
+  'bow',
+  'shotgun',
+  'grenade',
+  'pickaxe',
+] as const
+export type PracticeKit = (typeof practiceKits)[number]
 export const swings = {
   axe: { contact: 213, recover: 860, lock: 505, damage: 16, counter: 23, stop: 62 },
   pickaxe: { contact: 229, recover: 900, lock: 540, damage: 14, counter: 20, stop: 66 },

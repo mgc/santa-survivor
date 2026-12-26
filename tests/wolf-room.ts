@@ -3,7 +3,7 @@ import { type Client } from 'colyseus'
 import { Workshop, serve } from '../src/workshop.ts'
 import { Shift } from '../src/game/shift.ts'
 import { spawnEnemy } from '../src/game/combat.ts'
-import { trials } from '../src/game/duel.ts'
+import { practiceKits, trials } from '../src/game/duel.ts'
 import { crowRoosts, perched } from '../src/game/crows.ts'
 import type { Action } from '../src/game/player.ts'
 import { online } from '../src/game/world.ts'
@@ -11,7 +11,6 @@ import { bearing } from '../src/game/geometry.ts'
 import { timber } from '../src/game/terrain.ts'
 import { resolve } from '../src/game/movement.ts'
 
-const kits = ['axe', 'sword', 'cane', 'mittens'] as const
 export class Sparring extends Shift {
   private scored = 0
   // Hits can land in advance() on a button press between simulation ticks.
@@ -49,9 +48,8 @@ export class Sparring extends Shift {
     return super.press(id, m, now)
   }
 }
-class PracticeRoom extends Workshop {
+export class PracticeRoom extends Workshop {
   override shift = new Sparring()
-  private gear = new Map<string, number>()
   private foe: (typeof trials)[number] = 'wolf'
   private reset(fight: boolean) {
     const prev = this.shift.s
@@ -67,7 +65,9 @@ class PracticeRoom extends Workshop {
     s.dusk = kind !== 'crows'
     s.serial = prev.serial
     s.orders = [{ kind: 'car', qty: 1, day: 2, done: 0 }]
-    s.trial = { kind, score: 0, goal: 3 }
+    // A spent grenade leaves empty hands. Keep each player's selection for
+    // the results menu and the next fight, independently of their inventory.
+    s.trial = { kind, score: 0, goal: 3, kits: prev.trial?.kits ?? {} }
     if (kind === 'crows') s.crows = crowRoosts.map((_, i) => perched(i))
     else {
       const foe = spawnEnemy(s, kind, { x: 0, z: 0 }, fight ? 800 : 1000000)
@@ -84,7 +84,7 @@ class PracticeRoom extends Workshop {
   private outfit(id: string, shift = this.shift) {
     const s = shift.s,
       p = s.players[id]
-    const k = kits[this.gear.get(id) ?? 0]
+    const k = s.trial!.kits[id] ?? practiceKits[0]
     const ridge = this.foe === 'crows'
     p.x = (ridge ? timber.x + 1 : 0) + [0, 2, -2, 4, -4, 1][p.i]
     p.z = (ridge ? timber.z + 1 : 8) + (p.i === 5 ? 2 : 0)
@@ -103,8 +103,8 @@ class PracticeRoom extends Workshop {
       if (trials.includes(m.foe)) {
         this.foe = m.foe
         this.reset(false)
-      } else if (Number.isInteger(m.kit) && m.kit >= 0 && m.kit < kits.length) {
-        this.gear.set(c.sessionId, m.kit)
+      } else if (Number.isInteger(m.kit) && practiceKits[m.kit]) {
+        s.trial!.kits[c.sessionId] = practiceKits[m.kit]
         if (!s.players[c.sessionId].hp) this.reset(false)
         else this.outfit(c.sessionId)
       } else if (m.start === true) this.reset(true)
@@ -116,7 +116,7 @@ class PracticeRoom extends Workshop {
   }
   override onLeave(c: Client) {
     super.onLeave(c)
-    this.gear.delete(c.sessionId)
+    delete this.shift.s.trial!.kits[c.sessionId]
   }
 }
 if (import.meta.main) await serve(PracticeRoom)

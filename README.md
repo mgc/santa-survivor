@@ -2,7 +2,7 @@
 
 ## Combat practice
 
-Run `pnpm wolf` and open the [practice room](http://127.0.0.1:4197/). Play solo or press **I** to invite a friend. Click a tab or use **← / →** to choose the shared encounter. Each player chooses their own gear with **1–4**. **Enter** starts or retries the fight. **R** returns everyone to the menu, keeping each player's selection.
+Run `pnpm wolf` and open the [practice room](http://127.0.0.1:4197/). Play solo or press **I** to invite a friend. Click a tab or use **← / →** to choose the shared encounter. Choose your gear by clicking a button or pressing **1** Axe, **2** Sword, **3** Candy cane, **4** Mittens, **5** Bow, **6** Shotgun, **7** Grenade or **8** Pickaxe. **Enter** starts or retries the fight. **R** returns everyone to the menu, keeping each player's selection. A spent grenade leaves you in mittens until you retry.
 
 | Encounter | What to watch for |
 | --- | --- |
@@ -152,6 +152,7 @@ For the browser tests, install Chromium with `pnpm exec playwright install chrom
 | `pnpm test:relocate` · `pnpm test:nightfall` | Both carriers move the same Split Crown barrel, test a chain reaction, preview the next order, see a hunting pair, watch enemies fall and check a late arrival and the next dawn |
 | `pnpm test:open-house` | Separate live SDK check. Reuse the original link for five real shifts, including creator departure, late arrivals, an ending and replay. Allow 34 minutes |
 | `pnpm test:invite` | The same invite across six screens, a late vote, siege, replay, full-room retry and a real seat timeout |
+| `pnpm test:practice` | All eight kits, weapon impacts, grenade retries and two players switching encounters in the practice room |
 | `pnpm test:krampus` | Two angles on a sweep, a jump over the stomp and a coal impact. The feedback test tries the dodge |
 | `pnpm test:feedback` · `pnpm test:stains` | Two views of the combat, barrel and sound cues, plus snow stains through graphics recovery, reconnect and dawn |
 | `pnpm test:powder` | Simultaneous fuses and explosions at full size on six clients. Add `BARREL_PAIR=1` to measure two on the same GPU |
