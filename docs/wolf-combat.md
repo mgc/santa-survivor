@@ -22,7 +22,7 @@ Shift starts a 235 ms dodge in the movement direction, or backward from rest. Th
 
 ## Candy cane
 
-The cane can swing every 420 ms. A regular hit deals 11 damage and a counter deals 14. After a shove, the wolf resists further shoves for 2.05 seconds. Use the faster follow-ups to deal damage, and watch for a bite even while your hits are landing.
+The cane can swing every 420 ms. A regular hit deals 8 damage and a counter deals 11. Twelve regular hits kill a fresh wolf. A solo player trading blows at full speed can land the last hit just before the third bite. After a shove, the wolf resists further shoves for 2.05 seconds. Use the faster follow-ups to deal damage, and watch for a bite even while your hits are landing.
 
 ## What to try
 

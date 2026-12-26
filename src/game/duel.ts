@@ -7,7 +7,7 @@ export const swings = {
   axe: { contact: 213, recover: 860, lock: 505, damage: 16, counter: 23, stop: 62 },
   pickaxe: { contact: 229, recover: 900, lock: 540, damage: 14, counter: 20, stop: 66 },
   sword: { contact: 146, recover: 520, lock: 276, damage: 18, counter: 26, stop: 43 },
-  cane: { contact: 120, recover: 420, lock: 230, damage: 11, counter: 14, stop: 36 },
+  cane: { contact: 120, recover: 420, lock: 230, damage: 8, counter: 11, stop: 36 },
 }
 export type Melee = keyof typeof swings
 export type Swing = {
