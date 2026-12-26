@@ -1,5 +1,5 @@
 import type { Camera } from 'three'
-import { musicMuted, muted, toggleMusic, toggleSound } from '../audio.ts'
+import { musicMuted, muted, needsAudioGesture, toggleMusic, toggleSound } from '../audio.ts'
 import { designs, type Design } from '../game/designs.ts'
 import { difficulties, difficultyRules } from '../game/difficulty.ts'
 import { dist } from '../game/geometry.ts'
@@ -134,6 +134,7 @@ export function createHud(camera: Camera, send: Send, menuChanged: () => void) {
   const lobby = el('#lobby'),
     room = el('#room'),
     controls = el('#controls'),
+    enableSound = el('#enable-sound'),
     play = el('#play'),
     ribbon = el('#shift-ribbon'),
     prompt = el('#prompt'),
@@ -229,7 +230,6 @@ export function createHud(camera: Camera, send: Send, menuChanged: () => void) {
     requested = dismissed = false
     const dawn = state?.phase === 'snowflake'
     state = local = undefined
-    el('#loading').hidden = true
     lobby.hidden = play.hidden = shipment.hidden = ending.hidden = note.hidden = true
     cabin.hidden = !dawn
     cabin.inert = dawn
@@ -389,6 +389,7 @@ export function createHud(camera: Camera, send: Send, menuChanged: () => void) {
     room.classList.toggle('working', s.phase === 'working')
     room.classList.toggle('dream', s.phase === 'snowflake')
     controls.hidden = s.phase !== 'waiting'
+    enableSound.hidden = controls.hidden || !needsAudioGesture()
     if (s.phase === 'waiting') {
       lobby.hidden = !!station.active
       waiting(s, p)

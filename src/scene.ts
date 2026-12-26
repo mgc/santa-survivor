@@ -21,11 +21,15 @@ import { elf } from './elf.ts'
 import { holiday } from './holiday.ts'
 import { finales } from './endings.ts'
 
-export async function build(scene: T.Scene, renderer: T.WebGLRenderer) {
+export async function build(
+  scene: T.Scene,
+  renderer: T.WebGLRenderer,
+  progress: (fraction: number) => void,
+) {
   renderer.localClippingEnabled = true
   const m = new Models()
-  await m.load(['kit', 'beasts', 'shore'])
   const fx = effects(scene)
+  await m.load(['kit', 'beasts', 'shore'], progress)
   const trail = tracks(renderer, scene, fx.step)
   const environment = createEnvironment(scene, m, renderer, trail.texture)
   m.flush(scene)

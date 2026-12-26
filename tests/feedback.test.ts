@@ -8,10 +8,18 @@ import { newWorld } from '../src/game/world.ts'
 import { receive, Frames } from '../src/wire.ts'
 import { Trial } from './simulation.ts'
 
-test('Music follows the room timeline and leaves most of the working day quiet', () => {
+test('The waiting room loops the quiet winter theme and keeps the morning cue ready', () => {
   const s = newWorld()
-  assert.equal(scoreAt(s, 0), undefined)
+  for (const age of [0, 7300, 483000]) {
+    const cue = scoreAt(s, age)!
+    assert.equal(cue.name, 'dreams')
+    assert.equal(cue.seconds, age / 1000)
+    assert(cue.loop && cue.level > 0.1 && cue.level < 0.15)
+  }
   assert.equal(upcoming(s), 'daybreak')
+})
+
+test('Music follows the room timeline and leaves most of the working day quiet', () => {
   const t = new Trial()
   const day = t.s
   const heard = () => scoreAt(day, day.now)

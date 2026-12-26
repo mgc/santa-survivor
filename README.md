@@ -68,7 +68,7 @@ Goal increases round up. The planner checks whether the crew can make the order 
 | H | Open help and audio settings |
 | N, K | Toggle all audio with N or only the score with K. Each browser remembers its own settings |
 
-Click or press a key to hear the room. Listen for the wolf pack at dusk. Music enters briefly at dawn, rises as the bell approaches, softens during Dream Upgrades and swells with Santa’s attacks. Most of a shift leaves room for the wind, falling snow, bird calls and workshop sounds. See the [field recordings and music credits](THIRD_PARTY.md).
+The lobby plays quiet music over forest sounds. If your browser pauses audio, click **Enable sound** or press a key. A bell marks a new arrival and a higher note marks a ready vote. Listen for the wolf pack at dusk. Music enters briefly at dawn, rises as the bell approaches, softens during Dream Upgrades and swells with Santa’s attacks. Most of a shift leaves room for the wind, falling snow, bird calls and workshop sounds. See the [field recordings and music credits](THIRD_PARTY.md).
 
 Head west for Holly Hollow and the Split Crown mine, or pass the cabin for the two uphill shortcuts. Timber Run is on the ridge. Look for a big oak with a tall, bare trunk to chop with an axe. The smaller firs have snowy branches close to the ground. Four full loads leave a stump. All pinecones grow on branches. Pin a two-elf branch on the map at Holly Hollow, either uphill bend or Timber Run. Face another elf with empty hands and press **Q**. The red bows on the tall spruce at Timber Run also mark branches for stacks of three to six. Pick from the top with **E**. Climb down for supplies on the ground. Follow red cloth home. Dusk begins with **1:00** left. Only then can you collect wild wisps at Wisp Fen through the east gate. Leave early for the Fen, gather as dusk falls and bank any spares in the chest. Each console needs one wisp and seven seconds in a standard mill. The morning plan asks for at most one fresh wisp beyond those already available. Watch for pursuing animals even after the star lights.
 
@@ -103,6 +103,7 @@ For the browser tests, install Chromium with `pnpm exec playwright install chrom
 
 | Command | What it checks |
 | --- | --- |
+| `pnpm test:lobby` | Delay model downloads and room creation. Check the loading bar, lobby audio, invitation, ready cues and transition into day one |
 | `pnpm test:browser` | Real invite, opening delivery, contested parcel, audio, orbits and lift |
 | `pnpm test:relay` | Three players start, two join while a loose car lies at the roots. Follow the tagged car through a slap and recovery. Carry two logs directly to the mill and check that all five guides stay on after two deliveries |
 | `pnpm test:day-one` | Join before and after the goal. Check the team celebration, an extra of the wrong type, guidance through dusk and the one-time Workbench marker on day two |

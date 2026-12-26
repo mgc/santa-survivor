@@ -58,7 +58,7 @@ function checkMusic({ counts, passages }, siege) {
     assert(last.offset >= 35.75 && last.offset < 37.5 && seconds(last) > 29 && seconds(last) < 33)
     assert(last.at > first.last + 8, 'Keep the wildlife break at dusk')
   }
-  const nights = cues('dreams')
+  const nights = cues('dreams').filter((p) => p.at > dawn[0].at)
   assert.equal(nights.length, 4)
   assert(nights.every((p) => p.loop && seconds(p) >= 108 && p.peak > 0.12 && p.peak <= 0.15))
   assert.equal(counts.bell, 5)

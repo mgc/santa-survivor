@@ -112,6 +112,7 @@ export function effects(s: T.Scene) {
     update(state: World, people: Elf[], now: number, dt: number, camera: T.Camera) {
       me = people[0]
       const playing = live(state),
+        outside = playing || state.phase === 'waiting',
         vacation = state.phase === 'vacation'
       const close = (v: Vec) => 1 / (1 + 0.135 * dist(me!, v))
       const right = camera.matrixWorld.elements
@@ -134,8 +135,8 @@ export function effects(s: T.Scene) {
               : state.weather === 'snow'
                 ? 0.061
                 : 0.032
-      sounds.ambience('forest', playing ? forest * (0.85 + open * 0.49) : 0)
-      sounds.ambience('gust', playing ? gust * (0.82 + open * 0.44) : 0)
+      sounds.ambience('forest', outside ? forest * (0.85 + open * 0.49) : 0)
+      sounds.ambience('gust', outside ? gust * (0.82 + open * 0.44) : 0)
       sounds.ambience('surf', vacation ? 0.21 : 0)
       sounds.ambience('sled', playing ? Math.min(0.21, slide * 0.038) : 0, 0.74 + slide * 0.04)
       const job = state.phase === 'working' ? state.mill.running : null
@@ -180,11 +181,21 @@ export function effects(s: T.Scene) {
       }
       if (state.phase === 'snowflake' && changed('knowledge', 1 + Object.keys(state.chosen).length))
         sounds.play('wisp', 0.22, 1.49)
-      if (playing) {
+      if (state.phase === 'waiting') {
+        // A quiet bell for an arrival, a higher note for a ready mark.
+        // The last vote goes straight to the morning cowbells.
+        const seats = people.length
+        const ready = people.reduce((count, p) => count + Number(p.ready), 0)
+        if (seats > (events.get('seats') ?? seats)) sounds.play('chime', 0.15, 1.02)
+        else if (ready > (events.get('ready') ?? ready)) sounds.play('chime', 0.105, 1.37)
+        events.set('seats', seats)
+        events.set('ready', ready)
+      }
+      if (outside) {
         // Rare details move between the trees, with a different recording
         // each time. Birdsong recedes after dusk or in a storm.
         if (!nextRustle) nextRustle = now + 8500 + Math.random() * 5100
-        if (now >= nextRustle && state.phase === 'working') {
+        if (now >= nextRustle && state.phase !== 'siege') {
           const winter = storm || state.weather === 'snow'
           const choices = [
             ...(['snowfall', 'snowdrift'] as const),
@@ -205,6 +216,8 @@ export function effects(s: T.Scene) {
           sounds.play(sound, gain, 0.888 + Math.random() * 0.158, side)
           nextRustle = now + 17200 + Math.random() * (winter ? 23100 : 40800)
         }
+      }
+      if (playing) {
         // Follow a close pass even if the elf ducks out of the way. Test
         // against the live clock so leaving the ridge cancels distant foley.
         for (const c of state.crows) {

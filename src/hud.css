@@ -272,6 +272,36 @@ kbd {
   white-space: nowrap;
   z-index: 10;
 }
+#loading {
+  flex-direction: column;
+  gap: 0.54em;
+  padding: 0.91em 1.55em 1.01em;
+}
+#load-progress {
+  --fill: linear-gradient(#fff5ba, var(--gold) 48%, #d18a39);
+  display: block;
+  appearance: none;
+  width: 100%;
+  height: max(6px, 0.36em);
+  border: 0;
+  border-radius: 1em;
+  overflow: hidden;
+  background: #061a25;
+  box-shadow:
+    0 0 0 1px #b4985d88,
+    0 1px 3px #020a14;
+}
+#load-progress::-webkit-progress-bar {
+  background: transparent;
+}
+#load-progress::-webkit-progress-value {
+  background: var(--fill);
+  border-radius: inherit;
+}
+#load-progress::-moz-progress-bar {
+  background: var(--fill);
+  border-radius: inherit;
+}
 #error {
   width: min(29rem, 90vw);
   padding: 1.35rem 2rem;

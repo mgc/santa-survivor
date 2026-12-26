@@ -77,6 +77,7 @@ let silent = preference('quiet'),
 export const muted = () => silent
 export const musicMuted = () => noMusic
 let master: GainNode | undefined, orchestra: GainNode | undefined
+export const needsAudioGesture = () => !silent && master?.context.state === 'suspended'
 export function toggleSound() {
   silent = !silent
   remember('quiet', silent)
@@ -133,8 +134,10 @@ export function audio() {
       })
       .finally(() => pending.delete(name))
   }
-  function unlock() {
-    if (!ctx) {
+  let triedAutoplay = false
+  let requestedClips = false
+  function prepare() {
+    if (!ctx && window.AudioContext && window.OfflineAudioContext) {
       ctx = new AudioContext()
       // Decode into a fixed sample rate, independent of the speaker's
       // native clock. No second real-time output or microphone is used.
@@ -149,18 +152,15 @@ export function audio() {
       limiter.knee.value = 14
       limiter.ratio.value = 5
       master.connect(limiter).connect(ctx.destination)
-      prefetch('daybreak')
-      const load = (name: Clip, extension: string) =>
-        read(name, extension)
-          .then((clip) => cache.set(name, clip))
-          .catch(() => console.warn('Unable to load effect', name))
-      for (const name of names) void load(name, 'wav')
-      for (const name of compressed) void load(name, 'mp3')
     }
-    if (ctx.state === 'suspended') void ctx.resume()
+  }
+  function unlock() {
+    prepare()
+    if (ctx?.state === 'suspended') void ctx.resume().catch(() => {})
   }
   addEventListener('pointerdown', unlock)
   addEventListener('keydown', unlock)
+  addEventListener('click', unlock)
 
   function play(name: Clip, gain: number, pitch = 1, pan = 0, delay = 0, offset = 0) {
     const clip = cache.get(name)
@@ -298,8 +298,32 @@ export function audio() {
     current = undefined
   }
   function music(s: World, now: number) {
-    if (!ctx || ctx.state !== 'running') return
+    // Try once when the lobby opens. If the browser suspends the context,
+    // an ordinary lobby gesture resumes it without a second audio graph.
+    if (!ctx && s.phase === 'waiting' && !silent && !triedAutoplay) {
+      triedAutoplay = true
+      try {
+        prepare()
+      } catch {
+        return
+      }
+    }
+    if (!ctx) return
     const cue = scoreAt(s, now)
+    if (!requestedClips) {
+      requestedClips = true
+      // Wait for the yard to load before competing for bandwidth. Let the
+      // lobby music and winter air decode even while waiting for a gesture.
+      prefetch(cue?.name)
+      const load = (name: Clip, extension: string) =>
+        read(name, extension)
+          .then((clip) => cache.set(name, clip))
+          .catch(() => console.warn('Unable to load effect', name))
+      for (const name of compressed) void load(name, 'mp3')
+      prefetch(upcoming(s))
+      for (const name of names) void load(name, 'wav')
+    }
+    if (ctx.state !== 'running') return
     const time = ctx.currentTime
     if (current && (current.name !== cue?.name || needsSeek(current, time, cue.seconds))) fade()
     if (!current && cue) {

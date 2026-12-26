@@ -825,6 +825,7 @@
   #lobby .wordmark {
     font-size: 1.08rem;
   }
+  #room #enable-sound span,
   #room #controls {
     display: none;
   }
