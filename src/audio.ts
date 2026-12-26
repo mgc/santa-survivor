@@ -162,7 +162,7 @@ export function audio() {
   addEventListener('pointerdown', unlock)
   addEventListener('keydown', unlock)
 
-  function play(name: Clip, gain: number, pitch = 1, pan = 0, delay = 0, offset = 0) {
+  function play(name: Clip, gain: number, pitch = 1, pan = 0, delay = 0, offset = 0, excerpt = 0) {
     const clip = cache.get(name)
     if (!clip || offset >= clip.duration) return
     const priority =
@@ -191,6 +191,19 @@ export function audio() {
     } else vol.connect(master!)
     src.onended = () => playing.delete(src)
     playing.add(src)
+    if (excerpt) {
+      // Offsets and lengths are measured in the recording. Fade the edges
+      // of short excerpts so a pitched cut never clicks or leaves a tail.
+      const start = ctx.currentTime + delay
+      const length = Math.min(excerpt, clip.duration - offset)
+      const end = start + length / pitch
+      vol.gain.setValueAtTime(0, start)
+      vol.gain.linearRampToValueAtTime(gain, start + 0.002)
+      vol.gain.setValueAtTime(gain, start + (end - start) * 0.56)
+      vol.gain.linearRampToValueAtTime(0, end)
+      src.start(start, offset, length)
+      return src
+    }
     if (name !== 'step') {
       src.start(ctx.currentTime + delay, offset)
       return src

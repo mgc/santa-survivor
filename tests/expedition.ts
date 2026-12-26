@@ -376,7 +376,19 @@ export class Expedition {
       if (maker.hp && !danger && end - s.now < 6400) break
       if (!p.hp) break
       if (maker.hp && danger) {
-        yield* this.go(id, { x: p.x < 3 ? 8 : -2, z: 1 }, maker, 0.5)
+        const lane = { x: p.x < 3 ? 8 : -2, z: 1 }
+        // Turn back early if a bear occupies the end of the lane. Trying
+        // to slap it out of the way can take the rest of the shift.
+        for (const tick of this.go(id, lane, maker, 0.5)) {
+          yield tick
+          if (
+            dist(p, lane) < 2.5 &&
+            s.enemies.some((e) => e.kind === 'bear' && dist(e, lane) < 2.5)
+          ) {
+            this.input(id, 0, 0, bearing(p, maker))
+            break
+          }
+        }
         continue
       }
       const flank = { x: maker.x + 0.4, z: maker.z + 1.32 }

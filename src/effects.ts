@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { clamp, dist, type Vec } from './game/geometry.ts'
 import { type Elf } from './game/player.ts'
+import type { Melee } from './game/duel.ts'
 import { type World } from './game/world.ts'
 import { mill, chest, tree, wrap } from './game/yard.ts'
 import { attackSpec, coalFlight, santaTempo } from './game/combat.ts'
@@ -13,6 +14,14 @@ import { isToy } from './game/items.ts'
 
 export function effects(s: T.Scene) {
   const sounds = audio()
+  // Use the short crack at the start of the coal recording and the tearing
+  // part of the wrapping sound. The swing itself plays even on a miss.
+  function cut(weapon: Melee, vol: number, pitch: number, side: number) {
+    const heavy = weapon === 'axe' || weapon === 'pickaxe'
+    const rate = pitch * (heavy ? 0.84 : weapon === 'cane' ? 1.53 : 1.16)
+    sounds.play('cinder', (heavy ? 0.59 : 0.37) * vol, rate, side, 0, 0.003, 0.14)
+    sounds.play('wrap', (heavy ? 0.55 : 0.62) * vol, rate * 0.94, side, 0.008, 0.415, 0.26)
+  }
   const count = 512,
     positions = new Float32Array(count * 3),
     speed = new Float32Array(count * 3),
@@ -431,18 +440,9 @@ export function effects(s: T.Scene) {
           case 'chop':
           case 'cut':
           case 'counter':
-            sounds.play(
-              'wallop',
-              (f.kind === 'counter' ? 0.78 : 0.48) * vol,
-              f.kind === 'cut' ? 1.36 * jitter : 0.95 * jitter,
-              side,
-            )
-            sounds.play(f.kind === 'cut' ? 'slap' : 'chop', 0.32 * vol, 1.15 * jitter, side)
-            if (f.kind === 'counter') {
-              if (f.enemyKind === 'wolf')
-                sounds.play('wolf-whine', 0.3 * vol, 1.12 * jitter, side, 0.035)
-              else sounds.play('strike', 0.32 * vol, 1.34 * jitter, side, 0.035)
-            }
+            if (f.weapon) cut(f.weapon, (f.kind === 'counter' ? 1.24 : 1) * vol, jitter, side)
+            if (f.kind === 'counter' && f.enemyKind === 'wolf')
+              sounds.play('wolf-whine', 0.3 * vol, 1.12 * jitter, side, 0.035)
             burst(
               0.7 * f.x + 0.3 * f.from.x,
               y + 0.91,
@@ -461,6 +461,7 @@ export function effects(s: T.Scene) {
             )
             break
           case 'wolfDeath':
+            if (f.weapon) cut(f.weapon, vol, jitter, side)
             sounds.play('wolf-fall', 0.681 * vol, jitter * 0.91, side)
             sounds.play('wolf-whine', 0.328 * vol, jitter * 0.873, side, 0.093)
             break

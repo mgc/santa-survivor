@@ -533,8 +533,6 @@ function sweepRing(ring: T.RingGeometry, boss: Enemy, ground: number, progress: 
 }
 
 export function visitor(scene: T.Scene, m: Models, hand?: T.Vector3) {
-  const ringGeo = new T.RingGeometry(0.926, 1, 48)
-  const timerGeo = new T.RingGeometry(0.72, 0.793, 44)
   const red = new T.MeshBasicMaterial({
     color: 0xff7137,
     transparent: true,
@@ -549,10 +547,10 @@ export function visitor(scene: T.Scene, m: Models, hand?: T.Vector3) {
     side: T.DoubleSide,
     depthWrite: false,
   })
-  function swingMarker(santa: boolean) {
+  function sweepMarker() {
     const target = new T.Group()
-    const circle = new T.Mesh(santa ? ringGeo.clone() : ringGeo, red),
-      timer = new T.Mesh(santa ? ringGeo.clone() : timerGeo, white)
+    const circle = new T.Mesh(new T.RingGeometry(0.926, 1, 48), red),
+      timer = new T.Mesh(circle.geometry.clone(), white)
     circle.rotation.x = timer.rotation.x = -Math.PI / 2
     target.add(circle, timer)
     target.visible = false
@@ -572,12 +570,8 @@ export function visitor(scene: T.Scene, m: Models, hand?: T.Vector3) {
         : kind === 'bear'
           ? bear(m, model)
           : undefined
-    // A bear rears up and a wolf bares its teeth. Only the visitors
-    // on Christmas Eve mark a target on the snow.
-    const marker =
-      !template && (kind === 'santa' || kind === 'minion')
-        ? swingMarker(kind === 'santa')
-        : undefined
+    // Guards signal with their striking arm. Only Santa marks a sweep.
+    const marker = kind === 'santa' ? sweepMarker() : undefined
     if (!template) scene.add(root)
     let phase = 0,
       run = 0,
@@ -630,7 +624,7 @@ export function visitor(scene: T.Scene, m: Models, hand?: T.Vector3) {
       if (swinging) lastStrike = e.attackAt
       else if (stunned || gesture?.kind) lastStrike = 0
       const wind = swinging ? clamp(1 - (e.attackAt - now) / cfg.windup, 0, 1) : 0
-      const lungeTime = kind === 'santa' ? 264 / santaTempo : 264
+      const lungeTime = kind === 'santa' ? 264 / santaTempo : kind === 'minion' ? 145 : 264
       const lunge = clamp(1 - Math.abs(now - lastStrike) / lungeTime, 0, 1)
       const hit =
         (animal
@@ -644,15 +638,8 @@ export function visitor(scene: T.Scene, m: Models, hand?: T.Vector3) {
           z = e.attackPos.z
         const ground = elevation(x, z)
         target.position.set(x, ground + 0.103, z)
-        if (kind === 'santa') {
-          if (newStrike) sweepRing(circle.geometry, e, ground, 1)
-          sweepRing(timer.geometry, e, ground, 0.13 + 0.87 * wind)
-        } else {
-          target.scale.setScalar(cfg.radius)
-          timer.scale.setScalar(0.17 + 1.04 * wind)
-          target.rotation.z = Math.atan((elevation(x + 0.3, z) - elevation(x - 0.3, z)) / 0.6)
-          target.rotation.x = -Math.atan((elevation(x, z + 0.3) - elevation(x, z - 0.3)) / 0.6)
-        }
+        if (newStrike) sweepRing(circle.geometry, e, ground, 1)
+        sweepRing(timer.geometry, e, ground, 0.13 + 0.87 * wind)
       }
       root.position.x = mix(root.position.x, e.x, f)
       root.position.z = mix(root.position.z, e.z, f)
@@ -688,7 +675,8 @@ export function visitor(scene: T.Scene, m: Models, hand?: T.Vector3) {
         1 - Math.exp(-dt * 11),
       )
       phase += dt * (kind === 'santa' ? 3.74 : kind === 'bear' ? 6.97 : 12.9) * run
-      update?.(now * 0.001, phase, run, wind * (1 - lunge), lunge, hit, gesture)
+      const lift = kind === 'minion' ? smooth(wind, 0, 0.55) : wind
+      update?.(now * 0.001, phase, run, lift * (1 - lunge), lunge, hit, gesture)
     }
     function fall(v: Corpse, age: number, x: number, z: number) {
       if (id === -v.id && settled) return

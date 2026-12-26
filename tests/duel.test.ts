@@ -118,6 +118,7 @@ test('standing axe spam loses. A chain of four parries and counters wins', () =>
       assert.equal(wolf.hp, 0)
       assert.equal(parries, 4)
       assert.equal(a.hp, 100)
+      assert(s.flashes.some((f) => f.kind === 'wolfDeath' && f.weapon === 'axe'))
     } else {
       assert.equal(a.hp, 0)
       assert(wolf.hp > 0)
@@ -265,7 +266,7 @@ test('a candy cane counter deals 11 damage after a parry', () => {
   t.send('a', 'click', {}, 0)
   t.advance(120)
   assert.equal(wolf.hp, 81)
-  assert(s.flashes.some((event) => event.kind === 'counter'))
+  assert(s.flashes.some((event) => event.kind === 'counter' && event.weapon === 'cane'))
 })
 
 test('a solo cane rush wins just before the third bite, but one missed finish loses', () => {

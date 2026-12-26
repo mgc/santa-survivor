@@ -95,11 +95,15 @@ function hint(kind: (typeof trials)[number], kit: number) {
     case 'wolf':
       return hints[kit]
     case 'bear':
-      return 'Watch the front paws. Dodge as they drop, then strike. Below half health the bear bites faster.'
+      return kit === 3
+        ? 'Thick fur absorbs most of a slap. Mittens deal just ' +
+            mittenDamage('bear') +
+            ' damage. Dodge as the paws drop.'
+        : 'Watch the front paws. Dodge as they drop, then strike. At half health the bear bites faster.'
     case 'minion':
       return kit === 3
         ? 'Bait a swing, then dodge. Pair slaps with a friend to interrupt it.'
-        : 'Watch the raised arm. Parry the downswing or dodge out of the ring and counter.'
+        : 'Watch the raised arm. Parry the downswing or dodge to the side, then counter.'
     case 'santa':
       return 'Deal 120 damage. Dodge the sweep, jump the stomp and run clear of flaming coal.'
     case 'crows':
@@ -221,7 +225,7 @@ export function practice(send: (msg: object) => void) {
       parry: 'Parry!',
       block: 'Blocked',
       counter: 'Counter!',
-      glance: '−' + mittenDamage,
+      glance: foe ? '−' + mittenDamage(foe.kind) : '',
       teamSlap: 'Team hit!',
       wolfBite: 'Bitten',
       bearBite: 'Bitten',

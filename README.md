@@ -7,8 +7,8 @@ Run `pnpm wolf` and open the [practice room](http://127.0.0.1:4197/). Play solo 
 | Encounter | What to watch for |
 | --- | --- |
 | Wolf | Watch the eyes and shoulders. A late parry gives the axe time to counter. Nine mitten hits will finish a fresh wolf. |
-| Bear | Watch both front paws. Two bites can down you. The next wind-up gets shorter at half health. |
-| Minion | Watch the raised arm. Turn the swing aside, or land two slaps together to interrupt it. |
+| Bear | Watch both front paws. Two bites can down you. Mittens deal just 2 damage per slap. The next wind-up gets shorter at half health. |
+| Minion | Watch the raised arm. The swing lands in 480 ms. Turn it aside, or land two slaps together to interrupt it. |
 | Crows | Clear three dives at Timber Run. When the wings fold, dodge, jump, change direction or raise a weapon. |
 | Santa | Deal 120 damage. Evade or parry his sweep, jump the stomp and run out of the coal mark. Practice isolates the boss. The campaign keeps the full siege and reinforcements. |
 

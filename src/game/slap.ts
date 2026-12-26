@@ -51,6 +51,7 @@ export function impact(p: Elf, id: string | number | undefined, s: World) {
   if (!q || !p.hp || dist(p, q) > reach(q) + 0.18 || !clear(p, q, undefined, s)) return
   if ('kind' in q) {
     if (!q.hp) return
+    const damage = mittenDamage(q.kind)
     const first = q.mitten
     if (
       (q.kind === 'wolf' || q.kind === 'minion') &&
@@ -59,14 +60,14 @@ export function impact(p: Elf, id: string | number | undefined, s: World) {
       s.now - first.at < 520
     ) {
       delete q.mitten
-      strike(s, q, mittenDamage, p, 1.25, false, 'teamSlap')
+      strike(s, q, damage, p, 1.25, false, { kind: 'teamSlap' })
       q.readyAt = s.now + 1000
       return
     }
     // A slap can finish any wounded foe. Bears and Santa hold their ground.
-    if (q.kind === 'santa' || q.hp <= mittenDamage)
-      return strike(s, q, mittenDamage, p, 0, false, 'glance')
-    q.hp -= mittenDamage
+    if (q.kind === 'santa' || q.hp <= damage)
+      return strike(s, q, damage, p, 0, false, { kind: 'glance' })
+    q.hp -= damage
     q.mitten = { at: s.now, by: p.id }
     flash(s, 'glance', q, p, { victimId: p.id })
   } else if ('hp' in q) {

@@ -12,6 +12,7 @@ import { newMachine, type Machine } from './machine.ts'
 import type { Elf } from './player.ts'
 import type { Design } from './designs.ts'
 import type { Difficulty } from './difficulty.ts'
+import type { Melee } from './duel.ts'
 
 export type Drop = Vec & { item: Item; at: number; from: Vec; height?: number }
 export type Phase =
@@ -155,6 +156,7 @@ export type Flash = Vec & {
   barrelId?: number
   crowId?: number
   enemyKind?: EnemyKind
+  weapon?: Melee
   victimId?: string
 }
 

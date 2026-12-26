@@ -2,7 +2,7 @@
 import { timber } from './terrain.ts'
 import { bearing, dist, type Vec } from './geometry.ts'
 import type { Elf } from './player.ts'
-import type { World } from './world.ts'
+import type { EnemyKind, World } from './world.ts'
 
 export const trials = ['wolf', 'bear', 'minion', 'crows', 'santa'] as const
 export const swings = {
@@ -25,7 +25,7 @@ export const dodgeTime = 235,
   guardDelay = 975,
   guardTime = 600
 export const parryTime = (kind: Melee) => (kind === 'sword' ? 230 : 175)
-export const mittenDamage = 11
+export const mittenDamage = (kind: EnemyKind) => (kind === 'bear' ? 2 : 11)
 export const mittenDelay = 540
 export const bufferTime = 155
 export function melee(k: unknown): k is Melee {

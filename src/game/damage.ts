@@ -50,7 +50,7 @@ export function flash(
   kind: Flash['kind'],
   at: Vec,
   from: Vec = at,
-  details?: Pick<Flash, 'victimId' | 'barrelId' | 'crowId' | 'enemyKind'>,
+  details?: Pick<Flash, 'victimId' | 'barrelId' | 'crowId' | 'enemyKind' | 'weapon'>,
 ) {
   s.flashes.push({
     id: ++s.serial,
@@ -96,7 +96,7 @@ export function strike(
   from: Vec,
   push = 0,
   automatic = false,
-  cue?: 'counter' | 'cut' | 'chop' | 'glance' | 'teamSlap',
+  cue?: { kind: 'counter' | 'cut' | 'chop'; weapon: Melee } | { kind: 'glance' | 'teamSlap' },
 ) {
   if (!e.hp) return
   // Defenses buy rescue time and clear minions. Santa must be driven over
@@ -107,11 +107,11 @@ export function strike(
   e.hitAt = s.now
   flash(
     s,
-    e.kind === 'wolf' && !e.hp ? 'wolfDeath' : (cue ?? 'hit'),
+    e.kind === 'wolf' && !e.hp ? 'wolfDeath' : (cue?.kind ?? 'hit'),
     e,
     from,
     cue && 'id' in from && typeof from.id === 'string'
-      ? { victimId: from.id, enemyKind: e.kind }
+      ? { victimId: from.id, enemyKind: e.kind, ...('weapon' in cue ? { weapon: cue.weapon } : {}) }
       : undefined,
   )
   if (push > 0 && e.kind !== 'santa') {
@@ -286,15 +286,10 @@ export function contact(s: World, p: Elf, k: Melee) {
       const base = q.kind === 'santa' ? (k === 'cane' ? 12 : weaponStats[k].damage) : cfg.damage
       const amount = base + (open ? cfg.counter - cfg.damage : 0) + (heavy ? 12 : 0)
       q.recoil = Math.sin(bearing(q, p) - q.yaw) >= 0 ? -1 : 1
-      strike(
-        s,
-        q,
-        amount,
-        p,
-        stagger ? (heavy ? 0.85 : 1.35) : 0,
-        false,
-        open ? 'counter' : isToolWeapon(k) ? 'chop' : 'cut',
-      )
+      strike(s, q, amount, p, stagger ? (heavy ? 0.85 : 1.35) : 0, false, {
+        kind: open ? 'counter' : isToolWeapon(k) ? 'chop' : 'cut',
+        weapon: k,
+      })
       q.opening = 0
       m.hit = s.now
     } else if ('hp' in q) hurt(s, q, Math.ceil(weaponStats[k].damage * 0.45), p)

@@ -62,7 +62,7 @@ function encounter(kind: EnemyKind = 'santa') {
   return { s, boss, scene, hand, frame }
 }
 
-test('animals telegraph bites with their bodies while minions still mark the snow', () => {
+test('animals and guards telegraph with their bodies without marking the snow', () => {
   for (const kind of ['wolf', 'bear', 'minion'] as const) {
     const { s, boss: foe, scene, frame } = encounter(kind)
     const player = newElf(0)
@@ -71,9 +71,15 @@ test('animals telegraph bites with their bodies while minions still mark the sno
     foe.attackPos = { x: player.x, z: player.z }
     foe.attackAt = 10_000
     if (kind === 'minion') {
-      assert.equal(frame(foe.attackAt - 210), 2)
+      assert.equal(frame(foe.attackAt - attackSpec(foe).windup), 0)
+      const arm = scene.getObjectByName('GuardArm')!
+      const rest = arm.rotation.x
+      assert.equal(frame(foe.attackAt - 210), 0)
+      const raised = arm.rotation.x
+      assert(raised > rest + 1.5)
       assert.equal(threat(s, player), 'Minion · Dodge!')
       assert.equal(frame(foe.attackAt), 0)
+      assert(arm.rotation.x < raised - 0.75)
       continue
     }
     const near = kind === 'wolf' ? 'Wolf nearby' : 'Bear nearby'

@@ -17,7 +17,7 @@ export const lungeReach = 0.84
 export const creature = {
   wolf: { hp: 92, speed: 6.05, reach: 1.75, windup: 440, recover: 760, radius: 1.82, damage: 36 },
   bear: { hp: 144, speed: 3.05, reach: 2.3, windup: 1150, recover: 1450, radius: 2.58, damage: 52 },
-  minion: { hp: 48, speed: 3.55, reach: 1.7, windup: 680, recover: 990, radius: 1.7, damage: 24 },
+  minion: { hp: 48, speed: 3.55, reach: 1.7, windup: 480, recover: 700, radius: 1.7, damage: 24 },
   santa: {
     hp: 6500,
     speed: 2.72,

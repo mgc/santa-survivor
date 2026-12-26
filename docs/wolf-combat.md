@@ -22,7 +22,7 @@ Shift starts a 235 ms dodge in the movement direction, or backward from rest. Th
 
 ## Mittens
 
-Each slap takes 167 ms to land. Slaps against enemies can start 540 ms apart. A tap in the last 155 ms of recovery queues one follow-up against that same target. A miss cannot redirect the queued slap onto a friend. A slap does 11 damage and can finish a wounded enemy. No enemy recovers health.
+Each slap takes 167 ms to land. Slaps against enemies can start 540 ms apart. A tap in the last 155 ms of recovery queues one follow-up against that same target. A miss cannot redirect the queued slap onto a friend. A slap deals 2 damage to bears and 11 to other enemies. A slap can finish a wounded enemy. No enemy recovers health.
 
 A wolf takes nine hits. A solo player who tapped as quickly as possible landed six in the browser before the third bite, leaving the wolf at 26 HP. A second player can interrupt a wolf or guard by landing a slap less than 520 ms after a teammate's slap. The two players see the same shove and hear a heavier impact. Practice also calls out a team hit.
 
@@ -45,9 +45,11 @@ The wolf playtest exposed two problems with extending one set of rules everywher
 | Encounter | Read the attack | Result on Easy |
 | --- | --- | --- |
 | Bear | Both paws lift. The growl rises in pitch at half health. | 144 HP. Two 52-damage bites drop a healthy elf. The next wind-up shortens from 1,150 to 865 ms. Rapid solo attacks lost with every melee kit. Seven clean axe counters won. |
-| Tin guard | One arm rises over a fixed ground mark. | 48 HP. A 680 ms swing deals 24 damage. A sword can clear a lone guard quickly. Repeated cane shoves and sword finishers meet 2.05 s of stagger resistance. |
+| Tin guard | The striking arm lifts. There is no circle on the snow. | 48 HP. A 480 ms swing deals 24 damage. Recovery takes 700 ms. A sword can clear a lone guard quickly. Repeated cane shoves and sword finishers meet 2.05 s of stagger resistance. |
 | Crows | Watch the wings fold as the bird commits to its line. | A dive deals 15 damage. Guard from any direction, jump, turn sharply or dodge. Three safe passes clear the shared drill. |
 | Santa | Read the raised arm, boot or coal. | Each unopposed impact deals 100 damage. The 120-damage drill isolates the boss. The campaign retains the 16% retreat threshold and reinforcements. |
+
+The swing sound starts as the weapon moves. Contact adds a short crack and a tearing sound, pitched lower for an axe and higher for a candy cane. The server identifies the weapon on each hit, so teammates hear the same kind of impact even if the attacker has already changed equipment.
 
 ## Verification
 

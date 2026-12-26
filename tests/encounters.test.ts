@@ -57,7 +57,9 @@ for (const kind of ['bear', 'minion'] as const) {
       assert.equal(foe.hp, foe.maxHp)
       t.advance(1)
       assert.equal(foe.hp, foe.maxHp - 23)
-      assert(s.flashes.some((f) => f.kind === 'counter' && f.enemyKind === kind))
+      assert(
+        s.flashes.some((f) => f.kind === 'counter' && f.enemyKind === kind && f.weapon === 'axe'),
+      )
       t.advance(swings.axe.recover - swings.axe.contact)
       t.send('a', 'click', {}, 0)
       t.advance(swings.axe.contact)
@@ -65,6 +67,19 @@ for (const kind of ['bear', 'minion'] as const) {
     }
   })
 }
+
+test('a hit identifies the striking weapon at contact for every listener', () => {
+  for (const kit of ['sword', 'axe', 'cane', 'pickaxe'] as const) {
+    const { t, s } = face('bear', kit)
+    t.send('a', 'click')
+    t.advance(swings[kit].contact - 1)
+    assert(!s.flashes.some((f) => f.weapon))
+    t.advance(1)
+    const hit = s.flashes.at(-1)
+    assert.equal(hit?.weapon, kit)
+    assert.equal(hit?.kind, kit === 'axe' || kit === 'pickaxe' ? 'chop' : 'cut')
+  }
+})
 
 test('a cane can interrupt a guard once per exchange, but cannot move the bear', () => {
   for (const kind of ['minion', 'bear'] as const) {
@@ -91,6 +106,33 @@ test('a cane can interrupt a guard once per exchange, but cannot move the bear',
   }
 })
 
+test('bear fur reduces each slap to two damage, including a finishing blow', () => {
+  const { t, s, foe } = face('bear', 'mittens')
+  for (let hit = 1; hit <= 72; hit++) {
+    t.send('a', 'f')
+    t.advance(tune.windup)
+    assert.equal(foe.hp, 144 - 2 * hit)
+    t.advance(540 - tune.windup)
+  }
+  assert.equal(s.corpses[0]?.kind, 'bear')
+})
+
+test('a minion winds up in 480 ms and starts its next swing after 700 ms', () => {
+  const { t, a, s, foe } = face('minion')
+  const start = s.now
+  assert.equal(foe.attackAt, start + 480)
+  t.game.step(foe.attackAt - 1)
+  assert.equal(a.hp, 100)
+  t.game.step(foe.attackAt)
+  assert.equal(a.hp, 76)
+  t.game.step(start + 1179)
+  assert.equal(foe.attackAt, 0)
+  t.game.step(start + 1180)
+  assert.equal(foe.attackAt, start + 1660)
+  t.game.step(foe.attackAt)
+  assert.equal(a.hp, 52)
+})
+
 test('two different slappers can interrupt a guard but cannot stun a bear', () => {
   for (const kind of ['minion', 'bear'] as const) {
     const { t, s, foe } = face(kind, 'mittens')
@@ -100,7 +142,7 @@ test('two different slappers can interrupt a guard but cannot stun a bear', () =
     assert(foe.attackAt > s.now)
     t.send('b', 'f')
     t.advance(167)
-    assert.equal(foe.hp, foe.maxHp - 22)
+    assert.equal(foe.hp, foe.maxHp - (kind === 'bear' ? 4 : 22))
     assert.equal(foe.attackAt === 0, kind === 'minion')
     assert.equal(s.flashes.at(-1)?.kind, kind === 'minion' ? 'teamSlap' : 'glance')
   }
