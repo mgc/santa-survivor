@@ -1,5 +1,6 @@
 import {
   mittenDamage,
+  mittenDelay,
   dodgeDelay,
   guardDelay,
   guarding,
@@ -135,9 +136,11 @@ export function practice(send: (msg: object) => void) {
             ? 'Guard'
             : dodging(p, now)
               ? 'Dodge'
-              : p.melee && now - p.fireAt < recovery(p.melee)
-                ? 'Swing'
-                : 'Ready',
+              : p.swingAt && now - p.swingAt < mittenDelay
+                ? 'Slap'
+                : p.melee && now - p.fireAt < recovery(p.melee)
+                  ? 'Swing'
+                  : 'Ready',
     )
     const event = s.flashes.findLast((f) => f.victimId === p.id && now - f.at < 365)
     const words = {
@@ -180,7 +183,7 @@ export function practice(send: (msg: object) => void) {
       actions,
       '<kbd>WASD</kbd> Move &nbsp; ' +
         (index === 3
-          ? '<kbd>F</kbd> Slap'
+          ? '<kbd>F</kbd> Slap' + cooldown(p.swingAt, mittenDelay)
           : '<kbd>Click</kbd> / <kbd>C</kbd> Strike &nbsp; <kbd>RMB</kbd> Guard' +
             cooldown(p.guardAt, guardDelay)) +
         ' &nbsp; <kbd>Shift</kbd> Dodge' +

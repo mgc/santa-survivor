@@ -156,7 +156,8 @@ function menuChanged() {
   // Called in the selection or dismissal gesture so the browser can grant
   // lock immediately. Clearing the drag also rules out a stray release.
   if (hud.modal || dialog.open) {
-    if (state && room && state.players[room.sessionId]?.melee) press({ key: 'unqueue' })
+    const p = room && state?.players[room.sessionId]
+    if (p?.melee || p?.swingAt) press({ key: 'unqueue' })
     clear()
   }
   syncMouse()

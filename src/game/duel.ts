@@ -24,6 +24,7 @@ export const dodgeTime = 235,
   guardTime = 600
 export const parryTime = (kind: Melee) => (kind === 'sword' ? 230 : 175)
 export const mittenDamage = 11
+export const mittenDelay = 540
 export const bufferTime = 155
 export function melee(k: unknown): k is Melee {
   return k === 'axe' || k === 'pickaxe' || k === 'sword' || k === 'cane'

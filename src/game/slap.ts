@@ -1,4 +1,4 @@
-import { mittenDamage } from './duel.ts'
+import { mittenDamage, mittenDelay } from './duel.ts'
 import { bearing, dist } from './geometry.ts'
 import { clear, near } from './movement.ts'
 import { releaseHand } from './inventory.ts'
@@ -15,7 +15,8 @@ export function canSlap(p: Elf, q: Victim, now: number, s?: World) {
   return (
     tune.slap &&
     p.hp > 0 &&
-    (!p.swingAt || now - p.swingAt >= tune.cooldown) &&
+    (!p.swingAt ||
+      now - p.swingAt >= ('kind' in q && q.kind === 'wolf' ? mittenDelay : tune.cooldown)) &&
     (!('hp' in q) || q.hp > 0) &&
     (!('explosive' in q) || (q.explodeAt === undefined && q.carrier !== p.id)) &&
     (!('y' in q) || Math.abs(q.y - p.y) < 1.9) &&
@@ -23,16 +24,16 @@ export function canSlap(p: Elf, q: Victim, now: number, s?: World) {
   )
 }
 
-export function slapTarget(p: Elf, s: World) {
+export function slapTarget(p: Elf, s: World, now = s.now) {
   const score = (q: Victim) =>
     dist(p, q) - 1.52 * Math.cos(bearing(p, q) - p.yaw) - Number('kind' in q) * 0.5
   return [...online(s).filter((q) => q.id !== p.id), ...s.enemies, ...s.barrels]
-    .filter((q) => canSlap(p, q, s.now, s))
+    .filter((q) => canSlap(p, q, now, s))
     .sort((a, b) => score(a) - score(b))[0] as Victim | undefined
 }
-export function swing(p: Elf, s: World) {
+export function swing(p: Elf, s: World, expected?: number) {
   const q = slapTarget(p, s)
-  if (!q) return
+  if (!q || (expected !== undefined && q.id !== expected)) return
   p.swingAt = s.now
   p.aim = bearing(p, q)
   p.face = p.aim

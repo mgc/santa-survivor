@@ -6,7 +6,7 @@ Run `pnpm wolf` and open the [practice yard](http://127.0.0.1:4197/). This separ
 
 Use WASD to move and the mouse to aim. Click or press C to attack. F slaps. Shift dodges along your movement direction or backwards from rest. Tap the right mouse button to guard with a weapon. Face the wolf and time it just before contact to parry. Watch its eyes and shoulders. After a miss or parry there is a short opening for a counterattack. A sword's third cut staggers. A cane pushes enemies away. The wolf resists repeated shoves.
 
-A fresh practice wolf takes nine mitten hits. Damage sticks, even when you retreat. One slap leaves its bite on course. If two different elves land slaps within 520 ms, the second interrupts the bite and knocks the wolf back. Spread out so you don't slap a friend.
+A fresh practice wolf takes nine mitten hits. Tap F to slap every 540 ms. A slightly early tap queues one follow-up on the same wolf. Damage sticks, even when you retreat. One slap leaves its bite on course. If two different elves land slaps within 520 ms, the second interrupts the bite and knocks the wolf back. Spread out so you don't slap a friend.
 
 In a regular campaign the new melee timing, dodge and guard activate within nine metres of a live wolf. Only wolf bites can be parried or evaded with the short protection window. The campaign keeps its existing inventory keys and R still snatches.
 

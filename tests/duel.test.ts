@@ -32,7 +32,27 @@ test('a lone elf trading slaps for bites dies well before the ninth hit', () => 
     t.step()
   }
   assert.equal(a.hp, 0)
-  assert(wolf.hp > 46 && wolf.hp < 92)
+  assert.equal(wolf.hp, 92 - 5 * 11)
+})
+test('rapid slaps wait 540 ms, buffer one hit, and never retarget a friend', () => {
+  const { t, a, s, wolf } = fight('mittens')
+  t.send('a', 'f', {}, 0)
+  const start = s.now
+  t.advance(400)
+  for (let i = 0; i < 5; i++) t.send('a', 'f', {}, 0)
+  t.advance(139)
+  assert.equal(a.swingAt, start)
+  t.advance(1)
+  assert.equal(a.swingAt, start + 540)
+  t.advance(167)
+  assert.equal(wolf.hp, 70)
+  t.advance(233)
+  t.send('a', 'f', {}, 0)
+  t.by('b', a, 0, -1.2)
+  wolf.x += 4
+  t.advance(900)
+  assert.equal(a.swingAt, start + 540)
+  assert.equal(t.b.hitAt, 0)
 })
 test('two elves can repeatedly rescue each other with paired slaps', () => {
   const { t, wolf, a, s } = fight('mittens')

@@ -6,6 +6,7 @@ import {
   guardDelay,
   locked,
   melee,
+  mittenDelay,
   swings,
   wolfNear,
 } from './duel.ts'
@@ -20,7 +21,7 @@ import { walk } from './movement.ts'
 import { weapons } from './items.ts'
 import { newElf, keys, type Action, type Input, type Elf } from './player.ts'
 import { tune } from './rules.ts'
-import { impact, swing } from './slap.ts'
+import { impact, slapTarget, swing } from './slap.ts'
 import { arrive, Battle, cancelAttacks, wildlife } from './combat.ts'
 import { Flock } from './crows.ts'
 import {
@@ -41,7 +42,7 @@ import { patches, spawn } from './yard.ts'
 type Pad = Input & {
   at: number
   latest: number
-  queued?: { item: number; at: number; yaw: number }
+  queued?: { item: number; at: number; yaw: number } | { slap: number; at: number }
   pending?: number
   victim?: number | string
 }
@@ -308,7 +309,18 @@ export class Shift {
       const next = u.queued
       if (next && now >= next.at) {
         u.queued = undefined
-        if (
+        if ('slap' in next) {
+          // A follow-up is only for the enemy targeted on the early tap.
+          if (
+            this.slapEnabled &&
+            p.hp &&
+            !p.impactAt &&
+            !locked(p, now) &&
+            !dodging(p, now) &&
+            !guarding(p, now)
+          )
+            u.victim = swing(p, s, next.slap)
+        } else if (
           p.hp &&
           p.hand?.id === next.item &&
           melee(p.hand.kind) &&
@@ -390,7 +402,8 @@ export class Shift {
       return
     }
     if (m.key === 'buy' || m.key === 'undo') return edit(s, p, m.choice, m.key === 'undo', m.price)
-    if (m.key !== 'click' || m.choice !== undefined) u.queued = undefined
+    if (m.key !== 'click' || m.choice !== undefined || (u.queued && 'slap' in u.queued))
+      u.queued = undefined
     if (!live(s) || !p.hp || p.impactAt || dodging(p, now) || guarding(p, now) || locked(p, now))
       return
     p.yaw = m.yaw
@@ -428,9 +441,17 @@ export class Shift {
       case 'jump':
         if (p.y === 0 && p.vy === 0 && !p.on && !p.sled) p.vy = tune.jump
         return
-      case 'f':
-        if (this.slapEnabled) u.victim = swing(p, s)
+      case 'f': {
+        if (!this.slapEnabled) return
+        const at = p.swingAt + mittenDelay
+        if (p.swingAt && s.now < at && at - s.now <= bufferTime) {
+          const q = slapTarget(p, s, at)
+          if (q && 'kind' in q && q.kind === 'wolf') u.queued = { slap: q.id, at }
+          return
+        }
+        u.victim = swing(p, s)
         return
+      }
       case 'lift':
         return lift(s, p)
       case 'ride':
