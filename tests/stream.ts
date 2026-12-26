@@ -131,8 +131,10 @@ stream.unanimous()
 opening()
 
 const seconds = +((stream.s.now - start) / 1000).toFixed(2)
-assert(seconds > 6400)
-assert(stream.stats.updates > 190000)
+// Both five-day calendars run at full speed, with eight 90-second votes.
+const calendars = 10 * (tune.duration / 1000) + 8 * 90
+assert(seconds > calendars + combat.seconds)
+assert(stream.stats.updates > (calendars + combat.seconds) * tune.hz)
 assert(stream.stats.maxFullInterval <= 4000 + Math.ceil(1000 / tune.hz))
 const report = {
   setup:

@@ -16,22 +16,68 @@ import {
   shots,
   sleep,
   take,
+  target,
   tune,
   until,
   deliver,
 } from './driver.mjs'
-import { arrive, buy, collect, gather, make, stow, store, walkTo, seconds } from './journey.mjs'
+import {
+  arrive,
+  buy,
+  collect,
+  equip,
+  gather,
+  make,
+  stow,
+  store,
+  walkTo,
+  seconds,
+} from './journey.mjs'
 import { designs, buyBlock, price } from '../src/game/designs.ts'
 import { demand } from '../src/game/orders.ts'
 import { ingredients, emptyStock } from '../src/game/items.ts'
 import { recipes, crafts } from '../src/game/recipes.ts'
 import { east, fen, mill, patches } from '../src/game/yard.ts'
 import { replay } from './driver.mjs'
+import { shotTargets, weaponStats } from '../src/game/damage.ts'
 import { slapTarget } from '../src/game/slap.ts'
 
 const round = (t) => Math.round(t * 1000) / 1000
 const asClock = (s) => round(seconds(s))
 const beforeBell = (s) => s.deadline - s.now
+// Capture the actual roll shared by this crew, including mornings when
+// the flock was present but no one went close enough to disturb it.
+export function watchRidge({ crew }, log) {
+  const first = crew[0]
+  const birds = first.s.crows
+  const eligible = log.day >= 2 && log.day <= 4
+  assert(birds.length === 0 || (eligible && birds.length === 3))
+  for (const a of crew) assert.deepEqual(a.s.crows, birds)
+  const ridge = (log.ridge = { perched: birds.length, calls: 0, dives: 0, hits: [] })
+  if (!birds.length) return
+  const { round, started } = first.s
+  let latest = 0
+  first.observe = (s) => {
+    if (s.round !== round) {
+      first.observe = undefined
+      return
+    }
+    for (const f of s.flashes) {
+      if (f.id <= latest) continue
+      latest = f.id
+      if (f.kind === 'caw') {
+        ridge.calls++
+        if (s.crows[f.crowId]?.mode === 'dive') ridge.dives++
+      }
+      if (f.kind === 'crowHit')
+        ridge.hits.push({
+          elf: s.players[f.victimId].name,
+          crow: f.crowId,
+          seconds: (f.at - started) / 1000,
+        })
+    }
+  }
+}
 export function compare(d) {
   const { s } = d.crew[0]
   for (const a of d.crew.slice(1)) {
@@ -55,7 +101,7 @@ export function compare(d) {
     }
   }
 }
-async function waitDay(a, test, end = 545000) {
+async function waitDay(a, test, end = tune.duration + 5000) {
   const limit = Date.now() + end
   while (!test()) {
     if (Date.now() >= limit || a.s.phase !== 'working')
@@ -143,15 +189,28 @@ async function protect(a, record) {
     await walkTo(a, friend, 1.38)
     await action(a, 'revive')
     await until(() => a.s.players[friend.id].hp > 0, 2000, 'revive ' + friend.name)
-    record.revives = (record.revives || 0) + 1
+    const up = a.s.players[friend.id]
+    assert.equal(up.hp, 50)
+    record.rescues ??= []
+    record.rescues.push({ by: a.p.name, elf: up.name, hp: up.hp, at: asClock(a.s) })
+    record.revives = record.rescues.length
     await shot(a, 'rescue-' + a.s.day)
     return
   }
   const enemy = closest(a)
-  if (!enemy || dist(a.p, enemy) > 2.25 || a.s.now - a.p.swingAt < tune.cooldown) return
+  if (!enemy) return
+  const axe = a.p.hand?.kind === 'axe'
+  if (dist(a.p, enemy) > (axe ? 2.4 : 2.25)) return
+  if (axe ? a.s.now - a.p.fireAt < weaponStats.axe.cooldown : a.s.now - a.p.swingAt < tune.cooldown)
+    return
   await face(a, enemy)
-  if (slapTarget(a.p, a.s)?.id !== enemy.id) return
-  await key(a, 'f')
+  if (axe) {
+    if (shotTargets(a.s, a.p, 'axe')[0]?.id !== enemy.id) return
+    await key(a, 'c')
+  } else {
+    if (slapTarget(a.p, a.s)?.id !== enemy.id) return
+    await key(a, 'f')
+  }
   record.defended = (record.defended || 0) + 1
   if (record.defended === 1) await shot(a, 'defend-' + a.s.day + '-' + a.p.name)
 }
@@ -196,11 +255,35 @@ export async function trip(a, n, record) {
   record.atChest = asClock(a.s)
   record.trip = (a.s.now - start) / 1000
   console.log('Wisp Fen, returning', n, 'in', record.trip, 's')
+  // The wolf can outrun the base runner and down the maker at the
+  // chute in three bites. Unload first, then bring the axe across the
+  // deck. A second pair of mittens can also interrupt the wolf.
   const end = Date.now() + 15000
+  const axe = a.p.pack.find((q) => q?.kind === 'axe')
+  if (axe && a.p.hp) await equip(a, 'axe')
   while (Date.now() < end && a.s.phase === 'working') {
+    const e = closest(a)
+    if (a.p.hp && !fallen(a) && e && dist(a.p, e) > 2.2 && dist(a.p, e) < 14 && dist(e, mill) < 5) {
+      await walkTo(a, { x: mill.x - 0.8, z: mill.z + 2 }, 1.15, false)
+    }
     await protect(a, record)
-    await sleep(141)
+    // A second wolf can down the rescuer as well. Once both elves
+    // are back up, recover the same axe before it blocks the chute.
+    const lost = axe && !a.p.hand && a.s.dropped.find((q) => q.item.id === axe.id)
+    const threat = closest(a)
+    if (lost && a.p.hp && !fallen(a) && (!threat || dist(a.p, threat) > 4.5)) {
+      await walkTo(a, lost, 1.38)
+      await face(a, lost)
+      if (target(a.p, a.s)?.drop?.item.id === axe.id) {
+        await action(a, 'drop')
+        await until(() => a.p.hand?.id === axe.id, 1800, 'lost axe')
+        record.recoveredAxe = axe.id
+        await shot(a, 'recovered-axe-' + a.s.day)
+      }
+    }
+    await sleep(110)
   }
+  if (axe && a.p.hp && a.p.hand?.id === axe.id && a.s.phase === 'working') await stow(a)
 }
 async function supply(a, jobs, day) {
   const log = day.loads
@@ -281,6 +364,38 @@ export async function work(d, day, recovery) {
   day.filled = asClock(red.s)
   console.log('last delivery day', day.day, 'at', day.filled)
   await shot(red, (outstanding.length && day.day === 5 ? 'owing-' : 'lit-') + day.day)
+}
+
+async function visitRidge(d, day) {
+  // Spend part of a real shift's spare time in the northern clearing.
+  // Blue stays in the yard. The approach is identical on a quiet day.
+  const [red, blue] = d.crew
+  const ridge = day.ridge
+  ridge.departed = asClock(red.s)
+  await walkTo(red, { x: 12, z: -71.5 })
+  await walkTo(red, { x: 10.9, z: -74.2 }, 0.25, false)
+  await look(red, 0.36, -94)
+  await shot(red, 'roost-' + day.day)
+  await walkTo(red, { x: 12, z: -77.6 }, 0.31, false)
+  ridge.arrived = asClock(red.s)
+  if (ridge.perched) {
+    await agree(d.crew, (a) => a.s.blood.length > 0, 6500, 'hit in the clearing')
+    assert.equal(red.p.hp, 85)
+    assert.deepEqual(red.s.blood, blue.s.blood)
+    assert.equal(red.s.blood.at(-1)[6], 15)
+    await sleep(232)
+  } else {
+    await sleep(3500)
+    assert.deepEqual(red.s.crows, [])
+    assert.equal(red.p.hp, 100)
+  }
+  await shot(red, 'clearing-' + day.day)
+  await walkTo(red, { x: 12, z: -68.5 }, 0.41, false)
+  await look(red, Math.PI, 94)
+  await walkTo(red, { x: 1.4, z: 10.65 })
+  assert(red.s.crows.every((q) => q.mode === 'perch'))
+  ridge.returned = asClock(red.s)
+  console.log('Timber Run', day.day, JSON.stringify(ridge))
 }
 
 export async function finishShift(d, day) {
@@ -416,7 +531,7 @@ export async function campaign(d, report) {
     await settleCrew(d)
     const s = red.s
     assert.equal(s.day, day)
-    assert.equal(s.deadline - s.started, 540000)
+    assert.equal(s.deadline - s.started, 360000)
     const current = {
       day,
       duration: s.deadline - s.started,
@@ -430,6 +545,7 @@ export async function campaign(d, report) {
       loads: [],
       parcels: [],
     }
+    watchRidge(d, current)
     if (day === 1 && !recovery) {
       current.opening = report.initial.orders
       current.openStock = report.initial.stock
@@ -444,6 +560,8 @@ export async function campaign(d, report) {
     }
     if (day === 5 && catchup) await retrieve(d, current, report.days[3].stored)
     await work(d, current, recovery)
+    if (report.mode === 'campaign' && (day === 2 || day === 3) && current.filled < 168)
+      await visitRidge(d, current)
     await finishShift(d, current)
     await phase(d.crew, 'tally', 9400)
     compare(d)

@@ -2,7 +2,7 @@ import { forest, routes, west, east, type Patch, patches } from '../game/yard.ts
 import { dist, type Vec } from '../game/geometry.ts'
 import type { Elf } from '../game/player.ts'
 import { type World, online } from '../game/world.ts'
-import { destination, places, type Destination } from './guide.ts'
+import { branches, destination, places, type Destination } from './guide.ts'
 import { icon } from './icons.ts'
 import { colors, duskTime, txt } from './signs.ts'
 
@@ -48,9 +48,9 @@ function woodcut() {
     [eastX, eastY] = xy(east)
   const pins = [
     ['split', 34, 15],
-    ['timber', 93, 14],
+    ['timber', 97, 10],
     ['fen', 131, 39],
-    ['holly', 32, 72],
+    ['holly', 30, 93],
     ['chest', 119, 116],
   ] as const
   const anchors = pins
@@ -149,6 +149,31 @@ export function mapView(s: World, p: Elf, where?: Destination) {
           .map(wisp)
           .join('')
       : ''
+  // These are the four boughs a pair can pick. Taller stacks can still use
+  // the pinecone stock button to locate the right tier at Timber Run.
+  const cones =
+    s.phase === 'working'
+      ? patches
+          .filter((k) => s.patches[k.id] && Object.hasOwn(branches, k.id))
+          .map((k) => {
+            const title = branches[k.id as keyof typeof branches] + ' · Pinecones for two elves'
+            const [x, y] = xy(k)
+            return (
+              '<button class="map-pin bough" data-pin="' +
+              k.id +
+              '" aria-label="' +
+              title +
+              '" title="' +
+              title +
+              '" style="' +
+              at(x, y) +
+              '">' +
+              icon('cone') +
+              '</button>'
+            )
+          })
+          .join('')
+      : ''
   const key = where
     ? '<button data-clear>Clear waypoint</button>'
     : '<button data-guide>' +
@@ -157,6 +182,7 @@ export function mapView(s: World, p: Elf, where?: Destination) {
   return (
     '<div class="map">' +
     backdrop +
+    cones +
     wisps +
     crew +
     '<i class="map-target" hidden></i></div><div class="map-note"><span></span>' +
@@ -185,7 +211,9 @@ export function movePins(root: HTMLElement, s: World, p: Elf, pinned?: Destinati
     const [x, y] = xy(target)
     marker.style.cssText = at(x, y)
     caption = target.label + ' · ' + Math.ceil(dist(p, target)) + ' m'
-    if (target.tool && p.hand?.kind !== target.tool) caption += ' · Bring ' + target.tool
+    if (target.high)
+      caption += online(s).length <= target.high ? ' · I to invite' : ' · Q lift · E pick'
+    else if (target.tool && p.hand?.kind !== target.tool) caption += ' · Bring ' + target.tool
     else if (
       (place === 'wisp' || place === 'fen') &&
       !s.dusk &&

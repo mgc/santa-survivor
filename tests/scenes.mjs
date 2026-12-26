@@ -31,6 +31,7 @@ import {
   deliver,
 } from './driver.mjs'
 import { chest, mill, bench, tree, wrap, patches, routes, spawn } from '../src/game/yard.ts'
+import { recipes } from '../src/game/recipes.ts'
 import { designIds } from '../src/game/designs.ts'
 import { stage } from '../src/game/orders.ts'
 import { free, clear } from '../src/game/movement.ts'
@@ -299,7 +300,7 @@ export async function rescue(d, report, t) {
     work(d, stats, false),
     (async () => {
       await until(() => red.s.mill.running?.kind === 'console', 80000)
-      assert.equal(red.s.mill.running.duration, 24000)
+      assert.equal(red.s.mill.running.duration, recipes.console.duration)
       t.change((s, [p]) => {
         hurt(s, p, 100)
         spawnEnemy(s, 'wolf', { x: 6.4, z: -0.2 })
@@ -309,8 +310,15 @@ export async function rescue(d, report, t) {
       await agree(d.crew, (a) => a.s.players[red.p.id].hp === 50, 12000)
     })(),
   ])
-  assert.equal(stats.wisps.revives, 1)
-  assert(stats.defended + (stats.wisps.defended || 0) >= 3)
+  // The placed wolf guarantees a rescue. A second one can follow
+  // Blue all the way home from the Fen and knock either player down.
+  assert(stats.wisps.revives >= 1)
+  assert(stats.wisps.rescues.every((e) => e.by === 'Blue' && e.elf === 'Red' && e.hp === 50))
+  const axeId = blue.p.pack.find((t) => t?.kind === 'axe')?.id
+  assert(axeId, 'Blue brought the axe home')
+  if (stats.wisps.recoveredAxe) assert.equal(axeId, stats.wisps.recoveredAxe)
+  stats.axe = axeId
+  assert((stats.defended || 0) + (stats.wisps.defended || 0) >= 3)
   assert(d.crew.every((a) => a.p.hp > 0 && a.s.parked.length === 2))
   assert.equal(new Set(stats.parcels.map((t) => t.id)).size, 2)
   assert(stats.parcels.every((t) => t.kind === 'console' && t.wrap === 'ribbon' && t.forDay === 4))
@@ -339,7 +347,7 @@ export async function advanced(d, report, t) {
     (async () => {
       await until(() => red.s.mill.running?.kind === 'console', 128000, 'ore or wisp missing')
       const job = red.s.mill.running
-      assert.equal(job.duration, 24000)
+      assert.equal(job.duration, recipes.console.duration)
       await shot(red, 'storm-console')
       await guardChute(red, record)
       await take(red)
@@ -350,7 +358,7 @@ export async function advanced(d, report, t) {
       const time = await deliver(red)
       record.delivered = time
       record.duskToTree = time - (tune.duration - tune.duskStart) / 1000
-      assert(record.duskToTree < 180)
+      assert(record.duskToTree < tune.duskStart / 1000)
       await shot(red, 'storm-delivery')
     })(),
   ])

@@ -1,12 +1,15 @@
 import { tune } from './game/rules.ts'
 import type { World } from './game/world.ts'
-import { scoreAt, upcoming, type Cue } from './score.ts'
+import { needsSeek, scoreAt, upcoming, type Cue } from './score.ts'
 
 const names = [
   'step',
   'slap',
   'clack',
   'mill',
+  'clockwork',
+  'flywheel',
+  'wallop',
   'chime',
   'bell',
   'bow',
@@ -22,6 +25,9 @@ const names = [
   'shot',
   'sled',
   'snarl',
+  'caw',
+  'caw-rough',
+  'wings',
   'wolf-bite',
   'bear-bite',
   'wolf-fall',
@@ -83,7 +89,7 @@ export function toggleMusic() {
 }
 
 export function audio() {
-  const loops = new Map<Clip, Lane>()
+  const loops = new Map<Clip, Lane & { pan?: StereoPannerNode }>()
   let ctx: AudioContext | undefined
   let decoder: OfflineAudioContext
   let previousStep = Math.floor(Math.random() * snowTakes)
@@ -161,11 +167,13 @@ export function audio() {
     const priority =
       name === 'powder' ||
       name === 'stomp' ||
+      name === 'wallop' ||
       name === 'cinder' ||
       name === 'pitch' ||
       name === 'cowbells' ||
       name.startsWith('elf-') ||
       name.startsWith('wolf-') ||
+      name.startsWith('caw') ||
       name === 'bear-bite'
     if (!ctx || ctx.state !== 'running' || playing.size >= (priority ? 24 : 18) || gain < 0.014)
       return
@@ -210,8 +218,14 @@ export function audio() {
       lane.vol.gain.setTargetAtTime(gain, lane.vol.context.currentTime, seconds)
     }
   }
-  // Four independent field, surf and runner sources at most.
-  function ambience(name: 'forest' | 'gust' | 'surf' | 'sled', gain: number, pitch = 1) {
+  // Reuse one lane per sound. The two parts of the mill turn at
+  // different rates so a long queue never repeats as one short loop.
+  function ambience(
+    name: 'forest' | 'gust' | 'surf' | 'sled' | 'clockwork' | 'flywheel',
+    gain: number,
+    pitch = 1,
+    direction?: number,
+  ) {
     const clip = cache.get(name)
     if (!ctx || !clip || ctx.state !== 'running') return
     let lane = loops.get(name)
@@ -221,13 +235,24 @@ export function audio() {
       source.buffer = clip
       source.loop = true
       vol.gain.value = 0
-      source.connect(vol).connect(master!)
+      const pan = direction === undefined ? undefined : ctx.createStereoPanner()
+      if (pan) {
+        pan.pan.value = direction!
+        source.connect(vol).connect(pan).connect(master!)
+      } else source.connect(vol).connect(master!)
       source.start(0, name === 'gust' ? Math.random() * clip.duration : 0)
-      lane = { source, vol, gain: 0, pitch: 1 }
+      lane = { source, vol, pan, gain: 0, pitch: 1 }
       loops.set(name, lane)
     }
     if (!lane) return
-    glide(lane, gain, name === 'sled' ? 0.124 : 0.49)
+    if (
+      lane.pan &&
+      direction !== undefined &&
+      gain > 0.001 &&
+      Math.abs(direction - lane.pan.pan.value) > 0.018
+    )
+      lane.pan.pan.setTargetAtTime(direction, ctx.currentTime, 0.066)
+    glide(lane, gain, lane.pan ? 0.061 : name === 'sled' ? 0.124 : 0.49)
     if (Math.abs(pitch - lane.pitch) > 0.01) {
       lane.pitch = pitch
       lane.source.playbackRate.setTargetAtTime(pitch, ctx.currentTime, 0.138)
@@ -264,7 +289,7 @@ export function audio() {
     wick.pan.pan.setTargetAtTime(direction, ctx.currentTime, 0.078)
   }
 
-  let current: (Lane & { name: Cue; origin: number }) | undefined
+  let current: (Lane & { name: Cue; origin: number; driftSince?: number }) | undefined
   function fade() {
     if (!current) return
     glide(current, 0, 0.135)
@@ -275,11 +300,7 @@ export function audio() {
     if (!ctx || ctx.state !== 'running') return
     const cue = scoreAt(s, now)
     const time = ctx.currentTime
-    if (
-      current &&
-      (current.name !== cue?.name || Math.abs(time - current.origin - cue.seconds) > 0.85)
-    )
-      fade()
+    if (current && (current.name !== cue?.name || needsSeek(current, time, cue.seconds))) fade()
     if (!current && cue) {
       const clip = scores.get(cue.name)
       if (!clip) prefetch(cue.name)

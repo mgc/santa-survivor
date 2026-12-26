@@ -3,7 +3,7 @@ import { near, free, clear, resolve } from './movement.ts'
 import type { Control, Elf } from './player.ts'
 import { tune } from './rules.ts'
 import { elevation } from './terrain.ts'
-import type { World, Sled } from './world.ts'
+import type { Barrel, World, Sled } from './world.ts'
 
 export const above = (s: World, p: Elf) =>
   Object.values(s.players).find((q) => q.connected && q.on === p.id)
@@ -176,8 +176,11 @@ function move(s: World, v: Sled, pusher: Elf | undefined, rider: Control | undef
       pusher.z = v.z - f.z * handle
       resolve(pusher, tune.radius, s)
     }
-    v.vx = clamp((v.x - x) / dt, -9, 9)
-    v.vz = clamp((v.z - z) / dt, -9, 9)
+    // Grasping the handles aligns the runners. This correction alone
+    // must not impart momentum or count as ramming a barrel.
+    const moving = Math.hypot(pusher.vx, pusher.vz) > 0.16
+    v.vx = moving ? clamp((v.x - x) / dt, -9, 9) : 0
+    v.vz = moving ? clamp((v.z - z) / dt, -9, 9) : 0
     return
   }
   const len = Math.hypot(rider?.x ?? 0, rider?.z ?? 0)
@@ -185,7 +188,7 @@ function move(s: World, v: Sled, pusher: Elf | undefined, rider: Control | undef
     const u = rider.x / len,
       w = rider.z / len
     const grade = elevation(x - u, z - w) - elevation(x + u, z + w)
-    const speed = clamp(6.25 + 13 * grade, 2.35, 13.5)
+    const speed = clamp(6.85 + 13 * grade, 2.35, 13.5)
     const steering = dt * (7.8 - (2 * cargoSize(v)) / tune.sledCapacity)
     v.vx += (u * speed - v.vx) * steering
     v.vz += (w * speed - v.vz) * steering
@@ -206,8 +209,11 @@ function move(s: World, v: Sled, pusher: Elf | undefined, rider: Control | undef
   v.vz = (v.z - z) / dt
 }
 export function moveSleds(s: World, input: Map<string, Control>) {
+  let impacts: Set<Barrel> | undefined
   for (const v of s.sleds) {
     const pusher = s.players[v.pusher]
+    const x = v.x,
+      z = v.z
     move(s, v, pusher, input.get(v.riders[0]))
     const f = forward(v.yaw)
     for (let i = 0; i < v.riders.length; i++) {
@@ -221,5 +227,25 @@ export function moveSleds(s: World, input: Map<string, Control>) {
       p.vx = v.vx
       p.vz = v.vz
     }
+    // Sweep the runners between ticks. Require real motion into the
+    // barrel, not an idling pusher, a parked sled or a glancing retreat.
+    const dx = v.x - x,
+      dz = v.z - z
+    const travel = dx * dx + dz * dz
+    const driver = pusher ?? v
+    if (
+      !s.barrels.length ||
+      travel < (tune.ramSpeed * dt) ** 2 ||
+      Math.hypot(driver.vx, driver.vz) < tune.ramSpeed
+    )
+      continue
+    for (const b of s.barrels) {
+      const t = Math.min(1, ((b.x - x) * dx + (b.z - z) * dz) / travel)
+      if (t <= 0) continue
+      const nearest = { x: x + dx * t, z: z + dz * t }
+      if (dist(nearest, b) <= radius + 0.4 && clear(nearest, b, undefined, s))
+        (impacts ??= new Set()).add(b)
+    }
   }
+  return impacts
 }

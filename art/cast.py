@@ -411,4 +411,35 @@ for i in [-1, 1]:
             7,
         )
 C.build("Roadster")
+
+
+# Bent ash frame, woven rawhide and a red toe binding. Both boots use
+# this one mesh, with the same ankle pivot as the leather footwear.
+S = Clay()
+for side in [-1, 1]:
+    def rim(x, z, y=-.106):
+        return (x * side, y, z)
+    path = [rim(0, -.387, -.025), rim(.083, -.358, -.058),
+            rim(.124, -.271, -.095), rim(.137, -.131), rim(.132, .019),
+            rim(.109, .183), rim(.061, .295), rim(.019, .357), rim(.018, .405, -.093)]
+    S.tube(path, .019, lambda t, a: mix("97501f", "f6b34e", .5 + .5*cos(a)), 6,
+           ref=(0, 1, 0), curve=2)
+    for j in range(3):
+        # Crossed strips stretch between the rails behind the heel.
+        start = rim(.126 - .016*j, .052 + j*.054, -.112)
+        end = rim(-.109 + .028*j, .158 + j*.061, -.107)
+        S.tube([start, end], .01, "e7af70", 4)
+    S.tube([rim(.096,-.347,-.063), rim(-.137,-.164)], .009, ivory, 4)
+    S.tube([rim(.126,-.285,-.093),rim(-.127,-.077)], .009, "df9350", 4)
+    S.tube([rim(.052,-.373,-.042),rim(.082,-.358,-.057)], .024, red, 6)
+    S.tube([rim(.118,.125),rim(.106,.181)], .023, red, 6)
+    S.ball(rim(.107, .035, -.083), .018, brass, 6, 4)
+for z in [-.169,.052]:
+    S.tube([(-.132,-.111,z),(.132,-.111,z)], .017, leather, 6)
+S.tube([(-.109,-.104,-.122),(-.087,-.022,-.124),(0,.042,-.127),
+        (.087,-.022,-.124),(.109,-.104,-.122)], .021, "c72b1f", 6, curve=2)
+S.box((0,.061,-.125), (.052,.013,.044), brass)
+S.box((0,-.103,.357),(.083,.046,.049),"c93126",.009)
+S.box((0,-.103,.393),(.077,.046,.024),brass,.008)
+S.build("Snowshoe")
 export("cast")

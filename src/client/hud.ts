@@ -7,7 +7,7 @@ import { isToy, itemName } from '../game/items.ts'
 import type { Elf } from '../game/player.ts'
 import { live, online, type World } from '../game/world.ts'
 import { dayView } from './day.ts'
-import { destination, guidance, places, type Destination, type Guide } from './guide.ts'
+import { branches, destination, guidance, places, type Destination, type Guide } from './guide.ts'
 import { icon, installIcons } from './icons.ts'
 import { menus } from './menus.ts'
 import { el, html, swatch, txt, type Send } from './signs.ts'
@@ -70,7 +70,7 @@ function lobbyView(send: Send) {
   }
 }
 
-export function createHud(camera: Camera, send: Send, clear: () => void) {
+export function createHud(camera: Camera, send: Send, menuChanged: () => void) {
   installIcons()
   const lobby = el('#lobby'),
     room = el('#room'),
@@ -91,13 +91,9 @@ export function createHud(camera: Camera, send: Send, clear: () => void) {
   let begun = 0,
     notice = 0
   let previous: World | undefined
-  const station = menus(send, release, navigate)
+  const station = menus(send, menuChanged, navigate)
   controls.onclick = () => station.open('help')
 
-  function release() {
-    if (document.pointerLockElement) document.exitPointerLock()
-    clear()
-  }
   function navigate(where: Destination | 'guide' | undefined) {
     if (!state || !local) return
     dismissed = false
@@ -250,7 +246,7 @@ export function createHud(camera: Camera, send: Send, clear: () => void) {
       toast(
         s.owned.includes('axe')
           ? 'Make an axe with 2 sticks and 1 stone.'
-          : 'Gather sticks and pinecones for birds.',
+          : 'Gather sticks and lift a friend for pinecones.',
       )
     state = s
     local = p
@@ -272,12 +268,13 @@ export function createHud(camera: Camera, send: Send, clear: () => void) {
         guide = undefined
         return
       }
-      if (
-        pinned &&
-        ((Object.hasOwn(places, pinned) && dist(p, places[pinned as keyof typeof places]) < 2.8) ||
-          (!s.delivered && p.hand?.kind === 'bundle' && p.hand.items.some((k) => k === pinned)))
-      )
-        pinned = undefined
+      if (pinned) {
+        const item = Object.hasOwn(branches, pinned) ? 'cone' : pinned
+        const reached =
+          Object.hasOwn(places, pinned) && dist(p, places[pinned as keyof typeof places]) < 2.8
+        const gathered = p.hand?.kind === 'bundle' && p.hand.items.some((k) => k === item)
+        if (reached || (gathered && (!s.delivered || item === 'cone'))) pinned = undefined
+      }
       guide = guidance(s, p, others, pinned, requested, dismissed)
       const guiding = requested || !!pinned || (s.phase === 'working' && !s.delivered && !dismissed)
       day(s, p, others, now, time - begun, guide, muted(), guiding)

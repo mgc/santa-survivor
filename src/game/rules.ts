@@ -1,16 +1,19 @@
 // Milliseconds, metres, health points. Every timer uses the room clock.
 export const tune = {
   hz: 30,
-  speed: 5.15,
+  speed: 5.6,
+  walkGain: 0.2,
+  snowGain: 0.3,
   acceleration: 43,
   brake: 53,
   radius: 0.34,
-  duration: 540_000,
-  duskStart: 180_000, // daylight left when wisps and wildlife arrive
+  duration: 360_000,
+  duskStart: 120_000, // daylight left when wisps and wildlife arrive
   tally: 8_000,
   lastTally: 6_500,
   capacity: 4,
   sledCapacity: 16,
+  ramSpeed: 2,
   queue: 20,
   shelf: 42,
   // Two events per active turret, plus a simultaneous volley from the crew.

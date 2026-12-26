@@ -48,8 +48,12 @@ export function impact(p: Elf, id: string | number | undefined, s: World) {
       ? s.players[id]
       : (s.enemies.find((e) => e.id === id) ?? s.barrels.find((b) => b.id === id))
   if (!q || !p.hp || dist(p, q) > reach(q) + 0.18 || !clear(p, q, undefined, s)) return
-  if ('kind' in q) strike(s, q, 18, p, 1.25)
-  else if ('hp' in q) {
+  if ('kind' in q) {
+    // One mitten cannot interrupt a wolf. A second elf following up in
+    // quick succession can still knock it away and rescue the first.
+    const stagger = q.kind !== 'wolf' || (q.hitAt > 0 && s.now - q.hitAt < 520)
+    strike(s, q, 18, p, stagger ? 1.25 : 0)
+  } else if ('hp' in q) {
     if (!q.connected || Math.abs(q.y - p.y) >= 1.9) return
     q.hitAt = s.now
     releaseHand(s, q, p)

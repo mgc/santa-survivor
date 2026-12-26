@@ -40,25 +40,26 @@ export type Patch = Vec & {
   item: Ingredient
   capacity: number
   starter?: boolean
+  trunk?: Vec // overhanging branch on an existing spruce
   high?: number // number of supporting elves needed for this bough
   tool?: 'axe' | 'pickaxe'
 }
 export const patches: Patch[] = [
   { ...wood, id: 'wood', item: 'wood', starter: true, capacity: 24 },
   { ...berry, id: 'berry', item: 'berry', starter: true, capacity: 16 },
-  { x: -9.8, z: -20, id: 'fallen0', item: 'wood', capacity: 6 },
-  { x: -2.9, z: -27, id: 'fallen1', item: 'wood', capacity: 6 },
+  { x: -9.8, z: -20, id: 'fallen0', item: 'wood', capacity: 4 },
   { x: -52.7, z: -18.2, id: 'fallen2', item: 'wood', capacity: 8 },
 ]
 function add(item: Ingredient, capacity: number, sites: number[][], tool?: Patch['tool']) {
-  sites.forEach(([x, z, high], i) =>
-    patches.push({ x, z, item, id: item + i, capacity, tool, high }),
-  )
+  sites.forEach(([x, z], i) => {
+    // The gate piles outfit the first woodcutter. Bigger loads need a trip.
+    const near = Math.abs(x) < 33 && z > -31
+    const count = near && !tool ? (item === 'berry' ? 5 : 4) : capacity
+    patches.push({ x, z, item, id: item + i, capacity: count, tool })
+  })
 }
 add('stick', 16, [
   [-4, -16],
-  [-9.2, -23],
-  [-26, 2.1],
   [-31.1, -6.6],
   [-48, -14.5],
   [-56, -24.8],
@@ -68,12 +69,10 @@ add('stick', 16, [
 ])
 add('stone', 10, [
   [-9, -16.5],
-  [-3.9, -20],
   [-26, -3.4],
   [-45, -9.8],
   [-50, -37],
   [-36.7, -74.9],
-  [25.1, -2.8],
   [48, -30.9],
 ])
 add('berry', 14, [
@@ -86,14 +85,9 @@ add('berry', 14, [
   [-12, -35.8],
   [34, -10.7],
 ])
-add('cone', 16, [
-  [-4, -24.5],
-  [-43, -7.3],
-  [-49, -26.5, 1],
-  [-21, -45.9],
-  [2.7, -77],
-  [17.8, -79.5],
-])
+// The only low branch here is still a two-elf lift. The tree's trunk
+// and its curved branch are part of the Holly Hollow landmark.
+patches.push({ x: -49, z: -26.5, item: 'cone', id: 'cone2', high: 1, capacity: 16 })
 add('ice', 12, [
   [-30, -15.5],
   [-43, -13.6],
@@ -234,6 +228,22 @@ for (const p of patches) {
 // Every near tree is also an obstacle. Leave room for a two-rider sled along
 // every marked route and a turnaround apron beside each harvesting spot.
 export const forest: { x: number; z: number; size: number; angle: number }[] = []
+// Keep these trail clearings open even after thinning the piles.
+const clearings = [
+  ...patches,
+  ...[
+    [-2.9, -27],
+    [-9.2, -23],
+    [-3.9, -20],
+    [-26, 2.1],
+    [25.1, -2.8],
+    [-4, -24.5],
+    [-43, -7.3],
+    [-21, -45.9],
+    [2.7, -77],
+    [17.8, -79.5],
+  ].map(([x, z]) => ({ x, z })),
+]
 let seed = 192013
 function roll() {
   return (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
@@ -249,7 +259,7 @@ for (let i = 0; i < 1680; i++) {
     (x + 48) ** 2 + (z + 63) ** 2 < 495
   )
     continue
-  if (patches.some((p) => (x - p.x) ** 2 + (z - p.z) ** 2 < 12.25)) continue
+  if (clearings.some((p) => (x - p.x) ** 2 + (z - p.z) ** 2 < 12.25)) continue
   if (obstacles.some((o) => gap({ x, z }, o) < 3.47)) continue
   const size = 0.8 + roll() * 0.79
   forest.push({ x, z, size, angle: roll() * Math.PI * 2 })
@@ -274,7 +284,7 @@ for (const [x, z] of birches) obstacles.push(circle(x, z, 0.71, 7.1, 'forest'))
 for (let i = 0; i < 400; i++) {
   const x = roll() * 60 - 30,
     z = -15.8 - roll() * 28
-  if (trailDistance(x, z) < 4.24 || patches.some((p) => (x - p.x) ** 2 + (z - p.z) ** 2 < 9.49))
+  if (trailDistance(x, z) < 4.24 || clearings.some((p) => (x - p.x) ** 2 + (z - p.z) ** 2 < 9.49))
     continue
   if (obstacles.some((o) => gap({ x, z }, o) < 2.28)) continue
   const size = 0.667 + roll() * 0.747
@@ -293,17 +303,46 @@ for (const [x, z, size] of [
   obstacles.push(circle(x, z, 0.39 * size, 8 * size, 'forest'))
 }
 
-// Four reachable boughs on one mature spruce just west of Timber Run.
-// Add these after scattering the wood so the tall host remains in place.
-// The Holly Hollow branch needs only one helper. Every recipe has sources
-// at ground level, even when a party does not have enough elves to lift.
+// The gate shouldn't supply an entire season. A six-elf crew that
+// skips Axe can still find enough twigs on the three high trails.
+// These sit in existing clearings without displacing the tree line.
+for (const [x, z] of [
+  [-16, -44.5],
+  [-28, -59],
+  [5.5, -59],
+]) {
+  const id = 'stick' + patches.filter((p) => p.item === 'stick').length
+  patches.push({ id, item: 'stick', capacity: 14, x, z })
+}
+
+// Two trail bends give pairs another option if Holly Hollow is picked
+// clean. Attach the decorated branches to real, uncuttable spruces.
+for (const [id, x, z, tx, tz] of [
+  ['switchback', -26.33, -53.35, -22.64, -52.56],
+  ['uphill', -4.37, -40.59, -7.81, -42.12],
+] as const) {
+  const trunk = forest.find((q) => Math.hypot(q.x - tx, q.z - tz) < 0.1)
+  if (trunk) patches.push({ x, z, id, item: 'cone', high: 1, capacity: 16, trunk })
+}
+
+// A pair and four taller stacks can reach different tiers of the same tree.
 const ridgeTree = (v: Vec) => (v.x - 3.4) ** 2 + (v.z + 73) ** 2
 export const coneSpruce = forest.reduce((a, b) => (ridgeTree(a) <= ridgeTree(b) ? a : b))
+patches.push({
+  id: 'crown2',
+  trunk: coneSpruce,
+  item: 'cone',
+  high: 1,
+  capacity: 16,
+  x: coneSpruce.x - 0.67,
+  z: coneSpruce.z - 4.09,
+})
 for (let i = 0; i < 4; i++) {
   const length = 4.36 - 0.395 * i
   const angle = i % 2 ? 0.842 : 0.564
   patches.push({
     id: 'crown' + (i + 3),
+    trunk: coneSpruce,
     item: 'cone',
     high: i + 2,
     capacity: 4,

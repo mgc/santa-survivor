@@ -129,10 +129,17 @@ try {
   await sleep(2420)
   const health = red.p.hp
   const wolf = spawnEnemy(t.s, 'wolf', { x: 11, z: 8 }, 260)
+  await both((a) => a.s.enemies.find((e) => e.id === wolf.id)?.x < 9.3, 'wolf in range')
+  const wounded = wolf.hp - 54
+  await key(red, 'c')
+  await both(
+    (a) => a.s.enemies.find((e) => e.id === wolf.id)?.hp === wounded,
+    'wolf survives one shell',
+  )
   await both((a) => a.s.enemies.find((e) => e.id === wolf.id)?.attackAt, 'wolf approach')
   await shots(crew, 'lunge')
   await both((a) => a.s.players[red.p.id].hp < health, 'first bite')
-  assert.equal(red.p.hp, 85)
+  assert.equal(red.p.hp, 64)
   assert.deepEqual(red.s.blood, blue.s.blood)
   assert.equal(red.s.blood.length, 1)
   await sleep(246)
@@ -147,7 +154,7 @@ try {
   await sleep(1420)
   await shots(crew, 'stains')
   for (const a of crew) assert(!(await count(a)).includes('slap'))
-  report.wolf = { hp: red.p.hp, damage: red.s.blood[0][6] }
+  report.wolf = { wounded, hp: red.p.hp, damage: red.s.blood[0][6] }
   console.log('Bite, spray, fatal shot and wolf cry')
 
   // Knock down Red in front of Blue and revive on the spot.
@@ -360,7 +367,9 @@ try {
       'loss',
     ])
       assert(clips(name).length > 0, name)
-    for (const name of ['elf-yell', 'elf-cry', 'bear-bite', 'victory', 'dreams', 'loss'])
+    assert.equal(clips('elf-yell').length, 2, 'bear knockdown and first sweep')
+    assert.equal(clips('wallop').length, 2, 'first and final sweep')
+    for (const name of ['elf-cry', 'bear-bite', 'victory', 'dreams', 'loss'])
       assert.equal(clips(name).length, 1, name)
     for (const name of ['forest', 'gust', 'dreams', 'last-stand'])
       assert(clips(name).every((e) => e.loop && e.channels === 2))

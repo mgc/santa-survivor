@@ -8,7 +8,8 @@ import { attackSpec } from '../src/game/combat.ts'
 import { clearShot, weaponStats } from '../src/game/damage.ts'
 import { clear, free } from '../src/game/movement.ts'
 import { forward } from '../src/game/geometry.ts'
-import { pan, evade, fight, play, leap } from './skirmish.mjs'
+import { pan, fight, play, leap } from './skirmish.mjs'
+import { evade } from './scripted-fight.ts'
 
 const letters = ['w', 'wd', 'd', 'ds', 's', 'sa', 'a', 'aw']
 const boss = (s) => s.enemies.find((e) => e.kind === 'santa')
@@ -50,13 +51,15 @@ async function archer(a, d, r) {
   const stat = weaponStats[weapon]
   const santa = boss(s)
   await leap(a, santa, r)
-  const threat = s.enemies.find(
-    (e) =>
-      e.attack !== 'stomp' &&
-      e.attackAt > s.now &&
-      e.attackAt - s.now < (e.attack === 'coal' ? 1410 : 1190) &&
-      dist(p, e.attackPos) < attackSpec(e).radius + 0.57,
-  )
+  const threat = s.enemies
+    .filter(
+      (e) =>
+        e.attack !== 'stomp' &&
+        e.attackAt > s.now &&
+        e.attackAt - s.now < (e.attack === 'coal' ? 1410 : 1190) &&
+        dist(p, e.attackPos) < attackSpec(e).radius + 1,
+    )
+    .sort((x, y) => x.attackAt - y.attackAt)[0]
   const minion = s.enemies
     .filter((e) => e !== santa && dist(p, e) < Math.min(10.4, stat.range) && clearShot(p, e, s))
     .sort((x, y) => dist(x, p) - dist(y, p))[0]
@@ -80,28 +83,28 @@ async function archer(a, d, r) {
       goal = pos
   }
   if (threat) {
-    goal = evade(p, s, threat)
+    goal = evade(p, s, threat, foe, weapon === 'bow' ? 8 : 5.6)
     const telegraph = threat.id + '@' + threat.attackAt
     if (a.evading !== telegraph) {
       a.evading = telegraph
       r.evasions++
     }
   }
-  const dash = Math.round((diff(bearing(p, goal), p.yaw) * 4) / Math.PI)
+  const aimed = await pan(a, angle, weapon === 'bow' ? 0.043 : 0.184)
+  const dash = Math.round((diff(bearing(p, goal), aimed) * 4) / Math.PI)
   await keys(a, dist(p, goal) > 0.62 ? letters[(dash + 8) % 8] : '')
-  const aim = Math.abs(diff(angle, p.yaw))
+  const aim = Math.abs(diff(angle, aimed))
   if (
     distance <= stat.range &&
     s.now - p.fireAt >= stat.cooldown &&
     aim < stat.arc + 0.15 / Math.max(0.1, distance) &&
     clearShot(p, foe, s)
   ) {
-    if (!exposed(s, p, weapon).size) {
+    if (!exposed(s, { ...p, yaw: aimed }, weapon).size) {
       await key(a, 'c')
       r.presses++
     }
   }
-  await pan(a, angle, weapon === 'bow' ? 0.043 : 0.184)
 }
 
 async function volley(d, r) {

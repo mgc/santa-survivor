@@ -4,7 +4,7 @@ import { execFileSync } from 'node:child_process'
 import { mkdir, writeFile, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import assert from 'node:assert/strict'
-import { matchFrames } from './film-sync.mjs'
+import { checkClip, matchFrames } from './film-sync.mjs'
 
 export async function edit(raw, name, seats) {
   const scratch = join(raw, 'edit')
@@ -40,9 +40,12 @@ export async function edit(raw, name, seats) {
       '-t',
       String(length),
       '-vf',
-      'fps=25,format=yuv420p',
+      'fps=25:start_time=0,format=yuv420p',
       '-af',
-      'afade=t=in:st=0:d=0.04,afade=t=out:st=' + fx(length - fadeOut) + ':d=' + fadeOut,
+      // Seeking into Opus can leave a millisecond or two at the start of
+      // an excerpt. Align the first sample of each track to its picture.
+      'aresample=48000:async=1:first_pts=0,asetpts=N/SR/TB,' +
+        `afade=t=in:st=0:d=0.04,afade=t=out:st=${fx(length - fadeOut)}:d=${fadeOut}`,
       '-c:v',
       'libx264',
       '-crf',
@@ -96,10 +99,10 @@ export async function edit(raw, name, seats) {
     )
   }
 
-  async function exportFilm(filename, source) {
+  async function exportFilm(filename, source, gainDb = 0) {
     await writeFile(
       join(scratch, 'parts.txt'),
-      cuts.map((_, i) => 'file ' + i + '.mkv').join('\n') + '\n',
+      cuts.map(({ length }, i) => `file ${i}.mkv\nduration ${length}`).join('\n') + '\n',
     )
     run([
       '-f',
@@ -110,6 +113,7 @@ export async function edit(raw, name, seats) {
       join(scratch, 'parts.txt'),
       '-c:v',
       'copy',
+      ...(gainDb ? ['-af', `volume=${gainDb}dB,alimiter=limit=0.8:level=false:latency=true`] : []),
       '-c:a',
       'aac',
       '-b:a',
@@ -118,11 +122,13 @@ export async function edit(raw, name, seats) {
       '+faststart',
       join(output, filename + '.mp4'),
     ])
+    checkClip(join(output, filename + '.mp4'), seconds)
     await writeFile(
       join(output, filename + '.json'),
       JSON.stringify(
         {
           source,
+          gainDb,
           seconds: fx(seconds),
           cuts,
           run: play,

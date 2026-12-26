@@ -21,6 +21,12 @@ destination.mkdir(exist_ok=True, parents=True)
 # Pre-roll (seconds), peak, optional head/tail overlap for loops.
 clips = {
     'bell': (.01, .78, 0),
+    'clockwork': (.04, .81, .85),
+    'flywheel': (0, .62, .84),
+    'wallop': (.272, .94, 0),
+    'caw': (.086, .73, 0),
+    'caw-rough': (3.554, .73, 0),
+    'wings': (.205, .79, 0),
     'wrap': (.06, .82, 0),
     'strike': (.305, .87, 0),
     'chop': (.44, .90, 0),
@@ -52,12 +58,15 @@ clips = {
 # Trim silence so it doesn't count towards the limit on simultaneous voices.
 ends = {
     'wolf-fall': .94, 'wolf-whine': 2.16, 'elf-cry': 1.02,
-    'bear-bite': 1.42, 'wick': 2.31, 'glitter': 1.78,
+    'caw': .69, 'caw-rough': 4.26, 'wings': .738,
+    'wallop': 1.27, 'bear-bite': 1.42, 'wick': 2.31, 'glitter': 1.78,
 }
 
 
 def effect(name, start, level, loop):
-    with wave.open(str(folder / (name + '.wav')), 'rb') as w:
+    # Two isolated calls by the same crow, with several seconds between.
+    source = 'crow' if name in ('caw', 'caw-rough') else name
+    with wave.open(str(folder / (source + '.wav')), 'rb') as w:
         assert (w.getnchannels(), w.getsampwidth(), w.getframerate()) == (2, 2, 48000)
         count = int(ends[name] * 48000) if name in ends else w.getnframes()
         samples = array('h', w.readframes(count))

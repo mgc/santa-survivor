@@ -1,7 +1,6 @@
 import * as T from 'three'
 import { Models, random, glow, radial } from './models.ts'
 import { alpine } from './alpine.ts'
-import { dist } from './game/geometry.ts'
 import {
   flags,
   fences,
@@ -592,7 +591,7 @@ export function yule(scene: T.Scene, m: Models) {
   root.position.set(tree.x, 0, tree.z)
   root.scale.setScalar(0.865)
   scene.add(root)
-  m.make('Yule', root, 0, 0, 0, 1, m.canopy(m.painted, 'fir'))
+  m.make('Yule', root, 0, 0, 0, 1, m.canopy(m.painted, 'bough'))
   const cord = m.canopy(new T.MeshLambertMaterial({ color: 0x573e25 }), 'fir')
   const gold = m.canopy(new T.MeshBasicMaterial({ color: 0xffe490 }), 'fir')
   const bulbs: T.Vector3[] = []
@@ -602,7 +601,7 @@ export function yule(scene: T.Scene, m: Models) {
       const a = (j * Math.PI * 2) / 90
       const swoop = 0.324 * Math.sin(a + k * 0.47)
       const radius = 3.784 - 0.546 * k + 0.064 * Math.cos(7 * a) - 0.446 * swoop
-      const h = 1.646 + k * 1.227 + swoop + 0.146 * Math.cos(4 * a + k * 1.8)
+      const h = 2.616 + k * 1.03 + swoop + 0.146 * Math.cos(4 * a + k * 1.8)
       const v = new T.Vector3(radius * Math.sin(a), h, radius * Math.cos(a))
       pts.push(v)
       if (j % (k < 3 ? 2 : 3) === 0 && j < 90) bulbs.push(v)
@@ -666,26 +665,7 @@ export function yule(scene: T.Scene, m: Models) {
   star.add(core)
   root.add(star)
   const look = new T.Vector3()
-  return (
-    camera: T.Camera,
-    win: boolean,
-    ratio: number,
-    me: Elf,
-    now: number,
-    assault: boolean,
-  ) => {
-    // Raise the lower boughs and garlands together before the follow
-    // camera passes underneath. In the high placement view, draw them
-    // inward instead so there's room to see both the kit and the elf.
-    const separation = dist(me, tree)
-    const foreground =
-      (camera.position.x - me.x) * (tree.x - me.x) + (camera.position.z - me.z) * (tree.z - me.z)
-    const overShoulder = T.MathUtils.smoothstep(foreground, -4, 11)
-    const overhead = T.MathUtils.smoothstep(camera.position.y, 4.12, 7.67)
-    const near = 1 - T.MathUtils.smoothstep(separation, 2.65, 6.59)
-    const behind = overShoulder * (1 - T.MathUtils.smoothstep(separation, 6.15, 10.4))
-    m.lift.value = (1.05 * near * (1 - overShoulder) + 2.22 * behind) * (1 - overhead)
-    m.fold.value = (0.091 * near + 0.181 * behind) * overhead
+  return (camera: T.Camera, win: boolean, ratio: number, now: number, assault: boolean) => {
     camera.getWorldDirection(look)
     star.rotation.y = Math.atan2(-look.x, -look.z)
     star.rotation.z = win ? 0.054 * Math.sin(now * 0.0026) : 0

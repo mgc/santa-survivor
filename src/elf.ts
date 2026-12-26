@@ -10,6 +10,7 @@ import { bootPose, stepLength } from './stride.ts'
 const V = T.Vector3
 const leaps = [0, 0.457, 0.731, 0.27, 0.68, 1.09]
 const down = new V(0, -1, 0)
+const up = new V(0, 1, 0)
 const ease = (dt: number, speed: number) => 1 - Math.exp(-dt * speed)
 
 function segment(mesh: Model, a: T.Vector3, b: T.Vector3, length: number) {
@@ -73,15 +74,21 @@ export function elf(scene: T.Scene, m: Models, index: number) {
   const cap = cloth(m.make('Cap' + index, torso, 0, 0, 0, 1, m.wool), true)
   const cape = cloth(m.make('Cape' + index, torso, 0, 0, 0, 1, m.wool), false)
   const shade = contact(root, 1.44, 1.02, 0.79)
-  const sides = [-1, 1].map((side) => ({
-    side,
-    thigh: m.make('Thigh', root),
-    shin: m.make('Shin', root),
-    boot: m.make('Boot', root),
-    arm: m.make('Sleeve', root),
-    fore: m.make('Forearm', root),
-    mitt: m.make('Mitten', root),
-  }))
+  const sides = [-1, 1].map((side) => {
+    const boot = m.make('Boot', root)
+    const shoe = m.make('Snowshoe', boot)
+    shoe.visible = false
+    return {
+      side,
+      thigh: m.make('Thigh', root),
+      shin: m.make('Shin', root),
+      boot,
+      shoe,
+      arm: m.make('Sleeve', root),
+      fore: m.make('Forearm', root),
+      mitt: m.make('Mitten', root),
+    }
+  })
   const load = new T.Group()
   root.add(load)
   let run = 0,
@@ -92,6 +99,7 @@ export function elf(scene: T.Scene, m: Models, index: number) {
     raising = 0
   root.visible = false
   function reset() {
+    for (const { shoe } of sides) shoe.visible = false
     root.visible = false
     run = phase = yaw = turn = lag = raising = 0
   }
@@ -106,7 +114,9 @@ export function elf(scene: T.Scene, m: Models, index: number) {
       people: Elf[],
       item: Item | null = p.hand,
       victoryAge: number | null = null,
-      stamp?: (x: number, z: number, yaw: number, p: Elf) => void,
+      stamp?: (x: number, z: number, yaw: number, p: Elf, shoes: boolean) => void,
+      shoes = false,
+      runner?: T.Group,
     ) {
       const cheering = victoryAge !== null
       // Stagger the first two leaps, with a bent knee and the other foot
@@ -125,10 +135,19 @@ export function elf(scene: T.Scene, m: Models, index: number) {
       const partner = people
         .filter((q) => q !== p)
         .sort((a, b) => Math.hypot(p.x - a.x, p.z - a.z) - Math.hypot(p.x - b.x, p.z - b.z))[0]
-      const ground = elevation(p.x, p.z)
-      const travelled = Math.hypot(root.position.x - p.x, root.position.z - p.z)
+      // The local elf may be predicted ahead of the sled. Use the same
+      // interpolated frame as its actual handles, even on a banked turn.
+      const at = new V(p.x, 0, p.z)
+      if (runner) {
+        if (riding) at.set(runner.userData.riders[0] === p.id ? -0.38 : 0.38, 0.572, 0.651)
+        else at.set(0, 0, 1.775)
+        runner.localToWorld(at)
+      }
+      const ground = elevation(at.x, at.z)
+      const travelled = Math.hypot(root.position.x - at.x, root.position.z - at.z)
       root.visible = true
-      root.position.set(p.x, ground + p.y + hop, p.z)
+      if (!runner || !riding) at.y = ground + p.y + hop
+      root.position.copy(at)
       const time = (now * 0.001) % 1000
       const pace = riding || p.on || cheering ? 0 : Math.hypot(p.vx, p.vz)
       const speed = Math.min(1, pace / tune.speed)
@@ -159,9 +178,13 @@ export function elf(scene: T.Scene, m: Models, index: number) {
           ? p.aim
           : (sighted || placing) && !riding && !cheering
             ? p.yaw
-            : p.face
+            : runner
+              ? -runner.rotation.y
+              : p.face
       const error = diff(target, yaw)
-      yaw += error * ease(dt, since < 330 ? 28 : 16)
+      // The passenger can still turn to shoot. Only the pusher stays
+      // square to the rail and keeps one hand on it during a slap.
+      yaw = runner && p.pushing ? -runner.rotation.y : yaw + error * ease(dt, since < 330 ? 28 : 16)
       turn = mix(turn, clamp(error * 0.93, -1, 1), ease(dt, 9))
       lag = mix(lag, turn, ease(dt, 7))
       root.rotation.y = -yaw
@@ -180,22 +203,26 @@ export function elf(scene: T.Scene, m: Models, index: number) {
         ? 1.09
         : riding
           ? -0.081
-          : 0.195 * run +
-            0.256 * reach +
-            0.37 * lunge -
-            0.32 * hit +
-            0.27 * stroke -
-            0.22 * recoil +
-            (p.pushing ? 0.29 : 0)
+          : p.pushing
+            ? 0.235 + 0.116 * run
+            : 0.195 * run +
+              0.256 * reach +
+              0.37 * lunge -
+              0.32 * hit +
+              0.27 * stroke -
+              0.22 * recoil
       torso.rotation.set(
         cheering ? 0.106 + spring * 0.106 : -lean,
         0.11 * run * Math.sin(phase) - 0.49 * swing,
         cheering ? (index % 2 === 0 ? 0.1 : -0.11) * (0.59 + spring) : -turn * 0.265 + 0.13 * hit,
         'YXZ',
       )
-      // Pivot the upper body around the hips.
+      // Brace above the cargo when aiming or striking from a passenger
+      // seat. A seated shoulder cannot reach over the top of the logs.
+      const seat = 0.074 + 0.44 * (item ? 1 : swing)
+      const hips = downed ? 0.278 : riding ? seat : 0.72
       torso.position
-        .set(0, (downed ? 0.278 : riding ? 0.074 : 0.72) + bob - 0.095 * lunge, -0.218 * lunge)
+        .set(0, hips + bob - 0.095 * lunge, -0.218 * lunge)
         .sub(new V(0, 0.72, 0).applyQuaternion(torso.quaternion))
       head.rotation.y = -0.042 * Math.sin(time * 2.12 + index)
       const body = (x: number, y: number, z: number) =>
@@ -245,50 +272,62 @@ export function elf(scene: T.Scene, m: Models, index: number) {
         )
         load.rotation.set(-0.17, -0.25, -0.33)
       }
-      for (const { side: d, thigh, shin, boot, arm, fore, mitt } of sides) {
+      for (const { side: d, thigh, shin, boot, shoe, arm, fore, mitt } of sides) {
+        shoe.visible = shoes
         const stride = phase + (d === 1 ? Math.PI : 0)
         const step = Math.cos(stride) * run
         const { z: sole, air, landed } = bootPose(stride, advance, length, run)
         const hip = body(d * 0.104, 0.699, 0.018)
-        const ankle = new V(d * (0.108 + 0.023 * run), 0.112 + air * 0.279, sole + 0.073 * air)
+        const ankle = new V(
+          d * ((shoes ? 0.172 : 0.108) + 0.023 * run),
+          (shoes ? 0.135 : 0.112) + air * 0.279,
+          sole + 0.073 * air,
+        )
         if ((sighted || placing) && run > 0.01) {
           // Align the supporting foot to actual travel when strafing.
           const angle = diff(Math.atan2(p.vx, -p.vz), yaw)
           ankle.x -= ankle.z * Math.sin(angle)
           ankle.z *= Math.cos(angle)
         }
-        if (downed) ankle.set(0.119 * d, 0.099, 0.656 + step * 0.176)
-        else if (riding) ankle.set(0.163 * d, -0.382, -0.325)
-        else if (jumping) ankle.set(0.124 * d, 0.222 + d * 0.07, 0.093 + d * 0.29)
+        if (downed)
+          ankle.set((shoes ? 0.177 : 0.119) * d, shoes ? 0.254 : 0.099, 0.656 + step * 0.176)
+        else if (riding) ankle.set((shoes ? 0.166 : 0.141) * d, shoes ? 0.228 : 0.115, -0.163)
+        else if (jumping) ankle.set((shoes ? 0.174 : 0.124) * d, 0.222 + d * 0.07, 0.093 + d * 0.29)
         else if (cheering) {
           const leading = d === (index % 2 ? 1 : -1)
           ankle.set(
             0.187 * d,
-            0.105 + spring * (leading ? 0.303 : 0.061),
+            (shoes ? 0.135 : 0.105) + spring * (leading ? 0.303 : 0.061),
             leading ? -0.192 - spring * 0.172 : 0.148 + 0.206 * spring,
           )
         } else if (!p.on) {
-          const x = p.x + ankle.x * Math.cos(yaw) - ankle.z * Math.sin(yaw),
-            z = p.z + ankle.x * Math.sin(yaw) + ankle.z * Math.cos(yaw)
+          const x = at.x + ankle.x * Math.cos(yaw) - ankle.z * Math.sin(yaw),
+            z = at.z + ankle.x * Math.sin(yaw) + ankle.z * Math.cos(yaw)
           const hard = onDeck(x, z) || onBridge(x, z)
-          const sink = hard ? 0 : 0.036
+          const sink = hard || shoes ? 0 : 0.036
           ankle.y += clamp(snowHeight(x, z) - sink - ground, -0.13, 0.145)
           m.shadows.cast(
             x + 0.055 * Math.sin(yaw),
             z - 0.055 * Math.cos(yaw),
-            0.291,
-            0.476,
+            shoes ? 0.336 : 0.291,
+            shoes ? 0.611 : 0.476,
             0.91 * (1 - air) ** 2,
             yaw + d * 0.087,
           )
-          if (landed) stamp?.(x, z, yaw + d * 0.087, p)
+          if (landed) stamp?.(x, z, yaw + d * 0.087, p, shoes)
         }
         const knee = joint(hip, ankle, new V(d * 0.145, downed ? -1 : riding ? 0.21 : 0, -1), 0.326)
         segment(thigh, hip, knee, 0.32)
         segment(shin, knee, ankle, 0.306)
         boot.position.copy(ankle)
         boot.rotation.set(
-          downed ? -1.03 : cheering ? -0.489 * spring : -0.99 * air,
+          downed
+            ? -1.03
+            : riding
+              ? 0.252
+              : cheering
+                ? -0.489 * spring
+                : (shoes ? -0.474 : -0.99) * air,
           -d * 0.087,
           0.01,
         )
@@ -299,7 +338,12 @@ export function elf(scene: T.Scene, m: Models, index: number) {
           0.375 * step - 0.076,
         )
         if (downed) hand.set(0.287 * d, 0.105, -0.494 - 0.172 * step)
-        else if (raising && !carrying && !cheering && !riding) {
+        else if (p.pushing && runner) {
+          // Mitten origin is at the wrist, 21 mm behind the palm.
+          hand.set(0.277 * d, 0.921, 1.16)
+          root.worldToLocal(runner.localToWorld(hand))
+          hand.z += 0.021
+        } else if (raising && !carrying && !cheering && !riding) {
           hand.lerp(new V(0.13 * d, 1.743, -0.015), arms)
           hand.z -= Math.sin(Math.PI * arms) * 0.41
         } else if (p.pushing) hand.set(0.277 * d, 0.927, -0.319)
@@ -324,33 +368,33 @@ export function elf(scene: T.Scene, m: Models, index: number) {
           const target = new V(d * span, 0.018, 0.058)
           hand.copy(target.applyQuaternion(load.quaternion).add(load.position))
         } else if (reach > 0) hand.lerp(new V(d * 0.117, 0.694, -0.588), reach)
-        else if (riding) hand.set(0.221 * d, 0.167, -0.29)
+        else if (riding) hand.set(0.221 * d, 0.394, -0.225)
         else if (jumping) hand.set(0.641 * d, 1.038, 0.161)
         if (d === 1 && since < 422) {
+          const recover = p.pushing ? hand.clone() : new V(0.246, 0.665, -0.12)
           const wind = clamp(since / 98, 0, 1),
             punch = T.MathUtils.smoothstep(since, 92, tune.windup)
           hand.lerp(new V(0.64, 1.32, 0.08), wind)
           const span = partner ? Math.hypot(p.x - partner.x, p.z - partner.z) : 1.1
-          hand.lerp(new V(0.05, 1.207, -clamp(span - 0.19, 0.44, 1.52)), punch)
-          hand.lerp(
-            new V(0.246, 0.665, -0.12),
-            T.MathUtils.smoothstep(since, tune.windup + 33, 422),
-          )
+          const target = new V(0.05, 1.207, -clamp(span - 0.19, 0.44, 1.52))
+          if (p.pushing) target.applyAxisAngle(up, yaw - p.aim)
+          hand.lerp(target, punch)
+          hand.lerp(recover, T.MathUtils.smoothstep(since, tune.windup + 33, 422))
         }
-        if (hit) hand.y += hit * 0.27
+        if (hit && !p.pushing) hand.y += hit * 0.27
         const elbow = joint(shoulder, hand, new V(0.63 * d, -1, 0.47), 0.275)
         segment(arm, shoulder, elbow, 0.26)
         segment(fore, elbow, hand, 0.259)
         mitt.position.copy(hand)
-        mitt.rotation.x = -0.54 * step
+        mitt.rotation.x = p.pushing ? 0 : -0.54 * step
         mitt.scale.x = d
       }
-      const solid = cheering || onDeck(p.x, p.z) || onBridge(p.x, p.z)
+      const solid = cheering || onDeck(at.x, at.z) || onBridge(at.x, at.z)
       shade.visible = !p.on && !riding && solid
       if (!p.on && !riding && !cheering)
         m.shadows.cast(
-          p.x,
-          p.z,
+          at.x,
+          at.z,
           0.894,
           downed ? 1.11 : 0.763,
           0.74 - 0.17 * run - 0.21 * Math.min(1, p.y),

@@ -74,6 +74,19 @@ export type Defense = Vec & {
   hitAt: number
 }
 export type Barrel = Vec & { id: number; explosive: true; explodeAt?: number }
+// A crow's position is a function of this leg and the room clock. Each
+// index is permanently paired with a branch, even between swoops.
+export type Crow = {
+  id: number
+  mode: 'perch' | 'rise' | 'circle' | 'dive' | 'return'
+  epoch: number
+  start: number
+  end: number
+  aim?: Vec
+  mark?: Vec
+  lockedAt?: number
+  hitAt?: number
+}
 // Compact, immutable seed for both a spray and its eventual snow mark.
 // Coordinates are centimetres, direction is in hundredths of a radian.
 export type Spill = [
@@ -91,6 +104,7 @@ export type Flash = Vec & {
   kind:
     | 'blast'
     | 'fuse'
+    | 'sweep'
     | 'stomp'
     | 'coal'
     | 'bow'
@@ -102,10 +116,13 @@ export type Flash = Vec & {
     | 'wolfDeath'
     | 'wolfBite'
     | 'bearBite'
+    | 'caw'
+    | 'crowHit'
     | 'wood'
     | 'ore'
   from: Vec
   barrelId?: number
+  crowId?: number
   victimId?: string
 }
 
@@ -141,6 +158,7 @@ export type World = {
   chosen: Partial<Record<Design, string>>
   sleds: Sled[]
   enemies: Enemy[]
+  crows: Crow[]
   defenses: Defense[]
   barrels: Barrel[]
   blood: Spill[]
@@ -179,6 +197,7 @@ export function newWorld(round = 0): World {
     chosen: {},
     sleds: [],
     enemies: [],
+    crows: [],
     defenses: [],
     barrels: [],
     blood: [],

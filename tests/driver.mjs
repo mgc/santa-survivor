@@ -146,6 +146,7 @@ export async function driver(
         a.maxSize = Math.max(a.maxSize, p.byteLength)
         if (p.toString('ascii', 2, 6) === 'snap') a.s = unpack(p.subarray(6))
         if (a.s && p.toString('ascii', 2, 7) === 'patch') a.s = receive(a.s, unpack(p.subarray(7)))
+        if (a.observe && a.s) a.observe(a.s)
       })
       onSocket?.(a, sock)
     })

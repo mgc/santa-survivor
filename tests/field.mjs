@@ -445,7 +445,7 @@ async function stacking(d, report, t) {
   report.lift = { count: crew.length, height: crew[5].p.y }
   const base = crew[0],
     picker = crew[5]
-  const low = patches.find((q) => q.id === 'cone4')
+  const low = patches.find((q) => q.item === 'stick' && q.z < -70)
   const high = patches.find((q) => q.high === 5)
   await mark(t, base, low.x, low.z - 1.65, low)
   await face(picker, low)
@@ -464,6 +464,8 @@ async function stacking(d, report, t) {
   ])
   await rest()
   assert.equal(target(picker.p, picker.s).patch?.id, high.id)
+  // Let the earlier failed attempt at the sticks clear before showing the branch.
+  await picker.page.locator('#note').waitFor({ state: 'hidden' })
   await shots([base, crew[3], picker], 'bough')
   await use(picker)
   await same(

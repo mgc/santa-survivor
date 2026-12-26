@@ -70,9 +70,9 @@ export function tracks(renderer: T.WebGLRenderer, scene: T.Scene, step: (p: Elf)
     temp.updateMatrix()
     brush.setMatrixAt(brush.count++, temp.matrix)
   }
-  function stamp(x: number, z: number, a: number, p: Elf) {
+  function stamp(x: number, z: number, a: number, p: Elf, shoes: boolean) {
     if (p.y > 0.11 || p.on || (p.sled && !p.pushing)) return
-    mark(x, z, a, 0.359, 0.512)
+    mark(x, z, a, shoes ? 0.449 : 0.359, shoes ? 0.926 : 0.512)
     const ground = elevation(x, z)
     step(p)
     if (onDeck(x, z)) return

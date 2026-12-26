@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { spawnEnemy } from '../src/game/combat.ts'
+import { creature, spawnEnemy } from '../src/game/combat.ts'
 import { barrelRadius, blast, inBlast, shotTargets, strike } from '../src/game/damage.ts'
 import { dist } from '../src/game/geometry.ts'
 import { weapons } from '../src/game/items.ts'
@@ -10,6 +10,114 @@ import { slapTarget } from '../src/game/slap.ts'
 import { east } from '../src/game/yard.ts'
 import { Frames, receive } from '../src/wire.ts'
 import { Trial } from './simulation.ts'
+
+test('tool clicks light one fuse at melee distance, never from afar or through a wall', () => {
+  for (const tool of ['axe', 'pickaxe'] as const) {
+    const t = new Trial()
+    const { s, a } = t
+    const b = s.barrels[1]
+    a.hand = { kind: tool, id: ++s.serial }
+    t.by('a', b, -3.2, 0)
+    t.ok('a', 'click')
+    assert.equal(b.explodeAt, undefined)
+    t.by('a', b, -1.9, 0)
+    s.defenses.push({
+      kind: 'barricade',
+      id: ++s.serial,
+      x: b.x - 1,
+      z: b.z,
+      yaw: Math.PI / 2,
+      hp: 60,
+      hitAt: 0,
+      fireAt: 0,
+    })
+    t.ok('a', 'click', {}, a.yaw, 950)
+    assert.equal(b.explodeAt, undefined)
+    s.defenses[0].hp = 0
+    t.ok('a', 'click', {}, a.yaw, 950)
+    const deadline = s.now + tune.barrelFuse
+    assert.equal(b.explodeAt, deadline)
+    assert.equal(s.flashes.filter((f) => f.kind === 'fuse').length, 1)
+    t.ok('a', 'click', {}, a.yaw, 950)
+    assert.equal(b.explodeAt, deadline)
+    t.game.step(deadline)
+    assert.equal(a.hp, 56)
+  }
+})
+
+function ram(x: number) {
+  const t = new Trial(3)
+  const { s } = t
+  const powder = s.barrels[1]
+  const kit = { kind: 'axe' as const, id: ++s.serial }
+  const v = {
+    id: ++s.serial,
+    x: powder.x + x,
+    z: powder.z,
+    yaw: Math.PI / 2,
+    vx: 0,
+    vz: 0,
+    riders: [] as string[],
+    pusher: '',
+    cargo: [kit],
+  }
+  s.sleds.push(v)
+  t.by('a', v, -1.45, 0)
+  t.by('b', v, 0, 1.5)
+  function move(x: number) {
+    t.game.input('a', { round: s.round, seq: ++t.sequence, yaw: Math.PI / 2, x, z: 0 }, s.now)
+    t.step()
+  }
+  return { t, s, powder, v, kit, move }
+}
+
+test('ramming live or unlit powder from the handles or seat hits both elves immediately', () => {
+  for (const mode of ['push', 'ride'] as const) {
+    const { t, s, powder, v, kit, move } = ram(-5)
+    t.ok('a', mode)
+    t.ok('b', 'ride')
+    t.b.hp = 30
+    if (mode === 'ride') powder.explodeAt = s.now + tune.barrelFuse
+    const start = s.now
+    for (let i = 0; i < 30 && s.barrels.includes(powder); i++) {
+      assert(dist(v, powder) > 1.19)
+      assert.equal(t.a.hp, 100)
+      move(1)
+    }
+    assert(s.now - start < tune.barrelFuse)
+    assert(dist(v, powder) <= 1.19)
+    assert(!s.barrels.includes(powder))
+    assert.equal(t.a.hp, 56)
+    assert.equal(t.b.hp, 0)
+    assert.equal(t.b.sled, 0)
+    assert(!v.riders.includes(t.b.id))
+    assert.deepEqual(v.cargo, [kit])
+    const blasts = s.flashes.filter((f) => f.kind === 'blast')
+    assert.equal(blasts.length, 1)
+    assert.equal(blasts[0].barrelId, powder.id)
+    assert.equal(blasts[0].at, s.now)
+    assert(!s.flashes.some((f) => f.kind === 'fuse'))
+    t.advance(tune.barrelFuse)
+    assert.equal(t.a.hp, 56)
+  }
+})
+
+test('standing at the handles, creeping, and riding out of overlap do not trigger powder', () => {
+  const { t, s, powder, v, move } = ram(-1.7)
+  t.by('a', v, -0.67, 0)
+  t.ok('a', 'push')
+  t.step(20)
+  assert(dist(v, powder) < 1)
+  assert.equal(v.vx, 0)
+  for (let i = 0; i < 7; i++) move(0.25)
+  assert(v.vx > 0 && v.vx < tune.ramSpeed)
+  t.ok('a', 'push')
+  t.ok('a', 'ride')
+  for (let i = 0; i < 15; i++) move(-1)
+  assert(dist(v, powder) > 2)
+  assert(s.barrels.includes(powder) && !powder.explodeAt)
+  assert.equal(t.a.hp, 100)
+})
 
 test('two yard barrels stay clear of the east gate firing lane and wall placement', () => {
   const t = new Trial()
@@ -151,7 +259,7 @@ test('a barricade stops a shot, claws and the blast that finally breaks it', () 
   t.step()
   assert(wolf.attackAt > s.now)
   t.game.step(wolf.attackAt)
-  assert.equal(wall.hp, 40)
+  assert.equal(wall.hp, 55 - creature.wolf.damage)
   assert.equal(powder.explodeAt, undefined)
   const point = { x: wolf.x, z: wolf.z }
   blast(s, point)

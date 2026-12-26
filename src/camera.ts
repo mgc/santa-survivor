@@ -4,6 +4,8 @@ import { cabin, deck, mill, nearby } from './game/yard.ts'
 import { elevation, onDeck } from './game/terrain.ts'
 import { isDefense } from './game/items.ts'
 import type { Elf } from './game/player.ts'
+import type { World } from './game/world.ts'
+import { clear } from './game/movement.ts'
 
 // Cut through foreground timber during a close fight in the narrow
 // sled lane. Leave ordinary camera collision and the aiming ray alone.
@@ -62,7 +64,7 @@ export class Follow {
     )
     this.camera.updateProjectionMatrix()
   }
-  update(p: Vec & Partial<Elf>, dt: number, people: Elf[] = [], santa?: Vec) {
+  update(p: Vec & Partial<Elf>, dt: number, people: Elf[] = [], santa?: Vec, state?: World) {
     const { anchor: a, camera: c, yaw } = this
     const k = 1 - Math.exp(-dt * 19)
     a.x += (p.x - a.x) * k
@@ -120,6 +122,22 @@ export class Follow {
       p.hp &&
       extra < 0.011 &&
       Math.hypot(p.vx ?? 0, p.vz ?? 0) < 0.65
+    const shoulder = (q: Vec, near: number, far: number) => {
+      const dx = q.x - p.x,
+        dz = q.z - p.z,
+        d = Math.hypot(dx, dz)
+      if (d > far) return
+      const front = dx * Math.sin(yaw) - dz * Math.cos(yaw)
+      const across = dx * Math.cos(yaw) + dz * Math.sin(yaw)
+      const bearing = Math.atan2(across, front)
+      const weight =
+        (1 - MathUtils.smoothstep(d, near, far)) *
+        (1 - MathUtils.smoothstep(Math.abs(bearing), 0.04, 0.745))
+      // Keep this shoulder through small corrections or a second target.
+      const sign =
+        Math.abs(this.passing) > 0.04 ? Math.sign(this.passing) : bearing < -0.04 ? 1 : -1
+      if (weight > Math.abs(pass)) pass = sign * weight
+    }
     if (still) {
       for (const q of people) {
         if (
@@ -133,25 +151,24 @@ export class Follow {
           Math.hypot(q.vx, q.vz) > 1.4
         )
           continue
-        const dx = q.x - p.x,
-          dz = q.z - p.z,
-          d = Math.hypot(dx, dz)
-        if (d > 2.6) continue
-        const front = dx * Math.sin(yaw) - dz * Math.cos(yaw)
-        const across = dx * Math.cos(yaw) + dz * Math.sin(yaw)
-        const bearing = Math.atan2(across, front)
-        const weight =
-          (1 - MathUtils.smoothstep(d, 1.7, 2.6)) *
-          (1 - MathUtils.smoothstep(Math.abs(bearing), 0.04, 0.745))
-        // Keep the chosen shoulder through small mouse corrections. A second
-        // carrier or a change of bearing must not whip the view across the elf.
-        const sign =
-          Math.abs(this.passing) > 0.04 ? Math.sign(this.passing) : bearing < -0.04 ? 1 : -1
-        const target = sign * weight
-        if (Math.abs(target) > Math.abs(pass)) pass = target
+        shoulder(q, 1.7, 2.6)
       }
     }
-    const rate = !still ? 8 : pass ? 5.38 : 3.5
+    // At biting distance the wolf fits entirely behind a pointed cap.
+    // Ease out to the same shoulder as a handoff before the first snap.
+    // The mouse still controls yaw and the sweep keeps its original aim.
+    if (state?.phase === 'working' && p.hp && !p.y && !this.holdKit && extra < 0.011) {
+      for (const q of state.enemies) {
+        if (
+          q.kind === 'wolf' &&
+          q.hp &&
+          Math.hypot(q.x - p.x, q.z - p.z) < 4.5 &&
+          clear(p, q, undefined, state)
+        )
+          shoulder(q, 2.4, 4.5)
+      }
+    }
+    const rate = pass ? 5.38 : still ? 3.5 : 8
     this.passing += (pass - this.passing) * (1 - Math.exp(-dt * rate))
     if (Math.abs(this.passing) < 0.0001) this.passing = 0
     const side = this.passing * (1 - this.counter)

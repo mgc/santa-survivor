@@ -115,7 +115,7 @@ export class Expedition {
       }
     this.t.step()
   }
-  run(...tasks: Script[]) {
+  run(...tasks: Generator<void, unknown, void>[]) {
     const s = this.s
     let running = tasks
     while (running.length && s.phase === 'working') {
@@ -187,7 +187,7 @@ export class Expedition {
     for (const p of points) yield* this.go(id, p, p, tolerance)
   }
 
-  *patch(id: string, site: Patch): Script {
+  approach(id: string, site: Patch) {
     const p = this.s.players[id]
     const spots = Array.from({ length: 16 }, (_, i) => {
       const dir = forward((i * Math.PI) / 8)
@@ -196,9 +196,19 @@ export class Expedition {
       .filter((q) => free(q, 0.48, this.s) && clear(q, site, site.id, this.s))
       .sort((a, b) => dist(a, p) - dist(b, p))
     assert(spots.length, site.id + ' has no reachable pickup')
-    yield* this.go(id, spots[0], site, 0.24)
+    return spots[0]
   }
-  *gather(id: string, k: Ingredient, n: number, preferTool = false): Script {
+  *patch(id: string, site: Patch): Script {
+    yield* this.go(id, this.approach(id, site), site, 0.24)
+  }
+  *gather(
+    id: string,
+    k: Ingredient,
+    n: number,
+    preferTool = false,
+    farEnd = false,
+  ): Generator<void, number, void> {
+    const requested = n
     const p = this.s.players[id]
     while (n > 0) {
       const sites = patches.filter(
@@ -208,7 +218,8 @@ export class Expedition {
           this.s.patches[q.id] &&
           (!q.tool || this.s.owned.includes(q.tool)),
       )
-      const cost = (q: Patch) => dist(p, q) + (preferTool && !q.tool ? 110 : 0)
+      const cost = (q: Patch) =>
+        (farEnd ? -dist(chest, q) : dist(p, q)) + (preferTool && !q.tool ? 110 : 0)
       sites.sort((a, b) => cost(a) - cost(b))
       const q = sites[0]
       assert(q, 'Ran out of ' + k + ' day ' + this.s.day)
@@ -229,9 +240,57 @@ export class Expedition {
       if (!p.hand.items.every((i) => i === k))
         throw Error('Wrong pickup at ' + q.id + ' ' + JSON.stringify(p.hand))
       n -= p.hand.items.length
-      yield* this.station(id, chest)
-      yield* this.press(id, 'e', {}, chest)
-      assert(!p.hand, 'Bundle did not unload')
+      yield* this.unload(id)
+    }
+    return requested - n
+  }
+  // A pine bird needs a real lift. Walk out together, then separate at
+  // the bough so the base can also bring home a bundle of sticks.
+  *pine(
+    base: string,
+    picker: string,
+    cones: number,
+    sticks: number,
+  ): Generator<void, number, void> {
+    const p = this.s.players[base]
+    while (cones > 0) {
+      const site = patches
+        .filter((q) => q.item === 'cone' && q.high === 1 && this.s.patches[q.id])
+        .sort((a, b) => dist(a, p) - dist(b, p))[0]
+      assert(site, 'No paired branches left')
+      const pos = this.approach(base, site)
+      const spot = forward(bearing(site, pos))
+      const other = { x: pos.x + spot.x * 1.03, z: pos.z + spot.z * 1.03 }
+      yield* this.together(this.go(base, pos, site), this.go(picker, other, site))
+      yield* this.press(base, 'lift', {}, this.s.players[picker])
+      assert.equal(this.s.players[picker].on, base)
+      const n = Math.min(cones, tune.capacity, this.s.patches[site.id])
+      for (let j = 0; j < n; j++) yield* this.press(picker, 'e', {}, site)
+      const load = this.s.players[picker].hand
+      assert(
+        load?.kind === 'bundle' &&
+          load.items.length === n &&
+          load.items.every((item) => item === 'cone'),
+      )
+      yield* this.press(picker, 'lift')
+      cones -= n
+      const stack = Math.min(tune.capacity, sticks)
+      yield* this.together(this.unload(picker), this.gather(base, 'stick', stack))
+      sticks -= stack
+    }
+    return sticks
+  }
+  *unload(id: string): Script {
+    yield* this.station(id, chest)
+    // Helping an injured teammate within reach takes priority at the chest.
+    if (target(this.s.players[id], this.s)?.kind === 'revive') yield* this.press(id, 'e', {}, chest)
+    yield* this.press(id, 'e', {}, chest)
+    assert(!this.s.players[id].hand, 'Bundle did not unload')
+  }
+  *together(...tasks: Generator<void, unknown, void>[]): Script {
+    while (tasks.length) {
+      tasks = tasks.filter((task) => !task.next().done)
+      yield
     }
   }
   *build(id: string, k: Gear): Script {
@@ -270,10 +329,21 @@ export class Expedition {
       this.wispPickup++
     }
     yield* this.route(id, [...throughGate].reverse())
-    yield* this.station(id, chest)
-    yield* this.press(id, 'e', {}, chest)
+    yield* this.unload(id)
     this.fenTrip = seconds(s.now - begin)
     this.wispTime = seconds(s.now - (s.deadline - tune.duskStart))
+    // A wolf can catch the waiting maker as we run past the workshop.
+    const maker = this.t.b
+    const end = s.now + 9500
+    while (s.now < end) {
+      const danger = s.enemies.some((e) => dist(e, maker) < 20)
+      if (maker.hp && !danger && end - s.now < 6400) break
+      if (!p.hp) break
+      const flank = { x: maker.x + 0.4, z: maker.z + 1.32 }
+      if (dist(p, flank) > 0.5) yield* this.go(id, flank, maker, 0.25)
+      if (!maker.hp && target(p, s)?.kind === 'revive') yield* this.press(id, 'e', {}, maker)
+      yield
+    }
   }
   *supplies(jobs: Plan): Script {
     const stock: Stock = emptyStock()
@@ -281,14 +351,57 @@ export class Expedition {
       for (const a of ingredientIds) stock[a] += jobs[k] * (recipes[k].inputs[a] ?? 0)
     const s = this.s
     const logging = s.owned.includes('axe')
-    const need = ingredientIds.map((a) => [a, Math.max(0, stock[a] - s.stock[a])] as const)
-    const wait = need.find((v) => v[0] === 'wisp')![1]
-    for (const [item, count] of need) {
-      if (item === 'wisp' || !count) continue
-      yield* this.gather('a', item, count, item === 'wood' && logging)
+    const extra = this.t.ids[2]
+    // Reserve every trip before the first queued job can use its inputs.
+    for (const item of ingredientIds) stock[item] = Math.max(0, stock[item] - s.stock[item])
+    if (stock.cone) {
+      assert(extra)
+      stock.stick = yield* this.pine('a', extra, stock.cone, stock.stick)
     }
     const optional = this.strategy === 'bankWisps' && s.day >= 2 && s.day < 5 ? 3 : 0
-    if (wait || optional) yield* this.wisps('a', Math.max(wait, optional))
+    const wisps = Math.max(stock.wisp, optional)
+    if (extra) {
+      const tasks: Generator<void, unknown, void>[] = []
+      const partner = this.t.ids[3]
+      // Split unusually large felling orders between opposite trail ends.
+      if (partner && stock.wood > 36 && logging) {
+        const amount = Math.floor(stock.wood / 8) * 4
+        stock.wood -= amount
+        tasks.push(this.partnerLog(partner, amount))
+      }
+      const fruit = stock.berry
+      stock.berry = 0
+      yield* this.together(this.haul(stock, logging), this.assist(extra, fruit, wisps), ...tasks)
+    } else {
+      yield* this.haul(stock, logging)
+      if (wisps) yield* this.wisps('a', wisps)
+    }
+  }
+  *partnerLog(id: string, n: number): Script {
+    yield* this.tool(id, 'axe')
+    yield* this.gather(id, 'wood', n, true, true)
+  }
+  *assist(id: string, fruit: number, wisps: number): Script {
+    if (fruit) yield* this.gather(id, 'berry', fruit)
+    if (wisps) yield* this.wisps(id, wisps)
+  }
+  *haul(need: Stock, logging: boolean): Script {
+    // A car batch keeps the mill busy during a first berry or ore run.
+    if (logging && need.wood > 8 && (need.berry || need.ore)) {
+      yield* this.gather('a', 'wood', 8, true)
+      need.wood -= 8
+      for (const item of ['berry', 'ore'] as const) {
+        if (!need[item]) continue
+        const units = Math.min(4, need[item])
+        const collected = yield* this.gather('a', item, units)
+        need[item] = Math.max(0, need[item] - collected)
+      }
+    }
+    for (const item of ingredientIds) {
+      const count = need[item]
+      if (item === 'wisp' || item === 'cone' || !count) continue
+      yield* this.gather('a', item, count, item === 'wood' && logging)
+    }
   }
   *deliver(toy: Toy): Script {
     const s = this.s,
@@ -323,7 +436,7 @@ export class Expedition {
           pending[k] -= qty
           room -= qty
         }
-      while (!s.mill.output.length) yield
+      while (!s.mill.output.length || !b.hp) yield
       if (!this.madeAt) this.madeAt = seconds(s.now - s.started)
       yield* this.press('b', 'e', {}, mill)
       const toy = b.hand
@@ -365,6 +478,11 @@ export class Expedition {
     if (s.owned.includes('axe')) this.run(this.tool('a', 'axe'))
     if (s.owned.includes('pickaxe') && (jobs.robot || jobs.console))
       this.run(this.tool('a', 'pickaxe'))
+    const cones = jobs.bird - s.stock.cone
+    if (cones > 0 && !this.t.ids[2]) {
+      const sticks = Math.max(0, jobs.bird * recipes.bird.inputs.stick! - s.stock.stick)
+      this.run(this.pine('a', 'b', cones, sticks))
+    }
     this.run(this.supplies(jobs), this.production(jobs))
     if (s.phase === 'working') {
       while (s.now + 1000 / tune.hz < s.deadline) this.tick()

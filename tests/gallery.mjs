@@ -19,6 +19,47 @@ const subjects = [
     ],
   ],
   [
+    'Around the camp',
+    [
+      [
+        'mill',
+        'Hear the mill',
+        'Two-player recording',
+        'Blue delivers four logs. Listen for the gears speeding up when Red uses the saw. The arm keeps working through the change of job and the mill falls quiet after the second car.',
+      ],
+      [
+        'flywheel',
+        'Inside the mill',
+        'Two-player fixture',
+        'Watch the claw reach through the hatch, turn inside the glass and withdraw above the table. A mechanical robot rolls down the chute.',
+      ],
+      [
+        'footwear',
+        'Under the branches',
+        'Two-player fixture',
+        'Compare the woven snowshoes with bare boots. Watch the lower branches stay in place as an elf walks under the delivery tree.',
+      ],
+      [
+        'hauling',
+        'Loading the sled',
+        'Two-player fixture',
+        'Blue sees Red take the handles. Check the forward clearance, the heap of ore and the different shapes of mixed loads.',
+      ],
+      [
+        'collision',
+        'Through the powder',
+        'Two-player fixture',
+        'Hit a red barrel at speed to set it off on impact. The first pair shows a push from the side. The second pair follows the rider.',
+      ],
+      [
+        'mouse',
+        'Back to the trail',
+        'Controls',
+        'Closing a recipe picker restores mouse look. Left click chops, mines or uses a weapon. A wolf in reach takes priority when swinging an axe. Use E to choose the tree instead.',
+      ],
+    ],
+  ],
+  [
     'Christmas Eve',
     [
       [
@@ -85,6 +126,12 @@ const subjects = [
         'Wolves on the run',
         'Two-player fixtures',
         'Look at the shoulders, the jaw and the charge. Blue sees Red take a bite and answer with a close shot.',
+      ],
+      [
+        'duel',
+        'Alone against a wolf',
+        'Two-player fixture',
+        'Blue watches from the side. Red stands in the same spot for both fights. Three bites drop the elf using mittens. Four well-timed axe swings interrupt the wolf and bring it down.',
       ],
       [
         'crown',
@@ -228,10 +275,28 @@ const subjects = [
         'Step off the marked paths for an up-close look at each region. The prompts are live, with a real harvest following each view.',
       ],
       [
+        'flock',
+        'Hear the crows',
+        'Two-player recording',
+        'Follow Red into Timber Run. Listen for the staggered calls and the low wingbeats as the birds dive. Watch what happens when Red leaves the grove.',
+      ],
+      [
+        'crows',
+        'The roost above Timber Run',
+        'Two-player fixture',
+        'On each of days two through four the ridge has a 50% chance of hosting three crows. An angry crow follows a moving elf into its dive. Contact costs 15 health. There is no target marker.',
+      ],
+      [
+        'woodcutters',
+        'A loaded sled under attack',
+        'Six-player fixture',
+        'On a morning with three crows, Gold takes a sled kit to Timber Run and Blue follows with an axe. They have to load sixteen logs before the birds bring either of them down. Violet heads to the mine at the same time.',
+      ],
+      [
         'foraging',
         'Gathering together',
         'Three-player fixture',
-        'See the same moments from another player’s camera. The higher pinecones take two elves to reach.',
+        'See the same moments from another player’s camera. Even the lowest pinecones take two elves to reach.',
       ],
       [
         'route',
@@ -351,11 +416,19 @@ const subjects = [
 ]
 const sources = {
   trailer: ['review/santa-survivor-trailer'],
+  mill: ['mill-sound/mill-sound'],
+  flock: ['crows/crows'],
+  flywheel: ['details/details'],
+  footwear: ['details/details'],
+  hauling: ['details/details'],
+  collision: ['details/details'],
+  mouse: ['mouse/mouse', 'hud/hud'],
   winter: ['review/winter-in-the-yard'],
   invite: ['invite/invite', 'open-house'],
   krampus: ['krampus/krampus', 'skirmish/skirmish'],
   coal: ['krampus/krampus', 'feedback/feedback'],
   pack: ['wolves/wolves', 'feedback/feedback'],
+  duel: ['wolves/wolves'],
   crown: ['wolves/wolves', 'feedback/feedback'],
   blood: ['stains/stains'],
   fuses: ['field/field', 'powder/powder', 'powder/pair', 'feedback/feedback'],
@@ -418,9 +491,10 @@ function ledger(run) {
     delivered: run.result.delivered,
     score: run.result.score,
     days: run.days.map(
-      ({ day, weather, openStock, opening, parcels, purchases = [], tally: t }) => ({
+      ({ day, weather, ridge, openStock, opening, parcels, purchases = [], tally: t }) => ({
         day,
         weather,
+        ridge: day >= 2 && day <= 4 ? ridge : undefined,
         stock: stockText(openStock) || 'Empty',
         today: t.today,
         target: t.target,
@@ -469,6 +543,10 @@ export async function gallery(output, pages) {
         have('santa-survivor-trailer.json')
       )
         files.push(['santa-survivor-trailer.mp4', 'Santa Survivor'])
+      if (id === 'mill' && have('../mill-sound/mill-sound.webm'))
+        files.push(['../mill-sound/mill-sound.webm', 'Two cars from the Magic Mill'])
+      if (id === 'flock' && have('../crows/crows.webm'))
+        files.push(['../crows/crows.webm', 'Three crows above Timber Run'])
       if (id === 'film' && have('christmas-eve.mp4'))
         files.push(['christmas-eve.mp4', 'Christmas Eve'])
       if (id === 'winter' && have('winter-in-the-yard.mp4'))

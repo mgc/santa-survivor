@@ -26,6 +26,7 @@ export async function combo(crew, escape) {
   const [red, blue] = crew
   const boss = () => enemy(red)
   const log = { moves: [] }
+  const starts = await Promise.all(crew.map((a) => a.page.evaluate(() => window.readCues().length)))
   const left = (n) =>
     until(() => boss().attackAt && boss().attackAt - red.s.now < n, 3500, 'missed impact')
   const expect = async (kind) => {
@@ -51,7 +52,7 @@ export async function combo(crew, escape) {
   }
 
   await expect('swing')
-  await agree(crew, (a) => a.s.players[red.p.id].hp === 68, 2600, 'the first blow')
+  await agree(crew, (a) => a.s.players[red.p.id].hp === 56, 2600, 'the first blow')
   await sleep(167)
   await shots(crew, 'sweep')
   log.afterSwing = red.p.hp
@@ -69,14 +70,14 @@ export async function combo(crew, escape) {
   await sleep(132)
   await shots(crew, 'wave')
   log.afterStomp = h
-  assert.equal(h, 68)
-  assert(crew.every((a) => a.s.players[red.p.id].hp === 68))
+  assert.equal(h, 56)
+  assert(crew.every((a) => a.s.players[red.p.id].hp === 56))
   await expect('coal')
   const mark = { ...boss().attackPos }
   const impact = boss().attackAt
   const gap = dist(mark, boss())
   assert(dist(mark, blue.p) < 0.18 && gap > 6, 'throw should lock on Blue')
-  await left(1640)
+  await left(1410)
   assert.match(await blue.page.locator('#warning').innerText(), /coal.*ring/i)
   const run = escape ? go(blue, blue.p.x + 5.23, blue.p.z, 0.39) : Promise.resolve()
   await left(coalFlight + 320)
@@ -90,7 +91,7 @@ export async function combo(crew, escape) {
   const hit = red.s.flashes.find((f) => f.kind === 'coal')
   assert(dist(mark, hit) < 0.001)
   assert(hit.at >= impact && hit.at - impact < 128)
-  assert(blue.p.hp === (escape ? 100 : 72))
+  assert(blue.p.hp === (escape ? 100 : 60))
   assert.equal(red.s.players[blue.p.id].hp, blue.p.hp)
   await sleep(120)
   await shots(crew, 'burst')
@@ -101,17 +102,22 @@ export async function combo(crew, escape) {
   log.moved = +dist(blue.p, mark).toFixed(2)
   log.late = hit.at - impact
   log.sounds = await Promise.all(
-    crew.map((a) =>
-      a.page.evaluate(() =>
-        window
-          .readCues()
-          .filter((e) => ['pitch', 'cinder', 'stomp', 'cowbells'].includes(e.name))
-          .map((e) => e.name),
+    crew.map((a, i) =>
+      a.page.evaluate(
+        (start) =>
+          window
+            .readCues()
+            .slice(start)
+            .filter((e) =>
+              ['pitch', 'cinder', 'stomp', 'cowbells', 'wallop', 'elf-yell'].includes(e.name),
+            )
+            .map((e) => e.name),
+        starts[i],
       ),
     ),
   )
   for (const sounds of log.sounds)
-    assert.deepEqual(sounds, ['cowbells', 'stomp', 'pitch', 'cinder'])
+    assert.deepEqual(sounds, ['wallop', 'elf-yell', 'cowbells', 'stomp', 'pitch', 'cinder'])
   console.log('stomp jump and coal', log.jumpMs, 'ms', log.afterStomp, log.afterCoal, log.sounds)
   return log
 }

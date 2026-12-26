@@ -169,7 +169,7 @@ test('hopper capacity, unlocked cycles and per-serial chute pickup apply to real
   t.by('a', mill)
   s.stock.wood = 14
   t.ok('a', 'queue', { choice: 'car', qty: 7 })
-  assert.equal(cycle(s, 'car'), 11250)
+  assert.equal(cycle(s, 'car'), 8250)
   assert.equal(hopper(s), 6)
   t.advance(100_000)
   assert.equal(s.made, 6)

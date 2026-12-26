@@ -163,6 +163,40 @@ try {
   await until((d) => d.s.phase === 'working' && d.s.day === 2)
   assert.equal(t.s.owned.filter((k) => k === 'axe').length, 1)
   passed('Edit cancels consent and unanimous ready installs exactly once')
+
+  // Join on the downswing, then drop the target after the bird has
+  // committed. Every client must see one miss, followed by one real hit.
+  const morning = [red.s.orders, red.s.deadline, red.s.dayCrew]
+  t.pose(1, 11.4, -78.6)
+  await until((d) => d.s.crows.some((q) => q.mode === 'dive'))
+  const dive = red.s.crows.find((q) => q.mode === 'dive')!
+  const guest = new Driver(await client.joinById(red.room.roomId))
+  try {
+    await until((d) => !!guest.s && !!d.s.players[guest.room.sessionId])
+    assert.deepEqual([guest.s.orders, guest.s.deadline, guest.s.dayCrew], morning)
+    assert.deepEqual(guest.s.crows, red.s.crows)
+    assert.equal(guest.s.crows[dive.id].hitAt, dive.hitAt)
+    await until((d) => !!d.s.crows[dive.id].mark)
+    const returning = blue.room.reconnectionToken
+    await blue.room.leave(false)
+    await until((d) => !d.s.players[blueId].connected && d.s.now > dive.hitAt! + 50, false)
+    assert.equal(red.s.players[blueId].hp, 100)
+    assert.equal(red.s.blood.length, 0)
+    blue = b = new Driver(await client.reconnect(returning))
+    await until((d) => d.s.players[blueId].connected)
+    assert.equal(blue.room.sessionId, blueId)
+    await until((d) => d.s.blood.length === 1 && guest.s.blood.length === 1)
+    assert.equal(blue.p.hp, 85)
+    assert.deepEqual(blue.s.blood, guest.s.blood)
+    assert.deepEqual(guest.s.crows, red.s.crows)
+    passed(
+      'A guest joins mid-dive. A disconnected target is spared and takes the next hit after returning',
+    )
+  } finally {
+    await guest.room.leave()
+  }
+  await until((d) => !d.s.players[guest.room.sessionId])
+
   t.change((s) => {
     s.day = 5
     for (const o of s.orders) o.done = o.qty
@@ -254,7 +288,7 @@ try {
     folder + '/races.json',
     JSON.stringify(
       {
-        clients: 2,
+        clients: 3,
         fixture: 'Isolated clock and stock, real Colyseus clients, duplicate packets',
         checks,
       },

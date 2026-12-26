@@ -1,0 +1,180 @@
+import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
+import test from 'node:test'
+import * as T from 'three'
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
+import { newElf, names } from '../src/game/player.ts'
+import { newWorld, type Sled } from '../src/game/world.ts'
+
+// Inspect geometry from the packaged models, so changes to the art or
+// the dimensions of an attachment are covered alongside the animation.
+const canvas = {
+  getContext: () => ({ createRadialGradient: () => ({ addColorStop() {} }), fillRect() {} }),
+}
+Reflect.set(globalThis, 'document', { createElement: () => canvas })
+const { Models } = await import('../src/models.ts').finally(() =>
+  Reflect.deleteProperty(globalThis, 'document'),
+)
+const { elf } = await import('../src/elf.ts')
+const { goods } = await import('../src/goods.ts')
+const { gripper } = await import('../src/factory.ts')
+const V = T.Vector3
+const m = new Models()
+const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
+for (const name of ['cast', 'kit', 'mill']) {
+  const bytes = await readFile(new URL('../public/models/' + name + '.glb', import.meta.url))
+  const { scene } = await loader.parseAsync(new Uint8Array(bytes).buffer, '')
+  scene.updateMatrixWorld()
+  scene.traverse((o) => {
+    if (!(o instanceof T.Mesh)) return
+    const vertices = o.geometry.getAttribute('position')
+    const points = Array.from({ length: vertices.count }, (_, i) =>
+      new V().fromBufferAttribute(vertices, i).applyMatrix4(o.matrixWorld),
+    )
+    m.meshes.set(o.name, new T.BufferGeometry().setFromPoints(points))
+  })
+}
+test('Each unlock puts a pair of snowshoes on the ankle pivots and reset removes them', () => {
+  for (let i = 0; i < names.length; i++) {
+    const p = newElf(i)
+    const rig = elf(new T.Scene(), m, i)
+    const shoes = rig.root.getObjectsByProperty('name', 'Snowshoe')
+    assert.equal(shoes.length, 2)
+    const frame = (shod: boolean) => {
+      m.shadows.begin(p.x, p.z)
+      rig.update(p, 3000, 1 / 60, [p], null, null, undefined, shod)
+      rig.root.updateMatrixWorld()
+    }
+    frame(false)
+    assert(shoes.every((q) => !q.visible))
+    frame(true)
+    for (const q of shoes) {
+      assert(q.visible && q.parent?.name === 'Boot')
+      const foot = new T.Box3().setFromObject(q, true)
+      const size = foot.getSize(new V())
+      assert(size.z > 0.74 && size.x > 0.29)
+      assert(Math.abs(foot.min.y - p.y) < 0.105)
+    }
+    const planted = shoes[0].getWorldPosition(new V())
+    p.vz = -5
+    p.z -= 0.081
+    frame(true)
+    assert(shoes[0].getWorldPosition(new V()).distanceTo(planted) > 0.01)
+    rig.reset()
+    assert(shoes.every((q) => !q.visible))
+    frame(false)
+    assert(shoes.every((q) => !q.visible))
+  }
+})
+
+test('Ore fills the bed in a mound, and both mittens follow the rail during turns', () => {
+  const scene = new T.Scene(),
+    rig = elf(scene, m, 0),
+    props = goods(scene, m)
+  const s = newWorld(),
+    p = newElf(0)
+  s.phase = 'working'
+  const sled: Sled = {
+    id: ++s.serial,
+    x: 1,
+    z: 12,
+    yaw: 0,
+    vx: 0,
+    vz: -4,
+    riders: [],
+    pusher: p.id,
+    cargo: [],
+  }
+  s.sleds.push(sled)
+  for (let i = 0; i < 4; i++)
+    sled.cargo.push({ id: ++s.serial, kind: 'bundle', items: ['ore', 'ore', 'ore', 'ore'] })
+  Object.assign(p, { sled: sled.id, pushing: true, vz: -4 })
+  const frame = (now: number) => {
+    m.shadows.begin(sled.x, sled.z)
+    props.begin()
+    props.update(s, p, now, 1 / 60, () => {})
+    const root = props.runner(sled.id)!
+    rig.update(p, now, 1 / 60, [p], null, null, undefined, true, root)
+    props.finish()
+    scene.updateMatrixWorld()
+    return root
+  }
+  const bed = frame(3000)
+  const ore = bed.getObjectsByProperty('name', 'Copper')
+  assert.equal(ore.length, 16)
+  const bounds = new T.Box3()
+  for (const chunk of ore) bounds.expandByObject(chunk, true)
+  const size = bounds.getSize(new V())
+  assert(size.x > 0.92 && size.x < 1.11 && size.z > 0.87 && size.z < 1.08)
+  assert(size.y > 0.56 && size.y < 0.71 && Math.abs(bounds.min.y - bed.position.y - 0.365) < 0.02)
+  const mitts = rig.root.getObjectsByProperty('name', 'Mitten')
+  assert.equal(mitts.length, 2)
+  for (let f = 0; f < 95; f++) {
+    sled.yaw += 0.072
+    sled.z -= 0.07
+    frame(3000 + 16 * f)
+    const local = (pt: T.Vector3) => bed.worldToLocal(pt)
+    const feet = local(rig.root.getWorldPosition(new V()))
+    assert(feet.z > 1.74 && Math.abs(feet.x) < 0.03)
+    for (const mitt of mitts) {
+      const grip = local(mitt.localToWorld(new V(0, 0, -0.021)))
+      assert(grip.distanceTo(new V(0.277 * mitt.scale.x, 0.921, 1.16)) < 0.001)
+    }
+  }
+  const grip = (i: number) => bed.worldToLocal(mitts[i].localToWorld(new V(0, 0, -0.021)))
+  const handle = grip(0)
+  p.swingAt = 4600
+  p.aim = sled.yaw + Math.PI / 2
+  frame(4767)
+  assert(grip(0).distanceTo(handle) < 0.001)
+  assert(grip(1).x > 0.7)
+  frame(5040)
+  assert(Math.abs(grip(1).x - 0.277) < 0.001)
+  sled.pusher = ''
+  sled.riders.push(p.id)
+  p.pushing = false
+  p.hand = { id: ++s.serial, kind: 'shotgun' }
+  p.fireAt = 5100
+  for (let t = 5100; t < 5400; t += 16) frame(t)
+  assert(Math.cos(rig.root.rotation.y + p.aim) > 0.99)
+  const shoulders = rig.root.getObjectsByProperty('name', 'Sleeve')
+  assert(mitts.every((hand, i) => hand.position.distanceTo(shoulders[i].position) < 0.82))
+  sled.unloadedAt = 5500
+  sled.cargo = []
+  frame(5500)
+  assert.equal(bed.getObjectsByProperty('name', 'Copper').length, 0)
+  assert.equal(scene.getObjectsByProperty('name', 'Copper').length, 16)
+  frame(6500)
+  assert.equal(scene.getObjectsByProperty('name', 'Copper').length, 0)
+})
+
+test('The claw enters through the brass hatch and clears the countertop through each stroke', () => {
+  const scene = new T.Scene()
+  const move = gripper(scene, m, m.painted)
+  const claw = scene.getObjectByName('ArmClaw')!
+  const points = m.geometry('ArmClaw').getAttribute('position')
+  const pt = new V()
+  const depths = []
+  for (let i = 0; i <= 200; i++) {
+    move(true, 1 - Math.abs(1 - i / 100), 1 / 60)
+    scene.updateMatrixWorld()
+    let depth = Infinity
+    for (let j = 0; j < points.count; j++) {
+      pt.fromBufferAttribute(points, j).applyMatrix4(claw.matrixWorld)
+      assert(pt.y > 1.54, 'above table')
+      const z = pt.z + 1.95
+      const r = Math.hypot(pt.x, z)
+      depth = Math.min(depth, r)
+      if (r < 0.952) {
+        const across = pt.x * Math.cos(0.45) - z * Math.sin(0.45)
+        assert(Math.hypot(across, pt.y - 2.268) < 0.254, 'inside hatch')
+        assert(r > 0.372, 'clear of back wall')
+      }
+    }
+    depths.push(depth)
+  }
+  assert(depths[0] > 1.2 && depths[100] < 0.68 && depths[200] > 1.2)
+  move(false, 1, 0.1)
+  assert(!scene.getObjectByName('ArmSocket')!.visible)
+})

@@ -2,6 +2,7 @@ import os, sys
 
 sys.path.insert(0, os.path.dirname(__file__))
 from carving import *
+from math import hypot
 
 clean()
 
@@ -32,12 +33,19 @@ def fir(hero):
                 6,
                 curve=2,
             )
+    # A shared tip coordinate lets the camera cut away complete sprigs
+    # with their snow intact, without bending or slicing through needles.
+    tips = [(0.5, 0.5)] * len(F.v)
+    def mark_tip(x, y, z):
+        scale = reach / (10 * hypot(x, z))
+        tips.extend([(0.5 + x * scale, 0.5 + z * scale)] * (len(F.v) - len(tips)))
+
     # Overlapping fans of bent boughs. Rocking crests and the snow's ragged edge
     # are deliberately independent, so no two tiers read as stacked cones.
     tiers = 7 if hero else 8
     for k in range(tiers):
         count = 14 - k if hero else 8 - k // 2
-        h = 1.76 + k * 0.91 if hero else 0.93 + k * 0.9
+        h = 2.71 + k * 0.752 if hero else 0.93 + k * 0.9
         reach = (3.69 - k * 0.46) if hero else 1.81 - k * 0.198
         for j in range(count):
             a = tau * (j + 0.28 * rand(-1, 1)) / count + k * 1.59
@@ -115,6 +123,8 @@ def fir(hero):
                         ref=(cos(a), 0, -sin(a)),
                         curve=2 if hero else 1,
                     )
+                if hero:
+                    mark_tip(*point(end, side, height))
             if hero:
                 for b in range(8):
                     t = rand(0.56, 0.83)
@@ -131,7 +141,12 @@ def fir(hero):
                         5,
                         ref=(cos(a), 0, -sin(a)),
                     )
-    F.build("Yule" if hero else "Fir")
+                    mark_tip(*point(t, side, 0))
+    mesh = F.build("Yule" if hero else "Fir").data
+    if hero:
+        uv = mesh.uv_layers.new(name="BoughTip")
+        for loop in mesh.loops:
+            uv.data[loop.index].uv = tips[loop.vertex_index]
 
 
 fir(True)
@@ -334,4 +349,199 @@ for k in range(12):
         4,
     )
 F.build("Tuft")
+
+# Timber Run. The three ends share the same cross-section so a bird's toes
+# follow the bark when the body turns. In roost-local coordinates the first
+# knot of each limb is inside the trunk of a different uncuttable spruce.
+for i, (tx, tz) in enumerate([(-2.679, 4.134), (1.4, 4.545), (4.044, 3.016)]):
+    G = Clay()
+    d = 1 if tx > 0 else -1
+    points = [
+        (tx, -.132, tz, .229),
+        (tx*.85, -.446, tz*.784, .201),
+        (tx*.579+d*.12, -.687, tz*.52, .161),
+        (tx*.417-d*.088, -.814, tz*.266, .132),
+        (d*.771, -.558, .271, .097),
+        (d*.361, -.447, .008, .082),
+        (d*.223, -.445, 0, .076),
+        (-d*.261, -.445, 0, .076),
+        (-d*.534, -.424, .071, .067),
+        (-d*.787, -.267, .154, .018),
+    ]
+    G.tube(points, 0, lambda t, a: shade(mix("3c2332", "784235", t), .93+.29*cos(5*a+t)), 9, curve=2)
+    G.tube([(x, y+r*.847, z, r*1.067, r*.721) for x, y, z, r in points[:6]],
+           0, lambda t,a: shade(snow, .789+.193*sin(a)), 8, curve=2, ref=(d*.873, 0, -.53))
+    # Raised veins follow the grain as the limb narrows. Their knots and
+    # torn ends show through the gaps left by the snow.
+    for j in range(8):
+        seam = []
+        for k, (x, y, z, r) in enumerate(points[:6]):
+            a = j*tau/8+.114*sin(i+k+.8*j)
+            seam.append((x+r*.955*cos(a)*tz/5, y+r*.916*sin(a),
+                         z-r*.955*cos(a)*tx/5, r*(.074+.036*sin(3*j+k))))
+        G.tube(seam, 0, ["623629","402130","8d4730"][j%3], 5, curve=2)
+    for k in [2, 3, 4, 8]:
+        x, y, z, r = points[k]
+        sign = d if (i+k)%2 else -d
+        cut = 1 if k<4 else .69
+        dx, dz = (.551*cut*sign, -.563*cut) if sign==d else (.674*cut*sign, .304*cut)
+        twist = .184+.104*sin(k*2+i)
+        G.tube([(x, y, z, r*.716),
+                (x+dx*.616, y+twist*.325, z+dz*.51, r*.421),
+                (x+dx, y+twist, z+dz, .018)], 0, oak, 6)
+        G.tube([(x+dx*.51, y+twist*.264, z+dz*.411, r*.27),
+                (x+dx*.817, y+twist*1.287, z+dz*.351, .009)], 0, wood, 5)
+        G.ball((x+dx*.427, y+twist*.242+r*.57, z+dz*.343), (.181, .072, .077),
+               snow, 8, 4, rot(-.713*sign), .147)
+        if k == 8:
+            continue
+        for j in range(6):
+            f = j/6
+            u, v = x+dx*(.316+.54*f), z+dz*(.316+.54*f)
+            a = d*(2.07*j+.13)
+            G.tube([(u, y+twist*.32, v, .017),
+                    (u+.081*sin(a), y-.081, v+.072*cos(a), .068),
+                    (u+.117*sin(a+.91), y-.208, v+.132*cos(a+.91), .006)],
+                   0, "20504b", 5)
+            G.tube([(u, y+twist*.34, v, .044),
+                    (u+.114*sin(a), y-.057, v+.101*cos(a), .095),
+                    (u+.25*sin(a), y-.178-.117*sin(j), v+.22*cos(a), .004)], 0,
+                   choice(["164142","1d343e","274541","133045"]), 5, smooth=False)
+        for j in range(2):
+            x += .078*sign
+            G.tube([(x, y-.066, z, .039), (x+.016, y-.24-rand(.024,.191), z, .002)],
+                   0, ice, 5, smooth=False)
+    G.tube([(-d*.244,-.384,0,.026),(-d*.437,-.367,.028,.065),
+            (-d*.614,-.332,.093,.012)],0,snow,7)
+    G.build("CrowRoost"+str(i))
+
+
+# Blue-black corvid, posed facing -Z. Each wing has its own wrist joint
+# and fan of separated primary feathers. A darker underside keeps the
+# silhouette readable when the primaries turn into the sky on an upstroke.
+raven = "101024"
+jet = "080915"
+slate = "313963"
+kingfisher = "255270"
+
+def sheen(t,a):
+    return shade(mix(raven, slate, .53+.376*cos(a*2.08+t*3.66)), .85+.222*cos(6*a+t))
+
+G = Clay()
+G.tube([(0,.163,-.23,.11,.127), (0,.053,-.166,.182,.197),
+        (0,.007,-.028,.202,.213), (0,-.011,.13,.169,.156),
+        (0,-.057,.285,.115,.088), (0,-.079,.364,.069,.026)],
+       0,sheen,14,ref=(1,0,0),curve=2)
+# Layered breast hackles and a sweep of glossy mantle feathers.
+for j in range(11):
+    a = (j-5)*.286
+    x, z = .162*sin(a), -.123-.176*cos(a)
+    G.tube([(x*.76,.132,z*.94,.031),
+            (x,.019,z,.046),
+            (x*.859,-.103-.029*cos(3*j),z+.072,.003)],
+           0,lambda t,b:shade(choice([raven,"1e2847","131834"]),.89+.238*sin(b)),6)
+for s in [-1,1]:
+    G.tube([(.094*s,.087,.011,.059),(.124*s,.128,.131,.061),
+            (.077*s,.033,.318,.008)],0,kingfisher,6)
+G.build("CrowBody")
+
+# Head pivot at the bend of the neck. Warm irises and highlights are on
+# a separate unlit layer, as with the wolves' eye glints.
+G, L = Clay(), Clay()
+G.tube([(0,-.102,.043,.116,.118), (0,-.032,.012,.183,.178),
+        (0,.055,.008,.178,.169),(0,.139,.016,.14,.122),(0,.176,.012,.046,.038)],
+       0,lambda t,a:shade(mix(jet,"263d65",t),.79+.262*cos(a*4+t)),14,ref=(1,0,0),curve=2)
+for s in [-1,1]:
+    for j in range(3):
+        G.tube([(.13*s,.037-j*.028,.019,.034),(.163*s,-j*.044,.064,.042),
+                (.146*s,-j*.052,.164-j*.013,.004)],0,shade(slate,.91-.17*j),6)
+    # The swept brow forms a sharp V above the eyes.
+    G.tube([(.034*s,.038,-.168,.011),(.117*s,.077,-.144,.039),
+            (.178*s,.103,-.054,.029),(.174*s,.094,.063,.006)],0,
+           lambda t,a:shade("1b2041",1+.43*sin(a)),8,curve=2)
+    G.ball((.119*s,.021,-.112),.058,jet,10,6)
+    L.ball((.137*s,.021,-.136),.039,"f29829",10,6)
+    L.ball((.147*s,.021,-.149),.028,"0c1024",9,6)
+    L.ball((.151*s,.035,-.171),.011,"ffedba",7,4)
+# Convex, sharply hooked bill and dark culmen ridge.
+G.tube([(0,-.026,-.094,.084,.049),(0,-.023,-.166,.092,.053),
+        (0,-.026,-.251,.062,.039),(0,-.043,-.33,.038,.024),
+        (0,-.084,-.383,.006,.009)],0,
+       lambda t,a:mix("111325","454360",max(0,-sin(a))*.879),9,ref=(1,0,0),curve=2)
+for s in [-1,1]:
+    G.ball((.065*s,-.005,-.198),(.009,.007,.022),jet,7,4,rot(.354*s))
+    G.tube([(.077*s,-.048,-.111,.022),(.081*s,-.062,-.194,.011),
+            (.032*s,-.062,-.324,.002)],0,"0c0d1b",6)
+G.build("CrowHead")
+L.build("CrowEyes")
+G = Clay()
+G.tube([(0,-.004,0,.079,.026),(0,-.019,-.094,.068,.035),
+        (0,-.019,-.168,.038,.022),(0,-.005,-.221,.005,.007)],
+       0,"1c1e33",9,ref=(1,0,0),curve=2)
+G.tube([(0,.008,.006,.066,.019),(0,.014,-.082,.05,.016),
+        (0,.005,-.163,.012,.006)],0,"c9383d",8,ref=(1,0,0))
+G.tube([(0,.012,.008,.026),(0,.028,-.064,.017),(0,.018,-.122,.005)],0,"ff884f",6)
+G.build("CrowJaw")
+
+# Folded hocks and curled opposing claws. The bark is 0.076 m in radius,
+# its center .445 m below the bird's origin. Toes straddle the bare patch.
+G = Clay()
+for s in [-1,1]:
+    x = .097*s
+    G.tube([(x,.036,0,.048),(x,-.073,.056,.037),
+            (x,-.126,.074,.024),(x,-.217,-.013,.018)],0,"272a40",7)
+    G.tube([(x,-.103,.062),(x,-.182,.022)],.021,"595570",7)
+    G.ball((x,-.219,-.009),.027,"444155",8,4)
+    for j in [-1,0,1,2]:
+        sign = -1 if j!=2 else 1
+        spread = j*.041 if j!=2 else .012*s
+        G.tube([(x,-.214,-.009,.017),(x+spread*.674,-.226,sign*.036,.015),
+                (x+spread,-.263,sign*.074,.012),(x+spread,-.31,sign*.081,.004)],0,
+               lambda t,a:mix("5a5361","171422",t),6,curve=2)
+G.build("CrowClaws")
+
+G = Clay()
+for j in range(-4,5):
+    x = j*.035
+    end = .455-.041*abs(j)**1.23
+    G.tube([(x*.38,.01,0,.022,.009), (x*.68,-.025,.14,.049,.022),
+            (x,-.031,end*.897,.038,.013),(x*1.02,-.047,end,.012,.007)],0,
+           shade(["182043","201b39","151730"][j%3],1.09),6,ref=(1,0,0))
+G.build("CrowTail")
+
+def feather(g,x,z,u,v,y,w,paint):
+    # Broad rounded vane with a narrower glint along the central shaft.
+    def at(t):
+        return x+(u-x)*t, y+.039*sin(pi*t)-.034*t, z+(v-z)*t
+    g.tube([(*at(0),.018,w*.52),(*at(.333),.021,w),
+            (*at(.734),.016,w*.817),(*at(.933),.011,w*.496),(*at(1),.005,w*.116)],
+           0,lambda t,a:shade(mix(paint,jet,.52*t*t),.923+.189*cos(a)),6,ref=(0,1,0))
+    g.tube([(*at(.17),.008),(*at(.44),.015),(*at(.794),.001)],
+           0,shade(paint,1.71),4)
+
+G = Clay()
+G.tube([(-.041,0,0,.062,.107),(.066,.029,.023,.084,.134),
+        (.201,.019,.065,.066,.111),(.331,.012,.007,.034,.068)],
+       0,sheen,10,ref=(0,1,0),curve=2)
+for j in range(6):
+    f=j/5
+    feather(G,.031+f*.271,.052,.063+f*.344,.292+.056*sin(f*pi),
+            -.028-.021*f,.061,["14213e","24234a","193054"][j%3])
+    feather(G,.033+f*.19,-.028,.106+f*.269,.156+.048*sin(f*pi),
+            -.031-.004*f,.055,["25436b","2a345f","1f3858"][j%3])
+G.build("CrowWing")
+G = Clay()
+for j in range(9):
+    t=j/8
+    # Longest three fingers are visibly separated in silhouette.
+    u=.634+.071*sin(pi*t*1.52)-.406*t**1.65
+    v=-.101+.528*t-.052*t*t
+    feather(G,-.022+.043*sin(5*t),-.027+.155*t,u,v,.034-.056*t,.054,
+            ["1c2852","19253f","312957"][j%3])
+for j in range(6):
+    t=j/5
+    feather(G,-.054,-.046+t*.152,.293-.142*t,-.048+.264*t,.031-.046*t,.052,
+            ["274565","232543","22365b"][j%3])
+G.build("CrowFan")
+
 export("grove")

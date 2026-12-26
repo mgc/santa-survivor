@@ -49,6 +49,18 @@ const materials: Record<Ingredient, string> = {
   wisp: 'Lanternbug',
 }
 
+// XYZ scales and pivot height for each Blender mesh in a loose load.
+const packing: Record<Ingredient, [number, number, number, number]> = {
+  wood: [0.759, 0.594, 0.269, 0.122],
+  stone: [1.124, 1.085, 1.39, 0.112],
+  berry: [1.18, 1, 1.22, 0.061],
+  stick: [0.536, 1.18, 1.73, 0.031],
+  cone: [1.42, 1.07, 1.47, 0.054],
+  ore: [1, 1, 1.19, 0.106],
+  ice: [1, 0.783, 1.39, 0.051],
+  wisp: [0.894, 1, 1.24, 0.063],
+}
+
 function tag(text: string) {
   const c = document.createElement('canvas')
   c.width = 240
@@ -222,6 +234,30 @@ export function goods(scene: T.Scene, m: Models) {
       shadow(drop.item.id, x, h, z, 1.52, 1.23, 0.787 * f, 0.27 + 0.54 * f * f)
     }
   }
+  // Orient tools flat and fit the actual model (including a turret's
+  // head) inside a cell. This pose is discarded when the serial leaves
+  // the bed, so the next pickup still uses the full-sized grip origin.
+  function fitCargo(o: T.Group, item: Item) {
+    const angle = canStow(item) ? Math.PI * 0.5 : 0
+    if (!o.userData.fit) {
+      const box = new T.Box3(),
+        turn = new T.Matrix4().makeRotationZ(angle)
+      for (const mesh of o.children) {
+        if (!(mesh instanceof T.Mesh)) continue
+        mesh.updateMatrix()
+        if (!mesh.geometry.boundingBox) mesh.geometry.computeBoundingBox()
+        box.union(mesh.geometry.boundingBox.clone().applyMatrix4(mesh.matrix).applyMatrix4(turn))
+      }
+      const extent = box.getSize(new T.Vector3())
+      const scale = Math.min(0.336 / extent.x, 0.33 / extent.z, 0.25 / extent.y)
+      const offset = box.getCenter(new T.Vector3())
+      offset.y = box.min.y
+      o.userData.fit = { scale, offset: offset.multiplyScalar(-scale) }
+    }
+    o.rotation.z = angle
+    o.scale.setScalar(o.userData.fit.scale)
+    o.position.add(o.userData.fit.offset)
+  }
   function sled(v: Sled, dt: number, now: number) {
     const root = get(v.id, 'runner', scene, (g) => {
       m.make('Runner', g)
@@ -246,32 +282,50 @@ export function goods(scene: T.Scene, m: Models) {
       'YXZ',
     )
     shadow(v.id, x, h, z, 2.84, 3.55, yaw)
+    root.userData.riders = v.riders
+    const timber = v.cargo.every((o) => o.kind === 'bundle' && o.items.every((k) => k === 'wood'))
+    // Logs lie lengthways and can be cinched into four-high stacks. Loose
+    // goods fill the bed in staggered layers of nine, six, then a capstone.
+    // Keep bundle parents intact for unloading and transfers to the hand.
     let n = 0
     for (const item of v.cargo) {
-      const stack = Math.floor(n / 4),
-        col = n % 4
-      const width = item.kind === 'bundle' ? item.items.length : 1
-      const o = show(item, root, (col - 1.5) * 0.263, 0.507 + stack * 0.247, -0.343, 0.85)
-      if (item.kind === 'bundle') {
-        o.children.forEach((mesh, i) => {
-          const index = n + i
-          mesh.position.set(((index % 4) - col) * 0.31, Math.floor((col + i) / 4) * 0.282, 0)
-          if (item.items[i] === 'wood') {
-            mesh.scale.set(0.721, 0.721, 1.255)
-            mesh.rotation.y = 0
-          } else mesh.scale.setScalar(0.95)
-        })
-      } else {
-        o.scale.setScalar(canStow(item) ? 0.51 : 0.32)
-        if (canStow(item)) o.rotation.x = -Math.PI * 0.5
+      const o = show(item, root, 0, 0.365, -0.444)
+      if (item.kind === 'bundle' && timber) {
+        for (const mesh of o.children) {
+          mesh.position.set(((n % 4) - 1.5) * 0.263, 0.133 + Math.floor(n / 4) * 0.247, 0)
+          mesh.scale.set(0.612, 0.612, 0.856)
+          mesh.rotation.y = 0
+          n++
+        }
+        continue
       }
-      n += width
+      const count = item.kind === 'bundle' ? item.items.length : 1
+      for (let i = 0; i < count; i++, n++) {
+        const bottom = n < 9,
+          middle = n < 15
+        const x = bottom ? (((n + 1) % 3) - 1) * 0.332 : middle ? (n % 2 ? -0.166 : 0.166) : 0
+        const z = middle ? (((Math.floor(bottom ? n / 3 : (n - 9) / 2) + 1) % 3) - 1) * 0.32 : 0
+        const y = bottom ? 0 : middle ? 0.206 : 0.412
+        if (item.kind === 'bundle') {
+          const mesh = o.children[i]
+          const kind = item.items[i]
+          const [sx, sy, sz, height] = packing[kind]
+          mesh.scale.set(sx, sy, sz)
+          mesh.position.set(x, y + height, z)
+          mesh.rotation.y =
+            kind === 'stick'
+              ? Math.PI * 0.5
+              : kind === 'ore' || kind === 'stone'
+                ? n * 2.4
+                : (((n * 7) % 5) - 2) * 0.065
+        } else {
+          o.position.add(new T.Vector3(x, y, z))
+          fitCargo(o, item)
+        }
+      }
     }
     const straps = root.children[1]
-    straps.visible =
-      n > 0 &&
-      n % 4 === 0 &&
-      v.cargo.every((o) => o.kind === 'bundle' && o.items.every((k) => k === 'wood'))
+    straps.visible = timber && n > 0 && n % 4 === 0
     straps.scale.y = 0.247 * (n / 4)
     // Follow the actual load to the chest once the server has accepted
     // it. Leave blocked items on the bed. No extra item copies are made.
@@ -377,6 +431,10 @@ export function goods(scene: T.Scene, m: Models) {
   }
   return {
     inHand,
+    runner(id: number) {
+      const g = views.get(id)
+      return g?.visible && g.name === 'runner' ? g : undefined
+    },
     begin() {
       views.forEach((o) => (o.visible = false))
       shadows.forEach((o) => (o.visible = false))

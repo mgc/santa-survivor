@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { pack, unpack } from 'msgpackr'
-import { scoreAt, upcoming } from '../src/score.ts'
+import { needsSeek, scoreAt, upcoming } from '../src/score.ts'
 import { tune } from '../src/game/rules.ts'
 import { fire, hurt } from '../src/game/damage.ts'
 import { newWorld } from '../src/game/world.ts'
@@ -44,6 +44,15 @@ test('Music follows the room timeline and leaves most of the working day quiet',
   assert.equal(heard()?.name, 'daybreak')
 })
 
+test('a delayed frame cannot replay the opening of the victory cue', () => {
+  const active = { origin: 535.41 }
+  assert(!needsSeek(active, 535.42, 0.01))
+  assert(!needsSeek(active, 536.3, 0.03))
+  assert(!needsSeek(active, 536.31, 0.9))
+  assert(!needsSeek(active, 538, 0.91))
+  assert(!needsSeek(active, 538.15, 1.06))
+  assert(needsSeek(active, 538.23, 1.14))
+})
 test('Santa strikes lift the battle score, a wipe closes it, and endings resolve once', () => {
   const t = new Trial()
   t.siege()

@@ -25,46 +25,41 @@ export class Models {
   }
   paint = new T.Texture()
   daylight = { value: 1 }
-  lift = { value: 0 }
-  fold = { value: 0 }
   eyeTarget = { value: new T.Vector3() }
   private scenery: ((x: number, z: number, dx: number, dz: number) => void)[] = []
   // Hollow out just the obstructing foreground foliage along the boom.
   // All boughs and garlands share the same cutoff, including the tiny bulbs.
-  canopy<TMat extends T.Material>(base: TMat, kind: 'fir' | 'roof' | 'foliage' = 'foliage') {
-    const lift = kind === 'fir'
-    const aperture = kind === 'roof' ? '1.55,.838' : lift ? '1.85,.56' : '3.619,1.339'
+  canopy<TMat extends T.Material>(
+    base: TMat,
+    kind: 'fir' | 'bough' | 'roof' | 'foliage' = 'foliage',
+  ) {
+    const aperture =
+      kind === 'roof'
+        ? '1.55,.838'
+        : kind === 'fir' || kind === 'bough'
+          ? '1.85,.56'
+          : '3.619,1.339'
     const mat = base.clone()
     mat.alphaToCoverage = !base.transparent
     mat.customProgramCacheKey = () => base.customProgramCacheKey() + '-' + kind
     mat.onBeforeCompile = (s, r) => {
       base.onBeforeCompile(s, r)
       s.uniforms.eyeTarget = this.eyeTarget
-      if (lift) {
-        s.uniforms.lift = this.lift
-        s.uniforms.fold = this.fold
-      }
-      const boughs = lift
-        ? `
-    vec3 localBranch=transformed;
-    #ifdef USE_INSTANCING
-     localBranch=(instanceMatrix*vec4(transformed,1.)).xyz;
-    #endif
-    float base=smoothstep(.38,1.28,localBranch.y);
-    float outer=smoothstep(.4,2.6,length(localBranch.xz));
-    float bend=base*(.76+.24*outer)*(1.-smoothstep(1.89,8.13,localBranch.y));
-    vec2 tuck=localBranch.xz*(-fold*base);
-    mvPosition.xyz+=mat3(viewMatrix)*vec3(tuck.x,lift*bend,tuck.y);
-    gl_Position=projectionMatrix*mvPosition;
-   `
-        : ''
       s.vertexShader =
-        'varying vec3 viewFromCamera;uniform float lift, fold;\n' +
+        'varying vec3 viewFromCamera;\n' +
         s.vertexShader.replace(
           '#include <project_vertex>',
-          `#include <project_vertex>
-    ${boughs}
-    viewFromCamera=mvPosition.xyz;`,
+          // The delivery tree's UV stores each sprig's tip and tier.
+          // Test its whole silhouette at once, including its cap of snow.
+          kind === 'bough'
+            ? `
+          #include <project_vertex>
+          vec2 tip=(vec2(uv.x,1.-uv.y)-.5)*10.;
+          float height=2.86+1.635*(3.69-length(tip));
+          vec3 sprig=vec3(.82*tip.x,height,.82*tip.y);
+          viewFromCamera=length(tip)>.1?(modelViewMatrix*vec4(sprig,1.)).xyz:mvPosition.xyz;
+          `
+            : '#include <project_vertex>\nviewFromCamera=mvPosition.xyz;',
         )
       s.fragmentShader =
         'varying vec3 viewFromCamera;uniform vec3 eyeTarget;\n' +
@@ -77,7 +72,7 @@ export class Models {
     float gap=length(viewFromCamera-eyeTarget*f);
     float limit=mix(${aperture},f)*(1.-smoothstep(.867,1.055,f));
     if(f<1.055&&gap<limit)discard;
-    float coverage = f<1.055 ? smoothstep(limit,limit+.024,gap) : 1.;
+    float coverage = f<1.055 ? smoothstep(limit,limit+${kind === 'bough' ? '.203' : '.024'},gap) : 1.;
    `,
           )
           .replace(

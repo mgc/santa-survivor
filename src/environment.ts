@@ -42,7 +42,7 @@ export function createEnvironment(
       supplies(s, me, now)
       valley(now, me, camera.position)
       workshop(s, now, dt, camera, me)
-      tree(camera, starLit(s), fraction, me, now, s.phase === 'siege' || s.phase === 'defeat')
+      tree(camera, starLit(s), fraction, now, s.phase === 'siege' || s.phase === 'defeat')
       starter(s)
     },
   }

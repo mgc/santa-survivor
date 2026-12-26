@@ -3,7 +3,7 @@
 import { dist, forward, type Vec } from './geometry.ts'
 import { crafts, recipes } from './recipes.ts'
 import { demand, goods, unmade } from './orders.ts'
-import { cycle, start } from './machine.ts'
+import { cycle, start, foldTime } from './machine.ts'
 import { tune } from './rules.ts'
 import { emptyStock, ingredientIds, productIds, type Item, type Product } from './items.ts'
 import { chest, fen, fork, patches, routes, spawn, type Patch } from './yard.ts'
@@ -42,7 +42,8 @@ export function trailMetres(q: Vec) {
   return total
 }
 const sources = patches
-  .filter((p) => !p.high)
+  // Every new order can use a two-elf branch. Taller stacks are optional.
+  .filter((p) => !p.high || p.high === 1)
   .map((p) => ({ p, m: p.starter ? dist(p, chest) : trailMetres(p) }))
   .sort((a, b) => a.m - b.m)
 export function openingSize(crew: number) {
@@ -63,7 +64,7 @@ function available(p: Patch, s: World) {
 
 // An overnight batch can claim scarce ingredients before anyone has
 // walked to the controls. Include that claim and toy without mutating
-// the real queue. Even the fastest unassisted cycle takes over ten seconds.
+// the real queue. A second automatic claim can fit if Swift Mill was installed.
 function atMillArrival(s: World): World {
   const { running, queue, output } = s.mill
   if (!running || !queue.length || running.finish - s.now > 10_000) return s
@@ -77,7 +78,7 @@ function atMillArrival(s: World): World {
     },
   }
   start(copy, running.finish)
-  return copy.mill.running ? copy : s
+  return copy.mill.running ? atMillArrival(copy) : s
 }
 export function budget(world: World, proposed: Order[], crew = online(world).length) {
   const s = atMillArrival(world)
@@ -128,9 +129,17 @@ export function budget(world: World, proposed: Order[], crew = online(world).len
     for (const i of ingredientIds) materials[i] += crafts[k][i] ?? 0
     tools++
   }
+  // Count the known mobility designs. Most of every trail is snow, but
+  // allow a third of the snowshoe gain for deck crossings and turns.
+  const pace =
+    tune.speed *
+    (1 +
+      (s.owned.includes('walk') ? tune.walkGain : 0) +
+      (s.owned.includes('shoes') ? (tune.snowGain * 2) / 3 : 0))
   const loads: number[] = []
   const shortages = emptyStock()
-  let wisp = 0
+  let wisp = 0,
+    lifts = 0
   for (const item of ingredientIds) {
     let units = Math.max(0, materials[item] - s.stock[item])
     if (item === 'wisp') {
@@ -139,13 +148,19 @@ export function budget(world: World, proposed: Order[], crew = online(world).len
     }
     for (const { p, m } of sources) {
       if (!units) break
-      if (p.item !== item) continue
+      if (p.item !== item || (p.high && crew < 2)) continue
       let n = Math.min(units, available(p, s))
       units -= n
       while (n > 0) {
         const qty = Math.min(tune.capacity, n)
         // Empty outbound, fully loaded return, bend and deposit allowance.
-        loads.push((m / tune.speed + m / (0.868 * tune.speed) + 4 + 0.3 * qty) * 1000)
+        const travel = (m / pace + m / (0.868 * pace) + 4 + 0.3 * qty) * 1000
+        // Each trip for pinecones ties up two elves until they climb
+        // down. Count both, including time to align shoulders and pick.
+        if (p.high) {
+          loads.push(travel + 4000, travel + 4000)
+          lifts++
+        } else loads.push(travel)
         n -= qty
       }
     }
@@ -160,26 +175,29 @@ export function budget(world: World, proposed: Order[], crew = online(world).len
         shortages[k]--
         used = true
       }
-    if (used) loads.push(((trailMetres(b.pos) * 2.2) / tune.speed + 5) * 1000)
+    if (used) loads.push(((trailMetres(b.pos) * 2.2) / pace + 5) * 1000)
   }
   for (const item of ingredientIds)
     if (shortages[item]) problems.push('Need ' + shortages[item] + ' ' + item)
-  const returnMs = ((trailMetres(fen) * 2.2) / tune.speed + 22) * 1000
+  const returnMs = ((trailMetres(fen) * 2) / tune.speed + 9) * 1000
   const possible = patches.filter((p) => p.item === 'wisp').length
   if (wisp > Math.min(possible, tune.capacity)) problems.push('Too many wisps for one trip')
-  const handling = 12_000 // collect, fold, stage and return at walking speed
+  // Allow 2.9 s for interactions and about 27 m for the full
+  // mill–table–tree circuit including turning to approach each target.
+  const paper = s.owned.includes('bag') ? 'bag' : s.owned.includes('ribbon') ? 'ribbon' : 'basic'
+  const handling =
+    2900 + 4900 / (s.owned.includes('walk') ? 1 + tune.walkGain : 1) + foldTime(paper)
   const duskMs = wisp ? returnMs + cycle(s, 'console') * wisp + handling : 0
   if (duskMs > tune.duskStart) problems.push('Dusk window')
   const gatheringMs = loads.reduce((a, b) => a + b, 0) + tools * 6_000 + (wisp ? returnMs : 0)
   const first = goods(s).length || s.mill.running || !loads.length ? 0 : Math.min(...loads)
-  // One elf may always haul while the other tends the mill. Reserve one
-  // basic line per later date even after a sequence of completely idle days.
-  const reserve = (5 - s.day) * 22_000
+  // Reserve one basic line per later date even if nobody worked yet.
+  const reserve = (5 - s.day) * 26_000
   const assembly = first + millMs + handling
   const work = (gatheringMs + count * handling + 8_000) / Math.max(1, crew)
   // Leave room for a slow first batch, sorting mixed supplies, and evading
   // wildlife. The robot and console lines share one mill, not parallel lanes.
-  const totalMs = Math.max(assembly, work, ...loads) + 95_000
+  const totalMs = Math.max(assembly, work, ...loads) + 54_000
   if (totalMs + reserve > tune.duration) problems.push('Shift window')
   return {
     ok: !problems.length,
@@ -188,6 +206,7 @@ export function budget(world: World, proposed: Order[], crew = online(world).len
     materials,
     shortages,
     loads: loads.length,
+    lifts,
     wisp,
     millMs,
     duskMs,
@@ -228,7 +247,7 @@ export function offer(s: World, roll: () => number, crew = online(s).length): Or
   if (logging && wishlist.length < count) wishlist.push(second)
   while (wishlist.length < count) wishlist.push(logging && roll() < 0.34 ? second : easy)
   // Add only complete, jointly feasible lines. A blocked wisp or timber line
-  // can be replaced with an entirely hand-foraged toy, even after a miss.
+  // can give way to a bird made with hand-gathered supplies after a miss.
   const accepted: Product[] = []
   for (const aim of wishlist) {
     const choices = new Set<Product>([aim, ...(logging ? ['car' as const] : []), 'bird'])
@@ -254,10 +273,11 @@ export function offer(s: World, roll: () => number, crew = online(s).length): Or
 // that material physically on the trail. Never refill a harvested patch, grant
 // ownership of a tool, supply ore/wisps or write anything into shared stock.
 function windfall(s: World, crew: number): Order[] {
-  const fallback = [line(s.day, 'bird', 1)]
+  // Two fallen logs can make a car. Cones are never loose trail supplies.
+  const fallback = [line(s.day, 'car', 1)]
   const { shortages } = budget(s, fallback, crew)
   const items = ingredientIds
-    .filter((k) => k !== 'ore' && k !== 'wisp')
+    .filter((k) => k !== 'ore' && k !== 'wisp' && k !== 'cone')
     .flatMap((k) => Array.from({ length: shortages[k] }, () => k))
   while (items.length) {
     // Player-built barricades can occupy the fork overnight. Search outward,

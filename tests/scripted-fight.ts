@@ -4,8 +4,36 @@ import { attackSpec } from '../src/game/combat.ts'
 import { weaponStats } from '../src/game/damage.ts'
 import { weapons } from '../src/game/items.ts'
 import { clear } from '../src/game/movement.ts'
-import { online } from '../src/game/world.ts'
+import { slapTarget } from '../src/game/slap.ts'
+import { online, type Enemy, type World } from '../src/game/world.ts'
 import type { Trial } from './simulation.ts'
+
+// Consider the snow an elf can reach before the nearest warning ends.
+// A sidestep can clear two overlapping marks and still be in slap range.
+export function evade(p: Vec, s: World, threat: Enemy, target: Enemy, spacing = 1.8) {
+  const heading =
+    dist(p, threat.attackPos) < 0.19 ? bearing(threat, p) : bearing(threat.attackPos, p)
+  let best = -Infinity,
+    goal = p
+  const reach = Math.min(4.35, Math.max(1, (threat.attackAt - s.now) * 0.0051))
+  for (let i = 0; i < 12; i++) {
+    const f = forward(heading + (Math.PI * i) / 6)
+    const end = { x: p.x + reach * f.x, z: p.z + reach * f.z }
+    if (!clear(p, end, undefined, s, undefined, 0.3)) continue
+    let score =
+      Math.min(0, dist(end, threat.attackPos) - attackSpec(threat).radius - 0.46) * 6 -
+      Math.abs(dist(end, target) - spacing) * 0.5
+    for (const e of s.enemies) {
+      if (e !== threat && e.attackAt > s.now && e.attack !== 'stomp')
+        score += Math.min(0, dist(end, e.attackPos) - attackSpec(e).radius - 0.48) * 2
+    }
+    if (score > best) {
+      best = score
+      goal = end
+    }
+  }
+  return goal
+}
 
 // Clocked control script for pacing, not a human estimate. Each actor sees
 // the same strike telegraphs as the HUD. They prioritize revives and nearby
@@ -46,13 +74,15 @@ export function fight(t: Trial, limit = 750, hold = 0) {
         }
         const friend = players.find((q) => !q.hp && q.id !== p.id)
         const rescue = friend && p.hp > 0
-        const threat = s.enemies.find(
-          (e) =>
-            e.attack !== 'stomp' &&
-            e.attackAt > s.now &&
-            e.attackAt - s.now < 1050 &&
-            dist(p, e.attackPos) < attackSpec(e).radius + 0.4,
-        )
+        const threat = s.enemies
+          .filter(
+            (e) =>
+              e.attack !== 'stomp' &&
+              e.attackAt > s.now &&
+              e.attackAt - s.now < 1050 &&
+              dist(p, e.attackPos) < attackSpec(e).radius + 0.4,
+          )
+          .sort((a, b) => a.attackAt - b.attackAt)[0]
         const nearest = s.enemies
           .filter((q) => q.kind !== 'santa' && q.hp > 0 && dist(p, q) < 4)
           .sort((a, b) => dist(p, a) - dist(p, b))[0]
@@ -64,7 +94,7 @@ export function fight(t: Trial, limit = 750, hold = 0) {
             ? 1.22
             : 1.82
         const formation = forward(Math.PI * (0.74 + (1.8 * p.i) / players.length))
-        const goal: Vec = { x: target.x + radius * formation.x, z: target.z + radius * formation.z }
+        let goal: Vec = { x: target.x + radius * formation.x, z: target.z + radius * formation.z }
         if (nearest) {
           const a = forward(bearing(target, p))
           goal.x = target.x + radius * a.x
@@ -78,11 +108,7 @@ export function fight(t: Trial, limit = 750, hold = 0) {
             if (friend.hp > 0) revives++
           }
         } else if (threat && p.hp) {
-          const a = forward(
-            dist(p, threat.attackPos) < 0.1 ? bearing(threat, p) : bearing(threat.attackPos, p),
-          )
-          goal.x = p.x + a.x * 5
-          goal.z = p.z + a.z * 5
+          goal = evade(p, s, threat, target)
           dodges++
         }
         const yaw = bearing(p, target)
@@ -102,9 +128,12 @@ export function fight(t: Trial, limit = 750, hold = 0) {
             t.send(p.id, 'click', {}, yaw)
             presses++
           }
-        } else if (dist(p, target) < (nearest ? 2.1 : 2.7) && s.now - p.swingAt >= tune.cooldown) {
-          t.send(p.id, 'f', {}, yaw)
-          presses++
+        } else if (s.now - p.swingAt >= tune.cooldown) {
+          const aim = slapTarget({ ...p, yaw }, s)
+          if (aim && 'kind' in aim) {
+            t.send(p.id, 'f', {}, yaw)
+            presses++
+          }
         }
       }
     }

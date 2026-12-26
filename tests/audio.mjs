@@ -17,7 +17,7 @@ export function monitorAudio(survey = false) {
   }
   const connect = AudioNode.prototype.connect
   const start = AudioBufferSourceNode.prototype.start
-  let tap, recording
+  let tap, recording, speakers
   const events = []
   const path = new WeakMap()
   const voices = new Map()
@@ -74,6 +74,37 @@ export function monitorAudio(survey = false) {
     }
   }
   window.readCues = () => events
+  // Only attach meters on demand. They sample each lane after its volume
+  // and stereo controls, before the shared mute and compressor.
+  const meters = new WeakMap()
+  function rms(output) {
+    let meter = meters.get(output)
+    if (!meter) {
+      const node = output.context.createAnalyser()
+      node.fftSize = 8192
+      connect.call(output, node)
+      meter = { node, data: new Float32Array(node.fftSize) }
+      meters.set(output, meter)
+    }
+    meter.node.getFloatTimeDomainData(meter.data)
+    let power = 0
+    for (const x of meter.data) power += x * x
+    return Math.sqrt(power / meter.data.length)
+  }
+  window.mixRms = () => rms(speakers)
+  window.playing = (name) => {
+    const source = voices.get(name)
+    if (!source) return null
+    const gain = path.get(source)
+    const output = path.get(gain)?.pan ? path.get(gain) : gain
+    return {
+      loop: source.loop,
+      level: gain.gain.value,
+      pitch: source.playbackRate.value,
+      pan: output.pan?.value,
+      rms: rms(output),
+    }
+  }
   window.mixer = (name) => {
     const src = voices.get(name)
     if (!src) return null
@@ -89,10 +120,53 @@ export function monitorAudio(survey = false) {
     const result = connect.call(this, destination, ...rest)
     path.set(this, destination)
     if (!survey && destination === this.context.destination) {
+      speakers = this
       tap ??= this.context.createMediaStreamDestination()
       connect.call(this, tap)
     }
     return result
+  }
+  function sample(ms) {
+    const recorder = new MediaRecorder(tap.stream, { mimeType: 'audio/webm;codecs=opus' })
+    recording = new Promise((resolve) => {
+      recorder.ondataavailable = async ({ data }) =>
+        resolve(Array.from(new Uint8Array(await data.arrayBuffer())))
+    })
+    recorder.start()
+    if (ms) setTimeout(() => recorder.stop(), ms)
+    else window.endSample = () => recorder.stop()
+  }
+  // Capture the actual WebGL canvas and the same stereo destination as
+  // the audio probes. The tracks share Chromium's capture clock.
+  window.beginSample = (canvas) => {
+    const stream = canvas.captureStream(30)
+    for (const channel of tap.stream.getAudioTracks()) stream.addTrack(channel)
+    const recorder = new MediaRecorder(stream, {
+      mimeType: 'video/webm;codecs=vp9,opus',
+      videoBitsPerSecond: 5_000_000,
+      audioBitsPerSecond: 160000,
+    })
+    // The encoder may emit a header or a single cluster first. Flush
+    // every chunk before stopping the tracks and reading the clip.
+    recording = new Promise((resolve, reject) => {
+      const parts = []
+      recorder.onerror = (e) => reject(e.error)
+      recorder.ondataavailable = ({ data }) => {
+        if (data.size) parts.push(data)
+      }
+      recorder.onstop = () => {
+        for (const track of stream.getVideoTracks()) track.stop()
+        const clip = new Blob(parts, { type: recorder.mimeType })
+        if (!clip.size) return reject(Error('Empty canvas capture'))
+        const reader = new FileReader()
+        reader.onerror = () => reject(reader.error)
+        // The MIME type may itself contain a comma (vp9,opus).
+        reader.onload = () => resolve(reader.result.slice(reader.result.lastIndexOf(',') + 1))
+        reader.readAsDataURL(clip)
+      }
+    })
+    window.endSample = () => recorder.stop()
+    recorder.start(1000)
   }
   AudioBufferSourceNode.prototype.start = function (...args) {
     const result = start.apply(this, args)
@@ -129,15 +203,7 @@ export function monitorAudio(survey = false) {
     if (name === 'step') {
       event.take = Math.floor(args[1] / (this.buffer.duration / 8))
       event.duration = args[2] / rate
-      if (!recording && tap) {
-        const recorder = new MediaRecorder(tap.stream, { mimeType: 'audio/webm;codecs=opus' })
-        recording = new Promise((resolve) => {
-          recorder.ondataavailable = async ({ data }) =>
-            resolve(Array.from(new Uint8Array(await data.arrayBuffer())))
-        })
-        recorder.start()
-        setTimeout(() => recorder.stop(), 5000)
-      }
+      if (!recording && tap) sample(5000)
     }
     events.push(event)
     return result
@@ -163,7 +229,18 @@ export async function audioReport(page, path) {
     assert(step.rate > 0.839 && step.rate < 1.041)
     assert(step.duration >= 0.15 && step.duration <= 0.195)
   }
-  for (const name of ['slap', 'mill', 'clack', 'chime', 'forest', 'gust', 'daybreak', 'wrap'])
+  for (const name of [
+    'slap',
+    'mill',
+    'clockwork',
+    'flywheel',
+    'clack',
+    'chime',
+    'forest',
+    'gust',
+    'daybreak',
+    'wrap',
+  ])
     assert(counts[name] > 0, name + ' missing')
   assert(sample?.length > 1000, 'no captured mix')
   await writeFile(path + '.webm', Uint8Array.from(sample))

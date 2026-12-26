@@ -10,7 +10,7 @@ import { clear } from '../src/game/movement.ts'
 import { target, placement } from '../src/game/interaction.ts'
 import { hasBench } from '../src/game/designs.ts'
 import { tune } from '../src/game/rules.ts'
-import { bench, bridge, mill, tree } from '../src/game/yard.ts'
+import { bench, bridge, mill, patches, tree } from '../src/game/yard.ts'
 import { weapons } from '../src/game/items.ts'
 import type { Phase } from '../src/game/world.ts'
 
@@ -39,6 +39,61 @@ test('all weapons have cooldown, reach, friendly-fire and damage; a grenade is s
     assert.equal(e.hp, e.maxHp - cfg.damage)
     if (k === 'cane') assert(dist(e, a) > 2.3)
   }
+})
+
+test('clicking an axe or pickaxe strikes just the nearest exposed foe without costing a harvest', () => {
+  for (const tool of ['axe', 'pickaxe'] as const) {
+    const t = new Trial()
+    const { a, b, s } = t
+    const cfg = weaponStats[tool]
+    s.owned.push(tool)
+    const item = { id: ++s.serial, kind: tool }
+    a.hand = item
+    t.by('a', { x: 0, z: 7 }, 0, 0)
+    t.by('b', a, 0, -0.85)
+    const wolf = spawnEnemy(s, 'wolf', { x: a.x, z: a.z - 1.7 }, 0)
+    const minion = spawnEnemy(s, 'minion', { x: a.x + 1.63, z: a.z - 1.47 })
+    t.step()
+    assert(wolf.attackAt > s.now)
+    t.ok('a', 'click', {}, Math.PI, 0)
+    assert.equal(wolf.hp, wolf.maxHp, 'behind the elf')
+    t.ok('a', 'click', {}, 0, cfg.cooldown - 1)
+    assert.equal(wolf.hp, wolf.maxHp, 'one millisecond too early')
+    t.ok('a', 'click', {}, 0, 1)
+    assert.equal(a.fireAt, s.now)
+    assert.equal(wolf.hp, wolf.maxHp - cfg.damage)
+    assert(!wolf.attackAt && wolf.stunUntil > s.now)
+    assert.equal(minion.hp, minion.maxHp)
+    assert.equal(b.hp, 100)
+    assert.equal(a.hand, item)
+    const site = patches.find((p) => p.tool === tool)!
+    t.by('a', site)
+    t.ok('a', 'e', {}, a.yaw, 0)
+    assert.equal(t.a.hand?.kind, 'bundle')
+    assert(a.pack.includes(item))
+  }
+})
+
+test('a click with a live job ID can defend the mill or help the job, never both', () => {
+  const t = new Trial()
+  const { a, s } = t
+  t.by('a', mill)
+  s.owned.push('axe', 'saw')
+  s.stock.wood = 2
+  t.ok('a', 'queue', { choice: 'car' })
+  const job = s.mill.running!
+  const { id, finish } = job
+  const wolf = spawnEnemy(s, 'wolf', { x: a.x, z: a.z + 1.6 })
+  a.hand = { kind: 'axe', id: ++s.serial }
+  a.pack[0] = { kind: 'saw', id: ++s.serial }
+  t.ok('a', 'click', { id }, Math.PI)
+  assert.equal(job.finish, finish)
+  assert.equal(wolf.hp, wolf.maxHp - weaponStats.axe.damage)
+  const fired = a.fireAt
+  t.ok('a', 'equip', { qty: 1 })
+  t.ok('a', 'click', { id }, 0)
+  assert.equal(a.fireAt, fired)
+  assert.equal(job.finish, finish - tune.clickGain)
 })
 
 test('a barrel is dangerous to friends, detonates once and drops the visible load on a down', () => {
@@ -246,32 +301,61 @@ test('a telegraphed wolf strike can be evaded, and a group can repel it with sla
   t.game.input('a', { round: s.round, seq: ++t.sequence, x: 0, z: 1, yaw: 0 }, s.now)
   t.step(26)
   assert.equal(a.hp, 100)
-  for (const id of ['a', 'b', 'a']) {
-    t.by(id, wolf, 0, 1.26)
-    t.ok(id, 'f', {}, 0, 1500)
+  for (let pair = 0; pair < 3; pair++) {
+    t.by('a', wolf, 0, 1.26)
+    t.by('b', wolf, 0, -1.26)
+    t.ok('a', 'f', {}, 0, tune.cooldown)
+    t.ok('b', 'f', {}, Math.PI, 0)
     t.advance(tune.windup)
+    assert(wolf.stunUntil > s.now)
+    assert.equal(wolf.hp, Math.max(0, wolf.maxHp - 36 * (pair + 1)))
   }
   assert.equal(wolf.hp, 0)
   t.step()
   assert(!s.enemies.includes(wolf))
 })
 
-test('a full load can still outrun the faster wolf, which survives two arrows', () => {
+test('a wolf downs a stationary solo slapper in three bites before six mittens can finish it', () => {
   const t = new Trial()
   const { a, s } = t
-  const start = { x: -14, z: 13 }
-  t.by('a', start, 3, 0)
-  t.by('b', start, 30, 0)
-  a.hand = { kind: 'bundle', items: ['ore', 'ore', 'ore', 'ore'], id: ++s.serial }
-  const wolf = spawnEnemy(s, 'wolf', start, 0)
-  for (let i = 0; i < 2 * tune.hz; i++) {
-    t.game.input('a', { round: s.round, seq: ++t.sequence, x: 1, z: 0, yaw: Math.PI / 2 }, s.now)
+  t.by('a', { x: 0, z: 7 }, 0, 0)
+  const wolf = spawnEnemy(s, 'wolf', { x: a.x, z: a.z - 1.4 }, 0)
+  const health: number[] = []
+  for (let i = 0; i < 4 * tune.hz && a.hp > 0; i++) {
+    const hp = a.hp
+    if (s.now - a.swingAt >= tune.cooldown) t.ok('a', 'f', {}, 0, 0)
     t.step()
+    if (hp !== a.hp) health.push(a.hp)
   }
-  assert(dist(wolf, start) > 8.2)
-  assert(dist(a, wolf) > 3 && !wolf.attackAt)
+  assert.deepEqual(health, [64, 28, 0])
+  assert.equal(wolf.hp, wolf.maxHp - 3 * 18)
+})
+
+test('a full load draws a bite unless upgraded boots outpace the wolf, which survives three arrows', () => {
+  const run = (upgraded: boolean) => {
+    const t = new Trial()
+    const { a, s } = t
+    const start = { x: -14, z: 13 }
+    t.by('a', start, 3, 0)
+    t.by('b', start, 30, 0)
+    if (upgraded) s.owned.push('walk', 'shoes')
+    a.hand = { kind: 'bundle', items: ['ore', 'ore', 'ore', 'ore'], id: ++s.serial }
+    const wolf = spawnEnemy(s, 'wolf', start, 0)
+    let threatened = false
+    for (let i = 0; i < 2 * tune.hz; i++) {
+      t.game.input('a', { round: s.round, seq: ++t.sequence, x: 1, z: 0, yaw: Math.PI / 2 }, s.now)
+      t.step()
+      threatened ||= !!wolf.attackAt
+    }
+    assert.equal(threatened, !upgraded)
+    assert.equal(a.hp, 100, 'staying in motion can evade the marked bite')
+    if (upgraded) assert(dist(wolf, start) > 11 && dist(a, wolf) > 4.5)
+    return { t, wolf, a, s }
+  }
+  run(false)
+  const { t, wolf, a, s } = run(true)
   a.hand = { kind: 'bow', id: ++s.serial }
-  for (let i = 0; i < 2; i++) t.ok('a', 'click', {}, bearing(a, wolf), weaponStats.bow.cooldown)
+  for (let i = 0; i < 3; i++) t.ok('a', 'click', {}, bearing(a, wolf), weaponStats.bow.cooldown)
   assert(wolf.hp > 0 && wolf.hp < weaponStats.bow.damage)
   t.ok('a', 'click', {}, bearing(a, wolf), weaponStats.bow.cooldown)
   assert.equal(wolf.hp, 0)
@@ -292,7 +376,7 @@ test('only damaging bites emit victim cues, including when the last elf falls', 
     t.step()
     t.game.step(e.attackAt)
     assert(!s.flashes.some((f) => f.victimId))
-    t.game.step(e.readyAt)
+    t.game.step(Math.max(e.readyAt, a.healAt + 2000))
     t.game.step(e.attackAt)
     assert.equal(s.phase, 'tally')
     for (const p of [a, b]) {

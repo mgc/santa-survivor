@@ -12,7 +12,6 @@ import {
   bridge,
   cliffs,
   crane,
-  coneSpruce,
   orchard,
   patches,
   pond,
@@ -929,9 +928,9 @@ export function resources(scene: T.Scene, m: Models) {
       )
       group.rotation.y = i * 2.38
       scene.add(group)
-      for (let k = 0; k < 6; k++) {
+      for (let k = 0; k < Math.min(p.capacity, 6); k++) {
         const row = k < 3 ? 0 : k < 5 ? 1 : 2
-        const col = k < 3 ? k - 1 : k < 5 ? k - 3.5 : 0
+        const col = k < 3 ? k - 1 : k < 5 && p.capacity > 4 ? k - 3.5 : 0
         m.make('Log', group, col * 0.427, 0.211 + row * 0.366, 0.02 * k, 1.12)
       }
       const stump = m.make('CutStump', scene, p.x, y, p.z, 0.769)
@@ -959,16 +958,9 @@ export function resources(scene: T.Scene, m: Models) {
             : 'Cones'
     const bough = p.high ? p.high * tune.liftHeight + 1.314 : 0
     const ground = p.high ? y + bough : snowHeight(p.x, p.z) - (p.item === 'stone' ? 0.004 : 0.026)
-    if (p.high && p.high > 1) {
-      const yaw = Math.atan2(p.x - coneSpruce.x, p.z - coneSpruce.z)
-      m.place(
-        'ConeBough',
-        coneSpruce.x,
-        ground,
-        coneSpruce.z,
-        [1, 1, dist(p, coneSpruce) / 3.6],
-        yaw,
-      )
+    if (p.trunk) {
+      const yaw = Math.atan2(p.x - p.trunk.x, p.z - p.trunk.z)
+      m.place('ConeBough', p.trunk.x, ground, p.trunk.z, [1, 1, dist(p, p.trunk) / 3.6], yaw)
     }
     const mesh = m.make(name, scene, p.x, ground, p.z)
     if (!p.high) {
@@ -1012,7 +1004,7 @@ export function resources(scene: T.Scene, m: Models) {
         crown.castShadow = d < 39
       }
       if (mesh instanceof T.Group) {
-        const logs = Math.ceil((remaining * 6) / p.capacity)
+        const logs = Math.ceil((remaining * mesh.children.length) / p.capacity)
         mesh.children.forEach((child, j) => {
           child.visible = j < logs
         })

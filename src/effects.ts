@@ -138,6 +138,14 @@ export function effects(s: T.Scene) {
       sounds.ambience('gust', playing ? gust * (0.82 + open * 0.44) : 0)
       sounds.ambience('surf', vacation ? 0.21 : 0)
       sounds.ambience('sled', playing ? Math.min(0.21, slide * 0.038) : 0, 0.74 + slide * 0.04)
+      const job = state.phase === 'working' ? state.mill.running : null
+      const range = dist(me, mill)
+      const level = job ? (1 - T.MathUtils.smoothstep(range, 4, 26)) / (1 + range * 0.075) : 0
+      const pushed = job?.lastBoost ? clamp(1 - (now - job.lastBoost) / 620, 0, 1) : 0
+      const rpm = (state.owned.includes('swiftMill') ? 1.14 : 0.935) + pushed * 0.18
+      const side = pan(mill) * 0.82
+      sounds.ambience('clockwork', level * 0.47, rpm, side)
+      sounds.ambience('flywheel', level * 0.316, rpm * 1.12, side)
       if (changed('phase', state.round)) {
         if (state.phase === 'tally' && elapsed < 340) sounds.play('bell', 0.41)
         if (state.phase === 'siege' && elapsed < 340) sounds.play('ominous', 0.51)
@@ -174,6 +182,15 @@ export function effects(s: T.Scene) {
           sounds.play(sound, gain, 0.888 + Math.random() * 0.158, side)
           nextRustle = now + 17200 + Math.random() * (winter ? 23100 : 40800)
         }
+        // Follow a close pass even if the elf ducks out of the way. Test
+        // against the live clock so leaving the ridge cancels distant foley.
+        for (const c of state.crows) {
+          if (c.mode !== 'dive' || !c.mark || !c.hitAt) continue
+          const since = now - c.hitAt
+          if (since < -24 || since > 135 || !changed('flight' + c.id, c.hitAt)) continue
+          const near = 1 - T.MathUtils.smoothstep(dist(me, c.mark), 2, 13)
+          sounds.play('wings', 0.52 * near, 0.91 + c.id * 0.095, pan(c.mark))
+        }
         for (const b of state.barrels)
           if (b.explodeAt) sounds.fuse(b.id, b.explodeAt - now, 0.91 * close(b), pan(b))
         for (const p of people) {
@@ -209,6 +226,8 @@ export function effects(s: T.Scene) {
           if (changed('weapon' + p.i, p.fireAt) && now - p.fireAt < 510) {
             if (p.hand?.kind === 'sword' || p.hand?.kind === 'cane')
               sounds.play('blade', 0.42 * vol, p.hand.kind === 'sword' ? 1 : 1.26)
+            if (p.hand?.kind === 'axe' || p.hand?.kind === 'pickaxe')
+              sounds.play('blade', 0.39 * vol, p.hand.kind === 'axe' ? 0.79 : 1.08, pan(p))
           }
         }
         if (changed('wrap', state.fold?.toy.id ?? 0) && state.fold)
@@ -311,17 +330,45 @@ export function effects(s: T.Scene) {
           side = pan(f)
         const jitter = 0.93 + Math.random() * 0.115
         switch (f.kind) {
+          case 'sweep':
           case 'down': {
+            // A knockout is also a sweep hit. Give each victim just one
+            // voice, including when the last blow ends the siege.
+            if (f.kind === 'sweep') {
+              sounds.play('wallop', 1.18 / (1 + 0.078 * dist(me, f)), 0.9 * jitter, side)
+              if (
+                state.flashes.some(
+                  (q) => q.kind === 'down' && q.at === f.at && q.victimId === f.victimId,
+                )
+              )
+                break
+            }
             const seat = (f.victimId && state.players[f.victimId]?.i) || 0
             sounds.play(
               seat % 2 ? 'elf-cry' : 'elf-yell',
-              0.63 * vol,
+              (f.kind === 'sweep' ? 0.56 : 0.63) * vol,
               [0.91, 1.07, 0.82, 0.91, 1.07, 1.22][seat],
               side,
               0.115,
             )
             break
           }
+          case 'caw': {
+            // The flock has three voices. A distant listener hears the
+            // calls fade into the forest well before the workshop.
+            const bird = f.crowId ?? 0
+            const level = (1 - T.MathUtils.smoothstep(dist(me, f), 8, 28)) * vol
+            const rate = [1.08, 0.92, 0.975][bird] * jitter
+            if (state.crows[bird]?.mode === 'rise') sounds.play('wings', 0.32 * level, rate, side)
+            if (state.crows.length)
+              sounds.play(bird === 1 ? 'caw-rough' : 'caw', 0.54 * level, rate, side)
+            break
+          }
+          case 'crowHit':
+            // The wing rush is also audible on a miss. Only contact
+            // produces the short thwack and the blood event.
+            if (dist(me, f) < 16) sounds.play('slap', 0.38 * vol, 1.58 * jitter, side)
+            break
           case 'wolfBite':
           case 'bearBite':
             sounds.play(

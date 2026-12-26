@@ -64,12 +64,16 @@ try {
   await sleep(39)
   await capture('snap')
   await capture('wound')
-  assert.equal(red.p.hp, 85)
+  assert.equal(red.p.hp, 64)
   await agree(d.crew, (a) =>
     a.s.flashes.some((f) => f.kind === 'wolfBite' && f.victimId === red.p.id),
   )
-  await look(red, bearing(red.p, beast()) + 0.51, 73)
+  await look(red, bearing(red.p, beast()) + 0.32, 73)
   await sleep(235)
+  await key(red, 'c')
+  await agree(d.crew, (a) => a.s.enemies[0].hp === 38)
+  await capture('wounded')
+  await until(() => red.s.now - red.p.fireAt > 1670)
   await key(red, 'c')
   await until(() => red.s.flashes.some((f) => f.kind === 'wolfDeath'))
   await capture('recoil')
@@ -151,6 +155,10 @@ try {
       )
     } else await sleep(451)
     await capture('pack-' + wave)
+    await until(() => red.s.now - red.p.fireAt > 1670)
+    await key(red, 'c')
+    await agree(d.crew, (a) => a.s.enemies.every((q) => q.hp === 38))
+    await until(() => red.s.now - red.p.fireAt > 1670)
     await key(red, 'c')
     await agree(d.crew, (a) => a.s.flashes.filter((f) => f.kind === 'wolfDeath').length === 3)
     await sleep(254)
@@ -159,6 +167,46 @@ try {
     await agree(d.crew, (a) => a.s.enemies.length === 0)
   }
   console.log('dual pack frame rate', report.packFps)
+  // Same distance and an observer out of reach. Red stands their ground
+  // in both takes, first with mittens and then with a physical axe.
+  room.pose(0, 1.1, 9, red.p.yaw)
+  room.pose(1, 5.25, 10.4, blue.p.yaw)
+  await Promise.all([look(red, 0), look(blue, -1.1, 115)])
+  report.duels = []
+  for (const axe of [false, true]) {
+    room.change((s, [elf]) => {
+      s.enemies = []
+      elf.hp = 100
+      elf.hitAt = elf.healAt = elf.fireAt = elf.swingAt = 0
+      elf.hand = axe ? { kind: 'axe', id: ++s.serial } : null
+      spawnEnemy(s, 'wolf', { x: 1.1, z: 7.5 }, axe ? 2900 : 1300)
+    })
+    await agree(d.crew, (a) => a.s.players[red.p.id].hp === 100 && a.s.enemies.length === 1)
+    await until(() => beast().attackAt > 0)
+    const started = red.s.now
+    const states = []
+    for (const hp of axe ? [67, 42, 17, 0] : [74, 56, 38]) {
+      if (axe) {
+        await until(() => red.s.now - red.p.fireAt > 880)
+        await red.page.mouse.down()
+        await red.page.mouse.up()
+      } else {
+        await until(() => red.s.now - red.p.swingAt > 1220)
+        await key(red, 'f')
+      }
+      await agree(d.crew, (a) => (a.s.enemies[0]?.hp ?? 0) === hp)
+      if (!axe) {
+        const health = [64, 28, 0][states.length]
+        await agree(d.crew, (a) => a.s.players[red.p.id].hp === health)
+      }
+      states.push({ elf: red.p.hp, wolf: hp, ms: red.s.now - started })
+      await sleep(106)
+      await capture((axe ? 'cleave' : 'bite') + '-' + states.length)
+    }
+    assert.equal(red.p.hp > 0, axe)
+    report.duels.push({ item: axe ? 'axe' : 'mitten', states })
+  }
+  console.log('Standing against one wolf', JSON.stringify(report.duels))
   report.network = d.network()
   await save('wolves', report)
   assert.deepEqual(d.errors, [])

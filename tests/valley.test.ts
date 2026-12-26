@@ -10,6 +10,7 @@ import { tune } from '../src/game/rules.ts'
 import { designs } from '../src/game/designs.ts'
 import { bench, chest, patches, routes, west } from '../src/game/yard.ts'
 import { wispNeed, wispMissing, starLit } from '../src/game/orders.ts'
+import { spawnEnemy } from '../src/game/combat.ts'
 import { Trial } from './simulation.ts'
 
 function follow(t: Trial, points: Vec[], id = 'a', tolerance = 0.32) {
@@ -72,9 +73,10 @@ test('powered movement perks apply only after commitment, terrain and bulky load
   t.ok('a', 'buy', { choice: 'shoes' })
   assert.equal(speed(a, s), base)
   t.unanimous()
-  assert(Math.abs(speed(a, s) - base * 1.35) < 0.01)
+  assert.equal(base, 5.6)
+  assert(Math.abs(speed(a, s) - base * 1.5) < 0.01)
   t.by('a', bench)
-  assert(Math.abs(speed(a, s) - base * 1.15) < 0.01)
+  assert(Math.abs(speed(a, s) - base * 1.2) < 0.01)
   a.hand = { kind: 'bundle', items: ['ore', 'ore', 'ore', 'ore'], id: 20 }
   assert(speed(a, s) < base * 1.1)
 })
@@ -94,6 +96,35 @@ test('a successful chop or cut reports the next possible action while the bundle
     assert.equal(s.patches[site.id], site.capacity - tune.capacity)
     a.hand = { id: ++s.serial, kind: 'bundle', items: ['stone'] }
     assert.match(target(a, s)?.blocked ?? '', /Unload your bundle/)
+  }
+})
+
+test('A deliberate tool click gathers only from the named tree or vein. A missed swing never stows it.', () => {
+  for (const item of ['axe', 'pickaxe'] as const) {
+    const t = new Trial()
+    const { s, a } = t
+    const site = patches.find((q) => q.tool === item)!
+    const choice = site.id
+    t.by('a', site, 0, 2)
+    a.hand = { kind: item, id: ++s.serial }
+    t.ok('a', 'click', { choice: 'wrong' })
+    t.ok('a', 'click', { choice }, Math.PI)
+    assert.equal(a.hand.kind, item)
+    const wolf = spawnEnemy(s, 'wolf', { x: a.x + 0.74, z: a.z - 0.7 })
+    t.ok('a', 'click', { choice }, 0)
+    assert.equal(a.hand.kind, item)
+    t.ok('a', 'click', {}, 0)
+    assert(wolf.hp < wolf.maxHp)
+    s.enemies = []
+    t.advance(1000)
+    t.ok('a', 'click', {}, 0)
+    assert.equal(a.hand.kind, item)
+    assert.equal(s.patches[choice], site.capacity)
+    t.ok('a', 'click', { choice })
+    assert.equal(a.pack[0]?.kind, item)
+    assert.equal(s.patches[choice], site.capacity - tune.capacity)
+    t.ok('a', 'click', { choice })
+    assert.equal(s.patches[choice], site.capacity - tune.capacity)
   }
 })
 

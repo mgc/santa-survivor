@@ -61,11 +61,40 @@ test('Santa opens with the original sweep, then marks his own boots, then a dist
     assert.equal(boss.readyAt, at + spec.recover)
     assert(!boss.attackAt && !boss.attack)
     t.step()
-    const impacts = s.flashes.filter((f) => f.kind === (kind === 'swing' ? 'hit' : kind))
+    const impacts = s.flashes.filter((f) => f.kind === (kind === 'swing' ? 'sweep' : kind))
     assert.equal(impacts.length, 1)
     assert.equal(impacts[0].at, at)
+    assert.equal(impacts[0].victimId, kind === 'swing' ? a.id : undefined)
     assert.equal(dist(impacts[0], target), 0)
     assert.equal(dist(impacts[0].from, boss), 0)
+  }
+})
+
+test('a landed sweep cues each hurt elf once, with no cue through a revive shield', () => {
+  for (const shield of [false, true]) {
+    const { t, s, a, b, boss } = warning('swing')
+    t.by('b', a, 1.1, 0)
+    if (shield) a.healAt = s.now
+    b.hp = 44
+    b.hitAt = s.now
+    const due = boss.attackAt
+    t.game.step(due)
+    const sweeps = s.flashes.filter((f) => f.kind === 'sweep')
+    assert.deepEqual(
+      sweeps.map((f) => f.victimId),
+      shield ? [b.id] : [a.id, b.id],
+    )
+    for (const f of sweeps) {
+      assert.equal(f.at, due)
+      assert.equal(dist(f, s.players[f.victimId!]), 0)
+      assert.equal(dist(f.from, boss), 0)
+    }
+    assert.deepEqual(
+      s.flashes.filter((f) => f.kind === 'down').map((f) => f.victimId),
+      [b.id],
+    )
+    assert.equal(a.hp, shield ? 100 : 56)
+    assert.equal(b.hp, 0)
   }
 })
 
@@ -111,7 +140,7 @@ test('an unarmed elf can run clear of a stomp or a fixed coal mark, even carryin
     }
     assert(dist(p, mark) > radius)
     assert.equal(p.hp, 100)
-    if (move === 'coal') assert.equal(a.hp, 72, 'the elf who moved into the mark is hit')
+    if (move === 'coal') assert.equal(a.hp, 60, 'the elf who moved into the mark is hit')
   }
 })
 
@@ -176,7 +205,7 @@ test('a blocked archer is never marked; a wall deployed during flight catches th
   assert(impact.x < wall.x && dist(impact, wall) < 0.5)
   assert.deepEqual(boss.attackPos, mark)
   assert.equal(wall.hitAt, at)
-  assert.equal(wall.hp, tune.defenseHP.barricade - 56)
+  assert.equal(wall.hp, tune.defenseHP.barricade - 80)
   assert.equal(a.hp + b.hp, 200)
 })
 
@@ -199,9 +228,9 @@ test('a breaking barricade still shields elves and powder from the same boot sho
       })
     t.game.step(boss.attackAt)
     if (shield) assert.equal(s.defenses[0].hp, 0)
-    assert.equal(b.hp, shield ? 100 : 64)
+    assert.equal(b.hp, shield ? 100 : 53)
     assert.equal(powder.explodeAt, shield ? undefined : s.now + tune.barrelFuse)
-    assert.equal(a.hp, 64)
+    assert.equal(a.hp, 53)
   }
 })
 
@@ -214,11 +243,11 @@ test('coal damages a turret and lights a full fuse without an instant second bla
   const turret = s.defenses[0]
   assert(turret)
   t.game.step(boss.attackAt)
-  assert.equal(turret.hp, tune.defenseHP.turret - 56)
-  assert.equal(b.hp, 72)
+  assert.equal(turret.hp, tune.defenseHP.turret - 80)
+  assert.equal(b.hp, 60)
   assert.equal(powder.explodeAt, s.now + tune.barrelFuse)
   t.advance(tune.barrelFuse)
-  assert.equal(b.hp, 28)
+  assert.equal(b.hp, 16)
   assert.equal(turret.hp, 0)
 })
 

@@ -1,4 +1,4 @@
-// The original room stays alive through five real 9-minute shifts. No
+// The original room stays alive through five real 6-minute shifts. No
 // fixture clock or state changes. One witness stays from lobby to replay.
 import { Client } from '@colyseus/sdk'
 import assert from 'node:assert/strict'
@@ -23,6 +23,7 @@ const ledger = (s: World) => [
   s.started,
   s.deadline,
   s.orders,
+  s.crows,
   s.bank,
   s.score,
   boss(s)?.maxHp,
@@ -50,6 +51,7 @@ try {
       phase: s.phase,
       morning: s.dayCrew,
       here: members.length,
+      perched: s.crows.length,
       wildlife: s.dusk && s.phase === 'working' ? s.enemies.length : undefined,
       hp: boss(s)?.maxHp,
     }
@@ -86,6 +88,9 @@ try {
     const shift = witness.s
     assert.equal(size, members.length)
     assert.equal(size, shift.dayCrew)
+    const count = shift.crows.length
+    assert(!count || (day >= 2 && day <= 4 && count === 3))
+    for (const q of members) assert.deepEqual(q.s.crows, shift.crows)
     assert.equal(shift.deadline - shift.started, tune.duration)
     log('dawn')
     const after = (seconds: number) =>
@@ -102,7 +107,7 @@ try {
       await arrive()
       await leave(creator)
     }
-    await after(365)
+    await after((tune.duration - tune.duskStart) / 1000 + 5)
     for (const q of members) {
       assert.equal(q.s.enemies.length, dusk[day - 1])
       assert.equal(q.s.dayCrew, size)
@@ -115,7 +120,7 @@ try {
       log('seventh refused')
     }
     if (day === 5) {
-      await after(510)
+      await after(tune.duration / 1000 - 30)
       await arrive()
     }
     await agree((s) => s.phase === 'tally', 184000)
@@ -140,7 +145,7 @@ try {
   vote()
   await agree((s) => s.day === 1 && s.phase === 'working' && s.dayCrew === 5 && s.score === 0)
   log('replay')
-  assert(seconds() >= 53 * 60)
+  assert(seconds() >= (5 * tune.duration) / 1000 + 4 * 120)
   assert(members.includes(witness))
   assert(members.every((q) => !q.blocked.length))
   await mkdir(folder, { recursive: true })

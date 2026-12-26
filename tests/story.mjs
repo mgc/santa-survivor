@@ -70,17 +70,17 @@ await card(
 )
 excerpt('robot-last-log', -0.94, 2.88)
 excerpt('robot-in-production', -2.33, 4.08)
-excerpt('robot-chase-stones', -3.52, 4.44)
-excerpt('robot-chase-trail', -1.52, 3.44)
+excerpt('robot-chase-stones', -3.28, 4.16)
+excerpt('robot-chase-trail', -1.32, 3.12)
 excerpt('robot-chase-gate', -1.23, 1.96)
 excerpt('robot-guard', -0.7, 1.6)
-excerpt('robot-paid', -2.01, 2.92)
+excerpt('robot-paid', -1.65, 2.56)
 excerpt('robot-iron', -1.04, 3.52)
 excerpt('robot-chute', -1.61, 2.36)
 excerpt('robot-parcel', -2.4, 2.72)
 excerpt('robot-flight-blue', -1.12, 3.2)
 excerpt('robot-delivered', -3.86, 6.48)
-excerpt('robot-beach', -3.59, 10.4)
+excerpt('robot-beach', -1.22, 7.96)
 await card(
   'Same log, new choice',
   'Red builds a barricade at the east gate.',
@@ -91,13 +91,14 @@ await card(
 excerpt('barricade-crafted', -1.64, 3.12)
 excerpt('barricade-ready', -1.92, 3.52)
 excerpt('barricade-delivered', -1.98, 4.12)
-excerpt('barricade-tally', -1.27, 3.48)
+excerpt('barricade-tally', -1.27, 2.2)
 excerpt('barricade-contact', -1.54, 3.68)
-excerpt('barricade-charge', -1.24, 3.08)
+excerpt('barricade-charge', -1.1, 2.84)
 excerpt('barricade-attack', -0.42, 2.72)
-excerpt('barricade-broken', -2.53, 4.24)
-excerpt('barricade-last-hit', -3.15, 12.64)
+excerpt('barricade-broken', -1.91, 3.44)
+excerpt('barricade-last-hit', -2.35, 11.32)
 await exportFilm(
   'christmas-eve',
-  'Four independent Playwright recordings with the in-game sound from each active view. Two cuts from the same scenario as test:christmas. The two opening cards are editorial. Gameplay plays at recorded speed.',
+  'Four independent Playwright recordings with the in-game sound from each active view. Two cuts from the same scenario as test:christmas. The two opening cards are editorial. Gameplay plays at recorded speed with 4 dB added for playback and a peak limiter.',
+  4,
 )

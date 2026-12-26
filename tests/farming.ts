@@ -19,7 +19,7 @@ export const farmingMethods = ['store', 'storeBoth', 'basic', 'ribbon', 'mixed']
 type Method = (typeof farmingMethods)[number]
 type Plan = ReturnType<typeof unmade>
 
-// One hauler and one maker, even in a six-elf room. Keep jobs, travel,
+// Add a second logger for large orders, just as in a crew room. Keep travel,
 // readiness, material depletion and match assignment in the production rules.
 export class Farming extends Expedition {
   *serve(plan: Plan, storage: boolean) {
@@ -173,26 +173,42 @@ function sample() {
     farm(crew, 'mixed'),
     farm(crew, 'ribbon', 6),
     farm(crew, 'mixed', 6),
-    farm(crew, 'ribbon', 11),
-    farm(crew, 'storeBoth', 10),
+    farm(crew, 'ribbon', [7, 11, 11, 11]),
+    farm(crew, 'storeBoth', [6, 10, 10, 12]),
   ])
-  runs.push(farm(2, 'storeBoth', 10, 300))
+  runs.push(farm(2, 'storeBoth', [6, 10, 10, 12], 300))
   for (const run of runs) {
-    assert.equal(run.owedAfterFour, 0)
+    assert.equal(
+      run.owedAfterFour,
+      0,
+      JSON.stringify([run.crew, run.method, run.surplus, run.errors]),
+    )
     assert.equal(run.outcome, 'vacation')
     assert.deepEqual(run.errors, [])
     if (run.method === 'store' || run.method === 'storeBoth') {
       assert(run.days.every((d) => d.extra === 0))
       assert(run.alreadyMade > 0)
     } else {
-      assert(run.days.every((d) => d.extra === run.surplus))
+      assert(
+        run.days.every(
+          (d, i) => d.extra === (Array.isArray(run.surplus) ? run.surplus[i] : run.surplus),
+        ),
+      )
     }
   }
   const stress = [2, 4, 6].map((crew) =>
-    farm(crew, 'ribbon', crew === 2 ? [11, 18, 20, 20] : [11, 14, 14, 14]),
+    farm(
+      crew,
+      'ribbon',
+      crew === 2 ? [7, 17, 16, 13] : crew === 4 ? [7, 14, 14, 14] : [7, 13, 11, 8],
+    ),
   )
   for (const run of stress) {
-    assert.equal(run.owedAfterFour, 0)
+    assert.equal(
+      run.owedAfterFour,
+      0,
+      JSON.stringify([run.crew, run.method, run.surplus, run.errors]),
+    )
     assert.equal(run.outcome, 'vacation')
     assert.deepEqual(run.errors, [])
     assert.deepEqual(

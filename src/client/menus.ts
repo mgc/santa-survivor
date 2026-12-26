@@ -62,9 +62,11 @@ function supplies(s: World) {
         (k) =>
           '<button data-pin="' +
           k +
-          '" title="Show nearest ' +
-          ingredients[k].singular +
-          ' on the snow">' +
+          '" title="' +
+          (k === 'cone'
+            ? 'Find pinecones · Lift with Q and pick with E'
+            : 'Find ' + ingredients[k].singular) +
+          '">' +
           icon(k) +
           '<span>' +
           ingredients[k].singular +
@@ -136,11 +138,11 @@ function siegeBook(s: World) {
     '<div class="order-book"><h3>Hold the workshop</h3>' +
     '<p class="small">Santa retreats at ' +
     s.retreat +
-    ' HP. Slap with F. Click or press C to use a weapon.</p>' +
+    ' HP. Slap with F. Click or press C to swing an axe or use a weapon.</p>' +
     '<h3>Read his attacks</h3><p class="small">Dodge the swing. Jump with Space as his boot comes down. Run out of the fiery ring before the coal lands.</p>' +
     '<h3>Fight together</h3><p class="small">Press E near a fallen elf to restore half their health. If everyone falls, Santa wins.</p>' +
     '<h3>Stay supplied</h3><p class="small">The mill is closed. Make unlocked gear at the Workbench. Spare gear goes to the shared chest.</p>' +
-    '<h3>Watch your aim</h3><p class="small">Explosions and stray shots can hit friends. Hits, shots and enemy strikes light a barrel’s 2.2 s fuse. Get outside the ring.</p></div>'
+    '<h3>Watch your aim</h3><p class="small">Shots and blasts hurt friends. Strikes light a barrel’s 2.2 s fuse. Ramming it with a sled sets it off instantly.</p></div>'
   )
 }
 
@@ -176,7 +178,11 @@ function mill(s: World, n: number) {
         ' speeds this up.</p>' +
         (k === 'console'
           ? '<p class="positive">' + icon('wisp') + ' Requires a wisp · Wisp Fen at dusk</p>'
-          : '') +
+          : k === 'bird'
+            ? '<p class="positive">' +
+              icon('cone') +
+              ' Lift with Q. The rider picks pinecones with E.</p>'
+            : '') +
         (short ? '<p class="negative">Batch needs ' + short + '</p>' : '') +
         '</div><button data-queue="' +
         k +
@@ -409,9 +415,9 @@ function controls() {
     '</span></div>'
   return (
     '<section><h3>In the yard</h3>' +
-    row('WASD', 'Move relative to your view') +
-    row('Drag', 'Turn the camera') +
-    row('Click/Esc', 'Capture or release the mouse') +
+    row('WASD', 'Run at ' + tune.speed + ' m/s relative to your view') +
+    row('Drag', 'Look around with a free mouse') +
+    row('Click/Esc', 'Capture or release. Menus restore mouse look.') +
     row('Space', 'Jump with your load') +
     row('E', 'Revive, gather, unload, wrap, deliver or place') +
     row('Tab', 'Use the nearest station') +
@@ -431,33 +437,43 @@ function controls() {
     row('1/2/3', 'Stow or equip tools and weapons') +
     row('F', 'Slap or fight at close range') +
     row('R', 'Snatch from a carrier') +
-    row('Q', 'Lift, set down or climb down') +
-    row('G/V', 'Push or ride a sled. Repeat to leave.') +
+    row('Q', 'Lift or lower a friend. The top elf picks pinecones with E and climbs down with Q.') +
+    row(
+      'G/V',
+      'Push or ride a sled. Repeat to leave. Hitting a barrel at ' +
+        tune.ramSpeed +
+        ' m/s sets it off instantly.',
+    ) +
     row(
       'Click/C',
-      'Attack or speed up work. Click with the mouse captured or press C. The ring fills between shots. An exclamation mark warns of friendly fire or a nearby blast.',
+      'Aim with the camera. Left click or press C to attack, chop, mine or speed up work. The ring refills between attacks. Watch for friendly fire.',
     ) +
-    '<h3>After dusk</h3><p class="small">With ' +
+    '<h3>After dusk</h3><p class="small">Shifts last ' +
+    tune.duration / 60000 +
+    ' minutes. With ' +
     duskTime +
-    ' left, wisps appear at Wisp Fen. Avoid claws, friendly fire and exploding barrels. If you fall, crawl to a friend for a revive.</p></section>'
+    ' left, wisps appear at Wisp Fen. Three wolf bites can down you. Crawl to a friend for a revive.</p></section>'
   )
 }
 
 type Navigate = (where: Destination | 'guide' | undefined) => void
-export function menus(send: Send, release: () => void, navigate: Navigate) {
+export function menus(send: Send, changed: () => void, navigate: Navigate) {
   const host = el('#modal')
   let page: Menu | undefined,
     qty = 1,
     last = -Infinity,
     family = 'All'
   function close() {
+    if (!page) return
     host.hidden = true
     page = undefined
     host.replaceChildren()
+    changed()
   }
   function open(next: Menu) {
-    release()
+    const first = !page
     page = next
+    if (first) changed()
     qty = 1
     family = 'All'
     last = -Infinity

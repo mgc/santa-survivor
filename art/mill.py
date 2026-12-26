@@ -160,6 +160,20 @@ M=Clay()
 for y,w,t,c in [(.151,.467,.301,iron),(.271,.504,.115,brass),(.542,.363,.437,bronze),
                 (.81,.293,.319,wood),(.961,.534,.116,brass),(1.046,.431,.061,iron)]:
     M.tube([(1.64,y-t/2,-1.127),(1.64,y+t/2,-1.127)],w,c,14)
+# Recessed service hatch, aligned with the wrist in factory.ts.
+with turn([M],0,g,.45,2.268):
+    rings=[]
+    for z,r,c in [(.372,.248,"062d33"),(.678,.254,"106d66"),(.861,.254,iron),(.899,.266,bronze)]:
+        rings.append([M.pt((r*cos(j*tau/24),r*sin(j*tau/24),z),c) for j in range(24)])
+        if len(rings)>1:
+            M.join(rings[-2],rings[-1],flip=True)
+    M.face(rings[0],False)
+    M.torus((0,0,.817),.299,.047,bronze,24,6)
+    M.torus((0,0,.885),.306,.064,brass,24,8)
+    M.torus((0,0,.93),.275,.018,bronze,24,5)
+    for j in range(8):
+        a=tau*j/8
+        M.ball((.315*cos(a),.315*sin(a),.95),.023,ivory,6,4)
 M.build("ArmSocket")
 M=Clay()
 M.box((0,.453,0),(.196,.97,.157),brass,.049)
@@ -169,11 +183,21 @@ for y in [0,.91]:
     M.tube([(0,y,.113),(0,y,.146)],.124,brass,12)
     M.tube([(0,y,.146),(0,y,.166)],.069,iron,7,smooth=False)
 M.build("ArmLink")
+M.tube([(0,.91,.134),(0,.91,.234)],.115,iron,12)
+M.tube([(0,.91,.223),(0,.91,.275)],.098,brass,12)
+M.build("ArmWrist")
+M=Clay()
+M.tube([(0,.061,0),(0,-1,0)],.055,"b8c7bd",10)
+M.tube([(0,-.673,0),(0,-.941,0)],.072,bronze,10)
+M.tube([(0,-.732,0),(0,-.786,0)],.076,brass,10)
+M.build("ArmPlunger")
 M=Clay()
 for sign in [-1,1]:
     M.tube([(0,0,0),(.173*sign,-.077,0),(.144*sign,-.294,0),(.094*sign,-.359,0)],
            .042,iron,6,curve=2)
     M.ball((.133*sign,-.264,0),(.041,.064,.059),brass,7,4)
+M.ball((0,0,0),.09,iron,10,6)
+M.tube([(0,-.009,0),(0,-.056,0)],.091,brass,10)
 M.build("ArmClaw")
 M=Clay()
 for j in range(10):

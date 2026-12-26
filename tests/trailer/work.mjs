@@ -14,6 +14,7 @@ import {
   until,
 } from '../driver.mjs'
 import { mill, routes } from '../../src/game/yard.ts'
+import { cycle } from '../../src/game/machine.ts'
 import { stage } from '../../src/game/orders.ts'
 import { cargoSize } from '../../src/game/hauling.ts'
 import { both, grown, pan, places, runner, weapon } from './stage.mjs'
@@ -53,9 +54,9 @@ async function timber(d, t) {
   t.change((s, [elf]) => {
     grown(s)
     weapon(s, elf, 'axe')
-    runner(s, 10.8, -69.2)
+    runner(s, 10.45, -70.85)
   })
-  await places(d, t, [11.75, -64.8, 0.175, -19], [10.8, -70.65, Math.PI])
+  await places(d, t, [11.85, -64.9, 0.12, -19], [10.45, -72.3, Math.PI])
   await key(blue, 'g')
   await until(() => blue.p.pushing)
   return async (mark, log) => {
@@ -67,7 +68,7 @@ async function timber(d, t) {
     await key(red, 'e')
     await until(() => red.p.hand?.items?.length === 4)
     log.logs = red.p.hand.items
-    await sleep(300)
+    await sleep(204)
     await keys(blue)
     await sleep(580)
     await key(blue, 'g')
@@ -184,7 +185,13 @@ async function workshop(d, t) {
   weapon(s, t.crew[1], 'screwdriver')
   await places(d, t, [7.3, -4.57, 0, -10], [5.59, -5.15, mill])
   const id = ++s.serial
-  s.mill.running = { id, kind: 'robot', finish: s.now + 6000, duration: 15750, lastBoost: 0 }
+  s.mill.running = {
+    id,
+    kind: 'robot',
+    finish: s.now + 6000,
+    duration: cycle(s, 'robot'),
+    lastBoost: 0,
+  }
   await both(d, (a) => a.s.mill.running?.id === id)
   return async (mark, log) => {
     await sleep(630)
@@ -226,6 +233,41 @@ async function workshop(d, t) {
     log.present = red.s.parked.at(-1)
     await pan(red, 58, -47, 2430)
     await sleep(850)
+  }
+}
+// Blue watches a full load of ore cross the yard. The unlit barrel
+// detonates on collision from ordinary movement input.
+async function collision(d, t) {
+  const [red] = d.crew
+  const s = t.s
+  grown(s)
+  const barrel = s.barrels.find((b) => b.x < 0)
+  const sled = runner(s, -10.85, barrel.z)
+  sled.yaw = -Math.PI / 2
+  for (const bundle of sled.cargo) bundle.items.fill('ore')
+  await places(d, t, [-9.4, barrel.z, sled.yaw], [-14.85, 10.55, 0.05, -25])
+  await key(red, 'g')
+  await both(d, (a) => a.s.sleds[0].pusher === red.p.id)
+  return async (mark, log) => {
+    await sleep(1210)
+    mark('run')
+    // End left of Blue’s cap so the barrel stays visible until contact.
+    const panToGate = pan(d.viewer, -54, 5, 1080)
+    await keys(red, 'w')
+    await both(
+      d,
+      (a) => a.s.flashes.some((f) => f.kind === 'blast' && f.barrelId === barrel.id),
+      1750,
+      'impact',
+    )
+    mark('impact')
+    await keys(red)
+    assert.equal(red.p.hp, 56)
+    assert(!red.s.flashes.some((f) => f.kind === 'fuse'))
+    log.hp = red.p.hp
+    log.cargo = cargoSize(red.s.sleds[0])
+    await panToGate
+    await sleep(2100)
   }
 }
 async function hurry(d, t) {
@@ -308,6 +350,7 @@ async function windowScene(d, t) {
 export const afternoon = {
   workshop: { setup: workshop },
   hurry: { setup: hurry },
+  collision: { seat: 1, setup: collision },
   window: { setup: windowScene },
   morning: { players: 3, setup: morning },
   timber: { setup: timber },

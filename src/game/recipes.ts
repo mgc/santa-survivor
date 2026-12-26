@@ -4,16 +4,16 @@ import type { Design } from './designs.ts'
 export type Cost = Readonly<Partial<Stock>>
 export type Recipe = { inputs: Cost; duration: number; tool: Tool; requires: Design }
 export const recipes: Record<Product, Recipe> = {
-  car: { inputs: { wood: 2 }, duration: 15_000, tool: 'saw', requires: 'wooden' },
-  train: { inputs: { wood: 2, berry: 1 }, duration: 17_000, tool: 'saw', requires: 'wooden' },
-  bird: { inputs: { stick: 2, cone: 1 }, duration: 17_000, tool: 'saw', requires: 'wooden' },
+  car: { inputs: { wood: 2 }, duration: 11_000, tool: 'saw', requires: 'wooden' },
+  train: { inputs: { wood: 2, berry: 1 }, duration: 12_000, tool: 'saw', requires: 'wooden' },
+  bird: { inputs: { stick: 2, cone: 1 }, duration: 12_000, tool: 'saw', requires: 'wooden' },
   robot: {
     inputs: { wood: 1, ore: 1 },
-    duration: 21_000,
+    duration: 15_000,
     tool: 'screwdriver',
     requires: 'mechanical',
   },
-  console: { inputs: { ore: 2, wisp: 1 }, duration: 24_000, tool: 'iron', requires: 'electronic' },
+  console: { inputs: { ore: 2, wisp: 1 }, duration: 14_000, tool: 'iron', requires: 'electronic' },
 }
 export const crafts: Record<Gear, Cost> = {
   axe: { stick: 2, stone: 1 },

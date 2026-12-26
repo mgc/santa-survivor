@@ -2,6 +2,9 @@ import * as T from 'three'
 import type { Room } from '@colyseus/sdk'
 import './hud.css'
 import { clamp, diff } from './game/geometry.ts'
+import { isToolWeapon, shotTargets } from './game/damage.ts'
+import { target, toolSite } from './game/interaction.ts'
+import { canStow } from './game/items.ts'
 import { live, ended, type World } from './game/world.ts'
 import type { Action } from './game/player.ts'
 import { tune } from './game/rules.ts'
@@ -24,7 +27,7 @@ const canvas = el<HTMLCanvasElement>('#yard'),
 const scene = new T.Scene(),
   follow = new Follow(),
   camera = follow.camera
-const hud = createHud(camera, press, clear)
+const hud = createHud(camera, press, menuChanged)
 const { toast } = hud
 let renderer: T.WebGLRenderer
 let check: ReturnType<typeof frameCheck> | undefined
@@ -45,6 +48,7 @@ let lifts: Lifts
 const keys = new Set<string>()
 let drag = false,
   moved = 0,
+  dragStarted = 0,
   dragX = 0,
   dragY = 0
 const down = (code: string) => Number(keys.has('Key' + code))
@@ -76,9 +80,77 @@ function press(action: Press) {
 function stroke() {
   if (!room || !state || !live(state) || hud.modal || dialog.open) return
   const p = state.players[room.sessionId]
+  if (isToolWeapon(p.hand?.kind)) {
+    // Only a deliberate harvest stows the tool. A missed attack stays a
+    // swing, even if the wolf has moved off a tree by the next room tick.
+    const aim = { ...p, yaw: follow.yaw }
+    const choice = toolSite(aim, target(aim, state))
+    if (choice && !shotTargets(state, aim, p.hand.kind).length)
+      return press({ key: 'click', choice })
+    return press({ key: 'click' })
+  }
   const id = p.hand?.kind === 'scissors' ? state.fold?.toy.id : state.mill.running?.id
   press(id === undefined ? { key: 'click' } : { key: 'click', id })
 }
+
+// Pointer lock changes asynchronously. An elf who captured the mouse keeps
+// that preference through a menu, including switches between menu pages.
+// An explicit Escape or a browser-initiated unlock cancels the preference.
+let mouseLook = false,
+  requesting = false,
+  releasing = false
+const freeMouse = 'Mouse free · Drag to look or click to recapture'
+function lockDenied() {
+  if (!requesting) return
+  requesting = false
+  if (mouseLook && aiming()) {
+    mouseLook = false
+    toast(freeMouse)
+  }
+}
+function syncMouse() {
+  if (requesting || releasing) return
+  const held = document.pointerLockElement === canvas
+  const wanted = mouseLook && aiming() && state && live(state)
+  if (!wanted) {
+    if (held) {
+      releasing = true
+      document.exitPointerLock()
+    }
+    return
+  }
+  if (held) return
+  if (document.hidden || !document.hasFocus()) {
+    mouseLook = false
+    return
+  }
+  requesting = true
+  try {
+    // Older implementations signal success or denial only via events.
+    canvas.requestPointerLock()?.catch(lockDenied)
+  } catch {
+    lockDenied()
+  }
+}
+function releaseMouse() {
+  mouseLook = false
+  syncMouse()
+}
+function menuChanged() {
+  // Called in the selection or dismissal gesture so the browser can grant
+  // lock immediately. Clearing the drag also rules out a stray release.
+  if (hud.modal) clear()
+  syncMouse()
+}
+document.addEventListener('pointerlockerror', lockDenied)
+document.addEventListener('pointerlockchange', () => {
+  if (document.pointerLockElement !== canvas) {
+    if (!releasing) mouseLook = false
+    clear()
+  } else if (el('#note').textContent === freeMouse) el('#note').hidden = true
+  requesting = releasing = drag = false
+  syncMouse()
+})
 const bindings: Record<string, Action['key']> = {
   KeyE: 'e',
   KeyF: 'f',
@@ -94,7 +166,7 @@ const bindings: Record<string, Action['key']> = {
 addEventListener('hashchange', () => location.reload())
 invite.onclick = () => {
   if (!room || !connected || dialog.open || location.hash !== '#' + room.roomId) return
-  if (document.pointerLockElement) document.exitPointerLock()
+  if (!hud.modal) releaseMouse()
   clear()
   const full = !!state && Object.keys(state.players).length >= spawn.length
   void copyInvite(room, full, toast)
@@ -116,8 +188,8 @@ addEventListener('keydown', (e) => {
     invite.click()
     return
   }
-  if (code === 'Escape' && document.pointerLockElement) {
-    document.exitPointerLock()
+  if (code === 'Escape' && !hud.modal && mouseLook) {
+    releaseMouse()
     return
   }
   if (hud.key(code, state)) {
@@ -157,11 +229,12 @@ function aiming() {
   )
 }
 canvas.onpointerdown = (e) => {
-  if (e.button !== 0 || !aiming()) return
+  if (!e.isPrimary || e.button !== 0 || e.ctrlKey || e.altKey || e.metaKey || !aiming()) return
   if (document.pointerLockElement === canvas) {
-    stroke()
+    if (!releasing) stroke()
   } else {
     drag = true
+    dragStarted = e.timeStamp
     dragX = e.clientX
     dragY = e.clientY
     moved = 0
@@ -181,21 +254,19 @@ canvas.onpointermove = (e) => {
   follow.yaw = diff(follow.yaw + dx * 0.004, 0)
   follow.pitch = clamp(follow.pitch + dy * 0.003, -0.18, 0.94)
 }
-canvas.onpointerup = () => {
-  if (drag && moved < 4 && !document.pointerLockElement && aiming() && state && live(state)) {
-    try {
-      canvas.requestPointerLock()?.catch(() => toast('Drag to look around'))
-    } catch {
-      toast('Drag to look around')
-    }
-  }
+canvas.onpointerup = (e) => {
+  if (!e.isPrimary || e.button !== 0) return
+  const tap = drag && moved < 4 && !e.ctrlKey && !e.altKey && !e.metaKey
   drag = false
+  if (tap && !document.pointerLockElement && aiming() && room && state && live(state)) {
+    // A short first click uses a held tool or weapon in the view direction,
+    // just like C. It works even in a browser that refuses pointer lock.
+    if (e.timeStamp - dragStarted < 500 && canStow(state.players[room.sessionId].hand)) stroke()
+    mouseLook = true
+    syncMouse()
+  }
 }
 canvas.onpointercancel = clear
-document.addEventListener('pointerlockchange', () => {
-  drag = false
-  if (!document.pointerLockElement) clear()
-})
 
 function snapshot(s: World) {
   const me = s.players[room!.sessionId]
@@ -208,7 +279,7 @@ function snapshot(s: World) {
     round = s.round
     keys.clear()
     drag = false
-    if (!live(s) && document.pointerLockElement) document.exitPointerLock()
+    releaseMouse()
     follow.reset(me)
     follow.resize(innerWidth, innerHeight)
     prediction = new Prediction(me)
@@ -235,6 +306,7 @@ function frame(time: number) {
       dt,
       people,
       s.phase === 'siege' ? s.enemies.find((e) => e.kind === 'santa') : undefined,
+      s,
     )
   hud.update(s, local, people.slice(1), now, time)
   const active = art.update(s, people, now, dt, camera, hud.guide)
@@ -245,7 +317,7 @@ function fail(title: string, hint: string, button?: string) {
   art?.silence()
   connected = false
   clear()
-  if (document.pointerLockElement) document.exitPointerLock()
+  releaseMouse()
   if (dialog.open) dialog.close()
   el('#room').hidden = true
   el('#error').hidden = false
@@ -335,7 +407,7 @@ async function boot() {
   canvas.addEventListener('webglcontextlost', (event) => {
     event.preventDefault()
     clear()
-    if (document.pointerLockElement) document.exitPointerLock()
+    releaseMouse()
     if (dialog.open) dialog.close()
     el('main').inert = true
     art?.silence()

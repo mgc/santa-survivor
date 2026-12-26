@@ -329,7 +329,7 @@ function frame(s: World) {
     '</i> Tonight</span><span><i>' +
     icon('lock') +
     '</i> Locked</span></section>' +
-    '<section id="axe-warning" role="dialog" aria-modal="true" aria-labelledby="axe-title" hidden><div class="plaque panel"><h2 id="axe-title">Leave Axe behind?</h2><p>The yard woodpile is empty. Without an axe, gather loose sticks and pinecones to make pine birds.</p><button class="gold" data-back>Review Axe</button><button data-skip>Ready without Axe</button></div></section>'
+    '<section id="axe-warning" role="dialog" aria-modal="true" aria-labelledby="axe-title" hidden><div class="plaque panel"><h2 id="axe-title">Leave Axe behind?</h2><p>The yard woodpile is empty. To make pine birds, gather loose sticks and lift a friend with Q. The rider picks pinecones with E.</p><button class="gold" data-back>Review Axe</button><button data-skip>Ready without Axe</button></div></section>'
   )
 }
 

@@ -6,11 +6,12 @@ import { mkdir, writeFile } from 'node:fs/promises'
 import { setTimeout as wait } from 'node:timers/promises'
 import { Client } from '@colyseus/sdk'
 import { chromium } from 'playwright'
-import { spawnEnemy } from '../src/game/combat.ts'
+import { attackSpec, spawnEnemy } from '../src/game/combat.ts'
 import { designIds, designs } from '../src/game/designs.ts'
 import { newMachine } from '../src/game/machine.ts'
 import { mill, chest, bench, tree, wrap, patches } from '../src/game/yard.ts'
 import { tune } from '../src/game/rules.ts'
+import { recipes } from '../src/game/recipes.ts'
 process.env.PORT = process.env.TEST_PORT ?? '4395'
 const { fixtures, Laboratory } = await import('./fixture.ts')
 const { url } = await import('../src/endpoint.ts')
@@ -156,6 +157,9 @@ try {
   await hidden('#note')
   await key('h')
   await text('#modal', 'press C')
+  await text('#modal', 'Three wolf bites')
+  await text('#modal', 'Shifts last 6 minutes')
+  await text('#modal', 'pinecones with E')
   await fit('#modal .panel')
   await shot('controls')
   await key('Escape')
@@ -193,8 +197,8 @@ try {
     s.mill.running = {
       kind: 'car',
       id: ++s.serial,
-      finish: s.now + 15000,
-      duration: 15000,
+      finish: s.now + recipes.car.duration,
+      duration: recipes.car.duration,
       lastBoost: 0,
     }
   })
@@ -462,9 +466,41 @@ try {
   t.advance(3000)
   await until(() => t.crew[0].hand?.wrap === 'ribbon')
   mark('A physical shelf item reaches the chosen finish through the station menus')
-  // A dropped mixed bundle may be the last source of a needed ingredient.
   t.change((s, crew) => {
     s.shelf.push(crew[0].hand)
+    crew[0].hand = null
+  })
+  await key('m')
+  await page.locator('[data-pin="cone"]').hover()
+  await text('.map-note', 'Q lift')
+  await page.locator('[data-pin="switchback"]').hover()
+  await text('.map-note', 'West switchback')
+  await page.locator('[data-pin="uphill"]').hover()
+  await text('.map-note', 'Uphill trail')
+  assert.equal(await page.locator('.map .bough').count(), 4)
+  await sizes(async () => unobstructed('.map-pin'))
+  await page.locator('[data-pin="cone2"]').hover()
+  await text('.map-note', 'Holly bough')
+  await page.locator('#note').waitFor({ state: 'hidden' })
+  await shot('pinecone-map')
+  await click('[data-pin="cone2"]')
+  await text('#guide', 'Holly bough')
+  await text('#lesson', 'Lift a friend')
+  const branch = patches.find((k) => k.id === 'cone2')
+  t.pose(0, branch.x, branch.z + 0.8)
+  t.pose(1, branch.x, branch.z + 1.8)
+  await text('#prompt', 'Rider picks with E')
+  send(crew[0], 'lift')
+  await text('#prompt', 'Take pinecone')
+  await wait(850)
+  await shot('shoulders')
+  await key('e')
+  await until(() => t.crew[0].hand?.items?.includes('cone'))
+  await key('q')
+  await until(() => !t.crew[0].on)
+  mark('The map finds an overhead branch. Blue lifts Red and Red picks a pinecone.')
+  // A dropped mixed bundle may be the last source of a needed ingredient.
+  t.change((s, crew) => {
     crew[0].hand = null
     for (const patch of patches) if (patch.item === 'cone') s.patches[patch.id] = 0
     s.dropped.push({
@@ -482,7 +518,7 @@ try {
   mark('A material pin finds a dropped mixed bundle after the last patch is spent')
 
   // Console first in the ledger and then first in the unpaid queue. A
-  // crew following J still has six minutes of useful daylight for cars.
+  // crew following J still has four minutes of useful daylight for cars.
   t.change((s) => {
     s.day = 3
     s.shelf = []
@@ -498,7 +534,7 @@ try {
   t.pose(0, mill.x, mill.z + 1.8)
   await text('#prompt', 'Magic Mill')
   await key('j')
-  await text('#order', '03:00 left')
+  await text('#order', '02:00 left')
   await text('#lesson', 'Queue a car')
   await key('e')
   await click('[data-queue="console"]')
@@ -673,7 +709,7 @@ try {
   await key('m')
   await text('#menu-health', 'Minion nearby')
   t.change((s, crew) => {
-    crew[0].hp = 22
+    crew[0].hp = 12 + attackSpec(minion).damage
     crew[0].hitAt = s.now
     minion.z = crew[0].z - 1
     minion.attackPos = { x: crew[0].x, z: crew[0].z }

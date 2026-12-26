@@ -1,0 +1,200 @@
+import * as T from 'three'
+import { crowPose, crowRoosts } from './game/crows.ts'
+import { diff, dist, type Vec } from './game/geometry.ts'
+import { elevation, timber } from './game/terrain.ts'
+import type { Crow } from './game/world.ts'
+import { Models } from './models.ts'
+import { snowHeight } from './snow.ts'
+
+const smooth = T.MathUtils.smoothstep
+const frequency = (2 * Math.PI) / 300
+
+// A cool blue-green sheen across the vanes becomes violet at grazing
+// angles. Preserve the ink grain and the warm edging of the valley's sun.
+function plumage(m: Models) {
+  const mat = m.painted.clone()
+  mat.customProgramCacheKey = () => 'crow-plumage'
+  mat.onBeforeCompile = (s, r) => {
+    m.painted.onBeforeCompile(s, r)
+    s.fragmentShader = s.fragmentShader.replace(
+      '#include <opaque_fragment>',
+      `
+      float rim=1.-clamp(abs(dot(normal,dir)),0.,1.);
+      float gleam=pow(max(0.,dot(normal,normalize(axis+dir))),24.);
+      vec3 tint=mix(vec3(.025,.166,.219),vec3(.161,.039,.214),smoothstep(.12,.71,rim));
+      outgoingLight*=.62+.38*rim*rim;
+      outgoingLight+=tint*(.016+.103*rim*rim+.79*gleam)*(.74+.26*daylight);
+      #include <opaque_fragment>
+    `,
+    )
+  }
+  return mat
+}
+
+// The first forceful downstroke accompanies takeoff and another arrests
+// the dive. Ease back into each bird's own cadence on the shared orbit.
+function wingbeat(c: Crow, now: number) {
+  const orbit = (now - c.epoch) * frequency + c.id * 2.4
+  let beat = c.epoch,
+    weight = 0
+  if (c.mode === 'rise') {
+    beat = c.start + 100
+    weight = 1 - smooth(now - c.start, 220, 855)
+  } else if (c.mode === 'dive' && c.hitAt !== undefined) {
+    beat = c.hitAt + 80
+    weight = smooth(now - c.hitAt, -810, -407) * (1 - smooth(now - c.hitAt, 225, 821))
+  }
+  return orbit + diff(0, (beat - c.epoch) * frequency + c.id * 2.4) * weight
+}
+
+// A downstroke lifts a few flecks of powder *after* the low pass. No
+// event queue or particle spawning. A late snapshot sees the same instant
+// of one short-lived wisp, even when the previous hit is still in flight.
+function downdraft(scene: T.Scene) {
+  const count = 19
+  const geo = new T.BufferGeometry()
+  const points = new T.BufferAttribute(new Float32Array(count * 3), 3)
+  geo.setAttribute('position', points)
+  const mist = new T.Points(
+    geo,
+    new T.PointsMaterial({ color: 0xfffaff, size: 0.057, transparent: true, depthWrite: false }),
+  )
+  mist.visible = false
+  mist.frustumCulled = false
+  scene.add(mist)
+  return (c?: Crow, at = 0) => {
+    mist.visible = false
+    if (c?.mode !== 'dive' || c.hitAt === undefined) return
+    const f = (at - c.hitAt - 42) / 423
+    if (f <= 0 || f >= 1) return
+    const q = crowPose(c, c.hitAt)
+    mist.visible = true
+    mist.position.set(q.x, snowHeight(q.x, q.z) + 0.06, q.z)
+    mist.rotation.y = -q.yaw
+    for (let i = 0; i < count; i++) {
+      const t = Math.max(0, f - 0.126 * (i % 3))
+      const side = i % 2 ? 1 : -1
+      points.setXYZ(
+        i,
+        side * (0.14 + 0.14 * Math.sin(i * 4.7) + t * (0.52 + 0.327 * Math.cos(i * 3.21))),
+        (0.811 + 0.721 * Math.sin(i * 3.78)) * t * (1 - t),
+        0.27 * Math.cos(5.7 * i) - 0.94 * t,
+      )
+    }
+    points.needsUpdate = true
+    mist.material.opacity = 0.873 * smooth(f, 0, 0.13) * (1 - smooth(f, 0.31, 1))
+  }
+}
+
+function bird(scene: T.Scene, m: Models, paint: T.Material) {
+  const root = new T.Group()
+  root.name = 'Crow'
+  scene.add(root)
+  const body = m.make('CrowBody', root, 0, 0, 0, 1, paint)
+  const tail = m.make('CrowTail', body, 0, -0.063, 0.214, 1, paint)
+  const legs = m.make('CrowClaws', root, 0, -0.141)
+  const head = m.make('CrowHead', body, 0, 0.218, -0.195, 1, paint)
+  m.make('CrowEyes', head, 0, 0, 0, 1, m.lit)
+  const jaw = m.make('CrowJaw', head, 0, -0.063, -0.13)
+  const wings = [-1, 1].map((side) => {
+    const shoulder = new T.Group()
+    shoulder.position.set(side * 0.144, 0.077, -0.107)
+    shoulder.scale.x = side
+    body.add(shoulder)
+    const arm = m.make('CrowWing', shoulder, 0, 0, 0, 1, paint)
+    const fan = m.make('CrowFan', arm, 0.302, 0.019, 0.018, 1, paint)
+    return { side, shoulder, arm, fan }
+  })
+  root.visible = false
+  return {
+    root,
+    pose(c: Crow, now: number) {
+      const p = crowPose(c, now)
+      root.visible = true
+      root.position.set(p.x, elevation(p.x, p.z) + p.y, p.z)
+      root.rotation.set(p.pitch, -p.yaw, -p.bank, 'YXZ')
+
+      const t = now * 0.001 + c.id * 2.363
+      const elapsed = now - c.start
+      const air =
+        c.mode === 'rise'
+          ? smooth(elapsed, 0, 148)
+          : c.mode === 'return'
+            ? smooth(c.end - now, 0, 307)
+            : p.airborne
+              ? 1
+              : 0
+      const fold = 1 - air
+      const beat = wingbeat(c, now)
+      const close = 1 - smooth(dist(p, crowRoosts[c.id]), 0.14, 0.88)
+      const strike = c.mode === 'dive' && c.hitAt !== undefined ? now - c.hitAt : -2000
+      const swoop = smooth(strike, -1160, -820) * (1 - smooth(strike, 64, 411))
+      const glide = smooth(strike, -826, -501) * (1 - smooth(strike, -194, 16))
+      const call = c.mode === 'rise' ? smooth(elapsed, 0, 81) * (1 - smooth(elapsed, 272, 526)) : 0
+      const beak = Math.max(call, swoop)
+      const breathing = 0.012 * Math.sin(4 * t)
+      const power = (0.83 + 0.114 * Math.sin(4 * t)) * (1 - 0.83 * glide)
+      body.position.y = breathing * fold + air * 0.032 * Math.cos(beat) * power
+      body.rotation.x = fold * 0.036 * Math.sin(2.74 * t) - 0.302 * air - 0.109 * glide
+      tail.rotation.x = 0.417 - 0.194 * air + 0.094 * air * Math.sin(beat - 0.281)
+      tail.scale.x = 0.672 + 0.415 * air + 0.181 * beak
+      const kick = smooth(strike, -261, -34) * (1 - smooth(strike, 24, 199))
+      legs.rotation.x = -1.581 * air + 1.287 * kick
+      // Fixed ankles, a rocking breast and short, independent turns of
+      // the head. In a dive the bird locks its gaze forward and calls.
+      const glance = 0.544 * Math.tanh(4.73 * Math.sin(1.23 * t))
+      const nod = Math.max(0, Math.sin(3.45 * t)) ** 13
+      head.rotation.set(
+        -0.242 * nod * fold + 0.212 * air - 0.37 * p.pitch + 0.142 * beak,
+        glance * fold - 0.47 * p.bank * air,
+        -0.132 * fold * Math.cos(3 * t) + p.bank * 0.51,
+        'YXZ',
+      )
+      jaw.rotation.x = -beak * (0.763 + 0.113 * Math.sin(28 * t))
+      for (const { side, shoulder, arm, fan } of wings) {
+        const lift = 0.47 * close + 0.138 * glide - 0.076 * side * p.bank
+        shoulder.rotation.z = side * air * (lift - Math.sin(beat) * power * (1 - 0.56 * close))
+        arm.rotation.set(
+          1.39 * fold + 0.147 * air * Math.cos(beat),
+          -1.268 * fold - 0.117 * air - 0.354 * glide,
+          0,
+          'YXZ',
+        )
+        // Fold the wrist over the secondaries when perched, then splay
+        // the separated primary feathers with a slight lag at each reversal.
+        fan.rotation.set(
+          0.114 * air * Math.cos(beat),
+          -0.655 * fold - 0.177 * glide,
+          0.17 * fold - 0.268 * air * Math.cos(beat) * power,
+          'YXZ',
+        )
+        fan.scale.set(0.555 + 0.445 * air, 1, 0.391 + 0.609 * air + 0.148 * swoop)
+      }
+      if (p.airborne) {
+        const shade = 1 - smooth(p.y, 0.85, 4.82)
+        m.shadows.cast(p.x, p.z, 0.66 + 0.268 * air, 0.579, 0.603 * shade, p.yaw)
+      }
+    },
+  }
+}
+
+export function crows(scene: T.Scene, m: Models) {
+  const paint = plumage(m)
+  const bark = m.canopy(m.painted)
+  const flock = crowRoosts.map((p, i) => {
+    // Branches are part of the tree, even on days without a flock.
+    const perch = m.make('CrowRoost' + i, scene, p.x, elevation(p.x, p.z) + p.y, p.z, 1, bark)
+    perch.rotation.y = -p.yaw
+    return bird(scene, m, paint)
+  })
+  const mist = downdraft(scene)
+  return (birds: Crow[], now: number, me: Vec) => {
+    for (const b of flock) b.root.visible = false
+    mist()
+    if (!birds.length || dist(me, timber) > 62) return
+    for (const c of birds) {
+      flock[c.id].pose(c, now)
+      if (c.mode === 'dive') mist(c, now)
+    }
+  }
+}

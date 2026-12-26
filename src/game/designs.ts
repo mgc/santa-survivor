@@ -1,6 +1,7 @@
 import { gearIds, gearNames, papers, type Finish, type Gear } from './items.ts'
 import type { Elf } from './player.ts'
 import type { World } from './world.ts'
+import { tune } from './rules.ts'
 
 export type Family = 'Wrapping' | 'Toys' | 'Tools' | 'Weapons' | 'Defenses' | 'Mobility'
 export type Design =
@@ -61,8 +62,8 @@ export const designs: Record<Design, Plan> = {
   ),
   swiftMill: toy('Swift mill', 16, 'Shorten new production cycles by 25%.', 'wooden'),
   bigChute: toy('Long chute', 12, 'Hold six toys at the mill instead of three.', 'wooden'),
-  axe: bench('Tools', 'axe', 1, 'Cut four logs at once at Timber Run.'),
-  pickaxe: bench('Tools', 'pickaxe', 2, 'Mine ore at Split Crown. Opens two toy designs.'),
+  axe: bench('Tools', 'axe', 1, 'E cuts four logs at Timber Run. Click to strike foes.'),
+  pickaxe: bench('Tools', 'pickaxe', 2, 'E mines ore at Split Crown. Click to strike foes.'),
   saw: bench('Tools', 'saw', 3, 'Click or press C to help with wooden toys.', 'axe'),
   scissors: bench(
     'Tools',
@@ -97,15 +98,21 @@ export const designs: Record<Design, Plan> = {
     family: 'Mobility',
     name: 'Walk faster',
     price: 4,
-    effect: 'All elves move 15% faster.',
+    effect: 'All elves move ' + tune.walkGain * 100 + '% faster.',
     requires: [],
   },
-  sled: bench('Mobility', 'sled', 2, 'Haul 16 items and two riders. Steer downhill.', 'axe'),
+  sled: bench(
+    'Mobility',
+    'sled',
+    2,
+    'Haul 16 items and two riders. Avoid explosive barrels.',
+    'axe',
+  ),
   shoes: {
     family: 'Mobility',
     name: 'Snow shoes',
     price: 13,
-    effect: 'Gain another 20% of base speed on snow.',
+    effect: 'Gain another ' + tune.snowGain * 100 + '% of base speed on snow.',
     requires: ['walk'],
   },
 }

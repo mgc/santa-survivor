@@ -2,6 +2,7 @@
 // Only this offline script reads the art references. The game and the
 // test drivers are self-contained and never request the design files.
 import sharp from 'sharp'
+import { attackSpec, coalFlight } from '../src/game/combat.ts'
 import { gallery } from './gallery.mjs'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { existsSync } from 'node:fs'
@@ -78,6 +79,69 @@ async function sheet(name, cols, w, entries) {
   console.log('Reviewed layout generated', name)
 }
 
+await sheet(
+  'flywheel',
+  2,
+  650,
+  set('details', [
+    ['idle-red', 'At rest'],
+    ['mill-1583-red', 'Into the hopper'],
+    ['mill-2639-red', 'Reach across'],
+    ['mill-3520-red', 'Clear of the hatch'],
+    ['mill-4762-red', 'Finishing the toy'],
+    ['complete-red', 'Ready for collection'],
+  ]),
+)
+await sheet(
+  'footwear',
+  2,
+  650,
+  set('details', [
+    ['boots', 'Before the vote'],
+    ['shoes-blue', 'Snowshoes equipped'],
+    ['stride', 'On the move'],
+    ['approach-blue', 'At the delivery tree'],
+    ['under-blue', 'Under the branches'],
+    ['side', 'From the other side'],
+  ]),
+)
+await sheet(
+  'hauling',
+  2,
+  650,
+  set('details', [
+    ['ore-blue', 'Sixteen ore'],
+    ['push-blue', 'On the handles'],
+    ['mix-blue', 'Mixed cargo'],
+    ['tools-blue', 'Tools on board'],
+    ['wood-blue', 'A load of timber'],
+    ['ride-blue', 'Ready to ride'],
+  ]),
+)
+await sheet(
+  'collision',
+  2,
+  650,
+  set('details', [
+    ['run-g-blue', 'Pushing down the lane'],
+    ['impact-g-blue', 'A direct hit'],
+    ['run-v-red', 'On the runners'],
+    ['impact-v-red', 'From the driver’s seat'],
+  ]),
+)
+await sheet('mouse', 2, 650, [
+  ...set('mouse', [
+    ['mill-free', 'Picking a recipe'],
+    ['mill-locked', 'Back to mouse look'],
+    ['axe', 'One click with the axe'],
+    ['pickaxe', 'A swing of the pickaxe'],
+    ['bow', 'Loose an arrow'],
+    ['wood', 'Chop timber'],
+    ['ore', 'Cut into the seam'],
+  ]),
+  frame('hud/hud-pinecone-map', 'Looking up a branch on the map'),
+])
+
 // Matching camera bearings on the old and new renderer. The old browser
 // captures are kept separately so a fresh sky test cannot overwrite them.
 if (existsSync(join(base, 'sky-before/east.png'))) {
@@ -130,7 +194,7 @@ await sheet('krampus', 2, 730, [
   ...set('krampus', [
     ['mask', 'A horned mask and a bell belt'],
     ['threat-blue', 'Blue watches the first wind-up'],
-    ['sweep-red', 'A sweep costs 32 HP'],
+    ['sweep-red', 'A sweep costs ' + attackSpec({ kind: 'santa', attack: 'swing' }).damage + ' HP'],
     ['boot-red', 'Raised boot   ·   watch the ring'],
     ['jump-red', 'Red jumps just before impact'],
     ['wave-blue', 'The shock passes underneath'],
@@ -139,9 +203,12 @@ await sheet('krampus', 2, 730, [
 await sheet('coal', 2, 702, [
   ...set('krampus', [
     ['charge-red', 'The fire lights in Santa’s hand'],
-    ['release-red', 'Release   ·   0.8 s to impact'],
+    ['release-red', 'Release   ·   ' + coalFlight / 1000 + ' s to impact'],
     ['falling-blue', 'Blue stands on the mark'],
-    ['burst-blue', 'A direct hit costs 28 HP'],
+    [
+      'burst-blue',
+      'A direct hit costs ' + attackSpec({ kind: 'santa', attack: 'coal' }).damage + ' HP',
+    ],
   ]),
   ...set('feedback', [
     ['falling-blue', 'Second run   ·   clear the mark'],
@@ -163,6 +230,22 @@ await sheet('pack', 2, 684, [
     ['pack-1', 'Three wolves'],
     ['pack-fall-2', 'Caught by the spread'],
   ]),
+])
+await sheet('duel', 2, 650, [
+  ...set('wolves', [
+    ['bite-1', 'One bite   ·   64 health'],
+    ['cleave-1', 'One axe hit   ·   67 wolf health'],
+    ['bite-2', 'Two bites   ·   28 health'],
+    ['cleave-2', 'Two swings   ·   42 wolf health'],
+    ['bite-3-blue', 'Third bite   ·   Red falls'],
+    ['cleave-4-blue', 'Fourth swing   ·   the wolf falls'],
+  ]),
+  ...(existsSync(join(base, 'wolves-before/axe.png'))
+    ? [
+        frame('wolves-before/axe', 'Earlier view   ·   target behind the hat'),
+        frame('mouse/axe', 'Updated view   ·   same aim, over the shoulder'),
+      ]
+    : []),
 ])
 await sheet('crown', 2, 738, [
   ...set('wolves', [
@@ -226,7 +309,7 @@ await sheet('workshop', 2, 880, [
 await sheet('valley', 2, 720, [
   ...paired(trails + '01-timber-run', 'Timber Run', 'trails/timber'),
   ...paired(trails + '02-split-crown', 'Split Crown', 'trails/split'),
-  ...paired(trails + '03-holly-hollow', 'Holly Hollow', 'trails/holly'),
+  ...paired(trails + '03-holly-hollow', 'Holly Hollow', 'trails/orchard'),
   ...paired(trails + '04-wisp-fen', 'Wisp Fen', 'trails/fen'),
 ])
 await sheet('harvest', 2, 720, [
@@ -234,6 +317,34 @@ await sheet('harvest', 2, 720, [
   ...paired(trails + '02-split-crown', 'Mining ore', 'landmarks/mine'),
   ...paired(trails + '03-holly-hollow', 'Picking berries', 'landmarks/berries'),
   ...paired(trails + '04-wisp-fen', 'Reaching for a wisp', 'landmarks/wisp'),
+])
+await sheet('crows', 2, 680, [
+  ...set('crows', [
+    ['perched-red', 'Timber Run   ·   three occupied branches'],
+    ['rise-blue', 'Blue   ·   Red enters the clearing'],
+    ['flight-red', 'Takeoff   ·   wings unfold'],
+    ['circle-red', 'The flock banks overhead'],
+    ['swoop-red', 'Red   ·   first approach'],
+    ['hit-red', 'Red   ·   15 health lost'],
+    ['climb-blue', 'Blue   ·   the first strike leaves blood in the snow'],
+    ['dodge-blue', 'Red ducks back from the second pass'],
+    ['settled-red', 'Back on the branches'],
+    ['tracking-red', 'A second trip   ·   Red runs straight'],
+    ['runner-red', 'The beak catches Red at full speed'],
+    ['sharing-red', 'Red watches the next bird turn on Blue'],
+    ['sharing-blue', 'Blue   ·   the same pass from the other side'],
+    ['empty-red', 'Another dawn   ·   no visitors'],
+  ]),
+])
+await sheet('woodcutters', 2, 640, [
+  ...set('woodcutters', [
+    ['loading-blue', 'Blue   ·   chopping under the roost'],
+    ['loading-gold', 'Gold   ·   the same pass from beside the sled'],
+    ['pushing-gold', 'Gold   ·   sixteen logs aboard'],
+    ['riding-blue', 'Blue steers through the arch'],
+    ['ride-4', 'Downhill through the clearing'],
+    ['chest-side', 'Back at the workshop   ·   ready to unload'],
+  ]),
 ])
 await sheet('foraging', 3, 520, [
   ...set('landmarks', [
@@ -371,13 +482,22 @@ await sheet('rescue', 2, 636, [
   ...set('rescue', [
     ['fen-4', 'Blue   ·   two wisps needed'],
     ['wisps-4', 'The wolf follows'],
+    ['defend-4-Red', 'Red fights at the chute'],
     ['rescue-needed', 'At the chest   ·   Red is down'],
-    ['rescue-4', 'Revived beside the chute'],
     ['defend-4-Blue', 'Blue defends the mill'],
-    ['defend-4-Red', 'Red fights back'],
+    ['rescue-4', 'Revived beside the chute'],
     ['present-4-console', 'Ribbon on the console'],
     ['lit-4', 'Both consoles at the tree'],
   ]),
+  // The unforced route does not always need a rescue. Show it when
+  // the wolf actually reaches the deck and downs the maker.
+  ...(existsSync(join(base, 'trails/defend-5-Red.png')) &&
+  existsSync(join(base, 'trails/rescue-5.png'))
+    ? set('trails', [
+        ['defend-5-Red', 'Separate storm run   ·   wolf at the chute'],
+        ['rescue-5', 'Back in the fight'],
+      ])
+    : []),
 ])
 await sheet('night', 2, 688, [
   ...set('scenes', [
@@ -513,6 +633,13 @@ await sheet('campaign', 3, 540, [
     ['plan-1', 'Night one   ·   Axe and Walk faster'],
     ['morning-2-blue', 'December 21   ·   Blue'],
     ['made-axe', 'An axe for the first timber run'],
+    ...([2, 3].every((n) => existsSync(join(base, 'campaign', 'clearing-' + n + '.png')))
+      ? [
+          ['clearing-2', 'December 21   ·   inside the clearing'],
+          ['roost-3', 'December 22   ·   a look at the branches'],
+          ['clearing-3', 'December 22   ·   back in the clearing'],
+        ]
+      : []),
     ['tally-3', 'December 22   ·   ribbon bonuses'],
     ['morning-4-red', 'December 23   ·   Red'],
     ['wisps-4', 'The first required trip'],
@@ -610,6 +737,9 @@ await sheet('party', 3, 524, [
     ['six-seats', 'A full invitation'],
     ['parcel-1', 'Red   ·   first car'],
     ['skip-axe', 'Six elves skip Axe'],
+    ['pine-1-violet', 'Violet   ·   a lift at Holly Hollow'],
+    ['pine-1-teal', 'Teal   ·   pinecones for tomorrow'],
+    ['pine-2-teal', 'Teal   ·   a second trip'],
     ['parcel-2', 'Violet   ·   pine birds'],
     ['riding-gold', 'Gold   ·   full cargo'],
     ['chest-side', 'Blue   ·   unload the runners'],

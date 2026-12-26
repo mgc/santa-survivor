@@ -67,10 +67,39 @@ try {
   const cc = await movie.evaluate((v) =>
     Array.from(v.textTracks[0].cues, (cue) => [cue.startTime, cue.endTime]),
   )
-  assert.equal(cc.length, 26)
+  assert.equal(cc.length, 27)
   for (const [i, [start, end]] of cc.entries()) {
     assert(start >= (cc[i - 1]?.[1] ?? 0) && end > start && end <= trailer.seconds)
   }
+  for (const [chapter, id] of [
+    ['mill', 'mill-sound'],
+    ['flock', 'crows'],
+  ]) {
+    const proof = JSON.parse(await readFile(resolve(root, '..', id, id + '.json'), 'utf8'))
+    await page.goto(url + '#' + chapter)
+    await page.waitForFunction((file) => {
+      const sample = document.querySelector('video')
+      return sample?.src.endsWith(file) && sample.readyState >= 1
+    }, proof.mix.file)
+    const clip = await movie.evaluate((v) => ({
+      duration: v.duration,
+      width: v.videoWidth,
+      height: v.videoHeight,
+    }))
+    assert(Math.abs(clip.duration - proof.mix.seconds) < 0.35)
+    assert(clip.width >= 1280 && clip.height >= 720)
+    const seek =
+      chapter === 'mill'
+        ? proof.mix.cues.mill[0]
+        : proof.views.find((v) => v.name === 'hit').seconds
+    await movie.evaluate((v, t) => (v.currentTime = t), seek)
+    await page.waitForFunction(() => {
+      const v = document.querySelector('video')
+      return !v.seeking && v.readyState >= 2
+    })
+    assert.equal(await movie.evaluate((v) => v.error), null)
+  }
+
   await page.goto(url + '#film')
   await page.waitForFunction(() => {
     const v = document.querySelector('video')
@@ -140,6 +169,8 @@ try {
     for (const hash of [
       'workshop',
       'workshop/1',
+      'flywheel',
+      'collision/2',
       'motion/3',
       'last-log/6',
       'crown/1',
@@ -207,12 +238,16 @@ try {
   await page.getByRole('button', { name: /Dec 21/ }).click()
   await page.waitForURL(url + '#recovery/log/2')
   await page.waitForSelector('.tags .makeup')
+  assert.match(
+    await page.locator('.day-summary').innerText(),
+    /Timber Run · (No crows|Three crows)/,
+  )
   assert.equal(await page.locator('.tags .makeup').count(), 3)
   await page.click('#sheet')
   await page.waitForURL(url + '#recovery')
   await page.waitForSelector('figure img')
   assert.deepEqual(errors, [])
-  console.log(chapters + ' chapters · all four films decoded · local navigation passed')
+  console.log(chapters + ' chapters · all six videos decoded · local navigation passed')
 } finally {
   await browser.close()
 }

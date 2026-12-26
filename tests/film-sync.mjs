@@ -1,6 +1,7 @@
 // Match unmodified browser screenshots to the 25 fps Playwright capture.
 // A new context may spend a fraction of a second waiting for its first
 // browser frame. WebM creation time alone does not account for that delay.
+import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { join } from 'node:path'
 import sharp from 'sharp'
@@ -81,4 +82,23 @@ export async function matchFrames(folder, cues, seat) {
   let sum = 0
   const delay = ordered.find((m) => (sum += vote(m)) > total * 0.5)?.delay ?? 0
   return { video, origin, delay, marks, start: origin + delay }
+}
+
+// Seeking between two Playwright frames can leave the first one missing.
+// Check the presentation times on the muxed file so a long sequence of
+// camera changes cannot introduce gaps or desynchronise the effects.
+export function checkClip(file, duration) {
+  const { streams } = JSON.parse(
+    execFileSync('ffprobe', ['-v', 'error', '-show_streams', '-of', 'json', file]),
+  )
+  const [v, a] = streams
+  assert.equal(streams.length, 2)
+  assert.deepEqual(
+    [v.codec_name, v.avg_frame_rate, +v.start_time, +v.nb_frames],
+    ['h264', '25/1', 0, Math.round(duration * 25)],
+    file,
+  )
+  assert.deepEqual([a.codec_name, a.channels, +a.start_time], ['aac', 2, 0])
+  assert(Math.abs(+v.duration - duration) < 0.001)
+  assert(Math.abs(+a.duration - duration) < 0.04)
 }

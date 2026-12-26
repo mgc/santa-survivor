@@ -1,11 +1,12 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { guidance } from '../src/client/guide.ts'
+import { destination, guidance } from '../src/client/guide.ts'
 import { queue } from '../src/game/machine.ts'
 import { stockYard } from '../src/game/planner.ts'
 import { newElf } from '../src/game/player.ts'
 import { tune } from '../src/game/rules.ts'
 import { newWorld } from '../src/game/world.ts'
+import { patches } from '../src/game/yard.ts'
 
 function morning() {
   const s = newWorld(),
@@ -61,7 +62,43 @@ test('When only a wisp remains, show the player exactly when to visit the fen', 
   const { s, next } = morning()
   s.orders[1].done = 3
   assert.equal(next()?.label, 'Wisp Fen')
-  assert.match(next()!.tip, /dusk · 03:00 left/)
+  assert.match(next()!.tip, /dusk · 02:00 left/)
+})
+
+test('Pinecones direct the crew to the right bough, including a solo invitation and a three-elf stack', () => {
+  const { s, p, next } = morning()
+  s.orders = [{ kind: 'bird', day: 3, qty: 1, done: 0 }]
+  s.stock.stick = 2
+  assert.match(next()!.tip, /invite a friend/)
+  const blue = newElf(1)
+  s.players[blue.id] = blue
+  assert.equal(next()?.high, 1)
+  assert.match(next()!.tip, /Lift a friend/)
+  blue.on = p.id
+  assert.match(next()!.tip, /top elf/)
+  assert.match(destination('cone', s, blue)!.tip, /Press E/)
+  const green = newElf(2)
+  s.players[green.id] = green
+  green.on = blue.id
+  assert.equal(next()?.high, 2)
+  assert.equal(destination('cone', s, green)?.high, 2)
+  for (const site of patches) if (site.item === 'cone') s.patches[site.id] = 0
+  assert.equal(destination('cone', s, p), undefined)
+})
+
+test('The west switchback and uphill trail both support pins. An empty branch retires.', () => {
+  const { s, p } = morning()
+  s.players.blue = newElf(1, 'blue')
+  for (const id of ['switchback', 'uphill'] as const) {
+    const branch = patches.find((q) => q.id === id)!
+    const found = destination(id, s, p)!
+    assert.equal(found.x, branch.x)
+    assert.equal(found.z, branch.z)
+    assert.equal(found.high, 1)
+    assert.equal(found.icon, 'cone')
+    s.patches[id] = 0
+    assert.equal(destination(id, s, p), undefined)
+  }
 })
 
 test('The guide distinguishes free belt slots from a trip to the chest', () => {

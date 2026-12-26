@@ -4,7 +4,7 @@ import { execFileSync } from 'node:child_process'
 import { copyFile, mkdir, readFile, writeFile } from 'node:fs/promises'
 import assert from 'node:assert/strict'
 import { join } from 'node:path'
-import { matchFrames } from './film-sync.mjs'
+import { checkClip, matchFrames } from './film-sync.mjs'
 
 const raw = process.env.FILM_DIR || '.work/timber'
 const output = process.env.EVIDENCE_DIR || 'evidence/full/review'
@@ -22,6 +22,9 @@ const seconds = Math.floor((end - begin) / 40) / 25
 assert(begin >= at && begin >= start && end <= through)
 const videoSeek = (begin - start) / 1000,
   soundSeek = (begin - at) / 1000
+// Match the quiet forest to the rest of the gallery with one static
+// gain over the whole ride. Leave headroom for a louder take on replay.
+const gainDb = 10.5
 execFileSync(
   'ffmpeg',
   [
@@ -45,9 +48,12 @@ execFileSync(
     '-t',
     String(seconds),
     '-vf',
-    'format=yuv420p',
+    'fps=25:start_time=0,format=yuv420p',
     '-af',
-    'afade=t=in:st=0:d=0.06,afade=t=out:st=' + (seconds - 0.2).toFixed(2) + ':d=0.20',
+    `volume=${gainDb}dB,alimiter=limit=0.8:level=false:latency=true,` +
+      'afade=t=in:st=0:d=0.06,afade=t=out:st=' +
+      (seconds - 0.2).toFixed(2) +
+      ':d=0.20',
     '-c:v',
     'libx264',
     '-crf',
@@ -66,6 +72,7 @@ execFileSync(
   ],
   { stdio: 'inherit' },
 )
+checkClip(join(output, 'timber-run.mp4'), seconds)
 const marks = Object.fromEntries(
   Object.entries(cues)
     .filter(([, cue]) => cue.at >= begin && cue.at <= end)
@@ -77,6 +84,7 @@ const report = {
   source:
     'One uninterrupted Playwright recording. Red places the kit and pushes. Blue cuts and loads the wood, steers and unloads at the chest. All audio comes from Red’s view.',
   seconds,
+  gainDb,
   videoSeek,
   soundSeek,
   delay,

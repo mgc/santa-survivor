@@ -10,6 +10,20 @@ import { seconds } from './expedition.ts'
 
 const purchases: Design[] = ['axe', 'pickaxe', 'ribbon', 'barricade', 'trap', 'turret']
 class Outpost extends Farming {
+  *supplies(jobs: ReturnType<typeof unmade>) {
+    yield* super.supplies(jobs)
+    // Reserve parts for the gate while there is still daylight. The
+    // active and loose rehearsals pay exactly the same gathering costs.
+    if (this.s.day === 2) {
+      yield* this.tool('a', 'pickaxe')
+      yield* this.gather('a', 'ore', 2)
+    }
+    if (this.s.day === 3) {
+      yield* this.gather('a', 'stick', 5)
+      yield* this.gather('a', 'stone', 2)
+    }
+    if (this.s.day === 4) yield* this.gather('a', 'wood', 4, true)
+  }
   purchase() {
     const chosen: Design[] = []
     for (const choice of purchases) {
@@ -46,17 +60,14 @@ export function prepared(active: boolean, seed = 301, hold = 12) {
   const { s, t } = e
   const days = Array.from({ length: 4 }, () => e.produce('ribbon', 4))
   assert(purchases.every((k) => s.owned.includes(k)))
-  e.run(e.tool('a', 'pickaxe'))
   const stockBefore = { ...s.stock }
   e.run(e.deploy('trap', { x: -6.5, z: -7.5 }, active))
-  e.run(e.deploy('turret', { x: -6.5, z: 0.5 }, active))
+  e.run(e.deploy('turret', { x: -6.5, z: 3 }, active))
   const jobs = unmade(s)
   jobs.car--
   assert(jobs.car >= 0)
   e.run(e.supplies(jobs), e.serve(jobs, false))
   // Keep the direct trip up the lane clear until the last forest run.
-  e.run(e.gather('a', 'stick', 3))
-  e.run(e.gather('a', 'stone', 1))
   e.run(e.deploy('barricade', { x: -6.5, z: -3.5 }, active))
   e.run(e.build('a', 'trap'))
   const spare = t.a.hand!

@@ -4,6 +4,7 @@ import { blastPreview } from './blast.ts'
 import { assault } from './coal.ts'
 import { powder } from './powder.ts'
 import { visibility } from './visibility.ts'
+import { crows } from './crows.ts'
 import { visitor } from './visitor.ts'
 import * as T from 'three'
 import { spawn } from './game/yard.ts'
@@ -34,6 +35,7 @@ export async function build(scene: T.Scene, renderer: T.WebGLRenderer) {
     ring = marker(scene)
   const hand = new T.Vector3()
   const enemies = visitor(scene, m, hand)
+  const flock = crows(scene, m)
   const assaultFX = assault(scene)
   const blast = blastPreview(scene)
   const powderFX = powder(scene)
@@ -98,6 +100,7 @@ export async function build(scene: T.Scene, renderer: T.WebGLRenderer) {
       )
       m.shadows.begin(camera.position.x, camera.position.z)
       enemies(s, now, dt, me, cinema)
+      flock(cinema ? [] : s.crows, now, me)
       blast(s, me)
       const boss = s.phase === 'siege' ? s.enemies.find((e) => e.kind === 'santa') : undefined
       assaultFX.update(s, now, boss, hand, camera)
@@ -107,6 +110,7 @@ export async function build(scene: T.Scene, renderer: T.WebGLRenderer) {
         outlines[i](i === me.i && !!danger)
       })
       props.begin()
+      props.update(s, me, now, dt, fx.delivered)
       for (const p of actors) {
         const rig = avatars[p.i]
         if (!cinema && p.i !== me.i && m.hidden(p) && !clear(me, p, undefined, s)) continue
@@ -129,11 +133,12 @@ export async function build(scene: T.Scene, renderer: T.WebGLRenderer) {
           item,
           s.phase === 'freedom' ? age : null,
           live(s) ? trail.stamp : undefined,
+          s.owned.includes('shoes'),
+          p.sled ? props.runner(p.sled) : undefined,
         )
         if (item) props.inHand(item, rig.load)
       }
       if (live(s) || s.blood.length) trail.update(s, now, dt)
-      props.update(s, me, now, dt, fx.delivered)
       props.finish()
       m.shadows.render(renderer)
       ring(now, live(s) ? guide : undefined)

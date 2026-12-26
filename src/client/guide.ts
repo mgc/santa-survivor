@@ -1,4 +1,6 @@
 import { dist, type Vec } from '../game/geometry.ts'
+import { isToolWeapon } from '../game/damage.ts'
+import { above } from '../game/hauling.ts'
 import {
   canStow,
   ingredients,
@@ -8,6 +10,7 @@ import {
   quantity,
   type Ingredient,
   type Product,
+  weapons,
 } from '../game/items.ts'
 import { missing } from '../game/machine.ts'
 import { match, unmade } from '../game/orders.ts'
@@ -15,11 +18,17 @@ import type { Elf } from '../game/player.ts'
 import { crafts, recipes } from '../game/recipes.ts'
 import { tune } from '../game/rules.ts'
 import { bench, chest, fen, holly, mill, patches, split, timber, tree, wrap } from '../game/yard.ts'
-import type { World } from '../game/world.ts'
+import { online, type World } from '../game/world.ts'
 import type { Icon } from './icons.ts'
 import { duskTime } from './signs.ts'
 
-export type Guide = Vec & { icon: Icon; label: string; tip: string; tool?: 'axe' | 'pickaxe' }
+export type Guide = Vec & {
+  icon: Icon
+  label: string
+  tip: string
+  tool?: 'axe' | 'pickaxe'
+  high?: number
+}
 const mark = (pos: Vec, icon: Icon, label: string, tip = ''): Guide => ({
   x: pos.x,
   z: pos.z,
@@ -38,7 +47,39 @@ export const places = {
   wrap: mark(wrap, 'basic', 'Wrapping table'),
   tree: mark(tree, 'tree', 'Courtyard fir'),
 }
-export type Destination = keyof typeof places | Ingredient
+export const branches = {
+  cone2: 'Holly bough',
+  switchback: 'West switchback',
+  uphill: 'Uphill trail',
+  crown2: 'Timber bough',
+}
+export type Destination = keyof typeof places | keyof typeof branches | Ingredient
+// Every member of a stack should see the same branch, even though only
+// the top elf can harvest. A group on foot looks for a two-elf bough first.
+function stackSize(s: World, p: Elf) {
+  let count = 1
+  for (let q = p; q?.on && count < 6; q = s.players[q.on]) ++count
+  for (let q = above(s, p); q && count < 6; q = above(s, q)) ++count
+  return count
+}
+function boughTip(s: World, p: Elf, size: number, need: number, crew: number) {
+  if (crew < need)
+    return need === 2
+      ? 'Press I to invite a friend for pinecones.'
+      : 'Invite more elves for this high branch.'
+  if (size > need) return 'Q to climb down · This branch takes ' + need + ' elves.'
+  if (p.hand && p.hand.kind !== 'bundle') return 'Free your hands before gathering pinecones.'
+  if (p.hand?.kind === 'bundle' && p.hand.items.length >= tune.capacity)
+    return 'Unload at the chest or a sled before picking more.'
+  if (size < need) {
+    if (need > 2) return 'Stack ' + need + ' elves with Q. The top elf picks with E.'
+    if (p.hand) return 'Ask an empty-handed friend to lift you with Q.'
+    return 'Lift a friend with Q. The rider picks pinecones with E.'
+  }
+  return above(s, p)
+    ? 'Bring the stack to the branch. The top elf picks with E.'
+    : 'Press E at the branch to pick pinecones.'
+}
 export function destination(
   where: Destination,
   s: World,
@@ -46,25 +87,40 @@ export function destination(
   preferTool = false,
 ): Guide | undefined {
   if (Object.hasOwn(places, where)) return places[where as keyof typeof places]
-  const k = where as Ingredient
+  const branch = Object.hasOwn(branches, where) ? (where as keyof typeof branches) : undefined
+  const k = branch ? 'cone' : (where as Ingredient)
   const title = ingredients[k].singular
   const label = title[0].toUpperCase() + title.slice(1)
+  const size = k === 'cone' ? stackSize(s, p) : 1
+  const crew = k === 'cone' ? online(s).length : 0
   let best = Infinity,
     result: Guide | undefined
   for (const site of patches) {
-    if (site.item !== k || !s.patches[site.id] || site.high) continue
+    if (site.item !== k || !s.patches[site.id] || (branch && site.id !== branch)) continue
     const inconvenient = preferTool ? !site.tool : site.tool && site.tool !== p.hand?.kind
-    const score = dist(p, site) + (inconvenient ? 60 : 0)
+    const n = (site.high ?? 0) + 1
+    const heightPenalty = site.high ? (n > crew ? 2000 : 0) + 200 * Math.abs(size - n) : 0
+    const score = dist(p, site) + (inconvenient ? 60 : 0) + heightPenalty
     if (score < best) {
-      const need =
-        site.tool && site.tool !== p.hand?.kind
+      const need = site.high
+        ? boughTip(s, p, size, n, crew)
+        : site.tool && site.tool !== p.hand?.kind
           ? 'Bring a' + (site.tool === 'axe' ? 'n ' : ' ') + site.tool
           : ''
-      result = { ...mark(site, k, label, need), tool: site.tool }
+      result = {
+        ...mark(
+          site,
+          k,
+          branch ? branches[branch] : site.high ? label + ' · ' + n + ' elves' : label,
+          need,
+        ),
+        tool: site.tool,
+        high: site.high,
+      }
       best = score
     }
   }
-  if (!p.hand || !result) {
+  if (!branch && (!p.hand || !result)) {
     for (const drop of s.dropped) {
       if (drop.item.kind !== 'bundle' || !drop.item.items.includes(k)) continue
       const distance = dist(drop, p)
@@ -137,6 +193,7 @@ function supply(s: World, p: Elf, kind: Product | 'axe' | 'pickaxe'): Guide {
     const left = ingredientIds.find((k) => (need[k] ?? 0) > bag.filter((t) => t === k).length)
     if (left && bag.length < tune.capacity) {
       const point = destination(left, s, p)
+      if (point?.high) return point
       const more = (need[left] ?? 0) - bag.filter((t) => t === left).length
       if (point && !point.tip)
         return { ...point, tip: 'Gather ' + quantity(left, more) + ' for ' + goal + '.' }
@@ -215,6 +272,12 @@ export function guidance(
   }
   if (s.phase !== 'working') return
   if (s.delivered && !requested) return
+  // Do not ask an armed elf to stow their axe while a wolf is biting.
+  if (
+    (isToolWeapon(p.hand?.kind) || weapons.some((k) => p.hand?.kind === k)) &&
+    s.enemies.some((e) => e.hp && dist(p, e) < 5)
+  )
+    return
   if (isToy(p.hand))
     return p.hand.wrap
       ? { ...places.tree, tip: 'Put the present under the tree.' }

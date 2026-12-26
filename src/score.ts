@@ -6,6 +6,22 @@ import { clamp } from './game/geometry.ts'
 // late, rejoins a game, or sees a shortened shift after a crew wipe.
 export type Cue = 'daybreak' | 'blue-hour' | 'last-stand' | 'dreams' | 'victory' | 'loss'
 export type Passage = { name: Cue; seconds: number; level: number; loop?: boolean }
+// Audio can keep playing while a browser paints a slow frame. The first
+// resumed frame may still carry an old server timestamp. Give the next
+// snapshot a chance to catch up before restarting the same passage.
+export function needsSeek(
+  clock: { origin: number; driftSince?: number },
+  audioTime: number,
+  wanted: number,
+) {
+  if (Math.abs(audioTime - clock.origin - wanted) <= 0.85) {
+    clock.driftSince = undefined
+    return false
+  }
+  clock.driftSince ??= audioTime
+  return audioTime - clock.driftSince >= 0.2
+}
+
 export function scoreAt(s: World, now: number): Passage | undefined {
   const age = Math.max(0, now - s.started) / 1000
   switch (s.phase) {

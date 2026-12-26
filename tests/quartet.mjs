@@ -115,11 +115,11 @@ async function work(d, log, repay) {
   const fruit = () => harvest(gold, 'berry', jobs.train + 3 - log.openStock.berry, log)
   // Keep making extras alongside the named lines, including a mismatch
   // after the team has deliberately left one robot unmade on December 23.
-  jobs.car += [10, 14, 10, 10, 0][day - 1]
+  jobs.car += [6, 14, 10, 10, 0][day - 1]
   if (day === 1) {
     await Promise.all([
       mill(d, red, jobs, log),
-      logging(blue, log, { wood: 10, fallen0: 5, fallen1: 6, fallen2: 8 }),
+      logging(blue, log, { wood: 10, fallen0: 3, fallen2: 8 }),
       harvest(green, 'stick', 20, log),
       harvest(gold, 'stone', 8, log),
     ])
@@ -148,11 +148,14 @@ async function work(d, log, repay) {
     await gear(gold, 'shotgun', log)
     await Promise.all([
       mill(d, red, jobs, log),
-      logging(blue, log, { wood4: 8, wood6: 8, wood7: 16 }),
-      fruit().then(() => logging(gold, log, { wood8: 16 })),
-      defense(d, green, 'trap', 2.15, 6.34, 0),
+      // Finish the six trips each before the ridge wolf wakes up.
+      logging(blue, log, { wood4: 8, wood7: 16 }),
+      logging(gold, log, { wood6: 8, wood8: 16 }),
+      defense(d, green, 'trap', 2.15, 6.34, 0).then(() =>
+        harvest(green, 'berry', jobs.train + 3 - log.openStock.berry, log),
+      ),
     ])
-    await until(() => red.s.dusk, 540000)
+    await until(() => red.s.dusk, 360000)
     await trip(blue, 2, (log.wisps = { quantity: 2, needed: 0 }))
     await agree(d.crew, (a) => a.s.stock.wisp === 2)
   } else await eve(d, log, jobs, fruit, repay)

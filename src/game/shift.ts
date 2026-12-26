@@ -10,7 +10,8 @@ import { newElf, keys, type Action, type Input, type Elf } from './player.ts'
 import { tune } from './rules.ts'
 import { impact, swing } from './slap.ts'
 import { arrive, Battle, cancelAttacks, wildlife } from './combat.ts'
-import { detonateDue, fire } from './damage.ts'
+import { Flock } from './crows.ts'
+import { detonate, detonateDue, fire, isToolWeapon, shotTargets } from './damage.ts'
 import { offer, stockYard } from './planner.ts'
 import { settle, wispMissing } from './orders.ts'
 import { live, ended, newWorld, online, type Phase, type World } from './world.ts'
@@ -28,9 +29,11 @@ export class Shift {
   private seed: number
   private frozenAt = 0
   private battle = new Battle()
+  private flock: Flock
 
   constructor(seed = Math.floor(Math.random() * 4294967296)) {
     this.seed = seed >>> 0
+    this.flock = new Flock(this.seed)
     stockYard(this.s, 2)
   }
   private random = () => {
@@ -155,6 +158,7 @@ export class Shift {
     // The number at the bell that starts the shift sets both orders and
     // danger. An invitation stays useful without moving today's goalposts.
     s.dayCrew = online(s).length
+    s.crows = this.flock.dawn(s.day)
     this.phase('working', s.now + tune.duration)
     this.stand()
     recover(s)
@@ -178,6 +182,7 @@ export class Shift {
     for (const p of Object.values(s.players)) release(s, p)
     for (const patch of patches) if (patch.starter || patch.item === 'wisp') s.patches[patch.id] = 0
     s.enemies = []
+    s.crows = []
     settle(s)
     s.parked = []
     this.frozenAt = Math.min(s.now, s.deadline)
@@ -327,7 +332,12 @@ export class Shift {
         if (above(s, p)) return 'Lower your teammate before equipping'
         return equip(p, m.qty)
       case 'click': {
-        const k = weapons.find((w) => w === p.hand?.kind)
+        const item = p.hand?.kind
+        const k = isToolWeapon(item) ? item : weapons.find((w) => w === item)
+        if (m.choice !== undefined) {
+          if (!isToolWeapon(item) || shotTargets(s, p, item).length) return
+          return use(p, s, m.choice)
+        }
         if (k) fire(s, p, k)
         else boost(s, p, m.id)
         return
@@ -361,7 +371,14 @@ export class Shift {
       walk(p, u, 1 / tune.hz, players, s)
     }
     syncStacks(s)
-    moveSleds(s, this.pads)
+    const impacts = moveSleds(s, this.pads)
+    if (impacts) {
+      // Resolve all riders at their actual impact positions before damage.
+      for (const b of impacts) detonate(s, b)
+      this.outcome()
+      if (!live(s)) return
+    }
+    this.flock.update(s)
     this.battle.update(s)
     if (s.flashes.length > tune.maxFlashes) s.flashes = s.flashes.slice(-tune.maxFlashes)
     this.outcome()

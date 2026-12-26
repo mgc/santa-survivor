@@ -79,8 +79,8 @@ export function speed(p: Elf, s?: World) {
   if (!p.hp) return 0.96
   let k = 1
   if (s) {
-    if (s.owned.includes('walk')) k += 0.15
-    if (s.owned.includes('shoes') && !onDeck(p.x, p.z)) k += 0.2
+    if (s.owned.includes('walk')) k += tune.walkGain
+    if (s.owned.includes('shoes') && !onDeck(p.x, p.z)) k += tune.snowGain
     if (Object.values(s.players).some((q) => q.on === p.id)) k *= 0.8
   }
   if (p.pushing) {

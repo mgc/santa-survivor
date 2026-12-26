@@ -8,30 +8,30 @@ import { east, west } from './yard.ts'
 import { online, type World, type Enemy, type EnemyKind } from './world.ts'
 
 export const creature = {
-  wolf: { hp: 54, speed: 4.27, reach: 1.55, windup: 780, recover: 1550, radius: 1.6, damage: 15 },
+  wolf: { hp: 92, speed: 6.05, reach: 1.75, windup: 550, recover: 840, radius: 1.82, damage: 36 },
   bear: { hp: 112, speed: 2.26, reach: 2.3, windup: 1310, recover: 2030, radius: 2.58, damage: 29 },
-  minion: { hp: 36, speed: 2.48, reach: 1.6, windup: 900, recover: 2150, radius: 1.55, damage: 10 },
+  minion: { hp: 48, speed: 3.55, reach: 1.7, windup: 680, recover: 1260, radius: 1.7, damage: 18 },
   santa: {
     hp: 6500,
-    speed: 1.76,
+    speed: 2.72,
     reach: 3.22,
-    windup: 1340,
-    recover: 1650,
-    radius: 2.93,
-    damage: 32,
+    windup: 1050,
+    recover: 1170,
+    radius: 3.1,
+    damage: 44,
   },
 } as const
 
-export const coalFlight = 800 // final part of the tell, in milliseconds
+export const coalFlight = 700 // final part of the tell, in milliseconds
 const stomp = {
   ...creature.santa,
-  windup: 1720,
-  radius: 4.5,
-  reach: 4.5,
-  damage: 36,
-  recover: 1570,
+  windup: 1400,
+  radius: 4.7,
+  reach: 4.7,
+  damage: 47,
+  recover: 1100,
 }
-const coal = { ...creature.santa, windup: 1980, radius: 3.65, reach: 22, damage: 28, recover: 1370 }
+const coal = { ...creature.santa, windup: 1570, radius: 3.8, reach: 22, damage: 40, recover: 980 }
 
 export function attackSpec(e: Pick<Enemy, 'kind' | 'attack'>) {
   if (e.kind === 'santa') {
@@ -165,12 +165,16 @@ function hit(s: World, e: Enemy) {
       dist(b, center) <= cfg.radius &&
       clear(origin, b, undefined, s, b.id),
   )
-  let bite = false
+  let playerHit = false
   for (const p of victims) {
+    const at = { x: p.x, z: p.z } // A fatal hit can dismount an elf.
     if (!hurt(s, p, cfg.damage, origin)) continue
     if (e.kind === 'wolf' || e.kind === 'bear') {
-      flash(s, e.kind === 'wolf' ? 'wolfBite' : 'bearBite', p, e, { victimId: p.id })
-      bite = true
+      flash(s, e.kind === 'wolf' ? 'wolfBite' : 'bearBite', at, e, { victimId: p.id })
+      playerHit = true
+    } else if (e.kind === 'santa' && (!e.attack || e.attack === 'swing')) {
+      flash(s, 'sweep', at, e, { victimId: p.id })
+      playerHit = true
     }
   }
   // Lure an attacker into the powder and dodge during the wind-up. Its
@@ -181,7 +185,7 @@ function hit(s: World, e: Enemy) {
     b.hp = Math.max(0, b.hp - cfg.damage * (e.kind === 'santa' ? 2 : 1))
   }
   if (e.attack === 'stomp' || e.attack === 'coal') flash(s, e.attack, center, e)
-  else if (!bite) flash(s, 'hit', center, e)
+  else if (!playerHit) flash(s, 'hit', center, e)
   cancel(e)
   e.readyAt = s.now + cfg.recover
 }
@@ -210,7 +214,7 @@ export class Battle {
           .sort((a, b) => dist(e, b) - dist(e, a))[0]
         if (mark) {
           e.attack = 'coal'
-          this.nextCoal = s.now + 8_500
+          this.nextCoal = s.now + 6_400
           this.sinceCoal = 0
           goal = mark
         }

@@ -1,0 +1,268 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import {
+  Flock,
+  crowDamage,
+  crowDiveMs,
+  crowPose,
+  crowRadius,
+  crowRoosts,
+} from '../src/game/crows.ts'
+import { dist } from '../src/game/geometry.ts'
+import { free } from '../src/game/movement.ts'
+import { tune } from '../src/game/rules.ts'
+import { timber } from '../src/game/yard.ts'
+import { Frames, receive } from '../src/wire.ts'
+import { Trial } from './simulation.ts'
+
+function ridge() {
+  const t = new Trial(2, 628)
+  t.next()
+  assert.equal(t.s.crows.length, 3)
+  t.by('a', timber, 1, 0)
+  return t
+}
+
+function waitFor(t: Trial, done: () => boolean, seconds = 6) {
+  for (let i = 0; i < seconds * tune.hz && !done(); i++) t.step()
+  assert(done(), 'expected crow transition')
+}
+
+const dive = (t: Trial) => t.s.crows.find((c) => c.mode === 'dive')
+
+test('each of the eight day 2–4 patterns occurs at about 1/8 across a fixed seed range', () => {
+  const patterns = Array<number>(8).fill(0)
+  for (let seed = 0; seed < 16384; seed++) {
+    const f = new Flock(seed)
+    assert.equal(f.dawn(1).length, 0)
+    let bits = 0
+    for (const day of [2, 3, 4]) {
+      const n = f.dawn(day).length
+      assert(n === 0 || n === 3)
+      bits = bits * 2 + Number(n === 3)
+    }
+    assert.equal(f.dawn(5).length, 0)
+    patterns[bits]++
+  }
+  for (const count of patterns) assert(Math.abs(count - 2048) < 165, patterns.join(', '))
+})
+
+test('dawn, not attendance, determines the flock across replays without changing orders or dusk', () => {
+  const quiet = new Trial(2, 628),
+    loud = new Trial(2, 628)
+  for (const expected of [
+    [0, 3, 0, 0, 0],
+    [0, 3, 3, 0, 0],
+  ]) {
+    for (const count of expected) {
+      const q = quiet.s,
+        s = loud.s
+      assert.equal(s.crows.length, count)
+      assert.deepEqual(s.crows, q.crows)
+      assert.deepEqual(s.orders, q.orders)
+      assert.equal(s.weather, q.weather)
+      if (count) {
+        loud.game.join('late', s.now)
+        loud.by('late', timber, 1, 0)
+        loud.step(4 * tune.hz)
+        assert.equal(s.players.late.hp, 85)
+        loud.game.leave('late', s.now)
+      }
+      for (const t of [quiet, loud]) t.advance(t.s.deadline - t.s.now - tune.duskStart)
+      assert(s.dusk && q.dusk)
+      assert.deepEqual(s.patches, q.patches)
+      const wildlife = (t: Trial) => t.s.enemies.map(({ kind, x, z }) => ({ kind, x, z }))
+      assert.deepEqual(wildlife(quiet), wildlife(loud))
+      for (const t of [quiet, loud]) {
+        t.next()
+        if (t.s.phase === 'siege') {
+          assert.equal(t.s.crows.length, 0)
+          t.a.hp = t.b.hp = 0
+          t.step()
+          t.unanimous()
+        }
+      }
+    }
+  }
+})
+
+test('all three branches lead to staggered, clocked flights, then a smooth return to the same trees', () => {
+  const t = ridge(),
+    { s, a } = t
+  t.by('a', timber, 0, 11)
+  t.step(90)
+  for (const c of s.crows) {
+    assert.equal(c.mode, 'perch')
+    const p = crowPose(c, s.now)
+    const home = crowRoosts[c.id]
+    assert.equal(dist(p, home), 0)
+    assert.equal(p.y, home.y)
+    assert.equal(p.yaw, home.yaw)
+    assert(!p.airborne)
+  }
+  t.by('a', timber, 1, 0)
+  const calls: number[] = [],
+    times: number[] = [],
+    hits: number[] = []
+  const frames = new Frames()
+  let view = structuredClone(s),
+    changes = 0
+  frames.next(s)
+  for (let i = 0; i < 13 * tune.hz; i++) {
+    if (i === 8 * tune.hz) t.by('a', timber, 0, 11)
+    const previous = s.crows
+    const before = structuredClone(previous)
+    t.step()
+    assert.deepEqual(previous, before)
+    if (previous !== s.crows) changes++
+    const patch = frames.next(s)
+    view = patch ? receive(view, structuredClone(patch)) : structuredClone(s)
+    assert.deepEqual(view.crows, s.crows)
+    assert(s.crows.filter((c) => c.mode === 'dive').length <= 1)
+    for (const c of s.crows) {
+      const p = crowPose(c, s.now)
+      assert.deepEqual(p, crowPose(view.crows[c.id], s.now))
+      assert([p.x, p.y, p.z, p.yaw, p.bank, p.pitch].every(Number.isFinite))
+      assert(p.y >= 1.17 && p.z < -70)
+      assert(free(p, 1.05, s), 'a wing struck a tree')
+      assert(dist(p, crowPose(before[c.id], s.now - 1000 / tune.hz)) < 0.65)
+    }
+    for (const f of s.flashes.filter((f) => f.at === s.now)) {
+      if (f.kind === 'caw') {
+        calls.push(f.crowId!)
+        assert(dist(f, crowPose(s.crows[f.crowId!], f.at)) < 0.001)
+      }
+      if (f.kind !== 'crowHit') continue
+      assert.equal(f.victimId, a.id)
+      const c = s.crows[f.crowId!]
+      const low = crowPose(c, c.hitAt!)
+      assert(c.mark && dist(c.mark, low) < 0.001)
+      assert(dist(low, f) < 0.001)
+      assert(c.hitAt! <= f.at && f.at - c.hitAt! < 35)
+      for (const dt of [-90, 90]) assert(crowPose(c, c.hitAt! + dt).y > low.y)
+      hits.push(c.id)
+      times.push(f.at)
+    }
+  }
+  assert.deepEqual(calls, [0, 1, 2, 0, 1, 2])
+  assert.deepEqual(hits, [0, 1, 2])
+  assert(times.every((t, i) => !i || t - times[i - 1] >= 2300))
+  assert.equal(a.hp, 55)
+  assert(s.crows.every((c) => c.mode === 'perch'))
+  assert(changes < 24, 'no frame-by-frame flight updates')
+  t.by('a', timber, 1, 0)
+  t.step()
+  assert.equal(s.crows[0].mode, 'rise')
+})
+
+test('a dive follows a moving runner, then commits soon enough for a late dodge or jump', () => {
+  assert.equal(crowDamage, 15)
+  for (const strategy of ['straight', 'turn', 'jump', 'shoes'] as const) {
+    const t = ridge(),
+      { s, a } = t
+    if (strategy === 'shoes') s.owned.push('walk', 'shoes')
+    waitFor(t, () => !!dive(t))
+    const initial = dive(t)!
+    assert.equal(initial.hitAt, s.now + crowDiveMs)
+    assert(!initial.mark)
+    while (s.now < initial.hitAt!) {
+      const c = dive(t)!
+      const x = strategy === 'jump' ? 0 : strategy === 'turn' && c.mark ? -1 : 1
+      if (strategy === 'jump' && c.hitAt! - s.now < 390 && !a.vy && !a.y)
+        t.ok('a', 'jump', {}, 0, 0)
+      t.game.input('a', { seq: ++t.sequence, round: s.round, yaw: 0, x, z: 0 }, s.now)
+      t.step()
+    }
+    const locked = dive(t)!
+    const left = locked.hitAt! - locked.lockedAt!
+    assert(left > 400 && left <= 460)
+    assert(locked.mark && initial.aim)
+    if (strategy !== 'jump') assert(dist(locked.mark, initial.aim) > 4.8)
+    if (strategy === 'straight') {
+      assert(dist(a, locked.mark) < 0.63)
+      const at = crowPose(locked, locked.hitAt!)
+      const before = crowPose(locked, locked.hitAt! - 70)
+      const after = crowPose(locked, locked.hitAt! + 65)
+      assert(before.x < at.x && at.x < after.x, 'fly through the contact')
+      assert(Math.sin(at.yaw) > 0.97, 'face the runner')
+    }
+    if (strategy === 'turn' || strategy === 'shoes') assert(dist(a, locked.mark) > crowRadius)
+    assert.equal(a.hp, strategy === 'straight' ? 85 : 100, strategy)
+  }
+})
+
+test('one beak cannot wound two elves or hit a protected, down or disconnected elf', () => {
+  const t = ridge(),
+    { s, a, b } = t
+  t.by('b', a, 0.78, 0)
+  waitFor(t, () => !!dive(t)?.mark)
+  const at = dive(t)!.hitAt!
+  t.game.step(at)
+  t.game.step(at)
+  assert.equal(a.hp + b.hp, 185)
+  assert.equal(s.flashes.filter((f) => f.kind === 'crowHit').length, 1)
+  for (const state of ['protected', 'down', 'disconnected', 'stale'] as const) {
+    const q = ridge()
+    waitFor(q, () => !!dive(q)?.mark)
+    const hit = dive(q)!.hitAt!
+    if (state === 'protected') q.a.healAt = q.s.now
+    if (state === 'down') q.a.hp = 0
+    if (state === 'disconnected') q.game.disconnect('a', q.s.now)
+    q.game.step(hit + (state === 'stale' ? 600 : 0))
+    assert.equal(q.a.hp, state === 'down' ? 0 : 100)
+    assert(!q.s.flashes.some((f) => f.kind === 'crowHit'))
+    if (state === 'down' || state === 'disconnected') {
+      q.step(5 * tune.hz)
+      assert(q.s.crows.every((c) => c.mode === 'perch'))
+    }
+  }
+})
+
+test('the same three birds take turns across six elves even inside overlapping peck radii', () => {
+  const t = new Trial(6, 628)
+  t.next()
+  const { s } = t
+  for (const [i, id] of t.ids.entries()) {
+    const angle = (i * Math.PI) / 3
+    t.by(id, timber, 1 + 1.24 * Math.cos(angle), 1.24 * Math.sin(angle))
+  }
+  const hits: [string, number][] = []
+  for (let i = 0; i < 16 * tune.hz && hits.length < t.ids.length; i++) {
+    t.step()
+    assert.equal(s.crows.length, 3)
+    for (const f of s.flashes)
+      if (f.at === s.now && f.kind === 'crowHit') hits.push([f.victimId!, f.crowId!])
+  }
+  assert.deepEqual(
+    hits,
+    t.ids.map((id, i) => [id, i % 3]),
+  )
+  assert(t.ids.every((id) => s.players[id].hp === 85))
+})
+
+test('a fatal peck drops the bundle and a collection bell cancels the entire flock', () => {
+  const t = ridge(),
+    { s, a } = t
+  a.hp = 15
+  a.hitAt = s.now
+  a.hand = { kind: 'bundle', id: ++s.serial, items: ['wood', 'wood'] }
+  const item = a.hand
+  waitFor(t, () => !a.hp)
+  assert.equal(s.dropped[0].item, item)
+  assert.deepEqual(
+    s.flashes.filter((f) => f.victimId === a.id).map((f) => f.kind),
+    ['down', 'crowHit'],
+  )
+
+  const q = ridge()
+  q.advance(q.s.deadline - q.s.now - 3000)
+  waitFor(q, () => !!dive(q)?.mark)
+  const at = dive(q)!.hitAt!
+  assert(at > q.s.deadline)
+  q.game.step(q.s.deadline)
+  assert.equal(q.s.phase, 'tally')
+  assert.deepEqual(q.s.crows, [])
+  q.game.step(at)
+  assert.equal(q.a.hp, 100)
+  assert(!q.s.flashes.some((f) => f.kind === 'crowHit'))
+})

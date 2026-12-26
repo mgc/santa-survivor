@@ -231,9 +231,23 @@ export function target(p: Elf, s: World): Target | undefined {
     return { kind: 'drop', pos: drop, drop, label: 'Pick up ' + itemName(drop.item), blocked: full }
 }
 
-export function use(p: Elf, s: World) {
+// E can reach just behind a turning elf. Cutting with the mouse needs
+// a tree or vein in front of the camera as well as the usual E prompt.
+export function toolSite(p: Elf, q?: Target) {
+  if (
+    q?.patch?.tool &&
+    !q.blocked &&
+    q.patch.tool === p.hand?.kind &&
+    Math.cos(bearing(p, q.pos) - p.yaw) >= 0.65
+  )
+    return q.patch.id
+}
+export function use(p: Elf, s: World, site?: string) {
   if (p.useAt && s.now - p.useAt < tune.pickDelay) return
   const q = target(p, s)
+  // A tool click names the patch shown when it was pressed. A late click
+  // must never act on a station, a wounded elf or a different patch.
+  if (site !== undefined && toolSite(p, q) !== site) return
   if (!q || q.blocked || q.menu) return q?.blocked
   p.useAt = s.now
   p.aim = bearing(p, q.pos)

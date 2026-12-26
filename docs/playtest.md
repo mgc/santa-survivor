@@ -9,7 +9,7 @@ Use one sheet per group of friends. Keep this page with the observer until the g
 
 Open the [local yard](http://127.0.0.1:4191/) for the host. Let the host share the Invite with the other players. For loopback tests, use separate browser profiles on this computer. Each player needs control of their own window. A second machine needs a separately authorized connection to this same server. Do not hand out the route, example film or controls. Players can talk to each other and use any in-game help.
 
-Start the stopwatch when the first shift begins. Record elapsed time to the first successful deposit at the tree. If anyone outside the crew gives a hint, note what happened beforehand and mark later milestones as assisted. If no present reaches the tree, leave the time blank and note the last step the crew reached.
+Allow about 38 minutes for five six-minute days with two minutes per night. A siege or a long vote can take the group past that estimate. Start the stopwatch when the first shift begins. Record elapsed time to the first successful deposit at the tree. If anyone outside the crew gives a hint, note what happened beforehand and mark later milestones as assisted. If no present reaches the tree, leave the time blank and note the last step the crew reached.
 
 | Milestone | Elapsed time | Elf | What they tried or said |
 | --- | --- | --- | --- |
@@ -39,6 +39,9 @@ First **unaided** delivery in ______ seconds. Help used or offered _____________
 * What did they expect to carry over at night? Could they explain a miss, a bonus and an unused point?
 * Which shared decision had a consequence the group noticed on a later date?
 * What did someone hear before spotting a threat? Record any moment when music, workshop sounds or another player’s voice covered a warning.
+* If the group disturbed the crows on days two to four, what did they try on the next pass? Did the hit match what they saw?
+* What happened to the camera on leaving a station? Did anyone need to click again or accidentally attack?
+* Did players find a branch and lift one another without help? Which map cues or controls did they use?
 * How did the group react to the first wolf, a knockdown and a burning fuse? Note whether they recognized the danger and had time to respond.
 * What did a rider try at the first turn downhill? Did the other rider know who was steering?
 * If a player arrived late, how did they find the link and decide which task to help with? Did anyone expect a new order before dawn?

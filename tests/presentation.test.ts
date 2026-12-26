@@ -161,9 +161,17 @@ test('Thirty-six simultaneous turrets and an oversized burst fit the bounded tra
 
 test('At a walk, a run and with upgraded boots, the planted foot holds its contact point', async () => {
   const { bootPose, stepLength } = await import('../src/stride.ts')
-  for (const speed of [2.1, 3.6, 5.15, 6.95]) {
+  const { tune } = await import('../src/game/rules.ts')
+  for (const speed of [
+    2.1,
+    3.6,
+    tune.speed,
+    tune.speed * (1 + tune.walkGain),
+    tune.speed * (1 + tune.snowGain),
+    tune.speed * (1 + tune.walkGain + tune.snowGain),
+  ]) {
     const length = stepLength(speed),
-      run = Math.min(1, speed / 5.15)
+      run = Math.min(1, speed / tune.speed)
     const advance = (speed * Math.PI) / length / 60
     let contacts = 0
     for (const side of [0, 1]) {
@@ -259,6 +267,47 @@ test('A stopped head-on handoff clears both hats without steering the player', (
     settle()
     assert(Math.abs(centre(blue)) < 1, 'still offset when aiming')
   }
+})
+
+test('The cap clears an approaching wolf before the bite without changing aim', async () => {
+  const { spawnEnemy } = await import('../src/game/combat.ts')
+  const s = newWorld()
+  s.phase = 'working'
+  const elf = newElf(0)
+  Object.assign(elf, { x: 1.1, z: 9, yaw: 0, hand: { kind: 'axe', id: ++s.serial } })
+  const wolf = spawnEnemy(s, 'wolf', { x: elf.x, z: 7.5 })
+  const rig = new Follow()
+  rig.resize(1280, 720)
+  function advance(frames: number) {
+    for (let i = 0; i < frames; i++) rig.update(elf, 1 / 60, [elf], undefined, s)
+    assert.equal(rig.yaw, 0)
+    assert.equal(rig.pitch, 0.166)
+  }
+  function px(p: typeof elf | typeof wolf) {
+    return (
+      new T.Vector3(p.x, elevation(p.x, p.z) + (p === elf ? 1.2 : 0.7), p.z).project(rig.camera).x *
+      640
+    )
+  }
+  for (const offset of [-0.2, 0, 0.2]) {
+    rig.reset(elf)
+    wolf.x = elf.x + offset
+    wolf.z = elf.z - 1.5
+    advance(24)
+    assert(Math.abs(px(elf) - px(wolf)) > 60, 'wolf hidden behind the hat')
+    assert(Math.abs(px(wolf)) < 32, 'the target moved too far from the aim line')
+    const side = Math.sign(px(elf))
+    wolf.x = elf.x + 0.09 * side
+    advance(12)
+    assert.equal(Math.sign(px(elf)), side, 'small motions change shoulders')
+    wolf.z = elf.z + 1.5
+    advance(48)
+    assert(Math.abs(px(elf)) < 1, 'wolf behind the player changed the view')
+  }
+  wolf.z = elf.z - 1.5
+  wolf.hp = 0
+  advance(36)
+  assert(Math.abs(px(elf)) < 1)
 })
 
 test('opening sightlines leave the fir clear of the clock for all six seats', () => {

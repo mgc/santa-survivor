@@ -1,25 +1,22 @@
 # Santa Survivor build checklist
 
-- [x] Read the complete brief and systems spec, review the art, inspect the foundation and run its tests, GLB check and two-browser opening route.
-- [x] Get a crew from the invite to a first wrapped delivery. The recorded opening pair delivered in 37.614 s after a slap. Checked controls, pickup races, a disconnect, automatic reconnect, reload and 4 to 6 players in one room.
-- [x] Carry the ledger, workshop and Snowflake through five shifts. Test races and clock boundaries.
-- [x] Walk the valley and haul cargo. Measure order feasibility, travel and dusk supply.
-- [x] Fight the siege. Verify each ending and a clean replay.
-- [x] Compare the captures and motion with the designs. Tune the camera, lighting, animation and HUD. The six-elf yard and siege benchmarks both reached a 16.7 ms p95 at 1440 × 900 with two views sharing a GPU.
-- [x] Play a production-clock campaign in independent browsers. Six runs reached all three endings and replay. Three pairs tested a full order book, a debt repaid and a debt left unpaid. Six elves skipped Axe, hauled a full sled, left one car owing and lost the siege.
-- [x] Spend the valley’s last log both ways in four-player runs. One crew paid the robot debt for Vacation. The other built a barricade and drove Santa off in 416.080 s. Recheck the opening handoffs with three, then five players.
-- [x] Check the independent build, local server, gallery, measurements and [release record](evidence/full/README.md). The foundation campaign shipped with 80 served files and a 39-chapter offline gallery.
+## Checkpoints
 
-## Feedback pass
+- [x] `8cd8ee5` completed the five-day game. Read the full brief and specification, ran the foundation, built the invite, workshop, upgrades, valley and siege, then compared the views with the designs. Six production runs reached all three endings and replay.
+- [x] `466ab28` saved the first feedback pass and gameplay trailer before the next edits. It includes open invitations, winter recordings, a responsive score, two powder barrels, snow stains, the crowned bear, a horned Santa with three attacks, a faster tally and Dream Upgrades.
 
-- [x] Checkpoint the completed campaign at `8cd8ee5` before changes.
-- [x] Mix field recordings, animal hits, elf pain cries and an original score. Check quiet daylight, dusk, sleep, siege, endings, independent mute and restart.
-- [x] Tune wolves, sledding, two timed powder barrels and snow stains. Review new skies, mountains, the bear’s paper crown, the horned Santa model and his three attacks.
-- [x] Speed up the tally, rename Dream Upgrades and keep invitations open after the bell. Check capacity, rejoining, late scaling and idle players.
-- [x] Record the [gameplay trailer](evidence/full/review/santa-survivor-trailer.mp4). Check 25 cuts, 4,996 frames, 26 sound captions and both audio channels.
-- [x] Reuse the [original invitation](evidence/full/open-house.json) through five live days, the siege, defeat and replay. Check all 136 served files against a fresh build.
-- [ ] Recheck all six full campaigns and the expanded gallery on this build.
+## Six-minute shifts
 
-[Human playtest](docs/playtest.md) left open for a new crew to attempt an unaided first delivery and decide whether to replay.
+- [x] Rebalance supply, machine cycles and dawn orders for a 360-second shift. Keep pinecones on branches, require a shoulder lift and leave fewer loose materials at the gate.
+- [x] Test left click with an axe, pickaxe and bow, check safe menu dismissal and restore mouse look. Reproduce a slap and delivery in two real browsers.
+- [x] Give the mill a spatial motor and gears. Check idle, boost, two consecutive jobs, panning and independent mute from two pages.
+- [x] Show the arm reaching inside the hatch, fixed branches, snowshoes, stacked cargo, a clear pushing stance and immediate blasts when a moving sled hits a barrel.
+- [x] Tune running and both speed upgrades. Test solo and paired wolf combat, stronger minions, faster attacks and the sweep’s thump and cry.
+- [x] Add three roosting crows on a 50% roll per dawn on days two to four. Verify caws, flight, unmarked dives, 15 HP hits, evasion, return and quiet days with two players.
+- [x] Verify 156 rules and model tests, 30 controlled campaigns, 15,000 order evaluations, SDK races, two serialized runs, all 63 packaged assets and all 148 files in the two served builds.
+- [ ] Verify the original invite across all five dates, six full browser campaigns, replay and both last-log decisions.
+- [ ] Review the [comparison sheets and motion](evidence/full/review/index.html), measure frame times and check the [updated trailer](evidence/full/review/santa-survivor-trailer.mp4).
 
-Phase 1 remains available in `evidence/phase1/`. New reports and captures go into `evidence/full/`. The two original servers occupy 4188 and 4189. The new build uses its own output directory and port 4191.
+The [human playtest](docs/playtest.md) remains open for a new crew to attempt an unaided delivery and decide whether to replay.
+
+[Phase 1](evidence/phase1/README.md) is preserved. See the [current playtest record](evidence/full/README.md) for measurements. The prototype and foundation use 4188 and 4189. The current build uses its own output directory and [port 4191](http://127.0.0.1:4191/).

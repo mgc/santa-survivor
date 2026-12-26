@@ -8,6 +8,9 @@ import {
   deliver,
   gpu,
   look,
+  face,
+  key,
+  use,
   paper,
   phase,
   ready,
@@ -18,14 +21,15 @@ import {
   sleep,
   take,
   tune,
+  until,
 } from './driver.mjs'
-import { arrive, buy, gather, make, seconds, walkTo } from './journey.mjs'
-import { compare, orders, guardChute } from './campaign.mjs'
+import { arrive, buy, gather, make, seconds, store, walkTo } from './journey.mjs'
+import { compare, orders, guardChute, watchRidge } from './campaign.mjs'
 import { haul, pressToPlace } from './field.mjs'
 import { demand } from '../src/game/orders.ts'
 import { price } from '../src/game/designs.ts'
 import { goalSize } from '../src/game/planner.ts'
-import { spawn } from '../src/game/yard.ts'
+import { patches, spawn } from '../src/game/yard.ts'
 
 import { frames, retained } from './sampling.mjs'
 
@@ -97,6 +101,35 @@ export async function harvest(a, item, count, log, tool = false) {
   )
   await rest(a)
 }
+async function pickCones(d, base, picker, log) {
+  const site = patches.find((q) => q.id === 'cone2')
+  await Promise.all([
+    walkTo(base, { x: site.x, z: site.z + 1.65 }, 0.27),
+    walkTo(picker, { x: site.x + 1.2, z: site.z + 1.65 }, 0.27),
+  ])
+  await face(base, picker.p)
+  await key(base, 'q')
+  await agree(d.crew, (a) => a.s.players[picker.p.id].on === base.p.id)
+  await face(picker, site)
+  await shots([base, picker], 'pine-' + log.day)
+  for (let i = 0; i < tune.capacity; i++) {
+    await use(picker)
+    await until(() => picker.p.hand?.items.length === i + 1)
+  }
+  assert(picker.p.hand.items.every((item) => item === 'cone'))
+  await key(base, 'q')
+  await agree(d.crew, (a) => !a.s.players[picker.p.id].on)
+  await Promise.all([rest(base), store(picker)])
+  log.loads.push({
+    item: 'cone',
+    site: site.id,
+    by: picker.p.name,
+    base: base.p.name,
+    load: tune.capacity,
+    seconds: seconds(picker.s),
+  })
+  await rest(picker)
+}
 async function carry(a, item, x, z, yaw) {
   await make(a, item)
   await walkTo(a, { x, z }, 0.205)
@@ -107,7 +140,7 @@ export async function defense(d, a, kind, x, z, yaw) {
   await pressToPlace(d, a, kind)
   await rest(a)
 }
-async function timber(d, log) {
+export async function timber(d, log) {
   const [, blue, , gold, violet] = d.crew
   // Clear the Workbench before the next player approaches it.
   const pack = async (a, k, x, z, yaw) => {
@@ -116,21 +149,24 @@ async function timber(d, log) {
     await walkTo(a, { x, z }, 0.21)
     await look(a, yaw)
   }
-  await Promise.all([
-    pack(gold, 'sled', 12, -81.41, Math.PI),
-    (async () => {
+  // Load as soon as the two woodcutters arrive. Waiting under the
+  // roost for an unrelated trip to the mine can cost a whole health bar.
+  async function load() {
+    const cutter = async () => {
       await sleep(4600)
       await pack(blue, 'axe', 9.03, -81.53, 0)
-    })(),
-    (async () => {
-      await sleep(9700)
-      await make(violet, 'pickaxe')
-      await harvest(violet, 'ore', 4, log, true)
-    })(),
-  ])
-  await haul(d, gold, blue, log)
-  log.haul.atChest = reportClock(blue.s)
-  await rest(gold)
+    }
+    await Promise.all([pack(gold, 'sled', 12, -81.41, Math.PI), cutter()])
+    await haul(d, gold, blue, log)
+    log.haul.atChest = reportClock(blue.s)
+    await rest(gold)
+  }
+  async function mine() {
+    await sleep(9700)
+    await make(violet, 'pickaxe')
+    await harvest(violet, 'ore', 4, log, true)
+  }
+  await Promise.all([load(), mine()])
 }
 
 async function shift(d, log) {
@@ -149,8 +185,7 @@ async function shift(d, log) {
       harvest(blue, 'wood', 14, log),
       harvest(green, 'stick', 12, log),
       harvest(gold, 'stone', 6, log),
-      harvest(violet, 'berry', 4, log),
-      harvest(teal, 'cone', 4, log),
+      harvest(violet, 'berry', 4, log).then(() => pickCones(d, violet, teal, log)),
     ])
   } else if (log.day === 2) {
     assert(!red.s.owned.includes('axe'))
@@ -160,7 +195,7 @@ async function shift(d, log) {
       harvest(blue, 'wood', 8, log),
       harvest(green, 'stick', 16, log),
       harvest(gold, 'berry', 8, log),
-      harvest(teal, 'cone', 4, log),
+      pickCones(d, red, teal, log),
     ])
     assert.equal(blue.s.stock.wood, 8)
   } else if (log.day === 3) {
@@ -294,7 +329,7 @@ export async function runCrew(d, report, { size, strategy, work, plan, missed, f
     compare(d)
     const s = red.s
     assert.equal(s.day, day)
-    assert.equal(s.deadline - s.started, 540000)
+    assert.equal(s.deadline - s.started, 360000)
     const log = {
       day,
       opening: s.orders,
@@ -306,6 +341,7 @@ export async function runCrew(d, report, { size, strategy, work, plan, missed, f
       parcels: [],
       loads: [],
     }
+    watchRidge(d, log)
     console.log(day, 'opening', log.opening, log.openStock, s.weather)
     report.days.push(log)
     await shots(crew.slice(0, day === 1 ? size : 2), 'morning-' + day)
@@ -318,7 +354,7 @@ export async function runCrew(d, report, { size, strategy, work, plan, missed, f
     await phase(crew, 'tally', 10400)
     compare(d)
     log.duration = red.s.started - s.started
-    assert(log.duration >= 540000)
+    assert(log.duration >= 360000)
     log.tally = red.s.tally
     assert.equal(log.tally.missing.length, Number(missed(day)))
     await sleep(Math.max(1, red.s.started + 3800 - red.s.now))

@@ -411,6 +411,13 @@
   white-space: nowrap;
   box-shadow: 0 0.09rem 0.25rem #0a182877;
 }
+.map-pin.bough {
+  border-radius: 50%;
+  width: 1.66em;
+  aspect-ratio: 1;
+  padding: 0;
+  background: #15383c;
+}
 .map-elf,
 .map-wisp {
   border-radius: 50%;

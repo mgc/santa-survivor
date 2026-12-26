@@ -77,7 +77,11 @@ assert(farming.current.stress.every((run) => run.locked > 0))
 assert(farming.flat.stress.every((run) => !run.locked))
 assert(farming.former.runs.some((run) => run.surplus === 4 && !run.locked))
 assert(farming.current.runs.every((run) => run.locked > 0))
-assert(farming.flat.runs.some((run) => run.surplus === 11 && run.locked === 0))
+assert(
+  farming.flat.runs.some(
+    (run) => Array.isArray(run.surplus) && run.surplus[1] === 11 && run.locked === 0,
+  ),
+)
 assert(
   farming.current.runs.some(
     (run) => run.alreadyMade === run.dueAtFifthDawn && run.fifthDay.made === 0,
@@ -147,7 +151,7 @@ const report = {
     daySeconds: tune.duration / 1000,
     duskSeconds: tune.duskStart / 1000,
     campaigns:
-      'One hauler and one toy maker issue ordinary server inputs from spawn. Remaining seats ready and vote. No sled, direct item grants or tool boosts. Idle time still runs to the fixed bell. A vote takes 90 simulated seconds after the tally.',
+      'A hauler and a toy maker use ordinary server inputs from spawn. A third elf joins for branches, fruit and wisps, and a fourth can split large logging orders. The crew votes together. No sled, direct item grants or tool boosts. Idle time still runs to the fixed bell. A vote takes 90 simulated seconds after the tally.',
     waiting:
       'Mill waiting records seconds with pending work and no running job, including waits for dusk and a full chute.',
     recovery:
@@ -160,7 +164,7 @@ const report = {
     unprepared:
       'Four zero-output nights and a final shortfall. No designs or defenses. Every three ticks the crew can move, slap, jump or revive. Tells count warnings for each of Santa’s attacks, including any interrupted before impact.',
     farming:
-      'Same seed, scripts, supplies and votes at the original rates, the higher flat prices and the current rates. Two active seats. Days 1–4 add 4, 6 or 11 cheap cars per day to unmade obligations. Store saves extras on the shelf. Basic and ribbon deliver them, and mixed prioritizes both advanced toy families. StoreBoth saves 5 cars and 5 trains per day and never buys a new toy family. Stress increases daily extra cars to 11/18/20/20 for a pair or 11/14/14/14 with four or six seats. The fifth day uses available shelf stock and makes only what is still needed. Spending figures stop at the fourth vote.',
+      'Same seed, scripts, supplies and votes at the original rates, the higher flat prices and the current rates. Days 1–4 add 4 or 6 cheap cars a day, or 7 followed by 11 a day, on top of unmade obligations. Store saves extras on the shelf. Basic and ribbon deliver them, and mixed prioritizes both advanced toy families. StoreBoth saves 3 cars and 3 trains the first day, 5 of each on days 2 and 3, and 6 of each on day 4 and never buys a new toy family. Stress increases daily extra cars to 7/17/16/13 for a pair, 7/14/14/14 with four seats and 7/13/11/8 with six. The fifth day uses available shelf stock and makes only what is still needed. Spending figures stop at the fourth vote.',
     advancedRecovery:
       'Earn both advanced toy families through ordinary inputs, with or without 3 wisps stored at dusk on day two. Skip days three and four. In reduceToPair runs, four seats leave a six-player crew before the fourth bell. Check the full fifth-day budget and attempt all overdue lines plus the new order. Times in the planner field before use milliseconds.',
     pace: 'Isolated fifth shift with the exact materials already stocked. One courier queues, walks, folds basic paper, stages at the tree and returns. Five possible assist patterns. Four strokes per job, steady strokes on consoles, steady on every job, a different helper each job and every helper simultaneously, all compared against no strokes. One click per eight ticks per active helper. Times from start in seconds.',

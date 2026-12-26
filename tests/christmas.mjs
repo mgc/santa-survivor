@@ -22,19 +22,23 @@ import {
   tune,
   until,
 } from './driver.mjs'
+import { creature } from '../src/game/combat.ts'
 import { arrive, collect, make, stow, store, walkTo } from './journey.mjs'
 import { east, fen, mill, patches } from '../src/game/yard.ts'
 import { placement } from '../src/game/inventory.ts'
 import { stage, starLit } from '../src/game/orders.ts'
-import { assist } from '../src/game/machine.ts'
+import { assist, cycle } from '../src/game/machine.ts'
+import { shotTargets, weaponStats } from '../src/game/damage.ts'
 import { designs } from '../src/game/designs.ts'
 
 // Leave a lane between the chute and the paper table for the courier.
 export const ironSpot = { x: mill.x + 1.18, z: mill.z + 1.39 }
 const left = (a) => a.s.deadline - a.s.now
 function initial(t) {
-  t.change((s, [, , green, gold]) => {
+  t.change((s, crew) => {
+    const [, , green, gold] = crew
     s.day = 5
+    s.dayCrew = crew.length
     s.weather = 'snow'
     Object.assign(s.stock, { wood: 0, ore: 3, stick: 1 })
     s.owned = [
@@ -95,7 +99,9 @@ async function wisp(a, record, prefix, count) {
     ['trail', { x: 39, z: -24 }],
     ['gate', east],
   ]) {
-    if (point !== a.p) await walkTo(a, point)
+    // Run backwards while watching the wolf. Turning all the way around
+    // between checkpoints leaves the courier standing in the next bite.
+    if (point !== a.p) await walkTo(a, point, 0.62, false)
     const pup = () => a.s.enemies.find((e) => e.id === wolf.id)
     const gap = () => dist(a.p, pup())
     await face(a, pup())
@@ -106,7 +112,7 @@ async function wisp(a, record, prefix, count) {
     console.log(prefix, name, 'gap', gap(), 'left', left(a))
   }
   record.atGate = left(a)
-  await walkTo(a, { x: 10, z: 1.2 })
+  await walkTo(a, { x: 10, z: 1.2 }, 0.57, false)
   await store(a)
   record.atChest = left(a)
   console.log(prefix, 'wisp at chest with', record.atChest, 'left')
@@ -150,14 +156,17 @@ async function spend(a, record, prefix, count) {
     record.spent = left(a)
     await shot(a, 'barricade-crafted')
     assert.equal(a.s.stock.wood, 0)
+    // Keep the kit behind Gold until Blue is through. Standing in the
+    // narrow gate would block both shells and draw the wolf onto Red.
+    await walkTo(a, { x: 11, z: 6.3 })
+    await face(a, east)
+    await until(() => !!record.atGate, 55000, 'east gate approach')
+    await until(() => !!record.shot, 17000, 'guard at the east gate')
     await walkTo(a, { x: 19.3, z: 1.56 }, 0.18)
     await look(a, Math.PI / 2)
-    await until(() => !!record.atGate, 55000, 'east gate approach')
     await shot(a, 'barricade-preview')
-    // Let Blue through while Gold covers the gate.
-    await until(() => !!record.shot, 17000, 'guard at the east gate')
     const pos = placement(a.p, a.s)
-    assert(!pos.blocked, JSON.stringify(pos))
+    assert(pos && !pos.blocked, JSON.stringify(pos ?? a.p.hand))
     const id = a.p.hand.id
     await action(a, 'place')
     await until(() => a.s.defenses.some((b) => b.id === id))
@@ -174,7 +183,7 @@ async function solder(a, record, prefix, count) {
     await until(() => a.s.mill.running?.kind === 'console', 66000, 'missed the returning wisp')
     const job = a.s.mill.running
     assert.equal(a.s.stock.wisp, count - 1 - i)
-    assert.equal(job.duration, a.s.owned.includes('swiftMill') ? 18000 : 24000)
+    assert.equal(job.duration, cycle(a.s, 'console'))
     work.start = job.finish - job.duration
     let n = 0
     work.attempts = 0
@@ -213,14 +222,23 @@ async function guard(a, record, prefix) {
   await face(a, east)
   await until(() => !!record.atGate, 62000, 'Blue on path')
   const wolf = () => a.s.enemies.find((e) => e.id === record.wolf)
-  await face(a, wolf())
-  for (let j = 0; j < 4 && wolf(); j++) {
-    await until(() => !wolf() || dist(a.p, wolf()) < 7.7, 6000, 'wolf just outside gate')
-    if (!wolf()) break
+  const untilClear = Date.now() + 12000
+  record.shells = 0
+  while (wolf() && Date.now() < untilClear) {
+    if (a.s.now - a.p.fireAt < weaponStats.shotgun.cooldown || dist(a.p, wolf()) > 8) {
+      await sleep(35)
+      continue
+    }
     await face(a, wolf())
+    // Give Blue a chance to cross Gold's sights before the first shot.
+    const cone = shotTargets(a.s, a.p, 'shotgun')
+    if (cone.some((q) => 'pack' in q) || !cone.includes(wolf())) {
+      await sleep(25)
+      continue
+    }
     await key(a, 'c')
-    if (!j) await shot(a, prefix + '-guard')
-    if (wolf()) await sleep(1650)
+    if (++record.shells === 1) await shot(a, prefix + '-guard')
+    else await sleep(120)
   }
   assert(!wolf(), 'Gold did not clear the gate')
   record.shot = left(a)
@@ -316,13 +334,26 @@ async function consequence(d, report, record, prefix) {
     await phase(crew, 'siege')
     const wall = () => red.s.defenses.find((o) => o.id === record.defense.id)
     const pos = record.defense
-    await walkTo(gold, { x: 15.4, z: 5 })
-    await face(gold, pos)
-    await until(() => wall().hp < record.defense.hp, 9500, 'east guard failed to strike the wall')
-    record.siege = {
-      firstDamage: record.defense.hp - wall().hp,
-      firstHitSeconds: (wall().hitAt - red.s.started) / 1000,
-    }
+    // The minion can hit twice before Gold reaches the gate. Observe
+    // damage from Red's page while Gold moves into a clear view.
+    await Promise.all([
+      (async () => {
+        await walkTo(gold, { x: 15.4, z: 5 })
+        await face(gold, pos)
+      })(),
+      (async () => {
+        await until(
+          () => wall().hp < record.defense.hp,
+          9500,
+          'east guard failed to strike the wall',
+        )
+        record.siege = {
+          firstDamage: record.defense.hp - wall().hp,
+          firstHitSeconds: (wall().hitAt - red.s.started) / 1000,
+        }
+        assert.equal(record.siege.firstDamage, creature.minion.damage)
+      })(),
+    ])
     await shot(gold, 'barricade-contact')
     await face(
       red,

@@ -208,6 +208,45 @@ function hearth(s: T.Scene, m: Models) {
   }
 }
 
+// The brass service hatch is set into the vessel at .45 radians from
+// its front. The two links move in the XY plane. Pivot the wrist into
+// line with the hatch before extending the plunger along the radius.
+export function gripper(base: T.Object3D, m: Models, wood: T.Material) {
+  const socket = m.make('ArmSocket', base, 0, 0, 0, 1, wood)
+  const elbow = m.make('ArmLink', socket, 1.64, 1.113, -1.115, 1, wood)
+  const wrist = m.make('ArmWrist', elbow, 0, 0.91, 0.144, 1, wood)
+  const servo = new T.Group()
+  wrist.add(servo)
+  servo.position.set(0, 0.91, 0.26)
+  const piston = m.make('ArmPlunger', servo, 0, 0, 0, 1, wood)
+  const claw = m.make('ArmClaw', servo, 0, 0, 0, 1, wood)
+  const hatch = 0.45
+  const x = (1.95 - 1.115 + 0.144 + 0.26) * Math.tan(hatch)
+  let stroke = 0
+  return (visible: boolean, target: number, dt: number) => {
+    socket.visible = visible
+    if (!visible) {
+      stroke = 0
+      return
+    }
+    // A boost can skip half a second of the job. Catch up through the
+    // same sequence of poses instead of snapping through the rim.
+    stroke += clamp(target - stroke, -1.73 * dt, 1.73 * dt)
+    const reach = T.MathUtils.smoothstep(stroke, 0, 0.608)
+    const extension = 0.414 * T.MathUtils.smoothstep(stroke, 0.61, 0.931)
+    const dx = T.MathUtils.lerp(1.54, x, reach) - 1.64
+    const dy = T.MathUtils.lerp(2.015, 2.268, reach) + 0.189 * Math.sin(reach * Math.PI) - 1.113
+    const bend = Math.acos(Math.hypot(dx, dy) / (2 * 0.91))
+    elbow.rotation.z = Math.atan2(-dx, dy) - bend
+    wrist.rotation.z = 2 * bend
+    const tilt = T.MathUtils.lerp(0.065, Math.PI * 0.5, T.MathUtils.smoothstep(reach, 0.154, 0.816))
+    servo.rotation.set(tilt, hatch, -(elbow.rotation.z + wrist.rotation.z), 'ZYX')
+    piston.visible = extension > 0.049
+    piston.scale.y = extension
+    claw.position.y = -extension
+  }
+}
+
 export function factory(s: T.Scene, m: Models) {
   const { wood, solid, lit, update: lamps } = hearth(s, m)
   const cabinChest = m.make('TeamChest', s, chest.x, deck.h, chest.z, 1, solid)
@@ -226,13 +265,10 @@ export function factory(s: T.Scene, m: Models) {
   const big = m.make('Wheel', base, 1.38, 2.138, -2.24, 1.23, wood)
   const small = m.make('Wheel', base, -1.356, 1.964, -1.794, 0.74, wood)
   const saw = m.make('MillSaw', base, -0.95, 0.751, -0.516, 0.774, wood)
-  const socket = m.make('ArmSocket', base, 0, 0, 0, 1, wood)
-  const elbow = m.make('ArmLink', socket, 1.64, 1.113, -1.115, 1, wood)
-  const wrist = m.make('ArmLink', elbow, 0, 0.91, 0.144, 1, wood)
-  const claw = m.make('ArmClaw', wrist, 0, 0.91, 0.144, 1, wood)
+  const armature = gripper(base, m, wood)
   // Curved glass, rising sparks and two travelling folds of aurora.
   const pipe = new T.ShaderMaterial({
-    uniforms: { t: { value: 0 }, f: { value: 0 }, power: { value: 1 } },
+    uniforms: { t: { value: 0 }, f: { value: 0 }, hatch: { value: 0 }, power: { value: 1 } },
     vertexShader: `
       varying vec2 v;
       varying float edge;
@@ -246,10 +282,12 @@ export function factory(s: T.Scene, m: Models) {
       uniform float t;
       uniform float f;
       uniform float power;
+      uniform float hatch;
       varying float edge;
       varying vec2 v;
       void main(){
         vec2 p=v*vec2(6.283185,1.);
+        if(hatch>.5 && length((p-vec2(.45,.5))*vec2(.878,1.56))<.283)discard;
         float a=.227*sin(p.x*2.+p.y*5.9-t*1.24);
         float y=p.y-.441-a+.058*cos(p.x*5.+p.y*2.-t);
         float b=exp(-abs(y)*mix(23.,5.713,step(0.,y)));
@@ -347,11 +385,11 @@ export function factory(s: T.Scene, m: Models) {
     }
     const machine = !!job && (job.kind === 'robot' || job.kind === 'console')
     const arm = active && machine
-    socket.visible =
+    const unlocked =
       machine || world.owned.includes('mechanical') || world.owned.includes('electronic')
-    elbow.rotation.z = arm ? -0.281 - 0.197 * Math.sin(13 * t) : -0.46
-    wrist.rotation.z = arm ? 1.997 + 0.21 * Math.sin(5.831 * t) : 2.65
-    claw.rotation.z = -(wrist.rotation.z + elbow.rotation.z)
+    pipe.uniforms.hatch.value = unlocked ? 1 : 0
+    const cycles = arm && job ? Math.max(1, Math.round(job.duration / 2860)) : 0
+    armature(unlocked, 1 - Math.abs(1 - 2 * ((progress * cycles) % 1)), dt)
     saw.visible = !!running && !arm
     saw.position.y = 0.961 + 0.128 * Math.sin(t * 9)
     saw.rotation.z = t * 9

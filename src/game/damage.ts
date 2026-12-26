@@ -8,10 +8,16 @@ import type { Weapon } from './items.ts'
 import type { Elf } from './player.ts'
 import { online, type Barrel, type Enemy, type Flash, type World } from './world.ts'
 
+export type AttackItem = Weapon | 'axe' | 'pickaxe'
+export function isToolWeapon(k: unknown): k is 'axe' | 'pickaxe' {
+  return k === 'axe' || k === 'pickaxe'
+}
 export const weaponStats: Record<
-  Weapon,
+  AttackItem,
   { range: number; damage: number; cooldown: number; arc: number }
 > = {
+  axe: { range: 2.02, damage: 25, cooldown: 860, arc: 0.82 },
+  pickaxe: { range: 2.16, damage: 22, cooldown: 900, arc: 0.68 },
   cane: { range: 2.3, damage: 16, cooldown: 560, arc: 0.8 },
   sword: { range: 2.65, damage: 26, cooldown: 810, arc: 1.12 },
   bow: { range: 26, damage: 24, cooldown: 890, arc: 0.065 },
@@ -43,7 +49,7 @@ export function flash(
   kind: Flash['kind'],
   at: Vec,
   from: Vec = at,
-  details?: Pick<Flash, 'victimId' | 'barrelId'>,
+  details?: Pick<Flash, 'victimId' | 'barrelId' | 'crowId'>,
 ) {
   s.flashes.push({
     id: ++s.serial,
@@ -119,13 +125,18 @@ export function ignite(s: World, b: Barrel, from: Vec) {
   b.explodeAt = s.now + tune.barrelFuse
   flash(s, 'fuse', b, from, { barrelId: b.id })
 }
+export function detonate(s: World, b: Barrel) {
+  const i = s.barrels.indexOf(b)
+  if (i < 0) return
+  s.barrels.splice(i, 1)
+  blast(s, b)
+}
 export function detonateDue(s: World) {
   for (let i = s.barrels.length - 1; i >= 0; i--) {
     const b = s.barrels[i]
     if (b.explodeAt === undefined || b.explodeAt > s.now) continue
     if (s.phase === 'working' && b.explodeAt >= s.deadline) continue
-    s.barrels.splice(i, 1)
-    blast(s, b)
+    detonate(s, b)
   }
 }
 export function blast(s: World, at: Vec | Barrel, damage = 120) {
@@ -166,11 +177,12 @@ export function flightEnd(s: World, p: Elf, k: Weapon) {
   return end
 }
 
-export function shotTargets(s: World, p: Elf, k: Weapon) {
+export function shotTargets(s: World, p: Elf, k: AttackItem) {
   if (k === 'grenade') return []
   const cfg = weaponStats[k]
   const ranged = k === 'bow' || k === 'shotgun'
-  const targets = [...s.enemies, ...online(s).filter((q) => q.id !== p.id), ...s.barrels]
+  const friends = isToolWeapon(k) ? [] : online(s).filter((q) => q.id !== p.id)
+  const targets = [...s.enemies, ...friends, ...s.barrels]
     .filter((q) => {
       const r = 'kind' in q ? bodyRadius(q.kind) : 0.4
       const d = dist(p, q)
@@ -182,10 +194,10 @@ export function shotTargets(s: World, p: Elf, k: Weapon) {
       )
     })
     .sort((a, b) => dist(a, p) - dist(b, p))
-  return k === 'bow' || k === 'cane' ? targets.slice(0, 1) : targets
+  return k === 'bow' || k === 'cane' || isToolWeapon(k) ? targets.slice(0, 1) : targets
 }
 
-export function fire(s: World, p: Elf, k: Weapon) {
+export function fire(s: World, p: Elf, k: AttackItem) {
   const cfg = weaponStats[k]
   if (p.fireAt && s.now - p.fireAt < cfg.cooldown) return
   p.fireAt = s.now
@@ -196,8 +208,9 @@ export function fire(s: World, p: Elf, k: Weapon) {
     return
   }
   const targets = shotTargets(s, p, k)
+  const push = k === 'cane' ? 2 : k === 'shotgun' ? 1.4 : isToolWeapon(k) ? 0.6 : 0
   for (const q of targets) {
-    if ('kind' in q) strike(s, q, cfg.damage, p, k === 'cane' ? 2 : k === 'shotgun' ? 1.4 : 0)
+    if ('kind' in q) strike(s, q, cfg.damage, p, push)
     else if ('hp' in q) hurt(s, q, Math.ceil(cfg.damage * 0.45), p)
     else ignite(s, q, p)
   }

@@ -22,6 +22,7 @@ import { target } from '../src/game/interaction.ts'
 import { slapTarget } from '../src/game/slap.ts'
 import { clear, free } from '../src/game/movement.ts'
 import { forward } from '../src/game/geometry.ts'
+import { evade } from './scripted-fight.ts'
 
 const letters = ['w', 'wd', 'd', 'ds', 's', 'sa', 'a', 'aw']
 const boss = (s) => s.enemies.find((e) => e.kind === 'santa')
@@ -74,7 +75,8 @@ async function readyForBattle(d, t) {
 
 export async function pan(a, angle, tolerance = 0.174) {
   const delta = diff(angle, a.p.yaw)
-  if (Math.abs(delta) < tolerance || Date.now() < a.nextPan) return
+  if (Math.abs(delta) < tolerance || Date.now() < a.nextPan) return a.p.yaw
+  const before = a.p.yaw
   const mouse = a.page.mouse,
     dx = Math.round(delta / 0.004)
   await mouse.move(620 - dx * 0.5, 310)
@@ -82,26 +84,8 @@ export async function pan(a, angle, tolerance = 0.174) {
   await mouse.move(620 + dx * 0.5, 310)
   await mouse.up()
   a.nextPan = Date.now() + 190
-}
-export function evade(p, s, q) {
-  const heading = dist(p, q.attackPos) < 0.19 ? bearing(q, p) : bearing(q.attackPos, p)
-  let best = -Infinity,
-    goal = p
-  for (let i = 0; i < 12; i++) {
-    const r = forward(heading + (Math.PI * i) / 6)
-    const end = position(p, r, 3.51)
-    if (!free(end, 0.42, s) || !clear(p, end, undefined, s, undefined, 0.29)) continue
-    let score = dist(end, q.attackPos) - Math.max(0, dist(end, q) - 5) * 0.31
-    for (const e of s.enemies) {
-      if (e !== q && e.attackAt > s.now && dist(end, e.attackPos) < attackSpec(e).radius + 0.46)
-        score -= 5
-    }
-    if (score > best) {
-      best = score
-      goal = end
-    }
-  }
-  return goal
+  // The keys rotate with the camera before its new angle can echo back.
+  return diff(before + dx * 0.004, 0)
 }
 export async function leap(a, santa, record) {
   const { s, p } = a
@@ -134,7 +118,7 @@ export async function fight(a, b, record) {
         e.attack !== 'stomp' &&
         e.attackAt > s.now &&
         e.attackAt - s.now < (e.attack === 'coal' ? 1410 : 1040) &&
-        dist(p, e.attackPos) < attackSpec(e).radius + 0.38,
+        dist(p, e.attackPos) < attackSpec(e).radius + 1,
     )
     .sort((a, b) => a.attackAt - b.attackAt)[0]
   const small = s.enemies
@@ -142,10 +126,12 @@ export async function fight(a, b, record) {
     .sort((a, b) => dist(p, a) - dist(p, b))[0]
   const foe = small ?? santa
   const angle = small ? bearing(foe, p) : Math.PI * (a.i === 0 ? 1.35 : 0.64)
-  let goal = position(foe, forward(angle), small ? 1.29 : 1.83)
+  let goal = position(foe, forward(angle), small ? 1.3 : 1.77)
   if (!free(goal, 0.4, s) || !clear(p, goal, undefined, s, undefined, 0.32)) {
     goal = position(foe, forward(bearing(foe, p)), 1.41)
   }
+  // Draw the charge through the lane before circling for the first strike.
+  if (!small && santa.z < 0.5 && !santa.attackAt) goal = { x: a.i === 0 ? -4.95 : -8.05, z: 5.6 }
   if (assist) {
     goal = friend
     if (!p.impactAt && target(p, s)?.kind === 'revive') {
@@ -154,7 +140,7 @@ export async function fight(a, b, record) {
     }
   } else if (!p.hp) goal = friend
   else if (threat) {
-    goal = evade(p, s, threat)
+    goal = evade(p, s, threat, foe)
     const telegraph = threat.id + '@' + threat.attackAt
     if (a.evading !== telegraph) {
       record.evasions++
@@ -162,13 +148,19 @@ export async function fight(a, b, record) {
     }
   }
   const yaw = bearing(p, assist ? friend : foe)
-  const dash = Math.round((diff(bearing(p, goal), p.yaw) * 4) / Math.PI)
+  const aimed = await pan(a, yaw)
+  const dash = Math.round((diff(bearing(p, goal), aimed) * 4) / Math.PI)
   await keys(a, dist(p, goal) > (small ? 0.43 : 0.33) ? letters[(dash + 8) % 8] : '')
-  if (!assist && !jumping && p.hp && s.now - p.swingAt >= tune.cooldown && slapTarget(p, s)?.kind) {
+  if (
+    !assist &&
+    !jumping &&
+    p.hp &&
+    s.now - p.swingAt >= tune.cooldown &&
+    slapTarget({ ...p, yaw: aimed }, s)?.kind
+  ) {
     await key(a, 'f')
     record.presses++
   }
-  await pan(a, yaw)
 }
 export async function play(d, report, record, active) {
   const [a, b] = d.crew
@@ -292,7 +284,42 @@ async function wipe(d, report, t) {
   await shot(b, 'defeat-results')
   await replay(d, report)
 }
+// Compare sound starts with the impacts that reached this player. The
+// phase change cancels the last wind-up if the boss retreats in time.
+function observeAssaults(a) {
+  const rounds = []
+  let round,
+    lastWarning = 0,
+    seen = 0
+  a.observe = (s) => {
+    if (s.phase === 'siege' && !round) {
+      round = { warnings: { swing: 0, stomp: 0, coal: 0 }, impacts: { stomp: 0, coal: 0 } }
+      rounds.push(round)
+      lastWarning = seen = 0
+    }
+    if (!round) return
+    const q = boss(s)
+    if (q?.attackAt && q.attackAt !== lastWarning) {
+      round.warnings[q.attack ?? 'swing']++
+      lastWarning = q.attackAt
+      round.last = { kind: q.attack ?? 'swing', due: lastWarning }
+    }
+    for (const f of s.flashes) {
+      if (f.id <= seen) continue
+      seen = f.id
+      if (f.kind === 'coal' || f.kind === 'stomp') round.impacts[f.kind]++
+    }
+    if (s.phase !== 'siege') {
+      round.outcome = s.phase
+      round.end = s.started
+      round = null
+    }
+  }
+  return rounds
+}
+
 export async function skirmish(d, report, t) {
+  report.assaults = observeAssaults(d.crew[0])
   report.setup =
     'One unpaid berry train on day four. Shortfall at the fifth bell. Two real-time assaults from spawn without gear or defenses.'
   const record = (report.active = await readyForBattle(d, t))

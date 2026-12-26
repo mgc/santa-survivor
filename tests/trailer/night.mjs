@@ -11,7 +11,7 @@ const rival = (a, kind) => a.s.enemies.find((e) => e.kind === kind)
 
 async function fen(d, t) {
   const [red] = d.crew
-  dusk(t, 146)
+  dusk(t, 105)
   t.s.patches.wisp0 = 1
   await places(d, t, [54.1, -39.8, patch('wisp0')], [58.54, -38.95, -1.035])
   spawnEnemy(t.s, 'wolf', { x: 46.6, z: -45.55 }, 2250)
@@ -34,11 +34,15 @@ async function fen(d, t) {
 
 async function wolf(d, t) {
   const [red] = d.crew
-  dusk(t, 128)
+  dusk(t, 87)
   await places(d, t, [2.2, 8, Math.PI / 2], [1.1, 11.66, { x: 4.55, z: 8 }])
   weapon(t.s, t.crew[0], 'shotgun')
   spawnEnemy(t.s, 'wolf', { x: 11, z: 8 }, 2040)
   return async (mark, log) => {
+    await until(() => dist(red.p, rival(red, 'wolf')) < 7.05, 7300, 'closing')
+    mark('first')
+    await key(red, 'c')
+    await both(d, (a) => rival(a, 'wolf')?.hp === 38)
     await until(() => rival(red, 'wolf')?.attackAt, 7300, 'wolf lunges')
     mark('snarl')
     await both(d, (a) => a.s.players[red.p.id].hp < 100)
@@ -130,7 +134,7 @@ async function approach(d, t) {
     await until(() => boss().z > -7.45)
     mark('walk')
     await expect('swing', 9500)
-    await until(() => red.p.hp === 68)
+    await until(() => red.p.hp === 56)
     mark('hit')
     await expect('stomp')
     await until(() => boss().attackAt - red.s.now < 394)
@@ -138,7 +142,7 @@ async function approach(d, t) {
     mark('jump')
     await until(() => red.s.flashes.some((f) => f.kind === 'stomp'))
     mark('wave')
-    assert.equal(red.p.hp, 68)
+    assert.equal(red.p.hp, 56)
     await expect('coal')
     log.target = boss().attackPos
     const at = boss().attackAt
@@ -171,11 +175,11 @@ async function portrait(d, t) {
     mark('jump')
     await until(() => red.s.flashes.some((f) => f.kind === 'stomp'))
     mark('wave')
-    assert.equal(red.p.hp, 68)
+    assert.equal(red.p.hp, 56)
     await until(() => boss().attack === 'coal')
     mark('coal')
     const at = boss().attackAt
-    await until(() => at - red.s.now < 1620)
+    await until(() => at - red.s.now < 1430)
     const run = go(blue, blue.p.x + 5.23, blue.p.z, 0.39)
     await until(() => at - red.s.now < 805)
     mark('throw')
