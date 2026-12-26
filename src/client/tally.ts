@@ -130,6 +130,15 @@ const letters = {
   freedom: ['Freedom', 'Santa fled up Timber Run. The workshop is yours.'],
   defeat: ['Defeat', 'Santa’s reign of terror continues.'],
 }
+// Wiping out during a shift never settles its order. Keep the actual run
+// score and show what the crew delivered without inventing a nightly award.
+function fallen(s: World) {
+  return `<div class="eyebrow etching">Day ${s.day} · Final score</div>
+    <h1>Defeat</h1><p>The whole crew fell before the bell.</p>
+    <div class="last-score">This shift · Made ${s.made} · Delivered ${s.parked.length}</div>
+    <div class="scoreline"><span>Days complete<b>${s.day - 1}</b></span>
+      <span>Run score<b>${s.score}</b></span></div>`
+}
 function final(t: Tally, ending: keyof typeof letters) {
   const [name, story] = letters[ending]
   return (
@@ -169,8 +178,7 @@ export function tally(send: Send) {
   function update(s: World, p: Elf, now: number) {
     const age = Math.max(0, now - s.started),
       t = s.tally
-    if (!t) return
-    if (s.phase === 'tally') {
+    if (s.phase === 'tally' && t) {
       if (round !== s.round) {
         round = s.round
         night.className = t.day === 5 ? (t.missing.length ? 'eve scarlet' : 'eve') : ''
@@ -202,13 +210,13 @@ export function tally(send: Send) {
         t.day === 5 ? (t.missing.length ? 'Siege' : 'Vacation') : t.bank ? 'Dream Upgrades' : 'Dawn'
       txt(next, nextName + ' · ' + Math.max(0, Math.ceil((s.deadline - now) / 1000)) + 's')
     } else if (s.phase === 'vacation' || s.phase === 'freedom' || s.phase === 'defeat') {
-      const delay = s.phase === 'defeat' ? 6000 : 4000
+      const delay = !t ? 2600 : s.phase === 'defeat' ? 6000 : 4000
       finish.hidden = age < delay
       if (finish.hidden) return
       if (round !== s.round) {
         round = s.round
         finish.className = s.phase
-        html(el('#closing-score'), final(t, s.phase))
+        html(el('#closing-score'), t ? final(t, s.phase) : fallen(s))
       }
       txt(again, p.ready ? 'Ready · Cancel' : 'Play again')
       again.className = p.ready ? 'chosen' : 'gold'

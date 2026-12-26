@@ -1,0 +1,212 @@
+// Two clients, one ordinary room protocol. The private fixture supplies
+// positions and a handful of ingredients. The mill, wrap and input clocks run live.
+import {
+  agree,
+  assert,
+  dist,
+  driver,
+  key,
+  look,
+  phase,
+  ready,
+  save,
+  shot,
+  sleep,
+  target,
+  until,
+  untilAsync,
+  tune,
+} from './driver.mjs'
+import { bench, forest, mill, wrap } from '../src/game/yard.ts'
+import { free } from '../src/game/movement.ts'
+import { emergenceMs } from '../src/game/machine.ts'
+
+process.env.PORT = process.env.TEST_PORT || '4293'
+const { url } = await import('../src/endpoint.ts')
+const { fixtures, Laboratory } = await import('./fixture.ts')
+const server = await fixtures()
+const d = await driver(url, { audio: true })
+try {
+  const [red, blue] = await d.pair()
+  const t = Laboratory.current
+  const log = { clock: 'isolated fixture, live job clocks', checks: [], sound: {} }
+  const note = (text) => {
+    log.checks.push(text)
+    console.log('✓', text)
+  }
+  const both = (check, why, timeout = 3200) => agree(d.crew, check, timeout, why)
+  const near = async (a, pos, dx = 0, dz = 1.78) => {
+    const spot = { x: pos.x + dx, z: pos.z + dz }
+    t.pose(a.i, spot.x, spot.z, a.p.yaw)
+    await until(() => dist(a.p, spot) < 0.17, 2000, 'position ' + a.i)
+    await look(a, 0)
+  }
+  await red.page.click('#ready')
+  await until(() => red.p.ready)
+  await blue.page.click('[data-difficulty="medium"]')
+  await both((a) => a.s.difficulty === 'medium' && !a.s.players[red.p.id].ready, 'vote reset')
+  await red.page.click('[data-difficulty="hard"]')
+  await both((a) => a.s.difficulty === 'hard', 'Hard')
+  await shot(red, 'hard')
+  await ready(d.crew)
+  await both((a) => a.s.orders[0].qty === 5 && a.s.owned.includes('axe'), 'hard opening')
+  note(
+    'Both screens show the chosen difficulty. A change clears readiness, and Hard opens with five cars.',
+  )
+  await Promise.all(
+    d.crew.map((a) => a.page.waitForFunction(() => window.mixer('forest')?.[0] > 0.04)),
+  )
+  await Promise.all([near(red, mill, -0.67), near(blue, mill, 0.67)])
+  t.change((s, [a, b]) => {
+    a.hand = { kind: 'bundle', id: ++s.serial, items: ['wood'] }
+    b.hand = { kind: 'bundle', id: ++s.serial, items: ['wood'] }
+    a.pack = ['saw', 'scissors', 'pickaxe'].map((kind) => ({ kind, id: ++s.serial }))
+  })
+  await both((a) => a.p.hand?.kind === 'bundle', 'cooperation')
+  await key(red, 'e')
+  await red.page.locator('#modal .stock-label').filter({ hasText: 'Chest + hands' }).waitFor()
+  assert.equal(await red.page.locator('[data-pin="wood"] b').innerText(), '2')
+  await shot(red, 'ingredients')
+  await red.page.click('[data-queue="car"]')
+  await both((a) => a.s.mill.running && !a.p.hand && !a.s.stock.wood, 'single shared debit')
+  const job = red.s.mill.running
+  t.change((s, [a, b]) => {
+    a.hand = { kind: 'axe', id: ++s.serial }
+    b.hand = { kind: 'bow', id: ++s.serial }
+  })
+  await both((a) => !!a.p.hand, 'equip')
+  const tools = t.crew.map((a) => a.hand.id)
+  await red.page
+    .locator('#prompt')
+    .filter({ hasText: 'Take Wooden car' })
+    .waitFor({ timeout: 14000 })
+  assert(red.s.now >= job.finish - emergenceMs)
+  await Promise.all([key(red, 'e'), key(blue, 'e')])
+  await both((a) => a.s.made === 1 && !a.s.mill.running && !a.s.mill.output.length, 'early toy')
+  const winner = d.crew.find((a) => a.p.hand?.id === job.id)
+  const other = d.crew.find((a) => a !== winner)
+  assert(winner && other)
+  assert(winner.p.useAt < job.finish)
+  log.earlyByMs = job.finish - winner.p.useAt
+  for (const a of d.crew) {
+    assert.equal(await a.page.locator('#modal').isVisible(), false)
+    assert.equal(Object.values(a.s.players).filter((p) => p.hand?.id === job.id).length, 1)
+    assert.equal(a.s.players[other.p.id].hand.id, tools[other.i])
+    if (winner === red) assert(a.s.dropped.some((q) => q.item.id === tools[0]))
+    else assert.equal(a.s.players[blue.p.id].pack[0].id, tools[1])
+  }
+  note('One toy reached one player during emergence. Neither E press opened the mill.')
+  await sleep(900)
+  assert(!red.s.mill.output.length && red.s.made === 1)
+  await Promise.all([near(winner, wrap, 0, 2.02), near(other, wrap, -3.78, 2.12)])
+  const sounds = log.sound
+  const probe = (a) =>
+    a.page.evaluate(() => {
+      const v = window.playing('paper')
+      return v && { ...v, master: window.mixer('paper').at(-1), mix: window.mixRms() }
+    })
+  const measure = async (a, label, test, ms = 1700) => {
+    let voice
+    await untilAsync(async () => {
+      voice = await probe(a)
+      return voice?.loop && test(voice)
+    }, ms).catch((e) => {
+      throw Error(label + ' ' + e + ' ' + JSON.stringify(voice))
+    })
+    sounds[label] = voice
+  }
+  const hear = (v) => v.level > 0.1 && v.rms > 0.0001 && v.master > 0.8
+  const silent = (v) => v.level < 0.0001 && v.rms < 0.00003
+  assert.equal(await probe(winner), null)
+  await key(winner, 'e')
+  await both((a) => a.s.fold?.toy.id === job.id, 'fold started')
+  await Promise.all([
+    measure(winner, 'near', hear),
+    measure(other, 'west', (v) => hear(v) && v.pan > 0.35),
+  ])
+  assert(sounds.near.level > sounds.west.level)
+  await key(other, 'n')
+  await measure(other, 'muted', (v) => v.master < 0.0001 && v.mix < 0.00001)
+  await measure(winner, 'stillFolding', hear)
+  await key(other, 'n')
+  await measure(other, 'restored', hear)
+  await shot(winner, 'flurry')
+  await both((a) => a.s.players[winner.p.id]?.hand?.wrap === 'basic', 'finished wrap', 4000)
+  await Promise.all([measure(winner, 'finished', silent), measure(other, 'finishedWest', silent)])
+  assert.equal(winner.p.hand.id, job.id)
+  note(
+    'Paper rustle reaches both speakers, follows listener position and independent mute, then fades when wrapping ends.',
+  )
+  // A full belt already filled with tools makes the held one fall beside
+  // the player. This also exercises the branch if Blue won the chute race.
+  await Promise.all([near(red, bench), near(blue, { x: 0, z: 11 })])
+  t.change((s, [a]) => {
+    s.stock.stone = 1
+    s.stock.stick = 2
+    a.hand = { kind: 'sword', id: ++s.serial }
+  })
+  await until(() => red.p.hand?.kind === 'sword')
+  const held = red.p.hand
+  await key(red, 'Tab')
+  await red.page.locator('[data-craft="axe"]').click()
+  await both(
+    (a) => a.s.dropped.some((q) => q.from.x === bench.x && q.from.z === bench.z),
+    'new axe drop',
+  )
+  const drop = red.s.dropped.find((q) => q.from.x === bench.x && q.from.z === bench.z)
+  assert.equal(red.p.hand.id, held.id)
+  assert(!red.s.shelf.length)
+  await until(() => red.s.now > drop.at + tune.flight)
+  await look(red, Math.atan2(drop.x - red.p.x, red.p.z - drop.z))
+  await red.page.locator('#prompt').filter({ hasText: 'Pick up Axe' }).waitFor()
+  await shot(red, 'swap')
+  await key(red, 'e')
+  await both(
+    (a) =>
+      a.s.players[red.p.id].hand?.id === drop.item.id &&
+      a.s.dropped.some((q) => q.item.id === held.id),
+    'sword lands',
+  )
+  note(
+    'An axe pops from the day-one bench with hands full. Picking it up drops the sword when every slot is taken.',
+  )
+  const pine = forest.find((q) => {
+    const pos = { ...red.p, x: q.x, z: q.z + 1.7, yaw: 0, face: 0 }
+    return free(pos, 0.55, red.s) && target(pos, red.s)?.kind === 'sapling'
+  })
+  assert(pine)
+  await near(red, pine, 0, 1.7)
+  const hint = /Too small .*Chop a big oak tree/
+  await red.page.locator('#prompt').filter({ hasText: hint }).waitFor({ timeout: 1800 })
+  assert(await red.page.locator('#lesson').isHidden())
+  assert(await red.page.locator('#guide').isVisible())
+  await red.page.mouse.click(640, 360)
+  await untilAsync(() => red.page.locator('#prompt').evaluate((q) => q.getAnimations().length > 0))
+  assert(!(await red.page.locator('#note:visible').filter({ hasText: hint }).count()))
+  await shot(red, 'small-tree')
+  assert.equal(red.p.hand.id, drop.item.id)
+  note('An axe click at a small tree explains which oak to chop and keeps the tool equipped.')
+  // Interrupt a long fold mid-note. A completed wrap also silences the
+  // lane above, but a phase transition must not leave it playing either.
+  await near(blue, wrap)
+  t.change((s, [, b]) => {
+    b.hand = { kind: 'bird', id: ++s.serial }
+  })
+  await until(() => blue.p.hand?.kind === 'bird')
+  await key(blue, 'e')
+  await measure(blue, 'resumed', hear)
+  t.advance(t.s.deadline - t.s.now + 1)
+  await phase(d.crew, 'tally')
+  await measure(blue, 'bell', silent)
+  note('The sound also stops when the bell interrupts a second fold.')
+  assert.deepEqual(d.errors, [])
+  await save('workshop', { ...log, errors: d.errors })
+  console.log('passed workshop')
+} catch (error) {
+  console.error(error)
+  await d.debug()
+  process.exitCode = 1
+} finally {
+  await d.browser.close()
+  await server.gracefullyShutdown(false)
+}

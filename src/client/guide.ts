@@ -12,8 +12,8 @@ import {
   type Product,
   weapons,
 } from '../game/items.ts'
-import { missing } from '../game/machine.ts'
-import { match, unmade, wispMissing } from '../game/orders.ts'
+import { contributing, emerging, millStock, missing } from '../game/machine.ts'
+import { match, starLit, unmade, wispMissing } from '../game/orders.ts'
 import type { Elf } from '../game/player.ts'
 import { crafts, recipes } from '../game/recipes.ts'
 import { tune } from '../game/rules.ts'
@@ -55,6 +55,9 @@ export const branches = {
 }
 export type Destination = keyof typeof places | keyof typeof branches | Ingredient
 
+// A day-one arrival gets the same help as a founding member of the crew.
+export const learning = (s: World) => s.phase === 'working' && s.day === 1
+
 // Allow time to run to the fen before the one-minute dusk. Wisps from
 // earlier days still count even when they haven't reached the chest.
 export function fenLead(s: World, missing?: number) {
@@ -85,7 +88,8 @@ function boughTip(s: World, p: Elf, size: number, need: number, crew: number) {
       ? 'Press I to invite a friend for pinecones.'
       : 'Invite more elves for this high branch.'
   if (size > need) return 'Q to climb down · This branch takes ' + need + ' elves.'
-  if (p.hand && p.hand.kind !== 'bundle') return 'Free your hands before gathering pinecones.'
+  if (p.hand && p.hand.kind !== 'bundle' && !canStow(p.hand))
+    return 'Free your hands before gathering pinecones.'
   if (p.hand?.kind === 'bundle' && p.hand.items.length >= tune.capacity)
     return 'Unload at the chest or a sled before picking more.'
   if (size < need) {
@@ -137,7 +141,7 @@ export function destination(
       best = score
     }
   }
-  if (!branch && (!p.hand || !result)) {
+  if (!branch && (!p.hand || canStow(p.hand) || !result)) {
     for (const drop of s.dropped) {
       if (drop.item.kind !== 'bundle' || !drop.item.items.includes(k)) continue
       const distance = dist(drop, p)
@@ -147,7 +151,9 @@ export function destination(
         drop,
         k,
         label + ' bundle',
-        p.hand ? 'Free your hands to take the bundle.' : 'Pick up the dropped supplies.',
+        p.hand && !canStow(p.hand)
+          ? 'Free your hands to take the bundle.'
+          : 'Pick up the dropped supplies.',
       )
     }
   }
@@ -167,7 +173,7 @@ function nextJob(s: World, p: Elf) {
   const first =
     s.mill.queue[0]?.kind ?? pending.find((o) => o.day === s.day)?.kind ?? pending[0]?.kind
   if (first !== 'console' || s.dusk) return first
-  const need = missing(s.stock, recipes.console.inputs)
+  const need = missing(millStock(s), recipes.console.inputs)
   if (!need.wisp || need.ore) return first
   if (p.hand?.kind === 'bundle' && p.hand.items.includes('wisp')) return first
   if (s.dropped.some(({ item }) => item.kind === 'bundle' && item.items.includes('wisp')))
@@ -183,10 +189,20 @@ function nextJob(s: World, p: Elf) {
 
 function supply(s: World, p: Elf, kind: Product | 'axe' | 'pickaxe'): Guide {
   const tool = kind === 'axe' || kind === 'pickaxe'
-  const need = missing(s.stock, tool ? crafts[kind] : recipes[kind].inputs)
+  const goal = kind === 'axe' ? 'an axe' : 'a ' + kind
+  const need = tool ? missing(s.stock, crafts[kind]) : missing(millStock(s), recipes[kind].inputs)
   const lacking = ingredientIds.find((k) => need[k])
-  // Fallen logs are still a useful fallback. On the first morning after
-  // unlocking Axe, show the crew how to take four logs in one chop.
+  // A bundle at the mill is already counted above. Keep its carrier
+  // close for a paid start, or bank the partial load before moving on.
+  if (!tool && contributing(s, p)) {
+    if (lacking)
+      return { ...places.chest, tip: 'Save your bundle in the chest before gathering more.' }
+    if (s.mill.running && s.mill.queue.some((j) => j.kind === kind))
+      return { ...places.mill, tip: 'Stay here to supply the next toy, or unload at the chest.' }
+    return { ...places.mill, tip: 'Queue ' + goal + ' here. The mill can use your bundle.' }
+  }
+  // Use the yard pile on day one. Once it runs out, show the crew how
+  // to get four pieces of oak wood in one chop.
   const timberRun =
     lacking === 'wood' && s.owned.includes('axe') && (s.day === 2 || p.hand?.kind === 'axe')
   const first = lacking ? destination(lacking, s, p, timberRun) : undefined
@@ -196,15 +212,14 @@ function supply(s: World, p: Elf, kind: Product | 'axe' | 'pickaxe'): Guide {
     const k = first.tool,
       slot = p.pack.findIndex((t) => t?.kind === k)
     const loose = s.dropped.find((d) => d.item.kind === k)
-    if (!p.hand) {
+    if (!p.hand || canStow(p.hand)) {
       if (slot >= 0) return { ...first, tip: 'Press ' + (slot + 1) + ' to equip the ' + k + '.' }
       if (loose) return mark(loose, k, 'Dropped ' + k, 'Pick up the ' + k + '.')
       if (s.shelf.some((t) => t.kind === k))
-        return { ...places.chest, tip: 'Take the ' + k + ' off the chest shelf.' }
+        return { ...places.chest, tip: 'Open the chest with Tab to take the ' + k + '.' }
     }
     if (slot < 0 && !loose && !s.shelf.some((t) => t.kind === k)) return supply(s, p, k)
   }
-  const goal = kind === 'axe' ? 'an axe' : 'a ' + kind
   if (p.hand?.kind === 'bundle') {
     const bag = p.hand.items
     const left = ingredientIds.find((k) => (need[k] ?? 0) > bag.filter((t) => t === k).length)
@@ -223,11 +238,11 @@ function supply(s: World, p: Elf, kind: Product | 'axe' | 'pickaxe'): Guide {
       tip:
         first.tool === 'axe'
           ? first.z < -14 && p.z > -10 && Math.abs(p.x) < 22
-            ? 'Chop timber · Take the lane between the buildings.'
-            : 'Chop timber with your axe.'
+            ? 'Chop oak wood · Take the lane between the buildings.'
+            : 'Chop oak wood from a big oak tree.'
           : 'Mine ore at Split Crown.',
     }
-  if (canStow(p.hand)) {
+  if (canStow(p.hand) && (!first || first.tool) && (tool || !p.pack.includes(null))) {
     const slot = p.pack.indexOf(null)
     if (slot < 0 && s.shelf.length < tune.shelf)
       return { ...places.chest, tip: 'Your belt is full · Store your gear at the chest.' }
@@ -244,7 +259,36 @@ function supply(s: World, p: Elf, kind: Product | 'axe' | 'pickaxe'): Guide {
     : { ...places.mill, tip: 'Queue ' + goal + ' at the Magic Mill.' }
 }
 
-// The first route follows object ownership. Teammates see no stale marker
+// When the last required toy is in someone's hands, give the rest of
+// the crew work they can do now. Supplies in the chest survive the night.
+function prepare(s: World, p: Elf): Guide {
+  const timeForCar = s.deadline - s.now > recipes.car.duration + tune.fold + 4000
+  const extras = timeForCar && starLit(s) && !s.mill.running
+  if (
+    extras &&
+    (p.hand?.kind !== 'bundle' || contributing(s, p)) &&
+    !missing(millStock(s), recipes.car.inputs).wood
+  )
+    return { ...places.mill, tip: 'Queue an extra car. Deliver it for +1.' }
+  if (p.hand?.kind === 'bundle')
+    return { ...places.chest, tip: 'Save your supplies in the chest for tomorrow.' }
+  const wood = destination('wood', s, p, p.hand?.kind === 'axe')
+  if (wood && (!wood.tool || p.hand?.kind === 'axe'))
+    return {
+      ...wood,
+      tip: wood.tool
+        ? 'Chop oak wood for tomorrow.'
+        : timeForCar
+          ? 'Gather oak wood for another present.'
+          : 'Gather oak wood for tomorrow.',
+    }
+  if (wood && extras) return supply(s, p, 'car')
+  const berries = destination('berry', s, p)
+  if (berries) return { ...berries, tip: 'Gather berries for tomorrow’s trains.' }
+  return { ...places.chest, tip: 'Check your supplies for tomorrow.' }
+}
+
+// The guide follows object ownership. Teammates see no stale marker
 // on an empty chute, even during an exchange, a slap or a dropped parcel.
 export function guidance(
   s: World,
@@ -267,28 +311,32 @@ export function guidance(
     .sort((a, b) => dist(a, p) - dist(b, p))[0]
   if (fallen) return mark(fallen, 'heart', 'Revive ' + fallen.name, '')
   if (dismissed || p.hand?.kind === 'barrel') return
-  // Keep resource pins useful, but let the very first handoff take
-  // priority. The carrier, chute and tagged drops can otherwise be lost.
-  const firstGift =
-    !s.delivered &&
-    s.phase === 'working' &&
-    (isToy(p.hand) ||
-      s.fold ||
-      (!p.hand &&
-        (s.mill.output.length ||
-          s.dropped.some((d) => isToy(d.item)) ||
-          s.shelf.some(isToy) ||
-          s.sleds.some((v) => v.cargo.some(isToy)))))
-  if (pinned && !firstGift) {
-    const found = destination(pinned, s, p)
-    if (found) return found
+  const available = !p.hand || canStow(p.hand)
+  const ready = s.mill.output.at(0)
+  const arriving = !ready && emerging(s)
+  if (pinned) {
+    // A first-day gift can interrupt a resource pin. Once the order is
+    // filled, only carrying a toy takes precedence over a chosen route.
+    const waiting =
+      available &&
+      !starLit(s) &&
+      (ready ||
+        arriving ||
+        s.fold ||
+        s.dropped.some((d) => isToy(d.item)) ||
+        s.shelf.some(isToy) ||
+        s.sleds.some((v) => v.cargo.some(isToy)))
+    if (!learning(s) || (!isToy(p.hand) && !waiting)) {
+      const found = destination(pinned, s, p)
+      if (found) return found
+    }
   }
   if (s.phase === 'siege' && requested) {
     const boss = s.enemies.find((e) => e.kind === 'santa')
     return boss ? mark(boss, 'star', 'Santa') : undefined
   }
   if (s.phase !== 'working') return
-  if (s.delivered && !requested) return
+  if (!learning(s) && !requested) return
   // Do not ask an armed elf to stow their axe while a wolf is biting.
   if (
     (isToolWeapon(p.hand?.kind) || weapons.some((k) => p.hand?.kind === k)) &&
@@ -300,17 +348,24 @@ export function guidance(
       ? { ...places.tree, tip: 'Put the present under the tree.' }
       : { ...places.wrap, tip: 'Take the toy to the wrapping table.' }
   if (s.fold?.owner === p.id && !s.fold.toy.wrap) return
-  if (s.fold?.toy.wrap && (!p.hand || p.hand.kind === 'scissors'))
-    return { ...places.wrap, tip: 'Take the wrapped parcel.' }
-  if (!p.hand) {
+  if (s.fold?.toy.wrap && available) return { ...places.wrap, tip: 'Take the wrapped parcel.' }
+  if (p.hand?.kind === 'bundle' && (ready || arriving))
+    return { ...places.chest, tip: 'Unload your bundle to collect a toy at the chute.' }
+  if (available) {
     const due = (item: Item) => isToy(item) && match(s, item.kind)
     const where = s.dropped.find((d) => due(d.item))
-    if (!where && !s.mill.output.length) {
-      if (s.shelf.some(due)) return { ...places.chest, tip: 'Take the gift off the chest shelf.' }
+    if (!where && !ready && !arriving) {
+      if (s.shelf.some(due))
+        return { ...places.chest, tip: 'Open the chest with Tab to take the gift.' }
       for (const sled of s.sleds) {
         const toy = sled.cargo.find(due)
         if (isToy(toy))
-          return mark(sled, 'sled', 'Loaded sled', 'Get the ' + toy.kind + ' from the sled.')
+          return mark(
+            sled,
+            'sled',
+            'Loaded sled',
+            p.hand ? 'Stow your gear to take cargo.' : 'Get the ' + toy.kind + ' from the sled.',
+          )
       }
     }
     const loose = where ?? s.dropped.find((d) => isToy(d.item))
@@ -321,7 +376,6 @@ export function guidance(
         loose.item.wrap ? 'Parcel' : 'Toy',
         loose.item.wrap ? 'Pick up the parcel.' : 'Pick up the toy.',
       )
-    const ready = s.mill.output[0]
     if (ready)
       return mark(
         mill,
@@ -329,21 +383,16 @@ export function guidance(
         'Mill chute',
         s.delivered ? 'Pick up a toy at the chute.' : 'Your first toy is ready! Pick it up.',
       )
-    if (s.shelf.some(isToy)) return { ...places.chest, tip: 'Take the gift off the chest shelf.' }
+    if (arriving)
+      return mark(mill, arriving.kind, 'Mill chute', 'A toy is coming out. Press E at the chute.')
+    if (s.shelf.some(isToy))
+      return { ...places.chest, tip: 'Open the chest with Tab to take the gift.' }
     if (fenLead(s)) return places.fen
   }
-  if (s.mill.output.length && p.hand && canStow(p.hand)) {
-    const slot = p.pack.indexOf(null)
-    const tip =
-      slot >= 0
-        ? 'Press ' + (slot + 1) + ' to stow your gear, then take the toy.'
-        : 'Free your hands to take the toy.'
-    return mark(mill, s.mill.output[0].kind, 'Mill chute', tip)
-  }
-  if (!requested && (Object.values(s.players).some((q) => isToy(q.hand)) || s.fold)) return
-  if (s.mill.running && !p.hand) return
+  if (s.mill.running && available && (!learning(s) || dist(p, mill) < 4)) return
   const kind = nextJob(s, p)
-  if (p.hand?.kind === 'bundle' && !kind)
-    return { ...places.chest, tip: 'Put your bundle in the shared chest.' }
   if (kind) return supply(s, p, kind)
+  if (learning(s)) return prepare(s, p)
+  if (p.hand?.kind === 'bundle')
+    return { ...places.chest, tip: 'Put your bundle in the shared chest.' }
 }

@@ -1,12 +1,12 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { destination, fenLead, guidance } from '../src/client/guide.ts'
-import { queue } from '../src/game/machine.ts'
+import { destination, fenLead, guidance, learning } from '../src/client/guide.ts'
+import { emergenceMs, queue } from '../src/game/machine.ts'
 import { stockYard } from '../src/game/planner.ts'
 import { newElf } from '../src/game/player.ts'
 import { tune } from '../src/game/rules.ts'
 import { newWorld } from '../src/game/world.ts'
-import { patches } from '../src/game/yard.ts'
+import { mill, patches } from '../src/game/yard.ts'
 
 function morning() {
   const s = newWorld(),
@@ -17,7 +17,7 @@ function morning() {
   s.delivered = 8
   s.now = s.started = 1_000
   s.deadline = s.now + tune.duration
-  s.owned.push('axe', 'pickaxe', 'electronic')
+  s.owned.push('pickaxe', 'electronic')
   s.orders = [
     { kind: 'console', day: 3, qty: 1, done: 0 },
     { kind: 'car', day: 3, qty: 3, done: 0 },
@@ -149,7 +149,7 @@ test('The guide distinguishes free belt slots from a trip to the chest', () => {
   const { s, p, next } = morning()
   p.hand = { id: ++s.serial, kind: 'shotgun' }
   p.pack[0] = { id: ++s.serial, kind: 'axe' }
-  assert.match(next()!.tip, /Press 2 to stow/)
+  assert.match(next()!.tip, /Queue a car/)
   assert.equal(next()?.label, 'Magic Mill')
   p.pack[1] = { id: ++s.serial, kind: 'saw' }
   p.pack[2] = { id: ++s.serial, kind: 'pickaxe' }
@@ -157,12 +157,14 @@ test('The guide distinguishes free belt slots from a trip to the chest', () => {
   assert.equal(next()?.label, 'Shared chest')
 })
 
-test('the first chute, carrier and drop have priority over a pinned wood source', () => {
+test('Day one tracks the requested handoffs. Extra drops respect a map pin', () => {
   const { s, p } = morning()
+  s.day = 1
+  s.orders = [{ kind: 'car', day: 1, qty: 3, done: 0 }]
   s.delivered = 0
   s.patches.wood = 4
   const locate = () => guidance(s, p, [], 'wood')
-  assert.equal(locate()?.label, 'Wood')
+  assert.equal(locate()?.label, 'Oak wood')
   const toy = { kind: 'car' as const, id: ++s.serial }
   s.mill.output.push(toy)
   assert.equal(locate()?.label, 'Mill chute')
@@ -174,7 +176,46 @@ test('the first chute, carrier and drop have priority over a pinned wood source'
   p.hand = null
   assert.equal(locate()?.label, 'Parcel')
   s.delivered = 1
-  assert.equal(locate()?.label, 'Wood')
+  assert.equal(locate()?.label, 'Parcel')
+  assert.equal(learning(s), true)
+  s.delivered = s.orders[0].done = 2
+  assert.equal(locate()?.label, 'Parcel')
+  assert.equal(learning(s), true)
+  s.delivered = s.orders[0].done = 3
+  assert.equal(locate()?.label, 'Oak wood')
+  assert.equal(guidance(s, p, [])?.label, 'Parcel')
+  assert.equal(guidance(s, p, [], undefined, false, true), undefined)
+  assert.equal(learning(s), true)
+  s.day = 2
+  s.delivered = 0
+  assert.equal(learning(s), false)
+  assert.equal(guidance(s, p, []), undefined)
+  assert.equal(guidance(s, p, [], undefined, true)?.label, 'Parcel')
+})
+
+test('A hand at the mill counts once. A teammate can supply the rest and take an emerging toy with a tool in hand', () => {
+  const { s, p, next } = morning()
+  s.orders.shift()
+  s.stock.wood = 0
+  s.patches.wood = 5
+  Object.assign(p, { x: mill.x, z: mill.z + 1.8 })
+  p.hand = { kind: 'bundle', id: ++s.serial, items: ['wood'] }
+  assert.match(next()!.tip, /Save your bundle/)
+  const blue = newElf(1, 'other')
+  s.players[blue.id] = blue
+  Object.assign(blue, { x: mill.x + 0.9, z: mill.z + 1.8 })
+  blue.hand = { kind: 'bundle', id: ++s.serial, items: ['wood'] }
+  assert.match(next()!.tip, /Queue a car here/)
+  assert.equal(queue(s, 'car'), undefined)
+  assert.equal(blue.hand, null)
+  assert.equal(p.hand, null)
+  blue.hand = { kind: 'saw', id: ++s.serial }
+  s.now = s.mill.running!.finish - emergenceMs - 1
+  const locate = () => guidance(s, blue, [p], undefined, true)
+  assert.equal(locate(), undefined)
+  s.now++
+  assert.equal(locate()?.label, 'Mill chute')
+  assert.match(locate()!.tip, /coming out/)
 })
 
 test('a requested gift on a parked sled takes priority over a surplus item in the chest', () => {
@@ -196,4 +237,45 @@ test('a requested gift on a parked sled takes priority over a surplus item in th
   assert.match(next()!.tip, /console/i)
   s.shelf.push(...s.sleds[0].cargo.splice(0))
   assert.equal(next()?.label, 'Shared chest')
+})
+
+test('First-day teammates start another car while a friend wraps, even after two deliveries', () => {
+  const { s, p } = morning()
+  s.day = 1
+  s.delivered = 2
+  s.orders = [{ kind: 'car', day: 1, qty: 4, done: 2 }]
+  const blue = newElf(1)
+  s.players[blue.id] = blue
+  p.hand = { kind: 'car', id: ++s.serial }
+  assert.equal(guidance(s, p, [blue])?.label, 'Wrapping table')
+  assert.match(guidance(s, blue, [p])!.tip, /Queue a car/)
+  s.stock.wood = 0
+  s.patches.wood = 6
+  assert.match(guidance(s, blue, [p])!.tip, /Gather 2 oak wood/)
+  p.hp = 0
+  assert.match(guidance(s, blue, [p])!.label, /Revive/)
+})
+
+test('Through the last second of the first day new arrivals can make extras and bank supplies', () => {
+  const { s, p } = morning()
+  s.day = 1
+  s.orders = [{ kind: 'car', day: 1, qty: 6, done: 6 }]
+  s.delivered = 8
+  s.patches.wood = 4
+  const late = newElf(1)
+  s.players[late.id] = late
+  for (const elf of [p, late]) assert.match(guidance(s, elf, [])!.tip, /extra car/)
+  s.stock.wood = 0
+  assert.match(guidance(s, late, [p])!.tip, /another present/)
+  late.hand = { kind: 'bundle', id: ++s.serial, items: ['wood', 'wood'] }
+  assert.match(guidance(s, late, [p])!.tip, /chest for tomorrow/)
+  Object.assign(late, { x: mill.x, z: mill.z + 1.7 })
+  assert.match(guidance(s, late, [p])!.tip, /extra car/)
+  s.dusk = true
+  s.now = s.deadline - 1
+  assert.match(guidance(s, late, [p])!.tip, /chest for tomorrow/)
+  assert.match(guidance(s, p, [late])!.tip, /for tomorrow/)
+  s.phase = 'tally'
+  assert.equal(learning(s), false)
+  assert.equal(guidance(s, p, [late]), undefined)
 })

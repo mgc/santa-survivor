@@ -40,7 +40,7 @@ export class Farming extends Expedition {
   purchase(method: Method) {
     const { s, t } = this
     const mixed = method === 'mixed'
-    const wish: Design[] = ['axe']
+    const wish: Design[] = []
     if (mixed) wish.push('pickaxe', 'electronic', 'mechanical')
     if (mixed || method === 'ribbon') wish.push('ribbon')
     wish.push('walk', 'shoes', 'swiftMill', 'bigChute')
@@ -65,6 +65,7 @@ export class Farming extends Expedition {
   produce(method: Method, surplus: number) {
     const { s, t } = this
     this.first = this.dueAt = this.fenTrip = 0
+    this.lead = 24_000
     const day = s.day
     const startShelf = s.shelf.length
     const jobs = unmade(s)
@@ -72,8 +73,7 @@ export class Farming extends Expedition {
     jobs.car += surplus - varieties
     jobs.train += varieties
     const stored = method === 'store' || method === 'storeBoth'
-    if (s.owned.includes('axe')) this.run(this.tool('a', 'axe'))
-    if (jobs.robot || jobs.console) this.run(this.tool('a', 'pickaxe'))
+    this.prepare(jobs)
     this.run(this.supplies(jobs), this.serve(jobs, stored))
     const manufactureEnd = seconds(s.now - s.started)
     this.waitForBell()

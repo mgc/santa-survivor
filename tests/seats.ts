@@ -66,10 +66,10 @@ try {
   room.advance(tune.tally)
   await agree((q) => q.s.phase === 'snowflake')
   assert.equal(red.s.mill.running!.id, job)
-  red.send('buy', { choice: 'axe', price: 1 })
-  await agree((q) => !!q.s.chosen.axe)
+  red.send('buy', { choice: 'barricade', price: 1 })
+  await agree((q) => !!q.s.chosen.barricade)
   for (const q of members) q.send('ready')
-  await agree((q) => q.s.day === 2 && q.s.phase === 'working' && q.s.owned.includes('axe'))
+  await agree((q) => q.s.day === 2 && q.s.phase === 'working' && q.s.owned.includes('barricade'))
   const deadline = red.s.deadline
   assert.equal(red.s.mill.running!.id, job)
   assert.equal(red.s.orders[0].done, 0)

@@ -158,7 +158,7 @@ function hearth(s: T.Scene, m: Models) {
     solid: cabinWood,
     lit,
     update: (world: World, t: number, level: number, camera: ChaseCamera, me: Vec) => {
-      const cinema = world.phase === 'freedom' || world.phase === 'defeat'
+      const cinema = world.phase === 'freedom'
       cabin.visible = cinema || !camera.hideCabin
       // A porch post is narrow enough to fit entirely inside the camera
       // arm. Hide the post and brackets as a unit before they block a hat.
@@ -403,7 +403,7 @@ export function factory(s: T.Scene, m: Models) {
     beacon.material.opacity = 0.623 + pulse * 1.38
     pickup.visible = signal.visible
     pickup.material.opacity = 0.33 + 0.48 * pulse
-    ribbon.visible = !!world.fold
+    ribbon.visible = world.phase === 'working' && !!world.fold
     ribbon.material.opacity = 0.426 + 0.261 * pulse
   }
 }

@@ -240,11 +240,14 @@ export function lighting(s: T.Scene, renderer: T.WebGLRenderer, paint: T.Texture
     v = new T.Vector3().crossVectors(azimuth, u)
   return (world: World, me: Elf, now: number, camera: T.Camera, progress: number) => {
     const t = (now * 0.001) % 10000
-    const remaining = world.deadline - now
+    // A team wipe can happen while the sun is still high. Hold the light
+    // at the moment they fell, even while the replay vote is open.
+    const early = world.phase === 'defeat' && world.deadline > 0
+    const remaining = world.deadline - (early ? world.started : now)
     const n =
       world.phase === 'waiting'
         ? 0
-        : world.phase === 'working'
+        : world.phase === 'working' || early
           ? T.MathUtils.smoothstep(tune.duskStart - remaining, -25000, tune.duskStart * 0.73)
           : world.phase === 'freedom'
             ? 0.73

@@ -1,0 +1,258 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { Trial } from './simulation.ts'
+import { bench, chest, forest, mill, patches, wood, wrap } from '../src/game/yard.ts'
+import { type Ingredient, type Bundle, type GearItem } from '../src/game/items.ts'
+import { emergenceMs, emerging, millStock, contributing } from '../src/game/machine.ts'
+import { bearing, dist } from '../src/game/geometry.ts'
+import { clear, free } from '../src/game/movement.ts'
+import { target } from '../src/game/interaction.ts'
+import { tune } from '../src/game/rules.ts'
+
+function bundle(t: Trial, ...items: Ingredient[]): Bundle {
+  return { kind: 'bundle', id: ++t.s.serial, items }
+}
+function fullBelt(t: Trial) {
+  const belt: GearItem[] = [
+    { kind: 'saw', id: ++t.s.serial },
+    { kind: 'scissors', id: ++t.s.serial },
+    { kind: 'bow', id: ++t.s.serial },
+  ]
+  t.a.pack = [...belt]
+  return belt
+}
+
+test('the mill charges the operator, then nearby bundles, then storage, leaving other materials in hand', () => {
+  const t = new Trial()
+  const { s, a, b } = t
+  t.by('a', mill, -0.75)
+  t.by('b', mill, 0.75)
+  a.hand = bundle(t, 'stone', 'wood', 'wood', 'berry')
+  b.hand = bundle(t, 'wood', 'cone')
+  const [first, second] = [a.hand.id, b.hand.id]
+  s.stock.wood = 2
+  assert.equal(millStock(s).wood, 5)
+  t.ok('b', 'queue', { choice: 'train', qty: 2 })
+  assert.deepEqual(b.hand, { id: second, kind: 'bundle', items: ['cone'] })
+  assert.deepEqual(a.hand, { id: first, kind: 'bundle', items: ['stone', 'wood'] })
+  assert.equal(s.stock.wood, 2)
+  const available = millStock(s)
+  t.advance(s.mill.running!.duration)
+  assert.deepEqual(millStock(s), available)
+  assert.equal(s.mill.running, null)
+  assert.equal(s.mill.queue[0].qty, 1)
+  s.stock.berry = 1
+  t.step()
+  assert.equal(s.stock.wood, 1)
+  assert.equal(s.stock.berry, 0)
+  assert.equal(s.mill.queue.length, 0)
+  assert.deepEqual(a.hand.items, ['stone'])
+})
+
+test('a waiting job starts on arrival without E, never consumes remote, disconnected or downed hands', () => {
+  const t = new Trial()
+  const { s, b } = t
+  t.by('a', mill)
+  t.by('b', chest)
+  b.hand = bundle(t, 'wood', 'wood')
+  t.ok('a', 'queue', { choice: 'car' })
+  assert.equal(s.mill.running, null)
+  assert.equal(millStock(s).wood, 0)
+  t.by('b', mill, 1.25)
+  for (const bad of [{ connected: false }, { hp: 0 }, { on: 'a' }, { sled: 55 }]) {
+    assert(!contributing(s, { ...b, ...bad }))
+  }
+  b.yaw += Math.PI
+  assert.equal(millStock(s).wood, 2)
+  t.step()
+  assert.equal(b.hand, null)
+  assert.equal(s.stock.wood, 0)
+  assert.equal(t.s.mill.running?.kind, 'car')
+  assert.equal(t.s.mill.queue.length, 0)
+})
+
+test('the very first visible conveyor frame permits exactly one claim and promotes the next paid job', () => {
+  const t = new Trial()
+  const { s, a, b } = t
+  t.by('a', mill, -0.65)
+  t.by('b', mill, 0.65)
+  a.hand = { id: ++s.serial, kind: 'saw' }
+  const saw = a.hand
+  s.stock.wood = 4
+  t.ok('a', 'queue', { choice: 'car', qty: 2 })
+  const first = s.mill.running!
+  t.advance(first.duration - emergenceMs - 1)
+  assert.equal(target(a, s)?.menu, 'mill')
+  assert.equal(emerging(s), undefined)
+  t.advance(1)
+  assert.equal(emerging(s)?.id, first.id)
+  assert.equal(target(a, s)?.label, 'Take Wooden car')
+  assert.equal(target(b, s)?.label, 'Take Wooden car')
+  t.send('a', 'e')
+  t.send('b', 'e')
+  assert.deepEqual(a.hand, { kind: 'car', id: first.id })
+  assert.equal(b.hand, null)
+  assert.equal(a.pack[0], saw)
+  assert.equal(s.made, 1)
+  const second = s.mill.running!
+  assert.notEqual(second.id, first.id)
+  assert.equal(second.finish, s.now + second.duration)
+  assert.equal(s.stock.wood, 0)
+  t.advance(emergenceMs)
+  assert.equal(s.mill.output.length, 0)
+  t.advance(second.finish - s.now)
+  assert.equal(s.made, 2)
+  assert.deepEqual(s.mill.output, [{ id: second.id, kind: 'car' }])
+})
+
+test('the chute stays FIFO throughout emergence, occupied hands cannot claim or accelerate it', () => {
+  const t = new Trial()
+  const { s, a, b } = t
+  t.by('a', mill, -0.7)
+  t.by('b', mill, 0.7)
+  s.stock.wood = 4
+  t.ok('a', 'queue', { choice: 'car', qty: 2 })
+  t.advance(s.mill.running!.duration)
+  const paid = s.mill.running!
+  const previous = s.mill.output[0]
+  t.advance(paid.duration - emergenceMs)
+  t.send('a', 'e')
+  assert.equal(a.hand, previous)
+  assert.equal(s.mill.running, paid)
+  assert.equal(target(a, s)?.menu, 'mill')
+  t.send('a', 'e', {}, a.yaw, 120)
+  assert.equal(s.made, 1)
+  t.send('b', 'e')
+  assert.equal(b.hand?.id, paid.id)
+  assert.equal(s.made, 2)
+  assert.equal(s.mill.running, null)
+})
+
+test('crafting with occupied hands tosses distinct paid items from the bench, even with a full shelf', () => {
+  const t = new Trial()
+  const { s, a } = t
+  t.by('a', bench)
+  s.shelf = Array.from({ length: tune.shelf }, () => ({ kind: 'car', id: ++s.serial }))
+  const existing = (a.hand = bundle(t, 'ice'))
+  s.stock.stick = 4
+  s.stock.stone = 2
+  t.ok('a', 'craft', { choice: 'axe', qty: 2 })
+  assert.equal(a.hand, existing)
+  assert.equal(s.shelf.length, tune.shelf)
+  assert.equal(s.dropped.length, 2)
+  assert.equal(s.stock.stick + s.stock.stone, 0)
+  const [u, v] = s.dropped
+  assert.notEqual(u.item.id, v.item.id)
+  assert(dist(u, v) > 0.67)
+  for (const drop of s.dropped) {
+    assert.deepEqual(drop.from, bench)
+    assert.equal(drop.at, s.now)
+    assert.equal(drop.item.kind, 'axe')
+    assert(free(drop, 0.42, s) && clear(a, drop, undefined, s))
+    assert(dist(drop, a) <= tune.reach.drop)
+  }
+  t.ok('a', 'x')
+  assert.notEqual(target(a, s)?.kind, 'drop')
+  t.advance(tune.flight)
+  t.ok('a', 'e', {}, bearing(a, u))
+  assert.equal(t.a.hand?.kind, 'axe')
+})
+
+test('tools and weapons stow automatically for loot and harvesting, or land beside a full belt', () => {
+  for (const full of [false, true]) {
+    const t = new Trial()
+    const { s, a } = t
+    const belt = full ? fullBelt(t) : []
+    t.by('a', wood)
+    const bow = (a.hand = { kind: 'bow', id: ++s.serial })
+    t.ok('a', 'e')
+    assert.equal(t.a.hand?.kind, 'bundle')
+    if (full) {
+      assert.deepEqual(a.pack, belt)
+      assert.equal(s.dropped[0].item, bow)
+      assert(dist(a, s.dropped[0]) <= tune.reach.drop)
+    } else assert.equal(a.pack[0], bow)
+    t.by('a', chest)
+    t.ok('a', 'e')
+    t.by('a', { x: 0, z: 8 })
+    const axe = (a.hand = { kind: 'axe', id: ++s.serial })
+    const parcel = { kind: 'car', wrap: 'basic', id: ++s.serial } as const
+    s.dropped.push({ item: parcel, x: 0, z: 8, from: { x: 0, z: 8 }, at: s.now })
+    t.advance(tune.flight)
+    t.ok('a', 'e')
+    assert.equal(a.hand, parcel)
+    assert(!s.dropped.some((d) => d.item === parcel))
+    if (full) {
+      assert.deepEqual(a.pack, belt)
+      assert.equal(s.dropped.at(-1)?.item, axe)
+    } else assert.equal(a.pack[1], axe)
+  }
+})
+
+test('stale pickups and missed snatches never release tools, successful ones preserve all serials', () => {
+  const t = new Trial()
+  const { s, a, b } = t
+  fullBelt(t)
+  t.by('a', chest)
+  const tool = (a.hand = { kind: 'axe', id: ++s.serial })
+  t.send('a', 'take', { id: 124 })
+  t.send('a', 'snatch')
+  assert.equal(a.hand, tool)
+  assert.equal(s.dropped.length, 0)
+  const saw = { kind: 'saw', id: ++s.serial } as const
+  s.shelf.push(saw)
+  t.ok('a', 'take', { id: saw.id })
+  assert.equal(a.hand, saw)
+  assert.equal(s.dropped[0].item, tool)
+  t.by('a', { x: 0, z: 4 })
+  t.by('b', a, 0, -1.4)
+  const cone = (b.hand = bundle(t, 'cone'))
+  t.ok('a', 'snatch')
+  assert.equal(b.hand, null)
+  assert.equal(a.hand, cone)
+  assert.equal(s.dropped[1].item, saw)
+})
+
+test('a full belt cannot obstruct a valid chop, a barrel pickup or parcel collection', () => {
+  const t = new Trial()
+  const { s, a } = t
+  fullBelt(t)
+  const oak = patches.find((q) => q.tool === 'axe')!
+  t.by('a', oak)
+  const axe = (a.hand = { kind: 'axe', id: ++s.serial })
+  t.ok('a', 'click', { choice: oak.id })
+  assert.equal(t.a.hand?.kind, 'bundle')
+  assert.equal(s.dropped[0].item, axe)
+  t.ok('a', 'x')
+  const barrel = s.barrels[0]
+  t.by('a', barrel)
+  const cane = (a.hand = { kind: 'cane', id: ++s.serial })
+  t.ok('a', 'e')
+  assert.equal(barrel.carrier, a.id)
+  assert.equal(s.dropped.at(-1)?.item, cane)
+  t.ok('a', 'x')
+  t.by('a', wrap)
+  const blade = (a.hand = { kind: 'sword', id: ++s.serial })
+  const toy = { kind: 'car', id: ++s.serial, wrap: 'basic' } as const
+  s.fold = { toy, owner: 'b', wrap: 'basic', finish: s.now, duration: tune.fold }
+  t.ok('a', 'e')
+  assert.equal(a.hand, toy)
+  assert.equal(s.dropped.at(-1)?.item, blade)
+})
+
+test('small trees explain how to find oak wood and never consume the axe or damage scenery', () => {
+  const t = new Trial()
+  const { s, a } = t
+  const axe = (a.hand = { kind: 'axe', id: ++s.serial })
+  const counts = { ...s.patches }
+  let tried = 0
+  for (const q of forest) {
+    t.by('a', q)
+    if (!free(a, 0.42, s) || !clear(a, q, 'forest', s) || target(a, s)?.kind !== 'sapling') continue
+    assert.match(t.send('a', 'e')!, /Too small .*Chop a big oak tree/)
+    assert.equal(a.hand, axe)
+    if (++tried === 10) break
+  }
+  assert.equal(tried, 10)
+  assert.deepEqual(s.patches, counts)
+})

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { bearing, type Vec } from '../src/game/geometry.ts'
 import { price, designs, type Design } from '../src/game/designs.ts'
 import type { Action } from '../src/game/player.ts'
+import type { Difficulty } from '../src/game/difficulty.ts'
 import { tune } from '../src/game/rules.ts'
 import { Shift } from '../src/game/shift.ts'
 import { chest, bench, mill, wrap, tree } from '../src/game/yard.ts'
@@ -23,12 +24,13 @@ export class Trial {
   get b() {
     return this.s.players.b
   }
-  constructor(crew = 2, seed = 72566) {
+  constructor(crew = 2, seed = 72566, difficulty: Difficulty = 'easy') {
     this.game = new Shift(seed)
     for (const id of 'abcdef'.slice(0, crew)) {
       this.game.join(id, 1_000_000)
       this.ids.push(id)
     }
+    if (difficulty !== 'easy') this.ok('a', 'difficulty', { choice: difficulty })
     this.unanimous()
   }
   send(id: string, key: Action['key'], args: Choice = {}, yaw = this.s.players[id].yaw, delay = 0) {

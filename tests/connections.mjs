@@ -43,7 +43,12 @@ export async function controls(d, report) {
   const blue = await d.open(link, 1)
   await ready(d.crew)
   await r.bringToFront()
-  await r.mouse.click(622, 325)
+  // Let Chromium focus this window and deliver the move from the lobby
+  // button before the pointer goes down. A drag rotates the camera.
+  await r.waitForFunction(() => document.hasFocus())
+  await r.mouse.move(622, 325)
+  await r.mouse.down()
+  await r.mouse.up()
   await r.waitForFunction(() => document.pointerLockElement === document.querySelector('#yard'))
   await r.mouse.move(740, 316)
   await until(() => Math.abs(red.input?.yaw) > 0.12, 2500, 'no captured yaw')

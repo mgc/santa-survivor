@@ -2,7 +2,7 @@ import * as T from 'three'
 import { clamp, dist, type Vec } from './game/geometry.ts'
 import { type Elf } from './game/player.ts'
 import { type World } from './game/world.ts'
-import { mill, chest, tree } from './game/yard.ts'
+import { mill, chest, tree, wrap } from './game/yard.ts'
 import { attackSpec, coalFlight, santaTempo } from './game/combat.ts'
 import { audio } from './audio.ts'
 import { tallyCues } from './client/tally-timing.ts'
@@ -146,6 +146,29 @@ export function effects(s: T.Scene) {
       const side = pan(mill) * 0.82
       sounds.ambience('clockwork', level * 0.47, rpm, side)
       sounds.ambience('flywheel', level * 0.316, rpm * 1.12, side)
+      const fold = state.phase === 'working' && !state.fold?.toy.wrap ? state.fold : null
+      const progress = fold ? clamp(1 - (fold.finish - now) / fold.duration, 0, 1) : 0
+      const nearTable = fold ? close(wrap) * (1 - T.MathUtils.smoothstep(dist(me, wrap), 4, 19)) : 0
+      const snip = fold?.lastBoost ? clamp(1 - (now - fold.lastBoost) / 480, 0, 1) : 0
+      const pitch = (fold?.wrap === 'bag' ? 1.18 : 0.94) + 0.15 * progress + 0.21 * snip
+      sounds.ambience(
+        'paper',
+        nearTable * (0.39 + 0.07 * Math.sin(progress * Math.PI)),
+        pitch,
+        pan(wrap),
+      )
+      if (fold && progress >= 0.76 && changed('bow', fold.toy.id))
+        sounds.play('glitter', 0.23 * nearTable, 1.27, pan(wrap))
+      // Ready can be the gesture that starts decoding audio. Retry only during
+      // the opening beat, and latch the cue once the source actually starts.
+      if (
+        state.phase === 'working' &&
+        elapsed >= 320 &&
+        elapsed < 1000 &&
+        !events.has('morning') &&
+        sounds.play('cowbells', 0.28, 1.35)
+      )
+        events.set('morning', state.round)
       if (changed('phase', state.round)) {
         if (state.phase === 'tally' && elapsed < 340) sounds.play('bell', 0.41)
         if (state.phase === 'siege' && elapsed < 340) sounds.play('ominous', 0.51)
@@ -231,7 +254,7 @@ export function effects(s: T.Scene) {
           }
         }
         if (changed('wrap', state.fold?.toy.id ?? 0) && state.fold)
-          sounds.play('wrap', 0.6 * close(state.players[state.fold.owner] ?? mill))
+          sounds.play('wrap', 0.39 * nearTable, 1.09, pan(wrap))
         for (const v of state.sleds) {
           const age = now - (v.unloadedAt ?? 0)
           if (v.unloadedAt && age >= 585 && age < 1030 && changed('unload' + v.id, v.unloadedAt)) {

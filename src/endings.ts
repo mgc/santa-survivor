@@ -1,22 +1,21 @@
 import * as T from 'three'
 import type { Elf } from './game/player.ts'
 import type { World } from './game/world.ts'
-import { bearing, clamp, type Vec } from './game/geometry.ts'
+import { clamp, type Vec } from './game/geometry.ts'
 import { canStow } from './game/items.ts'
 import { elevation } from './game/terrain.ts'
-import { mill } from './game/yard.ts'
-import { Models, contact, glow, random } from './models.ts'
+import { aftermath } from './aftermath.ts'
+import type { ChaseCamera } from './camera.ts'
+import { Models, glow, random } from './models.ts'
 import { lens } from './holiday.ts'
-
-const dyes = [0xe71b0e, 0x2051ba, 0x158137, 0xe98912, 0x8235ad, 0x0aaa9d]
 
 // All three cuts are visual. Nothing here creates a job or changes a seat,
 // the actual Santa's health, a score, a station or the campaign ledger.
 export function finales(scene: T.Scene, m: Models) {
-  const victory = new T.Group(),
-    loss = new T.Group()
-  scene.add(victory, loss)
-  victory.visible = loss.visible = false
+  const defeat = aftermath()
+  const victory = new T.Group()
+  scene.add(victory)
+  victory.visible = false
   m.make('Breach', victory, -6.22, 0, 2.416)
   const planks = [-1, 0, 1].map((d, i) => {
     const b = m.make('Broken', victory, -6.13 + d * 2.54, 0.009, 3.321 + 0.239 * Math.cos(d * 2))
@@ -50,23 +49,9 @@ export function finales(scene: T.Scene, m: Models) {
     lantern.add(pool)
     return { light, pool }
   })
-  const wool = m.painted.clone()
-  wool.onBeforeCompile = m.painted.onBeforeCompile
-  const hat = m.make('FallenCap', loss, 6.487, 0.159, -4.49, 1.18, wool)
-  hat.rotation.y = -2.229
-  m.make('CapThread', hat)
-  contact(hat, 1.45, 0.92, 0.874).position.set(0.046, 0.004, -0.011)
-  contact(hat, 0.86, 0.413, 0.831).position.set(0.431, 0.006, 0.061)
-  const car = m.make('Roadster', loss, mill.x, 0.488, mill.z + 0.373, 1.071)
-  car.rotation.y = -0.702
-  const tool = m.make('KitAxe', loss, 6.01, 0.232, -3.78)
-  tool.rotation.set(0.033, 1.179, 1.636, 'YXZ')
-  const ruin = m.make('Broken', loss, 8.694, 0.057, -0.728, 1.48)
-  ruin.rotation.set(0.296, 0.483, 0.063)
-  function stage(s: World, people: Elf[], t: number, camera: T.PerspectiveCamera) {
+  function stage(s: World, people: Elf[], t: number, camera: ChaseCamera) {
     let cinema: (Vec & { yaw: number }) | undefined
     victory.visible = s.phase === 'freedom'
-    loss.visible = s.phase === 'defeat'
     let actors = people
     if (victory.visible) {
       const size = people.length
@@ -133,17 +118,8 @@ export function finales(scene: T.Scene, m: Models) {
           chopAt: 0,
         }
       })
-    } else if (loss.visible) {
-      const slow = T.MathUtils.smoothstep(t, 0, 5.2)
-      const eye = { x: 3.468 - 0.098 * slow, z: -6.106 + 0.096 * slow }
-      const santa = { x: 13.86, z: 4.821 - 0.83 * slow }
-      lens(camera, 50.2)
-      camera.position.set(eye.x, 1.028 + 0.042 * slow, eye.z)
-      camera.lookAt(8.94, 1.553, -3.63)
-      cinema = { ...santa, yaw: bearing(santa, eye) }
-      const first = Math.min(...people.map((p) => p.i))
-      wool.color.setHex(dyes[first])
-      actors = []
+    } else if (s.phase === 'defeat') {
+      actors = defeat(s, people[0], t, camera)
     }
     if (cinema) camera.updateMatrixWorld()
     return { cinema, actors }

@@ -2,14 +2,15 @@ import { bearing, dist, type Vec } from './geometry.ts'
 import { canStow, isToy, itemName, ingredients } from './items.ts'
 import { above, cargoSize, nearestSled } from './hauling.ts'
 import { hasBench } from './designs.ts'
-import { clear, near } from './movement.ts'
-import { collectFold, fold, start } from './machine.ts'
+import { aiming, clear, near } from './movement.ts'
+import { collectFold, emerging, fold, takeToy } from './machine.ts'
+import { preparePickup } from './drops.ts'
 import { takeBarrel, store, deposit, place, placement, flightTime } from './inventory.ts'
 import { stage } from './orders.ts'
 import type { Elf } from './player.ts'
 import { tune } from './rules.ts'
 import { live, online, type Barrel, type Drop, type World, type Sled } from './world.ts'
-import { bench, mill, chest, wrap, patches, tree, type Patch } from './yard.ts'
+import { bench, mill, chest, wrap, patches, tree, nearby, type Patch } from './yard.ts'
 export { assist } from './machine.ts'
 export { placement, type Placement } from './inventory.ts'
 
@@ -20,6 +21,7 @@ export type Target = {
   kind:
     | 'revive'
     | 'tree'
+    | 'sapling'
     | 'drop'
     | 'gather'
     | 'mill'
@@ -41,6 +43,10 @@ export type Target = {
 }
 const full = 'Empty your hands first'
 const aimScore = (p: Elf, v: Vec) => dist(p, v) - 0.9 * Math.cos(bearing(p, v) - p.yaw)
+// Looking down the line of a new drop should win over the bundle
+// directly under the elf, whose bearing is effectively arbitrary.
+const dropScore = (p: Elf, v: Drop) => (dist(p, v) < tune.radius ? 0.66 : aimScore(p, v))
+
 export function stationAt(p: Elf, s: World) {
   if (!live(s) || !p.hp || p.sled || p.on || above(s, p)) return
   return stationIds
@@ -52,8 +58,8 @@ function atStation(p: Elf, s: World, k: Station): Target {
   const pos = stations[k]
   if (k === 'mill') {
     if (s.phase === 'siege') return { kind: k, pos, label: 'Mill', blocked: 'The mill is closed' }
-    if (s.mill.output.length && !p.hand)
-      return { kind: k, pos, label: 'Take ' + itemName(s.mill.output[0]) }
+    const toy = s.mill.output[0] ?? emerging(s)
+    if (toy && (!p.hand || canStow(p.hand))) return { kind: k, pos, label: 'Take ' + itemName(toy) }
     return { kind: k, pos, label: 'Magic Mill', menu: k }
   }
   if (k === 'bench') return { kind: k, pos, label: 'Workbench', menu: k }
@@ -73,7 +79,7 @@ function atStation(p: Elf, s: World, k: Station): Target {
       : f
         ? !f.toy.wrap
           ? 'Wrapping…'
-          : p.hand && p.hand.kind !== 'scissors'
+          : p.hand && !canStow(p.hand)
             ? full
             : undefined
         : !isToy(p.hand)
@@ -82,6 +88,11 @@ function atStation(p: Elf, s: World, k: Station): Target {
             ? 'Carry the parcel to the fir'
             : undefined
   return { kind: k, pos, label: f ? 'Take parcel' : 'Wrap', blocked }
+}
+
+function harvestLabel(a: Patch) {
+  if (a.tool) return a.tool === 'axe' ? 'Chop oak wood' : 'Mine ore'
+  return 'Take ' + ingredients[a.item].singular
 }
 
 function harvestBlock(s: World, p: Elf, patch: Patch) {
@@ -102,8 +113,7 @@ function harvestBlock(s: World, p: Elf, patch: Patch) {
     if (patch.tool) return 'Unload your bundle before equipping the ' + patch.tool
   }
   if (patch.tool && p.hand?.kind !== patch.tool) return 'Equip the ' + patch.tool
-  if (patch.tool && !p.pack.includes(null)) return 'Clear a belt slot for the ' + patch.tool
-  if (!patch.tool && p.hand && p.hand.kind !== 'bundle') return 'Stow or drop your item first'
+  if (!patch.tool && p.hand && p.hand.kind !== 'bundle' && !canStow(p.hand)) return full
   if (!s.patches[patch.id]) return 'This patch is spent'
 }
 
@@ -113,8 +123,6 @@ function harvest(s: World, p: Elf, patch: Patch) {
   if (patch.tool && canStow(p.hand)) {
     if (p.chopAt && s.now - p.chopAt < tune.chopDelay) return
     p.chopAt = s.now
-    p.pack[p.pack.indexOf(null)] = p.hand
-    p.hand = null
     s.flashes.push({
       id: ++s.serial,
       at: s.now,
@@ -124,6 +132,7 @@ function harvest(s: World, p: Elf, patch: Patch) {
       from: { x: p.x, z: p.z },
     })
   }
+  if (canStow(p.hand)) preparePickup(s, p)
   if (!p.hand) p.hand = { kind: 'bundle', id: ++s.serial, items: [] }
   if (p.hand.kind !== 'bundle') return full
   const qty = Math.min(s.patches[patch.id], patch.tool ? tune.capacity : 1)
@@ -204,10 +213,20 @@ export function target(p: Elf, s: World): Target | undefined {
   if (v && p.sled) return sledTarget(s, p, v)
   const drop = s.dropped
     .filter((c) => s.now >= c.at + flightTime(c) && near(p, c, tune.reach.drop, undefined, s))
-    .sort((a, b) => aimScore(p, a) - aimScore(p, b))[0]
-  if (drop && !p.hand && !p.on)
+    .sort((a, b) => dropScore(p, a) - dropScore(p, b))[0]
+  const available = !p.hand || canStow(p.hand)
+  // A side pile left during repeated chopping or mining must not steal
+  // the aimed tool action. Turning toward the pile still picks it up.
+  if (drop && available && !p.on && (p.hand?.kind === 'axe' || p.hand?.kind === 'pickaxe')) {
+    const site = patches.find(
+      (a) =>
+        a.tool === p.hand?.kind && s.patches[a.id] && aiming(p, a, tune.reach.patch, 0.76, a.id, s),
+    )
+    if (site) return { kind: 'gather', pos: site, label: harvestLabel(site), patch: site }
+  }
+  if (drop && available && !p.on)
     return { kind: 'drop', pos: drop, drop, label: 'Pick up ' + itemName(drop.item) }
-  if (!p.hand && !p.on && !p.y) {
+  if (available && !p.on && !p.y) {
     const barrel = s.barrels
       .filter(
         (b) => !b.carrier && b.explodeAt === undefined && near(p, b, tune.reach.drop, undefined, s),
@@ -241,12 +260,7 @@ export function target(p: Elf, s: World): Target | undefined {
     const blocked = harvestBlock(s, p, a),
       n = aimScore(p, a) + (blocked ? 1.6 + (a.high ?? 0) * 0.1 : 0)
     if (n >= score) continue
-    const label = a.tool
-      ? a.tool === 'axe'
-        ? 'Chop timber'
-        : 'Mine ore'
-      : 'Take ' + ingredients[a.item].singular
-    best = { kind: 'gather', pos: a, label, patch: a, blocked }
+    best = { kind: 'gather', pos: a, label: harvestLabel(a), patch: a, blocked }
     score = n
   }
   if (v && !p.on && (!best || best.blocked || (p.hand && aimScore(p, v) < score - 0.2)))
@@ -255,6 +269,19 @@ export function target(p: Elf, s: World): Target | undefined {
   if (pos && p.hand)
     return { kind: 'place', pos, label: 'Place ' + itemName(p.hand), blocked: pos.blocked }
   if (best) return best
+  if (!p.on && p.hand?.kind === 'axe') {
+    for (const trunk of nearby(p.x, p.z)) {
+      if (trunk.site !== 'forest') continue
+      if (aiming(p, trunk, tune.reach.patch, 0.72, 'forest', s)) {
+        return {
+          kind: 'sapling',
+          pos: trunk,
+          label: 'Chop oak wood',
+          blocked: 'Too small · Chop a big oak tree',
+        }
+      }
+    }
+  }
   if (drop && !p.on)
     return { kind: 'drop', pos: drop, drop, label: 'Pick up ' + itemName(drop.item), blocked: full }
 }
@@ -299,6 +326,7 @@ export function use(p: Elf, s: World, site?: string, paper?: string) {
       takeBarrel(s, p, q.barrel!)
       break
     case 'drop':
+      if (!preparePickup(s, p)) return full
       p.hand = q.drop!.item
       s.dropped.splice(s.dropped.indexOf(q.drop!), 1)
       break
@@ -308,8 +336,7 @@ export function use(p: Elf, s: World, site?: string, paper?: string) {
     case 'gather':
       return harvest(s, p, q.patch!)
     case 'mill':
-      p.hand = s.mill.output.shift() ?? null
-      start(s)
+      takeToy(s, p)
       break
     case 'chest':
       return store(s, p)

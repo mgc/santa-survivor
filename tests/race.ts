@@ -125,10 +125,10 @@ try {
   await until((d) => d.s.phase === 'snowflake')
   t.change((s) => {
     s.bank = 1
-    s.owned = ['basic', 'wooden']
+    s.owned = ['basic', 'wooden', 'axe']
   })
   await until((d) => d.s.bank === 1)
-  red.send('buy', { choice: 'axe' })
+  red.send('buy', { choice: 'barricade' })
   blue.send('buy', { choice: 'cane' })
   await until((d) => d.s.bank === 0)
   await delay(100)
@@ -138,10 +138,10 @@ try {
   const won = Object.keys(red.s.chosen)[0]
   blue.send('undo', { choice: won })
   await until((d) => d.s.bank === 1)
-  red.send('buy', { choice: 'axe' })
-  blue.send('buy', { choice: 'axe' })
-  await until((d) => d.s.bank === 0 && !!d.s.chosen.axe)
-  assert.deepEqual(Object.keys(red.s.chosen), ['axe'])
+  red.send('buy', { choice: 'barricade' })
+  blue.send('buy', { choice: 'barricade' })
+  await until((d) => d.s.bank === 0 && !!d.s.chosen.barricade)
+  assert.deepEqual(Object.keys(red.s.chosen), ['barricade'])
   const token = blue.room.reconnectionToken
   const blueId = blue.room.sessionId
   await blue.room.leave(false)
@@ -154,14 +154,14 @@ try {
   passed('Reservation reconnect during voting keeps the seat and shared edit')
   blue.send('ready')
   await until((d) => d.s.players[blueId].ready)
-  red.send('undo', { choice: 'axe' })
+  red.send('undo', { choice: 'barricade' })
   await until((d) => !d.s.players[blueId].ready)
-  red.send('buy', { choice: 'axe' })
+  red.send('buy', { choice: 'barricade' })
   await until((d) => d.s.bank === 0)
   red.send('ready')
   blue.send('ready')
   await until((d) => d.s.phase === 'working' && d.s.day === 2)
-  assert.equal(t.s.owned.filter((k) => k === 'axe').length, 1)
+  assert.equal(t.s.owned.filter((k) => k === 'barricade').length, 1)
   passed('Edit cancels consent and unanimous ready installs exactly once')
 
   // Join on the downswing, then drop the target after the bird has
@@ -220,7 +220,6 @@ try {
   t.change((s) => {
     s.bank = 60
     s.owned.push(
-      'axe',
       'pickaxe',
       'mechanical',
       'electronic',

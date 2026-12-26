@@ -199,7 +199,7 @@ try {
       crew[0].pack = [null, null, null]
     })
     t.pose(0, site.x - 1.9 * Math.sin(yaw), site.z + 1.9 * Math.cos(yaw), yaw)
-    const label = tool === 'axe' ? 'Chop timber' : 'Mine ore'
+    const label = tool === 'axe' ? 'Chop oak wood' : 'Mine ore'
     await text('#prompt', label)
     await text('#context', label)
     // Let the follow camera catch up to this fixture's move to the trail.
@@ -213,9 +213,7 @@ try {
     await sleep(165)
     await shot(red, site.item)
   }
-  mark(
-    'Captured clicks chop a tall timber pine and mine ore, leaving the matching tool on the belt.',
-  )
+  mark('Captured clicks chop a big oak and mine ore, leaving the matching tool on the belt.')
   // One shared table, two independent finishes. Choose with empty hands
   // before a trip, change an active choice and switch back to basic.
   const paper = { Red: [], Blue: [] }

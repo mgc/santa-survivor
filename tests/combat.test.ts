@@ -46,7 +46,7 @@ test('clicking an axe or pickaxe strikes just the nearest exposed foe without co
     const t = new Trial()
     const { a, b, s } = t
     const cfg = weaponStats[tool]
-    s.owned.push(tool)
+    if (!s.owned.includes(tool)) s.owned.push(tool)
     const item = { id: ++s.serial, kind: tool }
     a.hand = item
     t.by('a', { x: 0, z: 7 }, 0, 0)
@@ -78,7 +78,7 @@ test('a click with a live job ID can defend the mill or help the job, never both
   const t = new Trial()
   const { a, s } = t
   t.by('a', mill)
-  s.owned.push('axe', 'saw')
+  s.owned.push('saw')
   s.stock.wood = 2
   t.ok('a', 'queue', { choice: 'car' })
   const job = s.mill.running!
@@ -196,7 +196,7 @@ test('a crawling elf stays where they fell, can move, and a revive overrides a r
   assert.equal(t.a.hand?.kind, 'car')
 })
 
-test('one Workbench installs with the first defense, paid twice for two kits, X leaves loose gear inert, valid placement survives dawn', () => {
+test('the starter Workbench builds defenses, paid twice for two kits, X leaves loose gear inert, valid placement survives dawn', () => {
   const t = new Trial(),
     { s, a } = t
   s.made = 4
@@ -207,8 +207,11 @@ test('one Workbench installs with the first defense, paid twice for two kits, X 
   t.by('a', bench)
   t.ok('a', 'craft', { choice: 'trap', qty: 2 })
   assert.equal(s.stock.stick + s.stock.stone, 0)
-  assert.equal(s.shelf.length, 1)
-  assert.equal(s.shelf[0].kind, 'trap')
+  assert.equal(s.shelf.length, 0)
+  assert.equal(s.dropped.length, 1)
+  assert.equal(s.dropped[0].item.kind, 'trap')
+  assert.deepEqual(s.dropped[0].from, bench)
+  const loose = s.dropped[0]
   assert.equal(a.hand?.kind, 'trap')
   assert.equal(s.made, 0)
   assert.equal(s.defenses.length, 0)
@@ -216,7 +219,7 @@ test('one Workbench installs with the first defense, paid twice for two kits, X 
   assert(!placement(a, s)?.blocked)
   t.ok('a', 'x')
   assert.equal(s.defenses.length, 0)
-  assert.equal(s.dropped[0].item.kind, 'trap')
+  assert.equal(s.dropped[1].item.kind, 'trap')
   t.advance(tune.flight)
   t.ok('a', 'e')
   t.by('b', a, 1, 0)
@@ -224,7 +227,8 @@ test('one Workbench installs with the first defense, paid twice for two kits, X 
   t.advance(tune.windup)
   assert.equal(a.hand, null)
   t.advance(tune.flight)
-  t.ok('a', 'e', {}, bearing(a, s.dropped[0]))
+  t.ok('a', 'e', {}, bearing(a, s.dropped[1]))
+  assert.deepEqual(s.dropped, [loose])
   const trap = t.a.hand!
   t.by('a', tree, 0, 2.4)
   assert(placement(a, s)?.blocked)
@@ -378,7 +382,7 @@ test('only damaging bites emit victim cues, including when the last elf falls', 
     assert(!s.flashes.some((f) => f.victimId))
     t.game.step(Math.max(e.readyAt, a.healAt + 2000))
     t.game.step(e.attackAt)
-    assert.equal(s.phase, 'tally')
+    assert.equal(s.phase, 'defeat')
     for (const p of [a, b]) {
       const events = s.flashes.filter((f) => f.victimId === p.id)
       assert.equal(events.filter((f) => f.kind === kind + 'Bite').length, 1)
@@ -393,34 +397,71 @@ test('only damaging bites emit victim cues, including when the last elf falls', 
   }
 })
 
-test('a non-final wipe closes the shift early, retains work and pays once; a final wipe evaluates the ledger first', () => {
-  const t = new Trial(),
-    { s } = t
-  s.made = 1
-  for (const p of [t.a, t.b]) p.hp = 0
-  t.step()
-  assert.equal(s.phase, 'tally')
-  assert.equal(s.tally?.earned, 2)
-  t.reveal()
-  t.unanimous()
-  assert.equal(t.a.hp, 100)
-  assert.equal(t.b.hp, 100)
-  assert.equal(s.score, 2)
-  for (const complete of [false, true]) {
-    const q = new Trial()
-    q.s.day = 5
-    if (complete) for (const o of q.s.orders) o.done = o.qty
-    q.a.hp = q.b.hp = 0
-    q.s.made = 3
-    q.step()
-    assert.equal(q.s.tally?.earned, 3)
-    q.reveal()
-    assert.equal(q.s.phase, complete ? 'vacation' : 'siege')
-    if (!complete) {
-      assert.equal(q.a.hp, 100)
-      assert.equal(q.b.hp, 100)
-      assert(q.s.enemies.some((e) => e.kind === 'santa'))
+test('a full wipe takes priority over pay, upgrades, vacation and the final siege', () => {
+  for (const day of [1, 3, 5]) {
+    for (const complete of [false, true]) {
+      const t = new Trial()
+      const { s, a, b } = t
+      s.day = day
+      if (complete) for (const o of s.orders) o.done = o.qty
+      a.hp = b.hp = 0
+      s.made = 3
+      const { deadline, round } = s
+      t.step()
+      assert.equal(s.phase, 'defeat')
+      assert.equal(s.deadline, deadline)
+      assert.equal(s.round, round + 1)
+      assert.equal(s.started, s.now)
+      assert.equal(s.tally, null)
+      assert.equal(s.bank, 0)
+      assert.equal(s.score, 0)
+      assert.deepEqual(
+        s.defeated?.map((p) => [p.id, p.hp, p.y]),
+        [
+          ['a', 0, 0],
+          ['b', 0, 0],
+        ],
+      )
+      t.advance(tune.duration * 2)
+      assert.equal(s.phase, 'defeat')
+      assert.equal(s.round, round + 1)
+      t.unanimous()
+      assert.equal(t.s.phase, 'working')
+      assert.equal(t.s.day, 1)
+      assert.equal(t.s.defeated, undefined)
+      assert.equal(t.a.hp + t.b.hp, 200)
     }
+  }
+})
+
+test('a team-killing fuse beats the bell only if it expired before collection', () => {
+  for (const offset of [-1, 0]) {
+    const t = new Trial()
+    const { s, a, b } = t
+    const barrel = s.barrels[0]
+    t.by('a', barrel, -0.5, 1)
+    t.by('b', barrel, 0.5, 1)
+    a.hp = b.hp = 10
+    barrel.explodeAt = s.deadline + offset
+    s.made = 3
+    t.bell()
+    if (offset === 0) {
+      assert.equal(s.phase, 'tally')
+      assert.equal(a.hp + b.hp, 20)
+      assert.equal(s.tally?.earned, 4)
+      continue
+    }
+    assert.equal(s.phase, 'defeat')
+    assert.equal(a.hp + b.hp, 0)
+    assert.equal(s.tally, null)
+    const frozen = structuredClone(s.defeated)
+    assert(frozen && frozen.length === 2)
+    t.game.leave('a', s.now + 100)
+    const next = t.game.join('replacement', s.now + 1)
+    assert.equal(next.i, a.i)
+    assert.equal(next.hp, 100)
+    assert.deepEqual(s.defeated, frozen)
+    assert.equal(s.phase, 'defeat')
   }
 })
 
@@ -443,7 +484,7 @@ test('survival grants no passive win; Santa remains alive at retreat even when f
 test('the unprepared two-elf party can drive off Santa manually with movement and timed slaps', () => {
   const t = new Trial()
   t.siege()
-  assert.deepEqual(t.s.owned, ['basic', 'wooden'])
+  assert.deepEqual(t.s.owned, ['basic', 'wooden', 'axe'])
   const sample = fight(t)
   assert.equal(sample.outcome, 'freedom')
   assert(sample.seconds > 330 && sample.seconds < 530)
@@ -509,7 +550,6 @@ function assertReplay(phase: Phase) {
   assert.equal(old.phase, phase)
   old.stock.ore = 48
   old.chosen.iron = 'Gold'
-  old.owned.push('axe')
   t.a.pack[0] = { kind: 'axe', id: 982 }
   old.shelf.push({ kind: 'car', id: 567, wrap: 'ribbon' })
   t.ok('b', 'ready')
@@ -523,7 +563,7 @@ function assertReplay(phase: Phase) {
   assert.equal(s.day, 1)
   assert.equal(s.score + s.bank, 0)
   assert.deepEqual(Object.keys(s.players), ['a', 'b'])
-  assert.deepEqual(s.owned, ['basic', 'wooden'])
+  assert.deepEqual(s.owned, ['basic', 'wooden', 'axe'])
   assert.deepEqual(s.chosen, {})
   assert.equal(s.stock.ore, 0)
   assert.equal(
@@ -612,7 +652,7 @@ test('a standing seat can reconnect to rescue a downed crew, even during the sie
     t.advance(59_990)
     assert.equal(s.phase, phase)
     game.leave(b.id, s.now + 10)
-    assert.equal(s.phase, fight ? 'defeat' : 'tally')
+    assert.equal(s.phase, 'defeat')
     assert.equal(s.round, round + 1)
   }
 })
@@ -633,7 +673,7 @@ test('a reservation cannot delay the bell and a downed reserved elf cannot rescu
   game.disconnect(b.id, s.now + 10)
   a.hp = 0
   t.step()
-  assert.equal(s.phase, 'tally')
+  assert.equal(s.phase, 'defeat')
 })
 
 test('a fence stops attacks and explosions reaching the turret beside it', async () => {

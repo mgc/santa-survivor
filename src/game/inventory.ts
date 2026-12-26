@@ -1,97 +1,25 @@
 import { dist, forward, type Vec } from './geometry.ts'
 import { canStow, isDefense, type Item } from './items.ts'
 import { closestElf, above } from './hauling.ts'
-import { clear, free, posts, resolve } from './movement.ts'
+import { clear, free, posts } from './movement.ts'
 import type { Elf } from './player.ts'
 import { tune } from './rules.ts'
 import { deck, elevation } from './terrain.ts'
 import { patches, spawn, tree } from './yard.ts'
-import { online, type Barrel, type Drop, type World } from './world.ts'
+import { online, type World } from './world.ts'
 import { start } from './machine.ts'
+import { preparePickup, putBarrel, syncBarrels } from './drops.ts'
+export {
+  drop,
+  flightTime,
+  landing,
+  putBarrel,
+  recover,
+  releaseHand,
+  syncBarrels,
+  takeBarrel,
+} from './drops.ts'
 
-export function landing(p: Pick<Elf, 'aim'>, q: Vec, s: World) {
-  for (const r of [1.14, 0.85, 0.58, 0.32, 0.15]) {
-    for (let i = 0; i < 32; i++) {
-      const dir = forward(p.aim + 1.67 + i * 2.39996)
-      const spot = { x: q.x + dir.x * r, z: q.z + dir.z * r }
-      if (
-        free(spot, 0.44, s) &&
-        clear(q, spot, undefined, s) &&
-        s.dropped.every((c) => dist(c, spot) > 0.67)
-      )
-        return spot
-    }
-  }
-  return { x: q.x, z: q.z }
-}
-// The ordinary handoff keeps its short bounce. A jump, a rider or a high
-// stack adds the time needed to fall from the carrier's release height.
-// Use exactly the same landing instant for rendering and pickup eligibility.
-export function flightTime(d: Drop) {
-  return d.height
-    ? Math.ceil(Math.hypot(tune.flight, 1000 * Math.sqrt((2 * d.height) / tune.gravity)))
-    : tune.flight
-}
-// A held barrel is still a target. Keep its hit position at the carrier's
-// mittens, pulled in at solid cover. Never create a second loose item.
-export function syncBarrels(s: World) {
-  for (const b of s.barrels) {
-    if (!b.carrier) continue
-    const p = s.players[b.carrier]
-    const f = forward(p.yaw)
-    b.x = p.x + f.x * 0.65
-    b.z = p.z + f.z * 0.65
-    if (!free(b, 0.4, s) || !clear(p, b, undefined, s)) {
-      b.x = p.x
-      b.z = p.z
-    }
-  }
-}
-export function takeBarrel(s: World, p: Elf, b: Barrel) {
-  if (p.hand || b.carrier || b.explodeAt !== undefined) return
-  b.carrier = p.id
-  p.hand = { id: b.id, kind: 'barrel' }
-  syncBarrels(s)
-}
-export function putBarrel(s: World, b: Barrel, pos: Vec = b) {
-  if (b.carrier) {
-    const p = s.players[b.carrier]
-    if (p.hand?.id === b.id) p.hand = null
-    delete b.carrier
-  }
-  b.x = pos.x
-  b.z = pos.z
-}
-export function drop(s: World, p: Elf, item: Item, by?: Elf) {
-  if (item.kind === 'barrel') {
-    const b = s.barrels.find((q) => q.id === item.id)
-    if (b) putBarrel(s, b, by ? landing(by, p, s) : b)
-    return
-  }
-  const from = { x: p.x, z: p.z }
-  const pos = by ? landing(by, p, s) : { ...from }
-  if (!free(pos, 0.14, s)) resolve(pos, 0.34, s)
-  const d: Drop = { ...pos, item, at: s.now, from }
-  if (p.y > 0) {
-    d.height = p.y
-    const reach = forward(p.face)
-    from.x += reach.x * 0.86
-    from.z += reach.z * 0.86
-  }
-  s.dropped.push(d)
-}
-// Installing the Workbench must not entomb anything left in its empty bay.
-export function recover(s: World) {
-  for (const d of s.dropped) {
-    if (free(d, 0.14, s)) continue
-    resolve(d, 0.42, s)
-    d.from = { x: d.x, z: d.z }
-  }
-}
-export function releaseHand(s: World, p: Elf, by?: Elf) {
-  if (p.hand) drop(s, p, p.hand, by)
-  p.hand = null
-}
 export function equip(p: Elf, qty = 0) {
   if (p.pushing) return 'Release the sled first'
   if (!Number.isInteger(qty) || qty < 1 || qty > p.pack.length) return 'Choose a pack slot'
@@ -102,13 +30,14 @@ export function equip(p: Elf, qty = 0) {
 }
 
 export function snatch(s: World, p: Elf) {
-  if (p.hand || above(s, p) || p.pushing) return 'Empty your hands first'
+  if ((p.hand && !canStow(p.hand)) || above(s, p) || p.pushing) return 'Empty your hands first'
   const q = closestElf(s, p, (q) => !!q.hand && Math.abs(q.y - p.y) < 1.9)
   if (!q) return 'Face a carrier in reach'
-  if (q.hand?.kind === 'barrel') {
-    const b = s.barrels.find((v) => v.carrier === q.id)
-    if (!b) return
-    b.carrier = p.id
+  const barrel = q.hand?.kind === 'barrel' ? s.barrels.find((v) => v.carrier === q.id) : undefined
+  if (q.hand?.kind === 'barrel' && !barrel) return
+  if (!preparePickup(s, p)) return 'Empty your hands first'
+  if (barrel) {
+    barrel.carrier = p.id
     syncBarrels(s)
   }
   p.hand = q.hand
@@ -128,15 +57,19 @@ export function deposit(s: World, item: Item) {
 }
 export function store(s: World, p: Elf) {
   if (!p.hand) return 'Nothing in hand'
-  const reason = deposit(s, p.hand)
-  if (reason) return reason
+  const item = p.hand
   p.hand = null
+  const reason = deposit(s, item)
+  if (reason) {
+    p.hand = item
+    return reason
+  }
   p.useAt = s.now
 }
 export function take(s: World, p: Elf, id?: number) {
-  if (p.hand) return 'Empty your hands first'
   const i = s.shelf.findIndex((t) => t.id === id)
   if (i < 0) return 'Item already taken'
+  if (!preparePickup(s, p)) return 'Empty your hands first'
   p.hand = s.shelf.splice(i, 1)[0]
   p.useAt = s.now
 }

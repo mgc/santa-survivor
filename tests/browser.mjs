@@ -1,6 +1,6 @@
-import { driver, shot, ready, save, fit, gpu, sleep, assert } from './driver.mjs'
+import { driver, shot, ready, save, fit, gpu, sleep, assert, agree } from './driver.mjs'
 const mode = process.argv[2] || 'full'
-const fullCalendar = mode === 'campaign' || mode === 'catchup'
+const fullCalendar = ['campaign', 'catchup', 'hard'].includes(mode)
 const isolated = [
   'corners',
   'edges',
@@ -57,8 +57,18 @@ try {
       await shot(red, 'lobby')
     }
     const room = fixtures?.Laboratory.current
+    const level = mode === 'hard' ? 'hard' : mode === 'wipeout' ? 'medium' : 'easy'
+    if (level !== 'easy') {
+      await blue.page.click('[data-difficulty="' + level + '"]')
+      await agree(d.crew, (a) => a.s.difficulty === level)
+      await shot(red, level + '-lobby')
+    }
     await ready(d.crew)
-    if (mode === 'recovery') {
+    report.difficulty = red.s.difficulty
+    assert.equal(report.difficulty, level)
+    if (mode === 'wipeout') {
+      await (await import('./wipeout.mjs')).wipeout(d, report)
+    } else if (mode === 'recovery') {
       await (await import('./campaign.mjs')).campaign(d, report)
     } else if (mode === 'full' || mode === 'first' || fullCalendar) {
       report.daily = await fit(red, ['#order', '#clock', '#room', '#belt', '#context'])

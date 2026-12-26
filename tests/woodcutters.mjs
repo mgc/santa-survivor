@@ -21,8 +21,7 @@ try {
   await phase(crew, 'tally')
   room.advance(tune.tally + 50)
   await phase(crew, 'snowflake')
-  await red.page.click('[data-buy="axe"]')
-  await agree(crew, (a) => a.s.chosen.axe)
+  await agree(crew, (a) => a.s.owned.includes('axe'))
   await Promise.all(crew.map((a) => a.page.click('[data-ready]')))
   await phase(crew, 'working')
   // Stage supplies and designs, then play at normal speed. The team

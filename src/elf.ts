@@ -1,7 +1,9 @@
 import * as T from 'three'
 import { Models, contact, type Model, mix } from './models.ts'
-import { clamp, diff } from './game/geometry.ts'
+import { bearing, clamp, diff, dist } from './game/geometry.ts'
 import { tune } from './game/rules.ts'
+import { wrap } from './game/yard.ts'
+import type { Fold } from './game/world.ts'
 import { elevation, onBridge, onDeck } from './game/terrain.ts'
 import { snowHeight } from './snow.ts'
 import { canStow, isToy, type Item } from './game/items.ts'
@@ -33,7 +35,7 @@ function cloth(mesh: Model, hat: boolean) {
   const a = geometry.getAttribute('position') as T.BufferAttribute
   const base = a.array.slice()
   a.setUsage(T.DynamicDrawUsage)
-  return (swing: number, run: number, time: number) => {
+  return (swing: number, run: number, time: number, fall: number) => {
     for (let j = 0; j < a.count; j++) {
       const x = base[3 * j],
         y = base[3 * j + 1],
@@ -48,7 +50,7 @@ function cloth(mesh: Model, hat: boolean) {
               (0.184 * run +
                 0.059 * Math.sin(time * 4 + t * 4) +
                 0.036 * run * Math.cos(time * 17 - 4 * t)),
-          z + t * (run * 0.22 + 0.043 * Math.sin(time * 2.6 - t * 3)),
+          z + t * (run * 0.22 + 0.043 * Math.sin(time * 2.6 - t * 3) - 0.106 * fall),
         )
       } else {
         const t = clamp((1.143 - y) * 1.19, 0, 1)
@@ -57,7 +59,7 @@ function cloth(mesh: Model, hat: boolean) {
           j,
           x + t * (0.31 * swing + 0.044 * Math.sin(time * 3 - t * 3) - 0.119 * t * run),
           y + 0.121 * t + ripple + 0.056 * t * run * Math.sin(time * 18 - t * 5),
-          z + t * (0.395 * run + 0.079 * Math.sin(time * 3 + x * 7 - t * 4)),
+          z + t * (0.395 * run + 0.079 * Math.sin(time * 3 + x * 7 - t * 4) - 0.312 * fall),
         )
       }
     }
@@ -117,6 +119,8 @@ export function elf(scene: T.Scene, m: Models, index: number) {
       stamp?: (x: number, z: number, yaw: number, p: Elf, shoes: boolean) => void,
       shoes = false,
       runner?: T.Group,
+      defeatAge?: number,
+      fold?: Fold,
     ) {
       const cheering = victoryAge !== null
       // Stagger the first two leaps, with a bent knee and the other foot
@@ -128,6 +132,7 @@ export function elf(scene: T.Scene, m: Models, index: number) {
       const spring = cheering ? Math.min(1, hop * 2) : 0
       const riding = !!p.sled && !p.pushing
       const downed = !p.hp
+      const fall = defeatAge === undefined ? 0 : T.MathUtils.smoothstep(defeatAge, 0, 0.673)
       const jumping = !cheering && !p.on && !riding && p.y > 0.025
       const lifting = people.some((q) => q.on === p.id)
       raising = clamp(raising + (lifting ? dt / 0.36 : -dt / 0.225), 0, 1)
@@ -174,21 +179,54 @@ export function elf(scene: T.Scene, m: Models, index: number) {
         item?.kind === 'barricade' ||
         item?.kind === 'trap' ||
         item?.kind === 'turret'
+      // Flick the paper up, wind in the two ribbons and open the
+      // mittens for the catch. Walking or turning away releases the pose.
+      const weaving =
+        fold &&
+        !fold.toy.wrap &&
+        !item &&
+        !downed &&
+        !p.sled &&
+        !p.y &&
+        !raising &&
+        dist(p, wrap) <= tune.reach.wrap &&
+        Math.abs(diff(p.yaw, bearing(p, wrap))) < 0.946
+          ? clamp(1 - (fold.finish - now) / fold.duration, 0, 1)
+          : 0
+      const flourish =
+        T.MathUtils.smoothstep(weaving, 0, 0.17) *
+        (1 - T.MathUtils.smoothstep(weaving, 0.85, 1)) *
+        (1 - run)
       const target =
         since < 380 || used < 245 || boost < 295 || fired < 370
           ? p.aim
-          : (sighted || placing) && !riding && !cheering
-            ? p.yaw
-            : runner
-              ? -runner.rotation.y
-              : p.face
+          : flourish > 0.1
+            ? bearing(p, wrap)
+            : (sighted || placing) && !riding && !cheering
+              ? p.yaw
+              : runner
+                ? -runner.rotation.y
+                : p.face
       const error = diff(target, yaw)
       // The passenger can still turn to shoot. Only the pusher stays
       // square to the rail and keeps one hand on it during a slap.
       yaw = runner && p.pushing ? -runner.rotation.y : yaw + error * ease(dt, since < 330 ? 28 : 16)
       turn = mix(turn, clamp(error * 0.93, -1, 1), ease(dt, 9))
       lag = mix(lag, turn, ease(dt, 7))
-      root.rotation.y = -yaw
+      if (defeatAge !== undefined) {
+        // Settle into the actual slope. A fallen elf spans considerably
+        // more ground than the two boots used by normal locomotion.
+        yaw = p.face
+        run = turn = 0
+        const c = Math.cos(yaw),
+          s = Math.sin(yaw)
+        const height = (x: number, z: number) =>
+          snowHeight(at.x + x * c - z * s, at.z + x * s + z * c)
+        const tilt = Math.atan((height(0, -0.81) - height(0, 0.67)) / 1.48)
+        const roll = Math.atan((height(0.35, 0) - height(-0.35, 0)) / 0.7)
+        root.position.y = height(0, 0)
+        root.rotation.set(tilt, -yaw, roll, 'YXZ')
+      } else root.rotation.set(0, -yaw, 0, 'YXZ')
       const length = stepLength(pace)
       const advance =
         pace > 0.05 && travelled < 1.51
@@ -201,7 +239,7 @@ export function elf(scene: T.Scene, m: Models, index: number) {
         0.009 * Math.sin(time * 3.1)
       const lunge = swing * T.MathUtils.smoothstep(since, 66, 150)
       const lean = downed
-        ? 1.09
+        ? 1.09 + 0.309 * fall
         : riding
           ? -0.081
           : p.pushing
@@ -221,16 +259,16 @@ export function elf(scene: T.Scene, m: Models, index: number) {
       // Brace above the cargo when aiming or striking from a passenger
       // seat. A seated shoulder cannot reach over the top of the logs.
       const seat = 0.074 + 0.44 * (item ? 1 : swing)
-      const hips = downed ? 0.278 : riding ? seat : 0.72
+      const hips = downed ? 0.278 - 0.092 * fall : riding ? seat : 0.72
       torso.position
         .set(0, hips + bob - 0.095 * lunge, -0.218 * lunge)
         .sub(new V(0, 0.72, 0).applyQuaternion(torso.quaternion))
-      head.rotation.y = -0.042 * Math.sin(time * 2.12 + index)
+      head.rotation.y = -0.042 * Math.sin(time * 2.12 + index) + 0.415 * fall * (index % 2 ? -1 : 1)
       const body = (x: number, y: number, z: number) =>
         new V(x, y, z).applyQuaternion(torso.quaternion).add(torso.position)
       const gust = cheering ? 0.44 + 0.24 * Math.cos(time * 2.47 + index) + spring * 0.39 : run
-      cap(lag, gust, time)
-      cape(cheering ? -0.514 + lag : lag, riding ? 0.947 : gust, time)
+      cap(lag, gust, time, fall)
+      cape(cheering ? -0.514 + lag : lag, riding ? 0.947 : gust, time, fall)
       const carrying = !!item
       const tool = canStow(item)
       const action = Math.max(stroke, attack)
@@ -301,7 +339,11 @@ export function elf(scene: T.Scene, m: Models, index: number) {
           ankle.z *= Math.cos(angle)
         }
         if (downed)
-          ankle.set((shoes ? 0.177 : 0.119) * d, shoes ? 0.254 : 0.099, 0.656 + step * 0.176)
+          ankle.set(
+            ((shoes ? 0.177 : 0.119) + 0.068 * fall) * d,
+            shoes ? 0.254 : 0.099,
+            0.656 + step * 0.176 + 0.028 * d * fall,
+          )
         else if (riding) ankle.set((shoes ? 0.166 : 0.141) * d, shoes ? 0.228 : 0.115, -0.163)
         else if (jumping) ankle.set((shoes ? 0.174 : 0.124) * d, 0.222 + d * 0.07, 0.093 + d * 0.29)
         else if (cheering) {
@@ -333,7 +375,7 @@ export function elf(scene: T.Scene, m: Models, index: number) {
         boot.position.copy(ankle)
         boot.rotation.set(
           downed
-            ? -1.03
+            ? -1.03 + 0.629 * fall
             : riding
               ? 0.252
               : cheering
@@ -348,12 +390,22 @@ export function elf(scene: T.Scene, m: Models, index: number) {
           0.646 + bob + 0.078 * run + 0.149 * step * step,
           0.375 * step - 0.076,
         )
-        if (downed) hand.set(0.287 * d, 0.105, -0.494 - 0.172 * step)
+        if (downed)
+          hand.set(
+            (0.287 + 0.217 * fall) * d,
+            0.105 - 0.025 * fall,
+            -0.494 - 0.172 * step + 0.142 * fall * d,
+          )
         else if (p.pushing && runner) {
           // Mitten origin is at the wrist, 21 mm behind the palm.
           hand.set(0.277 * d, 0.921, 1.16)
           root.worldToLocal(runner.localToWorld(hand))
           hand.z += 0.021
+        } else if (flourish > 0) {
+          const sweep = weaving * Math.PI * 3.62
+          const lift = 1.161 + 0.169 * Math.sin(sweep + d * 0.96)
+          const width = 0.322 + 0.149 * Math.cos(sweep)
+          hand.lerp(new V(width * d, lift, -0.343 - 0.076 * Math.sin(sweep)), flourish)
         } else if (raising && !carrying && !cheering && !riding) {
           hand.lerp(new V(0.13 * d, 1.743, -0.015), arms)
           hand.z -= Math.sin(Math.PI * arms) * 0.41
@@ -411,8 +463,19 @@ export function elf(scene: T.Scene, m: Models, index: number) {
           0.74 - 0.17 * run - 0.21 * Math.min(1, p.y),
           yaw,
         )
+      if (fall && !solid)
+        m.shadows.cast(
+          at.x + 0.684 * Math.sin(yaw),
+          at.z - 0.684 * Math.cos(yaw),
+          0.754,
+          0.986,
+          0.84 * fall,
+          yaw,
+        )
       shade.position.y = cheering ? 0.006 - hop : 0.046 - p.y
-      shade.material.opacity = 0.72 - 0.19 * run - 0.21 * Math.min(1, p.y)
+      shade.position.z = -0.19 * fall
+      shade.scale.y = 1 + 2.04 * fall
+      shade.material.opacity = 0.72 + 0.261 * fall - 0.19 * run - 0.21 * Math.min(1, p.y)
     },
   }
 }

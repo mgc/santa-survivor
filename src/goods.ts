@@ -8,8 +8,9 @@ import {
   type Ingredient,
   type Gear,
   type Item,
-  type Toy,
 } from './game/items.ts'
+import { emergenceMs, emerging } from './game/machine.ts'
+import { folding } from './folding.ts'
 import type { World, Sled } from './game/world.ts'
 import type { Elf } from './game/player.ts'
 import { flightTime, placement } from './game/inventory.ts'
@@ -193,7 +194,7 @@ export function goods(scene: T.Scene, m: Models) {
               ? 0.58
               : 0
     const size = miniature || (isToy(item) ? (item.wrap ? 0.96 : 0.857) : 1)
-    show(
+    const o = show(
       item,
       parent,
       0,
@@ -201,11 +202,13 @@ export function goods(scene: T.Scene, m: Models) {
       0,
       size,
     )
+    if (isToy(item) && item.wrap) paper.receive(item, o, parent)
   }
+  const paper = folding(scene, show)
   function outputs(s: World, now: number) {
     const job = s.mill.running
-    if (s.phase === 'working' && job && now > job.finish - 850) {
-      const f = clamp(1 - (job.finish - now) / 850, 0, 1)
+    if (job && emerging(s)) {
+      const f = clamp(1 - (job.finish - now) / emergenceMs, 0, 1)
       const x = s.mill.output.length ? mill.x - 1.71 : mill.x
       show(job, scene, x, 0.72 - 0.236 * f, mill.z - 0.426 + 0.799 * f, 0.93)
     }
@@ -213,13 +216,7 @@ export function goods(scene: T.Scene, m: Models) {
       if (!i) show(t, scene, mill.x, 0.484, mill.z + 0.373, 0.986)
       else show(t, scene, mill.x - 1.71, 0.575 + 0.571 * (i - 1), mill.z - 0.445, 0.65)
     }
-    if (s.fold) {
-      const f = s.fold
-      const progress = clamp(1 - (f.finish - now) / f.duration, 0, 1)
-      const item: Toy = progress > 0.76 ? { ...f.toy, wrap: f.wrap } : f.toy
-      const amount = Math.sin(progress * Math.PI)
-      show(item, scene, wrap.x, 1.267 + amount * 0.106, wrap.z + 0.15, 1, 0.22 * amount)
-    }
+    paper.update(s, now)
   }
   function snow(s: World, now: number, me: Elf) {
     for (const drop of s.dropped) {
@@ -453,6 +450,7 @@ export function goods(scene: T.Scene, m: Models) {
       views.forEach((o) => (o.visible = false))
       shadows.forEach((o) => (o.visible = false))
       preview.visible = false
+      paper.hide()
     },
     update(
       s: World,
@@ -463,7 +461,7 @@ export function goods(scene: T.Scene, m: Models) {
     ) {
       // The camera moves to a composed final view, potentially through
       // player-built cover or a dropped kit. Keep the foreground clear.
-      if (s.phase === 'defeat' || s.phase === 'freedom') return
+      if (s.phase === 'freedom') return
       outputs(s, now)
       snow(s, now, me)
       for (const v of s.sleds) sled(v, dt, now)

@@ -11,6 +11,9 @@ import {
   face,
   key,
   shot,
+  shots,
+  agree,
+  tune,
   action,
   sleep,
   until,
@@ -177,6 +180,38 @@ export async function gather(a, item, amount, log, preferTool = false) {
     log?.push({ item, site: site.id, load, seconds: seconds(a.s) })
   }
 }
+// Both couriers approach the actual bough at Holly Hollow. A solo hop
+// isn't a valid harvest, even while the picker is at the right height.
+export async function pickCones(d, base, picker, log, amount = tune.capacity) {
+  const site = patches.find((q) => q.id === 'cone2')
+  assert(amount > 0 && amount <= tune.capacity)
+  await Promise.all([
+    walkTo(base, { x: site.x, z: site.z + 1.65 }, 0.27),
+    walkTo(picker, { x: site.x + 1.2, z: site.z + 1.65 }, 0.27),
+  ])
+  await face(base, picker.p)
+  await key(base, 'q')
+  await agree(d.crew, (a) => a.s.players[picker.p.id].on === base.p.id)
+  await face(picker, site)
+  await shots([base, picker], 'pine-' + log.day)
+  for (let i = 0; i < amount; i++) {
+    await use(picker)
+    await until(() => picker.p.hand?.items.length === i + 1)
+  }
+  assert(picker.p.hand.items.every((item) => item === 'cone'))
+  await key(base, 'q')
+  await agree(d.crew, (a) => !a.s.players[picker.p.id].on)
+  await store(picker)
+  log.loads.push({
+    item: 'cone',
+    site: site.id,
+    by: picker.p.name,
+    base: base.p.name,
+    load: amount,
+    seconds: seconds(picker.s),
+  })
+}
+
 export async function make(a, item) {
   await arrive(a, 'bench')
   await menu(a, 'craft', item)

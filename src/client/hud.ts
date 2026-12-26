@@ -1,13 +1,24 @@
 import type { Camera } from 'three'
 import { musicMuted, muted, toggleMusic, toggleSound } from '../audio.ts'
 import { designs, type Design } from '../game/designs.ts'
+import { difficulties, difficultyRules } from '../game/difficulty.ts'
 import { dist } from '../game/geometry.ts'
 import { stationAt, target } from '../game/interaction.ts'
 import { isToy, itemName, papers } from '../game/items.ts'
+import { starLit } from '../game/orders.ts'
+import { openingSize } from '../game/planner.ts'
 import type { Elf } from '../game/player.ts'
 import { live, online, type World } from '../game/world.ts'
 import { dayView } from './day.ts'
-import { branches, destination, guidance, places, type Destination, type Guide } from './guide.ts'
+import {
+  branches,
+  destination,
+  guidance,
+  learning,
+  places,
+  type Destination,
+  type Guide,
+} from './guide.ts'
 import { icon, installIcons } from './icons.ts'
 import { menus } from './menus.ts'
 import { paperPreference } from './paper.ts'
@@ -16,30 +27,75 @@ import { snowflake } from './snowflake.ts'
 import { tally } from './tally.ts'
 export { el } from './signs.ts'
 
+const mornings = [
+  ['5 days until Christmas!', 'Make as many presents as you can'],
+  ['4 days until Christmas!', 'Unfinished orders are still on Santa’s list.'],
+  ['3 days until Christmas!', 'Work together. Watch each other’s backs at dusk.'],
+  ['Tomorrow is Christmas Eve!', 'Finish the presents, or prepare for battle.'],
+  ['CHRISTMAS EVE', 'Santa’s coming, and you better watch out.'],
+]
+const ribbonMs = 4000
+const praiseMs = 5500
+
 function lobbyView(send: Send) {
   const status = el('#status'),
     roster = el('#roster'),
+    decision = el('#decision'),
     ready = el('#ready')
   html(el('.wordmark span'), icon('tree'))
   ready.onclick = () => send({ key: 'ready' })
+  const level = el('#difficulty div')
+  const details = el('#difficulty-detail')
+  const buttons = difficulties.map((choice) => {
+    const button = document.createElement('button')
+    button.dataset.difficulty = choice
+    button.innerHTML = icon('tick') + choice[0].toUpperCase() + choice.slice(1)
+    button.onclick = () => {
+      if (button.getAttribute('aria-pressed') !== 'true') send({ key: 'difficulty', choice })
+    }
+    level.append(button)
+    return button
+  })
   return (s: World, p: Elf) => {
     const crew = online(s),
       n = crew.filter((q) => q.ready).length,
       total = crew.length
     const alone = total < 2
+    const rule = difficultyRules[s.difficulty]
+    const order = openingSize(Math.max(total, 2), s.difficulty)
+    for (const button of buttons) {
+      const chosen = String(button.dataset.difficulty === s.difficulty)
+      if (chosen !== button.getAttribute('aria-pressed'))
+        button.setAttribute('aria-pressed', chosen)
+    }
+    html(
+      details,
+      'Day one · ' +
+        order +
+        ' toys · ' +
+        (s.difficulty === 'easy'
+          ? 'Standard enemies<br>Recommended for new crews'
+          : rule.extraEnemies +
+            (rule.extraEnemies === 1 ? ' extra enemy' : ' extra enemies') +
+            '<br>Enemies move ' +
+            rule.speedPercent +
+            '% faster and hit ' +
+            rule.damagePercent +
+            '% harder'),
+    )
     txt(status, alone ? 'Waiting for an elf' : n + ' of ' + total + ' ready')
     txt(
       el('#join-hint'),
-      alone
-        ? 'Invite 1–5 friends. Wrap and deliver all five orders by Christmas Eve.'
-        : 'Deliver five days of presents by Christmas Eve. Leave work unfinished and face Santa.',
+      alone ? 'Invite 1–5 friends to join your crew.' : 'Choose a team difficulty together.',
     )
-    txt(
-      el('#decision'),
-      alone
-        ? 'Start with two. Friends can join at any time.'
-        : 'Start when everyone here is ready. Friends can join later.',
-    )
+    decision.hidden = alone && !n
+    if (!decision.hidden)
+      txt(
+        decision,
+        n
+          ? 'Changing difficulty clears everyone’s ready mark.'
+          : 'Start when everyone here is ready. Friends can join later.',
+      )
     txt(
       ready,
       p.ready ? 'Ready · Cancel' : n === total - 1 && !alone ? 'Ready & start' : 'Ready up',
@@ -77,6 +133,8 @@ export function createHud(camera: Camera, send: Send, menuChanged: () => void) {
     room = el('#room'),
     controls = el('#controls'),
     play = el('#play'),
+    ribbon = el('#shift-ribbon'),
+    prompt = el('#prompt'),
     note = el('#note')
   const cabin = el('#snowflake'),
     shipment = el('#tally'),
@@ -92,6 +150,8 @@ export function createHud(camera: Camera, send: Send, menuChanged: () => void) {
     pinned: Destination | undefined
   let begun = 0,
     notice = 0
+  let praiseLeft = 0,
+    lastVisible = 0
   let previous: World | undefined
   const station = menus(send, menuChanged, navigate, selectPaper)
   controls.onclick = () => station.open('help')
@@ -119,12 +179,28 @@ export function createHud(camera: Camera, send: Send, menuChanged: () => void) {
     }
   }
   function toast(message: string) {
+    // Reinforce the instruction already at the target. Repeating the
+    // same sentence at the top hides the tree and the next waypoint.
+    if (!play.hidden && !prompt.hidden && prompt.textContent === message) {
+      prompt.animate([{ filter: 'brightness(1.75)' }, { filter: 'brightness(1)' }], 460)
+      return
+    }
     txt(note, message)
     note.hidden = false
     notice = performance.now() + 2500
   }
+  function announce(title: string, message: string, duration: number, age = 0) {
+    txt(el('#shift-ribbon strong'), title)
+    txt(el('#shift-ribbon span'), message)
+    ribbon.classList.toggle('complete', duration === praiseMs)
+    ribbon.style.animationDuration = duration + 'ms'
+    ribbon.style.animationDelay = -age + 'ms'
+    ribbon.hidden = false
+  }
   function reset(time: number) {
     begun = time
+    praiseLeft = lastVisible = 0
+    ribbon.hidden = true
     notice = 0
     station.close()
     pinned = guide = undefined
@@ -156,10 +232,6 @@ export function createHud(camera: Camera, send: Send, menuChanged: () => void) {
     // interaction against the freshest state we have received, too.
     const s = latest ?? state,
       p = local
-    if (s.phase === 'snowflake' && (code === 'KeyX' || code === 'Escape')) {
-      flake.dismiss()
-      return true
-    }
     if (station.active) {
       if (code === 'KeyH' && station.active !== 'help') station.open('help')
       else if (code === 'KeyM' && station.active !== 'orders' && live(s)) station.open('orders')
@@ -173,7 +245,7 @@ export function createHud(camera: Camera, send: Send, menuChanged: () => void) {
     }
     if (!live(s)) return false
     if (code === 'KeyJ') {
-      if (!pinned && !s.delivered && s.phase === 'working') {
+      if (!pinned && learning(s)) {
         dismissed = !dismissed
         requested = false
         toast(dismissed ? 'Guide hidden · J to show' : 'Next-step guide on')
@@ -209,6 +281,17 @@ export function createHud(camera: Camera, send: Send, menuChanged: () => void) {
   }
   function changes(s: World, p: Elf) {
     if (previous) {
+      if (
+        previous.phase === 'waiting' &&
+        s.phase === 'waiting' &&
+        s.difficulty !== previous.difficulty
+      )
+        toast(
+          'Team difficulty · ' +
+            s.difficulty[0].toUpperCase() +
+            s.difficulty.slice(1) +
+            (Object.values(previous.players).some((q) => q.ready) ? ' · Ready marks cleared' : ''),
+        )
       for (const q of Object.values(s.players)) {
         if (q.id === p.id) continue
         const before = previous.players[q.id]
@@ -230,7 +313,7 @@ export function createHud(camera: Camera, send: Send, menuChanged: () => void) {
         if (before?.hp === 0 && p.hp > 0) toast('Revived · Half health')
         if (
           s.phase === 'working' &&
-          s.delivered &&
+          !learning(s) &&
           !requested &&
           isToy(p.hand) &&
           !isToy(before?.hand)
@@ -239,8 +322,15 @@ export function createHud(camera: Camera, send: Send, menuChanged: () => void) {
             itemName(p.hand) +
               (p.hand.wrap ? ' · Deliver under the tree' : ' · Take to the wrapping table'),
           )
-        if (s.made > previous.made && s.delivered > 0) toast('Toy ready at the chute')
-        if (s.delivered > previous.delivered) {
+        // An early pickup can complete production with the chute empty.
+        if (s.made > previous.made && s.mill.output.length && !learning(s))
+          toast('Toy ready at the chute')
+        if (s.delivered > previous.delivered && learning(s) && !starLit(previous) && starLit(s)) {
+          // Only the required gifts count. An unmatched parcel earns a
+          // bonus and never triggers or repeats the celebration.
+          praiseLeft = praiseMs
+          ribbon.hidden = note.hidden = true
+        } else if (s.delivered > previous.delivered) {
           const today = s.orders.filter((o) => o.day === s.day)
           const done = today.reduce((n, o) => n + o.done, 0),
             total = today.reduce((n, o) => n + o.qty, 0)
@@ -258,12 +348,21 @@ export function createHud(camera: Camera, send: Send, menuChanged: () => void) {
     previous = s
   }
   function update(s: World, p: Elf, others: Elf[], now: number, time: number) {
-    if (!state && s.phase === 'working' && s.day === 2 && now - s.started < 3000)
-      toast(
-        s.owned.includes('axe')
-          ? 'Make an axe with 2 sticks and 1 stone.'
-          : 'Gather sticks and lift a friend for pinecones.',
-      )
+    const age = now - s.started
+    if (!state && s.phase === 'working' && age < 1000) {
+      const [title, message] = mornings[s.day - 1]
+      announce(title, message, ribbonMs, age)
+    }
+    // Check the crew's current needs after the ribbon, even if the room clock jumped.
+    if (!ribbon.hidden && !praiseLeft && age >= ribbonMs) {
+      ribbon.hidden = true
+      if (age < ribbonMs + 1000 && !station.active) {
+        if (s.day === 2 && p.hand?.kind !== 'axe' && !p.pack.some((item) => item?.kind === 'axe'))
+          toast('Craft an axe at the Workbench with 2 sticks and 1 stone.')
+        else if (s.day === 3 && s.orders.some((o) => o.kind === 'bird' && o.done < o.qty))
+          toast('Pinecones · Lift a friend with Q. The rider picks with E.')
+      }
+    }
     state = s
     local = p
     if (s !== previous) {
@@ -283,6 +382,21 @@ export function createHud(camera: Camera, send: Send, menuChanged: () => void) {
     }
     if (live(s)) {
       play.hidden = !!station.active
+      // An elf using a station gets the whole message after closing it.
+      if (praiseLeft) {
+        if (play.hidden) lastVisible = 0
+        else {
+          if (ribbon.hidden)
+            announce(
+              'Great work, elves!',
+              'Make extra presents and gather supplies for tomorrow.',
+              praiseMs,
+            )
+          if (lastVisible) praiseLeft = Math.max(0, praiseLeft - (time - lastVisible))
+          lastVisible = time
+          if (!praiseLeft) ribbon.hidden = true
+        }
+      }
       if (station.active) {
         guide = undefined
         return
@@ -292,10 +406,10 @@ export function createHud(camera: Camera, send: Send, menuChanged: () => void) {
         const reached =
           Object.hasOwn(places, pinned) && dist(p, places[pinned as keyof typeof places]) < 2.8
         const gathered = p.hand?.kind === 'bundle' && p.hand.items.some((k) => k === item)
-        if (reached || (gathered && (!s.delivered || item === 'cone'))) pinned = undefined
+        if (reached || (gathered && (learning(s) || item === 'cone'))) pinned = undefined
       }
       guide = guidance(s, p, others, pinned, requested, dismissed)
-      const guiding = requested || !!pinned || (s.phase === 'working' && !s.delivered && !dismissed)
+      const guiding = requested || !!pinned || (learning(s) && !dismissed)
       day(s, p, others, now, time - begun, guide, muted(), guiding)
       return
     }

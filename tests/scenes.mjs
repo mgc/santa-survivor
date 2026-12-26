@@ -373,7 +373,7 @@ export async function advanced(d, report, t) {
 async function emptyOpening(d, report, t) {
   const [red, blue] = d.crew
   // Bell without a single delivery or production. Let both clients
-  // watch the reveal at 1x before buying the guaranteed axe.
+  // watch the reveal at 1x and use the guaranteed point.
   t.advance(t.s.deadline - t.s.now - 4210)
   await agree(d.crew, (q) => q.s.dusk)
   await shot(red, 'last-seconds')
@@ -389,20 +389,22 @@ async function emptyOpening(d, report, t) {
   await settle(2310)
   assert.equal(await red.page.locator('.night-head h1').textContent(), 'Dream Upgrades')
   await shot(red, 'snowflake')
-  assert.equal(await red.page.getAttribute('[data-node="axe"]', 'aria-pressed'), 'true')
-  await blue.page.click('[data-ready]')
-  await blue.page.waitForSelector('[data-skip]:visible')
-  await shot(blue, 'axe-warning')
-  assert(!blue.p.ready)
-  await blue.page.click('[data-back]')
-  await buy(red, 'axe')
+  assert.equal(await red.page.getAttribute('[data-node="sled"]', 'aria-pressed'), 'true')
+  assert.equal(await blue.page.locator('#planning svg').count(), 0)
+  assert.equal(await blue.page.isDisabled('[data-buy="sled"]'), true)
+  await shot(blue, 'sled-suggestion')
+  await buy(red, 'barricade')
   await blue.page.click('[data-ready]')
   await until(() => blue.p.ready)
-  await shot(blue, 'axe-chosen')
-  await buy(blue, 'axe', true)
-  await agree(d.crew, (a) => a.s.bank === 1 && !a.s.chosen.axe && !a.s.players[blue.p.id].ready)
-  await buy(red, 'axe')
-  await agree(d.crew, (a) => a.s.chosen.axe === 'Red' && a.s.bank === 0)
+  await blue.page.click('[data-node="barricade"]')
+  await shot(blue, 'barricade-chosen')
+  await buy(blue, 'barricade', true)
+  await agree(
+    d.crew,
+    (a) => a.s.bank === 1 && !a.s.chosen.barricade && !a.s.players[blue.p.id].ready,
+  )
+  await buy(red, 'barricade')
+  await agree(d.crew, (a) => a.s.chosen.barricade === 'Red' && a.s.bank === 0)
   await Promise.all(d.crew.map((a) => a.page.click('[data-ready]')))
   await phase(d.crew, 'working')
   await settle(1210)

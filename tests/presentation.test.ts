@@ -6,7 +6,7 @@ import { newElf } from '../src/game/player.ts'
 import { newWorld } from '../src/game/world.ts'
 import type { Bundle, DefenseKind, GearItem } from '../src/game/items.ts'
 import { elevation } from '../src/game/terrain.ts'
-import { tree } from '../src/game/yard.ts'
+import { tree, wrap } from '../src/game/yard.ts'
 
 // Camera framing is checked in projection, including both ends of the orbit.
 test('All six hats and the base elf fit when the carrier tilts the view up', () => {
@@ -68,6 +68,75 @@ async function loadModels() {
     Reflect.deleteProperty(globalThis, 'document')
   }
 }
+
+test('Wrapping stays below the roof and in view from both ends and behind the table', () => {
+  const s = newWorld(),
+    elf = newElf(0)
+  s.phase = 'working'
+  s.fold = {
+    owner: elf.id,
+    toy: { kind: 'car', id: 1 },
+    wrap: 'basic',
+    duration: 3200,
+    finish: 3200,
+  }
+  const follow = new Follow()
+  follow.resize(1280, 720)
+  for (const [x, z] of [
+    [0, 1.5],
+    [0, -1.5],
+    [-2.24, 0.18],
+    [2.28, 0.16],
+  ]) {
+    Object.assign(elf, { x: wrap.x + x, z: wrap.z + z, yaw: Math.atan2(-x, z) })
+    for (const pitch of [-0.18, 0.166, 0.94]) {
+      follow.reset(elf)
+      follow.pitch = pitch
+      for (let i = 0; i < 40; i++) follow.update(elf, 1 / 30, [elf], undefined, s)
+      const q = new T.Vector3(wrap.x, 1.86, wrap.z + 0.14).project(follow.camera)
+      assert(
+        Math.abs(q.x) < 0.55 && Math.abs(q.y) < 0.51 && Math.abs(q.z) < 1,
+        'parcel at ' + [x, z, pitch],
+      )
+      assert(follow.camera.position.y < 4.7)
+      assert.equal(follow.yaw, elf.yaw)
+    }
+  }
+})
+
+test('Defeat frames the fallen crew above the replay vote, including on a late arrival', async () => {
+  await loadModels()
+  const { aftermath } = await import('../src/aftermath.ts')
+  const s = newWorld(),
+    late = newElf(2)
+  s.phase = 'defeat'
+  s.players[late.id] = late
+  for (const [x, z] of [
+    [10.32, -76.5],
+    [-38.5, -10.61],
+    [10.24, -5.34],
+  ]) {
+    const crew = [0, 1].map((i) => ({ ...newElf(i), x: x + 2.1 * i, z: z + 0.36 * i, hp: 0 }))
+    s.defeated = crew
+    const camera = new Follow().camera
+    camera.aspect = 16 / 9
+    const shot = aftermath()
+    for (const time of [0, 3.5, 7]) {
+      const actors = shot(s, late, time, camera)
+      assert.deepEqual(
+        actors.map((p) => [p.id, p.x, p.z]),
+        crew.map((p) => [p.id, p.x, p.z]),
+      )
+      for (const p of actors) {
+        const q = new T.Vector3(p.x, elevation(p.x, p.z) + 0.36, p.z).project(camera)
+        assert(
+          Math.abs(q.x) < 0.85 && Math.abs(q.z) < 1 && q.y < 0.82 && q.y > -0.44,
+          'fallen elf at ' + [x, z, time],
+        )
+      }
+    }
+  }
+})
 
 test('A miniature in hand deploys at full scale, cargo leaves the stack intact', async () => {
   const models = await loadModels()

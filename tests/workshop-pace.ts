@@ -16,7 +16,7 @@ function batch(crew: 2 | 6, jobs: Record<Product, number>, pace: Pace) {
   const { t, s } = e
   const units = Object.values(jobs).reduce((n, v) => n + v, 0)
   s.day = 5
-  s.owned.push('axe', 'pickaxe', 'mechanical', 'electronic', 'saw', 'screwdriver', 'iron')
+  s.owned.push('pickaxe', 'mechanical', 'electronic', 'saw', 'screwdriver', 'iron')
   s.orders = productIds
     .filter((k) => jobs[k])
     .map((kind) => ({ day: s.day, kind, qty: jobs[kind], done: 0 }))

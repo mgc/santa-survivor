@@ -34,7 +34,7 @@ try {
   await key(red, 'j')
   room.change((s, [p]) => {
     s.weather = 'sun'
-    s.owned.push('axe')
+    assert(s.owned.includes('axe'))
     p.hand = { kind: 'axe', id: ++s.serial }
   })
   async function pose(a, x, z, yaw) {
@@ -82,8 +82,11 @@ try {
     assert.equal(q.blocked, undefined)
     assert.equal(red.s.patches[site.id], site.capacity)
     const prompt = red.page.locator('#prompt')
-    await prompt.getByText('Chop timber').waitFor({ state: 'visible' })
-    assert.equal(await prompt.locator('small').textContent(), site.capacity + ' left')
+    await prompt.getByText('Chop oak wood').waitFor({ state: 'visible' })
+    assert.equal(
+      await prompt.locator('small').textContent(),
+      site.capacity + ' left · Axe moves to slot 1',
+    )
     sites.push({ id: site.id, label: q.label, left: red.s.patches[site.id] })
   }
   assert.equal(sites.length, 10)

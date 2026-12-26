@@ -23,7 +23,10 @@ test('two extra wolves arrive only from day three, sometimes pairing on the same
           wildlife(s, () => sequence.shift()!)
           const wolves = s.enemies.filter((v) => v.kind === 'wolf')
           const usual =
-            1 + Number(first >= 0.4) + Number(day >= 3 || dayCrew >= 4) + Number(dayCrew >= 5)
+            1 +
+            Number(first >= (day >= 4 ? 0.8 : 0.4)) +
+            Number(day >= 3 || dayCrew >= 4) +
+            Number(dayCrew >= 5)
           assert.equal(wolves.length, usual + 2 * Number(day >= 3))
           let pairs = 0
           for (const w of wolves) {

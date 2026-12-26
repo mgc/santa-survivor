@@ -2,7 +2,7 @@
 
 Two to six elves share one workshop on December 20–24. Make the toys on the board, wrap them, then put them under the fir before the bell. Miss a line and it comes back tomorrow. On Christmas Eve, either the crew goes on vacation or Santa comes to collect.
 
-[Play locally](http://127.0.0.1:4191/) · [Gameplay trailer](evidence/full/review/santa-survivor-trailer.mp4) · [Winter in the yard · 2-player video with sound](evidence/full/review/winter-in-the-yard.mp4) · [Christmas Eve gameplay](evidence/full/review/christmas-eve.mp4) · [Timber Run](evidence/full/review/timber-run.mp4) · [Offline gallery](evidence/full/review/index.html) · [Daily logs](evidence/full/review/index.html#holiday/log/5) · [Verification and captures](evidence/full/README.md) · [Tuning and balance](docs/simulation.md) · [First-session observation sheet](docs/playtest.md)
+[Play locally](http://127.0.0.1:4191/) · [Latest playtest](evidence/workshop/README.md) · [Gameplay trailer](evidence/full/review/santa-survivor-trailer.mp4) · [Winter in the yard · 2-player video with sound](evidence/full/review/winter-in-the-yard.mp4) · [Christmas Eve gameplay](evidence/full/review/christmas-eve.mp4) · [Timber Run](evidence/full/review/timber-run.mp4) · [Offline gallery](evidence/full/review/index.html) · [Daily logs](evidence/full/review/index.html#holiday/log/5) · [Verification and captures](evidence/full/README.md) · [Tuning and balance](docs/simulation.md) · [First-session observation sheet](docs/playtest.md)
 
 ![Four elves in the upgraded workshop](evidence/full/scenes/upgraded.png)
 
@@ -18,7 +18,8 @@ pnpm start
 
 1. Open [the yard](http://127.0.0.1:4191/) once. Each visit to the root creates a **new** private room.
 2. Click **Invite** or press **I**. Copy the selected address manually if the browser blocks clipboard access. Open the whole address, including the `#` and room ID, in each friend's browser or separate profile on this computer.
-3. When at least two elves appear, each one clicks **Ready**. Up to six can play. Empty seats never vote.
+3. Choose a team difficulty. Everyone sees the same setting, and changing it clears ready marks. Easy is the default. A replay keeps your selection.
+4. When at least two elves appear, each one clicks **Ready**. Up to six can play. Empty seats never vote.
 
 The same link works throughout the game. Friends can drop in on a working shift, join a decision in Dream Upgrades, help in the siege or vote for a replay. Use **I** to copy it again. Orders, wildlife and Santa’s strength use the number of elves at dawn. They adapt next morning. At six occupied or reserved seats a visitor can wait and retry with the same link.
 
@@ -26,16 +27,27 @@ The server listens on loopback only. No tunnel or public service starts. The cli
 
 Allow about **33 minutes** for five shifts with two minutes between each pair of days, plus any siege. Each shift has four minutes of daylight and a final minute of dusk. Take as long as you need on **Dream Upgrades**. Daylight keeps running while you browse a station or map.
 
+## Choose a difficulty
+
+| Level | Opening cars for two | Daily base goal | Extra enemies at dusk and at the start of the siege | Enemy speed | Enemy damage |
+| --- | ---: | --- | ---: | ---: | ---: |
+| Easy | 3 | Standard | 0 | Standard | Standard |
+| Medium | 4 | +12.5% | 1 | +8% | +20% |
+| Hard | 5 | +25%, at least two more | 2 | +16% | +40% |
+
+Goal increases round up. The planner checks whether the crew can make the order with its remaining time and supplies. Hard also leaves less time for mistakes. A wolf can down a healthy elf with two bites on Hard.
+
 ## The first parcel
 
-* Follow the wood cue in the courtyard. Tap **E** twice at the starter logs. Take the load to the chest at the left end of the deck and press **E**. Each wooden car costs two logs. Gather more while the mill works.
-* Stand at the glowing **Magic Mill**, open **Tab**, choose the quantity and queue wooden cars. Listen for a steady whirr and the ticking of gears. They speed up with a helper’s saw. A lit chimney signals a toy waiting in the chute.
-* With empty hands, use **E** to take one loose toy. Carry it right to the wrapping table. Use **Tab** to choose paper, even before you bring a toy. With a toy in hand the choice starts wrapping immediately. **E** reuses your own choice for later gifts, starting with basic paper. Each elf can choose a different finish. Stay for the parcel, take it to the big fir and press **E** when the preview shows the right order. Only a staged parcel counts.
-* Check **M** before the bell. A match fills today's line first, then the oldest matching debt. Anything else is extra. Finishing early leaves daylight for gathering and extra deliveries. The starter patches close after day one.
+* Every elf gets the guide for all of day one, including anyone who joins late. Press **J** to hide it or bring it back. On later days, press **J** to turn it on. Follow the oak wood marker in the courtyard. Tap **E** twice at the starter logs. Take the load to the chest at the left end of the deck and press **E**. Each wooden car costs two logs. Gather more while the mill works.
+* Stand at the glowing **Magic Mill**, open **Tab**, choose the quantity and queue wooden cars. You can also carry supplies straight to the mill. When each toy starts, it uses what you and nearby teammates are holding first, then takes the rest from the chest. A waiting job can start as soon as a carrier arrives. Listen for a steady whirr and the ticking of gears. They speed up with a helper’s saw. A lit chimney signals a toy waiting in the chute.
+* Use **E** as soon as the toy starts coming out of the mill. A held tool moves to the belt or drops beside you if all three slots are full. Carry it right to the wrapping table. Use **Tab** to choose paper, even before you bring a toy. With a toy in hand the choice starts wrapping immediately. **E** reuses your own choice for later gifts, starting with basic paper. Each elf can choose a different finish. Watch and listen for the paper folding around the toy. Stay for the parcel, take it to the big fir and press **E** when the preview shows the right order. Only a staged parcel counts.
+* Check **M** before the bell. A match fills today's line first, then the oldest matching debt. Anything else is extra. When the crew fills the first order, a ribbon congratulates everyone. Keep making gifts for extra points or gather supplies for tomorrow. The starter piles disappear after day one. Supplies in the shared chest stay put.
 * At night, inspect the shipment. Each new toy earns one point at the chute. Extras and fancy or ribbon deliveries earn a point each. Day one adds one even if empty. In **Dream Upgrades**, click a node on the snowflake to see its effect, price and dependencies. Spend the shared bank, undo tonight's purchases in reverse dependency order, then all click Ready. Any edit clears the votes. Score stays earned.
-* **Axe** always costs one point. Your first eleven other designs use base prices. The next six add six points each and the last six add 24 each. The window shows the full price. If two purchases cross a price change, review the new quote before buying. Undo restores the exact amount.
-* Axe installs the Workbench. Bring two sticks and one stone to stock, then craft an axe there. Unlocking a design teaches the recipe. Each elf still needs a physical tool. If you skip Axe, the first birds need two sticks and a pinecone each. Gather the sticks by hand and take a friend to a pinecone branch.
-* Starting on day three, each toy family still locked adds two basic deliveries to the morning plan. For a pair on day three, the starting targets are ten with neither design, eight with one, or six with both. Review the next target while voting. Old debts, available supplies and time can change the final list.
+* The first eleven paid designs use base prices. The next six add six points each and the last six add 24 each. The window shows the full price. If two purchases cross a price change, review the new quote before buying. Undo restores the exact amount.
+* The **Workbench** and **axe** recipe are available at the start. Stock the chest with two sticks and one stone per axe. Each elf needs a physical tool. Crafting with full hands sends new gear onto the ground beside the bench. On the first night, the game suggests a sled for two points. Build it using three oak wood and one stick.
+* The third day calls for at least one **pine bird**. Carry two sticks and a pinecone to the mill. Have a friend lift you with **Q** so you can pick the cone with **E**.
+* Starting on day three, each toy family still locked adds two basic deliveries to the morning plan. For a pair on Easy on day three, the starting targets are ten with neither design, eight with one, or six with both. Review the next target while voting. Old debts, available supplies and time can change the final list.
 
 ## Controls
 
@@ -45,9 +57,9 @@ Allow about **33 minutes** for five shifts with two minutes between each pair of
 | Drag, click, Esc | Drag to look, click to capture the mouse, Esc to release browser capture |
 | E | Revive first, otherwise use the action shown at your target. Gather, unload, take, wrap, deliver or place |
 | Tab | Open the nearby station, even with an item ready in the chute. Choose paper at the wrapping table |
-| 1, 2, 3 | Stow, equip or swap a tool or weapon. A free belt slot makes room for an axe or pickaxe after a stroke |
+| 1, 2, 3 | Stow, equip or swap a tool or weapon. Picking up an item automatically stows the held tool or leaves it on the ground if the belt is full |
 | X | Close the open menu and resume your previous look mode. In the yard, drop the visible item or whole bundle |
-| F, R | Slap or fight at close range, snatch from a carrier with empty hands |
+| F, R | Slap or fight at close range, snatch from a carrier |
 | Q | Lift a standing friend, set the stack down or climb down. Build a stack of up to six |
 | G, V | Push a sled with empty hands, ride it, repeat to leave. Steer with WASD. E loads or takes cargo and unloads at the chest |
 | Left click or C | Chop or mine, swing at a foe in reach, use a weapon, help the current mill job with a matching tool or snip at the table. Your first click also captures the mouse |
@@ -58,21 +70,21 @@ Allow about **33 minutes** for five shifts with two minutes between each pair of
 
 Click or press a key to hear the room. Listen for the wolf pack at dusk. Music enters briefly at dawn, rises as the bell approaches, softens during Dream Upgrades and swells with Santa’s attacks. Most of a shift leaves room for the wind, falling snow, bird calls and workshop sounds. See the [field recordings and music credits](THIRD_PARTY.md).
 
-Head west for Holly Hollow and the Split Crown mine, or pass the cabin for the two uphill shortcuts. Timber Run is on the ridge. Look for a tall pine with a long bare brown trunk to chop with an axe. The smaller firs have snowy branches close to the ground. Four full loads leave a stump. All pinecones grow on branches. Pin a two-elf branch on the map at Holly Hollow, either uphill bend or Timber Run. Face another elf with empty hands and press **Q**. The red bows on the tall spruce at Timber Run also mark branches for stacks of three to six. Pick from the top with **E**. Climb down for supplies on the ground. Follow red cloth home. Dusk begins with **1:00** left. Only then can you collect wild wisps at Wisp Fen through the east gate. Leave early for the Fen, gather as dusk falls and bank any spares in the chest. Each console needs one wisp and seven seconds in a standard mill. The morning plan asks for at most one fresh wisp beyond those already available. Watch for pursuing animals even after the star lights.
+Head west for Holly Hollow and the Split Crown mine, or pass the cabin for the two uphill shortcuts. Timber Run is on the ridge. Look for a big oak with a tall, bare trunk to chop with an axe. The smaller firs have snowy branches close to the ground. Four full loads leave a stump. All pinecones grow on branches. Pin a two-elf branch on the map at Holly Hollow, either uphill bend or Timber Run. Face another elf with empty hands and press **Q**. The red bows on the tall spruce at Timber Run also mark branches for stacks of three to six. Pick from the top with **E**. Climb down for supplies on the ground. Follow red cloth home. Dusk begins with **1:00** left. Only then can you collect wild wisps at Wisp Fen through the east gate. Leave early for the Fen, gather as dusk falls and bank any spares in the chest. Each console needs one wisp and seven seconds in a standard mill. The morning plan asks for at most one fresh wisp beyond those already available. Watch for pursuing animals even after the star lights.
 
-On days two through four, each morning has a **50% chance** of three crows roosting in the spruces above Timber Run. Approach and all three rise. Listen for a caw, watch the wings and change direction late. Each swoop can take **15 health**. There’s no mark on the snow. Head back down the trail to shake them off.
+On days two through four, each morning has a **50% chance** of three crows roosting in the spruces above Timber Run. Approach and all three rise. Listen for a caw, watch the wings and change direction late. Each swoop can take **15 health** on Easy. There’s no mark on the snow. Head back down the trail to shake them off.
 
-The camera rises when you carry a defense, sled kit or barrel. Turn to aim the preview, then press **E** to place it. A blocked placement keeps the item. There are two barrels in the yard and two at Split Crown. Approach an unlit one on foot with empty hands and use **E** to move it. **X** drops it at your feet.
+The camera rises when you carry a defense, sled kit or barrel. Turn to aim the preview, then press **E** to place it. A blocked placement keeps the item. There are two barrels in the yard and two at Split Crown. Approach an unlit one on foot and use **E** to move it. **X** drops it at your feet.
 
 A damaged barricade or turret shows its remaining health nearby. A sprung trap shows when it will reset. An exclamation mark at the aim ring and an amber name tag warn when someone could take friendly fire. The grenade’s dashed circle shows where it would explode. Cover can block a shot or bring a blast closer.
 
-From day three, two extra wolves roam at dusk. Some hunt in pairs. Watch the animals’ shoulders and jaws to anticipate a bite. A wounded elf leaves blood on the snow. A fallen elf can crawl and a friend can revive them to half health. If all fall, the shift closes early. Defeated animals and guards fall where they die. You can walk over them until the next dawn or replay.
+From day three, two extra wolves roam at dusk. The chance of a bear at Timber Run doubles to 80% on days four and five. Some hunt in pairs. Watch the animals’ shoulders and jaws to anticipate a bite. A wounded elf leaves blood on the snow. A fallen elf can crawl and a friend can revive them to half health. If everyone falls, the run ends immediately in **Defeat**, even on day one. The camera settles on your fallen crew. Only points earned before this shift count. Defeated animals and guards fall where they die. You can walk over them until the next dawn or replay.
 
 Clear every obligation by the final cutoff to earn **Vacation**. Any remaining shortfall brings a siege. Watch the horns and feet. Dodge the arm sweep, jump as the raised boot comes down, and run out of the marked circle when Santa winds up a flaming lump of coal. A barricade can stop a throw. Any of those attacks can drop a healthy elf in one hit. Keep a rescuer clear of the blow. Drive Santa down to the marked retreat threshold for **Freedom**. If everyone falls together in the fight, the crew suffers **Defeat**. All connected players can vote to start over together in the same room.
 
 ### If someone loses connection
 
-The server drops their visible load, releases riders and stacks, and clears their vote. Their seat and belt are reserved for 60 seconds. The client retries automatically. A refresh in the same tab can use the saved session token. After expiry the belt drops too and the seat opens. If the only standing elf loses connection, the others can crawl and wait for that elf to return. The bell keeps its deadline. If the reservation expires with everyone still down, the shift ends early or the crew loses the siege. Unplugging one player leaves the workshop, jobs, clock, score and debts intact. A solo survivor can continue an existing run. Starting a new one requires two. Rooms live in server memory. A full server restart or expiry of an empty room ends the run. An expired link or full room gives a visible message.
+The server drops their visible load, releases riders and stacks, and clears their vote. Their seat and belt are reserved for 60 seconds. The client retries automatically. A refresh in the same tab can use the saved session token. After expiry the belt drops too and the seat opens. If the only standing elf loses connection, the others can crawl and wait for that elf to return. The bell keeps its deadline. If the reservation expires with everyone still down, the run ends in defeat. Unplugging one player leaves the workshop, jobs, clock, score and debts intact. A solo survivor can continue an existing run. Starting a new one requires two. Rooms live in server memory. A full server restart or expiry of an empty room ends the run. An expired link or full room gives a visible message.
 
 ## Code map
 
@@ -85,33 +97,38 @@ The server drops their visible load, releases riders and stacks, and clears thei
 
 Run `pnpm test`, `pnpm test:race`, `pnpm test:seats`, `pnpm test:stream`, `pnpm test:balance` and `pnpm validate` without the game running or alongside it. Run the race and seat checks sequentially as they each start a room on 4194. The race check includes a guest joining during a dive and the target disconnecting and returning. The seat check waits a minute for a real reservation to expire. Then it disconnects the entire group and verifies all six can reconnect. The stream check reconstructs each update for two simulated six-player runs in one room. The balance script is a seeded simulation. Results go to `evidence/full/`.
 
-With the built game running, `pnpm test:release` makes a separate copy of the sources in `.work/`, installs dependencies from the local pnpm cache using the frozen lockfile, builds again and checks every served file against both builds. It includes the optional graphics check if built. The [release manifest](evidence/full/checks/release.json) lists file sizes and hashes. This check requires an initial `pnpm install --frozen-lockfile` on the same machine.
+With the built game running, `pnpm test:release` makes a separate copy of the sources in `.work/`, installs dependencies from the local pnpm cache using the frozen lockfile, builds again and checks every served file against both builds. It includes the optional graphics check if built. The [release manifest](evidence/workshop/checks/release.json) lists file sizes and hashes. This check requires an initial `pnpm install --frozen-lockfile` on the same machine.
 
 For the browser tests, install Chromium with `pnpm exec playwright install chromium` and have Xvfb, xauth and the Chromium system libraries available. Use the built game and leave `pnpm start` running in another terminal. Tests use separate Playwright browser contexts. Run suites in sequence. The fixture server is isolated on 4195, or 4395 for HUD. Override its port with `TEST_PORT`.
 
 | Command | What it checks |
 | --- | --- |
 | `pnpm test:browser` | Real invite, opening delivery, contested parcel, audio, orbits and lift |
-| `pnpm test:relay` | Three players start, two join while a loose car lies at the roots. Follow its guide and tag through wrapping, a slap, recovery, a deliberate drop and delivery |
+| `pnpm test:relay` | Three players start, two join while a loose car lies at the roots. Follow the tagged car through a slap and recovery. Carry two logs directly to the mill and check that all five guides stay on after two deliveries |
+| `pnpm test:day-one` | Join before and after the goal. Check the team celebration, an extra of the wrong type, guidance through dusk and the return to manual help on day two |
 | `pnpm test:controls` · `pnpm test:crew` · `pnpm test:graphics` | Pointer and keyboard, clipboard fallback, connection recovery, four and six seats, seventh refusal, expired invite and software/WebGL fallback |
 | `pnpm test:mouse` | Dismiss station menus with mouse and keyboard, resume mouse look, recover from a denied capture, strike a wolf with an axe, pick and bow, then use clicks to chop and mine |
 | `pnpm test:details` | Inspect snowshoes in motion, the fixed canopy, the mill hatch, stacked cargo, hand placement and ramming a barrel from both sled positions |
+| `pnpm test:workshop` | Two browsers share difficulty, compete for an emerging toy, hear the paper folding, swap tools with a full belt and inspect a small tree |
+| `pnpm test:folding` · `pnpm test:aftermath` | Wrapping from both sides, scissors, teammate pickup, defeats on different terrain, late joins and replay |
 | `pnpm test:mill-sound` | Listen from two locations, help a running job and verify the machine falls silent. Uses FFmpeg and ffprobe to index the recording and check its streams |
 | `pnpm test:latency` | Two browsers, real invite and first handoff with 32–48 ms synthetic delay each way, then a movement timeout during a 1.4 s stall |
 | `pnpm test:context` | Force a WebGL interruption in one of two browsers, restore the view, then try reloading and recovering a dropped load |
+| `pnpm test:wipeout` | Two players fill part of the Medium order, face a wolf on the real clock, lose before the first bell and replay |
+| `pnpm test:hard` | Five shifts from a two-player Hard lobby using the normal controls and clock |
 | `NIGHT_MS=120000 pnpm test:campaign` | Five normal shifts in two browsers. Visit the northern clearing in spare time, vote together, reach Vacation and replay |
 | `NIGHT_MS=120000 pnpm test:recovery` | Empty day one, hand-crafted axe, three makeups, voting refresh, withheld robot and full unarmed siege |
 | `NIGHT_MS=120000 pnpm test:catchup` | Set aside a ribbon robot and a wisp. Use both on Christmas Eve and settle the old debt |
 | `PROFILE_CLIENTS=1 NIGHT_MS=120000 pnpm test:quartet` | Four players, traps, three bows and a shotgun. Bank wisps, leave a robot owing, return with a wolf, spend the valley’s last log on a barricade and fight |
 | `PROFILE_CLIENTS=1 NIGHT_MS=120000 pnpm test:holiday` | A fresh four-player run with the same purchases. Pay for the overdue robot, deliver the last console and reach the beach |
-| `NIGHT_MS=120000 pnpm test:party` | All five dates in six browsers. Delay Axe, share a full sled, leave one toy unfinished and watch three placed defenses |
+| `NIGHT_MS=120000 pnpm test:party` | All five dates in six browsers. Delay the sled until night two, share a full load, leave one toy unfinished and watch three placed defenses |
 | `pnpm test:landmarks` | Gather from all four regions in three browsers, including high pinecones with a lift |
 | `pnpm test:hud` · `pnpm test:corners` · `pnpm test:framing` · `pnpm test:edges` | Fixture interaction, fits, cutaways, camera and visibility in the yard and at the valley boundary |
 | `pnpm test:scenes` | Fixtures for the empty first day, upgraded workshop, endings and replays across crew sizes |
 | `pnpm test:trails` · `pnpm test:rescue` | Fixture routes in both directions, loaded returns, dusk console, wolf and rescue at the chute |
 | `pnpm test:aim` | Both sides of the shotgun spread, a barrel hit, a grenade throw near friends, a clear throw and the cabin wall |
 | `pnpm test:field` | Fixture weapons, defenses, friendly fire, barrel, crawl, revive, sled and stack |
-| `pnpm test:trees` | Both elves see all ten harvestable pines. Compare the lane and trail signs, then cut four loads to leave a stump |
+| `pnpm test:trees` | Both elves see all ten harvestable oaks. Compare the lane and trail signs, then cut four loads to leave a stump |
 | `pnpm test:relocate` · `pnpm test:nightfall` | Both carriers move the same Split Crown barrel, test a chain reaction, preview the next order, see a hunting pair, watch enemies fall and check a late arrival and the next dawn |
 | `pnpm test:open-house` | Separate live SDK check. Reuse the original link for five real shifts, including creator departure, late arrivals, an ending and replay. Allow 34 minutes |
 | `pnpm test:invite` | The same invite across six screens, a late vote, siege, replay, full-room retry and a real seat timeout |
@@ -125,13 +142,15 @@ For the browser tests, install Chromium with `pnpm exec playwright install chrom
 | `pnpm test:skirmish` | A fixture reaches the shortfall, then the crew fights at actual speed. Replay and try waiting |
 | `pnpm test:perf` · `pnpm test:regions` · `pnpm test:panel` | Warmed frame intervals in a moving six-elf crew and siege, four trail checks, graphics panel |
 
-The six full campaigns use the regular server. In the three pair campaigns, Red’s browser logs the actual starts of the field recordings, the score’s fade times and its peak gain per cue. The `sound` section of each report uses seconds from the first cue. `NIGHT_MS` delays the last Ready vote to the specified elapsed time after the bell. Omit it for faster voting. It cannot change the shift clock. For a four- or six-player playthrough, set `PROFILE_CLIENTS=1` to sample each Chromium client after garbage collection at each dawn and again on replay. These optional measurements exclude GPU memory. Test-only clock and setup methods live in [fixture.ts](tests/fixture.ts) and never run on the game server.
+The seven full campaign scripts use the regular server. In the four pair campaigns, Red’s browser logs the actual starts of the field recordings, the score’s fade times and its peak gain per cue. The `sound` section of each report uses seconds from the first cue. `NIGHT_MS` delays the last Ready vote to the specified elapsed time after the bell. Omit it for faster voting. It cannot change the shift clock. For a four- or six-player playthrough, set `PROFILE_CLIENTS=1` to sample each Chromium client after garbage collection at each dawn and again on replay. These optional measurements exclude GPU memory. Test-only clock and setup methods live in [fixture.ts](tests/fixture.ts) and never run on the game server.
 
 Reports and unaltered browser images default to `evidence/full/<suite>/`. To preserve a run use a **different** output folder for each suite, such as `EVIDENCE_DIR=.work/second/yard pnpm test:browser`. The earlier [Phase 1 evidence](evidence/phase1/README.md) documents the two-player prototype and the old parity test at `playable-prototype`. That test deliberately compared One Shift rules and is retired from the current checks.
 
 ### Review gameplay
 
-[Compare the timber pines](evidence/full/review/index.html#trees) before and after the change, [follow a barrel](evidence/full/review/index.html#relocate) through both players’ hands or [inspect dusk](evidence/full/review/index.html#nightfall) from the vote to the next dawn. Still images and daily logs show the new five-minute shifts. Earlier films, including the trailer, preserve their original recordings and timing.
+The [latest playtest](evidence/workshop/README.md) shows the new workshop, difficulty settings and early defeat. The trailer and gallery below preserve the earlier build from `cdd718b`.
+
+[Compare the tall trees](evidence/full/review/index.html#trees) before and after the change, [follow a barrel](evidence/full/review/index.html#relocate) through both players’ hands or [inspect dusk](evidence/full/review/index.html#nightfall) from the vote to the next dawn. Still images and daily logs show the new five-minute shifts. Earlier films, including the trailer, preserve their original recordings and timing.
 
 [Watch a crow attack](evidence/full/crows/crows.webm) with the music muted or [compare the two players’ views](evidence/full/review/index.html#crows). The private room advances to the second morning. The approach, chase and escape use the regular controls in real time.
 
@@ -163,7 +182,7 @@ The first pair saves full opening WebMs and stride, handoff and lift strips. The
 
 In a full campaign, click **Daily log**. Each row is one five-minute shift. Select a date or a mark on the timeline to see the order, carryover, dawn stock, exact parcel tags, packaging, night purchases and unspent bank. On days two to four, the Timber Run entry records whether a flock was present and whether it attacked. Change campaigns with the log open to compare the same date.
 
-Run `pnpm test:gallery` in Playwright Chromium to check video seeking, daily logs, keyboard controls and layout from the local HTML file. Run `pnpm verify:evidence` to check the supplied record offline. This reads the complete set of reports, checks campaign ledgers against the parcel tags, verifies replay and performance statistics, checks the local asset hashes and follows links to the original images. It expects the full gallery with the design comparisons and all six campaigns with two-minute votes. Direct partial, experimental or faster runs to another directory to preserve that set.
+Run `pnpm test:gallery` in Playwright Chromium to check video seeking, daily logs, keyboard controls and layout from the local HTML file. Run `pnpm verify:workshop` to check the [current playtest](evidence/workshop/README.md) offline. Run `pnpm verify:evidence` to check the archived gallery. This reads the complete set of reports, checks campaign ledgers against the parcel tags, verifies replay and performance statistics, checks the local asset hashes and follows links to the original images. It expects the full gallery with the design comparisons and all six campaigns with two-minute votes. Direct partial, experimental or faster runs to another directory to preserve that set.
 
 ### Check graphics
 
@@ -182,6 +201,6 @@ pnpm validate
 pnpm build
 ```
 
-Run `pnpm test:art` to rebuild the models, textures and audio in a fresh temporary directory and compare all 63 game assets with the shipped copies.
+Run `pnpm test:art` to rebuild the models, textures and audio in a fresh temporary directory and compare 64 files with the shipped copies. The release check also covers the static WebP images for the lobby letter and morning banner.
 
-[The art script](scripts/art.sh) runs background Blender with a private configuration, packs each of eight models with Meshopt, then decodes and validates them. To rebuild a single file run e.g. `bash scripts/art.sh shore`. [Foley](art/foley.py) trims, levels and encodes the new effects, field recordings and music. The five foundation effects are already edited. See [credits and licenses](THIRD_PARTY.md) and [asset checksums](evidence/full/checks/assets.sha256).
+[The art script](scripts/art.sh) runs background Blender with a private configuration, packs each of eight models with Meshopt, then decodes and validates them. To rebuild a single file run e.g. `bash scripts/art.sh shore`. [Foley](art/foley.py) trims, levels and encodes the new effects, field recordings and music. The five foundation effects are already edited. See [credits and licenses](THIRD_PARTY.md) and [asset checksums](evidence/workshop/checks/assets.sha256).

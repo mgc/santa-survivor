@@ -92,17 +92,22 @@ try {
     report.days.push({ tally, next, seconds: (deadline - started) / 1000 })
     console.log(label, next, expected)
   }
-  // Even with no production the first point buys Axe.
+  // The Axe is already available. A missed shift still earns one point.
   await bell('Dream Upgrades')
   await phase(d.crew, 'snowflake', tune.tally)
   for (const a of d.crew) {
     await waitFor(a, '.night-head h1', 'Dream Upgrades')
-    await fit(a, ['.night-head h1', '#plan', '#night-go'])
+    await waitFor(a, '#planning', 'Try the sled')
+    assert.equal(await a.page.locator('#planning svg').count(), 0)
+    assert.equal(await a.page.getAttribute('[data-node="sled"]', 'aria-pressed'), 'true')
+    assert(a.s.owned.includes('axe'))
+    await fit(a, ['.night-head h1', '#planning', '#plan', '#night-go'])
   }
   await sleep(1420)
   await shot(red, 'dream-upgrades')
-  await red.page.click('[data-buy="axe"]')
-  await agree(d.crew, (a) => a.s.bank === 0 && a.s.chosen.axe === 'Red')
+  await red.page.click('[data-node="barricade"]')
+  await red.page.click('[data-buy="barricade"]')
+  await agree(d.crew, (a) => a.s.bank === 0 && a.s.chosen.barricade === 'Red')
   await Promise.all(d.crew.map((a) => a.page.click('[data-ready]')))
   await phase(d.crew, 'working')
 

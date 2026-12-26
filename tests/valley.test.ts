@@ -183,7 +183,7 @@ test('a stack carrier needs both hands until the upper elf is lowered', () => {
 test('a physical sled loads 16 units, seats two riders, pushes and unloads at the chest without consuming rider slots', () => {
   const t = new Trial(4),
     { s, a, b } = t
-  s.owned.push('axe', 'sled')
+  s.owned.push('sled')
   s.stock.wood = 3
   s.stock.stick = 1
   t.by('a', bench)

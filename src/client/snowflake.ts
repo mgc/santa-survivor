@@ -6,7 +6,6 @@ import {
   pricing,
   designIds,
   designs,
-  hasBench,
   known,
   undoBlock,
   type Design,
@@ -18,7 +17,7 @@ import { orderGoal } from '../game/planner.ts'
 import { crafts } from '../game/recipes.ts'
 import type { World } from '../game/world.ts'
 import { paintCabin } from './cabin.ts'
-import { icon, type Icon } from './icons.ts'
+import { icon } from './icons.ts'
 import { el, html, points, txt, votes, type Send } from './signs.ts'
 
 const arms: Family[] = ['Wrapping', 'Toys', 'Tools', 'Weapons', 'Defenses', 'Mobility']
@@ -166,75 +165,60 @@ function state(s: World, k: Design) {
         : 'available'
 }
 
-const floorPlan = [
-  ['chest', 'chest', 'Chest'],
-  ['bench', 'hammer', 'Bench'],
-  ['mill', 'mill', 'Mill'],
-  ['wrap', 'basic', 'Wrap'],
-] as const satisfies readonly [string, Icon, string][]
-function layout(s: World, k: Design) {
-  const focus = designs[k].station
-  if (!focus) return ''
-  const absent = !hasBench(s) && !gearIds.some((id) => s.chosen[id])
-  return (
-    '<div class="bays" aria-label="Workshop from the sled lane to the delivery fir">' +
-    floorPlan
-      .map(
-        ([site, stamp, label]) =>
-          '<span class="' +
-          (site === focus ? 'focus' : site === 'bench' && absent ? 'vacant' : '') +
-          '">' +
-          icon(stamp) +
-          label +
-          '</span>',
-      )
-      .join('') +
-    '</div>'
-  )
-}
-
 function tomorrow(s: World, crew: number) {
+  if (s.day === 1) {
+    const sled = known(s, 'sled')
+    return (
+      '<h3>' +
+      (sled ? 'Sled chosen' : 'Try the sled') +
+      '</h3><p>' +
+      (sled
+        ? 'Craft a sled at the Workbench. Push it with G or hop on with V.'
+        : 'Load up at Timber Run, ride downhill and press E near the chest to unload everything.') +
+      '</p><small>Make an axe at the Workbench with 2 sticks and 1 stone.</small>'
+    )
+  }
   const day = s.day + 1
   const mechanical = known(s, 'mechanical')
   const electronic = known(s, 'electronic')
-  const target = orderGoal(day, crew, mechanical, electronic)
-  const each = orderGoal(day, crew, false, true) - orderGoal(day, crew, true, true)
+  const target = orderGoal(day, crew, mechanical, electronic, s.difficulty)
+  const each =
+    orderGoal(day, crew, false, true, s.difficulty) - orderGoal(day, crew, true, true, s.difficulty)
   const tip =
     mechanical && electronic
-      ? 'Both designs save ' + 2 * each + ' basic toys.'
+      ? 'Your crew can make robots and consoles, so Santa asks for ' + 2 * each + ' fewer toys.'
       : mechanical || electronic
-        ? 'Unlock ' +
-          (mechanical ? 'Electronic' : 'Mechanical') +
-          ' to cut ' +
+        ? (mechanical
+            ? 'Learn to make consoles with Electronic toys.'
+            : 'Learn to make robots with Mechanical toys.') +
+          ' Santa will ask for ' +
           each +
-          ' more basic toys.'
-        : 'Mechanical and Electronic each cut ' + each + ' basic toys.'
+          ' fewer toys tomorrow.'
+        : 'Learn to make robots or consoles. Each new recipe means ' +
+          each +
+          ' fewer toys to deliver tomorrow.'
   return (
     '<h3 id="tomorrow" aria-live="polite">Tomorrow · up to ' +
     target +
     ' new toys</h3>' +
     '<p>' +
     tip +
-    '</p><small>Anyone can undo. Edits clear votes.</small>'
+    '</p>'
   )
 }
 function pricingNote(s: World) {
   const i = nextDesign(s)
   if (i < pricing[0].until - 2) return '<small>Unspent points carry forward.</small>'
-  const axe = known(s, 'axe')
   const level = pricing.findIndex((tier) => i < tier.until)
-  if (level < 0)
-    return axe ? '<small>All designs chosen.</small>' : '<small>Axe still costs 1 point.</small>'
+  if (level < 0) return '<small>All designs chosen.</small>'
   const current = premium(i)
   const next = pricing[level + 1]
-  const when = pricing[level].until + (axe ? 2 : 1)
+  const when = pricing[level].until + 1
   const today = current
     ? 'Prices include +' + current + ' points.'
     : 'Base prices through design ' + (when - 1) + '.'
   const change = next ? '<br>Design ' + when + ' onward · +' + next.extra + ' each.' : ''
-  return (
-    '<small class="rates">' + today + change + (axe ? '' : '<br>Axe stays at 1 point.') + '</small>'
-  )
+  return '<small class="rates">' + today + change + '</small>'
 }
 
 function preview(s: World, k: Design) {
@@ -255,15 +239,15 @@ function preview(s: World, k: Design) {
   const station = d.station
     ? '<span class="location">' +
       icon(d.station === 'mill' ? 'mill' : d.station === 'wrap' ? 'basic' : 'hammer') +
-      (d.station === 'bench' && !hasBench(s)
-        ? 'Installs Workbench · left bay'
-        : (owned ? 'At ' : 'Upgrades ') + install) +
+      (d.station === 'bench' ? 'Craft at the ' : owned ? 'At the ' : 'Upgrades the ') +
+      install +
       '</span>'
     : ''
   const cost = gearIds.some((g) => g === k)
     ? '<span class="unit-cost">' + stockText(crafts[k as Gear]) + ' per unit</span>'
     : ''
   const needs = d.requires
+    .filter((id) => !s.owned.includes(id))
     .map(
       (id) =>
         '<button data-select="' +
@@ -354,16 +338,13 @@ function frame(s: World) {
     icon('star') +
     '</i> Tonight</span><span><i>' +
     icon('lock') +
-    '</i> Locked</span></section>' +
-    '<section id="axe-warning" role="dialog" aria-modal="true" aria-labelledby="axe-title" hidden><div class="plaque panel"><h2 id="axe-title">Leave Axe behind?</h2><p>The yard woodpile is empty. To make pine birds, gather loose sticks and lift a friend with Q. The rider picks pinecones with E.</p><button class="gold" data-back aria-keyshortcuts="X">Review Axe <kbd>X</kbd></button><button data-skip>Ready without Axe</button></div></section>'
+    '</i> Locked</span></section>'
   )
 }
 
 export function snowflake(send: Send) {
   const host = el('#snowflake')
-  let selected: Design = 'axe',
-    current: World | undefined,
-    me: Elf | undefined
+  let selected: Design = 'sled'
   let drawn = -1,
     lastState = '',
     lastVotes = '',
@@ -372,19 +353,6 @@ export function snowflake(send: Send) {
     selected = k
     lastState = ''
   }
-  function warning(open: boolean) {
-    const popup = el('#axe-warning')
-    if (open === !popup.hidden) return
-    for (const entry of host.children)
-      if (entry instanceof HTMLElement && entry !== popup) entry.inert = open
-    popup.hidden = !open
-    if (open) el('button[data-back]').focus()
-    else el('button[data-ready]').focus({ preventScroll: true })
-  }
-  function ready() {
-    if (current?.day === 1 && !known(current, 'axe') && !me?.ready) warning(true)
-    else send({ key: 'ready' })
-  }
   host.onclick = (e) => {
     const button = (e.target as Element).closest('button')
     if (!button || button.disabled) return
@@ -392,20 +360,13 @@ export function snowflake(send: Send) {
     if (d.node || d.select) choose((d.node ?? d.select) as Design)
     else if (d.buy) send({ key: 'buy', choice: d.buy, price: Number(d.price) })
     else if (d.undo) send({ key: 'undo', choice: d.undo })
-    else if ('ready' in d) ready()
-    else if ('back' in d) dismiss()
-    else if ('skip' in d) {
-      warning(false)
-      send({ key: 'ready' })
-    }
+    else if ('ready' in d) send({ key: 'ready' })
   }
   function update(s: World, p: Elf) {
-    current = s
-    me = p
     if (drawn !== s.round) {
       host.innerHTML = frame(s)
       drawn = s.round
-      selected = s.day === 1 ? 'axe' : (designIds.find((k) => !buyBlock(s, k)) ?? 'axe')
+      selected = s.day === 1 ? 'sled' : (designIds.find((k) => !buyBlock(s, k)) ?? 'sled')
       lastState = lastVotes = lastCrew = ''
     }
     const crew = Object.values(s.players)
@@ -429,7 +390,6 @@ export function snowflake(send: Send) {
     lastState = status
     txt(el('#team-points'), s.bank + ' team ' + (s.bank === 1 ? 'point' : 'points'))
     txt(el('#central-points'), String(s.bank))
-    if (known(s, 'axe')) warning(false)
     for (const k of designIds) {
       const node = el('[data-node="' + k + '"]'),
         mode = state(s, k)
@@ -459,20 +419,10 @@ export function snowflake(send: Send) {
     html(el('#plan'), preview(s, selected))
     html(
       el('#planning'),
-      (s.day > 1
-        ? tomorrow(s, crew.length)
-        : !known(s, 'axe')
-          ? '<h3>The woodpile is empty.</h3><p>Unlock Axe to cut timber tomorrow. Make it at the Workbench with loose sticks and stone.</p>'
-          : '<h3>Plan together</h3><p>Anyone can undo tonight’s choices. Edits clear every ready mark.</p>') +
-        pricingNote(s) +
-        layout(s, selected),
+      tomorrow(s, crew.length) +
+        '<small class="planning-vote">Anyone can undo tonight’s choices. Changes reset ready votes.</small>' +
+        pricingNote(s),
     )
   }
-  function dismiss() {
-    if (current && drawn === current.round && !el('#axe-warning').hidden) {
-      warning(false)
-      choose('axe')
-    }
-  }
-  return { update, dismiss }
+  return { update }
 }

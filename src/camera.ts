@@ -1,8 +1,8 @@
 import { MathUtils, PerspectiveCamera, Plane, Vector3 } from 'three'
 import { clamp, gap, type Vec } from './game/geometry.ts'
-import { cabin, deck, mill, nearby } from './game/yard.ts'
+import { cabin, deck, mill, nearby, wrap } from './game/yard.ts'
 import { elevation, onDeck } from './game/terrain.ts'
-import { isDefense } from './game/items.ts'
+import { isDefense, isToy } from './game/items.ts'
 import type { Elf } from './game/player.ts'
 import type { World } from './game/world.ts'
 import { clear } from './game/movement.ts'
@@ -43,6 +43,7 @@ export class Follow {
   boom = 1
   reach = 7.02
   private counter = 0
+  private table = 0
   private hauling = 0
   private passing = 0
   private placing = 0
@@ -53,7 +54,7 @@ export class Follow {
     this.pitch = 0.166
     this.boom = 1
     this.reach = 7.02
-    this.counter = 0
+    this.counter = this.table = 0
     this.hauling = 0
     this.passing = this.placing = this.holdKit = 0
   }
@@ -111,6 +112,25 @@ export class Follow {
         : MathUtils.smoothstep(alignment, 0.55, 0.99) *
           (1 - MathUtils.smoothstep(distance, 2, 4.15))
     this.counter += (close - this.counter) * (1 - Math.exp(-dt * 6))
+    // When you're working the wrapping table, look over the shoulder
+    // past the brim and up the face of the parcel. Never take control of
+    // a bystander's camera just because someone else starts a fold.
+    let folding = 0
+    if (
+      state?.phase === 'working' &&
+      p.hp &&
+      !p.y &&
+      extra < 0.012 &&
+      (isToy(p.hand) || (state.fold && state.fold.owner === p.id))
+    ) {
+      const x = p.x - wrap.x,
+        z = p.z - wrap.z
+      const r = Math.hypot(x, z)
+      const facing = (z * Math.cos(yaw) - x * Math.sin(yaw)) / Math.max(0.01, r)
+      folding =
+        MathUtils.smoothstep(facing, 0.59, 0.992) * (1 - MathUtils.smoothstep(r, 2.41, 3.52))
+    }
+    this.table += (folding - this.table) * (1 - Math.exp(-dt * 6))
     // When two elves stop for a handoff, ease aside so the other
     // carrier and the parcel stay visible past the point of the hat.
     let pass = 0
@@ -176,7 +196,7 @@ export class Follow {
     const rate = pass ? 5.38 : still ? 3.5 : 8
     this.passing += (pass - this.passing) * (1 - Math.exp(-dt * rate))
     if (Math.abs(this.passing) < 0.0001) this.passing = 0
-    const side = this.passing * (1 - this.counter)
+    const side = this.passing * (1 - this.counter) * (1 - this.table)
     const zoom = Math.abs(side)
     // Raise the chase camera above the seat and favour the outside
     // runner. Line it back up on the narrow cabin approach.
@@ -184,7 +204,8 @@ export class Follow {
       MathUtils.smoothstep(Math.abs(a.x + 6.4), 2.8, 6),
       MathUtils.smoothstep(Math.abs(a.z + 7), 11, 20),
     )
-    const arc = -0.607 * this.counter + 0.56 * this.hauling * open + side * 0.636
+    const arc =
+      -0.867 * this.table - 0.607 * this.counter + 0.56 * this.hauling * open + side * 0.636
     const ordinary =
       Math.max(
         this.pitch,
@@ -196,8 +217,14 @@ export class Follow {
     const pitch = MathUtils.lerp(ordinary, Math.max(ordinary, 0.94), this.placing)
     const dx = -Math.sin(yaw + arc),
       dz = Math.cos(yaw + arc)
-    const r = (this.reach - 2.46 * this.counter - zoom) * Math.cos(pitch),
-      lift = this.reach * Math.sin(pitch)
+    // At the wrapping table shorten the vertical arm as well. A steep
+    // mouse pitch should take us above the cap but still under the roof.
+    const r = (this.reach - 2.46 * this.counter - 3.68 * this.table - zoom) * Math.cos(pitch),
+      lift = MathUtils.lerp(
+        this.reach * Math.sin(pitch),
+        0.789 + 1.016 * Math.tanh((pitch - 0.09) * 5),
+        this.table,
+      )
     const obstacles = nearby(a.x + dx * r * 0.5, a.z + dz * r * 0.5, r * 0.5 + 1.36)
     let room = 1,
       outside = 1
@@ -247,7 +274,13 @@ export class Follow {
     const b = Math.max(this.boom, Math.min(outside, span))
     const away = r * b - 0.093 * (1 - MathUtils.smoothstep(r * b, 0, 1.4))
     const tight = 1 - MathUtils.smoothstep(r * b, 1.33, 3.32)
-    const y = 2.46 + lift * b - 0.2 * (1 - b) + battle * 0.531 + this.hauling * 0.475 + tight * 1.02
+    const y =
+      2.46 +
+      lift * b -
+      0.2 * (1 - b) +
+      battle * 0.531 +
+      this.hauling * 0.475 +
+      tight * (1.02 - 0.824 * this.table)
     c.position.set(a.x + dx * away, a.y + y, a.z + dz * away)
     c.cutaway(a, dx, dz, away, r * this.boom, (b - this.boom) * r > 0.001 || battle > 0.32)
     // Match the near-wall clip at the projecting lanterns and eaves.
@@ -269,7 +302,20 @@ export class Follow {
       -0.27,
       1.464,
     )
-    c.rotation.set(-tilt, -yaw - arc * (0.75 + 0.14 * this.hauling + 0.065 * zoom), 0, 'YXZ')
+    // At either end or behind the table the wall can drive the arm
+    // almost to zero. Keep the wrapping surface in frame in this case.
+    const angle = Math.atan2(
+      c.position.y - (deck.h + 1.51),
+      Math.hypot(c.position.x - wrap.x, c.position.z - wrap.z),
+    )
+    c.rotation.set(
+      -MathUtils.lerp(tilt, angle, this.table * tight),
+      -yaw -
+        arc *
+          (0.75 + 0.14 * this.hauling + 0.065 * zoom - (0.091 + 0.27 * tight * tight) * this.table),
+      0,
+      'YXZ',
+    )
     c.updateMatrixWorld()
   }
 }

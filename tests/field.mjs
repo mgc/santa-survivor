@@ -309,7 +309,7 @@ export async function descent(d, report, t) {
     'Two clients, a third-day order, exact stock for an axe and a sled. Move to Timber Run before placement. Normal controls and time throughout the descent.'
   t.change((s) => {
     s.day = 3
-    s.owned.push('axe', 'sled')
+    s.owned.push('sled')
     s.orders = [{ day: 3, kind: 'car', qty: 8, done: 0 }]
     s.patches.wood = s.patches.berry = 0
     Object.assign(s.stock, { wood: 3, stone: 1, stick: 3 })
@@ -363,7 +363,7 @@ export async function haul(d, a, b, report) {
   await keys(a, 'w')
   await until(() => runner().z > -76.61, 2200, 'motion while pushing')
   await shots([a, b], 'pushing')
-  assert.doesNotMatch(await b.page.textContent('#context'), /WASD steer/)
+  assert.doesNotMatch(await b.page.textContent('#prompt'), /WASD Steer/)
   await keys(a)
   await key(a, 'g')
   await same(d, (q) => !q.s.sleds[0].pusher, 'release')
@@ -372,7 +372,7 @@ export async function haul(d, a, b, report) {
   assert.equal(runner().riders[0], b.p.id)
   await rest()
   await shots([a, b], 'riding')
-  assert.match(await b.page.textContent('#context'), /WASD steer/)
+  assert.match(await b.page.textContent('#prompt'), /WASD Steer/)
   await look(a, 1.725, 29)
   await rest()
   await shot(a, 'side')

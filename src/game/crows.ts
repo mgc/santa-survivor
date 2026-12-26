@@ -1,4 +1,5 @@
 import { flash, hurt } from './damage.ts'
+import { difficultyRules, enemyDamage } from './difficulty.ts'
 import { bearing, clamp, diff, dist, type Vec } from './geometry.ts'
 import { clear, free } from './movement.ts'
 import type { Elf } from './player.ts'
@@ -25,7 +26,7 @@ function smooth(t: number) {
   const k = clamp(t, 0, 1)
   return k * k * (3 - 2 * k)
 }
-const turn = (c: Crow, at: number) => (at - c.epoch) / turnMs + 7 / 12 - c.id / 3
+const turn = (c: Crow, at: number) => ((at - c.epoch) * (c.speed ?? 1)) / turnMs + 7 / 12 - c.id / 3
 
 function point(c: Crow, at: number) {
   const home = crowRoosts[c.id]
@@ -38,7 +39,7 @@ function point(c: Crow, at: number) {
   if (c.mode === 'dive' && c.aim && c.hitAt !== undefined) {
     // Rejoin the moving orbit with matching position and velocity. Cross
     // the mark horizontally at the very bottom, without a midair stop.
-    const dt = at - c.hitAt
+    const dt = (at - c.hitAt) * (c.speed ?? 1)
     const t = clamp(dt / (dt < 0 ? crowDiveMs : climbMs), -1, 1)
     const w = smooth(1 - Math.abs(t))
     let yaw = turn(c, c.hitAt) * 2 * Math.PI + Math.PI
@@ -102,7 +103,7 @@ const inRange = (p: Vec) => p.z <= -70 && dist(p, timber) <= 13.7
 function openFlight(leg: Crow, s: World) {
   // Don't aim through tree trunks, the trail sign or a placed barricade.
   // Give birds room to open their wings except at the low part of the pass.
-  for (let t = leg.start; t <= leg.end; t += 75) {
+  for (let t = leg.start; t <= leg.end; t += 75 / (leg.speed ?? 1)) {
     const q = point(leg, t)
     if (!free(q, q.y < 2 ? 0.32 : 0.75, s)) return false
     if (crowRoosts.some((r) => Math.abs(r.y - q.y) < 1 && dist(r, q) < 1.45)) return false
@@ -126,11 +127,11 @@ function commit(c: Crow, p: Elf, s: World) {
 function peck(s: World, c: Crow, nearby: Elf[]) {
   if (!c.mark || c.hitAt === undefined) return
   const at = point(c, c.hitAt)
-  const from = point(c, c.hitAt - 150)
+  const from = point(c, c.hitAt - 150 / (c.speed ?? 1))
   const victim = nearby
     .filter((p) => p.hp && p.y < 0.85 && dist(p, at) <= crowRadius && clear(from, p, undefined, s))
     .sort((a, b) => dist(a, at) - dist(b, at))[0]
-  if (victim && hurt(s, victim, crowDamage, from))
+  if (victim && hurt(s, victim, enemyDamage(s.difficulty, crowDamage), from))
     flash(s, 'crowHit', victim, from, { crowId: c.id, victimId: victim.id })
 }
 
@@ -164,11 +165,14 @@ export class Flock {
   update(s: World) {
     if (!s.crows.length || s.phase !== 'working' || s.now >= s.deadline) return
     const now = s.now
+    // Accelerate the entire flight path, including the orbit, while keeping
+    // the last committed 460 ms of each dive available for a dodge.
+    const speed = 1 + difficultyRules[s.difficulty].speedPercent / 100
     const nearby = online(s).filter((p) => p.hp > 0 && !p.on && inRange(p))
     if (!this.wakeAt && s.crows.every((c) => c.mode === 'perch')) {
       if (!nearby.some((p) => crowRoosts.some((b) => dist(p, b) <= 10.2))) return
       this.wakeAt = now
-      this.nextDive = now + 1990
+      this.nextDive = now + 1990 / speed
     }
     if (nearby.length) this.lastSeen = now
     // Copy only on leg changes, never for a wingbeat or a frame of motion.
@@ -177,13 +181,14 @@ export class Flock {
     }
     for (const c of s.crows) {
       const { id, epoch, mode, hitAt } = c
-      if (mode === 'perch' && this.wakeAt && now >= this.wakeAt + takeoff[id]) {
+      if (mode === 'perch' && this.wakeAt && now >= this.wakeAt + takeoff[id] / speed) {
         replace({
           id,
           mode: 'rise',
-          epoch: this.wakeAt + 1330,
+          epoch: this.wakeAt + 1330 / speed,
+          ...(speed > 1 ? { speed } : {}),
           start: now,
-          end: now + ascent[id],
+          end: now + ascent[id] / speed,
         })
         flash(s, 'caw', crowRoosts[id], undefined, { crowId: id })
       } else if (mode === 'return' && now >= c.end) {
@@ -201,7 +206,15 @@ export class Flock {
           this.lastPeck = hitAt
           if (now - hitAt < 180) peck(s, c, nearby)
         }
-        if (now >= c.end) replace({ id, epoch, mode: 'circle', start: c.end, end: 0 })
+        if (now >= c.end)
+          replace({
+            id,
+            epoch,
+            mode: 'circle',
+            start: c.end,
+            end: 0,
+            ...(speed > 1 ? { speed } : {}),
+          })
       }
     }
     if (s.crows.some((c) => c.mode !== 'circle')) return
@@ -212,24 +225,24 @@ export class Flock {
         ...c,
         mode: 'return',
         start: now,
-        end: now + 1780 + c.id * 165,
+        end: now + (1780 + c.id * 165) / speed,
       }))
       return
     }
     if (now < this.nextDive) return
     // One pass at a time. Rotate the bird and intended target,
     // trying other angles when the nearest branches would obstruct a dive.
-    this.nextDive = now + 380
+    this.nextDive = now + 380 / speed
     for (let i = 0; i < nearby.length; i++) {
       const target = nearby[(this.pass + i) % nearby.length]
       for (let j = 0; j < s.crows.length; j++) {
         const c = s.crows[(this.bird + j) % s.crows.length]
-        const hitAt = now + crowDiveMs
+        const hitAt = now + crowDiveMs / speed
         const leg: Crow = {
           ...c,
           mode: 'dive',
           start: now,
-          end: hitAt + climbMs,
+          end: hitAt + climbMs / speed,
           hitAt,
           aim: { x: target.x, z: target.z },
         }
@@ -239,7 +252,7 @@ export class Flock {
         this.tracking = target.id
         this.bird = (c.id + 1) % s.crows.length
         this.pass++
-        this.nextDive = now + 2310
+        this.nextDive = now + 2310 / speed
         return
       }
     }

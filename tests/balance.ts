@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
+import { difficultyRules, type Difficulty } from '../src/game/difficulty.ts'
 import { treeCost } from '../src/game/designs.ts'
 import { tune } from '../src/game/rules.ts'
 import { Expedition, plans, type Strategy } from './expedition.ts'
@@ -17,38 +18,52 @@ const crews = [2, 3, 4, 5, 6]
 const variants = Object.keys(plans) as Strategy[]
 const totalCost = treeCost()
 
-const campaigns = crews.flatMap((crew) =>
-  variants.map((strategy, index) => {
-    const seed = 43 + (crew - 2) * 127 + index
-    const run = new Expedition(crew, seed, strategy).campaign()
-    assert.equal(run.outcome, 'vacation', JSON.stringify(run))
-    assert.deepEqual(run.errors, [])
-    assert(run.days[3].remainingDesigns > 0)
-    if (strategy === 'debt') {
-      assert.equal(run.days[0].outstanding, 1)
-      assert.equal(run.days[1].debt, 1)
-      assert.equal(run.days[1].outstanding, 0)
-    }
-    if (strategy === 'handOnly') assert(!run.days.some((x) => x.unlocks.includes('axe')))
-    if (strategy === 'bankWisps') assert(run.days.some((x) => x.startStock.wisp > 0))
-    return run
-  }),
-)
+const runCampaigns = (difficulty: Difficulty) =>
+  crews.flatMap((crew) =>
+    variants.map((strategy, index) => {
+      const seed = 43 + (crew - 2) * 127 + index
+      const run = new Expedition(crew, seed, strategy, difficulty).campaign()
+      assert.equal(run.outcome, 'vacation', JSON.stringify(run))
+      assert.deepEqual(run.errors, [])
+      assert(run.days[3].remainingDesigns > 0)
+      assert(run.days[2].offer.includes('1 bird'))
+      if (strategy === 'debt') {
+        assert.equal(run.days[0].outstanding, 1)
+        assert.equal(run.days[1].debt, 1)
+        assert.equal(run.days[1].outstanding, 0)
+      }
+      if (strategy === 'wooden') assert(!run.days.some((x) => x.unlocks.includes('pickaxe')))
+      if (strategy === 'bankWisps') assert(run.days.some((x) => x.startStock.wisp > 0))
+      return run
+    }),
+  )
 
-const unprepared = crews.map((crew) => {
-  const t = new Trial(crew)
-  t.siege()
-  const result = fight(t)
-  assert.equal(result.outcome, 'freedom')
-  assert(result.jumps > 0 && Object.values(result.tells).every((count) => count > 0))
-  return { crew, ...result }
-})
+const testSieges = (difficulty: Difficulty) =>
+  crews.map((crew) => {
+    const t = new Trial(crew, 72566, difficulty)
+    t.siege()
+    const minions = t.s.enemies.filter((e) => e.kind === 'minion').length
+    assert.equal(minions, 2 + difficultyRules[difficulty].extraEnemies)
+    const result = fight(t)
+    assert.equal(result.outcome, 'freedom')
+    assert(result.jumps > 0 && Object.values(result.tells).every((count) => count > 0))
+    return { crew, minions, ...result }
+  })
+const campaigns = runCampaigns('easy')
+const unprepared = testSieges('easy')
+const challenges = (['medium', 'hard'] as const).map((difficulty) => ({
+  difficulty,
+  rules: difficultyRules[difficulty],
+  campaigns: runCampaigns(difficulty),
+  unprepared: testSieges(difficulty),
+  orders: stressOrders(100, difficulty),
+}))
 const recovery = crews.flatMap((crew) =>
   [false, true].map((axe) => {
     const e = new Expedition(crew, 3, 'balanced')
     for (let i = 0; i < 4; i++) {
-      if (!i && axe) e.t.next('axe')
-      else e.t.next()
+      if (!i && axe) e.run(e.tool('a', 'axe'))
+      e.t.next()
     }
     const d = e.day()
     assert.equal(e.s.phase, 'vacation', JSON.stringify(d))
@@ -71,8 +86,8 @@ const dusk = [0, 3, 4].flatMap((stored) =>
 )
 const hauls = [haulTrial(false), haulTrial(true)]
 const farming = farmingReview()
-assert.equal(farming.former.cost, 100)
-assert.equal(farming.flat.cost, 175)
+assert.equal(farming.former.cost, 99)
+assert.equal(farming.flat.cost, 174)
 assert.equal(farming.current.cost, totalCost)
 assert(farming.current.stress.every((run) => run.locked > 0))
 assert(farming.flat.stress.every((run) => !run.locked))
@@ -160,28 +175,31 @@ const report = {
     duskSeconds: tune.duskStart / 1000,
     campaigns:
       'A hauler and a toy maker use ordinary server inputs from spawn. A third elf joins for branches, fruit and wisps, and a fourth can split large logging orders. The crew votes together. No sled, direct item grants or tool boosts. Idle time still runs to the fixed bell. A vote takes 90 simulated seconds after the tally.',
+    challenges:
+      'Medium and Hard repeat all five crew sizes and six strategies from Easy. The courier sets out 24 seconds before dusk and waits for first glow at the Fen. Same six build histories for the order stress test and empty hands for the siege.',
     waiting:
       'Mill waiting records seconds with pending work and no running job, including waits for dusk and a full chute.',
     recovery:
-      'Additional controlled cases start after four empty days with and without the first Axe unlock. Seed 3.',
+      'Additional controlled cases start after four empty days with and without an axe crafted on day one. Seed 3.',
     orders:
       'Every earlier line is owed. Committed knowledge varies across six synthetic sets. Does not award points or buy designs.',
     finalVotes:
-      'Four full campaigns per crew size using seed 301. Buy Axe, Pickaxe and Walk as points allow. Identical deliveries, weather, supplies, score and depletion through the fourth bell. Only the final vote changes. Mill seconds exclude waiting for materials. An electronic order still requires a trip at dusk.',
+      'Four full campaigns per crew size using seed 301. Buy Pickaxe and Walk as points allow. Identical deliveries, weather, supplies, score and depletion through the fourth bell. Only the final vote changes. Mill seconds exclude waiting for materials. An electronic order still requires a trip at dusk.',
     dusk: 'Day four storms with ore in the chest. One console with no saved wisps, then three owed and one new with three or four saved. No help clicks or speed designs. The courier leaves the workshop at first glow. Deposit, delivery and time left at the bell are in seconds.',
     hauls:
       'Isolated fixture with prebuilt equipment at the lane. Same tree and ledger. The loaded return has two riders. Totals include harvesting and chest unloading.',
     unprepared:
-      'Four zero-output nights and a final shortfall. No designs or defenses. Every three ticks the crew can move, slap, jump or revive. Tells count warnings for each of Santa’s attacks, including any interrupted before impact.',
+      'Four zero-output nights and a final shortfall. No purchases or defenses. Every three ticks the crew can move, slap, jump or revive. Tells count warnings for each of Santa’s attacks, including any interrupted before impact.',
     farming:
-      'Identical scripts at the original rates, higher flat prices and current rates. Days 1–4 add 4 or 6 cars per day. Store shelves them, Basic and Ribbon deliver them, and Mixed prioritizes both advanced families. StoreBoth shelves equal batches of cars and trains, 6/10/10/12 toys or 6/10/12/14 in the larger paired run. High-output Ribbon adds 7/11/7/7 extra cars. Stress uses 7/17/12/9 for two, 7/14/10/10 for four and 7/13/8/5 for six. Day five uses shelf stock before making any more toys. Spending stops at the fourth vote.',
+      'Identical scripts at the original rates, higher flat prices and current rates. Days 1–4 add 4 or 6 cars per day. Store shelves them, Basic and Ribbon deliver them, and Mixed prioritizes both advanced families. StoreBoth shelves equal batches of cars and trains, 6/10/10/12 toys or 6/10/12/14 in the larger paired run. High-output Ribbon adds 7/11/7/7 extra cars. Stress uses 7/17/12/9 for two, 7/14/10/10 for four and 7/13/8/5 for six. Day five uses shelf stock before making any more toys. Spending stops at the fourth vote. Fen departures can begin 24 seconds before dusk.',
     advancedRecovery:
-      'Earn both advanced toy families through ordinary inputs, with or without 3 wisps stored at dusk on day two. Skip days three and four. In reduceToPair runs, four seats leave a six-player crew before the fourth bell. Compare the same ledger at its original crew size and its actual size at dawn. The smaller team can lose the planner’s safety margin. It must still finish at least 15 seconds early. Planner times use milliseconds. Time left uses seconds.',
+      'Earn both advanced toy families through ordinary inputs, with or without 3 wisps stored at dusk on day two. Skip days three and four. In reduceToPair runs, four seats leave a six-player crew before the fourth bell. Compare the same ledger at its original crew size and its actual size at dawn. The smaller team can lose the planner’s safety margin. It must still finish at least 15 seconds early. Planner times use milliseconds. Time left uses seconds. Fen departures can begin 24 seconds before dusk.',
     pace: 'Isolated fifth shift with the exact materials already stocked. One courier queues, walks, folds basic paper, stages at the tree and returns. Five possible assist patterns. Four strokes per job, steady strokes on consoles, steady on every job, a different helper each job and every helper simultaneously, all compared against no strokes. One click per eight ticks per active helper. Times from start in seconds.',
     defenses:
-      'Two elves earn Axe, Pickaxe, Ribbon and all three defenses. Leave one car short after building a trap, a turret, a barricade and a spare trap. Same stock and spend, deliberately placing with E versus leaving loose with X. The spare crosses into the siege. Hold gives the number of seconds before the pair start fighting, included in elapsed time. No weapon designs.',
+      'Two elves earn Pickaxe, Ribbon and all three defenses. Leave one car short after building a trap, a turret, a barricade and a spare trap. Same stock and spend, deliberately placing with E versus leaving loose with X. The spare crosses into the siege. Hold gives the number of seconds before the pair start fighting, included in elapsed time. No weapon designs.',
   },
   totalCost,
+  challenges,
   summary,
   orders,
   finalVotes,

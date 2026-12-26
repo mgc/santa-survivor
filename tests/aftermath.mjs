@@ -1,0 +1,121 @@
+// Put the crew at representative places in the valley, then let the
+// room handle the last hit, the ending and the vote on each client.
+import { agree, assert, driver, gpu, phase, ready, save, shot, sleep } from './driver.mjs'
+import { spawnEnemy } from '../src/game/combat.ts'
+import { hurt } from '../src/game/damage.ts'
+import { settle } from '../src/game/orders.ts'
+
+process.env.PORT = process.env.TEST_PORT || '4272'
+const { url } = await import('../src/endpoint.ts')
+const { Laboratory, fixtures } = await import('./fixture.ts')
+const server = await fixtures()
+const d = await driver(url)
+try {
+  const [red, blue] = await d.pair(1440, 810)
+  const room = Laboratory.current
+  await ready(d.crew)
+  const view = await gpu(red)
+  const scenes = []
+  const replay = []
+  const cases = [
+    ['trail', 3, [10.32, -76.5, 1.05], [12.46, -75.8, -0.69], ['wolf', 11.18, -78]],
+    ['table', 1, [12.48, -5.78, -0.33], [10.24, -5.34, 0.67]],
+    ['bridge', 2, [-36.66, -10.32, 0.37], [-38.5, -10.61, 1.07]],
+    ['apart', 4, [-40.85, -76.18, -0.713], [51.29, -41.75, 0.288]],
+    ['siege', 5, [-5.44, 4.54, 0.25], [-3.33, 4.84, -0.868], ['santa', -4.23, 1.04]],
+  ]
+  for (const [name, day, a, b, enemy] of cases) {
+    const siege = name === 'siege'
+    room.pose(0, ...a)
+    room.pose(1, ...b)
+    room.change((s, crew) => {
+      s.weather = name === 'apart' ? 'snow' : 'sun'
+      s.day = day
+      s.score = (day - 1) * 15
+      s.made = 2
+      if (name === 'bridge') s.owned.push('shoes')
+      if (siege) {
+        s.phase = 'siege'
+        s.deadline = 0
+        s.dusk = true
+        s.orders = [{ day: 5, kind: 'train', qty: 4, done: 2 }]
+        settle(s)
+      }
+      const foe = enemy ? spawnEnemy(s, enemy[0], { x: enemy[1], z: enemy[2] }) : null
+      for (const [i, p] of crew.entries()) {
+        if (i === 1) p.hand = { id: ++s.serial, kind: 'axe' }
+        if (!siege) p.hp = 24
+        hurt(s, p, p.hp, foe ?? p)
+      }
+    })
+    await phase(d.crew, 'defeat')
+    const { started, defeated, deadline, tally, score } = red.s
+    assert.equal(!!tally, siege)
+    assert.equal(deadline === 0, siege)
+    assert.equal(defeated.length, 2)
+    assert(defeated.every((p) => !p.hp && !p.y))
+    const fallen = defeated.map(({ x, z }) => [x, z])
+    assert.deepEqual(fallen, [a.slice(0, 2), b.slice(0, 2)])
+    await agree(d.crew, (p) => p.s.defeated?.length === 2)
+    await sleep(940)
+    assert.equal(await red.page.isVisible('#outcome'), false)
+    await shot(red, name + '-close')
+    if (name === 'apart') await shot(blue, 'apart-fen')
+    room.advance(2810)
+    await sleep(340)
+    assert.equal(await red.page.isVisible('#outcome'), !siege)
+    await shot(red, name + '-wide')
+    room.advance(2580)
+    await Promise.all(d.crew.map((p) => p.page.waitForSelector('#again:visible')))
+    const scorecard = await red.page.innerText('#closing-score')
+    assert(scorecard.includes('Defeat'))
+    if (!siege) {
+      assert(!scorecard.includes('Day five'))
+      assert(scorecard.toLowerCase().includes('day ' + day))
+    }
+    assert.equal(
+      await red.page.locator('#closing-score .scoreline b').last().innerText(),
+      String(score),
+    )
+    await sleep(590)
+    await shot(red, name + '-score')
+    scenes.push({ name, day, started, deadline, score, fallen, scorecard })
+    console.log(name, fallen, score)
+    if (siege) {
+      const green = await d.open(red.page.url(), 2, 1152, 720)
+      await green.page.waitForSelector('#again:visible')
+      assert.equal(green.s.defeated.length, 2)
+      assert.equal(green.p.hp, 100)
+      assert.deepEqual(
+        green.s.defeated.map((p) => p.id),
+        defeated.map((p) => p.id),
+      )
+      await sleep(920)
+      await shot(green, 'late')
+    }
+    await Promise.all(d.crew.map((p) => p.page.click('#again')))
+    await phase(d.crew, 'working')
+    await agree(d.crew, (p) => p.s.day === 1 && p.s.score === 0 && !p.s.defeated && p.p.hp === 100)
+    await Promise.all(d.crew.map((p) => p.page.waitForSelector('#play:visible')))
+    replay.push(name)
+    await sleep(225)
+  }
+  await shot(red, 'replay')
+  assert.deepEqual(d.errors, [])
+  await save('aftermath', {
+    mode: 'aftermath',
+    clock: 'isolated fixture',
+    view,
+    scenes,
+    replay,
+    errors: d.errors,
+    network: d.network(),
+  })
+} catch (error) {
+  await d.debug().catch(() => {})
+  console.error(error)
+  process.exitCode = 1
+} finally {
+  await d.browser.close()
+  await server.gracefullyShutdown(false)
+}

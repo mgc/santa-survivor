@@ -58,7 +58,7 @@ async function readyForBattle(d, t) {
   assert.equal(s.score, 34)
   assert.equal(s.sleds.length + s.defenses.length, 0)
   assert.equal(s.enemies.length, 3)
-  assert.deepEqual(s.owned, ['basic', 'wooden'])
+  assert.deepEqual(s.owned, ['basic', 'wooden', 'axe'])
   return {
     initial: boss(s).hp,
     retreat: s.retreat,

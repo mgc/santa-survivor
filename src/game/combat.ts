@@ -4,6 +4,7 @@ import { barrierGap, clear, free, resolve } from './movement.ts'
 import { Pursuit } from './navigation.ts'
 import type { Elf } from './player.ts'
 import { tune } from './rules.ts'
+import { difficultyRules, enemyDamage } from './difficulty.ts'
 import { east, west } from './yard.ts'
 import { online, type World, type Enemy, type EnemyKind } from './world.ts'
 
@@ -13,7 +14,7 @@ export const santaTempo = 2
 export const lungeReach = 0.84
 
 export const creature = {
-  wolf: { hp: 92, speed: 6.05, reach: 1.75, windup: 550, recover: 840, radius: 1.82, damage: 36 },
+  wolf: { hp: 92, speed: 6.05, reach: 1.75, windup: 440, recover: 760, radius: 1.82, damage: 36 },
   bear: { hp: 112, speed: 2.26, reach: 2.3, windup: 1310, recover: 2030, radius: 2.58, damage: 29 },
   minion: { hp: 48, speed: 3.55, reach: 1.7, windup: 680, recover: 1260, radius: 1.7, damage: 18 },
   santa: {
@@ -98,10 +99,18 @@ export function spawnEnemy(s: World, kind: EnemyKind, pos: Vec, delay = 1700) {
 export function wildlife(s: World, roll: () => number) {
   const nearStones = roll() < 0.5
   spawnEnemy(s, 'wolf', nearStones ? { x: 43, z: -46 } : { x: 63, z: -36 }, 3800)
-  spawnEnemy(s, roll() < 0.4 ? 'bear' : 'wolf', roll() < 0.5 ? { x: 3, z: -72 } : { x: 23, z: -75 })
+  const bearChance = s.day >= 4 ? 0.8 : 0.4
+  spawnEnemy(
+    s,
+    roll() < bearChance ? 'bear' : 'wolf',
+    roll() < 0.5 ? { x: 3, z: -72 } : { x: 23, z: -75 },
+  )
   if (s.day >= 2) spawnEnemy(s, 'bear', { x: -53, z: -39 })
   if (s.day >= 3 || crewSize(s) >= 4) spawnEnemy(s, 'wolf', { x: -46, z: -16 })
   if (crewSize(s) >= 5) spawnEnemy(s, 'wolf', { x: 27, z: -60 })
+  const { extraEnemies } = difficultyRules[s.difficulty]
+  if (extraEnemies >= 1) spawnEnemy(s, 'wolf', { x: -12, z: -38 })
+  if (extraEnemies >= 2) spawnEnemy(s, 'bear', { x: 51, z: -21 })
   if (s.day < 3) return
 
   // A new hunter above the mine. The other either patrols a return
@@ -109,8 +118,7 @@ export function wildlife(s: World, roll: () => number) {
   // angle with a slight delay so the two bites don't land as one.
   spawnEnemy(s, 'wolf', { x: -39, z: -74 })
   const route = roll()
-  if (route < 0.5)
-    spawnEnemy(s, 'wolf', route < 0.25 ? { x: -20, z: -43 } : { x: 5, z: -50 })
+  if (route < 0.5) spawnEnemy(s, 'wolf', route < 0.25 ? { x: -20, z: -43 } : { x: 5, z: -50 })
   else if (route < 2 / 3) spawnEnemy(s, 'wolf', { x: -34, z: -70 }, 2430)
   else if (route < 5 / 6) spawnEnemy(s, 'wolf', { x: -49, z: -21 }, 2430)
   else spawnEnemy(s, 'wolf', nearStones ? { x: 46, z: -42 } : { x: 59, z: -40 }, 4530)
@@ -121,6 +129,9 @@ export function arrive(s: World) {
   s.retreat = Math.ceil(boss.maxHp * 0.16)
   spawnEnemy(s, 'minion', east, 1550)
   spawnEnemy(s, 'minion', west, 1950)
+  const { extraEnemies } = difficultyRules[s.difficulty]
+  if (extraEnemies >= 1) spawnEnemy(s, 'minion', { x: -10.6, z: -19.8 }, 3500)
+  if (extraEnemies >= 2) spawnEnemy(s, 'minion', { x: -2.1, z: -20.4 }, 4300)
 }
 
 function defend(s: World) {
@@ -194,7 +205,7 @@ function hit(s: World, e: Enemy) {
   let playerHit = false
   for (const p of victims) {
     const at = { x: p.x, z: p.z } // A fatal hit can dismount an elf.
-    if (!hurt(s, p, cfg.damage, origin)) continue
+    if (!hurt(s, p, enemyDamage(s.difficulty, cfg.damage), origin)) continue
     if (e.kind === 'wolf' || e.kind === 'bear') {
       flash(s, e.kind === 'wolf' ? 'wolfBite' : 'bearBite', at, e, { victimId: p.id })
       playerHit = true
@@ -210,7 +221,7 @@ function hit(s: World, e: Enemy) {
   const structureDamage = 'structureDamage' in cfg ? cfg.structureDamage : cfg.damage
   for (const b of defenses) {
     b.hitAt = s.now
-    b.hp = Math.max(0, b.hp - structureDamage)
+    b.hp = Math.max(0, b.hp - enemyDamage(s.difficulty, structureDamage))
   }
   if (e.attack === 'stomp' || e.attack === 'coal') flash(s, e.attack, center, e)
   else if (!playerHit) flash(s, 'hit', center, e)
@@ -268,13 +279,14 @@ export class Battle {
         p.hp = Math.min(100, p.hp + 2 / tune.hz)
     }
     defend(s)
+    const { extraEnemies, speedPercent } = difficultyRules[s.difficulty]
     const siege = s.phase === 'siege'
     if (siege && s.now >= this.waveAt) {
       // Keep the morning ceiling even as new helpers arrive. A smaller
       // standing crew still gets the usual breathing space for rescues.
       const crew = Math.min(crewSize(s), elves.length)
       const count = s.enemies.filter((e) => e.kind === 'minion').length
-      if (count < Math.ceil(crew * 1.35) + 1) {
+      if (count < Math.ceil(crew * 1.35) + 1 + extraEnemies) {
         const at = Math.floor((s.now - s.started) / 1000) % 3 === 0 ? west : east
         spawnEnemy(s, 'minion', at)
       }
@@ -314,8 +326,9 @@ export class Battle {
       const next = this.pursuit.next(e, goal, r, s.now)
       e.yaw = bearing(e, next)
       const dir = forward(e.yaw)
-      e.x += (dir.x * cfg.speed) / tune.hz
-      e.z += (dir.z * cfg.speed) / tune.hz
+      const pace = cfg.speed * (1 + speedPercent / 100)
+      e.x += (dir.x * pace) / tune.hz
+      e.z += (dir.z * pace) / tune.hz
       for (const q of s.enemies) {
         const gap = dist(e, q)
         if (!gap || gap >= bodyRadius(q.kind) + r) continue

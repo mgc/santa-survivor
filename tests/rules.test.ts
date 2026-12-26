@@ -288,7 +288,6 @@ test('a parked loaded sled and a standing teammate cannot hide a parcel or consu
 test('recoverable landings at open sides of each solid stay in line of sight and within one reach', () => {
   const t = new Trial(),
     { s, a } = t
-  s.owned.push('axe')
   let total = 0
   for (const box of obstacles) {
     for (const [dx, dz] of [

@@ -213,7 +213,14 @@ try {
   const lit = red.s.flashes.find((f) => f.kind === 'fuse')
   assert(lit.from.x < barrel.x + 0.5)
   await shots(crew, 'ambush')
+  // The wolf is faster than an elf. Draw its second lunge toward the
+  // barrel and dodge as it commits, keeping the pursuer inside the blast.
   const life = red.p.hp
+  await both(
+    (a) =>
+      a.s.now > lit.at + 450 && a.s.enemies.some((e) => e.kind === 'wolf' && e.attackAt > a.s.now),
+    'second bite',
+  )
   await go(red, -12.57, 4, 0.265)
   await shot(blue, 'dodge')
   await both(
@@ -290,8 +297,8 @@ try {
   await hear('dreams')
   await sleep(2850)
   await shot(red, 'lullaby')
-  await red.page.click('[data-buy=axe]')
-  await both((a) => !!a.s.chosen.axe, 'axe')
+  await red.page.click('[data-buy=sled]')
+  await both((a) => !!a.s.chosen.sled, 'sled')
   await sleep(3570)
   await Promise.all(crew.map((a) => a.page.click('[data-ready]')))
   await phase(crew, 'working')

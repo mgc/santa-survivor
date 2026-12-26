@@ -107,7 +107,7 @@ test('station authority rejects distant use, missing designs, invalid quantities
   s.stock.stick = 1
   t.ok('a', 'queue', queue)
   assert.equal(s.stock.wood, 0)
-  assert.match(t.send('b', 'craft', { choice: 'barricade' })!, /1 wood/)
+  assert.match(t.send('b', 'craft', { choice: 'barricade' })!, /1 oak wood/)
   assert.equal(s.stock.stick, 1)
   assert.match(t.send('a', 'cancel', { id: s.mill.running!.id })!, /waiting/)
   assert.equal(s.stock.wood, 0)
@@ -336,7 +336,7 @@ test('every raw supply survives in the sled, on the snow or in hand through coll
     { s, a, b } = t,
     c = s.players.c
   s.made = 3
-  t.next('axe', 'sled')
+  t.next('sled')
   t.by('a', { x: 0, z: 7 }, 0, 0)
   a.hand = { id: ++s.serial, kind: 'sled' }
   t.ok('a', 'e', {}, 0)
@@ -374,12 +374,14 @@ test('every raw supply survives in the sled, on the snow or in hand through coll
 test('incapacitated and restored seats can vote at night and after a wipe, but neither can spend during play', () => {
   const t = new Trial(),
     { s, a, b } = t
-  a.hp = b.hp = 0
-  t.step()
+  a.hp = 0
+  s.made = 1
+  t.bell()
   t.reveal()
   assert.equal(s.phase, 'snowflake')
-  assert.equal(a.hp + b.hp, 0)
-  t.ok('a', 'buy', { choice: 'axe' })
+  assert.equal(a.hp, 0)
+  assert.equal(b.hp, 100)
+  t.ok('a', 'buy', { choice: 'sled' })
   t.ok('a', 'ready')
   assert(a.ready)
   t.game.disconnect('b', s.now)
@@ -464,6 +466,8 @@ test('a shelf parcel earns its production point once and its delivery bonuses on
   t.by('b', chest)
   t.ok('b', 'take', { id: toy.id })
   assert.equal(t.b.hand, toy)
+  // Deliver after today's car orders are complete. This must pay day-one debt.
+  for (const line of s.orders) if (line.day === 2 && line.kind === 'car') line.done = line.qty
   t.by('b', tree)
   t.ok('b', 'e')
   t.bell()
@@ -477,25 +481,25 @@ test('a shelf parcel earns its production point once and its delivery bonuses on
 test('forced day-one award, shared buy/refund, and a hand-crafted axe after an empty first day', () => {
   const t = new Trial(),
     { s } = t
-  assert.match(t.send('a', 'buy', { choice: 'axe' })!, /Snowflake/)
+  assert.match(t.send('a', 'buy', { choice: 'barricade' })!, /Snowflake/)
   t.bell()
   assert.equal(s.score, 1)
   assert.equal(s.bank, 1)
   assert.equal(s.tally?.award, 1)
   t.reveal()
   assert.equal(s.phase, 'snowflake')
-  t.ok('a', 'buy', { choice: 'axe' })
-  assert.equal(s.chosen.axe, 'Red')
+  t.ok('a', 'buy', { choice: 'barricade' })
+  assert.equal(s.chosen.barricade, 'Red')
   assert.equal(s.bank, 0)
-  assert(!hasBench(s))
-  assert.match(t.send('b', 'buy', { choice: 'axe' })!, /Chosen/)
+  assert(hasBench(s))
+  assert.match(t.send('b', 'buy', { choice: 'barricade' })!, /Chosen/)
   assert.match(t.send('b', 'buy', { choice: 'cane' })!, /more/)
   assert.match(t.send('b', 'undo', { choice: 'basic' })!, /tonight/)
   t.ok('a', 'ready')
-  t.ok('b', 'undo', { choice: 'axe' })
+  t.ok('b', 'undo', { choice: 'barricade' })
   assert.equal(t.a.ready, false)
   assert.equal(s.bank, 1)
-  t.ok('b', 'buy', { choice: 'axe' })
+  t.ok('b', 'buy', { choice: 'barricade' })
   t.unanimous()
   assert.equal(s.day, 2)
   assert.equal(s.patches.wood + s.patches.berry, 0)
@@ -550,16 +554,16 @@ test('edits clear votes, dependencies block undo, previous purchases are permane
   t.ok('b', 'undo', { choice: 'electronic' })
   t.ok('b', 'undo', { choice: 'pickaxe' })
   assert.equal(s.bank, points)
-  t.ok('c', 'buy', { choice: 'axe' })
+  t.ok('c', 'buy', { choice: 'barricade' })
   game.disconnect('c', s.now)
-  assert.equal(s.chosen.axe, 'Green')
+  assert.equal(s.chosen.barricade, 'Green')
   t.ok('a', 'ready')
   game.join('c', s.now)
   t.ok('b', 'ready')
   assert.equal(s.phase, 'snowflake')
   game.disconnect('c', s.now)
   assert.equal(s.phase, 'working')
-  assert.equal(s.owned.filter((x) => x === 'axe').length, 1)
+  assert.equal(s.owned.filter((x) => x === 'barricade').length, 1)
   assert.equal(s.day, 2)
   assert.equal(s.score, points)
   game.leave('c', s.now)
@@ -567,8 +571,8 @@ test('edits clear votes, dependencies block undo, previous purchases are permane
   assert.equal(s.tally?.earned, 0)
   t.reveal()
   assert.equal(s.phase, 'snowflake')
-  assert.match(t.send('a', 'undo', { choice: 'axe' })!, /tonight/)
-  assert(s.owned.includes('axe'))
+  assert.match(t.send('a', 'undo', { choice: 'barricade' })!, /tonight/)
+  assert(s.owned.includes('barricade'))
 })
 
 test('zero-income nights use banked points if present and skip only with an empty bank', () => {
@@ -605,7 +609,7 @@ test('an idle connected teammate keeps the vote open without advancing work, the
     remaining = job.finish - s.deadline
   t.bell()
   t.reveal()
-  t.ok('a', 'buy', { choice: 'axe' })
+  t.ok('a', 'buy', { choice: 'barricade' })
   t.ok('a', 'ready')
   t.ok('b', 'ready')
   t.advance(30 * 60_000)
@@ -617,7 +621,7 @@ test('an idle connected teammate keeps the vote open without advancing work, the
   assert.equal(s.phase, 'working')
   assert.equal(s.day, 2)
   assert.equal(job.finish, s.now + remaining)
-  assert.equal(s.owned.filter((k) => k === 'axe').length, 1)
+  assert.equal(s.owned.filter((k) => k === 'barricade').length, 1)
   game.join('c', s.now + 100)
   t.advance(remaining)
   assert.equal(s.mill.output.length, 1)
@@ -685,12 +689,12 @@ test('a fold finished while the owner lifts a friend waits for a free pair of ha
   assert.equal(s.fold, null)
 })
 
-test('night prices retain exact refunds, reuse free slots and always leave Axe at one point', () => {
+test('night prices retain exact refunds, reuse free slots and exclude the starter Axe', () => {
   const t = new Trial(),
     { s } = t
   t.bell()
   t.reveal()
-  assert.equal(treeCost(), 355)
+  assert.equal(treeCost(), 354)
   s.bank = treeCost()
   const sequence: Design[] = [
     'pickaxe',
@@ -709,7 +713,7 @@ test('night prices retain exact refunds, reuse free slots and always leave Axe a
     assert.equal(price(s, choice), designs[choice].price)
     t.ok('a', 'buy', { choice })
   }
-  assert.equal(price(s, 'axe'), 1)
+  assert.equal(price(s, 'axe'), 0)
   assert.equal(price(s, 'trap'), 10)
   assert.match(t.send('b', 'buy', { choice: 'trap', price: 4 })!, /Price changed/)
   assert.match(t.send('b', 'buy', { choice: 'trap', price: undefined })!, /Price changed/)
@@ -723,7 +727,7 @@ test('night prices retain exact refunds, reuse free slots and always leave Axe a
   t.ok('a', 'undo', { choice: 'trap' })
   assert.equal(s.bank, beforeUndo + 5 - 4 + 10)
   assert.equal(price(s, 'ribbon'), 11)
-  t.ok('b', 'buy', { choice: 'axe' })
+  assert.match(t.send('b', 'buy', { choice: 'axe' })!, /Already owned/)
   for (const choice of designIds) {
     if (s.owned.includes(choice) || s.chosen[choice]) continue
     const extra = s.designOrder.filter(Boolean).length < 17 ? 6 : 24
@@ -735,7 +739,7 @@ test('night prices retain exact refunds, reuse free slots and always leave Axe a
   t.unanimous()
   assert.deepEqual(s.owned.slice().sort(), designIds.slice().sort())
   assert.equal(s.designOrder.length, 23)
-  assert.equal(price(s, 'axe'), 1)
+  assert.equal(price(s, 'axe'), 0)
   assert.equal(price(s, 'fancy'), 4)
   assert.equal(price(s, 'ribbon'), 11)
   assert.equal(price(s, 'shoes'), 37)

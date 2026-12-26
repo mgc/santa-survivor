@@ -8,7 +8,7 @@ import { Farming } from './farming.ts'
 import { fight } from './scripted-fight.ts'
 import { seconds } from './expedition.ts'
 
-const purchases: Design[] = ['axe', 'pickaxe', 'ribbon', 'barricade', 'trap', 'turret']
+const purchases: Design[] = ['pickaxe', 'ribbon', 'barricade', 'trap', 'turret']
 class Outpost extends Farming {
   *supplies(jobs: ReturnType<typeof unmade>) {
     yield* super.supplies(jobs)

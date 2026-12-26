@@ -4,6 +4,7 @@ import { above, board, lift, moveSleds, release, syncStacks } from './hauling.ts
 import { boost, cancel, craft, finishJobs, fold, queue, start } from './machine.ts'
 import { syncBarrels, drop, equip, recover, releaseHand, snatch, store, take } from './inventory.ts'
 import { edit, commit } from './designs.ts'
+import { isDifficulty } from './difficulty.ts'
 import { walk } from './movement.ts'
 import { weapons } from './items.ts'
 import { newElf, keys, type Action, type Input, type Elf } from './player.ts'
@@ -86,7 +87,7 @@ export class Shift {
 
   private phase(name: Phase, deadline = 0) {
     const s = this.s
-    if (s.phase === 'siege') cancelAttacks(s)
+    if (s.phase === 'siege' || name === 'defeat') cancelAttacks(s)
     s.phase = name
     s.started = s.now
     s.deadline = deadline
@@ -108,7 +109,7 @@ export class Shift {
       return
     }
     if (crew.length < 2 || (s.phase !== 'waiting' && !ended(s))) return
-    const fresh = (this.s = newWorld(s.round))
+    const fresh = (this.s = newWorld(s.round, s.difficulty))
     fresh.now = s.now
     for (const [id, p] of Object.entries(s.players))
       fresh.players[id] = { ...newElf(p.i, id), connected: p.connected }
@@ -212,8 +213,16 @@ export class Shift {
     // still return and revive the crew until the room releases the seat.
     const crew = Object.values(s.players)
     if (crew.some((p) => p.connected) && crew.every((p) => p.hp === 0)) {
-      if (s.phase === 'working') this.collect()
-      else this.phase('defeat')
+      // Preserve the fallen crew and the time of day, even if seats are
+      // released or reused before the group starts the next game.
+      s.defeated = structuredClone(crew)
+      for (const p of s.defeated) {
+        p.vx = p.vz = p.vy = p.y = 0
+        p.on = ''
+        p.sled = 0
+        p.pushing = false
+      }
+      this.phase('defeat', s.phase === 'working' ? s.deadline : 0)
     } else if (
       s.phase === 'siege' &&
       s.enemies.some((e) => e.kind === 'santa' && e.hp <= s.retreat)
@@ -235,6 +244,10 @@ export class Shift {
     if (!live(s)) return
     if (s.barrels.length) detonateDue(s)
     if (s.phase === 'working') {
+      // A fuse expiring just before the bell can wipe the whole crew
+      // within this tick. End the run before counting any completions.
+      if (now >= s.deadline) this.outcome()
+      if (s.phase !== 'working') return
       finishJobs(s, now)
       if (now >= s.deadline) {
         this.collect()
@@ -297,6 +310,12 @@ export class Shift {
     u.latest = m.seq
     const s = this.s,
       p = s.players[id]
+    if (m.key === 'difficulty') {
+      if (s.phase !== 'waiting' || !isDifficulty(m.choice) || m.choice === s.difficulty) return
+      s.difficulty = m.choice
+      for (const q of Object.values(s.players)) q.ready = false
+      return
+    }
     if (m.key === 'ready') {
       if (s.phase === 'waiting' || s.phase === 'snowflake' || ended(s)) {
         p.ready = !p.ready
@@ -355,7 +374,7 @@ export class Shift {
     if (station === 'bench' && m.key === 'craft') return craft(s, p, m.choice, m.qty)
     if (s.phase === 'siege') return 'Collection is closed'
     if (station === 'mill') {
-      if (m.key === 'queue') return queue(s, m.choice, m.qty)
+      if (m.key === 'queue') return queue(s, m.choice, m.qty, p)
       if (m.key === 'cancel') return cancel(s, m.id)
     }
     if (station === 'wrap' && m.key === 'wrap') return fold(s, p, m.choice)
@@ -375,6 +394,7 @@ export class Shift {
       walk(p, u, 1 / tune.hz, players, s)
     }
     syncStacks(s)
+    if (!s.mill.running && s.mill.queue.length) start(s)
     const impacts = moveSleds(s, this.pads)
     syncBarrels(s)
     if (impacts) {

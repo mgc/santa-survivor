@@ -154,9 +154,10 @@ try {
   await leave(visitor)
   t.advance(tune.tally)
   await phase(pair, 'snowflake')
-  await red.page.click('[data-buy="axe"]')
+  await red.page.click('[data-node="barricade"]')
+  await red.page.click('[data-buy="barricade"]')
   await red.page.click('[data-ready]')
-  await agree(pair, (a) => a.s.chosen.axe === 'Red' && a.s.players[original]?.ready)
+  await agree(pair, (a) => a.s.chosen.barricade === 'Red' && a.s.players[original]?.ready)
   t.advance(15 * 60 * 1000)
   await check(blue, 'dream', 'snowflake')
 
@@ -173,7 +174,7 @@ try {
   assert(green?.connected && !green.ready)
   arrived(green, 'new tab')
   assert(t.s.players[original]?.connected && t.s.players[original].ready)
-  assert.equal(t.s.chosen.axe, 'Red')
+  assert.equal(t.s.chosen.barricade, 'Red')
   assert.equal(t.s.bank, 0)
   await blue.page.click('[data-ready]')
   await agree(pair, (a) => a.s.players[blue.p.id].ready && !a.s.players[green.id].ready)
@@ -183,6 +184,7 @@ try {
   assert.equal(t.s.day, 2)
   assert.equal(t.s.dayCrew, 3)
   assert(t.s.owned.includes('axe'))
+  assert(t.s.owned.includes('barricade'))
   report.nightVote = { waitedMinutes: 15, keptAxe: true, nextDayCrew: t.s.dayCrew }
   console.log('A new tab arrived during the vote without displacing the creator')
 

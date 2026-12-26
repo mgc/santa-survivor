@@ -38,7 +38,7 @@ export function haulTrial(withSled: boolean) {
   const e = new Expedition(2, 47, 'balanced'),
     { t } = e,
     { a, s } = t
-  s.owned.push('axe', 'sled')
+  s.owned.push('sled')
   a.pack[0] = { kind: 'axe', id: ++s.serial }
   t.by('a', trail[0], 0, 0)
   const start = s.now

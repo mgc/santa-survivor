@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Santa Survivor · The Longest Night</title>
     <link rel="icon" href="/car.svg" />
+    <link rel="preload" href="/shift-ribbon.webp" as="image" />
   </head>
   <body>
     <canvas id="yard"></canvas>
@@ -16,11 +17,29 @@
           <span></span>
           <div>Santa Survivor<small>December 20 – 24</small></div>
         </header>
+        <aside id="santa-letter" aria-label="A letter from Santa">
+          <p>Dear elves,</p>
+          <p>
+            You have five shifts to fill my orders. Work together to make the toys, wrap them and
+            get them under the tree by Christmas Eve.
+          </p>
+          <p>If I’m one gift short,<br />prepare to get stomped.</p>
+        </aside>
         <section class="plaque panel">
           <div class="eyebrow">Private room · 2–6 players</div>
           <h1 id="status"></h1>
           <p id="join-hint"></p>
           <div id="roster"></div>
+          <div
+            id="difficulty"
+            role="group"
+            aria-labelledby="difficulty-label"
+            aria-describedby="difficulty-detail"
+          >
+            <span id="difficulty-label">Team difficulty</span>
+            <div></div>
+            <small id="difficulty-detail" aria-live="polite"></small>
+          </div>
           <button id="ready" class="gold"></button>
           <small id="decision"></small>
         </section>
@@ -56,6 +75,10 @@
         </div>
       </section>
       <div id="announcements">
+        <div id="shift-ribbon" role="status" hidden>
+          <strong></strong>
+          <span></span>
+        </div>
         <div id="boss" hidden></div>
         <div id="lesson" class="plaque" hidden></div>
         <div id="warning" hidden></div>

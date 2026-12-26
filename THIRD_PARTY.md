@@ -12,11 +12,11 @@ The bear wears a folded gold paper crown modeled from the player's drawing. The 
 
 All 54 game clips are local. Five original OpenAI Sound effects come from the supplied project. They are chime, clack, mill, slap and step. The last file has eight 250 ms boot contacts. Web Audio varies the contact, playback speed and envelope.
 
-OpenAI Sound supplied the recordings for 34 more effects and six original instrumental cues. The source WAVs live in `art/sound/` and `art/music/`. The earlier synthetic wind and howl takes remain in the source archive only.
+OpenAI Sound supplied the recordings for 35 more effects and six original instrumental cues. The source WAVs live in `art/sound/` and `art/music/`. The earlier synthetic wind and howl takes remain in the source archive only.
 
 | Use | Additional OpenAI Sound clips in the game |
 | --- | --- |
-| Work, weather and magic | clockwork, flywheel, bell, chop, sled, wisp, wrap, flake, glitter, surf |
+| Work, weather and magic | clockwork, flywheel, bell, chop, sled, wisp, wrap, paper, flake, glitter, surf |
 | Wildlife and the crew | growl, snarl, wolf-bite, bear-bite, wolf-fall, wolf-whine, caw, caw-rough, wings, elf-cry, elf-yell |
 | Combat and Santa | wallop, blade, boom, bow, shot, strike, wick, powder, ominous, cowbells, stomp, pitch, cinder |
 | Music | daybreak, blue-hour, dreams, last-stand, victory, loss |

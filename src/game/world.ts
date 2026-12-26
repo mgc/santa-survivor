@@ -11,6 +11,7 @@ import {
 import { newMachine, type Machine } from './machine.ts'
 import type { Elf } from './player.ts'
 import type { Design } from './designs.ts'
+import type { Difficulty } from './difficulty.ts'
 
 export type Drop = Vec & { item: Item; at: number; from: Vec; height?: number }
 export type Phase =
@@ -91,6 +92,7 @@ export type Crow = {
   id: number
   mode: 'perch' | 'rise' | 'circle' | 'dive' | 'return'
   epoch: number
+  speed?: number
   start: number
   end: number
   aim?: Vec
@@ -141,6 +143,8 @@ export type Flash = Vec & {
 // player commands are not network state.
 export type World = {
   players: Record<string, Elf>
+  defeated?: Elf[]
+  difficulty: Difficulty
   round: number
   phase: Phase
   now: number
@@ -178,10 +182,11 @@ export type World = {
   retreat: number
 }
 
-export function newWorld(round = 0): World {
+export function newWorld(round = 0, difficulty: Difficulty = 'easy'): World {
   return {
     round,
     players: {},
+    difficulty,
     phase: 'waiting',
     now: 0,
     started: 0,
@@ -204,7 +209,7 @@ export function newWorld(round = 0): World {
     score: 0,
     bank: 0,
     tally: null,
-    owned: ['basic', 'wooden'],
+    owned: ['basic', 'wooden', 'axe'],
     designOrder: [],
     chosen: {},
     sleds: [],

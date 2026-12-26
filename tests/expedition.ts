@@ -32,6 +32,7 @@ import { match, unmade, wispNeed } from '../src/game/orders.ts'
 import { target } from '../src/game/interaction.ts'
 import { slapTarget } from '../src/game/slap.ts'
 import { budget } from '../src/game/planner.ts'
+import type { Difficulty } from '../src/game/difficulty.ts'
 import { tune } from '../src/game/rules.ts'
 import type { Action } from '../src/game/player.ts'
 import type { Phase } from '../src/game/world.ts'
@@ -40,11 +41,10 @@ import type { Phase } from '../src/game/world.ts'
 // shortcuts, forced deliveries or time acceleration inside the simulation.
 // Each yield is a real 1/30 s step of the same simulation used by Colyseus.
 type Script = Generator<void, void, void>
-export type Strategy = 'balanced' | 'mechanical' | 'bankWisps' | 'lateAxe' | 'debt' | 'handOnly'
+export type Strategy = 'balanced' | 'mechanical' | 'bankWisps' | 'lateVote' | 'debt' | 'wooden'
 type Plan = Record<Product, number>
 export const plans: Record<Strategy, Design[]> = {
   balanced: [
-    'axe',
     'pickaxe',
     'electronic',
     'mechanical',
@@ -54,20 +54,11 @@ export const plans: Record<Strategy, Design[]> = {
     'shoes',
     'bigChute',
   ],
-  bankWisps: ['axe', 'pickaxe', 'electronic', 'mechanical', 'swiftMill', 'walk', 'bag', 'shoes'],
-  mechanical: [
-    'axe',
-    'pickaxe',
-    'mechanical',
-    'swiftMill',
-    'ribbon',
-    'walk',
-    'screwdriver',
-    'shoes',
-  ],
-  lateAxe: ['axe', 'pickaxe', 'mechanical', 'electronic', 'walk', 'swiftMill', 'bag', 'shoes'],
-  debt: ['axe', 'pickaxe', 'mechanical', 'electronic', 'swiftMill', 'walk', 'bag', 'shoes'],
-  handOnly: ['walk', 'shoes', 'bag', 'swiftMill', 'bigChute', 'trap', 'barricade', 'cane'],
+  bankWisps: ['pickaxe', 'electronic', 'mechanical', 'swiftMill', 'walk', 'bag', 'shoes'],
+  mechanical: ['pickaxe', 'mechanical', 'swiftMill', 'ribbon', 'walk', 'screwdriver', 'shoes'],
+  lateVote: ['pickaxe', 'mechanical', 'electronic', 'walk', 'swiftMill', 'bag', 'shoes'],
+  debt: ['pickaxe', 'mechanical', 'electronic', 'swiftMill', 'walk', 'bag', 'shoes'],
+  wooden: ['walk', 'shoes', 'bag', 'swiftMill', 'bigChute', 'trap', 'barricade', 'cane'],
 }
 export const seconds = (ms: number) => Number((ms / 1000).toFixed(2))
 
@@ -81,6 +72,7 @@ export class Expedition {
   t: Trial
   private gathering = new Set<string>()
   strategy: Strategy
+  lead = 0
   seed: number
   first = 0
   millWait = 0
@@ -97,8 +89,9 @@ export class Expedition {
   get s() {
     return this.t.s
   }
-  constructor(crew: number, seed: number, strategy: Strategy) {
-    this.t = new Trial(crew, seed)
+  constructor(crew: number, seed: number, strategy: Strategy, difficulty: Difficulty = 'easy') {
+    this.t = new Trial(crew, seed, difficulty)
+    this.lead = difficulty === 'easy' ? 0 : 24_000
     this.seed = seed
     this.strategy = strategy
   }
@@ -231,7 +224,7 @@ export class Expedition {
           q.item === k &&
           !q.high &&
           this.s.patches[q.id] &&
-          (!q.tool || this.s.owned.includes(q.tool)),
+          (!q.tool || p.hand?.kind === q.tool || p.pack.some((g) => g?.kind === q.tool)),
       )
       assert(sites.length, 'Ran out of ' + k + ' day ' + this.s.day)
       const cost = (q: Patch) =>
@@ -338,9 +331,11 @@ export class Expedition {
     const p = this.s.players[id],
       s = this.s
     yield* this.station(id, chest)
-    while (!s.dusk) yield
+    // High-volume, Medium and Hard routes pre-position before the first glow.
+    while (s.now < s.deadline - tune.duskStart - this.lead) yield
     const begin = s.now
     yield* this.route(id, throughGate)
+    while (!s.dusk) yield
     for (let j = 0; j < count; j++) {
       const q = patches
         .filter((v) => v.item === 'wisp' && s.patches[v.id])
@@ -358,7 +353,7 @@ export class Expedition {
     // Draw pursuing wolves across the yard instead of standing shoulder
     // to shoulder with the courier inside the same bite.
     const maker = this.t.b
-    const end = s.now + 9500
+    const end = s.now + (this.lead ? 21_000 : 9500)
     while (s.now < end) {
       const danger = s.enemies.some((e) => dist(e, maker) < 20)
       if (maker.hp && !danger && end - s.now < 6400) break
@@ -378,21 +373,30 @@ export class Expedition {
     for (const k of productIds)
       for (const a of ingredientIds) stock[a] += jobs[k] * (recipes[k].inputs[a] ?? 0)
     const s = this.s
-    const logging = s.owned.includes('axe')
+    const logging = s.day > 1
     const extra = this.t.ids[2]
     const tasks: Generator<void, unknown, void>[] = []
     const partner = this.t.ids[3]
-    const picker = this.t.ids[4]
+    const picker = this.t.ids[5]
+    // If the fourth elf needs a first axe, craft it before allocating the
+    // bird's sticks so the two recipes never claim the same two pieces.
+    if (
+      partner &&
+      logging &&
+      stock.wood - s.stock.wood > 20 &&
+      stock.wood - s.stock.wood + Math.max(0, stock.ore - s.stock.ore) > 28
+    )
+      yield* this.tool(partner, 'axe')
     // Reserve every trip before the first queued job can use its inputs.
     for (const item of ingredientIds) stock[item] = Math.max(0, stock[item] - s.stock[item])
     if (stock.cone) {
       assert(extra)
-      if (picker && stock.ore && !logging) {
-        // In a large crew without an Axe, send a separate pair to the
-        // boughs while the miner supplies the robot or console line.
+      if (picker) {
+        // In a large crew, send a separate pair to the
+        // boughs while the cutters and miner make their own trips.
         const bring = Math.min(stock.cone, stock.stick)
         stock.stick -= bring
-        tasks.push(this.pine(partner, picker, stock.cone, bring))
+        tasks.push(this.pine(this.t.ids[4], picker, stock.cone, bring))
       } else stock.stick = yield* this.pine('a', extra, stock.cone, stock.stick)
     }
     const optional = this.strategy === 'bankWisps' && s.day >= 2 && s.day < 5 ? 3 : 0
@@ -403,7 +407,7 @@ export class Expedition {
       if (partner && stock.wood > 20 && stock.wood + stock.ore > 28 && logging) {
         const amount = Math.floor(stock.wood / 8) * 4
         stock.wood -= amount
-        tasks.push(this.partnerLog(partner, amount))
+        tasks.push(this.gather(partner, 'wood', amount, true, true))
       }
       const fruit = stock.berry
       stock.berry = 0
@@ -412,10 +416,6 @@ export class Expedition {
       yield* this.haul(stock, logging)
       if (wisps) yield* this.wisps('a', wisps)
     }
-  }
-  *partnerLog(id: string, n: number): Script {
-    yield* this.tool(id, 'axe')
-    yield* this.gather(id, 'wood', n, true, true)
   }
   *assist(id: string, fruit: number, wisps: number): Script {
     if (fruit) yield* this.gather(id, 'berry', fruit)
@@ -446,7 +446,13 @@ export class Expedition {
     const paper = s.owned.includes('ribbon') ? 'ribbon' : s.owned.includes('bag') ? 'bag' : 'basic'
     if (paper === 'basic') yield* this.press('b', 'e', {}, wrap)
     else yield* this.press('b', 'wrap', { choice: paper }, wrap)
-    while (!toy.wrap) yield
+    while (!toy.wrap || !b.hp) yield
+    // A bite during folding can interrupt the automatic pickup. A rescued
+    // courier can collect the finished parcel and still make the delivery.
+    if (s.fold?.toy === toy) {
+      yield* this.station('b', wrap)
+      yield* this.press('b', 'e', {}, wrap)
+    }
     assert.equal(b.hand, toy)
     yield* this.station('b', tree)
     yield* this.press('b', 'e', {}, tree)
@@ -492,6 +498,17 @@ export class Expedition {
       if (i < count - 1) yield* this.station('b', mill)
     }
   }
+  prepare(jobs: Plan) {
+    const s = this.s
+    if (s.day > 1) this.run(this.tool('a', 'axe'))
+    if (s.owned.includes('pickaxe') && (jobs.robot || jobs.console))
+      this.run(this.tool('a', 'pickaxe'))
+    const cones = jobs.bird - s.stock.cone
+    if (cones > 0 && !this.t.ids[2]) {
+      const sticks = Math.max(0, jobs.bird * recipes.bird.inputs.stick! - s.stock.stick)
+      this.run(this.pine('a', 'b', cones, sticks))
+    }
+  }
   day(priorities = plans[this.strategy]) {
     const { s } = this
     assert.equal(s.phase, 'working')
@@ -516,14 +533,7 @@ export class Expedition {
     assert(forecast.ok, JSON.stringify([s.day, forecast]))
     const jobs = unmade(s)
     if (this.strategy === 'debt' && day === 1) jobs.car--
-    if (s.owned.includes('axe')) this.run(this.tool('a', 'axe'))
-    if (s.owned.includes('pickaxe') && (jobs.robot || jobs.console))
-      this.run(this.tool('a', 'pickaxe'))
-    const cones = jobs.bird - s.stock.cone
-    if (cones > 0 && !this.t.ids[2]) {
-      const sticks = Math.max(0, jobs.bird * recipes.bird.inputs.stick! - s.stock.stick)
-      this.run(this.pine('a', 'b', cones, sticks))
-    }
+    this.prepare(jobs)
     this.run(this.supplies(jobs), this.production(jobs))
     this.waitForBell()
     const tally = s.tally!
@@ -533,7 +543,7 @@ export class Expedition {
     this.t.reveal()
     const picked: Design[] = []
     if ((s.phase as Phase) === 'snowflake') {
-      if (!(day === 1 && this.strategy === 'lateAxe')) {
+      if (!(day === 1 && this.strategy === 'lateVote')) {
         for (const d of priorities) {
           if (s.owned.includes(d)) continue
           if (buyBlock(s, d)) break
@@ -578,6 +588,7 @@ export class Expedition {
       crew: this.t.ids.length,
       seed: this.seed,
       strategy: this.strategy,
+      difficulty: this.s.difficulty,
       days,
       outcome: this.s.phase,
       score: this.s.score,

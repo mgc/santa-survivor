@@ -25,7 +25,7 @@ test('Paper follows a returning elf across shifts, independently of teammates an
   assert(blue.choose(t.s, 'fancy'))
   assert(!red.choose(t.s, 'bag'))
   assert(!red.choose(t.s, 'wooden'))
-  t.next('axe')
+  t.next()
   red.update(t.s, 'a')
   assert.equal(red.current, 'ribbon')
   const rejoined = paperPreference(storage)

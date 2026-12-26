@@ -50,7 +50,7 @@ try {
     })
   meet()
   await skip()
-  await buy(red, 'axe')
+  await buy(red, 'sled')
   await vote()
   meet()
   await skip()
@@ -78,6 +78,7 @@ try {
     log.orders.reduce((n, q) => n + q.qty, 0),
     6,
   )
+  assert(log.orders.some((o) => o.kind === 'bird' && o.qty >= 1))
   assert(log.orders.some((o) => o.kind === 'console') && log.orders.some((o) => o.kind === 'robot'))
   t.advance(t.s.deadline - t.s.now - tune.duskStart - 2100)
   t.pose(0, -42, -10, { x: -46, z: -16 })

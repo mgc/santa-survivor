@@ -17,7 +17,8 @@ import type { World } from './world.ts'
 import { tune } from './rules.ts'
 import { above } from './hauling.ts'
 import { aiming, clear } from './movement.ts'
-import { mill, wrap } from './yard.ts'
+import { landing, preparePickup } from './drops.ts'
+import { bench, mill, wrap } from './yard.ts'
 import { dist } from './geometry.ts'
 
 export type Job = { id: number; kind: Product; qty: number }
@@ -45,10 +46,11 @@ export function shortage(stock: Stock, cost: Cost, qty = 1) {
   const unmet = missing(stock, cost, qty)
   return stockText(unmet) + (unmet.wisp ? ' · Wisp Fen at dusk' : '')
 }
-function claim(stock: Stock, cost: Cost, qty = 1) {
-  if (ingredientIds.some((k) => stock[k] < (cost[k] ?? 0) * qty)) return false
+function covers(stock: Stock, cost: Cost, qty = 1) {
+  return ingredientIds.every((k) => stock[k] >= (cost[k] ?? 0) * qty)
+}
+function pay(stock: Stock, cost: Cost, qty = 1) {
   for (const k of ingredientIds) stock[k] -= (cost[k] ?? 0) * qty
-  return true
 }
 export function cycle(s: World, kind: Product) {
   return recipes[kind].duration * (s.owned.includes('swiftMill') ? 0.75 : 1)
@@ -57,20 +59,100 @@ export function hopper(s: World) {
   return tune.hopper * (s.owned.includes('bigChute') ? 2 : 1)
 }
 
+// Use the same clock on the server, in the prompt and on the conveyor.
+export const emergenceMs = 850
+export function emerging(s: World) {
+  const job = s.mill.running
+  if (s.phase === 'working' && job && s.now >= job.finish - emergenceMs) return job
+}
+function complete(s: World) {
+  const { id, kind } = s.mill.running!
+  s.mill.running = null
+  s.made++
+  return { id, kind }
+}
+export function takeToy(s: World, p: Elf) {
+  const m = s.mill
+  if (s.phase !== 'working' || (!m.output.length && !emerging(s))) return
+  if (!preparePickup(s, p)) return
+  // Empty the front of the chute first. An early handoff completes the
+  // same paid serial that would otherwise roll into the chute.
+  p.hand = m.output.shift() ?? complete(s)
+  start(s)
+}
+
+export function contributing(s: World, p: Elf) {
+  return (
+    p.hand?.kind === 'bundle' &&
+    p.connected &&
+    p.hp > 0 &&
+    !p.sled &&
+    !p.on &&
+    dist(p, mill) <= tune.reach.mill &&
+    !above(s, p) &&
+    clear(p, mill, 'mill', s)
+  )
+}
+
+function contributors(s: World, operator?: Elf) {
+  const carriers: Elf[] = []
+  for (const p of Object.values(s.players)) {
+    if (!contributing(s, p)) continue
+    if (p === operator) carriers.unshift(p)
+    else carriers.push(p)
+  }
+  return carriers
+}
+
+export function millStock(s: World, carriers = contributors(s)) {
+  const available = { ...s.stock }
+  for (const p of carriers) {
+    if (p.hand?.kind === 'bundle') for (const k of p.hand.items) available[k]++
+  }
+  return available
+}
+
+// Only consume materials on a successful start. The elf at the controls
+// gets first use of their own bundle, then helpers, then stored supplies.
+function spend(s: World, cost: Cost, carriers: Elf[]) {
+  const due = { ...cost }
+  for (const p of carriers) {
+    if (p.hand?.kind !== 'bundle') continue
+    const items = p.hand.items.filter((k) => {
+      const n = due[k] ?? 0
+      if (!n) return true
+      due[k] = n - 1
+      return false
+    })
+    if (items.length !== p.hand.items.length) p.hand = items.length ? { ...p.hand, items } : null
+  }
+  pay(s.stock, due)
+}
+
 // A queued batch has no claim on ingredients. Re-check each waiting unit
 // against the complete shared inventory before making a single debit.
-export function start(s: World, at = s.now) {
+export function start(s: World, at = s.now, by?: Elf) {
   const m = s.mill
-  if (s.phase !== 'working' || m.running || m.output.length >= hopper(s) || at >= s.deadline) return
-  const i = m.queue.findIndex((j) => claim(s.stock, recipes[j.kind].inputs))
+  if (
+    s.phase !== 'working' ||
+    m.running ||
+    !m.queue.length ||
+    m.output.length >= hopper(s) ||
+    at >= s.deadline
+  )
+    return
+  const carriers = contributors(s, by)
+  const available = millStock(s, carriers)
+  const i = m.queue.findIndex((j) => covers(available, recipes[j.kind].inputs))
   if (i < 0) return
   const j = m.queue[i],
     duration = cycle(s, j.kind)
+  spend(s, recipes[j.kind].inputs, carriers)
   m.running = { id: ++s.serial, kind: j.kind, finish: at + duration, duration, lastBoost: 0 }
   if (--j.qty === 0) m.queue.splice(i, 1)
 }
 
-export function queue(s: World, choice?: string, qty = 1) {
+export function queue(s: World, choice?: string, qty = 1, by?: Elf) {
   if (!choice || !Object.hasOwn(products, choice)) return 'Choose a toy'
   const kind = choice as Product
   if (!s.owned.includes(recipes[kind].requires)) return 'Design not learned'
@@ -81,7 +163,7 @@ export function queue(s: World, choice?: string, qty = 1) {
   )
     return 'Queue limit · ' + tune.queue + ' units'
   s.mill.queue.push({ id: ++s.serial, kind, qty })
-  start(s)
+  start(s, s.now, by)
 }
 export function cancel(s: World, id?: number) {
   const i = s.mill.queue.findIndex((j) => j.id === id)
@@ -94,11 +176,11 @@ export function craft(s: World, p: Elf, choice?: string, qty = 1) {
   const kind = choice as Gear
   if (!s.owned.includes(kind)) return 'Design not learned'
   if (!Number.isSafeInteger(qty) || qty < 1 || qty > tune.queue) return 'Choose 1–' + tune.queue
-  if (s.shelf.length + qty - (p.hand ? 0 : 1) > tune.shelf) return 'Clear space on the chest shelf'
-  if (!claim(s.stock, crafts[kind], qty)) return 'Need ' + shortage(s.stock, crafts[kind], qty)
+  if (!covers(s.stock, crafts[kind], qty)) return 'Need ' + shortage(s.stock, crafts[kind], qty)
+  pay(s.stock, crafts[kind], qty)
   for (let i = 0; i < qty; i++) {
     const item = { id: ++s.serial, kind }
-    if (p.hand) s.shelf.push(item)
+    if (p.hand) s.dropped.push({ ...landing(p, p, s), from: { ...bench }, at: s.now, item })
     else p.hand = item
   }
   p.useAt = s.now
@@ -127,12 +209,8 @@ export function fold(s: World, p: Elf, choice = 'basic') {
 export function collectFold(s: World, p: Elf) {
   const t = s.fold?.toy
   if (!t?.wrap) return 'Still wrapping'
-  if (p.hand?.kind === 'scissors') {
-    const start = s.fold?.owner === p.id ? s.fold.slot : undefined
-    const slot = start !== undefined && !p.pack[start] ? start : p.pack.indexOf(null)
-    if (slot < 0) return 'Make room for scissors'
-    p.pack[slot] = p.hand
-  } else if (p.hand) return 'Empty your hands first'
+  const slot = s.fold?.owner === p.id && p.hand?.kind === 'scissors' ? s.fold.slot : undefined
+  if (!preparePickup(s, p, slot)) return 'Empty your hands first'
   p.hand = t
   s.fold = null
 }
@@ -142,10 +220,8 @@ export function collectFold(s: World, p: Elf) {
 export function finishJobs(s: World, through: number) {
   const m = s.mill
   while (m.running && m.running.finish <= through && m.running.finish < s.deadline) {
-    const { id, kind, finish } = m.running
-    m.output.push({ id, kind })
-    m.running = null
-    s.made++
+    const { finish } = m.running
+    m.output.push(complete(s))
     start(s, finish)
   }
   const f = s.fold
@@ -155,6 +231,7 @@ export function finishJobs(s: World, through: number) {
     if (
       p?.connected &&
       p.hp > 0 &&
+      (!p.hand || p.hand.kind === 'scissors') &&
       !p.sled &&
       !p.on &&
       !above(s, p) &&

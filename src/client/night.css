@@ -523,40 +523,18 @@
   font-size: 1.18rem;
   font-weight: 500;
 }
+#planning p {
+  line-height: 1.26;
+}
 #planning small {
   color: #bde9f9;
   font: 500 max(12px, 0.69rem)/1.35 var(--sans);
 }
-.bays {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 0.25rem;
-  width: 95%;
-  margin-top: 0.14rem;
-  font: 500 max(11px, 0.59rem)/1.26 var(--sans);
-}
-.bays span {
-  display: grid;
-  place-items: center;
-  gap: 0.18em;
-  padding: 0.32em 0 0.27em;
-  border-radius: 0.32em;
-  background: #061425d9;
-  color: #c0d8e2;
-  border: 1px solid #82afc155;
-}
-.bays .icon {
-  font-size: 0.92rem;
-}
-.bays .focus {
+#planning .planning-vote {
   color: var(--ivory);
-  border-color: #ffdb78;
-  background: #754321cc;
-  box-shadow: 0 0 0.45rem #ffae4885;
-}
-.bays .vacant {
-  opacity: 0.52;
-  border-style: dashed;
+  padding-top: 0.46rem;
+  margin-top: 0.12rem;
+  border-top: 1px solid #e2c59857;
 }
 #key {
   left: 1.7vw;
@@ -635,24 +613,6 @@
 .vote.yes .swatch {
   border-color: #a4ffeb;
   box-shadow: 0 0 0.37rem #8effb9;
-}
-#axe-warning {
-  position: absolute;
-  inset: 0;
-  background: #061624b5;
-  display: grid;
-  place-items: center;
-  z-index: 8;
-}
-#axe-warning .panel {
-  max-width: min(23rem, 92vw);
-}
-#axe-warning .panel h2 {
-  color: var(--gold);
-}
-#axe-warning .panel p {
-  font-size: 0.98rem;
-  line-height: 1.35;
 }
 @media (max-aspect-ratio: 7/5) {
   #branches {

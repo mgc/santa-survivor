@@ -1,9 +1,9 @@
 # First session · Observer sheet
 
-Use one sheet per group of friends. Keep this page with the observer until the group has finished. Leave space for conversation. Game footage in the [verification record](../evidence/full/README.md) shows what the drivers could do with advance knowledge.
+Use one sheet per group of friends. Keep this page with the observer until the group has finished. Leave space for conversation. The [workshop playtest](../evidence/workshop/README.md) records what automated players could do with advance knowledge.
 
 **Session** __________  **Build** __________  **Players** ____  **First-time players** ____  
-**Screens and input devices** _____________________  **Audio** __________  **Start time** ______
+**Screens and input devices** _____________________  **Audio** __________  **Start time** ______  **Difficulty** ______
 
 ## Opening
 
@@ -13,9 +13,9 @@ Allow about 33 minutes for five days of five minutes each with two minutes per n
 
 | Milestone | Elapsed time | Elf | What they tried or said |
 | --- | --- | --- | --- |
-| Creates the invite and gets everyone ready | Before shift | | |
-| Picks up wood | | | |
-| Pools the first materials | | | |
+| Creates the invite, selects the difficulty and gets everyone ready | Before shift | | |
+| Picks up oak wood | | | |
+| Supplies the mill from the chest, held bundle or both | | | |
 | Queues the first toy | | | |
 | Takes a loose toy | | | |
 | Wraps it | | | |
@@ -25,6 +25,9 @@ First **unaided** delivery in ______ seconds. Help used or offered _____________
 
 ## While they play
 
+* Watch what teammates do while one elf wraps a toy. After the first order is complete, what do they do with the remaining daylight? Check whether late arrivals can follow the guide and whether anyone turns it back on the next morning.
+* Where do players look for a new tool if they craft with full hands? When somebody picks something up, do they notice where the equipped tool goes?
+* At the first night vote, which design draws their attention? Can they work out how to load, steer and unload the sled?
 * Which tree does someone approach first with the axe? Note what they point out to the crew, any attempts on smaller firs and whether they recognize an exhausted stump.
 * After changing the wrapping paper once, what happens with the next toy and with another elf at the same table? Record any confusion about **X**, dropping items or recovering mouse look.
 * At the second vote, do they notice the order forecast changing as they buy or undo a toy design? When do they decide to set out for a wisp?
@@ -54,6 +57,8 @@ First **unaided** delivery in ______ seconds. Help used or offered _____________
 * After the first tally, what did the group think they could spend? Note any numbers they missed before Dream Upgrades opened.
 
 ## After the result
+
+If the whole crew falls before the bell, record the day, what they saw and whether they understood why the shift ended.
 
 Record the outcome __________, score __________, outstanding toys __________ and elapsed time __________. Leave the controls with the group. Before asking for feedback, note the first spontaneous choice, who suggested it, any votes and whether a new shift actually started. If time runs out or the session is interrupted, mark a voluntary replay as **unobserved**.
 

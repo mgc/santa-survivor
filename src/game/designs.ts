@@ -56,7 +56,7 @@ export const designs: Record<Design, Plan> = {
   mechanical: toy(
     'Mechanical toys',
     3,
-    'Robots use wood and ore. Fewer basic orders from day 3.',
+    'Make robots with oak wood and ore. Shorter orders from day 3.',
     'pickaxe',
   ),
   electronic: toy(
@@ -67,7 +67,7 @@ export const designs: Record<Design, Plan> = {
   ),
   swiftMill: toy('Swift mill', 16, 'Shorten new production cycles by 25%.', 'wooden'),
   bigChute: toy('Long chute', 12, 'Hold six toys at the mill instead of three.', 'wooden'),
-  axe: bench('Tools', 'axe', 1, 'E cuts four logs at Timber Run. Click to strike foes.'),
+  axe: bench('Tools', 'axe', 0, 'Press E at a big oak to chop 4 oak wood. Click to strike foes.'),
   pickaxe: bench('Tools', 'pickaxe', 2, 'E mines ore at Split Crown. Click to strike foes.'),
   saw: bench('Tools', 'saw', 3, 'Click or press C to help with wooden toys.', 'axe'),
   scissors: bench(
@@ -122,7 +122,7 @@ export function hasBench(s: World) {
 export function known(s: World, d: Design) {
   return s.owned.includes(d) || Object.hasOwn(s.chosen, d)
 }
-// The one-point Axe is exempt. Other designs share a price schedule. Hold the original position of each
+// Paid designs share a price schedule. Hold the original position of each
 // purchase so an out-of-order undo never reprices somebody else's design.
 // Reuse the earliest free position before charging for a later one.
 export const pricing = [
@@ -139,14 +139,14 @@ export function premium(position: number) {
 }
 export function price(s: World, d: Design) {
   const base = designs[d].price
-  if (!base || d === 'axe') return base
+  if (!base) return base
   const position = s.designOrder.indexOf(d)
   if (position < 0 && known(s, d)) return base
   return base + premium(position < 0 ? nextDesign(s) : position)
 }
 export function treeCost() {
-  const paid = designIds.filter((k) => k !== 'axe' && designs[k].price > 0)
-  return paid.reduce((sum, d, i) => sum + designs[d].price + premium(i), designs.axe.price)
+  const paid = designIds.filter((k) => designs[k].price > 0)
+  return paid.reduce((sum, d, i) => sum + designs[d].price + premium(i), 0)
 }
 export function buyBlock(s: World, d: Design) {
   if (s.owned.includes(d)) return 'Already owned'
@@ -180,7 +180,7 @@ export function edit(s: World, p: Elf, choice: string | undefined, undo: boolean
     // Another elf may have bought the last design at the displayed price.
     // A missing quote may only authorize the original list price.
     if ((quote ?? designs[d].price) !== cost) return 'Price changed · check the new total'
-    if (d !== 'axe') s.designOrder[nextDesign(s)] = d
+    s.designOrder[nextDesign(s)] = d
     s.chosen[d] = p.name
     s.bank -= cost
   }

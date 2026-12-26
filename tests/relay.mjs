@@ -79,12 +79,10 @@ export async function relay(d, report) {
     )
     const lessons = await Promise.all(
       crew.map(async (a) => {
-        const match = at === a.p.name || at === 'snow' || at === 'chute' ? tip : null
+        const match = at === a.p.name || at === 'snow' || at === 'chute' ? tip : 'Gather 2 oak wood'
         const hint = a.page.locator('#lesson')
-        if (match)
-          await hint.filter({ hasText: match }).waitFor({ state: 'visible', timeout: 3500 })
-        else await hint.waitFor({ state: 'hidden', timeout: 3500 })
-        return [a.p.name, match ? await hint.innerText() : '']
+        await hint.filter({ hasText: match }).waitFor({ state: 'visible', timeout: 3500 })
+        return [a.p.name, await hint.innerText()]
       }),
     )
     events.push({
@@ -171,4 +169,39 @@ export async function relay(d, report) {
   await record('repeat E', 'fir', 'basic')
   report.final = red.s.parked[0]
   await shots([red, violet], 'delivered')
+
+  // The whole crew gets a second lesson. Feed the next car out of a
+  // bundle at the mill. Nobody needs to visit the chest for this one.
+  await collect(
+    red,
+    patches.find((q) => q.id === 'wood'),
+    2,
+  )
+  await arrive(red, 'mill')
+  const held = red.p.hand
+  assert.deepEqual(held.items, ['wood', 'wood'])
+  assert.equal(red.s.stock.wood, 0)
+  const lesson = red.page.locator('#lesson')
+  await lesson.filter({ hasText: 'mill can use your bundle' }).waitFor()
+  await shot(red, 'second-bundle')
+  await menu(red, 'queue', 'car')
+  await agree(crew, (a) => !!a.s.mill.running && !a.s.players[red.p.id].hand && !a.s.stock.wood)
+  const second = await take(red)
+  assert.notEqual(second, id)
+  await lesson.filter({ hasText: 'wrapping table' }).waitFor()
+  await arrive(red, 'wrap')
+  await paper(red)
+  await lesson.filter({ hasText: 'present under the tree' }).waitFor()
+  await arrive(red, 'tree')
+  const seconds = await deliver(red)
+  await agree(crew, (a) => a.s.made === 2 && a.s.delivered === 2 && a.s.parked[1]?.id === second)
+  await Promise.all(
+    crew.map(async (a) => {
+      await a.page.locator('#lesson').filter({ hasText: 'Gather 2 oak wood' }).waitFor()
+      await a.page.locator('#context').filter({ hasText: 'Hide guide' }).waitFor()
+    }),
+  )
+  await shot(red, 'second-delivered')
+  report.second = { id: second, inputs: held.items, seconds, guideActive: crew.length }
+  console.log('Second car made with a held bundle. Guide still active in', crew.length, 'views')
 }

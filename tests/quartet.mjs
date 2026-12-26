@@ -1,10 +1,24 @@
 // Production room, no clock or fixture access. Build the Christmas Eve
 // decision from the actual orders, with four independent inventories.
-import { agree, assert, face, replay, shot, shots, sleep, until } from './driver.mjs'
+import {
+  agree,
+  assert,
+  bearing,
+  dist,
+  face,
+  key,
+  replay,
+  shot,
+  shots,
+  sleep,
+  until,
+} from './driver.mjs'
+import { pan } from './skirmish.mjs'
+import { shotTargets, weaponStats } from '../src/game/damage.ts'
 import { demand } from '../src/game/orders.ts'
 import { east, mill as chute, patches } from '../src/game/yard.ts'
 import { goalSize, orderGoal } from '../src/game/planner.ts'
-import { equip, make, seconds, stow, walkTo } from './journey.mjs'
+import { equip, make, pickCones, seconds, stow, walkTo } from './journey.mjs'
 import { compare, finishShift, trip } from './campaign.mjs'
 import { runCrew, rest, harvest, mill, defense, logging } from './party.mjs'
 import { decision, ironSpot } from './christmas.mjs'
@@ -78,6 +92,35 @@ async function eve(d, log, jobs, fruit, repay) {
   assert.equal(red.s.stock.wisp, 0)
 }
 
+// Escort the dusk courier from the east gate. Waiting at spawn leaves
+// enough time for the pursuing pack to knock down the entire workshop.
+async function coverGate(a, log, weapon, x, z) {
+  await equip(a, weapon)
+  await walkTo(a, { x, z })
+  await face(a, east)
+  await until(() => a.s.dusk, 250000, 'watch for the returning courier')
+  const shots = []
+  const stat = weaponStats[weapon]
+  while (a.s.phase === 'working' && a.s.deadline - a.s.now > 30000 && a.p.hp) {
+    const { p, s } = a
+    const closest = s.enemies
+      .filter((q) => q.hp && dist(q, p) < stat.range + 1)
+      .sort((q, r) => dist(q, p) - dist(r, p))[0]
+    if (closest) {
+      await pan(a, bearing(p, closest), 0.022)
+      const line = shotTargets(a.s, a.p, weapon)
+      if (line.length && line.every((q) => 'kind' in q) && a.s.now - a.p.fireAt >= stat.cooldown) {
+        await key(a, 'c')
+        shots.push(seconds(a.s))
+        await sleep(96)
+      }
+    }
+    await sleep(44)
+  }
+  log.cover.push({ name: a.p.name, weapon, shots, hp: a.p.hp })
+  if (a.p.hp) await stow(a)
+}
+
 async function work(d, log, repay) {
   const [red, blue, green, gold] = d.crew
   const day = log.day
@@ -88,13 +131,15 @@ async function work(d, log, repay) {
     Object.values(jobs).reduce((n, k) => n + k),
     goal,
   )
-  assert.equal(jobs.bird, 0)
+  assert.equal(jobs.bird, Number(day === 3))
   const fruit = () => harvest(gold, 'berry', jobs.train + 3 - log.openStock.berry, log)
   // Keep making extras alongside the named lines, including a mismatch
   // after the team has deliberately left one robot unmade on December 23.
   // Until Electronic is purchased, part of the same production run
   // goes to the larger basic quota instead of earning extra points.
-  if (day < 5) jobs.car += [10, 20, 20, 23][day - 1] - goal
+  // Work one pine bird into day three while preserving the total timber
+  // budget that leaves exactly one log and one owed robot on Christmas Eve.
+  if (day < 5) jobs.car += [10, 20, 21, 23][day - 1] - goal
   if (day === 1) {
     await Promise.all([
       mill(d, red, jobs, log),
@@ -109,8 +154,16 @@ async function work(d, log, repay) {
     await Promise.all([
       mill(d, red, jobs, log),
       logging(blue, log, { wood0: 16, wood1: 16, wood2: 8 }),
-      harvest(green, 'ore', 16, log, true),
-      fruit().then(() => logging(gold, log, { wood9: 16 })),
+      (async () => {
+        await Promise.all([
+          harvest(green, 'ore', 16, log, true),
+          fruit().then(() => logging(gold, log, { wood9: 16 })),
+        ])
+        // Pick the guaranteed cone on the previous afternoon to leave the
+        // two cutters free for full ridge trips on the third day.
+        await pickCones(d, green, gold, log, 1)
+        await Promise.all([rest(green), rest(gold)])
+      })(),
     ])
   } else if (day === 3) {
     await Promise.all([
@@ -125,18 +178,21 @@ async function work(d, log, repay) {
     assert(jobs.robot > 0 && !jobs.console)
     jobs.robot--
     await gear(gold, 'shotgun', log)
+    log.cover = []
     await Promise.all([
-      mill(d, red, jobs, log),
+      mill(d, red, jobs, log).then(() => coverGate(red, log, 'bow', 11, -1)),
       // Finish the six trips each before the ridge wolf wakes up.
       (async () => {
         await logging(blue, log, { wood4: 8, wood7: 16 })
         await until(() => red.s.deadline - red.s.now < 86000, 300000)
         await trip(blue, 1, (log.wisps = { quantity: 1, needed: 0 }))
       })(),
-      logging(gold, log, { wood6: 8, wood8: 16 }),
-      defense(d, green, 'trap', 2.15, 6.34, 0).then(() =>
-        harvest(green, 'berry', jobs.train + 3 - log.openStock.berry, log),
+      logging(gold, log, { wood6: 8, wood8: 16 }).then(() =>
+        coverGate(gold, log, 'shotgun', 17, 5.3),
       ),
+      defense(d, green, 'trap', 2.15, 6.34, 0)
+        .then(() => harvest(green, 'berry', jobs.train + 3 - log.openStock.berry, log))
+        .then(() => coverGate(green, log, 'bow', 13, 3.5)),
     ])
     await agree(d.crew, (a) => a.s.stock.wisp === 1)
   } else await eve(d, log, jobs, fruit, repay)
@@ -173,9 +229,9 @@ export async function quartet(d, report) {
     finale: repay ? 'vacation' : 'siege',
     work: (d, log) => work(d, log, repay),
     plan: [
-      ['axe', 'ribbon', 'pickaxe', 'barricade'],
-      ['mechanical', 'walk', 'bow', 'trap'],
-      ['shotgun', 'swiftMill'],
+      ['ribbon', 'pickaxe', 'barricade'],
+      ['mechanical', 'walk', 'bow', 'trap', 'swiftMill'],
+      ['shotgun'],
       ['electronic', 'iron', 'shoes'],
     ],
   })

@@ -81,7 +81,7 @@ export async function build(scene: T.Scene, renderer: T.WebGLRenderer) {
       if (s.phase === 'snowflake') return null
       if (s.phase === 'vacation') return vacation(people, age, camera)
       const { cinema, actors } = endings(s, people, age, camera)
-      const me = people[0]
+      const me = s.phase === 'defeat' ? actors[0] : people[0]
       if (cinema) m.eyeTarget.value.set(0, 0, -4.11)
       else
         m.eyeTarget.value
@@ -91,13 +91,7 @@ export async function build(scene: T.Scene, renderer: T.WebGLRenderer) {
         m.wall.normal.set(0, 1, 0)
         m.wall.constant = camera.far
       } else m.wall.copy(camera.wall)
-      environment.update(
-        s,
-        cinema ? (actors.length ? actors : [{ ...me, x: 7.33, z: -4.21 }]) : people,
-        now,
-        dt,
-        camera,
-      )
+      environment.update(s, actors, now, dt, camera)
       m.shadows.begin(camera.position.x, camera.position.z)
       enemies(s, now, dt, me, cinema)
       flock(cinema ? [] : s.crows, now, me)
@@ -135,6 +129,8 @@ export async function build(scene: T.Scene, renderer: T.WebGLRenderer) {
           live(s) ? trail.stamp : undefined,
           s.owned.includes('shoes'),
           p.sled ? props.runner(p.sled) : undefined,
+          s.phase === 'defeat' ? age : undefined,
+          s.phase === 'working' && s.fold?.owner === p.id ? s.fold : undefined,
         )
         if (item) props.inHand(item, rig.load)
       }

@@ -1,6 +1,6 @@
 // Six actual seats, one private invitation and the real room clock. No
 // fixture room, inventory edits, direct socket messages or advanced time.
-// Delay Axe, rotate the wrapping duty, carry sixteen logs on a paid sled,
+// Craft an axe, rotate the wrapping duty, carry sixteen logs on a paid sled,
 // then see whether three unattended defenses can win Christmas Eve.
 import {
   agree,
@@ -8,9 +8,6 @@ import {
   deliver,
   gpu,
   look,
-  face,
-  key,
-  use,
   paper,
   phase,
   ready,
@@ -21,9 +18,19 @@ import {
   sleep,
   take,
   tune,
-  until,
 } from './driver.mjs'
-import { arrive, buy, collect, equip, gather, make, seconds, store, walkTo } from './journey.mjs'
+import {
+  arrive,
+  buy,
+  collect,
+  equip,
+  gather,
+  make,
+  pickCones,
+  seconds,
+  store,
+  walkTo,
+} from './journey.mjs'
 import { compare, orders, guardChute, watchRidge } from './campaign.mjs'
 import { haul, pressToPlace } from './field.mjs'
 import { demand } from '../src/game/orders.ts'
@@ -123,35 +130,6 @@ export async function logging(a, log, sites) {
   console.log(log.day, a.p.name, 'timber trips complete', seconds(a.s))
 }
 
-async function pickCones(d, base, picker, log) {
-  const site = patches.find((q) => q.id === 'cone2')
-  await Promise.all([
-    walkTo(base, { x: site.x, z: site.z + 1.65 }, 0.27),
-    walkTo(picker, { x: site.x + 1.2, z: site.z + 1.65 }, 0.27),
-  ])
-  await face(base, picker.p)
-  await key(base, 'q')
-  await agree(d.crew, (a) => a.s.players[picker.p.id].on === base.p.id)
-  await face(picker, site)
-  await shots([base, picker], 'pine-' + log.day)
-  for (let i = 0; i < tune.capacity; i++) {
-    await use(picker)
-    await until(() => picker.p.hand?.items.length === i + 1)
-  }
-  assert(picker.p.hand.items.every((item) => item === 'cone'))
-  await key(base, 'q')
-  await agree(d.crew, (a) => !a.s.players[picker.p.id].on)
-  await Promise.all([rest(base), store(picker)])
-  log.loads.push({
-    item: 'cone',
-    site: site.id,
-    by: picker.p.name,
-    base: base.p.name,
-    load: tune.capacity,
-    seconds: seconds(picker.s),
-  })
-  await rest(picker)
-}
 async function carry(a, item, x, z, yaw) {
   await make(a, item)
   await walkTo(a, { x, z }, 0.205)
@@ -207,28 +185,31 @@ async function shift(d, log) {
       harvest(blue, 'wood', 14, log),
       harvest(green, 'stick', 12, log),
       harvest(gold, 'stone', 6, log),
-      harvest(violet, 'berry', 4, log).then(() => pickCones(d, violet, teal, log)),
+      harvest(violet, 'berry', 4, log),
     ])
   } else if (log.day === 2) {
-    assert(!red.s.owned.includes('axe'))
-    assert.equal(jobs.bird, 8)
+    assert(red.s.owned.includes('axe'))
+    assert.equal(jobs.bird, 0)
+    await make(red, 'axe')
     await Promise.all([
       mill(d, violet, jobs, log),
-      harvest(blue, 'wood', 8, log),
-      harvest(green, 'stick', 16, log),
-      harvest(gold, 'berry', 8, log),
-      pickCones(d, red, teal, log),
+      logging(blue, log, { fallen0: 4, fallen2: 4 }),
+      logging(red, log, { wood0: 16 }),
+      fruit(),
     ])
     assert.equal(blue.s.stock.wood, 8)
   } else if (log.day === 3) {
     await timber(d, log)
     assert.equal(blue.s.stock.wood, 21)
+    assert.equal(jobs.bird, 1)
     // Without either advanced design the 15, 17 and 20 basic orders
     // take two cutters. Split groves so they never claim the same tree.
-    await make(red, 'axe')
     await Promise.all([
       mill(d, teal, jobs, log),
-      logging(blue, log, { wood0: 16, wood1: 16, wood2: 8 }),
+      pickCones(d, violet, gold, log, jobs.bird).then(() =>
+        Promise.all([rest(violet), rest(gold)]),
+      ),
+      logging(blue, log, { wood1: 16, wood2: 8 }),
       logging(red, log, { wood9: 16 }),
       fruit(),
     ])
@@ -282,14 +263,7 @@ async function vote(d, log, plan) {
     await agree(d.crew, (a) => a.s.chosen[id] === buyer.p.name)
     log.purchases.push({ design: id, price: price(red.s, id), by: buyer.p.name })
   }
-  const vote = async (a) => {
-    await a.page.click('[data-ready]')
-    if (log.day === 1 && !plan.includes('axe')) {
-      await a.page.waitForSelector('#axe-warning:visible')
-      if (a === red) await shot(a, 'skip-axe')
-      await a.page.click('[data-skip]')
-    }
-  }
+  const vote = (a) => a.page.click('[data-ready]')
   await Promise.all(d.crew.slice(0, -1).map(vote))
   await agree(
     d.crew,
@@ -406,12 +380,12 @@ export async function runCrew(d, report, { size, strategy, work, plan, missed, f
 export async function party(d, report) {
   const start = await runCrew(d, report, {
     size: 6,
-    strategy: 'Six connected browsers, skip Axe, sled haul and unattended defenses',
+    strategy: 'Six connected browsers, starter Axe, pine bird, sled haul and unattended defenses',
     work: (d, log) => Promise.all([shift(d, log), stress(d.crew, log, 22000)]),
     missed: (day) => day === 5,
     plan: [
       ['ribbon', 'walk'],
-      ['axe', 'sled', 'pickaxe', 'barricade', 'trap', 'saw'],
+      ['sled', 'pickaxe', 'barricade', 'trap', 'saw'],
       ['swiftMill', 'scissors'],
       ['turret', 'bow'],
     ],

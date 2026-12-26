@@ -215,8 +215,8 @@ export const obstacles: Obstacle[] = [
   box(bridge.x, bridge.z - 9.65, 4.64, 7.36, 0.93),
   box(bridge.x, bridge.z + 9.65, 4.64, 7.36, 0.93),
   box(crane.x, crane.z, 1.74, 1.45, 5.7),
-  circle(arch.x - arch.halfSpan, arch.z, 0.91, 10, 'forest'),
-  circle(arch.x + arch.halfSpan, arch.z, 0.91, 10, 'forest'),
+  circle(arch.x - arch.halfSpan, arch.z, 0.91, 10, 'arch'),
+  circle(arch.x + arch.halfSpan, arch.z, 0.91, 10, 'arch'),
 ]
 for (const p of patches) {
   if (p.item === 'wood')

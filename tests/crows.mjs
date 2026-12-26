@@ -118,8 +118,9 @@ try {
     room.advance(tune.tally + 40)
     if (day === 2) {
       await phase(crew, 'snowflake')
-      await red.page.click('[data-buy="axe"]')
-      await both((a) => a.s.chosen.axe, 'first night Axe purchase')
+      await red.page.click('[data-node="barricade"]')
+      await red.page.click('[data-buy="barricade"]')
+      await both((a) => a.s.chosen.barricade, 'first night Barricade purchase')
       await Promise.all(crew.map((a) => a.page.click('[data-ready]')))
     }
     await both((a) => a.s.phase === 'working' && a.s.day === day, 'dawn ' + day)

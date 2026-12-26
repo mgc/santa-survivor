@@ -1,0 +1,120 @@
+/* Leave the order list and timer on screen while the morning message takes
+   the lesson's place. World markers and urgent messages remain active. */
+#play:not([hidden]) ~ #announcements:has(#shift-ribbon:not([hidden])) {
+  width: min(55vw, 98vh);
+  max-width: none;
+  top: 0;
+}
+main:has(#shift-ribbon:not([hidden])) #order .extra {
+  max-width: 20vw;
+}
+#shift-ribbon:not([hidden]) ~ #lesson {
+  display: none;
+}
+/* Opening a menu must not restart the animation when the player returns. */
+#play[hidden] ~ #announcements #shift-ribbon {
+  position: absolute;
+  visibility: hidden;
+}
+#shift-ribbon {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 3;
+  margin: -2.9% 0 -4%;
+  background: url('/shift-ribbon.webp') center / contain no-repeat;
+  filter: drop-shadow(0 0.22rem 0.19rem #20051b66);
+  container-type: inline-size;
+  animation: unfurl ease-out both;
+  color: #fff4cf;
+  text-shadow:
+    0 0.035em 0.045em #480209,
+    0 0.05em 0.15em #510312;
+}
+#play[hidden] ~ #announcements #shift-ribbon.complete {
+  animation-play-state: paused;
+}
+#shift-ribbon.complete span {
+  font-size: 2.92cqw;
+}
+/* The bells end 12% of the ribbon width from the top of the image. */
+#shift-ribbon strong,
+#shift-ribbon span {
+  display: block;
+  white-space: nowrap;
+  line-height: 1;
+  animation: ribbon-ink 0.25s 0.25s ease-out both;
+}
+#shift-ribbon strong {
+  padding-top: 12.45cqw;
+  font-size: 5.15cqw;
+}
+#shift-ribbon span {
+  font-size: 3.25cqw;
+  font-style: italic;
+  font-weight: bold;
+}
+#shift-ribbon::before,
+#shift-ribbon::after {
+  content: '✦';
+  position: absolute;
+  color: #fff9df;
+  text-shadow:
+    0 0 0.24em #ffc14d,
+    0 0 0.55em #ed8410;
+  font-size: 3cqw;
+  top: 22%;
+  left: 6%;
+  animation: ribbon-glint 1.35s 0.45s ease-in-out both;
+}
+#shift-ribbon::after {
+  left: auto;
+  right: 6%;
+  animation-delay: 0.78s;
+}
+@keyframes unfurl {
+  0% {
+    clip-path: inset(0 48%);
+    opacity: 0;
+    transform: translateY(-28%);
+  }
+  6% {
+    clip-path: inset(0 37%);
+    opacity: 1;
+    transform: translateY(3%);
+  }
+  16%,
+  92% {
+    clip-path: inset(0);
+    opacity: 1;
+    transform: translateY(0);
+  }
+  100% {
+    clip-path: inset(0);
+    opacity: 0;
+    transform: translateY(-12%);
+  }
+}
+@keyframes ribbon-ink {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes ribbon-glint {
+  0%,
+  100% {
+    opacity: 0;
+    transform: scale(0.25);
+  }
+  45% {
+    opacity: 1;
+    transform: scale(1.1);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #shift-ribbon,
+  #shift-ribbon > *,
+  #shift-ribbon::before,
+  #shift-ribbon::after {
+    animation: none;
+  }
+}

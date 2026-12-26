@@ -27,6 +27,7 @@ import {
   collect,
   equip,
   gather,
+  pickCones,
   make,
   stow,
   store,
@@ -88,6 +89,7 @@ export function compare(d) {
       'started',
       'deadline',
       'weather',
+      'difficulty',
       'score',
       'delivered',
       'orders',
@@ -257,7 +259,7 @@ export async function trip(a, n, record) {
   record.trip = (a.s.now - start) / 1000
   console.log('Wisp Fen, returning', n, 'in', record.trip, 's')
   // The wolf can outrun the base runner and down the maker at the
-  // chute in three bites. Unload first, then bring the axe across the
+  // chute in two or three bites. Unload first, then bring the axe across the
   // deck. A second pair of mittens can also interrupt the wolf.
   const end = Date.now() + 15000
   const axe = a.p.pack.find((q) => q?.kind === 'axe')
@@ -289,9 +291,8 @@ export async function trip(a, n, record) {
 async function supply(a, jobs, day) {
   const log = day.loads
   if (day.day === 1) {
-    await gather(a, 'wood', 4, log)
-    // Bring back a few sticks and stones for the morning. The tools
-    // themselves stay locked until voted into the workshop at night.
+    await gather(a, 'wood', 2 * jobs.car, log)
+    // Bring back sticks and stones for the axe and pickaxe.
     await gather(a, 'stick', 3, log)
     await gather(a, 'stone', 3, log)
     return
@@ -331,18 +332,22 @@ export async function work(d, day, recovery) {
     return
   }
   if (day.day === 1) {
-    // The opening left one paid job, one waiting and one delivered.
-    // Use the last two logs on the first extra of the run.
+    // The opening queued three and delivered one. Queue the remaining
+    // cars plus one extra, using the last two starter logs.
     await Promise.all([
       supply(blue, jobs, day),
       (async () => {
-        await orders(red, { car: 1 })
+        await orders(red, { car: n - 1 })
         await assembly(d, n + 1, day)
       })(),
     ])
   } else {
     for (const tool of ['axe', 'pickaxe'])
       if (blue.s.owned.includes(tool)) await ensureTool(blue, tool, day.loads)
+    if (day.day === 3) assert(jobs.bird > 0)
+    while (jobs.bird > blue.s.stock.cone) {
+      await pickCones(d, red, blue, day, Math.min(tune.capacity, jobs.bird - blue.s.stock.cone))
+    }
     day.millStock = blue.s.stock
     await Promise.all([
       supply(blue, jobs, day),
@@ -434,10 +439,11 @@ async function decide(d, day, recovery) {
   await shot(red, 'night-' + day.day)
   const revealStarted = red.s.started - tune.tally
   if (day.day === 1) {
-    await buy(red, 'axe')
+    const selection = recovery ? 'cane' : 'sled'
+    await buy(red, selection)
     await blue.page.click('[data-ready]')
     await agree(d.crew, (a) => a.s.players[blue.p.id].ready)
-    await buy(blue, 'axe', true)
+    await buy(blue, selection, true)
     await agree(d.crew, (a) => !a.s.players[blue.p.id].ready)
   }
   if (day.day === 2 && recovery) {
@@ -461,12 +467,12 @@ async function decide(d, day, recovery) {
     day.rejoined = true
   }
   const preferences = recovery
-    ? [['axe'], ['pickaxe', 'mechanical'], ['ribbon'], []][day.day - 1]
+    ? [[], ['pickaxe', 'mechanical'], ['ribbon'], []][day.day - 1]
     : [
-        ['axe', 'walk'],
+        ['sled', 'walk'],
         ['ribbon'],
         ['pickaxe', 'mechanical', 'electronic', 'bag'],
-        ['swiftMill', 'shoes', 'sled', 'bigChute', 'saw'],
+        ['swiftMill', 'shoes', 'bigChute', 'saw'],
       ][day.day - 1]
   day.purchases = []
   for (const id of preferences) {

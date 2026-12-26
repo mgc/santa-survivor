@@ -14,14 +14,14 @@ import {
   weapons,
   type Finish,
 } from '../game/items.ts'
-import { hopper, shortage } from '../game/machine.ts'
+import { contributing, emerging, hopper, millStock, shortage } from '../game/machine.ts'
 import { wispNeed } from '../game/orders.ts'
 import type { Elf } from '../game/player.ts'
 import { recipes } from '../game/recipes.ts'
 import { tune } from '../game/rules.ts'
 import { slapTarget } from '../game/slap.ts'
 import { elevation } from '../game/terrain.ts'
-import type { World } from '../game/world.ts'
+import type { Sled, World } from '../game/world.ts'
 import { chest, mill, spawn, tree, wrap } from '../game/yard.ts'
 import { fenLead, places, type Guide } from './guide.ts'
 import { labelLayout } from './label-layout.ts'
@@ -141,6 +141,21 @@ function inventory(p: Elf) {
     '</div>'
   )
 }
+function sledControls(s: World, p: Elf, sled: Sled) {
+  if (p.sled) {
+    return [
+      p.pushing ? key('G', 'Release') : key('V', 'Dismount'),
+      p.pushing || (!sled.pusher && sled.riders[0] === p.id) ? key('WASD', 'Steer') : '',
+    ].filter(Boolean)
+  }
+  if (p.y || p.on || above(s, p)) return []
+  return [
+    !p.hand && !sled.pusher ? key('G', 'Push') : '',
+    sled.riders.length < 2 ? key('V', 'Ride') : '',
+  ].filter(Boolean)
+}
+const sledCount = (v: Sled) => 'Sled · ' + cargoSize(v) + ' / ' + tune.sledCapacity
+
 function directions(
   s: World,
   p: Elf,
@@ -153,19 +168,11 @@ function directions(
   swinging = false,
 ) {
   const station = stationAt(p, s)
-  const sled = nearestSled(s, p)
-  const seat = p.sled ? (p.pushing ? key('G', 'Release') : key('V', 'Dismount')) : ''
+  const sled = q?.kind === 'sled' ? undefined : nearestSled(s, p)
   const h = p.hand
   const stacked = above(s, p)
   const standing = !p.y && !p.on && !stacked && !p.sled
-  const vehicle = sled
-    ? line(
-        'Sled ' + cargoSize(sled) + ' / ' + tune.sledCapacity,
-        seat || (standing && !h && !sled.pusher ? key('G', 'Push') : ''),
-        standing && sled.riders.length < 2 ? key('V', 'Ride') : '',
-        p.sled && !sled.pusher && sled.riders[0] === p.id ? 'WASD steer' : '',
-      )
-    : ''
+  const vehicle = sled ? line(sledCount(sled), ...sledControls(s, p, sled)) : ''
   const gear = canStow(h)
   const use = isToolWeapon(weapon)
     ? !swinging && q && toolSite(p, q)
@@ -183,7 +190,7 @@ function directions(
     !h &&
     closestElf(s, p, (friend) => !friend.sled && friend.hp > 0 && !friend.on && !friend.y)
   const carrier =
-    !h &&
+    (!h || gear) &&
     !p.pushing &&
     !stacked &&
     closestElf(s, p, (friend) => !!friend.hand && Math.abs(friend.y - p.y) < 1.9)
@@ -249,6 +256,21 @@ function directions(
 
 function prompt(s: World, p: Elf, q: Target, paper: Finish) {
   const t = p.hand
+  if (q.sled) {
+    const actions = sledControls(s, p, q.sled)
+    if (!q.blocked) actions.unshift(key('E', q.label))
+    // An empty sled's fallback label already lists G/V. On a loaded
+    // sled, E and the relevant driving controls belong together too.
+    const note = q.blocked && (!actions.length || q.label !== 'Sled') ? ' · ' + q.blocked : ''
+    return (
+      '<div class="sled-controls"><strong>' +
+      sledCount(q.sled) +
+      note +
+      '</strong>' +
+      actions.map((action) => '<span>' + action + '</span>').join('') +
+      '</div>'
+    )
+  }
   if (q.patch?.high && !p.on) {
     const n = q.patch.high + 1
     const enough = Object.values(s.players).filter((q) => q.connected).length >= n
@@ -290,6 +312,32 @@ function prompt(s: World, p: Elf, q: Target, paper: Finish) {
       (s.owned.some((k) => k !== 'basic' && Object.hasOwn(papers, k)) ? ' · Tab to change' : '') +
       '</small></span>'
     )
+  const pickup =
+    !q.blocked &&
+    !q.menu &&
+    canStow(t) &&
+    (q.kind === 'gather' ||
+      q.kind === 'drop' ||
+      q.kind === 'barrel' ||
+      q.kind === 'mill' ||
+      q.kind === 'wrap')
+  if (pickup) {
+    const preferred =
+      q.kind === 'wrap' && s.fold?.owner === p.id && t.kind === 'scissors' ? s.fold.slot : undefined
+    const slot =
+      preferred !== undefined && p.pack[preferred] === null ? preferred : p.pack.indexOf(null)
+    return (
+      '<kbd>E</kbd><span>' +
+      q.label +
+      '<small>' +
+      (q.patch ? s.patches[q.patch.id] + ' left · ' : '') +
+      (slot < 0
+        ? 'Belt full · Drops ' + itemName(t)
+        : itemName(t) + ' moves to slot ' + (slot + 1)) +
+      (q.patch?.high ? ' · Q to climb down' : '') +
+      '</small></span>'
+    )
+  }
   if (
     q.kind === 'tree' &&
     s.phase === 'working' &&
@@ -300,15 +348,17 @@ function prompt(s: World, p: Elf, q: Target, paper: Finish) {
   const detail =
     q.kind === 'tree' && s.phase === 'working' && isToy(t) && t.wrap
       ? preview(s, t)
-      : q.kind === 'mill' && s.mill.output.length && t
-        ? 'Empty your hands to take a toy'
-        : q.kind === 'gather' && q.patch
-          ? s.patches[q.patch.id] +
-            ' left' +
-            (q.patch.high && !q.blocked ? ' · Q to climb down' : '')
-          : q.kind === 'place' && !q.blocked
-            ? 'Turn to aim · X drops loose'
-            : ''
+      : q.kind === 'mill' && (s.mill.output.length || emerging(s)) && t
+        ? 'Free your hands to take a toy'
+        : q.kind === 'mill' && contributing(s, p)
+          ? 'The mill can use your bundle'
+          : q.kind === 'gather' && q.patch
+            ? s.patches[q.patch.id] +
+              ' left' +
+              (q.patch.high && !q.blocked ? ' · Q to climb down' : '')
+            : q.kind === 'place' && !q.blocked
+              ? 'Turn to aim · X drops loose'
+              : ''
   return (
     (q.blocked ? '' : '<kbd>E</kbd>') +
     '<span>' +
@@ -317,7 +367,7 @@ function prompt(s: World, p: Elf, q: Target, paper: Finish) {
     '</span>'
   )
 }
-function machine(s: World, p: Elf, now: number, atTable: boolean) {
+function machine(s: World, p: Elf, now: number, atTable: boolean, q?: Target) {
   const m = s.mill
   const r = m.running
   const f = s.fold
@@ -339,7 +389,7 @@ function machine(s: World, p: Elf, now: number, atTable: boolean) {
               '</small>')
   }
   const waiting = m.queue[0]
-  const demand = waiting ? shortage(s.stock, recipes[waiting.kind].inputs) : ''
+  const demand = waiting ? shortage(millStock(s), recipes[waiting.kind].inputs) : ''
   const title = m.output.length
     ? '<strong>' + m.output.length + ' / ' + hopper(s) + ' in chute</strong>'
     : ''
@@ -352,11 +402,15 @@ function machine(s: World, p: Elf, now: number, atTable: boolean) {
       Math.ceil(Math.max(0, r.finish - now) / 1000) +
       's</div>' +
       bar(1 - (r.finish - now) / r.duration) +
-      (boost && p.hand?.kind !== 'scissors'
-        ? '<small class="punch">Click or C · ' + boost + '</small>'
-        : s.owned.includes(recipes[r.kind].tool)
-          ? '<small>Faster with ' + gearNames[recipes[r.kind].tool] + '</small>'
-          : '<small>Runs on its own</small>')
+      (emerging(s)
+        ? '<small class="punch">Coming out' +
+          (q?.kind === 'mill' && !q.menu ? ' · E to take' : ' at the chute') +
+          '</small>'
+        : boost && p.hand?.kind !== 'scissors'
+          ? '<small class="punch">Click or C · ' + boost + '</small>'
+          : s.owned.includes(recipes[r.kind].tool)
+            ? '<small>Faster with ' + gearNames[recipes[r.kind].tool] + '</small>'
+            : '<small>Runs on its own</small>')
     )
   return title + (demand ? '<small>Need ' + demand + '</small>' : '')
 }
@@ -516,10 +570,12 @@ export function dayView(camera: Camera, paper: { readonly current: Finish }) {
     }
   }
   function objective(p: Elf, g: Guide | undefined, q: Target | undefined, measured?: Vec) {
-    banner.hidden = !g?.tip
+    // A sapling already explains what to chop. Keep the route to an
+    // oak visible without repeating its instructions above the player.
+    banner.hidden = !g?.tip || q?.kind === 'sapling'
     marker.hidden = !g
     if (!g) return
-    if (g.tip) html(banner, icon(g.icon) + '<span>' + g.tip + '</span>')
+    if (!banner.hidden) html(banner, icon(g.icon) + '<span>' + g.tip + '</span>')
     const d = dist(p, g)
     if ((d < 3.7 && q && dist(g, q.pos) < 0.8) || (measured && dist(g, measured) < 0.8)) {
       marker.hidden = true
@@ -573,15 +629,15 @@ export function dayView(camera: Camera, paper: { readonly current: Finish }) {
       s.phase === 'working' &&
       dist(p, station) < 6.8 &&
       Math.abs(diff(bearing(p, station), p.yaw)) < 1.68
-    const stats = visible ? machine(s, p, now, atTable) : ''
+    const stats = visible ? machine(s, p, now, atTable, q) : ''
     meter.hidden = !stats
     if (stats) {
       html(meter, stats)
-      const pt = project(station, atTable ? 2.35 : 3.2)
+      const pt = project(station, atTable ? 2.925 : 3.2)
       put(
         meter,
         clamp(pt.x, innerWidth * 0.16, innerWidth * 0.84),
-        clamp(pt.y, innerHeight * 0.22, innerHeight * 0.42),
+        clamp(pt.y, innerHeight * (atTable ? 0.166 : 0.22), innerHeight * 0.42),
       )
     }
     const at = q?.pos ?? swing ?? opponent
@@ -592,7 +648,7 @@ export function dayView(camera: Camera, paper: { readonly current: Finish }) {
     const px = clamp(pt.x, innerWidth * 0.21, innerWidth * 0.79)
     // Put the prompt below the object. Leave room to see the ribbon on a
     // dropped gift and the point of contact between a tool and its seam.
-    const low = q?.kind === 'drop' || q?.kind === 'gather'
+    const low = q?.kind === 'drop' || q?.kind === 'gather' || q?.kind === 'sapling'
     const py =
       pt.behind || centre
         ? innerHeight * 0.85
@@ -608,7 +664,7 @@ export function dayView(camera: Camera, paper: { readonly current: Finish }) {
     } else if (opponent) {
       html(tip, '<kbd>F</kbd><span>' + strikeLabel(opponent) + '</span>')
     }
-    tip.classList.toggle('blocked', !!q?.blocked)
+    tip.classList.toggle('blocked', !!q?.blocked && !q.sled)
     put(tip, pt.behind ? innerWidth * 0.5 : px, py)
     return stats ? station : undefined
   }

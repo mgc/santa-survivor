@@ -84,9 +84,12 @@ function stroke() {
     // Only a deliberate harvest stows the tool. A missed attack stays a
     // swing, even if the wolf has moved off a tree by the next room tick.
     const aim = { ...p, yaw: follow.yaw }
-    const choice = toolSite(aim, target(aim, state))
-    if (choice && !shotTargets(state, aim, p.hand.kind).length)
-      return press({ key: 'click', choice })
+    const at = target(aim, state)
+    const choice = toolSite(aim, at)
+    if ((choice || at?.kind === 'sapling') && !shotTargets(state, aim, p.hand.kind).length) {
+      if (at?.kind === 'sapling') return toast(at.blocked!)
+      if (choice) return press({ key: 'click', choice })
+    }
     return press({ key: 'click' })
   }
   const id = p.hand?.kind === 'scissors' ? state.fold?.toy.id : state.mill.running?.id
@@ -174,15 +177,7 @@ invite.onclick = () => {
   })
 }
 addEventListener('keydown', (e) => {
-  if (
-    !interruption.hidden ||
-    e.ctrlKey ||
-    e.altKey ||
-    e.metaKey ||
-    e.repeat ||
-    !connected
-  )
-    return
+  if (!interruption.hidden || e.ctrlKey || e.altKey || e.metaKey || e.repeat || !connected) return
   const code = e.code
   if (dialog.open) {
     // Consume X only in the topmost dialog. Native cancellation and

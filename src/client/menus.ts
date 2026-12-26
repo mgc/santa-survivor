@@ -1,6 +1,7 @@
 import { designs } from '../game/designs.ts'
 import { stationAt, type Station } from '../game/interaction.ts'
 import {
+  canStow,
   gearIds,
   ingredientIds,
   ingredients,
@@ -11,8 +12,9 @@ import {
   products,
   stockText,
   type Finish,
+  type Stock,
 } from '../game/items.ts'
-import { cycle, foldTime, hopper, shortage } from '../game/machine.ts'
+import { cycle, emerging, foldTime, hopper, millStock, shortage } from '../game/machine.ts'
 import { match, unmade, wispNeed } from '../game/orders.ts'
 import type { Elf } from '../game/player.ts'
 import { recipes, crafts } from '../game/recipes.ts'
@@ -54,7 +56,7 @@ const symbols: Record<Menu, Icon> = {
 }
 type Menu = Station | 'help' | 'orders'
 
-function supplies(s: World) {
+function supplies(stock: Stock) {
   return (
     '<div class="supplies">' +
     ingredientIds
@@ -71,7 +73,7 @@ function supplies(s: World) {
           '<span>' +
           ingredients[k].singular +
           '</span><b>' +
-          s.stock[k] +
+          stock[k] +
           '</b></button>',
       )
       .join('') +
@@ -141,13 +143,14 @@ function siegeBook(s: World) {
     ' HP. Slap with F. Click or press C to swing an axe or use a weapon.</p>' +
     '<h3>Read his attacks</h3><p class="small">One hit from Santa downs you. Back away from his swing. Jump with Space at the stomp. Run clear of the coal.</p>' +
     '<h3>Fight together</h3><p class="small">Press E near a fallen elf to restore half their health. If everyone falls, Santa wins.</p>' +
-    '<h3>Stay supplied</h3><p class="small">The mill is closed. Make unlocked gear at the Workbench. Spare gear goes to the shared chest.</p>' +
+    '<h3>Stay supplied</h3><p class="small">The mill is closed. Make gear at the Workbench. Pick up extra gear from the ground.</p>' +
     '<h3>Watch your aim</h3><p class="small">Shots and blasts hurt friends. Keep clear of the blast ring when a fuse starts burning.</p></div>'
   )
 }
 
-function mill(s: World, n: number) {
+function mill(s: World, stock: Stock, n: number) {
   const m = s.mill
+  const arriving = emerging(s)
   const need = unmade(s)
   const total = m.queue.reduce((a, b) => a + b.qty, 0)
   const list = productIds
@@ -158,7 +161,7 @@ function mill(s: World, n: number) {
       const queued = m.queue.reduce((sum, j) => sum + (j.kind === k ? j.qty : 0), 0)
       const remaining = Math.max(0, need[k] - queued)
       const next = remaining ? remaining + ' to queue' : match(s, k) ? 'Covered' : 'Extra'
-      const short = shortage(s.stock, r.inputs, n)
+      const short = shortage(stock, r.inputs, n)
       return (
         '<article class="entry">' +
         icon(k) +
@@ -198,7 +201,7 @@ function mill(s: World, n: number) {
     .join('')
   const waiting = m.queue
     .map((j) => {
-      const short = shortage(s.stock, recipes[j.kind].inputs)
+      const short = shortage(stock, recipes[j.kind].inputs)
       return (
         '<div class="line">' +
         icon(j.kind) +
@@ -231,7 +234,11 @@ function mill(s: World, n: number) {
       ? '<p class="small">' +
         m.output.map((t) => icon(t.kind) + ' ' + products[t.kind].name).join('<br>') +
         '</p><p class="positive">Close and press E to take one.</p>'
-      : '<p class="small">A finished toy is worth 1 point. Wrap it before delivery.</p>') +
+      : arriving
+        ? '<p class="positive">' +
+          products[arriving.kind].name +
+          ' coming out! Close and press E to take it.</p>'
+        : '<p class="small">A finished toy is worth 1 point. Wrap it before delivery.</p>') +
     '<h3>Running</h3><p class="small">' +
     (m.running
       ? icon(m.running.kind) + ' ' + products[m.running.kind].name + ' · Paid'
@@ -245,7 +252,7 @@ function mill(s: World, n: number) {
     tune.queue +
     '</small></h3>' +
     waiting +
-    '<p class="small">Each toy draws from the chest when it starts. A ready job can pass a waiting one.</p></section>'
+    '<p class="small">Each toy uses chest stock and bundles held at the mill when work starts. Stay close or unload at the chest. Ready jobs can pass waiting ones.</p></section>'
   )
 }
 function quantity(n: number) {
@@ -261,7 +268,6 @@ function quantity(n: number) {
 }
 
 function bench(s: World, p: Elf, n: number, family: string) {
-  const space = tune.shelf - s.shelf.length + (p.hand ? 0 : 1)
   const owned = gearIds.filter((k) => s.owned.includes(k))
   const families = ['All', ...new Set(owned.map((k) => designs[k].family))]
   const tabs =
@@ -291,7 +297,7 @@ function bench(s: World, p: Elf, n: number, family: string) {
       .map((k) => {
         const d = designs[k]
         const need = shortage(s.stock, crafts[k], n)
-        const shortageText = need ? 'Need ' + need : n > space ? 'Clear the chest shelf' : ''
+        const shortageText = need ? 'Need ' + need : ''
         return (
           '<article class="entry">' +
           icon(k) +
@@ -317,14 +323,15 @@ function bench(s: World, p: Elf, n: number, family: string) {
       .join('') +
     '</section><section class="sidebar"><h3>After crafting</h3><p class="small">' +
     (p.hand
-      ? 'Your hands are full. Take your crafts from the shared chest.'
-      : 'Take the first item in hand. Collect any others from the shared chest.') +
+      ? 'Your hands are full. Your new gear will land on the ground beside the Workbench.'
+      : 'The first item goes into your hands. Press E to pick up extra gear from the ground.') +
     '</p>' +
     '<h3>Tools & weapons</h3><p class="small">Press 1, 2 or 3 to stow or swap. Your equipment stays in your belt through a slap.</p><h3>Defenses & sleds</h3><p class="small">Carry to open snow. Turn to aim, then press E to place. Dropping a kit leaves it inactive.</p></section>'
   )
 }
 function chest(s: World, p: Elf) {
   const hand = p.hand
+  const gear = canStow(hand)
   return (
     '<section><h3>Chest shelf <small>' +
     s.shelf.length +
@@ -344,7 +351,7 @@ function chest(s: World, p: Elf) {
           '</p></div><button data-take="' +
           item.id +
           '"' +
-          (hand ? ' disabled' : '') +
+          (hand && !gear ? ' disabled' : '') +
           '>Take</button></article>',
       )
       .join('') ||
@@ -361,9 +368,14 @@ function chest(s: World, p: Elf) {
           (hand.kind === 'bundle' ? 'Unload all' : 'Store item') +
           '</button>'
         : 'Empty</p>') +
+    (gear
+      ? p.pack.includes(null)
+        ? '<p class="small">Taking an item stows your gear in your belt.</p>'
+        : '<p class="negative">Belt full · Taking an item drops your held gear.</p>'
+      : '') +
     (s.phase === 'siege'
       ? '<h3>Last stand</h3><p class="small">Collection has closed. Store spare gifts to free your hands. The Workbench can still make weapons and defenses from stock.</p>'
-      : '<h3>Shared supplies</h3><p class="small">The mill and the Workbench draw straight from stock. Only parcels delivered to the fir before the bell count.</p><h3>Chute → Wrap → Tree</h3><p class="small">Use E at each stop. Your crew can take over after a drop or handoff.</p>') +
+      : '<h3>Shared supplies</h3><p class="small">The mill and Workbench use chest stock. The mill also uses bundles held nearby.</p><h3>Chute → Wrap → Tree</h3><p class="small">Use E at each stop. Only parcels delivered to the fir before the bell count.</p>') +
     '</section>'
   )
 }
@@ -452,15 +464,18 @@ function controls() {
     (muted() ? ' Turn sound on' : ' Mute all') +
     '</button> <button data-music>' +
     (musicMuted() ? 'Enable music' : 'Mute music') +
-    '</button></section>' +
+    '</button><h3>Day one</h3><p class="small">Make an axe at the Workbench with 2 sticks and 1 stone. Chop big oaks for oak wood. Bring it to the chest or mill.</p></section>' +
     '<section><h3>Together</h3>' +
     row('I', 'Copy the invite link at any time') +
     row('X', 'Close a menu, or drop your load in the yard') +
-    row('1/2/3', 'Stow or equip tools and weapons') +
+    row(
+      '1/2/3',
+      'Stow or equip gear. Picking up an item stows your gear or drops it if your belt is full.',
+    ) +
     row('F', 'Slap or fight at close range') +
     row('R', 'Snatch from a carrier') +
     row('Q', 'Lift or lower a friend. The top elf picks pinecones with E and climbs down with Q.') +
-    row('G/V', 'Push or ride a sled. Repeat to leave.') +
+    row('G/V', 'Push or ride a sled. Repeat to leave. Use E for cargo and WASD to steer.') +
     row(
       'Click/C',
       'Aim with the camera. Left click or press C to attack, chop, mine or speed up work. The ring refills between attacks. Watch for friendly fire.',
@@ -469,7 +484,7 @@ function controls() {
     tune.duration / 60000 +
     ' minutes. With ' +
     duskTime +
-    ' left, wisps appear at Wisp Fen. Crawl to a friend for a revive.</p></section>'
+    ' left, wisps appear at Wisp Fen. Revive friends with E. If everyone falls, the game ends.</p></section>'
   )
 }
 
@@ -578,11 +593,15 @@ export function menus(
           ? 'Christmas Eve'
           : '',
     )
+    const stock = page === 'mill' ? millStock(s) : s.stock
     html(
       el('#modal .stock'),
       page === 'help'
         ? ''
-        : '<div class="stock-label">Chest stock <small>Click to locate</small></div>' + supplies(s),
+        : '<div class="stock-label">' +
+            (page === 'mill' ? 'Chest + hands' : 'Chest stock') +
+            '<small>Click to locate</small></div>' +
+            supplies(stock),
     )
     const body = el('#modal .menu-body')
     const siege = s.phase === 'siege'
@@ -596,7 +615,7 @@ export function menus(
             mapView(s, p, where) +
             '</section>'
           : page === 'mill'
-            ? mill(s, qty)
+            ? mill(s, stock, qty)
             : page === 'bench'
               ? bench(s, p, qty, family)
               : page === 'chest'

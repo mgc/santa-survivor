@@ -8,7 +8,8 @@ import { Client } from '@colyseus/sdk'
 import { chromium } from 'playwright'
 import { attackSpec, spawnEnemy } from '../src/game/combat.ts'
 import { designIds, designs } from '../src/game/designs.ts'
-import { newMachine } from '../src/game/machine.ts'
+import { emergenceMs, newMachine } from '../src/game/machine.ts'
+import { openingSize } from '../src/game/planner.ts'
 import { mill, chest, bench, tree, wrap, patches } from '../src/game/yard.ts'
 import { tune } from '../src/game/rules.ts'
 import { recipes } from '../src/game/recipes.ts'
@@ -121,6 +122,11 @@ try {
   await page.goto(url)
   await visible('#ready')
   if (await page.isVisible('#graphics-warning .dismiss')) await click('#graphics-warning .dismiss')
+  await visible('[data-difficulty="easy"][aria-pressed="true"]')
+  await text('#santa-letter', 'prepare to get stomped.')
+  await text('#join-hint', 'Invite 1–5 friends')
+  await fit('#lobby .panel,#difficulty,#ready')
+  await shot('lobby')
   const t = Laboratory.current,
     client = new Client(url)
   for (let i = 1; i < 6; i++) {
@@ -143,16 +149,43 @@ try {
   }
   await text('#status', '0 of 6')
   await fit('#lobby .panel, #status, #roster')
+  send(crew[0])
+  await text('#status', '1 of 6')
+  await click('[data-difficulty="hard"]')
+  await text('#difficulty-detail', openingSize(6, 'hard') + ' toys')
+  await text('#difficulty-detail', '2 extra enemies')
+  await text('#status', '0 of 6')
+  assert.equal(t.s.difficulty, 'hard')
+  assert(t.crew.every((p) => !p.ready))
+  await sizes(async () => {
+    await fit('#santa-letter,#lobby .panel,#difficulty,#roster,#ready')
+    await unobstructed('#santa-letter,#lobby .panel,#room,#lobby .wordmark')
+  })
+  await shot('difficulty')
+  send(crew[0], 'difficulty', 'medium')
+  await visible('[data-difficulty="medium"][aria-pressed="true"]')
+  await text('#difficulty-detail', openingSize(6, 'medium') + ' toys')
+  await text('#difficulty-detail', '1 extra enemy')
+  await click('[data-difficulty="easy"]')
+  await text('#difficulty-detail', 'Standard enemies')
+  mark('Difficulty defaults to Easy. Any waiting elf can change it and reset ready marks.')
   for (const room of crew) send(room)
   await text('#status', '5 of 6')
   await click('#ready')
-  await text('#lesson', 'wood')
+  await text('#shift-ribbon', '5 days until Christmas!')
+  await hidden('#lesson')
+  await sizes(async () => {
+    await unobstructed('#shift-ribbon,#clock,#order')
+  })
+  await text('#lesson', 'oak wood')
+  await hidden('#shift-ribbon')
+  await hidden('#santa-letter')
   await fit('#clock,#lesson,#order,#belt,#context')
   await shot('opening')
   await key('j')
   await hidden('#lesson')
   await key('j')
-  await text('#lesson', 'wood')
+  await text('#lesson', 'oak wood')
   mark('Six ready seats and the opening guide fit on screen')
   await hidden('#note')
   await key('h')
@@ -160,9 +193,11 @@ try {
   await text('#modal', 'Shifts last 5 minutes')
   await text('#modal', '01:00 left')
   await text('#modal', 'pinecones with E')
+  await text('#modal', 'Make an axe at the Workbench')
+  await text('#modal', 'If everyone falls, the game ends')
   await text('[data-close] kbd', 'X')
   assert.doesNotMatch(await page.innerText('#modal'), /wolf bites|explosive|ramming|instant blast/i)
-  await fit('#modal .panel')
+  await fit('#modal .panel, #modal .menu-body.help')
   await shot('controls')
   await key('x')
   // A blocked queue and cancellation while the shared chest is empty.
@@ -171,7 +206,7 @@ try {
   await key('e')
   await click('[data-quantity="1"]')
   await text('#quantity', '2')
-  await text('#modal', '4 wood')
+  await text('#modal', '4 oak wood')
   await click('[data-queue="car"]')
   await until(() => t.s.mill.queue[0]?.qty === 2)
   await key('Tab')
@@ -189,7 +224,7 @@ try {
   assert(!t.s.mill.queue.length && t.s.mill.running)
   await key('m')
   await click('[data-pin="wood"]')
-  await text('#guide', 'Wood')
+  await text('#guide', 'Oak wood')
   t.advance(t.s.mill.running.finish - t.s.now + 1)
   await text('#lesson', 'Pick it up')
   mark('A first car can finish unattended and reclaim the guide from a pinned resource')
@@ -218,7 +253,7 @@ try {
   t.pose(1, 0, 7.2)
   send(crew[0], 'snatch')
   await until(() => t.crew[1].hand?.kind === 'car')
-  await hidden('#lesson')
+  await text('#lesson', 'Gather 2 oak wood')
   t.pose(1, 0, 4.6)
   await text('#context', 'Snatch from Blue')
   await visible('#labels .icon')
@@ -261,8 +296,90 @@ try {
   await key('e')
   await until(() => t.s.delivered === 1)
   await text('#note', 'delivered')
-  await hidden('#lesson')
+  await text('#lesson', 'Gather 2 oak wood')
   mark('Guide follows a loose drop and recovery and redirects loose toys at the roots')
+  // The second reminder starts with supplies again. Two people carry one
+  // piece each straight to the mill and collect before the cycle ends.
+  t.change((s, [a, b]) => {
+    a.hand = { id: ++s.serial, kind: 'bundle', items: ['wood'] }
+    b.hand = { id: ++s.serial, kind: 'bundle', items: ['wood'] }
+  })
+  await text('#lesson', 'Gather 1 oak wood')
+  t.pose(0, mill.x, mill.z + 1.7)
+  t.pose(1, mill.x + 1, mill.z + 1.7)
+  await text('#lesson', 'Queue a car here')
+  await text('#prompt', 'use your bundle')
+  await key('e')
+  await text('.stock-label', 'Chest + hands')
+  await text('[data-pin="wood"] b', '2')
+  assert.equal(t.s.stock.wood, 0)
+  assert.doesNotMatch(await page.innerText('.entry:has([data-queue="car"])'), /Batch needs/)
+  await shot('mill-hands')
+  await click('[data-queue="car"]')
+  await until(() => t.s.mill.running?.kind === 'car')
+  const secondJob = t.s.mill.running
+  assert(!t.crew[0].hand && !t.crew[1].hand)
+  assert.equal(t.s.stock.wood, 0)
+  t.pose(1, 0, 6)
+  t.change((s, [a]) => {
+    a.hand = { id: ++s.serial, kind: 'axe' }
+  })
+  await text('#held', 'Axe')
+  t.advance(secondJob.finish - t.s.now - emergenceMs + 25)
+  await text('#lesson', 'coming out')
+  await text('#prompt', 'Take Wooden car')
+  await key('e')
+  await until(() => t.crew[0].hand?.id === secondJob.id)
+  assert.equal(t.crew[0].pack[0]?.kind, 'axe')
+  assert.equal(t.s.made, 2)
+  assert.equal(t.s.mill.output.length, 0)
+  await text('#lesson', 'wrapping table')
+  t.pose(0, wrap.x, wrap.z + 2.08)
+  await text('#prompt', 'Wrap')
+  await until(() => t.s.now - t.crew[0].useAt >= tune.pickDelay)
+  await key('e')
+  await until(() => !!t.s.fold)
+  t.advance(tune.fold + 100)
+  await text('#lesson', 'present under the tree')
+  t.pose(0, tree.x, tree.z + 2.38)
+  await text('#prompt', 'Today')
+  await key('e')
+  await until(() => t.s.delivered === 2)
+  await text('#lesson', 'Gather 2 oak wood')
+  await text('#guide', 'Oak wood')
+  await text('#context', 'Hide guide')
+  // Let the follow camera settle after moving the fixture from table to tree.
+  await wait(560)
+  await shot('second-delivery')
+  mark('Two bundles feed the mill, an emerging toy stows the axe and the guide stays on')
+  // No upgrade required to use the day-one workbench. With a tool in
+  // hand, even the first product lands on the ground, away from the shelf.
+  t.pose(0, bench.x, bench.z + 2)
+  t.change((s) => {
+    s.stock.stick = 4
+    s.stock.stone = 2
+  })
+  await text('#prompt', 'Workbench')
+  await key('1')
+  await text('#held', 'Axe')
+  await key('e')
+  await text('#modal', 'ground beside the Workbench')
+  await click('[data-quantity="1"]')
+  await text('[data-craft="axe"]', '×2')
+  await click('[data-craft="axe"]')
+  await until(() => t.s.dropped.filter((d) => d.item.kind === 'axe').length === 2)
+  assert.equal(t.s.shelf.length, 0)
+  await text('#prompt', 'Pick up Axe')
+  await text('#prompt', 'moves to slot 1')
+  await shot('bench-drops')
+  await key('e')
+  await until(() => t.crew[0].pack[0]?.kind === 'axe')
+  assert.equal(t.crew[0].hand.kind, 'axe')
+  mark('Day one has an active Workbench. Both crafts land nearby and E stows the held tool.')
+  t.change((s, [a]) => {
+    s.dropped = []
+    a.hand = a.pack[0] = null
+  })
   t.advance(t.s.deadline - t.s.now)
   t.advance(3000)
   await text('#tally', '4 days until Christmas Eve')
@@ -271,22 +388,15 @@ try {
   await fit('#tally .panel')
   await shot('first-tally')
   t.advance(tune.tally)
-  await visible('[data-buy="axe"]')
+  await visible('[data-buy="sled"]')
   await text('.night-head h1', 'Dream Upgrades')
-  await click('[data-ready]')
-  await visible('#axe-warning')
-  assert.equal(t.crew[0].ready, false)
-  assert.equal(await page.locator('#branches').evaluate((el) => el.inert), true)
-  await key('x')
-  await hidden('#axe-warning')
-  assert.equal(t.crew[0].ready, false)
-  await click('[data-ready]')
-  await visible('#axe-warning')
-  await click('[data-back]')
-  await hidden('#axe-warning')
+  await text('#planning', 'Try the sled')
+  assert.equal(await page.locator('#planning svg').count(), 0)
+  await visible('[data-node="sled"][aria-pressed="true"]')
+  await visible('[data-node="axe"].owned')
   await wait(1100)
   await shot('first-night')
-  mark('Reviewing the Axe warning sends no ready vote')
+  mark('Dream Upgrades opens with the sled highlighted and a text-only suggestion')
 
   const all = await page.locator('[data-node]').evaluateAll((nodes) =>
     nodes.map((btn) => {
@@ -317,21 +427,20 @@ try {
     await click(button('data-buy', d))
     await text('#plan', 'Chosen tonight')
   }
-  await buy('axe')
-  send(crew[0], 'buy', 'saw')
-  await until(() => !!t.s.chosen.saw)
+  await buy('pickaxe')
+  send(crew[0], 'buy', 'mechanical')
+  await until(() => !!t.s.chosen.mechanical)
   await text('#plan', 'Undo first')
-  assert.equal(await page.isDisabled('[data-undo="axe"]'), true)
-  await click('[data-select="saw"]')
+  assert.equal(await page.isDisabled('[data-undo="pickaxe"]'), true)
+  await click('[data-select="mechanical"]')
   await text('#plan', 'Blue')
-  await click('[data-undo="saw"]')
-  await until(() => !t.s.chosen.saw)
-  await click('[data-node="axe"]')
-  await click('[data-undo="axe"]')
+  await click('[data-undo="mechanical"]')
+  await until(() => !t.s.chosen.mechanical)
+  await click('[data-node="pickaxe"]')
+  await click('[data-undo="pickaxe"]')
   await text('#team-points', '100')
   mark('Cross-player refund shows buyer, lists dependents and restores points')
   for (const d of [
-    'axe',
     'pickaxe',
     'mechanical',
     'electronic',
@@ -345,16 +454,16 @@ try {
     'scissors',
   ])
     await buy(d)
-  await text('#team-points', '35 team points')
+  await text('#team-points', '36 team points')
   await text('#planning', 'Prices include +6 points.')
   await click('[data-node="trap"]')
   await text('#plan', 'Unlock · 10 points')
   await click('[data-buy="trap"]')
   await text('#plan', 'Undo · +10 points')
-  await text('#team-points', '25 team points')
+  await text('#team-points', '26 team points')
   await shot('price')
   await click('[data-undo="trap"]')
-  await text('#team-points', '35 team points')
+  await text('#team-points', '36 team points')
   mark(
     'A late design shows its full cost, warns about the next increase and refunds the exact points',
   )
@@ -372,6 +481,8 @@ try {
   for (const room of crew) send(room)
   await text('#clock', 'Dec 21')
   await hidden('#snowflake')
+  await text('#shift-ribbon', 'Unfinished orders are still on Santa’s list.')
+  await hidden('#note')
   await text('#context', 'J Guide')
   await shot('day-two')
   await key('j')
@@ -390,11 +501,12 @@ try {
   t.pose(0, timber.x, timber.z + 2.03)
   await text('#prompt', 'Equip the axe')
   await key('2')
-  await text('#lesson', 'Chop timber')
-  await text('#prompt', 'Chop timber')
+  await text('#lesson', 'Chop oak wood')
+  await text('#prompt', 'Chop oak wood')
+  await text('#prompt small', timber.capacity + ' left · Axe moves to slot 1')
   await key('e')
   await text('#prompt', 'Unload')
-  await text('#held', '4 wood')
+  await text('#held', '4 oak wood')
   await shot('chopped')
   t.pose(0, chest.x, chest.z + 1.9)
   await text('#prompt', 'Unload all')
@@ -402,6 +514,46 @@ try {
   await until(() => !t.crew[0].hand)
   await key('j')
   mark('The guide toggles and follows day-two axe supplies, workbench, belt slot and forest')
+  // Put a loaded sled just outside the chest, looking north at the
+  // runners. All local controls must live in the same floating prompt.
+  t.pose(0, chest.x, -0.27)
+  t.change((s) => {
+    s.sleds.push({
+      id: ++s.serial,
+      x: chest.x,
+      z: -2,
+      yaw: 0,
+      vx: 0,
+      vz: 0,
+      riders: [],
+      pusher: '',
+      cargo: [{ id: ++s.serial, kind: 'bundle', items: ['wood', 'wood'] }],
+    })
+  })
+  await text('#prompt', 'Unload sled at chest')
+  await text('#prompt', 'Push')
+  await text('#prompt', 'Ride')
+  assert.deepEqual(await page.locator('#prompt kbd').allTextContents(), ['E', 'G', 'V'])
+  await fit('#prompt,.sled-controls')
+  await hidden('#note')
+  await shot('sled-keys')
+  await key('v')
+  await text('#prompt', 'Dismount')
+  await text('#prompt', 'Steer')
+  assert.deepEqual(await page.locator('#prompt kbd').allTextContents(), ['E', 'V', 'WASD'])
+  await key('e')
+  await until(() => !t.s.sleds[0].cargo.length)
+  await key('v')
+  await text('#prompt', 'Push')
+  await key('g')
+  await text('#prompt', 'Release')
+  await text('#prompt', 'Steer')
+  await key('g')
+  await until(() => !t.crew[0].sled)
+  t.change((s) => {
+    s.sleds = []
+  })
+  mark('A loaded sled shows E, G and V together. Steering and exit keys follow the occupied seat.')
   t.change((s) => {
     for (const k of Object.keys(s.stock)) s.stock[k] = 25
   })
@@ -473,9 +625,13 @@ try {
   t.pose(0, chest.x, chest.z + 1.8)
   t.change((s) => s.shelf.push({ id: ++s.serial, kind: 'console' }))
   await text('#prompt', 'Shared chest')
-  await key('e')
+  await key('3')
+  await text('#held', 'Saw')
+  await key('Tab')
+  await text('#modal', 'Taking an item stows your gear')
   await click('[data-take]')
   await until(() => t.crew[0].hand?.kind === 'console')
+  assert(t.crew[0].pack.some((q) => q?.kind === 'saw'))
   t.pose(0, wrap.x, wrap.z + 2.02)
   await text('#prompt', 'Wrap')
   await key('Tab')

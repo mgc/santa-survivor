@@ -408,6 +408,7 @@ export async function replay(d, report) {
   const crew = d.crew
   const [a, ...others] = crew
   const ended = a.s.phase
+  const difficulty = a.s.difficulty
   const before = a.page.url()
   await Promise.all(others.map((q) => q.page.click('#again')))
   await agree(others, (q) => q.p.ready, 3500, 'replay pending')
@@ -419,6 +420,8 @@ export async function replay(d, report) {
     const s = q.s
     assert.equal(q.page.url(), before)
     assert.equal(s.day, 1)
+    assert.equal(s.difficulty, difficulty)
+    assert.equal(s.defeated, undefined)
     assert.equal(s.score + s.delivered + s.made + s.bank, 0)
     assert.equal(s.tally, null)
     assert.deepEqual(s.blood, [])
@@ -426,7 +429,7 @@ export async function replay(d, report) {
     assert(s.barrels.every((b) => b.explodeAt === undefined))
     assert.equal(s.mill.running, null)
     assert.equal(s.fold, null)
-    assert.deepEqual(s.owned, ['basic', 'wooden'])
+    assert.deepEqual(s.owned, ['basic', 'wooden', 'axe'])
     assert.equal(s.orders.length, 1)
     assert.equal(s.orders[0].kind, 'car')
     assert.equal(s.orders[0].done, 0)

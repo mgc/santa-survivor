@@ -32,7 +32,7 @@ test('each missing toy family adds only basics from day three, including Christm
         for (const electronic of [false, true]) {
           const s = newWorld()
           s.day = day
-          s.owned.push('axe', 'pickaxe')
+          s.owned.push('pickaxe')
           if (mechanical) s.owned.push('mechanical')
           if (electronic) s.owned.push('electronic')
           stockYard(s, crew)
@@ -66,7 +66,7 @@ test('each missing toy family adds only basics from day three, including Christm
 test('ordinary first and second shifts pay for either family in a pair or both with three', () => {
   for (const family of ['mechanical', 'electronic'] as const) {
     const e = new Expedition(2, 301, 'balanced')
-    const opening = e.day(['axe', 'pickaxe'])
+    const opening = e.day(['pickaxe'])
     const second = e.day([family])
     assert.equal(opening.earnings + second.earnings, 8)
     assert.deepEqual(second.unlocks, [family])
@@ -79,10 +79,10 @@ test('ordinary first and second shifts pay for either family in a pair or both w
     assert.equal(due.console > 0, family === 'electronic')
   }
   const e = new Expedition(3, 301, 'balanced')
-  e.day(['axe', 'pickaxe'])
+  e.day(['pickaxe'])
   const second = e.day(['mechanical', 'electronic'])
   assert.deepEqual(second.unlocks, ['mechanical', 'electronic'])
-  assert.equal(second.bank, 0)
+  assert.equal(second.bank, 1)
   assert.equal(
     Object.values(demand(e.s.orders)).reduce((a, b) => a + b),
     8,
@@ -96,7 +96,7 @@ test('the morning uses committed designs after a refund, then a replay clears th
     t.s.made = goalSize(t.s.day, 6)
   }
   finishToday()
-  t.next('axe', 'pickaxe')
+  t.next('pickaxe')
   finishToday()
   t.bell()
   t.reveal()
@@ -106,7 +106,8 @@ test('the morning uses committed designs after a refund, then a replay clears th
   t.unanimous()
   const due = demand(t.s.orders)
   assert(due.robot && !due.console)
-  assert.equal(due.car + due.train + due.robot, 13)
+  assert.equal(due.bird, 1)
+  assert.equal(due.car + due.train + due.bird + due.robot, 13)
   for (let i = 0; i < 3; i++) t.next()
   assert.equal(t.s.phase, 'siege')
   for (const p of Object.values(t.s.players)) p.hp = 0
@@ -114,11 +115,12 @@ test('the morning uses committed designs after a refund, then a replay clears th
   t.unanimous()
   assert.equal(t.s.day, 1)
   finishToday()
-  t.next('axe')
+  t.next()
   finishToday()
   t.next()
   const again = demand(t.s.orders)
-  assert.equal(again.car + again.train, 15)
+  assert.equal(again.bird, 1)
+  assert.equal(again.car + again.train + again.bird, 15)
   assert.equal(again.robot + again.console, 0)
 })
 
@@ -126,7 +128,6 @@ test('the enlarged list yields to actual supplies and prior work, including good
   const t = new Trial(6)
   const { s } = t
   s.day = 5
-  s.owned.push('axe')
   s.orders = [{ day: 4, kind: 'car', qty: 10, done: 3 }]
   s.shelf.push({ id: ++s.serial, kind: 'car' }, { id: ++s.serial, kind: 'car' })
   deplete(s)
@@ -145,8 +146,8 @@ test('the enlarged list yields to actual supplies and prior work, including good
   assert(!budget(s, [...short, unit('car')]).ok)
 })
 
-test('a six-elf crew without tools still has a larger fifth day using real remaining fallen wood', () => {
-  const e = new Expedition(6, 301, 'handOnly')
+test('a six-elf crew making only wooden toys delivers the longer lists with one starter design', () => {
+  const e = new Expedition(6, 301, 'wooden')
   const campaign = e.campaign()
   assert.equal(campaign.outcome, 'vacation')
   assert.deepEqual(campaign.errors, [])
@@ -154,17 +155,16 @@ test('a six-elf crew without tools still has a larger fifth day using real remai
     campaign.days.map((day) => day.made),
     [6, 8, 15, 17, 20],
   )
-  assert(campaign.days.slice(2).some((d) => d.offer.includes('1 car')))
-  const timber = patches.filter((q) => q.item === 'wood' && !q.starter)
-  for (const q of timber.filter((p) => p.tool)) assert.equal(e.s.patches[q.id], q.capacity)
+  assert(campaign.days[2].offer.includes('1 bird'))
+  const timber = patches.filter((q) => q.item === 'wood' && q.tool)
   assert.equal(
     timber.reduce((n, q) => n + q.capacity - e.s.patches[q.id], 0),
-    2,
+    120,
   )
   assert.equal(e.s.dropped.length, 0)
 })
 
-test('six elves can trade some hand gathering for either advanced line without buying an Axe', () => {
+test('six elves can trade some hand gathering for either advanced line using the free Axe design', () => {
   for (const family of ['mechanical', 'electronic'] as const) {
     const e = new Expedition(6, 301, 'balanced')
     for (let day = 1; day <= 5; day++) {
@@ -176,7 +176,8 @@ test('six elves can trade some hand gathering for either advanced line without b
       }
       const result = e.day(['pickaxe', family])
       assert.equal(result.outstanding, 0)
-      assert(!e.s.owned.includes('axe'))
+      assert(e.s.owned.includes('axe'))
+      assert(!result.unlocks.includes('axe'))
     }
     assert.equal(e.s.phase, 'vacation')
     assert.deepEqual(e.errors, [])
@@ -188,7 +189,7 @@ test('the planner rejects overlapping claims on the same last timber, ore and wh
     { s } = t
   s.day = 2
   s.orders = []
-  s.owned.push('axe', 'mechanical', 'electronic', 'pickaxe')
+  s.owned.push('mechanical', 'electronic', 'pickaxe')
   s.stock.wood = 3
   s.stock.berry = 1
   s.stock.ore = 2
@@ -215,7 +216,7 @@ test('a lost Axe is recoverable, but two first tools compete for the same loose 
   const { s } = t
   s.day = 5
   s.orders = []
-  s.owned.push('axe', 'pickaxe', 'mechanical')
+  s.owned.push('pickaxe', 'mechanical')
   deplete(s)
   s.patches.wood0 = 16
   s.patches.ore0 = 18
@@ -244,7 +245,7 @@ test('two fast console starts at dawn cannot promise their ore to a new robot', 
   const { s } = t
   s.day = 5
   s.orders = []
-  s.owned.push('axe', 'pickaxe', 'mechanical', 'electronic')
+  s.owned.push('pickaxe', 'mechanical', 'electronic')
   deplete(s)
   Object.assign(s.stock, { wood: 4, ore: 4, wisp: 2 })
   s.mill.running = {
@@ -358,15 +359,15 @@ test('exhausting the valley can yield a hand-foraged windfall, never an empty or
   assert.equal(s.stock.cone, 0)
 })
 
-test('the workbench cannot install over a loose parcel and strand it inside the new collision box', () => {
+test('a parcel dropped toward the installed workbench stays reachable over the bell', () => {
   const t = new Trial(),
     { s } = t
-  assert(free(bench, 0.34, s))
-  t.by('a', bench, 0, 0)
+  assert(!free(bench, 0.34, s))
+  t.by('a', bench, 0, 1.5)
   const parcel = { id: 22, kind: 'car' as const, wrap: 'ribbon' as const }
   t.a.hand = parcel
   t.ok('a', 'x')
-  t.next('axe')
+  t.next()
   const d = s.dropped[0]
   assert(free(d, 0.34, s))
   assert(clear(d, d, undefined, s))
@@ -409,7 +410,7 @@ test('an automatic start just after dawn cannot spend ore promised to another or
   deplete(s)
   s.day = 4
   s.orders = []
-  s.owned.push('axe', 'pickaxe', 'mechanical', 'electronic')
+  s.owned.push('pickaxe', 'mechanical', 'electronic')
   Object.assign(s.stock, { ore: 2, wisp: 1, wood: 24, berry: 12 })
   s.mill.running = {
     kind: 'car',
@@ -441,7 +442,7 @@ test('every pinecone lives on a bough and a running jump cannot replace a teamma
   const low = branches.filter((p) => p.high === 1)
   assert.equal(low.length, 4)
   for (const site of low) {
-    const e = new Expedition(2, 1, 'handOnly')
+    const e = new Expedition(2, 1, 'wooden')
     const t = e.t
     // Reach the bough by walking from the actual spawn, then try to
     // replace the bottom elf with the peak of a jump.

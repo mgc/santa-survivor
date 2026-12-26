@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { budget, offer, orderGoal, stockYard } from '../src/game/planner.ts'
 import { demand } from '../src/game/orders.ts'
+import type { Difficulty } from '../src/game/difficulty.ts'
 import { newWorld } from '../src/game/world.ts'
 import type { Design } from '../src/game/designs.ts'
 import { tune } from '../src/game/rules.ts'
@@ -8,11 +9,11 @@ import { Expedition, seconds } from './expedition.ts'
 
 const builds: Design[][] = [
   [],
-  ['axe'],
-  ['axe', 'pickaxe', 'mechanical', 'electronic'],
+  ['walk'],
+  ['pickaxe', 'mechanical', 'electronic'],
   ['pickaxe', 'electronic'],
   ['pickaxe', 'mechanical'],
-  ['axe', 'pickaxe', 'electronic', 'swiftMill'],
+  ['pickaxe', 'electronic', 'swiftMill'],
 ]
 
 // Repeat identical earned production through the fourth bell, changing
@@ -20,7 +21,7 @@ const builds: Design[][] = [
 export function finalDesigns(crew: number) {
   const seed = 301
   const families: Design[][] = [[], ['mechanical'], ['electronic'], ['mechanical', 'electronic']]
-  const base: Design[] = ['axe', 'pickaxe', 'walk']
+  const base: Design[] = ['pickaxe', 'walk']
   let history: unknown
   return families.map((choices) => {
     const e = new Expedition(crew, seed, 'balanced')
@@ -63,7 +64,7 @@ export function finalDesigns(crew: number) {
 
 // Deliberately keep all prior obligations open. This independently stresses
 // the aggregate headroom guard, rather than assuming every day went well.
-export function stressOrders(seeds = 100) {
+export function stressOrders(seeds = 100, difficulty: Difficulty = 'easy') {
   let days = 0,
     peakDusk = 0,
     mostDue = 0,
@@ -74,7 +75,7 @@ export function stressOrders(seeds = 100) {
       for (const build of builds) {
         let n = seed * 51
         const random = () => (n = (Math.imul(n, 1664525) + 1013904223) >>> 0) / 4294967296
-        const s = newWorld()
+        const s = newWorld(0, difficulty)
         s.owned.push(...build)
         stockYard(s, crew)
         for (let day = 1; day <= 5; day++) {
@@ -84,6 +85,11 @@ export function stressOrders(seeds = 100) {
           const plan = budget(s, proposed, crew)
           const message = () => JSON.stringify({ seed, crew, day, build, proposed, plan })
           assert(proposed.length > 0 && plan.ok, message())
+          if (day === 3)
+            assert(
+              proposed.some((o) => o.kind === 'bird'),
+              message(),
+            )
           assert(plan.totalMs <= tune.duration && plan.duskMs <= tune.duskStart, message())
           if (!build.includes('electronic')) assert(!proposed.some((o) => o.kind === 'console'))
           if (!build.includes('mechanical')) assert(!proposed.some((o) => o.kind === 'robot'))
@@ -100,6 +106,7 @@ export function stressOrders(seeds = 100) {
         }
       }
   return {
+    difficulty,
     seeds,
     builds: builds.length,
     days,

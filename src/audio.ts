@@ -20,6 +20,7 @@ const names = [
   'surf',
   'growl',
   'wrap',
+  'paper',
   'wisp',
   'ominous',
   'shot',
@@ -221,7 +222,7 @@ export function audio() {
   // Reuse one lane per sound. The two parts of the mill turn at
   // different rates so a long queue never repeats as one short loop.
   function ambience(
-    name: 'forest' | 'gust' | 'surf' | 'sled' | 'clockwork' | 'flywheel',
+    name: 'forest' | 'gust' | 'surf' | 'sled' | 'clockwork' | 'flywheel' | 'paper',
     gain: number,
     pitch = 1,
     direction?: number,

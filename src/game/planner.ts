@@ -5,6 +5,7 @@ import { crafts, recipes } from './recipes.ts'
 import { demand, goods, unmade } from './orders.ts'
 import { cycle, start, foldTime } from './machine.ts'
 import { tune } from './rules.ts'
+import { difficultyRules, type Difficulty } from './difficulty.ts'
 import { emptyStock, ingredientIds, productIds, type Item, type Product } from './items.ts'
 import { chest, fen, fork, patches, routes, spawn, type Patch } from './yard.ts'
 import { free } from './movement.ts'
@@ -46,27 +47,33 @@ const sources = patches
   .filter((p) => !p.high || p.high === 1)
   .map((p) => ({ p, m: p.starter ? dist(p, chest) : trailMetres(p) }))
   .sort((a, b) => a.m - b.m)
-export function openingSize(crew: number) {
-  return goalSize(1, crew)
+export function openingSize(crew: number, difficulty: Difficulty = 'easy') {
+  return goalSize(1, crew, difficulty)
 }
-export function goalSize(day: number, crew: number) {
-  return Math.min(16, Math.round([3, 4, 6, 7, 9][day - 1] * (Math.max(2, crew) / 2) ** 0.58))
+export function goalSize(day: number, crew: number, difficulty: Difficulty = 'easy') {
+  const base = Math.min(16, Math.round([3, 4, 6, 7, 9][day - 1] * (Math.max(2, crew) / 2) ** 0.58))
+  const { goalPercent } = difficultyRules[difficulty]
+  return base + Math.max(difficulty === 'hard' ? 2 : 0, Math.ceil((base * goalPercent) / 100))
 }
 // The public target can be shown before a vote, without revealing rolls.
 // Unlocking either family saves basic deliveries on every remaining morning.
 // The final offer still has to fit alongside debt, with the tools and stock
 // the crew actually has at dawn.
-export function orderGoal(day: number, crew: number, mechanical: boolean, electronic: boolean) {
+export function orderGoal(
+  day: number,
+  crew: number,
+  mechanical: boolean,
+  electronic: boolean,
+  difficulty: Difficulty = 'easy',
+) {
   const missing = day < 3 ? 0 : Number(!mechanical) + Number(!electronic)
-  const count = goalSize(day, crew)
-  // Leave enough room for both discounts at a normal-speed mill. Even
-  // the largest basic order fits the queue in one trip.
+  const count = goalSize(day, crew, difficulty)
   return count + missing * 2
 }
 export function stockYard(s: World, crew: number) {
   for (const p of patches) s.patches[p.id] = p.item === 'wisp' ? 0 : p.capacity
-  s.patches.wood = 2 * openingSize(crew) + 2
-  s.patches.berry = openingSize(crew)
+  s.patches.wood = 2 * openingSize(crew, s.difficulty) + 2
+  s.patches.berry = openingSize(crew, s.difficulty)
 }
 
 function available(p: Patch, s: World) {
@@ -96,6 +103,7 @@ function atMillArrival(s: World): World {
   const copy: World = {
     ...s,
     stock: { ...s.stock },
+    players: structuredClone(s.players),
     mill: {
       running: null,
       queue: queue.map((job) => ({ ...job })),
@@ -142,6 +150,8 @@ export function budget(world: World, proposed: Order[], crew = online(world).len
       problems.push('Need ' + k)
       continue
     }
+    // A windfall after the final tree has fallen needs no replacement axe.
+    if (!sources.some(({ p }) => p.item === a && p.tool === k && available(p, s))) continue
     for (const i of ingredientIds) materials[i] += crafts[k][i] ?? 0
     tools++
   }
@@ -218,7 +228,8 @@ export function budget(world: World, proposed: Order[], crew = online(world).len
   const work = (gatheringMs + count * handling + 8_000) / Math.max(1, crew)
   // Leave room for a slow first batch, sorting mixed supplies, and evading
   // wildlife. The robot and console lines share one mill, not parallel lanes.
-  const totalMs = Math.max(assembly, work, ...loads) + 44_000
+  const margin = s.difficulty === 'hard' ? 20_000 : s.difficulty === 'medium' ? 32_000 : 44_000
+  const totalMs = Math.max(assembly, work, ...loads) + margin
   if (totalMs + reserve > tune.duration) problems.push('Shift window')
   return {
     ok: !problems.length,
@@ -257,15 +268,15 @@ function handGoal(world: World, crew: number, requested: number, oneFamily: bool
   const capacity = Math.floor(wood / 2) + Math.min(Math.floor(sticks / 2), cones)
   const debt = s.orders.reduce((n, o) => n + o.qty - o.done, 0)
   let spare = capacity + goods(s).length + Number(!!s.mill.running) - debt
-  for (let d = s.day; d <= 5; d++) spare -= goalSize(d, crew)
+  for (let d = s.day; d <= 5; d++) spare -= goalSize(d, crew, s.difficulty)
   const perDay = Math.max(0, Math.ceil(spare / (6 - s.day)))
   const share = oneFamily ? Math.floor(perDay / 2) : perDay
-  return Math.min(requested, goalSize(s.day, crew) + share)
+  return Math.min(requested, goalSize(s.day, crew, s.difficulty) + share)
 }
 
 export function offer(s: World, roll: () => number, crew = online(s).length): Order[] {
   const { day, owned } = s
-  const count = goalSize(day, crew)
+  const count = goalSize(day, crew, s.difficulty)
   if (day === 1) {
     const first = [line(day, 'car', count)]
     if (budget(s, first, crew).ok) return first
@@ -289,10 +300,16 @@ export function offer(s: World, roll: () => number, crew = online(s).length): Or
   while (wishlist.length < count) wishlist.push(logging && roll() < 0.34 ? second : easy)
   // Keep the original advanced mix and number of random draws. Extra
   // basics never inflate the wisp trip or reroll weather and wildlife.
-  let requested = orderGoal(day, crew, mechanical, high)
+  let requested = orderGoal(day, crew, mechanical, high, s.difficulty)
   if (day >= 3 && !logging && requested > count)
     requested = handGoal(s, crew, requested, mechanical || high)
   while (wishlist.length < requested) wishlist.push(logging ? 'car' : 'bird')
+  // Prioritize one pine bird in place of a basic slot. Budget the lift
+  // and its two sticks before accepting the other requested deliveries.
+  if (day === 3) {
+    wishlist.pop()
+    wishlist.unshift('bird')
+  }
   // Add only complete, jointly feasible lines. A blocked wisp or timber line
   // can give way to a bird made with hand-gathered supplies after a miss.
   const accepted: Product[] = []
@@ -300,7 +317,21 @@ export function offer(s: World, roll: () => number, crew = online(s).length): Or
     const choices = new Set<Product>([aim, logging ? 'car' : 'bird', logging ? 'bird' : 'car'])
     for (const k of choices) {
       const proposed = groups(day, [...accepted, k])
-      if (!budget(s, proposed, crew).ok) continue
+      const plan = budget(s, proposed, crew)
+      if (!plan.ok) {
+        // A large crew can leave two elves a backlog that no longer fits
+        // this morning. They may catch up later. Preserve the single bird
+        // if they can make it today without taking an older order's inputs.
+        if (
+          day !== 3 ||
+          accepted.length ||
+          k !== 'bird' ||
+          plan.shortages.cone ||
+          plan.shortages.stick ||
+          !budget({ ...s, orders: [] }, proposed, crew).ok
+        )
+          continue
+      }
       accepted.push(k)
       break
     }
