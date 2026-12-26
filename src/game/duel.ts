@@ -7,7 +7,7 @@ export const swings = {
   axe: { contact: 213, recover: 860, lock: 505, damage: 16, counter: 23, stop: 62 },
   pickaxe: { contact: 229, recover: 900, lock: 540, damage: 14, counter: 20, stop: 66 },
   sword: { contact: 146, recover: 520, lock: 276, damage: 18, counter: 26, stop: 43 },
-  cane: { contact: 120, recover: 490, lock: 230, damage: 13, counter: 16, stop: 36 },
+  cane: { contact: 120, recover: 420, lock: 230, damage: 11, counter: 14, stop: 36 },
 }
 export type Melee = keyof typeof swings
 export type Swing = {
@@ -21,7 +21,7 @@ export type Swing = {
 export const dodgeTime = 235,
   dodgeDelay = 1680,
   guardDelay = 975,
-  guardTime = 550
+  guardTime = 600
 export const parryTime = (kind: Melee) => (kind === 'sword' ? 230 : 175)
 export const mittenDamage = 11
 export const bufferTime = 155

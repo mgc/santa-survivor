@@ -122,8 +122,8 @@ test('block and parry are judged at bite contact even when the room resolves it 
     ['sword', 230, 'parry', 100],
     ['sword', 231, 'block', 86],
     ['axe', 534, 'block', 75],
-    ['axe', 549, 'block', 75],
-    ['axe', 550, 'wolfBite', 64],
+    ['axe', 599, 'block', 75],
+    ['axe', 600, 'wolfBite', 64],
   ] as const) {
     const { t, s, a, wolf } = fight(kit)
     t.send('a', 'guard', {}, 0)
@@ -205,4 +205,45 @@ test('sword chain cleaves once per target and the finisher interrupts', () => {
     if (i === 3) assert(wolf.stunUntil > s.now)
     t.advance(520 - swings.sword.contact)
   }
+})
+
+test('cane follow-ups land every 420 ms without repeatedly interrupting the wolf', () => {
+  const { t, a, s, wolf } = fight('cane')
+  t.send('a', 'click', {}, 0)
+  const start = a.fireAt
+  t.advance(120)
+  assert.equal(wolf.hp, 81)
+  assert.equal(wolf.attackAt, 0)
+  assert(dist(a, wolf) > 2.9)
+  const resistance = wolf.resistedUntil
+
+  // Close the gap after the shove, then queue the next cut early.
+  t.by('a', wolf, 0, 1.7)
+  t.send('a', 'click', {}, 0, 180)
+  t.advance(119)
+  assert.equal(a.fireAt, start)
+  t.advance(1)
+  assert.equal(a.fireAt, start + 420)
+  t.advance(120)
+  assert.equal(wolf.hp, 70)
+  assert.equal(wolf.resistedUntil, resistance)
+  assert(dist(a, wolf) < 1.8)
+  t.step(7)
+  const bite = wolf.attackAt
+  assert(bite > s.now)
+  t.send('a', 'click', {}, 0, start + 840 - s.now)
+  t.advance(120)
+  assert.equal(wolf.hp, 59)
+  assert.equal(wolf.attackAt, bite)
+})
+
+test('a candy cane parry opens a lighter 14 damage counter', () => {
+  const { t, s, a, wolf } = fight('cane')
+  t.send('a', 'guard', {}, 0, wolf.attackAt - s.now - 150)
+  t.step(5)
+  assert.equal(a.hp, 100)
+  t.send('a', 'click', {}, 0)
+  t.advance(120)
+  assert.equal(wolf.hp, 78)
+  assert(s.flashes.some((event) => event.kind === 'counter'))
 })
