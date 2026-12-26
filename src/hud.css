@@ -318,7 +318,7 @@ kbd {
   bottom: 0.35rem;
 }
 #snowflake:not([hidden], .waking) ~ #announcements {
-  bottom: 11.5vh;
+  bottom: calc(2vh + 3.8rem);
   left: 13.5%;
   max-width: 25%;
 }

@@ -264,6 +264,7 @@ const images = {
     ink('M10 13V9A6 6 0 0 1 22 9V13', ivory, 3) +
     disc(16, 20, 2, blue) +
     ink('M16 20V24'),
+  undo: ink('M12 4L4 12L12 20M5 12H20A8 8 0 0 1 20 28H12', 'currentColor', 3.6),
   tick: ink('M4 17L12 25L28 7', 'currentColor', 4),
   moon: path('M26 24C3 28 6 5 19 2C-6 1 -3 35 21 30Q27 28 30 21Z', gold, '#ffe79b', 1),
   sun:

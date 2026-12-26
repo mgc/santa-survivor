@@ -107,6 +107,13 @@ export function destination(
   p: Elf,
   preferTool = false,
 ): Guide | undefined {
+  if (
+    where === 'bench' &&
+    s.day === 2 &&
+    p.hand?.kind !== 'axe' &&
+    !p.pack.some((t) => t?.kind === 'axe')
+  )
+    return { ...places.bench, tip: 'Craft an axe at the Workbench with 2 sticks and 1 stone.' }
   if (Object.hasOwn(places, where)) return places[where as keyof typeof places]
   const branch = Object.hasOwn(branches, where) ? (where as keyof typeof branches) : undefined
   const k = branch ? 'cone' : (where as Ingredient)

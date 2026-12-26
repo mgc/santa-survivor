@@ -55,17 +55,26 @@ try {
   meet()
   await skip()
   const quota = async (n, name) => {
-    const want = 'Tomorrow · up to ' + n + ' new toys'
-    await Promise.all(
-      crew.map((a) => a.page.locator('#tomorrow').filter({ hasText: want }).waitFor()),
-    )
+    for (const a of crew) {
+      await a.page
+        .locator('#tomorrow strong')
+        .filter({ hasText: String(n) })
+        .waitFor()
+      assert.deepEqual(await a.page.locator('#tomorrow s').allTextContents(), n < 10 ? ['10'] : [])
+      assert.equal(await a.page.locator('#planning .applied').count(), (10 - n) / 2)
+      assert.doesNotMatch(await a.page.innerText('#planning'), /With both recipes/i)
+    }
     await sleep(215)
     log.preview.push(n)
     await shots(crew, name)
   }
-  await buy(red, 'pickaxe')
+  await red.page.click('#planning [data-select="pickaxe"]')
+  await red.page.click('[data-buy="pickaxe"]')
+  await agree(crew, (a) => a.s.chosen.pickaxe === 'Red')
   await quota(10, 'basic')
-  await buy(blue, 'mechanical')
+  await blue.page.click('#planning [data-select="mechanical"]')
+  await blue.page.click('[data-buy="mechanical"]')
+  await red.page.locator('[data-node="mechanical"].tonight .i-undo').waitFor()
   await quota(8, 'mechanical')
   await buy(red, 'electronic')
   await quota(6, 'both')
@@ -156,8 +165,33 @@ try {
   await agree(crew, (a) => !a.s.corpses.length)
   await sleep(500)
   await shot(red, 'morning')
+  meet()
+  // Leave a recipe available and enough points for a trap alongside it.
   t.change((s) => {
-    s.day = 5
+    s.owned = s.owned.filter((id) => id !== 'electronic')
+    s.designOrder = s.designOrder.filter((id) => id !== 'electronic')
+    s.bank = 8
+  })
+  await skip()
+  await red.page.locator('#planning').filter({ hasText: 'prepare to fight Santa' }).waitFor()
+  assert.deepEqual(await red.page.locator('#key > div').allTextContents(), [
+    'Available',
+    'Proposed',
+    'Unlocked',
+  ])
+  const picks = red.page.locator('#planning .suggestion')
+  const ids = () => picks.evaluateAll((items) => items.map((e) => e.dataset.select))
+  assert.deepEqual(await ids(), ['trap', 'electronic'])
+  await blue.page.click('#planning [data-select="electronic"]')
+  await blue.page.click('[data-buy="electronic"]')
+  await red.page.locator('#planning [data-select="electronic"]').waitFor({ state: 'detached' })
+  assert.deepEqual(await ids(), ['trap'])
+  await red.page.click('#planning [data-select="trap"]')
+  await red.page.click('[data-buy="trap"]')
+  await agree(crew, (a) => a.s.bank === 0)
+  await picks.waitFor({ state: 'detached' })
+  await vote()
+  t.change((s) => {
     s.orders = [{ day: 5, kind: 'car', qty: 1, done: 0 }]
   })
   await skip(true)

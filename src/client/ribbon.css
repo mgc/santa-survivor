@@ -1,5 +1,4 @@
-/* Leave the order list and timer on screen while the morning message takes
-   the lesson's place. World markers and urgent messages remain active. */
+/* Keep the order list, timer and world markers visible during the greeting. */
 #play:not([hidden]) ~ #announcements:has(#shift-ribbon:not([hidden])) {
   width: min(55vw, 98vh);
   max-width: none;
@@ -8,7 +7,7 @@
 main:has(#shift-ribbon:not([hidden])) #order .extra {
   max-width: 20vw;
 }
-#shift-ribbon:not([hidden]) ~ #lesson {
+#shift-ribbon:is(.opening, .complete):not([hidden]) ~ #lesson {
   display: none;
 }
 /* Opening a menu must not restart the animation when the player returns. */
@@ -24,17 +23,22 @@ main:has(#shift-ribbon:not([hidden])) #order .extra {
   background: url('/shift-ribbon.webp') center / contain no-repeat;
   filter: drop-shadow(0 0.22rem 0.19rem #20051b66);
   container-type: inline-size;
-  animation: unfurl ease-out both;
+  animation:
+    unfurl 0.64s ease-out backwards,
+    ribbon-away 0.36s ease-out calc(var(--duration) - 0.36s) forwards;
   color: #fff4cf;
   text-shadow:
     0 0.035em 0.045em #480209,
     0 0.05em 0.15em #510312;
 }
-#play[hidden] ~ #announcements #shift-ribbon.complete {
+#play[hidden] ~ #announcements #shift-ribbon,
+#play[hidden] ~ #announcements #shift-ribbon > *,
+#play[hidden] ~ #announcements #shift-ribbon::before,
+#play[hidden] ~ #announcements #shift-ribbon::after {
   animation-play-state: paused;
 }
 #shift-ribbon.complete span {
-  font-size: 2.92cqw;
+  font-size: 2.8cqw;
 }
 /* The bells end 12% of the ribbon width from the top of the image. */
 #shift-ribbon strong,
@@ -49,7 +53,7 @@ main:has(#shift-ribbon:not([hidden])) #order .extra {
   font-size: 5.15cqw;
 }
 #shift-ribbon span {
-  font-size: 3.25cqw;
+  font-size: 3cqw;
   font-style: italic;
   font-weight: bold;
 }
@@ -77,19 +81,19 @@ main:has(#shift-ribbon:not([hidden])) #order .extra {
     opacity: 0;
     transform: translateY(-28%);
   }
-  6% {
+  37.5% {
     clip-path: inset(0 37%);
     opacity: 1;
     transform: translateY(3%);
   }
-  16%,
-  92% {
+  100% {
     clip-path: inset(0);
     opacity: 1;
     transform: translateY(0);
   }
-  100% {
-    clip-path: inset(0);
+}
+@keyframes ribbon-away {
+  to {
     opacity: 0;
     transform: translateY(-12%);
   }
@@ -112,7 +116,7 @@ main:has(#shift-ribbon:not([hidden])) #order .extra {
 }
 @media (prefers-reduced-motion: reduce) {
   #shift-ribbon,
-  #shift-ribbon > *,
+  #shift-ribbon :is(strong, span),
   #shift-ribbon::before,
   #shift-ribbon::after {
     animation: none;
