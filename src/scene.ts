@@ -1,6 +1,6 @@
 import type { ChaseCamera } from './camera.ts'
 import { clear } from './game/movement.ts'
-import { blastPreview } from './blast.ts'
+import { blastPreview, grenades } from './blast.ts'
 import { assault } from './coal.ts'
 import { powder } from './powder.ts'
 import { visibility } from './visibility.ts'
@@ -42,6 +42,7 @@ export async function build(
   const flock = crows(scene, m)
   const assaultFX = assault(scene)
   const blast = blastPreview(scene)
+  const inFlight = grenades(scene, m)
   const powderFX = powder(scene)
   const endings = finales(scene, m)
   const vacation = holiday(m)
@@ -75,6 +76,7 @@ export async function build(
       }
       fx.reset(dawn)
       assaultFX.reset()
+      powderFX.reset()
     },
     update(s: World, people: Elf[], now: number, dt: number, camera: ChaseCamera, guide?: Vec) {
       const age = Math.max(0, now - s.started) / 1000
@@ -100,6 +102,7 @@ export async function build(
       enemies(s, now, dt, me, cinema)
       flock(cinema ? [] : s.crows, now, me)
       blast(s, me)
+      inFlight(s, now)
       const boss = s.phase === 'siege' ? s.enemies.find((e) => e.kind === 'santa') : undefined
       assaultFX.update(s, now, boss, hand, camera)
       const danger = boss && Math.hypot(me.x - boss.x, me.z - boss.z) < 12.58
@@ -122,7 +125,11 @@ export async function build(
                   (p.hand?.kind === 'bundle' && p.hand.items[0] === 'wood' ? 'axe' : 'pickaxe'),
               )
             : undefined
-        const item = tool ?? p.hand
+        const toss = s.grenades.find((g) => g.owner === p.id)
+        const item =
+          toss && now < toss.releaseAt && p.hp
+            ? { kind: 'grenade' as const, id: toss.id }
+            : (tool ?? p.hand)
         rig.update(
           p,
           now,
@@ -135,6 +142,7 @@ export async function build(
           p.sled ? props.runner(p.sled) : undefined,
           s.phase === 'defeat' ? age : undefined,
           s.phase === 'working' && s.fold?.owner === p.id ? s.fold : undefined,
+          toss?.releaseAt,
         )
         if (item) props.inHand(item, rig.load)
       }

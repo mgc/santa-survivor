@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { barrelRadius } from './game/damage.ts'
+import { barrelRadius, blastRadius } from './game/damage.ts'
 import { type Vec } from './game/geometry.ts'
 import { tune } from './game/rules.ts'
 import { elevation } from './game/terrain.ts'
@@ -31,7 +31,7 @@ void main(){
     color=mix(color,vec3(1.,.52,.069),.37*dashed+.44*inner+.154*beat);
     tint=vec4(color,alpha);
   } else {
-    float wave=7.55*(1.-exp(-5.35*clock));
+    float wave=1.4*radius*(1.-exp(-5.35*clock));
     float shimmer=exp(-pow(abs(d-wave)*2.89,2.))*exp(-2.86*clock);
     float light=exp(-.064*d*d-3.71*clock);
     float soot=(1.-smoothstep(.12,2.45,d))*smoothstep(.15,1.05,clock)*(1.-smoothstep(1.2,2.6,clock));
@@ -42,7 +42,7 @@ void main(){
   #include <colorspace_fragment>
 }`
 
-function billows(parent: T.Group, clock: { value: number }, rng: () => number) {
+function billows(parent: T.Group, clock: { value: number }, rng: () => number, scale: number) {
   const particles = Array.from({ length: 31 }, (_, i) => {
     const snow = i >= 19,
       core = i < 4
@@ -79,7 +79,13 @@ function billows(parent: T.Group, clock: { value: number }, rng: () => number) {
         : 0.64 + p.rise * f * 0.78 + age * (p.core ? 1.671 : 1.26)
       const opacity = (p.snow ? 0.63 : 0.99) * (1 - u ** 1.7) * Math.min(1, age * 21)
       const heat = p.heat - (p.core ? 1.31 : 1.43) * age + 0.117 * Math.sin(5 * t + p.seed)
-      origins.setXYZW(n, p.x * f + age * age * 0.362, height, p.z * f, size)
+      origins.setXYZW(
+        n,
+        p.x * f * scale + age * age * 0.362,
+        height * scale,
+        p.z * f * scale,
+        size * scale,
+      )
       colors.setXYZW(n, p.seed, heat, opacity, Number(p.snow))
       n++
     }
@@ -87,12 +93,13 @@ function billows(parent: T.Group, clock: { value: number }, rng: () => number) {
   }
 }
 
-// Staves tumble independently. Chips and hot sparks follow ballistic arcs,
-// with a small upward spray re-used at the wick while the countdown runs.
-function fragments(parent: T.Group, rng: () => number) {
+// Wooden staves and hot metal fragments have different weight and drag.
+// These are visual only. The room resolves a single hit against cover.
+function fragments(parent: T.Group, rng: () => number, metal: boolean) {
+  const pieces = metal ? 36 : 14
   const bits = Array.from({ length: 118 }, (_, i) => {
     const angle = rng() * Math.PI * 2
-    const speed = i < 14 ? 3 + 6 * rng() : 4 + 17 * rng()
+    const speed = i < pieces ? (metal ? 11 + 13 * rng() : 3 + 6 * rng()) : 4 + 17 * rng()
     return {
       x: speed * Math.cos(angle),
       z: speed * Math.sin(angle),
@@ -108,10 +115,10 @@ function fragments(parent: T.Group, rng: () => number) {
     new T.MeshBasicMaterial({ color: 0xffd857 }),
     bits.length,
   )
-  const wood = new T.InstancedMesh(
-    new T.BoxGeometry(1, 1, 1),
-    new T.MeshLambertMaterial({ color: 0xa24322 }),
-    14,
+  const debris = new T.InstancedMesh(
+    metal ? new T.OctahedronGeometry(1) : new T.BoxGeometry(1, 1, 1),
+    new T.MeshLambertMaterial({ color: metal ? 0xffffff : 0xa24322 }),
+    pieces,
   )
   const object = new T.Object3D(),
     y = new T.Vector3(0, 1, 0),
@@ -120,12 +127,18 @@ function fragments(parent: T.Group, rng: () => number) {
   sparks.setColorAt(0, color)
   sparks.instanceColor!.setUsage(T.DynamicDrawUsage)
   sparks.instanceMatrix.setUsage(T.DynamicDrawUsage)
-  wood.instanceMatrix.setUsage(T.DynamicDrawUsage)
-  sparks.frustumCulled = wood.frustumCulled = false
-  parent.add(sparks, wood)
+  if (metal) {
+    debris.setColorAt(0, color)
+    debris.instanceColor!.setUsage(T.DynamicDrawUsage)
+  }
+  debris.instanceMatrix.setUsage(T.DynamicDrawUsage)
+  sparks.frustumCulled = debris.frustumCulled = false
+  parent.add(sparks, debris)
   return (t: number) => {
-    wood.visible = t >= 0
-    wood.count = sparks.count = 0
+    debris.visible = t >= 0
+    debris.count = sparks.count = 0
+    const travel = metal ? (1 - Math.exp(-2.5 * t)) / 2.5 : t
+    const heat = metal ? Math.exp(-9 * t) : 0
     for (let i = 0; i < (t < 0 ? 23 : bits.length); i++) {
       const b = bits[i]
       if (t < 0) {
@@ -140,16 +153,24 @@ function fragments(parent: T.Group, rng: () => number) {
         object.quaternion.setFromUnitVectors(y, dir)
       } else {
         if (t > b.life + 0.53) continue
-        const stave = i < 14
-        const speed = stave ? 1.18 : 0.86
-        const h = 0.81 + speed * b.vy * t - 8 * t * t
+        const solid = i < pieces
+        const speed = solid ? 1.18 : 0.86
+        const h = (metal ? 0.36 : 0.81) + speed * b.vy * t - 8 * t * t
         if (h < 0) continue
-        object.position.set(b.x * t, h, b.z * t)
-        if (stave) {
-          object.rotation.set(t * b.spin, b.offset * 6, b.spin * t * 0.75)
-          object.scale.set(0.153, 0.614, 0.062).multiplyScalar(b.size)
+        const flight = solid ? travel : t
+        object.position.set(b.x * flight, h, b.z * flight)
+        if (solid) {
+          const spin = b.spin * t * (metal ? 2.6 : 1)
+          object.rotation.set(spin, b.offset * 6, spin * 0.75)
+          if (metal) {
+            object.scale.set(0.094, 0.19 + 0.12 * b.offset, 0.051).multiplyScalar(b.size)
+            color.setHex(i % 3 === 0 ? 0xd2a04a : i % 3 === 1 ? 0x394856 : 0xb2c6d6)
+            color.r += heat * 3
+            color.g += heat * 0.64
+            debris.setColorAt(debris.count, color)
+          } else object.scale.set(0.153, 0.614, 0.062).multiplyScalar(b.size)
           object.updateMatrix()
-          wood.setMatrixAt(wood.count++, object.matrix)
+          debris.setMatrixAt(debris.count++, object.matrix)
           continue
         }
         if (t > b.life) continue
@@ -165,18 +186,21 @@ function fragments(parent: T.Group, rng: () => number) {
         color.setRGB(1.81, t < 0 ? 1.16 : 0.35 + b.offset, 0.037 + b.offset * 0.26),
       )
     }
-    sparks.instanceMatrix.needsUpdate = wood.instanceMatrix.needsUpdate = true
+    sparks.instanceMatrix.needsUpdate = debris.instanceMatrix.needsUpdate = true
+    if (debris.instanceColor) debris.instanceColor.needsUpdate = true
     if (sparks.instanceColor) sparks.instanceColor.needsUpdate = true
   }
 }
-function barrel(scene: T.Scene, seed: number) {
+function charge(scene: T.Scene, seed: number, grenade = false) {
   const root = new T.Group(),
     clock = { value: 0 }
   root.visible = false
   scene.add(root)
   const rng = random(seed)
-  const updatePlumes = billows(root, clock, rng)
-  const spray = fragments(root, rng)
+  const radius = grenade ? blastRadius : barrelRadius
+  const scale = radius / barrelRadius
+  const updatePlumes = billows(root, clock, rng, scale)
+  const spray = fragments(root, rng, grenade)
   const pulse = glow(root, 0.086, 1.177, 0.081, 1.4, 0xff872a, 0.91)
   const heat = glow(root, 0, 0.74, 0, 1.16, 0xff3812, 0.41)
   const snow = new T.PlaneGeometry(17, 17, 36, 36).rotateX(-Math.PI / 2)
@@ -186,7 +210,7 @@ function barrel(scene: T.Scene, seed: number) {
       uniforms: {
         clock,
         fuse: { value: tune.barrelFuse * 0.001 },
-        radius: { value: barrelRadius },
+        radius: { value: radius },
       },
       transparent: true,
       depthWrite: false,
@@ -217,7 +241,7 @@ function barrel(scene: T.Scene, seed: number) {
       points.needsUpdate = true
     },
     update(now: number, camera: T.Camera) {
-      const t = (clock.value = (now - this.at) * 0.001)
+      const t = (clock.value = (now - this.at) * (grenade ? 0.00135 : 0.001))
       root.visible = t < 2.62
       if (!root.visible) {
         this.id = -1
@@ -230,7 +254,7 @@ function barrel(scene: T.Scene, seed: number) {
       const w = t < 0 ? flame * 1.171 : 8.74 * light + 2.82
       pulse.scale.set(w, w, 1)
       pulse.material.opacity = t < 0 ? 0.971 : 0.97 * light
-      const size = t < 0 ? 1.81 * flame : 16.92
+      const size = t < 0 ? 1.81 * flame : 16.92 * scale
       heat.scale.set(size, size, 1)
       heat.material.opacity = t < 0 ? 0.44 : 1.43 * light
     },
@@ -238,9 +262,10 @@ function barrel(scene: T.Scene, seed: number) {
 }
 
 export function powder(scene: T.Scene) {
-  const pool = [731, 3701, 1151, 5623].map((seed) => barrel(scene, seed))
+  const pool = [731, 3701, 1151, 5623].map((seed) => charge(scene, seed))
+  const grenades = [charge(scene, 8329, true)]
   function reset() {
-    for (const b of pool) {
+    for (const b of [...pool, ...grenades]) {
       b.id = -1
       b.root.visible = false
     }
@@ -249,16 +274,28 @@ export function powder(scene: T.Scene) {
     prepare(camera: T.Camera) {
       const b = pool[0]
       b.update(b.at + 150, camera)
+      grenades[0].update(150, camera)
     },
     reset,
     update(s: World, now: number, camera: T.Camera) {
-      if (!live(s)) return reset()
+      // A killing throw can win practice in the very same snapshot.
+      if (!live(s) && s.drill !== 'won' && s.drill !== 'lost') return reset()
       const slot = (id: number) => pool.find((b) => b.id === id) ?? pool.find((b) => b.id === -1)
       for (const b of s.barrels)
         if (b.explodeAt !== undefined) slot(b.id)?.place(b.id, b, b.explodeAt)
-      for (const f of s.flashes)
-        if (f.kind === 'blast' && f.barrelId !== undefined && now - f.at < 700)
-          slot(f.barrelId)?.place(f.barrelId, f, f.at)
+      for (const f of s.flashes) {
+        if (f.kind !== 'blast' || now - f.at >= 700) continue
+        if (f.barrelId !== undefined) slot(f.barrelId)?.place(f.barrelId, f, f.at)
+        else {
+          let burst = grenades.find((b) => b.id === f.id) ?? grenades.find((b) => b.id < 0)
+          if (!burst) {
+            burst = charge(scene, 8329 + grenades.length, true)
+            grenades.push(burst)
+          }
+          burst.place(f.id, f, f.at)
+        }
+      }
+      for (const b of grenades) if (b.id >= 0) b.update(now, camera)
       for (const b of pool)
         if (b.id >= 0)
           b.update(s.barrels.some((v) => v.id === b.id) ? Math.min(b.at - 1, now) : now, camera)

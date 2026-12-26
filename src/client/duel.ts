@@ -15,7 +15,7 @@ import {
   type PracticeKit,
   type Swing,
 } from '../game/duel.ts'
-import { readyAt, weaponStats } from '../game/damage.ts'
+import { readyAt, santaPracticeGoal, weaponStats } from '../game/damage.ts'
 import { gearNames } from '../game/items.ts'
 import type { Elf } from '../game/player.ts'
 import { attackSpec } from '../game/combat.ts'
@@ -102,12 +102,16 @@ function hint(kind: (typeof trials)[number], kit: PracticeKit) {
     return melee(kit)
       ? 'Avoid three dives. When the wings fold, dodge, jump or raise your weapon.'
       : 'Avoid three dives. Watch for the wings to fold, then dodge or jump.'
+  if (kind === 'santa' && kit === 'bow')
+    return 'Land 40 arrows to drive Santa back. Stay clear of the coal and move between shots.'
+  if (kind === 'santa' && kit === 'shotgun')
+    return 'Land 20 blasts to drive Santa back. Dodge his sweep and jump the stomp while reloading.'
   if (kit === 'bow')
     return 'Aim with the mouse. Arrows hit the first target in line. Dodge while you draw again.'
   if (kit === 'shotgun')
     return 'Get within 8.6 m. The spread hits everyone in front of you. Dodge while you reload.'
   if (kit === 'grenade')
-    return 'One throw per fight. Aim the dashed circle away from friends. Retry for a fresh grenade.'
+    return 'Lead moving targets. Keep friends clear of the dashed circle. One throw per fight.'
   switch (kind) {
     case 'wolf':
       return wolfHints[kit]
@@ -122,7 +126,11 @@ function hint(kind: (typeof trials)[number], kit: PracticeKit) {
         ? 'Bait a swing, then dodge. Pair slaps with a friend to interrupt it.'
         : 'Watch the raised arm. Parry the downswing or dodge to the side, then counter.'
     case 'santa':
-      return 'Deal 120 damage. Dodge the sweep, jump the stomp and run clear of flaming coal.'
+      return (
+        'Deal ' +
+        santaPracticeGoal +
+        ' damage. Dodge the sweep, jump the stomp and run clear of flaming coal.'
+      )
   }
 }
 export function practice(send: (msg: object) => void) {
@@ -168,8 +176,11 @@ export function practice(send: (msg: object) => void) {
       opponents.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.foe === kind)))
       txt(el('#practice .duel-menu small span'), kind === 'crows' ? 'TIMBER RUN' : 'WORKSHOP YARD')
     }
-    if (!active && s.drill !== 'ready' && !endAt) endAt = now
-    menu.hidden = active || (!!endAt && now - endAt < 620)
+    if (!active && s.drill !== 'ready' && !endAt) {
+      const blast = s.flashes.some((f) => f.kind === 'blast' && now - f.at < 160)
+      endAt = now + (blast ? 1150 : 620)
+    }
+    menu.hidden = active || now < endAt
     const selected = s.trial.kits[p.id] ?? practiceKits[0]
     const kit =
       active && p.hp ? (practiceKits.find((k) => k === p.hand?.kind) ?? 'mittens') : selected

@@ -10,7 +10,7 @@ Run `pnpm wolf` and open the [practice room](http://127.0.0.1:4197/). Play solo 
 | Bear | Watch both front paws. Two bites can down you. Mittens deal just 2 damage per slap. The next wind-up gets shorter at half health. |
 | Minion | Watch the raised arm. The swing lands in 480 ms. Turn it aside, or land two slaps together to interrupt it. |
 | Crows | Clear three dives at Timber Run. When the wings fold, dodge, jump, change direction or raise a weapon. |
-| Santa | Deal 120 damage. Evade or parry his sweep, jump the stomp and run out of the coal mark. Practice isolates the boss. The campaign keeps the full siege and reinforcements. |
+| Santa | Deal 1,080 damage with 20 shotgun hits, 40 arrows or a mix of attacks. Evade or parry his sweep, jump the stomp and run out of the coal mark. Practice isolates the boss. The campaign keeps the full siege and reinforcements. |
 
 Move with **WASD** and aim with the mouse. **Click** or press **C** to attack. Tap **F** to slap. A slightly early tap queues one follow-up against the same enemy. Mittens repeat every 540 ms and the candy cane every 420 ms. Damage sticks when you retreat. Slaps from two different players less than 520 ms apart interrupt wolves and tin guards. Spread out so you don't hit a friend. **E** revives a fallen teammate.
 
@@ -95,11 +95,11 @@ On days two through four, each morning has a **50% chance** of three crows roost
 
 The camera rises when you carry a defense, sled kit or barrel. Turn to aim the preview, then press **E** to place it. A blocked placement keeps the item. There are two barrels in the yard and two at Split Crown. Approach an unlit one on foot and use **E** to move it. **X** drops it at your feet.
 
-A damaged barricade or turret shows its remaining health nearby. A sprung trap shows when it will reset. An exclamation mark at the aim ring and an amber name tag warn when someone could take friendly fire. The grenade’s dashed circle shows where it would explode. Cover can block a shot or bring a blast closer.
+A damaged barricade or turret shows its remaining health nearby. A sprung trap shows when it will reset. An exclamation mark at the aim ring and an amber name tag warn when someone could take friendly fire. The grenade arcs toward the dashed circle and explodes on landing. Lead moving targets and leave room for friends to get clear. Cover can block a shot or bring a blast closer.
 
 From day three, two extra wolves roam at dusk. The chance of a bear at Timber Run doubles to 80% on days four and five. Some hunt in pairs. Watch the animals’ shoulders and jaws to anticipate a bite. A wounded elf leaves blood on the snow. A fallen elf can crawl and a friend can revive them to half health. If everyone falls, the run ends immediately in **Defeat**, even on day one. The camera settles on your fallen crew. Only points earned before this shift count. Defeated animals and guards fall where they die. You can walk over them until the next dawn or replay.
 
-Clear every obligation by the final cutoff to earn **Vacation**. Any remaining shortfall brings a siege. Watch the horns and feet. Dodge the arm sweep, jump as the raised boot comes down, and run out of the marked circle when Santa winds up a flaming lump of coal. A barricade can stop a throw. Any of those attacks can drop a healthy elf in one hit. Keep a rescuer clear of the blow. Drive Santa down to the marked retreat threshold for **Freedom**. If everyone falls together in the fight, the crew suffers **Defeat**. All connected players can vote to start over together in the same room.
+Clear every obligation by the final cutoff to earn **Vacation**. Any remaining shortfall brings a siege. Watch the horns and feet. Dodge the arm sweep, jump as the raised boot comes down, and run out of the marked circle when Santa winds up a flaming lump of coal. A barricade can stop a throw. Any of those attacks can drop a healthy elf in one hit. Keep a rescuer clear of the blow. Drive Santa down to the marked retreat threshold for **Freedom**. A two-player crew needs 60 shotgun hits between them if nothing else damages him. Two arrows equal one shotgun hit against Santa. Other weapons and defenses count toward the same goal. If everyone falls together in the fight, the crew suffers **Defeat**. All connected players can vote to start over together in the same room.
 
 ### If someone loses connection
 

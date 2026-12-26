@@ -227,6 +227,11 @@ export function effects(s: T.Scene) {
         }
       }
       if (playing) {
+        for (const g of state.grenades) {
+          if (now < g.releaseAt || now - g.releaseAt > 160) continue
+          if (changed('throw' + g.owner, g.id))
+            sounds.play('blade', 0.28 * close(g.from), 0.88, pan(g.from), 0, 0.028, 0.29)
+        }
         // Follow a close pass even if the elf ducks out of the way. Test
         // against the live clock so leaving the ridge cancels distant foley.
         for (const c of state.crows) {
@@ -497,8 +502,9 @@ export function effects(s: T.Scene) {
                 side * 0.53,
               )
             } else {
-              sounds.play('boom', 0.74 * vol, jitter, side)
-              burst(f.x, y + 0.68, f.z, 109, 3.52)
+              sounds.play('powder', 0.96 / (1 + 0.064 * dist(me, f)), 1.19 * jitter, side * 0.6)
+              sounds.play('strike', 0.37 * vol, 1.56 * jitter, side - 0.32, 0.09, 0, 0.42)
+              sounds.play('strike', 0.21 * vol, 1.94 * jitter, side + 0.32, 0.24, 0, 0.34)
             }
             break
           default: {

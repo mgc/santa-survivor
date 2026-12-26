@@ -15,6 +15,13 @@ import type { Difficulty } from './difficulty.ts'
 import type { Melee, PracticeKit } from './duel.ts'
 
 export type Drop = Vec & { item: Item; at: number; from: Vec; height?: number }
+export type Grenade = Vec & {
+  id: number
+  owner: string
+  from: Vec & { y: number }
+  releaseAt: number
+  explodeAt: number
+}
 export type Phase =
   'waiting' | 'working' | 'tally' | 'snowflake' | 'siege' | 'vacation' | 'freedom' | 'defeat'
 export type Weather = 'sun' | 'snow' | 'storm' | 'fog'
@@ -205,6 +212,7 @@ export type World = {
   crows: Crow[]
   defenses: Defense[]
   barrels: Barrel[]
+  grenades: Grenade[]
   blood: Spill[]
   flashes: Flash[]
   retreat: number
@@ -246,6 +254,7 @@ export function newWorld(round = 0, difficulty: Difficulty = 'easy'): World {
     crows: [],
     defenses: [],
     barrels: [],
+    grenades: [],
     blood: [],
     flashes: [],
     retreat: 0,

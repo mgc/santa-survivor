@@ -3,6 +3,7 @@ import { type Client } from 'colyseus'
 import { Workshop, serve } from '../src/workshop.ts'
 import { Shift } from '../src/game/shift.ts'
 import { spawnEnemy } from '../src/game/combat.ts'
+import { santaPracticeGoal } from '../src/game/damage.ts'
 import { practiceKits, trials } from '../src/game/duel.ts'
 import { crowRoosts, perched } from '../src/game/crows.ts'
 import type { Action } from '../src/game/player.ts'
@@ -71,8 +72,7 @@ export class PracticeRoom extends Workshop {
     if (kind === 'crows') s.crows = crowRoosts.map((_, i) => perched(i))
     else {
       const foe = spawnEnemy(s, kind, { x: 0, z: 0 }, fight ? 800 : 1000000)
-      // Show one cycle of the real boss without the full siege and waves.
-      s.trial.goal = kind === 'santa' ? 120 : foe.maxHp
+      s.trial.goal = kind === 'santa' ? santaPracticeGoal : foe.maxHp
       s.retreat = foe.maxHp - s.trial.goal
     }
     for (const old of online(prev)) {
@@ -90,6 +90,9 @@ export class PracticeRoom extends Workshop {
     p.z = (ridge ? timber.z + 1 : 8) + (p.i === 5 ? 2 : 0)
     resolve(p, undefined, s)
     p.yaw = p.face = ridge ? 0 : bearing(p, { x: 0, z: 0 })
+    // The first server step can precede the client's first input. Keep
+    // the selected sight line instead of turning back to the lobby spawn.
+    shift.pads.get(id)!.yaw = p.yaw
     p.hand = k === 'mittens' ? null : { kind: k, id: ++s.serial }
   }
   override async onCreate() {

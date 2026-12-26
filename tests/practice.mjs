@@ -53,6 +53,12 @@ try {
     const before = await page.evaluate(() => window.readCues().length)
     if (kit === 'shotgun') await page.mouse.click(640, 360)
     else await key(red, 'c')
+    if (kit === 'grenade') {
+      await until(() => red.s.grenades.some((g) => red.s.now >= g.releaseAt))
+      assert.equal(red.p.hand, null)
+      assert.equal(red.s.trial.score, 0)
+      await shot(red, 'grenade-flight')
+    }
     await until(() => red.s.trial.score > 0, 2000, kit + ' missed')
     assert.equal(red.s.trial.score, damage[kit])
     if (melee(kit)) {
@@ -89,7 +95,8 @@ try {
       // Throw wide. The spare pair of mittens should be usable until reset.
       await look(red, 1.1)
       await key(red, 'c')
-      await until(() => !red.p.hand)
+      await until(() => !red.p.hand && !red.s.grenades.length)
+      assert(red.s.flashes.some((f) => f.kind === 'blast'))
       assert.equal(red.s.trial.score, 0)
       await page.locator('.duel-actions').filter({ hasText: 'Slap' }).waitFor()
     } else {

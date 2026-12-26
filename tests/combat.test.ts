@@ -15,6 +15,28 @@ import { bench, bridge, mill, patches, tree } from '../src/game/yard.ts'
 import { weapons } from '../src/game/items.ts'
 import type { Phase } from '../src/game/world.ts'
 
+test('the campaign scales Santa’s retreat by crew size and two arrows equal one blast', () => {
+  for (const [i, blasts] of [60, 86, 111, 135, 159].entries()) {
+    for (const kind of ['shotgun', 'bow'] as const) {
+      const t = new Trial(i + 2)
+      t.siege()
+      const { a, s } = t
+      const boss = s.enemies.find((e) => e.kind === 'santa')!
+      assert.equal(s.retreat, Math.ceil(boss.maxHp * 0.16))
+      Object.assign(boss, { x: 0, z: 4 })
+      t.by('a', boss, 0, 6)
+      a.hand = { kind, id: ++s.serial }
+      const shots = kind === 'shotgun' ? blasts : blasts * 2
+      for (let hit = 1; hit <= shots; hit++) {
+        assert.equal(s.phase, 'siege')
+        t.ok('a', 'click', {}, 0, weaponStats[kind].cooldown)
+      }
+      assert.equal(boss.hp, s.retreat)
+      assert.equal(s.phase, 'freedom')
+    }
+  }
+})
+
 test('all weapons have cooldown, reach, friendly-fire and damage; a grenade is single-use', () => {
   for (const k of weapons) {
     const t = new Trial(),
@@ -28,6 +50,13 @@ test('all weapons have cooldown, reach, friendly-fire and damage; a grenade is s
     assert.deepEqual([...exposed(s, a, k)], [b.id])
     assert.deepEqual(s, before)
     t.ok('a', 'click', {}, 0)
+    if (k === 'grenade') {
+      assert.equal(a.hand, null)
+      assert.equal(b.hp, 100)
+      t.game.advance(s.grenades[0].explodeAt - 1)
+      assert.equal(b.hp, 100)
+      t.advance(1)
+    }
     assert(b.hp < 100, k + ' friendly fire')
     assert.equal(a.hand === null, k === 'grenade')
     const hp = b.hp

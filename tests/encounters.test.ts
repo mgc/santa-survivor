@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { attackSpec, spawnEnemy } from '../src/game/combat.ts'
 import { crowRoosts, perched } from '../src/game/crows.ts'
+import { santaPracticeGoal, weaponStats } from '../src/game/damage.ts'
 import { swings, type Melee } from '../src/game/duel.ts'
 import { dist } from '../src/game/geometry.ts'
 import { tune } from '../src/game/rules.ts'
@@ -148,6 +149,33 @@ test('two different slappers can interrupt a guard but cannot stun a bear', () =
   }
 })
 
+test('Santa practice takes 20 shotgun hits, 40 arrows or a mix of both', () => {
+  for (const blasts of [0, 10, 20]) {
+    const room = new Sparring()
+    const p = room.join('a', 10000)
+    const s = room.s
+    s.phase = 'siege'
+    s.drill = 'live'
+    s.trial = { kind: 'santa', goal: santaPracticeGoal, score: 0, kits: {} }
+    const boss = spawnEnemy(s, 'santa', { x: 0, z: 4 }, 0)
+    s.retreat = boss.maxHp - santaPracticeGoal
+    Object.assign(p, { x: 0, z: 10 })
+    const shots = blasts + 2 * (20 - blasts)
+    for (let seq = 1; seq <= shots; seq++) {
+      assert.equal(s.drill, 'live')
+      const kind = seq <= blasts ? 'shotgun' : 'bow'
+      if (p.hand?.kind !== kind) p.hand = { kind, id: ++s.serial }
+      room.press(
+        'a',
+        { round: s.round, seq, key: 'click', yaw: 0 },
+        s.now + weaponStats[kind].cooldown,
+      )
+    }
+    assert.equal(s.drill, 'won')
+    assert.equal(s.trial.score, 1080)
+  }
+})
+
 test('a winning practice hit between ticks finishes the score and freezes the fight', () => {
   const room = new Sparring()
   const p = room.join('a', 10000)
@@ -155,17 +183,17 @@ test('a winning practice hit between ticks finishes the score and freezes the fi
   Object.assign(s, {
     phase: 'siege',
     drill: 'live',
-    trial: { kind: 'santa', goal: 120, score: 100, kits: {} },
+    trial: { kind: 'santa', goal: santaPracticeGoal, score: santaPracticeGoal - 20, kits: {} },
   })
   const boss = spawnEnemy(s, 'santa', { x: 0, z: 4 }, 0)
-  boss.hp -= 100
-  s.retreat = boss.maxHp - 120
+  boss.hp -= santaPracticeGoal - 20
+  s.retreat = boss.maxHp - santaPracticeGoal
   Object.assign(p, { x: 0, z: 6, hand: { kind: 'axe', id: ++s.serial } })
   const action = { round: s.round, yaw: 0, key: 'click' } as const
   room.press('a', { ...action, seq: 1 }, s.now)
   room.press('a', { ...action, seq: 2 }, s.now + swings.axe.contact)
   assert.equal(s.drill, 'won')
-  assert.equal(s.trial?.score, 120)
+  assert.equal(s.trial?.score, santaPracticeGoal)
   assert.equal(live(s), false)
   room.step(s.now + 4000)
   assert.equal(s.enemies.length, 1)

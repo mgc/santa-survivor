@@ -19,7 +19,9 @@ export const creature = {
   bear: { hp: 144, speed: 3.05, reach: 2.3, windup: 1150, recover: 1450, radius: 2.58, damage: 52 },
   minion: { hp: 48, speed: 3.55, reach: 1.7, windup: 480, recover: 700, radius: 1.7, damage: 24 },
   santa: {
-    hp: 6500,
+    // With the crew exponent and 16% retreat threshold, two elves need
+    // 60 shotgun hits between them. Six elves need 159.
+    hp: 2070,
     speed: 2.72,
     reach: 3.22,
     windup: 1050 / santaTempo,

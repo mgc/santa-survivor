@@ -22,7 +22,7 @@ Shift starts a 235 ms dodge in the movement direction, or backward from rest. Th
 
 ## Mittens
 
-Each slap takes 167 ms to land. Slaps against enemies can start 540 ms apart. A tap in the last 155 ms of recovery queues one follow-up against that same target. A miss cannot redirect the queued slap onto a friend. A slap deals 2 damage to bears and 11 to other enemies. A slap can finish a wounded enemy. No enemy recovers health.
+Each slap takes 167 ms to land. Slaps against enemies can start 540 ms apart. A tap in the last 155 ms of recovery queues one follow-up against that same target. A miss cannot redirect the queued slap onto a friend. A slap deals 2 damage to bears, 4 to Santa and 11 to wolves and tin guards. A slap can finish a wounded enemy. No enemy recovers health.
 
 A wolf takes nine hits. A solo player who tapped as quickly as possible landed six in the browser before the third bite, leaving the wolf at 26 HP. A second player can interrupt a wolf or guard by landing a slap less than 520 ms after a teammate's slap. The two players see the same shove and hear a heavier impact. Practice also calls out a team hit.
 
@@ -47,7 +47,7 @@ The wolf playtest exposed two problems with extending one set of rules everywher
 | Bear | Both paws lift. The growl rises in pitch at half health. | 144 HP. Two 52-damage bites drop a healthy elf. The next wind-up shortens from 1,150 to 865 ms. Rapid solo attacks lost with every melee kit. Seven clean axe counters won. |
 | Tin guard | The striking arm lifts. There is no circle on the snow. | 48 HP. A 480 ms swing deals 24 damage. Recovery takes 700 ms. A sword can clear a lone guard quickly. Repeated cane shoves and sword finishers meet 2.05 s of stagger resistance. |
 | Crows | Watch the wings fold as the bird commits to its line. | A dive deals 15 damage. Guard from any direction, jump, turn sharply or dodge. Three safe passes clear the shared drill. |
-| Santa | Read the raised arm, boot or coal. | Each unopposed impact deals 100 damage. The 120-damage drill isolates the boss. The campaign retains the 16% retreat threshold and reinforcements. |
+| Santa | Read the raised arm, boot or coal. | Each unopposed impact deals 100 damage. The drill isolates the boss and ends after 1,080 damage (20 shotgun hits or 40 arrows). The campaign retains the 16% retreat threshold and reinforcements. |
 
 The swing sound starts as the weapon moves. Contact adds a short crack and a tearing sound, pitched lower for an axe and higher for a candy cane. The server identifies the weapon on each hit, so teammates hear the same kind of impact even if the attacker has already changed equipment.
 
@@ -57,9 +57,9 @@ The swing sound starts as the weapon moves. Contact adds a short crack and a tea
 
 In two browser windows the team interrupted a guard at 26 HP, escaped three alternating dives and kept their separate kits through a loss and retry. In a solo browser run, two sweep parries and two jumps over stomps provided four axe counters and cleared the Santa trial. The player also had to run clear of coal.
 
-`pnpm test:balance` exercises six delivery strategies, five crew sizes and three difficulties. All 90 routes reached Vacation. The 15 simulated unarmed crews forced Santa to retreat in 326–421 seconds, rounded to the nearest second. In the two-player Easy comparison, placing a barricade, two traps and a turret behind the front line cut the fight from 421 to 301 seconds. With a nine-second delayed start the times were 414 and 301 seconds. A turret placed too close to the gate could fall to the first stomp.
+`pnpm test:balance` exercises six delivery strategies, five crew sizes and three difficulties. All 90 routes reached Vacation. The 15 simulated unarmed crews forced Santa to retreat in 286–371 seconds, rounded to the nearest second. In the two-player Easy comparison, placing a barricade, two traps and a turret behind the front line cut the fight from 371 to 183 seconds. With a nine-second delayed start the times were 367 and 186 seconds. A turret placed too close to the gate could fall to the first stomp.
 
-`pnpm test:skirmish` took 481 seconds and 32 revives to reach Freedom with two unarmed browser players. Waiting for the attackers in the next run ended in defeat. These runs use scripted controls. Human players still need to judge how easy the tells are to read, how the weapons feel and whether the opportunities to counter feel fair.
+`pnpm test:skirmish` checks whether two unarmed browser players can fight through the siege and revive one another. It also checks that a crew waiting for the attackers loses. These runs use scripted controls. Human players still need to judge how easy the tells are to read, how the weapons feel and whether the opportunities to counter feel fair.
 
 ## What to try
 

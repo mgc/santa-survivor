@@ -166,6 +166,10 @@ test('every melee weapon, aimed shot and grenade lights one fuse and leaves time
     t.by('a', powder, -distance, 0)
     a.hand = { kind, id: ++s.serial }
     t.ok('a', 'click')
+    if (kind === 'grenade') {
+      assert.equal(powder.explodeAt, undefined)
+      t.game.advance(s.grenades[0].explodeAt)
+    }
     assert.equal(powder.explodeAt, s.now + tune.barrelFuse, kind)
     assert.equal(s.flashes.filter((f) => f.kind === 'fuse' && f.barrelId === powder.id).length, 1)
     assert(!s.flashes.some((f) => f.kind === 'blast' && f.barrelId))

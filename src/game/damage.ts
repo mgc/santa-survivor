@@ -25,6 +25,9 @@ export const weaponStats: Record<
   shotgun: { range: 8.6, damage: 54, cooldown: 1640, arc: 0.46 },
   grenade: { range: 9, damage: 170, cooldown: 1000, arc: 0.4 },
 }
+// Two arrows take as much health from Santa as a close shotgun blast.
+// The campaign keeps the full crew-scaled siege. Practice uses a fixed goal.
+export const santaPracticeGoal = 20 * weaponStats.shotgun.damage
 export const bodyRadius = (kind: Enemy['kind']) =>
   kind === 'santa' ? 0.94 : kind === 'bear' ? 0.68 : 0.41
 
@@ -147,6 +150,7 @@ export function strike(
   }
 }
 export const blastRadius = 4.45
+export const throwWindup = 160
 export const barrelRadius = 5.4
 const blastReach = (at: Vec) => ('explosive' in at ? barrelRadius : blastRadius)
 export function inBlast(s: World, at: Vec, q: Vec, radius = blastReach(at)) {
@@ -169,6 +173,14 @@ export function detonate(s: World, b: Barrel) {
   blast(s, b)
 }
 export function detonateDue(s: World) {
+  // Each throw owns a fixed landing spot. Check who is still inside it
+  // when it lands, even if the thrower moved, fell or left the room.
+  for (let i = s.grenades.length - 1; i >= 0; i--) {
+    const g = s.grenades[i]
+    if (g.explodeAt > s.now || (s.phase === 'working' && g.explodeAt >= s.deadline)) continue
+    s.grenades.splice(i, 1)
+    blast(s, g, weaponStats.grenade.damage)
+  }
   for (let i = s.barrels.length - 1; i >= 0; i--) {
     const b = s.barrels[i]
     if (b.explodeAt === undefined || b.explodeAt > s.now) continue
@@ -251,15 +263,31 @@ export function fire(s: World, p: Elf, k: AttackItem) {
   p.fireAt = s.now
   p.face = p.aim = p.yaw
   if (k === 'grenade') {
+    const landing = flightEnd(s, p, k)
+    const releaseAt = s.now + throwWindup
+    const aim = forward(p.yaw)
+    s.grenades.push({
+      ...landing,
+      id: p.hand!.id,
+      owner: p.id,
+      from: {
+        x: p.x + 0.39 * aim.x - 0.33 * aim.z,
+        y: elevation(p.x, p.z) + p.y + 1.61,
+        z: p.z + 0.39 * aim.z + 0.33 * aim.x,
+      },
+      releaseAt,
+      explodeAt: releaseAt + Math.round(300 + 46 * dist(p, landing)),
+    })
     p.hand = null
-    blast(s, flightEnd(s, p, k), cfg.damage)
     return
   }
   const targets = shotTargets(s, p, k)
   const push = k === 'cane' ? 2 : k === 'shotgun' ? 1.4 : isToolWeapon(k) ? 0.6 : 0
   for (const q of targets) {
-    if ('kind' in q) strike(s, q, cfg.damage, p, push)
-    else if ('hp' in q) hurt(s, q, Math.ceil(cfg.damage * 0.45), p)
+    if ('kind' in q) {
+      const damage = k === 'bow' && q.kind === 'santa' ? weaponStats.shotgun.damage / 2 : cfg.damage
+      strike(s, q, damage, p, push)
+    } else if ('hp' in q) hurt(s, q, Math.ceil(cfg.damage * 0.45), p)
     else ignite(s, q, p)
   }
   if (k === 'bow' || k === 'shotgun') {

@@ -1,5 +1,6 @@
 import { bladeTrail } from './blade.ts'
 import { swings, guarding, guardTime, dodgeTime } from './game/duel.ts'
+import { throwWindup } from './game/damage.ts'
 import * as T from 'three'
 import { Models, contact, type Model, mix } from './models.ts'
 import { bearing, clamp, diff, dist } from './game/geometry.ts'
@@ -124,6 +125,7 @@ export function elf(scene: T.Scene, m: Models, index: number) {
       runner?: T.Group,
       defeatAge?: number,
       fold?: Fold,
+      releaseAt?: number,
     ) {
       const cheering = victoryAge !== null
       // Stagger the first two leaps, with a bent knee and the other foot
@@ -178,6 +180,11 @@ export function elf(scene: T.Scene, m: Models, index: number) {
       const elapsed = attackPose ? now - attackPose.at : 10000
       const contact = cfg.contact
       const smooth = T.MathUtils.smoothstep
+      // Wind back beside the hat, release over the shoulder, then let
+      // the empty mitten sweep down across the body.
+      const toss = releaseAt && !downed && !cheering ? now - releaseAt : Infinity
+      const cock = smooth(toss, -throwWindup, -72) * (1 - smooth(toss, -72, 0))
+      const follow = smooth(toss, -72, 0) * (1 - smooth(toss, 90, 310))
       // Hold the contact pose only on a confirmed hit, then release the
       // shoulders through the swing. The feet and room keep moving.
       const age = elapsed - (attackPose?.hit ? clamp(elapsed - contact, 0, cfg.stop) : 0)
@@ -190,7 +197,11 @@ export function elf(scene: T.Scene, m: Models, index: number) {
       const across =
         smooth(age, contact - 36, contact + 78) * (1 - smooth(age, contact + 83, cfg.lock + 80))
       const weight = (attackPose?.combo === 3 ? 1.18 : 1) * drive
-      const attack = attackPose ? drive : Math.sin(Math.PI * clamp(fired / 410, 0, 1))
+      const attack = attackPose
+        ? drive
+        : releaseAt
+          ? 0
+          : Math.sin(Math.PI * clamp(fired / 410, 0, 1))
       const recoiling = item?.kind === 'shotgun' || item?.kind === 'bow'
       const recoil = recoiling
         ? Math.exp(-Math.max(0, fired) * 0.009) *
@@ -277,6 +288,8 @@ export function elf(scene: T.Scene, m: Models, index: number) {
             : 0.195 * run +
               0.31 * weight -
               0.16 * loadUp +
+              0.22 * follow -
+              0.16 * cock +
               (0.12 + 0.28 * Math.cos(dodgeAngle)) * evade +
               0.09 * guard +
               0.256 * reach +
@@ -287,7 +300,9 @@ export function elf(scene: T.Scene, m: Models, index: number) {
       torso.rotation.set(
         cheering ? 0.106 + spring * 0.106 : -lean,
         0.11 * run * Math.sin(phase) -
-          0.49 * swing +
+          0.49 * swing -
+          0.52 * cock +
+          0.44 * follow +
           side * (0.53 * loadUp - 0.36 * drive - 0.34 * across),
         cheering
           ? (index % 2 === 0 ? 0.1 : -0.11) * (0.59 + spring)
@@ -345,6 +360,12 @@ export function elf(scene: T.Scene, m: Models, index: number) {
           load.rotation.x += (wide ? 0.2 : 0.72) * loadUp - 0.59 * across - 0.46 * guard
           load.rotation.y += side * (wide ? 1.02 : 0.32) * (across - loadUp)
           load.rotation.z += side * (wide ? -0.92 : -0.27) * loadUp + 0.62 * guard
+        }
+        if (item.kind === 'grenade' && toss < 0) {
+          load.position.lerp(new V(0.51, 1.42, 0.24), smooth(toss, -throwWindup, -72))
+          load.position.lerp(new V(0.33, 1.55, -0.39), follow)
+          load.position.y += 0.19 * Math.sin(Math.PI * follow)
+          load.rotation.x += 0.68 * cock - 0.54 * follow
         }
       } else if (item?.kind === 'barrel') {
         load.position.set(0, 0.864 + bob + 0.04 * reach, -0.654 - 0.033 * run)
@@ -488,6 +509,11 @@ export function elf(scene: T.Scene, m: Models, index: number) {
         } else if (reach > 0) hand.lerp(new V(d * 0.117, 0.694, -0.588), reach)
         else if (riding) hand.set(0.221 * d, 0.394, -0.225)
         else if (jumping) hand.set(0.641 * d, 1.038, 0.161)
+        if (toss < 310 && d < 0) hand.lerp(new V(-0.34, 1.02, -0.49), cock)
+        if (toss >= 0 && toss < 310 && d > 0 && !item) {
+          const drop = smooth(toss, 0, 148)
+          hand.lerp(new V(0.33 - 0.43 * drop, 1.55 - 0.75 * drop, -0.39 - 0.26 * drop), follow)
+        }
         if (d === 1 && since < 422) {
           const recover = p.pushing ? hand.clone() : new V(0.246, 0.665, -0.12)
           const wind = clamp(since / 98, 0, 1),

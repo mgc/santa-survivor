@@ -116,6 +116,8 @@ export class Shift {
   private phase(name: Phase, deadline = 0) {
     const s = this.s
     if (s.phase === 'siege' || name === 'defeat') cancelAttacks(s)
+    // A projectile still in flight at the bell cannot hit a fresh spawn.
+    s.grenades.length = 0
     s.phase = name
     s.started = s.now
     s.deadline = deadline
@@ -271,7 +273,7 @@ export class Shift {
       return
     }
     if (!live(s)) return
-    if (s.barrels.length) detonateDue(s)
+    if (s.barrels.length || s.grenades.length) detonateDue(s)
     if (s.phase === 'working') {
       // A fuse expiring just before the bell can wipe the whole crew
       // within this tick. End the run before counting any completions.

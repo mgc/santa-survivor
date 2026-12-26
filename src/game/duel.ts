@@ -37,7 +37,7 @@ export const dodgeTime = 235,
   guardDelay = 975,
   guardTime = 600
 export const parryTime = (kind: Melee) => (kind === 'sword' ? 230 : 175)
-export const mittenDamage = (kind: EnemyKind) => (kind === 'bear' ? 2 : 11)
+export const mittenDamage = (kind: EnemyKind) => (kind === 'bear' ? 2 : kind === 'santa' ? 4 : 11)
 export const mittenDelay = 540
 export const bufferTime = 155
 export function melee(k: unknown): k is Melee {
