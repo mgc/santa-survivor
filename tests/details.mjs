@@ -182,12 +182,13 @@ try {
     await agree(
       d.crew,
       (a) => a.s.flashes.some((f) => f.kind === 'blast' && f.barrelId === barrel.id),
-      2200,
+      button === 'v' ? 3700 : 2200,
     )
     await keys(red)
     const impact = red.s.flashes.find((f) => f.kind === 'blast')
     const ms = impact.at - at
-    assert(ms > 400 && ms < 1900)
+    if (button === 'v') assert(ms > 2500 && ms < 3500)
+    else assert(ms > 400 && ms < 1900)
     for (const a of d.crew) {
       assert(!a.s.flashes.some((f) => f.kind === 'fuse'))
       const hit = a.s.players[red.p.id]

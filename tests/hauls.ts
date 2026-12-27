@@ -13,14 +13,17 @@ const trail = [
   ...[...routes.timber].reverse().slice(1, -2),
 ]
 const log = patches.find((q) => q.id === 'wood3')!
+// Park the runners east of the handles so the passenger is clear of
+// the falling tree. On foot the logger walks straight to the handles.
 const turning = { x: 12, z: -67.5 }
+const parking = { x: 13, z: -68 }
 
 type Run = Generator<void, void, void>
 function* follow(e: Expedition, route: Vec[], riding?: Sled): Run {
   const p = e.t.a
+  const driver = e.s.sleds.find((v) => v.id === p.sled) ?? p
   for (const q of route) {
     let n = 0
-    const driver = riding ?? p
     while (dist(driver, q) > (riding ? 1.28 : 0.49)) {
       const d = dist(driver, q)
       if (++n > 430) throw Error('Stuck at ' + JSON.stringify({ p, q, riding }))
@@ -57,7 +60,7 @@ export function haulTrial(withSled: boolean) {
   const count = withSled ? 1 : 4
   for (let i = 0; i < count; i++) {
     const beginning = s.now
-    e.run(follow(e, [...trail, turning]))
+    e.run(follow(e, withSled ? [...trail.slice(1), parking] : [...trail, turning]))
     outbound.push(seconds(s.now - beginning))
     const v = s.sleds[0]
     if (v) t.ok('a', 'push')

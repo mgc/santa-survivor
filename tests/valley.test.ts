@@ -337,7 +337,7 @@ test('a physical sled loads 16 units, seats two riders, pushes and unloads at th
   assert.equal(s.stock.ore, 4)
 })
 
-test('even on level snow, a full sled gains on an unladen runner from the seat or handles', () => {
+test('a pusher outruns a walking elf on level snow, while seated elves can only inch along', () => {
   for (const key of ['ride', 'push'] as const) {
     const t = new Trial()
     const { s, a } = t
@@ -364,7 +364,9 @@ test('even on level snow, a full sled gains on an unladen runner from the seat o
       t.step()
     }
     assert.equal(cargoSize(v), tune.sledCapacity)
-    assert(v.x - start.x > tune.speed, key)
+    const travel = v.x - start.x
+    if (key === 'push') assert(travel > tune.speed)
+    else assert(travel > 1 && travel < tune.speed / 2)
   }
 })
 

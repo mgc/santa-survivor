@@ -56,6 +56,8 @@ export type Sled = Vec & {
   cargo: Item[]
   unloadedAt?: number
   yaw: number
+  turnRate?: number // radians per second, sent with the runner pose
+  gliding?: boolean
   vx: number
   vz: number
   riders: string[]

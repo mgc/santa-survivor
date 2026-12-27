@@ -187,7 +187,8 @@ export class Shift {
     for (const sled of s.sleds) {
       sled.riders = []
       sled.pusher = ''
-      sled.vx = sled.vz = 0
+      sled.vx = sled.vz = sled.turnRate = 0
+      sled.gliding = false
     }
     syncBarrels(s)
     s.flashes = []
@@ -395,6 +396,7 @@ export class Shift {
     u.at = now
     u.latest = u.seq = m.seq
     u.yaw = m.yaw
+    u.coast = m.coast === true
     u.x = clamp(m.x, -1, 1)
     u.z = clamp(m.z, -1, 1)
   }
@@ -541,7 +543,10 @@ export class Shift {
       if (this.localSeat && this.localSeat !== id) continue
       const p = s.players[id]
       p.ack = u.seq
-      if (now - u.at > tune.inputTimeout) u.x = u.z = 0
+      if (now - u.at > tune.inputTimeout) {
+        u.x = u.z = 0
+        u.coast = false
+      }
       walk(p, u, 1 / tune.hz, players, s)
     }
     syncStacks(s)

@@ -4,7 +4,7 @@ import { Vector3, type Camera } from 'three'
 import { exposed } from './aim.ts'
 import { isToolWeapon, shotTargets, weaponStats, type AttackItem } from '../game/damage.ts'
 import { bearing, clamp, diff, dist, type Vec } from '../game/geometry.ts'
-import { above, closestElf, nearestSled, cargoSize } from '../game/hauling.ts'
+import { above, closestElf, nearestSled, cargoSize, driver } from '../game/hauling.ts'
 import {
   target,
   toolSite,
@@ -155,7 +155,7 @@ function sledControls(s: World, p: Elf, sled: Sled) {
   if (p.sled) {
     return [
       p.pushing ? key('G', 'Release') : key('V', 'Dismount'),
-      p.pushing || (!sled.pusher && sled.riders[0] === p.id) ? key('WASD', 'Steer') : '',
+      driver(sled) === p.id ? key('WASD', 'Steer with mouse · ' + keyName('S') + ' brakes') : '',
     ].filter(Boolean)
   }
   if (p.y || p.on || above(s, p)) return []
@@ -164,7 +164,8 @@ function sledControls(s: World, p: Elf, sled: Sled) {
     sled.riders.length < 2 ? key('V', 'Ride') : '',
   ].filter(Boolean)
 }
-const sledCount = (v: Sled) => 'Sled · ' + cargoSize(v) + ' / ' + tune.sledCapacity
+const sledCount = (v: Sled) =>
+  'Sled · ' + cargoSize(v) + ' / ' + tune.sledCapacity + (v.gliding ? ' · Gliding' : '')
 
 function directions(
   s: World,
@@ -272,7 +273,9 @@ function prompt(s: World, p: Elf, q: Target, paper: Finish) {
     // An empty sled's fallback label already lists G/V. On a loaded
     // sled, E and the relevant driving controls belong together too.
     const note =
-      q.blocked && (!actions.length || q.label !== 'Sled') ? ' · ' + keyHint(q.blocked) : ''
+      q.blocked && !p.pushing && (!actions.length || q.label !== 'Sled')
+        ? ' · ' + keyHint(q.blocked)
+        : ''
     return (
       '<div class="sled-controls"><strong>' +
       sledCount(q.sled) +
@@ -726,7 +729,7 @@ export function dayView(camera: Camera, paper: { readonly current: Finish }) {
     tip.classList.toggle('blocked', !!q?.blocked && !q.sled)
     // The camera and sled move between worker updates at different rates.
     // Anchor the controls for everyone aboard, including the pusher.
-    if (p.sled && q?.sled) put(tip, innerWidth * 0.5, innerHeight * 0.85)
+    if (p.sled && q?.sled) put(tip, innerWidth * 0.5, innerHeight * 0.89)
     else put(tip, pt.behind ? innerWidth * 0.5 : px, py)
     return stats ? station : undefined
   }

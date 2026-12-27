@@ -86,10 +86,13 @@ export class Follow {
   update(p: Vec & Partial<Elf>, dt: number, people: Elf[] = [], santa?: Vec, state?: World) {
     const { anchor: a, camera: c, yaw } = this
     const k = 1 - Math.exp(-dt * 19)
-    a.x += (p.x - a.x) * k
-    a.z += (p.z - a.z) * k
+    // Looking down the runners should line up with W. Anchor the boom
+    // over the bed so the handle arc doesn't swing the camera out wide.
+    const focus = (p.sled && state?.sleds.find((v) => v.id === p.sled)) || p
+    a.x += (focus.x - a.x) * k
+    a.z += (focus.z - a.z) * k
     const support = state && !p.sled ? logRise(state, p) : 0
-    a.y += (elevation(p.x, p.z) + support + (p.y ?? 0) - a.y) * (1 - Math.exp(-dt * 13))
+    a.y += (elevation(focus.x, focus.z) + support + (p.y ?? 0) - a.y) * (1 - Math.exp(-dt * 13))
     // Give the much taller boss headroom. Blend into the wide view
     // before the first wind-up, leaving the torch rings and feet in view.
     const battle = santa
@@ -248,16 +251,9 @@ export class Follow {
     if (Math.abs(this.passing) < 0.0001) this.passing = 0
     const side = this.passing * (1 - this.counter) * (1 - this.table)
     const zoom = Math.abs(side)
-    // Raise the chase camera above the seat and favour the outside
-    // runner. Line it back up on the narrow cabin approach.
-    const open = Math.max(
-      MathUtils.smoothstep(Math.abs(a.x + 6.4), 2.8, 6),
-      MathUtils.smoothstep(Math.abs(a.z + 7), 11, 20),
-    )
     const arc =
       -0.867 * this.table -
       0.607 * this.counter +
-      0.56 * this.hauling * open +
       side * (closeFight ? 0.76 : 0.636 + 0.28 * this.logging)
     const ordinary =
       Math.max(
@@ -356,7 +352,7 @@ export class Follow {
         tight * 0.045 +
         Math.min(0.068, extra * 0.012) -
         battle * 0.111 * (1 - tight) +
-        this.hauling * 0.052,
+        this.hauling * 0.148,
       -0.27,
       1.464,
     )
@@ -371,8 +367,7 @@ export class Follow {
       // The open snow is slightly right of center between letter and roster.
       -yaw +
         0.012 * pull -
-        arc *
-          (0.75 + 0.14 * this.hauling + 0.065 * zoom - (0.091 + 0.27 * tight * tight) * this.table),
+        arc * (0.75 + 0.065 * zoom - (0.091 + 0.27 * tight * tight) * this.table),
       0,
       'YXZ',
     )

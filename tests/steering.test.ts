@@ -1,0 +1,182 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { Follow } from '../src/camera.ts'
+import { movement } from '../src/client/keys.ts'
+import { diff, dist, forward, type Vec } from '../src/game/geometry.ts'
+import { free } from '../src/game/movement.ts'
+import { tune } from '../src/game/rules.ts'
+import { timber } from '../src/game/terrain.ts'
+import type { Sled } from '../src/game/world.ts'
+import { Trial } from './simulation.ts'
+
+const yard = { x: 0, z: 19 }
+function rig(mode: 'push' | 'ride', start: Vec = yard, yaw = 0, loaded = false) {
+  const t = new Trial()
+  const { s, a } = t
+  const v: Sled = {
+    ...start,
+    yaw,
+    id: ++s.serial,
+    vx: 0,
+    vz: 0,
+    riders: [],
+    pusher: '',
+    cargo: loaded
+      ? Array.from({ length: 4 }, () => ({
+          kind: 'bundle',
+          id: ++s.serial,
+          items: ['wood', 'wood', 'wood', 'wood'],
+        }))
+      : [],
+  }
+  s.sleds.push(v)
+  const dir = forward(yaw)
+  t.by(a.id, v, -dir.x * 1.45, -dir.z * 1.45)
+  t.ok(a.id, mode)
+  function step(f = 1, r = 0, look = yaw, coast = false) {
+    const input = movement(look, f, r, true, coast)
+    t.game.input(a.id, { ...input, round: s.round, seq: ++t.sequence }, s.now)
+    t.step()
+    return Math.hypot(v.vx, v.vz)
+  }
+  return { t, v, step }
+}
+
+test('a brief D tap trims the line without swinging the runners around the pusher', () => {
+  const { t, v, step } = rig('push')
+  for (let i = 0; i < 24; i++) step()
+  for (let i = 0; i < 3; i++) {
+    const before = { ...v }
+    step(1, 1)
+    assert(dist(v, before) * tune.hz < 6.4)
+    assert(Math.abs(diff(v.yaw, before.yaw)) < 0.11)
+    const dir = forward(v.yaw)
+    assert(Math.abs(t.a.x - (v.x - 1.45 * dir.x)) < 1e-8)
+    assert(Math.abs(t.a.z - (v.z - 1.45 * dir.z)) < 1e-8)
+  }
+  assert(v.x > 0.05 && v.x < 0.15)
+  for (let i = 0; i < 15; i++) step()
+  assert(Math.abs(v.yaw) < 0.002)
+})
+
+test('mouse steering takes the short turn across pi, and reverse keeps both seats facing forward', () => {
+  for (const mode of ['push', 'ride'] as const) {
+    const { v, step } = rig(mode, { x: 0, z: 12 }, Math.PI - 0.1, true)
+    const look = -Math.PI + 0.1
+    for (let i = 0; i < 3; i++) step(1, 0, look)
+    assert(Math.abs(diff(look, v.yaw)) < 0.09)
+    for (let i = 0; i < 20; i++) step(1, 0, look)
+    assert(Math.abs(diff(look, v.yaw)) < 0.001)
+    for (let i = 0; i < 20; i++) {
+      step(-1, 0, look)
+      assert(Math.abs(diff(look, v.yaw)) < 0.001)
+    }
+    assert(v.vz < -2)
+  }
+})
+
+test('downhill glide follows the mouse with W released and matches riding even with speed upgrades', () => {
+  const push = rig('push', timber, Math.PI, true)
+  const ride = rig('ride', timber, Math.PI, true)
+  push.t.s.owned.push('walk', 'shoes')
+  for (let i = 0; i < 33; i++) {
+    const yaw = Math.PI + Math.max(0, i - 20) * 0.02
+    const look = diff(yaw, 0)
+    const speed = push.step(i < 6 ? 1 : 0, 0, look, i >= 6)
+    const seated = ride.step(1, 0, look)
+    assert(push.v.gliding && ride.v.gliding)
+    assert(Math.abs(speed - seated) < 1e-7)
+    assert(dist(push.v, ride.v) < 1e-7)
+    if (i > 12) assert(speed > 10)
+  }
+  assert(push.v.x < timber.x - 0.15)
+})
+
+test('a released sled rolls through the foot of the hill, then stops in the level yard', () => {
+  for (const mode of ['push', 'ride'] as const) {
+    const { v, step } = rig(mode, { x: -6.5, z: -22 }, Math.PI)
+    for (let i = 0; i < 9; i++) step()
+    assert(v.vz > 10 && v.gliding)
+    for (let i = 0; i < 3 * tune.hz; i++) step(0, 0, Math.PI, true)
+    assert(v.z > -10 && v.z < -6)
+    assert.equal(v.vz, 0)
+    assert(!v.gliding)
+  }
+})
+
+test('a parked sled stays put, braking ends a glide and stale input cannot drive downhill', () => {
+  for (const mode of ['push', 'ride'] as const) {
+    const { t, v, step } = rig(mode, timber, Math.PI)
+    for (let i = 0; i < 20; i++) step(0, 0, 1, true)
+    assert(dist(timber, v) < 1e-8)
+    for (let i = 0; i < 8; i++) step()
+    assert(v.gliding)
+    for (let i = 0; i < 14; i++) step(-1)
+    assert(!v.gliding)
+    assert(v.vz < 0 && v.vz > -6)
+    for (let i = 0; i < 8; i++) step()
+    step(0, 0, Math.PI, true)
+    assert(v.gliding)
+    t.step(2 * tune.hz)
+    assert(!v.gliding)
+    assert.equal(v.vz, 0)
+  }
+})
+
+test('a second rider adds no uphill power, and a pusher takes priority over a rider', () => {
+  const { t, v, step } = rig('ride', { x: 12, z: -74 }, 0, true)
+  t.by('b', v, 1.55, 0)
+  t.ok('b', 'ride')
+  for (let i = 0; i < 22; i++) step()
+  assert(-v.vz > 0.5 && -v.vz < 1)
+  t.ok('b', 'ride')
+  t.by('b', v, 0, 1.45)
+  t.ok('b', 'push')
+  for (let i = 0; i < 12; i++) {
+    t.game.input('b', { round: t.s.round, seq: ++t.sequence, x: 0, z: -1, yaw: 0 }, t.s.now)
+    step(-1)
+  }
+  assert(-v.vz > 4.5 && !v.gliding)
+  assert.equal(t.a.vz, v.vz)
+})
+
+test('a reversing pusher hits the yard boundary with the handles still attached and can pull clear', () => {
+  const { t, v, step } = rig('push')
+  for (let i = 0; i < 60; i++) step(-1)
+  assert.equal(v.vz, 0)
+  assert(Math.abs(dist(v, t.a) - 1.45) < 1e-6)
+  assert(free(t.a, tune.radius - 0.002, t.s))
+  for (let i = 0; i < 10; i++) step()
+  assert(v.vz < -6)
+})
+
+test('A/D trim stays the same during a glide, and cancelling input stops the sled', () => {
+  const hold = rig('push', timber, Math.PI)
+  const coast = rig('push', timber, Math.PI)
+  for (let i = 0; i < 16; i++) {
+    const r = i > 7 ? 1 : 0
+    hold.step(1, r)
+    coast.step(i < 6 ? 1 : 0, r, Math.PI, i >= 6)
+    assert(dist(coast.v, hold.v) < 1e-7)
+  }
+  assert(Math.abs(diff(Math.PI, coast.v.yaw)) < 0.48)
+  for (let i = 0; i < 12; i++) coast.step(0)
+  assert.equal(coast.v.gliding, false)
+  assert.equal(coast.v.vz, 0)
+})
+
+test('the camera aims along W over the sled even while the pusher swings around a bend', () => {
+  const { t, v, step } = rig('push', timber, Math.PI)
+  const camera = new Follow()
+  camera.reset(t.a)
+  camera.resize(1280, 720)
+  for (let i = 0; i < 90; i++) camera.update(t.a, 1 / 60, [t.a], undefined, t.s)
+  assert(Math.abs(camera.anchor.z - v.z) < 1e-6)
+  assert(Math.abs(diff(-camera.camera.rotation.y, Math.PI)) < 1e-6)
+  camera.yaw = Math.PI - 0.36
+  step(1, 0, camera.yaw)
+  const k = 1 - Math.exp(-19 / 60)
+  camera.update(t.a, 1 / 60, [t.a], undefined, t.s)
+  assert(Math.abs(camera.anchor.x - (timber.x + k * (v.x - timber.x))) < 1e-6)
+  assert(Math.abs(diff(-camera.camera.rotation.y, camera.yaw)) < 1e-6)
+})

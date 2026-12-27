@@ -149,7 +149,7 @@ test('ramming live or unlit powder from the handles or seat hits both elves imme
     t.b.hp = 30
     if (mode === 'ride') powder.explodeAt = s.now + tune.barrelFuse
     const start = s.now
-    for (let i = 0; i < 30 && s.barrels.includes(powder); i++) {
+    for (let i = 0; i < 2 * tune.hz && s.barrels.includes(powder); i++) {
       assert(dist(v, powder) > 1.19)
       assert.equal(t.a.hp, 100)
       move(1)
@@ -185,7 +185,7 @@ test('standing at the handles, creeping, and riding out of overlap do not trigge
   assert(v.vx > 0 && v.vx < tune.ramSpeed)
   t.ok('a', 'push')
   t.ok('a', 'ride')
-  for (let i = 0; i < 15; i++) move(-1)
+  for (let i = 0; i < tune.hz; i++) move(-1)
   assert(dist(v, powder) > 2)
   assert(s.barrels.includes(powder) && !powder.explodeAt)
   assert.equal(t.a.hp, 100)

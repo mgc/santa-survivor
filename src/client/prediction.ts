@@ -1,14 +1,14 @@
 import { MathUtils } from 'three'
 import { diff, dist } from '../game/geometry.ts'
 import { dodging } from '../game/duel.ts'
+import { driver } from '../game/hauling.ts'
 import { walk } from '../game/movement.ts'
 import type { Control, Elf, Input } from '../game/player.ts'
 import { tune } from '../game/rules.ts'
 import { live, type World } from '../game/world.ts'
 
-function passenger(p: Elf) {
-  return !!p.sled && !p.pushing
-}
+const tick = 1 / tune.hz
+
 function changedSupport(p: Elf, q: Elf) {
   return p.on !== q.on || p.sled !== q.sled || p.pushing !== q.pushing
 }
@@ -30,12 +30,14 @@ export class Prediction {
   private pending: Input[] = []
   private world?: World
   private now = 0
+  private runnerLag = 0
   private people: Elf[] = []
   constructor(me: Elf) {
     this.local = { ...me }
   }
 
   sent(input: Input) {
+    if (this.local.sled) return
     this.pending.push(input)
     if (this.pending.length > 18) this.pending.shift()
   }
@@ -59,7 +61,13 @@ export class Prediction {
     this.people = [this.local, ...this.remotes.values()]
     this.pending = this.pending.filter((u) => u.seq > me.ack && u.round === s.round)
     const local = this.local
-    if (passenger(me) || me.on) {
+    if (me.sled) {
+      // Carry any fraction of the preceding tick across an early packet.
+      // A stall can add at most one tick of waiting before the newest step.
+      this.runnerLag =
+        fresh || changedSupport(local, me) ? tick : Math.min(2 * tick, this.runnerLag + tick)
+    }
+    if (me.sled || me.on) {
       // Receive inventory and seating immediately. Move with the carrier
       // at render frequency below, so a fast descent never catches up in jumps.
       smooth(local, me, fresh ? 1 : 0)
@@ -79,21 +87,40 @@ export class Prediction {
     })
   }
 
+  // A local driver gets a measured displacement and yaw step every tick.
+  // Spread that step across display frames before damping the camera and
+  // model. Never extrapolate through a wall or replay a remote pose.
+  drivingView(s: World): World {
+    const id = this.local.sled
+    if (!id || this.world !== s || !live(s)) return s
+    const v = s.sleds.find((q) => q.id === id)
+    const back = Math.min(tick, this.runnerLag)
+    if (!v || driver(v) !== this.local.id || back <= 0 || !(v.vx || v.vz || v.turnRate)) return s
+    const pose = {
+      ...v,
+      x: v.x - v.vx * back,
+      z: v.z - v.vz * back,
+      yaw: v.yaw - (v.turnRate ?? 0) * back,
+    }
+    return { ...s, sleds: s.sleds.map((q) => (q === v ? pose : q)) }
+  }
+
   advance(control: Control, dt: number) {
     const s = this.world
     if (!s) return this.people
     const local = this.local
     // Keep the dash decelerating between snapshots, even if one arrives late.
     this.now += dt * 1000
+    this.runnerLag = Math.max(0, this.runnerLag - dt)
     const walking = 1 - Math.exp(-dt * 19)
     const riding = 1 - Math.exp(-dt * 26) // Same rate as the runners in goods.ts.
-    if (passenger(local) || local.on) {
-      smooth(local, s.players[local.id], passenger(local) ? riding : walking)
+    if (local.sled || local.on) {
+      smooth(local, s.players[local.id], local.sled ? riding : walking)
     } else if (live(s)) walk(local, control, dt, this.people.slice(1), s, this.now)
     local.yaw = control.yaw
     for (const [id, remote] of this.remotes) {
       const next = s.players[id]
-      smooth(remote, next, passenger(next) ? riding : walking)
+      smooth(remote, next, next.sled ? riding : walking)
     }
     // A carried elf shares the rendered base position, including a local
     // carrier's movement between packets. The room supplies the stack height.
