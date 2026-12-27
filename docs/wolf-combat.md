@@ -49,7 +49,7 @@ The wolf playtest exposed two problems with extending one set of rules everywher
 | Crows | Watch the wings fold as the bird commits to its line. | A dive deals 15 damage. Guard from any direction, jump, turn sharply or dodge. Three safe passes clear the shared drill. |
 | Santa | Read the raised arm, boot or coal. | Each unopposed impact deals 100 damage. The drill isolates the boss and ends after 1,080 damage (20 shotgun hits or 40 arrows). The campaign retains the 16% retreat threshold and reinforcements. |
 
-The swing sound starts as the weapon moves. Contact adds a short crack and a tearing sound, pitched lower for an axe and higher for a candy cane. The server identifies the weapon on each hit, so teammates hear the same kind of impact even if the attacker has already changed equipment.
+The swing sound starts as the weapon moves. Contact adds a short crack and a tearing sound, pitched lower for an axe and higher for a candy cane. Each hit records the weapon that landed it, so teammates hear the same kind of impact even if the attacker has already changed equipment.
 
 ## Verification
 

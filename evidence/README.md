@@ -14,7 +14,7 @@
 
 Both views agreed on the deliveries. Each elf started one replay. The same invite took a replacement after a departure. A third player and a stale link received different errors. The run recorded no unexpected asset, console or WebGL errors. The two intentional join refusals are excluded from HTTP error counts.
 
-The separate SDK race gave concurrent, repeated grabs one owner at the chute and one in the snow. The controls pass used pointer lock, Escape, drag, denied clipboard access and an offline context. Playwright keeps both contexts focused, so that pass dispatched a blur event to verify input clearing.
+When players repeatedly grabbed the same item at once, a single player kept it. This held at the chute and in the snow. The controls pass used pointer lock, Escape, drag, denied clipboard access and an offline context. Playwright keeps both contexts focused, so that pass dispatched a blur event to verify input clearing.
 
 ## Visual review
 

@@ -422,7 +422,7 @@ const subjects = [
         'load',
         'Warmed frame checks',
         'Six players',
-        'Two rendered browsers and four moving SDK peers. Sample the yard and a busy siege at 1440 × 900. The final pair shows the optional single-player graphics check.',
+        'Two browsers rendered the game while four more players moved without rendering. Sample the yard and a busy siege at 1440 × 900. The final pair shows the optional single-player graphics check.',
       ],
       [
         'regions',
