@@ -300,6 +300,18 @@ Publish the **contents of `dist/`** or use `santa-survivor.zip` with a host that
 
 Run `pnpm preview:static` to [preview the build locally](http://127.0.0.1:4211/). With Playwright Chromium installed, `pnpm test:static` rebuilds the ZIP and checks the campaign, practice, installability and offline retry at two mount paths using a temporary local relay.
 
+### Publish to Patchwork
+
+[Patchwork](https://patchwork.inkandswitch.com/) can run the game as a tool. Build the package and publish it with [pushwork](https://github.com/inkandswitch/pushwork).
+
+```sh
+pnpm build:patchwork
+pushwork init --sub patchwork   # the first time
+pushwork sync patchwork         # after that
+```
+
+Pushwork prints the package’s `automerge:` URL. Add it to your Patchwork packages, then open `#frame=santa-survivor` to start a room. The address changes to `#doc=automerge:<room>&frame=santa-survivor`, where the document is the room itself. Rooms record the package that created them, so Patchwork can offer to load the game for a friend who opens an invite without it.
+
 ### Publish to Cloudflare Workers
 
 Run `pnpm run deploy:worker` from the repository root to rebuild and publish the current working tree, including uncommitted changes, to [Santa Survivor](https://santa-survivor.mgcrocker.workers.dev/). Wrangler uploads only `dist/`. The account and Worker name are in `wrangler.jsonc`. No Git push is needed.

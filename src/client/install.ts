@@ -1,7 +1,9 @@
+import { hosted } from './host.ts'
 import { el } from './signs.ts'
 
 // Use the same base as the game, including portable builds hosted in a subdirectory.
-if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+// Patchwork serves the game from its own service worker, which this would shadow.
+if (!hosted && import.meta.env.PROD && 'serviceWorker' in navigator) {
   navigator.serviceWorker.register(import.meta.env.BASE_URL + 'sw.js').catch((error) => {
     console.warn('Could not register the offline page', error)
   })

@@ -641,3 +641,15 @@ test('a cached projection ignores passive healing but commits a subsequent hit',
   assert.equal(updated.world.players.red.hitAt, p.hitAt)
   assert.deepEqual(out.changes(g), [])
 })
+
+test('a room names itself and its package for Patchwork, and gameplay leaves that alone', () => {
+  const type = 'santa-survivor'
+  assert.deepEqual(createDoc(room(), 'red')['@patchwork'], { type })
+  const game = room()
+  const suggestedImportUrl = 'automerge:package'
+  const base = A.from(createDoc(game, 'red', suggestedImportUrl))
+  const { replica, projection } = peer(base)
+  replica.s.stock.wood++
+  const next = commit(base, projection, replica)
+  assert.deepEqual(A.toJS(next)['@patchwork'], { type, suggestedImportUrl })
+})

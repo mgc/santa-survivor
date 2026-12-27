@@ -12,6 +12,7 @@
     "wolf": "pnpm dev",
     "build": "tsc --noEmit && vite build",
     "build:static": "tsc --noEmit && node scripts/static.mjs",
+    "build:patchwork": "tsc --noEmit && node scripts/patchwork.mjs",
     "deploy:worker": "pnpm build:static && wrangler deploy",
     "preview:sled": "node scripts/sled-preview.mjs",
     "preview:static": "vite preview --outDir dist --host 127.0.0.1 --port 4211 --strictPort",

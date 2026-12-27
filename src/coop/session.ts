@@ -1,4 +1,5 @@
 import type { World } from '../game/world.ts'
+import { packageUrl } from '../client/host.ts'
 import { readSnapshot } from './snapshot.ts'
 
 type Events = {
@@ -60,7 +61,7 @@ export class Session {
       const url = import.meta.env.VITE_SYNC_URL || 'wss://subduction.sync.inkandswitch.com'
       const practice = new URLSearchParams(location.search).has('practice')
       addEventListener('pagehide', this.close, { once: true })
-      this.worker.postMessage({ room, id, url, practice })
+      this.worker.postMessage({ room, id, url, practice, packageUrl })
     })
   }
 }

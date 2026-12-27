@@ -16,6 +16,7 @@ import { spawn } from './game/yard.ts'
 import { createHud, el } from './client/hud.ts'
 import { inputCode, movement, numpad } from './client/keys.ts'
 import { closeKey } from './client/signs.ts'
+import { announceRoom } from './client/host.ts'
 import { copyInvite, enterRoom, inviteError, saveSeat } from './client/invite.ts'
 import { Prediction } from './client/prediction.ts'
 import { Lifts } from './client/lifts.ts'
@@ -499,6 +500,7 @@ async function connect(session = new Session()) {
     return fail(title, hint, retry)
   }
   history.replaceState({ session: room.sessionId }, '', '#' + room.roomId)
+  announceRoom(room.roomId)
   progress.value = 97
   connected = true
   saveSeat(room)
