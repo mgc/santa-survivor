@@ -220,7 +220,9 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
       // Face the lens on the first frame. Angle the floppy tips back to
       // clear the next elf's eyes in a closely spaced group.
       if (portrait) yaw = target
-      cap.mesh.rotation.y = portrait && people.length > 1 ? 0.38 + (index % 3) * 0.05 : 0
+      cap.mesh.rotation.y = portrait
+        ? mix(cap.mesh.rotation.y, people.length > 1 ? 0.38 + (index % 3) * 0.05 : 0, ease(dt, 9))
+        : 0
       const error = diff(target, yaw)
       // The passenger can still turn to shoot. Only the pusher stays
       // square to the rail and keeps one hand on it during a slap.

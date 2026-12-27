@@ -6,7 +6,6 @@ import { isDefense, isToy } from './game/items.ts'
 import type { Elf } from './game/player.ts'
 import type { World } from './game/world.ts'
 import { clear } from './game/movement.ts'
-import { lobbyOrigin } from './lobby.ts'
 
 // Cut through foreground timber during a close fight in the narrow
 // sled lane. Leave ordinary camera collision and the aiming ray alone.
@@ -43,10 +42,8 @@ export class Follow {
   anchor = new Vector3()
   boom = 1
   reach = 7.02
-  private lobbyDistance = 0
-  private lobbySize = 0
-  private width = 1280
-  private height = 720
+  private gathering?: number
+  private pull = 0
   private counter = 0
   private table = 0
   private hauling = 0
@@ -58,62 +55,33 @@ export class Follow {
     this.yaw = p.yaw ?? 0
     this.pitch = 0.166
     this.boom = 1
-    this.lobbyDistance = 0
-    this.clearPortrait()
     this.reach = 7.02
+    this.gathering = undefined
     this.counter = this.table = 0
     this.hauling = 0
     this.passing = this.placing = this.holdKit = 0
   }
   resize(w: number, h: number) {
-    this.width = w
-    this.height = h
-    this.clearPortrait()
     this.camera.aspect = w / h
     this.camera.fov = MathUtils.radToDeg(
       2 * Math.atan(0.506 * Math.max(1, 1.68 / this.camera.aspect)),
     )
     this.camera.updateProjectionMatrix()
   }
-  private clearPortrait() {
-    if (this.lobbySize) this.camera.clearViewOffset()
-    this.lobbySize = 0
-  }
-  // Frame the crew in the open snow, out of the right-hand roster.
-  // On phones the menu and letter stack below them (see client/day.css).
-  private portrait(count: number, dt: number) {
-    const { camera: c, width: w, height: h, yaw, pitch } = this
-    const stacked = w <= 590
-    const tall = w / h < 0.94
-    const group = clamp((count - 2) / 4, 0, 1)
-    const fit = stacked || tall ? 2.34 + group * 1.23 : 3.3 + group * 2.61
-    if (this.lobbySize !== count) {
-      this.lobbySize = count
-      const rail = clamp(275 / w - 0.292, 0, 0.145)
-      const x = stacked || tall ? 0 : group * 0.045 + rail * Math.min(1, count / 3)
-      const y = stacked
-        ? 0.5 - (60 + Math.min(0.325 * w, 0.2 * h)) / h
-        : tall
-          ? 0.195
-          : Math.min(1, group * 1.32) * 0.079 + clamp((375 - h) * 0.00042, 0, 0.03)
-      c.setViewOffset(w, h, w * x, h * y, w, h)
-    }
-    this.lobbyDistance = this.lobbyDistance
-      ? MathUtils.lerp(this.lobbyDistance, fit, 1 - Math.exp(-dt * 12))
-      : fit
-    const radius = this.lobbyDistance * Math.cos(pitch)
-    const dx = -Math.sin(yaw),
-      dz = Math.cos(yaw)
-    const { x, z } = lobbyOrigin
-    const y = elevation(x, z)
-    c.position.set(x + dx * radius, y + 1.3 + this.lobbyDistance * Math.sin(pitch), z + dz * radius)
-    c.lookAt(x, y + 1.018 - group * 0.24, z)
-    c.cutaway(lobbyOrigin, dx, dz, radius, radius, false)
-    c.updateMatrixWorld()
+  // Ease both ends of a join or departure. A guest arriving in a full
+  // room starts at the right distance. One elf gets the original view.
+  private lobbyPull(count: number, dt: number) {
+    const guests = Math.max(0, count - 1)
+    const target = guests * (0.25 + 0.046 * guests)
+    if (this.gathering === undefined) this.gathering = this.pull = target
+    const k = 1 - Math.exp(-dt * 6.7)
+    this.gathering += (target - this.gathering) * k
+    this.pull += (this.gathering - this.pull) * k
+    if (Math.abs(target - this.pull) + Math.abs(target - this.gathering) < 0.0001)
+      this.gathering = this.pull = target
+    return this.pull
   }
   update(p: Vec & Partial<Elf>, dt: number, people: Elf[] = [], santa?: Vec, state?: World) {
-    if (state?.phase === 'waiting') return this.portrait(people.length, dt)
-    this.clearPortrait()
     const { anchor: a, camera: c, yaw } = this
     const k = 1 - Math.exp(-dt * 19)
     a.x += (p.x - a.x) * k
@@ -278,11 +246,14 @@ export class Follow {
     const pitch = MathUtils.lerp(ordinary, Math.max(ordinary, 0.94), this.placing)
     const dx = -Math.sin(yaw + arc),
       dz = Math.cos(yaw + arc)
+    // Lift with the pullback so the low sun and roofline stay in frame.
+    const pull = state?.phase === 'waiting' ? this.lobbyPull(people.length, dt) : 0
+    const reach = this.reach + pull
     // At the wrapping table shorten the vertical arm as well. A steep
     // mouse pitch should take us above the cap but still under the roof.
-    const r = (this.reach - 2.46 * this.counter - 3.68 * this.table - zoom) * Math.cos(pitch),
+    const r = (reach - 2.46 * this.counter - 3.68 * this.table - zoom) * Math.cos(pitch),
       lift = MathUtils.lerp(
-        this.reach * Math.sin(pitch),
+        reach * Math.sin(pitch) + 0.22 * pull,
         0.789 + 1.016 * Math.tanh((pitch - 0.09) * 5),
         this.table,
       )
@@ -372,7 +343,8 @@ export class Follow {
     )
     c.rotation.set(
       -MathUtils.lerp(tilt, angle, this.table * tight),
-      -yaw -
+      // The open snow is slightly right of center between letter and roster.
+      -yaw + 0.012 * pull -
         arc *
           (0.75 + 0.14 * this.hauling + 0.065 * zoom - (0.091 + 0.27 * tight * tight) * this.table),
       0,

@@ -28,53 +28,102 @@ function crew() {
   return t
 }
 
-test('Waiting portraits keep every local seat in front, clear the roster and leave the spawn intact', () => {
+test('Waiting elves face the initial lens, keep each face distinct and leave all spawns intact', () => {
   const { s } = crew()
   s.phase = 'waiting'
   for (let n = 1; n <= 6; n++)
-    for (let seat = 0; seat < n; seat++) {
-      const people = Array.from({ length: n }, (_, i) => newElf((seat + i) % n))
+    for (let seat = 0; seat < 6; seat++) {
+      const people = Array.from({ length: n }, (_, i) => newElf((seat + i) % 6))
+      const me = people[0]
       const original = structuredClone(people)
       const follow = new Follow()
-      follow.reset(people[0])
-      for (const [w, h] of [
-        [1280, 720],
-        [1024, 576],
-        [768, 600],
-        [390, 844],
-        [320, 640],
-      ]) {
-        follow.resize(w, h)
-        follow.update(people[0], 1, people, undefined, s)
-        const c = follow.camera
-        const group = lobbyPortrait(people, c.position)
-        assert.equal(group[0].i, seat)
-        const xs = []
-        for (const p of group) {
-          assert(Math.abs(diff(bearing(p, c.position), p.face)) < 0.001)
-          assert(dist(group[0], c.position) <= dist(p, c.position) + 0.01)
-          const q = new Vector3(p.x, elevation(p.x, p.z) + 1.43, p.z).project(c)
-          const x = (q.x + 1) / 2,
-            y = (1 - q.y) / 2
-          xs.push(x)
-          if (w > 590) {
-            assert(x > 0.095 && x < (w <= 850 ? 0.6 : 0.67), [n, seat, w, x].join(' '))
-            assert(y > 0.18 && y < 0.49)
-          } else {
-            assert(x > 0.1 && x < 0.9 && y > 0.1 && y < 0.34)
-          }
-        }
-        xs.sort((a, b) => a - b)
-        for (let i = 1; i < n; i++) assert(xs[i] - xs[i - 1] > 0.056)
-        assert.deepEqual(people, original)
+      follow.reset(me)
+      follow.resize(1280, 720)
+      follow.update(me, 1 / 60, people, undefined, s)
+      const c = follow.camera
+      const group = lobbyPortrait(people, c.position)
+      assert.equal(group[0].i, seat)
+      assert.equal(dist(group[0], me), 0)
+      assert.equal(follow.reach, 7.02)
+      assert(!c.view?.enabled)
+      const faces = []
+      for (const p of group) {
+        assert(Math.abs(diff(bearing(p, c.position), p.face)) < 0.001)
+        assert(dist(group[0], c.position) <= dist(p, c.position) + 0.01)
+        const head = new Vector3(p.x, elevation(p.x, p.z) + 1.43, p.z)
+        const radius = (0.242 * c.projectionMatrix.elements[0]) / head.distanceTo(c.position)
+        const x = head.project(c).x
+        faces.push({ x, radius })
+        assert(dist(p, me) < 3.3)
       }
-      // Playing again must restore the gameplay projection, including after resize.
-      follow.update(people[0], 1, people, undefined, { ...s, phase: 'working' })
-      assert(!follow.camera.view?.enabled)
-      const fresh = new Follow()
-      fresh.resize(320, 640)
-      assert.deepEqual(follow.camera.projectionMatrix, fresh.camera.projectionMatrix)
+      assert(Math.abs(faces[0].x) < 0.04)
+      faces.sort((a, b) => a.x - b.x)
+      for (let i = 1; i < n; i++) {
+        const a = faces[i - 1],
+          b = faces[i]
+        assert(a.x + a.radius < b.x - b.radius)
+      }
+      follow.yaw += 0.51
+      follow.update(me, 1 / 60, people, undefined, s)
+      const turned = lobbyPortrait(people, c.position)
+      for (const [i, p] of turned.entries()) {
+        assert.equal(dist(p, group[i]), 0)
+        assert(Math.abs(diff(p.face, group[i].face)) < 0.001)
+      }
+      assert.deepEqual(people, original)
     }
+})
+
+test('Join and leave ease the original camera back and up, then return it to the solo view', () => {
+  const { s } = crew()
+  s.phase = 'waiting'
+  const players = Array.from({ length: 6 }, (_, i) => newElf(i))
+  const me = players[0]
+  const setup = () => {
+    const view = new Follow()
+    view.reset(me)
+    view.resize(1280, 720)
+    return view
+  }
+  const solo = setup()
+  solo.update(me, 1 / 60, [me])
+  for (const hz of [30, 60, 120]) {
+    const follow = setup()
+    const at = (count: number) => follow.update(me, 1 / hz, players.slice(0, count), undefined, s)
+    const c = follow.camera
+    at(1)
+    assert.deepEqual(c.matrixWorld, solo.camera.matrixWorld)
+    let count = 1
+    for (const n of [2, 3, 4, 5, 6, 5, 4, 3, 2, 1]) {
+      const expected = setup()
+      expected.update(me, 1 / hz, players.slice(0, n), undefined, s)
+      const goal = expected.camera.position
+      const start = c.position.clone()
+      const sign = Math.sign(n - count)
+      assert(sign * (dist(me, goal) - dist(me, start)) > 0)
+      assert(sign * (goal.y - start.y) > 0)
+      // A join must move gradually in both axes with no overshoot.
+      const span = start.distanceTo(goal)
+      for (let i = 0; i < 3 * hz; i++) {
+        const prev = c.position.clone()
+        at(n)
+        if (i === 0) {
+          assert(start.distanceTo(c.position) > 0)
+          assert(start.distanceTo(c.position) < span * 0.06)
+        }
+        assert(c.position.distanceTo(goal) <= prev.distanceTo(goal) + 1e-9)
+        assert(Math.abs(c.rotation.x - solo.camera.rotation.x) < 0.01)
+      }
+      assert.deepEqual(c.position, goal)
+      count = n
+    }
+    assert.deepEqual(c.matrixWorld, solo.camera.matrixWorld)
+    // The round may start halfway through a pullback.
+    for (let i = 0; i < hz / 3; i++) at(6)
+    assert(c.position.y > solo.camera.position.y)
+    follow.update(me, 1 / hz, players, undefined, { ...s, phase: 'working' })
+    assert.deepEqual(c.matrixWorld, solo.camera.matrixWorld)
+  }
 })
 
 test('Ten minutes of waiting give mostly rest, occasional blinks, two smiles and a rare wink', () => {

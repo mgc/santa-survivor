@@ -38,14 +38,14 @@
 #santa-letter {
   position: absolute;
   bottom: 4.8vh;
-  left: clamp(1.5em, 40vw - 18em, 3.5vw);
+  left: clamp(1.5em, 40vw - 18em, 8vw);
   width: 18em;
   padding: 1.75em 1.8em 4em;
   transform: rotate(-5deg);
   color: #32160e;
   text-shadow: none;
   font:
-    bold min(1.17rem, 2.33vw, max(11px, 3.08vh)) / 1.08 'Times New Roman',
+    bold min(1.17rem, 2.33vw, 4vh) / 1.08 'Times New Roman',
     serif;
 }
 #santa-letter::before {
@@ -839,9 +839,9 @@
     display: flex;
     flex-direction: column;
     align-items: center;
+    justify-content: safe end;
     gap: 1.4rem;
-    /* Leave room for the crew between the title and the ready button. */
-    padding: calc(4.6rem + min(65vw, 40vh)) 0 var(--inset);
+    padding: 5rem 0 var(--inset);
     overflow-y: auto;
     pointer-events: auto;
   }
@@ -852,7 +852,6 @@
     transform: rotate(-3deg);
   }
   #lobby .panel {
-    order: -1;
     position: static;
     flex: none;
     max-height: none;
@@ -881,14 +880,6 @@
   }
   #room svg {
     width: 1.3em;
-  }
-  #lobby:not([hidden]) ~ #announcements {
-    top: calc(1.6rem + min(65vw, 40vh));
-    width: max-content;
-    max-width: 94vw;
-  }
-  #lobby:not([hidden]) ~ #announcements #note {
-    padding: 0.42em 1em;
   }
   #play:not([hidden]) ~ #announcements {
     top: 4rem;
