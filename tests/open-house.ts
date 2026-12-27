@@ -1,19 +1,17 @@
 // The original room stays alive through five full-length shifts. No
 // fixture clock or state changes. One witness stays from lobby to replay.
-import { Client } from '@colyseus/sdk'
+import { fixtures, type Player } from './fixture.ts'
 import assert from 'node:assert/strict'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { setTimeout as wait } from 'node:timers/promises'
-import { url } from '../src/endpoint.ts'
 import { tune } from '../src/game/rules.ts'
 import type { World } from '../src/game/world.ts'
-import { Driver } from './peer.ts'
 
-const members: Driver[] = []
+const members: Player[] = []
 const events: unknown[] = []
 const start = performance.now()
-const folder = process.env.EVIDENCE_DIR || 'evidence/full'
-const sdk = new Client(url)
+const folder = process.env.EVIDENCE_DIR || '.work/open-house'
+const room = await fixtures()
 const seconds = () => Math.round(performance.now() - start) / 1000
 const boss = (s: World) => s.enemies.find((e) => e.kind === 'santa')
 const ledger = (s: World) => [
@@ -37,9 +35,8 @@ async function agree(check: (s: World) => boolean, timeout = 5000) {
 }
 
 try {
-  const creator = new Driver(await sdk.create('workshop'))
-  const link = new URL('#' + creator.room.roomId, url)
-  const id = link.hash.slice(1)
+  const creator = await room.join()
+  const id = room.roomId
   members.push(creator)
   await agree((s) => s.phase === 'waiting')
   function log(action: string) {
@@ -60,20 +57,22 @@ try {
   }
   async function arrive() {
     const before = structuredClone(ledger(members[0].s))
-    const guest = new Driver(await sdk.joinById(id))
+    const guest = await room.join()
     members.push(guest)
-    await agree((s) => Object.keys(s.players).length === members.length)
-    assert.equal(guest.room.roomId, id)
+    await agree(
+      (s) => Object.values(s.players).filter((p) => p.connected).length === members.length,
+    )
+    assert.equal(guest.peer.roomId, id)
     assert(!guest.p.ready)
     for (const q of members) assert.deepEqual(ledger(q.s), before)
     log('join')
     return guest
   }
-  async function leave(elf: Driver) {
+  async function leave(elf: Player) {
     const before = structuredClone(ledger(members[0].s))
     members.splice(members.indexOf(elf), 1)
-    await elf.room.leave(true)
-    await agree((s) => !s.players[elf.room.sessionId])
+    await room.disconnect(elf.id)
+    await agree((s) => !s.players[elf.id]?.connected, 10000)
     for (const q of members) assert.deepEqual(ledger(q.s), before)
     log(elf === creator ? 'creator leaves' : 'leave')
   }
@@ -116,7 +115,7 @@ try {
     }
     log('dusk')
     if (day === 3) {
-      await assert.rejects(sdk.joinById(id), /full|locked/i)
+      await assert.rejects(room.join(), /Room full/i)
       log('seventh refused')
     }
     if (day === 5) {
@@ -149,8 +148,8 @@ try {
   assert(members.includes(witness))
   assert(members.every((q) => !q.blocked.length))
   await mkdir(folder, { recursive: true })
-  const report = { clock: 'live', client: 'Colyseus SDK', seconds: seconds(), crew, dusk, events }
+  const report = { clock: 'live', client: 'Automerge', seconds: seconds(), crew, dusk, events }
   await writeFile(folder + '/open-house.json', JSON.stringify(report, null, 2) + '\n')
 } finally {
-  await Promise.allSettled(members.map((q) => q.room.leave(true)))
+  await room.close()
 }

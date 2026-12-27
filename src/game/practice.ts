@@ -85,7 +85,7 @@ export class Practice {
       p = s.players[id]
     const k = s.trial!.kits[id] ?? practiceKits[0]
     positionForPractice(p, s.trial!.kind)
-    // The first server step can precede the client's first input. Keep
+    // The first simulation step can precede the client's first input. Keep
     // the selected sight line instead of turning back to the lobby spawn.
     shift.pads.get(id)!.yaw = p.yaw
     p.hand = k === 'mittens' ? null : { kind: k, id: ++s.serial }

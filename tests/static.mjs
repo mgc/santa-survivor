@@ -3,10 +3,10 @@ import assert from 'node:assert/strict'
 import { once } from 'node:events'
 import { readFile } from 'node:fs/promises'
 import { extname } from 'node:path'
-import express from 'express'
+import { createServer } from 'node:http'
 import { unzipSync } from 'fflate'
 import { chromium } from 'playwright'
-import { relay } from '../scripts/relay.mjs'
+import { relay } from '../scripts/relay.ts'
 
 const files = unzipSync(await readFile('santa-survivor.zip'))
 assert.ok(files['index.html'])
@@ -14,14 +14,27 @@ for (const [name, bytes] of Object.entries(files)) {
   assert.ok((await readFile('dist/' + name)).equals(bytes), name)
 }
 
-const app = express()
 const prefix = '/games/santa/'
-app.use((req, res) => {
-  const name = req.path.slice(req.path.startsWith(prefix) ? prefix.length : 1) || 'index.html'
-  if (!Object.hasOwn(files, name)) return res.sendStatus(404)
-  res.type(extname(name)).send(Buffer.from(files[name]))
+const types = {
+  '.html': 'text/html; charset=utf-8',
+  '.css': 'text/css',
+  '.js': 'text/javascript',
+  '.wasm': 'application/wasm',
+  '.glb': 'model/gltf-binary',
+  '.mp3': 'audio/mpeg',
+  '.wav': 'audio/wav',
+  '.png': 'image/png',
+  '.svg': 'image/svg+xml',
+  '.webp': 'image/webp',
+}
+const server = createServer((req, res) => {
+  const path = new URL(req.url, 'http://localhost').pathname
+  const name = path.slice(path.startsWith(prefix) ? prefix.length : 1) || 'index.html'
+  if (!Object.hasOwn(files, name)) return res.writeHead(404).end()
+  res.setHeader('Content-Type', types[extname(name)] ?? 'application/octet-stream')
+  res.end(files[name])
 })
-const server = app.listen(0, '127.0.0.1')
+server.listen(0, '127.0.0.1')
 await once(server, 'listening')
 const origin = 'http://127.0.0.1:' + server.address().port
 const sync = await relay(0)

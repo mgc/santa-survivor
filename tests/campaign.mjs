@@ -1,5 +1,5 @@
 // Normal-clock run. Playwright only, with no test room or access to the
-// server's clock, seed, inventory, mutable world or future orders.
+// worker's clock, seed, inventory, mutable world or future orders.
 import {
   agree,
   action,
@@ -487,7 +487,7 @@ async function decide(d, day, recovery) {
   await red.page.click('[data-ready]')
   await agree(d.crew, (a) => a.s.players[red.p.id].ready)
   // Leave one player studying the prices. This is an ordinary open
-  // Snowflake, with no special clock or timeout on the real server.
+  // Snowflake, with no special clock or timeout on the elected peer.
   const planTime = Number(process.env.NIGHT_MS || 0)
   if (planTime > 0) {
     await sleep(Math.max(1, revealStarted + planTime - red.s.now))

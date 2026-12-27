@@ -1,10 +1,10 @@
+import { browserGame } from './browser-game.mjs'
 // Controlled room only. The production client has no way to change any of
 // these clocks, positions or supplies. Exercise its actual pointer targets,
 // not just the simulation calls behind them.
 import assert from 'node:assert/strict'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { setTimeout as wait } from 'node:timers/promises'
-import { Client } from '@colyseus/sdk'
 import { chromium } from 'playwright'
 import { attackSpec, spawnEnemy } from '../src/game/combat.ts'
 import { designIds, designs } from '../src/game/designs.ts'
@@ -13,9 +13,6 @@ import { openingSize } from '../src/game/planner.ts'
 import { mill, chest, bench, tree, wrap, patches } from '../src/game/yard.ts'
 import { tune } from '../src/game/rules.ts'
 import { recipes } from '../src/game/recipes.ts'
-process.env.PORT = process.env.TEST_PORT ?? '4395'
-const { fixtures, Laboratory } = await import('./fixture.ts')
-const { url } = await import('../src/endpoint.ts')
 const folder = process.env.EVIDENCE_DIR ?? 'evidence/full/hud'
 await mkdir(folder, { recursive: true })
 const checks = [],
@@ -37,7 +34,7 @@ const browser = await chromium.launch({
       ]
     : ['--enable-unsafe-swiftshader'],
 })
-const game = await fixtures()
+const game = await browserGame({ staged: true })
 const crew = []
 const viewport = { width: 1280, height: 720 }
 const viewports = [viewport, { width: 1366, height: 768 }, { width: 1440, height: 900 }]
@@ -119,7 +116,8 @@ page.on('response', (res) => {
 })
 
 try {
-  await page.goto(url)
+  await game.attach(page)
+  await page.goto(game.url)
   await visible('#ready')
   if (await page.isVisible('#graphics-warning .dismiss')) await click('#graphics-warning .dismiss')
   await visible('[data-difficulty="easy"][aria-pressed="true"]')
@@ -127,25 +125,10 @@ try {
   await text('#join-hint', 'Invite 1–5 friends')
   await fit('#lobby .panel,#difficulty,#ready')
   await shot('lobby')
-  const t = Laboratory.current,
-    client = new Client(url)
-  for (let i = 1; i < 6; i++) {
-    const room = await client.joinById(t.roomId)
-    room.reconnection.enabled = false
-    room.onMessage('snap', () => {})
-    room.onMessage('patch', () => {})
-    room.onMessage('blocked', (msg) => errors.push(msg))
-    crew.push(room)
-  }
-  let seq = 0
-  function send(room, action = 'ready', choice) {
-    room.send('press', {
-      key: action,
-      round: t.s.round,
-      seq: ++seq,
-      yaw: 0,
-      ...(choice && { choice }),
-    })
+  const t = game.room
+  for (let i = 1; i < 6; i++) crew.push(await t.join())
+  function send(player, action = 'ready', choice) {
+    player.send(action, { choice, yaw: 0 })
   }
   await text('#status', '0 of 6')
   await fit('#lobby .panel, #status, #roster')
@@ -1024,23 +1007,20 @@ try {
   // A dropped connection from the last possible rescuer must not end
   // the siege. On return that player can help as usual.
   const blue = crew[0]
-  const id = blue.sessionId
-  const token = blue.reconnectionToken
+  const id = blue.id
   t.change((s, seats) => {
     for (const e of s.enemies) e.stunUntil = s.now + 90000
     for (const p of seats) p.hp = p.id === id ? 100 : 0
   })
   await text('#warning', 'crawl')
-  await blue.leave(false)
+  await t.disconnect(id)
   await text('#warning', 'reconnect')
   await shot('rescuer-away')
-  const back = await client.reconnect(token)
-  back.onMessage('snap', () => {})
-  back.onMessage('patch', () => {})
+  const back = await t.join(id)
   crew[0] = back
   await text('#warning', 'crawl')
   assert.equal(t.s.phase, 'siege')
-  assert.equal(back.sessionId, id)
+  assert.equal(back.id, id)
   mark('Downed players can see that their last rescuer is reconnecting')
   t.change((_, seats) => {
     for (const p of seats) p.hp = 0
@@ -1049,7 +1029,7 @@ try {
   t.advance(7500)
   await visible('#again')
   await text('#closing-score', 'Santa’s reign of terror continues.')
-  await Promise.all(crew.splice(0).map((room) => room.leave()))
+  await Promise.all(crew.splice(0).map((player) => t.disconnect(player.id)))
   await text('#votes', 'Invite another elf')
   await click('#again')
   await text('#again', 'Cancel')
@@ -1062,22 +1042,20 @@ try {
       document.querySelector('dialog').open,
   )
   if (await page.isVisible('dialog')) await key('x')
-  const fresh = await client.joinById(t.roomId)
-  fresh.onMessage('snap', () => {})
-  fresh.onMessage('patch', () => {})
+  const fresh = await t.join(id)
   crew.push(fresh)
   await text('#votes', '1 / 2 ready')
   send(fresh)
   await text('#clock', 'Dec 20')
   assert.equal(t.s.score, 0)
-  mark('An elf alone after defeat can click Invite and replay with a replacement')
+  mark('An elf alone after defeat can click Invite and replay with a returning friend')
   assert.deepEqual(errors, [])
   await writeFile(
     folder + '/hud.json',
     JSON.stringify(
       {
         viewports,
-        fixture: 'Built client, five SDK peers, controlled state, positions and clock',
+        fixture: 'Built client, five Automerge peers, controlled state, positions and clock',
         checks,
         errors,
       },
@@ -1090,7 +1068,6 @@ try {
   console.error(errors, error)
   process.exitCode = 1
 } finally {
-  await Promise.all(crew.map((room) => room.leave()))
   await browser.close()
-  await game.gracefullyShutdown(false)
+  await game.close()
 }

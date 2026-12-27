@@ -1,3 +1,4 @@
+import { browserGame } from './browser-game.mjs'
 // Both views of a complete, naturally scheduled combination. A dedicated
 // room lets the coal hit. In feedback Blue runs out of the red circle.
 import {
@@ -169,15 +170,12 @@ export async function combo(crew, escape) {
 }
 
 async function check() {
-  process.env.PORT = process.env.TEST_PORT || '4211'
-  const { url } = await import('../src/endpoint.ts')
-  const { fixtures, Laboratory } = await import('./fixture.ts')
-  const server = await fixtures()
-  const d = await driver(url, { audio: true })
+  const game = await browserGame({ staged: true })
+  const d = await driver(game, { audio: true })
   const crew = d.crew
   try {
     const [red, blue] = await d.pair(1440, 900)
-    const t = Laboratory.current
+    const t = game.room
     const report = {
       mode: 'krampus',
       clock: 'isolated fixture',
@@ -198,7 +196,9 @@ async function check() {
     t.pose(1, 7.05, 13.69, { x: -1, z: 4.88 })
     const q = t.s.enemies.find((e) => e.kind === 'santa')
     Object.assign(q, { x: -1, z: 0.48, yaw: Math.PI, readyAt: t.s.now + 2310 })
-    t.s.enemies = [q]
+    t.change((s) => {
+      s.enemies = [q]
+    })
     await sleep(380)
     await look(blue, bearing(blue.p, { x: -1, z: 4.88 }))
     // Player-height close-up before Red moves to the start of the fight.
@@ -219,7 +219,7 @@ async function check() {
     process.exitCode = 1
   } finally {
     await d.browser.close()
-    await server.gracefullyShutdown(false)
+    await game.close()
   }
 }
 

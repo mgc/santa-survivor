@@ -9,7 +9,7 @@ import { tune } from '../src/game/rules.ts'
 import { timber } from '../src/game/terrain.ts'
 import { live } from '../src/game/world.ts'
 import { Trial } from './simulation.ts'
-import { Sparring } from './wolf-room.ts'
+import { Sparring } from '../src/game/practice.ts'
 
 function face(kind: 'bear' | 'minion', kit: Melee | 'mittens' = 'axe') {
   const t = new Trial()

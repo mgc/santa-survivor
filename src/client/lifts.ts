@@ -7,7 +7,7 @@ type Position = Pick<Elf, 'x' | 'y' | 'z'>
 type Launch = Position & { duration: number; elapsed: number; up: boolean }
 type Pose = Position & Pick<Elf, 'id' | 'on'> & { height: number; launch?: Launch }
 
-// The server changes support immediately. Render an assisted hop up to the
+// The simulation changes support immediately. Render an assisted hop up to the
 // palms or down to the new footprint without moving the interaction target.
 export class Lifts {
   private poses: Pose[] = []

@@ -1,17 +1,15 @@
+import { browserGame } from './browser-game.mjs'
 // The fixture isolates a dusk encounter. Both players see the built game.
 // Source scripts/graphics.sh then xvfb-run -a node tests/wolves.mjs after a build.
-process.env.PORT = process.env.TEST_PORT || '4206'
 process.env.EVIDENCE_DIR ??= '.work/wolf-review'
 const { driver, ready, save, gpu, key, look, shot, sleep, assert, agree, until, bearing, dist } =
   await import('./driver.mjs')
-const { url } = await import('../src/endpoint.ts')
 const { spawnEnemy } = await import('../src/game/combat.ts')
-const { fixtures, Laboratory } = await import('./fixture.ts')
-const server = await fixtures()
-const d = await driver(url)
+const game = await browserGame({ staged: true })
+const d = await driver(game)
 try {
   const [red, blue] = await d.pair(1280, 720)
-  const room = Laboratory.current
+  const room = game.room
   await ready(d.crew)
   const report = {
     mode: 'wolves',
@@ -235,5 +233,5 @@ try {
   assert.deepEqual(d.errors, [])
 } finally {
   await d.browser.close()
-  await server.gracefullyShutdown(false)
+  await game.close()
 }

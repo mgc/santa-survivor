@@ -1,3 +1,4 @@
+import { replica } from './replica.ts'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { attackSpec, Battle, creature, spawnEnemy, wildlife } from '../src/game/combat.ts'
@@ -13,7 +14,6 @@ import { tune } from '../src/game/rules.ts'
 import { Shift } from '../src/game/shift.ts'
 import { newWorld } from '../src/game/world.ts'
 import { bench, mill, patches, timber } from '../src/game/yard.ts'
-import { Frames, receive } from '../src/wire.ts'
 import { Trial } from './simulation.ts'
 
 test('the shared waiting room resets votes only after a valid, different difficulty', () => {
@@ -35,13 +35,11 @@ test('the shared waiting room resets votes only after a valid, different difficu
   set('b', 6, 'hard', s.round + 1)
   set('b', 1, 'hard')
   assert(a.ready && s.players.c.ready && !b.ready)
-  const frames = new Frames()
-  const view = structuredClone(s)
-  assert.equal(frames.next(s), null)
+  const { sync } = replica(game)
   set('b', 7, 'medium')
   assert.equal(s.difficulty, 'medium')
   assert(Object.values(s.players).every((p) => !p.ready))
-  const client = receive(view, frames.next(s)!)
+  const client = sync()
   assert.equal(client.difficulty, 'medium')
   assert(Object.values(client.players).every((p) => !p.ready))
   game.disconnect('b', s.now)

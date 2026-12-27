@@ -5,16 +5,21 @@ import { SubductionBackend, MemoryStorageAdapter } from '@automerge/automerge-re
 import { WebSocketListenerAdapter } from '@automerge/automerge-repo-subduction-network-websocket'
 import { WebSocketServer } from 'ws'
 
-export async function relay(port = 4199) {
+export async function relay(port = 4199, audience?: string) {
   const server = new WebSocketServer({ host: '127.0.0.1', port })
   await once(server, 'listening')
-  const serviceName = '127.0.0.1:' + server.address().port
-  const adapter = new WebSocketListenerAdapter(server, { audience: { serviceName } })
+  const address = server.address()
+  if (!address || typeof address === 'string') throw Error('Expected a TCP listener')
+  const serviceName = '127.0.0.1:' + address.port
+  const adapter = new WebSocketListenerAdapter(server, {
+    audience: { serviceName: audience ?? serviceName },
+  })
   const repo = new Repo({
     backend: new SubductionBackend({ storage: new MemoryStorageAdapter(), network: [adapter] }),
   })
   return {
     repo,
+    server,
     url: 'ws://' + serviceName,
     async close() {
       for (const peer of server.clients) peer.terminate()

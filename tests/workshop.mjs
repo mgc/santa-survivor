@@ -1,3 +1,4 @@
+import { browserGame } from './browser-game.mjs'
 // Two clients, one ordinary room protocol. The private fixture supplies
 // positions and a handful of ingredients. The mill, wrap and input clocks run live.
 import {
@@ -21,14 +22,11 @@ import { bench, forest, mill, wrap } from '../src/game/yard.ts'
 import { free } from '../src/game/movement.ts'
 import { emergenceMs } from '../src/game/machine.ts'
 
-process.env.PORT = process.env.TEST_PORT || '4293'
-const { url } = await import('../src/endpoint.ts')
-const { fixtures, Laboratory } = await import('./fixture.ts')
-const server = await fixtures()
-const d = await driver(url, { audio: true })
+const game = await browserGame({ staged: true })
+const d = await driver(game, { audio: true })
 try {
   const [red, blue] = await d.pair()
-  const t = Laboratory.current
+  const t = game.room
   const log = { clock: 'isolated fixture, live job clocks', checks: [], sound: {} }
   const note = (text) => {
     log.checks.push(text)
@@ -83,6 +81,8 @@ try {
   assert(red.s.now >= job.finish - emergenceMs)
   await Promise.all([key(red, 'e'), key(blue, 'e')])
   await both((a) => a.s.made === 1 && !a.s.mill.running && !a.s.mill.output.length, 'early toy')
+  const owner = (a) => Object.values(a.s.players).find((p) => p.hand?.id === job.id)?.id
+  await both((a) => owner(a) && owner(a) === owner(red), 'same chute winner')
   const winner = d.crew.find((a) => a.p.hand?.id === job.id)
   const other = d.crew.find((a) => a !== winner)
   assert(winner && other)
@@ -91,7 +91,13 @@ try {
   for (const a of d.crew) {
     assert.equal(await a.page.locator('#modal').isVisible(), false)
     assert.equal(Object.values(a.s.players).filter((p) => p.hand?.id === job.id).length, 1)
-    assert.equal(a.s.players[other.p.id].hand.id, tools[other.i])
+    // Both workers can stow their tools before the pickup resolves. Each
+    // tool must still exist exactly once, including the losing player's.
+    const items = [
+      ...Object.values(a.s.players).flatMap((p) => [p.hand, ...p.pack]),
+      ...a.s.dropped.map((q) => q.item),
+    ]
+    for (const id of tools) assert.equal(items.filter((item) => item?.id === id).length, 1)
     if (winner === red) assert(a.s.dropped.some((q) => q.item.id === tools[0]))
     else assert.equal(a.s.players[blue.p.id].pack[0].id, tools[1])
   }
@@ -213,5 +219,5 @@ try {
   process.exitCode = 1
 } finally {
   await d.browser.close()
-  await server.gracefullyShutdown(false)
+  await game.close()
 }

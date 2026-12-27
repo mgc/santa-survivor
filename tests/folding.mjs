@@ -1,3 +1,4 @@
+import { browserGame } from './browser-game.mjs'
 // Stage the toy and the seats. The table, menu choices, scissors, handoff
 // and pickup all run against the ordinary room clock and public controls.
 import {
@@ -18,14 +19,11 @@ import {
 import { wrap } from '../src/game/yard.ts'
 import { foldTime } from '../src/game/machine.ts'
 
-process.env.PORT = process.env.TEST_PORT || '4272'
-const { url } = await import('../src/endpoint.ts')
-const { Laboratory, fixtures } = await import('./fixture.ts')
-const server = await fixtures()
-const d = await driver(url)
+const game = await browserGame({ staged: true })
+const d = await driver(game)
 try {
   const [red, blue] = await d.pair(1440, 810)
-  const room = Laboratory.current
+  const room = game.room
   await ready(d.crew)
   const view = await gpu(red)
   const jobs = []
@@ -174,5 +172,5 @@ try {
   process.exitCode = 1
 } finally {
   await d.browser.close()
-  await server.gracefullyShutdown(false)
+  await game.close()
 }

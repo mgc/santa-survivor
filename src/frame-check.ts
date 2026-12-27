@@ -33,14 +33,14 @@ export function frameCheck(renderer: WebGLRenderer, gpu: string) {
     previous = -1,
     pass = 0,
     lastPacket = -1,
-    lastServer = -1,
+    lastTick = -1,
     lastLabel = -1
   let half = false,
     measured = 0
   const frames: number[] = [],
     work: number[] = [],
     packets: number[] = [],
-    server: number[] = []
+    ticks: number[] = []
   const p95 = (values: number[]) =>
     values.length
       ? values
@@ -54,9 +54,9 @@ export function frameCheck(renderer: WebGLRenderer, gpu: string) {
     scale.textContent = half ? 'Restore 100%' : 'Try 50%'
   }
   function resetPass() {
-    start = previous = lastPacket = lastServer = lastLabel = -1
+    start = previous = lastPacket = lastTick = lastLabel = -1
     measured = 0
-    frames.length = work.length = packets.length = server.length = 0
+    frames.length = work.length = packets.length = ticks.length = 0
   }
   function run() {
     if (half) setHalf(false)
@@ -93,14 +93,14 @@ export function frameCheck(renderer: WebGLRenderer, gpu: string) {
   run()
   return {
     panel,
-    packet(at: number, serverTime: number) {
+    packet(at: number, tickTime: number) {
       if (pass === 2 || previous < 0) return
       if (lastPacket >= 0) {
         packets.push(at - lastPacket)
-        server.push(serverTime - lastServer)
+        ticks.push(tickTime - lastTick)
       }
       lastPacket = at
-      lastServer = serverTime
+      lastTick = tickTime
     },
     frame(time: number, elapsed: number) {
       if (pass === 2 || document.hidden) return
@@ -152,8 +152,8 @@ export function frameCheck(renderer: WebGLRenderer, gpu: string) {
         ' per second' +
         '\nGap p95 · received ' +
         p95(packets) +
-        ' ms · server ' +
-        p95(server) +
+        ' ms · simulation ' +
+        p95(ticks) +
         ' ms'
       pass++
       resetPass()

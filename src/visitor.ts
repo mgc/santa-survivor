@@ -601,7 +601,7 @@ export function visitor(scene: T.Scene, m: Models, hand?: T.Vector3) {
       const h = elevation(e.x, e.z)
       const stunned = e.stunUntil > now
       const attacking = !!e.attackAt && e.attackAt > now
-      // Keep the action through recovery, after the server clears attackAt.
+      // Keep the action through recovery, after the simulation clears attackAt.
       if (gesture) {
         if (snap || cinema) gesture.kind = undefined
         if (e.attackAt && !stunned && !cinema && (e.attack === 'stomp' || e.attack === 'coal')) {

@@ -1,3 +1,4 @@
+import { browserGame } from './browser-game.mjs'
 // Stage both cameras around the trail. The sixteen cuts, dropped loads and
 // returning the axe to hand all use the same controls as a live crew.
 import {
@@ -19,14 +20,11 @@ import {
 } from './driver.mjs'
 import { patches } from '../src/game/yard.ts'
 
-process.env.PORT = process.env.TEST_PORT || '4269'
-const { url } = await import('../src/endpoint.ts')
-const { Laboratory, fixtures } = await import('./fixture.ts')
-const server = await fixtures()
-const d = await driver(url)
+const game = await browserGame({ staged: true })
+const d = await driver(game)
 try {
   const [red, blue] = await d.pair(1408, 792)
-  const room = Laboratory.current
+  const room = game.room
   await ready(d.crew)
   const views = []
   const sites = []
@@ -144,5 +142,5 @@ try {
   process.exitCode = 1
 } finally {
   await d.browser.close()
-  await server.gracefullyShutdown(false)
+  await game.close()
 }

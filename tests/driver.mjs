@@ -1,9 +1,6 @@
-// Drive independent copies of the built game. Observe the same public frames
-// as the players for assertions and steering. Never emit socket commands here.
+// Observe commands and snapshots at the browser's worker boundary.
 import { monitorAudio, recordMix } from './audio.mjs'
-import { receive } from '../src/wire.ts'
 import { chromium } from 'playwright'
-import { unpack } from 'msgpackr'
 import { mkdir, writeFile, rename } from 'node:fs/promises'
 import { setTimeout as sleep } from 'node:timers/promises'
 import assert from 'node:assert/strict'
@@ -33,9 +30,10 @@ export const phase = (crew, name, timeout = 5000) =>
     () => 'not ' + name + ' · ' + crew.map((a) => a.s?.phase),
   )
 export async function driver(
-  url,
-  { audio = false, survey = false, onSocket, prepareContext, autoplayPolicy } = {},
+  game,
+  { audio = false, survey = false, prepareSeat, prepareContext, autoplayPolicy, relay } = {},
 ) {
+  const url = game.url
   const hardware = process.env.GALLIUM_DRIVER === 'd3d12'
   const browser = await chromium.launch({
     headless: !hardware,
@@ -80,17 +78,14 @@ export async function driver(
       i,
       keys: new Set(),
       frames: 0,
-      bytes: 0,
       inputs: 0,
       presses: 0,
-      maxSize: 0,
       get p() {
-        return Object.values(this.s?.players || {}).find((p) => p.i === i)
+        return this.s?.players[this.id]
       },
     }
     if (!refused) crew.push(a)
     function fault(message) {
-      message = message.replace(/reconnectionToken=[^&' ]+/g, 'reconnectionToken=[redacted]')
       if (a.offline && message.includes('ERR_INTERNET_DISCONNECTED')) {
         a.interruptions = (a.interruptions || 0) + 1
         return
@@ -107,12 +102,6 @@ export async function driver(
         return
       }
       if (
-        (refused || a.offline) &&
-        m.text().includes('Failed to load resource') &&
-        m.location().url.includes('matchmake')
-      )
-        return
-      if (
         m.type() === 'error' ||
         (!a.forcingLoss && /WebGLRenderer: Context Lost/i.test(m.text())) ||
         (m.type() === 'warning' && /WebGL|shader error|failed to|unable to/i.test(m.text()))
@@ -123,34 +112,30 @@ export async function driver(
       if (!a.offline && !page.isClosed() && !refused) fault(r.failure().errorText + ' ' + r.url())
     })
     page.on('response', (r) => {
-      if (r.status() >= 400) {
-        if (refused && r.url().includes('matchmake')) refusals.push(r.status())
-        else fault(r.status() + ' ' + r.url())
-      }
+      if (r.status() >= 400) fault(r.status() + ' ' + r.url())
     })
-    page.on('websocket', (sock) => {
-      sock.on('framesent', ({ payload: p }) => {
-        if (typeof p === 'string') return
-        if (p.toString('ascii', 2, 7) === 'input') {
-          a.input = unpack(p.subarray(7))
-          a.inputs++
+    prepareSeat?.(a)
+    await game.attach(
+      page,
+      ({ type, data }) => {
+        if (type === 'join') a.id = data.sessionId
+        if (type === 'snap') {
+          a.frames++
+          a.s = data
+          a.observe?.(data)
         }
-        if (p.toString('ascii', 2, 7) === 'press') {
-          a.press = unpack(p.subarray(7))
-          a.presses++
+        if (type === 'input' || type === 'press') {
+          a[type] = data
+          if (type === 'input') a.inputs++
+          else a.presses++
         }
-      })
-      sock.on('framereceived', ({ payload: p }) => {
-        if (typeof p === 'string') return
-        a.frames++
-        a.bytes += p.byteLength
-        a.maxSize = Math.max(a.maxSize, p.byteLength)
-        if (p.toString('ascii', 2, 6) === 'snap') a.s = unpack(p.subarray(6))
-        if (a.s && p.toString('ascii', 2, 7) === 'patch') a.s = receive(a.s, unpack(p.subarray(7)))
-        if (a.observe && a.s) a.observe(a.s)
-      })
-      onSocket?.(a, sock)
-    })
+        if (type === 'error') {
+          if (refused) refusals.push(data)
+          else fault(data)
+        }
+      },
+      relay,
+    )
     // A Playwright selector query can count as a user gesture in Chromium.
     // For autoplay checks, wait for the audio graph before touching the DOM.
     if (autoplayPolicy)
@@ -196,11 +181,9 @@ export async function driver(
       }
   }
   const network = () =>
-    crew.map(({ i, frames, bytes, maxSize, inputs, presses }) => ({
+    crew.map(({ i, frames, inputs, presses }) => ({
       i,
       frames,
-      bytes,
-      maxSize,
       inputs,
       presses,
     }))
@@ -222,7 +205,20 @@ export async function driver(
       }),
     )
   }
-  return { browser, open, invite, debug, crew, pair, errors, refusals, network, url, finishVideo }
+  return {
+    browser,
+    room: game.room,
+    open,
+    invite,
+    debug,
+    crew,
+    pair,
+    errors,
+    refusals,
+    network,
+    url,
+    finishVideo,
+  }
 }
 export async function ready(crew) {
   const [last, ...rest] = [...crew].reverse()

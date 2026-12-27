@@ -79,15 +79,15 @@ async function rectangle(page) {
   }
 }
 
-export async function camera(url, people, seat = 0) {
-  const d = await driver(url, {
+export async function camera(game, people, seat = 0) {
+  const d = await driver(game, {
     async prepareContext(ctx, i) {
       await ctx.addInitScript(() => localStorage.setItem('no-music', 'yes'))
       if (i === seat) await ctx.addInitScript(recordMix, 256000)
     },
   })
   try {
-    let link = url
+    let link = game.url
     for (let i = 0; i < people; i++) {
       const a = await d.open(link, i, ...(i === seat ? size : [896, 512]))
       if (!i) link = await d.invite(a)

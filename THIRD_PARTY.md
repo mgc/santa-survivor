@@ -37,11 +37,11 @@ The other nine clips come from seven field recordings under `art/field/`. The Fr
 | pack.mp3 | NPS and MSU Acoustic Atlas / Jennifer Jerrett, [wolves near Soda Butte](https://www.nps.gov/yell/learn/photosmultimedia/sounds-wolves.htm) | howl, chorus |
 | december.mp3 | NPS and MSU Acoustic Atlas / Jennifer Jerrett, [wolves outside Officer's Row on Christmas morning, 2013](https://www.nps.gov/yell/learn/photosmultimedia/sounds-wolves.htm) | december |
 
-Run `pnpm art:audio` with Python 3 and FFmpeg with libmp3lame installed. [art/foley.py](art/foley.py) contains the trims, filters, levels and loop overlaps. It creates 30 mono effects and 16 MP3 files alongside the five supplied PCM effects. The browser fetches everything from the game server. The playtest movies use the game pages' own final audio mix.
+Run `pnpm art:audio` with Python 3 and FFmpeg with libmp3lame installed. [art/foley.py](art/foley.py) contains the trims, filters, levels and loop overlaps. It creates 30 mono effects and 16 MP3 files alongside the five supplied PCM effects. The browser fetches these assets from the static site. The playtest movies use the game pages' own final audio mix.
 
 ## Code and dependencies
 
-The browser bundle includes Three.js, the Colyseus SDK and their dependencies. Vite emits the client dependencies' notices in `dist-game/third-party-licenses.md` on each build. Dependencies installed via pnpm retain their own license files. Server and art dependencies are listed in `package.json` and pinned in `pnpm-lock.yaml`.
+The browser uses Three.js for rendering and Automerge with Subduction for multiplayer. The build writes dependency notices to `dist-game/third-party-licenses.md` and `dist-game/worker-licenses.md`. Packages installed via pnpm retain their own license files. Dependencies for the game, local relay, tests and art tools are listed in `package.json` and pinned in `pnpm-lock.yaml`.
 
 Three's bundled Meshopt decoder carries the following license.
 

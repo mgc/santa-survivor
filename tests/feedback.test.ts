@@ -1,11 +1,11 @@
+import { beforeStep, MotionStream } from '../src/coop/motion.ts'
+import { replica } from './replica.ts'
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { pack, unpack } from 'msgpackr'
 import { needsSeek, scoreAt, upcoming } from '../src/score.ts'
 import { tune } from '../src/game/rules.ts'
 import { fire, hurt } from '../src/game/damage.ts'
 import { newWorld } from '../src/game/world.ts'
-import { receive, Frames } from '../src/wire.ts'
 import { Trial } from './simulation.ts'
 
 test('The waiting room loops the quiet winter theme and keeps the morning cue ready', () => {
@@ -137,34 +137,25 @@ test('Only health loss produces a spray, using the incoming direction and height
   assert.equal(s.blood.length, 0)
 })
 
-test('Spill patches append once, resynchronize after a full snapshot and stay bounded for a long fight', () => {
-  const t = new Trial()
+test('Spills arrive once even on repeated motion messages and stay bounded for a long fight', () => {
+  const t = new Trial(),
+    remote = new Trial()
   const { s, a, b } = t
-  const frames = new Frames()
-  assert.equal(frames.next(s), null)
-  let view = structuredClone(s)
+  const out = new MotionStream(),
+    incoming = new MotionStream()
   for (let i = 0; i < tune.maxSpills * 3; i++) {
-    const previous = view
+    const before = beforeStep(s)
     a.hp = 100
     hurt(s, a, 15, b)
     t.advance(24)
-    const p = frames.next(s)
-    if (p) {
-      assert.equal(p.spills?.length, 1)
-      const bytes = pack(p)
-      assert(bytes.length < 520)
-      view = receive(view, unpack(bytes))
-      assert.notDeepEqual(previous.blood, view.blood)
-    } else {
-      view = unpack(pack(s))
-    }
-    assert.deepEqual(view.blood, s.blood)
-    assert(view.blood.length <= tune.maxSpills)
-    assert(!frames.next(s)?.spills)
+    const packet = out.frame(t.game, a.id, before)!
+    assert.equal(packet.spills?.length, 1)
+    for (let j = 0; j < 2; j++) incoming.receive(remote.game, structuredClone(packet), a.id)
+    assert.deepEqual(remote.s.blood, s.blood)
+    assert(!out.frame(t.game, a.id, beforeStep(s))?.spills)
   }
-  assert.equal(s.blood.length, tune.maxSpills)
-  assert(pack(s.blood).length < 4096)
+  assert.equal(remote.s.blood.length, tune.maxSpills)
+  assert.deepEqual(replica(t.game).join().blood, [])
   t.next()
-  assert.equal(frames.next(s), null)
   assert.deepEqual(s.blood, [])
 })

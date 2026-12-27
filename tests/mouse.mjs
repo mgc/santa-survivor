@@ -1,3 +1,4 @@
+import { browserGame } from './browser-game.mjs'
 // Real clicks and pointer lock in the built app. Only the private room
 // fixture sets up positions, gear and an approaching wolf.
 import { assert, driver, gpu, ready, save, shot, sleep, tune, until } from './driver.mjs'
@@ -6,11 +7,8 @@ import { swings } from '../src/game/duel.ts'
 import { weaponStats } from '../src/game/damage.ts'
 import { mill, patches, wrap } from '../src/game/yard.ts'
 
-process.env.PORT = process.env.TEST_PORT ?? '4228'
-const { fixtures, Laboratory } = await import('./fixture.ts')
-const { url } = await import('../src/endpoint.ts')
-const game = await fixtures()
-const d = await driver(url)
+const game = await browserGame({ staged: true })
+const d = await driver(game)
 const checks = []
 function mark(name) {
   checks.push(name)
@@ -19,7 +17,7 @@ function mark(name) {
 try {
   const [red, blue] = await d.pair()
   await ready([red, blue])
-  const t = Laboratory.current
+  const t = game.room
   const r = red.page
   await r.bringToFront()
   await r.waitForFunction(() => document.hasFocus())
@@ -330,5 +328,5 @@ try {
   process.exitCode = 1
 } finally {
   await d.browser.close()
-  await game.gracefullyShutdown(false)
+  await game.close()
 }

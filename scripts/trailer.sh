@@ -8,7 +8,7 @@ if [[ "$GALLIUM_DRIVER" != d3d12 ]]; then
   echo "The 1080p capture needs GPU-PV. Use the standard browser suites for software rendering." >&2
   exit 1
 fi
-export PORT="${TEST_PORT:-4216}" EVIDENCE_DIR="${TAKE_DIR:-.work/trailer}"
+export EVIDENCE_DIR="${TAKE_DIR:-.work/trailer}"
 mkdir -p "$EVIDENCE_DIR"
 exec xvfb-run -a -s "-screen 0 3008x1440x24 -nolisten tcp" \
   bash -c 'export PRIVATE_STAGE="$DISPLAY"; exec node tests/trailer/record.mjs "$@"' -- "$@"

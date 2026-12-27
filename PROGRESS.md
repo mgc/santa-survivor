@@ -34,4 +34,4 @@ See [the workshop playtest](evidence/workshop/README.md) for current browser run
 
 The [human playtest](docs/playtest.md) remains open for a new crew to attempt an unaided delivery and decide whether to replay.
 
-[Phase 1](evidence/phase1/README.md) is preserved. See the [earlier playtest record](evidence/full/README.md) for measurements. The prototype and foundation use 4188 and 4189. The current build uses its own output directory and [port 4191](http://127.0.0.1:4191/).
+[Phase 1](evidence/phase1/README.md) is preserved. See the [earlier playtest record](evidence/full/README.md) for measurements. The prototype and foundation use 4188 and 4189. The current build uses its own output directory and [port 4210](http://127.0.0.1:4210/).

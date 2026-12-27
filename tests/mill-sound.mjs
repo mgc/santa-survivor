@@ -1,3 +1,4 @@
+import { browserGame } from './browser-game.mjs'
 // Two independent Web Audio destinations in a private room. The fixture
 // supplies a saw, one load of wood and listening positions. Queueing,
 // unloading, boosting and both production cycles run on the normal clock.
@@ -19,11 +20,8 @@ import {
 } from './driver.mjs'
 import { chest, mill } from '../src/game/yard.ts'
 
-process.env.PORT = process.env.TEST_PORT || '4228'
-const { url } = await import('../src/endpoint.ts')
-const { fixtures, Laboratory } = await import('./fixture.ts')
-const server = await fixtures()
-const d = await driver(url, { audio: true })
+const game = await browserGame({ staged: true })
+const d = await driver(game, { audio: true })
 const crew = d.crew
 const layers = ['clockwork', 'flywheel']
 const readings = {}
@@ -67,7 +65,7 @@ async function measure(a, label, test) {
 try {
   const [red, blue] = await d.pair()
   await ready(crew)
-  const t = Laboratory.current
+  const t = game.room
   const r = red.page
   const position = async (dx, dz) => {
     const x = mill.x + dx,
@@ -233,5 +231,5 @@ try {
   process.exitCode = 1
 } finally {
   await d.browser.close()
-  await server.gracefullyShutdown(false)
+  await game.close()
 }

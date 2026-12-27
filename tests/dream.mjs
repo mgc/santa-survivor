@@ -1,3 +1,4 @@
+import { browserGame } from './browser-game.mjs'
 // Isolated clock and shipments, two real browser seats. Jump to each bell,
 // then let both clients paint at normal speed. Blue prefers reduced motion.
 import {
@@ -15,16 +16,13 @@ import {
 } from './driver.mjs'
 import { tallyCues } from '../src/client/tally-timing.ts'
 import { stage } from '../src/game/orders.ts'
-process.env.PORT = process.env.TEST_PORT ?? '4207'
-const { fixtures, Laboratory } = await import('./fixture.ts')
-const { url } = await import('../src/endpoint.ts')
-const game = await fixtures()
-const d = await driver(url)
+const game = await browserGame({ staged: true })
+const d = await driver(game)
 const waitFor = (a, selector, text) =>
   a.page.locator(selector).filter({ hasText: text }).waitFor({ state: 'visible' })
 try {
   const [red, blue] = await d.pair()
-  const t = Laboratory.current
+  const t = game.room
   const report = {
     mode: 'dream',
     clock: 'isolated fixture',
@@ -164,5 +162,5 @@ try {
   await d.finishVideo()
 } finally {
   await d.browser.close()
-  await game.gracefullyShutdown(false)
+  await game.close()
 }

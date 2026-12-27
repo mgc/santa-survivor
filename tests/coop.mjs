@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import { readdirSync } from 'node:fs'
 import { chromium } from 'playwright'
 import { preview } from 'vite'
-import { relay } from '../scripts/relay.mjs'
+import { relay } from '../scripts/relay.ts'
 import { Shift } from '../src/game/shift.ts'
 import { createDoc } from '../src/coop/state.ts'
 

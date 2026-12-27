@@ -1,11 +1,9 @@
+import { browserGame } from './browser-game.mjs'
 // Hold real requests at two points during boot, then listen to the actual
 // Web Audio outputs under both Chromium autoplay policies.
 import { agree, assert, driver, fit, key, phase, shot, until } from './driver.mjs'
 
-process.env.PORT = process.env.TEST_PORT || '4307'
-const { url } = await import('../src/endpoint.ts')
-const { fixtures } = await import('./fixture.ts')
-const server = await fixtures()
+const game = await browserGame()
 const models = Promise.withResolvers()
 const match = Promise.withResolvers()
 async function hold(context, i) {
@@ -14,7 +12,7 @@ async function hold(context, i) {
     await models.promise
     await r.continue()
   })
-  await context.route('**/matchmake/create/workshop**', async (r) => {
+  await context.route('**/assets/worker-*.js', async (r) => {
     await match.promise
     await r.continue()
   })
@@ -35,12 +33,12 @@ const bell = (a, count) =>
     count,
   )
 async function checkLobby() {
-  const d = await driver(url, {
+  const d = await driver(game, {
     audio: true,
     autoplayPolicy: 'document-user-activation-required',
   })
   try {
-    const red = await d.open(url, 0)
+    const red = await d.open(game.url, 0)
     const { page } = red
     await page.waitForSelector('#enable-sound')
     await shot(red, 'waiting')
@@ -88,13 +86,13 @@ async function checkLobby() {
 }
 try {
   await checkLobby()
-  const d = await driver(url, {
+  const d = await driver(game, {
     audio: true,
     autoplayPolicy: 'no-user-gesture-required',
     prepareContext: hold,
   })
   try {
-    const opening = d.open(url, 0)
+    const opening = d.open(game.url, 0)
     await until(() => d.crew.length === 1)
     const [red] = d.crew
     const page = red.page
@@ -129,5 +127,5 @@ try {
   console.error(error)
   process.exitCode = 1
 } finally {
-  await server.gracefullyShutdown(false)
+  await game.close()
 }

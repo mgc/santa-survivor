@@ -76,7 +76,7 @@ Override `VITE_SYNC_URL` **at build time** to use another Subduction endpoint. F
 
 For a [static deployment](#deploy-to-a-static-host-or-cdn), use a secure WebSocket endpoint. The relay must support document sync and ephemeral messages. Its service name must match its WebSocket host, including a non-default port.
 
-A room link contains its document ID. Anyone with the ID and relay access can modify shared state. Use it with trusted players. Each tab remembers only its seat ID in session storage. No IndexedDB, WebRTC, signaling service or Colyseus game process is needed.
+A room link contains its document ID. Anyone with the ID and relay access can modify shared state. Use it with trusted players. Each tab remembers only its seat ID in session storage. The site only serves static files. Peers exchange the document and live updates through the relay.
 
 Allow about **33 minutes** for five shifts with two minutes between each pair of days, plus any siege. Each shift has four minutes of daylight and a final minute of dusk. Take as long as you need on **Dream Upgrades**. Daylight keeps running while you browse a station or map.
 
@@ -163,24 +163,27 @@ The design favors immediate local actions. Simultaneous hits and stock changes a
 ## Code map
 
 * [Game rules](src/game/) run directly in TypeScript without a browser, socket or renderer. [Rules](src/game/rules.ts), [recipes](src/game/recipes.ts) and [designs](src/game/designs.ts) hold timings, inputs, prices and the dependency graph. [Planner](src/game/planner.ts) budgets combined lines, debts, inventory, travel and production at dawn. [Simulation notes](docs/simulation.md) explain the defaults, exceptions and measured limits.
-* Each [Web Worker](src/coop/worker.ts) advances its own elf at 30 Hz. The pusher’s worker moves the sled and seats both riders. The first rider’s worker takes over when the handles are free. One elected peer runs wildlife, world timers, the mill, explosives and unoccupied sleds. [Prediction](src/client/prediction.ts) smooths remote players and bridges local worker ticks.
+* Each [Web Worker](src/coop/worker.ts) runs a [peer](src/coop/peer.ts) that advances its own elf at 30 Hz. The pusher’s worker moves the sled and seats both riders. The first rider’s worker takes over when the handles are free. One elected peer runs wildlife, world timers, the mill, explosives and unoccupied sleds. [Prediction](src/client/prediction.ts) smooths remote players and bridges local worker ticks.
 * The [Automerge document](src/coop/state.ts) stores shared game data. Local edits are applied immediately and synchronized through Subduction. [Motion](src/coop/motion.ts) broadcasts changed poses and short-lived effects. Complete poses refresh every 1.5 seconds and on joins. Player and enemy coordinates stay out of document history.
 * Follow one action from [keyboard or pointer](src/main.ts) through [target selection](src/game/interaction.ts) to [delivery](src/game/orders.ts). Both views receive the same tagged parcel and matching line. [Day HUD](src/client/day.ts), [guide](src/client/guide.ts), [tally](src/client/tally.ts) and [scene](src/scene.ts) read the local simulation state.
 * [Terrain](src/game/terrain.ts) and [yard](src/game/yard.ts) establish the paths, elevation, resources and collisions used by elves, sleds and scenery. [Camera](src/camera.ts), [rigs](src/elf.ts), [mill](src/factory.ts) and [endings](src/endings.ts) animate the crew and equipment in WebGL 2.
 
 ## Test a build
 
-Run `pnpm test` for the rules and merge tests. Run `pnpm exec playwright install chromium` if Chromium is missing. Then run `pnpm test:coop` to build and check a scripted six-elf campaign, followed by real browser workers using an isolated WebSocket relay. The latter covers movement, late joins, lost coordinator, six seats, simultaneous bow hits, practice reset, shared sled rides and steering handoffs.
+Run `pnpm test` for the game rules and Automerge merge tests. Install Chromium with `pnpm exec playwright install chromium` if needed. Then run `pnpm test:coop`. It builds the game and runs the following checks with private, in-memory relays where needed.
 
-## Earlier Colyseus verification and recordings
+* `pnpm test:race` exercises duplicate input, contested pickups, simultaneous spending, stale quotes, refunds, late arrivals, reconnects and rescue.
+* `pnpm test:seats` fills all six seats, waits for a real 60-second reservation to expire and checks that players can reclaim their seats after a disconnect.
+* `pnpm test:stream` runs two six-player campaigns. It compares shared state after each document change and loads a fresh replica at every phase.
+* `node tests/coop.mjs` runs the built workers in Chromium. It covers movement, late joins, coordinator departure, six seats, simultaneous hits, practice reset, shared sled rides and steering handoffs.
 
-The remaining verification instructions describe the original build and its evidence. The Colyseus servers and test dependencies remain for comparison. Browser harnesses that decode Colyseus frames require the original checkout.
+For a longer live check, `pnpm test:open-house` plays five full shifts with a changing crew. It takes about 34 minutes. These multiplayer reports default to `.work/`. The seeded balance simulation (`pnpm test:balance`) and asset validation (`pnpm validate`) also run independently of the site.
 
-Run `pnpm test`, `pnpm test:race`, `pnpm test:seats`, `pnpm test:stream`, `pnpm test:balance` and `pnpm validate` without the game running or alongside it. Run the race and seat checks sequentially as they each start a room on 4194. The race check includes a guest joining during a dive and the target disconnecting and returning. The seat check waits a minute for a real reservation to expire. Then it disconnects the entire group and verifies all six can reconnect. The stream check reconstructs each update for two simulated six-player runs in one room. The balance script is a seeded simulation. Results go to `evidence/full/`.
+With the built game running via `pnpm start`, `pnpm test:release` rebuilds from a separate copy using the frozen lockfile and the local pnpm cache. It compares every served file with both builds, including the optional graphics check if present. Use the same `PORT` for both commands if you override 4210. Run `pnpm test:static` to check the downloadable archive at the site root and under a nested path.
 
-With the built game running, `pnpm test:release` makes a separate copy of the sources in `.work/`, installs dependencies from the local pnpm cache using the frozen lockfile, builds again and checks every served file against both builds. It includes the optional graphics check if built. The [release manifest](evidence/workshop/checks/release.json) lists file sizes and hashes. This check requires an initial `pnpm install --frozen-lockfile` on the same machine.
+### Browser checks and recordings
 
-For the browser tests, install Chromium with `pnpm exec playwright install chromium` and have Xvfb, xauth and the Chromium system libraries available. Use the built game and leave `pnpm start` running in another terminal. Tests use separate Playwright browser contexts. Run suites in sequence. The fixture server is isolated on 4195, or 4395 for HUD. Override its port with `TEST_PORT`.
+Run `pnpm build` before these suites. They use Playwright Chromium, Xvfb, xauth and the Chromium system libraries. The [browser harness](tests/browser-game.mjs) starts its own static preview and loopback relay on free ports. Live checks run the built Web Workers. For staged scenes the [fixture](tests/fixture.ts) runs the same peer code in Node so it can set positions or advance the clock. Those controls stay out of the shipped game.
 
 | Command | What it checks |
 | --- | --- |
@@ -194,7 +197,7 @@ For the browser tests, install Chromium with `pnpm exec playwright install chrom
 | `pnpm test:workshop` | Two browsers share difficulty, compete for an emerging toy, hear the paper folding, swap tools with a full belt and chop a small tree for sticks |
 | `pnpm test:folding` · `pnpm test:aftermath` | Wrapping from both sides, scissors, teammate pickup, defeats on different terrain, late joins and replay |
 | `pnpm test:mill-sound` | Listen from two locations, help a running job and verify the machine falls silent. Uses FFmpeg and ffprobe to index the recording and check its streams |
-| `pnpm test:latency` | Two browsers, real invite and first handoff with 32–48 ms synthetic delay each way, then a movement timeout during a 1.4 s stall |
+| `pnpm test:latency` | Two browsers with 32–48 ms of delay each way. Check remote turns, a local stop during a 1.4 s stall and agreement after traffic resumes |
 | `pnpm test:context` | Force a WebGL interruption in one of two browsers, restore the view, then try reloading and recovering a dropped load |
 | `pnpm test:wipeout` | Two players fill part of the Medium order, face a wolf on the real clock, lose before the first bell and replay |
 | `pnpm test:hard` | Five shifts from a two-player Hard lobby using the normal controls and clock |
@@ -212,7 +215,7 @@ For the browser tests, install Chromium with `pnpm exec playwright install chrom
 | `pnpm test:field` | Fixture weapons, defenses, friendly fire, barrel, crawl, revive, sled and stack |
 | `pnpm test:trees` | Both elves see all ten harvestable oaks. Compare the lane and trail signs, then cut four loads to leave a stump |
 | `pnpm test:relocate` · `pnpm test:nightfall` | Both carriers move the same Split Crown barrel, test a chain reaction, preview the next order, see a hunting pair, watch enemies fall and check a late arrival and the next dawn |
-| `pnpm test:open-house` | Separate live SDK check. Reuse the original link for five real shifts, including creator departure, late arrivals, an ending and replay. Allow 34 minutes |
+| `pnpm test:open-house` | Live Automerge peers reuse one link for five real shifts, including creator departure, late arrivals, an ending and replay |
 | `pnpm test:invite` | The same invite across six screens, a late vote, siege, replay, full-room retry and a real seat timeout |
 | `pnpm test:practice` | All eight kits, weapon impacts, grenade retries and two players switching encounters in the practice room |
 | `pnpm test:krampus` | Two angles on a sweep, a jump over the stomp and a coal impact. The feedback test tries the dodge |
@@ -225,7 +228,7 @@ For the browser tests, install Chromium with `pnpm exec playwright install chrom
 | `pnpm test:skirmish` | A fixture reaches the shortfall, then the crew fights at actual speed. Replay and try waiting |
 | `pnpm test:perf` · `pnpm test:regions` · `pnpm test:panel` | Warmed frame intervals in a moving six-elf crew and siege, four trail checks, graphics panel |
 
-The seven full campaign scripts use the regular server. In the four pair campaigns, Red’s browser logs the actual starts of the field recordings, the score’s fade times and its peak gain per cue. The `sound` section of each report uses seconds from the first cue. `NIGHT_MS` delays the last Ready vote to the specified elapsed time after the bell. Omit it for faster voting. It cannot change the shift clock. For a four- or six-player playthrough, set `PROFILE_CLIENTS=1` to sample each Chromium client after garbage collection at each dawn and again on replay. These optional measurements exclude GPU memory. Test-only clock and setup methods live in [fixture.ts](tests/fixture.ts) and never run on the game server.
+The full campaign scripts use the browser workers and a private relay. In the four pair campaigns, Red’s browser logs the actual starts of the field recordings, the score’s fade times and its peak gain per cue. The `sound` section of each report uses seconds from the first cue. `NIGHT_MS` delays the last Ready vote to the specified elapsed time after the bell. Omit it for faster voting. It cannot change the shift clock. For a four- or six-player playthrough, set `PROFILE_CLIENTS=1` to sample each Chromium client after garbage collection at each dawn and again on replay. These optional measurements exclude GPU memory.
 
 Reports and unaltered browser images default to `evidence/full/<suite>/`. To preserve a run use a **different** output folder for each suite, such as `EVIDENCE_DIR=.work/second/yard pnpm test:browser`. The earlier [Phase 1 evidence](evidence/phase1/README.md) documents the two-player prototype and the old parity test at `playable-prototype`. That test deliberately compared One Shift rules and is retired from the current checks.
 
@@ -245,7 +248,7 @@ Install FFmpeg with libx264 and AAC support for video and motion review.
 
 Run `pnpm test:trailer` with FFmpeg and ffprobe to check the trailer offline. It verifies the MP4’s identity, timing, picture, sound, loudness and complete decode against the shot list.
 
-To record on the workspace GPU, build the game, then run `pnpm record:trailer` and `pnpm review:trailer`. Recording uses GPU-PV, a private Xvfb screen, FFmpeg with X11 capture and a temporary room on 4216. The title plates use C059 from URW Base 35 and DejaVu Sans. Allow several GB in `.work/trailer/` for 1920 × 1080 source footage, time codes, sound and cuts. Set `TAKE_DIR` on both steps to choose another directory. Re-record one take by name, for example `pnpm record:trailer orchard`. Use `CUT_ONLY=1 pnpm review:trailer` to assemble a smaller preview. See the [take plan](tests/trailer/plan.mjs), [capture code](tests/trailer/lens.mjs) and [finished shot list](evidence/full/review/santa-survivor-trailer.json). To leave the supplied trailer intact, set a separate `EVIDENCE_DIR` on the final review command.
+To record on the workspace GPU, build the game, then run `pnpm record:trailer` and `pnpm review:trailer`. Recording uses GPU-PV, a private Xvfb screen, FFmpeg with X11 capture and a private relay. The title plates use C059 from URW Base 35 and DejaVu Sans. Allow several GB in `.work/trailer/` for 1920 × 1080 source footage, time codes, sound and cuts. Set `TAKE_DIR` on both steps to choose another directory. Re-record one take by name, for example `pnpm record:trailer orchard`. Use `CUT_ONLY=1 pnpm review:trailer` to assemble a smaller preview. See the [take plan](tests/trailer/plan.mjs), [capture code](tests/trailer/lens.mjs) and [finished shot list](evidence/full/review/santa-survivor-trailer.json). To leave the supplied trailer intact, set a separate `EVIDENCE_DIR` on the final review command.
 
 For the unmodified player views and the other three films, run these steps in sequence.
 
@@ -271,7 +274,7 @@ Run `pnpm test:gallery` in Playwright Chromium to check video seeking, daily log
 
 The launchers use GPU-PV on supported WSL systems. Set `GPU_MODE=gpu` to require it, or `GPU_MODE=cpu` to exercise software rendering. A dismissible warning identifies known software renderers. In Chrome, check `chrome://settings/system`, enable graphics acceleration and relaunch between sessions. If WebGL 2 fails to start, follow the recovery prompt and reload. If the browser loses its 3D context during play, movement stops. The clock continues. A restored view keeps the session and clears local footprints. If the view stays frozen, the recovery panel offers to reload this tab. Your held bundle will drop in place.
 
-Run `pnpm build:check` **after** the normal build to add [the optional frame check](http://127.0.0.1:4210/check/) to the same server. A normal rebuild removes it. It creates a separate room, measures full and half drawing-buffer dimensions for the same view, restores resolution and offers a copyable local report. FPS counts rendering callbacks. The gap readings compare server updates with their arrival in this tab. For comparable frame tests, close other game tabs and let video recording finish first.
+Run `pnpm build:check` **after** the normal build to add [the optional frame check](http://127.0.0.1:4210/check/) to the same server. A normal rebuild removes it. It creates a separate room, measures full and half drawing-buffer dimensions for the same view, restores resolution and offers a copyable local report. FPS counts rendering callbacks. The gap readings compare simulation ticks with their arrival in this tab. For comparable frame tests, close other game tabs and let video recording finish first.
 
 ### Rebuild assets
 

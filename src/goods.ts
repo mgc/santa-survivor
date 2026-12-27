@@ -335,7 +335,7 @@ export function goods(scene: T.Scene, m: Models) {
     const straps = root.children[1]
     straps.visible = timber && n > 0 && n % 4 === 0
     straps.scale.y = 0.247 * (n / 4)
-    // Follow the actual load to the chest once the server has accepted
+    // Follow the actual load to the chest once the worker has accepted
     // it. Leave blocked items on the bed. No extra item copies are made.
     if (v.unloadedAt && root.userData.receipt !== v.unloadedAt) {
       const load = root.children.filter((o) => !o.visible && o.name.startsWith('cargo-')).reverse()

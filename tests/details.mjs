@@ -1,15 +1,13 @@
+import { browserGame } from './browser-game.mjs'
 // Two built clients, deterministic positions around the upgraded workshop.
-process.env.PORT = process.env.TEST_PORT || '4218'
 process.env.EVIDENCE_DIR ??= 'evidence/full/details'
 const { driver, ready, save, gpu, key, keys, look, shots, shot, sleep, assert, agree, until } =
   await import('./driver.mjs')
-const { url } = await import('../src/endpoint.ts')
-const { fixtures, Laboratory } = await import('./fixture.ts')
-const server = await fixtures()
-const d = await driver(url)
+const game = await browserGame({ staged: true })
+const d = await driver(game)
 try {
   const [red, blue] = await d.pair(1440, 810)
-  const room = Laboratory.current
+  const room = game.room
   await ready(d.crew)
   const report = {
     mode: 'details',
@@ -155,7 +153,7 @@ try {
   await key(red, 'v')
   await agree(d.crew, (a) => !a.s.sleds[0].riders.length)
   // Starting well outside the blast, drive on the ground for the
-  // entire collision. No fuse command or server-side event is injected.
+  // entire collision. No fuse command or scripted impact is injected.
   report.impacts = []
   for (const [side, button] of [
     [-1, 'g'],
@@ -216,5 +214,5 @@ try {
   assert.deepEqual(d.errors, [])
 } finally {
   await d.browser.close()
-  await server.gracefullyShutdown(false)
+  await game.close()
 }

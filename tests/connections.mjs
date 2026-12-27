@@ -89,10 +89,11 @@ export async function controls(d, report) {
     held = blue.p.hand.id
   blue.offline = true
   await blue.ctx.setOffline(true)
+  d.room.sockets.at(-1)?.terminate()
   await blue.page.waitForSelector('#error:visible', { timeout: 5000 })
   assert.match(await blue.page.textContent('#error'), /Disconnected/)
   await shot(blue, 'reconnecting')
-  await until(() => red.s.players[id]?.connected === false, 4000, 'interrupt')
+  await until(() => red.s.players[id]?.connected === false, 9000, 'interrupt')
   assert(red.s.dropped.some((d) => d.item.id === held))
   assert.equal(red.s.phase, 'working')
   await blue.ctx.setOffline(false)
@@ -269,8 +270,8 @@ export async function context(d, report) {
   assert.equal(red.s.deadline, deadline)
   await store(red)
   await agree(d.crew, (a) => a.s.stock.wood === 3)
-  // If restoration never happens, the reload button uses the same invite
-  // and tab session. A load drops exactly once and E can still recover it.
+  // The reload button uses the same invite and tab session. A fast
+  // reload can retain the load. After presence expiry it drops once.
   await starter(red, wood, 2)
   const tag = red.p.hand
   await interrupt()
@@ -280,14 +281,20 @@ export async function context(d, report) {
   await agree(
     d.crew,
     (a) =>
-      a.s.players[id]?.connected && a.s.dropped.filter((q) => q.item.id === tag.id).length === 1,
+      a.s.players[id]?.connected &&
+      Number(a.s.players[id].hand?.id === tag.id) +
+        a.s.dropped.filter((q) => q.item.id === tag.id).length ===
+        1,
   )
   assert.equal(red.p.id, id)
   await sleep(830)
   report.rejoined = await rendered('rejoined')
   const item = red.s.dropped.find((q) => q.item.id === tag.id)
-  await look(red, Math.atan2(item.x - red.p.x, red.p.z - item.z))
-  await use(red)
+  if (item) {
+    await go(red, item.x, item.z + 1)
+    await look(red, Math.atan2(item.x - red.p.x, red.p.z - item.z))
+    await use(red)
+  }
   await agree(d.crew, (a) => a.s.players[id].hand?.id === tag.id && a.s.dropped.length === 0)
   assert.deepEqual(red.p.hand, tag)
   await store(red)

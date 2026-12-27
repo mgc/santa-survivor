@@ -1,3 +1,5 @@
+import { replica } from './replica.ts'
+import { Shift } from '../src/game/shift.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Prediction } from '../src/client/prediction.ts'
@@ -7,7 +9,6 @@ import { recipes } from '../src/game/recipes.ts'
 import { tune } from '../src/game/rules.ts'
 import { newWorld } from '../src/game/world.ts'
 import { spawn } from '../src/game/yard.ts'
-import { Frames, receive } from '../src/wire.ts'
 
 test('rooms have independent finite stock, queues, serials and output hoppers', () => {
   const first = newWorld()
@@ -61,13 +62,12 @@ test('local prediction replays pending movement only, smooths five peers and for
   assert.equal(local.x, x)
 })
 
-test('wire patches reproduce exact snapshots after nested changes, nulls and roster edits', () => {
-  const s = newWorld(),
-    frames = new Frames()
-  s.players.a = newElf(0, 'a')
-  assert.equal(frames.next(s), null)
-  const first = structuredClone(s)
-  let view = first
+test('a replica and a late joiner agree after nested changes, nulls and roster edits', () => {
+  const game = new Shift(42)
+  const s = game.s
+  game.join('a')
+  const { sync, join } = replica(game)
+  const first = join()
   for (let i = 1; i < 200; i++) {
     s.now = i * 33
     s.players.a.x = i
@@ -77,10 +77,15 @@ test('wire patches reproduce exact snapshots after nested changes, nulls and ros
     s.stock.stick++
     if (i === 12) s.players.b = newElf(1, 'b')
     if (i === 20) delete s.players.b
-    const delta = frames.next(s)
-    view = delta ? receive(view, structuredClone(delta)) : structuredClone(s)
-    assert.deepEqual(view, s)
+    const view = sync()
+    assert.deepEqual(view.stock, s.stock)
+    assert.deepEqual(view.patches, s.patches)
+    assert.deepEqual(Object.keys(view.players), Object.keys(s.players))
+    assert.deepEqual(view.players.a.pack, s.players.a.pack)
+    assert.deepEqual(view.players.a.hand, s.players.a.hand)
+    assert.equal(view.players.a.x, spawn[0].x)
   }
+  assert.deepEqual(join().players, sync().players)
   assert.deepEqual(first.players.a, newElf(0, 'a'))
   assert.equal(first.stock.stick, 0)
 })

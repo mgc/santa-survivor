@@ -1,3 +1,4 @@
+import { browserGame } from './browser-game.mjs'
 // The ordinary seeded room rolls a flock on its second dawn. Skip the
 // uneventful shifts and the hike, then run the whole encounter in real time.
 import { execFileSync } from 'node:child_process'
@@ -23,19 +24,14 @@ import {
   until,
 } from './driver.mjs'
 
-process.env.PORT = process.env.TEST_PORT || '4229'
-const { url } = await import('../src/endpoint.ts')
-const { fixtures, Laboratory } = await import('./fixture.ts')
-
 // Keep the actual transitions and short-lived flashes received on both
-// sockets. Taking a screenshot must not cost the test a dive or a hit.
-function watch(seat, socket) {
+// peers. Taking a screenshot must not cost the test a dive or a hit.
+function watch(seat) {
   const legs = [],
     current = [],
     events = new Map()
   seat.flight = { legs, events, dives: [] }
-  socket.on('framereceived', () => {
-    const s = seat.s
+  seat.observe = (s) => {
     if (s?.phase !== 'working' || s.day !== 2) return
     for (const c of s.crows) {
       if (current[c.id]?.mode !== c.mode) {
@@ -45,7 +41,7 @@ function watch(seat, socket) {
       }
     }
     for (const f of s.flashes) if (f.kind === 'caw' || f.kind === 'crowHit') events.set(f.id, f)
-  })
+  }
 }
 
 async function calls(seat) {
@@ -86,8 +82,8 @@ async function film(page, seconds) {
   return { file, seconds, frames, bytes: Number(format.size), seat: 'Red' }
 }
 
-const server = await fixtures()
-const d = await driver(url, { audio: true, onSocket: watch })
+const game = await browserGame({ staged: true })
+const d = await driver(game, { audio: true, prepareSeat: watch })
 const crew = d.crew
 const both = (test, why, timeout = 5000) => agree(crew, test, timeout, why)
 const perched = (a) => a.s.crows.length === 3 && a.s.crows.every((c) => c.mode === 'perch')
@@ -95,7 +91,7 @@ const seconds = (ms) => +(ms / 1000).toFixed(3)
 const round = (n) => +n.toFixed(2)
 try {
   const [red, blue] = await d.pair(1440, 900)
-  const room = Laboratory.current
+  const room = game.room
   const report = {
     mode: 'crows',
     seed: 628,
@@ -367,14 +363,16 @@ try {
   }
   check('Both views agree on the alternating attacks during ten seconds of sustained flight.')
 
-  const lastCalls = await dawn(3)
-  for (const [seat, cues] of lastCalls.entries())
+  const dayThreeCalls = await dawn(3)
+  for (const [seat, cues] of dayThreeCalls.entries())
     assert(cues.length >= before[seat].length + 4, 'second takeoff and dive')
+  assert(crew.every((a) => perched(a) && !a.s.blood.length))
+  const lastCalls = await dawn(4)
   await frameRoosts()
   assert(crew.every((a) => !a.s.crows.length && !a.s.blood.length))
   assert.deepEqual(await Promise.all(crew.map(calls)), lastCalls)
   await shots(crew, 'empty')
-  check('Day three clears the flock and snow marks at the same overlook.')
+  check('Day three clears the snow marks. Day four leaves the same overlook quiet.')
   assert.deepEqual(d.errors, [])
   await save('crows', { ...report, network: d.network(), errors: d.errors })
 } catch (error) {
@@ -383,5 +381,5 @@ try {
   process.exitCode = 1
 } finally {
   await d.browser.close()
-  await server.gracefullyShutdown(false)
+  await game.close()
 }

@@ -276,7 +276,7 @@ if (final) {
     poster,
   ])
   const source =
-    'Real-time multiplayer gameplay on the built client. A private test server sets up the scenes, positions, equipment and time of day. The crew uses the game controls. Most shots hide the HUD. The edit adds titles and uses the game’s original score over live game effects.'
+    'Real-time multiplayer gameplay on the built client. The test fixture sets up the scenes, positions, equipment and time of day. The crew uses the game controls. Most shots hide the HUD. The edit adds titles and uses the game’s original score over live game effects.'
   const takes = Object.values(inputs).map(
     ({ name, seat, view, displayFps, p95, log, network, errors }) => ({
       name,

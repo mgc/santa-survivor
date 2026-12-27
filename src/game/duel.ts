@@ -65,7 +65,7 @@ export function guarding(p: Elf, now: number) {
 export function dodging(p: Elf, now: number) {
   return p.dodgeAt && now - p.dodgeAt < dodgeTime
 }
-// Check the instant of contact, independent of the next server tick.
+// Check the instant of contact, independent of the next simulation tick.
 // A dive comes from above. A ground attack requires facing its source.
 export function defense(p: Elf, at: number, source?: Vec) {
   if (p.dodgeAt && p.dodgeAt <= at && at - p.dodgeAt <= 185) return 'dodge'

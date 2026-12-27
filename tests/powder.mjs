@@ -1,3 +1,4 @@
+import { browserGame } from './browser-game.mjs'
 // Six real 1440 × 900 rendering and audio contexts on a shared GPU.
 // Each trio is at one of the actual courtyard barrels. Both light and
 // detonate under normal clock speed, without readback during measurement.
@@ -19,17 +20,14 @@ import {
 import { frames } from './sampling.mjs'
 import { tune } from '../src/game/rules.ts'
 
-process.env.PORT = process.env.TEST_PORT || '4212'
-const { url } = await import('../src/endpoint.ts')
-const { fixtures, Laboratory } = await import('./fixture.ts')
-const server = await fixtures()
-const d = await driver(url)
+const game = await browserGame({ staged: true })
+const d = await driver(game)
 try {
-  const red = await d.open(url, 0, 1440, 900)
+  const red = await d.open(game.url, 0, 1440, 900)
   const link = await d.invite(red)
   const size = process.env.BARREL_PAIR === '1' ? 2 : 6
   for (let i = 1; i < size; i++) await d.open(link, i, 1440, 900)
-  const t = Laboratory.current,
+  const t = game.room,
     crew = d.crew
   const report = {
     mode: 'powder',
@@ -128,5 +126,5 @@ try {
   process.exitCode = 1
 } finally {
   await d.browser.close()
-  await server.gracefullyShutdown(false)
+  await game.close()
 }

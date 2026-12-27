@@ -1,14 +1,12 @@
+import { browserGame } from './browser-game.mjs'
 // Isolated clock, built client, ordinary mouse drags, four viewport sizes.
 // From impl-v1 after a build, source scripts/graphics.sh and run
 // xvfb-run -a -s '-screen 0 1920x1200x24' node tests/sky.mjs
 import sharp from 'sharp'
-process.env.PORT = process.env.TEST_PORT || '4206'
 process.env.EVIDENCE_DIR ??= '.work/sky-review'
 const { driver, ready, save, gpu, look, shot, sleep, assert, agree, tune } =
   await import('./driver.mjs')
-const { url } = await import('../src/endpoint.ts')
 const { eve } = await import('./scenes.mjs')
-const { fixtures, Laboratory } = await import('./fixture.ts')
 // Count implausibly saturated cyan marks in the strip containing the
 // western and eastern cliffs. These three views caught the original ice
 // artifact. The cutoffs exclude blue sky, snow, sky haze, HUD and elf.
@@ -55,11 +53,11 @@ async function sample(a) {
     }
   })
 }
-const server = await fixtures()
-const d = await driver(url)
+const game = await browserGame({ staged: true })
+const d = await driver(game)
 try {
   const [red, blue] = await d.pair(1440, 900)
-  const room = Laboratory.current
+  const room = game.room
   await ready(d.crew)
   const report = {
     mode: 'sky',
@@ -216,5 +214,5 @@ try {
   for (const [view, n] of Object.entries(report.cyan)) assert(n < 24, view + ' cliff marks ' + n)
 } finally {
   await d.browser.close()
-  await server.gracefullyShutdown(false)
+  await game.close()
 }

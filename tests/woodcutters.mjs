@@ -1,17 +1,15 @@
+import { browserGame } from './browser-game.mjs'
 // The six-player route runs on day three. Its random dawn can be quiet.
 // Exercise the same trip with a guaranteed flock on the seeded second morning.
 import { agree, assert, driver, phase, ready, save, shots, tune, until } from './driver.mjs'
 import { watchRidge } from './campaign.mjs'
 import { timber } from './party.mjs'
 
-process.env.PORT = process.env.TEST_PORT || '4237'
-const { url } = await import('../src/endpoint.ts')
-const { fixtures, Laboratory } = await import('./fixture.ts')
-const server = await fixtures()
-const d = await driver(url)
+const game = await browserGame({ staged: true })
+const d = await driver(game)
 try {
   const [red, blue] = await d.pair()
-  const room = Laboratory.current
+  const room = game.room
   for (let i = 2; i < 6; i++) await d.open(red.page.url(), i)
   const crew = d.crew
   const gold = crew[3]
@@ -72,5 +70,5 @@ try {
   process.exitCode = 1
 } finally {
   await d.browser.close()
-  await server.gracefullyShutdown(false)
+  await game.close()
 }

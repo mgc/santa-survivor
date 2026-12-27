@@ -418,7 +418,7 @@ function fail(title: string, hint: string, button?: string) {
 }
 retry.onclick = () => {
   if (room || !art) return location.reload()
-  // A refused invite has no socket, so retry it without reloading the yard.
+  // Retry a refused invite without reloading the yard.
   retry.disabled = true
   retry.textContent = 'Joining…'
   void connect()
@@ -479,7 +479,7 @@ async function boot() {
     document.body.append(graphicsWarning('unavailable'))
     return
   }
-  // Keep consuming authoritative snapshots while the GPU is unavailable.
+  // Keep consuming worker snapshots while the GPU is unavailable.
   // Release held controls immediately so a walker can't run off blind.
   canvas.addEventListener('webglcontextlost', (event) => {
     event.preventDefault()

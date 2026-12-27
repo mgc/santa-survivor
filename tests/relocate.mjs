@@ -1,3 +1,4 @@
+import { browserGame } from './browser-game.mjs'
 // Walk a real Split Crown barrel to a new spot. Only the initial viewpoint
 // is staged. Both clients must see a single object with the same serial.
 import {
@@ -21,14 +22,11 @@ import {
 import { placement } from '../src/game/inventory.ts'
 import { split } from '../src/game/terrain.ts'
 
-process.env.PORT = process.env.TEST_PORT || '4266'
-const { url } = await import('../src/endpoint.ts')
-const { fixtures, Laboratory } = await import('./fixture.ts')
-const server = await fixtures()
-const d = await driver(url)
+const game = await browserGame({ staged: true })
+const d = await driver(game)
 try {
   const [red, blue] = await d.pair(1440, 900)
-  const t = Laboratory.current,
+  const t = game.room,
     crew = d.crew
   await ready(crew)
   const initial = red.s.barrels
@@ -127,5 +125,5 @@ try {
   process.exitCode = 1
 } finally {
   await d.browser.close()
-  await server.gracefullyShutdown(false)
+  await game.close()
 }

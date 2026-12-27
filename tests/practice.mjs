@@ -1,16 +1,12 @@
-// Run the same practice server as pnpm wolf, without touching a player's room.
+import { browserGame } from './browser-game.mjs'
 import { agree, assert, dist, driver, fit, key, keys, look, shot, until } from './driver.mjs'
 import { practiceKits, melee } from '../src/game/duel.ts'
 import { weaponStats } from '../src/game/damage.ts'
 
-process.env.PORT = process.env.TEST_PORT || '4398'
-const { PracticeRoom } = await import('./wolf-room.ts')
-const { serve } = await import('../src/workshop.ts')
-const { url } = await import('../src/endpoint.ts')
-const server = await serve(PracticeRoom)
-const d = await driver(url, { audio: true })
+const game = await browserGame({ practice: true })
+const d = await driver(game, { audio: true })
 try {
-  const red = await d.open(url, 0)
+  const red = await d.open(game.url, 0)
   const page = red.page
   const menu = page.locator('.duel-menu')
   const selected = (kit) => menu.locator('[data-kit="' + kit + '"][aria-pressed=true]').waitFor()
@@ -172,5 +168,5 @@ try {
   process.exitCode = 1
 } finally {
   await d.browser.close()
-  await server.gracefullyShutdown(false)
+  await game.close()
 }

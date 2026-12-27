@@ -7,7 +7,7 @@ Use one sheet per group of friends. Keep this page with the observer until the g
 
 ## Opening
 
-Open the [local yard](http://127.0.0.1:4191/) for the host. Let the host share the Invite with the other players. For loopback tests, use separate browser profiles on this computer. Each player needs control of their own window. A second machine needs a separately authorized connection to this same server. Do not hand out the route, example film or controls. Players can talk to each other and use any in-game help.
+Open the [local yard](http://127.0.0.1:4210/) for the host. Let the host share the Invite with the other players. For loopback tests, use separate browser profiles on this computer. Each player needs control of their own window. On another computer, use the same site build and relay. Copy the invite’s hash fragment onto the local site URL if the site addresses differ. Do not hand out the route, example film or controls. Players can talk to each other and use any in-game help.
 
 Allow about 33 minutes for five days of five minutes each with two minutes per night. A siege or a long vote can take the group past that estimate. Start the stopwatch when the first shift begins. Record elapsed time to the first successful deposit at the tree. If anyone outside the crew gives a hint, note what happened beforehand and mark later milestones as assisted. If no present reaches the tree, leave the time blank and note the last step the crew reached.
 

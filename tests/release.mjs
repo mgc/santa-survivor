@@ -5,7 +5,7 @@ import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { cp, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises'
 import { join, relative } from 'node:path'
-import { url } from '../src/endpoint.ts'
+const url = 'http://127.0.0.1:' + (process.env.PORT || 4210) + '/'
 
 async function files(folder) {
   return (await readdir(folder, { recursive: true, withFileTypes: true }))
@@ -28,7 +28,7 @@ try {
     'public',
     'src',
     'tests',
-    'server.ts',
+    'scripts',
     'tsconfig.json',
     'vite.config.ts',
     'pnpm-lock.yaml',

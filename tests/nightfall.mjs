@@ -1,3 +1,4 @@
+import { browserGame } from './browser-game.mjs'
 // Two clients use Dream Upgrades and play the dusk roll. Stage a shared
 // blast after the roll to inspect the fall, then join from the same link.
 import {
@@ -20,15 +21,12 @@ import {
 import { buy } from './journey.mjs'
 import { spawnEnemy } from '../src/game/combat.ts'
 
-process.env.PORT = process.env.TEST_PORT || '4258'
-const { url } = await import('../src/endpoint.ts')
-const { fixtures, Laboratory } = await import('./fixture.ts')
 const seed = 642
-const server = await fixtures(seed)
-const d = await driver(url)
+const game = await browserGame({ staged: true, seed })
+const d = await driver(game)
 try {
   const [red, blue] = await d.pair(1440, 900)
-  const t = Laboratory.current,
+  const t = game.room,
     crew = d.crew
   const log = { mode: 'nightfall', clock: 'isolated fixture', seed, preview: [], falls: [] }
   await ready(crew)
@@ -155,7 +153,9 @@ try {
   await until(() => green.p.x < -4.8)
   await look(green, bearing(green.p, { x: 0, z: 1 }), 30)
   await sleep(435)
-  assert.deepEqual(green.s.corpses, log.falls[0])
+  // Falls are live effects. A late joiner sees the deaths, without old animations.
+  assert.deepEqual(green.s.corpses, [])
+  assert.equal(green.s.enemies.length, 0)
   log.joinedAfterMs = green.s.now - log.falls[0][0].at
   await shots(crew, 'late')
   meet()
@@ -212,5 +212,5 @@ try {
   process.exitCode = 1
 } finally {
   await d.browser.close()
-  await server.gracefullyShutdown(false)
+  await game.close()
 }

@@ -1,3 +1,4 @@
+import { browserGame } from './browser-game.mjs'
 // Built game, two real seats and their audio destinations. A test-only clock
 // skips quiet minutes and provides encounters. Attacks, misses, detonation,
 // the reveal, a rescue and same-room replays use the usual controls.
@@ -26,11 +27,8 @@ import { combo } from './krampus.mjs'
 import { spawnEnemy } from '../src/game/combat.ts'
 import { stage } from '../src/game/orders.ts'
 
-process.env.PORT = process.env.TEST_PORT || '4208'
-const { url } = await import('../src/endpoint.ts')
-const { fixtures, Laboratory } = await import('./fixture.ts')
-const server = await fixtures()
-const d = await driver(url, { audio: true })
+const game = await browserGame({ staged: true })
+const d = await driver(game, { audio: true })
 const crew = d.crew
 const events = (a) => a.page.evaluate(() => window.readCues())
 const track = (a, n) => a.page.evaluate((name) => window.mixer(name), n)
@@ -65,7 +63,7 @@ const both = (fn, why, delay = 3600) => agree(crew, fn, delay, why)
 
 try {
   const [red, blue] = await d.pair()
-  const t = Laboratory.current
+  const t = game.room
   const report = {
     mode: 'feedback',
     clock: 'isolated fixture',
@@ -458,5 +456,5 @@ try {
   process.exitCode = 1
 } finally {
   await d.browser.close()
-  await server.gracefullyShutdown(false)
+  await game.close()
 }

@@ -7,7 +7,7 @@ import { clamp } from './game/geometry.ts'
 export type Cue = 'daybreak' | 'blue-hour' | 'last-stand' | 'dreams' | 'victory' | 'loss'
 export type Passage = { name: Cue; seconds: number; level: number; loop?: boolean }
 // Audio can keep playing while a browser paints a slow frame. The first
-// resumed frame may still carry an old server timestamp. Give the next
+// resumed frame may still carry an old simulation timestamp. Give the next
 // snapshot a chance to catch up before restarting the same passage.
 export function needsSeek(
   clock: { origin: number; driftSince?: number },

@@ -1,65 +1,63 @@
-// Long, transport-independent check for an omitted field in the patch stream.
-// Keep one decoder and one sender alive across two complete campaigns. Never
-// let the client reuse object references from the authoritative simulation.
+// Replay two complete campaigns through the Automerge projection. Poses and
+// short-lived effects travel separately and are tested in the motion suite.
 import assert from 'node:assert/strict'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { pack, unpack } from 'msgpackr'
-import { Frames, receive } from '../src/wire.ts'
+import { replica } from './replica.ts'
 import { tune } from '../src/game/rules.ts'
-import type { World } from '../src/game/world.ts'
 import { Expedition } from './expedition.ts'
 import { Trial } from './simulation.ts'
 import { fight } from './scripted-fight.ts'
 
 class Stream extends Trial {
-  readonly frames = new Frames()
-  private view?: World
-  private lastFull = 0
+  readonly remote = replica(this.game)
   private previous = -1
   stats = {
     updates: 0,
-    baselines: 0,
-    totalBytes: 0,
-    maxBytes: 0,
-    maxFullInterval: 0,
+    commits: 0,
     peakFlashes: 0,
     peakSpills: 0,
     peakCorpses: 0,
-    patchFalls: 0,
     phases: [] as string[],
   }
   sample() {
     const { s, stats } = this
-    const delta = this.frames.next(s)
-    const bytes = pack(delta ?? s)
-    const data = unpack(bytes)
+    stats.updates++
+    const view = this.remote.sync()
     if (this.previous !== s.round) {
-      assert.equal(delta, null)
       stats.phases.push(s.day + ' ' + s.phase)
       this.previous = s.round
+      const guest = this.remote.join()
+      assert.equal(guest.round, s.round)
+      assert.deepEqual(guest.orders, view.orders)
+      assert.deepEqual(guest.stock, view.stock)
     }
-    if (delta) {
-      stats.patchFalls += delta.falls?.length ?? 0
-      assert(this.view)
-      this.view = receive(this.view, data)
-    } else {
-      if (this.lastFull)
-        stats.maxFullInterval = Math.max(stats.maxFullInterval, Math.round(s.now - this.lastFull))
-      this.view = data as World
-      this.lastFull = s.now
-      stats.baselines++
+    if (stats.commits !== this.remote.commits) {
+      stats.commits = this.remote.commits
+      for (const k of [
+        'phase',
+        'round',
+        'day',
+        'stock',
+        'patches',
+        'orders',
+        'delivered',
+        'mill',
+        'shelf',
+        'owned',
+        'bank',
+        'tally',
+        'score',
+        'fold',
+        'deadline',
+      ] as const) {
+        assert.deepEqual(
+          JSON.parse(JSON.stringify(view[k])),
+          JSON.parse(JSON.stringify(s[k])),
+          k + ' at tick ' + stats.updates,
+        )
+      }
     }
-    // Ignore the distinction between -0 and 0 in motion data. All world
-    // values are JSON-safe and have a stable declaration order.
-    assert.equal(
-      JSON.stringify(this.view),
-      JSON.stringify(s),
-      'World divergence at frame ' + stats.updates,
-    )
-    stats.updates++
-    stats.totalBytes += bytes.length
-    stats.maxBytes = Math.max(stats.maxBytes, bytes.length)
     stats.peakFlashes = Math.max(stats.peakFlashes, s.flashes.length)
     stats.peakSpills = Math.max(stats.peakSpills, s.blood.length)
     stats.peakCorpses = Math.max(stats.peakCorpses, s.corpses.length)
@@ -143,10 +141,10 @@ const seconds = +((stream.s.now - start) / 1000).toFixed(2)
 const calendars = 10 * (tune.duration / 1000) + 8 * 90
 assert(seconds > calendars + combat.seconds)
 assert(stream.stats.updates > (calendars + combat.seconds) * tune.hz)
-assert(stream.stats.maxFullInterval <= 4000 + Math.ceil(1000 / tune.hz))
+assert(stream.stats.commits > 100)
 const report = {
   setup:
-    'Two six-seat runs at 30 Hz in the TypeScript simulation with same-room replays. Every decoded MessagePack field compared to the server on each update. Sizes count the encoded payload before Colyseus framing.',
+    'Two six-seat runs at 30 Hz in the TypeScript simulation with same-room replays. Reconstructed shared state after each Automerge change and loaded a fresh replica at every phase.',
   crew,
   seed,
   seconds,
@@ -154,7 +152,7 @@ const report = {
   freedom,
   ...stream.stats,
 }
-const directory = process.env.EVIDENCE_DIR || 'evidence/full'
+const directory = process.env.EVIDENCE_DIR || '.work/stream'
 await mkdir(directory, { recursive: true })
 await writeFile(join(directory, 'stream.json'), JSON.stringify(report, null, 2) + '\n')
 console.log(report)

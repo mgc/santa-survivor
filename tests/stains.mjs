@@ -1,3 +1,4 @@
+import { browserGame } from './browser-game.mjs'
 // Check the mark on actual snow. The count uses a fixed patch of the
 // Blue camera after both elves have stepped out of the landing zone.
 import sharp from 'sharp'
@@ -20,14 +21,11 @@ import {
 } from './driver.mjs'
 import { hurt } from '../src/game/damage.ts'
 import { tune } from '../src/game/rules.ts'
-process.env.PORT = process.env.TEST_PORT || '4208'
-const { url } = await import('../src/endpoint.ts')
-const { fixtures, Laboratory } = await import('./fixture.ts')
-const server = await fixtures()
-const d = await driver(url)
+const game = await browserGame({ staged: true })
+const d = await driver(game)
 try {
   const [red, blue] = await d.pair()
-  const t = Laboratory.current
+  const t = game.room
   const report = {
     mode: 'stains',
     clock: 'isolated fixture',
@@ -110,11 +108,13 @@ try {
   await blue.page.getByRole('button', { name: 'Enable music' }).click()
   await blue.page.getByRole('button', { name: 'Mute music' }).waitFor()
   await key(blue, 'x')
-  visible(await snow('rejoined'))
-  assert.deepEqual(red.s.blood, blue.s.blood)
+  // The live motion stream does not replay old hits on a fresh connection.
+  assert((await snow('rejoined')) < clean + 120)
+  assert.equal(red.s.blood.length, 1)
+  assert.deepEqual(blue.s.blood, [])
   // A saturated log can be crossed even when more than 128 attacks arrive
   // between two frames. Restore it to rule out an oversized stamp buffer.
-  t.change((s, [a, b]) => {
+  t.nextStep((s, [a, b]) => {
     for (let i = 0; i < tune.maxSpills + 22; i++) {
       b.hp = 100
       b.x = -6 + (i % 15) * 0.81
@@ -129,16 +129,15 @@ try {
   await sleep(1320)
   const covered = await snow('saturated')
   assert(covered > mark * 2)
-  // Rejoin again with the log at capacity. Landing positions are regenerated
-  // deterministically at the original world-space coordinates.
+  // Reload at capacity. The active peer keeps its bounded log.
   await blue.page.reload()
   await blue.page.waitForSelector('#play:visible', { timeout: 16000 })
   await agree(d.crew, (a) => a.s.players[blueId].connected && a.s.deadline === deadline)
   assert.equal(blue.p.id, blueId)
   await key(blue, 'j')
-  assert.deepEqual(red.s.blood, blue.s.blood)
-  const full = await snow('saturated-rejoined')
-  assert(Math.abs(full - covered) < covered * 0.08)
+  assert.equal(red.s.blood.length, tune.maxSpills)
+  assert.deepEqual(blue.s.blood, [])
+  assert((await snow('saturated-rejoined')) < clean + 120)
   t.advance(t.s.deadline - t.s.now)
   await phase(d.crew, 'tally')
   t.advance(tune.tally + 50)
@@ -164,5 +163,5 @@ try {
   process.exitCode = 1
 } finally {
   await d.browser.close()
-  await server.gracefullyShutdown(false)
+  await game.close()
 }

@@ -1,8 +1,7 @@
 // Each take starts in a fresh private room. Initial poses, gear and
 // time of day come from the test harness. After the slate we use the
-// regular game, real-time animation, server physics and normal controls.
-import { url } from '../../src/endpoint.ts'
-import { fixtures, Laboratory } from '../fixture.ts'
+// regular game, real-time animation, worker physics and normal controls.
+import { browserGame } from '../browser-game.mjs'
 import { camera, take } from './lens.mjs'
 import { afternoon } from './work.mjs'
 import { night } from './night.mjs'
@@ -12,13 +11,13 @@ const reel = { ...afternoon, ...night }
 const names = process.argv.slice(2)
 if (!names.length) names.push(...Object.keys(reel))
 for (const name of names) assert(Object.hasOwn(reel, name), 'Unknown take ' + name)
-const stage = await fixtures()
+const stage = await browserGame({ staged: true })
 try {
   for (const name of names) {
     const { players = 2, seat = 0, setup } = reel[name]
-    const d = await camera(url, players, seat)
+    const d = await camera(stage, players, seat)
     try {
-      const action = await setup(d, Laboratory.current)
+      const action = await setup(d, stage.room)
       await take(name, d, action)
     } catch (error) {
       console.error('Failed take', name, error)
@@ -29,5 +28,5 @@ try {
     }
   }
 } finally {
-  await stage.gracefullyShutdown(false)
+  await stage.close()
 }

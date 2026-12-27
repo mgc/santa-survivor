@@ -1,14 +1,12 @@
+import { browserGame } from './browser-game.mjs'
 // The fixture supplies the first two cars, spare toys and positions. The
 // last required parcel and the later extra reach the tree through E.
 import { stage } from '../src/game/orders.ts'
 import { bench, tree } from '../src/game/yard.ts'
 
-process.env.PORT = process.env.TEST_PORT || '4288'
 process.env.EVIDENCE_DIR ||= 'evidence/full/day-one'
 const { agree, assert, deliver, driver, fit, key, phase, ready, save, shot, sleep, tune } =
   await import('./driver.mjs')
-const { url } = await import('../src/endpoint.ts')
-const { fixtures, Laboratory } = await import('./fixture.ts')
 
 const headline = 'Great work, elves!'
 const subtitle = 'Make extra gifts. Stock up for tomorrow.'
@@ -92,11 +90,11 @@ async function celebrate(a) {
   await guide(a)
 }
 
-const server = await fixtures()
-const d = await driver(url, { prepareContext })
+const game = await browserGame({ staged: true })
+const d = await driver(game, { prepareContext })
 try {
   const [red, blue] = await d.pair(1440, 900)
-  const room = Laboratory.current
+  const room = game.room
   const link = red.page.url()
   const crew = d.crew
   const shared = (test, why) => agree(crew, test, 16000, why)
@@ -258,5 +256,5 @@ try {
   process.exitCode = 1
 } finally {
   await d.browser.close()
-  await server.gracefullyShutdown(false)
+  await game.close()
 }

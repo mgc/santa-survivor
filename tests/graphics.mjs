@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
 import { chromium } from 'playwright'
-import { url } from '../src/endpoint.ts'
+import { browserGame } from './browser-game.mjs'
+const game = await browserGame()
+const { url } = game
 import { mkdir, writeFile } from 'node:fs/promises'
 
 const folder = process.env.EVIDENCE_DIR || 'evidence/full/graphics'
@@ -27,6 +29,7 @@ try {
       return kind === 'webgl2' ? null : original.call(this, kind, ...args)
     }
   })
+  await game.attach(page)
   await page.goto(url)
   const warning = page.locator('#graphics-warning')
   await warning.getByText('WebGL 2 unavailable').waitFor()
@@ -75,4 +78,5 @@ try {
   console.log('WebGL recovery, CPU warning, settings copy, dismissal and invite passed', renderer)
 } finally {
   await browser.close()
+  await game.close()
 }

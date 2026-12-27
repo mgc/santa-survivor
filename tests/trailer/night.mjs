@@ -5,7 +5,9 @@ import { both, grown, pan, patch, places, weapon } from './stage.mjs'
 function dusk(t, left = 75) {
   grown(t.s)
   t.advance(t.s.deadline - t.s.now - left * 1000)
-  t.s.enemies = []
+  t.change((s) => {
+    s.enemies = []
+  })
 }
 const rival = (a, kind) => a.s.enemies.find((e) => e.kind === kind)
 
@@ -116,7 +118,9 @@ async function finalNight(d, t) {
   await phase(d.crew, 'tally')
   t.advance(tune.lastTally + 54)
   await phase(d.crew, 'siege')
-  t.s.enemies = t.s.enemies.filter((e) => e.kind === 'santa')
+  t.change((s) => {
+    s.enemies = s.enemies.filter((e) => e.kind === 'santa')
+  })
   return { red, blue, boss: () => rival(red, 'santa') }
 }
 async function approach(d, t) {

@@ -39,9 +39,9 @@ import { tune } from '../src/game/rules.ts'
 import type { Action } from '../src/game/player.ts'
 import type { Phase } from '../src/game/world.ts'
 
-// Deterministic movement scripts. No inventory or position writes, server
+// Deterministic movement scripts. No inventory or position writes,
 // shortcuts, forced deliveries or time acceleration inside the simulation.
-// Each yield is a real 1/30 s step of the same simulation used by Colyseus.
+// Each yield is a real 1/30 s step of the same simulation used by the browser worker.
 type Script = Generator<void, void, void>
 export type Strategy = 'balanced' | 'mechanical' | 'bankWisps' | 'lateVote' | 'debt' | 'wooden'
 type Plan = Record<Product, number>

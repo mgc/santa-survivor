@@ -41,7 +41,7 @@ test('both riders follow downhill runners between packets at 60 and 120 Hz', () 
     const dt = 1 / fps
     let rendered = sled.z
     for (let i = 0; i < tune.hz; i++) {
-      // Server snapshots at the maximum downhill speed.
+      // Worker snapshots at the maximum downhill speed.
       s.now += 1000 / tune.hz
       const step = 10.6 / tune.hz
       sled.z += step

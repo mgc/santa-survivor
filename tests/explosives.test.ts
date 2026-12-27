@@ -1,3 +1,5 @@
+import { replica } from './replica.ts'
+import { beforeStep, MotionStream } from '../src/coop/motion.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { creature, spawnEnemy } from '../src/game/combat.ts'
@@ -18,7 +20,6 @@ import { free } from '../src/game/movement.ts'
 import { tune } from '../src/game/rules.ts'
 import { slapTarget } from '../src/game/slap.ts'
 import { east } from '../src/game/yard.ts'
-import { Frames, receive } from '../src/wire.ts'
 import { Trial } from './simulation.ts'
 
 test('tool clicks light one fuse at melee distance, never from afar or through a wall', () => {
@@ -189,44 +190,38 @@ test('every melee weapon, aimed shot and grenade lights one fuse and leaves time
   }
 })
 
-test('competing hits never reset a fuse and the wire state survives flash expiry and reconnect', () => {
+test('competing hits never reset a fuse and the shared fuse survives flash expiry and reconnect', () => {
   const t = new Trial()
   const { a, b, s } = t
   const powder = s.barrels[0]
   t.by('a', powder, 7, 0)
   t.by('b', powder, 0, 1.5)
   a.hand = { kind: 'bow', id: ++s.serial }
-  const frames = new Frames()
-  let view = structuredClone(s)
-  assert.equal(frames.next(s), null)
-  function sync() {
-    const patch = frames.next(s)
-    assert(patch)
-    view = receive(view, structuredClone(patch))
-    assert.deepEqual(view, s)
-  }
+  const { sync, join } = replica(t.game)
+  const stream = new MotionStream()
   t.ok('b', 'f')
   t.ok('a', 'click', {}, a.yaw, 100)
   const due = s.now + tune.barrelFuse
-  sync()
-  assert.equal(view.barrels[0].explodeAt, due)
+  assert.equal(sync().barrels[0].explodeAt, due)
+  assert.equal(join().barrels[0].explodeAt, due)
   t.advance(tune.windup - 100)
   assert.equal(s.flashes.filter((f) => f.kind === 'fuse').length, 1)
   t.ok('a', 'click', {}, a.yaw, 1_200)
   assert(!s.flashes.some((f) => f.kind === 'fuse'))
   assert.equal(slapTarget(b, s), undefined)
   t.advance(700)
-  sync()
-  assert.equal(view.flashes.length, 0)
+  assert.equal(sync().barrels[0].explodeAt, due)
+  assert.equal(join().flashes.length, 0)
   t.game.disconnect(a.id, s.now + 1)
   t.game.join(a.id, s.now + 30)
-  sync()
-  assert.equal(view.barrels[0].explodeAt, due)
+  assert.equal(sync().barrels[0].explodeAt, due)
+  assert.equal(join().barrels[0].explodeAt, due)
+  const before = beforeStep(s)
   t.game.advance(due)
   t.game.advance(due)
-  sync()
-  assert.equal(view.barrels.length, 3)
-  assert.equal(view.flashes.filter((f) => f.kind === 'blast').length, 1)
+  const packet = stream.frame(t.game, a.id, before)
+  assert.equal(sync().barrels.length, 3)
+  assert.equal(packet?.flashes?.filter((f) => f.kind === 'blast').length, 1)
   assert.equal(b.hp, 56)
 })
 

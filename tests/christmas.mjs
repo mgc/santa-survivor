@@ -393,7 +393,7 @@ async function consequence(d, report, record, prefix) {
     await shot(red, 'barricade-charge')
     await until(() => boss().attackAt > red.s.now, 30000, 'no windup')
     await shot(red, 'barricade-attack')
-    // Broken walls remain in the world. Read the server timestamp of the
+    // Broken walls remain in the world. Read the simulation timestamp of the
     // last blow even if the barricade falls while watching Santa approach.
     await until(() => wall().hp === 0 || red.s.phase !== 'siege', 133000)
     record.siege.wallRemaining = wall().hp

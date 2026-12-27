@@ -41,8 +41,7 @@ export class Prediction {
   }
 
   suspend() {
-    // The room forgets the old socket's inputs and starts acknowledgements
-    // at zero on rejoin, even if the same workday is still in progress.
+    // Never replay pending inputs across a break in the worker snapshots.
     this.pending.length = 0
     this.remotes.clear()
     this.people = []

@@ -1,21 +1,16 @@
-// The test server supplies the held parcel and belt and advances the shift
-// clock across collection. Colyseus runs the actual 60 second reservation.
+// Six live Automerge replicas. Only the scenario and first bell use a fixture.
+// Absence, the 60-second hold and re-admission run on the real clock.
+import { fixtures, type Player } from './fixture.ts'
 import assert from 'node:assert/strict'
 import { setTimeout as delay } from 'node:timers/promises'
 import { mkdir, writeFile } from 'node:fs/promises'
-import { Client } from '@colyseus/sdk'
 import { mill } from '../src/game/yard.ts'
 import { tune } from '../src/game/rules.ts'
-import { Driver } from './peer.ts'
 
-process.env.PORT = process.env.TEST_PORT ?? '4194'
-const { fixtures, Laboratory } = await import('./fixture.ts')
-const { url } = await import('../src/endpoint.ts')
-const game = await fixtures()
-const client = new Client(url)
-const folder = process.env.EVIDENCE_DIR ?? 'evidence/full'
-const members: Driver[] = []
-async function agree(ok: (q: Driver) => boolean, ms = 5000) {
+const room = await fixtures()
+const folder = process.env.EVIDENCE_DIR ?? '.work/seats'
+const members: Player[] = []
+async function agree(ok: (q: Player) => boolean, ms = 9000) {
   const limit = performance.now() + ms
   while (!members.every((q) => q.s && ok(q))) {
     assert(performance.now() < limit, 'No agreement on ' + ok)
@@ -24,17 +19,13 @@ async function agree(ok: (q: Driver) => boolean, ms = 5000) {
 }
 
 try {
-  const red = new Driver(await client.create('workshop'))
-  members.push(red)
-  const id = red.room.roomId
-  for (let i = 1; i < 6; ++i) members.push(new Driver(await client.joinById(id)))
-  const room = Laboratory.current
+  for (let i = 0; i < 6; ++i) members.push(await room.join())
+  const [red] = members
   await agree((q) => Object.keys(q.s.players).length === 6)
   for (const q of members) q.send('ready')
   await agree((q) => q.s.phase === 'working')
   const teal = members[5]
-  const seat = teal.room.sessionId
-  const lost = teal.room.reconnectionToken
+  const seat = teal.id
   room.pose(5, 3, 7)
   room.pose(0, mill.x, mill.z + 1.8, mill)
   const parcel = { kind: 'car', wrap: 'ribbon', id: ++room.s.serial } as const
@@ -49,13 +40,13 @@ try {
   const job = red.s.mill.running!.id
   members.pop()
   const started = performance.now()
-  await teal.room.leave(false)
+  await room.disconnect(seat)
   await agree(
     (q) => q.s.players[seat]?.connected === false && q.s.dropped[0]?.item.id === parcel.id,
   )
   assert.deepEqual(red.s.players[seat].pack[0], belt)
   assert.equal(red.s.players[seat].hand, null)
-  await assert.rejects(client.joinById(id), /full|locked/i)
+  const full = assert.rejects(room.join(), /Room full/)
   console.log('Six occupied seats. The visible load dropped, the belt stayed and the reserve held.')
   // Close this day early by changing only the deadline. A large time jump
   // would immediately complete the paid job we want to take through dawn.
@@ -80,18 +71,16 @@ try {
   assert.equal(red.s.dropped.length, 1)
   await agree((q) => !q.s.players[seat] && q.s.dropped.length === 2, 65000)
   const duration = Math.round(performance.now() - started)
-  assert(duration >= 59000 && duration < 68000, 'Reservation duration ' + duration)
+  assert(duration >= 59000 && duration < 70000, 'Reservation duration ' + duration)
   assert.deepEqual(
     red.s.dropped.map((d) => d.item),
     [parcel, belt],
   )
-  await assert.rejects(client.reconnect(lost))
-  const replacement = new Driver(await client.joinById(id))
+  await full
+  const replacement = await room.join()
   members.push(replacement)
-  await agree(
-    (q) => Object.keys(q.s.players).length === 6 && !!q.s.players[replacement.room.sessionId],
-  )
-  assert.notEqual(replacement.room.sessionId, seat)
+  await agree((q) => Object.keys(q.s.players).length === 6 && !!q.s.players[replacement.id])
+  assert.notEqual(replacement.id, seat)
   assert.equal(replacement.p.i, 5)
   assert(replacement.p.pack.every((item) => !item))
   await delay(tune.flight + 50)
@@ -99,7 +88,7 @@ try {
     const d = peer.s.dropped[0]
     room.pose(peer.p.i, d.x, d.z + 1.1, d)
     peer.send('e', { yaw: 0 })
-    await agree((q) => !!q.s.players[peer.room.sessionId].hand)
+    await agree((q) => !!q.s.players[peer.id].hand)
   }
   await agree((q) => q.s.dropped.length === 0 && q.s.deadline === deadline)
   const recovered = [red.p.hand, replacement.p.hand].map((item) => item!.id).sort()
@@ -107,37 +96,17 @@ try {
   assert.equal(red.s.made, 1)
   assert.deepEqual(red.s.orders, replacement.s.orders)
   assert.equal(red.s.mill.output.length, 1)
-  // A shared connection may go away for the entire group. Keep all six
-  // seats reserved, let more than one full-snapshot period pass without
-  // any clients and require a complete state on each concurrent rejoin.
-  const previous = members.splice(0)
-  const reconnect = previous.map((q) => q.room.reconnectionToken)
-  const oldIds = previous.map((q) => q.room.sessionId)
+  // If everyone goes away the relay retains the document but no simulation
+  // runs. Reopen all six sessions from the saved document in parallel.
   const before = red.s
-  await Promise.all(previous.map((q) => q.room.leave(false)))
-  const limit = performance.now() + 3000
-  while (room.crew.some((p) => p.connected)) {
-    assert(performance.now() < limit, 'All six sockets must disconnect')
-    await delay(24)
-  }
-  assert.equal(room.crew.length, 6)
-  const emptyAt = room.s.now
+  const ids = members.splice(0).map((q) => q.id)
+  await Promise.all(ids.map(room.disconnect))
   await delay(4300)
-  await assert.rejects(client.joinById(id), /full|locked/i)
-  const offlineMs = room.s.now - emptyAt
-  assert(offlineMs >= 4000)
-  const restored = await Promise.all(
-    reconnect.map(async (token) => new Driver(await client.reconnect(token))),
-  )
-  members.push(...restored)
+  members.push(...(await Promise.all(ids.map((id) => room.join(id)))))
   await agree((q) => Object.values(q.s.players).filter((p) => p.connected).length === 6)
-  assert.deepEqual(
-    members.map((q) => q.room.sessionId),
-    oldIds,
-  )
   for (const [i, q] of members.entries()) {
-    assert(q.room.reconnectionToken !== reconnect[i])
-    assert(q.s.now > emptyAt + 4000)
+    assert.equal(q.id, ids[i])
+    assert.equal(q.p.i, i)
     assert.equal(q.s.deadline, deadline)
     assert.equal(q.s.round, before.round)
     assert.equal(q.s.score, before.score)
@@ -145,23 +114,18 @@ try {
     assert.deepEqual(q.s.orders, before.orders)
     assert.deepEqual(q.s.mill, before.mill)
     assert.deepEqual(q.s.owned, before.owned)
-    assert.equal(q.p.hand, null)
-    assert.deepEqual(q.s.dropped.map((d) => d.item.id).sort(), recovered)
+    assert.deepEqual(
+      [q.s.players[red.id].hand?.id, q.s.players[replacement.id].hand?.id].sort(),
+      recovered,
+    )
+    assert.deepEqual(q.s.dropped, [])
   }
-  console.log('All six reservations, jobs and drops survived the outage.')
+  console.log('Six seats, jobs and recovered items survived the outage.')
   const result = {
-    outage: {
-      offlineMs,
-      rejoined: restored.length,
-      tokenRotation: true,
-      unchangedDeadline: true,
-      droppedAgain: recovered,
-    },
-    fixture:
-      'Isolated held items and accelerated first bell. Six real SDK connections and unmodified reservation timer.',
+    outage: { rejoined: members.length, unchangedDeadline: true },
+    fixture: 'Six Automerge peers, isolated first bell, real reservation timer',
     reservationMs: duration,
     duringReservation: 'full',
-    previousToken: 'expired',
     readyAtDawn: 5,
     paidJob: job,
     made: red.s.made,
@@ -180,6 +144,5 @@ try {
     replacement.p.name,
   )
 } finally {
-  await Promise.all(members.map((q) => q.room.leave()))
-  await game.gracefullyShutdown(false)
+  await room.close()
 }

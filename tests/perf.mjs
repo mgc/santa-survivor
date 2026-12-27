@@ -1,7 +1,6 @@
-// Measure actual, unscaled frames in the built game. Four additional SDK
+// Measure actual, unscaled frames in the built game. Four additional Automerge
 // seats walk between alternating points. They do not render a second, third,
 // fourth and fifth copy of the same scene on the GPU under measurement.
-import { Client } from '@colyseus/sdk'
 import {
   assert,
   agree,
@@ -80,12 +79,10 @@ export async function measure(d, report, room) {
   const siege = !!room
   const peers = []
   let driving = true
-  const client = new Client(d.url)
   let timer
   try {
     for (let i = 0; i < 4; i++) {
-      const q = await client.joinById(new URL(a.page.url()).hash.slice(1))
-      q.onMessage('*', () => {})
+      const q = await d.room.join(undefined, new URL(a.page.url()).hash.slice(1))
       peers.push({ q, seq: 0, dir: i % 2 ? 1 : -1, x: [1, -3, 3, -1][i], z: [5, 7, 9, 11][i] })
     }
     await agree(d.crew, (v) => Object.keys(v.s.players).length === 6)
@@ -98,7 +95,7 @@ export async function measure(d, report, room) {
       const s = a.s
       for (const peer of peers) {
         const { q } = peer
-        const p = s.players[q.sessionId]
+        const p = s.players[q.id]
         if (!p?.connected || !p.hp) continue
         if (dist(p, peer) < 0.61 || Math.abs(p.x) > 12) {
           peer.dir *= -1
@@ -109,14 +106,20 @@ export async function measure(d, report, room) {
         const friend =
           siege && Object.values(s.players).find((v) => !v.hp && dist(p, v) < tune.reach.elf)
         if (friend)
-          q.send('press', { key: 'e', round: s.round, seq: ++peer.seq, yaw: bearing(p, friend) })
+          q.peer.command({
+            type: 'press',
+            data: { key: 'e', round: s.round, seq: ++peer.seq, yaw: bearing(p, friend) },
+          })
         const yaw = bearing(p, peer)
-        q.send('input', {
-          round: s.round,
-          seq: ++peer.seq,
-          yaw,
-          x: Math.sin(yaw),
-          z: -Math.cos(yaw),
+        q.peer.command({
+          type: 'input',
+          data: {
+            round: s.round,
+            seq: ++peer.seq,
+            yaw,
+            x: Math.sin(yaw),
+            z: -Math.cos(yaw),
+          },
         })
       }
     }
@@ -138,7 +141,7 @@ export async function measure(d, report, room) {
     const walking = Promise.all([sides(a, 1170), sides(b, 2070)])
     await sleep(3900)
     await shot(a, siege ? 'siege' : 'yard')
-    const begin = { bytes: a.bytes, frames: a.frames, now: a.s.now }
+    const begin = { bytes: d.room.bytes, frames: a.frames, now: a.s.now }
     const sample = async () => {
       const moving = [],
         monsters = [],
@@ -173,13 +176,15 @@ export async function measure(d, report, room) {
     const sampling = sample()
     report.warmupMs = 3900
     report.players = 6
-    report.driver = { browsers: 2, additionalSdk: 4, secondView: await gpu(b) }
+    report.driver = { browsers: 2, additionalPeers: 4, secondView: await gpu(b) }
     const interval = await frames(a.page, 10000)
     driving = false
     report.frame = interval
     report.scene = await sampling
     report.inbound = {
-      perSecond: +(((a.bytes - begin.bytes) * 1000) / (a.s.now - begin.now)).toFixed(2),
+      relayBytesPerSecond: +(((d.room.bytes - begin.bytes) * 1000) / (a.s.now - begin.now)).toFixed(
+        2,
+      ),
       updatesPerSecond: +(((a.frames - begin.frames) * 1000) / (a.s.now - begin.now)).toFixed(2),
     }
     await walking
@@ -198,7 +203,7 @@ export async function measure(d, report, room) {
   } finally {
     driving = false
     clearInterval(timer)
-    await Promise.all(peers.map(({ q }) => q.leave()))
+    await Promise.all(peers.map(({ q }) => d.room.disconnect(q.id)))
   }
 }
 

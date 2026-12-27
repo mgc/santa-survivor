@@ -1,3 +1,4 @@
+import { browserGame } from './browser-game.mjs'
 import { driver, shot, ready, save, fit, gpu, sleep, assert, agree } from './driver.mjs'
 const mode = process.argv[2] || 'full'
 const fullCalendar = ['campaign', 'catchup', 'hard'].includes(mode)
@@ -22,21 +23,18 @@ const isolated = [
   'tableau',
   'empty',
 ].includes(mode)
-if (isolated) process.env.PORT = process.env.TEST_PORT || '4195'
-const { url } = await import('../src/endpoint.ts')
-const fixtures = isolated ? await import('./fixture.ts') : null
 // A pair at the Fen in both Christmas Eve runs, on opposite sides of the water.
 const seed = mode === 'christmas' ? 20 : undefined
-const server = fixtures ? await fixtures.fixtures(seed) : null
+const game = await browserGame({ staged: isolated, seed })
 // Red keeps the same page open throughout all three pair campaigns.
 const survey = fullCalendar || mode === 'recovery' || mode === 'skirmish'
-const d = await driver(url, { audio: mode === 'full', survey })
+const d = await driver(game, { audio: mode === 'full', survey })
 try {
   const report = { mode, seed, clock: isolated ? 'isolated fixture' : 'live', errors: d.errors }
   if (mode === 'panel') {
     await (await import('./perf.mjs')).panel(d, report)
   } else if (mode === 'look') {
-    const a = await d.open(url, 0)
+    const a = await d.open(game.url, 0)
     await sleep(320)
     await shot(a, 'spawn')
   } else if (mode === 'relay') {
@@ -56,7 +54,7 @@ try {
       report.lobby = await fit(red, ['#lobby > section', '#ready', '#room', '#invite'])
       await shot(red, 'lobby')
     }
-    const room = fixtures?.Laboratory.current
+    const room = isolated ? game.room : undefined
     const level = mode === 'hard' ? 'hard' : mode === 'wipeout' ? 'medium' : 'easy'
     if (level !== 'easy') {
       await blue.page.click('[data-difficulty="' + level + '"]')
@@ -102,5 +100,5 @@ try {
   process.exitCode = 1
 } finally {
   await d.browser.close()
-  if (server) await server.gracefullyShutdown(false)
+  await game.close()
 }

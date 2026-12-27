@@ -1,3 +1,4 @@
+import { replica } from './replica.ts'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {
@@ -12,7 +13,6 @@ import { dist } from '../src/game/geometry.ts'
 import { free } from '../src/game/movement.ts'
 import { tune } from '../src/game/rules.ts'
 import { timber } from '../src/game/yard.ts'
-import { Frames, receive } from '../src/wire.ts'
 import { Trial } from './simulation.ts'
 
 function ridge() {
@@ -108,10 +108,8 @@ test('all three branches lead to staggered, clocked flights, then a smooth retur
   const calls: number[] = [],
     times: number[] = [],
     hits: number[] = []
-  const frames = new Frames()
-  let view = structuredClone(s),
-    changes = 0
-  frames.next(s)
+  const { sync } = replica(t.game)
+  let changes = 0
   for (let i = 0; i < 13 * tune.hz; i++) {
     if (i === 8 * tune.hz) t.by('a', timber, 0, 11)
     const previous = s.crows
@@ -119,8 +117,7 @@ test('all three branches lead to staggered, clocked flights, then a smooth retur
     t.step()
     assert.deepEqual(previous, before)
     if (previous !== s.crows) changes++
-    const patch = frames.next(s)
-    view = patch ? receive(view, structuredClone(patch)) : structuredClone(s)
+    const view = sync()
     assert.deepEqual(view.crows, s.crows)
     assert(s.crows.filter((c) => c.mode === 'dive').length <= 1)
     for (const c of s.crows) {

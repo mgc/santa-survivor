@@ -1,3 +1,4 @@
+import { browserGame } from './browser-game.mjs'
 // Put the crew at representative places in the valley, then let the
 // room handle the last hit, the ending and the vote on each client.
 import { agree, assert, driver, gpu, phase, ready, save, shot, sleep } from './driver.mjs'
@@ -5,14 +6,11 @@ import { spawnEnemy } from '../src/game/combat.ts'
 import { hurt } from '../src/game/damage.ts'
 import { settle } from '../src/game/orders.ts'
 
-process.env.PORT = process.env.TEST_PORT || '4272'
-const { url } = await import('../src/endpoint.ts')
-const { Laboratory, fixtures } = await import('./fixture.ts')
-const server = await fixtures()
-const d = await driver(url)
+const game = await browserGame({ staged: true })
+const d = await driver(game)
 try {
   const [red, blue] = await d.pair(1440, 810)
-  const room = Laboratory.current
+  const room = game.room
   await ready(d.crew)
   const view = await gpu(red)
   const scenes = []
@@ -117,5 +115,5 @@ try {
   process.exitCode = 1
 } finally {
   await d.browser.close()
-  await server.gracefullyShutdown(false)
+  await game.close()
 }

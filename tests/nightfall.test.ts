@@ -1,13 +1,13 @@
+import { beforeStep, MotionStream } from '../src/coop/motion.ts'
+import { replica } from './replica.ts'
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { pack, unpack } from 'msgpackr'
 import { spawnEnemy, wildlife } from '../src/game/combat.ts'
 import { blast, bodyRadius, shotTargets, strike } from '../src/game/damage.ts'
 import { dist } from '../src/game/geometry.ts'
 import { free } from '../src/game/movement.ts'
 import { tune } from '../src/game/rules.ts'
-import { newWorld, type World } from '../src/game/world.ts'
-import { Frames, receive } from '../src/wire.ts'
+import { newWorld } from '../src/game/world.ts'
 import { Trial } from './simulation.ts'
 
 test('two extra wolves arrive only from day three, sometimes pairing on the same trail', () => {
@@ -55,31 +55,32 @@ test('the same dead pack stays out of targeting and persists through the vote un
   const a = spawnEnemy(s, 'wolf', { x: -2, z: 6 })
   const b = spawnEnemy(s, 'bear', { x: 0, z: 6 })
   const c = spawnEnemy(s, 'wolf', { x: 2, z: 6 })
-  const frames = new Frames()
-  assert.equal(frames.next(s), null)
-  let view: World = unpack(pack(s))
+  const stream = new MotionStream(),
+    incoming = new MotionStream()
+  const remote = new Trial()
+  const start = beforeStep(s)
   strike(s, c, 150, at, 2)
   blast(s, at)
   strike(s, b, 500, at)
   t.step()
-  const diff = frames.next(s)!
+  const diff = stream.frame(t.game, 'a', start)!
   assert.deepEqual(
     diff.falls?.map((q) => q.id),
     [c.id, a.id, b.id],
   )
-  view = receive(view, unpack(pack(diff)))
+  incoming.receive(remote.game, structuredClone(diff), 'a')
+  const view = remote.s
   assert.deepEqual(view.corpses, s.corpses)
   assert.deepEqual(s.enemies, [])
   assert.deepEqual(shotTargets(s, t.a, 'shotgun'), [])
   assert(free(a, bodyRadius('wolf'), s))
   t.step(45)
   assert.equal(s.flashes.length, 0)
-  assert(!frames.next(s)!.falls)
+  assert(!stream.frame(t.game, 'a', beforeStep(s))?.falls)
   const before = structuredClone(view.corpses)
   t.game.join('c', s.now)
   t.ids.push('c')
-  assert.equal(frames.next(s), null)
-  assert.deepEqual(unpack(pack(s)).corpses, before)
+  assert.deepEqual(replica(t.game).join().corpses, [])
   t.bell()
   t.reveal()
   assert.equal(s.phase, 'snowflake')
@@ -115,17 +116,20 @@ test('an exceptionally long siege keeps a bounded list and only transmits each n
   const t = new Trial()
   t.siege()
   const s = t.s
-  const frames = new Frames()
-  frames.next(s)
-  let view = structuredClone(s)
+  const out = new MotionStream(),
+    incoming = new MotionStream()
+  const remote = new Trial()
+  remote.siege()
+  const view = remote.s
   for (let index = 0; index < tune.maxCorpses + 16; index++) {
+    const before = beforeStep(s)
     const guard = spawnEnemy(s, 'minion', { x: 1, z: 0 })
     strike(s, guard, 99, t.a)
     s.enemies.pop()
     s.flashes = []
-    const patch = frames.next(s)!
+    const patch = out.frame(t.game, 'a', before)!
     assert.equal(patch.falls?.length, 1)
-    view = receive(view, unpack(pack(patch)))
+    incoming.receive(remote.game, structuredClone(patch), 'a')
   }
   assert.equal(view.corpses.length, tune.maxCorpses)
   assert.deepEqual(view.corpses, s.corpses)

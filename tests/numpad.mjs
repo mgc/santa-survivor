@@ -1,18 +1,16 @@
+import { browserGame } from './browser-game.mjs'
 // Use two independent browser profiles. Watch the actual commands sent to
 // the room, including navigation key values reported with Num Lock off.
 import { assert, driver, ready, shot, sleep, until } from './driver.mjs'
 import { chest, wood } from '../src/game/yard.ts'
 import { spawnEnemy } from '../src/game/combat.ts'
 
-process.env.PORT = process.env.TEST_PORT ?? '4321'
-const { fixtures, Laboratory } = await import('./fixture.ts')
-const { url } = await import('../src/endpoint.ts')
-const game = await fixtures()
-const d = await driver(url)
+const game = await browserGame({ staged: true })
+const d = await driver(game)
 try {
   const [red, blue] = await d.pair()
   const page = red.page
-  const t = Laboratory.current
+  const t = game.room
   const press = (key) => page.keyboard.press(key)
   const text = (selector, hasText) => page.locator(selector).filter({ hasText }).waitFor()
   const toggle = page.getByRole('switch', { name: 'Left-handed numpad' })
@@ -250,5 +248,5 @@ try {
   process.exitCode = 1
 } finally {
   await d.browser.close()
-  await game.gracefullyShutdown(false)
+  await game.close()
 }
