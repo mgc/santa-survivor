@@ -18,7 +18,9 @@ import {
   timberSites,
   timberStep,
   timberTarget,
+  trunkSize,
 } from '../src/game/timber.ts'
+import { smallTrees } from '../src/game/yard.ts'
 import { Trial } from './simulation.ts'
 
 const site = timberSites[0]
@@ -189,6 +191,99 @@ test('the bell closes a mid-air fall once. No impact or damage carries over into
   assert.equal(s.patches[site.id], 15)
   assert.deepEqual(timberPose(site, f, s.now), f.rest)
   assert.equal(timberShock(s, t.b, s.now), 0)
+})
+
+test('a short trunk downs the cutter, but misses someone beyond the tip or under a bough', () => {
+  for (const id of ['forest3', 'forest20', 'forest284', 'forest302']) {
+    const t = new Trial(4)
+    const { s } = t
+    const tree = smallTrees.get(id)!
+    const size = trunkSize(id)
+    const cutter = t.by('a', tree, 0, -1.76)
+    const rescuer = t.by('b', tree, 1.7, 0)
+    const side = t.by('c', tree, 1.3, -1.8)
+    const beyond = t.by('d', tree, 0, -size.length - 2)
+    cutter.hand = { kind: 'axe', id: ++s.serial }
+    t.ok('a', 'click', { choice: id })
+    assert.equal(s.timber[id].notch, bearing(tree, cutter))
+    assert.equal(s.dropped.length, 1)
+    t.ok('a', 'click', { choice: id }, cutter.yaw, tune.chopDelay)
+    const f = s.timber[id].fall!
+    assert.equal(f.site, id)
+    assert.equal(s.patches[id], 3)
+    t.advance(f.end - s.now)
+    assert.deepEqual(f.hits, ['a'], id)
+    assert(cutter.knock && dist(cutter.knock.from, cutter) > 1, id)
+    for (const p of [rescuer, side, beyond]) assert.equal(p.hp, 100)
+    t.advance(tune.knockTime + 1)
+    t.by('b', cutter, 1.25, 0)
+    assert.equal(target(rescuer, s)?.kind, 'revive')
+    t.ok('b', 'e')
+    assert.equal(cutter.hp, 50)
+    assert.equal(cutter.knock, null)
+  }
+})
+
+test('stick trees give a faint local pulse that dies away well before a timber shock', () => {
+  const peak = (p: typeof site) => {
+    const { s } = new Trial()
+    const tree = { at: s.now, notch: 0 }
+    const f = fell(p, tree, ++s.serial, s.now)
+    s.timber[p.id] = { ...tree, fall: f }
+    const at = alongBole(f.rest, f.yaw, 1)
+    const pulse = (ms: number, offset = 0) =>
+      Math.abs(timberShock(s, { x: at.x + offset, z: at.z }, f.impact + ms))
+    if (p.item === 'stick') {
+      assert.equal(pulse(-1), 0)
+      assert.equal(pulse(20, 9), 0)
+      assert.equal(pulse(210), 0)
+      assert(pulse(20, 6) < pulse(20) * 0.5)
+    } else {
+      assert(pulse(20, 9) > 0.5 && pulse(210) > 0.02)
+    }
+    return Math.max(...Array.from({ length: 460 }, (_, i) => pulse(i)))
+  }
+  const large = peak(site)
+  for (const p of [
+    smallTrees.get('forest302')!,
+    smallTrees.get('forest3')!,
+    smallTrees.get('forest284')!,
+  ]) {
+    const small = peak(p)
+    assert(small > 0 && small < 0.06 * large)
+  }
+})
+
+test('every stick tree settles on local terrain with a usable trunk that shrinks over three cuts', () => {
+  const { s } = new Trial()
+  for (const p of smallTrees.values()) {
+    const size = trunkSize(p.id)
+    const lengths = [0, 1, 2, 3].map((n) => logLength(n, size))
+    assert.equal(lengths[0], 0)
+    assert(
+      lengths[0] < lengths[1] &&
+        lengths[1] < lengths[2] &&
+        lengths[2] < lengths[3] &&
+        lengths[3] < size.length,
+    )
+    for (const notch of [0, p.x, Math.PI, -p.z]) {
+      const f = fell(p, { at: s.now, notch }, ++s.serial, s.now)
+      assert(
+        f.contact > 0 && f.contact <= size.length + 0.0001 && f.end > f.impact && f.impact > f.at,
+        p.id,
+      )
+      let clearance = Infinity,
+        lastPiece = Infinity
+      for (let j = 0; j <= 48; j++) {
+        const u = (size.length * j) / 48
+        const a = alongBole(f.rest, f.yaw, u)
+        clearance = Math.min(clearance, a.y - elevation(a.x, a.z) - boleRadius(u, size))
+        if (u <= lengths[1]) lastPiece = clearance
+      }
+      // Nothing sinks through the terrain and the last piece still rests on it.
+      assert(clearance > -0.04 && lastPiece < 0.04, p.id)
+    }
+  }
 })
 
 // Exercise every five-degree notch orientation around each tree,

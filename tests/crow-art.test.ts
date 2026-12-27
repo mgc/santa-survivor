@@ -5,7 +5,9 @@ import * as T from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import { crowPose, crowRoosts, crowDiveMs } from '../src/game/crows.ts'
-import { crowFall } from '../src/game/crow-flight.ts'
+import { fell } from '../src/game/timber.ts'
+import { Flock } from '../src/game/crows.ts'
+import { crowFall, roostTrees } from '../src/game/crow-flight.ts'
 import { elevation, timber } from '../src/game/terrain.ts'
 import { forest } from '../src/game/yard.ts'
 import { newWorld, type Crow, type World } from '../src/game/world.ts'
@@ -46,9 +48,10 @@ function inspect() {
   const scene = new T.Scene(),
     pose = crows(scene, m)
   const birds = scene.getObjectsByProperty('name', 'Crow')
-  const frame = (c: Crow[], at: number, bodies?: World['corpses']) => {
+  const intact = newWorld()
+  const frame = (c: Crow[], at: number, bodies: World['corpses'] = [], s = intact) => {
     m.shadows.begin(timber.x, timber.z)
-    pose(c, at, timber, bodies)
+    pose({ ...s, crows: c, corpses: bodies }, at, timber)
     scene.updateMatrixWorld()
   }
   return { scene, birds, frame }
@@ -94,7 +97,37 @@ test('a shot bird falls from its current pose and comes to rest on the snow unti
   }
 })
 
-test('Permanent spruces support the empty perches, and idle crows keep their toes on the bark', () => {
+test('a roost follows its falling spruce, then crows perch on the stump', () => {
+  const s = newWorld()
+  const { scene, frame } = inspect()
+  const p = roostTrees[0]
+  const branch = scene.getObjectByName('CrowRoost0')!
+  const origin = branch.position.clone()
+  const bite = { at: 500, notch: 0 }
+  const fall = fell(p, bite, ++s.serial, 1200)
+  s.timber[p.id] = { ...bite, fall }
+  s.patches[p.id] = 3
+  frame([], fall.at, [], s)
+  assert(branch.visible && branch.position.distanceTo(origin) < 0.001)
+  frame([], fall.impact - 180, [], s)
+  assert(branch.visible && branch.position.distanceTo(origin) > 1)
+  frame([], fall.impact, [], s)
+  assert(!branch.visible)
+  delete s.timber[p.id]
+  s.now = fall.end + 1
+  s.patches[p.id] = 0
+  const birds = new Flock(628).dawn(2, s)
+  assert.equal(birds.length, 3)
+  assert(birds[0].stump && !birds[1].stump)
+  frame(birds, s.now, [], s)
+  assert(!branch.visible)
+  const pose = crowPose(birds[0], s.now)
+  assert(pose.x === p.x && pose.z === p.z && Math.abs(pose.y - 0.97) < 0.001)
+  frame([], 0, [], newWorld())
+  assert(branch.visible && branch.position.distanceTo(origin) < 0.001)
+})
+
+test('Standing spruces support the empty perches, and idle crows keep their toes on the bark', () => {
   const { scene, birds, frame } = inspect()
   frame([], 0)
   assert.equal(birds.length, 3)

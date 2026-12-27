@@ -1,7 +1,7 @@
 import { MathUtils, PerspectiveCamera, Plane, Vector3 } from 'three'
 import { clamp, gap, type Vec } from './game/geometry.ts'
 import { cabin, deck, mill, nearby, wrap } from './game/yard.ts'
-import { timberSites, timberTarget, logRise } from './game/timber.ts'
+import { timberById, timberTarget, logRise } from './game/timber.ts'
 import { elevation, onDeck } from './game/terrain.ts'
 import { isDefense, isToy } from './game/items.ts'
 import type { Elf } from './game/player.ts'
@@ -223,12 +223,19 @@ export class Follow {
     // Ease over one shoulder while aiming, then follow the tipping crown.
     let logging = 0
     if (state && p.hp && p.hand?.kind === 'axe' && !p.sled && !p.on && !p.y && !pass) {
-      for (const site of timberSites) {
-        if (!state.patches[site.id]) continue
-        const target = timberTarget(state, site, p, yaw)
-        const fall = state.timber[site.id]?.fall
-        if (!target && (!fall || state.now > fall.impact)) continue
-        shoulder(target ?? site, 2.28, 3.54)
+      // Query standing trees from the local obstacle bin. After the split
+      // the player can be many metres from the stump, beside the log.
+      for (const { site: id } of nearby(p.x, p.z)) {
+        if (!id || state.patches[id] === 0 || state.timber[id]?.fall) continue
+        const site = timberById.get(id)
+        if (site) shoulder(site, 2.28, 3.54)
+      }
+      for (const id in state.timber) {
+        const fall = state.timber[id].fall
+        if (!fall || !state.patches[id]) continue
+        const site = timberById.get(id)!
+        const target = timberTarget(state, site, p, yaw, 3.54)
+        if (target || state.now < fall.impact) shoulder(target ?? site, 2.28, 3.54)
       }
       logging = Math.abs(pass)
     }

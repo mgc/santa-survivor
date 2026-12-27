@@ -58,6 +58,11 @@ public/sound/step.wav: OK (supplied PCM)
 public/sound/stomp.wav: OK
 public/sound/strike.wav: OK
 public/sound/surf.wav: OK
+public/sound/timber-crash.wav: OK
+public/sound/timber-rush.wav: OK
+public/sound/timber-snow.wav: OK
+public/sound/timber-split.wav: OK
+public/sound/timber-strain.wav: OK
 public/sound/victory.mp3: OK
 public/sound/wallop.wav: OK
 public/sound/wick.wav: OK

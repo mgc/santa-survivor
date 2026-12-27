@@ -1,4 +1,4 @@
-import { climbMs, crowDiveMs, crowPosition, crowRoosts } from './crow-flight.ts'
+import { climbMs, crowDiveMs, crowHome, crowPosition, crowRoosts, roostCut } from './crow-flight.ts'
 import { defense } from './duel.ts'
 import { flash, hurt } from './damage.ts'
 import { difficultyRules, enemyDamage } from './difficulty.ts'
@@ -17,6 +17,11 @@ const takeoff = [0, 310, 560]
 const ascent = [1520, 1250, 1380]
 
 export const perched = (id: number): Crow => ({ id, mode: 'perch', epoch: 0, start: 0, end: 0 })
+function home(id: number, s?: World) {
+  const c = perched(id)
+  if (s && roostCut(s, id)) c.stump = true
+  return c
+}
 
 const inRange = (p: Vec) => p.z <= -70 && dist(p, timber) <= 13.7
 
@@ -26,7 +31,8 @@ function openFlight(leg: Crow, s: World) {
   for (let t = leg.start; t <= leg.end; t += 75 / (leg.speed ?? 1)) {
     const q = crowPosition(leg, t)
     if (!free(q, q.y < 2 ? 0.32 : 0.75, s)) return false
-    if (crowRoosts.some((r) => Math.abs(r.y - q.y) < 1 && dist(r, q) < 1.45)) return false
+    if (crowRoosts.some((r, i) => Math.abs(r.y - q.y) < 1 && dist(r, q) < 1.45 && !roostCut(s, i)))
+      return false
   }
   return true
 }
@@ -77,7 +83,7 @@ export class Flock {
     this.seed = seed >>> 0
   }
 
-  dawn(day: number): Crow[] {
+  dawn(day: number, s?: World): Crow[] {
     this.wakeAt = this.lastSeen = this.nextDive = this.lastPeck = this.bird = this.pass = 0
     this.tracking = ''
     if (day < 2 || day > 4) return []
@@ -89,7 +95,7 @@ export class Flock {
     n = Math.imul(n ^ (n >>> 15), 0x735a2d97)
     const roll = ((n ^ (n >>> 15)) >>> 0) / 0x100000000
     // Keep existing flock days and leave the bottom 20% of rolls quiet.
-    return roll >= 0.2 ? crowRoosts.map((_, i) => perched(i)) : []
+    return roll >= 0.2 ? crowRoosts.map((_, i) => home(i, s)) : []
   }
 
   update(s: World) {
@@ -99,8 +105,16 @@ export class Flock {
     // the last committed 460 ms of each dive available for a dodge.
     const speed = 1 + difficultyRules[s.difficulty].speedPercent / 100
     const nearby = online(s).filter((p) => p.hp > 0 && !p.on && inRange(p))
+    // A felled roost becomes a lower landing spot, including on later days.
+    if (
+      s.crows.some(
+        (c) => (c.mode === 'perch' || c.mode === 'return') && !c.stump && roostCut(s, c.id),
+      )
+    ) {
+      s.crows = s.crows.map((c) => (roostCut(s, c.id) ? { ...c, stump: true } : c))
+    }
     if (!this.wakeAt && s.crows.every((c) => c.mode === 'perch')) {
-      if (!nearby.some((p) => s.crows.some((c) => dist(p, crowRoosts[c.id]) <= 10.2))) return
+      if (!nearby.some((p) => s.crows.some((c) => dist(p, crowHome(c)) <= 10.2))) return
       this.wakeAt = now
       this.nextDive = now + 1990 / speed
     }
@@ -113,16 +127,16 @@ export class Flock {
       const { id, epoch, mode, hitAt } = c
       if (mode === 'perch' && this.wakeAt && now >= this.wakeAt + takeoff[id] / speed) {
         replace({
-          id,
+          ...c,
           mode: 'rise',
           epoch: this.wakeAt + 1330 / speed,
           ...(speed > 1 ? { speed } : {}),
           start: now,
           end: now + ascent[id] / speed,
         })
-        flash(s, 'caw', crowRoosts[id], undefined, { crowId: id })
+        flash(s, 'caw', crowHome(c), undefined, { crowId: id })
       } else if (mode === 'return' && now >= c.end) {
-        replace(perched(id))
+        replace(home(id, s))
       } else if (mode === 'dive' || mode === 'rise') {
         if (hitAt && now >= hitAt - commitMs && this.tracking) {
           const runner = nearby.find((p) => p.id === this.tracking)
@@ -154,6 +168,7 @@ export class Flock {
       s.crows = s.crows.map((c) => ({
         ...c,
         mode: 'return',
+        ...(roostCut(s, c.id) ? { stump: true } : {}),
         start: now,
         end: now + (1780 + c.id * 165) / speed,
       }))

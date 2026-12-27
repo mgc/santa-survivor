@@ -372,6 +372,62 @@ for (let i = 0; i < 4; i++) {
   })
 }
 
+// Keep the actual trunk sizes and rotations in the valley layout. A worker
+// needs the same length as the standing mesh without loading any artwork.
+export type Stand = {
+  model: 'BlueSpruce' | 'FlagFir' | 'BirchPair'
+  width: number
+  height: number
+  angle: number
+  tint: number
+}
+export const stands = new Map<string, Stand>()
+export const smallTrees = new Map<string, Patch>()
+const supports = new Set(patches.map((p) => p.trunk))
+export function spruceHeight(x: number, z: number, scale: number, noise: number) {
+  // The opening above the sled road keeps the hillside visible.
+  const t =
+    z < -12 ? Math.min(1, Math.max(0, (Math.abs(x - 0.9 - (z - 23.2) * 0.315) - 1.6) / 6.7)) : 1
+  return Math.min(scale * (0.919 + noise * 0.32), 1.01 + t * t * (3 - 2 * t))
+}
+
+// Continue the original scenery random streams after the reachable trees.
+seed = 321
+for (const f of forest) {
+  const gate = f.x === gateSpruce.x && f.z === gateSpruce.z
+  const post =
+    (gate || f.z < -20) && flags.find(([x, z]) => (x - f.x) ** 2 + (z - f.z) ** 2 < 5.2 ** 2)
+  if (post) {
+    const sapling = Math.hypot(post[0] - f.x, post[1] - f.z) < 3
+    const size = gate ? 1.17 : f.size
+    stands.set(f.id, {
+      model: 'FlagFir',
+      width: sapling ? 0.919 : size,
+      height: sapling ? 0.437 : size,
+      angle: f.angle,
+      tint: 1,
+    })
+  } else {
+    stands.set(f.id, {
+      model: 'BlueSpruce',
+      width: f.size,
+      height: spruceHeight(f.x, f.z, f.size, roll()),
+      angle: f.angle,
+      tint: 0.819 + roll() * 0.393,
+    })
+  }
+  // Trimming sticks cannot remove a shoulder-stack pickup or the delivery tree.
+  if (!supports.has(f)) smallTrees.set(f.id, stickTrees.get(f.id)!)
+}
+export const distantTreeSeed = seed
+seed = 492
+for (const tree of birchTrees) {
+  const size = 0.844 + roll() * 0.35
+  stands.set(tree.id, { model: 'BirchPair', width: size, height: size, angle: roll() * 6, tint: 1 })
+  smallTrees.set(tree.id, tree)
+}
+export const riverSeed = seed
+
 // One prefiltered array per 8-metre cell. The bounding boxes extend six
 // metres past each cell, so a circle or short ray needs no extra allocation.
 const bins = new Map<number, Obstacle[]>()

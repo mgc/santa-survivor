@@ -1,7 +1,7 @@
 import { clamp, dist, forward, type Vec } from './geometry.ts'
 import { tune } from './rules.ts'
 import { elevation } from './terrain.ts'
-import { patches, type Patch } from './yard.ts'
+import { patches, smallTrees, stands, type Patch } from './yard.ts'
 import type { World } from './world.ts'
 
 // Metres, Y up. Match the bole in landmarks.py at the 1.13 world scale.
@@ -10,12 +10,35 @@ export const cutHeight = 0.6
 export const boleLength = 13.36
 export const timberSites = patches.filter((p) => p.item === 'wood' && p.tool === 'axe')
 export const timberById = new Map(timberSites.map((p) => [p.id, p]))
+for (const [id, site] of smallTrees) timberById.set(id, site)
+
+// In art/landmarks.py each stem ends just below the soft leader. Use the
+// stem itself for contacts, scaled exactly like its standing instance.
+export const ringsPerStick = 5
+const large = { length: boleLength, radius: 0.707, taper: 0.047, unitsPerCut: 1 }
+const sizes = new Map<string, typeof large>()
+for (const id of smallTrees.keys()) {
+  const { model, width, height } = stands.get(id)!
+  const spruce = model === 'BlueSpruce',
+    birch = model === 'BirchPair'
+  const top = spruce ? 7.749 * height - 0.142 : birch ? 5.496 * height : 6.546 * height - 0.082
+  const length = top - cutHeight
+  const radius = (spruce ? 0.35 : birch ? 0.43 : 0.38) * width
+  sizes.set(id, {
+    length,
+    radius,
+    taper: (radius - (birch ? 0.046 : 0.078) * width) / length,
+    unitsPerCut: ringsPerStick,
+  })
+}
+export const trunkSize = (id: string) => sizes.get(id) ?? large
 export const timberStep = 1000 / 120
-export const boleRadius = (u: number) => 0.707 - u * 0.047
+export const boleRadius = (u: number, size = large) => size.radius - u * size.taper
 export const timberLead = 145
 export type Point = Vec & { y: number }
 export type Bole = Point & { tilt: number }
 export type Fall = {
+  site: string
   id: number
   at: number
   yaw: number
@@ -69,15 +92,16 @@ function trajectory(site: Patch, yaw: number): Path {
     return terrain[k] + (t - k) * (terrain[k + 1] - terrain[k])
   }
   const frames: Bole[] = []
-  const L = boleLength,
+  const size = trunkSize(site.id)
+  const L = size.length,
     half = L / 2,
-    radius = boleRadius(0),
+    radius = size.radius,
     invI = 12 / (L * L)
   const dt = timberStep / 1000,
     g = tune.gravity
   // The last fibres bend around the forward lip of the stump.
   let tilt = 0,
-    omega = 0.235,
+    omega = 0.235 * Math.sqrt(boleLength / L),
     x = 0,
     y = half + cutHeight,
     vx = 0,
@@ -120,7 +144,7 @@ function trajectory(site: Patch, yaw: number): Path {
         u = 0
       for (let j = 0; j <= 28; j++) {
         const t = (L * j) / 28
-        const h = floor(x + (t - half) * s) + boleRadius(t) - (y + (t - half) * c)
+        const h = floor(x + (t - half) * s) + boleRadius(t, size) - (y + (t - half) * c)
         if (h > depth) {
           depth = h
           u = t
@@ -135,7 +159,7 @@ function trajectory(site: Patch, yaw: number): Path {
       const lever = nx * dy - ny * dx
       const speed = vx * nx + vy * ny + omega * lever
       const mass = 1 / (1 + lever * lever * invI)
-      if (!touch && u > 2 && speed < 0) {
+      if (!touch && u > 0.149 * L && speed < 0) {
         touch = i + 1
         contact = u
         // Back up to the collision within this tick. At full speed the
@@ -163,7 +187,7 @@ function trajectory(site: Patch, yaw: number): Path {
       vy += ny * impulse
       omega += lever * impulse * invI
       // Coulomb friction at the contact patch. Snow damps rolling too.
-      const arm = ny * (dy - boleRadius(u)) + nx * dx
+      const arm = ny * (dy - boleRadius(u, size)) + nx * dx
       const slide = (vx * ny - vy * nx + arm * omega) / (1 + arm * arm * invI)
       const drag = clamp(slide, -0.8 * impulse, 0.8 * impulse)
       vx -= ny * drag
@@ -176,10 +200,21 @@ function trajectory(site: Patch, yaw: number): Path {
     }
   }
   // Find the lowest stable centre of mass supported on both sides of
-  // the midpoint. A single contact on a ridge may otherwise leave a
+  // the balance point. A single contact on a ridge may otherwise leave a
   // long lever rocking, especially when the downhill end hits first.
   const last = frames.length - 1
-  const offset = Math.max(1.16, dist(site, frames[touch + 40]))
+  const offset = Math.max((1.16 * radius) / large.radius, dist(site, frames[touch + 40]))
+  // When a small crown folds into the snow, the narrow tip carries little
+  // weight. Balance the remaining tapered stem about its centre of mass
+  // (integrate r² over the length) so a ridge cannot lever the butt up.
+  const wood = logLength(site.capacity - 1, size)
+  const tipRadius = boleRadius(wood, size)
+  const center =
+    size === large
+      ? half
+      : (wood * (radius ** 2 + 2 * radius * tipRadius + 3 * tipRadius ** 2)) /
+        (4 * (radius ** 2 + radius * tipRadius + tipRadius ** 2))
+  const balance = Math.round((center / L) * 48)
   let low = 0.9,
     high = 2.3,
     h = 0
@@ -191,16 +226,18 @@ function trajectory(site: Patch, yaw: number): Path {
       tip = -Infinity
     for (let j = 0; j <= 48; j++) {
       const u = (L * j) / 48
-      const base = floor(offset + u * s) + boleRadius(u) - u * c
-      if (j <= 24) back = Math.max(back, base)
-      if (j >= 24) tip = Math.max(tip, base)
+      const base = floor(offset + u * s) + boleRadius(u, size) - u * c
+      if (j <= balance) back = Math.max(back, base)
+      if (j >= balance) tip = Math.max(tip, base)
     }
     h = Math.max(back, tip)
     if (tip > back) high = tilt
     else low = tilt
   }
-  for (let i = touch + 33; i <= last; i++) {
-    const t = (i - touch - 32) / (last - touch - 32)
+  // Start damping the lighter log when its leader breaks off.
+  const settle = touch + (size === large ? 32 : 18)
+  for (let i = settle + 1; i <= last; i++) {
+    const t = (i - settle) / (last - settle)
     const w = t * t * (3 - 2 * t)
     const pose = frames[i]
     pose.x += (site.x + offset * dir.x - pose.x) * w
@@ -222,6 +259,7 @@ export function fell(site: Patch, tree: Timber, id: number, now: number): Fall {
   const at = now + timberLead
   return {
     id,
+    site: site.id,
     at,
     yaw,
     impact: at + touch * timberStep,
@@ -252,24 +290,29 @@ export function timberPose(site: Patch, fall: Fall, now: number): Bole {
 
 // The spindly leader breaks off in the snow. Each stroke
 // bucks another section off the narrow end, keeping the butt accessible.
-export const logLength = (left: number) => (left ? 2.8 + 0.58 * left : 0)
+// Each small-tree stroke removes five of the mesh's fifteen cut rings.
+export function logLength(left: number, size = large) {
+  return left ? (2.8 + 0.58 * left * size.unitsPerCut) * (size.length / boleLength) : 0
+}
 
 // Return a patch at the actual strike point. Keep the original source ID
 // for cooldowns, counts, loose pickups and contested last pieces.
 export function logPatch(site: Patch, fall: Fall, left: number, p: Vec, yaw?: number): Patch {
   const { rest } = fall
+  const size = trunkSize(site.id)
+  const length = logLength(left, size)
   const f = forward(fall.yaw)
   const scale = Math.sin(rest.tilt)
   let u = ((p.x - rest.x) * f.x + (p.z - rest.z) * f.z) / scale
   if (yaw !== undefined) {
     // Standing astride the trunk, target a little ahead of the boots.
     const d = forward(yaw)
-    const near = dist(p, alongBole(rest, fall.yaw, clamp(u, 0, logLength(left))))
+    const near = dist(p, alongBole(rest, fall.yaw, clamp(u, 0, length)))
     u += (Math.sqrt(Math.max(0, 1.32 ** 2 - near ** 2)) * (d.x * f.x + d.z * f.z)) / scale
   }
-  u = clamp(u, 0, logLength(left))
+  u = clamp(u, 0, length)
   const at = alongBole(rest, fall.yaw, u)
-  return { ...site, x: at.x, z: at.z, radius: boleRadius(u) }
+  return { ...site, x: at.x, z: at.z, radius: boleRadius(u, size) }
 }
 
 // The snow and wet boughs give way, but put boots on top of the solid
@@ -278,26 +321,32 @@ export function logRise(s: World, p: Vec) {
   let up = 0
   for (const id in s.timber) {
     const fall = s.timber[id].fall
-    if (!fall?.settled || !s.patches[id] || dist(p, fall.rest) > boleLength + 1) continue
+    if (!fall?.settled || !s.patches[id]) continue
     const { rest, yaw } = fall
+    const size = trunkSize(id)
+    if (dist(p, rest) > size.length + 1) continue
     const along = (p.x - rest.x) * Math.sin(yaw) - (p.z - rest.z) * Math.cos(yaw)
-    const u = clamp(along / Math.sin(rest.tilt), 0, logLength(s.patches[id]))
+    const u = clamp(along / Math.sin(rest.tilt), 0, logLength(s.patches[id], size))
     const center = alongBole(rest, yaw, u)
     const d = dist(center, p),
-      r = boleRadius(u)
+      r = boleRadius(u, size)
     if (d >= r + 0.52) continue
     const lift = center.y - elevation(p.x, p.z)
     if (lift - r > 1.68) continue
-    const w = clamp((r + 0.52 - d) / 0.82, 0, 1)
+    const w = clamp((r + 0.52 - d) / Math.min(0.82, r + 0.52), 0, 1)
     up = Math.max(up, (lift + r) * w * w * (3 - 2 * w))
   }
   return up
 }
 
-export function timberTarget(s: World, site: Patch, p: Vec, yaw?: number) {
+export function timberTarget(s: World, site: Patch, p: Vec, yaw?: number, reach?: number) {
   const fall = s.timber[site.id]?.fall
   if (!fall) return site
-  if (fall.settled && s.patches[site.id]) return logPatch(site, fall, s.patches[site.id], p, yaw)
+  if (!fall.settled || !s.patches[site.id]) return
+  // Local aiming and camera queries can skip logs across the valley.
+  // Routes and waypoints still need the closest point on distant trunks.
+  if (reach !== undefined && dist(p, fall.rest) > trunkSize(site.id).length + reach) return
+  return logPatch(site, fall, s.patches[site.id], p, yaw)
 }
 
 // Vibrations travel along the trunk. Use the nearest point of the landing
@@ -305,7 +354,7 @@ export function timberTarget(s: World, site: Patch, p: Vec, yaw?: number) {
 export function footprint(f: Fall, p: Vec) {
   const a = f.rest
   const d = ((p.x - a.x) * Math.sin(f.yaw) - (p.z - a.z) * Math.cos(f.yaw)) / Math.sin(a.tilt)
-  return alongBole(a, f.yaw, clamp(d, 0, boleLength))
+  return alongBole(a, f.yaw, clamp(d, 0, trunkSize(f.site).length))
 }
 
 export function timberShock(s: World, p: Vec, now: number) {
@@ -315,8 +364,12 @@ export function timberShock(s: World, p: Vec, now: number) {
     if (!f) continue
     const ms = now - f.impact
     if (ms < 0 || ms >= 460) continue
-    const near = clamp((25 - dist(p, footprint(f, p))) / 20, 0, 1)
-    const amp = near * near * (3 - 2 * near) * (1 - ms / 460) ** 2
+    const small = smallTrees.has(id)
+    const duration = small ? 210 : 460
+    if (ms >= duration) continue
+    const distance = dist(p, footprint(f, p))
+    const near = small ? clamp((9 - distance) / 7, 0, 1) : clamp((25 - distance) / 20, 0, 1)
+    const amp = (small ? 0.055 : 1) * near * near * (3 - 2 * near) * (1 - ms / duration) ** 2
     pulse += amp * (Math.sin(ms * 0.055) + 0.41 * Math.sin(ms * 0.126))
   }
   return clamp(pulse, -1.3, 1.3)

@@ -1,5 +1,13 @@
 import * as T from 'three'
-import { crowPose, crowRoosts, restingHeight } from './game/crow-flight.ts'
+import { cutHeight, timberPose } from './game/timber.ts'
+import {
+  crowHome,
+  crowPose,
+  crowRoosts,
+  restingHeight,
+  roostTrees,
+  roostCut,
+} from './game/crow-flight.ts'
 import { diff, dist, type Vec } from './game/geometry.ts'
 import { tune } from './game/rules.ts'
 import { elevation, timber } from './game/terrain.ts'
@@ -133,7 +141,7 @@ function bird(scene: T.Scene, m: Models, paint: T.Material) {
       const air = flying * relax
       const fold = 1 - air
       const beat = wingbeat(c, now)
-      const close = 1 - smooth(dist(p, crowRoosts[c.id]), 0.14, 0.88)
+      const close = 1 - smooth(dist(p, crowHome(c)), 0.14, 0.88)
       const strike = c.mode === 'dive' && c.hitAt !== undefined ? now - c.hitAt : -2000
       const swoop = smooth(strike, -1160, -820) * (1 - smooth(strike, 64, 411))
       const glide = smooth(strike, -826, -501) * (1 - smooth(strike, -194, 16)) * relax
@@ -210,20 +218,44 @@ function bird(scene: T.Scene, m: Models, paint: T.Material) {
 export function crows(scene: T.Scene, m: Models) {
   const paint = plumage(m)
   const bark = m.canopy(m.painted)
-  const flock = crowRoosts.map((p, i) => {
+  const perches = crowRoosts.map((p, i) => {
     // Branches are part of the tree, even on days without a flock.
     const perch = m.make('CrowRoost' + i, scene, p.x, elevation(p.x, p.z) + p.y, p.z, 1, bark)
     perch.rotation.y = -p.yaw
-    return bird(scene, m, paint)
+    const rest = perch.position.clone()
+    const tree = roostTrees[i]
+    const offset = rest
+      .clone()
+      .sub(new T.Vector3(tree.x, elevation(tree.x, tree.z) + cutHeight, tree.z))
+    return (s: World, now: number) => {
+      const fall = s.timber[tree.id]?.fall
+      const cut = roostCut(s, i, now)
+      perch.visible = !cut || (!!fall && !fall.settled && now < fall.impact)
+      if (!perch.visible) return
+      perch.rotation.set(0, -p.yaw, 0)
+      if (!cut || !fall) {
+        perch.position.copy(rest)
+        return
+      }
+      const pose = timberPose(tree, fall, now)
+      axis.set(-Math.cos(fall.yaw), 0, -Math.sin(fall.yaw))
+      rotation.setFromAxisAngle(axis, pose.tilt)
+      perch.quaternion.premultiply(rotation)
+      perch.position.copy(offset).applyQuaternion(rotation).add(pose)
+    }
   })
+  const axis = new T.Vector3(),
+    rotation = new T.Quaternion()
+  const flock = crowRoosts.map(() => bird(scene, m, paint))
   const mist = downdraft(scene)
-  return (birds: Crow[], now: number, me: Vec, bodies: World['corpses'] = []) => {
+  return (s: World, now: number, me: Vec, cinema = false) => {
+    for (const update of perches) update(s, now)
     for (const b of flock) b.root.visible = false
     mist()
-    if (dist(me, timber) > 62) return
-    for (const body of bodies)
+    if (cinema || dist(me, timber) > 62) return
+    for (const body of s.corpses)
       if (body.kind === 'crow') flock[body.id].pose(body.flight, now, body)
-    for (const c of birds) {
+    for (const c of s.crows) {
       flock[c.id].pose(c, now)
       if (c.mode === 'dive') mist(c, now)
     }

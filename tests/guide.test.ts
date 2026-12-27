@@ -6,7 +6,8 @@ import { stockYard } from '../src/game/planner.ts'
 import { newElf } from '../src/game/player.ts'
 import { tune } from '../src/game/rules.ts'
 import { newWorld } from '../src/game/world.ts'
-import { bench, mill, patches } from '../src/game/yard.ts'
+import { fell } from '../src/game/timber.ts'
+import { bench, mill, patches, smallTrees } from '../src/game/yard.ts'
 
 function morning() {
   const s = newWorld(),
@@ -295,7 +296,31 @@ test('Through the last second of the first day new arrivals can make extras and 
   assert.equal(guidance(s, p, [late]), undefined)
 })
 
-test('tool guides skip loose pieces, stick trees and starter piles and retarget when a source runs out', () => {
+test('the axe guide tracks a nearby notched stick tree until the last cut', () => {
+  const { s, p } = morning()
+  const tree = smallTrees.get('forest3')!
+  p.hand = { id: ++s.serial, kind: 'axe' }
+  p.x = tree.x
+  p.z = tree.z - 1.68
+  const locate = () => guidance(s, p, [], undefined, false, true, true)
+  assert.equal(locate()?.icon, 'wood')
+  s.patches[tree.id] = 3
+  const bite = { at: s.now, notch: 0 }
+  s.timber[tree.id] = bite
+  assert.equal(locate()?.icon, 'stick')
+  assert.match(locate()!.tip, /fell the tree/)
+  const f = fell(tree, bite, ++s.serial, s.now)
+  s.timber[tree.id].fall = f
+  assert.equal(locate()?.icon, 'stick')
+  f.settled = true
+  p.z = f.rest.z - 4
+  assert.match(locate()!.tip, /Pick up sticks/)
+  s.patches[tree.id] = 0
+  delete s.timber[tree.id]
+  assert.equal(locate()?.icon, 'wood')
+})
+
+test('tool guides skip loose pieces, uncut stick trees and starter piles and retarget when a source runs out', () => {
   for (const tool of ['axe', 'pickaxe'] as const) {
     const { s, p } = morning()
     const item = tool === 'axe' ? 'wood' : 'ore'

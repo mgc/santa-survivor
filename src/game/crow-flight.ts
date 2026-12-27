@@ -2,6 +2,8 @@ import { bearing, clamp, diff, dist, forward, type Vec } from './geometry.ts'
 import { clear } from './movement.ts'
 import { tune } from './rules.ts'
 import { elevation } from './terrain.ts'
+import { forest } from './yard.ts'
+import { cutHeight } from './timber.ts'
 import type { Crow, FallenCrow, World } from './world.ts'
 
 // Heights throughout are body centres relative to the snow under the bird.
@@ -10,6 +12,22 @@ export const crowRoosts = [
   { x: 13.4, z: -84.69, y: 4.32, yaw: -2.93 },
   { x: 20.53, z: -83.65, y: 3.71, yaw: -2.44 },
 ] as const
+// Each painted roost starts inside one of these three spruces (grove.py).
+export const roostTrees = [forest[123], forest[195], forest[47]]
+const stumps = roostTrees.map(({ x, z }, i) => ({
+  x,
+  z,
+  y: cutHeight + 0.37,
+  yaw: crowRoosts[i].yaw,
+}))
+export function roostCut(s: World, i: number, now = s.now) {
+  const { id } = roostTrees[i]
+  const fall = s.timber[id]?.fall
+  return s.patches[id] === 0 || (!!fall && (fall.settled || now >= fall.at))
+}
+export function crowHome(c: Crow) {
+  return c.stump ? stumps[c.id] : crowRoosts[c.id]
+}
 export const crowDiveMs = 1200
 export const climbMs = 1010
 const turnMs = 7350
@@ -22,7 +40,7 @@ function smooth(t: number) {
 const turn = (c: Crow, at: number) => ((at - c.epoch) * (c.speed ?? 1)) / turnMs + 7 / 12 - c.id / 3
 
 export function crowPosition(c: Crow, at: number) {
-  const home = crowRoosts[c.id]
+  const home = crowHome(c)
   if (c.mode === 'perch') return home
   const angle = turn(c, at) * 2 * Math.PI
   const x = 13.35 + 5.35 * Math.cos(angle)
@@ -68,7 +86,7 @@ export function crowPosition(c: Crow, at: number) {
 // Shared between the authoritative hit test and renderer. A client seeing a
 // dive for the first time mid-flight can evaluate it at its interpolated time.
 export function crowPose(c: Crow, at: number) {
-  const home = crowRoosts[c.id]
+  const home = crowHome(c)
   const p = crowPosition(c, at)
   const progress =
     c.mode === 'circle'

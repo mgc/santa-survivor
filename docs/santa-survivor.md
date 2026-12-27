@@ -181,8 +181,8 @@ The [compact valley](design/map-ideas/README.md) forms a loop. Take the west gat
 | Find | How to collect |
 |---|---|
 | Fallen logs, sticks, stones, berries and icicles | Tap **E** at a patch or pick up loose bundles. Carry up to four mixed ingredients at once. Supplies near the gate are sparse. |
-| Wood | Equip an axe to mark the nearest productive oak. Aim at a tall bare trunk and click or press **C**. One swing drops one log. Sixteen fell an oak. |
-| Sticks from trees | Smaller trees yield four sticks, one per swing. The delivery fir and trees supporting pinecone branches can yield sticks and stay standing. |
+| Wood | Equip an axe to mark the nearest productive oak. Aim at a tall bare trunk and click or press **C**. The first chop drops a log and leaves a notch. The second fells the tree. Chop the fallen trunk for the other fifteen logs. |
+| Sticks from trees | The first chop drops a stick. The second fells the tree. Chop the fallen trunk for three more sticks. The delivery fir and pinecone trees stay upright and give four sticks each. |
 | Ore | Equip a pickaxe to mark the nearest seam. Mine along the Split Crown route. Each vein has 18 pieces. Each hit drops one piece. |
 | Pinecones | All grow above ground. Lift a friend with **Q** and let the top elf pick with **E**. Follow two-elf markers at Holly Hollow, the uphill trails or Timber Run. Higher branches support a challenge for three to six. |
 | Wisps | At dusk, gather at the glowing pond in Wisp Fen. Carry them home or save them for a later console. |

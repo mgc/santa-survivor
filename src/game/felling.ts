@@ -6,7 +6,7 @@ import type { Elf } from './player.ts'
 import { tune } from './rules.ts'
 import { elevation } from './terrain.ts'
 import {
-  boleLength,
+  trunkSize,
   boleRadius,
   cutHeight,
   fell,
@@ -61,7 +61,7 @@ function apply(s: World, stroke: AxeStroke) {
   if (
     !site ||
     stroke.round !== s.round ||
-    !s.patches[site.id] ||
+    s.patches[site.id] === 0 ||
     !p?.connected ||
     !p.hp ||
     p.hand?.kind !== 'axe' ||
@@ -93,8 +93,13 @@ function apply(s: World, stroke: AxeStroke) {
     return
   }
   if (!tree) s.timber[site.id] = { notch: bearing(site, stroke), at }
-  s.patches[site.id]--
+  // Only touched stick trees have a count in the document.
+  const left = (s.patches[site.id] ?? site.capacity) - 1
+  s.patches[site.id] = left
   harvestDrop(s, { ...p, x: stroke.x, z: stroke.z, aim }, patch)
+  // Hundreds of small trees can be spent. The zero count alone keeps
+  // their stumps visible and prevents new cuts, even for late joiners.
+  if (!left && site.item === 'stick') delete s.timber[site.id]
 }
 
 // Closest approach of a tapered trunk to an upright capsule. Project onto
@@ -109,7 +114,8 @@ export function touches(base: Bole, fall: Fall, x: number, y: number, z: number)
     dz = z - base.z
   const d = dx * sx + dz * sz,
     side = dx * sz - dz * sx
-  if (Math.abs(side) > boleRadius(0) + tune.radius || d < 0 || d > boleLength + 0.43) return false
+  const size = trunkSize(fall.site)
+  if (Math.abs(side) > size.radius + tune.radius || d < 0 || d > size.length + 0.43) return false
   const lo = y + tune.radius - base.y,
     hi = y + 1.42 - base.y
   const closest = d / Math.max(0.001, sin)
@@ -117,10 +123,10 @@ export function touches(base: Bole, fall: Fall, x: number, y: number, z: number)
   const u = clamp(
     h < lo ? d * sin + lo * cos : h > hi ? d * sin + hi * cos : closest,
     0,
-    boleLength,
+    size.length,
   )
   const rise = u * cos - clamp(u * cos, lo, hi)
-  return (d - u * sin) ** 2 + side ** 2 + rise * rise <= (tune.radius + boleRadius(u)) ** 2
+  return (d - u * sin) ** 2 + side ** 2 + rise * rise <= (tune.radius + boleRadius(u, size)) ** 2
 }
 
 function knockDown(s: World, p: Elf, fall: Fall, base: Bole) {
@@ -165,11 +171,12 @@ export class Felling {
       if (!fall || fall.settled) continue
       active = true
       const site = timberById.get(id)!
+      const { length } = trunkSize(id)
       const start = this.checked.get(fall.id) ?? fall.at
       const end = Math.min(now, fall.impact + 450)
       if (end > start) {
         const players = Object.values(s.players).filter(
-          (p) => p.connected && p.hp && !fall.hits.includes(p.id) && dist(p, site) < boleLength + 6,
+          (p) => p.connected && p.hp && !fall.hits.includes(p.id) && dist(p, site) < length + 6,
         )
         // Subdivide the entire time interval. Even at the fastest downhill
         // tip the wood travels less than one elf radius per sample.
@@ -196,7 +203,7 @@ export class Felling {
                 ((x - pose.x) * Math.sin(fall.yaw) - (z - pose.z) * Math.cos(fall.yaw)) /
                   Math.sin(pose.tilt),
                 0,
-                boleLength,
+                length,
               )
               const drop = prev.y - pose.y + u * (Math.cos(prev.tilt) - Math.cos(pose.tilt))
               if (drop < 0.001 * timberStep) continue

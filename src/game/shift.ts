@@ -218,7 +218,7 @@ export class Shift {
     // The number at the bell that starts the shift sets both orders and
     // danger. An invitation stays useful without moving today's goalposts.
     s.dayCrew = online(s).length
-    s.crows = this.flock.dawn(s.day)
+    s.crows = this.flock.dawn(s.day, s)
     this.phase('working', s.now + tune.duration)
     this.stand()
     recover(s)

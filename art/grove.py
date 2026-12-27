@@ -476,7 +476,7 @@ F.build("Tuft")
 
 # Timber Run. The three ends share the same cross-section so a bird's toes
 # follow the bark when the body turns. In roost-local coordinates the first
-# knot of each limb is inside the trunk of a different uncuttable spruce.
+# knot of each limb sits inside its spruce. Keep these in roostTrees order.
 for i, (tx, tz) in enumerate([(-2.679, 4.134), (1.4, 4.545), (4.044, 3.016)]):
     G = Clay()
     d = 1 if tx > 0 else -1

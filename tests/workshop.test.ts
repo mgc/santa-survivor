@@ -1,7 +1,16 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Trial } from './simulation.ts'
-import { bench, chest, stickTrees, mill, patches, wood, wrap } from '../src/game/yard.ts'
+import {
+  bench,
+  chest,
+  smallTrees,
+  stickTrees,
+  mill,
+  patches,
+  wood,
+  wrap,
+} from '../src/game/yard.ts'
 import { type Ingredient, type Bundle, type GearItem } from '../src/game/items.ts'
 import {
   emergenceMs,
@@ -10,9 +19,10 @@ import {
   contributing,
   stationSupplies,
 } from '../src/game/machine.ts'
-import { bearing, dist } from '../src/game/geometry.ts'
+import { bearing, dist, forward } from '../src/game/geometry.ts'
 import { clear, free } from '../src/game/movement.ts'
-import { target } from '../src/game/interaction.ts'
+import { target, toolSite } from '../src/game/interaction.ts'
+import { alongBole, trunkSize, logLength } from '../src/game/timber.ts'
 import { tune } from '../src/game/rules.ts'
 
 function bundle(t: Trial, ...items: Ingredient[]): Bundle {
@@ -324,13 +334,46 @@ test('every small tree yields four loose sticks and no timber, even with a teamm
     assert(found, site.id)
     t.ok('a', 'e')
     assert.equal(s.dropped.length, 0)
+    const cut = () => t.ok('a', 'click', { choice: site.id }, a.yaw, tune.chopDelay)
+    assert.equal(s.patches[site.id], undefined)
     for (let i = 1; i <= 4; i++) {
-      t.ok('a', 'click', { choice: site.id }, a.yaw, tune.chopDelay)
+      if (i === 2 && smallTrees.has(site.id)) {
+        const tree = s.timber[site.id]
+        assert.equal(tree.notch, bearing(site, a))
+        const moved = [0.5, -0.5, 0.375, -0.375, 0.75, -0.75, 1, 0.32, -0.32].some((side) => {
+          const v = forward(tree.notch + side * Math.PI)
+          t.by('a', site, 1.6 * v.x, 1.6 * v.z)
+          return free(a, tune.radius, s) && toolSite(a, target(a, s)) === site.id
+        })
+        assert(moved, 'side approach ' + site.id)
+        cut()
+        const fall = tree.fall!
+        assert.equal(fall.yaw, tree.notch)
+        assert.equal(s.patches[site.id], 3)
+        assert.equal(s.dropped.length, 1)
+        t.advance(fall.end - s.now)
+        assert(fall.settled)
+        assert.equal(a.hp, 100, site.id)
+        const aim = alongBole(fall.rest, fall.yaw, 0.5 * logLength(1, trunkSize(site.id)))
+        let reached = false
+        for (let j = 0; j < 24; j++) {
+          const side = forward(fall.yaw + Math.PI * (0.5 + j / 12))
+          t.by('a', aim, 1.5 * side.x, 1.5 * side.z)
+          if (free(a, tune.radius, s) && toolSite(a, target(a, s)) === site.id) {
+            reached = true
+            break
+          }
+        }
+        assert(reached, 'reachable log ' + site.id)
+      }
+      cut()
+      if (!smallTrees.has(site.id)) assert(!s.timber[site.id])
       assert.equal(s.patches[site.id], 4 - i, site.id)
       assert.equal(s.dropped.length, i)
       assert.equal(a.hand, axe)
     }
-    t.ok('a', 'click', { choice: site.id }, a.yaw, tune.chopDelay)
+    cut()
+    assert(!s.timber[site.id])
     assert.equal(s.dropped.length, 4)
     for (const d of s.dropped) {
       assert(d.item.kind === 'bundle')
