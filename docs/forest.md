@@ -10,7 +10,7 @@ The renderer keeps a two-triangle impostor ready for each living hillside spruce
 
 From the lane, walk toward the Timber Run sign and watch the snow on the high branches. Back up while looking at the ridgeline and watch the crowns against the sky. Turn the camera in place, then repeat from the summit looking back into the valley. A cut tree should leave a single stump, with no distant copy or shadow.
 
-[Tree coverage](../src/tree-lod.ts) uses horizontal distance from the camera. Each trunk has a stable offset of up to 5% applied to that distance. The table shows the nominal bands.
+[Tree coverage](../src/scenery-lod.ts) uses horizontal distance from the camera. Each trunk has a stable offset of up to 5% applied to that distance. The table shows the nominal bands.
 
 | Transition | Range |
 | --- | ---: |
@@ -97,6 +97,40 @@ The primary browser rendered at 1440 × 900. Each trail result pools three runs 
 The updated Holly Hollow passes measured 59.62, 46.97 and 59.24 fps. Both browsers slowed during the second pass. The table includes that dip. Each yard build had one long frame (316.7 ms before and 350 ms after). Siege averaged 3.92 moving teammates after and 4.44 before. The shared machine ran other graphics jobs during parts of the multiplayer tests, so these checks alone cannot isolate the cost of the new trees.
 
 Earlier development runs also had a 56.74 fps Crags pass and two siege attempts with too few moving teammates for a valid sample. All three Crags passes on the final renderer held 60 fps, and the final siege met the workload check.
+
+## Timber Run rocks and grass
+
+[Watch the uphill comparison](../evidence/forest/ground.mp4). The camera follows the climb in clear weather. Look behind the spruce on the right, then at the snowbank on the left. The two close-ups replay the same frames at half speed.
+
+The [scenery batches](../src/models.ts) keep each original mesh fully visible up to its former cutoff. Beyond that distance, [the shader](../src/scenery-lod.ts) gradually reduces the fraction of covered pixels or multisamples. The fade uses the horizontal distance from the chase camera every frame. A stable position-based offset varies the far edge by roughly 5% per instance. The CPU includes the latest possible fade endpoint plus 1.44 m of travel between instance list updates.
+
+| Scenery | Solid through | Nominal fade end |
+| --- | ---: | ---: |
+| Pebbles and scree | 33 m | 45 m |
+| Large drift rocks | 43 m | 58 m |
+| Snow-covered stones near the yard | 41 m | 56 m |
+| Straw tufts | 29 m | 40 m |
+| Grass fans | 44 m | 55 m |
+
+Live sun shadows follow the same fade. The soft contact shading baked into the snow stays in place. Collectible stones keep their gameplay visibility rules. The dither can look grainy on single-sample displays. The scenery probe in `pnpm test:trees` checks the six mesh types and their depth materials with and without multisampling.
+
+### Performance of the ground fades
+
+The reference build at `ab92ffd` already includes the tree changes. Three pairs of production builds alternated order on an RTX 4080 at 1920 × 1080 using Chromium, ANGLE and D3D12. The benchmark now includes the uphill route from the fork to the timber site. Each route and build contributed 900 frames after warm-up. Video capture and geometry counting ran separately.
+
+| Route | Median GPU ms | 95th percentile GPU ms | Median callback ms | Average fps |
+| --- | ---: | ---: | ---: | ---: |
+| Timber Run uphill | 2.790 → 3.065 | 4.614 → 6.292 | 1.2 → 1.2 | 59.61 → 59.61 |
+| Sled descent | 2.665 → 3.372 | 5.261 → 7.234 | 1.6 → 1.5 | 59.74 → 59.74 |
+| Lane | 3.262 → 2.857 | 5.914 → 3.890 | 1.5 → 1.5 | 60.00 → 60.00 |
+| Ridge | 3.453 → 3.103 | 7.113 → 5.740 | 1.5 → 1.5 | 60.00 → 60.00 |
+| All four routes | 3.018 → 3.063 | 6.121 → 6.110 | 1.5 → 1.4 | 59.84 → 59.84 |
+
+The browser ran at about 60 Hz. Both builds had seven frame intervals over 25 ms across 3,600 frames. On the ascent, the 95th percentile frame interval was 16.8 ms in both builds.
+
+GPU time varied substantially across [the runs](../evidence/forest/ground-runs.csv). For a closer comparison, the same uphill pose ran on consecutive display ticks, alternating the first build and then repeating with the two clients swapped. Across 600 pairs the median GPU time difference was +0.070 ms, with the middle half spanning −0.424 to +0.503 ms. This estimate is sensitive to GPU load. Slower hardware may show a larger frame rate impact.
+
+A separate 300-frame uphill pass measured an increase from 1,479,283 to 1,564,111 submitted triangles per frame (+5.7%), including shadows. Average draw calls rose from 166.5 to 168.4 as more existing batches stayed in range. The [sample archive](../evidence/forest/ground-frames.zip) includes the six timed passes, matched uphill comparisons and draw totals. To regenerate the summary after unpacking it into `.work/ground`, run `FOREST_PAIRS=3 EVIDENCE_DIR=.work/ground pnpm test:forest:compare`.
 
 ## Repeating the test
 

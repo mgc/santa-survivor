@@ -41,7 +41,7 @@ export function createEnvironment(
       if (!me) return
       fraction += (progress(s) - fraction) * (1 - Math.exp(-5.6 * dt))
       m.daylight.value = 1 - illumination(s, me, now, camera, fraction)
-      m.treeEye.set(camera.position.x, camera.position.z)
+      m.sceneryEye.set(camera.position.x, camera.position.z)
       ground.update(camera.position)
       scenery(camera, me, now, s)
       supplies(s, me, now, camera.position)

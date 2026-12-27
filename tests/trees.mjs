@@ -41,7 +41,7 @@ try {
   await page.addScriptTag({ content: probe.output[0].code })
   for (const aa of [true, false]) {
     const samples = await page.evaluate((enabled) => window.SpruceProbe.probe(enabled), aa)
-    console.log('Spruce coverage passed with', samples, 'MSAA samples')
+    console.log('Spruce and ground coverage passed with', samples, 'MSAA samples')
   }
   await page.close()
   const [red, blue] = await d.pair(1408, 792)

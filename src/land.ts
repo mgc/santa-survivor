@@ -2,7 +2,15 @@ import * as T from 'three'
 import { Models, random, glow, radial, sunLayer } from './models.ts'
 import { alpine } from './alpine.ts'
 import type { spruceAtlas } from './spruce-atlas.ts'
-import { furthest, nearest, spruceFar, spruceNear, treeDepth, treeMaterial } from './tree-lod.ts'
+import {
+  sceneryTravel as travel,
+  furthest,
+  nearest,
+  spruceFar,
+  spruceNear,
+  treeDepth,
+  treeMaterial,
+} from './scenery-lod.ts'
 import {
   flags,
   fences,
@@ -374,7 +382,7 @@ export function woodland(scene: T.Scene, m: Models, atlas: ReturnType<typeof spr
   shade.name = 'SpruceShadows'
   shade.castShadow = true
   shade.frustumCulled = false
-  shade.customDepthMaterial = treeDepth(m.treeEye, [14, spruceNear[1]])
+  shade.customDepthMaterial = treeDepth(m.sceneryEye, [14, spruceNear[1]])
   shade.instanceMatrix.setUsage(T.DynamicDrawUsage)
   shade.count = 1
   shade.setMatrixAt(0, trees[0].matrix)
@@ -403,7 +411,6 @@ export function woodland(scene: T.Scene, m: Models, atlas: ReturnType<typeof spr
     height = 0
   // Include both representations throughout the transition and allow for
   // camera travel between list rebuilds. Never demote a tree to fit a batch.
-  const travel = 1.44
   const turn = 0.06
   const nearEnd = (furthest(spruceNear) + travel) ** 2
   const midStart = (nearest(spruceNear) - travel) ** 2

@@ -27,7 +27,7 @@ import {
   timberDetail,
   treeDepth,
   treeMaterial,
-} from './tree-lod.ts'
+} from './scenery-lod.ts'
 
 // The shape and angle of the carvings are reused by the shallow
 // reflection. No second camera or scene pass is needed for the water.
@@ -569,7 +569,7 @@ export function landmarks(scene: T.Scene, m: Models, shade: T.Texture, tracks: T
   }
   const close = treeMaterial(branch, undefined, groveDetail)
   const distant = treeMaterial(m.painted, groveDetail)
-  const shadow = treeDepth(m.treeEye, groveDetail)
+  const shadow = treeDepth(m.sceneryEye, groveDetail)
   const holly = add('HollyTree', orchard.x, orchard.z, 1, 0, close)
   const hollyFar = add('HollyTreeFar', orchard.x, orchard.z, 1, 0, distant)
   holly.customDepthMaterial = shadow
@@ -951,7 +951,7 @@ export function resources(scene: T.Scene, m: Models) {
   const wisps = patches.filter((p) => p.item === 'wisp').map((p, i) => wisp(scene, p, i))
   const pine = treeMaterial(m.canopy(m.painted), undefined, timberDetail)
   const timberFar = treeMaterial(m.painted, timberDetail)
-  const timberShadow = treeDepth(m.treeEye, timberDetail)
+  const timberShadow = treeDepth(m.sceneryEye, timberDetail)
   const rock = granite(m),
     copper = granite(m, true)
   const sites = patches.filter((p) => !p.starter && p.item !== 'berry' && p.item !== 'wisp')

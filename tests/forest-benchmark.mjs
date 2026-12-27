@@ -144,6 +144,7 @@ const cases = {
     101,
   ),
   ridge: route(routes.ridge.slice(4).reverse(), Math.PI, false, 102),
+  ascent: route(routes.timber.slice().reverse(), 0, false, 104),
   descent: route([...routes.timber, ...routes.lane.slice(1)], Math.PI, true, 103),
 }
 const [outDir = 'dist-game', label = 'current'] = process.argv.slice(2)

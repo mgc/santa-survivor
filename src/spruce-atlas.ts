@@ -1,6 +1,6 @@
 import * as T from 'three'
 import type { Models } from './models.ts'
-import { spruceFar, treeMaterial } from './tree-lod.ts'
+import { spruceFar, treeMaterial } from './scenery-lod.ts'
 
 // Bake sixteen views of the actual middle-distance tree in one draw.
 // The left half holds its linear paint and coverage. The right half holds

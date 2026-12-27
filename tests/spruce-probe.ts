@@ -66,8 +66,60 @@ export async function probe(antialias: boolean) {
     scene.fog.density = density
     sweep(1.53 / density, 2.2 / density, 45, true)
   }
-  if (gl.getError()) throw Error('WebGL error during spruce test')
+  checkGround(renderer, models)
+  if (gl.getError()) throw Error('WebGL error during scenery test')
   const samples = gl.getParameter(gl.SAMPLES)
   renderer.dispose()
   return samples
+}
+
+// The orthographic view keeps each silhouette fixed. Advance just the chase
+// eye between list refreshes, including while the sun draws the depth pass.
+function checkGround(renderer: T.WebGLRenderer, models: Models) {
+  const scene = new T.Scene()
+  scene.add(new T.AmbientLight(0xffffff, 60))
+  const camera = new T.OrthographicCamera(-1.3, 1.3, 1.3, -1.3, 0.1, 100)
+  camera.position.set(0, 0.3, 10)
+  const gl = renderer.getContext()
+  const size = 128
+  renderer.setSize(size, size)
+  const pixels = new Uint8Array(size * size * 4)
+  for (const [name, start, end] of [
+    ['Pebble', 33, 45],
+    ['Scree', 33, 45],
+    ['DriftRock', 43, 58],
+    ['Snowstone', 41, 56],
+    ['Straw', 29, 40],
+    ['GrassFan', 44, 55],
+  ] as const) {
+    // At the origin the stable per-instance offset is zero.
+    models.place(name, 0, 0, 0, name === 'Straw' ? 3 : 1)
+    models.flush(scene)
+    const mesh = scene.children.at(-1) as T.InstancedMesh
+    if (!mesh.customDepthMaterial) throw Error('Missing shadow fade for ' + name)
+    function brightness(d: number) {
+      models.sceneryEye.set(0, d)
+      renderer.render(scene, camera)
+      gl.readPixels(0, 0, size, size, gl.RGBA, gl.UNSIGNED_BYTE, pixels)
+      let sum = 0
+      for (let i = 0; i < pixels.length; i += 4) sum += pixels[i] + pixels[i + 1] + pixels[i + 2]
+      return sum
+    }
+    models.thinScenery(0, end + 1.4, 0, -1)
+    for (const pass of [null, mesh.customDepthMaterial]) {
+      scene.overrideMaterial = pass
+      const full = brightness(start)
+      if (!full || brightness(end)) throw Error('Incomplete fade for ' + name)
+      let previous = 0
+      for (let step = 1; step <= 16; step++) {
+        const d = end - ((end - start) * step) / 16
+        const amount = brightness(d) / full
+        if (amount < previous - 0.02 || amount > previous + 0.16)
+          throw Error(name + ' coverage jumped at ' + d + ' m from ' + previous + ' to ' + amount)
+        if (step === 8 && Math.abs(amount - 0.5) > 0.14) throw Error('Uneven fade for ' + name)
+        previous = amount
+      }
+    }
+    scene.remove(mesh)
+  }
 }

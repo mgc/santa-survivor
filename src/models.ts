@@ -1,3 +1,4 @@
+import { type Band, furthest, groundMaterial, sceneryTravel } from './scenery-lod.ts'
 import { movingShadows } from './groundlight.ts'
 import type { Vec } from './game/geometry.ts'
 import * as T from 'three'
@@ -28,7 +29,7 @@ export class Models {
   paint = new T.Texture()
   daylight = { value: 1 }
   eyeTarget = { value: new T.Vector3() }
-  readonly treeEye = new T.Vector2()
+  readonly sceneryEye = new T.Vector2()
   private scenery: ((x: number, z: number, dx: number, dz: number) => void)[] = []
   // Hollow out just the obstructing foreground foliage along the boom.
   // All boughs and garlands share the same cutoff, including the tiny bulbs.
@@ -254,7 +255,11 @@ export class Models {
   flush(scene: T.Scene) {
     for (const [key, b] of this.batches) {
       const name = key.split(':')[0]
-      const mesh = new T.InstancedMesh(this.geometry(name), b.mat, b.matrices.length)
+      const band = groundFade[name]
+      const material = band ? groundMaterial(b.mat, band, this.sceneryEye) : b.mat
+      const mesh = new T.InstancedMesh(this.geometry(name), material, b.matrices.length)
+      if (band && b.shadow)
+        mesh.customDepthMaterial = groundMaterial(b.mat, band, this.sceneryEye, true)
       b.matrices.forEach((m, i) => {
         mesh.setMatrixAt(i, m)
         mesh.setColorAt(i, b.colors[i])
@@ -265,7 +270,7 @@ export class Models {
       scene.add(mesh)
       // One draw per prop type. Compact just the instances in range when the
       // camera changes cells, including a margin for off-screen shadow casters.
-      const radius = detailRange[name]
+      const radius = band ? furthest(band) + sceneryTravel : detailRange[name]
       const margin = name === 'FlagFir' ? 40 : 17
       if (!radius) continue
       mesh.frustumCulled = false
@@ -294,11 +299,16 @@ export class Models {
     for (const cull of this.scenery) cull(x, z, dx, dz)
   }
 }
+const groundFade: Record<string, Band> = {
+  Pebble: [33, 45],
+  Scree: [33, 45],
+  DriftRock: [43, 58],
+  Snowstone: [41, 56],
+  Straw: [29, 40],
+  GrassFan: [44, 55],
+}
 const detailRange: Record<string, number> = {
   Basalt: 112,
-  DriftRock: 43,
-  Scree: 33,
-  GrassFan: 44,
   SnowFern: 48,
   Rowan: 50,
   FlagFir: 99,
@@ -308,10 +318,7 @@ const detailRange: Record<string, number> = {
   Shale: 72,
   FrostBank: 45,
   PoolIce: 45,
-  Pebble: 33,
   Reeds: 52,
-  Snowstone: 41,
-  Straw: 29,
   Twigs: 64,
   VeinRock: 67,
 }
