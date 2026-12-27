@@ -109,6 +109,14 @@ export async function driver(
         fault(m.text().slice(0, 1400))
     })
     page.on('requestfailed', (r) => {
+      // Chromium can start a favicon fetch for the new fragment, then
+      // cancel it when the game's hashchange handler reloads the document.
+      if (
+        a.followingInvite &&
+        r.failure().errorText === 'net::ERR_ABORTED' &&
+        r.url() === new URL('car.svg', url).href
+      )
+        return
       if (!a.offline && !page.isClosed() && !refused) fault(r.failure().errorText + ' ' + r.url())
     })
     page.on('response', (r) => {
