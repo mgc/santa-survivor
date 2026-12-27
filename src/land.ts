@@ -351,10 +351,16 @@ function woodland(scene: T.Scene, m: Models) {
     trees.length,
   )
   near.castShadow = near.receiveShadow = true
-  near.frustumCulled = mid.frustumCulled = far.frustumCulled = false
-  near.instanceMatrix.setUsage(T.DynamicDrawUsage)
-  far.instanceMatrix.setUsage(T.DynamicDrawUsage)
-  mid.instanceMatrix.setUsage(T.DynamicDrawUsage)
+  // Prepare the actual tinted programs, with one tree per distance band.
+  // A fresh InstancedMesh otherwise draws its full capacity at the origin.
+  for (const [i, batch] of [near, mid, far].entries()) {
+    batch.frustumCulled = false
+    batch.count = 1
+    batch.setMatrixAt(0, trees[i].matrix)
+    batch.setColorAt(0, trees[i].tint)
+    batch.instanceMatrix.setUsage(T.DynamicDrawUsage)
+    batch.instanceColor!.setUsage(T.DynamicDrawUsage)
+  }
   near.name = 'SpruceNear'
   mid.name = 'SpruceMid'
   far.name = 'SpruceFar'
