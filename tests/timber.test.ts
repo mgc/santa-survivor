@@ -5,7 +5,7 @@ import * as T from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import { target, toolSite } from '../src/game/interaction.ts'
-import { patches } from '../src/game/yard.ts'
+import { coneSpruce, forest, patches } from '../src/game/yard.ts'
 import { tune } from '../src/game/rules.ts'
 import { Trial } from './simulation.ts'
 
@@ -24,15 +24,7 @@ async function grove() {
     for (const file of ['landmarks', 'grove']) {
       const bytes = await readFile(new URL('../public/models/' + file + '.glb', import.meta.url))
       const { scene } = await loader.parseAsync(new Uint8Array(bytes).buffer, '')
-      scene.updateMatrixWorld()
-      scene.traverse((o) => {
-        if (!(o instanceof T.Mesh)) return
-        const a = o.geometry.getAttribute('position')
-        const points = Array.from({ length: a.count }, (_, i) =>
-          new T.Vector3().fromBufferAttribute(a, i).applyMatrix4(o.matrixWorld),
-        )
-        models.meshes.set(o.name, new T.BufferGeometry().setFromPoints(points))
-      })
+      models.register(scene)
     }
     const scene = new T.Scene()
     return { models, scene, render: resources(scene, models) }
@@ -41,6 +33,115 @@ async function grove() {
   }
 }
 const { models, scene, render } = await grove()
+
+test('tall trees overlap in the blend band and survive the former 103 m cutoff until cut', () => {
+  const t = new Trial()
+  const site = patches.find((p) => p.tool === 'axe')!
+  const atSite = (name: string) =>
+    scene
+      .getObjectsByProperty('name', name)
+      .find((o) => o.position.x === site.x && o.position.z === site.z)!
+  const near = atSite('MarkedPine'),
+    far = atSite('MarkedPineMid')
+  const pose = (distance: number) => ({ x: site.x, z: site.z + distance })
+  Object.assign(t.a, pose(5))
+  // The camera can swing around the player. LOD follows the eye while
+  // the targeting and harvesting rules still follow the elf.
+  render(t.s, t.a, t.s.now, pose(31))
+  assert(near.visible && far.visible)
+  assert.deepEqual(near.rotation.toArray(), far.rotation.toArray())
+  assert(near.customDepthMaterial && !far.castShadow)
+  Object.assign(t.a, pose(120))
+  render(t.s, t.a, t.s.now)
+  assert(!near.visible && far.visible)
+  t.s.patches[site.id] = 0
+  render(t.s, t.a, t.s.now)
+  assert(!near.visible && !far.visible)
+})
+
+test('the impostor has room for the whole spruce at every yaw, including mip padding', async () => {
+  const { spruceAtlas } = await import('../src/spruce-atlas.ts')
+  const { geometry } = spruceAtlas(models)
+  geometry.computeBoundingBox()
+  const { min, max } = geometry.boundingBox!
+  const points = models.geometry('BlueSpruceMid').getAttribute('position')
+  const padding = 0.25
+  for (let i = 0; i < points.count; i++) {
+    const radius = Math.hypot(points.getX(i), points.getZ(i))
+    assert(-radius > min.x + padding && radius < max.x - padding)
+    assert(points.getY(i) > min.y + padding && points.getY(i) < max.y - padding)
+  }
+})
+
+test('spruce batches overlap, keep the horizon resident and drop every copy on harvest', async () => {
+  const { woodland } = await import('../src/land.ts')
+  const { spruceAtlas } = await import('../src/spruce-atlas.ts')
+  const yard = new T.Scene()
+  const update = woodland(yard, models, spruceAtlas(models))
+  const camera = new T.PerspectiveCamera(54, 16 / 9, 0.055, 295)
+  const t = new Trial()
+  const batch = (name: string) => yard.getObjectByName(name) as T.InstancedMesh
+  const near = batch('SpruceNear'),
+    mid = batch('SpruceMid'),
+    cards = batch('SpruceImpostors')
+  const shadows = batch('SpruceShadows')
+  const matrix = new T.Matrix4()
+  const has = (mesh: T.InstancedMesh, tree: { x: number; z: number }) => {
+    for (let i = 0; i < mesh.count; i++) {
+      mesh.getMatrixAt(i, matrix)
+      if (
+        Math.abs(matrix.elements[12] - tree.x) < 0.001 &&
+        Math.abs(matrix.elements[14] - tree.z) < 0.001
+      )
+        return true
+    }
+    return false
+  }
+  update(camera, t.s)
+  const tree = forest.find((p) => !patches.some((q) => q.trunk === p) && has(cards, p))!
+  const move = (d: number) => {
+    camera.position.set(tree.x, 4, tree.z + d)
+    camera.updateMatrixWorld()
+    update(camera, t.s)
+  }
+  const version = cards.instanceMatrix.version
+  move(18)
+  assert(has(near, tree) && has(mid, tree) && has(shadows, tree))
+  assert(shadows.castShadow && !shadows.layers.test(camera.layers))
+  const nearVersion = near.instanceMatrix.version
+  move(19.4)
+  assert.equal(near.instanceMatrix.version, nearVersion)
+  assert(has(near, tree) && has(mid, tree))
+  // On a wide screen, the same patch can enter the picture even with
+  // a stationary camera. The cached short list must follow the new lens.
+  camera.position.set(tree.x - 43, 4, tree.z + 25)
+  camera.aspect = 1
+  camera.updateProjectionMatrix()
+  update(camera, t.s)
+  assert(!has(mid, tree))
+  camera.aspect = 4.1
+  camera.updateProjectionMatrix()
+  update(camera, t.s)
+  assert(has(mid, tree))
+  move(53)
+  assert(!has(near, tree) && has(mid, tree) && has(cards, tree))
+  for (const d of [100, 126, 128, 150]) {
+    move(d)
+    assert(has(cards, tree))
+  }
+  assert.equal(cards.instanceMatrix.version, version)
+  assert.equal(cards.geometry.index!.count, 6)
+  move(18)
+  const live = t.s.patches
+  t.s.patches = { ...live, [tree.id]: 0, [coneSpruce.id]: 0 }
+  update(camera, t.s)
+  for (const mesh of [near, mid, shadows, cards]) assert(!has(mesh, tree), mesh.name)
+  assert(has(cards, coneSpruce))
+  assert(has(batch('ForestStumps'), tree))
+  t.s.patches = live
+  update(camera, t.s)
+  assert(has(cards, tree) && has(near, tree) && !has(batch('ForestStumps'), tree))
+})
 
 test('only timber pines have a tall straight trunk clear of side branches', () => {
   function profile(name: string) {

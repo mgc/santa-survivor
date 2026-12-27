@@ -1,3 +1,4 @@
+import { bakeShadows } from './shadows.mjs'
 import { NodeIO } from '@gltf-transform/core'
 import { EXTMeshoptCompression, KHRMeshQuantization } from '@gltf-transform/extensions'
 import { dedup, weld, meshopt } from '@gltf-transform/functions'
@@ -19,5 +20,6 @@ for (const name of process.argv.slice(2)) {
     weld(),
     meshopt({ encoder: MeshoptEncoder, level: 'medium', quantizePosition: 15, quantizeNormal: 10 }),
   )
+  bakeShadows(doc)
   await io.write('public/models/' + name + '.glb', doc)
 }

@@ -21,20 +21,26 @@ import { elf } from './elf.ts'
 import { holiday } from './holiday.ts'
 import { finales } from './endings.ts'
 
+export async function loadModels(progress: (fraction: number) => void) {
+  const models = new Models()
+  await models.load(['kit', 'beasts', 'shore'], progress)
+  return models
+}
+
 export async function build(
   scene: T.Scene,
   renderer: T.WebGLRenderer,
+  camera: T.Camera,
+  m: Models,
   progress: (fraction: number) => void,
 ) {
   renderer.localClippingEnabled = true
-  const m = new Models()
   const fx = effects(scene)
-  await m.load(['kit', 'beasts', 'shore'], progress)
   const trail = tracks(renderer, scene, fx.step)
   const environment = createEnvironment(scene, m, renderer, trail.texture)
   m.flush(scene)
   const avatars = spawn.map((_, i) => elf(scene, m, i))
-  const outlines = avatars.map((a) => visibility(m, a.root))
+  const outlines = avatars.map((a) => visibility(m, a))
   const props = goods(scene, m),
     ring = marker(scene)
   const hand = new T.Vector3()
@@ -46,20 +52,34 @@ export async function build(
   const powderFX = powder(scene)
   const endings = finales(scene, m)
   const vacation = holiday(m)
+  // The tile attributes and materials are ready. Submit their programs before
+  // computing the snow heights so the driver and the CPU can work in parallel.
+  const programs = renderer.compileAsync(scene, camera)
+  renderer.getContext().flush()
+  await Promise.all([programs, environment.shapeSnow(progress)])
   return {
     // Some drivers defer pipeline setup until the first actual draw, even
     // after compileAsync. Pay that cost during loading on one hidden pixel.
     prepare(camera: T.Camera) {
+      environment.prepare()
       trail.prepare()
       powderFX.prepare(camera)
       assaultFX.prepare(camera)
       const previous = renderer.getScissor(new T.Vector4())
       const scissor = renderer.getScissorTest()
+      const sample = avatars[0].root
+      const visible = sample.visible
       try {
         renderer.setScissor(0, 0, 1, 1)
         renderer.setScissorTest(true)
+        // compileAsync links hidden materials too, but the first stencil draw
+        // can still stall when Santa closes in. One elf covers all six seats.
+        sample.visible = true
+        outlines[0](true)
         renderer.render(scene, camera)
       } finally {
+        outlines[0](false)
+        sample.visible = visible
         renderer.setScissor(previous)
         renderer.setScissorTest(scissor)
         powderFX.reset()

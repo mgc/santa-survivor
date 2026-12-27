@@ -222,6 +222,7 @@ Run `pnpm build` before these suites. They use Playwright Chromium, Xvfb, xauth 
 | `pnpm test:christmas` | Two four-browser late-shift fixtures. Bring a wisp back past a wolf pair on each shore, spend the last log on a robot or a barricade and recover a dropped console |
 | `pnpm test:skirmish` | A fixture reaches the shortfall, then the crew fights at actual speed. Replay and try waiting |
 | `pnpm test:perf` · `pnpm test:regions` · `pnpm test:panel` | Warmed frame intervals in a moving six-elf crew and siege, four trail checks, graphics panel |
+| `pnpm test:forest` · `pnpm test:forest:compare` | [Compare forest performance](forest.md) at 1080p on the lane, ridge and sled descent with WebGL GPU timers |
 
 The full campaign scripts use the browser workers and a private relay. In the four pair campaigns, Red’s browser logs the actual starts of the field recordings, the score’s fade times and its peak gain per cue. The `sound` section of each report uses seconds from the first cue. `NIGHT_MS` delays the last Ready vote to the specified elapsed time after the bell. Omit it for faster voting. It cannot change the shift clock. For a four- or six-player playthrough, set `PROFILE_CLIENTS=1` to sample each Chromium client after garbage collection at each dawn and again on replay. These optional measurements exclude GPU memory.
 
@@ -261,6 +262,8 @@ pnpm build
 Run `pnpm test:art` to rebuild the models, textures and audio in a fresh temporary directory and compare 64 files with the shipped copies. The release check also covers the static WebP images for the lobby letter and morning banner.
 
 [The art script](../scripts/art.sh) runs background Blender with a private configuration, packs each of eight models with Meshopt, then decodes and validates them. To rebuild a single file run e.g. `bash scripts/art.sh shore`. [Foley](../art/foley.py) trims, levels and encodes the new effects, field recordings and music. The five foundation effects are already edited. See [credits and licenses](../THIRD_PARTY.md). Run `pnpm test:art` to generate `.work/evidence/checks/assets.sha256`.
+
+The sun moves with the player at a fixed angle. [Shadow baking](../art/shadows.mjs) keeps the cabin, eaves and delivery tree at full detail on screen and packs a shorter list of triangle indices for each shadow. Only use this for scenery that stays at the same orientation. After changing [the sun direction](../art/sun.json), rebuild both packs with `bash scripts/art.sh grove outpost`. Check the snow beside the cabin porch and the fine branches around the delivery tree for light leaks.
 
 ## Deploy to a static host or CDN
 

@@ -4,7 +4,8 @@ import type { World } from './game/world.ts'
 import type { Elf } from './game/player.ts'
 import { elevation } from './game/terrain.ts'
 import { tree } from './game/yard.ts'
-import { glow, mix, random } from './models.ts'
+import sunSettings from '../art/sun.json' with { type: 'json' }
+import { glow, mix, random, sunLayer } from './models.ts'
 import { turbulence } from './noise.ts'
 
 // Intersect a direction in world space with a shallow layer of clouds.
@@ -213,6 +214,7 @@ export function lighting(s: T.Scene, renderer: T.WebGLRenderer, paint: T.Texture
   const sun = new T.DirectionalLight(),
     hemi = new T.HemisphereLight()
   sun.castShadow = true
+  sun.shadow.camera.layers.enable(sunLayer)
   sun.shadow.mapSize.set(3072, 3072)
   Object.assign(sun.shadow.camera, {
     left: -30,
@@ -235,7 +237,7 @@ export function lighting(s: T.Scene, renderer: T.WebGLRenderer, paint: T.Texture
     0x445e97, 0xbecbe6, 0xd5dbf2, 0xb2c6f6,
   ].map((v) => new T.Color(v))
   const flakes = snowflakes(s)
-  const azimuth = new T.Vector3(-32, 18.8, -39).normalize()
+  const azimuth = new T.Vector3().fromArray(sunSettings.direction).normalize()
   const u = new T.Vector3(0, 1, 0).cross(azimuth).normalize(),
     v = new T.Vector3().crossVectors(azimuth, u)
   return (world: World, me: Elf, now: number, camera: T.Camera, progress: number) => {

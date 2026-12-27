@@ -89,9 +89,24 @@ try {
     })
     // Keep public rooms untouched. Only the worker's relay address changes.
     await page.addInitScript((url) => {
+      const stages = (window.workerStages = [])
+      const progress = () => document.querySelector('#load-progress').value
       window.Worker = class extends Worker {
+        constructor(...args) {
+          super(...args)
+          const models = performance
+            .getEntriesByType('resource')
+            .filter((r) => new URL(r.name).pathname.endsWith('.glb'))
+          stages.push(['start', progress(), models.length])
+          this.addEventListener('message', ({ data }) => {
+            if (data.type === 'ready') stages.push(['ready', progress()])
+          })
+        }
         postMessage(message, ...args) {
-          if (message?.url && 'practice' in message) message = { ...message, url }
+          if (message?.url && 'practice' in message) {
+            stages.push(['join', progress()])
+            message = { ...message, url }
+          }
           super.postMessage(message, ...args)
         }
       }
@@ -99,8 +114,28 @@ try {
         window.copied = text
       }
     }, sync.url)
+    // Also exercise a worker that finishes loading after the scene.
+    if (path !== '/') {
+      await page.route('**/assets/worker-*.js', async (route) => {
+        await page.waitForFunction(() => document.querySelector('#load-progress').value >= 92)
+        await route.continue()
+      })
+    }
     await page.goto(origin + path)
     await page.locator('#invite').waitFor()
+    const stages = await page.evaluate(() => window.workerStages)
+    assert.deepEqual(
+      stages.map(([stage]) => stage),
+      ['start', 'ready', 'join'],
+    )
+    assert.equal(paths.filter((p) => /\/worker-.*\.js$/.test(p)).length, 1)
+    assert.equal(
+      stages[0][2],
+      Object.keys(files).filter((path) => path.endsWith('.glb')).length,
+      'the models have finished downloading before the worker starts',
+    )
+    assert.ok(stages[0][1] < 75, 'worker loads while the scene is built')
+    assert.ok(stages[2][1] >= 92, 'room opens after the scene is prepared')
     assert.ok(page.url().startsWith(origin + path + '#') && new URL(page.url()).hash.length > 1)
     assert.equal(
       await page.locator('#error a').evaluate((link) => link.href),
@@ -159,6 +194,57 @@ try {
     await page.close()
     console.log('Verified assets, invite, installability and offline retry at ' + path)
   }
+  // A worker can already be running when local seat setup fails. An early
+  // module failure on retry must also leave the prepared yard reusable.
+  const page = await context.newPage()
+  page.setDefaultTimeout(90000)
+  const errors = []
+  page.on('pageerror', (error) => errors.push(error.message))
+  await page.addInitScript((url) => {
+    const stages = (window.workerStages = [])
+    const uuid = crypto.randomUUID.bind(crypto)
+    window.Worker = class extends Worker {
+      constructor(...args) {
+        if (stages.length === 2) {
+          stages.push('failed')
+          throw Error('Simulated worker constructor failure')
+        }
+        super(...args)
+        stages.push('start')
+        if (stages.length === 1) {
+          crypto.randomUUID = () => {
+            crypto.randomUUID = uuid
+            throw Error('Simulated seat failure')
+          }
+        }
+      }
+      terminate() {
+        stages.push('stop')
+        super.terminate()
+      }
+      postMessage(message, ...args) {
+        if (message?.url) {
+          stages.push('join')
+          message = { ...message, url }
+        }
+        super.postMessage(message, ...args)
+      }
+    }
+  }, sync.url)
+  await page.goto(origin)
+  await page.locator('#retry').click()
+  await page.locator('#retry').click()
+  await page.locator('#invite').waitFor()
+  assert.deepEqual(await page.evaluate(() => window.workerStages), [
+    'start',
+    'stop',
+    'failed',
+    'start',
+    'join',
+  ])
+  assert.deepEqual(errors, [])
+  await page.close()
+  console.log('Recovered from seat and worker startup failures without duplicate joins')
 } finally {
   await context.close()
   await sync.close()

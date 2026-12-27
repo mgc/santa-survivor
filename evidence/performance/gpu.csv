@@ -1,0 +1,17 @@
+view,casters,pair,sun_samples,sun_median_ms,frame_samples,frame_median_ms
+yard,original,1,165,0.221184,165,1.747968
+yard,reduced,1,165,0.171008,165,1.89952
+yard,original,2,165,0.218112,165,2.086912
+yard,reduced,2,165,0.176128,165,1.673216
+yard,original,3,165,0.223232,165,1.6128
+yard,reduced,3,165,0.175104,165,1.21344
+yard,original,4,165,0.222208,165,1.8944
+yard,reduced,4,165,0.1792,165,1.865728
+porch,original,1,165,0.275456,165,1.691648
+porch,reduced,1,165,0.221184,165,1.615872
+porch,original,2,165,0.273408,165,1.615872
+porch,reduced,2,165,0.219136,165,1.52576
+porch,original,3,165,0.258048,165,1.498112
+porch,reduced,3,165,0.237568,165,1.596416
+porch,original,4,165,0.260096,165,1.599488
+porch,reduced,4,165,0.211968,165,1.503232

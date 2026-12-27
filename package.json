@@ -37,6 +37,8 @@
     "verify:evidence": "node --test tests/evidence.mjs",
     "review:motion": "node tests/motion.mjs",
     "test:perf": "bash scripts/browser.sh perf && bash scripts/browser.sh siege",
+    "test:forest": "bash scripts/browser.sh forest",
+    "test:forest:compare": "node tests/forest-compare.mjs",
     "test:regions": "bash scripts/browser.sh regions",
     "test:panel": "bash scripts/browser.sh panel",
     "test:rescue": "bash scripts/browser.sh rescue",

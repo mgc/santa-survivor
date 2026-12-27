@@ -14,6 +14,8 @@ The workshop screenshot shows the upgraded building. The yard and siege frames c
 | [Five live shifts with a changing crew](open-house.json) | `pnpm test:open-house` | `open-house/` |
 | [Seeded balance runs across three difficulties](balance.json) | `pnpm test:balance` | `evidence/` |
 
+The [Chrome profiling report](performance/README.md) and [paired screenshots](performance/comparison.png) cover the performance work before the forest changes. Open the [interactive comparison](performance/index.html) locally to inspect the shadows. The [forest benchmarks and videos](../docs/forest.md) cover the later changes to tree, rock and grass detail.
+
 For performance comparisons, match the renderer and resolution in the report. Compare the median and 95th percentile frame intervals separately from simulation updates per second. The yard uses a live room. The siege starts from a staged battle with at least 51 fallen enemies. Both runs use two rendering browsers and four additional peers.
 
 To refresh a baseline, inspect the new run, copy only the relevant files here and run `pnpm verify:evidence`. The verifier checks the saved results and local documentation links without launching a game.

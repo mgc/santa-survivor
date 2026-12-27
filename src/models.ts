@@ -1,3 +1,4 @@
+import { type Band, furthest, groundMaterial, sceneryTravel } from './scenery-lod.ts'
 import { movingShadows } from './groundlight.ts'
 import type { Vec } from './game/geometry.ts'
 import * as T from 'three'
@@ -7,10 +8,12 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 export function random(seed: number) {
   return () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
 }
+export const sunLayer = 1
 export type Model = T.Mesh<T.BufferGeometry, T.Material>
 export class Models {
   readonly shadows = movingShadows()
   meshes = new Map<string, T.BufferGeometry>()
+  private sunFaces = new Map<string, T.BufferAttribute>()
   painted = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide })
   wool = this.painted.clone()
   lit = new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide })
@@ -26,6 +29,7 @@ export class Models {
   paint = new T.Texture()
   daylight = { value: 1 }
   eyeTarget = { value: new T.Vector3() }
+  readonly sceneryEye = new T.Vector2()
   private scenery: ((x: number, z: number, dx: number, dz: number) => void)[] = []
   // Hollow out just the obstructing foreground foliage along the boom.
   // All boughs and garlands share the same cutoff, including the tiny bulbs.
@@ -84,6 +88,28 @@ export class Models {
     }
     return mat
   }
+  register(scene: T.Group) {
+    scene.updateMatrixWorld(true)
+    scene.traverse((o) => {
+      if (!(o instanceof T.Mesh)) return
+      const geo: T.BufferGeometry = o.geometry
+      // Shadow meshes reuse the painted mesh's packed vertices. Only
+      // their indices differ, so there's no second vertex buffer to expand.
+      if (o.userData.castsFor) {
+        this.sunFaces.set(o.userData.castsFor, geo.index!)
+        return
+      }
+      // Undo meshopt quantization exactly once, leaving local pivots intact.
+      for (const key of ['position', 'normal']) {
+        const a = geo.getAttribute(key),
+          b = new T.Float32BufferAttribute(new Float32Array(a.count * 3), 3)
+        for (let i = 0; i < a.count; i++) b.setXYZ(i, a.getX(i), a.getY(i), a.getZ(i))
+        geo.setAttribute(key, b)
+      }
+      geo.applyMatrix4(o.matrixWorld)
+      this.meshes.set(o.name, geo)
+    })
+  }
   async load(extra: string[], progress: (fraction: number) => void) {
     const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
     const files = ['mill', 'outpost', 'landmarks', 'grove', 'cast', ...extra]
@@ -107,20 +133,7 @@ export class Models {
               mark(index, 0.9 * Math.min(1, event.loaded / event.total))
           },
         )
-        scene.updateMatrixWorld(true)
-        scene.traverse((o) => {
-          if (!(o instanceof T.Mesh)) return
-          const geo: T.BufferGeometry = o.geometry
-          // Undo meshopt quantization exactly once, leaving local pivots intact.
-          for (const key of ['position', 'normal']) {
-            const a = geo.getAttribute(key),
-              b = new T.Float32BufferAttribute(new Float32Array(a.count * 3), 3)
-            for (let i = 0; i < a.count; i++) b.setXYZ(i, a.getX(i), a.getY(i), a.getZ(i))
-            geo.setAttribute(key, b)
-          }
-          geo.applyMatrix4(o.matrixWorld)
-          this.meshes.set(o.name, geo)
-        })
+        this.register(scene)
         mark(index)
       }),
     ])
@@ -134,7 +147,7 @@ export class Models {
         'varying vec3 brush;\n' +
         s.vertexShader.replace(
           '#include <begin_vertex>',
-          '#include <begin_vertex>\nbrush=position;',
+          '#include <begin_vertex>\nbrush=transformed;',
         )
       s.fragmentShader =
         'uniform sampler2D paint;uniform float daylight; varying vec3 brush;\n' +
@@ -197,6 +210,19 @@ export class Models {
     o.scale.setScalar(size)
     o.name = name
     o.castShadow = o.receiveShadow = mat !== this.lit
+    const faces = this.sunFaces.get(name)
+    if (faces && o.castShadow) {
+      const geometry = new T.BufferGeometry()
+      geometry.setAttribute('position', o.geometry.getAttribute('position'))
+      geometry.setIndex(faces)
+      // A child follows the parent's transform and visibility, including
+      // the chase camera hiding the cabin. Only the sun can see this layer.
+      const caster = new T.Mesh(geometry, mat)
+      caster.layers.set(sunLayer)
+      caster.castShadow = true
+      o.castShadow = false
+      o.add(caster)
+    }
     parent.add(o)
     return o
   }
@@ -229,7 +255,11 @@ export class Models {
   flush(scene: T.Scene) {
     for (const [key, b] of this.batches) {
       const name = key.split(':')[0]
-      const mesh = new T.InstancedMesh(this.geometry(name), b.mat, b.matrices.length)
+      const band = groundFade[name]
+      const material = band ? groundMaterial(b.mat, band, this.sceneryEye) : b.mat
+      const mesh = new T.InstancedMesh(this.geometry(name), material, b.matrices.length)
+      if (band && b.shadow)
+        mesh.customDepthMaterial = groundMaterial(b.mat, band, this.sceneryEye, true)
       b.matrices.forEach((m, i) => {
         mesh.setMatrixAt(i, m)
         mesh.setColorAt(i, b.colors[i])
@@ -240,7 +270,7 @@ export class Models {
       scene.add(mesh)
       // One draw per prop type. Compact just the instances in range when the
       // camera changes cells, including a margin for off-screen shadow casters.
-      const radius = detailRange[name]
+      const radius = band ? furthest(band) + sceneryTravel : detailRange[name]
       const margin = name === 'FlagFir' ? 40 : 17
       if (!radius) continue
       mesh.frustumCulled = false
@@ -269,11 +299,16 @@ export class Models {
     for (const cull of this.scenery) cull(x, z, dx, dz)
   }
 }
+const groundFade: Record<string, Band> = {
+  Pebble: [33, 45],
+  Scree: [33, 45],
+  DriftRock: [43, 58],
+  Snowstone: [41, 56],
+  Straw: [29, 40],
+  GrassFan: [44, 55],
+}
 const detailRange: Record<string, number> = {
   Basalt: 112,
-  DriftRock: 43,
-  Scree: 33,
-  GrassFan: 44,
   SnowFern: 48,
   Rowan: 50,
   FlagFir: 99,
@@ -283,10 +318,7 @@ const detailRange: Record<string, number> = {
   Shale: 72,
   FrostBank: 45,
   PoolIce: 45,
-  Pebble: 33,
   Reeds: 52,
-  Snowstone: 41,
-  Straw: 29,
   Twigs: 64,
   VeinRock: 67,
 }

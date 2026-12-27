@@ -8,6 +8,7 @@ runner=tests/browser.mjs
 case "$suite" in
   first|full) suite=yard ;;
   perf|siege|panel|regions) suite=performance ;;
+  forest) runner=tests/forest-benchmark.mjs; EVIDENCE_DIR=${EVIDENCE_DIR:-.work/forest}; shift ;;
   advanced) suite=trails ;;
   lobby|mouse|numpad|day-one|details|mill-sound|workshop|folding|aftermath|hud|dream|sky|wolves|practice|crows|woodcutters|nightfall|trees|relocate|feedback|stains|powder|invite|krampus) runner=tests/$suite.mjs ;;
   latency) runner=tests/latency.mjs ;;

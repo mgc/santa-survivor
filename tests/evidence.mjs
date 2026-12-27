@@ -1,6 +1,7 @@
 // Validate the curated baselines without launching a game or writing any files.
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { createHash } from 'node:crypto'
 import { globSync, readFileSync, statSync } from 'node:fs'
 import { dirname, join, resolve, relative } from 'node:path'
 import sharp from 'sharp'
@@ -174,11 +175,33 @@ test('reference screenshots decode at playable resolutions', async () => {
   }
 })
 
+test('local assets match the independently rebuilt release with the sun meshes', () => {
+  const current = (name) => readFileSync(join('evidence/performance', name), 'utf8')
+  const release = JSON.parse(current('release.json'))
+  const delivered = new Map(release.manifest.map((f) => [f.path, f.sha256]))
+  assert(release.check)
+  assert.equal(delivered.size, release.files)
+  const hashes = current('assets.sha256').trim().split('\n')
+  const names = new Set()
+  for (const line of hashes) {
+    const [hash, name] = line.split('  ')
+    names.add(name)
+    assert.equal(createHash('sha256').update(readFileSync(name)).digest('hex'), hash, name)
+    const path = name.slice('public/'.length)
+    assert.equal(delivered.get(path), hash, path)
+    assert.equal(delivered.get('check/' + path), hash, path)
+  }
+  assert.equal(names.size, 64)
+  const assets = globSync(['public/models/*.glb', 'public/sound/*', 'public/paint.png'])
+  assert.deepEqual(new Set(assets.map((name) => name.replaceAll('\\', '/'))), names)
+  assert.equal(current('models.txt').match(/0 errors 0 warnings/g)?.length, 8)
+})
+
 test('local documentation links', () => {
   for (const path of [
     'README.md',
     'THIRD_PARTY.md',
-    'evidence/README.md',
+    ...globSync('evidence/**/*.md'),
     ...globSync('docs/**/*.md'),
   ]) {
     const markdown = readFileSync(path, 'utf8')

@@ -4,7 +4,9 @@ import test from 'node:test'
 import * as T from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
+import { visibility } from '../src/visibility.ts'
 import { newElf, names } from '../src/game/player.ts'
+import { tileTrails, trailDistance } from '../src/game/terrain.ts'
 import { newWorld, type Sled } from '../src/game/world.ts'
 
 // Inspect geometry from the packaged models, so changes to the art or
@@ -13,7 +15,7 @@ const canvas = {
   getContext: () => ({ createRadialGradient: () => ({ addColorStop() {} }), fillRect() {} }),
 }
 Reflect.set(globalThis, 'document', { createElement: () => canvas })
-const { Models } = await import('../src/models.ts').finally(() =>
+const { Models, sunLayer } = await import('../src/models.ts').finally(() =>
   Reflect.deleteProperty(globalThis, 'document'),
 )
 const { elf } = await import('../src/elf.ts')
@@ -22,19 +24,25 @@ const { gripper } = await import('../src/factory.ts')
 const V = T.Vector3
 const m = new Models()
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
-for (const name of ['cast', 'kit', 'mill']) {
+for (const name of ['cast', 'kit', 'mill', 'grove', 'outpost']) {
   const bytes = await readFile(new URL('../public/models/' + name + '.glb', import.meta.url))
   const { scene } = await loader.parseAsync(new Uint8Array(bytes).buffer, '')
-  scene.updateMatrixWorld()
-  scene.traverse((o) => {
-    if (!(o instanceof T.Mesh)) return
-    const vertices = o.geometry.getAttribute('position')
-    const points = Array.from({ length: vertices.count }, (_, i) =>
-      new V().fromBufferAttribute(vertices, i).applyMatrix4(o.matrixWorld),
-    )
-    m.meshes.set(o.name, new T.BufferGeometry().setFromPoints(points))
-  })
+  m.register(scene)
 }
+test('Every snow vertex, including both sides of a seam, finds the same nearest trail', () => {
+  for (let cx = -63; cx <= 63; cx += 18)
+    for (let cz = -99; cz <= 27; cz += 18) {
+      const trails = tileTrails(cx, cz, 18)
+      const tile = new T.PlaneGeometry(18, 18, 84, 84).rotateX(-Math.PI / 2).translate(cx, 0, cz)
+      const p = tile.getAttribute('position')
+      for (let i = 0; i < p.count; i++) {
+        const x = p.getX(i),
+          z = p.getZ(i)
+        assert.equal(trailDistance(x, z, trails), trailDistance(x, z))
+      }
+    }
+})
+
 test('Each unlock puts a pair of snowshoes on the ankle pivots and reset removes them', () => {
   for (let i = 0; i < names.length; i++) {
     const p = newElf(i)
@@ -177,4 +185,89 @@ test('The claw enters through the brass hatch and clears the countertop through 
   assert(depths[0] > 1.2 && depths[100] < 0.68 && depths[200] > 1.2)
   move(false, 1, 0.1)
   assert(!scene.getObjectByName('ArmSocket')!.visible)
+})
+
+test('Caps and capes animate independently in color, depth and frost without vertex uploads', () => {
+  const poses = new Set<T.Vector4>()
+  const keys = new Set<string>()
+  for (const i of [0, 1]) {
+    const p = newElf(i)
+    const rig = elf(new T.Scene(), m, i)
+    const mark = visibility(m, rig)
+    const originals = rig.garments.map(({ mesh }) => mesh.material)
+    const versions = rig.garments.map(({ mesh }) => {
+      const position = mesh.geometry.getAttribute('position')
+      assert(position instanceof T.BufferAttribute)
+      return position.version
+    })
+    mark(true)
+    for (const [index, { mesh, pose }] of rig.garments.entries()) {
+      const frost = mesh.children[0]
+      assert(frost instanceof T.Mesh && frost.visible)
+      assert(mesh.customDepthMaterial)
+      assert(mesh.material.stencilWrite)
+      assert(!originals[index].stencilWrite)
+      poses.add(pose)
+      keys.add(originals[index].customProgramCacheKey())
+      for (const mat of [
+        originals[index],
+        mesh.material,
+        mesh.customDepthMaterial,
+        frost.material,
+      ]) {
+        const shader = {
+          uniforms: {},
+          vertexShader: mat.vertexShader ?? '#include <begin_vertex>',
+        } as T.WebGLProgramParametersWithUniforms
+        mat.onBeforeCompile(shader, {} as T.WebGLRenderer)
+        assert.equal(shader.uniforms.clothPose.value, pose)
+        assert.equal(shader.uniforms.cap.value, index === 0)
+        assert.match(shader.vertexShader, /transformed = bendCloth/)
+      }
+    }
+    mark(false)
+    const frame = (now: number) => {
+      m.shadows.begin(p.x, p.z)
+      rig.update(p, now, 1 / 60, [p])
+    }
+    frame(2000)
+    p.vz = -4
+    frame(2080)
+    for (const [index, { mesh, pose }] of rig.garments.entries()) {
+      assert.equal(mesh.material, originals[index])
+      assert.equal(mesh.children[0].visible, false)
+      assert.equal(mesh.geometry, m.geometry(mesh.name))
+      assert(pose.y > 0)
+      assert.equal(pose.z, 2.08)
+      const position = mesh.geometry.getAttribute('position')
+      assert(position instanceof T.BufferAttribute)
+      assert.equal(position.version, versions[index])
+    }
+  }
+  assert.equal(poses.size, 4)
+  assert.equal(keys.size, 1)
+  assert(!keys.has(m.wool.customProgramCacheKey()))
+})
+
+test('Only the sun sees the smaller index lists on fixed scenery', () => {
+  const scene = new T.Scene()
+  const eye = new T.PerspectiveCamera()
+  const sun = new T.DirectionalLight().shadow.camera
+  sun.layers.enable(sunLayer)
+  for (const name of ['SleepingCabin', 'Yule', 'Eaves']) {
+    const parent = m.make(name, scene)
+    assert(parent.receiveShadow && !parent.castShadow)
+    assert(eye.layers.test(parent.layers))
+    const [caster] = parent.children
+    assert(caster instanceof T.Mesh && caster.castShadow)
+    assert(!eye.layers.test(caster.layers))
+    assert(sun.layers.test(caster.layers))
+    assert.equal(caster.geometry.getAttribute('position'), parent.geometry.getAttribute('position'))
+    const faces = caster.geometry.getIndex().count
+    assert(faces > 0 && faces < parent.geometry.getIndex()!.count / 2)
+    parent.visible = false
+    scene.traverseVisible((node) => assert.notEqual(node, caster))
+  }
+  const boot = m.make('Boot', scene)
+  assert(boot.castShadow && eye.layers.test(boot.layers) && sun.layers.test(boot.layers))
 })

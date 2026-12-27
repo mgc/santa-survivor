@@ -1,0 +1,8 @@
+beasts.glb 436580 bytes 22 meshes 0 errors 0 warnings
+cast.glb 349324 bytes 32 meshes 0 errors 0 warnings
+grove.glb 1214100 bytes 33 meshes 0 errors 0 warnings
+kit.glb 546864 bytes 39 meshes 0 errors 0 warnings
+landmarks.glb 2537976 bytes 46 meshes 0 errors 0 warnings
+mill.glb 571144 bytes 19 meshes 0 errors 0 warnings
+outpost.glb 2393404 bytes 14 meshes 0 errors 0 warnings
+shore.glb 724788 bytes 22 meshes 0 errors 0 warnings

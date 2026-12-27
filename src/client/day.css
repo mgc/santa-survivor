@@ -638,6 +638,9 @@
   font-size: 1.4em;
 }
 #lesson {
+  /* The lesson moves up when the opening ribbon disappears. Keeping this
+     small plaque on its own layer avoids an expensive repaint in Chrome. */
+  will-change: transform;
   font-size: 0.96rem;
   min-height: 2.29em;
   gap: 0.54em;
@@ -658,6 +661,12 @@
   z-index: 2;
   max-width: 54vw;
   white-space: normal;
+}
+/* This plaque follows its target. Composite the key and label separately
+   to avoid a raster stall when the first interaction comes into view. */
+#prompt > kbd,
+#prompt > span {
+  will-change: transform;
 }
 #prompt span {
   font-size: 1em;
@@ -732,6 +741,8 @@
   position: absolute;
   inset: 0;
   background: radial-gradient(ellipse 74% 68%, transparent 49%, #c91b0f9b 110%);
+  /* Fade the damage tint separately while the belt and controls change on a knockdown. */
+  will-change: opacity;
   opacity: 0;
 }
 #warning {

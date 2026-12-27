@@ -1,0 +1,125 @@
+import * as T from 'three'
+import { woodland } from '../src/land.ts'
+import { Models } from '../src/models.ts'
+import { spruceAtlas } from '../src/spruce-atlas.ts'
+
+// Keep one tree at a fixed on-screen size. A bright, even light and white
+// fog against black make holes in the silhouette measurable at any distance.
+// Run apart from the timed benchmark because each step reads the framebuffer.
+export async function probe(antialias: boolean) {
+  const renderer = new T.WebGLRenderer({ antialias })
+  const width = 144,
+    height = 216
+  renderer.setSize(width, height)
+  const gl = renderer.getContext()
+  const pixels = new Uint8Array(width * height * 4)
+  const models = new Models()
+  await models.load([], () => {})
+  const atlas = spruceAtlas(models)
+  atlas.prepare(renderer)
+  const forest = new T.Scene()
+  woodland(forest, models, atlas)
+  const scene = new T.Scene()
+  scene.fog = new T.FogExp2(0xffffff, 0.0113)
+  scene.add(new T.HemisphereLight(0xffffff, 0xffffff, 60))
+  for (const name of ['SpruceNear', 'SpruceMid', 'SpruceImpostors']) {
+    const mesh = forest.getObjectByName(name) as T.InstancedMesh
+    mesh.count = 1
+    mesh.setMatrixAt(0, new T.Matrix4())
+    mesh.setColorAt(0, new T.Color(0xffffff))
+    scene.add(mesh)
+  }
+  const camera = new T.OrthographicCamera(-3.2, 3.2, 4.8, -4.8, 0.01, 295)
+  function coverage(d: number, angle = 0) {
+    camera.position.set(d * Math.sin(angle), 4.2, d * Math.cos(angle))
+    camera.lookAt(0, 4.2, 0)
+    renderer.render(scene, camera)
+    gl.readPixels(0, 0, width, height, gl.RGBA, gl.UNSIGNED_BYTE, pixels)
+    let sum = 0
+    for (let i = 1; i < pixels.length; i += 4) sum += pixels[i]
+    return sum / (width * height * 255)
+  }
+
+  const reference = coverage(126)
+  if (!(reference > 0.2)) throw Error('Missing distant spruce')
+  function sweep(start: number, end: number, steps: number, fading: boolean) {
+    const first = coverage(start)
+    let prev = first
+    for (let i = 1; i <= steps; i++) {
+      const d = start + ((end - start) * i) / steps
+      const value = coverage(d)
+      if (Math.abs(value - prev) > 0.1 * reference)
+        throw Error('Sudden spruce change at ' + d + ' m')
+      if (!fading && value < 0.7 * reference) throw Error('Gap at ' + d + ' m')
+      prev = value
+    }
+    if (fading && (first < 0.7 * reference || prev > 0.01)) throw Error('Incomplete weather fade')
+  }
+  sweep(15, 21, 24, false)
+  sweep(46, 60, 56, false)
+  sweep(125, 130, 10, false)
+  for (let i = 0; i < 32; i++) {
+    if (coverage(75, (i * Math.PI) / 16) < 0.75 * reference)
+      throw Error('Empty spruce view at step ' + i)
+  }
+  for (const density of [0.0113, 0.016, 0.028, 0.032]) {
+    scene.fog.density = density
+    sweep(1.53 / density, 2.2 / density, 45, true)
+  }
+  checkGround(renderer, models)
+  if (gl.getError()) throw Error('WebGL error during scenery test')
+  const samples = gl.getParameter(gl.SAMPLES)
+  renderer.dispose()
+  return samples
+}
+
+// The orthographic view keeps each silhouette fixed. Advance just the chase
+// eye between list refreshes, including while the sun draws the depth pass.
+function checkGround(renderer: T.WebGLRenderer, models: Models) {
+  const scene = new T.Scene()
+  scene.add(new T.AmbientLight(0xffffff, 60))
+  const camera = new T.OrthographicCamera(-1.3, 1.3, 1.3, -1.3, 0.1, 100)
+  camera.position.set(0, 0.3, 10)
+  const gl = renderer.getContext()
+  const size = 128
+  renderer.setSize(size, size)
+  const pixels = new Uint8Array(size * size * 4)
+  for (const [name, start, end] of [
+    ['Pebble', 33, 45],
+    ['Scree', 33, 45],
+    ['DriftRock', 43, 58],
+    ['Snowstone', 41, 56],
+    ['Straw', 29, 40],
+    ['GrassFan', 44, 55],
+  ] as const) {
+    // At the origin the stable per-instance offset is zero.
+    models.place(name, 0, 0, 0, name === 'Straw' ? 3 : 1)
+    models.flush(scene)
+    const mesh = scene.children.at(-1) as T.InstancedMesh
+    if (!mesh.customDepthMaterial) throw Error('Missing shadow fade for ' + name)
+    function brightness(d: number) {
+      models.sceneryEye.set(0, d)
+      renderer.render(scene, camera)
+      gl.readPixels(0, 0, size, size, gl.RGBA, gl.UNSIGNED_BYTE, pixels)
+      let sum = 0
+      for (let i = 0; i < pixels.length; i += 4) sum += pixels[i] + pixels[i + 1] + pixels[i + 2]
+      return sum
+    }
+    models.thinScenery(0, end + 1.4, 0, -1)
+    for (const pass of [null, mesh.customDepthMaterial]) {
+      scene.overrideMaterial = pass
+      const full = brightness(start)
+      if (!full || brightness(end)) throw Error('Incomplete fade for ' + name)
+      let previous = 0
+      for (let step = 1; step <= 16; step++) {
+        const d = end - ((end - start) * step) / 16
+        const amount = brightness(d) / full
+        if (amount < previous - 0.02 || amount > previous + 0.16)
+          throw Error(name + ' coverage jumped at ' + d + ' m from ' + previous + ' to ' + amount)
+        if (step === 8 && Math.abs(amount - 0.5) > 0.14) throw Error('Uneven fade for ' + name)
+        previous = amount
+      }
+    }
+    scene.remove(mesh)
+  }
+}

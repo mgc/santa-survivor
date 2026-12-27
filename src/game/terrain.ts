@@ -112,17 +112,26 @@ const segments = Object.values(routes).flatMap((path) =>
     return { x: a.x, z: a.z, dx, dz, k: 1 / (dx * dx + dz * dz) }
   }),
 )
-export function trailDistance(x: number, z: number) {
+function segmentDistanceSq(x: number, z: number, v: (typeof segments)[number]) {
+  const u = x - v.x,
+    w = z - v.z,
+    t = clamp((u * v.dx + w * v.dz) * v.k, 0, 1)
+  const dx = u - t * v.dx,
+    dz = w - t * v.dz
+  return dx * dx + dz * dz
+}
+export function trailDistance(x: number, z: number, candidates = segments) {
   let best = Infinity
-  for (const v of segments) {
-    const u = x - v.x,
-      w = z - v.z,
-      t = clamp((u * v.dx + w * v.dz) * v.k, 0, 1)
-    const dx = u - t * v.dx,
-      dz = w - t * v.dz
-    best = Math.min(best, dx * dx + dz * dz)
-  }
+  for (const v of candidates) best = Math.min(best, segmentDistanceSq(x, z, v))
   return Math.sqrt(best)
+}
+
+// Distance to a segment changes by at most half the diagonal from centre
+// to corner. A segment more than a diagonal behind the closest at the
+// centre cannot be closest anywhere on this square.
+export function tileTrails(x: number, z: number, side: number) {
+  const limit = trailDistance(x, z) + Math.SQRT2 * side
+  return segments.filter((v) => segmentDistanceSq(x, z, v) <= limit * limit)
 }
 function smooth(from: number, to: number, t: number) {
   const f = clamp((t - from) / (to - from), 0, 1)

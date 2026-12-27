@@ -8,6 +8,7 @@ import { groundLight } from './groundlight.ts'
 import { snow } from './snow.ts'
 import { lighting } from './light.ts'
 import { landscape, pickups, yule } from './land.ts'
+import { spruceAtlas } from './spruce-atlas.ts'
 import { factory } from './factory.ts'
 import { resources, landmarks } from './trails.ts'
 
@@ -20,7 +21,8 @@ export function createEnvironment(
   const illumination = lighting(scene, renderer, m.paint)
   const contact = groundLight()
   const ground = snow(scene, trackTexture, m.paint, contact.texture, m.shadows)
-  const scenery = landscape(scene, m)
+  const atlas = spruceAtlas(m)
+  const scenery = landscape(scene, m, atlas)
   const supplies = resources(scene, m)
   const valley = landmarks(scene, m, contact.texture, trackTexture)
   const workshop = factory(scene, m)
@@ -29,6 +31,8 @@ export function createEnvironment(
   contact.paint(m)
   let fraction = 0
   return {
+    prepare: () => atlas.prepare(renderer),
+    shapeSnow: ground.shape,
     reset() {
       fraction = 0
     },
@@ -37,9 +41,10 @@ export function createEnvironment(
       if (!me) return
       fraction += (progress(s) - fraction) * (1 - Math.exp(-5.6 * dt))
       m.daylight.value = 1 - illumination(s, me, now, camera, fraction)
-      ground(camera.position)
+      m.sceneryEye.set(camera.position.x, camera.position.z)
+      ground.update(camera.position)
       scenery(camera, me, now, s)
-      supplies(s, me, now)
+      supplies(s, me, now, camera.position)
       valley(now, me, camera.position, s)
       workshop(s, now, dt, camera, me)
       tree(camera, starLit(s), fraction, now, s.phase === 'siege' || s.phase === 'defeat')

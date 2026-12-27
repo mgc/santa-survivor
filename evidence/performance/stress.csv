@@ -1,0 +1,13 @@
+run,tracing,moving_teammates_mean,met_movement_minimum,mean_fps,p95_interval_ms,worst_interval_ms,over25_ms,updates_per_s
+siege-last,false,4.51,true,60,16.8,16.8,0,30.01
+siegeLast1,true,2.71,false,58.11,16.8,50.1,18,30
+siegeLast2,true,2.29,false,58.8,16.8,33.4,12,30
+siegeLast3,true,2.14,false,46.82,33.4,66.7,124,30
+siegeLast4,true,4.39,true,40.43,33.4,66.7,191,30.01
+siegeLast5,true,3.29,false,60,16.7,16.8,0,30
+siegeLast6,true,3.01,false,59.6,16.7,50,3,30
+evade1,true,4.52,true,58.9,16.8,83.3,7,30
+evade2,true,4.77,true,55.21,33.3,83.4,41,30
+evade3,true,4.17,true,36.84,33.4,66.7,223,30
+evade4,true,4.57,true,60,16.7,16.8,0,30
+evade5,true,4.83,true,59.4,16.8,100,2,30
