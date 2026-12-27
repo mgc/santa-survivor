@@ -1,10 +1,10 @@
 {
-  "url": "http://127.0.0.1:45291/",
+  "url": "http://127.0.0.1:33495/",
   "check": true,
   "node": "v24.24.0",
   "pnpm": "10.34.10",
   "files": 158,
-  "bytes": 67322552,
+  "bytes": 67322646,
   "manifest": [
     {
       "path": "assets/automerge_wasm_bg-BW_o7bdV.wasm",
@@ -12,12 +12,12 @@
       "sha256": "5a278fe8680163d9e8eaa0fa4fdb6fc4dcb046e580d7b0765ccab7c778254dd1"
     },
     {
-      "path": "assets/index-CU022mYl.css",
-      "bytes": 54575,
-      "sha256": "f873c220f30477770b2cecd82055b11703ecf6f44a6a8044efd9c10845a06fa6"
+      "path": "assets/index-TLp7YJkX.css",
+      "bytes": 54622,
+      "sha256": "d9193d3d78a02f4ad6ca1678ff0525068c14fe472bc8992f5e2e091b9815b039"
     },
     {
-      "path": "assets/index-DFZNflt_.js",
+      "path": "assets/index-k5HObDJV.js",
       "bytes": 334119,
       "sha256": "732f0b9955c9f583d86013e86368cc0b56172af7e9ad298ef1a109c7c289bdc3"
     },
@@ -52,14 +52,14 @@
       "sha256": "5a278fe8680163d9e8eaa0fa4fdb6fc4dcb046e580d7b0765ccab7c778254dd1"
     },
     {
-      "path": "check/assets/index-CmsJ6lns.js",
+      "path": "check/assets/index-D7dOtdbG.js",
       "bytes": 337185,
       "sha256": "9a4b8bb0c52cbe5133b85da22d17b6c84970b5c1a8fd7426e33141a8d09e55f7"
     },
     {
-      "path": "check/assets/index-dfnMI1VE.css",
-      "bytes": 54587,
-      "sha256": "d4ece228815a43224205cfd23073dd260e4b9d3fcfbdb22437124424ce53b84e"
+      "path": "check/assets/index-FkREzC7Z.css",
+      "bytes": 54634,
+      "sha256": "37d75b2c436381d79f18155fda69eb1dab58c36d3cc2d1c57a9916c07b4e004c"
     },
     {
       "path": "check/assets/math-DsZutvGy.js",
@@ -89,7 +89,7 @@
     {
       "path": "check/index.html",
       "bytes": 5034,
-      "sha256": "e0548be1774b138615008c888ea7fbb80087141fa1845811d28a730febc6ce06"
+      "sha256": "baaeead588654758efce81169555a583dca532a9ac800c1026dab8e468f91c4d"
     },
     {
       "path": "check/models/beasts.glb",
@@ -444,7 +444,7 @@
     {
       "path": "index.html",
       "bytes": 4998,
-      "sha256": "07941f2306d554786a03891861dcad20ef47888272b87aedaf26af10499da95e"
+      "sha256": "1ba211c552545c7ec0a2c2cd26641ef08bc23a0f743b9c349a843ec0eb527937"
     },
     {
       "path": "models/beasts.glb",

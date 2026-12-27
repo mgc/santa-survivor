@@ -654,6 +654,12 @@
   max-width: 54vw;
   white-space: normal;
 }
+/* This plaque follows its target. Composite the key and label separately
+   to avoid a raster stall when the first interaction comes into view. */
+#prompt > kbd,
+#prompt > span {
+  will-change: transform;
+}
 #prompt span {
   font-size: 1em;
 }
