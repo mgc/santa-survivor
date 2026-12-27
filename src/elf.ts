@@ -1,3 +1,4 @@
+import { cloth } from './cloth.ts'
 import { bladeTrail } from './blade.ts'
 import { swings, guarding, guardTime, dodgeTime } from './game/duel.ts'
 import { throwWindup } from './game/damage.ts'
@@ -32,42 +33,6 @@ function joint(a: T.Vector3, b: T.Vector3, pole: T.Vector3, len: number) {
   d.normalize()
   const u = pole.addScaledVector(d, -pole.dot(d)).normalize()
   return a.clone().lerp(b, 0.5).addScaledVector(u, h)
-}
-function cloth(mesh: Model, hat: boolean) {
-  const geometry = (mesh.geometry = mesh.geometry.clone())
-  const a = geometry.getAttribute('position') as T.BufferAttribute
-  const base = a.array.slice()
-  a.setUsage(T.DynamicDrawUsage)
-  return (swing: number, run: number, time: number, fall: number) => {
-    for (let j = 0; j < a.count; j++) {
-      const x = base[3 * j],
-        y = base[3 * j + 1],
-        z = base[3 * j + 2]
-      if (hat) {
-        const t = clamp((-x - 0.14) * 1.39, 0, 1)
-        a.setXYZ(
-          j,
-          x + t * (swing * 0.16 - 0.039 * run) + t * t * 0.031 * Math.sin(3.62 * time + 4 * t),
-          y +
-            t *
-              (0.184 * run +
-                0.059 * Math.sin(time * 4 + t * 4) +
-                0.036 * run * Math.cos(time * 17 - 4 * t)),
-          z + t * (run * 0.22 + 0.043 * Math.sin(time * 2.6 - t * 3) - 0.106 * fall),
-        )
-      } else {
-        const t = clamp((1.143 - y) * 1.19, 0, 1)
-        const ripple = t * t * (0.271 * run + 0.044 * Math.sin(time * 5 - 3 * t + x * 10))
-        a.setXYZ(
-          j,
-          x + t * (0.31 * swing + 0.044 * Math.sin(time * 3 - t * 3) - 0.119 * t * run),
-          y + 0.121 * t + ripple + 0.056 * t * run * Math.sin(time * 18 - t * 5),
-          z + t * (0.395 * run + 0.079 * Math.sin(time * 3 + x * 7 - t * 4) - 0.312 * fall),
-        )
-      }
-    }
-    a.needsUpdate = true
-  }
 }
 export function elf(scene: T.Scene, m: Models, index: number) {
   const root = new T.Group(),
@@ -111,6 +76,7 @@ export function elf(scene: T.Scene, m: Models, index: number) {
   }
   return {
     root,
+    garments: [cap, cape],
     load,
     reset,
     update(
@@ -324,8 +290,8 @@ export function elf(scene: T.Scene, m: Models, index: number) {
       const body = (x: number, y: number, z: number) =>
         new V(x, y, z).applyQuaternion(torso.quaternion).add(torso.position)
       const gust = cheering ? 0.44 + 0.24 * Math.cos(time * 2.47 + index) + spring * 0.39 : run
-      cap(lag - 0.36 * bank, gust, time, fall)
-      cape(cheering ? -0.514 + lag : lag - 0.62 * bank, riding ? 0.947 : gust, time, fall)
+      cap.pose.set(lag - 0.36 * bank, gust, time, fall)
+      cape.pose.set(cheering ? -0.514 + lag : lag - 0.62 * bank, riding ? 0.947 : gust, time, fall)
       const carrying = !!item
       const tool = canStow(item)
       const action = Math.max(stroke, attack)

@@ -1,3 +1,4 @@
+import { visibility } from '../src/visibility.ts'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import test from 'node:test'
@@ -177,4 +178,61 @@ test('The claw enters through the brass hatch and clears the countertop through 
   assert(depths[0] > 1.2 && depths[100] < 0.68 && depths[200] > 1.2)
   move(false, 1, 0.1)
   assert(!scene.getObjectByName('ArmSocket')!.visible)
+})
+
+test('Caps and capes animate independently in color, depth and frost without vertex uploads', () => {
+  const poses = new Set<T.Vector4>()
+  const keys = new Set<string>()
+  for (const i of [0, 1]) {
+    const p = newElf(i)
+    const rig = elf(new T.Scene(), m, i)
+    const mark = visibility(m, rig)
+    const originals = rig.garments.map(({ mesh }) => mesh.material)
+    mark(true)
+    for (const [index, { mesh, pose }] of rig.garments.entries()) {
+      const frost = mesh.children[0]
+      assert(frost instanceof T.Mesh && frost.visible)
+      assert(mesh.customDepthMaterial)
+      assert(mesh.material.stencilWrite)
+      assert(!originals[index].stencilWrite)
+      poses.add(pose)
+      keys.add(originals[index].customProgramCacheKey())
+      for (const mat of [
+        originals[index],
+        mesh.material,
+        mesh.customDepthMaterial,
+        frost.material,
+      ]) {
+        const shader = {
+          uniforms: {},
+          vertexShader: mat.vertexShader ?? '#include <begin_vertex>',
+        } as T.WebGLProgramParametersWithUniforms
+        mat.onBeforeCompile(shader, {} as T.WebGLRenderer)
+        assert.equal(shader.uniforms.clothPose.value, pose)
+        assert.equal(shader.uniforms.cap.value, index === 0)
+        assert.match(shader.vertexShader, /transformed = bendCloth/)
+      }
+    }
+    mark(false)
+    const frame = (now: number) => {
+      m.shadows.begin(p.x, p.z)
+      rig.update(p, now, 1 / 60, [p])
+    }
+    frame(2000)
+    p.vz = -4
+    frame(2080)
+    for (const [index, { mesh, pose }] of rig.garments.entries()) {
+      assert.equal(mesh.material, originals[index])
+      assert.equal(mesh.children[0].visible, false)
+      assert.equal(mesh.geometry, m.geometry(mesh.name))
+      assert(pose.y > 0)
+      assert.equal(pose.z, 2.08)
+      const position = mesh.geometry.getAttribute('position')
+      assert(position instanceof T.BufferAttribute)
+      assert.equal(position.version, 0)
+    }
+  }
+  assert.equal(poses.size, 4)
+  assert.equal(keys.size, 1)
+  assert(!keys.has(m.wool.customProgramCacheKey()))
 })

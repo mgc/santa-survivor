@@ -35,7 +35,7 @@ export async function build(
   const environment = createEnvironment(scene, m, renderer, trail.texture)
   m.flush(scene)
   const avatars = spawn.map((_, i) => elf(scene, m, i))
-  const outlines = avatars.map((a) => visibility(m, a.root))
+  const outlines = avatars.map((a) => visibility(m, a))
   const props = goods(scene, m),
     ring = marker(scene)
   const hand = new T.Vector3()

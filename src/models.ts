@@ -134,7 +134,7 @@ export class Models {
         'varying vec3 brush;\n' +
         s.vertexShader.replace(
           '#include <begin_vertex>',
-          '#include <begin_vertex>\nbrush=position;',
+          '#include <begin_vertex>\nbrush=transformed;',
         )
       s.fragmentShader =
         'uniform sampler2D paint;uniform float daylight; varying vec3 brush;\n' +
