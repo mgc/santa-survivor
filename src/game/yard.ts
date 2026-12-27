@@ -42,6 +42,7 @@ export type Patch = Vec & {
   starter?: boolean
   trunk?: Vec // overhanging branch on an existing spruce
   high?: number // number of supporting elves needed for this bough
+  radius?: number
   tool?: 'axe' | 'pickaxe'
 }
 export const patches: Patch[] = [
@@ -227,7 +228,20 @@ for (const p of patches) {
 
 // Every near tree is also an obstacle. Leave room for a two-rider sled along
 // every marked route and a turnaround apron beside each harvesting spot.
-export const forest: { x: number; z: number; size: number; angle: number }[] = []
+// Small trees use the same spatial index as collisions. Only damaged
+// trees need an entry in the room's supply counts.
+export const stickTrees = new Map<string, Patch>()
+function smallTree(x: number, z: number, radius: number, height: number) {
+  const id = 'forest' + stickTrees.size
+  const patch: Patch = { x, z, id, radius, item: 'stick', tool: 'axe', capacity: 4 }
+  stickTrees.set(id, patch)
+  obstacles.push(circle(x, z, radius, height, id))
+  return patch
+}
+export const forest: (Patch & { size: number; angle: number })[] = []
+function fir(x: number, z: number, size: number) {
+  forest.push({ ...smallTree(x, z, 0.39 * size, 8 * size), size, angle: roll() * Math.PI * 2 })
+}
 // Keep these trail clearings open even after thinning the piles.
 const clearings = [
   ...patches,
@@ -262,8 +276,7 @@ for (let i = 0; i < 1680; i++) {
   if (clearings.some((p) => (x - p.x) ** 2 + (z - p.z) ** 2 < 12.25)) continue
   if (obstacles.some((o) => gap({ x, z }, o) < 3.47)) continue
   const size = 0.8 + roll() * 0.79
-  forest.push({ x, z, size, angle: roll() * Math.PI * 2 })
-  obstacles.push(circle(x, z, 0.39 * size, 8 * size, 'forest'))
+  fir(x, z, size)
 }
 
 // Holly's bent fruit tree has a cone high above the adjacent path.
@@ -279,8 +292,8 @@ export const birches = [
   [-47, -31.1],
   [-30, -20],
 ] as const
-obstacles.push(circle(orchard.x, orchard.z, 0.68, 6, 'forest'))
-for (const [x, z] of birches) obstacles.push(circle(x, z, 0.71, 7.1, 'forest'))
+smallTree(orchard.x, orchard.z, 0.68, 6)
+export const birchTrees = birches.map(([x, z]) => smallTree(x, z, 0.71, 7.1))
 for (let i = 0; i < 400; i++) {
   const x = roll() * 60 - 30,
     z = -15.8 - roll() * 28
@@ -288,8 +301,7 @@ for (let i = 0; i < 400; i++) {
     continue
   if (obstacles.some((o) => gap({ x, z }, o) < 2.28)) continue
   const size = 0.667 + roll() * 0.747
-  forest.push({ x, z, size, angle: roll() * Math.PI * 2 })
-  obstacles.push(circle(x, z, 0.39 * size, 8 * size, 'forest'))
+  fir(x, z, size)
 }
 
 // Three old firs just outside the side fences frame the entrances.
@@ -299,9 +311,18 @@ for (const [x, z, size] of [
   [24.26, -7.33, 1.495],
   [24.28, 7.6, 1.281],
 ]) {
-  forest.push({ x, z, size, angle: roll() * Math.PI * 2 })
-  obstacles.push(circle(x, z, 0.39 * size, 8 * size, 'forest'))
+  fir(x, z, size)
 }
+
+// Trim sticks from the Christmas tree without removing the delivery point.
+stickTrees.set('tree', {
+  ...tree,
+  id: 'tree',
+  radius: 1.44,
+  item: 'stick',
+  tool: 'axe',
+  capacity: 4,
+})
 
 // The gate shouldn't supply an entire season. A six-elf crew that
 // skips Axe can still find enough twigs on the three high trails.
@@ -316,7 +337,7 @@ for (const [x, z] of [
 }
 
 // Two trail bends give pairs another option if Holly Hollow is picked
-// clean. Attach the decorated branches to real, uncuttable spruces.
+// clean. Attach the decorated branches to the existing spruces.
 for (const [id, x, z, tx, tz] of [
   ['switchback', -26.33, -53.35, -22.64, -52.56],
   ['uphill', -4.37, -40.59, -7.81, -42.12],

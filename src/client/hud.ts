@@ -148,6 +148,7 @@ export function createHud(camera: Camera, send: Send, menuChanged: () => void) {
     flake = snowflake(send),
     review = tally(send)
   let state: World | undefined, local: Elf | undefined, guide: Guide | undefined
+  let trackTool = false
   let requested = false,
     dismissed = false,
     pinned: Destination | undefined
@@ -170,6 +171,7 @@ export function createHud(camera: Camera, send: Send, menuChanged: () => void) {
   }
   function navigate(where: Destination | 'guide' | undefined) {
     if (!state || !local) return
+    trackTool = false
     dismissed = false
     requested = where === 'guide'
     pinned = where === 'guide' ? undefined : where
@@ -227,7 +229,7 @@ export function createHud(camera: Camera, send: Send, menuChanged: () => void) {
     notice = 0
     station.close()
     pinned = guide = undefined
-    requested = dismissed = false
+    trackTool = requested = dismissed = false
     const dawn = state?.phase === 'snowflake'
     state = local = undefined
     lobby.hidden = play.hidden = shipment.hidden = ending.hidden = note.hidden = true
@@ -267,6 +269,12 @@ export function createHud(camera: Camera, send: Send, menuChanged: () => void) {
     }
     if (!live(s)) return false
     if (code === 'KeyJ') {
+      if (trackTool) {
+        trackTool = requested = false
+        dismissed = learning(s)
+        toast('Waypoint cleared')
+        return true
+      }
       if (!pinned && learning(s)) {
         dismissed = !dismissed
         requested = false
@@ -302,6 +310,12 @@ export function createHud(camera: Camera, send: Send, menuChanged: () => void) {
     return false
   }
   function changes(s: World, p: Elf) {
+    if (s.drill || !live(s) || (p.hand?.kind !== 'axe' && p.hand?.kind !== 'pickaxe')) {
+      trackTool = false
+    } else if (!previous || !live(previous) || p.hand.id !== previous.players[p.id]?.hand?.id) {
+      trackTool = true
+      pinned = undefined
+    }
     if (previous) {
       if (
         previous.phase === 'waiting' &&
@@ -411,8 +425,8 @@ export function createHud(camera: Camera, send: Send, menuChanged: () => void) {
         const gathered = p.hand?.kind === 'bundle' && p.hand.items.some((k) => k === item)
         if (reached || (gathered && (learning(s) || item === 'cone'))) pinned = undefined
       }
-      guide = guidance(s, p, others, pinned, requested, dismissed)
-      const guiding = requested || !!pinned || (learning(s) && !dismissed)
+      guide = guidance(s, p, others, pinned, requested, dismissed, trackTool)
+      const guiding = trackTool || requested || !!pinned || (learning(s) && !dismissed)
       day(s, p, others, now, time - begun, guide, muted(), guiding)
       return
     }

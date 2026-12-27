@@ -5,6 +5,7 @@ import {
   flags,
   fences,
   forest,
+  birchTrees,
   gateSpruce,
   tree,
   patches,
@@ -259,10 +260,10 @@ function trailSpruce(m: Models) {
 // Keep shadow-casting boughs near the camera and lighter silhouettes on the slopes.
 function woodland(scene: T.Scene, m: Models) {
   const r = random(321)
-  type Stand = { x: number; z: number; matrix: T.Matrix4; tint: T.Color }
+  type Stand = { id?: string; x: number; z: number; matrix: T.Matrix4; tint: T.Color }
   const trees: Stand[] = []
   const dummy = new T.Object3D()
-  const add = (x: number, z: number, scale: number, yaw: number) => {
+  const add = (x: number, z: number, scale: number, yaw: number, id?: string) => {
     const y = alpine(x, z)
     const exterior = Math.max(Math.abs(x), Math.abs(z + 36)) > 72
     dummy.position.set(x, y - (exterior ? 0.754 : 0.142), z)
@@ -273,8 +274,9 @@ function woodland(scene: T.Scene, m: Models) {
     dummy.scale.set(scale, height, scale)
     dummy.rotation.y = yaw
     dummy.updateMatrix()
-    if (exterior && y > 30.5) return
+    if (!id && exterior && y > 30.5) return
     trees.push({
+      id,
       x,
       z,
       matrix: dummy.matrix.clone(),
@@ -282,29 +284,53 @@ function woodland(scene: T.Scene, m: Models) {
     })
   }
   const canopy = trailSpruce(m)
+  // A cone-bearing tree can be stripped of sticks without losing the
+  // branches the team needs for shoulder-stack pickups.
+  const trunks = new Set(patches.map((p) => p.trunk))
+  const cuttable = [...forest.filter((f) => !trunks.has(f)), ...birchTrees]
+  const signFirs = new Map<string, T.Matrix4>()
+  const felled = new Set<string>()
+  const stumps = new T.InstancedMesh(m.geometry('CutStump'), m.painted, cuttable.length)
+  stumps.name = 'ForestStumps'
+  stumps.castShadow = stumps.receiveShadow = true
+  stumps.frustumCulled = false
+  stumps.count = 0
+  scene.add(stumps)
+  let counts: World['patches'] | undefined
+  function updateTrees(s: World) {
+    if (counts === s.patches) return
+    counts = s.patches
+    for (const f of cuttable) {
+      const cut = counts[f.id] === 0
+      if (felled.has(f.id) === cut) continue
+      if (cut) felled.add(f.id)
+      else felled.delete(f.id)
+      x = Infinity // Refresh the instance lists even for a stationary camera.
+    }
+  }
   for (const f of forest) {
     const gate = f.x === gateSpruce.x && f.z === gateSpruce.z
     const post =
       (gate || f.z < -20) && flags.find(([x, z]) => (x - f.x) ** 2 + (z - f.z) ** 2 < 5.2 ** 2)
     if (!post) {
-      add(f.x, f.z, f.size, f.angle)
+      add(f.x, f.z, f.size, f.angle, f.id)
       continue
     }
     // A low sapling under the fork sign keeps both arrows in view.
     const sapling = Math.hypot(post[0] - f.x, post[1] - f.z) < 3
     const size = gate ? 1.17 : f.size
-    m.place(
-      'FlagFir',
-      f.x,
-      elevation(f.x, f.z) - 0.082,
-      f.z,
-      sapling ? [0.919, 0.437, 0.919] : size,
-      f.angle,
-      0xffffff,
-      true,
-      canopy,
-    )
+    dummy.position.set(f.x, elevation(f.x, f.z) - 0.082, f.z)
+    if (sapling) dummy.scale.set(0.919, 0.437, 0.919)
+    else dummy.scale.setScalar(size)
+    dummy.rotation.y = f.angle
+    dummy.updateMatrix()
+    signFirs.set(f.id, dummy.matrix.clone())
   }
+  const signs = new T.InstancedMesh(m.geometry('FlagFir'), canopy, signFirs.size)
+  signs.name = 'FlagFir'
+  signs.frustumCulled = false
+  signs.castShadow = signs.receiveShadow = true
+  scene.add(signs)
   for (let i = 0; i < 4050; i++) {
     const x = 352 * r() - 176,
       z = 336 * r() - 201
@@ -338,7 +364,8 @@ function woodland(scene: T.Scene, m: Models) {
     ax = 0,
     az = 0
   const direction = new T.Vector3()
-  return (camera: T.Camera) => {
+  return (camera: T.Camera, s: World) => {
+    updateTrees(s)
     const from = camera.position
     camera.getWorldDirection(direction)
     direction.y = 0
@@ -353,8 +380,26 @@ function woodland(scene: T.Scene, m: Models) {
     ax = direction.x
     az = direction.z
     m.thinScenery(x, z, ax, az)
+    signs.count = 0
+    for (const [id, matrix] of signFirs) {
+      if (!felled.has(id)) signs.setMatrixAt(signs.count++, matrix)
+    }
+    signs.instanceMatrix.needsUpdate = true
     near.count = mid.count = far.count = 0
+    stumps.count = 0
+    if (felled.size) {
+      for (const f of cuttable) {
+        if (!felled.has(f.id) || (f.x - x) ** 2 + (f.z - z) ** 2 > 54 ** 2) continue
+        dummy.position.set(f.x, elevation(f.x, f.z), f.z)
+        dummy.rotation.y = 0
+        dummy.scale.setScalar((f.radius ?? 0.5) * 1.6)
+        dummy.updateMatrix()
+        stumps.setMatrixAt(stumps.count++, dummy.matrix)
+      }
+      stumps.instanceMatrix.needsUpdate = true
+    }
     for (const f of trees) {
+      if (f.id && felled.has(f.id)) continue
       const dx = f.x - x,
         dz = f.z - z,
         d = dx * dx + dz * dz
@@ -533,9 +578,9 @@ export function landscape(scene: T.Scene, m: Models) {
   }
   const flagsUpdate = guideposts(scene, m)
   const woods = woodland(scene, m)
-  return (camera: T.Camera, me: Elf, now: number) => {
+  return (camera: T.Camera, me: Elf, now: number, world: World) => {
     flagsUpdate(camera, me, now)
-    woods(camera)
+    woods(camera, world)
   }
 }
 

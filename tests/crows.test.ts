@@ -30,7 +30,7 @@ function waitFor(t: Trial, done: () => boolean, seconds = 6) {
 
 const dive = (t: Trial) => t.s.crows.find((c) => c.mode === 'dive')
 
-test('each of the eight day 2–4 patterns occurs at about 1/8 across a fixed seed range', () => {
+test('each eligible dawn independently brings the Timber Run flock 80% of the time', () => {
   const patterns = Array<number>(8).fill(0)
   for (let seed = 0; seed < 16384; seed++) {
     const f = new Flock(seed)
@@ -44,14 +44,18 @@ test('each of the eight day 2–4 patterns occurs at about 1/8 across a fixed se
     assert.equal(f.dawn(5).length, 0)
     patterns[bits]++
   }
-  for (const count of patterns) assert(Math.abs(count - 2048) < 165, patterns.join(', '))
+  for (const [bits, count] of patterns.entries()) {
+    const days = (bits & 1) + ((bits >> 1) & 1) + (bits >> 2)
+    const expected = 16384 * 0.8 ** days * 0.2 ** (3 - days)
+    assert(Math.abs(count - expected) < 4 * Math.sqrt(expected), patterns.join(', '))
+  }
 })
 
 test('dawn, not attendance, determines the flock across replays without changing orders or dusk', () => {
   const quiet = new Trial(2, 628),
     loud = new Trial(2, 628)
   for (const expected of [
-    [0, 3, 0, 0, 0],
+    [0, 3, 3, 0, 0],
     [0, 3, 3, 0, 0],
   ]) {
     for (const count of expected) {

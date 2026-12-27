@@ -21,7 +21,7 @@ function drifts(x: number, z: number) {
     const d = Math.max(0, gap({ x, z }, o))
     occlusion = Math.max(occlusion, Math.max(0, 1 - d * 0.53) ** 2.73)
     if (
-      o.site === 'forest' ||
+      o.site?.startsWith('forest') ||
       o.site === 'cabin' ||
       o.site === 'tree' ||
       o.h === 1.3 ||

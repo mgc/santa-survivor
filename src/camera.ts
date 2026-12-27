@@ -262,7 +262,8 @@ export class Follow {
       for (const b of obstacles) {
         const station = b.site === 'wrap' || b.site === 'chest'
         const ore = b.site?.startsWith('ore')
-        if ((b.h < 1.8 && !station && !ore) || b.site === 'post' || b.site === 'forest') continue
+        if ((b.h < 1.8 && !station && !ore) || b.site === 'post' || b.site?.startsWith('forest'))
+          continue
         const height = surface + b.h + (station ? 0.63 : ore ? 0.34 : 0)
         if (height < h - 0.25) continue
         const padding = b.site === 'tree' ? -0.28 : b.site === 'mill' ? 0.41 : 0.31

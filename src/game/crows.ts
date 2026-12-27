@@ -168,7 +168,9 @@ export class Flock {
     let n = this.seed
     n = Math.imul(n ^ (n >>> 16), 0x21f0aaad)
     n = Math.imul(n ^ (n >>> 15), 0x735a2d97)
-    return (n ^ (n >>> 15)) < 0 ? crowRoosts.map((_, i) => perched(i)) : []
+    const roll = ((n ^ (n >>> 15)) >>> 0) / 0x100000000
+    // Keep existing flock days and leave the bottom 20% of rolls quiet.
+    return roll >= 0.2 ? crowRoosts.map((_, i) => perched(i)) : []
   }
 
   update(s: World) {

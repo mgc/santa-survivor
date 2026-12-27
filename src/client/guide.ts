@@ -162,11 +162,11 @@ export function destination(
       result = mark(
         drop,
         k,
-        drop.source ? (k === 'wood' ? 'Log' : 'Ore') : label + ' bundle',
+        drop.source ? (k === 'wood' ? 'Log' : label) : label + ' bundle',
         !fits
           ? 'Free your hands to take the bundle.'
           : drop.source
-            ? 'Pick up the loose ' + (k === 'wood' ? 'log' : 'ore') + ' with E.'
+            ? 'Pick up the loose ' + (k === 'wood' ? 'log' : title) + ' with E.'
             : 'Pick up the dropped supplies.',
       )
     }
@@ -302,6 +302,34 @@ function prepare(s: World, p: Elf): Guide {
   return { ...places.chest, tip: 'Check your supplies for tomorrow.' }
 }
 
+// The tool points to an intact, usable source, never a starter pile or
+// a piece already lying in the snow. Re-evaluate as the crew harvests.
+function toolDestination(s: World, p: Elf): Guide | undefined {
+  const tool = p.hand?.kind
+  if (tool !== 'axe' && tool !== 'pickaxe') return
+  const item = tool === 'axe' ? 'wood' : 'ore'
+  let best = Infinity
+  let result: Guide | undefined
+  for (const site of patches) {
+    if (site.item !== item || site.tool !== tool || !s.patches[site.id]) continue
+    const distance = dist(p, site)
+    if (distance >= best) continue
+    best = distance
+    result = {
+      ...mark(
+        site,
+        item,
+        tool === 'axe' ? 'Oak wood' : 'Ore',
+        tool === 'axe'
+          ? 'Chop oak wood at a tall tree. Smaller trees give sticks.'
+          : 'Click to mine ore. Pick up each piece with E.',
+      ),
+      tool,
+    }
+  }
+  return result
+}
+
 // The guide follows object ownership. Teammates see no stale marker
 // on an empty chute, even during an exchange, a slap or a dropped parcel.
 export function guidance(
@@ -311,6 +339,7 @@ export function guidance(
   pinned?: Destination,
   requested = false,
   dismissed = false,
+  trackTool = false,
 ): Guide | undefined {
   if (!p.hp) {
     const helper = others
@@ -324,6 +353,10 @@ export function guidance(
     .filter((q) => q.connected && !q.hp)
     .sort((a, b) => dist(a, p) - dist(b, p))[0]
   if (fallen) return mark(fallen, 'heart', 'Revive ' + fallen.name, '')
+  if (trackTool) {
+    const site = toolDestination(s, p)
+    if (site) return site
+  }
   if (dismissed || p.hand?.kind === 'barrel') return
   const available = !p.hand || canStow(p.hand)
   const ready = s.mill.output.at(0)

@@ -465,7 +465,7 @@ function controls() {
     (muted() ? ' Turn sound on' : ' Mute all') +
     '</button> <button data-music>' +
     (musicMuted() ? 'Enable music' : 'Mute music') +
-    '</button><h3>Day one</h3><p class="small">Make an axe at the Workbench with 2 sticks and 1 stone. Click to chop big oaks. Pick up each log with E and carry up to four to the chest or mill.</p></section>' +
+    '</button><h3>Day one</h3><p class="small">Make an axe at the Workbench with 2 sticks and 1 stone. Click to chop oaks for logs or smaller trees for sticks. Pick up each piece with E and carry up to four.</p></section>' +
     '<section><h3>Together</h3>' +
     row('I', 'Copy the invite link at any time') +
     row('X', 'Close a menu, or drop your load in the yard') +

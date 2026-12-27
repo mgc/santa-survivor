@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Trial } from './simulation.ts'
-import { bench, chest, forest, mill, patches, wood, wrap } from '../src/game/yard.ts'
+import { bench, chest, stickTrees, mill, patches, wood, wrap } from '../src/game/yard.ts'
 import { type Ingredient, type Bundle, type GearItem } from '../src/game/items.ts'
 import { emergenceMs, emerging, millStock, contributing } from '../src/game/machine.ts'
 import { bearing, dist } from '../src/game/geometry.ts'
@@ -244,19 +244,47 @@ test('a full belt cannot obstruct a valid chop, a barrel pickup or parcel collec
   assert.equal(s.dropped.at(-1)?.item, blade)
 })
 
-test('small trees explain how to find oak wood and never consume the axe or damage scenery', () => {
-  const t = new Trial()
-  const { s, a } = t
-  const axe = (a.hand = { kind: 'axe', id: ++s.serial })
-  const counts = { ...s.patches }
-  let tried = 0
-  for (const q of forest) {
-    t.by('a', q)
-    if (!free(a, 0.42, s) || !clear(a, q, 'forest', s) || target(a, s)?.kind !== 'sapling') continue
-    assert.match(t.send('a', 'e')!, /Too small .*Chop a big oak tree/)
-    assert.equal(a.hand, axe)
-    if (++tried === 10) break
+test('every small tree yields four loose sticks and no timber, even with a teammate collecting', () => {
+  assert(stickTrees.size > 300)
+  for (const site of stickTrees.values()) {
+    const t = new Trial()
+    const { s, a } = t
+    const axe = (a.hand = { kind: 'axe', id: ++s.serial })
+    let found = false
+    for (let i = 0; i < 24; i++) {
+      const angle = (i * Math.PI) / 12
+      t.by('a', site, 2 * Math.sin(angle), 2 * Math.cos(angle))
+      if (free(a, tune.radius, s) && target(a, s)?.patch === site) {
+        found = true
+        break
+      }
+    }
+    assert(found, site.id)
+    t.ok('a', 'e')
+    assert.equal(s.dropped.length, 0)
+    for (let i = 1; i <= 4; i++) {
+      t.ok('a', 'click', { choice: site.id }, a.yaw, tune.chopDelay)
+      assert.equal(s.patches[site.id], 4 - i, site.id)
+      assert.equal(s.dropped.length, i)
+      assert.equal(a.hand, axe)
+    }
+    t.ok('a', 'click', { choice: site.id }, a.yaw, tune.chopDelay)
+    assert.equal(s.dropped.length, 4)
+    for (const d of s.dropped) {
+      assert(d.item.kind === 'bundle')
+      assert.deepEqual(d.item.items, ['stick'])
+    }
+    for (let i = 0; i < 4; i++) {
+      t.by('b', s.dropped[0], 0, 0)
+      t.ok('b', 'e')
+    }
+    assert.equal(s.dropped.length, 0)
+    assert(t.b.hand?.kind === 'bundle')
+    assert.deepEqual(t.b.hand.items, ['stick', 'stick', 'stick', 'stick'])
+    if (site.id === 'tree') {
+      a.hand = { kind: 'car', id: ++s.serial, wrap: 'basic' }
+      t.ok('a', 'e')
+      assert.equal(s.delivered, 1)
+    }
   }
-  assert.equal(tried, 10)
-  assert.deepEqual(s.patches, counts)
 })
