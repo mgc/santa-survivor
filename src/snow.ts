@@ -2,15 +2,15 @@ import * as T from 'three'
 import type { movingShadows } from './groundlight.ts'
 import { alpine } from './alpine.ts'
 import { gap } from './game/geometry.ts'
-import { elevation, trailDistance, onBridge, onDeck, bridge } from './game/terrain.ts'
+import { elevation, trailDistance, tileTrails, onBridge, onDeck, bridge } from './game/terrain.ts'
 import { nearby } from './game/yard.ts'
 
 // Microrelief stays below ankle height in the walking lanes. At the feet of
 // solid trunks and walls the wind can build a higher bank. Ground props use
 // this same surface when finding where a branch or stone rests.
-function drifts(x: number, z: number) {
+function drifts(x: number, z: number, paths?: ReturnType<typeof tileTrails>) {
   const apron = T.MathUtils.smoothstep(Math.max(Math.abs(x) - 20, -z - 9), 0, 5.8)
-  const road = apron === 0 ? 0 : trailDistance(x, z)
+  const road = apron === 0 ? 0 : trailDistance(x, z, paths)
   let occlusion = 0,
     drift = 0
   for (const o of nearby(x, z)) {
@@ -226,19 +226,20 @@ export function snow(
   hills.receiveShadow = true
   scene.add(hills)
   async function shape(progress: (fraction: number) => void) {
-    for (const [index, { mesh }] of tiles.entries()) {
+    for (const [index, { mesh, x: cx, z: cz }] of tiles.entries()) {
       // Yield between rows so compilation checks and the loading meter can run.
       if (index % 8 === 0) {
         progress(index / tiles.length)
         await new Promise<void>((resolve) => setTimeout(resolve, 0))
       }
+      const paths = tileTrails(cx, cz, side)
       const tile = mesh.geometry
       const p = tile.getAttribute('position'),
         c = tile.getAttribute('color')
       for (let i = 0; i < p.count; i++) {
         const x = p.getX(i),
           z = p.getZ(i)
-        const { h, red, green, blue } = drifts(x, z)
+        const { h, red, green, blue } = drifts(x, z, paths)
         const y = onDeck(x, z) ? -0.054 : onBridge(x, z) ? bridge.h - 1.59 : h
         p.setY(i, y)
         c.setXYZ(i, red, green, blue)

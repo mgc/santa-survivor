@@ -6,6 +6,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import { visibility } from '../src/visibility.ts'
 import { newElf, names } from '../src/game/player.ts'
+import { tileTrails, trailDistance } from '../src/game/terrain.ts'
 import { newWorld, type Sled } from '../src/game/world.ts'
 
 // Inspect geometry from the packaged models, so changes to the art or
@@ -28,6 +29,20 @@ for (const name of ['cast', 'kit', 'mill', 'grove', 'outpost']) {
   const { scene } = await loader.parseAsync(new Uint8Array(bytes).buffer, '')
   m.register(scene)
 }
+test('Every snow vertex, including both sides of a seam, finds the same nearest trail', () => {
+  for (let cx = -63; cx <= 63; cx += 18)
+    for (let cz = -99; cz <= 27; cz += 18) {
+      const trails = tileTrails(cx, cz, 18)
+      const tile = new T.PlaneGeometry(18, 18, 84, 84).rotateX(-Math.PI / 2).translate(cx, 0, cz)
+      const p = tile.getAttribute('position')
+      for (let i = 0; i < p.count; i++) {
+        const x = p.getX(i),
+          z = p.getZ(i)
+        assert.equal(trailDistance(x, z, trails), trailDistance(x, z))
+      }
+    }
+})
+
 test('Each unlock puts a pair of snowshoes on the ankle pivots and reset removes them', () => {
   for (let i = 0; i < names.length; i++) {
     const p = newElf(i)
