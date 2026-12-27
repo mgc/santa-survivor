@@ -5,6 +5,7 @@ import { assault } from './coal.ts'
 import { powder } from './powder.ts'
 import { visibility } from './visibility.ts'
 import { crows } from './crows.ts'
+import { guardRanks } from './guard-ranks.ts'
 import { visitor } from './visitor.ts'
 import * as T from 'three'
 import { spawn } from './game/yard.ts'
@@ -17,7 +18,8 @@ import { createEnvironment } from './environment.ts'
 import { effects } from './effects.ts'
 import { tracks } from './tracks.ts'
 import { goods, marker } from './goods.ts'
-import { elf } from './elf.ts'
+import { crewLimbs, elf } from './elf.ts'
+import { compilePass, prepareDraws } from './scene-draw.ts'
 import { holiday } from './holiday.ts'
 import { finales } from './endings.ts'
 
@@ -41,10 +43,12 @@ export async function build(
   m.flush(scene)
   const avatars = spawn.map((_, i) => elf(scene, m, i))
   const outlines = avatars.map((a) => visibility(m, a))
+  const pose = crewLimbs(scene, m, avatars)
   const props = goods(scene, m),
     ring = marker(scene)
   const hand = new T.Vector3()
-  const enemies = visitor(scene, m, hand)
+  const patrol = guardRanks(scene, m)
+  const enemies = visitor(scene, m, hand, patrol)
   const flock = crows(scene, m)
   const assaultFX = assault(scene)
   const blast = blastPreview(scene)
@@ -52,11 +56,19 @@ export async function build(
   const powderFX = powder(scene)
   const endings = finales(scene, m)
   const vacation = holiday(m)
+  const casters = prepareDraws(scene, () => {
+    pose()
+    patrol.pose()
+  })
   // The tile attributes and materials are ready. Submit their programs before
   // computing the snow heights so the driver and the CPU can work in parallel.
-  const programs = renderer.compileAsync(scene, camera)
+  const programs = [
+    renderer.compileAsync(scene, camera),
+    compilePass(renderer, m.sun.shadow.map as T.WebGLRenderTarget, casters, camera, scene),
+    m.shadows.compile(renderer),
+  ]
   renderer.getContext().flush()
-  await Promise.all([programs, environment.shapeSnow(progress)])
+  await Promise.all([...programs, environment.shapeSnow(progress)])
   return {
     // Some drivers defer pipeline setup until the first actual draw, even
     // after compileAsync. Pay that cost during loading on one hidden pixel.

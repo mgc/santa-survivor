@@ -22,7 +22,9 @@ async function grove() {
     const models = new Models()
     const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
     for (const file of ['landmarks', 'grove']) {
-      const bytes = await readFile(new URL('../public/models/' + file + '.glb', import.meta.url))
+      const bytes = await readFile(
+        new URL('../public/models/' + file + '.glb', import.meta.url),
+      )
       const { scene } = await loader.parseAsync(new Uint8Array(bytes).buffer, '')
       models.register(scene)
     }
@@ -50,7 +52,11 @@ test('tall trees overlap in the blend band and survive the former 103 m cutoff u
   render(t.s, t.a, t.s.now, pose(31))
   assert(near.visible && far.visible)
   assert.deepEqual(near.rotation.toArray(), far.rotation.toArray())
-  assert(near.customDepthMaterial && !far.castShadow)
+  assert(near instanceof T.Mesh && far instanceof T.Mesh)
+  assert.equal(near.geometry, far.geometry)
+  assert(!near.castShadow && !far.castShadow)
+  const caster = near.getObjectByName('MarkedPineShadow')!
+  assert(caster.customDepthMaterial && caster.castShadow)
   Object.assign(t.a, pose(120))
   render(t.s, t.a, t.s.now)
   assert(!near.visible && far.visible)
@@ -64,7 +70,7 @@ test('the impostor has room for the whole spruce at every yaw, including mip pad
   const { geometry } = spruceAtlas(models)
   geometry.computeBoundingBox()
   const { min, max } = geometry.boundingBox!
-  const points = models.geometry('BlueSpruceMid').getAttribute('position')
+  const points = models.geometry('BlueSpruce').getAttribute('position')
   const padding = 0.25
   for (let i = 0; i < points.count; i++) {
     const radius = Math.hypot(points.getX(i), points.getZ(i))
@@ -85,6 +91,9 @@ test('spruce batches overlap, keep the horizon resident and drop every copy on h
     mid = batch('SpruceMid'),
     cards = batch('SpruceImpostors')
   const shadows = batch('SpruceShadows')
+  assert.equal(near.geometry, mid.geometry)
+  assert(shadows.castShadow && !near.castShadow && !mid.castShadow)
+  assert(shadows.geometry.getIndex()!.count < 0.35 * near.geometry.getIndex()!.count)
   const matrix = new T.Matrix4()
   const has = (mesh: T.InstancedMesh, tree: { x: number; z: number }) => {
     for (let i = 0; i < mesh.count; i++) {
@@ -156,11 +165,11 @@ test('only timber pines have a tall straight trunk clear of side branches', () =
     }
     return { branch, width }
   }
-  for (const name of ['MarkedPine', 'MarkedPineMid']) {
+  for (const name of ['MarkedPine', 'MarkedPineShadow']) {
     const { branch, width } = profile(name)
     assert(branch > 4.5 && branch < 6 && width < 0.7, name)
   }
-  for (const name of ['FlagFir', 'BlueSpruce', 'BlueSpruceMid', 'BlueSpruceFar']) {
+  for (const name of ['FlagFir', 'FlagFirShadow', 'BlueSpruce', 'BlueSpruceShadow']) {
     assert(profile(name).branch < 2, name)
   }
   for (const name of ['BirchPair', 'BirchPairFar']) assert(profile(name).branch < 3, name)
@@ -195,5 +204,85 @@ test('every tall trunk offers the axe action and becomes a low stump after the l
     render(t.s, p, t.s.now)
     assert(!tree.visible && stump.visible)
     assert(new T.Box3().setFromObject(stump, true).max.y - stump.position.y < 0.72)
+  }
+})
+
+test('scenery compacts transforms and tint together and keeps separate sun uploads', async () => {
+  const { Models, sunLayer } = await import('../src/models.ts')
+  const m = new Models()
+  const yard = new T.Scene()
+  m.meshes.set('Scree', new T.BoxGeometry(0.3, 0.3, 0.3))
+  const camera = new T.PerspectiveCamera(55, 1, 0.055, 295)
+  m.sun.position.set(-52, 0, 0)
+  m.sun.castShadow = true
+  Object.assign(m.sun.shadow.camera, { left: -30, right: 30, bottom: -23, top: 23, far: 129 })
+  m.sun.shadow.camera.updateProjectionMatrix()
+  for (const x of [-17, 0, 17]) m.place('Scree', x, 0, -9, 1, 0, x === 0 ? 0xff0000 : 0x0000ff)
+  m.flush(yard)
+  const [eye, sun] = yard.children as T.InstancedMesh[]
+  assert(eye.geometry === sun.geometry)
+  assert(!eye.castShadow && sun.castShadow && sun.layers.isEnabled(sunLayer))
+  m.thinScenery(camera, 0.06)
+  assert.equal(eye.count, 1)
+  assert.equal(sun.count, 2)
+  const tint = new T.Color()
+  eye.getColorAt(0, tint)
+  assert.equal(tint.getHex(), 0xff0000)
+  assert.deepEqual(eye.instanceMatrix.updateRanges, [{ start: 0, count: 16 }])
+  assert.deepEqual(eye.instanceColor!.updateRanges, [{ start: 0, count: 3 }])
+  assert.deepEqual(sun.instanceMatrix.updateRanges, [{ start: 0, count: 32 }])
+  camera.rotation.y = Math.PI
+  m.thinScenery(camera, 0.06)
+  assert(!eye.visible && !sun.visible)
+  camera.position.x = 17
+  camera.rotation.y = 0
+  m.thinScenery(camera, 0.06)
+  assert(eye.visible && sun.visible)
+  eye.getColorAt(0, tint)
+  assert.equal(tint.getHex(), 0x0000ff)
+  assert.deepEqual(eye.instanceMatrix.updateRanges, [{ start: 0, count: 16 }])
+})
+
+test('gusts move only the exposed tips within the padded culling bounds', async () => {
+  const { needleBounds } = await import('../src/scenery-lod.ts')
+  for (const name of [
+    'BlueSpruce',
+    'FlagFir',
+    'MarkedPine',
+    'ConeBough',
+    'ArchSprays',
+    'Yule',
+  ]) {
+    const g = models.geometry(name)
+    const uv = g.getAttribute('uv'),
+      xyz = g.getAttribute('position')
+    const bounds = needleBounds(g)
+    const once = bounds.radius
+    const faces = g.getIndex()!
+    const part = (i: number) => (uv.getX(i) === 0 ? 0 : uv.getX(i) < 0.5 ? 1 : 2)
+    const types = new Set<number>()
+    for (let i = 0; i < faces.count; i += 3) {
+      const type = part(faces.getX(i))
+      types.add(type)
+      assert.equal(part(faces.getX(i + 1)), type, name + ' spans needle tiles')
+      assert.equal(part(faces.getX(i + 2)), type, name + ' spans needle tiles')
+    }
+    assert.equal(types.size, 3, name + ' needs solid wood and both sprays')
+    let tips = 0,
+      bases = 0
+    const p = new T.Vector3()
+    for (let i = 0; i < uv.count; i++) {
+      if (!uv.getX(i)) continue
+      if (uv.getY(i) < 0.5) {
+        bases++
+        continue
+      }
+      tips++
+      p.fromBufferAttribute(xyz, i)
+      const gust = 0.041 * 1.29 * Math.hypot(0.61, 0.78, 0.16)
+      assert(p.distanceTo(bounds.center) + gust <= bounds.radius)
+    }
+    assert(tips > 0 && bases > 0 && tips + bases < xyz.count)
+    assert.equal(needleBounds(g).radius, once)
   }
 })

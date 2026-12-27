@@ -5,8 +5,10 @@ import type { Elf } from './game/player.ts'
 import { elevation } from './game/terrain.ts'
 import { tree } from './game/yard.ts'
 import sunSettings from '../art/sun.json' with { type: 'json' }
-import { glow, mix, random, sunLayer } from './models.ts'
+import { glow, mix, random, sunLayer, type Models } from './models.ts'
+import { lampShader } from './lamp-light.ts'
 import { turbulence } from './noise.ts'
+import { shadowSize } from './scene-draw.ts'
 
 // Intersect a direction in world space with a shallow layer of clouds.
 // Wind moves this horizontal field over the valley. Longitude is used
@@ -124,8 +126,10 @@ const skyShader = `
   #include <colorspace_fragment>
  }`
 
-function snowflakes(scene: T.Scene) {
-  const n = 3900,
+// Particle diameter scales with the drawing buffer. The projected fall
+// velocity gives each flake a short, camera-relative exposure streak.
+function snowflakes(scene: T.Scene, renderer: T.WebGLRenderer, m: Models) {
+  const n = 4800,
     rng = random(371)
   const seeds = new Float32Array(n * 3)
   for (let i = 0; i < seeds.length; i++) seeds[i] = rng()
@@ -134,36 +138,76 @@ function snowflakes(scene: T.Scene) {
   const veil = new T.Points(
     g,
     new T.ShaderMaterial({
-      uniforms: { time: { value: 0 }, gust: { value: 0 } },
+      uniforms: {
+        time: { value: 0 },
+        gust: { value: 0 },
+        resolution: { value: 1 },
+        daylight: m.daylight,
+        lamps: m.lamps,
+        firelight: { value: m.firelight },
+        sunMap: { value: m.sun.shadow.map!.depthTexture },
+        sunView: { value: m.sun.shadow.matrix },
+      },
       transparent: true,
       depthWrite: false,
-      vertexShader: `
-      uniform float time;
-      uniform float gust;
-      varying float alpha;
+      vertexShader:
+        lampShader +
+        `
+      uniform float time,gust,resolution,daylight;
+      uniform highp sampler2DShadow sunMap;
+      uniform mat4 sunView;
+      varying vec4 tint;
+      varying vec3 streak;
       void main(){
-        float weight=.6+.4*position.y;
-        vec3 s=position;
         vec3 area=vec3(34.,18.,34.);
-        s.x+=time*(.03+.132*gust)*weight+.02*sin(time*2.+s.z*50.);
-        s.y-=time*(.083+.066*gust)*weight;
-        s.z+=.025*cos(time*.82+position.x*87.);
+        vec3 s=position;
+        float weight=.6+.4*position.y;
+        float a=2.*time+position.z*50., b=.82*time+position.x*87.;
+        vec2 velocity=vec2(.03+.132*gust,-.083-.066*gust)*weight;
+        s.xy+=time*velocity;
+        s.x+=.02*sin(a);
+        s.z+=.025*cos(b);
         vec3 p=(fract(s-cameraPosition/area)-.5)*area;
         vec3 world=p+cameraPosition;
-        gl_Position=projectionMatrix*viewMatrix*vec4(world,1.);
+        vec3 eye=mat3(viewMatrix)*p;
         float d=length(p);
-        alpha=smoothstep(1.,3.,d)*(1.-smoothstep(11.,17.,d))*weight;
-        if(world.x>-3.5 && world.x<15.5 && world.z<-3.2 && world.z>-11.5 && world.y<5.) alpha=0.;
-        gl_PointSize=clamp(27.*weight/max(1.,d),1.,6.);
+        bool inside=world.x>-3.5 && world.x<15.5 && world.z<-3.2 && world.z>-11.5 && world.y<5.;
+        inside=inside||(abs(world.x+13.4)<4. && abs(world.z+7.8)<3.73 && world.y<5.);
+        if(d>16.9 || inside || eye.z>-.1){
+          gl_Position=vec4(2.,2.,2.,1.);
+          gl_PointSize=1.;
+          return;
+        }
+        gl_Position=projectionMatrix*vec4(eye,1.);
+        // The velocity includes the derivative of the lateral flutter.
+        vec3 motion=mat3(viewMatrix)*(area*vec3(velocity.x+.04*cos(a),velocity.y,-.0205*sin(b)));
+        vec2 flow=(motion.xy-motion.z*eye.xy/eye.z)*vec2(1.,-1.);
+        float flake=fract(position.x*137.6+position.z*41.7);
+        float blur=1.-smoothstep(.7,3.,d);
+        float diameter=.022+.038*flake*flake+.018*blur;
+        float exposure=length(flow)*.009;
+        float scale=diameter+exposure;
+        streak=vec3(normalize(flow+vec2(.0001,0.)),.5*exposure/scale);
+        gl_PointSize=resolution*clamp(scale*1080./d,1.4,28.);
+        float alpha=smoothstep(.67,2.32,d)*(1.-smoothstep(11.,17.,d));
+        vec3 coord=(sunView*vec4(world,1.)).xyz;
+        float sunlight=texture(sunMap,coord);
+        vec3 sky=mix(vec3(.49,.636,.904),vec3(.887,.944,1.),daylight);
+        vec3 color=sky+sunlight*(.13+.087*daylight)*vec3(1.,.74,.368);
+        if(abs(world.x)<19.2 && abs(world.z+6.)<7.2 && world.y<9.3) {
+          float amber=lampAt(world).w;
+          color=mix(color,vec3(1.2,.913,.49),smoothstep(.09,.92,amber));
+        }
+        tint=vec4(color,alpha*(.514+.376*flake)*(1.-.56*blur));
       }`,
       fragmentShader: `
-      uniform float gust;
-      varying float alpha;
+      varying vec4 tint;
+      varying vec3 streak;
       void main(){
         vec2 q=gl_PointCoord-.5;
-        q.y+=gust*q.x*.6;
-        q.y*=1.+gust;
-        gl_FragColor=vec4(.90,.94,1.,alpha*(1.-smoothstep(.15,.5,length(q)))*.9);
+        q-=streak.xy*clamp(dot(q,streak.xy),-streak.z,streak.z);
+        float distance=length(q)/(.5-streak.z);
+        gl_FragColor=vec4(tint.rgb,tint.a*(1.-smoothstep(.09,1.,distance)));
       }`,
     }),
   )
@@ -171,12 +215,14 @@ function snowflakes(scene: T.Scene) {
   scene.add(veil)
   return (time: number, storm: boolean, active: boolean) => {
     veil.visible = active
-    g.setDrawRange(0, storm ? n : 1250)
+    g.setDrawRange(0, storm ? n : 1780)
     veil.material.uniforms.time.value = time
     veil.material.uniforms.gust.value = Number(storm)
+    veil.material.uniforms.resolution.value = renderer.domElement.height / 1080
   }
 }
-export function lighting(s: T.Scene, renderer: T.WebGLRenderer, paint: T.Texture) {
+export function lighting(s: T.Scene, renderer: T.WebGLRenderer, m: Models) {
+  const { paint, sun } = m
   renderer.shadowMap.enabled = true
   renderer.shadowMap.type = T.PCFShadowMap
   const mist = new T.FogExp2(0xacbee3, 0.014)
@@ -211,11 +257,21 @@ export function lighting(s: T.Scene, renderer: T.WebGLRenderer, paint: T.Texture
   const horizon = new T.Vector3(-0.315, 0.192, -1)
   const apricot = new T.Color(0xff8a23)
   const pearl = new T.Color(0x67caff)
-  const sun = new T.DirectionalLight(),
-    hemi = new T.HemisphereLight()
+  const hemi = new T.HemisphereLight()
   sun.castShadow = true
   sun.shadow.camera.layers.enable(sunLayer)
-  sun.shadow.mapSize.set(3072, 3072)
+  // PCF reads only the native depth texture. Pair it with a renderable
+  // R8 attachment. Even the larger map stays within the original budget
+  // with a four-byte depth allocation. Avoid reallocating on each resize.
+  const size = shadowSize(renderer.domElement, renderer.capabilities.maxTextureSize)
+  sun.shadow.mapSize.set(size, size)
+  const depth = new T.DepthTexture(size, size, T.UnsignedIntType)
+  depth.compareFunction = T.LessEqualCompare
+  depth.magFilter = depth.minFilter = T.LinearFilter
+  sun.shadow.map = new T.WebGLRenderTarget(size, size, {
+    format: T.RedFormat,
+    depthTexture: depth,
+  })
   Object.assign(sun.shadow.camera, {
     left: -30,
     right: 30,
@@ -233,10 +289,10 @@ export function lighting(s: T.Scene, renderer: T.WebGLRenderer, paint: T.Texture
   gold.position.set(tree.x, 3.33, tree.z + 1.1)
   s.add(gold)
   const colors = [
-    0xffc48d, 0x889fff, 0xffa852, 0x9da6ff, 0x718ddb, 0xffde93, 0xc9a7ad, 0x6c69a5, 0x829cd6,
-    0x445e97, 0xbecbe6, 0xd5dbf2, 0xb2c6f6,
+    0xffc886, 0x93b5ff, 0xff8c3d, 0x98b6ef, 0x6685c9, 0xffde93, 0xbab6c9, 0x6879a9, 0x91b1dd,
+    0x334f7e, 0xbecbe6, 0xd5dbf2, 0xb2c6f6,
   ].map((v) => new T.Color(v))
-  const flakes = snowflakes(s)
+  const flakes = snowflakes(s, renderer, m)
   const azimuth = new T.Vector3().fromArray(sunSettings.direction).normalize()
   const u = new T.Vector3(0, 1, 0).cross(azimuth).normalize(),
     v = new T.Vector3().crossVectors(azimuth, u)
@@ -276,24 +332,24 @@ export function lighting(s: T.Scene, renderer: T.WebGLRenderer, paint: T.Texture
     // Texel-aligned shadow map follows the crew out onto the ridge.
     const center = sun.target.position
     center.set(me.x, elevation(me.x, me.z) + 0.7, me.z)
-    const x = (center.dot(u) * 3072) / 60,
-      y = (center.dot(v) * 3072) / 46
+    const x = (center.dot(u) * size) / 60,
+      y = (center.dot(v) * size) / 46
     center
-      .addScaledVector(u, ((Math.round(x) - x) * 60) / 3072)
-      .addScaledVector(v, ((Math.round(y) - y) * 46) / 3072)
+      .addScaledVector(u, ((Math.round(x) - x) * 60) / size)
+      .addScaledVector(v, ((Math.round(y) - y) * 46) / size)
     sun.position.copy(center).addScaledVector(azimuth, 62)
     sun.color
       .copy(colors[0])
       .lerp(colors[1], n)
       .lerp(colors[2], dusk * 0.67)
       .lerp(colors[11], cloud * 0.3)
-    sun.intensity = mix(5.27, 1.74, n) * (1 - cloud * 0.54)
+    sun.intensity = mix(5.88, 1.86, n) * (1 - cloud * 0.54)
     hemi.color
       .copy(colors[3])
       .lerp(colors[4], n)
       .lerp(colors[12], cloud * 0.39)
     hemi.groundColor.copy(colors[6]).lerp(colors[7], n)
-    hemi.intensity = mix(2.12, 1.504, n) * (1 + 0.18 * cloud)
+    hemi.intensity = mix(1.89, 1.19, n) * (1 + 0.18 * cloud)
     mist.color
       .copy(colors[8])
       .lerp(colors[10], cloud * 0.83)

@@ -153,7 +153,9 @@ try {
       /\/worker-.*\.js$/,
       /\.wasm$/,
       /\/models\/.*\.glb$/,
-      /\/paint\.png$/,
+      ...['paint', 'ripples', 'banks', 'workshop', 'horizon', 'needles', 'relief'].map(
+        (name) => new RegExp('/' + name + '\\.webp$'),
+      ),
       /\/sound\//,
     ]) {
       assert.ok(

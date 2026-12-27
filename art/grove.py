@@ -3,12 +3,60 @@ import os, sys
 sys.path.insert(0, os.path.dirname(__file__))
 from carving import *
 from math import hypot
+from evergreen import sprig, canopy_bvh, sky_light, needle_paint
 
 clean()
 
 
+# Each loop pair carries a one-based bulb number and the light arriving
+# from it. A different part of the string is live at each delivery.
+def bough_light(mesh, tree):
+    import json
+
+    with open(os.path.join(work, "bulbs.json"), encoding="utf-8") as file:
+        lights = [V((x, -z, y)) for x, y, z in json.load(file)]
+    assert 0 < len(lights) <= 255
+    hood = np.asarray(lights)
+    packed = np.zeros((len(mesh.vertices), 4), dtype=np.float32)
+    rays = 0
+    for i, vertex in enumerate(mesh.vertices):
+        # Cull by range before tracing. Bias the ray away from the source
+        # vertex. The far endpoint is the glass surface, not its centre.
+        p = vertex.co
+        offsets = hood - p
+        d2 = np.einsum("ij,ij->i", offsets, offsets)
+        lit = []
+        for k in np.flatnonzero(d2 < 1.44):
+            delta = lights[k] - p
+            distance = delta.length
+            delta.normalize()
+            incidence = max(0.0, vertex.normal.dot(delta))
+            energy = (0.24 + 0.76 * incidence) * (1 - d2[k] / 1.44) ** 2 / (1 + 6.5 * d2[k])
+            if energy < 0.006:
+                continue
+            if distance > 0.096:
+                rays += 1
+                if tree.ray_cast(p + delta * 0.012, delta, distance - 0.096)[0] is not None:
+                    continue
+            lit.append((energy, k + 1))
+        # Two dominant visible sources capture the overlap along the cord.
+        for j, (strength, number) in enumerate(sorted(lit, reverse=True)[:2]):
+            packed[i, 2 * j : 2 * j + 2] = (number / 255.0, 1 - strength)
+    # Blender flips the vertical UV axis on glTF export. Carry the pairs
+    # as secondary UVs, including a zero-weight sentinel for an unlit point.
+    packed[:, 1::2][packed[:, ::2] == 0.0] = 1.0
+    for k in range(2):
+        channel = mesh.uv_layers.new(name="Glass" + str(k))
+        for loop in mesh.loops:
+            channel.data[loop.index].uv = packed[loop.vertex_index, 2 * k : 2 * k + 2]
+    print("Tree lighting", rays, "rays", np.count_nonzero(packed[:, 0]), "lit vertices")
+
+
 def fir(hero):
     F = Clay()
+    if hero:
+        F.sprigs = {}
+        F.shadow = Clay()
     F.tube(
         [
             (0, -0.16, 0, 0.77 if hero else 0.38),
@@ -36,6 +84,7 @@ def fir(hero):
     # A shared tip coordinate lets the camera cut away complete sprigs
     # with their snow intact, without bending or slicing through needles.
     tips = [(0.5, 0.5)] * len(F.v)
+
     def mark_tip(x, y, z):
         scale = reach / (10 * hypot(x, z))
         tips.extend([(0.5 + x * scale, 0.5 + z * scale)] * (len(F.v) - len(tips)))
@@ -64,7 +113,7 @@ def fir(hero):
                 dx = w * side
                 return (
                     v * sin(a) + dx * cos(a),
-                    y + slope * (1 - t) ** 1.22 + dy,
+                    y + slope * max(0.0, 1 - t) ** 1.22 + dy,
                     v * cos(a) - dx * sin(a),
                 )
 
@@ -84,12 +133,14 @@ def fir(hero):
                     (*point(end, side, height), 0.037, 0.033),
                 ]
                 F.tube(
-                    pts,
+                    [(x, y, z, u * 0.41, v * 0.56) for x, y, z, u, v in pts] if hero else pts,
                     0,
                     lambda t, a: shade(needles, 0.68 + t * 0.57 + 0.12 * cos(a * 2)),
-                    6 if hero else 4,
+                    4,
                     ref=(cos(a), 0, -sin(a)),
-                    curve=2 if hero else 1,
+                    curve=1,
+                    cap=not hero,
+                    tip=hero,
                 )
                 if hero or j % 4 != 0:
                     cap = choice(
@@ -116,37 +167,100 @@ def fir(hero):
                         (*point(end * 0.919, side, height * 0.54 + 0.145), b * 0.162, 0.072),
                     ]
                     F.tube(
-                        s,
+                        [(x, y, z, u * 0.835, v * 0.927) for x, y, z, u, v in s] if hero else s,
                         0,
                         color,
                         6 if hero else 4,
                         ref=(cos(a), 0, -sin(a)),
                         curve=2 if hero else 1,
+                        cap=not hero,
+                        tip=hero,
                     )
                 if hero:
+                    # Each bare finger now supports a plume of shorter
+                    # shoots. Their centerlines stay inside the existing
+                    # loop of lights, with a feathery fringe just beyond it.
+                    twig = random.Random(9329 + k * 1000 + j * 11 + l)
+                    # Attachment, reach, side spread and droop along this finger.
+                    shoots = [
+                        (0.234, 0.652, 0.341, -0.21),
+                        (0.357, 0.818, 0.292, -0.279),
+                        (0.432, 0.932, 0.287, -0.221),
+                        (0.589, 0.967, 0.336, -0.128),
+                        (0.688, 1.047, 0.17, -0.094),
+                        (0.713, 1.092, 0.063, -0.023),
+                    ]
+                    for index, (start, length, lateral, drop) in enumerate(shoots):
+                        alt = -1 if index % 2 else 1
+                        u = t + (end - t) * (start + twig.uniform(-0.042, 0.042))
+                        v = min(1.084, end * (length + twig.uniform(-0.048, 0.046)))
+                        attach = side * (0.09 + 0.87 * (u - t) / (end - t))
+                        offset = side * (0.61 + 0.41 * v) + alt * lateral * twig.uniform(
+                            0.752, 1.27
+                        )
+                        base = V(point(u, attach, 0.018))
+                        outside = V(
+                            point(v, offset, height + drop + twig.uniform(-0.119, 0.139))
+                        )
+                        width = min(0.319 * w, 0.409 * (outside - base).length) * twig.uniform(
+                            0.76, 1.188
+                        )
+                        coat = shade(needles, twig.uniform(0.736, 1.56))
+                        sprig(F, base, outside, width, twig.uniform(-1.21, 1.23), coat, twig)
+                    # The outside forks bend back up through the snow.
+                    for direction in [-1, 1]:
+                        base = point(
+                            t + (end - t) * twig.uniform(0.50, 0.77), side * 0.77, -0.045
+                        )
+                        fork = point(
+                            min(1.096, end * twig.uniform(1.056, 1.127)),
+                            side + direction * twig.uniform(0.116, 0.24),
+                            height + twig.uniform(0.031, 0.216),
+                        )
+                        span = min(w * 0.29, (V(fork) - V(base)).length * 0.454)
+                        sprig(
+                            F,
+                            base,
+                            fork,
+                            span,
+                            direction * twig.uniform(0.47, 1.51),
+                            shade(needles, twig.uniform(0.82, 1.39)),
+                            twig,
+                        )
                     mark_tip(*point(end, side, height))
             if hero:
                 for b in range(8):
                     t = rand(0.56, 0.83)
                     off = rand(-0.56, 0.56)
                     side = off * 1.48
-                    F.tube(
-                        [
-                            (*point(t - 0.28, off, 0.06), 0.18, 0.12),
-                            (*point(t, off, -0.05), 0.165, 0.146),
-                            (*point(min(0.999, t + 0.211), side, -0.298), 0.014, 0.018),
-                        ],
-                        0,
-                        shade(needles, rand(0.76, 1.34)),
-                        5,
-                        ref=(cos(a), 0, -sin(a)),
-                    )
+                    leafy = shade(needles, rand(0.76, 1.34))
+                    twig = random.Random(1937 + k * 1900 + j * 13 + b)
+                    for direction in [-1, 1]:
+                        base = point(t - 0.273, off, 0.044)
+                        end = point(
+                            min(1.019, t + 0.164),
+                            side + direction * 0.085,
+                            -twig.uniform(0.276, 0.517),
+                        )
+                        sprig(
+                            F,
+                            base,
+                            end,
+                            min(0.331, w * 0.39),
+                            direction * twig.uniform(0.29, 1.286),
+                            leafy,
+                            twig,
+                        )
                     mark_tip(*point(t, side, 0))
+    if hero:
+        sky_light(F)
     mesh = F.build("Yule" if hero else "Fir").data
     if hero:
+        needle_paint(F, mesh)
         uv = mesh.uv_layers.new(name="BoughTip")
         for loop in mesh.loops:
             uv.data[loop.index].uv = tips[loop.vertex_index]
+        bough_light(mesh, canopy_bvh(F))
 
 
 fir(True)
@@ -234,13 +348,23 @@ for x in [.213,.388]:
     F.tube([(x,1.625,-.042),(x,1.646,.014),(x,1.569,.089),(x,1.469,.098)],
            .017,bronze,6)
     F.ball((x,1.468,.099),.022,brass,6,4)
-F.torus((0.615, 1.531, 0), 0.061, 0.016, bronze, 9, 4)
-for h in [0.97, 1.385]:
-    F.box((0.615, h, 0), (0.314, 0.063, 0.313), bronze)
-for x in [-0.123, 0.123]:
-    for z in [-0.123, 0.123]:
-        F.box((0.615 + x, 1.18, z), (0.026, 0.36, 0.023), wood)
-F.tube([(0.615, 1.366, 0, 0.263), (0.615, 1.52, 0, 0.043)], 0, bronze, 4, smooth=False)
+# Rolled brass rims, a vent under the finial and copper corner braces.
+# Keep these in the same instance as the post and snow hood. The glass
+# is the separate luminous insert used by every trail marker.
+F.torus((.615,1.534,0),.056,.014,bronze,10,4)
+for h, sign in [(.972,-1),(1.382,1)]:
+    F.box((.615,h,0),(.318,.056,.314),bronze,.012)
+    F.box((.615,h+.026*sign,0),(.333,.018,.329),brass,.006)
+for x in [-.124,.124]:
+    for z in [-.12,.12]:
+        F.box((.615+x,1.18,z),(.025,.364,.025),bronze,.004)
+        F.tube([(.615+x,1.262,z),(.615+x*.39,1.356,z)],.009,brass,4)
+        F.tube([(.615+x,1.262,z),(.615+x,1.356,z*.39)],.009,brass,4)
+F.tube([(.615,1.397,0,.236),(.615,1.424,0,.255),(.615,1.503,0,.061)],
+       0,lambda t,a:mix("6e3321","d18643",t),8,smooth=False)
+F.tube([(.615,1.498,0,.052),(.615,1.532,0,.047)],0,brass,8)
+F.tube([(.615,.935,0,.107),(.615,.866,0,.031)],0,bronze,8)
+F.ball((.615,.861,0),.039,brass,6,4)
 F.build("Hook")
 F = Clay()
 F.box((0.615, 1.18, 0), (0.229, 0.36, 0.221), "ffdd7d")

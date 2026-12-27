@@ -3,6 +3,8 @@ import os, sys
 
 sys.path.insert(0, os.path.dirname(__file__))
 from carving import *
+from evergreen import sprig, sky_light, needle_paint
+from water import water_atlas
 
 clean()
 granite = ["35425a", "535775", "696680", "333848", "5e6778", "51525e"]
@@ -28,143 +30,187 @@ def roots(M, x=0, z=0, r=1, steep=False, stump=False):
                    (.383*r,(.397 if steep else .214)*r,.348*r),snow,7,3,noise=.13)
 
 
-# Each evergreen branch arches to three pendulous tips. Its upper surface
-# carries a separate sculpted pillow of blue snow. All three levels share
-# the same crown silhouette, tip offsets and per-branch colours.
-def bough(M, x, y, z, a, r, w, rise, lod, seed=None):
-    rng = random.Random(seed if seed is not None else random.randrange(65536))
-    tint = rng.choice(["162d41", "16353b", "1b3147", "182c48", "193542"])
-    cap = shade(rng.choice(["8ea8d7", "acbfe4", "cbd8f7", "a4b9e0", "9fb5d8"]),
-                1 if not lod else .827 if lod==1 else .621)
-    sweep = rng.uniform(-.22, .238)
-    crest = rng.uniform(.12, .229)
+# A branch bends under its snow load. The main stem, its two side
+# branches and their fans of needles share the same bent centerline.
+def limb(M, x, y, z, a, r, w, rise, seed):
+    rng = random.Random(713 + seed * 17)
+    sweep = rng.uniform(-0.167, 0.154)
+    lift = rng.uniform(-0.078, 0.176) + (0.144 if seed < 61 else 0.0)
     s, c = sin(a), cos(a)
-    # Each bough carries three different fans, leaving spaces for the
-    # shadowed needles and for little bands of sky between the tiers.
-    width = min(.334, .361*w)
-    split = rng.uniform(-.09,.11)
 
-    def point(t, l, dy=0):
-        v = t*r
-        dx = l*w + sweep*v
-        h = y + rise*(1-t)**1.68 - .063*t*t + dy
-        return x + v*s + dx*c, h, z + v*c - dx*s
+    def pt(t, l, h=0):
+        d = r * t
+        side = w * l + sweep * d
+        v = y + rise * max(0.0, 1 - t) ** 1.718 + lift * t**3 + h
+        return V((x + d * s + side * c, v, z + d * c - side * s))
 
-    if lod==2:
-        tip = M.pt(point(.05,0), shade(cap,.49))
-        left = M.pt(point(.558+split,-.781,.074), shade(cap,.742))
-        right = M.pt(point(.643-split,.692,.078), shade(cap,.621))
-        edge = M.pt(point(.887,.023,.09), shade(cap,1.18))
-        M.face((tip,left,edge,right))
-        a1 = M.pt(point(.813+split,-.889,-.228),tint)
-        a2 = M.pt(point(1,.036,-.208+split), tint)
-        a3 = M.pt(point(.847-split,.839,-.265),tint)
-        b = M.pt(point(.689,.013,-.071),tint)
-        M.face((left,a1,b,edge))
-        M.face((right,edge,b,a3))
-        M.face((left,a2,right))
-        return
+    wood = shade("594133", rng.uniform(0.6, 0.8))
+    M.tube(
+        [(*pt(0.014, 0), 0.058), (*pt(0.489, 0), 0.046), pt(0.862, 0, -0.05)],
+        0,
+        wood,
+        3,
+        ref=(c, 0, -s),
+        cap=False,
+        tip=True,
+    )
+    for j in [-1, 1, 0]:
+        # The two side branches fork before the last third of the bough.
+        length = rng.uniform(0.674, 0.925) if j else 1.0
+        offset = j * rng.uniform(0.463, 0.712)
+        base = rng.uniform(0.08, 0.241) if j else 0.027
+        droop = rng.uniform(-0.269, -0.018)
+        b = rng.uniform(-0.166, 0.164)
 
-    for j in [-1,1,0]:
-        reach = 1. if j==0 else rng.uniform(.689,.946)
-        f = .131 if j else .027
-        l = .616*j + split
-        low = rng.uniform(-.301,-.081)
-        stroke = rng.uniform(.68,1)*width if j else width
-        height = crest*(1.118-.149*abs(j))
-        near = point(f,l*.213)
-        elbow = point(reach*.62,l*.714,.05)
-        end = point(reach,l*1.137,low)
-        tip = point(reach*.869,l,low*.372+.076)
-        # A few narrow tips split the silhouette. The smaller set is
-        # shared by the middle-distance version to keep a consistent edge.
-        needles_rng = random.Random((seed or 0)*11+j)
-        for sign in ([j] if j else [-1,1]):
-            for i in range(1 if lod else 3):
-                f0 = reach*(.652 + .075*i)
-                side = sign * needles_rng.uniform(.153, .276)
-                level = low - needles_rng.uniform(.021, .146)
-                tint2 = shade(tint, needles_rng.uniform(.75,1.74))
-                start = M.pt(point(f0,l*.916,-.068),shade(tint2,.419))
-                base = M.pt(point(f0+.077,l+side*1.07,-.085),shade(tint2,1.134))
-                back = M.pt(point(f0+.14,l+side*.184,-.143),tint2)
-                end1 = M.pt(point(min(.999,reach*(.878+i*.079)),l+side*(1.61-i*.269), level),
-                            shade(tint2,.738))
-                M.face((start,base,back)[::sign])
-                M.face((back,base,end1)[::sign])
-        if lod:
-            def petal(p0, pm, pe, tip, width, volume, colour):
-                # Hexagonal pillow with the same tapered end as the full bough.
-                root = M.pt(p0,shade(colour,.372))
-                end = M.pt(tip,shade(colour,.539))
-                shoulder = M.pt((pe[0],pe[1]+volume,pe[2]),shade(colour,1.191))
-                keel = M.pt((pm[0],pm[1]+volume,pm[2]),shade(colour,.894))
-                for sign in [-1,1]:
-                    k = width*sign
-                    a1 = M.pt((pm[0]+k*c,pm[1],pm[2]-k*s),shade(colour,.692))
-                    a2 = M.pt((pe[0]+.792*k*c, pe[1],pe[2]-.792*k*s),shade(colour,.953))
-                    order = 1 if sign == 1 else -1
-                    M.face((root,a1,keel)[::order])
-                    M.face((keel,a1,a2,shoulder)[::order])
-                    M.face((shoulder,a2,end)[::order])
-            petal(near,elbow,point(reach*.831,l,-.103),end,stroke*1.12,.144,tint)
-            petal(point(f+.021,.193*l,.132),point(.511*reach,l*.727,height*.849),
-                  point(.738*reach,l,height*.71),tip,stroke*1.047,height*.738,cap)
-            continue
+        def stem(t, shift=0, level=0):
+            u = base + (length - base) * t
+            l = offset * t * (1 + 0.35 * (1 - t)) + b * t * (1.0 - t) + shift
+            return pt(u, l, t * t * droop + level)
 
-        needles = [
-            (*near,stroke*.198,.097),
-            (*elbow,stroke,height),
-            (*point(reach*.831,l,-.082),stroke*.804,height*.778),
-            (*end,.023,.014),
-        ]
-        M.tube(needles,0,lambda t,a:shade(tint,.931+.46*cos(a*2)+.236*t),
-               5,ref=(c,0,-s),cap=False)
-        crestline = [
-            (*point(f+.021,.193*l,.132),stroke*.149,.046),
-            (*point(.511*reach,l*.727,height*.963),stroke*1.042,height*.892),
-            (*point(.738*reach,l,height*.79),stroke*.968,height*.81),
-            (*tip,stroke*.247,.048),
-        ]
-        M.tube(crestline,0,lambda t,a:shade(cap,.737+.191*sin(a)+.271*t),
-               5,ref=(c,0,-s),cap=False)
-        # A few split needles below the snow cap break the lower silhouette.
+        # A shaded ridge on the twig below each cushion.
         if j:
-            M.tube([
-                (*point(reach*.592,l*.971,-.061),stroke*.59,.063),
-                (*point(reach*.724,l*1.299,-.137),stroke*.479,.137),
-                (*point(reach*.916,l*1.522,low-.053),.012,.011),
-            ],0,shade(tint,1.117),4,ref=(c,0,-s),cap=False)
+            p, q, e = stem(0), stem(0.46), stem(0.921)
+            axis = V((c, 0.0, -s))
+            n = len(M.v)
+            for v in (p, q - 0.036 * axis, q + 0.036 * axis, e):
+                M.pt(v, wood)
+            M.face((n, n + 1, n + 2))
+            M.face((n + 2, n + 1, n + 3))
 
-def crown(M, x, z, scale, lod, first=.986):
+        tint = rng.choice(["163246", "1b3846", "12313d", "1c3742", "183850"])
+        # Splay the sprays to the sides, then turn up the outer ends. A
+        # second fan just under the cap hangs vertically below this one.
+        count = 4 if not j or seed % 3 != 1 else 3
+        for i in range(count):
+            side = (j or 1) * (-1 if i == 1 or (not j and i == 3) else 1)
+            t = [0.175, 0.336, 0.452, 0.574][i] + rng.uniform(-0.034, 0.043)
+            tip = [0.598, 0.725, 0.94, 1.09][i] + rng.uniform(-0.08, 0.09)
+            splay = side * [0.417, 0.259, 0.38, 0.187][i] * rng.uniform(0.753, 1.29)
+            down = [-0.211, -0.289, -0.144, 0.032][i] + rng.uniform(-0.12, 0.11)
+            origin = stem(t)
+            end = stem(tip, splay, down)
+            length2 = (end - origin).length
+            spread = min(0.49 * w, 0.521 * length2) * rng.uniform(0.781, 1.13)
+            roll = rng.uniform(-1.19, 1.192)
+            sprig(M, origin, end, spread, roll, shade(tint, rng.uniform(0.829, 1.659)), rng)
+
+        # Some sheltered outer shoots still carry last season's cones.
+        if not j and seed % 5 == 1 and r > 1.45:
+            cone = stem(0.762)
+            M.tube(
+                [
+                    (*cone, 0.016),
+                    (*(cone + V((0.011, -0.063, 0.0))), 0.049),
+                    (*(cone + V((0.017, -0.14, 0.01))), 0.032),
+                    cone + V((0.026, -0.182, 0.01)),
+                ],
+                0,
+                lambda t, a: shade("82543a", 0.66 + 0.381 * sin(a + t * 3)),
+                4,
+                cap=False,
+                tip=True,
+            )
+
+        if j and rng.random() < 0.279:
+            continue
+        snow = rng.choice(["97aad5", "b9c8ea", "c9d7f8", "a6bae3", "adbde3"])
+        load = rng.uniform(0.721, 1.16)
+        extent = rng.uniform(0.681, 0.939)
+        width = min(0.371, 0.437 * w) * rng.uniform(0.824, 1.171)
+        height = load * rng.uniform(0.173, 0.241)
+        lean = rng.uniform(-0.114, 0.078)
+        # Keep the lip, shoulders and peak for a solid cast shadow.
+        n = len(M.shadow.v)
+        for v in (
+            stem(0.016),
+            stem(extent * 0.598, -width * 0.92 / w),
+            stem(extent * 0.598, width * 0.93 / w),
+            stem(extent, lean),
+            stem(extent * 0.512, 0, height * 1.49),
+        ):
+            M.shadow.pt(v, snow)
+        for p, q in ((0, 1), (1, 3), (3, 2), (2, 0)):
+            M.shadow.face((n + p, n + q, n + 4))
+        # Two slightly off-center rings. The windward side loses
+        # a little of its powder, while the lip hangs into the sprays.
+        sides = 4 if j else 5
+        v0 = M.pt(stem(0.004, 0.0, 0.099), shade(snow, 0.38))
+        prev = None
+        for t, u, k in [(0.453 * extent, 1.075, 0.961), (0.859 * extent, 0.782, 1.0)]:
+            center = stem(t, lean * t, 0.714 * height)
+            along = (stem(t + 0.01) - stem(t - 0.01)).normalized()
+            up = along.cross(V((c, 0.0, -s))).normalized()
+            across = up.cross(along)
+            ring = []
+            for i in range(sides):
+                theta = i * tau / sides + 0.19 + rng.uniform(-0.204, 0.21)
+                edge = width * cos(theta) * u * rng.uniform(0.892, 1.17)
+                dep = k * height * sin(theta) * rng.uniform(0.871, 1.19)
+                v = center + edge * across + dep * up + along * r * rng.uniform(-0.053, 0.055)
+                ring.append(M.pt(v, shade(snow, 0.734 + 0.237 * t + 0.326 * sin(theta))))
+            if prev:
+                M.join(prev, ring)
+            else:
+                for i in range(sides):
+                    M.face((v0, ring[(i + 1) % sides], ring[i]))
+            prev = ring
+        end = M.pt(stem(extent, lean, 0.043), shade(snow, 0.773))
+        for i in range(sides):
+            M.face((prev[i], prev[(i + 1) % sides], end))
+
+
+def crown(M, scale, first):
+    x = z = 0
+    M.sprigs = {}
     rng = random.Random(84217)
     for level in range(7):
-        n = 8-level//2
+        n = 8 - level // 2
         for j in range(n):
-            r = scale*(2.253-.261*level)*rng.uniform(.722,1.146)
-            y = (first+level*.873+rng.uniform(-.266,.263))*scale
-            slope = scale*(1.278-.021*level)
-            angle = (j+rng.uniform(-.184,.181))*tau/n+level*1.42
-            bough(M,x,y,z,angle,r,r*3.95/n,slope,lod,j+61*level)
-    M.tube([(x,(first+5.63)*scale,z,.137*scale),
-            (x,(first+6.53)*scale,z,.061*scale),
-            (x,(first+6.93)*scale,z,.013)],
-           0,ice,6)
+            r = scale * (2.253 - 0.261 * level) * rng.uniform(0.722, 1.146)
+            y = (first + level * 0.873 + rng.uniform(-0.266, 0.263)) * scale
+            slope = scale * (1.278 - 0.021 * level)
+            angle = (j + rng.uniform(-0.184, 0.181)) * tau / n + level * 1.42
+            limb(M, x, y, z, angle, r * 0.991, r * 3.95 / n, slope, j + 61 * level)
+
+    # An upright leader and a collar of shorter shoots. The last
+    # bough sits just below the tuft of needles at the very top.
+    top = (first + 6.502) * scale
+    M.tube(
+        [
+            (x, top - 1.02 * scale, z, 0.141 * scale),
+            (x, top + 0.009 * scale, z, 0.103 * scale),
+            (x, top + 0.289 * scale, z),
+        ],
+        0,
+        ice,
+        6,
+        tip=True,
+    )
+    for i in range(17):
+        angle = 2.4 * i
+        radial = (0.055 + i * 0.023) * scale
+        low = top - (0.123 + i * 0.023) * scale
+        rise = (0.557 - i * 0.031) * scale
+        start = (x, low, z)
+        end = (x + radial * sin(angle), low + rise, z + radial * cos(angle))
+        sprig(M, start, end, 0.151 * scale, rng.uniform(-1.25, 1.25), "25405d", rng)
 
 
-for lod,name in enumerate(["BlueSpruce","BlueSpruceMid","BlueSpruceFar"]):
-    M=Clay()
-    M.tube([(0,-.272,0,.446),(0,1.474,0,.274),(0,7.749,0,.083)],
-           0,lambda t,a:shade(bark_color(t,a),.801),9 if not lod else 5)
-    if lod==1:
-        for i in range(5):
-            u=tau*i/5
-            M.tube([(.116*cos(u),.613,.116*sin(u),.172),
-                    (.473*cos(u),.136,.473*sin(u),.093),
-                    (.778*cos(u),-.087,.778*sin(u),.058)],0,"4b3027",4,cap=False)
-    if not lod:roots(M,r=.826)
-    crown(M,0,0,1,lod,1.678)
-    M.build(name)
+def evergreen(M, name):
+    sky_light(M)
+    M.shadow.build(name + "Shadow")
+    needle_paint(M, M.build(name).data)
+
+
+M = Clay()
+bole = [(0, -0.272, 0, 0.446), (0, 1.474, 0, 0.274), (0, 7.749, 0, 0.083)]
+M.tube(bole, 0, lambda t, a: shade(bark_color(t, a), 0.801), 9)
+roots(M, r=0.826)
+M.shadow = Clay()
+M.shadow.tube(bole, 0, bark_color, 10)
+crown(M, 1, 1.678)
+evergreen(M, "BlueSpruce")
+
 
 # Clinging growth follows the sloping contour. A thin blanket of powder
 # droops in the spaces between the longer tips of winter moss.
@@ -206,47 +252,63 @@ def furrow(M, points, number):
 
 # Compact evergreens beside the wayfinding posts. The narrower skirts
 # start close to the snow and leave the sign boards visible above them.
-M=Clay()
-M.tube([(0,-.397,0,.442),(0,1.38,0,.311),(0,6.546,0,.081)],0,bark_color,8)
-roots(M,r=.837)
-first=len(M.v)
-crown(M,0,0,.891,1,1.174)
-for i in range(first,len(M.v)):
-    x,z,y=M.v[i]
-    width=.772-.156*min(1,max(0,y-1.433))
-    M.v[i]=(x*width,z*width,y)
-M.build("FlagFir")
+M = Clay()
+bole = [(0, -0.397, 0, 0.442), (0, 1.38, 0, 0.311), (0, 6.546, 0, 0.081)]
+M.tube(bole, 0, bark_color, 8)
+roots(M, r=0.837)
+M.shadow = Clay()
+M.shadow.tube(bole, 0, bark, 5)
+start = [(tree, len(tree.v)) for tree in [M, M.shadow]]
+crown(M, 0.891, 1.174)
+for tree, first in start:
+    for i in range(first, len(tree.v)):
+        x, z, y = tree.v[i]
+        width = 0.772 - 0.156 * min(1, max(0, y - 1.433))
+        tree.v[i] = (x * width, z * width, y)
+evergreen(M, "FlagFir")
 
 
 # Timber pines stand clear up to the first living bough. Use only the
 # natural grain of the trunk, including at close axe-swinging distance.
-bole=[(0,-.477,0,.773),(0,1.131,0,.578),(0,2.777,0,.485),(0,12.362,0,.058)]
-M=Clay()
-roots(M,r=1.22,steep=True)
-M.tube(bole,0,bark_color,15)
+bole = [
+    (0, -0.477, 0, 0.773),
+    (0, 1.131, 0, 0.578),
+    (0, 2.777, 0, 0.485),
+    (0, 12.362, 0, 0.058),
+]
+M = Clay()
+roots(M, r=1.22, steep=True)
+M.tube(bole, 0, bark_color, 15)
 for j in range(12):
-    a=tau*j/12
-    s,c=sin(a),cos(a)
-    M.tube([
-        (.681*s,.015,.681*c,.044),(.561*s,1.217,.561*c,.033),
-        (.521*s,1.938,.494*c,.043),(.433*s,3.547,.428*c,.013),
-    ],0,choice([wood,bark]),5)
-furrow(M,bole[:3]+[(0,4.716,0,.401),(0,6.245,0,.293)],11)
+    a = tau * j / 12
+    s, c = sin(a), cos(a)
+    M.tube(
+        [
+            (0.681 * s, 0.015, 0.681 * c, 0.044),
+            (0.561 * s, 1.217, 0.561 * c, 0.033),
+            (0.521 * s, 1.938, 0.494 * c, 0.043),
+            (0.433 * s, 3.547, 0.428 * c, 0.013),
+        ],
+        0,
+        choice([wood, bark]),
+        5,
+    )
+furrow(M, bole[:3] + [(0, 4.716, 0, 0.401), (0, 6.245, 0, 0.293)], 11)
 for j in range(8):
-    a=j*2.421
-    v=.862 if j%2 else .741
-    x,z=v*cos(a),v*sin(a)
-    M.ball((x,-.231,z),(.396,.276,.412),"a0acd2",6,4,noise=.122)
-    M.ball((x,-.181,z),(.381,.357,.434),snow,6,4,noise=.144)
+    a = j * 2.421
+    v = 0.862 if j % 2 else 0.741
+    x, z = v * cos(a), v * sin(a)
+    M.ball((x, -0.231, z), (0.396, 0.276, 0.412), "a0acd2", 6, 4, noise=0.122)
+    M.ball((x, -0.181, z), (0.381, 0.357, 0.434), snow, 6, 4, noise=0.144)
 for j in range(6):
-    a=j*2.381
-    M.ball((.956*cos(a),-.313,.956*sin(a)),(.349,.376,.336),snow,7,4,noise=.144)
-crown(M,0,0,1.112,0,5.016)
-M.build("MarkedPine")
-M=Clay()
-M.tube(bole,0,bark_color,8)
-crown(M,0,0,1.112,1,5.016)
-M.build("MarkedPineMid")
+    a = j * 2.381
+    M.ball(
+        (0.956 * cos(a), -0.313, 0.956 * sin(a)), (0.349, 0.376, 0.336), snow, 7, 4, noise=0.144
+    )
+M.shadow = Clay()
+M.shadow.tube(bole, 0, bark_color, 8)
+crown(M, 1.112, 5.016)
+evergreen(M, "MarkedPine")
 
 M=Clay()
 roots(M,steep=True,stump=True)
@@ -263,8 +325,11 @@ M.build("CutStump")
 # A disused logging path passes under two bent trunks. Their upper limbs
 # have grown into one another, with a smaller living arch underneath.
 M=Clay()
+spruce = Clay()
+spruce.shadow = Clay()
+spruce.sprigs = {}
 for sign in [-1,1]:
-    with turn([M],3.46*sign,0,0):
+    with turn([M,spruce,spruce.shadow],3.46*sign,0,0):
         roots(M,r=1.856)
         points=[
             (0,-.476,0,1.06),(.132*sign,.57,.013,.916),(.282*sign,1.524,-.051,.826),
@@ -291,14 +356,44 @@ for sign in [-1,1]:
                     M.ball((x+.321*sign*w,y+.671*w,z+.662*k),
                            (.86*w,.33*w,.641*w),snow,9,5,rot(a,"Z"),.212)
         for j in range(6):
-            a=(.424+.427*j)*sign
-            bough(M,.416*sign,rand(1.241,2.951),0,a,rand(1.063,2.007),.627,1.241,0)
+            a = (0.424 + 0.427 * j) * sign
+            limb(
+                spruce,
+                0.416 * sign,
+                rand(1.241, 2.951),
+                0,
+                a,
+                rand(1.063, 2.007),
+                0.627,
+                1.241,
+                random.randrange(65536),
+            )
         for j in range(4):
-            a=(.444+j*.656)*sign
-            bough(M,-.988*sign,4.184+rand(-.181,.512),0,a,1.847,.821,1.134,0)
+            a = (0.444 + j * 0.656) * sign
+            limb(
+                spruce,
+                -0.988 * sign,
+                4.184 + rand(-0.181, 0.512),
+                0,
+                a,
+                1.847,
+                0.821,
+                1.134,
+                random.randrange(65536),
+            )
         for j in range(4):
-            a=(.151+j*1.093)*sign
-            bough(M,-3.711*sign,6.812+rand(-.128,.611),.15*sign,a,1.128,.43,.611,0)
+            a = (0.151 + j * 1.093) * sign
+            limb(
+                spruce,
+                -3.711 * sign,
+                6.812 + rand(-0.128, 0.611),
+                0.15 * sign,
+                a,
+                1.128,
+                0.43,
+                0.611,
+                random.randrange(65536),
+            )
         for x,y,z,w in points[4:8]:
             for j in range(3):
                 rise=rand(.177,.694)
@@ -315,6 +410,7 @@ for sign in [-1,1]:
             M.torus((.216*sign,1.228+.097*k,-.067),.873,.049,"a24929",16,5,
                     rot(.047*sign,"Z")@rot(pi/2,"X"))
 M.build("SpruceGate")
+evergreen(spruce,"ArchSprays")
 
 # The bridge has masonry rings following the same parabola as bridgeRise().
 M=Clay()
@@ -1180,26 +1276,74 @@ M.build("Rowan")
 # the trunk, with a hanging stem at +3.6 m. The cones are separate meshes
 # because the crew can empty each bough independently.
 M=Clay()
-M.tube([(0,1.52,-.11,.188),(-.078,1.36,1.05,.159),
-        (.119,1.16,2.11,.134),(.063,.85,2.99,.083),
-        (0,.731,3.613,.048),(-.158,.597,3.942,.011)],
-       0,bark_color,8,curve=3)
+M.shadow = Clay()
+M.shadow.tube(
+    [(0, 1.58, -0.11, 0.172), (0.087, 1.24, 2.11, 0.197), (0.021, 0.811, 3.681, 0.044)],
+    0,
+    bark,
+    4,
+    cap=False,
+)
+M.sprigs = {}
+M.tube(
+    [
+        (0, 1.52, -0.11, 0.188),
+        (-0.078, 1.36, 1.05, 0.159),
+        (0.119, 1.16, 2.11, 0.134),
+        (0.063, 0.85, 2.99, 0.083),
+        (0, 0.731, 3.613, 0.048),
+        (-0.158, 0.597, 3.942, 0.011),
+    ],
+    0,
+    bark_color,
+    8,
+    curve=3,
+)
 for j in range(4):
-    for sign in [-1,1]:
-        bough(M,0,.59-j*.139,.743+j*.692,sign*(.856-.076*j),
-              1.397-j*.174,.577-.043*j,.783,0,seed=117+7*j+sign)
-M.tube([(0,1.636,0,.195),(-.078,1.502,1.05,.271),
-        (.119,1.228,2.11,.277),(.063,.991,2.99,.161),
-        (.013,.817,3.596,.098),(-.111,.746,3.797,.009)],
-       0,lambda t,a:shade(snow,.81+.15*sin(a)+.06*t),8,curve=3)
-for sign in [-1,1]:
-    M.tube([(0,.767,3.593,.041),(.076*sign,.416,3.621,.022),
-            (.206*sign,.255,3.63,.012)],0,"765337",6)
-bow(M,.02,.772,3.661,.726)
-M.build("ConeBough")
+    for sign in [-1, 1]:
+        limb(
+            M,
+            0,
+            0.59 - j * 0.139,
+            0.743 + j * 0.692,
+            sign * (0.856 - 0.076 * j),
+            1.397 - j * 0.174,
+            0.577 - 0.043 * j,
+            0.783,
+            seed=117 + 7 * j + sign,
+        )
+M.tube(
+    [
+        (0, 1.636, 0, 0.195),
+        (-0.078, 1.502, 1.05, 0.271),
+        (0.119, 1.228, 2.11, 0.277),
+        (0.063, 0.991, 2.99, 0.161),
+        (0.013, 0.817, 3.596, 0.098),
+        (-0.111, 0.746, 3.797, 0.009),
+    ],
+    0,
+    lambda t, a: shade(snow, 0.81 + 0.15 * sin(a) + 0.06 * t),
+    8,
+    curve=3,
+)
+for sign in [-1, 1]:
+    M.tube(
+        [
+            (0, 0.767, 3.593, 0.041),
+            (0.076 * sign, 0.416, 3.621, 0.022),
+            (0.206 * sign, 0.255, 3.63, 0.012),
+        ],
+        0,
+        "765337",
+        6,
+    )
+bow(M, 0.02, 0.772, 3.661, 0.726)
+evergreen(M, "ConeBough")
 
 for name in ["QuarryCrane","SpruceGate","HollyTree","HollowBridge"]:
     bake(bpy.data.objects[name],[])
+
+water_atlas(work)
 
 # Retain each landmark's outline and vertex paint on the far hillside.
 # Collapse the fine foreground relief only after baking the shared shading.

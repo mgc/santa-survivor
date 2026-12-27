@@ -1,0 +1,251 @@
+import assert from 'node:assert/strict'
+import { mkdir } from 'node:fs/promises'
+import { resolve, join } from 'node:path'
+import { pathToFileURL } from 'node:url'
+import { chromium, firefox, webkit } from 'playwright'
+import sharp from 'sharp'
+import { isSoftwareRenderer } from '../src/graphics.ts'
+
+const folder = process.env.EVIDENCE_DIR ?? '.work/playground'
+await mkdir(folder, { recursive: true })
+const file = pathToFileURL(resolve('graphics-playground.html'))
+const platform = process.env.GRAPHICS_SMOKE ?? 'chromium'
+const engine = { chromium, firefox, webkit }[platform]
+const browser = await engine.launch({
+  headless: false,
+  args:
+    engine === chromium
+      ? [
+          '--use-gl=angle',
+          '--use-angle=gl',
+          '--enable-gpu',
+          '--ignore-gpu-blocklist',
+          '--disable-software-rasterizer',
+        ]
+      : [],
+})
+try {
+  const errors = []
+  async function open(options) {
+    const page = await browser.newPage({ offline: true, ...options })
+    page.on('pageerror', (e) => {
+      errors.push(e.message)
+      console.error(e.message)
+    })
+    page.on('console', (m) => {
+      if (m.type() === 'error' || /Shader Error|CONTEXT_LOST_WEBGL/.test(m.text())) {
+        errors.push(m.text())
+        console.log(m.text().slice(0, 680))
+      }
+    })
+    page.on('request', (r) => {
+      if (/^(https?|wss?):/.test(r.url())) errors.push('External asset request')
+    })
+    page.on('websocket', () => errors.push('Unexpected relay'))
+    page.setDefaultTimeout(45000)
+    await page.goto(file.href)
+    return page
+  }
+  let page = await open({ viewport: { width: 1440, height: 900 } })
+  const el = (id) => page.locator('#' + id)
+  await el('controls').waitFor()
+  const settle = () =>
+    page.evaluate(
+      () =>
+        new Promise((r) =>
+          requestAnimationFrame(() =>
+            requestAnimationFrame(() => requestAnimationFrame(() => r())),
+          ),
+        ),
+    )
+  const shot = async (name) => {
+    await settle()
+    const png = await page.screenshot({ path: join(folder, name + '.png') })
+    const pixels = await sharp(png).resize(96, 60).removeAlpha().raw().toBuffer()
+    assert(Math.max(...pixels) - Math.min(...pixels) > 70, 'flat scene ' + name)
+    return pixels
+  }
+  const difference = (a, b) => a.reduce((sum, v, i) => sum + Math.abs(v - b[i]), 0) / a.length
+  const checkMSAA = async (id) => {
+    const { samples, alpha, stencil } = await el(id).evaluate((canvas) => {
+      const gl = canvas.getContext('webgl2')
+      const { alpha, stencil } = gl.getContextAttributes()
+      return { samples: gl.getParameter(gl.SAMPLES), alpha, stencil }
+    })
+    assert.equal(alpha, false, 'foliage coverage must not blend with the page')
+    assert.equal(stencil, true)
+    assert.equal(await el('aa').textContent(), samples > 1 ? samples + '× MSAA' : 'MSAA off')
+    console.log(id, samples, 'samples')
+  }
+  await checkMSAA('lab-canvas')
+  const device = await el('device').textContent()
+  if (engine === chromium) {
+    assert(!isSoftwareRenderer(device))
+    await page.waitForFunction(() => document.getElementById('fps').textContent !== '–')
+    assert(Number(await el('gpu').textContent()) > 0)
+  }
+  console.log('Device', device)
+  const start = await shot('yard')
+  await page.keyboard.press('q')
+  await el('original-canvas').waitFor()
+  await el('loading').waitFor({ state: 'hidden' })
+  assert(await el('lab-canvas').isHidden())
+  await checkMSAA('original-canvas')
+  const reference = await shot('original')
+  assert(difference(start, reference) > 4, 'original scene did not change')
+  await page.keyboard.press('2')
+  await el('lab-canvas').waitFor()
+  assert(await el('original-canvas').isHidden())
+  await page.keyboard.down('w')
+  await page.waitForTimeout(800)
+  await page.keyboard.up('w')
+  assert(difference(start, await shot('walk')) > 4, 'player did not move')
+  await el('pause').click()
+  const held = await shot('held')
+  assert(difference(held, await shot('still')) < 0.05, 'paused image moved')
+  await page.mouse.move(640, 450)
+  await page.mouse.down()
+  await page.mouse.move(970, 490, { steps: 8 })
+  await page.mouse.up()
+  assert(difference(held, await shot('turn')) > 6, 'camera did not turn')
+  await el('reset').click()
+  await el('pause').click()
+  await el('scene').selectOption('fen')
+  await el('weather').selectOption('storm')
+  await el('light').selectOption('night')
+  const storm = await shot('storm')
+  await el('reset').click()
+  assert(difference(storm, await shot('fen')) > 15, 'no lighting change')
+  await el('guide').click()
+  await el('about').waitFor()
+  await page.keyboard.press('Escape')
+  await el('hide').click()
+  assert(await el('controls').isHidden())
+  await el('restore').click()
+  if (engine === chromium) {
+    const views = await el('scene')
+      .locator('option')
+      .evaluateAll((list) => list.map((option) => option.value))
+    assert.equal(views.length, 16)
+    for (const name of views) {
+      await el('scene').selectOption(name)
+      await settle()
+      if (['mill', 'forest', 'spruce', 'night', 'star', 'watch'].includes(name))
+        await shot(name)
+      if (name === 'christmas') {
+        assert.equal(await el('light').inputValue(), 'night')
+        const night = await shot('christmas')
+        await el('light').selectOption('day')
+        assert(difference(night, await shot('christmas-day')) > 15, 'no daylight at the tree')
+        await el('reset').click()
+        assert.equal(await el('light').inputValue(), 'night')
+      }
+      if (name === 'spruce') {
+        const start = await shot('spruce-start')
+        await page.keyboard.down('w')
+        await page.waitForTimeout(2050)
+        await page.keyboard.up('w')
+        assert(difference(start, await shot('spruce-close')) > 8, 'the approach is blocked')
+        await el('reset').click()
+      }
+      if (name === 'arch') {
+        // Alpha-to-coverage should alter only the samples inside the scene.
+        // Compare the same frozen treeline with black and white behind it.
+        await el('pause').click()
+        await settle()
+        const frame = async (background) => {
+          await page.evaluate(
+            (bg) => (document.documentElement.style.background = bg),
+            background,
+          )
+          return page.screenshot({ clip: { x: 0, y: 100, width: 1440, height: 430 } })
+        }
+        const dark = await frame('#000')
+        assert(dark.equals(await frame('#fff')), 'page color leaked through the tree edges')
+        await page.evaluate(() => (document.documentElement.style.background = ''))
+        await el('pause').click()
+      }
+      if (name === 'watch') {
+        assert.equal(await el('light').inputValue(), 'siege')
+        await el('light').selectOption('day')
+        await settle()
+        await shot('watch-day')
+        await el('light').selectOption('siege')
+        await settle()
+      }
+      await el('original').click()
+      await settle()
+      await el('lab').click()
+      await settle()
+    }
+    for (const [width, height] of [
+      [1024, 768],
+      [800, 450],
+      [720, 550],
+      [390, 844],
+      [320, 640],
+    ]) {
+      await page.setViewportSize({ width, height })
+      await settle()
+      assert(
+        await page.evaluate(() =>
+          [...document.querySelectorAll('.rail, header>*, footer, .rail button, select')].every(
+            (el) => {
+              const r = el.getBoundingClientRect()
+              return (
+                r.top >= 0 && r.left >= 0 && r.right <= innerWidth && r.bottom <= innerHeight
+              )
+            },
+          ),
+        ),
+        'control overflow ' + width,
+      )
+      if ([390, 800, 320].includes(width)) await shot('layout-' + width)
+    }
+  }
+  if (engine === chromium) {
+    // Emulate touch input only. This still runs on the desktop test GPU.
+    await page.close()
+    page = await open({
+      viewport: { width: 390, height: 844 },
+      deviceScaleFactor: 2,
+      hasTouch: true,
+      isMobile: true,
+    })
+    const client = await page.context().newCDPSession(page)
+    await el('controls').waitFor()
+    const pad = await el('stick').boundingBox()
+    assert(pad && pad.width > 0)
+    assert.equal(await el('resolution').textContent(), '526 × 1139')
+    const send = (type, points) =>
+      client.send('Input.dispatchTouchEvent', {
+        type,
+        touchPoints: points.map(([x, y], id) => ({ id, x, y })),
+      })
+    const touchStart = await shot('touch')
+    const x = pad.x + pad.width / 2,
+      y = pad.y + pad.height / 2
+    await send('touchStart', [[x, y]])
+    await send('touchMove', [[x, y - 30]])
+    await page.waitForTimeout(700)
+    await send('touchEnd', [])
+    await page.waitForTimeout(500)
+    const walked = await shot('touch-walk')
+    assert(difference(touchStart, walked) > 3)
+    await el('pause').click()
+    await send('touchStart', [
+      [155, 300],
+      [235, 300],
+    ])
+    await send('touchMove', [
+      [85, 300],
+      [305, 300],
+    ])
+    await send('touchEnd', [])
+    assert(difference(walked, await shot('pinch')) > 6)
+  }
+  assert.deepEqual(errors, [])
+  console.log('Local 3D comparison passed', platform)
+} finally {
+  await browser.close()
+}

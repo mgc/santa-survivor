@@ -34,12 +34,29 @@ def rgb(c):
     return tuple((int(c[i : i + 2], 16) / 255.0) ** 2.2 for i in (0, 2, 4))
 
 
+# Keep surface identity through bevel shading and mottled vertex paint.
+# Smooth blends between two materials borrow the dominant pigment.
+class Pigment(tuple):
+    def __new__(cls, rgb, key):
+        p = tuple.__new__(cls, rgb)
+        p.key = getattr(key, "key", key)
+        return p
+
+
+finish = {
+    brass: (.29, 1.), bronze: (.39, .92), iron: (.46, .85),
+    "cf823c": (.36, .92), "b8782c": (.33, .94),
+    snow: (.74, 0.), ice: (.33, 0.), wood: (.59, 0.),
+    oak: (.55, 0.), bark: (.69, 0.), "633323": (.48, 0.),
+}
+
+
 def shade(c, f):
-    return tuple(max(0, min(1, x * f)) for x in rgb(c))
+    return Pigment((max(0, min(1, x * f)) for x in rgb(c)), c)
 
 
 def mix(a, b, t):
-    return tuple(x * (1 - t) + y * t for x, y in zip(rgb(a), rgb(b)))
+    return Pigment((x * (1 - t) + y * t for x, y in zip(rgb(a), rgb(b))), a if t < .5 else b)
 
 
 def path(points, n=3):
@@ -74,10 +91,12 @@ class Clay:
         self.f = []
         self.c = []
         self.s = []
+        self.finish = []
 
     def pt(self, p, c):
         self.v.append((p[0], -p[2], p[1]))
         self.c.append((*rgb(c), 1.0))
+        self.finish.append((1., *finish.get(getattr(c, "key", c), (.81, 0.))))
         return len(self.v) - 1
 
     def face(self, f, smooth=True):
@@ -90,12 +109,19 @@ class Clay:
             f = (a[i], a[j], b[j], b[i])
             self.face(f[::-1] if flip else f, smooth)
 
-    def tube(self, pts, r, c, n=8, ref=None, smooth=True, curve=1, cap=True, profile=None):
+    def tube(self, pts, r, c, n=8, ref=None, smooth=True, curve=1, cap=True, profile=None, tip=False):
         if curve > 1:
             pts = path(pts, curve)
         prev = None
         ax = None
         for i, p in enumerate(pts):
+            if tip and i == len(pts) - 1:
+                # A closed point shares one vertex at the apex. Do not leave
+                # a small, open ring or a fan of degenerate faces there.
+                end = self.pt(p, c(1., 0.) if callable(c) else c)
+                for j in range(n):
+                    self.face((prev[j], prev[(j+1) % n], end), smooth)
+                return
             tangent = (
                 V(pts[min(i + 1, len(pts) - 1)][:3]) - V(pts[max(0, i - 1)][:3])
             ).normalized()
@@ -215,6 +241,8 @@ class Clay:
         attr = mesh.color_attributes.new(name="Paint", type="FLOAT_COLOR", domain="POINT")
         attr.data.foreach_set("color", np.asarray(self.c, dtype=np.float32).ravel())
         mesh.color_attributes.active_color = attr
+        surface = mesh.attributes.new(name="_surface", type="FLOAT_VECTOR", domain="POINT")
+        surface.data.foreach_set("vector", np.asarray(self.finish, dtype=np.float32).ravel())
         obj = bpy.data.objects.new(name, mesh)
         bpy.context.collection.objects.link(obj)
         print(name, len(self.v), "points", len(self.f), "faces")
@@ -227,14 +255,14 @@ def clean():
     np.random.seed(624)
 
 
-def bake(obj, sources=None):
+def bake(obj, sources=None, samples=8):
     # Cycles' vertex AO pass adds contact shading to fixed details without
     # baking the moving sun. All components of a turning part share its pivot.
     if os.getenv("FAST"):
         return
     scene = bpy.context.scene
     scene.render.engine = "CYCLES"
-    scene.cycles.samples = 8
+    scene.cycles.samples = samples
     scene.cycles.use_denoising = False
     scene.cycles.device = "CPU"
     scene.render.bake.target = "VERTEX_COLORS"
@@ -254,6 +282,11 @@ def bake(obj, sources=None):
     a.data.foreach_get("color", ao)
     factor = np.clip(ao[::4], 0, 1)
     print("AO", obj.name, float(factor.min()), float(factor.mean()), float(factor.max()))
+    surface = mesh.attributes["_surface"]
+    params = np.empty(len(surface.data) * 3, dtype=np.float32)
+    surface.data.foreach_get("vector", params)
+    params[::3] = factor
+    surface.data.foreach_set("vector", params)
     base.reshape(-1, 4)[:, :3] *= 0.48 + 0.54 * factor[:, None]
     # Warm bounce in the timber bay is constant, independent of the sun.
     # Bake indirect diffuse only. The flame and glass still light nearby
@@ -295,6 +328,7 @@ def export(name):
         filepath=os.path.join(work, name + ".glb"),
         export_format="GLB",
         export_materials="NONE",
+        export_attributes=name in ("mill", "cast", "outpost", "kit", "beasts"),
         export_vertex_color="ACTIVE",
         export_normals=True,
         export_yup=True,

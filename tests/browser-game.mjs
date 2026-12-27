@@ -6,7 +6,10 @@ import { fixtures } from './fixture.ts'
 // browser worker. For staged scenes, run the same peer in Node so only the test
 // process can place actors or skip time. No fixture commands ship in the game.
 export async function browserGame({ staged = false, seed, practice = false, audience } = {}) {
-  const site = await preview({ preview: { host: '127.0.0.1', port: 0 } })
+  const site = await preview({
+    build: { outDir: process.env.BROWSER_BUILD ?? 'dist-game' },
+    preview: { host: '127.0.0.1', port: 0 },
+  })
   const room = await fixtures(seed, audience)
   return {
     url: site.resolvedUrls.local[0] + (practice ? '?practice' : ''),

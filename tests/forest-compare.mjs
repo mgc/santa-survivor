@@ -9,6 +9,8 @@ const [reference, current = 'dist-game'] = process.argv.slice(2)
 const folder = process.env.EVIDENCE_DIR ?? '.work/forest'
 const pairs = Number(process.env.FOREST_PAIRS ?? 6)
 assert(Number.isSafeInteger(pairs) && pairs > 0, 'FOREST_PAIRS must be a positive integer')
+const height = Number(process.env.GRAPHICS_HEIGHT ?? 1080)
+assert([720, 1080, 2160].includes(height))
 const builds = { before: reference, after: current }
 const runs = { before: [], after: [] }
 let driver
@@ -25,8 +27,8 @@ for (let i = 1; i <= pairs; i++) {
     for (const route of Object.values(data)) {
       driver ??= route.driver
       assert.equal(route.driver, driver, 'The GPU must match across paired runs')
-      assert.equal(route.width, 1920)
-      assert.equal(route.height, 1080)
+      assert.equal(route.width, (height * 16) / 9)
+      assert.equal(route.height, height)
       for (const samples of [route.gpu, route.cpu, route.intervals]) {
         assert.equal(samples.length, 300, 'Incomplete pass ' + label)
         assert(samples.every(Number.isFinite), 'Invalid time in ' + label)
@@ -51,6 +53,7 @@ function summary(samples) {
     CPUp95: q(cpu, 0.95),
     FPS: +(1000 / mean(intervals)).toFixed(2),
     frameP95: q(intervals, 0.95),
+    frameP99: q(intervals, 0.99),
     slow: intervals.filter((ms) => ms > 25).length,
     frameWorst: q(intervals, 1),
   }
@@ -63,7 +66,9 @@ for (const course of [...Object.keys(runs.before[0]), 'combined']) {
     const groups = passes.map((data) =>
       course === 'combined' ? Object.values(data) : [data[course]],
     )
-    groups.forEach((group, i) => rows.push({ run: `${build}-${i + 1}`, course, ...summary(group) }))
+    groups.forEach((group, i) =>
+      rows.push({ run: `${build}-${i + 1}`, course, ...summary(group) }),
+    )
     // Pool individual frames. Percentiles of per-run medians lose the tails.
     totals[build + ' ' + course] = summary(groups.flat())
   }

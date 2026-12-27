@@ -7,6 +7,11 @@ from craft import *
 import krampus
 
 clean()
+finish.update({
+    "e49a39": (.39,.86), "eaa946": (.28,.99), "e42b24": (.28,.24),
+    "f9e5ba": (.39,.035), "b08b65": (.53,0.), "3c2731": (.44,0.),
+    "8e192c": (.38,0.), "f24b4a": (.34,0.),
+})
 ink='141122'
 wool='a11f22'
 edge='d03e24'
@@ -24,21 +29,20 @@ g=Clay()
 g.tube([(0,.87,.331,1.22,.851),(0,1.83,.173,1.26,.832),(0,3.07,0,.972,.771),
         (0,4.4,-.18,1.171,.897),(0,5.092,-.291,1.469,.864),(0,5.573,-.37,1.16,.737),
         (0,5.88,-.384,.728,.563)],0,fur(shadow,wool),28,curve=3)
+krampus.braid(g)
 def mantle(t,a):
     # The shoulders are broad, then narrow to show the belt and deep folds.
     flutter=sin(10*a+1.43*t)+sin(17*a+2*t)*.68
     r=1.46+.52*t+.29*sin(pi*(t+.073))+.144*flutter*(.52+t)
-    down=4.56*t+.68*t**4*(.47*sin(7*a)+.38*sin(15*a))
+    down=4.59*t+.58*t**4*(.47*sin(7*a)+.38*sin(15*a))
+    down+=.23*t**8*(1+cos(23*a+.661))
     return (r*sin(a),5.569-down-.45*sin(a)**2, -.352+(.783+r*t*.38)*cos(a)+t*t*1.418)
 g.grid([[(mantle(i/24,-2.336+4.672*j/64),shade(mix(wool,shadow,i/28),
          1+.312*cos(10*(-2.336+4.672*j/64)+1.43*i/24)+.132*cos(17*(-2.336+4.672*j/64)+2*i/24)))
         for j in range(65)]for i in range(25)])
+krampus.border(g, mantle)
 for s in [-1,1]:
-    g.tube([mantle(t/21,2.334*s) for t in range(22)],.041,edge,7)
-    for j in range(9):
-        a=s*(.15+j*.258)
-        x,y,z=mantle(.915,a)
-        g.tube([(x,y,z,.196),(x+s*.114,y-.611,z+.288,.129),(x+s*.132,y-rand(.7,1.373),z+.541,.004)],0,shadow,7)
+    g.tube([mantle(t/24,2.336*s) for t in range(25)],.041,edge,7)
     g.tube([(s*.71,5.52,-.426,.343),(s*1.438,5.118,-.23,.484),(s*1.669,4.94,-.13,.33)],0,wool,13,curve=3)
 # Leather belt, iron buckle and heavy coat embroidery
 g.tube([(0,3.073,-.043,1.047,.837),(0,3.22,-.044,1.052,.846),(0,3.406,-.056,1.065,.844)],0,bark,24)
@@ -46,10 +50,12 @@ g.box((0,3.24,-.92),(.664,.486,.138),bronze,.054)
 g.box((0,3.24,-.995),(.456,.289,.04),dark)
 for s in [-1,1]:
     g.tube([(s*.374,.871,-.481),(s*.31,2.283,-.696),(s*.236,3.01,-.751)],.038,gold,7)
-    for j in range(7):
-        x=(.556+.23*j)*s
-        y=4.978-.081*j
-        g.tube([(x,y,-.716,.116),(.881*s,y-.49,-.99,.185),(.511*s,y-1.29,-1.06,.01)],0,fur('696b8d',bone),8,curve=3)
+    for j in range(6):
+        x=(.521+.143*j)*s
+        y=5.187-.045*j
+        g.tube([(x,y,-.901,.122),(x*.966,y-.356,-1.098,.218),
+                (x*.941,y-.752,-1.172,.157),(x*.766,y-1.315+.113*j,-1.148,0.)],
+               0,fur('777193',bone),7,curve=2,tip=True)
 # Four panels of thick shearling, worked gold bands and coat fastenings.
 for i in range(30):
     a=tau*i/30
@@ -64,14 +70,15 @@ for j in range(4):
     g.ball((0,y,-.591-.061*j),.064,brass,9,6)
 for s in [-1,1]:
     g.ball((.418*s,3.23,-.826),.049,brass,8,5)
-    g.tube([(.733*s,5.477,-.678,.139),(1.287*s,5.247,-.59,.234),
-       (1.554*s,4.953,-.577,.191),(1.673*s,4.651,-.621,.039)],0,fur(ash,bone),9,curve=3)
-# Sack sits on one shoulder with the cord tied off against the chest
+# The shoulder sack has raised seams and transverse stitches.
+sack=len(g.v)
 g.ball((1.571,4.565,1.085),(1.222,1.606,1.106),fur('382131','976346'),22,13,rot(-.43,'Z'),.049)
+krampus.stitch(g, sack)
 g.tube([(1.215,5.551,.839,.703),(.96,5.959,.642,.257),(.815,6.329,.56,.477)],0,fur(bark,oak),14)
 for j in range(4):
     g.torus((.971,5.912+j*.043,.637),.289,.039,bronze,16,6,rot(pi/2,'X'))
 g.tube([(.959,5.934,.533),(1.51,5.167,-.492),(1.063,4.026,-.958),(.37,3.352,-.942)],.074,bronze,8,curve=4)
+krampus.insignia(g)
 krampus.bells(g)
 g.build('YuleMantle')
 krampus.hood()
@@ -92,6 +99,8 @@ for i in range(5):
     g.tube([(.27+x,-3.51+.049*abs(i-2),-.751,.074),
             (.251+x,-3.625+.086*abs(i-2),-.889,.053),
             (.225+x,-3.63+.086*abs(i-2),-1.019,.005)],0,lambda t,a:mix(iron,bone,t),7,curve=2)
+krampus.pelt(g)
+krampus.cuffs(g)
 g.build('YuleArm')
 g=Clay()
 g.tube([(0,0,0,.396),(0,-.922,0,.306),(0,-1.629,-.067,.338)],0,fur(iron,bark),12)
@@ -106,7 +115,12 @@ g.tube([(0,-1.636,-.487,.277,.147),(0,-1.64,-.784,.185,.12),
         (0,-1.596,-.907,.091,.082),(0,-1.502,-.957,.023,.027)],0,'512c20',13,curve=3)
 g.build('YuleBoot')
 
-# Wind-up sentries, once regular tin soldiers.
+# Wind-up sentries. Spend a few faces on the brasswork but save them
+# on each copy of the clubs, teeth and tabard, even in the fallen ranks.
+finish.update({
+    "244159": (.34, .41), "503d3c": (.45, .28), edge: (.375, .16),
+    shadow: (.43, .14), ash: (.31, .75), bone: (.54, .04)
+})
 g=Clay()
 g.tube([(0,.416,0,.229),(0,.717,0,.202),(0,.984,0,.277),(0,1.022,0,.218)],0,'244159',12)
 g.tube([(0,.515,0,.231),(0,.602,0,.227)],0,edge,12)
@@ -116,28 +130,41 @@ for i in range(3):
 g.tube([(0,.949,0,.213),(0,1.268,0,.249)],0,'503d3c',12)
 g.box((0,1.086,-.228),(.237,.144,.074),coal)
 for i in range(-2,3):
-    g.box((i*.04,1.126,-.274),(.03,.068,.034),bone)
+    g.tube([(i*.04,1.098,-.273),(i*.04,1.157,-.273)],.021,bone,4,
+           smooth=False,ref=(1,0,1))
 for s in [-1,1]:
     g.ball((s*.103,1.227,-.226),(.067,.041,.039),'ff4a1d',7,5,rot(.28*s,'Z'))
-    g.torus((s*.103,.91,.308),.101,.024,brass,11,6)
+    g.torus((s*.103,.91,.308),.101,.024,brass,10,4)
+    g.tube([(.043*s,1.279,-.253),(.19*s,1.315,-.199)],.022,bronze,5)
 g.tube([(0,1.265,0,.279),(0,1.358,0,.323),(0,1.655,0,.274)],0,fur(shadow,edge),12)
 for y,r in [(1.303,.318),(1.62,.297)]:
     g.tube([(0,y,0,r),(0,y+.041,0,r)],0,brass,12)
-g.ball((0,1.766,0),.112,bone)
+# A striped pompom and a stamped star in a rolled brass bezel.
+g.ball((0,1.748,0),.112,lambda t,a: mix(gold,bone,min(1.,t*1.4)),8,5)
+g.torus((0,1.478,-.307),.098,.013,bronze,12,4)
+for i in range(8):
+    x,y=sin(i*pi/4),cos(i*pi/4)
+    radius=.124 if i%2==0 else .081
+    g.tube([(0,1.478,-.323,.031),(x*radius,1.478+y*radius,-.31,0.)],
+           0,brass,5,cap=False,tip=True)
+g.ball((0,1.478,-.345),.038,"e42b24",6,4)
 g.build('Guard')
 g=Clay()
 g.tube([(0,.024,0,.109),(0,-.443,0,.087)],0,'244159')
-g.ball((0,-.457,0),(.093,.117,.095),iron)
-shaft(g,(0,-.599,.14),(0,-.089,-.512),.044,bronze)
-g.ball((0,-.061,-.567),.172,iron)
+g.ball((0,-.457,0),(.093,.117,.095),iron,7,4)
+shaft(g,(0,-.599,.14),(0,-.089,-.512),.044,bronze,7)
+g.ball((0,-.061,-.567),.172,iron,8,5)
 for i in range(6):
     a=i*pi/3
-    g.tube([(.113*cos(a),-.062+.11*sin(a),-.581,.061),(.238*cos(a),-.057+.241*sin(a),-.583,.001)],0,ash,5)
+    g.tube([(.113*cos(a),-.062+.11*sin(a),-.581,.061),
+            (.238*cos(a),-.057+.241*sin(a),-.583,0.)],0,ash,5,cap=False,tip=True)
+g.tube([(0,-.061,-.701,.096),(0,-.061,-.758,.068),(0,-.061,-.853,0.)],
+       0,lambda t,a: mix(bronze,brass,t),6,smooth=False,cap=False,tip=True)
 g.build('GuardArm')
 g=Clay()
 g.tube([(0,.028,0,.096),(0,-.38,0,.087)],0,ink,9)
-g.ball((0,-.367,-.039),(.116,.093,.178),bark)
-g.torus((0,-.246,0),.096,.019,brass,10,5,rot(pi/2,'X'))
+g.ball((0,-.367,-.039),(.116,.093,.178),bark,8,5)
+g.tube([(0,-.223,0,.107),(0,-.264,0,.11)],0,brass,9)
 g.build('GuardBoot')
 
 # A stalking wolf. Frost picks out the edges of the hackles and the ear
@@ -397,5 +424,17 @@ for i in range(count):
         for j in range(10):
             sheet([center,rim[j-1],rim[j]],shade(colour,.971+.12*cos(j)))
 g.build('BearCrown')
+
+# The mask, coat, arms and boots each have a rigid local frame.
+# Preserve the surface on the tin guards. Animals keep their old materials.
+for part in list(bpy.context.scene.objects):
+    if part.name in ("YuleHood", "YuleMantle", "YuleArm", "YuleBoot"):
+        if part.name == "YuleHood":
+            bake(part, [(x, -1.422, .269, 4.5) for x in (-.32,.32)], samples=32)
+            krampus.temper(part)
+        else:
+            bake(part, [], samples=32)
+    elif not part.name.startswith("Guard"):
+        part.data.attributes.remove(part.data.attributes["_surface"])
 
 export('beasts')

@@ -201,6 +201,7 @@ export function holiday(m: Models) {
   const pivot = new T.Vector3()
   return (people: Elf[], t: number, camera: T.PerspectiveCamera) => {
     m.daylight.value = 1
+    m.lamps.value = 0 // This scene shares the elves, far from the workshop.
     const n = people.length
     const width = Math.max(2.95, (n - 1) * 1.114 + 1.81)
     const left = -0.328 - (n - 1) * 0.557 + 0.041 * Math.max(0, n - 3)

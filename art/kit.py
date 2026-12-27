@@ -17,6 +17,7 @@ honey='ffdf61'
 tan='d79a55'
 linen='fff1c9'
 teal='1de2c5'
+finish.update({ruby:(.463,0.), silver:(.29,.95), copper:(.316,.96), tan:(.617,0.)})
 def pipe(mesh,a,b,r,c,n=10):
     mesh.tube([a,b],r,c,n)
 
@@ -272,15 +273,29 @@ g.build('Cinches')
 g=Clay()
 for i in range(12):
     a=i*tau/12
-    g.box((.375*cos(a),.51,-.375*sin(a)),(.086,.98,.203),shade(ruby,rand(.72,1.15)),.011,rot(a))
-for y in [.092,.417,.893]:
-    g.torus((0,y,0),.406,.037,iron,18,6,rot(pi/2,'X'))
-pipe(g,(0,.901,0),(0,.986,0),.379,oak,16)
-g.tube([(0,.94,0),(0,1.12,.015),(.102,1.16,.09)],.024,tan,7,curve=2)
-for s in [-1,1]:
-    g.box((0,.621,.408*s),(.296,.274,.017),fire,.017,rot(.785,'Z'))
-    g.box((0,.66,.425*s),(.044,.131,.014),coal,.003)
-    g.ball((0,.551,.425*s),.029,coal)
+    # A curved, individually painted stave with a worn edge at the lip.
+    tint=shade(ruby,rand(.72,1.15))
+    def stave(t,angle):
+        return shade(tint,.664+.39*t+.15*cos(angle*2))
+    g.tube([(r*cos(a),y,-r*sin(a),.134,.061) for y,r in
+            [(.018,.342),(.093,.359),(.477,.382),(.89,.359),(.988,.341)]],
+           0,stave,6,ref=(sin(a),0,cos(a)))
+for y,r in [(.092,.438),(.406,.462),(.9,.438)]:
+    g.tube([(0,y-.042,0,r-.008),(0,y-.027,0,r),(0,y+.027,0,r),
+            (0,y+.042,0,r-.008)],0,iron,18,cap=False)
+    for i in range(8):
+        a=(i+.5)*tau/8
+        g.ball((r*cos(a),y,-r*sin(a)),.022,bronze,5,3)
+pipe(g,(0,.901,0),(0,.979,0),.369,oak,16)
+g.torus((0,.978,0),.365,.021,bronze,18,5,rot(pi/2,'X'))
+pipe(g,(0,.98,0),(0,1.024,0),.069,brass)
+g.tube([(0,1.01,0),(0,1.12,.015),(.102,1.16,.09)],.024,tan,7,curve=2)
+for i in range(4):
+    a=i*pi/2
+    for r,k,t,c in [(.444,.292,.02,bronze),(.455,.253,.013,fire)]:
+        g.box((r*sin(a),.663,r*cos(a)),(k,k,t),c,.006,rot(a)@rot(.785,'Z'))
+    g.box((.467*sin(a),.699,.467*cos(a)),(.04,.122,.014),coal,.003,rot(a))
+    g.ball((.467*sin(a),.59,.467*cos(a)),.026,coal,6,3)
 g.build('Powder')
 
 for broken in [False,True]:

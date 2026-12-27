@@ -1,0 +1,57 @@
+import * as T from 'three'
+
+// Approximate single scattering in the low sun's direction. Use the same
+// angular lobe across snow, impostors and painted meshes, in display space
+// alongside Three's exponential fog. No second scene render or history.
+export function winterAir(shader: T.WebGLProgramParametersWithUniforms) {
+  shader.fragmentShader = shader.fragmentShader.replace(
+    '#include <fog_fragment>',
+    `
+    #include <fog_fragment>
+    #ifdef FOG_EXP2
+      vec3 sunRay = mat3(viewMatrix) * normalize(vec3(-.315,.192,-1.));
+      float cosSun = max(0., dot(-geometryViewDir, sunRay));
+      float clearDay = daylight*(1.-smoothstep(.013,.028,fogDensity));
+      float forwardScatter = cosSun*cosSun;
+      forwardScatter *= forwardScatter*forwardScatter;
+      vec3 sunset = mix(vec3(1.,.341,.111),vec3(1.,.63,.293),daylight);
+      float skyLight = forwardScatter*clearDay;
+      float distanceFog = smoothstep(9.,87.,vFogDepth);
+      float lowSun = smoothstep(4.,32.,vFogDepth);
+      gl_FragColor.rgb = mix(gl_FragColor.rgb, sunset+vec3(.31),
+        skyLight*(.14*lowSun+.29*distanceFog));
+    #endif
+  `,
+  )
+}
+
+// Combine neighboring texels with hardware depth comparisons. A 3×3
+// kernel [1 1.5 1] on both axes straddles up to four texel centers per
+// axis at fractional coordinates. Four linear reads cover the 4×4 set.
+// The kernel follows the receiver in light space as the camera pans.
+const filtered = T.ShaderChunk.shadowmap_pars_fragment.replace(
+  /vec2 radius = shadowRadius \* texelSize;[\s\S]*?\) \* 0\.2;/,
+  `vec2 texel = shadowCoord.xy * shadowMapSize - .5;
+   vec2 f = fract(texel);
+   vec2 origin = texel - f + .5;
+   vec2 a = 2.5 - 1.5*f, b = 1.+1.5*f;
+   vec2 l = (origin-(1.-f)/a)*texelSize;
+   vec2 r = (origin+1.+f/b)*texelSize;
+   float depth = shadowCoord.z;
+   shadow = (
+     a.y * (a.x * texture(shadowMap, vec3(l,depth))
+          + b.x * texture(shadowMap, vec3(r.x,l.y,depth)))
+   + b.y * (a.x * texture(shadowMap, vec3(l.x,r.y,depth))
+          + b.x * texture(shadowMap, vec3(r,depth)))
+   ) / 12.25;`,
+)
+// Both Lambert and the metallic finish vanish behind the terminator.
+const visible = T.ShaderChunk.lights_fragment_begin.replace(
+  'directLight.visible && receiveShadow ) ? getShadow( directionalShadowMap',
+  'directLight.visible && receiveShadow && dot(geometryNormal,directLight.direction)>0. ) ? getShadow( directionalShadowMap',
+)
+export function winterShadows(shader: T.WebGLProgramParametersWithUniforms) {
+  shader.fragmentShader = shader.fragmentShader
+    .replace('#include <shadowmap_pars_fragment>', filtered)
+    .replace('#include <lights_fragment_begin>', visible)
+}

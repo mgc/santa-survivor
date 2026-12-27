@@ -17,7 +17,10 @@ export function visibility(m: Models, { root, garments }: ReturnType<typeof elf>
     return mat
   }
   const stencils = new Map(
-    [m.painted, m.wool, ...garments.map((g) => g.mesh.material)].map((mat) => [mat, marked(mat)]),
+    [m.painted, m.finished, m.wool, ...garments.map((g) => g.mesh.material)].map((mat) => [
+      mat,
+      marked(mat),
+    ]),
   )
   const frost = new T.ShaderMaterial({
     vertexShader: `

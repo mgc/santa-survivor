@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#0c1724">
+  <title>Santa Survivor · Live graphics lab</title>
+  <style>/* style */</style>
+</head>
+<body>
+  <svg hidden aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="star" viewBox="0 0 32 32"><path d="m16 0 2 12 9-7-7 9 12 2-12 2 7 9-9-7-2 12-2-12-9 7 7-9-12-2 12-2-7-9 9 7Z" stroke="none" fill="currentColor"/><circle cx="16" cy="16" r="11" stroke-width="0.9"/></symbol>
+    <symbol id="right" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
+    <symbol id="sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="5"/><path d="M12 1v2m0 18v2M1 12h2m18 0h2M4.2 4.2l1.6 1.6m12.4 12.4 1.6 1.6M4.2 19.8l1.6-1.6M18.2 5.8l1.6-1.6"/></symbol>
+    <symbol id="cloud" viewBox="0 0 24 24"><path d="M7 18a4.8 4.8 0 0 1-1.1-9.5A6.8 6.8 0 0 1 19 10a4.1 4.1 0 0 1-1 8z"/></symbol>
+    <symbol id="again" viewBox="0 0 24 24"><path d="M4 4v6h6m-6 0a8.4 8.4 0 1 1 1.4 7.2"/></symbol>
+    <symbol id="stop" viewBox="0 0 24 24"><path d="M7 5v14m10-14v14" stroke-width="3.3"/></symbol>
+    <symbol id="play" viewBox="0 0 24 24"><path d="m7 4 12 8-12 8Z"/></symbol>
+    <symbol id="eye" viewBox="0 0 24 24"><path d="M2 12C7 3 17 3 22 12 17 21 7 21 2 12Z"/><circle cx="12" cy="12" r="3.5"/></symbol>
+    <symbol id="help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M9 9a3 3 0 1 1 5 2.3c-1 1-2 1.2-2 2.6M12 17h.01"/></symbol>
+  </svg>
+  <main id="world" aria-label="3D scene. Drag to look around, use W A S D to walk."></main>
+  <div id="loading" role="status">
+    <svg><use href="#star"/></svg>
+    <span id="message">Opening the workshop…</span>
+    <progress id="progress" max="100" value="0"></progress>
+  </div>
+  <section id="controls" hidden aria-label="Graphics lab">
+    <header>
+      <div class="glass mast"><svg><use href="#star"/></svg>Santa Survivor <small>Live lab</small></div>
+      <div class="glass stats" title="Rolling readings for the visible scene, separate from the recorded benchmarks">
+        <span><b id="fps">–</b> fps</span>
+        <span id="cost">GPU <b id="gpu">–</b> ms</span>
+        <span id="resolution"></span>
+        <span id="aa"></span>
+      </div>
+    </header>
+    <div id="stick" hidden aria-label="Walk"><i></i></div>
+    <footer>
+      <p id="helptext">WASD to walk · Drag to look · Scroll to zoom · Q to compare</p>
+      <div class="glass rail">
+        <div id="versions" role="group" aria-label="Renderer">
+          <button id="original" aria-pressed="false" title="Original renderer (1)">Original</button>
+          <button id="lab" aria-pressed="true" title="Graphics lab (2)">Lab</button>
+        </div>
+        <nav aria-label="Scenes">
+          <button id="prev" aria-label="Previous scene" title="Previous scene (←)"><svg><use href="#right"/></svg></button>
+          <select id="scene" title="Select a location" aria-label="Scene"></select>
+          <button id="next" aria-label="Next scene" title="Next scene (→)"><svg><use href="#right"/></svg></button>
+        </nav>
+        <div class="options">
+          <label><svg><use href="#sun"/></svg><select id="light" aria-label="Light">
+            <option value="day">Day</option><option value="dusk">Dusk</option><option value="night">Night</option><option value="siege">Siege</option>
+          </select></label>
+          <label><svg><use href="#cloud"/></svg><select id="weather" aria-label="Weather">
+            <option value="sun">Clear</option><option value="snow">Snow</option><option value="storm">Storm</option><option value="fog">Fog</option>
+          </select></label>
+        </div>
+        <div class="commands">
+          <button id="pause" aria-label="Pause" title="Pause (Space)"><svg><use href="#stop"/></svg></button>
+          <button id="reset" aria-label="Reset view" title="Reset scene (R)"><svg><use href="#again"/></svg></button>
+          <button id="hide" aria-label="Hide controls" title="Hide controls (H)"><svg><use href="#eye"/></svg></button>
+          <button id="guide" aria-label="Controls" title="Controls (?)"><svg><use href="#help"/></svg></button>
+        </div>
+      </div>
+    </footer>
+  </section>
+  <button id="restore" class="glass" hidden title="Show controls (H)" aria-label="Show controls"><svg><use href="#eye"/></svg></button>
+  <dialog id="about">
+    <form method="dialog"><button aria-label="Close">×</button></form>
+    <small>Santa Survivor · Live lab</small>
+    <h1>Explore the valley</h1>
+    <p>Both renderers use the same camera and player. The first switch loads the other set of models. Only the visible renderer draws. Returning to a view clears its tracks.</p>
+    <dl>
+      <dt>Drag / scroll</dt><dd>Look around / zoom</dd>
+      <dt>W A S D</dt><dd>Walk · use the thumbstick on touchscreens</dd>
+      <dt>1 / 2 or Q</dt><dd>Original / lab or switch between them</dd>
+      <dt>← / →</dt><dd>Change location</dd>
+      <dt>Space</dt><dd>Freeze time · drag to look around</dd>
+      <dt>R / H</dt><dd>Reset this view / hide controls</dd>
+    </dl>
+    <p>This silent study omits the game interface, network and simulation. Readings are local and vary with display limits. GPU time uses WebGL timer queries when available.</p>
+    <p id="device"></p>
+    <button id="licenses">License and notices</button>
+  </dialog>
+  <!-- license -->
+  <!-- sources -->
+  <!-- bundle -->
+</body>
+</html>
