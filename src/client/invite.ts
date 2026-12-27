@@ -1,4 +1,4 @@
-import { Session } from '../coop/session.ts'
+import type { Session } from '../coop/session.ts'
 import { el } from './signs.ts'
 const seatKey = (id: string) => 'coop-seat:' + id
 export function saveSeat(room: Session) {
@@ -33,7 +33,7 @@ async function claim(session: string) {
   })
 }
 
-export async function enterRoom(id: string) {
+export async function enterRoom(id: string, session: Session) {
   let seat: string | null = null
   try {
     if (id) seat = sessionStorage.getItem(seatKey(id))
@@ -44,7 +44,7 @@ export async function enterRoom(id: string) {
     seat = crypto.randomUUID()
     await claim(seat)
   }
-  return new Session().open(id, seat)
+  return session.open(id, seat)
 }
 
 export function inviteError(error: unknown) {

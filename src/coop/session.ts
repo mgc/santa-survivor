@@ -10,7 +10,16 @@ type Events = {
 export class Session {
   sessionId = ''
   roomId = ''
-  private worker = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' })
+  // Load the module and Wasm while the yard is being built. Save early failures
+  // for open() so they use the same retry path as a refused connection.
+  private worker!: Worker
+  private ready = new Promise<void>((resolve, reject) => {
+    this.worker = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' })
+    this.worker.onerror = (event) => reject(new Error(event.message))
+    this.worker.onmessage = ({ data }) => {
+      if (data.type === 'ready') resolve()
+    }
+  }).catch((reason: unknown) => (reason instanceof Error ? reason : new Error(String(reason))))
   private handlers: Partial<Events> = {}
   on<K extends keyof Events>(key: K, listener: Events[K]) {
     this.handlers[key] = listener
@@ -18,16 +27,25 @@ export class Session {
   send(type: string, data: unknown) {
     this.worker.postMessage({ type, data })
   }
-  open(room: string, id: string) {
+  terminate() {
+    this.worker?.terminate()
+  }
+  async open(room: string, id: string) {
+    const error = await this.ready
+    if (error) {
+      this.terminate()
+      throw error
+    }
     return new Promise<Session>((resolve, reject) => {
+      const close = () => this.worker.postMessage({ type: 'close' })
       const fail = (reason: string) => {
-        this.worker.terminate()
+        removeEventListener('pagehide', close)
+        this.terminate()
         if (this.roomId) this.handlers.leave?.()
         else reject(new Error(reason))
       }
       this.worker.onerror = (e) => fail(e.message)
       this.worker.onmessage = ({ data: { type, data } }) => {
-        if (type === 'ready') return this.worker.postMessage({ room, id, url, practice })
         if (type === 'error') return fail(data)
         if (type === 'join') {
           this.roomId = data.roomId
@@ -40,7 +58,8 @@ export class Session {
       }
       const url = import.meta.env.VITE_SYNC_URL || 'wss://subduction.sync.inkandswitch.com'
       const practice = new URLSearchParams(location.search).has('practice')
-      addEventListener('pagehide', () => this.worker.postMessage({ type: 'close' }), { once: true })
+      addEventListener('pagehide', close, { once: true })
+      this.worker.postMessage({ room, id, url, practice })
     })
   }
 }

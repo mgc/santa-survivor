@@ -1,7 +1,7 @@
 import { Anticipation, practice } from './client/duel.ts'
 import { combatNear, practiceKits, trials } from './game/duel.ts'
 import * as T from 'three'
-import type { Session } from './coop/session.ts'
+import { Session } from './coop/session.ts'
 import './hud.css'
 import { clamp, diff } from './game/geometry.ts'
 import { isToolWeapon, shotTargets } from './game/damage.ts'
@@ -423,12 +423,14 @@ retry.onclick = () => {
   retry.textContent = 'Joining…'
   void connect()
 }
-async function connect() {
+async function connect(session = new Session()) {
   const id = location.hash.slice(1)
-  if (id && !/^[a-zA-Z0-9_-]{1,64}$/.test(id))
+  if (id && !/^[a-zA-Z0-9_-]{1,64}$/.test(id)) {
+    session.terminate()
     return fail('This invite is invalid', 'Ask your friend to send the full invite link.')
+  }
   try {
-    room = await enterRoom(id)
+    room = await enterRoom(id, session)
   } catch (e) {
     const { title, hint, retry } = inviteError(e)
     return fail(title, hint, retry)
@@ -513,18 +515,24 @@ async function boot() {
   // Reading shader logs on first use forces a GPU round trip, even after compileAsync.
   // Keep diagnostics in development and the graphics-check build.
   if (import.meta.env.MODE === 'production') renderer.debug.checkShaderErrors = false
-  progress.value = 5
-  follow.reset(spawn[0])
-  follow.update(spawn[0], 0)
-  art = await build(scene, renderer, camera, (fraction) => {
-    const value = 5 + Math.round(70 * fraction)
-    if (value > progress.value) progress.value = value
-  })
-  progress.value = 84
-  art.prepare(camera)
-  renderer.render(scene, camera)
-  progress.value = 92
-  await connect()
+  const session = new Session()
+  try {
+    progress.value = 5
+    follow.reset(spawn[0])
+    follow.update(spawn[0], 0)
+    art = await build(scene, renderer, camera, (fraction) => {
+      const value = 5 + Math.round(70 * fraction)
+      if (value > progress.value) progress.value = value
+    })
+    progress.value = 84
+    art.prepare(camera)
+    renderer.render(scene, camera)
+    progress.value = 92
+    await connect(session)
+  } catch (error) {
+    session.terminate()
+    throw error
+  }
 }
 boot().catch((error) => {
   console.error(error)

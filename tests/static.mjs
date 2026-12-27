@@ -71,9 +71,21 @@ try {
     })
     // Keep public rooms untouched. Only the worker's relay address changes.
     await page.addInitScript((url) => {
+      const stages = (window.workerStages = [])
+      const progress = () => document.querySelector('#load-progress').value
       window.Worker = class extends Worker {
+        constructor(...args) {
+          super(...args)
+          stages.push(['start', progress()])
+          this.addEventListener('message', ({ data }) => {
+            if (data.type === 'ready') stages.push(['ready', progress()])
+          })
+        }
         postMessage(message, ...args) {
-          if (message?.url && 'practice' in message) message = { ...message, url }
+          if (message?.url && 'practice' in message) {
+            stages.push(['join', progress()])
+            message = { ...message, url }
+          }
           super.postMessage(message, ...args)
         }
       }
@@ -81,8 +93,22 @@ try {
         window.copied = text
       }
     }, sync.url)
+    // Also exercise a worker that finishes loading after the scene.
+    if (path !== '/') {
+      await page.route('**/assets/worker-*.js', async (route) => {
+        await page.waitForFunction(() => document.querySelector('#load-progress').value >= 92)
+        await route.continue()
+      })
+    }
     await page.goto(origin + path)
     await page.locator('#invite').waitFor()
+    const stages = await page.evaluate(() => window.workerStages)
+    assert.deepEqual(
+      stages.map(([stage]) => stage),
+      ['start', 'ready', 'join'],
+    )
+    assert.ok(stages[0][1] <= 5, 'worker loads alongside the scene')
+    assert.ok(stages[2][1] >= 92, 'room opens after the scene is prepared')
     assert.ok(page.url().startsWith(origin + path + '#') && new URL(page.url()).hash.length > 1)
     assert.equal(
       await page.locator('#error a').evaluate((link) => link.href),
