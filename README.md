@@ -7,3 +7,7 @@ Santa Survivor is a cooperative browser game for two to six players. You and you
 Miss an order and it rolls over to the next day. Finish everything by Christmas Eve and your crew earns a vacation. Otherwise, you’ll have to defend the workshop from Santa himself.
 
 [Play Santa Survivor](https://santa-survivor.mgcrocker.workers.dev/) · [Read the guide to playing, building, and hosting the game](docs/README.md)
+
+## License
+
+Santa Survivor’s source code is available under the [MIT License](LICENSE). See [Credits and licensing](THIRD_PARTY.md) for the artwork, audio and third-party components.

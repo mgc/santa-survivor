@@ -11,6 +11,7 @@ import { relay } from '../scripts/relay.ts'
 
 const files = unzipSync(await readFile('santa-survivor.zip'))
 assert.ok(files['index.html'])
+assert((await readFile('LICENSE')).equals(files['LICENSE.txt']))
 for (const [name, bytes] of Object.entries(files)) {
   assert.ok((await readFile('dist/' + name)).equals(bytes), name)
 }

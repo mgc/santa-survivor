@@ -5,10 +5,11 @@ import { defineConfig } from 'vite'
 export default defineConfig({
   plugins: [
     {
-      name: 'release-reminder',
+      name: 'release-notices',
       apply: 'build',
       buildStart() {
         console.info('Before publishing, update “Recent changes” in index.html from recent commits.')
+        this.emitFile({ type: 'asset', fileName: 'LICENSE.txt', source: readFileSync('LICENSE') })
       },
     },
   ],
