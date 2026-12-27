@@ -1,7 +1,7 @@
 import { browserGame } from './browser-game.mjs'
 // The six-player route runs on day three. Its random dawn can be quiet.
 // Exercise the same trip with a guaranteed flock on the seeded second morning.
-import { agree, assert, driver, phase, ready, save, shots, tune, until } from './driver.mjs'
+import { agree, assert, driver, key, phase, ready, save, shots, tune, until } from './driver.mjs'
 import { watchRidge } from './campaign.mjs'
 import { timber } from './party.mjs'
 
@@ -38,10 +38,29 @@ try {
     lowest: { Blue: 100, Gold: 100 },
   }
   watchRidge(d, log)
-  blue.observe = (s) => {
+  // The sled builder waits under the roost while the axe makes four
+  // trips. Once hurt, use the same jump a player can time from a dive.
+  const dodges = new Set()
+  const hits = { Blue: [], Gold: [] }
+  const previous = { ...log.lowest }
+  const observeFlight = red.observe
+  red.observe = (s) => {
+    observeFlight(s)
     for (const cutter of [blue, gold]) {
       const { name, hp } = s.players[cutter.p.id]
+      // Long trips allow passive healing between hits. Measure each
+      // drop on the coordinator, which advances health every tick.
+      if (hp < previous[name]) hits[name].push(previous[name] - hp)
+      previous[name] = hp
       log.lowest[name] = Math.min(log.lowest[name], hp)
+      if (hp > 55) continue
+      const dive = s.crows.find(
+        (c) => c.targetId === cutter.id && c.hitAt > s.now && c.hitAt - s.now <= 350,
+      )
+      if (dive && !dodges.has(dive.hitAt)) {
+        dodges.add(dive.hitAt)
+        key(cutter, 'Space').catch((error) => d.errors.push(error.message))
+      }
     }
   }
   async function crossing() {
@@ -59,7 +78,8 @@ try {
   assert(red.s.blood.every((mark) => mark[6] === 15))
   for (const [name, hp] of Object.entries(log.lowest)) {
     assert(hp > 0 && hp < 100)
-    assert.equal(hp, 100 - 15 * log.ridge.hits.filter((h) => h.elf === name).length)
+    assert.equal(hits[name].length, log.ridge.hits.filter((h) => h.elf === name).length)
+    assert(hits[name].every((damage) => Math.abs(damage - 15) < 0.001))
   }
   assert.deepEqual(d.errors, [])
   console.log('Health during logging', log.lowest, 'returned', log.haul.atChest)

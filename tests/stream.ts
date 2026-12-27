@@ -5,9 +5,51 @@ import { mkdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { replica } from './replica.ts'
 import { tune } from '../src/game/rules.ts'
+import type { World } from '../src/game/world.ts'
 import { Expedition } from './expedition.ts'
 import { Trial } from './simulation.ts'
 import { fight } from './scripted-fight.ts'
+
+// Compare durable game data for both a connected peer and a freshly loaded
+// document. Normalize absent optional fields just as the projection does.
+function compare(view: World, world: World, tick: number) {
+  for (const key of [
+    'phase',
+    'round',
+    'day',
+    'dayCrew',
+    'difficulty',
+    'weather',
+    'dusk',
+    'started',
+    'deadline',
+    'stock',
+    'patches',
+    'orders',
+    'made',
+    'delivered',
+    'mill',
+    'shelf',
+    'fold',
+    'dropped',
+    'owned',
+    'designOrder',
+    'chosen',
+    'bank',
+    'tally',
+    'score',
+    'crows',
+    'defenses',
+    'grenades',
+    'retreat',
+  ] as const) {
+    assert.deepEqual(
+      JSON.parse(JSON.stringify(view[key])),
+      JSON.parse(JSON.stringify(world[key])),
+      key + ' at tick ' + tick,
+    )
+  }
+}
 
 class Stream extends Trial {
   readonly remote = replica(this.game)
@@ -27,36 +69,11 @@ class Stream extends Trial {
     if (this.previous !== s.round) {
       stats.phases.push(s.day + ' ' + s.phase)
       this.previous = s.round
-      const guest = this.remote.join()
-      assert.equal(guest.round, s.round)
-      assert.deepEqual(guest.orders, view.orders)
-      assert.deepEqual(guest.stock, view.stock)
+      compare(this.remote.join(), s, stats.updates)
     }
     if (stats.commits !== this.remote.commits) {
       stats.commits = this.remote.commits
-      for (const k of [
-        'phase',
-        'round',
-        'day',
-        'stock',
-        'patches',
-        'orders',
-        'delivered',
-        'mill',
-        'shelf',
-        'owned',
-        'bank',
-        'tally',
-        'score',
-        'fold',
-        'deadline',
-      ] as const) {
-        assert.deepEqual(
-          JSON.parse(JSON.stringify(view[k])),
-          JSON.parse(JSON.stringify(s[k])),
-          k + ' at tick ' + stats.updates,
-        )
-      }
+      compare(view, s, stats.updates)
     }
     stats.peakFlashes = Math.max(stats.peakFlashes, s.flashes.length)
     stats.peakSpills = Math.max(stats.peakSpills, s.blood.length)

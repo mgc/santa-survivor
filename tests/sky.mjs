@@ -1,7 +1,6 @@
 import { browserGame } from './browser-game.mjs'
 // Isolated clock, built client, ordinary mouse drags, four viewport sizes.
-// From impl-v1 after a build, source scripts/graphics.sh and run
-// xvfb-run -a -s '-screen 0 1920x1200x24' node tests/sky.mjs
+// Run with pnpm test:sky after building.
 import sharp from 'sharp'
 process.env.EVIDENCE_DIR ??= '.work/sky-review'
 const { driver, ready, save, gpu, look, shot, sleep, assert, agree, tune } =
@@ -69,6 +68,8 @@ try {
   }
   console.log(report.renderers)
   await shot(red, 'start')
+  // The gold trim of the morning banner crosses the lantern sample area.
+  await red.page.locator('#shift-ribbon').waitFor({ state: 'hidden', timeout: 12000 })
   await Promise.all(d.crew.map((a) => a.page.keyboard.press('j')))
   let up = -183
   async function views(...rows) {

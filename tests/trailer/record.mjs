@@ -1,6 +1,6 @@
 // Each take starts in a fresh private room. Initial poses, gear and
 // time of day come from the test harness. After the slate we use the
-// regular game, real-time animation, worker physics and normal controls.
+// regular game, real-time animation, peer simulation and normal controls.
 import { browserGame } from '../browser-game.mjs'
 import { camera, take } from './lens.mjs'
 import { afternoon } from './work.mjs'
@@ -11,9 +11,9 @@ const reel = { ...afternoon, ...night }
 const names = process.argv.slice(2)
 if (!names.length) names.push(...Object.keys(reel))
 for (const name of names) assert(Object.hasOwn(reel, name), 'Unknown take ' + name)
-const stage = await browserGame({ staged: true })
-try {
-  for (const name of names) {
+for (const name of names) {
+  const stage = await browserGame({ staged: true })
+  try {
     const { players = 2, seat = 0, setup } = reel[name]
     const d = await camera(stage, players, seat)
     try {
@@ -26,7 +26,7 @@ try {
     } finally {
       await d.browser.close()
     }
+  } finally {
+    await stage.close()
   }
-} finally {
-  await stage.close()
 }

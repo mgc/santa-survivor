@@ -1,4 +1,5 @@
 import { stage } from '../src/game/orders.ts'
+import { craft, queue } from '../src/game/machine.ts'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import * as A from '@automerge/automerge'
@@ -91,6 +92,33 @@ test('concurrent damage and stock changes add up and a dead enemy stays gone', (
   assert.equal(replica.s.enemies.length, 0)
   assert.equal(replica.s.stock.wood, g.s.stock.wood + 4)
   assert.equal(Object.values(result.enemies)[0].damage.value, 98)
+})
+test('two stations spending the last log converge without displaying negative stock', () => {
+  const g = room()
+  g.s.owned.push('mechanical', 'pickaxe', 'barricade')
+  Object.assign(g.s.stock, { wood: 1, ore: 1, stick: 1 })
+  const base = A.from(createDoc(g, 'red'))
+  const mill = peer(base)
+  const bench = peer(base)
+  mill.replica.localSeat = 'red'
+  mill.replica.coordinator = true
+  mill.replica.s.serial = 1000
+  bench.replica.s.serial = 2000
+  // Each buyer still sees the last log. Check convergence without making
+  // either player's local input wait for permission from the other.
+  queue(mill.replica.s, 'robot')
+  const s = bench.replica.s
+  craft(s, s.players.blue, 'barricade')
+  assert.equal(mill.replica.s.mill.running?.kind, 'robot')
+  assert.equal(s.players.blue.hand?.kind, 'barricade')
+  const red = commit(A.clone(base), mill.projection, mill.replica)
+  const blue = commit(A.clone(base), bench.projection, bench.replica)
+  const left = peer(A.merge(A.clone(red), A.clone(blue))).replica.s
+  const right = peer(A.merge(blue, red)).replica.s
+  assert.equal(left.stock.wood, 0)
+  assert.deepEqual(left.stock, right.stock)
+  assert.deepEqual(left.mill, right.mill)
+  assert.deepEqual(left.players.blue.hand, right.players.blue.hand)
 })
 test('two optimistic grabs of one tool converge on one hand', () => {
   const g = room()

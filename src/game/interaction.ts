@@ -224,8 +224,8 @@ function cargo(s: World, p: Elf, v: Sled) {
   } else p.hand = v.cargo.pop() ?? null
 }
 
-// Preview and action share one selector. The authoritative caller always
-// resolves again against the latest hands, inventory and phase.
+// Preview and action share one selector. The worker checks again against
+// its latest hands, inventory and phase when the player acts.
 export function target(p: Elf, s: World): Target | undefined {
   if (!live(s) || !p.hp || !p.connected || (s.phase === 'working' && s.now >= s.deadline)) return
   // Helping takes priority even behind one's shoulder.

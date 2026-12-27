@@ -59,7 +59,7 @@ export function hopper(s: World) {
   return tune.hopper * (s.owned.includes('bigChute') ? 2 : 1)
 }
 
-// Use the same clock on the server, in the prompt and on the conveyor.
+// The simulation, pickup prompt and conveyor share the same clock.
 export const emergenceMs = 850
 export function emerging(s: World) {
   const job = s.mill.running

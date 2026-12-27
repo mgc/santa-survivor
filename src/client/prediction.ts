@@ -22,8 +22,8 @@ function smooth(p: Elf, next: Elf, weight: number) {
   })
 }
 
-// Display poses never alias mutable authoritative coordinates. Keep exactly
-// one remote pose per connected seat, keyed by session rather than slot.
+// Keep display poses separate from simulation coordinates. Track one
+// remote pose per connected player, keyed by session ID.
 export class Prediction {
   readonly local: Elf
   readonly remotes = new Map<string, Elf>()

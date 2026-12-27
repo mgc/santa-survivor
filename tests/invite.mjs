@@ -194,13 +194,20 @@ try {
 
   // Hash navigation must not keep the previous room behind a stale link.
   async function follow(hash, selector) {
-    const next = blue.page.waitForEvent('domcontentloaded', { timeout: 27000 })
-    await blue.page.evaluate((value) => {
-      location.hash = value
-    }, hash)
-    await next
+    const next = blue.page.waitForEvent('load', { timeout: 27000 })
+    blue.followingInvite = true
+    try {
+      await blue.page.evaluate((value) => {
+        location.hash = value
+      }, hash)
+      await next
+    } finally {
+      blue.followingInvite = false
+    }
     await blue.page.waitForSelector(selector, { timeout: 27000 })
   }
+  const icon = await blue.page.request.get(new URL('car.svg', game.url).href)
+  assert(icon.ok() && icon.headers()['content-type'].includes('image/svg+xml'))
   await follow('bad/room', '#error:visible')
   assert.match(await blue.page.innerText('#error'), /invalid/)
   await follow(id, '#play:visible')

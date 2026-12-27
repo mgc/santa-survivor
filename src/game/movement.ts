@@ -94,7 +94,7 @@ export function speed(p: Elf, s?: World) {
   return tune.speed * k
 }
 
-// Used both by prediction and the authoritative room. Stack and seat
+// Shared by prediction and the worker simulation. Stack and seat
 // transforms are driven by the carrier and runners, never the rider.
 export function walk(
   p: Elf,

@@ -97,6 +97,8 @@ try {
   for (let i = 0; i < 4; i++) {
     if (i === 3) await capture(red, 'last-log')
     assert.equal(target(red.p, red.s)?.patch?.id, cut.site)
+    // A snapshot can arrive while the browser is still equipping the axe.
+    await red.page.locator('#prompt').getByText('Chop oak wood').waitFor({ state: 'visible' })
     await cutLoad(red, site, 4, async () => {
       await agree(d.crew, (a) => a.s.dropped.filter((d) => d.source === cut.site).length === 4)
       if (!i) await Promise.all([capture(red, 'loose-logs'), capture(blue, 'loose-logs-side')])

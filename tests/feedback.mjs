@@ -179,6 +179,11 @@ try {
   await sleep(351)
   await shots(crew, 'crown')
   await both((a) => !a.s.players[red.p.id].hp, 'knockdown')
+  // Keep this a one-bite audio check even when the two captures and
+  // rescue take longer than the interval between attacks.
+  t.change((s) => {
+    s.enemies.find((e) => e.kind === 'bear').readyAt = s.deadline
+  })
   await sleep(185)
   await shots(crew, 'bear-bite')
   await hear('bear-bite')
