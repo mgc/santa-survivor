@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { mantleDepth } from './mantle.ts'
 import { needleShadowProgram, treeShadowProgram } from './scenery-lod.ts'
 
 // Above QHD the extra shadow detail becomes visible and the swap
@@ -78,18 +79,18 @@ export function prepareDraws(scene: T.Scene, pose: () => void) {
     if (o.customDepthMaterial) {
       const caster = o.customDepthMaterial
       caster.colorWrite = false
-      // compileAsync walks color materials. The first non-instanced
-      // tree may be far outside the initial shadow camera. Request one
-      // example using Three's double-sided alpha-to-coverage depth state.
+      // compileAsync walks color materials. The boss and the trees may
+      // both be outside the initial shadow camera. Request one example
+      // of each deformation, matching Three's depth state.
       const key = caster.customProgramCacheKey()
       if (
         !prepared.has(key) &&
         !(o instanceof T.InstancedMesh) &&
-        (key === treeShadowProgram || key === needleShadowProgram)
+        (key === treeShadowProgram || key === needleShadowProgram || key === mantleDepth)
       ) {
         prepared.add(key)
         caster.side = T.DoubleSide
-        caster.alphaTest = 0.5
+        caster.alphaTest = key === mantleDepth ? 0 : 0.5
         samples.add(new T.Mesh(o.geometry, caster))
       }
       return

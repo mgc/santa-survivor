@@ -5,114 +5,28 @@ import { clamp, diff, dist, type Vec } from './game/geometry.ts'
 import { elevation, onBridge, onDeck } from './game/terrain.ts'
 import { tune } from './game/rules.ts'
 import { snowHeight } from './snow.ts'
-import { attackSpec, coalFlight, lungeReach, santaTempo } from './game/combat.ts'
+import { attackSpec, lungeReach } from './game/combat.ts'
 import type { guardRanks } from './guard-ranks.ts'
 import { contact, glow, Models, mix } from './models.ts'
+import { krampus } from './krampus.ts'
+export { coalRelease } from './krampus.ts'
 
 const smooth = T.MathUtils.smoothstep
 
-type SantaMove = {
-  kind?: 'stomp' | 'coal'
-  impact: number
-  windup: number
-  cancelled: number
-}
-
-const shoulder = new T.Vector3(1.347, 5.023, -0.275)
-const grip = new T.Vector3(0.258, -3.531, -0.981)
-const pivot = new T.Vector3()
-const hips = 1.31
 function turn(part: T.Object3D, weight: number, x: number, y: number, z: number) {
   const r = part.rotation
   r.set(mix(r.x, x, weight), mix(r.y, y, weight), mix(r.z, z, weight))
 }
 
-// Rotate the mantle from the hips so the boots can stay planted.
-function lean(
-  body: T.Object3D,
-  weight: number,
-  x: number,
-  y: number,
-  pitch: number,
-  yaw: number,
-  roll: number,
-) {
-  turn(body, weight, pitch, yaw, roll)
-  pivot.set(0, -hips, 0).applyEuler(body.rotation)
-  pivot.x += x
-  pivot.y += hips + y
-  body.position.lerp(pivot, weight)
-}
-
-// Throw with the arm opposite the sack. Collect the coal out wide,
-// lift it overhead, twist away, then whip the whole shoulder through.
-function cast(body: T.Object3D, arm: T.Object3D, p: number, ms: number, weight: number) {
-  const reach = smooth(p, 0, 0.238)
-  const high = smooth(p, 0.129, 0.649)
-  const cock = smooth(p, 0.497, 0.824)
-  const whip = smooth(ms, -196, 196)
-  lean(
-    body,
-    weight,
-    0.155 * high - 0.327 * whip,
-    -0.138 * reach + 0.287 * high - 0.396 * whip,
-    -0.091 * reach + 0.288 * high - 0.492 * whip,
-    0.318 * high - 0.706 * whip,
-    -0.094 * high + 0.227 * whip,
-  )
-  turn(
-    arm,
-    weight,
-    0.163 + 0.279 * reach + 2.16 * high + 0.246 * cock - 2.321 * whip,
-    0.103 * high - 0.313 * whip,
-    -0.154 - 0.708 * reach + 0.518 * high + 0.324 * whip,
-  )
-  return whip
-}
-
-// Derive the flight origin once from the same release pose on every
-// client, including those that missed or culled the charging animation.
-export const coalRelease = (() => {
-  const torso = new T.Group()
-  const arm = new T.Group()
-  arm.position.copy(shoulder)
-  arm.position.x *= -1
-  arm.scale.x = -1
-  torso.add(arm)
-  cast(torso, arm, 1, 0, 1)
-  return arm.localToWorld(grip.clone())
-})()
-
-function twoFeet(m: Models, parent: T.Group, boss: boolean, hand?: T.Vector3) {
+function guard(m: Models, parent: T.Group) {
   const body = new T.Group()
   parent.add(body)
-  m.make(boss ? 'YuleMantle' : 'Guard', body)
-  const hood = boss ? m.make('YuleHood', body, 0, 5.519, -0.612) : undefined
-  if (hood) m.make('YuleEyes', hood, 0, 0, 0, 1, m.lit)
+  m.make('Guard', body)
   const limbs = [-1, 1].map((side) => {
-    const arm = m.make(
-      boss ? 'YuleArm' : 'GuardArm',
-      body,
-      side * (boss ? shoulder.x : 0.293),
-      boss ? shoulder.y : 0.928,
-      boss ? shoulder.z : 0,
-    )
+    const arm = m.make('GuardArm', body, side * 0.293, 0.928)
     arm.scale.x = side
-    const leg = m.make(
-      boss ? 'YuleBoot' : 'GuardBoot',
-      parent,
-      side * (boss ? 0.561 : 0.119),
-      boss ? 1.822 : 0.437,
-    )
-    const eye = glow(
-      hood ?? body,
-      side * (boss ? 0.311 : 0.103),
-      boss ? 0.254 : 1.242,
-      boss ? -1.417 : -0.27,
-      boss ? 0.626 : 0.23,
-      0xff742d,
-      0.49,
-    )
+    const leg = m.make('GuardBoot', parent, side * 0.119, 0.437)
+    const eye = glow(body, side * 0.103, 1.242, -0.27, 0.23, 0xff742d, 0.49)
     return { arm, leg, side, eye }
   })
   return (
@@ -122,168 +36,52 @@ function twoFeet(m: Models, parent: T.Group, boss: boolean, hand?: T.Vector3) {
     wind: number,
     lunge: number,
     stagger: number,
-    move?: SantaMove,
     down = 0,
     sideways = 1,
   ) => {
     const walk = Math.sin(phase) * run
     body.position.x = body.position.z = 0
-    body.position.y =
-      (boss ? 0.096 : 0.031) * (Math.sin(t * 2.129) * 0.37 + Math.cos(phase * 2) * run)
-    body.rotation.set(0.054 * wind - 0.149 * lunge + 0.067 * stagger, 0.11 * walk, -0.064 * stagger)
+    body.position.y = 0.031 * (Math.sin(t * 2.129) * 0.37 + Math.cos(phase * 2) * run)
+    body.rotation.set(
+      0.054 * wind - 0.149 * lunge + 0.067 * stagger,
+      0.11 * walk,
+      -0.064 * stagger,
+    )
     // Pull back one shoulder, then carry the striking arm across the
     // target. The other arm stays low so the sweep differs from a stomp.
     body.rotation.y += 0.34 * wind - 0.48 * lunge
-    if (hood) {
-      hood.rotation.z = 0
-      hood.rotation.x = 0.064 * Math.sin(t * 2.77) + 0.247 * lunge - 0.181 * wind
-      hood.rotation.y = 0.078 * Math.sin(t * 1.59) - 0.162 * walk
-    }
     for (const { arm, leg, side, eye } of limbs) {
       arm.rotation.y = 0
-      leg.position.x = side * (boss ? 0.561 : 0.119)
+      leg.position.x = side * 0.119
       leg.position.z = leg.rotation.z = leg.rotation.y = 0
       eye.material.opacity = 0.57 + 0.42 * wind
-      arm.rotation.x = (boss ? 0.173 : 0.56) * walk * side + 0.163 + 1.965 * wind + 0.56 * lunge
-      arm.rotation.z = side * ((boss ? 0.154 : 0.36) + 0.377 * wind + 0.032 * Math.sin(t * 2.7))
+      arm.rotation.x = 0.56 * walk * side + 0.163 + 1.965 * wind + 0.56 * lunge
+      arm.rotation.z = side * (0.36 + 0.377 * wind + 0.032 * Math.sin(t * 2.7))
       if (side === -1) {
-        arm.rotation.x += 0.31 * wind + (boss ? 0.2 : 0.66) * lunge
+        arm.rotation.x += 0.31 * wind + 0.66 * lunge
         arm.rotation.z += side * (0.44 * wind - 0.53 * lunge)
         arm.rotation.y = 0.29 * wind - 0.48 * lunge
       } else {
         arm.rotation.x -= 1.46 * wind + 0.56 * lunge
         arm.rotation.z -= 0.22 * wind
       }
-      leg.rotation.x = -walk * side * (boss ? 0.356 : 0.665)
+      leg.rotation.x = -walk * side * 0.665
       const lift = Math.max(0, Math.cos(phase) * side) * run
       // Shorten the standing leg at the forward and aft ends of its arc.
       const angle = leg.rotation.x
-      leg.position.y =
-        (boss ? 1.551 : 0.35) * Math.cos(angle) -
-        (boss ? 0.19 : 0.041) * Math.sin(angle) +
-        (boss ? 0.223 : 0.08) +
-        (boss ? 0.206 : 0.091) * lift
+      leg.position.y = 0.35 * Math.cos(angle) - 0.041 * Math.sin(angle) + 0.08 + 0.091 * lift
     }
 
-    if (!hood) {
-      // Tin guards lose the glow in their eyes. Let the arms swing
-      // wide as the body falls back, then let the heavy boots splay.
-      const out = smooth(down, 12, 325)
-      const rest = smooth(down, 214, 608)
-      for (const { side, arm, leg, eye } of limbs) {
-        eye.visible = down < 87
-        arm.rotation.order = 'ZXY'
-        const near = side === sideways
-        turn(arm, out, -0.063, -side * 1.544 * rest, side * (near ? 0.92 : 1.39))
-        turn(leg, rest, near ? -0.245 : -0.32, 0.46 * side, side * (near ? 0.32 : 0.14))
-      }
-      return
-    }
-    if (!move?.kind) return
-    const [left, right] = limbs
-    // Freeze a cancelled gesture where it was interrupted, then settle
-    // back into the base animation without completing a phantom hit.
-    const now = t * 1000
-    const flight = move.kind === 'coal' ? coalFlight : 0
-    // Anchor the keyframes to release (throw) or contact (boot). Interrupts
-    // use the same tempo without changing the duration of a trap stun.
-    const elapsed = (move.cancelled || now) - (move.impact - flight)
-    const p = clamp(1 + elapsed / (move.windup - flight), 0, 1)
-    const ms = elapsed * santaTempo
-    const interrupted = move.cancelled ? smooth((now - move.cancelled) * santaTempo, 0, 278) : 0
-    const weight = smooth(p, 0, 0.189) * (1 - smooth(ms, 277, 774)) * (1 - interrupted)
-    const boot = right.leg
-    if (move.kind === 'coal') {
-      const whip = cast(body, left.arm, p, ms, weight)
-      const high = smooth(p, 0.086, 0.704)
-      turn(
-        right.arm,
-        weight,
-        0.163 + 0.977 * high - 1.162 * whip,
-        -0.133 * high,
-        0.154 + 0.58 * high - 0.383 * whip,
-      )
-      turn(
-        hood,
-        weight,
-        -0.067 - 0.241 * high + 0.392 * whip,
-        -0.279 * high + 0.586 * whip,
-        0.093 * high - 0.271 * whip,
-      )
-      const plant = smooth(p, 0.164, 0.486)
-      const back = smooth(ms, 299, 682)
-      boot.position.z += 0.074 * (plant - back) * weight
-      boot.rotation.x += 0.122 * (plant - back) * weight
-      boot.position.y += 0.201 * Math.sin((plant - back) * Math.PI) * weight
-      if (hand && !move.cancelled && ms < 0.001) left.arm.localToWorld(hand.copy(grip))
-    } else {
-      // Shift onto the support leg. Keep the heavy boot suspended,
-      // accelerate down to contact, then let the coat, arms and hood lag.
-      const load = smooth(p, 0, 0.19) * (1 - smooth(p, 0.191, 0.448))
-      const high = smooth(p, 0.176, 0.669)
-      const heave = smooth(p, 0.39, 0.89)
-      const brace = high * (1 - smooth(ms, -217, 71))
-      const raised = high * (1 - clamp(1 + ms / 213, 0, 1) ** 2)
-      const drive = smooth(ms, -164, 67)
-      const recoil = smooth(ms, 76, 251)
-      const down = drive - 0.413 * recoil
-      lean(
-        body,
-        weight,
-        -0.227 * brace + 0.106 * drive,
-        -0.213 * load + (0.107 + 0.067 * heave) * brace - 0.381 * down,
-        -0.078 * load + (0.139 + 0.054 * heave) * brace - 0.246 * down,
-        -0.209 * brace + 0.164 * drive,
-        0.136 * brace - 0.067 * down,
-      )
-      const flare = high * (1 - smooth(ms, -92, 157))
-      turn(
-        left.arm,
-        weight,
-        0.163 + (0.638 - 0.377 * heave) * flare + 0.384 * down,
-        0.056 * brace,
-        -0.154 - (0.813 - 0.161 * heave) * flare - 0.21 * drive,
-      )
-      turn(
-        right.arm,
-        weight,
-        0.163 + (1.097 + 0.476 * heave) * flare + 0.687 * down,
-        -0.202 * brace,
-        0.154 + 0.809 * flare + 0.187 * drive,
-      )
-      turn(
-        hood,
-        weight,
-        -0.316 * brace - 0.207 * drive + 0.297 * recoil,
-        0.183 * brace - 0.158 * drive,
-        -0.141 * brace + 0.184 * drive,
-      )
-      const back = smooth(ms, 310, 691)
-      boot.position.x -= 0.247 * raised * weight
-      boot.rotation.z = 0.31 * raised * weight
-      boot.rotation.y = -0.187 * raised * weight
-      boot.rotation.x += (0.716 + 0.072 * heave) * raised * weight
-      boot.position.y +=
-        ((1.041 + 0.124 * heave) * raised + 0.183 * Math.sin(back * Math.PI)) * weight
-      boot.position.z -= (-0.129 * raised + 0.121 * (1 - back) * smooth(ms, -164, 0)) * weight
-    }
-    const c = Math.cos(parent.rotation.y),
-      s = Math.sin(parent.rotation.y)
-    for (const { leg, eye } of limbs) {
-      eye.material.opacity += 0.412 * weight * smooth(p, 0.163, 0.699)
-      const z = leg.position.z - 0.252
-      const px = parent.position.x + c * leg.position.x + s * z
-      const pz = parent.position.z + c * z - s * leg.position.x
-      const gap = Math.max(0, leg.position.y - 1.822)
-      leg.position.y += weight * clamp(elevation(px, pz) - parent.position.y, -0.18, 0.18)
-      m.shadows.cast(
-        px,
-        pz,
-        0.924,
-        1.455,
-        0.863 * weight * (1 - smooth(gap, 0.02, 0.64)),
-        -parent.rotation.y,
-      )
+    // Tin guards lose the glow in their eyes. Let the arms swing
+    // wide as the body falls back, then let the heavy boots splay.
+    const out = smooth(down, 12, 325)
+    const rest = smooth(down, 214, 608)
+    for (const { side, arm, leg, eye } of limbs) {
+      eye.visible = down < 87
+      arm.rotation.order = 'ZXY'
+      const near = side === sideways
+      turn(arm, out, -0.063, -side * 1.544 * rest, side * (near ? 0.92 : 1.39))
+      turn(leg, rest, near ? -0.245 : -0.32, 0.46 * side, side * (near ? 0.32 : 0.14))
     }
   }
 }
@@ -308,7 +106,6 @@ function bear(m: Models, parent: T.Group) {
     wind: number,
     lunge: number,
     stagger: number,
-    _move?: SantaMove,
     down = 0,
     sideways = 1,
   ) => {
@@ -396,7 +193,8 @@ function wolf(m: Models, parent: T.Group) {
     const settle = smooth(down, 374, 583)
     const rise = Math.sin(Math.PI * clamp(down / 264, 0, 1))
     roll.rotation.z =
-      sideways * (collapse * 1.571 + 0.156 * Math.sin(Math.PI * clamp((down - 243) / 209, 0, 1)))
+      sideways *
+      (collapse * 1.571 + 0.156 * Math.sin(Math.PI * clamp((down - 243) / 209, 0, 1)))
     roll.position.set(
       -0.185 * sideways * collapse,
       0.781 - 0.311 * collapse + 0.155 * rise - 0.055 * settle,
@@ -565,17 +363,19 @@ export function visitor(
   }
   function rig(kind: EnemyKind, template = false) {
     const root = new T.Group()
-    const shade = contact(root, kind === 'santa' ? 6.72 : 3.15, kind === 'santa' ? 5.9 : 2.75, 0.78)
+    const shade = contact(
+      root,
+      kind === 'santa' ? 6.72 : 3.15,
+      kind === 'santa' ? 5.9 : 2.75,
+      0.78,
+    )
     // Tilt the animal or guard independently of its contact shadow.
     const model = kind === 'bear' || kind === 'minion' ? new T.Group() : root
     if (model !== root) root.add(model)
     const animal = kind === 'wolf' ? wolf(m, root) : undefined
+    const boss = kind === 'santa' ? krampus(m, root, hand) : undefined
     const update =
-      kind === 'santa' || kind === 'minion'
-        ? twoFeet(m, model, kind === 'santa', hand)
-        : kind === 'bear'
-          ? bear(m, model)
-          : undefined
+      kind === 'minion' ? guard(m, model) : kind === 'bear' ? bear(m, model) : undefined
     // Guards signal with their striking arm. Only Santa marks a sweep.
     const marker = kind === 'santa' ? sweepMarker() : undefined
     if (!template) {
@@ -588,12 +388,11 @@ export function visitor(
       lastSeen = 0,
       settled = false,
       lastStrike = 0
-    const gesture: SantaMove | undefined =
-      kind === 'santa' ? { impact: 0, windup: 0, cancelled: 0 } : undefined
+
     function animate(e: Enemy, now: number, dt: number, cinema: boolean) {
       const cfg = attackSpec(e)
       const move = dist(root.position, e)
-      const snap = id !== e.id || move > 2.74 || now - lastSeen > 315
+      const snap = id !== e.id || move > 2.74 || now < lastSeen || now - lastSeen > 315
       const f = snap ? 1 : 1 - Math.exp(-dt * 20)
       if (snap) {
         settled = false
@@ -610,30 +409,12 @@ export function visitor(
       const h = elevation(e.x, e.z)
       const stunned = e.stunUntil > now
       const attacking = !!e.attackAt && e.attackAt > now
-      // Keep the action through recovery, after the simulation clears attackAt.
-      if (gesture) {
-        if (snap || cinema) gesture.kind = undefined
-        if (e.attackAt && !stunned && !cinema && (e.attack === 'stomp' || e.attack === 'coal')) {
-          gesture.kind = e.attack
-          gesture.impact = e.attackAt
-          gesture.windup = cfg.windup
-          gesture.cancelled = 0
-        } else if (gesture.kind) {
-          if (
-            e.attackAt ||
-            now > gesture.impact + 780 / santaTempo ||
-            (gesture.cancelled && now > gesture.cancelled + 280 / santaTempo)
-          )
-            gesture.kind = undefined
-          else if (now < gesture.impact && !gesture.cancelled) gesture.cancelled = now
-        }
-      }
-      const swinging = attacking && !gesture?.kind
+      const swinging = attacking && (!boss || e.attack === 'swing')
       const newStrike = lastStrike !== e.attackAt
       if (swinging) lastStrike = e.attackAt
-      else if (stunned || gesture?.kind) lastStrike = 0
+      else if (stunned || boss) lastStrike = 0
       const wind = swinging ? clamp(1 - (e.attackAt - now) / cfg.windup, 0, 1) : 0
-      const lungeTime = kind === 'santa' ? 264 / santaTempo : kind === 'minion' ? 145 : 264
+      const lungeTime = kind === 'minion' ? 145 : 264
       const lunge = clamp(1 - Math.abs(now - lastStrike) / lungeTime, 0, 1)
       const hit =
         (animal
@@ -653,15 +434,24 @@ export function visitor(
       root.position.x = mix(root.position.x, e.x, f)
       root.position.z = mix(root.position.z, e.z, f)
       root.position.y = mix(root.position.y, h, f)
-      root.rotation.y += diff(-e.yaw, root.rotation.y) * f
+      const turnBy = diff(-e.yaw, root.rotation.y) * f
+      root.rotation.y += boss ? clamp(turnBy, -9.8 * dt, 9.8 * dt) : turnBy
       const { x, z } = root.position
       shade.visible = onDeck(x, z) || onBridge(x, z)
       shade.material.opacity = 0.78
       const size =
         kind === 'santa' ? 2.24 : kind === 'minion' ? 0.82 : kind === 'bear' ? 1.51 : 1.04
       m.shadows.cast(x, z, size, 0.63 + size * 0.82, 0.813, -root.rotation.y)
+      if (boss) {
+        boss(e, now, dt, move * f, hit, snap, cinema)
+        return
+      }
       root.rotation.z =
-        animal && hit ? hit * 0.19 * (e.recoil ?? 1) : stunned ? 0.128 * Math.sin(now * 0.024) : 0
+        animal && hit
+          ? hit * 0.19 * (e.recoil ?? 1)
+          : stunned
+            ? 0.128 * Math.sin(now * 0.024)
+            : 0
       if (animal) {
         const step = snap || stunned ? 0 : Math.min(move * f, dt * cfg.speed * 1.7)
         phase = (phase + (step * 2 * Math.PI) / strideLength) % (2 * Math.PI)
@@ -683,9 +473,9 @@ export function visitor(
         snap || attacking || stunned ? 0 : clamp((move * 16) / cfg.speed, 0, 1),
         1 - Math.exp(-dt * 11),
       )
-      phase += dt * (kind === 'santa' ? 3.74 : kind === 'bear' ? 6.97 : 12.9) * run
+      phase += dt * (kind === 'bear' ? 6.97 : 12.9) * run
       const lift = kind === 'minion' ? smooth(wind, 0, 0.55) : wind
-      update?.(now * 0.001, phase, run, lift * (1 - lunge), lunge, hit, gesture)
+      update?.(now * 0.001, phase, run, lift * (1 - lunge), lunge, hit)
     }
     function fall(v: Corpse, age: number, x: number, z: number) {
       if (id === -v.id && settled) return
@@ -730,7 +520,7 @@ export function visitor(
         model.rotation.set(angle, side * 0.19 * roll, side * 0.043 * roll, 'YXZ')
         model.position.set(0, 0.276 * Math.sin(angle) + 0.058 * bounce, -0.363 * roll)
       }
-      update?.(t, phase, speed, 0, 0, stagger, undefined, age, side)
+      update?.(t, phase, speed, 0, 0, stagger, age, side)
     }
     return { root, target: marker?.target, animate, fall, kind }
   }
@@ -796,6 +586,13 @@ export function visitor(
   type Rig = ReturnType<typeof rig>
   const assigned = new Map<number, Rig>()
   const spare: Record<EnemyKind, Rig[]> = { wolf: [], bear: [], minion: [], santa: [] }
+  // Include the deforming coat and its matching sun pass in the load
+  // screen compilation even when the visitor only appears in the final battle.
+  if (m.meshes.has('YuleHood')) {
+    const ready = rig('santa')
+    ready.root.visible = false
+    spare.santa.push(ready)
+  }
   function show(e: Enemy | Corpse) {
     let current = assigned.get(e.id)
     if (current && current.kind !== e.kind) {

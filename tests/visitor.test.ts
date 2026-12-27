@@ -127,6 +127,99 @@ test('the sweep ring and its timer stay inside both the mark and the reach of th
   }
 })
 
+test('The curled fingers point inwards at rest. The thumbs lead, even on the mirrored glove.', () => {
+  const { boss, scene, frame } = encounter()
+  const palm = new T.Vector3()
+  const thumb = new T.Vector3()
+  for (const yaw of [0, Math.PI]) {
+    boss.yaw = yaw
+    for (let i = 0; i <= 42; i++) {
+      const t = 21000 + yaw * 1000 + (i * 1000) / 60
+      frame(t)
+    }
+    const gloves = scene.getObjectsByProperty('name', 'YuleGlove')
+    assert.equal(gloves.length, 2)
+    for (const glove of gloves) {
+      const side = glove.parent!.scale.x
+      const root = glove.parent!.parent!.parent!
+      const local = root.matrixWorld.clone().invert().multiply(glove.matrixWorld)
+      palm.set(0, 0, -1).transformDirection(local)
+      thumb.set(1, 0, 0).transformDirection(local)
+      assert(palm.x * side < -0.64, 'palm faces the body')
+      assert(thumb.z < -0.52, 'thumb leads the knuckles')
+    }
+  }
+})
+
+test('A sweep reaches the mark on the damage frame and leaves the jaw and tongue moving', () => {
+  const { boss, frame, scene } = encounter()
+  boss.yaw = 0
+  boss.attack = 'swing'
+  boss.attackAt = 20_000
+  boss.attackPos = { x: boss.x, z: boss.z - 3.2 }
+  frame(19_450)
+  const hood = scene.getObjectByName('YuleHood')!
+  const jaw = scene.getObjectByName('YuleJaw')!
+  const tongue = scene.getObjectByName('YuleTongue') as T.Mesh
+  const claw = scene.getObjectsByProperty('name', 'YuleArm').find((o) => o.scale.x < 0)!
+  const wake = scene.getObjectByName('YuleClaws')!
+  assert.equal(tongue.parent, hood)
+  assert.equal(jaw.parent, hood)
+  assert(!wake.visible)
+  const nodes = tongue.geometry.getAttribute('position')
+  const tip = () => new T.Vector3().fromBufferAttribute(nodes, nodes.count - 1)
+  const idle = tip()
+  for (let i = 32; i >= 1; i--) frame(20_000 - (i * 1000) / 60)
+  delete boss.attack
+  boss.attackAt = 0
+  assert.equal(frame(20_000), 0)
+  const glove = claw.getObjectByName('YuleGlove')!
+  const palm = glove.localToWorld(new T.Vector3(0, -0.881, -0.066))
+  assert(dist(palm, boss.attackPos) < 0.23)
+  assert(Math.abs(palm.y - elevation(boss.x, boss.z) - 1.4) < 0.21)
+  assert(wake.visible)
+  assert(jaw.rotation.x < -0.39)
+  const strike = tip()
+  assert(strike.distanceTo(idle) > 0.45)
+  const normals = tongue.geometry.getAttribute('normal')
+  const n = new T.Vector3()
+  for (let i = 0; i < nodes.count; i++) {
+    assert(tongue.geometry.boundingSphere!.containsPoint(n.fromBufferAttribute(nodes, i)))
+    assert(Math.abs(n.fromBufferAttribute(normals, i).length() - 1) < 1e-5)
+  }
+  for (let i = 1; i <= 10; i++) frame(20_000 + (i * 1000) / 60)
+  assert(!wake.visible)
+  assert(tip().distanceTo(strike) > 0.69)
+  assert.equal(tongue.geometry.getAttribute('position'), nodes, 'reuse the ribbon')
+})
+
+test('Walking plants at least one complete boot every frame without dragging the stance foot', () => {
+  const { boss, scene, frame } = encounter()
+  boss.yaw = 0
+  frame(30_000)
+  const feet = scene.getObjectsByProperty('name', 'YuleBoot')
+  let longest = 0
+  const worldStep = [0, 0],
+    last = [0, 0]
+  for (let i = 1; i <= 112; i++) {
+    boss.z -= 2.72 / 60
+    frame(30_000 + (i * 1000) / 60)
+    let contact = false
+    for (const [j, boot] of feet.entries()) {
+      const p = boot.getWorldPosition(new T.Vector3())
+      const ground = elevation(p.x, p.z - 0.27)
+      const y = new T.Box3().setFromObject(boot, true).min.y - ground
+      assert(y > -0.041, 'heel through the ground')
+      if (y < 0.048) contact = true
+      worldStep[j] = y < 0.027 && Math.abs(p.z - last[j]) < 0.004 ? worldStep[j] + 1 : 0
+      longest = Math.max(longest, worldStep[j])
+      last[j] = p.z
+    }
+    assert(contact, 'lost both contacts')
+  }
+  assert(longest >= 22, 'each stance should carry a full half-stride')
+})
+
 test('The charging coal touches the claw and meets the same release point on a late client', () => {
   const release = 11320
   for (const yaw of [-2.85, -0.17, 0.5, 1.61]) {
@@ -139,8 +232,9 @@ test('The charging coal touches the claw and meets the same release point on a l
     assert.equal(frame(release - 138), 0)
     assert(hand.y > ground + 7)
     const arm = scene.getObjectsByProperty('name', 'YuleArm').find((o) => o.scale.x < 0)!
-    const local = arm.worldToLocal(hand.clone())
-    const p = models.geometry('YuleArm').getAttribute('position')
+    const glove = arm.getObjectByName('YuleGlove')!
+    const local = glove.worldToLocal(hand.clone())
+    const p = models.geometry('YuleGlove').getAttribute('position')
     const point = new T.Vector3()
     let nearest = Infinity
     for (let i = 0; i < p.count; i++)
@@ -150,6 +244,8 @@ test('The charging coal touches the claw and meets the same release point on a l
     const origin = coalRelease.clone().applyAxisAngle(new T.Vector3(0, 1, 0), -yaw)
     origin.add(new T.Vector3(boss.x, ground, boss.z))
     assert(hand.distanceTo(origin) < 1e-6)
+    const palm = new T.Vector3(0, 0, -1).transformDirection(glove.matrixWorld)
+    assert(palm.y > 0.9, 'the wrist turns palm up at the release')
     const late = encounter()
     Object.assign(late.boss, boss)
     late.frame(release)
@@ -319,7 +415,10 @@ test('Fallen guards keep the last pose, reflections and slope in a bounded set o
   assert.equal(batches().length, 5)
   assert(batches().every((b) => b.count === tune.maxCorpses))
   frame(2400)
-  assert.equal(scene.children.filter((b) => b instanceof T.InstancedMesh && b.visible).length, 6)
+  assert.equal(
+    scene.children.filter((b) => b instanceof T.InstancedMesh && b.visible).length,
+    6,
+  )
   world.corpses = []
   frame(2600)
   assert.equal(batches().length, 0)
@@ -367,9 +466,10 @@ test('marching guards keep hand, boot, eye and shadow transforms when batched or
         draw.getMatrixAt(i, matrix)
         assert(matrix.determinant() > 0, 'mirrored hand must be reflected on the mesh')
         matrix.premultiply(draw.matrixWorld)
-        const j = unpaired.findIndex((part) =>
-          part.geometry === draw.geometry &&
-          matrix.elements.every((x, j) => Math.abs(x - part.matrixWorld.elements[j]) < 1e-5),
+        const j = unpaired.findIndex(
+          (part) =>
+            part.geometry === draw.geometry &&
+            matrix.elements.every((x, j) => Math.abs(x - part.matrixWorld.elements[j]) < 1e-5),
         )
         assert(j >= 0, draw.name + ' missed a posed limb')
         unpaired.splice(j, 1)

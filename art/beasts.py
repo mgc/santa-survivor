@@ -91,17 +91,10 @@ for i in range(10):
     x=.24+cos(a)*.353
     z=-.447+sin(a)*.358
     g.ball((x,-2.482,z),(.205,.213,.19),shade(ash,rand(.69,1.02)),8,5)
-g.ball((.254,-2.92,-.543),(.377,.492,.299),'392335')
-for i in range(5):
-    x=(i-2)*.139
-    g.tube([(.272+x,-2.967,-.618,.106),(.29+x*1.05,-3.32,-.665,.087),
-            (.27+x,-3.55+.049*abs(i-2),-.764,.069),(.251+x,-3.644+.086*abs(i-2),-.899,.017)],0,'37202a',8,curve=2)
-    g.tube([(.27+x,-3.51+.049*abs(i-2),-.751,.074),
-            (.251+x,-3.625+.086*abs(i-2),-.889,.053),
-            (.225+x,-3.63+.086*abs(i-2),-1.019,.005)],0,lambda t,a:mix(iron,bone,t),7,curve=2)
 krampus.pelt(g)
 krampus.cuffs(g)
 g.build('YuleArm')
+krampus.claws()
 g=Clay()
 g.tube([(0,0,0,.396),(0,-.922,0,.306),(0,-1.629,-.067,.338)],0,fur(iron,bark),12)
 g.ball((0,-1.582,-.201),(.383,.249,.651),bark,13,8)
@@ -428,7 +421,7 @@ g.build('BearCrown')
 # The mask, coat, arms and boots each have a rigid local frame.
 # Preserve the surface on the tin guards. Animals keep their old materials.
 for part in list(bpy.context.scene.objects):
-    if part.name in ("YuleHood", "YuleMantle", "YuleArm", "YuleBoot"):
+    if part.name in ("YuleHood","YuleJaw", "YuleMantle", "YuleArm", "YuleGlove", "YuleBoot"):
         if part.name == "YuleHood":
             bake(part, [(x, -1.422, .269, 4.5) for x in (-.32,.32)], samples=32)
             krampus.temper(part)
