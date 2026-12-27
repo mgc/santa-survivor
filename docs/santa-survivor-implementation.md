@@ -133,6 +133,8 @@ A guest publishes an early hand claim while retaining the document’s running-j
 
 **HUD, sound and endings.** [hud.ts](../src/client/hud.ts) routes lobby, morning ribbon, day prompts, menus, tally, upgrades and replay. [snowflake.ts](../src/client/snowflake.ts) shows the shared design state and recomputes next-day recommendations. [tally.ts](../src/client/tally.ts) animates an already settled result. The cabin covers the valley during upgrades. `holiday.ts`, `endings.ts` and `aftermath.ts` frame the beach, retreat and fallen crew. [audio.ts](../src/audio.ts) and `effects.ts` mix sounds from events and spatial state. [score.ts](../src/score.ts) selects music by phase and elapsed time. See [asset credits](../THIRD_PARTY.md).
 
+- [ ] **TODO — Profile the uncapped Santa fight.** Replay the same [sweep, stomp and coal throw](../lab/encounter.js) and isolate the CPU and GPU costs of the updated animation and rendering. In Chromium on an RTX 4080, uncapped 1080p throughput fell from 358 FPS (`c65f61b`) to 313 FPS (`dfb570c`) across 1,800 frames per build. At 60 Hz both builds held 60 FPS at 1080p and 4K. The longest interval was 16.8 ms across 1,200 frames per build at each resolution.
+
 ## Build and verification
 
 Use Node 24 and pnpm 10.34.10. Scripts are defined in [package.json](../package.json). See the guides to [starting a room](README.md#start-a-room), [checking graphics](README.md#check-graphics) and [hosting the game](README.md#deploy-to-a-static-host-or-cdn). [Simulation and balance](simulation.md) covers controlled runs and measured results.
