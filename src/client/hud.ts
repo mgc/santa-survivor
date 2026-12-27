@@ -158,8 +158,18 @@ export function createHud(camera: Camera, send: Send, menuChanged: () => void) {
   let ribbonLeft = 0,
     lastVisible = 0
   let previous: World | undefined
-  const station = menus(send, menuChanged, navigate, selectPaper)
+  const station = menus(send, menuChanged, navigate, selectPaper, toggleFullscreen)
   controls.onclick = () => station.open('help')
+
+  async function toggleFullscreen() {
+    try {
+      // Include the game canvas and all of its HTML controls and menus.
+      if (document.fullscreenElement) await document.exitFullscreen()
+      else await document.documentElement.requestFullscreen()
+    } catch {
+      toast('Fullscreen unavailable here')
+    }
+  }
 
   function selectPaper(choice: string, toy?: string) {
     if (!state || !local || !paper.choose(state, choice)) return
@@ -243,6 +253,10 @@ export function createHud(camera: Camera, send: Send, menuChanged: () => void) {
     if (e.target === cabin && cabin.inert) cabin.hidden = true
   }
   function key(code: string, latest?: World) {
+    if (code === 'KeyL') {
+      void toggleFullscreen()
+      return true
+    }
     if (code === 'KeyK') {
       toggleMusic()
       toast(musicMuted() ? 'Music off' : muted() ? 'Music on · N to unmute sound' : 'Music on')

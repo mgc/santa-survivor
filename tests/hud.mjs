@@ -46,6 +46,11 @@ const hidden = (sel) => page.locator(sel).waitFor({ state: 'hidden' })
 const text = (sel, term) =>
   page.locator(sel).filter({ hasText: term }).waitFor({ state: 'visible' })
 const key = (code) => page.keyboard.press(code)
+const fullscreen = (on) =>
+  page.waitForFunction(
+    (active) => document.fullscreenElement === (active ? document.documentElement : null),
+    on,
+  )
 const shot = (name) => page.screenshot({ path: folder + '/hud-' + name + '.png' })
 async function until(ok) {
   const end = Date.now() + 7000
@@ -125,6 +130,25 @@ try {
   await text('#join-hint', 'Invite 1–5 friends')
   await fit('#lobby .panel,#difficulty,#ready')
   await shot('lobby')
+  await page.evaluate(() => {
+    document.documentElement.requestFullscreen = async () => {
+      throw new TypeError('Denied')
+    }
+  })
+  await key('l')
+  await text('#note', 'Fullscreen unavailable')
+  await fullscreen(false)
+  await page.evaluate(() => delete document.documentElement.requestFullscreen)
+  await key('l')
+  await fullscreen(true)
+  await click('#controls')
+  await text('[data-fullscreen]', 'Exit fullscreen')
+  await text('[data-fullscreen] kbd', 'L')
+  await click('[data-fullscreen]')
+  await fullscreen(false)
+  await key('x')
+  await visible('#ready')
+  mark('L enters fullscreen with the whole lobby, and Controls can exit it.')
   const t = game.room
   for (let i = 1; i < 6; i++) crew.push(await t.join())
   function send(player, action = 'ready', choice) {
@@ -187,7 +211,14 @@ try {
   assert.doesNotMatch(await page.innerText('#modal'), /wolf bites|explosive|ramming|instant blast/i)
   await fit('#modal .panel, #modal .menu-body.help')
   await shot('controls')
+  await click('[data-fullscreen]')
+  await fullscreen(true)
+  await text('[data-fullscreen]', 'Exit fullscreen')
   await key('x')
+  await key('l')
+  await fullscreen(false)
+  await visible('#play')
+  mark('Fullscreen can start in Help and end during play without leaving the shift.')
   // A blocked queue and cancellation while the shared chest is empty.
   t.pose(0, mill.x, mill.z + 1.75)
   await text('#prompt', 'Magic Mill')

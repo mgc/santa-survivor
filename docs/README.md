@@ -6,7 +6,6 @@
 | [Implementation specification](santa-survivor-implementation.md) | Browser simulation, Automerge synchronization, rendering, testing and publishing |
 | [Simulation and balance](simulation.md) | Tuning values, campaign measurements, travel times and the limits of automated playtests |
 | [Combat playtest](wolf-combat.md) | Guard and dodge timing, weapon comparisons and encounter checks |
-| [Playtest and development notes](santa-survivor-notes.md) | Decisions from ten project threads, with gameplay and engineering changes listed separately |
 
 See the [project README](../README.md) to start a room, run a practice fight or build the game.
 

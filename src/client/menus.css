@@ -269,6 +269,14 @@
   font-size: 0.88rem;
   margin-top: 0.45rem;
 }
+.help button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.23em;
+  vertical-align: middle;
+  height: 2em;
+  margin-top: 0.35rem;
+}
 .menu-body .line,
 .binding {
   border-bottom: 1px solid #c5d2d22b;

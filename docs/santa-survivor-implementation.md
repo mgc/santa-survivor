@@ -2,7 +2,7 @@
 
 This spec covers the campaign and combat practice on the `automerge-coop` branch. Run commands from the repository root. The Git tag `last-colyseus` preserves the earlier server-based version.
 
-Read the [game specification](santa-survivor.md) for the player contract, costs, tuning and controls. The [change review](santa-survivor-notes.md) records which playtest decisions led here.
+Read the [game specification](santa-survivor.md) for gameplay rules, costs, tuning and controls.
 
 [Runtime](#runtime) · [Replication](#replication-and-ownership) · [Simulation](#simulation-and-calendar) · [Workshop](#workshop-and-inventory) · [World](#movement-harvesting-and-combat) · [Presentation](#presentation) · [Build and tests](#build-and-verification)
 

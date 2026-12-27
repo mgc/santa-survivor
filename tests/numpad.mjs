@@ -21,6 +21,7 @@ try {
   assert.equal(await toggle.getAttribute('aria-checked'), 'false')
   await toggle.click()
   await text('.help', '5 forward')
+  await text('[data-fullscreen] kbd', 'L')
   await text('[data-close] kbd', 'Num .')
   assert.equal(await toggle.getAttribute('aria-checked'), 'true')
   await shot(red, 'controls')

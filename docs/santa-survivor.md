@@ -6,7 +6,7 @@ Two to six friends have five shifts to fill Santa’s orders. Make the toys, wra
 
 [Run](#run-structure) · [First gift](#first-gift) · [Workshop](#workshop-and-magic) · [Orders](#orders-and-deliveries) · [Forest](#forest-and-hauling) · [Scoring](#nightly-scoring) · [Dream Upgrades](#the-snowflake) · [Combat](#elves-and-damage) · [Endings](#christmas-eve) · [Controls](#controls) · [Playtests](#playtest-checks)
 
-This spec describes the current game. The [implementation spec](santa-survivor-implementation.md) explains how it works. The [playtest and development notes](santa-survivor-notes.md) separate gameplay decisions from engineering work. See [art direction](README.md#art-direction) for the visual references.
+This spec describes the current game. The [implementation spec](santa-survivor-implementation.md) explains how it works. See [art direction](README.md#art-direction) for the visual references.
 
 ## Vision
 
@@ -330,6 +330,7 @@ Open **Controls** with **H** to switch to the saved left-handed numpad layout. T
 | Guard | Right click | Right click |
 | Map and orders, guide or clear marker | M, J | Same or Up, Down |
 | Invite, controls, mute all, mute music | I, H, N, K | Same |
+| Toggle fullscreen | L or the Fullscreen button in Controls | Same |
 
 Click to capture the mouse or drag to look around. **X** closes a menu and resumes the previous look mode. **Esc** releases browser capture. Pin a destination on the map to follow a specific trail or resource.
 

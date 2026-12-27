@@ -139,7 +139,8 @@ On the separate arrow keys, **←** attacks, **→** snatches, **↑** opens the
 | Left click or C | Chop or mine, swing at a foe in reach, use a weapon, help the current mill job with a matching tool or snip at the table. Your first click also captures the mouse |
 | M, J | View map, stock and orders, pin a destination, toggle or clear guidance |
 | I | Copy the current room invite at any point |
-| H | Open help and audio settings |
+| H | Open help, fullscreen and audio settings |
+| L | Toggle fullscreen in the lobby, campaign or practice. You can also click **Fullscreen** in Controls. |
 | N, K | Toggle all audio with N or only the score with K. Each browser remembers its own settings |
 
 The lobby plays quiet music over forest sounds. If your browser pauses audio, click **Enable sound** or press a key. A bell marks a new arrival and a higher note marks a ready vote. Listen for the wolf pack at dusk. Music enters briefly at dawn, rises as the bell approaches, softens during Dream Upgrades and swells with Santa’s attacks. Most of a shift leaves room for the wind, falling snow, bird calls and workshop sounds. See the [field recordings and music credits](THIRD_PARTY.md).

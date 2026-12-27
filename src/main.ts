@@ -241,7 +241,7 @@ addEventListener('keydown', (e) => {
       return
     }
     if (
-      !['KeyH', 'KeyK', 'KeyN'].includes(code) &&
+      !['KeyH', 'KeyK', 'KeyL', 'KeyN'].includes(code) &&
       (state.drill !== 'live' || /^(Key[JM]|Tab|Digit)/.test(code))
     )
       return

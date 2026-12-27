@@ -21,6 +21,10 @@ try {
   }
 
   await selected('axe')
+  await key(red, 'l')
+  await page.waitForFunction(() => document.fullscreenElement === document.documentElement)
+  await key(red, 'l')
+  await page.waitForFunction(() => !document.fullscreenElement)
   await key(red, 'h')
   const pad = page.getByRole('switch', { name: 'Left-handed numpad' })
   await pad.click()
