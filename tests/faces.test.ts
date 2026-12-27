@@ -313,6 +313,38 @@ test('Only the finishing player smirks, including chain reactions and a falling 
   assert.equal(s.corpses.at(-1)?.by, a.id)
 })
 
+test('Every elf looks with both eyes, closes both for a blink and only one for a wink', () => {
+  for (let seat = 0; seat < 6; seat++) {
+    for (const light of [true, false]) {
+      const { eyes } = sculpt(seat, light)
+      const rest = eyes.attributes.position
+      const poses = eyes.morphAttributes.position!
+      const left = poses[targets.indexOf('Left')]
+      const right = poses[targets.indexOf('Right')]
+      let winking = 0
+      for (const side of [-1, 1]) {
+        // Only the dark marks follow a glance. Find them independently of
+        // tessellation, then measure how tall each is after applying a pose.
+        const pupil: number[] = []
+        for (let i = 0; i < rest.count; i++) {
+          if (rest.getX(i) * side <= 0 || left.getX(i) === 0) continue
+          assert(left.getX(i) > 0 && right.getX(i) < 0)
+          pupil.push(i)
+        }
+        assert(pupil.length > 0)
+        const height = (pose?: number) => {
+          const ys = pupil.map((i) => rest.getY(i) + (pose === undefined ? 0 : poses[pose].getY(i)))
+          return Math.max(...ys) - Math.min(...ys)
+        }
+        assert(height(targets.indexOf('Alarm')) > height())
+        assert(height(blink) < height() / 2)
+        if (height(wink) < height() / 2) winking++
+      }
+      assert.equal(winking, 1)
+    }
+  }
+})
+
 test('Steady poses skip GPU writes and an isolated blink changes only the eye prefix', () => {
   const parts = sculpt(0, true)
   const model = compact(parts)

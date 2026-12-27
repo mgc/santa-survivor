@@ -2,6 +2,7 @@ import * as T from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import { elf } from '../src/elf.ts'
+import { elf as previousElf } from 'reference-elf'
 import { newElf } from '../src/game/player.ts'
 import { Models } from '../src/models.ts'
 import { finishSurface } from '../src/surface.ts'
@@ -52,7 +53,7 @@ export async function stock(bytes, paintUrl) {
   return models
 }
 
-export function actor(models, seat, study) {
+export function actor(models, seat, style, makeElf = elf) {
   const scene = new T.Scene()
   const rim = new T.DirectionalLight(0xffdb94, 3.8)
   rim.position.set(-3, 2, 2)
@@ -76,7 +77,7 @@ export function actor(models, seat, study) {
   scene.add(key, key.target, fill, rim, new T.HemisphereLight(0xfff5ff, 0xeac8ef, 1.48))
   const player = newElf(seat)
   Object.assign(player, { x: 0, z: -6, aim: 0, face: 0, yaw: 0 })
-  const rig = elf(scene, models, seat, study ? 'portrait' : 'original')
+  const rig = makeElf(scene, models, seat, style)
   const expressive = rig.face
   const car = models.make('Roadster', rig.load, 0, 0.019, 0, 0.857)
   const item = { kind: 'car', id: 1 }
@@ -119,11 +120,20 @@ export function studio(canvas, models) {
   renderer.shadowMap.type = T.PCFShadowMap
   const camera = new T.PerspectiveCamera(25, 1, 0.03, 30)
   const cast = new Map()
-  function pair(seat) {
-    if (!cast.has(seat)) cast.set(seat, [actor(models, seat, false), actor(models, seat, true)])
-    return cast.get(seat)
+  function pair(seat, reference = 'Original') {
+    if (!cast.has(seat)) {
+      cast.set(seat, {
+        Original: [actor(models, seat, 'original'), actor(models, seat, 'portrait')],
+      })
+    }
+    const actors = cast.get(seat)
+    if (reference === 'Previous' && previousElf !== elf) {
+      actors.Previous ??= [actor(models, seat, 'portrait', previousElf), actors.Original[1]]
+      return actors.Previous
+    }
+    return actors.Original
   }
-  function draw({ seat, time, expression, action, view, angle, tilt, solo, zoom = 1 }) {
+  function draw({ seat, reference, time, expression, action, view, angle, tilt, solo, zoom = 1 }) {
     const { width, height } = canvas
     const w = solo ? width : Math.floor(width / 2)
     camera.aspect = w / height
@@ -139,7 +149,7 @@ export function studio(canvas, models) {
 
     camera.updateProjectionMatrix()
     renderer.setScissorTest(true)
-    const actors = pair(seat)
+    const actors = pair(seat, reference)
     for (const i of solo ? [1] : [0, 1]) {
       const { scene, sample } = actors[i]
       sample(time, expression, action)
@@ -155,5 +165,5 @@ export function studio(canvas, models) {
       renderer.render(scene, camera)
     }
   }
-  return { draw, renderer, pair }
+  return { draw, renderer, pair, hasPrevious: previousElf !== elf }
 }

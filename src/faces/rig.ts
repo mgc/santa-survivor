@@ -20,6 +20,7 @@ function template(seat: number) {
 }
 // Keep a single fitted cap per color alongside the original comparison
 // mesh. Only the brim positions differ. All other buffers stay shared.
+const brim = 1.447
 export function fittedCap(m: Models, seat: number) {
   const key = 'FittedCap' + seat
   if (!m.meshes.has(key)) {
@@ -30,7 +31,7 @@ export function fittedCap(m: Models, seat: number) {
       geometry.setAttribute(name, attr)
     const positions = original.getAttribute('position').clone()
     for (let i = 0; i < positions.count; i++) {
-      if (positions.getX(i) > -0.38 && positions.getY(i) < 1.447) positions.setY(i, 1.447)
+      if (positions.getX(i) > -0.38 && positions.getY(i) < brim) positions.setY(i, brim)
     }
     geometry.setAttribute('position', positions)
     m.meshes.set(key, geometry)
@@ -54,7 +55,7 @@ export function buildFace(
   neck.add(face)
   face.add(cap)
   cap.scale.set(1.026, 1, 1.023)
-  cap.position.set(0, center + 0.096 - 1.439, -forward * 0.72)
+  cap.position.set(0, center + 0.083 - brim, -forward * 0.72)
   const parts = light ? template(seat) : sculpt(seat)
   const lite = light ? compact(parts) : null
   function add(name: string, geometry: T.BufferGeometry) {

@@ -1,6 +1,8 @@
 # Character lab
 
-[See game reactions](../evidence/characters/events.mp4) · [Open the offline studio](../evidence/characters/index.html) · [Compare the workflows](../docs/characters.md) · [Jump to measurements](#performance)
+[Open the offline studio](../evidence/characters/index.html) · [Compare three faces](../evidence/characters/faces.jpg) · [See the crew in the yard](../evidence/characters/row-simple.jpg) · [View six expressions](../evidence/characters/expressions.jpg)
+
+In the studio, **B** always shows the simplified elf. Set **A** to **Original** for the first static face or **Previous** for the animated face from `848fbb5`. Try **Rest**, **Focus** and **Alarm** with the camera fixed. The old and new animated heads follow the same clock. **Save GLB** exports B.
 
 The local game uses the lighter version of all six faces. From the root of this worktree run `pnpm dev`, then open [the yard](http://127.0.0.1:4210/). Open the room’s invite link in a second browser profile to try eye contact. Stand one or two elf heights apart and turn to look back at the other elf. A fixed stare gets a short greeting and then a pause. A threat or a job can interrupt it.
 
@@ -10,7 +12,7 @@ The local game uses the lighter version of all six faces. From the root of this 
 
 - [Sculpt](../src/faces/head.ts) and [geometry](../src/faces/geometry.ts) generate the six heads in the original costume palette. Repeat the same vertex order for every shape. The ear and mouth mesh has six poses. The eye mesh adds Blink, Wink, Left and Right. Closing a lid replaces the open eye while the mouth can finish its grin.
 - The [rig](../src/faces/rig.ts) pivots the head and cap together just below the jaw. The brim is fitted once per color. Existing body IK, walking, cape, mittens, attack timing, lighting, outline and shadow passes still run. The [vacation scene](../src/holiday.ts) uses a smiling pose with its own sunglasses.
-- The [compact mesh](../src/faces/light.ts) puts the eyes first, the other moving features next, then the static hair and skull. The game blends 1,147 moving vertices per elf. A position and normal update costs at most 27,528 bytes per elf, or 16,992 for just the eyes. A held expression needs no new upload. Previous edits survive temporary culling.
+- The [compact mesh](../src/faces/light.ts) puts the eyes first, the other moving features next, then the static hair and skull. The simplified head has 511 moving vertices per elf, down from 1,147. A position and normal update costs at most 12,264 bytes per elf, or 7,056 for just the eyes. A held expression needs no new upload. Previous edits survive temporary culling.
 - [Attention](../src/faces/attention.ts) checks distance, facing, obstacles and terrain approximately ten times per second. Another player has to be within 3.85 metres, in front and looking back within about 21 degrees horizontally. Camera yaw is available to peers. Vertical mouse pitch is private, so the height difference between players serves as a check.
 - The [reaction mixer](../src/faces/reactions.ts) blends the eyes, neck and face at frame rate. A seat change, a new round or a large clock discontinuity resets the history. Blinks and lobby gestures run locally on independent clocks and may differ between browsers. No face weights travel over the network.
 - Successful deliveries and machine results travel briefly with [existing poses](../src/coop/motion.ts). [Damage](../src/game/damage.ts) records the attacker on the fall, including arrows, grenades, ignited barrels and crows. Each client can play the right celebration. The match clock and simulation randomness stay separate from facial animation.
@@ -18,11 +20,13 @@ The local game uses the lighter version of all six faces. From the root of this 
 
 ## Ways to review the art
 
+The studio, expression sheet and Red GLB show the simplified faces. The films, lobby stills and [performance measurements](#performance) document the previous animated design.
+
 The [game reel](../evidence/characters/events.mp4) uses the lightweight mesh and the same update path as a match. [The camera script](events.js) stages eye contact, a wolf, a stalled mill and a delivery. It checks the resulting cues. The [lobby clip](../evidence/characters/waiting.mp4) plays one uninterrupted waiting round, with joins and departures scripted at 60 Hz. The studio and Red and Blue films are directed separately.
 
 | File | What to check |
 | --- | --- |
-| [A/B studio](../evidence/characters/index.html) | Open the single HTML file in a WebGL 2 browser. Try **Carry**, drag to profile, zoom with the wheel, or double-click to reset. **1–6** switches elves. **Solo B** isolates the detailed head. The controls and assets work offline. |
+| [A/B studio](../evidence/characters/index.html) | Open the single HTML file in a WebGL 2 browser. Try **Carry**, drag to profile, zoom with the wheel, or double-click to reset. **1–6** switches elves. **Solo B** isolates the simplified head. The controls and assets work offline. |
 | [Red and Blue](../evidence/characters/alibi.mp4) | A short exchange with directed gaze and pauses in the workshop yard. |
 | [Before and after](../evidence/characters/elves.mp4) | Identical body animation and lighting on both sides. Watch the cap when either elf turns. |
 | [Expression sheet](../evidence/characters/expressions.jpg) | Compare the eyebrow angles, ear silhouette, mouth and eye shapes. |
@@ -67,15 +71,19 @@ The [startup test](../tests/graphics-start.mjs) alternated six fresh Chromium pr
 
 ## Reproduce
 
+To include **Previous** in the offline studio, pass the path to a checkout of the earlier animated rig. The checked-in viewer uses the source from `848fbb5`. Both models use the current costume pack. Without a path, the build still compares **Original** and **Simplified**.
+
 Use Node 24 and pnpm 10 from the repository root. To repeat the measurements after the merge, use a scratch copy of this guide’s revision with the source, public assets and art from `866b3e8`. Later art changes can affect both screenshots and timings. The app and the study use the same dependencies. The benchmark needs hardware WebGL 2 with timer queries. The commands below use this project's Linux graphics launcher. On a desktop with a working display, the study commands can also run as plain Node scripts. The films require FFmpeg with libx264.
 
 ```sh
 pnpm install --frozen-lockfile
+mkdir -p .work/characters/previous
+git archive 848fbb5 src | tar -x -C .work/characters/previous
+node characters/build.mjs .work/characters/previous
 pnpm build
 pnpm test
 pnpm test:lobby
 pnpm test:hud
-node characters/build.mjs
 node characters/inspect.mjs public/models/cast.glb evidence/characters/Red-Idle-Sequence.glb
 source scripts/graphics.sh
 function run_character_study() {

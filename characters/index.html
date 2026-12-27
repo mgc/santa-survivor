@@ -15,8 +15,14 @@
 <div id="stage">
   <div class="sky"></div>
   <canvas id="stage3d" aria-label="Drag to turn the elves. Scroll to zoom." tabindex="0"></canvas>
-  <div class="tag left"><i>A</i> Graphics lab</div>
-  <div class="tag right"><i>B</i> Expression rig</div>
+  <label class="tag left">
+    <i>A</i>
+    <select id="reference" aria-label="Reference face" disabled>
+      <option>Original</option>
+      <option>Previous</option>
+    </select>
+  </label>
+  <div class="tag right"><i>B</i> Simplified</div>
   <span id="message" role="status">Opening the workshop…</span>
   <div class="tip">Drag to turn &nbsp; · &nbsp; Scroll to zoom</div>
   <div id="tools">

@@ -13,6 +13,27 @@ const browser = await launch()
 try {
   const page = await browser.open(1440, 900)
   const show = async (options) => page.evaluate((opts) => window.study.show(opts), options)
+  const reference = page.getByRole('combobox', { name: 'Reference face' })
+  const hasPrevious = await page.evaluate(() => window.study.lab.hasPrevious)
+  assert.equal(await reference.isEnabled(), hasPrevious)
+  if (hasPrevious) {
+    await show({ time: 3.2, angle: -0.35, expression: 'Doubt' })
+    await reference.selectOption('Previous')
+    await page.waitForFunction(() => {
+      const { lab, state } = window.study
+      const [a, b] = lab.pair(state.seat, state.reference)
+      return (
+        state.reference === 'Previous' &&
+        a.rig.root.visible &&
+        a.expressive &&
+        b === lab.pair(state.seat)[1]
+      )
+    })
+    const { time, angle, expression } = await page.evaluate(() => window.study.state)
+    assert.deepEqual([time, angle, expression], [3.2, -0.35, 'Doubt'])
+    await reference.selectOption('Original')
+    await show({ angle: 0.158 })
+  }
   for (let i = 0; i < 6; i++) {
     const action = ['Idle', 'Carry', 'Run', 'Cheer', 'Idle', 'Carry'][i]
     await show({ seat: i, action, time: 1.6, expression: 'Sequence' })
