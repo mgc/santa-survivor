@@ -72,14 +72,16 @@ function complete(s: World) {
   s.made++
   return { id, kind }
 }
-export function takeToy(s: World, p: Elf) {
+export function takeToy(s: World, p: Elf, coordinator = true) {
   const m = s.mill
   if (s.phase !== 'working' || (!m.output.length && !emerging(s))) return
   if (!preparePickup(s, p)) return
   // Empty the front of the chute first. An early handoff completes the
   // same paid serial that would otherwise roll into the chute.
   p.hand = m.output.shift() ?? complete(s)
-  start(s)
+  // Only one peer may debit the next job, even if the timer fires
+  // concurrently with this pickup.
+  if (coordinator) start(s)
 }
 
 export function contributing(s: World, p: Elf) {
@@ -265,7 +267,7 @@ export function assist(p: Elf, s: World) {
   )
     return 'Snip faster'
 }
-export function boost(s: World, p: Elf, id?: number) {
+export function boost(s: World, p: Elf, id?: number, coordinator = true) {
   if (!assist(p, s) || (p.boostAt && s.now - p.boostAt < tune.clickDelay)) return
   if (p.hand?.kind === 'scissors') {
     if (
@@ -283,5 +285,7 @@ export function boost(s: World, p: Elf, id?: number) {
     j.finish = Math.max(s.now, j.finish - tune.clickGain)
   }
   p.boostAt = s.now
-  finishJobs(s, s.now)
+  // Guests publish the shortened deadline. A second call to finishJobs
+  // could append this serial twice or spend the next batch twice.
+  if (coordinator) finishJobs(s, s.now)
 }

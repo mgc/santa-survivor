@@ -451,7 +451,7 @@ export class Shift {
         return
       }
       case 'e':
-        return use(p, s, undefined, m.choice)
+        return use(p, s, undefined, m.choice, this.coordinator)
       case 'x':
         releaseHand(s, p)
         return
@@ -494,7 +494,7 @@ export class Shift {
           }
           fire(s, p, k)
           if (p.melee && p.melee.at === s.now) u.pending = s.now
-        } else boost(s, p, m.id)
+        } else boost(s, p, m.id, this.coordinator)
         return
       }
     }

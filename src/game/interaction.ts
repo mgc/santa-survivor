@@ -330,7 +330,7 @@ export function toolSite(p: Elf, q?: Target) {
   )
     return patch.id
 }
-export function use(p: Elf, s: World, site?: string, paper?: string) {
+export function use(p: Elf, s: World, site?: string, paper?: string, coordinator = true) {
   if (p.useAt && s.now - p.useAt < tune.pickDelay) return
   let q = target(p, s)
   // A tool click names the patch shown when it was pressed. A late click
@@ -381,7 +381,7 @@ export function use(p: Elf, s: World, site?: string, paper?: string) {
     case 'gather':
       return harvest(s, p, q.patch!)
     case 'mill':
-      takeToy(s, p)
+      takeToy(s, p, coordinator)
       break
     case 'chest':
       return store(s, p)

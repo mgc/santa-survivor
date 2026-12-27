@@ -3,7 +3,7 @@ import { ingredientIds, type Ingredient } from '../game/items.ts'
 import { newElf, type Elf } from '../game/player.ts'
 import type { Enemy, World } from '../game/world.ts'
 import type { Shift } from '../game/shift.ts'
-import { match } from '../game/orders.ts'
+import { match, toysOutsideMill } from '../game/orders.ts'
 import { stickTrees } from '../game/yard.ts'
 import { syncBarrels } from '../game/drops.ts'
 import { dismount, seatRiders, syncStacks } from '../game/hauling.ts'
@@ -224,6 +224,7 @@ function readSleds(s: World, rows: Shared['sleds'], placed: GameDoc['placed']) {
 export class Projection {
   private previous!: Shared
   private excessDrops: number[] = []
+  private excessOutput: number[] = []
   private stock!: World['stock']
   private health!: Map<number, number>
   private owners!: Record<string, string>
@@ -290,6 +291,18 @@ export class Projection {
         doc.world.dropped.splice(i, 1)
       })
     this.excessDrops = []
+    for (const i of this.excessOutput)
+      edits.push((doc) => {
+        doc.world.mill.output.splice(i, 1)
+      })
+    this.excessOutput = []
+    // An early guest pickup publishes the hand immediately. Writing null
+    // over the running job could erase the coordinator's next paid job.
+    // Keep the document baseline until the coordinator settles the claim.
+    if (!game.coordinator && this.previous.mill.running && !next.mill.running && !fresh) {
+      next.mill.running = this.previous.mill.running
+      next.made = this.previous.made
+    }
     diff(this.previous, next, ['world'], edits)
     if (game.coordinator) diff(this.calendar, game.calendar(), ['calendar'], edits)
     diff(this.owners, holders(s), ['owners'], edits)
@@ -387,6 +400,26 @@ export class Projection {
         return false
       })
     }
+    // A pickup and a timed completion edit different properties. Prefer
+    // the serial that has already left the mill, even if it has since been
+    // wrapped or delivered. Preserve the order of unrelated chute entries.
+    if (s.fold && w.parked[s.fold.toy.id]) s.fold = null
+    this.excessOutput = []
+    if (s.mill.running || s.mill.output.length) {
+      const seen = new Set([...parked, ...toysOutsideMill(s)].map((t) => t.id))
+      s.mill.output = s.mill.output.filter(({ id }, i) => {
+        if (seen.has(id)) {
+          this.excessOutput.unshift(i)
+          return false
+        }
+        seen.add(id)
+        return true
+      })
+      if (s.mill.running && seen.has(s.mill.running.id)) {
+        s.mill = { ...s.mill, running: null }
+        s.made++
+      }
+    }
     if (s.phase === 'working')
       for (const toy of parked) {
         const line = match(s, toy.kind)
@@ -415,6 +448,11 @@ export class Projection {
     this.remember(game)
     // Diff against the stored counts and claims to persist any corrections.
     // A later dismount must not promote a stale claim.
+    if (w.mill.running && !s.mill.running) {
+      this.previous.mill.running = w.mill.running
+      this.previous.made = w.made
+    }
+    if (w.fold && !s.fold) this.previous.fold = w.fold
     this.previous.patches = w.patches
     this.previous.sleds = w.sleds
     for (const { id, sled, pushing } of Object.values(w.players)) {

@@ -32,8 +32,11 @@ export function starLit(s: World) {
 }
 
 export function goods(s: World) {
+  return [...s.mill.output, ...toysOutsideMill(s)]
+}
+
+export function toysOutsideMill(s: World) {
   return [
-    ...s.mill.output,
     ...s.shelf,
     s.fold?.toy,
     ...Object.values(s.players).map((p) => p.hand),
