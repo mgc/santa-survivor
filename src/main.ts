@@ -432,6 +432,7 @@ async function connect(session = new Session()) {
   try {
     room = await enterRoom(id, session)
   } catch (e) {
+    session.terminate()
     const { title, hint, retry } = inviteError(e)
     return fail(title, hint, retry)
   }

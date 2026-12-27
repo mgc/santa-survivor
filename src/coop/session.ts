@@ -27,22 +27,19 @@ export class Session {
   send(type: string, data: unknown) {
     this.worker.postMessage({ type, data })
   }
+  private close = () => this.worker.postMessage({ type: 'close' })
   terminate() {
+    removeEventListener('pagehide', this.close)
     this.worker?.terminate()
   }
   async open(room: string, id: string) {
     const error = await this.ready
-    if (error) {
-      this.terminate()
-      throw error
-    }
+    if (error) throw error
     return new Promise<Session>((resolve, reject) => {
-      const close = () => this.worker.postMessage({ type: 'close' })
       const fail = (reason: string) => {
-        removeEventListener('pagehide', close)
+        if (!this.roomId) return reject(new Error(reason))
         this.terminate()
-        if (this.roomId) this.handlers.leave?.()
-        else reject(new Error(reason))
+        this.handlers.leave?.()
       }
       this.worker.onerror = (e) => fail(e.message)
       this.worker.onmessage = ({ data: { type, data } }) => {
@@ -58,7 +55,7 @@ export class Session {
       }
       const url = import.meta.env.VITE_SYNC_URL || 'wss://subduction.sync.inkandswitch.com'
       const practice = new URLSearchParams(location.search).has('practice')
-      addEventListener('pagehide', close, { once: true })
+      addEventListener('pagehide', this.close, { once: true })
       this.worker.postMessage({ room, id, url, practice })
     })
   }
