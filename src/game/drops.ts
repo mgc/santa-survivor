@@ -10,7 +10,7 @@ import type { Patch } from './yard.ts'
 // reach of the cutter. Never place a piece inside the trunk or vein.
 export function harvestDrop(s: World, p: Elf, patch: Patch) {
   const dir = forward(p.aim)
-  const radius = patch.item === 'wood' ? 0.68 : 1.05
+  const radius = patch.radius ?? (patch.item === 'wood' ? 0.68 : 1.05)
   const from = { x: patch.x - radius * dir.x, z: patch.z - radius * dir.z }
   const item = { kind: 'bundle' as const, id: ++s.serial, items: [patch.item] }
   const piece = { from, item, at: s.now, source: patch.id }

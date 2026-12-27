@@ -303,7 +303,7 @@ const subjects = [
         'crows',
         'The roost above Timber Run',
         'Two-player fixture',
-        'On each of days two through four the ridge has a 50% chance of hosting three crows. An angry crow follows a moving elf into its dive. Contact costs 15 health. There is no target marker.',
+        'On each of days two through four the ridge has an 80% chance of hosting three crows. An angry crow follows a moving elf into its dive. Contact costs 15 health. There is no target marker.',
       ],
       [
         'woodcutters',

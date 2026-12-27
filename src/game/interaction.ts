@@ -10,7 +10,7 @@ import { stage } from './orders.ts'
 import type { Elf } from './player.ts'
 import { tune } from './rules.ts'
 import { live, online, type Barrel, type Drop, type World, type Sled } from './world.ts'
-import { bench, mill, chest, wrap, patches, tree, nearby, type Patch } from './yard.ts'
+import { bench, mill, chest, wrap, patches, tree, nearby, stickTrees, type Patch } from './yard.ts'
 export { assist } from './machine.ts'
 export { placement, type Placement } from './inventory.ts'
 
@@ -21,7 +21,6 @@ export type Target = {
   kind:
     | 'revive'
     | 'tree'
-    | 'sapling'
     | 'drop'
     | 'gather'
     | 'mill'
@@ -94,9 +93,40 @@ function atStation(p: Elf, s: World, k: Station): Target {
 }
 
 export function harvestLabel(a: Patch) {
+  if (a.tool && a.item === 'stick') return 'Chop sticks'
   if (a.tool) return a.tool === 'axe' ? 'Chop oak wood' : 'Mine ore'
   return 'Take ' + ingredients[a.item].singular
 }
+
+export function remaining(s: World, patch: Patch) {
+  return s.patches[patch.id] ?? patch.capacity
+}
+
+function aimedSite(s: World, p: Elf) {
+  const tool = p.hand?.kind
+  if (p.on || (tool !== 'axe' && tool !== 'pickaxe')) return
+  let best: Patch | undefined
+  let score = Infinity
+  // Pick the trunk under the crosshair when two trees are in reach.
+  for (const obstacle of nearby(p.x, p.z)) {
+    if (!obstacle.site) continue
+    const a = stickTrees.get(obstacle.site) ?? toolPatches.get(obstacle.site)
+    if (
+      !a ||
+      a.tool !== tool ||
+      !remaining(s, a) ||
+      !aiming(p, a, tune.reach.patch, toolArc, a.id, s)
+    )
+      continue
+    const offset = Math.abs(Math.sin(bearing(p, a) - p.yaw)) * dist(p, a)
+    if (offset < score) {
+      best = a
+      score = offset
+    }
+  }
+  return best
+}
+const toolPatches = new Map(patches.filter((p) => p.tool).map((p) => [p.id, p]))
 
 function harvestBlock(s: World, p: Elf, patch: Patch) {
   if (p.on && !patch.high) return 'Climb down to gather from the ground'
@@ -117,7 +147,7 @@ function harvestBlock(s: World, p: Elf, patch: Patch) {
   }
   if (patch.tool && p.hand?.kind !== patch.tool) return 'Equip the ' + patch.tool
   if (!patch.tool && p.hand && p.hand.kind !== 'bundle' && !canStow(p.hand)) return full
-  if (!s.patches[patch.id]) return 'This patch is spent'
+  if (!remaining(s, patch)) return 'This patch is spent'
 }
 
 function harvest(s: World, p: Elf, patch: Patch) {
@@ -134,7 +164,7 @@ function harvest(s: World, p: Elf, patch: Patch) {
       z: patch.z,
       from: { x: p.x, z: p.z },
     })
-    s.patches[patch.id]--
+    s.patches[patch.id] = remaining(s, patch) - 1
     harvestDrop(s, p, patch)
     return
   }
@@ -221,17 +251,9 @@ export function target(p: Elf, s: World): Target | undefined {
   const drops = s.dropped
     .filter((c) => s.now >= c.at + flightTime(c) && near(p, c, tune.reach.drop, undefined, s))
     .sort((a, b) => dropScore(p, a) - dropScore(p, b))
+  const cut = aimedSite(s, p)
   if (drops.length && !p.on) {
-    const tool = p.hand?.kind
-    const cut =
-      tool === 'axe' || tool === 'pickaxe'
-        ? patches.find(
-            (a) =>
-              a.tool === tool &&
-              s.patches[a.id] &&
-              aiming(p, a, tune.reach.patch, toolArc, a.id, s),
-          )
-        : undefined
+    // A load set down beside a trunk must not displace its chop prompt.
     const drop = cut
       ? drops.find((d) => d.source === cut.id)
       : available
@@ -242,12 +264,12 @@ export function target(p: Elf, s: World): Target | undefined {
         drop.source && drop.item.kind === 'bundle'
           ? drop.item.items[0] === 'wood'
             ? 'log'
-            : 'ore'
+            : ingredients[drop.item.items[0]].singular
           : itemName(drop.item)
       return { kind: 'drop', pos: drop, drop, cut, label: 'Pick up ' + name }
     }
-    if (cut) return { kind: 'gather', pos: cut, label: harvestLabel(cut), patch: cut }
   }
+  if (cut) return { kind: 'gather', pos: cut, label: harvestLabel(cut), patch: cut }
   if (available && !p.on && !p.y) {
     const barrel = s.barrels
       .filter(
@@ -291,19 +313,6 @@ export function target(p: Elf, s: World): Target | undefined {
   if (pos && p.hand)
     return { kind: 'place', pos, label: 'Place ' + itemName(p.hand), blocked: pos.blocked }
   if (best) return best
-  if (!p.on && p.hand?.kind === 'axe') {
-    for (const trunk of nearby(p.x, p.z)) {
-      if (trunk.site !== 'forest') continue
-      if (aiming(p, trunk, tune.reach.patch, 0.72, 'forest', s)) {
-        return {
-          kind: 'sapling',
-          pos: trunk,
-          label: 'Chop oak wood',
-          blocked: 'Too small · Chop a big oak tree',
-        }
-      }
-    }
-  }
   const drop = drops[0]
   if (drop && !p.on)
     return { kind: 'drop', pos: drop, drop, label: 'Pick up ' + itemName(drop.item), blocked: full }

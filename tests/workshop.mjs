@@ -172,20 +172,25 @@ try {
   )
   const pine = forest.find((q) => {
     const pos = { ...red.p, x: q.x, z: q.z + 1.7, yaw: 0, face: 0 }
-    return free(pos, 0.55, red.s) && target(pos, red.s)?.kind === 'sapling'
+    return free(pos, 0.55, red.s) && target(pos, red.s)?.patch?.id === q.id
   })
   assert(pine)
   await near(red, pine, 0, 1.7)
-  const hint = /Too small .*Chop a big oak tree/
-  await red.page.locator('#prompt').filter({ hasText: hint }).waitFor({ timeout: 1800 })
-  assert(await red.page.locator('#lesson').isHidden())
-  assert(await red.page.locator('#guide').isVisible())
-  await red.page.mouse.click(640, 360)
-  await untilAsync(() => red.page.locator('#prompt').evaluate((q) => q.getAnimations().length > 0))
-  assert(!(await red.page.locator('#note:visible').filter({ hasText: hint }).count()))
+  await red.page.locator('#prompt').filter({ hasText: 'Chop sticks' }).waitFor()
+  await red.page.locator('#guide:visible').filter({ hasText: 'Oak wood' }).waitFor()
   await shot(red, 'small-tree')
-  assert.equal(red.p.hand.id, drop.item.id)
-  note('An axe click at a small tree explains which oak to chop and keeps the tool equipped.')
+  for (let i = 1; i <= 4; i++) {
+    await until(() => red.s.now - red.p.chopAt >= tune.chopDelay)
+    await red.page.mouse.click(640, 360)
+    await both((a) => a.s.patches[pine.id] === 4 - i, 'small tree cut ' + i)
+    assert.equal(red.p.hand.id, drop.item.id)
+  }
+  await red.page.locator('#prompt').filter({ hasText: 'Pick up stick' }).waitFor()
+  await sleep(400)
+  await shot(red, 'small-stump')
+  await key(red, 'e')
+  await both((a) => a.s.players[red.p.id].hand?.items?.[0] === 'stick', 'picked up a stick')
+  note('Both players see four cuts, a spent small tree and a loose stick pickup.')
   // Interrupt a long fold mid-note. A completed wrap also silences the
   // lane above, but a phase transition must not leave it playing either.
   await near(blue, wrap)

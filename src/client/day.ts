@@ -8,6 +8,7 @@ import {
   target,
   toolSite,
   harvestLabel,
+  remaining,
   stationAt,
   assist,
   type Target,
@@ -298,14 +299,14 @@ function prompt(s: World, p: Elf, q: Target, paper: Finish) {
       '<kbd>Click</kbd><span>' +
       q.label +
       '<small>' +
-      s.patches[q.patch.id] +
+      remaining(s, q.patch) +
       ' left · Pick up each piece with E</small></span>'
     )
   }
   if (q.blocked && q.patch?.tool && t?.kind === 'bundle')
     return (
       '<span>Unload at the chest or a sled<small>' +
-      s.patches[q.patch.id] +
+      remaining(s, q.patch) +
       ' left here</small></span>'
     )
   if (q.blocked && q.patch?.tool && !t) {
@@ -352,7 +353,7 @@ function prompt(s: World, p: Elf, q: Target, paper: Finish) {
       (q.cut
         ? 'Click to keep ' + (q.cut.tool === 'axe' ? 'chopping' : 'mining') + ' · '
         : q.patch
-          ? s.patches[q.patch.id] + ' left · '
+          ? remaining(s, q.patch) + ' left · '
           : '') +
       (slot < 0
         ? 'Belt full · Drops ' + itemName(t)
@@ -376,7 +377,7 @@ function prompt(s: World, p: Elf, q: Target, paper: Finish) {
         : q.kind === 'mill' && contributing(s, p)
           ? 'The mill can use your bundle'
           : q.kind === 'gather' && q.patch
-            ? s.patches[q.patch.id] +
+            ? remaining(s, q.patch) +
               ' left' +
               (q.patch.high && !q.blocked ? ' · Q to climb down' : '')
             : q.kind === 'place' && !q.blocked
@@ -595,9 +596,7 @@ export function dayView(camera: Camera, paper: { readonly current: Finish }) {
     }
   }
   function objective(p: Elf, g: Guide | undefined, q: Target | undefined, measured?: Vec) {
-    // A sapling already explains what to chop. Keep the route to an
-    // oak visible without repeating its instructions above the player.
-    banner.hidden = !g?.tip || q?.kind === 'sapling'
+    banner.hidden = !g?.tip
     marker.hidden = !g
     if (!g) return
     if (!banner.hidden) html(banner, icon(g.icon) + '<span>' + g.tip + '</span>')
@@ -675,7 +674,7 @@ export function dayView(camera: Camera, paper: { readonly current: Finish }) {
     const px = clamp(pt.x, innerWidth * 0.21, innerWidth * 0.79)
     // Put the prompt below the object. Leave room to see the ribbon on a
     // dropped gift and the point of contact between a tool and its seam.
-    const low = q?.kind === 'drop' || q?.kind === 'gather' || q?.kind === 'sapling'
+    const low = q?.kind === 'drop' || q?.kind === 'gather'
     const py =
       pt.behind || centre
         ? innerHeight * 0.85

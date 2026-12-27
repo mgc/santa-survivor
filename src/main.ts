@@ -100,10 +100,8 @@ function stroke() {
     const aim = { ...p, yaw: follow.yaw }
     const at = target(aim, state)
     const choice = toolSite(aim, at)
-    if ((choice || at?.kind === 'sapling') && !shotTargets(state, aim, p.hand.kind).length) {
-      if (at?.kind === 'sapling') return toast(at.blocked!)
-      if (choice) return press({ key: 'click', choice })
-    }
+    if (choice && !shotTargets(state, aim, p.hand.kind).length)
+      return press({ key: 'click', choice })
     return press({ key: 'click' })
   }
   const id = p.hand?.kind === 'scissors' ? state.fold?.toy.id : state.mill.running?.id

@@ -67,7 +67,7 @@ export const designs: Record<Design, Plan> = {
   ),
   swiftMill: toy('Swift mill', 16, 'Shorten new production cycles by 25%.', 'wooden'),
   bigChute: toy('Long chute', 12, 'Hold six toys at the mill instead of three.', 'wooden'),
-  axe: bench('Tools', 'axe', 0, 'Chop big oaks for one log per swing. Pick up logs with E.'),
+  axe: bench('Tools', 'axe', 0, 'Chop oaks for logs and smaller trees for sticks. Pick up with E.'),
   pickaxe: bench(
     'Tools',
     'pickaxe',

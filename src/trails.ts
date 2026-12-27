@@ -9,6 +9,7 @@ import { elevation, trailDistance, routes, limits } from './game/terrain.ts'
 import {
   arch,
   birches,
+  birchTrees,
   bridge,
   cliffs,
   crane,
@@ -563,12 +564,13 @@ export function landmarks(scene: T.Scene, m: Models, shade: T.Texture, tracks: T
   stand.name = 'BirchPair'
   stand.receiveShadow = stand.castShadow = true
   const pose = new T.Object3D()
-  birches.forEach(([x, z], i) => {
+  const birchPoses = birches.map(([x, z], i) => {
     pose.position.set(x, elevation(x, z), z)
     pose.scale.setScalar(0.844 + r() * 0.35)
     pose.rotation.y = r() * 6
     pose.updateMatrix()
     stand.setMatrixAt(i, pose.matrix)
+    return pose.matrix.clone()
   })
   scene.add(stand)
   landmark(stand, -47, -19)
@@ -794,7 +796,16 @@ export function landmarks(scene: T.Scene, m: Models, shade: T.Texture, tracks: T
   const water = current(scene, m, shade, stones)
   const day = new T.Color(0xffcf88),
     night = new T.Color(0x7affdb)
-  return (now: number, me: Elf, eye: T.Vector3) => {
+  let counts: World['patches'] | undefined
+  return (now: number, me: Elf, eye: T.Vector3, s: World) => {
+    if (counts !== s.patches) {
+      counts = s.patches
+      stand.count = 0
+      for (const [i, tree] of birchTrees.entries()) {
+        if (counts[tree.id] !== 0) stand.setMatrixAt(stand.count++, birchPoses[i])
+      }
+      stand.instanceMatrix.needsUpdate = true
+    }
     water(now)
     // Treat the twisted arch as one piece. A circular cutaway through its
     // layered bark would expose the inside as you pass a support. Leave

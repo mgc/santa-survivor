@@ -279,3 +279,30 @@ test('Through the last second of the first day new arrivals can make extras and 
   assert.equal(learning(s), false)
   assert.equal(guidance(s, p, [late]), undefined)
 })
+
+test('tool guides skip loose pieces, stick trees and starter piles and retarget when a source runs out', () => {
+  for (const tool of ['axe', 'pickaxe'] as const) {
+    const { s, p } = morning()
+    const item = tool === 'axe' ? 'wood' : 'ore'
+    const sites = patches.filter((q) => q.tool === tool)
+    p.hand = { id: ++s.serial, kind: tool }
+    s.patches.wood = 10
+    const locate = () => guidance(s, p, [], undefined, false, true, true)
+    const pos = { x: -9, z: 9.5 }
+    Object.assign(p, pos)
+    s.dropped.push({
+      ...pos,
+      from: pos,
+      at: 0,
+      item: { id: ++s.serial, kind: 'bundle', items: [item] },
+    })
+    sites.sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))
+    for (const site of sites) {
+      const g = locate()
+      assert(g)
+      assert.deepEqual([g.x, g.z, g.icon], [site.x, site.z, item])
+      s.patches[site.id] = 0
+    }
+    assert.equal(locate(), undefined)
+  }
+})
