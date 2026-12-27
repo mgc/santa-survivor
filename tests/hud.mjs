@@ -590,20 +590,28 @@ try {
   await key('g')
   await text('#prompt', 'Release')
   await text('#prompt', 'Steer')
-  const start = { x: t.crew[0].x, z: t.crew[0].z }
   const positions = new Set()
-  for (const code of ['d', 's']) {
-    await page.keyboard.down(code)
-    for (let i = 0; i < 10; i++) {
-      await wait(43)
-      positions.add(await page.locator('#prompt').evaluate((e) => e.style.transform))
+  async function steer(keys) {
+    const start = { x: t.crew[0].x, z: t.crew[0].z }
+    for (const code of keys) {
+      await page.keyboard.down(code)
+      for (let i = 0; i < 10; i++) {
+        await wait(43)
+        positions.add(await page.locator('#prompt').evaluate((e) => e.style.transform))
+      }
+      await page.keyboard.up(code)
     }
-    await page.keyboard.up(code)
+    assert(Math.hypot(start.x - t.crew[0].x, start.z - t.crew[0].z) > 1)
+    assert.equal(positions.size, 1, 'the sled keys stay in the same place for pushers and riders')
   }
-  assert(Math.hypot(start.x - t.crew[0].x, start.z - t.crew[0].z) > 1)
-  assert.equal(positions.size, 1, 'the sled keys stay in place while pushing and turning')
+  await steer(['d', 's'])
   await shot('sled-turn')
   await key('g')
+  await until(() => !t.crew[0].sled)
+  await key('v')
+  await text('#prompt', 'Dismount')
+  await steer(['a', 'w'])
+  await key('v')
   await until(() => !t.crew[0].sled)
   t.change((s) => {
     s.sleds = []

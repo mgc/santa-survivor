@@ -700,9 +700,9 @@ export function dayView(camera: Camera, paper: { readonly current: Finish }) {
       html(tip, `<kbd>${keyName('F')}</kbd><span>` + strikeLabel(opponent) + '</span>')
     }
     tip.classList.toggle('blocked', !!q?.blocked && !q.sled)
-    // The camera predicts the pusher between worker updates. Keep the
-    // driving controls anchored to the screen across turns.
-    if (p.pushing && q?.sled) put(tip, innerWidth * 0.5, innerHeight * 0.85)
+    // The camera and sled move between worker updates at different rates.
+    // Anchor the controls for everyone aboard, including the pusher.
+    if (p.sled && q?.sled) put(tip, innerWidth * 0.5, innerHeight * 0.85)
     else put(tip, pt.behind ? innerWidth * 0.5 : px, py)
     return stats ? station : undefined
   }
