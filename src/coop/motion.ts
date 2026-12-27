@@ -1,10 +1,16 @@
-import type { Elf, Control } from '../game/player.ts'
-import type { Enemy, World } from '../game/world.ts'
+import { driver, seatRiders } from '../game/hauling.ts'
+import type { Elf } from '../game/player.ts'
+import type { Enemy, Sled, World } from '../game/world.ts'
 import type { Shift } from '../game/shift.ts'
 import { tune } from '../game/rules.ts'
 
+const refreshMs = 1500
 const cm = (v: number) => Math.round(v * 100) / 100
-function pose(p: Elf, steer?: Control) {
+function runner({ id, x, z, vx, vz, yaw }: Sled) {
+  return { id, x, z, vx, vz, yaw }
+}
+type Runner = ReturnType<typeof runner>
+function pose(p: Elf, sled?: Sled) {
   const {
     x,
     y,
@@ -28,14 +34,19 @@ function pose(p: Elf, steer?: Control) {
     boostAt,
   } = p
   return {
-    x: cm(x),
-    y: cm(y),
-    z: cm(z),
-    vx: cm(vx),
-    vy: cm(vy),
-    vz: cm(vz),
+    // Every peer derives the passengers from the same runner transform.
+    ...(p.sled && !p.pushing
+      ? {}
+      : {
+          x: cm(x),
+          y: cm(y),
+          z: cm(z),
+          vx: cm(vx),
+          vy: cm(vy),
+          vz: cm(vz),
+          face,
+        }),
     yaw,
-    face,
     aim,
     melee,
     guardAt,
@@ -48,7 +59,7 @@ function pose(p: Elf, steer?: Control) {
     useAt,
     chopAt,
     boostAt,
-    steer: p.sled && steer ? [steer.x, steer.z] : undefined,
+    driving: sled ? runner(sled) : undefined,
   }
 }
 function enemyPose({ hp, maxHp, kind, ...e }: Enemy) {
@@ -74,7 +85,7 @@ export type Motion = {
   time?: number
   pose?: ReturnType<typeof pose>
   enemies?: ReturnType<typeof enemyPose>[]
-  sleds?: { id: number; x: number; z: number; vx: number; vz: number; yaw: number }[]
+  sleds?: Runner[]
   hits?: Hit[]
   flashes?: World['flashes']
   spills?: World['blood']
@@ -95,7 +106,24 @@ export class MotionStream {
   private last = new Map<string, number>()
   // A pose can race the Automerge change that introduces its entity.
   private early = new Map<number, ReturnType<typeof enemyPose>>()
+  private earlyDrivers = new Map<string, { round: number; expires: number; pose: Runner }>()
+  private drive(s: World, id: string, pose: Runner) {
+    const sled = s.sleds.find((v) => v.id === pose.id)
+    if (!sled || driver(sled) !== id) return false
+    Object.assign(sled, pose)
+    seatRiders(s, sled)
+    return true
+  }
   hydrate(s: World) {
+    for (const [id, { round, expires, pose }] of this.earlyDrivers) {
+      if (
+        round !== s.round ||
+        expires <= s.now ||
+        !s.players[id]?.connected ||
+        this.drive(s, id, pose)
+      )
+        this.earlyDrivers.delete(id)
+    }
     for (const enemy of s.enemies) {
       const value = this.early.get(enemy.id)
       if (value) Object.assign(enemy, value)
@@ -109,6 +137,7 @@ export class MotionStream {
   }
   forget(id: string) {
     this.last.delete(id)
+    this.earlyDrivers.delete(id)
   }
   frame(game: Shift, id: string, before: ReturnType<typeof beforeStep>): Motion | undefined {
     const s = game.s,
@@ -117,7 +146,7 @@ export class MotionStream {
     const full = s.now >= this.nextFull || s.round !== before.round
     if (full) {
       this.sent.clear()
-      this.nextFull = s.now + 1500
+      this.nextFull = s.now + refreshMs
     }
     const changed = (key: string, v: unknown) => {
       const encoded = JSON.stringify(v)
@@ -126,7 +155,7 @@ export class MotionStream {
       return true
     }
     const m: Partial<Motion> = {}
-    const me = pose(p, game.pads.get(id))
+    const me = pose(p, p.sled ? s.sleds.find((v) => driver(v) === id) : undefined)
     if (changed('me', me)) m.pose = me
     if (game.coordinator) {
       if (full) {
@@ -137,9 +166,15 @@ export class MotionStream {
         const v = enemyPose(e)
         if (changed('e' + e.id, v)) (m.enemies ??= []).push(v)
       }
-      for (const { id, x, z, vx, vz, yaw } of s.sleds) {
-        const v = { id, x, z, vx, vz, yaw }
-        if (changed('s' + id, v)) (m.sleds ??= []).push(v)
+      // Only unoccupied sleds coast on the coordinator. Publish again on
+      // release even if they return to their old position.
+      for (const v of s.sleds) {
+        const key = 's' + v.id
+        if (driver(v)) this.sent.delete(key)
+        else {
+          const value = runner(v)
+          if (changed(key, value)) (m.sleds ??= []).push(value)
+        }
       }
     } else {
       // Forward the impulse once to the AI owner. Damage itself is reliable
@@ -179,13 +214,13 @@ export class MotionStream {
     if (!p?.connected || m.round !== s.round || m.tick <= (this.last.get(m.id) ?? 0)) return
     this.last.set(m.id, m.tick)
     if (m.pose) {
-      const { steer, ...v } = m.pose
+      const { driving, ...v } = m.pose
       Object.assign(p, v)
-      const pad = game.pads.get(m.id)
-      if (pad && steer) {
-        pad.x = steer[0]
-        pad.z = steer[1]
-      }
+      // If boarding is still in flight, keep only that player's latest
+      // transform and never carry it past the next full pose refresh.
+      this.earlyDrivers.delete(m.id)
+      if (driving && !this.drive(s, m.id, driving))
+        this.earlyDrivers.set(m.id, { round: m.round, expires: s.now + refreshMs, pose: driving })
     }
     if (m.id === leader) {
       for (const e of m.enemies ?? []) {
@@ -195,7 +230,7 @@ export class MotionStream {
       }
       for (const v of m.sleds ?? []) {
         const sled = s.sleds.find((q) => q.id === v.id)
-        if (sled) Object.assign(sled, v)
+        if (sled && !driver(sled)) Object.assign(sled, v)
       }
       for (const [id, hp] of Object.entries(m.health ?? {})) {
         const q = s.players[id]

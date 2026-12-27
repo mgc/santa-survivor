@@ -12,7 +12,7 @@ import {
 } from './duel.ts'
 import { angle, clamp, diff } from './geometry.ts'
 import { stationAt, use } from './interaction.ts'
-import { above, board, lift, moveSleds, seatRiders, release, syncStacks } from './hauling.ts'
+import { above, board, lift, moveSleds, release, syncStacks } from './hauling.ts'
 import { boost, cancel, craft, finishJobs, fold, queue, start } from './machine.ts'
 import { syncBarrels, drop, equip, recover, releaseHand, snatch, store, take } from './inventory.ts'
 import { edit, commit } from './designs.ts'
@@ -52,7 +52,7 @@ function pad(round: number, yaw = 0): Pad {
 
 export class Shift {
   // In co-op each worker advances only its own elf. The elected worker
-  // additionally runs the calendar, jobs, fuses, sleds and creatures.
+  // additionally runs the calendar, jobs, fuses, empty sleds and creatures.
   localSeat?: string
   coordinator = true
   attach(id: string) {
@@ -528,13 +528,8 @@ export class Shift {
       walk(p, u, 1 / tune.hz, players, s)
     }
     syncStacks(s)
-    if (!this.coordinator) {
-      for (const sled of s.sleds) seatRiders(s, sled)
-      syncBarrels(s)
-      return
-    }
-    if (!s.mill.running && s.mill.queue.length) start(s)
-    const impacts = moveSleds(s, this.pads)
+    if (this.coordinator && !s.mill.running && s.mill.queue.length) start(s)
+    const impacts = moveSleds(s, this.pads, this.localSeat, this.coordinator)
     syncBarrels(s)
     if (impacts) {
       // Resolve all riders at their actual impact positions before damage.
@@ -542,6 +537,7 @@ export class Shift {
       this.outcome()
       if (!live(s)) return
     }
+    if (!this.coordinator) return
     this.flock.update(s)
     this.battle.update(s, !!this.localSeat)
     if (s.flashes.length > tune.maxFlashes) s.flashes = s.flashes.slice(-tune.maxFlashes)

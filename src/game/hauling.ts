@@ -222,9 +222,23 @@ export function seatRiders(s: World, v: Sled) {
     p.vz = v.vz
   }
 }
-export function moveSleds(s: World, input: Map<string, Control>) {
+// A pushed sled and its handles must be integrated by the same worker.
+export function driver(v: Sled) {
+  return v.pusher || v.riders[0]
+}
+export function moveSleds(
+  s: World,
+  input: Map<string, Control>,
+  localSeat?: string,
+  coordinator = true,
+) {
   let impacts: Set<Barrel> | undefined
   for (const v of s.sleds) {
+    const owner = driver(v)
+    if (localSeat && (owner ? owner !== localSeat : !coordinator)) {
+      seatRiders(s, v)
+      continue
+    }
     const pusher = s.players[v.pusher]
     const x = v.x,
       z = v.z
@@ -235,11 +249,11 @@ export function moveSleds(s: World, input: Map<string, Control>) {
     const dx = v.x - x,
       dz = v.z - z
     const travel = dx * dx + dz * dz
-    const driver = pusher ?? v
+    const source = pusher ?? v
     if (
       !s.barrels.length ||
       travel < (tune.ramSpeed * dt) ** 2 ||
-      Math.hypot(driver.vx, driver.vz) < tune.ramSpeed
+      Math.hypot(source.vx, source.vz) < tune.ramSpeed
     )
       continue
     for (const b of s.barrels) {

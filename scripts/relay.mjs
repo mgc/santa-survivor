@@ -14,6 +14,7 @@ export async function relay(port = 4199) {
     backend: new SubductionBackend({ storage: new MemoryStorageAdapter(), network: [adapter] }),
   })
   return {
+    repo,
     url: 'ws://' + serviceName,
     async close() {
       for (const peer of server.clients) peer.terminate()

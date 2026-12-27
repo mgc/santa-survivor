@@ -147,3 +147,176 @@ test('concurrent deliveries credit both parcels against one order', () => {
   assert.equal(replica.s.orders[0].done, 2)
   assert.equal(projection.changes(replica).length, 0)
 })
+
+function sledRoom() {
+  const game = room()
+  game.join('green', game.s.now)
+  game.s.sleds.push({
+    id: 73,
+    x: 0,
+    z: 7,
+    yaw: 0,
+    vx: 0,
+    vz: 0,
+    pusher: '',
+    riders: [],
+    cargo: [],
+  })
+  return A.from(createDoc(game, 'red'))
+}
+
+// Fork the same heads, giving each elf a chance to act before seeing a peer's change.
+function boardAt(doc: A.Doc<GameDoc>, id: string, key: 'ride' | 'push') {
+  const { replica, projection } = peer(doc)
+  replica.localSeat = id
+  const s = replica.s
+  Object.assign(s.players[id], { x: 0, z: 8.45, yaw: 0 })
+  assert.equal(replica.press(id, { round: s.round, seq: 1, key, yaw: 0 }, s.now), undefined)
+  return commit(A.clone(doc), projection, replica)
+}
+
+test('simultaneous V presses merge into separate seats on a single sled', () => {
+  const base = sledRoom()
+  const red = boardAt(base, 'red', 'ride')
+  const blue = boardAt(base, 'blue', 'ride')
+  const merged = A.merge(A.clone(red), blue)
+  const reversed = A.merge(A.clone(blue), red)
+  assert.equal(merged.world.sleds.length, 1)
+  assert.deepEqual(merged.world.sleds[0].riders, reversed.world.sleds[0].riders)
+  assert.deepEqual([...merged.world.sleds[0].riders].sort(), ['blue', 'red'])
+  const { replica, projection } = peer(merged)
+  replica.step(134)
+  const { players, sleds } = replica.s
+  assert.equal(players.red.sled, sleds[0].id)
+  assert.equal(players.blue.sled, sleds[0].id)
+  assert.ok(Math.abs(players.red.x - players.blue.x) > 0.79)
+  assert.equal(projection.changes(replica).length, 0)
+})
+
+test('riding, pushing and loading merge independently, G releases only the handles', () => {
+  const base = sledRoom()
+  const rider = boardAt(base, 'red', 'ride')
+  const pusher = boardAt(base, 'blue', 'push')
+  const { replica, projection } = peer(base)
+  const cargo = { id: 74, kind: 'axe' as const }
+  replica.s.sleds[0].cargo.push(cargo)
+  const load = commit(A.clone(base), projection, replica)
+  const merged = A.merge(A.merge(rider, pusher), load)
+  assert.equal(merged.world.sleds.length, 1)
+  assert.equal(merged.world.sleds[0].pusher, 'blue')
+  assert.deepEqual(merged.world.sleds[0].riders, ['red'])
+  const released = boardAt(merged, 'blue', 'push')
+  assert.equal(released.world.players.blue.sled, 0)
+  assert.equal(released.world.players.blue.pushing, false)
+  assert.equal(released.world.sleds[0].pusher, '')
+  assert.deepEqual(released.world.sleds[0].riders, ['red'])
+  assert.deepEqual(released.world.sleds[0].cargo, [cargo])
+})
+
+test('simultaneous claims cannot leave a third rider or a second pusher attached', () => {
+  for (const key of ['ride', 'push'] as const) {
+    const base = key === 'ride' ? boardAt(sledRoom(), 'green', 'ride') : sledRoom()
+    const merged = A.merge(boardAt(base, 'blue', key), boardAt(base, 'red', key))
+    const { replica, projection } = peer(merged)
+    const { players, sleds } = replica.s
+    assert.equal(sleds.length, 1)
+    const v = sleds[0]
+    const taken = key === 'ride' ? v.riders : [v.pusher]
+    assert.equal(taken.length, key === 'ride' ? 2 : 1)
+    if (key === 'ride') assert.equal(taken[0], 'green')
+    const winner = taken.at(-1)!
+    const loser = winner === 'red' ? 'blue' : 'red'
+    assert.equal(players[loser].sled, 0)
+    assert.equal(players[loser].pushing, false)
+    assert.equal(players[loser].y, 0)
+    const repaired = commit(merged, projection, replica)
+    assert.equal(repaired.world.players[loser].sled, 0)
+    const after = boardAt(repaired, winner, key)
+    const other = peer(after).replica.s
+    assert.equal(other.players[loser].sled, 0)
+    assert.deepEqual(other.sleds[0].riders, key === 'ride' ? ['green'] : [])
+    assert.equal(other.sleds[0].pusher, '')
+  }
+})
+
+test('an older room with two copies of a sled recovers its crew and cargo once', () => {
+  const split = A.change(sledRoom(), (doc) => {
+    const v = doc.world.sleds[0]
+    v.riders.push('red')
+    v.cargo.push({ id: 81, kind: 'axe' })
+    doc.world.players.red.sled = v.id
+    doc.world.sleds.push({
+      id: v.id,
+      riders: [],
+      pusher: 'blue',
+      unloadedAt: 100,
+      cargo: [{ id: 81, kind: 'axe' }],
+    })
+    doc.world.players.blue.sled = v.id
+    doc.world.players.blue.pushing = true
+  })
+  const { replica, projection } = peer(split)
+  assert.equal(replica.s.sleds.length, 1)
+  const fixed = commit(split, projection, replica)
+  assert.deepEqual(fixed.world.sleds, [
+    { id: 73, riders: ['red'], pusher: 'blue', cargo: [{ id: 81, kind: 'axe' }] },
+  ])
+  const released = boardAt(fixed, 'blue', 'push')
+  assert.equal(released.world.sleds[0].pusher, '')
+  projection.read(replica, released, 150)
+  assert.equal(projection.changes(replica).length, 0)
+})
+
+test('a guest drives the handles locally, even when motion arrives before the G change', () => {
+  let doc = boardAt(sledRoom(), 'red', 'ride')
+  const { replica: blue, projection: guest } = peer(doc)
+  const { replica: red, projection: host } = peer(doc)
+  red.localSeat = 'red'
+  red.coordinator = true
+  const out = new MotionStream(),
+    incoming = new MotionStream()
+  const frame = () => out.frame(blue, 'blue', beforeStep(blue.s))!
+  const receive = () => {
+    host.read(red, doc, blue.s.now)
+    incoming.hydrate(red.s)
+  }
+  const round = blue.s.round
+  Object.assign(blue.s.players.blue, { x: -1.45, z: 7 })
+  assert.equal(blue.press('blue', { key: 'push', round, seq: 1, yaw: Math.PI / 2 }, 102), undefined)
+  blue.step(135)
+  doc = commit(doc, guest, blue)
+  incoming.receive(red, frame(), 'red')
+  assert.equal(red.s.sleds[0].yaw, 0)
+  receive()
+  assert.equal(red.s.sleds[0].yaw, Math.PI / 2)
+  for (let i = 0; i < 12; i++) {
+    const now = blue.s.now + 33
+    blue.input('blue', { round, seq: i + 2, x: 0, z: -1, yaw: 0 }, now)
+    red.input('red', { round, seq: i + 2, x: 1, z: 0, yaw: 0 }, now)
+    blue.step(now)
+    incoming.receive(red, frame(), 'red')
+    red.step(now)
+    assert.deepEqual(red.s.sleds, blue.s.sleds)
+    assert.equal(guest.changes(blue).length, 0)
+    assert.equal(host.changes(red).length, 0)
+  }
+  // Reverse the arrival order on release. An old pusher pose must not
+  // drive the sled after steering passes to the rider.
+  blue.step(blue.s.now + 33)
+  const late = frame()
+  blue.press('blue', { key: 'push', round, seq: 16, yaw: 0 }, blue.s.now)
+  doc = commit(doc, guest, blue)
+  receive()
+  const v = red.s.sleds[0]
+  const released = structuredClone(v)
+  incoming.receive(red, late, 'red')
+  assert.deepEqual(v, released)
+  incoming.receive(red, frame(), 'red')
+  red.step(red.s.now + 33)
+  assert.ok(v.x > released.x)
+  const packet = incoming.frame(red, 'red', beforeStep(red.s))!
+  out.receive(blue, packet, 'red')
+  assert.deepEqual(blue.s.sleds, red.s.sleds)
+  assert.equal(blue.s.players.blue.sled, 0)
+  assert.equal(blue.s.players.blue.pushing, false)
+})

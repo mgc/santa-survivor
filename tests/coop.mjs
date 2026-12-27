@@ -5,6 +5,8 @@ import { readdirSync } from 'node:fs'
 import { chromium } from 'playwright'
 import { preview } from 'vite'
 import { relay } from '../scripts/relay.mjs'
+import { Shift } from '../src/game/shift.ts'
+import { createDoc } from '../src/coop/state.ts'
 
 const sync = await relay(0)
 const server = await preview({ preview: { host: '127.0.0.1', port: 0 } })
@@ -108,6 +110,115 @@ try {
   await page.evaluate(() => clients.blue.send('practice', { reset: true }))
   await wait(() => clients.red.s.drill === 'ready' && clients.red.s.enemies[0]?.hp === 92)
   console.log('Simultaneous arrows merged, practice reset reached both peers')
+
+  // Seed a working shift with a placed sled within reach of both spawns.
+  // Once the workers join, all changes come through normal game controls.
+  const game = new Shift(42)
+  const now = Date.now()
+  for (const id of ['red', 'blue']) game.join(id, now)
+  for (const id of ['red', 'blue']) game.press(id, { key: 'ready', seq: 1, round: 0, yaw: 0 }, now)
+  game.s.sleds.push({
+    id: ++game.s.serial,
+    x: 1,
+    z: 14.9,
+    vx: 0,
+    vz: 0,
+    yaw: 0,
+    riders: [],
+    pusher: '',
+    cargo: [],
+  })
+  const seeded = await sync.repo.create(createDoc(game, 'red'))
+  await page.evaluate((room) => {
+    for (const w of Object.values(clients)) w.terminate()
+    window.clients = {}
+    start('red', room)
+    start('blue', room)
+  }, seeded.documentId)
+  await wait(() => Object.values(clients).every((w) => w.s?.sleds.length === 1))
+  await page.evaluate(() => {
+    for (const w of Object.values(clients)) w.send('press', { key: 'ride' })
+  })
+  await wait(() =>
+    Object.values(clients).every(({ s }) => s.sleds.length === 1 && s.sleds[0].riders.length === 2),
+  )
+  await page.evaluate(() => start('watch', clients.red.room))
+  await wait(() => clients.watch.s?.sleds[0].riders.length === 2)
+  const seats = await page.evaluate(() =>
+    Object.values(clients).map(({ s }) => ({
+      order: s.sleds[0].riders,
+      gap: Math.abs(s.players.red.x - s.players.blue.x),
+    })),
+  )
+  for (const { order, gap } of seats) {
+    assert.deepEqual(order, seats[0].order)
+    assert.ok(gap > 0.79)
+  }
+  await page.evaluate(() => {
+    clients.red.send('press', { key: 'ride' })
+    clients.blue.send('press', { key: 'ride' })
+  })
+  await wait(() =>
+    Object.values(clients).every(
+      ({ s }) => !s.players.blue.sled && !s.players.red.sled && !s.sleds[0].riders.length,
+    ),
+  )
+  await page.evaluate(() => {
+    clients.red.send('press', { key: 'ride' })
+    clients.blue.send('press', { key: 'push' })
+  })
+  await wait(() =>
+    Object.values(clients).every(
+      ({ s }) =>
+        s.sleds[0].pusher === 'blue' && s.players.blue.pushing && s.sleds[0].riders[0] === 'red',
+    ),
+  )
+  await page.evaluate(() => {
+    window.driving = setInterval(() => {
+      clients.blue.send('input', { x: 0, z: -1 })
+      clients.red.send('input', { x: 1, z: 0 })
+    }, 65)
+  })
+  await wait(() => Object.values(clients).every(({ s }) => s.sleds[0].z < 11))
+  await page.evaluate(() => {
+    clearInterval(window.driving)
+    clients.blue.send('input', { x: 0, z: 0 })
+    clients.blue.send('press', { key: 'push' })
+    window.driving = setInterval(() => clients.red.send('input', { x: 1, z: 0 }), 65)
+  })
+  await wait(() => Object.values(clients).every(({ s }) => s.sleds[0].x - s.players.blue.x > 4))
+  await page.evaluate(() => {
+    clearInterval(window.driving)
+    clients.red.send('input', { x: 0, z: 0 })
+  })
+  await wait(() =>
+    Object.values(clients).every(({ s }) => s.sleds[0].vx === 0 && s.sleds[0].vz === 0),
+  )
+  const positions = await page.evaluate(() =>
+    Object.values(clients).map(({ s }) => {
+      const [v] = s.sleds
+      return {
+        count: s.sleds.length,
+        x: v.x,
+        z: v.z,
+        riders: v.riders,
+        pusher: v.pusher,
+        attached: s.players.blue.sled,
+        pushing: s.players.blue.pushing,
+      }
+    }),
+  )
+  for (const v of positions) {
+    assert.deepEqual(v, positions[0])
+    assert.equal(v.count, 1)
+    assert.deepEqual(v.riders, ['red'])
+    assert.equal(v.pusher, '')
+    assert.equal(v.attached, 0)
+    assert.equal(v.pushing, false)
+  }
+  console.log(
+    'Two riders, guest pushing, G release and steering handoff agreed across three workers',
+  )
 } finally {
   await browser.close()
   await sync.close()

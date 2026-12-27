@@ -5,7 +5,7 @@ import type { Enemy, World } from '../game/world.ts'
 import type { Shift } from '../game/shift.ts'
 import { match } from '../game/orders.ts'
 import { syncBarrels } from '../game/drops.ts'
-import { syncStacks } from '../game/hauling.ts'
+import { dismount, seatRiders, syncStacks } from '../game/hauling.ts'
 import { positionForPractice } from '../game/practice.ts'
 
 // The document is a projection of the simulation. In particular, a running
@@ -128,6 +128,27 @@ function diff(before: unknown, after: unknown, path: string[], edits: Edit[]) {
   const at = (doc: GameDoc, keys: string[]) =>
     keys.reduce<Values>((p, k) => p[k] as Values, doc as unknown as Values)
   if (Array.isArray(before) && Array.isArray(after)) {
+    // Placed sleds stay in insertion order until replay. Replacing a whole
+    // list element on boarding lets concurrent edits insert two copies of
+    // one vehicle. Keep the object and its riders and cargo lists alive.
+    if (path.length === 2 && path[1] === 'sleds') {
+      let next = 0
+      for (const sled of before) {
+        const index = next
+        if (sled.id === after[index]?.id) {
+          diff(sled, after[index], [...path, String(index)], edits)
+          next++
+        } else
+          edits.push((doc) => {
+            doc.world.sleds.splice(index, 1)
+          })
+      }
+      if (next < after.length)
+        edits.push((doc) => {
+          doc.world.sleds.push(...after.slice(next))
+        })
+      return
+    }
     let start = 0,
       end = 0
     const n = Math.min(before.length, after.length)
@@ -166,6 +187,37 @@ function diff(before: unknown, after: unknown, path: string[], edits: Edit[]) {
   }
 }
 
+// A concurrent insertion into the last seat can leave three claims. Use
+// Automerge's converged list order for riders and its single pusher value
+// for the handles. Both ends of an attachment must still agree.
+function readSleds(s: World, rows: Shared['sleds'], placed: GameDoc['placed']) {
+  const sleds: World['sleds'] = []
+  for (const row of rows) {
+    let v = sleds.find((q) => q.id === row.id)
+    if (!v) {
+      const prev = s.sleds.find((q) => q.id === row.id)
+      v = { vx: 0, vz: 0, ...placed[row.id], ...prev, ...row, riders: [], pusher: '', cargo: [] }
+      sleds.push(v)
+    }
+    // A room saved by an earlier build can already contain a split sled.
+    for (const item of row.cargo) if (!v.cargo.some((q) => q.id === item.id)) v.cargo.push(item)
+    const valid = (p: Elf | undefined) => p?.connected && p.hp > 0 && p.sled === row.id
+    const pusher = s.players[row.pusher]
+    if (!v.pusher && valid(pusher) && pusher.pushing) v.pusher = row.pusher
+    for (const id of row.riders) {
+      const p = s.players[id]
+      if (valid(p) && !p.pushing && v.riders.length < 2 && !v.riders.includes(id)) v.riders.push(id)
+    }
+  }
+  s.sleds = sleds
+  for (const p of Object.values(s.players)) {
+    if (!p.sled && !p.pushing) continue
+    const v = sleds.find((q) => q.id === p.sled)
+    if (!v || !(p.pushing ? v.pusher === p.id : v.riders.includes(p.id))) dismount(s, p)
+  }
+  for (const v of sleds) seatRiders(s, v)
+}
+
 export class Projection {
   private previous!: Shared
   private stock!: World['stock']
@@ -199,7 +251,7 @@ export class Projection {
         p.hp = old.hp
     }
     // Sled placement can originate on any peer. Only its initial fixed
-    // location goes in the document. The coordinator sends moving runners.
+    // location goes in the document. Moving runners travel with their driver.
     for (const { id, x, z, yaw } of s.sleds)
       if (!this.previous.sleds.some((v) => v.id === id))
         edits.push((doc) => {
@@ -254,6 +306,9 @@ export class Projection {
         q.hp > 0
       )
         q.hp = prev.hp
+      // A remote dismount can arrive before its first pose on foot. Clear
+      // the derived seat height and runner velocity along with the claim.
+      if (p.sled && p.sled !== q.sled) dismount(s, p)
       if ((dawn || !prev) && w.trial) positionForPractice(p, w.trial.kind)
       Object.assign(p, q)
       if (p.hand && doc.owners[p.hand.id] !== p.id) p.hand = null
@@ -281,17 +336,11 @@ export class Projection {
         hp,
       })
     }
-    const sleds = w.sleds.map((v) => ({
-      vx: 0,
-      vz: 0,
-      ...doc.placed[v.id],
-      ...s.sleds.find((t) => t.id === v.id),
-      ...v,
-    }))
     const barrels = w.barrels.map((b) => ({ x: 0, z: 0, ...b }))
     for (const k of ingredientIds) s.stock[k] = Math.max(0, doc.stock[k].value)
     const parked = Object.values(w.parked).sort((a, b) => a.id - b.id)
-    Object.assign(s, w, { players, barrels, sleds, enemies, now, parked })
+    Object.assign(s, w, { players, barrels, sleds: s.sleds, enemies, now, parked })
+    readSleds(s, w.sleds, doc.placed)
     if (s.phase === 'working')
       for (const toy of parked) {
         const line = match(s, toy.kind)
@@ -313,11 +362,17 @@ export class Projection {
       if (p.connected && !game.pads.has(p.id)) game.attach(p.id)
     }
     for (const id of game.pads.keys()) if (!players[id]) game.pads.delete(id)
-    for (const v of sleds) v.riders = v.riders.filter((id) => players[id]?.sled === v.id)
     for (const b of barrels) if (b.carrier && !players[b.carrier]) delete b.carrier
     syncStacks(s)
     syncBarrels(s)
     game.resumeCalendar(doc.calendar.frozenAt, doc.calendar.waveAt)
     this.remember(game)
+    // Diff against the actual claims so losing a contested seat clears it
+    // in the document too. A later dismount must not promote a stale claim.
+    this.previous.sleds = w.sleds
+    for (const { id, sled, pushing } of Object.values(w.players)) {
+      this.previous.players[id].sled = sled
+      this.previous.players[id].pushing = pushing
+    }
   }
 }

@@ -115,7 +115,7 @@ Goal increases round up. The planner checks whether the crew can make the order 
 | F, R | Slap or fight at close range, snatch from a carrier |
 | Right-click, Shift | Guard with a melee weapon or dodge when enemies are close. An overhead guard can turn aside a crow from any direction |
 | Q | Lift a standing friend, set the stack down or climb down. Build a stack of up to six |
-| G, V | Push a sled with empty hands, ride it, repeat to leave. Steer with WASD. E loads or takes cargo and unloads at the chest |
+| G, V | G takes or releases the handles with empty hands. V takes or leaves one of two seats. The pusher steers with WASD. When the pusher lets go, the first rider steers. E loads or takes cargo and unloads at the chest |
 | Left click or C | Chop or mine, swing at a foe in reach, use a weapon, help the current mill job with a matching tool or snip at the table. Your first click also captures the mouse |
 | M, J | View map, stock and orders, pin a destination, toggle or clear guidance |
 | I | Copy the current room invite at any point |
@@ -145,14 +145,14 @@ The design favors immediate local actions. Simultaneous hits and stock changes a
 ## Code map
 
 * [Game rules](src/game/) run directly in TypeScript without a browser, socket or renderer. [Rules](src/game/rules.ts), [recipes](src/game/recipes.ts) and [designs](src/game/designs.ts) hold timings, inputs, prices and the dependency graph. [Planner](src/game/planner.ts) budgets combined lines, debts, inventory, travel and production at dawn. [Simulation notes](docs/simulation.md) explain the defaults, exceptions and measured limits.
-* Each [Web Worker](src/coop/worker.ts) advances its own elf at 30 Hz. One elected peer runs wildlife, world timers, the mill, explosives and sled physics. [Prediction](src/client/prediction.ts) smooths remote players and bridges local worker ticks.
+* Each [Web Worker](src/coop/worker.ts) advances its own elf at 30 Hz. The pusher’s worker moves the sled and seats both riders. The first rider’s worker takes over when the handles are free. One elected peer runs wildlife, world timers, the mill, explosives and unoccupied sleds. [Prediction](src/client/prediction.ts) smooths remote players and bridges local worker ticks.
 * The [Automerge document](src/coop/state.ts) stores shared game data. Local edits are applied immediately and synchronized through Subduction. [Motion](src/coop/motion.ts) broadcasts changed poses and short-lived effects. Complete poses refresh every 1.5 seconds and on joins. Player and enemy coordinates stay out of document history.
 * Follow one action from [keyboard or pointer](src/main.ts) through [target selection](src/game/interaction.ts) to [delivery](src/game/orders.ts). Both views receive the same tagged parcel and matching line. [Day HUD](src/client/day.ts), [guide](src/client/guide.ts), [tally](src/client/tally.ts) and [scene](src/scene.ts) read the local simulation state.
 * [Terrain](src/game/terrain.ts) and [yard](src/game/yard.ts) establish the paths, elevation, resources and collisions used by elves, sleds and scenery. [Camera](src/camera.ts), [rigs](src/elf.ts), [mill](src/factory.ts) and [endings](src/endings.ts) animate the crew and equipment in WebGL 2.
 
 ## Test a build
 
-Run `pnpm test` for the rules and merge tests. Run `pnpm exec playwright install chromium` if Chromium is missing. Then run `pnpm test:coop` to build and check a scripted six-elf campaign, followed by real browser workers using an isolated WebSocket relay. The latter covers movement, late joins, lost coordinator, six seats, simultaneous bow hits and practice reset.
+Run `pnpm test` for the rules and merge tests. Run `pnpm exec playwright install chromium` if Chromium is missing. Then run `pnpm test:coop` to build and check a scripted six-elf campaign, followed by real browser workers using an isolated WebSocket relay. The latter covers movement, late joins, lost coordinator, six seats, simultaneous bow hits, practice reset, shared sled rides and steering handoffs.
 
 ## Earlier Colyseus verification and recordings
 

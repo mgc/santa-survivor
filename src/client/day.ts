@@ -685,8 +685,8 @@ export function dayView(camera: Camera, paper: { readonly current: Finish }) {
       html(tip, '<kbd>F</kbd><span>' + strikeLabel(opponent) + '</span>')
     }
     tip.classList.toggle('blocked', !!q?.blocked && !q.sled)
-    // The sled follows the server while the camera follows the predicted
-    // pusher. Anchor the driving controls to the screen across turns.
+    // The camera predicts the pusher between worker updates. Keep the
+    // driving controls anchored to the screen across turns.
     if (p.pushing && q?.sled) put(tip, innerWidth * 0.5, innerHeight * 0.85)
     else put(tip, pt.behind ? innerWidth * 0.5 : px, py)
     return stats ? station : undefined
