@@ -1,3 +1,4 @@
+import { keyHint, keyName, numpad, setNumpad } from './keys.ts'
 import { designs } from '../game/designs.ts'
 import { stationAt, type Station } from '../game/interaction.ts'
 import {
@@ -26,6 +27,7 @@ import type { Destination } from './guide.ts'
 import { icon, itemIcon, type Icon } from './icons.ts'
 import {
   clock,
+  closeKey,
   count,
   duskTime,
   el,
@@ -66,7 +68,7 @@ function supplies(stock: Stock) {
           k +
           '" title="' +
           (k === 'cone'
-            ? 'Find pinecones · Lift with Q and pick with E'
+            ? `Find pinecones · Lift with ${keyName('Q')} and pick with ${keyName('E')}`
             : 'Find ' + ingredients[k].singular) +
           '">' +
           icon(k) +
@@ -140,9 +142,9 @@ function siegeBook(s: World) {
     '<div class="order-book"><h3>Hold the workshop</h3>' +
     '<p class="small">Santa retreats at ' +
     s.retreat +
-    ' HP. Slap with F. Click or press C to swing an axe or use a weapon.</p>' +
-    '<h3>Read his attacks</h3><p class="small">One hit from Santa downs you. Back away from his swing. Jump with Space at the stomp. Run clear of the coal.</p>' +
-    '<h3>Fight together</h3><p class="small">Press E near a fallen elf to restore half their health. If everyone falls, Santa wins.</p>' +
+    ` HP. Slap with ${keyName('F')}. Click or press ${keyName('C')} to swing an axe or use a weapon.</p>` +
+    `<h3>Read his attacks</h3><p class="small">One hit from Santa downs you. Back away from his swing. Jump with ${keyName('Space')} at the stomp. Run clear of the coal.</p>` +
+    `<h3>Fight together</h3><p class="small">Press ${keyName('E')} near a fallen elf to restore half their health. If everyone falls, Santa wins.</p>` +
     '<h3>Stay supplied</h3><p class="small">The mill is closed. Make gear at the Workbench. Pick up extra gear from the ground.</p>' +
     '<h3>Watch your aim</h3><p class="small">Shots and blasts hurt friends. Keep clear of the blast ring when a fuse starts burning.</p></div>'
   )
@@ -184,7 +186,7 @@ function mill(s: World, stock: Stock, n: number) {
           : k === 'bird'
             ? '<p class="positive">' +
               icon('cone') +
-              ' Lift with Q. The rider picks pinecones with E.</p>'
+              ` Lift with ${keyName('Q')}. The rider picks pinecones with ${keyName('E')}.</p>`
             : '') +
         (short ? '<p class="negative">Batch needs ' + short + '</p>' : '') +
         '</div><button data-queue="' +
@@ -233,11 +235,11 @@ function mill(s: World, stock: Stock, n: number) {
     (m.output.length
       ? '<p class="small">' +
         m.output.map((t) => icon(t.kind) + ' ' + products[t.kind].name).join('<br>') +
-        '</p><p class="positive">Close and press E to take one.</p>'
+        `</p><p class="positive">Close and press ${keyName('E')} to take one.</p>`
       : arriving
         ? '<p class="positive">' +
           products[arriving.kind].name +
-          ' coming out! Close and press E to take it.</p>'
+          ` coming out! Close and press ${keyName('E')} to take it.</p>`
         : '<p class="small">A finished toy is worth 1 point. Wrap it before delivery.</p>') +
     '<h3>Running</h3><p class="small">' +
     (m.running
@@ -308,7 +310,7 @@ function bench(s: World, p: Elf, n: number, family: string) {
           '</small></h4><p>' +
           stockText(crafts[k]) +
           ' each</p><p>' +
-          d.effect +
+          keyHint(d.effect) +
           '</p>' +
           (shortageText ? '<p class="negative">' + shortageText + '</p>' : '') +
           '</div><button data-craft="' +
@@ -324,9 +326,11 @@ function bench(s: World, p: Elf, n: number, family: string) {
     '</section><section class="sidebar"><h3>After crafting</h3><p class="small">' +
     (p.hand
       ? 'Your hands are full. Your new gear will land on the ground beside the Workbench.'
-      : 'The first item goes into your hands. Press E to pick up extra gear from the ground.') +
+      : `The first item goes into your hands. Press ${keyName('E')} to pick up extra gear from the ground.`) +
     '</p>' +
-    '<h3>Tools & weapons</h3><p class="small">Press 1, 2 or 3 to stow or swap. Your equipment stays in your belt through a slap.</p><h3>Defenses & sleds</h3><p class="small">Carry to open snow. Turn to aim, then press E to place. Dropping a kit leaves it inactive.</p></section>'
+    '<h3>Tools & weapons</h3><p class="small">Press ' +
+    (numpad ? 'Num 7, 8 or 9' : '1, 2 or 3') +
+    ` to stow or swap. Your equipment stays in your belt through a slap.</p><h3>Defenses & sleds</h3><p class="small">Carry to open snow. Turn to aim, then press ${keyName('E')} to place. Dropping a kit leaves it inactive.</p></section>`
   )
 }
 function chest(s: World, p: Elf) {
@@ -375,7 +379,7 @@ function chest(s: World, p: Elf) {
       : '') +
     (s.phase === 'siege'
       ? '<h3>Last stand</h3><p class="small">Collection has closed. Store spare gifts to free your hands. The Workbench can still make weapons and defenses from stock.</p>'
-      : '<h3>Shared supplies</h3><p class="small">The mill and Workbench use chest stock. The mill also uses bundles held nearby.</p><h3>Chute → Wrap → Tree</h3><p class="small">Use E at each stop. Only parcels delivered to the fir before the bell count.</p>') +
+      : `<h3>Shared supplies</h3><p class="small">The mill and Workbench use chest stock. The mill also uses bundles held nearby.</p><h3>Chute → Wrap → Tree</h3><p class="small">Use ${keyName('E')} at each stop. Only parcels delivered to the fir before the bell count.</p>`) +
     '</section>'
   )
 }
@@ -432,8 +436,8 @@ function wrapping(s: World, p: Elf, paper: Finish) {
     ' ' +
     papers[paper] +
     '</span></h3>' +
-    '<p class="small">New paper is selected automatically. Press <kbd>E</kbd> to wrap. Use <kbd>Tab</kbd> to change your choice until the next paper upgrade.</p>' +
-    '<h3>Faster folds</h3><p class="small">Carry scissors in your belt. Aim at the table, then click or press C for each snip. Stay close to collect the parcel.</p><h3>Finish the trip</h3><p class="small">Carry your parcel to the fir. Press E to deliver it before the bell.</p></section>'
+    `<p class="small">New paper is selected automatically. Press <kbd>${keyName('E')}</kbd> to wrap. Use <kbd>${keyName('Tab')}</kbd> to change your choice until the next paper upgrade.</p>` +
+    `<h3>Faster folds</h3><p class="small">Carry scissors in your belt. Aim at the table, then click or press ${keyName('C')} for each snip. Stay close to collect the parcel.</p><h3>Finish the trip</h3><p class="small">Carry your parcel to the fir. Press ${keyName('E')} to deliver it before the bell.</p></section>`
   )
 }
 
@@ -442,16 +446,19 @@ function controls() {
     '<div class="binding"><b>' +
     keys
       .split('/')
-      .map((k) => '<kbd>' + k + '</kbd>')
+      .map((k) => '<kbd>' + keyName(k) + '</kbd>')
       .join(' ') +
     '</b><span>' +
-    label +
+    keyHint(label) +
     '</span></div>'
   return (
     '<section><h3>In the yard</h3>' +
-    row('WASD', 'Run at ' + tune.speed + ' m/s relative to your view') +
-    row('Drag', 'Look around with a free mouse') +
-    row('Click/Esc', 'Capture or release the mouse') +
+    (numpad
+      ? '<div class="binding"><b class="move-pad"><kbd>5</kbd><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd></b><span>5 forward · 1 left · 2 back · 3 right<br>Works with Num Lock on or off.</span></div>' +
+        row('Drag', 'Look around. Click to capture, Esc to release.')
+      : row('WASD', 'Run at ' + tune.speed + ' m/s relative to your view') +
+        row('Drag', 'Look around with a free mouse') +
+        row('Click/Esc', 'Capture or release the mouse')) +
     row('Space', 'Jump with your load') +
     row('Shift', 'Dodge as you move, or hop back from rest') +
     row('E', 'Revive, gather, unload, wrap, deliver or place') +
@@ -465,12 +472,14 @@ function controls() {
     (muted() ? ' Turn sound on' : ' Mute all') +
     '</button> <button data-music>' +
     (musicMuted() ? 'Enable music' : 'Mute music') +
-    '</button><h3>Day one</h3><p class="small">Make an axe at the Workbench with 2 sticks and 1 stone. Click to chop oaks for logs or smaller trees for sticks. Pick up each piece with E and carry up to four.</p></section>' +
+    '</button><h3>Day one</h3><p class="small">Make an axe at the Workbench with 2 sticks and 1 stone. Click to chop oaks for logs or smaller trees for sticks. Pick up each piece with ' +
+    keyName('E') +
+    ' and carry up to four.</p></section>' +
     '<section><h3>Together</h3>' +
     row('I', 'Copy the invite link at any time') +
     row('X', 'Close a menu, or drop your load in the yard') +
     row(
-      '1/2/3',
+      numpad ? '1–3' : '1/2/3',
       'Stow or equip gear. Picking up an item stows your gear or drops it if your belt is full.',
     ) +
     row('F', 'Slap in pairs to interrupt wolves and guards') +
@@ -479,17 +488,23 @@ function controls() {
       'Guard with a melee weapon. Face the attack and tap just before it lands to parry.',
     ) +
     row('R', 'Snatch from a carrier') +
-    row('Q', 'Lift or lower a friend. The top elf picks pinecones with E and climbs down with Q.') +
-    row('G/V', 'Push or ride a sled. Repeat to leave. Use E for cargo and WASD to steer.') +
+    row('Q', 'Lift, lower or climb down. The top elf picks pinecones with E.') +
+    (numpad
+      ? row('G', 'Push or release a sled. Use E for cargo.') + row('V', 'Ride a sled or dismount.')
+      : row('G/V', 'Push or ride a sled. Repeat to leave. Use E for cargo and WASD to steer.')) +
     row(
       'Click/C',
-      'Aim with the camera. Left click or press C to attack, chop, mine or speed up work. The ring refills between attacks. Watch for friendly fire.',
+      numpad
+        ? 'Attack, chop, mine or speed up work. C also works. Watch for friendly fire.'
+        : 'Aim with the camera. Left click or press C to attack, chop, mine or speed up work. The ring refills between attacks. Watch for friendly fire.',
     ) +
     '<h3>After dusk</h3><p class="small">Shifts last ' +
     tune.duration / 60000 +
     ' minutes. With ' +
     duskTime +
-    ' left, wisps appear at Wisp Fen. Revive friends with E. If everyone falls, the game ends.</p></section>'
+    ' left, wisps appear at Wisp Fen. Revive friends with ' +
+    keyName('E') +
+    '. If everyone falls, the game ends.</p></section>'
   )
 }
 
@@ -525,7 +540,16 @@ export function menus(
       icon(symbols[next]) +
       '<span>' +
       titles[next] +
-      '</span></h2><div id="menu-health" hidden></div><div id="station-time"></div><button data-close aria-label="Close" aria-keyshortcuts="X">Close <kbd>X</kbd></button></header><div class="stock"></div><div class="menu-body"></div><footer></footer></article>'
+      '</span></h2>' +
+      (next === 'help'
+        ? '<button data-numpad role="switch" aria-label="Left-handed numpad">Left-handed numpad<span aria-hidden="true"></span></button>'
+        : '') +
+      '<div id="menu-health" hidden></div><div id="station-time"></div><button data-close aria-label="Close">Close <kbd></kbd></button></header><div class="stock"></div><div class="menu-body"></div><footer></footer></article>'
+    refreshKeys()
+  }
+  function refreshKeys() {
+    host.querySelector('[data-numpad]')?.setAttribute('aria-checked', String(numpad))
+    closeKey(el('#modal [data-close]'))
   }
   host.onclick = (e) => {
     if (e.target === host) {
@@ -548,6 +572,12 @@ export function menus(
       family = d.family
       last = -Infinity
       el('#modal .menu-body').scrollTop = 0
+      return
+    }
+    if ('numpad' in d) {
+      setNumpad(!numpad)
+      refreshKeys()
+      last = -Infinity
       return
     }
     if ('sound' in d || 'music' in d) {
@@ -586,7 +616,7 @@ export function menus(
     const health = el('#menu-health')
     health.hidden = !live(s) || (s.phase !== 'siege' && !s.dusk && p.hp === 100)
     if (!health.hidden) {
-      const alert = p.hp ? threat(s, p) : 'Downed · X to crawl'
+      const alert = p.hp ? threat(s, p) : keyHint('Downed · X to crawl')
       health.classList.toggle('danger', !!alert || p.hp <= 35)
       html(health, icon('heart') + Math.ceil(p.hp) + (alert ? ' · ' + alert : ''))
     }
@@ -646,10 +676,10 @@ export function menus(
       '<div>' +
         team +
         '</div><div><button data-invite>Invite <kbd>I</kbd></button>' +
-        (page !== 'orders' && live(s)
+        (page !== 'orders' && !s.drill && live(s)
           ? '<button data-open="orders">Map & ' +
             (siege ? 'stock' : 'orders') +
-            ' <kbd>M</kbd></button>'
+            ` <kbd>${keyName('M')}</kbd></button>`
           : '') +
         (page !== 'help' ? '<button data-open="help">Help <kbd>H</kbd></button>' : '') +
         '</div>',

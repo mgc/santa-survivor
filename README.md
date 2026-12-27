@@ -104,6 +104,24 @@ Goal increases round up. The planner checks whether the crew can make the order 
 
 ## Controls
 
+### Left-handed numpad
+
+Open **Controls** in the lobby or press **H** and switch on **Left-handed numpad**. This browser remembers your choice. You can leave Num Lock on or off. Use the mouse as usual and the physical keypad for these actions.
+
+| Keypad | Action |
+| --- | --- |
+| 5, 1, 2, 3 | Move forward, left, back, right |
+| 6, Enter | Interact, open a station |
+| 0, 4 | Jump, dodge |
+| Decimal | Drop an item or close a menu |
+| 7, 8, 9 | Select one of three belt slots |
+| +, − | Slap, lift or lower a friend |
+| /, * | Push or ride a sled, repeat to leave |
+
+On the separate arrow keys, **←** attacks, **→** snatches, **↑** opens the map and **↓** toggles guidance. **C**, **M** and **J** also work. In combat practice, choose a weapon with **Num 1–8** and start with **Num Enter**. Movement and combat keys take over during the fight.
+
+### Standard keyboard and mouse
+
 | Input | Use |
 | --- | --- |
 | WASD, Space | Move relative to the camera, jump with your load |
@@ -170,7 +188,7 @@ For the browser tests, install Chromium with `pnpm exec playwright install chrom
 | `pnpm test:browser` | Real invite, opening delivery, contested parcel, audio, orbits and lift |
 | `pnpm test:relay` | Three players start, two join while a loose car lies at the roots. Follow the tagged car through a slap and recovery. Carry two logs directly to the mill and check that all five guides stay on after two deliveries |
 | `pnpm test:day-one` | Join before and after the goal. Check the team celebration, an extra of the wrong type, guidance through dusk and the one-time Workbench marker on day two |
-| `pnpm test:controls` · `pnpm test:crew` · `pnpm test:graphics` | Pointer and keyboard, clipboard fallback, connection recovery, four and six seats, seventh refusal, expired invite and software/WebGL fallback |
+| `pnpm test:controls` · `pnpm test:numpad` · `pnpm test:crew` · `pnpm test:graphics` | Pointer and keyboard, clipboard fallback, connection recovery, four and six seats, seventh refusal, expired invite and software/WebGL fallback |
 | `pnpm test:mouse` | Dismiss station menus with mouse and keyboard, resume mouse look, recover from a denied capture, strike a wolf with an axe, pick and bow, then use clicks to chop and mine |
 | `pnpm test:details` | Inspect snowshoes in motion, the fixed canopy, the mill hatch, stacked cargo, hand placement and ramming a barrel from both sled positions |
 | `pnpm test:workshop` | Two browsers share difficulty, compete for an emerging toy, hear the paper folding, swap tools with a full belt and chop a small tree for sticks |

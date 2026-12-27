@@ -1,3 +1,4 @@
+import { keyHint } from './keys.ts'
 import type { Camera } from 'three'
 import { musicMuted, muted, needsAudioGesture, toggleMusic, toggleSound } from '../audio.ts'
 import { designs, type Design } from '../game/designs.ts'
@@ -184,6 +185,7 @@ export function createHud(camera: Camera, send: Send, menuChanged: () => void) {
     }
   }
   function toast(message: string) {
+    message = keyHint(message)
     // Reinforce the instruction already at the target. Repeating the
     // same sentence at the top hides the tree and the next waypoint.
     if (!play.hidden && !prompt.hidden && prompt.textContent === message) {
@@ -258,12 +260,13 @@ export function createHud(camera: Camera, send: Send, menuChanged: () => void) {
       p = local
     if (station.active) {
       if (code === 'KeyH' && station.active !== 'help') station.open('help')
-      else if (code === 'KeyM' && station.active !== 'orders' && live(s)) station.open('orders')
+      else if (!s.drill && code === 'KeyM' && station.active !== 'orders' && live(s))
+        station.open('orders')
       else if (['KeyX', 'Tab', 'KeyH', 'KeyM', 'KeyE'].includes(code)) station.close()
       else return false
       return true
     }
-    if (code === 'KeyH' && (live(s) || s.phase === 'waiting')) {
+    if (code === 'KeyH' && (s.drill || live(s) || s.phase === 'waiting')) {
       station.open('help')
       return true
     }

@@ -1,3 +1,4 @@
+import { keyName } from './keys.ts'
 import {
   mittenDamage,
   mittenDelay,
@@ -281,22 +282,24 @@ export function practice(send: (msg: object) => void) {
       at && at + delay > now ? ' ' + ((at + delay - now) / 1000).toFixed(1) + 's' : ''
     let attack = ''
     if (kind !== 'crows') {
-      if (kit === 'mittens') attack = '<kbd>F</kbd> Slap' + cooldown(p.swingAt, mittenDelay)
+      if (kit === 'mittens')
+        attack = `<kbd>${keyName('F')}</kbd> Slap` + cooldown(p.swingAt, mittenDelay)
       else {
         const action = ranged ? 'Shoot' : kit === 'grenade' ? 'Throw' : 'Strike'
-        attack = '<kbd>Click</kbd> / <kbd>C</kbd> ' + action
+        attack = `<kbd>Click</kbd> / <kbd>${keyName('C')}</kbd> ` + action
         if (reloading) attack += cooldown(p.fireAt, weaponStats[kit].cooldown)
       }
     }
     html(
       actions,
       [
-        '<kbd>WASD</kbd> Move',
+        `<kbd>${keyName('WASD')}</kbd> Move`,
         attack,
         melee(kit) ? '<kbd>RMB</kbd> Guard' + cooldown(p.guardAt, guardDelay) : '',
-        '<kbd>Shift</kbd> Dodge' + cooldown(p.dodgeAt, dodgeDelay),
-        progress ? '<kbd>Space</kbd> Jump' : '',
+        `<kbd>${keyName('Shift')}</kbd> Dodge` + cooldown(p.dodgeAt, dodgeDelay),
+        progress ? `<kbd>${keyName('Space')}</kbd> Jump` : '',
         active ? '<kbd>R</kbd> Reset' : '<kbd>←</kbd> <kbd>→</kbd> Encounter',
+        '<kbd>H</kbd> Controls',
       ]
         .filter(Boolean)
         .join(' &nbsp; '),

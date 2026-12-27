@@ -1,3 +1,4 @@
+import { keyHint } from './keys.ts'
 import {
   buyBlock,
   nextDesign,
@@ -420,7 +421,7 @@ function preview(s: World, k: Design) {
     '</small></div></header>' +
     '<p>' +
     (k === 'electronic' ? icon('wisp') + ' ' : '') +
-    d.effect +
+    keyHint(d.effect) +
     '</p>' +
     (d.family === 'Defenses' ? '<p>Build at the Workbench · Carry · Place</p>' : '') +
     station +
