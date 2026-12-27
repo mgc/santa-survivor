@@ -4,6 +4,7 @@ import { newElf, type Elf } from '../game/player.ts'
 import type { Enemy, World } from '../game/world.ts'
 import type { Shift } from '../game/shift.ts'
 import { match } from '../game/orders.ts'
+import { stickTrees } from '../game/yard.ts'
 import { syncBarrels } from '../game/drops.ts'
 import { dismount, seatRiders, syncStacks } from '../game/hauling.ts'
 import { positionForPractice } from '../game/practice.ts'
@@ -82,6 +83,7 @@ export type GameDoc = {
   coordinator: string
   world: Shared
   stock: Counts<World['stock']>
+  cuts?: { source: string; id: number; available: number }[]
   enemies: Record<string, Creature>
   owners: Record<string, string>
   placed: Record<string, { x: number; z: number; yaw: number }>
@@ -112,6 +114,7 @@ export function createDoc(game: Shift, id: string): GameDoc {
     coordinator: id,
     world: plain(shared(s)),
     stock: counters(s.stock),
+    cuts: [],
     calendar: game.calendar(),
     placed: Object.fromEntries(s.sleds.map(({ id, x, z, yaw }) => [id, { x, z, yaw }])),
     enemies: Object.fromEntries(s.enemies.map((e) => [e.id, creature(e)])),
@@ -220,6 +223,7 @@ function readSleds(s: World, rows: Shared['sleds'], placed: GameDoc['placed']) {
 
 export class Projection {
   private previous!: Shared
+  private excessDrops: number[] = []
   private stock!: World['stock']
   private health!: Map<number, number>
   private owners!: Record<string, string>
@@ -262,6 +266,30 @@ export class Projection {
         edits.push((doc) => {
           delete doc.placed[id]
         })
+    // Each strike creates a uniquely numbered loose piece. Keep its ID
+    // after pickup so two first cuts can't overwrite the same sparse count.
+    if (fresh && next.phase === 'working' && next.day === 1) {
+      edits.push((doc) => {
+        doc.cuts = []
+      })
+    } else {
+      for (const { source, item } of next.dropped) {
+        if (!source || this.previous.patches[source] === next.patches[source]) continue
+        if (this.previous.dropped.some((d) => d.item.id === item.id)) continue
+        const available = this.previous.patches[source] ?? stickTrees.get(source)!.capacity
+        edits.push((doc) => {
+          if (!doc.cuts) doc.cuts = []
+          doc.cuts.push({ source, id: item.id, available })
+        })
+      }
+    }
+    // Remove contested final pieces before applying edits indexed against
+    // the accepted drops. Concurrent removals target the same list entries.
+    for (const i of this.excessDrops)
+      edits.push((doc) => {
+        doc.world.dropped.splice(i, 1)
+      })
+    this.excessDrops = []
     diff(this.previous, next, ['world'], edits)
     if (game.coordinator) diff(this.calendar, game.calendar(), ['calendar'], edits)
     diff(this.owners, holders(s), ['owners'], edits)
@@ -341,6 +369,24 @@ export class Projection {
     const parked = Object.values(w.parked).sort((a, b) => a.id - b.id)
     Object.assign(s, w, { players, barrels, sleds: s.sleds, enemies, now, parked })
     readSleds(s, w.sleds, doc.placed)
+    // Automerge preserves causal insertion order. If the last piece was
+    // struck twice, every peer keeps the same drop, including late joiners.
+    const counts: World['patches'] = {}
+    const excess = new Set<number>()
+    for (const { source, id, available } of doc.cuts ?? []) {
+      const left = counts[source] ?? available
+      if (left > 0) counts[source] = left - 1
+      else excess.add(id)
+    }
+    s.patches = { ...w.patches, ...counts }
+    this.excessDrops = []
+    if (excess.size) {
+      s.dropped = w.dropped.filter((d, i) => {
+        if (!excess.has(d.item.id)) return true
+        this.excessDrops.unshift(i)
+        return false
+      })
+    }
     if (s.phase === 'working')
       for (const toy of parked) {
         const line = match(s, toy.kind)
@@ -367,8 +413,9 @@ export class Projection {
     syncBarrels(s)
     game.resumeCalendar(doc.calendar.frozenAt, doc.calendar.waveAt)
     this.remember(game)
-    // Diff against the actual claims so losing a contested seat clears it
-    // in the document too. A later dismount must not promote a stale claim.
+    // Diff against the stored counts and claims to persist any corrections.
+    // A later dismount must not promote a stale claim.
+    this.previous.patches = w.patches
     this.previous.sleds = w.sleds
     for (const { id, sled, pushing } of Object.values(w.players)) {
       this.previous.players[id].sled = sled

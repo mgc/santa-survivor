@@ -30,6 +30,7 @@ class Calendar extends Trial {
       'round',
       'day',
       'stock',
+      'patches',
       'orders',
       'delivered',
       'mill',

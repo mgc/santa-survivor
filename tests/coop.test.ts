@@ -6,6 +6,7 @@ import { Shift } from '../src/game/shift.ts'
 import { spawnEnemy } from '../src/game/combat.ts'
 import { strike } from '../src/game/damage.ts'
 import { newElf } from '../src/game/player.ts'
+import { stickTrees } from '../src/game/yard.ts'
 import { createDoc, Projection, type GameDoc } from '../src/coop/state.ts'
 import { beforeStep, MotionStream } from '../src/coop/motion.ts'
 
@@ -319,4 +320,39 @@ test('a guest drives the handles locally, even when motion arrives before the G 
   assert.deepEqual(blue.s.sleds, red.s.sleds)
   assert.equal(blue.s.players.blue.sled, 0)
   assert.equal(blue.s.players.blue.pushing, false)
+})
+
+test('first cuts on the same tree merge, and a contested final cut drops just one stick', () => {
+  const game = room()
+  for (const p of Object.values(game.s.players)) p.hand = { kind: 'axe', id: ++game.s.serial }
+  const tree = stickTrees.get('forest0')!
+  const base = A.from(createDoc(game, 'red'))
+  assert.equal(base.world.patches[tree.id], undefined)
+  function cut(doc: A.Doc<GameDoc>, id: string, serial: number) {
+    const { replica, projection } = peer(doc)
+    replica.localSeat = id
+    const s = replica.s
+    s.serial = serial
+    Object.assign(s.players[id], { x: tree.x, z: tree.z + 2 })
+    const command = { round: s.round, yaw: 0 }
+    replica.press(id, { ...command, seq: 1, key: 'click', choice: tree.id }, 1000)
+    return commit(A.clone(doc), projection, replica)
+  }
+  const first = cut(base, 'red', 100)
+  assert.equal(first.world.patches[tree.id], 3)
+  const both = A.merge(first, cut(base, 'blue', 200))
+  const { replica, projection } = peer(both)
+  assert.equal(replica.s.patches[tree.id], 2)
+  assert.equal(replica.s.dropped.length, 2)
+  const third = cut(both, 'blue', 300)
+  const last = A.merge(cut(third, 'red', 400), cut(third, 'blue', 500))
+  projection.read(replica, last, 2000)
+  assert.equal(replica.s.patches[tree.id], 0)
+  assert.equal(replica.s.dropped.length, 4)
+  const fixed = commit(last, projection, replica)
+  assert.equal(fixed.world.dropped.length, 4)
+  const late = peer(fixed)
+  assert.deepEqual(late.replica.s.dropped, replica.s.dropped)
+  assert.equal(late.replica.s.patches[tree.id], 0)
+  assert.equal(late.projection.changes(late.replica).length, 0)
 })
