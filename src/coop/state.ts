@@ -224,13 +224,15 @@ function readSleds(s: World, rows: Shared['sleds'], placed: GameDoc['placed']) {
 
 export class Projection {
   private previous!: Shared
+  private encoded = ''
   private excessDrops: number[] = []
   private excessOutput: number[] = []
   private stock!: World['stock']
   private health!: Map<number, number>
   private owners!: Record<string, string>
   private calendar!: GameDoc['calendar']
-  remember(game: Shift, world = plain(shared(game.s))) {
+  remember(game: Shift, world = plain(shared(game.s)), encoded = '') {
+    this.encoded = encoded
     this.previous = world
     this.stock = { ...game.s.stock }
     this.health = new Map(game.s.enemies.map((e) => [e.id, e.hp]))
@@ -240,18 +242,10 @@ export class Projection {
 
   changes(game: Shift): Edit[] {
     const s = game.s,
-      next = plain(shared(s)),
+      draft = shared(s),
       edits: Edit[] = []
-    const fresh = next.round !== this.previous.round
-    // A practice retry reuses the branch IDs. Give the new flock its
-    // own list so a last shot from the previous round can't hit it.
-    if (fresh && next.trial?.kind === 'crows') {
-      edits.push((doc) => {
-        doc.world.crows = next.crows
-      })
-      this.previous.crows = next.crows
-    }
-    for (const p of Object.values(next.players)) {
+    const fresh = draft.round !== this.previous.round
+    for (const p of Object.values(draft.players)) {
       const old = this.previous.players[p.id]
       // Passive regeneration runs locally. Commit damage, revives and phase resets.
       if (
@@ -263,6 +257,27 @@ export class Projection {
         old.healAt === p.healAt
       )
         p.hp = old.hp
+    }
+    // An early guest pickup publishes the hand immediately. Writing null
+    // over the running job could erase the coordinator's next paid job.
+    // Keep the document baseline until the coordinator settles the claim.
+    if (!game.coordinator && this.previous.mill.running && !draft.mill.running && !fresh) {
+      draft.mill = { ...draft.mill, running: this.previous.mill.running }
+      draft.made = this.previous.made
+    }
+    // Poses and the clock usually change without changing this projection.
+    // Reuse the detached copy on an exact match. diff then skips the whole
+    // world by identity, while counters and the calendar still run below.
+    // remember() on a remote read invalidates the key, including repairs.
+    const encoded = JSON.stringify(draft)
+    const next: Shared = encoded === this.encoded ? this.previous : JSON.parse(encoded)
+    // A practice retry reuses the branch IDs. Give the new flock its
+    // own list so a last shot from the previous round can't hit it.
+    if (fresh && next.trial?.kind === 'crows') {
+      edits.push((doc) => {
+        doc.world.crows = next.crows
+      })
+      this.previous.crows = next.crows
     }
     // Sled placement can originate on any peer. Only its initial fixed
     // location goes in the document. Moving runners travel with their driver.
@@ -305,13 +320,6 @@ export class Projection {
         doc.world.mill.output.splice(i, 1)
       })
     this.excessOutput = []
-    // An early guest pickup publishes the hand immediately. Writing null
-    // over the running job could erase the coordinator's next paid job.
-    // Keep the document baseline until the coordinator settles the claim.
-    if (!game.coordinator && this.previous.mill.running && !next.mill.running && !fresh) {
-      next.mill.running = this.previous.mill.running
-      next.made = this.previous.made
-    }
     diff(this.previous, next, ['world'], edits)
     if (game.coordinator) diff(this.calendar, game.calendar(), ['calendar'], edits)
     diff(this.owners, holders(s), ['owners'], edits)
@@ -333,7 +341,7 @@ export class Projection {
         else if (hp > e.hp) edits.push((doc) => doc.enemies[e.id].damage.increment(hp - e.hp))
       }
     s.enemies = s.enemies.filter((e) => e.hp > 0)
-    this.remember(game, next)
+    this.remember(game, next, encoded)
     return edits
   }
 

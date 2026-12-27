@@ -7,6 +7,7 @@ The workshop screenshot shows the upgraded building. The yard and siege frames c
 | Reference | Run | Output under `.work/` |
 | --- | --- | --- |
 | [Yard](perf.json) and [siege](siege.json) frame intervals, simulation updates and relay traffic | `pnpm test:perf` | `evidence/performance/` |
+| [Worker snapshot and GC runs](worker.csv) · [Method and results](../docs/worker.md) | `pnpm profile:worker` | `worker/` |
 | [Turns and recovery after a 1.4 second stall](latency.json) | `pnpm test:latency` | `evidence/latency/` |
 | [Contested actions and duplicate inputs](races.json) | `pnpm test:race` | `race/` |
 | [Six seats and a live reservation timeout](seats.json) | `pnpm test:seats` | `seats/` |

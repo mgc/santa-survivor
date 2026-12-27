@@ -1,3 +1,4 @@
+import { readSnapshot } from '../src/coop/snapshot.ts'
 import { preview } from 'vite'
 import { fixtures } from './fixture.ts'
 
@@ -17,8 +18,13 @@ export async function browserGame({ staged = false, seed, practice = false, audi
         const session = await page.context().newCDPSession(page)
         await session.send('Runtime.enable')
         await session.send('Runtime.addBinding', { name: 'observePeer' })
+        let previous
         session.on('Runtime.bindingCalled', ({ name, payload }) => {
-          if (name === 'observePeer') observe(JSON.parse(payload))
+          if (name !== 'observePeer') return
+          const message = JSON.parse(payload)
+          if (message.type === 'snap')
+            previous = message.data = readSnapshot(message.data, previous)
+          observe(message)
         })
         await page.context().addInitScript((url) => {
           window.Worker = class extends Worker {

@@ -169,8 +169,10 @@ Run `pnpm test` for the game rules and Automerge merge tests. Install Chromium w
 
 * `pnpm test:race` exercises duplicate input, contested pickups, simultaneous spending, stale quotes, refunds, late arrivals, reconnects and rescue.
 * `pnpm test:seats` fills all six seats, waits for a real 60-second reservation to expire and checks that players can reclaim their seats after a disconnect.
-* `pnpm test:stream` runs two six-player campaigns. It compares shared state after each document change and loads a fresh replica at every phase.
+* `pnpm test:stream` runs two six-player campaigns. It checks every local render snapshot, compares shared state after each document change and loads a fresh replica at every phase.
 * `node tests/coop.mjs` runs the built workers in Chromium. It covers movement, late joins, coordinator departure, six seats, simultaneous hits, practice reset, shared sled rides and steering handoffs.
+
+Run `pnpm profile:worker` to [measure local snapshot and garbage collection costs](worker.md) in Chromium. The profiler builds its own test bundle.
 
 For a longer live check, `pnpm test:open-house` plays five full shifts with a changing crew. It takes about 34 minutes. These multiplayer reports default to `.work/`. The seeded balance simulation (`pnpm test:balance`) and asset validation (`pnpm validate`) also run independently of the site.
 

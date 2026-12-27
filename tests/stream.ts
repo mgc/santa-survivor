@@ -1,9 +1,10 @@
-// Replay two complete campaigns through the Automerge projection. Poses and
-// short-lived effects travel separately and are tested in the motion suite.
+// Replay two campaigns through the local snapshot and Automerge projection.
+// The motion suite covers the separate network stream of poses and effects.
 import assert from 'node:assert/strict'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { replica } from './replica.ts'
+import { Snapshots, readSnapshot } from '../src/coop/snapshot.ts'
 import { tune } from '../src/game/rules.ts'
 import type { World } from '../src/game/world.ts'
 import { Expedition } from './expedition.ts'
@@ -53,6 +54,8 @@ function compare(view: World, world: World, tick: number) {
 
 class Stream extends Trial {
   readonly remote = replica(this.game)
+  private snapshots = new Snapshots()
+  private rendered?: World
   private previous = -1
   stats = {
     updates: 0,
@@ -66,6 +69,10 @@ class Stream extends Trial {
     const { s, stats } = this
     stats.updates++
     const view = this.remote.sync()
+    // Exercise the same structured clone as the local worker. A later
+    // mutation of a retained row must never leave the renderer behind.
+    this.rendered = readSnapshot(structuredClone(this.snapshots.encode(s)), this.rendered)
+    assert.deepEqual(this.rendered, s, 'local snapshot at tick ' + stats.updates)
     if (this.previous !== s.round) {
       stats.phases.push(s.day + ' ' + s.phase)
       this.previous = s.round

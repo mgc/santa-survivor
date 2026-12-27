@@ -231,7 +231,7 @@ export async function openPeer(
         for (const edit of edits) edit(doc)
       })
     if (packet) handle.broadcast(packet)
-    // The full render snapshot crosses only the local worker boundary.
+    // The local worker packs this view separately from network traffic.
     send('snap', game.s)
   }
   // Use a monotonic schedule rather than a 33 ms interval, which drifts
