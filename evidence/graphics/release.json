@@ -3,8 +3,8 @@
   "check": true,
   "node": "v24.24.0",
   "pnpm": "10.34.10",
-  "files": 194,
-  "bytes": 70657970,
+  "files": 196,
+  "bytes": 72883036,
   "manifest": [
     {
       "path": "LICENSE.txt",
@@ -22,14 +22,14 @@
       "sha256": "5a278fe8680163d9e8eaa0fa4fdb6fc4dcb046e580d7b0765ccab7c778254dd1"
     },
     {
-      "path": "assets/index-DvST1d7l.js",
-      "bytes": 442591,
-      "sha256": "d01d8bb3aacbbacab3743dfa72c2b994a1961647aecc4638b170ef08002e43b7"
+      "path": "assets/index-2fWqfmYk.js",
+      "bytes": 438883,
+      "sha256": "c083a8c89398eb94ce57e502602b4ce14bfd25a133c240146ba8d8c0f7ad760e"
     },
     {
-      "path": "assets/index-gvqSgo_t.css",
-      "bytes": 56519,
-      "sha256": "d99e06ad42a00989674b230c057a62cbca833b01362b0ec8825169283cf41368"
+      "path": "assets/index-BrQrdE5U.css",
+      "bytes": 56111,
+      "sha256": "25ecb57c63f6814038205cce032cfa9ce01d93d58ec27806e677cf14f7980236"
     },
     {
       "path": "assets/math-D7KdL-bO.js",
@@ -42,9 +42,9 @@
       "sha256": "19031f58d974bd559f8c5f96678e3f3d5430499b80fa9dbaa4ab2fec147468cc"
     },
     {
-      "path": "assets/worker-DQk2y8MA.js",
-      "bytes": 3605100,
-      "sha256": "ebfa0ba885dd65499850fec39c078ebb04e8cf36f8d9ec8ccd2445803b508466"
+      "path": "assets/worker-CO1NIJRx.js",
+      "bytes": 3606049,
+      "sha256": "9ff817581c849e708ac9b5cf7e82d3db676ab659097c141c7286c1fb65856635"
     },
     {
       "path": "banks.webp",
@@ -77,14 +77,14 @@
       "sha256": "5a278fe8680163d9e8eaa0fa4fdb6fc4dcb046e580d7b0765ccab7c778254dd1"
     },
     {
-      "path": "check/assets/index-5jMwZXFe.js",
-      "bytes": 445669,
-      "sha256": "9b7a39ce095a7d98fcbfa6392ad256ef867fd4f925612dac44db6bb497934cd4"
+      "path": "check/assets/index-D8tT92Jo.js",
+      "bytes": 441961,
+      "sha256": "a806138c382c0ce2e4af21b03739b8aa2cb6eb3bf6d4dca38a1af6704f364d99"
     },
     {
-      "path": "check/assets/index-C6RNaVfs.css",
-      "bytes": 56531,
-      "sha256": "caf5d7b1ff23822b412cf1f7882024e3ca4f18a3668507717f8458e925d06a57"
+      "path": "check/assets/index-D_a33JqM.css",
+      "bytes": 56123,
+      "sha256": "0d700b8b8198343e8d919d8906bd6c455b8e87432370c195d12375cac7a40373"
     },
     {
       "path": "check/assets/math-D7KdL-bO.js",
@@ -97,9 +97,9 @@
       "sha256": "19031f58d974bd559f8c5f96678e3f3d5430499b80fa9dbaa4ab2fec147468cc"
     },
     {
-      "path": "check/assets/worker-Cd_pUbf8.js",
-      "bytes": 3605106,
-      "sha256": "befb4d51206bfb13cecfd33ee5e5420cb9dff5fde4ec142371bfe1a3e171b549"
+      "path": "check/assets/worker-DuaEYPQw.js",
+      "bytes": 3606055,
+      "sha256": "f7bae8fb79bfbffdff891bb7cf27d42f8e3346649802ff5415270948b25bad08"
     },
     {
       "path": "check/banks.webp",
@@ -139,7 +139,7 @@
     {
       "path": "check/index.html",
       "bytes": 7758,
-      "sha256": "0d08c1961e1a25517ba729ce798fd2be8250e95e54c4e676ad51c50f69c89e08"
+      "sha256": "f6b5079b8d52233ffa0a8fa5ae04a46490e19ce51f5ef38ecb0b63226491aa1a"
     },
     {
       "path": "check/manifest.webmanifest",
@@ -150,6 +150,11 @@
       "path": "check/models/beasts.glb",
       "bytes": 610924,
       "sha256": "7c0cb630d587acf6d5ef11900bafcac088097ec6c0f1a9d68beae037644c472b"
+    },
+    {
+      "path": "check/models/cabin.glb",
+      "bytes": 1115700,
+      "sha256": "c71ef8d8f2a7bf575a9411b6ad5d863f053521735b5a0a5cd92f4728b4553f2e"
     },
     {
       "path": "check/models/cast.glb",
@@ -569,7 +574,7 @@
     {
       "path": "index.html",
       "bytes": 7704,
-      "sha256": "20efe2b76e6b38c899e63be7adee8cb7328fe69578d09bc8c59df4d023565170"
+      "sha256": "77d02372235d200b5aba75f5318ad2119b9d6b2e78e28eca4f2e078c1cc9ccee"
     },
     {
       "path": "manifest.webmanifest",
@@ -580,6 +585,11 @@
       "path": "models/beasts.glb",
       "bytes": 610924,
       "sha256": "7c0cb630d587acf6d5ef11900bafcac088097ec6c0f1a9d68beae037644c472b"
+    },
+    {
+      "path": "models/cabin.glb",
+      "bytes": 1115700,
+      "sha256": "c71ef8d8f2a7bf575a9411b6ad5d863f053521735b5a0a5cd92f4728b4553f2e"
     },
     {
       "path": "models/cast.glb",

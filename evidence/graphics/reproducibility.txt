@@ -1,6 +1,7 @@
 public/banks.webp: OK
 public/horizon.webp: OK
 public/models/beasts.glb: OK
+public/models/cabin.glb: OK
 public/models/cast.glb: OK
 public/models/grove.glb: OK
 public/models/kit.glb: OK

@@ -6,6 +6,16 @@
 
 Keep the sleeping elves visible on either side of the glass. The lanterns light the beds and leave the cool center clear for the branches.
 
+## The 3D room
+
+![Dream Upgrades with two elves, the cabin window and the live upgrade tree.](dream-cabin.webp)
+
+[The Blender model](../../art/cabin.py) includes the timber loft, stove, lantern, two hairstyles and an embroidered quilt. Run `bash scripts/art.sh cabin` to rebuild the model. The mesh stores ambient occlusion and visibility of the warm side light and the window. The renderer uses these values for soft contact shadows as the fire flickers.
+
+[The cabin scene](../../src/cabin.ts) shares the game renderer and has its own camera. Only the cabin renders during the vote. The two lowest connected seats set the caps, quilts, hair and skin. The snow falls beyond the window frame, in front of and between the same spruces used in the valley. A taller gable makes room for the tree on portrait screens. Reduced motion holds the camera, sleepers, fire and sky still.
+
+Run `pnpm build` and `pnpm test:dream` to capture the screen with two players and check the motion preference, voting and return to dawn.
+
 ## Reading the window
 
 ![Frost on Glass concept showing the snowflake over the window, a highlighted branch and a design panel.](frost-on-glass.png)
