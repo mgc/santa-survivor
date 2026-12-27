@@ -70,6 +70,13 @@ try {
   console.log(report.renderers)
   await shot(red, 'start')
   await Promise.all(d.crew.map((a) => a.page.keyboard.press('j')))
+  // The morning ribbon covers the treetops and its gold trim falls inside
+  // the porch lantern sample. Wait for the actual sky to be visible.
+  await Promise.all(
+    d.crew.map((a) =>
+      a.page.locator('#shift-ribbon').waitFor({ state: 'hidden', timeout: 12_000 }),
+    ),
+  )
   let up = -183
   async function views(...rows) {
     for (const pair of rows) {

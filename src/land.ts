@@ -1,6 +1,16 @@
 import * as T from 'three'
-import { Models, random, glow, radial } from './models.ts'
+import { Models, random, glow, radial, sunLayer } from './models.ts'
 import { alpine } from './alpine.ts'
+import type { spruceAtlas } from './spruce-atlas.ts'
+import {
+  sceneryTravel as travel,
+  furthest,
+  nearest,
+  spruceFar,
+  spruceNear,
+  treeDepth,
+  treeMaterial,
+} from './scenery-lod.ts'
 import {
   flags,
   fences,
@@ -258,11 +268,23 @@ function trailSpruce(m: Models) {
 }
 
 // Keep shadow-casting boughs near the camera and lighter silhouettes on the slopes.
-function woodland(scene: T.Scene, m: Models) {
+export function woodland(scene: T.Scene, m: Models, atlas: ReturnType<typeof spruceAtlas>) {
   const r = random(321)
-  type Stand = { id?: string; x: number; z: number; matrix: T.Matrix4; tint: T.Color }
+  type Stand = {
+    id?: string
+    x: number
+    z: number
+    matrix: T.Matrix4
+    tint: T.Color
+    bounds: T.Sphere
+  }
   const trees: Stand[] = []
   const dummy = new T.Object3D()
+  const full = m.geometry('BlueSpruce')
+  const middle = m.geometry('BlueSpruceMid')
+  full.computeBoundingSphere()
+  middle.computeBoundingSphere()
+  const bounds = full.boundingSphere!.clone().union(middle.boundingSphere!)
   const add = (x: number, z: number, scale: number, yaw: number, id?: string) => {
     const y = alpine(x, z)
     const exterior = Math.max(Math.abs(x), Math.abs(z + 36)) > 72
@@ -281,6 +303,7 @@ function woodland(scene: T.Scene, m: Models) {
       z,
       matrix: dummy.matrix.clone(),
       tint: new T.Color().setScalar(0.819 + r() * 0.393),
+      bounds: bounds.clone().applyMatrix4(dummy.matrix),
     })
   }
   const canopy = trailSpruce(m)
@@ -297,6 +320,7 @@ function woodland(scene: T.Scene, m: Models) {
   stumps.count = 0
   scene.add(stumps)
   let counts: World['patches'] | undefined
+  let changed = true
   function updateTrees(s: World) {
     if (counts === s.patches) return
     counts = s.patches
@@ -305,7 +329,7 @@ function woodland(scene: T.Scene, m: Models) {
       if (felled.has(f.id) === cut) continue
       if (cut) felled.add(f.id)
       else felled.delete(f.id)
-      x = Infinity // Refresh the instance lists even for a stationary camera.
+      changed = true // Refresh the instance lists even for a stationary camera.
     }
   }
   for (const f of forest) {
@@ -326,7 +350,7 @@ function woodland(scene: T.Scene, m: Models) {
     dummy.updateMatrix()
     signFirs.set(f.id, dummy.matrix.clone())
   }
-  const signs = new T.InstancedMesh(m.geometry('FlagFir'), canopy, signFirs.size)
+  const signs = new T.InstancedMesh(m.geometry('FlagFir'), treeMaterial(canopy), signFirs.size)
   signs.name = 'FlagFir'
   signs.frustumCulled = false
   signs.castShadow = signs.receiveShadow = true
@@ -343,14 +367,26 @@ function woodland(scene: T.Scene, m: Models) {
       continue
     add(x, z, 0.478 + r() * 1.04, r() * Math.PI * 2)
   }
-  const near = new T.InstancedMesh(m.geometry('BlueSpruce'), canopy, 120)
-  const mid = new T.InstancedMesh(m.geometry('BlueSpruceMid'), m.painted, 420)
-  const far = new T.InstancedMesh(
-    m.geometry('BlueSpruceFar'),
-    new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide }),
+  const near = new T.InstancedMesh(full, treeMaterial(canopy, undefined, spruceNear), trees.length)
+  const mid = new T.InstancedMesh(
+    middle,
+    treeMaterial(m.painted, spruceNear, spruceFar),
     trees.length,
   )
-  near.castShadow = near.receiveShadow = true
+  const far = new T.InstancedMesh(atlas.geometry, atlas.material, trees.length)
+  near.receiveShadow = true
+  // The same crown as the middle model gives a stable silhouette for
+  // the sun without submitting close-up needles behind the camera.
+  const shade = new T.InstancedMesh(mid.geometry, m.painted, trees.length)
+  shade.layers.set(sunLayer)
+  shade.name = 'SpruceShadows'
+  shade.castShadow = true
+  shade.frustumCulled = false
+  shade.customDepthMaterial = treeDepth(m.sceneryEye, [14, spruceNear[1]])
+  shade.instanceMatrix.setUsage(T.DynamicDrawUsage)
+  shade.count = 1
+  shade.setMatrixAt(0, trees[0].matrix)
+  far.renderOrder = 5 // Test the cards against opaque terrain before drawing the sky.
   // Prepare the actual tinted programs, with one tree per distance band.
   // A fresh InstancedMesh otherwise draws its full capacity at the origin.
   for (const [i, batch] of [near, mid, far].entries()) {
@@ -363,35 +399,63 @@ function woodland(scene: T.Scene, m: Models) {
   }
   near.name = 'SpruceNear'
   mid.name = 'SpruceMid'
-  far.name = 'SpruceFar'
-  scene.add(near, mid, far)
-  let x = Infinity,
-    z = Infinity,
-    ax = 0,
-    az = 0
+  far.name = 'SpruceImpostors'
+  scene.add(near, mid, far, shade)
+  const last = new T.Vector3(Infinity, 0, 0),
+    orientation = new T.Quaternion()
   const direction = new T.Vector3()
+  const frustum = new T.Frustum(),
+    projection = new T.Matrix4(),
+    sphere = new T.Sphere()
+  let width = 0,
+    height = 0
+  // Include both representations throughout the transition and allow for
+  // camera travel between list rebuilds. Never demote a tree to fit a batch.
+  const turn = 0.06
+  const nearEnd = (furthest(spruceNear) + travel) ** 2
+  const midStart = (nearest(spruceNear) - travel) ** 2
+  const midEnd = (furthest(spruceFar) + travel) ** 2
   return (camera: T.Camera, s: World) => {
     updateTrees(s)
     const from = camera.position
-    camera.getWorldDirection(direction)
-    direction.y = 0
-    direction.normalize()
+    const lens = camera.projectionMatrix.elements
     if (
-      Math.abs(from.x - x) + Math.abs(from.z - z) < 1.44 &&
-      Math.abs(direction.x - ax) + Math.abs(direction.z - az) < 0.08
+      !changed &&
+      from.distanceToSquared(last) < travel ** 2 &&
+      camera.quaternion.angleTo(orientation) < turn &&
+      width === lens[0] &&
+      height === lens[5]
     )
       return
-    x = from.x
-    z = from.z
-    ax = direction.x
-    az = direction.z
-    m.thinScenery(x, z, ax, az)
-    signs.count = 0
-    for (const [id, matrix] of signFirs) {
-      if (!felled.has(id)) signs.setMatrixAt(signs.count++, matrix)
+    camera.getWorldDirection(direction)
+    last.copy(from)
+    orientation.copy(camera.quaternion)
+    width = lens[0]
+    height = lens[5]
+    frustum.setFromProjectionMatrix(
+      projection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse),
+    )
+    direction.y = 0
+    direction.normalize()
+    const { x, z } = from
+    m.thinScenery(x, z, direction.x, direction.z)
+    if (changed) {
+      // Keep every uncut card resident. A turn or a weather change never
+      // depends on the CPU refilling a distant ring in time.
+      far.count = signs.count = 0
+      for (const f of trees) {
+        if (f.id && felled.has(f.id)) continue
+        far.setMatrixAt(far.count, f.matrix)
+        far.setColorAt(far.count++, f.tint)
+      }
+      far.instanceMatrix.needsUpdate = far.instanceColor!.needsUpdate = true
+      for (const [id, matrix] of signFirs) {
+        if (!felled.has(id)) signs.setMatrixAt(signs.count++, matrix)
+      }
+      signs.instanceMatrix.needsUpdate = true
+      changed = false
     }
-    signs.instanceMatrix.needsUpdate = true
-    near.count = mid.count = far.count = 0
+    near.count = mid.count = shade.count = 0
     stumps.count = 0
     if (felled.size) {
       for (const f of cuttable) {
@@ -409,22 +473,35 @@ function woodland(scene: T.Scene, m: Models) {
       const dx = f.x - x,
         dz = f.z - z,
         d = dx * dx + dz * dz
-      if (d > 127 * 127) continue
-      const facing = dx * ax + dz * az
-      const close = d < 18 * 18 && (facing > -2 || d < 10 * 10) && near.count < 120
-      if (!close && facing < Math.sqrt(d) * 0.507 - 10) continue
-      const mesh = close ? near : d < 49 * 49 && mid.count < 420 ? mid : far
-      mesh.setMatrixAt(mesh.count, f.matrix)
-      mesh.setColorAt(mesh.count++, f.tint)
+      if (d > midEnd) continue
+      // Trees behind us can still throw shadows into view.
+      if (d < nearEnd) shade.setMatrixAt(shade.count++, f.matrix)
+      // Allow for both motion and rotation up to the next list update.
+      sphere.copy(f.bounds)
+      sphere.radius += travel + turn * from.distanceTo(sphere.center)
+      if (!frustum.intersectsSphere(sphere)) continue
+      if (d < nearEnd) {
+        near.setMatrixAt(near.count, f.matrix)
+        near.setColorAt(near.count++, f.tint)
+      }
+      if (d > midStart) {
+        mid.setMatrixAt(mid.count, f.matrix)
+        mid.setColorAt(mid.count++, f.tint)
+      }
     }
-    for (const b of [near, mid, far]) {
+    for (const b of [near, mid, shade]) {
+      if (!b.count) continue
+      b.instanceMatrix.addUpdateRange(0, b.count * 16)
       b.instanceMatrix.needsUpdate = true
-      if (b.instanceColor) b.instanceColor.needsUpdate = true
+      if (b.instanceColor) {
+        b.instanceColor.addUpdateRange(0, b.count * 3)
+        b.instanceColor.needsUpdate = true
+      }
     }
   }
 }
 
-export function landscape(scene: T.Scene, m: Models) {
+export function landscape(scene: T.Scene, m: Models, atlas: ReturnType<typeof spruceAtlas>) {
   const r = random(442)
   const put = m.place.bind(m)
   // Boulders mark the end of the traversable snow below the outer pines.
@@ -583,7 +660,7 @@ export function landscape(scene: T.Scene, m: Models) {
     )
   }
   const flagsUpdate = guideposts(scene, m)
-  const woods = woodland(scene, m)
+  const woods = woodland(scene, m, atlas)
   return (camera: T.Camera, me: Elf, now: number, world: World) => {
     flagsUpdate(camera, me, now)
     woods(camera, world)
