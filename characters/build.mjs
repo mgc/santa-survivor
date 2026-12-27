@@ -1,0 +1,46 @@
+import { build } from 'vite'
+import { mkdir, readFile, writeFile } from 'node:fs/promises'
+import { resolve } from 'node:path'
+import assert from 'node:assert/strict'
+
+const result = await build({
+  configFile: false,
+  publicDir: false,
+  logLevel: 'warn',
+  build: {
+    write: false,
+    minify: true,
+    license: { fileName: 'notices.txt' },
+    lib: { entry: resolve('characters/main.js'), formats: ['iife'], name: 'ElfStudies' },
+  },
+})
+const files = [result].flat().flatMap((g) => g.output)
+const chunks = files.filter((f) => f.type === 'chunk')
+assert.equal(chunks.length, 1)
+const license = await readFile('LICENSE', 'utf8')
+const notices = files.find((f) => f.fileName === 'notices.txt')
+const safe = (code) => code.replace(/<\/script/gi, '<\\/script')
+const cast = await readFile('public/models/cast.glb', 'base64')
+const paint = await readFile('public/paint.webp', 'base64')
+const [page, style] = await Promise.all(
+  ['index.html', 'style.css'].map((p) => readFile('characters/' + p, 'utf8')),
+)
+const html = page
+  .replace('/* style */', () => style)
+  .replace(
+    '<!-- sources -->',
+    () =>
+      '<script id="cast" type="text/plain">' +
+      cast +
+      '</script><script id="paint" type="text/plain">' +
+      paint +
+      '</script>',
+  )
+  .replace(
+    '<!-- license -->',
+    () => '<script type="text/plain">' + safe(license + '\n' + notices.source) + '</script>',
+  )
+  .replace('<!-- bundle -->', () => '<script>' + safe(chunks[0].code) + '</script>')
+await mkdir('evidence/characters', { recursive: true })
+await writeFile('evidence/characters/index.html', html)
+console.log('Offline study', Buffer.byteLength(html), 'bytes')

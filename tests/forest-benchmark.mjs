@@ -6,10 +6,209 @@ import { mkdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { chromium, firefox, webkit } from 'playwright'
 import { preview } from 'vite'
-import { replay, route } from './graphics-replay.mjs'
+import { Shift } from '../src/game/shift.ts'
 import { studies, auditGraphics, pairedRuns } from './graphics-lab.mjs'
 import { routes } from '../src/game/terrain.ts'
 import { isSoftwareRenderer } from '../src/graphics.ts'
+
+export function replay() {
+  let seed = 4711
+  Math.random = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
+  const raf = window.requestAnimationFrame.bind(window)
+  const time = performance.now.bind(performance)
+  let worker,
+    tick = 10000,
+    frame
+  window.Worker = class {
+    constructor() {
+      worker = this
+      queueMicrotask(() => this.onmessage({ data: { type: 'ready' } }))
+    }
+    postMessage(m) {
+      if (!m.url) return
+      performance.now = () => tick
+      window.requestAnimationFrame = (fn) => {
+        frame = fn
+        return 1
+      }
+      this.onmessage({ data: { type: 'join', data: { roomId: 'replay', sessionId: 'me' } } })
+    }
+    terminate() {}
+  }
+  window.booted = () => !!frame
+  window.measure = async ({ s, poses, capture, slot, smoke, walk, frameOnly }) => {
+    const gl = document.querySelector('#yard').getContext('webgl2')
+    const ext = !frameOnly && gl.getExtension('EXT_disjoint_timer_query_webgl2')
+    if (!capture && !frameOnly && !ext)
+      throw Error('This benchmark requires WebGL 2 GPU timers')
+    const info = gl.getExtension('WEBGL_debug_renderer_info')
+    const driver = gl.getParameter(info?.UNMASKED_RENDERER_WEBGL ?? gl.RENDERER)
+    const queries = [],
+      gpu = [],
+      cpu = [],
+      intervals = []
+    function collect() {
+      if (gl.getParameter(ext.GPU_DISJOINT_EXT)) throw Error('GPU timer disjoint')
+      while (queries.length && gl.getQueryParameter(queries[0], gl.QUERY_RESULT_AVAILABLE)) {
+        const q = queries.shift()
+        gpu.push(gl.getQueryParameter(q, gl.QUERY_RESULT) / 1e6)
+        gl.deleteQuery(q)
+      }
+    }
+    if (capture) {
+      // Capture composited browser images separately. The reference
+      // uses an alpha channel, so a raw PNG would unpremultiply the
+      // coverage around needles and produce a false bright fringe.
+      const atStart = window.programLinks
+      if (walk) {
+        let i = 0
+        const move = () => {
+          Object.assign(s.players.me, poses[i])
+          if (s.sleds[0]) Object.assign(s.sleds[0], poses[i])
+        }
+        move()
+        window.travel = (until) => {
+          for (; i < until; i++) {
+            tick += 1000 / 60
+            s.now += 1000 / 60
+            if (i % 2 === 0) {
+              move()
+              worker.onmessage({ data: { type: 'snap', data: structuredClone(s) } })
+            }
+            window.draws = { calls: 0, triangles: 0 }
+            frame(tick)
+          }
+          if (gl.getError()) throw Error('WebGL failure during visibility test')
+          return window.draws
+        }
+      }
+      for (let i = 0; i < (smoke ? 4 : 36); i++) {
+        tick += 1000 / 60
+        s.now += 1000 / 60
+        worker.onmessage({ data: { type: 'snap', data: structuredClone(s) } })
+        window.draws = { calls: 0, triangles: 0 }
+        frame(tick)
+      }
+      if (capture === 'movie') {
+        // Render two actual game updates per film frame. This path is
+        // separate from both the stills and the performance samples.
+        window.advance = (pose, players) => {
+          if (players) s.players = players
+          Object.assign(s.players.me, pose)
+          for (let i = 0; i < 2; i++) {
+            tick += 1000 / 60
+            s.now += 1000 / 60
+            if (!i) worker.onmessage({ data: { type: 'snap', data: structuredClone(s) } })
+            frame(tick)
+          }
+          if (gl.getError()) throw Error('WebGL failure in motion capture')
+        }
+      }
+      if (gl.getError()) throw Error('WebGL failure during capture')
+      return {
+        driver,
+        width: gl.drawingBufferWidth,
+        height: gl.drawingBufferHeight,
+        samples: gl.getParameter(gl.SAMPLES),
+        alpha: gl.getContextAttributes().alpha,
+        postLoadLinks: window.programLinks - atStart,
+        shadowStorage: window.shadowStorage,
+        ...window.draws,
+      }
+    }
+    let previous
+    for (let i = -60; i < poses.length; i++) {
+      const stamp = await new Promise(
+        slot === undefined ? raf : (fn) => parent.nextFrame(slot, fn),
+      )
+      tick += 1000 / 60
+      s.now += 1000 / 60
+      if (i % 2 === 0) {
+        const pose = poses[Math.max(i, 0)]
+        Object.assign(s.players.me, pose)
+        if (s.sleds[0]) Object.assign(s.sleds[0], pose)
+        worker.onmessage({ data: { type: 'snap', data: structuredClone(s) } })
+      }
+      if (i >= 0) {
+        intervals.push(stamp - previous)
+        if (ext) {
+          const q = gl.createQuery()
+          queries.push(q)
+          gl.beginQuery(ext.TIME_ELAPSED_EXT, q)
+        }
+      }
+      const start = time()
+      frame(tick)
+      if (i >= 0) {
+        cpu.push(time() - start)
+        if (ext) gl.endQuery(ext.TIME_ELAPSED_EXT)
+      }
+      previous = stamp
+      if (ext) collect()
+    }
+    // Uncapped animation callbacks can fire many times before the GPU has
+    // finished the last query. Drain outside the timed interval in wall time.
+    gl.flush()
+    const deadline = time() + 5000
+    while (queries.length && time() < deadline) {
+      await new Promise((resolve) => setTimeout(resolve, 4))
+      collect()
+    }
+    const error = gl.getError()
+    if (error || queries.length || (ext && !gpu.some((ms) => ms > 0)))
+      throw Error('Incomplete GPU sample, error ' + error + ', pending ' + queries.length)
+    return {
+      driver,
+      width: gl.drawingBufferWidth,
+      height: gl.drawingBufferHeight,
+      gpu,
+      cpu,
+      intervals,
+      // For optional correlation with a separate local telemetry log.
+      lastCallback: performance.timeOrigin + previous,
+    }
+  }
+}
+
+export function route(points, yaw, sled, round) {
+  const game = new Shift(8127),
+    now = 1734999236000
+  for (const id of ['me', 'friend']) game.join(id, now)
+  for (const id of ['me', 'friend'])
+    game.press(id, { round: 0, key: 'ready', seq: 1, yaw }, now)
+  const s = game.s
+  assert.equal(s.phase, 'working')
+  Object.assign(s, { weather: 'sun', round, started: now - 60000, deadline: now + 240000 })
+  Object.assign(s.players.me, { yaw, aim: yaw, face: yaw, ack: 100000 })
+  if (sled) {
+    s.players.me.sled = ++s.serial
+    s.players.me.y = 0.57
+    s.sleds.push({ id: s.serial, cargo: [], riders: ['me'], pusher: '', yaw })
+  }
+  // Traverse each segment in proportion to its length, using the same
+  // camera yaw on every run. The chase camera handles the slopes and walls.
+  const lengths = points
+    .slice(1)
+    .map((p, i) => Math.hypot(p.x - points[i].x, p.z - points[i].z))
+  const length = lengths.reduce((a, b) => a + b)
+  const step = length / 300
+  let segment = 0,
+    pos = 0
+  const poses = Array.from({ length: 300 }, (_, i) => {
+    while (i * step - pos > lengths[segment]) pos += lengths[segment++]
+    const a = points[segment],
+      b = points[segment + 1]
+    const dx = (b.x - a.x) / lengths[segment],
+      dz = (b.z - a.z) / lengths[segment]
+    return {
+      x: a.x + dx * (i * step - pos),
+      z: a.z + dz * (i * step - pos),
+      vx: dx * 60 * step,
+      vz: dz * 60 * step,
+    }
+  })
+  return { s, poses }
+}
 
 const capture = process.env.GRAPHICS_CAPTURE
 const views = capture || process.env.GRAPHICS_ROUTES ? studies(route) : {}
@@ -44,130 +243,133 @@ const cases = selected?.length
       }),
     )
   : allCases
-const [outDir = 'dist-game', label = 'current'] = process.argv.slice(2)
-const pair = process.env.GRAPHICS_PAIR
-const results = process.env.EVIDENCE_DIR ?? '.work/forest'
-const hardware = process.env.GALLIUM_DRIVER === 'd3d12'
-// Optional compatibility captures use the same production entry point.
-// Timing and the full-resolution gallery always use the same Chromium setup.
-const smoke = process.env.GRAPHICS_SMOKE
-const uncapped = process.env.GRAPHICS_UNCAPPED === '1'
-const pngs = process.env.GRAPHICS_PNG
-if (uncapped) assert(hardware && !capture && !pair, 'Uncapped test needs one hardware client')
-if (pngs) assert(capture && !pair, 'Texture substitution is only allowed in the capture pass')
-const engines = { firefox, webkit, chromium }
-if (smoke) assert(capture && !pair && Object.hasOwn(engines, smoke))
-const height = Number(process.env.GRAPHICS_HEIGHT ?? 1080)
-assert(
-  height === 1080 ||
-    (uncapped && height === 720) ||
-    (height === 2160 && !pair && !smoke && !pngs),
-)
-const viewport = smoke ? { width: 960, height: 540 } : { width: (height * 16) / 9, height }
-const server = await preview({ build: { outDir }, preview: { host: '127.0.0.1', port: 0 } })
-let browser
-try {
-  browser = smoke
-    ? await engines[smoke].launch({ headless: false })
-    : await chromium.launch({
-        headless: !hardware,
-        args: hardware
-          ? [
-              '--use-gl=angle',
-              '--use-angle=gl',
-              '--enable-gpu',
-              '--ignore-gpu-blocklist',
-              '--disable-software-rasterizer',
-              ...(uncapped ? ['--disable-frame-rate-limit', '--disable-gpu-vsync'] : []),
-            ]
-          : [],
-      })
-  const page = await browser.newPage({ viewport })
-  const errors = []
-  page.on('pageerror', (e) => errors.push(e.message))
-  page.on('console', (m) => {
-    if (m.text().includes('GL_INVALID')) errors.push(m.text().slice(0, 1000))
-    if (m.type() === 'error') errors.push(m.text().slice(0, 1000))
-  })
-  if (pngs) {
-    await page.route(
-      /\/(paint|horizon|needles|relief|ripples|workshop|banks)\.webp$/,
-      (route) => {
-        const file = new URL(route.request().url()).pathname.slice(1).replace(/\.webp$/, '.png')
-        return route.fulfill({ path: join(pngs, file), contentType: 'image/png' })
-      },
-    )
-  }
-  if (capture) await page.addInitScript(auditGraphics)
-  await page.addInitScript(replay)
-  if (pair) {
-    assert(!capture)
-    await pairedRuns(page, server.resolvedUrls.local[0], pair, cases, errors, results, label)
-  } else {
-    await page.goto(server.resolvedUrls.local[0])
-    await page.waitForFunction(() => window.booted(), null, {
-      polling: 100,
-      timeout: smoke ? 90000 : 30000,
+
+if (import.meta.main) {
+  const [outDir = 'dist-game', label = 'current'] = process.argv.slice(2)
+  const pair = process.env.GRAPHICS_PAIR
+  const results = process.env.EVIDENCE_DIR ?? '.work/forest'
+  const hardware = process.env.GALLIUM_DRIVER === 'd3d12'
+  // Optional compatibility captures use the same production entry point.
+  // Timing and the full-resolution gallery always use the same Chromium setup.
+  const smoke = process.env.GRAPHICS_SMOKE
+  const uncapped = process.env.GRAPHICS_UNCAPPED === '1'
+  const pngs = process.env.GRAPHICS_PNG
+  if (uncapped) assert(hardware && !capture && !pair, 'Uncapped test needs one hardware client')
+  if (pngs) assert(capture && !pair, 'Texture substitution is only allowed in the capture pass')
+  const engines = { firefox, webkit, chromium }
+  if (smoke) assert(capture && !pair && Object.hasOwn(engines, smoke))
+  const height = Number(process.env.GRAPHICS_HEIGHT ?? 1080)
+  assert(
+    height === 1080 ||
+      (uncapped && height === 720) ||
+      (height === 2160 && !pair && !smoke && !pngs),
+  )
+  const viewport = smoke ? { width: 960, height: 540 } : { width: (height * 16) / 9, height }
+  const server = await preview({ build: { outDir }, preview: { host: '127.0.0.1', port: 0 } })
+  let browser
+  try {
+    browser = smoke
+      ? await engines[smoke].launch({ headless: false })
+      : await chromium.launch({
+          headless: !hardware,
+          args: hardware
+            ? [
+                '--use-gl=angle',
+                '--use-angle=gl',
+                '--enable-gpu',
+                '--ignore-gpu-blocklist',
+                '--disable-software-rasterizer',
+                ...(uncapped ? ['--disable-frame-rate-limit', '--disable-gpu-vsync'] : []),
+              ]
+            : [],
+        })
+    const page = await browser.newPage({ viewport })
+    const errors = []
+    page.on('pageerror', (e) => errors.push(e.message))
+    page.on('console', (m) => {
+      if (m.text().includes('GL_INVALID')) errors.push(m.text().slice(0, 1000))
+      if (m.type() === 'error') errors.push(m.text().slice(0, 1000))
     })
-    const report = {}
-    if (capture) {
-      await page.addStyleTag({
-        content: 'body > :not(#yard) { visibility: hidden !important; }',
-      })
-      await mkdir(join(results, label), { recursive: true })
+    if (pngs) {
+      await page.route(
+        /\/(paint|horizon|needles|relief|ripples|workshop|banks)\.webp$/,
+        (route) => {
+          const file = new URL(route.request().url()).pathname.slice(1).replace(/\.webp$/, '.png')
+          return route.fulfill({ path: join(pngs, file), contentType: 'image/png' })
+        },
+      )
     }
-    for (const [key, data] of Object.entries(cases)) {
+    if (capture) await page.addInitScript(auditGraphics)
+    await page.addInitScript(replay)
+    if (pair) {
+      assert(!capture)
+      await pairedRuns(page, server.resolvedUrls.local[0], pair, cases, errors, results, label)
+    } else {
+      await page.goto(server.resolvedUrls.local[0])
+      await page.waitForFunction(() => window.booted(), null, {
+        polling: 100,
+        timeout: smoke ? 90000 : 30000,
+      })
+      const report = {}
       if (capture) {
-        if (capture !== 'all' && !capture.split(',').includes(key)) continue
-        const walk = travel && !Object.hasOwn(views, key)
-        const counts = await page.evaluate((input) => window.measure(input), {
+        await page.addStyleTag({
+          content: 'body > :not(#yard) { visibility: hidden !important; }',
+        })
+        await mkdir(join(results, label), { recursive: true })
+      }
+      for (const [key, data] of Object.entries(cases)) {
+        if (capture) {
+          if (capture !== 'all' && !capture.split(',').includes(key)) continue
+          const walk = travel && !Object.hasOwn(views, key)
+          const counts = await page.evaluate((input) => window.measure(input), {
+            ...data,
+            capture,
+            smoke,
+            walk,
+          })
+          assert.deepEqual(errors, [])
+          assert(counts.calls > 0 && counts.triangles > 0)
+          assert.equal(counts.width, viewport.width)
+          assert.equal(counts.height, viewport.height)
+          for (const n of walk ? [60, 120, 180, 240, 300] : [0]) {
+            const id = walk ? key + '-' + n : key
+            if (walk) Object.assign(counts, await page.evaluate((i) => window.travel(i), n))
+            assert.deepEqual(errors, [])
+            report[id] = { ...counts }
+            await page.screenshot({ path: join(results, label, id + '.png') })
+            console.log('Captured', id, counts.calls, counts.triangles)
+          }
+          if (smoke) console.log(counts.driver, counts.samples + 'x MSAA')
+          continue
+        }
+        const sample = await page.evaluate((input) => window.measure(input), {
           ...data,
-          capture,
-          smoke,
-          walk,
+          frameOnly,
         })
         assert.deepEqual(errors, [])
-        assert(counts.calls > 0 && counts.triangles > 0)
-        assert.equal(counts.width, viewport.width)
-        assert.equal(counts.height, viewport.height)
-        for (const n of walk ? [60, 120, 180, 240, 300] : [0]) {
-          const id = walk ? key + '-' + n : key
-          if (walk) Object.assign(counts, await page.evaluate((i) => window.travel(i), n))
-          assert.deepEqual(errors, [])
-          report[id] = { ...counts }
-          await page.screenshot({ path: join(results, label, id + '.png') })
-          console.log('Captured', id, counts.calls, counts.triangles)
-        }
-        if (smoke) console.log(counts.driver, counts.samples + 'x MSAA')
-        continue
+        assert.equal(sample.gpu.length, frameOnly ? 0 : 300)
+        assert.equal(sample.intervals.length, 300)
+        assert.equal(sample.cpu.length, 300)
+        if (!process.env.GRAPHICS_STAMPS) delete sample.lastCallback
+        assert.equal(sample.width, viewport.width)
+        assert.equal(sample.height, viewport.height)
+        assert(!isSoftwareRenderer(sample.driver), sample.driver)
+        const q = (a, p) => +a.toSorted((a, b) => a - b)[Math.ceil(p * a.length) - 1].toFixed(3)
+        console.log(label, key, sample.driver, {
+          gpu: frameOnly ? null : q(sample.gpu, 0.5),
+          gpu95: frameOnly ? null : q(sample.gpu, 0.95),
+          slow: sample.intervals.filter((ms) => ms > 25).length,
+          cpu: q(sample.cpu, 0.5),
+          frame95: q(sample.intervals, 0.95),
+        })
+        report[key] = sample
       }
-      const sample = await page.evaluate((input) => window.measure(input), {
-        ...data,
-        frameOnly,
-      })
-      assert.deepEqual(errors, [])
-      assert.equal(sample.gpu.length, frameOnly ? 0 : 300)
-      assert.equal(sample.intervals.length, 300)
-      assert.equal(sample.cpu.length, 300)
-      if (!process.env.GRAPHICS_STAMPS) delete sample.lastCallback
-      assert.equal(sample.width, viewport.width)
-      assert.equal(sample.height, viewport.height)
-      assert(!isSoftwareRenderer(sample.driver), sample.driver)
-      const q = (a, p) => +a.toSorted((a, b) => a - b)[Math.ceil(p * a.length) - 1].toFixed(3)
-      console.log(label, key, sample.driver, {
-        gpu: frameOnly ? null : q(sample.gpu, 0.5),
-        gpu95: frameOnly ? null : q(sample.gpu, 0.95),
-        slow: sample.intervals.filter((ms) => ms > 25).length,
-        cpu: q(sample.cpu, 0.5),
-        frame95: q(sample.intervals, 0.95),
-      })
-      report[key] = sample
+      await mkdir(results, { recursive: true })
+      const file = capture ? join(results, label, 'draws.json') : join(results, label + '.json')
+      await writeFile(file, JSON.stringify(report) + '\n')
     }
-    await mkdir(results, { recursive: true })
-    const file = capture ? join(results, label, 'draws.json') : join(results, label + '.json')
-    await writeFile(file, JSON.stringify(report) + '\n')
+  } finally {
+    await browser?.close()
+    await server.close()
   }
-} finally {
-  await browser?.close()
-  await server.close()
 }
