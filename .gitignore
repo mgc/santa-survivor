@@ -2,6 +2,7 @@ node_modules/
 dist/
 dist-game/
 /santa-survivor.zip
+/graphics-playground.html
 .work/
 .wrangler/
 .dev.vars*

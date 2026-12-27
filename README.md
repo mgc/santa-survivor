@@ -6,4 +6,6 @@ Santa Survivor is a cooperative browser game for two to six players. You and you
 
 Miss an order and it rolls over to the next day. Finish everything by Christmas Eve and your crew earns a vacation. Otherwise, you’ll have to defend the workshop from Santa himself.
 
+To try the new graphics offline, run `node scripts/graphics-playground.mjs` after installing dependencies and open `graphics-playground.html`. Pick **Christmas tree** or **Spruce walk**. Press **Q** to compare with the original, **WASD** to move and **R** to reset.
+
 [Play Santa Survivor](https://santa-survivor.mgcrocker.workers.dev/) · [Read the guide to playing, building, and hosting the game](docs/README.md)
