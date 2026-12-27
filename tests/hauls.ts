@@ -64,7 +64,7 @@ export function haulTrial(withSled: boolean) {
     for (let j = 0; j < (v ? 4 : 1); j++) {
       t.ok('a', 'equip', { qty: 1 })
       e.run(e.patch('a', log))
-      t.ok('a', 'e', {}, bearing(a, log), Math.max(150, tune.chopDelay + 1 - (s.now - a.chopAt)))
+      e.run(e.takeLoad('a', log, tune.capacity))
       assert.equal(t.a.hand?.kind, 'bundle', JSON.stringify({ j, a, v, elapsed: s.now - a.chopAt }))
       if (v) {
         if (dist(a, v) > tune.reach.sled) e.run(e.go('a', v))

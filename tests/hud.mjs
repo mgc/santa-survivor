@@ -512,8 +512,22 @@ try {
   await key('2')
   await text('#lesson', 'Chop oak wood')
   await text('#prompt', 'Chop oak wood')
-  await text('#prompt small', timber.capacity + ' left · Axe moves to slot 1')
+  await text('#prompt small', timber.capacity + ' left · Pick up each piece with E')
   await key('e')
+  await text('#prompt', 'Pick up log')
+  await text('#held', 'Axe')
+  await shot('loose-log')
+  for (let i = 2; i <= 4; i++) {
+    await until(() => t.s.now - t.crew[0].chopAt >= tune.chopDelay)
+    await key('c')
+    await until(() => t.s.dropped.filter((d) => d.source === timber.id).length === i)
+  }
+  await until(() => t.s.now - t.crew[0].chopAt >= tune.flight)
+  for (let i = 1; i <= 4; i++) {
+    await key('e')
+    await until(() => t.crew[0].hand?.items?.length === i)
+    await wait(120)
+  }
   await text('#prompt', 'Unload')
   await text('#held', '4 oak wood')
   await shot('chopped')
@@ -557,6 +571,19 @@ try {
   await key('g')
   await text('#prompt', 'Release')
   await text('#prompt', 'Steer')
+  const start = { x: t.crew[0].x, z: t.crew[0].z }
+  const positions = new Set()
+  for (const code of ['d', 's']) {
+    await page.keyboard.down(code)
+    for (let i = 0; i < 10; i++) {
+      await wait(43)
+      positions.add(await page.locator('#prompt').evaluate((e) => e.style.transform))
+    }
+    await page.keyboard.up(code)
+  }
+  assert(Math.hypot(start.x - t.crew[0].x, start.z - t.crew[0].z) > 1)
+  assert.equal(positions.size, 1, 'the sled keys stay in place while pushing and turning')
+  await shot('sled-turn')
   await key('g')
   await until(() => !t.crew[0].sled)
   t.change((s) => {
@@ -643,14 +670,19 @@ try {
   assert(t.crew[0].pack.some((q) => q?.kind === 'saw'))
   t.pose(0, wrap.x, wrap.z + 2.02)
   await text('#prompt', 'Wrap')
+  await text('#prompt [data-paper="ribbon"]', 'Ribbon')
   await key('Tab')
-  await visible('[data-wrap="basic"][aria-pressed="true"]')
+  await visible('[data-wrap="ribbon"][aria-pressed="true"]')
   await fit('#modal .panel,#modal .menu-body')
-  await click('[data-wrap="ribbon"]')
-  await until(() => t.s.fold?.wrap === 'ribbon')
+  await key('Tab')
+  await hidden('#modal')
+  await until(() => t.s.now - t.crew[0].useAt >= tune.pickDelay)
+  await key('e')
+  await until(() => !!t.s.fold)
+  assert.equal(t.s.fold.wrap, 'ribbon')
   t.advance(3000)
   await until(() => t.crew[0].hand?.wrap === 'ribbon')
-  mark('A physical shelf item reaches the chosen finish through the station menus')
+  mark('A real overnight unlock changes the table, prompt and E action to Ribbon.')
   t.change((s, crew) => {
     s.shelf.push(crew[0].hand)
     crew[0].hand = null

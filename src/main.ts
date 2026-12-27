@@ -94,8 +94,8 @@ function stroke() {
   const p = state.players[room.sessionId]
   if (state.drill && !p.hand) return press({ key: 'f' })
   if (isToolWeapon(p.hand?.kind)) {
-    // Only a deliberate harvest stows the tool. A missed attack stays a
-    // swing, even if the wolf has moved off a tree by the next room tick.
+    // Name the exact site. A missed attack stays a swing even if the
+    // wolf has moved off a tree by the next room tick.
     const aim = { ...p, yaw: follow.yaw }
     const at = target(aim, state)
     const choice = toolSite(aim, at)

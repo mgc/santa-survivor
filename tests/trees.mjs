@@ -1,8 +1,9 @@
-// Stage both cameras around the trail. The four cuts, dropped loads and
+// Stage both cameras around the trail. The sixteen cuts, dropped loads and
 // returning the axe to hand all use the same controls as a live crew.
 import {
   agree,
   assert,
+  cutLoad,
   dist,
   driver,
   gpu,
@@ -85,7 +86,7 @@ try {
     await prompt.getByText('Chop oak wood').waitFor({ state: 'visible' })
     assert.equal(
       await prompt.locator('small').textContent(),
-      site.capacity + ' left · Axe moves to slot 1',
+      site.capacity + ' left · Pick up each piece with E',
     )
     sites.push({ id: site.id, label: q.label, left: red.s.patches[site.id] })
   }
@@ -94,11 +95,14 @@ try {
   await sleep(520)
   await capture(blue, 'cut-before')
   cut.remaining.push(red.s.patches[cut.site])
+  const site = patches.find((p) => p.id === cut.site)
   for (let i = 0; i < 4; i++) {
     if (i === 3) await capture(red, 'last-log')
     assert.equal(target(red.p, red.s)?.patch?.id, cut.site)
-    await key(red, 'e')
-    await until(() => red.p.hand?.kind === 'bundle', 1800, 'no logs')
+    await cutLoad(red, site, 4, async () => {
+      await agree(d.crew, (a) => a.s.dropped.filter((d) => d.source === cut.site).length === 4)
+      if (!i) await Promise.all([capture(red, 'loose-logs'), capture(blue, 'loose-logs-side')])
+    })
     const { items } = red.p.hand
     assert(items.every((v) => v === 'wood'))
     cut.loads.push(items.length)

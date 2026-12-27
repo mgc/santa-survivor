@@ -106,6 +106,9 @@ test('clicking an axe or pickaxe strikes just the nearest exposed foe without co
     const site = patches.find((p) => p.tool === tool)!
     t.by('a', site)
     t.ok('a', 'e', {}, a.yaw, 0)
+    assert.equal(t.a.hand, item)
+    assert.equal(s.dropped.at(-1)?.source, site.id)
+    t.ok('a', 'e', {}, a.yaw, tune.flight)
     assert.equal(t.a.hand?.kind, 'bundle')
     assert(a.pack.includes(item))
   }

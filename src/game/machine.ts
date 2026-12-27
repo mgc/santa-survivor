@@ -12,6 +12,7 @@ import {
   type Finish,
 } from './items.ts'
 import { recipes, crafts, type Cost } from './recipes.ts'
+import { latestPaper } from './designs.ts'
 import type { Elf } from './player.ts'
 import type { World } from './world.ts'
 import { tune } from './rules.ts'
@@ -190,7 +191,7 @@ export function foldTime(choice: Finish) {
   return choice === 'bag' ? 750 : choice === 'ribbon' ? 2400 : choice === 'fancy' ? 4000 : tune.fold
 }
 
-export function fold(s: World, p: Elf, choice = 'basic') {
+export function fold(s: World, p: Elf, choice: string = latestPaper(s)) {
   if (!isToy(p.hand) || p.hand.wrap) return 'Bring a loose toy'
   if (s.fold) return 'Wrapping table occupied'
   if (!Object.hasOwn(papers, choice) || !s.owned.includes(choice as Finish))

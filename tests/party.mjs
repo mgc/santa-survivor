@@ -110,7 +110,7 @@ export async function harvest(a, item, count, log, tool = false) {
 }
 // Split the logging sites between two people to avoid double-counting
 // a tree. Exhaust the loose piles on day one except for one last log.
-// A tool stroke gives four. Loose wood takes one press at a time.
+// Each tool stroke produces one log. Pick up each piece individually.
 export async function logging(a, log, sites) {
   for (const [id, total] of Object.entries(sites)) {
     const site = patches.find((q) => q.id === id)

@@ -157,10 +157,12 @@ test('a six-elf crew making only wooden toys delivers the longer lists with one 
   )
   assert(campaign.days[2].offer.includes('1 bird'))
   const timber = patches.filter((q) => q.item === 'wood' && q.tool)
+  // The final trip takes only the two remaining logs the order needs.
   assert.equal(
     timber.reduce((n, q) => n + q.capacity - e.s.patches[q.id], 0),
-    120,
+    118,
   )
+  assert.equal(e.s.stock.wood, 0)
   assert.equal(e.s.dropped.length, 0)
 })
 

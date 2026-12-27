@@ -15,6 +15,7 @@ import {
   agree,
   tune,
   action,
+  cutLoad,
   sleep,
   until,
   use,
@@ -104,7 +105,7 @@ export async function arrive(a, kind) {
   throw Error(a.p.name + ' cannot reach ' + kind + ' · ' + JSON.stringify(target(a.p, a.s)))
 }
 
-export async function collect(a, site, n = 1) {
+export async function collect(a, site, n = site.tool ? tune.capacity : 1) {
   const spots = Array.from({ length: 20 }, (_, i) => {
     const v = forward((i * Math.PI) / 10)
     return { x: site.x + 1.723 * v.x, z: site.z + 1.723 * v.z }
@@ -123,7 +124,8 @@ export async function collect(a, site, n = 1) {
     }
   }
   assert(ok, 'no pickup at ' + site.id + ' · ' + JSON.stringify(target(a.p, a.s)))
-  for (let j = 0; j < (site.tool ? 1 : n); j++) {
+  if (site.tool) return cutLoad(a, site, n)
+  for (let j = 0; j < n; j++) {
     const count = a.p.hand?.items?.length ?? 0
     await use(a)
     if ((a.p.hand?.items?.length ?? 0) === count && target(a.p, a.s)?.patch?.id === site.id)

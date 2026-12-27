@@ -99,6 +99,14 @@ export class Expedition {
   }
   tick() {
     const s = this.s
+    // Cutting a full load exposes the logger to several low passes.
+    // Jump when a crow commits to the dive, even before dusk.
+    for (const c of s.crows) {
+      if (c.mark && c.targetId && c.hitAt && c.hitAt > s.now && c.hitAt - s.now <= 340) {
+        const p = s.players[c.targetId]
+        if (p?.hp && !p.y && !p.vy) this.t.send(p.id, 'jump')
+      }
+    }
     if (s.dusk)
       for (const p of Object.values(s.players)) {
         if (!p.hp || p.impactAt || dodging(p, s.now)) continue
@@ -226,6 +234,19 @@ export class Expedition {
   *patch(id: string, site: Patch): Script {
     yield* this.go(id, this.approach(id, site), site, 0.24)
   }
+  *takeLoad(id: string, site: Patch, units: number): Script {
+    const p = this.s.players[id]
+    if (site.tool) {
+      for (let i = 0; i < units; i++) {
+        while (this.s.now - p.chopAt < tune.chopDelay) yield
+        const before = this.s.patches[site.id]
+        yield* this.press(id, 'click', { choice: site.id }, site)
+        assert.equal(this.s.patches[site.id], before - 1, site.id + ' swing')
+      }
+      while (this.s.now - p.chopAt < tune.flight) yield
+    }
+    for (let i = 0; i < units; i++) yield* this.press(id, 'e', {}, site)
+  }
   *gather(
     id: string,
     k: Ingredient,
@@ -263,8 +284,8 @@ export class Expedition {
         }
       }
       yield* this.patch(id, q)
-      const units = q.tool ? 1 : Math.min(n, tune.capacity, this.s.patches[q.id])
-      for (let i = 0; i < units; i++) yield* this.press(id, 'e', {}, q)
+      const units = Math.min(n, tune.capacity, this.s.patches[q.id])
+      yield* this.takeLoad(id, q, units)
       this.gathering.delete(q.id)
       if (p.hand?.kind !== 'bundle')
         throw Error(
@@ -315,10 +336,14 @@ export class Expedition {
   }
   *unload(id: string): Script {
     yield* this.station(id, chest)
+    // A late dodge on the way in can carry the elf past the chest.
+    const p = this.s.players[id]
+    while (dodging(p, this.s.now)) yield
+    if (dist(p, chest) > tune.reach.chest) yield* this.station(id, chest)
     // Helping an injured teammate within reach takes priority at the chest.
-    if (target(this.s.players[id], this.s)?.kind === 'revive') yield* this.press(id, 'e', {}, chest)
+    if (target(p, this.s)?.kind === 'revive') yield* this.press(id, 'e', {}, chest)
     yield* this.press(id, 'e', {}, chest)
-    assert(!this.s.players[id].hand, 'Bundle did not unload')
+    assert(!p.hand, 'Bundle did not unload')
   }
   *together(...tasks: Generator<void, unknown, void>[]): Script {
     while (tasks.length) {

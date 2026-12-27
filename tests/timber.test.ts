@@ -4,7 +4,7 @@ import test from 'node:test'
 import * as T from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
-import { target } from '../src/game/interaction.ts'
+import { target, toolSite } from '../src/game/interaction.ts'
 import { patches } from '../src/game/yard.ts'
 import { tune } from '../src/game/rules.ts'
 import { Trial } from './simulation.ts'
@@ -82,13 +82,13 @@ test('every tall trunk offers the axe action and becomes a low stump after the l
       render(t.s, p, t.s.now)
       assert(tree.visible && !stump.visible)
       const q = target(p, t.s)
-      assert.equal(q?.patch?.id, site.id)
+      assert.equal(toolSite(p, q), site.id)
       assert.equal(q?.blocked, undefined)
       const previous = t.s.patches[site.id]
-      t.ok('a', 'e')
-      assert.equal(t.s.patches[site.id], Math.max(0, previous - tune.capacity))
-      t.ok('a', 'x')
-      t.ok('a', 'equip', { qty: 1 })
+      t.ok('a', 'click', { choice: site.id })
+      assert.equal(t.s.patches[site.id], previous - 1)
+      assert.equal(t.s.dropped.length, site.capacity - previous + 1)
+      assert.equal(p.hand?.kind, 'axe')
       t.advance(tune.chopDelay)
     }
     render(t.s, p, t.s.now)

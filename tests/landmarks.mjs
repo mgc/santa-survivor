@@ -4,6 +4,7 @@ import {
   agree,
   assert,
   bearing,
+  cutLoad,
   dist,
   key,
   keys,
@@ -42,7 +43,8 @@ export async function harvest(d, report, t) {
     const source = patch(id)
     const before = actor.s.patches[id]
     const count = source.tool ? 4 : 1
-    await key(actor, 'e')
+    if (source.tool) await cutLoad(actor, source, count, () => shot(actor, name + '-loose'))
+    else await key(actor, 'e')
     await until(() => actor.p.hand?.items?.[0] === source.item, 1500, 'harvest ' + id)
     if (name) {
       await sleep(43)
