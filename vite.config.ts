@@ -3,6 +3,15 @@ import { join } from 'node:path'
 import wasm from 'vite-plugin-wasm'
 import { defineConfig } from 'vite'
 export default defineConfig({
+  plugins: [
+    {
+      name: 'release-reminder',
+      apply: 'build',
+      buildStart() {
+        console.info('Before publishing, update “Recent changes” in index.html from recent commits.')
+      },
+    },
+  ],
   worker: {
     format: 'es',
     plugins: () => [

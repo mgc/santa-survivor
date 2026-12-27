@@ -208,7 +208,6 @@
     500 0.85rem/1.2 Georgia,
     serif;
   display: flex;
-  align-items: center;
   gap: 0.47rem;
 }
 #room.working {
@@ -237,6 +236,15 @@
 }
 #room kbd {
   font-size: 0.84em;
+}
+#room #info {
+  padding-inline: 0.4em;
+}
+#room #info svg {
+  width: 1.22em;
+}
+#controls svg {
+  display: none;
 }
 #room.working button {
   background: #0a2136d9;
@@ -831,8 +839,24 @@
     font-size: 1.08rem;
   }
   #room #enable-sound span,
-  #room #controls {
+  #room #controls span,
+  #room #invite kbd {
     display: none;
+  }
+  #room #controls svg {
+    display: block;
+  }
+  #room {
+    gap: 0.32rem;
+  }
+  #room button {
+    justify-content: center;
+    min-width: 2.4rem;
+    min-height: 2.4rem;
+    padding-inline: 0.5em;
+  }
+  #room svg {
+    width: 1.3em;
   }
   #play:not([hidden]) ~ #announcements {
     top: 4rem;
@@ -842,5 +866,10 @@
   }
   #boss {
     min-width: 21rem;
+  }
+}
+@media (max-width: 350px) {
+  #lobby .wordmark span {
+    display: none;
   }
 }

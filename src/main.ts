@@ -25,7 +25,8 @@ import { graphicsWarning, isSoftwareRenderer, rendererName } from './graphics.ts
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)')
 const canvas = el<HTMLCanvasElement>('#yard'),
   progress = el<HTMLProgressElement>('#load-progress'),
-  dialog = el<HTMLDialogElement>('dialog'),
+  inviteDialog = el<HTMLDialogElement>('#invite-dialog'),
+  about = el<HTMLDialogElement>('#about'),
   invite = el<HTMLButtonElement>('#invite'),
   retry = el<HTMLButtonElement>('#retry'),
   interruption = el('#interrupted')
@@ -92,7 +93,7 @@ function press(action: Press) {
   room.send('press', { ...action, round, seq: ++seq, yaw: follow.yaw })
 }
 function stroke() {
-  if (!room || !state || !live(state) || hud.modal || dialog.open) return
+  if (!room || !state || !live(state) || hud.modal || openDialog()) return
   const p = state.players[room.sessionId]
   if (state.drill && !p.hand) return press({ key: 'f' })
   if (isToolWeapon(p.hand?.kind)) {
@@ -155,7 +156,7 @@ function releaseMouse() {
 function menuChanged() {
   // Called in the selection or dismissal gesture so the browser can grant
   // lock immediately. Clearing the drag also rules out a stray release.
-  if (hud.modal || dialog.open) {
+  if (hud.modal || openDialog()) {
     const p = room && state?.players[room.sessionId]
     if (p?.melee || p?.swingAt) press({ key: 'unqueue' })
     clear()
@@ -184,14 +185,24 @@ const bindings: Record<string, Action['key']> = {
 // Pasting a different room's link in this tab can be a fragment-only
 // navigation. Never keep playing in a room the address bar no longer names.
 addEventListener('hashchange', () => location.reload())
-dialog.addEventListener('close', syncMouse)
+function openDialog() {
+  return inviteDialog.open ? inviteDialog : about.open ? about : null
+}
+inviteDialog.addEventListener('close', syncMouse)
+about.addEventListener('close', syncMouse)
+el('#info').onclick = () => {
+  if (!connected || state?.phase !== 'waiting' || openDialog()) return
+  closeKey(el('#about button'))
+  about.showModal()
+  menuChanged()
+}
 invite.onclick = () => {
-  if (!room || !connected || dialog.open || location.hash !== '#' + room.roomId) return
+  if (!room || !connected || openDialog() || location.hash !== '#' + room.roomId) return
   clear()
   const full = !!state && Object.keys(state.players).length >= spawn.length
   void copyInvite(room, full, toast).then(() => {
-    if (dialog.open) {
-      closeKey(el('dialog button'))
+    if (inviteDialog.open) {
+      closeKey(el('#invite-dialog button'))
       menuChanged()
     }
   })
@@ -199,10 +210,11 @@ invite.onclick = () => {
 addEventListener('keydown', (e) => {
   if (!interruption.hidden || e.ctrlKey || e.altKey || e.metaKey || !connected) return
   const code = inputCode(e.code, hud.modal ? undefined : state?.drill)
+  const dialog = openDialog()
   // Num Lock off can otherwise scroll the page, move focus or delete text.
-  if (numpad && code !== e.code && code && (!dialog.open || code === 'KeyX')) e.preventDefault()
+  if (numpad && code !== e.code && code && (!dialog || code === 'KeyX')) e.preventDefault()
   if (e.repeat) return
-  if (dialog.open) {
+  if (dialog) {
     // Consume the close key only in the topmost dialog. Native cancellation and
     // clipboard shortcuts remain available for the selected invite link.
     if (code === 'KeyX') {
@@ -287,7 +299,7 @@ function aiming() {
     (!state.drill || state.drill === 'live') &&
     (live(state) || state.phase === 'waiting') &&
     !hud.modal &&
-    !dialog.open
+    !openDialog()
   )
 }
 canvas.oncontextmenu = (e) => {
@@ -353,6 +365,7 @@ function snapshot(s: World) {
     el('#loading').hidden = true
   }
   state = s
+  if (about.open && s.phase !== 'waiting') about.close()
   if (s.round !== round) {
     round = s.round
     keys.clear()
@@ -407,7 +420,7 @@ function fail(title: string, hint: string, button?: string) {
   connected = false
   clear()
   releaseMouse()
-  if (dialog.open) dialog.close()
+  openDialog()?.close()
   el('#room').hidden = true
   el('#error').hidden = false
   el('#error p').textContent = title
@@ -485,7 +498,7 @@ async function boot() {
     event.preventDefault()
     clear()
     releaseMouse()
-    if (dialog.open) dialog.close()
+    openDialog()?.close()
     el('main').inert = true
     art?.silence()
     interruption.hidden = false

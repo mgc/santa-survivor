@@ -80,14 +80,14 @@ export async function copyInvite(room: Session, full: boolean, toast: (message: 
     )
   } catch {
     // Permission prompts can stay open through a connection or context loss.
-    if (!el('#error').hidden || el('main').inert) return
+    if (!el('#error').hidden || el('main').inert || document.querySelector('dialog[open]')) return
     const input = el<HTMLInputElement>('#link')
     input.value = link
     const hint = loopback
       ? 'Copy this link to play on the same computer.'
       : 'Copy this link to invite a friend to your room.'
-    el('dialog small').textContent = hint + (full ? ' All six seats are taken for now.' : '')
-    el<HTMLDialogElement>('dialog').showModal()
+    el('#invite-dialog small').textContent = hint + (full ? ' All six seats are taken for now.' : '')
+    el<HTMLDialogElement>('#invite-dialog').showModal()
     input.focus()
     input.select()
   }

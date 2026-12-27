@@ -375,6 +375,63 @@ dialog button {
 dialog small {
   font: 0.76rem system-ui;
 }
+#about {
+  width: min(30rem, 94vw);
+  background: transparent;
+  border: 0;
+  padding: 0;
+  user-select: text;
+}
+#about::backdrop {
+  background: #04132399;
+}
+#about .panel {
+  align-items: stretch;
+  gap: 0.5rem;
+  text-align: left;
+}
+#about header {
+  display: flex;
+  align-items: center;
+  gap: 0.6em;
+  padding-bottom: 0.7rem;
+  border-bottom: 1px solid #f2cd8555;
+}
+#about img {
+  width: 2.8em;
+  height: auto;
+}
+#about h2 {
+  flex: 1;
+  font-size: 1.4rem;
+}
+#about p,
+#about ul {
+  font: 400 max(14px, 0.86rem) / 1.5 var(--sans);
+  color: var(--ice);
+}
+#about a {
+  display: inline-block;
+  max-width: 100%;
+  color: var(--mint);
+  text-underline-offset: 0.16em;
+  overflow-wrap: anywhere;
+}
+#about h3 {
+  margin-top: 0.5rem;
+  font-size: 1.1rem;
+}
+#about ul {
+  margin: 0;
+  padding-left: 1.2em;
+}
+#about li + li {
+  margin-top: 0.35em;
+}
+#about h3,
+#about li::marker {
+  color: var(--gold);
+}
 input {
   display: block;
   width: 100%;

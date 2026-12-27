@@ -130,6 +130,35 @@ try {
   await text('#join-hint', 'Invite 1–5 friends')
   await fit('#lobby .panel,#difficulty,#ready')
   await shot('lobby')
+  const info = page.getByRole('button', { name: 'About Santa Survivor' })
+  const icon = await info.boundingBox()
+  const controls = await page.locator('#controls').boundingBox()
+  assert(icon.x + icon.width <= controls.x && Math.abs(icon.y - controls.y) < 2)
+  await info.click()
+  await text('#about', 'Built on Dec 25 2026 with Codex Astra 6.3, Blender, Three.js, and Automerge.')
+  const source = 'https://github.com/mgc/santa-survivor'
+  const link = page.getByRole('link', { name: source })
+  assert.equal(await link.getAttribute('href'), source)
+  assert.equal(await link.getAttribute('target'), '_blank')
+  await text('#about h3', 'Recent changes:')
+  assert((await page.locator('#about li').count()) >= 2)
+  await fit('#about,#about .panel')
+  await shot('about')
+  await key('Tab')
+  assert(await link.evaluate((a) => a === document.activeElement))
+  await key('h')
+  await hidden('#modal')
+  await key('Escape')
+  await hidden('#about')
+  await page.setViewportSize({ width: 360, height: 640 })
+  await unobstructed('#lobby .wordmark,#room')
+  await info.click()
+  await fit('#about,#about .panel')
+  await shot('about-narrow')
+  await click('#about button')
+  await hidden('#about')
+  await page.setViewportSize(viewport)
+  mark('About shows the build, keyboard-accessible source and recent changes.')
   await page.evaluate(() => {
     document.documentElement.requestFullscreen = async () => {
       throw new TypeError('Denied')
@@ -1088,9 +1117,9 @@ try {
     () =>
       (!document.querySelector('#note').hidden &&
         document.querySelector('#note').textContent.includes('Invite copied')) ||
-      document.querySelector('dialog').open,
+      document.querySelector('#invite-dialog').open,
   )
-  if (await page.isVisible('dialog')) await key('x')
+  if (await page.isVisible('#invite-dialog')) await key('x')
   const fresh = await t.join(id)
   crew.push(fresh)
   await text('#votes', '1 / 2 ready')

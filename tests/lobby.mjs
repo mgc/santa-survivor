@@ -42,6 +42,11 @@ async function checkLobby() {
     const { page } = red
     await page.waitForSelector('#enable-sound')
     await shot(red, 'waiting')
+    const original = page.viewportSize()
+    await page.setViewportSize({ width: 320, height: 640 })
+    const [title, buttons] = await fit(red, ['#lobby .wordmark', '#room', '#info', '#controls'])
+    assert(title.left + title.width <= buttons.left)
+    await page.setViewportSize(original)
     assert.equal(await page.evaluate(() => window.readCues().length), 0)
     await page.click('#enable-sound')
     await listen(red)
@@ -62,8 +67,12 @@ async function checkLobby() {
     await agree(d.crew, (a) => a.s.phase === 'waiting' && a.s.players[red.p.id].ready)
     await Promise.all([bell(red, 2), bell(blue, 1)])
     await shot(blue, 'ready')
+    await page.click('#info')
+    await page.waitForSelector('#about[open]')
     await blue.page.click('#ready')
     await phase(d.crew, 'working')
+    await page.locator('#about').waitFor({ state: 'hidden' })
+    await page.locator('#info').waitFor({ state: 'hidden' })
     for (const a of d.crew) {
       await a.page.waitForFunction(
         () => window.playing('daybreak')?.level > 0.15 && window.playing('dreams').level < 0.001,

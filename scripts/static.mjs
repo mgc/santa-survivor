@@ -1,5 +1,6 @@
 // One artifact for root and subdirectory deployments. Keep the archive
 // outside the publish directory so it cannot end up in its own next build.
+// Before publishing, refresh “Recent changes” in the About dialog in index.html.
 import { readdir, readFile, writeFile } from 'node:fs/promises'
 import { join, relative } from 'node:path'
 import { zipSync } from 'fflate'
