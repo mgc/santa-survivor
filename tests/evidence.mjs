@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { createHash } from 'node:crypto'
-import { readFileSync, readdirSync, statSync } from 'node:fs'
+import { globSync, readFileSync, readdirSync, statSync } from 'node:fs'
 import { dirname, join, resolve, relative } from 'node:path'
 import sharp from 'sharp'
 import { crafts, recipes } from '../src/game/recipes.ts'
@@ -1333,8 +1333,7 @@ test('local documentation links', () => {
     'README.md',
     'THIRD_PARTY.md',
     'PROGRESS.md',
-    'docs/simulation.md',
-    'docs/playtest.md',
+    ...globSync('docs/**/*.md'),
     record,
   ]) {
     const markdown = readFileSync(path, 'utf8')

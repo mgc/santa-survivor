@@ -203,4 +203,4 @@ The [Automerge replay](../evidence/full/stream.json) covered 4,072.75 simulated 
 
 ## What still needs people
 
-The [first-session sheet](playtest.md) records an unaided delivery, how the group identifies timber, whether it discovers the benefit of banked wisps, how the one-hit attacks feel and whether the group chooses to play again. Scripted success cannot establish those results.
+The [gameplay checks](santa-survivor.md#playtest-checks) cover repeatable rules. Watching a new crew play reveals whether they can deliver a gift unaided, identify timber, discover the value of banked wisps and read lethal attacks. Only the players can say whether they want another run.

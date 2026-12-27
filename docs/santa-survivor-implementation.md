@@ -1,0 +1,158 @@
+# Santa Survivor · Implementation specification
+
+This spec covers the campaign and combat practice on the `automerge-coop` branch. Run commands from the repository root. The Git tag `last-colyseus` preserves the earlier server-based version.
+
+Read the [game specification](santa-survivor.md) for the player contract, costs, tuning and controls. The [change review](santa-survivor-notes.md) records which playtest decisions led here.
+
+[Runtime](#runtime) · [Replication](#replication-and-ownership) · [Simulation](#simulation-and-calendar) · [Workshop](#workshop-and-inventory) · [World](#movement-harvesting-and-combat) · [Presentation](#presentation) · [Build and tests](#build-and-verification)
+
+## Runtime
+
+The deployable is a static Vite site. Each desktop browser runs a Three.js/WebGL 2 view and an independent TypeScript simulation in a module Web Worker. The workers sync through an Automerge Repo using Subduction over WebSocket. One participating browser coordinates shared time and world events. The relay transports documents and transient messages. It runs no Santa Survivor rules.
+
+```text
+Browser tab
+  Main thread     input → Session                 snapshots → HUD + Three.js
+                             ↓                        ↑
+  Web Worker              openPeer ↔ Shift ↔ mutable World
+                             ↕
+                 Projection + MotionStream
+                             ↕
+                 Automerge Repo / Subduction
+                             ↕
+                 WebSocket relay ↔ other tabs
+```
+
+| Boundary | Responsibility |
+|---|---|
+| [index.html](../index.html), [src/main.ts](../src/main.ts) | Boot the renderer, report loading progress, prepare the scene, join the room, collect input, receive snapshots and run the display loop. |
+| [src/client/](../src/client/) | Map physical keys and pointer gestures to actions. Manage prompts, menus, guides, camera-relative controls, local prediction and night screens. |
+| [src/coop/session.ts](../src/coop/session.ts), [worker.ts](../src/coop/worker.ts) | Bridge the page and worker. Handle startup, commands, snapshots, blocked actions, dropped and restored connections and shutdown. |
+| [src/coop/peer.ts](../src/coop/peer.ts) | Open the document and Presence session, schedule ticks, elect a coordinator, handle seats and relay changes. Node integration tests call the same `openPeer` entry point. |
+| [src/game/](../src/game/) | Simulate a mutable, serializable `World` using plain TypeScript. Keep renderer, DOM, Automerge and socket dependencies outside the rules. |
+| [src/scene.ts](../src/scene.ts) | Turn snapshots, display poses and time into the yard, workshop, characters, effects and ending shots. |
+
+### Joining and reconnecting
+
+1. Opening the root creates a document. An invite carries its ID in `#<document-id>`. `?practice` starts a practice room. A fragment change reloads the page. [invite.ts](../src/client/invite.ts) handles clipboard fallback, tab-local seat IDs in `sessionStorage` and a Web Lock where available to avoid reusing a live seat in a duplicated tab.
+2. `Session.open` sends room, seat ID, relay URL and practice flag when the worker signals ready. `openPeer` creates or finds a version-1 `GameDoc`. Initial connection and document lookup have a 15-second timeout. An unseated peer can wait about 12 more seconds before a full or expired room error.
+3. Presence heartbeats run every second. The coordinator admits visible IDs up to six occupied or held seats. A missing presence expires after roughly five seconds. Disconnect clears ready state, releases a live attachment and drops the held item during play. A return within the 60-second reservation reuses the seat and belt. Expiry drops remaining gear and frees the slot.
+4. A socket interruption stops local ticks and clears queued commands. The adapter retries, and the page suspends prediction until new snapshots arrive. If the coordinator disappears, the lowest active occupied seat can take over. A fresh invite alone cannot assume control of an abandoned campaign.
+
+The browser uses a memory storage adapter. No IndexedDB save, WebRTC signaling or separate game server is required. This is online co-op for trusted friends. Anyone with access to the document can modify it. A relay may retain the document. The game offers no durable save or seamless recovery guarantee when the whole crew leaves.
+
+## Replication and ownership
+
+### What crosses the network
+
+| Path | Data and owner |
+|---|---|
+| Automerge document | `world` holds phase and deadlines, order baselines, staged parcels, economy, stations, durable player fields, dropped items, defenses, sled attachments and cargo, and scheduled events such as crow flights and grenade impacts. `calendar` carries freeze and reinforcement times. |
+| Automerge counters and claims | Per-ingredient counters record net stock changes. Per-enemy counters accumulate inflicted damage. A serial-to-seat map resolves contested held items. Harvest events record source, unique drop ID and available count. Initial sled placement is keyed separately. |
+| Ephemeral motion | Each seat sends its own pose, aim and action times. A driver includes the sled transform. The coordinator sends enemy poses, attack state, free sleds and periodic time and health corrections. Guests can relay hit impulses. Flashes, blood and falls are transient. |
+| Local worker messages | `input` carries motion. `press` carries one action. `practice` controls a drill. `snap` carries the full local world to the page. The full snapshot stays inside the browser. |
+
+[Projection](../src/coop/state.ts) converts mutable objects into plain data, compares with its previous snapshot and applies only changed fields and list edits to the Automerge proxy. Movement, the continuously advancing clock and passive healing alone do not grow document history. On receipt, it reconstructs mutable state, retains compatible live poses and repairs claims. An elf’s numeric serial range is partitioned by time and seat so peers can create items locally.
+
+[MotionStream](../src/coop/motion.ts) sends changed poses only, with a full refresh every 1.5 seconds and on transitions or membership changes. Packets carry sender, round and increasing tick. Reject stale ticks and wrong rounds. A short queue bridges a packet that beats its round change. Early poses for enemies and sled drivers are applied when the corresponding entity or attachment arrives. The coordinator’s time corrects clock offsets larger than 200 ms.
+
+### What each peer decides
+
+- Each worker applies its own inputs and ordinary interactions locally, including crafting, queueing and upgrade edits. This keeps the interaction responsive. The coordinator also advances calendar transitions, timed machine completions, wildlife, fuses and unoccupied sleds.
+- A purchase checks the supplies or quoted price visible on that replica. Payments and grants are applied together locally. **Two concurrent purchases can spend the same last resource** before their changes meet. Counters merge deltas and displayed stock is floored at zero. There is no global transaction, rollback or consensus step. The same limitation matters for competing edits during a partition.
+- The coordinator role reduces duplicate time-based events. It does not guarantee identical in-flight attacks, cosmetic effects or AI decisions after failover. Late joiners get shared state and fresh movement updates. Historical particles and tracks are local.
+
+## Simulation and calendar
+
+[World](../src/game/world.ts) stores current state. [Shift](../src/game/shift.ts) owns control pads, random draws, calendar transitions, combat and the flock. [rules.ts](../src/game/rules.ts) centralizes tuning in milliseconds, metres and health points.
+
+A worker schedules 30 Hz steps against a monotonic clock and bounds catch-up after tab suspension. Each tick processes membership and local commands, steps the world, computes motion and document changes, publishes them and sends the page its snapshot. `Shift.advance` also runs before actions so expired timers and the bell are resolved at action time.
+
+Movement and actions carry `round`, a sequence number and yaw. Validate seat, round, ordering and numeric fields. Ignore stale or repeated actions. Idle movement expires after 430 ms. Changing phase increments the round and clears votes, pending attacks and input state. Dusk is a flag within `working`.
+
+| From | Transition |
+|---|---|
+| `waiting` or a terminal phase | At least two connected seats and unanimous readiness create a fresh campaign with the chosen difficulty. |
+| `working` | Dawn sets `dayCrew` and the deadline. With 60 seconds left, populate wisp sites and spawn wildlife. On cutoff, finish only work strictly before the deadline, release attachments, clear starter and wisp sites, settle once and enter `tally`. |
+| `tally`, days 1–4 | A positive bank opens `snowflake`. Otherwise advance directly to morning. Unanimous readiness in `snowflake` commits designs and resumes the calendar. |
+| `tally`, day 5 | Empty `tally.missing` selects `vacation`. Otherwise enter `siege`, stand the crew up and schedule reinforcements. |
+| `working` or `siege` | If all held seats are down and someone is connected, capture the fallen crew and enter `defeat`. Check this before Santa’s retreat can select `freedom`. |
+
+Morning preserves hands and packs while restoring players at spawn. Extend unfinished job and fold deadlines by the frozen interval. Adjust burning barrel fuses on return to play. Clear daily production, shipment, blood and corpses. The siege restores the crew but keeps collection closed.
+
+### Orders and progression
+
+- [planner.ts](../src/game/planner.ts) computes the base as `min(16, round(dayBase × (max(2, crew) / 2)^0.58))` using `[3, 4, 6, 7, 9]`. Apply [difficulty](../src/game/difficulty.ts), then the missing-family adjustment. `orderGoal` supplies the night preview. `offer` samples the mix and puts a bird first on day three.
+- `budget` checks the combined debt and proposal against unmade units, paid work, recoverable supplies, replacement tools, path lengths, lifting, mill time, handling and the dusk window. It can substitute or trim lines. A fallback can put missing basic materials on the trail. Estimates depend on the crew’s subsequent choices.
+- [orders.ts](../src/game/orders.ts) shares `match` between preview and staging. During play, replication stores progress before today’s staged gifts plus a map of gifts keyed by toy ID. On read, sort those gifts by ID and apply each match once. `settle` captures a tally, adds earned points to score and bank, then collection clears the staged list.
+- [designs.ts](../src/game/designs.ts) holds prerequisites and base prices. `owned` and `chosen` separate committed designs from tonight’s choices. `designOrder` preserves price slots and holes after refunds. A stale quote can be rejected, dependent purchases block undo and successful edits clear votes. Commit order sets the newest paper default.
+
+## Workshop and inventory
+
+### From a button to an item
+
+1. [interaction.ts](../src/game/interaction.ts) resolves a target from reach, facing, obstructions, hand contents and phase. Revive comes first. `stationAt` also lets Tab open a menu when E would collect an item. The HUD uses the same selectors as the simulation.
+2. [menus.ts](../src/client/menus.ts) builds the station view. For the mill and bench, `stationSupplies` supplies both the visible counts and shortage calculations. The map and chest show actual chest stock. [guide.ts](../src/client/guide.ts) checks whether the carrier is already in the pool before counting their bundle toward a tool or toy.
+3. The page sends a design and quantity. `Shift.press` validates the action, then resolves the station again against current state. [machine.ts](../src/game/machine.ts) rechecks ownership, quantity and costs from [recipes.ts](../src/game/recipes.ts). The UI’s enabled state alone never authorizes a purchase.
+4. `stationSupplies(s, station, operator)` copies chest stock, visits connected, living, unstacked elves off sleds within the station’s 2.6 m reach and checks line of sight. Each eligible bundle contributes once. The operator moves to the front of the carrier list. `spend` removes only matching ingredients in order, retains the identity of partial bundles, clears exhausted ones and debits the remainder from the chest.
+5. `craft` checks the **whole batch** before payment. The first item goes to the crafter if their hand is now empty. Overflow gets distinct serials and reachable landing points. `start` at the mill checks **one unit** of the first affordable waiting batch. An automatic start without an operator uses nearby carriers in iteration order, then chest stock.
+
+For example, a guest crafting an axe with a stick and a stone can consume a helper’s stick. The resulting change replaces the guest’s bundle with an axe, removes only that stick from the helper’s bundle and updates item claims. There is no intermediate deposit. [The browser regression](../tests/workshop.mjs) watches the open menu update and checks the result on both views.
+
+### Machine timing and identity
+
+- `mill.queue` holds waiting batch IDs, kinds and remaining quantities. `mill.running` holds one paid toy’s own ID, duration, finish time and last assist. `mill.output` is ordered oldest first. `start` checks the hopper and cutoff, debits once and decrements the waiting quantity. The mill can skip an unaffordable batch.
+- `emerging` opens the same 850 ms pickup window used by the prompt and conveyor. `takeToy` removes older output first. Otherwise it completes the emerging serial. `finishJobs` handles normal timed completion and starts eligible work at the previous finish time, including when time jumps.
+- `fold` moves the actual toy out of a hand and records its owner, finish, deadline and optional scissors slot. `collectFold` returns the wrapped serial through the normal pickup path. `boost` validates the held tool, aim, target ID and both cooldowns before shortening a deadline. [paper.ts](../src/client/paper.ts) stores the local choice with the latest unlocked finish in session storage so a new unlock supersedes the preference.
+- [items.ts](../src/game/items.ts) distinguishes a raw bundle, gear, a toy with optional wrapping and a reference to a live barrel. [drops.ts](../src/game/drops.ts) handles flight, valid landing, auto-stow and release. [inventory.ts](../src/game/inventory.ts) handles belt swaps, snatches, shelf storage and kit placement. A toy keeps its ID from paid cycle through delivery.
+
+### Concurrent completion at the chute
+
+A guest pressing E during emergence or landing the final saw stroke can race the coordinator’s timer. Two identical serials would share one rendered model while leaving a second pickup target.
+
+A guest publishes an early hand claim while retaining the document’s running-job baseline, or publishes a shortened deadline for a boost. The coordinator settles timed output and promotion of the next job. During reconciliation, prefer a serial already outside the mill or staged for delivery, discard duplicate chute entries without reordering unrelated toys, clear already delivered folds and account for a claimed running toy once. Persist repairs so late joins see the same result. [coop-mill.test.ts](../tests/coop-mill.test.ts) exercises both races, takeover, late joins and previously duplicated output.
+
+## Movement, harvesting and combat
+
+| System | Implementation |
+|---|---|
+| Terrain and movement | [terrain.ts](../src/game/terrain.ts) defines a shared heightfield, deck, routes and bounds. [yard.ts](../src/game/yard.ts) defines station positions, seeded trees, resource patches and nearby obstacles. [movement.ts](../src/game/movement.ts) applies acceleration, surface and load modifiers, gravity, collision and line-of-sight checks. North is negative Z. |
+| Harvesting | A click identifies the aimed site. Recheck the tool, target and cooldown at execution. E never initiates a tool strike. Each accepted hit decrements a site and creates a single loose piece. `GameDoc.cuts` retains per-strike IDs after pickup. Projection reconstructs depletion in merged order and prunes drops beyond the available count. |
+| Shoulder stacks and sleds | [hauling.ts](../src/game/hauling.ts) derives stack poses from the base elf and seat positions from the sled. The pusher, then the first rider, owns driven movement. A free sled coasts on the coordinator. Diff sled rows in place. Reconcile both ends of each attachment, keep two distinct valid riders and one pusher, and dismount losing claims. Sweep the runners between steps for barrel impacts. |
+| Combat | [duel.ts](../src/game/duel.ts) holds contact, recovery, dodge and guard windows. [slap.ts](../src/game/slap.ts) rechecks a named target at impact. [damage.ts](../src/game/damage.ts) resolves swings, ranged targets, friendly fire, downing, fuses, grenade travel and blast occlusion. Stains and shrapnel are presentation effects. |
+| Enemies | [combat.ts](../src/game/combat.ts) and [navigation.ts](../src/game/navigation.ts) control pursuit, timed attacks, defenses and waves. [crows.ts](../src/game/crows.ts) uses a separate seeded roll and a shared flight function for rendering and contact. Campaign Santa’s health is `round(2070 × max(1.5, dayCrew)^0.89)`. Retreat is `ceil(maxHP × 0.16)`. |
+| Practice | [practice.ts](../src/game/practice.ts) uses `Sparring`, a `Shift` subclass with restricted actions and trial scoring. `Practice` resets the encounter and reapplies each seat’s kit. It shares the combat code while replacing the campaign outcome test. |
+
+## Presentation
+
+**Input and prediction.** [keys.ts](../src/client/keys.ts) maps physical key codes and prompt names, including a saved numpad layout. `main.ts` suspends mouse capture for menus and requests it again on dismissal if the player was using mouse look. Escape cancels the preference. Closing a menu does not drop the item or trigger an attack.
+
+[Prediction](../src/client/prediction.ts) replays unacknowledged inputs through `walk`, smooths small corrections and interpolates remote elves. Seats and stacks follow their support. Committed dodges avoid double movement. [camera.ts](../src/camera.ts) follows the displayed elf. A new round or reconnect clears stale inputs and visual state.
+
+**World and art.** [models.ts](../src/models.ts) loads Meshopt-compressed GLBs, shares materials and batches static meshes. [scripts/art.sh](../scripts/art.sh) builds the painted assets and Blender models, packs and validates them. Runtime files ship in `public/`. [factory.ts](../src/factory.ts), [goods.ts](../src/goods.ts) and [folding.ts](../src/folding.ts) animate machinery, serial-keyed props and folds from job state. Local footprints and runner marks use a render target. A lost WebGL context releases controls while the worker continues. Restoration rebuilds local graphics state.
+
+**HUD, sound and endings.** [hud.ts](../src/client/hud.ts) routes lobby, morning ribbon, day prompts, menus, tally, upgrades and replay. [snowflake.ts](../src/client/snowflake.ts) shows the shared design state and recomputes next-day recommendations. [tally.ts](../src/client/tally.ts) animates an already settled result. The cabin covers the valley during upgrades. `holiday.ts`, `endings.ts` and `aftermath.ts` frame the beach, retreat and fallen crew. [audio.ts](../src/audio.ts) and `effects.ts` mix sounds from events and spatial state. [score.ts](../src/score.ts) selects music by phase and elapsed time. See [asset credits](../THIRD_PARTY.md).
+
+## Build and verification
+
+Use Node 24 and pnpm 10.34.10. Scripts are defined in [package.json](../package.json). The [project README](../README.md) covers launch, graphics and hosting. See [simulation and balance](simulation.md) for controlled runs and measured results.
+
+```sh
+pnpm install --frozen-lockfile
+pnpm dev
+```
+
+`pnpm dev` builds and serves `dist-game/` on loopback port 4210. Open `/` for a campaign or `/?practice` for a drill. The default WebSocket endpoint is `wss://subduction.sync.inkandswitch.com`. For isolated local play run `pnpm sync` in another terminal and build with `VITE_SYNC_URL=ws://127.0.0.1:4199 pnpm dev`. The local relay keeps its state in memory.
+
+| Check | Coverage |
+|---|---|
+| `pnpm test` | Node rule, guide, planner, prediction, combat and Automerge merge tests. `tests/simulation.ts` provides controlled-clock scenarios. |
+| `pnpm build` | Type-check, bundle the page and ES worker, emit WebAssembly and license notices. Build before running individual browser suites. |
+| `pnpm test:race` | Live replicas on a private relay exercise concurrent station use, pickups, refunds, joins and replay. |
+| `pnpm test:coop` | Rebuild, run races, six-seat reservation tests and campaign projection checks, then run compiled browser workers against an isolated relay. |
+| `EVIDENCE_DIR=.work/workshop-check pnpm test:workshop` | Two Playwright views verify the pooled Workbench, mill handoff, folding sound, overflow and pickup. The staged browser fixture runs production peers in Node to control placement and time. |
+| `pnpm test:static` | Rebuild static output and exercise campaign and practice at root and nested mount paths. |
+
+For browser checks install Playwright Chromium and use the project’s Xvfb launcher where the script calls for it. Staged tests in [browser-game.mjs](../tests/browser-game.mjs) and [fixture.ts](../tests/fixture.ts) provide setup controls outside the shipped client.
+
+**Publishing.** [scripts/static.mjs](../scripts/static.mjs) builds with a relative asset base into `dist/` and produces `santa-survivor.zip`. The static build accepts a secure `wss://` override at build time. Serve the contents of `dist/` with WebAssembly support. `pnpm run deploy:worker` rebuilds and publishes those files via [Wrangler](../wrangler.jsonc). Cloudflare hosts the assets. The browser Web Worker runs the simulation and the Subduction relay handles synchronization.

@@ -1,5 +1,7 @@
 # Santa Survivor · Automerge co-op
 
+[Documentation and art direction](docs/README.md) · [Game specification](docs/santa-survivor.md) · [Implementation specification](docs/santa-survivor-implementation.md)
+
 ## Deploy to a static host or CDN
 
 Use Node 24 and pnpm 10.34.10. For a host that builds from Git, set the build command to `pnpm build:static` and the publish directory to **`dist`**. To build locally, run
@@ -45,7 +47,7 @@ Tap **Shift** to dodge along your movement direction or backward from rest. **Ri
 
 Two to six elves share one workshop on December 20–24. Make the toys on the board, wrap them, then put them under the fir before the bell. Miss a line and it comes back tomorrow. On Christmas Eve, either the crew goes on vacation or Santa comes to collect.
 
-[Play locally](http://127.0.0.1:4210/) · [Latest playtest](evidence/workshop/README.md) · [Gameplay trailer](evidence/full/review/santa-survivor-trailer.mp4) · [Winter in the yard · 2-player video with sound](evidence/full/review/winter-in-the-yard.mp4) · [Christmas Eve gameplay](evidence/full/review/christmas-eve.mp4) · [Timber Run](evidence/full/review/timber-run.mp4) · [Offline gallery](evidence/full/review/index.html) · [Daily logs](evidence/full/review/index.html#holiday/log/5) · [Verification and captures](evidence/full/README.md) · [Tuning and balance](docs/simulation.md) · [First-session observation sheet](docs/playtest.md)
+[Play locally](http://127.0.0.1:4210/) · [Latest playtest](evidence/workshop/README.md) · [Gameplay trailer](evidence/full/review/santa-survivor-trailer.mp4) · [Winter in the yard · 2-player video with sound](evidence/full/review/winter-in-the-yard.mp4) · [Christmas Eve gameplay](evidence/full/review/christmas-eve.mp4) · [Timber Run](evidence/full/review/timber-run.mp4) · [Offline gallery](evidence/full/review/index.html) · [Daily logs](evidence/full/review/index.html#holiday/log/5) · [Verification and captures](evidence/full/README.md) · [Tuning and balance](docs/simulation.md)
 
 ![Four elves in the upgraded workshop](evidence/full/scenes/upgraded.png)
 
@@ -264,7 +266,7 @@ pnpm review:film
 pnpm review
 ```
 
-The first pair saves full opening WebMs and stride, handoff and lift strips. The reel test records both players and their audio in `.work/feedback-reel/` and exports [Winter in the yard](evidence/full/review/winter-in-the-yard.mp4). The descent pair records two browsers in `.work/timber/` and exports [the continuous sled ride](evidence/full/review/timber-run.mp4) from Red’s point of view. The film test records fresh four-player audio and video in `.work/recordings/`. The film review cuts the two choices at normal speed and raises the game audio by 4 dB with a limiter. The sled clip raises the quieter forest recording by 10.5 dB. The three exports check the start times, frame counts and stereo tracks using ffprobe. The last command builds the [offline viewer](evidence/full/review/index.html) and still comparison sheets after the relevant suites. It can use the supplied design tree at `../docs` or a `DESIGN_DIR` override. Without that tree it skips sheets requiring references. Pass `REVIEW_PARTIAL=1` to skip any missing gameplay frames. The game and its tests run independently of these external studies.
+The first pair saves full opening WebMs and stride, handoff and lift strips. The reel test records both players and their audio in `.work/feedback-reel/` and exports [Winter in the yard](evidence/full/review/winter-in-the-yard.mp4). The descent pair records two browsers in `.work/timber/` and exports [the continuous sled ride](evidence/full/review/timber-run.mp4) from Red’s point of view. The film test records fresh four-player audio and video in `.work/recordings/`. The film review cuts the two choices at normal speed and raises the game audio by 4 dB with a limiter. The sled clip raises the quieter forest recording by 10.5 dB. The three exports check the start times, frame counts and stereo tracks using ffprobe. The last command builds the [offline viewer](evidence/full/review/index.html) and still comparison sheets after the relevant suites. It reads the [art references](docs/README.md#art-direction) from this repository’s `docs/` directory. Set `DESIGN_DIR` to use a different reference folder. If the folder lacks a `design/` subdirectory, the script skips comparisons that need artwork. Pass `REVIEW_PARTIAL=1` to skip any missing gameplay frames.
 
 In a full campaign, click **Daily log**. Each row is one five-minute shift. Select a date or a mark on the timeline to see the order, carryover, dawn stock, exact parcel tags, packaging, night purchases and unspent bank. On days two to four, the Timber Run entry records whether a flock was present and whether it attacked. Change campaigns with the log open to compare the same date.
 

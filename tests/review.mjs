@@ -9,7 +9,7 @@ import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 
 const base = process.env.EVIDENCE_DIR || 'evidence/full'
-const docs = process.env.DESIGN_DIR || '../docs'
+const docs = process.env.DESIGN_DIR || join(import.meta.dirname, '..', 'docs')
 const output = join(base, 'review')
 await mkdir(output, { recursive: true })
 const workshop = 'design/workshop-layouts/detached/'

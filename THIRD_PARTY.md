@@ -2,7 +2,7 @@
 
 Santa Survivor builds on the supplied One Shift project. Its original elves, mill, paint field, ground marks, controls and graphics checks were retained and expanded. The Blender geometry, rigs, procedural materials, sky and snow shaders, HUD illustrations, window, animation and gameplay code for this version live in `art/` and `src/`. Blender is a build tool. The Linux GPU launcher and persistent track-field technique build on the supplied VM experiments.
 
-The visual studies in the supplied design folder are art direction for this project. Selected studies appear alongside browser images in offline comparison sheets under `evidence/full/review/`. Neither the game nor its build loads these studies. The Christmas Eve movie uses the four browsers' own game footage and audio with two editorial title cards. See `tests/story.mjs` for the edit.
+The [art direction guide](docs/README.md#art-direction) collects the visual studies for this project. Selected studies appear alongside browser images in offline comparison sheets under `evidence/full/review/`. Neither the game nor its build loads these studies. The Christmas Eve movie uses the four browsers' own game footage and audio with two editorial title cards. See `tests/story.mjs` for the edit.
 
 The separate gameplay trailer uses recordings of the built game, the game’s effects and instrumental masters, and original [title artwork](tests/trailer/plates.mjs). C059 and DejaVu Sans render the trailer lettering. The project does not distribute the fonts. The [edit plan](tests/trailer/plan.mjs) lists the cue timings.
 
