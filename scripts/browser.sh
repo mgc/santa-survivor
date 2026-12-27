@@ -12,6 +12,6 @@ case "$suite" in
   lobby|mouse|numpad|day-one|details|mill-sound|workshop|folding|aftermath|hud|dream|sky|wolves|practice|crows|woodcutters|nightfall|trees|relocate|feedback|stains|powder|invite|krampus) runner=tests/$suite.mjs ;;
   latency) runner=tests/latency.mjs ;;
 esac
-export EVIDENCE_DIR="${EVIDENCE_DIR:-evidence/full/$suite}"
+export EVIDENCE_DIR="${EVIDENCE_DIR:-.work/evidence/$suite}"
 mkdir -p "$EVIDENCE_DIR" .work
 exec xvfb-run -a -s "-screen 0 1920x1200x24" node "$runner" "$@"

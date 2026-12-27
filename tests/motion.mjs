@@ -5,7 +5,7 @@ import { readFile, mkdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { matchFrames } from './film-sync.mjs'
 
-const base = process.env.EVIDENCE_DIR || 'evidence/full'
+const base = process.env.EVIDENCE_DIR || '.work/evidence'
 const out = join(base, 'review')
 await mkdir(out, { recursive: true })
 const cues = JSON.parse(await readFile(join(base, 'yard/cues.json'), 'utf8'))

@@ -1,0 +1,18 @@
+{
+  "clients": 3,
+  "fixture": "Isolated clock and stock, independent Automerge peers, duplicate packets",
+  "checks": [
+    "Explicit readiness ignores unoccupied seats",
+    "Two simultaneous station purchases debit both recipes and converge",
+    "Repeated and concurrent chute grabs have one owner",
+    "One intact ribbon parcel after a slap and contested recovery",
+    "Duplicate delivery input credits the parcel and ribbon bonus once",
+    "A replica rejects a purchase after the last point is spent",
+    "Reservation reconnect during voting keeps the seat and shared edit",
+    "Edit cancels consent and unanimous ready installs exactly once",
+    "A guest joins mid-dive and sees the scheduled hit once",
+    "Same-room replay resets the campaign and rejects stale actions",
+    "A stale quote requires a retry and both peers see the exact refund",
+    "The last standing elf reconnects during the siege and revives a downed friend"
+  ]
+}

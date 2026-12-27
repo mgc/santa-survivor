@@ -6,7 +6,7 @@ import { cp, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/pr
 import assert from 'node:assert/strict'
 import { join } from 'node:path'
 
-const out = process.env.EVIDENCE_DIR || 'evidence/full/checks'
+const out = process.env.EVIDENCE_DIR || '.work/evidence/checks'
 await mkdir('.work', { recursive: true })
 const work = await mkdtemp('.work/art-check-')
 const master = ['chime', 'clack', 'mill', 'slap', 'step'].map((k) => 'public/sound/' + k + '.wav')

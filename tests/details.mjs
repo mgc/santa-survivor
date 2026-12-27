@@ -1,6 +1,6 @@
 import { browserGame } from './browser-game.mjs'
 // Two built clients, deterministic positions around the upgraded workshop.
-process.env.EVIDENCE_DIR ??= 'evidence/full/details'
+process.env.EVIDENCE_DIR ??= '.work/evidence/details'
 const { driver, ready, save, gpu, key, keys, look, shots, shot, sleep, assert, agree, until } =
   await import('./driver.mjs')
 const game = await browserGame({ staged: true })

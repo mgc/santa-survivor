@@ -5,7 +5,7 @@ const game = await browserGame()
 const { url } = game
 import { mkdir, writeFile } from 'node:fs/promises'
 
-const folder = process.env.EVIDENCE_DIR || 'evidence/full/graphics'
+const folder = process.env.EVIDENCE_DIR || '.work/evidence/graphics'
 await mkdir(folder, { recursive: true })
 
 const browser = await chromium.launch({

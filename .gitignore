@@ -11,14 +11,4 @@ dist-game/
 .env
 __pycache__/
 *.pyc
-# Extra raw browser frames are reproducible. The review sheets are kept.
-evidence/debug*.png
-evidence/orbit*.png
-evidence/run[13]-*.png
-evidence/impact-blue.png
-evidence/meet-*.png
-evidence/swing-*.png
-evidence/recover-*.png
-evidence/yard.png
-
 .ruff_cache/

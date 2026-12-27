@@ -8,10 +8,10 @@ From the project directory, with Node 24 and the locked dependencies installed, 
 
 ```sh
 pnpm test
-EVIDENCE_DIR=.work/measurements pnpm test:balance
+pnpm test:balance
 ```
 
-The [latest measurements](../evidence/workshop/balance.json) include the per-day weather, opening stock, gifts owed, production, queue waits, purchases, dusk trips and times for each seed. These are scripted simulations. See the main README for independent browser and multiplayer checks.
+The [balance baseline](../evidence/balance.json) includes the per-day weather, opening stock, gifts owed, production, queue waits, purchases, dusk trips and times for each seed. These are scripted simulations. See [Test a build](README.md#test-a-build) for independent browser and multiplayer checks.
 
 ## The decisions behind this build
 
@@ -38,7 +38,7 @@ A higher setting also raises the reinforcement cap and damage to defenses. Diffi
 
 * The starter stockpile has twice the opening car count in wood plus two logs, and one berry per car. Unclaimed starter supplies expire at the first collection. Supplies already in hand, on the ground, in a sled or in storage, as well as paid work, carry over. The team wakes at the courtyard. Hands and belt slots remain distinct. Loose equipment stays where it fell.
 * The Workbench is open from day one. It checks the entire batch against the crafter’s bundle, eligible helpers’ bundles within 2.6 m of the bench and shared chest stock, in that order. A shortage spends nothing. After payment, the first item goes into a free hand and any remaining gear lands beside the bench. Chest shelf space never limits a batch.
-* A visible bundle holds four loose units. Each strike with an axe or pickaxe releases one log, stick or piece of ore and leaves the tool equipped. Click or press C to strike again after 680 ms. After a 430 ms flight, anyone can press E to add the piece to a bundle. When picking up an item, an equipped tool or weapon goes to a free belt slot. If all slots are taken it lands beside the player. Any elf can gather sticks, stones, berries, icicles and fallen logs. The gate offers four sticks, four stones and four logs. The farther log pile holds eight. The axe and pickaxe can be built from hand-gathered materials while those supplies last. A straight, high stretch of bare brown bark identifies each of the ten large oaks. Each smaller tree provides four sticks. Spruces and birches leave stumps once depleted, except for the Christmas tree and trees supporting pinecone branches. Equipping an axe or pickaxe activates a waypoint to the nearest unspent oak or ore vein. J clears it, as does stowing the tool. No trunk has a painted notch. Taking all sixteen logs reveals a stump. Shorter firs flank the signs and low silver forks mark the berry orchard. See [the matched views](../evidence/full/review/index.html#trees).
+* A visible bundle holds four loose units. Each strike with an axe or pickaxe releases one log, stick or piece of ore and leaves the tool equipped. Click or press C to strike again after 680 ms. After a 430 ms flight, anyone can press E to add the piece to a bundle. When picking up an item, an equipped tool or weapon goes to a free belt slot. If all slots are taken it lands beside the player. Any elf can gather sticks, stones, berries, icicles and fallen logs. The gate offers four sticks, four stones and four logs. The farther log pile holds eight. The axe and pickaxe can be built from hand-gathered materials while those supplies last. A straight, high stretch of bare brown bark identifies each of the ten large oaks. Each smaller tree provides four sticks. Spruces and birches leave stumps once depleted, except for the Christmas tree and trees supporting pinecone branches. Equipping an axe or pickaxe activates a waypoint to the nearest unspent oak or ore vein. J clears it, as does stowing the tool. No trunk has a painted notch. Taking all sixteen logs reveals a stump. Shorter firs flank the signs and low silver forks mark the berry orchard.
 * Every wild pinecone grows above a single elf’s reach. Even jumping fails. Use Q to stand on a teammate, then E to pluck cones. Holly Hollow and three higher sites each supply 16 to a pair. The tall spruce at Timber Run has four more branches, one for each stack of three through six elves. Each exposes four cones to the top elf. Ground supplies need a free-standing elf. The planner budgets both elves’ time for a lift and ignores branches above the crew’s reach. A lone remaining elf can still use a cone someone already collected.
 * The Magic Mill accepts up to 20 waiting units and holds three finished toys. It scans past a blocked order. Each start pays for one complete unit and assigns its own serial. It draws required materials from the operator’s bundle, then from teammates within 2.6 m of the chute, then from storage. Contributors must be standing, connected, clear of solid cover and free of sleds and shoulder stacks. A waiting unit starts when supplies arrive. A player can collect the emerging toy during its final 850 ms. Earlier output takes priority. Collecting early completes the job and awards the point exactly once. Cancelling a waiting batch needs no refund. Paid jobs cannot be cancelled. Dawn resumes the remaining time on the same serial. The planner includes the next eligible automatic start when a paid job has at most ten seconds left at dawn. This protects the stock that job will claim before a player could reasonably cancel the waiting order. A completed toy, stored gift, snatch or drop always keeps its tag. The chest has 42 shelf slots in addition to pooled raw materials.
 * Click or press C with a matching tool to remove 320 ms from the running job. The rate cap is one boost every 220 ms across the crew. A boost requires reach, a clear facing direction and the active serial. Finishing the job discards any leftover boost. The Swift mill shortens new cycles by 25% and the Long chute holds six finished toys.
@@ -83,7 +83,7 @@ The [crows](../src/game/crows.ts) have their own random sequence. Each dawn on d
 
 Approach within 10.2 m of a roost on the northern ridge and all three lift off, calling in sequence. They take turns swooping, moving on to the next nearby elf after each pass. The first strike lands around 3.2 seconds after takeoff. Another follows about every 2.3 seconds if there is a clear path. Birds track a moving target into the dive and commit to their final course about 0.46 seconds before contact. There is no target marker. A low pass can cost one elf **15 HP**. A late change of direction, jump or dodge can save you. A melee guard turns a dive from any direction. A perfect parry releases the guard immediately. Run back through the arch and the birds return to the trees when the last elf has cleared the ridge. The bell ends the encounter.
 
-The [two-player recording](../evidence/full/crows/crows.webm) covers the approach, a hit and an escape. The [simulation tests](../tests/crows.test.ts) also cover shared targets, a new arrival, protection, a dropped load and replay.
+The [two-player browser test](../tests/crows.mjs) covers the approach, a hit and an escape. The [simulation tests](../tests/crows.test.ts) also cover shared targets, a new arrival, protection, a dropped load and replay.
 
 ### Risk and the last stand
 
@@ -112,13 +112,13 @@ Santa moves at 2.72 m/s and alternates sweep and stomp at close range. Recovery 
 
 ## Current playtest
 
-The [workshop playtest](../evidence/workshop/README.md) covers difficulty, day-three pine birds, early defeat and the new station rules. Its measurements use the starting axe recipe and faster wolf bites.
+Run `pnpm test:workshop` for shared stations, `pnpm test:wipeout` for early defeat and `pnpm test:balance` for orders across all three difficulties.
 
 The [combat playtest](wolf-combat.md) covers the follow-up timing, coordinated attacks, defense windows, five practice encounters and campaign balance checks. Use `pnpm wolf` to play and `pnpm test:balance` to repeat the controlled-clock campaigns and sieges.
 
 ## Earlier measurements at `cdd718b`
 
-The following tables describe the checkpoint preserved in [the original gallery](../evidence/full/README.md). At that time the crew purchased the axe design at night.
+The following tables describe the earlier five-day build at `cdd718b`. At that time the crew purchased the axe design at night.
 
 [The expedition driver](../tests/expedition.ts) used the normal movement, station and vote messages on a controlled 30 Hz clock. Six strategies ran at each crew size, covering mixed orders, banked wisps, mechanical toys, a delayed axe, a missed car and a crew without an axe. The scripts used no sled, free equipment or help clicks. Larger crews split some gathering tasks. They still waited for each real rule deadline and took 90 simulated seconds per upgrade vote.
 
@@ -199,7 +199,7 @@ A second experiment used the same two elves, purchases and materials. They took 
 | 0 s | 418.4 s | 357.3 s | 5 / 30 | 241 |
 | 9 s | 435.1 s | 313.0 s | 2 / 14 | 253 |
 
-The [Automerge replay](../evidence/full/stream.json) covered 4,072.75 simulated seconds across two six-elf runs and two resets. It sampled 122,196 updates, compared shared state after 2,538 document changes and loaded a fresh replica at every phase. Player motion, falls, blood and flashes use a separate live stream.
+The [Automerge replay](../evidence/stream.json) covered 4,072.75 simulated seconds across two six-elf runs and two resets. It sampled 122,196 updates, compared shared state after 2,538 document changes and loaded a fresh replica at every phase. Player motion, falls, blood and flashes use a separate live stream.
 
 ## What still needs people
 

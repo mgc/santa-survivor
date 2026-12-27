@@ -13,7 +13,7 @@ import { prepared } from './prepared.ts'
 import { fight } from './scripted-fight.ts'
 import { Trial } from './simulation.ts'
 
-const directory = process.env.EVIDENCE_DIR || 'evidence/full'
+const directory = process.env.EVIDENCE_DIR || '.work/evidence'
 const crews = [2, 3, 4, 5, 6]
 const variants = Object.keys(plans) as Strategy[]
 const totalCost = treeCost()

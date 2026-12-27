@@ -18,7 +18,7 @@ const built = 'dist-game'
 const paths = await files(built)
 assert(paths.includes('index.html'), 'Run pnpm build first')
 const check = paths.includes('check/index.html')
-const destination = process.env.EVIDENCE_DIR || 'evidence/full/checks'
+const destination = process.env.EVIDENCE_DIR || '.work/evidence/checks'
 await mkdir('.work', { recursive: true })
 const folder = await mkdtemp('.work/verify-build-')
 const run = (...args) => execFileSync('pnpm', args, { cwd: folder, stdio: 'inherit' })

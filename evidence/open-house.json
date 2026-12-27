@@ -1,0 +1,319 @@
+{
+  "clock": "live",
+  "client": "Automerge",
+  "seconds": 2011.524,
+  "crew": [
+    2,
+    3,
+    5,
+    6,
+    2
+  ],
+  "dusk": [
+    2,
+    3,
+    7,
+    7,
+    6
+  ],
+  "events": [
+    {
+      "at": 0.196,
+      "action": "join",
+      "day": 1,
+      "phase": "waiting",
+      "morning": 0,
+      "here": 2,
+      "perched": 0
+    },
+    {
+      "at": 0.331,
+      "action": "dawn",
+      "day": 1,
+      "phase": "working",
+      "morning": 2,
+      "here": 2,
+      "perched": 0
+    },
+    {
+      "at": 79.319,
+      "action": "join",
+      "day": 1,
+      "phase": "working",
+      "morning": 2,
+      "here": 3,
+      "perched": 0
+    },
+    {
+      "at": 210.408,
+      "action": "join",
+      "day": 1,
+      "phase": "working",
+      "morning": 2,
+      "here": 4,
+      "perched": 0
+    },
+    {
+      "at": 211.09,
+      "action": "creator leaves",
+      "day": 1,
+      "phase": "working",
+      "morning": 2,
+      "here": 3,
+      "perched": 0
+    },
+    {
+      "at": 245.312,
+      "action": "dusk",
+      "day": 1,
+      "phase": "working",
+      "morning": 2,
+      "here": 3,
+      "perched": 0,
+      "wildlife": 2
+    },
+    {
+      "at": 300.307,
+      "action": "bell",
+      "day": 1,
+      "phase": "tally",
+      "morning": 2,
+      "here": 3,
+      "perched": 0
+    },
+    {
+      "at": 420.422,
+      "action": "dawn",
+      "day": 2,
+      "phase": "working",
+      "morning": 3,
+      "here": 3,
+      "perched": 3
+    },
+    {
+      "at": 499.502,
+      "action": "join",
+      "day": 2,
+      "phase": "working",
+      "morning": 3,
+      "here": 4,
+      "perched": 3
+    },
+    {
+      "at": 665.399,
+      "action": "dusk",
+      "day": 2,
+      "phase": "working",
+      "morning": 3,
+      "here": 4,
+      "perched": 3,
+      "wildlife": 3
+    },
+    {
+      "at": 720.417,
+      "action": "bell",
+      "day": 2,
+      "phase": "tally",
+      "morning": 3,
+      "here": 4,
+      "perched": 0
+    },
+    {
+      "at": 779.501,
+      "action": "join",
+      "day": 2,
+      "phase": "snowflake",
+      "morning": 3,
+      "here": 5,
+      "perched": 0
+    },
+    {
+      "at": 840.538,
+      "action": "dawn",
+      "day": 3,
+      "phase": "working",
+      "morning": 5,
+      "here": 5,
+      "perched": 3
+    },
+    {
+      "at": 919.633,
+      "action": "join",
+      "day": 3,
+      "phase": "working",
+      "morning": 5,
+      "here": 6,
+      "perched": 3
+    },
+    {
+      "at": 1085.515,
+      "action": "dusk",
+      "day": 3,
+      "phase": "working",
+      "morning": 5,
+      "here": 6,
+      "perched": 3,
+      "wildlife": 7
+    },
+    {
+      "at": 1097.573,
+      "action": "seventh refused",
+      "day": 3,
+      "phase": "working",
+      "morning": 5,
+      "here": 6,
+      "perched": 3,
+      "wildlife": 7
+    },
+    {
+      "at": 1140.556,
+      "action": "bell",
+      "day": 3,
+      "phase": "tally",
+      "morning": 5,
+      "here": 6,
+      "perched": 0
+    },
+    {
+      "at": 1260.628,
+      "action": "dawn",
+      "day": 4,
+      "phase": "working",
+      "morning": 6,
+      "here": 6,
+      "perched": 0
+    },
+    {
+      "at": 1339.73,
+      "action": "leave",
+      "day": 4,
+      "phase": "working",
+      "morning": 6,
+      "here": 5,
+      "perched": 0
+    },
+    {
+      "at": 1339.821,
+      "action": "leave",
+      "day": 4,
+      "phase": "working",
+      "morning": 6,
+      "here": 4,
+      "perched": 0
+    },
+    {
+      "at": 1339.868,
+      "action": "leave",
+      "day": 4,
+      "phase": "working",
+      "morning": 6,
+      "here": 3,
+      "perched": 0
+    },
+    {
+      "at": 1339.96,
+      "action": "leave",
+      "day": 4,
+      "phase": "working",
+      "morning": 6,
+      "here": 2,
+      "perched": 0
+    },
+    {
+      "at": 1505.645,
+      "action": "dusk",
+      "day": 4,
+      "phase": "working",
+      "morning": 6,
+      "here": 2,
+      "perched": 0,
+      "wildlife": 7
+    },
+    {
+      "at": 1560.637,
+      "action": "bell",
+      "day": 4,
+      "phase": "tally",
+      "morning": 6,
+      "here": 2,
+      "perched": 0
+    },
+    {
+      "at": 1680.75,
+      "action": "dawn",
+      "day": 5,
+      "phase": "working",
+      "morning": 2,
+      "here": 2,
+      "perched": 0
+    },
+    {
+      "at": 1925.732,
+      "action": "dusk",
+      "day": 5,
+      "phase": "working",
+      "morning": 2,
+      "here": 2,
+      "perched": 0,
+      "wildlife": 6
+    },
+    {
+      "at": 1950.857,
+      "action": "join",
+      "day": 5,
+      "phase": "working",
+      "morning": 2,
+      "here": 3,
+      "perched": 0,
+      "wildlife": 6
+    },
+    {
+      "at": 1980.723,
+      "action": "bell",
+      "day": 5,
+      "phase": "tally",
+      "morning": 2,
+      "here": 3,
+      "perched": 0
+    },
+    {
+      "at": 1987.289,
+      "action": "join",
+      "day": 5,
+      "phase": "siege",
+      "morning": 2,
+      "here": 4,
+      "perched": 0,
+      "hp": 3836
+    },
+    {
+      "at": 1987.289,
+      "action": "reinforcements",
+      "day": 5,
+      "phase": "siege",
+      "morning": 2,
+      "here": 4,
+      "perched": 0,
+      "hp": 3836
+    },
+    {
+      "at": 2011.428,
+      "action": "join",
+      "day": 5,
+      "phase": "defeat",
+      "morning": 2,
+      "here": 5,
+      "perched": 0,
+      "hp": 3836
+    },
+    {
+      "at": 2011.524,
+      "action": "replay",
+      "day": 1,
+      "phase": "working",
+      "morning": 5,
+      "here": 5,
+      "perched": 0
+    }
+  ]
+}

@@ -1,0 +1,72 @@
+{
+  "setup": "Two six-seat runs at 30 Hz in the TypeScript simulation with same-room replays. Reconstructed shared state after each Automerge change and loaded a fresh replica at every phase.",
+  "crew": 6,
+  "seed": 553,
+  "seconds": 4072.75,
+  "vacation": {
+    "score": 55,
+    "delivered": 54
+  },
+  "freedom": {
+    "score": 58,
+    "delivered": 42,
+    "combat": {
+      "outcome": "freedom",
+      "seconds": 273.8,
+      "initial": 10198,
+      "remaining": 1632,
+      "retreat": 1632,
+      "tells": {
+        "swing": 71,
+        "stomp": 71,
+        "coal": 70
+      },
+      "jumps": 419,
+      "presses": 2399,
+      "dodges": 2339,
+      "revives": 7,
+      "turretShots": 0,
+      "trapsSprung": 0,
+      "damageTaken": 798
+    }
+  },
+  "updates": 122196,
+  "commits": 2538,
+  "peakFlashes": 13,
+  "peakSpills": 16,
+  "peakCorpses": 34,
+  "phases": [
+    "1 working",
+    "1 tally",
+    "1 snowflake",
+    "2 working",
+    "2 tally",
+    "2 snowflake",
+    "3 working",
+    "3 tally",
+    "3 snowflake",
+    "4 working",
+    "4 tally",
+    "4 snowflake",
+    "5 working",
+    "5 tally",
+    "5 vacation",
+    "1 working",
+    "1 tally",
+    "1 snowflake",
+    "2 working",
+    "2 tally",
+    "2 snowflake",
+    "3 working",
+    "3 tally",
+    "3 snowflake",
+    "4 working",
+    "4 tally",
+    "4 snowflake",
+    "5 working",
+    "5 tally",
+    "5 siege",
+    "5 freedom",
+    "1 working"
+  ]
+}

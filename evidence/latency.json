@@ -1,0 +1,28 @@
+{
+  "mode": "latency",
+  "setup": "32–48 ms each way between each browser worker and the local relay",
+  "turnMs": [
+    262,
+    354,
+    245,
+    241,
+    335
+  ],
+  "upstreamStallMs": 1400,
+  "localTravel": 2.446666666666655,
+  "network": [
+    {
+      "i": 0,
+      "frames": 318,
+      "inputs": 76,
+      "presses": 1
+    },
+    {
+      "i": 1,
+      "frames": 150,
+      "inputs": 75,
+      "presses": 1
+    }
+  ],
+  "errors": []
+}

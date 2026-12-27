@@ -1,6 +1,6 @@
 // The same shot can occur twice in the movie. Use the action for the
 // workshop, tally and second throw angle so each link remains unique.
-export function sceneId({ take, anchor, plate }) {
+function sceneId({ take, anchor, plate }) {
   if (plate === 'title') return 'title'
   if (take === 'workshop' || take === 'window' || anchor === 'throw') return anchor
   return take
@@ -8,8 +8,7 @@ export function sceneId({ take, anchor, plate }) {
 
 // Time these against the recorded effects and the final mix. Attach them to
 // cuts so new workshop takes can vary in length without shifting the ending.
-// The film in the gallery predates the extra sled collision. It also
-// has different wolf and close-up sound cues. Use its original timings.
+// Earlier cuts without the sled collision use different wolf and close-up cues.
 const cues = (collision) => [
   ['morning', 0.55, 2.1, 'Playful woodwinds'],
   ['morning', 2.82, 1.95, 'Boots crunch in the snow'],

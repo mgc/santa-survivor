@@ -4,7 +4,7 @@ import { browserGame } from './browser-game.mjs'
 import { stage } from '../src/game/orders.ts'
 import { bench, tree } from '../src/game/yard.ts'
 
-process.env.EVIDENCE_DIR ||= 'evidence/full/day-one'
+process.env.EVIDENCE_DIR ||= '.work/evidence/day-one'
 const { agree, assert, deliver, driver, fit, key, phase, ready, save, shot, sleep, tune } =
   await import('./driver.mjs')
 

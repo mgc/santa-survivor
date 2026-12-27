@@ -1,0 +1,30 @@
+{
+  "outage": {
+    "rejoined": 6,
+    "unchangedDeadline": true
+  },
+  "fixture": "Six Automerge peers, isolated first bell, real reservation timer",
+  "reservationMs": 60084,
+  "duringReservation": "full",
+  "readyAtDawn": 5,
+  "paidJob": 903242133471234,
+  "made": 1,
+  "dropped": [
+    {
+      "kind": "car",
+      "wrap": "ribbon",
+      "id": 903242133336065
+    },
+    {
+      "kind": "cane",
+      "id": 903242133336066
+    }
+  ],
+  "recovered": [
+    903242133336065,
+    903242133336066
+  ],
+  "crew": 6,
+  "replacement": "Teal",
+  "sameDeadline": true
+}

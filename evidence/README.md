@@ -1,35 +1,19 @@
-# Playtest and frame review
+# Gameplay references and test baselines
 
-## Two-browser run
+[Workshop](workshop.png) · [Yard](yard.png) · [Siege](siege.png)
 
-[Run data](playtest.json) comes from two independent Chromium contexts on the built loopback game. The second opened the clipboard invite. The driver used WASD, mouse drags, E and F, observed the normal network snapshots and checked the live HUD. Both clocks used the production three-minute deadline. The browser test has no clock override or direct state controls.
+The workshop screenshot shows the upgraded building. The yard and siege frames come from the six-player performance check. Run the commands below from the repository root after `pnpm build`. Their default outputs live under `.work/`, so running tests leaves these references intact.
 
-| Event | Server timing |
-| --- | --- |
-| First car, winning shift | 29.08 s elapsed |
-| First car, losing shift | 26.46 s elapsed |
-| Red takes the sixth car | 7.642 s remaining |
-| Blue delivers it after knocking it loose | 3.067 s remaining |
-| Red still holds car six on expiry | 180 s elapsed, “1 car short” |
+| Reference | Run | Output under `.work/` |
+| --- | --- | --- |
+| [Yard](perf.json) and [siege](siege.json) frame intervals, simulation updates and relay traffic | `pnpm test:perf` | `evidence/performance/` |
+| [Turns and recovery after a 1.4 second stall](latency.json) | `pnpm test:latency` | `evidence/latency/` |
+| [Contested actions and duplicate inputs](races.json) | `pnpm test:race` | `race/` |
+| [Six seats and a live reservation timeout](seats.json) | `pnpm test:seats` | `seats/` |
+| [Two simulated campaigns and replays](stream.json) | `pnpm test:stream` | `stream/` |
+| [Five live shifts with a changing crew](open-house.json) | `pnpm test:open-house` | `open-house/` |
+| [Seeded balance runs across three difficulties](balance.json) | `pnpm test:balance` | `evidence/` |
 
-Both views agreed on the deliveries. Each elf started one replay. The same invite took a replacement after a departure. A third player and a stale link received different errors. The run recorded no unexpected asset, console or WebGL errors. The two intentional join refusals are excluded from HTTP error counts.
+For performance comparisons, match the renderer and resolution in the report. Compare the median and 95th percentile frame intervals separately from simulation updates per second. The yard uses a live room. The siege starts from a staged battle with at least 51 fallen enemies. Both runs use two rendering browsers and four additional peers.
 
-When players repeatedly grabbed the same item at once, a single player kept it. This held at the chute and in the snow. The controls pass used pointer lock, Escape, drag, denied clipboard access and an offline context. Playwright keeps both contexts focused, so that pass dispatched a blur event to verify input clearing.
-
-## Visual review
-
-- [Spawn](spawn.png) shows the two supplies, bay and unlit star at 1280 × 720. The standing elf fills about 23% of the frame with the boots about 80% down. [Logs](wood.png) and [berries](berries.png) show the landmarks from each patch.
-- [Working mill](mill.png), [finished car](ready.png) and [beacon](beacon.png) show the shared stock, lit chimney and chute. The camera pulls in when [turning](turn.png) and opens up [moving away](back-away.png).
-- [Comparison](comparison.png) pairs the supplied target on the left with [live play](third-red.png) on the right. The bay, fir, long cast shadows and brass HUD frame the run. Red carries car three toward two parked cars while blue runs left with logs. The live clock reflects the actual run. The delivery cue only appears [within reach](last-car.png).
-- [Stride](stride.png) and [hand contact](contact.png) run left to right, red above blue. [Delivery](delivery.png) shows the spark burst on the new toy. [Tree orbit](camera.png) shows the close camera and the branch cutaway. Some stippling is visible along the nearest fading boughs.
-- [Final eight seconds](last-eight.png) show the contested delivery and [victory](win.png). The second run shows [dusk](dusk.png), [shadow sweep](sweep.png), [loss](loss.png) and [reset](replay.png).
-
-## Timing and performance
-
-The fixed-step route test measured 4.83 s to logs, 4.97 s to berries and 3.10 s to the fir from the mill. All 14 rule tests passed. The three decoded GLBs passed validation with zero errors or warnings.
-
-[Frame data](performance.json) covers 500 requestAnimationFrame intervals after a 3.6 s warm-up at the observation position. Headed Chromium ran in Xvfb using GPU-PV. The [foreground view](performance.png) was 1440 × 900. The other client ran between waypoints at 1280 × 720. The renderer reported ANGLE (Microsoft Corporation, D3D12 (NVIDIA GeForce RTX 4080), OpenGL 4.6). Median 16.7 ms, p95 16.7 ms, mean 60.0 FPS. These are browser frame intervals for this machine.
-
-## First pair
-
-Automated drivers know the routes. For the first human pair, give them the invite and let them play without coaching. Record whether they park a car within 60 seconds and whether they ask for another shift on their own.
+To refresh a baseline, inspect the new run, copy only the relevant files here and run `pnpm verify:evidence`. The verifier checks the saved results and local documentation links without launching a game.

@@ -10,7 +10,7 @@ import { trailerCaptions } from './captions.mjs'
 
 const raw = process.env.TAKE_DIR || '.work/trailer'
 const scratch = join(raw, 'cut')
-const out = process.env.EVIDENCE_DIR || 'evidence/full/review'
+const out = process.env.EVIDENCE_DIR || '.work/evidence/review'
 const name = 'santa-survivor-trailer'
 const final = process.env.CUT_ONLY !== '1'
 const fps = 60

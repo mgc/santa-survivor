@@ -2,7 +2,7 @@
 
 Santa Survivor builds on the supplied One Shift project. Its original elves, mill, paint field, ground marks, controls and graphics checks were retained and expanded. The Blender geometry, rigs, procedural materials, sky and snow shaders, HUD illustrations, window, animation and gameplay code for this version live in `art/` and `src/`. Blender is a build tool. The Linux GPU launcher and persistent track-field technique build on the supplied VM experiments.
 
-The [art direction guide](docs/README.md#art-direction) collects the visual studies for this project. Selected studies appear alongside browser images in offline comparison sheets under `evidence/full/review/`. Neither the game nor its build loads these studies. The Christmas Eve movie uses the four browsers' own game footage and audio with two editorial title cards. See `tests/story.mjs` for the edit.
+The [art direction guide](docs/README.md#art-direction) collects the visual studies for this project. Neither the game nor its build loads these studies. The Christmas Eve movie uses the four browsers' own game footage and audio with two editorial title cards. See `tests/story.mjs` for the edit.
 
 The separate gameplay trailer uses recordings of the built game, the game’s effects and instrumental masters, and original [title artwork](tests/trailer/plates.mjs). C059 and DejaVu Sans render the trailer lettering. The project does not distribute the fonts. The [edit plan](tests/trailer/plan.mjs) lists the cue timings.
 
@@ -12,7 +12,7 @@ The bear wears a folded gold paper crown modeled from the player's drawing. The 
 
 All 54 game clips are local. Five original OpenAI Sound effects come from the supplied project. They are chime, clack, mill, slap and step. The last file has eight 250 ms boot contacts. Web Audio varies the contact, playback speed and envelope.
 
-OpenAI Sound supplied the recordings for 35 more effects and six original instrumental cues. The source WAVs live in `art/sound/` and `art/music/`. The earlier synthetic wind and howl takes remain in the source archive only.
+OpenAI Sound supplied the recordings for 35 more effects and six original instrumental cues. The source WAVs live in `art/sound/` and `art/music/`.
 
 | Use | Additional OpenAI Sound clips in the game |
 | --- | --- |

@@ -135,7 +135,7 @@ A guest publishes an early hand claim while retaining the document’s running-j
 
 ## Build and verification
 
-Use Node 24 and pnpm 10.34.10. Scripts are defined in [package.json](../package.json). The [project README](../README.md) covers launch, graphics and hosting. See [simulation and balance](simulation.md) for controlled runs and measured results.
+Use Node 24 and pnpm 10.34.10. Scripts are defined in [package.json](../package.json). See the guides to [starting a room](README.md#start-a-room), [checking graphics](README.md#check-graphics) and [hosting the game](README.md#deploy-to-a-static-host-or-cdn). [Simulation and balance](simulation.md) covers controlled runs and measured results.
 
 ```sh
 pnpm install --frozen-lockfile

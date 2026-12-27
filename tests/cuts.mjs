@@ -8,7 +8,7 @@ import { checkClip, matchFrames } from './film-sync.mjs'
 
 export async function edit(raw, name, seats) {
   const scratch = join(raw, 'edit')
-  const output = process.env.EVIDENCE_DIR || 'evidence/full/review'
+  const output = process.env.EVIDENCE_DIR || '.work/evidence/review'
   for (const dir of [scratch, output]) await mkdir(dir, { recursive: true })
   const data = async (file) => JSON.parse(await readFile(join(raw, file + '.json'), 'utf8'))
 

@@ -7,7 +7,7 @@ import { join } from 'node:path'
 import { checkClip, matchFrames } from './film-sync.mjs'
 
 const raw = process.env.FILM_DIR || '.work/timber'
-const output = process.env.EVIDENCE_DIR || 'evidence/full/review'
+const output = process.env.EVIDENCE_DIR || '.work/evidence/review'
 await mkdir(output, { recursive: true })
 const data = async (name) => JSON.parse(await readFile(join(raw, name + '.json'), 'utf8'))
 const run = await data('descent')
@@ -22,7 +22,7 @@ const seconds = Math.floor((end - begin) / 40) / 25
 assert(begin >= at && begin >= start && end <= through)
 const videoSeek = (begin - start) / 1000,
   soundSeek = (begin - at) / 1000
-// Match the quiet forest to the rest of the gallery with one static
+// Adjust the level of the quiet forest recording with one static
 // gain over the whole ride. Leave headroom for a louder take on replay.
 const gainDb = 10.5
 execFileSync(

@@ -10,7 +10,7 @@ import { chest, mill, wrap, tree, bench } from '../src/game/yard.ts'
 import { target } from '../src/game/interaction.ts'
 export { sleep, dist, bearing, diff, assert, tune, target }
 
-export const folder = (process.env.EVIDENCE_DIR || 'evidence/full') + '/'
+export const folder = (process.env.EVIDENCE_DIR || '.work/evidence') + '/'
 await mkdir(folder, { recursive: true })
 export const save = (name, data) =>
   writeFile(folder + name + '.json', JSON.stringify(data, null, 2) + '\n')

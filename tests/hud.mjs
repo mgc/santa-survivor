@@ -13,7 +13,7 @@ import { openingSize } from '../src/game/planner.ts'
 import { mill, chest, bench, tree, wrap, patches } from '../src/game/yard.ts'
 import { tune } from '../src/game/rules.ts'
 import { recipes } from '../src/game/recipes.ts'
-const folder = process.env.EVIDENCE_DIR ?? 'evidence/full/hud'
+const folder = process.env.EVIDENCE_DIR ?? '.work/evidence/hud'
 await mkdir(folder, { recursive: true })
 const checks = [],
   errors = []

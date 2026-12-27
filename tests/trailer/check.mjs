@@ -4,12 +4,16 @@
 import assert from 'node:assert/strict'
 import { execFileSync, spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { trailerCaptions } from './captions.mjs'
 
-const path = join(process.env.EVIDENCE_DIR || 'evidence/full/review', 'santa-survivor-trailer')
+const path = join(process.env.EVIDENCE_DIR || '.work/evidence/review', 'santa-survivor-trailer')
 const movie = path + '.mp4'
+assert(
+  existsSync(movie),
+  `Missing ${movie}. Run pnpm record:trailer and pnpm review:trailer first, or set EVIDENCE_DIR to an existing export.`,
+)
 const film = JSON.parse(readFileSync(path + '.json', 'utf8'))
 const data = readFileSync(movie)
 assert.equal(readFileSync(path + '.vtt', 'utf8'), trailerCaptions(film.cuts))
