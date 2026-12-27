@@ -101,6 +101,14 @@ export function prepareDraws(scene: T.Scene, pose: () => void) {
     let variant = depth.get(key)
     if (!variant) {
       variant = new T.MeshDepthMaterial({ colorWrite: false })
+      // The delivery tree now has its own masked depth program. The
+      // gate and garlands still need the plain coverage variant even
+      // if the first loading pose misses them.
+      if (layout === 0 && mat.alphaToCoverage && mat.side === T.DoubleSide) {
+        variant.side = T.DoubleSide
+        variant.alphaTest = 0.5
+        samples.add(new T.Mesh(o.geometry, variant))
+      }
       depth.set(key, variant)
     }
     o.customDepthMaterial = variant

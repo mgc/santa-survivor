@@ -347,6 +347,7 @@ test('Only the sun sees the smaller index lists on fixed scenery', () => {
       caster.geometry.getAttribute('position'),
       parent.geometry.getAttribute('position'),
     )
+    assert.equal(caster.geometry.getAttribute('normal'), parent.geometry.getAttribute('normal'))
     if (name === 'Yule') {
       assert.equal(caster.geometry.getAttribute('uv'), parent.geometry.getAttribute('uv'))
       assert(caster.customDepthMaterial instanceof T.MeshDepthMaterial)

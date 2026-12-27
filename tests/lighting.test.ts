@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
 import { winterShadows } from '../src/air.ts'
-import { groveDetail, timberDetail, treeDepth } from '../src/scenery-lod.ts'
+import { groveDetail, needleDepth, timberDetail, treeDepth } from '../src/scenery-lod.ts'
 import { compilePass, forInstances, prepareDraws, shadowSize } from '../src/scene-draw.ts'
 import { carvedStone } from '../src/water-light.ts'
 import { lampLight, lampHalos } from '../src/lamp-light.ts'
@@ -191,12 +191,30 @@ test('shadow warmup uses the offscreen cache key and restores the fog and target
     tree.customDepthMaterial = treeDepth(eye, band)
     scene.add(tree)
   }
+  const mat = new T.MeshLambertMaterial({ side: T.DoubleSide, alphaToCoverage: true })
+  const yule = new T.Mesh(new T.BoxGeometry(), mat)
+  yule.customDepthMaterial = needleDepth(new T.Texture())
+  scene.add(yule)
+  // The workshop tree has a different alpha mask from the eaves and
+  // the gate. Prime the shared program once even when neither is visible.
+  const gate = new T.Mesh(new T.BoxGeometry(), mat)
+  const eaves = new T.Mesh(new T.BoxGeometry(), mat)
+  gate.visible = eaves.visible = false
+  scene.add(gate, eaves)
   const samples = prepareDraws(scene, () => {})
-  assert.equal(samples.children.length, 1)
-  const caster = (samples.children[0] as T.Mesh<T.BufferGeometry, T.MeshDepthMaterial>).material
-  assert.equal(caster.side, T.DoubleSide)
-  assert.equal(caster.alphaTest, 0.5)
-  assert(!caster.colorWrite)
+  assert.equal(gate.customDepthMaterial, eaves.customDepthMaterial)
+  const programs = new Set<string>()
+  for (const sample of samples.children) {
+    assert(sample instanceof T.Mesh)
+    const caster = sample.material
+    assert(caster instanceof T.MeshDepthMaterial)
+    assert.equal(caster.side, T.DoubleSide)
+    assert.equal(caster.alphaTest, 0.5)
+    assert(!caster.colorWrite)
+    programs.add(caster.customProgramCacheKey())
+  }
+  assert.equal(samples.children.length, 3)
+  assert.equal(programs.size, 3)
   const renderer = {
     getRenderTarget: () => bound,
     setRenderTarget: (value: T.WebGLRenderTarget) => (bound = value),

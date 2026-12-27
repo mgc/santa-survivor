@@ -311,6 +311,10 @@ export class Models {
         f.intersectsObject(o) && f.intersectsBox(world.copy(bounds).applyMatrix4(o.matrixWorld))
       const geometry = new T.BufferGeometry()
       geometry.setAttribute('position', o.geometry.getAttribute('position'))
+      // Three includes normal presence in its program key even for depth.
+      // Share the original attribute so eaves and other cutaways reuse the
+      // same shader as solid scenery when they first enter the sun camera.
+      geometry.setAttribute('normal', o.geometry.getAttribute('normal'))
       geometry.setIndex(faces)
       // A child follows the parent's transform and visibility, including
       // the chase camera hiding the cabin. Only the sun can see this layer.
