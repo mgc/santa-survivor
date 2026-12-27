@@ -289,6 +289,8 @@ pnpm build
 
 Run `pnpm test:art` to rebuild the models, textures and audio in a fresh temporary directory and compare 64 files with the shipped copies. The release check also covers the static WebP images for the lobby letter and morning banner.
 
-[The art script](scripts/art.sh) runs background Blender with a private configuration, packs each of eight models with Meshopt, then decodes and validates them. To rebuild a single file run e.g. `bash scripts/art.sh shore`. [Foley](art/foley.py) trims, levels and encodes the new effects, field recordings and music. The five foundation effects are already edited. See [credits and licenses](THIRD_PARTY.md) and [asset checksums](evidence/workshop/checks/assets.sha256).
+[The art script](scripts/art.sh) runs background Blender with a private configuration, packs each of eight models with Meshopt, then decodes and validates them. To rebuild a single file run e.g. `bash scripts/art.sh shore`. [Foley](art/foley.py) trims, levels and encodes the new effects, field recordings and music. The five foundation effects are already edited. See [credits and licenses](THIRD_PARTY.md) and [asset checksums](evidence/performance/assets.sha256).
 
 The sun moves with the player at a fixed angle. [Shadow baking](art/shadows.mjs) keeps the cabin, eaves and delivery tree at full detail on screen and packs a shorter list of triangle indices for each shadow. Only use this for scenery that stays at the same orientation. After changing [the sun direction](art/sun.json), rebuild both packs with `bash scripts/art.sh grove outpost`. Check the snow beside the cabin porch and the fine branches around the delivery tree for light leaks.
+
+See the [Chrome performance measurements](evidence/performance/README.md) and [paired screenshots](evidence/performance/comparison.png). Open [the shadow comparison](evidence/performance/index.html) locally to drag the divider and zoom in on the details.

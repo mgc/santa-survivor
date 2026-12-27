@@ -1,0 +1,9 @@
+trial,mode,prompt_ms,worst_at_prompt_ms,worst_in_siege_sample_ms,p95_callback_ms
+control1,original,3626,33.3,33.3,2.8
+liftkids1,separate layers,3603,16.8,33.3,3
+liftkids2,separate layers,3682,16.8,16.8,2.7
+control2,original,3637,33.4,33.4,2.6
+control3,original,3680,33.3,33.3,2.3
+liftkids3,separate layers,3618,16.8,16.8,3.5
+finished,production,3627,16.8,16.8,3.1
+finished2,production,3662,16.8,16.8,2.8

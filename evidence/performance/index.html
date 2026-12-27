@@ -1,0 +1,560 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Winter shadows · Santa Survivor</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      :root {
+        color-scheme: dark;
+        --ink: #f3f5f5;
+        --muted: #b1bed0;
+        --gold: #f9c884;
+        --mint: #87e2cb;
+        --line: #394552;
+      }
+      body {
+        margin: 0;
+        background: #111921;
+        color: var(--ink);
+        font:
+          16px/1.55 system-ui,
+          sans-serif;
+      }
+      main {
+        width: min(1500px, 93vw);
+        margin: 0 auto;
+        padding: 36px 0 56px;
+      }
+      header,
+      nav,
+      .foot,
+      .row,
+      .scale {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 10px;
+      }
+      header,
+      .foot,
+      .row {
+        justify-content: space-between;
+      }
+      header {
+        margin-bottom: 24px;
+        align-items: end;
+      }
+      .kicker,
+      .tag {
+        font-size: 11px;
+        letter-spacing: 0.16em;
+        font-weight: 700;
+        text-transform: uppercase;
+      }
+      .kicker {
+        color: var(--gold);
+        margin: 0 0 3px;
+      }
+      h1,
+      h2,
+      p,
+      figure {
+        margin: 0;
+      }
+      h1 {
+        font:
+          normal clamp(34px, 3.2vw, 53px)/1.14 Georgia,
+          'Bitstream Charter',
+          serif;
+      }
+      h2 {
+        font-size: 17px;
+        letter-spacing: -0.02em;
+      }
+      nav {
+        gap: 4px;
+      }
+      button,
+      a {
+        color: inherit;
+        font: inherit;
+        font-weight: 550;
+      }
+      button {
+        border: 1px solid transparent;
+        padding: 8px 13px;
+        border-radius: 6px;
+        cursor: pointer;
+        background: none;
+        font-size: 14px;
+      }
+      button:hover,
+      button:focus-visible {
+        border-color: #7a8b9a;
+      }
+      button[aria-pressed='true'] {
+        background: #ecf2f4;
+        color: #17242e;
+      }
+      a {
+        color: var(--mint);
+        text-underline-offset: 4px;
+        text-decoration-thickness: 1px;
+      }
+      a:hover {
+        color: white;
+      }
+      .split {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) clamp(268px, 23vw, 330px);
+        gap: clamp(22px, 2.4vw, 48px);
+      }
+      #view {
+        --cut: 50%;
+        --focus: 50% 50%;
+        isolation: isolate;
+        position: relative;
+        aspect-ratio: 16/9;
+        background: #1a2732;
+        overflow: hidden;
+        border-radius: 9px;
+        touch-action: pan-y;
+      }
+      #view:focus-within {
+        outline: 2px solid var(--gold);
+        outline-offset: 4px;
+      }
+      .layer,
+      #view input {
+        position: absolute;
+        inset: 0;
+        display: block;
+        height: 100%;
+        width: 100%;
+        margin: 0;
+      }
+      .layer img {
+        width: 100%;
+        height: 100%;
+        display: block;
+        transform-origin: var(--focus);
+      }
+      #view.detail .layer img {
+        transform: scale(2.5);
+      }
+      .old {
+        clip-path: inset(0 calc(100% - var(--cut)) 0 0);
+      }
+      .tag {
+        position: absolute;
+        top: 16px;
+        left: 16px;
+        color: white;
+        padding: 6px 10px;
+        background: #08141ed9;
+        border-radius: 4px;
+      }
+      .new .tag {
+        left: auto;
+        right: 16px;
+      }
+      .line {
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        left: var(--cut);
+        width: 2px;
+        transform: translateX(-1px);
+        background: white;
+        box-shadow: 0 0 6px #17242e88;
+      }
+      .handle {
+        position: absolute;
+        width: 36px;
+        height: 36px;
+        transform: translate(-50%, -50%);
+        left: 50%;
+        top: 50%;
+        border-radius: 50%;
+        background: #fff;
+        box-shadow: 0 2px 10px #08141e33;
+        padding: 6px;
+      }
+      #view input {
+        opacity: 0;
+        cursor: ew-resize;
+      }
+      .foot {
+        color: var(--muted);
+        font-size: 13px;
+        margin-top: 14px;
+      }
+      .foot button {
+        border-color: var(--line);
+        padding: 6px 10px;
+        font-size: 13px;
+      }
+      .foot a + a {
+        margin-left: 14px;
+      }
+      aside {
+        display: flex;
+        flex-direction: column;
+        gap: 18px;
+      }
+      aside p,
+      details p,
+      footer {
+        color: var(--muted);
+        font-size: 14px;
+      }
+      aside > section {
+        padding-bottom: 20px;
+        border-bottom: 1px solid var(--line);
+      }
+      aside h2 {
+        margin-bottom: 7px;
+      }
+      .meter {
+        font-variant-numeric: tabular-nums;
+      }
+      .meter .row {
+        margin-top: 11px;
+        color: var(--muted);
+        font-size: 14px;
+      }
+      .meter b {
+        font-weight: 550;
+        color: var(--ink);
+      }
+      .bar {
+        height: 5px;
+        width: 100%;
+        background: #92a3b9;
+        margin-top: 5px;
+        border-radius: 4px;
+      }
+      .bar:last-child {
+        background: var(--mint);
+      }
+      .saved {
+        color: var(--mint);
+        font-size: 15px;
+        font-weight: 700;
+      }
+      .check strong {
+        color: var(--ink);
+        display: block;
+        margin-bottom: 4px;
+        font-size: 16px;
+      }
+      .note {
+        margin-top: 26px;
+        display: flex;
+        align-items: baseline;
+        flex-wrap: wrap;
+        column-gap: 16px;
+        row-gap: 8px;
+      }
+      .note strong {
+        color: var(--gold);
+        font-weight: 600;
+      }
+      .note p {
+        color: var(--muted);
+        font-size: 14px;
+      }
+      details {
+        border-top: 1px solid var(--line);
+        border-bottom: 1px solid var(--line);
+        margin-top: 22px;
+        padding: 16px 0;
+      }
+      summary {
+        cursor: pointer;
+        font-weight: 550;
+        font-size: 15px;
+      }
+      details p {
+        margin: 10px 0 16px;
+      }
+      .pair {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 12px;
+      }
+      .crop {
+        overflow: hidden;
+        position: relative;
+        aspect-ratio: 2/1;
+        border-radius: 6px;
+      }
+      .crop img {
+        position: absolute;
+        display: block;
+        width: 375%;
+        left: -112%;
+        top: -182%;
+      }
+      figcaption {
+        margin-top: 5px;
+        color: var(--muted);
+        font-size: 14px;
+      }
+      footer {
+        margin-top: 20px;
+      }
+      @media (max-width: 1060px) {
+        main {
+          padding-top: 24px;
+        }
+        .split {
+          grid-template-columns: 1fr;
+        }
+        aside {
+          display: grid;
+          grid-template-columns: 1fr 1fr;
+          gap: 16px 30px;
+        }
+        aside .check {
+          grid-column: span 2;
+        }
+        nav {
+          margin-left: -6px;
+        }
+      }
+      @media (max-width: 620px) {
+        button {
+          font-size: 12px;
+          padding: 6px 7px;
+        }
+        .tag {
+          top: 9px;
+          left: 9px;
+          font-size: 9px;
+          padding: 4px 6px;
+        }
+        .new .tag {
+          right: 9px;
+        }
+        .handle {
+          width: 26px;
+          height: 26px;
+          padding: 4px;
+        }
+        aside h2 {
+          font-size: 15px;
+          margin: 0;
+        }
+        .meter .row:first-child {
+          flex-direction: column;
+          align-items: flex-start;
+          gap: 4px;
+        }
+        aside {
+          gap: 16px;
+        }
+        .meter .row {
+          font-size: 12px;
+          gap: 3px;
+        }
+        .pair {
+          grid-template-columns: 1fr;
+        }
+        header {
+          margin-bottom: 14px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <div>
+          <p class="kicker">Santa Survivor &nbsp; / &nbsp; Rendering</p>
+          <h1>Winter shadows</h1>
+        </div>
+        <nav aria-label="Camera position">
+          <button data-scene="yard" aria-pressed="true">Yard</button>
+          <button data-scene="porch">Cabin</button>
+          <button data-scene="tower">Workshop</button>
+          <button data-scene="parcels">Delivery tree</button>
+          <button data-scene="siege">Siege</button>
+        </nav>
+      </header>
+      <div class="split">
+        <section>
+          <div id="view">
+            <div class="layer new">
+              <img id="after" alt="After" /><span class="tag">After</span>
+            </div>
+            <div class="layer old">
+              <img id="before" alt="Before" /><span class="tag">Before</span>
+            </div>
+            <div class="line">
+              <svg class="handle" viewBox="0 0 24 24" aria-hidden="true">
+                <path
+                  d="m8 7-5 5 5 5m8-10 5 5-5 5"
+                  fill="none"
+                  stroke="#253947"
+                  stroke-width="2.1"
+                  stroke-linejoin="round"
+                  stroke-linecap="round"
+                />
+              </svg>
+            </div>
+            <input
+              aria-label="Show more of the original image"
+              id="wipe"
+              type="range"
+              min="0"
+              max="100"
+              value="50"
+              step="1"
+            />
+          </div>
+          <div class="foot">
+            <div class="scale">
+              <button id="zoom" aria-pressed="false">Zoom 2.5×</button
+              ><span>Drag the divider or use the arrow keys.</span>
+            </div>
+            <div>
+              <a id="fullBefore" target="_blank" rel="noopener">Before ↗</a
+              ><a id="fullAfter" target="_blank" rel="noopener">After ↗</a>
+            </div>
+          </div>
+        </section>
+        <aside aria-live="polite">
+          <section id="shadow" class="meter">
+            <div class="row">
+              <h2>Shadow triangles</h2>
+              <span class="saved"></span>
+            </div>
+            <div class="row">Before<b></b></div>
+            <div class="bar"></div>
+            <div class="row">After<b></b></div>
+            <div class="bar"></div>
+          </section>
+          <section id="frame" class="meter">
+            <div class="row">
+              <h2>All passes</h2>
+              <span class="saved"></span>
+            </div>
+            <div class="row">Before<b></b></div>
+            <div class="bar"></div>
+            <div class="row">After<b></b></div>
+            <div class="bar"></div>
+          </section>
+          <div class="check">
+            <strong id="match"></strong>
+            <p id="details"></p>
+          </div>
+        </aside>
+      </div>
+      <div class="note">
+        <strong>193,072 fewer triangles per frame in these views</strong>
+        <p>
+          The sun uses a shorter list of faces on three models. The player sees the original
+          geometry.
+        </p>
+      </div>
+      <details>
+        <summary>Why keep the broad roof panels?</summary>
+        <p>
+          An early test let a thin streak of sunlight through the cabin roof. Keeping the broad
+          panels closed the gap. Look at the snow to the left of the red cap.
+        </p>
+        <div class="pair">
+          <figure>
+            <div class="crop">
+              <img
+                loading="lazy"
+                src="frames/porch-trial.webp"
+                alt="Thin bright streak across the snow beside the porch"
+              />
+            </div>
+            <figcaption>Discarded test</figcaption>
+          </figure>
+          <figure>
+            <div class="crop">
+              <img
+                loading="lazy"
+                src="frames/porch-after.webp"
+                alt="Continuous blue shadow on the snow"
+              />
+            </div>
+            <figcaption>Final version</figcaption>
+          </figure>
+        </div>
+      </details>
+      <footer>
+        Lossless 1920 × 1080 captures from Chromium. Each pair uses the same camera, light and
+        animation time.
+        <a href="views.csv">Measurements for all 30 views</a>
+      </footer>
+    </main>
+    <script>
+      const scenes = {
+        yard: [699192, 506120, 1999147, 1806075, 0, 0],
+        porch: [735314, 542242, 1949222, 1756150, 0, 0],
+        siege: [745620, 552548, 2111442, 1918370, 42, 1],
+        tower: [638249, 445177, 1895024, 1701952, 0, 0],
+        parcels: [555570, 362498, 1605679, 1412607, 0, 0],
+      }
+      const focus = {
+        yard: '43% 67%',
+        porch: '42% 58%',
+        tower: '47% 57%',
+        parcels: '49% 42%',
+        siege: '57% 60%',
+      }
+      const byId = (id) => document.getElementById(id)
+      const number = new Intl.NumberFormat('en-US')
+      const view = byId('view')
+      const wipe = byId('wipe')
+      const zoom = byId('zoom')
+      function meter(id, initial, reduced) {
+        const block = byId(id)
+        const [a, b] = block.querySelectorAll('b')
+        a.textContent = number.format(initial)
+        b.textContent = number.format(reduced)
+        block.querySelector('.saved').textContent =
+          '−' + ((1 - reduced / initial) * 100).toFixed(1) + '%'
+        block.querySelector('.bar:last-child').style.width = (100 * reduced) / initial + '%'
+      }
+      function setCut() {
+        view.style.setProperty('--cut', wipe.value + '%')
+        wipe.setAttribute('aria-valuetext', Math.round(wipe.value) + '% before')
+      }
+      function show(button) {
+        const name = button.dataset.scene
+        for (const item of document.querySelectorAll('nav button'))
+          item.setAttribute('aria-pressed', item === button)
+        for (const side of ['before', 'after']) {
+          const src = 'frames/' + name + '-' + side + '.webp'
+          byId(side).src = src
+          byId(side).alt = button.textContent + ' ' + side + ' reducing shadow geometry'
+          byId(side === 'before' ? 'fullBefore' : 'fullAfter').href = src
+        }
+        view.style.setProperty('--focus', focus[name])
+        wipe.value = 50
+        setCut()
+        const [oldSun, newSun, oldFrame, newFrame, pixels, max] = scenes[name]
+        meter('shadow', oldSun, newSun)
+        meter('frame', oldFrame, newFrame)
+        byId('match').textContent = pixels ? pixels + ' pixels differ' : 'Exact pixel match'
+        byId('details').textContent = pixels
+          ? 'Across 2,073,600 pixels, the largest channel difference is ' + max + ' out of 255.'
+          : 'All 2,073,600 pixels in this pair have the same RGB values.'
+      }
+      for (const item of document.querySelectorAll('nav button')) item.onclick = () => show(item)
+      zoom.onclick = () => zoom.setAttribute('aria-pressed', view.classList.toggle('detail'))
+      wipe.oninput = setCut
+      show(document.querySelector('nav button'))
+    </script>
+  </body>
+</html>
