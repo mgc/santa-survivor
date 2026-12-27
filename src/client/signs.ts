@@ -1,3 +1,4 @@
+import { keyName, numpad } from './keys.ts'
 import type { Elf, Action } from '../game/player.ts'
 import { type World, type Order, online } from '../game/world.ts'
 import { attackSpec, coalImpact, lungeReach } from '../game/combat.ts'
@@ -15,6 +16,10 @@ export const colors = ['#ef3e32', '#499af4', '#5ab66a', '#eabe33', '#b781dd', '#
 export const swatch = (p: Elf) => '<span class="swatch" style="--elf:' + colors[p.i] + '"></span>'
 export const count = (n: number, one: string, more = one + 's') => n + ' ' + (n === 1 ? one : more)
 export const points = (n: number) => count(n, 'point')
+export function closeKey(button: HTMLElement) {
+  button.setAttribute('aria-keyshortcuts', numpad ? '.' : 'X')
+  txt(button.querySelector('kbd')!, keyName('X'))
+}
 export function clock(ms: number) {
   const n = Math.ceil(Math.max(ms, 0) / 1000)
   return String(Math.floor(n / 60)).padStart(2, '0') + ':' + String(n % 60).padStart(2, '0')
@@ -50,7 +55,7 @@ export function threat(s: World, p: Elf) {
       if (e.attack === 'coal') return 'Flaming coal · Run out of the ring!'
       if (e.attack === 'stomp') {
         if (p.on || p.sled) return 'Stomp · Get clear!'
-        if (left <= 468) return 'Stomp · Jump now! [Space]'
+        if (left <= 468) return 'Stomp · Jump now! [' + keyName('Space') + ']'
         return 'Stomp · Jump in ' + (Math.ceil((left - 468) / 100) / 10).toFixed(1) + ' s'
       }
     }

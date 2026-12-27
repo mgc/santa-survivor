@@ -1,3 +1,4 @@
+import { keyName } from './keys.ts'
 import { dist, type Vec } from '../game/geometry.ts'
 import { isToolWeapon } from '../game/damage.ts'
 import { above } from '../game/hauling.ts'
@@ -227,7 +228,8 @@ function supply(s: World, p: Elf, kind: Product | 'axe' | 'pickaxe'): Guide {
       slot = p.pack.findIndex((t) => t?.kind === k)
     const loose = s.dropped.find((d) => d.item.kind === k)
     if (!p.hand || canStow(p.hand)) {
-      if (slot >= 0) return { ...first, tip: 'Press ' + (slot + 1) + ' to equip the ' + k + '.' }
+      if (slot >= 0)
+        return { ...first, tip: 'Press ' + keyName(String(slot + 1)) + ' to equip the ' + k + '.' }
       if (loose) return mark(loose, k, 'Dropped ' + k, 'Pick up the ' + k + '.')
       if (s.shelf.some((t) => t.kind === k))
         return { ...places.chest, tip: 'Open the chest with Tab to take the ' + k + '.' }
@@ -261,7 +263,9 @@ function supply(s: World, p: Elf, kind: Product | 'axe' | 'pickaxe'): Guide {
     if (slot < 0 && s.shelf.length < tune.shelf)
       return { ...places.chest, tip: 'Your belt is full · Store your gear at the chest.' }
     const tip =
-      slot >= 0 ? 'Press ' + (slot + 1) + ' to stow your gear.' : 'Press X to put down your gear.'
+      slot >= 0
+        ? 'Press ' + keyName(String(slot + 1)) + ' to stow your gear.'
+        : 'Press X to put down your gear.'
     return { ...(first ?? (tool ? places.bench : places.mill)), tip }
   }
   if (first && lacking) {

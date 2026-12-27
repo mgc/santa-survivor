@@ -1,3 +1,4 @@
+import { beltNumber, keyHint, keyName } from './keys.ts'
 import { recovery, melee, combatNear } from '../game/duel.ts'
 import { Vector3, type Camera } from 'three'
 import { exposed } from './aim.ts'
@@ -40,7 +41,7 @@ import { clock, duskTime, el, hostile, html, names, preview, swatch, threat, txt
 const weather = { sun: 'Clear', snow: 'Snow', storm: 'Storm', fog: 'Fog' }
 const frames = (n: number) => Math.min(100, Math.max(0, Math.round(n * 100))) + '%'
 const bar = (pct: number) => '<span class="meter"><i style="width:' + frames(pct) + '"></i></span>'
-const key = (code: string, verb: string) => '<kbd>' + code + '</kbd> ' + verb
+const key = (code: string, verb: string) => '<kbd>' + keyName(code) + '</kbd> ' + verb
 type Opponent = ReturnType<typeof slapTarget>
 const strikeLabel = (opponent: NonNullable<Opponent>) =>
   'name' in opponent
@@ -133,7 +134,7 @@ function inventory(p: Elf) {
         '">' +
         (k ? icon(k.kind) : '') +
         '<b>' +
-        (i + 1) +
+        beltNumber(i) +
         '</b></span>',
     )
     .join('')
@@ -247,7 +248,7 @@ function directions(
     !q &&
     !opponent
       ? line(
-          'WASD move',
+          keyName('WASD') + ' move',
           document.pointerLockElement ? 'Esc release' : 'Click to look',
           key('E', 'Use'),
           key('Space', 'Jump'),
@@ -270,7 +271,8 @@ function prompt(s: World, p: Elf, q: Target, paper: Finish) {
     if (!q.blocked) actions.unshift(key('E', q.label))
     // An empty sled's fallback label already lists G/V. On a loaded
     // sled, E and the relevant driving controls belong together too.
-    const note = q.blocked && (!actions.length || q.label !== 'Sled') ? ' · ' + q.blocked : ''
+    const note =
+      q.blocked && (!actions.length || q.label !== 'Sled') ? ' · ' + keyHint(q.blocked) : ''
     return (
       '<div class="sled-controls"><strong>' +
       sledCount(q.sled) +
@@ -286,8 +288,8 @@ function prompt(s: World, p: Elf, q: Target, paper: Finish) {
     const hint = !enough
       ? 'I · Invite ' + (n === 2 ? 'a friend' : 'more friends')
       : n > 2
-        ? 'Q · Stack ' + n + ' elves · Top elf picks with E'
-        : 'Q · Lift a friend · Rider picks with E'
+        ? `${keyName('Q')} · Stack ` + n + ` elves · Top elf picks with ${keyName('E')}`
+        : `${keyName('Q')} · Lift a friend · Rider picks with ${keyName('E')}`
     return '<span>Pinecone · ' + n + ' elves<small>' + hint + '</small></span>'
   }
   if (q.patch?.tool && !q.blocked) {
@@ -300,7 +302,7 @@ function prompt(s: World, p: Elf, q: Target, paper: Finish) {
       q.label +
       '<small>' +
       remaining(s, q.patch) +
-      ' left · Pick up each piece with E</small></span>'
+      ` left · Pick up each piece with ${keyName('E')}</small></span>`
     )
   }
   if (q.blocked && q.patch?.tool && t?.kind === 'bundle')
@@ -311,7 +313,10 @@ function prompt(s: World, p: Elf, q: Target, paper: Finish) {
     )
   if (q.blocked && q.patch?.tool && !t) {
     const slot = p.pack.findIndex((item) => item?.kind === q.patch?.tool)
-    if (slot >= 0) return '<kbd>' + (slot + 1) + '</kbd><span>Equip the ' + q.patch.tool + '</span>'
+    if (slot >= 0)
+      return (
+        '<kbd>' + keyName(String(slot + 1)) + '</kbd><span>Equip the ' + q.patch.tool + '</span>'
+      )
   }
   if (
     q.kind === 'wrap' &&
@@ -325,11 +330,13 @@ function prompt(s: World, p: Elf, q: Target, paper: Finish) {
     return '<span>Ready to deliver<small>' + preview(s, t) + '</small></span>'
   if (q.kind === 'wrap' && !s.fold && !q.blocked)
     return (
-      '<kbd>E</kbd><span>Wrap<small data-paper="' +
+      `<kbd>${keyName('E')}</kbd><span>Wrap<small data-paper="` +
       paper +
       '">' +
       papers[paper] +
-      (s.owned.some((k) => k !== 'basic' && Object.hasOwn(papers, k)) ? ' · Tab to change' : '') +
+      (s.owned.some((k) => k !== 'basic' && Object.hasOwn(papers, k))
+        ? ` · ${keyName('Tab')} to change`
+        : '') +
       '</small></span>'
     )
   const pickup =
@@ -347,7 +354,7 @@ function prompt(s: World, p: Elf, q: Target, paper: Finish) {
     const slot =
       preferred !== undefined && p.pack[preferred] === null ? preferred : p.pack.indexOf(null)
     return (
-      '<kbd>E</kbd><span>' +
+      `<kbd>${keyName('E')}</kbd><span>` +
       q.label +
       '<small>' +
       (q.cut
@@ -357,8 +364,8 @@ function prompt(s: World, p: Elf, q: Target, paper: Finish) {
           : '') +
       (slot < 0
         ? 'Belt full · Drops ' + itemName(t)
-        : itemName(t) + ' moves to slot ' + (slot + 1)) +
-      (q.patch?.high ? ' · Q to climb down' : '') +
+        : itemName(t) + ' moves to slot ' + beltNumber(slot)) +
+      (q.patch?.high ? ` · ${keyName('Q')} to climb down` : '') +
       '</small></span>'
     )
   }
@@ -379,14 +386,14 @@ function prompt(s: World, p: Elf, q: Target, paper: Finish) {
           : q.kind === 'gather' && q.patch
             ? remaining(s, q.patch) +
               ' left' +
-              (q.patch.high && !q.blocked ? ' · Q to climb down' : '')
+              (q.patch.high && !q.blocked ? ` · ${keyName('Q')} to climb down` : '')
             : q.kind === 'place' && !q.blocked
-              ? 'Turn to aim · X drops loose'
+              ? `Turn to aim · ${keyName('X')} drops loose`
               : ''
   return (
-    (q.blocked ? '' : '<kbd>E</kbd>') +
+    (q.blocked ? '' : `<kbd>${keyName('E')}</kbd>`) +
     '<span>' +
-    (q.blocked || q.label) +
+    keyHint(q.blocked || q.label) +
     (detail ? '<small>' + detail + '</small>' : '') +
     '</span>'
   )
@@ -405,7 +412,7 @@ function machine(s: World, p: Elf, now: number, atTable: boolean, q?: Target) {
           's</strong>' +
           bar(1 - (f.finish - now) / f.duration) +
           (boost && p.hand?.kind === 'scissors'
-            ? '<small class="punch">Click or C · ' + boost + '</small>'
+            ? `<small class="punch">Click or ${keyName('C')} · ` + boost + '</small>'
             : '<small>' +
               (owner?.connected ? owner.name : 'On the table') +
               ' · ' +
@@ -428,10 +435,10 @@ function machine(s: World, p: Elf, now: number, atTable: boolean, q?: Target) {
       bar(1 - (r.finish - now) / r.duration) +
       (emerging(s)
         ? '<small class="punch">Coming out' +
-          (q?.kind === 'mill' && !q.menu ? ' · E to take' : ' at the chute') +
+          (q?.kind === 'mill' && !q.menu ? ` · ${keyName('E')} to take` : ' at the chute') +
           '</small>'
         : boost && p.hand?.kind !== 'scissors'
-          ? '<small class="punch">Click or C · ' + boost + '</small>'
+          ? `<small class="punch">Click or ${keyName('C')} · ` + boost + '</small>'
           : s.owned.includes(recipes[r.kind].tool)
             ? '<small>Faster with ' + gearNames[recipes[r.kind].tool] + '</small>'
             : '<small>Runs on its own</small>')
@@ -579,7 +586,7 @@ export function dayView(camera: Camera, paper: { readonly current: Finish }) {
       ? threat(s, p)
       : waiting
         ? 'Downed · Waiting for a teammate to reconnect'
-        : 'Downed · Use WASD to crawl to a friend'
+        : `Downed · Use ${keyName('WASD')} to crawl to a friend`
     if (
       !alert &&
       s.dusk &&
@@ -599,7 +606,7 @@ export function dayView(camera: Camera, paper: { readonly current: Finish }) {
     banner.hidden = !g?.tip
     marker.hidden = !g
     if (!g) return
-    if (!banner.hidden) html(banner, icon(g.icon) + '<span>' + g.tip + '</span>')
+    if (!banner.hidden) html(banner, icon(g.icon) + '<span>' + keyHint(g.tip) + '</span>')
     const d = dist(p, g)
     if ((d < 3.7 && q && dist(g, q.pos) < 0.8) || (measured && dist(g, measured) < 0.8)) {
       marker.hidden = true
@@ -686,9 +693,9 @@ export function dayView(camera: Camera, paper: { readonly current: Finish }) {
     if (q) html(tip, prompt(s, p, q, paper.current))
     else if (swing && isToolWeapon(p.hand?.kind)) {
       const hit = 'Swing ' + p.hand.kind + ('kind' in swing ? ' at ' + hostile[swing.kind] : '')
-      html(tip, '<kbd>Click</kbd><span>' + hit + '<small>or press C</small></span>')
+      html(tip, '<kbd>Click</kbd><span>' + hit + `<small>or press ${keyName('C')}</small></span>`)
     } else if (opponent) {
-      html(tip, '<kbd>F</kbd><span>' + strikeLabel(opponent) + '</span>')
+      html(tip, `<kbd>${keyName('F')}</kbd><span>` + strikeLabel(opponent) + '</span>')
     }
     tip.classList.toggle('blocked', !!q?.blocked && !q.sled)
     // The sled follows the server while the camera follows the predicted

@@ -12,6 +12,8 @@ import type { Action } from './game/player.ts'
 import { tune } from './game/rules.ts'
 import { spawn } from './game/yard.ts'
 import { createHud, el } from './client/hud.ts'
+import { inputCode, numpad } from './client/keys.ts'
+import { closeKey } from './client/signs.ts'
 import { copyInvite, enterRoom, inviteError, saveSeat } from './client/invite.ts'
 import { Prediction } from './client/prediction.ts'
 import { Lifts } from './client/lifts.ts'
@@ -189,14 +191,20 @@ invite.onclick = () => {
   clear()
   const full = !!state && Object.keys(state.players).length >= spawn.length
   void copyInvite(room, full, toast).then(() => {
-    if (dialog.open) menuChanged()
+    if (dialog.open) {
+      closeKey(el('dialog button'))
+      menuChanged()
+    }
   })
 }
 addEventListener('keydown', (e) => {
-  if (!interruption.hidden || e.ctrlKey || e.altKey || e.metaKey || e.repeat || !connected) return
-  const code = e.code
+  if (!interruption.hidden || e.ctrlKey || e.altKey || e.metaKey || !connected) return
+  const code = inputCode(e.code, hud.modal ? undefined : state?.drill)
+  // Num Lock off can otherwise scroll the page, move focus or delete text.
+  if (numpad && code !== e.code && code && (!dialog.open || code === 'KeyX')) e.preventDefault()
+  if (e.repeat) return
   if (dialog.open) {
-    // Consume X only in the topmost dialog. Native cancellation and
+    // Consume the close key only in the topmost dialog. Native cancellation and
     // clipboard shortcuts remain available for the selected invite link.
     if (code === 'KeyX') {
       e.preventDefault()
@@ -234,8 +242,8 @@ addEventListener('keydown', (e) => {
       return
     }
     if (
-      !['KeyK', 'KeyN'].includes(code) &&
-      (state.drill !== 'live' || /^(Key[HJM]|Tab|Digit)/.test(code))
+      !['KeyH', 'KeyK', 'KeyN'].includes(code) &&
+      (state.drill !== 'live' || /^(Key[JM]|Tab|Digit)/.test(code))
     )
       return
   }
@@ -264,7 +272,8 @@ addEventListener('keydown', (e) => {
   else send()
 })
 addEventListener('keyup', (e) => {
-  if (keys.delete(e.code) && /^Key[WASD]$/.test(e.code)) send()
+  const code = inputCode(e.code, hud.modal ? undefined : state?.drill)
+  if (keys.delete(code) && /^Key[WASD]$/.test(code)) send()
 })
 addEventListener('blur', clear)
 document.addEventListener('visibilitychange', () => {

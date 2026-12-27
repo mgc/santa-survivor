@@ -1,3 +1,4 @@
+import { keyName } from './keys.ts'
 import { forest, routes, west, east, type Patch, patches } from '../game/yard.ts'
 import { dist, type Vec } from '../game/geometry.ts'
 import type { Elf } from '../game/player.ts'
@@ -212,7 +213,10 @@ export function movePins(root: HTMLElement, s: World, p: Elf, pinned?: Destinati
     marker.style.cssText = at(x, y)
     caption = target.label + ' · ' + Math.ceil(dist(p, target)) + ' m'
     if (target.high)
-      caption += online(s).length <= target.high ? ' · I to invite' : ' · Q lift · E pick'
+      caption +=
+        online(s).length <= target.high
+          ? ' · I to invite'
+          : ' · ' + keyName('Q') + ' lift · ' + keyName('E') + ' pick'
     else if (target.tool && p.hand?.kind !== target.tool) caption += ' · Bring ' + target.tool
     else if (
       (place === 'wisp' || place === 'fen') &&
