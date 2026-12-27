@@ -26,7 +26,7 @@ export function stockText(cost: Readonly<Partial<Stock>>) {
 
 export const products = {
   car: { name: 'Wooden car', order: 'Cars' },
-  train: { name: 'Berry train', order: 'Trains' },
+  train: { name: 'Train', order: 'Trains' },
   bird: { name: 'Pine bird', order: 'Birds' },
   robot: { name: 'Mechanical robot', order: 'Robots' },
   console: { name: 'Game console', order: 'Consoles' },

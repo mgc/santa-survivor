@@ -282,7 +282,7 @@ test('a parked loaded sled and a standing teammate cannot hide a parcel or consu
   t.by('a', tree)
   t.by('b', tree, 1, 2.5)
   t.ok('b', 'e')
-  assert.deepEqual(s.parked, [{ ...present, forDay: 0 }])
+  assert.deepEqual(s.parked, [{ ...present, forDay: 1 }])
 })
 
 test('recoverable landings at open sides of each solid stay in line of sight and within one reach', () => {

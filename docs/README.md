@@ -66,6 +66,8 @@ A room link contains its document ID. Anyone with the ID and relay access can mo
 | Medium | 4 | +12.5% | 1 | +8% | +20% |
 | Hard | 5 | +25%, at least two more | 2 | +16% | +40% |
 
+Every crew also owes **one train and one pine bird** on day one. For two elves, that makes five toys on Easy, six on Medium and seven on Hard.
+
 Goal increases round up. The planner checks whether the crew can make the order with its remaining time and supplies. Hard also leaves less time for mistakes. A wolf can down a healthy elf with two bites on Hard.
 
 ## The first parcel
@@ -77,7 +79,7 @@ Goal increases round up. The planner checks whether the crew can make the order 
 * At night, inspect the shipment. Each new toy earns one point at the chute. Extras and fancy or ribbon deliveries earn a point each. Day one adds one even if empty. In **Dream Upgrades**, click a node on the snowflake to see its effect, price and dependencies. Spend the shared bank, undo tonight's purchases in reverse dependency order, then all click Ready. Any edit clears the votes. Score stays earned.
 * The first eleven paid designs use base prices. The next six add six points each and the last six add 24 each. The window shows the full price. If two purchases cross a price change, review the new quote before buying. Undo restores the exact amount.
 * The **Workbench** and **axe** recipe are available at the start. Bring two sticks and one stone straight to the bench to make an axe. The bench uses your bundle first, then nearby elves’ bundles, then chest stock. You need enough for the whole batch. If your hands are free after crafting, you take the first item. Any other gear lands beside the bench. On the first night, the game suggests a sled for two points. Build it using three wood and one stick.
-* The third day calls for at least one **pine bird**. Carry two sticks and a pinecone to the mill. Have a friend lift you with **Q** so you can pick the cone with **E**.
+* Save two logs and one berry for the **train**. For the **pine bird**, carry two sticks and a pinecone to the mill. Have a friend lift you with **Q** so you can pick the cone with **E**. Day three calls for another pine bird.
 * Starting on day three, each toy family still locked adds two basic deliveries to the morning plan. For a pair on Easy on day three, the starting targets are ten with neither design, eight with one, or six with both. Review the next target while voting. Old debts, available supplies and time can change the final list.
 
 ## Controls
@@ -199,7 +201,7 @@ Run `pnpm build` before these suites. They use Playwright Chromium, Xvfb, xauth 
 | `pnpm test:wipeout` | Two players fill part of the Medium order, face a wolf on the real clock, lose before the first bell and replay |
 | `pnpm test:hard` | Five shifts from a two-player Hard lobby using the normal controls and clock |
 | `NIGHT_MS=120000 pnpm test:campaign` | Five normal shifts in two browsers. Visit the northern clearing in spare time, vote together, reach Vacation and replay |
-| `NIGHT_MS=120000 pnpm test:recovery` | Empty day one, hand-crafted axe, three makeups, voting refresh, withheld robot and full unarmed siege |
+| `NIGHT_MS=120000 pnpm test:recovery` | Empty day one, hand-crafted axe, five makeups, voting refresh, withheld robot and full unarmed siege |
 | `NIGHT_MS=120000 pnpm test:catchup` | Set aside a ribbon robot and a wisp. Use both on Christmas Eve and settle the old debt |
 | `PROFILE_CLIENTS=1 NIGHT_MS=120000 pnpm test:quartet` | Four players, traps, three bows and a shotgun. Bank wisps, leave a robot owing, return with a wolf, spend the valley’s last log on a barricade and fight |
 | `PROFILE_CLIENTS=1 NIGHT_MS=120000 pnpm test:holiday` | A fresh four-player run with the same purchases. Pay for the overdue robot, deliver the last console and reach the beach |

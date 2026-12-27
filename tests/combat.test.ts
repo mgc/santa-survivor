@@ -627,7 +627,7 @@ function assertReplay(phase: Phase) {
     0,
   )
   assert.deepEqual(t.a.pack, [null, null, null])
-  assert.equal(s.orders.length, 1)
+  assert.equal(s.orders.length, 3)
   const staleFrame = { round: stale, seq: 9999, yaw: 1 }
   t.game.press('a', { ...staleFrame, key: 'jump' }, s.now)
   t.game.input('a', { ...staleFrame, x: 1, z: 1 }, s.now)

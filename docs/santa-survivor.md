@@ -49,7 +49,7 @@ A ten-second ribbon welcomes the crew each morning. The clock runs during the ri
 
 | Date | Morning message | What changes |
 |---|---|---|
-| Dec 20 | Make as many presents as you can! | Wooden cars, starter piles, a full day of guidance and a working bench with the axe recipe. |
+| Dec 20 | Make as many presents as you can! | Wooden cars, a train, a pine bird, starter piles, a full day of guidance and a working bench with the axe recipe. |
 | Dec 21 | Missed gifts stay on Santa’s list. | Starter piles are gone. Each elf gets one initial Workbench marker. Start hauling from the forest. |
 | Dec 22 | Watch each other’s backs at dusk. | The order prioritizes a pine bird. Advanced recipes can enter the list. More wolves hunt at dusk. |
 | Dec 23 | Finish the gifts or prepare to fight. | Greater bear risk. Tonight is the last chance to buy designs. |
@@ -59,7 +59,7 @@ Every shift has **four minutes of daylight and one minute of playable dusk**. Wi
 
 ## First gift
 
-For two elves on Easy, Santa wants three wooden cars. The first one teaches the entire game.
+For two elves on Easy, Santa wants three wooden cars, one train and one pine bird. Start with a car.
 
 1. Pick up two pieces of wood in the yard with **E**. Unload at the shared chest or bring the bundle straight to the Magic Mill.
 2. Use **Tab** at the mill, select Wooden car and queue it. The saw starts. Go for more wood or help with the right tool.
@@ -104,7 +104,7 @@ Every recipe follows **mill → carry → wrap → carry → deliver**. All cost
 | Toy | Design | Materials | Base cycle | Tool to assist |
 |---|---|---|---:|---|
 | Wooden car | Wooden toys | 2 wood | 11 s | Saw |
-| Berry train | Wooden toys | 2 wood + 1 berry | 12 s | Saw |
+| Train | Wooden toys | 2 wood + 1 berry | 12 s | Saw |
 | Pine bird | Wooden toys | 2 sticks + 1 pinecone | 12 s | Saw |
 | Mechanical robot | Mechanical toys | 1 wood + 1 ore | 15 s | Screwdriver |
 | Game console | Electronic toys | 2 ore + 1 wisp | 7 s | Soldering iron |
@@ -146,7 +146,7 @@ Defenses can help against wildlife as well as Santa. They stay where placed and 
 
 ### Morning orders
 
-Each line asks for a specific toy and count. The crew sees the new list at dawn, alongside all unfinished lines. For a pair on Easy the five base targets are **3, 4, 6, 7 and 9**. Larger crews get larger targets, with less work per elf. Difficulty raises the target before recipe adjustments.
+Each line asks for a specific toy and count. The crew sees the new list at dawn, alongside all unfinished lines. For a pair on Easy the five base targets are **3, 4, 6, 7 and 9**. Larger crews get larger targets, with less work per elf. On day one, crew size and difficulty set the car count. Every crew also owes one train and one pine bird.
 
 From day three, each of **Mechanical toys** and **Electronic toys** still locked adds **two basic toys** to the plan. A pair on Easy therefore starts day three with a target of ten with neither, eight with one, or six with both. Each unlock also introduces its own recipe to the possible orders. Day three gives the first slot to a pine bird so the crew has a reason to climb onto one another’s shoulders.
 
@@ -170,7 +170,7 @@ Yesterday the team owed one car. Today Santa asks for three. Four cars and a fan
 
 ### The yard runs out
 
-The starter woodpile holds two pieces of wood per opening car plus two spare. The berry patch has one berry per opening car. Any of these starter supplies still in the yard disappear at the first bell. Gathered goods survive. Later harvest sites are finite and keep their depletion overnight.
+The starter woodpile holds two pieces of wood per opening car plus two for the train. The berry patch has one berry per opening car. Any of these starter supplies still in the yard disappear at the first bell. Gathered goods survive. Later harvest sites are finite and keep their depletion overnight.
 
 The [compact valley](design/map-ideas/README.md) forms a loop. Take the west gate through Holly Hollow to Split Crown, cross the ridge to Timber Run, descend past Wisp Fen and return through the east gate. Shortcuts from the ridge meet above the cabin. Red trail cloth marks the way home.
 
@@ -341,7 +341,7 @@ Click to capture the mouse or drag to look around. **X** closes a menu and resum
 | Try this with friends | Expected result |
 |---|---|
 | Make a car, drop it, have another elf wrap it and slap the carrier at the roots. | A single wrapped parcel is recoverable. Only deliberate delivery moves the order. |
-| Complete day one with no toys, then repeat with three cars made and delivered exactly to target. | The first crew earns one point and owes the cars. The second earns four. Both already know Axe. Sled costs two. |
+| With two elves on Easy, complete day one with no toys, then repeat with three cars, a train and a pine bird delivered in basic paper. | The first crew earns one point and owes five toys. The second earns six. Both already know Axe. Sled costs two. |
 | Leave a fancy gift on the shelf overnight, then deliver it as an extra. | Production scores on the first day. Extra and quality score on the second. |
 | Leave a mill cycle and a fold unfinished at the bell. | Both resume in the morning without another charge. Neither gift counted as delivered. |
 | Make up an earlier miss on Christmas Eve. Repeat with the same score and one missing car. | The clear list earns Vacation. The outstanding car starts the siege. |

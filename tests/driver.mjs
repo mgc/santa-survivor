@@ -463,9 +463,8 @@ export async function replay(d, report) {
     assert.equal(s.mill.running, null)
     assert.equal(s.fold, null)
     assert.deepEqual(s.owned, ['basic', 'wooden', 'axe'])
-    assert.equal(s.orders.length, 1)
-    assert.equal(s.orders[0].kind, 'car')
-    assert.equal(s.orders[0].done, 0)
+    assert.deepEqual(s.orders.map((o) => o.kind), ['car', 'train', 'bird'])
+    assert(s.orders.every((o) => o.done === 0))
     assert.equal(
       s.sleds.length +
         s.defenses.length +

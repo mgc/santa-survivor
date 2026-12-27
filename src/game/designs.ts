@@ -52,7 +52,7 @@ export const designs: Record<Design, Plan> = {
   fancy: paper('fancy', 4, 'Earn +1 per fancy parcel delivered.', 'basic'),
   ribbon: paper('ribbon', 5, 'Earn +1 per ribbon parcel with a quicker fold.', 'basic'),
   bag: paper('bag', 3, 'Finish a parcel in under one second. No quality bonus.', 'basic'),
-  wooden: toy('Wooden toys', 0, 'Make cars, berry trains and pine birds.'),
+  wooden: toy('Wooden toys', 0, 'Make cars, trains and pine birds.'),
   mechanical: toy(
     'Mechanical toys',
     3,

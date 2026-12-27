@@ -179,12 +179,13 @@ async function shift(d, log) {
   const fruit = () => harvest(green, 'berry', jobs.train + 4 - red.s.stock.berry, log)
   if (log.day === 1) {
     assert.equal(jobs.car, 6)
-    jobs.car++ // one extra pays for both Ribbon and Walk faster
     await Promise.all([
       mill(d, red, jobs, log),
       harvest(blue, 'wood', 14, log),
-      harvest(green, 'stick', 12, log),
-      harvest(gold, 'stone', 6, log),
+      harvest(green, 'stick', 14, log),
+      pickCones(d, teal, gold, log, jobs.bird).then(() =>
+        Promise.all([rest(teal), harvest(gold, 'stone', 6, log)]),
+      ),
       harvest(violet, 'berry', 4, log),
     ])
   } else if (log.day === 2) {

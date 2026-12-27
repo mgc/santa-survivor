@@ -131,21 +131,22 @@ async function work(d, log, repay) {
     Object.values(jobs).reduce((n, k) => n + k),
     goal,
   )
-  assert.equal(jobs.bird, Number(day === 3))
+  assert.equal(jobs.bird, Number(day === 1 || day === 3))
   const fruit = () => harvest(gold, 'berry', jobs.train + 3 - log.openStock.berry, log)
   // Keep making extras alongside the named lines, including a mismatch
   // after the team has deliberately left one robot unmade on December 23.
   // Until Electronic is purchased, part of the same production run
   // goes to the larger basic quota instead of earning extra points.
-  // Work one pine bird into day three while preserving the total timber
+  // Include a pine bird on days one and three while preserving the timber
   // budget that leaves exactly one log and one owed robot on Christmas Eve.
-  if (day < 5) jobs.car += [10, 20, 21, 23][day - 1] - goal
+  if (day < 5) jobs.car += [11, 20, 21, 23][day - 1] - goal
   if (day === 1) {
+    await pickCones(d, green, gold, log, jobs.bird)
     await Promise.all([
       mill(d, red, jobs, log),
       logging(blue, log, { wood: 10, fallen0: 3, fallen2: 8 }),
-      harvest(green, 'stick', 20, log),
-      harvest(gold, 'stone', 8, log),
+      harvest(green, 'stick', 22, log),
+      harvest(gold, 'berry', 1, log).then(() => harvest(gold, 'stone', 8, log)),
     ])
   } else if (day === 2) {
     await gear(blue, 'axe', log)

@@ -47,13 +47,18 @@ const sources = patches
   .filter((p) => !p.high || p.high === 1)
   .map((p) => ({ p, m: p.starter ? dist(p, chest) : trailMetres(p) }))
   .sort((a, b) => a.m - b.m)
-export function openingSize(crew: number, difficulty: Difficulty = 'easy') {
-  return goalSize(1, crew, difficulty)
-}
-export function goalSize(day: number, crew: number, difficulty: Difficulty = 'easy') {
+const openingExtras = ['train', 'bird'] as const
+
+function baseGoal(day: number, crew: number, difficulty: Difficulty) {
   const base = Math.min(16, Math.round([3, 4, 6, 7, 9][day - 1] * (Math.max(2, crew) / 2) ** 0.58))
   const { goalPercent } = difficultyRules[difficulty]
   return base + Math.max(difficulty === 'hard' ? 2 : 0, Math.ceil((base * goalPercent) / 100))
+}
+export function openingSize(crew: number, difficulty: Difficulty = 'easy') {
+  return baseGoal(1, crew, difficulty) + openingExtras.length
+}
+export function goalSize(day: number, crew: number, difficulty: Difficulty = 'easy') {
+  return day === 1 ? openingSize(crew, difficulty) : baseGoal(day, crew, difficulty)
 }
 // The public target can be shown before a vote, without revealing rolls.
 // Unlocking either family saves basic deliveries on every remaining morning.
@@ -72,8 +77,9 @@ export function orderGoal(
 }
 export function stockYard(s: World, crew: number) {
   for (const p of patches) s.patches[p.id] = p.item === 'wisp' ? 0 : p.capacity
-  s.patches.wood = 2 * openingSize(crew, s.difficulty) + 2
-  s.patches.berry = openingSize(crew, s.difficulty)
+  const cars = baseGoal(1, crew, s.difficulty)
+  s.patches.wood = 2 * cars + 2
+  s.patches.berry = cars
 }
 
 function available(p: Patch, s: World) {
@@ -276,9 +282,9 @@ function handGoal(world: World, crew: number, requested: number, oneFamily: bool
 
 export function offer(s: World, roll: () => number, crew = online(s).length): Order[] {
   const { day, owned } = s
-  const count = goalSize(day, crew, s.difficulty)
+  const count = baseGoal(day, crew, s.difficulty)
   if (day === 1) {
-    const first = [line(day, 'car', count)]
+    const first = [line(day, 'car', count), ...openingExtras.map((kind) => line(day, kind, 1))]
     if (budget(s, first, crew).ok) return first
   }
   const logging = owned.includes('axe')

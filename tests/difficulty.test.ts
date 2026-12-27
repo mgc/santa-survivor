@@ -95,13 +95,14 @@ test('the shared workbench is solid on day one and teaches the axe for free, wit
   assert.equal(s.stock.stick + s.stock.stone + s.bank, 0)
 })
 
-test('difficulty raises every target and keeps the first shift inside the yard', () => {
+test('difficulty scales the opening cars and every crew also owes one train and one bird', () => {
   for (let crew = 2; crew <= 6; crew++) {
     for (let day = 1; day <= 5; day++) {
       const [easy, medium, hard] = difficulties.map((d) => goalSize(day, crew, d))
       assert(easy < medium && medium < hard)
-      assert.equal(medium, easy + Math.ceil(easy / 8))
-      assert.equal(hard, easy + Math.max(2, Math.ceil(easy / 4)))
+      const base = day === 1 ? easy - 2 : easy
+      assert.equal(medium, easy + Math.ceil(base / 8))
+      assert.equal(hard, easy + Math.max(2, Math.ceil(base / 4)))
       for (const d of difficulties)
         assert.equal(
           orderGoal(day, crew, false, false, d),
@@ -110,13 +111,17 @@ test('difficulty raises every target and keeps the first shift inside the yard',
     }
     for (const d of difficulties) {
       const { s } = new Trial(crew, 123, d)
-      assert.equal(s.orders.length, 1)
-      assert.equal(demand(s.orders).car, goalSize(1, crew, d))
-      for (const id of Object.keys(s.patches)) if (id !== 'wood') s.patches[id] = 0
+      const { car, train, bird } = demand(s.orders)
+      assert.equal(s.orders.length, 3)
+      assert.equal(car, goalSize(1, crew, d) - 2)
+      assert.equal(train, 1)
+      assert.equal(bird, 1)
       const plan = budget(s, [])
       assert(plan.ok)
-      assert.equal(plan.materials.wood + 2, s.patches.wood)
-      assert.equal(plan.materials.stick + plan.materials.stone, 0)
+      assert.equal(plan.materials.wood, s.patches.wood)
+      assert.equal(plan.materials.berry, 1)
+      assert.equal(plan.materials.stick, 2)
+      assert.equal(plan.lifts, 1)
     }
   }
 })

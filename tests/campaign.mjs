@@ -293,8 +293,8 @@ async function supply(a, jobs, day) {
   const log = day.loads
   if (day.day === 1) {
     await gather(a, 'wood', 2 * jobs.car, log)
-    // Bring back sticks and stones for the axe and pickaxe.
-    await gather(a, 'stick', 3, log)
+    // Bring back sticks for the bird as well as the axe and pickaxe.
+    await gather(a, 'stick', 3 + 2 * jobs.bird, log)
     await gather(a, 'stone', 3, log)
     return
   }
@@ -333,13 +333,14 @@ export async function work(d, day, recovery) {
     return
   }
   if (day.day === 1) {
-    // The opening queued three and delivered one. Queue the remaining
-    // cars plus one extra, using the last two starter logs.
+    // The opening queued three cars and delivered one. The train uses
+    // the last two starter logs and a berry from the opening haul.
+    await pickCones(d, red, blue, day, jobs.bird)
     await Promise.all([
       supply(blue, jobs, day),
       (async () => {
-        await orders(red, { car: n - 1 })
-        await assembly(d, n + 1, day)
+        await orders(red, { ...jobs, car: jobs.car - 2 })
+        await assembly(d, n, day)
       })(),
     ])
   } else {
@@ -516,7 +517,7 @@ export async function campaign(d, report) {
       'Real clock. Keep a ribbon robot and spare wisp overnight, take the parcel back out and repay the debt on Christmas Eve.'
   if (recovery)
     report.strategy =
-      'Real clock, no opening harvest. Repay three cars, reload during voting, deliberately shelve one robot through Christmas Eve and fight unarmed.'
+      'Real clock, no opening harvest. Repay the opening order, reload during voting, deliberately shelve one robot through Christmas Eve and fight unarmed.'
   const begin = Date.now() - (red.s.now - red.s.started)
   report.days = []
   const sessions = await Promise.all(d.crew.map((a) => a.ctx.newCDPSession(a.page)))
@@ -576,14 +577,14 @@ export async function campaign(d, report) {
     compare(d)
     current.tally = red.s.tally
     const missed = (recovery && (day === 1 || day >= 4)) || (catchup && day === 4)
-    assert.equal(current.tally.missing.length, Number(missed))
+    assert.equal(current.tally.missing.length, recovery && day === 1 ? 3 : Number(missed))
     if (recovery && day === 1) {
       assert.equal(current.tally.earned, 1)
       assert.equal(current.tally.made, 0)
       assert.equal(current.tally.today, 0)
       assert(Object.values(red.s.stock).every((q) => !q))
     }
-    if (recovery && day === 2) assert.equal(current.tally.makeup, 3)
+    if (recovery && day === 2) assert.equal(current.tally.makeup, report.days[0].tally.target)
     if (catchup && day === 5) {
       assert.equal(current.tally.makeup, 1)
       const makeup = current.parcels.filter((t) => t.forDay === 4)

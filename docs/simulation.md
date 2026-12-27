@@ -49,7 +49,7 @@ A higher setting also raises the reinforcement cap and damage to defenses. Diffi
 | Recipe | Inputs | Base cycle | Assist |
 | --- | --- | ---: | --- |
 | Wooden car | 2 wood | 11 s | Saw |
-| Berry train | 2 wood, 1 berry | 12 s | Saw |
+| Train | 2 wood, 1 berry | 12 s | Saw |
 | Pine bird | 2 sticks, 1 pinecone | 12 s | Saw |
 | Mechanical robot | 1 wood, 1 ore | 15 s | Screwdriver |
 | Game console | 2 ore, 1 wisp | 7 s | Soldering iron |
@@ -58,7 +58,7 @@ A higher setting also raises the reinforcement cap and damage to defenses. Diffi
 
 ### Travel and orders
 
-[The planner](../src/game/planner.ts) starts with targets of 3, 4, 6, 7 and 9. It multiplies by `(crew / 2) ^ 0.58`, rounds and caps this base at 16. From day three, each locked toy family adds two basic deliveries. The preview changes with every purchase and undo. Mechanical opens robots, electronic opens consoles. Regular wood orders include cars and trains. On day three, one basic slot is reserved for a pine bird, including its two sticks and a pinecone. A solo survivor needs an existing cone or bird. The game avoids demanding a lift when there is no possible partner.
+[The planner](../src/game/planner.ts) starts with targets of 3, 4, 6, 7 and 9. It multiplies by `(crew / 2) ^ 0.58`, rounds and caps this base at 16. On day one, it adds one train and one pine bird to the difficulty-adjusted car count. From day three, each locked toy family adds two basic deliveries. The preview changes with every purchase and undo. Mechanical opens robots, electronic opens consoles. Regular wood orders include cars and trains. On day three, one basic slot is reserved for a pine bird, including its two sticks and a pinecone. A solo survivor needs an existing cone or bird. The game avoids demanding a lift when there is no possible partner.
 
 | Crew | Date | Both locked | One unlocked | Both unlocked |
 | ---: | --- | ---: | ---: | ---: |

@@ -644,7 +644,7 @@ test('a recovered miss still earns Vacation; one short at any score launches the
       assert.equal(s.phase, 'working')
       if (day === 5 && !clear) s.score = 5000
       for (const o of s.orders.filter((o) => o.day === day)) {
-        const n = o.qty - Number(day === 1)
+        const n = o.qty - Number(day === 1 && o.kind === 'car')
         for (let i = 0; i < n; i++) deliver(t, o.kind)
       }
       if (day === 2) {

@@ -131,7 +131,7 @@ function opening() {
   assert.equal(s.phase, 'working')
   assert.equal(s.day, 1)
   assert.equal(s.blood.length, 0)
-  assert.equal(s.orders.length, 1)
+  assert.equal(s.orders.length, 3)
   assert.equal(
     s.delivered + s.score + s.bank + s.dropped.length + s.enemies.length + s.corpses.length,
     0,
