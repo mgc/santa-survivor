@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { Models, glow, radial } from './models.ts'
+import { millTank } from './mill-tank.ts'
 import type { ChaseCamera } from './camera.ts'
 import { chest, bench, wrap, deck, mill, porch } from './game/yard.ts'
 import { hasBench } from './game/designs.ts'
@@ -208,45 +209,6 @@ function hearth(s: T.Scene, m: Models) {
   }
 }
 
-// The brass service hatch is set into the vessel at .45 radians from
-// its front. The two links move in the XY plane. Pivot the wrist into
-// line with the hatch before extending the plunger along the radius.
-export function gripper(base: T.Object3D, m: Models, wood: T.Material) {
-  const socket = m.make('ArmSocket', base, 0, 0, 0, 1, wood)
-  const elbow = m.make('ArmLink', socket, 1.64, 1.113, -1.115, 1, wood)
-  const wrist = m.make('ArmWrist', elbow, 0, 0.91, 0.144, 1, wood)
-  const servo = new T.Group()
-  wrist.add(servo)
-  servo.position.set(0, 0.91, 0.26)
-  const piston = m.make('ArmPlunger', servo, 0, 0, 0, 1, wood)
-  const claw = m.make('ArmClaw', servo, 0, 0, 0, 1, wood)
-  const hatch = 0.45
-  const x = (1.95 - 1.115 + 0.144 + 0.26) * Math.tan(hatch)
-  let stroke = 0
-  return (visible: boolean, target: number, dt: number) => {
-    socket.visible = visible
-    if (!visible) {
-      stroke = 0
-      return
-    }
-    // A boost can skip half a second of the job. Catch up through the
-    // same sequence of poses instead of snapping through the rim.
-    stroke += clamp(target - stroke, -1.73 * dt, 1.73 * dt)
-    const reach = T.MathUtils.smoothstep(stroke, 0, 0.608)
-    const extension = 0.414 * T.MathUtils.smoothstep(stroke, 0.61, 0.931)
-    const dx = T.MathUtils.lerp(1.54, x, reach) - 1.64
-    const dy = T.MathUtils.lerp(2.015, 2.268, reach) + 0.189 * Math.sin(reach * Math.PI) - 1.113
-    const bend = Math.acos(Math.hypot(dx, dy) / (2 * 0.91))
-    elbow.rotation.z = Math.atan2(-dx, dy) - bend
-    wrist.rotation.z = 2 * bend
-    const tilt = T.MathUtils.lerp(0.065, Math.PI * 0.5, T.MathUtils.smoothstep(reach, 0.154, 0.816))
-    servo.rotation.set(tilt, hatch, -(elbow.rotation.z + wrist.rotation.z), 'ZYX')
-    piston.visible = extension > 0.049
-    piston.scale.y = extension
-    claw.position.y = -extension
-  }
-}
-
 export function factory(s: T.Scene, m: Models) {
   const { wood, solid, lit, update: lamps } = hearth(s, m)
   const cabinChest = m.make('TeamChest', s, chest.x, deck.h, chest.z, 1, solid)
@@ -261,59 +223,7 @@ export function factory(s: T.Scene, m: Models) {
   const base = m.make('MagicMill', s, mill.x, deck.h, mill.z, 1, wood)
   m.make('Furnace', base, 0, 0, 0, 1, lit).castShadow = false
   const rack = m.make('LongChute', base, 0, 0, 0, 1, wood)
-  const booster = m.make('Booster', base, 0, 0, 0, 1, wood)
-  const big = m.make('Wheel', base, 1.38, 2.138, -2.24, 1.23, wood)
-  const small = m.make('Wheel', base, -1.356, 1.964, -1.794, 0.74, wood)
-  const saw = m.make('MillSaw', base, -0.95, 0.751, -0.516, 0.774, wood)
-  const armature = gripper(base, m, wood)
-  // Curved glass, rising sparks and two travelling folds of aurora.
-  const pipe = new T.ShaderMaterial({
-    uniforms: { t: { value: 0 }, f: { value: 0 }, hatch: { value: 0 }, power: { value: 1 } },
-    vertexShader: `
-      varying vec2 v;
-      varying float edge;
-      void main(){
-        v=uv;
-        vec4 q=modelViewMatrix*vec4(position,1.);
-        edge=max(0.,dot(normalMatrix*normal,normalize(-q.xyz)));
-        gl_Position=projectionMatrix*q;
-      }`,
-    fragmentShader: `
-      uniform float t;
-      uniform float f;
-      uniform float power;
-      uniform float hatch;
-      varying float edge;
-      varying vec2 v;
-      void main(){
-        vec2 p=v*vec2(6.283185,1.);
-        if(hatch>.5 && length((p-vec2(.45,.5))*vec2(.878,1.56))<.283)discard;
-        float a=.227*sin(p.x*2.+p.y*5.9-t*1.24);
-        float y=p.y-.441-a+.058*cos(p.x*5.+p.y*2.-t);
-        float b=exp(-abs(y)*mix(23.,5.713,step(0.,y)));
-        float streak=.54+.22*cos(p.x*21.+t*2.)+.14*sin(p.x*34.-t*3.62);
-        float lower=p.y-.183+.097*cos(3.*p.x+p.y*4.-t*1.72);
-        float band=exp(-abs(lower)*13.);
-        float shine=pow(max(0.,cos(p.x*2.-.391)),38.);
-        vec2 cells=v*vec2(78.,27.)-vec2(0.,t*1.26);
-        vec2 code=floor(cells);
-        float twinkle=fract(sin(dot(code,vec2(41.,7.)))*462.);
-        float dust=step(.927,twinkle)*(1.-smoothstep(.016,.374,length(fract(cells)-.5)));
-        float level=1.-smoothstep(f-.08,f+.11,p.y-.035*sin(p.x*5.-2.*t));
-        vec3 jade=vec3(.004,.056,.043)*(1.+.627*shine+.353*streak);
-        jade+=vec3(.007,.368,.218)*(b*(1.14+2.46*streak)+.711*band+.33*level);
-        jade+=vec3(.94,1.072,.681)*(pow(b,5.)+.537*pow(band,6.));
-        jade+=vec3(.776,1.16,.553)*dust*(.784+.269*sin(t*3.+twinkle*79.));
-        jade*=.35+.65*edge;
-        jade+=vec3(.21,.53,.397)*(.663*pow(1.-edge,5.)+.236*shine);
-        gl_FragColor=vec4(jade*power,1.);
-        #include <colorspace_fragment>
-      }`,
-  })
-  const glass = new T.Mesh(new T.CylinderGeometry(0.878, 0.878, 1.56, 48, 1, true), pipe)
-  glass.position.set(0, 2.268, -1.95)
-  base.add(glass)
-  const mint = glow(base, 0, 2.32, -0.96, 3.18, 0x46ffec, 0.46)
+  const tank = millTank(base, m, wood)
   const furnace = new T.Mesh(
     new T.PlaneGeometry(2.939, 2.939),
     new T.MeshBasicMaterial({
@@ -338,7 +248,6 @@ export function factory(s: T.Scene, m: Models) {
   base.add(fire)
   const pickup = glow(base, 0, 0.548, 0.47, 1.71, 0xffac32)
   const ribbon = glow(wrapping, 0, 1.3, 0.297, 1.95, 0xffbb45)
-  const cylinder = { x: mill.x, z: mill.z + glass.position.z }
   return (world: World, now: number, dt: number, camera: ChaseCamera, me: Vec) => {
     const active = world.phase === 'working'
     const level =
@@ -365,7 +274,6 @@ export function factory(s: T.Scene, m: Models) {
     spools.visible = world.owned.includes('ribbon')
     bags.visible = world.owned.includes('bag')
     rack.visible = world.owned.includes('bigChute')
-    booster.visible = world.owned.includes('swiftMill')
     const open =
       world.sleds.some((v) => v.unloadedAt && now - v.unloadedAt < 903) ||
       Object.values(world.players).some(
@@ -373,31 +281,11 @@ export function factory(s: T.Scene, m: Models) {
       )
     lid.rotation.x += ((open ? -1.08 : 0) - lid.rotation.x) * (1 - Math.exp(-dt * 12))
     hum.material.opacity = level * Math.max(0, -lid.rotation.x) * 0.79
-    const job = world.mill.running
-    const progress = job ? clamp(1 - (job.finish - now) / job.duration, 0, 1) : 0.037
-    pipe.uniforms.t.value = t
-    pipe.uniforms.f.value = active ? progress : 0.037
-    pipe.uniforms.power.value = 0.055 + 0.945 * level
-    const running = active && job
-    if (running) {
-      big.rotation.z += dt * 1.141
-      small.rotation.z -= dt * 1.842
-    }
-    const machine = !!job && (job.kind === 'robot' || job.kind === 'console')
-    const arm = active && machine
-    const unlocked =
-      machine || world.owned.includes('mechanical') || world.owned.includes('electronic')
-    pipe.uniforms.hatch.value = unlocked ? 1 : 0
-    const cycles = arm && job ? Math.max(1, Math.round(job.duration / 2860)) : 0
-    armature(unlocked, 1 - Math.abs(1 - 2 * ((progress * cycles) % 1)), dt)
-    saw.visible = !!running && !arm
-    saw.position.y = 0.961 + 0.128 * Math.sin(t * 9)
-    saw.rotation.z = t * 9
-    mint.visible = furnace.visible = !m.hidden(mill)
-    glass.visible = !m.hidden(cylinder)
-    mint.material.opacity = level * (running ? 0.293 : 0.224)
-    fire.intensity = level * (3.91 + 0.264 * Math.sin(t * 10) + 0.162 * Math.cos(17 * t))
-    furnace.material.opacity = level * (0.421 + 0.053 * Math.cos(t * 12))
+    const flash = tank(world, now, dt, level)
+    furnace.visible = !m.hidden(mill)
+    fire.intensity =
+      level * (3.91 + 0.264 * Math.sin(t * 10) + 0.162 * Math.cos(17 * t) + 6 * flash)
+    furnace.material.opacity = level * (0.421 + 0.053 * Math.cos(t * 12) + 0.56 * flash)
     signal.visible = beacon.visible = active && world.mill.output.length > 0
     const pulse = 0.5 + 0.5 * Math.sin(t * 7.8)
     beacon.material.opacity = 0.623 + pulse * 1.38

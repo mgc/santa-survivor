@@ -1,0 +1,234 @@
+import * as T from 'three'
+import { glow, type Models } from './models.ts'
+import { mill } from './game/yard.ts'
+import { recipes } from './game/recipes.ts'
+import { emergenceMs } from './game/machine.ts'
+import type { World } from './game/world.ts'
+
+const mode = { idle: 0, wooden: 1, mechanical: 2, electronic: 3 } as const
+const colors = [0x69baff, 0x4bffac, 0x9676ff, 0x00eaff]
+
+// One curved surface for all recipes. Angle wraps at the front of a Three
+// cylinder, so the currents and particle grids must tile in that direction.
+const fragment = `
+  uniform float t, progress, flash, power;
+  uniform int recipe;
+  uniform bool swift;
+  varying vec2 uvTank;
+  varying float facing;
+  varying float across, azimuth;
+  const float tau = 6.2831853;
+
+  const int idle = ${mode.idle};
+  const int mechanical = ${mode.mechanical};
+  const int electronic = ${mode.electronic};
+
+  float grain(vec2 cell) {
+    vec3 p=fract(cell.xyx*vec3(.1031,.1030,.0973));
+    p+=dot(p,p.yzx+33.33);
+    return fract((p.x+p.y)*p.z);
+  }
+
+  // Drift whole layers at different speeds. Jitter and twinkle belong to
+  // the flake's cell, so nothing pops as it crosses the glass seam.
+  float flakes(vec2 uv, float columns, float size) {
+    vec2 p=uv*vec2(columns,columns*.28);
+    vec2 cell=floor(p);
+    cell.x=mod(cell.x,columns);
+    float h=grain(cell);
+    vec2 q=fract(p)-.5+.52*(fract(h*vec2(27.,71.))-.5);
+    float r=length(q);
+    float light=.72+.28*cos(3.*t+50.*h);
+    if (recipe==idle && h>.86) {
+      // A few larger flakes catch the light along six slowly turning arms.
+      float angle=atan(q.y,q.x)+t*.44+h*64.;
+      float arms=pow(abs(cos(3.*angle)),7.);
+      r*=.84-.39*arms;
+    }
+    return step(.57,h)*light*(1.-smoothstep(.012,size,r)+.21*exp(-9.*r));
+  }
+
+  vec3 curtains(float a,float y) {
+    float rate=recipe==idle ? .21 : 1.25;
+    float curl=a+.27*y+.075*sin(4.*a-rate*t);
+    float fibres=.68+.20*sin(39.*curl-t)+.12*cos(91.*curl+1.2*t);
+    float fold=y-.44-.18*sin(2.*a-rate*t)-.06*cos(5.*a+.57*rate*t);
+    float wave=y-.27-.14*cos(3.*a+rate*t);
+    float veil=exp(-abs(fold)*mix(25.,5.,step(0.,fold)));
+    float ridge=exp(-abs(fold)*89.);
+    float lower=exp(-abs(wave)*19.);
+    vec3 c;
+    if (recipe==idle) {
+      c=vec3(.003,.017,.066)+vec3(.015,.41,.27)*veil*fibres
+        +vec3(.087,.10,.35)*lower+vec3(.066,.21,.18)*ridge;
+      float drift=.015*sin(1.2*t+5.*y);
+      float snow=flakes(vec2(a/tau+drift,y+t*.12),34.,.193)
+                +.64*flakes(vec2(a/tau-.5*drift,y+t*.071),53.,.136);
+      return c+vec3(.95,1.23,1.6)*snow;
+    }
+    c=vec3(.002,.065,.042)+vec3(.012,.78,.37)*(veil*fibres+.54*lower)
+      +vec3(.54,1.,.73)*(ridge+.45*exp(-abs(wave)*73.));
+    // The little sparks turn with the two folds, tracing the current.
+    float sparks=flakes(vec2((a-t*.65)/tau,fold),49.,.17)
+                +.66*flakes(vec2((a+t*.37)/tau,wave),68.,.14);
+    return c+vec3(.87,1.4,.73)*sparks;
+  }
+
+  vec3 spiral(float x,float phase,vec3 dye) {
+    // Different widths and intensities at the front and back of a turn.
+    float depth=.5+.5*cos(phase);
+    float d=abs(x-.62*sin(phase))/(.67+.52*depth);
+    float fibre=exp(-54.*abs(d-.082));
+    return (.28+.72*depth)*(dye*(1.1*exp(-5.*d)+.59*fibre)
+      +vec3(.68,.77,1.)*exp(-47.*d));
+  }
+
+  vec3 pulses(float a,float y) {
+    float beat=t*.87;
+    float wave=fract(1.47*y+beat);
+    float ring=abs(wave-.5);
+    float spark=.018*sin(23.*a+6.*t)+.012*cos(57.*a-13.*t)+.006*sin(103.*a);
+    float arc=abs(wave-.5+spark);
+    float current=pow(.5+.5*cos(tau*beat),4.);
+    float trace=pow(.5+.5*cos(22.*a),12.);
+    vec3 cyan=vec3(.002,.8,1.);
+    return vec3(.001,.038,.094)+cyan*(.17*current+1.25*exp(-11.*ring)
+      +trace*(.13+.33*current)*exp(-3.*ring)+.54*exp(-35.*abs(ring-.11)))
+      +vec3(.72,1.,1.)*exp(-84.*arc);
+  }
+
+  // A five-pointed gold star on a tilted orbit inside the glass. Project
+  // it and its fading trail together so the star never clips the brass rim.
+  vec3 orbit(vec3 c,vec2 p) {
+    float angle=1.78*t-azimuth;
+    vec2 axis=vec2(.60,.38);
+    vec2 q=p-axis*vec2(sin(angle),cos(angle));
+    float depth=.5+.5*sin(angle+.8);
+    vec2 v=p/axis;
+    float behind=mod(angle-atan(v.x,v.y),tau);
+    float trail=exp(-22.*abs(length(v)-1.)-2.2*behind);
+    vec3 gold=vec3(1.,.46,.032);
+    c+=gold*(.83*trail+.82*exp(-8.*length(q)));
+    float a=atan(q.x,q.y)+.18*sin(angle);
+    float ray=mod(a+tau*.1,tau*.2)-tau*.1;
+    float d=length(q)*cos(abs(ray)-1.18);
+    float r=.064+.026*depth;
+    vec3 facet=mix(vec3(1.,.32,.008),vec3(1.,.93,.35),.5+.5*cos(5.*a+.96));
+    return mix(c,facet+gold*.26,1.-smoothstep(r-.007,r+.007,d));
+  }
+
+  void main() {
+    float a=uvTank.x*tau;
+    float y=uvTank.y;
+    vec2 p=vec2(across,(y-.5)*1.78);
+    vec3 c;
+    if (recipe==mechanical) {
+      float phase=7.8*y-2.68*t-azimuth+.23*sin(5.*y+t);
+      c=vec3(.018,.005,.10)+spiral(p.x,phase,vec3(.016,.24,1.))
+        +spiral(p.x,phase+tau*.5,vec3(.45,.026,1.));
+    } else if (recipe==electronic) {
+      c=pulses(a,y);
+    } else {
+      c=curtains(a,y);
+    }
+    if (recipe==mechanical || recipe==electronic) c+=vec3(.42,.86,1.)*flakes(uvTank-vec2(.058,.24)*t,54.,.16);
+    float fill=1.-smoothstep(progress-.057,progress+.057,y+.02*sin(a*4.-t));
+    c*=1.+.44*fill;
+    if (flash>0.) {
+      float rays=pow(.5+.5*cos(9.*a-2.*t),3.);
+      vec3 amber=vec3(1.,.35,.013)*(.73+.32*rays)
+        +vec3(1.,.68,.23)*exp(-5.*abs(y-.24-.46*flash));
+      c=mix(c,amber,flash);
+    }
+    if (swift) c=orbit(c,p);
+    float edge=clamp(facing,0.,1.);
+    c*=.36+.64*edge;
+    float glint=exp(-38.*abs(across+.66))+.52*exp(-63.*abs(across-.73));
+    c+=vec3(.56,.84,1.)*(.32*pow(1.-edge,4.)+.21*glint);
+    gl_FragColor=vec4(c*power,1.);
+    #include <colorspace_fragment>
+  }`
+
+export function millTank(base: T.Object3D, m: Models, wood: T.Material) {
+  const big = m.make('Wheel', base, 1.56, 2.138, -3.13, 1.23, wood)
+  const small = m.make('Wheel', base, -1.56, 1.964, -3.13, 0.74, wood)
+  const inlay = m.lit.clone()
+  inlay.clippingPlanes = wood.clippingPlanes
+  const booster = m.make('Booster', big, 0, 0, 0, 1, inlay)
+  booster.castShadow = false
+  const uniforms = {
+    t: { value: 0 },
+    recipe: { value: 0 },
+    progress: { value: 0 },
+    swift: { value: false },
+    flash: { value: 0 },
+    power: { value: 1 },
+  }
+  const material = new T.ShaderMaterial({
+    uniforms,
+    vertexShader: `
+      varying vec2 uvTank;
+      varying float facing;
+      varying float across, azimuth;
+      void main(){
+        uvTank=uv;
+        vec4 q=modelViewMatrix*vec4(position,1.);
+        facing=dot(normalMatrix*normal,normalize(-q.xyz));
+        vec2 eye=cameraPosition.xz-modelMatrix[3].xz;
+        azimuth=atan(eye.x,eye.y);
+        across=dot(normal.xz,normalize(vec2(eye.y,-eye.x)));
+        gl_Position=projectionMatrix*q;
+      }`,
+    fragmentShader: fragment,
+  })
+  const glass = new T.Mesh(new T.CylinderGeometry(0.878, 0.878, 1.56, 64, 1, true), material)
+  glass.name = 'AuroraTank'
+  glass.position.set(0, 2.268, -1.95)
+  base.add(glass)
+  const halo = glow(base, 0, 2.268, -0.53, 3.36)
+  const cylinder = { x: mill.x, z: mill.z + glass.position.z }
+  const gold = new T.Color(0xffac18)
+  let round = -1,
+    made = 0,
+    lastFlash = -Infinity
+  return (world: World, now: number, dt: number, level: number) => {
+    const working = world.phase === 'working'
+    const job = working ? world.mill.running : null
+    const family = job && recipes[job.kind].requires
+    const recipe =
+      family === 'wooden' || family === 'mechanical' || family === 'electronic'
+        ? mode[family]
+        : mode.idle
+    const swift = world.owned.includes('swiftMill')
+    // One cycle takes 75% of the usual time with Swift mill.
+    const step = swift ? dt / 0.75 : dt
+    booster.visible = swift
+    if (job) {
+      big.rotation.z += step * 1.141
+      small.rotation.z -= step * 1.842
+    }
+    // The daily count also catches early pickups and back-to-back jobs.
+    // A new client or a new day should never replay an old flash.
+    if (world.round !== round || !working) lastFlash = -Infinity
+    else if (world.made > made) lastFlash = now
+    round = world.round
+    made = world.made
+    const charge = job
+      ? 0.54 * T.MathUtils.smoothstep(now, job.finish - emergenceMs, job.finish)
+      : 0
+    const flash = Math.max(charge, 1 - T.MathUtils.smoothstep(now - lastFlash, 55, 780))
+    uniforms.t.value += step
+    uniforms.recipe.value = recipe
+    uniforms.swift.value = swift
+    uniforms.progress.value = job
+      ? T.MathUtils.clamp(1 - (job.finish - now) / job.duration, 0, 1)
+      : 0
+    uniforms.flash.value = flash
+    uniforms.power.value = 0.055 + 0.945 * level
+    glass.visible = halo.visible = !m.hidden(cylinder)
+    halo.material.color.setHex(colors[recipe]).lerp(gold, flash)
+    inlay.color.copy(halo.material.color).multiplyScalar(2.3 * level)
+    halo.material.opacity = level * ((job ? 0.27 : 0.15) + 0.54 * flash)
+    return flash
+  }
+}
