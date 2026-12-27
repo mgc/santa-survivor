@@ -181,7 +181,12 @@ export function snow(
       next(x, z + simplify, 0, -1, x === 0)
     }
   const low = new T.Uint16BufferAttribute(coarse, 1)
-  const tiles: { mesh: T.Mesh; x: number; z: number; high: T.BufferAttribute }[] = []
+  const tiles: {
+    mesh: T.Mesh
+    x: number
+    z: number
+    high: T.BufferAttribute
+  }[] = []
   for (let a = 0; a < 8; a++)
     for (let b = 0; b < 8; b++) {
       const cx = (a - 3.5) * side,
@@ -191,16 +196,7 @@ export function snow(
         .translate(cx, 0, cz)
       const p = tile.getAttribute('position'),
         c = new T.Float32BufferAttribute(new Float32Array(p.count * 3), 3)
-      for (let i = 0; i < p.count; i++) {
-        const x = p.getX(i),
-          z = p.getZ(i)
-        const { h, red, green, blue } = drifts(x, z)
-        const y = onDeck(x, z) ? -0.054 : onBridge(x, z) ? bridge.h - 1.59 : h
-        p.setY(i, y)
-        c.setXYZ(i, red, green, blue)
-      }
       tile.setAttribute('color', c)
-      tile.computeVertexNormals()
       const mesh = new T.Mesh(tile, surface)
       mesh.receiveShadow = true
       scene.add(mesh)
@@ -229,7 +225,29 @@ export function snow(
   const hills = new T.Mesh(foothills(8 * dense), highland)
   hills.receiveShadow = true
   scene.add(hills)
-  return (position: T.Vector3) => {
+  async function shape(progress: (fraction: number) => void) {
+    for (const [index, { mesh }] of tiles.entries()) {
+      // Yield between rows so compilation checks and the loading meter can run.
+      if (index % 8 === 0) {
+        progress(index / tiles.length)
+        await new Promise<void>((resolve) => setTimeout(resolve, 0))
+      }
+      const tile = mesh.geometry
+      const p = tile.getAttribute('position'),
+        c = tile.getAttribute('color')
+      for (let i = 0; i < p.count; i++) {
+        const x = p.getX(i),
+          z = p.getZ(i)
+        const { h, red, green, blue } = drifts(x, z)
+        const y = onDeck(x, z) ? -0.054 : onBridge(x, z) ? bridge.h - 1.59 : h
+        p.setY(i, y)
+        c.setXYZ(i, red, green, blue)
+      }
+      tile.computeVertexNormals()
+    }
+    progress(1)
+  }
+  function update(position: T.Vector3) {
     for (const tile of tiles) {
       const d = (tile.x - position.x) ** 2 + (tile.z - position.z) ** 2
       tile.mesh.visible = d < 153 ** 2
@@ -237,6 +255,7 @@ export function snow(
       if (tile.mesh.geometry.index !== indices) tile.mesh.geometry.setIndex(indices)
     }
   }
+  return { shape, update }
 }
 
 // A square ring runs clockwise, beginning at its north-west corner. The

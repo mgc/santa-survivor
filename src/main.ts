@@ -510,14 +510,17 @@ async function boot() {
     if (check) check.panel.prepend(warning)
     else document.body.append(warning)
   }
+  // Reading shader logs on first use forces a GPU round trip, even after compileAsync.
+  // Keep diagnostics in development and the graphics-check build.
+  if (import.meta.env.MODE === 'production') renderer.debug.checkShaderErrors = false
   progress.value = 5
-  art = await build(scene, renderer, (fraction) => {
+  follow.reset(spawn[0])
+  follow.update(spawn[0], 0)
+  art = await build(scene, renderer, camera, (fraction) => {
     const value = 5 + Math.round(70 * fraction)
     if (value > progress.value) progress.value = value
   })
   progress.value = 84
-  follow.reset(spawn[0])
-  follow.update(spawn[0], 0)
   art.prepare(camera)
   renderer.render(scene, camera)
   progress.value = 92

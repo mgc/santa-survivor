@@ -29,6 +29,7 @@ export function createEnvironment(
   contact.paint(m)
   let fraction = 0
   return {
+    shapeSnow: ground.shape,
     reset() {
       fraction = 0
     },
@@ -37,7 +38,7 @@ export function createEnvironment(
       if (!me) return
       fraction += (progress(s) - fraction) * (1 - Math.exp(-5.6 * dt))
       m.daylight.value = 1 - illumination(s, me, now, camera, fraction)
-      ground(camera.position)
+      ground.update(camera.position)
       scenery(camera, me, now, s)
       supplies(s, me, now)
       valley(now, me, camera.position, s)
