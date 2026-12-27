@@ -319,30 +319,6 @@ export async function use(a, n = 1) {
     await sleep(181)
   }
 }
-// Swing with C so each landed piece remains available to E. Leave the
-// tool in hand until the whole load is on the ground, then gather it.
-export async function cutLoad(a, site, n, onGround) {
-  const held = a.p.hand.id
-  const before = a.s.patches[site.id]
-  await face(a, site)
-  for (let i = 1; i <= n; i++) {
-    await until(() => a.s.now - a.p.chopAt >= tune.chopDelay)
-    await key(a, 'c')
-    await until(() => a.s.patches[site.id] === before - i, 1800, 'missed cut at ' + site.id)
-    assert.equal(a.p.hand.id, held)
-  }
-  await until(() => a.s.now - a.p.chopAt >= tune.flight)
-  const pieces = a.s.dropped.filter((d) => d.source === site.id)
-  assert.equal(pieces.length, n)
-  assert(pieces.every((d) => d.item.items.length === 1 && d.item.items[0] === site.item))
-  await onGround?.()
-  for (let i = 1; i <= n; i++) {
-    assert.equal(target(a.p, a.s)?.drop?.source, site.id)
-    await use(a)
-    await until(() => a.p.hand?.items?.length === i, 1500, 'pickup ' + i + ' at ' + site.id)
-  }
-  assert(a.p.pack.some((g) => g?.id === held))
-}
 export async function look(a, yaw, dy = 0) {
   const mouse = a.page.mouse
   const { width, height } = a.page.viewportSize()

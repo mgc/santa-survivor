@@ -31,6 +31,11 @@ clips = {
     'paper': (.025, .83, .32),
     'strike': (.305, .87, 0),
     'chop': (.44, .90, 0),
+    'timber-split': (.974, .91, 0),
+    'timber-strain': (.048, .80, 0),
+    'timber-rush': (.232, .88, 0),
+    'timber-crash': (.294, .96, 0),
+    'timber-snow': (.005, .91, 0),
     'boom': (.314, .92, 0),
     'surf': (0, .68, .9),
     'growl': (.21, .50, 0),
@@ -58,6 +63,8 @@ clips = {
 
 # Trim silence so it doesn't count towards the limit on simultaneous voices.
 ends = {
+    'timber-split': 2.172, 'timber-strain': 2.52, 'timber-rush': 1.62,
+    'timber-crash': 2.101, 'timber-snow': 1.38,
     'wolf-fall': .94, 'wolf-whine': 2.16, 'elf-cry': 1.02,
     'caw': .69, 'caw-rough': 4.26, 'wings': .738,
     'wallop': 1.27, 'bear-bite': 1.42, 'wick': 2.31, 'glitter': 1.78,

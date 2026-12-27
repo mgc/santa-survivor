@@ -29,6 +29,8 @@ export const tune = {
   hopper: 3,
   pickDelay: 110,
   chopDelay: 680,
+  toolArc: Math.acos(0.65),
+  knockTime: 460,
   inputTimeout: 430,
   slap: true as boolean,
   slapRange: 1.85,

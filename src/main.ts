@@ -19,6 +19,7 @@ import { copyInvite, enterRoom, inviteError, saveSeat } from './client/invite.ts
 import { Prediction } from './client/prediction.ts'
 import { Lifts } from './client/lifts.ts'
 import { gameRenderer } from './canvas.ts'
+import { timberShock } from './game/timber.ts'
 import { Follow } from './camera.ts'
 import { build, loadModels } from './scene.ts'
 import { frameCheck } from './frame-check.ts'
@@ -414,8 +415,8 @@ function frame(time: number) {
   last = time
   const now = s.now + clamp(time - received, 0, 500)
   if (live(s) && time - sent >= 1000 / tune.hz - 1) send()
-  const people = lifts.update(prediction.advance(control(), dt), dt)
-  const local = (people[0] = anticipation.show(prediction.local, now))
+  const people = lifts.update(prediction.advance(control(), dt), dt, now)
+  const local = (people[0] = anticipation.show(people[0], now))
   if (!ended(s))
     follow.update(
       people[0],
@@ -424,6 +425,15 @@ function frame(time: number) {
       s.phase === 'siege' ? s.enemies.find((e) => e.kind === 'santa') : undefined,
       s,
     )
+  if (!reducedMotion.matches && live(s)) {
+    const shock=timberShock(s, local, now)
+    if(shock) {
+      camera.position.y+=.086*shock
+      camera.rotateX(.017*shock)
+      camera.rotateZ(.006*shock)
+      camera.updateMatrixWorld()
+    }
+  }
   if (local.melee?.hit && !reducedMotion.matches) {
     const elapsed = now - local.melee.hit
     if (elapsed >= 0 && elapsed < 135) {

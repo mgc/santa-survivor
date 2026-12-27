@@ -26,6 +26,8 @@ function compare(view: World, world: World, tick: number) {
     'deadline',
     'stock',
     'patches',
+    'timber',
+    'axeStrokes',
     'orders',
     'made',
     'delivered',

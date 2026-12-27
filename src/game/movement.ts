@@ -105,6 +105,7 @@ export function walk(
   now = s?.now ?? 0,
 ) {
   p.yaw = u.yaw
+  if (p.knock && now < p.knock.at + tune.knockTime) return
   if (!p.connected || p.on || (p.sled && !p.pushing)) return
   const len = Math.hypot(u.x, u.z)
   if (len > 0.08) p.face = angle(u.x, u.z)
@@ -162,6 +163,7 @@ export function clear(a: Vec, b: Vec, ignore?: string, s?: World, ignoreDefense?
   const dx = b.x - a.x,
     dz = b.z - a.z
   for (const o of nearby(a.x, a.z, Math.max(Math.abs(dx), Math.abs(dz)) + pad)) {
+    if (!pad && o.site && s?.timber[o.site]?.fall) continue
     if ((ignore && o.site === ignore) || !solid(o, s)) continue
     if (o.round) {
       if (disk(a, dx, dz, o, o.w + pad)) return false

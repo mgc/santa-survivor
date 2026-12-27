@@ -10,9 +10,9 @@ The bear wears a folded gold paper crown modeled from the player's drawing. The 
 
 ## Sound and music
 
-All 54 game clips are local. Five original OpenAI Sound effects come from the supplied project. They are chime, clack, mill, slap and step. The last file has eight 250 ms boot contacts. Web Audio varies the contact, playback speed and envelope.
+All 59 game clips are local. Five original OpenAI Sound effects come from the supplied project. They are chime, clack, mill, slap and step. The last file has eight 250 ms boot contacts. Web Audio varies the contact, playback speed and envelope.
 
-OpenAI Sound supplied the recordings for 35 more effects and six original instrumental cues. The source WAVs live in `art/sound/` and `art/music/`.
+OpenAI Sound supplied the recordings for 40 more effects and six original instrumental cues. The source WAVs live in `art/sound/` and `art/music/`.
 
 | Use | Additional OpenAI Sound clips in the game |
 | --- | --- |
@@ -20,6 +20,8 @@ OpenAI Sound supplied the recordings for 35 more effects and six original instru
 | Wildlife and the crew | growl, snarl, wolf-bite, bear-bite, wolf-fall, wolf-whine, caw, caw-rough, wings, elf-cry, elf-yell |
 | Combat and Santa | wallop, blade, boom, bow, shot, strike, wick, powder, ominous, cowbells, stomp, pitch, cinder |
 | Music | daybreak, blue-hour, dreams, last-stand, victory, loss |
+
+Five new original OpenAI Sound recordings cover splitting wood, creaking fibres, rushing pine branches, the heavy trunk impact and snow crunch. The game mixes these local effects according to each tree's flight time and point of contact.
 
 The first and second alarm calls in `art/sound/crow.wav` are separate playable effects. `art/sound/wings.wav` supplies the brush of feathers at takeoff and on a close pass. The forest’s distant raven remains a separate ambient recording.
 
@@ -37,7 +39,7 @@ The other nine clips come from seven field recordings under `art/field/`. The Fr
 | pack.mp3 | NPS and MSU Acoustic Atlas / Jennifer Jerrett, [wolves near Soda Butte](https://www.nps.gov/yell/learn/photosmultimedia/sounds-wolves.htm) | howl, chorus |
 | december.mp3 | NPS and MSU Acoustic Atlas / Jennifer Jerrett, [wolves outside Officer's Row on Christmas morning, 2013](https://www.nps.gov/yell/learn/photosmultimedia/sounds-wolves.htm) | december |
 
-Run `pnpm art:audio` with Python 3 and FFmpeg with libmp3lame installed. [art/foley.py](art/foley.py) contains the trims, filters, levels and loop overlaps. It creates 30 mono effects and 16 MP3 files alongside the five supplied PCM effects. The browser fetches these assets from the static site. The playtest movies use the game pages' own final audio mix.
+Run `pnpm art:audio` with Python 3 and FFmpeg with libmp3lame installed. [art/foley.py](art/foley.py) contains the trims, filters, levels and loop overlaps. It creates 35 mono effects and 16 MP3 files alongside the five supplied PCM effects. The browser fetches these assets from the static site. The playtest movies use the game pages' own final audio mix.
 
 ## Code and dependencies
 

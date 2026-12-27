@@ -10,6 +10,7 @@ import {
   swings,
   combatNear,
 } from './duel.ts'
+import { Felling } from './felling.ts'
 import { angle, clamp, diff } from './geometry.ts'
 import { stationAt, use } from './interaction.ts'
 import { above, board, lift, moveSleds, release, syncStacks } from './hauling.ts'
@@ -72,6 +73,7 @@ export class Shift {
   private seed: number
   private frozenAt = 0
   private battle = new Battle()
+  private felling = new Felling()
   private flock: Flock
 
   constructor(seed = Math.floor(Math.random() * 4294967296)) {
@@ -296,6 +298,7 @@ export class Shift {
       return
     }
     if (!live(s)) return
+    if (this.coordinator) this.felling.advance(s, s.phase === 'working' && now >= s.deadline)
     if (this.coordinator && (s.barrels.length || s.grenades.length)) detonateDue(s)
     if (this.coordinator && s.phase === 'working') {
       // A fuse expiring just before the bell can wipe the whole crew
@@ -493,7 +496,7 @@ export class Shift {
         const k = isToolWeapon(item) ? item : weapons.find((w) => w === item)
         if (m.choice !== undefined) {
           if (!isToolWeapon(item) || shotTargets(s, p, item).length) return
-          return use(p, s, m.choice)
+          return use(p, s, m.choice, undefined, this.coordinator)
         }
         if (k) {
           const at = readyAt(p, k)

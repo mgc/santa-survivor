@@ -15,13 +15,13 @@ import {
   agree,
   tune,
   action,
-  cutLoad,
   sleep,
   until,
   use,
   target,
   menu,
 } from './driver.mjs'
+import { logPatch, timberTarget } from '../src/game/timber.ts'
 import { free, clear } from '../src/game/movement.ts'
 import { pathTo } from '../src/game/navigation.ts'
 import { forward } from '../src/game/geometry.ts'
@@ -105,18 +105,90 @@ export async function arrive(a, kind) {
   throw Error(a.p.name + ' cannot reach ' + kind + ' · ' + JSON.stringify(target(a.p, a.s)))
 }
 
+// Swing with C so each landed piece remains available to E. Leave the
+// tool in hand until the whole load is on the ground, then gather it.
+export async function cutLoad(a, site, n, onGround) {
+  const held = a.p.hand.id
+  const before = a.s.patches[site.id]
+  const loose = a.s.dropped.filter((d) => d.source === site.id).length
+  const aim = () => timberTarget(a.s, site, a.p)
+  await face(a, aim())
+  for (let i = 1; i <= n - loose; i++) {
+    await until(() => a.s.now - a.p.chopAt >= tune.chopDelay)
+    const timber = a.s.timber[site.id]
+    if (timber && !timber.fall) {
+      // The first cut fixes the bearing. Step out of its path before
+      // breaking the hinge, on the side the first piece landed on.
+      const dir = forward(timber.notch + Math.PI / 2)
+      const piece = a.s.dropped.find((d) => d.source === site.id)
+      const choices = [1, -1]
+        .map((k) => ({ x: site.x + 1.46 * k * dir.x, z: site.z + 1.46 * k * dir.z }))
+        .filter((q) => free(q, 0.48, a.s))
+        .sort((l, r) => dist(l, piece ?? a.p) - dist(r, piece ?? a.p))
+      await walkTo(a, choices[0], 0.29, false)
+      await face(a, site)
+      await key(a, 'c')
+      await until(() => a.s.timber[site.id].fall?.settled, 5400, 'tree still falling')
+      assert.equal(a.s.patches[site.id], before - i + 1)
+      const { rest, yaw } = a.s.timber[site.id].fall
+      assert.equal(yaw, timber.notch)
+      assert(a.p.hp > 0)
+      if (dist(a.p, aim()) > 2.34) await walkTo(a, rest, 1.74, false)
+      await face(a, aim())
+    }
+    if (a.s.timber[site.id]?.fall) {
+      if (dist(a.p, aim()) > 2.32) await walkTo(a, aim(), 1.48, false)
+      await face(a, aim())
+    }
+    await key(a, 'c')
+    await until(() => a.s.patches[site.id] === before - i, 1800, 'missed cut at ' + site.id)
+    assert.equal(a.p.hand.id, held)
+  }
+  await until(() => a.s.dropped.every((d) => d.source !== site.id || a.s.now - d.at >= tune.flight))
+  const pieces = a.s.dropped.filter((d) => d.source === site.id)
+  assert.equal(pieces.length, n)
+  assert(pieces.every((d) => d.item.items.length === 1 && d.item.items[0] === site.item))
+  await onGround?.()
+  for (let i = 1; i <= n; i++) {
+    if (target(a.p, a.s)?.drop?.source !== site.id) {
+      const next = a.s.dropped
+        .filter((d) => d.source === site.id)
+        .sort((l, r) => dist(l, a.p) - dist(r, a.p))[0]
+      if (dist(a.p, next) > tune.reach.drop) await walkTo(a, next, 1.47, false)
+      await face(a, next)
+    }
+    assert.equal(target(a.p, a.s)?.drop?.source, site.id)
+    await use(a)
+    await until(() => a.p.hand?.items?.length === i, 1500, 'pickup ' + i + ' at ' + site.id)
+  }
+  assert(a.p.pack.some((g) => g?.id === held))
+  if (aim()) await face(a, aim())
+}
+
 export async function collect(a, site, n = site.tool ? tune.capacity : 1) {
+  // On a return trip, approach a section that survives the next cuts.
+  // Walking up to the very tip can strand the player as it shortens.
+  const fall = a.s.timber[site.id]?.fall
+  if (fall?.settled) site = logPatch(site, fall, Math.max(1, a.s.patches[site.id] - n), a.p)
   const spots = Array.from({ length: 20 }, (_, i) => {
     const v = forward((i * Math.PI) / 10)
     return { x: site.x + 1.723 * v.x, z: site.z + 1.723 * v.z }
   })
     .filter((q) => free(q, 0.562, a.s) && clear(q, site, site.id, a.s))
     .sort((a1, a2) => dist(a1, a.p) - dist(a2, a.p))
+  if (fall?.settled) {
+    const side = forward(fall.yaw + Math.PI / 2)
+    const beside = [-1, 1]
+      .map((k) => ({ x: site.x + 1.55 * side.x * k, z: site.z + 1.55 * side.z * k }))
+      .filter((q) => free(q, 0.49, a.s) && clear(q, site, site.id, a.s))
+      .sort((l, r) => dist(a.p, l) - dist(a.p, r))
+    spots.unshift(...beside)
+  }
   let ok = false
   const previous = a.p.hand?.items?.length ?? 0
   for (const spot of spots.slice(0, 6)) {
     await walkTo(a, spot, 0.36)
-    await face(a, site)
+    await face(a, timberTarget(a.s, site, a.p) ?? site)
     const pick = target(a.p, a.s)
     if (pick?.patch?.id === site.id && !pick.blocked) {
       ok = true

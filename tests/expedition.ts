@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { Trial, type Choice } from './simulation.ts'
 import { bearing, dist, forward, type Vec } from '../src/game/geometry.ts'
 import { clear, free } from '../src/game/movement.ts'
+import { footprint, logPatch, timberTarget } from '../src/game/timber.ts'
 import { pathTo } from '../src/game/navigation.ts'
 import { designIds, buyBlock, type Design } from '../src/game/designs.ts'
 import {
@@ -184,6 +185,12 @@ export class Expedition {
       previous = { x: p.x, z: p.z },
       stuck = 0
     while (dist(p, to) > tolerance) {
+      // Give another logger time to finish a fall across our route.
+      for (const { fall } of Object.values(this.s.timber)) {
+        if (!fall || fall.settled || dist(p, footprint(fall, p)) > 2.8) continue
+        this.input(id, 0, 0, p.yaw)
+        while (!fall.settled) yield
+      }
       if (steps++ > 1600)
         throw Error(
           'Route timeout ' +
@@ -232,20 +239,66 @@ export class Expedition {
     return spots[0]
   }
   *patch(id: string, site: Patch): Script {
-    yield* this.go(id, this.approach(id, site), site, 0.24)
+    const fall = this.s.timber[site.id]?.fall
+    while (fall && !fall.settled) yield
+    if (fall) {
+      const p = this.s.players[id]
+      // Aim beside the section that will still be there for the last
+      // stroke of this load, even when arriving from the narrow end.
+      const left = Math.max(1, this.s.patches[site.id] - tune.capacity)
+      const log = logPatch(site, fall, left, p)
+      const across = forward(fall.yaw + Math.PI / 2)
+      const beside = [-1, 1]
+        .map((k) => ({ x: log.x + 1.55 * across.x * k, z: log.z + 1.55 * across.z * k }))
+        .filter((q) => free(q, 0.46, this.s) && clear(q, log, log.id, this.s))
+        .sort((a, b) => dist(p, a) - dist(p, b))[0]
+      if (beside) {
+        yield* this.go(id, beside, log, 0.21)
+        return
+      }
+    }
+    const strike = timberTarget(this.s, site, this.s.players[id])!
+    yield* this.go(id, this.approach(id, strike), strike, 0.24)
   }
   *takeLoad(id: string, site: Patch, units: number): Script {
     const p = this.s.players[id]
     if (site.tool) {
       for (let i = 0; i < units; i++) {
         while (this.s.now - p.chopAt < tune.chopDelay) yield
+        const tree = this.s.timber[site.id]
+        if (tree && !tree.fall) {
+          // Work from the side of the hinge, beside the first piece.
+          const side = forward(tree.notch + Math.PI / 2)
+          const piece = this.s.dropped.find((d) => d.source === site.id) ?? p
+          const spot = [-1, 1]
+            .map((k) => ({ x: site.x + 1.57 * side.x * k, z: site.z + 1.57 * side.z * k }))
+            .filter((q) => free(q, 0.42, this.s) && clear(q, site, site.id, this.s))
+            .sort((a, b) => dist(a, piece) - dist(b, piece))[0]
+          assert(spot)
+          yield* this.go(id, spot, site, 0.22)
+          yield* this.press(id, 'click', { choice: site.id }, site)
+          const fall = this.s.timber[site.id].fall!
+          assert(fall)
+          while (!fall.settled) yield
+          if (dist(p, fall.rest) > tune.reach.patch - 0.15) yield* this.patch(id, site)
+        }
         const before = this.s.patches[site.id]
-        yield* this.press(id, 'click', { choice: site.id }, site)
+        const point = timberTarget(this.s, site, p)!
+        if (tree?.fall && dist(p, point) > tune.reach.patch) yield* this.go(id, point, point, 1.48)
+        yield* this.press(id, 'click', { choice: site.id }, timberTarget(this.s, site, p))
         assert.equal(this.s.patches[site.id], before - 1, site.id + ' swing')
       }
       while (this.s.now - p.chopAt < tune.flight) yield
     }
-    for (let i = 0; i < units; i++) yield* this.press(id, 'e', {}, site)
+    for (let i = 0; i < units; i++) {
+      const piece =
+        site.tool &&
+        this.s.dropped
+          .filter((d) => d.source === site.id)
+          .sort((a, b) => dist(a, p) - dist(b, p))[0]
+      if (piece && dist(p, piece) > tune.reach.drop) yield* this.go(id, piece, piece, 1.45)
+      yield* this.press(id, 'e', {}, piece || site)
+    }
   }
   *gather(
     id: string,
@@ -503,9 +556,10 @@ export class Expedition {
     while (!toy.wrap || !b.hp) yield
     // A bite during folding can interrupt the automatic pickup. A rescued
     // courier can collect the finished parcel and still make the delivery.
-    if (s.fold?.toy === toy) {
+    while (s.fold?.toy === toy) {
+      while (!b.hp) yield
       yield* this.station('b', wrap)
-      yield* this.press('b', 'e', {}, wrap)
+      if (b.hp) yield* this.press('b', 'e', {}, wrap)
     }
     assert.equal(b.hand, toy)
     yield* this.station('b', tree)

@@ -99,6 +99,7 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
       fold?: Fold,
       releaseAt?: number,
       portrait = false,
+      step = 0,
     ) {
       const cheering = victoryAge !== null
       // Stagger the first two leaps, with a bent knee and the other foot
@@ -126,7 +127,7 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
         else at.set(0, 0, 1.775)
         runner.localToWorld(at)
       }
-      const ground = elevation(at.x, at.z)
+      const ground = elevation(at.x, at.z) + step
       const travelled = Math.hypot(root.position.x - at.x, root.position.z - at.z)
       root.visible = true
       if (!runner || !riding) at.y = ground + p.y + hop
@@ -413,7 +414,7 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
             z = at.z + ankle.x * Math.sin(yaw) + ankle.z * Math.cos(yaw)
           const hard = onDeck(x, z) || onBridge(x, z)
           const sink = hard || shoes ? 0 : 0.036
-          ankle.y += clamp(snowHeight(x, z) - sink - ground, -0.13, 0.145)
+          if(!step) ankle.y += clamp(snowHeight(x, z) - sink - ground, -0.13, 0.145)
           m.shadows.cast(
             x + 0.055 * Math.sin(yaw),
             z - 0.055 * Math.cos(yaw),
@@ -422,7 +423,7 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
             0.91 * (1 - air) ** 2,
             yaw + d * 0.087,
           )
-          if (landed) stamp?.(x, z, yaw + d * 0.087, p, shoes)
+          if (landed && !step) stamp?.(x, z, yaw + d * 0.087, p, shoes)
         }
         const knee = joint(hip, ankle, new V(d * 0.145, downed ? -1 : riding ? 0.21 : 0, -1), 0.326)
         segment(thigh, hip, knee, 0.32)

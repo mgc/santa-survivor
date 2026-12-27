@@ -1,11 +1,11 @@
 import { browserGame } from './browser-game.mjs'
 import { build } from 'vite'
-// Stage both cameras around the trail. The sixteen cuts, dropped loads and
+import { cutLoad } from './journey.mjs'
+// Stage both cameras around the trail. The cuts, dropped loads and
 // returning the axe to hand all use the same controls as a live crew.
 import {
   agree,
   assert,
-  cutLoad,
   dist,
   driver,
   gpu,
@@ -119,7 +119,10 @@ try {
     if (i === 3) await capture(red, 'last-log')
     assert.equal(target(red.p, red.s)?.patch?.id, cut.site)
     // A snapshot can arrive while the browser is still equipping the axe.
-    await red.page.locator('#prompt').getByText('Chop wood').waitFor({ state: 'visible' })
+    await red.page
+      .locator('#prompt')
+      .getByText(i ? 'Chop fallen log' : 'Chop wood')
+      .waitFor({ state: 'visible' })
     await cutLoad(red, site, 4, async () => {
       await agree(d.crew, (a) => a.s.dropped.filter((d) => d.source === cut.site).length === 4)
       if (!i) await Promise.all([capture(red, 'loose-logs'), capture(blue, 'loose-logs-side')])

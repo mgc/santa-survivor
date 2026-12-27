@@ -24,8 +24,9 @@ function member({
   pushing,
   hitAt,
   healAt,
+  knock,
 }: Elf) {
-  return { id, i, connected, ready, hand, pack, hp, on, sled, pushing, hitAt, healAt }
+  return { id, i, connected, ready, hand, pack, hp, on, sled, pushing, hitAt, healAt, knock }
 }
 function shared(s: World) {
   const {
@@ -291,7 +292,7 @@ export class Projection {
         edits.push((doc) => {
           delete doc.placed[id]
         })
-    // Each strike creates a uniquely numbered loose piece. Keep its ID
+    // Each extraction creates a uniquely numbered loose piece. Keep its ID
     // after pickup so two first cuts can't overwrite the same sparse count.
     if (fresh && next.phase === 'working' && next.day === 1) {
       edits.push((doc) => {
@@ -368,6 +369,10 @@ export class Projection {
       // the derived seat height and runner velocity along with the claim.
       if (p.sled && p.sled !== q.sled) dismount(s, p)
       if ((dawn || !prev) && w.trial) positionForPractice(p, w.trial.kind)
+      // Poses normally belong to their seat. A tree strike transfers the
+      // landing once, even when the unreliable motion stream arrives late.
+      if (q.knock && p.knock?.id !== q.knock.id)
+        Object.assign(p, q.knock.to, { vx: 0, vy: 0, vz: 0, y: 0 })
       Object.assign(p, q)
       if (p.hand && doc.owners[p.hand.id] !== p.id) p.hand = null
       p.pack = p.pack.map((v) => (v && doc.owners[v.id] === p.id ? v : null))
@@ -398,6 +403,9 @@ export class Projection {
     for (const k of ingredientIds) s.stock[k] = Math.max(0, doc.stock[k].value)
     const parked = Object.values(w.parked).sort((a, b) => a.id - b.id)
     Object.assign(s, w, { players, barrels, sleds: s.sleds, enemies, now, parked })
+    // Rooms saved before tree felling have only the original resource counts.
+    s.timber = w.timber ?? {}
+    s.axeStrokes = w.axeStrokes ?? {}
     readSleds(s, w.sleds, doc.placed)
     // Automerge preserves causal insertion order. If the last piece was
     // struck twice, every peer keeps the same drop, including late joiners.
@@ -470,6 +478,9 @@ export class Projection {
       this.previous.made = w.made
     }
     if (w.fold && !s.fold) this.previous.fold = w.fold
+    // Create missing maps before diffing individual cuts in an older room.
+    if (!w.timber) this.previous.timber = w.timber
+    if (!w.axeStrokes) this.previous.axeStrokes = w.axeStrokes
     this.previous.patches = w.patches
     this.previous.sleds = w.sleds
     for (const { id, sled, pushing } of Object.values(w.players)) {

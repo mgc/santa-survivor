@@ -1,0 +1,414 @@
+{
+  "source": "Three players in one room. Starting positions, weather and gear were staged. Real-time gameplay with each player’s own game audio and music off. The edit skips some repeated cuts and pickups, and travel between trees.",
+  "gainDb": 3,
+  "seconds": 42.12,
+  "cuts": [
+    {
+      "time": 0,
+      "length": 5.68,
+      "shot": "notch-red",
+      "player": "red",
+      "videoSeek": 26.068,
+      "soundSeek": 24.005
+    },
+    {
+      "time": 5.68,
+      "length": 8,
+      "shot": "break",
+      "player": "blue",
+      "videoSeek": 27.154,
+      "soundSeek": 23.597
+    },
+    {
+      "time": 13.68,
+      "length": 4.36,
+      "shot": "load0-red",
+      "player": "red",
+      "videoSeek": 42.67,
+      "soundSeek": 40.607
+    },
+    {
+      "time": 18.04,
+      "length": 3.24,
+      "shot": "load2-blue",
+      "player": "blue",
+      "videoSeek": 47.743,
+      "soundSeek": 44.186
+    },
+    {
+      "time": 21.28,
+      "length": 5.56,
+      "shot": "load3-red",
+      "player": "red",
+      "videoSeek": 57.255,
+      "soundSeek": 55.192
+    },
+    {
+      "time": 26.84,
+      "length": 2.28,
+      "shot": "ridge-blue",
+      "player": "blue",
+      "videoSeek": 62.616,
+      "soundSeek": 59.059
+    },
+    {
+      "time": 29.12,
+      "length": 2.92,
+      "shot": "downhill-red",
+      "player": "red",
+      "videoSeek": 69.519,
+      "soundSeek": 67.456
+    },
+    {
+      "time": 32.04,
+      "length": 2.08,
+      "shot": "rest-green",
+      "player": "green",
+      "videoSeek": 63.799,
+      "soundSeek": 60.835
+    },
+    {
+      "time": 34.12,
+      "length": 8,
+      "shot": "two-trees",
+      "player": "red",
+      "videoSeek": 81.234,
+      "soundSeek": 79.171
+    }
+  ],
+  "run": {
+    "setup": "Three Chromium clients, independent game peers, staged gear and starting poses. Normal gameplay at real speed. Music off.",
+    "trees": [
+      {
+        "site": "wood0",
+        "firstCut": 0,
+        "ms": 2167,
+        "yaw": 0,
+        "rest": {
+          "x": -2.9,
+          "y": 3.332022169206069,
+          "z": -31.16,
+          "tilt": 1.4292938232421872
+        },
+        "hits": [
+          "Green"
+        ]
+      },
+      {
+        "site": "wood9",
+        "firstCut": 2.617993877991495,
+        "ms": 2533,
+        "yaw": 2.617993877991495,
+        "rest": {
+          "x": 40.37293722226203,
+          "y": 9.004920753112906,
+          "z": -61.92918265241212,
+          "tilt": 1.9946685791015621
+        },
+        "hits": [
+          "Blue"
+        ]
+      },
+      {
+        "site": "wood5",
+        "firstCut": 3.141592653589793,
+        "ms": 2333,
+        "yaw": 3.141592653589793,
+        "rest": {
+          "x": 5,
+          "y": 15.53913454060114,
+          "z": -81.56163131853381,
+          "tilt": 1.8064239501953123
+        },
+        "hits": []
+      },
+      {
+        "site": "wood7",
+        "firstCut": 3.141592653589793,
+        "ms": 2442,
+        "yaw": 3.141592653589793,
+        "rest": {
+          "x": 17.4,
+          "y": 15.310711765512668,
+          "z": -80.68678328417553,
+          "tilt": 1.9064422607421871
+        },
+        "hits": []
+      }
+    ],
+    "loads": [
+      {
+        "left": 12,
+        "picked": 4
+      },
+      {
+        "left": 8,
+        "picked": 4
+      },
+      {
+        "left": 4,
+        "picked": 4
+      },
+      {
+        "left": 0,
+        "picked": 4
+      }
+    ],
+    "cues": {
+      "first": 1798405723883,
+      "sidestep": 1798405725633,
+      "second": 1798405728122,
+      "revive": 1798405735409,
+      "cut0": 1798405740155,
+      "cut1": 1798405744622,
+      "cut2": 1798405749481,
+      "cut3": 1798405754350,
+      "done": 1798405758617,
+      "hill": 1798405764794,
+      "pair": 1798405778794
+    },
+    "audio": [
+      {
+        "listener": "Red",
+        "events": [
+          {
+            "name": "timber-strain",
+            "at": 1798405728304
+          },
+          {
+            "name": "timber-split",
+            "at": 1798405728304
+          },
+          {
+            "name": "timber-rush",
+            "at": 1798405729118
+          },
+          {
+            "name": "timber-crash",
+            "at": 1798405730472
+          },
+          {
+            "name": "timber-snow",
+            "at": 1798405730472
+          },
+          {
+            "name": "timber-split",
+            "at": 1798405730472
+          },
+          {
+            "name": "timber-strain",
+            "at": 1798405766138
+          },
+          {
+            "name": "timber-split",
+            "at": 1798405766138
+          },
+          {
+            "name": "timber-rush",
+            "at": 1798405767329
+          },
+          {
+            "name": "timber-crash",
+            "at": 1798405768679
+          },
+          {
+            "name": "timber-snow",
+            "at": 1798405768679
+          },
+          {
+            "name": "timber-split",
+            "at": 1798405768679
+          },
+          {
+            "name": "timber-strain",
+            "at": 1798405781383
+          },
+          {
+            "name": "timber-split",
+            "at": 1798405781383
+          },
+          {
+            "name": "timber-strain",
+            "at": 1798405781383
+          },
+          {
+            "name": "timber-split",
+            "at": 1798405781383
+          },
+          {
+            "name": "timber-rush",
+            "at": 1798405782371
+          },
+          {
+            "name": "timber-rush",
+            "at": 1798405782461
+          },
+          {
+            "name": "timber-crash",
+            "at": 1798405783708
+          },
+          {
+            "name": "timber-snow",
+            "at": 1798405783708
+          },
+          {
+            "name": "timber-split",
+            "at": 1798405783708
+          },
+          {
+            "name": "timber-crash",
+            "at": 1798405783818
+          },
+          {
+            "name": "timber-snow",
+            "at": 1798405783818
+          },
+          {
+            "name": "timber-split",
+            "at": 1798405783818
+          }
+        ]
+      },
+      {
+        "listener": "Blue",
+        "events": [
+          {
+            "name": "timber-strain",
+            "at": 1798405728311
+          },
+          {
+            "name": "timber-split",
+            "at": 1798405728311
+          },
+          {
+            "name": "timber-rush",
+            "at": 1798405729126
+          },
+          {
+            "name": "timber-crash",
+            "at": 1798405730479
+          },
+          {
+            "name": "timber-snow",
+            "at": 1798405730479
+          },
+          {
+            "name": "timber-split",
+            "at": 1798405730479
+          },
+          {
+            "name": "timber-strain",
+            "at": 1798405766153
+          },
+          {
+            "name": "timber-split",
+            "at": 1798405766153
+          },
+          {
+            "name": "timber-rush",
+            "at": 1798405767322
+          },
+          {
+            "name": "timber-crash",
+            "at": 1798405768671
+          },
+          {
+            "name": "timber-snow",
+            "at": 1798405768671
+          },
+          {
+            "name": "timber-split",
+            "at": 1798405768671
+          },
+          {
+            "name": "timber-strain",
+            "at": 1798405781375
+          },
+          {
+            "name": "timber-split",
+            "at": 1798405781376
+          },
+          {
+            "name": "timber-strain",
+            "at": 1798405781376
+          },
+          {
+            "name": "timber-split",
+            "at": 1798405781376
+          },
+          {
+            "name": "timber-rush",
+            "at": 1798405782364
+          },
+          {
+            "name": "timber-rush",
+            "at": 1798405782452
+          },
+          {
+            "name": "timber-crash",
+            "at": 1798405783722
+          },
+          {
+            "name": "timber-snow",
+            "at": 1798405783722
+          },
+          {
+            "name": "timber-split",
+            "at": 1798405783722
+          },
+          {
+            "name": "timber-crash",
+            "at": 1798405783811
+          },
+          {
+            "name": "timber-snow",
+            "at": 1798405783811
+          },
+          {
+            "name": "timber-split",
+            "at": 1798405783811
+          }
+        ]
+      }
+    ],
+    "errors": [],
+    "graphics": {
+      "renderer": "ANGLE (Microsoft Corporation, D3D12 (NVIDIA GeForce RTX 4080), OpenGL 4.6)",
+      "width": 1280,
+      "height": 720
+    },
+    "knock": {
+      "distance": 2.2496444163467024,
+      "from": {
+        "x": -3.05,
+        "z": -36.8
+      },
+      "to": {
+        "x": -4.499999999999999,
+        "z": -38.51999999999997
+      },
+      "hp": 0
+    },
+    "revive": 50,
+    "network": [
+      {
+        "i": 0,
+        "frames": 2645,
+        "inputs": 1488,
+        "presses": 41
+      },
+      {
+        "i": 1,
+        "frames": 2461,
+        "inputs": 1505,
+        "presses": 6
+      },
+      {
+        "i": 2,
+        "frames": 2358,
+        "inputs": 1494,
+        "presses": 4
+      }
+    ]
+  }
+}

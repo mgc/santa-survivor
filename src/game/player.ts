@@ -29,6 +29,7 @@ export type Elf = Vec & {
   useAt: number
   swingAt: number
   hitAt: number
+  knock: { id: number; at: number; from: Vec & { y: number }; to: Vec } | null
   impactAt: number
   aim: number
   melee: Swing | null
@@ -108,6 +109,7 @@ export function newElf(i: number, id = String(i)): Elf {
     useAt: 0,
     swingAt: 0,
     hitAt: 0,
+    knock: null,
     impactAt: 0,
     aim: 0,
     melee: null,

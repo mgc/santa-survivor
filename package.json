@@ -69,6 +69,8 @@
     "test:wolves": "bash scripts/browser.sh wolves",
     "test:practice": "bash scripts/browser.sh practice",
     "test:crows": "bash scripts/browser.sh crows",
+    "test:felling": "bash scripts/browser.sh felling",
+    "record:felling": "CAPTURE_CREW=1 EVIDENCE_DIR=.work/felling-reel bash scripts/browser.sh felling && node tests/felling-film.mjs",
     "test:trees": "bash scripts/browser.sh trees",
     "test:relocate": "bash scripts/browser.sh relocate",
     "test:nightfall": "bash scripts/browser.sh nightfall",

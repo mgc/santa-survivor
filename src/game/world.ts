@@ -1,3 +1,4 @@
+import type { AxeStroke, Timber } from './timber.ts'
 import type { Vec } from './geometry.ts'
 import {
   emptyStock,
@@ -178,6 +179,7 @@ export type Flash = Vec & {
     | 'wood'
     | 'ore'
   from: Vec
+  timberId?: string
   barrelId?: number
   crowId?: number
   height?: number
@@ -211,6 +213,8 @@ export type World = {
   dusk: boolean
   serial: number
   patches: Record<string, number>
+  timber: Record<string, Timber>
+  axeStrokes: Record<number, AxeStroke>
   stock: Stock
   shelf: Item[]
   mill: Machine
@@ -253,6 +257,8 @@ export function newWorld(round = 0, difficulty: Difficulty = 'easy'): World {
     dusk: false,
     serial: 0,
     patches: {},
+    timber: {},
+    axeStrokes: {},
     stock: emptyStock(),
     shelf: [],
     mill: newMachine(),

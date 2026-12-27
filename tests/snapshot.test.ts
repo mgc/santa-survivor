@@ -28,7 +28,7 @@ test('every local frame reconstructs the current world without changing earlier 
   a.x++
   a.ack++
   const frame = writer.encode(s)
-  for (const key of ['patches', 'blood', 'corpses', 'flashes'] as const)
+  for (const key of ['patches', 'timber', 'blood', 'corpses', 'flashes'] as const)
     assert.equal(frame[key], undefined)
   const second = receive()
   assert.notEqual(first.players.a, second.players.a)
@@ -38,12 +38,14 @@ test('every local frame reconstructs the current world without changing earlier 
   // Shift.advance filters flashes even if none have expired.
   assert.equal(first.flashes, second.flashes)
 
+  s.timber.wood0={notch:0,at:s.now}
   s.patches.wood--
   s.patches.spruce = 0
   hurt(s, a, 5)
   flash(s, 'hit', a)
   const changed = receive()
   assert.notEqual(changed.patches, first.patches)
+  assert.notEqual(changed.timber, first.timber)
   assert.notEqual(changed.blood, first.blood)
   delete s.patches.spruce
   t.advance(800)

@@ -2,6 +2,7 @@ import { dist, forward, type Vec } from './geometry.ts'
 import { canStow, type Item } from './items.ts'
 import { clear, free, resolve } from './movement.ts'
 import type { Elf } from './player.ts'
+import { logRise } from './timber.ts'
 import { tune } from './rules.ts'
 import type { Barrel, Drop, World } from './world.ts'
 import type { Patch } from './yard.ts'
@@ -14,15 +15,21 @@ export function harvestDrop(s: World, p: Elf, patch: Patch) {
   const from = { x: patch.x - radius * dir.x, z: patch.z - radius * dir.z }
   const item = { kind: 'bundle' as const, id: ++s.serial, items: [patch.item] }
   const piece = { from, item, at: s.now, source: patch.id }
+  const clearOfLog = (pos: Vec) => logRise(s, pos) < 0.045
+  // The first piece needs to clear the future landing as well as the
+  // standing tree, even when its collector moves round the stump.
+  const first = s.timber[patch.id] && !s.timber[patch.id].fall
+  const spread = first ? [1.14, -1.14, 1.54, -1.54] : [0.76, -0.76, 1.46, -1.46]
   const reach = Math.max(0.12, Math.min(0.78, dist(p, patch) - radius - 0.28))
   for (const depth of [reach, reach + 0.7, -0.54]) {
-    for (const side of depth < 0 ? [0.54, -0.54] : [0.76, -0.76, 1.46, -1.46]) {
+    for (const side of depth < 0 ? [0.54, -0.54] : spread) {
       const pos = {
         x: p.x + depth * dir.x - side * dir.z,
         z: p.z + depth * dir.z + side * dir.x,
       }
       if (
         free(pos, 0.35, s) &&
+        clearOfLog(pos) &&
         clear(p, pos, undefined, s) &&
         clear(patch, pos, patch.id, s) &&
         s.dropped.every((d) => dist(d, pos) > 0.67) &&
@@ -33,15 +40,16 @@ export function harvestDrop(s: World, p: Elf, patch: Patch) {
       }
     }
   }
-  s.dropped.push({ ...piece, ...landing(p, p, s) })
+  s.dropped.push({ ...piece, ...landing(p, p, s, clearOfLog) })
 }
 
-export function landing(p: Pick<Elf, 'aim'>, q: Vec, s: World) {
+export function landing(p: Pick<Elf, 'aim'>, q: Vec, s: World, allowed?: (spot: Vec) => boolean) {
   for (const r of [1.14, 0.85, 0.58, 0.32, 0.15]) {
     for (let i = 0; i < 32; i++) {
       const dir = forward(p.aim + 1.67 + i * 2.39996)
       const spot = { x: q.x + dir.x * r, z: q.z + dir.z * r }
       if (
+        (!allowed || allowed(spot)) &&
         free(spot, 0.44, s) &&
         clear(q, spot, undefined, s) &&
         s.dropped.every((c) => dist(c, spot) > 0.67)

@@ -5,6 +5,7 @@ import type { Melee } from './game/duel.ts'
 import { type World } from './game/world.ts'
 import { mill, chest, tree, wrap } from './game/yard.ts'
 import { attackSpec, coalFlight, santaTempo } from './game/combat.ts'
+import { timberEffects } from './timber-effects.ts'
 import { audio } from './audio.ts'
 import { tallyCues } from './client/tally-timing.ts'
 import { elevation } from './game/terrain.ts'
@@ -14,6 +15,7 @@ import { isToy } from './game/items.ts'
 
 export function effects(s: T.Scene) {
   const sounds = audio()
+  const timber = timberEffects(s, sounds)
   // Use the short crack at the start of the coal recording and the tearing
   // part of the wrapping sound. The swing itself plays even on a miss.
   function cut(weapon: Melee, vol: number, pitch: number, side: number) {
@@ -127,6 +129,7 @@ export function effects(s: T.Scene) {
       const right = camera.matrixWorld.elements
       const pan = (v: Vec) =>
         (0.73 * ((v.x - me!.x) * right[0] + (v.z - me!.z) * right[2])) / Math.max(3, dist(me!, v))
+      timber(state, me, now, pan)
       const open = clamp((Math.hypot(me.x, me.z) - 13) / 23, 0, 1)
       const storm = state.weather === 'storm'
       const elapsed = now - state.started
@@ -379,7 +382,7 @@ export function effects(s: T.Scene) {
       // A lethal attack and the switch into the tally/defeat can be in
       // the same packet. Dispatch its last sound once across that boundary.
       for (const f of state.flashes) {
-        if (seen.has(f.id)) continue
+        if (seen.has(f.id) || now < f.at) continue
         seen.add(f.id)
         if (seen.size > 256) seen.delete(seen.values().next().value!)
         if (now - f.at > 510) continue
@@ -387,6 +390,10 @@ export function effects(s: T.Scene) {
           vol = close(f),
           side = pan(f)
         const jitter = 0.93 + Math.random() * 0.115
+        if (f.timberId) {
+          sounds.play('chop', 0.66 * vol, 0.86 * jitter, side)
+          continue
+        }
         switch (f.kind) {
           case 'sweep':
           case 'down': {

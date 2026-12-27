@@ -81,7 +81,7 @@ test('powered movement perks apply only after commitment, terrain and bulky load
   assert(speed(a, s) < base * 1.1)
 })
 
-test('each stroke drops one piece, with four separate pickups to fill both hands', () => {
+test('each extraction drops one piece, with four separate pickups to fill both hands', () => {
   for (const tool of ['axe', 'pickaxe'] as const) {
     const t = new Trial(),
       { s, a } = t
@@ -103,8 +103,9 @@ test('each stroke drops one piece, with four separate pickups to fill both hands
     assert.equal(a.hand, held)
     t.advance(1)
     assert.equal(target(a, s)?.kind, 'drop')
+    if (tool === 'axe') t.fellNotched('a', site)
     for (let i = 1; i < tune.capacity; i++) {
-      t.ok('a', 'click', { choice: site.id }, 0, tune.chopDelay)
+      t.ok('a', 'click', { choice: site.id }, a.yaw, tune.chopDelay)
       assert.equal(a.hand, held)
       assert.equal(s.dropped.length, i + 1)
       assert.equal(s.patches[site.id], site.capacity - i - 1)
@@ -118,15 +119,16 @@ test('each stroke drops one piece, with four separate pickups to fill both hands
     }
     t.advance(tune.flight)
     for (let n = 1; n <= tune.capacity; n++) {
-      t.ok('a', 'e')
+      t.ok('a', 'e', {}, bearing(a, s.dropped[0]))
       assert.equal(a.pack[0], held)
       const load = t.a.hand
       assert(load?.kind === 'bundle')
       assert.deepEqual(load.items, Array(n).fill(site.item))
       assert.equal(s.dropped.length, tune.capacity - n)
     }
+    a.yaw = bearing(a, s.timber[site.id]?.fall?.rest ?? site)
     assert.match(target(a, s)?.blocked ?? '', /Hands full/)
-    assert.match(t.send('a', 'e', {}, 0, 500)!, /unload/)
+    assert.match(t.send('a', 'e', {}, a.yaw, 500)!, /unload/)
     assert.equal(s.patches[site.id], site.capacity - tune.capacity)
     a.hand = { id: ++s.serial, kind: 'bundle', items: ['stone'] }
     assert.match(target(a, s)?.blocked ?? '', /Unload your bundle/)
@@ -149,7 +151,8 @@ test('a late E after another player takes the drop never starts a second swing',
     assert.equal(s.dropped.length, 0)
     assert.equal(s.patches[site.id], site.capacity - 1)
     t.ok('a', 'click', { choice: site.id }, a.yaw, 0)
-    assert.equal(s.patches[site.id], site.capacity - 2)
+    assert.equal(s.patches[site.id], site.capacity - (tool === 'axe' ? 1 : 2))
+    assert.equal(!!s.timber[site.id]?.fall, tool === 'axe')
   }
 })
 
@@ -161,7 +164,8 @@ test('the cutter can keep swinging while a teammate fills a bundle and leaves th
     t.by('a', site, 0, 2)
     a.hand = { kind: tool, id: ++s.serial }
     for (let i = 0; i <= tune.capacity; i++) {
-      t.ok('a', 'click', { choice: site.id }, 0.81, tune.chopDelay)
+      if (i === 1 && tool === 'axe') t.fellNotched('a', site)
+      t.ok('a', 'click', { choice: site.id }, tool === 'axe' && i ? a.yaw : 0.81, tune.chopDelay)
       const piece = s.dropped[0]
       assert.equal(piece.source, site.id)
       t.by('b', piece, 0, 0.8)
@@ -173,7 +177,7 @@ test('the cutter can keep swinging while a teammate fills a bundle and leaves th
     assert.deepEqual(b.hand.items, Array(tune.capacity).fill(site.item))
     assert.equal(s.dropped.length, 1)
     assert.equal(a.hand.kind, tool)
-    t.ok('a', 'click', { choice: site.id }, 0.81, tune.chopDelay)
+    t.ok('a', 'click', { choice: site.id }, a.yaw, tune.chopDelay)
     assert.equal(s.dropped.length, 2)
   }
 })
