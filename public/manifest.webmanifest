@@ -1,0 +1,17 @@
+{
+  "name": "Santa Survivor",
+  "short_name": "Santa Survivor",
+  "description": "Work together to make Christmas toys in five shifts or face Santa in the snow.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "theme_color": "#102831",
+  "background_color": "#102339",
+  "categories": ["games"],
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icon-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [{ "name": "Combat practice", "url": "./?practice" }]
+}

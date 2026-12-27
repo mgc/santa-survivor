@@ -6,6 +6,7 @@ import { extname } from 'node:path'
 import { createServer } from 'node:http'
 import { unzipSync } from 'fflate'
 import { chromium } from 'playwright'
+import sharp from 'sharp'
 import { relay } from '../scripts/relay.ts'
 
 const files = unzipSync(await readFile('santa-survivor.zip'))
@@ -13,10 +14,24 @@ assert.ok(files['index.html'])
 for (const [name, bytes] of Object.entries(files)) {
   assert.ok((await readFile('dist/' + name)).equals(bytes), name)
 }
+const manifest = JSON.parse(new TextDecoder().decode(files['manifest.webmanifest']))
+assert.equal(manifest.display, 'fullscreen')
+assert(manifest.icons.some((icon) => icon.purpose === 'maskable'))
+for (const size of ['192x192', '512x512'])
+  assert(manifest.icons.some((icon) => icon.sizes === size && (icon.purpose ?? 'any') === 'any'))
+for (const { src, sizes } of [
+  ...manifest.icons,
+  { src: 'apple-touch-icon.png', sizes: '180x180' },
+]) {
+  const { width, height, format } = await sharp(files[src]).metadata()
+  assert.equal(format, 'png')
+  assert.equal(width + 'x' + height, sizes)
+}
 
 const prefix = '/games/santa/'
 const types = {
   '.html': 'text/html; charset=utf-8',
+  '.webmanifest': 'application/manifest+json',
   '.css': 'text/css',
   '.js': 'text/javascript',
   '.wasm': 'application/wasm',
@@ -39,7 +54,10 @@ await once(server, 'listening')
 const origin = 'http://127.0.0.1:' + server.address().port
 const sync = await relay(0)
 const gpu = process.env.GALLIUM_DRIVER === 'd3d12'
-const browser = await chromium.launch({
+// A fresh normal profile can check real install eligibility. Incognito cannot.
+const context = await chromium.launchPersistentContext('', {
+  channel: 'chromium',
+  viewport: { width: 800, height: 600 },
   headless: !gpu,
   args: gpu
     ? [
@@ -53,7 +71,7 @@ const browser = await chromium.launch({
 })
 try {
   for (const path of ['/', prefix + '?practice']) {
-    const page = await browser.newPage({ viewport: { width: 800, height: 600 } })
+    const page = await context.newPage()
     page.setDefaultTimeout(90000)
     const errors = []
     const paths = []
@@ -107,11 +125,42 @@ try {
         'Missing ' + pattern + ' on ' + path,
       )
     }
+    // Launch from the deployment directory, never a saved room or practice session.
+    const base = origin + path.split('?')[0]
+    await page.waitForFunction(
+      async (scope) => (await navigator.serviceWorker.getRegistration())?.scope === scope,
+      base,
+    )
+    assert.equal(await page.evaluate(async () => (await navigator.serviceWorker.ready).scope), base)
+    const cdp = await context.newCDPSession(page)
+    const app = await cdp.send('Page.getAppManifest')
+    assert.deepEqual(app.errors, [])
+    assert.equal(app.url, base + 'manifest.webmanifest')
+    assert.equal(app.manifest.id, base)
+    assert.equal(app.manifest.scope, base)
+    assert.equal(app.manifest.startUrl, base)
+    assert.equal(app.manifest.shortcuts[0].url, base + '?practice')
+    assert.deepEqual((await cdp.send('Page.getInstallabilityErrors')).installabilityErrors, [])
+    if (path === '/') {
+      await page.click('#info')
+      await page.getByRole('button', { name: 'Install Santa Survivor' }).waitFor()
+      await page.keyboard.press('Escape')
+    }
+    const invite = page.url()
+    await context.setOffline(true)
+    const offline = await page.reload()
+    assert(offline.fromServiceWorker())
+    await page.getByText(/You're offline/).waitFor()
+    await context.setOffline(false)
+    await page.getByRole('button', { name: 'Try again' }).click()
+    await page.locator('#invite').waitFor()
+    assert.equal(page.url(), invite)
+    assert.deepEqual(errors, [])
     await page.close()
-    console.log('Loaded game assets, created room and copied invite at ' + path)
+    console.log('Verified assets, invite, installability and offline retry at ' + path)
   }
 } finally {
-  await browser.close()
+  await context.close()
   await sync.close()
   server.close()
 }

@@ -432,6 +432,10 @@ dialog small {
 #about li::marker {
   color: var(--gold);
 }
+#install {
+  margin-top: 0.4rem;
+  font-size: max(14px, 0.92rem);
+}
 input {
   display: block;
   width: 100%;

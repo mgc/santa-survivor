@@ -13,11 +13,11 @@ pnpm build:static
 
 Publish the **contents of `dist/`** or use `santa-survivor.zip` with a host that extracts uploads. The same files work at the site root or a directory such as `/games/santa/`. Serve `index.html` as the directory index and redirect directory URLs to a trailing slash. Room IDs live in the URL fragment so no routing rules are needed.
 
-- Use HTTPS. Serve `.wasm` as `application/wasm` and `.js` as `text/javascript`. Enable Brotli or gzip for JavaScript, CSS and WebAssembly.
+- Use HTTPS. Serve `.wasm` as `application/wasm`, `.js` as `text/javascript` and `.webmanifest` as `application/manifest+json`. Enable Brotli or gzip for JavaScript, CSS and WebAssembly.
 - Cache hashed files in `assets/` as immutable. Revalidate `index.html` and unversioned files, including models, images and sounds.
 - Browsers connect directly to the [public Subduction relay](https://automerge.org/docs/tutorial/network-sync/) by default. If you set a Content Security Policy, allow `wss://subduction.sync.inkandswitch.com` in `connect-src`, same-origin workers and WebAssembly execution. The public service is experimental. For production, set `VITE_SYNC_URL` to your own `wss://` Subduction relay **before building**.
 
-Run `pnpm preview:static` to [preview the build locally](http://127.0.0.1:4211/). With Playwright Chromium installed, `pnpm test:static` rebuilds the ZIP and checks the campaign and practice room at two mount paths using a temporary local relay.
+Run `pnpm preview:static` to [preview the build locally](http://127.0.0.1:4211/). With Playwright Chromium installed, `pnpm test:static` rebuilds the ZIP and checks the campaign, practice, installability and offline retry at two mount paths using a temporary local relay.
 
 ### Publish to Cloudflare Workers
 
@@ -71,6 +71,12 @@ The same link works throughout the game. Friends can drop in on a working shift,
 The default build connects directly to the [public Automerge community relay](https://automerge.org/docs/tutorial/network-sync/) at `wss://subduction.sync.inkandswitch.com`. It is an experimental service for development and demos. Shared documents can persist on the relay. Keep sensitive information out of rooms.
 
 `pnpm start` serves the static build on loopback port 4210. `pnpm dev` rebuilds before starting. If using port forwarding, forward only the website port. No local WebSocket port is required. To play across computers, each browser needs access to the website and the public relay. If the players have different local site addresses, open the same room by copying the invite's hash fragment onto each player's own site URL.
+
+### Install Santa Survivor
+
+Click the **ⓘ** beside **Controls** in the waiting room to see the build, source code and recent changes. Choose **Install Santa Survivor** there when offered, or use your browser’s install menu.
+
+The app requests fullscreen at launch. If it opens in a window, press **L**. Launching the app starts a fresh room. Use the original invite to rejoin friends, or the **Combat practice** shortcut for a drill. Both modes need a connection. If you launch offline, reconnect and select **Try again** to reopen the same address.
 
 ### Using a different relay
 

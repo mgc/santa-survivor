@@ -151,8 +151,10 @@ pnpm dev
 | `pnpm test:race` | Live replicas on a private relay exercise concurrent station use, pickups, refunds, joins and replay. |
 | `pnpm test:coop` | Rebuild, run races, six-seat reservation tests and campaign projection checks, then run compiled browser workers against an isolated relay. |
 | `EVIDENCE_DIR=.work/workshop-check pnpm test:workshop` | Two Playwright views verify the pooled Workbench, mill handoff, folding sound, overflow and pickup. The staged browser fixture runs production peers in Node to control placement and time. |
-| `pnpm test:static` | Rebuild static output and exercise campaign and practice at root and nested mount paths. |
+| `pnpm test:static` | Check the ZIP, installability, campaign, practice and offline retry at root and nested mount paths. |
 
 For browser checks install Playwright Chromium and use the project’s Xvfb launcher where the script calls for it. Staged tests in [browser-game.mjs](../tests/browser-game.mjs) and [fixture.ts](../tests/fixture.ts) provide setup controls outside the shipped client.
+
+**Installation.** The [manifest](../public/manifest.webmanifest) uses the deployment directory for its start URL, default app ID and scope. This keeps invites out of launcher shortcuts. Run `node scripts/app-icons.mjs` to rebuild the launcher icons from the toy car. The [service worker](../public/sw.js) handles failed navigations to the game with a retry page. It leaves asset loading, live room state and relay traffic alone.
 
 **Publishing.** [scripts/static.mjs](../scripts/static.mjs) builds with a relative asset base into `dist/` and produces `santa-survivor.zip`. The static build accepts a secure `wss://` override at build time. Serve the contents of `dist/` with WebAssembly support. `pnpm run deploy:worker` rebuilds and publishes those files via [Wrangler](../wrangler.jsonc). Cloudflare hosts the assets. The browser Web Worker runs the simulation and the Subduction relay handles synchronization.
