@@ -3,7 +3,7 @@ import { tune } from './game/rules.ts'
 import type { World } from './game/world.ts'
 import type { Elf } from './game/player.ts'
 import { snowHeight } from './snow.ts'
-import { dist } from './game/geometry.ts'
+import { dist, type Vec } from './game/geometry.ts'
 import { alpine } from './alpine.ts'
 import { elevation, trailDistance, routes, limits } from './game/terrain.ts'
 import {
@@ -20,6 +20,14 @@ import {
   type Patch,
 } from './game/yard.ts'
 import { Models, glow, radial, random } from './models.ts'
+import {
+  furthest,
+  nearest,
+  groveDetail,
+  timberDetail,
+  treeDepth,
+  treeMaterial,
+} from './tree-lod.ts'
 
 // The shape and angle of the carvings are reused by the shallow
 // reflection. No second camera or scene pass is needed for the water.
@@ -559,10 +567,19 @@ export function landmarks(scene: T.Scene, m: Models, shade: T.Texture, tracks: T
   function landmark(mesh: T.Mesh, x = mesh.position.x, z = mesh.position.z) {
     silhouettes.push({ mesh, x, z, full: mesh.geometry, far: m.geometry(mesh.name + 'Far') })
   }
-  landmark(add('HollyTree', orchard.x, orchard.z, 1, 0, branch))
-  const stand = new T.InstancedMesh(m.geometry('BirchPair'), branch, birches.length)
+  const close = treeMaterial(branch, undefined, groveDetail)
+  const distant = treeMaterial(m.painted, groveDetail)
+  const shadow = treeDepth(m.treeEye, groveDetail)
+  const holly = add('HollyTree', orchard.x, orchard.z, 1, 0, close)
+  const hollyFar = add('HollyTreeFar', orchard.x, orchard.z, 1, 0, distant)
+  holly.customDepthMaterial = shadow
+  hollyFar.receiveShadow = hollyFar.castShadow = false
+  const stand = new T.InstancedMesh(m.geometry('BirchPair'), close, birches.length)
+  const standFar = new T.InstancedMesh(m.geometry('BirchPairFar'), distant, birches.length)
   stand.name = 'BirchPair'
+  standFar.name = 'BirchPairFar'
   stand.receiveShadow = stand.castShadow = true
+  stand.customDepthMaterial = shadow
   const pose = new T.Object3D()
   const birchPoses = birches.map(([x, z], i) => {
     pose.position.set(x, elevation(x, z), z)
@@ -570,10 +587,14 @@ export function landmarks(scene: T.Scene, m: Models, shade: T.Texture, tracks: T
     pose.rotation.y = r() * 6
     pose.updateMatrix()
     stand.setMatrixAt(i, pose.matrix)
+    standFar.setMatrixAt(i, pose.matrix)
     return pose.matrix.clone()
   })
-  scene.add(stand)
-  landmark(stand, -47, -19)
+  // Cache bounds for the whole grove even if the first snapshot already
+  // has stumps. Restoring a tree must also restore it at the screen edge.
+  stand.computeBoundingSphere()
+  standFar.computeBoundingSphere()
+  scene.add(stand, standFar)
   landmark(m.make('HollowBridge', scene, bridge.x, bridge.h, bridge.z, 1, bridgeSnow(m, tracks)))
   const waterline = bridge.h - 0.939
   for (const [dx, dz, w, h] of [
@@ -800,12 +821,21 @@ export function landmarks(scene: T.Scene, m: Models, shade: T.Texture, tracks: T
   return (now: number, me: Elf, eye: T.Vector3, s: World) => {
     if (counts !== s.patches) {
       counts = s.patches
-      stand.count = 0
-      for (const [i, tree] of birchTrees.entries()) {
-        if (counts[tree.id] !== 0) stand.setMatrixAt(stand.count++, birchPoses[i])
+      for (const batch of [stand, standFar]) {
+        batch.count = 0
+        for (const [i, tree] of birchTrees.entries()) {
+          if (counts[tree.id] !== 0) batch.setMatrixAt(batch.count++, birchPoses[i])
+        }
+        batch.instanceMatrix.needsUpdate = true
       }
-      stand.instanceMatrix.needsUpdate = true
     }
+    // Each birch has its own transition. Keep each batch while at least
+    // one tree could use that representation.
+    const orchardRange = dist(eye, orchard)
+    holly.visible = orchardRange < furthest(groveDetail)
+    hollyFar.visible = orchardRange > nearest(groveDetail)
+    stand.visible = birchTrees.some((p) => dist(p, eye) < furthest(groveDetail))
+    standFar.visible = birchTrees.some((p) => dist(p, eye) > nearest(groveDetail))
     water(now)
     // Treat the twisted arch as one piece. A circular cutaway through its
     // layered bark would expose the inside as you pass a support. Leave
@@ -919,7 +949,9 @@ function wisp(scene: T.Scene, patch: Patch, index: number) {
 }
 export function resources(scene: T.Scene, m: Models) {
   const wisps = patches.filter((p) => p.item === 'wisp').map((p, i) => wisp(scene, p, i))
-  const pine = m.canopy(m.painted)
+  const pine = treeMaterial(m.canopy(m.painted), undefined, timberDetail)
+  const timberFar = treeMaterial(m.painted, timberDetail)
+  const timberShadow = treeDepth(m.treeEye, timberDetail)
   const rock = granite(m),
     copper = granite(m, true)
   const sites = patches.filter((p) => !p.starter && p.item !== 'berry' && p.item !== 'wisp')
@@ -949,9 +981,12 @@ export function resources(scene: T.Scene, m: Models) {
     }
     if (p.item === 'wood') {
       const mesh = m.make('MarkedPine', scene, p.x, y, p.z, 1.13, pine)
-      mesh.rotation.y = i * 0.99
+      const crown = m.make('MarkedPineMid', scene, p.x, y, p.z, 1.13, timberFar)
+      mesh.rotation.y = crown.rotation.y = i * 0.99
+      mesh.customDepthMaterial = timberShadow
+      crown.castShadow = crown.receiveShadow = false
       const spent = m.make('CutStump', scene, p.x, y, p.z, 1.13)
-      return { p, mesh, spent, height: 1.781, crown: mesh }
+      return { p, mesh, spent, height: 1.781, crown }
     }
     if (p.item === 'ore') {
       m.place('VeinRock', p.x, y, p.z, 1, i, 0xffffff, true, rock)
@@ -1001,19 +1036,19 @@ export function resources(scene: T.Scene, m: Models) {
   )
   gems.frustumCulled = false
   scene.add(gems)
-  return (s: World, me: Elf, now: number) => {
+  return (s: World, me: Elf, now: number, eye: Vec = me) => {
     for (const f of wisps) f(s, me, now)
     let n = 0
     for (const { p, mesh, spent, height, crown } of views) {
       const d = dist(me, p)
       const remaining = s.phase === 'waiting' ? p.capacity : s.patches[p.id]
-      mesh.visible = !!remaining && d < (p.tool === 'axe' ? 103 : 38)
       if (spent) spent.visible = !remaining && d < 54
-      if (!mesh.visible) continue
       if (crown) {
-        crown.geometry = m.geometry(d < 31 ? 'MarkedPine' : 'MarkedPineMid')
-        crown.castShadow = d < 39
-      }
+        const range = dist(eye, p)
+        mesh.visible = !!remaining && range < furthest(timberDetail)
+        crown.visible = !!remaining && range > nearest(timberDetail)
+      } else mesh.visible = !!remaining && d < 38
+      if (!mesh.visible) continue
       if (mesh instanceof T.Group) {
         const logs = Math.ceil((remaining * mesh.children.length) / p.capacity)
         mesh.children.forEach((child, j) => {

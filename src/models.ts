@@ -28,6 +28,7 @@ export class Models {
   paint = new T.Texture()
   daylight = { value: 1 }
   eyeTarget = { value: new T.Vector3() }
+  readonly treeEye = new T.Vector2()
   private scenery: ((x: number, z: number, dx: number, dz: number) => void)[] = []
   // Hollow out just the obstructing foreground foliage along the boom.
   // All boughs and garlands share the same cutoff, including the tiny bulbs.

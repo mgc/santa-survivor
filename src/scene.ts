@@ -56,6 +56,7 @@ export async function build(
     // Some drivers defer pipeline setup until the first actual draw, even
     // after compileAsync. Pay that cost during loading on one hidden pixel.
     prepare(camera: T.Camera) {
+      environment.prepare()
       trail.prepare()
       powderFX.prepare(camera)
       assaultFX.prepare(camera)

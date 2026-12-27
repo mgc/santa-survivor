@@ -1,4 +1,5 @@
 import { browserGame } from './browser-game.mjs'
+import { build } from 'vite'
 // Stage both cameras around the trail. The sixteen cuts, dropped loads and
 // returning the axe to hand all use the same controls as a live crew.
 import {
@@ -23,6 +24,26 @@ import { patches } from '../src/game/yard.ts'
 const game = await browserGame({ staged: true })
 const d = await driver(game)
 try {
+  // Exercise the real shader in a separate canvas with and without MSAA.
+  // Keep all probe code and synchronous readbacks out of the game bundle.
+  const [probe] = await build({
+    configFile: false,
+    publicDir: false,
+    logLevel: 'error',
+    build: {
+      write: false,
+      lib: { entry: 'tests/spruce-probe.ts', name: 'SpruceProbe', formats: ['iife'] },
+    },
+  })
+  const page = await d.browser.newPage()
+  await page.route(game.url, (route) => route.fulfill({ contentType: 'text/html', body: '<body>' }))
+  await page.goto(game.url)
+  await page.addScriptTag({ content: probe.output[0].code })
+  for (const aa of [true, false]) {
+    const samples = await page.evaluate((enabled) => window.SpruceProbe.probe(enabled), aa)
+    console.log('Spruce coverage passed with', samples, 'MSAA samples')
+  }
+  await page.close()
   const [red, blue] = await d.pair(1408, 792)
   const room = game.room
   await ready(d.crew)
