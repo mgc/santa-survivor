@@ -25,6 +25,7 @@ const run = (...args) => execFileSync('pnpm', args, { cwd: folder, stdio: 'inher
 try {
   for (const name of [
     'index.html',
+    'art/sun.json',
     'public',
     'src',
     'tests',
