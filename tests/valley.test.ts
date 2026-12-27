@@ -91,11 +91,16 @@ test('each stroke drops one piece, with four separate pickups to fill both hands
     a.hand = { id: ++s.serial, kind: tool }
     const held = a.hand
     t.ok('a', 'e')
+    assert.equal(s.patches[site.id], site.capacity)
+    assert.equal(s.dropped.length, 0)
+    t.ok('a', 'click', { choice: site.id }, a.yaw, 0)
     assert.equal(a.hand, held)
     assert.equal(s.dropped.length, 1)
     assert.equal(target(a, s)?.kind, 'gather')
     t.advance(tune.flight - 1)
     assert.equal(target(a, s)?.kind, 'gather')
+    t.ok('a', 'e', {}, a.yaw, 0)
+    assert.equal(a.hand, held)
     t.advance(1)
     assert.equal(target(a, s)?.kind, 'drop')
     for (let i = 1; i < tune.capacity; i++) {
@@ -125,6 +130,26 @@ test('each stroke drops one piece, with four separate pickups to fill both hands
     assert.equal(s.patches[site.id], site.capacity - tune.capacity)
     a.hand = { id: ++s.serial, kind: 'bundle', items: ['stone'] }
     assert.match(target(a, s)?.blocked ?? '', /Unload your bundle/)
+  }
+})
+
+test('a late E after another player takes the drop never starts a second swing', () => {
+  for (const tool of ['axe', 'pickaxe'] as const) {
+    const t = new Trial()
+    const { a, s } = t
+    const site = patches.find((q) => q.tool === tool)!
+    t.by('a', site)
+    a.hand = { kind: tool, id: ++s.serial }
+    t.ok('a', 'click', { choice: site.id })
+    t.advance(tune.chopDelay)
+    assert.equal(target(a, s)?.kind, 'drop')
+    t.by('b', s.dropped[0], 0, 0.8)
+    t.ok('b', 'e')
+    t.ok('a', 'e', {}, a.yaw, 0)
+    assert.equal(s.dropped.length, 0)
+    assert.equal(s.patches[site.id], site.capacity - 1)
+    t.ok('a', 'click', { choice: site.id }, a.yaw, 0)
+    assert.equal(s.patches[site.id], site.capacity - 2)
   }
 })
 

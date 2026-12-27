@@ -205,10 +205,13 @@ try {
     t.pose(0, site.x - 1.9 * Math.sin(yaw), site.z + 1.9 * Math.cos(yaw), yaw)
     const label = tool === 'axe' ? 'Chop oak wood' : 'Mine ore'
     await text('#prompt', label)
+    await text('#prompt kbd', 'Click')
     await text('#context', label)
+    const before = t.s.patches[site.id]
+    await key('e')
     // Let the follow camera catch up to this fixture's move to the trail.
     await sleep(1050)
-    const before = t.s.patches[site.id]
+    assert.equal(t.s.patches[site.id], before)
     await tap()
     await until(() => red.s.dropped.some((d) => d.source === site.id))
     assert.equal(red.p.hand?.kind, tool)
@@ -217,6 +220,7 @@ try {
     await sleep(165)
     await shot(red, site.item + '-air')
     await text('#prompt', tool === 'axe' ? 'Pick up log' : 'Pick up ore')
+    await text('#prompt kbd', 'E')
     await text('#context', label)
     await shot(red, site.item + '-landed')
     await until(() => red.s.now - red.p.chopAt >= tune.chopDelay)

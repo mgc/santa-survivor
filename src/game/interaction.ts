@@ -309,8 +309,8 @@ export function target(p: Elf, s: World): Target | undefined {
     return { kind: 'drop', pos: drop, drop, label: 'Pick up ' + itemName(drop.item), blocked: full }
 }
 
-// E can reach just behind a turning elf. Cutting with the mouse needs
-// a tree or vein in front of the camera as well as the usual E prompt.
+// A pickup can be just behind a turning elf. Tool strikes require a
+// tree or vein in front of the camera.
 export function toolSite(p: Elf, q?: Target) {
   const patch = q?.cut ?? q?.patch
   if (
@@ -331,6 +331,9 @@ export function use(p: Elf, s: World, site?: string, paper?: string) {
     if (q?.cut) q = { kind: 'gather', patch: q.cut, pos: q.cut, label: harvestLabel(q.cut) }
   }
   if (!q || q.blocked || q.menu) return q?.blocked
+  // E must never start a swing, even if a teammate just took the last
+  // drop. Leave the next click or pickup available immediately.
+  if (site === undefined && q.patch?.tool) return
   p.useAt = s.now
   p.aim = bearing(p, q.pos)
   p.face = p.aim

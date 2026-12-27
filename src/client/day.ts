@@ -289,14 +289,19 @@ function prompt(s: World, p: Elf, q: Target, paper: Finish) {
         : 'Q · Lift a friend · Rider picks with E'
     return '<span>Pinecone · ' + n + ' elves<small>' + hint + '</small></span>'
   }
-  if (q.patch?.tool && !q.blocked)
+  if (q.patch?.tool && !q.blocked) {
+    if (!toolSite(p, q))
+      return q.patch.tool === 'axe'
+        ? '<span>Face the oak to chop</span>'
+        : '<span>Face the vein to mine</span>'
     return (
-      '<kbd>E</kbd><span>' +
+      '<kbd>Click</kbd><span>' +
       q.label +
       '<small>' +
       s.patches[q.patch.id] +
       ' left · Pick up each piece with E</small></span>'
     )
+  }
   if (q.blocked && q.patch?.tool && t?.kind === 'bundle')
     return (
       '<span>Unload at the chest or a sled<small>' +
@@ -660,6 +665,8 @@ export function dayView(camera: Camera, paper: { readonly current: Finish }) {
         clamp(pt.y, innerHeight * (atTable ? 0.166 : 0.22), innerHeight * 0.42),
       )
     }
+    // A foe in reach takes priority over chopping or mining.
+    if (swing && q?.patch?.tool && !q.blocked) q = undefined
     const at = q?.pos ?? swing ?? opponent
     tip.hidden = !at
     if (!at) return stats ? station : undefined
