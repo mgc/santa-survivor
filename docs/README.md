@@ -153,7 +153,7 @@ The design favors immediate local actions. Simultaneous hits and stock changes a
 
 ## Combat practice
 
-Run `pnpm preview:bow` for a private [bow practice room](http://127.0.0.1:4270/?practice&bow) with a local relay. Press **Enter** to face the bear. Hold left mouse or **C** until the sight closes and turns gold. Release to shoot or right-click to cancel.
+Run `pnpm preview:bow` for [bow practice](http://127.0.0.1:4270/?practice&bow). It uses the standard public Automerge relay. Forward only port 4270 if the browser runs on a different machine. Press **Enter** to face the bear. Hold left mouse or **C** until the sight closes and turns gold. Release to shoot or right-click to cancel.
 
 Run `pnpm wolf` and open the [practice room](http://127.0.0.1:4210/?practice). Play solo or press **I** to invite a friend. Click a tab or use **← / →** to choose the shared encounter. Choose your gear by clicking a button or pressing **1** Axe, **2** Sword, **3** Candy cane, **4** Mittens, **5** Bow, **6** Shotgun, **7** Grenade or **8** Pickaxe. **Enter** starts or retries the fight. **R** returns everyone to the menu, keeping each player's selection. A spent grenade leaves you in mittens until you retry.
 
