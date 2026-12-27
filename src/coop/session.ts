@@ -1,4 +1,5 @@
 import type { World } from '../game/world.ts'
+import { readSnapshot } from './snapshot.ts'
 
 type Events = {
   snap: (s: World) => void
@@ -42,14 +43,17 @@ export class Session {
         this.handlers.leave?.()
       }
       this.worker.onerror = (e) => fail(e.message)
+      let previous: World | undefined
       this.worker.onmessage = ({ data: { type, data } }) => {
         if (type === 'error') return fail(data)
         if (type === 'join') {
           this.roomId = data.roomId
           this.sessionId = data.sessionId
           resolve(this)
-        } else if (type === 'snap') this.handlers.snap?.(data)
-        else if (type === 'blocked') this.handlers.blocked?.(data)
+        } else if (type === 'snap') {
+          previous = readSnapshot(data, previous)
+          this.handlers.snap?.(previous)
+        } else if (type === 'blocked') this.handlers.blocked?.(data)
         else if (type === 'drop') this.handlers.drop?.()
         else if (type === 'reconnect') this.handlers.reconnect?.()
       }

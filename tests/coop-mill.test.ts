@@ -167,6 +167,10 @@ test('a guest taking over after an early pickup settles the pending job once', (
   const pending = blue.commit()
   assert.equal(pending.world.mill.running?.id, id)
   assert.equal(pending.world.players.blue.hand?.id, id)
+  // The guest keeps its local pickup across cached ticks. Only the
+  // document still shows the pending job until a coordinator settles it.
+  assert.equal(blue.commit().world.mill.running?.id, id)
+  assert.equal(blue.s.mill.running, null)
   // No response from the old coordinator before this guest takes over.
   blue.game.coordinator = true
   blue.game.step(finish + 100)

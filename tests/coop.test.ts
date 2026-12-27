@@ -412,3 +412,53 @@ test('first cuts on the same tree merge, and a contested final cut drops just on
   assert.equal(late.replica.s.patches[tree.id], 0)
   assert.equal(late.projection.changes(late.replica).length, 0)
 })
+
+test('an unchanged world still commits counters and calendar, and a remote read replaces the baseline', () => {
+  const g = room()
+  const s = g.s
+  const wolf = spawnEnemy(s, 'wolf', s.players.red)
+  const out = new Projection()
+  const base = A.from(createDoc(g, 'red'))
+  out.remember(g)
+  assert.deepEqual(out.changes(g), [])
+  s.stock.wood++
+  wolf.hp--
+  g.resumeCalendar(0, 1200)
+  const doc = commit(base, out, g)
+  assert.equal(doc.stock.wood.value, s.stock.wood)
+  assert.equal(doc.enemies[wolf.id].damage.value, 1)
+  assert.equal(doc.calendar.waveAt, 1200)
+  assert.deepEqual(out.changes(g), [])
+
+  const wood = s.patches.wood
+  const remote = A.change(doc, (d) => {
+    d.world.patches.wood--
+  })
+  out.read(g, remote, s.now)
+  assert.equal(s.patches.wood, wood - 1)
+  // Return to exactly the cached value from before the remote update.
+  s.patches.wood = wood
+  assert.equal(commit(remote, out, g).world.patches.wood, wood)
+  assert.deepEqual(out.changes(g), [])
+})
+
+test('a cached projection ignores passive healing but commits a subsequent hit', () => {
+  const g = room()
+  const p = g.s.players.red
+  p.hp = 60
+  const doc = A.from(createDoc(g, p.id))
+  const out = new Projection()
+  out.remember(g)
+  for (const hp of [60, 70, 80]) {
+    p.hp = hp
+    assert.deepEqual(out.changes(g), [])
+    assert.equal(p.hp, hp)
+  }
+  // Taking damage can still leave more health than the last published value.
+  p.hp = 75
+  p.hitAt = ++g.s.now
+  const updated = commit(doc, out, g)
+  assert.equal(updated.world.players.red.hp, 75)
+  assert.equal(updated.world.players.red.hitAt, p.hitAt)
+  assert.deepEqual(out.changes(g), [])
+})

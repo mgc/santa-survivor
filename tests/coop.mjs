@@ -6,6 +6,7 @@ import { chromium } from 'playwright'
 import { preview } from 'vite'
 import { relay } from '../scripts/relay.ts'
 import { Shift } from '../src/game/shift.ts'
+import { readSnapshot } from '../src/coop/snapshot.ts'
 import { createDoc } from '../src/coop/state.ts'
 
 const sync = await relay(0)
@@ -15,6 +16,7 @@ try {
   const page = await browser.newPage()
   page.setDefaultTimeout(12000)
   page.on('console', (e) => console.log(e.text()))
+  await page.addInitScript({ content: `window.readSnapshot = ${readSnapshot}` })
   await page.goto(server.resolvedUrls.local[0] + 'car.svg')
   await page.evaluate(
     ({ file, url }) => {
@@ -25,7 +27,7 @@ try {
         worker.onerror = (e) => console.error(e.message)
         worker.onmessage = ({ data: { type, data } }) => {
           if (type === 'ready') worker.postMessage({ room, id, url, practice })
-          if (type === 'snap') worker.s = data
+          if (type === 'snap') worker.s = readSnapshot(data, worker.s)
           if (type === 'join') worker.room = data.roomId
           if (type === 'error') console.error(data)
         }
