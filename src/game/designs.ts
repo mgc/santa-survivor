@@ -56,7 +56,7 @@ export const designs: Record<Design, Plan> = {
   mechanical: toy(
     'Mechanical toys',
     3,
-    'Make robots with oak wood and ore. Shorter orders from day 3.',
+    'Make robots with wood and ore. Shorter orders from day 3.',
     'pickaxe',
   ),
   electronic: toy(

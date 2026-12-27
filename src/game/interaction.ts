@@ -94,7 +94,7 @@ function atStation(p: Elf, s: World, k: Station): Target {
 
 export function harvestLabel(a: Patch) {
   if (a.tool && a.item === 'stick') return 'Chop sticks'
-  if (a.tool) return a.tool === 'axe' ? 'Chop oak wood' : 'Mine ore'
+  if (a.tool) return a.tool === 'axe' ? 'Chop wood' : 'Mine ore'
   return 'Take ' + ingredients[a.item].singular
 }
 

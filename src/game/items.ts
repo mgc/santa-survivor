@@ -1,7 +1,7 @@
 // Only serializable data crosses the room boundary. A toy is never converted to
 // a stock number, even after wrapping. Its serial stays on the tag for life.
 export const ingredients = {
-  wood: { singular: 'oak wood', plural: 'oak wood' },
+  wood: { singular: 'wood', plural: 'wood' },
   berry: { singular: 'berry', plural: 'berries' },
   stick: { singular: 'stick', plural: 'sticks' },
   stone: { singular: 'stone', plural: 'stones' },

@@ -201,7 +201,7 @@ try {
       crew[0].pack = [null, null, null]
     })
     t.pose(0, site.x - 1.9 * Math.sin(yaw), site.z + 1.9 * Math.cos(yaw), yaw)
-    const label = tool === 'axe' ? 'Chop oak wood' : 'Mine ore'
+    const label = tool === 'axe' ? 'Chop wood' : 'Mine ore'
     await text('#prompt', label)
     await text('#prompt kbd', 'Click')
     await text('#context', label)

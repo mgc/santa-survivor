@@ -256,8 +256,8 @@ function supply(s: World, p: Elf, kind: Product | 'axe' | 'pickaxe'): Guide {
       tip:
         first.tool === 'axe'
           ? first.z < -14 && p.z > -10 && Math.abs(p.x) < 22
-            ? 'Chop oak wood · Take the lane between the buildings.'
-            : 'Chop oak wood with a click. Pick up each log with E.'
+            ? 'Chop wood · Take the lane between the buildings.'
+            : 'Chop wood with a click. Pick up each log with E.'
           : 'Mine ore with a click. Pick up each piece with E.',
     }
   if (canStow(p.hand) && (!first || first.tool) && (tool || !p.pack.includes(null))) {
@@ -297,10 +297,10 @@ function prepare(s: World, p: Elf): Guide {
     return {
       ...wood,
       tip: wood.tool
-        ? 'Chop oak wood for tomorrow.'
+        ? 'Chop wood for tomorrow.'
         : timeForCar
-          ? 'Gather oak wood for another present.'
-          : 'Gather oak wood for tomorrow.',
+          ? 'Gather wood for another present.'
+          : 'Gather wood for tomorrow.',
     }
   if (wood && extras) return supply(s, p, 'car')
   const berries = destination('berry', s, p)
@@ -325,9 +325,9 @@ function toolDestination(s: World, p: Elf): Guide | undefined {
       ...mark(
         site,
         item,
-        tool === 'axe' ? 'Oak wood' : 'Ore',
+        tool === 'axe' ? 'Wood' : 'Ore',
         tool === 'axe'
-          ? 'Chop oak wood at a tall tree. Smaller trees give sticks.'
+          ? 'Chop wood at a tall tree. Smaller trees give sticks.'
           : 'Click to mine ore. Pick up each piece with E.',
       ),
       tool,

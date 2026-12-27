@@ -79,7 +79,7 @@ export async function relay(d, report) {
     )
     const lessons = await Promise.all(
       crew.map(async (a) => {
-        const match = at === a.p.name || at === 'snow' || at === 'chute' ? tip : 'Gather 2 oak wood'
+        const match = at === a.p.name || at === 'snow' || at === 'chute' ? tip : 'Gather 2 wood'
         const hint = a.page.locator('#lesson')
         await hint.filter({ hasText: match }).waitFor({ state: 'visible', timeout: 3500 })
         return [a.p.name, await hint.innerText()]
@@ -197,7 +197,7 @@ export async function relay(d, report) {
   await agree(crew, (a) => a.s.made === 2 && a.s.delivered === 2 && a.s.parked[1]?.id === second)
   await Promise.all(
     crew.map(async (a) => {
-      await a.page.locator('#lesson').filter({ hasText: 'Gather 2 oak wood' }).waitFor()
+      await a.page.locator('#lesson').filter({ hasText: 'Gather 2 wood' }).waitFor()
       await a.page.locator('#context').filter({ hasText: 'Hide guide' }).waitFor()
     }),
   )

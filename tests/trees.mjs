@@ -81,7 +81,7 @@ try {
     assert.equal(q.blocked, undefined)
     assert.equal(red.s.patches[site.id], site.capacity)
     const prompt = red.page.locator('#prompt')
-    await prompt.getByText('Chop oak wood').waitFor({ state: 'visible' })
+    await prompt.getByText('Chop wood').waitFor({ state: 'visible' })
     assert.equal(
       await prompt.locator('small').textContent(),
       site.capacity + ' left · Pick up each piece with E',
@@ -98,7 +98,7 @@ try {
     if (i === 3) await capture(red, 'last-log')
     assert.equal(target(red.p, red.s)?.patch?.id, cut.site)
     // A snapshot can arrive while the browser is still equipping the axe.
-    await red.page.locator('#prompt').getByText('Chop oak wood').waitFor({ state: 'visible' })
+    await red.page.locator('#prompt').getByText('Chop wood').waitFor({ state: 'visible' })
     await cutLoad(red, site, 4, async () => {
       await agree(d.crew, (a) => a.s.dropped.filter((d) => d.source === cut.site).length === 4)
       if (!i) await Promise.all([capture(red, 'loose-logs'), capture(blue, 'loose-logs-side')])

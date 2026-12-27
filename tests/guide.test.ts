@@ -179,7 +179,7 @@ test('Day one tracks the requested handoffs. Extra drops respect a map pin', () 
   s.delivered = 0
   s.patches.wood = 4
   const locate = () => guidance(s, p, [], 'wood')
-  assert.equal(locate()?.label, 'Oak wood')
+  assert.equal(locate()?.label, 'Wood')
   const toy = { kind: 'car' as const, id: ++s.serial }
   s.mill.output.push(toy)
   assert.equal(locate()?.label, 'Mill chute')
@@ -197,7 +197,7 @@ test('Day one tracks the requested handoffs. Extra drops respect a map pin', () 
   assert.equal(locate()?.label, 'Parcel')
   assert.equal(learning(s), true)
   s.delivered = s.orders[0].done = 3
-  assert.equal(locate()?.label, 'Oak wood')
+  assert.equal(locate()?.label, 'Wood')
   assert.equal(guidance(s, p, [])?.label, 'Parcel')
   assert.equal(guidance(s, p, [], undefined, false, true), undefined)
   assert.equal(learning(s), true)
@@ -266,7 +266,7 @@ test('First-day teammates start another car while a friend wraps, even after two
   assert.match(guidance(s, blue, [p])!.tip, /Queue a car/)
   s.stock.wood = 0
   s.patches.wood = 6
-  assert.match(guidance(s, blue, [p])!.tip, /Gather 2 oak wood/)
+  assert.match(guidance(s, blue, [p])!.tip, /Gather 2 wood/)
   p.hp = 0
   assert.match(guidance(s, blue, [p])!.label, /Revive/)
 })

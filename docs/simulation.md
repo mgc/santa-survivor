@@ -48,17 +48,17 @@ A higher setting also raises the reinforcement cap and damage to defenses. Diffi
 
 | Recipe | Inputs | Base cycle | Assist |
 | --- | --- | ---: | --- |
-| Wooden car | 2 oak wood | 11 s | Saw |
-| Berry train | 2 oak wood, 1 berry | 12 s | Saw |
+| Wooden car | 2 wood | 11 s | Saw |
+| Berry train | 2 wood, 1 berry | 12 s | Saw |
 | Pine bird | 2 sticks, 1 pinecone | 12 s | Saw |
-| Mechanical robot | 1 oak wood, 1 ore | 15 s | Screwdriver |
+| Mechanical robot | 1 wood, 1 ore | 15 s | Screwdriver |
 | Game console | 2 ore, 1 wisp | 7 s | Soldering iron |
 
 [Recipes and per-unit crafts](../src/game/recipes.ts), [Snowflake costs and requirements](../src/game/designs.ts), [machine timing](../src/game/machine.ts), [matching and scoring](../src/game/orders.ts) and [global tuning](../src/game/rules.ts) supply the data for both rules and interface.
 
 ### Travel and orders
 
-[The planner](../src/game/planner.ts) starts with targets of 3, 4, 6, 7 and 9. It multiplies by `(crew / 2) ^ 0.58`, rounds and caps this base at 16. From day three, each locked toy family adds two basic deliveries. The preview changes with every purchase and undo. Mechanical opens robots, electronic opens consoles. Regular oak wood orders include cars and trains. On day three, one basic slot is reserved for a pine bird, including its two sticks and a pinecone. A solo survivor needs an existing cone or bird. The game avoids demanding a lift when there is no possible partner.
+[The planner](../src/game/planner.ts) starts with targets of 3, 4, 6, 7 and 9. It multiplies by `(crew / 2) ^ 0.58`, rounds and caps this base at 16. From day three, each locked toy family adds two basic deliveries. The preview changes with every purchase and undo. Mechanical opens robots, electronic opens consoles. Regular wood orders include cars and trains. On day three, one basic slot is reserved for a pine bird, including its two sticks and a pinecone. A solo survivor needs an existing cone or bird. The game avoids demanding a lift when there is no possible partner.
 
 | Crew | Date | Both locked | One unlocked | Both unlocked |
 | ---: | --- | ---: | ---: | ---: |

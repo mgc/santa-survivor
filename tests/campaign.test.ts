@@ -107,7 +107,7 @@ test('station authority rejects distant use, missing designs, invalid quantities
   s.stock.stick = 1
   t.ok('a', 'queue', queue)
   assert.equal(s.stock.wood, 0)
-  assert.match(t.send('b', 'craft', { choice: 'barricade' })!, /1 oak wood/)
+  assert.match(t.send('b', 'craft', { choice: 'barricade' })!, /1 wood/)
   assert.equal(s.stock.stick, 1)
   assert.match(t.send('a', 'cancel', { id: s.mill.running!.id })!, /waiting/)
   assert.equal(s.stock.wood, 0)

@@ -209,7 +209,7 @@ try {
   assert(pine)
   await near(red, pine, 0, 1.7)
   await red.page.locator('#prompt').filter({ hasText: 'Chop sticks' }).waitFor()
-  await red.page.locator('#guide:visible').filter({ hasText: 'Oak wood' }).waitFor()
+  await red.page.locator('#guide:visible').filter({ hasText: 'Wood' }).waitFor()
   await shot(red, 'small-tree')
   for (let i = 1; i <= 4; i++) {
     await until(() => red.s.now - red.p.chopAt >= tune.chopDelay)

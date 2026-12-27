@@ -14,7 +14,7 @@ Allow about 33 minutes for five days of five minutes each with two minutes per n
 | Milestone | Elapsed time | Elf | What they tried or said |
 | --- | --- | --- | --- |
 | Creates the invite, selects the difficulty and gets everyone ready | Before shift | | |
-| Picks up oak wood | | | |
+| Picks up wood | | | |
 | Supplies the mill from the chest, held bundle or both | | | |
 | Queues the first toy | | | |
 | Takes a loose toy | | | |
