@@ -200,6 +200,26 @@ test('a winning practice hit between ticks finishes the score and freezes the fi
   assert.equal(boss.attackAt, 0)
 })
 
+test('shooting the whole flock completes practice without waiting for another dive', () => {
+  const room = new Sparring()
+  const p = room.join('a', 10000)
+  const s = room.s
+  s.phase = 'working'
+  s.drill = 'live'
+  s.trial = { kind: 'crows', goal: 3, score: 0, kits: {} }
+  s.crows = crowRoosts.map((_, i) => perched(i))
+  p.hand = { kind: 'bow', id: ++s.serial }
+  s.deadline = s.now + 141000
+  for (const [i, perch] of crowRoosts.entries()) {
+    p.x = perch.x
+    p.z = perch.z + 2
+    room.press('a', { round: s.round, seq: i + 1, key: 'click', yaw: 0 }, s.now + 1000)
+    assert.equal(s.trial.score, i + 1)
+  }
+  assert.deepEqual(s.crows, [])
+  assert.equal(s.drill, 'won')
+})
+
 test('crow practice counts each escaped dive once and gives no credit for a hit', () => {
   const room = new Sparring()
   const p = room.join('a', 10000)

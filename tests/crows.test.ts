@@ -9,7 +9,8 @@ import {
   crowRadius,
   crowRoosts,
 } from '../src/game/crows.ts'
-import { dist } from '../src/game/geometry.ts'
+import { bearing, dist } from '../src/game/geometry.ts'
+import { shotTargets } from '../src/game/damage.ts'
 import { free } from '../src/game/movement.ts'
 import { tune } from '../src/game/rules.ts'
 import { timber } from '../src/game/yard.ts'
@@ -29,6 +30,75 @@ function waitFor(t: Trial, done: () => boolean, seconds = 6) {
 }
 
 const dive = (t: Trial) => t.s.crows.find((c) => c.mode === 'dive')
+
+test('an arrow hits the first target in range and cannot pass through an elf or cover to a perch', () => {
+  const t = ridge()
+  const { s, a, b } = t
+  const perch = crowRoosts[1]
+  a.hand = { id: ++s.serial, kind: 'bow' }
+  t.by('a', perch, 0, 28)
+  assert.deepEqual(shotTargets(s, a, 'bow'), [])
+  t.by('a', perch, 0, 6)
+  assert.deepEqual(shotTargets(s, { ...a, yaw: Math.PI }, 'bow'), [])
+  t.by('b', perch, 0, 3)
+  t.ok('a', 'click')
+  assert(b.hp < 100)
+  assert.equal(s.crows.length, 3)
+  t.by('b', timber, 8, 9)
+  s.defenses.push({
+    id: ++s.serial,
+    kind: 'barricade',
+    hp: 180,
+    fireAt: 0,
+    hitAt: 0,
+    x: a.x,
+    z: a.z - 2,
+    yaw: 0,
+  })
+  assert.deepEqual(shotTargets(s, a, 'bow'), [])
+  s.defenses = []
+  assert.deepEqual(shotTargets(s, a, 'sword'), [])
+  const view = replica(t.game)
+  t.ok('a', 'click', {}, a.yaw, 1000)
+  assert.deepEqual(
+    s.crows.map((c) => c.id),
+    [0, 2],
+  )
+  assert.equal(s.flashes.at(-1)?.height, perch.y)
+  assert.deepEqual(view.sync().crows, s.crows)
+  assert.deepEqual(view.join().crows, s.crows)
+  const calls: number[] = []
+  for (let i = 0; i < 10 * tune.hz; i++) {
+    t.step()
+    const c = dive(t)
+    if (c && c.start === s.now) calls.push(c.id)
+  }
+  assert.deepEqual(calls.slice(0, 3), [0, 2, 0])
+})
+
+test('a shotgun can hit multiple birds in its spread and a shot cancels a committed dive', () => {
+  const t = ridge()
+  const { s, a } = t
+  t.by('a', { x: 8, z: -77.5 }, 0, 0)
+  a.hand = { id: ++s.serial, kind: 'shotgun' }
+  t.ok('a', 'click', {}, 0.2)
+  assert.deepEqual(
+    s.crows.map((c) => c.id),
+    [2],
+  )
+  assert.equal(s.flashes.filter((f) => f.kind === 'crowDown').length, 2)
+  t.by('a', timber, 1, 0)
+  waitFor(t, () => !!dive(t)?.mark)
+  const at = crowPose(dive(t)!, s.now)
+  assert(dist(at, crowRoosts[2]) > 4)
+  assert.deepEqual(shotTargets(s, { ...a, yaw: bearing(a, at) }, 'axe'), [])
+  t.ok('a', 'click', {}, bearing(a, at), 0)
+  assert.equal(s.flashes.at(-1)?.height, at.y)
+  assert.deepEqual(s.crows, [])
+  t.step(5 * tune.hz)
+  assert.equal(a.hp, 100)
+  assert.deepEqual(s.crows, [])
+})
 
 test('each eligible dawn independently brings the Timber Run flock 80% of the time', () => {
   const patterns = Array<number>(8).fill(0)

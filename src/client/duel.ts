@@ -89,7 +89,7 @@ const goals = {
   bear: 'Bear defeated',
   minion: 'Guard defeated',
   santa: 'Santa driven back',
-  crows: 'Three dives cleared',
+  crows: 'Ridge cleared',
 }
 const wolfHints = {
   axe: 'Watch the eyes. Tap right-click just before the bite, then chop.',
@@ -99,6 +99,8 @@ const wolfHints = {
   mittens: 'Land two slaps together with a friend to interrupt a bite.',
 }
 function hint(kind: (typeof trials)[number], kit: PracticeKit) {
+  if (kind === 'crows' && (kit === 'bow' || kit === 'shotgun'))
+    return 'Shoot crows or avoid their dives to score three points. Aim toward a bird and fire.'
   if (kind === 'crows')
     return melee(kit)
       ? 'Avoid three dives. When the wings fold, dodge, jump or raise your weapon.'
@@ -262,6 +264,7 @@ export function practice(send: (msg: object) => void) {
       sweep: 'Swept',
       crowMiss: 'Clear!',
       crowHit: 'Pecked',
+      crowDown: 'Crow down!',
       cut: 'Hit',
       chop: 'Hit',
     }
@@ -281,7 +284,7 @@ export function practice(send: (msg: object) => void) {
     const cooldown = (at: number, delay: number) =>
       at && at + delay > now ? ' ' + ((at + delay - now) / 1000).toFixed(1) + 's' : ''
     let attack = ''
-    if (kind !== 'crows') {
+    if (kind !== 'crows' || ranged) {
       if (kit === 'mittens')
         attack = `<kbd>${keyName('F')}</kbd> Slap` + cooldown(p.swingAt, mittenDelay)
       else {

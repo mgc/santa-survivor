@@ -1,3 +1,4 @@
+import { crowPosition } from './crow-flight.ts'
 import { melee, recovery, swings, windup, combatNear, type Melee } from './duel.ts'
 import { bearing, dist, forward, type Vec } from './geometry.ts'
 import { release } from './hauling.ts'
@@ -33,10 +34,10 @@ export const bodyRadius = (kind: Enemy['kind']) =>
 
 // Foot-level obstacle traces alone miss the crest of a hill or the arched
 // bridge. Trace the shallow arc between the two actors at hand height.
-function arcFraction(a: Vec & { y?: number }, b: Vec & { y?: number }) {
+function arcFraction(a: Vec & { y?: number }, b: Vec & { y?: number; height?: number }) {
   const steps = Math.ceil(dist(a, b) * 3)
   const start = elevation(a.x, a.z) + (a.y ?? 0) + 1.04
-  const end = elevation(b.x, b.z) + (b.y ?? 0) + 1.04
+  const end = elevation(b.x, b.z) + (b.height ?? (b.y ?? 0) + 1.04)
   for (let i = 1; i < steps; i++) {
     const t = i / steps
     const height = start + (end - start) * t + Math.sin(Math.PI * t) * 0.21
@@ -53,7 +54,7 @@ export function flash(
   kind: Flash['kind'],
   at: Vec,
   from: Vec = at,
-  details?: Pick<Flash, 'victimId' | 'barrelId' | 'crowId' | 'enemyKind' | 'weapon'>,
+  details?: Pick<Flash, 'victimId' | 'barrelId' | 'crowId' | 'height' | 'enemyKind' | 'weapon'>,
 ) {
   s.flashes.push({
     id: ++s.serial,
@@ -226,12 +227,22 @@ export function flightEnd(s: World, p: Elf, k: Weapon) {
   return end
 }
 
+type CrowTarget = Vec & { id: number; crow: true; height: number }
+
 export function shotTargets(s: World, p: Elf, k: AttackItem) {
   if (k === 'grenade') return []
   const cfg = weaponStats[k]
   const ranged = k === 'bow' || k === 'shotgun'
   const friends = isToolWeapon(k) ? [] : online(s).filter((q) => q.id !== p.id)
-  const targets = [...s.enemies, ...friends, ...s.barrels]
+  const candidates: (Enemy | Elf | Barrel | CrowTarget)[] = [...s.enemies, ...friends, ...s.barrels]
+  // Like other shots, aim by bearing. Follow the bird's current height
+  // automatically and let terrain and cover block the shot as usual.
+  if (ranged)
+    for (const c of s.crows) {
+      const { x, y, z } = crowPosition(c, s.now)
+      candidates.push({ id: c.id, crow: true, x, z, height: y })
+    }
+  const targets = candidates
     .filter((q) => {
       const r = 'kind' in q ? bodyRadius(q.kind) : 0.4
       const d = dist(p, q)
@@ -287,11 +298,16 @@ export function fire(s: World, p: Elf, k: AttackItem) {
     if ('kind' in q) {
       const damage = k === 'bow' && q.kind === 'santa' ? weaponStats.shotgun.damage / 2 : cfg.damage
       strike(s, q, damage, p, push)
+    } else if ('crow' in q) {
+      s.crows = s.crows.filter((c) => c.id !== q.id)
+      flash(s, 'crowDown', q, p, { crowId: q.id, height: q.height, victimId: p.id })
     } else if ('hp' in q) hurt(s, q, Math.ceil(cfg.damage * 0.45), p)
     else ignite(s, q, p)
   }
   if (k === 'bow' || k === 'shotgun') {
-    flash(s, k, targets[0] ?? flightEnd(s, p, k), p)
+    const first = targets[0]
+    const aim = first && 'crow' in first ? { height: first.height } : undefined
+    flash(s, k, first ?? flightEnd(s, p, k), p, aim)
   }
 }
 
@@ -321,6 +337,6 @@ export function contact(s: World, p: Elf, k: Melee) {
       q.opening = 0
       m.hit = s.now
     } else if ('hp' in q) hurt(s, q, Math.ceil(weaponStats[k].damage * 0.45), p)
-    else ignite(s, q, p)
+    else if ('explosive' in q) ignite(s, q, p)
   }
 }

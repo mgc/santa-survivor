@@ -417,11 +417,15 @@ export function effects(s: T.Scene) {
             const bird = f.crowId ?? 0
             const level = (1 - T.MathUtils.smoothstep(dist(me, f), 8, 28)) * vol
             const rate = [1.08, 0.92, 0.975][bird] * jitter
-            if (state.crows[bird]?.mode === 'rise') sounds.play('wings', 0.32 * level, rate, side)
-            if (state.crows.length)
-              sounds.play(bird === 1 ? 'caw-rough' : 'caw', 0.54 * level, rate, side)
+            const crow = state.crows.find((c) => c.id === bird)
+            if (crow?.mode === 'rise') sounds.play('wings', 0.32 * level, rate, side)
+            if (crow) sounds.play(bird === 1 ? 'caw-rough' : 'caw', 0.54 * level, rate, side)
             break
           }
+          case 'crowDown':
+            sounds.play('wings', 0.38 * vol, 0.82 * jitter, side)
+            burst(f.x, y + (f.height ?? 1), f.z, 18, 1.9)
+            break
           case 'crowMiss':
             break
           case 'crowHit':
@@ -524,7 +528,7 @@ export function effects(s: T.Scene) {
               f.kind === 'turret' ? 1.45 : 1,
               pan(f.from),
             )
-            burst(f.x, y + 0.68, f.z, 16, 1.67)
+            burst(f.x, y + (f.height ?? 0.68), f.z, 16, 1.67)
           }
         }
       }

@@ -22,8 +22,13 @@ export class Sparring extends Shift {
       for (const f of s.flashes) {
         if (f.id <= this.scored || f.crowId === undefined) continue
         this.scored = f.id
-        if (f.kind === 'crowMiss' || f.kind === 'parry' || f.kind === 'block') trial.score++
+        if (f.kind === 'crowMiss' || f.kind === 'parry' || f.kind === 'block')
+          trial.divesCleared = (trial.divesCleared ?? 0) + 1
       }
+      // Count missing birds, not transient hit effects. Two elves shooting
+      // the same bird must earn just one point, even after a reconnect.
+      const kills = crowRoosts.length - s.crows.length
+      trial.score = Math.min(trial.goal, kills + (trial.divesCleared ?? 0))
     } else {
       const foe = s.enemies[0]
       trial.score = foe ? foe.maxHp - foe.hp : trial.goal

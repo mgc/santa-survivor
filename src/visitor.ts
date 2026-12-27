@@ -854,7 +854,8 @@ export function visitor(scene: T.Scene, m: Models, hand?: T.Vector3) {
       const point = (k: number) => {
         const x = mix(start.x, end.x, k),
           z = mix(start.z, end.z, k)
-        vertices.set([x, elevation(x, z) + 1.04 + Math.sin(Math.PI * k) * 0.21, z], n++ * 3)
+        const y = mix(1.04, v.height ?? 1.04, k) + Math.sin(Math.PI * k) * 0.21
+        vertices.set([x, elevation(x, z) + y, z], n++ * 3)
       }
       if (v.kind === 'bow') {
         point(f)

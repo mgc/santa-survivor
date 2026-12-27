@@ -100,7 +100,7 @@ export type Defense = Vec & {
 }
 export type Barrel = Vec & { id: number; explosive: true; explodeAt?: number; carrier?: string }
 // A crow's position is a function of this leg and the room clock. Each
-// index is permanently paired with a branch, even between swoops.
+// ID stays paired with its branch even when the flock loses a bird.
 export type Crow = {
   id: number
   mode: 'perch' | 'rise' | 'circle' | 'dive' | 'return'
@@ -157,11 +157,13 @@ export type Flash = Vec & {
     | 'caw'
     | 'crowHit'
     | 'crowMiss'
+    | 'crowDown'
     | 'wood'
     | 'ore'
   from: Vec
   barrelId?: number
   crowId?: number
+  height?: number
   enemyKind?: EnemyKind
   weapon?: Melee
   victimId?: string
@@ -173,6 +175,7 @@ export type World = {
   trial?: {
     kind: EnemyKind | 'crows'
     score: number
+    divesCleared?: number
     goal: number
     kits: Record<string, PracticeKit>
   }

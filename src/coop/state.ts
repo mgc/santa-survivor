@@ -131,24 +131,25 @@ function diff(before: unknown, after: unknown, path: string[], edits: Edit[]) {
   const at = (doc: GameDoc, keys: string[]) =>
     keys.reduce<Values>((p, k) => p[k] as Values, doc as unknown as Values)
   if (Array.isArray(before) && Array.isArray(after)) {
-    // Placed sleds stay in insertion order until replay. Replacing a whole
-    // list element on boarding lets concurrent edits insert two copies of
-    // one vehicle. Keep the object and its riders and cargo lists alive.
-    if (path.length === 2 && path[1] === 'sleds') {
+    // Sleds and birds keep their relative order. Edit surviving rows in
+    // place so concurrent boarding can't duplicate a sled and a new
+    // flight path can't resurrect a crow shot by another peer.
+    const list = path[1]
+    if (path.length === 2 && (list === 'sleds' || list === 'crows')) {
       let next = 0
-      for (const sled of before) {
+      for (const row of before) {
         const index = next
-        if (sled.id === after[index]?.id) {
-          diff(sled, after[index], [...path, String(index)], edits)
+        if (row.id === after[index]?.id) {
+          diff(row, after[index], [...path, String(index)], edits)
           next++
         } else
           edits.push((doc) => {
-            doc.world.sleds.splice(index, 1)
+            doc.world[list].splice(index, 1)
           })
       }
       if (next < after.length)
         edits.push((doc) => {
-          doc.world.sleds.push(...after.slice(next))
+          doc.world[list].push(...after.slice(next))
         })
       return
     }
@@ -242,6 +243,14 @@ export class Projection {
       next = plain(shared(s)),
       edits: Edit[] = []
     const fresh = next.round !== this.previous.round
+    // A practice retry reuses the branch IDs. Give the new flock its
+    // own list so a last shot from the previous round can't hit it.
+    if (fresh && next.trial?.kind === 'crows') {
+      edits.push((doc) => {
+        doc.world.crows = next.crows
+      })
+      this.previous.crows = next.crows
+    }
     for (const p of Object.values(next.players)) {
       const old = this.previous.players[p.id]
       // Passive regeneration runs locally. Commit damage, revives and phase resets.

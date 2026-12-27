@@ -5,6 +5,7 @@ import assert from 'node:assert/strict'
 import * as A from '@automerge/automerge'
 import { Shift } from '../src/game/shift.ts'
 import { spawnEnemy } from '../src/game/combat.ts'
+import { perched } from '../src/game/crows.ts'
 import { strike } from '../src/game/damage.ts'
 import { newElf } from '../src/game/player.ts'
 import { stickTrees } from '../src/game/yard.ts'
@@ -92,6 +93,33 @@ test('concurrent damage and stock changes add up and a dead enemy stays gone', (
   assert.equal(replica.s.enemies.length, 0)
   assert.equal(replica.s.stock.wood, g.s.stock.wood + 4)
   assert.equal(Object.values(result.enemies)[0].damage.value, 98)
+})
+test('a concurrent takeoff cannot bring shot crows back or carry a kill into a retry', () => {
+  const g = room()
+  g.s.crows = [0, 1, 2].map(perched)
+  g.s.trial = { kind: 'crows', score: 0, goal: 3, kits: {} }
+  const base = A.from(createDoc(g, 'red'))
+  function change(edit: (s: Shift['s']) => void) {
+    const { replica, projection } = peer(base)
+    edit(replica.s)
+    return commit(A.clone(base), projection, replica)
+  }
+  const rise = change((s) => {
+    for (const c of s.crows) Object.assign(c, { mode: 'rise', start: s.now, end: s.now + 1500 })
+  })
+  const shot = (id: number) =>
+    change((s) => {
+      s.crows = s.crows.filter((c) => c.id !== id)
+    })
+  const kills = A.merge(A.merge(shot(1), shot(1)), shot(0))
+  const flight = A.merge(A.clone(rise), A.clone(kills))
+  const survivors = peer(flight).replica.s.crows
+  assert.deepEqual(survivors, [rise.world.crows[2]])
+  assert.deepEqual(peer(A.merge(A.clone(kills), rise)).replica.s.crows, survivors)
+  const retry = change((s) => {
+    s.round++
+  })
+  assert.deepEqual(peer(A.merge(retry, kills)).replica.s.crows, g.s.crows)
 })
 test('two stations spending the last log converge without displaying negative stock', () => {
   const g = room()

@@ -147,6 +147,24 @@ try {
     '✓ Two different loadouts survived changing encounter, winning and resetting together',
   )
 
+  await page.click('[data-foe=crows]')
+  await agree(d.crew, (a) => a.s.trial.kind === 'crows' && geared(a))
+  await page.locator('.duel-actions').filter({ hasText: 'Shoot' }).waitFor()
+  for (const shooter of [red, blue]) {
+    await start()
+    // Both seats start facing the centre perch. Shoot before the flock scatters.
+    await key(shooter, 'c')
+    await agree(d.crew, (a) => a.s.crows.length === 2 && a.s.trial.score === 1)
+    for (const a of d.crew)
+      assert.deepEqual(
+        a.s.crows.map((c) => c.id),
+        [0, 2],
+      )
+    await reset()
+    await agree(d.crew, (a) => a.s.crows.length === 3 && a.s.trial.score === 0)
+  }
+  console.log('✓ Both peers saw the bow and shotgun clear a crow and the next round restore it')
+
   await selected('bow')
   for (const [width, height] of [
     [1280, 720],
