@@ -68,6 +68,7 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
   root.add(load)
   const streak = bladeTrail(root, load)
   let run = 0,
+    glide = 0,
     phase = 0,
     yaw = 0,
     turn = 0,
@@ -77,7 +78,7 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
   function reset() {
     for (const { shoe } of sides) shoe.visible = false
     root.visible = false
-    run = phase = yaw = turn = lag = raising = 0
+    run = glide = phase = yaw = turn = lag = raising = 0
   }
   return {
     root,
@@ -133,7 +134,11 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
       if (!runner || !riding) at.y = ground + p.y + hop
       root.position.copy(at)
       const time = (now * 0.001) % 1000
-      const pace = riding || p.on || cheering ? 0 : Math.hypot(p.vx, p.vz)
+      // Brace on both boots while the runners pull us downhill. Stop
+      // advancing the stride immediately so no more footsteps are emitted.
+      const sliding = p.pushing && runner?.userData.gliding
+      glide = mix(glide, sliding ? 1 : 0, ease(dt, 16))
+      const pace = riding || sliding || p.on || cheering ? 0 : Math.hypot(p.vx, p.vz)
       const speed = Math.min(1, pace / tune.speed)
       run = mix(run, speed, ease(dt, 16))
       const since = now - p.swingAt,
@@ -264,7 +269,7 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
         : riding
           ? -0.081
           : p.pushing
-            ? 0.235 + 0.116 * run
+            ? 0.235 + 0.116 * run + 0.07 * glide
             : 0.195 * run +
               0.31 * weight -
               0.16 * loadUp +
@@ -292,7 +297,7 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
       // Brace above the cargo when aiming or striking from a passenger
       // seat. A seated shoulder cannot reach over the top of the logs.
       const seat = 0.074 + 0.44 * (item ? 1 : swing)
-      const hips = downed ? 0.278 - 0.092 * fall : riding ? seat : 0.72
+      const hips = downed ? 0.278 - 0.092 * fall : riding ? seat : 0.72 - 0.092 * glide
       torso.position
         .set(
           0,
@@ -305,7 +310,9 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
           -0.042 * Math.sin(time * 2.12 + index) + 0.415 * fall * (index % 2 ? -1 : 1)
       const body = (x: number, y: number, z: number) =>
         new V(x, y, z).applyQuaternion(torso.quaternion).add(torso.position)
-      const gust = cheering ? 0.44 + 0.24 * Math.cos(time * 2.47 + index) + spring * 0.39 : run
+      const gust = cheering
+        ? 0.44 + 0.24 * Math.cos(time * 2.47 + index) + spring * 0.39
+        : Math.max(run, glide)
       cap.pose.set(lag - 0.36 * bank, gust, time, fall)
       cape.pose.set(cheering ? -0.514 + lag : lag - 0.62 * bank, riding ? 0.947 : gust, time, fall)
       const carrying = !!item
@@ -382,9 +389,9 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
         const { z: sole, air, landed } = bootPose(stride, advance, length, run)
         const hip = body(d * 0.104, 0.699, 0.018)
         const ankle = new V(
-          d * ((shoes ? 0.172 : 0.108) + 0.023 * run),
+          d * ((shoes ? 0.172 : 0.108) + 0.023 * run + 0.056 * glide),
           (shoes ? 0.135 : 0.112) + air * 0.279,
-          sole + 0.073 * air,
+          sole + 0.073 * air + d * 0.14 * glide,
         )
         ankle.z += d * (0.16 * drive + 0.08 * guard)
         ankle.x += d * (0.055 * loadUp + 0.09 * guard)
@@ -436,7 +443,7 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
               ? 0.252
               : cheering
                 ? -0.489 * spring
-                : (shoes ? -0.474 : -0.99) * air,
+                : (shoes ? -0.474 : -0.99) * air + glide * (runner?.rotation.x ?? 0),
           -d * 0.087,
           0.01,
         )

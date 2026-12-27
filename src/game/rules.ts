@@ -13,6 +13,7 @@ export const tune = {
   lastTally: 6_500,
   capacity: 4,
   sledCapacity: 16,
+  sledTrim: 0.5, // lateral input relative to forward when steering with A/D
   ramSpeed: 2,
   queue: 20,
   shelf: 42,

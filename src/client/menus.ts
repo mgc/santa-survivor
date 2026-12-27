@@ -494,8 +494,15 @@ function controls() {
     row('R', 'Snatch from a carrier') +
     row('Q', 'Lift, lower or climb down. The top elf picks pinecones with E.') +
     (numpad
-      ? row('G', 'Push or release a sled. Use E for cargo.') + row('V', 'Ride a sled or dismount.')
-      : row('G/V', 'Push or ride a sled. Repeat to leave. Use E for cargo and WASD to steer.')) +
+      ? row('G', 'Push or release a sled. Use E for cargo.') +
+        row(
+          'V',
+          'Ride or dismount. Steer with the mouse. Release Num 5 downhill to glide. Num 2 brakes.',
+        )
+      : row(
+          'G/V',
+          'Push or ride a sled. Repeat to leave. E for cargo. Steer with the mouse. Release W downhill to glide. S brakes.',
+        )) +
     row(
       'Click/C',
       numpad

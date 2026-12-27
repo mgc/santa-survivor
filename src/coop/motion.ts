@@ -6,8 +6,8 @@ import { tune } from '../game/rules.ts'
 
 const refreshMs = 1500
 const cm = (v: number) => Math.round(v * 100) / 100
-function runner({ id, x, z, vx, vz, yaw }: Sled) {
-  return { id, x, z, vx, vz, yaw }
+function runner({ id, x, z, vx, vz, yaw, turnRate, gliding }: Sled) {
+  return { id, x, z, vx, vz, yaw, turnRate, gliding }
 }
 type Runner = ReturnType<typeof runner>
 function pose(p: Elf, now: number, sled?: Sled) {

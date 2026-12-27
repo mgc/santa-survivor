@@ -55,7 +55,7 @@ export function pickupCue(item: Item | null): Elf['useCue'] {
   return isToy(item) && item.wrap ? 'wrap' : 'handle'
 }
 
-export type Control = Vec & { yaw: number }
+export type Control = Vec & { yaw: number; coast?: boolean }
 export type Input = Control & { round: number; seq: number }
 export const keys = [
   'ready',

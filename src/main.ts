@@ -6,6 +6,7 @@ import './hud.css'
 import './client/install.ts'
 import { clamp, diff } from './game/geometry.ts'
 import { isToolWeapon, shotTargets } from './game/damage.ts'
+import { driver } from './game/hauling.ts'
 import { target, toolSite } from './game/interaction.ts'
 import { canStow } from './game/items.ts'
 import { live, ended, online, type World } from './game/world.ts'
@@ -13,7 +14,7 @@ import type { Action } from './game/player.ts'
 import { tune } from './game/rules.ts'
 import { spawn } from './game/yard.ts'
 import { createHud, el } from './client/hud.ts'
-import { inputCode, numpad } from './client/keys.ts'
+import { inputCode, movement, numpad } from './client/keys.ts'
 import { closeKey } from './client/signs.ts'
 import { copyInvite, enterRoom, inviteError, saveSeat } from './client/invite.ts'
 import { Prediction } from './client/prediction.ts'
@@ -51,6 +52,7 @@ let last = performance.now(),
   received = 0,
   seq = 0,
   sent = 0,
+  sentYaw = 0,
   connected = false,
   round = -1
 let anticipation = new Anticipation()
@@ -58,6 +60,9 @@ const drill = practice((m) => room?.send('practice', { ...m, round }))
 let prediction: Prediction
 let lifts: Lifts
 const keys = new Set<string>()
+// Releasing W can let a moving sled run downhill. Braking, losing
+// focus and changing seats all cancel that intent.
+let coast = false
 let drag = false,
   moved = 0,
   dragStarted = 0,
@@ -66,20 +71,20 @@ let drag = false,
 const down = (code: string) => Number(keys.has('Key' + code))
 
 function control() {
-  const s = Math.sin(follow.yaw),
-    c = Math.cos(follow.yaw)
-  const f = down('W') - down('S'),
-    r = down('D') - down('A')
-  return { x: f * s + r * c, z: r * s - f * c, yaw: follow.yaw }
+  const f = down('W') - down('S')
+  const r = down('D') - down('A')
+  return movement(follow.yaw, f, r, !!prediction?.local.sled, coast)
 }
 function send() {
   if (!room || !state || !connected || !live(state)) return
   const msg = { ...control(), round, seq: ++seq }
   room.send('input', msg)
   sent = performance.now()
+  sentYaw = msg.yaw
   prediction.sent(msg)
 }
 function clear() {
+  coast = false
   drag = false
   keys.clear()
   send()
@@ -301,13 +306,18 @@ addEventListener('keydown', (e) => {
   if (!/^Key[WASD]$/.test(code) && !bindings[code] && !/^Digit[1-3]$/.test(code)) return
   e.preventDefault()
   keys.add(code)
+  if (code === 'KeyW' || code === 'KeyS') coast = false
   if (bindings[code]) press({ key: bindings[code] })
   else if (code.startsWith('Digit')) press({ key: 'equip', qty: Number(code.slice(-1)) })
   else send()
 })
 addEventListener('keyup', (e) => {
   const code = inputCode(e.code, hud.modal ? undefined : state?.drill)
-  if (keys.delete(code) && /^Key[WASD]$/.test(code)) send()
+  if (keys.delete(code) && /^Key[WASD]$/.test(code)) {
+    if (code === 'KeyW')
+      coast = !down('S') && !!state?.sleds.some((v) => driver(v) === prediction.local.id)
+    send()
+  }
 })
 addEventListener('blur', clear)
 document.addEventListener('visibilitychange', () => {
@@ -387,12 +397,14 @@ function snapshot(s: World) {
     progress.value = progress.max
     el('#loading').hidden = true
   }
+  if (coast && !s.sleds.some((v) => v.gliding && driver(v) === me.id)) coast = false
   state = s
   if (about.open && s.phase !== 'waiting') about.close()
   if (solo.open && (s.phase !== 'waiting' || online(s).length > 1)) solo.close()
   if (s.round !== round) {
     round = s.round
     keys.clear()
+    coast = false
     drag = false
     releaseMouse()
     follow.reset(me)
@@ -414,16 +426,20 @@ function frame(time: number) {
   const dt = clamp((time - last) * 0.001, 0, 0.075)
   last = time
   const now = s.now + clamp(time - received, 0, 500)
-  if (live(s) && time - sent >= 1000 / tune.hz - 1) send()
+  // Sample mouse steering once per display frame while turning. The
+  // local worker still applies only the newest input on each physics tick.
+  const steering = prediction.local.sled && follow.yaw !== sentYaw
+  if (live(s) && (steering || time - sent >= 1000 / tune.hz - 1)) send()
   const people = lifts.update(prediction.advance(control(), dt), dt, now)
   const local = (people[0] = anticipation.show(people[0], now))
+  const view = prediction.drivingView(s)
   if (!ended(s))
     follow.update(
       people[0],
       dt,
       people,
       s.phase === 'siege' ? s.enemies.find((e) => e.kind === 'santa') : undefined,
-      s,
+      view,
     )
   if (!reducedMotion.matches && live(s)) {
     const shock=timberShock(s, local, now)
@@ -444,7 +460,7 @@ function frame(time: number) {
   }
   hud.update(s, local, people.slice(1), now, time)
   if (s.drill) drill(s, local, now)
-  const active = art.update(s, people, now, dt, camera, hud.guide)
+  const active = art.update(view, people, now, dt, camera, hud.guide)
   if (active) renderer.render(active, camera)
   check?.frame(time, performance.now() - before)
 }

@@ -1,5 +1,5 @@
-import { bearing, clamp, diff, dist, forward, type Vec } from './geometry.ts'
-import { near, free, clear, resolve } from './movement.ts'
+import { angle, bearing, clamp, diff, dist, forward, type Vec } from './geometry.ts'
+import { near, free, clear, resolve, speed } from './movement.ts'
 import type { Control, Elf } from './player.ts'
 import { tune } from './rules.ts'
 import { elevation } from './terrain.ts'
@@ -140,8 +140,13 @@ export function board(s: World, p: Elf, push: boolean) {
       !clear(sled, start, undefined, s, undefined, radius - 0.002)
     )
       return 'Push from another side · Runners blocked'
+    // Align before measuring travel. Grabbing the handles adds no speed
+    // and can't count as a ram, even with a movement key already held.
+    sled.x = start.x
+    sled.z = start.z
     sled.pusher = p.id
-    sled.yaw = yaw
+    sled.yaw = p.face = yaw
+    sled.turnRate = 0
     p.pushing = true
   } else {
     if (sled.riders.length >= 2) return 'Both seats taken'
@@ -154,59 +159,120 @@ export function board(s: World, p: Elf, push: boolean) {
 const dt = 1 / tune.hz
 const radius = 0.79
 const handle = 1.45
-function move(s: World, v: Sled, pusher: Elf | undefined, rider: Control | undefined) {
-  const x = v.x,
-    z = v.z
-  if (pusher) {
-    // Maintain contact while turning. The runners carry some weight but
-    // cannot tow their pusher through an obstacle or cross a fence.
-    if (Math.hypot(pusher.vx, pusher.vz) > 0.16) {
-      const yaw = Math.atan2(pusher.vx, -pusher.vz)
-      const limit = (6 - (1.6 * cargoSize(v)) / tune.sledCapacity) * dt
-      v.yaw = diff(v.yaw + clamp(diff(yaw, v.yaw), -limit, limit), 0)
-    }
-    pusher.face = v.yaw
-    const f = forward(v.yaw)
-    v.x = pusher.x + f.x * handle
-    v.z = pusher.z + f.z * handle
-    resolve(v, radius, s)
-    const k = dist(v, pusher)
-    if (k < 1.43 || k > 1.65) {
-      pusher.x = v.x - f.x * handle
-      pusher.z = v.z - f.z * handle
-      resolve(pusher, tune.radius, s)
-    }
-    // Grasping the handles aligns the runners. This correction alone
-    // must not impart momentum or count as ramming a barrel.
-    const moving = Math.hypot(pusher.vx, pusher.vz) > 0.16
-    v.vx = moving ? clamp((v.x - x) / dt, -9, 9) : 0
-    v.vz = moving ? clamp((v.z - z) / dt, -9, 9) : 0
+
+// The runner centre owns translation and yaw. A pusher walks the arc
+// behind it. Turning on the spot must never launch the load sideways.
+function behind(v: Vec, yaw: number) {
+  const f = forward(yaw)
+  return { x: v.x - f.x * handle, z: v.z - f.z * handle }
+}
+
+function steer(s: World, v: Sled, target: number, load: number) {
+  const error = diff(target, v.yaw)
+  const speed = Math.hypot(v.vx, v.vz)
+  // Track small mouse corrections closely. Big key steps take a few
+  // ticks to develop, with a wider turning circle at downhill speeds.
+  const limit = (3.8 - 0.7 * load) * clamp(1.35 - speed * 0.05, 0.68, 1)
+  const desired = limit * Math.tanh((error * (12 - 2 * load)) / limit)
+  const rate = v.turnRate ?? 0
+  v.turnRate = rate + (desired - rate) * (1 - Math.exp(-36 * dt))
+  const delta = v.turnRate * dt
+  if (v.pusher && !free(behind(v, v.yaw + delta), tune.radius - 0.002, s)) {
+    // The outside of the turn is against a tree or fence. Keep the
+    // runners still during this correction, then try to drive clear.
+    v.turnRate = 0
     return
   }
-  const len = Math.hypot(rider?.x ?? 0, rider?.z ?? 0)
-  if (len > 0 && rider) {
-    const u = rider.x / len,
-      w = rider.z / len
-    const grade = elevation(x - u, z - w) - elevation(x + u, z + w)
-    const speed = clamp(6.85 + 13 * grade, 2.35, 13.5)
-    const steering = dt * (7.8 - (2 * cargoSize(v)) / tune.sledCapacity)
-    v.vx += (u * speed - v.vx) * steering
-    v.vz += (w * speed - v.vz) * steering
-    v.yaw = Math.atan2(v.vx, -v.vz)
-  } else {
-    const brake = 1 - dt * (v.riders.length ? 4 : 10)
+  v.yaw = diff(v.yaw + delta, 0)
+}
+
+// Measure the fall along the runners. Cross-slope travel gets no
+// downhill assistance, even when the handles are on a bank.
+function drive(s: World, v: Sled, pusher: Elf | undefined, control: Control | undefined) {
+  const throttle = control ? Math.min(1, Math.hypot(control.x, control.z)) : 0
+  const f = forward(v.yaw)
+  const along = v.vx * f.x + v.vz * f.z
+  const coast = control?.coast && v.gliding && along > 0.4
+  if (!control || (!throttle && !coast)) {
+    v.turnRate = 0
+    v.gliding = false
+    const pace = Math.hypot(v.vx, v.vz)
+    const brake = pusher
+      ? Math.max(0, 1 - (tune.brake * dt) / (pace || 1))
+      : 1 - dt * (v.riders.length ? 4 : 10)
     v.vx *= brake
     v.vz *= brake
-    if (Math.hypot(v.vx, v.vz) < 0.04) {
-      v.vx = v.vz = 0
-      return
-    }
+    if (pace * brake < 0.04) v.vx = v.vz = 0
+    return
   }
+  const load = cargoSize(v) / tune.sledCapacity
+  // S brakes through zero into reverse without flipping the seats.
+  // Pure A/D has zero forward component in the camera's frame.
+  const look = forward(control.yaw)
+  const sign = control.x * look.x + control.z * look.z < -0.001 ? -1 : 1
+  // While coasting, A/D still trims the downhill line as if W were held.
+  const target = coast
+    ? angle(look.x + tune.sledTrim * control.x, look.z + tune.sledTrim * control.z)
+    : angle(sign * control.x, sign * control.z)
+  steer(s, v, target, load)
+  const dir = forward(v.yaw)
+  const back = elevation(v.x - dir.x, v.z - dir.z)
+  const front = elevation(v.x + dir.x, v.z + dir.z)
+  const slope = (sign * (back - front)) / 2
+  // Ease into a shared downhill speed and acceleration. Once sliding,
+  // hold the glide through shallow dips without chattering at the crest.
+  const t = clamp((slope - 0.005) / 0.02, 0, 1)
+  const slide = v.gliding && slope > 0.005 ? 1 : t * t * (3 - 2 * t)
+  const roll = Math.min(13.5, 6.85 + 26 * slope)
+  const powered = pusher
+    ? speed(pusher, s) * clamp(1.14 + slope * 1.88, 0.86, 1.14)
+    : clamp(2.5 + 12 * slope, 0.75, 2.5)
+  const pace = coast ? roll * slide : throttle * (powered + (roll - powered) * slide)
+  const alignment = clamp(1.4 * Math.cos(target - v.yaw), 0, 1)
+  const response = (7.8 - 2 * load) * dt
+  const gain = pusher ? 1 + (response - 1) * slide : response
+  const change = (pace * alignment - sign * along) * gain
+  // Carry speed over brief flats, but give an intentional reverse or
+  // a tight turn the full braking force.
+  const rolling = v.gliding && sign * along > 0 && alignment === 1
+  const next =
+    sign * along + clamp(change, -(rolling ? 7 : tune.brake) * dt, tune.acceleration * dt)
+  const braking = v.gliding && next < -0.4
+  const carry = rolling && (coast || next > powered + 0.05)
+  v.gliding = braking || (next > 0.4 && (slide === 1 || carry))
+  v.vx = dir.x * sign * next
+  v.vz = dir.z * sign * next
+}
+
+function move(s: World, v: Sled, pusher: Elf | undefined, control: Control | undefined) {
+  const x = v.x,
+    z = v.z
+  drive(s, v, pusher, control)
   v.x += v.vx * dt
   v.z += v.vz * dt
   resolve(v, radius, s)
+  if (pusher) {
+    const at = behind(v, v.yaw)
+    const feet = { ...at }
+    resolve(feet, tune.radius, s)
+    // Slide as one unit when the handles reach a wall first. If both
+    // ends are pinned, stay at the last valid centre.
+    v.x += feet.x - at.x
+    v.z += feet.z - at.z
+    if (!free(v, radius - 0.002, s) || !free(feet, tune.radius - 0.002, s)) {
+      v.x = x
+      v.z = z
+    }
+    const next = behind(v, v.yaw)
+    pusher.vx = (next.x - pusher.x) / dt
+    pusher.vz = (next.z - pusher.z) / dt
+    pusher.x = next.x
+    pusher.z = next.z
+    pusher.face = v.yaw
+  }
   v.vx = (v.x - x) / dt
   v.vz = (v.z - z) / dt
+  if (Math.hypot(v.vx, v.vz) < 0.4) v.gliding = false
 }
 export function seatRiders(s: World, v: Sled) {
   const f = forward(v.yaw)
@@ -242,18 +308,17 @@ export function moveSleds(
     const pusher = s.players[v.pusher]
     const x = v.x,
       z = v.z
-    move(s, v, pusher, input.get(v.riders[0]))
+    move(s, v, pusher, input.get(owner))
     seatRiders(s, v)
     // Sweep the runners between ticks. Require real motion into the
     // barrel, not an idling pusher, a parked sled or a glancing retreat.
     const dx = v.x - x,
       dz = v.z - z
     const travel = dx * dx + dz * dz
-    const source = pusher ?? v
     if (
       !s.barrels.length ||
       travel < (tune.ramSpeed * dt) ** 2 ||
-      Math.hypot(source.vx, source.vz) < tune.ramSpeed
+      Math.hypot(v.vx, v.vz) < tune.ramSpeed
     )
       continue
     for (const b of s.barrels) {

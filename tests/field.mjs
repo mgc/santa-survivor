@@ -279,25 +279,42 @@ async function combat(d, report, t) {
   console.log('menu, keyboard attack, crawl and explosive', report.fire)
   await stow(a)
 }
-const controls = ['w', 'wd', 'd', 'ds', 's', 'sa', 'a', 'aw']
+// Use the same mouse drag as a player following a bend. A released W
+// now coasts through the next waypoint, so keep looking ahead on the run.
 async function guide(a, waypoint, tolerance, measures) {
   const end = Date.now() + 6500
-  do {
-    const v = a.s.sleds[0]
-    const yaw = bearing(v, waypoint)
-    const d = dist(v, waypoint)
-    const speed = Math.hypot(v.vx, v.vz)
-    measures.peak = Math.max(speed, measures.peak)
-    if (d < tolerance + speed * 0.061) {
-      await keys(a)
-      break
+  const { mouse } = a.page
+  const { width, height } = a.page.viewportSize()
+  const start = a.input?.yaw ?? a.p.yaw
+  let drag = false,
+    offset = 0
+  try {
+    for (;;) {
+      const v = a.s.sleds[0]
+      const speed = Math.hypot(v.vx, v.vz)
+      measures.peak = Math.max(speed, measures.peak)
+      if (dist(v, waypoint) < tolerance + speed * 0.061) return
+      if (Date.now() > end)
+        throw Error(
+          'Sled stopped at ' + v.x + ',' + v.z + ' en route to ' + JSON.stringify(waypoint),
+        )
+      const dx = Math.round(diff(bearing(v, waypoint), start) / 0.004)
+      if (Math.abs(dx - offset) >= 5) {
+        if (!drag) {
+          await mouse.move(width / 2, height / 2)
+          await mouse.down()
+          drag = true
+        }
+        offset += Math.max(-50, Math.min(50, dx - offset))
+        await mouse.move(width / 2 + offset, height / 2)
+      }
+      await keys(a, v.gliding && speed > 4 ? '' : 'w')
+      await sleep(22)
     }
-    if (Date.now() > end)
-      throw Error('Sled stopped at ' + v.x + ',' + v.z + ' en route to ' + JSON.stringify(waypoint))
-    const k = Math.round((diff(yaw, a.p.yaw) * 4) / Math.PI)
-    await keys(a, controls[(k + 8) % 8])
-    await sleep(24)
-  } while (true)
+  } finally {
+    if (drag) await mouse.up()
+    await keys(a)
+  }
 }
 async function sled(d, report, t) {
   const [a, b] = d.crew
@@ -369,11 +386,22 @@ export async function haul(d, a, b, report) {
   await key(b, 'v')
   await same(d, (q) => q.s.sleds[0].riders.length === 1, 'board')
   await look(b, Math.PI)
+  // Passenger input must not arm a coast for the upcoming handoff.
+  await keys(b, 'w')
+  await until(() => b.input?.z > 0.9, 1500, 'passenger W')
+  await keys(b)
+  await until(() => b.input?.z === 0, 1500, 'passenger released W')
+  assert(!b.input.coast)
   await keys(a, 'w')
   await until(() => runner().z > -76.61, 2200, 'motion while pushing')
-  await shots([a, b], 'pushing')
-  assert.doesNotMatch(await b.page.textContent('#prompt'), /WASD Steer/)
   await keys(a)
+  await same(d, (q) => q.s.sleds[0].gliding, 'downhill glide on both clients')
+  const pushing = shots([a, b], 'pushing')
+  await keys(a, 's')
+  await until(() => runner().vz < 1, 1500, 'braking for the seat change')
+  await keys(a)
+  await pushing
+  assert.doesNotMatch(await b.page.textContent('#prompt'), /WASD Steer/)
   await key(a, 'g')
   await same(d, (q) => !q.s.sleds[0].pusher, 'release')
   await key(a, 'v')

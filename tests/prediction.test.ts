@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { Follow } from '../src/camera.ts'
 import { Lifts } from '../src/client/lifts.ts'
 import { Prediction } from '../src/client/prediction.ts'
 import { moveSleds, syncStacks } from '../src/game/hauling.ts'
@@ -203,5 +204,87 @@ test('pending inputs and a delayed snapshot cannot repeat the dodge burst', () =
     }
     assert(view.local.z > 9)
     assert.equal(view.local.vz, 0)
+  }
+})
+
+test('local steering interpolates the last runner step at 60 and 120 Hz without replaying it for passengers', () => {
+  const s = newWorld()
+  s.phase = 'working'
+  const p = (s.players.red = newElf(0, 'red'))
+  const q = (s.players.blue = newElf(1, 'blue'))
+  p.sled = q.sled = 8
+  p.pushing = true
+  s.sleds.push({
+    id: 8,
+    x: 1,
+    z: -48,
+    yaw: -Math.PI + 0.01,
+    vx: 0,
+    vz: 12,
+    turnRate: 1.5,
+    pusher: p.id,
+    riders: [q.id],
+    cargo: [],
+  })
+  const copy = structuredClone(s)
+  const v = s.sleds[0]
+  for (const fps of [60, 120]) {
+    const view = new Prediction(p)
+    view.reconcile(p, s)
+    for (let i = 1; i <= fps / tune.hz; i++) {
+      view.advance({ ...idle, x: 1 }, 1 / fps)
+      const sample = view.drivingView(s).sleds[0]
+      const behind = 1 / tune.hz - i / fps
+      assert(Math.abs(sample.z - (v.z - 12 * behind)) < 1e-7)
+      assert(Math.abs(sample.yaw - (v.yaw - 1.5 * behind)) < 1e-7)
+      assert.equal(view.local.x, p.x)
+    }
+    view.advance(idle, 1 / fps)
+    assert.equal(view.drivingView(s), s)
+    const rider = new Prediction(q)
+    rider.reconcile(q, s)
+    rider.advance(idle, 1 / fps)
+    assert.equal(rider.drivingView(s), s)
+  }
+  assert.deepEqual(s, copy)
+})
+
+test('a slightly late or early tick cannot make the camera lurch during a steady glide', () => {
+  for (const fps of [60, 120, 144]) {
+    const s = newWorld()
+    s.phase = 'working'
+    const p = (s.players.red = newElf(0, 'red'))
+    p.sled = 8
+    const v = {
+      id: 8,
+      x: 0,
+      z: -60,
+      yaw: Math.PI,
+      vx: 0,
+      vz: 12,
+      pusher: '',
+      riders: [p.id],
+      cargo: [],
+    }
+    s.sleds.push(v)
+    const view = new Prediction(p)
+    const follow = new Follow()
+    follow.reset({ x: v.x, z: v.z, yaw: v.yaw })
+    let before = v.z
+    let tick = 0
+    for (let i = 0; i < fps * 2; i++) {
+      const due = (1000 * tick) / tune.hz + 2 * Math.sin(tick * 3.688)
+      if ((1000 * i) / fps >= due) {
+        tick++
+        v.z += v.vz / tune.hz
+        s.now = due
+        view.reconcile(p, s)
+      }
+      view.advance(idle, 1 / fps)
+      follow.update(view.local, 1 / fps, [view.local], undefined, view.drivingView(s))
+      // Allow the camera to settle, then require less than 6% speed ripple.
+      if (i >= fps) assert(Math.abs((follow.anchor.z - before) * fps - v.vz) < v.vz * 0.06)
+      before = follow.anchor.z
+    }
   }
 })

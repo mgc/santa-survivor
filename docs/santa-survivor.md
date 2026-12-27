@@ -191,7 +191,7 @@ Swing again to keep cutting or mining. **E** picks up a landed piece. Anyone can
 
 **Shoulders.** Start a lift standing with free hands. The bottom elf moves and can jump. The top elf needs the right stack height for the branch. Jumping alone cannot reach it. **Q** lowers a stack or lets a passenger climb down. A slap breaks the stack above the victim.
 
-**Sled.** Craft and place it like a kit. Load up to 16 units with **E**. Every ingredient in a bundle counts. Two riders fit in separate seats in addition to the cargo and pusher. **G** takes or releases the handles with empty hands. **V** boards or dismounts. The pusher steers, then the first rider takes over when the pusher lets go. Downhill runs are fast and loaded sleds turn more slowly. Show the available actions together when targeting the sled and keep the prompts steady in motion.
+**Sled.** Craft and place it like a kit. Load up to 16 units with **E**. Every ingredient in a bundle counts. Two riders fit in separate seats in addition to the cargo and pusher. **G** takes or releases the handles with empty hands. **V** boards or dismounts. The pusher steers, then the first rider takes over when the pusher lets go. Start with **W** and steer with the mouse. Use **A/D** for corrections. Downhill the pusher plants both boots and glides as fast as the riders. Release **W** to coast and keep steering. **S** brakes, then backs up. Push for speed on level ground and uphill. Loaded sleds turn more slowly. Show the available actions together when targeting the sled and keep the prompts steady in motion.
 
 With empty hands, take the last load off away from the workshop or unload straight into the chest nearby. Gear that cannot fit on the shelf stays aboard. Raw materials still unload.
 

@@ -1,4 +1,20 @@
+import { tune } from '../game/rules.ts'
 import type { World } from '../game/world.ts'
+
+// Give A/D a finer angle with W or S on a sled. Normalize before
+// sending so the worker's per-axis clamp never changes the trim angle.
+export function movement(yaw: number, f: number, r: number, sled: boolean, coast = false) {
+  const s = Math.sin(yaw),
+    c = Math.cos(yaw)
+  if (sled && f && r) {
+    r *= tune.sledTrim
+    const length = Math.hypot(f, r)
+    f /= length
+    r /= length
+  }
+  const input = { x: f * s + r * c, z: r * s - f * c, yaw }
+  return sled && coast ? { ...input, coast: true } : input
+}
 
 // Use physical keys. With Num Lock off the same keys report names such
 // as End, Clear or Delete, but their KeyboardEvent.code stays the same.

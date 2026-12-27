@@ -13,6 +13,7 @@
     "build": "tsc --noEmit && vite build",
     "build:static": "tsc --noEmit && node scripts/static.mjs",
     "deploy:worker": "pnpm build:static && wrangler deploy",
+    "preview:sled": "node scripts/sled-preview.mjs",
     "preview:static": "vite preview --outDir dist --host 127.0.0.1 --port 4211 --strictPort",
     "test:static": "pnpm build:static && node tests/static.mjs",
     "build:check": "tsc --noEmit && vite build --mode check --base /check/ --outDir dist-game/check",

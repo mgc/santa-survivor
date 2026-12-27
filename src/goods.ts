@@ -291,6 +291,7 @@ export function goods(scene: T.Scene, m: Models) {
     )
     shadow(v.id, x, h, z, 2.84, 3.55, yaw)
     root.userData.riders = v.riders
+    root.userData.gliding = v.gliding
     const timber = v.cargo.every((o) => o.kind === 'bundle' && o.items.every((k) => k === 'wood'))
     // Logs lie lengthways and can be cinched into four-high stacks. Loose
     // goods fill the bed in staggered layers of nine, six, then a capstone.

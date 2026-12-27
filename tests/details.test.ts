@@ -133,6 +133,57 @@ test('Boot landings stamp snow before and after stepping over a log', () => {
   assert.deepEqual(prints, [1, -1, -1, 1])
 })
 
+test('a downhill pusher plants both boots without footsteps, then walks again on the flat', () => {
+  const scene = new T.Scene()
+  const rig = elf(scene, m, 0)
+  const boots = rig.root.getObjectsByProperty('name', 'Boot')
+  assert.equal(boots.length, 2)
+  const props = goods(scene, m)
+  const s = newWorld()
+  s.phase = 'working'
+  const p = newElf(0)
+  const sled: Sled = {
+    id: ++s.serial,
+    x: 12,
+    z: -79,
+    yaw: Math.PI,
+    vx: 0,
+    vz: 11,
+    gliding: true,
+    riders: [],
+    pusher: p.id,
+    cargo: [],
+  }
+  s.sleds.push(sled)
+  Object.assign(p, { sled: sled.id, pushing: true, vz: sled.vz })
+  let prints = 0
+  function frame(i: number) {
+    const now = 3000 + (i * 1000) / 60
+    sled.z += sled.vz / 60
+    m.shadows.begin(sled.x, sled.z)
+    props.begin()
+    props.update(s, p, now, 1 / 60, () => {})
+    rig.update(p, now, 1 / 60, [p], null, null, () => prints++, false, props.runner(sled.id))
+    props.finish()
+    scene.updateMatrixWorld()
+  }
+  for (let i = 0; i < 60; i++) {
+    frame(i)
+    if (i < 25) continue
+    for (const boot of boots) {
+      assert(Math.abs(Math.abs(boot.position.z) - 0.14) < 0.001)
+      assert(boot.rotation.x < -0.05)
+    }
+  }
+  assert.equal(prints, 0)
+  Object.assign(sled, { x: 0, z: 9, vz: 6, gliding: false })
+  // Settle the model after relocating the fixture to the workshop yard.
+  props.runner(sled.id)!.position.set(0, 0, 9)
+  p.vz = 6
+  for (let i = 60; i < 120; i++) frame(i)
+  assert(prints >= 4 && prints <= 7)
+})
+
 test('Ore fills the bed in a mound, and both mittens follow the rail during turns', () => {
   const scene = new T.Scene(),
     rig = elf(scene, m, 0),

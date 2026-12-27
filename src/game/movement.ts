@@ -5,7 +5,7 @@ import type { Defense, World } from './world.ts'
 import { hasBench } from './designs.ts'
 import { tune } from './rules.ts'
 import { limits, nearby, smallTrees } from './yard.ts'
-import { elevation, onDeck } from './terrain.ts'
+import { onDeck } from './terrain.ts'
 
 // Adjacent posts approximate a two-and-a-half metre barricade. This keeps
 // placement, steering, projectile traces and enemy navigation in agreement.
@@ -84,18 +84,13 @@ export function speed(p: Elf, s?: World) {
     if (s.owned.includes('shoes') && !onDeck(p.x, p.z)) k += tune.snowGain
     if (Object.values(s.players).some((q) => q.on === p.id)) k *= 0.8
   }
-  if (p.pushing) {
-    const dx = Math.sin(p.face),
-      dz = -Math.cos(p.face)
-    const grade = elevation(p.x - dx, p.z - dz) - elevation(p.x + dx, p.z + dz)
-    k *= clamp(1.14 + grade * 0.94, 0.86, 1.95)
-  } else if (p.hand?.kind === 'barrel') k *= 0.87
+  if (p.hand?.kind === 'barrel') k *= 0.87
   else if (p.hand?.kind === 'bundle') k *= 1 - 0.033 * p.hand.items.length
   return tune.speed * k
 }
 
-// Shared by prediction and the worker simulation. Stack and seat
-// transforms are driven by the carrier and runners, never the rider.
+// Shared by prediction and the worker simulation. The sled moves
+// everyone attached to it, including the elf at the handles.
 export function walk(
   p: Elf,
   u: Control,
@@ -106,7 +101,7 @@ export function walk(
 ) {
   p.yaw = u.yaw
   if (p.knock && now < p.knock.at + tune.knockTime) return
-  if (!p.connected || p.on || (p.sled && !p.pushing)) return
+  if (!p.connected || p.on || p.sled) return
   const len = Math.hypot(u.x, u.z)
   if (len > 0.08) p.face = angle(u.x, u.z)
   const m = p.melee
