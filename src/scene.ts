@@ -159,7 +159,7 @@ export async function build(
         const toss = s.grenades.find((g) => g.owner === p.id)
         const item =
           toss && now < toss.releaseAt && p.hp ? { kind: 'grenade' as const, id: toss.id } : p.hand
-        const step = !cinema && !p.sled ? logRise(s,p) : 0
+        const logLift = !cinema && !p.sled ? logRise(s, p) : 0
         rig.update(
           p,
           now,
@@ -174,7 +174,7 @@ export async function build(
           s.phase === 'working' && s.fold?.owner === p.id ? s.fold : undefined,
           toss?.releaseAt,
           waiting,
-          step,
+          logLift,
         )
         rig.face?.apply(perform[p.i](s, p, actors, now))
         if (item) props.inHand(item, rig.load)

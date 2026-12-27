@@ -9,6 +9,7 @@ import { queue, finishJobs, takeToy, emergenceMs } from '../src/game/machine.ts'
 import { newElf, names } from '../src/game/player.ts'
 import { tileTrails, trailDistance } from '../src/game/terrain.ts'
 import { newWorld, type Sled } from '../src/game/world.ts'
+import { stepLength } from '../src/stride.ts'
 
 // Inspect geometry from the packaged models, so changes to the art or
 // the dimensions of an attachment are covered alongside the animation.
@@ -90,6 +91,46 @@ test('Each unlock puts a pair of snowshoes on the ankle pivots and reset removes
     frame(false)
     assert(shoes.every((q) => !q.visible))
   }
+})
+
+test('Boot landings stamp snow before and after stepping over a log', () => {
+  const speed = 5
+  const p = { ...newElf(0), x: 0, z: 16, face: 0, yaw: 0, vz: -speed }
+  const rig = elf(new T.Scene(), m, p.i)
+  const prints: number[] = []
+  const stamp = (x: number) => prints.push(Math.sign(x))
+  const framesPerStep = 12
+  const dt = stepLength(speed) / speed / framesPerStep
+  let now = 3000
+  function walk(steps: number, logLift = 0) {
+    for (let i = 0; i < steps * framesPerStep; i++) {
+      now += dt * 1000
+      p.z += p.vz * dt
+      m.shadows.begin(p.x, p.z)
+      rig.update(
+        p,
+        now,
+        dt,
+        [p],
+        null,
+        null,
+        stamp,
+        false,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        false,
+        logLift,
+      )
+    }
+  }
+  walk(2.25)
+  assert.deepEqual(prints, [1, -1])
+  walk(1, 0.5)
+  assert.equal(prints.length, 2)
+  walk(2)
+  assert.deepEqual(prints, [1, -1, -1, 1])
 })
 
 test('Ore fills the bed in a mound, and both mittens follow the rail during turns', () => {
