@@ -6,6 +6,8 @@ Open `graphics/index.html` locally to use the slider and frame plots. Keep the d
 
 [Workshop](workshop.png) · [Yard](yard.png) · [Siege](siege.png)
 
+[Sled steering and downhill glide](sled/steering.mp4) compares the same steering taps before and after the change, follows a loaded sled down Timber Run from both driving positions and compares them on level snow. See the [measurements and controls](sled/README.md).
+
 [Small trees and landing sounds](timber/small-trees.mp4) follows two players through a four-stick harvest, a birch and fir landing, a tall tree for comparison and a rescue. Each camera uses its player's stereo game audio at the same playback level. See the [recording details](timber/small-trees.json) or the [three-player timber run](timber/tree-felling.mp4).
 
 The workshop screenshot shows the upgraded building. The yard and siege frames come from the six-player performance check. Run the commands below from the repository root after `pnpm build`. Their default outputs live under `.work/`, so running tests leaves these references intact.

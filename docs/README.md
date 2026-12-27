@@ -116,7 +116,7 @@ On the separate arrow keys, **←** attacks, **→** snatches, **↑** opens the
 | F, R | Slap or fight at close range, snatch from a carrier |
 | Right-click, Shift | Guard with a melee weapon or dodge when enemies are close. An overhead guard can turn aside a crow from any direction |
 | Q | Lift a standing friend, set the stack down or climb down. Build a stack of up to six |
-| G, V | G takes or releases the handles with empty hands. V takes or leaves one of two seats. The pusher steers with WASD. When the pusher lets go, the first rider steers. E loads or takes cargo and unloads at the chest |
+| G, V | G takes or releases the handles with empty hands. V takes or leaves one of two seats. The pusher steers, or the first rider if the handles are free. Press W and steer with the mouse. Release W downhill to glide. A and D adjust your line. S brakes, then reverses. E loads or takes cargo and unloads at the chest |
 | Left click or C | Chop or mine, swing at a foe in reach, use a weapon, help the current mill job with a matching tool or snip at the table. Your first click also captures the mouse |
 | M, J | View map, stock and orders, pin a destination, toggle or clear guidance |
 | I | Copy the current room invite at any point |
@@ -176,6 +176,8 @@ Tap **Shift** to dodge along your movement direction or backward from rest. **Ri
 * [Terrain](../src/game/terrain.ts) and [yard](../src/game/yard.ts) establish the paths, elevation, resources and collisions used by elves, sleds and scenery. [Camera](../src/camera.ts), [rigs](../src/elf.ts), [mill](../src/factory.ts) and [endings](../src/endings.ts) animate the crew and equipment in WebGL 2.
 
 ## Test a build
+
+Run `pnpm preview:sled` for a private [Timber Run](http://127.0.0.1:4264/#push) with sixteen logs. Switch between pushing and riding, or choose **Empty sled** to compare them on the flat. Click to capture the mouse or drag to look. Press **R** to restart the run. The [steering demo](../evidence/sled/steering.mp4) shows the same course.
 
 Run `pnpm test` for the game rules and Automerge merge tests. Install Chromium with `pnpm exec playwright install chromium` if needed. Then run `pnpm test:coop`. It builds the game and runs the following checks with private, in-memory relays where needed.
 

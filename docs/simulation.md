@@ -90,7 +90,11 @@ As a last resort after exhausting regular options, the planner requests one car.
 
 An empty-handed elf runs at 5.6 m/s on the flat. The walking upgrade adds 20% of that base speed. Snowshoes add another 30% of the base on snow and appear on the team’s boots.
 
-A full sled carries sixteen loose units and two riders. Push it empty-handed with G. E loads the visible item or unloads at the chest. V mounts or dismounts. The first seated rider steers when nobody is pushing. The same terrain height field controls slopes, acceleration and scenery. The sled runs at 6.85 m/s on the flat, up to 13.5 m/s downhill. A loaded sled turns more slowly. A carrier needs both hands to lift a teammate. Lower the stack with Q before drawing a tool. Equipment remains available on later days. The fresh snow clears footprints, runner marks and blood each morning.
+A full sled carries sixteen loose units and two riders. Push it empty-handed with G. E loads the visible item or unloads at the chest. V mounts or dismounts. The first seated rider steers when nobody is pushing. The [sled simulation](../src/game/hauling.ts) turns around the centre of the runners. The pusher follows an arc behind the bed. W follows the view, A and D trim the line, and S brakes through to reverse. Faster and heavier sleds turn more gradually.
+
+On level snow a pusher reaches 6.38 m/s before upgrades. Seated elves without a pusher can reposition the sled at 2.5 m/s, falling to 0.75 m/s on steep climbs. The runners sample the height field one metre ahead and behind. Downhill assistance blends in from a 0.5% to a 2.5% grade. At full glide both driving positions share acceleration and a top speed of 13.5 m/s. A moving sled can coast through a shallow stretch after W is released. A parked sled stays put. Braking, loss of focus and stale input cancel coasting.
+
+A carrier needs both hands to lift a teammate. Lower the stack with Q before drawing a tool. Equipment remains available on later days. The fresh snow clears footprints, runner marks and blood each morning.
 
 ### Timber Run
 
@@ -202,7 +206,7 @@ Sixteen more runs unlocked both families, missed days three and four, and owed 1
 
 ### Moving wood and sharing a mill
 
-The haul test started with equipment at the lane. Four walks to collect sixteen logs took 125.80 seconds including harvesting and chest unloading. A loaded sled with two riders moved all sixteen in 26.29 seconds, including an 8.60-second descent.
+The [haul test](../tests/hauls.ts) starts with equipment at the lane. With the current tree and sled controls, four walks to collect sixteen logs took 142.53 seconds including harvesting and chest unloading. One sled trip took 44.90 seconds, including a 10.27-second return with two riders.
 
 [The mill test](../tests/workshop-pace.ts) stocked all materials first. One courier queued the work, returned to the chute, folded basic paper and made every delivery. The small mix had three cars, three trains, three robots and two consoles. The large mix had five cars, five trains, six robots and four consoles. All times are seconds from the start.
 
