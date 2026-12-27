@@ -733,6 +733,8 @@
   position: absolute;
   inset: 0;
   background: radial-gradient(ellipse 74% 68%, transparent 49%, #c91b0f9b 110%);
+  /* Fade the damage tint separately while the belt and controls change on a knockdown. */
+  will-change: opacity;
   opacity: 0;
 }
 #warning {
