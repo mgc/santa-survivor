@@ -1,5 +1,9 @@
 # Gameplay references and test baselines
 
+[Graphics lab comparison](graphics/index.html) · [Rendering notes and measurements](../docs/graphics.md) · [Replay data](graphics/samples.zip)
+
+Open `graphics/index.html` locally to use the slider and frame plots. Keep the directory together. The captures and timings compare two historical production builds.
+
 [Workshop](workshop.png) · [Yard](yard.png) · [Siege](siege.png)
 
 The workshop screenshot shows the upgraded building. The yard and siege frames come from the six-player performance check. Run the commands below from the repository root after `pnpm build`. Their default outputs live under `.work/`, so running tests leaves these references intact.
