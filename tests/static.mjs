@@ -76,7 +76,10 @@ try {
       window.Worker = class extends Worker {
         constructor(...args) {
           super(...args)
-          stages.push(['start', progress()])
+          const models = performance
+            .getEntriesByType('resource')
+            .filter((r) => new URL(r.name).pathname.endsWith('.glb'))
+          stages.push(['start', progress(), models.length])
           this.addEventListener('message', ({ data }) => {
             if (data.type === 'ready') stages.push(['ready', progress()])
           })
@@ -108,7 +111,12 @@ try {
       ['start', 'ready', 'join'],
     )
     assert.equal(paths.filter((p) => /\/worker-.*\.js$/.test(p)).length, 1)
-    assert.ok(stages[0][1] <= 5, 'worker loads alongside the scene')
+    assert.equal(
+      stages[0][2],
+      Object.keys(files).filter((path) => path.endsWith('.glb')).length,
+      'the models have finished downloading before the worker starts',
+    )
+    assert.ok(stages[0][1] < 75, 'worker loads while the scene is built')
     assert.ok(stages[2][1] >= 92, 'room opens after the scene is prepared')
     assert.ok(page.url().startsWith(origin + path + '#') && new URL(page.url()).hash.length > 1)
     assert.equal(

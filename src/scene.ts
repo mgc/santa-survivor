@@ -21,16 +21,21 @@ import { elf } from './elf.ts'
 import { holiday } from './holiday.ts'
 import { finales } from './endings.ts'
 
+export async function loadModels(progress: (fraction: number) => void) {
+  const models = new Models()
+  await models.load(['kit', 'beasts', 'shore'], progress)
+  return models
+}
+
 export async function build(
   scene: T.Scene,
   renderer: T.WebGLRenderer,
   camera: T.Camera,
+  m: Models,
   progress: (fraction: number) => void,
 ) {
   renderer.localClippingEnabled = true
-  const m = new Models()
   const fx = effects(scene)
-  await m.load(['kit', 'beasts', 'shore'], (fraction) => progress(fraction * 0.8))
   const trail = tracks(renderer, scene, fx.step)
   const environment = createEnvironment(scene, m, renderer, trail.texture)
   m.flush(scene)
@@ -51,7 +56,7 @@ export async function build(
   // computing the snow heights so the driver and the CPU can work in parallel.
   const programs = renderer.compileAsync(scene, camera)
   renderer.getContext().flush()
-  await Promise.all([programs, environment.shapeSnow((fraction) => progress(0.8 + 0.2 * fraction))])
+  await Promise.all([programs, environment.shapeSnow(progress)])
   return {
     // Some drivers defer pipeline setup until the first actual draw, even
     // after compileAsync. Pay that cost during loading on one hidden pixel.

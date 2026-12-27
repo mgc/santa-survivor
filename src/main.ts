@@ -18,7 +18,7 @@ import { copyInvite, enterRoom, inviteError, saveSeat } from './client/invite.ts
 import { Prediction } from './client/prediction.ts'
 import { Lifts } from './client/lifts.ts'
 import { Follow } from './camera.ts'
-import { build } from './scene.ts'
+import { build, loadModels } from './scene.ts'
 import { frameCheck } from './frame-check.ts'
 import { graphicsWarning, isSoftwareRenderer, rendererName } from './graphics.ts'
 
@@ -516,14 +516,19 @@ async function boot() {
   // Reading shader logs on first use forces a GPU round trip, even after compileAsync.
   // Keep diagnostics in development and the graphics-check build.
   if (import.meta.env.MODE === 'production') renderer.debug.checkShaderErrors = false
+  progress.value = 5
+  follow.reset(spawn[0])
+  follow.update(spawn[0], 0)
+  const models = await loadModels((fraction) => {
+    const value = 5 + Math.round(56 * fraction)
+    if (value > progress.value) progress.value = value
+  })
+  // Give the model downloads the whole connection. The worker and Wasm
+  // can load while the CPU shapes the snow and the GPU builds its programs.
   const session = new Session()
   try {
-    progress.value = 5
-    follow.reset(spawn[0])
-    follow.update(spawn[0], 0)
-    art = await build(scene, renderer, camera, (fraction) => {
-      const value = 5 + Math.round(70 * fraction)
-      if (value > progress.value) progress.value = value
+    art = await build(scene, renderer, camera, models, (fraction) => {
+      progress.value = 61 + Math.round(14 * fraction)
     })
     progress.value = 84
     art.prepare(camera)
