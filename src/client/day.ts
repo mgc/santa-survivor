@@ -4,7 +4,14 @@ import { exposed } from './aim.ts'
 import { isToolWeapon, shotTargets, weaponStats, type AttackItem } from '../game/damage.ts'
 import { bearing, clamp, diff, dist, type Vec } from '../game/geometry.ts'
 import { above, closestElf, nearestSled, cargoSize } from '../game/hauling.ts'
-import { target, toolSite, stationAt, assist, type Target } from '../game/interaction.ts'
+import {
+  target,
+  toolSite,
+  harvestLabel,
+  stationAt,
+  assist,
+  type Target,
+} from '../game/interaction.ts'
 import {
   canStow,
   gearNames,
@@ -175,11 +182,8 @@ function directions(
   const standing = !p.y && !p.on && !stacked && !p.sled
   const vehicle = sled ? line(sledCount(sled), ...sledControls(s, p, sled)) : ''
   const gear = canStow(h)
-  const use = isToolWeapon(weapon)
-    ? !swinging && q && toolSite(p, q)
-      ? q.label
-      : 'Swing ' + weapon
-    : 'Attack'
+  const site = !swinging && toolSite(p, q) ? (q?.cut ?? q?.patch) : undefined
+  const use = site ? harvestLabel(site) : isToolWeapon(weapon) ? 'Swing ' + weapon : 'Attack'
   const hand = gear
     ? line(weapon ? key('Click', 'or ' + key('C', use)) : '', key('1–3', 'Stow or swap'))
     : !h && !p.pushing && !stacked && p.pack.some(Boolean)
@@ -285,8 +289,14 @@ function prompt(s: World, p: Elf, q: Target, paper: Finish) {
         : 'Q · Lift a friend · Rider picks with E'
     return '<span>Pinecone · ' + n + ' elves<small>' + hint + '</small></span>'
   }
-  // Give the next possible action. A chop auto-stows the tool and replaces
-  // it with a load that has to leave the player's hands before re-equipping.
+  if (q.patch?.tool && !q.blocked)
+    return (
+      '<kbd>E</kbd><span>' +
+      q.label +
+      '<small>' +
+      s.patches[q.patch.id] +
+      ' left · Pick up each piece with E</small></span>'
+    )
   if (q.blocked && q.patch?.tool && t?.kind === 'bundle')
     return (
       '<span>Unload at the chest or a sled<small>' +
@@ -334,7 +344,11 @@ function prompt(s: World, p: Elf, q: Target, paper: Finish) {
       '<kbd>E</kbd><span>' +
       q.label +
       '<small>' +
-      (q.patch ? s.patches[q.patch.id] + ' left · ' : '') +
+      (q.cut
+        ? 'Click to keep ' + (q.cut.tool === 'axe' ? 'chopping' : 'mining') + ' · '
+        : q.patch
+          ? s.patches[q.patch.id] + ' left · '
+          : '') +
       (slot < 0
         ? 'Belt full · Drops ' + itemName(t)
         : itemName(t) + ' moves to slot ' + (slot + 1)) +
@@ -671,7 +685,10 @@ export function dayView(camera: Camera, paper: { readonly current: Finish }) {
       html(tip, '<kbd>F</kbd><span>' + strikeLabel(opponent) + '</span>')
     }
     tip.classList.toggle('blocked', !!q?.blocked && !q.sled)
-    put(tip, pt.behind ? innerWidth * 0.5 : px, py)
+    // The sled follows the server while the camera follows the predicted
+    // pusher. Anchor the driving controls to the screen across turns.
+    if (p.pushing && q?.sled) put(tip, innerWidth * 0.5, innerHeight * 0.85)
+    else put(tip, pt.behind ? innerWidth * 0.5 : px, py)
     return stats ? station : undefined
   }
   return function update(

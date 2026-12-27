@@ -432,7 +432,7 @@ function wrapping(s: World, p: Elf, paper: Finish) {
     ' ' +
     papers[paper] +
     '</span></h3>' +
-    '<p class="small">Press <kbd>E</kbd> to use this finish on your next toys. Change it here with <kbd>Tab</kbd>. Each elf chooses separately.</p>' +
+    '<p class="small">New paper is selected automatically. Press <kbd>E</kbd> to wrap. Use <kbd>Tab</kbd> to change your choice until the next paper upgrade.</p>' +
     '<h3>Faster folds</h3><p class="small">Carry scissors in your belt. Aim at the table, then click or press C for each snip. Stay close to collect the parcel.</p><h3>Finish the trip</h3><p class="small">Carry your parcel to the fir. Press E to deliver it before the bell.</p></section>'
   )
 }
@@ -465,7 +465,7 @@ function controls() {
     (muted() ? ' Turn sound on' : ' Mute all') +
     '</button> <button data-music>' +
     (musicMuted() ? 'Enable music' : 'Mute music') +
-    '</button><h3>Day one</h3><p class="small">Make an axe at the Workbench with 2 sticks and 1 stone. Chop big oaks for oak wood. Bring it to the chest or mill.</p></section>' +
+    '</button><h3>Day one</h3><p class="small">Make an axe at the Workbench with 2 sticks and 1 stone. Click to chop big oaks. Pick up each log with E and carry up to four to the chest or mill.</p></section>' +
     '<section><h3>Together</h3>' +
     row('I', 'Copy the invite link at any time') +
     row('X', 'Close a menu, or drop your load in the yard') +
@@ -474,7 +474,10 @@ function controls() {
       'Stow or equip gear. Picking up an item stows your gear or drops it if your belt is full.',
     ) +
     row('F', 'Slap in pairs to interrupt wolves and guards') +
-    row('RMB', 'Guard with a melee weapon. Face the attack and tap just before it lands to parry.') +
+    row(
+      'RMB',
+      'Guard with a melee weapon. Face the attack and tap just before it lands to parry.',
+    ) +
     row('R', 'Snatch from a carrier') +
     row('Q', 'Lift or lower a friend. The top elf picks pinecones with E and climbs down with Q.') +
     row('G/V', 'Push or ride a sled. Repeat to leave. Use E for cargo and WASD to steer.') +

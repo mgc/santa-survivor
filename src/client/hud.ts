@@ -293,7 +293,7 @@ export function createHud(camera: Camera, send: Send, menuChanged: () => void) {
         station.open(at.menu)
         return true
       }
-      if (paper.current !== 'basic' && isToy(p.hand) && !p.hand.wrap) {
+      if (isToy(p.hand) && !p.hand.wrap) {
         // The room still resolves E, including a nearby revive or handoff.
         send({ key: 'e', choice: paper.current })
         return true

@@ -521,7 +521,12 @@ test('forced day-one award, shared buy/refund, and a hand-crafted axe after an e
   assert.equal(s.stock.stone + s.stock.stick, 0)
   const wood = patches.find((p) => p.id === 'wood0')!
   t.by('a', wood, 0, 1.4)
-  t.ok('a', 'e')
+  for (let i = 0; i < 4; i++) t.ok('a', 'click', { choice: wood.id }, 0, tune.chopDelay)
+  assert.equal(s.dropped.length, 4)
+  assert.equal(t.a.hand?.kind, 'axe')
+  t.advance(tune.flight)
+  for (let i = 0; i < 4; i++) t.ok('a', 'e')
+  assert.equal(s.dropped.length, 0)
   assert.equal(t.a.pack[0]?.kind, 'axe')
   assert.equal(s.patches.wood0, wood.capacity - 4)
   const load = s.players.a.hand

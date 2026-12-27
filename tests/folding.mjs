@@ -32,7 +32,7 @@ try {
   const frames = []
   room.change((s) => {
     s.weather = 'sun'
-    s.owned.push('ribbon', 'bag', 'fancy', 'scissors')
+    s.owned.push('scissors')
   })
   async function pose(a, dx, dz) {
     const at = { x: wrap.x + dx, z: wrap.z + dz }
@@ -63,6 +63,7 @@ try {
     const id = ++room.s.serial
     const snip = kind === 'console'
     room.change((s, [p]) => {
+      if (kind === 'robot') s.owned.push('ribbon', 'bag', 'fancy')
       if (p.hand) s.shelf.push(p.hand)
       p.hand = { kind, id }
       if (snip) p.pack[0] = { kind: 'scissors', id: ++s.serial }
@@ -71,8 +72,10 @@ try {
     await until(() => red.p.hand?.id === id)
     await sleep(620)
     if (kind === 'car') await frame(red, 'ready')
-    if (!jobs.length) await key(red, 'e')
-    else {
+    if (kind === 'car' || kind === 'robot') {
+      await red.page.waitForSelector('#prompt:visible [data-paper="' + finish + '"]')
+      await key(red, 'e')
+    } else {
       await key(red, 'Tab')
       await red.page.click('[data-wrap="' + finish + '"]')
     }

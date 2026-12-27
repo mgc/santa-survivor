@@ -14,7 +14,7 @@ import type { Design } from './designs.ts'
 import type { Difficulty } from './difficulty.ts'
 import type { Melee, PracticeKit } from './duel.ts'
 
-export type Drop = Vec & { item: Item; at: number; from: Vec; height?: number }
+export type Drop = Vec & { item: Item; at: number; from: Vec; height?: number; source?: string }
 export type Grenade = Vec & {
   id: number
   owner: string

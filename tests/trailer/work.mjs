@@ -66,7 +66,9 @@ async function timber(d, t) {
     mark('axe')
     assert.equal(target(red.p, red.s)?.patch?.id, 'wood3')
     await key(red, 'e')
-    await until(() => red.p.hand?.items?.length === 4)
+    await until(() => target(red.p, red.s)?.drop?.source === 'wood3')
+    await key(red, 'e')
+    await until(() => red.p.hand?.items?.length === 1)
     log.logs = red.p.hand.items
     await sleep(204)
     await keys(blue)

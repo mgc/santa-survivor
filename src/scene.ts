@@ -115,21 +115,9 @@ export async function build(
       for (const p of actors) {
         const rig = avatars[p.i]
         if (!cinema && p.i !== me.i && m.hidden(p) && !clear(me, p, undefined, s)) continue
-        // The simulation puts the axe away on a successful chop. Let the
-        // stroke connect first, then lift the actual logs into both hands.
-        const tool =
-          p.hand?.kind === 'bundle' && now - p.chopAt < 293
-            ? p.pack.find(
-                (t) =>
-                  t?.kind ===
-                  (p.hand?.kind === 'bundle' && p.hand.items[0] === 'wood' ? 'axe' : 'pickaxe'),
-              )
-            : undefined
         const toss = s.grenades.find((g) => g.owner === p.id)
         const item =
-          toss && now < toss.releaseAt && p.hp
-            ? { kind: 'grenade' as const, id: toss.id }
-            : (tool ?? p.hand)
+          toss && now < toss.releaseAt && p.hp ? { kind: 'grenade' as const, id: toss.id } : p.hand
         rig.update(
           p,
           now,

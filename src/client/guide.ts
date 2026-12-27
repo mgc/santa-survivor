@@ -148,19 +148,26 @@ export function destination(
       best = score
     }
   }
-  if (!branch && (!p.hand || canStow(p.hand) || !result)) {
+  if (!branch) {
     for (const drop of s.dropped) {
       if (drop.item.kind !== 'bundle' || !drop.item.items.includes(k)) continue
+      const fits =
+        !p.hand ||
+        canStow(p.hand) ||
+        (p.hand.kind === 'bundle' && p.hand.items.length + drop.item.items.length <= tune.capacity)
+      if (!fits && result) continue
       const distance = dist(drop, p)
       if (distance >= best) continue
       best = distance
       result = mark(
         drop,
         k,
-        label + ' bundle',
-        p.hand && !canStow(p.hand)
+        drop.source ? (k === 'wood' ? 'Log' : 'Ore') : label + ' bundle',
+        !fits
           ? 'Free your hands to take the bundle.'
-          : 'Pick up the dropped supplies.',
+          : drop.source
+            ? 'Pick up the loose ' + (k === 'wood' ? 'log' : 'ore') + ' with E.'
+            : 'Pick up the dropped supplies.',
       )
     }
   }
@@ -209,7 +216,7 @@ function supply(s: World, p: Elf, kind: Product | 'axe' | 'pickaxe'): Guide {
     return { ...places.mill, tip: 'Queue ' + goal + ' here. The mill can use your bundle.' }
   }
   // Use the yard pile on day one. Once it runs out, show the crew how
-  // to get four pieces of oak wood in one chop.
+  // to chop an oak and gather the loose logs.
   const timberRun =
     lacking === 'wood' && s.owned.includes('axe') && (s.day === 2 || p.hand?.kind === 'axe')
   const first = lacking ? destination(lacking, s, p, timberRun) : undefined
@@ -232,7 +239,7 @@ function supply(s: World, p: Elf, kind: Product | 'axe' | 'pickaxe'): Guide {
     const left = ingredientIds.find((k) => (need[k] ?? 0) > bag.filter((t) => t === k).length)
     if (left && bag.length < tune.capacity) {
       const point = destination(left, s, p)
-      if (point?.high) return point
+      if (point?.high || (point?.tip && !point.tool)) return point
       const more = (need[left] ?? 0) - bag.filter((t) => t === left).length
       if (point && !point.tip)
         return { ...point, tip: 'Gather ' + quantity(left, more) + ' for ' + goal + '.' }
@@ -246,8 +253,8 @@ function supply(s: World, p: Elf, kind: Product | 'axe' | 'pickaxe'): Guide {
         first.tool === 'axe'
           ? first.z < -14 && p.z > -10 && Math.abs(p.x) < 22
             ? 'Chop oak wood · Take the lane between the buildings.'
-            : 'Chop oak wood from a big oak tree.'
-          : 'Mine ore at Split Crown.',
+            : 'Chop oak wood with a click. Pick up each log with E.'
+          : 'Mine ore with a click. Pick up each piece with E.',
     }
   if (canStow(p.hand) && (!first || first.tool) && (tool || !p.pack.includes(null))) {
     const slot = p.pack.indexOf(null)

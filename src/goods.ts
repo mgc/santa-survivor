@@ -221,7 +221,11 @@ export function goods(scene: T.Scene, m: Models) {
   function snow(s: World, now: number, me: Elf) {
     for (const drop of s.dropped) {
       if (dist(drop, me) > 52) continue
-      const f = clamp((now - drop.at) / flightTime(drop), 0, 1)
+      // Let the tool reach the bark or rock before the piece pops out.
+      // It settles at exactly the instant the room allows a pickup.
+      const delay = drop.source ? 110 : 0
+      if (now < drop.at + delay) continue
+      const f = clamp((now - drop.at - delay) / (flightTime(drop) - delay), 0, 1)
       // Fall clear of the stack, then settle at the carrier's footprint.
       const drift = drop.height ? f ** 5 : f
       const x = mix(drop.from.x, drop.x, drift),
@@ -231,9 +235,11 @@ export function goods(scene: T.Scene, m: Models) {
       const base = drop.item.kind === 'bundle' ? 0.16 : gear ? 0.132 : 0.017
       const y =
         h + base + (1 - f) * 1.17 + Math.sin(f * Math.PI) * 0.724 + (drop.height ?? 0) * (1 - f * f)
-      const obj = show(drop.item, scene, x, y, z, isGear(drop.item) && !gear ? 0.423 : 1, 0.787 * f)
+      const size = drop.source ? 1.35 : isGear(drop.item) && !gear ? 0.423 : 1
+      const yaw = drop.source ? ((drop.item.id * 2.4) % Math.PI) + (1 - f) * 2.1 : 0.787 * f
+      const obj = show(drop.item, scene, x, y, z, size, yaw)
       obj.rotation.z = 0.63 * Math.sin(f * Math.PI * 2) + (gear ? Math.PI * 0.48 * f : 0)
-      shadow(drop.item.id, x, h, z, 1.52, 1.23, 0.787 * f, 0.27 + 0.54 * f * f)
+      shadow(drop.item.id, x, h, z, 1.52, 1.23, yaw, 0.27 + 0.54 * f * f)
     }
   }
   // Orient tools flat and fit the actual model (including a turret's

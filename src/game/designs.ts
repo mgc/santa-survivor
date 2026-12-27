@@ -67,8 +67,13 @@ export const designs: Record<Design, Plan> = {
   ),
   swiftMill: toy('Swift mill', 16, 'Shorten new production cycles by 25%.', 'wooden'),
   bigChute: toy('Long chute', 12, 'Hold six toys at the mill instead of three.', 'wooden'),
-  axe: bench('Tools', 'axe', 0, 'Press E at a big oak to chop 4 oak wood. Click to strike foes.'),
-  pickaxe: bench('Tools', 'pickaxe', 2, 'E mines ore at Split Crown. Click to strike foes.'),
+  axe: bench('Tools', 'axe', 0, 'Chop big oaks for one log per swing. Pick up logs with E.'),
+  pickaxe: bench(
+    'Tools',
+    'pickaxe',
+    2,
+    'Mine one piece of ore per swing at Split Crown. Pick it up with E.',
+  ),
   saw: bench('Tools', 'saw', 3, 'Click or press C to help with wooden toys.', 'axe'),
   scissors: bench(
     'Tools',
@@ -187,6 +192,12 @@ export function edit(s: World, p: Elf, choice: string | undefined, undo: boolean
   for (const q of Object.values(s.players)) q.ready = false
 }
 export function commit(s: World) {
-  for (const d of designIds) if (s.chosen[d]) s.owned.push(d)
+  // Preserve purchase order, including an undo followed by a fresh purchase.
+  // The last paper the crew actually unlocked is the table's new default.
+  s.owned.push(...(Object.keys(s.chosen) as Design[]))
   s.chosen = {}
+}
+
+export function latestPaper(s: World): Finish {
+  return s.owned.findLast((d): d is Finish => Object.hasOwn(papers, d)) ?? 'basic'
 }

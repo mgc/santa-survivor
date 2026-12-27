@@ -81,7 +81,7 @@ test('powered movement perks apply only after commitment, terrain and bulky load
   assert(speed(a, s) < base * 1.1)
 })
 
-test('a successful chop or cut reports the next possible action while the bundle occupies both hands', () => {
+test('each stroke drops one piece, with four separate pickups to fill both hands', () => {
   for (const tool of ['axe', 'pickaxe'] as const) {
     const t = new Trial(),
       { s, a } = t
@@ -89,13 +89,67 @@ test('a successful chop or cut reports the next possible action while the bundle
     const site = patches.find((p) => p.tool === tool)!
     t.by('a', site)
     a.hand = { id: ++s.serial, kind: tool }
+    const held = a.hand
     t.ok('a', 'e')
-    assert.equal(a.pack[0]?.kind, tool)
+    assert.equal(a.hand, held)
+    assert.equal(s.dropped.length, 1)
+    assert.equal(target(a, s)?.kind, 'gather')
+    t.advance(tune.flight - 1)
+    assert.equal(target(a, s)?.kind, 'gather')
+    t.advance(1)
+    assert.equal(target(a, s)?.kind, 'drop')
+    for (let i = 1; i < tune.capacity; i++) {
+      t.ok('a', 'click', { choice: site.id }, 0, tune.chopDelay)
+      assert.equal(a.hand, held)
+      assert.equal(s.dropped.length, i + 1)
+      assert.equal(s.patches[site.id], site.capacity - i - 1)
+    }
+    assert.equal(new Set(s.dropped.map((d) => d.item.id)).size, tune.capacity)
+    for (const d of s.dropped) {
+      assert(free(d, 0.14, s))
+      assert(dist(d, a) <= tune.reach.drop)
+      assert(d.item.kind === 'bundle')
+      assert.deepEqual(d.item.items, [site.item])
+    }
+    t.advance(tune.flight)
+    for (let n = 1; n <= tune.capacity; n++) {
+      t.ok('a', 'e')
+      assert.equal(a.pack[0], held)
+      const load = t.a.hand
+      assert(load?.kind === 'bundle')
+      assert.deepEqual(load.items, Array(n).fill(site.item))
+      assert.equal(s.dropped.length, tune.capacity - n)
+    }
     assert.match(target(a, s)?.blocked ?? '', /Hands full/)
     assert.match(t.send('a', 'e', {}, 0, 500)!, /unload/)
     assert.equal(s.patches[site.id], site.capacity - tune.capacity)
     a.hand = { id: ++s.serial, kind: 'bundle', items: ['stone'] }
     assert.match(target(a, s)?.blocked ?? '', /Unload your bundle/)
+  }
+})
+
+test('the cutter can keep swinging while a teammate fills a bundle and leaves the fifth piece', () => {
+  for (const tool of ['axe', 'pickaxe'] as const) {
+    const t = new Trial()
+    const { a, b, s } = t
+    const site = patches.find((q) => q.tool === tool)!
+    t.by('a', site, 0, 2)
+    a.hand = { kind: tool, id: ++s.serial }
+    for (let i = 0; i <= tune.capacity; i++) {
+      t.ok('a', 'click', { choice: site.id }, 0.81, tune.chopDelay)
+      const piece = s.dropped[0]
+      assert.equal(piece.source, site.id)
+      t.by('b', piece, 0, 0.8)
+      t.advance(tune.flight)
+      if (i < tune.capacity) t.ok('b', 'e')
+      else t.send('b', 'e')
+    }
+    assert(b.hand?.kind === 'bundle')
+    assert.deepEqual(b.hand.items, Array(tune.capacity).fill(site.item))
+    assert.equal(s.dropped.length, 1)
+    assert.equal(a.hand.kind, tool)
+    t.ok('a', 'click', { choice: site.id }, 0.81, tune.chopDelay)
+    assert.equal(s.dropped.length, 2)
   }
 })
 
@@ -123,10 +177,32 @@ test('A deliberate tool click gathers only from the named tree or vein. A missed
     assert.equal(a.hand.kind, item)
     assert.equal(s.patches[choice], site.capacity)
     t.ok('a', 'click', { choice })
-    assert.equal(a.pack[0]?.kind, item)
-    assert.equal(s.patches[choice], site.capacity - tune.capacity)
+    assert.equal(a.hand.kind, item)
+    assert.equal(s.patches[choice], site.capacity - 1)
     t.ok('a', 'click', { choice })
-    assert.equal(s.patches[choice], site.capacity - tune.capacity)
+    assert.equal(s.patches[choice], site.capacity - 1)
+    assert.equal(s.dropped.length, 1)
+  }
+})
+
+test('a teammate can take the last log or ore, with one winner for simultaneous pickups', () => {
+  for (const tool of ['axe', 'pickaxe'] as const) {
+    const t = new Trial()
+    const { a, s } = t
+    const site = patches.find((q) => q.tool === tool)!
+    t.by('a', site, 0, 2)
+    s.patches[site.id] = 1
+    a.hand = { kind: tool, id: ++s.serial }
+    t.ok('a', 'click', { choice: site.id })
+    const drop = s.dropped[0]
+    t.by('b', drop, 0.6, 0.36)
+    t.advance(tune.flight)
+    t.ok('b', 'e', {}, t.b.yaw, 0)
+    t.send('a', 'e')
+    assert.equal(t.b.hand, drop.item)
+    assert.equal(a.hand.kind, tool)
+    assert.equal(s.dropped.length, 0)
+    assert.equal(s.patches[site.id], 0)
   }
 })
 
