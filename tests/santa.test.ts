@@ -358,7 +358,9 @@ test('retreat and defeat both cancel an airborne coal before it lands', () => {
     if (win) {
       boss.hp = s.retreat + 1
       a.hand = { kind: 'bow', id: ++s.serial }
-      t.ok('a', 'click', {}, bearing(a, boss))
+      t.ok('a', 'draw', {}, bearing(a, boss), 0)
+      t.ok('a', 'loose', {}, bearing(a, boss), 20)
+      t.advance(100)
     } else {
       a.hp = b.hp = 0
       t.step()

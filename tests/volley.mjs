@@ -1,6 +1,7 @@
 // The prepared crew fights in the courtyard. Hold the ends of a loose arc
 // with three bows and a shotgun, break formation to escape or help friends,
 // and use the unarmed tactics again if a weapon is lost.
+import { drawTime } from '../src/game/bow.ts'
 import { assert, bearing, diff, dist, key, keys, shot, target } from './driver.mjs'
 import { exposed } from '../src/client/aim.ts'
 import { equip } from './journey.mjs'
@@ -72,6 +73,10 @@ async function archer(a, d, r) {
     }
     return
   }
+  if (weapon === 'bow' && !p.drawing) {
+    await a.page.keyboard.up('c')
+    await a.page.keyboard.down('c')
+  }
   const stat = weaponStats[weapon]
   const santa = boss(s)
   await leap(a, santa, r)
@@ -113,11 +118,14 @@ async function archer(a, d, r) {
   if (
     distance <= stat.range &&
     s.now - p.fireAt >= stat.cooldown &&
-    aim < stat.arc + 0.15 / Math.max(0.1, distance) &&
+    aim < stat.arc + 0.045 + 0.15 / Math.max(0.1, distance) &&
     clearShot(p, foe, s)
   ) {
     if (!exposed(s, { ...p, yaw: aimed }, weapon).size) {
-      await key(a, 'c')
+      if (weapon === 'bow') {
+        if (!p.drawing || s.now - p.drawing.at < drawTime) return
+        await a.page.keyboard.up('c')
+      } else await key(a, 'c')
       r.presses++
     }
   }

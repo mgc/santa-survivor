@@ -1,3 +1,4 @@
+import type { Arrow } from './bow.ts'
 import type { AxeStroke, Timber } from './timber.ts'
 import type { Vec } from './geometry.ts'
 import {
@@ -153,6 +154,7 @@ export type Flash = Vec & {
     | 'sweep'
     | 'stomp'
     | 'coal'
+    | 'arrowHit'
     | 'bow'
     | 'shotgun'
     | 'turret'
@@ -180,6 +182,7 @@ export type Flash = Vec & {
     | 'wood'
     | 'ore'
   from: Vec
+  damage?: number
   timberId?: string
   barrelId?: number
   crowId?: number
@@ -237,6 +240,7 @@ export type World = {
   crows: Crow[]
   defenses: Defense[]
   barrels: Barrel[]
+  arrows: Record<number, Arrow>
   grenades: Grenade[]
   blood: Spill[]
   flashes: Flash[]
@@ -281,6 +285,7 @@ export function newWorld(round = 0, difficulty: Difficulty = 'easy'): World {
     crows: [],
     defenses: [],
     barrels: [],
+    arrows: {},
     grenades: [],
     blood: [],
     flashes: [],

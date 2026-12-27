@@ -1,3 +1,16 @@
+import {
+  arrowSpeed,
+  bowHeight,
+  bowOffset,
+  drawTime,
+  gravity,
+  gripReach,
+  neutralAngle,
+  nockDistance,
+  shaftLength,
+} from '../src/game/bow.ts'
+import { crowPosition } from '../src/game/crow-flight.ts'
+import { elevation } from '../src/game/terrain.ts'
 import { browserGame } from './browser-game.mjs'
 import { agree, assert, dist, driver, fit, key, keys, look, shot, until } from './driver.mjs'
 import { practiceKits, melee } from '../src/game/duel.ts'
@@ -55,7 +68,7 @@ try {
     sword: 18,
     cane: 8,
     mittens: 2,
-    bow: 24,
+    bow: 48,
     shotgun: 54,
     grenade: 144,
     pickaxe: 14,
@@ -75,7 +88,11 @@ try {
     }
     const before = await page.evaluate(() => window.readCues().length)
     if (kit === 'shotgun') await page.mouse.click(640, 360)
-    else await key(red, 'c')
+    else if (kit === 'bow') {
+      await page.keyboard.down('c')
+      await until(() => red.p.drawing && red.s.now - red.p.drawing.at >= drawTime)
+      await page.keyboard.up('c')
+    } else await key(red, 'c')
     if (kit === 'grenade') {
       await until(() => red.s.grenades.some((g) => red.s.now >= g.releaseAt))
       assert.equal(red.p.hand, null)
@@ -106,7 +123,7 @@ try {
     } else if (kit === 'bow' || kit === 'shotgun') {
       await page
         .locator('.duel-vitals small')
-        .filter({ hasText: kit === 'bow' ? 'Drawing' : 'Reloading' })
+        .filter({ hasText: kit === 'bow' ? 'Nocking' : 'Reloading' })
         .waitFor()
       await shot(red, kit)
     } else if (kit === 'grenade') {
@@ -141,8 +158,10 @@ try {
   await agree(d.crew, (a) => a.s.trial.kind === 'minion' && geared(a))
   await start()
   await key(red, '8')
-  await key(red, 'c')
-  await agree(d.crew, (a) => geared(a) && a.s.enemies[0]?.hp === 24)
+  await page.keyboard.down('c')
+  await until(() => red.p.drawing && red.s.now - red.p.drawing.at >= 650)
+  await page.keyboard.up('c')
+  await agree(d.crew, (a) => geared(a) && a.s.enemies[0]?.hp < 48 && a.s.enemies[0]?.hp > 0)
   await key(blue, 'c')
   await stage('won')
   await reset()
@@ -153,11 +172,39 @@ try {
 
   await page.click('[data-foe=crows]')
   await agree(d.crew, (a) => a.s.trial.kind === 'crows' && geared(a))
-  await page.locator('.duel-actions').filter({ hasText: 'Shoot' }).waitFor()
+  await page.locator('.duel-actions').filter({ hasText: 'Hold to draw' }).waitFor()
   for (const shooter of [red, blue]) {
     await start()
-    // Both seats start facing the centre perch. Shoot before the flock scatters.
-    await key(shooter, 'c')
+    // The bow needs a lead on the rising bird. The shotgun can fire immediately.
+    if (shooter === red) {
+      await page.keyboard.down('c')
+      await until(() => red.p.drawing && red.s.now - red.p.drawing.at >= drawTime + 40)
+      const bird = red.s.crows[1]
+      let t = 0.2,
+        yaw,
+        angle
+      for (let i = 0; i < 4; i++) {
+        const target = crowPosition(bird, red.s.now + 55 + t * 1000)
+        const d = dist(red.p, target)
+        yaw = Math.atan2(target.x - red.p.x, red.p.z - target.z) - Math.asin(bowOffset / d)
+        angle = Math.atan2(
+          target.y +
+            elevation(target.x, target.z) -
+            bowHeight -
+            elevation(red.p.x, red.p.z) +
+            (gravity * t * t) / 2,
+          d,
+        )
+        t =
+          (d / Math.cos(angle) - gripReach - shaftLength + nockDistance(1)) /
+          arrowSpeed({ power: 1 })
+      }
+      await page.mouse.move(640, 410)
+      await page.mouse.down()
+      await page.mouse.move(640 + yaw / 0.004, 410 - (angle - neutralAngle) / 0.003)
+      await page.keyboard.up('c')
+      await page.mouse.up()
+    } else await key(shooter, 'c')
     await agree(
       d.crew,
       (a) => a.s.crows.length === 2 && a.s.trial.score === 1 && a.s.corpses.length === 1,

@@ -1,5 +1,6 @@
 // Isolated scenarios in a test-only room serving the regular distribution.
 // Fixture changes are confined to this process. No hooks in the built client.
+import { drawTime } from '../src/game/bow.ts'
 import {
   replay,
   action,
@@ -598,7 +599,9 @@ export async function framing(d, report, t) {
   await Promise.all([look(a, 0), look(b, -1.463)])
   await settle(764)
   await shots(d.crew, 'stance')
-  await key(a, 'c')
+  await a.page.keyboard.down('c')
+  await until(() => a.p.drawing && a.s.now - a.p.drawing.at >= drawTime)
+  await a.page.keyboard.up('c')
   await sleep(29)
   await shot(a, 'arrow')
   await look(a, 3.118)

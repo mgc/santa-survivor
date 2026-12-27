@@ -6,7 +6,8 @@ import { santaPracticeGoal, weaponStats } from '../src/game/damage.ts'
 import { swings, type Melee } from '../src/game/duel.ts'
 import { dist } from '../src/game/geometry.ts'
 import { tune } from '../src/game/rules.ts'
-import { timber } from '../src/game/terrain.ts'
+import { drawTime } from '../src/game/bow.ts'
+import { elevation, timber } from '../src/game/terrain.ts'
 import { live } from '../src/game/world.ts'
 import { Trial } from './simulation.ts'
 import { Sparring } from '../src/game/practice.ts'
@@ -149,7 +150,7 @@ test('two different slappers can interrupt a guard but cannot stun a bear', () =
   }
 })
 
-test('Santa practice takes 20 shotgun hits, 40 arrows or a mix of both', () => {
+test('Santa practice takes 20 shotgun hits, 20 fully drawn arrows or a mix of both', () => {
   for (const blasts of [0, 10, 20]) {
     const room = new Sparring()
     const p = room.join('a', 10000)
@@ -160,16 +161,17 @@ test('Santa practice takes 20 shotgun hits, 40 arrows or a mix of both', () => {
     const boss = spawnEnemy(s, 'santa', { x: 0, z: 4 }, 0)
     s.retreat = boss.maxHp - santaPracticeGoal
     Object.assign(p, { x: 0, z: 10 })
-    const shots = blasts + 2 * (20 - blasts)
+    const shots = 20
     for (let seq = 1; seq <= shots; seq++) {
       assert.equal(s.drill, 'live')
       const kind = seq <= blasts ? 'shotgun' : 'bow'
       if (p.hand?.kind !== kind) p.hand = { kind, id: ++s.serial }
-      room.press(
-        'a',
-        { round: s.round, seq, key: 'click', yaw: 0 },
-        s.now + weaponStats[kind].cooldown,
-      )
+      const message = { round: s.round, seq: seq * 2, yaw: 0 }
+      if (kind === 'bow') {
+        room.press('a', { ...message, key: 'draw' }, s.now + weaponStats.bow.cooldown)
+        room.press('a', { ...message, seq: message.seq + 1, key: 'loose' }, s.now + drawTime)
+        room.advance(s.now + 250)
+      } else room.press('a', { ...message, key: 'click' }, s.now + weaponStats[kind].cooldown)
     }
     assert.equal(s.drill, 'won')
     assert.equal(s.trial.score, 1080)
@@ -212,8 +214,16 @@ test('shooting the whole flock completes practice without waiting for another di
   s.deadline = s.now + 141000
   for (const [i, perch] of crowRoosts.entries()) {
     p.x = perch.x
-    p.z = perch.z + 2
-    room.press('a', { round: s.round, seq: i + 1, key: 'click', yaw: 0 }, s.now + 1000)
+    p.z = perch.z + 3
+    const shot = {
+      round: s.round,
+      yaw: -0.09,
+      angle:
+        Math.atan2(perch.y - 1.1 + elevation(perch.x, perch.z) - elevation(p.x, p.z), 3) + 0.025,
+    }
+    room.press('a', { ...shot, seq: i * 2 + 1, key: 'draw' }, s.now + 500)
+    room.press('a', { ...shot, seq: i * 2 + 2, key: 'loose' }, s.now + drawTime)
+    room.advance(s.now + 250)
     assert.equal(s.trial.score, i + 1)
   }
   assert.deepEqual(s.crows, [])

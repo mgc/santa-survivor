@@ -1,3 +1,4 @@
+import { drawTime } from './game/bow.ts'
 import * as T from 'three'
 import { clamp, dist, type Vec } from './game/geometry.ts'
 import { type Elf } from './game/player.ts'
@@ -259,6 +260,14 @@ export function effects(s: T.Scene) {
         for (const p of people) {
           const vol = close(p),
             y = elevation(p.x, p.z) + p.y
+          if (changed('draw' + p.i, p.drawing?.at ?? 0) && p.drawing)
+            sounds.play('timber-strain', 0.28 * vol, 1.7, pan(p), 0, 0.05, 0.42)
+          if (
+            changed('taut' + p.i, p.drawing && now - p.drawing.at >= drawTime ? p.drawing.at : 0) &&
+            p.drawing &&
+            now - p.drawing.at >= drawTime
+          )
+            sounds.play('clack', 0.19 * vol, 1.58, pan(p), 0, 0, 0.15)
           const hp = health.get(p.i) ?? 100
           health.set(p.i, p.hp)
           if (changed('hit' + p.i, p.hitAt) && now - p.hitAt < 510) {
@@ -522,6 +531,25 @@ export function effects(s: T.Scene) {
               sounds.play('strike', 0.21 * vol, 1.94 * jitter, side + 0.32, 0.24, 0, 0.34)
             }
             break
+          case 'bow': {
+            const power = state.players[f.victimId!]?.shotPower ?? 1
+            sounds.play(
+              'bow',
+              (0.23 + 0.51 * power) * close(f.from),
+              1.32 - 0.42 * power,
+              pan(f.from),
+            )
+            break
+          }
+          case 'arrowHit':
+            sounds.play(
+              f.damage ? 'wallop' : 'step',
+              f.damage ? 0.56 * vol : 0.34 * vol,
+              f.damage ? 0.86 : 1.23,
+              side,
+            )
+            if (!f.damage) burst(f.x, y + (f.height ?? 0), f.z, 9, 0.74)
+            break
           case 'hit':
             // A single shot or blast can produce several impact flashes.
             burst(f.x, y + (f.height ?? 0.68), f.z, 16, 1.67)
@@ -530,7 +558,6 @@ export function effects(s: T.Scene) {
             const clip = {
               wood: 'chop',
               ore: 'strike',
-              bow: 'bow',
               shotgun: 'shot',
               turret: 'shot',
               revive: 'wisp',

@@ -93,8 +93,21 @@ try {
       Object.values(w.s.players).every((p) => p.hand?.kind === 'bow'),
     ),
   )
+  await page.evaluate(() => clients.red.send('practice', { foe: 'bear' }))
+  await wait(() => clients.blue.s.trial.kind === 'bear')
   await page.evaluate(() => clients.red.send('practice', { start: true }))
   await wait(() => clients.blue.s.drill === 'live')
+  await page.evaluate(() => {
+    for (const w of [clients.red, clients.blue]) w.send('press', { key: 'draw' })
+  })
+  await wait(() =>
+    [clients.red, clients.blue].every(
+      (w) =>
+        w.s.players.red.drawing &&
+        w.s.players.blue.drawing &&
+        w.s.now - Math.max(w.s.players.red.drawing.at, w.s.players.blue.drawing.at) >= 1500,
+    ),
+  )
   await page.evaluate(() => {
     for (const [id, w] of [
       ['red', clients.red],
@@ -102,15 +115,28 @@ try {
     ]) {
       const p = w.s.players[id],
         e = w.s.enemies[0]
-      w.send('press', { key: 'click', yaw: Math.atan2(e.x - p.x, p.z - e.z) })
+      w.send('press', { key: 'loose', yaw: Math.atan2(e.x - p.x, p.z - e.z) - 0.05 })
     }
   })
   await wait(() =>
-    [clients.red, clients.blue].every((w) => w.s.enemies[0]?.hp === 44 && w.s.trial.score === 48),
+    [clients.red, clients.blue].every(
+      (w) =>
+        w.s.enemies[0]?.hp === 48 &&
+        w.s.trial.score === 96 &&
+        Object.values(w.s.arrows).filter((a) => a.impact?.enemy).length === 2,
+    ),
   )
-  assert.equal(await page.evaluate(() => clients.red.s.trial.score), 48)
+  assert.equal(await page.evaluate(() => clients.red.s.trial.score), 96)
   await page.evaluate(() => clients.blue.send('practice', { reset: true }))
-  await wait(() => clients.red.s.drill === 'ready' && clients.red.s.enemies[0]?.hp === 92)
+  await wait(() =>
+    [clients.red, clients.blue].every(
+      (w) =>
+        w.s.drill === 'ready' &&
+        w.s.enemies[0]?.hp === 144 &&
+        !Object.keys(w.s.arrows).length &&
+        Object.values(w.s.players).every((p) => !p.drawing),
+    ),
+  )
   console.log('Simultaneous arrows merged, practice reset reached both peers')
 
   // Seed a working shift with a placed sled within reach of both spawns.

@@ -7,6 +7,7 @@ import { Shift } from '../src/game/shift.ts'
 import { spawnEnemy } from '../src/game/combat.ts'
 import { perched } from '../src/game/crows.ts'
 import { strike } from '../src/game/damage.ts'
+import { launch } from '../src/game/bow.ts'
 import { edit } from '../src/game/designs.ts'
 import { newElf } from '../src/game/player.ts'
 import { timberSites, timberPose, alongBole } from '../src/game/timber.ts'
@@ -96,6 +97,25 @@ test('concurrent damage and stock changes add up and a dead enemy stays gone', (
   assert.equal(replica.s.enemies.length, 0)
   assert.equal(replica.s.stock.wood, g.s.stock.wood + 4)
   assert.equal(Object.values(result.enemies)[0].damage.value, 98)
+})
+test('an arrow released as another player resets cannot enter the next fight', () => {
+  const base = A.from(createDoc(room(), 'red'))
+  const { replica, projection } = peer(base)
+  const s = replica.s
+  const a = launch(s, s.players.blue, s.now)
+  a.id = ++s.serial
+  s.arrows[a.id] = a
+  const shot = commit(A.clone(base), projection, replica)
+  const retry = peer(base)
+  retry.replica.s.round++
+  const reset = commit(A.clone(base), retry.projection, retry.replica)
+  for (const [first, second] of [
+    [shot, reset],
+    [reset, shot],
+  ]) {
+    const merged = A.merge(A.clone(first), A.clone(second))
+    assert.deepEqual(peer(merged).replica.s.arrows, {})
+  }
 })
 test('a concurrent takeoff cannot bring shot crows back or carry a kill into a retry', () => {
   const g = room()

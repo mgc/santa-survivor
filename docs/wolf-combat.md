@@ -35,7 +35,7 @@ The wolf playtest exposed two problems with extending one set of rules everywher
 | Bear | Both paws lift. The growl rises in pitch at half health. | 144 HP. Two 52-damage bites drop a healthy elf. The next wind-up shortens from 1,150 to 865 ms. Rapid solo attacks lost with every melee kit. Seven clean axe counters won. |
 | Tin guard | The striking arm lifts. There is no circle on the snow. | 48 HP. A 480 ms swing deals 24 damage. Recovery takes 700 ms. A sword can clear a lone guard quickly. Repeated cane shoves and sword finishers meet 2.05 s of stagger resistance. |
 | Crows | Watch the wings fold as the bird commits to its line. | A dive deals 15 damage. Guard from any direction, jump, turn sharply or dodge. Three safe passes clear the shared drill. |
-| Santa | Read the raised arm, boot or coal. | Each unopposed impact deals 100 damage. The drill isolates the boss and ends after 1,080 damage (20 shotgun hits or 40 arrows). The campaign retains the 16% retreat threshold and reinforcements. |
+| Santa | Read the raised arm, boot or coal. | Each unopposed impact deals 100 damage. The drill isolates the boss and ends after 1,080 damage (20 shotgun hits or 20 fully drawn arrows). The campaign retains the 16% retreat threshold and reinforcements. |
 
 The swing sound starts as the weapon moves. Contact adds a short crack and a tearing sound, pitched lower for an axe and higher for a candy cane. Each hit records the weapon that landed it, so teammates hear the same kind of impact even if the attacker has already changed equipment.
 

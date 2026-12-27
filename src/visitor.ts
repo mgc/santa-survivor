@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { arrowMount } from './archery.ts'
 import { clear } from './game/movement.ts'
 import { type Enemy, type EnemyKind, type Corpse, type World } from './game/world.ts'
 import { clamp, diff, dist, type Vec } from './game/geometry.ts'
@@ -157,9 +158,10 @@ function wolf(m: Models, parent: T.Group) {
   const roll = new T.Group(),
     body = new T.Group()
   parent.add(roll)
+  roll.position.y = 0.781
   roll.add(body)
   body.position.y = -0.781
-  const torso = m.make('WolfTorso', body)
+  const torso = m.make('WolfTorso', body, 0, 0.781)
   const tail = m.make('WolfBrush', torso, 0, 0.09, 0.678)
   const mask = m.make('WolfMask', torso, 0, 0.212, -0.916, 1, m.wool)
   const jaw = m.make('WolfJaw', mask, 0, -0.109, -0.165)
@@ -522,7 +524,19 @@ export function visitor(
       }
       update?.(t, phase, speed, 0, 0, stagger, age, side)
     }
-    return { root, target: marker?.target, animate, fall, kind }
+    return {
+      root,
+      mount: arrowMount(
+        root.getObjectByName(
+          { bear: 'BearTorso', wolf: 'WolfTorso', minion: 'Guard', santa: 'YuleMantle' }[kind],
+        ) ?? model,
+        root.getObjectByName('BearMask') ?? root.getObjectByName('WolfMask'),
+      ),
+      target: marker?.target,
+      animate,
+      fall,
+      kind,
+    }
   }
   // After the bounce, every guard uses the same five meshes. Sample the
   // final pose once per body, including the slope, then submit one draw
@@ -584,6 +598,8 @@ export function visitor(
   // Keep the same skeleton through a fatal hit, even if a whole pack
   // falls in one blast. Recycle it once the guard has come to rest.
   type Rig = ReturnType<typeof rig>
+  const mounts = new Map<number, Rig['mount']>()
+  const pinned = new Set<number>()
   const assigned = new Map<number, Rig>()
   const spare: Record<EnemyKind, Rig[]> = { wolf: [], bear: [], minion: [], santa: [] }
   // Include the deforming coat and its matching sun pass in the load
@@ -621,6 +637,11 @@ export function visitor(
   lines.frustumCulled = false
   scene.add(lines)
   return (s: World, now: number, dt: number, me: Vec, cinema?: Vec & { yaw: number }) => {
+    mounts.clear()
+    pinned.clear()
+    for (const a of Object.values(s.arrows)) {
+      if (a.impact?.enemy !== undefined) pinned.add(a.impact.enemy)
+    }
     hand?.set(NaN, NaN, NaN)
     for (const r of assigned.values()) {
       r.root.visible = false
@@ -637,7 +658,7 @@ export function visitor(
           z = v.z - v.dz * slide
         const size = v.kind === 'bear' ? 1.72 : v.kind === 'wolf' ? 1.19 : 0.87
         m.shadows.cast(x, z, size, size * 1.57, 0.876, v.yaw)
-        if (v.kind === 'minion' && age === fallTime) {
+        if (v.kind === 'minion' && age === fallTime && !pinned.has(v.id)) {
           guards ??= restingGuards()
           guards.add(v)
         } else show(v).fall(v, age, x, z)
@@ -650,7 +671,10 @@ export function visitor(
       show(e).animate(e, now, dt, !!cinema)
     }
     for (const [id, r] of assigned) {
-      if (r.root.visible) continue
+      if (r.root.visible) {
+        mounts.set(id, r.mount)
+        continue
+      }
       spare[r.kind].push(r)
       assigned.delete(id)
     }
@@ -658,7 +682,7 @@ export function visitor(
     for (const v of s.flashes) {
       if (n * 3 + 6 > vertices.length) break
       const time = now - v.at
-      if (time > 163 || !['turret', 'bow', 'shotgun'].includes(v.kind)) continue
+      if (time > 163 || !['turret', 'shotgun'].includes(v.kind)) continue
       const f = clamp(time / 163, 0, 1)
       const start = v.from
       const end = v
@@ -668,16 +692,12 @@ export function visitor(
         const y = mix(1.04, v.height ?? 1.04, k) + Math.sin(Math.PI * k) * 0.21
         vertices.set([x, elevation(x, z) + y, z], n++ * 3)
       }
-      if (v.kind === 'bow') {
-        point(f)
-        point(Math.min(1, f + 0.172))
-      } else {
-        point(f)
-        point(1)
-      }
+      point(f)
+      point(1)
     }
     lines.visible = !!n
     tracers.setDrawRange(0, n)
     tracers.attributes.position.needsUpdate = true
+    return mounts
   }
 }

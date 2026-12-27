@@ -1,6 +1,7 @@
 // A shared set of isolated physical scenarios. Change the location between
 // scenarios, then drive the built client through the real inventory, attack,
 // placement, riding, crafting and party controls.
+import { drawTime } from '../src/game/bow.ts'
 import {
   action,
   agree,
@@ -151,7 +152,9 @@ async function lightPowder(d, report) {
     assert(timer, 'expected seconds on the fuse label, saw ' + text)
     return Number(timer[1])
   }
-  await key(a, 'c')
+  await a.page.keyboard.down('c')
+  await until(() => a.p.drawing && a.s.now - a.p.drawing.at >= drawTime)
+  await a.page.keyboard.up('c')
   await same(d, (q) => barrel(q)?.explodeAt && cue(q, 'fuse'), 'shared ignition')
   const lit = cue(a, 'fuse')
   const deadline = lit.at + tune.barrelFuse
@@ -266,9 +269,8 @@ async function combat(d, report, t) {
   // Do not shoot through the friendly target.
   assert.equal(shotTargets(a.s, a.p, 'bow')[0]?.id, b.p.id)
   await go(b, 18.69, 9.81)
-  await Promise.all([face(a, barrel, 30), look(b, bearing(b.p, barrel) - 0.95)])
+  await Promise.all([face(a, barrel), look(b, bearing(b.p, barrel) - 0.95)])
   await lightPowder(d, report)
-  await look(a, a.p.yaw, -30)
   report.fire = {
     menuSafe: true,
     injuries,

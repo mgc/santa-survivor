@@ -15,7 +15,7 @@ import { bench, bridge, mill, patches, tree } from '../src/game/yard.ts'
 import { weapons } from '../src/game/items.ts'
 import type { Phase } from '../src/game/world.ts'
 
-test('each extra elf adds only ten blasts to the siege and two arrows equal one blast', () => {
+test('each extra elf adds only ten blasts to the siege and a full draw equals one blast', () => {
   for (const [i, blasts] of [60, 70, 80, 90, 100].entries()) {
     for (const kind of ['shotgun', 'bow'] as const) {
       const t = new Trial(i + 2)
@@ -26,10 +26,11 @@ test('each extra elf adds only ten blasts to the siege and two arrows equal one 
       Object.assign(boss, { x: 0, z: 4 })
       t.by('a', boss, 0, 6)
       a.hand = { kind, id: ++s.serial }
-      const shots = kind === 'shotgun' ? blasts : blasts * 2
+      const shots = blasts
       for (let hit = 1; hit <= shots; hit++) {
         assert.equal(s.phase, 'siege')
-        t.ok('a', 'click', {}, 0, weaponStats[kind].cooldown)
+        if (kind === 'bow') t.shoot(0)
+        else t.ok('a', 'click', {}, 0, weaponStats[kind].cooldown)
       }
       assert.equal(boss.hp, s.retreat)
       assert.equal(s.phase, 'freedom')
@@ -55,7 +56,8 @@ test('all weapons have cooldown, reach, friendly-fire and damage; a grenade is s
     const before = structuredClone(s)
     assert.deepEqual([...exposed(s, a, k)], [b.id])
     assert.deepEqual(s, before)
-    t.ok('a', 'click', {}, 0)
+    if (k === 'bow') t.shoot(0, 0, 30)
+    else t.ok('a', 'click', {}, 0)
     if (k === 'grenade') {
       assert.equal(a.hand, null)
       assert.equal(b.hp, 100)
@@ -68,12 +70,17 @@ test('all weapons have cooldown, reach, friendly-fire and damage; a grenade is s
     assert(b.hp < 100, k + ' friendly fire')
     assert.equal(a.hand === null, k === 'grenade')
     const hp = b.hp
-    t.ok('a', 'click', {}, 0, cfg.cooldown - 1)
+    if (k === 'bow') {
+      t.ok('a', 'draw', {}, 0, 0)
+      t.ok('a', 'loose', {}, 0, cfg.cooldown - 31)
+      assert.equal(Object.keys(s.arrows).length, 0)
+    } else t.ok('a', 'click', {}, 0, cfg.cooldown - 1)
     assert.equal(b.hp, hp, k + ' cooldown')
     if (k === 'grenade') continue
     t.by('b', tree)
     const e = spawnEnemy(s, 'bear', { x: a.x, z: a.z - 1.5 })
-    t.ok('a', 'click', {}, 0, cfg.cooldown)
+    if (k === 'bow') t.shoot(0)
+    else t.ok('a', 'click', {}, 0, cfg.cooldown)
     if (melee(k)) {
       assert.equal(e.hp, e.maxHp)
       t.advance(swings[k].contact)
@@ -209,14 +216,14 @@ test('a bridge crest occludes a bow and turret until the shooter gains elevation
   })
   assert(clear(a, wolf, undefined, s))
   assert(!clearShot(a, wolf, s))
-  t.ok('a', 'click', {}, yaw)
+  t.shoot(yaw)
   t.step()
   assert.equal(wolf.hp, wolf.maxHp)
   assert.equal(s.defenses[0].fireAt, 0)
   t.by('a', bridge, 0, 0)
   s.defenses[0].x = a.x
   assert(clearShot(a, wolf, s))
-  t.ok('a', 'click', {}, yaw, weaponStats.bow.cooldown)
+  t.shoot(yaw, -0.25)
   t.step()
   assert.equal(wolf.hp, wolf.maxHp - weaponStats.bow.damage - 12)
 })
@@ -389,7 +396,7 @@ test('a wolf downs a stationary solo slapper in three bites before nine mittens 
   assert.equal(wolf.hp, wolf.maxHp - 3 * 11)
 })
 
-test('a full load draws a bite unless upgraded boots outpace the wolf, which survives three arrows', () => {
+test('a full load draws a bite unless upgraded boots outpace the wolf, which survives one full draw', () => {
   const run = (upgraded: boolean) => {
     const t = new Trial()
     const { a, s } = t
@@ -413,9 +420,9 @@ test('a full load draws a bite unless upgraded boots outpace the wolf, which sur
   run(false)
   const { t, wolf, a, s } = run(true)
   a.hand = { kind: 'bow', id: ++s.serial }
-  for (let i = 0; i < 3; i++) t.ok('a', 'click', {}, bearing(a, wolf), weaponStats.bow.cooldown)
+  t.shoot(bearing(a, wolf))
   assert(wolf.hp > 0 && wolf.hp < weaponStats.bow.damage)
-  t.ok('a', 'click', {}, bearing(a, wolf), weaponStats.bow.cooldown)
+  t.shoot(bearing(a, wolf))
   assert.equal(wolf.hp, 0)
   assert.equal(s.flashes.filter((f) => f.kind === 'wolfDeath').length, 1)
 })
@@ -657,7 +664,7 @@ test('aim warning respects single hits, spread, barrel chains and nearby cover',
   assert.deepEqual([...exposed(s, a, 'bow')], [])
   assert.deepEqual([...exposed(s, a, 'shotgun')], ['b', 'c'])
   a.hand = { kind: 'bow', id: ++s.serial }
-  t.ok('a', 'click', {}, 0)
+  t.shoot(0)
   assert(nearer.hp < nearer.maxHp && b.hp === 100 && c.hp === 100)
   s.enemies = []
   t.by('b', a, 6, -4)
@@ -668,7 +675,7 @@ test('aim warning respects single hits, spread, barrel chains and nearby cover',
   ]
   // The gap exceeds grenade reach. Only the second barrel can hurt Blue.
   assert.deepEqual(new Set(exposed(s, a, 'bow')), new Set(['a', 'b']))
-  t.ok('a', 'click', {}, 0, weaponStats.bow.cooldown)
+  t.shoot(0)
   assert.equal(s.barrels.length, 2)
   t.advance(tune.barrelFuse)
   assert.equal(s.barrels.length, 1)

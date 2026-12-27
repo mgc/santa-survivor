@@ -46,7 +46,9 @@ export class Sparring extends Shift {
     if (
       this.s.drill !== 'live' ||
       !m ||
-      !['click', 'f', 'jump', 'guard', 'dodge', 'e', 'unqueue'].includes(m.key)
+      !['draw', 'loose', 'lower', 'click', 'f', 'jump', 'guard', 'dodge', 'e', 'unqueue'].includes(
+        m.key,
+      )
     )
       return
     return super.press(id, m, now)

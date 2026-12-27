@@ -330,6 +330,10 @@ export async function look(a, yaw, dy = 0) {
     await mouse.move(width / 2 + dx / 2, height * 0.48 + dy / 2, {
       steps: Math.ceil((Math.abs(dx) + Math.abs(dy)) / (a.dragStep || 110)),
     })
+    if (a.p.hand?.kind === 'bow') {
+      await mouse.down({ button: 'right' })
+      await mouse.up({ button: 'right' })
+    }
     await mouse.up()
     await sleep(150)
     if (Math.abs(diff(a.p.yaw, yaw)) < 0.024) return

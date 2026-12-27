@@ -1,3 +1,4 @@
+import { longbow } from './archery.ts'
 import { buildFace, fittedCap, type FaceStyle } from './faces/rig.ts'
 import { cloth } from './cloth.ts'
 import { forInstances } from './scene-draw.ts'
@@ -66,6 +67,7 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
   })
   const load = new T.Group()
   root.add(load)
+  const bow = longbow(load)
   const streak = bladeTrail(root, load)
   let run = 0,
     phase = 0,
@@ -208,6 +210,7 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
         T.MathUtils.smoothstep(weaving, 0, 0.17) *
         (1 - T.MathUtils.smoothstep(weaving, 0.85, 1)) *
         (1 - run)
+      const archery = item?.kind === 'bow' && !downed && !cheering
       const target =
         guard || evade || loadUp || drive || since < 380 || used < 245 || boost < 295 || fired < 370
           ? p.aim
@@ -227,7 +230,9 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
       const error = diff(target, yaw)
       // The passenger can still turn to shoot. Only the pusher stays
       // square to the rail and keeps one hand on it during a slap.
-      yaw = runner && p.pushing ? -runner.rotation.y : yaw + error * ease(dt, since < 330 ? 28 : 16)
+      if (runner && p.pushing) yaw = -runner.rotation.y
+      else if (archery) yaw = p.yaw
+      else yaw += error * ease(dt, since < 330 ? 28 : 16)
       turn = mix(turn, clamp(error * 0.93, -1, 1), ease(dt, 9))
       lag = mix(lag, turn, ease(dt, 7))
       if (defeatAge !== undefined) {
@@ -289,6 +294,7 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
           : -turn * 0.265 + 0.13 * hit - 0.38 * bank,
         'YXZ',
       )
+      if (archery) torso.rotation.y -= 0.54
       // Brace above the cargo when aiming or striking from a passenger
       // seat. A seated shoulder cannot reach over the top of the logs.
       const seat = 0.074 + 0.44 * (item ? 1 : swing)
@@ -366,6 +372,7 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
           -0.048 + turn * 0.084,
         )
       }
+      const nock = bow(p, now, yaw, archery)
       if (cheering) {
         load.position.set(
           0.512,
@@ -480,8 +487,11 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
             )
           }
         } else if (tool) {
-          if (d === 1) hand.copy(load.position)
-          else if (item?.kind === 'shotgun' || item?.kind === 'bow') hand.set(0.013, 1.019, -0.686)
+          if (nock) {
+            if (d === 1) hand.copy(nock)
+            else hand.set(0, -0.103, 0).applyQuaternion(load.quaternion).add(load.position)
+          } else if (d === 1) hand.copy(load.position)
+          else if (item?.kind === 'shotgun') hand.set(0.013, 1.019, -0.686)
           else if (guard || loadUp || drive)
             hand.lerp(new V(-0.08, 1.05 + 0.14 * loadUp, -0.475), Math.max(guard, loadUp, drive))
           else if (action > 0.01) hand.lerp(new V(0.253, 1.01, -0.638), action)
@@ -507,8 +517,9 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
           hand.lerp(target, punch)
           hand.lerp(recover, T.MathUtils.smoothstep(since, tune.windup + 33, 422))
         }
-        if (hit && !p.pushing) hand.y += hit * 0.27
-        const elbow = joint(shoulder, hand, new V(0.63 * d, -1, 0.47), 0.275)
+        if (hit && !p.pushing && !nock) hand.y += hit * 0.27
+        const pole = nock && d === 1 ? new V(0.9, -0.25, 0.93) : new V(0.63 * d, -1, 0.47)
+        const elbow = joint(shoulder, hand, pole, 0.275)
         segment(arm, shoulder, elbow, 0.26)
         segment(fore, elbow, hand, 0.259)
         mitt.position.copy(hand)

@@ -1,3 +1,4 @@
+import { launch, draw, flight, arrowSpeed, trace, maxFlight } from '../game/bow.ts'
 import { beltNumber, keyHint, keyName } from './keys.ts'
 import { recovery, melee, combatNear } from '../game/duel.ts'
 import { Vector3, type Camera } from 'three'
@@ -185,7 +186,16 @@ function directions(
   const vehicle = sled ? line(sledCount(sled), ...sledControls(s, p, sled)) : ''
   const gear = canStow(h)
   const site = !swinging && toolSite(p, q) ? (q?.cut ?? q?.patch) : undefined
-  const use = site ? harvestLabel(site, s) : isToolWeapon(weapon) ? 'Swing ' + weapon : 'Attack'
+  const use =
+    weapon === 'bow'
+      ? p.drawing
+        ? 'Release to shoot · RMB cancel'
+        : 'Hold to draw'
+      : site
+        ? harvestLabel(site, s)
+        : isToolWeapon(weapon)
+          ? 'Swing ' + weapon
+          : 'Attack'
   const hand = gear
     ? line(weapon ? key('Click', 'or ' + key('C', use)) : '', key('1–3', 'Stow or swap'))
     : !h && !p.pushing && !stacked && p.pack.some(Boolean)
@@ -783,7 +793,15 @@ export function dayView(camera: Camera, paper: { readonly current: Finish }) {
     const opponent = slapTarget(p, s)
     const held = p.hand?.kind
     const weapon = isToolWeapon(held) ? held : weapons.find((k) => k === held)
-    const hits = weapon ? shotTargets(s, p, weapon) : undefined
+    const arrow = weapon === 'bow' ? launch(s, p, now) : undefined
+    const impact = arrow && trace(s, arrow, 0, maxFlight)
+    const hits = arrow
+      ? impact?.target
+        ? [impact.target]
+        : []
+      : weapon
+        ? shotTargets(s, p, weapon)
+        : undefined
     const swing = isToolWeapon(held) && p.hp ? hits?.[0] : undefined
     const measured = action(s, p, q, now, opponent, swing)
     objective(p, g, q, measured)
@@ -801,6 +819,30 @@ export function dayView(camera: Camera, paper: { readonly current: Finish }) {
         '</div>'
       : ''
     html(help, caution + directions(s, p, elapsed, muted, guiding, opponent, weapon, q, !!swing))
+    cursor.classList.toggle('archery', !!arrow)
+    if (arrow) {
+      const power = draw(p, now)
+      // Project the real impact to account for the over-shoulder camera.
+      // Sight distant sky shots along the outgoing arc, not the far landing.
+      const speed = arrowSpeed(arrow)
+      const aim =
+        impact && (impact.target || impact.ms * speed < 18000)
+          ? impact.point
+          : flight(arrow, 8000 / speed)
+      v.set(aim.x, aim.y, aim.z).project(camera)
+      cursor.style.left = (1 + v.x) * 50 + '%'
+      cursor.style.top = (1 - v.y) * 50 + '%'
+      cursor.style.setProperty('--diameter', 15 + 32 * (1 - power) + 'px')
+      cursor.style.setProperty('--power', frames(power))
+      cursor.classList.toggle('full', power === 1)
+      const strike = s.flashes.findLast(
+        (f) => f.kind === 'arrowHit' && f.victimId === p.id && f.damage && now - f.at < 480,
+      )
+      cursor.dataset.damage = strike ? '−' + strike.damage : ''
+    } else {
+      cursor.style.left = cursor.style.top = ''
+      cursor.dataset.damage = ''
+    }
     cursor.classList.toggle('risk', !!risk?.size)
     const ready =
       weapon && p.fireAt

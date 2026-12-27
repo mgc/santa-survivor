@@ -10,6 +10,7 @@ import {
   swings,
   combatNear,
 } from './duel.ts'
+import { minAngle, maxAngle } from './bow.ts'
 import { Felling } from './felling.ts'
 import { angle, clamp, diff } from './geometry.ts'
 import { stationAt, use } from './interaction.ts'
@@ -28,6 +29,7 @@ import { Flock } from './crows.ts'
 import {
   detonate,
   detonateDue,
+  advanceArrows,
   fire,
   flash,
   readyAt,
@@ -73,6 +75,7 @@ export class Shift {
   private seed: number
   private frozenAt = 0
   private battle = new Battle()
+  private arrowTimes = new Map<number, number>()
   private felling = new Felling()
   private flock: Flock
 
@@ -109,6 +112,7 @@ export class Shift {
       p = s.players[id]
     if (!p?.connected) return
     this.pads.delete(id)
+    p.drawing = null
     p.connected = p.ready = false
     p.melee = null
     p.impactAt = 0
@@ -135,12 +139,15 @@ export class Shift {
     if (s.phase === 'siege' || name === 'defeat') cancelAttacks(s)
     // A projectile still in flight at the bell cannot hit a fresh spawn.
     s.grenades.length = 0
+    s.arrows = {}
+    this.arrowTimes.clear()
     s.phase = name
     s.started = s.now
     s.deadline = deadline
     s.round++
     for (const p of Object.values(s.players)) {
       p.ready = false
+      p.drawing = null
       delete p.activity
       p.ack = 0
       p.melee = null
@@ -299,6 +306,7 @@ export class Shift {
       return
     }
     if (!live(s)) return
+    if (this.coordinator) advanceArrows(s, this.arrowTimes)
     if (this.coordinator) this.felling.advance(s, s.phase === 'working' && now >= s.deadline)
     if (this.coordinator && (s.barrels.length || s.grenades.length)) detonateDue(s)
     if (this.coordinator && s.phase === 'working') {
@@ -317,6 +325,7 @@ export class Shift {
       if (this.localSeat && this.localSeat !== p.id) continue
       const u = this.pads.get(p.id)
       if (!u) continue
+      if (!p.hp || p.drawing?.item !== p.hand?.id) p.drawing = null
       const m = p.melee
       if (!p.hp || (m && m.item !== p.hand?.id)) {
         p.melee = null
@@ -374,6 +383,7 @@ export class Shift {
       m.round !== this.s.round ||
       !Number.isSafeInteger(m.seq) ||
       m.seq <= u.latest ||
+      (m.angle !== undefined && !Number.isFinite(m.angle)) ||
       !Number.isFinite(m.yaw) ||
       Math.abs(m.yaw) > Math.PI + 0.01
     )
@@ -394,6 +404,7 @@ export class Shift {
       return
     u.at = now
     u.latest = u.seq = m.seq
+    if (m.angle !== undefined) this.s.players[id].angle = clamp(m.angle, minAngle, maxAngle)
     u.yaw = m.yaw
     u.x = clamp(m.x, -1, 1)
     u.z = clamp(m.z, -1, 1)
@@ -437,6 +448,8 @@ export class Shift {
     if (!live(s) || !p.hp || p.impactAt || dodging(p, now) || guarding(p, now) || locked(p, now))
       return
     p.yaw = m.yaw
+    if (m.angle !== undefined) p.angle = clamp(m.angle, minAngle, maxAngle)
+    if (!['draw', 'loose', 'jump'].includes(m.key)) p.drawing = null
     const blocked = this.action(p, u, m)
     this.outcome()
     return blocked
@@ -444,6 +457,15 @@ export class Shift {
   private action(p: Elf, u: Pad, m: Action): string | undefined {
     const s = this.s
     switch (m.key) {
+      case 'draw':
+        if (p.hand?.kind === 'bow' && !p.drawing && !p.pushing)
+          p.drawing = { item: p.hand.id, at: Math.max(s.now, readyAt(p, 'bow')) }
+        return
+      case 'loose':
+        if (p.hand?.kind === 'bow') fire(s, p, 'bow')
+        p.drawing = null
+        return
+      case 'lower':
       case 'unqueue':
         return
       case 'guard':
@@ -494,6 +516,7 @@ export class Shift {
         return equip(p, m.qty)
       case 'click': {
         const item = p.hand?.kind
+        if (item === 'bow') return
         const k = isToolWeapon(item) ? item : weapons.find((w) => w === item)
         if (m.choice !== undefined) {
           if (!isToolWeapon(item) || shotTargets(s, p, item).length) return

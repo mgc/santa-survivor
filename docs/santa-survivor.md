@@ -290,7 +290,7 @@ Read the eyes, shoulders, jaws and raised weapons. Bites, tin guard swings and c
 - **Axe and pickaxe** double as deliberate melee weapons. The **candy cane** trades damage for speed and knockback. It repeats every 0.42 seconds, faster than mittens at 0.54. The **sword** cleaves and finishes a three-hit combo with a heavier blow. A slightly early tap can queue one follow-up.
 - **Right-click** with a melee weapon near danger to guard for 0.6 seconds. Face a ground attacker. Guard just before contact to parry and open a counterattack. A later impact into an existing guard deals reduced damage. An overhead guard can deflect a crow from any direction.
 - **Shift** dodges along the movement direction or backwards from rest. Dodge and guard require nearby danger and footing on the ground. Watch for the next attack during recovery.
-- **Bow** shots reach distant targets. The **shotgun** hits a short spread. A **grenade** is single-use, arcs toward the preview and bursts into fire and fragments on landing. Cover matters. Weapons and blasts can wound friends. Watch for the amber warning when aiming through a teammate.
+- **Bow** shots follow the sight and drop with distance. Hold left mouse or **C** to draw, then release to fire. The gold ring marks full power after 1.5 seconds. A short draw is slower and hits more softly. Right-click to lower the bow. Arrows stay in the snow or your target for 30 seconds. The **shotgun** hits a short spread. A **grenade** is single-use, arcs toward the preview and bursts into fire and fragments on landing. Cover matters. Weapons and blasts can wound friends. Watch for the amber warning when aiming through a teammate.
 - **Barrels** start in two pairs, one in the yard and one at Split Crown. Carry and reposition an unlit barrel with **E**. A hit, shot, enemy strike or nearby explosion lights a 2.2-second fuse. A moving sled ramming a barrel detonates it immediately. Keep this a discovery in play.
 
 ## Christmas Eve
@@ -309,7 +309,7 @@ After a short final tally, the crew regroups at full health. The chest, Workbenc
 
 Santa alternates a **sweep** and **stomp** up close and throws **flaming coal** at range. A clean hit from any of them downs a healthy elf. Turn aside or dodge the sweep. Jump clear of the ground shock when the boot falls. Escape the marked coal blast or put solid cover in its path. A stationary shoulder stack or sled seat cannot clear the stomp.
 
-Santa retreats at about 16% health. A pair needs 60 shotgun hits between them. Each extra elf at dawn adds ten hits to the total. Six elves need 100 hits, about 17 each. Two arrows equal one shotgun hit against Santa. Defense damage counts. Keep a rescuer out of the attack.
+Santa retreats at about 16% health. A pair needs 60 shotgun hits between them. Each extra elf at dawn adds ten hits to the total. Six elves need 100 hits, about 17 each. A fully drawn arrow does as much damage to Santa as one shotgun hit. Defense damage counts. Keep a rescuer out of the attack.
 
 After any ending, at least two connected elves can unanimously choose **Play again**. The same room and difficulty carry over into a fresh campaign.
 
@@ -317,7 +317,7 @@ After any ending, at least two connected elves can unanimously choose **Play aga
 
 Practice is a separate solo or shared room. Pick a wolf, bear, guard, crow flock or Santa. Each player chooses an axe, sword, candy cane, mittens, bow, shotgun, grenade or pickaxe. Select encounters with the arrows, gear with **1–8**, start or retry with **Enter** and return to the menu with **R**. Retries keep everyone’s selection.
 
-Defeat the opponent, score three points against the crows or deal 1,080 damage to Santa. Each crow shot down and each dive avoided or deflected counts for one point. The practice boss fights alone and retreats after 20 shotgun hits or 40 arrows. The campaign keeps its full siege.
+Defeat the opponent, score three points against the crows or deal 1,080 damage to Santa. Each crow shot down and each dive avoided or deflected counts for one point. The practice boss fights alone and retreats after 20 shotgun hits or 20 full draws. The campaign keeps its full siege.
 
 ## Controls
 

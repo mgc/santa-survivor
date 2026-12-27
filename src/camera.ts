@@ -1,3 +1,4 @@
+import { draw, bowHeight, maxAngle } from './game/bow.ts'
 import { MathUtils, PerspectiveCamera, Plane, Vector3 } from 'three'
 import { clamp, gap, type Vec } from './game/geometry.ts'
 import { cabin, deck, mill, nearby, wrap } from './game/yard.ts'
@@ -36,13 +37,16 @@ export class ChaseCamera extends PerspectiveCamera {
   }
 }
 
+export const defaultPitch = 0.166
 export class Follow {
   camera = new ChaseCamera(54, 1, 0.055, 295)
   yaw = 0
-  pitch = 0.166
+  pitch = defaultPitch
   anchor = new Vector3()
   boom = 1
   reach = 7.02
+  private archery = 0
+  private tension = 0
   private gathering?: number
   private pull = 0
   private counter = 0
@@ -55,9 +59,10 @@ export class Follow {
   reset(p: Vec & Partial<Elf>) {
     this.anchor.set(p.x, elevation(p.x, p.z) + (p.y ?? 0), p.z)
     this.yaw = p.yaw ?? 0
-    this.pitch = 0.166
+    this.pitch = defaultPitch
     this.boom = 1
     this.reach = 7.02
+    this.archery = this.tension = 0
     this.gathering = undefined
     this.counter = this.table = 0
     this.hauling = 0
@@ -254,25 +259,42 @@ export class Follow {
       MathUtils.smoothstep(Math.abs(a.x + 6.4), 2.8, 6),
       MathUtils.smoothstep(Math.abs(a.z + 7), 11, 20),
     )
-    const arc =
+    const bow = p.hand?.kind === 'bow' && p.hp && state && !p.pushing
+    this.archery += ((bow ? 1 : 0) - this.archery) * (1 - Math.exp(-dt * 9))
+    if (this.archery < 0.0001) this.archery = 0
+    const tension = bow && p.drawing ? draw({ drawing: p.drawing }, state.now) : 0
+    this.tension += (tension - this.tension) * (1 - Math.exp(-dt * (tension ? 16 : 6)))
+    const raised = this.archery * MathUtils.smoothstep(p.angle ?? 0, 0.3, maxAngle)
+    const arc = MathUtils.lerp(
       -0.867 * this.table -
-      0.607 * this.counter +
-      0.56 * this.hauling * open +
-      side * (closeFight ? 0.76 : 0.636 + 0.28 * this.logging)
+        0.607 * this.counter +
+        0.56 * this.hauling * open +
+        side * (closeFight ? 0.76 : 0.636 + 0.28 * this.logging),
+      -0.56,
+      this.archery,
+    )
     const ordinary =
       Math.max(
         this.pitch,
-        0.11 * Math.min(1, layers * 0.4) - 0.18 * Math.max(0, 1 - layers * 0.4),
-        -0.18 + 0.362 * battle,
+        0.11 * Math.min(1, layers * 0.4) - 0.38 * Math.max(0, 1 - layers * 0.4),
+        -0.38 + 0.562 * battle,
       ) +
       zoom * (closeFight ? 0.185 : 0.108) +
       this.hauling * (0.324 + Math.max(0, 0.131 - this.pitch))
-    const pitch = MathUtils.lerp(ordinary, Math.max(ordinary, 0.94), this.placing)
+    const pitch = MathUtils.lerp(
+      MathUtils.lerp(ordinary, Math.max(ordinary, 0.94), this.placing),
+      Math.max(-0.42, this.pitch),
+      this.archery,
+    )
     const dx = -Math.sin(yaw + arc),
       dz = Math.cos(yaw + arc)
     // Lift with the pullback so the low sun and roofline stay in frame.
     const pull = state?.phase === 'waiting' ? this.lobbyPull(people.length, dt) : 0
-    const reach = this.reach + pull - this.logging * 1.29
+    const reach = MathUtils.lerp(
+      this.reach + pull - this.logging * 1.29,
+      4.85 - 1.15 * this.tension,
+      this.archery,
+    )
     // At the wrapping table shorten the vertical arm as well. A steep
     // mouse pitch should take us above the cap but still under the roof.
     const r = (reach - 2.46 * this.counter - 3.68 * this.table - zoom) * Math.cos(pitch),
@@ -335,6 +357,7 @@ export class Follow {
     const y =
       2.46 +
       lift * b -
+      0.42 * raised * b -
       0.2 * (1 - b) +
       battle * 0.531 +
       this.hauling * 0.475 +
@@ -367,12 +390,25 @@ export class Follow {
       Math.hypot(c.position.x - wrap.x, c.position.z - wrap.z),
     )
     c.rotation.set(
-      -MathUtils.lerp(tilt, angle, this.table * tight),
+      MathUtils.lerp(
+        -MathUtils.lerp(tilt, angle, this.table * tight),
+        Math.atan2(
+          Math.sin(p.angle ?? 0) * 6 + bowHeight - y,
+          away * 0.86 + 6 * Math.cos(p.angle ?? 0),
+        ) -
+          0.025 -
+          0.23 * raised,
+        this.archery,
+      ),
       // The open snow is slightly right of center between letter and roster.
       -yaw +
         0.012 * pull -
         arc *
-          (0.75 + 0.14 * this.hauling + 0.065 * zoom - (0.091 + 0.27 * tight * tight) * this.table),
+          MathUtils.lerp(
+            0.75 + 0.14 * this.hauling + 0.065 * zoom - (0.091 + 0.27 * tight * tight) * this.table,
+            0.32,
+            this.archery,
+          ),
       0,
       'YXZ',
     )

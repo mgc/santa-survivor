@@ -1,3 +1,4 @@
+import { flight, launch, trace, embedTime, maxFlight, type CrowTarget } from './bow.ts'
 import { crowFall, crowPosition } from './crow-flight.ts'
 import { melee, recovery, swings, windup, combatNear, type Melee } from './duel.ts'
 import { bearing, dist, forward, type Vec } from './geometry.ts'
@@ -9,7 +10,7 @@ import { elevation } from './terrain.ts'
 import { logRise } from './timber.ts'
 import type { Weapon } from './items.ts'
 import type { Elf } from './player.ts'
-import { online, type Barrel, type Crow, type Enemy, type Flash, type World } from './world.ts'
+import { online, type Barrel, type Enemy, type Flash, type World } from './world.ts'
 
 export type AttackItem = Weapon | 'axe' | 'pickaxe'
 export function isToolWeapon(k: unknown): k is 'axe' | 'pickaxe' {
@@ -23,11 +24,11 @@ export const weaponStats: Record<
   pickaxe: { range: 2.16, damage: 22, cooldown: 900, arc: 0.68 },
   cane: { range: 2.3, damage: 16, cooldown: 560, arc: 0.8 },
   sword: { range: 2.65, damage: 26, cooldown: 810, arc: 1.12 },
-  bow: { range: 26, damage: 24, cooldown: 890, arc: 0.065 },
+  bow: { range: 26, damage: 48, cooldown: 360, arc: 0 },
   shotgun: { range: 8.6, damage: 54, cooldown: 1640, arc: 0.46 },
   grenade: { range: 9, damage: 170, cooldown: 1000, arc: 0.4 },
 }
-// Two arrows take as much health from Santa as a close shotgun blast.
+// A full draw takes as much health from Santa as a close shotgun blast.
 // The campaign keeps the full crew-scaled siege. Practice uses a fixed goal.
 export const santaPracticeGoal = 20 * weaponStats.shotgun.damage
 export const bodyRadius = (kind: Enemy['kind']) =>
@@ -55,7 +56,10 @@ export function flash(
   kind: Flash['kind'],
   at: Vec,
   from: Vec = at,
-  details?: Pick<Flash, 'victimId' | 'barrelId' | 'crowId' | 'height' | 'enemyKind' | 'weapon'>,
+  details?: Pick<
+    Flash,
+    'damage' | 'victimId' | 'barrelId' | 'crowId' | 'height' | 'enemyKind' | 'weapon'
+  >,
 ) {
   s.flashes.push({
     id: ++s.serial,
@@ -90,6 +94,7 @@ export function hurt(s: World, p: Elf, damage: number, from: Vec = p) {
   p.hitAt = s.now
   if (!p.hp) {
     flash(s, 'down', p, from, { victimId: p.id })
+    p.drawing = null
     p.impactAt = 0
     releaseHand(s, p)
     release(s, p)
@@ -254,6 +259,10 @@ export function blast(s: World, at: Vec | Barrel, damage = 120) {
 // Arc and target checks are read-only. The HUD uses these same functions
 // to warn the shooter. An actual attack always resolves again in the room.
 export function flightEnd(s: World, p: Elf, k: Weapon) {
+  if (k === 'bow') {
+    const a = launch(s, p, s.now)
+    return trace(s, a, 0, maxFlight)?.point ?? flight(a, maxFlight)
+  }
   const cfg = weaponStats[k]
   const f = forward(p.yaw)
   const end = { x: p.x, z: p.z }
@@ -272,16 +281,17 @@ export function flightEnd(s: World, p: Elf, k: Weapon) {
   return end
 }
 
-type CrowTarget = Vec & { id: number; crow: Crow; height: number }
-
 export function shotTargets(s: World, p: Elf, k: AttackItem) {
   if (k === 'grenade') return []
+  if (k === 'bow') {
+    const q = trace(s, launch(s, p, s.now), 0, maxFlight)?.target
+    return q ? [q] : []
+  }
   const cfg = weaponStats[k]
-  const ranged = k === 'bow' || k === 'shotgun'
+  const ranged = k === 'shotgun'
   const friends = isToolWeapon(k) ? [] : online(s).filter((q) => q.id !== p.id)
   const candidates: (Enemy | Elf | Barrel | CrowTarget)[] = [...s.enemies, ...friends, ...s.barrels]
-  // Like other shots, aim by bearing. Follow the bird's current height
-  // automatically and let terrain and cover block the shot as usual.
+  // The shotgun spread follows a bird's height. Arrows use the 3D trace above.
   if (ranged)
     for (const c of s.crows) {
       const { x, y, z } = crowPosition(c, s.now)
@@ -299,7 +309,7 @@ export function shotTargets(s: World, p: Elf, k: AttackItem) {
       )
     })
     .sort((a, b) => dist(a, p) - dist(b, p))
-  return k === 'bow' || k === 'cane' || isToolWeapon(k) ? targets.slice(0, 1) : targets
+  return k === 'cane' || isToolWeapon(k) ? targets.slice(0, 1) : targets
 }
 
 export function readyAt(p: Elf, k: AttackItem) {
@@ -309,6 +319,7 @@ export function readyAt(p: Elf, k: AttackItem) {
 export function fire(s: World, p: Elf, k: AttackItem) {
   const cfg = weaponStats[k]
   if (s.now < readyAt(p, k)) return
+  if (k === 'bow' && (!p.drawing || p.drawing.item !== p.hand?.id)) return
   if (melee(k) && combatNear(s, p)) {
     p.melee = windup(p, k, s.now, p.yaw)
     p.fireAt = s.now
@@ -318,6 +329,15 @@ export function fire(s: World, p: Elf, k: AttackItem) {
   p.melee = null
   p.fireAt = s.now
   p.face = p.aim = p.yaw
+  if (k === 'bow') {
+    const a = launch(s, p, s.now)
+    a.id = ++s.serial
+    s.arrows[a.id] = a
+    p.shotPower = a.power
+    p.drawing = null
+    flash(s, 'bow', a.from, p, { victimId: p.id })
+    return
+  }
   if (k === 'grenade') {
     const landing = flightEnd(s, p, k)
     const releaseAt = s.now + throwWindup
@@ -341,8 +361,7 @@ export function fire(s: World, p: Elf, k: AttackItem) {
   const push = k === 'cane' ? 2 : k === 'shotgun' ? 1.4 : isToolWeapon(k) ? 0.6 : 0
   for (const q of targets) {
     if ('kind' in q) {
-      const damage = k === 'bow' && q.kind === 'santa' ? weaponStats.shotgun.damage / 2 : cfg.damage
-      strike(s, q, damage, p, push)
+      strike(s, q, cfg.damage, p, push)
     } else if ('crow' in q) {
       s.crows = s.crows.filter((c) => c.id !== q.id)
       s.corpses.push({ ...crowFall(s, q.crow, p), by: p.id })
@@ -351,7 +370,7 @@ export function fire(s: World, p: Elf, k: AttackItem) {
     } else if ('hp' in q) hurt(s, q, Math.ceil(cfg.damage * 0.45), p)
     else ignite(s, q, p)
   }
-  if (k === 'bow' || k === 'shotgun') {
+  if (k === 'shotgun') {
     const first = targets[0]
     const aim = first && 'crow' in first ? { height: first.height } : undefined
     flash(s, k, first ?? flightEnd(s, p, k), p, aim)
@@ -385,5 +404,72 @@ export function contact(s: World, p: Elf, k: Melee) {
       m.hit = s.now
     } else if ('hp' in q) hurt(s, q, Math.ceil(weaponStats[k].damage * 0.45), p)
     else if ('explosive' in q) ignite(s, q, p)
+  }
+}
+
+// Only the coordinator resolves collisions. Each peer renders from the
+// immutable launch until the impact arrives. No per-tick document writes.
+export function advanceArrows(s: World, times: Map<number, number>) {
+  for (const id of times.keys()) if (!s.arrows[id]) times.delete(id)
+  for (const a of Object.values(s.arrows)) {
+    if (a.impact) {
+      if (s.now - a.impact.at >= embedTime) delete s.arrows[a.id]
+      continue
+    }
+    const end = Math.min(
+      maxFlight,
+      (s.phase === 'working' ? Math.min(s.now, s.deadline - 1) : s.now) - a.at,
+    )
+    const start = times.get(a.id) ?? 0
+    if (end <= start) continue
+    const hit = trace(s, a, start, end)
+    if (!hit) {
+      if (end >= maxFlight) delete s.arrows[a.id]
+      else times.set(a.id, end)
+      continue
+    }
+    times.delete(a.id)
+    const { point, target: q } = hit
+    const at = a.at + hit.ms
+    a.impact = { ...point, at }
+    const source = { ...a.from, owner: a.owner }
+    const strength = 0.1 + 0.9 * a.power
+    let damage = 0
+    if (q && 'kind' in q) {
+      // Store the contact relative to the victim before knockback.
+      a.impact = {
+        ...point,
+        at,
+        enemy: q.id,
+        ...(hit.head ? { head: true as const } : {}),
+        yaw: q.yaw,
+        x: point.x - q.x,
+        z: point.z - q.z,
+        y: point.y - elevation(q.x, q.z),
+      }
+      const hp = q.hp
+      const base = q.kind === 'santa' ? weaponStats.shotgun.damage : weaponStats.bow.damage
+      strike(s, q, Math.round(base * strength), source, a.power < 0.35 ? 0 : 1.85 * a.power ** 2)
+      damage = hp - q.hp
+    } else if (q && 'crow' in q) {
+      s.crows = s.crows.filter((c) => c.id !== q.id)
+      s.corpses.push({ ...crowFall(s, q.crow, source), by: a.owner })
+      if (s.corpses.length > tune.maxCorpses) s.corpses.shift()
+      a.impact.crow = q.id
+      flash(s, 'crowDown', q, source, { crowId: q.id, height: q.height, victimId: a.owner })
+    } else if (q && 'hp' in q) {
+      const hp = q.hp
+      hurt(s, q, Math.ceil(11 * strength), source)
+      damage = hp - q.hp
+      delete s.arrows[a.id]
+    } else if (q) {
+      ignite(s, q, source)
+      delete s.arrows[a.id]
+    }
+    flash(s, 'arrowHit', point, source, {
+      damage,
+      height: point.y - elevation(point.x, point.z),
+      victimId: a.owner,
+    })
   }
 }

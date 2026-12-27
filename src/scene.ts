@@ -1,3 +1,4 @@
+import { arrows } from './archery.ts'
 import { logRise } from './game/timber.ts'
 import { reactions } from './faces/reactions.ts'
 import { lobbyPortrait } from './lobby.ts'
@@ -58,6 +59,7 @@ export async function build(
   const flock = crows(scene, m)
   const assaultFX = assault(scene)
   const blast = blastPreview(scene)
+  const shafts = arrows(scene, m.shadows)
   const inFlight = grenades(scene, m)
   const powderFX = powder(scene)
   const endings = finales(scene, m)
@@ -140,8 +142,9 @@ export async function build(
       } else m.wall.copy(camera.wall)
       environment.update(s, actors, now, dt, camera)
       m.shadows.begin(camera.position.x, camera.position.z)
-      enemies(s, now, dt, me, cinema)
-      flock(s, now, me, !!cinema)
+      const mounts = enemies(s, now, dt, me, cinema)
+      const birds = flock(s, now, me, !!cinema)
+      shafts(s, now, mounts, birds)
       blast(s, me)
       inFlight(s, now)
       const boss = s.phase === 'siege' ? s.enemies.find((e) => e.kind === 'santa') : undefined
@@ -177,7 +180,7 @@ export async function build(
           logLift,
         )
         rig.face?.apply(perform[p.i](s, p, actors, now))
-        if (item) props.inHand(item, rig.load)
+        if (item && item.kind !== 'bow') props.inHand(item, rig.load)
       }
       if (live(s) || s.blood.length) trail.update(s, now, dt)
       props.finish()
