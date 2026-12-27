@@ -10,6 +10,8 @@ To try the new graphics offline, run `node scripts/graphics-playground.mjs` afte
 
 [Play Santa Survivor](https://santa-survivor.mgcrocker.workers.dev/) · [Read the guide to playing, building, and hosting the game](docs/README.md)
 
+The [character lab](docs/characters.md) shows how the elves react to each other, the workshop and nearby enemies. [Try the offline comparison](evidence/characters/index.html), [watch the room fill](evidence/characters/waiting.mp4), or [review the benchmarks](characters/README.md#performance). The hosted game is a separate release.
+
 ## License
 
 Santa Survivor’s source code is available under the [MIT License](LICENSE). See [Credits and licensing](THIRD_PARTY.md) for the artwork, audio and third-party components.

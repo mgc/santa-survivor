@@ -1,0 +1,721 @@
+{
+  "units": "milliseconds unless specified",
+  "setup": {
+    "width": 1920,
+    "height": 1080,
+    "clockHz": 60,
+    "warmup": 60,
+    "framesPerRun": 300,
+    "runs": 2
+  },
+  "headOnly": {
+    "driver": "ANGLE (Microsoft Corporation, D3D12 (NVIDIA GeForce RTX 4080), OpenGL 4.6)",
+    "scenes": {
+      "yard": {
+        "gpu": {
+          "before": {
+            "median": 3.0111,
+            "p95": 4.6141
+          },
+          "after": {
+            "median": 2.8662,
+            "p95": 3.8738
+          },
+          "medianPairedChange": -0.0134,
+          "changeByRun": [
+            -0.0471,
+            -0.0082
+          ]
+        },
+        "frameCallback": {
+          "before": {
+            "median": 1.8,
+            "p95": 2.1
+          },
+          "after": {
+            "median": 1.8,
+            "p95": 2.1
+          },
+          "medianPairedChange": 0,
+          "changeByRun": [
+            0,
+            0
+          ]
+        }
+      },
+      "mill": {
+        "gpu": {
+          "before": {
+            "median": 3.0848,
+            "p95": 5.4651
+          },
+          "after": {
+            "median": 3.4053,
+            "p95": 5.7293
+          },
+          "medianPairedChange": 0.0005,
+          "changeByRun": [
+            0.3026,
+            -0.0082
+          ]
+        },
+        "frameCallback": {
+          "before": {
+            "median": 1.4,
+            "p95": 2.1
+          },
+          "after": {
+            "median": 1.4,
+            "p95": 2.1
+          },
+          "medianPairedChange": 0,
+          "changeByRun": [
+            0,
+            0
+          ]
+        }
+      },
+      "night": {
+        "gpu": {
+          "before": {
+            "median": 3.5594,
+            "p95": 5.3484
+          },
+          "after": {
+            "median": 3.7581,
+            "p95": 5.4733
+          },
+          "medianPairedChange": 0.0138,
+          "changeByRun": [
+            0.0108,
+            0.0195
+          ]
+        },
+        "frameCallback": {
+          "before": {
+            "median": 1.7,
+            "p95": 2
+          },
+          "after": {
+            "median": 1.7,
+            "p95": 2
+          },
+          "medianPairedChange": 0,
+          "changeByRun": [
+            0.1,
+            0
+          ]
+        }
+      },
+      "watch": {
+        "gpu": {
+          "before": {
+            "median": 3.3746,
+            "p95": 5.4876
+          },
+          "after": {
+            "median": 3.3377,
+            "p95": 4.8374
+          },
+          "medianPairedChange": -0.0031,
+          "changeByRun": [
+            0.0041,
+            -0.0097
+          ]
+        },
+        "frameCallback": {
+          "before": {
+            "median": 1.7,
+            "p95": 2.1
+          },
+          "after": {
+            "median": 1.7,
+            "p95": 2.1
+          },
+          "medianPairedChange": 0,
+          "changeByRun": [
+            0,
+            0
+          ]
+        }
+      },
+      "social": {
+        "gpu": {
+          "before": {
+            "median": 3.2236,
+            "p95": 4.8445
+          },
+          "after": {
+            "median": 3.4519,
+            "p95": 4.4933
+          },
+          "medianPairedChange": 0.0328,
+          "changeByRun": [
+            0.0246,
+            0.0486
+          ]
+        },
+        "frameCallback": {
+          "before": {
+            "median": 1.7,
+            "p95": 2
+          },
+          "after": {
+            "median": 1.7,
+            "p95": 2.1
+          },
+          "medianPairedChange": 0,
+          "changeByRun": [
+            0,
+            0
+          ]
+        }
+      },
+      "lobby": {
+        "gpu": {
+          "before": {
+            "median": 2.6931,
+            "p95": 5.2695
+          },
+          "after": {
+            "median": 2.7372,
+            "p95": 5.1302
+          },
+          "medianPairedChange": 0.0133,
+          "changeByRun": [
+            0.0184,
+            -0.0051
+          ]
+        },
+        "frameCallback": {
+          "before": {
+            "median": 1.8,
+            "p95": 2.2
+          },
+          "after": {
+            "median": 1.9,
+            "p95": 2.3
+          },
+          "medianPairedChange": 0.1,
+          "changeByRun": [
+            0.1,
+            0.1
+          ]
+        }
+      }
+    }
+  },
+  "fromGraphicsLab": {
+    "driver": "ANGLE (Microsoft Corporation, D3D12 (NVIDIA GeForce RTX 4080), OpenGL 4.6)",
+    "scenes": {
+      "yard": {
+        "gpu": {
+          "before": {
+            "median": 3.2655,
+            "p95": 7.2018
+          },
+          "after": {
+            "median": 3.2225,
+            "p95": 5.7774
+          },
+          "medianPairedChange": 0.0046,
+          "changeByRun": [
+            0.0317,
+            -0.0435
+          ]
+        },
+        "frameCallback": {
+          "before": {
+            "median": 2.1,
+            "p95": 3.9
+          },
+          "after": {
+            "median": 2.3,
+            "p95": 4
+          },
+          "medianPairedChange": 0.2,
+          "changeByRun": [
+            0.15,
+            0.2
+          ]
+        }
+      },
+      "mill": {
+        "gpu": {
+          "before": {
+            "median": 2.1683,
+            "p95": 4.3981
+          },
+          "after": {
+            "median": 2.2856,
+            "p95": 4.4544
+          },
+          "medianPairedChange": -0.0015,
+          "changeByRun": [
+            0.02,
+            -0.0266
+          ]
+        },
+        "frameCallback": {
+          "before": {
+            "median": 1.8,
+            "p95": 2.9
+          },
+          "after": {
+            "median": 1.9,
+            "p95": 3.2
+          },
+          "medianPairedChange": 0.2,
+          "changeByRun": [
+            0.1,
+            0.2
+          ]
+        }
+      },
+      "night": {
+        "gpu": {
+          "before": {
+            "median": 2.881,
+            "p95": 5.3084
+          },
+          "after": {
+            "median": 3.1734,
+            "p95": 5.3443
+          },
+          "medianPairedChange": 0.0215,
+          "changeByRun": [
+            0.0189,
+            0.0471
+          ]
+        },
+        "frameCallback": {
+          "before": {
+            "median": 1.8,
+            "p95": 3.7
+          },
+          "after": {
+            "median": 1.9,
+            "p95": 3.8
+          },
+          "medianPairedChange": 0.1,
+          "changeByRun": [
+            0,
+            0.2
+          ]
+        }
+      },
+      "watch": {
+        "gpu": {
+          "before": {
+            "median": 3.2266,
+            "p95": 5.0156
+          },
+          "after": {
+            "median": 3.3091,
+            "p95": 3.9311
+          },
+          "medianPairedChange": 0.0225,
+          "changeByRun": [
+            0.0246,
+            0.022
+          ]
+        },
+        "frameCallback": {
+          "before": {
+            "median": 1.7,
+            "p95": 3.5
+          },
+          "after": {
+            "median": 1.8,
+            "p95": 3.5
+          },
+          "medianPairedChange": 0.1,
+          "changeByRun": [
+            0.1,
+            0.1
+          ]
+        }
+      },
+      "social": {
+        "gpu": {
+          "before": {
+            "median": 2.9957,
+            "p95": 4.9541
+          },
+          "after": {
+            "median": 3.031,
+            "p95": 5.2552
+          },
+          "medianPairedChange": 0.0373,
+          "changeByRun": [
+            0.0286,
+            0.0507
+          ]
+        },
+        "frameCallback": {
+          "before": {
+            "median": 1.7,
+            "p95": 3.5
+          },
+          "after": {
+            "median": 1.9,
+            "p95": 3.6
+          },
+          "medianPairedChange": 0.2,
+          "changeByRun": [
+            0.1,
+            0.2
+          ]
+        }
+      },
+      "lobby": {
+        "gpu": {
+          "before": {
+            "median": 3.2573,
+            "p95": 5.4968
+          },
+          "after": {
+            "median": 3.4427,
+            "p95": 5.5337
+          },
+          "medianPairedChange": -0.0215,
+          "changeByRun": [
+            -0.0374,
+            0.0338
+          ]
+        },
+        "frameCallback": {
+          "before": {
+            "median": 1.6,
+            "p95": 3.3
+          },
+          "after": {
+            "median": 2.1,
+            "p95": 4.1
+          },
+          "medianPairedChange": 0.5,
+          "changeByRun": [
+            0.5,
+            0.5
+          ]
+        }
+      }
+    }
+  },
+  "identicalBuilds": {
+    "driver": "ANGLE (Microsoft Corporation, D3D12 (NVIDIA GeForce RTX 4080), OpenGL 4.6)",
+    "scenes": {
+      "yard": {
+        "gpu": {
+          "before": {
+            "median": 2.3613,
+            "p95": 3.9721
+          },
+          "after": {
+            "median": 2.2886,
+            "p95": 3.712
+          },
+          "medianPairedChange": -0.0051,
+          "changeByRun": [
+            0.001,
+            -0.0118
+          ]
+        },
+        "frameCallback": {
+          "before": {
+            "median": 2,
+            "p95": 2.4
+          },
+          "after": {
+            "median": 1.9,
+            "p95": 2.3
+          },
+          "medianPairedChange": -0.1,
+          "changeByRun": [
+            0,
+            -0.1
+          ]
+        }
+      },
+      "mill": {
+        "gpu": {
+          "before": {
+            "median": 1.898,
+            "p95": 3.9793
+          },
+          "after": {
+            "median": 1.9077,
+            "p95": 3.9895
+          },
+          "medianPairedChange": -0.0123,
+          "changeByRun": [
+            0.003,
+            -0.0172
+          ]
+        },
+        "frameCallback": {
+          "before": {
+            "median": 1.5,
+            "p95": 2
+          },
+          "after": {
+            "median": 1.5,
+            "p95": 1.9
+          },
+          "medianPairedChange": -0.1,
+          "changeByRun": [
+            0,
+            -0.1
+          ]
+        }
+      },
+      "night": {
+        "gpu": {
+          "before": {
+            "median": 1.6098,
+            "p95": 3.33
+          },
+          "after": {
+            "median": 1.602,
+            "p95": 3.1631
+          },
+          "medianPairedChange": -0.0051,
+          "changeByRun": [
+            -0.0041,
+            -0.0072
+          ]
+        },
+        "frameCallback": {
+          "before": {
+            "median": 1.8,
+            "p95": 2.1
+          },
+          "after": {
+            "median": 1.7,
+            "p95": 2
+          },
+          "medianPairedChange": -0.1,
+          "changeByRun": [
+            -0.1,
+            -0.1
+          ]
+        }
+      },
+      "watch": {
+        "gpu": {
+          "before": {
+            "median": 1.6502,
+            "p95": 3.0566
+          },
+          "after": {
+            "median": 1.5268,
+            "p95": 3.028
+          },
+          "medianPairedChange": -0.0128,
+          "changeByRun": [
+            -0.0143,
+            -0.0123
+          ]
+        },
+        "frameCallback": {
+          "before": {
+            "median": 1.7,
+            "p95": 2.1
+          },
+          "after": {
+            "median": 1.7,
+            "p95": 2
+          },
+          "medianPairedChange": -0.1,
+          "changeByRun": [
+            0,
+            -0.1
+          ]
+        }
+      },
+      "social": {
+        "gpu": {
+          "before": {
+            "median": 1.8888,
+            "p95": 3.8369
+          },
+          "after": {
+            "median": 1.8074,
+            "p95": 3.8851
+          },
+          "medianPairedChange": -0.0097,
+          "changeByRun": [
+            0.0041,
+            -0.0159
+          ]
+        },
+        "frameCallback": {
+          "before": {
+            "median": 1.9,
+            "p95": 2.3
+          },
+          "after": {
+            "median": 1.8,
+            "p95": 2.2
+          },
+          "medianPairedChange": -0.1,
+          "changeByRun": [
+            -0.1,
+            -0.1
+          ]
+        }
+      },
+      "lobby": {
+        "gpu": {
+          "before": {
+            "median": 1.5642,
+            "p95": 3.028
+          },
+          "after": {
+            "median": 1.7669,
+            "p95": 2.945
+          },
+          "medianPairedChange": 0.001,
+          "changeByRun": [
+            -0.0082,
+            0.0102
+          ]
+        },
+        "frameCallback": {
+          "before": {
+            "median": 2,
+            "p95": 2.3
+          },
+          "after": {
+            "median": 1.9,
+            "p95": 2.3
+          },
+          "medianPairedChange": -0.1,
+          "changeByRun": [
+            0,
+            -0.1
+          ]
+        }
+      }
+    }
+  },
+  "geometryBytes": {
+    "shapes": 2387688,
+    "fittedCaps": 146640,
+    "liveHeads": 988872,
+    "vacationHeads": 988872,
+    "total": 4512072
+  },
+  "coldStart": {
+    "firstPaint": {
+      "before": 530,
+      "after": 538,
+      "samplesBefore": [
+        524,
+        536,
+        524,
+        540,
+        596,
+        500
+      ],
+      "samplesAfter": [
+        540,
+        524,
+        540,
+        536,
+        584,
+        516
+      ]
+    },
+    "prepared": {
+      "before": 2268.15,
+      "after": 2381.15,
+      "samplesBefore": [
+        2268.3,
+        2268,
+        2231.7,
+        2294.7,
+        2551.3,
+        2228.3
+      ],
+      "samplesAfter": [
+        2316.4,
+        2288.5,
+        2397.3,
+        2482.9,
+        2542.4,
+        2365
+      ]
+    },
+    "firstFrame": {
+      "before": 3910.85,
+      "after": 4006.1,
+      "samplesBefore": [
+        3952.7,
+        3879.3,
+        3858.8,
+        3917.5,
+        4272.4,
+        3904.2
+      ],
+      "samplesAfter": [
+        3969,
+        3942,
+        4070.4,
+        4551.2,
+        2743,
+        4043.2
+      ]
+    },
+    "frame30": {
+      "before": 4919.1,
+      "after": 5065.1,
+      "samplesBefore": [
+        4969.3,
+        4862.6,
+        4842.1,
+        4950.7,
+        5239,
+        4887.5
+      ],
+      "samplesAfter": [
+        4969,
+        4958.6,
+        5103.7,
+        5601.2,
+        5292.85,
+        5026.5
+      ]
+    },
+    "afterAssetLoad": {
+      "before": 1636.6,
+      "after": 1749.85,
+      "samplesBefore": [
+        1639.2,
+        1634,
+        1612.4,
+        1659.1,
+        1838.2,
+        1622.3
+      ],
+      "samplesAfter": [
+        1688.6,
+        1672.1,
+        1755.6,
+        1850.9,
+        1851.3,
+        1744.1
+      ]
+    }
+  },
+  "jsAndCss": {
+    "before": {
+      "bytes": 4726996,
+      "gzip": 1671724
+    },
+    "after": {
+      "bytes": 4745706,
+      "gzip": 1680091
+    }
+  }
+}

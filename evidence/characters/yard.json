@@ -1,0 +1,50 @@
+{
+  "chase": {
+    "lab": {
+      "calls": 324,
+      "triangles": 1601005
+    },
+    "study": {
+      "calls": 348,
+      "triangles": 1761617
+    },
+    "light": {
+      "calls": 324,
+      "triangles": 1621261
+    }
+  },
+  "row": {
+    "lab": {
+      "calls": 305,
+      "triangles": 1626606
+    },
+    "study": {
+      "calls": 329,
+      "triangles": 1787218
+    },
+    "light": {
+      "calls": 305,
+      "triangles": 1646862
+    }
+  },
+  "dusk": {
+    "lab": {
+      "calls": 305,
+      "triangles": 1626606
+    },
+    "study": {
+      "calls": 329,
+      "triangles": 1787218
+    }
+  },
+  "close": {
+    "lab": {
+      "calls": 288,
+      "triangles": 1681263
+    },
+    "study": {
+      "calls": 305,
+      "triangles": 1797199
+    }
+  }
+}

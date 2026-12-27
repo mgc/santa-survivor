@@ -25,6 +25,8 @@ const paint = await readFile('public/paint.webp', 'base64')
 const [page, style] = await Promise.all(
   ['index.html', 'style.css'].map((p) => readFile('characters/' + p, 'utf8')),
 )
+// Keep the generated GLSL blocks free of trailing and mixed indentation.
+const bundle = chunks[0].code.replace(/[ \t]+$/gm, '').replace(/^ +(?=\t)/gm, '')
 const html = page
   .replace('/* style */', () => style)
   .replace(
@@ -40,7 +42,7 @@ const html = page
     '<!-- license -->',
     () => '<script type="text/plain">' + safe(license + '\n' + notices.source) + '</script>',
   )
-  .replace('<!-- bundle -->', () => '<script>' + safe(chunks[0].code) + '</script>')
+  .replace('<!-- bundle -->', () => '<script>' + safe(bundle) + '</script>')
 await mkdir('evidence/characters', { recursive: true })
 await writeFile('evidence/characters/index.html', html)
 console.log('Offline study', Buffer.byteLength(html), 'bytes')

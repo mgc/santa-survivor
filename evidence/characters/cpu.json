@@ -1,0 +1,28 @@
+{
+  "node": "v24.24.0",
+  "cpu": "13th Gen Intel(R) Core(TM) i9-13900K",
+  "frames": 3600,
+  "elves": 6,
+  "buildAllMs": 49.4301,
+  "lobby": {
+    "meanMs": 0.0193,
+    "medianMs": 0.019,
+    "p95Ms": 0.0423,
+    "meanHeadsChanged": 1.8314,
+    "meanDirtyBytes": 48445
+  },
+  "social": {
+    "meanMs": 0.0194,
+    "medianMs": 0.0163,
+    "p95Ms": 0.0487,
+    "meanHeadsChanged": 1.2589,
+    "meanDirtyBytes": 32047
+  },
+  "combat": {
+    "meanMs": 0.1355,
+    "medianMs": 0.1202,
+    "p95Ms": 0.1988,
+    "meanHeadsChanged": 6,
+    "meanDirtyBytes": 165168
+  }
+}
