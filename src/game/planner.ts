@@ -58,7 +58,11 @@ export function openingSize(crew: number, difficulty: Difficulty = 'easy') {
   return baseGoal(1, crew, difficulty) + openingExtras.length
 }
 export function goalSize(day: number, crew: number, difficulty: Difficulty = 'easy') {
-  return day === 1 ? openingSize(crew, difficulty) : baseGoal(day, crew, difficulty)
+  if (day === 1) return openingSize(crew, difficulty)
+  const count = baseGoal(day, crew, difficulty)
+  // Add the same number across difficulties, after rounding the base goal.
+  if (day === 2 && crew >= 2) return count + (crew === 2 ? 2 : 3)
+  return count
 }
 // The public target can be shown before a vote, without revealing rolls.
 // Unlocking either family saves basic deliveries on every remaining morning.
@@ -307,6 +311,8 @@ export function offer(s: World, roll: () => number, crew = online(s).length): Or
   // Keep the original advanced mix and number of random draws. Extra
   // basics never inflate the wisp trip or reroll weather and wildlife.
   let requested = orderGoal(day, crew, mechanical, high, s.difficulty)
+  // Repeat the opening car/train mix without advancing the weather and wildlife rolls.
+  if (day === 2) wishlist.push(...wishlist.slice(0, requested - count))
   if (day >= 3 && !logging && requested > count)
     requested = handGoal(s, crew, requested, mechanical || high)
   while (wishlist.length < requested) wishlist.push(logging ? 'car' : 'bird')

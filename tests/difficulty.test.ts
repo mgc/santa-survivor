@@ -100,7 +100,8 @@ test('difficulty scales the opening cars and every crew also owes one train and 
     for (let day = 1; day <= 5; day++) {
       const [easy, medium, hard] = difficulties.map((d) => goalSize(day, crew, d))
       assert(easy < medium && medium < hard)
-      const base = day === 1 ? easy - 2 : easy
+      const fixed = day === 1 ? 2 : day === 2 ? Math.min(crew, 3) : 0
+      const base = easy - fixed
       assert.equal(medium, easy + Math.ceil(base / 8))
       assert.equal(hard, easy + Math.max(2, Math.ceil(base / 4)))
       for (const d of difficulties)
@@ -122,6 +123,34 @@ test('difficulty scales the opening cars and every crew also owes one train and 
       assert.equal(plan.materials.berry, 1)
       assert.equal(plan.materials.stick, 2)
       assert.equal(plan.lifts, 1)
+    }
+  }
+})
+
+test('day two previews and orders add two toys for pairs and three for larger crews', () => {
+  const targets = [
+    [4, 5, 6],
+    [6, 7, 8],
+    [8, 9, 10],
+    [9, 10, 11],
+    [10, 11, 12],
+    [11, 12, 13],
+  ]
+  for (const [index, levels] of targets.entries()) {
+    const crew = index + 1
+    for (const [i, difficulty] of difficulties.entries()) {
+      const expected = levels[i]
+      assert.equal(goalSize(2, crew, difficulty), expected)
+      assert.equal(orderGoal(2, crew, false, false, difficulty), expected)
+      const s = newWorld(0, difficulty)
+      stockYard(s, crew)
+      s.day = 2
+      s.patches.wood = s.patches.berry = 0
+      const orders = offer(s, () => 0.5, crew)
+      const { car, train } = demand(orders)
+      assert.equal(car + train, expected)
+      assert(car && train)
+      assert(budget(s, orders, crew).ok)
     }
   }
 })

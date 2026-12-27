@@ -194,14 +194,14 @@ async function shift(d, log) {
     await make(red, 'axe')
     await Promise.all([
       mill(d, violet, jobs, log),
-      logging(blue, log, { fallen0: 4, fallen2: 4 }),
+      logging(blue, log, { fallen0: 4, fallen2: 8 }),
       logging(red, log, { wood0: 16 }),
       fruit(),
     ])
-    assert.equal(blue.s.stock.wood, 8)
+    assert.equal(blue.s.stock.wood, 6)
   } else if (log.day === 3) {
     await timber(d, log)
-    assert.equal(blue.s.stock.wood, 21)
+    assert.equal(blue.s.stock.wood, 19)
     assert.equal(jobs.bird, 1)
     // Without either advanced design the 15, 17 and 20 basic orders
     // take two cutters. Split groves so they never claim the same tree.

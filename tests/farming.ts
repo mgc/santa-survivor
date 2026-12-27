@@ -73,6 +73,8 @@ export class Farming extends Expedition {
     jobs.car += surplus - varieties
     jobs.train += varieties
     const stored = method === 'store' || method === 'storeBoth'
+    // Starter wood covers the order. The twelve loose logs only cover six extras.
+    if (day === 1 && surplus > 6) this.run(this.tool('a', 'axe'))
     this.prepare(jobs)
     this.run(this.supplies(jobs), this.serve(jobs, stored))
     const manufactureEnd = seconds(s.now - s.started)
@@ -194,11 +196,13 @@ function sample() {
       )
     }
   }
+  // Keep total production through day four constant as day two takes more
+  // of the output. The pair ships one extra early to allow for longer trips.
   const stress = [2, 4, 6].map((crew) =>
     farm(
       crew,
       'ribbon',
-      crew === 2 ? [7, 17, 12, 9] : crew === 4 ? [7, 14, 10, 10] : [7, 13, 8, 5],
+      crew === 2 ? [7, 16, 12, 8] : crew === 4 ? [7, 11, 10, 10] : [7, 10, 8, 5],
     ),
   )
   for (const run of stress) {
@@ -238,7 +242,9 @@ export function farmingReview() {
 export function mixedDebt(crew: number, saved: boolean, seed = 301, reduceToPair = false) {
   const e = new Farming(crew, seed, saved ? 'bankWisps' : 'balanced')
   const { s, t } = e
-  const first = [e.produce('mixed', 4), e.produce('mixed', 4)]
+  // Keep day-two output at 8, 10 or 12 toys for the same depleted valley
+  // when this crew (or just two of them) returns on Christmas Eve.
+  const first = [e.produce('mixed', 4), e.produce('mixed', crew === 2 ? 2 : 1)]
   assert(s.owned.includes('mechanical') && s.owned.includes('electronic'))
   for (let i = 0; i < 2; i++) {
     while (s.now + 1000 / tune.hz < s.deadline) e.tick()

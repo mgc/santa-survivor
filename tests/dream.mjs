@@ -95,8 +95,8 @@ try {
   await phase(d.crew, 'snowflake', tune.tally)
   for (const a of d.crew) {
     await waitFor(a, '.night-head h1', 'Dream Upgrades')
-    await waitFor(a, '#tomorrow', 'Up to 4 new toys')
-    await waitFor(a, '#planning', 'Plus 3 unfinished toys')
+    await waitFor(a, '#tomorrow', 'Up to 6 new toys')
+    await waitFor(a, '#planning', 'Plus 5 unfinished toys')
     await waitFor(a, '#planning [data-select="sled"]', '2 points')
     await waitFor(a, '[data-node="sled"].unaffordable .pin-state', '2')
     await a.page.locator('[data-node="mechanical"].locked .i-lock').waitFor()

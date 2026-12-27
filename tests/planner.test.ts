@@ -20,11 +20,11 @@ function deplete(s: World) {
 
 test('each missing toy family adds only basics from day three, including Christmas Eve', () => {
   const goals = [
-    [5, 4, 6, 7, 9],
-    [6, 5, 8, 9, 11],
-    [6, 6, 9, 10, 13],
-    [7, 7, 10, 12, 15],
-    [8, 8, 11, 13, 16],
+    [5, 6, 6, 7, 9],
+    [6, 8, 8, 9, 11],
+    [6, 9, 9, 10, 13],
+    [7, 10, 10, 12, 15],
+    [8, 11, 11, 13, 16],
   ]
   for (let crew = 2; crew <= 6; crew++)
     for (let day = 1; day <= 5; day++)
@@ -58,7 +58,8 @@ test('each missing toy family adds only basics from day three, including Christm
             // Extra basic parcels should not advance the random stream used
             // by the rest of the game, even on a full-volume day five.
             const advanced = Number(robots > 0) + Number(consoles > 0)
-            assert.equal(draws, day === 1 ? 0 : base - robots - consoles - 1 + advanced)
+            const rolled = day === 2 ? [4, 5, 6, 7, 8][crew - 2] : base
+            assert.equal(draws, day === 1 ? 0 : rolled - robots - consoles - 1 + advanced)
           }
         }
 })
@@ -68,7 +69,7 @@ test('ordinary first and second shifts pay for either family in a pair or both w
     const e = new Expedition(2, 301, 'balanced')
     const opening = e.day(['pickaxe'])
     const second = e.day([family])
-    assert.equal(opening.earnings + second.earnings, 10)
+    assert.equal(opening.earnings + second.earnings, 12)
     assert.deepEqual(second.unlocks, [family])
     const due = demand(e.s.orders)
     assert.equal(
@@ -82,7 +83,7 @@ test('ordinary first and second shifts pay for either family in a pair or both w
   e.day(['pickaxe'])
   const second = e.day(['mechanical', 'electronic'])
   assert.deepEqual(second.unlocks, ['mechanical', 'electronic'])
-  assert.equal(second.bank, 3)
+  assert.equal(second.bank, 6)
   assert.equal(
     Object.values(demand(e.s.orders)).reduce((a, b) => a + b),
     8,
@@ -153,14 +154,14 @@ test('a six-elf crew making only wooden toys delivers the longer lists with one 
   assert.deepEqual(campaign.errors, [])
   assert.deepEqual(
     campaign.days.map((day) => day.made),
-    [8, 8, 15, 17, 20],
+    [8, 11, 15, 17, 20],
   )
   assert(campaign.days[2].offer.includes('1 bird'))
   const timber = patches.filter((q) => q.item === 'wood' && q.tool)
   // The final trip takes only the two remaining logs the order needs.
   assert.equal(
     timber.reduce((n, q) => n + q.capacity - e.s.patches[q.id], 0),
-    118,
+    124,
   )
   assert.equal(e.s.stock.wood, 0)
   assert.equal(e.s.dropped.length, 0)

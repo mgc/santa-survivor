@@ -22,8 +22,8 @@ class Outpost extends Farming {
       yield* this.gather('a', 'stick', 5)
       yield* this.gather('a', 'stone', 2)
     }
-    // Cut ahead for tomorrow. Bank a whole nearby oak on the short
-    // second day, then three loads a day as trips get longer.
+    // Cut ahead for tomorrow. Bank a whole nearby oak on the second
+    // day, then three loads a day as trips get longer.
     if (this.s.day >= 2 && this.s.day <= 4)
       yield* this.gather('a', 'wood', this.s.day === 2 ? 16 : 12, true)
   }
@@ -61,7 +61,8 @@ class Outpost extends Farming {
 export function prepared(active: boolean, seed = 301, hold = 9) {
   const e = new Outpost(2, seed, 'balanced')
   const { s, t } = e
-  const days = Array.from({ length: 4 }, () => e.produce('ribbon', 4))
+  // Keep the pair's eight day-two toys and reserve the same timber for defenses.
+  const days = [4, 2, 4, 4].map((extra) => e.produce('ribbon', extra))
   assert(purchases.every((k) => s.owned.includes(k)))
   const stockBefore = { ...s.stock }
   e.run(e.deploy('trap', { x: -6.5, z: -7.5 }, active))

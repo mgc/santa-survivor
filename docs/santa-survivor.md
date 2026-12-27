@@ -148,7 +148,9 @@ Defenses can help against wildlife as well as Santa. They stay where placed and 
 
 ### Morning orders
 
-Each line asks for a specific toy and count. The crew sees the new list at dawn, alongside all unfinished lines. For a pair on Easy the five base targets are **3, 4, 6, 7 and 9**. Larger crews get larger targets, with less work per elf. On day one, crew size and difficulty set the car count. Every crew also owes one train and one pine bird.
+Each line asks for a specific toy and count. The crew sees the new list at dawn, alongside all unfinished lines. Larger crews get larger targets, with less work per elf. On day one, crew size and difficulty set the car count. Multiplayer crews also owe one train and one pine bird.
+
+Day two adds two presents for a pair and three for crews of three to six after difficulty scaling. Solo targets on day two are four on Easy, five on Medium and six on Hard. For a pair on Easy, the five daily targets are **5, 6, 6, 7 and 9** with both toy families unlocked by day three.
 
 From day three, each of **Mechanical toys** and **Electronic toys** still locked adds **two basic toys** to the plan. A pair on Easy therefore starts day three with a target of ten with neither, eight with one, or six with both. Each unlock also introduces its own recipe to the possible orders. Day three gives the first slot to a pine bird so the crew has a reason to climb onto one another’s shoulders.
 

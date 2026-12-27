@@ -60,6 +60,19 @@ A higher setting also raises the reinforcement cap and damage to defenses. Diffi
 
 [The planner](../src/game/planner.ts) starts with targets of 3, 4, 6, 7 and 9. It multiplies by `(crew / 2) ^ 0.58`, rounds and caps this base at 16. On day one, it adds one train and one pine bird to the difficulty-adjusted car count. From day three, each locked toy family adds two basic deliveries. The preview changes with every purchase and undo. Mechanical opens robots, electronic opens consoles. Regular wood orders include cars and trains. On day three, one basic slot is reserved for a pine bird, including its two sticks and a pinecone. A solo survivor needs an existing cone or bird. The game avoids demanding a lift when there is no possible partner.
 
+Day two adds two presents for a pair and three for larger crews after difficulty rounding. Solo keeps its existing target. The planner repeats the first two or three selections from the car and train order so weather and wildlife use the same random draws as before.
+
+| Players at dawn | Day 2 Easy | Day 2 Medium | Day 2 Hard |
+| ---: | ---: | ---: | ---: |
+| 1 | 4 | 5 | 6 |
+| 2 | 6 | 7 | 8 |
+| 3 | 8 | 9 | 10 |
+| 4 | 9 | 10 | 11 |
+| 5 | 10 | 11 | 12 |
+| 6 | 11 | 12 | 13 |
+
+On Easy, the later targets depend on which toy families the crew has unlocked.
+
 | Crew | Date | Both locked | One unlocked | Both unlocked |
 | ---: | --- | ---: | ---: | ---: |
 | 2 | Day 3 | 10 | 8 | 6 |
@@ -115,6 +128,26 @@ Santa moves at 2.72 m/s and alternates sweep and stomp at close range. Recovery 
 Run `pnpm test:workshop` for shared stations, `pnpm test:wipeout` for early defeat and `pnpm test:balance` for orders across all three difficulties.
 
 The [combat playtest](wolf-combat.md) covers the follow-up timing, coordinated attacks, defense windows, five practice encounters and campaign balance checks. Use `pnpm wolf` to play and `pnpm test:balance` to repeat the controlled-clock campaigns and sieges.
+
+### Day two balance
+
+These measurements used the game at `49d6ccf` with and without the Day 2 increase, before the tree-felling changes.
+
+The [expedition driver](../tests/expedition.ts) played the same 90 campaigns before and after the increase, using six strategies at each crew size and difficulty. All 90 reached Vacation in both versions. Median time to the last day-two delivery rose from 119.5 to 154.2 seconds. The slowest coordinated crew still had 99.8 seconds to spare.
+
+The extra production earned two or three more points per crew. In 13 of the 90 campaigns, the crew bought one more upgrade on the second night. The actual orders on days three through five matched the earlier runs in all 90 comparisons.
+
+In a separate timing test, balanced crews started work 30 seconds late on day two and the courier paused for 15 seconds between deliveries. Each cell below shows the number of presents left at the bell. All five seeds in each cell agreed. The previous targets left zero outstanding in all 75 runs.
+
+| Players | Easy | Medium | Hard |
+| ---: | ---: | ---: | ---: |
+| 2 | 0 | 0 | 0 |
+| 3 | 0 | 0 | 0 |
+| 4 | 0 | 0 | 1 |
+| 5 | 0 | 1 | 2 |
+| 6 | 1 | 2 | 3 |
+
+The delayed runs used seeds 43, 171, 301, 72566 and 777. One courier handled every delivery regardless of crew size, so the delay had a larger effect on longer orders. In a separate recovery test using the same seeds and normal timing, the crew deliberately left one car unmade on day two. All 75 crews cleared it along with the new day-three orders. These scripted results measure the effect of timing and coordination. Human completion rates are still unknown.
 
 ## Earlier measurements at `cdd718b`
 
