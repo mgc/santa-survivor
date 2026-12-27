@@ -15,11 +15,24 @@ for (const file of await readdir('public/models')) {
   const doc = await io.readBinary(data)
   // Runtime lookup uses a shared registry for all loaded GLBs. Reject two
   // distinct assets with the same node name, regardless of download order.
-  for (const node of doc.getRoot().listNodes()) {
+  const nodes = doc.getRoot().listNodes()
+  for (const node of nodes) {
     if (!node.getMesh()) continue
     const name = node.getName()
     assert(name && !nodeNames.has(name), file + ' has missing or duplicate mesh name ' + name)
     nodeNames.add(name)
+    const source = node.getExtras().castsFor
+    if (source) {
+      const parent = nodes.find((o) => o.getName() === source)
+      assert(parent, name + ' is missing its painted mesh')
+      const [original] = parent.getMesh().listPrimitives()
+      const [caster] = node.getMesh().listPrimitives()
+      // The runtime pairs the new indices with the original vertex buffer.
+      assert.equal(caster.getAttribute('POSITION'), original.getAttribute('POSITION'))
+      assert.deepEqual(node.getWorldMatrix(), parent.getWorldMatrix())
+      const count = caster.getIndices().getCount()
+      assert(count > 0 && count < original.getIndices().getCount(), name + ' is not reduced')
+    }
     for (const primitive of node.getMesh().listPrimitives()) {
       assert(primitive.getAttribute('COLOR_0'), name + ' has no vertex paint')
     }

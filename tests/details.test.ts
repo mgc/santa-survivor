@@ -1,10 +1,10 @@
-import { visibility } from '../src/visibility.ts'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import test from 'node:test'
 import * as T from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
+import { visibility } from '../src/visibility.ts'
 import { newElf, names } from '../src/game/player.ts'
 import { newWorld, type Sled } from '../src/game/world.ts'
 
@@ -14,7 +14,7 @@ const canvas = {
   getContext: () => ({ createRadialGradient: () => ({ addColorStop() {} }), fillRect() {} }),
 }
 Reflect.set(globalThis, 'document', { createElement: () => canvas })
-const { Models } = await import('../src/models.ts').finally(() =>
+const { Models, sunLayer } = await import('../src/models.ts').finally(() =>
   Reflect.deleteProperty(globalThis, 'document'),
 )
 const { elf } = await import('../src/elf.ts')
@@ -23,18 +23,10 @@ const { gripper } = await import('../src/factory.ts')
 const V = T.Vector3
 const m = new Models()
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
-for (const name of ['cast', 'kit', 'mill']) {
+for (const name of ['cast', 'kit', 'mill', 'grove', 'outpost']) {
   const bytes = await readFile(new URL('../public/models/' + name + '.glb', import.meta.url))
   const { scene } = await loader.parseAsync(new Uint8Array(bytes).buffer, '')
-  scene.updateMatrixWorld()
-  scene.traverse((o) => {
-    if (!(o instanceof T.Mesh)) return
-    const vertices = o.geometry.getAttribute('position')
-    const points = Array.from({ length: vertices.count }, (_, i) =>
-      new V().fromBufferAttribute(vertices, i).applyMatrix4(o.matrixWorld),
-    )
-    m.meshes.set(o.name, new T.BufferGeometry().setFromPoints(points))
-  })
+  m.register(scene)
 }
 test('Each unlock puts a pair of snowshoes on the ankle pivots and reset removes them', () => {
   for (let i = 0; i < names.length; i++) {
@@ -188,6 +180,11 @@ test('Caps and capes animate independently in color, depth and frost without ver
     const rig = elf(new T.Scene(), m, i)
     const mark = visibility(m, rig)
     const originals = rig.garments.map(({ mesh }) => mesh.material)
+    const versions = rig.garments.map(({ mesh }) => {
+      const position = mesh.geometry.getAttribute('position')
+      assert(position instanceof T.BufferAttribute)
+      return position.version
+    })
     mark(true)
     for (const [index, { mesh, pose }] of rig.garments.entries()) {
       const frost = mesh.children[0]
@@ -229,10 +226,33 @@ test('Caps and capes animate independently in color, depth and frost without ver
       assert.equal(pose.z, 2.08)
       const position = mesh.geometry.getAttribute('position')
       assert(position instanceof T.BufferAttribute)
-      assert.equal(position.version, 0)
+      assert.equal(position.version, versions[index])
     }
   }
   assert.equal(poses.size, 4)
   assert.equal(keys.size, 1)
   assert(!keys.has(m.wool.customProgramCacheKey()))
+})
+
+test('Only the sun sees the smaller index lists on fixed scenery', () => {
+  const scene = new T.Scene()
+  const eye = new T.PerspectiveCamera()
+  const sun = new T.DirectionalLight().shadow.camera
+  sun.layers.enable(sunLayer)
+  for (const name of ['SleepingCabin', 'Yule', 'Eaves']) {
+    const parent = m.make(name, scene)
+    assert(parent.receiveShadow && !parent.castShadow)
+    assert(eye.layers.test(parent.layers))
+    const [caster] = parent.children
+    assert(caster instanceof T.Mesh && caster.castShadow)
+    assert(!eye.layers.test(caster.layers))
+    assert(sun.layers.test(caster.layers))
+    assert.equal(caster.geometry.getAttribute('position'), parent.geometry.getAttribute('position'))
+    const faces = caster.geometry.getIndex().count
+    assert(faces > 0 && faces < parent.geometry.getIndex()!.count / 2)
+    parent.visible = false
+    scene.traverseVisible((node) => assert.notEqual(node, caster))
+  }
+  const boot = m.make('Boot', scene)
+  assert(boot.castShadow && eye.layers.test(boot.layers) && sun.layers.test(boot.layers))
 })

@@ -7,10 +7,12 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 export function random(seed: number) {
   return () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
 }
+export const sunLayer = 1
 export type Model = T.Mesh<T.BufferGeometry, T.Material>
 export class Models {
   readonly shadows = movingShadows()
   meshes = new Map<string, T.BufferGeometry>()
+  private sunFaces = new Map<string, T.BufferAttribute>()
   painted = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide })
   wool = this.painted.clone()
   lit = new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide })
@@ -84,6 +86,28 @@ export class Models {
     }
     return mat
   }
+  register(scene: T.Group) {
+    scene.updateMatrixWorld(true)
+    scene.traverse((o) => {
+      if (!(o instanceof T.Mesh)) return
+      const geo: T.BufferGeometry = o.geometry
+      // Shadow meshes reuse the painted mesh's packed vertices. Only
+      // their indices differ, so there's no second vertex buffer to expand.
+      if (o.userData.castsFor) {
+        this.sunFaces.set(o.userData.castsFor, geo.index!)
+        return
+      }
+      // Undo meshopt quantization exactly once, leaving local pivots intact.
+      for (const key of ['position', 'normal']) {
+        const a = geo.getAttribute(key),
+          b = new T.Float32BufferAttribute(new Float32Array(a.count * 3), 3)
+        for (let i = 0; i < a.count; i++) b.setXYZ(i, a.getX(i), a.getY(i), a.getZ(i))
+        geo.setAttribute(key, b)
+      }
+      geo.applyMatrix4(o.matrixWorld)
+      this.meshes.set(o.name, geo)
+    })
+  }
   async load(extra: string[], progress: (fraction: number) => void) {
     const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
     const files = ['mill', 'outpost', 'landmarks', 'grove', 'cast', ...extra]
@@ -107,20 +131,7 @@ export class Models {
               mark(index, 0.9 * Math.min(1, event.loaded / event.total))
           },
         )
-        scene.updateMatrixWorld(true)
-        scene.traverse((o) => {
-          if (!(o instanceof T.Mesh)) return
-          const geo: T.BufferGeometry = o.geometry
-          // Undo meshopt quantization exactly once, leaving local pivots intact.
-          for (const key of ['position', 'normal']) {
-            const a = geo.getAttribute(key),
-              b = new T.Float32BufferAttribute(new Float32Array(a.count * 3), 3)
-            for (let i = 0; i < a.count; i++) b.setXYZ(i, a.getX(i), a.getY(i), a.getZ(i))
-            geo.setAttribute(key, b)
-          }
-          geo.applyMatrix4(o.matrixWorld)
-          this.meshes.set(o.name, geo)
-        })
+        this.register(scene)
         mark(index)
       }),
     ])
@@ -197,6 +208,19 @@ export class Models {
     o.scale.setScalar(size)
     o.name = name
     o.castShadow = o.receiveShadow = mat !== this.lit
+    const faces = this.sunFaces.get(name)
+    if (faces && o.castShadow) {
+      const geometry = new T.BufferGeometry()
+      geometry.setAttribute('position', o.geometry.getAttribute('position'))
+      geometry.setIndex(faces)
+      // A child follows the parent's transform and visibility, including
+      // the chase camera hiding the cabin. Only the sun can see this layer.
+      const caster = new T.Mesh(geometry, mat)
+      caster.layers.set(sunLayer)
+      caster.castShadow = true
+      o.castShadow = false
+      o.add(caster)
+    }
     parent.add(o)
     return o
   }

@@ -24,15 +24,7 @@ async function grove() {
     for (const file of ['landmarks', 'grove']) {
       const bytes = await readFile(new URL('../public/models/' + file + '.glb', import.meta.url))
       const { scene } = await loader.parseAsync(new Uint8Array(bytes).buffer, '')
-      scene.updateMatrixWorld()
-      scene.traverse((o) => {
-        if (!(o instanceof T.Mesh)) return
-        const a = o.geometry.getAttribute('position')
-        const points = Array.from({ length: a.count }, (_, i) =>
-          new T.Vector3().fromBufferAttribute(a, i).applyMatrix4(o.matrixWorld),
-        )
-        models.meshes.set(o.name, new T.BufferGeometry().setFromPoints(points))
-      })
+      models.register(scene)
     }
     const scene = new T.Scene()
     return { models, scene, render: resources(scene, models) }
