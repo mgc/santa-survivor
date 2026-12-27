@@ -506,8 +506,8 @@ export function sculpt(seat: number, light = false) {
   frames(clay, seat)
   function animate(eyes: boolean) {
     return shapes(
-      (values) => {
-        const c = new Clay(light)
+      (values, morph) => {
+        const c = new Clay(light, morph)
         const pose = Object.fromEntries(targets.map((name) => [name, values[name] ?? 0])) as Pose
         for (const s of [-1, 1]) {
           if (eyes) eye(c, seat, s, pose)

@@ -19,8 +19,10 @@ export function paint(hex: Pigment, light = 1) {
 
 export class Clay {
   readonly light: boolean
-  constructor(light = false) {
+  readonly morph: boolean
+  constructor(light = false, morph = false) {
     this.light = light
+    this.morph = morph
   }
   positions: number[] = []
   pigments: number[] = []
@@ -44,13 +46,18 @@ export class Clay {
         const u = i / cols,
           v = j / rows
         const [x, y, z] = sample(u, v)
-        const color = typeof dye === 'function' ? dye(u, v, x, y, z) : dye
         this.positions.push(
           -x * radius,
           center + (y + 0.187 * Math.max(0, -y - 0.517)) * radius,
           -forward - z * radius,
         )
-        this.pigments.push(...paint(color).toArray())
+        // Every pose uses the base color. Only positions and normals
+        // are needed to construct a relative morph target.
+        if (!this.morph) {
+          const color = typeof dye === 'function' ? dye(u, v, x, y, z) : dye
+          const { r, g, b } = paint(color)
+          this.pigments.push(r, g, b)
+        }
         if (j === rows || i === cols) continue
         const a = start + j * width + i,
           b = start + j * width + ((i + 1) % width)
@@ -118,22 +125,22 @@ export class Clay {
     const g = new T.BufferGeometry()
     g.setIndex(this.indices)
     g.setAttribute('position', new T.Float32BufferAttribute(this.positions, 3))
-    g.setAttribute('color', new T.Float32BufferAttribute(this.pigments, 3))
+    if (!this.morph) g.setAttribute('color', new T.Float32BufferAttribute(this.pigments, 3))
     g.computeVertexNormals()
     return g
   }
 }
 
 export function shapes(
-  sculpt: (pose: Record<string, number>) => T.BufferGeometry,
+  sculpt: (pose: Record<string, number>, morph: boolean) => T.BufferGeometry,
   names: readonly string[],
 ) {
-  const base = sculpt({})
+  const base = sculpt({}, false)
   base.morphTargetsRelative = true
   const attributes = ['position', 'normal'] as const
   for (const key of attributes) base.morphAttributes[key] = []
   for (const name of names) {
-    const target = sculpt({ [name]: 1 })
+    const target = sculpt({ [name]: 1 }, true)
     for (const key of attributes) {
       const attribute = target.getAttribute(key)
       const rest = base.getAttribute(key).array
