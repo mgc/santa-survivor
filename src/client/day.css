@@ -630,6 +630,9 @@
   font-size: 1.4em;
 }
 #lesson {
+  /* The lesson moves up when the opening ribbon disappears. Keeping this
+     small plaque on its own layer avoids an expensive repaint in Chrome. */
+  will-change: transform;
   font-size: 0.96rem;
   min-height: 2.29em;
   gap: 0.54em;
