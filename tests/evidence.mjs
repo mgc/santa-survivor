@@ -401,7 +401,7 @@ test('two complete serialized streams and both restarts', () => {
   assert.equal(run.freedom.combat.remaining, run.freedom.combat.retreat)
 })
 
-test('rebuilt local 3D, texture and audio files match the supplied checksums', () => {
+test('the archived release served the recorded 3D, texture and audio files', () => {
   const hashes = file('checks/assets.sha256').trim().split('\n')
   assert.equal(hashes.length, 63)
   assert.equal(hashes.filter((s) => s.endsWith('.mp3')).length, 16)
@@ -418,13 +418,36 @@ test('rebuilt local 3D, texture and audio files match the supplied checksums', (
   assert.equal(delivered.has('check/index.html'), release.check)
   for (const line of hashes) {
     const [hash, name] = line.split('  ')
-    const actual = createHash('sha256').update(readFileSync(name)).digest('hex')
-    assert.equal(actual, hash, name)
     const path = name.slice('public/'.length)
     assert.equal(delivered.get(path), hash, path)
     if (release.check) assert.equal(delivered.get('check/' + path), hash, path)
   }
   assert.equal(file('checks/models.txt').match(/0 errors 0 warnings/g)?.length, 8)
+})
+
+test('local assets match the independently rebuilt release with the sun meshes', () => {
+  // The saved campaign predates the extra shadow indices. Keep its original
+  // manifest intact and check today's files against the build that includes them.
+  const current = (name) => readFileSync(join('evidence/performance', name), 'utf8')
+  const release = JSON.parse(current('release.json'))
+  const delivered = new Map(release.manifest.map((f) => [f.path, f.sha256]))
+  assert(release.check)
+  assert.equal(delivered.size, release.files)
+  const hashes = current('assets.sha256').trim().split('\n')
+  const names = new Set()
+  for (const line of hashes) {
+    const [hash, name] = line.split('  ')
+    names.add(name)
+    assert.equal(createHash('sha256').update(readFileSync(name)).digest('hex'), hash, name)
+    const path = name.slice('public/'.length)
+    assert.equal(delivered.get(path), hash, path)
+    assert.equal(delivered.get('check/' + path), hash, path)
+  }
+  assert.equal(names.size, 64)
+  for (const line of file('checks/assets.sha256').trim().split('\n')) {
+    assert(names.has(line.split('  ')[1]))
+  }
+  assert.equal(current('models.txt').match(/0 errors 0 warnings/g)?.length, 8)
 })
 
 test('opening route, invitations, controls and recovery', () => {
