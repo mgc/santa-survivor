@@ -16,7 +16,28 @@ import { Trial } from './simulation.ts'
 const hand = (p: Elf) => p.hand
 const aim = (p: Elf, q: Vec) => bearing(p, q)
 
-test('a private crew needs at least two explicit votes, not six; the seventh is refused', () => {
+test('only an explicit solo start opens a shift for one connected elf', () => {
+  const g = new Shift(142)
+  g.join('one', 100)
+  g.join('two', 100)
+  g.press('one', { seq: 1, round: 0, key: 'difficulty', choice: 'hard', yaw: 0 }, 101)
+  g.press('one', { seq: 2, round: 0, key: 'solo', yaw: 0 }, 102)
+  assert.equal(g.s.phase, 'waiting')
+  assert(!g.s.players.one.ready)
+  g.press('one', { seq: 3, round: 0, key: 'ready', yaw: 0 }, 103)
+  g.disconnect('two', 104)
+  assert.equal(g.s.phase, 'waiting')
+  g.press('one', { seq: 4, round: 0, key: 'solo', yaw: 0 }, 105)
+  assert.equal(g.s.phase, 'working')
+  assert.equal(g.s.dayCrew, 1)
+  assert.equal(g.s.difficulty, 'hard')
+  assert(g.s.orders.length)
+  g.join('two', 106)
+  assert.equal(g.s.deadline, 105 + tune.duration)
+  assert.equal(g.s.dayCrew, 1)
+})
+
+test('a private crew starts with all connected votes and refuses a seventh elf', () => {
   const g = new Shift(142)
   g.join('one', 100)
   g.press('one', { seq: 1, round: 0, key: 'ready', yaw: 0 }, 110)

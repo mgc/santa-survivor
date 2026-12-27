@@ -133,6 +133,18 @@
         <button class="gold">Reload this tab</button>
       </div>
     </section>
+    <dialog id="solo" aria-labelledby="solo-title" aria-describedby="solo-question" closedby="any">
+      <div class="plaque panel">
+        <h2 id="solo-title">Elves need to work together!</h2>
+        <p id="solo-question">Are you sure you want to start on your own?</p>
+        <div>
+          <button id="solo-invite" title="Copy invite link (I)" aria-keyshortcuts="I">
+            Invite <kbd>I</kbd>
+          </button>
+          <button id="solo-continue" class="gold">Continue</button>
+        </div>
+      </div>
+    </dialog>
     <dialog id="invite-dialog" aria-labelledby="invite-label">
       <form method="dialog">
         <label id="invite-label" for="link">Invite a friend</label

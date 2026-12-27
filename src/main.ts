@@ -8,7 +8,7 @@ import { clamp, diff } from './game/geometry.ts'
 import { isToolWeapon, shotTargets } from './game/damage.ts'
 import { target, toolSite } from './game/interaction.ts'
 import { canStow } from './game/items.ts'
-import { live, ended, type World } from './game/world.ts'
+import { live, ended, online, type World } from './game/world.ts'
 import type { Action } from './game/player.ts'
 import { tune } from './game/rules.ts'
 import { spawn } from './game/yard.ts'
@@ -27,6 +27,7 @@ const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)')
 const canvas = el<HTMLCanvasElement>('#yard'),
   progress = el<HTMLProgressElement>('#load-progress'),
   inviteDialog = el<HTMLDialogElement>('#invite-dialog'),
+  solo = el<HTMLDialogElement>('#solo'),
   about = el<HTMLDialogElement>('#about'),
   invite = el<HTMLButtonElement>('#invite'),
   retry = el<HTMLButtonElement>('#retry'),
@@ -186,11 +187,25 @@ const bindings: Record<string, Action['key']> = {
 // Pasting a different room's link in this tab can be a fragment-only
 // navigation. Never keep playing in a room the address bar no longer names.
 addEventListener('hashchange', () => location.reload())
+const dialogs = [inviteDialog, solo, about]
 function openDialog() {
-  return inviteDialog.open ? inviteDialog : about.open ? about : null
+  return dialogs.find((dialog) => dialog.open)
 }
-inviteDialog.addEventListener('close', syncMouse)
-about.addEventListener('close', syncMouse)
+for (const dialog of dialogs) dialog.addEventListener('close', syncMouse)
+el('#ready').onclick = () => {
+  if (!connected || state?.phase !== 'waiting' || openDialog()) return
+  if (online(state).length > 1) return press({ key: 'ready' })
+  solo.showModal()
+  menuChanged()
+}
+el('#solo-continue').onclick = () => {
+  solo.close()
+  press({ key: 'solo' })
+}
+el('#solo-invite').onclick = () => {
+  solo.close()
+  invite.click()
+}
 el('#info').onclick = () => {
   if (!connected || state?.phase !== 'waiting' || openDialog()) return
   closeKey(el('#about button'))
@@ -216,6 +231,11 @@ addEventListener('keydown', (e) => {
   if (numpad && code !== e.code && code && (!dialog || code === 'KeyX')) e.preventDefault()
   if (e.repeat) return
   if (dialog) {
+    if (dialog === solo && code === 'KeyI') {
+      e.preventDefault()
+      el('#solo-invite').click()
+      return
+    }
     // Consume the close key only in the topmost dialog. Native cancellation and
     // clipboard shortcuts remain available for the selected invite link.
     if (code === 'KeyX') {
@@ -367,6 +387,7 @@ function snapshot(s: World) {
   }
   state = s
   if (about.open && s.phase !== 'waiting') about.close()
+  if (solo.open && (s.phase !== 'waiting' || online(s).length > 1)) solo.close()
   if (s.round !== round) {
     round = s.round
     keys.clear()

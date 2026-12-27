@@ -8,7 +8,7 @@ const models = Promise.withResolvers()
 const match = Promise.withResolvers()
 async function hold(context, i) {
   if (i) return
-  await context.route('**/models/{landmarks,outpost,grove,cast}.glb', async (r) => {
+  await context.route('**/models/{landmarks,grove,cast}.glb', async (r) => {
     await models.promise
     await r.continue()
   })
@@ -59,7 +59,17 @@ async function checkLobby() {
     await key(red, 'n')
     await listen(red)
     console.log('✓ Sound unlocks in the waiting room. K mutes music and N mutes the whole mix.')
-    const blue = await d.open(await d.invite(red), 1, 1024, 576)
+    const start = page.getByRole('button', { name: 'Start', exact: true })
+    await start.click()
+    await page.click('#solo-invite')
+    await page.waitForSelector('#solo', { state: 'hidden' })
+    const link = await page.evaluate(() => navigator.clipboard.readText())
+    assert.equal(link, page.url())
+    await start.click()
+    const blue = await d.open(link, 1, 1024, 576)
+    await page.waitForSelector('#solo', { state: 'hidden' })
+    await page.getByRole('button', { name: 'Ready up' }).waitFor()
+    assert(!red.p.ready)
     await bell(red, 1)
     await key(blue, 'i')
     await listen(blue)
@@ -93,7 +103,35 @@ async function checkLobby() {
     await d.browser.close()
   }
 }
+async function checkSolo() {
+  const d = await driver(game)
+  try {
+    const red = await d.open(game.url, 0)
+    const { page } = red
+    const start = page.getByRole('button', { name: 'Start', exact: true })
+    await start.click()
+    const dialog = page.getByRole('dialog', { name: 'Elves need to work together!' })
+    await dialog.getByText('Are you sure you want to start on your own?', { exact: true }).waitFor()
+    assert.equal(red.s.phase, 'waiting')
+    assert(!red.p.ready)
+    await shot(red, 'solo')
+    await key(red, 'Escape')
+    await dialog.waitFor({ state: 'hidden' })
+    await start.click()
+    await page.setViewportSize({ width: 320, height: 640 })
+    await fit(red, ['#solo', '#solo-invite', '#solo-continue'])
+    await dialog.getByRole('button', { name: 'Continue' }).click()
+    await phase(d.crew, 'working')
+    await page.waitForSelector('#play:visible')
+    assert.equal(red.s.dayCrew, 1)
+    assert.deepEqual(d.errors, [])
+    console.log('✓ A lone elf can dismiss the prompt or continue into day one.')
+  } finally {
+    await d.browser.close()
+  }
+}
 try {
+  await checkSolo()
   await checkLobby()
   const d = await driver(game, {
     audio: true,

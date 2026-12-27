@@ -375,6 +375,7 @@ dialog button {
 dialog small {
   font: 0.76rem system-ui;
 }
+#solo,
 #about {
   width: min(30rem, 94vw);
   background: transparent;
@@ -382,8 +383,26 @@ dialog small {
   padding: 0;
   user-select: text;
 }
+#solo::backdrop,
 #about::backdrop {
   background: #04132399;
+}
+#solo {
+  width: min(24rem, 94vw);
+  text-wrap: balance;
+}
+#solo h2 {
+  color: var(--gold);
+  font-size: 1.32rem;
+}
+#solo .panel > div {
+  display: flex;
+  gap: 0.7rem;
+  margin-top: 0.3rem;
+}
+#solo button {
+  min-width: 7em;
+  font-size: 1rem;
 }
 #about .panel {
   align-items: stretch;

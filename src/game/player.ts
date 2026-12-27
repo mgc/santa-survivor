@@ -44,6 +44,7 @@ export type Control = Vec & { yaw: number }
 export type Input = Control & { round: number; seq: number }
 export const keys = [
   'ready',
+  'solo',
   'difficulty',
   'buy',
   'undo',

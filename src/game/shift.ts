@@ -156,12 +156,16 @@ export class Shift {
       return
     }
     if (crew.length < 2 || (s.phase !== 'waiting' && !ended(s))) return
+    this.startGame(crew.length)
+  }
+  private startGame(crewSize: number) {
+    const s = this.s
     const fresh = (this.s = newWorld(s.round, s.difficulty))
     if (this.localSeat) fresh.serial = s.serial
     fresh.now = s.now
     for (const [id, p] of Object.entries(s.players))
       fresh.players[id] = { ...newElf(p.i, id), connected: p.connected }
-    stockYard(fresh, crew.length)
+    stockYard(fresh, crewSize)
     this.frozenAt = 0
     this.morning(true)
   }
@@ -409,6 +413,10 @@ export class Shift {
       if (s.phase !== 'waiting' || !isDifficulty(m.choice) || m.choice === s.difficulty) return
       s.difficulty = m.choice
       for (const q of Object.values(s.players)) q.ready = false
+      return
+    }
+    if (m.key === 'solo') {
+      if (this.coordinator && s.phase === 'waiting' && online(s).length === 1) this.startGame(1)
       return
     }
     if (m.key === 'ready') {

@@ -46,7 +46,6 @@ function lobbyView(send: Send) {
     decision = el('#decision'),
     ready = el('#ready')
   html(el('.wordmark span'), icon('tree'))
-  ready.onclick = () => send({ key: 'ready' })
   const level = el('#difficulty div')
   const details = el('#difficulty-detail')
   const buttons = difficulties.map((choice) => {
@@ -101,9 +100,9 @@ function lobbyView(send: Send) {
       )
     txt(
       ready,
-      p.ready ? 'Ready · Cancel' : n === total - 1 && !alone ? 'Ready & start' : 'Ready up',
+      alone ? 'Start' : p.ready ? 'Ready · Cancel' : n === total - 1 ? 'Ready & start' : 'Ready up',
     )
-    ready.className = p.ready ? 'chosen' : 'gold'
+    ready.className = !alone && p.ready ? 'chosen' : 'gold'
     const list = Object.values(s.players).sort((a, b) => a.i - b.i)
     html(
       roster,
