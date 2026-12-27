@@ -31,21 +31,11 @@ for y, r, h, c in [
 M.ball((0, 3.26, g), (0.82, 0.28, 0.82), bronze, 18, 6)
 for x in [-0.79, 0.79]:
     M.tube([(x, 1.46, g + 0.45), (x, 3.07, g + 0.45)], 0.046, brass)
-    M.tube(
-        [
-            (x, 2.34, g, 0.107),
-            (x * 1.6, 2.37, g, 0.114),
-            (x * 1.8, 2.14, g, 0.109),
-            (x * 1.8, 0.64, g, 0.119),
-        ],
-        0,
-        bronze,
-        10,
-        curve=3,
-    )
     M.box((x, 0.63, -1.09), (0.24, 1.24, 0.34), wood)
-for y in [1.36, 1.43]:
-    M.box((0, y, -1.06), (2.72, 0.096, 0.94), bronze)
+M.box((0, 1.395, -1.06), (2.72, 0.17, 0.94), oak)
+M.box((0, 1.44, -1.06), (2.74, 0.035, 0.955), brass)
+M.tube([(0,0,g),(0,.185,g)],1.17,wood,24)
+M.tube([(0,.14,g),(0,.19,g)],1.18,bronze,24)
 M.box((0, 0.816, -0.89), (1.38, 1.07, 0.62), iron)
 M.box((0, 0.85, -0.542), (1.2, 0.96, 0.105), bronze)
 M.box((0, 0.85, -0.481), (1.02, 0.754, 0.098), coal)
@@ -78,22 +68,15 @@ for i in range(3):
     )
 
 
-def gear(n, name):
+def flywheel():
+    # Smooth wooden rim and brass tyre, with one pin at each spoke.
     G = Clay()
-    G.torus((0, 0, 0), 0.84, 0.107, bronze, 36, 8)
-    G.torus((0, 0, 0.065), 0.846, 0.04, brass, 36, 6)
-    for i in range(n):
-        a = i * tau / n
-        G.box(
-            (0.96 * cos(a), 0.96 * sin(a), 0),
-            (0.224, 0.163, 0.201),
-            choice([bronze, "cf823c"]),
-            0.023,
-            rot(a, "Z"),
-        )
+    G.torus((0, 0, 0), 0.901, 0.107, oak, 40, 8)
+    G.torus((0, 0, 0.065), 0.963, 0.034, brass, 40, 6)
     for i in range(8):
         a = i * pi / 4
-        G.box((0.422 * cos(a), 0.422 * sin(a), 0), (0.81, 0.076, 0.109), bronze, 0.018, rot(a, "Z"))
+        G.box((0.476 * cos(a), 0.476 * sin(a), 0), (0.83, 0.098, 0.113), bronze, 0.018, rot(a, "Z"))
+        G.ball((0.887 * cos(a), 0.887 * sin(a), 0.101), 0.031, brass, 6, 4)
     for z, r, h, c in [
         (0, 0.269, 0.33, bronze),
         (0.19, 0.199, 0.076, brass),
@@ -101,10 +84,10 @@ def gear(n, name):
         (0.325, 0.066, 0.044, brass),
     ]:
         G.tube([(0, 0, z - h / 2), (0, 0, z + h / 2)], r, c, 18)
-    G.build(name)
+    G.build("Wheel")
 
 
-gear(18,"Wheel")
+flywheel()
 # A brass cowl, turning valve and hot copper flue outline the glass.
 for y,r,h,c in [(3.39,.39,.15,brass),(3.53,.28,.16,bronze),(3.65,.37,.09,brass)]:
     M.tube([(0,y-h/2,g),(0,y+h/2,g)],r,c,16)
@@ -112,11 +95,23 @@ M.tube([(0,3.639,g),(0,3.97,g),(.02,4.293,-2.451),(0,4.437,-2.636),(0,7.005,-2.6
        .21,bronze,12,curve=3)
 for y in [4.71,5.69,6.744]:
     M.torus((0,y,-2.636),.222,.048,brass,12,6,rot(pi/2,"X"))
-for sign in [-1,1]:
-    M.tube([(1.059*sign,.84,-1.156),(1.308*sign,.818,-.903),(1.46*sign,.536,-.922),
-            (1.436*sign,.17,-1.336)],.117,bronze,9,curve=3)
-    for h in [.36,1.852,2.76]:
-        M.torus((sign*1.398,h,g),.109,.032,brass,12,5,rot(pi/2,"X"))
+# The flywheels sit behind the glass. Each spindle carries a leather
+# drive belt down to a matching pulley on the side of the cabinet.
+for sign, height in [(-1, 1.964), (1, 2.138)]:
+    x, end = sign * 1.56, sign * 1.12
+    M.box((x, height * .5, -2.71), (.145, height, .19), wood)
+    M.box((x, .09, -2.71), (.35, .18, .39), bronze)
+    M.beam((x, height, -2.71), (sign*.79, 1.22, -2.71), .116, .142, oak)
+    for u, v, z in [(x, height, -3.04), (end, .67, -2.06)]:
+        M.tube([(u,v,z),(u,v,-1.61)],.117,bronze,14)
+        M.tube([(u,v,-1.738),(u,v,-1.58)],.178,wood,18)
+        M.tube([(u,v,-1.58),(u,v,-1.536)],.2,brass,18)
+        M.tube([(u,v,-1.536),(u,v,-1.459)],.119,bronze,14)
+        M.tube([(u,v,-1.459),(u,v,-1.429)],.062,brass,8)
+    for side in [-1,1]:
+        offset = V((height-.67, end-x, 0)).normalized() * side * .177
+        M.beam(V((x,height,-1.66))+offset, V((end,.67,-1.66))+offset,
+               .046, .122, "833722", .006)
 # Car racks pivot around the same x,z as the chute. The three upper levels
 # are added by the larger hopper upgrade.
 def racks(M,start,count):
@@ -135,78 +130,17 @@ def racks(M,start,count):
             M.beam((-1.71+.408*sign,y-.36,-.94),(-1.71+.408*sign,y-.083,-.325),
                    .044,.074,bronze)
 racks(M,0,2)
-# Steel blade emerges from its bronze seat for wooden toys.
-M.box((-.978,.802,-.657),(.449,.127,.52),bronze)
-M.box((-.965,.854,-.659),(.386,.063,.137),coal)
 M.build("MagicMill")
 L.build("Furnace")
 M=Clay()
 racks(M,2,3)
 M.build("LongChute")
 
+# Inlaid speed markers on the spinning rim of the larger wheel.
 M=Clay()
-M.tube([(0,0,-.032),(0,0,.023)],.361,"c7c9cd",28)
-for j in range(24):
-    a=tau*j/24
-    M.tube([(.32*cos(a),.32*sin(a),0,.064),
-            (.439*cos(a+.054),.439*sin(a+.054),0,.004)],
-           0,"b0acb8",4,ref=(0,0,1),smooth=False)
-M.tube([(0,0,.021),(0,0,.087)],.148,bronze,12)
-M.tube([(0,0,.088),(0,0,.119)],.071,iron,6,smooth=False)
-M.build("MillSaw")
-
-# Articulated gripper, link pivots modelled in positive local Y.
-M=Clay()
-for y,w,t,c in [(.151,.467,.301,iron),(.271,.504,.115,brass),(.542,.363,.437,bronze),
-                (.81,.293,.319,wood),(.961,.534,.116,brass),(1.046,.431,.061,iron)]:
-    M.tube([(1.64,y-t/2,-1.127),(1.64,y+t/2,-1.127)],w,c,14)
-# Recessed service hatch, aligned with the wrist in factory.ts.
-with turn([M],0,g,.45,2.268):
-    rings=[]
-    for z,r,c in [(.372,.248,"062d33"),(.678,.254,"106d66"),(.861,.254,iron),(.899,.266,bronze)]:
-        rings.append([M.pt((r*cos(j*tau/24),r*sin(j*tau/24),z),c) for j in range(24)])
-        if len(rings)>1:
-            M.join(rings[-2],rings[-1],flip=True)
-    M.face(rings[0],False)
-    M.torus((0,0,.817),.299,.047,bronze,24,6)
-    M.torus((0,0,.885),.306,.064,brass,24,8)
-    M.torus((0,0,.93),.275,.018,bronze,24,5)
-    for j in range(8):
-        a=tau*j/8
-        M.ball((.315*cos(a),.315*sin(a),.95),.023,ivory,6,4)
-M.build("ArmSocket")
-M=Clay()
-M.box((0,.453,0),(.196,.97,.157),brass,.049)
-M.box((0,.45,.081),(.083,.768,.011),bronze)
-for y in [0,.91]:
-    M.tube([(0,y,-.103),(0,y,.113)],.149,bronze,12)
-    M.tube([(0,y,.113),(0,y,.146)],.124,brass,12)
-    M.tube([(0,y,.146),(0,y,.166)],.069,iron,7,smooth=False)
-M.build("ArmLink")
-M.tube([(0,.91,.134),(0,.91,.234)],.115,iron,12)
-M.tube([(0,.91,.223),(0,.91,.275)],.098,brass,12)
-M.build("ArmWrist")
-M=Clay()
-M.tube([(0,.061,0),(0,-1,0)],.055,"b8c7bd",10)
-M.tube([(0,-.673,0),(0,-.941,0)],.072,bronze,10)
-M.tube([(0,-.732,0),(0,-.786,0)],.076,brass,10)
-M.build("ArmPlunger")
-M=Clay()
-for sign in [-1,1]:
-    M.tube([(0,0,0),(.173*sign,-.077,0),(.144*sign,-.294,0),(.094*sign,-.359,0)],
-           .042,iron,6,curve=2)
-    M.ball((.133*sign,-.264,0),(.041,.064,.059),brass,7,4)
-M.ball((0,0,0),.09,iron,10,6)
-M.tube([(0,-.009,0),(0,-.056,0)],.091,brass,10)
-M.build("ArmClaw")
-M=Clay()
-for j in range(10):
-    a=tau*j/10
-    M.tube([(.36*sin(a),3.565,g+.36*cos(a)),(.382*sin(a),3.799,g+.382*cos(a))],
-           .057,brass,6)
-M.torus((0,3.799,g),.382,.039,brass,16,6,rot(pi/2,"X"))
-M.tube([(-.968,2.381,g),(-1.56,2.391,g),(-1.87,2.747,g),(-1.793,3.198,g),(-1.323,3.467,g),
-        (-.772,3.513,g),(-.435,3.684,g)],.103,bronze,10,curve=3)
+for i in range(4):
+    arc = [i*pi/2 + .19 + j*.099 for j in range(9)]
+    M.tube([(.899*cos(a), .899*sin(a), .108) for a in arc], .031, ivory, 6)
 M.build("Booster")
 
 # Shared chest with a hinged, coopered lid and brass runners.

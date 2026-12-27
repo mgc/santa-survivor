@@ -5,6 +5,7 @@ import * as T from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import { visibility } from '../src/visibility.ts'
+import { queue, finishJobs, takeToy, emergenceMs } from '../src/game/machine.ts'
 import { newElf, names } from '../src/game/player.ts'
 import { tileTrails, trailDistance } from '../src/game/terrain.ts'
 import { newWorld, type Sled } from '../src/game/world.ts'
@@ -20,7 +21,7 @@ const { Models, sunLayer } = await import('../src/models.ts').finally(() =>
 )
 const { elf } = await import('../src/elf.ts')
 const { goods } = await import('../src/goods.ts')
-const { gripper } = await import('../src/factory.ts')
+const { millTank } = await import('../src/mill-tank.ts')
 const V = T.Vector3
 const m = new Models()
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
@@ -157,34 +158,96 @@ test('Ore fills the bed in a mound, and both mittens follow the rail during turn
   assert.equal(scene.getObjectsByProperty('name', 'Copper').length, 0)
 })
 
-test('The claw enters through the brass hatch and clears the countertop through each stroke', () => {
-  const scene = new T.Scene()
-  const move = gripper(scene, m, m.painted)
-  const claw = scene.getObjectByName('ArmClaw')!
-  const points = m.geometry('ArmClaw').getAttribute('position')
-  const pt = new V()
-  const depths = []
-  for (let i = 0; i <= 200; i++) {
-    move(true, 1 - Math.abs(1 - i / 100), 1 / 60)
-    scene.updateMatrixWorld()
-    let depth = Infinity
-    for (let j = 0; j < points.count; j++) {
-      pt.fromBufferAttribute(points, j).applyMatrix4(claw.matrixWorld)
-      assert(pt.y > 1.54, 'above table')
-      const z = pt.z + 1.95
-      const r = Math.hypot(pt.x, z)
-      depth = Math.min(depth, r)
-      if (r < 0.952) {
-        const across = pt.x * Math.cos(0.45) - z * Math.sin(0.45)
-        assert(Math.hypot(across, pt.y - 2.268) < 0.254, 'inside hatch')
-        assert(r > 0.372, 'clear of back wall')
-      }
-    }
-    depths.push(depth)
+function millView() {
+  const s = newWorld()
+  s.phase = 'working'
+  s.deadline = 100000
+  s.owned.push('mechanical', 'electronic')
+  Object.assign(s.stock, { wood: 10, berry: 1, cone: 1, stick: 2, ore: 4, wisp: 1 })
+  const base = m.make('MagicMill', new T.Scene())
+  const update = millTank(base, m, m.painted)
+  const frame = () => update(s, s.now, 1 / 60, 1)
+  const tank = base.getObjectByName('AuroraTank')
+  assert(tank instanceof T.Mesh && tank.material instanceof T.ShaderMaterial)
+  return { s, frame, base, uniforms: tank.material.uniforms }
+}
+
+test('The mill follows the active recipe, including all three wooden toys, and pauses at night', () => {
+  for (const name of ['MillSaw', 'ArmSocket', 'ArmLink', 'ArmWrist', 'ArmPlunger', 'ArmClaw'])
+    assert(!m.meshes.has(name))
+  assert(m.meshes.has('KitSaw'))
+  const { s, frame, base, uniforms } = millView()
+  const wheel = base.getObjectByName('Wheel')!
+  frame()
+  assert.equal(uniforms.recipe.value, 0)
+  assert.equal(wheel.rotation.z, 0)
+  for (const [kind, effect] of Object.entries({
+    car: 1,
+    train: 1,
+    bird: 1,
+    robot: 2,
+    console: 3,
+  })) {
+    assert.equal(queue(s, kind), undefined)
+    const job = s.mill.running!
+    s.now += job.duration / 2
+    frame()
+    assert.equal(uniforms.recipe.value, effect, kind)
+    assert.equal(uniforms.progress.value, 0.5)
+    const angle: number = wheel.rotation.z
+    s.phase = 'tally'
+    frame()
+    assert.equal(uniforms.recipe.value, 0)
+    assert.equal(wheel.rotation.z, angle)
+    s.phase = 'working'
+    s.now = job.finish
+    finishJobs(s, s.now)
+    s.mill.output.shift()
   }
-  assert(depths[0] > 1.2 && depths[100] < 0.68 && depths[200] > 1.2)
-  move(false, 1, 0.1)
-  assert(!scene.getObjectByName('ArmSocket')!.visible)
+})
+
+test('Swift mill speeds up both wheels and the tank without replacing the recipe', () => {
+  const { s, frame, base, uniforms } = millView()
+  const wheels = base.getObjectsByProperty('name', 'Wheel')
+  assert.equal(wheels.length, 2)
+  assert.equal(queue(s, 'robot'), undefined)
+  frame()
+  const angles = wheels.map((w) => w.rotation.z)
+  assert(angles[0] > 0 && angles[1] < 0)
+  const time = uniforms.t.value
+  assert(!uniforms.swift.value && !base.getObjectByName('Booster')!.visible)
+  s.owned.push('swiftMill')
+  frame()
+  assert(uniforms.swift.value && base.getObjectByName('Booster')!.visible)
+  assert.equal(uniforms.recipe.value, 2)
+  assert(uniforms.t.value - time > time)
+  for (const [i, w] of wheels.entries()) assert(Math.abs(w.rotation.z) > 2 * Math.abs(angles[i]))
+})
+
+test('A toy flashes once on completion, including direct handoff and the next queued start', () => {
+  const { s, frame, uniforms } = millView()
+  s.made = 4
+  assert.equal(frame(), 0, 'late join')
+  queue(s, 'car')
+  queue(s, 'robot')
+  s.now = s.mill.running!.finish - emergenceMs / 2
+  const charge = frame()
+  assert(charge > 0 && charge < 1, 'warms up during the slide')
+  takeToy(s, newElf(0))
+  assert.equal(s.mill.output.length, 0)
+  assert.equal(frame(), 1)
+  assert.equal(uniforms.recipe.value, 2)
+  s.now += 1000
+  assert.equal(frame(), 0)
+  s.now = s.mill.running!.finish
+  finishJobs(s, s.now)
+  assert.equal(frame(), 1)
+  assert.equal(uniforms.recipe.value, 0)
+  s.now += 1000
+  assert.equal(frame(), 0, 'waiting output does not keep flashing')
+  s.round++
+  s.made = 0
+  assert.equal(frame(), 0)
 })
 
 test('Caps and capes animate independently in color, depth and frost without vertex uploads', () => {

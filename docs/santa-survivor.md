@@ -62,7 +62,7 @@ Every shift has **four minutes of daylight and one minute of playable dusk**. Wi
 For two elves on Easy, Santa wants three wooden cars, one train and one pine bird. Start with a car.
 
 1. Pick up two pieces of wood in the yard with **E**. Unload at the shared chest or bring the bundle straight to the Magic Mill.
-2. Use **Tab** at the mill, select Wooden car and queue it. The saw starts. Go for more wood or help with the right tool.
+2. Use **Tab** at the mill, select Wooden car and queue it. The wheels turn and mint-green lights swirl in the tank. Go for more wood or help with the right tool.
 3. As soon as the car emerges, press **E** to take it. The order still reads **0/3**.
 4. At the wrapping table press **E**. Paper folds around the car. Stay nearby to receive the parcel, or leave it for a friend to collect.
 5. Carry the parcel to the fir. Check the preview and press **E**. Everyone sees **1/3**.
@@ -111,7 +111,9 @@ Every recipe follows **mill → carry → wrap → carry → deliver**. All cost
 
 ### Click to help the mill
 
-The mill works unattended. The saw or mechanical arm, turning gears, sound and progress bar show the active job. The chimney signals waiting output. **Swift mill** shortens new cycles by 25%.
+The mill works unattended. Snow drifts under the northern lights while it waits. Watch the tank to see what’s running. Mint-green sparks swirl for wooden toys, blue and violet spirals turn for robots, and electric cyan pulses sweep through the glass for consoles. The tank flashes gold when a toy is ready. The chimney stays lit while a toy is waiting.
+
+**Swift mill** shortens new cycles by 25%. The wheels turn faster and a gold star orbits inside the tank.
 
 Aim at a running job with the matching tool in hand. Each click or **C** stroke takes 0.32 seconds off the remaining cycle. A helper with scissors can take 0.51 seconds off a fold. Allow one stroke every 0.22 seconds per helper and per job. Holding the button gives no repeated boost. Extra progress never spills into another toy.
 
