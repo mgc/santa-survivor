@@ -37,6 +37,11 @@
     </header>
     <div id="stick" hidden aria-label="Walk"><i></i></div>
     <footer>
+      <div class="glass" id="duel" hidden>
+        <button id="portrait" aria-pressed="false" title="Follow Santa’s face (C)">Close-up <kbd>C</kbd></button>
+        <button id="slow" aria-pressed="false" title="Quarter speed (T)">¼ speed <kbd>T</kbd></button>
+        <button id="jump" title="Jump (J)">Jump <kbd>J</kbd></button>
+      </div>
       <p id="helptext">WASD to walk · Drag to look · Scroll to zoom · Q to compare</p>
       <div class="glass rail">
         <div id="versions" role="group" aria-label="Renderer">
@@ -77,6 +82,7 @@
       <dt>1 / 2 or Q</dt><dd>Original / lab or switch between them</dd>
       <dt>← / →</dt><dd>Change location</dd>
       <dt>Space</dt><dd>Freeze time · drag to look around</dd>
+      <dt>Santa attacks</dt><dd>Santa chases you, but you can’t die. J jumps the stomp. Use C to follow his face, drag to orbit and T for quarter speed.</dd>
       <dt>R / H</dt><dd>Reset this view / hide controls</dd>
     </dl>
     <p>This silent study omits the game interface, network and simulation. Readings are local and vary with display limits. GPU time uses WebGL timer queries when available.</p>

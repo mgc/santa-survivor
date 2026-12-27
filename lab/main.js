@@ -1,6 +1,7 @@
 import { Follow } from '@lab/camera.ts'
 import { walk } from '@lab/game/movement.ts'
 import { clamp } from '@lab/game/geometry.ts'
+import { encounter } from './encounter.js'
 import { inputs } from './input.js'
 import { start, unpack } from './renderer.js'
 
@@ -8,6 +9,7 @@ const $ = (id) => document.getElementById(id)
 const presets = unpack()
 const names = {
   yard: 'Workshop yard',
+  santa: 'Santa attacks',
   mill: 'Aurora engine',
   hearth: 'The last lamp',
   forest: 'Under the firs',
@@ -40,6 +42,8 @@ let world,
   active,
   selected,
   last = 0
+let duel,
+  slow = false
 let busy = true,
   dirty = true,
   paused = false,
@@ -66,6 +70,11 @@ window.onresize = () => {
   }
 }
 function look(dx, dy) {
+  if (duel?.close) {
+    duel.orbit(dx, dy)
+    dirty = true
+    return
+  }
   follow.yaw += dx * 0.004
   follow.pitch = clamp(follow.pitch + dy * 0.003, -0.18, 0.94)
   dirty = true
@@ -83,6 +92,12 @@ function select(name) {
   world = structuredClone(presets[name].s)
   me = world.players.me
   people = Object.values(world.players)
+  duel = name === 'santa' ? encounter(world, me) : undefined
+  $('duel').hidden = !duel
+  $('helptext').hidden = !!duel
+  slow = false
+  $('portrait').setAttribute('aria-pressed', 'false')
+  $('slow').setAttribute('aria-pressed', 'false')
   remaining = world.deadline - world.now
   weather.value = world.weather
   light.value =
@@ -95,6 +110,7 @@ function select(name) {
           : 'dusk'
   weather.options[0].textContent = world.phase === 'siege' ? 'Flurry' : 'Clear'
   follow.reset(me)
+  if (duel) follow.pitch = 0.045
   if (name === 'spruce') follow.pitch = 0.045
   if (name === 'christmas') follow.pitch = -0.049
   follow.resize(innerWidth, innerHeight)
@@ -154,6 +170,16 @@ function change(action) {
   if (action === 'toggle') action = selected === 'lab' ? 'original' : 'lab'
   if (action === 'lab' || action === 'original') choose(action).catch(fail)
   if (action === 'reset') select(place.value)
+  if (duel && action === 'jump' && !paused) duel.jump()
+  if (duel && action === 'portrait') {
+    duel.close = !duel.close
+    $('portrait').setAttribute('aria-pressed', String(duel.close))
+    zoom(0)
+  }
+  if (duel && action === 'slow') {
+    slow = !slow
+    $('slow').setAttribute('aria-pressed', String(slow))
+  }
   if (action === 'next' || action === 'prev')
     select(
       keys[(place.selectedIndex + keys.length + (action === 'next' ? 1 : -1)) % keys.length],
@@ -215,16 +241,18 @@ document.addEventListener('visibilitychange', () => {
 
 function frame(stamp) {
   if (!busy && !$('about').open && (!paused || dirty)) {
-    const dt = last ? clamp((stamp - last) / 1000, 0.0001, 0.075) : 1 / 60
+    const dt = (last ? clamp((stamp - last) / 1000, 0.0001, 0.075) : 1 / 60) * (slow ? 0.25 : 1)
     last = stamp
     if (!paused) {
       world.now += dt * 1000
       const u = input.direction(follow.yaw)
-      if (u.x || u.z || me.vx || me.vz) walk(me, u, dt, people, world)
+      if (u.x || u.z || me.vx || me.vz || me.vy || me.y) walk(me, u, dt, people, world)
+      duel?.update()
     }
     world.deadline = world.now + remaining
-    follow.update(me, dt, people, undefined, world)
-    active.view(world, people, dt, stamp)
+    follow.update(me, dt, people, duel?.boss, world)
+    if (duel?.close) duel.portrait(camera)
+    active.view(world, people, paused ? 0 : dt, stamp)
     dirty = false
   }
   requestAnimationFrame(frame)

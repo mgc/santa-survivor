@@ -84,6 +84,9 @@ export function inputs(turn, zoom, change) {
       KeyH: 'hide',
       Slash: 'guide',
       KeyQ: 'toggle',
+      KeyJ: 'jump',
+      KeyT: 'slow',
+      KeyC: 'portrait',
     }[e.code]
     if (!action) return
     e.preventDefault()

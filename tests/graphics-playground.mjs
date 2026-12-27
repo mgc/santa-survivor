@@ -122,16 +122,54 @@ try {
   await el('hide').click()
   assert(await el('controls').isHidden())
   await el('restore').click()
+  if (engine !== chromium) {
+    await el('scene').selectOption('santa')
+    const approach = await shot('santa')
+    await el('portrait').click()
+    await el('slow').click()
+    assert.equal(await el('portrait').getAttribute('aria-pressed'), 'true')
+    assert(difference(approach, await shot('portrait')) > 9, 'The boss close-up did not open')
+  }
   if (engine === chromium) {
     const views = await el('scene')
       .locator('option')
       .evaluateAll((list) => list.map((option) => option.value))
-    assert.equal(views.length, 16)
+    assert.equal(views.length, 17)
     for (const name of views) {
       await el('scene').selectOption(name)
       await settle()
       if (['mill', 'forest', 'spruce', 'night', 'star', 'watch'].includes(name))
         await shot(name)
+      if (name === 'santa') {
+        assert.equal(await el('light').inputValue(), 'siege')
+        const first = await shot('santa')
+        await page.waitForTimeout(3700)
+        assert(difference(first, await shot('pursuit')) > 5, 'Santa did not approach')
+        await page.keyboard.press('t')
+        assert.equal(await el('slow').getAttribute('aria-pressed'), 'true')
+        await el('jump').click()
+        await page.waitForTimeout(470)
+        await shot('jump')
+        await el('slow').click()
+        assert.equal(await el('slow').getAttribute('aria-pressed'), 'false')
+        await el('pause').click()
+        assert(
+          difference(await shot('snarl'), await shot('frozen')) < 0.05,
+          'Santa moved during pause',
+        )
+        await page.keyboard.press('c')
+        assert.equal(await el('portrait').getAttribute('aria-pressed'), 'true')
+        const face = await shot('portrait')
+        assert(difference(face, await shot('hold-face')) < 0.05, 'Close-up moved while paused')
+        await el('portrait').click()
+        assert.equal(await el('portrait').getAttribute('aria-pressed'), 'false')
+        assert(
+          difference(face, await shot('back-to-elf')) > 9,
+          'Close-up did not change the view',
+        )
+        await el('pause').click()
+        await el('reset').click()
+      }
       if (name === 'christmas') {
         assert.equal(await el('light').inputValue(), 'night')
         const night = await shot('christmas')
@@ -243,6 +281,23 @@ try {
     ])
     await send('touchEnd', [])
     assert(difference(walked, await shot('pinch')) > 6)
+    await el('scene').selectOption('santa')
+    await el('portrait').tap()
+    await el('slow').tap()
+    const duel = await el('duel').boundingBox()
+    const stick = await el('stick').boundingBox()
+    assert(
+      duel && stick && stick.y + stick.height < duel.y,
+      'Touch controls overlap the fight controls',
+    )
+    const close = await shot('touch-portrait')
+    await send('touchStart', [[130, 280]])
+    await send('touchMove', [[296, 342]])
+    await send('touchEnd', [])
+    assert(difference(close, await shot('touch-orbit')) > 4, 'Could not orbit the frozen boss')
+    await el('pause').tap()
+    await el('jump').tap()
+    assert.equal(await el('slow').getAttribute('aria-pressed'), 'true')
   }
   assert.deepEqual(errors, [])
   console.log('Local 3D comparison passed', platform)

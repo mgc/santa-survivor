@@ -7,6 +7,7 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { dirname, join, resolve } from 'node:path'
 import { unzipSync } from 'fflate'
 import { build } from 'vite'
+import { setupDuel } from '../lab/encounter.js'
 import { Shift } from '../src/game/shift.ts'
 import { studies } from '../tests/graphics-lab.mjs'
 
@@ -52,6 +53,10 @@ delete walk.players.friend
 setups.christmas = structuredClone(setups.star)
 setups.christmas.s.round = 216
 Object.assign(setups.christmas.s.players.me, { x: 18, z: 4.45 })
+
+// A solo practice approach with the original siege AI and attack clocks.
+setups.santa = structuredClone(setups.watch)
+setupDuel(setups.santa.s)
 
 const maps = ['banks', 'horizon', 'needles', 'paint', 'relief', 'ripples', 'workshop']
 const resources = {},
