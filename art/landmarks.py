@@ -3,6 +3,8 @@ import os, sys
 
 sys.path.insert(0, os.path.dirname(__file__))
 from carving import *
+from mathutils.bvhtree import BVHTree
+from water import water_atlas
 
 clean()
 granite = ["35425a", "535775", "696680", "333848", "5e6778", "51525e"]
@@ -47,7 +49,7 @@ def bough(M, x, y, z, a, r, w, rise, lod, seed=None):
     def point(t, l, dy=0):
         v = t*r
         dx = l*w + sweep*v
-        h = y + rise*(1-t)**1.68 - .063*t*t + dy
+        h = y + rise*max(0.,1-t)**1.68 - .063*t*t + dy
         return x + v*s + dx*c, h, z + v*c - dx*s
 
     if lod==2:
@@ -85,6 +87,29 @@ def bough(M, x, y, z, a, r, w, rise, lod, seed=None):
                 side = sign * needles_rng.uniform(.153, .276)
                 level = low - needles_rng.uniform(.021, .146)
                 tint2 = shade(tint, needles_rng.uniform(.75,1.74))
+                if hasattr(M, "sprigs"):
+                    # Reuse the same two triangles for a pendent spray.
+                    # Its stem starts inside the branch, its tip bends down
+                    # and out, with a different twist on each side.
+                    # Fan the shoots and roll them around their stems.
+                    # Expose different sides against the sky, even from
+                    # directly underneath the lowest branches.
+                    roll = needles_rng.uniform(-.149,.168)
+                    end_t = reach*(.92+i*.107+needles_rng.uniform(-.043,.054))
+                    l0 = l+side*.33
+                    l1 = l+side*(2.38-i*.46)
+                    fall = level-needles_rng.uniform(.057,.173)
+                    points = [point(f0,l0-.174*sign,-.075-roll*.7),
+                              point(f0,l0+.174*sign,-.045+roll*.7),
+                              point(end_t,l1-.336*sign,fall-roll),
+                              point(end_t,l1+.336*sign,fall+roll)]
+                    k = len(M.v)
+                    for v,(u,t) in zip(points,[(.012,0),(.988,0),(.012,1),(.988,1)]):
+                        idx = M.pt(v,shade(tint2,.814+t*.59))
+                        M.sprigs[idx] = (u,1.-t)
+                    M.face((k,k+1,k+2)[::sign])
+                    M.face((k+2,k+1,k+3)[::sign])
+                    continue
                 start = M.pt(point(f0,l*.916,-.068),shade(tint2,.419))
                 base = M.pt(point(f0+.077,l+side*1.07,-.085),shade(tint2,1.134))
                 back = M.pt(point(f0+.14,l+side*.184,-.143),tint2)
@@ -115,26 +140,30 @@ def bough(M, x, y, z, a, r, w, rise, lod, seed=None):
         needles = [
             (*near,stroke*.198,.097),
             (*elbow,stroke,height),
-            (*point(reach*.831,l,-.082),stroke*.804,height*.778),
-            (*end,.023,.014),
+            (*point(reach*.79,l,-.082),stroke*.737,height*.709),
+            point(reach*.934,l*1.137,low*.907),
         ]
         M.tube(needles,0,lambda t,a:shade(tint,.931+.46*cos(a*2)+.236*t),
-               5,ref=(c,0,-s),cap=False)
+               5,ref=(c,0,-s),cap=False,tip=True)
+        # Uneven pillows. Round each lower lip toward the needles, gathering
+        # more snow on one side while leaving the opposite sprays exposed.
+        cap_rng = random.Random(497*(seed or 0)+j)
+        amount = cap_rng.uniform(.784,1.293)
+        edge = cap_rng.uniform(.826,.932)
+        lean = cap_rng.uniform(-.157,.178)
+        shoulder = cap_rng.uniform(.387,.534)
         crestline = [
             (*point(f+.021,.193*l,.132),stroke*.149,.046),
-            (*point(.511*reach,l*.727,height*.963),stroke*1.042,height*.892),
-            (*point(.738*reach,l,height*.79),stroke*.968,height*.81),
-            (*tip,stroke*.247,.048),
+            (*point(shoulder*reach,l*.727,height*.968),stroke*1.111,height*.922),
+            (*point((edge-.224)*reach,l+lean*.56,height*.983),
+             stroke*(1.02+.47*(amount-.92)),height*.953*amount),
+            (*point((edge-.071)*reach,l+lean,low*.15+.134),
+             stroke*.92*amount,height*.921*amount),
+            point(edge*reach,l+lean*.731,low*.317+.076),
         ]
-        M.tube(crestline,0,lambda t,a:shade(cap,.737+.191*sin(a)+.271*t),
-               5,ref=(c,0,-s),cap=False)
-        # A few split needles below the snow cap break the lower silhouette.
-        if j:
-            M.tube([
-                (*point(reach*.592,l*.971,-.061),stroke*.59,.063),
-                (*point(reach*.724,l*1.299,-.137),stroke*.479,.137),
-                (*point(reach*.916,l*1.522,low-.053),.012,.011),
-            ],0,shade(tint,1.117),4,ref=(c,0,-s),cap=False)
+        M.tube(crestline,0,lambda t,a:shade(cap,.774+.217*sin(a)+.295*t),
+               5,ref=(c,0,-s),cap=False,tip=True,
+               profile=lambda t,a:1.+.126*sin(3*a+17*t+lean*12))
 
 def crown(M, x, z, scale, lod, first=.986):
     rng = random.Random(84217)
@@ -152,6 +181,42 @@ def crown(M, x, z, scale, lod, first=.986):
            0,ice,6)
 
 
+def sky_light(M):
+    # Integrate cosine-weighted visibility of the sky into the vertex paint.
+    # Test the assembled crown so an upper tier shades the one below. The
+    # canopy moves as a unit, so this lighting follows every instance.
+    tree = BVHTree.FromPolygons(M.v, M.f)
+    samples = 48
+    rays = []
+    for i in range(samples):
+        u = (i+.5)/samples
+        a = i * 2.39996323
+        rays.append(V((sqrt(u)*cos(a), sqrt(u)*sin(a), sqrt(1-u))))
+    for i,p in enumerate(M.v):
+        pos = V(p)
+        blocked = 0
+        for ray in rays:
+            d = tree.ray_cast(pos + ray*.047, ray, 2.5)[3]
+            if d is not None:
+                blocked += 1. - .16*d*d
+        sky = 1. - blocked/samples
+        r,g,b,a = M.c[i]
+        # Cool snow bounce in deep shade, warmer exposed tips. Keep the
+        # submerged needles green enough to read against blue shadows.
+        green = 1.29 if b < .22 and g>r else 1.
+        M.c[i] = (min(1,r*(.365+1.06*sky)),min(1,g*green*(.45+.94*sky)),
+                  min(1,b*(.603+.687*sky)),a)
+
+
+def evergreen(M, name):
+    sky_light(M)
+    mesh = M.build(name).data
+    if hasattr(M, "sprigs"):
+        uv = mesh.uv_layers.new(name="Needles")
+        for loop in mesh.loops:
+            uv.data[loop.index].uv = M.sprigs.get(loop.vertex_index,(0.,1.))
+
+
 for lod,name in enumerate(["BlueSpruce","BlueSpruceMid","BlueSpruceFar"]):
     M=Clay()
     M.tube([(0,-.272,0,.446),(0,1.474,0,.274),(0,7.749,0,.083)],
@@ -163,8 +228,10 @@ for lod,name in enumerate(["BlueSpruce","BlueSpruceMid","BlueSpruceFar"]):
                     (.473*cos(u),.136,.473*sin(u),.093),
                     (.778*cos(u),-.087,.778*sin(u),.058)],0,"4b3027",4,cap=False)
     if not lod:roots(M,r=.826)
+    if not lod: M.sprigs = {}
     crown(M,0,0,1,lod,1.678)
-    M.build(name)
+    if lod < 2: evergreen(M,name)
+    else: M.build(name)
 
 # Clinging growth follows the sloping contour. A thin blanket of powder
 # droops in the spaces between the longer tips of winter moss.
@@ -210,12 +277,13 @@ M=Clay()
 M.tube([(0,-.397,0,.442),(0,1.38,0,.311),(0,6.546,0,.081)],0,bark_color,8)
 roots(M,r=.837)
 first=len(M.v)
+M.sprigs = {}
 crown(M,0,0,.891,1,1.174)
 for i in range(first,len(M.v)):
     x,z,y=M.v[i]
     width=.772-.156*min(1,max(0,y-1.433))
     M.v[i]=(x*width,z*width,y)
-M.build("FlagFir")
+evergreen(M,"FlagFir")
 
 
 # Timber pines stand clear up to the first living bough. Use only the
@@ -241,12 +309,13 @@ for j in range(8):
 for j in range(6):
     a=j*2.381
     M.ball((.956*cos(a),-.313,.956*sin(a)),(.349,.376,.336),snow,7,4,noise=.144)
+M.sprigs = {}
 crown(M,0,0,1.112,0,5.016)
-M.build("MarkedPine")
+evergreen(M,"MarkedPine")
 M=Clay()
 M.tube(bole,0,bark_color,8)
 crown(M,0,0,1.112,1,5.016)
-M.build("MarkedPineMid")
+evergreen(M,"MarkedPineMid")
 
 M=Clay()
 roots(M,steep=True,stump=True)
@@ -1200,6 +1269,8 @@ M.build("ConeBough")
 
 for name in ["QuarryCrane","SpruceGate","HollyTree","HollowBridge"]:
     bake(bpy.data.objects[name],[])
+
+water_atlas(work)
 
 # Retain each landmark's outline and vertex paint on the far hillside.
 # Collapse the fine foreground relief only after baking the shared shading.

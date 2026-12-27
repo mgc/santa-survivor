@@ -615,6 +615,9 @@
   gap: 0.31em;
 }
 #guide .shaft {
+  /* Keep the filtered arrow on a small layer as it swings out to the
+     screen edge. Repainting the rotated shadow can stall the compositor. */
+  will-change: transform;
   display: block;
   height: 0.9em;
   width: 0.9em;
@@ -662,10 +665,10 @@
   max-width: 54vw;
   white-space: normal;
 }
-/* This plaque follows its target. Composite the key and label separately
-   to avoid a raster stall when the first interaction comes into view. */
-#prompt > kbd,
-#prompt > span {
+/* Keep just the key on a separate layer. The plaque already owns a
+   layer for the moving text. Another clip for the label stalls Chromium
+   on the first interaction with the mill. */
+#prompt > kbd {
   will-change: transform;
 }
 #prompt span {

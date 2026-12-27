@@ -1,4 +1,5 @@
 import { cloth } from './cloth.ts'
+import { forInstances } from './scene-draw.ts'
 import { bladeTrail } from './blade.ts'
 import { swings, guarding, guardTime, dodgeTime } from './game/duel.ts'
 import { throwWindup } from './game/damage.ts'
@@ -524,5 +525,46 @@ export function elf(scene: T.Scene, m: Models, index: number) {
       shade.scale.y = 1 + 2.04 * fall
       shade.material.opacity = 0.72 + 0.261 * fall - 0.19 * run - 0.21 * Math.min(1, p.y)
     },
+  }
+}
+
+// The crew have unique heads, coats and cloth but share these rigid parts.
+// Read the final IK matrices after Three updates the scene, before it builds
+// either render list. Leave mirrored mittens and stencilled parts with the
+// individual rig. The latter must stay in the local player's stencil group.
+export function crewLimbs(scene: T.Scene, models: Models, crew: ReturnType<typeof elf>[]) {
+  const paint = forInstances(models.finished)
+  const batches = ['Thigh', 'Shin', 'Boot', 'Snowshoe', 'Sleeve', 'Forearm'].map((name) => {
+    const pieces = crew.map(({ root }) => ({
+      root,
+      parts: root.getObjectsByProperty('name', name) as Model[],
+    }))
+    const batch = new T.InstancedMesh(models.geometry(name), paint, crew.length * 2)
+    batch.name = 'Crew' + name
+    batch.castShadow = batch.receiveShadow = true
+    batch.instanceMatrix.setUsage(T.DynamicDrawUsage)
+    batch.count = 0
+    scene.add(batch)
+    return { batch, pieces }
+  })
+  return () => {
+    for (const { batch, pieces } of batches) {
+      batch.count = 0
+      for (const { root, parts } of pieces) {
+        if (!root.visible) continue
+        for (const part of parts) {
+          if (part.material !== models.finished) {
+            part.layers.enable(0)
+            continue
+          }
+          part.layers.disable(0)
+          if (part.visible) batch.setMatrixAt(batch.count++, part.matrixWorld)
+        }
+      }
+      batch.visible = batch.count > 0
+      if (!batch.visible) continue
+      batch.instanceMatrix.needsUpdate = true
+      batch.computeBoundingSphere()
+    }
   }
 }

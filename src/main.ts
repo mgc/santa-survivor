@@ -18,6 +18,7 @@ import { closeKey } from './client/signs.ts'
 import { copyInvite, enterRoom, inviteError, saveSeat } from './client/invite.ts'
 import { Prediction } from './client/prediction.ts'
 import { Lifts } from './client/lifts.ts'
+import { gameRenderer } from './canvas.ts'
 import { Follow } from './camera.ts'
 import { build, loadModels } from './scene.ts'
 import { frameCheck } from './frame-check.ts'
@@ -484,12 +485,7 @@ async function connect(session = new Session()) {
 }
 async function boot() {
   try {
-    renderer = new T.WebGLRenderer({
-      canvas,
-      antialias: true,
-      stencil: true,
-      powerPreference: 'high-performance',
-    })
+    renderer = gameRenderer(canvas)
   } catch (error) {
     console.error(error)
     el('main').hidden = true

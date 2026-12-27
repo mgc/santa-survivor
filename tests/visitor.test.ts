@@ -325,3 +325,61 @@ test('Fallen guards keep the last pose, reflections and slope in a bounded set o
   assert.equal(batches().length, 0)
   assert(!scene.children.some((b) => b instanceof T.InstancedMesh && b.visible))
 })
+
+test('marching guards keep hand, boot, eye and shadow transforms when batched or recycled', async () => {
+  const { guardRanks } = await import('../src/guard-ranks.ts')
+  const scene = new T.Scene()
+  const patrol = guardRanks(scene, models)
+  const render = visitor(scene, models, undefined, patrol)
+  const state = newWorld()
+  const guards = Array.from({ length: 20 }, (_, i) => {
+    const e = spawnEnemy(state, 'minion', { x: i * 0.86 - 7, z: 7 - i * 0.17 })
+    e.yaw = i * 0.433
+    return e
+  })
+  let time = 100_000
+  function verify(n: number, ordinary: number) {
+    state.enemies = guards.slice(0, n)
+    state.now = time += 61
+    models.shadows.begin(0, 3)
+    render(state, state.now, 0.061, { x: 0, z: 3 })
+    scene.updateMatrixWorld()
+    patrol.pose()
+    const sources: T.Mesh[] = []
+    const draws: T.InstancedMesh[] = []
+    let eyes = 0
+    scene.traverseVisible((o) => {
+      if (o instanceof T.Sprite) eyes++
+      if (o instanceof T.InstancedMesh) draws.push(o)
+      else if (o instanceof T.Mesh && o.name.startsWith('Guard')) sources.push(o)
+    })
+    assert.equal(eyes, n * 2)
+    assert.equal(sources.length, n * 5)
+    assert.equal(sources.filter((p) => p.layers.isEnabled(0)).length, ordinary * 5)
+    assert.equal(draws.length, n ? 4 : 0)
+    const unpaired = sources.filter((p) => !p.layers.isEnabled(0))
+    for (const draw of draws) {
+      assert(draw.castShadow && draw.receiveShadow)
+      assert(draw.boundingSphere && draw.boundingSphere.radius > 0)
+      assert.deepEqual(draw.instanceMatrix.updateRanges, [{ start: 0, count: draw.count * 16 }])
+      for (let i = 0; i < draw.count; i++) {
+        const matrix = new T.Matrix4()
+        draw.getMatrixAt(i, matrix)
+        assert(matrix.determinant() > 0, 'mirrored hand must be reflected on the mesh')
+        matrix.premultiply(draw.matrixWorld)
+        const j = unpaired.findIndex((part) =>
+          part.geometry === draw.geometry &&
+          matrix.elements.every((x, j) => Math.abs(x - part.matrixWorld.elements[j]) < 1e-5),
+        )
+        assert(j >= 0, draw.name + ' missed a posed limb')
+        unpaired.splice(j, 1)
+      }
+    }
+    assert.equal(unpaired.length, 0)
+  }
+  verify(12, 0)
+  verify(20, 4)
+  verify(3, 0)
+  verify(0, 0)
+  verify(20, 4)
+})

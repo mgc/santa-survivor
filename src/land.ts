@@ -1,11 +1,12 @@
+import { guideposts } from './guideposts.ts'
 import * as T from 'three'
-import { Models, random, glow, radial, sunLayer } from './models.ts'
+import { Models, random, sunLayer } from './models.ts'
 import { alpine } from './alpine.ts'
 import type { spruceAtlas } from './spruce-atlas.ts'
 import {
   sceneryTravel as travel,
-  furthest,
-  nearest,
+  needleBounds,
+  spruceRanges,
   spruceFar,
   spruceNear,
   treeDepth,
@@ -17,7 +18,6 @@ import {
   forest,
   birchTrees,
   gateSpruce,
-  tree,
   patches,
   wood,
   berry,
@@ -26,198 +26,6 @@ import {
 import { elevation, trailDistance } from './game/terrain.ts'
 import type { Elf } from './game/player.ts'
 import type { World } from './game/world.ts'
-
-// Hide a foreground sign as a unit, including the lamp and its glow.
-// The arrow, letters and cloth all share the same post coordinates.
-function marked<TMat extends T.Material>(base: TMat, hidden: { value: T.Vector2 }) {
-  const mat = base.clone()
-  mat.customProgramCacheKey = () => base.customProgramCacheKey() + '-sign'
-  mat.onBeforeCompile = (s, r) => {
-    base.onBeforeCompile(s, r)
-    s.uniforms.hidden = hidden
-    s.vertexShader =
-      'uniform vec2 hidden;\n' +
-      s.vertexShader.replace(
-        '#include <project_vertex>',
-        `
-      #include <project_vertex>
-      vec4 localSign=vec4(transformed,1.);
-      #ifdef USE_INSTANCING
-        localSign=instanceMatrix*localSign;
-      #endif
-      if(distance(localSign.xz,hidden)<2.54)gl_Position=vec4(1.,1.,2.,1.);
-    `,
-      )
-  }
-  return mat
-}
-
-// Raised wooden pointers carry hand-painted labels on both faces. The arrow
-// itself points along the route, so the name stays correct on the way back.
-function trailBoards(s: T.Scene, m: Models, post: T.Material, hidden: { value: T.Vector2 }) {
-  const names = ['Holly Hollow', 'Wisp Fen', 'Timber Run', 'Split Crown', 'Outpost']
-  const map = document.createElement('canvas')
-  map.width = 512
-  map.height = 128 * names.length
-  const g = map.getContext('2d')!
-  g.font = 'bold 76px Georgia,serif'
-  g.textAlign = 'center'
-  g.lineWidth = 7
-  for (let i = 0; i < names.length; i++) {
-    g.strokeStyle = '#311b20'
-    g.strokeText(names[i], 256, 128 * i + 90, 492)
-    g.fillStyle = '#ffe8a9'
-    g.fillText(names[i], 256, 128 * i + 89, 492)
-  }
-  const ink = new T.CanvasTexture(map)
-  ink.colorSpace = T.SRGBColorSpace
-  ink.anisotropy = 4
-  const vertices: number[] = [],
-    uv: number[] = [],
-    indices: number[] = []
-  const directions = [
-    [1, 0, Math.PI],
-    [2, 1, 0],
-    [3, 3, Math.PI - 0.23],
-    [3, 2, 0.242, 1],
-    [4, 0, Math.PI + 0.639],
-    [5, 3, Math.PI * 0.68],
-    [6, 4, -0.529],
-    [7, 3, Math.PI],
-    [7, 2, 0.136, 1],
-    [8, 1, 0.072],
-    [10, 4, -0.573],
-  ]
-  for (const [i, name, yaw, lower] of directions) {
-    const [x, z] = flags[i],
-      a = Math.sin(yaw),
-      b = Math.cos(yaw)
-    const y = elevation(x, z) + (lower ? 3.896 : 3.939)
-    const u = x + 0.091 * a + 0.424 * b,
-      v = z + 0.091 * b - 0.424 * a
-    m.place('ArrowBoard', u, y, v, 1, yaw, 0xffffff, true, post)
-    for (const side of [-1, 1]) {
-      const start = vertices.length / 3
-      for (const [h, k] of [
-        [0, 0],
-        [1, 0],
-        [1, 1],
-        [0, 1],
-      ]) {
-        const px = 0.677 + side * (h - 0.5) * 1.489,
-          pz = 0.099 * side
-        vertices.push(u + b * px + a * pz, y + 0.353 * (k - 0.5), v - a * px + b * pz)
-        uv.push(h, 1 - (name + 1 - k) / names.length)
-      }
-      indices.push(start, start + 1, start + 2, start, start + 2, start + 3)
-    }
-  }
-  const geometry = new T.BufferGeometry()
-  geometry.setAttribute('position', new T.Float32BufferAttribute(vertices, 3))
-  geometry.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
-  geometry.setIndex(indices)
-  const board = new T.Mesh(
-    geometry,
-    marked(new T.MeshBasicMaterial({ map: ink, alphaTest: 0.28 }), hidden),
-  )
-  s.add(board)
-}
-
-function guideposts(s: T.Scene, m: Models) {
-  const fabric = document.createElement('canvas')
-  fabric.width = 128
-  fabric.height = 256
-  const g = fabric.getContext('2d')!
-  g.fillStyle = '#ce2c16'
-  g.fillRect(0, 0, 128, 256)
-  g.lineWidth = 5
-  g.strokeStyle = '#ffe5b1'
-  g.beginPath()
-  g.moveTo(64, 21)
-  g.lineTo(64, 190)
-  for (let i = 0; i < 3; i++) {
-    const y = 39 + 36 * i
-    g.moveTo(23, y + 45)
-    g.lineTo(64, y)
-    g.lineTo(105, y + 45)
-  }
-  g.stroke()
-  const tex = new T.CanvasTexture(fabric)
-  tex.colorSpace = T.SRGBColorSpace
-  const cloth = new T.MeshLambertMaterial({ map: tex, side: T.DoubleSide, emissive: 0x490b08 })
-  const wind = { value: 0 }
-  cloth.onBeforeCompile = (shader) => {
-    shader.uniforms.wind = wind
-    shader.vertexShader =
-      'uniform float wind;\n' +
-      shader.vertexShader.replace(
-        '#include <begin_vertex>',
-        `#include <begin_vertex>
-      float sway=wind+instanceMatrix[3].x*1.16+uv.y*3.;
-      transformed.z+=(1.-uv.y)*(.108*sin(sway)+.061*sin(sway*2.+uv.x*3.));
-      transformed.x+=(1.-uv.y)*(.092+.096*sin(sway*.7));`,
-      )
-  }
-  const shape = new T.PlaneGeometry(0.538, 1.483, 8, 7)
-  const v = shape.getAttribute('position')
-  for (let i = 0; i < v.count; i++) {
-    const f = v.getX(i),
-      t = v.getY(i)
-    v.setZ(i, 0.031 * Math.cos(f * 17) + 0.026 * Math.sin(t * 3))
-    if (t < -0.7) v.setY(i, t + 0.252 - 0.69 * Math.abs(f))
-  }
-  shape.computeVertexNormals()
-  const hidden = { value: new T.Vector2(-100, -100) }
-  const banners = new T.InstancedMesh(shape, marked(cloth, hidden), flags.length)
-  const pose = new T.Object3D()
-  const pools: T.Vector3[] = []
-  const post = marked(m.painted, hidden)
-  const lamp = marked(m.lit, hidden)
-  trailBoards(s, m, post, hidden)
-  flags.forEach(([x, z, yaw], i) => {
-    const y = elevation(x, z),
-      sign = Math.cos(yaw)
-    m.place('Hook', x, y, z, 1.952, yaw, 0xffffff, true, post)
-    m.place('Flame', x, y, z, 1.952, yaw, 0xffffff, false, lamp)
-    pools.push(new T.Vector3(x + 1.2 * sign, y + 2.3, z))
-    pose.position.set(x + 0.589 * sign, y + 2.194, z + 0.197 * sign)
-    pose.rotation.y = yaw
-    pose.updateMatrix()
-    banners.setMatrixAt(i, pose.matrix)
-  })
-  banners.castShadow = true
-  const flares = new T.Points(
-    new T.BufferGeometry().setFromPoints(pools),
-    new T.PointsMaterial({
-      map: radial(['#fff', '#ffffff59', '#ffffff22', '#ffffff00']),
-      size: 4,
-      color: 0xff8620,
-      blending: T.AdditiveBlending,
-      transparent: true,
-      depthWrite: false,
-    }),
-  )
-  flares.material = marked(flares.material, hidden)
-  s.add(banners, flares)
-  return (camera: T.Camera, me: Elf, now: number) => {
-    wind.value = (now * 0.0031) % 10000
-    const from = camera.position
-    const dx = me.x - from.x,
-      dz = me.z - from.z
-    const d = Math.max(0.01, dx * dx + dz * dz)
-    hidden.value.set(-100, -100)
-    for (const [x, z] of flags) {
-      const u = x - from.x,
-        v = z - from.z
-      const f = (u * dx + v * dz) / d
-      if (f < -0.27 || f > 0.978) continue
-      if ((u - dx * f) ** 2 + (v - dz * f) ** 2 < (3.8 - 2.129 * f) ** 2) {
-        hidden.value.set(x, z)
-        break
-      }
-    }
-  }
-}
 
 // Fade the whole foreground spruce as the boom passes underneath it.
 // Clipping only the tips leaves a sharp ring in the low branches when
@@ -277,14 +85,19 @@ export function woodland(scene: T.Scene, m: Models, atlas: ReturnType<typeof spr
     matrix: T.Matrix4
     tint: T.Color
     bounds: T.Sphere
+    distance2: number
+    nearEnd: number
+    midStart: number
+    midEnd: number
   }
   const trees: Stand[] = []
+  const onscreen: Stand[] = []
+  const closeFirst = (a: Stand, b: Stand) => a.distance2 - b.distance2
   const dummy = new T.Object3D()
   const full = m.geometry('BlueSpruce')
   const middle = m.geometry('BlueSpruceMid')
-  full.computeBoundingSphere()
   middle.computeBoundingSphere()
-  const bounds = full.boundingSphere!.clone().union(middle.boundingSphere!)
+  const bounds = needleBounds(full).clone().union(middle.boundingSphere!)
   const add = (x: number, z: number, scale: number, yaw: number, id?: string) => {
     const y = alpine(x, z)
     const exterior = Math.max(Math.abs(x), Math.abs(z + 36)) > 72
@@ -302,8 +115,10 @@ export function woodland(scene: T.Scene, m: Models, atlas: ReturnType<typeof spr
       x,
       z,
       matrix: dummy.matrix.clone(),
+      distance2: 0,
       tint: new T.Color().setScalar(0.819 + r() * 0.393),
       bounds: bounds.clone().applyMatrix4(dummy.matrix),
+      ...spruceRanges(x, z),
     })
   }
   const canopy = trailSpruce(m)
@@ -311,7 +126,9 @@ export function woodland(scene: T.Scene, m: Models, atlas: ReturnType<typeof spr
   // branches the team needs for shoulder-stack pickups.
   const trunks = new Set(patches.map((p) => p.trunk))
   const cuttable = [...forest.filter((f) => !trunks.has(f)), ...birchTrees]
-  const signFirs = new Map<string, T.Matrix4>()
+  const saplings = m.geometry('FlagFir')
+  const saplingBounds = needleBounds(saplings)
+  const signFirs: { id: string; matrix: T.Matrix4; bounds: T.Sphere }[] = []
   const felled = new Set<string>()
   const stumps = new T.InstancedMesh(m.geometry('CutStump'), m.painted, cuttable.length)
   stumps.name = 'ForestStumps'
@@ -348,13 +165,20 @@ export function woodland(scene: T.Scene, m: Models, atlas: ReturnType<typeof spr
     else dummy.scale.setScalar(size)
     dummy.rotation.y = f.angle
     dummy.updateMatrix()
-    signFirs.set(f.id, dummy.matrix.clone())
+    signFirs.push({
+      id: f.id,
+      matrix: dummy.matrix.clone(),
+      bounds: saplingBounds.clone().applyMatrix4(dummy.matrix),
+    })
   }
-  const signs = new T.InstancedMesh(m.geometry('FlagFir'), treeMaterial(canopy), signFirs.size)
+  const sprigs = treeMaterial(canopy, undefined, undefined, m)
+  const signs = new T.InstancedMesh(saplings, sprigs, signFirs.length)
+  const signShade = new T.InstancedMesh(saplings, sprigs, signFirs.length)
   signs.name = 'FlagFir'
-  signs.frustumCulled = false
-  signs.castShadow = signs.receiveShadow = true
-  scene.add(signs)
+  signs.frustumCulled = signShade.frustumCulled = false
+  signs.receiveShadow = signShade.castShadow = true
+  signShade.layers.set(sunLayer)
+  scene.add(signs, signShade)
   for (let i = 0; i < 4050; i++) {
     const x = 352 * r() - 176,
       z = 336 * r() - 201
@@ -367,7 +191,11 @@ export function woodland(scene: T.Scene, m: Models, atlas: ReturnType<typeof spr
       continue
     add(x, z, 0.478 + r() * 1.04, r() * Math.PI * 2)
   }
-  const near = new T.InstancedMesh(full, treeMaterial(canopy, undefined, spruceNear), trees.length)
+  const near = new T.InstancedMesh(
+    full,
+    treeMaterial(canopy, undefined, spruceNear, m),
+    trees.length,
+  )
   const mid = new T.InstancedMesh(
     middle,
     treeMaterial(m.painted, spruceNear, spruceFar),
@@ -403,18 +231,12 @@ export function woodland(scene: T.Scene, m: Models, atlas: ReturnType<typeof spr
   scene.add(near, mid, far, shade)
   const last = new T.Vector3(Infinity, 0, 0),
     orientation = new T.Quaternion()
-  const direction = new T.Vector3()
-  const frustum = new T.Frustum(),
-    projection = new T.Matrix4(),
-    sphere = new T.Sphere()
+  const previousSun = new T.Vector3(Infinity, 0, 0)
   let width = 0,
     height = 0
   // Include both representations throughout the transition and allow for
   // camera travel between list rebuilds. Never demote a tree to fit a batch.
   const turn = 0.06
-  const nearEnd = (furthest(spruceNear) + travel) ** 2
-  const midStart = (nearest(spruceNear) - travel) ** 2
-  const midEnd = (furthest(spruceFar) + travel) ** 2
   return (camera: T.Camera, s: World) => {
     updateTrees(s)
     const from = camera.position
@@ -422,39 +244,40 @@ export function woodland(scene: T.Scene, m: Models, atlas: ReturnType<typeof spr
     if (
       !changed &&
       from.distanceToSquared(last) < travel ** 2 &&
+      m.sun.target.position.distanceToSquared(previousSun) < travel ** 2 &&
       camera.quaternion.angleTo(orientation) < turn &&
       width === lens[0] &&
       height === lens[5]
     )
       return
-    camera.getWorldDirection(direction)
+    previousSun.copy(m.sun.target.position)
     last.copy(from)
     orientation.copy(camera.quaternion)
     width = lens[0]
     height = lens[5]
-    frustum.setFromProjectionMatrix(
-      projection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse),
-    )
-    direction.y = 0
-    direction.normalize()
     const { x, z } = from
-    m.thinScenery(x, z, direction.x, direction.z)
+    const view = m.thinScenery(camera, turn)
     if (changed) {
       // Keep every uncut card resident. A turn or a weather change never
       // depends on the CPU refilling a distant ring in time.
-      far.count = signs.count = 0
+      far.count = 0
       for (const f of trees) {
         if (f.id && felled.has(f.id)) continue
         far.setMatrixAt(far.count, f.matrix)
         far.setColorAt(far.count++, f.tint)
       }
       far.instanceMatrix.needsUpdate = far.instanceColor!.needsUpdate = true
-      for (const [id, matrix] of signFirs) {
-        if (!felled.has(id)) signs.setMatrixAt(signs.count++, matrix)
-      }
-      signs.instanceMatrix.needsUpdate = true
       changed = false
     }
+    signs.count = signShade.count = 0
+    for (const f of signFirs) {
+      if (felled.has(f.id)) continue
+      if (view.sees(f.bounds)) signs.setMatrixAt(signs.count++, f.matrix)
+      if (view.casts(f.bounds)) signShade.setMatrixAt(signShade.count++, f.matrix)
+    }
+    signs.visible = signs.count > 0
+    signShade.visible = signShade.count > 0
+    signs.instanceMatrix.needsUpdate = signShade.instanceMatrix.needsUpdate = true
     near.count = mid.count = shade.count = 0
     stumps.count = 0
     if (felled.size) {
@@ -468,32 +291,40 @@ export function woodland(scene: T.Scene, m: Models, atlas: ReturnType<typeof spr
       }
       stumps.instanceMatrix.needsUpdate = true
     }
+    stumps.visible = stumps.count > 0
+    onscreen.length = 0
     for (const f of trees) {
       if (f.id && felled.has(f.id)) continue
       const dx = f.x - x,
         dz = f.z - z,
         d = dx * dx + dz * dz
-      if (d > midEnd) continue
+      if (d > f.midEnd) continue
       // Trees behind us can still throw shadows into view.
-      if (d < nearEnd) shade.setMatrixAt(shade.count++, f.matrix)
-      // Allow for both motion and rotation up to the next list update.
-      sphere.copy(f.bounds)
-      sphere.radius += travel + turn * from.distanceTo(sphere.center)
-      if (!frustum.intersectsSphere(sphere)) continue
-      if (d < nearEnd) {
+      if (d < f.nearEnd && view.casts(f.bounds)) shade.setMatrixAt(shade.count++, f.matrix)
+      if (!view.sees(f.bounds)) continue
+      f.distance2 = d
+      onscreen.push(f)
+    }
+    // Build front to back only when a list changes. Near branches can
+    // depth-reject much of the snow and needles on the next row of trees.
+    for (const f of onscreen.sort(closeFirst)) {
+      if (f.distance2 < f.nearEnd) {
         near.setMatrixAt(near.count, f.matrix)
         near.setColorAt(near.count++, f.tint)
       }
-      if (d > midStart) {
+      if (f.distance2 > f.midStart) {
         mid.setMatrixAt(mid.count, f.matrix)
         mid.setColorAt(mid.count++, f.tint)
       }
     }
     for (const b of [near, mid, shade]) {
+      b.visible = b.count > 0
       if (!b.count) continue
+      b.instanceMatrix.clearUpdateRanges()
       b.instanceMatrix.addUpdateRange(0, b.count * 16)
       b.instanceMatrix.needsUpdate = true
       if (b.instanceColor) {
+        b.instanceColor.clearUpdateRanges()
         b.instanceColor.addUpdateRange(0, b.count * 3)
         b.instanceColor.needsUpdate = true
       }
@@ -512,7 +343,9 @@ export function landscape(scene: T.Scene, m: Models, atlas: ReturnType<typeof sp
     const north = i >= 118
     const edge = 1.76 + rim() * 2.26
     const x = north ? limits.left + 2.136 * (i - 118) : (i % 2 ? 1 : -1) * (limits.right + edge)
-    const z = north ? limits.north - edge : limits.north + Math.floor(i / 2) * 2.18 + rim() * 1.46
+    const z = north
+      ? limits.north - edge
+      : limits.north + Math.floor(i / 2) * 2.18 + rim() * 1.46
     const scale = 0.598 + rim() * 1.194
     put(
       'Snowstone',
@@ -599,7 +432,8 @@ export function landscape(scene: T.Scene, m: Models, atlas: ReturnType<typeof sp
       [0.962, 0.837, 0.906],
       0.21 * side,
     )
-    if (side < 0) put('Snowstone', x - 0.15 * side, -0.122, z + 0.54, [0.55, 0.528, 0.466], 0.51)
+    if (side < 0)
+      put('Snowstone', x - 0.15 * side, -0.122, z + 0.54, [0.55, 0.528, 0.466], 0.51)
     put('Straw', x - 0.392 * side, -0.024, z + 0.035, 1.15, side * 2.1)
     put('Straw', x - 0.73 * side, -0.02, z + 0.558, 0.83, side * 0.31)
     put('Pebble', x - 0.796 * side, -0.035, z + 0.336, 0.465, 0)
@@ -692,7 +526,14 @@ export function pickups(s: T.Scene, m: Models) {
     [0.5, 3],
     [0, 4],
   ].map(([col, row], i) =>
-    m.make('SnowLog', pile, 0.401 * col, 0.275 + row * 0.352, 0.043 * Math.sin(i * 4.32), 1.023),
+    m.make(
+      'SnowLog',
+      pile,
+      0.401 * col,
+      0.275 + row * 0.352,
+      0.043 * Math.sin(i * 4.32),
+      1.023,
+    ),
   )
   const fields = patches
     .filter((p) => p.item === 'berry' && !p.starter)
@@ -714,102 +555,7 @@ export function pickups(s: T.Scene, m: Models) {
     clusters.forEach((o, i) => {
       o.visible = i < n
     })
-    for (const f of fields) f.berries.visible = world.phase === 'waiting' || world.patches[f.id] > 0
-  }
-}
-export function yule(scene: T.Scene, m: Models) {
-  const root = new T.Group()
-  root.position.set(tree.x, 0, tree.z)
-  root.scale.setScalar(0.865)
-  scene.add(root)
-  m.make('Yule', root, 0, 0, 0, 1, m.canopy(m.painted, 'bough'))
-  const cord = m.canopy(new T.MeshLambertMaterial({ color: 0x573e25 }), 'fir')
-  const gold = m.canopy(new T.MeshBasicMaterial({ color: 0xffe490 }), 'fir')
-  const bulbs: T.Vector3[] = []
-  for (let k = 0; k < 5; k++) {
-    const pts: T.Vector3[] = []
-    for (let j = 0; j <= 90; j++) {
-      const a = (j * Math.PI * 2) / 90
-      const swoop = 0.324 * Math.sin(a + k * 0.47)
-      const radius = 3.784 - 0.546 * k + 0.064 * Math.cos(7 * a) - 0.446 * swoop
-      const h = 2.616 + k * 1.03 + swoop + 0.146 * Math.cos(4 * a + k * 1.8)
-      const v = new T.Vector3(radius * Math.sin(a), h, radius * Math.cos(a))
-      pts.push(v)
-      if (j % (k < 3 ? 2 : 3) === 0 && j < 90) bulbs.push(v)
-    }
-    root.add(new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(pts), 94, 0.021, 4, false), cord))
-  }
-  const brass = m.canopy(new T.MeshLambertMaterial({ color: 0xe79933, emissive: 0x904017 }), 'fir')
-  const dormant = new T.InstancedMesh(new T.SphereGeometry(0.069, 6, 5), brass, bulbs.length)
-  const beads = new T.InstancedMesh(new T.SphereGeometry(0.084, 7, 6), gold, bulbs.length)
-  const lights = new T.BufferGeometry().setFromPoints(bulbs)
-  const glints = new T.Points(
-    lights,
-    m.canopy(
-      new T.PointsMaterial({
-        map: radial(['#fff', '#ffffff87', '#ffffff1b', '#ffffff00']),
-        color: 0xff8518,
-        size: 0.83,
-        blending: T.AdditiveBlending,
-        depthWrite: false,
-        transparent: true,
-      }),
-      'fir',
-    ),
-  )
-  bulbs.forEach((v, i) => {
-    const tr = new T.Matrix4().makeTranslation(v)
-    beads.setMatrixAt(i, tr)
-    dormant.setMatrixAt(i, tr)
-  })
-  root.add(dormant, beads, glints)
-  const star = new T.Group()
-  star.position.y = 8.84
-  const outline: T.Vector3[] = []
-  for (let i = 0; i < 10; i++) {
-    const r = i % 2 ? 0.352 : 0.855,
-      t = (i * Math.PI) / 5
-    outline.push(new T.Vector3(r * Math.sin(t), r * Math.cos(t), 0))
-  }
-  const edge = new T.MeshBasicMaterial({ color: 0xffc354 })
-  const geom = new T.BufferGeometry(),
-    v: number[] = [],
-    colors: number[] = []
-  for (let i = 0; i < 10; i++) {
-    const a = outline[i],
-      b = outline[(i + 1) % 10]
-    const rod = new T.Mesh(new T.CylinderGeometry(0.052, 0.052, a.distanceTo(b) + 0.044, 8), edge)
-    rod.position.copy(a).lerp(b, 0.5)
-    rod.rotation.z = -Math.atan2(a.x - b.x, a.y - b.y)
-    star.add(rod)
-    v.push(0, 0, 0.26, a.x, a.y, 0, b.x, b.y, 0)
-    const tint = new T.Color(i % 2 === 0 ? 0xffae24 : 0xffe661)
-    colors.push(1, 0.932, 0.476, tint.r, tint.g, tint.b, tint.r, tint.g, tint.b)
-  }
-  geom.setAttribute('position', new T.Float32BufferAttribute(v, 3))
-  geom.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
-  const core = new T.Mesh(
-    geom,
-    new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide, fog: false }),
-  )
-  const light = glow(star, 0, 0, -0.26, 6.23, 0xff9b18, 0.71)
-  star.add(core)
-  root.add(star)
-  const look = new T.Vector3()
-  return (camera: T.Camera, win: boolean, ratio: number, now: number, assault: boolean) => {
-    camera.getWorldDirection(look)
-    star.rotation.y = Math.atan2(-look.x, -look.z)
-    star.rotation.z = win ? 0.054 * Math.sin(now * 0.0026) : 0
-    star.scale.setScalar(1 + Number(win) * 0.241)
-    core.visible = light.visible = win || assault
-    core.material.color.setHex(assault ? 0xff4732 : 0xffffff)
-    edge.color.setHex(assault ? 0xff371f : win ? 0xffbd37 : 0xffcc6b)
-    light.material.color.setHex(assault ? 0xfb321e : 0xffa717)
-    light.material.opacity = 0.78 + 0.23 * Math.sin(now * 0.0041)
-    gold.color.setHex(assault ? 0xfa3817 : win ? 0xfff3bd : 0xffe78a)
-    glints.material.opacity = win ? 1.41 : 1.05
-    glints.material.color.setHex(assault ? 0xff3818 : 0xff8518)
-    beads.count = Math.round(bulbs.length * (assault || win ? 1 : 0.158 + 0.842 * ratio))
-    lights.setDrawRange(0, beads.count)
+    for (const f of fields)
+      f.berries.visible = world.phase === 'waiting' || world.patches[f.id] > 0
   }
 }

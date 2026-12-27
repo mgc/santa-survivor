@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { glow, type Models } from './models.ts'
+import { workshopProbe } from './surface.ts'
 import { mill } from './game/yard.ts'
 import { recipes } from './game/recipes.ts'
 import { emergenceMs } from './game/machine.ts'
@@ -11,6 +12,9 @@ const colors = [0x69baff, 0x4bffac, 0x9676ff, 0x00eaff]
 // One curved surface for all recipes. Angle wraps at the front of a Three
 // cylinder, so the currents and particle grids must tile in that direction.
 const fragment = `
+  ${workshopProbe}
+  varying vec3 reflection;
+  uniform float daylight;
   uniform float t, progress, flash, power;
   uniform int recipe;
   uniform bool swift;
@@ -145,6 +149,10 @@ const fragment = `
     c*=.36+.64*edge;
     float glint=exp(-38.*abs(across+.66))+.52*exp(-63.*abs(across-.73));
     c+=vec3(.56,.84,1.)*(.32*pow(1.-edge,4.)+.21*glint);
+    // Keep the recipe visible through the middle of the glass. The
+    // room is clearest where the cylinder curves away from the eye.
+    vec3 env=interior(normalize(reflection),.26,daylight,1.);
+    c+=env*vec3(.69,.94,.82)*(.019+.26*pow(1.-edge,3.));
     gl_FragColor=vec4(c*power,1.);
     #include <colorspace_fragment>
   }`
@@ -157,6 +165,8 @@ export function millTank(base: T.Object3D, m: Models, wood: T.Material) {
   const booster = m.make('Booster', big, 0, 0, 0, 1, inlay)
   booster.castShadow = false
   const uniforms = {
+    workshopProbe: { value: m.workshop },
+    daylight: m.daylight,
     t: { value: 0 },
     recipe: { value: 0 },
     progress: { value: 0 },
@@ -167,13 +177,16 @@ export function millTank(base: T.Object3D, m: Models, wood: T.Material) {
   const material = new T.ShaderMaterial({
     uniforms,
     vertexShader: `
+      varying vec3 reflection;
       varying vec2 uvTank;
       varying float facing;
       varying float across, azimuth;
       void main(){
         uvTank=uv;
         vec4 q=modelViewMatrix*vec4(position,1.);
-        facing=dot(normalMatrix*normal,normalize(-q.xyz));
+        vec3 n=normalize(normalMatrix*normal);
+        facing=dot(n,normalize(-q.xyz));
+        reflection=transpose(mat3(viewMatrix))*reflect(normalize(q.xyz),n);
         vec2 eye=cameraPosition.xz-modelMatrix[3].xz;
         azimuth=atan(eye.x,eye.y);
         across=dot(normal.xz,normalize(vec2(eye.y,-eye.x)));

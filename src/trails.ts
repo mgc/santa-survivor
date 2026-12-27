@@ -1,5 +1,7 @@
 import * as T from 'three'
 import { tune } from './game/rules.ts'
+import { carvedStone, waterLight } from './water-light.ts'
+import { forInstances } from './scene-draw.ts'
 import type { World } from './game/world.ts'
 import type { Elf } from './game/player.ts'
 import { snowHeight } from './snow.ts'
@@ -23,6 +25,7 @@ import { Models, glow, radial, random } from './models.ts'
 import {
   furthest,
   nearest,
+  needleBounds,
   groveDetail,
   timberDetail,
   treeDepth,
@@ -33,10 +36,11 @@ import {
 // reflection. No second camera or scene pass is needed for the water.
 function fenStones(scene: T.Scene, m: Models, slate: T.Material) {
   return runes.map(([x, z, size, yaw], i) => {
-    const stone = m.make('Menhir', scene, x, elevation(x, z), z, size, slate)
+    const inlay = new T.MeshBasicMaterial({ color: 0xffdc9a, side: T.DoubleSide })
+    const granite = carvedStone(slate, m.banks, inlay.color, i)
+    const stone = m.make('Menhir', scene, x, elevation(x, z), z, size, granite)
     stone.rotation.set(0, yaw, [-0.184, -0.021, 0.284][i], 'YXZ')
     stone.updateMatrixWorld()
-    const inlay = new T.MeshBasicMaterial({ color: 0xffdc9a, side: T.DoubleSide })
     const letters = m.make('RuneInlay' + i, stone, 0, 0, 0, 1, inlay)
     letters.castShadow = false
     return { inlay, plane: stone.matrixWorld.clone().invert() }
@@ -57,6 +61,9 @@ function current(
       rune: { value: stones.map((s) => s.plane) },
       time: { value: 0 },
       paint: { value: m.paint },
+      waves: { value: m.ripples },
+      banks: { value: m.banks },
+      inlay: { value: stones[0].inlay.color },
       shade: { value: shade },
       fen: { value: new T.Vector2(pond.x, pond.z) },
       creek: { value: new T.Vector2(bridge.x, bridge.z) },
@@ -75,53 +82,38 @@ function current(
       varying vec3 here;
       uniform float time;
       uniform float night;
-      uniform sampler2D paint;
+      uniform sampler2D paint,waves;
       uniform sampler2D shade;
       uniform vec2 fen;
       uniform vec2 creek;
-      // A broken reflection on the small waves. Rays enter the local
-      // coordinates of the three stones above the opposite shore.
-      uniform mat4 rune[3];
-      vec3 carving(vec3 water,vec3 reflected,vec3 surface){
-        vec3 result=surface;
-        for(int j=0;j<3;j++){
-          vec3 p=(rune[j]*vec4(water,1.)).xyz;
-          vec3 d=mat3(rune[j])*reflected;
-          if(d.z>-.043)continue;
-          float t=(.581-p.z)/d.z;
-          vec2 q=p.xy+d.xy*t;
-          float x=q.x,y=q.y;
-          float width=.913-.091*y-.45*smoothstep(1.391,2.534,y);
-          float inside=1.-smoothstep(width-.019,width+.019,abs(x-.049*y));
-          inside*=1.-smoothstep(2.264,2.521,y);
-          if(t<0.||inside<.01)continue;
-          float stem=abs(x-.042*float(j));
-          float stripe=.0;
-          if(j==0) stripe=abs(abs(y-1.352)+1.291*abs(x)-.443);
-          if(j==1) stripe=abs(fract((y+stem-1.296)/.371+.5)-.5)*.371;
-          if(j==2) stripe=abs(y-.797-.871*stem);
-          float thickness=.024+.003*t;
-          float icon=1.-smoothstep(.007,thickness,min(stem,stripe));
-          icon*=1.-smoothstep(.342,.421,stem);
-          icon*=smoothstep(.386,.768,y)*(1.-smoothstep(1.881,2.128,y));
-          vec3 slate=vec3(.023,.027,.071)+icon*mix(vec3(.247,.169,.066),vec3(.062,.287,.231),night);
-          result=mix(result,slate,inside*.654);
-        }
-        return result;
-      }
-
+      ${waterLight}
       void main(){
         vec2 w=here.xz;
         vec2 flow=w.x<0.?vec2(.004,.021):vec2(.008,-.005);
         vec3 broad=texture2D(paint,w*.065-time*flow).rgb-.5;
+        vec3 ripple=texture2D(waves,w*.318+time*flow.yx+broad.rr*.054).rgb;
         vec2 fine=texture2D(paint,w*.183+time*flow*.76+broad.rr*.041).rg-.5;
         vec3 ray=normalize(cameraPosition-here);
-        vec3 n=normalize(vec3(.058*broad.r+.087*fine.y,1.,.069*broad.g+.083*fine.x));
+        vec2 slope=vec2(.058,.069)*broad.rg+vec2(.087,.083)*fine.gr-.019*(ripple.rg-.5);
+        vec3 n=normalize(vec3(slope.x,1.,slope.y));
         vec3 e=reflect(-ray,n);
         float a=atan(e.z,e.x);
         float edge=.368+.126*abs(fract(7.*a+.074*sin(a*23.))-.5)+.054*cos(13.*a);
         float rim=smoothstep(edge-.142,edge+.092,e.y);
-        vec3 lake=mix(vec3(.021,.051,.106),vec3(.118,.262,.386),rim);
+        // The viewing angle sets the balance of reflection and transmission.
+        // Along the bank the shallower bed transmits more focused sunlight.
+        float angle=clamp(dot(ray,n),0.,1.);
+        float fresnel=.02+.98*pow(1.-angle,5.);
+        float shelf=w.x<0.?abs(w.x-creek.x)*.22:length(w-fen)*.174;
+        float shore=smoothstep(.38,1.,shelf+.117*broad.r);
+        vec3 bed=mix(vec3(.011,.029,.073),vec3(.112,.222,.343),shore);
+        vec2 bedPos=w.x<0.?vec2(1.2,.63)*(w-creek):w-fen;
+        bed=bottomLight(bedPos,ray,n,shore,bed);
+        bed+=vec3(.241,.386,.518)*ripple.b*(1.-.8*night);
+        // Under a skin of ice, the blue of the pool dominates. The
+        // refracted bed and caustics show through along the shallow edge.
+        vec3 ice=mix(vec3(.021,.051,.106),vec3(.118,.262,.386),rim);
+        vec3 lake=mix(ice,bed,(.055+.258*shore)*(1.-fresnel));
         lake+=vec3(.021,.043,.082)*broad.g+vec3(.016,.031,.055)*fine.r;
         lake*=mix(vec3(1.),vec3(.221,.347,.474),night);
         float sun=length(normalize(e.xz)-normalize(vec2(-.315,-1.)));
@@ -137,11 +129,12 @@ function current(
           float surge=length(w-fen)+.464*broad.g+.283*fine.r;
           lake+=vec3(.148,.267,.358)*smoothstep(5.17,5.536,surge)*(.37+.327*sin(surge*33.-time*.62));
         }
-        lake+=sparkle*step(.167,fine.r)*mix(vec3(.176,.203,.234),vec3(.047,.132,.159),night);
+        lake+=sparkle*smoothstep(.147,.187,fine.r)*mix(vec3(.176,.203,.234),vec3(.047,.132,.159),night);
         float ink=texture2D(shade,(w+vec2(0.,36.))/144.+.5).r;
         lake*=1.-.814*ink;
         vec2 d=abs(w-creek);
         if(w.x<0.) {
+          lake=arch(w-creek,e,lake);
           lake*=.228+.772*smoothstep(2.31,4.73,d.y);
           float streak=d.x+.852*broad.g+.616*fine.r;
           float foam=.66+.213*cos(streak*29.+time*.721);
@@ -361,10 +354,12 @@ function trailside(m: Models, slate: T.Material) {
     const dx = x + l * t,
       dz = z - k * t
     place('DriftRock', dx, dz, size * (0.329 + r() * 0.237), 0.09)
-    if (green || r() < 0.251) place('SnowFern', dx - k * 0.372, dz - l * 0.264, 0.561 + r() * 0.546)
+    if (green || r() < 0.251)
+      place('SnowFern', dx - k * 0.372, dz - l * 0.264, 0.561 + r() * 0.546)
     else place('GrassFan', dx - k * 0.342, dz - l * 0.224, 0.724 + r() * 0.472)
     if (r() < 0.34) place('Rowan', x - 0.433 * k, z - 0.676 * l, 0.741 + r() * 0.271, 0.076)
-    if (size > 0.678) place('Scree', dx - 0.184 * l, dz - 0.481 * k, 0.714 + r() * 0.361, 0.036, a)
+    if (size > 0.678)
+      place('Scree', dx - 0.184 * l, dz - 0.481 * k, 0.714 + r() * 0.361, 0.036, a)
   }
   // The trail itself is authored as a piecewise polyline. Sample it in
   // metres to retain the same density across bends and long straight runs.
@@ -491,7 +486,17 @@ function trailside(m: Models, slate: T.Material) {
   ]) {
     const x = pond.x + u,
       z = pond.z + v
-    m.place('DriftRock', x, pond.h - 0.136, z, [0.852, 0.98, 0.861], r() * 6, 0xffffff, true, slate)
+    m.place(
+      'DriftRock',
+      x,
+      pond.h - 0.136,
+      z,
+      [0.852, 0.98, 0.861],
+      r() * 6,
+      0xffffff,
+      true,
+      slate,
+    )
   }
 
   // The thaw reaches the stream first. Leave two irregular banks of
@@ -574,12 +579,20 @@ export function landmarks(scene: T.Scene, m: Models, shade: T.Texture, tracks: T
   const hollyFar = add('HollyTreeFar', orchard.x, orchard.z, 1, 0, distant)
   holly.customDepthMaterial = shadow
   hollyFar.receiveShadow = hollyFar.castShadow = false
-  const stand = new T.InstancedMesh(m.geometry('BirchPair'), close, birches.length)
-  const standFar = new T.InstancedMesh(m.geometry('BirchPairFar'), distant, birches.length)
+  const stand = new T.InstancedMesh(
+    m.geometry('BirchPair'),
+    forInstances(close),
+    birches.length,
+  )
+  const standFar = new T.InstancedMesh(
+    m.geometry('BirchPairFar'),
+    forInstances(distant),
+    birches.length,
+  )
   stand.name = 'BirchPair'
   standFar.name = 'BirchPairFar'
   stand.receiveShadow = stand.castShadow = true
-  stand.customDepthMaterial = shadow
+  stand.customDepthMaterial = treeDepth(m.sceneryEye, groveDetail)
   const pose = new T.Object3D()
   const birchPoses = birches.map(([x, z], i) => {
     pose.position.set(x, elevation(x, z), z)
@@ -595,7 +608,9 @@ export function landmarks(scene: T.Scene, m: Models, shade: T.Texture, tracks: T
   stand.computeBoundingSphere()
   standFar.computeBoundingSphere()
   scene.add(stand, standFar)
-  landmark(m.make('HollowBridge', scene, bridge.x, bridge.h, bridge.z, 1, bridgeSnow(m, tracks)))
+  landmark(
+    m.make('HollowBridge', scene, bridge.x, bridge.h, bridge.z, 1, bridgeSnow(m, tracks)),
+  )
   const waterline = bridge.h - 0.939
   for (const [dx, dz, w, h] of [
     [-1.63, -7.002, 0.846, 0.911],
@@ -636,7 +651,14 @@ export function landmarks(scene: T.Scene, m: Models, shade: T.Texture, tracks: T
       const x = bridge.x + sign * edge
       const top = elevation(bridge.x + sign * 4.8, z)
       const h = Math.max(0.419, top - waterline + 0.182 + r() * 0.327)
-      m.place('FrostBank', x, waterline - 0.132, z, [breadth, h, 0.78 + r() * 0.441], r() * 0.87)
+      m.place(
+        'FrostBank',
+        x,
+        waterline - 0.132,
+        z,
+        [breadth, h, 0.78 + r() * 0.441],
+        r() * 0.87,
+      )
       if (i % 3 === 1)
         m.place('Reeds', x - sign * 0.784, waterline - 0.124, z + 0.377, 1.37, Math.PI * 0.468)
       if (i % 4 !== 1)
@@ -728,13 +750,32 @@ export function landmarks(scene: T.Scene, m: Models, shade: T.Texture, tracks: T
             if ((i + j) % 2) {
               const x1 = u + dx * 0.849,
                 z1 = v + dz * 0.817
-              m.place('GrassFan', x1, snowHeight(x1, z1) - 0.046, z1, 1.12, yaw, 0xffffff, false)
+              m.place(
+                'GrassFan',
+                x1,
+                snowHeight(x1, z1) - 0.046,
+                z1,
+                1.12,
+                yaw,
+                0xffffff,
+                false,
+              )
             }
           }
 
           const size = 0.48 + 0.37 * r(),
             rise = 1.169 + r() * 1.356
-          m.place('Shale', u, base - 0.232, v, [size, rise, 0.735], r() * 6, 0xffffff, true, slate)
+          m.place(
+            'Shale',
+            u,
+            base - 0.232,
+            v,
+            [size, rise, 0.735],
+            r() * 6,
+            0xffffff,
+            true,
+            slate,
+          )
           const pu = u + dx * 0.834,
             pv = v + dz * 0.638
           m.place('Pebble', pu, elevation(pu, pv) - 0.132, pv, [0.581, 0.541, 0.547], r() * 6)
@@ -914,7 +955,8 @@ function wisp(scene: T.Scene, patch: Patch, index: number) {
   o.add(wake)
   scene.add(o)
   return (s: World, me: Elf, now: number) => {
-    o.visible = s.phase === 'working' && s.dusk && s.patches[patch.id] > 0 && dist(me, patch) < 58
+    o.visible =
+      s.phase === 'working' && s.dusk && s.patches[patch.id] > 0 && dist(me, patch) < 58
     if (!o.visible) return
     const t = ((now * 0.0027) % 2000) + index * 2.33
     const x = 0.23 * Math.sin(t),
@@ -949,7 +991,8 @@ function wisp(scene: T.Scene, patch: Patch, index: number) {
 }
 export function resources(scene: T.Scene, m: Models) {
   const wisps = patches.filter((p) => p.item === 'wisp').map((p, i) => wisp(scene, p, i))
-  const pine = treeMaterial(m.canopy(m.painted), undefined, timberDetail)
+  needleBounds(m.geometry('MarkedPine'))
+  const pine = treeMaterial(m.canopy(m.painted), undefined, timberDetail, m)
   const timberFar = treeMaterial(m.painted, timberDetail)
   const timberShadow = treeDepth(m.sceneryEye, timberDetail)
   const rock = granite(m),
@@ -1003,7 +1046,9 @@ export function resources(scene: T.Scene, m: Models) {
             ? 'GroundIce'
             : 'Cones'
     const bough = p.high ? p.high * tune.liftHeight + 1.314 : 0
-    const ground = p.high ? y + bough : snowHeight(p.x, p.z) - (p.item === 'stone' ? 0.004 : 0.026)
+    const ground = p.high
+      ? y + bough
+      : snowHeight(p.x, p.z) - (p.item === 'stone' ? 0.004 : 0.026)
     if (p.trunk) {
       const yaw = Math.atan2(p.x - p.trunk.x, p.z - p.trunk.z)
       m.place('ConeBough', p.trunk.x, ground, p.trunk.z, [1, 1, dist(p, p.trunk) / 3.6], yaw)

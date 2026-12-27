@@ -7,6 +7,52 @@ from math import hypot
 clean()
 
 
+# Each loop pair carries a one-based bulb number and the light arriving
+# from it. A different part of the string is live at each delivery.
+def bough_light(mesh):
+    import json
+    from mathutils.bvhtree import BVHTree
+    with open(os.path.join(work, "bulbs.json"), encoding="utf-8") as file:
+        lights = [V((x,-z,y)) for x,y,z in json.load(file)]
+    assert 0 < len(lights) <= 255
+    tree = BVHTree.FromPolygons([v.co for v in mesh.vertices],
+                                [p.vertices[:] for p in mesh.polygons])
+    hood = np.asarray(lights)
+    packed = np.zeros((len(mesh.vertices), 4), dtype=np.float32)
+    rays = 0
+    for i, vertex in enumerate(mesh.vertices):
+        # Cull by range before tracing. Bias the ray away from the source
+        # vertex. The far endpoint is the glass surface, not its centre.
+        p = vertex.co
+        offsets = hood - p
+        d2 = np.einsum("ij,ij->i", offsets, offsets)
+        lit = []
+        for k in np.flatnonzero(d2 < 1.44):
+            delta = lights[k] - p
+            distance = delta.length
+            delta.normalize()
+            incidence = max(0., vertex.normal.dot(delta))
+            energy = (.24 + .76 * incidence) * (1 - d2[k] / 1.44)**2 / (1 + 6.5 * d2[k])
+            if energy < .006:
+                continue
+            if distance > .096:
+                rays += 1
+                if tree.ray_cast(p + delta*.012, delta, distance-.096)[0] is not None:
+                    continue
+            lit.append((energy, k+1))
+        # Two dominant visible sources capture the overlap along the cord.
+        for j, (strength, number) in enumerate(sorted(lit, reverse=True)[:2]):
+            packed[i,2*j:2*j+2] = (number/255., 1 - strength)
+    # Blender flips the vertical UV axis on glTF export. Carry the pairs
+    # as secondary UVs, including a zero-weight sentinel for an unlit point.
+    packed[:,1::2][packed[:,::2] == 0.] = 1.
+    for k in range(2):
+        channel = mesh.uv_layers.new(name="Glass" + str(k))
+        for loop in mesh.loops:
+            channel.data[loop.index].uv = packed[loop.vertex_index,2*k:2*k+2]
+    print("Tree lighting",rays,"rays",np.count_nonzero(packed[:,0]),"lit vertices")
+
+
 def fir(hero):
     F = Clay()
     F.tube(
@@ -147,6 +193,7 @@ def fir(hero):
         uv = mesh.uv_layers.new(name="BoughTip")
         for loop in mesh.loops:
             uv.data[loop.index].uv = tips[loop.vertex_index]
+        bough_light(mesh)
 
 
 fir(True)
@@ -234,13 +281,23 @@ for x in [.213,.388]:
     F.tube([(x,1.625,-.042),(x,1.646,.014),(x,1.569,.089),(x,1.469,.098)],
            .017,bronze,6)
     F.ball((x,1.468,.099),.022,brass,6,4)
-F.torus((0.615, 1.531, 0), 0.061, 0.016, bronze, 9, 4)
-for h in [0.97, 1.385]:
-    F.box((0.615, h, 0), (0.314, 0.063, 0.313), bronze)
-for x in [-0.123, 0.123]:
-    for z in [-0.123, 0.123]:
-        F.box((0.615 + x, 1.18, z), (0.026, 0.36, 0.023), wood)
-F.tube([(0.615, 1.366, 0, 0.263), (0.615, 1.52, 0, 0.043)], 0, bronze, 4, smooth=False)
+# Rolled brass rims, a vent under the finial and copper corner braces.
+# Keep these in the same instance as the post and snow hood. The glass
+# is the separate luminous insert used by every trail marker.
+F.torus((.615,1.534,0),.056,.014,bronze,10,4)
+for h, sign in [(.972,-1),(1.382,1)]:
+    F.box((.615,h,0),(.318,.056,.314),bronze,.012)
+    F.box((.615,h+.026*sign,0),(.333,.018,.329),brass,.006)
+for x in [-.124,.124]:
+    for z in [-.12,.12]:
+        F.box((.615+x,1.18,z),(.025,.364,.025),bronze,.004)
+        F.tube([(.615+x,1.262,z),(.615+x*.39,1.356,z)],.009,brass,4)
+        F.tube([(.615+x,1.262,z),(.615+x,1.356,z*.39)],.009,brass,4)
+F.tube([(.615,1.397,0,.236),(.615,1.424,0,.255),(.615,1.503,0,.061)],
+       0,lambda t,a:mix("6e3321","d18643",t),8,smooth=False)
+F.tube([(.615,1.498,0,.052),(.615,1.532,0,.047)],0,brass,8)
+F.tube([(.615,.935,0,.107),(.615,.866,0,.031)],0,bronze,8)
+F.ball((.615,.861,0),.039,brass,6,4)
 F.build("Hook")
 F = Clay()
 F.box((0.615, 1.18, 0), (0.229, 0.36, 0.221), "ffdd7d")

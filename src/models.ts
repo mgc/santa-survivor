@@ -1,3 +1,8 @@
+import { lampLight, lampShader } from './lamp-light.ts'
+import { SceneryView } from './scenery-view.ts'
+import { forInstances } from './scene-draw.ts'
+import { winterAir, winterShadows } from './air.ts'
+import { finishSurface } from './surface.ts'
 import { type Band, furthest, groundMaterial, sceneryTravel } from './scenery-lod.ts'
 import { movingShadows } from './groundlight.ts'
 import type { Vec } from './game/geometry.ts'
@@ -15,6 +20,7 @@ export class Models {
   meshes = new Map<string, T.BufferGeometry>()
   private sunFaces = new Map<string, T.BufferAttribute>()
   painted = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide })
+  finished = this.painted.clone()
   wool = this.painted.clone()
   lit = new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide })
   batches = new Map<
@@ -26,11 +32,22 @@ export class Models {
   hidden(p: Vec) {
     return this.wall.normal.x * p.x + this.wall.normal.z * p.z + this.wall.constant < -0.1
   }
+  horizon = new Uint8Array()
   paint = new T.Texture()
+  relief = new T.Texture()
+  ripples = new T.Texture()
+  banks = new T.Texture()
+  needles = new T.Texture()
+  readonly breeze = { value: new T.Vector2() }
+  workshop = new T.Texture()
   daylight = { value: 1 }
+  readonly lamps = { value: 1 }
+  readonly firelight = lampLight()
   eyeTarget = { value: new T.Vector3() }
   readonly sceneryEye = new T.Vector2()
-  private scenery: ((x: number, z: number, dx: number, dz: number) => void)[] = []
+  readonly sun = new T.DirectionalLight()
+  private view = new SceneryView()
+  private scenery: ((view: SceneryView) => void)[] = []
   // Hollow out just the obstructing foreground foliage along the boom.
   // All boughs and garlands share the same cutoff, including the tiny bulbs.
   canopy<TMat extends T.Material>(
@@ -99,12 +116,23 @@ export class Models {
         this.sunFaces.set(o.userData.castsFor, geo.index!)
         return
       }
-      // Undo meshopt quantization exactly once, leaving local pivots intact.
-      for (const key of ['position', 'normal']) {
-        const a = geo.getAttribute(key),
-          b = new T.Float32BufferAttribute(new Float32Array(a.count * 3), 3)
-        for (let i = 0; i < a.count; i++) b.setXYZ(i, a.getX(i), a.getY(i), a.getZ(i))
-        geo.setAttribute(key, b)
+      // Expand positions to keep the authored pivots. glTF pads SNORM16
+      // normals out to four components. Bind the existing fourth lane
+      // directly so that ANGLE can use a native four-component format
+      // instead of repacking three-component attributes on every draw.
+      const a = geo.getAttribute('position')
+      const b = new T.BufferAttribute(new Float32Array(a.count * 3), 3)
+      for (let i = 0; i < a.count; i++) b.setXYZ(i, a.getX(i), a.getY(i), a.getZ(i))
+      geo.setAttribute('position', b)
+      const n = geo.getAttribute('normal')
+      if (
+        n instanceof T.InterleavedBufferAttribute &&
+        n.offset === 0 &&
+        n.data.stride === 4 &&
+        n.normalized &&
+        n.array instanceof Int16Array
+      ) {
+        geo.setAttribute('normal', new T.BufferAttribute(n.array, 4, true))
       }
       geo.applyMatrix4(o.matrixWorld)
       this.meshes.set(o.name, geo)
@@ -113,17 +141,31 @@ export class Models {
   async load(extra: string[], progress: (fraction: number) => void) {
     const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
     const files = ['mill', 'outpost', 'landmarks', 'grove', 'cast', ...extra]
-    // One share per model and one for the paint texture. A server without
+    // One share per model or texture. A server without
     // Content-Length still advances the meter as each mesh finishes decoding.
-    const loaded = new Array<number>(files.length + 1).fill(0)
+    const loaded = new Array<number>(files.length + 7).fill(0)
     function mark(index: number, fraction = 1) {
       loaded[index] = fraction
       progress(loaded.reduce((sum, part) => sum + part, 0) / loaded.length)
     }
-    const [paint] = await Promise.all([
-      new T.TextureLoader().loadAsync(import.meta.env.BASE_URL + 'paint.png').then((texture) => {
-        mark(files.length)
-        return texture
+    const textures = new T.TextureLoader()
+    async function tile(name: string, index: number) {
+      const map = await textures.loadAsync(import.meta.env.BASE_URL + name + '.webp')
+      map.wrapS = map.wrapT = T.RepeatWrapping
+      mark(files.length + index)
+      return map
+    }
+    const [paint, relief, ripples, needles, workshop, banks, horizon] = await Promise.all([
+      tile('paint', 0),
+      tile('relief', 1),
+      tile('ripples', 2),
+      tile('needles', 3),
+      tile('workshop', 4),
+      tile('banks', 6),
+      new T.ImageLoader().loadAsync(import.meta.env.BASE_URL + 'horizon.webp').then((image) => {
+        const data = readHorizon(image)
+        mark(files.length + 5)
+        return data
       }),
       ...files.map(async (name, index) => {
         const { scene } = await loader.loadAsync(
@@ -137,8 +179,23 @@ export class Models {
         mark(index)
       }),
     ])
+    this.horizon = horizon
+    this.workshop = workshop
+    workshop.flipY = false
+    workshop.wrapT = T.ClampToEdgeWrapping
+    workshop.generateMipmaps = false
+    workshop.minFilter = T.LinearFilter
+    this.needles = needles
+    needles.flipY = false
+    needles.wrapS = needles.wrapT = T.ClampToEdgeWrapping
+    this.relief = relief
+    this.banks = banks
+    banks.flipY = false
+    banks.wrapS = banks.wrapT = T.ClampToEdgeWrapping
+    this.ripples = ripples
+    ripples.flipY = false
+    relief.anisotropy = 2
     this.paint = paint
-    paint.wrapS = paint.wrapT = T.RepeatWrapping
     paint.anisotropy = 4
     this.painted.onBeforeCompile = (s) => {
       s.uniforms.paint = { value: paint }
@@ -173,18 +230,47 @@ export class Models {
     #include <opaque_fragment>
    `,
           )
+      winterAir(s)
+      winterShadows(s)
+    }
+    this.finished.onBeforeCompile = (shader, renderer) => {
+      this.painted.onBeforeCompile(shader, renderer)
+      finishSurface(shader)
+      shader.uniforms.lamps = this.lamps
+      shader.uniforms.firelight = { value: this.firelight }
+      shader.fragmentShader =
+        lampShader +
+        shader.fragmentShader.replace(
+          '#include <opaque_fragment>',
+          `
+    vec3 yard = cameraPosition-transpose(mat3(viewMatrix))*vViewPosition;
+    if(abs(yard.x)<19.2 && abs(yard.z+6.)<7.2 && yard.y<9.3) {
+      vec4 lamp=lampAt(yard);
+      float fade=1.-smoothstep(.83,1.,max(abs(yard.x)/19.2,abs(yard.z+6.)/7.2));
+      fade*=1.-smoothstep(7.8,9.3,yard.y);
+      float facing=saturate(dot(lamp.xyz,normal)*.76+.37);
+      outgoingLight+=fade*lamp.w*facing*(diffuseColor.rgb+.017)*vec3(1.,.456,.112);
+    }
+    #include <opaque_fragment>
+        `,
+        )
     }
     // Bounce snow light onto coats in shadow. The bright embroidery
     // catches more light than the wool, even as the sun goes down.
     this.wool.onBeforeCompile = (shader, renderer) => {
-      this.painted.onBeforeCompile(shader, renderer)
+      this.finished.onBeforeCompile(shader, renderer)
       shader.fragmentShader = shader.fragmentShader.replace(
         '#include <opaque_fragment>',
         `
+    // Felt scatters light back along the contour. Use rest coordinates
+    // for the nap so it stays stitched to the cloth during the wind pass.
+    float nap = texture2D(paint,brush.xy*vec2(2.1,3.4)+brush.z*.7).g-.5;
+    outgoingLight *= 1.+.39*nap;
     float seam = smoothstep(.38, .77, min(diffuseColor.r, diffuseColor.g));
     float velvet = 1.-abs(dot(normal,dir));
     float bounce = .073 + .11*daylight + .14*seam + .086*velvet*velvet;
     outgoingLight += diffuseColor.rgb * vec3(1.,.924,.863) * bounce;
+    outgoingLight += (1.-conductor)*velvet*velvet*(.27+.32*nap)*sqrt(diffuseColor.rgb)*mix(vec3(.42,.61,1.),vec3(1.,.72,.54),daylight);
     outgoingLight += edging * mix(vec3(.052,.094,.169),vec3(.38,.157,.059),daylight);
     #include <opaque_fragment>
         `,
@@ -196,22 +282,23 @@ export class Models {
     if (!g) throw Error('Missing mesh ' + name)
     return g
   }
-  make(
-    name: string,
-    parent: T.Object3D,
-    x = 0,
-    y = 0,
-    z = 0,
-    size = 1,
-    mat: T.Material = this.painted,
-  ) {
-    const o = new T.Mesh(this.geometry(name), mat)
+  make(name: string, parent: T.Object3D, x = 0, y = 0, z = 0, size = 1, mat?: T.Material) {
+    const geometry = this.geometry(name)
+    mat ??= geometry.hasAttribute('_surface') ? this.finished : this.painted
+    const o = new T.Mesh(geometry, mat)
     o.position.set(x, y, z)
     o.scale.setScalar(size)
     o.name = name
     o.castShadow = o.receiveShadow = mat !== this.lit
     const faces = this.sunFaces.get(name)
     if (faces && o.castShadow) {
+      // The bounding sphere of an entire building extends well beyond
+      // its walls. Check its box too before submitting the full shell.
+      const world = new T.Box3()
+      o.geometry.computeBoundingBox()
+      const bounds = o.geometry.boundingBox!
+      o.intersectsFrustum = (f) =>
+        f.intersectsObject(o) && f.intersectsBox(world.copy(bounds).applyMatrix4(o.matrixWorld))
       const geometry = new T.BufferGeometry()
       geometry.setAttribute('position', o.geometry.getAttribute('position'))
       geometry.setIndex(faces)
@@ -219,6 +306,8 @@ export class Models {
       // the chase camera hiding the cabin. Only the sun can see this layer.
       const caster = new T.Mesh(geometry, mat)
       caster.layers.set(sunLayer)
+      caster.intersectsFrustum = (f) =>
+        f.intersectsBox(world.copy(bounds).applyMatrix4(caster.matrixWorld))
       caster.castShadow = true
       o.castShadow = false
       o.add(caster)
@@ -253,10 +342,12 @@ export class Models {
     this.batches.set(key, b)
   }
   flush(scene: T.Scene) {
+    const paint = forInstances(this.painted)
     for (const [key, b] of this.batches) {
       const name = key.split(':')[0]
       const band = groundFade[name]
-      const material = band ? groundMaterial(b.mat, band, this.sceneryEye) : b.mat
+      const base = b.mat === this.painted ? paint : b.mat
+      const material = band ? groundMaterial(base, band, this.sceneryEye) : base
       const mesh = new T.InstancedMesh(this.geometry(name), material, b.matrices.length)
       if (band && b.shadow)
         mesh.customDepthMaterial = groundMaterial(b.mat, band, this.sceneryEye, true)
@@ -268,36 +359,82 @@ export class Models {
       mesh.receiveShadow = b.shadow || b.mat === this.painted
       mesh.name = key
       scene.add(mesh)
-      // One draw per prop type. Compact just the instances in range when the
-      // camera changes cells, including a margin for off-screen shadow casters.
-      const radius = band ? furthest(band) + sceneryTravel : detailRange[name]
-      const margin = name === 'FlagFir' ? 40 : 17
-      if (!radius) continue
+      // A chest-high boulder can be off camera and still cast a visible
+      // shadow. Compact the eye and sun lists independently, sharing geometry.
+      const radius = band ? furthest(band) + sceneryTravel : (detailRange[name] ?? Infinity)
+      if (radius === Infinity && b.matrices.length === 1) continue
+      const caster =
+        b.shadow && b.matrices.length > 1
+          ? new T.InstancedMesh(mesh.geometry, material, b.matrices.length)
+          : null
+      if (caster) {
+        mesh.castShadow = false
+        caster.castShadow = true
+        caster.count = 1
+        caster.setMatrixAt(0, b.matrices[0])
+        caster.layers.set(sunLayer)
+        caster.name = key + ':sun'
+        caster.customDepthMaterial = mesh.customDepthMaterial
+        caster.frustumCulled = false
+        caster.instanceMatrix.setUsage(T.DynamicDrawUsage)
+        scene.add(caster)
+      }
       mesh.frustumCulled = false
       mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
-      if (mesh.instanceColor) mesh.instanceColor.setUsage(T.DynamicDrawUsage)
-      this.scenery.push((x, z, dx, dz) => {
-        let count = 0
+      mesh.instanceColor!.setUsage(T.DynamicDrawUsage)
+      if (!mesh.geometry.boundingSphere) mesh.geometry.computeBoundingSphere()
+      const bounds = b.matrices.map((m) =>
+        mesh.geometry.boundingSphere!.clone().applyMatrix4(m),
+      )
+      this.scenery.push((view) => {
+        const eye = view.eye
+        let count = 0,
+          shadows = 0
         for (let i = 0; i < b.matrices.length; i++) {
           const matrix = b.matrices[i]
-          const u = matrix.elements[12] - x,
-            v = matrix.elements[14] - z
-          const d = u * u + v * v
-          if (d > radius * radius || u * dx + v * dz < Math.sqrt(d) * 0.46 - margin) continue
+          const u = matrix.elements[12] - eye.x,
+            v = matrix.elements[14] - eye.z
+          if (u * u + v * v > radius * radius) continue
+          if (caster && view.casts(bounds[i])) caster.setMatrixAt(shadows++, matrix)
+          if (!mesh.castShadow && !view.sees(bounds[i])) continue
           mesh.setMatrixAt(count, matrix)
           mesh.setColorAt(count++, b.colors[i])
         }
-        mesh.count = count
-        mesh.visible = count > 0
-        mesh.instanceMatrix.needsUpdate = true
-        if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true
+        updateInstances(mesh, count)
+        if (caster) updateInstances(caster, shadows)
       })
     }
     this.batches.clear()
   }
-  thinScenery(x: number, z: number, dx: number, dz: number) {
-    for (const cull of this.scenery) cull(x, z, dx, dz)
+  thinScenery(camera: T.Camera, turn: number) {
+    this.view.refresh(camera, this.sun, turn)
+    for (const cull of this.scenery) cull(this.view)
+    return this.view
   }
+}
+// This bake is one byte per vertex. Decode once on the CPU and fold it
+// into the existing snow colours, without another GPU texture or sampler.
+function readHorizon(image: HTMLImageElement) {
+  const canvas = document.createElement('canvas')
+  const n = (canvas.width = canvas.height = image.width)
+  const ctx = canvas.getContext('2d')!
+  ctx.drawImage(image, 0, 0)
+  const pixels = ctx.getImageData(0, 0, n, n).data
+  const data = new Uint8Array(n * n)
+  for (let i = 0; i < data.length; i++) data[i] = pixels[i * 4]
+  return data
+}
+function updateInstances(mesh: T.InstancedMesh, count: number) {
+  mesh.count = count
+  mesh.visible = count > 0
+  if (!count) return
+  updateRange(mesh.instanceMatrix, count)
+  if (mesh.instanceColor) updateRange(mesh.instanceColor, count)
+}
+function updateRange(attr: T.BufferAttribute, count: number) {
+  attr.clearUpdateRanges()
+  attr.addUpdateRange(0, count * attr.itemSize)
+  attr.needsUpdate = true
 }
 const groundFade: Record<string, Band> = {
   Pebble: [33, 45],

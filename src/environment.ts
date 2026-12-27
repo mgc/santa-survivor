@@ -7,7 +7,8 @@ import type { Models } from './models.ts'
 import { groundLight } from './groundlight.ts'
 import { snow } from './snow.ts'
 import { lighting } from './light.ts'
-import { landscape, pickups, yule } from './land.ts'
+import { landscape, pickups } from './land.ts'
+import { yule } from './yule.ts'
 import { spruceAtlas } from './spruce-atlas.ts'
 import { factory } from './factory.ts'
 import { resources, landmarks } from './trails.ts'
@@ -18,9 +19,9 @@ export function createEnvironment(
   renderer: T.WebGLRenderer,
   trackTexture: T.Texture,
 ) {
-  const illumination = lighting(scene, renderer, m.paint)
+  const illumination = lighting(scene, renderer, m)
   const contact = groundLight()
-  const ground = snow(scene, trackTexture, m.paint, contact.texture, m.shadows)
+  const ground = snow(scene, trackTexture, m, contact.texture, m.shadows)
   const atlas = spruceAtlas(m)
   const scenery = landscape(scene, m, atlas)
   const supplies = resources(scene, m)
@@ -41,6 +42,10 @@ export function createEnvironment(
       if (!me) return
       fraction += (progress(s) - fraction) * (1 - Math.exp(-5.6 * dt))
       m.daylight.value = 1 - illumination(s, me, now, camera, fraction)
+      m.breeze.value.set(
+        (now * 0.00053) % (2 * Math.PI),
+        s.weather === 'storm' ? 0.041 : s.weather === 'snow' ? 0.025 : 0.014,
+      )
       m.sceneryEye.set(camera.position.x, camera.position.z)
       ground.update(camera.position)
       scenery(camera, me, now, s)

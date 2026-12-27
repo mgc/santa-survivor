@@ -1,18 +1,27 @@
 import * as T from 'three'
+import { compilePass } from './scene-draw.ts'
 import type { Models } from './models.ts'
-import { arch, birches, crane, forest, orchard, patches, runes, tree } from './game/yard.ts'
+import { arch, flags, birches, crane, forest, orchard, patches, runes, tree } from './game/yard.ts'
 
-// A single red channel covers the snow and water. Stationary feet, needles,
+// Red stores contact shadow and green stores lantern irradiance. Stationary feet, needles,
 // plinths and rocks cast tight contact shadows even on the shaded sides of
 // slopes. Accumulate the strongest contact rather than blackening overlaps.
 export function groundLight() {
   const n = 1536
-  const pixels = new Uint8Array(n * n)
-  const texture = new T.DataTexture(pixels, n, n, T.RedFormat)
+  const pixels = new Uint8Array(n * n * 2)
+  const texture = new T.DataTexture(pixels, n, n, T.RGFormat)
   texture.magFilter = T.LinearFilter
   texture.minFilter = T.LinearMipMapLinearFilter
   texture.generateMipmaps = true
-  function ink(x: number, z: number, w: number, d: number, strength: number, yaw = 0) {
+  function ink(
+    x: number,
+    z: number,
+    w: number,
+    d: number,
+    strength: number,
+    yaw = 0,
+    lamp = false,
+  ) {
     const k = n / 144
     const cx = k * (x + 72) - 0.5,
       cz = k * (z + 108) - 0.5
@@ -31,8 +40,43 @@ export function groundLight() {
           b = ((u - cx) * s + (v - cz) * c) * sz
         const f = 1 - a * a - b * b
         if (f <= 0) continue
-        const i = v * n + u
+        const i = (v * n + u) * 2
+        // A smooth cutoff over an area-light falloff. Bake once into the
+        // existing receiver map, regardless of how many lamps are visible.
+        if (lamp) {
+          const power = (strength * f * f) / (1 + 10 * (1 - f))
+          pixels[i + 1] = Math.min(255, pixels[i + 1] + Math.round(255 * power))
+          continue
+        }
         pixels[i] = Math.max(pixels[i], Math.round(255 * strength * f * f))
+      }
+    }
+  }
+  // Project the cabin's pointed arch and diamond tracery onto the drifts.
+  // The widening cone and soft muntin shadows are baked into the same
+  // irradiance channel, including on sloping snow below the window.
+  function windowLight() {
+    const k = n / 144
+    for (let v = Math.floor(104 * k); v < 111 * k; v++) {
+      const d = (v + 0.5) / k - 104.08
+      if (d < 0.41) continue
+      const width = 0.713 + 0.229 * d
+      const y = (d - 3.49) / 2.72
+      for (let u = Math.floor(53 * k); u < 59 * k; u++) {
+        const x = ((u + 0.5) / k - 56.83 + d * 0.134) / width
+        const arch = 1 - 0.78 * Math.abs(x) ** 1.42
+        const edge = Math.min(1 - Math.abs(x), 1 + y, arch - y)
+        if (edge < -0.1) continue
+        const dist = Math.min(
+          Math.abs(x),
+          Math.abs(Math.sin(Math.PI * (x + y))) * 0.318,
+          Math.abs(Math.sin(Math.PI * (x - y))) * 0.318,
+        )
+        const mask =
+          T.MathUtils.smoothstep(edge, -0.095, 0.096) *
+          (0.29 + 0.71 * T.MathUtils.smoothstep(dist, 0.018, 0.122))
+        const i = (v * n + u) * 2 + 1
+        pixels[i] = Math.min(255, pixels[i] + Math.round((184 * mask) / (1 + d * d * 0.081)))
       }
     }
   }
@@ -66,6 +110,17 @@ export function groundLight() {
       if (p.item === 'wood') ink(p.x, p.z, 1.573, 1.453, 0.958)
       else if (!p.tool && !p.high && p.item !== 'wisp') ink(p.x, p.z, 1.162, 0.972, 0.772)
     }
+    for (const [x, z, yaw] of flags) ink(x + 1.2 * Math.cos(yaw), z, 5.4, 5.4, 0.92, 0, true)
+    for (const x of [-13.286, -10.539]) ink(x, -3.48, 6.26, 7.12, 1.04, 0, true)
+    for (const x of [-1.426, 1.989, 6.197, 10.463, 13.413]) ink(x, -3.94, 7.1, 9.9, 0.97, 0, true)
+    ink(-15.17, -3.89, 4.8, 4.6, 0.62, 0, true)
+    windowLight()
+    ink(tree.x, tree.z, 6.2, 6.2, 0.51, 0, true)
+    // The eaves occlude a broad band of skylight even outside the
+    // buildings' footprints. Smaller contacts tie posts to the drift.
+    for (const x of [-3.08, 4.73, 15.08]) ink(x, -3.72, 1.79, 1.65, 0.82)
+    for (let x = -3.3; x < 15.6; x += 0.78) ink(x, -3.95, 3.31, 3.14, 0.28)
+    for (let x = -17.4; x < -9.4; x += 0.78) ink(x, -4.52, 3.6, 3.4, 0.46)
     texture.needsUpdate = true
   }
   return { texture, paint }
@@ -74,7 +129,7 @@ const footprint: Record<string, [number, number, number]> = {
   CliffRibs: [1.518, 1.027, 0.921],
   DriftRock: [1.861, 1.656, 0.99],
   Scree: [1.729, 1.587, 0.886],
-  GrassFan: [0.472, 0.451, 0.562],
+  GrassFan: [0.389, 0.36, 0.283],
   SnowFern: [0.741, 0.762, 0.801],
   Rowan: [0.488, 0.536, 0.773],
   Snowstone: [1.774, 1.643, 0.956],
@@ -83,7 +138,7 @@ const footprint: Record<string, [number, number, number]> = {
   FrostBank: [1.827, 1.716, 0.917],
   PoolIce: [1.36, 1.06, 0.748],
   Reeds: [1.536, 0.845, 0.895],
-  Straw: [0.511, 0.464, 0.884],
+  Straw: [0.336, 0.307, 0.364],
   Twigs: [1.062, 0.988, 0.756],
   HollySprig: [0.687, 0.656, 0.821],
   VeinRock: [2.698, 2.742, 0.994],
@@ -139,6 +194,7 @@ export function movingShadows() {
     center,
     half,
     texture: atlas.texture,
+    compile: (renderer: T.WebGLRenderer) => compilePass(renderer, atlas, pass, eye),
     begin(x: number, z: number) {
       quads.count = 0
       const k = size / (2 * half)

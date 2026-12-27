@@ -2,6 +2,7 @@
 import os, sys
 sys.path.insert(0, os.path.dirname(__file__))
 from carving import *
+from reflection import workshop_probe
 
 clean()
 M, L = Clay(), Clay()
@@ -365,4 +366,5 @@ for piece in ["Floorboards"]+["PorchPost"+str(i) for i in range(3)]:
     bake(bpy.data.objects[piece],[(x,-4.231,3.565,88) for x in [-1.426,1.989,6.197,10.463,13.413]])
 bake(bpy.data.objects["Deck"],[(x,-4.231,3.565,124) for x in [-1.426,1.989,6.197,10.463,13.413]])
 bake(bpy.data.objects["Eaves"],[(x,-4.231,3.565,76) for x in [-1.426,1.989,6.197,10.463,13.413]])
+workshop_probe(work)
 export("outpost")

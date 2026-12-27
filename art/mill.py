@@ -9,6 +9,8 @@ M,L=Clay(),Clay()
 
 # Aurora engine (glass, turning parts and moving toy separate)
 g = -1.95
+lacquer = '8a1222'
+finish[lacquer] = (.35, .05)
 for y, r, h, c in [
     (0.59, 1.12, 0.96, iron),
     (1.17, 1.185, 0.38, wood),
@@ -18,7 +20,15 @@ for y, r, h, c in [
     (3.13, 1.105, 0.135, brass),
     (3.25, 0.9, 0.16, bronze),
 ]:
-    M.tube([(0, y - h / 2, g, r * 0.97), (0, y + h / 2, g, r)], 0, c, 24)
+    if c == brass:
+        # Rolled lips and a recessed turned band. Adjacent rings give the
+        # reflection a continuous curve as the camera passes the engine.
+        M.tube([(0,y+dy,g,r+dr) for dy,dr in [
+            (-h/2,-.038),(-h/2+.012,-.004),(-h/2+.027,.005),(-.022,-.013),
+            (.023,-.013),(h/2-.026,.006),(h/2-.013,.003),(h/2,-.024)]],
+            0,lambda t,a:shade(brass, .56 if .38<t<.62 else 1.14),32)
+    else:
+        M.tube([(0, y - h / 2, g, r * 0.97), (0, y + h / 2, g, r)], 0, c, 24)
     if c == bronze:
         for j in range(22):
             M.ball(
@@ -28,7 +38,16 @@ for y, r, h, c in [
                 6,
                 4,
             )
-M.ball((0, 3.26, g), (0.82, 0.28, 0.82), bronze, 18, 6)
+M.ball((0, 3.26, g), (0.82, 0.28, 0.82), lacquer, 24, 7)
+# Brass straps follow the enamel dome from the outer rim to the chimney.
+for j in range(12):
+    a = j*tau/12
+    M.tube([(.819*cos(t)*sin(a),3.26+.28*sin(t),g+.819*cos(t)*cos(a))
+            for t in [.23,.44,.67,.9,1.13]],.016,brass,5,cap=False)
+for y in [2.722, 1.84]:
+    for x in [-.79,.79]:
+        M.tube([(x,y-.043,g+.45,.055),(x,y-.027,g+.45,.074),
+                (x,y+.029,g+.45,.074),(x,y+.043,g+.45,.054)],0,bronze,10)
 for x in [-0.79, 0.79]:
     M.tube([(x, 1.46, g + 0.45), (x, 3.07, g + 0.45)], 0.046, brass)
     M.box((x, 0.63, -1.09), (0.24, 1.24, 0.34), wood)
@@ -45,6 +64,13 @@ for s in [-1, 1]:
     M.beam((s * 0.615, 1.22, -0.48), (0, 1.53, -0.48), 0.136, 0.133, brass)
     M.beam((s * 0.603, 0.66, -0.53), (s * 0.603, 0.37, 0.56), 0.135, 0.21, bronze)
     M.box((s * 0.605, 0.205, 0.439), (0.163, 0.415, 0.169), wood)
+    # Copper fasteners and a recessed red fillet on the firebox arch.
+    for x,y in [(.615,.84),(.615,1.201),(.164,1.447)]:
+        M.tube([(s*x,y,-.422,.038),(s*x,y,-.399,.042),
+                (s*x,y,-.388,.031)],0,bronze,6,smooth=False)
+    M.beam((s*.529,1.263,-.414),(s*.231,1.414,-.414),.027,.009,lacquer,.003)
+    for dz in [-.29,-.07,.15,.37]:
+        M.ball((s*.605,.71-.269*(dz+.29),dz),(.026,.02,.026),brass,6,3)
 for i in range(9):
     M.box(
         (0, 0.52 - i * 0.029, -0.46 + i * 0.12),
@@ -54,18 +80,8 @@ for i in range(9):
         rot(0.24, "X"),
     )
 M.torus((0, 1.592, -0.59), 0.233, 0.043, brass)
-M.tube([(0, 1.596, -0.683), (0, 1.596, -0.567)], 0.218, bronze, 16)
-for i in range(3):
-    a = i * pi / 3
-    M.tube(
-        [
-            (-0.156 * sin(a), 1.59 - 0.156 * cos(a), -0.532),
-            (0.156 * sin(a), 1.59 + 0.156 * cos(a), -0.532),
-        ],
-        0.019,
-        brass,
-        5,
-    )
+M.tube([(0, 1.596, -0.683), (0, 1.596, -0.567)], 0.218, lacquer, 24)
+snowflake(M,0,1.596,-.561,.163,ivory,.011)
 
 
 def flywheel():

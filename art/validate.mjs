@@ -1,4 +1,5 @@
 import validator from 'gltf-validator'
+import sharp from 'sharp'
 import { readFile, readdir } from 'node:fs/promises'
 import { NodeIO } from '@gltf-transform/core'
 import { EXTMeshoptCompression, KHRMeshQuantization } from '@gltf-transform/extensions'
@@ -35,6 +36,39 @@ for (const file of await readdir('public/models')) {
     }
     for (const primitive of node.getMesh().listPrimitives()) {
       assert(primitive.getAttribute('COLOR_0'), name + ' has no vertex paint')
+      const mask = /^(YuleHood|YuleArm|YuleMantle|YuleBoot)$/.test(name)
+      const finished = ['cast.glb', 'mill.glb', 'outpost.glb', 'kit.glb'].includes(file)
+      if (!source && (mask || name.startsWith('Guard') || finished)) {
+        const surface = primitive.getAttribute('_SURFACE')
+        assert(surface && surface.getNormalized(), name + ' missing normalized surface data')
+        assert.equal(surface.getType(), 'VEC4')
+        assert.equal(surface.getCount(), primitive.getAttribute('POSITION').getCount())
+        const packed = surface.getArray()
+        assert(packed instanceof Uint8Array, name + ' needs a four-byte surface')
+        let occluded = false,
+          exposed = false,
+          metal = false,
+          dielectric = false
+        for (let i = 0; i < packed.length; i += 4) {
+          assert(packed[i + 1] > 0, name + ' has no roughness')
+          occluded ||= packed[i] < 80
+          exposed ||= packed[i] > 220
+          metal ||= packed[i + 2] > 205
+          dielectric ||= packed[i + 2] === 0
+        }
+        if (mask || ['MagicMill', 'SleepingCabin', 'Eaves', 'Deck'].includes(name)) {
+          assert(process.env.FAST || (occluded && exposed), name + ' missing baked AO range')
+          assert(metal && dielectric, name + ' is missing a surface class')
+        }
+      }
+      if (['BlueSpruce', 'FlagFir', 'MarkedPine'].includes(name)) {
+        const uv = primitive.getAttribute('TEXCOORD_0')
+        assert(uv, name + ' is missing its needle mask')
+        const v = []
+        let sprigs = 0
+        for (let i = 0; i < uv.getCount(); i++) sprigs += Number(uv.getElement(i, v)[0] > 0)
+        assert(sprigs > 0 && sprigs < uv.getCount(), name + ' needs solid and masked faces')
+      }
     }
   }
   const ext = doc
@@ -57,4 +91,86 @@ for (const file of await readdir('public/models')) {
   )
   if (numErrors || numWarnings) console.log(messages.slice(0, 3))
   assert.equal(numErrors, 0)
+}
+
+// These linear channels have specific meanings in the shaders. A color
+// conversion, a flip or a missing slice can still leave a valid image file.
+for (const [name, width, height] of [
+  ['paint', 512, 512],
+  ['relief', 512, 512],
+  ['ripples', 256, 256],
+  ['needles', 256, 256],
+  ['horizon', 673, 673],
+  ['workshop', 128, 192],
+  ['banks', 512, 384],
+]) {
+  const image = sharp('public/' + name + '.webp')
+  const { data, info } = await image.clone().raw().toBuffer({ resolveWithObject: true })
+  assert.deepEqual([info.width, info.height, info.channels], [width, height, 3], name)
+  const { channels } = await image.stats()
+  assert(
+    channels.every((c) => c.max - c.min > 64),
+    name + ' is missing data',
+  )
+  if (name === 'relief' || name === 'ripples') {
+    for (const c of channels.slice(0, 2)) {
+      assert(
+        Math.abs(c.mean - 127.5) < 2 && c.stdev > 8,
+        name + ' needs centered slopes in R and G',
+      )
+    }
+    if (name === 'ripples')
+      assert(channels[2].max > 220 && channels[2].mean < 80, 'lost caustic highlights')
+  }
+  if (name === 'horizon') {
+    const shade = (x, z) =>
+      data[
+        (Math.round(((z + 108) / 144) * (height - 1)) * width +
+          Math.round(((x + 72) / 144) * (width - 1))) *
+          3
+      ]
+    assert(
+      shade(-12, -3.4) > shade(2, 17) + 60,
+      'the cabin should block more sky than the open yard',
+    )
+  }
+  if (name === 'banks') {
+    const pixel = (x, y, c) => data[(x + y * width) * 3 + c]
+    const glyphs = []
+    for (let i = 0; i < 3; i++) {
+      let bright = 0
+      for (let y = 0; y < 192; y++)
+        for (let x = 128 * i; x < 128 * (i + 1); x++) {
+          if (pixel(x, y, 1) > 127) {
+            bright++
+            assert(pixel(x, y, 2) > 190, 'inscription should lie on stone')
+          }
+        }
+      assert(bright > 300, 'lost a rune in the reflection')
+      glyphs.push(bright)
+    }
+    assert.equal(new Set(glyphs).size, 3, 'the three inscriptions should be different')
+    for (const row of [192, 288]) {
+      assert(pixel(256, row + 12, 2) === 0, 'lost the opening under the bridge')
+      assert(pixel(256, row + 72, 2) > 192, 'missing bridge parapet')
+    }
+  }
+  if (name === 'workshop') {
+    const contrast = []
+    for (let j = 0; j < 3; j++) {
+      let variation = 0
+      for (let y = j * 64; y < (j + 1) * 64; y++)
+        for (let x = 0; x < width; x++) {
+          const p = (x + y * width) * 3
+          const q = (((x + 1) % width) + y * width) * 3
+          for (let c = 0; c < 3; c++) variation += Math.abs(data[p + c] - data[q + c])
+        }
+      contrast.push(variation)
+    }
+    assert(
+      contrast[0] > contrast[1] && contrast[1] > contrast[2] && contrast[2] > 0,
+      'probe slices should get progressively softer with roughness',
+    )
+  }
+  console.log(name + '.webp', width + 'x' + height, 'channels verified')
 }

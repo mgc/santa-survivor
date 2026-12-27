@@ -105,7 +105,9 @@ function checkGround(renderer: T.WebGLRenderer, models: Models) {
       for (let i = 0; i < pixels.length; i += 4) sum += pixels[i] + pixels[i + 1] + pixels[i + 2]
       return sum
     }
-    models.thinScenery(0, end + 1.4, 0, -1)
+    const from = camera.clone()
+    from.position.z = end + 1.4
+    models.thinScenery(from, 0)
     for (const pass of [null, mesh.customDepthMaterial]) {
       scene.overrideMaterial = pass
       const full = brightness(start)

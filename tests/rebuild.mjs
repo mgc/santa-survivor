@@ -11,7 +11,15 @@ await mkdir('.work', { recursive: true })
 const work = await mkdtemp('.work/art-check-')
 const master = ['chime', 'clack', 'mill', 'slap', 'step'].map((k) => 'public/sound/' + k + '.wav')
 const files = async (root) => {
-  const all = ['public/paint.png']
+  const all = [
+    'public/paint.webp',
+    'public/relief.webp',
+    'public/ripples.webp',
+    'public/needles.webp',
+    'public/workshop.webp',
+    'public/banks.webp',
+    'public/horizon.webp',
+  ]
   for (const dir of ['public/models', 'public/sound'])
     for (const name of await readdir(join(root, dir))) all.push(join(dir, name))
   return all.sort()
@@ -22,7 +30,7 @@ const digest = async (path) =>
     .digest('hex')
 
 try {
-  for (const name of ['art', 'scripts', ...master])
+  for (const name of ['art', 'scripts', 'src', ...master])
     await cp(name, join(work, name), { recursive: true })
   const opts = { cwd: work, encoding: 'utf8' }
   execFileSync('bash', ['scripts/art.sh'], opts)

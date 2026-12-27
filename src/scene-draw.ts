@@ -1,0 +1,106 @@
+import * as T from 'three'
+import { treeShadowProgram } from './scenery-lod.ts'
+
+// Above QHD the extra shadow detail becomes visible and the swap
+// chain has more pixels to move. Allocate the sun map once per scene.
+const largeBuffer = 5_000_000
+export function shadowSize(canvas: Pick<HTMLCanvasElement, 'width' | 'height'>, limit: number) {
+  return Math.min(canvas.width * canvas.height >= largeBuffer ? 3840 : 3072, limit)
+}
+
+// Keep the shader hooks when separating an instanced material from the
+// same paint on individual meshes. The uniforms still share live values.
+export function forInstances<M extends T.Material>(base: M) {
+  const result = base.clone()
+  result.onBeforeCompile = base.onBeforeCompile
+  result.customProgramCacheKey = () => base.customProgramCacheKey()
+  return result
+}
+
+// Shader keys depend on the output color space. Request the program
+// with its real target bound and restore the canvas before yielding.
+export function compilePass(
+  renderer: T.WebGLRenderer,
+  target: T.WebGLRenderTarget,
+  objects: T.Object3D,
+  camera: T.Camera,
+  lights?: T.Scene,
+) {
+  const saved = renderer.getRenderTarget()
+  // Three renders a shadow with the scene lighting but passes null
+  // for the fog. Even unused fog changes the program cache key.
+  const fog = lights?.fog ?? null
+  try {
+    if (lights) lights.fog = null
+    renderer.setRenderTarget(target)
+    return renderer.compileAsync(objects, camera, lights)
+  } finally {
+    if (lights) lights.fog = fog
+    renderer.setRenderTarget(saved)
+  }
+}
+
+export function prepareDraws(scene: T.Scene, pose: () => void) {
+  // The valley root stays at the origin. Walk only active subtrees before
+  // either render list is built. Pooled actors are updated on the frame
+  // they reappear, including the child meshes seen only by the sun.
+  scene.matrixWorldAutoUpdate = false
+  scene.onBeforeRender = () => {
+    for (const child of scene.children) if (child.visible) child.updateMatrixWorld()
+    pose()
+  }
+
+  // A full command buffer can stall the next draw while the compositor
+  // swaps buffers. Request prompt dispatch on a new framebuffer and at
+  // high pixel counts. Small buffers can amortize this hint across several
+  // frames. flush() submits pending work without waiting for completion.
+  let area = 0,
+    draws = 0
+  scene.onAfterRender = (renderer) => {
+    const canvas = renderer.domElement
+    const pixels = canvas.width * canvas.height
+    if (pixels !== area) {
+      area = pixels
+      draws = 0
+    }
+    draws++
+    if (draws <= 120 || pixels >= largeBuffer || draws % 4 === 0) renderer.getContext().flush()
+  }
+
+  // Every world shadow is sampled from depth. Three caches the last set
+  // of program parameters on each material. Mixing single meshes, batches
+  // and coverage masks on the same depth material invalidates that cache.
+  const samples = new T.Group()
+  const depth = new Map<number, T.MeshDepthMaterial>()
+  scene.traverse((o) => {
+    if (!(o instanceof T.Mesh)) return
+    if (o.customDepthMaterial) {
+      const caster = o.customDepthMaterial
+      caster.colorWrite = false
+      // compileAsync walks color materials. The first non-instanced
+      // tree may be far outside the initial shadow camera. Request one
+      // example using Three's double-sided alpha-to-coverage depth state.
+      if (
+        !samples.children.length &&
+        !(o instanceof T.InstancedMesh) &&
+        caster.customProgramCacheKey() === treeShadowProgram
+      ) {
+        caster.side = T.DoubleSide
+        caster.alphaTest = 0.5
+        samples.add(new T.Mesh(o.geometry, caster))
+      }
+      return
+    }
+    const mat = o.material
+    if (Array.isArray(mat) || mat.map || mat.alphaMap || mat.alphaTest) return
+    const layout = o instanceof T.InstancedMesh ? (o.instanceColor ? 2 : 1) : 0
+    const key = layout + (mat.alphaToCoverage ? 3 : 0) + mat.side * 6
+    let variant = depth.get(key)
+    if (!variant) {
+      variant = new T.MeshDepthMaterial({ colorWrite: false })
+      depth.set(key, variant)
+    }
+    o.customDepthMaterial = variant
+  })
+  return samples
+}

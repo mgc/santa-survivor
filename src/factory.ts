@@ -1,3 +1,6 @@
+import { chimneys } from './chimneys.ts'
+import { lampShader, lampHalos } from './lamp-light.ts'
+import { finishSurface } from './surface.ts'
 import * as T from 'three'
 import { Models, glow, radial } from './models.ts'
 import { millTank } from './mill-tank.ts'
@@ -10,12 +13,15 @@ import { clamp, dist, type Vec } from './game/geometry.ts'
 // Each flame has a reach across the curved timber and its own elliptical
 // reflection on the deck. Anchor occlusion under the occupied bays, leaving
 // the Workbench gap unshaded until the first design is committed.
-function oak(m: Models, lamps: { value: number }, occupied: { value: number }) {
+function oak(m: Models, occupied: { value: number }) {
   const mat = m.painted.clone()
   mat.customProgramCacheKey = () => 'painted-wood'
   mat.onBeforeCompile = (shader, renderer) => {
     m.painted.onBeforeCompile(shader, renderer)
-    shader.uniforms.lamps = lamps
+    finishSurface(shader, m.workshop)
+    shader.uniforms.grainMap = { value: m.relief }
+    shader.uniforms.lamps = m.lamps
+    shader.uniforms.firelight = { value: m.firelight }
     shader.uniforms.occupied = occupied
     shader.vertexShader =
       'varying vec3 timber;\n' +
@@ -28,9 +34,9 @@ function oak(m: Models, lamps: { value: number }, occupied: { value: number }) {
       )
     shader.fragmentShader =
       `varying vec3 timber;
-       uniform float lamps;
+       ${lampShader}
+       uniform sampler2D grainMap;
        uniform float occupied;
-       float lamp(vec3 p){ return 1./(.521+dot(p,p)); }
        float pool(vec2 p){ return 1./(1.+dot(p,p)); }
        float shade(vec2 p,vec2 box){
          return pool(max(abs(p)-box,vec2(0.))*2.513);
@@ -43,27 +49,40 @@ function oak(m: Models, lamps: { value: number }, occupied: { value: number }) {
        float drift=smoothstep(.156,.372,diffuseColor.g)*smoothstep(.143,.41,diffuseColor.b);
        float warm=1.-drift;
        float timberPaint=smoothstep(.011,.21,diffuseColor.r-diffuseColor.b);
-       vec2 d=p.yz-vec2(3.493,-4.231);
        float x=p.x;
-       float light=1.207*(lamp(vec3(x+1.426,d))+lamp(vec3(x-1.989,d))+lamp(vec3(x-6.197,d))
-         +lamp(vec3(x-10.46,d))+lamp(vec3(x-13.41,d)));
-       light+=1.33*(lamp(p-vec3(2.1,2.7,-7.92))+lamp(p-vec3(12.83,2.7,-7.92)));
-       light+=1.79*lamp(p-vec3(7.3,1.01,-6.81));
-       vec2 c=p.yz-vec2(2.22,-3.53);
-       light+=1.541*(lamp(vec3(x+13.29,c))+lamp(vec3(x+10.54,c)));
-       light+=.552*(lamp(p-vec3(-15.176,1.86,-3.83))+lamp(p-vec3(13.47,5.75,-2.48)));
-       light*=lamps;
+       vec4 lamp=lampAt(p);
+       float facing=dot(lamp.xyz,normal);
+       float light=lamp.w*(.86+.573*facing+.42*(1.-daylight));
        vec2 surface=vec2(brush.x+.53*brush.z,brush.y+.421*brush.z);
+       vec2 boardUV = surface*vec2(.48,.27);
+       if(p.y<.162 && p.x> -3.6){
+         // Match the 51 separate planks in the deck. A different cut of
+         // the wood for each board keeps the grain from crossing a joint.
+         float plank = floor((p.x+3.5)*(51./19.));
+         boardUV=p.xz*vec2(.456,.181)+plank*vec2(.317,.708);
+       }
+       float grain = texture2D(grainMap,boardUV).b-.5;
        vec3 timberGrain=texture2D(paint,surface*vec2(.564,.135)).rgb-.5;
-       float brushWork=1.+timberPaint*warm*(.36*timberGrain.r+.498*timberGrain.b);
+       float brushWork=1.+timberPaint*warm*(1.-conductor)*(.36*timberGrain.r+.28*timberGrain.b+
+         .636*grain*smoothstep(.11,.24,diffuseColor.g/max(.001,diffuseColor.r)));
 
-       outgoingLight*=mix(vec3(.66,.706,.775),vec3(.712,.79,.993),drift);
-       outgoingLight+=vec3(1.,.46,.094)*(diffuseColor.rgb+.007)*light*warm;
+       outgoingLight*=mix(vec3(.61,.625,.69),vec3(.73,.923,.99),drift);
+       outgoingLight+=vec3(1.,.46,.094)*(diffuseColor.rgb+.007)*light*warm*(1.-.837*conductor);
        // Pick up the edge of the brass bevels from across the yard.
-       float metal=warm*smoothstep(.26,.74,diffuseColor.r)*smoothstep(.026,.158,diffuseColor.g);
-       float raised=pow(1.-abs(dot(normal,normalize(vViewPosition))),2.);
-       outgoingLight+=metal*(.17+raised*.24)*vec3(1.,.596,.188)*lamps;
-       outgoingLight*=brushWork;
+       float metal=conductor*occlusion;
+       float raised=pow(saturate(1.-abs(dot(normal,normalize(vViewPosition)))),2.);
+       // Directional concentration is separate from the highlight angle.
+       // A normalized ray keeps the reflection of a lamp narrow even when
+       // another fixture lights the reverse side of the metal.
+       float focus=dot(lamp.xyz,lamp.xyz);
+       float specAngle=saturate(dot(lamp.xyz,reflected)*inversesqrt(.006+focus));
+       float glimmer=focus*pow(specAngle,mix(48.,8.,rough));
+       vec3 tint=mix(f0,vec3(1.),.22);
+       float highlight=6.5*light*glimmer;
+       outgoingLight+=metal*lamps*((.047+raised*.28)*vec3(1.,.672,.311)
+         +tint*vec3(1.,.81,.6)*highlight/(1.+.86*highlight));
+       outgoingLight*=brushWork*mix(.54,1.01,occlusion);
+       outgoingLight += metal*f0*lamps*visibility*.09*vec3(1.,.714,.412);
        // Translucent edges on blue snow catch the warm sun.
        vec2 crystals=texture2D(paint,(p.xz+p.y*.31)*vec2(.254,.376)).rg-.5;
        outgoingLight+=drift*daylight*vec3(.24,.119,.066)*max(.0,normal.y);
@@ -99,22 +118,22 @@ function oak(m: Models, lamps: { value: number }, occupied: { value: number }) {
 }
 
 function hearth(s: T.Scene, m: Models) {
-  const lamps = { value: 1 }
+  const lamps = m.lamps
   const occupied = { value: 0 }
-  const cabinWood = oak(m, lamps, occupied),
-    wood = oak(m, lamps, occupied),
+  const cabinWood = oak(m, occupied),
+    wood = oak(m, occupied),
     openings = m.canopy(wood, 'roof')
   const lit = m.lit.clone(),
     lightGlass = m.canopy(lit, 'roof')
   for (const mat of [wood, openings, lit, lightGlass]) mat.clippingPlanes = [m.wall]
   const cabin = m.make('SleepingCabin', s, 0, 0, 0, 1, cabinWood)
   m.make('CabinLights', cabin, 0, 0, 0, 1, m.lit)
-  m.make('Floorboards', s, 0, 0, 0, 1, cabinWood)
+  m.make('Floorboards', s, 0, 0, 0, 1, cabinWood).renderOrder = 2
   const posts = porch.map((p, i) => ({
     p,
     mesh: m.make('PorchPost' + i, s, 0, 0, 0, 1, cabinWood),
   }))
-  m.make('Deck', s, 0, 0, 0, 1, wood)
+  m.make('Deck', s, 0, 0, 0, 1, wood).renderOrder = 2
   m.make('DeckLights', s, 0, 0, 0, 1, lit).castShadow = false
   const eaves = m.make('Eaves', s, 0, 0, 0, 1, openings)
   const corners = [deck.left, deck.right].flatMap((x) =>
@@ -124,36 +143,8 @@ function hearth(s: T.Scene, m: Models) {
   const festive = m.make('Garland', s, 0, 0, 0, 1, openings)
   const bulbs = m.make('GarlandLights', s, 0, 0, 0, 1, lightGlass)
   glass.castShadow = bulbs.castShadow = false
-  const flames = [-1.426, 1.989, 6.197, 10.463, 13.413].map((x) =>
-    glow(s, x, 3.493, -3.949, 2.906, 0xff8d16),
-  )
-  const lanterns = [
-    [-13.286, 2.222, -3.48],
-    [-10.539, 2.222, -3.48],
-    [-15.17, 1.86, -3.89],
-    [-15.48, 4.67, -5.28],
-    [-8.89, 4.73, -7.4],
-    [13.485, 5.624, -2.247],
-    [15.99, 5.75, -7.4],
-  ].map(([x, y, z], i) => ({
-    light: glow(x < 0 ? cabin : s, x, y, z, i < 2 ? 3.35 : 3.46, 0xff8d22),
-    intensity: i < 2 ? 0.95 : 0.57,
-  }))
-  const smoke = new T.Points(
-    new T.BufferGeometry(),
-    new T.PointsMaterial({
-      transparent: true,
-      opacity: 0.54,
-      size: 2.84,
-      depthWrite: false,
-      map: radial(['#fff', '#ffffffc8', '#ffffff40', '#ffffff02']),
-      color: 0xffdec6,
-    }),
-  )
-  const pos = new T.Float32BufferAttribute(new Float32Array(33 * 3), 3)
-  smoke.geometry.setAttribute('position', pos)
-  smoke.frustumCulled = false
-  cabin.add(smoke)
+  const halos = lampHalos(s, m.wall, m.daylight)
+  const smoke = chimneys(s, m.daylight)
   return {
     wood,
     solid: cabinWood,
@@ -182,31 +173,51 @@ function hearth(s: T.Scene, m: Models) {
       eaves.visible = glass.visible = !corners.every((q) => m.hidden(q))
       festive.visible = bulbs.visible = eaves.visible && hasBench(world)
       occupied.value = Number(hasBench(world))
-      for (const { light, intensity } of lanterns) {
-        const fade = T.MathUtils.smoothstep(eye.distanceTo(light.position), 1.38, 3.5)
-        light.visible = fade > 0
-        light.material.opacity = fade * intensity
-      }
-      flames.forEach((f, i) => {
-        // A lamp can graze the lens while circling the fir. Keep the
-        // lit glass but ease out its additive halo before it fills the view.
-        const fade = T.MathUtils.smoothstep(eye.distanceTo(f.position), 1.38, 3.5)
-        f.visible = fade > 0 && !m.hidden(f.position)
-        f.material.opacity = fade * level * (0.894 + 0.132 * Math.sin(t * 6 + i * 3))
-      })
-      for (let i = 0; i < pos.count; i++) {
-        const age = (i / pos.count + t * 0.147) % 1
-        const scale = age * age
-        pos.setXYZ(
-          i,
-          -14.13 + 5.62 * scale + 0.28 * Math.cos(age * 12 + i * 0.71),
-          8.042 + age * 5.47 + 0.132 * Math.cos(age * 19 + i),
-          -7.88 + 0.184 * Math.sin(i * 13),
-        )
-      }
-      pos.needsUpdate = true
+      halos(t, level, cabin.visible, eaves.visible, bulbs.visible)
+      smoke(t, world.weather === 'storm', level, cabin.visible, eaves.visible)
     },
   }
+}
+
+// Reuse the furnace door's triangles. The cut plane and power follow the
+// other emissive panes. Sliding pigment fields break up the tongues of fire.
+function hearthFire(m: Models, lit: T.MeshBasicMaterial, time: { value: number }) {
+  const face = lit.clone()
+  face.clippingPlanes = lit.clippingPlanes
+  face.color = lit.color
+  face.onBeforeCompile = (s) => {
+    s.uniforms.fireTime = time
+    s.uniforms.coals = { value: m.paint }
+    s.vertexShader =
+      'varying vec2 hearth;\n' +
+      s.vertexShader.replace(
+        '#include <begin_vertex>',
+        '#include <begin_vertex>\nhearth=(position.xy-vec2(0.,.525))/vec2(.91,.65);',
+      )
+    s.fragmentShader =
+      'varying vec2 hearth; uniform float fireTime; uniform sampler2D coals;\n' +
+      s.fragmentShader.replace(
+        '#include <opaque_fragment>',
+        `
+        float t=fireTime;
+        vec2 p=hearth;
+        vec2 uv=p*vec2(.191,.053)-vec2(0.,t*.11);
+        vec2 flow=texture2D(coals,uv).rg-.5;
+        float curl=p.x+flow.r*.166+.029*sin(p.y*6.-t*3.);
+        float rise=.62-.71*abs(p.x)+.067*sin(t*4.)+.146*cos(curl*26.)+.136*sin(curl*17.+t*2.);
+        float heat=smoothstep(-.258,.282,rise-p.y+flow.g*.462);
+        vec3 fire=mix(vec3(.199,.014,.001),vec3(1.24,.234,.004),heat);
+        fire+=vec3(.502,.57,.129)*smoothstep(.262,.923,heat-.74*p.y);
+        float opening=smoothstep(.0,.094,min(.5-abs(p.x),min(p.y,1.-p.y)));
+        // Light through the iron grate above the conveyor.
+        float slot=abs(fract(p.x*6.+.5)-.5);
+        float grate=smoothstep(.043,.108,slot)+smoothstep(.136,.223,p.y);
+        outgoingLight=diffuse*fire*(.22+.78*opening*min(1.,grate));
+        #include <opaque_fragment>
+      `,
+      )
+  }
+  return face
 }
 
 export function factory(s: T.Scene, m: Models) {
@@ -221,7 +232,8 @@ export function factory(s: T.Scene, m: Models) {
   const spools = m.make('RibbonSpools', wrapping, 0, 0, 0, 1, solid)
   const bags = m.make('GiftBags', wrapping, 0, 0, 0, 1, solid)
   const base = m.make('MagicMill', s, mill.x, deck.h, mill.z, 1, wood)
-  m.make('Furnace', base, 0, 0, 0, 1, lit).castShadow = false
+  const clock = { value: 0 }
+  m.make('Furnace', base, 0, 0, 0, 1, hearthFire(m, lit, clock)).castShadow = false
   const rack = m.make('LongChute', base, 0, 0, 0, 1, wood)
   const tank = millTank(base, m, wood)
   const furnace = new T.Mesh(
@@ -253,6 +265,7 @@ export function factory(s: T.Scene, m: Models) {
     const level =
       world.phase === 'defeat' ? 1 - T.MathUtils.smoothstep(now - world.started, 2300, 5400) : 1
     const t = (now * 0.001) % 10000
+    clock.value = t
     lamps(world, t, level, camera, me)
     // Small stations fit under the raised combat camera. Cut one away
     // as a whole only if it crosses the line from the eye to the elf.

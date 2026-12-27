@@ -218,7 +218,16 @@ def robe(i):
         shadow,
         20,
     )
-    C.torus((0, 1.461, 0.017), 0.239, 0.006, bronze, 28, 4, rot(pi * 0.5, "X"))
+    # Rolled knitted brim with two gilt cords.
+    # All these vertices follow the same bend in the eye and shadow passes.
+    C.tube([(0, 1.439, .017, .237, .239), (0, 1.455, .017, .263, .261),
+            (0, 1.511, .017, .264, .265), (0, 1.528, .017, .246, .244)],
+           0, lambda t, a: shade(mix(shadow, cloth, .29), .89+.16*sin(a*16)), 32)
+    for y in (1.456, 1.51):
+        C.torus((0, y, .017), .264, .007, "ffc779", 36, 4, rot(pi/2, "X"))
+    for k in range(18):
+        a = k*tau/18
+        C.ball((.265*sin(a), 1.484, .017+.265*cos(a)), (.013,.017,.013), brass, 5, 3)
     if i in [3,4]:
         C.torus((0,1.49,.015),.245,.007,ivory,28,4,rot(pi/2,"X"))
         for j in range(5):
@@ -322,6 +331,19 @@ def robe(i):
             )
         if k < 6:
             D.ball(cape(0.89, u + 0.128, 0.012), 0.011, ivory, 5, 3)
+    # Raised eight-point compass rose. Use the cloth's fluted coordinates
+    # so the radial stitches stay on the folds as the cape changes shape.
+    for k in range(8):
+        a = k*pi/4
+        long = k % 2 == 0
+        def petal(r, w=0):
+            return (.49 + .218*(r*cos(a)-w*sin(a)), .466*(r*sin(a)+w*cos(a)))
+        for sign in (-1, 1):
+            stitch(petal(.12), petal(.42, .114*sign), .007, "ffd385", 3)
+            stitch(petal(.42, .114*sign), petal(1 if long else .73), .007, trim, 4)
+        if long:
+            D.ball(cape(*petal(1.12), .011), .014, brass, 6, 4)
+    D.ball(cape(.49, 0, .013), .024, brass, 8, 5)
     D.build("Cape" + str(i))
 
 

@@ -3,7 +3,7 @@ import sun from './sun.json' with { type: 'json' }
 
 // Only for rigid meshes that never turn relative to the winter sun. Work on
 // each separately so hiding the cabin or roof cannot uncover missing faces.
-const casters = new Set(['SleepingCabin', 'Eaves', 'Yule'])
+const casters = new Set(['SleepingCabin', 'Eaves', 'Yule', 'Garland', 'Deck', 'MagicMill'])
 const light = new Vector3().fromArray(sun.direction).normalize()
 const right = new Vector3(0, 1, 0).cross(light).normalize()
 const up = new Vector3().crossVectors(light, right)

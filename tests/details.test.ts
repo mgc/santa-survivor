@@ -19,7 +19,7 @@ Reflect.set(globalThis, 'document', { createElement: () => canvas })
 const { Models, sunLayer } = await import('../src/models.ts').finally(() =>
   Reflect.deleteProperty(globalThis, 'document'),
 )
-const { elf } = await import('../src/elf.ts')
+const { elf, crewLimbs } = await import('../src/elf.ts')
 const { goods } = await import('../src/goods.ts')
 const { millTank } = await import('../src/mill-tank.ts')
 const V = T.Vector3
@@ -30,11 +30,26 @@ for (const name of ['cast', 'kit', 'mill', 'grove', 'outpost']) {
   const { scene } = await loader.parseAsync(new Uint8Array(bytes).buffer, '')
   m.register(scene)
 }
+test('the renderer can bind the padded normals directly without changing vertex count', () => {
+  for (const [name, geo] of m.meshes) {
+    const normal = geo.getAttribute('normal')
+    assert(normal.normalized && normal.array instanceof Int16Array, name)
+    assert.equal(normal.itemSize, 4, name)
+    assert.equal(normal.count, geo.getAttribute('position').count, name)
+    for (let i = 0; i < normal.count; i += 71) {
+      const length = Math.hypot(normal.getX(i), normal.getY(i), normal.getZ(i))
+      assert(Math.abs(1 - length) < 0.00004 || length === 0, name)
+    }
+  }
+})
+
 test('Every snow vertex, including both sides of a seam, finds the same nearest trail', () => {
   for (let cx = -63; cx <= 63; cx += 18)
     for (let cz = -99; cz <= 27; cz += 18) {
       const trails = tileTrails(cx, cz, 18)
-      const tile = new T.PlaneGeometry(18, 18, 84, 84).rotateX(-Math.PI / 2).translate(cx, 0, cz)
+      const tile = new T.PlaneGeometry(18, 18, 84, 84)
+        .rotateX(-Math.PI / 2)
+        .translate(cx, 0, cz)
       const p = tile.getAttribute('position')
       for (let i = 0; i < p.count; i++) {
         const x = p.getX(i),
@@ -116,7 +131,9 @@ test('Ore fills the bed in a mound, and both mittens follow the rail during turn
   for (const chunk of ore) bounds.expandByObject(chunk, true)
   const size = bounds.getSize(new V())
   assert(size.x > 0.92 && size.x < 1.11 && size.z > 0.87 && size.z < 1.08)
-  assert(size.y > 0.56 && size.y < 0.71 && Math.abs(bounds.min.y - bed.position.y - 0.365) < 0.02)
+  assert(
+    size.y > 0.56 && size.y < 0.71 && Math.abs(bounds.min.y - bed.position.y - 0.365) < 0.02,
+  )
   const mitts = rig.root.getObjectsByProperty('name', 'Mitten')
   assert.equal(mitts.length, 2)
   for (let f = 0; f < 95; f++) {
@@ -221,7 +238,8 @@ test('Swift mill speeds up both wheels and the tank without replacing the recipe
   assert(uniforms.swift.value && base.getObjectByName('Booster')!.visible)
   assert.equal(uniforms.recipe.value, 2)
   assert(uniforms.t.value - time > time)
-  for (const [i, w] of wheels.entries()) assert(Math.abs(w.rotation.z) > 2 * Math.abs(angles[i]))
+  for (const [i, w] of wheels.entries())
+    assert(Math.abs(w.rotation.z) > 2 * Math.abs(angles[i]))
 })
 
 test('A toy flashes once on completion, including direct handoff and the next queued start', () => {
@@ -317,7 +335,7 @@ test('Only the sun sees the smaller index lists on fixed scenery', () => {
   const eye = new T.PerspectiveCamera()
   const sun = new T.DirectionalLight().shadow.camera
   sun.layers.enable(sunLayer)
-  for (const name of ['SleepingCabin', 'Yule', 'Eaves']) {
+  for (const name of ['SleepingCabin', 'Yule', 'Eaves', 'Deck', 'Garland', 'MagicMill']) {
     const parent = m.make(name, scene)
     assert(parent.receiveShadow && !parent.castShadow)
     assert(eye.layers.test(parent.layers))
@@ -325,12 +343,135 @@ test('Only the sun sees the smaller index lists on fixed scenery', () => {
     assert(caster instanceof T.Mesh && caster.castShadow)
     assert(!eye.layers.test(caster.layers))
     assert(sun.layers.test(caster.layers))
-    assert.equal(caster.geometry.getAttribute('position'), parent.geometry.getAttribute('position'))
+    assert.equal(
+      caster.geometry.getAttribute('position'),
+      parent.geometry.getAttribute('position'),
+    )
     const faces = caster.geometry.getIndex().count
-    assert(faces > 0 && faces < parent.geometry.getIndex()!.count / 2)
+    const limit = ['Deck', 'MagicMill'].includes(name) ? 0.55 : 0.5
+    assert(faces > 0 && faces < parent.geometry.getIndex()!.count * limit)
     parent.visible = false
     scene.traverseVisible((node) => assert.notEqual(node, caster))
   }
   const boot = m.make('Boot', scene)
   assert(boot.castShadow && eye.layers.test(boot.layers) && sun.layers.test(boot.layers))
+})
+
+test('instanced boots follow the planted feet and return to the local stencil during a fight', () => {
+  const scene = new T.Scene()
+  const players = [newElf(0), newElf(1)]
+  const crew = players.map((p) => elf(scene, m, p.i))
+  const mark = visibility(m, crew[0])
+  const collect = crewLimbs(scene, m, crew)
+  for (const p of players)
+    crew[p.i].update(p, 3012, 1 / 60, players, null, null, undefined, p.i === 0)
+  const boot = scene.getObjectByName('CrewBoot') as T.InstancedMesh
+  const shoes = scene.getObjectByName('CrewSnowshoe') as T.InstancedMesh
+  const local = crew[0].root.getObjectByName('Boot') as T.Mesh<T.BufferGeometry, T.Material>
+  const matrix = new T.Matrix4()
+  scene.updateMatrixWorld()
+  collect()
+  assert.equal(boot.count, 4)
+  assert.equal(shoes.count, 2)
+  assert(!local.layers.isEnabled(0))
+  boot.getMatrixAt(0, matrix)
+  assert.deepEqual(matrix.elements, local.matrixWorld.elements.map(Math.fround))
+  mark(true)
+  collect()
+  assert(local.layers.isEnabled(0) && local.material.stencilWrite)
+  assert.equal(boot.count, 2)
+  assert(!shoes.visible)
+  mark(false)
+  crew[1].reset()
+  collect()
+  assert(!local.layers.isEnabled(0))
+  assert.equal(boot.count, 2)
+  assert(shoes.visible)
+})
+
+test('tree lighting follows the actual string and both nearest visible sources', async () => {
+  const { garland } = await import('../src/tree-wire.ts')
+  const bulbs = garland().bulbs
+  assert.equal(bulbs.length, 195)
+  const branches = m.geometry('Yule')
+  const pos = branches.getAttribute('position')
+  const lights = branches.getAttribute('_bulbs')
+  assert(lights.normalized && lights.array instanceof Uint8Array)
+  assert.equal(lights.count, pos.count)
+  assert.equal(lights.itemSize, 4)
+  const seen = new Set<number>()
+  const vertex = new T.Vector3()
+  let lit = 0,
+    two = 0
+  for (let i = 0; i < pos.count; i++) {
+    vertex.fromBufferAttribute(pos, i)
+    const first = Math.round(lights.getX(i) * 255)
+    const second = Math.round(lights.getZ(i) * 255)
+    assert(lights.getY(i) >= lights.getW(i))
+    if (first) lit++
+    if (second) {
+      assert.notEqual(first, second)
+      two++
+    }
+    for (const [id, strength] of [
+      [first, lights.getY(i)],
+      [second, lights.getW(i)],
+    ]) {
+      if (!id) {
+        assert.equal(strength, 0)
+        continue
+      }
+      assert(strength > 0 && id <= bulbs.length)
+      assert(vertex.distanceTo(bulbs[id - 1]) <= 1.201)
+      seen.add(id)
+    }
+  }
+  assert.equal(seen.size, bulbs.length)
+  assert(lit > 6000 && lit < pos.count * 0.2)
+  assert(two > lit * 0.5)
+})
+test('the tree lights use one bulb draw and retain delivery and siege states', async () => {
+  const { yule } = await import('../src/yule.ts')
+  const { garland } = await import('../src/tree-wire.ts')
+  const n = garland().bulbs.length
+  const scene = new T.Scene()
+  const update = yule(scene, m)
+  const root = scene.children[0]
+  const glints = root.children.find((o) => o instanceof T.Points)
+  assert(glints instanceof T.Points)
+  const bulbs = root.children.filter((o) => o instanceof T.InstancedMesh)
+  assert.equal(bulbs.length, 1)
+  assert.equal((bulbs[0] as T.InstancedMesh).count, n)
+  const camera = new T.PerspectiveCamera()
+  for (const ratio of [0, 0.25, 0.78, 1, 0]) {
+    update(camera, ratio === 1, ratio, 10000, false)
+    assert.equal(glints.geometry.drawRange.count, Math.round((0.158 + 0.842 * ratio) * n))
+    assert.equal(glints.material.color.getHex(), 0xff901c)
+  }
+  update(camera, false, 0, 10000, true)
+  assert.equal(glints.geometry.drawRange.count, n)
+  assert.equal(glints.material.color.getHex(), 0xff3818)
+})
+test('the two chimney outlets use one static batch and follow their own cutaways', async () => {
+  const { chimneys } = await import('../src/chimneys.ts')
+  const scene = new T.Scene()
+  const draw = chimneys(scene, m.daylight)
+  assert.equal(scene.children.length, 1)
+  const plume = scene.children[0]
+  assert(plume instanceof T.Mesh && plume.geometry instanceof T.InstancedBufferGeometry)
+  const positions = plume.geometry.getAttribute('position')
+  assert(positions instanceof T.BufferAttribute)
+  const version = positions.version
+  draw(3, false, 1, true, false)
+  const uniforms = plume.material.uniforms
+  assert.deepEqual(uniforms.outlets.value.toArray(), [1, 0])
+  assert.equal(uniforms.gust.value, 0)
+  assert.strictEqual(uniforms.daylight, m.daylight)
+  draw(7, true, 0.62, false, true)
+  assert.deepEqual(uniforms.outlets.value.toArray(), [0, 0.62])
+  assert.equal(uniforms.gust.value, 1)
+  assert.equal(uniforms.time.value, 7)
+  assert.equal(positions.version, version)
+  draw(10, false, 1, false, false)
+  assert.equal(plume.visible, false)
 })

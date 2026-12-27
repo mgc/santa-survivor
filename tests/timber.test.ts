@@ -22,7 +22,9 @@ async function grove() {
     const models = new Models()
     const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
     for (const file of ['landmarks', 'grove']) {
-      const bytes = await readFile(new URL('../public/models/' + file + '.glb', import.meta.url))
+      const bytes = await readFile(
+        new URL('../public/models/' + file + '.glb', import.meta.url),
+      )
       const { scene } = await loader.parseAsync(new Uint8Array(bytes).buffer, '')
       models.register(scene)
     }
@@ -195,5 +197,68 @@ test('every tall trunk offers the axe action and becomes a low stump after the l
     render(t.s, p, t.s.now)
     assert(!tree.visible && stump.visible)
     assert(new T.Box3().setFromObject(stump, true).max.y - stump.position.y < 0.72)
+  }
+})
+
+test('scenery compacts transforms and tint together and keeps separate sun uploads', async () => {
+  const { Models, sunLayer } = await import('../src/models.ts')
+  const m = new Models()
+  const yard = new T.Scene()
+  m.meshes.set('Scree', new T.BoxGeometry(0.3, 0.3, 0.3))
+  const camera = new T.PerspectiveCamera(55, 1, 0.055, 295)
+  m.sun.position.set(-52, 0, 0)
+  m.sun.castShadow = true
+  Object.assign(m.sun.shadow.camera, { left: -30, right: 30, bottom: -23, top: 23, far: 129 })
+  m.sun.shadow.camera.updateProjectionMatrix()
+  for (const x of [-17, 0, 17]) m.place('Scree', x, 0, -9, 1, 0, x === 0 ? 0xff0000 : 0x0000ff)
+  m.flush(yard)
+  const [eye, sun] = yard.children as T.InstancedMesh[]
+  assert(eye.geometry === sun.geometry)
+  assert(!eye.castShadow && sun.castShadow && sun.layers.isEnabled(sunLayer))
+  m.thinScenery(camera, 0.06)
+  assert.equal(eye.count, 1)
+  assert.equal(sun.count, 2)
+  const tint = new T.Color()
+  eye.getColorAt(0, tint)
+  assert.equal(tint.getHex(), 0xff0000)
+  assert.deepEqual(eye.instanceMatrix.updateRanges, [{ start: 0, count: 16 }])
+  assert.deepEqual(eye.instanceColor!.updateRanges, [{ start: 0, count: 3 }])
+  assert.deepEqual(sun.instanceMatrix.updateRanges, [{ start: 0, count: 32 }])
+  camera.rotation.y = Math.PI
+  m.thinScenery(camera, 0.06)
+  assert(!eye.visible && !sun.visible)
+  camera.position.x = 17
+  camera.rotation.y = 0
+  m.thinScenery(camera, 0.06)
+  assert(eye.visible && sun.visible)
+  eye.getColorAt(0, tint)
+  assert.equal(tint.getHex(), 0x0000ff)
+  assert.deepEqual(eye.instanceMatrix.updateRanges, [{ start: 0, count: 16 }])
+})
+
+test('gusts move only the exposed tips within the padded culling bounds', async () => {
+  const { needleBounds } = await import('../src/scenery-lod.ts')
+  for (const name of ['BlueSpruce', 'FlagFir', 'MarkedPine']) {
+    const g = models.geometry(name)
+    const uv = g.getAttribute('uv'),
+      xyz = g.getAttribute('position')
+    const bounds = needleBounds(g)
+    const once = bounds.radius
+    let tips = 0,
+      bases = 0
+    const p = new T.Vector3()
+    for (let i = 0; i < uv.count; i++) {
+      if (!uv.getX(i)) continue
+      if (uv.getY(i) < 0.5) {
+        bases++
+        continue
+      }
+      tips++
+      p.fromBufferAttribute(xyz, i)
+      const gust = 0.041 * 1.29 * Math.hypot(0.61, 0.78, 0.16)
+      assert(p.distanceTo(bounds.center) + gust <= bounds.radius)
+    }
+    assert(tips > 0 && bases > 0 && tips + bases < xyz.count)
+    assert.equal(needleBounds(g).radius, once)
   }
 })

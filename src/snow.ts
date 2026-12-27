@@ -1,8 +1,17 @@
+import { winterAir, winterShadows } from './air.ts'
+import type { Models } from './models.ts'
 import * as T from 'three'
 import type { movingShadows } from './groundlight.ts'
 import { alpine } from './alpine.ts'
 import { gap } from './game/geometry.ts'
-import { elevation, trailDistance, tileTrails, onBridge, onDeck, bridge } from './game/terrain.ts'
+import {
+  elevation,
+  trailDistance,
+  tileTrails,
+  onBridge,
+  onDeck,
+  bridge,
+} from './game/terrain.ts'
 import { nearby } from './game/yard.ts'
 
 // Microrelief stays below ankle height in the walking lanes. At the feet of
@@ -39,7 +48,8 @@ function drifts(x: number, z: number, paths?: ReturnType<typeof tileTrails>) {
   const bed = Math.max(0, 1 - Math.abs(trail - 1.382) * 3.467) * apron
   const polished = (1 - T.MathUtils.smoothstep(road, 1.03, 1.611)) * apron
   const grain = wave * (0.058 + 0.029 * ridge - 0.039 * polished)
-  const h = elevation(x, z) + grain + 0.084 * berm - 0.034 * bed + (0.247 + 0.183 * wave) * drift
+  const h =
+    elevation(x, z) + grain + 0.084 * berm - 0.034 * bed + (0.247 + 0.183 * wave) * drift
   const light =
     0.942 -
     0.311 * occlusion +
@@ -63,7 +73,7 @@ export function snowHeight(x: number, z: number) {
 export function snow(
   scene: T.Scene,
   tracks: T.Texture,
-  paint: T.Texture,
+  models: Models,
   shade: T.Texture,
   moving: ReturnType<typeof movingShadows>,
 ) {
@@ -77,7 +87,9 @@ export function snow(
    }`
   surface.onBeforeCompile = (s) => {
     s.uniforms.prints = { value: tracks }
-    s.uniforms.paint = { value: paint }
+    s.uniforms.paint = { value: models.paint }
+    s.uniforms.daylight = models.daylight
+    s.uniforms.lamps = models.lamps
     s.uniforms.shade = { value: shade }
     s.uniforms.contactAtlas = { value: moving.texture }
     s.uniforms.snowCenter = { value: moving.center }
@@ -94,19 +106,21 @@ export function snow(
       )
     s.fragmentShader =
       detail +
-      '\nuniform sampler2D paint; uniform sampler2D shade,contactAtlas;uniform vec2 snowCenter;\n' +
+      '\nuniform float daylight,lamps; uniform sampler2D paint,shade,contactAtlas;uniform vec2 snowCenter;\n' +
       s.fragmentShader
         .replace(
           '#include <color_fragment>',
           `
        #include <color_fragment>
-       vec3 boot=texture2D(prints,place).rgb;
+       vec4 stamp=texture2D(prints,place);
+       vec3 boot=stamp.rgb;
        vec2 p=place*144.;
        vec2 edgeUV=abs(place-.5);
-       float shadeLevel=texture2D(shade,place).r*(1.-smoothstep(.5,.513,max(edgeUV.x,edgeUV.y)));
+       vec2 ground=texture2D(shade,place).rg;
+       float shadeLevel=ground.r*(1.-smoothstep(.5,.513,max(edgeUV.x,edgeUV.y)));
        // Three distinct scales, from wind-sculpted banks to ice crystals.
        vec3 wash=texture2D(paint,p*.071).rgb-.5;
-       vec3 fleck=texture2D(paint,p*vec2(.212,.276)+wash.rr*.026).rgb-.5;
+       vec2 fleck=texture2D(paint,p*vec2(.212,.276)+wash.rr*.026).rg-.5;
        vec3 sugar=texture2D(paint,p*vec2(.69,.84)).rgb-.5;
        // Dry snow catches at the windward lip of each drift.
        float lip=texture2D(paint,vec2(p.x*.09-p.y*.062,p.y*.22+p.x*.145)+wash.gb*.056).r-.5;
@@ -129,16 +143,33 @@ export function snow(
           `
        #include <normal_fragment_maps>
        vec2 dx=vec2(1./4096.,0.);
-       vec2 grad=vec2(relief(place-dx)-relief(place+dx),relief(place-dx.yx)-relief(place+dx.yx));
-       grad=grad*11.+vec2(.164*wash.r+lip*.184,.26*wash.b+lip*.36)+.395*fleck.rg+.742*sugar.rg;
+       vec2 grad=vec2(0.);
+       // Boot and runner stamps include a wide, solid alpha apron around
+       // the raised lip. Undisturbed snow needs no four-neighbour reads.
+       if(stamp.a>0.) grad=vec2(relief(place-dx)-relief(place+dx),relief(place-dx.yx)-relief(place+dx.yx));
+       grad=grad*11.+vec2(.164*wash.r+lip*.184,.26*wash.b+lip*.36)+.419*fleck+.769*sugar.rg;
        normal=normalize(normal+mat3(viewMatrix)*vec3(grad.x,0.,grad.y));`,
         )
         .replace(
           '#include <opaque_fragment>',
           `
+       // Cool skylight in the furrows, warmer forward scattering on
+       // raised powder. Ambient response remains visible in full shade.
+       float openSnow=(1.-stain)*(1.-contact)*(1.-movingShade);
+       // Blue-violet light from the sky reaches into the deep powder.
+       outgoingLight+=reflectedLight.indirectDiffuse*vec3(.154,-.083,.143)*daylight;
+       float sunlit=saturate(dot(reflectedLight.directDiffuse,vec3(.91,.84,.43)));
+       vec3 eye=normalize(vViewPosition);
+       #if NUM_DIR_LIGHTS > 0
+         vec3 axis=directionalLights[0].direction;
+         float scatter=pow(max(0.,-dot(eye,axis)),4.);
+         float sparkle=pow(max(0.,dot(normal,normalize(eye+axis))),38.);
+         outgoingLight += sunlit*openSnow*(.054*scatter+.132*sparkle)*directionalLights[0].color*.24;
+       #endif
        // Roll off the highlights while retaining the blue in shaded ridges.
        vec3 flash = max(vec3(0.),outgoingLight-vec3(.592,.636,.852));
        outgoingLight -= flash*.569;
+       outgoingLight += vec3(1.,.384,.071)*ground.g*openSnow*(1.16-.85*daylight)*lamps;
        float glint=pow(max(0.,sugar.g*.94+sugar.r*1.17),3.);
        // Tiny stable grains brighten briefly at grazing angles. Their
        // screen-space footprint fades before they can alias in the distance.
@@ -149,11 +180,13 @@ export function snow(
        vec2 q=(fract(cell)-(.18+.64*seed));
        float edge=max(.03,length(fwidth(cell)));
        float point=1.-smoothstep(.013,.054+edge*.42,length(q));
-       float catchLight=pow(max(0.,sin(seed.x*17.+seed.y*7.-normalize(vViewPosition).y*24.)),8.);
+       float catchLight=pow(max(0.,sin(seed.x*17.+seed.y*7.-eye.y*24.)),8.);
        point*=1.-smoothstep(.15,.48,edge);
-       outgoingLight += (1.11*glint+point*catchLight*.815)*outgoingLight;
+       outgoingLight += (1.11*glint+point*catchLight*1.18)*outgoingLight*openSnow;
        #include <opaque_fragment>`,
         )
+    winterAir(s)
+    winterShadows(s)
   }
   // Shared edge vertices keep changes in mesh detail watertight.
   const dense = 84,
@@ -198,6 +231,7 @@ export function snow(
         c = new T.Float32BufferAttribute(new Float32Array(p.count * 3), 3)
       tile.setAttribute('color', c)
       const mesh = new T.Mesh(tile, surface)
+      mesh.renderOrder = 3 // Depth-test snow against the crew, trees and architecture.
       mesh.receiveShadow = true
       scene.add(mesh)
       tiles.push({ mesh, x: cx, z: cz, high: tile.index! })
@@ -223,15 +257,20 @@ export function snow(
     )
   }
   const hills = new T.Mesh(foothills(8 * dense), highland)
+  hills.renderOrder = 4
   hills.receiveShadow = true
   scene.add(hills)
   async function shape(progress: (fraction: number) => void) {
+    const row = 8 * dense + 1
+    if (models.horizon.length !== row * row)
+      throw new Error('Horizon bake and snow grid do not match')
     for (const [index, { mesh, x: cx, z: cz }] of tiles.entries()) {
       // Yield between rows so compilation checks and the loading meter can run.
       if (index % 8 === 0) {
         progress(index / tiles.length)
         await new Promise<void>((resolve) => setTimeout(resolve, 0))
       }
+      const offset = ((index % 8) * row + Math.floor(index / 8)) * dense
       const paths = tileTrails(cx, cz, side)
       const tile = mesh.geometry
       const p = tile.getAttribute('position'),
@@ -242,7 +281,14 @@ export function snow(
         const { h, red, green, blue } = drifts(x, z, paths)
         const y = onDeck(x, z) ? -0.054 : onBridge(x, z) ? bridge.h - 1.59 : h
         p.setY(i, y)
-        c.setXYZ(i, red, green, blue)
+        const k = offset + Math.floor(i / (dense + 1)) * row + (i % (dense + 1))
+        const shade = models.horizon[k] / 255
+        c.setXYZ(
+          i,
+          red * (1 - 0.772 * shade),
+          green * (1 - 0.639 * shade),
+          blue * (1 - 0.432 * shade),
+        )
       }
       tile.computeVertexNormals()
     }
@@ -287,7 +333,8 @@ function foothills(samples: number) {
       const snow = 1 - T.MathUtils.smoothstep(slope, 0.418 + cap * 0.317, 0.893 + cap * 0.388)
       // Wind packs a second layer along the high western shoulders.
       const wind = T.MathUtils.smoothstep(dx - 0.194 * Math.abs(dz), -0.238, 0.851)
-      const r = 0.298 + grain + snow * (0.441 + cap * 0.126) + cap * wind * (0.484 + 0.238 * snow)
+      const r =
+        0.298 + grain + snow * (0.441 + cap * 0.126) + cap * wind * (0.484 + 0.238 * snow)
       const bank = fade < 1 ? drifts(x, z) : null
       vertices.push(x, h + (bank ? (bank.h - elevation(x, z)) * (1 - fade) : 0), z)
       colors.push(

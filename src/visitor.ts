@@ -6,6 +6,7 @@ import { elevation, onBridge, onDeck } from './game/terrain.ts'
 import { tune } from './game/rules.ts'
 import { snowHeight } from './snow.ts'
 import { attackSpec, coalFlight, lungeReach, santaTempo } from './game/combat.ts'
+import type { guardRanks } from './guard-ranks.ts'
 import { contact, glow, Models, mix } from './models.ts'
 
 const smooth = T.MathUtils.smoothstep
@@ -532,7 +533,12 @@ function sweepRing(ring: T.RingGeometry, boss: Enemy, ground: number, progress: 
   ring.computeBoundingSphere()
 }
 
-export function visitor(scene: T.Scene, m: Models, hand?: T.Vector3) {
+export function visitor(
+  scene: T.Scene,
+  m: Models,
+  hand?: T.Vector3,
+  patrol?: ReturnType<typeof guardRanks>,
+) {
   const red = new T.MeshBasicMaterial({
     color: 0xff7137,
     transparent: true,
@@ -572,7 +578,10 @@ export function visitor(scene: T.Scene, m: Models, hand?: T.Vector3) {
           : undefined
     // Guards signal with their striking arm. Only Santa marks a sweep.
     const marker = kind === 'santa' ? sweepMarker() : undefined
-    if (!template) scene.add(root)
+    if (!template) {
+      scene.add(root)
+      if (kind === 'minion') patrol?.register(root)
+    }
     let phase = 0,
       run = 0,
       id = 0,
@@ -734,7 +743,8 @@ export function visitor(scene: T.Scene, m: Models, hand?: T.Vector3) {
     const mirror = new T.Matrix4().makeScale(-1, 1, 1)
     sample.root.traverse((source) => {
       if (!(source instanceof T.Mesh)) return
-      const batch = new T.InstancedMesh(source.geometry, source.material, tune.maxCorpses)
+      const paint = patrol && source.material === m.finished ? patrol.material : source.material
+      const batch = new T.InstancedMesh(source.geometry, paint, tune.maxCorpses)
       batch.castShadow = source.castShadow
       batch.receiveShadow = source.receiveShadow
       // Put the mirrored arm's reflection on the mesh. Individual
@@ -772,7 +782,10 @@ export function visitor(scene: T.Scene, m: Models, hand?: T.Vector3) {
       finish() {
         for (const { batch } of parts) {
           batch.visible = batch.count > 0
-          if (batch.visible) batch.instanceMatrix.needsUpdate = true
+          if (!batch.visible) continue
+          batch.instanceMatrix.clearUpdateRanges()
+          batch.instanceMatrix.addUpdateRange(0, batch.count * 16)
+          batch.instanceMatrix.needsUpdate = true
         }
       },
     }
