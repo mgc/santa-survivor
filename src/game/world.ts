@@ -114,6 +114,15 @@ export type Crow = {
   targetId?: string
   hitAt?: number
 }
+// Freeze the final wingbeat at impact. Only the visual fall survives,
+// using the same clock and motion stream as the other fallen animals.
+export type FallenCrow = Vec & {
+  kind: 'crow'
+  id: number
+  at: number
+  flight: Crow
+  duration: number
+}
 // Compact, immutable seed for both a spray and its eventual snow mark.
 // Coordinates are centimetres, direction is in hundredths of a radian.
 export type Spill = [
@@ -211,7 +220,7 @@ export type World = {
   chosen: Partial<Record<Design, string>>
   sleds: Sled[]
   enemies: Enemy[]
-  corpses: Corpse[]
+  corpses: (Corpse | FallenCrow)[]
   crows: Crow[]
   defenses: Defense[]
   barrels: Barrel[]

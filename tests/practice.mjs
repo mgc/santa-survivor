@@ -154,14 +154,25 @@ try {
     await start()
     // Both seats start facing the centre perch. Shoot before the flock scatters.
     await key(shooter, 'c')
-    await agree(d.crew, (a) => a.s.crows.length === 2 && a.s.trial.score === 1)
+    await agree(
+      d.crew,
+      (a) => a.s.crows.length === 2 && a.s.trial.score === 1 && a.s.corpses.length === 1,
+    )
+    assert.deepEqual(red.s.corpses, blue.s.corpses)
+    const [fall] = red.s.corpses
+    assert.equal(fall.kind, 'crow')
+    await agree(d.crew, (a) => a.s.now >= fall.at + fall.duration + 200)
+    await shot(shooter, 'fallen-crow-' + shooter.p.hand.kind)
     for (const a of d.crew)
       assert.deepEqual(
         a.s.crows.map((c) => c.id),
         [0, 2],
       )
     await reset()
-    await agree(d.crew, (a) => a.s.crows.length === 3 && a.s.trial.score === 0)
+    await agree(
+      d.crew,
+      (a) => a.s.crows.length === 3 && a.s.trial.score === 0 && !a.s.corpses.length,
+    )
   }
   console.log('✓ Both peers saw the bow and shotgun clear a crow and the next round restore it')
 

@@ -1,12 +1,14 @@
 import * as T from 'three'
-import { crowPose, crowRoosts } from './game/crows.ts'
+import { crowPose, crowRoosts, restingHeight } from './game/crow-flight.ts'
 import { diff, dist, type Vec } from './game/geometry.ts'
+import { tune } from './game/rules.ts'
 import { elevation, timber } from './game/terrain.ts'
-import type { Crow } from './game/world.ts'
+import type { Crow, FallenCrow, World } from './game/world.ts'
 import { Models } from './models.ts'
 import { snowHeight } from './snow.ts'
 
 const smooth = T.MathUtils.smoothstep
+const mix = T.MathUtils.lerp
 const frequency = (2 * Math.PI) / 300
 
 // A cool blue-green sheen across the vanes becomes violet at grazing
@@ -108,7 +110,10 @@ function bird(scene: T.Scene, m: Models, paint: T.Material) {
   root.visible = false
   return {
     root,
-    pose(c: Crow, now: number) {
+    pose(c: Crow, now: number, fall?: FallenCrow) {
+      const age = fall ? Math.max(0, now - fall.at) : 0
+      // Begin at the exact wing and head pose on the frame of impact.
+      if (fall) now = fall.at
       const p = crowPose(c, now)
       root.visible = true
       root.position.set(p.x, elevation(p.x, p.z) + p.y, p.z)
@@ -116,7 +121,7 @@ function bird(scene: T.Scene, m: Models, paint: T.Material) {
 
       const t = now * 0.001 + c.id * 2.363
       const elapsed = now - c.start
-      const air =
+      const flying =
         c.mode === 'rise'
           ? smooth(elapsed, 0, 148)
           : c.mode === 'return'
@@ -124,18 +129,20 @@ function bird(scene: T.Scene, m: Models, paint: T.Material) {
             : p.airborne
               ? 1
               : 0
+      const relax = 1 - smooth(age, 40, 340)
+      const air = flying * relax
       const fold = 1 - air
       const beat = wingbeat(c, now)
       const close = 1 - smooth(dist(p, crowRoosts[c.id]), 0.14, 0.88)
       const strike = c.mode === 'dive' && c.hitAt !== undefined ? now - c.hitAt : -2000
       const swoop = smooth(strike, -1160, -820) * (1 - smooth(strike, 64, 411))
-      const glide = smooth(strike, -826, -501) * (1 - smooth(strike, -194, 16))
+      const glide = smooth(strike, -826, -501) * (1 - smooth(strike, -194, 16)) * relax
       // Draw in the wing tips when the bird stops tracking the runner.
       const tuck = c.lockedAt
-        ? smooth(now - c.lockedAt, 0, 100) * (1 - smooth(strike, -118, 24))
+        ? smooth(now - c.lockedAt, 0, 100) * (1 - smooth(strike, -118, 24)) * relax
         : 0
       const call = c.mode === 'rise' ? smooth(elapsed, 0, 81) * (1 - smooth(elapsed, 272, 526)) : 0
-      const beak = Math.max(call, swoop)
+      const beak = Math.max(call, swoop) * relax
       const breathing = 0.012 * Math.sin(4 * t)
       const power = (0.83 + 0.114 * Math.sin(4 * t)) * (1 - 0.83 * glide)
       body.position.y = breathing * fold + air * 0.032 * Math.cos(beat) * power
@@ -174,7 +181,25 @@ function bird(scene: T.Scene, m: Models, paint: T.Material) {
         )
         fan.scale.set(0.555 + 0.445 * air, 1, 0.391 + 0.609 * air + 0.148 * swoop)
       }
-      if (p.airborne) {
+      if (fall) {
+        const { x, z, duration } = fall
+        const u = Math.min(1, age / duration)
+        const arc = 0.5 * tune.gravity * (duration / 1000) ** 2 * u * (1 - u)
+        const ground = snowHeight(x, z) + restingHeight
+        const roll = smooth(u, 0, 1)
+        const bounce = Math.sin(Math.PI * Math.min(1, Math.max(0, age - duration) / 145))
+        root.position.set(
+          mix(p.x, x, u),
+          mix(root.position.y, ground, u) + arc + 0.04 * bounce,
+          mix(p.z, z, u),
+        )
+        const side = c.id % 2 ? -1 : 1
+        const tilt = (1.52 + 0.08 * bounce) * side
+        root.rotation.x = mix(p.pitch, 0, roll)
+        root.rotation.z = mix(-p.bank, tilt, roll)
+        head.rotation.z += 0.61 * side * roll
+        m.shadows.cast(root.position.x, root.position.z, 0.56, 0.85, 0.72 * roll, p.yaw)
+      } else if (p.airborne) {
         const shade = 1 - smooth(p.y, 0.85, 4.82)
         m.shadows.cast(p.x, p.z, 0.66 + 0.268 * air, 0.579, 0.603 * shade, p.yaw)
       }
@@ -192,10 +217,12 @@ export function crows(scene: T.Scene, m: Models) {
     return bird(scene, m, paint)
   })
   const mist = downdraft(scene)
-  return (birds: Crow[], now: number, me: Vec) => {
+  return (birds: Crow[], now: number, me: Vec, bodies: World['corpses'] = []) => {
     for (const b of flock) b.root.visible = false
     mist()
-    if (!birds.length || dist(me, timber) > 62) return
+    if (dist(me, timber) > 62) return
+    for (const body of bodies)
+      if (body.kind === 'crow') flock[body.id].pose(body.flight, now, body)
     for (const c of birds) {
       flock[c.id].pose(c, now)
       if (c.mode === 'dive') mist(c, now)

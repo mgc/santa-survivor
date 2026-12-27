@@ -1,6 +1,8 @@
-import { bearing, clamp, diff, dist } from './geometry.ts'
+import { bearing, clamp, diff, dist, forward, type Vec } from './geometry.ts'
+import { clear } from './movement.ts'
+import { tune } from './rules.ts'
 import { elevation } from './terrain.ts'
-import type { Crow } from './world.ts'
+import type { Crow, FallenCrow, World } from './world.ts'
 
 // Heights throughout are body centres relative to the snow under the bird.
 export const crowRoosts = [
@@ -85,4 +87,35 @@ export function crowPose(c: Crow, at: number) {
   const pitch = clamp(Math.atan2(rise, dist(a, b)), -1.1, 1.1) * fade
   const bank = clamp(diff(bearing(p, b), bearing(a, p)) * 11, -0.68, 0.68) * fade
   return { x: p.x, y: p.y, z: p.z, yaw, pitch, bank, airborne: true, progress }
+}
+
+// Centre of the breast with one folded wing resting in the snow.
+export const restingHeight = 0.26
+
+export function crowFall(s: World, c: Crow, from: Vec): FallenCrow {
+  const p = crowPosition(c, s.now)
+  const prev = crowPosition(c, s.now - 40)
+  const push = forward(bearing(from, p))
+  // Keep some flight momentum under the drag of the wings. Settle short
+  // of tree trunks and use the snow at the landing point on a slope.
+  const momentum = 0.5 / 0.04
+  const vx = push.x + clamp((p.x - prev.x) * momentum, -2, 2)
+  const vz = push.z + clamp((p.z - prev.z) * momentum, -2, 2)
+  const vy = clamp((p.y - prev.y) * momentum, -4, 1)
+  const start = elevation(p.x, p.z) + p.y
+  let x = p.x,
+    z = p.z,
+    duration = 0
+  for (let i = 0; i < 3; i++) {
+    const drop = Math.max(0, start - elevation(x, z) - restingHeight)
+    duration = (vy + Math.sqrt(vy * vy + 2 * tune.gravity * drop)) / tune.gravity
+    x = p.x + vx * duration
+    z = p.z + vz * duration
+    if (!clear(p, { x, z }, undefined, s, undefined, 0.18)) {
+      x = p.x
+      z = p.z
+      break
+    }
+  }
+  return { kind: 'crow', id: c.id, at: s.now, flight: c, x, z, duration: duration * 1000 }
 }

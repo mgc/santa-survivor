@@ -1,4 +1,4 @@
-import { crowPosition } from './crow-flight.ts'
+import { crowFall, crowPosition } from './crow-flight.ts'
 import { melee, recovery, swings, windup, combatNear, type Melee } from './duel.ts'
 import { bearing, dist, forward, type Vec } from './geometry.ts'
 import { release } from './hauling.ts'
@@ -8,7 +8,7 @@ import { tune } from './rules.ts'
 import { elevation } from './terrain.ts'
 import type { Weapon } from './items.ts'
 import type { Elf } from './player.ts'
-import { online, type Barrel, type Enemy, type Flash, type World } from './world.ts'
+import { online, type Barrel, type Crow, type Enemy, type Flash, type World } from './world.ts'
 
 export type AttackItem = Weapon | 'axe' | 'pickaxe'
 export function isToolWeapon(k: unknown): k is 'axe' | 'pickaxe' {
@@ -227,7 +227,7 @@ export function flightEnd(s: World, p: Elf, k: Weapon) {
   return end
 }
 
-type CrowTarget = Vec & { id: number; crow: true; height: number }
+type CrowTarget = Vec & { id: number; crow: Crow; height: number }
 
 export function shotTargets(s: World, p: Elf, k: AttackItem) {
   if (k === 'grenade') return []
@@ -240,7 +240,7 @@ export function shotTargets(s: World, p: Elf, k: AttackItem) {
   if (ranged)
     for (const c of s.crows) {
       const { x, y, z } = crowPosition(c, s.now)
-      candidates.push({ id: c.id, crow: true, x, z, height: y })
+      candidates.push({ id: c.id, crow: c, x, z, height: y })
     }
   const targets = candidates
     .filter((q) => {
@@ -300,6 +300,8 @@ export function fire(s: World, p: Elf, k: AttackItem) {
       strike(s, q, damage, p, push)
     } else if ('crow' in q) {
       s.crows = s.crows.filter((c) => c.id !== q.id)
+      s.corpses.push(crowFall(s, q.crow, p))
+      if (s.corpses.length > tune.maxCorpses) s.corpses.shift()
       flash(s, 'crowDown', q, p, { crowId: q.id, height: q.height, victimId: p.id })
     } else if ('hp' in q) hurt(s, q, Math.ceil(cfg.damage * 0.45), p)
     else ignite(s, q, p)

@@ -819,6 +819,7 @@ export function visitor(scene: T.Scene, m: Models, hand?: T.Vector3) {
     guards?.begin()
     if (!cinema)
       for (const v of s.corpses) {
+        if (v.kind === 'crow') continue
         if (dist(v, me) > 62 || (m.hidden(v) && !clear(me, v, undefined, s))) continue
         const age = clamp(now - v.at, 0, fallTime)
         const slide = 1 - smooth(age, 0, v.kind === 'bear' ? 478 : 340)

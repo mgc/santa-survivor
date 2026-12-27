@@ -5,9 +5,10 @@ import * as T from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import { crowPose, crowRoosts, crowDiveMs } from '../src/game/crows.ts'
+import { crowFall } from '../src/game/crow-flight.ts'
 import { elevation, timber } from '../src/game/terrain.ts'
 import { forest } from '../src/game/yard.ts'
-import type { Crow } from '../src/game/world.ts'
+import { newWorld, type Crow, type World } from '../src/game/world.ts'
 
 // Load the actual pivots and vertices of the compressed grove in Node.
 // The shared glow texture is the only resource requiring a canvas.
@@ -19,6 +20,7 @@ const { Models } = await import('../src/models.ts').finally(() =>
   Reflect.deleteProperty(globalThis, 'document'),
 )
 const { crows } = await import('../src/crows.ts')
+const { snowHeight } = await import('../src/snow.ts')
 const m = new Models()
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
 const bytes = await readFile(new URL('../public/models/grove.glb', import.meta.url))
@@ -44,13 +46,53 @@ function inspect() {
   const scene = new T.Scene(),
     pose = crows(scene, m)
   const birds = scene.getObjectsByProperty('name', 'Crow')
-  const frame = (c: Crow[], at: number) => {
+  const frame = (c: Crow[], at: number, bodies?: World['corpses']) => {
     m.shadows.begin(timber.x, timber.z)
-    pose(c, at, timber)
+    pose(c, at, timber, bodies)
     scene.updateMatrixWorld()
   }
   return { scene, birds, frame }
 }
+
+test('a shot bird falls from its current pose and comes to rest on the snow until dawn', () => {
+  const { birds, frame } = inspect()
+  const s = newWorld()
+  s.now = 10000
+  const cases: Crow[] = [
+    resting[0],
+    { ...resting[1], mode: 'circle', epoch: s.now - 840 },
+    {
+      ...resting[2],
+      mode: 'dive',
+      aim: timber,
+      hitAt: s.now + 160,
+      start: s.now - 1040,
+      end: s.now + 1170,
+    },
+  ]
+  for (const c of cases) {
+    const body = crowFall(s, c, timber)
+    const bird = birds[c.id]
+    const survivors = resting.filter((b) => b.id !== c.id)
+    frame([c], s.now)
+    const start = bird.position.clone()
+    const wing = bird.getObjectByName('CrowWing')!
+    const pose = wing.matrixWorld.clone()
+    frame(survivors, s.now, [body])
+    assert(bird.position.equals(start))
+    assert(wing.matrixWorld.equals(pose))
+    frame(survivors, s.now + body.duration / 2, [body])
+    assert(bird.visible && bird.position.y < start.y)
+    frame(survivors, s.now + body.duration + 200, [body])
+    const snow = snowHeight(body.x, body.z)
+    assert(Math.abs(new T.Box3().setFromObject(bird, true).min.y - snow) < 0.1)
+    const landed = bird.matrixWorld.clone()
+    frame(survivors, s.now + 20000, [body])
+    assert(bird.visible && bird.matrixWorld.equals(landed))
+    frame([], s.now + 21000)
+    assert(!bird.visible)
+  }
+})
 
 test('Permanent spruces support the empty perches, and idle crows keep their toes on the bark', () => {
   const { scene, birds, frame } = inspect()

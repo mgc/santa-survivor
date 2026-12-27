@@ -98,6 +98,12 @@ test('a shotgun can hit multiple birds in its spread and a shot cancels a commit
   t.step(5 * tune.hz)
   assert.equal(a.hp, 100)
   assert.deepEqual(s.crows, [])
+  assert.deepEqual(
+    s.corpses.map((v) => v.kind),
+    ['crow', 'crow', 'crow'],
+  )
+  t.next()
+  assert.deepEqual(s.corpses, [])
 })
 
 test('each eligible dawn independently brings the Timber Run flock 80% of the time', () => {

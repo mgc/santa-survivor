@@ -100,7 +100,7 @@ export async function build(
       environment.update(s, actors, now, dt, camera)
       m.shadows.begin(camera.position.x, camera.position.z)
       enemies(s, now, dt, me, cinema)
-      flock(cinema ? [] : s.crows, now, me)
+      flock(cinema ? [] : s.crows, now, me, cinema ? [] : s.corpses)
       blast(s, me)
       inFlight(s, now)
       const boss = s.phase === 'siege' ? s.enemies.find((e) => e.kind === 'santa') : undefined

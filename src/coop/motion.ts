@@ -246,7 +246,7 @@ export class MotionStream {
     if (m.spills) s.blood = s.blood.concat(m.spills).slice(-tune.maxSpills)
     if (m.falls)
       for (const body of m.falls)
-        if (!s.corpses.some((b) => b.id === body.id))
+        if (!s.corpses.some((b) => b.kind === body.kind && b.id === body.id))
           s.corpses = s.corpses.concat(body).slice(-tune.maxCorpses)
   }
 }
