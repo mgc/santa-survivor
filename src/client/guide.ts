@@ -28,6 +28,7 @@ export type Guide = Vec & {
   icon: Icon
   label: string
   tip: string
+  playerId?: string
   tool?: 'axe' | 'pickaxe'
   high?: number
 }
@@ -362,13 +363,13 @@ export function guidance(
       .filter((q) => q.connected && q.hp)
       .sort((a, b) => dist(a, p) - dist(b, p))[0]
     if (helper && dist(helper, p) > tune.reach.elf)
-      return mark(helper, 'heart', 'Crawl to ' + helper.name)
+      return { ...mark(helper, 'heart', 'Crawl to ' + helper.name), playerId: helper.id }
     return
   }
   const fallen = others
     .filter((q) => q.connected && !q.hp)
     .sort((a, b) => dist(a, p) - dist(b, p))[0]
-  if (fallen) return mark(fallen, 'heart', 'Revive ' + fallen.name, '')
+  if (fallen) return { ...mark(fallen, 'heart', 'Revive ' + fallen.name), playerId: fallen.id }
   if (trackTool) {
     const site = toolDestination(s, p)
     if (site) return site

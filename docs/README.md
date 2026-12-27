@@ -130,7 +130,9 @@ Head west for Holly Hollow and the Split Crown mine, or pass the cabin for the t
 
 On days two through four, each morning has an **80% chance** of three crows roosting in the spruces above Timber Run. One arrow or shotgun hit kills a perched or flying crow for the rest of the day. Face the bird to aim. Your weapon tracks its height automatically. Listen for a caw and watch the wings fold. You can dodge, jump, turn sharply or guard. Each swoop can take **15 health** on Easy. There’s no mark on the snow. Head back down the trail to shake them off.
 
-The camera rises when you carry a defense, sled kit or barrel. Turn to aim the preview, then press **E** to place it. A blocked placement keeps the item. There are two barrels in the yard and two at Split Crown. Approach an unlit one on foot and use **E** to move it. **X** drops it at your feet.
+Teammate names stay visible across the valley, even when you hide the guide. Arrows at the edge of the screen point toward elves outside your view. Beyond 8 metres, the labels also show the distance.
+
+The camera rises when you carry a defense, sled kit or barrel. Turn to aim the preview, then press **E** to place it. A blocked placement keeps the item. There are two barrels in the yard and two at Split Crown. Approach an unlit one on foot and use **E** to move it. **X** drops it at your feet. When a fuse lights, get outside the ring or behind cover. The blast knocks down even a full-health elf.
 
 A damaged barricade or turret shows its remaining health nearby. A sprung trap shows when it will reset. An exclamation mark at the aim ring and an amber name tag warn when someone could take friendly fire. The grenade arcs toward the dashed circle and explodes on landing. Lead moving targets and leave room for friends to get clear. Cover can block a shot or bring a blast closer.
 

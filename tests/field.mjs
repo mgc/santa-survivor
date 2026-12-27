@@ -182,7 +182,10 @@ async function lightPowder(d, report) {
   const blast = cue(a, 'blast')
   assert.deepEqual(cue(b, 'blast'), blast)
   assert(blast.at >= deadline)
-  for (const q of d.crew) assert.deepEqual(health(q), [before[0], before[1] - 44])
+  for (const q of d.crew) {
+    assert.deepEqual(health(q), [before[0], 0])
+    assert.equal(q.s.players[b.p.id].knock.id, powder.id)
+  }
   if (report.mode === 'field') {
     await same(d, (q) => q.s.now >= blast.at + 205, 'fireball')
     await shots(d.crew, 'explosion')
@@ -199,6 +202,9 @@ async function lightPowder(d, report) {
     before,
     after: health(a),
   }
+  await go(a, b.p.x, b.p.z, 1.45)
+  await action(a, 'revive')
+  await same(d, (q) => q.s.players[b.p.id].hp === 50, 'barrel rescue')
 }
 async function combat(d, report, t) {
   const [a, b] = d.crew
@@ -261,7 +267,6 @@ async function combat(d, report, t) {
   assert.equal(shotTargets(a.s, a.p, 'bow')[0]?.id, b.p.id)
   await go(b, 18.69, 9.81)
   await Promise.all([face(a, barrel, 30), look(b, bearing(b.p, barrel) - 0.95)])
-  const life = b.p.hp
   await lightPowder(d, report)
   await look(a, a.p.yaw, -30)
   report.fire = {
@@ -269,7 +274,7 @@ async function combat(d, report, t) {
     injuries,
     crawl: dist(place, origin),
     revive: 50,
-    explosiveDamage: life - b.p.hp,
+    explosiveDamage: report.powder.before[1],
   }
   console.log('menu, keyboard attack, crawl and explosive', report.fire)
   await stow(a)
@@ -500,6 +505,8 @@ async function stacking(d, report, t) {
   await same(d, (a) => Object.values(a.s.players).every((p) => !p.y && !p.on), 'safe lowering')
   await until(() => base.s.now >= falling.at + report.lift.airtime)
   await rest()
+  // The other five elves can jostle the base past the landing spot as they step down.
+  await face(base, falling)
   await action(base, 'drop')
   await same(
     d,
@@ -591,7 +598,6 @@ export async function aim(d, report, t) {
   await positioning(d, t, [10, 7.5, Math.PI / 2], [18.64, 10, -0.45])
   await check('powder', 'Friendly fire · Blue')
   await lightPowder(d, report)
-  assert.equal(b.p.hp, 31)
   await stow(a)
   await make(a, 'grenade')
   await positioning(d, t, [4.1, 14, 0], [7.49, 5.4, Math.PI])
@@ -612,5 +618,5 @@ export async function aim(d, report, t) {
   await check('wall', 'Blast zone · You')
   await key(a, 'c')
   await same(d, (q) => q.s.players[a.p.id].hp === 38, 'rebound harms thrower')
-  report.damage = { spread: 25, chain: 44, self: 62 }
+  report.damage = { spread: 25, chain: report.powder.before[1], self: 62 }
 }

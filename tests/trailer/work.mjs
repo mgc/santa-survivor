@@ -264,7 +264,7 @@ async function collision(d, t) {
     )
     mark('impact')
     await keys(red)
-    assert.equal(red.p.hp, 56)
+    assert.equal(red.p.hp, 0)
     assert(!red.s.flashes.some((f) => f.kind === 'fuse'))
     log.hp = red.p.hp
     log.cargo = cargoSize(red.s.sleds[0])

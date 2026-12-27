@@ -328,7 +328,8 @@ test('coal damages a turret and lights a full fuse without an instant second bla
   assert.equal(a.hp, 100)
   assert.equal(powder.explodeAt, s.now + tune.barrelFuse)
   t.advance(tune.barrelFuse)
-  assert.equal(a.hp, 56)
+  assert.equal(a.hp, 0)
+  assert.equal(s.phase, 'defeat')
   assert.equal(turret.hp, 0)
 })
 

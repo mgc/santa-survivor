@@ -6,6 +6,7 @@ import { releaseHand, putBarrel } from './inventory.ts'
 import { clear, resolve } from './movement.ts'
 import { tune } from './rules.ts'
 import { elevation } from './terrain.ts'
+import { logRise } from './timber.ts'
 import type { Weapon } from './items.ts'
 import type { Elf } from './player.ts'
 import { online, type Barrel, type Crow, type Enemy, type Flash, type World } from './world.ts'
@@ -67,18 +68,21 @@ export function flash(
   })
 }
 
+function impactAngle(from: Vec, p: Elf) {
+  return from.x === p.x && from.z === p.z ? p.yaw + Math.PI : bearing(from, p)
+}
+
 export function hurt(s: World, p: Elf, damage: number, from: Vec = p) {
   if (damage <= 0 || !p.hp || !p.connected || (p.healAt && s.now - p.healAt < 2_000)) return false
   // No spray for glancing misses, harmless slaps or revive protection.
   // All clients reconstruct the same arc without streaming the particles.
-  const angle = from.x === p.x && from.z === p.z ? p.yaw + Math.PI : bearing(from, p)
   s.blood.push([
     ++s.serial,
     s.now,
     Math.round(p.x * 100),
     Math.round(p.z * 100),
     Math.round(p.y * 100),
-    Math.round(angle * 100),
+    Math.round(impactAngle(from, p) * 100),
     damage,
   ])
   if (s.blood.length > tune.maxSpills) s.blood.shift()
@@ -90,6 +94,25 @@ export function hurt(s: World, p: Elf, damage: number, from: Vec = p) {
     releaseHand(s, p)
     release(s, p)
   }
+  return true
+}
+
+// A falling trunk and a powder blast share the same flight and landing.
+// hurt drops gear and unseats riders before we sweep the path past obstacles.
+export function knockDown(s: World, p: Elf, id: number, push: Vec, source: Vec) {
+  const from = { x: p.x, y: p.y + logRise(s, p), z: p.z }
+  if (!hurt(s, p, p.hp, source)) return false
+  const to = { x: p.x, z: p.z }
+  for (let i = 0; i < 12; i++) {
+    const q = { x: to.x + push.x / 12, z: to.z + push.z / 12 }
+    resolve(q, tune.radius, s)
+    if (!clear(to, q, undefined, s)) break
+    Object.assign(to, q)
+  }
+  p.knock = { id, at: s.now, from, to }
+  p.x = to.x
+  p.z = to.z
+  p.vx = p.vz = p.vy = p.y = 0
   return true
 }
 
@@ -204,7 +227,17 @@ export function detonateDue(s: World) {
 export function blast(s: World, at: Vec | Barrel, damage = 120) {
   const radius = blastReach(at)
   flash(s, 'blast', at, at, 'explosive' in at ? { barrelId: at.id } : undefined)
-  for (const p of online(s)) if (inBlast(s, at, p, radius)) hurt(s, p, Math.ceil(damage * 0.36), at)
+  // Check the whole stack before releasing anyone. Hit riders first so
+  // stepping down from a carrier cannot move them out of the blast.
+  const hit = online(s).filter((p) => p.hp && inBlast(s, at, p, radius))
+  if ('explosive' in at) {
+    for (const p of hit.sort((a, b) => b.y - a.y)) {
+      const dir = forward(impactAngle(at, p))
+      knockDown(s, p, at.id, { x: 2 * dir.x, z: 2 * dir.z }, at)
+    }
+  } else {
+    for (const p of hit) hurt(s, p, Math.ceil(damage * 0.36), at)
+  }
   for (const e of s.enemies) if (inBlast(s, at, e, radius)) strike(s, e, damage, at, 2)
   // Cover shields everything behind it from this wave, even if destroyed
   // by the blast. Any barrel caught in the wave gets its own full warning.

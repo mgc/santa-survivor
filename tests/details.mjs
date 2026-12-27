@@ -190,15 +190,20 @@ try {
     assert(ms > 400 && ms < 1900)
     for (const a of d.crew) {
       assert(!a.s.flashes.some((f) => f.kind === 'fuse'))
-      assert.equal(a.s.players[red.p.id].hp, life - 44)
+      const hit = a.s.players[red.p.id]
+      assert.equal(hit.hp, 0)
+      assert.equal(hit.knock.id, barrel.id)
+      assert.equal(hit.sled, 0)
       assert.equal(a.s.players[blue.p.id].hp, 100)
       assert(!a.s.barrels.some((b) => b.id === barrel.id))
     }
     report.impacts.push({ button, ms, damage: life - red.p.hp })
     await capture('impact-' + button, 118)
-    await key(red, button)
-    await agree(d.crew, (a) => !a.s.players[red.p.id].sled)
     await sleep(1140)
+    room.pose(1, red.p.x - side, red.p.z, red.p)
+    await blue.page.locator('#prompt').filter({ hasText: 'Revive Red' }).waitFor()
+    await key(blue, 'e')
+    await agree(d.crew, (a) => a.s.players[red.p.id].hp === 50)
   }
   assert.equal(red.s.barrels.length, 2)
   assert(red.s.barrels.every((b) => b.z < -70))

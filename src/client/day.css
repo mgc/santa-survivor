@@ -539,6 +539,15 @@
 #labels .swatch {
   font-size: 0.87em;
 }
+#labels .bearing {
+  font-variant-numeric: tabular-nums;
+}
+#labels .bearing .i-arrow {
+  transform: rotate(var(--turn));
+}
+#labels .bearing.left .i-arrow {
+  order: -1;
+}
 #labels .icon {
   width: 1.28em;
   height: 1.28em;

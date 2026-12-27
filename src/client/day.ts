@@ -482,15 +482,20 @@ export function dayView(camera: Camera, paper: { readonly current: Finish }) {
       behind: v.z > 1 || v.z < -1,
     }
   }
-  function tag(pos: Vec, lift: number, title: string, cls = '', stacked = false) {
-    const { x, y, behind } = project(pos, lift)
-    if (behind || x < 20 || y < 25 || x > innerWidth - 20 || y > innerHeight * 0.86) return
+  function label(title: string, cls: string) {
     if (!entries[used]) {
       const node = document.createElement('div')
       entries.push(node)
       tags.append(node)
     }
     const node = entries[used++]
+    if (node.className !== cls) node.className = cls
+    html(node, title)
+    return node
+  }
+  function tag(pos: Vec, lift: number, title: string, cls = '', stacked = false) {
+    const { x, y, behind } = project(pos, lift)
+    if (behind || x < 20 || y < 25 || x > innerWidth - 20 || y > innerHeight * 0.86) return
     // In a lift, the next pair of boots occupies the usual label space.
     // Put each name beside its wearer's shoulder instead.
     let offset = 0
@@ -500,30 +505,41 @@ export function dayView(camera: Camera, paper: { readonly current: Finish }) {
       offset = (left ? -1 : 1) * (10 + (innerHeight * 0.68) / Math.max(4.2, depth))
       cls = (left ? 'stack-left ' : 'stack-right ') + cls
     }
-    if (node.className !== cls) node.className = cls
-    html(node, title)
+    const node = label(title, cls)
     put(node, x, y, true, offset)
     return !node.hidden
   }
-  function labels(s: World, p: Elf, others: Elf[], risk?: Set<string>) {
+  function teammate(p: Elf, q: Elf, stacked: boolean, cls: string) {
+    const d = dist(p, q)
+    const name = swatch(q) + q.name + (!q.hp ? ' · Down' : '')
+    const distance = d > 8 ? ' · ' + Math.ceil(d) + ' m' : ''
+    const health =
+      q.hp < 100 && q.hp
+        ? '<span class="health"><i style="width:' + frames(q.hp / 100) + '"></i></span>'
+        : ''
+    const toy = isToy(q.hand) ? icon(itemIcon(q.hand)) : ''
+    const lift = q.y + (stacked ? 1.22 : q.hp ? 2.3 : 1.1)
+    if (tag(q, lift, name + health + toy + distance, cls, stacked)) return
+
+    // Use the world bearing even behind the camera, where projection flips.
+    // Extend the bearing to the HUD edge, then let the layout clear other labels.
+    const angle = d === 0 ? (q.y >= p.y ? 0 : Math.PI) : diff(bearing(p, q), p.yaw)
+    const x = Math.sin(angle),
+      y = -Math.cos(angle)
+    const scale = 1 / Math.max(Math.abs(x), Math.abs(y))
+    const node = label(
+      name + distance + icon('arrow'),
+      (x < 0 ? 'bearing left ' : 'bearing ') + cls,
+    )
+    node.style.setProperty('--turn', angle.toFixed(3) + 'rad')
+    put(node, innerWidth * (0.5 + x * scale * 0.46), innerHeight * (0.5 + y * scale * 0.4))
+  }
+  function labels(s: World, p: Elf, others: Elf[], risk?: Set<string>, guidedId?: string) {
     used = 0
     for (const q of others) {
-      if (!q.connected || dist(p, q) > 27) continue
-      const health =
-        q.hp < 100 && q.hp
-          ? '<span class="health"><i style="width:' + frames(q.hp / 100) + '"></i></span>'
-          : ''
-      const stacked = !!q.on || !!above(s, q)
-      tag(
-        q,
-        q.y + (stacked ? 1.22 : q.hp ? 2.3 : 1.1),
-        swatch(q) +
-          q.name +
-          health +
-          (!q.hp ? ' · Down' : isToy(q.hand) ? icon(itemIcon(q.hand)) : ''),
-        !q.hp ? 'down' : risk?.has(q.id) ? 'exposed' : '',
-        stacked,
-      )
+      // The active revive or crawl marker already names and points to this elf.
+      if (!q.connected || q.id === guidedId) continue
+      teammate(p, q, !!q.on || !!above(s, q), !q.hp ? 'down' : risk?.has(q.id) ? 'exposed' : '')
     }
     const shown = new Set<string>()
     for (const z of s.enemies) {
@@ -772,7 +788,7 @@ export function dayView(camera: Camera, paper: { readonly current: Finish }) {
     const measured = action(s, p, q, now, opponent, swing)
     objective(p, g, q, measured)
     const risk = weapon ? exposed(s, p, weapon, hits) : undefined
-    labels(s, p, others, risk)
+    labels(s, p, others, risk, marker.hidden ? undefined : g?.playerId)
     html(belt, inventory(p))
     const exposedNames = risk?.size
       ? [...risk].map((id) => (id === p.id ? 'You' : s.players[id].name))

@@ -62,6 +62,8 @@ test('all weapons have cooldown, reach, friendly-fire and damage; a grenade is s
       t.game.advance(s.grenades[0].explodeAt - 1)
       assert.equal(b.hp, 100)
       t.advance(1)
+      assert.equal(b.hp, 38)
+      assert.equal(b.knock, null)
     }
     assert(b.hp < 100, k + ' friendly fire')
     assert.equal(a.hand === null, k === 'grenade')
@@ -143,7 +145,7 @@ test('a click with a live job ID can defend the mill or help the job, never both
   assert.equal(job.finish, finish - tune.clickGain)
 })
 
-test('a barrel is dangerous to friends, detonates once and drops the visible load on a down', () => {
+test('a barrel downs the whole crew in range once and drops the visible load', () => {
   const t = new Trial(),
     { s, b } = t
   const barrel = s.barrels[0]
@@ -160,12 +162,13 @@ test('a barrel is dangerous to friends, detonates once and drops the visible loa
   assert.equal(s.flashes.filter((f) => f.kind === 'blast').length, 1)
   assert.deepEqual(
     s.flashes.filter((f) => f.kind === 'down').map((f) => f.victimId),
-    [b.id],
+    [t.a.id, b.id],
   )
   assert.equal(b.hp, 0)
   assert.equal(b.hand, null)
   assert.equal(s.dropped[0].item.kind, 'scissors')
-  assert(t.a.hp < 100 && t.a.hp > 0)
+  assert.equal(t.a.hp, 0)
+  assert.equal(s.phase, 'defeat')
 })
 
 test('a full defense or sled footprint must clear the deck before placement can consume a kit', () => {
@@ -672,7 +675,14 @@ test('aim warning respects single hits, spread, barrel chains and nearby cover',
   assert.equal(b.hp, 100)
   t.advance(tune.barrelFuse)
   assert.equal(s.barrels.length, 0)
-  assert(a.hp < 100 && b.hp < 100 && c.hp === 100)
+  assert.deepEqual([a.hp, b.hp, c.hp], [0, 0, 100])
+  t.advance(tune.knockTime)
+  t.by('c', a, 1, 0)
+  t.ok('c', 'e')
+  assert.equal(a.hp, 50)
+  t.by('c', b, 1, 0)
+  t.ok('c', 'e')
+  assert.equal(b.hp, 50)
   t.by('a', { x: -13.4, z: 0.32 }, 0, 0)
   t.by('b', { x: -13.4, z: -13.5 }, 0, 0)
   a.yaw = 0

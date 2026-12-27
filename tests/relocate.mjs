@@ -74,7 +74,8 @@ try {
   await key(blue, 'x')
   await agree(crew, (a) => !a.s.players[blue.p.id].hand && current(a) && !current(a).carrier)
   const dropped = { ...current(red) }
-  await go(red, -49.65, -76.92)
+  // Stay outside both rings so Blue can be rescued after the chain.
+  await go(red, -52, -77.5)
   await Promise.all([face(red, dropped, 115), face(blue, dropped, 45)])
   await sleep(440)
   await key(blue, 'f')
@@ -86,6 +87,8 @@ try {
   await agree(crew, (a) => !current(a), 3100)
   const blast = red.s.flashes.find((f) => f.kind === 'blast' && f.barrelId === keg.id)
   assert(blast && dist(blast, dropped) < 0.01 && blast.at >= due)
+  assert.equal(blue.p.hp, 0)
+  assert.equal(red.p.hp, 100)
   await shots(crew, 'blast')
   // Moving the first barrel onto this side of the quarry brings the other
   // ridge barrel within the blast. Both clients get its own full fuse.

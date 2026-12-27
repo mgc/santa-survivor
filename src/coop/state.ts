@@ -369,7 +369,7 @@ export class Projection {
       // the derived seat height and runner velocity along with the claim.
       if (p.sled && p.sled !== q.sled) dismount(s, p)
       if ((dawn || !prev) && w.trial) positionForPractice(p, w.trial.kind)
-      // Poses normally belong to their seat. A tree strike transfers the
+      // Poses normally belong to their seat. A knockdown transfers the
       // landing once, even when the unreliable motion stream arrives late.
       if (q.knock && p.knock?.id !== q.knock.id)
         Object.assign(p, q.knock.to, { vx: 0, vy: 0, vz: 0, y: 0 })

@@ -52,8 +52,67 @@ test('tool clicks light one fuse at melee distance, never from afar or through a
     t.ok('a', 'click', {}, a.yaw, 950)
     assert.equal(b.explodeAt, deadline)
     t.game.step(deadline)
-    assert.equal(a.hp, 56)
+    assert.equal(a.hp, 0)
+    assert.equal(a.knock?.id, b.id)
   }
+})
+
+test('powder knocks exposed elves away, respects cover and allows rescue after landing', () => {
+  const t = new Trial(6)
+  const { s, a, b } = t
+  const keg = s.barrels[1]
+  t.by('a', keg, -barrelRadius + 0.01, 0)
+  t.by('b', keg, 0, 0)
+  const outside = t.by('c', keg, -barrelRadius - 0.01, 0)
+  const sheltered = t.by('d', keg, 0, 3)
+  const protectedElf = t.by('e', keg, 0, -2)
+  protectedElf.healAt = s.now
+  const offline = t.by('f', keg, 1, 0)
+  t.game.disconnect(offline.id, s.now)
+  s.defenses.push({
+    kind: 'barricade',
+    id: ++s.serial,
+    x: keg.x,
+    z: keg.z + 1.5,
+    yaw: 0,
+    hp: 60,
+    hitAt: 0,
+    fireAt: 0,
+  })
+  detonate(s, keg)
+  assert.equal(s.defenses[0].hp, 0)
+  assert(b.z < s.defenses[0].z, 'the blast cannot push an elf through a breaking wall')
+  for (const p of [outside, sheltered, protectedElf, offline]) {
+    assert.equal(p.hp, 100)
+    assert.equal(p.knock, null)
+  }
+  for (const p of [a, b]) {
+    assert.equal(p.hp, 0)
+    assert(p.knock && p.knock.id === keg.id)
+    assert(dist(p, keg) > dist(p.knock.from, keg))
+    assert(free(p, tune.radius - 0.001, s))
+  }
+  assert.equal(s.blood.length, 2)
+  t.by('c', a, 1, 0)
+  assert.notEqual(target(outside, s)?.kind, 'revive')
+  t.advance(tune.knockTime)
+  t.ok('c', 'e')
+  assert.equal(a.hp, 50)
+  assert.equal(a.knock, null)
+})
+
+test('both elves in a shoulder stack are hit at the edge of the ring', () => {
+  const t = new Trial(3)
+  const { s, a, b } = t
+  const keg = s.barrels[1]
+  t.by('a', keg, -barrelRadius + 0.1, 0)
+  t.by('b', a, 0, 1)
+  t.ok('a', 'lift', {}, Math.PI)
+  assert.equal(b.on, a.id)
+  detonate(s, keg)
+  assert.equal(a.hp + b.hp, 0)
+  assert.equal(b.knock?.from.y, tune.liftHeight)
+  assert.equal(b.on, '')
 })
 
 function ram(x: number) {
@@ -98,10 +157,12 @@ test('ramming live or unlit powder from the handles or seat hits both elves imme
     assert(s.now - start < tune.barrelFuse)
     assert(dist(v, powder) <= 1.19)
     assert(!s.barrels.includes(powder))
-    assert.equal(t.a.hp, 56)
+    assert.equal(t.a.hp, 0)
+    assert.equal(t.a.sled, 0)
+    assert.equal(v.pusher, '')
+    assert.deepEqual(v.riders, [])
     assert.equal(t.b.hp, 0)
     assert.equal(t.b.sled, 0)
-    assert(!v.riders.includes(t.b.id))
     assert.deepEqual(v.cargo, [kit])
     const blasts = s.flashes.filter((f) => f.kind === 'blast')
     assert.equal(blasts.length, 1)
@@ -109,7 +170,7 @@ test('ramming live or unlit powder from the handles or seat hits both elves imme
     assert.equal(blasts[0].at, s.now)
     assert(!s.flashes.some((f) => f.kind === 'fuse'))
     t.advance(tune.barrelFuse)
-    assert.equal(t.a.hp, 56)
+    assert.equal(s.blood.length, 2)
   }
 })
 
@@ -222,7 +283,10 @@ test('competing hits never reset a fuse and the shared fuse survives flash expir
   const packet = stream.frame(t.game, a.id, before)
   assert.equal(sync().barrels.length, 3)
   assert.equal(packet?.flashes?.filter((f) => f.kind === 'blast').length, 1)
-  assert.equal(b.hp, 56)
+  assert.equal(b.hp, 0)
+  assert.equal(b.knock?.id, powder.id)
+  assert.deepEqual(sync().players.b.knock, b.knock)
+  assert.deepEqual(join().players.b.knock, b.knock)
 })
 
 test('every telegraphed enemy strike can light powder when the elf sidesteps', () => {
@@ -322,7 +386,7 @@ test('an overdue room tick settles pre-bell explosions and defers the exact cuto
     assert.equal(s.phase, 'tally')
     assert.equal(s.flashes.filter((f) => f.kind === 'wolfDeath').length, before)
     assert.equal(s.barrels.includes(powder), !before)
-    assert.equal(a.hp, before ? 56 : 100)
+    assert.equal(a.hp, before ? 0 : 100)
   }
 })
 
@@ -411,13 +475,14 @@ test('lighting a held barrel drops it in place and its fuse cannot be pocketed o
   assert.equal(due, k.explodeAt)
   t.advance(tune.barrelFuse)
   assert(!s.barrels.includes(k))
-  assert.equal(a.hp, 56)
+  assert.equal(a.hp, 0)
   assert(!s.dropped.length)
   const other = s.barrels[0]
-  t.by('a', other)
-  t.ok('a', 'e')
-  assert.equal(other.carrier, a.id)
+  t.by('b', other)
+  t.ok('b', 'e')
+  assert.equal(other.carrier, b.id)
   detonate(s, other)
-  assert(!a.hand)
+  assert(!b.hand)
+  assert.equal(b.hp, 0)
   assert(!s.barrels.includes(other))
 })

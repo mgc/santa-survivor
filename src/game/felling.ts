@@ -1,7 +1,7 @@
-import { hurt } from './damage.ts'
+import { knockDown } from './damage.ts'
 import { harvestDrop } from './drops.ts'
 import { bearing, clamp, dist, forward } from './geometry.ts'
-import { aiming, resolve, clear } from './movement.ts'
+import { aiming, clear } from './movement.ts'
 import type { Elf } from './player.ts'
 import { tune } from './rules.ts'
 import { elevation } from './terrain.ts'
@@ -123,27 +123,12 @@ export function touches(base: Bole, fall: Fall, x: number, y: number, z: number)
   return (d - u * sin) ** 2 + side ** 2 + rise * rise <= (tune.radius + boleRadius(u)) ** 2
 }
 
-function knockDown(s: World, p: Elf, fall: Fall, base: Bole) {
+function trunkHit(s: World, p: Elf, fall: Fall, base: Bole) {
   const dir = forward(fall.yaw)
-  const from = { x: p.x, y: p.y + logRise(s, p), z: p.z }
   const side = (p.x - base.x) * dir.z - (p.z - base.z) * dir.x >= 0 ? 1 : -1
   const dx = dir.x * 1.72 + side * dir.z * 1.45
   const dz = dir.z * 1.72 - side * dir.x * 1.45
-  if (!hurt(s, p, p.hp, { x: p.x - dx, z: p.z - dz })) return
-  fall.hits.push(p.id)
-  // hurt() drops gear and unseats riders first. Sweep the displacement so
-  // a tree cannot push a friend through a fence or into an unreachable spot.
-  const to = { x: p.x, z: p.z }
-  for (let i = 0; i < 12; i++) {
-    const q = { x: to.x + dx / 12, z: to.z + dz / 12 }
-    resolve(q, tune.radius, s)
-    if (!clear(to, q, undefined, s)) break
-    Object.assign(to, q)
-  }
-  p.knock = { id: fall.id, at: s.now, from, to }
-  p.x = to.x
-  p.z = to.z
-  p.vx = p.vz = p.vy = p.y = 0
+  if (knockDown(s, p, fall.id, { x: dx, z: dz }, { x: p.x - dx, z: p.z - dz })) fall.hits.push(p.id)
 }
 
 type Sample = Point & { at: number }
@@ -201,7 +186,7 @@ export class Felling {
               const drop = prev.y - pose.y + u * (Math.cos(prev.tilt) - Math.cos(pose.tilt))
               if (drop < 0.001 * timberStep) continue
             }
-            knockDown(s, p, fall, pose)
+            trunkHit(s, p, fall, pose)
           }
         }
         this.checked.set(fall.id, end)
