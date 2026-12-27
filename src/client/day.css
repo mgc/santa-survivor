@@ -882,6 +882,14 @@
   #room svg {
     width: 1.3em;
   }
+  #lobby:not([hidden]) ~ #announcements {
+    top: calc(1.6rem + min(65vw, 40vh));
+    width: max-content;
+    max-width: 94vw;
+  }
+  #lobby:not([hidden]) ~ #announcements #note {
+    padding: 0.42em 1em;
+  }
   #play:not([hidden]) ~ #announcements {
     top: 4rem;
   }
