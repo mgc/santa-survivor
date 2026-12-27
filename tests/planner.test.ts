@@ -6,6 +6,7 @@ import { Trial } from './simulation.ts'
 import { haulTrial } from './hauls.ts'
 import { stressOrders, duskTest } from './forecast.ts'
 import { budget, goalSize, offer, orderGoal, stockYard } from '../src/game/planner.ts'
+import type { Design } from '../src/game/designs.ts'
 import { demand } from '../src/game/orders.ts'
 import { bench, chest, fork, patches } from '../src/game/yard.ts'
 import { free, clear } from '../src/game/movement.ts'
@@ -64,20 +65,21 @@ test('each missing toy family adds only basics from day three, including Christm
         }
 })
 
-test('ordinary first and second shifts pay for either family in a pair or both with three', () => {
-  for (const family of ['mechanical', 'electronic'] as const) {
+const toyPaths: Design[][] = [['mechanical'], ['mechanical', 'electronic']]
+test('a pair can pay for robots and then consoles by the second night', () => {
+  for (const path of toyPaths) {
     const e = new Expedition(2, 301, 'balanced')
     const opening = e.day(['pickaxe'])
-    const second = e.day([family])
+    const second = e.day(path)
     assert.equal(opening.earnings + second.earnings, 12)
-    assert.deepEqual(second.unlocks, [family])
+    assert.deepEqual(second.unlocks, path)
     const due = demand(e.s.orders)
     assert.equal(
       Object.values(due).reduce((a, b) => a + b),
-      8,
+      path.includes('electronic') ? 6 : 8,
     )
-    assert.equal(due.robot > 0, family === 'mechanical')
-    assert.equal(due.console > 0, family === 'electronic')
+    assert(due.robot > 0)
+    assert.equal(due.console > 0, path.includes('electronic'))
   }
   const e = new Expedition(3, 301, 'balanced')
   e.day(['pickaxe'])
@@ -167,17 +169,17 @@ test('a six-elf crew making only wooden toys delivers the longer lists with one 
   assert.equal(e.s.dropped.length, 0)
 })
 
-test('six elves can trade some hand gathering for either advanced line using the free Axe design', () => {
-  for (const family of ['mechanical', 'electronic'] as const) {
+test('six elves can finish with robots alone or with both advanced lines using the free Axe', () => {
+  for (const path of toyPaths) {
     const e = new Expedition(6, 301, 'balanced')
     for (let day = 1; day <= 5; day++) {
       const due = demand(e.s.orders)
       if (day >= 3) {
-        assert.equal(due.robot > 0, family === 'mechanical')
-        assert.equal(due.console > 0, family === 'electronic')
+        assert(due.robot > 0)
+        assert.equal(due.console > 0, path.includes('electronic'))
         assert(due.car + due.train + due.bird < [15, 17, 20][day - 3])
       }
-      const result = e.day(['pickaxe', family])
+      const result = e.day(['pickaxe', ...path])
       assert.equal(result.outstanding, 0)
       assert(e.s.owned.includes('axe'))
       assert(!result.unlocks.includes('axe'))

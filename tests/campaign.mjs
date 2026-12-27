@@ -441,7 +441,7 @@ async function decide(d, day, recovery) {
   await shot(red, 'night-' + day.day)
   const revealStarted = red.s.started - tune.tally
   if (day.day === 1) {
-    const selection = recovery ? 'cane' : 'sled'
+    const selection = recovery ? 'cane' : 'walk'
     await buy(red, selection)
     await blue.page.click('[data-ready]')
     await agree(d.crew, (a) => a.s.players[blue.p.id].ready)
@@ -471,7 +471,7 @@ async function decide(d, day, recovery) {
   const preferences = recovery
     ? [[], ['pickaxe', 'mechanical'], ['ribbon'], []][day.day - 1]
     : [
-        ['sled', 'walk'],
+        ['walk', 'sled'],
         ['ribbon'],
         ['pickaxe', 'mechanical', 'electronic', 'bag'],
         ['swiftMill', 'shoes', 'bigChute', 'saw'],

@@ -49,19 +49,19 @@ type Plan = Record<Product, number>
 export const plans: Record<Strategy, Design[]> = {
   balanced: [
     'pickaxe',
-    'electronic',
     'mechanical',
+    'electronic',
     'swiftMill',
     'walk',
     'bag',
     'shoes',
     'bigChute',
   ],
-  bankWisps: ['pickaxe', 'electronic', 'mechanical', 'swiftMill', 'walk', 'bag', 'shoes'],
+  bankWisps: ['pickaxe', 'mechanical', 'electronic', 'swiftMill', 'walk', 'bag', 'shoes'],
   mechanical: ['pickaxe', 'mechanical', 'swiftMill', 'ribbon', 'walk', 'screwdriver', 'shoes'],
   lateVote: ['pickaxe', 'mechanical', 'electronic', 'walk', 'swiftMill', 'bag', 'shoes'],
   debt: ['pickaxe', 'mechanical', 'electronic', 'swiftMill', 'walk', 'bag', 'shoes'],
-  wooden: ['walk', 'shoes', 'bag', 'swiftMill', 'bigChute', 'trap', 'barricade', 'cane'],
+  wooden: ['walk', 'shoes', 'bag', 'swiftMill', 'bigChute', 'barricade', 'trap', 'cane'],
 }
 export const seconds = (ms: number) => Number((ms / 1000).toFixed(2))
 

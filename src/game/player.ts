@@ -1,6 +1,6 @@
 import type { Swing } from './duel.ts'
 import type { Vec } from './geometry.ts'
-import type { GearItem, Item } from './items.ts'
+import { isToy, type GearItem, type Item } from './items.ts'
 import { spawn } from './yard.ts'
 
 export const names = ['Red', 'Blue', 'Green', 'Gold', 'Violet', 'Teal'] as const
@@ -27,6 +27,7 @@ export type Elf = Vec & {
   // Short-lived cues follow player motion and never affect an interaction timer.
   activity?: { at: number; kind: 'deliver' | 'work' | 'blocked' }
   useAt: number
+  useCue: 'handle' | 'wisp' | 'wrap' | null
   swingAt: number
   hitAt: number
   knock: { id: number; at: number; from: Vec & { y: number }; to: Vec } | null
@@ -41,6 +42,17 @@ export type Elf = Vec & {
   boostAt: number
   chopAt: number
   healAt: number
+}
+
+// Send the cue with the gesture. A peer's hand can change before the next
+// frame, and actions with their own effects only need the animation here.
+export function markUse(p: Elf, at: number, cue: Elf['useCue']) {
+  p.useAt = at
+  p.useCue = cue
+}
+export function pickupCue(item: Item | null): Elf['useCue'] {
+  if (item?.kind === 'bundle' && item.items.at(-1) === 'wisp') return 'wisp'
+  return isToy(item) && item.wrap ? 'wrap' : 'handle'
 }
 
 export type Control = Vec & { yaw: number }
@@ -107,6 +119,7 @@ export function newElf(i: number, id = String(i)): Elf {
     sled: 0,
     pushing: false,
     useAt: 0,
+    useCue: null,
     swingAt: 0,
     hitAt: 0,
     knock: null,

@@ -46,7 +46,8 @@ const toy = (name: string, price: number, effect: string, ...requires: Design[])
   station: 'mill',
 })
 
-// Keep the order within each branch deterministic for the six-armed window.
+// A requirement in the same family is the preceding node on the snowflake.
+// Other requirements unlock the materials or recipes that a design uses.
 export const designs: Record<Design, Plan> = {
   basic: paper('basic', 0, 'Wrap a loose toy with unlimited paper.'),
   fancy: paper('fancy', 4, 'Earn +1 per fancy parcel delivered.', 'basic'),
@@ -57,22 +58,24 @@ export const designs: Record<Design, Plan> = {
     'Mechanical toys',
     3,
     'Make robots with wood and ore. Shorter orders from day 3.',
+    'wooden',
     'pickaxe',
   ),
   electronic: toy(
     'Electronic toys',
     4,
     'Consoles. Requires a wisp · Wisp Fen at dusk. Fewer basic orders from day 3.',
-    'pickaxe',
+    'mechanical',
   ),
   swiftMill: toy('Swift mill', 16, 'Shorten new production cycles by 25%.', 'wooden'),
-  bigChute: toy('Long chute', 12, 'Hold six toys at the mill instead of three.', 'wooden'),
+  bigChute: toy('Long chute', 12, 'Hold six toys at the mill instead of three.', 'swiftMill'),
   axe: bench('Tools', 'axe', 0, 'Chop oaks for logs and smaller trees for sticks. Pick up with E.'),
   pickaxe: bench(
     'Tools',
     'pickaxe',
     2,
     'Mine one piece of ore per swing at Split Crown. Pick it up with E.',
+    'axe',
   ),
   saw: bench('Tools', 'saw', 3, 'Click or press C to help with wooden toys.', 'axe'),
   scissors: bench(
@@ -87,21 +90,23 @@ export const designs: Record<Design, Plan> = {
     'screwdriver',
     6,
     'Click or press C to tighten screws on a robot.',
+    'axe',
     'mechanical',
   ),
-  iron: bench('Tools', 'iron', 6, 'Click or press C to solder a console.', 'electronic'),
+  iron: bench('Tools', 'iron', 6, 'Click or press C to solder a console.', 'saw', 'electronic'),
   cane: bench('Weapons', 'cane', 1, 'Quick melee hits and strong knockback.'),
-  sword: bench('Weapons', 'sword', 12, 'Cleave a group of nearby attackers.', 'pickaxe'),
-  bow: bench('Weapons', 'bow', 10, 'Long-range precision shots. Watch for friends.', 'axe'),
-  shotgun: bench('Weapons', 'shotgun', 24, 'A powerful short-range spread.', 'pickaxe'),
-  grenade: bench('Weapons', 'grenade', 9, 'Throw once. Blasts hurt friends too.', 'pickaxe'),
+  sword: bench('Weapons', 'sword', 12, 'Cleave a group of nearby attackers.', 'cane', 'pickaxe'),
+  bow: bench('Weapons', 'bow', 10, 'Long-range precision shots. Watch for friends.', 'cane'),
+  shotgun: bench('Weapons', 'shotgun', 24, 'A powerful short-range spread.', 'sword'),
+  grenade: bench('Weapons', 'grenade', 9, 'Throw once. Blasts hurt friends too.', 'bow', 'pickaxe'),
   barricade: bench('Defenses', 'barricade', 1, 'Block a lane until attackers break through.'),
-  trap: bench('Defenses', 'trap', 4, 'Stun a passing attacker. Resets after 12 s.'),
+  trap: bench('Defenses', 'trap', 4, 'Stun a passing attacker. Resets after 12 s.', 'barricade'),
   turret: bench(
     'Defenses',
     'turret',
     26,
     'Shoot enemies in a forward arc. Aim before placing.',
+    'barricade',
     'pickaxe',
   ),
   walk: {
@@ -111,7 +116,7 @@ export const designs: Record<Design, Plan> = {
     effect: 'All elves move ' + tune.walkGain * 100 + '% faster.',
     requires: [],
   },
-  sled: bench('Mobility', 'sled', 2, 'Haul 16 items and two riders. Steer downhill.', 'axe'),
+  sled: bench('Mobility', 'sled', 2, 'Haul 16 items and two riders. Steer downhill.', 'walk'),
   shoes: {
     family: 'Mobility',
     name: 'Snow shoes',
@@ -169,6 +174,31 @@ export function undoBlock(s: World, d: Design) {
     : undefined
 }
 
+function removeChoice(s: World, d: Design) {
+  const position = s.designOrder.indexOf(d)
+  if (position >= 0) s.designOrder[position] = null
+  delete s.chosen[d]
+}
+
+// Two peers can each make a valid edit against the same window, one
+// refunding a prerequisite while the other buys its child. Only the
+// coordinator repairs the merged choices, before anyone can commit them.
+export function refundInvalidChoices(s: World) {
+  const orphan = () =>
+    designIds.find((k) => s.chosen[k] && designs[k].requires.some((id) => !known(s, id)))
+  let invalid = orphan()
+  if (!invalid || !s.tally) return
+  while (invalid) {
+    removeChoice(s, invalid)
+    invalid = orphan()
+  }
+  // Either peer's balance may have won the merge. Use the bank at the
+  // bell and the original price slots of the remaining purchases.
+  s.bank = s.tally.bank
+  for (const k of designIds) if (s.chosen[k]) s.bank -= price(s, k)
+  for (const p of Object.values(s.players)) p.ready = false
+}
+
 export function edit(s: World, p: Elf, choice: string | undefined, undo: boolean, quote?: number) {
   if (s.phase !== 'snowflake' || !choice || !Object.hasOwn(designs, choice))
     return 'Select a design on the Snowflake'
@@ -177,9 +207,7 @@ export function edit(s: World, p: Elf, choice: string | undefined, undo: boolean
   if (blocked) return blocked
   const cost = price(s, d)
   if (undo) {
-    const position = s.designOrder.indexOf(d)
-    if (position >= 0) s.designOrder[position] = null
-    delete s.chosen[d]
+    removeChoice(s, d)
     s.bank += cost
   } else {
     // Another elf may have bought the last design at the displayed price.

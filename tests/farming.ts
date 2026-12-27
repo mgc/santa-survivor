@@ -41,7 +41,7 @@ export class Farming extends Expedition {
     const { s, t } = this
     const mixed = method === 'mixed'
     const wish: Design[] = []
-    if (mixed) wish.push('pickaxe', 'electronic', 'mechanical')
+    if (mixed) wish.push('pickaxe', 'mechanical', 'electronic')
     if (mixed || method === 'ribbon') wish.push('ribbon')
     wish.push('walk', 'shoes', 'swiftMill', 'bigChute')
     // Keep designated simple builds on wood and their chosen paper until

@@ -9,7 +9,7 @@ import { collectFold, emerging, fold, takeToy } from './machine.ts'
 import { harvestDrop, preparePickup } from './drops.ts'
 import { takeBarrel, store, deposit, place, placement, flightTime } from './inventory.ts'
 import { stage } from './orders.ts'
-import type { Elf } from './player.ts'
+import { markUse, pickupCue, type Elf } from './player.ts'
 import { tune } from './rules.ts'
 import { live, online, type Barrel, type Drop, type World, type Sled } from './world.ts'
 import { bench, mill, chest, wrap, patches, tree, nearby, stickTrees, type Patch } from './yard.ts'
@@ -191,6 +191,7 @@ function harvest(s: World, p: Elf, patch: Patch, coordinator: boolean) {
   if (!p.hand) p.hand = { kind: 'bundle', id: ++s.serial, items: [] }
   if (p.hand.kind !== 'bundle') return full
   p.hand.items.push(patch.item)
+  p.useCue = pickupCue(p.hand)
   s.patches[patch.id]--
 }
 
@@ -224,6 +225,7 @@ function cargo(s: World, p: Elf, v: Sled) {
   if (p.hand) {
     v.cargo.push(p.hand)
     p.hand = null
+    p.useCue = 'handle'
     return
   }
   if (nearChest(s, v)) {
@@ -240,7 +242,10 @@ function cargo(s: World, p: Elf, v: Sled) {
       v.unloadedAt = s.now
     }
     return blocked
-  } else p.hand = v.cargo.pop() ?? null
+  } else {
+    p.hand = v.cargo.pop() ?? null
+    p.useCue = pickupCue(p.hand)
+  }
 }
 
 // Preview and action share one selector. The worker checks again against
@@ -371,7 +376,7 @@ export function use(p: Elf, s: World, site?: string, paper?: string, coordinator
   // E must never start a swing, even if a teammate just took the last
   // drop. Leave the next click or pickup available immediately.
   if (site === undefined && q.patch?.tool) return
-  p.useAt = s.now
+  markUse(p, s.now, null)
   p.aim = bearing(p, q.pos)
   p.face = p.aim
   switch (q.kind) {
@@ -392,6 +397,7 @@ export function use(p: Elf, s: World, site?: string, paper?: string, coordinator
     }
     case 'barrel':
       takeBarrel(s, p, q.barrel!)
+      p.useCue = 'handle'
       break
     case 'drop': {
       const drop = q.drop!
@@ -402,6 +408,7 @@ export function use(p: Elf, s: World, site?: string, paper?: string, coordinator
         p.hand = drop.item
       }
       s.dropped.splice(s.dropped.indexOf(drop), 1)
+      p.useCue = pickupCue(p.hand)
       break
     }
     case 'tree':
@@ -414,14 +421,18 @@ export function use(p: Elf, s: World, site?: string, paper?: string, coordinator
       return harvest(s, p, q.patch!, coordinator)
     case 'mill':
       takeToy(s, p, coordinator)
+      p.useCue = 'handle'
       break
     case 'chest':
       return store(s, p)
     case 'wrap':
-      return s.fold ? collectFold(s, p) : fold(s, p, paper)
+      if (!s.fold) return fold(s, p, paper)
+      p.useCue = 'wrap'
+      return collectFold(s, p)
     case 'sled':
       return cargo(s, p, q.sled!)
     case 'place':
+      p.useCue = 'handle'
       return place(s, p)
   }
 }

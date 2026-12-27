@@ -336,8 +336,8 @@ test('every raw supply survives in the sled, on the snow or in hand through coll
   const t = new Trial(3),
     { s, a, b } = t,
     c = s.players.c
-  s.made = 3
-  t.next('sled')
+  s.made = 5
+  t.next('walk', 'sled')
   t.by('a', { x: 0, z: 7 }, 0, 0)
   a.hand = { id: ++s.serial, kind: 'sled' }
   t.ok('a', 'e', {}, 0)
@@ -382,7 +382,7 @@ test('incapacitated and restored seats can vote at night and after a wipe, but n
   assert.equal(s.phase, 'snowflake')
   assert.equal(a.hp, 0)
   assert.equal(b.hp, 100)
-  t.ok('a', 'buy', { choice: 'sled' })
+  t.ok('a', 'buy', { choice: 'pickaxe' })
   t.ok('a', 'ready')
   assert(a.ready)
   t.game.disconnect('b', s.now)
@@ -541,6 +541,39 @@ test('forced day-one award, shared buy/refund, and a hand-crafted axe after an e
   assert.equal(s.tally, null)
 })
 
+test('snowflake branches require their inner node and can be undone only from the tips', () => {
+  const forks: [Design, Design, ...Design[]][] = [
+    ['walk', 'sled'],
+    ['walk', 'shoes'],
+    ['barricade', 'trap'],
+    ['barricade', 'turret', 'pickaxe'],
+    ['cane', 'sword', 'pickaxe'],
+    ['cane', 'bow'],
+    ['sword', 'shotgun', 'cane', 'pickaxe'],
+    ['bow', 'grenade', 'cane', 'pickaxe'],
+    ['pickaxe', 'scissors'],
+    ['saw', 'iron', 'pickaxe', 'mechanical', 'electronic'],
+    ['mechanical', 'electronic', 'pickaxe'],
+    ['swiftMill', 'bigChute'],
+  ]
+  for (const [inner, outer, ...other] of forks) {
+    const t = new Trial()
+    t.bell()
+    t.reveal()
+    t.s.bank = treeCost()
+    for (const choice of other) t.ok('a', 'buy', { choice })
+    const start = t.s.bank
+    assert.equal(t.send('b', 'buy', { choice: outer }), 'Requires ' + designs[inner].name)
+    assert.equal(t.s.bank, start)
+    t.ok('a', 'buy', { choice: inner })
+    t.ok('b', 'buy', { choice: outer })
+    assert.equal(t.send('a', 'undo', { choice: inner }), 'Undo ' + designs[outer].name + ' first')
+    t.ok('a', 'undo', { choice: outer })
+    t.ok('b', 'undo', { choice: inner })
+    assert.equal(t.s.bank, start)
+  }
+})
+
 test('edits clear votes, dependencies block undo, previous purchases are permanent, and disconnects cannot deadlock readiness', () => {
   const t = new Trial(3),
     { s, game } = t
@@ -548,18 +581,19 @@ test('edits clear votes, dependencies block undo, previous purchases are permane
   t.bell()
   t.reveal()
   const points = s.bank
-  assert.match(t.send('a', 'buy', { choice: 'electronic' })!, /Pickaxe/)
-  for (const choice of ['pickaxe', 'electronic', 'mechanical']) t.ok('a', 'buy', { choice })
+  assert.match(t.send('a', 'buy', { choice: 'mechanical' })!, /Pickaxe/)
+  for (const choice of ['pickaxe', 'mechanical', 'electronic']) t.ok('a', 'buy', { choice })
   assert.equal(
     s.bank,
     points - designs.pickaxe.price - designs.electronic.price - designs.mechanical.price,
   )
   t.ok('a', 'ready')
-  assert.match(t.send('b', 'undo', { choice: 'pickaxe' })!, /Mechanical toys and Electronic toys/)
+  assert.match(t.send('b', 'undo', { choice: 'pickaxe' })!, /Mechanical toys/)
+  assert.match(t.send('b', 'undo', { choice: 'mechanical' })!, /Electronic toys/)
   assert.equal(t.a.ready, true)
-  t.ok('b', 'undo', { choice: 'mechanical' })
-  assert.equal(t.a.ready, false)
   t.ok('b', 'undo', { choice: 'electronic' })
+  assert.equal(t.a.ready, false)
+  t.ok('b', 'undo', { choice: 'mechanical' })
   t.ok('b', 'undo', { choice: 'pickaxe' })
   assert.equal(s.bank, points)
   t.ok('c', 'buy', { choice: 'barricade' })
@@ -711,8 +745,8 @@ test('night prices retain exact refunds, reuse free slots and exclude the starte
     'ribbon',
     'barricade',
     'cane',
-    'shotgun',
-    'iron',
+    'sword',
+    'saw',
     'scissors',
     'bag',
     'walk',

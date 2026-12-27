@@ -46,7 +46,7 @@ function watch(seat) {
 
 async function calls(seat) {
   return seat.page.evaluate(() =>
-    window.readCues().filter((e) => /^caw($|-)/.test(e.name) || e.name === 'wings'),
+    window.readCues().filter((e) => /^caw($|-)/.test(e.name) || (e.name === 'wings' && !e.offset)),
   )
 }
 

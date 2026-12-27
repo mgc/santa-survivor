@@ -11,7 +11,6 @@ import { tallyCues } from './client/tally-timing.ts'
 import { elevation } from './game/terrain.ts'
 import { tune } from './game/rules.ts'
 import { live } from './game/world.ts'
-import { isToy } from './game/items.ts'
 
 export function effects(s: T.Scene) {
   const sounds = audio()
@@ -23,6 +22,10 @@ export function effects(s: T.Scene) {
     const rate = pitch * (heavy ? 0.84 : weapon === 'cane' ? 1.53 : 1.16)
     sounds.play('cinder', (heavy ? 0.59 : 0.37) * vol, rate, side, 0, 0.003, 0.14)
     sounds.play('wrap', (heavy ? 0.55 : 0.62) * vol, rate * 0.94, side, 0.008, 0.415, 0.26)
+  }
+  // One soft, low flutter, trimmed before the next wingbeat.
+  function rustle(vol: number, side: number, rate = 0.76 + Math.random() * 0.12) {
+    sounds.play('wings', vol, rate, side, 0, 0.113, 0.138)
   }
   const count = 512,
     positions = new Float32Array(count * 3),
@@ -250,6 +253,9 @@ export function effects(s: T.Scene) {
         }
         for (const b of state.barrels)
           if (b.explodeAt) sounds.fuse(b.id, b.explodeAt - now, 0.91 * close(b), pan(b))
+        for (const d of state.defenses)
+          if (d.kind === 'trap' && now - d.fireAt < 510 && changed('trap' + d.id, d.fireAt))
+            sounds.play('strike', 0.24 * close(d), 0.85, pan(d), 0, 0, 0.31)
         for (const p of people) {
           const vol = close(p),
             y = elevation(p.x, p.z) + p.y
@@ -263,13 +269,8 @@ export function effects(s: T.Scene) {
             }
           }
           if (changed('use' + p.i, p.useAt) && now - p.useAt < 510) {
-            const wisp = p.hand?.kind === 'bundle' && p.hand.items.at(-1) === 'wisp'
-            const folded = isToy(p.hand) && p.hand.wrap
-            sounds.play(
-              wisp ? 'wisp' : folded ? 'wrap' : 'clack',
-              0.32 * vol,
-              0.9 + Math.random() * 0.24,
-            )
+            if (p.useCue === 'handle') rustle(0.095 * vol, pan(p))
+            else if (p.useCue) sounds.play(p.useCue, 0.32 * vol, 0.9 + Math.random() * 0.24, pan(p))
             burst(p.x + 0.37 * Math.sin(p.aim), y + 0.9, p.z - 0.37 * Math.cos(p.aim), 9, 0.871)
           }
           if (changed('boost' + p.i, p.boostAt) && now - p.boostAt < 410) {
@@ -292,7 +293,7 @@ export function effects(s: T.Scene) {
         for (const v of state.sleds) {
           const age = now - (v.unloadedAt ?? 0)
           if (v.unloadedAt && age >= 585 && age < 1030 && changed('unload' + v.id, v.unloadedAt)) {
-            sounds.play('clack', 0.624 * close(chest), 0.69)
+            rustle(0.19 * close(chest), pan(chest), 0.59)
             burst(chest.x, 1.179, chest.z, 41, 1.482)
           }
         }
@@ -301,7 +302,9 @@ export function effects(s: T.Scene) {
           sounds.play('mill', 0.65 / (1 + 0.052 * dist(me, mill)))
         if (changed('output', state.made)) {
           burst(mill.x, 0.92, mill.z + 0.29, 43, 1.75)
-          sounds.play('clack', 0.57 * close(mill), 0.67)
+          // Only a toy that lands in the chute gets a mechanical tap.
+          if (state.mill.output.length)
+            sounds.play('clack', 0.29 * close(mill), 0.67, pan(mill), 0, 0.11, 0.12)
         }
         if (changed('parked', state.parked.length) && state.parked.length)
           burst(tree.x, 5.8, tree.z, 90, 3.7)
@@ -519,6 +522,10 @@ export function effects(s: T.Scene) {
               sounds.play('strike', 0.21 * vol, 1.94 * jitter, side + 0.32, 0.24, 0, 0.34)
             }
             break
+          case 'hit':
+            // A single shot or blast can produce several impact flashes.
+            burst(f.x, y + (f.height ?? 0.68), f.z, 16, 1.67)
+            break
           default: {
             const clip = {
               wood: 'chop',
@@ -527,7 +534,6 @@ export function effects(s: T.Scene) {
               shotgun: 'shot',
               turret: 'shot',
               revive: 'wisp',
-              hit: 'clack',
             } as const
             sounds.play(
               clip[f.kind],

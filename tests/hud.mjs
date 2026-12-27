@@ -500,15 +500,16 @@ try {
   await fit('#tally .panel')
   await shot('first-tally')
   t.advance(tune.tally)
-  await visible('[data-buy="sled"]')
+  await visible('[data-buy="walk"]')
   await text('.night-head h1', 'Dream Upgrades')
   await text('#planning', 'Recommended upgrade')
-  await visible('#planning [data-select="sled"] .i-sled')
-  await visible('[data-node="sled"][aria-pressed="true"]')
+  await visible('#planning [data-select="walk"] .i-walk')
+  await visible('[data-node="walk"][aria-pressed="true"]')
+  await visible('[data-node="sled"].locked')
   await visible('[data-node="axe"].owned')
   await wait(1100)
   await shot('first-night')
-  mark('Dream Upgrades opens with the sled highlighted and a matching recommendation')
+  mark('Dream Upgrades points to Walk faster before the sled')
 
   const all = await page.locator('[data-node]').evaluateAll((nodes) =>
     nodes.map((btn) => {
@@ -552,6 +553,18 @@ try {
   await click('[data-undo="pickaxe"]')
   await text('#team-points', '100')
   mark('Cross-player refund shows buyer, lists dependents and restores points')
+  await click('[data-node="sled"]')
+  assert(await page.isDisabled('[data-buy="sled"]'))
+  await click('#plan [data-select="walk"]')
+  await click('[data-buy="walk"]')
+  await visible('[data-node="sled"].available')
+  await click('#planning [data-select="sled"]')
+  await click('[data-buy="sled"]')
+  await text('#plan', 'Chosen tonight')
+  await click('[data-node="walk"]')
+  assert(await page.isDisabled('[data-undo="walk"]'))
+  await text('#plan', 'Undo first Sled')
+  mark('Buying Walk faster opens the sled and the sled prevents an early refund')
   for (const d of [
     'pickaxe',
     'mechanical',
@@ -559,23 +572,21 @@ try {
     'saw',
     'ribbon',
     'barricade',
-    'bow',
+    'cane',
+    'sword',
     'shotgun',
-    'sled',
-    'iron',
-    'scissors',
   ])
     await buy(d)
-  await text('#team-points', '36 team points')
+  await text('#team-points', '39 team points')
   await text('#rates', 'Prices include +6 points.')
   await click('[data-node="trap"]')
   await text('#plan', 'Unlock · 10 points')
   await click('[data-buy="trap"]')
   await text('#plan', 'Undo · +10 points')
-  await text('#team-points', '26 team points')
+  await text('#team-points', '29 team points')
   await shot('price')
   await click('[data-undo="trap"]')
-  await text('#team-points', '36 team points')
+  await text('#team-points', '39 team points')
   mark(
     'A late design shows its full cost, warns about the next increase and refunds the exact points',
   )

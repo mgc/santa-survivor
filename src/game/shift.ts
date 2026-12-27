@@ -16,7 +16,7 @@ import { stationAt, use } from './interaction.ts'
 import { above, board, lift, moveSleds, release, syncStacks } from './hauling.ts'
 import { boost, cancel, craft, finishJobs, fold, queue, start } from './machine.ts'
 import { syncBarrels, drop, equip, recover, releaseHand, snatch, store, take } from './inventory.ts'
-import { edit, commit } from './designs.ts'
+import { edit, commit, refundInvalidChoices } from './designs.ts'
 import { isDifficulty } from './difficulty.ts'
 import { walk } from './movement.ts'
 import { weapons } from './items.ts'
@@ -152,6 +152,7 @@ export class Shift {
     if (!this.coordinator) return
     const s = this.s,
       crew = online(s)
+    if (s.phase === 'snowflake') refundInvalidChoices(s)
     if (!crew.length || crew.some((p) => !p.ready)) return
     if (s.phase === 'snowflake') {
       commit(s)

@@ -184,7 +184,7 @@ const report = {
     orders:
       'Every earlier line is owed. Committed knowledge varies across six synthetic sets. Does not award points or buy designs.',
     finalVotes:
-      'Four full campaigns per crew size using seed 301. Buy Pickaxe and Walk as points allow. Identical deliveries, weather, supplies, score and depletion through the fourth bell. Only the final vote changes. Mill seconds exclude waiting for materials. An electronic order still requires a trip at dusk.',
+      'Three full campaigns per crew size using seed 301. Buy Pickaxe and Walk as points allow. Identical deliveries, weather, supplies, score and depletion through the fourth bell. Only the final vote changes. Mill seconds exclude waiting for materials. An electronic order still requires a trip at dusk.',
     dusk: 'Day four storms with ore in the chest. One console with no saved wisps, then three owed and one new with three or four saved. No help clicks or speed designs. The courier leaves the workshop at first glow. Deposit, delivery and time left at the bell are in seconds.',
     hauls:
       'Isolated fixture with prebuilt equipment at the lane. Same tree and ledger. The loaded return has two riders. Totals include harvesting and chest unloading.',

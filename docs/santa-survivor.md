@@ -224,36 +224,38 @@ After tally on nights 1–4 a positive balance opens **Dream Upgrades**. An empt
 
 **Dream Upgrades** is the screen’s title. [Frost on Glass](design/frost-on-glass.md) is the visual treatment. While the elves sleep, one six-armed snowflake on the cabin window shows the shared designs. The legend reads **Available**, **Proposed** and **Unlocked**. Select a node to see price, requirements and benefit.
 
-The left panel shows tomorrow’s maximum new order and any unfinished toys separately. On night one it recommends **Sled** and explains how to build it or save for it. Nights two and three show how toy designs reduce the next goal. On night four, the crew sees an affordable weapon or defense and a toy unlock where available, with a reminder to finish the list or prepare to fight.
+The left panel shows tomorrow’s maximum new order and any unfinished toys separately. On night one it recommends **Walk faster**, then **Sled**. Nights two and three show how toy designs reduce the next goal. On night four, the crew sees an affordable weapon or defense and a toy unlock where available, with a reminder to finish the list or prepare to fight.
 
 ### Unlock inventory
 
 The crew starts with **Wooden toys, Basic paper and Axe**. A design gives the team permission to craft any number of physical units, each paid for separately.
 
+Follow the lines from the center of the snowflake. Each node opens the next choices along its line. At a fork either path is available once the shared node and any listed requirements on other arms are unlocked.
+
 | Branch | Design and base point price | Requirement and effect |
 |---|---|---|
 | Wrapping | Fancy paper 4 · Ribbon 5 · Gift bag 3 | Each branches from Basic paper. See [fold times and bonuses](#wrapping-paper-station). |
-| Toys | Mechanical toys 3 · Electronic toys 4 | Each requires Pickaxe. Learn robots and consoles independently. |
-| Toys | Swift mill 16 · Long chute 12 | Both branch from Wooden toys. Shorter cycles or six output spaces. |
+| Toys | Mechanical toys 3 · Electronic toys 4 | Mechanical toys require Wooden toys and Pickaxe. Learn robots before consoles. |
+| Toys | Swift mill 16 · Long chute 12 | Swift mill follows Wooden toys and shortens cycles. Long chute follows Swift mill and adds three output spaces. |
 | Mobility | Walk faster 4 · Snow shoes 13 | +20% base speed for all elves. Snow shoes require Walk faster, appear on the elves and add another 30% of base speed off the deck. |
 
 | Workbench design | Base points | Requires | Per unit |
 |---|---:|---|---|
 | Axe | Starting | — | 2 sticks + 1 stone |
-| Pickaxe | 2 | — | 1 stick + 2 stones |
+| Pickaxe | 2 | Axe | 1 stick + 2 stones |
 | Saw | 3 | Axe | 1 wood + 2 stones |
 | Scissors | 4 | Pickaxe | 1 stick + 1 ore |
-| Screwdriver | 6 | Mechanical toys | 1 wood + 1 ore |
-| Soldering iron | 6 | Electronic toys | 2 ore + 1 stone |
-| Sled | 2 | Axe | 3 wood + 1 stick |
+| Screwdriver | 6 | Axe and Mechanical toys | 1 wood + 1 ore |
+| Soldering iron | 6 | Saw and Electronic toys | 2 ore + 1 stone |
+| Sled | 2 | Walk faster | 3 wood + 1 stick |
 | Sharpened candy cane | 1 | — | 1 stick + 1 berry |
-| Sword | 12 | Pickaxe | 1 wood + 1 ore |
-| Bow | 10 | Axe | 2 sticks + 1 wood |
-| Shotgun | 24 | Pickaxe | 2 wood + 3 ore |
-| Grenade | 9 | Pickaxe | 1 icicle + 1 ore |
+| Sword | 12 | Sharpened candy cane and Pickaxe | 1 wood + 1 ore |
+| Bow | 10 | Sharpened candy cane | 2 sticks + 1 wood |
+| Shotgun | 24 | Sword | 2 wood + 3 ore |
+| Grenade | 9 | Bow and Pickaxe | 1 icicle + 1 ore |
 | Barricade | 1 | — | 1 wood + 1 stick |
-| Trap | 4 | — | 2 sticks + 1 stone |
-| Turret | 26 | Pickaxe | 2 wood + 2 ore |
+| Trap | 4 | Barricade | 2 sticks + 1 stone |
+| Turret | 26 | Barricade and Pickaxe | 2 wood + 2 ore |
 
 ### Spending together
 
@@ -346,7 +348,7 @@ Click to capture the mouse or drag to look around. **X** closes a menu and resum
 | Try this with friends | Expected result |
 |---|---|
 | Make a car, drop it, have another elf wrap it and slap the carrier at the roots. | A single wrapped parcel is recoverable. Only deliberate delivery moves the order. |
-| With two elves on Easy, complete day one with no toys, then repeat with three cars, a train and a pine bird delivered in basic paper. | The first crew earns one point and owes five toys. The second earns six. Both already know Axe. Sled costs two. |
+| With two elves on Easy, complete day one with no toys, then repeat with three cars, a train and a pine bird delivered in basic paper. | The first crew earns one point and owes five toys. The second earns six, enough for Walk faster and then Sled. Both already know Axe. |
 | Leave a fancy gift on the shelf overnight, then deliver it as an extra. | Production scores on the first day. Extra and quality score on the second. |
 | Leave a mill cycle and a fold unfinished at the bell. | Both resume in the morning without another charge. Neither gift counted as delivered. |
 | Make up an earlier miss on Christmas Eve. Repeat with the same score and one missing car. | The clear list earns Vacation. The outstanding car starts the siege. |

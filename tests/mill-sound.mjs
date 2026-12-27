@@ -178,7 +178,8 @@ try {
     assert.equal(row.clockwork, 1)
     assert.equal(row.flywheel, 1)
     assert.equal(row.mill, 2)
-    assert(row.chop >= 1 && row.clack >= 2)
+    assert(row.chop >= 1)
+    assert.equal(row.clack, 2, 'one tap per toy landing in the chute')
     counts.push(row)
   }
   note('Two consecutive jobs reuse one source per layer, then fade to silence.')

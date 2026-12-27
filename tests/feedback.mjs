@@ -194,6 +194,12 @@ try {
   await both((a) => a.s.players[red.p.id].hp === 50, 'revive')
   await shots(crew, 'rescue')
   await hear('wisp')
+  for (const a of crew) {
+    const cues = await count(a)
+    assert(cues.includes('shot'))
+    assert(!cues.includes('clack'), 'shots and revives have their own sounds')
+    assert(!cues.includes('wings'), 'no pickup rustle on a revive')
+  }
   await sleep(1200)
   t.change((s) => {
     s.enemies = []
@@ -275,7 +281,7 @@ try {
     [4, 11, 0],
   ])
   t.change((s) => {
-    s.made = 4
+    s.made = 5
     for (let i = 0; i < 4; i++) stage(s, { kind: 'car', id: ++s.serial, wrap: 'basic' })
   })
   // The two fuse escapes can run into the last 31 s of the new dusk.
@@ -302,6 +308,8 @@ try {
   )
   await sleep(2850)
   await shot(red, 'lullaby')
+  await red.page.click('[data-buy=walk]')
+  await red.page.click('#planning [data-select=sled]')
   await red.page.click('[data-buy=sled]')
   await both((a) => !!a.s.chosen.sled, 'sled')
   await sleep(3570)
@@ -330,7 +338,7 @@ try {
   t.change((s, [a]) => {
     a.hand = { kind: 'shotgun', id: ++s.serial }
     // Run out of the fixed coal circle with the two movement upgrades.
-    s.owned.push('walk', 'shoes')
+    s.owned.push('shoes')
     s.enemies = s.enemies.filter((e) => e.kind === 'santa')
   })
   const boss = () => red.s.enemies.find((e) => e.kind === 'santa')

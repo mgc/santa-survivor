@@ -20,7 +20,7 @@ import {
   tune,
 } from './driver.mjs'
 import { timberTarget } from '../src/game/timber.ts'
-import { bench, forest, smallTrees, mill, wrap } from '../src/game/yard.ts'
+import { bench, forest, smallTrees, mill, patches, wrap } from '../src/game/yard.ts'
 import { free } from '../src/game/movement.ts'
 import { emergenceMs } from '../src/game/machine.ts'
 
@@ -35,6 +35,27 @@ try {
     console.log('✓', text)
   }
   const both = (check, why, timeout = 3200) => agree(d.crew, check, timeout, why)
+  // Keep the mill's own completion sound separate from interaction feedback.
+  const actionSounds = () =>
+    Promise.all(
+      d.crew.map((a) =>
+        a.page.evaluate(() =>
+          window
+            .readCues()
+            .filter((e) => ['wrap', 'clack', 'chop', 'strike', 'wings'].includes(e.name))
+            .map((e) => e.name),
+        ),
+      ),
+    )
+  async function checkSounds(before, expected) {
+    let after
+    await untilAsync(async () => {
+      after = await actionSounds()
+      return after.every((heard, i) => heard.length >= before[i].length + expected.length)
+    }, 2000)
+    for (const [i, heard] of after.entries())
+      assert.deepEqual(heard.slice(before[i].length), expected, d.crew[i].p.name)
+  }
   const near = async (a, pos, dx = 0, dz = 1.78) => {
     const spot = { x: pos.x + dx, z: pos.z + dz }
     t.pose(a.i, spot.x, spot.z, a.p.yaw)
@@ -126,6 +147,9 @@ try {
   const hear = (v) => v.level > 0.1 && v.rms > 0.0001 && v.master > 0.8
   const silent = (v) => v.level < 0.0001 && v.rms < 0.00003
   assert.equal(await probe(winner), null)
+  const beforeWrap = await actionSounds()
+  for (const heard of beforeWrap)
+    assert(!heard.includes('clack'), 'early handoff bypasses the chute')
   await key(winner, 'e')
   await both((a) => a.s.fold?.toy.id === job.id, 'fold started')
   await Promise.all([
@@ -142,6 +166,7 @@ try {
   await both((a) => a.s.players[winner.p.id]?.hand?.wrap === 'basic', 'finished wrap', 4000)
   await Promise.all([measure(winner, 'finished', silent), measure(other, 'finishedWest', silent)])
   assert.equal(winner.p.hand.id, job.id)
+  await checkSounds(beforeWrap, ['wrap'])
   note(
     'Paper rustle reaches both speakers, follows listener position and independent mute, then fades when wrapping ends.',
   )
@@ -209,15 +234,17 @@ try {
     return (
       smallTrees.has(q.id) &&
       free({ ...q, x: q.x + 1.51 }, 0.5, red.s) &&
+      free({ x: q.x - 3, z: q.z + 2 }, 0.55, red.s) &&
       free(pos, 0.55, red.s) &&
       target(pos, red.s)?.patch?.id === q.id
     )
   })
   assert(pine)
-  await near(red, pine, 0, 1.7)
+  await Promise.all([near(red, pine, 0, 1.7), near(blue, pine, -3, 2)])
   await red.page.locator('#prompt').filter({ hasText: 'Chop sticks' }).waitFor()
   await red.page.locator('#guide:visible').filter({ hasText: 'Wood' }).waitFor()
   await shot(red, 'small-tree')
+  const beforeChop = await actionSounds()
   for (let i = 1; i <= 4; i++) {
     await until(() => red.s.now - red.p.chopAt >= tune.chopDelay)
     if (i === 2) {
@@ -246,9 +273,23 @@ try {
   await red.page.locator('#prompt').filter({ hasText: 'Pick up stick' }).waitFor()
   await sleep(400)
   await shot(red, 'small-stump')
+  await checkSounds(beforeChop, Array(5).fill('chop'))
+  const beforePickup = await actionSounds()
   await key(red, 'e')
   await both((a) => a.s.players[red.p.id].hand?.items?.[0] === 'stick', 'picked up a stick')
+  await checkSounds(beforePickup, ['wings'])
   note('Both players see a notch, a falling spruce, four sticks and a loose stick pickup.')
+  await key(red, 'x')
+  await key(red, '3')
+  await until(() => red.p.hand?.kind === 'pickaxe')
+  const vein = patches.find((q) => q.id === 'ore0')
+  await Promise.all([near(red, vein), near(blue, vein, 3, 2)])
+  await red.page.locator('#prompt').filter({ hasText: 'Mine ore' }).waitFor()
+  const beforeMine = await actionSounds()
+  await key(red, 'c')
+  await both((a) => a.s.patches[vein.id] === vein.capacity - 1, 'mined ore')
+  await checkSounds(beforeMine, ['strike'])
+  note('Both players hear the fold, axe and pickaxe alone, with a soft rustle for pickup.')
   // Interrupt a long fold mid-note. A completed wrap also silences the
   // lane above, but a phase transition must not leave it playing either.
   await near(blue, wrap)

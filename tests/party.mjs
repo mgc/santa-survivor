@@ -388,7 +388,7 @@ export async function party(d, report) {
       ['ribbon', 'walk'],
       ['sled', 'pickaxe', 'barricade', 'trap', 'saw'],
       ['swiftMill', 'scissors'],
-      ['turret', 'bow'],
+      ['turret', 'cane', 'bow'],
     ],
   })
   await Promise.all([watch(d, report), stress(d.crew, report, 3300)])

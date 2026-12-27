@@ -319,7 +319,10 @@ async function windowScene(d, t) {
       'axe',
       'pickaxe',
       'screwdriver',
+      'walk',
       'sled',
+      'cane',
+      'sword',
     ]
     s.score = 68
     s.delivered = 29

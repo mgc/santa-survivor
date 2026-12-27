@@ -230,10 +230,10 @@ export async function quartet(d, report) {
     finale: repay ? 'vacation' : 'siege',
     work: (d, log) => work(d, log, repay),
     plan: [
-      ['ribbon', 'pickaxe', 'barricade'],
+      ['ribbon', 'pickaxe', 'barricade', 'cane'],
       ['mechanical', 'walk', 'bow', 'trap', 'swiftMill'],
-      ['shotgun'],
-      ['electronic', 'iron', 'shoes'],
+      ['sword', 'shotgun'],
+      ['electronic', 'saw', 'iron', 'shoes'],
     ],
   })
   const last = report.days.at(-1)

@@ -275,6 +275,7 @@ test('stale pickups and missed snatches never release tools, successful ones pre
   s.shelf.push(saw)
   t.ok('a', 'take', { id: saw.id })
   assert.equal(a.hand, saw)
+  assert.equal(a.useCue, 'handle')
   assert.equal(s.dropped[0].item, tool)
   t.by('a', { x: 0, z: 4 })
   t.by('b', a, 0, -1.4)
@@ -282,6 +283,7 @@ test('stale pickups and missed snatches never release tools, successful ones pre
   t.ok('a', 'snatch')
   assert.equal(b.hand, null)
   assert.equal(a.hand, cone)
+  assert.equal(a.useCue, null)
   assert.equal(s.dropped[1].item, saw)
 })
 
@@ -313,7 +315,27 @@ test('a full belt cannot obstruct a valid chop, a barrel pickup or parcel collec
   s.fold = { toy, owner: 'b', wrap: 'basic', finish: s.now, duration: tune.fold }
   t.ok('a', 'e')
   assert.equal(a.hand, toy)
+  assert.equal(a.useCue, 'wrap')
   assert.equal(s.dropped.at(-1)?.item, blade)
+})
+
+test('a simultaneous axe strike leaves the other player’s wisp cue intact', () => {
+  const t = new Trial()
+  const { s, a, b } = t
+  const wisp = patches.find((q) => q.item === 'wisp')!
+  const oak = patches.find((q) => q.tool === 'axe')!
+  s.patches[wisp.id] = 1
+  t.by('a', wisp, 0, 0)
+  t.by('b', oak)
+  b.hand = { kind: 'axe', id: ++s.serial }
+  t.ok('a', 'e')
+  t.ok('b', 'click', { choice: oak.id }, b.yaw, 0)
+  assert.equal(b.chopAt, a.useAt)
+  assert.equal(b.useCue, null)
+  assert.equal(a.useCue, 'wisp')
+  t.by('a', chest)
+  t.ok('a', 'e')
+  assert.equal(a.useCue, 'handle')
 })
 
 test('every small tree yields four loose sticks and no timber, even with a teammate collecting', () => {

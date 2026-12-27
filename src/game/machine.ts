@@ -15,7 +15,7 @@ import {
 } from './items.ts'
 import { recipes, crafts, type Cost } from './recipes.ts'
 import { latestPaper } from './designs.ts'
-import type { Elf } from './player.ts'
+import { markUse, type Elf } from './player.ts'
 import type { World } from './world.ts'
 import { tune } from './rules.ts'
 import { above } from './hauling.ts'
@@ -193,7 +193,7 @@ export function craft(s: World, p: Elf, choice?: string, qty = 1) {
     if (p.hand) s.dropped.push({ ...landing(p, p, s), from: { ...bench }, at: s.now, item })
     else p.hand = item
   }
-  p.useAt = s.now
+  markUse(p, s.now, 'handle')
 }
 
 export function foldTime(choice: Finish) {
@@ -214,7 +214,7 @@ export function fold(s: World, p: Elf, choice: string = latestPaper(s)) {
     s.fold.slot = slot
     p.pack[slot] = null
   }
-  p.useAt = s.now
+  markUse(p, s.now, null)
 }
 export function collectFold(s: World, p: Elf) {
   const t = s.fold?.toy

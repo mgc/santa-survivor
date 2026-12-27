@@ -23,8 +23,7 @@ import { icon } from './icons.ts'
 import { count, el, html, points, txt, votes, type Send } from './signs.ts'
 
 const arms: Family[] = ['Wrapping', 'Toys', 'Tools', 'Weapons', 'Defenses', 'Mobility']
-// Position forks independently of the prerequisite graph. For example both
-// advanced toy recipes point across the glass to Pickaxe on the Tools arm.
+// Coordinates along each arm, before rotating the whole branch into place.
 const positions: Record<Design, [number, number]> = {
   basic: [0, 104],
   fancy: [-54, 179],
@@ -94,23 +93,14 @@ function filigree() {
   }
   const lines = designIds
     .map((k) => {
-      const [x, y] = positions[k],
-        a = arms.indexOf(designs[k].family) * 60
-      return (
-        '<path data-line="' +
-        k +
-        '" transform="rotate(' +
-        a +
-        ')" d="M0 0V-105L' +
-        x * 0.52 +
-        ' -' +
-        (y * 0.55 + 47) +
-        'L' +
-        x +
-        ' -' +
-        y +
-        '"/>'
-      )
+      const { family, requires } = designs[k]
+      const parent = requires.find((id) => designs[id].family === family)
+      const [px, py] = parent ? positions[parent] : [0, 0]
+      const [x, y] = positions[k]
+      // The short arms share a little more stem before the second fork.
+      const bend = y === 210 ? 'V-155' : ''
+      const path = `M${px} ${-py}${bend}L${x} ${-y}`
+      return `<path data-line="${k}" transform="rotate(${arms.indexOf(family) * 60})" d="${path}"/>`
     })
     .join('')
   return (
@@ -196,27 +186,44 @@ function legend() {
   )
 }
 
+// The first suggestion can take the last slot at the current price.
+function reserveCost(s: World, id: Design) {
+  const designOrder = [...s.designOrder]
+  designOrder[nextDesign(s)] = id
+  return { ...s, designOrder, bank: s.bank - price(s, id) }
+}
+function mobilityPick(s: World) {
+  return known(s, 'walk') ? 'sled' : 'walk'
+}
 function sledTip(s: World) {
+  const id = mobilityPick(s)
   const chosen = known(s, 'sled')
-  const cost = price(s, 'sled')
-  const tip = chosen
-    ? 'Craft it tomorrow at the Workbench.'
-    : cost > s.bank
-      ? 'Save your points for another night.'
-      : 'Unlock tonight and craft it tomorrow.'
+  const cost = price(s, id)
+  const tip =
+    id === 'walk'
+      ? 'Unlock Walk faster first, then get the Sled for ' +
+        points(price(reserveCost(s, id), 'sled')) +
+        '.'
+      : chosen
+        ? 'Craft it tomorrow at the Workbench.'
+        : cost > s.bank
+          ? 'Save your points for another night.'
+          : 'Unlock tonight and craft it tomorrow.'
   return (
     '<div class="eyebrow">' +
     (chosen ? 'Bought tonight' : 'Recommended upgrade') +
-    '</div><button class="suggestion" data-select="sled">' +
-    icon('sled') +
-    'Sled <b>' +
+    '</div><button class="suggestion" data-select="' +
+    id +
+    '">' +
+    icon(id) +
+    designs[id].name +
+    ' <b>' +
     (chosen ? icon('tick') : points(cost)) +
-    '</b></button>' +
-    '<p>Haul ' +
-    tune.sledCapacity +
-    ' items in one trip. ' +
+    '</b></button><p>' +
     tip +
-    '</p>'
+    ' Haul ' +
+    tune.sledCapacity +
+    ' items in one trip.</p>'
   )
 }
 
@@ -231,9 +238,7 @@ function lastNightPicks(s: World) {
 
   // Reserve the recipe's slot when possible, including any price rise on the next purchase.
   if (toy) {
-    const designOrder = [...s.designOrder]
-    designOrder[nextDesign(s)] = toy
-    const afterToy = { ...s, designOrder, bank: s.bank - price(s, toy) }
+    const afterToy = reserveCost(s, toy)
     const pair = gear.find((id) => !buyBlock(afterToy, id))
     if (pair) return { gear: pair, toy }
   }
@@ -306,9 +311,11 @@ function tomorrow(s: World, crew: number) {
       ' toys</b></button>'
     )
   }
-  const hint = known(s, 'pickaxe')
-    ? ''
-    : '<small>Both require the <button data-select="pickaxe">Pickaxe ↗</button></small>'
+  const hint = !known(s, 'pickaxe')
+    ? '<small>Start with the <button data-select="pickaxe">Pickaxe ↗</button></small>'
+    : !mechanical
+      ? '<small>Unlock Mechanical toys first.</small>'
+      : ''
   return (
     heading +
     '<div class="eyebrow">' +
@@ -457,7 +464,7 @@ function frame(s: World) {
 
 export function snowflake(send: Send) {
   const host = el('#snowflake')
-  let selected: Design = 'sled'
+  let selected: Design = 'walk'
   let drawn = -1,
     lastState = '',
     lastVotes = '',
@@ -482,7 +489,7 @@ export function snowflake(send: Send) {
       const picks = s.day === 4 ? lastNightPicks(s) : undefined
       selected =
         s.day === 1
-          ? 'sled'
+          ? mobilityPick(s)
           : (picks?.gear ?? picks?.toy ?? designIds.find((k) => !buyBlock(s, k)) ?? 'sled')
       lastState = lastVotes = lastCrew = ''
     }

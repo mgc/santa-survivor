@@ -197,10 +197,10 @@ try {
       'electronic',
       'saw',
       'ribbon',
+      'cane',
       'bow',
+      'sword',
       'shotgun',
-      'sled',
-      'iron',
       'scissors',
     )
     s.designOrder = s.owned.slice(3)
@@ -208,16 +208,16 @@ try {
   await until((d) => d.s.bank === 60 && d.s.designOrder.length === 10)
   red.blocked = []
   blue.blocked = []
-  red.send('buy', { choice: 'trap', price: 4 })
+  red.send('buy', { choice: 'walk', price: 4 })
   await until((d) => d.s.designOrder.length === 11 && d.s.bank === 56)
   blue.send('buy', { choice: 'barricade', price: 1 })
   await until(() => blue.blocked.some((r) => r.startsWith('Price changed')))
   assert.deepEqual(red.s.chosen, blue.s.chosen)
-  assert.deepEqual(Object.keys(red.s.chosen), ['trap'])
+  assert.deepEqual(Object.keys(red.s.chosen), ['walk'])
   blue.send('buy', { choice: 'barricade', price: 7 })
   await until((d) => d.s.bank === 49)
-  red.send('undo', { choice: 'trap' })
-  await until((d) => d.s.bank === 53 && !d.s.chosen.trap)
+  red.send('undo', { choice: 'walk' })
+  await until((d) => d.s.bank === 53 && !d.s.chosen.walk)
   blue.send('undo', { choice: 'barricade' })
   await until((d) => d.s.bank === 60)
   passed('A stale quote requires a retry and both peers see the exact refund')

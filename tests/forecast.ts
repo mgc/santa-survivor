@@ -20,7 +20,7 @@ const builds: Design[][] = [
 // only which toy designs the elves buy immediately before Christmas Eve.
 export function finalDesigns(crew: number) {
   const seed = 301
-  const families: Design[][] = [[], ['mechanical'], ['electronic'], ['mechanical', 'electronic']]
+  const families: Design[][] = [[], ['mechanical'], ['mechanical', 'electronic']]
   const base: Design[] = ['pickaxe', 'walk']
   let history: unknown
   return families.map((choices) => {

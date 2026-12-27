@@ -2,7 +2,7 @@ import { dist, forward, type Vec } from './geometry.ts'
 import { canStow, isDefense, type Item } from './items.ts'
 import { closestElf, above } from './hauling.ts'
 import { clear, free, posts } from './movement.ts'
-import type { Elf } from './player.ts'
+import { markUse, pickupCue, type Elf } from './player.ts'
 import { tune } from './rules.ts'
 import { deck, elevation } from './terrain.ts'
 import { patches, spawn, tree } from './yard.ts'
@@ -42,7 +42,8 @@ export function snatch(s: World, p: Elf) {
   }
   p.hand = q.hand
   q.hand = null
-  p.useAt = q.hitAt = s.now
+  q.hitAt = s.now
+  markUse(p, s.now, null)
 }
 
 export function deposit(s: World, item: Item) {
@@ -64,14 +65,14 @@ export function store(s: World, p: Elf) {
     p.hand = item
     return reason
   }
-  p.useAt = s.now
+  markUse(p, s.now, 'handle')
 }
 export function take(s: World, p: Elf, id?: number) {
   const i = s.shelf.findIndex((t) => t.id === id)
   if (i < 0) return 'Item already taken'
   if (!preparePickup(s, p)) return 'Empty your hands first'
   p.hand = s.shelf.splice(i, 1)[0]
-  p.useAt = s.now
+  markUse(p, s.now, pickupCue(p.hand))
 }
 
 export type Placement = Vec & { yaw: number; blocked?: string }

@@ -30,6 +30,7 @@ function pose(p: Elf, now: number, sled?: Sled) {
     swingAt,
     impactAt,
     useAt,
+    useCue,
     chopAt,
     boostAt,
   } = p
@@ -58,6 +59,7 @@ function pose(p: Elf, now: number, sled?: Sled) {
     swingAt,
     impactAt,
     useAt,
+    useCue,
     chopAt,
     boostAt,
     ...(p.activity && now - p.activity.at < 2_000 ? { activity: p.activity } : {}),

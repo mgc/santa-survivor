@@ -250,7 +250,7 @@ test('the starter Workbench builds defenses, paid twice for two kits, X leaves l
   const t = new Trial(),
     { s, a } = t
   s.made = 4
-  t.next('trap', 'barricade')
+  t.next('barricade', 'trap')
   assert(hasBench(s))
   s.stock.stick = 4
   s.stock.stone = 2

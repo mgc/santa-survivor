@@ -7,6 +7,7 @@ import { Shift } from '../src/game/shift.ts'
 import { spawnEnemy } from '../src/game/combat.ts'
 import { perched } from '../src/game/crows.ts'
 import { strike } from '../src/game/damage.ts'
+import { edit } from '../src/game/designs.ts'
 import { newElf } from '../src/game/player.ts'
 import { timberSites, timberPose, alongBole } from '../src/game/timber.ts'
 import { bearing } from '../src/game/geometry.ts'
@@ -123,6 +124,42 @@ test('a concurrent takeoff cannot bring shot crows back or carry a kill into a r
   })
   assert.deepEqual(peer(A.merge(retry, kills)).replica.s.crows, g.s.crows)
 })
+test('a refund racing a snowflake purchase cancels only the broken branch on both peers', () => {
+  const g = room()
+  g.s.made = 12
+  g.advance(g.s.deadline)
+  g.advance(g.s.deadline)
+  assert.equal(g.s.phase, 'snowflake')
+  const red = g.s.players.red
+  assert.equal(edit(g.s, red, 'barricade', false), undefined)
+  assert.equal(edit(g.s, red, 'walk', false), undefined)
+  const base = A.from(createDoc(g, 'red'))
+  const refund = peer(base)
+  const purchase = peer(base)
+  const a = refund.replica.s,
+    b = purchase.replica.s
+  assert.equal(edit(a, a.players.red, 'walk', true), undefined)
+  assert.equal(edit(b, b.players.blue, 'sled', false), undefined)
+  const left = commit(A.clone(base), refund.projection, refund.replica)
+  const right = commit(A.clone(base), purchase.projection, purchase.replica)
+  for (const [first, second] of [
+    [left, right],
+    [right, left],
+  ]) {
+    const merged = A.merge(A.clone(first), A.clone(second))
+    const { replica, projection } = peer(merged)
+    replica.localSeat = 'red'
+    replica.coordinator = true
+    replica.step(replica.s.now + 33)
+    const synced = peer(commit(merged, projection, replica)).replica.s
+    for (const s of [replica.s, synced]) {
+      assert.deepEqual(s.chosen, { barricade: 'Red' })
+      assert.deepEqual(s.designOrder, ['barricade', null, null])
+      assert.equal(s.bank, g.s.tally!.bank - 1)
+    }
+  }
+})
+
 test('two stations spending the last log converge without displaying negative stock', () => {
   const g = room()
   g.s.owned.push('mechanical', 'pickaxe', 'barricade')
