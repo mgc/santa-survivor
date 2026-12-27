@@ -133,7 +133,6 @@ export function createHud(camera: Camera, send: Send, menuChanged: () => void) {
   installIcons()
   const lobby = el('#lobby'),
     room = el('#room'),
-    info = el('#info'),
     controls = el('#controls'),
     enableSound = el('#enable-sound'),
     play = el('#play'),
@@ -419,7 +418,7 @@ export function createHud(camera: Camera, send: Send, menuChanged: () => void) {
     room.hidden = !!station.active
     room.classList.toggle('working', s.phase === 'working')
     room.classList.toggle('dream', s.phase === 'snowflake')
-    info.hidden = controls.hidden = s.phase !== 'waiting'
+    controls.hidden = s.phase !== 'waiting'
     enableSound.hidden = controls.hidden || !needsAudioGesture()
     if (s.phase === 'waiting') {
       lobby.hidden = !!station.active

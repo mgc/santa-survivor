@@ -8,7 +8,7 @@
   position: absolute;
   top: var(--inset);
   left: var(--inset);
-  padding: 0.55rem 1rem;
+  padding: 0.55rem 0.65rem 0.55rem 1rem;
   font-size: 1.42rem;
 }
 #lobby .wordmark .icon {
@@ -23,6 +23,17 @@
   letter-spacing: 0.15em;
   color: var(--gold);
   text-transform: uppercase;
+}
+#info {
+  display: grid;
+  place-items: center;
+  width: max(2rem, 32px);
+  aspect-ratio: 1;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  box-shadow: none;
 }
 #santa-letter {
   position: absolute;
@@ -227,7 +238,8 @@
   align-items: center;
   gap: 0.36em;
 }
-#room svg {
+#room svg,
+#info svg {
   width: 1em;
   fill: none;
   stroke: var(--gold);
@@ -237,11 +249,8 @@
 #room kbd {
   font-size: 0.84em;
 }
-#room #info {
-  padding-inline: 0.4em;
-}
-#room #info svg {
-  width: 1.22em;
+#info svg {
+  width: max(1.4rem, 20px);
 }
 #controls svg {
   display: none;

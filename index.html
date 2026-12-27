@@ -22,6 +22,18 @@
         <header class="plaque wordmark">
           <span></span>
           <div>Santa Survivor<small>December 20 – 24</small></div>
+          <button
+            id="info"
+            title="About Santa Survivor"
+            aria-label="About Santa Survivor"
+            aria-haspopup="dialog"
+            aria-controls="about"
+          >
+            <svg viewBox="0 0 20 20" aria-hidden="true">
+              <circle cx="10" cy="10" r="8.2" />
+              <path d="M9 9h1v5m-1.5 0h3M10 5.8v.2" />
+            </svg>
+          </button>
         </header>
         <aside id="santa-letter" aria-label="A letter from Santa">
           <p>Dear elves,</p>
@@ -32,7 +44,6 @@
           <p>If I’m one gift short,<br />prepare to get stomped.</p>
         </aside>
         <section class="plaque panel">
-          <div class="eyebrow">Private room · 2–6 players</div>
           <h1 id="status"></h1>
           <p id="join-hint"></p>
           <div id="roster"></div>
@@ -68,19 +79,6 @@
             <path d="M2 7h3l5-4v14l-5-4H2zM13 7q3 3 0 6M16 4q5 6 0 12" />
           </svg>
           <span>Enable sound</span>
-        </button>
-        <button
-          id="info"
-          title="About Santa Survivor"
-          aria-label="About Santa Survivor"
-          aria-haspopup="dialog"
-          aria-controls="about"
-          hidden
-        >
-          <svg viewBox="0 0 20 20" aria-hidden="true">
-            <circle cx="10" cy="10" r="8.2" />
-            <path d="M9 9h1v5m-1.5 0h3M10 5.8v.2" />
-          </svg>
         </button>
         <button id="controls" title="Controls (H)" aria-label="Controls" aria-keyshortcuts="H" hidden>
           <svg viewBox="0 0 20 20" aria-hidden="true">
