@@ -1,10 +1,12 @@
 import {
   ingredientIds,
+  emptyStock,
   products,
   isToy,
   papers,
   gearNames,
   stockText,
+  type Bundle,
   type Gear,
   type Product,
   type Toy,
@@ -50,9 +52,6 @@ export function shortage(stock: Stock, cost: Cost, qty = 1) {
 function covers(stock: Stock, cost: Cost, qty = 1) {
   return ingredientIds.every((k) => stock[k] >= (cost[k] ?? 0) * qty)
 }
-function pay(stock: Stock, cost: Cost, qty = 1) {
-  for (const k of ingredientIds) stock[k] -= (cost[k] ?? 0) * qty
-}
 export function cycle(s: World, kind: Product) {
   return recipes[kind].duration * (s.owned.includes('swiftMill') ? 0.75 : 1)
 }
@@ -84,52 +83,60 @@ export function takeToy(s: World, p: Elf, coordinator = true) {
   if (coordinator) start(s)
 }
 
-export function contributing(s: World, p: Elf) {
+const stations = { mill, bench }
+type SupplyStation = keyof typeof stations
+
+export function contributing(
+  s: World,
+  p: Elf,
+  station: SupplyStation = 'mill',
+): p is Elf & { hand: Bundle } {
+  const pos = stations[station]
   return (
     p.hand?.kind === 'bundle' &&
     p.connected &&
     p.hp > 0 &&
     !p.sled &&
     !p.on &&
-    dist(p, mill) <= tune.reach.mill &&
+    dist(p, pos) <= tune.reach[station] &&
     !above(s, p) &&
-    clear(p, mill, 'mill', s)
+    clear(p, pos, station, s)
   )
 }
 
-function contributors(s: World, operator?: Elf) {
+// Menus and purchases use the same pool. Each station can reach only
+// the bundles beside it, even when both stations share the same chest.
+export function stationSupplies(s: World, station: SupplyStation, operator?: Elf) {
   const carriers: Elf[] = []
+  const stock = { ...s.stock }
   for (const p of Object.values(s.players)) {
-    if (!contributing(s, p)) continue
+    if (!contributing(s, p, station)) continue
+    for (const k of p.hand.items) stock[k]++
     if (p === operator) carriers.unshift(p)
     else carriers.push(p)
   }
-  return carriers
+  return { stock, carriers }
 }
 
-export function millStock(s: World, carriers = contributors(s)) {
-  const available = { ...s.stock }
-  for (const p of carriers) {
-    if (p.hand?.kind === 'bundle') for (const k of p.hand.items) available[k]++
-  }
-  return available
+export function millStock(s: World) {
+  return stationSupplies(s, 'mill').stock
 }
 
 // Only consume materials on a successful start. The elf at the controls
 // gets first use of their own bundle, then helpers, then stored supplies.
-function spend(s: World, cost: Cost, carriers: Elf[]) {
-  const due = { ...cost }
+function spend(s: World, cost: Cost, carriers: Elf[], qty = 1) {
+  const due = emptyStock()
+  for (const k of ingredientIds) due[k] = (cost[k] ?? 0) * qty
   for (const p of carriers) {
     if (p.hand?.kind !== 'bundle') continue
     const items = p.hand.items.filter((k) => {
-      const n = due[k] ?? 0
-      if (!n) return true
-      due[k] = n - 1
+      if (!due[k]) return true
+      due[k]--
       return false
     })
     if (items.length !== p.hand.items.length) p.hand = items.length ? { ...p.hand, items } : null
   }
-  pay(s.stock, due)
+  for (const k of ingredientIds) s.stock[k] -= due[k]
 }
 
 // A queued batch has no claim on ingredients. Re-check each waiting unit
@@ -144,9 +151,8 @@ export function start(s: World, at = s.now, by?: Elf) {
     at >= s.deadline
   )
     return
-  const carriers = contributors(s, by)
-  const available = millStock(s, carriers)
-  const i = m.queue.findIndex((j) => covers(available, recipes[j.kind].inputs))
+  const { stock, carriers } = stationSupplies(s, 'mill', by)
+  const i = m.queue.findIndex((j) => covers(stock, recipes[j.kind].inputs))
   if (i < 0) return
   const j = m.queue[i],
     duration = cycle(s, j.kind)
@@ -179,8 +185,9 @@ export function craft(s: World, p: Elf, choice?: string, qty = 1) {
   const kind = choice as Gear
   if (!s.owned.includes(kind)) return 'Design not learned'
   if (!Number.isSafeInteger(qty) || qty < 1 || qty > tune.queue) return 'Choose 1–' + tune.queue
-  if (!covers(s.stock, crafts[kind], qty)) return 'Need ' + shortage(s.stock, crafts[kind], qty)
-  pay(s.stock, crafts[kind], qty)
+  const { stock, carriers } = stationSupplies(s, 'bench', p)
+  if (!covers(stock, crafts[kind], qty)) return 'Need ' + shortage(stock, crafts[kind], qty)
+  spend(s, crafts[kind], carriers, qty)
   for (let i = 0; i < qty; i++) {
     const item = { id: ++s.serial, kind }
     if (p.hand) s.dropped.push({ ...landing(p, p, s), from: { ...bench }, at: s.now, item })

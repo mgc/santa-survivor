@@ -13,7 +13,7 @@ import {
   type Product,
   weapons,
 } from '../game/items.ts'
-import { contributing, emerging, millStock, missing } from '../game/machine.ts'
+import { contributing, emerging, millStock, missing, stationSupplies } from '../game/machine.ts'
 import { match, starLit, unmade, wispMissing } from '../game/orders.ts'
 import type { Elf } from '../game/player.ts'
 import { crafts, recipes } from '../game/recipes.ts'
@@ -205,13 +205,14 @@ function nextJob(s: World, p: Elf) {
 function supply(s: World, p: Elf, kind: Product | 'axe' | 'pickaxe'): Guide {
   const tool = kind === 'axe' || kind === 'pickaxe'
   const goal = kind === 'axe' ? 'an axe' : 'a ' + kind
-  const need = tool ? missing(s.stock, crafts[kind]) : missing(millStock(s), recipes[kind].inputs)
+  const { stock, carriers } = stationSupplies(s, tool ? 'bench' : 'mill')
+  const need = missing(stock, tool ? crafts[kind] : recipes[kind].inputs)
   const lacking = ingredientIds.find((k) => need[k])
-  // A bundle at the mill is already counted above. Keep its carrier
-  // close for a paid start, or bank the partial load before moving on.
-  if (!tool && contributing(s, p)) {
+  // A bundle within reach is already included in this station's stock.
+  if (carriers.some((carrier) => carrier.id === p.id)) {
     if (lacking)
       return { ...places.chest, tip: 'Save your bundle in the chest before gathering more.' }
+    if (tool) return { ...places.bench, tip: 'Craft ' + goal + ' here with your bundle.' }
     if (s.mill.running && s.mill.queue.some((j) => j.kind === kind))
       return { ...places.mill, tip: 'Stay here to supply the next toy, or unload at the chest.' }
     return { ...places.mill, tip: 'Queue ' + goal + ' here. The mill can use your bundle.' }
@@ -239,6 +240,7 @@ function supply(s: World, p: Elf, kind: Product | 'axe' | 'pickaxe'): Guide {
   if (p.hand?.kind === 'bundle') {
     const bag = p.hand.items
     const left = ingredientIds.find((k) => (need[k] ?? 0) > bag.filter((t) => t === k).length)
+    if (tool && !left) return { ...places.bench, tip: 'Bring your bundle to craft ' + goal + '.' }
     if (left && bag.length < tune.capacity) {
       const point = destination(left, s, p)
       if (point?.high || (point?.tip && !point.tool)) return point

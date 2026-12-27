@@ -381,8 +381,10 @@ function prompt(s: World, p: Elf, q: Target, paper: Finish) {
       ? preview(s, t)
       : q.kind === 'mill' && (s.mill.output.length || emerging(s)) && t
         ? 'Free your hands to take a toy'
-        : q.kind === 'mill' && contributing(s, p)
-          ? 'The mill can use your bundle'
+        : (q.kind === 'mill' || q.kind === 'bench') && contributing(s, p, q.kind)
+          ? q.kind === 'bench'
+            ? 'The Workbench can use your bundle'
+            : 'The mill can use your bundle'
           : q.kind === 'gather' && q.patch
             ? remaining(s, q.patch) +
               ' left' +

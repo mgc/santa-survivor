@@ -15,7 +15,7 @@ import {
   type Finish,
   type Stock,
 } from '../game/items.ts'
-import { cycle, emerging, foldTime, hopper, millStock, shortage } from '../game/machine.ts'
+import { cycle, emerging, foldTime, hopper, shortage, stationSupplies } from '../game/machine.ts'
 import { match, unmade, wispNeed } from '../game/orders.ts'
 import type { Elf } from '../game/player.ts'
 import { recipes, crafts } from '../game/recipes.ts'
@@ -269,7 +269,7 @@ function quantity(n: number) {
   )
 }
 
-function bench(s: World, p: Elf, n: number, family: string) {
+function bench(s: World, stock: Stock, n: number, family: string) {
   const owned = gearIds.filter((k) => s.owned.includes(k))
   const families = ['All', ...new Set(owned.map((k) => designs[k].family))]
   const tabs =
@@ -298,7 +298,7 @@ function bench(s: World, p: Elf, n: number, family: string) {
       .filter((k) => family === 'All' || designs[k].family === family)
       .map((k) => {
         const d = designs[k]
-        const need = shortage(s.stock, crafts[k], n)
+        const need = shortage(stock, crafts[k], n)
         const shortageText = need ? 'Need ' + need : ''
         return (
           '<article class="entry">' +
@@ -323,11 +323,8 @@ function bench(s: World, p: Elf, n: number, family: string) {
         )
       })
       .join('') +
-    '</section><section class="sidebar"><h3>After crafting</h3><p class="small">' +
-    (p.hand
-      ? 'Your hands are full. Your new gear will land on the ground beside the Workbench.'
-      : `The first item goes into your hands. Press ${keyName('E')} to pick up extra gear from the ground.`) +
-    '</p>' +
+    '</section><section class="sidebar"><h3>Crafting</h3><p class="small">The bench uses your bundle first, then nearby elves’ bundles, then the chest.</p>' +
+    `<p class="small">If your hands are free after crafting, you take the first item. Pick up the rest beside the bench with ${keyName('E')}.</p>` +
     '<h3>Tools & weapons</h3><p class="small">Press ' +
     (numpad ? 'Num 7, 8 or 9' : '1, 2 or 3') +
     ` to stow or swap. Your equipment stays in your belt through a slap.</p><h3>Defenses & sleds</h3><p class="small">Carry to open snow. Turn to aim, then press ${keyName('E')} to place. Dropping a kit leaves it inactive.</p></section>`
@@ -628,13 +625,14 @@ export function menus(
           ? 'Christmas Eve'
           : '',
     )
-    const stock = page === 'mill' ? millStock(s) : s.stock
+    const pooled = page === 'mill' || page === 'bench' ? stationSupplies(s, page) : undefined
+    const stock = pooled?.stock ?? s.stock
     html(
       el('#modal .stock'),
       page === 'help'
         ? ''
         : '<div class="stock-label">' +
-            (page === 'mill' ? 'Chest + hands' : 'Chest stock') +
+            (pooled ? 'Chest + hands' : 'Chest stock') +
             '<small>Click to locate</small></div>' +
             supplies(stock),
     )
@@ -652,7 +650,7 @@ export function menus(
           : page === 'mill'
             ? mill(s, stock, qty)
             : page === 'bench'
-              ? bench(s, p, qty, family)
+              ? bench(s, stock, qty, family)
               : page === 'chest'
                 ? chest(s, p)
                 : wrapping(s, p, paper)

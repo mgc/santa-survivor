@@ -143,6 +143,32 @@ try {
   note(
     'Paper rustle reaches both speakers, follows listener position and independent mute, then fades when wrapping ends.',
   )
+  // A guest can craft directly from both hands. Moving the helper into
+  // reach must update the open menu without a chest deposit.
+  await Promise.all([near(blue, bench, 0.67), near(red, mill)])
+  t.change((s, [a, b]) => {
+    a.hand = { kind: 'bundle', id: ++s.serial, items: ['stick', 'berry'] }
+    b.hand = { kind: 'bundle', id: ++s.serial, items: ['stick', 'stone'] }
+  })
+  await both((a) => a.p.hand?.kind === 'bundle', 'bench bundles')
+  await key(blue, 'Tab')
+  const axe = blue.page.locator('[data-craft="axe"]')
+  await blue.page.locator('#modal .stock-label').filter({ hasText: 'Chest + hands' }).waitFor()
+  await blue.page.getByText('Need 1 stick', { exact: true }).waitFor()
+  assert(await axe.isDisabled())
+  await near(red, bench, -0.67)
+  await blue.page.locator('[data-craft="axe"]:enabled').waitFor()
+  assert.equal(await blue.page.locator('[data-pin="stick"] b').innerText(), '2')
+  await shot(blue, 'bench-bundles')
+  await axe.click()
+  await both(
+    (a) =>
+      a.s.players[blue.id].hand?.kind === 'axe' &&
+      a.s.players[red.id].hand?.items?.join() === 'berry',
+    'Workbench payment',
+  )
+  assert.equal(blue.s.stock.stick + blue.s.stock.stone, 0)
+  note('Blue crafts from both bundles. Red keeps the berry and both see Blue holding the axe.')
   // A full belt already filled with tools makes the held one fall beside
   // the player. This also exercises the branch if Blue won the chute race.
   await Promise.all([near(red, bench), near(blue, { x: 0, z: 11 })])

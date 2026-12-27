@@ -3,7 +3,13 @@ import assert from 'node:assert/strict'
 import { Trial } from './simulation.ts'
 import { bench, chest, stickTrees, mill, patches, wood, wrap } from '../src/game/yard.ts'
 import { type Ingredient, type Bundle, type GearItem } from '../src/game/items.ts'
-import { emergenceMs, emerging, millStock, contributing } from '../src/game/machine.ts'
+import {
+  emergenceMs,
+  emerging,
+  millStock,
+  contributing,
+  stationSupplies,
+} from '../src/game/machine.ts'
 import { bearing, dist } from '../src/game/geometry.ts'
 import { clear, free } from '../src/game/movement.ts'
 import { target } from '../src/game/interaction.ts'
@@ -126,6 +132,62 @@ test('the chute stays FIFO throughout emergence, occupied hands cannot claim or 
   assert.equal(b.hand?.id, paid.id)
   assert.equal(s.made, 2)
   assert.equal(s.mill.running, null)
+})
+
+test('the Workbench turns a complete hand bundle into an axe without a chest trip', () => {
+  const t = new Trial()
+  const { s, a } = t
+  t.by('a', bench)
+  a.hand = bundle(t, 'stick', 'stone', 'stick')
+  assert.equal(stationSupplies(s, 'bench').stock.stick, 2)
+  assert.equal(millStock(s).stick, 0)
+  t.ok('a', 'craft', { choice: 'axe' })
+  assert.equal(t.a.hand?.kind, 'axe')
+  assert.equal(s.dropped.length, 0)
+  assert.equal(s.stock.stick + s.stock.stone, 0)
+})
+
+test('Workbench batches spend crafter, helpers and chest in order, keeping leftovers and dropping gear', () => {
+  const t = new Trial()
+  const { s, a, b } = t
+  t.by('a', bench, -0.75)
+  t.by('b', bench, 0.75)
+  a.hand = bundle(t, 'stick', 'stick', 'stick', 'stone')
+  b.hand = bundle(t, 'stick', 'stick', 'berry')
+  const helper = a.hand.id,
+    crafter = b.hand.id
+  Object.assign(s.stock, { stick: 4, stone: 2 })
+  t.ok('b', 'craft', { choice: 'axe', qty: 2 })
+  assert.deepEqual(b.hand, { kind: 'bundle', id: crafter, items: ['berry'] })
+  assert.deepEqual(a.hand, { kind: 'bundle', id: helper, items: ['stick'] })
+  assert.equal(s.stock.stick, 4)
+  assert.equal(s.stock.stone, 1)
+  assert.deepEqual(
+    s.dropped.map((d) => d.item.kind),
+    ['axe', 'axe'],
+  )
+})
+
+test('a short Workbench batch spends nothing and cannot use a helper at the mill', () => {
+  const t = new Trial()
+  const { s, a, b } = t
+  t.by('a', bench)
+  t.by('b', mill)
+  a.hand = bundle(t, 'stick', 'stone')
+  b.hand = bundle(t, 'stick')
+  Object.assign(s.stock, { stick: 2, stone: 1 })
+  const before = structuredClone([a.hand, b.hand, s.stock])
+  assert.equal(t.send('a', 'craft', { choice: 'axe', qty: 2 }), 'Need 1 stick')
+  assert.deepEqual([a.hand, b.hand, s.stock], before)
+  assert.equal(s.dropped.length, 0)
+  t.by('b', bench, 1)
+  for (const bad of [{ connected: false }, { hp: 0 }, { on: 'a' }, { sled: 55 }])
+    assert(!contributing(s, { ...b, ...bad }, 'bench'))
+  t.ok('a', 'craft', { choice: 'axe', qty: 2 })
+  assert.equal(t.a.hand?.kind, 'axe')
+  assert.equal(b.hand, null)
+  assert.equal(s.stock.stick + s.stock.stone, 0)
+  assert.equal(s.dropped.length, 1)
 })
 
 test('crafting with occupied hands tosses distinct paid items from the bench, even with a full shelf', () => {

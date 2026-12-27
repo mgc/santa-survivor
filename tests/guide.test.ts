@@ -6,7 +6,7 @@ import { stockYard } from '../src/game/planner.ts'
 import { newElf } from '../src/game/player.ts'
 import { tune } from '../src/game/rules.ts'
 import { newWorld } from '../src/game/world.ts'
-import { mill, patches } from '../src/game/yard.ts'
+import { bench, mill, patches } from '../src/game/yard.ts'
 
 function morning() {
   const s = newWorld(),
@@ -143,6 +143,21 @@ test('The west switchback and uphill trail both support pins. An empty branch re
     s.patches[id] = 0
     assert.equal(destination(id, s, p), undefined)
   }
+})
+
+test('the guide takes axe ingredients straight to the Workbench and counts a held bundle once', () => {
+  const { s, p, next } = morning()
+  s.day = 2
+  s.orders = [{ day: 2, kind: 'car', qty: 1, done: 0 }]
+  s.stock.wood = 0
+  p.hand = { kind: 'bundle', id: ++s.serial, items: ['stick', 'stick', 'stone'] }
+  assert.equal(next()?.label, 'Workbench')
+  Object.assign(p, { x: bench.x, z: bench.z + 1.7 })
+  assert.match(next()!.tip, /Craft an axe here/)
+  p.hand.items.pop()
+  assert.doesNotMatch(next()!.tip, /Craft an axe here/)
+  s.stock.stone = 1
+  assert.match(next()!.tip, /Craft an axe here/)
 })
 
 test('The guide distinguishes free belt slots from a trip to the chest', () => {
