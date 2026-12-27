@@ -80,6 +80,9 @@ type Shared = ReturnType<typeof shared>
 type Counts<T> = { [K in keyof T]: Counter }
 type Creature = Pick<Enemy, 'id' | 'kind' | 'maxHp'> & { damage: Counter }
 export type GameDoc = {
+  // Lets Patchwork recognize a room and offer the package that opens it.
+  // Rooms saved by earlier builds don't have it.
+  '@patchwork'?: { type: 'santa-survivor'; suggestedImportUrl?: string }
   version: 1
   coordinator: string
   world: Shared
@@ -108,9 +111,13 @@ function holders(s: World) {
     for (const item of [p.hand, ...p.pack]) if (item) owners[item.id] = p.id
   return owners
 }
-export function createDoc(game: Shift, id: string): GameDoc {
+export function createDoc(game: Shift, id: string, packageUrl?: string): GameDoc {
   const s = game.s
   return {
+    '@patchwork': {
+      type: 'santa-survivor',
+      ...(packageUrl && { suggestedImportUrl: packageUrl }),
+    },
     version: 1,
     coordinator: id,
     world: plain(shared(s)),

@@ -9,7 +9,13 @@ import type { Action, Input } from '../game/player.ts'
 import { createDoc, type GameDoc, Projection } from './state.ts'
 import { beforeStep, MotionStream, type Motion } from './motion.ts'
 
-export type Join = { url: string; room: string; id: string; practice: boolean }
+export type Join = {
+  url: string
+  room: string
+  id: string
+  practice: boolean
+  packageUrl?: string
+}
 export type Command =
   | { type: 'input'; data: Input }
   | { type: 'press'; data: Action }
@@ -20,7 +26,7 @@ const timeout = 5000
 // One independent simulation, document replica and presence session per player.
 // The worker owns the message port, while this module owns the network lifecycle.
 export async function openPeer(
-  { room, id, url, practice }: Join,
+  { room, id, url, practice, packageUrl }: Join,
   send: (type: string, data?: unknown) => void,
   game = new Shift(),
   gameClock = clock,
@@ -46,7 +52,7 @@ export async function openPeer(
     }
     const handle = isValidDocumentId(room)
       ? await repo.find<GameDoc>(room)
-      : await repo.create(createDoc(game, id))
+      : await repo.create(createDoc(game, id, packageUrl))
     const initial = handle.doc()
     if (initial?.version !== 1) throw Error('Incompatible workshop')
     return { handle, initial }

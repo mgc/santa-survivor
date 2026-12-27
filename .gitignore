@@ -1,6 +1,7 @@
 node_modules/
 dist/
 dist-game/
+.pushwork/
 /santa-survivor.zip
 /graphics-playground.html
 .work/
