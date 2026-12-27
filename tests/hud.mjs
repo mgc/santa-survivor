@@ -232,9 +232,12 @@ try {
   await text('#guide', 'Wrapping table')
   await text('#mill', 'Runs on its own')
   await shot('second-car')
-  t.change((s) => {
+  // Publish the temporary job's removal before a guest sends a handoff.
+  // A concurrent document read could otherwise restore the old job.
+  t.nextStep((s) => {
     s.mill.running = null
   })
+  await until(() => [t, ...crew].every(({ s }) => !s.mill.running))
   await key('j') // clear the wood waypoint once the handoff has been exercised
   mark('The active mill meter and the new wrapping marker remain visible together')
   t.pose(0, 0, 6)
@@ -306,7 +309,12 @@ try {
   await click('[data-queue="car"]')
   await until(() => t.s.mill.running?.kind === 'car')
   const secondJob = t.s.mill.running
-  assert(!t.crew[0].hand && !t.crew[1].hand)
+  const carriers = t.crew.slice(0, 2).map((p) => p.id)
+  await until(() =>
+    [t, ...crew].every(
+      ({ s }) => s.mill.running?.id === secondJob.id && carriers.every((id) => !s.players[id].hand),
+    ),
+  )
   assert.equal(t.s.stock.wood, 0)
   t.pose(1, 0, 6)
   t.change((s, [a]) => {
@@ -351,7 +359,8 @@ try {
   await key('1')
   await text('#held', 'Axe')
   await key('e')
-  await text('#modal', 'ground beside the Workbench')
+  await text('#modal .stock-label', 'Chest + hands')
+  await text('#modal', 'Pick up the rest beside the bench')
   await click('[data-quantity="1"]')
   await text('[data-craft="axe"]', '×2')
   await click('[data-craft="axe"]')
@@ -808,13 +817,13 @@ try {
         ? { kind: 'shotgun', id: ++s.serial }
         : { kind: 'bundle', id: ++s.serial, items: ['stick', 'cone', 'stone', 'wisp'] }
       local.pack = ['bow', 'saw', 'scissors'].map((kind) => ({ kind, id: ++s.serial }))
-      s.enemies = []
-      const spawn = (kind, x, z) => {
-        const e = spawnEnemy(s, kind, { x, z }, 30_000)
-        e.stunUntil = s.now + 30_000
-        return e
+      // Reposition the live boss. Removing him records fatal damage on
+      // the shared document and would end the siege before the layout check.
+      s.enemies = s.enemies.filter((e) => e.kind === 'santa')
+      if (siege) {
+        assert.equal(s.enemies.length, 1)
+        Object.assign(s.enemies[0], { x: -2, z: 6, attackAt: 0, stunUntil: s.now + 30_000 })
       }
-      if (siege) spawn('santa', -2, 6)
       for (const [x, z] of [
         [-1, 10],
         [0, 8.5],
@@ -822,7 +831,8 @@ try {
         [-2, 12],
         [1, 7],
       ]) {
-        spawn(siege ? 'minion' : x === 0 ? 'bear' : 'wolf', x, z)
+        const kind = siege ? 'minion' : x === 0 ? 'bear' : 'wolf'
+        spawnEnemy(s, kind, { x, z }, 30_000).stunUntil = s.now + 30_000
       }
     })
   }

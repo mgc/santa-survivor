@@ -22,8 +22,8 @@ import { designIds } from '../src/game/designs.ts'
 
 import { frames } from './sampling.mjs'
 
-// The six-seat stream reaches 51 fallen enemies. Stage the same load
-// before the timed siege sample, scattered along the two approaches.
+// Keep the original 51-body stress test comparable across builds.
+// Scatter the fallen enemies along the two approaches before sampling.
 const battlefield = 51
 function busyRoom(t) {
   t.change((s, crew) => {
