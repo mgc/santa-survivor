@@ -157,8 +157,31 @@ export function createHud(camera: Camera, send: Send, menuChanged: () => void) {
   let ribbonLeft = 0,
     lastVisible = 0
   let previous: World | undefined
-  const station = menus(send, menuChanged, navigate, selectPaper, toggleFullscreen)
+  const fps = el('#fps')
+  let sampleStart: number | undefined
+  let frameCount = 0
+  const station = menus(send, menuChanged, navigate, selectPaper, toggleFullscreen, toggleFps)
   controls.onclick = () => station.open('help')
+
+  function toggleFps() {
+    fps.hidden = !fps.hidden
+    sampleStart = undefined
+    txt(fps, '… FPS')
+  }
+
+  function updateFps(time: number) {
+    if (sampleStart === undefined) {
+      sampleStart = time
+      frameCount = 0
+      return
+    }
+    frameCount++
+    const elapsed = time - sampleStart
+    if (elapsed < 500) return
+    txt(fps, Math.round((1000 * frameCount) / elapsed) + ' FPS')
+    sampleStart = time
+    frameCount = 0
+  }
 
   async function toggleFullscreen() {
     try {
@@ -252,6 +275,10 @@ export function createHud(camera: Camera, send: Send, menuChanged: () => void) {
     if (e.target === cabin && cabin.inert) cabin.hidden = true
   }
   function key(code: string, latest?: World) {
+    if (code === 'KeyP') {
+      toggleFps()
+      return true
+    }
     if (code === 'KeyL') {
       void toggleFullscreen()
       return true
@@ -400,6 +427,7 @@ export function createHud(camera: Camera, send: Send, menuChanged: () => void) {
     previous = s
   }
   function update(s: World, p: Elf, others: Elf[], now: number, time: number) {
+    if (!fps.hidden) updateFps(time)
     if (!s.drill && !state && s.phase === 'working' && now - s.started < 1000) {
       const [title, message] = mornings[s.day - 1]
       announce(title, message, morningMs)

@@ -473,7 +473,9 @@ function controls() {
     (document.fullscreenEnabled ? '' : ' disabled title="Fullscreen unavailable here"') +
     '>' +
     (document.fullscreenElement ? 'Exit fullscreen' : 'Fullscreen') +
-    ' <kbd>L</kbd>' +
+    ' <kbd>L</kbd></button> <button data-fps aria-keyshortcuts="P">' +
+    (el('#fps').hidden ? 'Show FPS' : 'Hide FPS') +
+    ' <kbd>P</kbd>' +
     '</button><h3>Day one</h3><p class="small">Make an axe at the Workbench with 2 sticks and 1 stone. Click to chop oaks for logs or smaller trees for sticks. Pick up each piece with ' +
     keyName('E') +
     ' and carry up to four.</p></section>' +
@@ -517,6 +519,7 @@ export function menus(
   navigate: Navigate,
   selectPaper: (choice: string, toy?: string) => void,
   toggleFullscreen: () => void,
+  toggleFps: () => void,
 ) {
   const host = el('#modal')
   let page: Menu | undefined,
@@ -562,6 +565,10 @@ export function menus(
     const btn = (e.target as Element).closest('button')
     if (!btn || btn.disabled) return
     const d = btn.dataset
+    if ('fps' in d) {
+      toggleFps()
+      return
+    }
     if ('fullscreen' in d) {
       toggleFullscreen()
       return

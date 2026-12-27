@@ -333,6 +333,7 @@ Open **Controls** with **H** to switch to the saved left-handed numpad layout. T
 | Map and orders, guide or clear marker | M, J | Same or Up, Down |
 | Invite, controls, mute all, mute music | I, H, N, K | Same |
 | Toggle fullscreen | L or the Fullscreen button in Controls | Same |
+| Toggle FPS counter | P or the Show FPS button in Controls | Same |
 
 Click to capture the mouse or drag to look around. **X** closes a menu and resumes the previous look mode. **Esc** releases browser capture. Pin a destination on the map to follow a specific trail or resource.
 
