@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { center } from './faces/geometry.ts'
 import { buildFace, fittedCap } from './faces/rig.ts'
 import { features, targets } from './faces/head.ts'
 import { contact, Models, random } from './models.ts'
@@ -198,8 +199,8 @@ export function holiday(m: Models, expressive = true) {
         round ? 'Tint' : 'Shades',
         guest.face,
         0,
-        round ? 0.066 : 0.055,
-        round ? -0.087 : -0.079,
+        center - (round ? 1.382 : 1.393),
+        round ? -0.043 : -0.046,
       )
     } else {
       m.make('Head' + i, upper)

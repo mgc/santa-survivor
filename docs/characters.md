@@ -1,12 +1,24 @@
-# More expressive elves for Santa Survivor
+# Elf faces for Santa Survivor
 
-[Watch the room fill and empty](../evidence/characters/waiting.mp4) · [Watch the game reactions](../evidence/characters/events.mp4) · [Watch Red and Blue](../evidence/characters/alibi.mp4) · [See the expressions](../evidence/characters/expressions.jpg) · [Open the offline comparison](../evidence/characters/index.html) · [Watch 17 seconds](../evidence/characters/elves.mp4) · [Inspect Red in a GLB viewer](../evidence/characters/Red-Idle-Sequence.glb)
+[Open the offline studio](../evidence/characters/index.html) · [See six expressions](../evidence/characters/expressions.jpg) · [See the crew in the yard](../evidence/characters/row-simple.jpg) · [Inspect Red in a GLB viewer](../evidence/characters/Red-Idle-Sequence.glb)
+
+The simplified elves wear their hats low again. The cheeks taper to a small chin just above the scarf. The nose comes to a soft point in profile. Two flat shapes form each eye and a single stroke makes the mouth. The eyes open wide for alarm. At rest the brows do most of the work.
+
+![Red at rest with the original face, the previous animated face and the simplified face](../evidence/characters/faces.jpg)
+
+In the studio, switch **A** between **Original** and **Previous**. **B** shows the simplified face throughout. The original has a fixed expression. Both animated versions blink, glance sideways and react to the same cues.
+
+## Earlier character study
+
+The films, lobby screenshots and performance comparisons below show the first animated design.
+
+[Watch the room fill and empty](../evidence/characters/waiting.mp4) · [Watch the game reactions](../evidence/characters/events.mp4) · [Watch Red and Blue](../evidence/characters/alibi.mp4) · [Watch 17 seconds](../evidence/characters/elves.mp4)
 
 **Keep the movement system and build the face separately.** I would spend $0 on generation for the current cast. The clearest improvement came from giving the brows room under the brim, letting the eyes lead a head turn, and making the ears lift or sag. It survives a turn to profile, keeps the existing hat and cape in motion and leaves the mittens on the toy.
 
 ![Red in the graphics lab and with the new expressive head, in the same studio](../evidence/characters/comparison.jpg)
 
-The `character-lab` worktree branches from the committed December 27, 2026 graphics-lab build, `c65f61b`. The [original art](art-direction/04-the-longest-night.png) guided the second pass. Dark beady eyes sit under crooked brows, the mouth pulls up on one side, and the ears stick out well beyond the cap. Each of the six elves has slightly different features.
+The first character study started from the December 27, 2026 graphics-lab build, `c65f61b`. The [original art](art-direction/04-the-longest-night.png) guided the second pass. Dark beady eyes sit under crooked brows, the mouth pulls up on one side, and the ears stick out well beyond the cap. Each of the six elves has slightly different features.
 
 All six heads were built locally. No project files went to a generation service, no account was created and no credits were spent. I checked public documentation, creator reports, code and model metadata. I did not commission a competing elf, so the comparison only covers our own assets.
 
@@ -66,7 +78,7 @@ I read the JSON chunks of public GLBs and the local model files with [this inspe
 | Asset | Bytes | Triangles | Joints | Clips | Morph targets |
 | --- | ---: | ---: | ---: | ---: | --- |
 | [Our entire cast pack](../public/models/cast.glb), including shared parts and the car | 387,224 | 97,704 | 0 | 0 | None |
-| [Red study](../evidence/characters/Red-Idle-Sequence.glb), one uncompressed portable export | 1,470,484 | 28,014 | 0 | 1 | Six mouth and ear shapes, ten eye and brow shapes |
+| [Simplified Red](../evidence/characters/Red-Idle-Sequence.glb), one uncompressed portable export | 953,604 | 19,432 | 0 | 1 | Six mouth and ear shapes, ten eye and brow shapes |
 | [Grandma GTA lead](https://github.com/andyhuo520/grandma-gta/blob/dbf0dc568b7d332d444694a899d8986e693fc8d8/assets/chars/ama.glb) | 5,116,308 | 10,000 | 65 | 25 | None |
 | [3d-fps fallback body and motion](https://github.com/cktang88/3d-fps/blob/a8ae6dc11cb0cd89e75b234fda37de2d0987c499/public/assets/models/characters/soldier.glb) | 3,094,592 | 11,104 | 78 | 50 | None |
 | [Throw Hands fighter](https://github.com/AndrewYin04/throwhands/blob/0c323c59e5c301b7829b8a91ca2b2f9bf5cf416d/web/public/characters/th-male_light.glb) | 558,740 | 14,318 | 65 | 0 | None |

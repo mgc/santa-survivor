@@ -5,8 +5,8 @@ import * as T from 'three'
 const { PI, cos, sin } = Math
 const radius = 0.242
 export const chin = 1.245
-export const center = 1.448
-export const forward = 0.042
+export const center = 1.418
+export const forward = 0.03
 const V = T.Vector3
 type Pigment = string | T.Color
 type Dye = Pigment | ((u: number, v: number, x: number, y: number, z: number) => Pigment)

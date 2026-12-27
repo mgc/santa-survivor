@@ -7,6 +7,12 @@ const result = await build({
   configFile: false,
   publicDir: false,
   logLevel: 'warn',
+  // A second checkout is optional. Both actors share Three.js and the
+  // current costume pack. Only the offline viewer imports the reference.
+  resolve: {
+    alias: { 'reference-elf': resolve(process.argv[2] ?? '.', 'src/elf.ts') },
+    dedupe: ['three'],
+  },
   build: {
     write: false,
     minify: true,

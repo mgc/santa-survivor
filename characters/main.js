@@ -7,6 +7,7 @@ const $ = (id) => document.getElementById(id)
 const canvas = $('stage3d')
 const state = {
   seat: 0,
+  reference: 'Original',
   time: 0,
   expression: 'Sequence',
   action: 'Idle',
@@ -31,6 +32,7 @@ function update(changes) {
   Object.assign(state, changes)
   dirty = true
   $('stage').classList.toggle('solo', state.solo)
+  $('reference').value = state.reference
   $('solo').setAttribute('aria-pressed', state.solo)
   for (const group of ['view', 'action', 'expression', 'seats']) {
     for (const [i, button] of [...$(group).children].entries()) {
@@ -70,6 +72,7 @@ buttons('seats', names)
 buttons('view', ['Portrait', 'Full body', 'Chase'])
 buttons('action', ['Idle', 'Run', 'Carry', 'Cheer'])
 buttons('expression', expressions)
+$('reference').onchange = (e) => update({ reference: e.target.value })
 $('solo').onclick = () => update({ solo: !state.solo })
 $('reset').onclick = cameraReset
 $('play').onclick = () => pause(playing)
@@ -98,7 +101,7 @@ canvas.onwheel = (e) => {
 }
 canvas.ondblclick = cameraReset
 window.onkeydown = (e) => {
-  if (e.altKey || e.ctrlKey || e.metaKey) return
+  if (e.altKey || e.ctrlKey || e.metaKey || e.target.tagName === 'SELECT') return
   if (e.code === 'Space' && e.target.tagName !== 'BUTTON') {
     e.preventDefault()
     pause(playing)
@@ -158,6 +161,7 @@ async function open() {
     await stock(bytes.buffer, 'data:image/webp;base64,' + $('paint').textContent),
   )
   $('paint').remove()
+  $('reference').disabled = !lab.hasPrevious
   new ResizeObserver(resize).observe(canvas)
   pause(!playing)
   update({})
