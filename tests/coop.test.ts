@@ -8,6 +8,8 @@ import { spawnEnemy } from '../src/game/combat.ts'
 import { perched } from '../src/game/crows.ts'
 import { strike } from '../src/game/damage.ts'
 import { newElf } from '../src/game/player.ts'
+import { timberSites, timberPose, alongBole } from '../src/game/timber.ts'
+import { bearing } from '../src/game/geometry.ts'
 import { stickTrees } from '../src/game/yard.ts'
 import { createDoc, Projection, type GameDoc } from '../src/coop/state.ts'
 import { beforeStep, MotionStream } from '../src/coop/motion.ts'
@@ -411,6 +413,142 @@ test('first cuts on the same tree merge, and a contested final cut drops just on
   assert.deepEqual(late.replica.s.dropped, replica.s.dropped)
   assert.equal(late.replica.s.patches[tree.id], 0)
   assert.equal(late.projection.changes(late.replica).length, 0)
+})
+
+test('concurrent felling requests, a new coordinator and a contested last piece converge', () => {
+  const tree = timberSites[0]
+  const game = room()
+  game.join('green', 101)
+  for (const p of Object.values(game.s.players)) p.hand = { kind: 'axe', id: ++game.s.serial }
+  const base = A.from(createDoc(game, 'red'))
+  function guestCut(doc: A.Doc<GameDoc>, id: string, serial: number, at: number) {
+    const { replica, projection } = peer(doc)
+    replica.localSeat = id
+    const s = replica.s
+    s.serial = serial
+    const fall = s.timber[tree.id]?.fall
+    const aim = fall ? alongBole(fall.rest, fall.yaw, 1.5) : tree
+    const p = Object.assign(s.players[id], {
+      x: aim.x + (fall ? 1.55 : 0),
+      z: aim.z + (fall ? 0 : 1.7),
+    })
+    const swing = {
+      round: s.round,
+      seq: 1,
+      yaw: bearing(p, aim),
+      key: 'click' as const,
+      choice: tree.id,
+    }
+    replica.press(id, swing, at)
+    replica.press(id, swing, at + 5)
+    assert.equal(Object.keys(s.axeStrokes).length, 1)
+    return commit(A.clone(doc), projection, replica)
+  }
+  const first = guestCut(base, 'blue', 100, 1000)
+  const second = guestCut(base, 'green', 200, 1000)
+  const both = A.merge(first, second)
+  assert.equal(Object.keys(both.world.axeStrokes).length, 2)
+  const host = new Projection()
+  host.read(game, both, 1020)
+  game.s.serial = 300
+  game.advance(1030)
+  const falling = commit(both, host, game)
+  assert.equal(falling.world.dropped.length, 1)
+  assert.equal(falling.cuts?.length, 1)
+  assert.equal(falling.world.patches[tree.id], 15)
+  assert.deepEqual(Object.keys(falling.world.axeStrokes), [])
+  const fall = game.s.timber[tree.id].fall!
+  assert(fall)
+  // Animation ticks belong to local physics, never Automerge history.
+  for (let at = fall.at; at < fall.impact; at += 33) {
+    game.advance(at)
+    assert.equal(host.changes(game).length, 0)
+  }
+  const { replica: successor, projection: next } = peer(falling)
+  const incoming = successor.s.timber[tree.id].fall!
+  assert.deepEqual(
+    timberPose(tree, incoming, fall.at + 1210),
+    timberPose(tree, fall, fall.at + 1210),
+  )
+  successor.coordinator = true
+  successor.s.serial = 400
+  successor.advance(fall.end)
+  const settled = commit(falling, next, successor)
+  assert.deepEqual(peer(settled).replica.s.timber[tree.id].fall?.rest, fall.rest)
+  const log = alongBole(fall.rest, fall.yaw, 1.5)
+  const cutter = Object.assign(successor.s.players.blue, { x: log.x + 1.55, z: log.z })
+  for (let i = 0; i < 14; i++)
+    successor.press(
+      'blue',
+      {
+        round: successor.s.round,
+        seq: i + 1,
+        yaw: bearing(cutter, log),
+        key: 'click',
+        choice: tree.id,
+      },
+      5000 + i * 750,
+    )
+  assert.equal(successor.s.patches[tree.id], 1)
+  const oneLeft = commit(settled, next, successor)
+  const contested = A.merge(
+    guestCut(oneLeft, 'red', 500, 16000),
+    guestCut(oneLeft, 'green', 600, 16000),
+  )
+  next.read(successor, contested, 16030)
+  successor.advance(16033)
+  const done = commit(contested, next, successor)
+  for (const snapshot of [done, A.merge(A.clone(done), A.clone(first))]) {
+    const { replica, projection } = peer(snapshot)
+    assert.equal(replica.s.patches[tree.id], 0)
+    assert.equal(replica.s.dropped.length, 16)
+    assert.equal(snapshot.cuts?.length, 16)
+    assert.equal(new Set(replica.s.dropped.map((d) => d.item.id)).size, 16)
+    assert.equal(Object.keys(replica.s.axeStrokes).length, 0)
+    assert.equal(projection.changes(replica).length, 0)
+  }
+})
+
+test('an out-of-order pose cannot undo a tree hit or move a revived player back to the trunk', () => {
+  const game = room(),
+    s = game.s
+  const tree = timberSites[0]
+  const p = s.players.blue
+  Object.assign(p, { x: tree.x, z: tree.z - 6 })
+  Object.assign(s.players.red, {
+    x: tree.x,
+    z: tree.z - 1.7,
+    hand: { kind: 'axe', id: ++s.serial },
+  })
+  const stream = new MotionStream(),
+    incoming = new MotionStream()
+  const late = stream.frame(game, 'blue', beforeStep(s))!
+  game.press('red', { key: 'click', choice: tree.id, seq: 3, round: s.round, yaw: Math.PI }, 1000)
+  Object.assign(s.players.red, { x: tree.x + 1.7, z: tree.z })
+  game.press(
+    'red',
+    { key: 'click', choice: tree.id, seq: 4, round: s.round, yaw: -Math.PI / 2 },
+    2000,
+  )
+  const f = s.timber[tree.id].fall!
+  game.advance(f.end)
+  assert(p.knock)
+  const landed = p.knock.to
+  const { replica, projection } = peer(A.from(createDoc(game, 'red')))
+  incoming.receive(replica, late, 'red')
+  const q = replica.s.players.blue
+  assert.equal(q.hp, 0)
+  assert.deepEqual({ x: q.x, z: q.z }, landed)
+  const during = stream.frame(game, 'blue', beforeStep(s))!
+  Object.assign(s.players.red, { x: p.x - 1.25, z: p.z })
+  game.press('red', { key: 'e', seq: 5, round: s.round, yaw: 1.57 }, f.end + 500)
+  assert.equal(p.hp, 50)
+  projection.read(replica, createDoc(game, 'red'), s.now)
+  q.x += 2
+  incoming.receive(replica, during, 'red')
+  assert.equal(q.hp, 50)
+  assert.equal(q.knock, null)
+  assert.equal(q.x, landed.x + 2)
 })
 
 test('an unchanged world still commits counters and calendar, and a remote read replaces the baseline', () => {

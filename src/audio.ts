@@ -16,6 +16,11 @@ const names = [
   'blade',
   'boom',
   'chop',
+  'timber-split',
+  'timber-strain',
+  'timber-rush',
+  'timber-crash',
+  'timber-snow',
   'strike',
   'surf',
   'growl',
@@ -166,6 +171,7 @@ export function audio() {
     const clip = cache.get(name)
     if (!clip || offset >= clip.duration) return
     const priority =
+      name.startsWith('timber-') ||
       name === 'powder' ||
       name === 'stomp' ||
       name === 'wallop' ||

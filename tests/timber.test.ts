@@ -5,6 +5,8 @@ import * as T from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import { target, toolSite } from '../src/game/interaction.ts'
+import { alongBole } from '../src/game/timber.ts'
+import { forward } from '../src/game/geometry.ts'
 import { coneSpruce, forest, patches } from '../src/game/yard.ts'
 import { tune } from '../src/game/rules.ts'
 import { Trial } from './simulation.ts'
@@ -22,9 +24,7 @@ async function grove() {
     const models = new Models()
     const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
     for (const file of ['landmarks', 'grove']) {
-      const bytes = await readFile(
-        new URL('../public/models/' + file + '.glb', import.meta.url),
-      )
+      const bytes = await readFile(new URL('../public/models/' + file + '.glb', import.meta.url))
       const { scene } = await loader.parseAsync(new Uint8Array(bytes).buffer, '')
       models.register(scene)
     }
@@ -175,7 +175,7 @@ test('only timber pines have a tall straight trunk clear of side branches', () =
   for (const name of ['BirchPair', 'BirchPairFar']) assert(profile(name).branch < 3, name)
 })
 
-test('every tall trunk offers the axe action and becomes a low stump after the last load', () => {
+test('each tall tree swaps its trunk for a wedge, splits over a stump, then yields the remaining log', () => {
   const sites = patches.filter((p) => p.tool === 'axe')
   const trees = scene.getObjectsByProperty('name', 'MarkedPine')
   const stumps = scene.getObjectsByProperty('name', 'CutStump')
@@ -188,9 +188,31 @@ test('every tall trunk offers the axe action and becomes a low stump after the l
     const p = t.by('a', site)
     p.hand = { kind: 'axe', id: ++t.s.serial }
     assert.equal(t.s.patches[site.id], site.capacity)
+    const notch = scene.getObjectsByProperty('name', 'TimberNotch').find(here)!
+    const log = scene.getObjectsByProperty('name', 'TimberBole')[sites.indexOf(site)]
+    render(t.s, p, t.s.now)
+    assert(tree.visible && !notch.visible && !stump.visible)
+    t.ok('a', 'click', { choice: site.id })
+    t.advance(tune.chopDelay)
+    render(t.s, p, t.s.now)
+    assert(!tree.visible && notch.visible && !stump.visible)
+    assert.equal(t.s.dropped.length, 1)
+    assert.equal(target(p, t.s)?.cut?.id, site.id)
+    t.by('a', site, 1.62, 0)
+    t.ok('a', 'click', { choice: site.id })
+    const fall = t.s.timber[site.id].fall!
+    t.advance(fall.impact - t.s.now - 350)
+    render(t.s, p, t.s.now)
+    assert(!tree.visible && !notch.visible && stump.visible)
+    assert(log.visible && log.parent!.visible && log.parent!.rotation.x < -0.5)
+    assert.equal(t.s.patches[site.id], site.capacity - 1)
+    assert.equal(toolSite(p, target(p, t.s)), undefined)
+    t.advance(fall.end - t.s.now)
+    const side = forward(fall.yaw - Math.PI / 2)
+    t.by('a', alongBole(fall.rest, fall.yaw, 1.4), 1.62 * side.x, 1.62 * side.z)
     while (t.s.patches[site.id]) {
       render(t.s, p, t.s.now)
-      assert(tree.visible && !stump.visible)
+      assert(!tree.visible && stump.visible && log.parent!.visible)
       const q = target(p, t.s)
       assert.equal(toolSite(p, q), site.id)
       assert.equal(q?.blocked, undefined)
@@ -202,7 +224,7 @@ test('every tall trunk offers the axe action and becomes a low stump after the l
       t.advance(tune.chopDelay)
     }
     render(t.s, p, t.s.now)
-    assert(!tree.visible && stump.visible)
+    assert(!tree.visible && stump.visible && !log.parent!.visible)
     assert(new T.Box3().setFromObject(stump, true).max.y - stump.position.y < 0.72)
   }
 })
@@ -245,14 +267,7 @@ test('scenery compacts transforms and tint together and keeps separate sun uploa
 
 test('gusts move only the exposed tips within the padded culling bounds', async () => {
   const { needleBounds } = await import('../src/scenery-lod.ts')
-  for (const name of [
-    'BlueSpruce',
-    'FlagFir',
-    'MarkedPine',
-    'ConeBough',
-    'ArchSprays',
-    'Yule',
-  ]) {
+  for (const name of ['BlueSpruce', 'FlagFir', 'MarkedPine', 'ConeBough', 'ArchSprays', 'Yule']) {
     const g = models.geometry(name)
     const uv = g.getAttribute('uv'),
       xyz = g.getAttribute('position')

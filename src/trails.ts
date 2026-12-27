@@ -1,4 +1,6 @@
 import * as T from 'three'
+import { timberModels } from './timber-view.ts'
+import { timberTarget } from './game/timber.ts'
 import { tune } from './game/rules.ts'
 import { carvedStone, waterLight } from './water-light.ts'
 import { forInstances } from './scene-draw.ts'
@@ -354,12 +356,10 @@ function trailside(m: Models, slate: T.Material) {
     const dx = x + l * t,
       dz = z - k * t
     place('DriftRock', dx, dz, size * (0.329 + r() * 0.237), 0.09)
-    if (green || r() < 0.251)
-      place('SnowFern', dx - k * 0.372, dz - l * 0.264, 0.561 + r() * 0.546)
+    if (green || r() < 0.251) place('SnowFern', dx - k * 0.372, dz - l * 0.264, 0.561 + r() * 0.546)
     else place('GrassFan', dx - k * 0.342, dz - l * 0.224, 0.724 + r() * 0.472)
     if (r() < 0.34) place('Rowan', x - 0.433 * k, z - 0.676 * l, 0.741 + r() * 0.271, 0.076)
-    if (size > 0.678)
-      place('Scree', dx - 0.184 * l, dz - 0.481 * k, 0.714 + r() * 0.361, 0.036, a)
+    if (size > 0.678) place('Scree', dx - 0.184 * l, dz - 0.481 * k, 0.714 + r() * 0.361, 0.036, a)
   }
   // The trail itself is authored as a piecewise polyline. Sample it in
   // metres to retain the same density across bends and long straight runs.
@@ -486,17 +486,7 @@ function trailside(m: Models, slate: T.Material) {
   ]) {
     const x = pond.x + u,
       z = pond.z + v
-    m.place(
-      'DriftRock',
-      x,
-      pond.h - 0.136,
-      z,
-      [0.852, 0.98, 0.861],
-      r() * 6,
-      0xffffff,
-      true,
-      slate,
-    )
+    m.place('DriftRock', x, pond.h - 0.136, z, [0.852, 0.98, 0.861], r() * 6, 0xffffff, true, slate)
   }
 
   // The thaw reaches the stream first. Leave two irregular banks of
@@ -579,11 +569,7 @@ export function landmarks(scene: T.Scene, m: Models, shade: T.Texture, tracks: T
   const hollyFar = add('HollyTreeFar', orchard.x, orchard.z, 1, 0, distant)
   holly.customDepthMaterial = shadow
   hollyFar.receiveShadow = hollyFar.castShadow = false
-  const stand = new T.InstancedMesh(
-    m.geometry('BirchPair'),
-    forInstances(close),
-    birches.length,
-  )
+  const stand = new T.InstancedMesh(m.geometry('BirchPair'), forInstances(close), birches.length)
   const standFar = new T.InstancedMesh(
     m.geometry('BirchPairFar'),
     forInstances(distant),
@@ -608,9 +594,7 @@ export function landmarks(scene: T.Scene, m: Models, shade: T.Texture, tracks: T
   stand.computeBoundingSphere()
   standFar.computeBoundingSphere()
   scene.add(stand, standFar)
-  landmark(
-    m.make('HollowBridge', scene, bridge.x, bridge.h, bridge.z, 1, bridgeSnow(m, tracks)),
-  )
+  landmark(m.make('HollowBridge', scene, bridge.x, bridge.h, bridge.z, 1, bridgeSnow(m, tracks)))
   const waterline = bridge.h - 0.939
   for (const [dx, dz, w, h] of [
     [-1.63, -7.002, 0.846, 0.911],
@@ -651,14 +635,7 @@ export function landmarks(scene: T.Scene, m: Models, shade: T.Texture, tracks: T
       const x = bridge.x + sign * edge
       const top = elevation(bridge.x + sign * 4.8, z)
       const h = Math.max(0.419, top - waterline + 0.182 + r() * 0.327)
-      m.place(
-        'FrostBank',
-        x,
-        waterline - 0.132,
-        z,
-        [breadth, h, 0.78 + r() * 0.441],
-        r() * 0.87,
-      )
+      m.place('FrostBank', x, waterline - 0.132, z, [breadth, h, 0.78 + r() * 0.441], r() * 0.87)
       if (i % 3 === 1)
         m.place('Reeds', x - sign * 0.784, waterline - 0.124, z + 0.377, 1.37, Math.PI * 0.468)
       if (i % 4 !== 1)
@@ -755,32 +732,13 @@ export function landmarks(scene: T.Scene, m: Models, shade: T.Texture, tracks: T
             if ((i + j) % 2) {
               const x1 = u + dx * 0.849,
                 z1 = v + dz * 0.817
-              m.place(
-                'GrassFan',
-                x1,
-                snowHeight(x1, z1) - 0.046,
-                z1,
-                1.12,
-                yaw,
-                0xffffff,
-                false,
-              )
+              m.place('GrassFan', x1, snowHeight(x1, z1) - 0.046, z1, 1.12, yaw, 0xffffff, false)
             }
           }
 
           const size = 0.48 + 0.37 * r(),
             rise = 1.169 + r() * 1.356
-          m.place(
-            'Shale',
-            u,
-            base - 0.232,
-            v,
-            [size, rise, 0.735],
-            r() * 6,
-            0xffffff,
-            true,
-            slate,
-          )
+          m.place('Shale', u, base - 0.232, v, [size, rise, 0.735], r() * 6, 0xffffff, true, slate)
           const pu = u + dx * 0.834,
             pv = v + dz * 0.638
           m.place('Pebble', pu, elevation(pu, pv) - 0.132, pv, [0.581, 0.541, 0.547], r() * 6)
@@ -960,8 +918,7 @@ function wisp(scene: T.Scene, patch: Patch, index: number) {
   o.add(wake)
   scene.add(o)
   return (s: World, me: Elf, now: number) => {
-    o.visible =
-      s.phase === 'working' && s.dusk && s.patches[patch.id] > 0 && dist(me, patch) < 58
+    o.visible = s.phase === 'working' && s.dusk && s.patches[patch.id] > 0 && dist(me, patch) < 58
     if (!o.visible) return
     const t = ((now * 0.0027) % 2000) + index * 2.33
     const x = 0.23 * Math.sin(t),
@@ -997,6 +954,7 @@ function wisp(scene: T.Scene, patch: Patch, index: number) {
 export function resources(scene: T.Scene, m: Models) {
   const wisps = patches.filter((p) => p.item === 'wisp').map((p, i) => wisp(scene, p, i))
   needleBounds(m.geometry('MarkedPine'))
+  const pineParts = timberModels(scene, m)
   const pine = treeMaterial(m.canopy(m.painted), undefined, timberDetail, m)
   const timberFar = treeMaterial(m.painted, timberDetail, undefined, m)
   const cones = treeMaterial(m.painted, undefined, undefined, m)
@@ -1040,7 +998,7 @@ export function resources(scene: T.Scene, m: Models) {
       caster.customDepthMaterial = timberShadow
       crown.castShadow = crown.receiveShadow = false
       const spent = m.make('CutStump', scene, p.x, y, p.z, 1.13)
-      return { p, mesh, spent, height: 1.781, crown }
+      return { p, mesh, spent, height: 1.781, crown, timber: pineParts(p, mesh.rotation.y) }
     }
     if (p.item === 'ore') {
       m.place('VeinRock', p.x, y, p.z, 1, i, 0xffffff, true, rock)
@@ -1057,9 +1015,7 @@ export function resources(scene: T.Scene, m: Models) {
             ? 'GroundIce'
             : 'Cones'
     const bough = p.high ? p.high * tune.liftHeight + 1.314 : 0
-    const ground = p.high
-      ? y + bough
-      : snowHeight(p.x, p.z) - (p.item === 'stone' ? 0.004 : 0.026)
+    const ground = p.high ? y + bough : snowHeight(p.x, p.z) - (p.item === 'stone' ? 0.004 : 0.026)
     if (p.trunk) {
       const yaw = Math.atan2(p.x - p.trunk.x, p.z - p.trunk.z)
       m.place(
@@ -1105,14 +1061,24 @@ export function resources(scene: T.Scene, m: Models) {
   return (s: World, me: Elf, now: number, eye: Vec = me) => {
     for (const f of wisps) f(s, me, now)
     let n = 0
-    for (const { p, mesh, spent, height, crown } of views) {
+    for (const { p, mesh, spent, height, crown, timber } of views) {
       const d = dist(me, p)
       const remaining = s.phase === 'waiting' ? p.capacity : s.patches[p.id]
       if (spent) spent.visible = !remaining && d < 54
       if (crown) {
         const range = dist(eye, p)
-        mesh.visible = !!remaining && range < furthest(timberDetail)
-        crown.visible = !!remaining && range > nearest(timberDetail)
+        const tree = s.timber[p.id]
+        const split = timber!(tree, remaining, range, now)
+        if (split) {
+          mesh.visible = crown.visible = false
+          spent!.visible = range < 54
+          const at = timberTarget(s, p, me)
+          if (at && dist(me, at) < 24) points.setXYZ(n++, at.x, elevation(at.x, at.z) + 2.0, at.z)
+          continue
+        }
+        mesh.visible = !!remaining && (!tree || now < tree.at) && range < furthest(timberDetail)
+        crown.visible =
+          !!remaining && (!tree || now < tree.at || range >= 38) && range > nearest(timberDetail)
       } else mesh.visible = !!remaining && d < 38
       if (!mesh.visible) continue
       if (mesh instanceof T.Group) {

@@ -4,7 +4,6 @@ import {
   agree,
   assert,
   bearing,
-  cutLoad,
   dist,
   key,
   keys,
@@ -15,6 +14,7 @@ import {
   tune,
   until,
 } from './driver.mjs'
+import { cutLoad } from './journey.mjs'
 import { patches } from '../src/game/yard.ts'
 import { free } from '../src/game/movement.ts'
 import { spawnEnemy } from '../src/game/combat.ts'

@@ -6,6 +6,7 @@ import { cycle, foldTime, hopper, shortage } from '../src/game/machine.ts'
 import { crafts, recipes } from '../src/game/recipes.ts'
 import { hasBench, designIds, designs, price, treeCost, type Design } from '../src/game/designs.ts'
 import { match, starLit, wispMissing } from '../src/game/orders.ts'
+import { bearing } from '../src/game/geometry.ts'
 import { tune } from '../src/game/rules.ts'
 import { mill, wrap, bench, tree, chest, patches, wood } from '../src/game/yard.ts'
 import { Trial } from './simulation.ts'
@@ -521,11 +522,13 @@ test('forced day-one award, shared buy/refund, and a hand-crafted axe after an e
   assert.equal(s.stock.stone + s.stock.stick, 0)
   const wood = patches.find((p) => p.id === 'wood0')!
   t.by('a', wood, 0, 1.4)
-  for (let i = 0; i < 4; i++) t.ok('a', 'click', { choice: wood.id }, 0, tune.chopDelay)
+  t.ok('a', 'click', { choice: wood.id })
+  t.fellNotched('a', wood)
+  for (let i = 1; i < 4; i++) t.ok('a', 'click', { choice: wood.id }, t.a.yaw, tune.chopDelay)
   assert.equal(s.dropped.length, 4)
   assert.equal(t.a.hand?.kind, 'axe')
   t.advance(tune.flight)
-  for (let i = 0; i < 4; i++) t.ok('a', 'e')
+  for (let i = 0; i < 4; i++) t.ok('a', 'e', {}, bearing(t.a, s.dropped[0]))
   assert.equal(s.dropped.length, 0)
   assert.equal(t.a.pack[0]?.kind, 'axe')
   assert.equal(s.patches.wood0, wood.capacity - 4)

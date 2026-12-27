@@ -1,3 +1,4 @@
+import { timberTarget } from '../game/timber.ts'
 import { keyName } from './keys.ts'
 import { dist, type Vec } from '../game/geometry.ts'
 import { isToolWeapon } from '../game/damage.ts'
@@ -124,8 +125,9 @@ export function destination(
   const crew = k === 'cone' ? online(s).length : 0
   let best = Infinity,
     result: Guide | undefined
-  for (const site of patches) {
-    if (site.item !== k || !s.patches[site.id] || (branch && site.id !== branch)) continue
+  for (const source of patches) {
+    const site = timberTarget(s, source, p)
+    if (!site || site.item !== k || !s.patches[site.id] || (branch && site.id !== branch)) continue
     const inconvenient = preferTool ? !site.tool : site.tool && site.tool !== p.hand?.kind
     const n = (site.high ?? 0) + 1
     const heightPenalty = site.high ? (n > crew ? 2000 : 0) + 200 * Math.abs(size - n) : 0
@@ -316,8 +318,12 @@ function toolDestination(s: World, p: Elf): Guide | undefined {
   const item = tool === 'axe' ? 'wood' : 'ore'
   let best = Infinity
   let result: Guide | undefined
-  for (const site of patches) {
-    if (site.item !== item || site.tool !== tool || !s.patches[site.id]) continue
+  for (const source of patches) {
+    const fall = s.timber[source.id]?.fall
+    if (tool === 'axe' && fall && !fall.settled && dist(source, p) < 4)
+      return { ...mark(fall.rest, 'wood', 'Wood'), tool }
+    const site = timberTarget(s, source, p)
+    if (!site || site.item !== item || site.tool !== tool || !s.patches[site.id]) continue
     const distance = dist(p, site)
     if (distance >= best) continue
     best = distance
@@ -327,7 +333,11 @@ function toolDestination(s: World, p: Elf): Guide | undefined {
         item,
         tool === 'axe' ? 'Wood' : 'Ore',
         tool === 'axe'
-          ? 'Chop wood at a tall tree. Smaller trees give sticks.'
+          ? s.timber[site.id]?.fall
+            ? 'Chop the fallen log. Pick up the wood with E.'
+            : s.timber[site.id]
+              ? 'Click to fell the tree.'
+              : 'Chop wood at a tall tree. Smaller trees give sticks.'
           : 'Click to mine ore. Pick up each piece with E.',
       ),
       tool,

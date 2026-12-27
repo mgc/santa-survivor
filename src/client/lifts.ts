@@ -11,8 +11,21 @@ type Pose = Position & Pick<Elf, 'id' | 'on'> & { height: number; launch?: Launc
 // palms or down to the new footprint without moving the interaction target.
 export class Lifts {
   private poses: Pose[] = []
-  update(crew: Elf[], dt: number) {
+  update(crew: Elf[], dt: number, now = Infinity) {
     return crew.map((p) => {
+      // The room already owns the landing. Show the short ballistic trip
+      // on every screen without replaying the impulse in prediction.
+      if (p.knock && now < p.knock.at + tune.knockTime) {
+        const { from, to, at } = p.knock
+        const t = MathUtils.clamp((now - at) / tune.knockTime, 0, 1)
+        const k = 1 - (1 - t) ** 2
+        return {
+          ...p,
+          x: MathUtils.lerp(from.x, to.x, k),
+          z: MathUtils.lerp(from.z, to.z, k),
+          y: from.y * (1 - t) + 2.3 * t * (1 - t),
+        }
+      }
       const last = this.poses[p.i]
       if (!last || last.id !== p.id) {
         this.poses[p.i] = { id: p.id, on: p.on, height: p.y, x: p.x, y: p.y, z: p.z }

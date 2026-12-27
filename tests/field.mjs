@@ -355,8 +355,12 @@ export async function haul(d, a, b, report) {
   assert.equal(a.s.patches[source.id], 0)
   await walkTo(a, { x: runner().x, z: runner().z - 1.51 })
   await face(a, runner())
+  // A woodcutter can still be dodging a crow. Wait for the jump to end
+  // before boarding, as required by the regular sled controls.
+  await until(() => !a.p.y)
   await key(a, 'g')
   await same(d, (q) => q.s.sleds[0].pusher === a.p.id, 'push')
+  await until(() => !b.p.y)
   await key(b, 'v')
   await same(d, (q) => q.s.sleds[0].riders.length === 1, 'board')
   await look(b, Math.PI)

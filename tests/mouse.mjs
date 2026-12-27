@@ -1,7 +1,7 @@
 import { browserGame } from './browser-game.mjs'
 // Real clicks and pointer lock in the built app. Only the private room
 // fixture sets up positions, gear and an approaching wolf.
-import { assert, driver, gpu, ready, save, shot, sleep, tune, until } from './driver.mjs'
+import { assert, driver, gpu, ready, save, shot, sleep, target, tune, until } from './driver.mjs'
 import { spawnEnemy } from '../src/game/combat.ts'
 import { swings } from '../src/game/duel.ts'
 import { weaponStats } from '../src/game/damage.ts'
@@ -219,10 +219,20 @@ try {
     await shot(red, site.item + '-air')
     await text('#prompt', tool === 'axe' ? 'Pick up log' : 'Pick up ore')
     await text('#prompt kbd', 'E')
-    await text('#context', label)
+    await text('#context', tool === 'axe' ? 'Fell tree' : label)
     await shot(red, site.item + '-landed')
     await until(() => red.s.now - red.p.chopAt >= tune.chopDelay)
     await tap()
+    if (tool === 'axe') {
+      await until(() => red.s.timber[site.id]?.fall)
+      t.pose(0, site.x + 1.5 * Math.cos(yaw), site.z + 1.5 * Math.sin(yaw), yaw)
+      await until(() => red.s.timber[site.id]?.fall?.settled)
+      assert.equal(red.s.patches[site.id], before - 1)
+      const { rest } = red.s.timber[site.id].fall
+      t.pose(0, rest.x - 1.4 * Math.sin(yaw), rest.z + 1.4 * Math.cos(yaw), yaw)
+      await text('#context', 'Chop fallen log')
+      await tap()
+    }
     await until(() => red.s.patches[site.id] === before - 2)
     assert.equal(red.p.hand?.kind, tool)
     await until(() => red.s.now - red.p.chopAt >= tune.flight)
@@ -230,6 +240,13 @@ try {
     await until(() => red.p.hand?.kind === 'bundle' && red.p.pack[0]?.kind === tool)
     await held(true)
     assert.deepEqual(red.p.hand.items, [site.item])
+    // The first chip can be a step closer to the stump than the piece
+    // cut from the log. Keep mouse lock while walking back for it.
+    if (tool === 'axe' && target(red.p, red.s)?.drop?.source !== site.id) {
+      await r.keyboard.down('w')
+      await until(() => target(red.p, red.s)?.drop?.source === site.id, 1500)
+      await r.keyboard.up('w')
+    }
     await sleep(165)
     await key('e')
     await until(() => red.p.hand?.items?.length === 2)
@@ -237,7 +254,9 @@ try {
     assert(!red.s.dropped.some((d) => d.source === site.id))
     await shot(red, site.item)
   }
-  mark('Each click drops one log or ore. Repeated clicks keep cutting, and E takes one at a time.')
+  mark(
+    'Click to notch the tree, fell it and cut the log, or mine ore. E takes one piece at a time.',
+  )
   // One shared table, two independent finishes. Choose with empty hands
   // before a trip, change an active choice and switch back to basic.
   const paper = { Red: [], Blue: [] }

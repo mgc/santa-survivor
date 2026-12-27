@@ -66,6 +66,14 @@ export class Trial {
     p.face = p.yaw = bearing(p, v)
     return p
   }
+  fellNotched(id: string, site: Vec & { id: string }) {
+    this.by(id, site, 1.56, 0)
+    this.ok(id, 'click', { choice: site.id }, bearing(this.s.players[id], site), tune.chopDelay)
+    const fall = this.s.timber[site.id].fall!
+    this.advance(fall.end - this.s.now)
+    // Work from beside the stump, in reach of both the butt and the first piece.
+    return this.by(id, fall.rest, 1.36, site.z - fall.rest.z + 0.34)
+  }
   settings(id: string, k: 'mill' | 'bench' | 'chest' | 'wrap') {
     return this.by(id, { mill, bench, chest, wrap }[k])
   }

@@ -1,6 +1,7 @@
 import { MathUtils, PerspectiveCamera, Plane, Vector3 } from 'three'
 import { clamp, gap, type Vec } from './game/geometry.ts'
 import { cabin, deck, mill, nearby, wrap } from './game/yard.ts'
+import { timberSites, timberTarget, logRise } from './game/timber.ts'
 import { elevation, onDeck } from './game/terrain.ts'
 import { isDefense, isToy } from './game/items.ts'
 import type { Elf } from './game/player.ts'
@@ -48,6 +49,7 @@ export class Follow {
   private table = 0
   private hauling = 0
   private passing = 0
+  private logging = 0
   private placing = 0
   private holdKit = 0
   reset(p: Vec & Partial<Elf>) {
@@ -59,7 +61,7 @@ export class Follow {
     this.gathering = undefined
     this.counter = this.table = 0
     this.hauling = 0
-    this.passing = this.placing = this.holdKit = 0
+    this.passing = this.placing = this.holdKit = this.logging = 0
   }
   resize(w: number, h: number) {
     this.camera.aspect = w / h
@@ -86,7 +88,8 @@ export class Follow {
     const k = 1 - Math.exp(-dt * 19)
     a.x += (p.x - a.x) * k
     a.z += (p.z - a.z) * k
-    a.y += (elevation(p.x, p.z) + (p.y ?? 0) - a.y) * (1 - Math.exp(-dt * 13))
+    const support = state && !p.sled ? logRise(state, p) : 0
+    a.y += (elevation(p.x, p.z) + support + (p.y ?? 0) - a.y) * (1 - Math.exp(-dt * 13))
     // Give the much taller boss headroom. Blend into the wide view
     // before the first wind-up, leaving the torch rings and feet in view.
     const battle = santa
@@ -216,6 +219,20 @@ export class Follow {
           shoulder(q, 2.4, 4.5)
       }
     }
+    // The pointed cap otherwise hides the wedge at normal axe range.
+    // Ease over one shoulder while aiming, then follow the tipping crown.
+    let logging = 0
+    if (state && p.hp && p.hand?.kind === 'axe' && !p.sled && !p.on && !p.y && !pass) {
+      for (const site of timberSites) {
+        if (!state.patches[site.id]) continue
+        const target = timberTarget(state, site, p, yaw)
+        const fall = state.timber[site.id]?.fall
+        if (!target && (!fall || state.now > fall.impact)) continue
+        shoulder(target ?? site, 2.28, 3.54)
+      }
+      logging = Math.abs(pass)
+    }
+    this.logging += (logging - this.logging) * (1 - Math.exp(-dt * 5.12))
     const closeFight = !!state?.enemies.some(
       (q) => q.kind !== 'santa' && q.hp && Math.hypot(q.x - p.x, q.z - p.z) < 5,
     )
@@ -234,7 +251,7 @@ export class Follow {
       -0.867 * this.table -
       0.607 * this.counter +
       0.56 * this.hauling * open +
-      side * (closeFight ? 0.76 : 0.636)
+      side * (closeFight ? 0.76 : 0.636 + 0.28 * this.logging)
     const ordinary =
       Math.max(
         this.pitch,
@@ -248,7 +265,7 @@ export class Follow {
       dz = Math.cos(yaw + arc)
     // Lift with the pullback so the low sun and roofline stay in frame.
     const pull = state?.phase === 'waiting' ? this.lobbyPull(people.length, dt) : 0
-    const reach = this.reach + pull
+    const reach = this.reach + pull - this.logging * 1.29
     // At the wrapping table shorten the vertical arm as well. A steep
     // mouse pitch should take us above the cap but still under the roof.
     const r = (reach - 2.46 * this.counter - 3.68 * this.table - zoom) * Math.cos(pitch),
@@ -279,6 +296,7 @@ export class Follow {
         break
       }
       for (const b of obstacles) {
+        if (b.site && state?.timber[b.site]?.fall) continue
         const station = b.site === 'wrap' || b.site === 'chest'
         const ore = b.site?.startsWith('ore')
         if ((b.h < 1.8 && !station && !ore) || b.site === 'post' || b.site?.startsWith('forest'))
@@ -344,7 +362,8 @@ export class Follow {
     c.rotation.set(
       -MathUtils.lerp(tilt, angle, this.table * tight),
       // The open snow is slightly right of center between letter and roster.
-      -yaw + 0.012 * pull -
+      -yaw +
+        0.012 * pull -
         arc *
           (0.75 + 0.14 * this.hauling + 0.065 * zoom - (0.091 + 0.27 * tight * tight) * this.table),
       0,

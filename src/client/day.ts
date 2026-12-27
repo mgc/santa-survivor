@@ -185,7 +185,7 @@ function directions(
   const vehicle = sled ? line(sledCount(sled), ...sledControls(s, p, sled)) : ''
   const gear = canStow(h)
   const site = !swinging && toolSite(p, q) ? (q?.cut ?? q?.patch) : undefined
-  const use = site ? harvestLabel(site) : isToolWeapon(weapon) ? 'Swing ' + weapon : 'Attack'
+  const use = site ? harvestLabel(site, s) : isToolWeapon(weapon) ? 'Swing ' + weapon : 'Attack'
   const hand = gear
     ? line(weapon ? key('Click', 'or ' + key('C', use)) : '', key('1–3', 'Stow or swap'))
     : !h && !p.pushing && !stacked && p.pack.some(Boolean)
@@ -295,7 +295,9 @@ function prompt(s: World, p: Elf, q: Target, paper: Finish) {
   if (q.patch?.tool && !q.blocked) {
     if (!toolSite(p, q))
       return q.patch.tool === 'axe'
-        ? '<span>Face the oak to chop</span>'
+        ? s.timber[q.patch.id]?.fall
+          ? '<span>Face the log to chop</span>'
+          : '<span>Face the tree to chop</span>'
         : '<span>Face the vein to mine</span>'
     return (
       '<kbd>Click</kbd><span>' +
@@ -358,7 +360,13 @@ function prompt(s: World, p: Elf, q: Target, paper: Finish) {
       q.label +
       '<small>' +
       (q.cut
-        ? 'Click to keep ' + (q.cut.tool === 'axe' ? 'chopping' : 'mining') + ' · '
+        ? s.timber[q.cut.id]
+          ? 'Click to ' +
+            harvestLabel(q.cut, s).toLowerCase() +
+            ' · ' +
+            remaining(s, q.cut) +
+            ' left · '
+          : 'Click to keep ' + (q.cut.tool === 'axe' ? 'chopping' : 'mining') + ' · '
         : q.patch
           ? remaining(s, q.patch) + ' left · '
           : '') +

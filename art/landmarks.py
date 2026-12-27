@@ -1363,4 +1363,6 @@ for key,ratio in [("HollyTree",.187),("HollowBridge",.196),("SpruceGate",.207),
     distant.data.validate()
     distant.data.update()
 
+from timber import timber
+timber(roots)
 export("landmarks")

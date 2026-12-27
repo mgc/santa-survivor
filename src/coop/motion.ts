@@ -46,6 +46,7 @@ function pose(p: Elf, now: number, sled?: Sled) {
           vz: cm(vz),
           face,
         }),
+    knockId: p.knock?.id,
     yaw,
     aim,
     melee,
@@ -214,8 +215,8 @@ export class MotionStream {
       p = s.players[m.id]
     if (!p?.connected || m.round !== s.round || m.tick <= (this.last.get(m.id) ?? 0)) return
     this.last.set(m.id, m.tick)
-    if (m.pose) {
-      const { driving, ...v } = m.pose
+    if (m.pose && m.pose.knockId === p.knock?.id) {
+      const { driving, knockId, ...v } = m.pose
       Object.assign(p, v)
       // If boarding is still in flight, keep only that player's latest
       // transform and never carry it past the next full pose refresh.

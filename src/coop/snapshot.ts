@@ -1,7 +1,7 @@
 import type { World } from '../game/world.ts'
 
 type History = 'blood' | 'corpses' | 'flashes'
-type Cached = History | 'patches'
+type Cached = History | 'patches' | 'timber'
 type Frame = Omit<World, Cached> & Partial<Pick<World, Cached>>
 
 // These event records are immutable after emission. The lists themselves
@@ -17,6 +17,7 @@ export class Snapshots {
   private previous: Partial<Record<History, unknown[]>> = {}
   private round?: number
   private patches = ''
+  private timber = ''
 
   encode(s: World): Frame {
     const frame: Frame = { ...s }
@@ -25,6 +26,9 @@ export class Snapshots {
     const patches = JSON.stringify(s.patches)
     if (this.round === s.round && patches === this.patches) frame.patches = undefined
     this.patches = patches
+    const timber = JSON.stringify(s.timber)
+    if (this.round === s.round && timber === this.timber) frame.timber = undefined
+    this.timber = timber
     for (const key of ['blood', 'corpses', 'flashes'] as const) {
       const previous = this.previous[key]
       if (this.round === s.round && previous && unchanged(s[key], previous)) {
@@ -42,6 +46,7 @@ export class Snapshots {
 // frame owns its live data and can share unchanged history with the last.
 export function readSnapshot(frame: Frame, previous?: World): World {
   frame.patches ??= previous!.patches
+  frame.timber ??= previous!.timber
   frame.blood ??= previous!.blood
   frame.corpses ??= previous!.corpses
   frame.flashes ??= previous!.flashes

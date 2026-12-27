@@ -137,7 +137,10 @@ try {
   assert(icon.x >= name.x + name.width)
   assert(Math.abs(icon.y + icon.height / 2 - (name.y + name.height / 2)) < 2)
   await info.click()
-  await text('#about', 'Built on Dec 25 2026 with Codex Astra 6.3, Blender, Three.js, and Automerge.')
+  await text(
+    '#about',
+    'Built on Dec 25 2026 with Codex Astra 6.3, Blender, Three.js, and Automerge.',
+  )
   const source = 'https://github.com/mgc/santa-survivor'
   const link = page.getByRole('link', { name: source })
   assert.equal(await link.getAttribute('href'), source)
@@ -597,7 +600,17 @@ try {
   await key('c')
   await text('#prompt', 'Pick up log')
   await text('#held', 'Axe')
+  await text('#context', 'Fell tree')
   await shot('loose-log')
+  await until(() => t.s.now - t.crew[0].chopAt >= tune.chopDelay)
+  await key('c')
+  await until(() => t.s.timber[timber.id]?.fall)
+  t.pose(0, timber.x + 1.52, timber.z)
+  await until(() => t.s.timber[timber.id]?.fall?.settled)
+  assert.equal(t.s.patches[timber.id], timber.capacity - 1)
+  const { rest } = t.s.timber[timber.id].fall
+  t.pose(0, rest.x + 0.68, rest.z + 1.01)
+  await text('#context', 'Chop fallen log')
   for (let i = 2; i <= 4; i++) {
     await until(() => t.s.now - t.crew[0].chopAt >= tune.chopDelay)
     await key('c')

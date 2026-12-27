@@ -1,3 +1,5 @@
+import { canChop, chopTimber } from './felling.ts'
+import { timberTarget, timberById } from './timber.ts'
 import { bearing, dist, type Vec } from './geometry.ts'
 import { canStow, isToy, itemName, ingredients } from './items.ts'
 import { above, cargoSize, nearestSled } from './hauling.ts'
@@ -43,7 +45,6 @@ export type Target = {
   elf?: Elf
 }
 const full = 'Empty your hands first'
-const toolArc = Math.acos(0.65)
 const aimScore = (p: Elf, v: Vec) => dist(p, v) - 0.9 * Math.cos(bearing(p, v) - p.yaw)
 // Looking down the line of a new drop should win over the bundle
 // directly under the elf, whose bearing is effectively arbitrary.
@@ -92,7 +93,9 @@ function atStation(p: Elf, s: World, k: Station): Target {
   return { kind: k, pos, label: f ? 'Take parcel' : 'Wrap', blocked }
 }
 
-export function harvestLabel(a: Patch) {
+export function harvestLabel(a: Patch, s?: World) {
+  const timber = s?.timber[a.id]
+  if (timber) return timber.fall ? 'Chop fallen log' : 'Fell tree'
   if (a.tool && a.item === 'stick') return 'Chop sticks'
   if (a.tool) return a.tool === 'axe' ? 'Chop wood' : 'Mine ore'
   return 'Take ' + ingredients[a.item].singular
@@ -109,13 +112,13 @@ function aimedSite(s: World, p: Elf) {
   let score = Infinity
   // Pick the trunk under the crosshair when two trees are in reach.
   for (const obstacle of nearby(p.x, p.z)) {
-    if (!obstacle.site) continue
+    if (!obstacle.site || s.timber[obstacle.site]?.fall) continue
     const a = stickTrees.get(obstacle.site) ?? toolPatches.get(obstacle.site)
     if (
       !a ||
       a.tool !== tool ||
       !remaining(s, a) ||
-      !aiming(p, a, tune.reach.patch, toolArc, a.id, s)
+      !aiming(p, a, tune.reach.patch, tune.toolArc, a.id, s)
     )
       continue
     const offset = Math.abs(Math.sin(bearing(p, a) - p.yaw)) * dist(p, a)
@@ -124,6 +127,18 @@ function aimedSite(s: World, p: Elf) {
       score = offset
     }
   }
+  // A fallen log extends far outside the spatial bin of its stump.
+  if (tool === 'axe')
+    for (const id in s.timber) {
+      if (!s.timber[id].fall?.settled || !s.patches[id]) continue
+      const a = timberTarget(s, timberById.get(id)!, p, p.yaw)
+      if (!a || !canChop(p, a, s)) continue
+      const offset = Math.abs(Math.sin(bearing(p, a) - p.yaw)) * dist(p, a)
+      if (offset < score) {
+        best = a
+        score = offset
+      }
+    }
   return best
 }
 const toolPatches = new Map(patches.filter((p) => p.tool).map((p) => [p.id, p]))
@@ -150,12 +165,16 @@ function harvestBlock(s: World, p: Elf, patch: Patch) {
   if (!remaining(s, patch)) return 'This patch is spent'
 }
 
-function harvest(s: World, p: Elf, patch: Patch) {
+function harvest(s: World, p: Elf, patch: Patch, coordinator: boolean) {
   const blocked = harvestBlock(s, p, patch)
   if (blocked) return blocked
   if (patch.tool) {
     if (p.chopAt && s.now - p.chopAt < tune.chopDelay) return
     p.chopAt = s.now
+    if (timberById.has(patch.id)) {
+      chopTimber(s, p, patch, coordinator)
+      return
+    }
     s.flashes.push({
       id: ++s.serial,
       at: s.now,
@@ -230,7 +249,12 @@ export function target(p: Elf, s: World): Target | undefined {
   if (!live(s) || !p.hp || !p.connected || (s.phase === 'working' && s.now >= s.deadline)) return
   // Helping takes priority even behind one's shoulder.
   const friend = online(s).find(
-    (q) => q.id !== p.id && !q.hp && dist(p, q) <= tune.reach.elf && clear(p, q, undefined, s),
+    (q) =>
+      q.id !== p.id &&
+      !q.hp &&
+      (!q.knock || s.now >= q.knock.at + tune.knockTime) &&
+      dist(p, q) <= tune.reach.elf &&
+      clear(p, q, undefined, s),
   )
   if (friend && !p.on)
     return { kind: 'revive', pos: friend, elf: friend, label: 'Revive ' + friend.name }
@@ -253,9 +277,12 @@ export function target(p: Elf, s: World): Target | undefined {
     .sort((a, b) => dropScore(p, a) - dropScore(p, b))
   const cut = aimedSite(s, p)
   if (drops.length && !p.on) {
-    // A load set down beside a trunk must not displace its chop prompt.
+    // A bundle set down beside a trunk must not displace the axe prompt.
+    // Fallen logs can cross other trees. E still collects loose wood
+    // while C cuts the trunk under the crosshair.
     const drop = cut
-      ? drops.find((d) => d.source === cut.id)
+      ? (drops.find((d) => d.source === cut.id) ??
+        drops.find((d) => cut.tool === 'axe' && d.source && timberById.has(d.source)))
       : available
         ? drops[0]
         : drops.find((d) => d.item.kind === 'bundle' && d.item.items.length <= room)
@@ -269,7 +296,7 @@ export function target(p: Elf, s: World): Target | undefined {
       return { kind: 'drop', pos: drop, drop, cut, label: 'Pick up ' + name }
     }
   }
-  if (cut) return { kind: 'gather', pos: cut, label: harvestLabel(cut), patch: cut }
+  if (cut) return { kind: 'gather', pos: cut, label: harvestLabel(cut, s), patch: cut }
   if (available && !p.on && !p.y) {
     const barrel = s.barrels
       .filter(
@@ -299,12 +326,13 @@ export function target(p: Elf, s: World): Target | undefined {
   }
   let best: Target | undefined,
     score = Infinity
-  for (const a of patches) {
-    if (!s.patches[a.id] || !near(p, a, tune.reach.patch, a.id, s)) continue
+  for (const site of patches) {
+    const a = timberTarget(s, site, p, p.yaw)
+    if (!a || !s.patches[a.id] || !near(p, a, tune.reach.patch, a.id, s)) continue
     const blocked = harvestBlock(s, p, a),
       n = aimScore(p, a) + (blocked ? 1.6 + (a.high ?? 0) * 0.1 : 0)
     if (n >= score) continue
-    best = { kind: 'gather', pos: a, label: harvestLabel(a), patch: a, blocked }
+    best = { kind: 'gather', pos: a, label: harvestLabel(a, s), patch: a, blocked }
     score = n
   }
   if (v && !p.on && (!best || best.blocked || (p.hand && aimScore(p, v) < score - 0.2)))
@@ -326,7 +354,7 @@ export function toolSite(p: Elf, q?: Target) {
     patch?.tool &&
     !q?.blocked &&
     patch.tool === p.hand?.kind &&
-    Math.cos(bearing(p, patch) - p.yaw) >= Math.cos(toolArc)
+    Math.cos(bearing(p, patch) - p.yaw) >= Math.cos(tune.toolArc)
   )
     return patch.id
 }
@@ -337,7 +365,7 @@ export function use(p: Elf, s: World, site?: string, paper?: string, coordinator
   // must never act on a station, a wounded elf or a different patch.
   if (site !== undefined) {
     if (toolSite(p, q) !== site) return
-    if (q?.cut) q = { kind: 'gather', patch: q.cut, pos: q.cut, label: harvestLabel(q.cut) }
+    if (q?.cut) q = { kind: 'gather', patch: q.cut, pos: q.cut, label: harvestLabel(q.cut, s) }
   }
   if (!q || q.blocked || q.menu) return q?.blocked
   // E must never start a swing, even if a teammate just took the last
@@ -350,6 +378,7 @@ export function use(p: Elf, s: World, site?: string, paper?: string, coordinator
     case 'revive': {
       const friend = q.elf!
       friend.hp = 50
+      friend.knock = null
       friend.healAt = s.now
       s.flashes.push({
         id: ++s.serial,
@@ -382,7 +411,7 @@ export function use(p: Elf, s: World, site?: string, paper?: string, coordinator
       }
       break
     case 'gather':
-      return harvest(s, p, q.patch!)
+      return harvest(s, p, q.patch!, coordinator)
     case 'mill':
       takeToy(s, p, coordinator)
       break
