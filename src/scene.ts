@@ -61,11 +61,19 @@ export async function build(
       assaultFX.prepare(camera)
       const previous = renderer.getScissor(new T.Vector4())
       const scissor = renderer.getScissorTest()
+      const sample = avatars[0].root
+      const visible = sample.visible
       try {
         renderer.setScissor(0, 0, 1, 1)
         renderer.setScissorTest(true)
+        // compileAsync links hidden materials too, but the first stencil draw
+        // can still stall when Santa closes in. One elf covers all six seats.
+        sample.visible = true
+        outlines[0](true)
         renderer.render(scene, camera)
       } finally {
+        outlines[0](false)
+        sample.visible = visible
         renderer.setScissor(previous)
         renderer.setScissorTest(scissor)
         powderFX.reset()
