@@ -93,6 +93,14 @@ export function hurt(s: World, p: Elf, damage: number, from: Vec = p) {
   return true
 }
 
+// Preserve the player behind a delayed blast. Environmental impacts and
+// automatic defenses have no player to credit.
+function attacker(from: Vec) {
+  if ('id' in from && typeof from.id === 'string') return from.id
+  if ('owner' in from && typeof from.owner === 'string') return from.owner
+  if ('ignitedBy' in from && typeof from.ignitedBy === 'string') return from.ignitedBy
+}
+
 export function strike(
   s: World,
   e: Enemy,
@@ -136,7 +144,9 @@ export function strike(
     // Keep the new position reached by the normal obstacle-resolved push.
     // Reconstruct a side fall even if the final shot was head on.
     const lateral = Math.sin(bearing({ x, z }, from) - e.yaw)
+    const by = automatic ? undefined : attacker(from)
     s.corpses.push({
+      ...(by ? { by } : {}),
       id: e.id,
       kind: e.kind,
       at: s.now,
@@ -163,6 +173,8 @@ export function inBlast(s: World, at: Vec, q: Vec, radius = blastReach(at)) {
 export function ignite(s: World, b: Barrel, from: Vec) {
   if (b.explodeAt !== undefined || !s.barrels.includes(b)) return
   if (b.carrier) putBarrel(s, b)
+  const by = attacker(from)
+  if (by) b.ignitedBy = by
   b.explodeAt = s.now + tune.barrelFuse
   flash(s, 'fuse', b, from, { barrelId: b.id })
 }
@@ -300,7 +312,7 @@ export function fire(s: World, p: Elf, k: AttackItem) {
       strike(s, q, damage, p, push)
     } else if ('crow' in q) {
       s.crows = s.crows.filter((c) => c.id !== q.id)
-      s.corpses.push(crowFall(s, q.crow, p))
+      s.corpses.push({ ...crowFall(s, q.crow, p), by: p.id })
       if (s.corpses.length > tune.maxCorpses) s.corpses.shift()
       flash(s, 'crowDown', q, p, { crowId: q.id, height: q.height, victimId: p.id })
     } else if ('hp' in q) hurt(s, q, Math.ceil(cfg.damage * 0.45), p)

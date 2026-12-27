@@ -1,4 +1,6 @@
 import * as T from 'three'
+import { buildFace, fittedCap } from './faces/rig.ts'
+import { features, targets } from './faces/head.ts'
 import { contact, Models, random } from './models.ts'
 import type { Elf } from './game/player.ts'
 
@@ -106,7 +108,7 @@ function water(scene: T.Scene, m: Models) {
   }
 }
 
-export function holiday(m: Models) {
+export function holiday(m: Models, expressive = true) {
   const s = new T.Scene()
   const ripple = water(s, m)
   const sky = new T.Mesh(
@@ -180,11 +182,31 @@ export function holiday(m: Models) {
     const upper = new T.Group()
     chair.add(upper)
     m.make('Shirt' + i, upper)
-    m.make('Head' + i, upper)
-    const cap = m.make('Cap' + i, upper)
-    cap.position.set(0.002, 0.023, 0.004)
-    cap.scale.set(1.082, 1, 1.121)
-    m.make(i % 3 === 2 ? 'Tint' : 'Shades', upper)
+    const cap = m.make(expressive ? fittedCap(m, i) : 'Cap' + i, upper)
+    const round = i % 3 === 2
+    if (expressive) {
+      const guest = buildFace(upper, cap, m.painted, i)
+      const pose = features.map((k) => (k === 'Grin' ? 0.68 : k === 'Smirk' ? 0.32 : 0))
+      guest.apply({
+        pose,
+        eyes: targets.map((_, j) => pose[j] ?? 0),
+        pitch: 0.035,
+        yaw: 0,
+        roll: 0,
+      })
+      m.make(
+        round ? 'Tint' : 'Shades',
+        guest.face,
+        0,
+        round ? 0.066 : 0.055,
+        round ? -0.087 : -0.079,
+      )
+    } else {
+      m.make('Head' + i, upper)
+      cap.position.set(0.002, 0.023, 0.004)
+      cap.scale.set(1.082, 1, 1.121)
+      m.make(round ? 'Tint' : 'Shades', upper)
+    }
     if (i % 3 === 2) m.make('Punch', chair, -0.408, 0.758, -0.276).rotation.y = Math.PI
     contact(chair, 1.85, 2.04, 0.796).position.y = 0.009
     contact(chair, 1.12, 0.946, 0.778).position.set(0, 0.006, -0.31)

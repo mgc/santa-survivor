@@ -24,6 +24,8 @@ export type Elf = Vec & {
   on: string // id of lower elf, '' if on own feet
   sled: number // id of sled riding/pushing, 0 otherwise
   pushing: boolean
+  // Short-lived cues follow player motion and never affect an interaction timer.
+  activity?: { at: number; kind: 'deliver' | 'work' | 'blocked' }
   useAt: number
   swingAt: number
   hitAt: number

@@ -139,6 +139,7 @@ export class Shift {
     s.round++
     for (const p of Object.values(s.players)) {
       p.ready = false
+      delete p.activity
       p.ack = 0
       p.melee = null
       p.impactAt = p.vx = p.vz = 0
@@ -511,13 +512,17 @@ export class Shift {
       if (m.key === 'store') return store(s, p)
       if (m.key === 'take') return take(s, p, m.id)
     }
-    if (station === 'bench' && m.key === 'craft') return craft(s, p, m.choice, m.qty)
+    const work = (error?: string) => {
+      p.activity = { at: s.now, kind: error ? 'blocked' : 'work' }
+      return error
+    }
+    if (station === 'bench' && m.key === 'craft') return work(craft(s, p, m.choice, m.qty))
     if (s.phase === 'siege') return 'Collection is closed'
     if (station === 'mill') {
-      if (m.key === 'queue') return queue(s, m.choice, m.qty, p)
-      if (m.key === 'cancel') return cancel(s, m.id)
+      if (m.key === 'queue') return work(queue(s, m.choice, m.qty, p))
+      if (m.key === 'cancel') return work(cancel(s, m.id))
     }
-    if (station === 'wrap' && m.key === 'wrap') return fold(s, p, m.choice)
+    if (station === 'wrap' && m.key === 'wrap') return work(fold(s, p, m.choice))
     return 'Move closer and face the station'
   }
 

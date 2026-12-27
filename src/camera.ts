@@ -6,6 +6,7 @@ import { isDefense, isToy } from './game/items.ts'
 import type { Elf } from './game/player.ts'
 import type { World } from './game/world.ts'
 import { clear } from './game/movement.ts'
+import { lobbyOrigin } from './lobby.ts'
 
 // Cut through foreground timber during a close fight in the narrow
 // sled lane. Leave ordinary camera collision and the aiming ray alone.
@@ -42,6 +43,10 @@ export class Follow {
   anchor = new Vector3()
   boom = 1
   reach = 7.02
+  private lobbyDistance = 0
+  private lobbySize = 0
+  private width = 1280
+  private height = 720
   private counter = 0
   private table = 0
   private hauling = 0
@@ -53,19 +58,62 @@ export class Follow {
     this.yaw = p.yaw ?? 0
     this.pitch = 0.166
     this.boom = 1
+    this.lobbyDistance = 0
+    this.clearPortrait()
     this.reach = 7.02
     this.counter = this.table = 0
     this.hauling = 0
     this.passing = this.placing = this.holdKit = 0
   }
   resize(w: number, h: number) {
+    this.width = w
+    this.height = h
+    this.clearPortrait()
     this.camera.aspect = w / h
     this.camera.fov = MathUtils.radToDeg(
       2 * Math.atan(0.506 * Math.max(1, 1.68 / this.camera.aspect)),
     )
     this.camera.updateProjectionMatrix()
   }
+  private clearPortrait() {
+    if (this.lobbySize) this.camera.clearViewOffset()
+    this.lobbySize = 0
+  }
+  // Frame the crew in the open snow, out of the right-hand roster.
+  // On phones the menu and letter stack below them (see client/day.css).
+  private portrait(count: number, dt: number) {
+    const { camera: c, width: w, height: h, yaw, pitch } = this
+    const stacked = w <= 590
+    const tall = w / h < 0.94
+    const group = clamp((count - 2) / 4, 0, 1)
+    const fit = stacked || tall ? 2.34 + group * 1.23 : 3.3 + group * 2.61
+    if (this.lobbySize !== count) {
+      this.lobbySize = count
+      const rail = clamp(275 / w - 0.292, 0, 0.145)
+      const x = stacked || tall ? 0 : group * 0.045 + rail * Math.min(1, count / 3)
+      const y = stacked
+        ? 0.5 - (60 + Math.min(0.325 * w, 0.2 * h)) / h
+        : tall
+          ? 0.195
+          : Math.min(1, group * 1.32) * 0.079 + clamp((375 - h) * 0.00042, 0, 0.03)
+      c.setViewOffset(w, h, w * x, h * y, w, h)
+    }
+    this.lobbyDistance = this.lobbyDistance
+      ? MathUtils.lerp(this.lobbyDistance, fit, 1 - Math.exp(-dt * 12))
+      : fit
+    const radius = this.lobbyDistance * Math.cos(pitch)
+    const dx = -Math.sin(yaw),
+      dz = Math.cos(yaw)
+    const { x, z } = lobbyOrigin
+    const y = elevation(x, z)
+    c.position.set(x + dx * radius, y + 1.3 + this.lobbyDistance * Math.sin(pitch), z + dz * radius)
+    c.lookAt(x, y + 1.018 - group * 0.24, z)
+    c.cutaway(lobbyOrigin, dx, dz, radius, radius, false)
+    c.updateMatrixWorld()
+  }
   update(p: Vec & Partial<Elf>, dt: number, people: Elf[] = [], santa?: Vec, state?: World) {
+    if (state?.phase === 'waiting') return this.portrait(people.length, dt)
+    this.clearPortrait()
     const { anchor: a, camera: c, yaw } = this
     const k = 1 - Math.exp(-dt * 19)
     a.x += (p.x - a.x) * k

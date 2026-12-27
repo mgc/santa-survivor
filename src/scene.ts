@@ -1,3 +1,6 @@
+import { reactions } from './faces/reactions.ts'
+import { lobbyPortrait } from './lobby.ts'
+import type { FaceStyle } from './faces/rig.ts'
 import type { ChaseCamera } from './camera.ts'
 import { clear } from './game/movement.ts'
 import { blastPreview, grenades } from './blast.ts'
@@ -35,13 +38,15 @@ export async function build(
   camera: T.Camera,
   m: Models,
   progress: (fraction: number) => void,
+  style: FaceStyle = 'light',
 ) {
   renderer.localClippingEnabled = true
   const fx = effects(scene)
   const trail = tracks(renderer, scene, fx.step)
   const environment = createEnvironment(scene, m, renderer, trail.texture)
   m.flush(scene)
-  const avatars = spawn.map((_, i) => elf(scene, m, i))
+  const avatars = spawn.map((_, i) => elf(scene, m, i, style))
+  const perform = avatars.map(() => reactions())
   const outlines = avatars.map((a) => visibility(m, a))
   const pose = crewLimbs(scene, m, avatars)
   const props = goods(scene, m),
@@ -55,7 +60,7 @@ export async function build(
   const inFlight = grenades(scene, m)
   const powderFX = powder(scene)
   const endings = finales(scene, m)
-  const vacation = holiday(m)
+  const vacation = holiday(m, style !== 'original')
   const casters = prepareDraws(scene, () => {
     pose()
     patrol.pose()
@@ -70,6 +75,7 @@ export async function build(
   renderer.getContext().flush()
   await Promise.all([...programs, environment.shapeSnow(progress)])
   return {
+    avatars,
     // Some drivers defer pipeline setup until the first actual draw, even
     // after compileAsync. Pay that cost during loading on one hidden pixel.
     prepare(camera: T.Camera) {
@@ -118,8 +124,10 @@ export async function build(
       // without rendering the entire hidden valley behind it.
       if (s.phase === 'snowflake') return null
       if (s.phase === 'vacation') return vacation(people, age, camera)
-      const { cinema, actors } = endings(s, people, age, camera)
-      const me = s.phase === 'defeat' ? actors[0] : people[0]
+      const { cinema, actors: cast } = endings(s, people, age, camera)
+      const waiting = s.phase === 'waiting'
+      const actors = waiting ? lobbyPortrait(people, camera.position) : cast
+      const me = waiting || s.phase === 'defeat' ? actors[0] : people[0]
       if (cinema) m.eyeTarget.value.set(0, 0, -4.11)
       else
         m.eyeTarget.value
@@ -163,7 +171,9 @@ export async function build(
           s.phase === 'defeat' ? age : undefined,
           s.phase === 'working' && s.fold?.owner === p.id ? s.fold : undefined,
           toss?.releaseAt,
+          waiting,
         )
+        rig.face?.apply(perform[p.i](s, p, actors, now))
         if (item) props.inHand(item, rig.load)
       }
       if (live(s) || s.blood.length) trail.update(s, now, dt)
