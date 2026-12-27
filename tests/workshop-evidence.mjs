@@ -14,7 +14,10 @@ function play(name, clients) {
   assert.deepEqual(r.errors, [], name)
   if (clients) {
     assert.equal(r.network.length, clients, name)
-    for (const c of r.network) assert(c.frames > 0 && c.bytes > 0)
+    for (const c of r.network) {
+      assert(c.frames > 0 && c.inputs >= 0 && c.presses >= 0, name)
+      if ('maxSize' in c) assert(c.bytes >= c.maxSize && c.maxSize > 0, name)
+    }
   }
   return r
 }
@@ -148,13 +151,20 @@ test('the same invitation survives departures, expired seats, five shifts and re
   assert(recovery.noBlindDrop && recovery.stopped)
   assert([...recovery.restored, ...recovery.rejoined].every((n) => n > 14))
   assert(play('invite').creatorReturnedAfterMs >= 59000)
-  const seats = json('checks/seats')
+  const seats = json('../full/seats')
+  assert.match(seats.fixture, /Automerge/)
   assert(seats.reservationMs >= 59000 && seats.sameDeadline)
   assert.equal(seats.outage.rejoined, 6)
-  assert(json('checks/races').checks.length >= 12)
-  const stream = json('checks/stream')
-  assert(stream.updates >= 126000 && stream.crew === 6)
-  const house = json('checks/open-house')
+  const races = json('../full/races')
+  assert.match(races.fixture, /Automerge/)
+  assert.equal(new Set(races.checks).size, 12)
+  const stream = json('../full/stream')
+  assert.match(stream.setup, /Automerge/)
+  assert.equal(stream.crew, 6)
+  assert(stream.commits > stream.phases.length && stream.commits < stream.updates)
+  assert.equal(stream.phases.filter((p) => p.endsWith('tally')).length, 10)
+  const house = json('../full/open-house')
+  assert.equal(house.client, 'Automerge')
   assert(house.seconds >= 1980 && house.clock === 'live')
   assert.equal(house.events.at(-1).action, 'replay')
   assert(house.events.some((e) => e.action === 'seventh refused'))
@@ -197,7 +207,7 @@ test('frame samples used full-size moving six-player rooms', () => {
     const r = play(name, 2)
     assert.equal(r.players, 6)
     assert.equal(r.driver.browsers, 2)
-    assert.equal(r.driver.additionalSdk, 4)
+    assert.equal(r.driver.additionalPeers ?? r.driver.additionalSdk, 4)
     assert.deepEqual([r.view.width, r.view.height], [1440, 900])
     assert(r.warmupMs >= 3900 && r.scene.teammatesMoving.mean > 3)
     assert(r.frame.ms >= 10000 && r.frame.intervals.length > 100)

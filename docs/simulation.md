@@ -199,7 +199,7 @@ A second experiment used the same two elves, purchases and materials. They took 
 | 0 s | 418.4 s | 357.3 s | 5 / 30 | 241 |
 | 9 s | 435.1 s | 313.0 s | 2 / 14 | 253 |
 
-The [serialized replay](../evidence/full/stream.json) covered 4,207.15 seconds across two six-elf runs and two resets. Every one of 126,229 decoded updates matched server state. Peak state included 51 fallen enemies, 20 blood impacts and 10 flashes. The longest gap between full snapshots was 4,033 ms. Encoded payloads totalled 16,960,815 bytes per receiver before transport framing. The largest was 9,537 bytes.
+The [Automerge replay](../evidence/full/stream.json) covered 4,072.75 simulated seconds across two six-elf runs and two resets. It sampled 122,196 updates, compared shared state after 2,538 document changes and loaded a fresh replica at every phase. Player motion, falls, blood and flashes use a separate live stream.
 
 ## What still needs people
 
