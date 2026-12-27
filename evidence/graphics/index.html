@@ -1,0 +1,315 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#0a131c" />
+    <title>Santa Survivor · Graphics lab</title>
+    <link rel="stylesheet" href="viewer.css" />
+    <script defer src="metrics.js"></script>
+    <script defer src="viewer.js"></script>
+  </head>
+  <body>
+    <svg class="symbols" aria-hidden="true" width="0" height="0">
+      <defs>
+        <symbol id="arrow" viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6" /></symbol>
+        <symbol id="expand" viewBox="0 0 24 24">
+          <path d="M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6" />
+        </symbol>
+        <symbol id="close" viewBox="0 0 24 24"><path d="m6 6 12 12m0-12L6 18" /></symbol>
+        <symbol id="open" viewBox="0 0 24 24"><path d="M6 18 18 6m-10 0h10v10" /></symbol>
+        <symbol id="rose" viewBox="0 0 40 40">
+          <circle cx="20" cy="20" r="14" stroke-width="1" />
+          <path
+            d="m20 0 3 15 10-8-8 10 15 3-15 3 8 10-10-8-3 15-3-15-10 8 8-10-15-3 15-3-8-10 10 8z"
+            stroke="none"
+            fill="currentColor"
+          />
+          <path d="m20 14 2 4 4 2-4 2-2 4-2-4-4-2 4-2z" fill="#111b24" stroke="none" />
+        </symbol>
+      </defs>
+    </svg>
+    <main>
+      <header>
+        <div class="brand">
+          <svg aria-hidden="true"><use href="#rose" /></svg> Santa Survivor
+        </div>
+        <h1>Graphics lab</h1>
+        <button id="controls" type="button" aria-haspopup="dialog">
+          <svg aria-hidden="true" viewBox="0 0 24 24">
+            <circle cx="12" cy="12" r="9" />
+            <path d="M9.5 9a2.5 2.5 0 1 1 4 2L12 12.5v1M12 16.5h.01" />
+          </svg>
+          Controls
+        </button>
+        <button id="benchmarks" type="button" aria-haspopup="dialog">
+          <svg aria-hidden="true" viewBox="0 0 24 24">
+            <path d="M4 19v-5m5 5V9m5 10V5m5 14v-8" />
+          </svg>
+          Benchmark
+        </button>
+      </header>
+      <div class="comparison">
+        <section id="stage" aria-label="Frame comparison">
+          <div id="slide">
+            <img
+              id="after"
+              src="frames/yard-after.webp"
+              width="3840"
+              height="2160"
+              alt="Graphics lab"
+            />
+            <div class="original">
+              <img
+                id="before"
+                src="frames/yard-before.webp"
+                width="3840"
+                height="2160"
+                alt="Original"
+              />
+            </div>
+            <div class="tag" id="a">Original</div>
+            <div class="tag" id="b">Graphics lab</div>
+            <div id="seam" aria-hidden="true">
+              <div>
+                <svg viewBox="0 0 28 24">
+                  <path d="m10 7-5 5 5 5m8-10 5 5-5 5" />
+                </svg>
+              </div>
+            </div>
+            <input
+              type="range"
+              id="wipe"
+              aria-label="Portion showing the original"
+              min="0"
+              max="1000"
+              value="350"
+              step="1"
+            />
+            <button
+              id="zoom"
+              class="square"
+              type="button"
+              title="Inspect at 2× (Z)"
+              aria-label="Inspect at 2×"
+              aria-pressed="false"
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <circle cx="10" cy="10" r="6.75" />
+                <path d="m15.5 15.5 5 5M7 10h6" />
+                <path class="plus" d="M10 7v6" />
+              </svg>
+            </button>
+            <button
+              id="focus"
+              class="square"
+              type="button"
+              title="Expand comparison (F)"
+              aria-label="Expand comparison"
+            >
+              <svg aria-hidden="true"><use href="#expand" /></svg>
+            </button>
+          </div>
+          <div class="tools">
+            <span id="hint">Drag to compare</span>
+            <div class="presets" role="group" aria-label="Compare">
+              <button data-pos="1000" title="Original (B)">Before</button>
+              <button data-pos="500" title="Split (S)">Split</button>
+              <button data-pos="0" title="Graphics lab (A)">After</button>
+            </div>
+            <nav aria-label="Scene">
+              <button class="square prev" title="Previous scene" aria-label="Previous scene">
+                <svg><use href="#arrow" /></svg>
+              </button>
+              <span id="count"></span>
+              <button class="square next" title="Next scene" aria-label="Next scene">
+                <svg><use href="#arrow" /></svg>
+              </button>
+            </nav>
+          </div>
+        </section>
+        <aside aria-label="Scene notes">
+          <div aria-live="polite" aria-atomic="true">
+            <div class="eyebrow" id="location"></div>
+            <h2 id="title"></h2>
+            <p id="notes"></p>
+          </div>
+          <div>
+            <table id="stats" aria-label="Performance for selected scene">
+              <thead>
+                <tr>
+                  <th scope="col">1080p uncapped</th>
+                  <th scope="col">Original</th>
+                  <th scope="col">Lab</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+            <div class="links">
+              <a id="base-link" target="_blank" rel="noopener"
+                >Original<svg aria-hidden="true"><use href="#open" /></svg
+              ></a>
+              <a id="lab-link" target="_blank" rel="noopener"
+                >Graphics lab<svg aria-hidden="true"><use href="#open" /></svg
+              ></a>
+            </div>
+          </div>
+        </aside>
+      </div>
+      <nav class="reel" aria-label="All scenes"></nav>
+      <footer>
+        <span id="device"></span
+        ><span>Production builds <i>·</i> WebGL 2 <i>·</i> 3840 × 2160</span>
+      </footer>
+    </main>
+    <dialog id="help" aria-labelledby="help-title">
+      <div class="heading">
+        <h2 id="help-title">Compare scenes</h2>
+        <form method="dialog">
+          <button class="square" aria-label="Close" autofocus>
+            <svg><use href="#close" /></svg>
+          </button>
+        </form>
+      </div>
+      <p>
+        Drag the divider to reveal the original on the left and the graphics lab on the right.
+        Double-click a detail to magnify it on both sides.
+      </p>
+      <dl>
+        <dt>Previous or next scene</dt>
+        <dd>← / →</dd>
+        <dt>Before, split or after</dt>
+        <dd>B / S / A</dd>
+        <dt>Zoom in or out</dt>
+        <dd>Z</dd>
+        <dt>Expand comparison</dt>
+        <dd>F</dd>
+        <dt>Exit or close</dt>
+        <dd>Esc</dd>
+      </dl>
+      <p>
+        When the divider has focus, the arrows move it. Hold Shift and press an arrow to change
+        scenes. Each scene has its own link in the address bar.
+      </p>
+      <p>
+        Open Benchmark to inspect the 1080p replay for the selected scene. The images themselves are
+        4K.
+      </p>
+    </dialog>
+    <dialog id="report" aria-labelledby="report-title">
+      <div class="heading">
+        <h2 id="report-title">Frame time</h2>
+        <form method="dialog">
+          <button class="square" aria-label="Close" autofocus>
+            <svg><use href="#close" /></svg>
+          </button>
+        </form>
+      </div>
+      <p id="intro"></p>
+      <dl id="tails" aria-label="Frame pacing, original to lab" aria-live="polite">
+        <div>
+          <dt>Frame time at p99</dt>
+          <dd id="latency"></dd>
+        </div>
+        <div>
+          <dt>Intervals over 25 ms</dt>
+          <dd id="missed"></dd>
+        </div>
+        <div>
+          <dt>Longest interval</dt>
+          <dd id="stall"></dd>
+        </div>
+      </dl>
+      <details id="frames">
+        <summary>Frame by frame</summary>
+        <div class="filters">
+          <select id="route" aria-label="Camera route"></select>
+          <select id="pass" aria-label="Run pair"></select>
+          <select id="quantity" aria-label="Frame measurement">
+            <option value="intervals">Frame interval</option>
+            <option value="cpu">CPU time</option>
+            <option value="gpu">GPU time</option>
+          </select>
+        </div>
+        <p id="trace-status" role="status">Opening local timing data…</p>
+        <div id="plot" hidden>
+          <div class="reading">
+            <span id="frame-label"></span>
+            <span class="first">Original <strong id="value-before"></strong></span>
+            <span class="second">Lab <strong id="value-after"></strong></span>
+          </div>
+          <div id="graphs">
+            <div class="series first">
+              <svg aria-hidden="true" viewBox="0 0 299 100" preserveAspectRatio="none">
+                <path class="fill" />
+                <path class="line" vector-effect="non-scaling-stroke" />
+              </svg>
+              <span></span>
+            </div>
+            <div class="series second">
+              <svg aria-hidden="true" viewBox="0 0 299 100" preserveAspectRatio="none">
+                <path class="fill" />
+                <path class="line" vector-effect="non-scaling-stroke" />
+              </svg>
+              <span></span>
+            </div>
+            <input
+              id="sample"
+              type="range"
+              min="1"
+              max="300"
+              step="1"
+              aria-label="Inspect a frame"
+            />
+          </div>
+          <div class="reading">
+            <span id="scale"></span>
+            <button type="button" class="first" id="peak-before">Original peak</button>
+            <button type="button" class="second" id="peak-after">Lab peak</button>
+          </div>
+          <p id="explain"></p>
+        </div>
+      </details>
+      <select id="metric" aria-label="Choose a measurement">
+        <option value="FPS">Frames per second</option>
+        <option value="frameP95">Frame time · p95 (ms)</option>
+        <option value="frameP99">Frame time · p99 (ms)</option>
+        <option value="CPUp50">CPU time · median (ms)</option>
+        <option value="GPUp50">GPU time · median (ms)</option>
+        <option value="GPUp95">GPU time · p95 (ms)</option>
+        <option value="frameWorst">Worst frame (ms)</option>
+      </select>
+      <div class="scroll" tabindex="0" role="region" aria-label="Route timing table">
+        <table id="times" aria-label="All routes, original and lab">
+          <thead>
+            <tr></tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <p>
+        Each pair reads original → lab. Times are in milliseconds. The 95th percentile (p95) gives
+        the time that 95% of frames met or beat. The p99 figure does the same for 99%.
+      </p>
+      <p>
+        Chromium ran with the frame limit and vertical sync disabled. These figures measure
+        throughput on one GPU. The 14 short walks start at the gallery cameras. The last four routes
+        cover longer runs. Each replay uses the same sequence of game snapshots.
+      </p>
+      <p>
+        The 4K stills and draw counts come from a separate capture. Counts include shadows. CPU time
+        includes driver waits. GPU time covers submitted work.
+      </p>
+      <div class="links">
+        <a href="runs.csv" download>Per-run CSV</a>
+        <a href="summary.json" download>Route summaries</a>
+        <a href="samples.zip" download>Raw samples</a>
+      </div>
+    </dialog>
+    <noscript
+      >Open the <a href="frames/yard-before.webp">original</a> and
+      <a href="frames/yard-after.webp">graphics lab</a> captures, or enable JavaScript for the
+      interactive comparison.</noscript
+    >
+  </body>
+</html>

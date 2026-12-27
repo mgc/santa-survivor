@@ -5,6 +5,7 @@ import { createHash } from 'node:crypto'
 import { globSync, readFileSync, statSync } from 'node:fs'
 import { dirname, join, resolve, relative } from 'node:path'
 import sharp from 'sharp'
+import { unzipSync } from 'fflate'
 import { tune } from '../src/game/rules.ts'
 
 const root = resolve('evidence')
@@ -175,8 +176,8 @@ test('reference screenshots decode at playable resolutions', async () => {
   }
 })
 
-test('local assets match the independently rebuilt release with the sun meshes', () => {
-  const current = (name) => readFileSync(join('evidence/performance', name), 'utf8')
+test('the graphics assets match both independently rebuilt releases', () => {
+  const current = (name) => readFileSync(join('evidence/graphics', name), 'utf8')
   const release = JSON.parse(current('release.json'))
   const delivered = new Map(release.manifest.map((f) => [f.path, f.sha256]))
   assert(release.check)
@@ -191,10 +192,129 @@ test('local assets match the independently rebuilt release with the sun meshes',
     assert.equal(delivered.get(path), hash, path)
     assert.equal(delivered.get('check/' + path), hash, path)
   }
-  assert.equal(names.size, 64)
-  const assets = globSync(['public/models/*.glb', 'public/sound/*', 'public/paint.png'])
+  assert.equal(names.size, 70)
+  const assets = globSync([
+    'public/models/*.glb',
+    'public/sound/*',
+    ...['paint', 'horizon', 'workshop', 'relief', 'ripples', 'needles', 'banks'].map(
+      (name) => 'public/' + name + '.webp',
+    ),
+  ])
   assert.deepEqual(new Set(assets.map((name) => name.replaceAll('\\', '/'))), names)
   assert.equal(current('models.txt').match(/0 errors 0 warnings/g)?.length, 8)
+})
+
+test('the 14 comparisons use aligned 1080p and 4K captures and the reported draw counts', async () => {
+  const location = join(root, 'graphics')
+  const meta = readFileSync(join(location, 'metrics.js'), 'utf8')
+  const data = JSON.parse(meta.split('window.metrics = ')[1])
+  const chartFile = readFileSync(join(location, 'timings.js'), 'utf8')
+  const charts = JSON.parse(chartFile.split('window.frameSeries = ')[1])
+  const files = unzipSync(readFileSync(join(location, 'samples.zip')))
+  const samples = (name) => JSON.parse(new TextDecoder().decode(files[name + '.json']))
+  const before = samples('before-draws'),
+    after = samples('after-draws')
+  const native = { before: samples('before-native'), after: samples('after-native') }
+  assert.equal(Object.keys(before).length, 14)
+  assert.deepEqual(Object.keys(before), Object.keys(after))
+  for (const key of Object.keys(before)) {
+    for (const [side, view] of [
+      ['before', before[key]],
+      ['after', after[key]],
+    ]) {
+      assert.equal(view.driver, data.driver)
+      assert.deepEqual([view.width, view.height, view.samples], [1920, 1080, 4])
+      const storage = view.shadowStorage
+      assert(storage.every((t) => t.width === 3072 && t.height === 3072))
+      assert.deepEqual(
+        new Set(storage.map((t) => t.format)),
+        new Set(['DEPTH_COMPONENT24', side === 'before' ? 'RGBA8' : 'R8']),
+      )
+      assert.equal(view.calls, data[key][side].calls)
+      assert.equal(view.triangles, data[key][side].triangles)
+      assert(view.calls > 0 && view.triangles > 0)
+      const { info } = await sharp(join(location, 'frames', key + '-' + side + '.webp'))
+        .raw()
+        .toBuffer({ resolveWithObject: true })
+      assert.deepEqual([info.width, info.height], [3840, 2160])
+      const uhd = native[side][key]
+      assert.equal(uhd.driver, data.driver)
+      assert.deepEqual([uhd.width, uhd.height, uhd.samples], [3840, 2160, 4])
+      const shadow = side === 'before' ? 3072 : 3840
+      assert(uhd.shadowStorage.every((t) => t.width === shadow && t.height === shadow))
+      assert.deepEqual(
+        new Set(uhd.shadowStorage.map((t) => t.format)),
+        new Set(storage.map((t) => t.format)),
+      )
+      assert.deepEqual(data[key][side].native, { calls: uhd.calls, triangles: uhd.triangles })
+      assert(uhd.calls > 0 && uhd.triangles > 0)
+    }
+    const thumb = await sharp(join(location, 'frames', key + '-thumb.webp')).metadata()
+    assert.deepEqual([thumb.width, thumb.height], [256, 144])
+    assert(native.after[key].calls < native.before[key].calls, key)
+    assert(native.after[key].triangles < native.before[key].triangles, key)
+    assert(after[key].calls < before[key].calls, key)
+    assert(after[key].triangles < before[key].triangles, key)
+  }
+
+  const all = [...Object.keys(before), 'lane', 'ridge', 'ascent', 'descent']
+  const summary = json('graphics/summary')
+  const pairs = summary['after combined'].frames / (300 * all.length)
+  assert.equal(pairs, 4)
+  assert.deepEqual(new Set(Object.keys(charts)), new Set(all))
+  for (const side of ['before', 'after']) {
+    const passes = Array.from({ length: pairs }, (_, i) =>
+      samples('uncapped-' + side + '-' + (i + 1)),
+    )
+    for (const key of [...all, 'combined']) {
+      const routes = passes.flatMap((pass) =>
+        key === 'combined' ? Object.values(pass) : [pass[key]],
+      )
+      if (key !== 'combined') {
+        const series = charts[key]
+        assert.equal(series.length, pairs)
+        for (const [i, r] of routes.entries()) {
+          for (const stat of ['intervals', 'cpu', 'gpu']) {
+            const samples = r[stat].map((ms) => Math.round(ms * (stat === 'gpu' ? 1000 : 100)))
+            assert.deepEqual(series[i][side][stat], samples)
+          }
+        }
+      }
+      const gpu = routes.flatMap((r) => r.gpu)
+      const meanGPU = gpu.reduce((a, b) => a + b) / gpu.length
+      gpu.sort((a, b) => a - b)
+      const cpu = routes.flatMap((r) => r.cpu).sort((a, b) => a - b)
+      const times = routes.flatMap((r) => r.intervals)
+      const mean = times.reduce((a, b) => a + b) / times.length
+      times.sort((a, b) => a - b)
+      const q = (xs, p) => +xs[Math.ceil(xs.length * p) - 1].toFixed(3)
+      const row = summary[side + ' ' + key]
+      assert.equal(row.frames, times.length)
+      assert.equal(row.GPUmean, +meanGPU.toFixed(3))
+      assert.equal(row.GPUp50, q(gpu, 0.5))
+      assert.equal(row.GPUp95, q(gpu, 0.95))
+      assert.equal(row.frameP95, q(times, 0.95))
+      assert.equal(row.frameP99, q(times, 0.99))
+      assert.equal(row.CPUp50, q(cpu, 0.5))
+      assert.equal(row.CPUp95, q(cpu, 0.95))
+      assert.equal(row.FPS, +(1000 / mean).toFixed(2))
+      assert.equal(row.frameWorst, q(times, 1))
+      assert.equal(row.slow, times.filter((ms) => ms > 25).length)
+      const shown = data[key][side]
+      for (const [metric, value] of Object.entries(row)) assert.equal(shown[metric], value)
+      assert(
+        routes.every(
+          (r) =>
+            r.driver === data.driver &&
+            r.width === 1920 &&
+            r.height === 1080 &&
+            r.gpu.length === 300 &&
+            r.cpu.length === 300 &&
+            r.intervals.length === 300,
+        ),
+      )
+    }
+  }
 })
 
 test('local documentation links', () => {

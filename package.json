@@ -29,6 +29,7 @@
     "test:controls": "bash scripts/browser.sh controls",
     "test:latency": "bash scripts/browser.sh latency",
     "test:context": "bash scripts/browser.sh context",
+    "test:graphics-viewer": "node tests/graphics-viewer.mjs",
     "test:graphics": "node tests/graphics.mjs",
     "test:camera": "bash scripts/browser.sh first",
     "test:motion": "CAPTURE_MOTION=1 bash scripts/browser.sh first",

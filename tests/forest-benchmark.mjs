@@ -6,6 +6,7 @@ import { mkdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { chromium, firefox, webkit } from 'playwright'
 import { preview } from 'vite'
+import { setupDuel, encounter } from '../lab/encounter.js'
 import { Shift } from '../src/game/shift.ts'
 import { studies, auditGraphics, pairedRuns } from './graphics-lab.mjs'
 import { routes } from '../src/game/terrain.ts'
@@ -36,7 +37,7 @@ export function replay() {
     terminate() {}
   }
   window.booted = () => !!frame
-  window.measure = async ({ s, poses, capture, slot, smoke, walk, frameOnly }) => {
+  window.measure = async ({ s, poses, capture, slot, smoke, walk, frameOnly, fight }) => {
     const gl = document.querySelector('#yard').getContext('webgl2')
     const ext = !frameOnly && gl.getExtension('EXT_disjoint_timer_query_webgl2')
     if (!capture && !frameOnly && !ext)
@@ -116,6 +117,15 @@ export function replay() {
         ...window.draws,
       }
     }
+    // Count links during a fight without instrumenting every draw call.
+    let links = 0
+    if (fight) {
+      const link = gl.linkProgram.bind(gl)
+      gl.linkProgram = (program) => {
+        links++
+        link(program)
+      }
+    }
     let previous
     for (let i = -60; i < poses.length; i++) {
       const stamp = await new Promise(
@@ -124,9 +134,13 @@ export function replay() {
       tick += 1000 / 60
       s.now += 1000 / 60
       if (i % 2 === 0) {
-        const pose = poses[Math.max(i, 0)]
-        Object.assign(s.players.me, pose)
-        if (s.sleds[0]) Object.assign(s.sleds[0], pose)
+        if (fight) {
+          Object.assign(s, fight[(i + 60) / 2])
+        } else {
+          const pose = poses[Math.max(i, 0)]
+          Object.assign(s.players.me, pose)
+          if (s.sleds[0]) Object.assign(s.sleds[0], pose)
+        }
         worker.onmessage({ data: { type: 'snap', data: structuredClone(s) } })
       }
       if (i >= 0) {
@@ -164,6 +178,7 @@ export function replay() {
       gpu,
       cpu,
       intervals,
+      ...(fight ? { postLoadLinks: links } : {}),
       // For optional correlation with a separate local telemetry log.
       lastCallback: performance.timeOrigin + previous,
     }
@@ -235,6 +250,32 @@ const allCases =
 const frameOnly = process.env.GRAPHICS_FRAME_ONLY === '1'
 if (frameOnly) assert(!capture && !process.env.GRAPHICS_PAIR)
 const selected = process.env.GRAPHICS_ONLY?.split(',').filter(Boolean)
+if (selected?.includes('duel')) {
+  // Supply the identical 30 Hz approach, swipe, stomp and throw to
+  // both renderers. Advance Battle outside the browser timing loop.
+  assert(!capture && !process.env.GRAPHICS_PAIR)
+  const { s, poses } = studies(route).watch
+  setupDuel(s)
+  const start = s.now
+  const duel = encounter(s, s.players.me)
+  const fight = Array.from({ length: 180 }, (_, i) => {
+    s.now = start + 800 + (i * 1000) / 30
+    s.deadline = s.now + 12000
+    duel.update()
+    return structuredClone({
+      now: s.now,
+      deadline: s.deadline,
+      enemies: s.enemies,
+      flashes: s.flashes,
+    })
+  })
+  assert.deepEqual(
+    [...new Set(fight.map((f) => f.enemies[0].attack).filter(Boolean))],
+    ['swing', 'stomp', 'coal'],
+  )
+  s.now = start
+  allCases.duel = { s, poses, fight }
+}
 const cases = selected?.length
   ? Object.fromEntries(
       selected.map((k) => {

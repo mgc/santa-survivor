@@ -12,6 +12,7 @@ Run all commands from the repository root.
 | [Character lab](characters.md) | [Elf viewer](../evidence/characters/index.html), [waiting room](../evidence/characters/lobby-6.jpg), game reactions, workflow research and [profiling](../characters/README.md#performance) |
 | [Implementation specification](santa-survivor-implementation.md) | Browser simulation, Automerge synchronization, rendering, testing and publishing |
 | [Simulation and balance](simulation.md) | Tuning values, campaign measurements, travel times and the limits of automated playtests |
+| [Graphics lab](graphics.md) | [Interactive comparison](../evidence/graphics/index.html), rendering techniques and 18-route timing results |
 | [Combat playtest](wolf-combat.md) | Guard and dodge timing, weapon comparisons and encounter checks |
 
 ## Campaign
@@ -255,7 +256,7 @@ Run `pnpm build:check` **after** the normal build to add [the optional frame che
 
 ### Rebuild assets
 
-The supplied GLBs, paint texture, WAVs and MP3s are ready to play. To regenerate them, put Blender 4.5 LTS, Python 3 and FFmpeg with libmp3lame on your path, then run
+The supplied GLBs, textures, WAVs and MP3s are ready to play. To regenerate them, put Blender 4.5 LTS, Python 3 and FFmpeg with libmp3lame on your path, then run
 
 ```sh
 pnpm art
@@ -264,11 +265,13 @@ pnpm validate
 pnpm build
 ```
 
-Run `pnpm test:art` to rebuild the models, textures and audio in a fresh temporary directory and compare 64 files with the shipped copies. The release check also covers the static WebP images for the lobby letter and morning banner.
+Run `pnpm test:art` to rebuild the models, textures and audio in a fresh temporary directory and compare 70 files with the shipped copies. The release check also covers the static WebP images for the lobby letter and morning banner.
+
+[The graphics notes](graphics.md) describe the texture channels and bakes. Changes to the yard obstacles or terrain height function require a fresh horizon map. Run `node art/horizon.mjs` or use the normal art build. The outpost build bakes the [workshop reflection probe](../art/reflection.py). The landmarks build generates the [stone, bridge and gravel atlas](../art/water.py) used at the water’s edge. Rebuild both with `bash scripts/art.sh outpost landmarks`.
 
 [The art script](../scripts/art.sh) runs background Blender with a private configuration, packs each of eight models with Meshopt, then decodes and validates them. To rebuild a single file run e.g. `bash scripts/art.sh shore`. [Foley](../art/foley.py) trims, levels and encodes the new effects, field recordings and music. The five foundation effects are already edited. See [credits and licenses](../THIRD_PARTY.md). Run `pnpm test:art` to generate `.work/evidence/checks/assets.sha256`.
 
-The sun moves with the player at a fixed angle. [Shadow baking](../art/shadows.mjs) keeps the cabin, eaves and delivery tree at full detail on screen and packs a shorter list of triangle indices for each shadow. Only use this for scenery that stays at the same orientation. After changing [the sun direction](../art/sun.json), rebuild both packs with `bash scripts/art.sh grove outpost`. Check the snow beside the cabin porch and the fine branches around the delivery tree for light leaks.
+The sun moves with the player at a fixed angle. [Shadow baking](../art/shadows.mjs) keeps the cabin, deck, eaves, garland, mill and delivery tree at full detail on screen and packs a shorter list of triangle indices for each shadow. Only use this for scenery that stays at the same orientation. After changing [the sun direction](../art/sun.json), rebuild the affected packs with `bash scripts/art.sh grove outpost mill`. Check the snow beside the cabin porch and the fine branches around the delivery tree for light leaks.
 
 ## Deploy to a static host or CDN
 
