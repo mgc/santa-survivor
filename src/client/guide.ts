@@ -19,7 +19,19 @@ import { match, starLit, unmade, wispMissing } from '../game/orders.ts'
 import type { Elf } from '../game/player.ts'
 import { crafts, recipes } from '../game/recipes.ts'
 import { tune } from '../game/rules.ts'
-import { bench, chest, fen, holly, mill, patches, split, timber, tree, wrap } from '../game/yard.ts'
+import {
+  bench,
+  chest,
+  fen,
+  holly,
+  mill,
+  patches,
+  smallTrees,
+  split,
+  timber,
+  tree,
+  wrap,
+} from '../game/yard.ts'
 import { online, type World } from '../game/world.ts'
 import type { Icon } from './icons.ts'
 import { duskTime } from './signs.ts'
@@ -317,6 +329,23 @@ function toolDestination(s: World, p: Elf): Guide | undefined {
   const tool = p.hand?.kind
   if (tool !== 'axe' && tool !== 'pickaxe') return
   const item = tool === 'axe' ? 'wood' : 'ore'
+  // The axe normally points to timber. Stay with a nearby stick tree
+  // once the crew has opened a notch, right through the final log cut.
+  if (tool === 'axe') {
+    for (const id in s.timber) {
+      const source = smallTrees.get(id)
+      if (!source) continue
+      const { fall } = s.timber[id]
+      const at = timberTarget(s, source, p, undefined, 3) ?? fall?.rest
+      if (!at || dist(p, at) > 3) continue
+      const tip = !fall
+        ? 'Click to fell the tree.'
+        : fall.settled
+          ? 'Chop the fallen log. Pick up sticks with E.'
+          : ''
+      return { ...mark(at, 'stick', 'Sticks', tip), tool }
+    }
+  }
   let best = Infinity
   let result: Guide | undefined
   for (const source of patches) {

@@ -79,7 +79,8 @@ export async function harvest(d, report, t) {
   await Promise.all([
     place(red, 12.16, -64.7, patch('wood3'), 0.05),
     place(blue, 10.8, -70.65, Math.PI),
-    place(green, 7.9, -63.38, patch('wood3'), 1.019),
+    // Green needs to stay clear of the falling trunk for the shoulder lift.
+    place(green, 7.9, -66.6, patch('wood3')),
   ])
   await key(blue, 'g')
   await until(() => blue.p.pushing)

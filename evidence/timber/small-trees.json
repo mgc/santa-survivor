@@ -1,0 +1,493 @@
+{
+  "source": "Two players in one room at normal speed. First chop, sidestep, small spruce landing and four stick pickups. Paired birch, short fir and full-size timber landings. A cutter stays in the path and is revived. Starting positions, weather and equipment were staged. Each camera uses that player’s stereo game audio, with music off and one master level for the entire edit.",
+  "gainDb": 3,
+  "seconds": 35.36,
+  "cuts": [
+    {
+      "time": 0,
+      "length": 8.96,
+      "shot": "forest20-notch-red",
+      "player": "red",
+      "videoSeek": 20.665,
+      "soundSeek": 16.493
+    },
+    {
+      "time": 8.96,
+      "length": 6.72,
+      "shot": "loose-red",
+      "player": "red",
+      "videoSeek": 30.333,
+      "soundSeek": 26.161
+    },
+    {
+      "time": 15.68,
+      "length": 3.52,
+      "shot": "forest284-t-335-red",
+      "player": "red",
+      "videoSeek": 61.868,
+      "soundSeek": 57.696
+    },
+    {
+      "time": 19.2,
+      "length": 3.28,
+      "shot": "forest302-side-red",
+      "player": "red",
+      "videoSeek": 74.633,
+      "soundSeek": 70.461
+    },
+    {
+      "time": 22.48,
+      "length": 4.8,
+      "shot": "wood0-t-335-blue",
+      "player": "blue",
+      "videoSeek": 81.95,
+      "soundSeek": 78.917
+    },
+    {
+      "time": 27.28,
+      "length": 3.8,
+      "shot": "forest231-t-335-red",
+      "player": "red",
+      "videoSeek": 44.061,
+      "soundSeek": 39.889
+    },
+    {
+      "time": 31.08,
+      "length": 4.28,
+      "shot": "assist",
+      "player": "blue",
+      "videoSeek": 43.026,
+      "soundSeek": 39.993
+    }
+  ],
+  "run": {
+    "trees": [
+      {
+        "id": "forest20",
+        "model": "BlueSpruce",
+        "length": 5.847485037241818,
+        "yaw": 1.1780972450961722,
+        "rest": {
+          "x": 57.38811868402317,
+          "y": 0.9271721814029312,
+          "z": -16.931064664727845,
+          "tilt": 1.6935028076171874
+        },
+        "impactMs": 1567,
+        "hits": []
+      },
+      {
+        "id": "forest231",
+        "model": "FlagFir",
+        "length": 8.005414785371395,
+        "yaw": -2.748893571891067,
+        "rest": {
+          "x": -27.44739464289303,
+          "y": 14.21152823560986,
+          "z": -71.97733299689051,
+          "tilt": 1.7669464111328121
+        },
+        "impactMs": 1867,
+        "hits": [
+          "Red"
+        ]
+      },
+      {
+        "id": "forest284",
+        "model": "BirchPair",
+        "length": 4.834890162236128,
+        "yaw": 0.39269908169872264,
+        "rest": {
+          "x": -60.73301261660796,
+          "y": 2.521300252386673,
+          "z": -23.64456456196757,
+          "tilt": 1.429037475585937
+        },
+        "impactMs": 1333,
+        "hits": []
+      },
+      {
+        "id": "forest302",
+        "model": "FlagFir",
+        "length": 2.178602,
+        "yaw": 2.356194490192345,
+        "rest": {
+          "x": -11.453123095649389,
+          "y": 3.180589278489564,
+          "z": -25.946831125225035,
+          "tilt": 1.9087066650390625
+        },
+        "impactMs": 1075,
+        "hits": []
+      },
+      {
+        "id": "wood0",
+        "model": "MarkedPine",
+        "length": 13.36,
+        "yaw": 0,
+        "rest": {
+          "x": -2.9,
+          "y": 3.332022169206069,
+          "z": -31.16,
+          "tilt": 1.4292938232421872
+        },
+        "impactMs": 2167,
+        "hits": []
+      }
+    ],
+    "cues": {
+      "forest20first": 1798408799056,
+      "forest20second": 1798408803994,
+      "forest20rest": 1798408806580,
+      "bucking": 1798408808144,
+      "picked": 1798408813510,
+      "forest231first": 1798408819278,
+      "forest231second": 1798408822112,
+      "forest231rest": 1798408824981,
+      "revive": 1798408828334,
+      "forest284first": 1798408835330,
+      "forest284second": 1798408839969,
+      "forest284rest": 1798408842307,
+      "forest302first": 1798408848248,
+      "forest302second": 1798408852774,
+      "forest302rest": 1798408854836,
+      "wood0first": 1798408860582,
+      "wood0second": 1798408865065,
+      "wood0rest": 1798408868237
+    },
+    "audio": [
+      {
+        "listener": "Red",
+        "events": [
+          {
+            "name": "timber-strain",
+            "at": 1798408804222,
+            "rate": 1.3340424299240112
+          },
+          {
+            "name": "timber-split",
+            "at": 1798408804222,
+            "rate": 0.9401000142097473
+          },
+          {
+            "name": "timber-rush",
+            "at": 1798408804842,
+            "rate": 1.1632978916168213
+          },
+          {
+            "name": "timber-crash",
+            "at": 1798408805761,
+            "rate": 1.309999942779541
+          },
+          {
+            "name": "timber-snow",
+            "at": 1798408805761,
+            "rate": 0.9282000064849854
+          },
+          {
+            "name": "timber-split",
+            "at": 1798408805761,
+            "rate": 1.0591000318527222
+          },
+          {
+            "name": "timber-strain",
+            "at": 1798408822288,
+            "rate": 1.1196428537368774
+          },
+          {
+            "name": "timber-split",
+            "at": 1798408822288,
+            "rate": 0.9401000142097473
+          },
+          {
+            "name": "timber-rush",
+            "at": 1798408823230,
+            "rate": 1.1632978916168213
+          },
+          {
+            "name": "timber-crash",
+            "at": 1798408824170,
+            "rate": 1.309999942779541
+          },
+          {
+            "name": "timber-snow",
+            "at": 1798408824170,
+            "rate": 0.9282000064849854
+          },
+          {
+            "name": "timber-split",
+            "at": 1798408824170,
+            "rate": 1.0591000318527222
+          },
+          {
+            "name": "timber-strain",
+            "at": 1798408840169,
+            "rate": 1.567500114440918
+          },
+          {
+            "name": "timber-split",
+            "at": 1798408840169,
+            "rate": 0.9401000142097473
+          },
+          {
+            "name": "timber-rush",
+            "at": 1798408840573,
+            "rate": 1.1632978916168213
+          },
+          {
+            "name": "timber-crash",
+            "at": 1798408841500,
+            "rate": 1.309999942779541
+          },
+          {
+            "name": "timber-snow",
+            "at": 1798408841500,
+            "rate": 0.9282000064849854
+          },
+          {
+            "name": "timber-split",
+            "at": 1798408841500,
+            "rate": 1.0591000318527222
+          },
+          {
+            "name": "timber-strain",
+            "at": 1798408852952,
+            "rate": 1.9441860914230347
+          },
+          {
+            "name": "timber-split",
+            "at": 1798408852952,
+            "rate": 0.9401000142097473
+          },
+          {
+            "name": "timber-rush",
+            "at": 1798408853097,
+            "rate": 1.1632978916168213
+          },
+          {
+            "name": "timber-crash",
+            "at": 1798408854047,
+            "rate": 1.309999942779541
+          },
+          {
+            "name": "timber-snow",
+            "at": 1798408854047,
+            "rate": 0.9282000064849854
+          },
+          {
+            "name": "timber-split",
+            "at": 1798408854047,
+            "rate": 1.0591000318527222
+          },
+          {
+            "name": "timber-strain",
+            "at": 1798408865254,
+            "rate": 0.9646153450012207
+          },
+          {
+            "name": "timber-split",
+            "at": 1798408865254,
+            "rate": 0.7900000214576721
+          },
+          {
+            "name": "timber-rush",
+            "at": 1798408866068,
+            "rate": 0.8100000023841858
+          },
+          {
+            "name": "timber-crash",
+            "at": 1798408867419,
+            "rate": 0.9150000214576721
+          },
+          {
+            "name": "timber-snow",
+            "at": 1798408867419,
+            "rate": 0.7799999713897705
+          },
+          {
+            "name": "timber-split",
+            "at": 1798408867419,
+            "rate": 0.8899999856948853
+          }
+        ]
+      },
+      {
+        "listener": "Blue",
+        "events": [
+          {
+            "name": "timber-strain",
+            "at": 1798408804252,
+            "rate": 1.3340424299240112
+          },
+          {
+            "name": "timber-split",
+            "at": 1798408804252,
+            "rate": 0.9401000142097473
+          },
+          {
+            "name": "timber-rush",
+            "at": 1798408804820,
+            "rate": 1.1632978916168213
+          },
+          {
+            "name": "timber-crash",
+            "at": 1798408805748,
+            "rate": 1.309999942779541
+          },
+          {
+            "name": "timber-snow",
+            "at": 1798408805749,
+            "rate": 0.9282000064849854
+          },
+          {
+            "name": "timber-split",
+            "at": 1798408805749,
+            "rate": 1.0591000318527222
+          },
+          {
+            "name": "timber-strain",
+            "at": 1798408822300,
+            "rate": 1.1196428537368774
+          },
+          {
+            "name": "timber-split",
+            "at": 1798408822300,
+            "rate": 0.9401000142097473
+          },
+          {
+            "name": "timber-rush",
+            "at": 1798408823217,
+            "rate": 1.1632978916168213
+          },
+          {
+            "name": "timber-crash",
+            "at": 1798408824158,
+            "rate": 1.309999942779541
+          },
+          {
+            "name": "timber-snow",
+            "at": 1798408824158,
+            "rate": 0.9282000064849854
+          },
+          {
+            "name": "timber-split",
+            "at": 1798408824158,
+            "rate": 1.0591000318527222
+          },
+          {
+            "name": "timber-strain",
+            "at": 1798408840154,
+            "rate": 1.567500114440918
+          },
+          {
+            "name": "timber-split",
+            "at": 1798408840154,
+            "rate": 0.9401000142097473
+          },
+          {
+            "name": "timber-rush",
+            "at": 1798408840558,
+            "rate": 1.1632978916168213
+          },
+          {
+            "name": "timber-crash",
+            "at": 1798408841489,
+            "rate": 1.309999942779541
+          },
+          {
+            "name": "timber-snow",
+            "at": 1798408841489,
+            "rate": 0.9282000064849854
+          },
+          {
+            "name": "timber-split",
+            "at": 1798408841489,
+            "rate": 1.0591000318527222
+          },
+          {
+            "name": "timber-strain",
+            "at": 1798408852963,
+            "rate": 1.9441860914230347
+          },
+          {
+            "name": "timber-split",
+            "at": 1798408852964,
+            "rate": 0.9401000142097473
+          },
+          {
+            "name": "timber-rush",
+            "at": 1798408853085,
+            "rate": 1.1632978916168213
+          },
+          {
+            "name": "timber-crash",
+            "at": 1798408854035,
+            "rate": 1.309999942779541
+          },
+          {
+            "name": "timber-snow",
+            "at": 1798408854035,
+            "rate": 0.9282000064849854
+          },
+          {
+            "name": "timber-split",
+            "at": 1798408854035,
+            "rate": 1.0591000318527222
+          },
+          {
+            "name": "timber-strain",
+            "at": 1798408865268,
+            "rate": 0.9646153450012207
+          },
+          {
+            "name": "timber-split",
+            "at": 1798408865268,
+            "rate": 0.7900000214576721
+          },
+          {
+            "name": "timber-rush",
+            "at": 1798408866081,
+            "rate": 0.8100000023841858
+          },
+          {
+            "name": "timber-crash",
+            "at": 1798408867431,
+            "rate": 0.9150000214576721
+          },
+          {
+            "name": "timber-snow",
+            "at": 1798408867431,
+            "rate": 0.7799999713897705
+          },
+          {
+            "name": "timber-split",
+            "at": 1798408867431,
+            "rate": 0.8899999856948853
+          }
+        ]
+      }
+    ],
+    "errors": [],
+    "pickup": [
+      "stick",
+      "stick",
+      "stick",
+      "stick"
+    ],
+    "revive": 50,
+    "network": [
+      {
+        "i": 0,
+        "frames": 2706,
+        "inputs": 1606,
+        "presses": 20
+      },
+      {
+        "i": 1,
+        "frames": 2546,
+        "inputs": 1585,
+        "presses": 2
+      }
+    ]
+  }
+}

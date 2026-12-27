@@ -109,7 +109,7 @@ export async function arrive(a, kind) {
 // tool in hand until the whole load is on the ground, then gather it.
 export async function cutLoad(a, site, n, onGround) {
   const held = a.p.hand.id
-  const before = a.s.patches[site.id]
+  const before = a.s.patches[site.id] ?? site.capacity
   const loose = a.s.dropped.filter((d) => d.source === site.id).length
   const aim = () => timberTarget(a.s, site, a.p)
   await face(a, aim())

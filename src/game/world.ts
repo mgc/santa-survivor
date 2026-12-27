@@ -111,6 +111,7 @@ export type Barrel = Vec & {
 // ID stays paired with its branch even when the flock loses a bird.
 export type Crow = {
   id: number
+  stump?: boolean
   mode: 'perch' | 'rise' | 'circle' | 'dive' | 'return'
   epoch: number
   speed?: number

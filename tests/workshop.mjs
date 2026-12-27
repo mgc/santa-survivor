@@ -6,6 +6,7 @@ import {
   assert,
   dist,
   driver,
+  face,
   key,
   look,
   phase,
@@ -18,7 +19,8 @@ import {
   untilAsync,
   tune,
 } from './driver.mjs'
-import { bench, forest, mill, wrap } from '../src/game/yard.ts'
+import { timberTarget } from '../src/game/timber.ts'
+import { bench, forest, smallTrees, mill, wrap } from '../src/game/yard.ts'
 import { free } from '../src/game/movement.ts'
 import { emergenceMs } from '../src/game/machine.ts'
 
@@ -204,7 +206,12 @@ try {
   )
   const pine = forest.find((q) => {
     const pos = { ...red.p, x: q.x, z: q.z + 1.7, yaw: 0, face: 0 }
-    return free(pos, 0.55, red.s) && target(pos, red.s)?.patch?.id === q.id
+    return (
+      smallTrees.has(q.id) &&
+      free({ ...q, x: q.x + 1.51 }, 0.5, red.s) &&
+      free(pos, 0.55, red.s) &&
+      target(pos, red.s)?.patch?.id === q.id
+    )
   })
   assert(pine)
   await near(red, pine, 0, 1.7)
@@ -213,7 +220,26 @@ try {
   await shot(red, 'small-tree')
   for (let i = 1; i <= 4; i++) {
     await until(() => red.s.now - red.p.chopAt >= tune.chopDelay)
-    await red.page.mouse.click(640, 360)
+    if (i === 2) {
+      await both((a) => !!a.s.timber[pine.id], 'notch')
+      await red.page.locator('#guide:visible').filter({ hasText: 'Sticks' }).waitFor()
+      await shot(red, 'small-notch')
+      // Let the drag-based look helper turn to the trunk after the first click.
+      await key(red, 'Escape')
+      await red.page.waitForFunction(() => !document.pointerLockElement)
+      await near(red, pine, 1.51, 0)
+      await face(red, pine)
+      await key(red, 'c')
+      await both((a) => a.s.timber[pine.id].fall?.settled, 'small landing', 4500)
+      assert.equal(red.p.hp, 100)
+      assert.equal(red.s.patches[pine.id], 3)
+      await shot(red, 'small-fallen')
+    }
+    if (i === 1) await red.page.mouse.click(640, 360)
+    else {
+      await face(red, timberTarget(red.s, pine, red.p))
+      await key(red, 'c')
+    }
     await both((a) => a.s.patches[pine.id] === 4 - i, 'small tree cut ' + i)
     assert.equal(red.p.hand.id, drop.item.id)
   }
@@ -222,7 +248,7 @@ try {
   await shot(red, 'small-stump')
   await key(red, 'e')
   await both((a) => a.s.players[red.p.id].hand?.items?.[0] === 'stick', 'picked up a stick')
-  note('Both players see four cuts, a spent small tree and a loose stick pickup.')
+  note('Both players see a notch, a falling spruce, four sticks and a loose stick pickup.')
   // Interrupt a long fold mid-note. A completed wrap also silences the
   // lane above, but a phase transition must not leave it playing either.
   await near(blue, wrap)

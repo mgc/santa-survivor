@@ -4,7 +4,7 @@ import type { Control, Elf } from './player.ts'
 import type { Defense, World } from './world.ts'
 import { hasBench } from './designs.ts'
 import { tune } from './rules.ts'
-import { limits, nearby } from './yard.ts'
+import { limits, nearby, smallTrees } from './yard.ts'
 import { elevation, onDeck } from './terrain.ts'
 
 // Adjacent posts approximate a two-and-a-half metre barricade. This keeps
@@ -163,7 +163,12 @@ export function clear(a: Vec, b: Vec, ignore?: string, s?: World, ignoreDefense?
   const dx = b.x - a.x,
     dz = b.z - a.z
   for (const o of nearby(a.x, a.z, Math.max(Math.abs(dx), Math.abs(dz)) + pad)) {
-    if (!pad && o.site && s?.timber[o.site]?.fall) continue
+    if (
+      !pad &&
+      o.site &&
+      (s?.timber[o.site]?.fall || (s?.patches[o.site] === 0 && smallTrees.has(o.site)))
+    )
+      continue
     if ((ignore && o.site === ignore) || !solid(o, s)) continue
     if (o.round) {
       if (disk(a, dx, dz, o, o.w + pad)) return false

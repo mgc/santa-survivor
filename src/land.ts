@@ -1,3 +1,5 @@
+import { forestModels, forestStage, stemLayout } from './timber-view.ts'
+import { dist, type Vec } from './game/geometry.ts'
 import { guideposts } from './guideposts.ts'
 import * as T from 'three'
 import { Models, random, sunLayer } from './models.ts'
@@ -17,7 +19,10 @@ import {
   fences,
   forest,
   birchTrees,
-  gateSpruce,
+  stands,
+  smallTrees,
+  distantTreeSeed,
+  spruceHeight,
   patches,
   wood,
   berry,
@@ -77,7 +82,7 @@ function trailSpruce(m: Models) {
 
 // Keep shadow-casting boughs near the camera and lighter silhouettes on the slopes.
 export function woodland(scene: T.Scene, m: Models, atlas: ReturnType<typeof spruceAtlas>) {
-  const r = random(321)
+  const r = random(distantTreeSeed)
   type Stand = {
     id?: string
     x: number
@@ -100,10 +105,8 @@ export function woodland(scene: T.Scene, m: Models, atlas: ReturnType<typeof spr
     const y = alpine(x, z)
     const exterior = Math.max(Math.abs(x), Math.abs(z + 36)) > 72
     dummy.position.set(x, y - (exterior ? 0.754 : 0.142), z)
-    // A notch between the trees leaves the hillside above the sled road open.
-    const opening =
-      z < -12 ? T.MathUtils.smoothstep(Math.abs(x - 0.9 - (z - 23.2) * 0.315), 1.6, 8.3) : 1
-    const height = Math.min(scale * (0.919 + r() * 0.32), 1.01 + opening)
+    const plant = id ? stands.get(id) : undefined
+    const height = plant?.height ?? spruceHeight(x, z, scale, r())
     dummy.scale.set(scale, height, scale)
     dummy.rotation.y = yaw
     dummy.updateMatrix()
@@ -114,53 +117,85 @@ export function woodland(scene: T.Scene, m: Models, atlas: ReturnType<typeof spr
       z,
       matrix: dummy.matrix.clone(),
       distance2: 0,
-      tint: new T.Color().setScalar(0.819 + r() * 0.393),
+      tint: new T.Color().setScalar(plant?.tint ?? 0.819 + r() * 0.393),
       bounds: bounds.clone().applyMatrix4(dummy.matrix),
       ...spruceRanges(x, z),
     })
   }
   const canopy = trailSpruce(m)
-  // A cone-bearing tree can be stripped of sticks without losing the
-  // branches the team needs for shoulder-stack pickups.
-  const trunks = new Set(patches.map((p) => p.trunk))
-  const cuttable = [...forest.filter((f) => !trunks.has(f)), ...birchTrees]
   const saplings = m.geometry('FlagFir')
   const saplingBounds = needleBounds(saplings)
   const signFirs: { id: string; matrix: T.Matrix4; bounds: T.Sphere }[] = []
   const felled = new Set<string>()
-  const stumps = new T.InstancedMesh(m.geometry('CutStump'), m.painted, cuttable.length)
+  const stumps = new T.InstancedMesh(
+    m.geometry('CutStump'),
+    m.painted,
+    smallTrees.size + birchTrees.length,
+  )
   stumps.name = 'ForestStumps'
   stumps.castShadow = stumps.receiveShadow = true
   stumps.frustumCulled = false
   stumps.count = 0
   scene.add(stumps)
+  type MakeTree = ReturnType<typeof forestModels>
+  let makeTree: MakeTree | undefined
+  const moving = new Map<string, ReturnType<MakeTree>>()
   let counts: World['patches'] | undefined
   let changed = true
-  function updateTrees(s: World) {
-    if (counts === s.patches) return
-    counts = s.patches
-    for (const f of cuttable) {
-      const cut = counts[f.id] === 0
-      if (felled.has(f.id) === cut) continue
-      if (cut) felled.add(f.id)
-      else felled.delete(f.id)
-      changed = true // Refresh the instance lists even for a stationary camera.
+  function stump(id: string, cut: boolean) {
+    if (felled.has(id) === cut) return
+    if (cut) felled.add(id)
+    else felled.delete(id)
+    changed = true
+  }
+  function updateTrees(s: World, eye: Vec, now: number) {
+    if (counts !== s.patches) {
+      counts = s.patches
+      for (const id of smallTrees.keys()) {
+        if (!s.timber[id]) stump(id, counts[id] === 0)
+      }
+    }
+    // Swap an instance only at axe contact, even if the camera and the
+    // count are unchanged (the second stroke does not consume a stick).
+    for (const [id, view] of moving) {
+      if (s.timber[id] && s.patches[id] && forestStage(s, id, eye, now)) continue
+      view.remove()
+      moving.delete(id)
+      changed = true
+    }
+    for (const id in s.timber) {
+      const p = smallTrees.get(id)
+      if (!p) continue
+      const tree = s.timber[id]
+      const stage = forestStage(s, id, eye, now)
+      stump(id, stage === 'split')
+      if (!stage || !s.patches[id]) continue
+      const range = dist(eye, p)
+      if (range > (tree.fall?.settled ? 68 : 152)) {
+        const current = moving.get(id)
+        if (current) current.group.visible = false
+        continue
+      }
+      let view = moving.get(id)
+      if (!view) {
+        makeTree ??= forestModels(m)
+        view = makeTree(p)
+        moving.set(id, view)
+        scene.add(view.group)
+        changed = true
+      }
+      view.group.visible = true
+      view.update(tree, s.patches[id], now, range)
     }
   }
   for (const f of forest) {
-    const gate = f.x === gateSpruce.x && f.z === gateSpruce.z
-    const post =
-      (gate || f.z < -20) && flags.find(([x, z]) => (x - f.x) ** 2 + (z - f.z) ** 2 < 5.2 ** 2)
-    if (!post) {
+    const plant = stands.get(f.id)!
+    if (plant.model === 'BlueSpruce') {
       add(f.x, f.z, f.size, f.angle, f.id)
       continue
     }
-    // A low sapling under the fork sign keeps both arrows in view.
-    const sapling = Math.hypot(post[0] - f.x, post[1] - f.z) < 3
-    const size = gate ? 1.17 : f.size
     dummy.position.set(f.x, elevation(f.x, f.z) - 0.082, f.z)
-    if (sapling) dummy.scale.set(0.919, 0.437, 0.919)
-    else dummy.scale.setScalar(size)
+    dummy.scale.set(plant.width, plant.height, plant.width)
     dummy.rotation.y = f.angle
     dummy.updateMatrix()
     signFirs.push({
@@ -235,8 +270,8 @@ export function woodland(scene: T.Scene, m: Models, atlas: ReturnType<typeof spr
   // Include both representations throughout the transition and allow for
   // camera travel between list rebuilds. Never demote a tree to fit a batch.
   const turn = 0.06
-  return (camera: T.Camera, s: World) => {
-    updateTrees(s)
+  return (camera: T.Camera, s: World, now = s.now) => {
+    updateTrees(s, camera.position, now)
     const from = camera.position
     const lens = camera.projectionMatrix.elements
     if (
@@ -260,7 +295,7 @@ export function woodland(scene: T.Scene, m: Models, atlas: ReturnType<typeof spr
       // depends on the CPU refilling a distant ring in time.
       far.count = 0
       for (const f of trees) {
-        if (f.id && felled.has(f.id)) continue
+        if (f.id && (felled.has(f.id) || moving.has(f.id))) continue
         far.setMatrixAt(far.count, f.matrix)
         far.setColorAt(far.count++, f.tint)
       }
@@ -269,7 +304,7 @@ export function woodland(scene: T.Scene, m: Models, atlas: ReturnType<typeof spr
     }
     signs.count = signShade.count = 0
     for (const f of signFirs) {
-      if (felled.has(f.id)) continue
+      if (felled.has(f.id) || moving.has(f.id)) continue
       if (view.sees(f.bounds)) signs.setMatrixAt(signs.count++, f.matrix)
       if (view.casts(f.bounds)) signShade.setMatrixAt(signShade.count++, f.matrix)
     }
@@ -279,20 +314,31 @@ export function woodland(scene: T.Scene, m: Models, atlas: ReturnType<typeof spr
     near.count = mid.count = shade.count = 0
     stumps.count = 0
     if (felled.size) {
-      for (const f of cuttable) {
-        if (!felled.has(f.id) || (f.x - x) ** 2 + (f.z - z) ** 2 > 54 ** 2) continue
-        dummy.position.set(f.x, elevation(f.x, f.z), f.z)
-        dummy.rotation.y = 0
-        dummy.scale.setScalar((f.radius ?? 0.5) * 1.6)
-        dummy.updateMatrix()
-        stumps.setMatrixAt(stumps.count++, dummy.matrix)
+      for (const id of felled) {
+        const f = smallTrees.get(id)!
+        if ((f.x - x) ** 2 + (f.z - z) ** 2 > 54 ** 2) continue
+        const { angle } = stands.get(id)!
+        const { axes, spread, radius } = stemLayout(id)
+        const r = radius / 0.568
+        dummy.scale.set(r, 1.13, r)
+        dummy.rotation.y = angle
+        for (const stem of axes) {
+          const offset = stem * spread
+          dummy.position.set(
+            f.x + offset * Math.cos(angle),
+            elevation(f.x, f.z),
+            f.z - offset * Math.sin(angle),
+          )
+          dummy.updateMatrix()
+          stumps.setMatrixAt(stumps.count++, dummy.matrix)
+        }
       }
       stumps.instanceMatrix.needsUpdate = true
     }
     stumps.visible = stumps.count > 0
     onscreen.length = 0
     for (const f of trees) {
-      if (f.id && felled.has(f.id)) continue
+      if (f.id && (felled.has(f.id) || moving.has(f.id))) continue
       const dx = f.x - x,
         dz = f.z - z,
         d = dx * dx + dz * dz
@@ -495,7 +541,7 @@ export function landscape(scene: T.Scene, m: Models, atlas: ReturnType<typeof sp
   const woods = woodland(scene, m, atlas)
   return (camera: T.Camera, me: Elf, now: number, world: World) => {
     flagsUpdate(camera, me, now)
-    woods(camera, world)
+    woods(camera, world,now)
   }
 }
 

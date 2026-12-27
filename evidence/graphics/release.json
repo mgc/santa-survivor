@@ -3,8 +3,8 @@
   "check": true,
   "node": "v24.24.0",
   "pnpm": "10.34.10",
-  "files": 184,
-  "bytes": 69405062,
+  "files": 194,
+  "bytes": 70657970,
   "manifest": [
     {
       "path": "LICENSE.txt",
@@ -22,14 +22,14 @@
       "sha256": "5a278fe8680163d9e8eaa0fa4fdb6fc4dcb046e580d7b0765ccab7c778254dd1"
     },
     {
-      "path": "assets/index-X2oBGayY.css",
-      "bytes": 56234,
-      "sha256": "9bb31479266a782302df57e1b63736d62461289923af597045bbabaf86751be6"
+      "path": "assets/index-DvST1d7l.js",
+      "bytes": 442591,
+      "sha256": "d01d8bb3aacbbacab3743dfa72c2b994a1961647aecc4638b170ef08002e43b7"
     },
     {
-      "path": "assets/index-YylvYHBn.js",
-      "bytes": 406224,
-      "sha256": "d8c874fe8ed936a7fe6abda8f2e32c9db81ea31558bd8d3cd8b8be70a15841f9"
+      "path": "assets/index-gvqSgo_t.css",
+      "bytes": 56519,
+      "sha256": "d99e06ad42a00989674b230c057a62cbca833b01362b0ec8825169283cf41368"
     },
     {
       "path": "assets/math-D7KdL-bO.js",
@@ -42,9 +42,9 @@
       "sha256": "19031f58d974bd559f8c5f96678e3f3d5430499b80fa9dbaa4ab2fec147468cc"
     },
     {
-      "path": "assets/worker-C7lK44zU.js",
-      "bytes": 3594559,
-      "sha256": "d1daa9f695440c842fd4260ff6b79888df4c72fb5b5e0f565a36fdbf39fac8ec"
+      "path": "assets/worker-DQk2y8MA.js",
+      "bytes": 3605100,
+      "sha256": "ebfa0ba885dd65499850fec39c078ebb04e8cf36f8d9ec8ccd2445803b508466"
     },
     {
       "path": "banks.webp",
@@ -77,14 +77,14 @@
       "sha256": "5a278fe8680163d9e8eaa0fa4fdb6fc4dcb046e580d7b0765ccab7c778254dd1"
     },
     {
-      "path": "check/assets/index-CZIuO59C.js",
-      "bytes": 409302,
-      "sha256": "ce6103fe9d20824da690f12d722217ffedef54b0c3f4b5c036cc84060c852966"
+      "path": "check/assets/index-5jMwZXFe.js",
+      "bytes": 445669,
+      "sha256": "9b7a39ce095a7d98fcbfa6392ad256ef867fd4f925612dac44db6bb497934cd4"
     },
     {
-      "path": "check/assets/index-npIUc7Us.css",
-      "bytes": 56246,
-      "sha256": "fc5e42b5ea2f3f329651605a0b439e429db4f6071b0529df0812fb2e51031e47"
+      "path": "check/assets/index-C6RNaVfs.css",
+      "bytes": 56531,
+      "sha256": "caf5d7b1ff23822b412cf1f7882024e3ca4f18a3668507717f8458e925d06a57"
     },
     {
       "path": "check/assets/math-D7KdL-bO.js",
@@ -97,9 +97,9 @@
       "sha256": "19031f58d974bd559f8c5f96678e3f3d5430499b80fa9dbaa4ab2fec147468cc"
     },
     {
-      "path": "check/assets/worker-CHcKSdWI.js",
-      "bytes": 3594565,
-      "sha256": "1bf1867949196f784fdfbb0a3dca0dd8ca2bae61dfed73b0139c8005da0222da"
+      "path": "check/assets/worker-Cd_pUbf8.js",
+      "bytes": 3605106,
+      "sha256": "befb4d51206bfb13cecfd33ee5e5420cb9dff5fde4ec142371bfe1a3e171b549"
     },
     {
       "path": "check/banks.webp",
@@ -138,8 +138,8 @@
     },
     {
       "path": "check/index.html",
-      "bytes": 7525,
-      "sha256": "2bb6400c2a20e598b179acef0e9b98a019953a12f0554aa6f84dffa1468ffcd6"
+      "bytes": 7758,
+      "sha256": "0d08c1961e1a25517ba729ce798fd2be8250e95e54c4e676ad51c50f69c89e08"
     },
     {
       "path": "check/manifest.webmanifest",
@@ -168,8 +168,8 @@
     },
     {
       "path": "check/models/landmarks.glb",
-      "bytes": 2373212,
-      "sha256": "2a4b2654c1db480247b8c859d32a2bcfee03cc70c0ab55c54c78a839966fa3eb"
+      "bytes": 2556520,
+      "sha256": "72e1c3134b8451d213ac486734fbe45a685194178b0542126a16c68d72883584"
     },
     {
       "path": "check/models/mill.glb",
@@ -447,6 +447,31 @@
       "sha256": "8fa7fa7bda0411f7cd639205fc6a99980f86c60cdd65885f31394a67e669d529"
     },
     {
+      "path": "check/sound/timber-crash.wav",
+      "bytes": 86776,
+      "sha256": "1b6c839678999fe28e9481519d519d3324a0f7f2880f5879da05916dc05f5536"
+    },
+    {
+      "path": "check/sound/timber-rush.wav",
+      "bytes": 66664,
+      "sha256": "a2e8d3535b04d96397fadb0bf0a3d93a236c87a582e1870d511ed77d53b86586"
+    },
+    {
+      "path": "check/sound/timber-snow.wav",
+      "bytes": 66040,
+      "sha256": "448aa085ffa62953369cbf7ce3352e66d98be08c9bcb7dbe212e9b7b2f4254da"
+    },
+    {
+      "path": "check/sound/timber-split.wav",
+      "bytes": 57544,
+      "sha256": "603e07a16d214e9784c9867b88ed2bb715970fea474ceba7d7d1710333f0982f"
+    },
+    {
+      "path": "check/sound/timber-strain.wav",
+      "bytes": 118696,
+      "sha256": "b7b5f48c1cd854135cddf30253e79f733b0949e7bd96f963e876e49e7932100f"
+    },
+    {
       "path": "check/sound/victory.mp3",
       "bytes": 441514,
       "sha256": "53bdb8d46c32ccf3a4e9725f62c33d8e7dc46959a1acb7eaefa4a945eb3ad74d"
@@ -543,8 +568,8 @@
     },
     {
       "path": "index.html",
-      "bytes": 7471,
-      "sha256": "e9b4a5a0e720bbcc300ef00ffddbcbfbd7c1bf80b0b9ce000764df1d58c447f4"
+      "bytes": 7704,
+      "sha256": "20efe2b76e6b38c899e63be7adee8cb7328fe69578d09bc8c59df4d023565170"
     },
     {
       "path": "manifest.webmanifest",
@@ -573,8 +598,8 @@
     },
     {
       "path": "models/landmarks.glb",
-      "bytes": 2373212,
-      "sha256": "2a4b2654c1db480247b8c859d32a2bcfee03cc70c0ab55c54c78a839966fa3eb"
+      "bytes": 2556520,
+      "sha256": "72e1c3134b8451d213ac486734fbe45a685194178b0542126a16c68d72883584"
     },
     {
       "path": "models/mill.glb",
@@ -850,6 +875,31 @@
       "path": "sound/surf.wav",
       "bytes": 417640,
       "sha256": "8fa7fa7bda0411f7cd639205fc6a99980f86c60cdd65885f31394a67e669d529"
+    },
+    {
+      "path": "sound/timber-crash.wav",
+      "bytes": 86776,
+      "sha256": "1b6c839678999fe28e9481519d519d3324a0f7f2880f5879da05916dc05f5536"
+    },
+    {
+      "path": "sound/timber-rush.wav",
+      "bytes": 66664,
+      "sha256": "a2e8d3535b04d96397fadb0bf0a3d93a236c87a582e1870d511ed77d53b86586"
+    },
+    {
+      "path": "sound/timber-snow.wav",
+      "bytes": 66040,
+      "sha256": "448aa085ffa62953369cbf7ce3352e66d98be08c9bcb7dbe212e9b7b2f4254da"
+    },
+    {
+      "path": "sound/timber-split.wav",
+      "bytes": 57544,
+      "sha256": "603e07a16d214e9784c9867b88ed2bb715970fea474ceba7d7d1710333f0982f"
+    },
+    {
+      "path": "sound/timber-strain.wav",
+      "bytes": 118696,
+      "sha256": "b7b5f48c1cd854135cddf30253e79f733b0949e7bd96f963e876e49e7932100f"
     },
     {
       "path": "sound/victory.mp3",

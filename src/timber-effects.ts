@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { dist, type Vec } from './game/geometry.ts'
 import { elevation } from './game/terrain.ts'
-import { alongBole, boleLength, timberById, timberPose, footprint } from './game/timber.ts'
+import { alongBole, trunkSize, timberById, timberPose, footprint } from './game/timber.ts'
 import { live, type World } from './game/world.ts'
 import { random } from './models.ts'
 import { plumeLayer } from './plume.ts'
@@ -9,7 +9,7 @@ import type { audio } from './audio.ts'
 
 // Two pooled draws cover axe chips, needles, snow clods and a ground-hugging
 // powder cloud. All lifetimes track room time, even across a dropped frame.
-export function timberEffects(scene: T.Scene, sounds: ReturnType<typeof audio>) {
+export function timberEffects(scene: T.Scene, sounds: Pick<ReturnType<typeof audio>, 'play'>) {
   const group = new T.Group()
   scene.add(group)
   const clock = { value: 0 },
@@ -97,28 +97,53 @@ export function timberEffects(scene: T.Scene, sounds: ReturnType<typeof audio>) 
         const at = footprint(f, p)
         const contact = alongBole(f.rest, f.yaw, f.contact)
         const d = dist(p, at)
-        if (d > 63) continue
-        const level = (1 - T.MathUtils.smoothstep(d, 26, 63)) / (1 + 0.063 * d)
+        const small = site.item === 'stick'
+        const { length } = trunkSize(id)
+        const reach = small ? 30 : 63
+        if (d > reach) continue
+        const level =
+          ((small ? 0.55 : 1) * (1 - T.MathUtils.smoothstep(d, small ? 10 : 26, reach))) /
+          (1 + 0.063 * d)
+        const pitch = small ? 1.19 : 1
         const side = pan(contact)
         if (!started.has(f.id)) {
           started.add(f.id)
           if (since < -200) {
             const speed = 2090 / (f.impact - f.at)
             sounds.play('timber-strain', 0.54 * level, speed, pan(site), 0, elapsed * speed * 0.001)
-            if (elapsed < 200) sounds.play('timber-split', 0.71 * level, 0.79, pan(site))
+            if (elapsed < 200) sounds.play('timber-split', 0.71 * level, 0.79 * pitch, pan(site))
           }
         }
-        if (since >= -1350 && !rushed.has(f.id)) {
+        const rush = small ? 940 : 1350
+        if (since >= -rush && !rushed.has(f.id)) {
           rushed.add(f.id)
+          const rate = (0.81 * 1350) / rush
           if (since < 0)
-            sounds.play('timber-rush', 0.81 * level, 0.81, side, 0, (1350 + since) * 0.00081)
+            sounds.play('timber-rush', 0.81 * level, rate, side, 0, (rush + since) * rate * 0.001)
         }
         if (since >= 0 && !struck.has(f.id)) {
           struck.add(f.id)
           if (since < 220) {
-            sounds.play('timber-crash', 1.14 * level, 0.915, side * 0.64)
-            sounds.play('timber-snow', 0.87 * level, 0.78, pan(at), 0.024)
-            sounds.play('timber-split', 0.44 * level, 0.89, side, 0.108, 0.25)
+            // The short trunks land with a little woody tap under the snow.
+            // Leave the deep, sustained thump for full-sized timber.
+            sounds.play(
+              'timber-crash',
+              (small ? 0.34 : 1.14) * level,
+              small ? 1.31 : 0.915,
+              side * 0.64,
+              0,
+              0,
+              small ? 0.68 : 0,
+            )
+            sounds.play('timber-snow', (small ? 0.74 : 0.87) * level, 0.78 * pitch, pan(at), 0.024)
+            sounds.play(
+              'timber-split',
+              (small ? 0.29 : 0.44) * level,
+              0.89 * pitch,
+              side,
+              0.108,
+              0.25,
+            )
           }
         }
         if (d > 39 || elapsed < 380) continue
@@ -127,13 +152,17 @@ export function timberEffects(scene: T.Scene, sounds: ReturnType<typeof audio>) 
         // Snow shed from the swaying canopy inherits the position of its
         // branch at release. Detached clumps follow their own ballistic arc.
         if (since < 1000)
-          for (let i = 0; i < 64; i++) {
+          for (let i = 0; i < (small ? 29 : 64); i++) {
             const v = seeds[i],
               start = f.at + 405 + (f.impact - f.at - 505) * v.b
             const t = (now - start) * 0.001
             if (t < 0 || t > 1.32) continue
-            const a = alongBole(timberPose(site, f, start), f.yaw, 5.7 + v.k * 7.4)
-            const r = 1.1 + v.r
+            const a = alongBole(
+              timberPose(site, f, start),
+              f.yaw,
+              length * (small ? 0.23 + 0.74 * v.k : 0.427 + 0.554 * v.k),
+            )
+            const r = (small ? 0.63 : 1) * (1.1 + v.r)
             const x = a.x + r * Math.cos(v.a) + t * dx * 1.54,
               z = a.z + r * Math.sin(v.a) + t * dz * 1.54
             const h = a.y + v.c - 8 * t * t
@@ -141,18 +170,19 @@ export function timberEffects(scene: T.Scene, sounds: ReturnType<typeof audio>) 
               chip(x, h, z, t, v.a, (0.042 + 0.116 * v.s) * (1 - 0.49 * t), 0xe2ecff, false)
           }
         if (since < -130) continue
-        for (let i = 0; i < seeds.length; i++) {
+        const power = small ? 0.58 : 1
+        for (let i = 0; i < (small ? 83 : seeds.length); i++) {
           const v = seeds[i],
-            u = v.b * boleLength
+            u = v.b * length
           const t = since * 0.001 - (v.w * 0.155 - 0.032) - (u < 4 ? 0.035 : 0.081)
           if (t < 0) continue
           const a = alongBole(f.rest, f.yaw, u)
           const sign = i % 2 ? -1 : 1
-          const cloud = i < 39
+          const cloud = i < (small ? 18 : 39)
           const age = t / (cloud ? 1.04 + v.r * 0.46 : 0.72 + v.c * 0.59)
           if (age > 1) continue
           const travel = 1 - Math.exp(-t * 5.4)
-          const spread = sign * (0.32 + travel * (0.4 + v.s * 2.91))
+          const spread = power * sign * (0.32 + travel * (0.4 + v.s * 2.91))
           const x = a.x + spread * dz + travel * dx * v.c,
             z = a.z - spread * dx + travel * dz * v.c
           const y = elevation(x, z)
@@ -160,13 +190,13 @@ export function timberEffects(scene: T.Scene, sounds: ReturnType<typeof audio>) 
             fog.origins.setXYZW(
               n,
               x,
-              y + 0.11 + travel * (0.52 + v.k * 1.52),
+              y + 0.11 + power * travel * (0.52 + v.k * 1.52),
               z,
-              (0.33 + travel * 1.71 + age * 0.43) * (u < 4 ? 0.69 : 1),
+              power * (0.33 + travel * 1.71 + age * 0.43) * (u < 4 ? 0.69 : 1),
             )
             fog.colors.setXYZW(n++, v.a, 0.03, 0.78 * (1 - age ** 1.57) * Math.min(1, t * 15), 1)
           } else {
-            const h = 0.34 + t * (1.58 + v.k * 5.65 - 8 * t)
+            const h = power * 0.34 + t * (power * (1.58 + v.k * 5.65) - 8 * t)
             if (h < 0) continue
             chip(
               x,

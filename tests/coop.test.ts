@@ -10,7 +10,7 @@ import { strike } from '../src/game/damage.ts'
 import { newElf } from '../src/game/player.ts'
 import { timberSites, timberPose, alongBole } from '../src/game/timber.ts'
 import { bearing } from '../src/game/geometry.ts'
-import { stickTrees } from '../src/game/yard.ts'
+import { stickTrees, smallTrees, coneSpruce, type Patch } from '../src/game/yard.ts'
 import { createDoc, Projection, type GameDoc } from '../src/coop/state.ts'
 import { beforeStep, MotionStream } from '../src/coop/motion.ts'
 
@@ -380,10 +380,10 @@ test('a guest drives the handles locally, even when motion arrives before the G 
   assert.equal(blue.s.players.blue.pushing, false)
 })
 
-test('first cuts on the same tree merge, and a contested final cut drops just one stick', () => {
+test('concurrent trimmings on a cone spruce merge, and the last cut drops just one stick', () => {
   const game = room()
   for (const p of Object.values(game.s.players)) p.hand = { kind: 'axe', id: ++game.s.serial }
-  const tree = stickTrees.get('forest0')!
+  const tree = stickTrees.get(coneSpruce.id)!
   const base = A.from(createDoc(game, 'red'))
   assert.equal(base.world.patches[tree.id], undefined)
   function cut(doc: A.Doc<GameDoc>, id: string, serial: number) {
@@ -415,8 +415,12 @@ test('first cuts on the same tree merge, and a contested final cut drops just on
   assert.equal(late.projection.changes(late.replica).length, 0)
 })
 
-test('concurrent felling requests, a new coordinator and a contested last piece converge', () => {
-  const tree = timberSites[0]
+for (const tree of [timberSites[0], smallTrees.get('forest3')!])
+  test(tree.id + ' concurrent felling, a new coordinator and a contested last piece converge', () =>
+    concurrentFelling(tree),
+  )
+
+function concurrentFelling(tree: Patch) {
   const game = room()
   game.join('green', 101)
   for (const p of Object.values(game.s.players)) p.hand = { kind: 'axe', id: ++game.s.serial }
@@ -455,7 +459,7 @@ test('concurrent felling requests, a new coordinator and a contested last piece 
   const falling = commit(both, host, game)
   assert.equal(falling.world.dropped.length, 1)
   assert.equal(falling.cuts?.length, 1)
-  assert.equal(falling.world.patches[tree.id], 15)
+  assert.equal(falling.world.patches[tree.id], tree.capacity - 1)
   assert.deepEqual(Object.keys(falling.world.axeStrokes), [])
   const fall = game.s.timber[tree.id].fall!
   assert(fall)
@@ -477,7 +481,7 @@ test('concurrent felling requests, a new coordinator and a contested last piece 
   assert.deepEqual(peer(settled).replica.s.timber[tree.id].fall?.rest, fall.rest)
   const log = alongBole(fall.rest, fall.yaw, 1.5)
   const cutter = Object.assign(successor.s.players.blue, { x: log.x + 1.55, z: log.z })
-  for (let i = 0; i < 14; i++)
+  for (let i = 0; i < tree.capacity - 2; i++)
     successor.press(
       'blue',
       {
@@ -501,13 +505,13 @@ test('concurrent felling requests, a new coordinator and a contested last piece 
   for (const snapshot of [done, A.merge(A.clone(done), A.clone(first))]) {
     const { replica, projection } = peer(snapshot)
     assert.equal(replica.s.patches[tree.id], 0)
-    assert.equal(replica.s.dropped.length, 16)
-    assert.equal(snapshot.cuts?.length, 16)
-    assert.equal(new Set(replica.s.dropped.map((d) => d.item.id)).size, 16)
+    assert.equal(replica.s.dropped.length, tree.capacity)
+    assert.equal(snapshot.cuts?.length, tree.capacity)
+    assert.equal(new Set(replica.s.dropped.map((d) => d.item.id)).size, tree.capacity)
     assert.equal(Object.keys(replica.s.axeStrokes).length, 0)
     assert.equal(projection.changes(replica).length, 0)
   }
-})
+}
 
 test('an out-of-order pose cannot undo a tree hit or move a revived player back to the trunk', () => {
   const game = room(),

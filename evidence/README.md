@@ -6,6 +6,8 @@ Open `graphics/index.html` locally to use the slider and frame plots. Keep the d
 
 [Workshop](workshop.png) · [Yard](yard.png) · [Siege](siege.png)
 
+[Small trees and landing sounds](timber/small-trees.mp4) follows two players through a four-stick harvest, a birch and fir landing, a tall tree for comparison and a rescue. Each camera uses its player's stereo game audio at the same playback level. See the [recording details](timber/small-trees.json) or the [three-player timber run](timber/tree-felling.mp4).
+
 The workshop screenshot shows the upgraded building. The yard and siege frames come from the six-player performance check. Run the commands below from the repository root after `pnpm build`. Their default outputs live under `.work/`, so running tests leaves these references intact.
 
 | Reference | Run | Output under `.work/` |

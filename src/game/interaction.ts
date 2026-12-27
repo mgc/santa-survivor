@@ -131,7 +131,7 @@ function aimedSite(s: World, p: Elf) {
   if (tool === 'axe')
     for (const id in s.timber) {
       if (!s.timber[id].fall?.settled || !s.patches[id]) continue
-      const a = timberTarget(s, timberById.get(id)!, p, p.yaw)
+      const a = timberTarget(s, timberById.get(id)!, p, p.yaw, tune.reach.patch)
       if (!a || !canChop(p, a, s)) continue
       const offset = Math.abs(Math.sin(bearing(p, a) - p.yaw)) * dist(p, a)
       if (offset < score) {
@@ -278,7 +278,7 @@ export function target(p: Elf, s: World): Target | undefined {
   const cut = aimedSite(s, p)
   if (drops.length && !p.on) {
     // A bundle set down beside a trunk must not displace the axe prompt.
-    // Fallen logs can cross other trees. E still collects loose wood
+    // Fallen logs can cross other trees. E still collects loose pieces
     // while C cuts the trunk under the crosshair.
     const drop = cut
       ? (drops.find((d) => d.source === cut.id) ??

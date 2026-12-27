@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { timberModels } from './timber-view.ts'
+import { forestStage, timberModels } from './timber-view.ts'
 import { timberTarget } from './game/timber.ts'
 import { tune } from './game/rules.ts'
 import { carvedStone, waterLight } from './water-light.ts'
@@ -14,6 +14,8 @@ import {
   arch,
   birches,
   birchTrees,
+  stands,
+  riverSeed,
   bridge,
   cliffs,
   crane,
@@ -533,7 +535,7 @@ function trailside(m: Models, slate: T.Material) {
 // Each art landmark sits on its corresponding solid or crossing. Small
 // shoreline plants and fallen stones are deliberately below boot height.
 export function landmarks(scene: T.Scene, m: Models, shade: T.Texture, tracks: T.Texture) {
-  const r = random(492)
+  const r = random(riverSeed)
   const branch = m.canopy(m.painted)
   const slate = granite(m)
   trailside(m, slate)
@@ -582,8 +584,9 @@ export function landmarks(scene: T.Scene, m: Models, shade: T.Texture, tracks: T
   const pose = new T.Object3D()
   const birchPoses = birches.map(([x, z], i) => {
     pose.position.set(x, elevation(x, z), z)
-    pose.scale.setScalar(0.844 + r() * 0.35)
-    pose.rotation.y = r() * 6
+    const plant = stands.get(birchTrees[i].id)!
+    pose.scale.setScalar(plant.width)
+    pose.rotation.y = plant.angle
     pose.updateMatrix()
     stand.setMatrixAt(i, pose.matrix)
     standFar.setMatrixAt(i, pose.matrix)
@@ -821,14 +824,18 @@ export function landmarks(scene: T.Scene, m: Models, shade: T.Texture, tracks: T
   const water = current(scene, m, shade, stones)
   const day = new T.Color(0xffcf88),
     night = new T.Color(0x7affdb)
-  let counts: World['patches'] | undefined
+  let birchMask = -1
   return (now: number, me: Elf, eye: T.Vector3, s: World) => {
-    if (counts !== s.patches) {
-      counts = s.patches
+    const removed = birchTrees.reduce(
+      (bits, p, i) => (forestStage(s, p.id, eye, now) ? bits | (1 << i) : bits),
+      0,
+    )
+    if (removed !== birchMask) {
+      birchMask = removed
       for (const batch of [stand, standFar]) {
         batch.count = 0
-        for (const [i, tree] of birchTrees.entries()) {
-          if (counts[tree.id] !== 0) batch.setMatrixAt(batch.count++, birchPoses[i])
+        for (const i of birchTrees.keys()) {
+          if (!(removed & (1 << i))) batch.setMatrixAt(batch.count++, birchPoses[i])
         }
         batch.instanceMatrix.needsUpdate = true
       }

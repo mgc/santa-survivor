@@ -5,9 +5,16 @@ import * as T from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import { target, toolSite } from '../src/game/interaction.ts'
-import { alongBole } from '../src/game/timber.ts'
+import {
+  alongBole,
+  fell,
+  timberSites,
+  trunkSize,
+  logLength,
+  timberLead,
+} from '../src/game/timber.ts'
 import { forward } from '../src/game/geometry.ts'
-import { coneSpruce, forest, patches } from '../src/game/yard.ts'
+import { coneSpruce, forest, patches, smallTrees } from '../src/game/yard.ts'
 import { tune } from '../src/game/rules.ts'
 import { Trial } from './simulation.ts'
 
@@ -142,14 +149,76 @@ test('spruce batches overlap, keep the horizon resident and drop every copy on h
   assert.equal(cards.geometry.index!.count, 6)
   move(18)
   const live = t.s.patches
+  // No camera or count change accompanies the second chop. Switch
+  // from instancing at the hit and retain only the stump after bucking.
+  t.s.patches = { ...live, [tree.id]: 3 }
+  const at = t.s.now + timberLead
+  const bite = { notch: 0.42, at }
+  t.s.timber[tree.id] = bite
+  update(camera, t.s, at - 1)
+  assert(has(near, tree))
+  const falling = () => yard.getObjectByName('Felling-' + tree.id)
+  assert(!falling())
+  update(camera, t.s, at + 220)
+  for (const batch of [near, mid, shadows, cards]) assert(!has(batch, tree))
+  const notch = falling()!.getObjectByName('TimberNotch')!
+  const trunk = falling()!.getObjectByName('TimberBole') as T.Mesh
+  assert(notch.visible && !trunk.visible && !has(batch('ForestStumps'), tree))
+  const f = fell(tree, bite, ++t.s.serial, at + 540)
+  t.s.timber[tree.id].fall = f
+  update(camera, t.s, f.at - 1)
+  assert(notch.visible && !trunk.visible)
+  update(camera, t.s, f.at + 660)
+  assert(!notch.visible && trunk.visible && has(batch('ForestStumps'), tree))
+  const cap = falling()!.getObjectByName('TimberCap')!
+  let indices = Infinity
+  for (const left of [3, 2, 1]) {
+    t.s.patches[tree.id] = left
+    update(camera, t.s, f.end)
+    assert(cap.visible)
+    assert(Math.abs(cap.position.y - logLength(left, trunkSize(tree.id))) < 1e-5)
+    assert(trunk.geometry.index!.count < indices)
+    indices = trunk.geometry.index!.count
+  }
+  delete t.s.timber[tree.id]
   t.s.patches = { ...live, [tree.id]: 0, [coneSpruce.id]: 0 }
   update(camera, t.s)
   for (const mesh of [near, mid, shadows, cards]) assert(!has(mesh, tree), mesh.name)
+  assert(!falling())
   assert(has(cards, coneSpruce))
   assert(has(batch('ForestStumps'), tree))
   t.s.patches = live
   update(camera, t.s)
   assert(has(cards, tree) && has(near, tree) && !has(batch('ForestStumps'), tree))
+})
+
+test('small landings keep the snow crunch and use one quieter, shorter thump', async () => {
+  const { timberEffects } = await import('../src/timber-effects.ts')
+  function landing(p: (typeof timberSites)[number]) {
+    const { s } = new Trial()
+    const events: { name: string; gain: number; rate: number; excerpt: number }[] = []
+    const play = timberEffects(new T.Scene(), {
+      play(name, gain, rate = 1, _pan, _delay, _offset, excerpt = 0) {
+        events.push({ name, gain, rate, excerpt })
+        return undefined
+      },
+    })
+    const tree = { at: s.now, notch: 0 }
+    const f = fell(p, tree, ++s.serial, s.now)
+    s.timber[p.id] = { ...tree, fall: f }
+    for (const now of [f.at, f.impact - 360, f.impact, f.impact + 50]) play(s, f.rest, now, () => 0)
+    for (const clip of ['strain', 'rush', 'crash', 'snow']) {
+      assert.equal(events.filter((e) => e.name === 'timber-' + clip).length, 1)
+    }
+    const crash = events.find((e) => e.name === 'timber-crash')!
+    const snow = events.find((e) => e.name === 'timber-snow')!
+    return { crash, snow }
+  }
+  const tall = landing(timberSites[0])
+  const small = landing(smallTrees.get('forest3')!)
+  assert(small.crash.gain > 0 && small.crash.gain < tall.crash.gain * 0.2)
+  assert(small.crash.rate > tall.crash.rate && small.crash.excerpt > 0 && small.crash.excerpt < 1)
+  assert(small.snow.gain > small.crash.gain && small.snow.gain < tall.snow.gain)
 })
 
 test('only timber pines have a tall straight trunk clear of side branches', () => {
