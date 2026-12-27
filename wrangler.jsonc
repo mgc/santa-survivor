@@ -1,0 +1,11 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "santa-survivor",
+  "account_id": "eb737347a11a34500153c629aceb0284",
+  "compatibility_date": "2026-12-17",
+  "workers_dev": true,
+  "keep_vars": true,
+  "assets": {
+    "directory": "./dist"
+  }
+}

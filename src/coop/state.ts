@@ -1,0 +1,323 @@
+import { Counter } from '@automerge/automerge'
+import { ingredientIds, type Ingredient } from '../game/items.ts'
+import { newElf, type Elf } from '../game/player.ts'
+import type { Enemy, World } from '../game/world.ts'
+import type { Shift } from '../game/shift.ts'
+import { match } from '../game/orders.ts'
+import { syncBarrels } from '../game/drops.ts'
+import { syncStacks } from '../game/hauling.ts'
+import { positionForPractice } from '../game/practice.ts'
+
+// The document is a projection of the simulation. In particular, a running
+// clock, pose, aim or animation cannot create an Automerge history entry.
+function member({
+  id,
+  i,
+  connected,
+  ready,
+  hand,
+  pack,
+  hp,
+  on,
+  sled,
+  pushing,
+  hitAt,
+  healAt,
+}: Elf) {
+  return { id, i, connected, ready, hand, pack, hp, on, sled, pushing, hitAt, healAt }
+}
+function shared(s: World) {
+  const {
+    now,
+    serial,
+    players,
+    defeated,
+    enemies,
+    corpses,
+    flashes,
+    blood,
+    stock,
+    sleds,
+    barrels,
+    deadline,
+    orders,
+    parked,
+    delivered,
+    ...fields
+  } = s
+  // A day's progress is derived from the set of staged serials. Concurrent
+  // hand-ins cannot overwrite the same order line or count one parcel twice.
+  const lines = orders.map((o) => ({ ...o }))
+  if (s.phase === 'working')
+    for (const toy of parked) {
+      const line = lines.find((o) => o.day === toy.forDay && o.kind === toy.kind)
+      if (line) line.done--
+    }
+  return {
+    ...fields,
+    deadline: s.drill ? 0 : deadline,
+    orders: lines,
+    delivered: s.phase === 'working' ? delivered - parked.length : delivered,
+    parked: Object.fromEntries(parked.map((t) => [t.id, t])),
+    players: Object.fromEntries(Object.entries(players).map(([id, p]) => [id, member(p)])),
+    sleds: sleds.map(({ id, cargo, riders, pusher, unloadedAt }) => ({
+      id,
+      cargo,
+      riders,
+      pusher,
+      unloadedAt,
+    })),
+    barrels: barrels.map((b) =>
+      b.carrier
+        ? { id: b.id, carrier: b.carrier, explosive: b.explosive, explodeAt: b.explodeAt }
+        : b,
+    ),
+  }
+}
+type Shared = ReturnType<typeof shared>
+type Counts<T> = { [K in keyof T]: Counter }
+type Creature = Pick<Enemy, 'id' | 'kind' | 'maxHp'> & { damage: Counter }
+export type GameDoc = {
+  version: 1
+  coordinator: string
+  world: Shared
+  stock: Counts<World['stock']>
+  enemies: Record<string, Creature>
+  owners: Record<string, string>
+  placed: Record<string, { x: number; z: number; yaw: number }>
+  calendar: ReturnType<Shift['calendar']>
+}
+function plain<T>(v: T): T {
+  return JSON.parse(JSON.stringify(v))
+}
+function creature(e: Enemy): Creature {
+  return { id: e.id, kind: e.kind, maxHp: e.maxHp, damage: new Counter(e.maxHp - e.hp) }
+}
+function counters(stock: World['stock']) {
+  return Object.fromEntries(ingredientIds.map((k) => [k, new Counter(stock[k])])) as Record<
+    Ingredient,
+    Counter
+  >
+}
+function holders(s: World) {
+  const owners: Record<string, string> = {}
+  for (const p of Object.values(s.players))
+    for (const item of [p.hand, ...p.pack]) if (item) owners[item.id] = p.id
+  return owners
+}
+export function createDoc(game: Shift, id: string): GameDoc {
+  const s = game.s
+  return {
+    version: 1,
+    coordinator: id,
+    world: plain(shared(s)),
+    stock: counters(s.stock),
+    calendar: game.calendar(),
+    placed: Object.fromEntries(s.sleds.map(({ id, x, z, yaw }) => [id, { x, z, yaw }])),
+    enemies: Object.fromEntries(s.enemies.map((e) => [e.id, creature(e)])),
+    owners: holders(s),
+  }
+}
+
+// Diff plain snapshots outside the expensive Automerge proxy. Edit only the
+// affected properties; preserving list identities lets concurrent pushes merge.
+type Edit = (doc: GameDoc) => void
+type Values = Record<string, unknown>
+function diff(before: unknown, after: unknown, path: string[], edits: Edit[]) {
+  if (before === after) return
+  const at = (doc: GameDoc, keys: string[]) =>
+    keys.reduce<Values>((p, k) => p[k] as Values, doc as unknown as Values)
+  if (Array.isArray(before) && Array.isArray(after)) {
+    let start = 0,
+      end = 0
+    const n = Math.min(before.length, after.length)
+    while (start < n && JSON.stringify(before[start]) === JSON.stringify(after[start])) start++
+    if (start === before.length && start === after.length) return
+    while (
+      end < n - start &&
+      JSON.stringify(before.at(-1 - end)) === JSON.stringify(after.at(-1 - end))
+    )
+      end++
+    edits.push((doc) =>
+      (at(doc, path) as unknown as unknown[]).splice(
+        start,
+        before.length - start - end,
+        ...after.slice(start, after.length - end),
+      ),
+    )
+  } else if (
+    before &&
+    after &&
+    typeof before === 'object' &&
+    typeof after === 'object' &&
+    !Array.isArray(before) &&
+    !Array.isArray(after) &&
+    (!('id' in before) || ('id' in after && before.id === after.id))
+  ) {
+    for (const k of new Set([...Object.keys(before), ...Object.keys(after)]))
+      diff((before as Values)[k], (after as Values)[k], [...path, k], edits)
+  } else {
+    edits.push((doc) => {
+      const parent = at(doc, path.slice(0, -1)),
+        key = path.at(-1)!
+      if (after === undefined) delete parent[key]
+      else parent[key] = after
+    })
+  }
+}
+
+export class Projection {
+  private previous!: Shared
+  private stock!: World['stock']
+  private health!: Map<number, number>
+  private owners!: Record<string, string>
+  private calendar!: GameDoc['calendar']
+  remember(game: Shift, world = plain(shared(game.s))) {
+    this.previous = world
+    this.stock = { ...game.s.stock }
+    this.health = new Map(game.s.enemies.map((e) => [e.id, e.hp]))
+    this.owners = holders(game.s)
+    this.calendar = game.calendar()
+  }
+
+  changes(game: Shift): Edit[] {
+    const s = game.s,
+      next = plain(shared(s)),
+      edits: Edit[] = []
+    const fresh = next.round !== this.previous.round
+    for (const p of Object.values(next.players)) {
+      const old = this.previous.players[p.id]
+      // Passive regeneration runs locally. Commit damage, revives and phase resets.
+      if (
+        !fresh &&
+        old &&
+        old.hp > 0 &&
+        p.hp >= old.hp &&
+        old.hitAt === p.hitAt &&
+        old.healAt === p.healAt
+      )
+        p.hp = old.hp
+    }
+    // Sled placement can originate on any peer. Only its initial fixed
+    // location goes in the document. The coordinator sends moving runners.
+    for (const { id, x, z, yaw } of s.sleds)
+      if (!this.previous.sleds.some((v) => v.id === id))
+        edits.push((doc) => {
+          doc.placed[id] = { x, z, yaw }
+        })
+    for (const { id } of this.previous.sleds)
+      if (!s.sleds.some((v) => v.id === id))
+        edits.push((doc) => {
+          delete doc.placed[id]
+        })
+    diff(this.previous, next, ['world'], edits)
+    if (game.coordinator) diff(this.calendar, game.calendar(), ['calendar'], edits)
+    diff(this.owners, holders(s), ['owners'], edits)
+    for (const k of ingredientIds) {
+      const delta = s.stock[k] - this.stock[k]
+      if (delta) edits.push((doc) => doc.stock[k].increment(delta))
+    }
+    if (fresh)
+      edits.push((doc) => {
+        doc.enemies = Object.fromEntries(s.enemies.map((e) => [e.id, creature(e)]))
+      })
+    else
+      for (const e of s.enemies) {
+        const hp = this.health.get(e.id)
+        if (hp === undefined)
+          edits.push((doc) => {
+            doc.enemies[e.id] = creature(e)
+          })
+        else if (hp > e.hp) edits.push((doc) => doc.enemies[e.id].damage.increment(hp - e.hp))
+      }
+    s.enemies = s.enemies.filter((e) => e.hp > 0)
+    this.remember(game, next)
+    return edits
+  }
+
+  // Hydrate game objects, never hand a CRDT proxy to mutable physics code.
+  read(game: Shift, doc: GameDoc, now: number, first = false) {
+    const s = game.s,
+      w = plain(doc.world),
+      reset = first || w.round !== s.round
+    const dawn = reset && (w.phase === 'working' || w.phase === 'siege')
+    const players: World['players'] = {}
+    for (const q of Object.values(w.players)) {
+      const prev = s.players[q.id],
+        p = (!dawn && prev) || newElf(q.i, q.id)
+      if (
+        !dawn &&
+        prev &&
+        prev.hitAt === q.hitAt &&
+        prev.healAt === q.healAt &&
+        prev.hp > 0 &&
+        q.hp > 0
+      )
+        q.hp = prev.hp
+      if ((dawn || !prev) && w.trial) positionForPractice(p, w.trial.kind)
+      Object.assign(p, q)
+      if (p.hand && doc.owners[p.hand.id] !== p.id) p.hand = null
+      p.pack = p.pack.map((v) => (v && doc.owners[v.id] === p.id ? v : null))
+      players[q.id] = p
+    }
+    const enemies: Enemy[] = []
+    for (const { id, kind, maxHp, damage } of Object.values(doc.enemies)) {
+      const hp = Math.max(kind === 'santa' ? w.retreat : 0, maxHp - damage.value)
+      if (!hp) continue
+      const prev = s.enemies.find((e) => e.id === id)
+      enemies.push({
+        x: 0,
+        z: 0,
+        yaw: 0,
+        hitAt: 0,
+        attackAt: 0,
+        readyAt: 0,
+        stunUntil: 0,
+        attackPos: { x: 0, z: 0 },
+        ...prev,
+        id,
+        kind,
+        maxHp,
+        hp,
+      })
+    }
+    const sleds = w.sleds.map((v) => ({
+      vx: 0,
+      vz: 0,
+      ...doc.placed[v.id],
+      ...s.sleds.find((t) => t.id === v.id),
+      ...v,
+    }))
+    const barrels = w.barrels.map((b) => ({ x: 0, z: 0, ...b }))
+    for (const k of ingredientIds) s.stock[k] = Math.max(0, doc.stock[k].value)
+    const parked = Object.values(w.parked).sort((a, b) => a.id - b.id)
+    Object.assign(s, w, { players, barrels, sleds, enemies, now, parked })
+    if (s.phase === 'working')
+      for (const toy of parked) {
+        const line = match(s, toy.kind)
+        toy.forDay = line?.day ?? 0
+        if (line) line.done++
+        s.delivered++
+      }
+    if (s.drill) s.deadline = now + (s.trial?.kind === 'crows' ? 141000 : 49000)
+    if (dawn) {
+      s.blood = []
+      s.corpses = []
+      s.flashes = []
+      delete s.defeated
+    }
+    if (s.phase === 'defeat' && !s.defeated) s.defeated = structuredClone(Object.values(players))
+    for (const p of Object.values(players)) {
+      if (p.on && !players[p.on]) p.on = ''
+      if ((!p.connected || reset) && game.pads.has(p.id)) game.pads.delete(p.id)
+      if (p.connected && !game.pads.has(p.id)) game.attach(p.id)
+    }
+    for (const id of game.pads.keys()) if (!players[id]) game.pads.delete(id)
+    for (const v of sleds) v.riders = v.riders.filter((id) => players[id]?.sled === v.id)
+    for (const b of barrels) if (b.carrier && !players[b.carrier]) delete b.carrier
+    syncStacks(s)
+    syncBarrels(s)
+    game.resumeCalendar(doc.calendar.frozenAt, doc.calendar.waveAt)
+    this.remember(game)
+  }
+}

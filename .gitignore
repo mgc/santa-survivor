@@ -1,7 +1,12 @@
 node_modules/
 dist/
 dist-game/
+/santa-survivor.zip
 .work/
+.wrangler/
+.dev.vars*
+.env.*
+!.env.example
 *.log
 .env
 __pycache__/

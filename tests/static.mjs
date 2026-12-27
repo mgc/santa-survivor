@@ -1,0 +1,104 @@
+// Exercise the archive as a plain file host, with no SPA fallback or game server.
+import assert from 'node:assert/strict'
+import { once } from 'node:events'
+import { readFile } from 'node:fs/promises'
+import { extname } from 'node:path'
+import express from 'express'
+import { unzipSync } from 'fflate'
+import { chromium } from 'playwright'
+import { relay } from '../scripts/relay.mjs'
+
+const files = unzipSync(await readFile('santa-survivor.zip'))
+assert.ok(files['index.html'])
+for (const [name, bytes] of Object.entries(files)) {
+  assert.ok((await readFile('dist/' + name)).equals(bytes), name)
+}
+
+const app = express()
+const prefix = '/games/santa/'
+app.use((req, res) => {
+  const name = req.path.slice(req.path.startsWith(prefix) ? prefix.length : 1) || 'index.html'
+  if (!Object.hasOwn(files, name)) return res.sendStatus(404)
+  res.type(extname(name)).send(Buffer.from(files[name]))
+})
+const server = app.listen(0, '127.0.0.1')
+await once(server, 'listening')
+const origin = 'http://127.0.0.1:' + server.address().port
+const sync = await relay(0)
+const gpu = process.env.GALLIUM_DRIVER === 'd3d12'
+const browser = await chromium.launch({
+  headless: !gpu,
+  args: gpu
+    ? [
+        '--use-gl=angle',
+        '--use-angle=gl',
+        '--enable-gpu',
+        '--ignore-gpu-blocklist',
+        '--disable-software-rasterizer',
+      ]
+    : ['--enable-unsafe-swiftshader'],
+})
+try {
+  for (const path of ['/', prefix + '?practice']) {
+    const page = await browser.newPage({ viewport: { width: 800, height: 600 } })
+    page.setDefaultTimeout(90000)
+    const errors = []
+    const paths = []
+    page.on('console', (msg) => {
+      if (msg.type() === 'error') console.error(msg.text().slice(0, 300))
+    })
+    page.on('pageerror', (error) => errors.push(error.message))
+    page.on('response', (response) => {
+      const url = new URL(response.url())
+      if (url.origin !== origin) return
+      if (!response.ok() || !url.pathname.startsWith(path.split('?')[0])) {
+        errors.push(response.status() + ' ' + url.pathname)
+      }
+      paths.push(url.pathname)
+    })
+    // Keep public rooms untouched. Only the worker's relay address changes.
+    await page.addInitScript((url) => {
+      window.Worker = class extends Worker {
+        postMessage(message, ...args) {
+          if (message?.url && 'practice' in message) message = { ...message, url }
+          super.postMessage(message, ...args)
+        }
+      }
+      navigator.clipboard.writeText = async (text) => {
+        window.copied = text
+      }
+    }, sync.url)
+    await page.goto(origin + path)
+    await page.locator('#invite').waitFor()
+    assert.ok(page.url().startsWith(origin + path + '#') && new URL(page.url()).hash.length > 1)
+    assert.equal(
+      await page.locator('#error a').evaluate((link) => link.href),
+      origin + path.split('?')[0],
+    )
+    await page.locator('#invite').click()
+    await page.waitForFunction(() => window.copied === location.href)
+    await page.keyboard.press('Enter')
+    // Audio loads on the first rendered snapshot, after navigation has settled.
+    if (!paths.some((p) => p.includes('/sound/'))) await page.waitForResponse('**/sound/*')
+    await page.waitForLoadState('networkidle')
+    assert.deepEqual(errors, [])
+    for (const pattern of [
+      /\/worker-.*\.js$/,
+      /\.wasm$/,
+      /\/models\/.*\.glb$/,
+      /\/paint\.png$/,
+      /\/sound\//,
+    ]) {
+      assert.ok(
+        paths.some((p) => pattern.test(p)),
+        'Missing ' + pattern + ' on ' + path,
+      )
+    }
+    await page.close()
+    console.log('Loaded game assets, created room and copied invite at ' + path)
+  }
+} finally {
+  await browser.close()
+  await sync.close()
+  server.close()
+}

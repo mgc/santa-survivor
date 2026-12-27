@@ -1,8 +1,33 @@
-# Santa Survivor
+# Santa Survivor · Automerge co-op
+
+## Deploy to a static host or CDN
+
+Use Node 24 and pnpm 10.34.10. For a host that builds from Git, set the build command to `pnpm build:static` and the publish directory to **`dist`**. To build locally, run
+
+```sh
+pnpm install --frozen-lockfile
+pnpm build:static
+```
+
+Publish the **contents of `dist/`** or use `santa-survivor.zip` with a host that extracts uploads. The same files work at the site root or a directory such as `/games/santa/`. Serve `index.html` as the directory index and redirect directory URLs to a trailing slash. Room IDs live in the URL fragment so no routing rules are needed.
+
+- Use HTTPS. Serve `.wasm` as `application/wasm` and `.js` as `text/javascript`. Enable Brotli or gzip for JavaScript, CSS and WebAssembly.
+- Cache hashed files in `assets/` as immutable. Revalidate `index.html` and unversioned files, including models, images and sounds.
+- Browsers connect directly to the [public Subduction relay](https://automerge.org/docs/tutorial/network-sync/) by default. If you set a Content Security Policy, allow `wss://subduction.sync.inkandswitch.com` in `connect-src`, same-origin workers and WebAssembly execution. The public service is experimental. For production, set `VITE_SYNC_URL` to your own `wss://` Subduction relay **before building**.
+
+Run `pnpm preview:static` to [preview the build locally](http://127.0.0.1:4211/). With Playwright Chromium installed, `pnpm test:static` rebuilds the ZIP and checks the campaign and practice room at two mount paths using a temporary local relay.
+
+### Publish to Cloudflare Workers
+
+Run `pnpm run deploy:worker` from this directory to rebuild and publish the current working tree, including uncommitted changes, to [Santa Survivor](https://santa-survivor.mgcrocker.workers.dev/). Wrangler uploads only `dist/`. The account and Worker name are in `wrangler.jsonc`. No Git push is needed.
+
+- To check the build and Wrangler configuration without publishing, run `pnpm run deploy:worker --dry-run`.
+- On a new machine or after logging out, run `pnpm exec wrangler login --device --scopes account:read user:read workers_scripts:write` and authorize in Cloudflare. Run `pnpm exec wrangler deployments list` to check access.
+- After publishing, open the [campaign](https://santa-survivor.mgcrocker.workers.dev/) or [practice room](https://santa-survivor.mgcrocker.workers.dev/?practice) and press **I** to share the room.
 
 ## Combat practice
 
-Run `pnpm wolf` and open the [practice room](http://127.0.0.1:4197/). Play solo or press **I** to invite a friend. Click a tab or use **← / →** to choose the shared encounter. Choose your gear by clicking a button or pressing **1** Axe, **2** Sword, **3** Candy cane, **4** Mittens, **5** Bow, **6** Shotgun, **7** Grenade or **8** Pickaxe. **Enter** starts or retries the fight. **R** returns everyone to the menu, keeping each player's selection. A spent grenade leaves you in mittens until you retry.
+Run `pnpm wolf` and open the [practice room](http://127.0.0.1:4210/?practice). Play solo or press **I** to invite a friend. Click a tab or use **← / →** to choose the shared encounter. Choose your gear by clicking a button or pressing **1** Axe, **2** Sword, **3** Candy cane, **4** Mittens, **5** Bow, **6** Shotgun, **7** Grenade or **8** Pickaxe. **Enter** starts or retries the fight. **R** returns everyone to the menu, keeping each player's selection. A spent grenade leaves you in mittens until you retry.
 
 | Encounter | What to watch for |
 | --- | --- |
@@ -20,7 +45,7 @@ Tap **Shift** to dodge along your movement direction or backward from rest. **Ri
 
 Two to six elves share one workshop on December 20–24. Make the toys on the board, wrap them, then put them under the fir before the bell. Miss a line and it comes back tomorrow. On Christmas Eve, either the crew goes on vacation or Santa comes to collect.
 
-[Play locally](http://127.0.0.1:4191/) · [Latest playtest](evidence/workshop/README.md) · [Gameplay trailer](evidence/full/review/santa-survivor-trailer.mp4) · [Winter in the yard · 2-player video with sound](evidence/full/review/winter-in-the-yard.mp4) · [Christmas Eve gameplay](evidence/full/review/christmas-eve.mp4) · [Timber Run](evidence/full/review/timber-run.mp4) · [Offline gallery](evidence/full/review/index.html) · [Daily logs](evidence/full/review/index.html#holiday/log/5) · [Verification and captures](evidence/full/README.md) · [Tuning and balance](docs/simulation.md) · [First-session observation sheet](docs/playtest.md)
+[Play locally](http://127.0.0.1:4210/) · [Latest playtest](evidence/workshop/README.md) · [Gameplay trailer](evidence/full/review/santa-survivor-trailer.mp4) · [Winter in the yard · 2-player video with sound](evidence/full/review/winter-in-the-yard.mp4) · [Christmas Eve gameplay](evidence/full/review/christmas-eve.mp4) · [Timber Run](evidence/full/review/timber-run.mp4) · [Offline gallery](evidence/full/review/index.html) · [Daily logs](evidence/full/review/index.html#holiday/log/5) · [Verification and captures](evidence/full/README.md) · [Tuning and balance](docs/simulation.md) · [First-session observation sheet](docs/playtest.md)
 
 ![Four elves in the upgraded workshop](evidence/full/scenes/upgraded.png)
 
@@ -34,14 +59,24 @@ pnpm build
 pnpm start
 ```
 
-1. Open [the yard](http://127.0.0.1:4191/) once. Each visit to the root creates a **new** private room.
+1. Open [the yard](http://127.0.0.1:4210/) once. Each visit to the root creates a **new** room.
 2. Click **Invite** or press **I**. Copy the selected address manually if the browser blocks clipboard access. Open the whole address, including the `#` and room ID, in each friend's browser or separate profile on this computer.
 3. Choose a team difficulty. Everyone sees the same setting, and changing it clears ready marks. Easy is the default. A replay keeps your selection.
 4. When at least two elves appear, each one clicks **Ready**. Up to six can play. Empty seats never vote.
 
 The same link works throughout the game. Friends can drop in on a working shift, join a decision in Dream Upgrades, help in the siege or vote for a replay. Use **I** to copy it again. Orders, wildlife and Santa’s strength use the number of elves at dawn. They adapt next morning. At six occupied or reserved seats a visitor can wait and retry with the same link.
 
-The server listens on loopback only. No tunnel or public service starts. The client derives the WebSocket address from the page origin and supports HTTP/WS and HTTPS/WSS. A loopback invite works on the server computer. Use `PORT=4192 pnpm start` and set the same `PORT` for tests if 4191 is taken. `pnpm dev` builds once and starts. Builds go into `dist-game/`, separate from the foundation on 4189 and prototype on 4188.
+The default build connects directly to the [public Automerge community relay](https://automerge.org/docs/tutorial/network-sync/) at `wss://subduction.sync.inkandswitch.com`. It is an experimental service for development and demos. Shared documents can persist on the relay. Keep sensitive information out of rooms.
+
+`pnpm start` serves the static build on loopback port 4210. `pnpm dev` rebuilds before starting. If using port forwarding, forward only the website port. No local WebSocket port is required. To play across computers, each browser needs access to the website and the public relay. If the players have different local site addresses, open the same room by copying the invite's hash fragment onto each player's own site URL.
+
+### Using a different relay
+
+Override `VITE_SYNC_URL` **at build time** to use another Subduction endpoint. For a local-only session, run `pnpm sync` in a separate terminal, then run `VITE_SYNC_URL=ws://127.0.0.1:4199 pnpm dev` on the same computer as your browsers. The local helper stores documents in RAM until it exits.
+
+For a [static deployment](#deploy-to-a-static-host-or-cdn), use a secure WebSocket endpoint. The relay must support document sync and ephemeral messages. Its service name must match its WebSocket host, including a non-default port.
+
+A room link contains its document ID. Anyone with the ID and relay access can modify shared state. Use it with trusted players. Each tab remembers only its seat ID in session storage. No IndexedDB, WebRTC, signaling service or Colyseus game process is needed.
 
 Allow about **33 minutes** for five shifts with two minutes between each pair of days, plus any siege. Each shift has four minutes of daylight and a final minute of dusk. Take as long as you need on **Dream Upgrades**. Daylight keeps running while you browse a station or map.
 
@@ -103,16 +138,25 @@ Clear every obligation by the final cutoff to earn **Vacation**. Any remaining s
 
 ### If someone loses connection
 
-The server drops their visible load, releases riders and stacks, and clears their vote. Their seat and belt are reserved for 60 seconds. The client retries automatically. A refresh in the same tab can use the saved session token. After expiry the belt drops too and the seat opens. If the only standing elf loses connection, the others can crawl and wait for that elf to return. The bell keeps its deadline. If the reservation expires with everyone still down, the run ends in defeat. Unplugging one player leaves the workshop, jobs, clock, score and debts intact. A solo survivor can continue an existing run. Starting a new one requires two. Rooms live in server memory. A full server restart or expiry of an empty room ends the run. An expired link or full room gives a visible message.
+The WebSocket adapter retries automatically. After roughly five seconds without presence updates, the coordinator releases the absent elf’s carried load and holds their belt and seat for 60 seconds. A same-tab reload can reclaim that seat. If the coordinator leaves, the lowest remaining active seat takes over. Live positions come from the last received updates. In-flight attacks and AI choices can change during handoff. The clock keeps running. Starting a fresh campaign still requires two players.
+
+The design favors immediate local actions. Simultaneous hits and stock changes add up, contested tools have one winning owner, and parcels are counted by serial. Multi-step actions such as consuming shared stock while starting two jobs are best effort. Concurrent spending can overdraw supplies. There is no rollback or consensus protocol for network partitions.
 
 ## Code map
 
 * [Game rules](src/game/) run directly in TypeScript without a browser, socket or renderer. [Rules](src/game/rules.ts), [recipes](src/game/recipes.ts) and [designs](src/game/designs.ts) hold timings, inputs, prices and the dependency graph. [Planner](src/game/planner.ts) budgets combined lines, debts, inventory, travel and production at dawn. [Simulation notes](docs/simulation.md) explain the defaults, exceptions and measured limits.
-* [Workshop](src/workshop.ts) hosts one private Colyseus room per crew at 30 Hz. The room checks message sequence and phase through [Shift](src/game/shift.ts). [Frames](src/wire.ts) send changed fields and poses between full snapshots. Each new phase or roster change starts with a snapshot. The next snapshot goes out on the first tick at or beyond four seconds. Clients with queued writes over 128 KiB skip deltas until a full resync. [Prediction](src/client/prediction.ts) reconciles local movement and smooths the other elves.
-* Follow one action from [keyboard or pointer](src/main.ts) through [target selection](src/game/interaction.ts) to [delivery](src/game/orders.ts). Both views receive the same tagged parcel and matching line. [Day HUD](src/client/day.ts), [guide](src/client/guide.ts), [tally](src/client/tally.ts) and [scene](src/scene.ts) read these authoritative results.
+* Each [Web Worker](src/coop/worker.ts) advances its own elf at 30 Hz. One elected peer runs wildlife, world timers, the mill, explosives and sled physics. [Prediction](src/client/prediction.ts) smooths remote players and bridges local worker ticks.
+* The [Automerge document](src/coop/state.ts) stores shared game data. Local edits are applied immediately and synchronized through Subduction. [Motion](src/coop/motion.ts) broadcasts changed poses and short-lived effects. Complete poses refresh every 1.5 seconds and on joins. Player and enemy coordinates stay out of document history.
+* Follow one action from [keyboard or pointer](src/main.ts) through [target selection](src/game/interaction.ts) to [delivery](src/game/orders.ts). Both views receive the same tagged parcel and matching line. [Day HUD](src/client/day.ts), [guide](src/client/guide.ts), [tally](src/client/tally.ts) and [scene](src/scene.ts) read the local simulation state.
 * [Terrain](src/game/terrain.ts) and [yard](src/game/yard.ts) establish the paths, elevation, resources and collisions used by elves, sleds and scenery. [Camera](src/camera.ts), [rigs](src/elf.ts), [mill](src/factory.ts) and [endings](src/endings.ts) animate the crew and equipment in WebGL 2.
 
 ## Test a build
+
+Run `pnpm test` for the rules and merge tests. Run `pnpm exec playwright install chromium` if Chromium is missing. Then run `pnpm test:coop` to build and check a scripted six-elf campaign, followed by real browser workers using an isolated WebSocket relay. The latter covers movement, late joins, lost coordinator, six seats, simultaneous bow hits and practice reset.
+
+## Earlier Colyseus verification and recordings
+
+The remaining verification instructions describe the original build and its evidence. The Colyseus servers and test dependencies remain for comparison. Browser harnesses that decode Colyseus frames require the original checkout.
 
 Run `pnpm test`, `pnpm test:race`, `pnpm test:seats`, `pnpm test:stream`, `pnpm test:balance` and `pnpm validate` without the game running or alongside it. Run the race and seat checks sequentially as they each start a room on 4194. The race check includes a guest joining during a dive and the target disconnecting and returning. The seat check waits a minute for a real reservation to expire. Then it disconnects the entire group and verifies all six can reconnect. The stream check reconstructs each update for two simulated six-player runs in one room. The balance script is a seeded simulation. Results go to `evidence/full/`.
 
@@ -209,7 +253,7 @@ Run `pnpm test:gallery` in Playwright Chromium to check video seeking, daily log
 
 The launchers use GPU-PV on supported WSL systems. Set `GPU_MODE=gpu` to require it, or `GPU_MODE=cpu` to exercise software rendering. A dismissible warning identifies known software renderers. In Chrome, check `chrome://settings/system`, enable graphics acceleration and relaunch between sessions. If WebGL 2 fails to start, follow the recovery prompt and reload. If the browser loses its 3D context during play, movement stops. The clock continues. A restored view keeps the session and clears local footprints. If the view stays frozen, the recovery panel offers to reload this tab. Your held bundle will drop in place.
 
-Run `pnpm build:check` **after** the normal build to add [the optional frame check](http://127.0.0.1:4191/check/) to the same server. A normal rebuild removes it. It creates a separate room, measures full and half drawing-buffer dimensions for the same view, restores resolution and offers a copyable local report. FPS counts rendering callbacks. The gap readings compare server updates with their arrival in this tab. For comparable frame tests, close other game tabs and let video recording finish first.
+Run `pnpm build:check` **after** the normal build to add [the optional frame check](http://127.0.0.1:4210/check/) to the same server. A normal rebuild removes it. It creates a separate room, measures full and half drawing-buffer dimensions for the same view, restores resolution and offers a copyable local report. FPS counts rendering callbacks. The gap readings compare server updates with their arrival in this tab. For comparable frame tests, close other game tabs and let video recording finish first.
 
 ### Rebuild assets
 

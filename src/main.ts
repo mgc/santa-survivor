@@ -1,7 +1,7 @@
 import { Anticipation, practice } from './client/duel.ts'
 import { combatNear, practiceKits, trials } from './game/duel.ts'
 import * as T from 'three'
-import type { Room } from '@colyseus/sdk'
+import type { Session } from './coop/session.ts'
 import './hud.css'
 import { clamp, diff } from './game/geometry.ts'
 import { isToolWeapon, shotTargets } from './game/damage.ts'
@@ -15,7 +15,6 @@ import { createHud, el } from './client/hud.ts'
 import { copyInvite, enterRoom, inviteError, saveSeat } from './client/invite.ts'
 import { Prediction } from './client/prediction.ts'
 import { Lifts } from './client/lifts.ts'
-import { receive, type Patch } from './wire.ts'
 import { Follow } from './camera.ts'
 import { build } from './scene.ts'
 import { frameCheck } from './frame-check.ts'
@@ -40,7 +39,7 @@ function resize() {
   renderer.setSize(innerWidth, innerHeight)
   follow.resize(innerWidth, innerHeight)
 }
-let room: Room | undefined, state: World | undefined, art: Awaited<ReturnType<typeof build>>
+let room: Session | undefined, state: World | undefined, art: Awaited<ReturnType<typeof build>>
 let last = performance.now(),
   received = 0,
   seq = 0,
@@ -427,26 +426,13 @@ async function connect() {
     const { title, hint, retry } = inviteError(e)
     return fail(title, hint, retry)
   }
-  Object.assign(room.reconnection, {
-    minUptime: 0,
-    maxRetries: 26,
-    maxDelay: 2400,
-    maxEnqueuedMessages: 0,
-  })
-  history.replaceState(
-    { session: room.sessionId },
-    '',
-    import.meta.env.BASE_URL + '#' + room.roomId,
-  )
+  history.replaceState({ session: room.sessionId }, '', '#' + room.roomId)
   progress.value = 97
   connected = true
   saveSeat(room)
-  room.onMessage('blocked', toast)
-  room.onMessage('snap', snapshot)
-  room.onMessage('patch', (patch: Patch) => {
-    if (state) snapshot(receive(state, patch))
-  })
-  room.onDrop(() => {
+  room.on('blocked', toast)
+  room.on('snap', snapshot)
+  room.on('drop', () => {
     state = undefined
     prediction?.suspend()
     fail(
@@ -454,14 +440,14 @@ async function connect() {
       'Your seat is held for 60 seconds. Anything you carried drops nearby.',
     )
   })
-  room.onReconnect(() => {
+  room.on('reconnect', () => {
     connected = true
     queueMicrotask(() => saveSeat(room!))
     el('#room').hidden = false
     el('#error').hidden = true
     toast('Reconnected · Back in the workshop')
   })
-  room.onLeave(() =>
+  room.on('leave', () =>
     fail(
       'Disconnected',
       'Rejoin this room to return to your crew if a seat is still available.',

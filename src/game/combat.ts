@@ -308,7 +308,7 @@ export class Battle {
     return true
   }
 
-  update(s: World) {
+  update(s: World, keepDefeated = false) {
     const elves = online(s).filter((q) => q.hp > 0)
     if (!elves.length) return cancelAttacks(s)
     for (const p of elves) {
@@ -374,7 +374,8 @@ export class Battle {
       }
       resolve(e, r, s)
     }
-    s.enemies = s.enemies.filter((e) => e.hp > 0)
+    // Co-op publishes the final damage before removing the local instance.
+    if (!keepDefeated) s.enemies = s.enemies.filter((e) => e.hp > 0)
     // Keep broken barricades as scenery. They are no longer solid.
     s.defenses = s.defenses.filter((b) => b.hp > 0 || b.kind === 'barricade')
   }

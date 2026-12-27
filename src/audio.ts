@@ -101,7 +101,7 @@ export function audio() {
   const pending = new Set<Cue>()
   const retry = new Map<Cue, number>()
   async function read(name: Clip | Cue, ext: string) {
-    const result = await fetch('/sound/' + name + '.' + ext)
+    const result = await fetch(import.meta.env.BASE_URL + 'sound/' + name + '.' + ext)
     if (!result.ok) throw new Error('Sound unavailable')
     return decoder.decodeAudioData(await result.arrayBuffer())
   }

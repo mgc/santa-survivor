@@ -12,7 +12,7 @@ import {
 } from './duel.ts'
 import { angle, clamp, diff } from './geometry.ts'
 import { stationAt, use } from './interaction.ts'
-import { above, board, lift, moveSleds, release, syncStacks } from './hauling.ts'
+import { above, board, lift, moveSleds, seatRiders, release, syncStacks } from './hauling.ts'
 import { boost, cancel, craft, finishJobs, fold, queue, start } from './machine.ts'
 import { syncBarrels, drop, equip, recover, releaseHand, snatch, store, take } from './inventory.ts'
 import { edit, commit } from './designs.ts'
@@ -51,6 +51,21 @@ function pad(round: number, yaw = 0): Pad {
 }
 
 export class Shift {
+  // In co-op each worker advances only its own elf. The elected worker
+  // additionally runs the calendar, jobs, fuses, sleds and creatures.
+  localSeat?: string
+  coordinator = true
+  attach(id: string) {
+    const p = this.s.players[id]
+    if (p) this.pads.set(id, pad(this.s.round, p.yaw))
+  }
+  resumeCalendar(frozenAt: number, waveAt: number) {
+    this.frozenAt = frozenAt
+    this.battle.waveAt = waveAt
+  }
+  calendar() {
+    return { frozenAt: this.frozenAt, waveAt: this.battle.waveAt }
+  }
   slapEnabled = tune.slap
   s: World = newWorld()
   pads = new Map<string, Pad>()
@@ -131,6 +146,7 @@ export class Shift {
     }
   }
   private checkReady() {
+    if (!this.coordinator) return
     const s = this.s,
       crew = online(s)
     if (!crew.length || crew.some((p) => !p.ready)) return
@@ -141,6 +157,7 @@ export class Shift {
     }
     if (crew.length < 2 || (s.phase !== 'waiting' && !ended(s))) return
     const fresh = (this.s = newWorld(s.round, s.difficulty))
+    if (this.localSeat) fresh.serial = s.serial
     fresh.now = s.now
     for (const [id, p] of Object.entries(s.players))
       fresh.players[id] = { ...newElf(p.i, id), connected: p.connected }
@@ -238,6 +255,7 @@ export class Shift {
     else this.morning()
   }
   protected outcome() {
+    if (!this.coordinator) return
     const s = this.s
     if (!live(s)) return
     // A lost connection is not a knockdown. The standing elf can
@@ -268,13 +286,13 @@ export class Shift {
     // Keep any final blow visible until its normal short expiry.
     if (s.flashes.length)
       s.flashes = s.flashes.filter((f) => now - f.at < 700).slice(-tune.maxFlashes)
-    if (s.phase === 'tally' && now >= s.deadline) {
+    if (this.coordinator && s.phase === 'tally' && now >= s.deadline) {
       this.afterTally()
       return
     }
     if (!live(s)) return
-    if (s.barrels.length || s.grenades.length) detonateDue(s)
-    if (s.phase === 'working') {
+    if (this.coordinator && (s.barrels.length || s.grenades.length)) detonateDue(s)
+    if (this.coordinator && s.phase === 'working') {
       // A fuse expiring just before the bell can wipe the whole crew
       // within this tick. End the run before counting any completions.
       if (now >= s.deadline) this.outcome()
@@ -287,6 +305,7 @@ export class Shift {
       if (!s.dusk && s.deadline - now <= tune.duskStart) this.dusk()
     }
     for (const p of online(s)) {
+      if (this.localSeat && this.localSeat !== p.id) continue
       const u = this.pads.get(p.id)
       if (!u) continue
       const m = p.melee
@@ -497,16 +516,23 @@ export class Shift {
   step(now: number) {
     if (!Number.isFinite(now) || now < this.s.now) return
     this.advance(now)
+    if (this.localSeat) this.checkReady()
     const s = this.s
     if (!live(s)) return
     const players = online(s)
     for (const [id, u] of this.pads) {
+      if (this.localSeat && this.localSeat !== id) continue
       const p = s.players[id]
       p.ack = u.seq
       if (now - u.at > tune.inputTimeout) u.x = u.z = 0
       walk(p, u, 1 / tune.hz, players, s)
     }
     syncStacks(s)
+    if (!this.coordinator) {
+      for (const sled of s.sleds) seatRiders(s, sled)
+      syncBarrels(s)
+      return
+    }
     if (!s.mill.running && s.mill.queue.length) start(s)
     const impacts = moveSleds(s, this.pads)
     syncBarrels(s)
@@ -517,7 +543,7 @@ export class Shift {
       if (!live(s)) return
     }
     this.flock.update(s)
-    this.battle.update(s)
+    this.battle.update(s, !!this.localSeat)
     if (s.flashes.length > tune.maxFlashes) s.flashes = s.flashes.slice(-tune.maxFlashes)
     this.outcome()
   }

@@ -95,15 +95,18 @@ export class Models {
       progress(loaded.reduce((sum, part) => sum + part, 0) / loaded.length)
     }
     const [paint] = await Promise.all([
-      new T.TextureLoader().loadAsync('/paint.png').then((texture) => {
+      new T.TextureLoader().loadAsync(import.meta.env.BASE_URL + 'paint.png').then((texture) => {
         mark(files.length)
         return texture
       }),
       ...files.map(async (name, index) => {
-        const { scene } = await loader.loadAsync('/models/' + name + '.glb', (event) => {
-          if (event.lengthComputable && event.total > 0)
-            mark(index, 0.9 * Math.min(1, event.loaded / event.total))
-        })
+        const { scene } = await loader.loadAsync(
+          import.meta.env.BASE_URL + 'models/' + name + '.glb',
+          (event) => {
+            if (event.lengthComputable && event.total > 0)
+              mark(index, 0.9 * Math.min(1, event.loaded / event.total))
+          },
+        )
         scene.updateMatrixWorld(true)
         scene.traverse((o) => {
           if (!(o instanceof T.Mesh)) return

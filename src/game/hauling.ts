@@ -208,6 +208,20 @@ function move(s: World, v: Sled, pusher: Elf | undefined, rider: Control | undef
   v.vx = (v.x - x) / dt
   v.vz = (v.z - z) / dt
 }
+export function seatRiders(s: World, v: Sled) {
+  const f = forward(v.yaw)
+  for (let i = 0; i < v.riders.length; i++) {
+    const p = s.players[v.riders[i]]
+    const side = i ? 0.4 : -0.4
+    const offset: Vec = { x: -side * f.z - 0.55 * f.x, z: side * f.x - 0.55 * f.z }
+    p.x = v.x + offset.x
+    p.z = v.z + offset.z
+    p.face = v.yaw
+    p.y = 0.57
+    p.vx = v.vx
+    p.vz = v.vz
+  }
+}
 export function moveSleds(s: World, input: Map<string, Control>) {
   let impacts: Set<Barrel> | undefined
   for (const v of s.sleds) {
@@ -215,18 +229,7 @@ export function moveSleds(s: World, input: Map<string, Control>) {
     const x = v.x,
       z = v.z
     move(s, v, pusher, input.get(v.riders[0]))
-    const f = forward(v.yaw)
-    for (let i = 0; i < v.riders.length; i++) {
-      const p = s.players[v.riders[i]]
-      const side = i ? 0.4 : -0.4
-      const offset: Vec = { x: -side * f.z - 0.55 * f.x, z: side * f.x - 0.55 * f.z }
-      p.x = v.x + offset.x
-      p.z = v.z + offset.z
-      p.face = v.yaw
-      p.y = 0.57
-      p.vx = v.vx
-      p.vz = v.vz
-    }
+    seatRiders(s, v)
     // Sweep the runners between ticks. Require real motion into the
     // barrel, not an idling pusher, a parked sled or a glancing retreat.
     const dx = v.x - x,

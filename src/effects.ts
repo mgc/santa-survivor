@@ -58,8 +58,8 @@ export function effects(s: T.Scene) {
     events.set(key, value)
     return value > 0 && old !== value
   }
-  let seen = 0,
-    nextWarning = 0,
+  const seen = new Set<number>()
+  let nextWarning = 0,
     nextRustle = 0
   let previousRustle = ''
   let warning: AudioBufferSourceNode | undefined
@@ -115,7 +115,7 @@ export function effects(s: T.Scene) {
       age.fill(0)
       events.clear()
       health.clear()
-      if (dawn) seen = 0
+      if (dawn) seen.clear()
       nextWarning = nextRustle = 0
     },
     update(state: World, people: Elf[], now: number, dt: number, camera: T.Camera) {
@@ -379,8 +379,9 @@ export function effects(s: T.Scene) {
       // A lethal attack and the switch into the tally/defeat can be in
       // the same packet. Dispatch its last sound once across that boundary.
       for (const f of state.flashes) {
-        if (f.id <= seen) continue
-        seen = f.id
+        if (seen.has(f.id)) continue
+        seen.add(f.id)
+        if (seen.size > 256) seen.delete(seen.values().next().value!)
         if (now - f.at > 510) continue
         const y = elevation(f.x, f.z),
           vol = close(f),
