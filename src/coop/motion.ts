@@ -10,7 +10,7 @@ function runner({ id, x, z, vx, vz, yaw }: Sled) {
   return { id, x, z, vx, vz, yaw }
 }
 type Runner = ReturnType<typeof runner>
-function pose(p: Elf, sled?: Sled) {
+function pose(p: Elf, now: number, sled?: Sled) {
   const {
     x,
     y,
@@ -59,6 +59,7 @@ function pose(p: Elf, sled?: Sled) {
     useAt,
     chopAt,
     boostAt,
+    ...(p.activity && now - p.activity.at < 2_000 ? { activity: p.activity } : {}),
     driving: sled ? runner(sled) : undefined,
   }
 }
@@ -155,7 +156,7 @@ export class MotionStream {
       return true
     }
     const m: Partial<Motion> = {}
-    const me = pose(p, p.sled ? s.sleds.find((v) => driver(v) === id) : undefined)
+    const me = pose(p, s.now, p.sled ? s.sleds.find((v) => driver(v) === id) : undefined)
     if (changed('me', me)) m.pose = me
     if (game.coordinator) {
       if (full) {

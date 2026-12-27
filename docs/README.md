@@ -9,6 +9,7 @@ Run all commands from the repository root.
 | Guide | What to look up |
 |---|---|
 | [Game specification](santa-survivor.md) | The five shifts, station rules, recipes, orders, upgrades, combat, endings and controls |
+| [Character lab](characters.md) | [Elf viewer](../evidence/characters/index.html), [waiting room](../evidence/characters/lobby-6.jpg), game reactions, workflow research and [profiling](../characters/README.md#performance) |
 | [Implementation specification](santa-survivor-implementation.md) | Browser simulation, Automerge synchronization, rendering, testing and publishing |
 | [Simulation and balance](simulation.md) | Tuning values, campaign measurements, travel times and the limits of automated playtests |
 | [Combat playtest](wolf-combat.md) | Guard and dodge timing, weapon comparisons and encounter checks |

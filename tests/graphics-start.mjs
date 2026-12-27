@@ -56,7 +56,10 @@ for (let run = 1; run <= 6; run++) {
     try {
       d = await driver(game, { prepareContext: (ctx) => ctx.addInitScript(watchEntry) })
       const seat = await d.open(game.url, 0, 1920, 1080)
-      const record = await seat.page.evaluate(() => window.entry)
+      const record = await seat.page.evaluate(async () => ({
+        ...(await window.entry),
+        firstPaint: performance.getEntriesByName('first-contentful-paint')[0]?.startTime,
+      }))
       const { assets, prepared, snapshot, first, intervals } = record
       const view = await gpu(seat)
       assert(!isSoftwareRenderer(view.renderer))

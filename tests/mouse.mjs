@@ -259,7 +259,15 @@ try {
     return id
   }
   const collect = async (seat, id, finish) => {
-    await until(() => seat.s.fold?.toy.id === id && seat.s.fold.wrap === finish)
+    // A remote elf can see its own fold before the coordinator receives
+    // it. Advance the fixture clock only after both peers see this toy.
+    await until(
+      () =>
+        seat.s.fold?.toy.id === id &&
+        seat.s.fold.wrap === finish &&
+        t.s.fold?.toy.id === id &&
+        t.s.fold.wrap === finish,
+    )
     t.advance(t.s.fold.duration + 60)
     await until(() => seat.p.hand?.id === id && seat.p.hand.wrap === finish)
     paper[seat.p.name].push(seat.p.hand.wrap)

@@ -82,6 +82,7 @@ export type Enemy = Vec & {
 // Once an enemy falls, only its final position and the motion into that
 // pose survive. No health, collision, pursuit, targets or attack timers.
 export type Corpse = Vec & {
+  by?: string
   id: number
   kind: Exclude<EnemyKind, 'santa'>
   at: number
@@ -98,7 +99,13 @@ export type Defense = Vec & {
   fireAt: number
   hitAt: number
 }
-export type Barrel = Vec & { id: number; explosive: true; explodeAt?: number; carrier?: string }
+export type Barrel = Vec & {
+  id: number
+  explosive: true
+  explodeAt?: number
+  carrier?: string
+  ignitedBy?: string
+}
 // A crow's position is a function of this leg and the room clock. Each
 // ID stays paired with its branch even when the flock loses a bird.
 export type Crow = {
@@ -117,6 +124,7 @@ export type Crow = {
 // Freeze the final wingbeat at impact. Only the visual fall survives,
 // using the same clock and motion stream as the other fallen animals.
 export type FallenCrow = Vec & {
+  by?: string
   kind: 'crow'
   id: number
   at: number

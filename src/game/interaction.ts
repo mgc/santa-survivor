@@ -376,7 +376,10 @@ export function use(p: Elf, s: World, site?: string, paper?: string, coordinator
       break
     }
     case 'tree':
-      if (isToy(p.hand) && stage(s, p.hand)) p.hand = null
+      if (isToy(p.hand) && stage(s, p.hand)) {
+        p.activity = { at: s.now, kind: 'deliver' }
+        p.hand = null
+      }
       break
     case 'gather':
       return harvest(s, p, q.patch!)

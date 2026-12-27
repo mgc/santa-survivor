@@ -157,7 +157,7 @@ try {
   await info.click()
   await fit('#about,#about .panel')
   await shot('about-narrow')
-  await click('#about button')
+  await click('#about button[aria-label="Close"]')
   await hidden('#about')
   await page.setViewportSize(viewport)
   mark('About shows the build, keyboard-accessible source and recent changes.')

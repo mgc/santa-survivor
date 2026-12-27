@@ -1,3 +1,4 @@
+import { buildFace, fittedCap, type FaceStyle } from './faces/rig.ts'
 import { cloth } from './cloth.ts'
 import { forInstances } from './scene-draw.ts'
 import { bladeTrail } from './blade.ts'
@@ -35,14 +36,17 @@ function joint(a: T.Vector3, b: T.Vector3, pole: T.Vector3, len: number) {
   const u = pole.addScaledVector(d, -pole.dot(d)).normalize()
   return a.clone().lerp(b, 0.5).addScaledVector(u, h)
 }
-export function elf(scene: T.Scene, m: Models, index: number) {
+export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle = 'light') {
   const root = new T.Group(),
     torso = new T.Group()
   scene.add(root)
   root.add(torso)
   m.make('Coat' + index, torso, 0, 0, 0, 1, m.wool)
-  const head = m.make('Head' + index, torso)
-  const cap = cloth(m.make('Cap' + index, torso, 0, 0, 0, 1, m.wool), true)
+  const capName = style === 'original' ? 'Cap' + index : fittedCap(m, index)
+  const cap = cloth(m.make(capName, torso, 0, 0, 0, 1, m.wool), true)
+  const face =
+    style === 'original' ? null : buildFace(torso, cap.mesh, m.painted, index, style === 'light')
+  const head = face?.neck ?? m.make('Head' + index, torso)
   const cape = cloth(m.make('Cape' + index, torso, 0, 0, 0, 1, m.wool), false)
   const shade = contact(root, 1.44, 1.02, 0.79)
   const sides = [-1, 1].map((side) => {
@@ -78,6 +82,7 @@ export function elf(scene: T.Scene, m: Models, index: number) {
   return {
     root,
     garments: [cap, cape],
+    face,
     load,
     reset,
     update(
@@ -93,6 +98,7 @@ export function elf(scene: T.Scene, m: Models, index: number) {
       defeatAge?: number,
       fold?: Fold,
       releaseAt?: number,
+      portrait = false,
     ) {
       const cheering = victoryAge !== null
       // Stagger the first two leaps, with a bent knee and the other foot
@@ -211,6 +217,12 @@ export function elf(scene: T.Scene, m: Models, index: number) {
               : runner
                 ? -runner.rotation.y
                 : p.face
+      // Face the lens on the first frame. Angle the floppy tips back to
+      // clear the next elf's eyes in a closely spaced group.
+      if (portrait) yaw = target
+      cap.mesh.rotation.y = portrait
+        ? mix(cap.mesh.rotation.y, people.length > 1 ? 0.38 + (index % 3) * 0.05 : 0, ease(dt, 9))
+        : 0
       const error = diff(target, yaw)
       // The passenger can still turn to shoot. Only the pusher stays
       // square to the rail and keeps one hand on it during a slap.
@@ -287,7 +299,9 @@ export function elf(scene: T.Scene, m: Models, index: number) {
           -0.218 * lunge - 0.16 * drive,
         )
         .sub(new V(0, 0.72, 0).applyQuaternion(torso.quaternion))
-      head.rotation.y = -0.042 * Math.sin(time * 2.12 + index) + 0.415 * fall * (index % 2 ? -1 : 1)
+      if (!face)
+        head.rotation.y =
+          -0.042 * Math.sin(time * 2.12 + index) + 0.415 * fall * (index % 2 ? -1 : 1)
       const body = (x: number, y: number, z: number) =>
         new V(x, y, z).applyQuaternion(torso.quaternion).add(torso.position)
       const gust = cheering ? 0.44 + 0.24 * Math.cos(time * 2.47 + index) + spring * 0.39 : run
