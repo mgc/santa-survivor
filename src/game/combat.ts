@@ -19,9 +19,7 @@ export const creature = {
   bear: { hp: 144, speed: 3.05, reach: 2.3, windup: 1150, recover: 1450, radius: 2.58, damage: 52 },
   minion: { hp: 48, speed: 3.55, reach: 1.7, windup: 480, recover: 700, radius: 1.7, damage: 24 },
   santa: {
-    // With the crew exponent and 16% retreat threshold, two elves need
-    // 60 shotgun hits between them. Six elves need 159.
-    hp: 2070,
+    hp: 3836, // Two elves need 60 shotgun hits to force a retreat.
     speed: 2.72,
     reach: 3.22,
     windup: 1050 / santaTempo,
@@ -70,6 +68,12 @@ export function cancelAttacks(s: World) {
 
 const crewSize = (s: World) => s.dayCrew || online(s).length
 
+function santaHealth(crew: number) {
+  if (crew < 2) return 2970 // One elf left at dawn.
+  // At 16% retreat, each additional elf adds just ten shotgun hits to the fight.
+  return creature.santa.hp + (crew - 2) * 643
+}
+
 export function spawnEnemy(s: World, kind: EnemyKind, pos: Vec, delay = 1700) {
   const radius = bodyRadius(kind)
   const spot = { x: pos.x, z: pos.z }
@@ -80,10 +84,7 @@ export function spawnEnemy(s: World, kind: EnemyKind, pos: Vec, delay = 1700) {
     spot.x = pos.x + f.x * r
     spot.z = pos.z + f.z * r
   }
-  const maxHp =
-    kind === 'santa'
-      ? Math.round(creature.santa.hp * Math.max(1.5, crewSize(s)) ** 0.89)
-      : creature[kind].hp
+  const maxHp = kind === 'santa' ? santaHealth(crewSize(s)) : creature[kind].hp
   const e: Enemy = {
     ...spot,
     id: ++s.serial,

@@ -303,7 +303,7 @@ After a short final tally, the crew regroups at full health. The chest, Workbenc
 
 Santa alternates a **sweep** and **stomp** up close and throws **flaming coal** at range. A clean hit from any of them downs a healthy elf. Turn aside or dodge the sweep. Jump clear of the ground shock when the boot falls. Escape the marked coal blast or put solid cover in its path. A stationary shoulder stack or sled seat cannot clear the stomp.
 
-Santa retreats at about 16% health. Campaign strength scales with the dawn crew. With shotgun damage alone a pair needs 60 hits between them and six elves need 159. Two arrows equal one shotgun hit against Santa. Defense damage counts. Keep a rescuer out of the attack.
+Santa retreats at about 16% health. A pair needs 60 shotgun hits between them. Each extra elf at dawn adds ten hits to the total. Six elves need 100 hits, about 17 each. Two arrows equal one shotgun hit against Santa. Defense damage counts. Keep a rescuer out of the attack.
 
 After any ending, at least two connected elves can unanimously choose **Play again**. The same room and difficulty carry over into a fresh campaign.
 

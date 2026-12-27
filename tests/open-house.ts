@@ -5,7 +5,6 @@ import assert from 'node:assert/strict'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { setTimeout as wait } from 'node:timers/promises'
 import { tune } from '../src/game/rules.ts'
-import { creature } from '../src/game/combat.ts'
 import type { World } from '../src/game/world.ts'
 
 const members: Player[] = []
@@ -138,9 +137,9 @@ try {
   await agree((s) => s.phase === 'siege', 8500)
   // The last shift started with two players. A helper arrived before the
   // bell, and another is about to join. Neither should scale this siege.
-  const initialHp = Math.round(creature.santa.hp * crew[4] ** 0.89)
-  await agree((s) => boss(s)?.maxHp === initialHp)
+  await agree((s) => boss(s)?.maxHp === 3836)
   await arrive()
+  await agree((s) => boss(s)?.maxHp === 3836)
   log('reinforcements')
   await agree((s) => s.phase === 'defeat', 120000)
   await wait(7200)

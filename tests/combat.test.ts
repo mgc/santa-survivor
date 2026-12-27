@@ -15,8 +15,8 @@ import { bench, bridge, mill, patches, tree } from '../src/game/yard.ts'
 import { weapons } from '../src/game/items.ts'
 import type { Phase } from '../src/game/world.ts'
 
-test('the campaign scales Santa’s retreat by crew size and two arrows equal one blast', () => {
-  for (const [i, blasts] of [60, 86, 111, 135, 159].entries()) {
+test('each extra elf adds only ten blasts to the siege and two arrows equal one blast', () => {
+  for (const [i, blasts] of [60, 70, 80, 90, 100].entries()) {
     for (const kind of ['shotgun', 'bow'] as const) {
       const t = new Trial(i + 2)
       t.siege()
@@ -35,6 +35,12 @@ test('the campaign scales Santa’s retreat by crew size and two arrows equal on
       assert.equal(s.phase, 'freedom')
     }
   }
+})
+
+test('Santa keeps the solo health budget if more elves join after dawn', () => {
+  const { s } = new Trial(4)
+  s.dayCrew = 1
+  assert.equal(spawnEnemy(s, 'santa', { x: 0, z: 4 }).maxHp, 2970)
 })
 
 test('all weapons have cooldown, reach, friendly-fire and damage; a grenade is single-use', () => {
