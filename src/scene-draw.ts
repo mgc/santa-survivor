@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { treeShadowProgram } from './scenery-lod.ts'
+import { needleShadowProgram, treeShadowProgram } from './scenery-lod.ts'
 
 // Above QHD the extra shadow detail becomes visible and the swap
 // chain has more pixels to move. Allocate the sun map once per scene.
@@ -71,6 +71,7 @@ export function prepareDraws(scene: T.Scene, pose: () => void) {
   // of program parameters on each material. Mixing single meshes, batches
   // and coverage masks on the same depth material invalidates that cache.
   const samples = new T.Group()
+  const prepared = new Set<string>()
   const depth = new Map<number, T.MeshDepthMaterial>()
   scene.traverse((o) => {
     if (!(o instanceof T.Mesh)) return
@@ -80,11 +81,13 @@ export function prepareDraws(scene: T.Scene, pose: () => void) {
       // compileAsync walks color materials. The first non-instanced
       // tree may be far outside the initial shadow camera. Request one
       // example using Three's double-sided alpha-to-coverage depth state.
+      const key = caster.customProgramCacheKey()
       if (
-        !samples.children.length &&
+        !prepared.has(key) &&
         !(o instanceof T.InstancedMesh) &&
-        caster.customProgramCacheKey() === treeShadowProgram
+        (key === treeShadowProgram || key === needleShadowProgram)
       ) {
+        prepared.add(key)
         caster.side = T.DoubleSide
         caster.alphaTest = 0.5
         samples.add(new T.Mesh(o.geometry, caster))

@@ -1,6 +1,7 @@
 // Two seamless local pigment fields. A stretched, warped grain also gives
 // the wood and cloth a brushed surface without using photographic sources.
 import sharp from 'sharp'
+import { paintNeedles } from './needles.mjs'
 let seed = 18
 const random = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
 const size = 512
@@ -167,68 +168,4 @@ await sharp(water, { raw: { width: side, height: side, channels: 3 } })
   .webp({ lossless: true, effort: 6 })
   .toFile('public/ripples.webp')
 
-// A single spray of fir needles. Darker strokes go underneath, lighter
-// tips overlap. Use one grayscale channel as both density and value.
-const sprig = []
-function stroke(x, y, xx, yy, thickness, value) {
-  const d = Math.hypot(xx - x, yy - y)
-  const ox = ((yy - y) * thickness) / d,
-    oy = ((x - xx) * thickness) / d
-  sprig.push(
-    '<path fill="rgb(' +
-      value +
-      ',' +
-      value +
-      ',' +
-      value +
-      ')" d="M' +
-      [
-        x,
-        y,
-        x + (xx - x) * 0.39 + ox,
-        y + (yy - y) * 0.39 + oy,
-        xx,
-        yy,
-        x + (xx - x) * 0.31 - ox,
-        y + (yy - y) * 0.31 - oy,
-      ].join(' ') +
-      'Z"/>',
-  )
-}
-function shoot(x, y, xx, yy, count, size) {
-  stroke(x, y, xx, yy, 5, 168)
-  for (let i = count - 1; i >= 0; i--) {
-    const u = ((i + 0.5) / count) * 0.89
-    const side = i % 2 === 0 ? 1 : -1
-    const l = (size * (0.74 + 0.37 * random()) * (1.09 - 0.56 * u)) / Math.hypot(xx - x, yy - y)
-    const a = x + u * (xx - x),
-      b = y + u * (yy - y)
-    const taper = side * (1.33 - 0.82 * u)
-    stroke(
-      a,
-      b,
-      a + l * (xx - x + (yy - y) * taper),
-      b + l * (yy - y - (xx - x) * taper),
-      2.7 + 1.4 * random(),
-      Math.round(135 + 66 * random() + 50 * u),
-    )
-  }
-}
-for (let j = 0; j < 6; j++) {
-  const side = j % 2 === 0 ? 1 : -1
-  shoot(128, 14 + j * 19, 128 + side * (86 - j * 7), 112 + j * 20, 30, 27)
-}
-shoot(128, 0, 128, 250, 58, 33)
-await sharp(
-  Buffer.from(
-    '<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256"><rect width="256" height="256"/>' +
-      sprig.join('') +
-      '</svg>',
-  ),
-  { density: 216 },
-)
-  .resize(256, 256)
-  .removeAlpha()
-  .toColourspace('b-w')
-  .webp({ lossless: true, effort: 6 })
-  .toFile('public/needles.webp')
+await paintNeedles('public/needles.webp')

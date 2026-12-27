@@ -15,6 +15,7 @@ const margin = 0.02
 
 function visibleFaces(primitive, matrix, architecture) {
   const positions = primitive.getAttribute('POSITION')
+  const sprays = architecture ? undefined : primitive.getAttribute('TEXCOORD_0')
   const indices = primitive.getIndices().getArray()
   const model = new Matrix4().fromArray(matrix)
   const point = new Vector3()
@@ -46,12 +47,17 @@ function visibleFaces(primitive, matrix, architecture) {
 
   function exposed(i) {
     const k = Math.floor(y[i]) * width + Math.floor(x[i])
-    return z[i] + margin >= Math.min(depth[k], depth[k + 1], depth[k + width], depth[k + width + 1])
+    return (
+      z[i] + margin >= Math.min(depth[k], depth[k + 1], depth[k + width], depth[k + width + 1])
+    )
   }
 
   // First rasterize the nearest surface seen from the light. Then test
   // against that depth image, retaining a face if any sample can contribute.
   function rasterize(a, b, c, test) {
+    // Masked needles transmit light. Retain cards that can cast on the
+    // snow but never use a whole rectangle to remove an occluder behind it.
+    if (!test && sprays && sprays.getElement(a, [])[0] > 0) return false
     if (test && (exposed(a) || exposed(b) || exposed(c))) return true
     const dx = x[b] - x[a],
       dy = y[b] - y[a]
@@ -105,7 +111,9 @@ export function bakeShadows(doc) {
     const faces = visibleFaces(original, matrix, name !== 'Yule')
     // Share the packed vertex accessors. Only the smaller index list is new.
     const indices = original.getIndices().clone().setArray(faces)
-    const mesh = doc.createMesh(name + 'Shadow').addPrimitive(original.clone().setIndices(indices))
+    const mesh = doc
+      .createMesh(name + 'Shadow')
+      .addPrimitive(original.clone().setIndices(indices))
     const proxy = doc
       .createNode(name + 'Shadow')
       .setMesh(mesh)

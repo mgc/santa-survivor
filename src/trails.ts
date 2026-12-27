@@ -21,7 +21,7 @@ import {
   runes,
   type Patch,
 } from './game/yard.ts'
-import { Models, glow, radial, random } from './models.ts'
+import { Models, glow, radial, random, sunLayer } from './models.ts'
 import {
   furthest,
   nearest,
@@ -693,6 +693,11 @@ export function landmarks(scene: T.Scene, m: Models, shade: T.Texture, tracks: T
   const gate = m.canopy(m.painted, 'roof')
   const archway = add('SpruceGate', arch.x, arch.z, 1, 0, gate)
   landmark(archway)
+  const sprays = treeMaterial(gate, undefined, undefined, m)
+  needleBounds(m.geometry('ArchSprays'))
+  const foliage = m.make('ArchSprays', archway, 0, 0, 0, 1, sprays)
+  foliage.castShadow = false
+  m.make('ArchSpraysShadow', archway, 0, 0, 0, 1, gate).layers.set(sunLayer)
   const hoist = add('QuarryCrane', crane.x, crane.z, 1, -0.131)
   landmark(hoist)
   m.make('CraneBeacon', hoist, 0, 0, 0, 1, m.lit)
@@ -993,7 +998,9 @@ export function resources(scene: T.Scene, m: Models) {
   const wisps = patches.filter((p) => p.item === 'wisp').map((p, i) => wisp(scene, p, i))
   needleBounds(m.geometry('MarkedPine'))
   const pine = treeMaterial(m.canopy(m.painted), undefined, timberDetail, m)
-  const timberFar = treeMaterial(m.painted, timberDetail)
+  const timberFar = treeMaterial(m.painted, timberDetail, undefined, m)
+  const cones = treeMaterial(m.painted, undefined, undefined, m)
+  needleBounds(m.geometry('ConeBough'))
   const timberShadow = treeDepth(m.sceneryEye, timberDetail)
   const rock = granite(m),
     copper = granite(m, true)
@@ -1024,9 +1031,13 @@ export function resources(scene: T.Scene, m: Models) {
     }
     if (p.item === 'wood') {
       const mesh = m.make('MarkedPine', scene, p.x, y, p.z, 1.13, pine)
-      const crown = m.make('MarkedPineMid', scene, p.x, y, p.z, 1.13, timberFar)
+      const crown = m.make('MarkedPine', scene, p.x, y, p.z, 1.13, timberFar)
+      crown.name = 'MarkedPineMid'
       mesh.rotation.y = crown.rotation.y = i * 0.99
-      mesh.customDepthMaterial = timberShadow
+      mesh.castShadow = false
+      const caster = m.make('MarkedPineShadow', mesh, 0, 0, 0, 1, pine)
+      caster.layers.set(sunLayer)
+      caster.customDepthMaterial = timberShadow
       crown.castShadow = crown.receiveShadow = false
       const spent = m.make('CutStump', scene, p.x, y, p.z, 1.13)
       return { p, mesh, spent, height: 1.781, crown }
@@ -1051,7 +1062,17 @@ export function resources(scene: T.Scene, m: Models) {
       : snowHeight(p.x, p.z) - (p.item === 'stone' ? 0.004 : 0.026)
     if (p.trunk) {
       const yaw = Math.atan2(p.x - p.trunk.x, p.z - p.trunk.z)
-      m.place('ConeBough', p.trunk.x, ground, p.trunk.z, [1, 1, dist(p, p.trunk) / 3.6], yaw)
+      m.place(
+        'ConeBough',
+        p.trunk.x,
+        ground,
+        p.trunk.z,
+        [1, 1, dist(p, p.trunk) / 3.6],
+        yaw,
+        0xffffff,
+        true,
+        cones,
+      )
     }
     const mesh = m.make(name, scene, p.x, ground, p.z)
     if (!p.high) {

@@ -35,14 +35,17 @@ for (const name of process.argv.slice(2)) {
       .listNodes()
       .find((n) => n.getName() === 'Yule')
     const primitive = tree.getMesh().listPrimitives()[0]
-    const left = primitive.getAttribute('TEXCOORD_1')
-    const right = primitive.getAttribute('TEXCOORD_2')
+    const tips = primitive.getAttribute('TEXCOORD_1')
+    primitive.setAttribute('TEXCOORD_1', null)
+    primitive.setAttribute('_TIP', tips)
+    const left = primitive.getAttribute('TEXCOORD_2')
+    const right = primitive.getAttribute('TEXCOORD_3')
     const pairs = new Uint8Array(left.getCount() * 4)
     for (let i = 0; i < left.getCount(); i++) {
       const values = [...left.getElement(i, []), ...right.getElement(i, [])]
       for (let j = 0; j < 4; j++) pairs[4 * i + j] = Math.round(values[j] * 255)
     }
-    primitive.setAttribute('TEXCOORD_1', null).setAttribute('TEXCOORD_2', null)
+    primitive.setAttribute('TEXCOORD_2', null).setAttribute('TEXCOORD_3', null)
     primitive.setAttribute('_BULBS', left.setType('VEC4').setArray(pairs).setNormalized(true))
     right.dispose()
   }

@@ -3,7 +3,13 @@ import { SceneryView } from './scenery-view.ts'
 import { forInstances } from './scene-draw.ts'
 import { winterAir, winterShadows } from './air.ts'
 import { finishSurface } from './surface.ts'
-import { type Band, furthest, groundMaterial, sceneryTravel } from './scenery-lod.ts'
+import {
+  type Band,
+  furthest,
+  groundMaterial,
+  needleDepth,
+  sceneryTravel,
+} from './scenery-lod.ts'
 import { movingShadows } from './groundlight.ts'
 import type { Vec } from './game/geometry.ts'
 import * as T from 'three'
@@ -67,18 +73,19 @@ export class Models {
       base.onBeforeCompile(s, r)
       s.uniforms.eyeTarget = this.eyeTarget
       s.vertexShader =
+        (kind === 'bough' ? 'attribute vec2 _tip;\n' : '') +
         'varying vec3 viewFromCamera;\n' +
         s.vertexShader.replace(
           '#include <project_vertex>',
-          // The delivery tree's UV stores each sprig's tip and tier.
+          // The delivery tree keeps each sprig's cutaway anchor in _tip.
           // Test its whole silhouette at once, including its cap of snow.
           kind === 'bough'
             ? `
           #include <project_vertex>
-          vec2 tip=(vec2(uv.x,1.-uv.y)-.5)*10.;
+          vec2 tip=(vec2(_tip.x,1.-_tip.y)-.5)*10.;
           float height=2.86+1.635*(3.69-length(tip));
-          vec3 sprig=vec3(.82*tip.x,height,.82*tip.y);
-          viewFromCamera=length(tip)>.1?(modelViewMatrix*vec4(sprig,1.)).xyz:mvPosition.xyz;
+          vec3 anchor=vec3(.82*tip.x,height,.82*tip.y);
+          viewFromCamera=length(tip)>.1?(modelViewMatrix*vec4(anchor,1.)).xyz:mvPosition.xyz;
           `
             : '#include <project_vertex>\nviewFromCamera=mvPosition.xyz;',
         )
@@ -187,6 +194,7 @@ export class Models {
     workshop.minFilter = T.LinearFilter
     this.needles = needles
     needles.flipY = false
+    needles.anisotropy = 2
     needles.wrapS = needles.wrapT = T.ClampToEdgeWrapping
     this.relief = relief
     this.banks = banks
@@ -213,9 +221,11 @@ export class Models {
             '#include <color_fragment>',
             `
    #include <color_fragment>
+   #ifndef EVERGREEN
    vec3 ink=texture2D(paint,vec2(brush.x+.53*brush.z,brush.y+.41*brush.z)*.535).rgb-.5;
    float dark=1.-smoothstep(.19,.65, diffuseColor.b);
    diffuseColor.rgb*=1.+.32*ink.r+.12*ink.g+.57*dark*ink.b;
+   #endif
    `,
           )
           .replace(
@@ -305,6 +315,10 @@ export class Models {
       // A child follows the parent's transform and visibility, including
       // the chase camera hiding the cabin. Only the sun can see this layer.
       const caster = new T.Mesh(geometry, mat)
+      if (name === 'Yule') {
+        geometry.setAttribute('uv', o.geometry.getAttribute('uv'))
+        caster.customDepthMaterial = needleDepth(this.needles)
+      }
       caster.layers.set(sunLayer)
       caster.intersectsFrustum = (f) =>
         f.intersectsBox(world.copy(bounds).applyMatrix4(caster.matrixWorld))
@@ -365,7 +379,11 @@ export class Models {
       if (radius === Infinity && b.matrices.length === 1) continue
       const caster =
         b.shadow && b.matrices.length > 1
-          ? new T.InstancedMesh(mesh.geometry, material, b.matrices.length)
+          ? new T.InstancedMesh(
+              this.meshes.get(name + 'Shadow') ?? mesh.geometry,
+              material,
+              b.matrices.length,
+            )
           : null
       if (caster) {
         mesh.castShadow = false

@@ -95,9 +95,7 @@ export function woodland(scene: T.Scene, m: Models, atlas: ReturnType<typeof spr
   const closeFirst = (a: Stand, b: Stand) => a.distance2 - b.distance2
   const dummy = new T.Object3D()
   const full = m.geometry('BlueSpruce')
-  const middle = m.geometry('BlueSpruceMid')
-  middle.computeBoundingSphere()
-  const bounds = needleBounds(full).clone().union(middle.boundingSphere!)
+  const bounds = needleBounds(full)
   const add = (x: number, z: number, scale: number, yaw: number, id?: string) => {
     const y = alpine(x, z)
     const exterior = Math.max(Math.abs(x), Math.abs(z + 36)) > 72
@@ -173,7 +171,7 @@ export function woodland(scene: T.Scene, m: Models, atlas: ReturnType<typeof spr
   }
   const sprigs = treeMaterial(canopy, undefined, undefined, m)
   const signs = new T.InstancedMesh(saplings, sprigs, signFirs.length)
-  const signShade = new T.InstancedMesh(saplings, sprigs, signFirs.length)
+  const signShade = new T.InstancedMesh(m.geometry('FlagFirShadow'), sprigs, signFirs.length)
   signs.name = 'FlagFir'
   signs.frustumCulled = signShade.frustumCulled = false
   signs.receiveShadow = signShade.castShadow = true
@@ -197,15 +195,15 @@ export function woodland(scene: T.Scene, m: Models, atlas: ReturnType<typeof spr
     trees.length,
   )
   const mid = new T.InstancedMesh(
-    middle,
-    treeMaterial(m.painted, spruceNear, spruceFar),
+    full,
+    treeMaterial(m.painted, spruceNear, spruceFar, m),
     trees.length,
   )
   const far = new T.InstancedMesh(atlas.geometry, atlas.material, trees.length)
   near.receiveShadow = true
-  // The same crown as the middle model gives a stable silhouette for
-  // the sun without submitting close-up needles behind the camera.
-  const shade = new T.InstancedMesh(mid.geometry, m.painted, trees.length)
+  // The sun sees a tapered wedge inside each tuft. This smaller shadow
+  // mesh can follow the same boughs without tracing every needle.
+  const shade = new T.InstancedMesh(m.geometry('BlueSpruceShadow'), m.painted, trees.length)
   shade.layers.set(sunLayer)
   shade.name = 'SpruceShadows'
   shade.castShadow = true

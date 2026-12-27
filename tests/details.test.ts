@@ -347,6 +347,10 @@ test('Only the sun sees the smaller index lists on fixed scenery', () => {
       caster.geometry.getAttribute('position'),
       parent.geometry.getAttribute('position'),
     )
+    if (name === 'Yule') {
+      assert.equal(caster.geometry.getAttribute('uv'), parent.geometry.getAttribute('uv'))
+      assert(caster.customDepthMaterial instanceof T.MeshDepthMaterial)
+    }
     const faces = caster.geometry.getIndex().count
     const limit = ['Deck', 'MagicMill'].includes(name) ? 0.55 : 0.5
     assert(faces > 0 && faces < parent.geometry.getIndex()!.count * limit)
@@ -387,6 +391,39 @@ test('instanced boots follow the planted feet and return to the local stencil du
   assert(!local.layers.isEnabled(0))
   assert.equal(boot.count, 2)
   assert(shoes.visible)
+})
+
+test('cutting away a delivery bough keeps each shoot and its snow together', () => {
+  const g = m.geometry('Yule')
+  const uv = g.getAttribute('uv')
+  const tip = g.getAttribute('_tip')
+  const faces = g.getIndex()!
+  assert.equal(uv.count, tip.count)
+  const anchors = new Map<string, number>()
+  for (let i = 0; i < faces.count; i += 3) {
+    const first = faces.getX(i)
+    const x = tip.getX(first),
+      z = tip.getY(first)
+    for (const k of [1, 2]) {
+      const p = faces.getX(i + k)
+      assert.equal(tip.getX(p), x)
+      assert.equal(tip.getY(p), z)
+    }
+    const r = 10 * Math.hypot(x - 0.5, z - 0.5)
+    if (r < 0.1) {
+      assert.equal(uv.getX(first), 0)
+      continue
+    }
+    assert(r > 0.9 && r < 3.7)
+    const name = x + ',' + z
+    const mask = uv.getX(first) > 0 ? 1 : 2
+    anchors.set(name, (anchors.get(name) ?? 0) | mask)
+  }
+  // The 77 boughs each have five supporting fingers plus hanging tips.
+  // Every solid, snow-bearing finger also carries textured needles.
+  const fingers = Array.from(anchors.values()).filter((v) => v & 2)
+  assert.equal(fingers.length, 77 * 5)
+  assert(fingers.every((v) => v === 3))
 })
 
 test('tree lighting follows the actual string and both nearest visible sources', async () => {

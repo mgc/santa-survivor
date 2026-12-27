@@ -61,9 +61,21 @@ for (const file of await readdir('public/models')) {
           assert(metal && dielectric, name + ' is missing a surface class')
         }
       }
-      if (['BlueSpruce', 'FlagFir', 'MarkedPine'].includes(name)) {
+      if (
+        ['BlueSpruce', 'FlagFir', 'MarkedPine', 'ArchSprays', 'ConeBough', 'Yule'].includes(
+          name,
+        )
+      ) {
         const uv = primitive.getAttribute('TEXCOORD_0')
         assert(uv, name + ' is missing its needle mask')
+        if (name === 'Yule') {
+          const tip = primitive.getAttribute('_TIP')
+          const lights = primitive.getAttribute('_BULBS')
+          assert.equal(tip.getCount(), uv.getCount())
+          assert.equal(tip.getType(), 'VEC2')
+          assert.equal(lights.getCount(), uv.getCount())
+          assert(lights.getNormalized() && lights.getArray() instanceof Uint8Array)
+        }
         const v = []
         let sprigs = 0
         for (let i = 0; i < uv.getCount(); i++) sprigs += Number(uv.getElement(i, v)[0] > 0)
@@ -99,7 +111,7 @@ for (const [name, width, height] of [
   ['paint', 512, 512],
   ['relief', 512, 512],
   ['ripples', 256, 256],
-  ['needles', 256, 256],
+  ['needles', 512, 384],
   ['horizon', 673, 673],
   ['workshop', 128, 192],
   ['banks', 512, 384],
@@ -154,6 +166,27 @@ for (const [name, width, height] of [
       assert(pixel(256, row + 12, 2) === 0, 'lost the opening under the bridge')
       assert(pixel(256, row + 72, 2) > 192, 'missing bridge parapet')
     }
+  }
+  if (name === 'needles') {
+    // A second transparent tile, a swapped channel or a color transform
+    // can still give a valid file. Test what the cutout shaders consume.
+    const tiles = [
+      { area: 0, ice: 0 },
+      { area: 0, ice: 0 },
+    ]
+    for (let i = 0; i < data.length; i += 3) {
+      const x = (i / 3) % width
+      const tile = tiles[Number(x >= width / 2)]
+      const r = data[i],
+        g = data[i + 1],
+        b = data[i + 2]
+      assert(g <= r + 3 && b <= r + 3, 'spruce paint must be premultiplied')
+      tile.area += r / 255
+      if (r > 165 && b > r * 0.779) tile.ice++
+    }
+    const [dense, rime] = tiles
+    assert(dense.area > rime.area && rime.area > width * height * 0.073, 'missing needle cover')
+    assert(rime.ice > dense.ice + 80, 'lost frost on the spruce tips')
   }
   if (name === 'workshop') {
     const contrast = []

@@ -52,7 +52,11 @@ test('tall trees overlap in the blend band and survive the former 103 m cutoff u
   render(t.s, t.a, t.s.now, pose(31))
   assert(near.visible && far.visible)
   assert.deepEqual(near.rotation.toArray(), far.rotation.toArray())
-  assert(near.customDepthMaterial && !far.castShadow)
+  assert(near instanceof T.Mesh && far instanceof T.Mesh)
+  assert.equal(near.geometry, far.geometry)
+  assert(!near.castShadow && !far.castShadow)
+  const caster = near.getObjectByName('MarkedPineShadow')!
+  assert(caster.customDepthMaterial && caster.castShadow)
   Object.assign(t.a, pose(120))
   render(t.s, t.a, t.s.now)
   assert(!near.visible && far.visible)
@@ -66,7 +70,7 @@ test('the impostor has room for the whole spruce at every yaw, including mip pad
   const { geometry } = spruceAtlas(models)
   geometry.computeBoundingBox()
   const { min, max } = geometry.boundingBox!
-  const points = models.geometry('BlueSpruceMid').getAttribute('position')
+  const points = models.geometry('BlueSpruce').getAttribute('position')
   const padding = 0.25
   for (let i = 0; i < points.count; i++) {
     const radius = Math.hypot(points.getX(i), points.getZ(i))
@@ -87,6 +91,9 @@ test('spruce batches overlap, keep the horizon resident and drop every copy on h
     mid = batch('SpruceMid'),
     cards = batch('SpruceImpostors')
   const shadows = batch('SpruceShadows')
+  assert.equal(near.geometry, mid.geometry)
+  assert(shadows.castShadow && !near.castShadow && !mid.castShadow)
+  assert(shadows.geometry.getIndex()!.count < 0.35 * near.geometry.getIndex()!.count)
   const matrix = new T.Matrix4()
   const has = (mesh: T.InstancedMesh, tree: { x: number; z: number }) => {
     for (let i = 0; i < mesh.count; i++) {
@@ -158,11 +165,11 @@ test('only timber pines have a tall straight trunk clear of side branches', () =
     }
     return { branch, width }
   }
-  for (const name of ['MarkedPine', 'MarkedPineMid']) {
+  for (const name of ['MarkedPine', 'MarkedPineShadow']) {
     const { branch, width } = profile(name)
     assert(branch > 4.5 && branch < 6 && width < 0.7, name)
   }
-  for (const name of ['FlagFir', 'BlueSpruce', 'BlueSpruceMid', 'BlueSpruceFar']) {
+  for (const name of ['FlagFir', 'FlagFirShadow', 'BlueSpruce', 'BlueSpruceShadow']) {
     assert(profile(name).branch < 2, name)
   }
   for (const name of ['BirchPair', 'BirchPairFar']) assert(profile(name).branch < 3, name)
@@ -238,12 +245,29 @@ test('scenery compacts transforms and tint together and keeps separate sun uploa
 
 test('gusts move only the exposed tips within the padded culling bounds', async () => {
   const { needleBounds } = await import('../src/scenery-lod.ts')
-  for (const name of ['BlueSpruce', 'FlagFir', 'MarkedPine']) {
+  for (const name of [
+    'BlueSpruce',
+    'FlagFir',
+    'MarkedPine',
+    'ConeBough',
+    'ArchSprays',
+    'Yule',
+  ]) {
     const g = models.geometry(name)
     const uv = g.getAttribute('uv'),
       xyz = g.getAttribute('position')
     const bounds = needleBounds(g)
     const once = bounds.radius
+    const faces = g.getIndex()!
+    const part = (i: number) => (uv.getX(i) === 0 ? 0 : uv.getX(i) < 0.5 ? 1 : 2)
+    const types = new Set<number>()
+    for (let i = 0; i < faces.count; i += 3) {
+      const type = part(faces.getX(i))
+      types.add(type)
+      assert.equal(part(faces.getX(i + 1)), type, name + ' spans needle tiles')
+      assert.equal(part(faces.getX(i + 2)), type, name + ' spans needle tiles')
+    }
+    assert.equal(types.size, 3, name + ' needs solid wood and both sprays')
     let tips = 0,
       bases = 0
     const p = new T.Vector3()

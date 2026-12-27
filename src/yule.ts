@@ -1,3 +1,4 @@
+import { treeMaterial, needleBounds } from './scenery-lod.ts'
 import { garland } from './tree-wire.ts'
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
@@ -13,8 +14,8 @@ function treeBulbs(m: Models, bulbs: T.Vector3[]) {
   const glass = new T.Color()
   const phase = { value: 0 }
   // The hand-painted tree and its snow caps receive spill from up to
-  // two visible bulbs per vertex. The pose stays rigid so visibility
-  // only has to be traced once, when the model is built.
+  // two visible bulbs per vertex. Trace visibility in the resting
+  // pose at build time. The slight motion of the tips carries it along.
   const boughs = m.painted.clone()
   boughs.onBeforeCompile = (shader, renderer) => {
     m.painted.onBeforeCompile(shader, renderer)
@@ -145,7 +146,9 @@ export function yule(scene: T.Scene, m: Models) {
   )
   root.add(new T.Mesh(mergeGeometries(strands), cord))
   const garlandLights = treeBulbs(m, bulbs)
-  m.make('Yule', root, 0, 0, 0, 1, m.canopy(garlandLights.boughs, 'bough'))
+  const leaves = treeMaterial(m.canopy(garlandLights.boughs, 'bough'), undefined, undefined, m)
+  needleBounds(m.geometry('Yule'))
+  m.make('Yule', root, 0, 0, 0, 1, leaves)
   root.add(garlandLights.beads, garlandLights.glints)
   const star = new T.Group()
   star.position.y = 8.84
