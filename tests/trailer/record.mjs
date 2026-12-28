@@ -2,6 +2,7 @@
 // time of day come from the test harness. After the slate we use the
 // regular game, real-time animation, peer simulation and normal controls.
 import { browserGame } from '../browser-game.mjs'
+import { sequence } from './plan.mjs'
 import { camera, take } from './lens.mjs'
 import { afternoon } from './work.mjs'
 import { night } from './night.mjs'
@@ -9,7 +10,11 @@ import assert from 'node:assert/strict'
 
 const reel = { ...afternoon, ...night }
 const names = process.argv.slice(2)
-if (!names.length) names.push(...Object.keys(reel))
+if (!names.length) {
+  const needed = new Set()
+  sequence((name) => needed.add(name))
+  names.push(...needed)
+}
 for (const name of names) assert(Object.hasOwn(reel, name), 'Unknown take ' + name)
 for (const name of names) {
   const stage = await browserGame({ staged: true })

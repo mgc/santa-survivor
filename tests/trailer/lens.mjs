@@ -25,7 +25,12 @@ async function rectangle(page) {
   const { windowId, bounds } = await cdp.send('Browser.getWindowForTarget')
   await cdp.send('Browser.setWindowBounds', {
     windowId,
-    bounds: { left: 40, top: 40, width: bounds.width + 32, height: bounds.height + 32 },
+    bounds: {
+      left: 40,
+      top: 40,
+      width: Math.max(1984, bounds.width + 32),
+      height: Math.max(1250, bounds.height + 32),
+    },
   })
   await cdp.detach()
   await page.bringToFront()
@@ -36,7 +41,7 @@ async function rectangle(page) {
       'position:fixed;inset:0;z-index:2147483647;background:rgb(19,239,106);pointer-events:none'
     document.body.append(slate)
   })
-  await sleep(230)
+  await sleep(480)
   try {
     const image = execFileSync(
       'ffmpeg',
@@ -88,8 +93,11 @@ export async function camera(game, people, seat = 0) {
   })
   try {
     let link = game.url
+    // Only the opening uses three players and small turns. A 180-degree
+    // turn in the two-player takes needs 786 pixels of mouse travel.
+    const guestSize = people > 2 && seat === 0 ? [504, 284] : [816, 384]
     for (let i = 0; i < people; i++) {
-      const a = await d.open(link, i, ...(i === seat ? size : [896, 512]))
+      const a = await d.open(link, i, ...(i === seat ? size : guestSize))
       if (!i) link = await d.invite(a)
     }
     await ready(d.crew)

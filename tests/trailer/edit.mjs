@@ -28,11 +28,12 @@ function cut(take, anchor, offset, duration, label, { plate, gain = 0, crop } = 
   assert(source.success && !source.errors.length && source.name === take, take)
   assert(view.width === 1920 && view.height === 1080 && source.fps === fps)
   assert(marks[anchor], take + '/' + anchor)
-  const sync = marks[anchor].at + offset * 1000
-  const span = Array.isArray(duration)
-    ? (marks[duration[0]].at - sync) / 1000 + duration[1]
-    : duration
-  const frames = Math.round(span * fps)
+  // Seek on the capture grid. An in-point halfway between two 60 Hz
+  // frames makes the 16/17 ms Matroska timestamps alternately round up
+  // and down. Use the same instant for the audio and the visible actions.
+  const first = Math.round(((marks[anchor].at - start) / 1000 + offset) * fps)
+  const sync = start + Math.round((first * 1000) / fps)
+  const frames = Math.round(duration * fps)
   assert(frames > 0)
   const length = fx(frames / fps)
   const videoSeek = fx((sync - start) / 1000),
@@ -41,10 +42,17 @@ function cut(take, anchor, offset, duration, label, { plate, gain = 0, crop } = 
     videoSeek >= 0 && soundSeek >= 0 && sync + length * 1000 < through,
     `${take} trim ${anchor} ${videoSeek} + ${length} of ${fx((through - start) / 1000)}`,
   )
+  // Keep only the actions that made the cut, in seconds on the final timeline.
+  const events = Object.fromEntries(
+    Object.entries(marks)
+      .filter(([, { at }]) => at >= sync && at < sync + length * 1000)
+      .map(([label, { at }]) => [label, fx(total / fps + (at - sync) / 1000)]),
+  )
   const info = {
     take,
     anchor,
     label,
+    events,
     frame: total,
     time: fx(total / fps),
     frames,
@@ -62,14 +70,36 @@ function cut(take, anchor, offset, duration, label, { plate, gain = 0, crop } = 
 }
 sequence(cut)
 const seconds = fx(total / fps)
-assert(seconds <= 90)
-const music = score((anchor, i = 0) => cuts.filter((q) => q.anchor === anchor)[i].time, seconds)
+assert.equal(total, 60 * fps, 'The edit must run exactly one minute')
+const start = (anchor, i = 0) => cuts.filter((q) => q.anchor === anchor)[i].time
+const music = score(start, seconds)
+// Keep one gust running across the three cuts on the ice. Let it trail
+// off under the footsteps after the explosion.
+const wind = {
+  name: 'gust',
+  at: fx(start('sprint') - 0.55),
+  duration: fx(start('sky') - start('sprint') + 2.05),
+  offset: 15.4,
+  db: -11,
+}
+// The full mix buries these contacts. Bring the game's own sounds up
+// on each load and on the flash as each parcel lands under the tree.
+function accent(anchor, event, name, offset, db) {
+  const cut = cuts.find((q) => q.anchor === anchor)
+  assert(Number.isFinite(cut.events[event]), 'Missing contact for ' + event)
+  return { name, at: fx(cut.events[event] + offset), db }
+}
+const accents = [
+  accent('haul', 'load12', 'clack', -0.05, 1),
+  accent('haul', 'load16', 'clack', -0.05, 2),
+  accent('gift', 'blueGift', 'chime', -0.27, -3),
+  accent('gift', 'gift', 'chime', -0.3, 2),
+]
 await mkdir(out, { recursive: true })
 await mkdir(scratch, { recursive: true })
 await plates(scratch)
 const list = []
-const anchorTail = (take) =>
-  ['morning', 'pine-cone', 'riders', 'fen', 'rescue'].includes(take) ? 0.12 : 0.03
+const anchorTail = (take) => (['morning', 'downhill', 'powder'].includes(take) ? 0.12 : 0.03)
 const hd = ['-colorspace', 'bt709', '-color_trc', 'bt709', '-color_primaries', 'bt709']
 
 // Conform every cut to a constant frame rate, preserving real elapsed
@@ -100,9 +130,11 @@ for (const [i, info] of cuts.entries()) {
     const image = (key) =>
       args.push('-loop', '1', '-framerate', String(fps), '-i', join(scratch, key + '.png'))
     image(plate)
+    // Clear the lower third in time to see the second release.
+    const hide = plate === 'santa' ? 1.23 : 0.66
     const effect = lockup
       ? 'fade=in:d=0.21:alpha=1'
-      : `fade=in:st=0.1:d=0.37:alpha=1,fade=out:st=${fx(length - 0.66)}:d=0.48:alpha=1`
+      : `fade=in:st=0.1:d=0.37:alpha=1,fade=out:st=${fx(length - hide)}:d=0.48:alpha=1`
     const motion = lockup ? '0' : "'26*pow(max(0,1-t/0.55),3)'"
     graph.push(
       `[2:v]format=rgba,${effect}[text]`,
@@ -185,16 +217,35 @@ const base = ['-f', 'concat', '-safe', '0', '-i', timeline]
 // Keep a PCM mix for headphone and peak checks before the AAC encode.
 const audioArgs = []
 const graph = ['[0:a]asetpts=N/SR/TB,aresample=48000[foley]']
-for (const [index, [cue, at, seek, play, rise, fall, db]] of music.entries()) {
-  audioArgs.push('-ss', String(fx(seek)), '-i', join('art/music', cue + '.wav'))
+const tracks = []
+const beds = music.map(([cue, ...mix]) => [join('art/music', cue + '.wav'), ...mix])
+beds.push([
+  join('public/sound', wind.name + '.mp3'),
+  wind.at,
+  wind.offset,
+  wind.duration,
+  0.9,
+  2.3,
+  wind.db,
+])
+for (const [index, [file, at, seek, play, rise, fall, db]] of beds.entries()) {
+  audioArgs.push('-ss', String(fx(seek)), '-i', file)
   graph.push(
-    `[${index + 1}:a]atrim=duration=${fx(play)},asetpts=PTS-STARTPTS,volume=${db}dB,afade=in:d=${rise},afade=out:st=${fx(play - fall)}:d=${fall},adelay=${Math.round(at * 48000)}S:all=1[m${index}]`,
+    `[${index + 1}:a]aresample=48000,atrim=duration=${fx(play)},asetpts=PTS-STARTPTS,volume=${db}dB,afade=in:d=${rise},afade=out:st=${fx(play - fall)}:d=${fall},adelay=${Math.round(at * 48000)}S:all=1[m${index}]`,
   )
+  tracks.push(`[m${index}]`)
+}
+for (const [i, { name, at, db }] of accents.entries()) {
+  audioArgs.push('-i', join('public/sound', name + '.wav'))
+  graph.push(
+    `[${tracks.length + 1}:a]aresample=48000,volume=${db}dB,adelay=${Math.round(at * 48000)}S:all=1[fx${i}]`,
+  )
+  tracks.push(`[fx${i}]`)
 }
 graph.push(
   '[foley]' +
-    music.map((_, i) => `[m${i}]`).join('') +
-    `amix=inputs=${music.length + 1}:duration=first:normalize=0,acompressor=threshold=0.31:ratio=3:attack=8:release=118:makeup=1.63,aresample=192000,alimiter=limit=0.792:attack=5:release=87:level=false:latency=true,aresample=48000,atrim=end_sample=${total * 800}[mix]`,
+    tracks.join('') +
+    `amix=inputs=${tracks.length + 1}:duration=first:normalize=0,acompressor=threshold=0.31:ratio=3:attack=8:release=118:makeup=1.63,aresample=192000,alimiter=limit=0.792:attack=5:release=87:level=false:latency=true,aresample=48000,atrim=end_sample=${total * 800}[mix]`,
 )
 const mix = join(scratch, 'mix.wav')
 run([
@@ -224,13 +275,13 @@ run([
   '-threads',
   '9',
   '-preset',
-  final ? 'medium' : 'veryfast',
+  final ? 'slow' : 'veryfast',
   '-crf',
-  final ? '17' : '21',
+  final ? '16' : '21',
   '-maxrate',
-  '9700k',
+  '22000k',
   '-bufsize',
-  '16400k',
+  '38000k',
   '-g',
   String(fps * 2),
   '-pix_fmt',
@@ -257,7 +308,7 @@ const probe = JSON.parse(
 )
 const [v, a] = probe.streams
 const length = Number(probe.format.duration)
-assert(Math.abs(length - seconds) < 0.055 && length <= 90)
+assert(Math.abs(length - seconds) < 0.055 && length <= 60)
 assert(v.codec_name === 'h264' && a.codec_name === 'aac' && a.channels === 2)
 console.log('Exported', video, length, 'seconds', v.nb_frames, 'frames', probe.format.size, 'bytes')
 if (final) {
@@ -276,7 +327,7 @@ if (final) {
     poster,
   ])
   const source =
-    'Real-time multiplayer gameplay on the built client. The test fixture sets up the scenes, positions, equipment and time of day. The crew uses the game controls. Most shots hide the HUD. The edit adds titles and uses the game’s original score over live game effects.'
+    'Real-time multiplayer gameplay on the built client. The test fixture sets the positions, equipment, weather and time of day. Players use the game controls. The HUD is hidden except for the Night 4 upgrade screen. The edit adds title cards, the original score, wind and four game sound effects over live audio.'
   const takes = Object.values(inputs).map(
     ({ name, seat, view, displayFps, p95, log, network, errors }) => ({
       name,
@@ -306,6 +357,8 @@ if (final) {
     sha256: createHash('sha256').update(readFileSync(video)).digest('hex'),
     cuts,
     songs,
+    wind,
+    accents,
     takes,
   }
   await writeFile(join(out, name + '.vtt'), trailerCaptions(cuts))

@@ -1,4 +1,19 @@
-import { assert, dist, go, key, keys, phase, sleep, target, tune, until, use } from '../driver.mjs'
+import {
+  assert,
+  dist,
+  go,
+  key,
+  keys,
+  look,
+  phase,
+  sleep,
+  target,
+  tune,
+  until,
+  use,
+} from '../driver.mjs'
+import { drawTime } from '../../src/game/bow.ts'
+import { danger } from '../../src/faces/attention.ts'
 import { spawnEnemy } from '../../src/game/combat.ts'
 import { both, grown, pan, patch, places, weapon } from './stage.mjs'
 
@@ -34,27 +49,45 @@ async function fen(d, t) {
   }
 }
 
-async function wolf(d, t) {
-  const [red] = d.crew
-  dusk(t, 87)
-  await places(d, t, [2.2, 8, Math.PI / 2], [1.1, 11.66, { x: 4.55, z: 8 }])
-  weapon(t.s, t.crew[0], 'shotgun')
-  spawnEnemy(t.s, 'wolf', { x: 11, z: 8 }, 2040)
+// Keep both elves moving as the storm sweeps across the yard. Blue
+// takes the inside line and leaps while Red slips in front of the wolf.
+async function chase(d, t) {
+  const [red, blue] = d.crew
+  dusk(t, 39)
+  t.s.weather = 'storm'
+  t.s.owned = t.s.owned.filter((v) => !['walk', 'shoes'].includes(v))
+  await places(d, t, [-5.5, 5.76, -Math.PI / 2, -66], [-3.35, 3.3, -Math.PI / 4, -103])
+  await look(red, -Math.PI / 4)
+  spawnEnemy(t.s, 'wolf', { x: -21.5, z: 5.67 }, 1390)
+  // A second wolf on the far bank keeps the threat in Red's field of view.
+  spawnEnemy(t.s, 'wolf', { x: 10.82, z: 13.45 }, 8300)
   return async (mark, log) => {
-    await until(() => dist(red.p, rival(red, 'wolf')) < 7.05, 7300, 'closing')
-    mark('first')
-    await key(red, 'c')
-    await both(d, (a) => rival(a, 'wolf')?.hp === 38)
-    await until(() => rival(red, 'wolf')?.attackAt, 7300, 'wolf lunges')
-    mark('snarl')
-    await both(d, (a) => a.s.players[red.p.id].hp < 100)
-    mark('bite')
-    await sleep(621)
-    await key(red, 'c')
-    await both(d, (a) => a.s.flashes.some((f) => f.kind === 'wolfDeath'))
-    mark('shot')
-    log.hp = red.p.hp
-    await sleep(2800)
+    const wolf = () => rival(red, 'wolf')
+    await until(() => wolf() && dist(red.p, wolf()) <= 3.85, 7200, 'wolf in pursuit')
+    await Promise.all([keys(red, 'sd'), keys(blue, 'sd')])
+    await until(() => red.p.vx > 5 && blue.p.vx > 5)
+    mark('sprint')
+    await until(() => red.p.x > 2.4)
+    assert(danger(red.s, red.p, red.s.now), 'Red notices the wolf on the far bank')
+    mark('startle')
+    await until(() => red.p.iceSteps > 0)
+    mark('ice')
+    await key(blue, 'Space')
+    await until(() => red.p.slip)
+    mark('slip')
+    log.chase = {
+      weather: red.s.weather,
+      metres: red.p.x + 5.5,
+      gap: dist(red.p, wolf()),
+      speed: red.p.vx,
+      partner: blue.p.x + 3.35,
+    }
+    assert(log.chase.metres > 14 && log.chase.gap < 4 && log.chase.partner > 13)
+    await until(() => wolf().attackAt, 3600, 'snap')
+    mark('snap')
+    await sleep(1130)
+    await Promise.all([keys(red), keys(blue)])
+    await sleep(430)
   }
 }
 
@@ -86,23 +119,62 @@ async function bear(d, t) {
 }
 
 async function fire(d, t) {
-  const [red] = d.crew
-  dusk(t, 48)
-  const keg = t.s.barrels.find((b) => b.x < 0)
-  await places(d, t, [-17.84, 4, -Math.PI / 2], [-15.91, 10.18, keg])
-  spawnEnemy(t.s, 'wolf', { x: -20, z: 4 }, 1320)
+  const [red, blue] = d.crew
+  dusk(t, 34)
+  t.s.weather = 'storm'
+  const keg = t.s.barrels.find((b) => b.x > 0)
+  // Continue east from the ice. Dodge the bite so the wolf lights the
+  // powder, then sprint to the far side of the warning ring.
+  await places(d, t, [21.16, 7.5, -Math.PI / 2], [12.7, 11.9, 1.535, 3])
+  weapon(t.s, t.crew[1], 'bow')
+  const quarry = spawnEnemy(t.s, 'wolf', { x: 19, z: 7.5 }, 1610)
   return async (mark, log) => {
+    const wolf = () => rival(red, 'wolf')
+    await until(() => wolf()?.attackAt && wolf().attackAt - red.s.now <= 140)
+    mark('evade')
+    await blue.page.keyboard.down('c')
+    await keys(red, 'a')
+    await key(red, 'Shift')
     await both(d, (a) => a.s.barrels.some((b) => b.explodeAt))
     mark('spark')
     const wick = red.s.flashes.find((f) => f.kind === 'fuse')
-    await sleep(234)
-    await go(red, -12.57, 4, 0.265)
+    await until(() => red.p.z > keg.z + 5.14, 2000, 'escape the blast')
+    await keys(red)
+    mark('clear')
+    await sleep(280)
+    await key(red, 'Space')
+    await until(() => blue.p.drawing && blue.s.now - blue.p.drawing.at >= drawTime)
+    mark('cover')
+    await blue.page.keyboard.up('c')
+    await until(
+      () => (wolf()?.attackAt && wolf().attackAt - red.s.now <= 115) || red.s.now >= wick.at + 1900,
+      1800,
+      'second bite',
+    )
+    await keys(red, 'a')
+    await key(red, 'Shift')
+    await sleep(190)
+    await keys(red)
+    await keys(blue, 's')
     await both(d, (a) => a.s.flashes.some((f) => f.kind === 'blast'))
     mark('blast')
     const impact = red.s.flashes.find((f) => f.kind === 'blast')
     log.ms = impact.at - wick.at
+    const shot = Object.values(red.s.arrows).find(
+      (a) => a.owner === blue.id && a.impact?.enemy === quarry.id,
+    )
+    log.escape = {
+      weather: red.s.weather,
+      hp: red.p.hp,
+      cover: shot?.power,
+      blast: red.s.corpses.some((body) => body.id === quarry.id && body.at === impact.at),
+    }
+    await keys(red, 'w')
+    await sleep(790)
+    await Promise.all([keys(red), keys(blue)])
+    await sleep(420)
     assert(log.ms >= tune.barrelFuse)
-    await sleep(3220)
+    assert(red.p.hp && log.escape.blast && shot, JSON.stringify(log.escape))
   }
 }
 
@@ -126,8 +198,6 @@ async function finalNight(d, t) {
 async function approach(d, t) {
   const { red, blue, boss } = await finalNight(d, t)
   await places(d, t, [-6.55, 4.25, 0], [-1.11, 11.58, { x: -6.5, z: 1.05 }])
-  weapon(t.s, t.crew[0], 'shotgun')
-  weapon(t.s, t.crew[1], 'bow')
   return async (mark, log) => {
     const expect = async (kind, ms = 5100) => {
       await until(() => boss()?.attack === kind && boss().attackAt > red.s.now, ms, kind)
@@ -138,7 +208,7 @@ async function approach(d, t) {
     await until(() => boss().z > -7.45)
     mark('walk')
     await expect('swing', 9500)
-    await until(() => red.p.hp === 56)
+    await until(() => red.p.hp === tune.maxHealth - tune.easySantaDamage)
     mark('hit')
     await expect('stomp')
     await until(() => boss().attackAt - red.s.now < 394)
@@ -146,7 +216,7 @@ async function approach(d, t) {
     mark('jump')
     await until(() => red.s.flashes.some((f) => f.kind === 'stomp'))
     mark('wave')
-    assert.equal(red.p.hp, 56)
+    assert.equal(red.p.hp, tune.maxHealth - tune.easySantaDamage)
     await expect('coal')
     log.target = boss().attackPos
     const at = boss().attackAt
@@ -155,16 +225,58 @@ async function approach(d, t) {
     await both(d, (a) => a.s.flashes.some((f) => f.kind === 'coal'))
     mark('coal-hit')
     log.health = [red.p.hp, blue.p.hp]
-    await sleep(590)
-    await key(red, 'c')
-    await until(() => boss().hp < boss().maxHp, 1400, 'shot')
-    mark('answer')
-    await sleep(800)
+    await sleep(1550)
   }
 }
+// Two full draws with overlapping releases. Let the arrows fly from
+// the bow grips and verify that both players actually hit the boss.
+async function volley(d, t) {
+  const { red, blue, boss } = await finalNight(d, t)
+  const front = { x: -6.5, z: 6.25 }
+  await places(d, t, [front.x, front.z, -0.024, -98], [-3.55, 7.3, -0.194, -71])
+  for (const p of t.crew.slice(0, 2)) weapon(t.s, p, 'bow')
+  await both(d, (a) => a.s.players[blue.id].hand?.kind === 'bow')
+  return async (mark, log) => {
+    await until(() => dist(boss(), front) < 22.85, 9000, 'Santa in bow range')
+    const arrows = () => Object.values(red.s.arrows).filter((a) => a.impact?.enemy === boss().id)
+    async function loose(a, delay, tag) {
+      await sleep(delay)
+      mark('draw' + tag)
+      await a.page.keyboard.down('c')
+      await until(() => a.p.drawing && a.s.now - a.p.drawing.at >= drawTime, 2200, 'draw bow')
+      const nocked = a.p.drawing.at
+      mark('loose' + tag)
+      await a.page.keyboard.up('c')
+      await until(
+        () => arrows().some((q) => q.owner === a.id && q.at >= nocked),
+        1600,
+        tag + ' missed Santa',
+      )
+      mark('hit' + tag)
+    }
+    await Promise.all([loose(red, 0, 'Red'), loose(blue, 540, 'Blue')])
+    await sleep(420)
+    // Track Santa as he closes the distance for the second volley.
+    const second = async () => {
+      await look(blue, -0.355, -18)
+      await loose(blue, 250, 'Last')
+    }
+    await Promise.all([loose(red, 0, 'Again'), second()])
+    log.arrows = arrows().map((q) => ({
+      archer: red.s.players[q.owner].name,
+      power: q.power,
+      height: q.impact.y,
+      flightMs: Math.round(q.impact.at - q.at),
+    }))
+    assert.equal(log.arrows.length, 4)
+    log.damage = boss().maxHp - boss().hp
+    await sleep(865)
+  }
+}
+
 async function portrait(d, t) {
   const { red, blue, boss } = await finalNight(d, t)
-  const santa = t.s.enemies[0]
+  const santa = t.s.enemies.find((e) => e.kind === 'santa')
   Object.assign(santa, { x: -1, z: 0.48, yaw: Math.PI, readyAt: t.s.now + 2200 })
   await places(d, t, [-1, 8, 0], [7.05, 13.69, { x: -1, z: 4.88 }])
   return async (mark, log) => {
@@ -179,7 +291,7 @@ async function portrait(d, t) {
     mark('jump')
     await until(() => red.s.flashes.some((f) => f.kind === 'stomp'))
     mark('wave')
-    assert.equal(red.p.hp, 56)
+    assert.equal(red.p.hp, tune.maxHealth - tune.easySantaDamage)
     await until(() => boss().attack === 'coal')
     mark('coal')
     const at = boss().attackAt
@@ -199,22 +311,40 @@ async function portrait(d, t) {
 async function aurora(d, t) {
   dusk(t, 25)
   t.s.weather = 'snow'
-  await places(d, t, [2.2, 14.85, 0.128, -22], [-0.9, 14.47, 0.04])
-  return async (mark) => {
+  const [red, blue] = d.crew
+  t.s.owned = t.s.owned.filter((id) => !['walk', 'shoes'].includes(id))
+  await places(d, t, [-7.05, 25.98, 0.04, -27], [-3.45, 26.26, -0.01])
+  return async (mark, log) => {
     await sleep(350)
     mark('sky')
-    await pan(d.viewer, -52, -88, 7900)
-    await sleep(1250)
+    const rise = pan(red, -18, -106, 9200)
+    await Promise.all([keys(red, 'w'), keys(blue, 'w')])
+    await sleep(1030)
+    await key(blue, 'Space')
+    await sleep(445)
+    await key(red, 'Space')
+    await sleep(2860)
+    await Promise.all([keys(red), keys(blue)])
+    log.run = d.crew.map((a) => a.p.z)
+    mark('roof')
+    await keys(blue, 'd')
+    await sleep(1920)
+    await keys(blue)
+    await rise
+    await sleep(1090)
   }
 }
 
 export const night = {
   fen: { seat: 1, setup: fen },
-  wolf: { seat: 1, setup: wolf },
+  wolf: { setup: chase },
+  skid: { seat: 1, setup: chase },
   bear: { setup: bear },
   rescue: { seat: 1, setup: bear },
   powder: { seat: 1, setup: fire },
   arrival: { setup: approach },
+  arrows: { setup: volley },
+  archers: { seat: 1, setup: volley },
   fireball: { seat: 1, setup: approach },
   horns: { setup: portrait },
   jump: { seat: 1, setup: portrait },

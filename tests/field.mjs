@@ -286,7 +286,7 @@ async function combat(d, report, t) {
 }
 // Use the same mouse drag as a player following a bend. A released W
 // now coasts through the next waypoint, so keep looking ahead on the run.
-async function guide(a, waypoint, tolerance, measures) {
+export async function guide(a, waypoint, tolerance, measures) {
   const end = Date.now() + 6500
   const { mouse } = a.page
   const { width, height } = a.page.viewportSize()

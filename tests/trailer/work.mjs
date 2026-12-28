@@ -1,23 +1,29 @@
 import {
   action,
   assert,
-  bearing,
   deliver,
-  diff,
   dist,
+  face,
   go,
   key,
   keys,
+  look,
   phase,
+  route,
   sleep,
   target,
   until,
+  use,
 } from '../driver.mjs'
+import { guide } from '../field.mjs'
+import { designs } from '../../src/game/designs.ts'
 import { mill, routes } from '../../src/game/yard.ts'
+import { timberTarget } from '../../src/game/timber.ts'
+import { toolSite } from '../../src/game/interaction.ts'
 import { cycle } from '../../src/game/machine.ts'
 import { stage } from '../../src/game/orders.ts'
 import { cargoSize } from '../../src/game/hauling.ts'
-import { both, grown, pan, places, runner, weapon } from './stage.mjs'
+import { both, grown, pan, patch, places, runner, weapon } from './stage.mjs'
 
 // A sunny opening frame with the workshop, the cabin and three runners.
 async function morning(d, t) {
@@ -25,61 +31,152 @@ async function morning(d, t) {
   t.change((s) => {
     s.weather = 'sun'
   })
-  await places(d, t, [1.2, 17.42, -0.165, -41], [-3.65, 17.9, -0.24], [5.65, 17.83, 0.284])
+  await places(d, t, [1.2, 19.9, -0.165, -41], [-3.06, 19.43, -0.026], [4.63, 19.78, 0.087])
   return async (mark) => {
     await sleep(610)
     mark('turn')
-    const turn = pan(red, 58, 49, 2220)
-    await sleep(1170)
+    const turn = pan(red, 46, 59, 3060)
     await keys(blue, 'w')
-    await sleep(176)
+    await sleep(169)
     await keys(green, 'w')
-    await turn
+    await sleep(245)
     mark('run')
     await keys(red, 'w')
-    await sleep(347)
+    await sleep(780)
+    await key(blue, 'Space')
+    await sleep(392)
     await key(green, 'Space')
-    await sleep(305)
+    await sleep(384)
     await key(red, 'Space')
     mark('jump')
-    await sleep(1140)
-    await Promise.all([keys(blue), keys(green)])
-    await sleep(941)
-    await keys(red)
-    await sleep(1020)
+    await turn
+    await sleep(1250)
+    await Promise.all([keys(red), keys(blue), keys(green)])
+    await sleep(680)
   }
 }
+// Red's notch decides the direction of the fall. Blue breaks the hinge
+// while Red steps out of the way. Cut on the second blow to a wide angle.
 async function timber(d, t) {
   const [red, blue] = d.crew
-  t.change((s, [elf]) => {
+  const tree = patch('wood6')
+  t.change((s, crew) => {
     grown(s)
-    weapon(s, elf, 'axe')
-    runner(s, 10.45, -70.85)
+    for (const p of crew.slice(0, 2)) weapon(s, p, 'axe')
   })
-  await places(d, t, [11.85, -64.9, 0.12, -19], [10.45, -72.3, Math.PI])
-  await key(blue, 'g')
-  await until(() => blue.p.pushing)
+  await places(d, t, [8.4, -83.42, tree, -34], [14.08, -79.08, -0.6, -28])
+  const bole = (a) => a.s.timber[tree.id]
   return async (mark, log) => {
-    await sleep(1210)
-    await keys(blue, 'w')
-    await sleep(213)
+    await sleep(468)
+    // Follow Blue into the first swing. Red holds the notch line.
+    const join = go(blue, 11.67, -82.48, 0.22)
+    await sleep(573)
+    assert.equal(toolSite(red.p, target(red.p, red.s)), tree.id)
     mark('axe')
-    assert.equal(target(red.p, red.s)?.patch?.id, 'wood3')
-    await key(red, 'e')
-    await until(() => target(red.p, red.s)?.drop?.source === 'wood3')
-    await key(red, 'e')
-    await until(() => red.p.hand?.items?.length === 1)
-    log.logs = red.p.hand.items
-    await sleep(204)
-    await keys(blue)
-    await sleep(580)
-    await key(blue, 'g')
-    mark('wood')
-    await sleep(360)
-    await keys(red, 'a')
-    await sleep(588)
-    await keys(red)
-    await sleep(920)
+    await key(red, 'c')
+    await both(d, (a) => bole(a)?.notch, 2000, 'notch')
+    await Promise.all([join, sleep(650)])
+    assert.equal(toolSite(blue.p, target(blue.p, blue.s)), tree.id)
+    mark('split')
+    await key(blue, 'c')
+    await both(d, (a) => bole(a)?.fall, 2000, 'fall')
+    await sleep(175)
+    // Arc around opposite ends as the tree comes down.
+    const clear = Promise.all([
+      route(red, [9.4, -80.9], [7.05, -78.24], [4.5, -79.06], [5.39, -79.67]),
+      route(blue, [13.45, -81.29], [13.09, -78.42], [11.17, -79.09], [10.39, -79.84]),
+    ])
+    await until(() => red.s.now >= bole(red).fall.impact)
+    mark('crash')
+    await both(d, (a) => bole(a).fall.settled)
+    const { hits, at, impact } = bole(red).fall
+    await clear
+    assert.deepEqual(hits, [])
+    log.tree = {
+      site: tree.id,
+      cutters: [red.p.name, blue.p.name],
+      fallMs: Math.round(impact - at),
+    }
+    // Buck the log from both ends. The notch left one piece; collect
+    // that one and seven more to fill both elves' arms.
+    const aim = (a) => timberTarget(a.s, tree, a.p)
+    const steps = async (a, x, z) => {
+      await go(a, x, z, 0.285)
+      await face(a, aim(a))
+    }
+    await Promise.all([steps(red, 5.38, -80.22), steps(blue, 9.14, -81.82)])
+    mark('buck')
+    const chops = async (a, n) => {
+      for (let i = 0; i < n; i++) {
+        await key(a, 'c')
+        await sleep(756)
+      }
+    }
+    await Promise.all([chops(red, 4), sleep(342).then(() => chops(blue, 3))])
+    const pieces = () => red.s.dropped.filter((q) => q.source === tree.id)
+    await until(() => pieces().length === 8, 2450, 'eight pieces')
+    mark('gather')
+    for (let j = 0; j < 4; j++) {
+      await Promise.all(
+        d.crew.map(async (a) => {
+          if (!target(a.p, a.s)?.drop) {
+            const q = pieces().sort((l, r) => dist(a.p, l) - dist(a.p, r))[0]
+            if (dist(a.p, q) > 2.1) await go(a, q.x, q.z, 1.3)
+            await face(a, q)
+          }
+          await use(a)
+          await until(
+            () => a.p.hand?.items?.length === j + 1,
+            1250,
+            'log ' + j + ' for ' + a.p.name,
+          )
+        }),
+      )
+    }
+    mark('bundles')
+    log.tree.loads = d.crew.map((a) => a.p.hand.items.length)
+    await Promise.all([go(red, 10.18, -78.84), go(blue, 13.55, -78.71)])
+    await sleep(485)
+  }
+}
+
+// Start with half a load. Both elves carry four logs and use the same
+// sled before taking their seats in the order seen on the downhill run.
+async function load(d, t) {
+  const [red, blue] = d.crew
+  t.change((s, [r, b]) => {
+    grown(s)
+    const v = runner(s, 12, -77.42)
+    r.hand = v.cargo.pop()
+    b.hand = v.cargo.pop()
+  })
+  await places(d, t, [13.65, -84.31, Math.PI, 22], [10.38, -83.1, Math.PI])
+  return async (mark, log) => {
+    await sleep(790)
+    const size = (a) => cargoSize(a.s.sleds[0])
+    log.loads = [size(red)]
+    mark('haul')
+    const walk = async (a, pause, count) => {
+      await sleep(pause)
+      await keys(a, 'w')
+      await until(() => a.p.z > -78.96, 2000, 'approach sled')
+      await keys(a)
+      await sleep(246)
+      mark('load' + count)
+      await action(a, 'sled')
+      await both(d, (q) => size(q) === count, 1500, 'load ' + count)
+      log.loads.push(size(a))
+    }
+    await Promise.all([walk(blue, 0, 12), walk(red, 192, 16)])
+    await sleep(245)
+    mark('board')
+    for (const a of [blue, red]) {
+      await key(a, 'v')
+      await both(d, (q) => q.s.players[a.id].sled)
+      await sleep(321)
+    }
+    assert.deepEqual(red.s.sleds[0].riders, [blue.id, red.id])
+    await sleep(1100)
   }
 }
 async function orchard(d, t) {
@@ -114,7 +211,7 @@ async function orchard(d, t) {
 }
 // The same route as the long sled test. The passenger's view can turn
 // without affecting the driver. No input here changes the speed limit.
-async function ride(d, t) {
+async function ride(d, t, reverse = false) {
   const [red, blue] = d.crew
   t.change((s) => {
     grown(s)
@@ -132,28 +229,21 @@ async function ride(d, t) {
   await until(() => blue.p.sled)
   await key(red, 'v')
   await both(d, (q) => q.s.sleds[0].riders.length === 2)
+  if (reverse) await look(red, -0.85, -140)
   await sleep(770)
   const follow = () => blue.s.sleds[0]
   return async (mark, log) => {
     await sleep(780)
-    const turns = pan(red, 129, 0, 2380)
+    const turns = reverse ? undefined : pan(red, 129, 0, 2380)
     await sleep(636)
     mark('push')
     const pts = [...routes.timber.slice(1), ...routes.lane.slice(1, -1)]
     log.path = []
     let returnPan
+    log.peak = 0
     for (const [j, to] of pts.entries()) {
-      const end = Date.now() + 5200
-      for (;;) {
-        const v = follow(),
-          speed = Math.hypot(v.vx, v.vz)
-        if (dist(v, to) < (j === pts.length - 1 ? 0.49 : 0.99) + speed * 0.061) break
-        assert(Date.now() < end, 'sled at ' + JSON.stringify(v))
-        const dir = Math.round((diff(bearing(v, to), blue.p.yaw) * 4) / Math.PI)
-        await keys(blue, ['w', 'wd', 'd', 'ds', 's', 'sa', 'a', 'aw'][(dir + 8) % 8])
-        await sleep(21)
-      }
-      await keys(blue)
+      // W starts a glide. Follow the bends with the mouse as in the full haul test.
+      await guide(blue, to, j === pts.length - 1 ? 0.49 : 0.99, log)
       mark('gate' + j)
       const v = follow()
       log.path.push({
@@ -165,7 +255,7 @@ async function ride(d, t) {
       })
       if (j === 4) {
         await turns
-        returnPan = pan(red, -136, 28, 2030)
+        returnPan = reverse ? pan(red, 344, 0, 2420) : pan(red, -136, 28, 2030)
       }
     }
     await returnPan
@@ -180,12 +270,21 @@ async function workshop(d, t) {
   const [red, blue] = d.crew
   const s = t.s
   grown(s)
-  s.owned = s.owned.filter((id) => !['walk', 'shoes'].includes(id))
-  for (let i = 0; i < 3; i++)
-    stage(s, { kind: 'robot', id: ++s.serial, wrap: i ? 'ribbon' : 'fancy' })
-  s.made = 3
+  // Keep the full ribbon animation. A fresh seat otherwise picks the quick bag.
+  s.owned = s.owned.filter((id) => !['walk', 'shoes', 'bag'].includes(id))
+  // Two spaces at the front of the tree. Blue has a present ready by the
+  // workbench and helps Red finish the last toy before collecting it.
+  for (let i = 0; i < 13; i++)
+    stage(s, {
+      kind: i < 2 ? 'robot' : 'car',
+      id: ++s.serial,
+      wrap: ['fancy', 'basic', 'ribbon'][i % 3],
+    })
+  s.made = 14
+  const ready = { id: ++s.serial, kind: 'robot', wrap: 'fancy' }
+  s.dropped.push({ x: 2.57, z: -4.47, from: { x: 2.57, z: -4.47 }, item: ready, at: s.now - 1200 })
   weapon(s, t.crew[1], 'screwdriver')
-  await places(d, t, [7.3, -4.57, 0, -10], [5.59, -5.15, mill])
+  await places(d, t, [7.3, 2.63, 0, -10], [5.59, -5.15, mill])
   const id = ++s.serial
   s.mill.running = {
     id,
@@ -198,29 +297,50 @@ async function workshop(d, t) {
   return async (mark, log) => {
     await sleep(630)
     mark('work')
+    const approach = (async () => {
+      await sleep(1050)
+      mark('rush')
+      await go(red, 7.3, -4.57, 0.23)
+    })()
     for (let i = 0; i < 6; i++) {
       await key(blue, 'c')
-      await sleep(319)
+      if (i < 5) await sleep(556)
     }
     await both(d, (a) => a.s.mill.output[0]?.id === id, 7500, 'robot in chute')
+    await approach
     mark('chute')
-    await sleep(730)
+    const partner = (async () => {
+      await go(blue, 2.66, -4.67, 0.23)
+      await action(blue, 'drop')
+      await until(() => blue.p.hand?.id === ready.id)
+      mark('parcel')
+      await go(blue, 4.64, 0.83, 0.24)
+      await face(blue, { x: 17.19, z: 1.12 })
+    })()
+    await sleep(474)
     await action(red, 'mill')
     await until(() => red.p.hand?.id === id)
     mark('carry')
-    await sleep(719)
+    await sleep(361)
     await go(red, 11.44, -5.46, 0.2)
-    await sleep(541)
+    await sleep(306)
+    await partner
     assert.equal(target(red.p, red.s)?.kind, 'wrap')
     mark('fold')
     await action(red, 'wrap')
     await until(() => red.s.fold?.toy.id === id)
-    const pull = pan(red, -59, 26, 2300)
-    await both(d, (a) => a.s.players[red.p.id].hand?.wrap === 'basic', 4200, 'finished present')
+    const pull = pan(red, 58, 35, 2220)
+    await both(d, (a) => a.s.players[red.p.id].hand?.wrap === 'ribbon', 4200, 'finished present')
     mark('wrapped')
+    const relay = (async () => {
+      await go(blue, 17.18, 1.12, 0.18)
+      await deliver(blue)
+      mark('blueGift')
+      await go(blue, 19.76, 1.45, 0.25)
+    })()
     await pull
-    await pan(red, 140, -22, 1180)
-    await go(red, 15.72, -2.32, 0.3)
+    await pan(red, 123, -31, 1050)
+    await go(red, 15.32, -0.15, 0.28)
     mark('fir')
     await sleep(671)
     assert.equal(red.p.hand.id, id)
@@ -232,8 +352,20 @@ async function workshop(d, t) {
       2000,
       'parcel at the fir',
     )
-    log.present = red.s.parked.at(-1)
-    await pan(red, 58, -47, 2430)
+    log.present = red.s.parked.find((g) => g.id === id)
+    await relay
+    // Jump together as the last package lights up the tree.
+    const star = pan(red, 58, -47, 2040)
+    await sleep(230)
+    await Promise.all([key(red, 'Space'), key(blue, 'Space')])
+    mark('cheer')
+    await sleep(525)
+    await Promise.all([keys(red, 's'), keys(blue, 'd')])
+    await star
+    await Promise.all([keys(red), keys(blue)])
+    log.partner = red.s.parked.find((g) => g.id === ready.id)
+    assert.equal(log.partner.forDay, 4)
+    assert(red.s.orders[0].done === 4)
     await sleep(850)
   }
 }
@@ -303,8 +435,10 @@ async function hurry(d, t) {
     await sleep(1830)
   }
 }
+// Buy the bow on the final shared upgrade screen. Both clients must
+// receive the choice and the new balance before the cut to the storm.
 async function windowScene(d, t) {
-  const [red] = d.crew
+  const [red, blue] = d.crew
   t.change((s) => {
     grown(s)
     s.owned = [
@@ -324,9 +458,10 @@ async function windowScene(d, t) {
       'cane',
       'sword',
     ]
-    s.score = 68
-    s.delivered = 29
-    s.bank = 21
+    // Three points saved, plus seven from the four wrapped robots.
+    s.bank = 3
+    s.score = s.owned.reduce((n, id) => n + designs[id].price, s.bank)
+    s.delivered = 39
     s.made = 4
     for (const wrap of ['fancy', 'ribbon', 'ribbon', 'basic']) {
       stage(s, { kind: 'robot', id: ++s.serial, wrap })
@@ -334,21 +469,62 @@ async function windowScene(d, t) {
   })
   await places(d, t, [3.5, 15.47, 0], [-0.71, 14.1, 0])
   await d.frame('desk')
-  t.advance(t.s.deadline - t.s.now - 5250)
+  t.advance(t.s.deadline - t.s.now)
+  await phase(d.crew, 'tally')
+  t.advance(t.s.deadline - t.s.now - 2350)
   return async (mark, log) => {
-    await phase(d.crew, 'tally', 6800)
-    mark('tally')
     log.points = red.s.tally.earned
     await phase(d.crew, 'snowflake', 9000)
     mark('dream')
-    await sleep(937)
-    await red.page.click('[data-node=shotgun]')
-    await sleep(1320)
-    await red.page.click('[data-buy=shotgun]')
-    await both(d, (a) => a.s.chosen.shotgun === 'Red')
-    mark('buy')
+    const node = red.page.locator('[data-node=bow]')
+    await red.page.locator('#snowflake .night-head').waitFor()
+    // Give the cabin a frame to paint after the simulation enters night.
+    await red.page.evaluate(
+      () =>
+        new Promise((resolve) =>
+          requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+        ),
+    )
+    mark('upgrade')
+    const bank = red.s.bank
+    assert.equal(red.s.day, 4)
+    assert.equal(bank, designs.bow.price)
+    await sleep(608)
+    await node.hover()
+    await sleep(764)
+    await node.click()
+    await red.page.locator('[data-node=bow][aria-pressed=true]').waitFor()
+    mark('select')
     await red.page.mouse.move(80, 860)
-    await sleep(2610)
+    await sleep(545)
+    const unlock = red.page.locator('[data-buy=bow]')
+    await unlock.hover()
+    await sleep(354)
+    await unlock.click()
+    await both(d, (a) => a.s.chosen.bow === 'Red' && a.s.bank === bank - designs.bow.price)
+    await red.page.locator('[data-node=bow].tonight').waitFor()
+    mark('buy')
+    log.upgrade = {
+      day: red.s.day,
+      design: 'bow',
+      chosenBy: blue.s.chosen.bow,
+      price: bank - blue.s.bank,
+      remaining: blue.s.bank,
+    }
+    // Hold the gold crystal's confirmation across Blue's ready vote.
+    await node.hover()
+    await sleep(561)
+    await blue.page.click('button[data-ready]')
+    await both(d, (a) => a.s.players[blue.id].ready)
+    mark('ready')
+    await sleep(788)
+    await red.page.mouse.move(80, 860)
+    await sleep(802)
+    await red.page.click('button[data-ready]')
+    await both(d, (a) => a.s.owned.includes('bow') && a.s.day === 5)
+    mark('dawn')
+    log.upgrade.owned = red.s.owned.includes('bow')
+    await sleep(1420)
   }
 }
 
@@ -358,10 +534,13 @@ export const afternoon = {
   collision: { seat: 1, setup: collision },
   window: { setup: windowScene },
   morning: { players: 3, setup: morning },
-  timber: { setup: timber },
+  timber: { seat: 1, setup: timber },
+  falling: { setup: timber },
+  loading: { setup: load },
   orchard: { setup: orchard },
   'pine-cone': { seat: 1, setup: orchard },
   sled: { setup: ride },
+  downhill: { setup: (d, t) => ride(d, t, true) },
   riders: { seat: 1, setup: ride },
   crossing: { players: 3, seat: 2, setup: ride },
 }
