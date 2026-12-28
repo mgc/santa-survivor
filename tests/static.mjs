@@ -125,8 +125,8 @@ try {
     await preview.waitFor()
     await preview.locator('img').evaluate((image) => image.decode())
     assert.equal(
-      await page.getByRole('link', { name: 'Watch on YouTube' }).getAttribute('href'),
-      'https://youtu.be/dSHm_2kt-Ys',
+      await page.getByRole('link', { name: 'Extended gameplay on YouTube' }).getAttribute('href'),
+      'https://youtu.be/EZyBy_Z9c8E',
     )
     assert.ok(requests.some((url) => url.includes('i.ytimg.com/vi_webp/dSHm_2kt-Ys/')))
     const copy = page.getByText(/Make and wrap every toy/)

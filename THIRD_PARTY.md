@@ -1,12 +1,14 @@
 # Credits and licensing
 
-Santa Survivor builds on the supplied One Shift project. Its original elves, mill, paint field, ground marks, controls and graphics checks were retained and expanded. The Blender geometry, rigs, procedural materials, sky and snow shaders, HUD illustrations, window, animation and gameplay code for this version live in `art/` and `src/`. Blender is a build tool. The Linux GPU launcher and persistent track-field technique build on the supplied VM experiments.
+Thank you to dustypalz for game design and play testing.
+
+The Blender geometry, rigs, procedural materials, sky and snow shaders, HUD illustrations, window, animation and gameplay code for this version live in `art/` and `src/`. Blender is a build tool. The Linux GPU launcher and persistent track-field technique build on the supplied VM experiments.
 
 The [art direction guide](docs/README.md#art-direction) collects the visual studies for this project. Neither the game nor its build loads these studies. The Christmas Eve movie uses the four browsers' own game footage and audio with two editorial title cards. See `tests/story.mjs` for the edit.
 
 The separate gameplay trailer uses recordings of the built game, the game’s effects and instrumental masters, and original [title artwork](tests/trailer/plates.mjs). C059 and DejaVu Sans render the trailer lettering. The project does not distribute the fonts. The [edit plan](tests/trailer/plan.mjs) lists the cue timings.
 
-The bear wears a folded gold paper crown modeled from the player's drawing. The banded horns, long tongue and fangs of Santa’s carved mask draw on the Alpine tradition documented by the [Second Face Museum of Cultural Masks](https://www.maskmuseum.org/mask/austria-krampus-7/). The meshes and paint are original to this game. See [art/krampus.py](art/krampus.py) and [art/beasts.py](art/beasts.py).
+The bear and crown are a Potzer original creation. The banded horns, long tongue and fangs of Santa’s carved mask draw on the Alpine tradition documented by the [Second Face Museum of Cultural Masks](https://www.maskmuseum.org/mask/austria-krampus-7/). The meshes and paint are original to this game. See [art/krampus.py](art/krampus.py) and [art/beasts.py](art/beasts.py).
 
 ## Sound and music
 
