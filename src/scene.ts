@@ -1,4 +1,5 @@
 import { arrows } from './archery.ts'
+import { launch, releasedArrow } from './game/bow.ts'
 import { logRise } from './game/timber.ts'
 import { reactions } from './faces/reactions.ts'
 import { lobbyPortrait } from './lobby.ts'
@@ -178,6 +179,7 @@ export async function build(
           toss?.releaseAt,
           waiting,
           logLift,
+          item?.kind === 'bow' ? releasedArrow(s, p, now) ?? launch(s, p, now) : undefined,
         )
         rig.face?.apply(perform[p.i](s, p, actors, now))
         if (item && item.kind !== 'bow') props.inHand(item, rig.load)

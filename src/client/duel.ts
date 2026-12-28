@@ -101,7 +101,7 @@ const wolfHints = {
 }
 function hint(kind: (typeof trials)[number], kit: PracticeKit) {
   if (kind === 'crows' && kit === 'bow')
-    return 'Hold to draw. Aim up and lead the birds. Shoot or dodge three to win.'
+    return 'Hold to draw. Aim near a crow. A green ring leads its flight. Release to shoot, or dodge three dives.'
   if (kind === 'crows' && kit === 'shotgun')
     return 'Shoot crows or avoid their dives to score three points. Aim toward a bird and fire.'
   if (kind === 'crows')

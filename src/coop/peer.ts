@@ -10,7 +10,7 @@ import type { Action, Input } from '../game/player.ts'
 import { createDoc, type GameDoc, Projection } from './state.ts'
 import { beforeStep, MotionStream, type Motion } from './motion.ts'
 
-export type Join = { url: string; room: string; id: string; practice: boolean; bow?: boolean }
+export type Join = { url: string; room: string; id: string; practice: boolean; bow?: 'bear' | 'crows' }
 export type Command =
   | { type: 'input'; data: Input }
   | { type: 'press'; data: Action }
@@ -45,7 +45,7 @@ export async function openPeer(
       game.join(id, now())
       if (practice) drill.outfit(id)
       if (practice && bow) {
-        drill.command(id, { round: game.s.round, foe: 'bear' })
+        drill.command(id, { round: game.s.round, foe: bow })
         game = drill.shift
         drill.command(id, { round: game.s.round, kit: practiceKits.indexOf('bow') })
       }

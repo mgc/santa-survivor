@@ -453,7 +453,7 @@ export function advanceArrows(s: World, times: Map<number, number>) {
       damage = hp - q.hp
     } else if (q && 'crow' in q) {
       s.crows = s.crows.filter((c) => c.id !== q.id)
-      s.corpses.push({ ...crowFall(s, q.crow, source), by: a.owner })
+      s.corpses.push({ ...crowFall(s, q.crow, source, at), by: a.owner })
       if (s.corpses.length > tune.maxCorpses) s.corpses.shift()
       a.impact.crow = q.id
       flash(s, 'crowDown', q, source, { crowId: q.id, height: q.height, victimId: a.owner })

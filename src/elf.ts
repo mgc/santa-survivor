@@ -1,4 +1,5 @@
 import { longbow } from './archery.ts'
+import type { Arrow } from './game/bow.ts'
 import { buildFace, fittedCap, type FaceStyle } from './faces/rig.ts'
 import { cloth } from './cloth.ts'
 import { forInstances } from './scene-draw.ts'
@@ -102,6 +103,7 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
       releaseAt?: number,
       portrait = false,
       logLift = 0,
+      bowShot?: Arrow,
     ) {
       const cheering = victoryAge !== null
       // Stagger the first two leaps, with a bent knee and the other foot
@@ -372,7 +374,7 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
           -0.048 + turn * 0.084,
         )
       }
-      const nock = bow(p, now, yaw, archery)
+      const nock = bow(p, now, yaw, archery, bowShot)
       if (cheering) {
         load.position.set(
           0.512,

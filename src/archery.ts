@@ -9,8 +9,10 @@ import {
   draw,
   embedTime,
   flight,
+  followThrough,
   gripReach,
 } from './game/bow.ts'
+import { diff } from './game/geometry.ts'
 import type { Models } from './models.ts'
 import type { Elf } from './game/player.ts'
 import type { World } from './game/world.ts'
@@ -30,6 +32,16 @@ function painted(g: T.BufferGeometry, color: number) {
 function rod(r: number, length: number, y: number, color: number, tip = r) {
   return painted(new T.CylinderGeometry(tip, r, length, 8).translate(0, y, 0), color)
 }
+function feather(i: number) {
+  // The shaft runs along Y until the assembled arrow is tipped forward.
+  const fin = new T.BoxGeometry(0.013, 0.17, 0.059).translate(0, -0.86, 0.045)
+  const v = fin.attributes.position
+  for (let j = 0; j < v.count; j++) {
+    if (v.getZ(j) > 0.04) v.setY(j, v.getY(j) > -0.86 ? -0.843 : -0.933)
+  }
+  fin.computeVertexNormals()
+  return painted(fin.rotateY((i * 2 * Math.PI) / 3), i === 0 ? 0xff3827 : 0xffedd2)
+}
 // Tip at the origin, fletching along local +Z. Use the same shaft at
 // the string, in flight and sticking out of the snow.
 const shaft = mergeGeometries([
@@ -38,14 +50,7 @@ const shaft = mergeGeometries([
   rod(0.024, 0.035, -0.755, 0xffcd53),
   rod(0.026, 0.04, -0.955, 0xffdb94),
   rod(0.058, 0.135, -0.0675, 0x435669, 0),
-  ...[0, 1, 2].map((i) =>
-    painted(
-      new T.BoxGeometry(0.019, 0.167, 0.092)
-        .translate(0, -0.865, 0.038)
-        .rotateZ((i * 2 * Math.PI) / 3),
-      i === 0 ? 0xff3827 : 0xffedd2,
-    ),
-  ),
+  ...[0, 1, 2].map(feather),
 ]).rotateX(-Math.PI / 2)
 const limb = mergeGeometries([
   rod(0.044, 0.31, 0.155, 0xa3441b, 0.034),
@@ -85,26 +90,32 @@ export function longbow(load: T.Group) {
   const nock = new T.Vector3(),
     tip = new T.Vector3()
   bow.visible = false
-  return (p: Elf, now: number, yaw: number, active: boolean) => {
+  return (p: Elf, now: number, yaw: number, active: boolean, shot?: ReturnType<typeof bowAim>) => {
     bow.visible = active
     if (!active) return
-    const aim = bowAim(p, now)
+    const aim = shot ?? bowAim(p, now)
     const power = draw(p, now)
     const age = p.fireAt ? Math.max(0, now - p.fireAt) : Infinity
     const kick = age < 320 ? p.shotPower * Math.exp(-age * 0.014) : 0
-    const lift = p.drawing
-      ? T.MathUtils.smoothstep(now - p.drawing.at, 0, 225)
+    const drawing = p.drawing && now >= p.drawing.at ? p.drawing : undefined
+    const lift = drawing
+      ? T.MathUtils.smoothstep(now - drawing.at, 0, 225)
       : 1 - T.MathUtils.smoothstep(age, 85, 360)
-    const angle = aim.angle - (p.drawing ? 0 : 0.32 * (1 - lift)) + kick * 0.14
-    load.rotation.set(angle, yaw - aim.yaw, -0.38 - 0.35 * (1 - lift), 'YXZ')
-    load.position.set(bowOffset, bowHeight, 0).applyAxisAngle(up, yaw - aim.yaw)
+    const recover = age < followThrough ? T.MathUtils.smoothstep(age, 90, followThrough) : 0
+    const turn = diff(yaw, aim.yaw) * (1 - recover)
+    const angle =
+      T.MathUtils.lerp(aim.angle, p.angle, recover) -
+      (drawing ? 0 : 0.32 * (1 - lift)) +
+      kick * 0.14
+    load.rotation.set(angle, turn, -0.38 - 0.35 * (1 - lift), 'YXZ')
+    load.position.set(bowOffset, bowHeight, 0).applyAxisAngle(up, turn)
     load.position.addScaledVector(
       tip.copy(back).applyQuaternion(load.quaternion),
       -gripReach + 0.08 * kick,
     )
     const bend = 0.31 * power + 0.06 * kick * Math.sin(age < 320 ? age * 0.095 : 0)
     nock.set(0, 0, nockDistance(power) + 0.085 * kick * Math.cos(age < 320 ? age * 0.083 : 0))
-    arrow.visible = age >= 300
+    arrow.visible = age >= followThrough
     arrow.position.copy(nock)
     arrow.position.z -= shaftLength
     for (const { wood, string, side } of limbs) {

@@ -1,41 +1,41 @@
 {
   "source": "Real-time gameplay recorded in the practice room. Music off, game audio on. Resets cut.",
   "gainDb": 3,
-  "seconds": 17.28,
+  "seconds": 21.8,
   "cuts": [
     {
       "time": 0,
-      "length": 10.32,
+      "length": 10.28,
       "shot": "light",
       "player": "red",
-      "videoSeek": 5.757,
-      "soundSeek": 1.001
+      "videoSeek": 5.274,
+      "soundSeek": 1.028
     },
     {
-      "time": 10.32,
-      "length": 3.84,
+      "time": 10.28,
+      "length": 3.64,
       "shot": "snow",
       "player": "red",
-      "videoSeek": 18.434,
-      "soundSeek": 13.678
+      "videoSeek": 17.907,
+      "soundSeek": 13.661
     },
     {
-      "time": 14.16,
-      "length": 3.12,
+      "time": 13.92,
+      "length": 7.88,
       "shot": "sky",
       "player": "red",
-      "videoSeek": 23.568,
-      "soundSeek": 18.812
+      "videoSeek": 22.768,
+      "soundSeek": 18.522
     }
   ],
   "run": {
     "marks": {
-      "bear": 1798415891520,
-      "bearEnd": 1798415901838,
-      "snow": 1798415904197,
-      "snowEnd": 1798415908046,
-      "birds": 1798415909331,
-      "birdsEnd": 1798415912447
+      "bear": 1798417767065,
+      "bearEnd": 1798417777337,
+      "snow": 1798417779698,
+      "snowEnd": 1798417783334,
+      "birds": 1798417784559,
+      "birdsEnd": 1798417792447
     },
     "errors": []
   }

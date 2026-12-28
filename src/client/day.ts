@@ -1,7 +1,7 @@
-import { launch, draw, flight, arrowSpeed, trace, maxFlight } from '../game/bow.ts'
+import { launch, draw, flight, arrowSpeed, trace, maxFlight, releasedArrow } from '../game/bow.ts'
 import { beltNumber, keyHint, keyName } from './keys.ts'
 import { recovery, melee, combatNear } from '../game/duel.ts'
-import { Vector3, type Camera } from 'three'
+import { MathUtils, Vector3, type Camera } from 'three'
 import { exposed } from './aim.ts'
 import { isToolWeapon, shotTargets, weaponStats, type AttackItem } from '../game/damage.ts'
 import { bearing, clamp, diff, dist, type Vec } from '../game/geometry.ts'
@@ -793,7 +793,9 @@ export function dayView(camera: Camera, paper: { readonly current: Finish }) {
     const opponent = slapTarget(p, s)
     const held = p.hand?.kind
     const weapon = isToolWeapon(held) ? held : weapons.find((k) => k === held)
-    const arrow = weapon === 'bow' ? launch(s, p, now) : undefined
+    const released = weapon === 'bow' ? releasedArrow(s, p, now) : undefined
+    const flying = released?.impact ? undefined : released
+    const arrow = weapon === 'bow' ? flying ?? launch(s, p, now) : undefined
     const impact = arrow && trace(s, arrow, 0, maxFlight)
     const hits = arrow
       ? impact?.target
@@ -820,15 +822,21 @@ export function dayView(camera: Camera, paper: { readonly current: Finish }) {
       : ''
     html(help, caution + directions(s, p, elapsed, muted, guiding, opponent, weapon, q, !!swing))
     cursor.classList.toggle('archery', !!arrow)
+    cursor.classList.toggle(
+      'tracking',
+      !!(impact?.target && 'crow' in impact.target && p.drawing?.crow === impact.target.id),
+    )
     if (arrow) {
-      const power = draw(p, now)
+      const power = flying?.power ?? draw(p, now)
       // Project the real impact to account for the over-shoulder camera.
-      // Sight distant sky shots along the outgoing arc, not the far landing.
+      // As the bow rises, bring the free sight in to canopy height to
+      // reduce parallax when a bird passes just above the archer.
       const speed = arrowSpeed(arrow)
+      const sightRange = 8 - 4.3 * MathUtils.smoothstep(arrow.angle, 0.72, 1.16)
       const aim =
         impact && (impact.target || impact.ms * speed < 18000)
           ? impact.point
-          : flight(arrow, 8000 / speed)
+          : flight(arrow, (1000 * sightRange) / speed)
       v.set(aim.x, aim.y, aim.z).project(camera)
       cursor.style.left = (1 + v.x) * 50 + '%'
       cursor.style.top = (1 - v.y) * 50 + '%'

@@ -4,6 +4,7 @@ import * as T from 'three'
 import { arrowMount, arrows, longbow } from '../src/archery.ts'
 import {
   arrowSpeed,
+  bowHeight,
   bowAim,
   drawTime,
   embedTime,
@@ -11,12 +12,16 @@ import {
   launch,
   maxAngle,
   maxFlight,
+  releasedArrow,
+  trackCrow,
   trace,
 } from '../src/game/bow.ts'
+import { crowPosition } from '../src/game/crow-flight.ts'
+import { bearing, dist } from '../src/game/geometry.ts'
 import { spawnEnemy } from '../src/game/combat.ts'
 import { shotTargets, weaponStats } from '../src/game/damage.ts'
 import { speed } from '../src/game/movement.ts'
-import { elevation } from '../src/game/terrain.ts'
+import { elevation, timber } from '../src/game/terrain.ts'
 import { replica } from './replica.ts'
 import { Trial } from './simulation.ts'
 
@@ -136,6 +141,101 @@ test('the displayed arrow tip and direction coincide with launch at different el
           .distanceTo(new T.Vector3(expected.x, expected.y, expected.z)) < 1e-6,
       )
     }
+})
+
+test('all three feathers sit on the tail of the shaft', () => {
+  const grip = new T.Group()
+  longbow(grip)
+  const tip = grip.getObjectByName('Nocked arrow') as T.Mesh
+  const v = tip.geometry.attributes.position
+  const fins = new Set<number>()
+  for (let i = 0; i < v.count; i++) {
+    const radius = Math.hypot(v.getX(i), v.getY(i))
+    assert(radius < 0.08, 'no floating parts outside the shaft and feathers')
+    if (radius < 0.065) continue
+    assert(v.getZ(i) > 0.76 && v.getZ(i) < 0.96)
+    fins.add(Math.round((Math.atan2(v.getX(i), v.getY(i)) * 3) / (2 * Math.PI)))
+  }
+  assert.equal(fins.size, 3)
+})
+
+function circlingCrow(power: number) {
+  const t = yard()
+  const { s, a } = t
+  t.by('a', timber, 1, 5)
+  const epoch = s.now + drawTime * power
+  const bird = { id: 1, mode: 'circle' as const, epoch, start: s.now, end: 0 }
+  s.crows = [bird]
+  const q = crowPosition(bird, epoch)
+  const yaw = bearing(a, q) + 0.05
+  const angle = Math.atan2(q.y + elevation(q.x, q.z) - elevation(a.x, a.z) - bowHeight, dist(a, q))
+  t.ok('a', 'draw', { angle }, yaw, 0)
+  t.advance(drawTime * power)
+  return t
+}
+
+test('the nocked arrow and sight lead the same crow that the shot hits between ticks', () => {
+  for (const power of [0.6, 1]) {
+    const t = circlingCrow(power)
+    const { s, a } = t
+    trackCrow(s, a)
+    assert.equal(a.drawing?.crow, 1)
+    const preview = launch(s, a, s.now)
+    const hit = trace(s, preview, 0, maxFlight)!
+    assert(hit.target && 'crow' in hit.target && hit.target.id === 1)
+    assert(Math.abs(preview.yaw - a.yaw) > 0.2)
+    const root = new T.Group(),
+      grip = new T.Group()
+    root.add(grip)
+    root.position.set(a.x, elevation(a.x, a.z), a.z)
+    root.rotation.y = -a.yaw
+    longbow(grip)(a, s.now, a.yaw, true, preview)
+    const tip = grip.getObjectByName('Nocked arrow')!
+    const pos = flight(preview, 0)
+    assert(
+      tip.getWorldPosition(new T.Vector3()).distanceTo(new T.Vector3(pos.x, pos.y, pos.z)) < 1e-6,
+    )
+
+    t.ok('a', 'loose', {}, a.yaw, 0)
+    const [arrow] = Object.values(s.arrows)
+    assert.deepEqual(arrow, { ...preview, id: arrow.id })
+    assert.equal(releasedArrow(s, a, s.now + 90), arrow)
+    t.advance(800)
+    assert.equal(releasedArrow(s, a, s.now), undefined)
+    assert.equal(arrow.impact?.crow, 1)
+    assert.equal(s.corpses.at(-1)?.at, arrow.impact?.at)
+    assert(Math.abs(arrow.impact!.at - arrow.at - hit.ms) < 0.1)
+    assert.equal(s.crows.length, 0)
+  }
+})
+
+test('tracking survives a short delay, releases on turning away, and respects cover', () => {
+  const t = circlingCrow(1)
+  const { s, a } = t
+  trackCrow(s, a)
+  t.advance(200)
+  trackCrow(s, a)
+  assert.equal(a.drawing?.crow, 1)
+  a.yaw += Math.PI
+  trackCrow(s, a)
+  assert.equal(a.drawing?.crow, undefined)
+  assert.equal(launch(s, a, s.now).yaw, a.yaw)
+
+  const blocked = circlingCrow(1)
+  const p = blocked.a
+  blocked.s.defenses.push({
+    kind: 'barricade',
+    hp: 100,
+    x: p.x,
+    z: p.z - 0.35,
+    yaw: 0,
+    id: ++blocked.s.serial,
+    hitAt: 0,
+    fireAt: 0,
+  })
+  trackCrow(blocked.s, p)
+  assert.equal(p.drawing?.crow, undefined)
+  assert.deepEqual(shotTargets(blocked.s, p, 'bow'), [])
 })
 
 test('gravity, pitch and moving targets determine the hit, even across a long tick', () => {

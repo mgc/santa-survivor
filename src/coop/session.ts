@@ -61,7 +61,7 @@ export class Session {
       const params = new URLSearchParams(location.search)
       const practice = params.has('practice')
       addEventListener('pagehide', this.close, { once: true })
-      const bow = practice && params.has('bow')
+      const bow = params.has('bow') ? (params.get('bow') === 'crows' ? 'crows' : 'bear') : undefined
       this.worker.postMessage({ room, id, url, practice, bow })
     })
   }

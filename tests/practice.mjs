@@ -1,16 +1,4 @@
-import {
-  arrowSpeed,
-  bowHeight,
-  bowOffset,
-  drawTime,
-  gravity,
-  gripReach,
-  neutralAngle,
-  nockDistance,
-  shaftLength,
-} from '../src/game/bow.ts'
-import { crowPosition } from '../src/game/crow-flight.ts'
-import { elevation } from '../src/game/terrain.ts'
+import { drawTime } from '../src/game/bow.ts'
 import { browserGame } from './browser-game.mjs'
 import { agree, assert, dist, driver, fit, key, keys, look, shot, until } from './driver.mjs'
 import { practiceKits, melee } from '../src/game/duel.ts'
@@ -193,35 +181,16 @@ try {
   await page.locator('.duel-actions').filter({ hasText: 'Hold to draw' }).waitFor()
   for (const shooter of [red, blue]) {
     await start()
-    // The bow needs a lead on the rising bird. The shotgun can fire immediately.
+    // Aim up and to the left. Use only the visible ring to time the
+    // release, with no access to flight coordinates or future positions.
     if (shooter === red) {
-      await page.keyboard.down('c')
-      await until(() => red.p.drawing && red.s.now - red.p.drawing.at >= drawTime + 40)
-      const bird = red.s.crows[1]
-      let t = 0.2,
-        yaw,
-        angle
-      for (let i = 0; i < 4; i++) {
-        const target = crowPosition(bird, red.s.now + 55 + t * 1000)
-        const d = dist(red.p, target)
-        yaw = Math.atan2(target.x - red.p.x, red.p.z - target.z) - Math.asin(bowOffset / d)
-        angle = Math.atan2(
-          target.y +
-            elevation(target.x, target.z) -
-            bowHeight -
-            elevation(red.p.x, red.p.z) +
-            (gravity * t * t) / 2,
-          d,
-        )
-        t =
-          (d / Math.cos(angle) - gripReach - shaftLength + nockDistance(1)) /
-          arrowSpeed({ power: 1 })
-      }
+      const before = await page.evaluate(() => window.readCues().length)
       await page.mouse.move(640, 410)
       await page.mouse.down()
-      await page.mouse.move(640 + yaw / 0.004, 410 - (angle - neutralAngle) / 0.003)
-      await page.keyboard.up('c')
+      await page.mouse.move(443, 166, { steps: 18 })
+      await page.waitForSelector('#dot.archery.full.tracking')
       await page.mouse.up()
+      await checkArrow(before)
     } else await key(shooter, 'c')
     await agree(
       d.crew,
@@ -235,8 +204,21 @@ try {
     for (const a of d.crew)
       assert.deepEqual(
         a.s.crows.map((c) => c.id),
-        [0, 2],
+        shooter === red ? [1, 2] : [0, 2],
       )
+    if (shooter === red) {
+      // Keep the same aim. The two remaining birds will cross it in turn.
+      for (const remaining of [1, 0]) {
+        const before = await page.evaluate(() => window.readCues().length)
+        await page.keyboard.down('c')
+        await page.waitForSelector('#dot.archery.full.tracking', { timeout: 11000 })
+        await page.keyboard.up('c')
+        await checkArrow(before)
+        await agree(d.crew, (a) => a.s.crows.length === remaining)
+      }
+      await stage('won')
+      console.log('✓ Three shots on the green ring cleared all three crows on both clients')
+    }
     await reset()
     await agree(
       d.crew,

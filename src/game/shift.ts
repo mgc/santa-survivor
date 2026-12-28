@@ -10,7 +10,7 @@ import {
   swings,
   combatNear,
 } from './duel.ts'
-import { minAngle, maxAngle } from './bow.ts'
+import { minAngle, maxAngle, trackCrow } from './bow.ts'
 import { Felling } from './felling.ts'
 import { angle, clamp, diff } from './geometry.ts'
 import { stationAt, use } from './interaction.ts'
@@ -566,6 +566,7 @@ export class Shift {
       p.ack = u.seq
       if (now - u.at > tune.inputTimeout) u.x = u.z = 0
       walk(p, u, 1 / tune.hz, players, s)
+      if (p.drawing) trackCrow(s, p)
     }
     syncStacks(s)
     if (this.coordinator && !s.mill.running && s.mill.queue.length) start(s)

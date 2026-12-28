@@ -13,3 +13,4 @@ const site = await preview({
   preview: { host: '127.0.0.1', port, strictPort: true },
 })
 console.log(site.resolvedUrls.local[0] + '?practice&bow')
+console.log(site.resolvedUrls.local[0] + '?practice&bow=crows')

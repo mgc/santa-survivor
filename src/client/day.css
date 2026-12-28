@@ -925,6 +925,11 @@
   background: #ffe884;
   box-shadow: 0 0 8px 2px #ffbd41;
 }
+#dot.aim.archery.tracking {
+  outline: 2px solid #7bffcb;
+  outline-offset: 0.62rem;
+  box-shadow: 0 0 0 0.83rem #10253680;
+}
 #dot.aim.archery:not(.risk)::before {
   content: attr(data-damage);
   position: absolute;

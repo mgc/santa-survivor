@@ -397,7 +397,7 @@ export class Follow {
           away * 0.86 + 6 * Math.cos(p.angle ?? 0),
         ) -
           0.025 -
-          0.23 * raised,
+          0.34 * raised,
         this.archery,
       ),
       // The open snow is slightly right of center between letter and roster.

@@ -39,7 +39,7 @@ export type Elf = Vec & {
   guardItem: number
   dodgeAt: number
   dodgeYaw: number
-  drawing: { at: number; item: number } | null
+  drawing: { at: number; item: number; crow?: number } | null
   angle: number
   shotPower: number
   fireAt: number
