@@ -49,15 +49,21 @@ export type Tool = (typeof tools)[number]
 export type Weapon = (typeof weapons)[number]
 export type DefenseKind = (typeof defenses)[number]
 export type Gear = (typeof gearIds)[number]
-export const foods = ['popsicle', 'iceCream', 'hotdog', 'handJam'] as const
+export const foods = ['popsicle', 'iceCream', 'hotdog', 'bearrito', 'handJam'] as const
 export type Food = (typeof foods)[number]
 export function isFood(kind?: string): kind is Food {
   return foods.some((k) => k === kind)
 }
-export type KitchenSupply = 'snowball' | 'meat'
+export type KitchenSupply = 'snowball' | 'meat' | 'bearMeat'
 export function supplyQuantity(k: KitchenSupply, n: number) {
-  const unit = k === 'meat' ? 'block' : 'snowball'
-  return n + ' ' + unit + (n === 1 ? '' : 's') + (k === 'meat' ? ' of wolf meat' : '')
+  const unit = k === 'snowball' ? 'snowball' : 'block'
+  return (
+    n +
+    ' ' +
+    unit +
+    (n === 1 ? '' : 's') +
+    (k === 'snowball' ? '' : ' of ' + gearNames[k].toLowerCase())
+  )
 }
 
 export const gearNames: Record<Gear | KitchenSupply | Food, string> = {
@@ -76,8 +82,10 @@ export const gearNames: Record<Gear | KitchenSupply | Food, string> = {
   popsicle: 'Berry popsicle',
   iceCream: 'Ice cream cone',
   hotdog: 'Hotdog',
+  bearrito: 'Bearrito',
   handJam: 'Hand Jam',
   meat: 'Wolf meat',
+  bearMeat: 'Bear meat',
   barricade: 'Barricade',
   trap: 'Trap',
   turret: 'Turret',

@@ -4,7 +4,7 @@ import { bearing, dist, forward } from '../src/game/geometry.ts'
 import { target, toolSite } from '../src/game/interaction.ts'
 import { free } from '../src/game/movement.ts'
 import { tune } from '../src/game/rules.ts'
-import { elevation, limits } from '../src/game/terrain.ts'
+import { elevation, limits, timber } from '../src/game/terrain.ts'
 import {
   alongBole,
   boleLength,
@@ -99,6 +99,31 @@ test('the first piece and notch survive a change of cutter, and falling wood can
   assert.equal(logRise(s, t.b), 0)
   assert.equal(logRise(s, s.dropped[0]), 0)
   assert(!timberTarget(s, site, site) || dist(timberTarget(s, site, site)!, site) > 1)
+})
+
+test('the four clearings east of Timber Run each have room to fell an oak and harvest sixteen logs', () => {
+  const t = new Trial()
+  const { a, s } = t
+  const oaks = timberSites.filter((q) => q.x > timber.x + 12 && Math.abs(q.z - timber.z) < 7)
+  assert.equal(oaks.length, 4)
+  a.hand = { kind: 'axe', id: ++s.serial }
+  for (const oak of oaks) {
+    const strike = () => t.ok('a', 'click', { choice: oak.id }, a.yaw, tune.chopDelay)
+    t.by('a', oak)
+    assert(free(a, tune.radius, s))
+    assert.equal(toolSite(a, target(a, s)), oak.id)
+    strike()
+    t.fellNotched('a', oak)
+    const fall = s.timber[oak.id].fall!
+    t.by('a', alongBole(fall.rest, fall.yaw, 0.5), 1.48, 0)
+    assert(free(a, tune.radius, s))
+    for (let i = 0; i < 15; i++) {
+      assert.equal(toolSite(a, target(a, s)), oak.id)
+      strike()
+    }
+    assert.equal(s.patches[oak.id], 0)
+    assert.equal(s.dropped.filter((d) => d.source === oak.id).length, 16)
+  }
 })
 
 test('beside intersecting logs, E picks up loose wood while C still names the aimed log', () => {
@@ -288,8 +313,9 @@ test('every stick tree settles on local terrain with a usable trunk that shrinks
 
 // Exercise every five-degree notch orientation around each tree,
 // especially the convex shoulders of the ridges around Timber Run.
-test('720 cuts settle on the snow with a rigid trunk, a bounded rebound and the exact notch bearing', () => {
+test('every big tree settles on the snow with a rigid trunk, bounded rebound and exact notch bearing', () => {
   const { s } = new Trial()
+  assert.equal(timberSites.length, 14)
   for (const tree of timberSites) {
     for (let i = 0; i < 72; i++) {
       const yaw = (i * Math.PI) / 36

@@ -1,6 +1,8 @@
 import * as T from 'three'
 import { center } from './faces/geometry.ts'
 import { buildFace, fittedCap } from './faces/rig.ts'
+import { crownMount } from './crown.ts'
+import { crownFor, type World } from './game/world.ts'
 import { features, targets } from './faces/head.ts'
 import { contact, Models, random } from './models.ts'
 import type { Elf } from './game/player.ts'
@@ -219,10 +221,10 @@ export function holiday(m: Models, expressive = true) {
         i % 2 ? -0.728 : -0.652,
       )
     }
-    return { chair, upper }
+    return { chair, upper, wear: crownMount(m, cap.parent!, cap) }
   })
   const pivot = new T.Vector3()
-  return (people: Elf[], t: number, camera: T.PerspectiveCamera) => {
+  return (world: World, people: Elf[], t: number, camera: T.PerspectiveCamera) => {
     m.daylight.value = 1
     m.lamps.value = 0 // This scene shares the elves, far from the workshop.
     const n = people.length
@@ -273,7 +275,8 @@ export function holiday(m: Models, expressive = true) {
       .slice()
       .sort((a, b) => a.i - b.i)
       .forEach((p, j) => {
-        const { chair, upper } = guests[p.i]
+        const { chair, upper, wear } = guests[p.i]
+        wear(crownFor(world, p))
         chair.visible = true
         chair.position.set(
           left + j * 1.114,

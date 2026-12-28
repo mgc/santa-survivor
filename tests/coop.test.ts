@@ -729,61 +729,80 @@ test('a room names itself and its package for Patchwork, and gameplay leaves tha
   assert.deepEqual(A.toJS(next)['@patchwork'], { type, suggestedImportUrl })
 })
 
-for (const lethal of [true, false]) {
-  test(
-    'one wolf yields one cut after concurrent ' + (lethal ? 'killing blows' : 'combined damage'),
-    () => {
-      const host = room()
-      const wolf = spawnEnemy(host.s, 'wolf', { x: 1.7, z: 6 })
-      const base = A.from(createDoc(host, 'red'))
-      const red = new Projection()
-      red.remember(host)
-      const { replica, projection: blue } = peer(base)
-      const target = replica.s.enemies.find((e) => e.id === wolf.id)!
-      Object.assign(target, { x: wolf.x, z: wolf.z })
-      const damage = lethal ? wolf.hp : Math.ceil(wolf.hp * 0.58)
-      strike(host.s, wolf, damage, host.s.players.red)
-      strike(replica.s, target, damage, replica.s.players.blue)
-      const merged = A.merge(commit(base, red, host), commit(A.clone(base), blue, replica))
-      red.read(host, merged, 151)
-      const resolved = commit(merged, red, host)
-      blue.read(replica, resolved, 200)
-      const late = peer(resolved)
-      for (const game of [host, replica, late.replica]) {
-        assert(!game.s.enemies.some((e) => e.id === wolf.id))
-        const meat = game.s.dropped.filter((d) => d.item.kind === 'meat')
-        assert.equal(meat.length, 1)
-        assert.equal(meat[0].item.id, wolf.id)
-        assert.equal(meat[0].from.z, 6)
-      }
-      assert.equal(resolved.world.dropped.length, 1)
-      assert.equal(late.projection.changes(late.replica).length, 0)
-    },
-  )
-}
+for (const kind of ['wolf', 'bear'] as const)
+  for (const lethal of [true, false]) {
+    test(
+      'one ' +
+        kind +
+        ' yields one reward after concurrent ' +
+        (lethal ? 'killing blows' : 'combined damage'),
+      () => {
+        const host = room()
+        const animal = spawnEnemy(host.s, kind, { x: 1.7, z: 6 })
+        const base = A.from(createDoc(host, 'red'))
+        const red = new Projection()
+        red.remember(host)
+        const { replica, projection: blue } = peer(base)
+        const target = replica.s.enemies.find((e) => e.id === animal.id)!
+        Object.assign(target, { x: animal.x, z: animal.z })
+        const damage = lethal ? animal.hp : Math.ceil(animal.hp * 0.58)
+        strike(host.s, animal, damage, host.s.players.red)
+        replica.s.now = host.s.now + 1
+        strike(replica.s, target, damage, replica.s.players.blue)
+        const merged = A.merge(commit(base, red, host), commit(A.clone(base), blue, replica))
+        red.read(host, merged, 151)
+        const resolved = commit(merged, red, host)
+        blue.read(replica, resolved, 200)
+        const late = peer(resolved)
+        for (const game of [host, replica, late.replica]) {
+          assert(!game.s.enemies.some((e) => e.id === animal.id))
+          const meat = game.s.dropped.filter(
+            (d) => d.item.kind === (kind === 'wolf' ? 'meat' : 'bearMeat'),
+          )
+          assert.equal(meat.length, 1)
+          assert.equal(meat[0].item.id, animal.id)
+          assert.equal(meat[0].from.z, 6)
+          assert.deepEqual(game.s.crowns, host.s.crowns)
+          assert.equal(Object.keys(game.s.crowns).length, kind === 'wolf' ? 0 : 1)
+          if (kind === 'bear') {
+            const { by } = game.s.crowns[animal.id]
+            assert(lethal ? by === 'red' || by === 'blue' : by === 'blue')
+          }
+        }
+        assert.equal(resolved.world.dropped.length, 1)
+        assert.equal(late.projection.changes(late.replica).length, 0)
+      },
+    )
+  }
 
-test('concurrent cooks using the same cut of wolf meat keep one hotdog across the room', () => {
-  const host = room()
-  const cut = { kind: 'meat' as const, id: ++host.s.serial }
-  host.s.shelf.push(cut)
-  const base = A.from(createDoc(host, 'red'))
-  const cook = (id: string, serial: number) => {
-    const { replica, projection } = peer(base)
-    replica.s.serial = serial
-    const p = replica.s.players[id]
-    Object.assign(p, { x: kitchen.x, z: 1 })
-    assert.equal(craft(replica.s, p, 'hotdog', 1, 'kitchen'), undefined)
-    return commit(A.clone(base), projection, replica)
-  }
-  const doc = A.merge(cook('red', 1500), cook('blue', 2000))
-  const { replica, projection } = peer(doc)
-  for (const s of [replica.s, peer(commit(doc, projection, replica)).replica.s]) {
-    assert(!s.shelf.length)
-    const held = Object.values(s.players).flatMap((p) => (p.hand ? [p.hand] : []))
-    assert.deepEqual(held, [{ kind: 'hotdog', id: cut.id }])
-    assert(!s.dropped.length)
-  }
-})
+for (const [kind, meal] of [
+  ['meat', 'hotdog'],
+  ['bearMeat', 'bearrito'],
+] as const) {
+  test('concurrent cooks sharing one cut keep one ' + meal, () => {
+    const host = room()
+    const cut = { kind, id: ++host.s.serial }
+    host.s.stock.berry = 3
+    host.s.shelf.push(cut)
+    const base = A.from(createDoc(host, 'red'))
+    const cook = (id: string, serial: number) => {
+      const { replica, projection } = peer(base)
+      replica.s.serial = serial
+      const p = replica.s.players[id]
+      Object.assign(p, { x: kitchen.x, z: 1 })
+      assert.equal(craft(replica.s, p, meal, 1, 'kitchen'), undefined)
+      return commit(A.clone(base), projection, replica)
+    }
+    const doc = A.merge(cook('red', 1500), cook('blue', 2000))
+    const { replica, projection } = peer(doc)
+    for (const s of [replica.s, peer(commit(doc, projection, replica)).replica.s]) {
+      assert(!s.shelf.length)
+      const held = Object.values(s.players).flatMap((p) => (p.hand ? [p.hand] : []))
+      assert.deepEqual(held, [{ kind: meal, id: cut.id }])
+      assert(!s.dropped.length)
+    }
+  })
+}
 
 test('Hand Jam healing reaches the host and late joiners without streaming regeneration', () => {
   const host = room()

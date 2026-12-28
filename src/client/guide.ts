@@ -102,15 +102,17 @@ function stackSize(s: World, p: Elf) {
   return count
 }
 function boughTip(s: World, p: Elf, size: number, need: number, crew: number) {
-  if (crew < need)
+  const jumping = size === 1 && need === 2 && p.jumpUntil > s.now
+  if (!jumping && crew < need)
     return need === 2
-      ? 'Press I to invite a friend for pinecones.'
+      ? 'Eat a hotdog to jump for pinecones or press I to invite a friend.'
       : 'Invite more elves for this high branch.'
   if (size > need) return 'Q to climb down · This branch takes ' + need + ' elves.'
   if (p.hand && p.hand.kind !== 'bundle' && !canStow(p.hand))
     return 'Free your hands before gathering pinecones.'
   if (p.hand?.kind === 'bundle' && p.hand.items.length >= capacity(p, s.now))
     return 'Unload at the chest or a sled before picking more.'
+  if (jumping) return 'Jump with Space and press E at the top to pick pinecones.'
   if (size < need) {
     if (need > 2) return 'Stack ' + need + ' elves with Q. The top elf picks with E.'
     if (p.hand) return 'Ask an empty-handed friend to lift you with Q.'
@@ -160,7 +162,13 @@ export function destination(
         ...mark(
           site,
           k,
-          branch ? branches[branch] : site.high ? label + ' · ' + n + ' elves' : label,
+          branch
+            ? branches[branch]
+            : site.high === 1 && size === 1 && p.jumpUntil > s.now
+              ? 'Pinecone · High jump'
+              : site.high
+                ? label + ' · ' + n + ' elves'
+                : label,
           need,
         ),
         tool: site.tool,

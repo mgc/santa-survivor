@@ -237,8 +237,10 @@ export async function openPeer(
       }
     }
     game.step(t)
-    const packet = stream.frame(game, id, before)
+    // Resolving merged damage can create a final hit and a falling animal.
+    // Include those events in this tick's motion packet.
     const edits = projection.changes(game)
+    const packet = stream.frame(game, id, before)
     if (edits.length)
       update((doc) => {
         for (const edit of edits) edit(doc)

@@ -63,7 +63,20 @@ try {
       ['strike', 'elf-cry'],
     )
   }
-  await until(() => dist(blue.p, blue.p.trap) > 0.5, 3300, 'trap opens')
+  const jaws = blue.p.trap
+  assert.equal(jaws.until - blue.s.defenses[0].fireAt, 10000)
+  t.pose(0, jaws.x - 1.45, jaws.z, Math.PI / 2)
+  await red.page.locator('#prompt').filter({ hasText: 'Free Blue from trap' }).waitFor()
+  await red.page.keyboard.down('e')
+  await blue.page
+    .locator('#warning')
+    .filter({ hasText: 'Red is freeing you' })
+    .waitFor({ timeout: 1600 })
+  await both((q) => !q.s.players[blue.p.id].trap, 'rescued on both clients')
+  await red.page.keyboard.up('e')
+  assert.equal(blue.p.hp, 60)
+  assert(blue.s.now < jaws.until)
+  await until(() => dist(blue.p, jaws) > 0.5, 3300, 'trap opens')
   await keys(blue)
   t.change((s) => {
     const v = { ...s.defenses[0], x: 4, id: ++s.serial, fireAt: 0 }

@@ -628,6 +628,16 @@
   }
 }
 
+.kitchen .recipe-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 0.65rem;
+}
+#modal .kitchen .entry h4,
+.kitchen .entry .negative {
+  margin: 0;
+}
 .kitchen .ingredients,
 .kitchen .ingredients button,
 .kitchen .ingredients span {
@@ -667,15 +677,19 @@
 #modal .kitchen .sidebar .line {
   justify-content: start;
   gap: 0.5rem;
+  padding-block: 0.31rem;
+}
+.kitchen .small + .small {
+  margin-top: 0.32rem;
 }
 #modal .kitchen .line b {
   margin-left: auto;
   color: var(--gold);
 }
-/* Leave room for all four shortage messages on a widescreen display. */
+/* Keep all five recipes in view on a widescreen display. */
 @media (min-aspect-ratio: 5/3) {
   #modal .kitchen .entry {
-    padding-block: 0.29rem;
+    padding-block: 0.22rem;
   }
   #modal .kitchen .ingredients {
     margin-bottom: 0.16rem;

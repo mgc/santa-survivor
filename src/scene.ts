@@ -16,7 +16,7 @@ import { guardRanks } from './guard-ranks.ts'
 import { visitor } from './visitor.ts'
 import * as T from 'three'
 import { spawn } from './game/yard.ts'
-import { live, online, projectiles, type World } from './game/world.ts'
+import { crownFor, live, projectiles, type World } from './game/world.ts'
 import type { Guide } from './client/guide.ts'
 import { freezing, nearbyHole } from './game/ice.ts'
 import type { Elf } from './game/player.ts'
@@ -152,6 +152,7 @@ export async function build(
           const rig = avatars[p.i]
           rig.update(p, now, dt, guests, p.hand, null, live(s) ? fx.floorStep : undefined)
           rig.face?.apply(perform[p.i](s, p, guests, now))
+          rig.wear(crownFor(s, p))
           if (p.hand && p.hand.kind !== 'bow') props.inHand(p.hand, rig.load)
         }
         props.floorItems(s, now, people[0], parent)
@@ -164,14 +165,11 @@ export async function build(
       // Render the loft through its own lens. Leave the chase camera and
       // the valley's snow and shadow buffers untouched until dawn.
       if (s.phase === 'snowflake') {
-        const seats = online(s)
-          .map((p) => p.i)
-          .sort((a, b) => a - b)
-        loft.update(reducedMotion.matches ? 2 : age, seats, camera.aspect)
+        loft.update(reducedMotion.matches ? 2 : age, s, camera.aspect)
         renderer.render(loft.scene, loft.camera)
         return null
       }
-      if (s.phase === 'vacation') return vacation(people, age, camera)
+      if (s.phase === 'vacation') return vacation(s, people, age, camera)
       const { cinema, actors: cast } = endings(s, people, age, camera)
       const waiting = s.phase === 'waiting'
       const actors = waiting ? lobbyPortrait(people, camera.position) : cast
@@ -234,6 +232,7 @@ export async function build(
           !cinema ? nearbyHole(s, p) : null,
         )
         rig.face?.apply(perform[p.i](s, p, actors, now))
+        rig.wear(crownFor(s, p), cinema ? Infinity : now)
         if (item && item.kind !== 'bow') props.inHand(item, rig.load)
       }
       if (live(s) || s.blood.length) trail.update(s, now, dt)

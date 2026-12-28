@@ -176,6 +176,8 @@ export function strike(
     spill(s, e, hp - e.hp, from)
   const { x, z } = e
   e.hitAt = s.now
+  const by = automatic ? undefined : attacker(from)
+  if (e.kind === 'bear') e.hitBy = by
   const wolfDeath = e.kind === 'wolf' && !e.hp
   if (wolfDeath || cue?.kind !== 'snow')
     flash(
@@ -206,20 +208,27 @@ export function strike(
     }
   }
   if (!e.hp && e.kind !== 'santa') {
-    // One cut per wolf. Reuse the unique creature ID, so two peers landing
+    // One cut per animal. Reuse the unique creature ID, so two peers landing
     // the last blow at once still refer to the same piece of meat.
-    if (wolfDeath && !s.drill) {
+    if (e.kind === 'bear' && by && s.players[by])
+      s.crowns[e.id] = { by, at: s.now, x, z, yaw: e.yaw }
+    if ((wolfDeath || e.kind === 'bear') && !s.drill) {
       s.dropped.push({
-        ...landing({ aim: e.yaw }, e, s),
+        ...landing(
+          { aim: e.yaw },
+          e,
+          s,
+          undefined,
+          wolfDeath ? undefined : [2, 1.7, 1.4, 1.14, 0.85],
+        ),
         at: s.now,
         from: { x: e.x, z: e.z },
-        item: { kind: 'meat', id: e.id },
+        item: { kind: wolfDeath ? 'meat' : 'bearMeat', id: e.id },
       })
     }
     // Keep the new position reached by the normal obstacle-resolved push.
     // Reconstruct a side fall even if the final shot was head on.
     const lateral = Math.sin(bearing({ x, z }, from) - e.yaw)
-    const by = automatic ? undefined : attacker(from)
     s.corpses.push({
       ...(by ? { by } : {}),
       id: e.id,

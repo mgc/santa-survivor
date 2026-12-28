@@ -4,7 +4,8 @@ import * as T from 'three'
 import { clamp, dist, type Vec } from './game/geometry.ts'
 import { type Elf } from './game/player.ts'
 import type { Melee } from './game/duel.ts'
-import { projectiles, type World } from './game/world.ts'
+import { crownFor, live, projectiles, type World } from './game/world.ts'
+import { crownFlight } from './crown.ts'
 import { mill, chest, tree, wrap } from './game/yard.ts'
 import { attackSpec, coalFlight, santaTempo } from './game/combat.ts'
 import { timberEffects } from './timber-effects.ts'
@@ -15,7 +16,6 @@ import { tallyCues } from './client/tally-timing.ts'
 import { elevation } from './game/terrain.ts'
 import { ice, nearbyHole, onIce, sheets, weakIce } from './game/ice.ts'
 import { tune } from './game/rules.ts'
-import { live } from './game/world.ts'
 
 export function effects(s: T.Scene) {
   const sounds = audio()
@@ -314,6 +314,15 @@ export function effects(s: T.Scene) {
         for (const p of people) {
           const vol = close(p),
             y = elevation(p.x, p.z) + p.y
+          const crown = crownFor(state, p)
+          if (crown) {
+            const flight = crownFlight()
+            const landed = now - crown.at - flight
+            if (landed >= 0 && landed < 240 && changed('crown' + p.i, crown.at)) {
+              if (flight) burst(p.x, y + 1.68, p.z, 25, 1.38)
+              sounds.play('glitter', 0.36 * vol, 1.14, pan(p))
+            }
+          }
           if (changed('draw' + p.i, p.drawing?.at ?? 0) && p.drawing)
             sounds.play('timber-strain', 0.28 * vol, 1.7, pan(p), 0, 0.05, 0.42)
           if (
@@ -359,7 +368,10 @@ export function effects(s: T.Scene) {
               if (p.i !== me.i) sounds.play('door', 0.29 * vol, 1, pan(p))
             } else if (p.useCue === 'bite') {
               // Keep the crunch in sync with the mitten reaching the mouth.
-              const soft = p.strongUntil - tune.hotdogMs === p.useAt || p.jamAt === p.useAt
+              const soft =
+                p.jumpUntil - tune.hotdogMs === p.useAt ||
+                p.strongUntil - tune.bearritoMs === p.useAt ||
+                p.jamAt === p.useAt
               const bite = Math.max(0, 192 - (now - p.useAt)) / 1000
               sounds.play(
                 'cinder',

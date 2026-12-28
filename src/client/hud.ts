@@ -10,7 +10,7 @@ import { isToy, itemName, papers } from '../game/items.ts'
 import { starLit } from '../game/orders.ts'
 import { openingSize } from '../game/planner.ts'
 import type { Elf } from '../game/player.ts'
-import { live, online, type World } from '../game/world.ts'
+import { crownFor, live, online, type World } from '../game/world.ts'
 import { dayView } from './day.ts'
 import {
   branches,
@@ -254,7 +254,7 @@ export function createHud(camera: Camera, send: Send, menuChanged: () => void) {
     if (ribbon.classList.contains('opening') && ribbonLeft <= morningMs - guidanceMs) {
       ribbon.classList.remove('opening')
       if (s.day === 3 && s.orders.some((o) => o.kind === 'bird' && o.done < o.qty))
-        toast('Pinecones · Lift a friend with Q. The rider picks with E.')
+        toast('Pinecones · Lift with Q or jump after a hotdog. Pick with E.')
     }
   }
   function reset(time: number) {
@@ -391,6 +391,7 @@ export function createHud(camera: Camera, send: Send, menuChanged: () => void) {
       }
       if (live(s) && s.round === previous.round) {
         const before = previous.players[p.id]
+        if (crownFor(s, p) && !crownFor(previous, p)) toast('The bear’s crown is yours!')
         if (before?.hp === 0 && p.hp > 0) toast('Revived · Half health')
         if (
           s.phase === 'working' &&

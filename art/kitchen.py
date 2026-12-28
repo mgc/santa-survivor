@@ -202,6 +202,85 @@ def wolf_meat(b):
         b.ball((-0.151, 0.237, side * 0.175), (0.034, 0.042, 0.005), cream)
 
 
+def bear_meat(b):
+    # An oversized bone-in steak. Fat around the edge and a little paw
+    # in the cut distinguish it from the rectangular wolf meat at a glance.
+    for z, radius, c in [
+        (-0.16, 0.79, "912030"), (-0.14, 0.97, "a82933"), (-0.1, 1, "7b1724"),
+        (0.11, 1, "b52330"), (0.155, 0.97, "ffcf92"), (0.162, 0.9, "fff0cb"),
+        (0.165, 0.86, "d33b44"), (0.178, 0.74, "ec484d"), (0.184, 0.35, "b81936"),
+    ]:
+        ring = []
+        for j in range(36):
+            a = tau * j / 36
+            r = radius * (1 + 0.08 * cos(3 * a) + 0.05 * sin(4 * a))
+            ring.append(b.pt((0.331 * r * cos(a), 0.23 + r * (0.245 - 0.062 * cos(a)) * sin(a), z), c))
+        if z == -0.16:
+            b.face(ring[::-1])
+        else:
+            b.join(prev, ring)
+        prev = ring
+    b.face(prev)
+    b.ball((0.204, 0.235, 0), (0.065, 0.07, 0.211), cream, 12, 8)
+    b.ball((0.204, 0.235, 0.199), (0.036, 0.043, 0.015), "f18b62")
+    b.ball((-0.067, 0.181, 0.18), (0.09, 0.065, 0.014), "ffd0a2", 14, 7)
+    for j in range(4):
+        x = (j - 1.5) * 0.062
+        b.ball((-0.067 + x, 0.33 - 5.4 * x * x, 0.181), (0.023, 0.038, 0.014),
+               "ffe2b6", 9, 6, rot(-4 * x, "Z"))
+
+
+def bearrito(b):
+    # A hand-rolled tortilla, open at the top. The outer flap spirals
+    # diagonally over the filling with a darker toasted lip on the seam.
+    def wrap(a, y, pad=0):
+        r = 0.208 + 0.035 * y + pad + 0.005 * cos(5 * a + 4 * y)
+        return (r * sin(a), y, r * 0.92 * cos(a))
+
+    for j in range(8):
+        ring = []
+        for i in range(49):
+            a = tau * i / 40 - 1.1
+            t = i / 48
+            top = 0.655 + 0.041 * sin(2 * a + 0.76) - 0.15 * t**6
+            y = [-0.046, 0.071, 0.18, 0.285, 0.39, top - 0.034, top, top - 0.005][j]
+            c = ["a85118", "d98b38", "ffca74", "ffe2a3", "ffcf80", "ffebbb", "f7bd65", "ad612b"][j]
+            ring.append(b.pt(wrap(a, y, 0.018 * t - 0.021 * (j == 7)), shade(c, 1 + 0.052 * sin(i * 7 + j))))
+        if j:
+            b.join(prev, ring, closed=False)
+        prev = ring
+    b.tube([wrap(1.18 - t * 1.96, 0.108 + 0.417 * t, 0.018) for t in (0, .25, .5, .75, 1)],
+           0.011, "bd682a", 7, curve=4)
+    for i in range(43):
+        a = i * 2.4
+        y = 0.2 + 0.353 * ((i * 17) % 43) / 43
+        r = 0.013 + 0.009 * (1 + cos(i * 4.23))
+        b.ball(wrap(a, y, 0.016), (r * 1.37, r * 0.72, 0.009),
+               "b8571f" if i % 3 == 0 else "df8f38", 8, 5, rot(a) @ rot(0.43 * i, "Z"))
+    # Crimped foil and a red paper sleeve around the mitten grip.
+    b.tube([(0, y, 0, r, r * 0.94) for y, r in [
+        (-0.203, 0.119), (-0.186, 0.171), (-0.115, 0.206), (0.09, 0.226),
+        (0.142, 0.24), (0.158, 0.224),
+    ]], 0, lambda t, a: mix("8094ae", "fbf6ed", 0.48 + 0.47 * sin(9 * a + 11 * t)),
+        28, smooth=False, profile=lambda t, a: 1 + 0.026 * cos(7 * a - t * 12))
+    lathe(b, 0, 0, [(-0.081, 0.218), (0.082, 0.234)], "cb2134", 28)
+    for h, r in [(-0.063, 0.22), (0.062, 0.234)]:
+        b.torus((0, h, 0), r, 0.009, "ffdc85", 32, 6, flat)
+    # Red berries, charred meat cubes, lettuce frills and kernels of corn.
+    b.ball((0, 0.577, 0), (0.216, 0.117, 0.196), "703021", 22, 10)
+    for i in range(12):
+        a = i * tau / 12
+        y = 0.638 + 0.046 * sin(2 * a + 0.76)
+        b.ball((0.17 * sin(a), y, 0.153 * cos(a)), (0.085, 0.11, 0.032),
+               "90bc30" if i % 2 else "4a9b36", 9, 6, rot(a) @ rot(0.65, "Z"), noise=0.12)
+        b.ball((0.153 * sin(a), y + 0.041, 0.135 * cos(a)), (0.03, 0.046, 0.026), "ffbb23", 8, 5)
+    for x, y, z in [(-0.092, .71, .054), (.039, .738, -.033), (.099, .662, .104), (-.071, .664, -.103)]:
+        b.box((x, y, z), (.137, .104, .123), "a64825", 0.028, rot(y * 12) @ rot(x * 5, "Z"))
+    for x, y, z in [(.003, .72, .108), (.135, .715, -.052), (-.106, .743, -.048), (.015, .708, -.141)]:
+        b.ball((x, y, z), .057, "ce0d30", 12, 7)
+        b.ball((x - .013, y + .046, z + .027), .013, "ffbe9a", 7, 4)
+
+
 def place(b, start, origin, rotation):
     for k in range(start, len(b.v)):
         x, z, y = b.v[k]

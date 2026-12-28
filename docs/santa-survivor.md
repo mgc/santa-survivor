@@ -27,7 +27,7 @@ The last log could finish yesterday’s robot or pay for a barricade. Give the c
 
 ## Run structure
 
-A campaign has **25 minutes of scheduled play** across December 20–24, plus tallies, untimed upgrade decisions and a possible untimed siege. A crew spending about two minutes on each upgrade night reaches the final decision in roughly 34 minutes.
+A campaign has **25 minutes of scheduled play** across December 20–24, plus tallies, time for upgrades and a possible untimed siege. A crew spending about two minutes on each upgrade night reaches the final decision in roughly 34 minutes.
 
 ### Starting and joining
 
@@ -83,10 +83,11 @@ Press **W** to reach the red counter under the copper lamp. Press **E** to open 
 |---|---|---|
 | Berry popsicle | 1 berry and 1 icicle | Move 60% faster for 30 seconds. |
 | Ice cream cone | 1 pinecone, 4 berries and 1 snowball | Make toys and wrap presents twice as fast for 30 seconds. This includes your jobs already underway. Any work left when the timer runs out continues at normal speed. |
-| Hotdog | 1 block of wolf meat | Carry up to 8 materials for 60 seconds. When strength expires, the first 4 stay in hand and the rest drop nearby. |
+| Hotdog | 1 block of wolf meat | Jump high enough to pick low pinecones alone for 60 seconds. |
+| Bearrito | 1 block of bear meat and 1 berry | Carry up to 8 materials for 60 seconds. When strength expires, the first 4 stay in hand and the rest drop nearby. |
 | Hand Jam | 1 wisp and 1 berry | Restore half your maximum health, up to 100. You keep the jam if you’re already at full health. |
 
-Each fallen wolf leaves one block of meat. Pick it up with **E** and carry it to the counter or store it in the shared chest. Pick up a snowball at the pile between the cabin and the west fence. The cook can use meat and snowballs from their hand or belt, a helper’s hand at the counter or the chest shelf. Pinecones still require a lift from another elf.
+Wolves and bears each drop one block of their own meat. The elf who lands the killing blow on a bear wears its crown through the rest of the game, including after revivals and overnight. Pick it up with **E** and carry it to the counter or store it in the shared chest. Pick up a snowball at the pile between the cabin and the west fence. The cook can use meat and snowballs from their hand or belt, a helper’s hand at the counter or the chest shelf. After a hotdog, jump with **Space** and press **E** at the top of the jump to pick a low pinecone.
 
 The kitchen charges a whole batch of up to 20 servings together. The first serving goes into your hand if it is free after payment. Pick up remaining servings from the floor. Food fits in belt slots, the chest and sleds. Drop a serving with **X** or let a teammate take it with **R**. With food equipped, press **E** when the prompt says **Eat**. Different bonuses can run together. For timed bonuses, eating the same food again resets its timer.
 
@@ -154,7 +155,7 @@ Unlock a design in Dream Upgrades, pay materials for each unit at the Workbench,
 | Defense | Effect |
 |---|---|
 | Barricade | Blocks a lane and intercepts attacks until broken. 180 health. |
-| Trap | Hits a passing enemy for 40 damage, interrupts and stuns it. Resets in 12 seconds. 85 health. |
+| Trap | Deals 40 damage and stuns enemies. Trapped elves are held for 10 seconds or until a teammate holds **E** nearby for 0.7 seconds. Resets in 12 seconds. 85 health. |
 | Turret | Fires automatically at a visible enemy in a 120° forward arc within 15 m. Deals 12 damage every 1.2 seconds. 85 health. |
 
 Defenses can help against wildlife as well as Santa. They stay where placed and keep their damage. The crew can craft and place more during the siege.
@@ -195,8 +196,8 @@ The [compact valley](design/map-ideas/README.md) forms a loop. Take the west gat
 
 | Find | How to collect |
 |---|---|
-| Fallen logs, sticks, stones, berries and icicles | Tap **E** at a patch or pick up loose bundles. Carry four mixed ingredients, or eight for a minute after eating a hotdog. Supplies near the gate are sparse. |
-| Wood | Equip an axe to mark the nearest productive oak. Aim at a tall bare trunk and click or press **C**. The first chop drops a log and leaves a notch. The second fells the tree. Chop the fallen trunk for the other fifteen logs. |
+| Fallen logs, sticks, stones, berries and icicles | Tap **E** at a patch or pick up loose bundles. Carry four mixed ingredients, or eight for a minute after eating a Bearrito. Supplies near the gate are sparse. |
+| Wood | Equip an axe to mark the nearest productive oak. Four grow east of Timber Run. Aim at a tall bare trunk and click or press **C**. The first chop drops a log and leaves a notch. The second fells the tree. Chop the fallen trunk for the other fifteen logs. |
 | Sticks from trees | The first chop drops a stick. The second fells the tree. Chop the fallen trunk for three more sticks. The delivery fir and pinecone trees stay upright and give four sticks each. |
 | Ore | Equip a pickaxe to mark the nearest seam. Mine along the Split Crown route. Each vein has 18 pieces. Each hit drops one piece. |
 | Pinecones | All grow above ground. Lift a friend with **Q** and let the top elf pick with **E**. Follow two-elf markers at Holly Hollow, the uphill trails or Timber Run. Higher branches support a challenge for three to six. |
@@ -204,7 +205,7 @@ The [compact valley](design/map-ideas/README.md) forms a loop. Take the west gat
 
 Swing again to keep cutting or mining. **E** picks up a landed piece. Anyone can collect while the woodcutter keeps swinging. Picking up a resource with a tool equipped stows the tool in a free belt slot or drops it nearby if the belt is full.
 
-**Shoulders.** Start a lift standing with free hands. The bottom elf moves and can jump. The top elf needs the right stack height for the branch. Jumping alone cannot reach it. **Q** lowers a stack or lets a passenger climb down. A slap breaks the stack above the victim.
+**Shoulders.** Start a lift standing with free hands. The bottom elf moves and can jump. The top elf needs the right stack height for the branch. A hotdog jump lets a single elf reach a two-elf branch. **Q** lowers a stack or lets a passenger climb down. A slap breaks the stack above the victim.
 
 **Sled.** Craft and place it like a kit. Load up to 16 units with **E**. Every ingredient in a bundle counts. Two riders fit in separate seats in addition to the cargo and pusher. **G** takes or releases the handles with empty hands. **V** boards or dismounts. The pusher steers, then the first rider takes over when the pusher lets go. Start with **W** and steer with the mouse. Use **A/D** for corrections. Downhill the pusher plants both boots and glides as fast as the riders. Release **W** to coast and keep steering. **S** brakes, then backs up. Push for speed on level ground and uphill. Loaded sleds turn more slowly. Show the available actions together when targeting the sled and keep the prompts steady in motion.
 
@@ -252,7 +253,7 @@ Follow the lines from the center of the snowflake. Each node opens the next choi
 | Wrapping | Fancy paper 4 · Ribbon 5 · Gift bag 3 | Each branches from Basic paper. See [fold times and bonuses](#wrapping-paper-station). |
 | Toys | Mechanical toys 3 · Electronic toys 4 | Mechanical toys require Wooden toys and Pickaxe. Learn robots before consoles. |
 | Toys | Swift mill 16 · Long chute 12 | Swift mill follows Wooden toys and shortens cycles. Long chute follows Swift mill and adds three output spaces. |
-| Mobility | Walk faster 4 · Snow shoes 13 | +20% base speed for all elves. Snow shoes require Walk faster, appear on the elves and add another 30% of base speed off the deck. |
+| Mobility | Walk faster 4 · Snow shoes 13 | +20% base speed for all elves. Snow shoes require Walk faster, add another 30% of base speed on snow and prevent slipping on ice. |
 
 | Workbench design | Base points | Requires | Per unit |
 |---|---:|---|---|
@@ -278,7 +279,7 @@ Any elf can propose a purchase or undo anyone’s choice **from tonight**. A pro
 
 Each design costs the listed price regardless of purchase order. Undo refunds the full price.
 
-Every edit clears ready votes. When every connected elf is ready, the choices lock in, unused points carry over and dawn begins. Recipes appear at existing stations. Physical equipment still needs to be crafted.
+Edits preserve ready votes. Dawn begins immediately when every connected elf is ready. If one elf in a multiplayer crew is still deciding, the room counts down five seconds. Further edits keep that deadline. The countdown stops if two or more elves are unready or the crew drops to a single unready elf. At dawn, choices lock in and unused points carry over. Recipes appear at existing stations. Physical equipment still needs to be crafted.
 
 ## Elves and damage
 
@@ -376,7 +377,7 @@ Click to capture the mouse or drag to look around. **X** closes a menu and resum
 | Take a toy or land the last saw stroke just as it exits. Wrap and deliver it. | One toy, one payment per unit, one delivery. Neither empty station offers an invisible pickup. |
 | Unlock Ribbon, select Basic manually, then unlock Gift bag. | Ribbon becomes everyone’s default, the manual choice sticks for that elf, then Gift bag becomes everyone’s default. |
 | Swing two axes at the last log. Ride home with two riders and a pusher. | One log remains to collect. Riders occupy separate seats. Releasing the handles frees the pusher. |
-| Change a teammate’s proposed upgrade after one vote. Join midway through the next shift. | The change clears ready votes. The new elf keeps today’s target and affects tomorrow’s plan. |
+| Change a teammate’s proposed upgrade after one vote. Join midway through the next shift. | The ready elf stays ready and the five-second timer keeps counting down. The new elf keeps today’s target and affects tomorrow’s plan. |
 | Let the last standing elf fall before the bell. Repeat during the siege. | Both end on the fallen crew. Only the siege result includes the fifth tally. |
 
 Watch where a new pair hesitates on the first delivery. Ask which order is still owed after the first miss, who volunteered for a dusk trip, and whether the last upgrade changed the ending.

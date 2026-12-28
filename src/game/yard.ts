@@ -88,8 +88,7 @@ add('berry', 14, [
   [-12, -35.8],
   [34, -10.7],
 ])
-// The only low branch here is still a two-elf lift. The tree's trunk
-// and its curved branch are part of the Holly Hollow landmark.
+// The tree's trunk and its curved branch are part of the Holly Hollow landmark.
 patches.push({ x: -49, z: -26.5, item: 'cone', id: 'cone2', high: 1, capacity: 16 })
 add('ice', 12, [
   [-30, -15.5],
@@ -333,6 +332,18 @@ stickTrees.set('tree', {
   tool: 'axe',
   capacity: 4,
 })
+
+// Four clearings east of Timber Run. Add them after the seeded forest
+// so the surrounding spruces, their saved IDs and the boughs stay put.
+for (const [id, x, z] of [
+  ['wood10', 26.5, -83.4],
+  ['wood11', 31.3, -73.3],
+  ['wood12', 39.3, -78.5],
+  ['wood13', 44.9, -82.9],
+] as const) {
+  patches.push({ id, x, z, item: 'wood', capacity: 16, tool: 'axe' })
+  obstacles.push(circle(x, z, 0.68, 8, id))
+}
 
 // The gate shouldn't supply an entire season. A six-elf crew that
 // skips Axe can still find enough twigs on the three high trails.

@@ -81,6 +81,7 @@ export type Enemy = Vec & {
   maxHp: number
   yaw: number
   hitAt: number
+  hitBy?: string
   attack?: 'swing' | 'stomp' | 'coal'
   attackAt: number
   readyAt: number
@@ -104,6 +105,9 @@ export type Corpse = Vec & {
   dx: number
   dz: number
 }
+// Each bear awards one crown, even if two killing blows arrive together.
+// Keep the takeoff point for the short flight, independent of corpse cleanup.
+export type Crown = Vec & { by: string; at: number; yaw: number }
 export type Defense = Vec & {
   id: number
   kind: DefenseKind
@@ -251,6 +255,7 @@ export type World = {
   chosen: Partial<Record<Design, string>>
   sleds: Sled[]
   enemies: Enemy[]
+  crowns: Record<number, Crown>
   corpses: (Corpse | FallenCrow)[]
   crows: Crow[]
   defenses: Defense[]
@@ -298,6 +303,7 @@ export function newWorld(round = 0, difficulty: Difficulty = 'easy'): World {
     chosen: {},
     sleds: [],
     enemies: [],
+    crowns: {},
     corpses: [],
     crows: [],
     defenses: [],
@@ -312,6 +318,15 @@ export function newWorld(round = 0, difficulty: Difficulty = 'easy'): World {
 }
 export function online(s: World) {
   return Object.values(s.players).filter((p) => p.connected)
+}
+export function crownFor(s: World, p: Elf) {
+  // Keep wearing the first one if this elf brings down another bear.
+  let first: Crown | undefined
+  for (const id in s.crowns) {
+    const crown = s.crowns[id]
+    if (crown.by === p.id && (!first || crown.at < first.at)) first = crown
+  }
+  return first
 }
 export function live(s: World) {
   return (s.phase === 'working' || s.phase === 'siege') && (!s.drill || s.drill === 'live')

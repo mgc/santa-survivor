@@ -405,12 +405,40 @@ test('a sharp turn and a release keep entry momentum on ice, with normal grip on
   assert(!t.a.slip)
 })
 
+test('snowshoes brake and turn normally on every ice sheet and never slip or break the ice', () => {
+  const t = new Trial()
+  t.s.owned.push('walk', 'shoes')
+  for (const sheet of [
+    west,
+    east,
+    pond,
+    { ...creek, z: creek.z - 6 },
+    { ...creek, z: creek.z + 6 },
+  ]) {
+    const p = t.by('a', sheet, -2.3, 0)
+    assert(onIce(p.x, p.z))
+    assert.equal(speed(p, t.s), tune.speed * (1 + tune.walkGain))
+    travel(t, 1, 19)
+    assert(p.x > sheet.x + 1)
+    travel(t, -1, 7)
+    assert(p.vx < -2)
+    travel(t, 0, 4)
+    assert.equal(p.vx, 0)
+    assert.equal(p.iceSteps, 0)
+    assert.equal(p.slip, null)
+    assert.deepEqual(t.s.iceHoles, {})
+  }
+  t.s.iceHoles.fen = { ...pond, openedAt: t.s.now, at: t.s.now, victim: '' }
+  t.by('a', pond, 0, 0)
+  t.step()
+  assert(freezing(t.s, 'a'), 'open water is still dangerous')
+})
+
 test('three grounded strides trigger a harmless slide, even after letting go of the keys', () => {
   const t = new Trial()
   const p = t.by('a', west, -3.35, 0)
   p.hand = { id: ++t.s.serial, kind: 'bundle', items: ['wood', 'wood'] }
   const cargo = structuredClone(p.hand)
-  t.s.owned.push('shoes')
   assert(speed(p, t.s) < tune.speed)
   t.step(90)
   assert(!p.slip && !p.iceSteps)

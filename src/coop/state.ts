@@ -6,7 +6,7 @@ import type { Enemy, World } from '../game/world.ts'
 import type { Shift } from '../game/shift.ts'
 import { match, toysOutsideMill } from '../game/orders.ts'
 import { strike } from '../game/damage.ts'
-import { stickTrees } from '../game/yard.ts'
+import { patches, stickTrees } from '../game/yard.ts'
 import { syncBarrels } from '../game/drops.ts'
 import { dismount, seatRiders, syncStacks } from '../game/hauling.ts'
 import { positionForPractice } from '../game/practice.ts'
@@ -29,6 +29,7 @@ function member({
   iceExit,
   jamAt,
   swiftUntil,
+  jumpUntil,
   strongUntil,
   quickUntil,
   trap,
@@ -50,6 +51,7 @@ function member({
     iceExit,
     jamAt,
     swiftUntil,
+    jumpUntil,
     strongUntil,
     quickUntil,
     trap,
@@ -107,7 +109,12 @@ function shared(s: World) {
 type Shared = ReturnType<typeof shared>
 type LegacyHole = Omit<IceHole, 'openedAt'> & { exit?: Elf['iceExit'] }
 type Counts<T> = { [K in keyof T]: Counter }
-type Creature = Pick<Enemy, 'id' | 'kind' | 'maxHp'> & { damage: Counter; felled?: boolean }
+type Creature = Pick<Enemy, 'id' | 'kind' | 'maxHp'> & {
+  damage: Counter
+  felled?: boolean
+  // The last hit from each source breaks ties when merged damage kills a bear.
+  hits?: Record<string, number>
+}
 export type GameDoc = {
   // Lets Patchwork recognize a room and offer the package that opens it.
   // Rooms saved by earlier builds don't have it.
@@ -126,7 +133,13 @@ function plain<T>(v: T): T {
   return JSON.parse(JSON.stringify(v))
 }
 function creature(e: Enemy): Creature {
-  return { id: e.id, kind: e.kind, maxHp: e.maxHp, damage: new Counter(e.maxHp - e.hp) }
+  return {
+    id: e.id,
+    kind: e.kind,
+    maxHp: e.maxHp,
+    damage: new Counter(e.maxHp - e.hp),
+    ...(e.kind === 'bear' && { hits: {} }),
+  }
 }
 function counters(stock: World['stock']) {
   return Object.fromEntries(ingredientIds.map((k) => [k, new Counter(stock[k])])) as Record<
@@ -281,11 +294,12 @@ export class Projection {
   changes(game: Shift): Edit[] {
     const s = game.s,
       edits: Edit[] = []
-    // Two individually nonlethal hits can kill a wolf only when the damage
+    // Two individually nonlethal hits can kill an animal only when the damage
     // counters merge. Finish it at the coordinator's last known position.
     if (game.coordinator && s.round === this.previous.round)
-      for (const [id, wolf] of this.jointKills) {
-        strike(s, wolf, wolf.hp, wolf)
+      for (const [id, animal] of this.jointKills) {
+        const source = { x: animal.x, z: animal.z, owner: animal.hitBy }
+        strike(s, animal, animal.hp, source)
         edits.push((doc) => {
           doc.enemies[id].felled = true
         })
@@ -353,7 +367,10 @@ export class Projection {
     if (fresh && next.phase === 'working' && next.day === 1) {
       edits.push((doc) => {
         doc.cuts = []
+        // A last hit in the old game cannot crown a player on replay.
+        doc.world.crowns = next.crowns
       })
+      this.previous.crowns = next.crowns
     } else {
       for (const { source, item } of next.dropped) {
         if (!source || this.previous.patches[source] === next.patches[source]) continue
@@ -397,8 +414,13 @@ export class Projection {
           })
         else if (hp > e.hp)
           edits.push((doc) => {
-            doc.enemies[e.id].damage.increment(hp - e.hp)
-            if (e.kind === 'wolf' && !e.hp) doc.enemies[e.id].felled = true
+            const entry = doc.enemies[e.id]
+            entry.damage.increment(hp - e.hp)
+            if ((e.kind === 'wolf' || e.kind === 'bear') && !e.hp) entry.felled = true
+            else if (e.kind === 'bear') {
+              if (!entry.hits) entry.hits = {}
+              entry.hits[e.hitBy ?? ''] = e.hitAt
+            }
           })
       }
     s.enemies = s.enemies.filter((e) => e.hp > 0)
@@ -459,13 +481,22 @@ export class Projection {
     }
     const enemies: Enemy[] = []
     if (reset) this.jointKills.clear()
-    for (const { id, kind, maxHp, damage, felled } of Object.values(doc.enemies)) {
+    for (const { id, kind, maxHp, damage, felled, hits } of Object.values(doc.enemies)) {
       const hp = Math.max(kind === 'santa' ? w.retreat : 0, maxHp - damage.value)
       const prev = s.enemies.find((e) => e.id === id)
       if (!hp) {
         if (felled) this.jointKills.delete(id)
-        else if (!reset && !w.drill && game.coordinator && kind === 'wolf' && prev?.hp)
-          this.jointKills.set(id, prev)
+        else if (
+          !reset &&
+          game.coordinator &&
+          prev?.hp &&
+          (kind === 'bear' || (kind === 'wolf' && !w.drill))
+        ) {
+          const last = Object.entries(hits ?? {}).sort(
+            ([a, x], [b, y]) => y - x || a.localeCompare(b),
+          )[0]
+          this.jointKills.set(id, { ...prev, hitBy: last?.[0] || undefined })
+        }
         continue
       }
       enemies.push({
@@ -490,6 +521,7 @@ export class Projection {
     Object.assign(s, w, { players, barrels, sleds: s.sleds, enemies, now, parked })
     // Rooms created before archery or tree felling can lack these collections.
     s.arrows = w.arrows ?? {}
+    s.crowns = w.crowns ?? {}
     s.timber = w.timber ?? {}
     s.axeStrokes = w.axeStrokes ?? {}
     readSleds(s, w.sleds, doc.placed)
@@ -503,12 +535,18 @@ export class Projection {
       else excess.add(id)
     }
     s.patches = { ...w.patches, ...counts }
+    // Rooms created before the extra Timber Run trees lack their initial stock.
+    for (const p of patches) if (p.item === 'wood' && p.tool) s.patches[p.id] ??= p.capacity
     this.excessDrops = []
-    // A wolf, its meat and the finished hotdog share one serial. The same
+    // An animal, its meat and the finished meal share one serial. The same
     // is true of a snowball and its cone. A contested drop must never survive
     // in two places after teammates cook or pick it up at the same time.
     const serving = (d: World['dropped'][number]) =>
-      d.item.kind === 'meat' || d.item.kind === 'hotdog' || d.item.kind === 'iceCream'
+      d.item.kind === 'meat' ||
+      d.item.kind === 'bearMeat' ||
+      d.item.kind === 'hotdog' ||
+      d.item.kind === 'bearrito' ||
+      d.item.kind === 'iceCream'
     if (excess.size || w.dropped.some(serving)) {
       const claimed = new Set([...s.shelf, ...s.sleds.flatMap((v) => v.cargo)].map((v) => v.id))
       s.dropped = w.dropped.filter((d, i) => {
@@ -582,6 +620,7 @@ export class Projection {
       for (const q of Object.values(this.previous.players)) q.iceExit = null
     }
     if (!w.timber) this.previous.timber = w.timber
+    if (!w.crowns) this.previous.crowns = w.crowns
     if (!w.axeStrokes) this.previous.axeStrokes = w.axeStrokes
     this.previous.patches = w.patches
     this.previous.sleds = w.sleds

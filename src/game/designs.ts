@@ -110,7 +110,7 @@ export const designs: Record<Design, Plan> = {
     'Defenses',
     'trap',
     4,
-    'Catch and hurt foes or elves. Resets after 12 s.',
+    'Pin elves for 10 s or until rescued. Stun foes. Resets after 12 s.',
     'barricade',
   ),
   turret: bench(
@@ -133,7 +133,7 @@ export const designs: Record<Design, Plan> = {
     family: 'Mobility',
     name: 'Snow shoes',
     price: 13,
-    effect: 'Gain another ' + tune.snowGain * 100 + '% of base speed on snow.',
+    effect: 'Gain another ' + tune.snowGain * 100 + '% of base speed on snow. Never slip on ice.',
     requires: ['walk'],
   },
 }
@@ -179,7 +179,6 @@ export function refundInvalidChoices(s: World) {
   // bell and subtract the remaining purchases.
   s.bank = s.tally.bank
   for (const k of designIds) if (s.chosen[k]) s.bank -= designs[k].price
-  for (const p of Object.values(s.players)) p.ready = false
 }
 
 export function edit(s: World, p: Elf, choice: string | undefined, undo: boolean, quote?: number) {
@@ -197,7 +196,6 @@ export function edit(s: World, p: Elf, choice: string | undefined, undo: boolean
     s.chosen[d] = p.name
     s.bank -= cost
   }
-  for (const q of Object.values(s.players)) q.ready = false
 }
 export function commit(s: World) {
   // Preserve purchase order, including an undo followed by a fresh purchase.

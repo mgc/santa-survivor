@@ -7,6 +7,7 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import { visibility } from '../src/visibility.ts'
 import { queue, finishJobs, takeToy, emergenceMs } from '../src/game/machine.ts'
 import { newElf, names } from '../src/game/player.ts'
+import { crownFlight } from '../src/crown.ts'
 import { snowballWindup } from '../src/game/damage.ts'
 import { tileTrails, trailDistance } from '../src/game/terrain.ts'
 import { newWorld, type Sled } from '../src/game/world.ts'
@@ -24,12 +25,13 @@ const { Models, sunLayer } = await import('../src/models.ts').finally(() =>
   Reflect.deleteProperty(globalThis, 'document'),
 )
 const { elf, crewLimbs } = await import('../src/elf.ts')
+const { cabin } = await import('../src/cabin.ts')
 const { goods } = await import('../src/goods.ts')
 const { millTank } = await import('../src/mill-tank.ts')
 const V = T.Vector3
 const m = new Models()
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
-for (const name of ['cast', 'kit', 'mill', 'grove', 'outpost', 'cabin']) {
+for (const name of ['cast', 'kit', 'mill', 'grove', 'outpost', 'cabin', 'beasts', 'landmarks']) {
   const bytes = await readFile(new URL('../public/models/' + name + '.glb', import.meta.url))
   const { scene } = await loader.parseAsync(new Uint8Array(bytes).buffer, '')
   m.register(scene)
@@ -93,6 +95,61 @@ test('Each unlock puts a pair of snowshoes on the ankle pivots and reset removes
     assert(shoes.every((q) => !q.visible))
     frame(false)
     assert(shoes.every((q) => !q.visible))
+  }
+})
+
+test('the bear crown flies to each animated head, replaces its cap and resets on replay', () => {
+  for (let i = 0; i < names.length; i++) {
+    const p = newElf(i)
+    const rig = elf(new T.Scene(), m, i)
+    const cap = rig.garments[0].mesh
+    const award = { x: p.x, z: p.z - 6, yaw: Math.PI, by: p.id, at: 3000 }
+    function frame(age: number) {
+      m.shadows.begin(p.x, p.z)
+      rig.update(p, award.at + age, 1 / 60, [p])
+      rig.wear(award, award.at + age)
+      rig.root.updateMatrixWorld()
+    }
+    frame(0)
+    const crown = rig.root.getObjectByName('ElfCrown') as T.Mesh
+    assert(crown.visible && cap.visible)
+    assert(crown.geometry === m.meshes.get('BearCrown'))
+    assert(Math.abs(crown.getWorldPosition(new V()).z - award.z - 1.29) < 0.01)
+    frame(crownFlight() / 2)
+    assert(crown.getWorldPosition(new V()).y > 2.9)
+    p.x += 3
+    frame(crownFlight() + 180)
+    assert(crown.visible && !cap.visible)
+    const settled = crown.getWorldPosition(new V())
+    assert(Math.abs(settled.x - p.x) < 0.16)
+    assert.equal(rig.root.getObjectsByProperty('name', 'ElfCrown').length, 1)
+    rig.reset()
+    assert(!crown.visible && cap.visible)
+  }
+})
+
+test('each sleeper wears either the nightcap or their own crown, including after a replay', () => {
+  const loft = cabin(m)
+  const world = newWorld()
+  // Reverse insertion order to check that the beds still follow seat order.
+  world.players = { blue: newElf(1, 'blue'), red: newElf(0, 'red') }
+  const caps = loft.scene.getObjectsByProperty('geometry', m.geometry('DreamCap'))
+  assert.equal(caps.length, 2)
+  for (const owners of [[], ['red'], ['blue'], ['red', 'blue'], []]) {
+    world.crowns = {}
+    for (const by of owners)
+      world.crowns[world.players[by].i] = { by, at: 1200, x: 1, z: 2, yaw: 0 }
+    loft.update(1.5, world, 16 / 9)
+    for (const [side, id] of ['red', 'blue'].entries()) {
+      const cap = caps[side]
+      const crown = cap.parent!.getObjectByName('ElfCrown')
+      assert.equal(cap.visible, !owners.includes(id))
+      assert.equal(!!crown?.visible, owners.includes(id))
+      if (crown?.visible) {
+        const pos = cap.parent!.worldToLocal(crown.getWorldPosition(new V()))
+        assert(Math.abs(pos.x) < 0.08 && pos.y > 1.5 && pos.y < 1.6)
+      }
+    }
   }
 })
 
@@ -724,7 +781,8 @@ test('each food fits in the mitten and the correct mesh finishes the last bite',
     [
       ['BerryPop', 'swiftUntil', 30_000],
       ['IceCream', 'quickUntil', 30_000],
-      ['Hotdog', 'strongUntil', 60_000],
+      ['Hotdog', 'jumpUntil', 60_000],
+      ['Bearrito', 'strongUntil', 60_000],
       ['HandJam', 'jamAt', 0],
     ] as const
   ).entries()) {

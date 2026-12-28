@@ -86,7 +86,7 @@ function supplies(stock: Stock) {
           k +
           '" title="' +
           (k === 'cone'
-            ? `Find pinecones · Lift with ${keyName('Q')} and pick with ${keyName('E')}`
+            ? `Find pinecones · Lift with ${keyName('Q')} or jump after a hotdog · Pick with ${keyName('E')}`
             : 'Find ' + ingredients[k].singular) +
           '">' +
           icon(k) +
@@ -208,7 +208,7 @@ function mill(s: World, stock: Stock, n: number, p: Elf) {
           : k === 'bird'
             ? '<p class="positive">' +
               icon('cone') +
-              ` Lift with ${keyName('Q')}. The rider picks pinecones with ${keyName('E')}.</p>`
+              ` Lift with ${keyName('Q')} or jump after a hotdog. Pick pinecones with ${keyName('E')}.</p>`
             : '') +
         (short ? '<p class="negative">Batch needs ' + short + '</p>' : '') +
         '</div><button data-queue="' +
@@ -304,10 +304,10 @@ function kitchen(pool: ReturnType<typeof kitchenSupplies>, n: number) {
       if (extra) inputs.push(`<span>${icon(extra)}${supplyQuantity(extra, n)}</span>`)
       const need = mealShortage(pool, k, n)
       return `<article class="entry">${icon(k)}
-      <div><h4>${gearNames[k]}</h4>
-      <div class="ingredients">${inputs.join('<i>+</i>')}</div>
-      <p class="positive">${foodEffect[k]}</p>
+      <div><div class="recipe-name"><h4>${gearNames[k]}</h4>
       ${need ? '<p class="negative">Need ' + need + '</p>' : ''}</div>
+      <div class="ingredients">${inputs.join('<i>+</i>')}</div>
+      <p class="positive">${foodEffect[k]}</p></div>
       <button data-craft="${k}" aria-label="Craft ${n} ${gearNames[k]}" class="gold" ${need ? 'disabled' : ''}>Craft ×${n}</button>
       </article>`
     })
@@ -317,10 +317,12 @@ function kitchen(pool: ReturnType<typeof kitchenSupplies>, n: number) {
       <h3>Kitchen supplies</h3>
       <div class="line">${icon('snowball')} Snowballs <b>${pool.extras.snowball.length}</b></div>
       <div class="line">${icon('meat')} Wolf meat <b>${pool.extras.meat.length}</b></div>
-      <p class="small">Find snowballs west of the cabin. Get a lift from a friend for pinecones. Each wolf drops one block of meat.</p>
-      <p class="small">Use your hand or belt, nearby elves’ hands and the chest. Extra servings land at your feet.</p>
+      <div class="line">${icon('bearMeat')} Bear meat <b>${pool.extras.bearMeat.length}</b></div>
+      <p class="small">Look west of the cabin for snowballs. Each wolf or bear drops one block of meat.</p>
+      <p class="small">For low pinecones, get a lift or eat a hotdog. Jump with ${keyName('Space')} and pick with ${keyName('E')}.</p>
+      <p class="small">Cook from your hand or belt, nearby elves’ hands and the chest. Extras land at your feet.</p>
       <h3>Take one for the road</h3>
-      <p class="small">Hold food and press ${keyName('E')} to eat. Stow with ${keyName('1–3')} or drop with ${keyName('X')}. Hand Jam heals instantly. For timed bonuses, eat the same food again to reset its timer.</p>
+      <p class="small">Eat with ${keyName('E')}, stow with ${keyName('1–3')} or drop with ${keyName('X')}. Eat the same food again to reset its timer.</p>
       <p class="small">When strength runs out, any materials over four land beside you.</p></section>`
 }
 
@@ -512,7 +514,7 @@ function controls() {
         row('Click/Esc', 'Capture or release the mouse')) +
     row('Space', 'Jump with your load') +
     row('Shift', 'Dodge as you move, or hop back from rest') +
-    row('E', 'Use, enter the cabin or eat. Hold to revive.') +
+    row('E', 'Use, enter or eat. Hold to revive or free a friend.') +
     row('Tab', 'Open a station or change your wrapping paper') +
     row('M', 'Map, orders and stock') +
     row('J', 'Toggle the next-step guide') +
@@ -545,7 +547,7 @@ function controls() {
       'Guard with a melee weapon. Face the attack and tap just before it lands to parry.',
     ) +
     row('R', 'Snatch from a carrier') +
-    row('Q', 'Lift, lower or climb down. The top elf picks pinecones with E.') +
+    row('Q', 'Lift or lower. The top elf picks pinecones with E.') +
     (numpad
       ? row('G', 'Push or release a sled. Use E for cargo.') +
         row(
@@ -566,11 +568,11 @@ function controls() {
     tune.duration / 60000 +
     ' minutes. With ' +
     duskTime +
-    ' left, wisps appear at Wisp Fen. The first slip on the pond or on either side of the Holly Hollow bridge opens a hole until dawn. Anyone who falls in needs rescue. Hold ' +
+    ' left, wisps appear at Wisp Fen. Snowshoes prevent slips. Slipping on the pond or creek opens a hole until dawn. Hold ' +
     keyName('E') +
     ' for ' +
     tune.reviveHold / 1000 +
-    ' seconds beside a fallen friend to revive them. If everyone falls, the game ends.</p></section>'
+    ' seconds to revive a friend or free them from a 10-second trap. If everyone falls, the game ends.</p></section>'
   )
 }
 

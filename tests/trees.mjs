@@ -81,6 +81,8 @@ try {
     ['ridge-east', 1.79, -53, -0.805],
     ['arch', 11.76, -77.39, Math.PI],
     ['timber', 12, -79, Math.PI],
+    ['timber-east', 20, -79, Math.PI / 2],
+    ['timber-clearing', 35, -70, 0.14],
     ['logs', 12, -77, -0.053],
     ['mark', 11.25, -82.58, -0.654],
     ['cone', 10, -74.4, -0.914],
@@ -109,7 +111,7 @@ try {
     )
     sites.push({ id: site.id, label: q.label, left: red.s.patches[site.id] })
   }
-  assert.equal(sites.length, 10)
+  assert.equal(sites.length, 14)
   await Promise.all([pose(red, -4.684, -29.04, 0.99), pose(blue, -6.48, -23.16, 0.201)])
   await sleep(520)
   await capture(blue, 'cut-before')

@@ -181,10 +181,14 @@ const toolPatches = new Map(patches.filter((p) => p.tool).map((p) => [p.id, p]))
 function harvestBlock(s: World, p: Elf, patch: Patch) {
   if (p.on && !patch.high) return 'Climb down to gather from the ground'
   if (patch.high) {
-    // Count actual supports. A hop can raise the stack but never changes
-    // which overhanging bough the top elf can touch.
+    // A high jump substitutes for one support at the lowest pinecones.
+    // The taller branches still require the right number of teammates.
     let level = 0
     for (let q = p; q.on && level < 6; q = s.players[q.on]) level++
+    if (!level && patch.item === 'cone' && patch.high === 1 && s.now < p.jumpUntil) {
+      if (p.y < tune.liftHeight) return 'Jump to reach this'
+      level = 1
+    }
     if (level > patch.high) return 'Too high · Climb down one level'
     if (level < patch.high)
       return patch.high === 1
@@ -283,20 +287,20 @@ function cargo(s: World, p: Elf, v: Sled) {
   }
 }
 
-function canRevive(p: Elf, q: Elf, s: World) {
+function canRescue(p: Elf, q: Elf, s: World) {
   return (
     !p.on &&
     q.id !== p.id &&
     q.connected &&
-    !q.hp &&
+    (!q.hp || trapped(q, s.now)) &&
     (!q.knock || s.now >= q.knock.at + tune.knockTime) &&
     dist(p, q) <= tune.reach.elf &&
     clear(p, q, undefined, s)
   )
 }
 
-// A hold belongs to one particular knockdown. Never transfer a partial
-// rescue to another teammate or to the next time this one falls.
+// A hold belongs to one particular knockdown or catch. Opening a trap
+// must never turn into a revive if the trapped elf takes a lethal hit.
 export function updateRevive(p: Elf, s: World) {
   const hold = p.revive
   if (!hold) return
@@ -308,7 +312,8 @@ export function updateRevive(p: Elf, s: World) {
     trapped(p, s.now) ||
     !friend ||
     friend.hitAt !== hold.hitAt ||
-    !canRevive(p, friend, s)
+    hold.trapUntil !== friend.trap?.until ||
+    !canRescue(p, friend, s)
   ) {
     p.revive = null
     return
@@ -316,11 +321,15 @@ export function updateRevive(p: Elf, s: World) {
   if (s.now - hold.at < tune.reviveHold) return
   p.revive = null
   markUse(p, s.now, null)
-  const hole = occupiedHole(s, friend.id)
-  if (hole) pullOut(s, p, friend, hole)
-  friend.hp = 50
-  friend.knock = null
-  friend.healAt = s.now
+  if (hold.trapUntil !== undefined) {
+    friend.trap = null
+  } else {
+    const hole = occupiedHole(s, friend.id)
+    if (hole) pullOut(s, p, friend, hole)
+    friend.hp = 50
+    friend.knock = null
+    friend.healAt = s.now
+  }
   s.flashes.push({
     id: ++s.serial,
     kind: 'revive',
@@ -376,9 +385,13 @@ export function target(p: Elf, s: World): Target | undefined {
   // Helping takes priority even behind one's shoulder.
   const helping = p.revive && s.players[p.revive.id]
   const friend =
-    helping && canRevive(p, helping, s) ? helping : online(s).find((q) => canRevive(p, q, s))
+    helping && canRescue(p, helping, s) ? helping : online(s).find((q) => canRescue(p, q, s))
   if (friend) {
-    const label = freezing(s, friend.id) ? 'Pull ' + friend.name + ' out' : 'Revive ' + friend.name
+    const label = trapped(friend, s.now)
+      ? 'Free ' + friend.name + ' from trap'
+      : freezing(s, friend.id)
+        ? 'Pull ' + friend.name + ' out'
+        : 'Revive ' + friend.name
     return { kind: 'revive', pos: friend, elf: friend, label }
   }
   if (above(s, p)) return
@@ -532,7 +545,7 @@ export function use(p: Elf, s: World, site?: string, paper?: string, coordinator
   if (!q || q.blocked || q.menu) return q?.blocked
   if (q.kind === 'revive') {
     const friend = q.elf!
-    p.revive ??= { id: friend.id, at: s.now, hitAt: friend.hitAt }
+    p.revive ??= { id: friend.id, at: s.now, hitAt: friend.hitAt, trapUntil: friend.trap?.until }
     p.face = p.aim = bearing(p, friend)
     return
   }
@@ -543,7 +556,8 @@ export function use(p: Elf, s: World, site?: string, paper?: string, coordinator
   markUse(p, s.now, null)
   if (q.kind === 'eat' && p.hand && isFood(p.hand.kind)) {
     if (p.hand.kind === 'iceCream') hurry(s, p)
-    else if (p.hand.kind === 'hotdog') p.strongUntil = s.now + tune.hotdogMs
+    else if (p.hand.kind === 'hotdog') p.jumpUntil = s.now + tune.hotdogMs
+    else if (p.hand.kind === 'bearrito') p.strongUntil = s.now + tune.bearritoMs
     else if (p.hand.kind === 'handJam') {
       p.hp = Math.min(tune.maxHealth, p.hp + tune.maxHealth * tune.handJamHeal)
       p.jamAt = s.now

@@ -21,6 +21,7 @@ export const meals: Record<Food, FoodRecipe> = {
   popsicle: { cost: { berry: 1, ice: 1 } },
   iceCream: { cost: { cone: 1, berry: 4 }, extra: 'snowball' },
   hotdog: { cost: {}, extra: 'meat' },
+  bearrito: { cost: { berry: 1 }, extra: 'bearMeat' },
   handJam: { cost: { wisp: 1, berry: 1 } },
 }
 export const crafts: Record<Gear, Cost> = {

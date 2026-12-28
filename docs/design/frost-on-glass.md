@@ -25,6 +25,6 @@ Use the artwork for the placement of the window, the glow along a branch and the
 - **Center.** Read clockwise from the top through Wrapping, Toys, Tools, Weapons, Defenses and Mobility. The legend has three states, **Available**, **Proposed** and **Unlocked**.
 - **Left panel.** Explain tomorrow’s workload and suggest purchases the team can afford. Start with the sled. On the final night, include a way to prepare for the fight.
 - **Right panel.** Show the highlighted design’s effect, price and requirements. For a physical item, show what the crew will need to craft it at the Workbench.
-- **Shared decision.** Keep the bank and each elf’s ready state visible. A purchase or refund changes everybody’s view and clears ready votes. [Ready for dawn](../santa-survivor.md#spending-together) commits the crew’s choices when everyone agrees.
+- **Shared decision.** Keep the bank and each elf’s ready state visible. A purchase or refund updates everybody’s view and preserves ready votes. [Ready for dawn](../santa-survivor.md#spending-together) commits the choices once everyone agrees or the last teammate’s five-second countdown runs out.
 
 [Art direction](../README.md#art-direction) · [Cabin and workshop](workshop-layouts/detached/README.md)

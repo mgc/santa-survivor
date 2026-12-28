@@ -130,6 +130,32 @@ try {
   await key(blue, 'v')
   await agree(crew, (a) => !a.s.players[blue.id].sled)
 
+  // Repeat the crossing with snowshoes. Stop in the middle of the
+  // same sheet, then run all the way across without sliding or falling.
+  room.change((s) => s.owned.push('shoes'))
+  await agree(crew, (a) => a.s.owned.includes('shoes'))
+  await place(red, west.x + 6.1, west.z, -Math.PI / 2)
+  await keys(red, 'w')
+  await until(() => red.p.x < west.x + 0.35, 3500, 'run onto ice in snowshoes')
+  await keys(red)
+  const stop = red.p.x
+  await agree(
+    crew,
+    (a) => {
+      const p = a.s.players[red.id]
+      return onIce(p.x, p.z) && !p.iceSteps && !p.slip && Math.abs(p.vx) < 0.05
+    },
+    1700,
+    'both peers see a standing stop on ice',
+  )
+  assert(stop - red.p.x < 1.1)
+  await shot(red, 'snowshoes')
+  await keys(red, 'w')
+  await until(() => red.p.x < west.x - 5.5, 2400, 'finish crossing')
+  await keys(red)
+  await agree(crew, (a) => !a.s.players[red.id].slip)
+  report.snowshoes = { start: west.x + 6.1, end: red.p.x }
+
   // A wolf commits to a bite on the west patch and overshoots its mark.
   await Promise.all([
     place(red, west.x + 0.45, west.z, -Math.PI / 2, -42),

@@ -131,9 +131,10 @@ export function stationSupplies(s: World, station: SupplyStation, operator?: Elf
 // The cook may spend their own belt items. A helper contributes only
 // what they visibly hold. The chest shelf comes last, as with raw stock.
 export function kitchenSupplies(s: World, cook: Elf) {
-  const extras: Record<KitchenSupply, number[]> = { snowball: [], meat: [] }
+  const extras: Record<KitchenSupply, number[]> = { snowball: [], meat: [], bearMeat: [] }
   function count(item: Elf['hand']) {
-    if (item?.kind === 'snowball' || item?.kind === 'meat') extras[item.kind].push(item.id)
+    if (item?.kind === 'snowball' || item?.kind === 'meat' || item?.kind === 'bearMeat')
+      extras[item.kind].push(item.id)
   }
   count(cook.hand)
   cook.pack.forEach(count)

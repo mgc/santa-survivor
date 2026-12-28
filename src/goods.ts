@@ -134,8 +134,10 @@ export function goods(scene: T.Scene, m: Models) {
     else if (item.kind === 'popsicle') m.make('BerryPop', g)
     else if (item.kind === 'iceCream') m.make('IceCream', g)
     else if (item.kind === 'hotdog') m.make('Hotdog', g)
+    else if (item.kind === 'bearrito') m.make('Bearrito', g)
     else if (item.kind === 'handJam') m.make('HandJam', g, 0, 0, 0, 1, m.jam)
     else if (item.kind === 'meat') m.make('WolfMeat', g)
+    else if (item.kind === 'bearMeat') m.make('BearMeat', g)
     else if (item.kind === 'snowball') snowball(g).position.y = 0.17
     else if (isToy(item)) {
       m.make(item.wrap ? gifts[item.wrap] : toys[item.kind], g)
@@ -212,7 +214,8 @@ export function goods(scene: T.Scene, m: Models) {
       0,
       size,
     )
-    if (item.kind === 'hotdog') o.rotation.y = Math.PI
+    if (item.kind === 'hotdog' || item.kind === 'bearMeat' || item.kind === 'bearrito')
+      o.rotation.y = Math.PI
     if (isToy(item) && item.wrap) paper.receive(item, o, parent)
   }
   const paper = folding(scene, show)
@@ -244,15 +247,19 @@ export function goods(scene: T.Scene, m: Models) {
       const h = snowHeight(x, z),
         gear = canStow(drop.item)
       const base =
-        drop.item.kind === 'meat'
-          ? 0.245
-          : drop.item.kind === 'iceCream' || drop.item.kind === 'hotdog'
-            ? 0.178
-            : drop.item.kind === 'bundle'
-              ? 0.16
-              : gear
-                ? 0.132
-                : 0.017
+        drop.item.kind === 'bearMeat'
+          ? 0.29
+          : drop.item.kind === 'bearrito'
+            ? 0.226
+            : drop.item.kind === 'meat'
+              ? 0.245
+              : drop.item.kind === 'iceCream' || drop.item.kind === 'hotdog'
+                ? 0.178
+                : drop.item.kind === 'bundle'
+                  ? 0.16
+                  : gear
+                    ? 0.132
+                    : 0.017
       // Keep a dropped item the same size as it was in the elf's hand.
       const inside = indoors(drop)
       const scale = inside ? cabinElfScale : 1

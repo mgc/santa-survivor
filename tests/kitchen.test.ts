@@ -21,6 +21,7 @@ import { tune } from '../src/game/rules.ts'
 import { berry, chest, mill, wrap, snowPile, patches } from '../src/game/yard.ts'
 import { capacity, type Elf } from '../src/game/player.ts'
 import { Prediction } from '../src/client/prediction.ts'
+import { crownFor } from '../src/game/world.ts'
 
 function approach(t: Trial, p: Elf) {
   Object.assign(p, doorstep, { face: 0, yaw: 0 })
@@ -352,8 +353,6 @@ test('a fallen wolf drops one block, recoverable from the ground and cookable fr
   assert(!s.dropped.length)
   strike(s, wolf, 1, a, 1.5)
   strike(s, wolf, 100, b)
-  const bear = spawnEnemy(s, 'bear', { x: 5, z: 8 })
-  strike(s, bear, bear.hp, a)
   assert.equal(s.dropped.length, 1)
   const drop = s.dropped[0]
   assert.equal(drop.item.kind, 'meat')
@@ -377,10 +376,136 @@ test('a fallen wolf drops one block, recoverable from the ground and cookable fr
   assert.match(t.send('b', 'craft', { choice: 'hotdog' })!, /wolf meat/)
   t.ok('b', 'e')
   assert.equal(b.hand, null)
-  assert.equal(b.strongUntil, s.now + 60_000)
-  assert.equal(capacity(b, s.now), 8)
+  assert.equal(b.jumpUntil, s.now + 60_000)
+  assert.equal(b.strongUntil, 0)
+  assert.equal(capacity(b, s.now), 4)
   assert.equal(capacity(a, s.now), 4)
   assert.equal(b.quickUntil, 0)
+})
+
+test('one bear crowns the finisher and yields one shared cut for a berry Bearrito', () => {
+  const t = new Trial()
+  const { s, a, b } = t
+  const bear = spawnEnemy(s, 'bear', { x: 0, z: 6 })
+  strike(s, bear, bear.hp - 1, a)
+  assert.deepEqual(s.crowns, {})
+  assert.equal(s.dropped.length, 0)
+  strike(s, bear, 1, b, 1.5)
+  strike(s, bear, 100, a)
+  assert.equal(crownFor(s, a), undefined)
+  const award = crownFor(s, b)
+  assert(award)
+  assert.equal(award.by, b.id)
+  assert.equal(award.at, s.now)
+  assert.equal(s.dropped.length, 1)
+  const [cut] = s.dropped
+  assert.deepEqual(cut.item, { kind: 'bearMeat', id: bear.id })
+  assert(free(cut, 0.14, s))
+  t.advance(tune.flight)
+  t.by('b', cut)
+  assert.equal(target(b, s)?.label, 'Pick up Bear meat')
+  t.ok('b', 'e')
+  t.by('b', chest)
+  t.ok('b', 'e')
+  t.by('a', kitchen)
+  assert.match(t.send('a', 'craft', { choice: 'hotdog' })!, /wolf meat/)
+  const recipe = { choice: 'bearrito' }
+  assert.match(t.send('a', 'craft', recipe)!, /1 berry/)
+  assert.equal(s.shelf[0], cut.item)
+  s.stock.berry = 2
+  assert.match(t.send('a', 'craft', { ...recipe, qty: 2 })!, /bear meat/)
+  assert.equal(s.stock.berry, 2)
+  t.ok('a', 'craft', recipe)
+  assert.equal(s.shelf.length, 0)
+  assert.equal(s.stock.berry, 1)
+  assert.deepEqual(a.hand, { kind: 'bearrito', id: bear.id })
+  t.ok('a', 'e')
+  assert.equal(a.strongUntil, s.now + 60_000)
+  assert.equal(capacity(a, s.now), 8)
+  assert.equal(capacity(b, s.now), 4)
+  assert.equal(a.jumpUntil, 0)
+  assert.equal(crownFor(s, b), award)
+})
+
+test('an automatic kill drops bear meat without a crown, while delayed hits credit their owner', () => {
+  const { s, a, b } = new Trial()
+  const source = { x: 1, z: 5 }
+  for (const [i, from] of [
+    a,
+    { ...source, owner: a.id },
+    { ...source, ignitedBy: b.id },
+  ].entries()) {
+    const bear = spawnEnemy(s, 'bear', { x: 0, z: 6 })
+    strike(s, bear, bear.hp, from, 0, i === 0)
+    assert.equal(s.crowns[bear.id]?.by, [undefined, a.id, b.id][i])
+    assert.equal(s.dropped[i].item.kind, 'bearMeat')
+  }
+  assert.equal(Object.keys(s.crowns).length, 2)
+})
+
+test('the crown follows the same elf through a knockdown, reconnect, dawn and the siege', () => {
+  const t = new Trial()
+  const { s, a, b } = t
+  const bear = spawnEnemy(s, 'bear', { x: 0, z: 6 })
+  strike(s, bear, bear.hp, a)
+  const original = crownFor(s, a)
+  assert(original)
+  t.advance(5000)
+  hurt(s, a, a.hp, bear)
+  assert(!a.hp)
+  assert.equal(crownFor(s, a), original)
+  t.game.disconnect(a.id, s.now)
+  t.game.join(a.id)
+  assert.equal(crownFor(s, t.a), original)
+  assert(!crownFor(s, b))
+  t.siege()
+  assert.equal(crownFor(t.s, t.a), original)
+  assert(!t.s.corpses.length)
+  assert(!crownFor(t.s, t.b))
+  for (const elf of [t.a, t.b]) hurt(t.s, elf, elf.hp)
+  t.step()
+  assert.equal(t.s.phase, 'defeat')
+  assert.equal(crownFor(t.s, t.a), original)
+  t.unanimous()
+  assert.equal(t.s.day, 1)
+  assert.deepEqual(t.s.crowns, {})
+})
+
+test('a hotdog lets a solo elf jump to a pair branch for a minute, with taller tiers still out of reach', () => {
+  const t = new Trial(1)
+  t.ok('a', 'solo')
+  const { a, s } = t
+  const branch = patches.find((p) => p.id === 'uphill')!
+  const high = patches.find((p) => p.id === 'crown3')!
+  const n = s.patches[branch.id]
+  t.by('a', branch)
+  t.ok('a', 'jump')
+  t.step(10)
+  assert(a.y > 0 && a.y < tune.liftHeight)
+  assert.match(t.send('a', 'e')!, /Lift a friend/)
+  t.step(15)
+  a.hand = { id: ++s.serial, kind: 'hotdog' }
+  t.ok('a', 'e')
+  assert.equal(a.jumpUntil, s.now + 60_000)
+  assert.match(t.send('a', 'e')!, /Jump to reach/)
+  t.ok('a', 'jump')
+  t.step(16)
+  assert(a.y > tune.liftHeight)
+  assert.equal(t.send('a', 'e'), undefined)
+  assert.equal(s.patches[branch.id], n - 1)
+  const bundle = s.players.a.hand
+  assert(bundle?.kind === 'bundle')
+  assert.deepEqual(bundle.items, ['cone'])
+  t.by('a', high, 0, -1.65)
+  t.ok('a', 'jump')
+  t.step(16)
+  assert.match(t.send('a', 'e')!, /Stack 3 elves/)
+  t.by('a', branch)
+  t.advance(a.jumpUntil - s.now)
+  t.ok('a', 'jump')
+  assert.equal(a.vy, tune.jump)
+  t.step(10)
+  assert.match(t.send('a', 'e')!, /Lift a friend/)
 })
 
 test('hotdogs also use meat brought straight to the kitchen, with each extra portion safely dropped', () => {
@@ -409,10 +534,10 @@ test('hotdogs also use meat brought straight to the kitchen, with each extra por
   assert(!a.strongUntil)
 })
 
-test('hotdog lets one elf harvest eight materials, then leaves every excess item at their feet', () => {
+test('a Bearrito lets one elf harvest eight materials, then leaves every excess item at their feet', () => {
   const t = new Trial()
   const { s, a, b } = t
-  a.hand = { id: ++s.serial, kind: 'hotdog' }
+  a.hand = { id: ++s.serial, kind: 'bearrito' }
   t.ok('a', 'e')
   const expires = s.now + 60_000
   s.patches.berry = 10

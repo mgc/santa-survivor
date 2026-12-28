@@ -149,7 +149,7 @@ export function walk(
     }
   }
   const len = Math.hypot(u.x, u.z)
-  const slippery = !!p.hp && !p.y && !p.vy && onIce(p.x, p.z)
+  const slippery = !!p.hp && !p.y && !p.vy && !s?.owned.includes('shoes') && onIce(p.x, p.z)
   const fallen = slide(p, len > 0.08, slippery, dt, now)
   if (!fallen) {
     if (len > 0.08) p.face = angle(u.x, u.z)

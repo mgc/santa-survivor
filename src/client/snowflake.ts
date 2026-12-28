@@ -425,7 +425,7 @@ function frame(s: World) {
     '</div>' +
     '<section id="plan" class="plaque panel"></section>' +
     '<section id="planning" class="plaque panel" aria-live="polite"></section>' +
-    '<section id="night-go"><div id="sleepers"></div><button data-ready class="gold">Ready for dawn</button></section>' +
+    '<section id="night-go"><div id="dawn-countdown" role="timer" hidden></div><div id="sleepers"></div><button data-ready class="gold">Ready for dawn</button></section>' +
     '<section id="key" aria-label="Upgrade key">' +
     legend() +
     '</section>'
@@ -466,6 +466,10 @@ export function snowflake(send: Send) {
       .filter((q) => q.connected)
       .sort((a, b) => a.i - b.i)
     const voting = crew.map((q) => q.i + (q.ready ? 'yes' : 'no')).join('')
+    const countdown = el('#dawn-countdown')
+    countdown.hidden = !s.deadline
+    if (s.deadline)
+      txt(countdown, 'Dawn in ' + Math.max(0, Math.ceil((s.deadline - s.now) / 1000)) + 's')
     if (lastVotes !== voting) {
       lastVotes = voting
       html(el('#sleepers'), votes(s))

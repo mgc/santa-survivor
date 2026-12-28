@@ -14,6 +14,7 @@ import {
   until,
 } from './driver.mjs'
 import { spawnEnemy } from '../src/game/combat.ts'
+import { tune } from '../src/game/rules.ts'
 import { indoors, doorstep, bed } from '../src/game/interior.ts'
 import { chest, berry, patches, mill, wrap, wood, snowPile } from '../src/game/yard.ts'
 
@@ -200,6 +201,36 @@ try {
   await key(a, 'e')
   await together((q) => q.s.shelf.some((item) => item.id === serial), 'meat stored')
 
+  await near(a, { x: 0, z: 6 }, 4.5)
+  t.change((s, [red]) => {
+    red.hand = { kind: 'shotgun', id: ++s.serial }
+    const bear = spawnEnemy(s, 'bear', { x: 0, z: 6 }, 9000)
+    bear.yaw = Math.PI
+    bear.hp = 20
+  })
+  await together((q) => q.s.enemies.some((e) => e.kind === 'bear' && e.hp === 20), 'bear')
+  await sleep(500)
+  await shot(a, 'bear')
+  await key(a, 'c')
+  const steaks = (q) => q.s.dropped.filter((d) => d.item.kind === 'bearMeat')
+  await together((q) => steaks(q).length === 1, 'one cut per bear')
+  const steak = steaks(a)[0],
+    bear = steak.item.id
+  const crowned = (q) => q.s.crowns[bear]?.by === a.id
+  await together(crowned, 'both peers credit Red with the crown')
+  await sleep(1120)
+  await a.page.locator('#note').filter({ hasText: 'The bear’s crown is yours!' }).waitFor()
+  await shot(a, 'crowned')
+  await near(a, steak, 1.28)
+  await prompt(a, 'Pick up Bear meat')
+  await key(a, 'e')
+  await together((q) => q.s.players[a.id].hand?.id === bear && !steaks(q).length, 'bear meat')
+  await shot(a, 'bear-meat')
+  await near(a, chest)
+  await prompt(a, 'Store Bear meat')
+  await key(a, 'e')
+  await together((q) => q.s.shelf.some((item) => item.id === bear), 'bear meat stored')
+
   // Blue has stayed in the kitchen the whole time. A single click spends
   // the meat on the shared shelf. Red keeps the normal four-piece limit.
   // Red may have pushed Blue back along the aisle during the handoff.
@@ -208,7 +239,7 @@ try {
   await keys(b)
   t.change((s, [, blue]) => {
     s.stock.wisp = 1
-    s.stock.berry = 5
+    s.stock.berry = 6
     blue.hp = 32
     blue.hitAt = s.now
   })
@@ -218,10 +249,11 @@ try {
   const jam = b.page.locator('[data-craft=handJam]:enabled')
   await jam.waitFor()
   assert.match(await b.page.locator('.kitchen').innerText(), /Restore 50% health/)
-  await shot(b, 'four-recipes')
+  assert.equal(await b.page.locator('.kitchen [data-craft]').count(), 5)
+  await shot(b, 'five-recipes')
   await jam.click()
   await together(
-    (q) => !q.s.stock.wisp && q.s.stock.berry === 4 && q.s.players[b.id].hand?.kind === 'handJam',
+    (q) => !q.s.stock.wisp && q.s.stock.berry === 5 && q.s.players[b.id].hand?.kind === 'handJam',
     'one berry and one wisp for Hand Jam',
   )
   await prompt(b, 'Eat hand jam')
@@ -247,11 +279,29 @@ try {
   await sleep(300)
   await key(b, 'e')
   await together(
+    (q) => q.s.players[b.id].jumpUntil > q.s.now + 56000 && !q.s.players[b.id].strongUntil,
+    'hotdog high jump',
+  )
+  await prompt(b, 'Kitchen')
+  await key(b, 'e')
+  await b.page.locator('[data-craft=bearrito]:enabled').click()
+  await together(
+    (q) =>
+      !q.s.shelf.some((item) => item.id === bear) &&
+      q.s.stock.berry === 4 &&
+      q.s.players[b.id].hand?.kind === 'bearrito',
+    'cook one bear meat and one berry',
+  )
+  await prompt(b, 'Eat bearrito')
+  await sleep(450)
+  await shot(b, 'bearrito')
+  await key(b, 'e')
+  await together(
     (q) => q.s.players[b.id].strongUntil > q.s.now + 56000 && !q.s.players[a.id].strongUntil,
     'strength',
   )
   await keys(b, 's')
-  await until(() => b.p.z > 4.21, 4000, 'hotdog exit')
+  await until(() => b.p.z > 4.21, 4000, 'bearrito exit')
   await keys(b)
   await prompt(b, 'Return to yard')
   await key(b, 'e')
@@ -267,6 +317,17 @@ try {
   await near(b, chest)
   await key(b, 'e')
   await together((q) => q.s.stock.wood === 10, 'unload eight')
+  await near(
+    b,
+    patches.find((p) => p.id === 'uphill'),
+  )
+  await prompt(b, 'Jump for pinecones')
+  await shot(b, 'jump-hint')
+  await key(b, 'Space')
+  await until(() => b.p.y >= tune.liftHeight, 1500, 'reach the cones alone')
+  await key(b, 'e')
+  await together((q) => q.s.players[b.id].hand?.items?.[0] === 'cone', 'solo pinecone')
+  await shot(b, 'solo-cone')
 
   await near(a, snowPile, 1.49)
   await prompt(a, 'Pick up snowball')
@@ -320,7 +381,7 @@ try {
   await shot(a, 'fast-wrap')
   await together((q) => q.s.players[a.id].hand?.wrap === 'basic', 'wrapped')
   console.log(
-    'Wolf meat, chest hotdog, eight-piece stack and double-speed mill and wrapping passed.',
+    'Bear crown, both meats, high jump, solo pinecone, eight-piece stack and double-speed crafting passed.',
   )
 
   // The guest can send everyone to the ordinary scorecard before the bell.
@@ -365,7 +426,9 @@ try {
   await Promise.all(d.crew.map((q) => q.page.click('[data-ready]')))
   await phase(d.crew, 'working')
   await agree(d.crew, (q) => !indoors(q.p) && q.s.day === 2, 3000, 'dawn')
+  await together(crowned, 'Red keeps the crown through the night')
   await sleep(640)
+  await shot(a, 'crowned-dawn')
   await shot(b, 'dawn')
   assert.deepEqual(d.errors, [])
 } catch (e) {

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { beforeStep, MotionStream } from '../src/coop/motion.ts'
 import { spawnEnemy } from '../src/game/combat.ts'
+import { hurt } from '../src/game/damage.ts'
 import { target } from '../src/game/interaction.ts'
 import { tune } from '../src/game/rules.ts'
 import { replica } from './replica.ts'
@@ -30,7 +31,7 @@ test('the builder can walk into the jaws and cannot move, jump, act or be lifted
     t.step()
   }
   assert.equal(a.hp, 60)
-  assert.equal(a.trap?.until, v.fireAt + 7_000)
+  assert.equal(a.trap?.until, v.fireAt + 10_000)
   assert.equal(s.blood.length, 1)
   assert.equal(s.blood[0][6], 40)
   assert.equal(s.flashes.at(-1)?.kind, 'cut')
@@ -52,6 +53,34 @@ test('the builder can walk into the jaws and cannot move, jump, act or be lifted
   assert.equal(s.blood.length, 1)
   game.step(v.fireAt + tune.trapReset)
   assert.equal(a.hp, 20)
+})
+
+test('a teammate can free a caught elf early without healing them or resetting the trap', () => {
+  const t = deploy()
+  const { a, b, s } = t
+  const trap = s.defenses[0]
+  t.by('a', trap, 0, 0)
+  t.by('b', trap, 1.55, 0)
+  t.step()
+  const at = trap.fireAt
+  const copy = replica(t.game)
+  assert.equal(target(b, s)?.label, 'Free Red from trap')
+  t.ok('b', 'e')
+  t.advance(305)
+  t.by('b', trap, 3.2, 0)
+  t.step()
+  assert(!b.revive && a.trap)
+  t.by('b', trap, 1.55, 0)
+  t.holdE('b')
+  assert.equal(a.trap, null)
+  assert.equal(a.hp, 60)
+  assert.equal(a.healAt, 0)
+  assert.equal(copy.sync().players.a.trap, null)
+  assert.equal(copy.join().players.a.trap, null)
+  assert.equal(trap.fireAt, at)
+  assert(s.now < at + 2000)
+  t.ok('a', 'jump')
+  assert(a.vy > 0)
 })
 
 test('a trap skips jumpers and revive protection, then injures just one elf and respects knockdown', () => {
@@ -114,6 +143,25 @@ test('riders pass over the jaws, but a caught pusher lets go without spilling th
   assert.deepEqual(sled.cargo, [bow])
 })
 
+test('a trap rescue cannot turn into a revive when the trapped elf goes down', () => {
+  const t = deploy()
+  const { a, b, s } = t
+  t.by('a', s.defenses[0], 0, 0)
+  t.by('b', a, 1.45, 0)
+  t.step()
+  t.ok('b', 'e')
+  assert(b.revive?.trapUntil)
+  t.advance(350)
+  hurt(s, a, a.hp)
+  t.step()
+  assert(!b.revive && !a.trap)
+  t.advance(tune.reviveHold)
+  assert.equal(a.hp, 0)
+  assert.equal(target(b, s)?.label, 'Revive Red')
+  t.holdE('b')
+  assert.equal(a.hp, 50)
+})
+
 test('a trap interrupts an active rescue and the remaining hold cannot revive a teammate', () => {
   const t = deploy()
   const { a, b, s } = t
@@ -155,7 +203,7 @@ test('sprung jaws spray blood and cue the struck species, including a single let
     t.step()
     assert.equal(foe.hp, foe.maxHp - tune.trapDamage)
     assert.equal(foe.attackAt, 0)
-    assert.equal(foe.stunUntil, s.now + (kind === 'santa' ? 1_150 : tune.trapHold))
+    assert.equal(foe.stunUntil, s.now + (kind === 'santa' ? 1_150 : 7_000))
     assert.equal(s.blood[0][6], tune.trapDamage)
     const cut = s.flashes.at(-1)!
     assert.equal(cut.kind, 'cut')

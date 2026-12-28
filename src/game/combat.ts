@@ -167,7 +167,7 @@ function spring(s: World, v: Defense, elves: Elf[]) {
   v.fireAt = s.now
   if ('kind' in caught) {
     strike(s, caught, tune.trapDamage, v, 0, true, { kind: 'cut' })
-    caught.stunUntil = s.now + (caught.kind === 'santa' ? 1150 : tune.trapHold)
+    caught.stunUntil = s.now + (caught.kind === 'santa' ? 1150 : tune.enemyTrapHold)
     caught.slide = null
     cancel(caught)
   } else {

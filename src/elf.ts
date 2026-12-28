@@ -3,6 +3,7 @@ import { longbow } from './archery.ts'
 import type { Arrow } from './game/bow.ts'
 import { buildFace, fittedCap, type FaceStyle } from './faces/rig.ts'
 import { cloth } from './cloth.ts'
+import { crownMount } from './crown.ts'
 import { coldBreath } from './frost.ts'
 import { forInstances } from './scene-draw.ts'
 import { bladeTrail } from './blade.ts'
@@ -99,6 +100,7 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
   const face =
     style === 'original' ? null : buildFace(torso, cap.mesh, m.smooth, index, style === 'light')
   const head = face?.neck ?? m.make('Head' + index, torso)
+  const wear = crownMount(m, face?.face ?? head, cap.mesh)
   const cape = cloth(m.make('Cape' + index, torso, 0, 0, 0, 1, m.wool), false)
   const shade = contact(root, 1.44, 1.02, 0.79)
   const sides = [-1, 1].map((side) => {
@@ -134,6 +136,7 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
     lastRelease = 0
   root.visible = false
   function reset() {
+    wear()
     for (const { shoe } of sides) shoe.visible = false
     root.visible = false
     run = glide = phase = yaw = turn = lag = raising = lastRelease = 0
@@ -142,6 +145,7 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
     root,
     garments: [cap, cape],
     face,
+    wear,
     load,
     reset,
     update(
@@ -487,18 +491,21 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
               ? 0.181
               : 0.27
       if (eating) {
-        const hotdog = last === p.strongUntil - tune.hotdogMs
+        const hotdog = last === p.jumpUntil - tune.hotdogMs
+        const bearrito = last === p.strongUntil - tune.bearritoMs
         bite.geometry = m.geometry(
           hotdog
             ? 'Hotdog'
-            : last === p.jamAt
-              ? 'HandJam'
-              : last === p.quickUntil - tune.iceCreamMs
-                ? 'IceCream'
-                : 'BerryPop',
+            : bearrito
+              ? 'Bearrito'
+              : last === p.jamAt
+                ? 'HandJam'
+                : last === p.quickUntil - tune.iceCreamMs
+                  ? 'IceCream'
+                  : 'BerryPop',
         )
         bite.material = last === p.jamAt ? m.jam : m.painted
-        bite.rotation.y = hotdog ? Math.PI : 0
+        bite.rotation.y = hotdog || bearrito ? Math.PI : 0
         const lift = smooth(eaten, 0, 197)
         load.position.set(0.38 - 0.23 * lift, 0.953 + bob + 0.137 * lift, -0.404 - 0.029 * lift)
         load.rotation.set(0.24 + 0.15 * lift, 0, -0.244 + 0.57 * lift)

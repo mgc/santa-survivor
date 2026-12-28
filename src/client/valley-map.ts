@@ -164,14 +164,15 @@ export function mapView(s: World, p: Elf, where?: Destination) {
           .map(wisp)
           .join('')
       : ''
-  // These are the four boughs a pair can pick. Taller stacks can still use
+  // These are the four boughs in reach of a lift or a high jump. Taller stacks can use
   // the pinecone stock button to locate the right tier at Timber Run.
   const cones =
     s.phase === 'working'
       ? patches
           .filter((k) => s.patches[k.id] && Object.hasOwn(branches, k.id))
           .map((k) => {
-            const title = branches[k.id as keyof typeof branches] + ' · Pinecones for two elves'
+            const title =
+              branches[k.id as keyof typeof branches] + ' · Pinecones with a lift or hotdog'
             const [x, y] = xy(k)
             return (
               '<button class="map-pin bough" data-pin="' +
@@ -230,9 +231,11 @@ export function movePins(root: HTMLElement, s: World, p: Elf, pinned?: Destinati
     caption = target.label + ' · ' + Math.ceil(dist(p, target)) + ' m'
     if (target.high)
       caption +=
-        online(s).length <= target.high
-          ? ' · I to invite'
-          : ' · ' + keyName('Q') + ' lift · ' + keyName('E') + ' pick'
+        target.high === 1 && p.jumpUntil > s.now && !p.on
+          ? ' · ' + keyName('Space') + ' jump · ' + keyName('E') + ' pick'
+          : online(s).length <= target.high
+            ? ' · I to invite'
+            : ' · ' + keyName('Q') + ' lift · ' + keyName('E') + ' pick'
     else if (target.tool && p.hand?.kind !== target.tool) caption += ' · Bring ' + target.tool
     else if (
       (place === 'wisp' || place === 'fen') &&

@@ -109,6 +109,7 @@ export class Shift {
     p.ready = false
     p.ack = 0
     this.pads.set(id, pad(s.round, p.yaw))
+    if (s.phase === 'snowflake') this.checkReady()
     return p
   }
   disconnect(id: string, now: number) {
@@ -172,14 +173,24 @@ export class Shift {
     if (!this.coordinator) return
     const s = this.s,
       crew = online(s)
-    if (s.phase === 'snowflake') refundInvalidChoices(s)
-    if (!crew.length || crew.some((p) => !p.ready)) return
     if (s.phase === 'snowflake') {
+      refundInvalidChoices(s)
+      const waiting = crew.filter((p) => !p.ready).length
+      // The room owns one deadline. Editing a design cannot extend it.
+      // A solo player still has as much time as they need to shop.
+      if (crew.length > 1 && waiting === 1) {
+        if (!s.deadline) s.deadline = s.now + tune.dawnCountdown
+        if (s.now < s.deadline) return
+      } else if (waiting || !crew.length) {
+        s.deadline = 0
+        return
+      }
       commit(s)
       this.morning()
       return
     }
-    if (crew.length < 2 || (s.phase !== 'waiting' && !ended(s))) return
+    if (crew.length < 2 || crew.some((p) => !p.ready) || (s.phase !== 'waiting' && !ended(s)))
+      return
     this.startGame(crew.length)
   }
   private startGame(crewSize: number) {
@@ -327,6 +338,10 @@ export class Shift {
       s.flashes = s.flashes.filter((f) => now - f.at < 700).slice(-tune.maxFlashes)
     if (this.coordinator && s.phase === 'tally' && now >= s.deadline) {
       this.afterTally()
+      return
+    }
+    if (s.phase === 'snowflake') {
+      this.checkReady()
       return
     }
     if (!live(s)) return
@@ -553,7 +568,8 @@ export class Shift {
         releaseHand(s, p)
         return
       case 'jump':
-        if (p.y === 0 && p.vy === 0 && !p.on && !p.sled) p.vy = tune.jump
+        if (p.y === 0 && p.vy === 0 && !p.on && !p.sled)
+          p.vy = s.now < p.jumpUntil ? tune.highJump : tune.jump
         return
       case 'f': {
         if (!this.slapEnabled) return
@@ -619,7 +635,7 @@ export class Shift {
   step(now: number) {
     if (!Number.isFinite(now) || now < this.s.now) return
     this.advance(now)
-    if (this.localSeat) this.checkReady()
+    if (this.localSeat && this.s.phase !== 'snowflake') this.checkReady()
     const s = this.s
     if (!live(s)) return
     const players = online(s)

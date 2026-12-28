@@ -498,10 +498,11 @@ test('forced day-one award, shared buy/refund, and a hand-crafted axe after an e
   assert.match(t.send('b', 'undo', { choice: 'basic' })!, /tonight/)
   t.ok('a', 'ready')
   t.ok('b', 'undo', { choice: 'barricade' })
-  assert.equal(t.a.ready, false)
+  assert.equal(t.a.ready, true)
   assert.equal(s.bank, 1)
   t.ok('b', 'buy', { choice: 'barricade' })
-  t.unanimous()
+  assert.equal(t.a.ready, true)
+  t.ok('b', 'ready')
   assert.equal(s.day, 2)
   assert.equal(s.patches.wood + s.patches.berry, 0)
   assert.equal(s.score, 1)
@@ -574,7 +575,7 @@ test('snowflake branches require their inner node and can be undone only from th
   }
 })
 
-test('edits clear votes, dependencies block undo, previous purchases are permanent, and disconnects cannot deadlock readiness', () => {
+test('edits preserve votes, dependencies block undo, previous purchases are permanent, and disconnects cannot deadlock readiness', () => {
   const t = new Trial(3),
     { s, game } = t
   s.made = 10
@@ -592,15 +593,16 @@ test('edits clear votes, dependencies block undo, previous purchases are permane
   assert.match(t.send('b', 'undo', { choice: 'mechanical' })!, /Electronic toys/)
   assert.equal(t.a.ready, true)
   t.ok('b', 'undo', { choice: 'electronic' })
-  assert.equal(t.a.ready, false)
+  assert.equal(t.a.ready, true)
   t.ok('b', 'undo', { choice: 'mechanical' })
   t.ok('b', 'undo', { choice: 'pickaxe' })
   assert.equal(s.bank, points)
   t.ok('c', 'buy', { choice: 'barricade' })
   game.disconnect('c', s.now)
   assert.equal(s.chosen.barricade, 'Green')
-  t.ok('a', 'ready')
+  assert.equal(s.deadline, s.now + 5000)
   game.join('c', s.now)
+  assert.equal(s.deadline, 0)
   t.ok('b', 'ready')
   assert.equal(s.phase, 'snowflake')
   game.disconnect('c', s.now)
@@ -639,7 +641,7 @@ test('zero-income nights use banked points if present and skip only with an empt
   assert.equal(s.score, 1)
 })
 
-test('an idle connected teammate keeps the vote open without advancing work, then departure commits once', () => {
+test('one idle teammate starts a five-second countdown with frozen work and exactly one dawn', () => {
   const t = new Trial(3),
     { s, game } = t
   s.stock.wood = 2
@@ -653,22 +655,52 @@ test('an idle connected teammate keeps the vote open without advancing work, the
   t.reveal()
   t.ok('a', 'buy', { choice: 'barricade' })
   t.ok('a', 'ready')
-  t.ok('b', 'ready')
   t.advance(30 * 60_000)
+  assert.equal(s.deadline, 0)
+  t.ok('b', 'ready')
+  const dawn = s.now + 5000
+  assert.equal(s.deadline, dawn)
+  t.ok('c', 'undo', { choice: 'barricade' })
+  t.ok('c', 'buy', { choice: 'barricade' })
+  assert.equal(s.deadline, dawn)
+  assert(t.a.ready && t.b.ready && !s.players.c.ready)
+  game.advance(dawn - 1)
   assert.equal(s.phase, 'snowflake')
   assert.equal(job.finish, before)
   assert.equal(s.stock.wood, 0)
   assert.equal(s.mill.output.length, 0)
-  game.disconnect('c', s.now)
+  t.advance(1)
   assert.equal(s.phase, 'working')
   assert.equal(s.day, 2)
   assert.equal(job.finish, s.now + remaining)
   assert.equal(s.owned.filter((k) => k === 'barricade').length, 1)
-  game.join('c', s.now + 100)
+  assert.equal(s.dayCrew, 3)
+  assert.equal(s.deadline, dawn + tune.duration)
   t.advance(remaining)
   assert.equal(s.mill.output.length, 1)
   assert.equal(s.mill.output[0].id, job.id)
   assert.equal(s.made, 1)
+})
+
+test('a withdrawn vote cancels the countdown and solo planning never times out', () => {
+  const t = new Trial()
+  t.bell()
+  t.reveal()
+  t.ok('a', 'ready')
+  t.advance(4700)
+  t.ok('a', 'ready')
+  assert.equal(t.s.deadline, 0)
+  t.advance(6000)
+  assert.equal(t.s.phase, 'snowflake')
+  t.ok('b', 'ready')
+  assert.equal(t.s.deadline, t.s.now + 5000)
+  t.game.disconnect('b', t.s.now)
+  assert.equal(t.s.deadline, 0)
+  t.advance(120_000)
+  assert.equal(t.s.phase, 'snowflake')
+  t.ok('a', 'ready')
+  assert.equal(t.s.day, 2)
+  assert.equal(t.s.dayCrew, 1)
 })
 
 test('a recovered miss still earns Vacation; one short at any score launches the siege with no fifth vote', () => {

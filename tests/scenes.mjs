@@ -403,11 +403,11 @@ async function emptyOpening(d, report, t) {
   await buy(blue, 'barricade', true)
   await agree(
     d.crew,
-    (a) => a.s.bank === 1 && !a.s.chosen.barricade && !a.s.players[blue.p.id].ready,
+    (a) => a.s.bank === 1 && !a.s.chosen.barricade && a.s.players[blue.p.id].ready,
   )
   await buy(red, 'barricade')
   await agree(d.crew, (a) => a.s.chosen.barricade === 'Red' && a.s.bank === 0)
-  await Promise.all(d.crew.map((a) => a.page.click('[data-ready]')))
+  await red.page.click('[data-ready]')
   await phase(d.crew, 'working')
   await settle(1210)
   assert.equal(red.s.day, 2)

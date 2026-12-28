@@ -15,7 +15,7 @@ class KitchenPreview extends Shift {
     const host = s.players[id]
     Object.assign(host, doorstep, { yaw: 0, face: 0 })
     Object.assign(s.stock, { berry: 14, ice: 4, cone: 2, wisp: 2, wood: 8 })
-    for (const kind of ['snowball', 'meat', 'snowball', 'meat'] as const)
+    for (const kind of ['snowball', 'meat', 'bearMeat', 'snowball', 'meat', 'bearMeat'] as const)
       s.shelf.push({ kind, id: ++s.serial })
     return host
   }

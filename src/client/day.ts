@@ -11,6 +11,7 @@ import { launch, draw, flight, arrowSpeed, trace, maxFlight, releasedArrow } fro
 import { beltNumber, keyHint, keyName } from './keys.ts'
 import { recovery, melee, combatNear } from '../game/duel.ts'
 import { MathUtils, Vector3, type Camera } from 'three'
+import { crownFlight } from '../crown.ts'
 import { exposed } from './aim.ts'
 import { isToolWeapon, shotTargets, weaponStats, type AttackItem } from '../game/damage.ts'
 import { bearing, clamp, diff, dist, type Vec } from '../game/geometry.ts'
@@ -178,7 +179,8 @@ function inventory(p: Elf, now: number) {
     Math.ceil(p.hp) +
     '</div>' +
     effect('popsicle', p.swiftUntil, popsicleBonus) +
-    effect('hotdog', p.strongUntil, 'Carry ' + tune.strongCapacity) +
+    effect('hotdog', p.jumpUntil, 'High jump') +
+    effect('bearrito', p.strongUntil, 'Carry ' + tune.strongCapacity) +
     effect('iceCream', p.quickUntil, 'Toys & wrap 2×') +
     hand +
     '<div id="slots" class="plaque pack">' +
@@ -371,15 +373,23 @@ function prompt(s: World, p: Elf, q: Target, paper: Finish, now: number) {
       '</div>'
     )
   }
-  if (q.patch?.high && !p.on) {
+  if (q.patch?.high && !p.on && q.blocked) {
     const n = q.patch.high + 1
-    const enough = Object.values(s.players).filter((q) => q.connected).length >= n
-    const hint = !enough
-      ? 'I · Invite ' + (n === 2 ? 'a friend' : 'more friends')
-      : n > 2
-        ? `${keyName('Q')} · Stack ` + n + ` elves · Top elf picks with ${keyName('E')}`
-        : `${keyName('Q')} · Lift a friend · Rider picks with ${keyName('E')}`
-    return '<span>Pinecone · ' + n + ' elves<small>' + hint + '</small></span>'
+    if (n === 2 && p.jumpUntil > s.now) {
+      if (p.y < tune.liftHeight)
+        return `<kbd>${keyName('Space')}</kbd><span>Jump for pinecones<small>Press ${keyName('E')} at the top of your jump</small></span>`
+    } else {
+      const enough = Object.values(s.players).filter((q) => q.connected).length >= n
+      const hint =
+        n === 2
+          ? enough
+            ? `${keyName('Q')} · Lift a friend · Rider picks with ${keyName('E')}`
+            : 'Eat a hotdog to jump up or invite a friend with I'
+          : enough
+            ? `${keyName('Q')} · Stack ` + n + ` elves · Top elf picks with ${keyName('E')}`
+            : 'I · Invite more friends'
+      return '<span>Pinecone · ' + n + ' elves<small>' + hint + '</small></span>'
+    }
   }
   if (q.patch?.tool && !q.blocked) {
     if (!toolSite(p, q))
@@ -463,7 +473,7 @@ function prompt(s: World, p: Elf, q: Target, paper: Finish, now: number) {
       (slot < 0
         ? 'Belt full · Drops ' + itemName(t)
         : itemName(t) + ' moves to slot ' + beltNumber(slot)) +
-      (q.patch?.high ? ` · ${keyName('Q')} to climb down` : '') +
+      (q.patch?.high && p.on ? ` · ${keyName('Q')} to climb down` : '') +
       '</small></span>'
     )
   }
@@ -486,7 +496,7 @@ function prompt(s: World, p: Elf, q: Target, paper: Finish, now: number) {
           : q.kind === 'gather' && q.patch
             ? remaining(s, q.patch) +
               ' left' +
-              (q.patch.high && !q.blocked ? ` · ${keyName('Q')} to climb down` : '')
+              (q.patch.high && p.on && !q.blocked ? ` · ${keyName('Q')} to climb down` : '')
             : q.kind === 'place' && !q.blocked
               ? `Turn to aim · ${keyName('X')} drops loose`
               : ''
@@ -726,11 +736,16 @@ export function dayView(camera: Camera, paper: { readonly current: Finish }) {
     } else if (!s.drill && dist(p, porchDoor) < 14 && p.z > -2.6 && dist(p, porchDoor) > porchReach)
       tag(porchDoor, 3.55, icon('iceCream') + 'Cabin kitchen', 'defense')
     if (!indoors(p)) {
-      const meat = s.dropped.find(
-        (d) => d.item.kind === 'meat' && dist(d, p) < 9 && s.now > d.at + tune.flight,
-      )
-      if (meat && dist(meat, p) > tune.reach.drop)
-        tag(meat, 0.85, icon('meat') + 'Wolf meat', 'defense')
+      for (const kind of ['meat', 'bearMeat'] as const) {
+        const meat = s.dropped.find(
+          (d) => d.item.kind === kind && dist(d, p) < 9 && s.now > d.at + tune.flight,
+        )
+        if (!meat || dist(meat, p) <= tune.reach.drop) continue
+        // Leave the crown's path to the winner's head unobstructed.
+        const award = s.crowns[meat.item.id]
+        if (award && s.now < award.at + crownFlight() + 180) continue
+        tag(meat, 0.85, icon(kind) + gearNames[kind], 'defense')
+      }
     }
     for (let j = used; j < entries.length; j++) entries[j].hidden = true
     const waiting =
@@ -738,7 +753,7 @@ export function dayView(camera: Camera, paper: { readonly current: Finish }) {
       !others.some((q) => q.connected && q.hp) &&
       Object.values(s.players).some((q) => !q.connected && q.hp)
     const rescuer =
-      !p.hp &&
+      (!p.hp || trapped(p, s.now)) &&
       others.find(
         (q) =>
           q.connected &&
@@ -750,8 +765,9 @@ export function dayView(camera: Camera, paper: { readonly current: Finish }) {
     const cold = freezing(s, p.id)
     let alert
     if (trapped(p, s.now))
-      alert =
-        'Trapped · Free in ' + (Math.ceil((p.trap!.until - s.now) / 100) / 10).toFixed(1) + 's'
+      alert = rescuer
+        ? rescuer.name + ' is freeing you'
+        : 'Trapped · Free in ' + (Math.ceil((p.trap!.until - s.now) / 100) / 10).toFixed(1) + 's'
     else if (p.hp) alert = threat(s, p)
     else if (rescuer) alert = rescuer.name + (cold ? ' is pulling you out' : ' is reviving you')
     else if (waiting)

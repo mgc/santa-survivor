@@ -124,11 +124,24 @@ try {
   const [later, reduced] = await Promise.all(d.crew.map(windowShot))
   assert(!snow.equals(later), 'snow and northern lights move')
   assert(still.equals(reduced), 'reduced motion holds the cabin still')
+  await blue.page.click('[data-ready]')
+  await agree(d.crew, (a) => a.s.players[blue.id].ready && a.s.deadline > 0)
+  const dawn = red.s.deadline
+  await waitFor(red, '#dawn-countdown', 'Dawn in')
   await red.page.click('[data-node="barricade"]')
   await red.page.click('[data-buy="barricade"]')
   await agree(d.crew, (a) => a.s.bank === 0 && a.s.chosen.barricade === 'Red')
-  await Promise.all(d.crew.map((a) => a.page.click('[data-ready]')))
-  await phase(d.crew, 'working')
+  await red.page.click('[data-undo="barricade"]')
+  await agree(d.crew, (a) => a.s.bank === 1 && a.s.players[blue.id].ready)
+  await red.page.click('[data-buy="barricade"]')
+  await agree(
+    d.crew,
+    (a) => a.s.chosen.barricade && a.s.deadline === dawn && a.s.players[blue.id].ready,
+  )
+  await shot(red, 'countdown')
+  await phase(d.crew, 'working', 6500)
+  assert(red.s.started >= dawn && red.s.started < dawn + 400)
+  assert(red.s.owned.includes('barricade'))
 
   // No new points and no bank skip the vote entirely.
   await bell('Dawn', true)

@@ -36,7 +36,7 @@ export type Elf = Vec & {
   swingAt: number
   hitAt: number
   trap: (Vec & { id: number; until: number }) | null
-  revive: { id: string; at: number; hitAt: number } | null
+  revive: { id: string; at: number; hitAt: number; trapUntil?: number } | null
   knock: { id: number; at: number; from: Vec & { y: number }; to: Vec } | null
   impactAt: number
   aim: number
@@ -50,6 +50,7 @@ export type Elf = Vec & {
   shotPower: number
   fireAt: number
   swiftUntil: number
+  jumpUntil: number
   strongUntil: number
   quickUntil: number
   jamAt: number
@@ -62,7 +63,8 @@ export type Elf = Vec & {
 export function lastBite(p: Elf) {
   return Math.max(
     p.swiftUntil - tune.popsicleMs,
-    p.strongUntil - tune.hotdogMs,
+    p.jumpUntil - tune.hotdogMs,
+    p.strongUntil - tune.bearritoMs,
     p.quickUntil - tune.iceCreamMs,
     p.jamAt || -Infinity,
   )
@@ -195,6 +197,7 @@ export function newElf(i: number, id = String(i)): Elf {
     shotPower: 0,
     fireAt: 0,
     swiftUntil: 0,
+    jumpUntil: 0,
     strongUntil: 0,
     quickUntil: 0,
     jamAt: 0,

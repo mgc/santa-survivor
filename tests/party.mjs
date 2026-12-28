@@ -265,6 +265,7 @@ async function vote(d, log, plan) {
     log.purchases.push({ design: id, price: designs[id].price, by: buyer.p.name })
   }
   const vote = (a) => a.page.click('[data-ready]')
+  await sleep(Math.max(1, began + Number(process.env.NIGHT_MS || 0) - red.s.now))
   await Promise.all(d.crew.slice(0, -1).map(vote))
   await agree(
     d.crew,
@@ -272,7 +273,6 @@ async function vote(d, log, plan) {
   )
   await shot(last, 'cabin-' + log.day)
   console.log('Vote', log.day, log.purchases)
-  await sleep(Math.max(1, began + Number(process.env.NIGHT_MS || 0) - red.s.now))
   compare(d)
   await vote(last)
   await phase(d.crew, 'working')

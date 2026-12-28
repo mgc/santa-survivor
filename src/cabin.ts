@@ -1,5 +1,8 @@
 import { kitchen, loftScale, loftX } from './game/interior.ts'
+import { crownFor, online, type Crown, type World } from './game/world.ts'
 import * as T from 'three'
+import { crownMount } from './crown.ts'
+import { center, forward } from './faces/geometry.ts'
 import { skinColor } from './faces/head.ts'
 import { random, type Models } from './models.ts'
 
@@ -579,10 +582,25 @@ export function cabin(m: Models) {
     const linen = surface(side)
     const quilt = new T.Mesh(m.geometry('DreamQuilt'), linen)
     const head = new T.Mesh(m.geometry('DreamHead0'), linen)
-    bed.add(new T.Mesh(m.geometry('DreamOak'), wood), quilt, head)
+    const cap = new T.Mesh(m.geometry('DreamCap'), linen)
+    // Recreate the baked head pose from art/sleepers.mjs and rest() in
+    // art/cabin.py. The crown now fits the same hairline as the live elf.
+    const rest = new T.Group()
+    rest.rotation.set(-0.19, 0.075, -0.143, 'YXZ')
+    rest.rotateY(Math.PI)
+    rest.scale.setScalar(1.18)
+    const face = new T.Group()
+    face.position.set(0, -center, forward)
+    rest.add(face)
+    const wear = crownMount(m, face, cap)
+    bed.add(new T.Mesh(m.geometry('DreamOak'), wood), quilt, head, cap, rest)
     scene.add(bed)
     let previousSeat = -1
-    return (seat: number) => {
+    return (seat: number, crown?: Crown) => {
+      // Follow the breathing motion in surfaceVertex.
+      const lift = 0.009 * Math.sin(1.57 * age.value + side * 1.8)
+      rest.position.set(-0.015, 1.461 + lift, 0.269)
+      wear(crown)
       if (seat === previousSeat) return
       previousSeat = seat
       head.geometry = m.geometry('DreamHead' + seat)
@@ -592,10 +610,11 @@ export function cabin(m: Models) {
   })
   camera.rotation.x = 0.014
   let previous = 0
-  function update(seconds: number, seats: number[], aspect: number) {
+  function update(seconds: number, world: World, aspect: number) {
     age.value = seconds
-    beds[0](seats[0] ?? 0)
-    beds[1](seats[1] ?? (seats[0] === 1 ? 0 : 1))
+    const [left, right] = online(world).sort((a, b) => a.i - b.i)
+    beds[0](left?.i ?? 0, left && crownFor(world, left))
+    beds[1](right?.i ?? (left?.i === 1 ? 0 : 1), right && crownFor(world, right))
     camera.position.set(0, 1.655, 8.64 - 0.28 * Math.exp(-seconds * 3))
     if (aspect !== previous) {
       previous = aspect

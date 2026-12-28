@@ -135,16 +135,21 @@ try {
   assert.equal(blue.s.bank, 0)
   passed('Reservation reconnect during voting keeps the seat and shared edit')
   blue.send('ready')
-  await until((d) => d.s.players[blueId].ready)
+  await until((d) => d.s.players[blueId].ready && d.s.deadline > 0)
+  const dawn = red.s.deadline
   red.send('undo', { choice: 'barricade' })
-  await until((d) => !d.s.players[blueId].ready)
+  await until((d) => d.s.bank === 1 && !d.s.chosen.barricade)
   red.send('buy', { choice: 'barricade' })
   await until((d) => d.s.bank === 0)
+  for (const d of [red, blue]) {
+    assert(d.s.players[blueId].ready)
+    assert.equal(d.s.deadline, dawn)
+  }
   red.send('ready')
-  blue.send('ready')
   await until((d) => d.s.phase === 'working' && d.s.day === 2)
   assert.equal(t.s.owned.filter((k) => k === 'barricade').length, 1)
-  passed('Edit cancels consent and unanimous ready installs exactly once')
+  assert(t.s.started < dawn)
+  passed('Edits preserve readiness and the deadline. Unanimous readiness installs exactly once.')
 
   // A late joiner sees the same scheduled dive. Presence expiry is slower
   // than a dive, so check the actual hit rather than forcing a disconnect.

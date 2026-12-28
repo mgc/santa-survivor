@@ -444,7 +444,9 @@ async function decide(d, day, recovery) {
     await buy(red, selection)
     await blue.page.click('[data-ready]')
     await agree(d.crew, (a) => a.s.players[blue.p.id].ready)
-    await buy(blue, selection, true)
+    await buy(red, selection, true)
+    await agree(d.crew, (a) => a.s.players[blue.p.id].ready && !a.s.chosen[selection])
+    await blue.page.click('[data-ready]')
     await agree(d.crew, (a) => !a.s.players[blue.p.id].ready)
   }
   if (day.day === 2 && recovery) {
@@ -484,17 +486,11 @@ async function decide(d, day, recovery) {
     day.purchases.push({ design: id, price: designs[id].price, by: actor.p.name })
   }
   await shot(blue, 'plan-' + day.day)
+  // Leave at least two people planning until the optional soak is over.
+  const planTime = Number(process.env.NIGHT_MS || 0)
+  if (planTime > 0) await sleep(Math.max(1, revealStarted + planTime - red.s.now))
   await red.page.click('[data-ready]')
   await agree(d.crew, (a) => a.s.players[red.p.id].ready)
-  // Leave one player studying the prices. This is an ordinary open
-  // Snowflake, with no special clock or timeout on the elected peer.
-  const planTime = Number(process.env.NIGHT_MS || 0)
-  if (planTime > 0) {
-    await sleep(Math.max(1, revealStarted + planTime - red.s.now))
-    compare(d)
-    assert.equal(red.s.phase, 'snowflake')
-    assert(red.p.ready && !blue.p.ready)
-  }
   await blue.page.click('[data-ready]')
   await phase(d.crew, 'working')
   await settleCrew(d)

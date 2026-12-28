@@ -29,7 +29,8 @@ export const popsicleBonus = '+' + Math.round(tune.popsicleGain * 100) + '%'
 export const foodEffect = {
   popsicle: `${popsicleBonus} speed · ${tune.popsicleMs / 1000} seconds`,
   iceCream: `2× toy making and wrapping · ${tune.iceCreamMs / 1000} seconds`,
-  hotdog: `Carry ${tune.strongCapacity} materials · ${tune.hotdogMs / 1000} seconds`,
+  hotdog: `Jump to reach low pinecones · ${tune.hotdogMs / 1000} seconds`,
+  bearrito: `Carry ${tune.strongCapacity} materials · ${tune.bearritoMs / 1000} seconds`,
   handJam: `Restore ${tune.handJamHeal * 100}% health`,
 }
 export const hostile = { wolf: 'Wolf', bear: 'Bear', minion: 'Minion', santa: 'Santa' }

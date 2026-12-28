@@ -30,7 +30,7 @@ export function dismount(s: World, p: Elf) {
   p.sled = 0
   p.pushing = false
   // Keep the runners' momentum, without the sideways swing of the handles.
-  if (sled && p.hp && p.connected && onIce(p.x, p.z)) {
+  if (sled && p.hp && p.connected && !s.owned.includes('shoes') && onIce(p.x, p.z)) {
     p.vx = sled.vx
     p.vz = sled.vz
   } else p.vx = p.vz = 0

@@ -66,7 +66,7 @@ export function impact(p: Elf, id: string | number | undefined, s: World) {
       return
     }
     // A slap can finish any wounded foe. Bears and Santa hold their ground.
-    if (q.kind === 'santa' || q.hp <= damage)
+    if (q.kind === 'santa' || q.kind === 'bear' || q.hp <= damage)
       return strike(s, q, damage, p, 0, false, { kind: 'glance' })
     q.hp -= damage
     q.mitten = { at: s.now, by: p.id }

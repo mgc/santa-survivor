@@ -6,7 +6,10 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
 from craft import *
-from kitchen import place, lathe, hearth, kitchen, popsicle, hotdog, ice_cream, hand_jam, wolf_meat
+from kitchen import (
+    place, lathe, hearth, kitchen, popsicle, hotdog, ice_cream, hand_jam, wolf_meat,
+    bear_meat, bearrito,
+)
 
 clean()
 walnut, cherry, honey = "623021", "974529", "d68c46"
@@ -121,8 +124,6 @@ def nightcap(b):
 
 
 def bedding(b, asleep=True):
-    if asleep:
-        nightcap(b)
     b.box((0, 0.65, 1.04), (1.5, 0.31, 2.04), flax, 0.145)
     # Flanged linen pillow, with a depression under the cap.
     pillow = len(b.v)
@@ -710,6 +711,7 @@ for build, name, clay in [
     (stove, "DreamStove", Clay()),
     (bed, "DreamOak", Clay()),
     (bedding, "DreamQuilt", Sleeper()),
+    (nightcap, "DreamCap", Sleeper()),
     (lambda b: bedding(b, False), "DayQuilt", Sleeper()),
     (popsicle, "BerryPop", Clay()),
     (ice_cream, "IceCream", Clay()),
@@ -718,6 +720,8 @@ for build, name, clay in [
     (wolf_meat, "WolfMeat", Clay()),
     (kitchen, "Kitchen", Clay()),
     (day_room, "KitchenRoom", Clay()),
+    (bear_meat, "BearMeat", Clay()),
+    (bearrito, "Bearrito", Clay()),
 ]:
     build(clay)
     clay.build(name)
@@ -729,6 +733,8 @@ if not os.getenv("FAST"):
     occlude([meshes["DreamStove"]])
     bedding_meshes = [meshes["DreamQuilt"], meshes["DreamOak"]]
     occlude([heads[0], *bedding_meshes], bed=True)
+    # The removable cap must not leave a shadow on a crowned elf's pillow.
+    occlude([meshes["DreamCap"]], bed=True, blockers=[heads[0], *bedding_meshes])
     occlude([meshes["DayQuilt"]], bed=True, blockers=[meshes["DreamOak"]])
     occlude([meshes["Kitchen"]], keep_finish=True)
     occlude([meshes["KitchenRoom"]], keep_finish=True)

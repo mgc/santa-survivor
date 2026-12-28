@@ -378,6 +378,7 @@ export function visitor(
     const boss = kind === 'santa' ? krampus(m, root, hand) : undefined
     const update =
       kind === 'minion' ? guard(m, model) : kind === 'bear' ? bear(m, model) : undefined
+    const crown = kind === 'bear' ? model.getObjectByName('BearCrown') : undefined
     // Guards signal with their striking arm. Only Santa marks a sweep.
     const marker = kind === 'santa' ? sweepMarker() : undefined
     if (!template) {
@@ -397,6 +398,7 @@ export function visitor(
       const snap = id !== e.id || move > 2.74 || now < lastSeen || now - lastSeen > 315
       const f = snap ? 1 : 1 - Math.exp(-dt * 20)
       if (snap) {
+        if (crown) crown.visible = true
         settled = false
         root.rotation.set(0, -e.yaw, 0, 'YXZ')
         if (model !== root) {
@@ -515,7 +517,8 @@ export function visitor(
       const bounce = Math.sin(Math.PI * clamp((age - impact) / 207, 0, 1))
       if (bear) {
         // Roll about the centre of the chest, letting the heavy shoulder
-        // meet the snow first. The paper crown stays attached to the mask.
+        // meet the snow first. A player kill sends the crown to the elf.
+        if (crown) crown.visible = !v.by
         const angle = 1.522 * roll + 0.085 * bounce
         model.rotation.z = side * angle
         const chest = 0.804 * model.scale.y

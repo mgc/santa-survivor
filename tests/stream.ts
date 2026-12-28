@@ -41,6 +41,7 @@ function compare(view: World, world: World, tick: number) {
     'tally',
     'score',
     'crows',
+    'crowns',
     'defenses',
     'grenades',
     'snowballs',
