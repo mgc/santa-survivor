@@ -1,5 +1,5 @@
 import { Counter } from '@automerge/automerge'
-import { newCannon, resting, seatCrew, type Cannon } from '../game/cannon-body.ts'
+import { fallWithCannon, newCannon, resting, seatCrew, type Cannon } from '../game/cannon-body.ts'
 import { ingredientIds, type Ingredient } from '../game/items.ts'
 import { newElf, pin, stopAt, type Elf } from '../game/player.ts'
 import { icePose, type IceHole } from '../game/ice.ts'
@@ -473,6 +473,9 @@ export class Projection {
       if ((dawn || !prev) && w.trial) positionForPractice(p, w.trial.kind)
       // Poses normally belong to their seat. Apply each shared landing
       // once. A new trap or knockdown takes priority over an old rescue.
+      if (s.cannon?.grips[p.id] && !w.cannon?.grips[p.id]) p.iceSteps = 0
+      if (!reset && w.cannon && w.cannon.revision !== s.cannon?.revision)
+        fallWithCannon(s, p, w.cannon.landing)
       const spot = icePose(w, q)
       if (spot && (first || spot.at !== icePose(s, p)?.at)) stopAt(p, spot)
       if (q.knock && p.knock?.id !== q.knock.id)

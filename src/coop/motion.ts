@@ -59,7 +59,7 @@ function pose(p: Elf, s: World, sled?: Sled) {
     trapUntil: p.trap?.until,
     revive: p.revive,
     slip: p.slip ?? undefined,
-    iceSteps: p.iceSteps ? cm(p.iceSteps) : undefined,
+    iceSteps: p.iceSteps && !attached(s.cannon, p.id) ? cm(p.iceSteps) : undefined,
     yaw,
     aim,
     melee,
@@ -285,7 +285,7 @@ export class MotionStream {
       // An ordinary walking pose also clears the last slip on this peer.
       const walking = p.hp && !p.on && !p.sled && !trapped(p, s.now)
       p.slip = walking && slip ? slip : null
-      p.iceSteps = walking && iceSteps ? iceSteps : 0
+      if (support === undefined) p.iceSteps = walking && iceSteps ? iceSteps : 0
       // If boarding is still in flight, keep only that player's latest
       // transform and never carry it past the next full pose refresh.
       this.earlyDrivers.delete(m.id)

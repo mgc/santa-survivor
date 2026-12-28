@@ -379,7 +379,14 @@ function cannonPrompt(s: World, p: Elf, q: Target, now: number) {
     )
   if (mine) {
     const strain = m.tension > 0.035
-    const cue = strain ? 'Ropes straining!' : m.blocked ? 'Blocked' : 'Carrying'
+    const risk = Math.max(...hands.map((id) => m.pulls[id]?.iceSteps ?? 0)) / ice.steps
+    const cue = strain
+      ? 'Ropes straining!'
+      : m.blocked
+        ? 'Blocked'
+        : risk > 0
+          ? 'Slipping!'
+          : 'Carrying'
     const arrows = !strain
       ? ''
       : hands
@@ -409,7 +416,7 @@ function cannonPrompt(s: World, p: Elf, q: Target, now: number) {
         ' · ' +
         hands.length +
         '/6' +
-        (strain ? bar(m.tension) : ''),
+        (strain ? bar(m.tension) : risk > 0 ? bar(risk) : ''),
       key('E', 'Let go'),
       key('X', 'Set down'),
     )
@@ -876,7 +883,9 @@ export function dayView(camera: Camera, paper: { readonly current: Finish }) {
         alert =
           drop.cause === 'split'
             ? 'Cannon dropped · Too much tension'
-            : '2 or more elves needed to carry the cannon'
+            : drop.cause === 'ice'
+              ? 'Cannon dropped · Slipped on ice'
+              : '2 or more elves needed to carry the cannon'
       else alert = threat(s, p)
     } else if (rescuer) alert = rescuer.name + (cold ? ' is pulling you out' : ' is reviving you')
     else if (waiting)
@@ -1081,7 +1090,7 @@ export function dayView(camera: Camera, paper: { readonly current: Finish }) {
     const weapon = isToolWeapon(held) ? held : weapons.find((k) => k === held)
     const released = weapon === 'bow' ? releasedArrow(s, p, now) : undefined
     const flying = released?.impact ? undefined : released
-    const arrow = weapon === 'bow' ? flying ?? launch(s, p, now) : undefined
+    const arrow = weapon === 'bow' ? (flying ?? launch(s, p, now)) : undefined
     const impact = arrow && trace(s, arrow, 0, maxFlight)
     const hits = arrow
       ? impact?.target

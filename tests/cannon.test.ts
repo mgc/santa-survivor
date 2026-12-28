@@ -2,6 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { Shift } from '../src/game/shift.ts'
 import { routes } from '../src/game/terrain.ts'
+import { ice, onIce } from '../src/game/ice.ts'
 import { spawnEnemy } from '../src/game/combat.ts'
 import { bearing, dist, forward, type Vec } from '../src/game/geometry.ts'
 import {
@@ -104,7 +105,7 @@ test('a bearrito allows a slow solo lift until its existing buff expires', () =>
   assert.ok(p[0].strongUntil > s.now)
   press(0, 'e', 200)
   walk(30, cannonSite.yaw)
-  assert.ok(Math.abs(c.motion.vx / Math.sin(cannonSite.yaw) - 0.52) < 0.001)
+  assert.ok(Math.abs(c.motion.vx / Math.sin(cannonSite.yaw) - 0.2) < 0.001)
   g.advance(p[0].strongUntil)
   assert.deepEqual(c.grips, {})
   assert.equal(c.landing?.cause, 'heavy')
@@ -114,9 +115,9 @@ test('one elf can tug a resting partner along and feels the drag', () => {
   const { c, p, walk, lift } = scene(2, range)
   lift()
   walk(50, 0, null)
-  assert.ok(c.motion.vz < -0.67 && c.motion.vz > -0.72)
+  assert.ok(c.motion.vz < -0.26 && c.motion.vz > -0.28)
   assert.ok(c.motion.pulls['0'].z < -0.24 && c.motion.pulls['1'].z > 0)
-  assert.ok(c.motion.z < range.z - 0.9 && p[1].z < range.z - 0.7)
+  assert.ok(c.motion.z < range.z - 0.4 && p[1].z < range.z - 0.18)
   assert.equal(c.motion.tension, 0)
   walk(60, null)
   assert.equal(c.motion.vz, 0)
@@ -130,8 +131,8 @@ test('perpendicular forces walk the diagonal, continuously faster as directions 
     const yaw = (deg * Math.PI) / 180
     walk(60, 0, yaw)
     assert.equal(c.motion.tension, 0)
-    assert.ok(Math.abs(c.motion.vx - 0.75 * Math.sin(yaw)) < 0.001)
-    assert.ok(Math.abs(c.motion.vz + 0.75 * (1 + Math.cos(yaw))) < 0.001)
+    assert.ok(Math.abs(c.motion.vx - 0.275 * Math.sin(yaw)) < 0.001)
+    assert.ok(Math.abs(c.motion.vz + 0.275 * (1 + Math.cos(yaw))) < 0.001)
     assert.ok(Math.abs(c.motion.yaw - yaw / 2) < 0.05)
   }
 })
@@ -145,7 +146,7 @@ test('equal opposed pulls cancel, a quick reversal recovers, sustained strain dr
   assert.ok(c.motion.pulls['0'].z < -0.27 && c.motion.pulls['1'].z > 0.27)
   walk(16, 0)
   assert.equal(c.motion.tension, 0)
-  assert.ok(c.motion.vz < -1)
+  assert.ok(c.motion.vz < -0.5)
   walk(20, 0, Math.PI)
   assert.ok(c.motion.tension > 0.6 && c.liftedAt !== null)
   walk(10, 0, Math.PI)
@@ -166,7 +167,7 @@ test('unequal opposed pulls keep moving and strain builds from spring extension'
       g.input(id, { round: s.round, seq: 100 + i, yaw: 0, x: 0, z }, t)
     g.step(t)
   }
-  assert.ok(c.motion.z < range.z - 0.5)
+  assert.ok(c.motion.z < range.z - 0.24)
   assert.equal(c.motion.tension, 0)
   assert.equal(c.landing, null)
 })
@@ -186,7 +187,7 @@ test('an oblique split moves while the ropes stretch and takes longer to drop', 
   const { c, walk, lift } = scene(2, range)
   lift()
   walk(30, 0, Math.PI * 0.75)
-  assert.ok(dist(range, c.motion) > 0.35)
+  assert.ok(dist(range, c.motion) > 0.18)
   assert.ok(c.motion.tension > 0.3 && c.motion.tension < 0.95)
   walk(26, 0, Math.PI * 0.75)
   assert.equal(c.landing?.cause, 'split')
@@ -197,7 +198,8 @@ test('each new helper increases the pace and a majority can pull against one elf
     const { c, lift, walk } = scene(size, { ...range, x: -5 })
     lift()
     walk(60, 0)
-    assert.ok(Math.abs(Math.hypot(c.motion.vx, c.motion.vz) - (0.1 + size * 0.7)) < 0.01)
+    const expected = size === 2 ? 0.55 : 0.1 + size * 0.7
+    assert.ok(Math.abs(Math.hypot(c.motion.vx, c.motion.vz) - expected) < 0.01)
     if (size !== 6) continue
     const z = c.motion.z
     walk(17, 0, 0, 0, 0, 0, Math.PI)
@@ -251,23 +253,114 @@ test('the bell parks the load off the trail and clears grips for the next day', 
   assert.equal(c.shot, null)
 })
 
+for (const [n, upgrades, seconds] of [
+  [2, [], 180],
+  [2, ['walk'], 150],
+  [2, ['shoes'], 138],
+  [2, ['walk', 'shoes'], 120],
+  [6, [], 24],
+  [6, ['walk', 'shoes'], 19],
+] as const)
+  test(
+    n +
+      ' elves reach camp in about ' +
+      seconds +
+      's with ' +
+      (upgrades.join(' + ') || 'no upgrades'),
+    () => {
+      const { s, c, walk, lift } = scene(n)
+      s.owned.push(...upgrades)
+      const start = s.now
+      lift()
+      // Round the lamp on the pond bank and pass between the camp tree
+      // and the eastern puddle. Include steering and acceleration time.
+      const path: Vec[] = [
+        routes.east[9],
+        { x: 49.65, z: -41.8 },
+        ...routes.east.slice(11),
+        { x: 20.8, z: 2 },
+        { x: 16.3, z: 1.5 },
+        { x: 13.6, z: 0.8 },
+        { x: 6, z: 1.1 },
+      ]
+      for (const to of path) {
+        let ticks = 0
+        while (dist(c.motion, to) > 0.4 && ++ticks < 900 && c.liftedAt !== null)
+          walk(1, bearing(c.motion, to))
+        assert.ok(
+          ticks < 900 && c.liftedAt !== null,
+          JSON.stringify({ to, m: c.motion, drop: c.landing }),
+        )
+      }
+      assert.ok(Math.abs((s.now - start) / 1000 - seconds) < 4)
+    },
+  )
+
+// Only the left handles pass over the eastern puddle. The base stays dry.
+const rim = { x: 15, z: 2.5, yaw: -Math.PI / 2 }
 for (const n of [2, 6])
-  test(n + ' elves can negotiate the trail, east gate and camp tree', () => {
-    const { c, walk, lift } = scene(n)
+  test(n + ' elves fall together once, recover, and can finish the crossing', () => {
+    const { c, s, p, walk, lift } = scene(n, rim)
     lift()
-    const path: Vec[] = [
-      ...routes.east.slice(9),
-      { x: 20.8, z: 2 },
-      { x: 16, z: 3 },
-      { x: 6, z: 2 },
-    ]
-    for (const to of path) {
-      let ticks = 0
-      while (dist(c.motion, to) > 0.4 && ++ticks < 300) walk(1, bearing(c.motion, to))
-      assert.ok(ticks < 300, JSON.stringify({ to, m: c.motion }))
-    }
+    walk(120, null)
+    assert.ok(p.every((elf) => !elf.iceSteps && !elf.slip))
+    walk(n === 2 ? 70 : 18, rim.yaw)
+    assert.ok(p[0].iceSteps > 1 && p[0].iceSteps < ice.steps)
+    assert.equal(p[1].iceSteps, 0)
     assert.ok(c.liftedAt !== null)
+    for (let i = 0; i < 60 && c.liftedAt !== null; i++) walk(1, rim.yaw)
+    assert.equal(c.landing?.cause, 'ice')
+    assert.ok(!onIce(c.parked.x, c.parked.z))
+    assert.ok(dist(c.parked, rim) > 1.6 && dist(c.parked, rim) < 2.8)
+    assert.deepEqual(c.grips, {})
+    assert.ok(p.every((elf) => elf.slip?.at === s.now && !elf.iceSteps))
+    assert.equal(s.flashes.filter((f) => f.kind === 'cannonDrop').length, 1)
+    const drop = c.revision
+    walk(20, null)
+    assert.ok(p.every((elf) => elf.slip && !elf.slip.riseAt))
+    walk(10, rim.yaw)
+    walk(1, null)
+    assert.ok(p.every((elf) => !elf.slip && elf.hp))
+    lift()
+    for (let i = 0; i < 200 && c.slipped; i++) walk(1, rim.yaw)
+    assert.ok(!c.slipped && c.liftedAt !== null && c.revision === drop + 1)
+    assert.ok(c.motion.x < 11)
+    for (let i = 0; i < 160 && c.liftedAt !== null; i++) walk(1, -rim.yaw)
+    assert.equal(c.landing?.cause, 'ice')
+    assert.equal(c.revision, drop + 2)
   })
+
+const fen = { x: 55, z: -48, yaw: 0 }
+test('a crew on thin ice opens just one hole and can recover the load', () => {
+  const { c, s, p, walk, lift, press } = scene(6, fen)
+  lift()
+  walk(30, 0)
+  assert.equal(c.landing?.cause, 'ice')
+  assert.equal(p.filter((q) => q.slip?.water).length, 1)
+  walk(15, null)
+  assert.ok(s.iceHoles.fen?.victim)
+  assert.equal(p.filter((q) => !q.hp).length, 1)
+  const rest = p.filter((q) => q.hp)
+  walk(12, 0)
+  for (const q of rest) press(q.i)
+  assert.ok(c.liftedAt !== null)
+  walk(35, Math.PI / 2)
+  assert.ok(dist(c.motion, c.parked) > 1)
+})
+
+test('snow shoes prevent slips on solid and weak ice, with the walking bonus still active', () => {
+  for (const start of [rim, fen]) {
+    const { s, c, p, walk, lift } = scene(2, start)
+    s.owned.push('walk', 'shoes')
+    lift()
+    walk(155, start.yaw)
+    assert.ok(c.liftedAt !== null && dist(c.motion, start) > 3.25)
+    assert.equal(c.landing, null)
+    assert.deepEqual(s.iceHoles, {})
+    assert.ok(p.every((q) => !q.slip && !q.iceSteps && q.hp))
+    if (start === fen) assert.ok(Math.abs(c.motion.vz + 0.66) < 0.001)
+  }
+})
 
 test('E on any side loop grabs, only E behind a grounded cannon fires', () => {
   const { s, c, p, press, lift, shoot } = scene(2, range)
@@ -401,6 +494,34 @@ test('the projectile hits solid cover before a creature beyond the Christmas tre
   const hit = c.shot!.impact!
   assert.ok(hit.z > -2 && hit.z < 2)
   assert.equal(bear.hp, bear.maxHp)
+})
+
+test('the ice drop reaches every seat even without motion and never replays on sync or join', () => {
+  const { g, s, c, lift, walk } = scene(2, rim)
+  const remote = replica(g)
+  lift()
+  remote.sync()
+  const before = remote.commits
+  for (let i = 0; i < 90; i++) {
+    walk(1, rim.yaw)
+    remote.sync()
+  }
+  assert.equal(remote.commits, before)
+  while (c.liftedAt !== null && s.now < 5000) walk(1, rim.yaw)
+  assert.equal(c.landing?.cause, 'ice')
+  const copy = remote.sync()
+  assert.equal(remote.commits, before + 1)
+  for (const p of Object.values(copy.players)) {
+    assert.deepEqual(p.slip, { at: s.now })
+    assert.equal(dist(p, s.players[p.id]), 0)
+    p.slip = null
+  }
+  s.stock.wood++
+  for (const world of [remote.sync(), remote.join()]) {
+    assert.deepEqual(world.cannon?.parked, c.parked)
+    assert.ok(world.cannon?.slipped)
+    assert.ok(Object.values(world.players).every((p) => !p.slip))
+  }
 })
 
 test('motion creates no history, parked transform and cooldown survive a cold read', () => {

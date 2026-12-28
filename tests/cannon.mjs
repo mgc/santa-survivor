@@ -20,7 +20,7 @@ import {
   tune,
 } from './driver.mjs'
 import { bearing, diff, forward } from '../src/game/geometry.ts'
-import { breech, cannonSite, offset, station } from '../src/game/cannon-body.ts'
+import { breech, cannonSite, newCannon, offset, station } from '../src/game/cannon-body.ts'
 import { routes } from '../src/game/terrain.ts'
 
 const game = await browserGame({ staged: true })
@@ -96,6 +96,69 @@ try {
   )
   await together(clearGuide)
   await sleep(1000)
+  // Repeat the same approach to the west puddle with and without the
+  // shared boots. All motion and the recovery use the two keyboards.
+  const approach = { x: -9.4, z: 18.15, yaw: -Math.PI / 2 }
+  function stage(m, shoes = false) {
+    g.change((s) => {
+      s.cannon = { ...newCannon(m), revision: s.cannon.revision + 1 }
+      s.owned = shoes ? ['walk', 'shoes'] : []
+    })
+  }
+  for (const shoes of [false, true]) {
+    stage(approach, shoes)
+    await waitFor((c) => dist(c.motion, approach) < 0.01 && !c.landing, 'puddle')
+    await Promise.all([at(red, approach, 1), at(blue, approach, 4)])
+    await sleep(440)
+    mark(shoes ? 'boots' : 'ice')
+    await together((a) => key(a, 'e'))
+    await waitFor((c) => c.liftedAt !== null, 'lift at the puddle')
+    await sleep(820)
+    await hold('w')
+    if (!shoes) {
+      await waitFor(
+        (c) => Object.values(c.motion.pulls).some((p) => p.iceSteps > 1.1),
+        'losing footing',
+      )
+      await shots(crew, 'slipping')
+      await waitFor((c) => c.landing?.cause === 'ice', 'ice drop')
+      await hold()
+      await agree(crew, (a) =>
+        crew.every((q) => a.s.players[q.id].slip?.at === a.s.cannon.landing.at),
+      )
+      await sleep(610)
+      await shots(crew, 'fallen')
+      assert.match(await red.page.textContent('#warning'), /Slipped on ice/)
+      report.spill = dist(g.s.cannon.parked, approach)
+      assert.ok(report.spill > 1.9 && report.spill < 2.6)
+      await sleep(550)
+      await hold('w')
+      await agree(crew, (a) => !a.p.slip)
+      await hold()
+      await together((a) => key(a, 'e'))
+      await waitFor((c) => c.liftedAt !== null && c.slipped, 'lift after fall')
+      await sleep(710)
+      await hold('w')
+      await waitFor((c) => c.motion.x < -13.6, 'keep hauling after one drop')
+      await shots(crew, 'recovered')
+      mark('backUp')
+    } else {
+      await waitFor((c) => c.motion.x < -12, 'past first drop')
+      await shots(crew, 'boots')
+      await agree(crew, (a) => a.s.cannon.motion.x < -19.92, 16000, 'cleared the puddle')
+      assert.ok(crew.every((a) => !a.p.slip && !a.p.iceSteps && a.s.cannon.liftedAt !== null))
+      await shots(crew, 'crossed')
+      mark('clear')
+    }
+    await hold()
+    await waitFor((c) => !c.motion.vx && !c.motion.vz, 'stop on other side')
+    await key(blue, 'x')
+    await waitFor((c) => c.liftedAt === null, 'set down after ice')
+  }
+  console.log('✓ Two views agree on the fall, re-lift, and a safe crossing in Snow shoes')
+  stage(cannonSite)
+  await waitFor((c) => dist(c.motion, cannonSite) < 0.01, 'back at Wisp Fen')
+  await sleep(600)
   await key(red, 'm')
   await red.page.waitForSelector('[data-pin="cannon"]')
   await shot(red, 'map')
@@ -150,7 +213,7 @@ try {
   const dragging = { ...g.s.cannon.motion }
   await shot(red, 'tug')
   await sleep(760)
-  assert.ok(dist(g.s.cannon.motion, dragging) > 0.47)
+  assert.ok(dist(g.s.cannon.motion, dragging) > 0.18)
   mark('diagonal')
   await pairPull('w', 'a')
   await sleep(900)
@@ -166,7 +229,7 @@ try {
   await waitFor((c) => c.motion.tension > 0.12, 'brief tug')
   await pairPull('w')
   await waitFor(
-    (c) => c.liftedAt !== null && !c.motion.tension && Math.hypot(c.motion.vx, c.motion.vz) > 1.4,
+    (c) => c.liftedAt !== null && !c.motion.tension && Math.hypot(c.motion.vx, c.motion.vz) > 0.51,
     'recovered together',
   )
   await sleep(800)
@@ -201,7 +264,7 @@ try {
   mark('push')
   // Give the wide front pair room to clear the lamp on the inside
   // of the bend. Stay uphill across the turn before rejoining the trail.
-  const bend = { x: 51.6, z: -42.8 }
+  const bend = { x: 50, z: -41.6 }
   let yaw = bearing(m, bend)
   await together((a) => look(a, yaw))
   pull = setInterval(() => {
@@ -219,9 +282,9 @@ try {
   const course = [
     bend,
     ...routes.east.slice(11),
-    { x: 20.8, z: 2.4 },
-    { x: 16, z: 3.4 },
-    { x: 6, z: 2 },
+    { x: 20.8, z: 2 },
+    { x: 16.3, z: 1.5 },
+    { x: 6, z: 0.8 },
     { x: -6.5, z: 5.7 },
   ]
   report.route = []

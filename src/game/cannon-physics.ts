@@ -1,10 +1,14 @@
 import { type Cannon, offset, ropeAlong, ropeSide } from './cannon-body.ts'
 import { angle, clamp, diff, dist } from './geometry.ts'
 import { onIce } from './ice.ts'
+import { walkingMultiplier } from './movement.ts'
 import type { Control } from './player.ts'
 import { tune } from './rules.ts'
+import type { World } from './world.ts'
 
-const pace = [0, 0.52, 1.5, 2.2, 2.9, 3.6, 4.3]
+// The east trail to camp is about 99 m. A pair needs three minutes
+// on foot or two with both walking upgrades. Extra hands save daylight.
+const pace = [0, 0.2, 0.55, 2.2, 2.9, 3.6, 4.3]
 const thrust = 600 // newtons at full stick
 const walkingDrag = 55 // newton seconds per metre
 const stiffness = 2000 // newtons per metre
@@ -19,12 +23,12 @@ export type Steering = Pick<Control, 'x' | 'z'> & { at: number }
 // spring pulls their boots back and the bed forward with the same force.
 // Integrate in the snow plane. When the base pivots, carry its stations
 // with it so merely turning a corner never winds up the ropes.
-export function pullRopes(c: Cannon, pads: Map<string, Steering>, now: number) {
+export function pullRopes(c: Cannon, pads: Map<string, Steering>, s: World) {
   const m = c.motion
   const crew = Object.entries(c.grips).map(([id, { slot }]) => {
     const pull = (m.pulls[id] ??= { x: 0, z: 0, vx: m.vx, vz: m.vz })
     const u = pads.get(id)
-    const size = u && now - u.at <= tune.inputTimeout ? Math.hypot(u.x, u.z) : 0
+    const size = u && s.now - u.at <= tune.inputTimeout ? Math.hypot(u.x, u.z) : 0
     const effort = Math.min(1, size)
     const force = effort ? (thrust * effort) / size : 0
     return {
@@ -38,8 +42,9 @@ export function pullRopes(c: Cannon, pads: Map<string, Steering>, now: number) {
   const n = crew.length
   // Calibrate only the steady, all-in pace. Speed in every other case
   // falls out of net force and drag, including a single elf tugging six.
-  const drag = n * (thrust / pace[n] - walkingDrag)
-  const mass = onIce(m.x, m.z) ? loadMass * 1.8 : loadMass
+  const speedLimit = pace[n] * walkingMultiplier(s, m)
+  const drag = n * (thrust / speedLimit - walkingDrag)
+  const mass = !s.owned.includes('shoes') && onIce(m.x, m.z) ? loadMass * 1.8 : loadMass
   const cx = crew.reduce((sum, q) => sum + q.arm.x, 0) / n
   const cz = crew.reduce((sum, q) => sum + q.arm.z, 0) / n
   for (let step = 0; step < substeps; step++) {

@@ -1,4 +1,6 @@
 import { clamp, dist, forward, type Vec } from './geometry.ts'
+import { nearbyHole, startSlip, type Velocity } from './ice.ts'
+import type { Elf } from './player.ts'
 import { elevation } from './terrain.ts'
 import type { World } from './world.ts'
 
@@ -20,8 +22,11 @@ export type CannonMotion = Mount & {
   blocked: boolean
   // Elastic displacement from the handle station and the elf's velocity
   // in the snow plane, excluding rigid rotation with the bed.
-  pulls: Record<string, Vec & { vx: number; vz: number }>
+  pulls: Record<string, Vec & Velocity & { iceSteps?: number }>
 }
+export type Drop =
+  | { cause: 'light' | 'heavy' | 'split' | 'set' }
+  | ({ cause: 'ice'; first: string; feet: Record<string, Vec> } & Velocity)
 export type Order = {
   id: number
   round: number
@@ -34,7 +39,8 @@ export type Cannon = {
   revision: number
   grips: Record<string, { slot: number; at: number }>
   liftedAt: number | null
-  landing: { at: number; cause: 'light' | 'heavy' | 'split' | 'set'; crew: string[] } | null
+  landing: ({ at: number; crew: string[] } & Drop) | null
+  slipped: boolean
   requests: Record<string, Order>
   readyAt: number
   shot: Shot | null
@@ -65,6 +71,7 @@ export function newCannon(parked: Mount = cannonSite): Cannon {
     grips: {},
     liftedAt: null,
     landing: null,
+    slipped: false,
     requests: {},
     readyAt: 0,
     shot: null,
@@ -150,13 +157,22 @@ export function seatCrew(s: World) {
     const at = station(m, slot, pull)
     p.x = at.x
     p.z = at.z
-    p.y = p.vy = p.iceSteps = 0
+    p.y = p.vy = 0
+    p.iceSteps = pull?.iceSteps ?? 0
     p.slip = null
     p.vx = (pull?.vx ?? m.vx) - m.spin * (at.z - m.z)
     p.vz = (pull?.vz ?? m.vz) + m.spin * (at.x - m.x)
     p.face = m.yaw - (ropeSide(slot) * Math.PI) / 2
   }
   for (const id in c.grips) place(id, c.grips[id].slot)
+}
+
+// Every seat starts the same fall at the last supported positions, even
+// if the final moving frame was lost. Recovery belongs to each seat.
+export function fallWithCannon(s: World, p: Elf, drop: Cannon['landing']) {
+  if (drop?.cause !== 'ice' || !drop.feet[p.id]) return
+  Object.assign(p, drop.feet[p.id], { vx: drop.vx, vz: drop.vz })
+  startSlip(p, drop.at, p.id === drop.first && !nearbyHole(s, p))
 }
 
 export const liftHeight = 0.32

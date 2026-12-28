@@ -1,6 +1,7 @@
 import {
   attached,
   cannonGap,
+  fallWithCannon,
   breech,
   halfLength,
   halfWidth,
@@ -10,6 +11,7 @@ import {
   seatCrew,
   station,
   type Cannon,
+  type Drop,
   type Mount,
   type Order,
 } from './cannon-body.ts'
@@ -17,10 +19,10 @@ import { fireCannon } from './cannon-fire.ts'
 import { pullRopes, type Steering } from './cannon-physics.ts'
 import { diff, dist, type Vec } from './geometry.ts'
 import { flash } from './damage.ts'
-import { ice } from './ice.ts'
+import { ice, onIce } from './ice.ts'
 import { clear, free, resolve } from './movement.ts'
 import { trapped, type Elf } from './player.ts'
-import { tune } from './rules.ts'
+import { stepLength, tune } from './rules.ts'
 import type { World } from './world.ts'
 
 const dt = 1 / tune.hz
@@ -61,7 +63,7 @@ export function cannonTarget(s: World, p: Elf) {
     if (grips.some((g) => g.slot === i)) continue
     const spot = station(m, i)
     const d = dist(spot, p)
-    if (d < nearest && free(spot, tune.radius, s) && clear(p, spot, undefined, s)) {
+    if (d < nearest && foothold(s, spot) && clear(p, spot, undefined, s)) {
       slot = i
       nearest = d
     }
@@ -71,16 +73,20 @@ export function cannonTarget(s: World, p: Elf) {
 
 function releaseFeet(s: World, id: string) {
   const p = s.players[id]
-  if (p) p.vx = p.vz = 0
+  if (p) p.vx = p.vz = p.iceSteps = 0
 }
-function park(s: World, c: Cannon, cause: NonNullable<Cannon['landing']>['cause']) {
+function park(s: World, c: Cannon, drop: Drop) {
   const { x, z, yaw } = c.motion
   c.parked = { x, z, yaw }
   const crew = Object.keys(c.grips)
-  for (const id of crew) releaseFeet(s, id)
-  c.landing = crew.length ? { at: s.now, cause, crew } : null
+  c.landing = crew.length ? { at: s.now, crew, ...drop } : null
+  if (drop.cause === 'ice') c.slipped = true
+  for (const id of crew) {
+    releaseFeet(s, id)
+    if (drop.cause === 'ice') fallWithCannon(s, s.players[id], c.landing)
+  }
   if (crew.length)
-    flash(s, 'cannonDrop', c.motion, c.motion, { shotPower: cause === 'light' ? 0.54 : 1 })
+    flash(s, 'cannonDrop', c.motion, c.motion, { shotPower: drop.cause === 'light' ? 0.54 : 1 })
   c.motion = resting(c.parked)
   c.grips = {}
   c.liftedAt = null
@@ -90,8 +96,9 @@ function park(s: World, c: Cannon, cause: NonNullable<Cannon['landing']>['cause'
 export function resetCannon(s: World) {
   const c = s.cannon
   if (!c) return
-  if (Object.keys(c.grips).length) park(s, c, 'set')
+  if (Object.keys(c.grips).length) park(s, c, { cause: 'set' })
   c.landing = c.shot = null
+  c.slipped = false
   c.requests = {}
 }
 
@@ -100,7 +107,7 @@ export function letGo(s: World, id: string) {
   if (!c || !attached(c, id)) return
   const rest = Object.keys(c.grips).filter((key) => key !== id)
   if (!rest.length || (rest.length === 1 && !(s.players[rest[0]]?.strongUntil > s.now)))
-    return park(s, c, c.liftedAt === null ? 'light' : 'set')
+    return park(s, c, { cause: c.liftedAt === null ? 'light' : 'set' })
   delete c.grips[id]
   delete c.motion.pulls[id]
   releaseFeet(s, id)
@@ -112,7 +119,7 @@ function apply(s: World, c: Cannon, p: Elf, order: Order) {
   const id = p.id
   if (action === 'leave') return letGo(s, id)
   if (action === 'lower') {
-    if (attached(c, id)) park(s, c, 'set')
+    if (attached(c, id)) park(s, c, { cause: 'set' })
     return
   }
   const q = cannonTarget(s, p)
@@ -126,7 +133,7 @@ function apply(s: World, c: Cannon, p: Elf, order: Order) {
   // free handles, never teleport a player to the opposite side.
   if (action !== 'grab' || c.grips[id] || q.slot < 0) return
   if (grips.length && c.liftedAt === null && Math.abs(order.at - grips[0].at) > liftWindow)
-    park(s, c, 'light')
+    park(s, c, { cause: 'light' })
   if (!Object.keys(c.grips).length) c.revision++
   c.grips[id] = { slot: q.slot, at: Math.min(s.now, order.at) }
   if (c.liftedAt === null && (Object.keys(c.grips).length >= 2 || p.strongUntil > s.now))
@@ -170,11 +177,11 @@ export function settleCannon(s: World) {
   if (ids.length !== 1) return
   const id = ids[0]
   if (c.liftedAt !== null) {
-    if (s.players[id].strongUntil <= s.now) park(s, c, 'heavy')
+    if (s.players[id].strongUntil <= s.now) park(s, c, { cause: 'heavy' })
   } else if (s.now - c.grips[id].at > liftWindow + 130) {
     // The extra four ticks cover a guest press still in transit. The
     // two press timestamps themselves must still be within one second.
-    park(s, c, 'light')
+    park(s, c, { cause: 'light' })
   }
 }
 
@@ -191,8 +198,12 @@ function fits(s: World, c: Cannon, m: Mount) {
   for (const ahead of [-0.98, 0, 0.98]) {
     const q = offset(m, 0, ahead)
     if (!free(q, halfWidth, s)) return false
-    for (const hole of Object.values(s.iceHoles))
-      if (dist(q, hole) < ice.holeRadius + halfWidth) return false
+    for (const hole of Object.values(s.iceHoles)) {
+      // A slip can open a hole under the edge of a timber. Let the
+      // crew pull it back out, but never drive further over the rim.
+      const d = dist(q, hole)
+      if (d < ice.holeRadius + halfWidth && d < dist(offset(c.motion, 0, ahead), hole)) return false
+    }
     if (s.barrels.some((b) => !b.carrier && dist(q, b) < halfWidth + 0.48)) return false
   }
   for (const id in c.grips) {
@@ -227,8 +238,15 @@ export function moveCannon(s: World, pads: Map<string, Steering>) {
   const c = s.cannon
   if (!c || c.liftedAt === null) return
   const m = c.motion
-  pullRopes(c, pads, s.now)
-  if (m.tension >= 1) return park(s, c, 'split')
+  pullRopes(c, pads, s)
+  if (m.tension >= 1) return park(s, c, { cause: 'split' })
+  const before = { x: m.x, z: m.z, yaw: m.yaw }
+  advance(s, c)
+  footing(s, c, before)
+}
+
+function advance(s: World, c: Cannon) {
+  const m = c.motion
   // If a boot hits a tree before the bed does, take the slack out at
   // that station. Keeping the resting footprint clear lets us back out.
   for (const id in c.grips) {
@@ -269,4 +287,34 @@ export function moveCannon(s: World, pads: Map<string, Steering>) {
     Object.assign(next, slide)
   }
   Object.assign(m, next)
+}
+
+// Count the ground each occupied handle covers while its elf's boots
+// are on ice. Stretching a rope against a stationary load costs no steps.
+function footing(s: World, c: Cannon, before: Mount) {
+  const m = c.motion
+  const protectedFeet = s.owned.includes('shoes')
+  let onSheet = onIce(m.x, m.z)
+  for (const id in c.grips) {
+    const slot = c.grips[id].slot
+    const pull = m.pulls[id]
+    const p = s.players[id]
+    const foot = station(m, slot, pull)
+    const icy = onIce(foot.x, foot.z)
+    onSheet ||= icy
+    if (!icy || c.slipped || protectedFeet || !onIce(p.x, p.z)) {
+      pull.iceSteps = 0
+      continue
+    }
+    const d = dist(station(before, slot), station(m, slot))
+    pull.iceSteps = (pull.iceSteps ?? 0) + d / stepLength(d / dt)
+    if (pull.iceSteps < ice.steps) continue
+    const feet: Record<string, Vec> = {}
+    for (const elf in c.grips) feet[elf] = station(m, c.grips[elf].slot, m.pulls[elf])
+    // Let the crew skid a little without flinging helpers past the ropes.
+    const k = Math.min(1, 1.05 / Math.hypot(m.vx, m.vz))
+    return park(s, c, { cause: 'ice', first: id, feet, vx: m.vx * k, vz: m.vz * k })
+  }
+  // The same crossing gets one spill, including after a second lift.
+  if (!onSheet) c.slipped = false
 }

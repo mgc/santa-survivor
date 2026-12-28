@@ -8,13 +8,15 @@ A free-handed elf presses E beside a loop and sees that side tip up. A second el
 
 The camera pulls up to show the group and turns toward the muzzle once on pickup. It rises a little further when looking across the iron so you can see your partner. From then on, only movement pulls the load. Turn toward the target by carrying the cannon in that direction. Lower it to preserve the current heading.
 
+Follow the eastern trail around Wisp Fen. Steer wide of the lamp on the inside bend and pass between the big tree and the frozen puddle on the way into camp. The trip to the middle of camp is about 98 metres. Two elves in step take about three minutes. **Walk faster** cuts that to about two and a half minutes. Add **Snow shoes** to get the pair home in about two minutes. Stopping, taking detours or pulling against one another adds time.
+
 ## Pulling on the ropes
 
 Treat the bed as one heavy body and the six rope grips as damped springs. Each elf pushes against the snow independently, with partial stick pressure giving a lighter pull. Every rope transmits equal and opposite forces to the load and to its elf. A resting elf slides along under tension and adds drag. Two perpendicular pulls move the load diagonally. Equal opposed pulls cancel translation and stretch both grips. A larger group can overpower an opposing elf and keep moving while the ropes strain.
 
 | Parameter | Value |
 | --- | --- |
-| Two to six carriers in step, metres per second | 1.5, 2.2, 2.9, 3.6, 4.3 |
+| Two to six carriers in step without upgrades, metres per second | 0.55, 2.2, 2.9, 3.6, 4.3 |
 | Maximum walking force per elf | 600 N |
 | Elf and cannon masses | 16 kg and 138 kg |
 | Spring stiffness and damping | 2,000 N/m and 210 N s/m |
@@ -29,14 +31,20 @@ These timings come from two elves pulling from rest on clear snow at 30 ticks pe
 
 | Two-elf input | Speed | Time to drop |
 | --- | ---: | ---: |
-| Together | 1.50 m/s | Stable |
-| One resting | 0.70 m/s | Stable |
-| Right angles | 1.06 m/s | Stable |
-| 120° apart | 0.75 m/s | 3.47 s |
-| 135° apart | 0.57 m/s | 1.43 s |
+| Together | 0.55 m/s | Stable |
+| One resting | 0.27 m/s | Stable |
+| Right angles | 0.39 m/s | Stable |
+| 120° apart | 0.28 m/s | 3.47 s |
+| 135° apart | 0.21 m/s | 1.43 s |
 | Directly opposed | 0 m/s | 0.87 s |
 
 Under full opposition the ropes start warning at about 0.27 seconds. Releasing a key or pulling together lets the springs relax and empties the warning meter. Turning, ice, unequal stick pressure and obstacles all change how the pull develops.
+
+## Crossing ice
+
+Watch for **Slipping!** when even one elf steps onto ice. Each carrier counts the distance their handle travels while their boots are on ice. Pausing stops the meter. Stepping back onto snow clears it. At three strides, about 1.8 metres for a pair, one elf slips and the whole crew falls. The cannon lands where they lost their grip. On thin ice, the first elf can still break through and need a rescue.
+
+Move to get up, then lift together again. The team gets one spill per crossing. The next crossing starts after the base and all the carriers are back on dry ground. **Snow shoes** protect everyone from slipping. Their extra 30% speed applies on snow. The 20% from **Walk faster** also applies on ice.
 
 ## Firing
 
@@ -49,3 +57,5 @@ Sweep the fast, shallow ballistic path from the muzzle between ticks, including 
 The coordinator owns one load. Each guest writes an individual dated request to the room for a discrete operation. Only the coordinator decides which requests get a handle, whether two elves lifted together, where the cannon comes to rest, and whether a shot is off cooldown. Revalidate reach and eligibility. Never resolve two shots from one charge.
 
 Keep the parked transform, claims, lift and drop timestamps, reload deadline and ballistic launch/impact in the Automerge document. Keep motion out of history. Send each participant's world-space steering in their existing motion packets with a periodic refresh, expire missing input, and broadcast one moving transform with spring displacements, velocity and tension from the coordinator. Derive every attached pose from that transform, including on the local predicted view. Discard stale frames from a previous carry or round. Preserve live motion during unrelated document reads. A new coordinator can continue from its last motion sample, or the last parked transform in a cold room. Clear attachments and in-flight shots across phase changes.
+
+Stride counts travel with the rope motion. At an ice drop the coordinator records one landing with the crew's last positions, slide velocity and the first elf to slip. Each seat starts the fall once at that revision and handles its own recovery. A single flag on the cannon remembers the crossing across re-lifts.
