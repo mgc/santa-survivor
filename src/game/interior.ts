@@ -18,6 +18,7 @@ export const doorstep = { x: porchDoor.x, z: -1.75 }
 // together to look east, from the red bed toward the stove wall.
 export const kitchen = { x: loftX + 2.31, z: -0.84 }
 export const bed = { x: loftX - 4.48, z: 0.25 }
+export const bedside = { x: loftX - 2.56, z: 0.81 }
 export const exitMat = { x: loftX + 1.48, z: 4.68 }
 export const sideDoor = { x: loftX + 5.88, z: 2.5 }
 export const entry = { x: kitchen.x, z: 3.46 }

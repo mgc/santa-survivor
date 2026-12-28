@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { arrowMount } from './archery.ts'
 import { clear } from './game/movement.ts'
+import { indoors } from './game/interior.ts'
 import { type Enemy, type EnemyKind, type Corpse, type World } from './game/world.ts'
 import { clamp, diff, dist, type Vec } from './game/geometry.ts'
 import { elevation, onBridge, onDeck } from './game/terrain.ts'
@@ -335,7 +336,7 @@ function sweepRing(ring: T.RingGeometry, boss: Enemy, ground: number, progress: 
 }
 
 export function visitor(
-  scene: T.Scene,
+  scene: T.Scene | T.Group,
   m: Models,
   hand?: T.Vector3,
   patrol?: ReturnType<typeof guardRanks>,
@@ -442,7 +443,7 @@ export function visitor(
       const turnBy = diff(-e.yaw, root.rotation.y) * f
       root.rotation.y += boss ? clamp(turnBy, -9.8 * dt, 9.8 * dt) : turnBy
       const { x, z } = root.position
-      shade.visible = onDeck(x, z) || onBridge(x, z)
+      shade.visible = indoors(e) || onDeck(x, z) || onBridge(x, z)
       shade.material.opacity = 0.78
       const size =
         kind === 'santa' ? 2.24 : kind === 'minion' ? 0.82 : kind === 'bear' ? 1.51 : 1.04
@@ -609,7 +610,7 @@ export function visitor(
   const spare: Record<EnemyKind, Rig[]> = { wolf: [], bear: [], minion: [], santa: [] }
   // Include the deforming coat and its matching sun pass in the load
   // screen compilation even when the visitor only appears in the final battle.
-  if (m.meshes.has('YuleHood')) {
+  if (scene instanceof T.Scene && m.meshes.has('YuleHood')) {
     const ready = rig('santa')
     ready.root.visible = false
     spare.santa.push(ready)
@@ -671,7 +672,8 @@ export function visitor(
     for (const entry of s.enemies) {
       if (!entry.hp || (cinema && entry.kind !== 'santa')) continue
       const e = cinema ? { ...entry, ...cinema, attackAt: 0, hitAt: 0, stunUntil: 0 } : entry
-      if (!cinema && m.hidden(e) && !clear(me, e, undefined, s)) continue
+      if (!cinema && indoors(me) !== indoors(e)) continue
+      if (!cinema && !indoors(me) && m.hidden(e) && !clear(me, e, undefined, s)) continue
       show(e).animate(e, now, dt, !!cinema)
     }
     for (const [id, r] of assigned) {

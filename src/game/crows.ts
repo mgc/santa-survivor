@@ -1,10 +1,19 @@
-import { climbMs, crowDiveMs, crowHome, crowPosition, crowRoosts, roostCut } from './crow-flight.ts'
+import {
+  climbMs,
+  crowDiveMs,
+  crowHome,
+  crowPosition,
+  crowRoosts,
+  ridgeOrbit,
+  roostCut,
+} from './crow-flight.ts'
+import { doorstep, entry, indoors } from './interior.ts'
 import { defense } from './duel.ts'
 import { flash, hurt } from './damage.ts'
 import { difficultyRules, enemyDamage } from './difficulty.ts'
 import { dist, type Vec } from './geometry.ts'
 import { clear, free } from './movement.ts'
-import type { Elf } from './player.ts'
+import { playingRecorder, type Elf } from './player.ts'
 import { timber } from './terrain.ts'
 import { online, type Crow, type World } from './world.ts'
 
@@ -30,6 +39,7 @@ function openFlight(leg: Crow, s: World) {
   // Give birds room to open their wings except at the low part of the pass.
   for (let t = leg.start; t <= leg.end; t += 75 / (leg.speed ?? 1)) {
     const q = crowPosition(leg, t)
+    if (leg.orbit && q.y > 2) continue
     if (!free(q, q.y < 2 ? 0.32 : 0.75, s)) return false
     if (crowRoosts.some((r, i) => Math.abs(r.y - q.y) < 1 && dist(r, q) < 1.45 && !roostCut(s, i)))
       return false
@@ -46,7 +56,31 @@ function commit(c: Crow, p: Elf, s: World) {
   for (const lead of [leadTime, 0]) {
     const mark = { x: p.x + lead * p.vx, z: p.z + lead * p.vz }
     const leg = { ...c, lockedAt: s.now, mark, targetId: p.id }
-    if (inRange(mark) && openFlight(leg, s)) return leg
+    if ((c.orbit || inRange(mark)) && openFlight(leg, s)) return leg
+  }
+}
+
+// Move the whole flock's orbit at flight speed. Publish just the endpoints
+// so remote clients can evaluate the same positions and arrow intercepts.
+function relocate(s: World, c: Crow, player: Elf | undefined, speed: number): Crow {
+  const from = crowPosition(c, s.now)
+  const to = player ?? ridgeOrbit
+  const crossing = indoors(from) !== indoors(to)
+  const approach = indoors(from) ? entry : doorstep
+  const exit = indoors(to) ? entry : doorstep
+  const duration = (d: number) => Math.max(620, d * 90) / speed
+  const viaDoor = crossing ? s.now + duration(dist(from, approach)) : 0
+  const end = (viaDoor || s.now) + duration(dist(crossing ? exit : from, to))
+  if (c.mode === 'perch') flash(s, 'caw', from, undefined, { crowId: c.id })
+  return {
+    id: c.id,
+    mode: 'circle',
+    epoch: s.now,
+    start: s.now,
+    end,
+    speed,
+    transit: { from, viaDoor },
+    ...(player && { orbit: { x: player.x, z: player.z, player: player.id } }),
   }
 }
 
@@ -104,7 +138,28 @@ export class Flock {
     // Accelerate the entire flight path, including the orbit, while keeping
     // the last committed 460 ms of each dive available for a dodge.
     const speed = 1 + difficultyRules[s.difficulty].speedPercent / 100
-    const nearby = online(s).filter((p) => p.hp > 0 && !p.on && inRange(p))
+    const crew = online(s)
+    const musician = crew.find(playingRecorder)
+    const nearby = musician ? [musician] : crew.filter((p) => p.hp > 0 && !p.on && inRange(p))
+    const lead = s.crows[0]
+    // Adjust the orbit between passes. Crossing the threshold or changing
+    // musicians interrupts even a committed dive.
+    const moved = musician && lead.orbit && dist(musician, lead.orbit) > 3.5
+    const retarget = moved && now - lead.start > 850 && !s.crows.some((c) => c.mode === 'dive')
+    if (
+      lead.orbit?.player !== musician?.id ||
+      retarget ||
+      (musician && lead.orbit && indoors(musician) !== indoors(lead.orbit))
+    ) {
+      this.tracking = ''
+      this.wakeAt = now
+      s.crows = s.crows.map((c) => relocate(s, c, musician, speed))
+      this.nextDive = Math.max(...s.crows.map((c) => c.end))
+    }
+    if (s.crows.some((c) => c.transit)) {
+      if (s.crows.some((c) => c.end > now)) return
+      s.crows = s.crows.map(({ transit, ...c }) => c)
+    }
     // A felled roost becomes a lower landing spot, including on later days.
     if (
       s.crows.some(
@@ -154,6 +209,7 @@ export class Flock {
           replace({
             id,
             epoch,
+            ...(c.orbit && { orbit: c.orbit }),
             mode: 'circle',
             start: c.end,
             end: 0,

@@ -68,6 +68,7 @@ function pose(p: Elf, s: World, sled?: Sled) {
     dodgeAt,
     dodgeYaw,
     drawing,
+    playingRecorder: p.playingRecorder,
     angle,
     shotPower,
     fireAt,

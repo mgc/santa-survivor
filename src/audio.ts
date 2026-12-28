@@ -59,6 +59,7 @@ const names = [
   'cinder',
 ] as const
 const compressed = [
+  'recorder',
   'forest',
   'gust',
   'powder',
@@ -256,7 +257,7 @@ export function audio() {
   // Reuse one lane per sound. The two parts of the mill turn at
   // different rates so a long queue never repeats as one short loop.
   function ambience(
-    name: 'forest' | 'gust' | 'surf' | 'sled' | 'clockwork' | 'flywheel' | 'paper',
+    name: 'forest' | 'gust' | 'surf' | 'sled' | 'clockwork' | 'flywheel' | 'paper' | 'recorder',
     gain: number,
     pitch = 1,
     direction?: number,
@@ -287,11 +288,25 @@ export function audio() {
       Math.abs(direction - lane.pan.pan.value) > 0.018
     )
       lane.pan.pan.setTargetAtTime(direction, ctx.currentTime, 0.066)
-    glide(lane, gain, lane.pan ? 0.061 : name === 'sled' ? 0.124 : 0.49)
+    glide(
+      lane,
+      gain,
+      name === 'recorder' ? 0.004 : lane.pan ? 0.061 : name === 'sled' ? 0.124 : 0.49,
+    )
     if (Math.abs(pitch - lane.pitch) > 0.01) {
       lane.pitch = pitch
       lane.source.playbackRate.setTargetAtTime(pitch, ctx.currentTime, 0.138)
     }
+  }
+
+  function recorder(level: number, direction = 0) {
+    if (level) return ambience('recorder', 0.31 * level, 1, direction)
+    const lane = loops.get('recorder')
+    if (!lane) return
+    // Stop the source after a short de-click ramp. Each new breath starts on beat one.
+    glide(lane, 0, 0.003)
+    lane.source.stop(lane.source.context.currentTime + 0.018)
+    loops.delete('recorder')
   }
 
   // The wick follows the authoritative countdown. A player entering
@@ -382,7 +397,9 @@ export function audio() {
     music,
     fuse,
     ambience,
+    recorder,
     reset(stopEffects = true) {
+      recorder(0)
       fade()
       for (const wick of wicks.values()) wick.source.stop()
       wicks.clear()

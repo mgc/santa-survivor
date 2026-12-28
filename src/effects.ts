@@ -2,7 +2,7 @@ import { indoors } from './game/interior.ts'
 import { drawTime } from './game/bow.ts'
 import * as T from 'three'
 import { clamp, dist, type Vec } from './game/geometry.ts'
-import { type Elf } from './game/player.ts'
+import { playingRecorder, type Elf } from './game/player.ts'
 import type { Melee } from './game/duel.ts'
 import { crownFor, live, projectiles, type World } from './game/world.ts'
 import { crownFlight } from './crown.ts'
@@ -144,6 +144,7 @@ export function effects(s: T.Scene) {
       )
     },
     silence: () => sounds.reset(),
+    recorder: sounds.recorder,
     reset(dawn: boolean) {
       silenceWarning()
       sounds.reset(dawn)
@@ -169,6 +170,8 @@ export function effects(s: T.Scene) {
       const storm = state.weather === 'storm'
       const elapsed = now - state.started
       sounds.music(state, now)
+      const musician = playing && people.find(playingRecorder)
+      sounds.recorder(musician ? close(musician) : 0, musician ? pan(musician) : 0)
       prizes(state, elapsed)
       const slide = state.sleds.reduce((n, v) => Math.max(n, Math.hypot(v.vx, v.vz) * close(v)), 0)
       // A thinner, higher scrape than the runners. Share one loop even

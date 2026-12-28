@@ -206,6 +206,13 @@ const designs: Record<Design, string> = {
 }
 const images = {
   ...designs,
+  recorder:
+    '<g transform="rotate(40 16 16)">' +
+    path('M14 -1H18L20 5V9L18.7 11V26L20.5 30Q16 33 11.5 30L13.3 26V11L12 9V5Z', ivory) +
+    path('M12 7H20V11H12ZM12 25H20V28H12Z', red, dark, 1) +
+    ink('M14.5 4H17.5', dark, 2) +
+    [13, 16, 19, 22].map((y) => disc(16, y, 1.1, dark, dark, 0)).join('') +
+    '</g>',
 
   iceCream:
     path('M8 15H24L17 31H15Z', gold) +

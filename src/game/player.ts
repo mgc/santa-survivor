@@ -46,6 +46,7 @@ export type Elf = Vec & {
   dodgeAt: number
   dodgeYaw: number
   drawing: { at: number; item: number; crow?: number } | null
+  playingRecorder: boolean
   angle: number
   shotPower: number
   fireAt: number
@@ -78,6 +79,18 @@ export function trapped(p: Elf, now: number) {
   return !!p.trap && p.trap.until > now
 }
 
+// A pose and its inventory change can arrive in either order in co-op.
+export function playingRecorder(p: Elf) {
+  return (
+    p.playingRecorder &&
+    p.connected &&
+    p.hp > 0 &&
+    !p.slip &&
+    !p.pushing &&
+    p.hand?.kind === 'recorder'
+  )
+}
+
 // The coordinator supplies the exact position where the jaws closed.
 // A guest might have predicted several more steps by the time it arrives.
 export function pin(p: Elf, trap: NonNullable<Elf['trap']>) {
@@ -90,6 +103,7 @@ export function stopAt(p: Elf, spot: Vec) {
   p.iceSteps = 0
   p.revive = null
   p.drawing = null
+  p.playingRecorder = false
   p.x = spot.x
   p.z = spot.z
   p.vx = p.vz = p.y = p.vy = 0
@@ -109,7 +123,7 @@ export function pickupCue(item: Item | null): Elf['useCue'] {
 }
 
 export type Control = Vec & { yaw: number; angle?: number; coast?: boolean }
-export type Input = Control & { round: number; seq: number; useHeld?: boolean }
+export type Input = Control & { round: number; seq: number; useHeld?: boolean; recorder?: number }
 export const keys = [
   'ready',
   'solo',
@@ -194,6 +208,7 @@ export function newElf(i: number, id = String(i)): Elf {
     dodgeYaw: 0,
     angle: neutralAngle,
     drawing: null,
+    playingRecorder: false,
     shotPower: 0,
     fireAt: 0,
     swiftUntil: 0,

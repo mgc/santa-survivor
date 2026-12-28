@@ -49,8 +49,9 @@ export function combatNear(s: World, p: Elf) {
       (e) => e.hp && (dist(p, e) < 9 || (e.attack === 'coal' && dist(p, e.attackPos) < 6)),
     ) ||
     (s.crows.length > 0 &&
-      dist(p, timber) < 15 &&
-      s.crows.some((c) => c.mode !== 'perch' && c.mode !== 'return'))
+      s.crows.some(
+        (c) => c.mode !== 'perch' && c.mode !== 'return' && dist(p, c.orbit ?? timber) < 15,
+      ))
   )
 }
 export function recovery(m: Swing) {

@@ -11,6 +11,7 @@ import subprocess
 import sys
 import wave
 import cabin_foley
+import recorder
 
 project = Path(__file__).resolve().parents[1]
 folder = Path(sys.argv[1]) if len(sys.argv) > 1 else project / 'art' / 'sound'
@@ -167,6 +168,7 @@ def encode(path, name, db, filters='', loop=None, rate=44100):
 
 
 cabin_foley.build(folder, destination)
+recorder.build(destination)
 for name, params in clips.items():
     effect(name, *params)
 

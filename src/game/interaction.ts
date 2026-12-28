@@ -10,6 +10,7 @@ import {
   atCounter,
   atBed,
   bed,
+  bedside,
   sideDoor,
   kitchen,
 } from './interior.ts'
@@ -53,6 +54,7 @@ export type Target = {
   kind:
     | 'door'
     | 'bed'
+    | 'recorder'
     | 'eat'
     | 'kitchen'
     | 'revive'
@@ -467,6 +469,17 @@ export function target(p: Elf, s: World): Target | undefined {
   }
   // A drop on the sill is still retrievable, including after a disconnect.
   if (door) return door
+  // Give the foot of the bed its own pickup without obscuring the pillow's sleep prompt.
+  if (
+    inside &&
+    s.bedsideRecorder &&
+    available &&
+    !p.on &&
+    !atCounter(p) &&
+    dist(p, bedside) <= tune.reach.drop &&
+    (!sleep || dist(p, bedside) < dist(p, bed))
+  )
+    return { kind: 'recorder', pos: bedside, label: 'Pick up Recorder' }
   if (sleep) return sleep
   if (cannon && !p.hand)
     return {
@@ -606,6 +619,12 @@ export function use(p: Elf, s: World, site?: string, paper?: string, coordinator
   p.aim = bearing(p, q.pos)
   p.face = p.aim
   switch (q.kind) {
+    case 'recorder':
+      if (!preparePickup(s, p)) return full
+      p.hand = { kind: 'recorder', id: s.bedsideRecorder }
+      s.bedsideRecorder = 0
+      p.useCue = 'handle'
+      break
     case 'snowball':
       if (!preparePickup(s, p)) return full
       p.hand = { kind: 'snowball', id: ++s.serial }

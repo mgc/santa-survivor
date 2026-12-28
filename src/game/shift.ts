@@ -122,6 +122,7 @@ export class Shift {
       p = s.players[id]
     if (!p?.connected) return
     this.pads.delete(id)
+    p.playingRecorder = false
     p.drawing = null
     p.connected = p.ready = false
     if (this.coordinator) letGo(s, id)
@@ -165,6 +166,7 @@ export class Shift {
     for (const p of Object.values(s.players)) {
       p.ready = false
       p.drawing = null
+      p.playingRecorder = false
       delete p.activity
       p.revive = null
       p.slip = null
@@ -244,6 +246,7 @@ export class Shift {
       s.weather = (['sun', 'fog', 'snow', 'storm'] as const)[Math.floor(this.random() * 4)]
     } else {
       s.cannon = newCannon()
+      s.bedsideRecorder = ++s.serial
       for (const pos of [
         { x: -19, z: 4 },
         { x: 20, z: 7.5 },
@@ -383,6 +386,8 @@ export class Shift {
         else updateRevive(p, s)
       }
       if (!p.hp || p.drawing?.item !== p.hand?.id) p.drawing = null
+      if (now - u.at > tune.inputTimeout || !p.hp || p.slip || p.hand?.kind !== 'recorder')
+        p.playingRecorder = false
       const m = p.melee
       if (!p.hp || p.slip || trapped(p, now) || (m && m.item !== p.hand?.id)) {
         p.melee = null
@@ -469,6 +474,8 @@ export class Shift {
     )
       p.revive = null
     u.at = now
+    p.playingRecorder =
+      p.hand?.kind === 'recorder' && m.recorder === p.hand.id && p.hp > 0 && !p.slip && !p.pushing
     u.latest = u.seq = m.seq
     if (m.angle !== undefined) this.s.players[id].angle = clamp(m.angle, minAngle, maxAngle)
     u.yaw = m.yaw
@@ -528,6 +535,7 @@ export class Shift {
     if (m.angle !== undefined) p.angle = clamp(m.angle, minAngle, maxAngle)
     if (!['draw', 'loose', 'jump'].includes(m.key)) p.drawing = null
     const blocked = this.action(p, u, m)
+    if (p.hand?.kind !== 'recorder') p.playingRecorder = false
     limitBundle(s, p)
     // A guest publishes the request. Only the coordinator closes the
     // working day, using the same settlement and clock as the bell.
@@ -612,7 +620,7 @@ export class Shift {
         return equip(p, m.qty)
       case 'click': {
         const item = p.hand?.kind
-        if (item === 'bow') return
+        if (item === 'bow' || item === 'recorder') return
         const k = isToolWeapon(item) ? item : weapons.find((w) => w === item)
         if (m.choice !== undefined) {
           if (!isToolWeapon(item) || shotTargets(s, p, item).length) return
