@@ -140,7 +140,7 @@ try {
     assert.ok(page.url().startsWith(origin + path + '#') && new URL(page.url()).hash.length > 1)
     assert.equal(
       await page.locator('#error a').evaluate((link) => link.href),
-      origin + path.split('?')[0],
+      new URL('index.html', origin + path).href,
     )
     await page.locator('#invite').click()
     await page.waitForFunction(() => window.copied === location.href)
