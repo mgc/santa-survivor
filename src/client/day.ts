@@ -830,16 +830,16 @@ export function dayView(camera: Camera, paper: { readonly current: Finish }) {
         s,
       )
     }
+    if (s.cannon && guide?.icon !== 'cannon' && !attached(s.cannon, p.id) && !indoors(p)) {
+      const d = dist(s.cannon.motion, p)
+      if (d > 3.8 && d < 21) tag(s.cannon.motion, 3.02, icon('cannon') + ' Cannon')
+    }
     const h = s.horse
     if (h && h.tamedAt !== null && !p.horse && !indoors(p)) {
       const d = dist(p, h.motion)
       const title = icon('horseshoe') + ' ' + horseName + (d > 8 ? ' · ' + Math.ceil(d) + ' m' : '')
       if (!tag(h.motion, h.riders.length ? 4.05 : 3.43, title, 'horse'))
         direction(p, h.motion, title, 'horse')
-    }
-    if (s.cannon && guide?.icon !== 'cannon' && !attached(s.cannon, p.id) && !indoors(p)) {
-      const d = dist(s.cannon.motion, p)
-      if (d > 3.8 && d < 21) tag(s.cannon.motion, 3.02, icon('cannon') + ' Cannon')
     }
     const shown = new Set<string>()
     for (const z of s.enemies) {
