@@ -15,5 +15,24 @@ export function gameRenderer(canvas: HTMLCanvasElement) {
   }
   const context = canvas.getContext('webgl2', options)
   if (!context) throw new Error('WebGL 2 unavailable')
-  return new WebGLRenderer({ canvas, context, ...options })
+  const renderer = new WebGLRenderer({ canvas, context, ...options })
+  // Cache the texture limit while the GPU is idle. A first lookup during
+  // shadow setup would synchronously wait for the yard's shader compiles.
+  renderer.capabilities.getMaxAnisotropy()
+  return renderer
+}
+
+// Uploading the first visible frame into a queue full of warm-up draws
+// can block input for seconds. Let the DOM lobby keep painting meanwhile.
+export async function finishWarmup(renderer: WebGLRenderer) {
+  const gl = renderer.getContext() as WebGL2RenderingContext
+  const done = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0)
+  if (!done) return
+  gl.flush()
+  // A busy driver can leave a fence unsignalled across many frames.
+  // Fall back to the ordinary draw, even if animation frames are paused.
+  const limit = performance.now() + 2500
+  while (performance.now() < limit && gl.clientWaitSync(done, 0, 0) === gl.TIMEOUT_EXPIRED)
+    await new Promise((resolve) => setTimeout(resolve, 16))
+  gl.deleteSync(done)
 }

@@ -108,8 +108,8 @@ export function inviteError(error: unknown) {
   }
 }
 
-export async function copyInvite(room: Session, full: boolean, toast: (message: string) => void) {
-  const link = hostInvite() ?? new URL('#' + room.roomId, location.href).href
+export async function copyInvite(roomId: string, full: boolean, toast: (message: string) => void) {
+  const link = hostInvite() ?? new URL('#' + roomId, location.href).href
   const loopback = ['127.0.0.1', 'localhost', '[::1]'].includes(location.hostname)
   try {
     await navigator.clipboard.writeText(link)

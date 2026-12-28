@@ -6,6 +6,7 @@ import { setTimeout as delay } from 'node:timers/promises'
 import { Presence } from '@automerge/automerge-repo'
 import { fixtures, type Player } from './fixture.ts'
 import { createDoc, type GameDoc } from '../src/coop/state.ts'
+import type { RoomCheck } from '../src/coop/reopen.ts'
 import { Shift } from '../src/game/shift.ts'
 
 async function room(t: TestContext) {
@@ -22,10 +23,11 @@ async function until(condition: () => boolean, ms = 9000) {
   }
 }
 
-function oldCampaign() {
+function oldCampaign(seats = 1) {
   const game = new Shift(42)
   game.join('red', Date.now())
   game.press('red', { key: 'solo', seq: 1, yaw: 0, round: 0 }, game.s.now)
+  for (let i = 1; i < seats; i++) game.join('seat-' + i)
   game.s.score = 47
   game.s.stock.wood = 33
   game.s.difficulty = 'hard'
@@ -34,6 +36,10 @@ function oldCampaign() {
   doc.cuts = [{ source: 'tree', id: 47, available: 1 }]
   doc.owners = { '47': 'red' }
   return doc
+}
+
+function recentCampaign(seats = 1) {
+  return { ...oldCampaign(seats), activeAt: Date.now() }
 }
 
 describe('returning to one room', { concurrency: true, timeout: 100_000 }, () => {
@@ -100,7 +106,7 @@ describe('returning to one room', { concurrency: true, timeout: 100_000 }, () =>
     await until(() => p.s.phase === 'working' && other.s.dayCrew === 2)
   })
 
-  test('a reconnect while someone is waiting keeps the campaign and deadline', async (t) => {
+  test('a host returning during the five-second check keeps control and the deadline', async (t) => {
     const r = await room(t)
     const host = await r.join()
     host.send('solo')
@@ -109,9 +115,11 @@ describe('returning to one room', { concurrency: true, timeout: 100_000 }, () =>
     await delay(600)
     await r.disconnect(host.id)
     const visitor = r.join()
-    await delay(9000)
+    await delay(3000)
     const back = await r.join(host.id)
     const guest = await visitor
+    assert(back.peer.game.coordinator)
+    assert(!guest.peer.game.coordinator)
     for (const player of [back, guest]) {
       assert.equal(player.s.phase, 'working')
       assert.equal(player.s.deadline, deadline)
@@ -164,6 +172,34 @@ describe('returning to one room', { concurrency: true, timeout: 100_000 }, () =>
     assert.equal(late.s.phase, 'working')
   })
 
+  test('successive host losses keep the first missing seat on its original deadline', async (t) => {
+    const r = await room(t)
+    const first = await r.join('first')
+    first.send('solo')
+    await until(() => first.s.phase === 'working')
+    const second = await r.join('second')
+    const third = await r.join('third')
+    const handle = await r.repo.find<GameDoc>(first.peer.roomId)
+    await until(() => !!first.s.players.third?.connected && !!second.s.players.third?.connected)
+    await r.disconnect(first.id)
+    await until(
+      () => handle.doc()?.coordinator === second.id && !!handle.doc()?.reservedUntil?.first,
+    )
+    const untilFirst = handle.doc()!.reservedUntil!.first
+    await r.disconnect(second.id)
+    await until(
+      () => handle.doc()?.coordinator === third.id && !!handle.doc()?.reservedUntil?.second,
+    )
+    assert.equal(handle.doc()?.reservedUntil?.first, untilFirst)
+    assert(handle.doc()!.reservedUntil!.second > untilFirst)
+    assert.equal(third.s.deadline, first.s.deadline)
+    const back = await r.join(first.id)
+    await until(() => !handle.doc()?.reservedUntil?.first)
+    assert.equal(back.p.i, first.p.i)
+    assert.equal(handle.doc()?.coordinator, third.id)
+    assert.deepEqual(Object.keys(handle.doc()!.reservedUntil!), [second.id])
+  })
+
   test('a document update vetoes a reset even without any other presence', async (t) => {
     const r = await room(t)
     const handle = await r.repo.create(oldCampaign())
@@ -177,20 +213,268 @@ describe('returning to one room', { concurrency: true, timeout: 100_000 }, () =>
     assert.equal(handle.doc()?.coordinator, 'red')
   })
 
-  test('a recent solo game only reopens after the real reservation elapses', async (t) => {
+  for (const signal of ['presence', 'motion']) {
+    test('a single ' + signal + ' reply vetoes takeover without a document write', async (t) => {
+      const r = await room(t)
+      const seed = recentCampaign()
+      const handle = await r.repo.create(seed)
+      let status: RoomCheck | undefined
+      const refused = assert.rejects(
+        r.join('blue', handle.documentId, (event, data) => {
+          if (event === 'waiting') status = data as RoomCheck
+        }),
+        /Join timed out/,
+      )
+      await until(() => status?.mode === 'resume')
+      const host = new Presence({ handle })
+      t.after(() => host.stop())
+      if (signal === 'presence') host.start({ initialState: { id: 'red', checking: false } })
+      else handle.broadcast({ type: 'motion', id: 'red', round: seed.world.round, tick: 1 })
+      await until(() => status?.mode === 'joining')
+      host.stop()
+      await refused
+      assert.equal(handle.doc()?.coordinator, 'red')
+      assert.equal(handle.doc()?.world.score, 47)
+      assert.equal(handle.doc()?.activeAt, seed.activeAt)
+    })
+  }
+
+  test('a guest takes over a recent solo game after five seconds and the host can return', async (t) => {
     const r = await room(t)
-    const host = await r.join()
+    const host = await r.join('host')
     const handle = await r.repo.find<GameDoc>(host.peer.roomId)
     host.send('solo')
     await until(() => handle.doc()?.world.phase === 'working' && !!handle.doc()?.activeAt)
+    r.change((s, [p]) => {
+      s.score = 21
+      s.stock.wood = 17
+      p.hand = { kind: 'car', id: ++s.serial }
+      p.pack[0] = { kind: 'axe', id: ++s.serial }
+    })
+    await until(() => handle.doc()?.world.score === 21)
+    const before = handle.doc()!
+    const belt = before.world.players.host.pack[0]!.id
+    const parcel = before.world.players.host.hand!.id
+    const deadline = before.world.deadline
     const start = Date.now()
     await r.disconnect(host.id)
-    const guest = await r.join()
+    const guest = await r.join('guest')
     const elapsed = Date.now() - start
-    assert(elapsed >= 30_000 && elapsed < 40_000, 'Reconnect window ' + elapsed)
-    assert.equal(guest.s.phase, 'waiting')
+    assert(elapsed >= 5000 && elapsed < 8500, 'Host takeover ' + elapsed)
+    assert(guest.peer.game.coordinator)
     assert.equal(guest.peer.roomId, handle.documentId)
-    assert.equal(guest.s.day, 1)
-    assert.equal(guest.s.deadline, 0)
+    assert.equal(guest.s.phase, 'working')
+    assert.equal(guest.s.round, before.world.round)
+    assert.equal(guest.s.dayCrew, 1)
+    assert.equal(guest.s.deadline, deadline)
+    assert.equal(guest.s.score, 21)
+    assert.equal(guest.s.stock.wood, 17)
+    assert.equal(guest.s.players.host.connected, false)
+    assert.equal(guest.s.players.host.hand, null)
+    assert.equal(guest.s.dropped.filter((d) => d.item.id === parcel).length, 1)
+    await until(() => handle.doc()?.coordinator === 'guest')
+    assert.equal(handle.doc()?.reservedUntil?.host, before.activeAt! + 35_000)
+    const back = await r.join('host')
+    await until(() => !!guest.s.players.host.connected && !handle.doc()?.reservedUntil?.host)
+    assert(!back.peer.game.coordinator)
+    assert.equal(back.p.i, host.p.i)
+    assert.equal(back.p.pack[0]?.id, belt)
+    assert.equal(back.s.deadline, deadline)
+    assert.equal(back.s.round, before.world.round)
+    assert.equal(back.s.score, 21)
+    assert.equal(back.s.stock.wood, 17)
+  })
+
+  test('five simultaneous visitors elect one host and preserve the sixth seat for the original', async (t) => {
+    const r = await room(t)
+    const seed = recentCampaign()
+    const handle = await r.repo.create(seed)
+    const crew = await Promise.all(
+      ['c', 'b', 'e', 'a', 'd'].map((id) => r.join(id, handle.documentId)),
+    )
+    await until(() => crew.every((p) => Object.keys(p.s.players).length === 6))
+    assert.deepEqual(
+      crew.filter((p) => p.peer.game.coordinator).map((p) => p.id),
+      ['a'],
+    )
+    assert.equal(handle.doc()?.coordinator, 'a')
+    for (const p of crew) {
+      assert.equal(p.s.phase, 'working')
+      assert.equal(p.s.score, 47)
+      assert.equal(p.s.stock.wood, 33)
+      assert.equal(p.s.difficulty, 'hard')
+      assert.equal(p.s.deadline, seed.world.deadline)
+      assert.equal(p.s.players.red.connected, false)
+      assert.equal(new Set(Object.values(p.s.players).map((q) => q.i)).size, 6)
+    }
+    const back = await r.join('red')
+    assert.equal(back.p.i, 0)
+    assert.equal(back.s.round, seed.world.round)
+    assert(!back.peer.game.coordinator)
+    await until(() => crew.every((p) => p.s.players.red.connected))
+  })
+
+  test('six reserved seats keep a deserted campaign intact until the real hold elapses', async (t) => {
+    const r = await room(t)
+    const seed = recentCampaign(6)
+    const handle = await r.repo.create(seed)
+    let status: RoomCheck | undefined
+    const visitor = r.join('first', handle.documentId, (type, data) => {
+      if (type === 'waiting') status = data as RoomCheck
+    })
+    await until(() => status?.mode === 'full')
+    await delay(6100)
+    assert.equal(handle.doc()?.coordinator, 'red')
+    assert.equal(handle.doc()?.world.score, 47)
+    assert.equal(Object.keys(handle.doc()!.world.players).length, 6)
+    const p = await visitor
+    const elapsed = Date.now() - seed.activeAt
+    assert(elapsed >= 35_000 && elapsed < 40_000, 'Protection window ' + elapsed)
+    assert.equal(p.s.phase, 'waiting')
+    assert.equal(p.s.round, seed.world.round + 1)
+    assert.equal(p.s.difficulty, 'hard')
+    assert.deepEqual(Object.keys(p.s.players), ['first'])
+  })
+
+  test('an earlier reservation can expire in a full room without resetting everyone else', async (t) => {
+    const r = await room(t)
+    const seed = recentCampaign(6)
+    const untilSeat = Date.now() + 8000
+    seed.world.players['seat-3'].connected = false
+    seed.reservedUntil = { 'seat-3': untilSeat }
+    const handle = await r.repo.create(seed)
+    const guest = await r.join('guest', handle.documentId)
+    assert(Date.now() >= untilSeat)
+    assert.equal(guest.p.i, 3)
+    assert.equal(guest.s.score, 47)
+    assert.equal(guest.s.deadline, seed.world.deadline)
+    assert.equal(guest.s.players['seat-3'], undefined)
+    await until(() => handle.doc()?.coordinator === 'guest')
+    assert.equal(Object.keys(handle.doc()!.reservedUntil!).length, 5)
+    assert.equal(handle.doc()!.reservedUntil!.red, seed.activeAt + 35_000)
+  })
+
+  test('a prior hold keeps its deadline through a takeover, and the old host only gets the remaining grace', async (t) => {
+    const r = await room(t)
+    const seed = recentCampaign(2)
+    seed.activeAt -= 24_000
+    seed.world.players['seat-1'].connected = false
+    const heldUntil = Date.now() + 8000
+    seed.reservedUntil = { 'seat-1': heldUntil }
+    const handle = await r.repo.create(seed)
+    const guest = await r.join('new', handle.documentId)
+    await until(() => handle.doc()?.coordinator === 'new')
+    assert.deepEqual(handle.doc()?.reservedUntil, {
+      red: seed.activeAt + 35_000,
+      'seat-1': heldUntil,
+    })
+    await until(() => !guest.s.players['seat-1'])
+    assert(Date.now() >= heldUntil)
+    assert(guest.s.players.red)
+    await until(() => !guest.s.players.red)
+    assert(Date.now() >= seed.activeAt + 35_000)
+    assert.equal(guest.s.score, 47)
+    await until(() => Object.keys(handle.doc()?.reservedUntil ?? {}).length === 0)
+  })
+
+  test('an on-time return keeps priority and gear even if its hold expires during election', async (t) => {
+    const r = await room(t)
+    const seed = recentCampaign(2)
+    const seat = seed.world.players['seat-1']
+    seat.connected = false
+    seat.pack[0] = { kind: 'axe', id: 99 }
+    seed.owners['99'] = seat.id
+    const expiry = Date.now() + 3500
+    seed.reservedUntil = { [seat.id]: expiry }
+    const handle = await r.repo.create(seed)
+    const [newcomer, seated] = await Promise.all([
+      r.join('a', handle.documentId),
+      r.join('seat-1', handle.documentId),
+    ])
+    assert(seated.peer.game.coordinator)
+    assert(!newcomer.peer.game.coordinator)
+    assert(Date.now() >= expiry)
+    assert.equal(seated.p.i, 1)
+    assert.equal(seated.p.pack[0]?.id, 99)
+    assert.equal(
+      newcomer.s.dropped.some((d) => d.item.id === 99),
+      false,
+    )
+    assert.equal(newcomer.p.i, 2)
+    assert.equal(newcomer.s.score, 47)
+  })
+
+  test('a seat that expired before the visit drops its belt before the same ID can rejoin', async (t) => {
+    const r = await room(t)
+    const seed = recentCampaign(2)
+    const seat = seed.world.players['seat-1']
+    seat.connected = false
+    seat.pack[0] = { kind: 'axe', id: 99 }
+    seed.owners['99'] = seat.id
+    seed.reservedUntil = { [seat.id]: Date.now() - 1000 }
+    const handle = await r.repo.create(seed)
+    const guest = await r.join(seat.id, handle.documentId)
+    assert.equal(guest.p.pack[0], null)
+    assert.equal(guest.s.dropped.filter((d) => d.item.id === 99).length, 1)
+    assert.equal(guest.s.score, 47)
+  })
+
+  test('if a tally ends during the outage, dawn counts the actual crew once', async (t) => {
+    const r = await room(t)
+    const seed = recentCampaign(2)
+    seed.world.phase = 'tally'
+    seed.world.day = 2
+    seed.world.bank = 0
+    seed.world.deadline = Date.now() + 1000
+    const handle = await r.repo.create(seed)
+    const guest = await r.join('new', handle.documentId)
+    assert.equal(guest.s.day, 3)
+    assert.equal(guest.s.phase, 'working')
+    assert.equal(guest.s.dayCrew, 1)
+    assert.equal(guest.s.round, seed.world.round + 1)
+    assert.equal(guest.s.score, 47)
+    const back = await r.join('red')
+    assert.equal(back.s.dayCrew, 1)
+    assert.equal(back.s.deadline, guest.s.deadline)
+  })
+
+  test('a stalled download cannot take over or delay an eligible visitor', async (t) => {
+    const r = await room(t)
+    const seed = recentCampaign()
+    const handle = await r.repo.create(seed)
+    let ready = false
+    const slow = r.join('a', handle.documentId, undefined, () => ready)
+    const guest = await r.join('z', handle.documentId)
+    assert(guest.peer.game.coordinator)
+    assert.equal(guest.s.players.a, undefined)
+    assert.equal(guest.s.score, 47)
+    ready = true
+    const other = await slow
+    assert(!other.peer.game.coordinator)
+    assert.equal(other.s.deadline, seed.world.deadline)
+  })
+
+  test('a lone visitor can finish the check while loading but cannot write or join until ready', async (t) => {
+    const r = await room(t)
+    const handle = await r.repo.create(oldCampaign())
+    let ready = false
+    let quiet = false
+    const slow = r.join(
+      'visitor',
+      handle.documentId,
+      (event, data) => {
+        if (event === 'waiting' && !(data as RoomCheck).seconds) quiet = true
+      },
+      () => ready,
+    )
+    await until(() => quiet)
+    assert.equal(handle.doc()?.world.score, 47)
+    assert.equal(handle.doc()?.coordinator, 'red')
+    const start = Date.now()
+    ready = true
+    const visitor = await slow
+    assert(Date.now() - start < 1500)
+    assert.equal(visitor.s.phase, 'waiting')
+    assert(visitor.peer.game.coordinator)
   })
 })

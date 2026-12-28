@@ -25,6 +25,7 @@ import {
 } from './guide.ts'
 import { icon, installIcons } from './icons.ts'
 import { menus } from './menus.ts'
+import type { LobbyPreview } from './lobby.ts'
 import { paperPreference } from './paper.ts'
 import { el, html, swatch, txt, type Send } from './signs.ts'
 import { snowflake } from './snowflake.ts'
@@ -47,7 +48,7 @@ function lobbyView(send: Send) {
   const status = el('#status'),
     roster = el('#roster'),
     decision = el('#decision'),
-    ready = el('#ready')
+    ready = el<HTMLButtonElement>('#ready')
   html(el('.wordmark span'), icon('tree'))
   const level = el('#difficulty div')
   const details = el('#difficulty-detail')
@@ -61,14 +62,20 @@ function lobbyView(send: Send) {
     level.append(button)
     return button
   })
-  return (s: World, p: Elf) => {
+  return (s: World, p: Elf, preview?: LobbyPreview) => {
     const crew = online(s),
       n = crew.filter((q) => q.ready).length,
       total = crew.length
     const alone = total < 2
+    const pending = preview && !preview.canStart ? preview.check : undefined
+    // The portrait is local until admission. Don't claim a particular
+    // seat or show a day-one order while joining an existing game.
+    roster.hidden = !!preview
+    details.hidden = !!pending
     const rule = difficultyRules[s.difficulty]
     const order = openingSize(Math.max(total, 2), s.difficulty)
     for (const button of buttons) {
+      button.disabled = !!pending
       const chosen = String(button.dataset.difficulty === s.difficulty)
       if (chosen !== button.getAttribute('aria-pressed'))
         button.setAttribute('aria-pressed', chosen)
@@ -88,11 +95,28 @@ function lobbyView(send: Send) {
             rule.damagePercent +
             '% harder'),
     )
-    txt(status, alone ? 'Waiting for an elf' : n + ' of ' + total + ' ready')
-    txt(
-      el('#join-hint'),
-      alone ? 'Invite 1–5 friends to join your crew.' : 'Choose a team difficulty together.',
-    )
+    let title = alone ? 'Waiting for an elf' : n + ' of ' + total + ' ready'
+    let hint = alone
+      ? 'Invite 1–5 friends to join your crew.'
+      : 'Choose a team difficulty together.'
+    if (pending?.mode === 'resume') {
+      title = 'Game in progress'
+      hint = 'Day ' + pending.day + ' · Looking for your crew…'
+    } else if (pending?.mode === 'full') {
+      title = 'All six seats held'
+      hint = 'Waiting for a seat to open…'
+    } else if (pending) {
+      title = 'Joining your crew'
+      hint = pending.mode === 'checking' ? 'Giving elves time to reconnect…' : 'Waiting for a seat…'
+    } else if (preview?.solo) {
+      title = 'Starting solo'
+      hint = 'Your shift will start when the room opens.'
+    } else if (preview && !preview.check) {
+      title = 'Gather your crew'
+      hint = 'Choose a difficulty or start solo.'
+    }
+    txt(status, title)
+    txt(el('#join-hint'), hint)
     decision.hidden = alone && !n
     if (!decision.hidden)
       txt(
@@ -101,11 +125,23 @@ function lobbyView(send: Send) {
           ? 'Changing difficulty clears everyone’s ready mark.'
           : 'Start when everyone here is ready. Friends can join later.',
       )
-    txt(
-      ready,
-      alone ? 'Start' : p.ready ? 'Ready · Cancel' : n === total - 1 ? 'Ready & start' : 'Ready up',
-    )
+    let action = alone
+      ? 'Start'
+      : p.ready
+        ? 'Ready · Cancel'
+        : n === total - 1
+          ? 'Ready & start'
+          : 'Ready up'
+    if (preview?.solo) action = 'Cancel start'
+    if (pending)
+      action =
+        pending.mode === 'full' || pending.mode === 'checking'
+          ? 'Waiting · ' + pending.seconds + 's'
+          : 'Joining…'
+    ready.disabled = !!pending
+    txt(ready, action)
     ready.className = !alone && p.ready ? 'chosen' : 'gold'
+    if (preview) return
     const list = Object.values(s.players).sort((a, b) => a.i - b.i)
     html(
       roster,
@@ -452,7 +488,14 @@ export function createHud(
     }
     previous = s
   }
-  function update(s: World, p: Elf, others: Elf[], now: number, time: number) {
+  function update(
+    s: World,
+    p: Elf,
+    others: Elf[],
+    now: number,
+    time: number,
+    preview?: LobbyPreview,
+  ) {
     if (!fps.hidden) updateFps(time)
     if (!s.drill && !state && s.phase === 'working' && now - s.started < 1000) {
       const [title, message] = mornings[s.day - 1]
@@ -463,7 +506,7 @@ export function createHud(
     }
     state = s
     local = p
-    if (s !== previous) {
+    if (!preview && s !== previous) {
       paper.update(s, p.id)
       changes(s, p)
     }
@@ -479,7 +522,7 @@ export function createHud(
     if (s.phase === 'waiting') {
       txt(el('#controls kbd'), keyName('H'))
       lobby.hidden = !!station.active
-      waiting(s, p)
+      waiting(s, p, preview)
       return
     }
     if (live(s)) {

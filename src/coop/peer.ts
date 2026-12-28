@@ -9,7 +9,7 @@ import { spawn } from '../game/yard.ts'
 import type { Action, Input } from '../game/player.ts'
 import { createDoc, type GameDoc, Projection } from './state.ts'
 import { beforeStep, MotionStream, type Motion } from './motion.ts'
-import { checkInMs, Reopen, reservationMs } from './reopen.ts'
+import { checkInMs, checkRoom, heldUntil, reservationMs, type RoomCheck } from './reopen.ts'
 
 export type Join = {
   url: string
@@ -89,6 +89,7 @@ export async function openPeer(
   const commands: Command[] = []
   const missing = new Map<string, number>()
   const unconfirmed = new Set<string>()
+  let reservationsChanged = false
   let vacancyAt = 0
   let since = clock(),
     joined = false,
@@ -97,15 +98,22 @@ export async function openPeer(
   let pending: Motion[] = []
   let refreshedAt = 0
   let lastCheckIn = 0
-  let countdown = 0
-  // A quick reload should resume even if everyone lost their connection.
-  // A tab restored the next day can still have an obsolete "connected" seat.
-  const stale =
-    initial.activeAt !== undefined && since - initial.activeAt > reservationMs + checkInMs
-  let reopen =
-    room && !game.s.trial && (!game.s.players[id]?.connected || stale)
-      ? new Reopen(since, game.s.phase === 'waiting', initial.activeAt)
-      : undefined
+  let openedLobby = !room && !practice
+  let status: RoomCheck | undefined
+  function waiting(mode: RoomCheck['mode'], seconds = 0) {
+    const { day, difficulty } = game.s
+    if (
+      status?.mode === mode &&
+      status.seconds === seconds &&
+      status.difficulty === difficulty &&
+      status.day === day
+    )
+      return
+    status = { mode, seconds, difficulty, day }
+    send('waiting', status)
+  }
+  let reopen = room ? checkRoom(initial, id, since) : undefined
+  if (reopen) game.coordinator = false
   function update(edit: (doc: GameDoc) => void) {
     localWrite = true
     try {
@@ -128,12 +136,23 @@ export async function openPeer(
       stream = new MotionStream()
       missing.clear()
       unconfirmed.clear()
+      reservationsChanged = false
       vacancyAt = 0
       commands.length = pending.length = 0
       offset = 0
     }
     game.coordinator = leader === id
     projection.read(game, doc, Math.max(game.s.now, now()))
+    // Peers can notice the same loss on different ticks. Once the host
+    // records a deadline, carry it through every subsequent handoff.
+    for (const key of missing.keys()) {
+      const player = game.s.players[key]
+      if (!player) missing.delete(key)
+      else if (!player.connected) {
+        const until = heldUntil(doc, key)
+        if (until) missing.set(key, until - reservationMs)
+      }
+    }
     stream.hydrate(game.s)
     if (previous !== game.s.round) {
       stream.refresh()
@@ -170,6 +189,33 @@ export async function openPeer(
     peerTtlMs: timeout,
   })
   let lastHello = 0
+  function openLobby() {
+    openedLobby = true
+    const lobby = new Shift()
+    lobby.s.round = game.s.round + 1
+    lobby.s.difficulty = game.s.difficulty
+    lobby.join(id, now())
+    const fresh = createDoc(lobby, id, initial['@patchwork']?.suggestedImportUrl)
+    // Replace all collections together. The synchronous change event
+    // hydrates the elected writer as well as the other visitors.
+    lastCheckIn = clock()
+    void handle
+      .change((doc) => {
+        Object.assign(doc, fresh, { activeAt: lastCheckIn })
+      })
+      .catch(fail)
+  }
+  function resumeCampaign(t: number, wall: number, seen: Set<string>, protectedUntil: number) {
+    for (const p of Object.values(game.s.players)) {
+      const until = p.connected ? protectedUntil : (heldUntil(initial, p.id) ?? protectedUntil)
+      // Count an on-time return even if the election used the final seconds.
+      if (until <= (seen.has(p.id) ? since : wall)) game.leave(p.id, t)
+      else if (!seen.has(p.id)) missing.set(p.id, until - reservationMs)
+    }
+    game.join(id, t)
+    reservationsChanged = true
+    leader = id
+  }
   function membership(t: number) {
     if (loading && prepared()) {
       loading = false
@@ -184,6 +230,7 @@ export async function openPeer(
     )
     const seen = new Set([id, ...peers.map((p) => p.value.id).filter(Boolean)])
     const players = game.s.players
+    const wall = clock()
     if (reopen) {
       // Never promote a visitor over a live elf, even if the coordinator has
       // disappeared. Existing seats can still take over below.
@@ -193,64 +240,53 @@ export async function openPeer(
         // A lone visitor can finish the whole check behind the loader. If
         // several arrive together, elect only among ready visitors so a
         // stalled download cannot win the election and block everyone.
-        const remaining = reopen.poll(clock(), id, seen, loading && peers.length > 0)
-        if (loading) return
-        if (!remaining) {
-          reopen = undefined
-          const lobby = new Shift()
-          lobby.s.round = game.s.round + 1
-          lobby.s.difficulty = game.s.difficulty
-          lobby.join(id, now())
-          const fresh = createDoc(lobby, id, initial['@patchwork']?.suggestedImportUrl)
-          // Replace the game's collections together, leaving edits to the old
-          // collections behind. The synchronous change event hydrates us too.
-          lastCheckIn = clock()
-          void handle
-            .change((doc) => {
-              Object.assign(doc, fresh, { activeAt: lastCheckIn })
-            })
-            .catch(fail)
-        } else if (remaining !== countdown && clock() - since > 1500) {
-          countdown = remaining
-          send('waiting', remaining)
+        const returning = new Set([...seen].filter((key) => players[key]))
+        const remaining = reopen.poll(
+          wall,
+          id,
+          returning.size ? returning : seen,
+          loading && peers.length > 0,
+        )
+        if (loading || remaining) {
+          waiting(reopen.mode, remaining)
+          return
         }
-        return
+        const decision = reopen
+        reopen = undefined
+        if (decision.mode === 'lobby') return openLobby()
+        resumeCampaign(t, wall, seen, decision.protectedUntil)
       }
     }
     if (loading) return
     for (const key of Object.keys(players)) {
       if (seen.has(key)) missing.delete(key)
-      else if (!missing.has(key)) missing.set(key, clock())
+      else if (!missing.has(key)) {
+        const until = !players[key].connected && heldUntil(handle.doc(), key)
+        missing.set(key, until ? until - reservationMs : wall)
+      }
     }
-    // During a game, only seated players can succeed a missing coordinator.
-    if (
-      !seen.has(leader) &&
-      clock() - since > timeout &&
-      clock() - (missing.get(leader) ?? 0) > 600
-    ) {
+    // A live crew elects a successor by seat number, ahead of visitors.
+    if (!seen.has(leader) && wall - since > timeout && wall - (missing.get(leader) ?? 0) > 600) {
       const candidate = Object.values(players)
         .filter((p) => seen.has(p.id) && p.connected)
         .sort((a, b) => a.i - b.i)[0]
-      if (candidate?.id === id) {
-        leader = id
-        game.coordinator = true
-        update((doc) => {
-          doc.coordinator = id
-        })
-        stream.refresh()
-      }
+      if (candidate?.id === id) leader = id
     }
-    if (!game.coordinator) return
+    if (leader !== id) return
     // A join can time out while the admission is in flight. Only hold a new
     // seat once the guest acknowledges it (checking=false) or sends motion.
     for (const { value } of peers) {
       if (value.checking === false) unconfirmed.delete(value.id)
     }
     for (const [key, at] of missing) {
-      if (clock() - since < timeout) continue
-      if (players[key]?.connected) game.disconnect(key, t)
-      if (unconfirmed.delete(key) || clock() - at > reservationMs) {
+      if (wall - since < timeout) continue
+      if (players[key]?.connected) {
+        game.disconnect(key, t)
+        reservationsChanged = true
+      }
+      if (unconfirmed.delete(key) || wall - at >= reservationMs) {
         game.leave(key, t)
+        reservationsChanged = true
         // Presence retains a timed-out visitor for up to five seconds. A new
         // occupant must have contacted us since the seat actually opened.
         vacancyAt = Date.now()
@@ -265,6 +301,7 @@ export async function openPeer(
       if (fresh && !peers.some((p) => p.value.id === key && p.lastSeenAt > vacancyAt)) continue
       game.join(key, t)
       if (fresh) unconfirmed.add(key)
+      else reservationsChanged = true
       if (game.s.trial && fresh) drill.outfit(key)
       stream.refresh()
     }
@@ -294,12 +331,13 @@ export async function openPeer(
     game.s.serial = Math.max(game.s.serial, (t - 1577836800000) * 4096 + slot * 512)
     const before = beforeStep(game.s)
     membership(t)
-    if (loading || reopen) return
+    if (reopen) return
+    if (loading) {
+      if (!game.s.trial) waiting('joining')
+      return
+    }
     if (!game.s.players[id]?.connected) {
-      if (countdown) {
-        countdown = 0
-        send('waiting', 0)
-      }
+      if (!joined) waiting('joining')
       if (!refreshedAt) refreshedAt = clock()
       if (clock() - refreshedAt > 12000) {
         presence.stop()
@@ -309,10 +347,24 @@ export async function openPeer(
       return
     }
     refreshedAt = 0
+    // Joining and disconnecting seats can advance the clock. Only enable
+    // the coordinator's calendar once the entire crew is accounted for,
+    // especially when the next morning fell during the outage.
+    const promoted = leader === id && !game.coordinator
+    if (promoted) {
+      game.coordinator = true
+      lastCheckIn = 0
+      stream.refresh()
+    }
     if (!joined) {
       joined = true
       presence.broadcast('checking', false)
-      send('join', { roomId: handle.documentId, sessionId: id, practice: !!game.s.trial })
+      send('join', {
+        roomId: handle.documentId,
+        sessionId: id,
+        practice: !!game.s.trial,
+        openedLobby,
+      })
       stream.refresh()
     }
     for (const m of commands.splice(0)) {
@@ -333,6 +385,23 @@ export async function openPeer(
     // Include those events in this tick's motion packet.
     const edits = projection.changes(game)
     const packet = stream.frame(game, id, before)
+    // Publish a handoff with its roster and remaining holds in one change.
+    if (promoted) {
+      edits.push((doc) => {
+        doc.coordinator = id
+      })
+    }
+    if (game.coordinator && reservationsChanged && !game.s.trial) {
+      reservationsChanged = false
+      const holds = Object.fromEntries(
+        [...missing]
+          .filter(([key]) => game.s.players[key]?.connected === false)
+          .map(([key, at]) => [key, at + reservationMs]),
+      )
+      edits.push((doc) => {
+        doc.reservedUntil = holds
+      })
+    }
     if (game.coordinator && !game.s.trial && clock() - lastCheckIn >= checkInMs) {
       lastCheckIn = clock()
       edits.push((doc) => {

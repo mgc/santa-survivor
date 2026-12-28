@@ -1,9 +1,10 @@
 import type { World } from '../game/world.ts'
+import type { RoomCheck } from './reopen.ts'
 import { packageUrl } from '../client/host.ts'
 import { readSnapshot } from './snapshot.ts'
 
 type Events = {
-  waiting: (seconds: number) => void
+  waiting: (check: RoomCheck) => void
   snap: (s: World) => void
   blocked: (reason: string) => void
   drop: () => void
@@ -14,6 +15,7 @@ export class Session {
   sessionId = ''
   roomId = ''
   practice = false
+  openedLobby = false
   readonly prepared?: Promise<void>
   constructor(prepared?: Promise<void>) {
     this.prepared = prepared
@@ -58,6 +60,7 @@ export class Session {
           this.roomId = data.roomId
           this.sessionId = data.sessionId
           this.practice = !!data.practice
+          this.openedLobby = !!data.openedLobby
           resolve(this)
         } else if (type === 'snap') {
           previous = readSnapshot(data, previous)

@@ -17,6 +17,7 @@ import type { Action } from './game/player.ts'
 import { tune } from './game/rules.ts'
 import { spawn } from './game/yard.ts'
 import { createHud, el } from './client/hud.ts'
+import { LobbyPreview } from './client/lobby.ts'
 import { inputCode, layout, movement } from './client/keys.ts'
 import { controller, padBindings, withDown, type PadFrame } from './client/gamepad.ts'
 import { PadMenu } from './client/gamepad-menu.ts'
@@ -32,7 +33,7 @@ import {
 } from './client/invite.ts'
 import { Prediction } from './client/prediction.ts'
 import { Lifts } from './client/lifts.ts'
-import { gameRenderer } from './canvas.ts'
+import { finishWarmup, gameRenderer } from './canvas.ts'
 import { timberShock } from './game/timber.ts'
 import { defaultPitch, Follow } from './camera.ts'
 import { build, loadModels } from './scene.ts'
@@ -118,13 +119,16 @@ function warn(issue: 'software' | 'slow') {
   else document.body.append(panel)
 }
 let room: Session | undefined, state: World | undefined, art: Awaited<ReturnType<typeof build>>
+let preview: LobbyPreview | undefined
+let yardReady = false
+const interactive = () => connected || !!preview
 let last = performance.now(),
   received = 0,
   seq = 0,
   sent = 0,
   sentYaw = 0,
   connected = false,
-  round = -1
+  round = -2
 let anticipation = new Anticipation()
 const drill = practice((m) => room?.send('practice', { ...m, round }))
 let prediction: Prediction
@@ -246,6 +250,11 @@ function clear() {
 }
 type Press = Omit<Action, 'round' | 'seq' | 'yaw'>
 function press(action: Press) {
+  if (preview) {
+    if (action.key === 'difficulty') preview.choose(action.choice)
+    if (action.key === 'solo' && preview.canStart) preview.solo = true
+    return
+  }
   if (!room || !state || !connected || !interruption.hidden || performance.now() < readyAt) return
   if (action.key === 'click' && action.choice === undefined)
     anticipation.begin(
@@ -417,7 +426,12 @@ for (const dialog of dialogs)
     syncMouse()
   })
 el('#ready').onclick = () => {
-  if (!connected || state?.phase !== 'waiting' || openDialog()) return
+  if (!interactive() || state?.phase !== 'waiting' || openDialog()) return
+  if (preview?.solo) {
+    preview.solo = false
+    return
+  }
+  if (preview && !preview.canStart) return
   if (online(state).length > 1) return press({ key: 'ready' })
   solo.showModal()
   menuChanged()
@@ -431,7 +445,7 @@ el('#solo-invite').onclick = () => {
   invite.click()
 }
 el('#new-room').onclick = () => {
-  if (!connected || !state || openDialog()) return
+  if (!interactive() || !state || openDialog()) return
   if (
     state.phase !== 'waiting' &&
     !ended(state) &&
@@ -441,16 +455,21 @@ el('#new-room').onclick = () => {
   location.assign('./index.html?new')
 }
 el('#info').onclick = () => {
-  if (!connected || state?.phase !== 'waiting' || openDialog()) return
+  if (!interactive() || state?.phase !== 'waiting' || openDialog()) return
   closeKey(el('#about button'))
   about.showModal()
   menuChanged()
 }
 invite.onclick = () => {
-  if (!room || !connected || openDialog() || location.hash !== '#' + room.roomId) return
+  if (!interactive() || openDialog()) return
+  if (room && location.hash !== '#' + room.roomId) return
+  const id = room?.roomId || targetRoom
+  if (!id) return toast('Your invite will be ready when the room opens')
   clear()
-  const full = !!state && Object.keys(state.players).length >= spawn.length
-  void copyInvite(room, full, toast).then(() => {
+  const full =
+    preview?.check?.mode === 'full' ||
+    (!!state && Object.keys(state.players).length >= spawn.length)
+  void copyInvite(id, full, toast).then(() => {
     if (inviteDialog.open) {
       closeKey(el('#invite-dialog button'))
       menuChanged()
@@ -458,7 +477,7 @@ invite.onclick = () => {
   })
 }
 addEventListener('keydown', (e) => {
-  if (!interruption.hidden || e.ctrlKey || e.altKey || e.metaKey || !connected) return
+  if (!interruption.hidden || e.ctrlKey || e.altKey || e.metaKey || !interactive()) return
   if (
     e.target instanceof Element &&
     e.target.closest('#graphics-warning, #low-graphics') &&
@@ -584,7 +603,7 @@ document.addEventListener('visibilitychange', () => {
 function aiming() {
   return (
     interruption.hidden &&
-    connected &&
+    interactive() &&
     state &&
     (!state.drill || state.drill === 'live') &&
     (live(state) || state.phase === 'waiting') &&
@@ -749,10 +768,10 @@ function playWithPad(s: World, pad: PadFrame, dt: number) {
 }
 
 function snapshot(s: World) {
-  const me = s.players[room!.sessionId]
+  const me = preview?.player ?? s.players[room!.sessionId]
   if (!me?.connected) return
   received = performance.now()
-  check?.packet(received, s.now)
+  if (!preview) check?.packet(received, s.now)
   const prev = state
   if (s.phase !== prev?.phase) rate.reset()
   if (coast && !s.sleds.some((v) => v.gliding && driver(v) === me.id)) coast = false
@@ -778,8 +797,9 @@ function snapshot(s: World) {
     anticipation = new Anticipation()
     prediction = new Prediction(me)
     lifts = new Lifts()
-    art.reset(!prev || s.phase === 'working')
-    hud.reset(received)
+    art?.reset(!prev || s.phase === 'working')
+    // Leave Controls open when the local lobby becomes the shared lobby.
+    if (prev?.phase !== 'waiting' || s.phase !== 'waiting') hud.reset(received)
   }
   if (s.drill && s.drill !== 'live' && prev?.drill === 'live') releaseMouse()
   if (live(s) && indoors(prediction.local) !== indoors(me)) {
@@ -806,11 +826,11 @@ function snapshot(s: World) {
 
 function frame(time: number) {
   const s = state
-  if (!room || !s || !connected || !interruption.hidden) return
+  if (!s || !interactive() || !interruption.hidden) return
   const before = check ? performance.now() : 0
   const dt = clamp((time - last) * 0.001, 0, 0.075)
   last = time
-  const now = s.now + clamp(time - received, 0, 500)
+  const now = s.now + clamp(time - received, 0, preview ? Infinity : 500)
   if (turnToLoad) {
     const step =
       reducedMotion.matches || Math.abs(turnToLoad) < 0.002
@@ -821,6 +841,10 @@ function frame(time: number) {
   }
   if (layout === 'Controller' && !document.hidden && document.hasFocus()) {
     pollController(s, dt, time)
+  }
+  if (!yardReady && preview) {
+    hud.update(s, preview.player, [], now, time, preview)
+    return
   }
   // Sample mouse steering once per display frame while turning. The
   // local worker still applies only the newest input on each physics tick.
@@ -884,32 +908,32 @@ function frame(time: number) {
       camera.updateMatrixWorld()
     }
   }
-  hud.update(s, local, people.slice(1), now, time)
+  hud.update(s, local, people.slice(1), now, time, preview)
   updateHorseNaming(s, local.id)
   if (s.drill) drill(s, local, now)
   const active = art.update(view, people, now, dt, camera, hud.guide)
   if (active) art.render(active, camera)
-  // The warm-up draw has no crew or lobby yet. Reveal the canvas and HUD
-  // together only after rendering the first connected frame.
+  // Reveal the yard behind the controls after its first complete frame.
   if (canvas.hidden) {
     canvas.hidden = false
     progress.value = progress.max
     el('#loading').hidden = true
-    if (!reducedMotion.matches) {
-      const shade = blackScreen()
-      shade.style.pointerEvents = 'none'
-      const fade = shade.animate([{ opacity: 1 }, { opacity: 0 }], 550)
-      fade.onfinish = () => shade.remove()
-    }
+    if (!reducedMotion.matches) canvas.animate([{ opacity: 0 }, { opacity: 1 }], 550)
   }
   check?.frame(time, performance.now() - before)
 }
 function fail(title: string, hint: string, button?: string) {
   art?.silence()
+  if (preview) {
+    preview = state = undefined
+    el('#lobby').removeAttribute('aria-busy')
+    hud.reset(performance.now())
+  }
   connected = false
   clear()
   releaseMouse()
   openDialog()?.close()
+  el('#loading').hidden = true
   el('#room').hidden = true
   el('#error').hidden = false
   el('#error p').textContent = title
@@ -923,16 +947,24 @@ retry.onclick = () => {
   // Retry a refused invite without reloading the yard.
   retry.disabled = true
   retry.textContent = 'Joining…'
+  showLobby()
   void connect()
 }
 // Retrying must not follow a change to localStorage from a different tab.
 const targetRoom = destination()
+function showLobby() {
+  if (new URLSearchParams(location.search).has('practice')) return
+  preview = new LobbyPreview()
+  el('#lobby').setAttribute('aria-busy', 'true')
+  el('#error').hidden = true
+  invite.hidden = !targetRoom
+  snapshot(preview.world)
+  renderer.setAnimationLoop(frame)
+}
 async function connect(session = new Session()) {
-  session.on('waiting', (seconds) => {
-    el('#loading label').textContent = seconds
-      ? 'Checking for returning elves… ' + seconds + 's'
-      : 'Joining your crew…'
-    el('#error').hidden = true
+  session.on('waiting', (check) => {
+    preview?.update(check)
+    if (!preview?.canStart && solo.open) solo.close()
   })
   try {
     const joined = await enterRoom(targetRoom, session)
@@ -946,11 +978,24 @@ async function connect(session = new Session()) {
   }
   rememberRoom(room)
   announceRoom(room.roomId)
-  progress.value = 97
+  if (canvas.hidden) progress.value = 97
   connected = true
   saveSeat(room)
   room.on('blocked', toast)
-  room.on('snap', snapshot)
+  room.on('snap', (s) => {
+    const local = preview
+    if (local) {
+      preview = undefined
+      el('#lobby').removeAttribute('aria-busy')
+    }
+    snapshot(s)
+    // Never apply speculative commands to an existing crew, including a
+    // different visitor who won the election while we were loading.
+    if (local && session.openedLobby && s.phase === 'waiting') {
+      if (local.choice) press({ key: 'difficulty', choice: local.choice })
+      if (local.solo && online(s).length === 1) press({ key: 'solo' })
+    }
+  })
   room.on('drop', () => {
     state = undefined
     prediction?.suspend()
@@ -975,7 +1020,7 @@ async function connect(session = new Session()) {
   )
   el('#error').hidden = true
   invite.hidden = false
-  renderer.setAnimationLoop(frame)
+  if (!preview) renderer.setAnimationLoop(frame)
 }
 async function boot() {
   if (targetRoom && !/^[a-zA-Z0-9_-]{1,64}$/.test(targetRoom)) {
@@ -1031,6 +1076,7 @@ async function boot() {
   progress.value = 5
   follow.reset(spawn[0])
   follow.update(spawn[0], 0)
+  showLobby()
   const models = loadModels((fraction) => {
     const value = 5 + Math.round(56 * fraction)
     if (value > progress.value) progress.value = value
@@ -1066,6 +1112,11 @@ async function prepareYard(models: ReturnType<typeof loadModels>) {
   art.prepare(camera)
   if (!graphics.low) renderer.render(scene, camera)
   progress.value = 92
+  if (preview) {
+    if (!graphics.low) await finishWarmup(renderer)
+    art.reset(true)
+  }
+  yardReady = true
 }
 boot().catch((error) => {
   console.error(error)

@@ -8,6 +8,14 @@ const models = Promise.withResolvers()
 const match = Promise.withResolvers()
 async function hold(context, i) {
   if (i) return
+  // Some drivers never report warm-up completion when several games
+  // share the GPU. The ordinary first draw must remain available.
+  await context.addInitScript(() => {
+    WebGL2RenderingContext.prototype.clientWaitSync = function () {
+      window.fencePolled = true
+      return this.TIMEOUT_EXPIRED
+    }
+  })
   await context.route('**/models/{landmarks,grove,cast}.glb', async (r) => {
     await models.promise
     await r.continue()
@@ -148,17 +156,50 @@ try {
     const half = await meter.evaluate((bar) => bar.position)
     assert(half >= 0.4 && half < 0.6)
     await fit(red, ['#loading', '#load-progress'])
+    await page.locator('#lobby[aria-busy=true]').waitFor()
+    assert(await page.locator('#yard').isHidden())
+    assert(await page.locator('#roster').isHidden())
+    await page.keyboard.press('h')
+    await page.waitForSelector('#modal:visible')
+    await meter.waitFor({ state: 'hidden' })
+    await page.keyboard.press('h')
+    await meter.waitFor()
+    const size = page.viewportSize()
+    await page.setViewportSize({ width: 320, height: 640 })
+    await fit(red, ['#loading', '#load-progress', '#lobby .wordmark', '#controls', '#ready'])
+    await shot(red, 'loading-narrow')
+    await page.setViewportSize(size)
+    await page.click('[data-difficulty=hard]')
+    await page.waitForSelector('[data-difficulty=hard][aria-pressed=true]')
     await shot(red, 'loading-models')
     models.resolve()
-    await page.waitForFunction(() => document.querySelector('progress').value > 90)
-    const connecting = await meter.evaluate((bar) => bar.position)
-    assert(connecting > half && connecting < 1)
+    await page.locator('#yard').waitFor({ timeout: 20000 })
+    if (await page.locator('#low-graphics').isHidden())
+      assert(await page.evaluate(() => window.fencePolled))
+    assert(await meter.isHidden())
+    assert(await page.locator('#lobby[aria-busy=true]').isVisible())
+    assert(await page.locator('#invite').isHidden())
+    assert.equal(red.frames, 0)
+    await page.click('#ready')
+    await page.click('#solo-continue')
+    await page.getByRole('button', { name: 'Cancel start' }).click()
+    await page.getByRole('button', { name: 'Start', exact: true }).waitFor()
     await shot(red, 'connecting')
+    await page.keyboard.press('h')
+    await page.waitForSelector('#modal:visible')
     match.resolve()
+    await until(() => red.frames > 0)
+    assert(await page.locator('#modal').isVisible())
+    await page.keyboard.press('h')
+    await page.locator('#modal').waitFor({ state: 'hidden' })
     await opening
+    await until(() => red.s?.difficulty === 'hard')
+    assert.equal(red.s.phase, 'waiting')
     assert.equal(await page.locator('progress').evaluate((bar) => bar.position), 1)
     assert(await meter.isHidden())
-    console.log('✓ The progress bar advances through asset loading, room connection and arrival.')
+    console.log(
+      '✓ The lobby is interactive before the worker loads. Difficulty survives and a cancelled start stays cancelled.',
+    )
     await listen(red)
     // The guest arrives without the host's programmatic progress queries.
     const guest = await d.open(await d.invite(red), 1)

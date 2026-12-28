@@ -71,7 +71,12 @@ export async function fixtures(seed = 628, audience?: string) {
       return [...sync.server.clients]
     },
     roomId: '',
-    async join(id: string = crypto.randomUUID(), room?: string, notify?: Listener) {
+    async join(
+      id: string = crypto.randomUUID(),
+      room?: string,
+      notify?: Listener,
+      prepared?: () => boolean,
+    ) {
       const player = new Player(id)
       let resolve!: () => void, reject!: (reason: Error) => void
       const ready = new Promise<void>((ok, fail) => {
@@ -79,7 +84,7 @@ export async function fixtures(seed = 628, audience?: string) {
         reject = fail
       })
       player.peer = await openPeer(
-        { url: sync.url, id, room: room ?? this.roomId, practice: false },
+        { url: sync.url, id, room: room ?? this.roomId, practice: false, prepared },
         (type, data) => {
           if (type === 'snap') {
             player.s = structuredClone(data as World)
