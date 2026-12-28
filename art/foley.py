@@ -42,6 +42,7 @@ clips = {
     'wisp': (.04, .68, 0),
     'shot': (0, .83, 0),
     'bow': (.096, .85, 0),
+    'arrow-hit': (.215, .92, 0),
     'blade': (.012, .74, 0),
     'sled': (0, .75, .5),
     'ominous': (.02, .79, 0),
@@ -68,6 +69,7 @@ ends = {
     'wolf-fall': .94, 'wolf-whine': 2.16, 'elf-cry': 1.02,
     'caw': .69, 'caw-rough': 4.26, 'wings': .738,
     'wallop': 1.27, 'bear-bite': 1.42, 'wick': 2.31, 'glitter': 1.78,
+    'arrow-hit': .64,
 }
 
 

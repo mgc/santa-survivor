@@ -32,6 +32,27 @@ try {
     await key(red, 'r')
     await stage('ready')
   }
+  async function soundsThrough(start, last) {
+    const events = await page.waitForFunction(
+      ([start, last]) => {
+        const names = window
+          .readCues()
+          .slice(start)
+          .map((s) => s.name)
+        return names.includes(last) && names
+      },
+      [start, last],
+      { timeout: 3000 },
+    )
+    return events.jsonValue()
+  }
+  async function checkArrow(start) {
+    const sounds = await soundsThrough(start, 'arrow-hit')
+    assert.deepEqual(
+      sounds.filter((name) => ['bow', 'arrow-hit', 'wallop', 'step'].includes(name)),
+      ['bow', 'arrow-hit'],
+    )
+  }
 
   await selected('axe')
   await key(red, 'l')
@@ -102,22 +123,7 @@ try {
     await until(() => red.s.trial.score > 0, 2000, kit + ' missed')
     assert.equal(red.s.trial.score, damage[kit])
     if (melee(kit)) {
-      await page.waitForFunction(
-        (start) =>
-          window
-            .readCues()
-            .slice(start)
-            .some((s) => s.name === 'wrap'),
-        before,
-      )
-      const sounds = await page.evaluate(
-        (start) =>
-          window
-            .readCues()
-            .slice(start)
-            .map((s) => s.name),
-        before,
-      )
+      const sounds = await soundsThrough(before, 'wrap')
       assert(sounds.includes('cinder'))
       assert(!sounds.some((k) => ['chop', 'slap', 'wallop'].includes(k)))
     } else if (kit === 'bow' || kit === 'shotgun') {
@@ -126,6 +132,18 @@ try {
         .filter({ hasText: kit === 'bow' ? 'Nocking' : 'Reloading' })
         .waitFor()
       await shot(red, kit)
+      if (kit === 'bow') {
+        await checkArrow(before)
+        await reset()
+        await start()
+        await look(red, 1.1, 190)
+        const ground = await page.evaluate(() => window.readCues().length)
+        await key(red, 'c')
+        await checkArrow(ground)
+        assert.equal(red.s.trial.score, 0)
+        assert(Object.values(red.s.arrows).some((a) => a.impact && !a.impact.enemy))
+        console.log('✓ One arrow impact after each release on the bear and on snow')
+      }
     } else if (kit === 'grenade') {
       assert.equal(red.p.hand, null)
       await stage('won')

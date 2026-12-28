@@ -13,6 +13,7 @@ const names = [
   'chime',
   'bell',
   'bow',
+  'arrow-hit',
   'blade',
   'boom',
   'chop',
@@ -175,6 +176,7 @@ export function audio() {
       name === 'powder' ||
       name === 'stomp' ||
       name === 'wallop' ||
+      name === 'arrow-hit' ||
       name === 'cinder' ||
       name === 'pitch' ||
       name === 'cowbells' ||

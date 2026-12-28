@@ -532,7 +532,7 @@ export function effects(s: T.Scene) {
             }
             break
           case 'bow': {
-            const power = state.players[f.victimId!]?.shotPower ?? 1
+            const power = f.shotPower ?? 1
             sounds.play(
               'bow',
               (0.23 + 0.51 * power) * close(f.from),
@@ -542,12 +542,7 @@ export function effects(s: T.Scene) {
             break
           }
           case 'arrowHit':
-            sounds.play(
-              f.damage ? 'wallop' : 'step',
-              f.damage ? 0.56 * vol : 0.34 * vol,
-              f.damage ? 0.86 : 1.23,
-              side,
-            )
+            sounds.play('arrow-hit', (0.53 + 0.42 * (f.shotPower ?? 1)) * vol, jitter, side)
             if (!f.damage) burst(f.x, y + (f.height ?? 0), f.z, 9, 0.74)
             break
           case 'hit':

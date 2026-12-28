@@ -183,6 +183,7 @@ export type Flash = Vec & {
     | 'ore'
   from: Vec
   damage?: number
+  shotPower?: number
   timberId?: string
   barrelId?: number
   crowId?: number

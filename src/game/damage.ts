@@ -58,7 +58,7 @@ export function flash(
   from: Vec = at,
   details?: Pick<
     Flash,
-    'damage' | 'victimId' | 'barrelId' | 'crowId' | 'height' | 'enemyKind' | 'weapon'
+    'damage' | 'shotPower' | 'victimId' | 'barrelId' | 'crowId' | 'height' | 'enemyKind' | 'weapon'
   >,
 ) {
   s.flashes.push({
@@ -335,7 +335,7 @@ export function fire(s: World, p: Elf, k: AttackItem) {
     s.arrows[a.id] = a
     p.shotPower = a.power
     p.drawing = null
-    flash(s, 'bow', a.from, p, { victimId: p.id })
+    flash(s, 'bow', a.from, p, { victimId: p.id, shotPower: a.power })
     return
   }
   if (k === 'grenade') {
@@ -468,6 +468,7 @@ export function advanceArrows(s: World, times: Map<number, number>) {
     }
     flash(s, 'arrowHit', point, source, {
       damage,
+      shotPower: a.power,
       height: point.y - elevation(point.x, point.z),
       victimId: a.owner,
     })

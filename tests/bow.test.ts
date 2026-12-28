@@ -50,9 +50,15 @@ test('hold never fires by itself, release uses room time and damage waits for co
     assert.equal(arrow.yaw, preview.yaw)
     assert.equal(arrow.angle, preview.angle)
     assert.equal(bear.hp, bear.maxHp)
+    assert(!s.flashes.some((f) => f.kind === 'arrowHit'))
     speeds.push(arrowSpeed(arrow))
     t.advance(300)
     assert.equal(arrow.impact?.enemy, bear.id)
+    const impacts = s.flashes.filter((f) => f.kind === 'arrowHit')
+    assert.deepEqual(
+      impacts.map((f) => f.shotPower),
+      [arrow.power],
+    )
     damage.push(bear.maxHp - bear.hp)
     shove.push(7 - bear.z)
     t.advance(500)
