@@ -1,4 +1,5 @@
 import { indoors } from '../game/interior.ts'
+import { reservationSeconds } from '../coop/reopen.ts'
 import { keyHint } from './keys.ts'
 import type { Camera } from 'three'
 import { musicMuted, muted, needsAudioGesture, toggleMusic, toggleSound } from '../audio.ts'
@@ -379,7 +380,10 @@ export function createHud(camera: Camera, send: Send, menuChanged: () => void) {
         const before = previous.players[q.id]
         if (!before) toast(q.name + ' joined the crew')
         else if (q.connected !== before.connected)
-          toast(q.name + (q.connected ? ' is back' : ' disconnected · Seat held for 60s'))
+          toast(
+            q.name +
+              (q.connected ? ' is back' : ` disconnected · Seat held for ${reservationSeconds}s`),
+          )
       }
       for (const q of Object.values(previous.players))
         if (!s.players[q.id]) toast(q.name + ' left the room')

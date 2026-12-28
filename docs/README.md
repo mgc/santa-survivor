@@ -42,7 +42,7 @@ pnpm start
 
 The same link works throughout the game. Friends can drop in on a working shift, join a decision in Dream Upgrades, help in the siege or vote for a replay. Use **I** to copy it again. Orders, wildlife and Santa’s strength use the number of elves at dawn. They adapt next morning. At six occupied or reserved seats a visitor can wait and retry with the same link.
 
-When everyone has left, the first visitor can reopen the lobby with the same link and difficulty. Allow a few seconds to check for other elves. After a recent game the countdown gives your crew about a minute to reconnect before clearing progress. Reload the original tab to reclaim your seat. If the relay can’t find the room, retry or choose **New Room**.
+When everyone has left, the first visitor can reopen the lobby with the same link and difficulty. Allow a few seconds to check for other elves. After a recent game the countdown gives your crew about 30 seconds to reconnect before clearing progress. Reload the original tab to reclaim your seat. If the relay can’t find the room, retry or choose **New Room**.
 
 Choose **New Room** in the lobby, on the results screen or in **Controls** (**H**) for a separate invite. The other players stay in their room. A successful campaign join becomes your new default. Practice and failed joins leave it unchanged. On a different device, open the full invite once.
 
@@ -162,7 +162,7 @@ Clear every obligation by the final cutoff to earn **Vacation**. Any remaining s
 
 ### If someone loses connection
 
-The WebSocket adapter retries automatically. After roughly five seconds without presence updates, the coordinator releases the absent elf’s carried load and holds their belt and seat for 60 seconds. A same-tab reload can reclaim that seat. If the coordinator leaves, the lowest remaining active seat takes over. Live positions come from the last received updates. In-flight attacks and AI choices can change during handoff. The clock keeps running. Starting a fresh campaign still requires two players.
+The WebSocket adapter retries automatically. After roughly five seconds without presence updates, the coordinator releases the absent elf’s carried load and holds their belt and seat for 30 seconds. A same-tab reload can reclaim that seat. If the coordinator leaves, the lowest remaining active seat takes over. Live positions come from the last received updates. In-flight attacks and AI choices can change during handoff. The clock keeps running. Starting a fresh campaign still requires two players.
 
 The design favors immediate local actions. Simultaneous hits and stock changes add up, contested tools have one winning owner, and parcels are counted by serial. Multi-step actions such as consuming shared stock while starting two jobs are best effort. Concurrent spending can overdraw supplies. There is no rollback or consensus protocol for network partitions.
 
@@ -205,7 +205,7 @@ Run `pnpm preview:sled` for a private [Timber Run](http://127.0.0.1:4264/#push) 
 Run `pnpm test` for the game rules and Automerge merge tests. Install Chromium with `pnpm exec playwright install chromium` if needed. Then run `pnpm test:coop`. It builds the game and runs the following checks with private, in-memory relays where needed.
 
 * `pnpm test:race` exercises duplicate input, contested pickups, simultaneous spending, stale quotes, refunds, late arrivals, reconnects and rescue.
-* `pnpm test:seats` fills all six seats, waits for a real 60-second reservation to expire and checks that players can reclaim their seats after a disconnect.
+* `pnpm test:seats` fills all six seats, waits for a real 30-second reservation to expire and checks that players can reclaim their seats after a disconnect.
 * `pnpm test:stream` runs two six-player campaigns. It checks every local render snapshot, compares shared state after each document change and loads a fresh replica at every phase.
 * `node tests/coop.mjs` runs the built workers in Chromium. It covers movement, late joins, coordinator departure, six seats, simultaneous hits, practice reset, shared sled rides and steering handoffs.
 

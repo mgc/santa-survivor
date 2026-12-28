@@ -186,7 +186,8 @@ describe('returning to one room', { concurrency: true, timeout: 100_000 }, () =>
     const start = Date.now()
     await r.disconnect(host.id)
     const guest = await r.join()
-    assert(Date.now() - start >= 60_000)
+    const elapsed = Date.now() - start
+    assert(elapsed >= 30_000 && elapsed < 40_000, 'Reconnect window ' + elapsed)
     assert.equal(guest.s.phase, 'waiting')
     assert.equal(guest.peer.roomId, handle.documentId)
     assert.equal(guest.s.day, 1)

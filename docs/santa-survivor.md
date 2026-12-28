@@ -35,7 +35,7 @@ The loading bar gives way to the yard, a crew roster and a letter from Santa. Th
 
 Any elf can choose the shared difficulty in the lobby. A change clears ready marks. Start when at least two elves are present and everyone connected is ready. **I** copies an invite that works throughout the run, including upgrades, the siege and replay. Each dawn fixes that day’s crew size for orders and danger. A late arrival can help immediately without increasing today’s quota.
 
-A disconnected elf leaves their load behind during play. Their seat and belt are held for about a minute after the loss is detected. They can return in the same tab. If the seat expires, the gear drops and a new elf can join. Absent elves do not vote.
+A disconnected elf leaves their load behind during play. Their seat and belt are held for 30 seconds after the loss is detected. They can return in the same tab. If the seat expires, the gear drops and a new elf can join. Absent elves do not vote.
 
 | Difficulty | Opening cars for two | Increase to base goal | Extra enemies at dusk and at siege start | Enemy speed | Enemy damage |
 |---|---:|---|---:|---:|---:|

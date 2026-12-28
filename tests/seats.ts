@@ -1,5 +1,5 @@
 // Six live Automerge replicas. Only the scenario and first bell use a fixture.
-// Absence, the 60-second hold and re-admission run on the real clock.
+// Absence, the 30-second hold and re-admission run on the real clock.
 import { fixtures, type Player } from './fixture.ts'
 import assert from 'node:assert/strict'
 import { setTimeout as delay } from 'node:timers/promises'
@@ -69,9 +69,9 @@ try {
   await agree((q) => q.s.mill.output[0]?.id === job, 20000)
   assert.equal(red.s.players[seat].connected, false)
   assert.equal(red.s.dropped.length, 1)
-  await agree((q) => !q.s.players[seat] && q.s.dropped.length === 2, 65000)
+  await agree((q) => !q.s.players[seat] && q.s.dropped.length === 2, 35000)
   const duration = Math.round(performance.now() - started)
-  assert(duration >= 59000 && duration < 70000, 'Reservation duration ' + duration)
+  assert(duration >= 29000 && duration < 40000, 'Reservation duration ' + duration)
   assert.deepEqual(
     red.s.dropped.map((d) => d.item),
     [parcel, belt],

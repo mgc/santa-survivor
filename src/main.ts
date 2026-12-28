@@ -4,6 +4,7 @@ import { Anticipation, practice } from './client/duel.ts'
 import { combatNear, practiceKits, trials } from './game/duel.ts'
 import * as T from 'three'
 import { Session } from './coop/session.ts'
+import { reservationSeconds } from './coop/reopen.ts'
 import './hud.css'
 import './client/install.ts'
 import { clamp, diff } from './game/geometry.ts'
@@ -651,7 +652,7 @@ async function connect(session = new Session()) {
     prediction?.suspend()
     fail(
       'Disconnected · Reconnecting to your crew…',
-      'Your seat is held for 60 seconds. Anything you carried drops nearby.',
+      `Your seat is held for ${reservationSeconds} seconds. Anything you carried drops nearby.`,
     )
   })
   room.on('reconnect', () => {

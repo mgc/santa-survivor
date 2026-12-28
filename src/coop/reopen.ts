@@ -2,7 +2,8 @@
 // roster says nothing about liveness. Check-ins are wall time, independent of
 // the game clock. Even an old room needs time for presence and an election.
 export const checkInMs = 5_000
-export const reservationMs = 60_000
+export const reservationSeconds = 30
+export const reservationMs = reservationSeconds * 1000
 const oldRoomMs = 5 * 60_000
 const electionMs = 2_000
 

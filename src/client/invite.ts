@@ -1,4 +1,5 @@
 import type { Session } from '../coop/session.ts'
+import { reservationSeconds } from '../coop/reopen.ts'
 import { hostInvite } from './host.ts'
 import { el } from './signs.ts'
 
@@ -85,7 +86,7 @@ export function inviteError(error: unknown) {
     if (/Room full/.test(error.message))
       return {
         title: 'Room full · Six elf seats taken',
-        hint: 'Disconnected elves keep their seats for 60 seconds. Retry this invite when a seat opens.',
+        hint: `Disconnected elves keep their seats for ${reservationSeconds} seconds. Retry this invite when a seat opens.`,
         retry: 'Retry invite',
       }
     if (/Invalid invite/i.test(error.message))
