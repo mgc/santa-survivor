@@ -4,6 +4,7 @@ public/models/beasts.glb: OK
 public/models/cabin.glb: OK
 public/models/cast.glb: OK
 public/models/grove.glb: OK
+public/models/horse.glb: OK
 public/models/kit.glb: OK
 public/models/landmarks.glb: OK
 public/models/mill.glb: OK
@@ -48,6 +49,7 @@ public/sound/forest.mp3: OK
 public/sound/glitter.wav: OK
 public/sound/growl.wav: OK
 public/sound/gust.mp3: OK
+public/sound/horse-crash.wav: OK
 public/sound/howl.mp3: OK
 public/sound/ice-break.wav: OK
 public/sound/ice-creak.wav: OK

@@ -192,7 +192,7 @@ test('the graphics assets match both independently rebuilt releases', () => {
     assert.equal(delivered.get(path), hash, path)
     assert.equal(delivered.get('check/' + path), hash, path)
   }
-  assert.equal(names.size, 89)
+  assert.equal(names.size, 91)
   const assets = globSync([
     'public/models/*.glb',
     'public/sound/*',
@@ -201,7 +201,7 @@ test('the graphics assets match both independently rebuilt releases', () => {
     ),
   ])
   assert.deepEqual(new Set(assets.map((name) => name.replaceAll('\\', '/'))), names)
-  assert.equal(current('models.txt').match(/0 errors 0 warnings/g)?.length, 9)
+  assert.equal(current('models.txt').match(/0 errors 0 warnings/g)?.length, 10)
 })
 
 test('the 14 comparisons use aligned 1080p and 4K captures and the reported draw counts', async () => {
