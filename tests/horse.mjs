@@ -16,11 +16,12 @@ import {
   sleep,
   until,
 } from './driver.mjs'
-import { atRest, newHorse } from '../src/game/horse.ts'
+import { atRest, gallop, newHorse } from '../src/game/horse.ts'
 import { holly } from '../src/game/terrain.ts'
 
 const game = await browserGame({ staged: true })
 const d = await driver(game, {
+  audio: true,
   prepareContext: (ctx) => ctx.addInitScript(() => localStorage.setItem('no-music', 'yes')),
 })
 const g = game.room
@@ -72,6 +73,7 @@ try {
   give(0, { kind: 'bundle', items: ['berry'] })
   await seen((a) => a.s.players[red.id].hand?.items?.[0] === 'berry', 'berry')
   await sleep(370)
+  await red.page.locator('#prompt').filter({ hasText: 'Tame Blaze' }).waitFor()
   await shot(red, 'berry')
   await key(red, 'e')
   await seen((a) => a.s.horse.tamedAt !== null && !a.s.players[red.id].hand, 'tamed')
@@ -142,8 +144,15 @@ try {
   await shot(blue, 'indicator')
   await look(blue, 0.709)
   await blue.page.waitForSelector('.horse.bearing:visible')
+  assert.match(await blue.page.locator('.horse.bearing:visible').innerText(), /Blaze/)
   await shot(blue, 'direction')
   await seen((a) => a.s.horse.motion.mode === 'graze', 'back to grazing')
+  for (const a of crew) {
+    const heard = await a.page.evaluate(() =>
+      window.readCues().some((e) => e.name === 'horse-crash'),
+    )
+    assert.equal(heard, false, 'ordinary dismount stays quiet')
+  }
   console.log('✓ Day 3, berry, two riders, loaded passenger, handoff, dismount, grazing')
   g.change((s) => {
     const h = s.horse
@@ -167,13 +176,25 @@ try {
   await key(red, 'Space')
   await until(() => red.s.horse.motion.vz > 10, 3000, 'canter')
   await shot(blue, 'tracks')
-  await until(() => red.s.horse.motion.vz > 12.3, 3000, 'gallop')
+  await until(() => red.s.horse.motion.vz >= gallop - 0.01, 3000, 'gallop')
+  report.speed = red.s.horse.motion.vz
   await shot(red, 'gallop')
   await seen((a) => a.p.knock?.cause === 'fall', 'ejected on impact')
   await keys(red)
   await shot(blue, 'impact')
   await sleep(710)
+  report.crashes = []
   for (const a of crew) {
+    const impacts = await a.page.evaluate(() =>
+      window.readCues().filter((e) => e.name === 'horse-crash' || e.name === 'wallop'),
+    )
+    assert.deepEqual(
+      impacts.map((e) => e.name),
+      ['horse-crash'],
+      'one collision and whinny per listener',
+    )
+    assert.equal(impacts[0].state, 'running')
+    report.crashes.push(impacts[0])
     assert.equal(a.p.horse, null)
     assert.equal(a.s.horse.riders.length, 0)
     for (const [rider, item] of [
@@ -206,7 +227,7 @@ try {
   await save('horse', report)
   await d.finishVideo()
   console.log(
-    '✓ Spur, tracks, full gallop, bounce, a dropped parcel and four logs recovered intact',
+    '✓ Spur, tracks, full gallop, bounce, one whinny per listener, parcel and four logs recovered intact',
   )
 } catch (error) {
   console.error(error, g.s.horse)

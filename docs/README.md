@@ -182,9 +182,9 @@ On days two through four, each morning has an **80% chance** of three crows roos
 
 Teammate names stay visible across the valley, even when you hide the guide. Arrows at the edge of the screen point toward offscreen teammates to either side or ahead of you. Teammates behind you have no arrows. Beyond 8 metres, the labels also show the distance.
 
-**Ride Hearth from day 3.** Find the chestnut horse grazing in the meadow at Holly Hollow. Carry a berry, face Hearth and press **E**. Three hearts appear. Press **E** again to ride. Once tame, Hearth keeps a horseshoe label and the same direction arrows as teammates, with no map pin.
+**Ride Blaze from day 3.** Find the chestnut horse grazing in the meadow at Holly Hollow. Carry a berry, face Blaze and press **E**. Three hearts appear. Press **E** again to ride. Once tame, Blaze keeps a horseshoe label and the same direction arrows as teammates, with no map pin.
 
-The first rider steers with the mouse and **A/D**. Hold **W** to accelerate, tap **Space** to spur, or hold **S** to brake and back up. A second elf can ride with a full bundle or a parcel. Press **E** to get off with your load. If the driver leaves, the passenger takes the reins. Hit an obstacle head-on at full gallop and both riders fall and drop what they were holding. Press **E** to recover the items. After a few seconds alone, Hearth grazes and wanders nearby. Enemies can scare Hearth away.
+The first rider steers with the mouse and **A/D**. Hold **W** to accelerate to 14 m/s, tap **Space** to spur, or hold **S** to brake and back up. A second elf can ride with a full bundle or a parcel. Press **E** to get off with your load. If the driver leaves, the passenger takes the reins. At full gallop, a head-on collision makes Blaze whinny and bounce back. Both riders fall and drop what they were holding. Press **E** to recover the items. After a few seconds alone, Blaze grazes and wanders nearby. Enemies can scare Blaze away.
 
 The camera rises when you carry a defense, sled kit or barrel. Turn to aim the preview, then press **E** to place it. A blocked placement keeps the item. There are two barrels in the yard and two at Split Crown. Approach an unlit one on foot and use **E** to move it. **X** drops it at your feet. When a fuse lights, get outside the ring or behind cover. The blast knocks down even a full-health elf.
 
@@ -240,7 +240,7 @@ The [bow demo](../evidence/bow/bow-demo.mp4) compares a quick shot with a full d
 
 ## Test a build
 
-Run `pnpm preview:horse` for a [Holly Hollow playtest](http://127.0.0.1:4268/). Start alone or invite a second player before readying up. The preview places the first elf beside Hearth with a berry and gives the others four logs each. The regular campaign still starts on day 1.
+Run `pnpm preview:horse` for a [Holly Hollow playtest](http://127.0.0.1:4268/). Start alone or invite a second player before readying up. The preview places the first elf beside Blaze with a berry and gives the others four logs each. The regular campaign still starts on day 1.
 
 Run `pnpm preview:kitchen` for a [kitchen playtest](http://127.0.0.1:4272/#kitchen). Start at the wreath door with empty hands. The chest has supplies for all five recipes, including wisps, pinecones, snowballs and both kinds of meat. Each visit to the shortcut creates a new room. Use [the lobby](http://127.0.0.1:4272/) to start with normal supplies. This preview uses the same Automerge relay as the main game. Forward just the website port and share the **Invite** link from inside the game.
 
@@ -357,7 +357,7 @@ Run `pnpm test:art` to rebuild the models, textures and audio in a fresh tempora
 
 [The graphics notes](graphics.md) describe the texture channels and bakes. Changes to the yard obstacles or terrain height function require a fresh horizon map. Run `node art/horizon.mjs` or use the normal art build. The outpost build bakes the [workshop reflection probe](../art/reflection.py). The landmarks build generates the [stone, bridge and gravel atlas](../art/water.py) used at the water’s edge. Rebuild both with `bash scripts/art.sh outpost landmarks`.
 
-[The art script](../scripts/art.sh) runs background Blender with a private configuration, packs each of ten models with Meshopt, then decodes and validates them. To rebuild [Hearth](../art/horse.py) alone, run `bash scripts/art.sh horse`. [Foley](../art/foley.py) trims, levels and encodes the new effects, field recordings and music. The five foundation effects are already edited. See [credits and licenses](../THIRD_PARTY.md). Run `pnpm test:art` to generate `.work/evidence/checks/assets.sha256`.
+[The art script](../scripts/art.sh) runs background Blender with a private configuration, packs each of ten models with Meshopt, then decodes and validates them. To rebuild [Blaze](../art/horse.py) alone, run `bash scripts/art.sh horse`. [Foley](../art/foley.py) trims, levels and encodes the new effects, field recordings and music. The five foundation effects are already edited. See [credits and licenses](../THIRD_PARTY.md). Run `pnpm test:art` to generate `.work/evidence/checks/assets.sha256`.
 
 The sun moves with the player at a fixed angle. [Shadow baking](../art/shadows.mjs) keeps the cabin, deck, eaves, garland, mill and delivery tree at full detail on screen and packs a shorter list of triangle indices for each shadow. Only use this for scenery that stays at the same orientation. After changing [the sun direction](../art/sun.json), rebuild the affected packs with `bash scripts/art.sh grove outpost mill`. Check the snow beside the cabin porch and the fine branches around the delivery tree for light leaks.
 

@@ -9,7 +9,9 @@ import { holly } from './terrain.ts'
 import type { World } from './world.ts'
 
 const dt = 1 / tune.hz
-export const gallop = 13
+export const horseName = 'Blaze'
+export const gallop = 14
+export const fullGallop = gallop * 0.93
 export const saddleHeight = 1.82
 // Difference between a standing elf's hips and the seated stance.
 // Apply it to the hands as well as the authoritative projectile origins.
@@ -185,15 +187,15 @@ export function horseTarget(s: World, p: Elf) {
     return {
       kind,
       pos,
-      label: 'Tame Hearth',
+      label: 'Tame ' + horseName,
       action: 'tame' as const,
-      blocked: hasBerry ? undefined : 'Bring a berry to tame Hearth',
+      blocked: hasBerry ? undefined : 'Bring a berry to tame ' + horseName,
     }
   }
   return {
     kind,
     pos,
-    label: 'Ride Hearth',
+    label: 'Ride ' + horseName,
     action: 'ride' as const,
     blocked: h.riders.length >= 2 ? 'Both seats taken' : undefined,
   }
@@ -322,7 +324,7 @@ function move(s: World, h: Horse) {
   const vz = (next.z - m.z) / dt
   m.x = next.x
   m.z = next.z
-  if (h.riders.length && speed >= gallop * 0.93 && impact > speed * 0.62) return crash(s, h)
+  if (h.riders.length && speed >= fullGallop && impact > speed * 0.62) return crash(s, h)
   const ratio = Math.min(1, speed / (Math.hypot(vx, vz) || 1))
   m.vx = vx * ratio
   m.vz = vz * ratio
@@ -378,7 +380,7 @@ function roam(s: World, h: Horse) {
     }
   }
   if (threat) {
-    // Fan out around the escape line. A wolf between Hearth and the
+    // Fan out around the escape line. A wolf between Blaze and the
     // bridge should send it down an open trail, never into the railing.
     if (m.mode !== 'flee' || m.until <= s.now || dist(m, m.goal) < 0.7) {
       const away = bearing(threat, m)

@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { bearing, clamp, diff, dist, forward, type Vec } from './game/geometry.ts'
-import { gallop, saddleHeight, seatOffset, type HorseMotion } from './game/horse.ts'
+import { gallop, horseName, saddleHeight, seatOffset, type HorseMotion } from './game/horse.ts'
 import { elevation, onBridge, onDeck } from './game/terrain.ts'
 import { live, type World } from './game/world.ts'
 import { contact, glow, mix, type Models, type Model } from './models.ts'
@@ -107,18 +107,18 @@ export function horseView(
   sound: (p: Vec, hind: boolean) => void,
 ) {
   const root = new T.Group()
-  root.name = 'Hearth'
+  root.name = horseName
   scene.add(root)
   root.visible = false
   const body = new T.Group()
   root.add(body)
-  models.make('HearthBody', body)
-  const neck = models.make('HearthNeck', body, 0, 1.49, -0.68)
-  const head = models.make('HearthHead', neck, 0, 0.94, -0.68)
-  const bell = models.make('HearthBell', neck, 0, -0.113, -0.556)
-  const tail = models.make('HearthTail', body, 0, 1.602, 1.197)
+  models.make('HorseBody', body)
+  const neck = models.make('HorseNeck', body, 0, 1.49, -0.68)
+  const head = models.make('HorseHead', neck, 0, 0.94, -0.68)
+  const bell = models.make('HorseBell', neck, 0, -0.113, -0.556)
+  const tail = models.make('HorseTail', body, 0, 1.602, 1.197)
   const ears = [-1, 1].map((d) => {
-    const ear = models.make('HearthEar', head, 0.14 * d, 0.185, -0.016)
+    const ear = models.make('HorseEar', head, 0.14 * d, 0.185, -0.016)
     ear.scale.x = d
     return ear
   })
@@ -126,9 +126,9 @@ export function horseView(
     [-1, 1].map((side) => ({
       side,
       hind,
-      upper: models.make(hind ? 'HearthHaunch' : 'HearthShoulder', root),
-      lower: models.make('HearthSock', root),
-      hoof: models.make('HearthHoof', root),
+      upper: models.make(hind ? 'HorseHaunch' : 'HorseShoulder', root),
+      lower: models.make('HorseSock', root),
+      hoof: models.make('HorseHoof', root),
       phase: 0,
     })),
   )

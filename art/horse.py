@@ -1,4 +1,4 @@
-"""Hearth, the two-seat chestnut cob. Y up, muzzle towards -Z.
+"""Blaze, the two-seat chestnut cob. Y up, muzzle towards -Z.
 The shoulders, poll and dock are pivots. Limb pieces point down their
 local Y axes and are posed from hoof contacts by src/horse-view.ts.
 """
@@ -38,7 +38,7 @@ def lock(g, points, base=straw, bright=flax, ref=(1, 0, 0)):
 
 
 def build(g, name):
-    obj = g.build('Hearth' + name)
+    obj = g.build('Horse' + name)
     bake(obj, [], samples=20)
 
 

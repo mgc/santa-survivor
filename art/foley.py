@@ -26,6 +26,7 @@ clips = {
     'clockwork': (.04, .81, .85),
     'flywheel': (0, .62, .84),
     'wallop': (.272, .94, 0),
+    'horse-crash': (.172, .93, 0),
     'caw': (.086, .73, 0),
     'caw-rough': (3.554, .73, 0),
     'wings': (.205, .79, 0),
@@ -76,6 +77,7 @@ clips = {
 # Trim silence so it doesn't count towards the limit on simultaneous voices.
 ends = {
     'axe-swing': .382,
+    'horse-crash': 2.18,
     'ice-creak': 2.78,
     'ice-break': 2.05,
     'timber-split': 2.172, 'timber-strain': 2.52, 'timber-rush': 1.62,
@@ -105,6 +107,14 @@ def effect(name, start, level, loop):
         sum(mono[i-2:i+3]) + 2 * mono[i] + mono[i+1] + mono[i-1]
         for i in range(2, len(mono) - 2, 2)
     ]
+    if name == 'horse-crash':
+        # The impact lands on contact. Crossfade out the pause so the
+        # whinny begins as Blaze rocks back, about 210 ms later.
+        hit, neigh, fade = int(.168 * rate), int(.506 * rate), int(.04 * rate)
+        for j in range(fade):
+            t = j / fade
+            raw[hit+j] = raw[hit+j] * (1 - t) + raw[neigh+j] * t
+        del raw[hit+fade:neigh+fade]
     if name == 'axe-swing':
         # Roll off microphone rumble below the airy pass before normalizing.
         for _ in range(2):

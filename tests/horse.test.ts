@@ -18,7 +18,7 @@ import {
 import { onIce } from '../src/game/ice.ts'
 import { onBridge } from '../src/game/terrain.ts'
 import { target } from '../src/game/interaction.ts'
-import { free } from '../src/game/movement.ts'
+import { free, speed } from '../src/game/movement.ts'
 import { holly, patches } from '../src/game/yard.ts'
 import { Trial } from './simulation.ts'
 
@@ -51,7 +51,7 @@ function move(t: Trial, n: number, f = 1, r = 0, yaw = 0, who = 'a') {
   }
 }
 
-test('Hearth appears at dawn on Day 3. A real hand-picked berry tames without mounting', () => {
+test('Blaze appears at dawn on Day 3. A real hand-picked berry tames without mounting', () => {
   const t = new Trial()
   assert.equal(t.s.horse, null)
   t.next()
@@ -70,7 +70,7 @@ test('Hearth appears at dawn on Day 3. A real hand-picked berry tames without mo
   t.ok('a', 'e')
   assert.equal(t.a.hand?.kind, 'bundle')
   t.by('a', holly)
-  assert.equal(target(t.a, s)?.label, 'Tame Hearth')
+  assert.equal(target(t.a, s)?.label, 'Tame Blaze')
   t.ok('a', 'e')
   assert.equal(t.a.hand, null)
   assert.equal(h.tamedAt, s.now)
@@ -131,6 +131,22 @@ test('a loaded rear rider cannot steer. Dismounting passes the reins and keeps t
   t.step(175)
   assert.ok(dist(h.motion, parked) > 0.4)
   assert.ok(dist(h.motion, parked) < 4.5)
+})
+
+test('two riders with wood outpace Walk Faster and Snowshoes even with a Berry Popsicle', () => {
+  const { t, h } = pair()
+  t.s.owned = ['walk', 'shoes']
+  const walker = t.by('c', holly)
+  const onFoot = speed(walker, t.s)
+  walker.swiftUntil = t.s.now + 30000
+  const boosted = speed(walker, t.s)
+  assert.ok(Math.abs(onFoot - 8.4) < 0.001)
+  assert.ok(boosted > onFoot)
+  move(t, 96)
+  assert.deepEqual(h.riders, ['a', 'b'])
+  const pace = Math.hypot(h.motion.vx, h.motion.vz)
+  assert.ok(Math.abs(14 - pace) < 0.001)
+  assert.ok(pace > boosted)
 })
 
 test('slow contact is safe. A crash throws both riders and spills both loads for pickup', () => {

@@ -181,10 +181,8 @@ export function effects(s: T.Scene) {
           sounds.play('glitter', 0.42 * close(pos), 1.06, pan(pos))
           burst(pos.x, elevation(pos.x, pos.z) + 2.55, pos.z, 18, 0.86)
         }
-        if (pos.mode === 'bounce' && changed('crash', pos.until)) {
-          sounds.play('wallop', 0.58 * close(pos), 0.76, pan(pos))
-          sounds.play('cowbells', 0.18 * close(pos), 1.36, pan(pos), 0.055, 0, 0.53)
-        }
+        if (pos.mode === 'bounce' && changed('crash', pos.until))
+          sounds.play('horse-crash', 0.82 * close(pos), 1, pan(pos))
       }
       const open = clamp((Math.hypot(me.x, me.z) - 13) / 23, 0, 1)
       const storm = state.weather === 'storm'

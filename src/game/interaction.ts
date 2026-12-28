@@ -418,7 +418,7 @@ export function target(p: Elf, s: World): Target | undefined {
   if (!other || other.blocked) return horse
   if (horse.blocked) return other
   // Aiming at a fallen bundle, chest or door should still work when
-  // parked nearby. Food and placeable items can be carried onto Hearth.
+  // parked nearby. Food and placeable items can be carried onto Blaze.
   if (other.kind === 'eat' || other.kind === 'place') return horse
   const score =
     other.kind === 'drop' && other.drop ? dropScore(p, other.drop) : aimScore(p, other.pos)

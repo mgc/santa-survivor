@@ -17,7 +17,7 @@ import { exposed } from './aim.ts'
 import { isToolWeapon, shotTargets, weaponStats, type AttackItem } from '../game/damage.ts'
 import { bearing, clamp, diff, dist, type Vec } from '../game/geometry.ts'
 import { above, closestElf, nearestSled, cargoSize, driver } from '../game/hauling.ts'
-import { gallop } from '../game/horse.ts'
+import { fullGallop, horseName } from '../game/horse.ts'
 import {
   target,
   toolSite,
@@ -467,7 +467,7 @@ function prompt(s: World, p: Elf, q: Target, paper: Finish, now: number) {
       )
     const speed = Math.hypot(h.motion.vx, h.motion.vz)
     const gait =
-      speed >= gallop * 0.93
+      speed >= fullGallop
         ? 'Full gallop'
         : speed > 8
           ? 'Canter'
@@ -484,7 +484,9 @@ function prompt(s: World, p: Elf, q: Target, paper: Finish, now: number) {
     return (
       '<div class="sled-controls"><strong>' +
       icon('horseshoe') +
-      ' Hearth · ' +
+      ' ' +
+      horseName +
+      ' · ' +
       gait +
       '</strong>' +
       controls.map((action) => '<span>' + action + '</span>').join('') +
@@ -830,7 +832,7 @@ export function dayView(camera: Camera, paper: { readonly current: Finish }) {
     const h = s.horse
     if (h && h.tamedAt !== null && !p.horse && !indoors(p)) {
       const d = dist(p, h.motion)
-      const title = icon('horseshoe') + ' Hearth' + (d > 8 ? ' · ' + Math.ceil(d) + ' m' : '')
+      const title = icon('horseshoe') + ' ' + horseName + (d > 8 ? ' · ' + Math.ceil(d) + ' m' : '')
       if (!tag(h.motion, h.riders.length ? 4.05 : 3.43, title, 'horse'))
         direction(p, h.motion, title, 'horse')
     }

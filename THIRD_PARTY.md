@@ -14,12 +14,13 @@ All game clips are local. Five original OpenAI Sound effects come from the suppl
 
 [The recorder](art/recorder.py) synthesizes the chorus of J. Pierpont’s [Jingle Bells, arranged by G. W. Bemis](https://files.hawaii.gov/dags/archives/M93/M93-17-135_o.pdf#page=112) from the 1888 O. Ditson & Co. edition, page 109.
 
-OpenAI Sound supplied the recordings for 51 more effects and six original instrumental cues. The source WAVs live in `art/sound/` and `art/music/`. The cannon crew uses short, staggered breaths from elf-haul, an original eight-second Sound recording.
+OpenAI Sound supplied the recordings for 52 more effects and six original instrumental cues. The source WAVs live in `art/sound/` and `art/music/`. The cannon crew uses short, staggered breaths from elf-haul, an original eight-second Sound recording.
 
 | Use | Additional OpenAI Sound clips in the game |
 | --- | --- |
 | Work, weather and magic | clockwork, flywheel, bell, axe-swing, chop, sled, wisp, wrap, paper, flake, glitter, surf, ice-creak, ice-break |
 | Cabin | door, floor |
+| Blaze | horse-crash |
 | Wildlife and the crew | growl, snarl, wolf-bite, bear-bite, wolf-fall, wolf-whine, caw, caw-rough, wings, elf-cry, elf-yell, elf-wail, elf-whoop, elf-haul |
 | Timber | timber-split, timber-strain, timber-rush, timber-crash, timber-snow |
 | Combat and Santa | wallop, blade, boom, bow, arrow-hit, shot, shotgun, rack, strike, wick, powder, ominous, cowbells, stomp, pitch, cinder |
@@ -47,7 +48,7 @@ The other nine clips come from seven field recordings under `art/field/`. The Fr
 | pack.mp3 | NPS and MSU Acoustic Atlas / Jennifer Jerrett, [wolves near Soda Butte](https://www.nps.gov/yell/learn/photosmultimedia/sounds-wolves.htm) | howl, chorus |
 | december.mp3 | NPS and MSU Acoustic Atlas / Jennifer Jerrett, [wolves outside Officer's Row on Christmas morning, 2013](https://www.nps.gov/yell/learn/photosmultimedia/sounds-wolves.htm) | december |
 
-Run `pnpm art:audio` with Python 3 and FFmpeg with libmp3lame installed. [art/foley.py](art/foley.py) contains the trims, filters, levels and loop overlaps. It creates 51 mono effects and 17 MP3 files alongside the five supplied PCM effects. The browser fetches these assets from the static site. The playtest movies use the game pages' own final audio mix.
+Run `pnpm art:audio` with Python 3 and FFmpeg with libmp3lame installed. [art/foley.py](art/foley.py) contains the trims, filters, levels and loop overlaps. It creates 52 mono effects and 17 MP3 files alongside the five supplied PCM effects. The browser fetches these assets from the static site. The playtest movies use the game pages' own final audio mix.
 
 ## Code and dependencies
 
