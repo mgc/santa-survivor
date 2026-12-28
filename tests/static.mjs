@@ -93,23 +93,74 @@ try {
       await pending.promise
       await route.fulfill({ contentType: 'text/html', body: '<title>Trailer</title>' })
     })
+    await page.route('https://www.youtube.com/iframe_api', async (route) => {
+      await pending.promise
+      await route.fulfill({
+        contentType: 'text/javascript',
+        body: `
+          window.YT = {
+            Player: class {
+              constructor(frame, { events }) {
+                this.frame = frame
+                window.plays = []
+                window.blockPlayback = events.onAutoplayBlocked
+                events.onReady({ target: this })
+              }
+              mute() {
+                window.plays.push('mute')
+              }
+              playVideo() {
+                window.plays.push(getComputedStyle(this.frame).visibility)
+              }
+            }
+          }
+          window.onYouTubeIframeAPIReady()
+        `,
+      })
+    })
     const embed = page.waitForRequest('https://www.youtube-nocookie.com/embed/F2HdV-rVqyc*')
     await page.goto(origin + path, { waitUntil: 'commit' })
-    const preview = page.locator('.trailer a')
+    const preview = page.getByRole('button', { name: 'Play trailer' })
     await preview.waitFor()
     await preview.locator('img').evaluate((image) => image.decode())
-    assert.equal(await preview.getAttribute('href'), 'https://youtu.be/F2HdV-rVqyc')
+    assert.equal(
+      await page.getByRole('link', { name: 'Watch on YouTube' }).getAttribute('href'),
+      'https://youtu.be/F2HdV-rVqyc',
+    )
     assert.ok(requests.some((url) => url.includes('i.ytimg.com/vi_webp/F2HdV-rVqyc/')))
     const copy = page.getByText(/Work together to make and wrap/)
     const before = await copy.boundingBox()
     assert.ok(before && before.height > 0)
     const player = page.getByTitle('Santa Survivor gameplay trailer')
-    await embed
+    const params = new URL((await embed).url()).searchParams
+    assert.equal(params.get('origin'), origin)
+    assert.equal(params.get('playsinline'), '1')
+    assert.equal(params.get('enablejsapi'), '1')
+    assert.equal(params.has('autoplay'), false)
+    assert.match(await player.getAttribute('allow'), /\bautoplay\b/)
     assert.ok(await player.isHidden())
+    const tapEarly = device === 'iPhone 13' || device === 'Pixel 7'
+    if (tapEarly) {
+      await preview.tap()
+      assert.ok(await page.getByRole('button', { name: 'Loading trailer' }).isDisabled())
+    }
     pending.resolve()
     await page.waitForLoadState('load')
+    if (!tapEarly) {
+      assert.deepEqual(await page.evaluate(() => window.plays), [])
+      assert.ok(await player.isHidden())
+      await preview.tap()
+    }
     await player.waitFor()
-    assert.ok(await preview.isHidden())
+    assert.deepEqual(await page.evaluate(() => window.plays), ['visible'])
+    if (tapEarly) {
+      await page.evaluate(() => {
+        window.blockPlayback()
+        window.blockPlayback()
+      })
+      assert.deepEqual(await page.evaluate(() => window.plays), ['visible', 'mute', 'visible'])
+    }
+    assert.equal(await page.locator('.trailer button').count(), 0)
     assert.deepEqual(await copy.boundingBox(), before)
     const bounds = await player.boundingBox()
     assert.ok(bounds.y + bounds.height <= page.viewportSize().height, device)

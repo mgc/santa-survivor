@@ -189,7 +189,7 @@
         </p>
         <h3>Recent changes:</h3>
         <ul>
-          <li>Phones and tablets show a preview while the trailer loads. Open the same link on a computer to play.</li>
+          <li>Tap Play on a phone or tablet to watch the trailer inline. Open the same link on a computer to play.</li>
           <li>Find the recorder by the blue bed. Play outside to lure enemies and listen for a howl from the Wisp Fen trail.</li>
           <li>Ice now reflects elves and Santa.</li>
           <li>Find the cannon above Wisp Fen. Grab the ropes together and bring it back to camp.</li>
@@ -208,19 +208,20 @@
         <h1>Santa Survivor</h1>
         <p class="players">Co-op 2-6 players</p>
         <div class="trailer">
-          <a href="https://youtu.be/F2HdV-rVqyc">
+          <button type="button" aria-label="Play trailer">
             <img
               src="https://i.ytimg.com/vi_webp/F2HdV-rVqyc/sddefault.webp"
               fetchpriority="high"
               alt=""
             />
-            <span>▶ Watch on YouTube</span>
-          </a>
+            <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M11 7v18l15-9Z" /></svg>
+          </button>
           <iframe
+            id="trailer-player"
             title="Santa Survivor gameplay trailer"
-            src="https://www.youtube-nocookie.com/embed/F2HdV-rVqyc?playsinline=1"
+            src="https://www.youtube-nocookie.com/embed/F2HdV-rVqyc?playsinline=1&amp;enablejsapi=1"
             referrerpolicy="strict-origin-when-cross-origin"
-            allow="encrypted-media; picture-in-picture; web-share"
+            allow="autoplay; encrypted-media; picture-in-picture; web-share"
             allowfullscreen
           ></iframe>
         </div>
@@ -244,10 +245,62 @@
         matchMedia('(pointer: coarse) and (hover: none)').matches
       ) {
         const mobile = document.getElementById('mobile').content
-        const player = mobile.querySelector('iframe')
-        player.addEventListener('load', () => player.parentElement.classList.add('ready'))
+        const frame = mobile.querySelector('iframe')
+        const button = mobile.querySelector('button')
+        frame.src += '&origin=' + encodeURIComponent(location.origin)
         document.body.replaceChildren(mobile)
         document.body.hidden = false
+
+        // The tap and YouTube's ready event can arrive in either order.
+        let player
+        let retryMuted = false
+        let useNative = false
+        function play() {
+          if (!button.disabled || !button.isConnected || (!player && !useNative)) return
+          button.remove()
+          if (!player) {
+            frame.src += '&autoplay=1'
+            return
+          }
+          retryMuted = true
+          player.playVideo()
+        }
+        // Fall back to the regular embed if the API is blocked or never responds.
+        function fallback() {
+          useNative = true
+          play()
+        }
+        button.onclick = () => {
+          button.disabled = true
+          button.setAttribute('aria-label', 'Loading trailer')
+          play()
+          if (button.isConnected) setTimeout(fallback, 45000)
+        }
+        window.onYouTubeIframeAPIReady = () => {
+          new YT.Player(frame, {
+            events: {
+              onReady(event) {
+                player = event.target
+                play()
+              },
+              onError: fallback,
+              onAutoplayBlocked() {
+                // A slow load can outlast the browser's permission to start with sound.
+                if (!retryMuted) return
+                retryMuted = false
+                player.mute()
+                player.playVideo()
+              },
+              onStateChange(event) {
+                if (event.data === YT.PlayerState.PLAYING) retryMuted = false
+              },
+            },
+          })
+        }
+        const api = document.createElement('script')
+        api.src = 'https://www.youtube.com/iframe_api'
+        api.onerror = fallback
+        document.head.append(api)
       }
     </script>
     <script type="module" src="/src/start.ts"></script>

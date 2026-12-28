@@ -63,13 +63,15 @@ p {
   background: #061623;
   box-shadow: 0 0 0 1px #f2cd8580, 0 6px 18px #03182970;
 }
-.trailer a {
+.trailer button {
   display: grid;
   place-items: center;
-  height: 100%;
-  color: white;
-  text-decoration: none;
+  background: transparent;
+  cursor: pointer;
+  padding: 0;
+  touch-action: manipulation;
 }
+.trailer button,
 .trailer img,
 iframe {
   position: absolute;
@@ -81,25 +83,29 @@ iframe {
 .trailer img {
   object-fit: cover;
 }
-.trailer span {
+.trailer svg {
   position: relative;
-  padding: 0.6rem 1rem;
-  border-radius: 2rem;
-  background: #061623dc;
-  font-weight: 600;
+  width: 2.25rem;
+  padding: 0.65rem;
+  fill: #fff4dc;
+  border-radius: 50%;
+  background: #061623d9;
+  border: 2px solid #f2cd85;
 }
-iframe {
-  visibility: hidden;
+.trailer button:focus-visible svg {
+  outline: 3px solid white;
+  outline-offset: 3px;
 }
-/* YouTube paints its own thumbnail shortly after the iframe load event. */
-.ready iframe,
-.ready a {
-  transition: visibility 0s 0.7s;
+.trailer button:disabled svg {
+  fill: none;
+  border-color: #fff4dc55;
+  border-top-color: #fff4dc;
+  animation: loading 0.8s linear infinite;
 }
-.ready iframe {
-  visibility: visible;
+@keyframes loading {
+  to { transform: rotate(360deg); }
 }
-.ready a {
+.trailer button + iframe {
   visibility: hidden;
 }
 .desktop {

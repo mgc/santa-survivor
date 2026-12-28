@@ -369,7 +369,7 @@ Publish the **contents of `dist/`** or use `santa-survivor.zip` with a host that
 
 - Use HTTPS. Serve `.wasm` as `application/wasm`, `.js` as `text/javascript` and `.webmanifest` as `application/manifest+json`. Enable Brotli or gzip for JavaScript, CSS and WebAssembly.
 - Cache hashed files in `assets/` as immutable. Revalidate `index.html` and unversioned files, including models, images and sounds.
-- For the mobile trailer, allow `https://www.youtube-nocookie.com` in `frame-src` and `https://i.ytimg.com` in `img-src` if you use a Content Security Policy. Include hashes for the inline startup script and styles from the built HTML.
+- For the mobile trailer, allow `https://www.youtube-nocookie.com` in `frame-src`, `https://www.youtube.com` in `script-src` and `https://i.ytimg.com` in `img-src` if you use a Content Security Policy. Include hashes for the inline startup script and styles from the built HTML.
 - Browsers connect directly to the [public Subduction relay](https://automerge.org/docs/tutorial/network-sync/) by default. If you set a Content Security Policy, allow `wss://subduction.sync.inkandswitch.com` in `connect-src`, same-origin workers and WebAssembly execution. The public service is experimental. For production, set `VITE_SYNC_URL` to your own `wss://` Subduction relay **before building**.
 
 Run `pnpm preview:static` to [preview the build locally](http://127.0.0.1:4211/). With Playwright Chromium installed, `pnpm test:static` rebuilds the ZIP and checks the campaign, practice, installability and offline retry at two mount paths using a temporary local relay.
