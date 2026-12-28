@@ -16,9 +16,7 @@ import * as T from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 
-export function random(seed: number) {
-  return () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
-}
+export { random } from './random.ts'
 export const sunLayer = 1
 export type Model = T.Mesh<T.BufferGeometry, T.Material>
 export class Models {

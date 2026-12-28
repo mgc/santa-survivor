@@ -21,7 +21,7 @@ import { goalSize, orderGoal } from '../src/game/planner.ts'
 import { equip, make, pickCones, seconds, stow, walkTo } from './journey.mjs'
 import { compare, finishShift, trip } from './campaign.mjs'
 import { runCrew, rest, harvest, mill, defense, logging } from './party.mjs'
-import { decision, ironSpot } from './christmas.mjs'
+import { decision, guardSpot, ironSpot } from './christmas.mjs'
 import { retained } from './sampling.mjs'
 import { armed } from './volley.mjs'
 
@@ -69,7 +69,7 @@ async function eve(d, log, jobs, fruit, repay) {
     spot(red, -8, -18),
     spot(blue, -2, -4),
     spot(green, ironSpot.x, ironSpot.z, chute),
-    spot(gold, 17, 5.3, east),
+    spot(gold, guardSpot.x, guardSpot.z, east),
   ])
   log.beforeDecision = { seconds: seconds(red.s), stock: red.s.stock, owing }
   console.log('One trip to go', log.beforeDecision)
@@ -189,7 +189,7 @@ async function work(d, log, repay) {
         await trip(blue, 1, (log.wisps = { quantity: 1, needed: 0 }))
       })(),
       logging(gold, log, { wood6: 8, wood8: 16 }).then(() =>
-        coverGate(gold, log, 'shotgun', 17, 5.3),
+        coverGate(gold, log, 'shotgun', guardSpot.x, guardSpot.z),
       ),
       defense(d, green, 'trap', 2.15, 6.34, 0)
         .then(() => harvest(green, 'berry', jobs.train + 3 - log.openStock.berry, log))

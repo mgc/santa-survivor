@@ -83,6 +83,7 @@
     "test:yard-items": "bash scripts/browser.sh yard-items",
     "test:stains": "bash scripts/browser.sh stains",
     "test:powder": "bash scripts/browser.sh powder",
+    "test:ice": "bash scripts/browser.sh ice",
     "review:reel": "node tests/feedback-film.mjs",
     "test:reel": "CAPTURE_CREW=1 EVIDENCE_DIR=.work/feedback-reel bash scripts/browser.sh feedback",
     "test:skirmish": "bash scripts/browser.sh skirmish",

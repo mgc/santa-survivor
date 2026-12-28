@@ -3,6 +3,8 @@ import test from 'node:test'
 import { Follow } from '../src/camera.ts'
 import { movement } from '../src/client/keys.ts'
 import { diff, dist, forward, type Vec } from '../src/game/geometry.ts'
+import { cargoSize } from '../src/game/hauling.ts'
+import { icePatches, onIce } from '../src/game/ice.ts'
 import { free } from '../src/game/movement.ts'
 import { tune } from '../src/game/rules.ts'
 import { timber } from '../src/game/terrain.ts'
@@ -90,6 +92,24 @@ test('downhill glide follows the mouse with W released and matches riding even w
     if (i > 12) assert(speed > 10)
   }
   assert(push.v.x < timber.x - 0.15)
+})
+
+test('a full sled glides under the handles and crosses the ice after the pusher lets go', () => {
+  const { x, z } = icePatches[1]
+  const { t, v, step } = rig('push', { x: x - 8.5, z }, Math.PI / 2, true)
+  for (let i = 0; i < 22; i++) step()
+  assert(onIce(v.x, v.z) && v.vx > 6)
+  const entry = v.x
+  for (let i = 0; i < 10; i++) step(0, 0, Math.PI / 2, true)
+  assert(v.gliding && v.x > entry + 2 && v.vx > 6)
+  assert(onIce(t.a.x, t.a.z) && !t.a.slip && !t.a.iceSteps)
+  t.ok('a', 'push', {}, v.yaw, 0)
+  assert(!v.pusher && !t.a.sled)
+  t.step(tune.hz)
+  assert(v.x > entry + 8 && v.vx > 5 && t.a.slip)
+  t.step(tune.hz)
+  assert(!onIce(v.x, v.z) && !v.vx && v.x > x + 5)
+  assert.equal(cargoSize(v), tune.sledCapacity)
 })
 
 test('a released sled rolls through the foot of the hill, then stops in the level yard', () => {

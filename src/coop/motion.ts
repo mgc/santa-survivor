@@ -1,5 +1,5 @@
 import { driver, seatRiders } from '../game/hauling.ts'
-import type { Elf } from '../game/player.ts'
+import { trapped, type Elf } from '../game/player.ts'
 import type { Enemy, Sled, World } from '../game/world.ts'
 import type { Shift } from '../game/shift.ts'
 import { tune } from '../game/rules.ts'
@@ -50,6 +50,8 @@ function pose(p: Elf, now: number, sled?: Sled) {
     knockId: p.knock?.id,
     trapUntil: p.trap?.until,
     revive: p.revive,
+    slip: p.slip ?? undefined,
+    iceSteps: p.iceSteps ? cm(p.iceSteps) : undefined,
     yaw,
     aim,
     melee,
@@ -68,8 +70,8 @@ function pose(p: Elf, now: number, sled?: Sled) {
     driving: sled ? runner(sled) : undefined,
   }
 }
-function enemyPose({ hp, maxHp, kind, ...e }: Enemy) {
-  return { ...e, x: cm(e.x), z: cm(e.z) }
+function enemyPose({ hp, maxHp, kind, slide, ...e }: Enemy) {
+  return { ...e, x: cm(e.x), z: cm(e.z), slide: slide && { vx: cm(slide.vx), vz: cm(slide.vz) } }
 }
 type Hit = Pick<
   Enemy,
@@ -220,8 +222,13 @@ export class MotionStream {
     if (!p?.connected || m.round !== s.round || m.tick <= (this.last.get(m.id) ?? 0)) return
     this.last.set(m.id, m.tick)
     if (m.pose && m.pose.knockId === p.knock?.id && m.pose.trapUntil === p.trap?.until) {
-      const { driving, knockId, trapUntil, ...v } = m.pose
+      const { driving, knockId, trapUntil, slip, iceSteps, ...v } = m.pose
       Object.assign(p, v)
+      // A pose can arrive after the reliable knockout, lift or boarding.
+      // An ordinary walking pose also clears the last slip on this peer.
+      const walking = p.hp && !p.on && !p.sled && !trapped(p, s.now)
+      p.slip = walking && slip ? slip : null
+      p.iceSteps = walking && iceSteps ? iceSteps : 0
       // If boarding is still in flight, keep only that player's latest
       // transform and never carry it past the next full pose refresh.
       this.earlyDrivers.delete(m.id)

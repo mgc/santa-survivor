@@ -442,8 +442,15 @@ export function visitor(
       const size =
         kind === 'santa' ? 2.24 : kind === 'minion' ? 0.82 : kind === 'bear' ? 1.51 : 1.04
       m.shadows.cast(x, z, size, 0.63 + size * 0.82, 0.813, -root.rotation.y)
+      // On ice the body keeps travelling while the paws or boots brace.
+      // Shorten the gait and plant the feet when skidding backwards.
+      let stride = 1
+      if (e.slide) {
+        const forward = e.slide.vx * Math.sin(e.yaw) - e.slide.vz * Math.cos(e.yaw)
+        stride = attacking || now < e.readyAt ? 0 : 0.41 * clamp(forward / cfg.speed, 0, 1)
+      }
       if (boss) {
-        boss(e, now, dt, move * f, hit, snap, cinema)
+        boss(e, now, dt, move * f * stride, hit, snap, cinema)
         return
       }
       root.rotation.z =
@@ -453,7 +460,7 @@ export function visitor(
             ? 0.128 * Math.sin(now * 0.024)
             : 0
       if (animal) {
-        const step = snap || stunned ? 0 : Math.min(move * f, dt * cfg.speed * 1.7)
+        const step = snap || stunned ? 0 : Math.min(move * f, dt * cfg.speed * 1.7) * stride
         phase = (phase + (step * 2 * Math.PI) / strideLength) % (2 * Math.PI)
         run = mix(
           run,
@@ -470,7 +477,7 @@ export function visitor(
       }
       run = mix(
         run,
-        snap || attacking || stunned ? 0 : clamp((move * 16) / cfg.speed, 0, 1),
+        snap || attacking || stunned ? 0 : clamp((move * 16) / cfg.speed, 0, 1) * stride,
         1 - Math.exp(-dt * 11),
       )
       phase += dt * (kind === 'bear' ? 6.97 : 12.9) * run

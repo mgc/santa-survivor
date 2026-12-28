@@ -1,0 +1,62 @@
+// The frozen puddles leave a snow lane between the two starter piles.
+// North is -Z. The ground mesh samples the same contour as the simulation.
+function patch(x: number, z: number, rx: number, rz: number, yaw: number) {
+  return { x, z, rx, rz, cos: Math.cos(yaw), sin: Math.sin(yaw) }
+}
+export const icePatches = [
+  patch(-12.75, 3.42, 5.28, 3.33, -0.28),
+  patch(12.35, 5.75, 5.39, 2.11, -0.145),
+]
+
+// The puddles and the snow tiles are split at the centre of the yard.
+// Include the irregular rim and its snowbank when selecting tiles.
+export function nearIce(x: number, z: number, halfSize = 0) {
+  const p = icePatches[x < 0 ? 0 : 1]
+  return Math.abs(x - p.x) < 9 + halfSize && Math.abs(z - p.z) < 7 + halfSize
+}
+
+// Approximate signed distance in metres near the rim. Negative is ice.
+export function iceEdge(x: number, z: number) {
+  if (!nearIce(x, z)) return Infinity
+  const p = icePatches[x < 0 ? 0 : 1]
+  const dx = x - p.x,
+    dz = z - p.z
+  const u = (dx * p.cos + dz * p.sin) / p.rx
+  const v = (dz * p.cos - dx * p.sin) / p.rz
+  return (
+    (Math.sqrt(u * u + v * v) - 1) * p.rz +
+    0.29 * Math.sin(1.11 * x + 0.68 * z) +
+    0.19 * Math.cos(1.76 * z - 0.82 * x) +
+    0.09 * Math.sin(3.2 * x - 2.83 * z)
+  )
+}
+export const onIce = (x: number, z: number) => iceEdge(x, z) <= 0
+
+export const ice = {
+  steps: 3,
+  landing: 230,
+  fallTime: 520,
+  riseTime: 310,
+  // Acceleration limits in m/s². A runner or blade can still push off
+  // from rest, but reversing a full-speed slide takes much longer.
+  grip: 4.8,
+  drag: 0.85,
+  coatDrag: 5.8,
+  sledGrip: 4.1,
+  // A seated driver enters at 2.5 m/s and should clear either patch.
+  sledDrag: 0.14,
+  enemyGrip: 3.4,
+  enemyDrag: 1.45,
+}
+
+export type Velocity = { vx: number; vz: number }
+
+// Limit the *vector* change. A diagonal input can't exert more force,
+// and a sharp turn retains the sideways component of the old velocity.
+export function accelerate(v: Velocity, x: number, z: number, limit: number, dt: number) {
+  const dx = x - v.vx,
+    dz = z - v.vz
+  const t = Math.min(1, (limit * dt) / (Math.hypot(dx, dz) || 1))
+  v.vx += dx * t
+  v.vz += dz * t
+}

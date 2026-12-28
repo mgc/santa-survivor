@@ -7,6 +7,7 @@ import { isDefense, isToy } from './game/items.ts'
 import type { Elf } from './game/player.ts'
 import type { World } from './game/world.ts'
 import { clear } from './game/movement.ts'
+import { slipPose } from './stride.ts'
 
 // Cut through foreground timber during a close fight in the narrow
 // sled lane. Leave ordinary camera collision and the aiming ray alone.
@@ -92,7 +93,10 @@ export class Follow {
     a.x += (focus.x - a.x) * k
     a.z += (focus.z - a.z) * k
     const support = state && !p.sled ? logRise(state, p) : 0
-    a.y += (elevation(focus.x, focus.z) + support + (p.y ?? 0) - a.y) * (1 - Math.exp(-dt * 13))
+    // Follow part of the drop so the heels and cape stay above the prompt.
+    const seated = p.slip && state ? slipPose(p, state.now).down : 0
+    const height = elevation(focus.x, focus.z) + support + (p.y ?? 0) - 0.39 * seated
+    a.y += (height - a.y) * (1 - Math.exp(-dt * 13))
     // Give the much taller boss headroom. Blend into the wide view
     // before the first wind-up, leaving the torch rings and feet in view.
     const battle = santa

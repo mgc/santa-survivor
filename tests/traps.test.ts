@@ -24,8 +24,11 @@ test('the builder can walk into the jaws and cannot move, jump, act or be lifted
   const v = s.defenses[0]
   const walk = () =>
     game.input(a.id, { seq: ++t.sequence, round: s.round, yaw: 0, x: 0, z: -1 }, s.now)
-  walk()
-  t.step(13)
+  // Starting from rest on the ice takes longer than walking on snow.
+  for (let i = 0; i < tune.hz && !a.trap; i++) {
+    walk()
+    t.step()
+  }
   assert.equal(a.hp, 60)
   assert.equal(a.trap?.until, v.fireAt + tune.trapHold)
   assert.equal(s.blood.length, 1)

@@ -1,7 +1,24 @@
-// One step is the interval between opposite boots. Both the IK target
-// and the footprint use the distance the avatar really covered, including
-// remote interpolation, a heavy load, and the faster boots.
-export const stepLength = (speed: number) => 0.536 + 0.089 * Math.min(7.3, speed)
+import { MathUtils } from 'three'
+import { ice } from './game/ice.ts'
+import type { Elf } from './game/player.ts'
+
+export { stepLength } from './game/rules.ts'
+
+// Kick the heels out, land on the seat, then prop the shoulders up.
+// A late packet can go directly to the resting pose. The push to stand
+// starts only when the simulation accepts movement again.
+export function slipPose(p: Partial<Elf>, now: number) {
+  const slip = p.slip
+  const smooth = MathUtils.smoothstep
+  const age = slip ? now - slip.at : 0
+  const rise = slip?.riseAt === undefined ? 0 : smooth(now - slip.riseAt, 0, ice.riseTime)
+  const down = smooth(age, 0, ice.landing) * (1 - rise)
+  const kick = smooth(age, 0, 136) * (1 - smooth(age, 155, 425))
+  const push = Math.sin(Math.PI * rise)
+  const brace = slip ? 1 - smooth(age, 0, 186) : smooth(p.iceSteps ?? 0, 0.38, ice.steps)
+  const tilt = 0.83 * down + 0.46 * kick - 0.65 * push
+  return { down, kick, push, brace, tilt }
+}
 
 export function bootPose(stride: number, advance: number, length: number, run: number) {
   const cycle = 2 * Math.PI

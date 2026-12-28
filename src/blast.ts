@@ -104,7 +104,7 @@ export function blastPreview(scene: T.Scene) {
   return (s: World, p: Elf) => {
     const snow = p.hand?.kind === 'snowball'
     marks.visible =
-      live(s) && p.hp > 0 && !trapped(p, s.now) && (snow || p.hand?.kind === 'grenade')
+      live(s) && p.hp > 0 && !p.slip && !trapped(p, s.now) && (snow || p.hand?.kind === 'grenade')
     if (!marks.visible) return
     const end = flightEnd(s, p, snow ? 'snowball' : 'grenade')
     const radius = snow ? 0.58 : blastRadius

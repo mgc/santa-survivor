@@ -86,6 +86,8 @@ export class Prediction {
       z: MathUtils.lerp(local.z, corrected.z, blend),
       vx: corrected.vx,
       vz: corrected.vz,
+      slip: corrected.slip,
+      iceSteps: corrected.iceSteps,
     })
   }
 

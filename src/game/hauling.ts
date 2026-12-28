@@ -3,6 +3,7 @@ import { near, free, clear, resolve, speed } from './movement.ts'
 import { trapped, type Control, type Elf } from './player.ts'
 import { tune } from './rules.ts'
 import { elevation } from './terrain.ts'
+import { accelerate, ice, onIce } from './ice.ts'
 import type { Barrel, World, Sled } from './world.ts'
 
 export const above = (s: World, p: Elf) =>
@@ -28,7 +29,11 @@ export function dismount(s: World, p: Elf) {
   }
   p.sled = 0
   p.pushing = false
-  p.vx = p.vz = 0
+  // Keep the runners' momentum, without the sideways swing of the handles.
+  if (sled && p.hp && p.connected && onIce(p.x, p.z)) {
+    p.vx = sled.vx
+    p.vz = sled.vz
+  } else p.vx = p.vz = 0
   p.y = p.vy = 0
   resolve(p, tune.radius, s)
 }
@@ -69,6 +74,8 @@ export function lower(s: World, p: Elf) {
   }
 }
 export function release(s: World, p: Elf) {
+  p.iceSteps = 0
+  p.slip = null
   lower(s, p)
   if (p.on) stepDown(s, p, s.players[p.on])
   dismount(s, p)
@@ -84,10 +91,15 @@ export function lift(s: World, p: Elf) {
     return
   }
   if (p.hand || p.sled || p.y) return 'Empty your hands and stand on the ground to lift'
-  const q = closestElf(s, p, (e) => !e.sled && e.hp > 0 && !e.on && e.y === 0 && !trapped(e, s.now))
+  const q = closestElf(
+    s,
+    p,
+    (e) => !e.sled && e.hp > 0 && !e.on && !e.slip && e.y === 0 && !trapped(e, s.now),
+  )
   if (!q) return 'Face a standing elf'
   p.face = bearing(p, q)
   q.on = p.id
+  q.iceSteps = 0
   syncStacks(s)
 }
 export function syncStacks(s: World) {
@@ -153,7 +165,12 @@ export function board(s: World, p: Elf, push: boolean) {
     sled.riders.push(p.id)
   }
   p.sled = sled.id
-  p.vx = p.vz = 0
+  p.iceSteps = 0
+  // Catching moving handles on ice transfers the runners' momentum.
+  if (push && onIce(sled.x, sled.z)) {
+    p.vx = sled.vx
+    p.vz = sled.vz
+  } else p.vx = p.vz = 0
 }
 
 const dt = 1 / tune.hz
@@ -193,8 +210,14 @@ function drive(s: World, v: Sled, pusher: Elf | undefined, control: Control | un
   const f = forward(v.yaw)
   const along = v.vx * f.x + v.vz * f.z
   const coast = control?.coast && v.gliding && along > 0.4
+  const slippery = onIce(v.x, v.z)
   if (!control || (!throttle && !coast)) {
     v.turnRate = 0
+    if (slippery) {
+      accelerate(v, 0, 0, ice.sledDrag, dt)
+      v.gliding = Math.hypot(v.vx, v.vz) > 0.4
+      return
+    }
     v.gliding = false
     const pace = Math.hypot(v.vx, v.vz)
     const brake = pusher
@@ -227,6 +250,15 @@ function drive(s: World, v: Sled, pusher: Elf | undefined, control: Control | un
   const powered = pusher
     ? speed(pusher, s) * clamp(1.14 + slope * 1.88, 0.86, 1.14)
     : clamp(2.5 + 12 * slope, 0.75, 2.5)
+  if (slippery) {
+    // The runners can turn faster than the load can change direction.
+    // Preserve entry speed even when a rider takes over from a pusher.
+    const glide = Math.max(0, Math.hypot(v.vx, v.vz) - ice.sledDrag * dt)
+    const targetSpeed = sign * (coast ? glide : Math.max(glide, throttle * powered))
+    accelerate(v, dir.x * targetSpeed, dir.z * targetSpeed, ice.sledGrip * (1 - 0.25 * load), dt)
+    v.gliding = Math.hypot(v.vx, v.vz) > 0.4
+    return
+  }
   const pace = coast ? roll * slide : throttle * (powered + (roll - powered) * slide)
   const alignment = clamp(1.4 * Math.cos(target - v.yaw), 0, 1)
   const response = (7.8 - 2 * load) * dt

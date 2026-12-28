@@ -9,6 +9,7 @@ import { timberEffects } from './timber-effects.ts'
 import { audio, screams } from './audio.ts'
 import { tallyCues } from './client/tally-timing.ts'
 import { elevation } from './game/terrain.ts'
+import { ice, onIce } from './game/ice.ts'
 import { tune } from './game/rules.ts'
 import { live } from './game/world.ts'
 
@@ -141,6 +142,12 @@ export function effects(s: T.Scene) {
       sounds.music(state, now)
       prizes(state, elapsed)
       const slide = state.sleds.reduce((n, v) => Math.max(n, Math.hypot(v.vx, v.vz) * close(v)), 0)
+      // A thinner, higher scrape than the runners. Share one loop even
+      // when the whole crew slides across a patch together.
+      let scrape = 0
+      for (const p of people)
+        if ((p.iceSteps || p.slip) && onIce(p.x, p.z))
+          scrape = Math.max(scrape, Math.hypot(p.vx, p.vz) * close(p) * 0.61)
       const forest = state.phase === 'siege' ? 0.025 : state.dusk ? 0.057 : storm ? 0.08 : 0.117
       const gust =
         state.phase === 'siege'
@@ -155,7 +162,11 @@ export function effects(s: T.Scene) {
       sounds.ambience('forest', outside ? forest * (0.85 + open * 0.49) : 0)
       sounds.ambience('gust', outside ? gust * (0.82 + open * 0.44) : 0)
       sounds.ambience('surf', vacation ? 0.21 : 0)
-      sounds.ambience('sled', playing ? Math.min(0.21, slide * 0.038) : 0, 0.74 + slide * 0.04)
+      sounds.ambience(
+        'sled',
+        playing ? Math.min(0.21, Math.max(slide, scrape) * 0.038) : 0,
+        scrape > slide ? 1.32 + scrape * 0.05 : 0.74 + slide * 0.04,
+      )
       const job = state.phase === 'working' ? state.mill.running : null
       const range = dist(me, mill)
       const level = job ? (1 - T.MathUtils.smoothstep(range, 4, 26)) / (1 + range * 0.075) : 0
@@ -263,6 +274,14 @@ export function effects(s: T.Scene) {
             y = elevation(p.x, p.z) + p.y
           const hp = health.get(p.i) ?? 100
           health.set(p.i, p.hp)
+          // Use the confirmed fall time so replaying a predicted step
+          // cannot trigger the landing twice.
+          const slip = state.players[p.id]?.slip
+          if (slip && now - slip.at < ice.landing && changed('slip' + p.i, slip.at)) {
+            rustle(0.18 * vol, pan(p), 1.29)
+            const delay = (ice.landing - (now - slip.at)) / 1000
+            sounds.play('wallop', 0.31 * vol, 1.24, pan(p), delay, 0, 0.33)
+          }
           if (changed('hit' + p.i, p.hitAt) && now - p.hitAt < 510) {
             // A mitten or snatch can knock cargo loose without dealing damage.
             if (p.hp >= hp) {

@@ -38,6 +38,7 @@ export class Anticipation {
       this.pose ||
       !p.hp ||
       trapped(p, now) ||
+      p.slip ||
       p.impactAt ||
       !melee(k) ||
       !combatNear(s, p) ||
@@ -57,6 +58,7 @@ export class Anticipation {
     const age = now - m.at
     if (
       !p.hp ||
+      p.slip ||
       trapped(p, now) ||
       m.item !== p.hand?.id ||
       age > 320 ||
@@ -236,26 +238,18 @@ export function practice(send: (msg: object) => void) {
     const duration = dive ? impact - dive.start : foe ? attackSpec(foe).windup : 1
     tell.style.transform = 'scaleX(' + (winding ? Math.max(0, 1 - left / duration) : 0) + ')'
     tell.classList.toggle('committed', !!dive?.mark || left < 215)
-    txt(
-      el('#practice .duel-vitals small'),
-      !active
-        ? ''
-        : !p.hp
-          ? 'Down'
-          : guarding(p, now)
-            ? 'Guard'
-            : dodging(p, now)
-              ? 'Dodge'
-              : p.swingAt && now - p.swingAt < mittenDelay
-                ? 'Slap'
-                : p.melee && now - p.fireAt < recovery(p.melee)
-                  ? 'Swing'
-                  : reloading
-                    ? kit === 'bow'
-                      ? 'Drawing'
-                      : 'Reloading'
-                    : 'Ready',
-    )
+    let stance = ''
+    if (active) {
+      if (!p.hp) stance = 'Down'
+      else if (p.slip) stance = p.slip.riseAt ? 'Getting up' : keyName('WASD') + ' to get up'
+      else if (guarding(p, now)) stance = 'Guard'
+      else if (dodging(p, now)) stance = 'Dodge'
+      else if (p.swingAt && now - p.swingAt < mittenDelay) stance = 'Slap'
+      else if (p.melee && now - p.fireAt < recovery(p.melee)) stance = 'Swing'
+      else if (reloading) stance = kit === 'bow' ? 'Drawing' : 'Reloading'
+      else stance = 'Ready'
+    }
+    txt(el('#practice .duel-vitals small'), stance)
     const event = s.flashes.findLast(
       (f) => (f.victimId === p.id || f.kind === 'teamSlap') && now - f.at < 365,
     )

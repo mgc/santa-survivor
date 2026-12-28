@@ -31,6 +31,8 @@ import { recipes } from '../game/recipes.ts'
 import { tune } from '../game/rules.ts'
 import { slapTarget } from '../game/slap.ts'
 import { elevation } from '../game/terrain.ts'
+import { ice } from '../game/ice.ts'
+import { slipPose } from '../stride.ts'
 import type { Sled, World } from '../game/world.ts'
 import { chest, mill, snowPile, spawn, tree, wrap } from '../game/yard.ts'
 import { fenLead, places, type Guide } from './guide.ts'
@@ -123,7 +125,7 @@ function inventory(p: Elf) {
       itemName(h) +
       (h.kind === 'bundle' ? ' · ' + h.items.length + '/' + tune.capacity : '') +
       '</span>' +
-      key('X', 'Drop') +
+      (p.slip ? '' : key('X', 'Drop')) +
       '</div>'
     : ''
   const pack = p.pack
@@ -178,7 +180,8 @@ function directions(
   q?: Target,
   swinging = false,
 ) {
-  if (trapped(p, s.now)) return line(key('M', 'Map'), key('H', 'Help'), muted ? icon('muted') : '')
+  if (p.slip || trapped(p, s.now))
+    return line(key('M', 'Map'), key('H', 'Help'), muted ? icon('muted') : '')
   const station = stationAt(p, s)
   const sled = q?.kind === 'sled' ? undefined : nearestSled(s, p)
   const h = p.hand
@@ -207,7 +210,12 @@ function directions(
       s,
       p,
       (friend) =>
-        !friend.sled && friend.hp > 0 && !friend.on && !friend.y && !trapped(friend, s.now),
+        !friend.sled &&
+        friend.hp > 0 &&
+        !friend.on &&
+        !friend.slip &&
+        !friend.y &&
+        !trapped(friend, s.now),
     )
   const carrier =
     (!h || gear) &&
@@ -547,7 +555,8 @@ export function dayView(camera: Camera, paper: { readonly current: Finish }) {
         ? '<span class="health"><i style="width:' + frames(q.hp / 100) + '"></i></span>'
         : ''
     const toy = isToy(q.hand) ? icon(itemIcon(q.hand)) : ''
-    const lift = q.y + (stacked ? 1.22 : q.hp ? 2.3 : 1.1)
+    const seated = q.slip ? slipPose(q, now).down : 0
+    const lift = q.y + (stacked ? 1.22 : q.hp ? 2.3 - 0.78 * seated : 1.1)
     if (tag(q, lift, name + health + toy + distance, cls, stacked)) return
 
     // Use the world bearing even behind the camera, where projection flips.
@@ -755,6 +764,16 @@ export function dayView(camera: Camera, paper: { readonly current: Finish }) {
         clamp(pt.y, innerHeight * (atTable ? 0.166 : 0.22), innerHeight * 0.42),
       )
     }
+    if (p.slip) {
+      // Don't flash a prompt if the elf is already holding a direction.
+      tip.hidden = !!p.slip.riseAt || now - p.slip.at < ice.fallTime + 80
+      if (!tip.hidden) {
+        tip.classList.remove('blocked')
+        html(tip, key('WASD', 'Get up'))
+        put(tip, innerWidth * 0.5, innerHeight * 0.89)
+      }
+      return
+    }
     // A foe in reach takes priority over chopping or mining.
     if (swing && q?.patch?.tool && !q.blocked) q = undefined
     const at = q?.pos ?? swing ?? opponent
@@ -838,7 +857,7 @@ export function dayView(camera: Camera, paper: { readonly current: Finish }) {
     }
     reset()
     const q = target(p, s)
-    const caught = trapped(p, s.now)
+    const caught = p.slip || trapped(p, s.now)
     const opponent = caught ? undefined : slapTarget(p, s)
     const held = caught ? undefined : p.hand?.kind
     const weapon = isToolWeapon(held) ? held : weapons.find((k) => k === held)

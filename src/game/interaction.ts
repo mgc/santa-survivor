@@ -63,7 +63,7 @@ const aimScore = (p: Elf, v: Vec) => dist(p, v) - 0.9 * Math.cos(bearing(p, v) -
 const dropScore = (p: Elf, v: Drop) => (dist(p, v) < tune.radius ? 0.66 : aimScore(p, v))
 
 export function stationAt(p: Elf, s: World) {
-  if (!live(s) || !p.hp || p.sled || p.on || above(s, p)) return
+  if (!live(s) || !p.hp || p.slip || trapped(p, s.now) || p.sled || p.on || above(s, p)) return
   return stationIds
     .filter((k) => !(k === 'bench' && !hasBench(s)) && near(p, stations[k], tune.reach[k], k, s))
     .sort((a, b) => aimScore(p, stations[a]) - aimScore(p, stations[b]))[0]
@@ -281,6 +281,7 @@ export function updateRevive(p: Elf, s: World) {
   if (
     !p.hp ||
     !p.connected ||
+    p.slip ||
     trapped(p, s.now) ||
     !friend ||
     friend.hitAt !== hold.hitAt ||
@@ -312,6 +313,7 @@ export function target(p: Elf, s: World): Target | undefined {
     !live(s) ||
     !p.hp ||
     !p.connected ||
+    p.slip ||
     trapped(p, s.now) ||
     (s.phase === 'working' && s.now >= s.deadline)
   )

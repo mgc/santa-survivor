@@ -13,7 +13,7 @@ import {
 import { Felling } from './felling.ts'
 import { angle, clamp, diff } from './geometry.ts'
 import { stationAt, updateRevive, use } from './interaction.ts'
-import { above, board, lift, moveSleds, release, syncStacks } from './hauling.ts'
+import { above, board, lift, lower, moveSleds, release, syncStacks } from './hauling.ts'
 import { boost, cancel, craft, finishJobs, fold, queue, start } from './machine.ts'
 import { syncBarrels, drop, equip, recover, releaseHand, snatch, store, take } from './inventory.ts'
 import { edit, commit, refundInvalidChoices } from './designs.ts'
@@ -146,6 +146,8 @@ export class Shift {
       p.ready = false
       delete p.activity
       p.revive = null
+      p.slip = null
+      p.iceSteps = 0
       p.ack = 0
       p.melee = null
       p.impactAt = p.vx = p.vz = 0
@@ -329,7 +331,7 @@ export class Shift {
         else updateRevive(p, s)
       }
       const m = p.melee
-      if (!p.hp || trapped(p, now) || (m && m.item !== p.hand?.id)) {
+      if (!p.hp || p.slip || trapped(p, now) || (m && m.item !== p.hand?.id)) {
         p.melee = null
         u.queued = undefined
         u.pending = undefined
@@ -459,6 +461,7 @@ export class Shift {
       !live(s) ||
       !p.hp ||
       trapped(p, now) ||
+      p.slip ||
       p.impactAt ||
       dodging(p, now) ||
       guarding(p, now) ||
@@ -575,7 +578,12 @@ export class Shift {
         u.x = u.z = 0
         u.coast = false
       }
+      const wasUp = !p.slip
       walk(p, u, 1 / tune.hz, players, s)
+      if (wasUp && p.slip) {
+        u.pending = u.queued = undefined
+        lower(s, p)
+      }
     }
     syncStacks(s)
     if (this.coordinator && !s.mill.running && s.mill.queue.length) start(s)

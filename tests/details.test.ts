@@ -10,6 +10,7 @@ import { newElf, names } from '../src/game/player.ts'
 import { tileTrails, trailDistance } from '../src/game/terrain.ts'
 import { newWorld, type Sled } from '../src/game/world.ts'
 import { stepLength } from '../src/stride.ts'
+import { ice, icePatches } from '../src/game/ice.ts'
 
 // Inspect geometry from the packaged models, so changes to the art or
 // the dimensions of an attachment are covered alongside the animation.
@@ -91,6 +92,39 @@ test('Each unlock puts a pair of snowshoes on the ankle pivots and reset removes
     frame(false)
     assert(shoes.every((q) => !q.visible))
   }
+})
+
+test('slipping kicks up both boots, then the elf plants the snowshoes to stand', () => {
+  const { x, z } = icePatches[0]
+  const p = { ...newElf(0), x, z, face: 0, yaw: 0, vz: -5 }
+  const rig = elf(new T.Scene(), m, 0, 'original')
+  const shoes = rig.root.getObjectsByProperty('name', 'Snowshoe')
+  const bounds = (name: string) => new T.Box3().setFromObject(rig.root.getObjectByName(name)!, true)
+  const stamp = () => assert.fail('a seated elf cannot stamp a footprint')
+  const at = 8000
+  function frame(age: number) {
+    p.z -= 0.06
+    m.shadows.begin(p.x, p.z)
+    rig.update(p, at + age, 1 / 60, [p], null, null, stamp, true)
+    rig.root.updateMatrixWorld()
+  }
+  frame(-1)
+  const standing = bounds('Head0').max.y
+  p.slip = { at }
+  frame(160)
+  for (const shoe of shoes) assert(new T.Box3().setFromObject(shoe, true).min.y > 0.15)
+  frame(ice.fallTime)
+  assert(bounds('Head0').max.y < standing - 0.5)
+  assert(Math.abs(bounds('Coat0').min.y) < 0.035)
+  assert(bounds('Cape0').min.y > -0.04)
+  p.slip = { at, riseAt: at + ice.fallTime }
+  for (let age = 0; age < ice.riseTime; age += 16) {
+    frame(ice.fallTime + age)
+    for (const shoe of shoes) assert(Math.abs(new T.Box3().setFromObject(shoe, true).min.y) < 0.04)
+  }
+  p.slip = null
+  frame(ice.fallTime + ice.riseTime)
+  assert(Math.abs(bounds('Head0').max.y - standing) < 0.05)
 })
 
 test('Boot landings stamp snow before and after stepping over a log', () => {
