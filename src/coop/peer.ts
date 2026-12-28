@@ -87,6 +87,8 @@ export async function openPeer(
   const presence = new Presence<{ id: string; checking?: boolean }>({ handle })
   const commands: Command[] = []
   const missing = new Map<string, number>()
+  const unconfirmed = new Set<string>()
+  let vacancyAt = 0
   let since = clock(),
     joined = false,
     dropped = false,
@@ -124,6 +126,8 @@ export async function openPeer(
       projection = new Projection()
       stream = new MotionStream()
       missing.clear()
+      unconfirmed.clear()
+      vacancyAt = 0
       commands.length = pending.length = 0
       offset = 0
     }
@@ -139,6 +143,7 @@ export async function openPeer(
   handle.on('ephemeral-message', ({ message }) => {
     const m = message as Motion
     if (!m || m.type !== 'motion' || m.id === id) return
+    unconfirmed.delete(m.id)
     reopen = undefined
     if (m.id === leader && m.time !== undefined) {
       const delta = m.time - gameClock()
@@ -223,20 +228,30 @@ export async function openPeer(
       }
     }
     if (!game.coordinator) return
+    // A join can time out while the admission is in flight. Only hold a new
+    // seat once the guest acknowledges it (checking=false) or sends motion.
+    for (const { value } of peers) {
+      if (value.checking === false) unconfirmed.delete(value.id)
+    }
     for (const [key, at] of missing) {
       if (clock() - since < timeout) continue
       if (players[key]?.connected) game.disconnect(key, t)
-      if (clock() - at > reservationMs) {
+      if (unconfirmed.delete(key) || clock() - at > reservationMs) {
         game.leave(key, t)
+        // Presence retains a timed-out visitor for up to five seconds. A new
+        // occupant must have contacted us since the seat actually opened.
+        vacancyAt = Date.now()
         if (game.s.trial) delete game.s.trial.kits[key]
         missing.delete(key)
       }
     }
     for (const key of seen) {
       if (players[key]?.connected) continue
-      if (!players[key] && Object.keys(players).length >= spawn.length) continue
       const fresh = !players[key]
+      if (fresh && Object.keys(players).length >= spawn.length) continue
+      if (fresh && !peers.some((p) => p.value.id === key && p.lastSeenAt > vacancyAt)) continue
       game.join(key, t)
+      if (fresh) unconfirmed.add(key)
       if (game.s.trial && fresh) drill.outfit(key)
       stream.refresh()
     }
@@ -273,8 +288,11 @@ export async function openPeer(
         send('waiting', 0)
       }
       if (!refreshedAt) refreshedAt = clock()
-      if (clock() - refreshedAt > 12000)
-        throw Error(Object.keys(game.s.players).length >= 6 ? 'Room full' : 'Join timed out')
+      if (clock() - refreshedAt > 12000) {
+        presence.stop()
+        const full = Object.keys(game.s.players).length >= spawn.length
+        throw Error(full ? 'Room full' : 'Join timed out')
+      }
       return
     }
     refreshedAt = 0

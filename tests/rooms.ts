@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict'
 import { describe, test, type TestContext } from 'node:test'
 import { setTimeout as delay } from 'node:timers/promises'
+import { Presence } from '@automerge/automerge-repo'
 import { fixtures, type Player } from './fixture.ts'
 import { createDoc, type GameDoc } from '../src/coop/state.ts'
 import { Shift } from '../src/game/shift.ts'
@@ -36,6 +37,25 @@ function oldCampaign() {
 }
 
 describe('returning to one room', { concurrency: true, timeout: 100_000 }, () => {
+  test('only a confirmed join earns a reconnect reservation', async (t) => {
+    const r = await room(t)
+    const host = await r.join('host')
+    const guest = await r.join('guest')
+    const handle = await r.repo.find<GameDoc>(host.peer.roomId)
+    // Simulate a timeout in flight. This visitor never acknowledges admission
+    // or sends a first motion packet, even though the host has seated them.
+    const visitor = new Presence({ handle })
+    t.after(() => visitor.stop())
+    visitor.start({ initialState: { id: 'visitor', checking: true } })
+    await until(() => !!host.s.players.visitor?.connected)
+    visitor.stop()
+    await r.disconnect(guest.id)
+    await until(() => !host.s.players.visitor && !host.s.players.guest?.connected)
+    assert.equal(host.s.players.guest.connected, false)
+    const back = await r.join(guest.id)
+    assert.equal(back.p.i, guest.p.i)
+  })
+
   test('all six leave and six different visitors arrive together', async (t) => {
     const r = await room(t)
     const old: Player[] = []

@@ -1,7 +1,19 @@
 // Keep the coordinator in the fixture to skip uneventful shifts. Invitees
 // run the compiled browser worker and use the real relay and presence clock.
 import { browserGame } from './browser-game.mjs'
-import { agree, assert, driver, fit, gpu, phase, save, shot, tune, until } from './driver.mjs'
+import {
+  agree,
+  assert,
+  driver,
+  fit,
+  gpu,
+  phase,
+  save,
+  shot,
+  sleep,
+  tune,
+  until,
+} from './driver.mjs'
 const game = await browserGame()
 const t = game.room
 const d = await driver(game)
@@ -176,15 +188,32 @@ try {
   const departedAt = Date.now()
   await popup.close()
   await until(() => t.s.players[siblingId]?.connected === false)
+  const heldAt = Date.now()
   const extra = await d.open(link, 6, 1024, 576, true)
   assert.match(await extra.page.innerText('#error'), /Room full/)
   assert.match(await extra.page.innerText('#error'), /60 seconds/)
   await shot(extra, 'full')
-  await until(() => !t.s.players[siblingId], 65000, 'seat did not expire')
+  const claims = () =>
+    extra.page.evaluate(async () =>
+      (await navigator.locks.query()).held
+        .map((l) => l.name)
+        .filter((n) => n.startsWith('coop-seat:')),
+    )
+  const firstClaim = await claims()
+  // Finish a 12s retry just before expiry, while its last heartbeat would
+  // still be visible to the coordinator when the seat opens.
+  await sleep(heldAt + 45000 - Date.now())
+  await extra.page.click('#retry')
+  await extra.page.waitForSelector('#retry:enabled', { timeout: 20000 })
+  assert.match(await extra.page.innerText('#error'), /Room full/)
+  assert.deepEqual(await claims(), firstClaim)
+  await until(() => !t.s.players[siblingId], 10000, 'seat did not expire')
+  assert.equal(Object.keys(t.s.players).length, 5, 'a failed attempt took the open seat')
   assert(Date.now() - departedAt >= 59000)
   await extra.page.click('#retry')
   await extra.page.waitForSelector('#play:visible', { timeout: 27000 })
   await until(() => extra.p?.connected)
+  assert.deepEqual(firstClaim, ['coop-seat:' + extra.p.id])
   assert.notEqual(extra.p.id, siblingId)
   assert.equal(extra.p.i, sibling.i)
   assert.deepEqual(progress(t.s), before)

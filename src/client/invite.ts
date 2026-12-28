@@ -44,10 +44,7 @@ export function saveSeat(room: Session) {
 // A duplicated tab can inherit a copy of sessionStorage. Calling reconnect
 // with those credentials would evict the original live elf. Hold a Web Lock
 // named for the public session ID until navigation, including through drops.
-let claimed: string | undefined
 async function claim(session: string) {
-  // A manual retry after a network error is still in this same document.
-  if (claimed === session) return true
   const fallback = !window.opener || history.state?.session === session
   if (!navigator.locks) return fallback
   return new Promise<boolean>((resolve) => {
@@ -55,7 +52,6 @@ async function claim(session: string) {
       .request(seatKey(session), { ifAvailable: true }, (lock) => {
         resolve(!!lock)
         if (lock) {
-          claimed = session
           return new Promise<void>((done) =>
             addEventListener('pagehide', () => done(), { once: true }),
           )
@@ -65,7 +61,11 @@ async function claim(session: string) {
   })
 }
 
+// Retry with the same identity even before a successful join saves it. Keep
+// this tab's claim in memory so blocked storage and copied tabs also work.
+let claimed: { room: string; seat: string } | undefined
 export async function enterRoom(id: string, session: Session) {
+  if (claimed?.room === id) return session.open(id, claimed.seat)
   let seat: string | null = null
   try {
     if (id) seat = sessionStorage.getItem(seatKey(id))
@@ -76,6 +76,7 @@ export async function enterRoom(id: string, session: Session) {
     seat = crypto.randomUUID()
     await claim(seat)
   }
+  claimed = { room: id, seat }
   return session.open(id, seat)
 }
 
