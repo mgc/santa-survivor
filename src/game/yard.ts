@@ -359,17 +359,19 @@ for (const [x, z] of [
   patches.push({ id, item: 'stick', capacity: 14, x, z })
 }
 
-// Two trail bends give pairs another option if Holly Hollow is picked
-// clean. Attach the decorated branches to the existing spruces.
-for (const [id, x, z, tx, tz] of [
-  ['switchback', -26.33, -53.35, -22.64, -52.56],
-  ['uphill', -4.37, -40.59, -7.81, -42.12],
+// Attach the low trail boughs and the two higher ones above Wisp Fen to
+// existing spruces. The Fen boughs face uphill, away from the pond.
+for (const [id, x, z, tx, tz, high] of [
+  ['switchback', -26.33, -53.35, -22.64, -52.56, 1],
+  ['uphill', -4.37, -40.59, -7.81, -42.12, 1],
+  ['fenWest', 46.85, -76.13, 48.11, -73.39, 2],
+  ['fenEast', 60.22, -79.29, 62.47, -77.44, 2],
 ] as const) {
   const trunk = forest.find((q) => Math.hypot(q.x - tx, q.z - tz) < 0.1)
-  if (trunk) patches.push({ x, z, id, item: 'cone', high: 1, capacity: 16, trunk })
+  if (trunk) patches.push({ x, z, id, item: 'cone', high, capacity: high === 1 ? 16 : 4, trunk })
 }
 
-// A pair and four taller stacks can reach different tiers of the same tree.
+// The Timber Run spruce has one bough for a pair and one for a stack of three.
 const ridgeTree = (v: Vec) => (v.x - 3.4) ** 2 + (v.z + 73) ** 2
 export const coneSpruce = forest.reduce((a, b) => (ridgeTree(a) <= ridgeTree(b) ? a : b))
 patches.push({
@@ -381,19 +383,15 @@ patches.push({
   x: coneSpruce.x - 0.67,
   z: coneSpruce.z - 4.09,
 })
-for (let i = 0; i < 4; i++) {
-  const length = 4.36 - 0.395 * i
-  const angle = i % 2 ? 0.842 : 0.564
-  patches.push({
-    id: 'crown' + (i + 3),
-    trunk: coneSpruce,
-    item: 'cone',
-    high: i + 2,
-    capacity: 4,
-    x: coneSpruce.x + length * Math.sin(angle),
-    z: coneSpruce.z - length * Math.cos(angle),
-  })
-}
+patches.push({
+  id: 'crown3',
+  trunk: coneSpruce,
+  item: 'cone',
+  high: 2,
+  capacity: 4,
+  x: coneSpruce.x + 1.86,
+  z: coneSpruce.z - 2.08,
+})
 
 // Keep the actual trunk sizes and rotations in the valley layout. A worker
 // needs the same length as the standing mesh without loading any artwork.

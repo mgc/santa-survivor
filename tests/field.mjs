@@ -487,29 +487,29 @@ async function stacking(d, report, t) {
   assert(crew[5].p.y > 8.7)
   report.lift = { count: crew.length, height: crew[5].p.y }
   const base = crew[0],
-    picker = crew[5]
+    top = crew[5]
   const low = patches.find((q) => q.item === 'stick' && q.z < -70)
-  const high = patches.find((q) => q.high === 5)
+  const high = patches.find((q) => q.id === 'crown3')
   await mark(t, base, low.x, low.z - 1.65, low)
-  await face(picker, low)
+  await face(top, low)
   await rest()
-  assert.match(target(picker.p, picker.s).blocked, /Climb down/)
-  await key(picker, 'e')
+  assert.match(target(top.p, top.s).blocked, /Climb down/)
+  await key(top, 'e')
   await rest()
-  assert(!picker.p.hand && picker.s.patches[low.id] === low.capacity)
-  // Start on the ridge, then walk the intact stack from ground supplies
-  // toward the marked branches. Only Teal can pick the highest cluster.
+  assert(!top.p.hand && top.s.patches[low.id] === low.capacity)
+  // Lower the top three elves so the remaining stack can pick the upper bough.
+  const picker = crew[2]
+  await key(picker, 'q')
+  await same(d, (a) => !a.s.players[crew[3].id].on, 'lower to three elves')
   await walkTo(base, { x: high.x + 1.13, z: high.z - 1.19 }, 0.21)
   await Promise.all([
     look(base, bearing(base.p, high) - 0.4, -102),
-    look(crew[3], bearing(crew[3].p, high) + 0.38),
+    look(crew[1], bearing(crew[1].p, high) + 0.38),
     look(picker, bearing(picker.p, high) - 0.44, 40),
   ])
   await rest()
   assert.equal(target(picker.p, picker.s).patch?.id, high.id)
-  // Let the earlier failed attempt at the sticks clear before showing the branch.
-  await picker.page.locator('#note').waitFor({ state: 'hidden' })
-  await shots([base, crew[3], picker], 'bough')
+  await shots([base, crew[1], picker], 'bough')
   await use(picker)
   await same(
     d,
@@ -531,14 +531,14 @@ async function stacking(d, report, t) {
   await same(d, (a) => fallen(a)?.height === picker.p.y, 'drop from shoulder height')
   const falling = fallen(base)
   report.lift.airtime = flightTime(falling)
-  assert(report.lift.airtime > 1000)
+  assert(report.lift.airtime > tune.flight)
   await sleep(382)
-  await shot(crew[3], 'falling')
+  await shot(crew[1], 'falling')
   await key(base, 'q')
   await same(d, (a) => Object.values(a.s.players).every((p) => !p.y && !p.on), 'safe lowering')
   await until(() => base.s.now >= falling.at + report.lift.airtime)
   await rest()
-  // The other five elves can jostle the base past the landing spot as they step down.
+  // The riders can jostle the base past the landing spot as they step down.
   await face(base, falling)
   await action(base, 'drop')
   await same(

@@ -164,8 +164,8 @@ export function mapView(s: World, p: Elf, where?: Destination) {
           .map(wisp)
           .join('')
       : ''
-  // These are the four boughs in reach of a lift or a high jump. Taller stacks can use
-  // the pinecone stock button to locate the right tier at Timber Run.
+  // Mark the four boughs in reach of a lift or a high jump. Stacks of three can
+  // use the pinecone stock button to find the nearest high bough.
   const cones =
     s.phase === 'working'
       ? patches

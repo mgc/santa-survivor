@@ -8,7 +8,7 @@ import { target } from '../src/game/interaction.ts'
 import { flightTime } from '../src/game/inventory.ts'
 import { tune } from '../src/game/rules.ts'
 import { designs } from '../src/game/designs.ts'
-import { bench, chest, patches, routes, west } from '../src/game/yard.ts'
+import { bench, chest, coneSpruce, patches, routes, west } from '../src/game/yard.ts'
 import { wispNeed, wispMissing, starLit } from '../src/game/orders.ts'
 import { spawnEnemy } from '../src/game/combat.ts'
 import { Trial } from './simulation.ts'
@@ -235,10 +235,10 @@ test('a teammate can take the last log or ore, with one winner for simultaneous 
   }
 })
 
-test('six-elf stacks reach high supplies, follow a jumping carrier and separate safely on a slap', () => {
+test('six-elf stacks overshoot the highest bough, follow a jumping carrier and separate safely on a slap', () => {
   const t = new Trial(6),
     { s } = t
-  const high = patches.find((p) => p.high === 5)!
+  const high = patches.find((p) => p.id === 'crown3')!
   t.by('f', high, 1.36, -0.34)
   assert.match(t.send('f', 'e')!, /Stack/)
   for (let i = 4; i >= 0; i--) {
@@ -253,9 +253,9 @@ test('six-elf stacks reach high supplies, follow a jumping carrier and separate 
   t.ok('a', 'jump')
   t.step(8)
   assert(s.players.f.y > 9 && s.players.f.z === t.a.z)
-  t.ok('f', 'e', {}, 0)
-  assert.equal(s.players.f.hand?.kind, 'bundle')
-  assert.equal(s.patches[high.id], high.capacity - 1)
+  assert.match(t.send('f', 'e', {}, 0)!, /Too high/)
+  assert.equal(s.players.f.hand, null)
+  assert.equal(s.patches[high.id], high.capacity)
   t.step(25)
   t.ok('f', 'lift')
   assert.equal(s.players.f.on, '')
@@ -551,13 +551,35 @@ test('taking a sled by the handles cannot snap the riders and cargo through the 
   assert.deepEqual(v.cargo, parked.cargo)
 })
 
-test('each lift reaches its own bough and cannot pluck supplies from ground level', () => {
+test('three elves can hike up from Wisp Fen and pick both uphill-facing boughs', () => {
+  const t = new Trial(3)
+  const west = patches.find((p) => p.id === 'fenWest')!
+  const east = patches.find((p) => p.id === 'fenEast')!
+  assert.notEqual(west.trunk, east.trunk)
+  for (const [i, id] of t.ids.entries()) t.by(id, { x: 46, z: -52 }, 0, -1.25 * i)
+  t.ok('b', 'lift', {}, 0)
+  t.ok('a', 'lift', {}, 0)
+  follow(t, [{ x: 46, z: -58 }])
+  for (const spot of [west, east]) {
+    assert(spot.trunk && elevation(spot.x, spot.z) > elevation(spot.trunk.x, spot.trunk.z))
+    assert.equal(spot.high, 2)
+    follow(t, [{ x: spot.x - 1.5, z: spot.z }])
+    t.ok('c', 'e', {}, bearing(t.a, spot))
+    assert.equal(t.s.patches[spot.id], spot.capacity - 1)
+  }
+  const item = t.s.players.c.hand
+  assert(item?.kind === 'bundle')
+  assert.deepEqual(item.items, ['cone', 'cone'])
+})
+
+test('Timber Run has two boughs for stacks of two and three elves', () => {
   const wood = patches.find((p) => p.id === 'wood')!
+  const boughs = patches.filter((p) => p.trunk === coneSpruce)
+  assert.deepEqual(boughs.map((p) => p.high), [1, 2])
   for (let n = 2; n <= 6; n++) {
     const t = new Trial(n),
       { s, ids } = t
     const top = ids[n - 1]
-    const spot = patches.find((p) => p.high === n - 1)!
     for (let i = 0; i < n; i++) t.by(ids[i], { x: 3, z: 15 }, 0, -1.28 * i)
     for (let i = n - 2; i >= 0; i--) t.ok(ids[i], 'lift', {}, 0)
     const original = s.patches.wood
@@ -566,15 +588,15 @@ test('each lift reaches its own bough and cannot pluck supplies from ground leve
     assert.match(t.send(top, 'e', {}, 0)!, /Climb down/)
     assert.equal(s.patches.wood, original)
     assert.equal(s.players[top].hand, null)
-    if (n > 2) {
-      t.by(
-        'a',
-        patches.find((q) => q.high === 1)!,
-      )
+    for (const bough of boughs) {
+      if (n - 1 <= bough.high!) continue
+      t.by('a', bough)
       t.step()
       assert.match(t.send(top, 'e', {}, 0)!, /Too high/)
       assert.equal(s.players[top].hand, null)
     }
+    const spot = boughs.find((p) => p.high === n - 1)
+    if (!spot) continue
     const current = s.patches[spot.id]
     t.by('a', spot, 1, -1.19)
     t.step()
