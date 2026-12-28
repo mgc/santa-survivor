@@ -6,7 +6,7 @@ import { isSoftwareRenderer } from '../src/graphics.ts'
 
 // Fixed lighting, actor positions and views for material comparisons.
 // Short traversals also cover the workshop and water in GPU measurements.
-export function studies(route) {
+export function studies(route, details = false) {
   function study(
     round,
     x,
@@ -56,7 +56,7 @@ export function studies(route) {
   spawnEnemy(raid, 'minion', { x: 3.3, z: 5.9 })
   spawnEnemy(raid, 'minion', { x: 11.3, z: 5.2 })
   spawnEnemy(raid, 'wolf', { x: 13.4, z: 7.3 })
-  return {
+  const views = {
     yard: study(201, 2.51, 16.46, 0, 240000, 'sun', true),
     cabin: study(202, -11.5, 3.6),
     mill: study(203, 7, -3.7),
@@ -72,6 +72,23 @@ export function studies(route) {
     star,
     watch,
   }
+  // Extra close views for the playground and GRAPHICS_ONLY. Keep the
+  // historical gallery and the 18-route performance sample unchanged.
+  if (details) {
+    const skate = study(218, 10.3, 6.8, 0.31, 12000, 'snow')
+    const lantern = study(219, -7.43, -25.38, 0.15, 12000, 'snow')
+    for (const order of skate.s.orders) order.done = order.qty
+    Object.assign(skate.s.players.friend, {
+      x: 12.3,
+      z: 4.69,
+      face: 2.96,
+      yaw: 2.96,
+      aim: 2.96,
+    })
+    delete lantern.s.players.friend
+    Object.assign(views, { skate, lantern })
+  }
+  return views
 }
 
 export function auditGraphics() {

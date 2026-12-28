@@ -1,4 +1,5 @@
-// A slower reference submits all nearby scenery to both render lists.
+// A slower reference submits all nearby scenery to both render lists,
+// draws snow square by square and submits the original individual supplies.
 // Everything else, including the LOD and shadow shaders, stays identical.
 // Compare composited browser images before encoding the web gallery.
 import assert from 'node:assert/strict'
@@ -12,7 +13,7 @@ const game = process.argv[2] ?? 'dist-game'
 const folder = process.env.EVIDENCE_DIR ?? '.work/visibility'
 await mkdir(folder, { recursive: true })
 const control = await mkdtemp(join(folder, 'unculled-'))
-let methods = []
+const methods = []
 await build({
   build: { outDir: control },
   plugins: [
@@ -20,6 +21,21 @@ await build({
       name: 'submit-hidden-scenery',
       enforce: 'pre',
       transform(source, id) {
+        if (id.endsWith('/src/stock.ts')) {
+          methods.push('stock')
+          return 'export function batchStock(scene, stock) { scene.add(stock) }'
+        }
+        if (id.endsWith('/src/snow-grid.ts')) {
+          return source
+            .replace('!frustum.intersectsBox(bounds)', () => {
+              methods.push('snow')
+              return 'false'
+            })
+            .replace('if (run &&', () => {
+              methods.push('runs')
+              return 'if (false && run &&'
+            })
+        }
         if (!id.endsWith('/src/scenery-view.ts')) return
         return source.replace(
           /  (sees|casts)\(sphere: T\.Sphere\) \{[\s\S]*?\n  \}/g,
@@ -32,7 +48,7 @@ await build({
     },
   ],
 })
-assert.deepEqual(methods, ['sees', 'casts'])
+assert.deepEqual(methods.sort(), ['casts', 'runs', 'sees', 'snow', 'stock'])
 
 async function capture(path, label) {
   execFileSync('bash', ['scripts/browser.sh', 'forest', path, label], {

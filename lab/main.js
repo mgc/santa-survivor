@@ -10,6 +10,8 @@ const presets = unpack()
 const names = {
   yard: 'Workshop yard',
   santa: 'Santa attacks',
+  skate: 'Workshop ice',
+  lantern: 'Lantern trail',
   mill: 'Aurora engine',
   hearth: 'The last lamp',
   forest: 'Under the firs',
@@ -47,6 +49,7 @@ let duel,
 let busy = true,
   dirty = true,
   paused = false,
+  stepping = false,
   hidden = false
 
 function resize(renderer) {
@@ -88,6 +91,7 @@ const input = inputs(look, zoom, change)
 
 function select(name) {
   input.clear()
+  stepping = false
   place.value = name
   world = structuredClone(presets[name].s)
   me = world.players.me
@@ -184,7 +188,11 @@ function change(action) {
     select(
       keys[(place.selectedIndex + keys.length + (action === 'next' ? 1 : -1)) % keys.length],
     )
+  if (action === 'step' && paused) {
+    stepping = dirty = true
+  }
   if (action === 'pause') {
+    stepping = false
     paused = !paused
     $('pause').setAttribute('aria-pressed', String(paused))
     $('pause').setAttribute('aria-label', paused ? 'Resume' : 'Pause')
@@ -241,9 +249,12 @@ document.addEventListener('visibilitychange', () => {
 
 function frame(stamp) {
   if (!busy && !$('about').open && (!paused || dirty)) {
-    const dt = (last ? clamp((stamp - last) / 1000, 0.0001, 0.075) : 1 / 60) * (slow ? 0.25 : 1)
+    const dt = stepping
+      ? 1 / 60
+      : (last ? clamp((stamp - last) / 1000, 0.0001, 0.075) : 1 / 60) * (slow ? 0.25 : 1)
     last = stamp
-    if (!paused) {
+    const advance = !paused || stepping
+    if (advance) {
       world.now += dt * 1000
       const u = input.direction(follow.yaw)
       if (u.x || u.z || me.vx || me.vz || me.vy || me.y) walk(me, u, dt, people, world)
@@ -252,7 +263,8 @@ function frame(stamp) {
     world.deadline = world.now + remaining
     follow.update(me, dt, people, duel?.boss, world)
     if (duel?.close) duel.portrait(camera)
-    active.view(world, people, paused ? 0 : dt, stamp)
+    active.view(world, people, advance ? dt : 0, stamp)
+    stepping = false
     dirty = false
   }
   requestAnimationFrame(frame)

@@ -92,7 +92,13 @@ try {
   assert(await el('lab-canvas').isHidden())
   await checkMSAA('original-canvas')
   const reference = await shot('original')
-  assert(difference(start, reference) > 4, 'original scene did not change')
+  const revision = await el('revision').textContent()
+  assert.match(revision, /^[a-f0-9]{7}$/)
+  // A user-supplied comparison can have the same yard on both sides.
+  // Retain the large lighting-difference check for the historical pair.
+  if (revision === 'd4b3ecb')
+    assert(difference(start, reference) > 4, 'original scene did not change')
+  console.log('Original', revision, 'yard difference', difference(start, reference))
   await page.keyboard.press('2')
   await el('lab-canvas').waitFor()
   assert(await el('original-canvas').isHidden())
@@ -134,11 +140,15 @@ try {
     const views = await el('scene')
       .locator('option')
       .evaluateAll((list) => list.map((option) => option.value))
-    assert.equal(views.length, 17)
+    assert.equal(views.length, 19)
     for (const name of views) {
       await el('scene').selectOption(name)
       await settle()
-      if (['mill', 'forest', 'spruce', 'night', 'star', 'watch'].includes(name))
+      if (
+        ['mill', 'forest', 'spruce', 'night', 'star', 'watch', 'skate', 'lantern'].includes(
+          name,
+        )
+      )
         await shot(name)
       if (name === 'santa') {
         assert.equal(await el('light').inputValue(), 'siege')
@@ -161,6 +171,10 @@ try {
         assert.equal(await el('portrait').getAttribute('aria-pressed'), 'true')
         const face = await shot('portrait')
         assert(difference(face, await shot('hold-face')) < 0.05, 'Close-up moved while paused')
+        await page.keyboard.press('Period')
+        const step = await shot('step')
+        assert(difference(face, step) > 0.05, 'Frame step did not advance the close-up')
+        assert(difference(step, await shot('hold-step')) < 0.05, 'Frame step resumed playback')
         await el('portrait').click()
         assert.equal(await el('portrait').getAttribute('aria-pressed'), 'false')
         assert(

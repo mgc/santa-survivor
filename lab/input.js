@@ -80,6 +80,7 @@ export function inputs(turn, zoom, change) {
       ArrowLeft: 'prev',
       ArrowRight: 'next',
       Space: 'pause',
+      Period: 'step',
       KeyR: 'reset',
       KeyH: 'hide',
       Slash: 'guide',

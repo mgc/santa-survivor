@@ -61,15 +61,23 @@ export function replay() {
       // uses an alpha channel, so a raw PNG would unpremultiply the
       // coverage around needles and produce a false bright fringe.
       const atStart = window.programLinks
-      if (walk) {
+      if (walk || fight) {
         let i = 0
         const move = () => {
+          if (fight) {
+            Object.assign(s, fight[i / 2])
+            return
+          }
           Object.assign(s.players.me, poses[i])
           if (s.sleds[0]) Object.assign(s.sleds[0], poses[i])
         }
-        move()
+        if (walk && !fight) move()
         window.travel = (until) => {
           for (; i < until; i++) {
+            // Three also uses Math.random for object IDs. Keep spray
+            // from sleds and boots comparable when a batch replaces
+            // individual meshes in one build. Only affects stills.
+            seed = Math.imul(i + 1, 0x9e3779b9) >>> 0
             tick += 1000 / 60
             s.now += 1000 / 60
             if (i % 2 === 0) {
@@ -80,15 +88,20 @@ export function replay() {
             frame(tick)
           }
           if (gl.getError()) throw Error('WebGL failure during visibility test')
-          return window.draws
+          return { ...window.draws, postLoadLinks: window.programLinks - atStart }
         }
       }
-      for (let i = 0; i < (smoke ? 4 : 36); i++) {
-        tick += 1000 / 60
-        s.now += 1000 / 60
-        worker.onmessage({ data: { type: 'snap', data: structuredClone(s) } })
-        window.draws = { calls: 0, triangles: 0 }
-        frame(tick)
+      // The duel uses the same 60 warm-up ticks and 30 Hz snapshots as
+      // the timed replay. Never feed it the static siege's walking poses.
+      if (fight) window.travel(60)
+      else {
+        for (let i = 0; i < (smoke ? 4 : 36); i++) {
+          tick += 1000 / 60
+          s.now += 1000 / 60
+          worker.onmessage({ data: { type: 'snap', data: structuredClone(s) } })
+          window.draws = { calls: 0, triangles: 0 }
+          frame(tick)
+        }
       }
       if (capture === 'movie') {
         // Render two actual game updates per film frame. This path is
@@ -226,7 +239,11 @@ export function route(points, yaw, sled, round) {
 }
 
 const capture = process.env.GRAPHICS_CAPTURE
-const views = capture || process.env.GRAPHICS_ROUTES ? studies(route) : {}
+const selected = process.env.GRAPHICS_ONLY?.split(',').filter(Boolean)
+const views =
+  capture || process.env.GRAPHICS_ROUTES || selected?.length
+    ? studies(route, !!selected?.length)
+    : {}
 const travel = process.env.GRAPHICS_WALK === '1'
 if (travel) assert.equal(capture, 'all')
 const allCases =
@@ -249,11 +266,10 @@ const allCases =
       }
 const frameOnly = process.env.GRAPHICS_FRAME_ONLY === '1'
 if (frameOnly) assert(!capture && !process.env.GRAPHICS_PAIR)
-const selected = process.env.GRAPHICS_ONLY?.split(',').filter(Boolean)
 if (selected?.includes('duel')) {
   // Supply the identical 30 Hz approach, swipe, stomp and throw to
   // both renderers. Advance Battle outside the browser timing loop.
-  assert(!capture && !process.env.GRAPHICS_PAIR)
+  assert(!process.env.GRAPHICS_MOVIE)
   const { s, poses } = studies(route).watch
   setupDuel(s)
   const start = s.now
@@ -347,10 +363,15 @@ if (import.meta.main) {
       await pairedRuns(page, server.resolvedUrls.local[0], pair, cases, errors, results, label)
     } else {
       await page.goto(server.resolvedUrls.local[0])
-      await page.waitForFunction(() => window.booted(), null, {
-        polling: 100,
-        timeout: smoke ? 90000 : 30000,
-      })
+      try {
+        await page.waitForFunction(() => window.booted(), null, {
+          polling: 100,
+          timeout: smoke ? 90000 : 30000,
+        })
+      } catch (e) {
+        assert.deepEqual(errors, [])
+        throw e
+      }
       const report = {}
       if (capture) {
         await page.addStyleTag({
@@ -372,9 +393,16 @@ if (import.meta.main) {
           assert(counts.calls > 0 && counts.triangles > 0)
           assert.equal(counts.width, viewport.width)
           assert.equal(counts.height, viewport.height)
-          for (const n of walk ? [60, 120, 180, 240, 300] : [0]) {
-            const id = walk ? key + '-' + n : key
-            if (walk) Object.assign(counts, await page.evaluate((i) => window.travel(i), n))
+          // Frame counts include the warm-up. Sample the wind-up, slash,
+          // raised boot, landing, coal in hand, flight and impact.
+          const stops = data.fight
+            ? [150, 172, 240, 259, 308, 319, 329, 340]
+            : walk
+              ? [60, 120, 180, 240, 300]
+              : [0]
+          for (const n of stops) {
+            const id = n ? key + '-' + n : key
+            if (n) Object.assign(counts, await page.evaluate((i) => window.travel(i), n))
             assert.deepEqual(errors, [])
             report[id] = { ...counts }
             await page.screenshot({ path: join(results, label, id + '.png') })

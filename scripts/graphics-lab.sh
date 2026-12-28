@@ -37,6 +37,21 @@ run_group() {
         bash scripts/browser.sh forest "$before" reference
       GRAPHICS_HEIGHT=2160 GRAPHICS_CAPTURE=all EVIDENCE_DIR="$home/native" \
         bash scripts/browser.sh forest "$after" final ;;
+    details)
+      # Keep close-ups and attack frames out of the 14-view gallery.
+      for height in 1080 2160; do
+        for side in before after; do
+          GRAPHICS_HEIGHT=$height GRAPHICS_ONLY=duel,skate,lantern GRAPHICS_CAPTURE=all \
+            EVIDENCE_DIR="$home/details/$height" bash scripts/browser.sh forest "${!side}" "$side"
+        done
+      done ;;
+    duel)
+      GRAPHICS_ONLY=duel GRAPHICS_UNCAPPED=1 FOREST_PAIRS=6 EVIDENCE_DIR="$home/duel" \
+        node tests/forest-compare.mjs "$before" "$after"
+      for height in 1080 2160; do
+        GRAPHICS_ONLY=duel GRAPHICS_HEIGHT=$height FOREST_PAIRS=4 EVIDENCE_DIR="$home/duel-$height" \
+          node tests/forest-compare.mjs "$before" "$after"
+      done ;;
     textures)
       EVIDENCE_DIR="$home/codec" node tests/texture-study.mjs
       GRAPHICS_PNG="$home/codec" GRAPHICS_CAPTURE=all EVIDENCE_DIR="$home/gallery" \
@@ -94,7 +109,7 @@ run_group() {
 }
 
 if [[ $group == all ]]; then
-  for step in stills movie paired matched control uncapped scale display pacing live entry visibility; do
+  for step in stills details movie paired matched control uncapped duel scale display pacing live entry visibility; do
     run_group "$step"
   done
 else

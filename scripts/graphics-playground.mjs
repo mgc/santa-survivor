@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { existsSync } from 'node:fs'
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises'
 import { dirname, join, resolve } from 'node:path'
 import { unzipSync } from 'fflate'
 import { build } from 'vite'
@@ -11,19 +11,25 @@ import { setupDuel } from '../lab/encounter.js'
 import { Shift } from '../src/game/shift.ts'
 import { studies } from '../tests/graphics-lab.mjs'
 
-const reference = '41ec3164d358832261b40a8b5c5134bea6a35001'
+// Parent of the first lighting change in the rewritten history. A local
+// revision argument also lets a new lab compare with its own starting point.
+const revision = process.argv[2] ?? 'd4b3ecb047121130db22f9a251ea3133598a35a0'
+const reference = execFileSync(
+  'git',
+  ['rev-parse', '--verify', '--end-of-options', revision + '^{commit}'],
+  { encoding: 'utf8' },
+).trim()
+const maps = ['banks', 'horizon', 'needles', 'paint', 'relief', 'ripples', 'workshop']
+const textures = maps.map((map) => map + '.webp')
+const assets = execFileSync('git', ['ls-tree', '--name-only', reference, 'public/'], {
+  encoding: 'utf8',
+})
+  .split('\n')
+  .filter((path) => path === 'public/paint.png' || textures.includes(path.slice(7)))
 const source = unzipSync(
   execFileSync(
     'git',
-    [
-      'archive',
-      '--format=zip',
-      reference,
-      'src',
-      'art/sun.json',
-      'public/models',
-      'public/paint.png',
-    ],
+    ['archive', '--format=zip', reference, 'src', 'art/sun.json', 'public/models', ...assets],
     { maxBuffer: 64 * 1024 * 1024 },
   ),
 )
@@ -40,7 +46,7 @@ const setups = studies((_, yaw, sled, round) => {
   Object.assign(s, { round, started: now - 60000 })
   Object.assign(s.players.me, { yaw, aim: yaw, face: yaw })
   return { s }
-})
+}, true)
 // Start just outside the former branch transition. A straight walk
 // takes both nearby spruces past the camera on the right of the pool.
 setups.spruce = structuredClone(setups.forest)
@@ -58,23 +64,22 @@ Object.assign(setups.christmas.s.players.me, { x: 18, z: 4.45 })
 setups.santa = structuredClone(setups.watch)
 setupDuel(setups.santa.s)
 
-const maps = ['banks', 'horizon', 'needles', 'paint', 'relief', 'ripples', 'workshop']
 const resources = {},
   aliases = {}
 async function loadAssets() {
   for (const [path, bytes] of Object.entries(source)) {
     if (!path.startsWith('public/') || path.endsWith('/')) continue
     const name = path.slice('public/'.length)
-    const old = 'original/' + name
-    resources[old] = Buffer.from(bytes).toString('base64')
-    if (!name.endsWith('.glb')) continue
-    const fresh = await readFile(path)
-    if (fresh.equals(bytes)) aliases['lab/' + name] = old
-    else resources['lab/' + name] = fresh.toString('base64')
+    resources['original/' + name] = Buffer.from(bytes).toString('base64')
   }
-  for (const map of maps) {
-    const name = map + '.webp'
-    resources['lab/' + name] = (await readFile(join('public', name))).toString('base64')
+  // Enumerate each side independently. The current scene also loads
+  // newer packs such as the cabin interior.
+  const models = (await readdir('public/models')).filter((file) => file.endsWith('.glb'))
+  for (const name of [...models.map((file) => 'models/' + file), ...textures]) {
+    const path = 'public/' + name
+    const fresh = await readFile(path)
+    if (source[path] && fresh.equals(source[path])) aliases['lab/' + name] = 'original/' + name
+    else resources['lab/' + name] = fresh.toString('base64')
   }
 }
 
@@ -103,7 +108,7 @@ try {
         enforce: 'pre',
         transform(code, id) {
           if (id.endsWith('/src/audio.ts'))
-            return 'export function audio(){return {play(){},music(){},fuse(){},ambience(){},reset(){}}}'
+            return "export const screams = ['silent']; export function audio(){return {play(){},music(){},fuse(){},ambience(){},reset(){}}}"
           if (id.endsWith('/src/models.ts')) {
             const root = id.startsWith(tmp.replaceAll('\\', '/')) ? 'original/' : 'lab/'
             return code.replaceAll('import.meta.env.BASE_URL', JSON.stringify(root))
@@ -131,6 +136,7 @@ try {
   const safe = (code) => code.replace(/<\/script/gi, '<\\/script')
   const style = await get('style.css')
   const html = (await get('index.html'))
+    .replace('<!-- revision -->', reference.slice(0, 7))
     .replace('/* style */', () => style)
     .replace(
       '<!-- sources -->',
