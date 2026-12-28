@@ -686,9 +686,9 @@ function snapshot(s: World) {
   received = performance.now()
   check?.packet(received, s.now)
   const prev = state
+  if (s.phase !== prev?.phase) rate.reset()
   if (coast && !s.sleds.some((v) => v.gliding && driver(v) === me.id)) coast = false
   state = s
-  if (s.phase !== prev?.phase) rate.reset()
   if (about.open && s.phase !== 'waiting') about.close()
   if (solo.open && (s.phase !== 'waiting' || online(s).length > 1)) solo.close()
   if (s.round !== round) {
