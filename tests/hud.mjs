@@ -247,22 +247,24 @@ try {
   t.pose(4, 2, 16)
   t.pose(5, 48, -35)
   await text('#labels > div:not(.bearing)', /Blue · \d+ m/)
-  await text('#labels .bearing.left', 'Gold')
   await text('#labels .bearing:not(.left)', 'Green')
-  await text('#labels .bearing', 'Violet')
   await text('#labels .bearing', 'Teal')
   await sizes(async () => {
-    assert.equal(await page.locator('#labels .swatch:visible').count(), 5)
-    assert.equal(await page.locator('#labels .i-arrow:visible').count(), 4)
+    assert.equal(
+      await page
+        .locator('#labels .bearing:visible')
+        .filter({ hasText: /Gold|Violet/ })
+        .count(),
+      0,
+    )
+    assert.equal(await page.locator('#labels .swatch:visible').count(), 3)
+    assert.equal(await page.locator('#labels .i-arrow:visible').count(), 2)
     await fit('#labels > div')
     await unobstructed('#labels > div,#clock,#order,#belt,#context')
   })
   await shot('across-valley')
-  const rear = page.locator('#labels .bearing').filter({ hasText: 'Violet' })
-  assert((await rear.boundingBox()).y > viewport.height * 0.75)
-  assert(
-    Math.abs(await rear.evaluate((el) => parseFloat(el.style.getPropertyValue('--turn')))) > 2.8,
-  )
+  t.pose(3, -49, -35)
+  await text('#labels .bearing.left', 'Gold')
   t.change((_, elves) => {
     elves[1].hp = elves[2].hp = 0
   })
@@ -274,7 +276,7 @@ try {
   })
   home.forEach(([x, z, yaw], i) => t.pose(i, x, z, yaw))
   await text('#labels > div:not(.bearing)', /^Violet$/)
-  mark('All five teammates stay visible across the valley, including behind and to either side')
+  mark('Two teammates behind have no arrows. Gold gets a left arrow on moving ahead.')
   await key('j')
   await text('#lesson', 'wood')
   mark('Six ready seats and the opening guide fit on screen')

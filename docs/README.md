@@ -137,7 +137,7 @@ All pinecones grow on branches. Pin a two-elf branch on the map at Holly Hollow,
 
 On days two through four, each morning has an **80% chance** of three crows roosting in the spruces above Timber Run. One arrow or shotgun hit kills a perched or flying crow for the rest of the day. With the bow, draw and aim near a bird. A green ring shows where the arrow should meet it. Release while the ring is green. The shotgun adjusts for height automatically. Listen for a caw and watch the wings fold. You can dodge, jump, turn sharply or guard. Each swoop can take **15 health** on Easy. There’s no mark on the snow. Head back down the trail to shake them off.
 
-Teammate names stay visible across the valley, even when you hide the guide. Arrows at the edge of the screen point toward elves outside your view. Beyond 8 metres, the labels also show the distance.
+Teammate names stay visible across the valley, even when you hide the guide. Arrows at the edge of the screen point toward offscreen teammates to either side or ahead of you. Teammates behind you have no arrows. Beyond 8 metres, the labels also show the distance.
 
 The camera rises when you carry a defense, sled kit or barrel. Turn to aim the preview, then press **E** to place it. A blocked placement keeps the item. There are two barrels in the yard and two at Split Crown. Approach an unlit one on foot and use **E** to move it. **X** drops it at your feet. When a fuse lights, get outside the ring or behind cover. The blast knocks down even a full-health elf.
 

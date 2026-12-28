@@ -565,9 +565,8 @@ export function dayView(camera: Camera, paper: { readonly current: Finish }) {
     const lift = q.y + (stacked ? 1.22 : q.hp ? 2.3 - 0.78 * seated : 1.1)
     if (tag(q, lift, name + health + toy + distance, cls, stacked)) return
 
-    // Use the world bearing even behind the camera, where projection flips.
-    // Extend the bearing to the HUD edge, then let the layout clear other labels.
     const angle = d === 0 ? (q.y >= p.y ? 0 : Math.PI) : diff(bearing(p, q), p.yaw)
+    if (d > 0 && Math.abs(angle) > Math.PI / 2) return
     const x = Math.sin(angle),
       y = -Math.cos(angle)
     const scale = 1 / Math.max(Math.abs(x), Math.abs(y))
