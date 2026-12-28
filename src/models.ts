@@ -24,6 +24,7 @@ export class Models {
   meshes = new Map<string, T.BufferGeometry>()
   private sunFaces = new Map<string, T.BufferAttribute>()
   painted = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide })
+  smooth = this.painted.clone()
   finished = this.painted.clone()
   wool = this.painted.clone()
   lit = new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide })
@@ -203,32 +204,15 @@ export class Models {
     relief.anisotropy = 2
     this.paint = paint
     paint.anisotropy = 4
-    this.painted.onBeforeCompile = (s) => {
-      s.uniforms.paint = { value: paint }
+    // Keep the shared winter lighting on faces without projecting the
+    // scenery's paint grain across the cheeks and animated features.
+    this.smooth.onBeforeCompile = (s) => {
       s.uniforms.daylight = this.daylight
-      s.vertexShader =
-        'varying vec3 brush;\n' +
-        s.vertexShader.replace(
-          '#include <begin_vertex>',
-          '#include <begin_vertex>\nbrush=transformed;',
-        )
       s.fragmentShader =
-        'uniform sampler2D paint;uniform float daylight; varying vec3 brush;\n' +
-        s.fragmentShader
-          .replace(
-            '#include <color_fragment>',
-            `
-   #include <color_fragment>
-   #ifndef EVERGREEN
-   vec3 ink=texture2D(paint,vec2(brush.x+.53*brush.z,brush.y+.41*brush.z)*.535).rgb-.5;
-   float dark=1.-smoothstep(.19,.65, diffuseColor.b);
-   diffuseColor.rgb*=1.+.32*ink.r+.12*ink.g+.57*dark*ink.b;
-   #endif
-   `,
-          )
-          .replace(
-            '#include <opaque_fragment>',
-            `
+        'uniform float daylight;\n' +
+        s.fragmentShader.replace(
+          '#include <opaque_fragment>',
+          `
     vec3 dir=normalize(vViewPosition);
     vec3 axis=normalize(mat3(viewMatrix)*vec3(-.85,.43,-.47));
     float edging=pow(max(0.,1.-abs(dot(normal,dir))),2.)*max(0.,dot(normal,axis)+.18);
@@ -237,9 +221,32 @@ export class Models {
     outgoingLight+=diffuseColor.rgb*vec3(.18,.094,.061)*(1.-.73*daylight);
     #include <opaque_fragment>
    `,
-          )
+        )
       winterAir(s)
       winterShadows(s)
+    }
+    this.painted.onBeforeCompile = (s, renderer) => {
+      this.smooth.onBeforeCompile(s, renderer)
+      s.uniforms.paint = { value: paint }
+      s.vertexShader =
+        'varying vec3 brush;\n' +
+        s.vertexShader.replace(
+          '#include <begin_vertex>',
+          '#include <begin_vertex>\nbrush=transformed;',
+        )
+      s.fragmentShader =
+        'uniform sampler2D paint; varying vec3 brush;\n' +
+        s.fragmentShader.replace(
+          '#include <color_fragment>',
+          `
+   #include <color_fragment>
+   #ifndef EVERGREEN
+   vec3 ink=texture2D(paint,vec2(brush.x+.53*brush.z,brush.y+.41*brush.z)*.535).rgb-.5;
+   float dark=1.-smoothstep(.19,.65, diffuseColor.b);
+   diffuseColor.rgb*=1.+.32*ink.r+.12*ink.g+.57*dark*ink.b;
+   #endif
+   `,
+        )
     }
     this.finished.onBeforeCompile = (shader, renderer) => {
       this.painted.onBeforeCompile(shader, renderer)

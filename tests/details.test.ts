@@ -452,6 +452,21 @@ test('A toy flashes once on completion, including direct handoff and the next qu
   assert.equal(frame(), 0)
 })
 
+test('Elf heads keep smooth shading and shadows through the local frost pass', () => {
+  for (const i of names.keys()) {
+    const rig = elf(new T.Scene(), m, i)
+    const head = rig.face!.head
+    const mark = visibility(m, rig)
+    assert.equal(head.material, m.smooth)
+    assert(head.castShadow && head.receiveShadow)
+    mark(true)
+    assert(head.material.stencilWrite)
+    assert.equal(head.material.onBeforeCompile, m.smooth.onBeforeCompile)
+    mark(false)
+    assert.equal(head.material, m.smooth)
+  }
+})
+
 test('Caps and capes animate independently in color, depth and frost without vertex uploads', () => {
   const poses = new Set<T.Vector4>()
   const keys = new Set<string>()

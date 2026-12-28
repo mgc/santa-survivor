@@ -50,7 +50,7 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
   const capName = style === 'original' ? 'Cap' + index : fittedCap(m, index)
   const cap = cloth(m.make(capName, torso, 0, 0, 0, 1, m.wool), true)
   const face =
-    style === 'original' ? null : buildFace(torso, cap.mesh, m.painted, index, style === 'light')
+    style === 'original' ? null : buildFace(torso, cap.mesh, m.smooth, index, style === 'light')
   const head = face?.neck ?? m.make('Head' + index, torso)
   const cape = cloth(m.make('Cape' + index, torso, 0, 0, 0, 1, m.wool), false)
   const shade = contact(root, 1.44, 1.02, 0.79)

@@ -186,7 +186,7 @@ export function holiday(m: Models, expressive = true) {
     const cap = m.make(expressive ? fittedCap(m, i) : 'Cap' + i, upper)
     const round = i % 3 === 2
     if (expressive) {
-      const guest = buildFace(upper, cap, m.painted, i)
+      const guest = buildFace(upper, cap, m.smooth, i)
       const pose = features.map((k) => (k === 'Grin' ? 0.68 : k === 'Smirk' ? 0.32 : 0))
       guest.apply({
         pose,
