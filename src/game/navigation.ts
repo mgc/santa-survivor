@@ -3,7 +3,7 @@ import { clear, free } from './movement.ts'
 import { limits } from './yard.ts'
 
 // Lightweight A* for attackers that lose sight around the cabin, across
-// a switchback or behind the pond. Terrain is static. Barricades are handled
+// a switchback or behind the stones. Terrain is static. Barricades are handled
 // in combat, where a creature can choose to attack one rather than walk through.
 type Node = Vec & { cost: number; rank: number; prev?: Node }
 const key = (p: Vec) => p.x + 256 * p.z

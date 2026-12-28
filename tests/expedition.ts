@@ -15,6 +15,7 @@ import {
   routes,
   east,
   fen,
+  pond,
   type Patch,
 } from '../src/game/yard.ts'
 import {
@@ -248,6 +249,8 @@ export class Expedition {
       const dir = forward((i * Math.PI) / 8)
       return { x: site.x + dir.x * 1.68, z: site.z + dir.z * 1.68 }
     })
+      // Collect wisps from the bank, with room to stop before the ice.
+      .filter((q) => site.item !== 'wisp' || dist(q, pond) >= pond.r + 0.85)
       .filter((q) => free(q, 0.48, this.s) && clear(q, site, site.id, this.s))
       .sort((a, b) => dist(a, p) - dist(b, p))
     assert(spots.length, site.id + ' has no reachable pickup')
@@ -451,12 +454,18 @@ export class Expedition {
         .filter((v) => v.item === 'wisp' && s.patches[v.id])
         .sort((a, b) => dist(a, p) - dist(b, p))[0]
       assert(q, 'Missing wild wisp')
+      // Cut back via the south bank when changing sides of the fen.
+      if (Math.abs(p.x - pond.x) > 1 && (p.x - pond.x) * (q.x - pond.x) < 0)
+        yield* this.go(id, fen)
       yield* this.patch(id, q)
       yield* this.press(id, 'e', {}, q)
       assert(p.hand?.kind === 'bundle' && p.hand.items.length === j + 1)
       this.wispPickup++
     }
-    yield* this.route(id, [...throughGate].reverse())
+    // Don't stop by the reeds if a predator is closing on the bank.
+    const back = [...throughGate].reverse()
+    if (s.enemies.some((e) => dist(e, fen) < 10)) back.shift()
+    yield* this.route(id, back)
     yield* this.unload(id)
     this.fenTrip = seconds(s.now - begin)
     this.wispTime = seconds(s.now - (s.deadline - tune.duskStart))

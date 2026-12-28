@@ -35,6 +35,7 @@ const names = [
   'shotgun',
   'rack',
   'sled',
+  'ice-creak',
   'snarl',
   'caw',
   'caw-rough',

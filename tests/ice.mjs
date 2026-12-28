@@ -41,8 +41,8 @@ try {
   await ready(crew)
   report.graphics = await gpu(red)
   await Promise.all([
-    place(red, -4.8, west.z, -Math.PI / 2, 24),
-    place(blue, -8.4, 6.1, -0.24, -15),
+    place(red, west.x + 8, west.z, -Math.PI / 2, 24),
+    place(blue, west.x + 4.35, west.z + 2.68, -0.24, -15),
   ])
   for (const a of crew)
     if ((await a.page.isVisible('#guide')) || (await a.page.isVisible('#lesson'))) await key(a, 'j')
@@ -76,7 +76,7 @@ try {
   await agree(crew, (a) => a.s.players[red.id].slip?.at > at)
   const again = red.p.x
   assert(rest - again > 2)
-  await until(() => red.p.x < -19 && !red.p.slip, 4000, 'reach snow')
+  await until(() => red.p.x < west.x - 6 && !red.p.slip, 4000, 'reach snow')
   await keys(red)
   await agree(crew, (a) => !a.s.players[red.id].slip && !a.s.players[red.id].iceSteps)
   report.west = { released, fall, rest, again, exit: red.p.x }
@@ -132,10 +132,10 @@ try {
 
   // A wolf commits to a bite on the west patch and overshoots its mark.
   await Promise.all([
-    place(red, -12.3, west.z, -Math.PI / 2, -42),
-    place(blue, -9.4, 6.65, -0.4, -32),
+    place(red, west.x + 0.45, west.z, -Math.PI / 2, -42),
+    place(blue, west.x + 3.35, west.z + 3.23, -0.4, -32),
   ])
-  room.change((s) => spawnEnemy(s, 'wolf', { x: -20, z: west.z }, 480))
+  room.change((s) => spawnEnemy(s, 'wolf', { x: west.x - 7.25, z: west.z }, 480))
   await agree(crew, (a) => a.s.enemies[0]?.attackAt && a.s.enemies[0].slide?.vx > 4)
   const bite = red.s.enemies[0].x
   await shot(blue, 'wolf')

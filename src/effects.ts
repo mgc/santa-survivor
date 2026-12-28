@@ -12,7 +12,7 @@ import { shotgunEffects } from './shotgun.ts'
 import { audio, screams } from './audio.ts'
 import { tallyCues } from './client/tally-timing.ts'
 import { elevation } from './game/terrain.ts'
-import { ice, onIce } from './game/ice.ts'
+import { ice, onIce, onPond } from './game/ice.ts'
 import { tune } from './game/rules.ts'
 import { live } from './game/world.ts'
 
@@ -71,7 +71,8 @@ export function effects(s: T.Scene) {
   const seen = new Set<number>()
   // Keep the rotation across days, even if the same elf falls every time.
   let nextScream = 0
-  let nextWarning = 0,
+  let nextCreak = 0,
+    nextWarning = 0,
     nextRustle = 0
   let previousRustle = ''
   let warning: AudioBufferSourceNode | undefined
@@ -129,7 +130,7 @@ export function effects(s: T.Scene) {
       events.clear()
       health.clear()
       if (dawn) seen.clear()
-      nextWarning = nextRustle = 0
+      nextCreak = nextWarning = nextRustle = 0
     },
     update(state: World, people: Elf[], now: number, dt: number, camera: T.Camera) {
       me = people[0]
@@ -287,6 +288,15 @@ export function effects(s: T.Scene) {
             sounds.play('clack', 0.19 * vol, 1.58, pan(p), 0, 0, 0.15)
           const hp = health.get(p.i) ?? 100
           health.set(p.i, p.hp)
+          // Only the first weighted step on the pond. A slide, jump or
+          // recovery on the same sheet does not count as another entry.
+          const foot = 'fen' + p.i
+          if (!onPond(p.x, p.z)) events.delete(foot)
+          else if (p.iceSteps && changed(foot, 1) && now >= nextCreak) {
+            const hear = 1 - T.MathUtils.smoothstep(dist(me, p), 10, 25)
+            sounds.play('ice-creak', 0.35 * vol * hear, 1.04 + p.i * 0.028, pan(p), 0, 0, 1.17)
+            nextCreak = now + 750
+          }
           // Use the confirmed fall time so replaying a predicted step
           // cannot trigger the landing twice.
           const slip = state.players[p.id]?.slip

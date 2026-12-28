@@ -69,6 +69,8 @@ function current(
       banks: { value: m.banks },
       inlay: { value: stones[0].inlay.color },
       shade: { value: shade },
+      contactAtlas: { value: m.shadows.texture },
+      snowCenter: { value: m.shadows.center },
       fen: { value: new T.Vector2(pond.x, pond.z) },
       creek: { value: new T.Vector2(bridge.x, bridge.z) },
     },
@@ -87,7 +89,8 @@ function current(
       uniform float time;
       uniform float night;
       uniform sampler2D paint,waves;
-      uniform sampler2D shade;
+      uniform sampler2D shade,contactAtlas;
+      uniform vec2 snowCenter;
       uniform vec2 fen;
       uniform vec2 creek;
       ${waterLight}
@@ -144,7 +147,11 @@ function current(
           float foam=.66+.213*cos(streak*29.+time*.721);
           lake+=vec3(.067,.115,.191)*smoothstep(2.232,3.79,streak)*foam;
         }
-        else lake*=1.-.47*smoothstep(5.02,6.229,length(w-fen));
+        else {
+          lake*=1.-.47*smoothstep(5.02,6.229,length(w-fen));
+          vec2 uv=(w-snowCenter)/${2 * m.shadows.half}.+.5;
+          lake*=1.-.9*texture2D(contactAtlas,uv).r;
+        }
         gl_FragColor=vec4(lake,1.);
         #include <colorspace_fragment>
         #include <fog_fragment>

@@ -1,10 +1,12 @@
+import { pond } from './terrain.ts'
+
 // The frozen puddles leave a snow lane between the two starter piles.
 // North is -Z. The ground mesh samples the same contour as the simulation.
 function patch(x: number, z: number, rx: number, rz: number, yaw: number) {
   return { x, z, rx, rz, cos: Math.cos(yaw), sin: Math.sin(yaw) }
 }
 export const icePatches = [
-  patch(-12.75, 3.42, 5.28, 3.33, -0.28),
+  patch(-14.75, 18.15, 5.28, 3.33, -0.28),
   patch(12.35, 5.75, 5.39, 2.11, -0.145),
 ]
 
@@ -30,7 +32,9 @@ export function iceEdge(x: number, z: number) {
     0.09 * Math.sin(3.2 * x - 2.83 * z)
   )
 }
-export const onIce = (x: number, z: number) => iceEdge(x, z) <= 0
+export const onPond = (x: number, z: number) =>
+  (x - pond.x) ** 2 + (z - pond.z) ** 2 <= pond.r ** 2
+export const onIce = (x: number, z: number) => onPond(x, z) || iceEdge(x, z) <= 0
 
 export const ice = {
   steps: 3,

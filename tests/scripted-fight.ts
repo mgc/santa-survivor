@@ -117,7 +117,7 @@ export function fight(t: Trial, limit = 750, hold = 0) {
         // Circle back onto the line after a throw. Running straight across
         // the middle leaves no space to dodge the following sweep. Flank
         // him on either side of the lane when defending a turret.
-        const flank = s.defenses.some((v) => v.kind === 'turret') ? 0.5 : 0.74
+        const flank = s.defenses.some((v) => v.kind === 'turret') ? 0.5 : 0.75
         const desired = Math.PI * (flank + (2 * p.i) / players.length)
         const angle = bearing(target, p)
         const formation = forward(angle + clamp(diff(desired, angle), -0.5, 0.5))

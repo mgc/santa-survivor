@@ -147,7 +147,16 @@ export function bridgeRise(x: number) {
   const a = (x - bridge.x) / bridge.w
   return bridge.h + 1.27 * Math.max(0, 1 - a * a)
 }
+// The fen has two surfaces. Keep the original submerged basin for the
+// snow mesh and stand on the level sheet wherever it covers the bank.
+export function nearPond(x: number, z: number) {
+  return Math.abs(x - pond.x) < pond.r + 2 && Math.abs(z - pond.z) < pond.r + 2
+}
 export function elevation(x: number, z: number) {
+  const h = groundElevation(x, z)
+  return nearPond(x, z) ? Math.max(pond.h, h) : h
+}
+export function groundElevation(x: number, z: number) {
   const edge = Math.max(Math.abs(x) - 21, -z - 12, z - 22)
   if (edge <= 0) {
     const outside = Math.max(deck.left - x, x - deck.right, deck.north - z, z - deck.south)

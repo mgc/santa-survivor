@@ -5,11 +5,12 @@ import { beforeStep, MotionStream } from '../src/coop/motion.ts'
 import { spawnEnemy } from '../src/game/combat.ts'
 import { hurt } from '../src/game/damage.ts'
 import type { Vec } from '../src/game/geometry.ts'
-import { ice, icePatches, onIce } from '../src/game/ice.ts'
+import { ice, icePatches, onIce, onPond } from '../src/game/ice.ts'
 import { target } from '../src/game/interaction.ts'
 import { free, speed } from '../src/game/movement.ts'
 import { stepLength, tune } from '../src/game/rules.ts'
-import { spawn } from '../src/game/yard.ts'
+import { elevation, groundElevation, pond } from '../src/game/terrain.ts'
+import { cabin, spawn, wood } from '../src/game/yard.ts'
 import type { Sled } from '../src/game/world.ts'
 import { snowHeight } from '../src/snow.ts'
 import { Trial } from './simulation.ts'
@@ -27,6 +28,8 @@ function travel(t: Trial, x: number, ticks = 1, z = 0) {
 
 test('two level, walkable sheets leave snow at spawn and up the central lane', () => {
   assert.equal(icePatches.length, 2)
+  assert(west.x < wood.x && west.z > wood.z + 6)
+  assert(onIce(-15, 18) && !onIce(cabin.x, 3.42))
   for (const p of spawn) assert(!onIce(p.x, p.z))
   for (let z = -3; z < 16; z += 0.25) {
     for (const x of [-5, 0, 5]) assert(!onIce(x, z))
@@ -39,6 +42,37 @@ test('two level, walkable sheets leave snow at spawn and up the central lane', (
     assert(!onIce(p.x, p.z + 5))
     assert(!onIce(p.x, p.z - 5))
   }
+})
+
+test('the fen is level and walkable above the original submerged basin', () => {
+  assert(groundElevation(pond.x, pond.z) < pond.h - 0.5)
+  for (let i = 0; i < 24; i++) {
+    const a = (Math.PI * i) / 12
+    for (let r = 0; r < 7; r += 0.25) {
+      const x = pond.x + r * Math.cos(a)
+      const z = pond.z + r * Math.sin(a)
+      assert.equal(onIce(x, z), r <= pond.r)
+      assert(free({ x, z }, 0.79))
+      if (onPond(x, z)) {
+        assert.equal(elevation(x, z), pond.h)
+        assert.equal(snowHeight(x, z), pond.h)
+      }
+    }
+  }
+})
+
+test('walking out from the wisp bank gives the same three strides and recovery', () => {
+  const t = new Trial()
+  const p = t.by('a', pond, 0, 8)
+  const falls: number[] = []
+  for (let i = 0; i < 114; i++) {
+    const up = !p.slip
+    travel(t, 0, 1, -1)
+    if (up && p.slip) falls.push(p.z)
+  }
+  assert.equal(falls.length, 2)
+  assert(Math.abs(pond.z + pond.r - falls[0] - 3 * stepLength(tune.speed)) < 0.4)
+  assert(!p.slip && !p.iceSteps && p.z < pond.z - pond.r)
 })
 
 test('a sharp turn and a release keep entry momentum on ice, with normal grip on the snow', () => {

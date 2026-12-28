@@ -214,7 +214,6 @@ export const obstacles: Obstacle[] = [
   ...flags.map(([x, z]) => circle(x, z, 0.19, 3.2, 'post')),
   ...cliffs.map(([x, z, w, d, h]) => box(x, z, w, d, h)),
   ...runes.map(([x, z, r]) => circle(x, z, r * 0.92, r * 2.55)),
-  circle(pond.x, pond.z, pond.r, 0.21),
   box(bridge.x, bridge.z - 9.65, 4.64, 7.36, 0.93),
   box(bridge.x, bridge.z + 9.65, 4.64, 7.36, 0.93),
   box(crane.x, crane.z, 1.74, 1.45, 5.7),
