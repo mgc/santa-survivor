@@ -5,6 +5,21 @@ import { clamp, type Vec } from './geometry.ts'
 export const deck = { left: -3.5, right: 15.5, north: -11.5, south: -3.25, h: 0.15 }
 export const pond = { x: 55, z: -48, r: 5.85, h: 3.29 }
 export const bridge = { x: -37, z: -10, w: 5, d: 2.7, h: 0.67 }
+// The water mesh extends under the banks. Only the exposed channel
+// between the stone sides and the snow is slippery.
+export const creek = { x: bridge.x, z: bridge.z, w: 3.43, d: 13.05, h: bridge.h - 0.939 }
+// Offsets from the bridge, width and height. Keep a channel through
+// the middle and leave space for broken ice around the snow caps.
+export const creekRocks = [
+  [-2.51, -7.912, 0.846, 0.911],
+  [-2.162, -8.991, 0.517, 0.476],
+  [2.64, -11.23, 0.859, 0.751],
+  [2.37, -10.337, 0.479, 0.497],
+  [-2.52, 7.877, 0.831, 0.743],
+  [2.63, 9.628, 0.956, 0.891],
+  [2.108, 9.294, 0.422, 0.546],
+  [-2.34, 12.442, 0.719, 0.842],
+] as const
 export const limits = { left: -70, right: 70, north: -100, south: 27 }
 export const west = { x: -23, z: 0 }
 export const east = { x: 23, z: 1 }
@@ -147,7 +162,20 @@ export function bridgeRise(x: number) {
   const a = (x - bridge.x) / bridge.w
   return bridge.h + 1.27 * Math.max(0, 1 - a * a)
 }
+// Keep the submerged bed for the snow mesh. Feet, runners and the
+// camera use the level sheet wherever it covers the bank.
+export function nearPond(x: number, z: number) {
+  return Math.abs(x - pond.x) < pond.r + 2 && Math.abs(z - pond.z) < pond.r + 2
+}
+export function surfaceHeight(x: number, z: number, h: number) {
+  if (nearPond(x, z)) return Math.max(pond.h, h)
+  if (Math.abs(x - creek.x) < 5 && Math.abs(z - creek.z) < 16) return Math.max(creek.h, h)
+  return h
+}
 export function elevation(x: number, z: number) {
+  return surfaceHeight(x, z, groundElevation(x, z))
+}
+export function groundElevation(x: number, z: number) {
   const edge = Math.max(Math.abs(x) - 21, -z - 12, z - 22)
   if (edge <= 0) {
     const outside = Math.max(deck.left - x, x - deck.right, deck.north - z, z - deck.south)
@@ -169,7 +197,9 @@ export function elevation(x: number, z: number) {
       dz = Math.abs(z - bridge.z)
     y += (bridge.h - y) * smooth(12, 6, dx) * smooth(16, 6, dz)
     if (dx <= bridge.w && dz <= bridge.d) return bridgeRise(x)
-    y -= 1.58 * smooth(5, 3.6, dx) * smooth(17, 13, dz)
+    // Roll down from the trail into the water, keeping a submerged
+    // shelf under the shallow southern end even as the ground rises.
+    y -= Math.max(1.58, y - creek.h + 0.49) * smooth(5, 3, dx) * smooth(16, 13, dz)
   }
   if (x > 30 && z < -23 && z > -73) {
     const d = Math.sqrt((x - pond.x) ** 2 + (z - pond.z) ** 2)

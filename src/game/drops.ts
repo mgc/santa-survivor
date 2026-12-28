@@ -43,8 +43,14 @@ export function harvestDrop(s: World, p: Elf, patch: Patch) {
   s.dropped.push({ ...piece, ...landing(p, p, s, clearOfLog) })
 }
 
-export function landing(p: Pick<Elf, 'aim'>, q: Vec, s: World, allowed?: (spot: Vec) => boolean) {
-  for (const r of [1.14, 0.85, 0.58, 0.32, 0.15]) {
+export function landing(
+  p: Pick<Elf, 'aim'>,
+  q: Vec,
+  s: World,
+  allowed?: (spot: Vec) => boolean,
+  radii = [1.14, 0.85, 0.58, 0.32, 0.15],
+) {
+  for (const r of radii) {
     for (let i = 0; i < 32; i++) {
       const dir = forward(p.aim + 1.67 + i * 2.39996)
       const spot = { x: q.x + dir.x * r, z: q.z + dir.z * r }

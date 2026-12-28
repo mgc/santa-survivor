@@ -214,9 +214,9 @@ export const obstacles: Obstacle[] = [
   ...flags.map(([x, z]) => circle(x, z, 0.19, 3.2, 'post')),
   ...cliffs.map(([x, z, w, d, h]) => box(x, z, w, d, h)),
   ...runes.map(([x, z, r]) => circle(x, z, r * 0.92, r * 2.55)),
-  circle(pond.x, pond.z, pond.r, 0.21),
-  box(bridge.x, bridge.z - 9.65, 4.64, 7.36, 0.93),
-  box(bridge.x, bridge.z + 9.65, 4.64, 7.36, 0.93),
+  // Keep both masonry railings solid from the deck and the ice.
+  box(bridge.x, bridge.z - 2.46, bridge.w, 0.27, 0.93),
+  box(bridge.x, bridge.z + 2.46, bridge.w, 0.27, 0.93),
   box(crane.x, crane.z, 1.74, 1.45, 5.7),
   circle(arch.x - arch.halfSpan, arch.z, 0.91, 10, 'arch'),
   circle(arch.x + arch.halfSpan, arch.z, 0.91, 10, 'arch'),
@@ -264,6 +264,11 @@ let seed = 192013
 function roll() {
   return (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
 }
+// The banks shade the snow and keep the forest clear of the channel.
+// Elves can walk down them, so only the rails are solid obstacles.
+export const creekBanks = [-1, 1].map((side) =>
+  box(bridge.x, bridge.z + side * 9.65, 4.64, 7.36, 0.93),
+)
 for (let i = 0; i < 1680; i++) {
   const x = limits.left + roll() * (limits.right - limits.left),
     z = limits.north + roll() * (limits.south - limits.north)
@@ -276,6 +281,7 @@ for (let i = 0; i < 1680; i++) {
   )
     continue
   if (clearings.some((p) => (x - p.x) ** 2 + (z - p.z) ** 2 < 12.25)) continue
+  if (creekBanks.some((o) => gap({ x, z }, o) < 3.47)) continue
   if (obstacles.some((o) => gap({ x, z }, o) < 3.47)) continue
   const size = 0.8 + roll() * 0.79
   fir(x, z, size)
@@ -301,6 +307,7 @@ for (let i = 0; i < 400; i++) {
     z = -15.8 - roll() * 28
   if (trailDistance(x, z) < 4.24 || clearings.some((p) => (x - p.x) ** 2 + (z - p.z) ** 2 < 9.49))
     continue
+  if (creekBanks.some((o) => gap({ x, z }, o) < 2.28)) continue
   if (obstacles.some((o) => gap({ x, z }, o) < 2.28)) continue
   const size = 0.667 + roll() * 0.747
   fir(x, z, size)

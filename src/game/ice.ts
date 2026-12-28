@@ -1,10 +1,15 @@
+import { bridge, creek, pond } from './terrain.ts'
+import type { Vec } from './geometry.ts'
+import type { Elf } from './player.ts'
+import type { World } from './world.ts'
+
 // The frozen puddles leave a snow lane between the two starter piles.
 // North is -Z. The ground mesh samples the same contour as the simulation.
 function patch(x: number, z: number, rx: number, rz: number, yaw: number) {
   return { x, z, rx, rz, cos: Math.cos(yaw), sin: Math.sin(yaw) }
 }
 export const icePatches = [
-  patch(-12.75, 3.42, 5.28, 3.33, -0.28),
+  patch(-14.75, 18.15, 5.28, 3.33, -0.28),
   patch(12.35, 5.75, 5.39, 2.11, -0.145),
 ]
 
@@ -30,10 +35,47 @@ export function iceEdge(x: number, z: number) {
     0.09 * Math.sin(3.2 * x - 2.83 * z)
   )
 }
-export const onIce = (x: number, z: number) => iceEdge(x, z) <= 0
+export const onPond = (x: number, z: number) => (x - pond.x) ** 2 + (z - pond.z) ** 2 <= pond.r ** 2
+export const onIce = (x: number, z: number) => !!weakIce(x, z) || iceEdge(x, z) <= 0
+
+// The rim only breaks once. Each plunge has its own time and occupant.
+export type IceHole = Vec & { openedAt: number; at: number; victim: string }
+export const sheets = ['fen', 'hollowNorth', 'hollowSouth'] as const
+export type Sheet = (typeof sheets)[number]
+export type IceHoles = Partial<Record<Sheet, IceHole>>
+
+export function weakIce(x: number, z: number): Sheet | undefined {
+  if (onPond(x, z)) return 'fen'
+  const dz = z - creek.z
+  if (Math.abs(x - creek.x) <= creek.w && Math.abs(dz) > bridge.d && Math.abs(dz) <= creek.d)
+    return dz < 0 ? 'hollowNorth' : 'hollowSouth'
+}
+
+// Actors can approach from dry ground. The bridge separates the two
+// stretches of creek, and the fen is on the other side of the valley.
+export function nearbyHole(s: World, p: Vec) {
+  return s.iceHoles[p.x > 0 ? 'fen' : p.z < bridge.z ? 'hollowNorth' : 'hollowSouth']
+}
+
+export function occupiedHole(s: { iceHoles: IceHoles }, id: string) {
+  for (const sheet of sheets) {
+    const hole = s.iceHoles[sheet]
+    if (hole?.victim === id) return hole
+  }
+}
+export function freezing(s: World, id: string) {
+  return !!occupiedHole(s, id)
+}
+// Keep the exit with the rescued elf. Another player can fall in before
+// a distant peer has even received the rescue.
+export function icePose(s: { iceHoles: IceHoles }, p: Pick<Elf, 'id' | 'iceExit'>) {
+  return occupiedHole(s, p.id) ?? p.iceExit
+}
 
 export const ice = {
   steps: 3,
+  holeRadius: 0.77,
+  fractureTime: 120,
   landing: 230,
   fallTime: 520,
   riseTime: 310,
@@ -47,6 +89,17 @@ export const ice = {
   sledDrag: 0.14,
   enemyGrip: 3.4,
   enemyDrag: 1.45,
+}
+
+export function inOpening(p: Elf, hole: IceHole) {
+  return (
+    p.hp > 0 &&
+    !p.on &&
+    !p.sled &&
+    !p.y &&
+    !p.vy &&
+    (p.x - hole.x) ** 2 + (p.z - hole.z) ** 2 <= ice.holeRadius ** 2
+  )
 }
 
 export type Velocity = { vx: number; vz: number }

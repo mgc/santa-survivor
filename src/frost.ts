@@ -3,6 +3,30 @@ import { plumeLayer } from './plume.ts'
 
 const smooth = T.MathUtils.smoothstep
 
+// Short, uneven puffs just above the waterline. Each one expands
+// away from the elf's mouth as their shoulders shiver.
+export function coldBreath(parent: T.Group) {
+  const clock = { value: 0 }
+  const puffs = [0, 72, 147, 539, 609]
+  const layer = plumeLayer(parent, clock, puffs.length)
+  return (age: number) => {
+    if (age < 610) {
+      layer.mesh.visible = false
+      return
+    }
+    clock.value = age * 0.001
+    let n = 0
+    for (let i = 0; i < puffs.length; i++) {
+      const t = (((age - 610) % 1720) - puffs[i]) / 721
+      if (t < 0 || t > 1) continue
+      const opacity = smooth(t, 0, 0.13) * (1 - smooth(t, 0.21, 1))
+      layer.origins.setXYZW(n, 0.091 * t, 1.35 + 0.261 * t * t, -0.39 - 0.47 * t, 0.073 + 0.236 * t)
+      layer.colors.setXYZW(n++, i * 0.32, -0.15, 0.29 * opacity, 1)
+    }
+    layer.show(n)
+  }
+}
+
 // Leave the vapour in the air where he exhaled it. The two jets come
 // from the mask, so the breath separates as he turns to follow a player.
 export function winterBreath(parent: T.Group, hood: T.Object3D) {

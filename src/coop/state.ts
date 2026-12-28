@@ -1,6 +1,7 @@
 import { Counter } from '@automerge/automerge'
 import { ingredientIds, type Ingredient } from '../game/items.ts'
-import { newElf, pin, type Elf } from '../game/player.ts'
+import { newElf, pin, stopAt, type Elf } from '../game/player.ts'
+import { icePose, type IceHole } from '../game/ice.ts'
 import type { Enemy, World } from '../game/world.ts'
 import type { Shift } from '../game/shift.ts'
 import { match, toysOutsideMill } from '../game/orders.ts'
@@ -24,10 +25,27 @@ function member({
   pushing,
   hitAt,
   healAt,
+  iceExit,
   trap,
   knock,
 }: Elf) {
-  return { id, i, connected, ready, hand, pack, hp, on, sled, pushing, hitAt, healAt, trap, knock }
+  return {
+    id,
+    i,
+    connected,
+    ready,
+    hand,
+    pack,
+    hp,
+    on,
+    sled,
+    pushing,
+    hitAt,
+    healAt,
+    iceExit,
+    trap,
+    knock,
+  }
 }
 function shared(s: World) {
   const {
@@ -78,6 +96,7 @@ function shared(s: World) {
   }
 }
 type Shared = ReturnType<typeof shared>
+type LegacyHole = Omit<IceHole, 'openedAt'> & { exit?: Elf['iceExit'] }
 type Counts<T> = { [K in keyof T]: Counter }
 type Creature = Pick<Enemy, 'id' | 'kind' | 'maxHp'> & { damage: Counter }
 export type GameDoc = {
@@ -368,6 +387,17 @@ export class Projection {
       w = plain(doc.world),
       reset = first || w.round !== s.round
     const dawn = reset && (w.phase === 'working' || w.phase === 'siege')
+    const storedHoles = w.iceHoles
+    if (!storedHoles) {
+      w.iceHoles = {}
+      // Preserve an active rescue in a room from the single-pond build.
+      const old = (w as Shared & { iceHole?: LegacyHole }).iceHole
+      if (old) {
+        const { x, z, at, victim, exit } = old
+        w.iceHoles.fen = { x, z, at, openedAt: at, victim: exit ? '' : victim }
+        if (exit && w.players[victim]) w.players[victim].iceExit = exit
+      }
+    }
     const players: World['players'] = {}
     for (const q of Object.values(w.players)) {
       const prev = s.players[q.id],
@@ -385,8 +415,10 @@ export class Projection {
       // the derived seat height and runner velocity along with the claim.
       if (p.sled && p.sled !== q.sled) dismount(s, p)
       if ((dawn || !prev) && w.trial) positionForPractice(p, w.trial.kind)
-      // Poses normally belong to their seat. A knockdown transfers the
-      // landing once, even when the unreliable motion stream arrives late.
+      // Poses normally belong to their seat. Apply each shared landing
+      // once. A new trap or knockdown takes priority over an old rescue.
+      const spot = icePose(w, q)
+      if (spot && (first || spot.at !== icePose(s, p)?.at)) stopAt(p, spot)
       if (q.knock && p.knock?.id !== q.knock.id)
         Object.assign(p, q.knock.to, { vx: 0, vy: 0, vz: 0, y: 0 })
       if (q.trap && q.trap.until > now && q.trap.until !== p.trap?.until) pin(p, q.trap)
@@ -501,6 +533,10 @@ export class Projection {
     }
     if (w.fold && !s.fold) this.previous.fold = w.fold
     // Create missing maps before diffing individual cuts in an older room.
+    if (!storedHoles) {
+      this.previous.iceHoles = storedHoles
+      for (const q of Object.values(this.previous.players)) q.iceExit = null
+    }
     if (!w.timber) this.previous.timber = w.timber
     if (!w.axeStrokes) this.previous.axeStrokes = w.axeStrokes
     this.previous.patches = w.patches

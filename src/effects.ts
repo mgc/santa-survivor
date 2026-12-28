@@ -12,7 +12,7 @@ import { shotgunEffects } from './shotgun.ts'
 import { audio, screams } from './audio.ts'
 import { tallyCues } from './client/tally-timing.ts'
 import { elevation } from './game/terrain.ts'
-import { ice, onIce } from './game/ice.ts'
+import { ice, nearbyHole, onIce, sheets, weakIce } from './game/ice.ts'
 import { tune } from './game/rules.ts'
 import { live } from './game/world.ts'
 
@@ -71,7 +71,8 @@ export function effects(s: T.Scene) {
   const seen = new Set<number>()
   // Keep the rotation across days, even if the same elf falls every time.
   let nextScream = 0
-  let nextWarning = 0,
+  let nextCreak = 0,
+    nextWarning = 0,
     nextRustle = 0
   let previousRustle = ''
   let warning: AudioBufferSourceNode | undefined
@@ -129,7 +130,7 @@ export function effects(s: T.Scene) {
       events.clear()
       health.clear()
       if (dawn) seen.clear()
-      nextWarning = nextRustle = 0
+      nextCreak = nextWarning = nextRustle = 0
     },
     update(state: World, people: Elf[], now: number, dt: number, camera: T.Camera) {
       me = people[0]
@@ -274,6 +275,23 @@ export function effects(s: T.Scene) {
         for (const d of state.defenses)
           if (d.kind === 'trap' && now - d.fireAt < 510 && changed('trap' + d.id, d.fireAt))
             sounds.play('strike', 0.24 * close(d), 0.85, pan(d), 0, 0, 0.31)
+        for (const sheet of sheets) {
+          const hole = state.iceHoles[sheet]
+          if (!hole?.victim || now - hole.at >= 550 || !changed('ice-break' + sheet, hole.at))
+            continue
+          const hear = 1 - T.MathUtils.smoothstep(dist(me, hole), 14, 36)
+          if (!hear) continue
+          // Skip the sharp crack and play just the splash on re-entry.
+          const first = hole.at === hole.openedAt
+          sounds.play(
+            'ice-break',
+            0.58 * close(hole) * hear,
+            first ? 1 : 0.91,
+            pan(hole),
+            0,
+            first ? 0 : 0.146,
+          )
+        }
         for (const p of people) {
           const vol = close(p),
             y = elevation(p.x, p.z) + p.y
@@ -287,10 +305,24 @@ export function effects(s: T.Scene) {
             sounds.play('clack', 0.19 * vol, 1.58, pan(p), 0, 0, 0.15)
           const hp = health.get(p.i) ?? 100
           health.set(p.i, p.hp)
+          // Only the first weighted step on weak ice. A slide, jump or
+          // recovery on the same sheet does not count as another entry.
+          const foot = 'creak' + p.i
+          if (!weakIce(p.x, p.z)) events.delete(foot)
+          else if (p.iceSteps && changed(foot, 1) && now >= nextCreak && dist(me, p) < 25) {
+            const hear = 1 - T.MathUtils.smoothstep(dist(me, p), 10, 25)
+            sounds.play('ice-creak', 0.35 * vol * hear, 1.04 + p.i * 0.028, pan(p), 0, 0, 1.17)
+            nextCreak = now + 750
+          }
           // Use the confirmed fall time so replaying a predicted step
           // cannot trigger the landing twice.
           const slip = state.players[p.id]?.slip
-          if (slip && now - slip.at < ice.landing && changed('slip' + p.i, slip.at)) {
+          if (
+            slip &&
+            (!slip.water || nearbyHole(state, slip.water)) &&
+            now - slip.at < ice.landing &&
+            changed('slip' + p.i, slip.at)
+          ) {
             rustle(0.18 * vol, pan(p), 1.29)
             const delay = (ice.landing - (now - slip.at)) / 1000
             sounds.play('wallop', 0.31 * vol, 1.24, pan(p), delay, 0, 0.33)

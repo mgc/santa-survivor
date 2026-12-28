@@ -32,7 +32,7 @@ import { recipes } from '../game/recipes.ts'
 import { tune } from '../game/rules.ts'
 import { slapTarget } from '../game/slap.ts'
 import { elevation } from '../game/terrain.ts'
-import { ice } from '../game/ice.ts'
+import { freezing, ice } from '../game/ice.ts'
 import { slipPose } from '../stride.ts'
 import type { Sled, World } from '../game/world.ts'
 import { chest, mill, spawn, tree, wrap } from '../game/yard.ts'
@@ -181,7 +181,7 @@ function directions(
   q?: Target,
   swinging = false,
 ) {
-  if (p.slip || trapped(p, s.now))
+  if (p.slip || trapped(p, s.now) || freezing(s, p.id))
     return line(key('M', 'Map'), key('H', 'Help'), muted ? icon('muted') : '')
   const station = stationAt(p, s)
   const sled = q?.kind === 'sled' ? undefined : nearestSled(s, p)
@@ -552,9 +552,12 @@ export function dayView(camera: Camera, paper: { readonly current: Finish }) {
     put(node, x, y, true, offset)
     return !node.hidden
   }
-  function teammate(p: Elf, q: Elf, stacked: boolean, cls: string, now: number) {
+  function teammate(p: Elf, q: Elf, stacked: boolean, cls: string, s: World) {
+    const now = s.now
     const d = dist(p, q)
-    const name = swatch(q) + q.name + (!q.hp ? ' · Down' : trapped(q, now) ? ' · Trapped' : '')
+    const cold = freezing(s, q.id)
+    const status = cold ? ' · Freezing' : !q.hp ? ' · Down' : trapped(q, now) ? ' · Trapped' : ''
+    const name = swatch(q) + q.name + status
     const distance = d > 8 ? ' · ' + Math.ceil(d) + ' m' : ''
     const health =
       q.hp < 100 && q.hp
@@ -562,7 +565,7 @@ export function dayView(camera: Camera, paper: { readonly current: Finish }) {
         : ''
     const toy = isToy(q.hand) ? icon(itemIcon(q.hand)) : ''
     const seated = q.slip ? slipPose(q, now).down : 0
-    const lift = q.y + (stacked ? 1.22 : q.hp ? 2.3 - 0.78 * seated : 1.1)
+    const lift = q.y + (stacked ? 1.22 : q.hp ? 2.3 - 0.78 * seated : cold ? 1.46 : 1.1)
     if (tag(q, lift, name + health + toy + distance, cls, stacked)) return
 
     const angle = d === 0 ? (q.y >= p.y ? 0 : Math.PI) : diff(bearing(p, q), p.yaw)
@@ -586,8 +589,8 @@ export function dayView(camera: Camera, paper: { readonly current: Finish }) {
         p,
         q,
         !!q.on || !!above(s, q),
-        !q.hp ? 'down' : risk?.has(q.id) ? 'exposed' : '',
-        s.now,
+        freezing(s, q.id) ? 'freezing' : !q.hp ? 'down' : risk?.has(q.id) ? 'exposed' : '',
+        s,
       )
     }
     const shown = new Set<string>()
@@ -673,15 +676,17 @@ export function dayView(camera: Camera, paper: { readonly current: Finish }) {
           q.revive.hitAt === p.hitAt &&
           s.now - q.revive.at < tune.reviveHold + tune.inputTimeout,
       )
-    let alert = trapped(p, s.now)
-      ? 'Trapped · Free in ' + (Math.ceil((p.trap!.until - s.now) / 100) / 10).toFixed(1) + 's'
-      : p.hp
-        ? threat(s, p)
-        : rescuer
-          ? rescuer.name + ' is reviving you'
-          : waiting
-            ? 'Downed · Waiting for a teammate to reconnect'
-            : `Downed · Use ${keyName('WASD')} to crawl to a friend`
+    const cold = freezing(s, p.id)
+    let alert
+    if (trapped(p, s.now))
+      alert =
+        'Trapped · Free in ' + (Math.ceil((p.trap!.until - s.now) / 100) / 10).toFixed(1) + 's'
+    else if (p.hp) alert = threat(s, p)
+    else if (rescuer) alert = rescuer.name + (cold ? ' is pulling you out' : ' is reviving you')
+    else if (waiting)
+      alert = (cold ? 'Freezing' : 'Downed') + ' · Waiting for a teammate to reconnect'
+    else if (cold) alert = 'Freezing · A teammate must pull you out'
+    else alert = `Downed · Use ${keyName('WASD')} to crawl to a friend`
     if (
       !alert &&
       s.dusk &&
@@ -693,6 +698,7 @@ export function dayView(camera: Camera, paper: { readonly current: Finish }) {
     warning.hidden = !alert
     if (alert) {
       txt(warning, alert)
+      warning.classList.toggle('freezing', cold)
       warning.classList.toggle('jump-now', alert.includes('Jump now'))
       warning.classList.toggle('coal', alert.startsWith('Flaming coal'))
     }
@@ -859,7 +865,7 @@ export function dayView(camera: Camera, paper: { readonly current: Finish }) {
     }
     reset()
     const q = target(p, s)
-    const caught = p.slip || trapped(p, s.now)
+    const caught = p.slip || trapped(p, s.now) || freezing(s, p.id)
     const opponent = caught ? undefined : slapTarget(p, s)
     const held = caught ? undefined : p.hand?.kind
     const weapon = isToolWeapon(held) ? held : weapons.find((k) => k === held)
@@ -933,6 +939,7 @@ export function dayView(camera: Camera, paper: { readonly current: Finish }) {
       'hit',
       now - p.boostAt < 145 || (!!p.melee?.hit && now - p.melee.hit < 112),
     )
+    danger.classList.toggle('freezing', freezing(s, p.id))
     danger.style.opacity = String(
       Math.max(p.hp < 25 ? 0.44 : 0, p.hitAt ? clamp(1 - (now - p.hitAt) / 420, 0, 1) : 0),
     )

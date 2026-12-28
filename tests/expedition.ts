@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict'
 import { Trial, type Choice } from './simulation.ts'
 import { bearing, dist, forward, type Vec } from '../src/game/geometry.ts'
-import { clear, free } from '../src/game/movement.ts'
+import { clear, crossesBox, free } from '../src/game/movement.ts'
 import { footprint, logPatch, timberTarget } from '../src/game/timber.ts'
 import { pathTo } from '../src/game/navigation.ts'
 import { designIds, buyBlock, type Design } from '../src/game/designs.ts'
 import {
   chest,
+  creekBanks,
   mill,
   bench,
   wrap,
@@ -15,6 +16,7 @@ import {
   routes,
   east,
   fen,
+  pond,
   type Patch,
 } from '../src/game/yard.ts'
 import {
@@ -39,6 +41,10 @@ import type { Difficulty } from '../src/game/difficulty.ts'
 import { tune } from '../src/game/rules.ts'
 import type { Action } from '../src/game/player.ts'
 import type { Phase } from '../src/game/world.ts'
+
+// Couriers take the bridge or go around the banks, even when a
+// shortcut over thin ice would be clear of solid obstacles.
+const crossesCreek = (a: Vec, b: Vec, r: number) => creekBanks.some((o) => crossesBox(a, b, o, r))
 
 // Deterministic movement scripts. No inventory or position writes,
 // shortcuts, forced deliveries or time acceleration inside the simulation.
@@ -195,6 +201,8 @@ export class Expedition {
 
   *go(id: string, to: Vec, look: Vec = to, tolerance = 0.27, r = 0.36): Script {
     const p = this.s.players[id]
+    const direct = (q: Vec) =>
+      !crossesCreek(p, q, r) && clear(p, q, undefined, this.s, undefined, r)
     let path: Vec[] = []
     let steps = 0,
       previous = { x: p.x, z: p.z },
@@ -212,12 +220,12 @@ export class Expedition {
             JSON.stringify({ id, day: this.s.day, at: [p.x, p.z], to, path: path.slice(0, 4) }),
         )
       if (!path.length || stuck > 6) {
-        path = clear(p, to, undefined, this.s, undefined, r) ? [to] : [...pathTo(p, to, r), to]
+        path = direct(to) ? [to] : [...pathTo(p, to, r, crossesCreek), to]
         stuck = 0
       }
       if (steps % 6 === 1) {
         for (let j = path.length - 1; j > 0; j--)
-          if (clear(p, path[j], undefined, this.s, undefined, r)) {
+          if (direct(path[j])) {
             path.splice(0, j)
             break
           }
@@ -248,6 +256,8 @@ export class Expedition {
       const dir = forward((i * Math.PI) / 8)
       return { x: site.x + dir.x * 1.68, z: site.z + dir.z * 1.68 }
     })
+      // Collect wisps from the bank, with room to stop before the ice.
+      .filter((q) => site.item !== 'wisp' || dist(q, pond) >= pond.r + 0.85)
       .filter((q) => free(q, 0.48, this.s) && clear(q, site, site.id, this.s))
       .sort((a, b) => dist(a, p) - dist(b, p))
     assert(spots.length, site.id + ' has no reachable pickup')
@@ -451,12 +461,18 @@ export class Expedition {
         .filter((v) => v.item === 'wisp' && s.patches[v.id])
         .sort((a, b) => dist(a, p) - dist(b, p))[0]
       assert(q, 'Missing wild wisp')
+      // Cut back via the south bank when changing sides of the fen.
+      if (Math.abs(p.x - pond.x) > 1 && (p.x - pond.x) * (q.x - pond.x) < 0)
+        yield* this.go(id, fen)
       yield* this.patch(id, q)
       yield* this.press(id, 'e', {}, q)
       assert(p.hand?.kind === 'bundle' && p.hand.items.length === j + 1)
       this.wispPickup++
     }
-    yield* this.route(id, [...throughGate].reverse())
+    // Don't stop by the reeds if a predator is closing on the bank.
+    const back = [...throughGate].reverse()
+    if (s.enemies.some((e) => dist(e, fen) < 10)) back.shift()
+    yield* this.route(id, back)
     yield* this.unload(id)
     this.fenTrip = seconds(s.now - begin)
     this.wispTime = seconds(s.now - (s.deadline - tune.duskStart))

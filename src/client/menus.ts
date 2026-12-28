@@ -18,6 +18,7 @@ import {
 import { cycle, emerging, foldTime, hopper, shortage, stationSupplies } from '../game/machine.ts'
 import { match, unmade, wispNeed } from '../game/orders.ts'
 import type { Elf } from '../game/player.ts'
+import { freezing } from '../game/ice.ts'
 import { recipes, crafts } from '../game/recipes.ts'
 import { tune } from '../game/rules.ts'
 import { live, type World } from '../game/world.ts'
@@ -512,7 +513,7 @@ function controls() {
     tune.duration / 60000 +
     ' minutes. With ' +
     duskTime +
-    ' left, wisps appear at Wisp Fen. Hold ' +
+    ' left, wisps appear at Wisp Fen. The first slip on the pond or on either side of the Holly Hollow bridge opens a hole until dawn. Anyone who falls in needs rescue. Hold ' +
     keyName('E') +
     ' for ' +
     tune.reviveHold / 1000 +
@@ -638,7 +639,11 @@ export function menus(
     const health = el('#menu-health')
     health.hidden = !live(s) || (s.phase !== 'siege' && !s.dusk && p.hp === 100)
     if (!health.hidden) {
-      const alert = p.hp ? threat(s, p) : keyHint('Downed · X to crawl')
+      const alert = p.hp
+        ? threat(s, p)
+        : freezing(s, p.id)
+          ? 'Freezing · Waiting for rescue'
+          : keyHint('Downed · X to crawl')
       health.classList.toggle('danger', !!alert || p.hp <= 35)
       html(health, icon('heart') + Math.ceil(p.hp) + (alert ? ' · ' + alert : ''))
     }
@@ -690,7 +695,11 @@ export function menus(
           swatch(q) +
           q.name +
           (q.id === p.id ? ' · You' : '') +
-          (!q.connected ? ' · Away' : !q.hp ? '<b class="negative">Down</b>' : '') +
+          (!q.connected
+            ? ' · Away'
+            : !q.hp
+              ? '<b class="negative">' + (freezing(s, q.id) ? 'Freezing' : 'Down') + '</b>'
+              : '') +
           '</span>',
       )
       .join('')

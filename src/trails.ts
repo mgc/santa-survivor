@@ -3,13 +3,14 @@ import { forestStage, timberModels } from './timber-view.ts'
 import { timberTarget } from './game/timber.ts'
 import { tune } from './game/rules.ts'
 import { carvedStone, waterLight } from './water-light.ts'
+import { brokenIce } from './broken-ice.ts'
 import { forInstances } from './scene-draw.ts'
 import type { World } from './game/world.ts'
 import type { Elf } from './game/player.ts'
 import { snowHeight } from './snow.ts'
 import { dist, type Vec } from './game/geometry.ts'
 import { alpine } from './alpine.ts'
-import { elevation, trailDistance, routes, limits } from './game/terrain.ts'
+import { creek, creekRocks, elevation, trailDistance, routes, limits } from './game/terrain.ts'
 import {
   arch,
   birches,
@@ -57,6 +58,9 @@ function current(
   shade: T.Texture,
   stones: ReturnType<typeof fenStones>,
 ) {
+  const fenOpening = new T.Vector4()
+  const northOpening = new T.Vector4()
+  const southOpening = new T.Vector4()
   const water = new T.ShaderMaterial({
     fog: true,
     uniforms: {
@@ -69,7 +73,12 @@ function current(
       banks: { value: m.banks },
       inlay: { value: stones[0].inlay.color },
       shade: { value: shade },
+      contactAtlas: { value: m.shadows.texture },
+      snowCenter: { value: m.shadows.center },
       fen: { value: new T.Vector2(pond.x, pond.z) },
+      fenOpening: { value: fenOpening },
+      northOpening: { value: northOpening },
+      southOpening: { value: southOpening },
       creek: { value: new T.Vector2(bridge.x, bridge.z) },
     },
     vertexShader: `
@@ -87,12 +96,17 @@ function current(
       uniform float time;
       uniform float night;
       uniform sampler2D paint,waves;
-      uniform sampler2D shade;
+      uniform sampler2D shade,contactAtlas;
+      uniform vec2 snowCenter;
       uniform vec2 fen;
+      uniform vec4 fenOpening, northOpening, southOpening;
       uniform vec2 creek;
       ${waterLight}
       void main(){
         vec2 w=here.xz;
+        vec4 opening=w.x>0.?fenOpening:(w.y<creek.y?northOpening:southOpening);
+        bool under=here.y<(w.x>0.?${pond.h - 0.025}:${creek.h - 0.025});
+        if(!under && opening.z>0. && distance(w,opening.xy)<opening.z) discard;
         vec2 flow=w.x<0.?vec2(.004,.021):vec2(.008,-.005);
         vec3 broad=texture2D(paint,w*.065-time*flow).rgb-.5;
         vec3 ripple=texture2D(waves,w*.318+time*flow.yx+broad.rr*.054).rgb;
@@ -144,7 +158,20 @@ function current(
           float foam=.66+.213*cos(streak*29.+time*.721);
           lake+=vec3(.067,.115,.191)*smoothstep(2.232,3.79,streak)*foam;
         }
-        else lake*=1.-.47*smoothstep(5.02,6.229,length(w-fen));
+        else if(!under) lake*=1.-.47*smoothstep(5.02,6.229,length(w-fen));
+        if(under) {
+          // Exposed water lies below the chipped edge. Keep the reflected
+          // runes or bridge arch, with a darker bed and short ripples.
+          float r=length(w-opening.xy)/max(.001,opening.z);
+          float wave=cos(32.*r-11.*opening.w+3.*broad.g);
+          float foam=smoothstep(.83,1.,wave)*smoothstep(.21,.59,r);
+          lake=lake*.36+vec3(.003,.029,.047)+vec3(.061,.139,.172)*foam;
+          lake+=vec3(.053,.172,.221)*smoothstep(.72,.91,r);
+        }
+        else {
+          vec2 uv=(w-snowCenter)/${2 * m.shadows.half}.+.5;
+          lake*=1.-.9*texture2D(contactAtlas,uv).r;
+        }
         gl_FragColor=vec4(lake,1.);
         #include <colorspace_fragment>
         #include <fog_fragment>
@@ -155,8 +182,11 @@ function current(
   pool.position.set(pond.x, pond.h, pond.z)
   const stream = new T.Mesh(new T.PlaneGeometry(9.874, 32.138), water)
   stream.rotation.x = -Math.PI * 0.5
-  stream.position.set(bridge.x, bridge.h - 0.939, bridge.z)
+  stream.position.set(creek.x, creek.h, creek.z)
   scene.add(pool, stream)
+  const fen = brokenIce(scene, water, fenOpening, pond.h)
+  const north = brokenIce(scene, water, northOpening, creek.h)
+  const south = brokenIce(scene, water, southOpening, creek.h)
   // Cold air pools under the trees behind the standing stones. Each
   // thin layer fades away if the player walks onto the rear bank.
   const mist = new T.ShaderMaterial({
@@ -196,9 +226,12 @@ function current(
     scene.add(fog)
   }
 
-  return (now: number) => {
+  return (now: number, s: World) => {
     water.uniforms.time.value = (now * 0.001) % 10000
     water.uniforms.night.value = 1 - m.daylight.value
+    fen(s.iceHoles.fen, now, m.daylight.value)
+    north(s.iceHoles.hollowNorth, now, m.daylight.value)
+    south(s.iceHoles.hollowSouth, now, m.daylight.value)
   }
 }
 
@@ -286,6 +319,9 @@ function bridgeSnow(m: Models, tracks: T.Texture) {
   }
   return mat
 }
+
+// Line up the gaps in the holly, reeds and bank stones on both shores.
+const creekAccess = (z: number) => Math.abs(Math.abs(z - creek.z) - 6.1) < 1.4
 
 // Gather small stones and winter foliage in patches instead of scattering
 // individual pieces uniformly. Keep the runners clear, preserve the
@@ -491,13 +527,13 @@ function trailside(m: Models, slate: T.Material) {
     m.place('DriftRock', x, pond.h - 0.136, z, [0.852, 0.98, 0.861], r() * 6, 0xffffff, true, slate)
   }
 
-  // The thaw reaches the stream first. Leave two irregular banks of
-  // holly and low ferns overhanging the ice at either side of the bridge.
+  // Holly and low ferns overhang the ice outside the crossings.
   for (const sign of [-1, 1]) {
     for (let i = -13; i <= 13; i++) {
       if (Math.abs(i) < 3) continue
       const x = bridge.x + sign * (4.748 + r() * 0.433)
       const z = bridge.z + i + r() * 0.518
+      if (creekAccess(z)) continue
       if (i % 2 === 0) cluster(x, z, 0.645 + r() * 0.612, true)
       else place('SnowFern', x, z, 0.963 + r() * 0.535)
       if (i % 3 === 0) {
@@ -598,17 +634,8 @@ export function landmarks(scene: T.Scene, m: Models, shade: T.Texture, tracks: T
   standFar.computeBoundingSphere()
   scene.add(stand, standFar)
   landmark(m.make('HollowBridge', scene, bridge.x, bridge.h, bridge.z, 1, bridgeSnow(m, tracks)))
-  const waterline = bridge.h - 0.939
-  for (const [dx, dz, w, h] of [
-    [-1.63, -7.002, 0.846, 0.911],
-    [-1.187, -8.091, 0.517, 0.476],
-    [2.003, -11.23, 0.859, 0.751],
-    [1.776, -10.337, 0.479, 0.497],
-    [-2.137, 6.077, 0.831, 0.743],
-    [1.666, 9.628, 0.956, 0.891],
-    [0.948, 9.294, 0.422, 0.546],
-    [-0.311, 12.442, 0.719, 0.842],
-  ]) {
+  const waterline = creek.h
+  for (const [dx, dz, w, h] of creekRocks) {
     m.place(
       'DriftRock',
       bridge.x + dx,
@@ -634,12 +661,16 @@ export function landmarks(scene: T.Scene, m: Models, shade: T.Texture, tracks: T
       const z = bridge.z - 15 + i + r() * 0.231
       if (Math.abs(z - bridge.z) < 2.89) continue
       const breadth = 0.76 + 0.53 * r()
-      const edge = 3.865 + 0.36 * Math.sin(z * 0.828 + sign) + 0.441 * r()
+      const edge = 4.106 + 0.27 * Math.sin(z * 0.828 + sign) + 0.441 * r()
       const x = bridge.x + sign * edge
       const top = elevation(bridge.x + sign * 4.8, z)
       const h = Math.max(0.419, top - waterline + 0.182 + r() * 0.327)
-      m.place('FrostBank', x, waterline - 0.132, z, [breadth, h, 0.78 + r() * 0.441], r() * 0.87)
-      if (i % 3 === 1)
+      // Let snow run down to the water in a few gaps on each bank.
+      const path = creekAccess(z)
+      const depth = 0.78 + r() * 0.441,
+        tilt = r() * 0.87
+      if (!path) m.place('FrostBank', x, waterline - 0.132, z, [breadth, h, depth], tilt)
+      if (!creekAccess(z + 0.377) && i % 3 === 1)
         m.place('Reeds', x - sign * 0.784, waterline - 0.124, z + 0.377, 1.37, Math.PI * 0.468)
       if (i % 4 !== 1)
         m.place(
@@ -652,14 +683,9 @@ export function landmarks(scene: T.Scene, m: Models, shade: T.Texture, tracks: T
         )
       if (i % 3 === 0) {
         const sx = x - sign * (0.66 + r() * 0.814)
-        m.place(
-          'Shale',
-          sx,
-          waterline - 0.132,
-          z,
-          [0.44 + r() * 0.281, 0.199 + r() * 0.341, 0.453],
-          r() * 6,
-        )
+        const size: [number, number, number] = [0.44 + r() * 0.281, 0.199 + r() * 0.341, 0.453]
+        const yaw = r() * 6
+        if (!path) m.place('Shale', sx, waterline - 0.132, z, size, yaw)
       }
     }
   }
@@ -667,7 +693,10 @@ export function landmarks(scene: T.Scene, m: Models, shade: T.Texture, tracks: T
     for (let i = 0; i < 9; i++) {
       const x = bridge.x - 4 + i
       const z = bridge.z + sign * (13.5 + r() * 0.973)
-      m.place('FrostBank', x, waterline - 0.13, z, [0.86, 0.66 + r() * 0.71, 0.783], r() * 4)
+      const h = 0.66 + r() * 0.71,
+        tilt = r() * 4
+      if (Math.abs(x - creek.x) < 2) continue
+      m.place('FrostBank', x, waterline - 0.13, z, [0.86, h, 0.783], tilt)
       if (i % 3 === 1) m.place('Reeds', x, waterline - 0.027, z - sign * 0.718, 1.191)
     }
   const gate = m.canopy(m.painted, 'roof')
@@ -847,7 +876,7 @@ export function landmarks(scene: T.Scene, m: Models, shade: T.Texture, tracks: T
     hollyFar.visible = orchardRange > nearest(groveDetail)
     stand.visible = birchTrees.some((p) => dist(p, eye) < furthest(groveDetail))
     standFar.visible = birchTrees.some((p) => dist(p, eye) > nearest(groveDetail))
-    water(now)
+    water(now, s)
     // Treat the twisted arch as one piece. A circular cutaway through its
     // layered bark would expose the inside as you pass a support. Leave
     // the overhead span alone on the open trail between the two trunks.

@@ -17,6 +17,7 @@ import {
 import { contributing, emerging, millStock, missing, stationSupplies } from '../game/machine.ts'
 import { match, starLit, unmade, wispMissing } from '../game/orders.ts'
 import type { Elf } from '../game/player.ts'
+import { freezing } from '../game/ice.ts'
 import { crafts, recipes } from '../game/recipes.ts'
 import { tune } from '../game/rules.ts'
 import {
@@ -388,6 +389,7 @@ export function guidance(
   trackTool = false,
 ): Guide | undefined {
   if (!p.hp) {
+    if (freezing(s, p.id)) return
     const helper = others
       .filter((q) => q.connected && q.hp)
       .sort((a, b) => dist(a, p) - dist(b, p))[0]
@@ -398,7 +400,12 @@ export function guidance(
   const fallen = others
     .filter((q) => q.connected && !q.hp)
     .sort((a, b) => dist(a, p) - dist(b, p))[0]
-  if (fallen) return { ...mark(fallen, 'heart', 'Revive ' + fallen.name), playerId: fallen.id }
+  if (fallen) {
+    const label = freezing(s, fallen.id)
+      ? fallen.name + ' is freezing at ' + (fallen.x < 0 ? 'Holly Hollow' : 'Wisp Fen')
+      : 'Revive ' + fallen.name
+    return { ...mark(fallen, 'heart', label), playerId: fallen.id }
+  }
   if (trackTool) {
     const site = toolDestination(s, p)
     if (site) return site

@@ -178,7 +178,7 @@ try {
     const x = barrel.x - 8 * side,
       z = barrel.z,
       yaw = (side * Math.PI) / 2
-    assert(onIce(x, z), 'the full sled starts from rest on the ice')
+    assert.equal(onIce(x, z), side > 0, 'snow by the cabin and ice by the workshop')
     room.change((s) => {
       Object.assign(s.sleds[0], { x, z, yaw, vx: 0, vz: 0 })
       load(s, Array(16).fill('ore'))
@@ -198,15 +198,13 @@ try {
     await agree(
       d.crew,
       (a) => a.s.flashes.some((f) => f.kind === 'blast' && f.barrelId === barrel.id),
-      button === 'v' ? 3700 : 2700,
+      button === 'v' ? 3700 : 2200,
     )
     await keys(red)
     const impact = red.s.flashes.find((f) => f.kind === 'blast')
     const ms = impact.at - at
-    // With a full load, pushing off the west patch takes 63 simulation
-    // ticks to reach the barrel. Allow for the browser input and relay.
     if (button === 'v') assert(ms > 2500 && ms < 3500)
-    else assert(ms > 1950 && ms < 2450, 'push from the ice took ' + ms + ' ms')
+    else assert(ms > 400 && ms < 1900)
     for (const a of d.crew) {
       assert(!a.s.flashes.some((f) => f.kind === 'fuse'))
       const hit = a.s.players[red.p.id]

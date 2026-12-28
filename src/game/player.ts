@@ -25,9 +25,9 @@ export type Elf = Vec & {
   on: string // id of lower elf, '' if on own feet
   sled: number // id of sled riding/pushing, 0 otherwise
   pushing: boolean
-  // A slip is a live pose. It costs no health and never needs a rescuer.
   iceSteps: number
-  slip: { at: number; riseAt?: number } | null
+  slip: { at: number; riseAt?: number; water?: Vec } | null
+  iceExit: (Vec & { at: number }) | null
   // Short-lived cues follow player motion and never affect an interaction timer.
   activity?: { at: number; kind: 'deliver' | 'work' | 'blocked' }
   useAt: number
@@ -61,12 +61,16 @@ export function trapped(p: Elf, now: number) {
 // A guest might have predicted several more steps by the time it arrives.
 export function pin(p: Elf, trap: NonNullable<Elf['trap']>) {
   p.trap = trap
+  stopAt(p, trap)
+}
+
+export function stopAt(p: Elf, spot: Vec) {
   p.slip = null
   p.iceSteps = 0
   p.revive = null
   p.drawing = null
-  p.x = trap.x
-  p.z = trap.z
+  p.x = spot.x
+  p.z = spot.z
   p.vx = p.vz = p.y = p.vy = 0
   p.dodgeAt = p.guardAt = p.impactAt = 0
   p.melee = null
@@ -152,6 +156,7 @@ export function newElf(i: number, id = String(i)): Elf {
     pushing: false,
     iceSteps: 0,
     slip: null,
+    iceExit: null,
     useAt: 0,
     useCue: null,
     swingAt: 0,

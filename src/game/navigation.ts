@@ -3,7 +3,7 @@ import { clear, free } from './movement.ts'
 import { limits } from './yard.ts'
 
 // Lightweight A* for attackers that lose sight around the cabin, across
-// a switchback or behind the pond. Terrain is static. Barricades are handled
+// a switchback or behind the stones. Terrain is static. Barricades are handled
 // in combat, where a creature can choose to attack one rather than walk through.
 type Node = Vec & { cost: number; rank: number; prev?: Node }
 const key = (p: Vec) => p.x + 256 * p.z
@@ -44,23 +44,29 @@ function pop(heap: Node[]) {
   }
   return root
 }
-function nearest(q: Vec, r: number) {
+type Avoid = (a: Vec, b: Vec, pad: number) => boolean
+function nearest(q: Vec, r: number, avoid?: Avoid) {
   let best: Vec | undefined,
     k = Infinity
   for (let x = Math.round(q.x) - 2; x <= Math.round(q.x) + 2; x++)
     for (let z = Math.round(q.z) - 2; z <= Math.round(q.z) + 2; z++) {
       const v = { x, z },
         d = dist(q, v)
-      if (d < k && free(v, r) && clear(q, v, undefined, undefined, undefined, 0.32)) {
+      if (
+        d < k &&
+        free(v, r) &&
+        !avoid?.(q, v, 0.32) &&
+        clear(q, v, undefined, undefined, undefined, 0.32)
+      ) {
         best = v
         k = d
       }
     }
   return best
 }
-export function pathTo(a: Vec, b: Vec, r: number): Vec[] {
-  const start = nearest(a, r),
-    goal = nearest(b, r)
+export function pathTo(a: Vec, b: Vec, r: number, avoid?: Avoid): Vec[] {
+  const start = nearest(a, r, avoid),
+    goal = nearest(b, r, avoid)
   if (!start || !goal) return []
   const open: Node[] = [{ ...start, cost: 0, rank: 0 }]
   const costs = new Map<number, number>([[key(start), 0]])
@@ -86,6 +92,7 @@ export function pathTo(a: Vec, b: Vec, r: number): Vec[] {
       if (
         (costs.get(id) ?? Infinity) <= cost ||
         !free(next, r) ||
+        avoid?.(here, next, r) ||
         !clear(here, next, undefined, undefined, undefined, r)
       )
         continue

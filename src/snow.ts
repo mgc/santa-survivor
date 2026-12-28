@@ -6,13 +6,17 @@ import { alpine } from './alpine.ts'
 import { gap } from './game/geometry.ts'
 import {
   elevation,
+  groundElevation,
+  nearPond,
+  pond,
+  surfaceHeight,
   trailDistance,
   tileTrails,
   onBridge,
   onDeck,
   bridge,
 } from './game/terrain.ts'
-import { nearby } from './game/yard.ts'
+import { creekBanks, nearby } from './game/yard.ts'
 import { iceEdge, nearIce } from './game/ice.ts'
 import { lampShader } from './lamp-light.ts'
 import { frostMap, glaze, polish, iceLight } from './ice-light.ts'
@@ -23,8 +27,16 @@ import { frostMap, glaze, polish, iceLight } from './ice-light.ts'
 function drifts(x: number, z: number, paths?: ReturnType<typeof tileTrails>) {
   const apron = T.MathUtils.smoothstep(Math.max(Math.abs(x) - 20, -z - 9), 0, 5.8)
   const road = apron === 0 ? 0 : trailDistance(x, z, paths)
+  // Keep the dark lip where the snow meets the water.
   let occlusion = 0,
     drift = 0
+  if (nearPond(x, z)) {
+    const shore = Math.max(0, Math.hypot(x - pond.x, z - pond.z) - pond.r)
+    occlusion = Math.max(0, 1 - shore * 0.53) ** 2.73
+  } else if (Math.abs(x - bridge.x) < 7 && Math.abs(z - bridge.z) < 20) {
+    const shore = Math.max(0, Math.min(gap({ x, z }, creekBanks[0]), gap({ x, z }, creekBanks[1])))
+    occlusion = Math.max(0, 1 - shore * 0.53) ** 2.73
+  }
   for (const o of nearby(x, z)) {
     if (o.site === 'bench') continue
     const dx = Math.abs(x - o.x) - o.w,
@@ -53,7 +65,7 @@ function drifts(x: number, z: number, paths?: ReturnType<typeof tileTrails>) {
   const grain = wave * (0.058 + 0.029 * ridge - 0.039 * polished)
   const edge = iceEdge(x, z)
   let h =
-    elevation(x, z) + grain + 0.084 * berm - 0.034 * bed + (0.247 + 0.183 * wave) * drift
+    groundElevation(x, z) + grain + 0.084 * berm - 0.034 * bed + (0.247 + 0.183 * wave) * drift
   if (edge < 0.76) {
     // Level the ice and roll up a low lip of windblown powder. Both
     // puddles are on the flat part of the yard, at elevation zero.
@@ -77,7 +89,8 @@ function drifts(x: number, z: number, paths?: ReturnType<typeof tileTrails>) {
   }
 }
 export function snowHeight(x: number, z: number) {
-  return onDeck(x, z) || onBridge(x, z) ? elevation(x, z) : drifts(x, z).h
+  if (onDeck(x, z) || onBridge(x, z)) return elevation(x, z)
+  return surfaceHeight(x, z, drifts(x, z).h)
 }
 
 // A fixed 144-metre square shares its exact UV mapping with tracks.ts.

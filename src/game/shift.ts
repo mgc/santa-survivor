@@ -12,6 +12,8 @@ import {
 } from './duel.ts'
 import { minAngle, maxAngle, trackCrow } from './bow.ts'
 import { Felling } from './felling.ts'
+import { breakIce } from './ice-rescue.ts'
+import { occupiedHole } from './ice.ts'
 import { angle, clamp, diff } from './geometry.ts'
 import { stationAt, updateRevive, use } from './interaction.ts'
 import { above, board, lift, lower, moveSleds, release, syncStacks } from './hauling.ts'
@@ -131,6 +133,8 @@ export class Shift {
     // Return the absent elf’s inventory in place, including during a vote.
     releaseHand(s, p)
     for (const item of p.pack) if (item) drop(s, p, item)
+    const hole = occupiedHole(s, id)
+    if (hole) hole.victim = ''
     delete s.players[id]
     // A seat that expires may have been the last possible rescuer.
     this.outcome()
@@ -189,6 +193,7 @@ export class Shift {
 
   private stand() {
     const s = this.s
+    s.iceHoles = {}
     // A fuse burns only during play, including when the next phase is the siege.
     if (this.frozenAt)
       for (const b of s.barrels) if (b.explodeAt !== undefined) b.explodeAt += s.now - this.frozenAt
@@ -609,6 +614,7 @@ export class Shift {
       }
       if (p.drawing) trackCrow(s, p)
     }
+    if (this.coordinator) breakIce(s, players)
     syncStacks(s)
     if (this.coordinator && !s.mill.running && s.mill.queue.length) start(s)
     const impacts = moveSleds(s, this.pads, this.localSeat, this.coordinator)

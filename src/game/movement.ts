@@ -6,7 +6,7 @@ import { hasBench } from './designs.ts'
 import { stepLength, tune } from './rules.ts'
 import { limits, nearby, smallTrees } from './yard.ts'
 import { onDeck } from './terrain.ts'
-import { accelerate, ice, onIce, type Velocity } from './ice.ts'
+import { accelerate, ice, inOpening, nearbyHole, onIce, weakIce, type Velocity } from './ice.ts'
 
 // Adjacent posts approximate a two-and-a-half metre barricade. This keeps
 // placement, steering, projectile traces and enemy navigation in agreement.
@@ -115,8 +115,7 @@ function slide(p: Elf, moving: boolean, slippery: boolean, dt: number, now: numb
   }
   // Held input counts too. Replace the pose instead of mutating a
   // snapshot shared with the renderer and pending prediction replays.
-  if (slip.riseAt === undefined && moving && age >= ice.fallTime)
-    p.slip = { at: slip.at, riseAt: now }
+  if (slip.riseAt === undefined && moving && age >= ice.fallTime) p.slip = { ...slip, riseAt: now }
   // Let the boots shoot out before the coat makes contact.
   accelerate(p, 0, 0, !slippery ? 18 : age < ice.landing ? ice.drag : ice.coatDrag, dt)
   return true
@@ -135,6 +134,15 @@ export function walk(
   p.yaw = u.yaw
   if (trapped(p, now) || (p.knock && now < p.knock.at + tune.knockTime)) return
   if (!p.connected || p.on || p.sled) return
+  const hole = s && nearbyHole(s, p)
+  if (hole?.victim) {
+    if (hole.victim === p.id) return
+    // A rescuer can plant their feet at the rim while holding E.
+    if (p.revive?.id === hole.victim && !p.y && !p.vy) {
+      p.vx = p.vz = 0
+      return
+    }
+  }
   const len = Math.hypot(u.x, u.z)
   const slippery = !!p.hp && !p.y && !p.vy && onIce(p.x, p.z)
   const fallen = slide(p, len > 0.08, slippery, dt, now)
@@ -187,7 +195,16 @@ export function walk(
         const gap = q.kind === 'bear' ? 1.52 : q.kind === 'wolf' ? 1.09 : 0.83
         if (dist(p, q) < gap) repel(p, p.x - q.x, p.z - q.z, gap)
       }
+  if (hole?.victim && !p.y) repel(p, p.x - hole.x, p.z - hole.z, ice.holeRadius + 0.22)
   resolve(p, tune.radius, s, slippery ? p : undefined)
+  // Keep a fast guest slide in the opening until the coordinator sees
+  // the contact, even if several movement packets arrive together.
+  if (hole && !hole.victim && inOpening(p, hole)) {
+    p.x = hole.x
+    p.z = hole.z
+    p.vx = p.vz = 0
+    return
+  }
   // Count actual grounded strides, including a coast after releasing
   // the keys. Riding, bracing on the handles and jumping are safe.
   if (!slippery || fallen || !onIce(p.x, p.z)) {
@@ -199,6 +216,9 @@ export function walk(
   if (p.iceSteps >= ice.steps && !dodging(p, now)) {
     p.iceSteps = 0
     p.slip = { at: now }
+    // Keep the first contact even if this seat coasts past the bank
+    // before the coordinator receives the slip.
+    if (!hole && weakIce(p.x, p.z)) p.slip.water = { x: p.x, z: p.z }
     p.revive = null
     p.drawing = null
     p.face = angle(p.vx, p.vz)
@@ -214,6 +234,21 @@ function disk(a: Vec, dx: number, dz: number, b: Vec, r: number) {
   return (dx * t - x) ** 2 + (dz * t - z) ** 2 < r * r
 }
 // Exact segment checks avoid missing thin posts on long ranged attacks.
+export function crossesBox(a: Vec, b: Vec, o: Obstacle, pad: number) {
+  const dx = b.x - a.x,
+    dz = b.z - a.z,
+    x = o.x - a.x,
+    z = o.z - a.z,
+    w = o.w + pad,
+    d = o.d + pad
+  if ((!dx && Math.abs(x) >= w) || (!dz && Math.abs(z) >= d)) return false
+  const x0 = dx ? (x - Math.sign(dx) * w) / dx : 0,
+    x1 = dx ? (x + Math.sign(dx) * w) / dx : 1
+  const z0 = dz ? (z - Math.sign(dz) * d) / dz : 0,
+    z1 = dz ? (z + Math.sign(dz) * d) / dz : 1
+  return Math.max(x0, z0, 0) < Math.min(x1, z1, 1)
+}
+
 export function clear(a: Vec, b: Vec, ignore?: string, s?: World, ignoreDefense?: number, pad = 0) {
   const dx = b.x - a.x,
     dz = b.z - a.z
@@ -229,16 +264,7 @@ export function clear(a: Vec, b: Vec, ignore?: string, s?: World, ignoreDefense?
       if (disk(a, dx, dz, o, o.w + pad)) return false
       continue
     }
-    const x = o.x - a.x,
-      z = o.z - a.z,
-      w = o.w + pad,
-      d = o.d + pad
-    if ((!dx && Math.abs(x) >= w) || (!dz && Math.abs(z) >= d)) continue
-    const x0 = dx ? (x - Math.sign(dx) * w) / dx : 0,
-      x1 = dx ? (x + Math.sign(dx) * w) / dx : 1
-    const z0 = dz ? (z - Math.sign(dz) * d) / dz : 0,
-      z1 = dz ? (z + Math.sign(dz) * d) / dz : 1
-    if (Math.max(x0, z0, 0) < Math.min(x1, z1, 1)) return false
+    if (crossesBox(a, b, o, pad)) return false
   }
   if (s)
     for (const d of s.defenses) {
