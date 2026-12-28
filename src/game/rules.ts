@@ -26,7 +26,7 @@ export const tune = {
   barrelFuse: 2_200,
   defenseHP: { barricade: 180, trap: 85, turret: 85 },
   trapReset: 12_000,
-  trapHold: 2_350,
+  trapHold: 7_000,
   trapDamage: 40,
   reviveHold: 700,
   turretDelay: 1_200,

@@ -541,10 +541,11 @@ test('slipping interrupts a rescue and a trap pins a sliding elf until release',
   trap(t, p)
   t.step()
   assert(p.trap && !p.slip && !p.iceSteps)
-  travel(t, 1, tune.hz)
+  const holdTicks = Math.ceil((tune.trapHold * tune.hz) / 1000)
+  travel(t, 1, holdTicks - 1)
   assert.equal(t.b.hp, 0)
   assert.equal(p.x, p.trap.x)
-  travel(t, 1, tune.hz * 1.5)
+  travel(t, 1, 2)
   assert(p.vx > 0 && p.iceSteps > 0)
 })
 

@@ -30,7 +30,7 @@ test('the builder can walk into the jaws and cannot move, jump, act or be lifted
     t.step()
   }
   assert.equal(a.hp, 60)
-  assert.equal(a.trap?.until, v.fireAt + tune.trapHold)
+  assert.equal(a.trap?.until, v.fireAt + 7_000)
   assert.equal(s.blood.length, 1)
   assert.equal(s.blood[0][6], 40)
   assert.equal(s.flashes.at(-1)?.kind, 'cut')
@@ -155,7 +155,7 @@ test('sprung jaws spray blood and cue the struck species, including a single let
     t.step()
     assert.equal(foe.hp, foe.maxHp - tune.trapDamage)
     assert.equal(foe.attackAt, 0)
-    assert(foe.stunUntil > s.now)
+    assert.equal(foe.stunUntil, s.now + (kind === 'santa' ? 1_150 : tune.trapHold))
     assert.equal(s.blood[0][6], tune.trapDamage)
     const cut = s.flashes.at(-1)!
     assert.equal(cut.kind, 'cut')
