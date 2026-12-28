@@ -374,6 +374,10 @@ export class Projection {
       if (q.knock && p.knock?.id !== q.knock.id)
         Object.assign(p, q.knock.to, { vx: 0, vy: 0, vz: 0, y: 0 })
       Object.assign(p, q)
+      if (reset || !p.hp || !p.connected || p.on || p.sled) {
+        p.slip = null
+        p.iceSteps = 0
+      }
       if (p.hand && doc.owners[p.hand.id] !== p.id) p.hand = null
       p.pack = p.pack.map((v) => (v && doc.owners[v.id] === p.id ? v : null))
       players[q.id] = p

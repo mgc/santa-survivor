@@ -125,6 +125,8 @@ On the separate arrow keys, **←** attacks, **→** snatches, **↑** opens the
 | P | Show or hide the FPS counter in the lobby, campaign or practice |
 | N, K | Toggle all audio with N or only the score with K. Each browser remembers its own settings |
 
+Watch for two blue patches of ice in the yard, one by the cabin and one by the workshop. After about three steps your elf slips and slides on their seat. **Hold a movement key to get up** and take a few more steps. You keep your health and whatever you’re carrying. Aim a sled before you reach the ice, since it coasts a long way. Enemies can skid past you, too.
+
 The lobby plays quiet music over forest sounds. If your browser pauses audio, click **Enable sound** or press a key. A bell marks a new arrival and a higher note marks a ready vote. Listen for the wolf pack at dusk. Music enters briefly at dawn, rises as the bell approaches, softens during Dream Upgrades and swells with Santa’s attacks. Most of a shift leaves room for the wind, falling snow, bird calls and workshop sounds. See the [field recordings and music credits](../THIRD_PARTY.md).
 
 Head west for Holly Hollow and the Split Crown mine, or pass the cabin for the two uphill shortcuts. Timber Run is on the ridge. Look for a big oak with a tall, bare trunk to chop with an axe. Equipping an axe points you to the nearest oak that still has logs. A pickaxe points to the nearest ore vein. Press **J** to clear the marker. Click or press **C** to swing your tool.
@@ -203,6 +205,7 @@ Run `pnpm build` before these suites. They use Playwright Chromium, Xvfb, xauth 
 | `pnpm test:controls` · `pnpm test:numpad` · `pnpm test:crew` · `pnpm test:graphics` | Pointer and keyboard, clipboard fallback, connection recovery, four and six seats, seventh refusal, expired invite and software/WebGL fallback |
 | `pnpm test:mouse` | Dismiss station menus with mouse and keyboard, resume mouse look, recover from a denied capture, strike a wolf with an axe, pick and bow, then use clicks to chop and mine |
 | `pnpm test:details` | Inspect snowshoes in motion, the fixed canopy, the mill’s animated tank, stacked cargo, hand placement and ramming a barrel from both sled positions |
+| `pnpm test:ice` | Check two falls and recoveries, the movement prompt and landing sounds, a loaded sled coasting across the yard and a wolf sliding through a bite in two browsers |
 | `pnpm test:workshop` | Two browsers share difficulty, compete for an emerging toy, hear the paper folding, swap tools with a full belt and chop a small tree for sticks |
 | `pnpm test:folding` · `pnpm test:aftermath` | Wrapping from both sides, scissors, teammate pickup, defeats on different terrain, late joins and replay |
 | `pnpm test:mill-sound` | Listen from two locations, help a running job and verify the machine falls silent. Uses FFmpeg and ffprobe to index the recording and check its streams |

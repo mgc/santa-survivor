@@ -1,0 +1,157 @@
+// Stage only the starting positions, sled and wolf. Both clients use
+// normal controls and run their own peer on the real clock.
+import { browserGame } from './browser-game.mjs'
+import {
+  agree,
+  assert,
+  dist,
+  driver,
+  gpu,
+  key,
+  keys,
+  look,
+  ready,
+  save,
+  shot,
+  shots,
+  sleep,
+  until,
+} from './driver.mjs'
+import { spawnEnemy } from '../src/game/combat.ts'
+import { icePatches, onIce } from '../src/game/ice.ts'
+
+const game = await browserGame({ staged: true })
+const d = await driver(game, {
+  audio: true,
+  prepareContext: (ctx) => ctx.addInitScript(() => localStorage.setItem('no-music', 'yes')),
+})
+const { crew, room } = d
+const [west, east] = icePatches
+const report = {}
+
+async function place(a, x, z, yaw, pitch = 0) {
+  room.pose(a.i, x, z, yaw)
+  await until(() => dist(a.p, { x, z }) < 0.14, 2500, 'place ' + a.i)
+  await sleep(210)
+  await look(a, yaw, pitch)
+}
+
+try {
+  const [red, blue] = await d.pair()
+  await ready(crew)
+  report.graphics = await gpu(red)
+  await Promise.all([
+    place(red, -4.8, west.z, -Math.PI / 2, 24),
+    place(blue, -8.4, 6.1, -0.24, -15),
+  ])
+  for (const a of crew)
+    if ((await a.page.isVisible('#guide')) || (await a.page.isVisible('#lesson'))) await key(a, 'j')
+  await Promise.all(
+    crew.map((a) => a.page.waitForSelector('#shift-ribbon', { state: 'hidden', timeout: 15000 })),
+  )
+  await shots(crew, 'before')
+
+  // Coast the last two strides and stay seated until movement resumes.
+  await keys(red, 'w')
+  await until(() => red.p.iceSteps > 1, 3000, 'reach west ice')
+  await keys(red)
+  const released = red.p.x
+  await until(() => red.p.slip, 2500, 'first fall')
+  const at = red.p.slip.at,
+    fall = red.p.x
+  await sleep(133)
+  await shot(blue, 'landing')
+  await agree(crew, (a) => a.s.players[red.id].slip?.at === at && !a.s.players[red.id].vx)
+  const rest = red.p.x
+  assert(released - fall > 1 && fall - rest > 2 && onIce(rest, red.p.z))
+  const prompt = red.page.locator('#prompt').filter({ hasText: 'Get up' })
+  await prompt.waitFor()
+  assert.equal(red.p.hp, 100)
+  await shots(crew, 'seated')
+  await keys(red, 'w')
+  await agree(crew, (a) => !a.s.players[red.id].slip)
+  await prompt.waitFor({ state: 'hidden' })
+  assert(onIce(red.p.x, red.p.z))
+  await shot(blue, 'back-up')
+  await agree(crew, (a) => a.s.players[red.id].slip?.at > at)
+  const again = red.p.x
+  assert(rest - again > 2)
+  await until(() => red.p.x < -19 && !red.p.slip, 4000, 'reach snow')
+  await keys(red)
+  await agree(crew, (a) => !a.s.players[red.id].slip && !a.s.players[red.id].iceSteps)
+  report.west = { released, fall, rest, again, exit: red.p.x }
+  for (const a of crew) {
+    const thumps = await a.page.evaluate(async () =>
+      (await window.readAudio()).events.filter((e) => e.name === 'wallop'),
+    )
+    assert.equal(thumps.length, 2, 'one landing per fall for ' + a.p.name)
+  }
+
+  // Let the second peer drive a loaded sled, release as the runners
+  // enter the ice and let the snow on the far bank stop it.
+  await Promise.all([place(blue, 2.35, east.z, Math.PI / 2, 37), place(red, 12.8, 9.25, 0.04, 12)])
+  room.change((s) => {
+    s.sleds.push({
+      id: ++s.serial,
+      x: 3.85,
+      z: east.z,
+      vx: 0,
+      vz: 0,
+      yaw: Math.PI / 2,
+      cargo: Array.from({ length: 4 }, () => ({
+        id: ++s.serial,
+        kind: 'bundle',
+        items: ['wood', 'wood', 'wood', 'wood'],
+      })),
+      riders: [],
+      pusher: '',
+    })
+  })
+  await agree(crew, (a) => a.s.sleds.length)
+  await key(blue, 'v')
+  await agree(crew, (a) => a.s.sleds[0].riders[0] === blue.id)
+  await keys(blue, 'w')
+  await until(() => blue.s.sleds[0].x > 7.8)
+  await keys(blue)
+  const start = blue.s.sleds[0].x
+  await agree(crew, (a) => a.s.sleds[0].x > 11.25)
+  await shots(crew, 'coasting')
+  await agree(crew, (a) => a.s.sleds[0].x > 16 && a.s.sleds[0].vx > 4)
+  await agree(crew, (a) => !a.s.sleds[0].vx)
+  for (const a of crew) {
+    const v = a.s.sleds[0]
+    assert(!onIce(v.x, v.z) && v.x - start > 9)
+    assert.equal(v.cargo.flatMap((item) => item.items).length, 16)
+    assert(a.s.players[blue.id].sled && !a.s.players[blue.id].slip)
+  }
+  report.east = { start, stop: blue.s.sleds[0].x }
+  await key(blue, 'v')
+  await agree(crew, (a) => !a.s.players[blue.id].sled)
+
+  // A wolf commits to a bite on the west patch and overshoots its mark.
+  await Promise.all([
+    place(red, -12.3, west.z, -Math.PI / 2, -42),
+    place(blue, -9.4, 6.65, -0.4, -32),
+  ])
+  room.change((s) => spawnEnemy(s, 'wolf', { x: -20, z: west.z }, 480))
+  await agree(crew, (a) => a.s.enemies[0]?.attackAt && a.s.enemies[0].slide?.vx > 4)
+  const bite = red.s.enemies[0].x
+  await shot(blue, 'wolf')
+  await agree(crew, (a) => !a.s.enemies[0].attackAt && a.s.enemies[0].x > bite + 2)
+  const wolf = red.s.enemies[0]
+  assert(!wolf.stunUntil && wolf.hp === wolf.maxHp)
+  report.wolf = { bite, recovery: wolf.x }
+  await shot(blue, 'skid')
+  assert.deepEqual(d.errors, [])
+  report.network = d.network()
+  await save('ice', report)
+  console.log(report)
+  await d.finishVideo()
+} catch (error) {
+  await d.debug().catch(() => {})
+  console.error(error)
+  process.exitCode = 1
+} finally {
+  await d.browser.close()
+  await game.close()
+}

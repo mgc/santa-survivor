@@ -90,6 +90,8 @@ As a last resort after exhausting regular options, the planner requests one car.
 
 An empty-handed elf runs at 5.6 m/s on the flat. The walking upgrade adds 20% of that base speed. Snowshoes add another 30% of the base on snow and appear on the team’s boots.
 
+The [two icy patches](../src/game/ice.ts) share their contours with the snow mesh. On foot, low traction limits acceleration and braking. The game counts three strides of actual grounded travel, including coasting. An elf who slips keeps their items and health and sets down any teammates they were lifting. After 520 ms, new or held movement starts a 310 ms recovery. The next three steps start fresh. Jumping clears the count. Riders and elves braced on sled handles stay upright. Loaded and empty sleds carry momentum until snow slows them down. Enemies slide through turns and attack windups and keep their footing.
+
 A full sled carries sixteen loose units and two riders. Push it empty-handed with G. E loads the visible item or unloads at the chest. V mounts or dismounts. The first seated rider steers when nobody is pushing. The same terrain height field controls slopes, acceleration and scenery. The sled runs at 6.85 m/s on the flat, up to 13.5 m/s downhill. A loaded sled turns more slowly. A carrier needs both hands to lift a teammate. Lower the stack with Q before drawing a tool. Equipment remains available on later days. The fresh snow clears footprints, runner marks and blood each morning.
 
 ### Timber Run

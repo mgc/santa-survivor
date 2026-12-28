@@ -15,6 +15,7 @@ export function canSlap(p: Elf, q: Victim, now: number, s?: World) {
   return (
     tune.slap &&
     p.hp > 0 &&
+    !p.slip &&
     (!p.swingAt || now - p.swingAt >= ('kind' in q ? mittenDelay : tune.cooldown)) &&
     (!('hp' in q) || q.hp > 0) &&
     (!('explosive' in q) || (q.explodeAt === undefined && q.carrier !== p.id)) &&

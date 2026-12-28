@@ -1,5 +1,6 @@
 import type { AxeStroke, Timber } from './timber.ts'
 import type { Vec } from './geometry.ts'
+import type { Velocity } from './ice.ts'
 import {
   emptyStock,
   type DefenseKind,
@@ -65,6 +66,7 @@ export type EnemyKind = 'wolf' | 'bear' | 'minion' | 'santa'
 export type Enemy = Vec & {
   id: number
   kind: EnemyKind
+  slide?: Velocity | null
   hp: number
   maxHp: number
   yaw: number

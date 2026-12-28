@@ -55,3 +55,7 @@ export const tune = {
     sled: 2.5,
   },
 } as const
+
+// One step is the distance between opposite boot contacts. Use the
+// same stride for ice balance, foot placement and snow prints.
+export const stepLength = (speed: number) => 0.536 + 0.089 * Math.min(7.3, speed)

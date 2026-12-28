@@ -114,6 +114,13 @@ function respond(start: number, random: () => number) {
     if (!p.hp || s.phase === 'defeat' || s.drill === 'lost')
       return { name: 'Worry', close: true, tip: -0.179 }
     if (!live(s)) return neutral
+    if (p.slip) {
+      const age = now - p.slip.at
+      if (p.slip.riseAt) return { name: 'Focus', tip: -0.2 }
+      if (age < 450) return { name: 'Alarm', tip: 0.18, close: age > 195 && age < 327 }
+      return { name: 'Doubt', roll: 0.18, tip: -0.23 }
+    }
+    if (p.iceSteps > 1.35) return { name: 'Worry', tip: -0.23 }
     if (now >= refresh) {
       refresh = now + 89 + ((p.i * 13) % 24)
       threat = danger(s, p, now)

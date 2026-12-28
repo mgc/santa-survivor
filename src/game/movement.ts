@@ -3,9 +3,10 @@ import { angle, bearing, clamp, dist, gap, type Vec, type Obstacle } from './geo
 import type { Control, Elf } from './player.ts'
 import type { Defense, World } from './world.ts'
 import { hasBench } from './designs.ts'
-import { tune } from './rules.ts'
+import { stepLength, tune } from './rules.ts'
 import { limits, nearby, smallTrees } from './yard.ts'
 import { elevation, onDeck } from './terrain.ts'
+import { accelerate, ice, onIce, type Velocity } from './ice.ts'
 
 // Adjacent posts approximate a two-and-a-half metre barricade. This keeps
 // placement, steering, projectile traces and enemy navigation in agreement.
@@ -44,7 +45,9 @@ function repel(p: Vec, dx: number, dz: number, min: number) {
   p.z += dz * k
 }
 
-export function resolve(p: Vec, r: number = tune.radius, s?: World) {
+export function resolve(p: Vec, r: number = tune.radius, s?: World, sliding?: Velocity) {
+  const x0 = p.x,
+    z0 = p.z
   for (let pass = 0; pass < 2; pass++) {
     for (const b of nearby(p.x, p.z, r)) {
       const dx = p.x - b.x,
@@ -74,6 +77,18 @@ export function resolve(p: Vec, r: number = tune.radius, s?: World) {
     p.x = clamp(p.x, limits.left + r, limits.right - r)
     p.z = clamp(p.z, limits.north + r, limits.south - r)
   }
+  if (sliding) {
+    // Kill only the speed into the obstacle. A glancing blow should
+    // slide along it, and a head-on stop should allow a fresh push off.
+    const dx = p.x - x0,
+      dz = p.z - z0
+    const dot = sliding.vx * dx + sliding.vz * dz
+    if (dot < 0) {
+      const k = dot / (dx * dx + dz * dz)
+      sliding.vx -= k * dx
+      sliding.vz -= k * dz
+    }
+  }
 }
 
 export function speed(p: Elf, s?: World) {
@@ -81,7 +96,7 @@ export function speed(p: Elf, s?: World) {
   let k = 1
   if (s) {
     if (s.owned.includes('walk')) k += tune.walkGain
-    if (s.owned.includes('shoes') && !onDeck(p.x, p.z)) k += tune.snowGain
+    if (s.owned.includes('shoes') && !onDeck(p.x, p.z) && !onIce(p.x, p.z)) k += tune.snowGain
     if (Object.values(s.players).some((q) => q.on === p.id)) k *= 0.8
   }
   if (p.pushing) {
@@ -92,6 +107,23 @@ export function speed(p: Elf, s?: World) {
   } else if (p.hand?.kind === 'barrel') k *= 0.87
   else if (p.hand?.kind === 'bundle') k *= 1 - 0.033 * p.hand.items.length
   return tune.speed * k
+}
+
+function slide(p: Elf, moving: boolean, slippery: boolean, dt: number, now: number) {
+  const slip = p.slip
+  if (!slip) return false
+  const age = now - slip.at
+  if (slip.riseAt !== undefined && now >= slip.riseAt + ice.riseTime) {
+    p.slip = null
+    return false
+  }
+  // Held input counts too. Replace the pose instead of mutating a
+  // snapshot shared with the renderer and pending prediction replays.
+  if (slip.riseAt === undefined && moving && age >= ice.fallTime)
+    p.slip = { at: slip.at, riseAt: now }
+  // Let the boots shoot out before the coat makes contact.
+  accelerate(p, 0, 0, !slippery ? 18 : age < ice.landing ? ice.drag : ice.coatDrag, dt)
+  return true
 }
 
 // Shared by prediction and the worker simulation. Stack and seat
@@ -108,16 +140,26 @@ export function walk(
   if (p.knock && now < p.knock.at + tune.knockTime) return
   if (!p.connected || p.on || (p.sled && !p.pushing)) return
   const len = Math.hypot(u.x, u.z)
-  if (len > 0.08) p.face = angle(u.x, u.z)
-  const m = p.melee
-  const planted = s && locked(p, now)
-  const k = (speed(p, s) / Math.max(1, len)) * (planted ? 0.21 : s && guarding(p, now) ? 0.44 : 1)
-  const step = planted && m && Math.abs(now - m.at - swings[m.kind].contact + 35) < 64 ? 1.85 : 0
-  const dx = u.x * k + Math.sin(p.aim) * step - p.vx,
-    dz = u.z * k - Math.cos(p.aim) * step - p.vz
-  const t = Math.min(1, ((len ? tune.acceleration : tune.brake) * dt) / (Math.hypot(dx, dz) || 1))
-  p.vx += dx * t
-  p.vz += dz * t
+  const runner = p.pushing ? s?.sleds.find((v) => v.id === p.sled) : undefined
+  const ground = runner ?? p
+  const slippery = !!p.hp && !p.y && !p.vy && onIce(ground.x, ground.z)
+  const fallen = slide(p, len > 0.08, slippery, dt, now)
+  if (!fallen) {
+    if (len > 0.08) p.face = angle(u.x, u.z)
+    const m = p.melee
+    const planted = s && locked(p, now)
+    const k = (speed(p, s) / Math.max(1, len)) * (planted ? 0.21 : s && guarding(p, now) ? 0.44 : 1)
+    const step = planted && m && Math.abs(now - m.at - swings[m.kind].contact + 35) < 64 ? 1.85 : 0
+    const grip = slippery ? (runner ? ice.sledGrip : ice.grip) : tune.acceleration
+    const brake = slippery ? (runner ? ice.sledDrag : ice.drag) : tune.brake
+    accelerate(
+      p,
+      u.x * k + Math.sin(p.aim) * step,
+      u.z * k - Math.cos(p.aim) * step,
+      len ? grip : brake,
+      dt,
+    )
+  }
   if (p.hp && s && dodging(p, now)) {
     // Burst from the planted foot, then ease back to running speed so the
     // player can immediately steer or brake at the end of the dodge.
@@ -126,6 +168,8 @@ export function walk(
     p.vx = Math.sin(p.dodgeYaw) * rush
     p.vz = -Math.cos(p.dodgeYaw) * rush
   }
+  const x = p.x,
+    z = p.z
   p.x += p.vx * dt
   p.z += p.vz * dt
   if (p.y || p.vy) {
@@ -149,7 +193,22 @@ export function walk(
         const gap = q.kind === 'bear' ? 1.52 : q.kind === 'wolf' ? 1.09 : 0.83
         if (dist(p, q) < gap) repel(p, p.x - q.x, p.z - q.z, gap)
       }
-  resolve(p, tune.radius, s)
+  resolve(p, tune.radius, s, slippery ? p : undefined)
+  // Count actual grounded strides, including a coast after releasing
+  // the keys. Riding, bracing on the handles and jumping are safe.
+  if (!slippery || p.sled || fallen || !onIce(p.x, p.z)) {
+    p.iceSteps = 0
+    return
+  }
+  const pace = Math.hypot(p.vx, p.vz)
+  p.iceSteps += Math.min(pace * dt, Math.hypot(p.x - x, p.z - z)) / stepLength(pace)
+  if (p.iceSteps >= ice.steps && !dodging(p, now)) {
+    p.iceSteps = 0
+    p.slip = { at: now }
+    p.face = angle(p.vx, p.vz)
+    p.melee = null
+    p.impactAt = p.guardItem = 0
+  }
 }
 
 function disk(a: Vec, dx: number, dz: number, b: Vec, r: number) {

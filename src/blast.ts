@@ -109,7 +109,7 @@ export function blastPreview(scene: T.Scene) {
   marks.add(diamond)
   scene.add(marks)
   return (s: World, p: Elf) => {
-    marks.visible = live(s) && p.hp > 0 && p.hand?.kind === 'grenade'
+    marks.visible = live(s) && p.hp > 0 && !p.slip && p.hand?.kind === 'grenade'
     if (!marks.visible) return
     const end = flightEnd(s, p, 'grenade')
     diamond.position.set(end.x, elevation(end.x, end.z) + 0.12, end.z)

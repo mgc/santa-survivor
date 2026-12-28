@@ -31,6 +31,8 @@ import { recipes } from '../game/recipes.ts'
 import { tune } from '../game/rules.ts'
 import { slapTarget } from '../game/slap.ts'
 import { elevation } from '../game/terrain.ts'
+import { ice } from '../game/ice.ts'
+import { slipPose } from '../stride.ts'
 import type { Sled, World } from '../game/world.ts'
 import { chest, mill, spawn, tree, wrap } from '../game/yard.ts'
 import { fenLead, places, type Guide } from './guide.ts'
@@ -123,7 +125,7 @@ function inventory(p: Elf) {
       itemName(h) +
       (h.kind === 'bundle' ? ' · ' + h.items.length + '/' + tune.capacity : '') +
       '</span>' +
-      key('X', 'Drop') +
+      (p.slip ? '' : key('X', 'Drop')) +
       '</div>'
     : ''
   const pack = p.pack
@@ -177,6 +179,7 @@ function directions(
   q?: Target,
   swinging = false,
 ) {
+  if (p.slip) return line(key('M', 'Map'), key('H', 'Help'))
   const station = stationAt(p, s)
   const sled = q?.kind === 'sled' ? undefined : nearestSled(s, p)
   const h = p.hand
@@ -195,7 +198,11 @@ function directions(
   const lift =
     standing &&
     !h &&
-    closestElf(s, p, (friend) => !friend.sled && friend.hp > 0 && !friend.on && !friend.y)
+    closestElf(
+      s,
+      p,
+      (friend) => !friend.sled && friend.hp > 0 && !friend.on && !friend.slip && !friend.y,
+    )
   const carrier =
     (!h || gear) &&
     !p.pushing &&
@@ -509,7 +516,7 @@ export function dayView(camera: Camera, paper: { readonly current: Finish }) {
     put(node, x, y, true, offset)
     return !node.hidden
   }
-  function teammate(p: Elf, q: Elf, stacked: boolean, cls: string) {
+  function teammate(p: Elf, q: Elf, stacked: boolean, cls: string, now: number) {
     const d = dist(p, q)
     const name = swatch(q) + q.name + (!q.hp ? ' · Down' : '')
     const distance = d > 8 ? ' · ' + Math.ceil(d) + ' m' : ''
@@ -518,7 +525,8 @@ export function dayView(camera: Camera, paper: { readonly current: Finish }) {
         ? '<span class="health"><i style="width:' + frames(q.hp / 100) + '"></i></span>'
         : ''
     const toy = isToy(q.hand) ? icon(itemIcon(q.hand)) : ''
-    const lift = q.y + (stacked ? 1.22 : q.hp ? 2.3 : 1.1)
+    const seated = q.slip ? slipPose(q, now).down : 0
+    const lift = q.y + (stacked ? 1.22 : q.hp ? 2.3 - 0.78 * seated : 1.1)
     if (tag(q, lift, name + health + toy + distance, cls, stacked)) return
 
     // Use the world bearing even behind the camera, where projection flips.
@@ -539,7 +547,13 @@ export function dayView(camera: Camera, paper: { readonly current: Finish }) {
     for (const q of others) {
       // The active revive or crawl marker already names and points to this elf.
       if (!q.connected || q.id === guidedId) continue
-      teammate(p, q, !!q.on || !!above(s, q), !q.hp ? 'down' : risk?.has(q.id) ? 'exposed' : '')
+      teammate(
+        p,
+        q,
+        !!q.on || !!above(s, q),
+        !q.hp ? 'down' : risk?.has(q.id) ? 'exposed' : '',
+        s.now,
+      )
     }
     const shown = new Set<string>()
     for (const z of s.enemies) {
@@ -697,6 +711,16 @@ export function dayView(camera: Camera, paper: { readonly current: Finish }) {
         clamp(pt.y, innerHeight * (atTable ? 0.166 : 0.22), innerHeight * 0.42),
       )
     }
+    if (p.slip) {
+      // Don't flash a prompt if the elf is already holding a direction.
+      tip.hidden = !!p.slip.riseAt || now - p.slip.at < ice.fallTime + 80
+      if (!tip.hidden) {
+        tip.classList.remove('blocked')
+        html(tip, key('WASD', 'Get up'))
+        put(tip, innerWidth * 0.5, innerHeight * 0.89)
+      }
+      return
+    }
     // A foe in reach takes priority over chopping or mining.
     if (swing && q?.patch?.tool && !q.blocked) q = undefined
     const at = q?.pos ?? swing ?? opponent
@@ -782,7 +806,7 @@ export function dayView(camera: Camera, paper: { readonly current: Finish }) {
     const q = target(p, s)
     const opponent = slapTarget(p, s)
     const held = p.hand?.kind
-    const weapon = isToolWeapon(held) ? held : weapons.find((k) => k === held)
+    const weapon = p.slip ? undefined : isToolWeapon(held) ? held : weapons.find((k) => k === held)
     const hits = weapon ? shotTargets(s, p, weapon) : undefined
     const swing = isToolWeapon(held) && p.hp ? hits?.[0] : undefined
     const measured = action(s, p, q, now, opponent, swing)

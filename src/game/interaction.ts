@@ -51,7 +51,7 @@ const aimScore = (p: Elf, v: Vec) => dist(p, v) - 0.9 * Math.cos(bearing(p, v) -
 const dropScore = (p: Elf, v: Drop) => (dist(p, v) < tune.radius ? 0.66 : aimScore(p, v))
 
 export function stationAt(p: Elf, s: World) {
-  if (!live(s) || !p.hp || p.sled || p.on || above(s, p)) return
+  if (!live(s) || !p.hp || p.slip || p.sled || p.on || above(s, p)) return
   return stationIds
     .filter((k) => !(k === 'bench' && !hasBench(s)) && near(p, stations[k], tune.reach[k], k, s))
     .sort((a, b) => aimScore(p, stations[a]) - aimScore(p, stations[b]))[0]
@@ -251,7 +251,8 @@ function cargo(s: World, p: Elf, v: Sled) {
 // Preview and action share one selector. The worker checks again against
 // its latest hands, inventory and phase when the player acts.
 export function target(p: Elf, s: World): Target | undefined {
-  if (!live(s) || !p.hp || !p.connected || (s.phase === 'working' && s.now >= s.deadline)) return
+  if (!live(s) || !p.hp || p.slip || !p.connected || (s.phase === 'working' && s.now >= s.deadline))
+    return
   // Helping takes priority even behind one's shoulder.
   const friend = online(s).find(
     (q) =>

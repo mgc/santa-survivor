@@ -1,6 +1,7 @@
 import { keyName } from './keys.ts'
 import { forest, routes, west, east, type Patch, patches } from '../game/yard.ts'
 import { dist, type Vec } from '../game/geometry.ts'
+import { icePatches } from '../game/ice.ts'
 import type { Elf } from '../game/player.ts'
 import { type World, online } from '../game/world.ts'
 import { branches, destination, places, type Destination } from './guide.ts'
@@ -47,6 +48,15 @@ function woodcut() {
     .join('')
   const [westX, westY] = xy(west),
     [eastX, eastY] = xy(east)
+  const ice = icePatches
+    .map((p) => {
+      const [x, y] = xy(p)
+      return `<g transform="matrix(${p.cos} ${p.sin} ${-p.sin} ${p.cos} ${x} ${y})">
+      <ellipse rx="${p.rx}" ry="${p.rz}" fill="#398ab9" stroke="#e7fcff" stroke-width=".55"/>
+      <path d="M-3 1L-1 -1M-.5 1L1 -.5" fill="none" stroke="#b9f2ff" stroke-width=".6"/>
+    </g>`
+    })
+    .join('')
   const pins = [
     ['split', 34, 15],
     ['timber', 97, 10],
@@ -99,6 +109,7 @@ function woodcut() {
     '" fill="none" stroke="#fff3d2" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>' +
     '<path d="M57 87H69M76 87H103V98M103 105V127H57V105M57 98V87" fill="none" stroke="#68442c" stroke-width="1.26"/>' +
     '<path d="M61 98V91H70V98ZM77 98V91H96V98Z" fill="#674536" stroke="#ffe3b9" stroke-width=".78"/>' +
+    ice +
     firs +
     [
       [westX, westY],

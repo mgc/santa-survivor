@@ -13,6 +13,9 @@ import {
   bridge,
 } from './game/terrain.ts'
 import { nearby } from './game/yard.ts'
+import { iceEdge, nearIce } from './game/ice.ts'
+import { lampShader } from './lamp-light.ts'
+import { frostMap, glaze, polish, iceLight } from './ice-light.ts'
 
 // Microrelief stays below ankle height in the walking lanes. At the feet of
 // solid trunks and walls the wind can build a higher bank. Ground props use
@@ -48,8 +51,15 @@ function drifts(x: number, z: number, paths?: ReturnType<typeof tileTrails>) {
   const bed = Math.max(0, 1 - Math.abs(trail - 1.382) * 3.467) * apron
   const polished = (1 - T.MathUtils.smoothstep(road, 1.03, 1.611)) * apron
   const grain = wave * (0.058 + 0.029 * ridge - 0.039 * polished)
-  const h =
+  const edge = iceEdge(x, z)
+  let h =
     elevation(x, z) + grain + 0.084 * berm - 0.034 * bed + (0.247 + 0.183 * wave) * drift
+  if (edge < 0.76) {
+    // Level the ice and roll up a low lip of windblown powder. Both
+    // puddles are on the flat part of the yard, at elevation zero.
+    const bank = 1 - T.MathUtils.smoothstep(Math.abs(edge - 0.27), 0, 0.38)
+    h = h * T.MathUtils.smoothstep(edge, 0, 0.76) + bank * (0.058 + 0.022 * wave)
+  }
   const light =
     0.942 -
     0.311 * occlusion +
@@ -60,6 +70,7 @@ function drifts(x: number, z: number, paths?: ReturnType<typeof tileTrails>) {
     0.073 * polished
   return {
     h,
+    edge,
     red: light * (0.938 - 0.176 * ridge - 0.149 * occlusion + 0.103 * polished),
     green: light * (0.939 - 0.087 * ridge + 0.041 * polished),
     blue: light * (1.047 + 0.021 * ridge),
@@ -102,11 +113,21 @@ export function snow(
       #include <begin_vertex>
       place=(position.xz+vec2(0.,36.))/144.+.5;
       transformed.y+=relief(place);
+      #ifdef YARD_ICE
+        iceEdge=margin;
+      #endif
     `,
       )
     s.fragmentShader =
       detail +
-      '\nuniform float daylight,lamps; uniform sampler2D paint,shade,contactAtlas;uniform vec2 snowCenter;\n' +
+      `
+      #ifndef YARD_ICE
+        uniform float lamps;
+      #endif
+      uniform float daylight;
+      uniform sampler2D paint,shade,contactAtlas;
+      uniform vec2 snowCenter;
+      ` +
       s.fragmentShader
         .replace(
           '#include <color_fragment>',
@@ -126,6 +147,9 @@ export function snow(
        float lip=texture2D(paint,vec2(p.x*.09-p.y*.062,p.y*.22+p.x*.145)+wash.gb*.056).r-.5;
        diffuseColor.rgb*=.992+.231*wash.r+.227*fleck.r+.367*sugar.r+.265*lip-.41*boot.r+.106*boot.g;
        diffuseColor.rgb+=vec3(.283,.105,-.124)*wash.r+vec3(.21,.083,-.056)*lip;
+       #ifdef YARD_ICE
+         ${glaze}
+       #endif
        // A soaked edge, deeper centre and small flecks of snow showing
        // through. Keep both the boot relief and moving shadows intact.
        float stain=smoothstep(.022,.73,boot.b+.128*sugar.g*boot.b);
@@ -148,7 +172,10 @@ export function snow(
        // the raised lip. Undisturbed snow needs no four-neighbour reads.
        if(stamp.a>0.) grad=vec2(relief(place-dx)-relief(place+dx),relief(place-dx.yx)-relief(place+dx.yx));
        grad=grad*11.+vec2(.164*wash.r+lip*.184,.26*wash.b+lip*.36)+.419*fleck+.769*sugar.rg;
-       normal=normalize(normal+mat3(viewMatrix)*vec3(grad.x,0.,grad.y));`,
+       normal=normalize(normal+mat3(viewMatrix)*vec3(grad.x,0.,grad.y));
+       #ifdef YARD_ICE
+         ${polish}
+       #endif`,
         )
         .replace(
           '#include <opaque_fragment>',
@@ -183,10 +210,24 @@ export function snow(
        float catchLight=pow(max(0.,sin(seed.x*17.+seed.y*7.-eye.y*24.)),8.);
        point*=1.-smoothstep(.15,.48,edge);
        outgoingLight += (1.11*glint+point*catchLight*1.18)*outgoingLight*openSnow;
+       #ifdef YARD_ICE
+         ${iceLight}
+       #endif
        #include <opaque_fragment>`,
         )
     winterAir(s)
     winterShadows(s)
+  }
+  // Only the tiles touching a puddle need the extra sampler and varying.
+  const icy = surface.clone()
+  const frost = frostMap()
+  icy.onBeforeCompile = (s, renderer) => {
+    surface.onBeforeCompile(s, renderer)
+    s.uniforms.frost = { value: frost }
+    s.uniforms.firelight = { value: models.firelight }
+    const prefix = '#define YARD_ICE\nvarying float iceEdge;\n'
+    s.vertexShader = prefix + 'attribute float margin;\n' + s.vertexShader
+    s.fragmentShader = prefix + lampShader + 'uniform sampler2D frost;\n' + s.fragmentShader
   }
   // Shared edge vertices keep changes in mesh detail watertight.
   const dense = 84,
@@ -230,7 +271,10 @@ export function snow(
       const p = tile.getAttribute('position'),
         c = new T.Float32BufferAttribute(new Float32Array(p.count * 3), 3)
       tile.setAttribute('color', c)
-      const mesh = new T.Mesh(tile, surface)
+      const frozen = nearIce(cx, cz, side / 2)
+      if (frozen)
+        tile.setAttribute('margin', new T.Float32BufferAttribute(new Float32Array(p.count), 1))
+      const mesh = new T.Mesh(tile, frozen ? icy : surface)
       mesh.renderOrder = 3 // Depth-test snow against the crew, trees and architecture.
       mesh.receiveShadow = true
       scene.add(mesh)
@@ -273,12 +317,14 @@ export function snow(
       const offset = ((index % 8) * row + Math.floor(index / 8)) * dense
       const paths = tileTrails(cx, cz, side)
       const tile = mesh.geometry
+      const margin = tile.getAttribute('margin')
       const p = tile.getAttribute('position'),
         c = tile.getAttribute('color')
       for (let i = 0; i < p.count; i++) {
         const x = p.getX(i),
           z = p.getZ(i)
-        const { h, red, green, blue } = drifts(x, z, paths)
+        const { h, red, green, blue, edge } = drifts(x, z, paths)
+        margin?.setX(i, Math.min(4, edge))
         const y = onDeck(x, z) ? -0.054 : onBridge(x, z) ? bridge.h - 1.59 : h
         p.setY(i, y)
         const k = offset + Math.floor(i / (dense + 1)) * row + (i % (dense + 1))

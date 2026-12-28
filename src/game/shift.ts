@@ -13,7 +13,7 @@ import {
 import { Felling } from './felling.ts'
 import { angle, clamp, diff } from './geometry.ts'
 import { stationAt, use } from './interaction.ts'
-import { above, board, lift, moveSleds, release, syncStacks } from './hauling.ts'
+import { above, board, lift, lower, moveSleds, release, syncStacks } from './hauling.ts'
 import { boost, cancel, craft, finishJobs, fold, queue, start } from './machine.ts'
 import { syncBarrels, drop, equip, recover, releaseHand, snatch, store, take } from './inventory.ts'
 import { edit, commit, refundInvalidChoices } from './designs.ts'
@@ -142,6 +142,8 @@ export class Shift {
     for (const p of Object.values(s.players)) {
       p.ready = false
       delete p.activity
+      p.slip = null
+      p.iceSteps = 0
       p.ack = 0
       p.melee = null
       p.impactAt = p.vx = p.vz = 0
@@ -434,7 +436,15 @@ export class Shift {
     if (m.key === 'buy' || m.key === 'undo') return edit(s, p, m.choice, m.key === 'undo', m.price)
     if (m.key !== 'click' || m.choice !== undefined || (u.queued && 'slap' in u.queued))
       u.queued = undefined
-    if (!live(s) || !p.hp || p.impactAt || dodging(p, now) || guarding(p, now) || locked(p, now))
+    if (
+      !live(s) ||
+      !p.hp ||
+      p.slip ||
+      p.impactAt ||
+      dodging(p, now) ||
+      guarding(p, now) ||
+      locked(p, now)
+    )
       return
     p.yaw = m.yaw
     const blocked = this.action(p, u, m)
@@ -542,7 +552,12 @@ export class Shift {
       const p = s.players[id]
       p.ack = u.seq
       if (now - u.at > tune.inputTimeout) u.x = u.z = 0
+      const wasUp = !p.slip
       walk(p, u, 1 / tune.hz, players, s)
+      if (wasUp && p.slip) {
+        u.pending = u.queued = undefined
+        lower(s, p)
+      }
     }
     syncStacks(s)
     if (this.coordinator && !s.mill.running && s.mill.queue.length) start(s)

@@ -3,6 +3,7 @@ import { bearing, dist, forward, type Vec } from './geometry.ts'
 import { bodyRadius, clearShot, hurt, strike, flash, ignite } from './damage.ts'
 import { barrierGap, clear, free, resolve } from './movement.ts'
 import { Pursuit } from './navigation.ts'
+import { accelerate, ice, onIce, type Velocity } from './ice.ts'
 import type { Elf } from './player.ts'
 import { tune } from './rules.ts'
 import { difficultyRules, enemyDamage } from './difficulty.ts'
@@ -266,6 +267,41 @@ function hit(s: World, e: Enemy) {
   e.readyAt = s.now + (e.kind === 'wolf' && e.quick ? 540 : cfg.recover)
 }
 
+// Capture the actual entry velocity at the snow line. Even while aiming
+// a bite or recovering from a miss, a creature can skid past its mark.
+function moveEnemy(s: World, e: Enemy, desired?: Velocity) {
+  if (!desired && !e.slide) return
+  const r = bodyRadius(e.kind)
+  const dt = 1 / tune.hz
+  if (onIce(e.x, e.z)) {
+    e.slide ??= { vx: 0, vz: 0 }
+    accelerate(
+      e.slide,
+      desired?.vx ?? 0,
+      desired?.vz ?? 0,
+      desired ? ice.enemyGrip : ice.enemyDrag,
+      dt,
+    )
+  } else if (e.slide) e.slide = null
+  const v = e.slide ?? desired
+  if (!v) return
+  e.x += v.vx / tune.hz
+  e.z += v.vz / tune.hz
+  if (desired) {
+    for (const q of s.enemies) {
+      const gap = dist(e, q)
+      if (!gap || gap >= bodyRadius(q.kind) + r) continue
+      e.x += ((e.x - q.x) / gap) * 0.021
+      e.z += ((e.z - q.z) / gap) * 0.021
+    }
+  }
+  // Crowd separation moves bodies without building up speed. Only
+  // steering and contact with a wall change their slide velocity.
+  resolve(e, r, s, v)
+  if (onIce(e.x, e.z)) e.slide = v
+  else if (e.slide) e.slide = null
+}
+
 export class Battle {
   pursuit = new Pursuit()
   waveAt = 0
@@ -331,16 +367,24 @@ export class Battle {
       this.waveAt = s.now + Math.round(25_000 / crew ** 0.64)
     }
     for (const e of s.enemies) {
-      if (!e.hp || s.now < e.stunUntil || s.now < e.readyAt) continue
+      if (!e.hp) continue
+      if (s.now < e.stunUntil || s.now < e.readyAt) {
+        moveEnemy(s, e)
+        continue
+      }
       const cfg = creature[e.kind]
       if (e.attackAt) {
+        moveEnemy(s, e)
         if (s.now >= e.attackAt) hit(s, e)
         continue
       }
       const target = elves.filter((q) => q.hp > 0).sort((a, b) => dist(a, e) - dist(b, e))[0]
       if (!target) break
       const d = dist(e, target)
-      if (!siege && d > 25) continue
+      if (!siege && d > 25) {
+        moveEnemy(s, e)
+        continue
+      }
       const obstruction = s.defenses.find(
         (b) =>
           b.kind === 'barricade' &&
@@ -359,21 +403,16 @@ export class Battle {
         )
       const goal = defense ?? target
       const close = !!defense || (d <= cfg.reach && clear(e, target, undefined, s))
-      if (this.windup(s, e, elves, goal, close)) continue
+      if (this.windup(s, e, elves, goal, close)) {
+        moveEnemy(s, e)
+        continue
+      }
       const r = bodyRadius(e.kind)
       const next = this.pursuit.next(e, goal, r, s.now)
       e.yaw = bearing(e, next)
       const dir = forward(e.yaw)
       const pace = cfg.speed * (1 + speedPercent / 100)
-      e.x += (dir.x * pace) / tune.hz
-      e.z += (dir.z * pace) / tune.hz
-      for (const q of s.enemies) {
-        const gap = dist(e, q)
-        if (!gap || gap >= bodyRadius(q.kind) + r) continue
-        e.x += ((e.x - q.x) / gap) * 0.021
-        e.z += ((e.z - q.z) / gap) * 0.021
-      }
-      resolve(e, r, s)
+      moveEnemy(s, e, { vx: dir.x * pace, vz: dir.z * pace })
     }
     // Co-op publishes the final damage before removing the local instance.
     if (!keepDefeated) s.enemies = s.enemies.filter((e) => e.hp > 0)

@@ -1,6 +1,7 @@
 import { bearing, clamp, diff, dist, forward, type Vec } from '../src/game/geometry.ts'
 import { mittenDelay } from '../src/game/duel.ts'
 import { tune } from '../src/game/rules.ts'
+import { iceEdge } from '../src/game/ice.ts'
 import { attackSpec, lungeReach } from '../src/game/combat.ts'
 import { weaponStats } from '../src/game/damage.ts'
 import { weapons } from '../src/game/items.ts'
@@ -8,6 +9,12 @@ import { clear } from '../src/game/movement.ts'
 import { slapTarget } from '../src/game/slap.ts'
 import { online, type Enemy, type World } from '../src/game/world.ts'
 import type { Trial } from './simulation.ts'
+
+// Draw the guards into the snow before committing to a close fight.
+// Leave space to dodge, crawl or help a partner between the patches.
+export function rallyOnSnow(goal: Vec) {
+  return iceEdge(goal.x, goal.z) < 1 ? { x: Math.sign(goal.x) * 4, z: goal.z } : goal
+}
 
 // The hand can only reach so far past Santa. When he swipes, backing up
 // out of reach can be quicker than crossing his entire ground mark.
@@ -33,6 +40,7 @@ export function evade(p: Vec, s: World, threat: Enemy, target: Enemy, spacing = 
     if (!clear(p, end, undefined, s, undefined, 0.3)) continue
     let score =
       Math.min(0, clearance(end, threat) - 0.46) * 6 - Math.abs(dist(end, target) - spacing) * 0.5
+    score -= Math.max(0, 0.8 - iceEdge(end.x, end.z)) * 6
     for (const e of s.enemies) {
       if (e !== threat && e.attackAt > s.now && e.attack !== 'stomp')
         score += Math.min(0, clearance(end, e) - 0.48) * 2
@@ -121,6 +129,7 @@ export function fight(t: Trial, limit = 750, hold = 0) {
           // Draw him down the open lane, closing in as the wall falls.
           goal = { x: -6.5 + (p.i % 2 ? -1.72 : 1.72), z: 5.6 + Math.floor(p.i / 2) }
         }
+        goal = rallyOnSnow(goal)
         if (!p.hp) {
           goal = players.filter((q) => q.hp > 0).sort((a, b) => dist(a, p) - dist(b, p))[0] ?? p
         }
