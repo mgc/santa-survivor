@@ -66,6 +66,7 @@ function apply(s: World, stroke: AxeStroke) {
     !p.hp ||
     p.hand?.kind !== 'axe' ||
     p.on ||
+    p.horse ||
     p.sled
   )
     return

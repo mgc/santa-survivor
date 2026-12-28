@@ -21,6 +21,7 @@ import { ice, occupiedHole } from './ice.ts'
 import { angle, clamp, diff } from './geometry.ts'
 import { stationAt, updateRevive, use } from './interaction.ts'
 import { above, board, lift, lower, moveSleds, release, syncStacks } from './hauling.ts'
+import { moveHorse, newHorse, requestHorse, resetHorse, seatHorse, settleHorse } from './horse.ts'
 import { limitBundle } from './drops.ts'
 import { boost, cancel, craft, pauseJobs, finishJobs, fold, queue, start } from './machine.ts'
 import { syncBarrels, drop, equip, recover, releaseHand, snatch, store, take } from './inventory.ts'
@@ -49,6 +50,7 @@ import {
   advanceArrows,
   fire,
   flash,
+  hurt,
   readyAt,
   contact,
   isToolWeapon,
@@ -171,6 +173,7 @@ export class Shift {
     s.snowballs.length = 0
     s.arrows = {}
     resetCannon(s)
+    resetHorse(s)
     this.arrowTimes.clear()
     s.phase = name
     if (name !== 'tally') s.bedtime = false
@@ -278,6 +281,7 @@ export class Shift {
     // The number at the bell that starts the shift sets both orders and
     // danger. An invitation stays useful without moving today's goalposts.
     s.dayCrew = online(s).length
+    if (s.day >= 3 && !s.horse) s.horse = newHorse(s.now)
     s.crows = this.flock.dawn(s.day, s)
     this.phase('working', s.now + tune.duration)
     this.stand()
@@ -343,6 +347,7 @@ export class Shift {
         p.vx = p.vz = p.vy = p.y = 0
         p.on = ''
         p.sled = 0
+        p.horse = null
         p.pushing = false
       }
       this.phase('defeat', s.phase === 'working' ? s.deadline : 0)
@@ -370,6 +375,7 @@ export class Shift {
       return
     }
     if (!live(s)) return
+    if (this.coordinator && s.horse && (s.phase !== 'working' || now < s.deadline)) settleHorse(s)
     if (this.coordinator && s.cannon) {
       advanceCannonball(s, this.sweptAt)
       this.sweptAt = now
@@ -545,6 +551,7 @@ export class Shift {
     if (
       !live(s) ||
       !p.hp ||
+      (p.knock && now < p.knock.at + tune.knockTime) ||
       trapped(p, now) ||
       p.slip ||
       p.impactAt ||
@@ -569,6 +576,13 @@ export class Shift {
   private action(p: Elf, u: Pad, m: Action): string | undefined {
     const s = this.s
     const c = s.cannon
+    if (s.horse?.requests[p.id]?.action === 'tame') return
+    if (p.horse) {
+      if (m.key === 'e') return requestHorse(s, p, 'dismount', this.coordinator)
+      if (m.key === 'jump' && p.horse === 'front')
+        return requestHorse(s, p, 'spur', this.coordinator)
+      if (m.key === 'push' || m.key === 'ride' || m.key === 'lift') return
+    }
     if (c && attached(c, p.id)) {
       if (m.key === 'x') return requestCannon(s, p, 'lower', this.coordinator)
       if (m.key === 'e') return requestCannon(s, p, 'leave', this.coordinator)
@@ -708,6 +722,16 @@ export class Shift {
     if (s.cannon) {
       if (this.coordinator) moveCannon(s, this.pads)
       seatCrew(s)
+    }
+    if (s.horse) {
+      if (this.coordinator) {
+        const thrown = moveHorse(s, this.pads)
+        if (thrown) {
+          // Both riders and their cargo must be clear before a knockout releases gear.
+          const damage = tune.maxHealth * tune.horseCrashDamage
+          for (const id of thrown) hurt(s, s.players[id], damage, s.horse.motion, false)
+        }
+      } else seatHorse(s)
     }
     if (this.coordinator) breakIce(s, players)
     syncStacks(s)

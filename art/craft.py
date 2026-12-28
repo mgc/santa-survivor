@@ -328,7 +328,7 @@ def export(name):
         filepath=os.path.join(work, name + ".glb"),
         export_format="GLB",
         export_materials="NONE",
-        export_attributes=name in ("mill", "cast", "outpost", "kit", "beasts", "cabin"),
+        export_attributes=name in ("mill", "cast", "outpost", "kit", "beasts", "cabin", "horse"),
         export_vertex_color="ACTIVE",
         export_normals=True,
         export_yup=True,

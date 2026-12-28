@@ -1,4 +1,5 @@
 import type { Arrow } from './bow.ts'
+import type { Horse } from './horse.ts'
 import type { Cannon } from './cannon-body.ts'
 import type { Spread } from './shotgun.ts'
 import type { AxeStroke, Timber } from './timber.ts'
@@ -19,7 +20,14 @@ import type { Design } from './designs.ts'
 import type { Difficulty } from './difficulty.ts'
 import type { Melee, PracticeKit } from './duel.ts'
 
-export type Drop = Vec & { item: Item; at: number; from: Vec; height?: number; source?: string }
+export type Drop = Vec & {
+  item: Item
+  at: number
+  from: Vec
+  height?: number
+  source?: string
+  thrown?: boolean
+}
 type Throw = Vec & {
   id: number
   owner: string
@@ -264,6 +272,7 @@ export type World = {
   owned: Design[]
   chosen: Partial<Record<Design, string>>
   sleds: Sled[]
+  horse: Horse | null
   cannon: Cannon | null
   enemies: Enemy[]
   crowns: Record<number, Crown>
@@ -315,6 +324,7 @@ export function newWorld(round = 0, difficulty: Difficulty = 'easy'): World {
     owned: ['basic', 'wooden', 'axe'],
     chosen: {},
     sleds: [],
+    horse: null,
     cannon: null,
     enemies: [],
     crowns: {},

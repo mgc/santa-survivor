@@ -17,6 +17,7 @@ import { exposed } from './aim.ts'
 import { isToolWeapon, shotTargets, weaponStats, type AttackItem } from '../game/damage.ts'
 import { bearing, clamp, diff, dist, type Vec } from '../game/geometry.ts'
 import { above, closestElf, nearestSled, cargoSize, driver } from '../game/hauling.ts'
+import { fullGallop, horseName } from '../game/horse.ts'
 import {
   target,
   toolSite,
@@ -45,7 +46,7 @@ import { recipes } from '../game/recipes.ts'
 import { tune } from '../game/rules.ts'
 import { slapTarget } from '../game/slap.ts'
 import { elevation } from '../game/terrain.ts'
-import { freezing, ice } from '../game/ice.ts'
+import { freezing, ice, onIce } from '../game/ice.ts'
 import { slipPose } from '../stride.ts'
 import type { Sled, World } from '../game/world.ts'
 import { chest, mill, spawn, tree, wrap } from '../game/yard.ts'
@@ -224,7 +225,7 @@ function directions(
   q?: Target,
   swinging = false,
 ) {
-  if (p.slip || trapped(p, s.now) || freezing(s, p.id) || attached(s.cannon, p.id))
+  if (p.horse || p.slip || trapped(p, s.now) || freezing(s, p.id) || attached(s.cannon, p.id))
     return line(key('M', 'Map'), key('H', 'Help'), muted ? icon('muted') : '')
   const station = stationAt(p, s)
   const play =
@@ -444,6 +445,55 @@ function cannonPrompt(s: World, p: Elf, q: Target, now: number) {
 
 function prompt(s: World, p: Elf, q: Target, paper: Finish, now: number) {
   const t = p.hand
+  if (q.kind === 'horse' && s.horse) {
+    const h = s.horse
+    if (q.blocked)
+      return (
+        '<span>' + icon(h.tamedAt === null ? 'berry' : 'horseshoe') + ' ' + q.blocked + '</span>'
+      )
+    if (!p.horse)
+      return (
+        '<kbd>' +
+        keyName('E') +
+        '</kbd><span>' +
+        q.label +
+        '<small>' +
+        (h.tamedAt === null
+          ? icon('berry') + ' 1 berry'
+          : h.riders.length
+            ? 'Rear seat'
+            : 'Front seat · You steer') +
+        '</small></span>'
+      )
+    const speed = Math.hypot(h.motion.vx, h.motion.vz)
+    const gait =
+      speed >= fullGallop
+        ? 'Full gallop'
+        : speed > 8
+          ? 'Canter'
+          : speed > 3
+            ? 'Trot'
+            : speed > 0.15
+              ? 'Walk'
+              : 'At rest'
+    const controls =
+      p.horse === 'front'
+        ? [key('W', 'Ride'), key('Space', 'Spur'), key('S', 'Brake')]
+        : [s.players[h.riders[0]].name + ' steers']
+    controls.push(key('E', 'Dismount'))
+    return (
+      '<div class="sled-controls"><strong>' +
+      icon('horseshoe') +
+      ' ' +
+      horseName +
+      ' · ' +
+      gait +
+      (speed > 0.8 && onIce(h.motion.x, h.motion.z) ? ' · Sliding' : '') +
+      '</strong>' +
+      controls.map((action) => '<span>' + action + '</span>').join('') +
+      '</div>'
+    )
+  }
   if (q.cannon) return cannonPrompt(s, p, q, now)
   if (q.kind === 'recorder' && !t)
     return `<kbd>${keyName('E')}</kbd><span>${q.label}<small>Play to lure nearby enemies</small></span>`
@@ -746,15 +796,16 @@ export function dayView(camera: Camera, paper: { readonly current: Finish }) {
     const lift = q.y + height * (indoors(q) ? cabinElfScale : 1)
     if (tag(q, lift, name + health + toy + distance, cls, stacked)) return
 
-    const angle = d === 0 ? (q.y >= p.y ? 0 : Math.PI) : diff(bearing(p, q), p.yaw)
-    if (d > 0 && Math.abs(angle) > Math.PI / 2) return
+    direction(p, q, name + distance, cls, q.y >= p.y)
+  }
+  function direction(p: Elf, q: Vec, title: string, cls: string, above = false) {
+    const same = p.x === q.x && p.z === q.z
+    const angle = same ? (above ? 0 : Math.PI) : diff(bearing(p, q), p.yaw)
+    if (!same && Math.abs(angle) > Math.PI / 2) return
     const x = Math.sin(angle),
       y = -Math.cos(angle)
     const scale = 1 / Math.max(Math.abs(x), Math.abs(y))
-    const node = label(
-      name + distance + icon('arrow'),
-      (x < 0 ? 'bearing left ' : 'bearing ') + cls,
-    )
+    const node = label(title + icon('arrow'), (x < 0 ? 'bearing left ' : 'bearing ') + cls)
     node.style.setProperty('--turn', angle.toFixed(3) + 'rad')
     put(node, innerWidth * (0.5 + x * scale * 0.46), innerHeight * (0.5 + y * scale * 0.4))
   }
@@ -774,6 +825,7 @@ export function dayView(camera: Camera, paper: { readonly current: Finish }) {
       // The active revive or crawl marker already names and points to this elf.
       if (!q.connected || q.id === guide?.playerId) continue
       if (s.cannon?.grips[p.id] && s.cannon.grips[q.id]) continue
+      if (q.horse && p.horse) continue
       teammate(
         p,
         q,
@@ -785,6 +837,13 @@ export function dayView(camera: Camera, paper: { readonly current: Finish }) {
     if (s.cannon && !attached(s.cannon, p.id) && !indoors(p)) {
       const d = dist(s.cannon.motion, p)
       if (d > 3.8 && d < 21) tag(s.cannon.motion, 3.02, icon('cannon') + ' Cannon')
+    }
+    const h = s.horse
+    if (h && h.tamedAt !== null && !p.horse && !indoors(p)) {
+      const d = dist(p, h.motion)
+      const title = icon('horseshoe') + ' ' + horseName + (d > 8 ? ' · ' + Math.ceil(d) + ' m' : '')
+      if (!tag(h.motion, h.riders.length ? 4.05 : 3.43, title, 'horse'))
+        direction(p, h.motion, title, 'horse')
     }
     const shown = new Set<string>()
     for (const z of s.enemies) {
@@ -1045,7 +1104,7 @@ export function dayView(camera: Camera, paper: { readonly current: Finish }) {
       const y = bottom < innerHeight * 0.88 ? bottom : above.y - 24
       put(tip, clamp(atFeet.x, innerWidth * 0.23, innerWidth * 0.77), y)
     } else if (q?.cannon) put(tip, innerWidth * 0.5, innerHeight * 0.85)
-    else if (p.sled && q?.sled) put(tip, innerWidth * 0.5, innerHeight * 0.89)
+    else if ((p.sled && q?.sled) || p.horse) put(tip, innerWidth * 0.5, innerHeight * 0.89)
     else put(tip, pt.behind ? innerWidth * 0.5 : px, py)
     return stats ? station : undefined
   }
@@ -1097,13 +1156,13 @@ export function dayView(camera: Camera, paper: { readonly current: Finish }) {
         )
       }
     }
-    cursor.hidden = indoors(p) || attached(s.cannon, p.id)
     reset()
     const q = target(p, s)
     const caught = p.slip || trapped(p, s.now) || freezing(s, p.id)
     const opponent = caught || indoors(p) ? undefined : slapTarget(p, s)
     const held = caught || indoors(p) ? undefined : p.hand?.kind
     const weapon = isToolWeapon(held) ? held : weapons.find((k) => k === held)
+    cursor.hidden = indoors(p) || attached(s.cannon, p.id) || (!!p.horse && !weapon)
     const released = weapon === 'bow' ? releasedArrow(s, p, now) : undefined
     const flying = released?.impact ? undefined : released
     const arrow = weapon === 'bow' ? (flying ?? launch(s, p, now)) : undefined

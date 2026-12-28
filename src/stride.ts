@@ -1,5 +1,6 @@
 import { MathUtils } from 'three'
 import { ice } from './game/ice.ts'
+import { tune } from './game/rules.ts'
 import type { Elf } from './game/player.ts'
 
 export { stepLength } from './game/rules.ts'
@@ -10,6 +11,17 @@ export { stepLength } from './game/rules.ts'
 export function slipPose(p: Partial<Elf>, now: number) {
   const slip = p.slip
   const smooth = MathUtils.smoothstep
+  if (!slip && p.knock?.cause === 'fall') {
+    const t = now - p.knock.at
+    if (t >= 0 && t < tune.knockTime + 280) {
+      const rise = smooth(t - tune.knockTime, 0, 280)
+      const down = smooth(t, 0, 300) * (1 - rise)
+      const kick = smooth(t, 0, 140) * (1 - smooth(t, 231, 480))
+      const push = Math.sin(Math.PI * rise)
+      const brace = 1 - smooth(t, 132, 392)
+      return { down, kick, push, brace, tilt: 0.85 * down + 0.42 * kick - 0.54 * push }
+    }
+  }
   const age = slip ? now - slip.at : 0
   const rise = slip?.riseAt === undefined ? 0 : smooth(now - slip.riseAt, 0, ice.riseTime)
   const down = smooth(age, 0, ice.landing) * (1 - rise)

@@ -1,5 +1,6 @@
 import { angle, bearing, clamp, diff, dist, forward, type Vec } from './geometry.ts'
 import { attached } from './cannon-body.ts'
+import { leaveHorse } from './horse.ts'
 import { near, free, clear, resolve, speed } from './movement.ts'
 import { trapped, type Control, type Elf } from './player.ts'
 import { tune } from './rules.ts'
@@ -23,6 +24,7 @@ export function closestElf(
 }
 
 export function dismount(s: World, p: Elf) {
+  if (p.horse) return leaveHorse(s, p)
   const sled = s.sleds.find((v) => v.id === p.sled)
   if (sled) {
     sled.riders = sled.riders.filter((id) => id !== p.id)
@@ -131,6 +133,7 @@ export function syncStacks(s: World) {
 }
 
 export function nearestSled(s: World, p: Elf) {
+  if (p.horse) return
   if (p.sled) return s.sleds.find((v) => v.id === p.sled)
   return s.sleds
     .filter((v) => near(p, v, tune.reach.sled, undefined, s))

@@ -17,6 +17,7 @@ case "$suite" in
   latency) runner=tests/latency.mjs ;;
   cannon) runner=tests/cannon.mjs ;;
   recorder) runner=tests/recorder.mjs ;;
+  horse) runner=tests/horse.mjs ;;
   gamepad) runner=tests/gamepad.mjs ;;
 esac
 export EVIDENCE_DIR="${EVIDENCE_DIR:-.work/evidence/$suite}"

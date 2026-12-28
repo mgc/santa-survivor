@@ -21,6 +21,7 @@ import { timberTarget, timberById } from './timber.ts'
 import { bearing, dist, type Vec } from './geometry.ts'
 import { canStow, gearNames, isFood, isToy, itemName, ingredients } from './items.ts'
 import { above, cargoSize, nearestSled } from './hauling.ts'
+import { horseTarget, requestHorse } from './horse.ts'
 import { attached } from './cannon-body.ts'
 import { cannonTarget, requestCannon } from './cannon.ts'
 import { hasBench } from './designs.ts'
@@ -70,6 +71,8 @@ export type Target = {
     | 'place'
     | 'barrel'
     | 'cannon'
+    | 'horse'
+  action?: 'tame' | 'ride' | 'dismount'
   pos: Vec
   label: string
   menu?: Station
@@ -91,7 +94,8 @@ const dropScore = (p: Elf, v: Drop) => (dist(p, v) < tune.radius ? 0.66 : aimSco
 
 export function stationAt(p: Elf, s: World) {
   if (attached(s.cannon, p.id)) return
-  if (!live(s) || !p.hp || p.slip || trapped(p, s.now) || p.sled || p.on || above(s, p)) return
+  if (!live(s) || !p.hp || p.slip || trapped(p, s.now) || p.sled || p.horse || p.on || above(s, p))
+    return
   if (indoors(p)) return atCounter(p) ? 'kitchen' : undefined
   return stationIds
     .filter((k) => !(k === 'bench' && !hasBench(s)) && near(p, stations[k], tune.reach[k], k, s))
@@ -389,6 +393,8 @@ export function target(p: Elf, s: World): Target | undefined {
     (s.phase === 'working' && s.now >= s.deadline)
   )
     return
+  if (p.knock && s.now < p.knock.at + tune.knockTime) return
+  if (p.horse) return horseTarget(s, p)
   const cannon = cannonTarget(s, p)
   if (cannon && attached(s.cannon, p.id)) {
     return { kind: 'cannon', label: 'Release', pos: s.cannon!.motion, cannon }
@@ -406,6 +412,24 @@ export function target(p: Elf, s: World): Target | undefined {
     return { kind: 'revive', pos: friend, elf: friend, label }
   }
   if (above(s, p)) return
+  const horse = horseTarget(s, p)
+  const other = nearbyTarget(p, s, cannon)
+  if (!horse) return other
+  if (!other || other.blocked) return horse
+  if (horse.blocked) return other
+  // Aiming at a fallen bundle, chest or door should still work when
+  // parked nearby. Food and placeable items can be carried onto Blaze.
+  if (other.kind === 'eat' || other.kind === 'place') return horse
+  const score =
+    other.kind === 'drop' && other.drop ? dropScore(p, other.drop) : aimScore(p, other.pos)
+  return aimScore(p, horse.pos) <= score + 0.38 ? horse : other
+}
+
+function nearbyTarget(
+  p: Elf,
+  s: World,
+  cannon: ReturnType<typeof cannonTarget>,
+): Target | undefined {
   if (p.hand?.kind === 'barrel') {
     const pos = placement(p, s)!
     return {
@@ -580,6 +604,7 @@ export function use(p: Elf, s: World, site?: string, paper?: string, coordinator
     if (q?.cut) q = { kind: 'gather', patch: q.cut, pos: q.cut, label: harvestLabel(q.cut, s) }
   }
   if (!q || q.blocked || q.menu) return q?.blocked
+  if (q.kind === 'horse' && q.action) return requestHorse(s, p, q.action, coordinator)
   if (q.kind === 'cannon')
     return requestCannon(
       s,

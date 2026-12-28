@@ -13,6 +13,7 @@ const names = [
   'clockwork',
   'flywheel',
   'wallop',
+  'horse-crash',
   'chime',
   'bell',
   'bow',
@@ -198,6 +199,7 @@ export function audio() {
       name === 'powder' ||
       name === 'stomp' ||
       name === 'wallop' ||
+      name === 'horse-crash' ||
       name === 'arrow-hit' ||
       name === 'shotgun' ||
       name === 'rack' ||

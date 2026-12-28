@@ -1,5 +1,6 @@
 import { indoors, loftScale, loftX } from './game/interior.ts'
 import { attached } from './game/cannon-body.ts'
+import { saddleDrop } from './game/horse.ts'
 import { draw, bowHeight, maxAngle } from './game/bow.ts'
 import { MathUtils, PerspectiveCamera, Plane, Vector3 } from 'three'
 import { clamp, gap, type Vec } from './game/geometry.ts'
@@ -59,6 +60,7 @@ export class Follow {
   private counter = 0
   private table = 0
   private hauling = 0
+  private riding = 0
   private crosswise = 0
   private passing = 0
   private logging = 0
@@ -74,6 +76,7 @@ export class Follow {
     this.gathering = undefined
     this.counter = this.table = 0
     this.hauling = this.crosswise = 0
+    this.riding = 0
     this.passing = this.placing = this.holdKit = this.logging = 0
   }
   resize(w: number, h: number) {
@@ -121,10 +124,14 @@ export class Follow {
       p.id && state?.cannon && state.cannon.liftedAt !== null && attached(state.cannon, p.id)
         ? state.cannon
         : null
-    const focus = cannon?.motion || (p.sled && state?.sleds.find((v) => v.id === p.sled)) || p
+    const focus =
+      cannon?.motion ||
+      (p.horse && state?.horse?.motion) ||
+      (p.sled && state?.sleds.find((v) => v.id === p.sled)) ||
+      p
     a.x += (focus.x - a.x) * k
     a.z += (focus.z - a.z) * k
-    const support = state && !p.sled ? logRise(state, p) : 0
+    const support = state && !p.sled && !p.horse ? logRise(state, p) : 0
     // Follow part of the drop so the heels and cape stay above the prompt.
     const seated =
       state && p.id && freezing(state, p.id) ? 1 : p.slip && state ? slipPose(p, state.now).down : 0
@@ -137,13 +144,20 @@ export class Follow {
       : 0
     const haul = cannon ? 1.31 : Number(!!p.sled)
     this.hauling += (haul - this.hauling) * (1 - Math.exp(-dt * 6.64))
+    // The saddle already lifts the camera above the path. Keep the horizon
+    // in sight at a gallop and let the passenger look around the driver.
+    this.riding += (Number(!!p.horse) - this.riding) * (1 - Math.exp(-dt * 7.6))
     // When pulling across the barrel, ease above the iron so the
     // carrier on the far rope stays visible without rotating the view.
     const across = cannon
       ? MathUtils.smoothstep(Math.abs(Math.sin(yaw - cannon.motion.yaw)), 0.19, 0.79)
       : 0
     this.crosswise += (across - this.crosswise) * (1 - Math.exp(-dt * 5.4))
-    let extra = this.hauling * 0.923 + battle * 2.73
+    const alongHorse =
+      p.horse && state?.horse
+        ? MathUtils.smoothstep(Math.cos(yaw - state.horse.motion.yaw), 0.32, 1)
+        : 0
+    let extra = this.hauling * 0.923 + this.riding * 0.88 + battle * 2.73
     let layers = 0
     let under = p.id
     // The carrier needs enough headroom for every hat in a stack.
@@ -160,7 +174,7 @@ export class Follow {
     // briefly after setting it down so the new object stays in view.
     const kit = isDefense(p.hand) || p.hand?.kind === 'sled' || p.hand?.kind === 'barrel'
     // Stay under the roof at the workbench. Kits deploy out on the snow.
-    if (kit && !p.sled && !p.on && !onDeck(p.x, p.z)) this.holdKit = 0.39
+    if (kit && !p.sled && !p.horse && !p.on && !onDeck(p.x, p.z)) this.holdKit = 0.39
     else this.holdKit = p.hand || p.sled || p.on || !p.hp ? 0 : Math.max(0, this.holdKit - dt)
     const placing = this.holdKit > 0 ? 1 : 0
     this.placing += (placing - this.placing) * (1 - Math.exp(-dt * (placing ? 6.81 : 5.34)))
@@ -318,7 +332,8 @@ export class Follow {
         -0.38 + 0.562 * battle,
       ) +
       zoom * (closeFight ? 0.185 : 0.108) +
-      this.hauling * (0.324 + Math.max(0, 0.131 - this.pitch))
+      this.hauling * (0.324 + Math.max(0, 0.131 - this.pitch)) +
+      this.riding * alongHorse * 0.151
     const overBarrel = MathUtils.lerp(ordinary, Math.max(ordinary, 1.16), this.crosswise)
     const pitch = MathUtils.lerp(
       MathUtils.lerp(overBarrel, Math.max(ordinary, 0.94), this.placing),
@@ -422,7 +437,8 @@ export class Follow {
         tight * 0.045 +
         Math.min(0.068, extra * 0.012) -
         battle * 0.111 * (1 - tight) +
-        this.hauling * 0.148,
+        this.hauling * 0.148 +
+        this.riding * 0.195,
       -0.27,
       1.464,
     )
@@ -436,7 +452,7 @@ export class Follow {
       MathUtils.lerp(
         -MathUtils.lerp(tilt, angle, this.table * tight),
         Math.atan2(
-          Math.sin(p.angle ?? 0) * 6 + bowHeight - y,
+          Math.sin(p.angle ?? 0) * 6 + bowHeight - (p.horse ? saddleDrop : 0) - y,
           away * 0.86 + 6 * Math.cos(p.angle ?? 0),
         ) -
           0.025 -

@@ -88,6 +88,7 @@ export const ice = {
   sledGrip: 4.1,
   // A seated driver enters at 2.5 m/s and should clear either patch.
   sledDrag: 0.14,
+  horseGrip: 3.5,
   enemyGrip: 3.4,
   enemyDrag: 1.45,
 }

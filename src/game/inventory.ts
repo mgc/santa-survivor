@@ -84,7 +84,7 @@ function overlapsDeck(v: Vec, radius: number) {
   return dx * dx + dz * dz <= radius * radius
 }
 export function placement(p: Elf, s: World): Placement | undefined {
-  if (p.slip || indoors(p)) return
+  if (p.slip || p.horse || indoors(p)) return
   if (!isDefense(p.hand) && p.hand?.kind !== 'sled' && p.hand?.kind !== 'barrel') return
   const kind = p.hand.kind
   const dir = forward(p.yaw)

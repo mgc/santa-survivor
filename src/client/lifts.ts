@@ -16,14 +16,14 @@ export class Lifts {
       // The room already owns the landing. Show the short ballistic trip
       // on every screen without replaying the impulse in prediction.
       if (p.knock && now < p.knock.at + tune.knockTime) {
-        const { from, to, at } = p.knock
+        const { from, to, at, cause } = p.knock
         const t = MathUtils.clamp((now - at) / tune.knockTime, 0, 1)
         const k = 1 - (1 - t) ** 2
         return {
           ...p,
           x: MathUtils.lerp(from.x, to.x, k),
           z: MathUtils.lerp(from.z, to.z, k),
-          y: from.y * (1 - t) + 2.3 * t * (1 - t),
+          y: from.y * (1 - t) + (cause === 'fall' ? 3.88 : 2.3) * t * (1 - t),
         }
       }
       const last = this.poses[p.i]
@@ -47,7 +47,7 @@ export class Lifts {
       last.on = p.on
       last.height = p.y
       const j = last.launch
-      if (!j || !p.hp || p.sled || (j.elapsed += dt) >= j.duration) {
+      if (!j || !p.hp || p.sled || p.horse || (j.elapsed += dt) >= j.duration) {
         last.launch = undefined
         last.x = p.x
         last.z = p.z

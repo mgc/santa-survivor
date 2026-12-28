@@ -184,6 +184,12 @@ On days two through four, each morning has an **80% chance** of three crows roos
 
 Teammate names stay visible across the valley, even when you hide the guide. Arrows at the edge of the screen point toward offscreen teammates to either side or ahead of you. Teammates behind you have no arrows. Beyond 8 metres, the labels also show the distance.
 
+**Ride Blaze from day 3.** Find the chestnut horse grazing in the meadow at Holly Hollow. Carry a berry, face Blaze and press **E**. Three hearts appear. Press **E** again to ride. Once tame, Blaze keeps a horseshoe label and the same direction arrows as teammates, with no map pin.
+
+The first rider steers with the mouse and **A/D**. Hold **W** to accelerate to 14 m/s, tap **Space** to spur, or hold **S** to brake and back up. A second elf can ride with a full bundle or a parcel. Press **E** to get off with your load. If the driver leaves, the passenger takes the reins.
+
+**Brake before the ice.** Blaze can slide sideways through turns and keep moving after you let go or dismount. Snowshoes only help on foot. At full gallop, a head-on collision makes Blaze whinny and bounce back. Each rider falls, drops what they were holding and loses **35% of maximum health** (35 HP). Press **E** to recover the items. A rider with 35 HP or less needs a teammate to revive them. After a few seconds alone, Blaze grazes and wanders near the stopping point. Enemies can scare Blaze away.
+
 The camera rises when you carry a defense, sled kit or barrel. Turn to aim the preview, then press **E** to place it. A blocked placement keeps the item. There are two barrels in the yard and two at Split Crown. Approach an unlit one on foot and use **E** to move it. **X** drops it at your feet. When a fuse lights, get outside the ring or behind cover. The blast knocks down even a full-health elf.
 
 A damaged barricade or turret shows its remaining health nearby. Traps catch enemies and elves, including the elf who set the trap. Stepping on one costs 40 health and pins you for 10 seconds. A teammate can free you early by standing nearby and holding **E** for 0.7 seconds. Jump over the jaws or walk around them. A sprung trap resets after 12 seconds.
@@ -239,6 +245,8 @@ The [bow demo](../evidence/bow/bow-demo.mp4) compares a quick shot with a full d
 * [Terrain](../src/game/terrain.ts) and [yard](../src/game/yard.ts) establish the paths, elevation, resources and collisions used by elves, sleds and scenery. [Camera](../src/camera.ts), [rigs](../src/elf.ts), [mill](../src/factory.ts) and [endings](../src/endings.ts) animate the crew and equipment in WebGL 2.
 
 ## Test a build
+
+Run `pnpm preview:horse` for a [Holly Hollow playtest](http://127.0.0.1:4268/). Start alone or invite a second player before readying up. The preview places the first elf beside Blaze with a berry and gives the others four logs each. The regular campaign still starts on day 1.
 
 Run `pnpm preview:kitchen` for a [kitchen playtest](http://127.0.0.1:4272/#kitchen). Start at the wreath door with empty hands. The chest has supplies for all five recipes, including wisps, pinecones, snowballs and both kinds of meat. Each visit to the shortcut creates a new room. Use [the lobby](http://127.0.0.1:4272/) to start with normal supplies. This preview uses the same Automerge relay as the main game. Forward just the website port and share the **Invite** link from inside the game.
 
@@ -307,6 +315,7 @@ Run `pnpm build` before these suites. They use Playwright Chromium, Xvfb, xauth 
 | `pnpm test:feedback` · `pnpm test:stains` | Two views of the combat, barrel and sound cues, plus snow stains through graphics recovery, reconnect and dawn |
 | `pnpm test:powder` | Simultaneous fuses and explosions at full size on six clients. Add `BARREL_PAIR=1` to measure two on the same GPU |
 | `pnpm test:cannon` | Six Automerge peers contend for handles and shots. Two browsers and four additional peers then bring the cannon home and use it against Santa. |
+| `pnpm test:horse` | Check contested taming and seats, host migration, guest steering, passenger cargo, hoofprints, crash damage, recovery of both loads and a slide across the ice. Run `pnpm build` first. |
 | `pnpm test:crows` | Two players at Timber Run. Check perches, caws, unmarked dives, 15-health hits at rest and at a run, a dodge, the return to the roost and a quiet morning. Time both views during ten seconds of attacks |
 | `pnpm test:woodcutters` | Run the six-player logging trip on a seeded morning with three crows. Two elves take a full sled through the arch while a third mines ore. All six must agree on the damage and final stock |
 | `pnpm test:wolves` · `pnpm test:sky` · `pnpm test:dream` | Animal attacks, crown, skyline in different directions, tally timing, reduced motion and Dream Upgrades |
@@ -355,7 +364,7 @@ Run `pnpm test:art` to rebuild the models, textures and audio in a fresh tempora
 
 [The graphics notes](graphics.md) describe the texture channels and bakes. Changes to the yard obstacles or terrain height function require a fresh horizon map. Run `node art/horizon.mjs` or use the normal art build. The outpost build bakes the [workshop reflection probe](../art/reflection.py). The landmarks build generates the [stone, bridge and gravel atlas](../art/water.py) used at the water’s edge. Rebuild both with `bash scripts/art.sh outpost landmarks`.
 
-[The art script](../scripts/art.sh) runs background Blender with a private configuration, packs each of nine models with Meshopt, then decodes and validates them. To rebuild a single file run e.g. `bash scripts/art.sh shore`. [Foley](../art/foley.py) trims, levels and encodes the new effects, field recordings and music. The five foundation effects are already edited. See [credits and licenses](../THIRD_PARTY.md). Run `pnpm test:art` to generate `.work/evidence/checks/assets.sha256`.
+[The art script](../scripts/art.sh) runs background Blender with a private configuration, packs each of ten models with Meshopt, then decodes and validates them. To rebuild [Blaze](../art/horse.py) alone, run `bash scripts/art.sh horse`. [Foley](../art/foley.py) trims, levels and encodes the new effects, field recordings and music. The five foundation effects are already edited. See [credits and licenses](../THIRD_PARTY.md). Run `pnpm test:art` to generate `.work/evidence/checks/assets.sha256`.
 
 The sun moves with the player at a fixed angle. [Shadow baking](../art/shadows.mjs) keeps the cabin, deck, eaves, garland, mill and delivery tree at full detail on screen and packs a shorter list of triangle indices for each shadow. Only use this for scenery that stays at the same orientation. After changing [the sun direction](../art/sun.json), rebuild the affected packs with `bash scripts/art.sh grove outpost mill`. Check the snow beside the cabin porch and the fine branches around the delivery tree for light leaks.
 

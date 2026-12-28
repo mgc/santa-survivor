@@ -4,6 +4,7 @@ import { barrierGap, solid } from './movement.ts'
 import type { Elf } from './player.ts'
 import { elevation } from './terrain.ts'
 import { logRise } from './timber.ts'
+import { saddleDrop } from './horse.ts'
 import type { World, Barrel, Enemy, Crow } from './world.ts'
 import { nearby, smallTrees } from './yard.ts'
 
@@ -77,7 +78,8 @@ export function trackCrow(s: World, p: Elf) {
 
 function sight(s: World, p: Elf, now: number): { arrow: Arrow; crow?: number } {
   const aim = bowAim(p, now)
-  const y = elevation(p.x, p.z) + p.y + (p.sled ? 0 : logRise(s, p)) + bowHeight
+  const y =
+    elevation(p.x, p.z) + p.y + (p.horse ? -saddleDrop : p.sled ? 0 : logRise(s, p)) + bowHeight
   function shot(yaw: number, angle: number): Arrow {
     const f = forward(yaw)
     return {
@@ -203,7 +205,7 @@ export function trace(s: World, a: Arrow, start: number, end: number) {
   }
   for (const p of Object.values(s.players)) {
     if (!p.hp || !p.connected || p.id === a.owner) continue
-    const base = p.y + (p.sled ? 0 : logRise(s, p))
+    const base = p.y + (p.horse ? -saddleDrop : p.sled ? 0 : logRise(s, p))
     body(p, base, base + 1.8, 0.38)
   }
   for (const b of s.barrels) {

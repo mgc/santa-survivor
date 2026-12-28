@@ -1,5 +1,7 @@
 import { dist, forward, type Vec } from './geometry.ts'
-import { canStow, type Item } from './items.ts'
+import { cannonGap, offset } from './cannon-body.ts'
+import { ice, nearbyHole } from './ice.ts'
+import { canStow, isFood, isToy, type Item } from './items.ts'
 import { clear, free, resolve } from './movement.ts'
 import { capacity, type Elf } from './player.ts'
 import { logRise } from './timber.ts'
@@ -73,6 +75,34 @@ export function flightTime(d: Drop) {
     ? Math.ceil(Math.hypot(tune.flight, 1000 * Math.sqrt((2 * d.height) / tune.gravity)))
     : tune.flight
 }
+// Held cargo follows the outside thigh. The throw, barrel hit position
+// and both clients' arm rigs all start from this same local anchor.
+export function saddleLoad(item: Item, rear: boolean) {
+  const side = rear ? -1 : 1
+  const pose = (x: number, y: number, size: number, tilt: number) => ({
+    x: x * side,
+    y,
+    z: -0.128,
+    size,
+    side,
+    roll: -tilt * side,
+  })
+  if (item.kind === 'barrel') return pose(0.641, 0.313, 0.76, 0.066)
+  // Turn a Bearrito-sized bundle on its side. Four rows stacked
+  // vertically would come up past the rider's eyes.
+  if (item.kind === 'bundle' && item.items.length > 4) return pose(0.464, 0.24, 0.809, 1.406)
+  if (isToy(item)) return pose(0.591, 0.128, 0.805, 0.22)
+  if (isFood(item.kind)) return pose(0.527, 0.19, 0.78, 0.37)
+  // Keep the dominant hand free to swing a tool past the other rider.
+  if (canStow(item)) return { x: 0.517, y: 0.24, z: -0.16, size: 1, side: 1, roll: -0.51 }
+  return pose(0.569, 0.209, 0.92, 0.095)
+}
+
+function onSaddle(p: Elf, item: Item) {
+  const anchor = saddleLoad(item, p.horse === 'rear')
+  return offset({ x: p.x, z: p.z, yaw: p.face }, anchor.x, -anchor.z)
+}
+
 // A held barrel is still a target. Keep its hit position at the carrier's
 // mittens, pulled in at solid cover. Never create a second loose item.
 export function syncBarrels(s: World) {
@@ -82,6 +112,7 @@ export function syncBarrels(s: World) {
     const f = forward(p.yaw)
     b.x = p.x + f.x * 0.65
     b.z = p.z + f.z * 0.65
+    if (p.horse && p.hand) Object.assign(b, onSaddle(p, p.hand))
     if (!free(b, 0.4, s) || !clear(p, b, undefined, s)) {
       b.x = p.x
       b.z = p.z
@@ -142,6 +173,39 @@ export function limitBundle(s: World, p: Elf) {
 export function releaseHand(s: World, p: Elf, by?: Elf) {
   p.playingRecorder = null
   if (p.hand) drop(s, p, p.hand, by)
+  p.hand = null
+}
+
+// Both riders and their cargo must clear the moving props as well as
+// the permanent terrain checked by free().
+export function clearLanding(s: World, q: Vec, r: number) {
+  const hole = nearbyHole(s, q)
+  return (
+    (!hole || dist(q, hole) > ice.holeRadius + r) &&
+    (!s.cannon || cannonGap(q, s.cannon.motion) > r) &&
+    s.sleds.every((v) => dist(q, v) > 0.8 + r) &&
+    s.barrels.every((b) => b.carrier || dist(q, b) > 0.47 + r)
+  )
+}
+
+// Throw just the contents of the rider's hands. Reuse the item's serial
+// (including a barrel's live fuse) so a crash cannot clone the cargo.
+export function spillRider(s: World, p: Elf, to: Vec) {
+  const item = p.hand
+  if (!item) return
+  const pos = landing(
+    { aim: p.face },
+    to,
+    s,
+    (q) => clearLanding(s, q, 0.47) && (!s.horse || dist(q, s.horse.motion) > 1.48),
+    [0.79, 0.62, 0.43, 0.24],
+  )
+  if (item.kind === 'barrel') {
+    const b = s.barrels.find((b) => b.id === item.id)
+    if (b) putBarrel(s, b, pos)
+  } else {
+    s.dropped.push({ ...pos, item, at: s.now, from: onSaddle(p, item), height: p.y, thrown: true })
+  }
   p.hand = null
 }
 

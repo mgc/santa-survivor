@@ -2,6 +2,7 @@ import { clamp, dist, forward, type Vec } from './geometry.ts'
 import { clear } from './movement.ts'
 import { elevation } from './terrain.ts'
 import { logRise } from './timber.ts'
+import { saddleDrop } from './horse.ts'
 import type { CrowTarget, Point } from './bow.ts'
 import type { Elf } from './player.ts'
 import type { Barrel, Enemy, World } from './world.ts'
@@ -24,10 +25,10 @@ export function spread(s: World, p: Elf, targets: (Enemy | Elf | Barrel | CrowTa
             : 1.05
           : 'explosive' in q
             ? 0.65
-            : q.y + 1.04
+            : q.y + 1.04 - (q.horse ? saddleDrop : 0)
     return { x: q.x, y: elevation(q.x, q.z) + h, z: q.z }
   })
-  const y = elevation(p.x, p.z) + p.y + (p.sled ? 0 : logRise(s, p)) + 1.1
+  const y = elevation(p.x, p.z) + p.y + (p.horse ? -saddleDrop : p.sled ? 0 : logRise(s, p)) + 1.1
   const first = hits[0]
   const angle = first ? Math.atan2(first.y - y, dist(p, first)) : 0
   const f = forward(p.yaw)

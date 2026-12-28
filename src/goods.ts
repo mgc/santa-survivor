@@ -257,7 +257,7 @@ export function goods(scene: T.Scene, m: Models) {
       if (now < drop.at + delay) continue
       const f = clamp((now - drop.at - delay) / (flightTime(drop) - delay), 0, 1)
       // Fall clear of the stack, then settle at the carrier's footprint.
-      const drift = drop.height ? f ** 5 : f
+      const drift = drop.thrown ? 1 - (1 - f) ** 2 : drop.height ? f ** 5 : f
       const x = mix(drop.from.x, drop.x, drift),
         z = mix(drop.from.z, drop.z, drift)
       const h = snowHeight(x, z),
@@ -281,7 +281,7 @@ export function goods(scene: T.Scene, m: Models) {
       const scale = inside ? cabinElfScale : 1
       const y =
         h +
-        scale * (base + (1 - f) * 1.17) +
+        scale * (base + (1 - f) * (drop.thrown ? 0.19 : 1.17)) +
         Math.sin(f * Math.PI) * 0.724 +
         (drop.height ?? 0) * (1 - f * f)
       const size = drop.source ? 1.35 : isGear(drop.item) && !gear ? 0.423 : 1

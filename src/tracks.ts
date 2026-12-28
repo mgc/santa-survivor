@@ -2,7 +2,8 @@ import * as T from 'three'
 import { type Elf } from './game/player.ts'
 import { type World } from './game/world.ts'
 import { blood } from './blood.ts'
-import { elevation, onDeck } from './game/terrain.ts'
+import { elevation, onBridge, onDeck } from './game/terrain.ts'
+import type { HorseMotion } from './game/horse.ts'
 import { ice, onIce } from './game/ice.ts'
 // One fixed texture covers the valley. Pressure, displaced snow and blood use
 // separate channels with MAX blending so repeated crossings never dig deeper.
@@ -21,19 +22,27 @@ export function tracks(renderer: T.WebGLRenderer, scene: T.Scene, step: (p: Elf)
       blendEquation: T.MaxEquation,
       blendSrc: T.OneFactor,
       blendDst: T.OneFactor,
-      vertexShader: `varying vec2 q;
+      vertexShader: `varying vec2 q; varying float hoof;
   void main(){
     q=position.xy*2.;
+    hoof=instanceMatrix[2][2];
     vec2 p=(instanceMatrix*vec4(position,1.)).xy;
     gl_Position=vec4((p-vec2(0.,-36.))/72.,0.,1.);
   }`,
-      fragmentShader: `varying vec2 q;
+      fragmentShader: `varying vec2 q; varying float hoof;
   void main(){
     float l=length(vec2(q.x*1.2,max(0.,abs(q.y)-.22)*1.38));
     l+=.03*sin(q.x*23.)*cos(q.y*27.);
     float tread=step(.53,fract((q.y+.25*abs(q.x))*6.));
     float heel=(1.-smoothstep(.41,.69,l))*(.85+.15*tread);
     float rim=exp(-26.*(l-.81)*(l-.81))*(.77+.22*sin(20.*q.y));
+    if(hoof>1.5){
+      // Round toe, open heel, compacted centre and an outer lip of powder.
+      float r=length(vec2(q.x,q.y-.015));
+      float openHeel=smoothstep(.18,.48,q.y-abs(q.x)*.84);
+      heel=(.49+.51*smoothstep(.22,.46,r))*(1.-smoothstep(.59,.77,r))*(1.-openHeel);
+      rim=exp(-66.*(r-.83)*(r-.83))*.93*(1.-openHeel);
+    }
     gl_FragColor=vec4(heel,rim,0.,1.);
   }`,
     }),
@@ -64,10 +73,11 @@ export function tracks(renderer: T.WebGLRenderer, scene: T.Scene, step: (p: Elf)
   let next = 0
   const runners = new Map<number, { x: number; z: number }>()
   const landings = new Map<number, number>()
-  function mark(x: number, z: number, a: number, w: number, d: number) {
+  function mark(x: number, z: number, a: number, w: number, d: number, hoof = false) {
     if (brush.count >= 128 || onDeck(x, z)) return
     temp.position.set(x, z, 0)
-    temp.scale.set(w, d, 1)
+    // This is a 2D plane. Its unused third scale selects the hoof brush.
+    temp.scale.set(w, d, hoof ? 2 : 1)
     temp.rotation.z = a
     temp.updateMatrix()
     brush.setMatrixAt(brush.count++, temp.matrix)
@@ -134,6 +144,12 @@ export function tracks(renderer: T.WebGLRenderer, scene: T.Scene, step: (p: Elf)
     },
     reset,
     stamp,
+    hoof(x: number, z: number, m: HorseMotion) {
+      if (onDeck(x, z) || onBridge(x, z)) return
+      if (onIce(x, z)) return scatter(x, z, m.vx, m.vz, 4)
+      mark(x, z, m.yaw, 0.427, 0.49, true)
+      scatter(x, z, m.vx, m.vz, 6 + Math.round(Math.hypot(m.vx, m.vz) * 1.42))
+    },
     update(s: World, now: number, dt: number) {
       const splash = spray.update(s.blood, now)
       for (const p of Object.values(s.players)) {

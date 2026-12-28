@@ -1,5 +1,6 @@
 import { driver, seatRiders } from '../game/hauling.ts'
 import { attached, seatCrew, type CannonMotion } from '../game/cannon-body.ts'
+import { seatHorse, type HorseMotion } from '../game/horse.ts'
 import { icePose } from '../game/ice.ts'
 import { trapped, type Elf } from '../game/player.ts'
 import type { Enemy, Sled, World } from '../game/world.ts'
@@ -42,7 +43,7 @@ function pose(p: Elf, s: World, sled?: Sled) {
   } = p
   return {
     // Every peer derives the passengers from the same runner transform.
-    ...((p.sled && !p.pushing) || attached(s.cannon, p.id)
+    ...((p.sled && !p.pushing) || p.horse || attached(s.cannon, p.id)
       ? {}
       : {
           x: cm(x),
@@ -55,6 +56,7 @@ function pose(p: Elf, s: World, sled?: Sled) {
         }),
     knockId: p.knock?.id,
     support: attached(s.cannon, p.id) ? s.cannon!.revision : undefined,
+    saddle: p.horse ? s.horse?.revision : undefined,
     iceAt: icePose(s, p)?.at,
     trapUntil: p.trap?.until,
     revive: p.revive,
@@ -106,6 +108,8 @@ export type Motion = {
   pose?: ReturnType<typeof pose>
   pull?: { revision: number; x: number; z: number }
   load?: { revision: number; motion: CannonMotion }
+  reins?: { revision: number; x: number; z: number; yaw: number }
+  horse?: { revision: number; motion: HorseMotion }
   enemies?: ReturnType<typeof enemyPose>[]
   sleds?: Runner[]
   hits?: Hit[]
@@ -131,6 +135,8 @@ export class MotionStream {
   private earlyDrivers = new Map<string, { round: number; expires: number; pose: Runner }>()
   private earlyLoad?: { round: number; load: NonNullable<Motion['load']> }
   private nextPull = 0
+  private nextReins = 0
+  private earlyHorse?: { round: number; horse: NonNullable<Motion['horse']> }
   private drive(s: World, id: string, pose: Runner) {
     const sled = s.sleds.find((v) => v.id === pose.id)
     if (!sled || driver(sled) !== id) return false
@@ -139,6 +145,16 @@ export class MotionStream {
     return true
   }
   hydrate(s: World) {
+    if (this.earlyHorse) {
+      const { round, horse } = this.earlyHorse
+      if (round !== s.round || !s.horse || horse.revision <= s.horse.revision) {
+        if (round === s.round && horse.revision === s.horse?.revision) {
+          s.horse.motion = horse.motion
+          seatHorse(s)
+        }
+        this.earlyHorse = undefined
+      }
+    }
     if (this.earlyLoad) {
       const { round, load } = this.earlyLoad
       if (round !== s.round || !s.cannon || load.revision <= s.cannon.revision) {
@@ -191,6 +207,18 @@ export class MotionStream {
     const m: Partial<Motion> = {}
     const me = pose(p, s, p.sled ? s.sleds.find((v) => driver(v) === id) : undefined)
     if (changed('me', me)) m.pose = me
+    const h = s.horse
+    if (h && game.coordinator) {
+      const horse = { revision: h.revision, motion: h.motion }
+      if (changed('horse', horse)) m.horse = horse
+    } else if (h && h.riders[0] === id) {
+      const { x, z, yaw } = game.pads.get(id)!
+      const reins = { revision: h.revision, x, z, yaw }
+      if (changed('reins', reins) || s.now >= this.nextReins) {
+        m.reins = reins
+        this.nextReins = s.now + 90
+      }
+    }
     const c = s.cannon
     if (c && !game.coordinator && attached(c, id)) {
       const pad = game.pads.get(id)!
@@ -261,6 +289,19 @@ export class MotionStream {
       p = s.players[m.id]
     if (!p?.connected || m.round !== s.round || m.tick <= (this.last.get(m.id) ?? 0)) return
     this.last.set(m.id, m.tick)
+    const h = s.horse
+    if (m.id === leader && m.horse && h) {
+      if (m.horse.revision === h.revision) {
+        h.motion = m.horse.motion
+        seatHorse(s)
+      } else if (m.horse.revision > h.revision) this.earlyHorse = { round: s.round, horse: m.horse }
+    }
+    if (game.coordinator && h && m.reins?.revision === h.revision && h.riders[0] === m.id) {
+      const pad = game.pads.get(m.id)
+      const { x, z, yaw } = m.reins
+      if (pad && [x, z, yaw].every(Number.isFinite) && Math.hypot(x, z) <= 1.415)
+        Object.assign(pad, { x, z, yaw, at: s.now })
+    }
     const c = s.cannon
     if (m.id === leader && m.load && c) {
       if (m.load.revision === c.revision) {
@@ -276,15 +317,16 @@ export class MotionStream {
     if (
       m.pose &&
       m.pose.support === (attached(c, m.id) ? c!.revision : undefined) &&
+      m.pose.saddle === (p.horse ? h?.revision : undefined) &&
       m.pose.knockId === p.knock?.id &&
       m.pose.trapUntil === p.trap?.until &&
       m.pose.iceAt === icePose(s, p)?.at
     ) {
-      const { driving, knockId, trapUntil, iceAt, slip, iceSteps, support, ...v } = m.pose
+      const { driving, knockId, trapUntil, iceAt, slip, iceSteps, support, saddle, ...v } = m.pose
       Object.assign(p, v)
       // A pose can arrive after the reliable knockout, lift or boarding.
       // An ordinary walking pose also clears the last slip on this peer.
-      const walking = p.hp && !p.on && !p.sled && !trapped(p, s.now)
+      const walking = p.hp && !p.on && !p.sled && !p.horse && !trapped(p, s.now)
       p.slip = walking && slip ? slip : null
       if (support === undefined) p.iceSteps = walking && iceSteps ? iceSteps : 0
       // If boarding is still in flight, keep only that player's latest

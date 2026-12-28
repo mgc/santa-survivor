@@ -216,7 +216,7 @@ function control() {
     follow.yaw,
     f || r ? f : -padMove.y,
     f || r ? r : padMove.x,
-    !!prediction?.local.sled,
+    !!(prediction?.local.sled || prediction?.local.horse),
     coast,
   )
   if (playingWith) return { ...input, recorder: playingWith.id }
@@ -759,7 +759,9 @@ function snapshot(s: World) {
   // Opposite handles are usually approached from opposite directions. Give
   // the crew a common "forward" just once, then leave everyone's look free.
   const c = s.cannon
-  if (c?.grips[me.id] && c.liftedAt !== null) {
+  if (me.horse && s.horse) {
+    if (!prev?.players[me.id]?.horse) turnToLoad = diff(s.horse.motion.yaw, follow.yaw)
+  } else if (c?.grips[me.id] && c.liftedAt !== null) {
     if (!prev?.cannon?.grips[me.id] || prev.cannon.liftedAt === null)
       turnToLoad = diff(c.motion.yaw, follow.yaw)
   } else turnToLoad = 0
@@ -786,7 +788,8 @@ function frame(time: number) {
   }
   // Sample mouse steering once per display frame while turning. The
   // local worker still applies only the newest input on each physics tick.
-  const steering = prediction.local.sled && follow.yaw !== sentYaw
+  const steering =
+    (prediction.local.sled || prediction.local.horse === 'front') && follow.yaw !== sentYaw
   if (live(s) && (steering || time - sent >= 1000 / tune.hz - 1)) send()
   if (time < fadeUntil) return
   // Keep the /check/ resolution passes fixed. During a shift High has no
@@ -812,6 +815,14 @@ function frame(time: number) {
       view,
     )
   if (!reducedMotion.matches && live(s)) {
+    if (local.knock?.cause === 'fall' && now - local.knock.at < 530) {
+      const age = Math.max(0, now - local.knock.at)
+      const kick = (1 - age / 530) ** 2
+      camera.position.y += 0.17 * Math.sin(age * 0.065) * kick
+      camera.rotateX(0.057 * Math.sin(age * 0.038 + 0.74) * kick)
+      camera.rotateZ(0.036 * Math.sin(age * 0.061) * kick)
+      camera.updateMatrixWorld()
+    }
     const shot = s.cannon?.shot
     if (shot && now >= shot.at && now - shot.at < 445) {
       const age = now - shot.at
