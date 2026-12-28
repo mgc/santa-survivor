@@ -1,5 +1,5 @@
 import { lampLight, lampShader, trailLight, trailShader } from './lamp-light.ts'
-import { SceneryView } from './scenery-view.ts'
+import { fixedInstances, SceneryView } from './scenery-view.ts'
 import { forInstances } from './scene-draw.ts'
 import { winterAir, winterShadows } from './air.ts'
 import { finishSurface } from './surface.ts'
@@ -71,16 +71,18 @@ export class Models {
   ) {
     const aperture =
       kind === 'roof'
-        ? '1.55,.838'
+        ? new T.Vector2(1.55, 0.838)
         : kind === 'fir' || kind === 'bough'
-          ? '1.85,.56'
-          : '3.619,1.339'
+          ? new T.Vector2(1.85, 0.56)
+          : new T.Vector2(3.619, 1.339)
     const mat = base.clone()
     mat.alphaToCoverage = !base.transparent
-    mat.customProgramCacheKey = () => base.customProgramCacheKey() + '-' + kind
+    mat.customProgramCacheKey = () =>
+      base.customProgramCacheKey() + (kind === 'bough' ? '-bough' : '-canopy')
     mat.onBeforeCompile = (s, r) => {
       base.onBeforeCompile(s, r)
       s.uniforms.eyeTarget = this.eyeTarget
+      s.uniforms.aperture = { value: aperture }
       s.vertexShader =
         (kind === 'bough' ? 'attribute vec2 _tip;\n' : '') +
         'varying vec3 viewFromCamera;\n' +
@@ -99,7 +101,7 @@ export class Models {
             : '#include <project_vertex>\nviewFromCamera=mvPosition.xyz;',
         )
       s.fragmentShader =
-        'varying vec3 viewFromCamera;uniform vec3 eyeTarget;\n' +
+        'varying vec3 viewFromCamera;uniform vec3 eyeTarget;uniform vec2 aperture;\n' +
         s.fragmentShader
           .replace(
             '#include <clipping_planes_fragment>',
@@ -107,7 +109,7 @@ export class Models {
     #include <clipping_planes_fragment>
     float f=max(0.,dot(viewFromCamera,eyeTarget)/max(.001,dot(eyeTarget,eyeTarget)));
     float gap=length(viewFromCamera-eyeTarget*f);
-    float limit=mix(${aperture},f)*(1.-smoothstep(.867,1.055,f));
+    float limit=mix(aperture.x,aperture.y,f)*(1.-smoothstep(.867,1.055,f));
     if(f<1.055&&gap<limit)discard;
     float coverage = f<1.055 ? smoothstep(limit,limit+${kind === 'bough' ? '.203' : '.024'},gap) : 1.;
    `,
@@ -464,22 +466,21 @@ export class Models {
       const bounds = b.matrices.map((m) =>
         mesh.geometry.boundingSphere!.clone().applyMatrix4(m),
       )
+      const visible = fixedInstances(mesh)
+      const shadows = caster && fixedInstances(caster)
       this.scenery.push((view) => {
         const eye = view.eye
-        let count = 0,
-          shadows = 0
         for (let i = 0; i < b.matrices.length; i++) {
           const matrix = b.matrices[i]
           const u = matrix.elements[12] - eye.x,
             v = matrix.elements[14] - eye.z
           if (u * u + v * v > radius * radius) continue
-          if (caster && view.casts(bounds[i])) caster.setMatrixAt(shadows++, matrix)
+          if (shadows && view.casts(bounds[i])) shadows.add(matrix)
           if (!mesh.castShadow && !view.sees(bounds[i])) continue
-          mesh.setMatrixAt(count, matrix)
-          mesh.setColorAt(count++, b.colors[i])
+          visible.add(matrix, b.colors[i])
         }
-        updateInstances(mesh, count)
-        if (caster) updateInstances(caster, shadows)
+        visible.finish()
+        shadows?.finish()
       })
     }
     this.batches.clear()
@@ -501,18 +502,6 @@ function readHorizon(image: HTMLImageElement) {
   const data = new Uint8Array(n * n)
   for (let i = 0; i < data.length; i++) data[i] = pixels[i * 4]
   return data
-}
-function updateInstances(mesh: T.InstancedMesh, count: number) {
-  mesh.count = count
-  mesh.visible = count > 0
-  if (!count) return
-  updateRange(mesh.instanceMatrix, count)
-  if (mesh.instanceColor) updateRange(mesh.instanceColor, count)
-}
-function updateRange(attr: T.BufferAttribute, count: number) {
-  attr.clearUpdateRanges()
-  attr.addUpdateRange(0, count * attr.itemSize)
-  attr.needsUpdate = true
 }
 const groundFade: Record<string, Band> = {
   Pebble: [33, 45],

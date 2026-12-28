@@ -381,19 +381,26 @@ test('scenery compacts transforms and tint together and keeps separate sun uploa
   const tint = new T.Color()
   eye.getColorAt(0, tint)
   assert.equal(tint.getHex(), 0xff0000)
-  assert.deepEqual(eye.instanceMatrix.updateRanges, [{ start: 0, count: 16 }])
-  assert.deepEqual(eye.instanceColor!.updateRanges, [{ start: 0, count: 3 }])
-  assert.deepEqual(sun.instanceMatrix.updateRanges, [{ start: 0, count: 32 }])
+  const buffers = [eye.instanceMatrix, eye.instanceColor!, sun.instanceMatrix]
+  const versions = buffers.map((b) => b.version)
+  for (const b of buffers) {
+    assert(b.version > 0)
+    assert.deepEqual(b.updateRanges, [])
+  }
   camera.rotation.y = Math.PI
   m.thinScenery(camera, 0.06)
   assert(!eye.visible && !sun.visible)
+  assert.deepEqual(
+    buffers.map((b) => b.version),
+    versions,
+  )
   camera.position.x = 17
   camera.rotation.y = 0
   m.thinScenery(camera, 0.06)
   assert(eye.visible && sun.visible)
   eye.getColorAt(0, tint)
   assert.equal(tint.getHex(), 0x0000ff)
-  assert.deepEqual(eye.instanceMatrix.updateRanges, [{ start: 0, count: 16 }])
+  for (const [i, b] of buffers.entries()) assert(b.version > versions[i])
 })
 
 test('spruces draw solid faces first and preserve every triangle and the original atlas order', () => {

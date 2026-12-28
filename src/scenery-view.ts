@@ -91,3 +91,67 @@ export class SceneryView {
     return true
   }
 }
+
+// A source matrix and its optional tint are immutable. Build separate
+// orders for the eye and sun. When the prefix has not changed, a shorter
+// or longer draw can reuse exactly the same bytes.
+export function fixedInstances(mesh: T.InstancedMesh) {
+  const order: T.Matrix4[] = []
+  const matrices = mesh.instanceMatrix
+  let colors = mesh.instanceColor
+  let count = 0,
+    changed = false
+
+  // On ANGLE a partial bufferSubData can wait for the previous draw.
+  // Give each size its own full upload, sharing the same CPU storage.
+  // Round up to avoid a new buffer on each small camera movement.
+  const sizes = new Map<
+    number,
+    {
+      matrix: T.InstancedBufferAttribute
+      color: T.InstancedBufferAttribute | null
+    }
+  >()
+  function prefix(attr: T.InstancedBufferAttribute, n: number) {
+    if (n >= attr.count) return attr
+    return new T.InstancedBufferAttribute(
+      attr.array.subarray(0, n * attr.itemSize),
+      attr.itemSize,
+    ).setUsage(T.DynamicDrawUsage)
+  }
+  function upload() {
+    const size = Math.min(matrices.count, Math.max(8, 2 ** Math.ceil(Math.log2(count))))
+    let batch = sizes.get(size)
+    if (!batch) {
+      batch = { matrix: prefix(matrices, size), color: colors && prefix(colors, size) }
+      sizes.set(size, batch)
+    }
+    mesh.instanceMatrix = batch.matrix
+    mesh.instanceColor = batch.color
+    batch.matrix.needsUpdate = true
+    if (batch.color) batch.color.needsUpdate = true
+  }
+  return {
+    add(matrix: T.Matrix4, tint?: T.Color) {
+      const i = count++
+      if (order[i] === matrix) return
+      order[i] = matrix
+      matrix.toArray(matrices.array, 16 * i)
+      if (tint) {
+        if (colors) tint.toArray(colors.array, 3 * i)
+        else {
+          mesh.setColorAt(i, tint)
+          colors = mesh.instanceColor
+        }
+      }
+      changed = true
+    },
+    finish() {
+      mesh.count = count
+      mesh.visible = count > 0
+      if (changed || count > mesh.instanceMatrix.count) upload()
+      changed = false
+      count = 0
+    },
+  }
+}

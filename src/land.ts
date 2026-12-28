@@ -2,6 +2,7 @@ import { forestModels, forestStage, stemLayout } from './timber-view.ts'
 import { dist, type Vec } from './game/geometry.ts'
 import { guideposts } from './guideposts.ts'
 import { batchStock } from './stock.ts'
+import { fixedInstances } from './scenery-view.ts'
 import * as T from 'three'
 import { Models, random, sunLayer } from './models.ts'
 import { alpine } from './alpine.ts'
@@ -266,6 +267,11 @@ export function woodland(scene: T.Scene, m: Models, atlas: ReturnType<typeof spr
   mid.name = 'SpruceMid'
   far.name = 'SpruceImpostors'
   scene.add(near, mid, far, shade)
+  const closeTrees = fixedInstances(near)
+  const midTrees = fixedInstances(mid)
+  const shadeTrees = fixedInstances(shade)
+  const closeFirs = fixedInstances(signs)
+  const shadeFirs = fixedInstances(signShade)
   const last = new T.Vector3(Infinity, 0, 0),
     orientation = new T.Quaternion()
   const previousSun = new T.Vector3(Infinity, 0, 0)
@@ -306,16 +312,13 @@ export function woodland(scene: T.Scene, m: Models, atlas: ReturnType<typeof spr
       far.instanceMatrix.needsUpdate = far.instanceColor!.needsUpdate = true
       changed = false
     }
-    signs.count = signShade.count = 0
     for (const f of signFirs) {
       if (felled.has(f.id) || moving.has(f.id)) continue
-      if (view.sees(f.bounds)) signs.setMatrixAt(signs.count++, f.matrix)
-      if (view.casts(f.bounds)) signShade.setMatrixAt(signShade.count++, f.matrix)
+      if (view.sees(f.bounds)) closeFirs.add(f.matrix)
+      if (view.casts(f.bounds)) shadeFirs.add(f.matrix)
     }
-    signs.visible = signs.count > 0
-    signShade.visible = signShade.count > 0
-    signs.instanceMatrix.needsUpdate = signShade.instanceMatrix.needsUpdate = true
-    near.count = mid.count = shade.count = 0
+    closeFirs.finish()
+    shadeFirs.finish()
     stumps.count = 0
     if (felled.size) {
       for (const id of felled) {
@@ -348,7 +351,7 @@ export function woodland(scene: T.Scene, m: Models, atlas: ReturnType<typeof spr
         d = dx * dx + dz * dz
       if (d > f.midEnd) continue
       // Trees behind us can still throw shadows into view.
-      if (d < f.nearEnd && view.casts(f.bounds)) shade.setMatrixAt(shade.count++, f.matrix)
+      if (d < f.nearEnd && view.casts(f.bounds)) shadeTrees.add(f.matrix)
       if (!view.sees(f.bounds)) continue
       f.distance2 = d
       onscreen.push(f)
@@ -356,27 +359,12 @@ export function woodland(scene: T.Scene, m: Models, atlas: ReturnType<typeof spr
     // Build front to back only when a list changes. Near branches can
     // depth-reject much of the snow and needles on the next row of trees.
     for (const f of onscreen.sort(closeFirst)) {
-      if (f.distance2 < f.nearEnd) {
-        near.setMatrixAt(near.count, f.matrix)
-        near.setColorAt(near.count++, f.tint)
-      }
-      if (f.distance2 > f.midStart) {
-        mid.setMatrixAt(mid.count, f.matrix)
-        mid.setColorAt(mid.count++, f.tint)
-      }
+      if (f.distance2 < f.nearEnd) closeTrees.add(f.matrix, f.tint)
+      if (f.distance2 > f.midStart) midTrees.add(f.matrix, f.tint)
     }
-    for (const b of [near, mid, shade]) {
-      b.visible = b.count > 0
-      if (!b.count) continue
-      b.instanceMatrix.clearUpdateRanges()
-      b.instanceMatrix.addUpdateRange(0, b.count * 16)
-      b.instanceMatrix.needsUpdate = true
-      if (b.instanceColor) {
-        b.instanceColor.clearUpdateRanges()
-        b.instanceColor.addUpdateRange(0, b.count * 3)
-        b.instanceColor.needsUpdate = true
-      }
-    }
+    closeTrees.finish()
+    midTrees.finish()
+    shadeTrees.finish()
   }
 }
 

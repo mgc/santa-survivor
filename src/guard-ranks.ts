@@ -57,8 +57,8 @@ export function guardRanks(scene: T.Scene, models: Models) {
       for (const batch of batches) {
         batch.visible = batch.count > 0
         if (!batch.visible) continue
-        batch.instanceMatrix.clearUpdateRanges()
-        batch.instanceMatrix.addUpdateRange(0, batch.count * 16)
+        // These poses change on every frame. Replacing the entire small
+        // buffer avoids a wait on the previous draw on some WebGL drivers.
         batch.instanceMatrix.needsUpdate = true
         batch.computeBoundingSphere()
       }

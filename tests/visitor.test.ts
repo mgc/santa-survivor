@@ -462,6 +462,35 @@ test('Fallen guards keep the last pose, reflections and slope in a bounded set o
     assert(matrix.elements.every((n, j) => Math.abs(n - pose[i].elements[j]) < 0.0001))
     assert(part.castShadow && part.receiveShadow)
   }
+  const matrices = batches().map((b) => b.instanceMatrix)
+  const versions = matrices.map((attr) => attr.version)
+  frame(1000)
+  assert.deepEqual(
+    matrices.map((attr) => attr.version),
+    versions,
+  )
+  // Looking away can temporarily remove a body from the batch. A
+  // different body in the same slot must still refresh all five parts.
+  const original = me.x
+  me.x = 80
+  frame(1100)
+  assert.equal(batches().length, 0)
+  me.x = original
+  frame(1200)
+  assert.equal(batches().length, 5)
+  assert.deepEqual(
+    matrices.map((attr) => attr.version),
+    versions,
+  )
+  const firstBody = new T.Matrix4()
+  batches()[0].getMatrixAt(0, firstBody)
+  world.corpses = [{ ...body, id: 2, x: body.x + 3 }]
+  frame(1400)
+  for (const [i, attr] of matrices.entries()) assert(attr.version > versions[i])
+  const next = new T.Matrix4()
+  batches()[0].getMatrixAt(0, next)
+  assert(Math.abs(next.elements[12] - firstBody.elements[12]) > 2)
+
   world.corpses = Array.from({ length: tune.maxCorpses }, (_, i) => ({
     ...body,
     id: i + 1,
@@ -518,7 +547,8 @@ test('marching guards keep hand, boot, eye and shadow transforms when batched or
     for (const draw of draws) {
       assert(draw.castShadow && draw.receiveShadow)
       assert(draw.boundingSphere && draw.boundingSphere.radius > 0)
-      assert.deepEqual(draw.instanceMatrix.updateRanges, [{ start: 0, count: draw.count * 16 }])
+      assert(draw.instanceMatrix.version > 0)
+      assert.deepEqual(draw.instanceMatrix.updateRanges, [])
       for (let i = 0; i < draw.count; i++) {
         const matrix = new T.Matrix4()
         draw.getMatrixAt(i, matrix)

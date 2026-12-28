@@ -38,6 +38,75 @@ for (const name of ['cast', 'kit', 'mill', 'grove', 'outpost', 'cabin', 'beasts'
   const { scene } = await loader.parseAsync(new Uint8Array(bytes).buffer, '')
   m.register(scene)
 }
+test('canopies share shader code while each cutaway keeps its width and anchor', () => {
+  const projected = (kind: Parameters<typeof m.canopy>[1]) => {
+    const mat = m.canopy(m.painted, kind)
+    const { vertexShader, fragmentShader } = T.ShaderLib.lambert
+    const shader = {
+      vertexShader,
+      fragmentShader,
+      uniforms: {},
+    } as T.WebGLProgramParametersWithUniforms
+    mat.onBeforeCompile(shader, {} as T.WebGLRenderer)
+    const { aperture, eyeTarget } = shader.uniforms
+    assert.strictEqual(eyeTarget, m.eyeTarget)
+    assert.match(shader.fragmentShader, /mix\(aperture\.x,aperture\.y,f\)/)
+    return {
+      program: [mat.customProgramCacheKey(), shader.vertexShader, shader.fragmentShader],
+      radius: aperture.value.toArray(),
+    }
+  }
+  const roof = projected('roof')
+  const fir = projected('fir')
+  const leaves = projected('foliage')
+  const bough = projected('bough')
+  assert.deepEqual(roof.program, fir.program)
+  assert.deepEqual(roof.program, leaves.program)
+  assert.deepEqual(roof.radius, [1.55, 0.838])
+  assert.deepEqual(fir.radius, [1.85, 0.56])
+  assert.deepEqual(leaves.radius, [3.619, 1.339])
+  assert.deepEqual(bough.radius, fir.radius)
+  assert.notEqual(bough.program[0], fir.program[0])
+  assert.match(bough.program[1], /attribute vec2 _tip/)
+  assert.doesNotMatch(fir.program[1], /attribute vec2 _tip/)
+})
+
+test('the workshop uses solid oak until a cutaway crosses the deck', async () => {
+  const { factory } = await import('../src/factory.ts')
+  const { ChaseCamera } = await import('../src/camera.ts')
+  const scene = new T.Scene()
+  const update = factory(scene, m)
+  const camera = new ChaseCamera(54, 1, 0.055, 295)
+  const world = newWorld()
+  const me = newElf(0)
+  const material = (name: string) => {
+    const obj = scene.getObjectByName(name)
+    assert(obj instanceof T.Mesh && obj.material instanceof T.Material)
+    return obj.material
+  }
+  const plane = m.wall.clone()
+  const clipped = material('Deck')
+  const roof = material('Eaves')
+  const oak = material('TeamChest')
+  assert.strictEqual(clipped.clippingPlanes?.[0], m.wall)
+  assert.strictEqual(roof.clippingPlanes?.[0], m.wall)
+  assert.equal(oak.clippingPlanes, null)
+  try {
+    for (const cutting of [false, true, false]) {
+      if (cutting) m.wall.set(new V(0, 0, -1), me.z)
+      else m.wall.copy(plane)
+      update(world, 416, 1 / 60, camera, me)
+      for (const name of ['Deck', 'ToolRack', 'MagicMill', 'Wheel', 'LongChute'])
+        assert.strictEqual(material(name), cutting ? clipped : oak)
+      assert.strictEqual(material('SleepingCabin'), oak)
+      assert.strictEqual(material('TeamChest'), oak)
+      assert.strictEqual(material('Eaves'), roof)
+    }
+  } finally {
+    m.wall.copy(plane)
+  }
+})
+
 test('ropes retain their anchors and use individual normal matrices under tension', async () => {
   const { cannonView } = await import('../src/cannon-view.ts')
   const scene = new T.Scene()
@@ -717,6 +786,8 @@ test('instanced boots follow the planted feet and return to the local stencil du
   for (const [i, side] of ['Left', 'Right'].entries()) {
     const mitt = scene.getObjectByName('Crew' + side + 'Mitten') as T.InstancedMesh
     assert.equal(mitt.count, 2)
+    assert.equal(mitt.instanceMatrix.count, crew.length)
+    assert.deepEqual(mitt.instanceMatrix.updateRanges, [])
     mitt.getMatrixAt(0, matrix)
     assert(matrix.determinant() > 0)
     matrix.premultiply(mitt.matrixWorld)

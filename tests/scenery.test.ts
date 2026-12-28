@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
-import { SceneryView } from '../src/scenery-view.ts'
+import { fixedInstances, SceneryView } from '../src/scenery-view.ts'
 import { sceneryTravel, spruceNear, spruceFar, spruceRanges } from '../src/scenery-lod.ts'
 
 function setup() {
@@ -16,6 +16,69 @@ function setup() {
   return { view, camera, sun }
 }
 const ball = (x: number, y: number, z: number) => new T.Sphere(new T.Vector3(x, y, z), 0.11)
+
+test('scenery keeps tints and transforms together as cached draw buffers grow and shrink', () => {
+  const mesh = new T.InstancedMesh(new T.BoxGeometry(), new T.MeshBasicMaterial(), 23)
+  const capacity = mesh.instanceMatrix
+  const list = fixedInstances(mesh)
+  const trees = Array.from({ length: 24 }, (_, i) => ({
+    pose: new T.Matrix4().makeTranslation(i, i * 2, -i),
+    tint: new T.Color(i / 32, 0, 1 - i / 32),
+  }))
+  const frame = (count: number, first = 0) => {
+    const slots = trees.slice(0, count)
+    if (count) slots[0] = trees[first]
+    for (const tree of slots) list.add(tree.pose, tree.tint)
+    list.finish()
+    assert.equal(mesh.visible, !!count)
+    assert.equal(mesh.count, count)
+    assert(mesh.instanceMatrix.count >= count)
+    assert.equal(mesh.instanceMatrix.count, mesh.instanceColor!.count)
+    assert.strictEqual(mesh.instanceMatrix.array.buffer, capacity.array.buffer)
+    assert.deepEqual(mesh.instanceMatrix.updateRanges, [])
+    assert.deepEqual(mesh.instanceColor!.updateRanges, [])
+    for (const [slot, tree] of slots.entries()) {
+      const pose = new T.Matrix4()
+      const tint = new T.Color()
+      mesh.getMatrixAt(slot, pose)
+      mesh.getColorAt(slot, tint)
+      assert(tree.pose.equals(pose))
+      assert(tree.tint.equals(tint))
+    }
+  }
+  frame(3)
+  const small = mesh.instanceMatrix
+  const colors = mesh.instanceColor!
+  assert.equal(small.count, 8)
+  frame(8)
+  assert.strictEqual(mesh.instanceMatrix, small)
+  const versions = [small.version, colors.version]
+  frame(8)
+  frame(1)
+  frame(0)
+  frame(8)
+  assert.deepEqual([small.version, colors.version], versions)
+  frame(9)
+  const medium = mesh.instanceMatrix
+  assert.equal(medium.count, 16)
+  frame(16)
+  assert.strictEqual(mesh.instanceMatrix, medium)
+  frame(17)
+  frame(23)
+  assert.strictEqual(mesh.instanceMatrix, capacity)
+  const tints = mesh.instanceColor!
+  assert.strictEqual(tints.array.buffer, colors.array.buffer)
+  const full = [capacity.version, tints.version]
+  frame(1, 23)
+  assert.strictEqual(mesh.instanceMatrix, small)
+  assert(small.version > versions[0] && colors.version > versions[1])
+  // All the matrices still match the CPU array, but the larger GPU
+  // buffer has not seen the new first tree. Switching must upload it.
+  frame(23, 23)
+  assert.strictEqual(mesh.instanceMatrix, capacity)
+  assert.strictEqual(mesh.instanceColor, tints)
+  assert(capacity.version > full[0] && tints.version > full[1])
+})
 
 test('a hidden tree can throw a shadow across the camera, but only down-sun', () => {
   const { view } = setup()

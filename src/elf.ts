@@ -850,7 +850,11 @@ export function crewLimbs(scene: T.Scene, models: Models, crew: ReturnType<typeo
       const parts = root.getObjectsByProperty('name', name) as Model[]
       return { root, parts: side ? [parts[side === 'Left' ? 0 : 1]] : parts }
     })
-    const batch = new T.InstancedMesh(models.geometry(name), paint, crew.length * 2)
+    const batch = new T.InstancedMesh(
+      models.geometry(name),
+      paint,
+      side ? crew.length : crew.length * 2,
+    )
     batch.name = 'Crew' + (side ?? '') + name
     // A negative instance determinant reverses the winding. Reflect the
     // entire left batch so Three flips the front face for that draw and
