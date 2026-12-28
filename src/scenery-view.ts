@@ -16,7 +16,7 @@ export class SceneryView {
   // Apply the same receiver test to individual scenery meshes, including
   // sun-only children of buildings. Keep custom box tests and leave other
   // cameras alone. A falling tree can change geometry as well as pose.
-  filterCasters(scene: T.Scene) {
+  filterCasters(scene: T.Object3D) {
     const sphere = new T.Sphere()
     scene.traverse((mesh) => {
       if (

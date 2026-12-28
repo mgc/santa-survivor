@@ -11,6 +11,8 @@ import { crownFlight } from '../src/crown.ts'
 import { snowballWindup } from '../src/game/damage.ts'
 import { tileTrails, trailDistance } from '../src/game/terrain.ts'
 import { newWorld, type Sled } from '../src/game/world.ts'
+import { newCannon } from '../src/game/cannon-body.ts'
+import { fireCannon } from '../src/game/cannon-fire.ts'
 import { stepLength } from '../src/stride.ts'
 import { entry, doorstep } from '../src/game/interior.ts'
 import { ice, icePatches } from '../src/game/ice.ts'
@@ -36,6 +38,79 @@ for (const name of ['cast', 'kit', 'mill', 'grove', 'outpost', 'cabin', 'beasts'
   const { scene } = await loader.parseAsync(new Uint8Array(bytes).buffer, '')
   m.register(scene)
 }
+test('ropes retain their anchors and use individual normal matrices under tension', async () => {
+  const { cannonView } = await import('../src/cannon-view.ts')
+  const scene = new T.Scene()
+  const view = cannonView(scene, m, new T.PointLight())
+  const slack = scene.getObjectByName('SlackRopes') as T.InstancedMesh
+  const loops = scene.getObjectsByProperty('name', 'HempGrip')
+  const s = newWorld()
+  const c = newCannon()
+  s.cannon = c
+  const me = newElf(0)
+  const eye = new V(0, 4, 6)
+  assert.equal(loops.length, 6)
+  for (const n of [0, 1, 3, 6, 0]) {
+    c.grips = {}
+    c.motion.pulls = {}
+    for (let i = 0; i < n; i++) {
+      const id = names[i]
+      c.grips[id] = { slot: i, at: 50 }
+      c.motion.pulls[id] = { x: 0.18, z: 0.22, vx: 0, vz: 0 }
+    }
+    view.update(s, me, 1000, 1 / 60, eye)
+    assert.equal(slack.count, 6 - n)
+    assert.equal(slack.visible, n !== 6)
+    for (const [i, loop] of loops.entries()) {
+      assert.equal(loop.layers.isEnabled(0), i < n)
+      if (i < n) {
+        const p = Object.assign(newElf(i), { id: names[i] })
+        assert.equal(view.grip(s, p)?.loop, loop)
+        assert(Math.abs(loop.matrix.elements[6]) > 0.01)
+      } else {
+        const actual = new T.Matrix4()
+        slack.getMatrixAt(i - n, actual)
+        loop.matrix.elements.forEach((x, k) => assert(Math.abs(x - actual.elements[k]) < 1e-6))
+      }
+    }
+  }
+})
+
+test('the cannon borrows the attack light only during a flash and leaves Santa priority', async () => {
+  const { assault } = await import('../src/coal.ts')
+  const { cannonView } = await import('../src/cannon-view.ts')
+  const scene = new T.Scene()
+  const effects = assault(scene)
+  const light = effects.spill
+  const view = cannonView(scene, m, light)
+  const s = newWorld()
+  const c = newCannon()
+  s.cannon = c
+  const me = newElf(0)
+  const camera = new T.PerspectiveCamera()
+  s.now = 1000
+  fireCannon(s, c, me.id)
+  const draw = (t: number) => {
+    effects.update(s, t, undefined, new V(), camera)
+    view.update(s, me, t, 1 / 60, camera.position)
+    return light.intensity
+  }
+  assert.equal(draw(990), 0)
+  const peak = draw(1000)
+  const at = light.position.clone()
+  c.motion.x += 3
+  const tail = draw(1140)
+  assert(peak > tail && tail > 0)
+  assert(light.position.equals(at))
+  light.intensity = 4
+  light.position.set(0, 7, 0)
+  view.update(s, me, 1140, 1 / 60, camera.position)
+  assert.equal(light.intensity, 4)
+  assert(light.position.equals(new V(0, 7, 0)))
+  assert.equal(draw(1360), 0)
+  assert.equal(scene.children.filter((o) => o instanceof T.PointLight).length, 1)
+})
+
 test('the renderer can bind the padded normals directly without changing vertex count', () => {
   for (const [name, geo] of m.meshes) {
     const normal = geo.getAttribute('normal')

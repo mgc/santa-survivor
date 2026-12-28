@@ -12,6 +12,7 @@ const names = {
   santa: 'Santa attacks',
   skate: 'Workshop ice',
   lantern: 'Lantern trail',
+  cannon: 'Powder flash',
   mill: 'Aurora engine',
   hearth: 'The last lamp',
   forest: 'Under the firs',
@@ -97,8 +98,10 @@ function select(name) {
   me = world.players.me
   people = Object.values(world.players)
   duel = name === 'santa' ? encounter(world, me) : undefined
-  $('duel').hidden = !duel
-  $('helptext').hidden = !!duel
+  $('duel').hidden = !duel && name !== 'cannon'
+  $('helptext').hidden = !$('duel').hidden
+  $('portrait').hidden = $('jump').hidden = !duel
+  $('fire').hidden = name !== 'cannon'
   slow = false
   $('portrait').setAttribute('aria-pressed', 'false')
   $('slow').setAttribute('aria-pressed', 'false')
@@ -180,7 +183,11 @@ function change(action) {
     $('portrait').setAttribute('aria-pressed', String(duel.close))
     zoom(0)
   }
-  if (duel && action === 'slow') {
+  if (place.value === 'cannon' && action === 'fire') {
+    world.cannon.shot.at = world.now
+    dirty = true
+  }
+  if ((duel || place.value === 'cannon') && action === 'slow') {
     slow = !slow
     $('slow').setAttribute('aria-pressed', String(slow))
   }

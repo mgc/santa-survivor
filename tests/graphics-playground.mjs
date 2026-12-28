@@ -140,7 +140,7 @@ try {
     const views = await el('scene')
       .locator('option')
       .evaluateAll((list) => list.map((option) => option.value))
-    assert.equal(views.length, 19)
+    assert.equal(views.length, 20)
     for (const name of views) {
       await el('scene').selectOption(name)
       await settle()
@@ -183,6 +183,19 @@ try {
         )
         await el('pause').click()
         await el('reset').click()
+      }
+      if (name === 'cannon') {
+        assert(await el('fire').isVisible())
+        assert(await el('jump').isHidden())
+        await el('pause').click()
+        await el('reset').click()
+        const resting = await shot('cannon')
+        await page.keyboard.press('f')
+        await page.keyboard.press('Period')
+        const flash = await shot('flash')
+        assert(difference(resting, flash) > 1, 'No muzzle flash')
+        assert(difference(flash, await shot('hold-flash')) < 0.05, 'Flash resumed playback')
+        await el('pause').click()
       }
       if (name === 'christmas') {
         assert.equal(await el('light').inputValue(), 'night')

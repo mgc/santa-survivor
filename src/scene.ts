@@ -69,7 +69,7 @@ export async function build(
   const shafts = arrows(scene, m.shadows)
   const inFlight = thrownItems(scene, m)
   const powderFX = powder(scene)
-  const cannon = cannonView(scene, m)
+  const cannon = cannonView(scene, m, assaultFX.spill)
   const endings = finales(scene, m)
   const loft = cabin(m)
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)')
@@ -190,7 +190,6 @@ export async function build(
       } else m.wall.copy(camera.wall)
       environment.update(s, actors, now, dt, camera)
       m.shadows.begin(camera.position.x, camera.position.z)
-      cannon.update(s, me, now, dt, camera.position)
       const mounts = enemies(s, now, dt, me, cinema)
       const birds = flock(s, now, me, !!cinema)
       shafts(s, now, mounts, birds)
@@ -198,6 +197,9 @@ export async function build(
       inFlight(s, now)
       const boss = s.phase === 'siege' ? s.enemies.find((e) => e.kind === 'santa') : undefined
       assaultFX.update(s, now, boss, hand, camera)
+      // The attack resets the shared light each frame before the cannon
+      // can use it for a muzzle flash.
+      cannon.update(s, me, now, dt, camera.position)
       const danger = boss && Math.hypot(me.x - boss.x, me.z - boss.z) < 12.58
       avatars.forEach((a, i) => {
         a.root.visible = false

@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
+import { newCannon } from '../src/game/cannon-body.ts'
+import { muzzle } from '../src/game/cannon-fire.ts'
 import { spawnEnemy } from '../src/game/combat.ts'
 import { isSoftwareRenderer } from '../src/graphics.ts'
 
@@ -86,7 +88,14 @@ export function studies(route, details = false) {
       aim: 2.96,
     })
     delete lantern.s.players.friend
-    Object.assign(views, { skate, lantern })
+    const cannon = study(220, 3.86, 12.12, 0.186, 12000, 'snow')
+    delete cannon.s.players.friend
+    const gun = newCannon({ x: 4.55, z: 9.54, yaw: 1.2 })
+    // At the normal 36th still frame the flash is 62 ms old.
+    gun.shot = { ...muzzle(gun.motion), owner: 'me', id: 1, at: cannon.s.now + 538 }
+    gun.readyAt = gun.shot.at + 60000
+    cannon.s.cannon = gun
+    Object.assign(views, { skate, lantern, cannon })
   }
   return views
 }

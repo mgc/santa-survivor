@@ -86,6 +86,7 @@ export function inputs(turn, zoom, change) {
       Slash: 'guide',
       KeyQ: 'toggle',
       KeyJ: 'jump',
+      KeyF: 'fire',
       KeyT: 'slow',
       KeyC: 'portrait',
     }[e.code]

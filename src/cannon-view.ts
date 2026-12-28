@@ -16,12 +16,13 @@ import type { Elf } from './game/player.ts'
 import { live, type World } from './game/world.ts'
 import { glow, random, type Models } from './models.ts'
 import { plumeLayer } from './plume.ts'
+import { forInstances } from './scene-draw.ts'
 
 export type Handhold = { loop: T.Object3D; side: number; effort: number }
 
 // One emitter per room. Stay at the ignition point even if someone picks
 // the cannon back up while the powder smoke is still rolling out.
-function discharge(scene: T.Scene, models: Models) {
+function discharge(scene: T.Scene, models: Models, flash: T.PointLight) {
   const smoke = new T.Group()
   scene.add(smoke)
   const clock = { value: 0 }
@@ -83,6 +84,17 @@ function discharge(scene: T.Scene, models: Models) {
     }
     if (t >= 2.86) return
     const { from, yaw, pitch } = shot
+    // Share the transient light with Santa. A live attack always takes
+    // priority. Anchor the flash at the shot, even if the bed moves.
+    if (t < 0.36 && !flash.intensity) {
+      flash.position.set(
+        from.x + 0.72 * Math.sin(yaw),
+        from.y + 0.72 * Math.sin(pitch),
+        from.z - 0.72 * Math.cos(yaw),
+      )
+      flash.color.setHex(0xffab54)
+      flash.intensity = 41 * Math.exp(-t * 14) * (1 - T.MathUtils.smoothstep(t, 0.18, 0.36))
+    }
     const h = elevation(from.x, from.z)
     smoke.visible = true
     smoke.position.set(from.x, h, from.z)
@@ -129,12 +141,12 @@ function discharge(scene: T.Scene, models: Models) {
   }
 }
 
-export function cannonView(scene: T.Scene, models: Models) {
+export function cannonView(scene: T.Scene, models: Models, flash: T.PointLight) {
   const base = new T.Group()
   scene.add(base)
   models.make('CannonBed', base)
   const tube = models.make('Carronade', base, 0, boreHeight)
-  const fire = discharge(scene, models)
+  const fire = discharge(scene, models, flash)
   const dustClock = { value: 0 }
   const dust = plumeLayer(base, dustClock, 14)
   const loops = Array.from({ length: 6 }, (_, slot) => {
@@ -145,6 +157,16 @@ export function cannonView(scene: T.Scene, models: Models) {
     return { loop, side, hint, effort: 0 }
   })
   const fuse = glow(tube, 0, 0.78, 1.319, 1.03, 0xffbe32)
+  const slack = new T.InstancedMesh(
+    models.geometry('HempGrip'),
+    forInstances(models.finished),
+    loops.length,
+  )
+  slack.name = 'SlackRopes'
+  slack.castShadow = slack.receiveShadow = true
+  slack.instanceMatrix.setUsage(T.DynamicDrawUsage)
+  base.add(slack)
+  models.view.filterCasters(base)
   return {
     update(s: World, me: Elf, now: number, dt: number, eye: T.Vector3) {
       const c = s.cannon
@@ -202,6 +224,7 @@ export function cannonView(scene: T.Scene, models: Models) {
       fuse.material.opacity = glowStrength
       const sn = Math.sin(m.yaw),
         cs = Math.cos(m.yaw)
+      slack.count = 0
       for (const [slot, rope] of loops.entries()) {
         const grip = grips.find(([, g]) => g.slot === slot)
         const pull = grip && m.pulls[grip[0]]
@@ -220,6 +243,14 @@ export function cannonView(scene: T.Scene, models: Models) {
         rope.loop.scale.y = clamp(1 + outward * 1.6, 0.77, 1.5)
         rope.loop.updateMatrix()
         rope.loop.matrix.elements[6] = clamp(along * 1.7, -0.51, 0.51)
+        // Three's instanced normal transform assumes orthogonal axes.
+        // Use the full normal matrix under load. Keep the attachment
+        // and its interaction glow in the hierarchy in both cases.
+        if (grip) rope.loop.layers.enable(0)
+        else {
+          rope.loop.layers.disable(0)
+          slack.setMatrixAt(slack.count++, rope.loop.matrix)
+        }
         rope.hint.visible = near
         if (near) rope.hint.material.opacity = glowStrength
         rope.effort = grip
@@ -227,6 +258,11 @@ export function cannonView(scene: T.Scene, models: Models) {
             ? 1
             : Math.max(m.tension, clamp(Math.hypot(along, outward) * 1.67, 0, 1))
           : 0
+      }
+      slack.visible = slack.count > 0
+      if (slack.visible) {
+        slack.instanceMatrix.needsUpdate = true
+        slack.computeBoundingSphere()
       }
     },
     grip(s: World, p: Elf): Handhold | undefined {

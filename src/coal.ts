@@ -349,6 +349,7 @@ export function assault(scene: T.Scene) {
     spill.intensity = 0
   }
   return {
+    spill,
     prepare(camera: T.Camera) {
       place('coal', { x: 0, z: 0 })
       aim.set(-1.6, 6.18, -4)

@@ -41,7 +41,7 @@ run_group() {
       # Keep close-ups and attack frames out of the 14-view gallery.
       for height in 1080 2160; do
         for side in before after; do
-          GRAPHICS_HEIGHT=$height GRAPHICS_ONLY=duel,skate,lantern GRAPHICS_CAPTURE=all \
+          GRAPHICS_HEIGHT=$height GRAPHICS_ONLY=duel,skate,lantern,cannon GRAPHICS_CAPTURE=all \
             EVIDENCE_DIR="$home/details/$height" bash scripts/browser.sh forest "${!side}" "$side"
         done
       done ;;
