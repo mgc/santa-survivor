@@ -7,6 +7,8 @@ import { skinColor } from './faces/head.ts'
 import { random, type Models } from './models.ts'
 
 const wool = [0xb6293b, 0x30538b, 0x29704b, 0xcf7a23, 0x8853b3, 0x258e91]
+// Flame above the bedside wick in art/cabin.py.
+const lantern = new T.Vector3(-2.7, 1.114, 2.42)
 
 // One time source drives flame shape, halo and reflected light. Offset the
 // firebox from the lantern so the two sides don't pulse in unison.
@@ -45,7 +47,7 @@ const surfaceVertex = /* glsl */ `
 const surfaceFragment = /* glsl */ `
   uniform float age, sleeper;
   uniform sampler2D paint;
-  uniform vec3 firebox, stoveOrigin;
+  uniform vec3 lantern, firebox, stoveOrigin;
   varying vec3 point, local, N, pigment, occlusion;
   ${firelight}
   float sq(float x){return x*x;}
@@ -58,7 +60,7 @@ const surfaceFragment = /* glsl */ `
     vec3 n=normalize(N);
     vec3 view=normalize(cameraPosition-point);
     if(dot(n,view)<0.) n=-n;
-    vec3 lamp=(point.x<0.?vec3(-2.68,1.12,2.39):firebox)-point;
+    vec3 lamp=(point.x<0.?lantern+vec3(.13,0.,.35):firebox)-point;
     float flicker=pulse(age+step(0.,point.x));
     float warm=flicker/(.33+dot(lamp,lamp));
     float glow=warm*(.11+.86*max(dot(n,normalize(lamp)),0.));
@@ -317,7 +319,7 @@ function fires(scene: T.Object3D, age: { value: number }, stove: T.Group, kitche
       true,
     )
   } else {
-    candle(-2.806, 1.114, 2.04, 1)
+    candle(lantern.x, lantern.y, lantern.z, 1)
     for (const [x, h] of [
       [-3.659, 0.29],
       [-3.44, 0.424],
@@ -358,7 +360,7 @@ function fires(scene: T.Object3D, age: { value: number }, stove: T.Group, kitche
   const firebox = door.getWorldPosition(new T.Vector3())
   for (const [x, y, z] of kitchen
     ? [firebox.toArray()]
-    : [[-2.806, 1.1, 2.04], firebox.toArray()]) {
+    : [lantern.toArray(), firebox.toArray()]) {
     light(
       x,
       y,
@@ -561,6 +563,7 @@ export function cabin(m: Models) {
         paint: { value: m.paint },
         sleeper: { value: side },
         cloth: { value: new T.Color() },
+        lantern: { value: lantern },
         firebox: { value: firebox },
         stoveOrigin: { value: stove.position },
         skin: { value: new T.Color() },

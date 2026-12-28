@@ -422,12 +422,16 @@ def loft(b):
 
 
 def lantern(b):
-    x, z = -2.806, 2.036
-    b.box((x, 0.346, z), (0.646, 0.684, 0.65), walnut)
-    b.box((x, 0.684, z), (0.716, 0.089, 0.712), cherry)
+    # Face the drawers into the room (+X), clear of the angled bed's footpost.
+    x, z = -2.7, 2.42
+    start = len(b.v)
+    b.box((0, 0.346, 0), (0.646, 0.684, 0.65), walnut)
+    b.box((0, 0.684, 0), (0.716, 0.089, 0.712), cherry)
     for y in [0.176, 0.474]:
-        b.box((x, y, z + 0.328), (0.57, 0.254, 0.055), cherry)
-        b.ball((x, y, z + 0.382), 0.047, brass)
+        b.box((0, y, 0.328), (0.57, 0.254, 0.055), cherry)
+        b.ball((0, y, 0.382), 0.047, brass)
+    place(b, start, (x, 0, z), rot(pi / 2))
+
     lathe(b, x, z, [(0.725, 0.208), (0.783, 0.208), (0.819, 0.155), (0.846, 0.154)], iron, 8, False)
     lathe(b, x, z, [(1.226, 0.219), (1.248, 0.235), (1.338, 0.074), (1.398, 0.048)], iron, 8, False)
     for j in range(5):
