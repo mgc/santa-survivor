@@ -28,14 +28,15 @@ h1 {
 }
 p {
   margin: auto;
-  max-width: 42ch;
-  padding: 0 0.5rem;
+  max-width: 48ch;
   text-wrap: balance;
 }
 .players {
   display: flex;
   align-items: center;
   gap: 0.8rem;
+  max-width: 42ch;
+  padding: 0 0.5rem;
   color: #f2cd85;
   font-size: 0.75rem;
   font-weight: 700;
@@ -125,6 +126,11 @@ footer a {
   color: #c8dedc;
   text-underline-offset: 0.25em;
   font-size: 0.875rem;
+}
+@media (max-width: 21rem) {
+  p {
+    letter-spacing: -0.015em;
+  }
 }
 @media (orientation: landscape) and (max-height: 30rem) {
   main {

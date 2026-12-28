@@ -72,6 +72,7 @@ const context = await chromium.launchPersistentContext('', {
 })
 try {
   for (const [device, path] of [
+    ['iPhone SE', '/'],
     ['iPhone 13', '/'],
     ['iPhone 13 landscape', '/'],
     ['Pixel 7', '/#invite'],
@@ -128,9 +129,11 @@ try {
       'https://youtu.be/F2HdV-rVqyc',
     )
     assert.ok(requests.some((url) => url.includes('i.ytimg.com/vi_webp/F2HdV-rVqyc/')))
-    const copy = page.getByText(/Work together to make and wrap/)
+    const copy = page.getByText(/Make and wrap every toy/)
     const before = await copy.boundingBox()
     assert.ok(before && before.height > 0)
+    const lineHeight = await copy.evaluate((el) => parseFloat(getComputedStyle(el).lineHeight))
+    assert.equal(Math.round(before.height / lineHeight), 2, device)
     const player = page.getByTitle('Santa Survivor gameplay trailer')
     const params = new URL((await embed).url()).searchParams
     assert.equal(params.get('origin'), origin)
