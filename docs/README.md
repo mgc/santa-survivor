@@ -28,7 +28,7 @@ Allow about **33 minutes** for five shifts with two minutes between each pair of
 
 Open the game in a desktop browser with WebGL 2. Play with a keyboard and mouse or a [controller](#controller).
 
-Phones and tablets show the [trailer](https://youtu.be/F2HdV-rVqyc) without downloading the game. Open the same invite on a computer to join the room.
+Phones and tablets show the [trailer](https://youtu.be/dSHm_2kt-Ys) without downloading the game. Open the same invite on a computer to join the room.
 
 1. Open [santa.horse](https://santa.horse/) to create a room or return to your last campaign on this site. If a friend sent you an invite, open that link to join their room.
 2. Click **Invite** or press **I** and send friends the entire link, including the `#` and room ID. If the browser blocks clipboard access, copy the selected address manually.
