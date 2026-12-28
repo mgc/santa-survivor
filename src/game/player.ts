@@ -184,6 +184,7 @@ export const keys = [
   'click',
   'guard',
   'dodge',
+  'nameHorse',
   'unqueue',
   'queue',
   'craft',

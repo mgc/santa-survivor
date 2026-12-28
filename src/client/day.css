@@ -556,6 +556,11 @@
   background: #071a2bab;
   text-shadow: 0 1px 4px #0009;
 }
+#labels .horse {
+  max-width: 48vw;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
 #labels .stack-left::before,
 #labels .stack-right::before {
   position: absolute;
@@ -724,6 +729,7 @@
   will-change: transform;
 }
 #prompt span {
+  overflow-wrap: anywhere;
   font-size: 1em;
 }
 #prompt.blocked {
@@ -748,6 +754,7 @@
   padding: 0.17rem 0.19rem;
 }
 .sled-controls strong {
+  overflow-wrap: anywhere;
   color: var(--gold);
   flex-basis: 100%;
   font: 600 max(12px, 0.7rem)/1.24 var(--sans);

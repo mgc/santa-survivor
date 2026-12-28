@@ -22,7 +22,7 @@ OpenAI Sound supplied the recordings for 52 more effects and six original instru
 | --- | --- |
 | Work, weather and magic | clockwork, flywheel, bell, axe-swing, chop, sled, wisp, wrap, paper, flake, glitter, surf, ice-creak, ice-break |
 | Cabin | door, floor |
-| Blaze | horse-crash |
+| Horse | horse-crash |
 | Wildlife and the crew | growl, snarl, wolf-bite, bear-bite, wolf-fall, wolf-whine, caw, caw-rough, wings, elf-cry, elf-yell, elf-wail, elf-whoop, elf-haul |
 | Timber | timber-split, timber-strain, timber-rush, timber-crash, timber-snow |
 | Combat and Santa | wallop, blade, boom, bow, arrow-hit, shot, shotgun, rack, strike, wick, powder, ominous, cowbells, stomp, pitch, cinder |

@@ -1,4 +1,4 @@
-"""Blaze, the two-seat chestnut cob. Y up, muzzle towards -Z.
+"""Horse, the two-seat chestnut cob. Y up, muzzle towards -Z.
 The shoulders, poll and dock are pivots. Limb pieces point down their
 local Y axes and are posed from hoof contacts by src/horse-view.ts.
 """

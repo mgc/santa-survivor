@@ -51,7 +51,7 @@ function move(t: Trial, n: number, f = 1, r = 0, yaw = 0, who = 'a') {
   }
 }
 
-test('Blaze appears at dawn on Day 3. A real hand-picked berry tames without mounting', () => {
+test('The horse appears at dawn on Day 3. A real hand-picked berry tames without mounting', () => {
   const t = new Trial()
   assert.equal(t.s.horse, null)
   t.next()
@@ -70,10 +70,17 @@ test('Blaze appears at dawn on Day 3. A real hand-picked berry tames without mou
   t.ok('a', 'e')
   assert.equal(t.a.hand?.kind, 'bundle')
   t.by('a', holly)
-  assert.equal(target(t.a, s)?.label, 'Tame Blaze')
+  assert.equal(target(t.a, s)?.label, 'Tame Horse')
   t.ok('a', 'e')
   assert.equal(t.a.hand, null)
   assert.equal(h.tamedAt, s.now)
+  assert.equal(target(t.a, s)?.label, 'Ride Horse')
+  t.ok('b', 'nameHorse', { choice: 'Wrong player' })
+  t.ok('a', 'nameHorse', { choice: '   ' })
+  assert.equal(h.name, null)
+  t.ok('a', 'nameHorse', { choice: '  Dr. Neigh  ' })
+  t.ok('a', 'nameHorse', { choice: 'Replacement' })
+  assert.equal(target(t.a, s)?.label, 'Ride Dr. Neigh')
   assert.deepEqual(h.riders, [])
   t.by('b', h.motion, 0, -1.5)
   t.ok('b', 'e')
@@ -81,6 +88,7 @@ test('Blaze appears at dawn on Day 3. A real hand-picked berry tames without mou
   assert.deepEqual(h.riders, ['b', 'a'])
   t.next()
   assert.equal(s.horse?.tamedAt, h.tamedAt)
+  assert.equal(s.horse?.name, 'Dr. Neigh')
   assert.deepEqual(s.horse?.riders, [])
   assert.equal(t.a.horse, null)
 })
@@ -306,7 +314,7 @@ test('snow catches a sideways slide without stopping forward travel when the rei
   assert.ok(Math.abs(m.vx) < 0.01 && m.vz < -4)
 })
 
-test('a rider’s snowshoes leave Blaze’s ice braking unchanged and the bridge has normal grip', () => {
+test('a rider’s snowshoes leave the horse’s ice braking unchanged and the bridge has normal grip', () => {
   const yaw = Math.PI / 2
   const banks = [creek.z - 5, creek.z + 5].map((z) => ({ x: creek.x, z }))
   for (const spot of [...icePatches, pond, ...banks, bridge]) {

@@ -109,7 +109,7 @@ def effect(name, start, level, loop):
     ]
     if name == 'horse-crash':
         # The impact lands on contact. Crossfade out the pause so the
-        # whinny begins as Blaze rocks back, about 210 ms later.
+        # whinny begins as Horse rocks back, about 210 ms later.
         hit, neigh, fade = int(.168 * rate), int(.506 * rate), int(.04 * rate)
         for j in range(fade):
             t = j / fade

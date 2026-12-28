@@ -108,7 +108,6 @@ export function horseView(
   sound: (p: Vec, hind: boolean) => void,
 ) {
   const root = new T.Group()
-  root.name = horseName
   scene.add(root)
   root.visible = false
   const body = new T.Group()
@@ -150,6 +149,7 @@ export function horseView(
       berry.visible = false
       root.visible = !!h && live(s)
       if (!h || !root.visible) return
+      root.name = horseName(h)
       const m = h.motion
       const fresh = s.round !== lastRound || dist(m, root.position) > 3.5
       lastRound = s.round

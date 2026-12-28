@@ -443,6 +443,10 @@ function cannonPrompt(s: World, p: Elf, q: Target, now: number) {
   return card('Cannon', lift, reload || 'Fire from behind')
 }
 
+function escapeText(text: string) {
+  return text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
+}
+
 function prompt(s: World, p: Elf, q: Target, paper: Finish, now: number) {
   const t = p.hand
   if (q.kind === 'horse' && s.horse) {
@@ -456,7 +460,7 @@ function prompt(s: World, p: Elf, q: Target, paper: Finish, now: number) {
         '<kbd>' +
         keyName('E') +
         '</kbd><span>' +
-        q.label +
+        escapeText(q.label) +
         '<small>' +
         (h.tamedAt === null
           ? icon('berry') + ' 1 berry'
@@ -485,7 +489,7 @@ function prompt(s: World, p: Elf, q: Target, paper: Finish, now: number) {
       '<div class="sled-controls"><strong>' +
       icon('horseshoe') +
       ' ' +
-      horseName +
+      escapeText(horseName(h)) +
       ' · ' +
       gait +
       (speed > 0.8 && onIce(h.motion.x, h.motion.z) ? ' · Sliding' : '') +
@@ -841,7 +845,11 @@ export function dayView(camera: Camera, paper: { readonly current: Finish }) {
     const h = s.horse
     if (h && h.tamedAt !== null && !p.horse && !indoors(p)) {
       const d = dist(p, h.motion)
-      const title = icon('horseshoe') + ' ' + horseName + (d > 8 ? ' · ' + Math.ceil(d) + ' m' : '')
+      const title =
+        icon('horseshoe') +
+        ' ' +
+        escapeText(horseName(h)) +
+        (d > 8 ? ' · ' + Math.ceil(d) + ' m' : '')
       if (!tag(h.motion, h.riders.length ? 4.05 : 3.43, title, 'horse'))
         direction(p, h.motion, title, 'horse')
     }

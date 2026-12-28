@@ -9,7 +9,9 @@ import { holly } from './terrain.ts'
 import type { World } from './world.ts'
 
 const dt = 1 / tune.hz
-export const horseName = 'Blaze'
+export function horseName(h: Horse) {
+  return h.name ?? 'Horse'
+}
 export const gallop = 14
 export const fullGallop = gallop * 0.93
 export const saddleHeight = 1.82
@@ -35,6 +37,8 @@ export type HorseMotion = Mount &
     seed: number
   }
 export type Horse = {
+  name: string | null
+  tamer: string | null
   tamedAt: number | null
   offering?: Vec
   riders: string[]
@@ -68,6 +72,8 @@ export function newHorse(now: number): Horse {
   const parked = { ...holly, yaw: 1.93 }
   return {
     parked,
+    name: null,
+    tamer: null,
     tamedAt: null,
     riders: [],
     revision: 0,
@@ -194,15 +200,15 @@ export function horseTarget(s: World, p: Elf) {
     return {
       kind,
       pos,
-      label: 'Tame ' + horseName,
+      label: 'Tame ' + horseName(h),
       action: 'tame' as const,
-      blocked: hasBerry ? undefined : 'Bring a berry to tame ' + horseName,
+      blocked: hasBerry ? undefined : 'Bring a berry to tame ' + horseName(h),
     }
   }
   return {
     kind,
     pos,
-    label: 'Ride ' + horseName,
+    label: 'Ride ' + horseName(h),
     action: 'ride' as const,
     blocked: h.riders.length >= 2 ? 'Both seats taken' : undefined,
   }
@@ -230,6 +236,7 @@ function apply(s: World, h: Horse, p: Elf, order: Order) {
     markUse(p, s.now, 'handle')
     h.offering = offset({ x: p.x, z: p.z, yaw: p.aim }, 0.24, 0.48)
     h.tamedAt = s.now
+    h.tamer = p.id
     checkpoint(h)
     wait(h, s.now)
     return
@@ -398,7 +405,7 @@ function roam(s: World, h: Horse) {
     }
   }
   if (threat) {
-    // Fan out around the escape line. A wolf between Blaze and the
+    // Fan out around the escape line. A wolf between the horse and the
     // bridge should send it down an open trail, never into the railing.
     if (m.mode !== 'flee' || m.until <= s.now || dist(m, m.goal) < 0.7) {
       const away = bearing(threat, m)

@@ -528,6 +528,12 @@ export class Shift {
     u.latest = m.seq
     const s = this.s,
       p = s.players[id]
+    if (m.key === 'nameHorse') {
+      const h = s.horse
+      const name = m.choice?.trim()
+      if (h?.tamer === id && !h.name && name) h.name = name
+      return
+    }
     if (m.key === 'difficulty') {
       if (s.phase !== 'waiting' || !isDifficulty(m.choice) || m.choice === s.difficulty) return
       s.difficulty = m.choice

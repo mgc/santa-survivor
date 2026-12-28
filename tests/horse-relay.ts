@@ -74,6 +74,9 @@ try {
     assert.deepEqual(p.s.horse!.riders, [])
   }
   console.log('✓ Simultaneous offers spend exactly one berry across four peers.')
+  const tamer = crew.find((p) => p.id === host.s.horse!.tamer)!
+  tamer.send('nameHorse', { choice: "Ivy's Mount" })
+  await until((p) => p.s.horse!.name === "Ivy's Mount")
   driver.send('e')
   await until((p) => p.s.players[driver.id].horse === 'front')
   a.send('e')

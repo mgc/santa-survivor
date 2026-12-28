@@ -74,10 +74,36 @@ try {
   give(0, { kind: 'bundle', items: ['berry'] })
   await seen((a) => a.s.players[red.id].hand?.items?.[0] === 'berry', 'berry')
   await sleep(370)
-  await red.page.locator('#prompt').filter({ hasText: 'Tame Blaze' }).waitFor()
+  await red.page.locator('#prompt').filter({ hasText: 'Tame Horse' }).waitFor()
   await shot(red, 'berry')
   await key(red, 'e')
   await seen((a) => a.s.horse.tamedAt !== null && !a.s.players[red.id].hand, 'tamed')
+  const input = red.page.locator('#horse-name')
+  await input.waitFor()
+  assert.equal(await blue.page.isVisible('#horse-naming'), false)
+  const suggested = await input.inputValue()
+  assert.match(
+    suggested,
+    /^(420BLAZEIT|Dr\. Neigh|Capt\. Clip Clop|Prof\. Hay|Mr\. Bit|Ivy's Mount|Paul Revere)$/,
+  )
+  await shot(red, 'naming')
+  await red.page.locator('#horse-naming button').click()
+  await seen((a) => a.s.horse.name === suggested, 'suggested name')
+  await input.waitFor({ state: 'hidden' })
+
+  // Replay the naming step to test editing instead of accepting the suggestion.
+  g.change((s) => {
+    s.horse.name = null
+  })
+  await input.waitFor()
+  await input.click()
+  assert.equal(await input.inputValue(), '')
+  await input.pressSequentially('Max <3')
+  await input.click()
+  assert.equal(await input.inputValue(), 'Max <3')
+  await red.page.locator('#horse-naming button').click()
+  await seen((a) => a.s.horse.name === 'Max <3', 'named')
+  await input.waitFor({ state: 'hidden' })
   await sleep(645)
   await shot(red, 'hearts')
   await key(red, 'e')
@@ -145,7 +171,7 @@ try {
   await shot(blue, 'indicator')
   await look(blue, 0.709)
   await blue.page.waitForSelector('.horse.bearing:visible')
-  assert.match(await blue.page.locator('.horse.bearing:visible').innerText(), /Blaze/)
+  assert.match(await blue.page.locator('.horse.bearing:visible').innerText(), /Max <3/)
   await shot(blue, 'direction')
   await seen((a) => a.s.horse.motion.mode === 'graze', 'back to grazing')
   for (const a of crew) {

@@ -372,7 +372,42 @@ const bindings: Record<string, Action['key']> = {
 // Pasting a different room's link in this tab can be a fragment-only
 // navigation. Never keep playing in a room the address bar no longer names.
 addEventListener('hashchange', () => location.reload())
-const dialogs = [inviteDialog, solo, about]
+const horseNaming = el<HTMLDialogElement>('#horse-naming')
+const horseInput = el<HTMLInputElement>('#horse-name')
+const suggestions = [
+  '420BLAZEIT',
+  'Dr. Neigh',
+  'Capt. Clip Clop',
+  'Prof. Hay',
+  'Mr. Bit',
+  'Capt. Clip Clop',
+  "Ivy's Mount",
+  'Paul Revere',
+]
+horseNaming.oncancel = (event) => event.preventDefault()
+horseInput.form!.onsubmit = (event) => {
+  event.preventDefault()
+  const choice = horseInput.value.trim()
+  if (choice) press({ key: 'nameHorse', choice })
+  else horseInput.focus()
+}
+
+function updateHorseNaming(s: World, id: string) {
+  if (!live(s) || s.horse?.tamer !== id || s.horse.name) {
+    if (horseNaming.open) horseNaming.close()
+    return
+  }
+  if (openDialog() || hud.modal) return
+  horseInput.value = suggestions[Math.floor(Math.random() * suggestions.length)]
+  horseInput.onfocus = () => {
+    horseInput.value = ''
+    horseInput.onfocus = null
+  }
+  horseNaming.showModal()
+  menuChanged()
+}
+
+const dialogs = [inviteDialog, solo, about, horseNaming]
 function openDialog() {
   return dialogs.find((dialog) => dialog.open)
 }
@@ -431,6 +466,7 @@ addEventListener('keydown', (e) => {
   )
     return
   const dialog = openDialog()
+  if (dialog === horseNaming) return
   // The screen behind Controls may still be visible until the next frame.
   // Start keyboard navigation at the selector, even during that transition.
   if (!dialog && e.code === 'Tab' && hud.modal) {
@@ -657,7 +693,7 @@ function pollController(s: World, dt: number, time: number) {
   if (!pad || time < readyAt) return
   const dialog = openDialog()
   if (dialog) {
-    if (pad.pressed.includes('B')) dialog.close()
+    if (dialog !== horseNaming && pad.pressed.includes('B')) dialog.close()
     else padMenu.update(dialog, pad, time)
     return
   }
@@ -849,6 +885,7 @@ function frame(time: number) {
     }
   }
   hud.update(s, local, people.slice(1), now, time)
+  updateHorseNaming(s, local.id)
   if (s.drill) drill(s, local, now)
   const active = art.update(view, people, now, dt, camera, hud.guide)
   if (active) art.render(active, camera)

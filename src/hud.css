@@ -398,6 +398,7 @@ dialog button {
 dialog small {
   font: 0.76rem system-ui;
 }
+#horse-naming,
 #solo,
 #about {
   width: min(30rem, 94vw);
@@ -414,6 +415,19 @@ dialog small {
   width: min(24rem, 94vw);
   text-wrap: balance;
 }
+#horse-naming {
+  width: min(22rem, 94vw);
+  margin-top: 10vh;
+}
+#horse-name {
+  margin: 0;
+  text-align: center;
+  font: 1rem var(--sans);
+  background: var(--ivory);
+  border: 1px solid var(--gold);
+  border-radius: 0.25rem;
+}
+#horse-label,
 #solo h2 {
   color: var(--gold);
   font-size: 1.32rem;
@@ -423,6 +437,7 @@ dialog small {
   gap: 0.7rem;
   margin-top: 0.3rem;
 }
+#horse-naming button,
 #solo button {
   min-width: 7em;
   font-size: 1rem;
