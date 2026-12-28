@@ -145,7 +145,8 @@ export function yule(scene: T.Scene, m: Models) {
   const strands = wire.map(
     (pts) => new T.TubeGeometry(new T.CatmullRomCurve3(pts), 94, 0.021, 4, false),
   )
-  root.add(new T.Mesh(mergeGeometries(strands), cord))
+  const wireMesh = new T.Mesh(mergeGeometries(strands), cord)
+  root.add(wireMesh)
   // Keep the pool in world space even when the foreground boughs cut away.
   const pool = new T.PointLight(0xffae27, 0, 10, 1.45)
   pool.position.set(tree.x, 3.33, tree.z + 1.1)
@@ -195,7 +196,7 @@ export function yule(scene: T.Scene, m: Models) {
   star.add(core)
   root.add(star)
   const look = new T.Vector3()
-  return (camera: T.Camera, win: boolean, ratio: number, now: number, assault: boolean) => {
+  const update = (camera: T.Camera, win: boolean, ratio: number, now: number, assault: boolean) => {
     camera.getWorldDirection(look)
     star.rotation.y = Math.atan2(-look.x, -look.z)
     star.rotation.z = win ? 0.054 * Math.sin(now * 0.0026) : 0
@@ -207,4 +208,9 @@ export function yule(scene: T.Scene, m: Models) {
     light.material.opacity = 0.78 + 0.23 * Math.sin(now * 0.0041)
     garlandLights.update(win, ratio, now, assault)
   }
+  // The glow points still mark delivery progress without 195 solid bulbs.
+  update.setLow = (low: boolean) => {
+    wireMesh.visible = garlandLights.beads.visible = !low
+  }
+  return update
 }

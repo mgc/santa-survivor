@@ -18,7 +18,7 @@ import {
   bridge,
 } from './game/terrain.ts'
 import { creekBanks, nearby } from './game/yard.ts'
-import { dense, side, snowGrid, stride } from './snow-grid.ts'
+import { coarseStep, dense, side, snowGrid, stride } from './snow-grid.ts'
 import { iceEdge } from './game/ice.ts'
 import { lampShader } from './lamp-light.ts'
 import { frostMap, glaze, polish, iceLight } from './ice-light.ts'
@@ -274,7 +274,9 @@ export function snow(
         #endif`,
     )
   }
-  const hills = new T.Mesh(foothills(stride - 1), highland)
+  const full = foothills()
+  const hills = new T.Mesh(full, highland)
+  let sparse: T.BufferGeometry | undefined
   hills.renderOrder = 4
   hills.receiveShadow = true
   scene.add(hills)
@@ -317,13 +319,24 @@ export function snow(
     grid.finish()
     progress(1)
   }
-  return { shape, update: grid.update }
+  return {
+    shape,
+    update: grid.update,
+    maps: { shade, tracks, frost },
+    setLow(materials?: { snow: T.MeshLambertMaterial; ice: T.MeshLambertMaterial }) {
+      grid.setLow(materials)
+      // Sample the same outer rings at the spacing of the valley's edge.
+      hills.geometry = materials ? (sparse ??= foothills(true)) : full
+      hills.material = materials?.snow ?? highland
+    },
+  }
 }
 
 // A square ring runs clockwise, beginning at its north-west corner. The
 // first row has one vertex per edge sample of the walkable snow. Farther
 // out, a one- or two-segment fan joins each pair of rings without cracks.
-function foothills(samples: number) {
+function foothills(low = false) {
+  const samples = (stride - 1) / (low ? coarseStep : 1)
   const vertices: number[] = [],
     colors: number[] = [],
     triangles: number[] = []
@@ -373,10 +386,16 @@ function foothills(samples: number) {
     previous = count
   }
   ring(72, samples)
-  ring(72.24, samples / 2)
-  ring(72.66, samples / 2)
-  for (let d = 73.2; d < 83; d += 0.72) ring(d, samples / 4)
-  for (let d = 84; d < 184; d += 1.86) ring(d, samples / 8)
+  if (low) {
+    ring(73, samples / 2)
+    ring(76, samples / 4)
+    for (let d = 79; d < 150; d += 5) ring(d, samples / 8)
+  } else {
+    ring(72.24, samples / 2)
+    ring(72.66, samples / 2)
+    for (let d = 73.2; d < 83; d += 0.72) ring(d, samples / 4)
+    for (let d = 84; d < 184; d += 1.86) ring(d, samples / 8)
+  }
   const hills = new T.BufferGeometry()
   hills.setAttribute('position', new T.Float32BufferAttribute(vertices, 3))
   hills.setAttribute('color', new T.Float32BufferAttribute(colors, 3))

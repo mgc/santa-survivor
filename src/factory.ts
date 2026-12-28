@@ -15,8 +15,12 @@ import { clamp, dist, type Vec } from './game/geometry.ts'
 // the Workbench gap unshaded until the first design is committed.
 function oak(m: Models, occupied: { value: number }) {
   const mat = m.painted.clone()
-  mat.customProgramCacheKey = () => 'painted-wood'
+  mat.customProgramCacheKey = () => (m.low ? 'plain-wood' : 'painted-wood')
   mat.onBeforeCompile = (shader, renderer) => {
+    if (m.low) {
+      shader.defines = { ...shader.defines, FLAT_SHADED: 1 }
+      return m.smooth.onBeforeCompile(shader, renderer)
+    }
     m.painted.onBeforeCompile(shader, renderer)
     finishSurface(shader, m.workshop)
     shader.uniforms.grainMap = { value: m.relief }

@@ -8,6 +8,19 @@ type Size = { w: number; h: number }
 // clear vertical lanes. Fixed panels and the action prompt claim space first.
 // ResizeObserver avoids forcing layout for each actor every rendered frame.
 export function labelLayout() {
+  // The Low indicator can sit beside or below Invite. Cache its actual
+  // position when the room controls or the viewport change size.
+  let indicator: Bounds | undefined
+  const low = el('#low-graphics')
+  const buttons = new ResizeObserver(() => {
+    indicator = undefined
+    if (low.hidden) return
+    const { left, top, width: w, height: h } = low.getBoundingClientRect()
+    if (w) indicator = { x: left + w / 2, y: top + h / 2, w, h }
+  })
+  buttons.observe(low)
+  buttons.observe(el('#room'))
+  buttons.observe(document.body)
   const sizes = new WeakMap<Element, Size>()
   const observer = new ResizeObserver((entries) => {
     for (const entry of entries) {
@@ -40,6 +53,7 @@ export function labelLayout() {
       margin = innerWidth * 0.016
     occupied.length = 0
     occupied.push({ x: cx, y: cy, w: 16, h: 16 })
+    if (indicator) occupied.push(indicator)
     for (const panel of fixed) {
       if (
         panel.hidden ||

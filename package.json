@@ -34,6 +34,7 @@
     "test:context": "bash scripts/browser.sh context",
     "test:graphics-viewer": "node tests/graphics-viewer.mjs",
     "test:graphics": "node tests/graphics.mjs",
+    "test:graphics-low": "node tests/graphics-low.mjs",
     "test:camera": "bash scripts/browser.sh first",
     "test:motion": "CAPTURE_MOTION=1 bash scripts/browser.sh first",
     "record:trailer": "bash scripts/trailer.sh",
@@ -122,6 +123,7 @@
     "@automerge/automerge-repo": "^3.0.0",
     "@automerge/automerge-repo-subduction": "^3.0.0",
     "@automerge/automerge-repo-subduction-network-websocket": "^3.0.0",
+    "meshoptimizer": "1.3.0",
     "three": "0.188.0",
     "ws": "^8.23.4"
   },
@@ -134,7 +136,6 @@
     "@types/ws": "^8.18.2",
     "fflate": "0.8.4",
     "gltf-validator": "2.0.0-dev.3.10",
-    "meshoptimizer": "1.3.0",
     "playwright": "1.66.1",
     "prettier": "3.10.3",
     "sharp": "0.35.6",

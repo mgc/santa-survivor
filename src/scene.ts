@@ -42,10 +42,11 @@ export async function loadModels(progress: (fraction: number) => void) {
 export async function build(
   scene: T.Scene,
   renderer: T.WebGLRenderer,
-  camera: T.Camera,
+  camera: T.PerspectiveCamera,
   m: Models,
   progress: (fraction: number) => void,
   style: FaceStyle = 'light',
+  startLow = false,
 ) {
   renderer.localClippingEnabled = true
   const fx = effects(scene)
@@ -79,24 +80,67 @@ export async function build(
     pose()
     patrol.pose()
   })
+  const simplify = async () => {
+    const { lowGraphics } = await import('./low-graphics.ts')
+    return lowGraphics(renderer, scene, camera, m, environment)
+  }
+  let prepared: ReturnType<typeof simplify> | undefined
+  let low: Awaited<ReturnType<typeof simplify>> | undefined
+  // Three keeps the old driver's disposal callbacks on render targets
+  // across a context reset. Detach them before the next resize or switch.
+  renderer.domElement.addEventListener('webglcontextlost', () => {
+    trail.dispose()
+    m.shadows.dispose()
+    low?.dispose()
+  })
+  let requested = false
+  async function setLow(value: boolean) {
+    requested = value
+    if (value === m.low) return
+    // A player can switch straight back to High while the Low-only module
+    // is still loading. Never apply an obsolete request.
+    if (value) {
+      const mode = await (prepared ??= simplify())
+      if (!requested || m.low) return
+      low = mode
+    }
+    low!.select(value)
+    trail.setLow(value)
+    if (!value) {
+      low!.dispose()
+      low = undefined
+    }
+  }
+  function render(world: T.Scene, eye: T.Camera) {
+    if (low) low.render(world, eye)
+    else renderer.render(world, eye)
+  }
   // The tile attributes and materials are ready. Submit their programs before
   // computing the snow heights so the driver and the CPU can work in parallel.
-  const programs = [
-    renderer.compileAsync(scene, camera),
-    renderer.compileAsync(loft.scene, loft.camera),
-    renderer.compileAsync(loft.kitchenScene, loft.camera),
-    compilePass(renderer, m.sun.shadow.map as T.WebGLRenderTarget, casters, camera, scene),
-    m.shadows.compile(renderer),
-    m.mirror.compile(renderer),
-  ]
+  const programs = startLow
+    ? []
+    : [
+        renderer.compileAsync(scene, camera),
+        renderer.compileAsync(loft.scene, loft.camera),
+        renderer.compileAsync(loft.kitchenScene, loft.camera),
+        compilePass(renderer, m.sun.shadow.map as T.WebGLRenderTarget, casters, camera, scene),
+        m.shadows.compile(renderer),
+        m.mirror.compile(renderer),
+      ]
   renderer.getContext().flush()
   await Promise.all([...programs, environment.shapeSnow(progress)])
   return {
     avatars,
+    setLow,
+    render,
     // Some drivers defer pipeline setup until the first actual draw, even
     // after compileAsync. Pay that cost during loading on one hidden pixel.
     prepare(camera: T.Camera) {
       environment.prepare()
+      if (low) {
+        trail.reset()
+        return
+      }
       trail.prepare()
       powderFX.prepare(camera)
       assaultFX.prepare(camera)
@@ -163,7 +207,7 @@ export async function build(
         }
         props.floorItems(s, now, people[0], parent)
         props.finish()
-        renderer.render(loft.kitchenScene, lens)
+        render(loft.kitchenScene, lens)
         return null
       }
       fx.update(s, people, now, dt, camera)
@@ -172,7 +216,7 @@ export async function build(
       // the valley's snow and shadow buffers untouched until dawn.
       if (s.phase === 'snowflake') {
         loft.update(reducedMotion.matches ? 2 : age, s, camera.aspect)
-        renderer.render(loft.scene, loft.camera)
+        render(loft.scene, loft.camera)
         return null
       }
       if (s.phase === 'vacation') return vacation(s, people, age, camera)
@@ -235,7 +279,7 @@ export async function build(
           toss?.releaseAt,
           waiting,
           logLift,
-          item?.kind === 'bow' ? releasedArrow(s, p, now) ?? launch(s, p, now) : undefined,
+          item?.kind === 'bow' ? (releasedArrow(s, p, now) ?? launch(s, p, now)) : undefined,
           item?.kind === 'shotgun' && now - p.fireAt < 380
             ? s.flashes.findLast((f) => f.spread && f.at === p.fireAt && f.victimId === p.id)?.spread
             : undefined,
@@ -249,7 +293,7 @@ export async function build(
       if (live(s) || s.blood.length) trail.update(s, now, dt)
       props.finish()
       m.shadows.render(renderer)
-      m.mirror.render(renderer, camera)
+      if (!low) m.mirror.render(renderer, camera)
       // The fractured rim marks this rescue. Keep the HUD direction
       // without covering the ice and water in the gold objective glow.
       const iceRescue = guide?.playerId && freezing(s, guide.playerId)

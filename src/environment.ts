@@ -33,6 +33,13 @@ export function createEnvironment(
   let fraction = 0
   return {
     prepare: () => atlas.prepare(renderer),
+    maps: ground.maps,
+    setLow(materials?: Parameters<typeof ground.setLow>[0]) {
+      const low = !!materials
+      ground.setLow(materials)
+      scenery.setLow(low)
+      tree.setLow(low)
+    },
     shapeSnow: ground.shape,
     reset() {
       fraction = 0

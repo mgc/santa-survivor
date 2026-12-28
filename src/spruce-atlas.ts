@@ -63,13 +63,44 @@ export function spruceAtlas(m: Models) {
   source.frustumCulled = false
   pass.add(source)
 
+  let close: T.MeshLambertMaterial | undefined
+  const material = cards(m, atlas, false)
+  return {
+    geometry: new T.PlaneGeometry(width, height).translate(0, center, 0),
+    material,
+    close: () => (close ??= cards(m, atlas, true)),
+    // Also called after WebGL context restoration, when all GPU targets are empty.
+    prepare(renderer: T.WebGLRenderer) {
+      const target = new T.WebGLRenderTarget(cols, rows)
+      const previous = renderer.getRenderTarget()
+      const color = renderer.getClearColor(new T.Color())
+      const alpha = renderer.getClearAlpha()
+      try {
+        renderer.setRenderTarget(target)
+        renderer.setClearColor(0, 0)
+        renderer.render(pass, camera)
+        renderer.copyTextureToTexture(target.texture, atlas)
+      } finally {
+        renderer.setRenderTarget(previous)
+        renderer.setClearColor(color, alpha)
+        target.dispose()
+      }
+    },
+  }
+}
+
+function cards(m: Models, atlas: T.Texture, low: boolean) {
   // Keep cards upright. Rotating the camera in place cannot change the
   // selected views. Movement around a tree blends through the 31/0 seam.
-  const material = treeMaterial(m.painted, spruceFar)
+  // Fade the Low cards into the haze before the 41 m clip plane, even
+  // at the edges of the view. Keep the per-tree stagger and cutaway.
+  const material = low
+    ? treeMaterial(m.canopy(m.smooth, 'fir'), undefined, [34, 38])
+    : treeMaterial(m.painted, spruceFar)
   material.side = T.FrontSide
   material.vertexColors = false
   const apply = material.onBeforeCompile.bind(material)
-  material.customProgramCacheKey = () => 'spruce-atlas'
+  material.customProgramCacheKey = () => (low ? 'spruce-close' : 'spruce-atlas')
   material.onBeforeCompile = (s, r) => {
     apply(s, r)
     s.uniforms.spruceAtlas = { value: atlas }
@@ -101,7 +132,7 @@ export function spruceAtlas(m: Models) {
       card = vec4(face, smoothstep(0., 1., fract(index)), radiusScale / instanceMatrix[1].y);
     `,
       )
-    const msaa = r.getContext().getContextAttributes()?.antialias
+    const msaa = !low && r.getContext().getContextAttributes()?.antialias
     s.fragmentShader =
       '#define EVERGREEN\n' +
       varyings +
@@ -132,25 +163,5 @@ export function spruceAtlas(m: Models) {
       `,
         )
   }
-  return {
-    geometry: new T.PlaneGeometry(width, height).translate(0, center, 0),
-    material,
-    // Also called after WebGL context restoration, when all GPU targets are empty.
-    prepare(renderer: T.WebGLRenderer) {
-      const target = new T.WebGLRenderTarget(cols, rows)
-      const previous = renderer.getRenderTarget()
-      const color = renderer.getClearColor(new T.Color())
-      const alpha = renderer.getClearAlpha()
-      try {
-        renderer.setRenderTarget(target)
-        renderer.setClearColor(0, 0)
-        renderer.render(pass, camera)
-        renderer.copyTextureToTexture(target.texture, atlas)
-      } finally {
-        renderer.setRenderTarget(previous)
-        renderer.setClearColor(color, alpha)
-        target.dispose()
-      }
-    },
-  }
+  return material
 }

@@ -280,7 +280,7 @@ export function woodland(scene: T.Scene, m: Models, atlas: ReturnType<typeof spr
   // Include both representations throughout the transition and allow for
   // camera travel between list rebuilds. Never demote a tree to fit a batch.
   const turn = 0.03
-  return (camera: T.Camera, s: World, now = s.now) => {
+  const update = (camera: T.Camera, s: World, now = s.now) => {
     updateTrees(s, camera.position, now)
     const from = camera.position
     const lens = camera.projectionMatrix.elements
@@ -300,12 +300,13 @@ export function woodland(scene: T.Scene, m: Models, atlas: ReturnType<typeof spr
     height = lens[5]
     const { x, z } = from
     const view = m.thinScenery(camera, turn)
-    if (changed) {
-      // Keep every uncut card resident. A turn or a weather change never
-      // depends on the CPU refilling a distant ring in time.
+    if (changed || m.low) {
+      // High keeps the complete distant ring resident. Low uses these
+      // same cards up close and only submits trees in the shorter view.
       far.count = 0
       for (const f of trees) {
         if (f.id && (felled.has(f.id) || moving.has(f.id))) continue
+        if (m.low && !view.sees(f.bounds)) continue
         far.setMatrixAt(far.count, f.matrix)
         far.setColorAt(far.count++, f.tint)
       }
@@ -343,6 +344,7 @@ export function woodland(scene: T.Scene, m: Models, atlas: ReturnType<typeof spr
       stumps.instanceMatrix.needsUpdate = true
     }
     stumps.visible = stumps.count > 0
+    if (m.low) return
     onscreen.length = 0
     for (const f of trees) {
       if (f.id && (felled.has(f.id) || moving.has(f.id))) continue
@@ -366,6 +368,13 @@ export function woodland(scene: T.Scene, m: Models, atlas: ReturnType<typeof spr
     midTrees.finish()
     shadeTrees.finish()
   }
+  update.setLow = (low: boolean) => {
+    far.material = low ? atlas.close() : atlas.material
+    near.visible = mid.visible = shade.visible = !low
+    // Refill the correct lists on a stationary camera too.
+    changed = true
+  }
+  return update
 }
 
 export function landscape(scene: T.Scene, m: Models, atlas: ReturnType<typeof spruceAtlas>) {
@@ -532,10 +541,12 @@ export function landscape(scene: T.Scene, m: Models, atlas: ReturnType<typeof sp
   }
   const flagsUpdate = guideposts(scene, m)
   const woods = woodland(scene, m, atlas)
-  return (camera: T.Camera, me: Elf, now: number, world: World) => {
+  const update = (camera: T.Camera, me: Elf, now: number, world: World) => {
     flagsUpdate(camera, me, now)
     woods(camera, world,now)
   }
+  update.setLow = woods.setLow
+  return update
 }
 
 export function pickups(s: T.Scene, m: Models) {

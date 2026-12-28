@@ -24,6 +24,7 @@ import { eve } from './scenes.mjs'
 import { designIds } from '../src/game/designs.ts'
 
 import { frames } from './sampling.mjs'
+import { isSoftwareRenderer } from '../src/graphics.ts'
 
 // Keep the original 51-body stress test comparable across builds.
 // Scatter the fallen enemies along the two approaches before sampling.
@@ -255,20 +256,24 @@ export async function measure(d, report, room) {
 
 export async function panel(d, report) {
   const a = await d.open(d.url + 'check/', 0, 1440, 900)
+  const low = process.env.GRAPHICS_LOW === '1' || isSoftwareRenderer((await gpu(a)).renderer)
+  if (await a.page.isVisible('#graphics-warning .dismiss'))
+    await a.page.click('#graphics-warning .dismiss')
   await a.page.waitForSelector('#check-actions:visible', { timeout: 35000 })
 
   await a.page.click('#check-copy')
   report.report = await a.page.evaluate(() => navigator.clipboard.readText())
-  assert(report.report.includes('100% · 1440 × 900'))
-  assert(report.report.includes('50% · 720 × 450'))
+  assert(report.report.includes(low ? ' · Low' : ' · High'))
   report.restored = await gpu(a)
-  assert.equal(report.restored.width, 1440)
   report.layout = []
   for (const [width, height] of [
     [1440, 900],
     [1280, 720],
   ]) {
     if (width !== 1440) await a.page.setViewportSize({ width, height })
+    const scale = low ? Math.sqrt((480 * 270) / (width * height)) : 1
+    const w = Math.floor(width * scale)
+    const h = Math.floor(height * scale)
     // A resize discards the previous run. Wait for this size's full results
     // before testing the expanded card or taking a screenshot.
     await a.page.waitForFunction(
@@ -277,9 +282,12 @@ export async function panel(d, report) {
           .querySelector('#check-report')
           .textContent.includes('100% · ' + width + ' × ' + height) &&
         !document.querySelector('#check-actions').hidden,
-      { width, height },
+      { width: w, height: h },
       { timeout: 35000 },
     )
+    assert.equal((await gpu(a)).width, w)
+    const text = await a.page.textContent('#check-report')
+    assert(text.includes('50% · ' + Math.floor(w / 2) + ' × ' + Math.floor(h / 2)))
     const fit = await a.page.evaluate(() => {
       const rect = (selector) => document.querySelector(selector).getBoundingClientRect()
       const panel = rect('#frame-check')
@@ -299,9 +307,9 @@ export async function panel(d, report) {
     )
     await shot(a, width === 1440 ? 'frame-check' : 'frame-check-1280')
     await a.page.click('#check-scale')
-    assert.equal((await gpu(a)).width, width / 2)
+    assert.equal((await gpu(a)).width, Math.floor(w / 2))
     await a.page.click('#check-scale')
-    assert.equal((await gpu(a)).width, width)
+    assert.equal((await gpu(a)).width, w)
   }
   console.log(report.report)
 }

@@ -31,10 +31,18 @@ export const phase = (crew, name, timeout = 5000) =>
   )
 export async function driver(
   game,
-  { audio = false, survey = false, prepareSeat, prepareContext, autoplayPolicy, relay } = {},
+  {
+    audio = false,
+    survey = false,
+    prepareSeat,
+    prepareContext,
+    autoplayPolicy,
+    relay,
+    disableGpu = false,
+  } = {},
 ) {
   const url = game.url
-  const hardware = process.env.GALLIUM_DRIVER === 'd3d12'
+  const hardware = !disableGpu && process.env.GALLIUM_DRIVER === 'd3d12'
   const browser = await chromium.launch({
     headless: !hardware,
     args: [
@@ -46,7 +54,7 @@ export async function driver(
             '--ignore-gpu-blocklist',
             '--disable-software-rasterizer',
           ]
-        : ['--enable-unsafe-swiftshader']),
+        : [disableGpu ? '--disable-gpu' : '--enable-unsafe-swiftshader']),
       ...(autoplayPolicy ? ['--autoplay-policy=' + autoplayPolicy] : []),
       '--disable-background-timer-throttling',
       '--disable-backgrounding-occluded-windows',
@@ -97,6 +105,14 @@ export async function driver(
     }
     page.on('pageerror', (e) => fault(e.stack || e.message))
     page.on('console', (m) => {
+      // Chromium reports compositor readbacks on the CPU path as driver
+      // performance messages. Keep shader errors and GL faults fatal.
+      if (
+        disableGpu &&
+        m.type() === 'warning' &&
+        /GL Driver Message .*GPU stall due to ReadPixels/.test(m.text())
+      )
+        return
       if (a.forcingLoss && m.type() === 'warning' && /CONTEXT_LOST_WEBGL/.test(m.text())) {
         a.lossWarnings = (a.lossWarnings || 0) + 1
         return

@@ -258,6 +258,40 @@
 #room.working button {
   background: #0a2136d9;
 }
+#low-graphics {
+  top: calc(100% + 0.36rem);
+  right: 0;
+  width: max-content;
+  color: var(--gold);
+  font-size: max(12px, 0.76rem);
+}
+#low-graphics span:first-child {
+  font-size: 1.22em;
+  line-height: 1;
+  text-shadow: none;
+}
+/* Keep the invitation and the lobby actions in their usual positions. */
+#lobby:not([hidden]) ~ #room #low-graphics {
+  position: absolute;
+}
+@media (max-width: 1140px) {
+  #room:not(.dream) #low-graphics {
+    position: absolute;
+    padding-inline: 0.45em;
+  }
+}
+@media (max-width: 690px) {
+  #room.working #low-graphics {
+    font-size: 11px;
+    padding-inline: 0.36em;
+  }
+  .practicing #low-graphics {
+    top: 5.1rem;
+  }
+}
+#room.dream #low-graphics span:last-child {
+  display: none;
+}
 #order {
   position: absolute;
   top: var(--inset);
@@ -891,6 +925,9 @@
     padding: 5rem 0 var(--inset);
     overflow-y: auto;
     pointer-events: auto;
+  }
+  main:has(#low-graphics:not([hidden])) #lobby {
+    padding-top: 6.4rem;
   }
   #santa-letter {
     position: static;

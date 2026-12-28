@@ -72,8 +72,11 @@ function water(scene: T.Scene, m: Models) {
         #include <colorspace_fragment>
       }`,
   })
-  const plane = new T.PlaneGeometry(85, 115, 270, 360)
-  plane.rotateX(-Math.PI / 2)
+  // A coarse grid keeps the same wave motion and shoreline on Low.
+  const waves = (step: number) =>
+    new T.PlaneGeometry(85, 115, 270 / step, 360 / step).rotateX(-Math.PI / 2)
+  const plane = waves(1)
+  let coarse: T.PlaneGeometry | undefined
   const ocean = new T.Mesh(plane, sea)
   ocean.position.set(0, 0.039, -49)
   scene.add(ocean)
@@ -106,6 +109,7 @@ function water(scene: T.Scene, m: Models) {
   sand.receiveShadow = true
   scene.add(sand)
   return (t: number, offset: number) => {
+    ocean.geometry = m.low ? (coarse ??= waves(6)) : plane
     time.value = t
     tide.value = offset
   }
@@ -118,11 +122,13 @@ export function holiday(m: Models, expressive = true) {
     new T.SphereGeometry(99, 22, 23),
     new T.ShaderMaterial({
       side: T.BackSide,
+      depthWrite: false,
       vertexShader: `
       varying vec3 ray;
       void main(){
         ray=normalize(position.xyz);
-        gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+        // As in the valley, the sky must fit inside either far plane.
+        gl_Position=(projectionMatrix*modelViewMatrix*vec4(position,1.)).xyww;
       }`,
       fragmentShader: `
       varying vec3 ray;

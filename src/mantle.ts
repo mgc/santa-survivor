@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import type { Model } from './models.ts'
+import type { Model, Models } from './models.ts'
 import { warpedNormal } from './cloth.ts'
 
 // Animate the same silhouette in sunlight and in the depth pass. The
@@ -104,7 +104,7 @@ function shearling(s: T.WebGLProgramParametersWithUniforms) {
 // Keep the original joints as sockets for the tongue, eyes, traces and
 // projectile. Send the nine solid pieces to the GPU in one draw, with
 // their transforms and four deformation controls per joint.
-export function costume(root: T.Group) {
+export function costume(root: T.Group, m: Models) {
   const pieces: T.BufferGeometry[] = []
   const joints: T.Matrix4[] = []
   const folds: T.Vector4[] = []
@@ -176,7 +176,7 @@ export function costume(root: T.Group) {
             '#include <project_vertex>',
             'transformed=(binding*vec4(transformed,1.)).xyz;\n#include <project_vertex>',
           )
-      if (!depth) shearling(s)
+      if (!depth && !m.low) shearling(s)
     }
     return mat
   }

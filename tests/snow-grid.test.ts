@@ -118,3 +118,34 @@ test('a turn, zoom or long move draws each visible square once with the right ic
     }
   }
 })
+
+test('Low joins uniformly sampled tiles and restores both ice and fine snow on the same view', () => {
+  const camera = new T.PerspectiveCamera(57, 16 / 9, 0.055, 44)
+  camera.position.set(0, 4, 18)
+  camera.rotation.x = -0.3
+  camera.updateMatrixWorld()
+  const visible = () => {
+    grid.update(camera)
+    return grid.rows.flatMap(({ tiles }) =>
+      tiles
+        .filter((t) => t.mesh.visible)
+        .map(({ mesh }) => [
+          mesh.material.id,
+          mesh.geometry.index!.id,
+          mesh.geometry.drawRange.start,
+          mesh.geometry.drawRange.count,
+        ]),
+    )
+  }
+  const high = visible()
+  const snow = new T.MeshLambertMaterial()
+  const puddle = new T.MeshLambertMaterial()
+  grid.setLow({ snow, ice: puddle })
+  const low = visible()
+  assert.deepEqual(new Set(low.map((v) => v[0])), new Set([snow.id, puddle.id]))
+  assert.equal(new Set(low.map((v) => v[1])).size, 1)
+  const cost = (runs: number[][]) => runs.reduce((sum, v) => sum + v[3], 0)
+  assert(cost(low) < cost(high) / 5)
+  grid.setLow()
+  assert.deepEqual(visible(), high)
+})

@@ -1,3 +1,4 @@
+import { graphicsButtons, type GraphicsControl } from '../graphics.ts'
 import { keyHint, keyName, layout, layouts, setLayout } from './keys.ts'
 import { controller } from './gamepad.ts'
 import { designs } from '../game/designs.ts'
@@ -625,6 +626,7 @@ export function menus(
   selectPaper: (choice: string, toy?: string) => void,
   toggleFullscreen: () => void,
   toggleFps: () => void,
+  graphics: GraphicsControl,
 ) {
   const host = el('#modal')
   let page: Menu | undefined,
@@ -653,7 +655,7 @@ export function menus(
       titles[next] +
       '</span></h2>' +
       (next === 'help'
-        ? `<label class="control-layout">Input <select name="controls">${layouts.map((name) => `<option>${name}</option>`).join('')}</select></label>`
+        ? `<label class="control-layout">Input <select name="controls">${layouts.map((name) => `<option>${name}</option>`).join('')}</select></label>${graphicsButtons(graphics.low)}`
         : '') +
       '<div id="menu-health" hidden></div><div id="station-time"></div><button data-close aria-label="Close">Close <kbd></kbd></button></header><div class="stock"></div><div class="menu-body"></div><footer></footer></article>'
     closeKey(el('#modal [data-close]'))
@@ -676,6 +678,10 @@ export function menus(
     const btn = (e.target as Element).closest('button')
     if (!btn || btn.disabled) return
     const d = btn.dataset
+    if (d.graphics) {
+      graphics.choose(d.graphics === 'low')
+      return
+    }
     if ('fps' in d) {
       toggleFps()
       return

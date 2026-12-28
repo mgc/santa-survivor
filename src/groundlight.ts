@@ -222,11 +222,16 @@ export function movingShadows() {
   return {
     center,
     half,
+    setLow(low: boolean) {
+      const resolution = low ? 320 : size
+      atlas.setSize(resolution, resolution)
+    },
     texture: atlas.texture,
+    dispose: () => atlas.dispose(),
     compile: (renderer: T.WebGLRenderer) => compilePass(renderer, atlas, pass, eye),
     begin(x: number, z: number) {
       quads.count = 0
-      const k = size / (2 * half)
+      const k = atlas.width / (2 * half)
       center.set(Math.round(x * k) / k, Math.round(z * k) / k)
     },
     cast(x: number, z: number, w: number, d: number, density: number, yaw = 0) {

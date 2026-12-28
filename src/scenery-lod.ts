@@ -71,6 +71,11 @@ const mask =
   `
   if (threshold < distanceMask.x || threshold >= distanceMask.y) discard;
 `
+// Low uses a single-sample target even on an antialiased canvas.
+function multisampled(renderer: T.WebGLRenderer) {
+  const target = renderer.getRenderTarget()
+  return target ? target.samples > 1 : renderer.getContext().getContextAttributes()?.antialias
+}
 function coverage(shader: string, msaa = false) {
   return (
     'flat varying vec3 distanceMask;\n' +
@@ -145,7 +150,7 @@ export function treeMaterial(
     base.customProgramCacheKey() + '-tree-' + enter + '-' + exit + (foliage ? '-needles' : '')
   mat.onBeforeCompile = (s, renderer) => {
     base.onBeforeCompile(s, renderer)
-    const msaa = renderer.getContext().getContextAttributes()?.antialias
+    const msaa = multisampled(renderer)
     // The distant impostor has a different silhouette. Hand off at the
     // centre of its band with both the card and the crown fully covered.
     const [start, end] = spruceFar
@@ -357,17 +362,20 @@ export function treeDepth(eye: T.Vector2, end: Band) {
 
 // A single mesh fades into the snow. Keep the original full-detail radius
 // fixed and stagger only the far edge. Share one program across distances.
-export function groundMaterial(base: T.Material, band: Band, eye: T.Vector2, shadow = false) {
-  const mat = shadow
-    ? new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking })
-    : base.clone()
+export function groundMaterial(
+  base: T.Material,
+  band: Band,
+  view: Pick<Models, 'sceneryEye' | 'low'>,
+  shadow = false,
+) {
+  const mat = shadow ? new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking }) : base.clone()
   mat.alphaToCoverage = !shadow
   mat.customProgramCacheKey = () =>
     shadow ? 'ground-shadow' : base.customProgramCacheKey() + '-ground'
   mat.onBeforeCompile = (s, renderer) => {
     if (!shadow) base.onBeforeCompile(s, renderer)
-    s.uniforms.sceneryEye = { value: eye }
-    s.uniforms.groundBand = { value: new T.Vector2(...band) }
+    s.uniforms.sceneryEye = { value: view.sceneryEye }
+    s.uniforms.groundBand = { value: view.low ? new T.Vector2(9, 12) : new T.Vector2(...band) }
     s.vertexShader =
       params +
       'uniform vec2 sceneryEye, groundBand;\n' +
@@ -382,10 +390,7 @@ export function groundMaterial(base: T.Material, band: Band, eye: T.Vector2, sha
         if (amount <= 0.) gl_Position = vec4(2., 2., 2., 1.);
         `,
       )
-    s.fragmentShader = coverage(
-      s.fragmentShader,
-      !shadow && renderer.getContext().getContextAttributes()?.antialias,
-    )
+    s.fragmentShader = coverage(s.fragmentShader, !shadow && multisampled(renderer))
   }
   return mat
 }
