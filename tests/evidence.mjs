@@ -24,7 +24,7 @@ test('Automerge races and seat recovery', () => {
   assert.match(seats.fixture, /Automerge/)
   assert.equal(seats.duringReservation, 'full')
   assert.equal(seats.replacement, 'Teal')
-  assert(seats.reservationMs >= 59_000 && seats.reservationMs < 70_000)
+  assert(seats.reservationMs >= 29_000 && seats.reservationMs < 40_000)
   assert.equal(seats.outage.rejoined, 6)
   assert(seats.outage.unchangedDeadline)
   assert.equal(seats.made, 1)

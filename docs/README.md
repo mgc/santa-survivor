@@ -35,12 +35,16 @@ pnpm build
 pnpm start
 ```
 
-1. Open [the yard](http://127.0.0.1:4210/) once. Each visit to the root creates a **new** room.
+1. Open [the yard](http://127.0.0.1:4210/). Your first visit creates a room. Later visits return to the last campaign room you joined in this browser. An invite always opens the room it names.
 2. Click **Invite** or press **I**. Copy the selected address manually if the browser blocks clipboard access. Open the whole address, including the `#` and room ID, in each friend's browser or separate profile on this computer.
 3. Choose a team difficulty. Everyone sees the same setting, and changing it clears ready marks. Easy is the default. A replay keeps your selection.
 4. When at least two elves appear, each one clicks **Ready**. Up to six can play. Empty seats never vote.
 
 The same link works throughout the game. Friends can drop in on a working shift, join a decision in Dream Upgrades, help in the siege or vote for a replay. Use **I** to copy it again. Orders, wildlife and Santa’s strength use the number of elves at dawn. They adapt next morning. At six occupied or reserved seats a visitor can wait and retry with the same link.
+
+When everyone has left, the first visitor can reopen the lobby with the same link and difficulty. Allow a few seconds to check for other elves. After a recent game the countdown gives your crew about 30 seconds to reconnect before clearing progress. Reload the original tab to reclaim your seat. If the relay can’t find the room, retry or choose **New Room**.
+
+Choose **New Room** in the lobby, on the results screen or in **Controls** (**H**) for a separate invite. The other players stay in their room. A successful campaign join becomes your new default. Practice and failed joins leave it unchanged. On a different device, open the full invite once.
 
 The default build connects directly to the [public Automerge community relay](https://automerge.org/docs/tutorial/network-sync/) at `wss://subduction.sync.inkandswitch.com`. It is an experimental service for development and demos. Shared documents can persist on the relay. Keep sensitive information out of rooms.
 
@@ -50,7 +54,7 @@ The default build connects directly to the [public Automerge community relay](ht
 
 Click the **ⓘ** beside **Controls** in the waiting room to see the build, source code and recent changes. Choose **Install Santa Survivor** there when offered, or use your browser’s install menu.
 
-The app requests fullscreen at launch. If it opens in a window, press **L**. Launching the app starts a fresh room. Use the original invite to rejoin friends, or the **Combat practice** shortcut for a drill. Both modes need a connection. If you launch offline, reconnect and select **Try again** to reopen the same address.
+The app requests fullscreen at launch. If it opens in a window, press **L**. Launching the app returns to your last campaign room when available. Use the **Combat practice** shortcut for a separate drill. Both modes need a connection. If you launch offline, reconnect and select **Try again** to reopen the same address.
 
 ### Using a different relay
 
@@ -58,7 +62,7 @@ Override `VITE_SYNC_URL` **at build time** to use another Subduction endpoint. F
 
 For a [static deployment](#deploy-to-a-static-host-or-cdn), use a secure WebSocket endpoint. The relay must support document sync and ephemeral messages. Its service name must match its WebSocket host, including a non-default port.
 
-A room link contains its document ID. Anyone with the ID and relay access can modify shared state. Use it with trusted players. Each tab remembers only its seat ID in session storage. The site only serves static files. Peers exchange the document and live updates through the relay.
+A room link contains its document ID. Anyone with the ID and relay access can modify shared state. Use it with trusted players. The browser keeps the last room ID in local storage and each tab keeps its own seat ID in session storage. The site only serves static files. Peers exchange the document and live updates through the relay.
 
 ## Choose a difficulty
 
@@ -181,7 +185,7 @@ Clear every obligation by the final cutoff to earn **Vacation**. Any remaining s
 
 ### If someone loses connection
 
-The WebSocket adapter retries automatically. After roughly five seconds without presence updates, the coordinator releases the absent elf’s carried load and holds their belt and seat for 60 seconds. A same-tab reload can reclaim that seat. If the coordinator leaves, the lowest remaining active seat takes over. Live positions come from the last received updates. In-flight attacks and AI choices can change during handoff. The clock keeps running. Starting a fresh campaign still requires two players.
+The WebSocket adapter retries automatically. After roughly five seconds without presence updates, the coordinator releases the absent elf’s carried load and holds their belt and seat for 30 seconds. A same-tab reload can reclaim that seat. If the coordinator leaves, the lowest remaining active seat takes over. Live positions come from the last received updates. In-flight attacks and AI choices can change during handoff. The clock keeps running. Starting a fresh campaign still requires two players.
 
 The design favors immediate local actions. Simultaneous hits and stock changes add up, contested tools have one winning owner, and parcels are counted by serial. Multi-step actions such as consuming shared stock while starting two jobs are best effort. Concurrent spending can overdraw supplies. There is no rollback or consensus protocol for network partitions.
 
@@ -224,7 +228,7 @@ Run `pnpm preview:sled` for a private [Timber Run](http://127.0.0.1:4264/#push) 
 Run `pnpm test` for the game rules and Automerge merge tests. Install Chromium with `pnpm exec playwright install chromium` if needed. Then run `pnpm test:coop`. It builds the game and runs the following checks with private, in-memory relays where needed.
 
 * `pnpm test:race` exercises duplicate input, contested pickups, simultaneous spending, stale quotes, refunds, late arrivals, reconnects and rescue.
-* `pnpm test:seats` fills all six seats, waits for a real 60-second reservation to expire and checks that players can reclaim their seats after a disconnect.
+* `pnpm test:seats` fills all six seats, waits for a real 30-second reservation to expire and checks that players can reclaim their seats after a disconnect.
 * `pnpm test:stream` runs two six-player campaigns. It checks every local render snapshot, compares shared state after each document change and loads a fresh replica at every phase.
 * `node tests/coop.mjs` runs the built workers in Chromium. It covers movement, late joins, coordinator departure, six seats, simultaneous hits, practice reset, shared sled rides and steering handoffs.
 
@@ -244,7 +248,8 @@ Run `pnpm build` before these suites. They use Playwright Chromium, Xvfb, xauth 
 | `pnpm test:browser` | Real invite, opening delivery, contested parcel, audio, orbits and lift |
 | `pnpm test:relay` | Three players start, two join while a loose car lies at the roots. Follow the tagged car through a slap and recovery. Carry two logs directly to the mill and check that all five guides stay on after two deliveries |
 | `pnpm test:day-one` | Join before and after the goal. Check the team celebration, an extra of the wrong type, guidance through dusk and the one-time Workbench marker on day two |
-| `pnpm test:controls` · `pnpm test:numpad` · `pnpm test:crew` · `pnpm test:graphics` | Pointer and keyboard, clipboard fallback, connection recovery, four and six seats, seventh refusal, expired invite and software/WebGL fallback |
+| `pnpm test:rooms` | Concurrent returns, active game protection, reconnect grace, saved rooms, New Room and practice isolation |
+| `pnpm test:controls` · `pnpm test:numpad` · `pnpm test:crew` · `pnpm test:graphics` | Pointer and keyboard, clipboard fallback, connection recovery, four and six seats, seventh refusal, invalid invite and software/WebGL fallback |
 | `pnpm test:gamepad` | A simulated standard gamepad in Chromium checks the input selector, menus, movement, co-op, archery, reconnection and practice. |
 | `pnpm test:mouse` | Dismiss station menus with mouse and keyboard, resume mouse look, recover from a denied capture, strike a wolf with an axe, pick and bow, then use clicks to chop and mine |
 | `pnpm test:details` | Inspect snowshoes in motion, the fixed canopy, the mill’s animated tank, stacked cargo, hand placement and ramming a barrel from both sled positions |

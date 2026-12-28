@@ -4,25 +4,25 @@
     "unchangedDeadline": true
   },
   "fixture": "Six Automerge peers, isolated first bell, real reservation timer",
-  "reservationMs": 60084,
+  "reservationMs": 30083,
   "duringReservation": "full",
   "readyAtDawn": 5,
-  "paidJob": 903242133471234,
+  "paidJob": 903601121964034,
   "made": 1,
   "dropped": [
     {
       "kind": "car",
       "wrap": "ribbon",
-      "id": 903242133336065
+      "id": 903601121820673
     },
     {
       "kind": "cane",
-      "id": 903242133336066
+      "id": 903601121820674
     }
   ],
   "recovered": [
-    903242133336065,
-    903242133336066
+    903601121820673,
+    903601121820674
   ],
   "crew": 6,
   "replacement": "Teal",

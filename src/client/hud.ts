@@ -1,4 +1,5 @@
 import { indoors } from '../game/interior.ts'
+import { reservationSeconds } from '../coop/reopen.ts'
 import { keyHint, keyName } from './keys.ts'
 import type { Camera } from 'three'
 import { musicMuted, muted, needsAudioGesture, toggleMusic, toggleSound } from '../audio.ts'
@@ -10,7 +11,7 @@ import { isToy, itemName, papers } from '../game/items.ts'
 import { starLit } from '../game/orders.ts'
 import { openingSize } from '../game/planner.ts'
 import type { Elf } from '../game/player.ts'
-import { crownFor, live, online, type World } from '../game/world.ts'
+import { crownFor, ended, live, online, type World } from '../game/world.ts'
 import { dayView } from './day.ts'
 import {
   branches,
@@ -134,6 +135,7 @@ export function createHud(camera: Camera, send: Send, menuChanged: () => void) {
   installIcons()
   const lobby = el('#lobby'),
     room = el('#room'),
+    newRoom = el('#new-room'),
     controls = el('#controls'),
     enableSound = el('#enable-sound'),
     play = el('#play'),
@@ -378,7 +380,10 @@ export function createHud(camera: Camera, send: Send, menuChanged: () => void) {
         const before = previous.players[q.id]
         if (!before) toast(q.name + ' joined the crew')
         else if (q.connected !== before.connected)
-          toast(q.name + (q.connected ? ' is back' : ' disconnected · Seat held for 60s'))
+          toast(
+            q.name +
+              (q.connected ? ' is back' : ` disconnected · Seat held for ${reservationSeconds}s`),
+          )
       }
       for (const q of Object.values(previous.players))
         if (!s.players[q.id]) toast(q.name + ' left the room')
@@ -451,6 +456,7 @@ export function createHud(camera: Camera, send: Send, menuChanged: () => void) {
     room.classList.toggle('dream', s.phase === 'snowflake')
     txt(el('#invite kbd'), live(s) ? keyName('I') : 'I')
     controls.hidden = s.phase !== 'waiting'
+    newRoom.hidden = s.phase !== 'waiting' && !ended(s)
     enableSound.hidden = controls.hidden || !needsAudioGesture()
     if (s.phase === 'waiting') {
       txt(el('#controls kbd'), keyName('H'))

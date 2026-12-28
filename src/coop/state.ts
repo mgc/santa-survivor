@@ -120,6 +120,8 @@ export type GameDoc = {
   // Rooms saved by earlier builds don't have it.
   '@patchwork'?: { type: 'santa-survivor'; suggestedImportUrl?: string }
   version: 1
+  // Wall time of the last coordinator check-in. Older rooms lack this hint.
+  activeAt?: number
   coordinator: string
   world: Shared
   stock: Counts<World['stock']>

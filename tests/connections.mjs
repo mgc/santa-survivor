@@ -171,7 +171,7 @@ export async function crew(d, report) {
   await shot(seventh, 'full-room')
   await seventh.ctx.close()
   const stale = await d.open(d.url + '#staleRoom', 7, 1280, 720, true)
-  assert.match(await stale.page.textContent('#error'), /expired/)
+  assert.match(await stale.page.textContent('#error'), /invalid/)
   await shot(stale, 'stale')
   await stale.ctx.close()
   report.refusals = d.refusals

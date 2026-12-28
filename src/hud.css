@@ -44,7 +44,6 @@ body {
   margin: 0;
   overflow: hidden;
   user-select: none;
-  background: radial-gradient(ellipse at 50% 70%, #315169, #102339 83%);
   color: var(--ivory);
   font-family: Georgia, 'Times New Roman', serif;
 }

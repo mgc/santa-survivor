@@ -1,6 +1,38 @@
 import type { Session } from '../coop/session.ts'
+import { reservationSeconds } from '../coop/reopen.ts'
 import { hostInvite } from './host.ts'
 import { el } from './signs.ts'
+
+// The installed app, directory URL and index.html share a workshop. Two
+// deployments on one origin (e.g. /demo/ and /games/santa/) stay separate.
+const lastRoom = 'santa-survivor:last-room:' + new URL('.', location.href).pathname
+export function destination() {
+  const url = new URL(location.href)
+  const invite = url.hash.slice(1)
+  if (invite || url.searchParams.has('practice') || url.searchParams.has('new')) return invite
+  try {
+    return localStorage.getItem(lastRoom) ?? ''
+  } catch {
+    return ''
+  }
+}
+
+export function rememberRoom(room: Session) {
+  const url = new URL(location.href)
+  if (url.searchParams.has('new')) {
+    url.pathname = new URL('.', url).pathname
+    url.searchParams.delete('new')
+  }
+  url.hash = room.roomId
+  history.replaceState({ session: room.sessionId }, '', url)
+  if (room.practice) return
+  try {
+    localStorage.setItem(lastRoom, room.roomId)
+  } catch {
+    // A full invite remains usable with storage disabled.
+  }
+}
+
 const seatKey = (id: string) => 'coop-seat:' + id
 export function saveSeat(room: Session) {
   try {
@@ -13,10 +45,7 @@ export function saveSeat(room: Session) {
 // A duplicated tab can inherit a copy of sessionStorage. Calling reconnect
 // with those credentials would evict the original live elf. Hold a Web Lock
 // named for the public session ID until navigation, including through drops.
-let claimed: string | undefined
 async function claim(session: string) {
-  // A manual retry after a network error is still in this same document.
-  if (claimed === session) return true
   const fallback = !window.opener || history.state?.session === session
   if (!navigator.locks) return fallback
   return new Promise<boolean>((resolve) => {
@@ -24,7 +53,6 @@ async function claim(session: string) {
       .request(seatKey(session), { ifAvailable: true }, (lock) => {
         resolve(!!lock)
         if (lock) {
-          claimed = session
           return new Promise<void>((done) =>
             addEventListener('pagehide', () => done(), { once: true }),
           )
@@ -34,7 +62,11 @@ async function claim(session: string) {
   })
 }
 
+// Retry with the same identity even before a successful join saves it. Keep
+// this tab's claim in memory so blocked storage and copied tabs also work.
+let claimed: { room: string; seat: string } | undefined
 export async function enterRoom(id: string, session: Session) {
+  if (claimed?.room === id) return session.open(id, claimed.seat)
   let seat: string | null = null
   try {
     if (id) seat = sessionStorage.getItem(seatKey(id))
@@ -45,24 +77,29 @@ export async function enterRoom(id: string, session: Session) {
     seat = crypto.randomUUID()
     await claim(seat)
   }
+  claimed = { room: id, seat }
   return session.open(id, seat)
 }
 
 export function inviteError(error: unknown) {
-  if (
-    error instanceof Error &&
-    /Room full|Invite expired|unavailable|Invalid invite/i.test(error.message)
-  ) {
+  if (error instanceof Error) {
     if (/Room full/.test(error.message))
       return {
         title: 'Room full · Six elf seats taken',
-        hint: 'Disconnected elves keep their seats for 60 seconds. Retry this invite when a seat opens.',
+        hint: `Disconnected elves keep their seats for ${reservationSeconds} seconds. Retry this invite when a seat opens.`,
         retry: 'Retry invite',
       }
-    return {
-      title: 'This invite has expired',
-      hint: 'Ask a friend in the workshop to copy a fresh invite.',
-    }
+    if (/Invalid invite/i.test(error.message))
+      return {
+        title: 'This invite is invalid',
+        hint: 'Ask your friend to send the full invite link.',
+      }
+    if (/Join timed out|unavailable/i.test(error.message))
+      return {
+        title: 'This room is unavailable',
+        hint: 'Try again or open the invite from your crew.',
+        retry: 'Retry',
+      }
   }
   return {
     title: 'Unable to reach the workshop',
@@ -87,7 +124,8 @@ export async function copyInvite(room: Session, full: boolean, toast: (message: 
     const hint = loopback
       ? 'Copy this link to play on the same computer.'
       : 'Copy this link to invite a friend to your room.'
-    el('#invite-dialog small').textContent = hint + (full ? ' All six seats are taken for now.' : '')
+    el('#invite-dialog small').textContent =
+      hint + (full ? ' All six seats are taken for now.' : '')
     el<HTMLDialogElement>('#invite-dialog').showModal()
     input.focus()
     input.select()

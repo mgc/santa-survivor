@@ -3,6 +3,7 @@ import { packageUrl } from '../client/host.ts'
 import { readSnapshot } from './snapshot.ts'
 
 type Events = {
+  waiting: (seconds: number) => void
   snap: (s: World) => void
   blocked: (reason: string) => void
   drop: () => void
@@ -12,6 +13,11 @@ type Events = {
 export class Session {
   sessionId = ''
   roomId = ''
+  practice = false
+  readonly prepared?: Promise<void>
+  constructor(prepared?: Promise<void>) {
+    this.prepared = prepared
+  }
   // Load the module and Wasm while the yard is being built. Save early failures
   // for open() so they use the same retry path as a refused connection.
   private worker!: Worker
@@ -47,9 +53,11 @@ export class Session {
       let previous: World | undefined
       this.worker.onmessage = ({ data: { type, data } }) => {
         if (type === 'error') return fail(data)
-        if (type === 'join') {
+        if (type === 'waiting') this.handlers.waiting?.(data)
+        else if (type === 'join') {
           this.roomId = data.roomId
           this.sessionId = data.sessionId
+          this.practice = !!data.practice
           resolve(this)
         } else if (type === 'snap') {
           previous = readSnapshot(data, previous)
@@ -64,7 +72,16 @@ export class Session {
       addEventListener('pagehide', this.close, { once: true })
       const kit = params.has('shotgun') ? 'shotgun' : params.has('bow') ? 'bow' : undefined
       const preset = kit && { kit, foe: params.get(kit) === 'crows' ? 'crows' : 'bear' }
-      this.worker.postMessage({ room, id, url, practice, packageUrl, preset })
+      this.worker.postMessage({
+        room,
+        id,
+        url,
+        practice,
+        packageUrl,
+        preset,
+        preparing: !!this.prepared,
+      })
+      this.prepared?.then(() => this.send('prepared', null), reject)
     })
   }
 }
