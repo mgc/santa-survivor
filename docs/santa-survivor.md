@@ -2,7 +2,7 @@
 
 **Game specification · Five-day campaign and combat practice · December 2026**
 
-Two to six friends have five shifts to fill Santa’s orders. Make the toys, wrap them and put them under the courtyard fir. Clear the whole list by the Christmas Eve bell and the crew gets a beach vacation. Leave one gift outstanding and Santa comes to collect in person. **If every elf goes down together, the run ends immediately**, even on the first morning.
+A crew of one to six elves has five shifts to fill Santa’s orders. Make the toys, wrap them and put them under the courtyard fir. Clear the whole list by the Christmas Eve bell and the crew gets a beach vacation. Leave one gift outstanding and Santa comes to collect in person. **If every elf goes down together, the run ends immediately**, even on the first morning.
 
 [Run](#run-structure) · [First gift](#first-gift) · [Workshop](#workshop-and-magic) · [Orders](#orders-and-deliveries) · [Forest](#forest-and-hauling) · [Scoring](#nightly-scoring) · [Dream Upgrades](#the-snowflake) · [Combat](#elves-and-damage) · [Endings](#christmas-eve) · [Controls](#controls) · [Playtests](#playtest-checks)
 
@@ -33,7 +33,7 @@ A campaign has **25 minutes of scheduled play** across December 20–24, plus ta
 
 The loading bar gives way to the yard, a crew roster and a letter from Santa. The letter explains the five shifts and ends with “If I’m one gift short, prepare to get stomped.” Arrival and ready bells distinguish a new friend from a vote.
 
-Any elf can choose the shared difficulty in the lobby. A change clears ready marks. Start when at least two elves are present and everyone connected is ready. **I** copies an invite that works throughout the run, including upgrades, the siege and replay. Each dawn fixes that day’s crew size for orders and danger. A late arrival can help immediately without increasing today’s quota.
+Any elf can choose the shared difficulty in the lobby. A change clears ready marks. A lone elf can choose **Start** and then **Continue**. With two or more elves, the shift starts when everyone connected is ready. **I** copies an invite that works throughout the run, including upgrades, the siege and replay. Each dawn fixes that day’s crew size for orders and danger. A late arrival can help immediately without increasing today’s quota.
 
 A disconnected elf leaves their load behind during play. Their seat and belt are held for 30 seconds after the loss is detected. They can return in the same tab. If the seat expires, the gear drops and a new elf can join. Absent elves do not vote.
 

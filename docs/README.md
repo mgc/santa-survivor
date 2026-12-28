@@ -2,9 +2,7 @@
 
 **Play** · [Campaign](#campaign) · [Start a room](#start-a-room) · [Difficulty](#choose-a-difficulty) · [First parcel](#the-first-parcel) · [Controls](#controls) · [Combat practice](#combat-practice)
 
-**Develop** · [Code map](#code-map) · [Testing](#test-a-build) · [Rebuild assets](#rebuild-assets) · [Deployment](#deploy-to-a-static-host-or-cdn) · [Art direction](#art-direction)
-
-Run all commands from the repository root.
+**Develop** · [Run locally](#run-locally) · [Code map](#code-map) · [Testing](#test-a-build) · [Rebuild assets](#rebuild-assets) · [Deployment](#deploy-to-a-static-host-or-cdn) · [Art direction](#art-direction)
 
 | Guide | What to look up |
 |---|---|
@@ -18,28 +16,22 @@ Run all commands from the repository root.
 
 ## Campaign
 
-Two to six elves share one workshop on December 20–24. Make the toys on the board, wrap them, then put them under the fir before the bell. Miss a line and it comes back tomorrow. On Christmas Eve, either the crew goes on vacation or Santa comes to collect.
+Up to six elves share one workshop on December 20–24. Make the toys on the board, wrap them, then put them under the fir before the bell. Miss a line and it comes back tomorrow. On Christmas Eve, either the crew goes on vacation or Santa comes to collect.
 
 Allow about **33 minutes** for five shifts with two minutes between each pair of days, plus any siege. Each shift has four minutes of daylight and a final minute of dusk. In **Dream Upgrades**, a five-second countdown starts when only one teammate is still choosing. Daylight keeps running while you browse a station or map.
 
-[Play locally](http://127.0.0.1:4210/) · [Screenshots and test baselines](../evidence/README.md)
+[Play on santa.horse](https://santa.horse/) · [Combat practice](https://santa.horse/?practice) · [Screenshots and test baselines](../evidence/README.md)
 
 ![Four elves in the upgraded workshop](../evidence/workshop.png)
 
 ## Start a room
 
-Use Node 24, pnpm 10.34.10 and a desktop browser with WebGL 2. Play with a keyboard and mouse or select a [controller](#controller) in Controls. All runtime assets are in this repository. From the project directory run
+Open the game in a desktop browser with WebGL 2. Play with a keyboard and mouse or a [controller](#controller).
 
-```sh
-pnpm install --frozen-lockfile
-pnpm build
-pnpm start
-```
-
-1. Open [the yard](http://127.0.0.1:4210/). Your first visit creates a room. Later visits return to the last campaign room you joined in this browser. An invite always opens the room it names.
-2. Click **Invite** or press **I**. Copy the selected address manually if the browser blocks clipboard access. Open the whole address, including the `#` and room ID, in each friend's browser or separate profile on this computer.
+1. Open [santa.horse](https://santa.horse/) to create a room or return to your last campaign on this site. If a friend sent you an invite, open that link to join their room.
+2. Click **Invite** or press **I** and send friends the entire link, including the `#` and room ID. If the browser blocks clipboard access, copy the selected address manually.
 3. Choose a team difficulty. Everyone sees the same setting, and changing it clears ready marks. Easy is the default. A replay keeps your selection.
-4. When at least two elves appear, each one clicks **Ready**. Up to six can play. Empty seats never vote.
+4. If you’re on your own, click **Start** and then **Continue**. Friends can join later. With two to six elves, click **Ready up**. The last player clicks **Ready & start**.
 
 The same link works throughout the game. Friends can drop in on a working shift, join a decision in Dream Upgrades, help in the siege or vote for a replay. Use **I** to copy it again. Orders, wildlife and Santa’s strength use the number of elves at dawn. They adapt next morning. At six occupied or reserved seats a visitor can wait and retry with the same link.
 
@@ -47,15 +39,29 @@ When everyone has left, the first visitor can reopen the lobby with the same lin
 
 Choose **New Room** in the lobby, on the results screen or in **Controls** (**H**) for a separate invite. The other players stay in their room. A successful campaign join becomes your new default. Practice and failed joins leave it unchanged. On a different device, open the full invite once.
 
-The default build connects directly to the [public Automerge community relay](https://automerge.org/docs/tutorial/network-sync/) at `wss://subduction.sync.inkandswitch.com`. It is an experimental service for development and demos. Shared documents can persist on the relay. Keep sensitive information out of rooms.
+**Returning from `workers.dev`?** Your browser remembers rooms separately on each site. To open an existing room on `santa.horse`, replace just the hostname in your invite. Keep the `#` and room ID. To reclaim your seat during a game, reload the original tab.
 
-`pnpm start` serves the static build on loopback port 4210. `pnpm dev` rebuilds before starting. If using port forwarding, forward only the website port. No local WebSocket port is required. To play across computers, each browser needs access to the website and the public relay. If the players have different local site addresses, open the same room by copying the invite's hash fragment onto each player's own site URL.
+The default build connects directly to the [public Automerge community relay](https://automerge.org/docs/tutorial/network-sync/) at `wss://subduction.sync.inkandswitch.com`. It is an experimental service for development and demos. Shared documents can persist on the relay. Keep sensitive information out of rooms.
 
 ### Install Santa Survivor
 
 Click the **ⓘ** beside **Controls** in the waiting room to see the build, source code and recent changes. Choose **Install Santa Survivor** there when offered, or use your browser’s install menu.
 
 The app requests fullscreen at launch. If it opens in a window, press **L**. Launching the app returns to your last campaign room when available. Use the **Combat practice** shortcut for a separate drill. Both modes need a connection. If you launch offline, reconnect and select **Try again** to reopen the same address.
+
+### Run locally
+
+Use Node 24 and pnpm 10.34.10. All runtime assets are in the repository. Run all commands from the repository root.
+
+```sh
+pnpm install --frozen-lockfile
+pnpm build
+pnpm start
+```
+
+Open [the local yard](http://127.0.0.1:4210/) and follow the [room instructions](#start-a-room) from step 2.
+
+`pnpm start` serves the static build on loopback port 4210. `pnpm dev` rebuilds before starting. If using port forwarding, forward only the website port. No local WebSocket port is required. To play across computers, each browser needs access to the website and the public relay. If the players have different local site addresses, open the same room by copying the invite's hash fragment onto each player's own site URL.
 
 ### Using a different relay
 
@@ -188,19 +194,13 @@ Clear every obligation by the final cutoff to earn **Vacation**. Any remaining s
 
 ### If someone loses connection
 
-The WebSocket adapter retries automatically. After roughly five seconds without presence updates, the coordinator releases the absent elf’s carried load and holds their belt and seat for 30 seconds. A same-tab reload can reclaim that seat. If the coordinator leaves, the lowest remaining active seat takes over. Live positions come from the last received updates. In-flight attacks and AI choices can change during handoff. The clock keeps running. Starting a fresh campaign still requires two players.
+The WebSocket adapter retries automatically. After roughly five seconds without presence updates, the coordinator releases the absent elf’s carried load and holds their belt and seat for 30 seconds. A same-tab reload can reclaim that seat. If the coordinator leaves, the lowest remaining active seat takes over. Live positions come from the last received updates. In-flight attacks and AI choices can change during handoff. The clock keeps running. To replay from the results screen, at least two players must be connected and everyone must vote to play again. To start solo, choose **New Room**.
 
 The design favors immediate local actions. Simultaneous hits and stock changes add up, contested tools have one winning owner, and parcels are counted by serial. Multi-step actions such as consuming shared stock while starting two jobs are best effort. Concurrent spending can overdraw supplies. There is no rollback or consensus protocol for network partitions.
 
 ## Combat practice
 
-Run `pnpm preview:bow` for [bear practice](http://127.0.0.1:4270/?practice&bow) or [crow practice](http://127.0.0.1:4270/?practice&bow=crows). Both use the standard public Automerge relay. Forward only port 4270 if the browser runs on a different machine. Press **Enter** to start. Hold left mouse or **C** until the sight closes and turns gold. Release to shoot or right-click to cancel.
-
-For [shotgun practice](http://127.0.0.1:4270/?practice&shotgun), press **Enter** and click or tap **C** to fire. Line up several targets inside the 8.6 m spread and keep friends clear. The [shotgun demo](../evidence/shotgun/shotgun-demo.mp4) shows the expanding cone and the pump action after each blast.
-
-The [bow demo](../evidence/bow/bow-demo.mp4) compares a quick shot with a full draw, then shows arrows striking snow and all three flying crows. Listen for the string at release and the shaft vibrating on impact. The [Valheim bow controls](https://valheim.gamecore.wiki/en/items/bows/) inspired the draw and cancel actions. Here, a full draw takes 1.5 seconds. A stronger draw steadies the aim and increases speed, damage and impact volume.
-
-Run `pnpm wolf` and open the [practice room](http://127.0.0.1:4210/?practice). Play solo or press **I** to invite a friend. Click a tab or use **← / →** to choose the shared encounter. Choose your gear by clicking a button or pressing **1** Axe, **2** Sword, **3** Candy cane, **4** Mittens, **5** Bow, **6** Shotgun, **7** Grenade or **8** Pickaxe. **Enter** starts or retries the fight. **R** returns everyone to the menu, keeping each player's selection. A spent grenade leaves you in mittens until you retry.
+Open [combat practice on santa.horse](https://santa.horse/?practice). Play solo or press **I** to invite a friend. Click a tab or use **← / →** to choose the shared encounter. Choose your gear by clicking a button or pressing **1** Axe, **2** Sword, **3** Candy cane, **4** Mittens, **5** Bow, **6** Shotgun, **7** Grenade or **8** Pickaxe. **Enter** starts or retries the fight. **R** returns everyone to the menu, keeping each player's selection. A spent grenade leaves you in mittens until you retry.
 
 | Encounter | What to watch for |
 | --- | --- |
@@ -213,6 +213,16 @@ Run `pnpm wolf` and open the [practice room](http://127.0.0.1:4210/?practice). P
 Move with **WASD** and aim with the mouse. **Click** or press **C** to attack. Tap **F** to slap. A slightly early tap queues one follow-up against the same enemy. Mittens repeat every 540 ms and the candy cane every 420 ms. Damage sticks when you retreat. Slaps from two different players less than 520 ms apart interrupt wolves and tin guards. Spread out so you don't hit a friend. Hold **E** for 0.7 seconds beside a fallen teammate to revive them.
 
 Tap **Shift** to dodge along your movement direction or backward from rest. **Right-click** with a melee weapon to guard for 600 ms. Face the attacker and time the guard just before contact to parry. Strike while the target is exposed for bonus damage. See the [combat playtest notes](wolf-combat.md) for the timing and balance checks.
+
+### Local practice and weapon previews
+
+Run `pnpm wolf` and open the [practice room](http://127.0.0.1:4210/?practice).
+
+Run `pnpm preview:bow` for [bear practice](http://127.0.0.1:4270/?practice&bow) or [crow practice](http://127.0.0.1:4270/?practice&bow=crows). Both use the standard public Automerge relay. Forward only port 4270 if the browser runs on a different machine. Press **Enter** to start. Hold left mouse or **C** until the sight closes and turns gold. Release to shoot or right-click to cancel.
+
+For [shotgun practice](http://127.0.0.1:4270/?practice&shotgun), press **Enter** and click or tap **C** to fire. Line up several targets inside the 8.6 m spread and keep friends clear. The [shotgun demo](../evidence/shotgun/shotgun-demo.mp4) shows the expanding cone and the pump action after each blast.
+
+The [bow demo](../evidence/bow/bow-demo.mp4) compares a quick shot with a full draw, then shows arrows striking snow and all three flying crows. Listen for the string at release and the shaft vibrating on impact. The [Valheim bow controls](https://valheim.gamecore.wiki/en/items/bows/) inspired the draw and cancel actions. Here, a full draw takes 1.5 seconds. A stronger draw steadies the aim and increases speed, damage and impact volume.
 
 ## Code map
 
@@ -373,11 +383,13 @@ Pushwork prints the package’s `automerge:` URL. Add it to your Patchwork packa
 
 ### Publish to Cloudflare Workers
 
-Run `pnpm run deploy:worker` from the repository root to rebuild and publish the current working tree, including uncommitted changes, to [Santa Survivor](https://santa-survivor.mgcrocker.workers.dev/). Wrangler uploads only `dist/`. The account and Worker name are in `wrangler.jsonc`. No Git push is needed.
+Cloudflare hosts [Santa Survivor](https://santa.horse/) as static files on Workers. The game runs in each browser, and the Automerge relay synchronizes rooms.
+
+Run `pnpm run deploy:worker` from the repository root to rebuild and publish the current working tree, including uncommitted changes. Wrangler uploads only `dist/`. No Git push is needed. [`wrangler.jsonc`](../wrangler.jsonc) specifies the account and the `santa-survivor` Worker. The custom domain is managed separately from this file.
 
 - To check the build and Wrangler configuration without publishing, run `pnpm run deploy:worker --dry-run`.
 - On a new machine or after logging out, run `pnpm exec wrangler login --device --scopes account:read user:read workers_scripts:write` and authorize in Cloudflare. Run `pnpm exec wrangler deployments list` to check access.
-- After publishing, open the [campaign](https://santa-survivor.mgcrocker.workers.dev/) or [practice room](https://santa-survivor.mgcrocker.workers.dev/?practice) and press **I** to share the room.
+- After publishing, check the [campaign](https://santa.horse/) and [practice room](https://santa.horse/?practice). Press **I** in each room and check that the copied invite includes `santa.horse` and the room ID after `#`.
 
 ## Art direction
 
