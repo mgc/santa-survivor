@@ -177,6 +177,11 @@ export function assault(scene: T.Scene) {
   const rock = charcoal(root)
   const heat = glow(root, 0, 0, 0, 4.3, 0xff5912, 0.693)
   const flash = glow(root, 0, 0.581, 0, 10, 0xff9933, 1)
+  // Follow the real coal socket and the impact, including for a late
+  // spectator. Keep the light outside the hidden effect group so the
+  // light count (and compiled material programs) never changes mid-fight.
+  const spill = new T.PointLight(0xff7822, 0, 8, 1.72)
+  scene.add(spill)
   const vapor = plumeLayer(root, clock, 36)
   const rng = random(528)
   const chips = Array.from({ length: 117 }, (_, i) => {
@@ -244,6 +249,7 @@ export function assault(scene: T.Scene) {
     rock.visible = live
     heat.visible = live
     flash.visible = t >= 0 && t < 0.61
+    spill.intensity = 0
     if (live) {
       if (moving) arc(rock.position, fraction)
       rock.rotation.set(1.571 + t * 5.2 + fraction * 3.1, t * 4.36 + fraction * 1.5, t * 3.117)
@@ -252,12 +258,19 @@ export function assault(scene: T.Scene) {
       heat.scale.setScalar((3.78 + 0.371 * Math.sin(t * 40)) * scale)
       tip.copy(rock.position).add(root.position)
       heat.material.opacity = 0.843 * smooth(tip.distanceTo(eye), 1.7, 3.49)
+      spill.position.copy(tip)
+      spill.color.setHex(0xff7822)
+      spill.intensity = scale * scale * (14.2 + 1.3 * Math.sin(t * 40) + 0.72 * Math.sin(t * 57))
     } else if (flash.visible) {
       flash.material.color.set(burning ? 0xff9428 : 0xb3e6ff)
       flash.material.opacity =
         (burning ? 1.43 : 0.633) *
         Math.exp(-6.84 * t) *
         smooth(root.position.distanceTo(eye), 1.11, 3.48)
+      spill.position.copy(root.position)
+      spill.position.y += burning ? 1.03 : 0.64
+      spill.color.setHex(burning ? 0xff6a1b : 0x82dfff)
+      spill.intensity = (burning ? 23 : 16) * Math.exp(-6.84 * t) * (1 - smooth(t, 0.4, 0.61))
     }
     // Taper the wake along the ballistic path. Coals spin and spark in
     // Santa's hand. The stomp stays visually quiet until contact.
@@ -333,8 +346,10 @@ export function assault(scene: T.Scene) {
   function reset() {
     at = 0
     root.visible = false
+    spill.intensity = 0
   }
   return {
+    spill,
     prepare(camera: T.Camera) {
       place('coal', { x: 0, z: 0 })
       aim.set(-1.6, 6.18, -4)

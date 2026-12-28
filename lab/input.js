@@ -5,6 +5,12 @@ export function inputs(turn, zoom, change) {
   const pad = { x: 0, y: 0 }
   const world = $('world'),
     stick = $('stick')
+  // Pointer events handle the scene gestures. Cancel the browser's fling
+  // on these two surfaces so a fast drag cannot swallow the next button tap.
+  for (const surface of [world, stick])
+    surface.addEventListener('touchstart', (event) => event.preventDefault(), {
+      passive: false,
+    })
   const pointers = new Map()
   const gap = () => {
     const [a, b] = pointers.values()
@@ -80,11 +86,13 @@ export function inputs(turn, zoom, change) {
       ArrowLeft: 'prev',
       ArrowRight: 'next',
       Space: 'pause',
+      Period: 'step',
       KeyR: 'reset',
       KeyH: 'hide',
       Slash: 'guide',
       KeyQ: 'toggle',
       KeyJ: 'jump',
+      KeyF: 'fire',
       KeyT: 'slow',
       KeyC: 'portrait',
     }[e.code]

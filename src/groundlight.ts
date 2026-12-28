@@ -1,7 +1,8 @@
 import * as T from 'three'
 import { compilePass } from './scene-draw.ts'
 import type { Models } from './models.ts'
-import { arch, flags, birches, crane, forest, orchard, patches, runes, tree } from './game/yard.ts'
+import { arch, birches, crane, forest, orchard, patches, runes, tree } from './game/yard.ts'
+import { lampReach, trailLamps } from './lamp-light.ts'
 
 // Red stores contact shadow and green stores lantern irradiance. Stationary feet, needles,
 // plinths and rocks cast tight contact shadows even on the shaded sides of
@@ -110,7 +111,7 @@ export function groundLight() {
       if (p.item === 'wood') ink(p.x, p.z, 1.573, 1.453, 0.958)
       else if (!p.tool && !p.high && p.item !== 'wisp') ink(p.x, p.z, 1.162, 0.972, 0.772)
     }
-    for (const [x, z, yaw] of flags) ink(x + 1.2 * Math.cos(yaw), z, 5.4, 5.4, 0.92, 0, true)
+    for (const p of trailLamps) ink(p.x, p.z, 5.4, 5.4, 0.92, 0, true)
     for (const x of [-13.286, -10.539]) ink(x, -3.48, 6.26, 7.12, 1.04, 0, true)
     for (const x of [-1.426, 1.989, 6.197, 10.463, 13.413]) ink(x, -3.94, 7.1, 9.9, 0.97, 0, true)
     ink(-15.17, -3.89, 4.8, 4.6, 0.62, 0, true)
@@ -145,6 +146,34 @@ const footprint: Record<string, [number, number, number]> = {
   Post: [0.422, 0.413, 0.797],
   Hook: [0.351, 0.347, 0.862],
   Basalt: [1.857, 1.913, 0.989],
+}
+
+// The foot and coat project different distances from a low lantern.
+// Overlap two soft ellipses in the existing contact pass, widening the
+// penumbra away from the boots. Fade as the pool gives way to skylight.
+export function trailShadow(
+  cast: ReturnType<typeof movingShadows>['cast'],
+  p: T.Vector3,
+  lift: number,
+  strength: number,
+) {
+  for (const lamp of trailLamps) {
+    const x = p.x - lamp.x,
+      z = p.z - lamp.z
+    const d2 = x * x + z * z
+    if (d2 >= lampReach ** 2) continue
+    const d = Math.sqrt(d2)
+    const yaw = Math.atan2(z, x)
+    const h = Math.max(1.6, lamp.y - p.y + lift)
+    const offset = Math.min(0.7, lift / h)
+    const length = Math.min(1.55, 1.16 / (h - 1.12))
+    const opacity = strength * (1 - d2 / lampReach ** 2) ** 2 * (1 - offset)
+    const foot = offset + 0.24 * length
+    const coat = offset + 0.86 * length
+    cast(p.x + foot * x, p.z + foot * z, 0.53 + 0.43 * d * length, 0.439, opacity, yaw)
+    cast(p.x + coat * x, p.z + coat * z, 0.76 + 0.83 * d * length, 0.738, opacity * 0.64, yaw)
+    return
+  }
 }
 
 // Project close moving contacts onto the actual snow, including the sunken

@@ -389,7 +389,11 @@ thead th {
 }
 .reel {
   display: grid;
-  grid-template-columns: repeat(14, minmax(0, 1fr));
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(72px, 1fr);
+  overflow-x: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #47586b transparent;
   gap: 9px;
   padding: 6px 4px;
   margin: 20px -4px 0;
@@ -581,10 +585,7 @@ dialog p {
     padding-top: 20px;
   }
   .reel {
-    grid-template-columns: repeat(14, minmax(94px, 1fr));
-    overflow-x: auto;
-    scrollbar-width: thin;
-    scrollbar-color: #47586b transparent;
+    grid-auto-columns: minmax(94px, 1fr);
     margin-top: 10px;
     padding-block: 8px;
   }
@@ -672,7 +673,7 @@ dialog p {
     padding: 5px 9px;
   }
   .reel {
-    grid-template-columns: repeat(14, 76px);
+    grid-auto-columns: 76px;
   }
   aside {
     display: block;

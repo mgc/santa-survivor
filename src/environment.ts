@@ -21,7 +21,7 @@ export function createEnvironment(
 ) {
   const illumination = lighting(scene, renderer, m)
   const contact = groundLight()
-  const ground = snow(scene, trackTexture, m, contact.texture, m.shadows)
+  const ground = snow(scene, trackTexture, m, contact.texture, m.shadows, m.mirror)
   const atlas = spruceAtlas(m)
   const scenery = landscape(scene, m, atlas)
   const supplies = resources(scene, m)
@@ -41,13 +41,13 @@ export function createEnvironment(
       const me = people[0]
       if (!me) return
       fraction += (progress(s) - fraction) * (1 - Math.exp(-5.6 * dt))
-      m.daylight.value = 1 - illumination(s, me, now, camera, fraction)
+      m.daylight.value = 1 - illumination(s, me, now, camera)
       m.breeze.value.set(
         (now * 0.00053) % (2 * Math.PI),
         s.weather === 'storm' ? 0.041 : s.weather === 'snow' ? 0.025 : 0.014,
       )
       m.sceneryEye.set(camera.position.x, camera.position.z)
-      ground.update(camera.position)
+      ground.update(camera)
       scenery(camera, me, now, s)
       supplies(s, me, now, camera.position)
       valley(now, me, camera.position, s)

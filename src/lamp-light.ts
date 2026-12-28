@@ -1,4 +1,45 @@
 import * as T from 'three'
+import { flags } from './game/yard.ts'
+import { elevation } from './game/terrain.ts'
+
+// One lookup identifies the lantern that can light a coat or a flake.
+// The closest pair is 12.31 m apart. A 4.5 m pool plus half a cell
+// diagonal is 6.10 m, so neither pool can cross the lookup boundary.
+export const trailLamps = flags.map(
+  ([x, z, yaw]) => new T.Vector3(x + 1.2 * Math.cos(yaw), elevation(x, z) + 2.3, z),
+)
+export const lampReach = 4.5
+export function trailLight() {
+  const size = 64
+  const data = new Float32Array(size * size * 4)
+  for (let z = 0; z < size; z++)
+    for (let x = 0; x < size; x++) {
+      const u = ((x + 0.5) * 144) / size - 72
+      const v = ((z + 0.5) * 144) / size - 108
+      const i = (z * size + x) * 4
+      let nearest = Infinity
+      for (const p of trailLamps) {
+        const d = (u - p.x) ** 2 + (v - p.z) ** 2
+        if (d >= nearest) continue
+        nearest = d
+        p.toArray(data, i)
+      }
+    }
+  const map = new T.DataTexture(data, size, size, T.RGBAFormat, T.FloatType)
+  map.needsUpdate = true
+  return map
+}
+
+export const trailShader = /* glsl */ `
+  uniform highp sampler2D trail;
+  vec3 lanternRay(vec3 p){
+    return texture2D(trail,(p.xz+vec2(72.,108.))/144.).xyz-p;
+  }
+  float lanternPower(float d2){
+    float falloff=max(0.,1.-d2/${lampReach ** 2});
+    return falloff*falloff/(.58+d2);
+  }
+`
 
 // Directional light field for the cabin, engine bay and porch. Combine
 // stationary lights once, in yard coordinates. Dynamic parts, cloth and
@@ -66,9 +107,7 @@ export const lampShader = /* glsl */ `
   }
 `
 
-// A soft halo on each fixture costs a single transparent draw. Depth still
-// occludes every fragment. A cutaway removes the whole halo at its source.
-export function lampHalos(scene: T.Scene, wall: T.Plane, daylight: { value: number }) {
+export function yardLamps() {
   // x, y, z, diameter, brightness, group (cabin, eaves, garland).
   const bulbs = [
     [-13.286, 2.222, -3.48, 3.35, 0.95, 0],
@@ -95,7 +134,18 @@ export function lampHalos(scene: T.Scene, wall: T.Plane, daylight: { value: numb
       ])
     }
   }
-  const enabled = new T.Vector3()
+  return bulbs
+}
+
+// A soft halo on each fixture costs a single transparent draw. Depth still
+// occludes every fragment. A cutaway removes the whole halo at its source.
+export function lampHalos(
+  scene: T.Scene,
+  wall: T.Plane,
+  daylight: { value: number },
+  enabled = new T.Vector3(),
+) {
+  const bulbs = yardLamps()
   const cut = new T.Vector4()
   const time = { value: 0 }
   const material = new T.ShaderMaterial({

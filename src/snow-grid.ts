@@ -1,0 +1,136 @@
+import * as T from 'three'
+import { nearIce } from './game/ice.ts'
+
+// The horizon bake covers 8 × 8 squares of 18 metres. One strip has
+// 673 × 85 vertices, small enough for a shared pair of 16-bit index buffers.
+const across = 8
+export const dense = 84
+export const side = 18
+export const stride = across * dense + 1
+const count = stride * (dense + 1)
+
+// Put all triangles for one square together. Consecutive squares can
+// then share a draw range, even when their neighbours use another LOD.
+function topology(step: number) {
+  const indices: number[] = []
+  for (let column = 0; column < across; column++) {
+    const index = (x: number, z: number) => z * stride + column * dense + x
+    for (let z = 0; z < dense; z += step)
+      for (let x = 0; x < dense; x += step) {
+        if (step === 1) {
+          const i = index(x, z)
+          indices.push(i, i + stride, i + 1, i + stride, i + stride + 1, i + 1)
+          continue
+        }
+        // Keep all perimeter vertices, including at a coarse/fine join.
+        const mid = index(x + step / 2, z + step / 2)
+        const edge = (dx: number, dz: number, ix: number, iz: number, border: boolean) => {
+          const skip = border ? 1 : step
+          for (let j = 0; j < step; j += skip)
+            indices.push(
+              mid,
+              index(dx + ix * (j + skip), dz + iz * (j + skip)),
+              index(dx + ix * j, dz + iz * j),
+            )
+        }
+        edge(x, z, 1, 0, z === 0)
+        edge(x + step, z, 0, 1, x + step === dense)
+        edge(x + step, z + step, -1, 0, z + step === dense)
+        edge(x, z + step, 0, -1, x === 0)
+      }
+  }
+  return new T.Uint16BufferAttribute(indices, 1)
+}
+
+export function snowGrid(scene: T.Scene, surface: T.Material, icy: T.Material) {
+  const high = topology(1)
+  const low = topology(4)
+  const rows = Array.from({ length: across }, (_, row) => {
+    const position = new T.BufferAttribute(new Float32Array(count * 3), 3)
+    const normal = new T.BufferAttribute(new Float32Array(count * 3), 3)
+    const color = new T.BufferAttribute(new Float32Array(count * 3), 3)
+    const z = (row - 3.5) * side - 36
+    let margin: T.BufferAttribute | undefined
+    const tiles = Array.from({ length: across }, (_, column) => {
+      const x = (column - 3.5) * side
+      const frozen = nearIce(x, z, side / 2)
+      const g = new T.BufferGeometry()
+      g.setAttribute('position', position)
+      g.setAttribute('normal', normal)
+      g.setAttribute('color', color)
+      if (frozen) {
+        margin ??= new T.BufferAttribute(new Float32Array(count), 1)
+        g.setAttribute('margin', margin)
+      }
+      g.setIndex(high)
+      const mesh = new T.Mesh(g, frozen ? icy : surface)
+      mesh.renderOrder = 3
+      mesh.receiveShadow = true
+      mesh.frustumCulled = false // Test each square before joining runs.
+      mesh.visible = false
+      scene.add(mesh)
+      return { mesh, x, z, column, bounds: new T.Box3() }
+    })
+    return { row, tiles, position, normal, color, margin }
+  })
+
+  function finish() {
+    const a = new T.Vector3(),
+      b = new T.Vector3()
+    for (const { row, tiles, normal } of rows) {
+      // Compute over the complete strip at full resolution. Share the
+      // slope with the preceding strip too, so lighting has no tile seams.
+      tiles[0].mesh.geometry.setIndex(high).computeVertexNormals()
+      if (row) {
+        const prev = rows[row - 1].normal
+        for (let i = 0; i < stride; i++) {
+          const j = dense * stride + i
+          a.fromBufferAttribute(prev, j).add(b.fromBufferAttribute(normal, i)).normalize()
+          prev.setXYZ(j, a.x, a.y, a.z)
+          normal.setXYZ(i, a.x, a.y, a.z)
+        }
+      }
+      const strip = new T.Box3()
+      for (const { bounds } of tiles) {
+        // Shader relief ranges from a sunken print to the powder at its lip.
+        bounds.min.y -= 0.088
+        bounds.max.y += 0.039
+        strip.union(bounds)
+      }
+      // The draw range can grow beyond its first tile. Give Three a
+      // conservative sorting bound for the shared vertex buffer.
+      const sphere = strip.getBoundingSphere(new T.Sphere())
+      for (const { mesh } of tiles) mesh.geometry.boundingSphere = sphere
+    }
+  }
+
+  const frustum = new T.Frustum()
+  const projection = new T.Matrix4()
+  function update(camera: T.Camera) {
+    frustum.setFromProjectionMatrix(
+      projection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse),
+    )
+    for (const { tiles } of rows) {
+      let run: T.Mesh | undefined
+      for (const { mesh, x, z, column, bounds } of tiles) {
+        mesh.visible = false
+        const distance = (x - camera.position.x) ** 2 + (z - camera.position.z) ** 2
+        if (distance >= 153 ** 2 || !frustum.intersectsBox(bounds)) {
+          run = undefined
+          continue
+        }
+        const index = distance < 27 ** 2 ? high : low
+        const length = index.count / across
+        if (run && run.material === mesh.material && run.geometry.index === index) {
+          run.geometry.drawRange.count += length
+        } else {
+          run = mesh
+          mesh.visible = true
+          mesh.geometry.setIndex(index)
+          mesh.geometry.setDrawRange(column * length, length)
+        }
+      }
+    }
+  }
+  return { rows, finish, update }
+}

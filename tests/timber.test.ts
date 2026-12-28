@@ -16,6 +16,7 @@ import {
 import { forward } from '../src/game/geometry.ts'
 import { coneSpruce, forest, patches, smallTrees } from '../src/game/yard.ts'
 import { tune } from '../src/game/rules.ts'
+import { sceneryTravel, solidFirst, spruceNear } from '../src/scenery-lod.ts'
 import { Trial } from './simulation.ts'
 
 // Use the shipped shapes and the actual resource renderer. Only the
@@ -50,26 +51,83 @@ test('tall trees overlap in the blend band and survive the former 103 m cutoff u
     scene
       .getObjectsByProperty('name', name)
       .find((o) => o.position.x === site.x && o.position.z === site.z)!
-  const near = atSite('MarkedPine'),
-    far = atSite('MarkedPineMid')
+  const near = atSite('MarkedPine')
+  const far = scene.getObjectByName('MarkedPineMid') as T.InstancedMesh
+  const matrix = new T.Matrix4()
+  const all = new T.Frustum(
+    ...Array.from({ length: 6 }, () => new T.Plane(new T.Vector3(1, 0, 0), 300)),
+  )
+  function farCopy() {
+    far.intersectsFrustum(all)
+    for (let i = 0; i < far.count; i++) {
+      far.getMatrixAt(i, matrix)
+      if (Math.hypot(matrix.elements[12] - site.x, matrix.elements[14] - site.z) < 1e-4)
+        return matrix
+    }
+  }
   const pose = (distance: number) => ({ x: site.x, z: site.z + distance })
   Object.assign(t.a, pose(5))
   // The camera can swing around the player. LOD follows the eye while
   // the targeting and harvesting rules still follow the elf.
   render(t.s, t.a, t.s.now, pose(31))
-  assert(near.visible && far.visible)
-  assert.deepEqual(near.rotation.toArray(), far.rotation.toArray())
-  assert(near instanceof T.Mesh && far instanceof T.Mesh)
+  assert(near.visible && farCopy())
+  near.updateMatrix()
+  assert.deepEqual(near.matrix.elements.map(Math.fround), matrix.elements)
+  assert(near instanceof T.Mesh && far instanceof T.InstancedMesh)
   assert.equal(near.geometry, far.geometry)
   assert(!near.castShadow && !far.castShadow)
   const caster = near.getObjectByName('MarkedPineShadow')!
   assert(caster.customDepthMaterial && caster.castShadow)
   Object.assign(t.a, pose(120))
   render(t.s, t.a, t.s.now)
-  assert(!near.visible && far.visible)
+  assert(!near.visible && farCopy())
   t.s.patches[site.id] = 0
   render(t.s, t.a, t.s.now)
-  assert(!near.visible && !far.visible)
+  assert(!near.visible && !farCopy())
+})
+
+test('supply batches keep independent eye and sun lists through pickup and restocking', async () => {
+  const { batchStock } = await import('../src/stock.ts')
+  const yard = new T.Scene(),
+    stock = new T.Group()
+  const pile = new T.Group()
+  stock.add(pile)
+  pile.position.set(2, 0, -5)
+  const pieces = [-4, 0, 4].map((x) => models.make('Log', pile, x, 0, 0))
+  batchStock(yard, stock, models.view)
+  const camera = new T.PerspectiveCamera(50, 1, 0.1, 100)
+  const batch = yard.getObjectByName('Log') as T.InstancedMesh
+  const shadow = yard.getObjectByName('Log:sun') as T.InstancedMesh
+  assert.equal(yard.children.length, 2)
+  assert(!batch.castShadow && batch.receiveShadow && shadow.castShadow)
+  assert(!camera.layers.test(shadow.layers))
+  const visible = (b: T.InstancedMesh, x: number) => {
+    camera.position.x = x
+    camera.updateMatrixWorld()
+    const f = new T.Frustum().setFromProjectionMatrix(
+      new T.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse),
+    )
+    const seen = b.intersectsFrustum(f)
+    assert.equal(seen, b.count > 0)
+    return Array.from({ length: b.count }, (_, i) => {
+      const m = new T.Matrix4()
+      b.getMatrixAt(i, m)
+      return m.elements[12]
+    })
+  }
+  assert.deepEqual(visible(batch, 4), [2, 6])
+  const version = batch.instanceMatrix.version
+  assert.deepEqual(visible(shadow, 0), [-2, 2])
+  assert.deepEqual(visible(batch, 4), [2, 6])
+  assert.equal(batch.instanceMatrix.version, version)
+  pieces[1].visible = false
+  assert.deepEqual(visible(batch, 4), [6])
+  assert.deepEqual(visible(shadow, 0), [-2])
+  pile.visible = false
+  assert.deepEqual(visible(shadow, 0), [])
+  pieces[1].visible = pile.visible = true
+  assert.deepEqual(visible(batch, 4), [2, 6])
+  assert.deepEqual(visible(shadow, 0), [-2, 2])
 })
 
 test('the impostor has room for the whole spruce at every yaw, including mip padding', async () => {
@@ -121,11 +179,15 @@ test('spruce batches overlap, keep the horizon resident and drop every copy on h
     update(camera, t.s)
   }
   const version = cards.instanceMatrix.version
-  move(18)
+  // Both copies must be present at this particular tree's staggered cut.
+  const cut = spruceNear[1] / (1 + 0.05 * Math.sin(2.37 * tree.x + 3.71 * tree.z))
+  move(cut - 3)
+  assert(has(near, tree) && !has(mid, tree))
+  move(cut)
   assert(has(near, tree) && has(mid, tree) && has(shadows, tree))
   assert(shadows.castShadow && !shadows.layers.test(camera.layers))
   const nearVersion = near.instanceMatrix.version
-  move(19.4)
+  move(cut + sceneryTravel - 0.01)
   assert.equal(near.instanceMatrix.version, nearVersion)
   assert(has(near, tree) && has(mid, tree))
   // On a wide screen, the same patch can enter the picture even with
@@ -319,19 +381,46 @@ test('scenery compacts transforms and tint together and keeps separate sun uploa
   const tint = new T.Color()
   eye.getColorAt(0, tint)
   assert.equal(tint.getHex(), 0xff0000)
-  assert.deepEqual(eye.instanceMatrix.updateRanges, [{ start: 0, count: 16 }])
-  assert.deepEqual(eye.instanceColor!.updateRanges, [{ start: 0, count: 3 }])
-  assert.deepEqual(sun.instanceMatrix.updateRanges, [{ start: 0, count: 32 }])
+  const buffers = [eye.instanceMatrix, eye.instanceColor!, sun.instanceMatrix]
+  const versions = buffers.map((b) => b.version)
+  for (const b of buffers) {
+    assert(b.version > 0)
+    assert.deepEqual(b.updateRanges, [])
+  }
   camera.rotation.y = Math.PI
   m.thinScenery(camera, 0.06)
   assert(!eye.visible && !sun.visible)
+  assert.deepEqual(
+    buffers.map((b) => b.version),
+    versions,
+  )
   camera.position.x = 17
   camera.rotation.y = 0
   m.thinScenery(camera, 0.06)
   assert(eye.visible && sun.visible)
   eye.getColorAt(0, tint)
   assert.equal(tint.getHex(), 0x0000ff)
-  assert.deepEqual(eye.instanceMatrix.updateRanges, [{ start: 0, count: 16 }])
+  for (const [i, b] of buffers.entries()) assert(b.version > versions[i])
+})
+
+test('spruces draw solid faces first and preserve every triangle and the original atlas order', () => {
+  for (const name of ['BlueSpruce', 'FlagFir', 'Yule']) {
+    const source = models.geometry(name)
+    const original = source.index!.array.slice()
+    const sorted = solidFirst(source)
+    assert.deepEqual(source.index!.array, original)
+    for (const [attribute, data] of Object.entries(source.attributes))
+      assert.strictEqual(sorted.getAttribute(attribute), data)
+    const uv = source.getAttribute('uv')
+    const opaque: number[] = []
+    const sprays: number[] = []
+    for (let i = 0; i < original.length; i += 3) {
+      const target = uv.getX(original[i]) ? sprays : opaque
+      target.push(original[i], original[i + 1], original[i + 2])
+    }
+    assert(opaque.length && sprays.length)
+    assert.deepEqual(Array.from(sorted.index!.array), [...opaque, ...sprays])
+  }
 })
 
 test('gusts move only the exposed tips within the padded culling bounds', async () => {

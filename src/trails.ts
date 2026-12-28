@@ -4,7 +4,7 @@ import { timberTarget } from './game/timber.ts'
 import { tune } from './game/rules.ts'
 import { carvedStone, waterLight } from './water-light.ts'
 import { brokenIce } from './broken-ice.ts'
-import { forInstances } from './scene-draw.ts'
+import { batchStock } from './stock.ts'
 import type { World } from './game/world.ts'
 import type { Elf } from './game/player.ts'
 import { snowHeight } from './snow.ts'
@@ -607,32 +607,22 @@ export function landmarks(scene: T.Scene, m: Models, shade: T.Texture, tracks: T
   const hollyFar = add('HollyTreeFar', orchard.x, orchard.z, 1, 0, distant)
   holly.customDepthMaterial = shadow
   hollyFar.receiveShadow = hollyFar.castShadow = false
-  const stand = new T.InstancedMesh(m.geometry('BirchPair'), forInstances(close), birches.length)
-  const standFar = new T.InstancedMesh(
-    m.geometry('BirchPairFar'),
-    forInstances(distant),
-    birches.length,
-  )
-  stand.name = 'BirchPair'
-  standFar.name = 'BirchPairFar'
-  stand.receiveShadow = stand.castShadow = true
-  stand.customDepthMaterial = treeDepth(m.sceneryEye, groveDetail)
-  const pose = new T.Object3D()
-  const birchPoses = birches.map(([x, z], i) => {
-    pose.position.set(x, elevation(x, z), z)
-    const plant = stands.get(birchTrees[i].id)!
-    pose.scale.setScalar(plant.width)
-    pose.rotation.y = plant.angle
-    pose.updateMatrix()
-    stand.setMatrixAt(i, pose.matrix)
-    standFar.setMatrixAt(i, pose.matrix)
-    return pose.matrix.clone()
+  // The grove spans both sides of the bridge. Filter each tree in the
+  // two colour batches and in the sun, just like the stationary supplies.
+  const grove = new T.Group()
+  const birchDepth = treeDepth(m.sceneryEye, groveDetail)
+  const trees = birches.map(([x, z], i) => {
+    const p = birchTrees[i]
+    const { width, angle } = stands.get(p.id)!
+    const y = elevation(x, z)
+    const near = m.make('BirchPair', grove, x, y, z, width, close)
+    const far = m.make('BirchPairFar', grove, x, y, z, width, distant)
+    near.rotation.y = far.rotation.y = angle
+    near.customDepthMaterial = birchDepth
+    far.receiveShadow = far.castShadow = false
+    return { p, near, far }
   })
-  // Cache bounds for the whole grove even if the first snapshot already
-  // has stumps. Restoring a tree must also restore it at the screen edge.
-  stand.computeBoundingSphere()
-  standFar.computeBoundingSphere()
-  scene.add(stand, standFar)
+  batchStock(scene, grove, m.view)
   landmark(m.make('HollowBridge', scene, bridge.x, bridge.h, bridge.z, 1, bridgeSnow(m, tracks)))
   const waterline = creek.h
   for (const [dx, dz, w, h] of creekRocks) {
@@ -853,29 +843,16 @@ export function landmarks(scene: T.Scene, m: Models, shade: T.Texture, tracks: T
   const water = current(scene, m, shade, stones)
   const day = new T.Color(0xffcf88),
     night = new T.Color(0x7affdb)
-  let birchMask = -1
   return (now: number, me: Elf, eye: T.Vector3, s: World) => {
-    const removed = birchTrees.reduce(
-      (bits, p, i) => (forestStage(s, p.id, eye, now) ? bits | (1 << i) : bits),
-      0,
-    )
-    if (removed !== birchMask) {
-      birchMask = removed
-      for (const batch of [stand, standFar]) {
-        batch.count = 0
-        for (const i of birchTrees.keys()) {
-          if (!(removed & (1 << i))) batch.setMatrixAt(batch.count++, birchPoses[i])
-        }
-        batch.instanceMatrix.needsUpdate = true
-      }
+    for (const { p, near, far } of trees) {
+      const standing = !forestStage(s, p.id, eye, now)
+      const range = dist(p, eye)
+      near.visible = standing && range < furthest(groveDetail)
+      far.visible = standing && range > nearest(groveDetail)
     }
-    // Each birch has its own transition. Keep each batch while at least
-    // one tree could use that representation.
     const orchardRange = dist(eye, orchard)
     holly.visible = orchardRange < furthest(groveDetail)
     hollyFar.visible = orchardRange > nearest(groveDetail)
-    stand.visible = birchTrees.some((p) => dist(p, eye) < furthest(groveDetail))
-    standFar.visible = birchTrees.some((p) => dist(p, eye) > nearest(groveDetail))
     water(now, s)
     // Treat the twisted arch as one piece. A circular cutaway through its
     // layered bark would expose the inside as you pass a support. Leave
@@ -999,6 +976,7 @@ export function resources(scene: T.Scene, m: Models) {
   const rock = granite(m),
     copper = granite(m, true)
   const sites = patches.filter((p) => !p.starter && p.item !== 'berry' && p.item !== 'wisp')
+  const stock = new T.Group()
   const views = sites.map((p, i) => {
     const y = elevation(p.x, p.z)
     if (p.item === 'wood' && !p.tool) {
@@ -1014,7 +992,7 @@ export function resources(scene: T.Scene, m: Models) {
         1.224,
       )
       group.rotation.y = i * 2.38
-      scene.add(group)
+      stock.add(group)
       for (let k = 0; k < Math.min(p.capacity, 6); k++) {
         const row = k < 3 ? 0 : k < 5 ? 1 : 2
         const col = k < 3 ? k - 1 : k < 5 && p.capacity > 4 ? k - 3.5 : 0
@@ -1025,7 +1003,7 @@ export function resources(scene: T.Scene, m: Models) {
     }
     if (p.item === 'wood') {
       const mesh = m.make('MarkedPine', scene, p.x, y, p.z, 1.13, pine)
-      const crown = m.make('MarkedPine', scene, p.x, y, p.z, 1.13, timberFar)
+      const crown = m.make('MarkedPine', stock, p.x, y, p.z, 1.13, timberFar)
       crown.name = 'MarkedPineMid'
       mesh.rotation.y = crown.rotation.y = i * 0.99
       mesh.castShadow = false
@@ -1038,7 +1016,7 @@ export function resources(scene: T.Scene, m: Models) {
     }
     if (p.item === 'ore') {
       m.place('VeinRock', p.x, y, p.z, 1, i, 0xffffff, true, rock)
-      const mesh = m.make('CopperVein', scene, p.x, y, p.z, 1, copper)
+      const mesh = m.make('CopperVein', stock, p.x, y, p.z, 1, copper)
       mesh.rotation.y = i
       return { p, mesh, height: 1.657 }
     }
@@ -1066,7 +1044,7 @@ export function resources(scene: T.Scene, m: Models) {
         cones,
       )
     }
-    const mesh = m.make(name, scene, p.x, ground, p.z)
+    const mesh = m.make(name, stock, p.x, ground, p.z)
     if (!p.high) {
       const dx = snowHeight(p.x + 0.38, p.z) - snowHeight(p.x - 0.38, p.z)
       const dz = snowHeight(p.x, p.z + 0.38) - snowHeight(p.x, p.z - 0.38)
@@ -1074,6 +1052,7 @@ export function resources(scene: T.Scene, m: Models) {
     }
     return { p, mesh, height: p.high ? bough + 0.116 : p.item === 'ice' ? 0.924 : 0.682 }
   })
+  batchStock(scene, stock, m.view)
   const bushes = patches.filter((p) => p.item === 'berry' && !p.starter)
   const particle = new T.BufferGeometry()
   const points = new T.Float32BufferAttribute(

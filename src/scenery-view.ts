@@ -13,6 +13,30 @@ export class SceneryView {
   private reach = 0
   private turn = 0
 
+  // Apply the same receiver test to individual scenery meshes, including
+  // sun-only children of buildings. Keep custom box tests and leave other
+  // cameras alone. A falling tree can change geometry as well as pose.
+  filterCasters(scene: T.Object3D) {
+    const sphere = new T.Sphere()
+    scene.traverse((mesh) => {
+      if (
+        !(mesh instanceof T.Mesh) ||
+        mesh instanceof T.InstancedMesh ||
+        !mesh.castShadow ||
+        !mesh.frustumCulled
+      )
+        return
+      const test = mesh.intersectsFrustum
+      mesh.intersectsFrustum = (frustum) => {
+        if (!test.call(mesh, frustum)) return false
+        if (frustum !== this.shadow) return true
+        const g = mesh.geometry
+        if (!g.boundingSphere) g.computeBoundingSphere()
+        return this.casts(sphere.copy(g.boundingSphere!).applyMatrix4(mesh.matrixWorld))
+      }
+    })
+  }
+
   refresh(camera: T.Camera, sun: T.DirectionalLight, turn: number) {
     // A lens change can coincide with a camera move before the next draw.
     camera.updateWorldMatrix(true, false)
@@ -65,5 +89,69 @@ export class SceneryView {
       if (enter > exit) return false
     }
     return true
+  }
+}
+
+// A source matrix and its optional tint are immutable. Build separate
+// orders for the eye and sun. When the prefix has not changed, a shorter
+// or longer draw can reuse exactly the same bytes.
+export function fixedInstances(mesh: T.InstancedMesh) {
+  const order: T.Matrix4[] = []
+  const matrices = mesh.instanceMatrix
+  let colors = mesh.instanceColor
+  let count = 0,
+    changed = false
+
+  // On ANGLE a partial bufferSubData can wait for the previous draw.
+  // Give each size its own full upload, sharing the same CPU storage.
+  // Round up to avoid a new buffer on each small camera movement.
+  const sizes = new Map<
+    number,
+    {
+      matrix: T.InstancedBufferAttribute
+      color: T.InstancedBufferAttribute | null
+    }
+  >()
+  function prefix(attr: T.InstancedBufferAttribute, n: number) {
+    if (n >= attr.count) return attr
+    return new T.InstancedBufferAttribute(
+      attr.array.subarray(0, n * attr.itemSize),
+      attr.itemSize,
+    ).setUsage(T.DynamicDrawUsage)
+  }
+  function upload() {
+    const size = Math.min(matrices.count, Math.max(8, 2 ** Math.ceil(Math.log2(count))))
+    let batch = sizes.get(size)
+    if (!batch) {
+      batch = { matrix: prefix(matrices, size), color: colors && prefix(colors, size) }
+      sizes.set(size, batch)
+    }
+    mesh.instanceMatrix = batch.matrix
+    mesh.instanceColor = batch.color
+    batch.matrix.needsUpdate = true
+    if (batch.color) batch.color.needsUpdate = true
+  }
+  return {
+    add(matrix: T.Matrix4, tint?: T.Color) {
+      const i = count++
+      if (order[i] === matrix) return
+      order[i] = matrix
+      matrix.toArray(matrices.array, 16 * i)
+      if (tint) {
+        if (colors) tint.toArray(colors.array, 3 * i)
+        else {
+          mesh.setColorAt(i, tint)
+          colors = mesh.instanceColor
+        }
+      }
+      changed = true
+    },
+    finish() {
+      mesh.count = count
+      mesh.visible = count > 0
+      if (changed || count > mesh.instanceMatrix.count) upload()
+      changed = false
+      count = 0
+    },
   }
 }

@@ -3,6 +3,7 @@ import { longbow } from './archery.ts'
 import type { Arrow } from './game/bow.ts'
 import { buildFace, fittedCap, type FaceStyle } from './faces/rig.ts'
 import { cloth } from './cloth.ts'
+import { trailShadow } from './groundlight.ts'
 import { crownMount } from './crown.ts'
 import { coldBreath } from './frost.ts'
 import type { Handhold } from './cannon-view.ts'
@@ -95,12 +96,13 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
     torso = new T.Group()
   scene.add(root)
   root.add(torso)
-  m.make('Coat' + index, torso, 0, 0, 0, 1, m.wool)
+  const coat = m.make('Coat' + index, torso, 0, 0, 0, 1, m.wool)
   const capName = style === 'original' ? 'Cap' + index : fittedCap(m, index)
   const cap = cloth(m.make(capName, torso, 0, 0, 0, 1, m.wool), true)
   const face =
     style === 'original' ? null : buildFace(torso, cap.mesh, m.smooth, index, style === 'light')
-  const head = face?.neck ?? m.make('Head' + index, torso)
+  const skull = face?.head ?? m.make('Head' + index, torso)
+  const head = face?.neck ?? skull
   const wear = crownMount(m, face?.face ?? head, cap.mesh)
   const cape = cloth(m.make('Cape' + index, torso, 0, 0, 0, 1, m.wool), false)
   const shade = contact(root, 1.44, 1.02, 0.79)
@@ -145,6 +147,19 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
   return {
     root,
     garments: [cap, cape],
+    // Rigid pieces that move with the two deforming garments in the ice.
+    reflection: [
+      coat,
+      skull,
+      ...sides.flatMap(({ thigh, shin, boot, arm, fore, mitt }) => [
+        thigh,
+        shin,
+        boot,
+        arm,
+        fore,
+        mitt,
+      ]),
+    ],
     face,
     wear,
     load,
@@ -789,7 +804,14 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
       }
       const solid = cheering || inside || onDeck(at.x, at.z) || onBridge(at.x, at.z)
       shade.visible = !p.on && !riding && solid
-      if (!p.on && !riding && !cheering && !wet && !inside)
+      if (!p.on && !riding && !cheering && !wet && !inside) {
+        if (!downed && !solid)
+          trailShadow(
+            m.shadows.cast,
+            at,
+            p.y,
+            m.lamps.value * (0.7 - 0.59 * m.daylight.value) * (1 - fall) * (1 - seated),
+          )
         m.shadows.cast(
           at.x,
           at.z,
@@ -798,6 +820,7 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
           0.74 - 0.17 * run - 0.21 * Math.min(1, p.y),
           yaw,
         )
+      }
       if ((fall || seated) && !solid)
         m.shadows.cast(
           at.x + (fall ? 0.684 : -0.49) * Math.sin(yaw),
@@ -817,27 +840,45 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
 
 // The crew have unique heads, coats and cloth but share these rigid parts.
 // Read the final IK matrices after Three updates the scene, before it builds
-// either render list. Leave mirrored mittens and stencilled parts with the
-// individual rig. The latter must stay in the local player's stencil group.
+// either render list. Stencilled parts stay with the local player.
 export function crewLimbs(scene: T.Scene, models: Models, crew: ReturnType<typeof elf>[]) {
   const paint = forInstances(models.finished)
-  const batches = ['Thigh', 'Shin', 'Boot', 'Snowshoe', 'Sleeve', 'Forearm'].map((name) => {
-    const pieces = crew.map(({ root }) => ({
-      root,
-      parts: root.getObjectsByProperty('name', name) as Model[],
-    }))
-    const batch = new T.InstancedMesh(models.geometry(name), paint, crew.length * 2)
-    batch.name = 'Crew' + name
+  const reflection = new T.Matrix4().makeScale(-1, 1, 1)
+  const local = new T.Matrix4()
+  function group(name: string, side?: 'Left' | 'Right') {
+    const pieces = crew.map(({ root }) => {
+      const parts = root.getObjectsByProperty('name', name) as Model[]
+      return { root, parts: side ? [parts[side === 'Left' ? 0 : 1]] : parts }
+    })
+    const batch = new T.InstancedMesh(
+      models.geometry(name),
+      paint,
+      side ? crew.length : crew.length * 2,
+    )
+    batch.name = 'Crew' + (side ?? '') + name
+    // A negative instance determinant reverses the winding. Reflect the
+    // entire left batch so Three flips the front face for that draw and
+    // every instance remains right-handed, including in the depth pass.
+    const left = side === 'Left'
+    if (left) {
+      batch.scale.x = -1
+      batch.updateMatrixWorld()
+    }
     batch.castShadow = batch.receiveShadow = true
     batch.instanceMatrix.setUsage(T.DynamicDrawUsage)
     batch.count = 0
     scene.add(batch)
-    return { batch, pieces }
-  })
+    return { batch, pieces, left }
+  }
+  const batches = [
+    ...['Thigh', 'Shin', 'Boot', 'Snowshoe', 'Sleeve', 'Forearm'].map((name) => group(name)),
+    group('Mitten', 'Left'),
+    group('Mitten', 'Right'),
+  ]
   return (batching = true) => {
     // The cabin has its own scene. Release all shared parts on entry,
     // including those of guests who have yet to come through the door.
-    for (const { batch, pieces } of batches) {
+    for (const { batch, pieces, left } of batches) {
       batch.count = 0
       for (const { root, parts } of pieces) {
         if (batching && !root.visible) continue
@@ -847,7 +888,12 @@ export function crewLimbs(scene: T.Scene, models: Models, crew: ReturnType<typeo
             continue
           }
           part.layers.disable(0)
-          if (part.visible) batch.setMatrixAt(batch.count++, part.matrixWorld)
+          if (part.visible) {
+            const matrix = left
+              ? local.multiplyMatrices(reflection, part.matrixWorld)
+              : part.matrixWorld
+            batch.setMatrixAt(batch.count++, matrix)
+          }
         }
       }
       batch.visible = batch.count > 0

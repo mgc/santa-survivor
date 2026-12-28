@@ -1,13 +1,15 @@
 import { forestModels, forestStage, stemLayout } from './timber-view.ts'
 import { dist, type Vec } from './game/geometry.ts'
 import { guideposts } from './guideposts.ts'
+import { batchStock } from './stock.ts'
+import { fixedInstances } from './scenery-view.ts'
 import * as T from 'three'
 import { Models, random, sunLayer } from './models.ts'
 import { alpine } from './alpine.ts'
 import type { spruceAtlas } from './spruce-atlas.ts'
 import {
   sceneryTravel as travel,
-  needleBounds,
+  solidFirst,
   spruceRanges,
   spruceFar,
   spruceNear,
@@ -99,8 +101,8 @@ export function woodland(scene: T.Scene, m: Models, atlas: ReturnType<typeof spr
   const onscreen: Stand[] = []
   const closeFirst = (a: Stand, b: Stand) => a.distance2 - b.distance2
   const dummy = new T.Object3D()
-  const full = m.geometry('BlueSpruce')
-  const bounds = needleBounds(full)
+  const full = solidFirst(m.geometry('BlueSpruce'))
+  const bounds = full.boundingSphere!
   const add = (x: number, z: number, scale: number, yaw: number, id?: string) => {
     const y = alpine(x, z)
     const exterior = Math.max(Math.abs(x), Math.abs(z + 36)) > 72
@@ -123,8 +125,8 @@ export function woodland(scene: T.Scene, m: Models, atlas: ReturnType<typeof spr
     })
   }
   const canopy = trailSpruce(m)
-  const saplings = m.geometry('FlagFir')
-  const saplingBounds = needleBounds(saplings)
+  const saplings = solidFirst(m.geometry('FlagFir'))
+  const saplingBounds = saplings.boundingSphere!
   const signFirs: { id: string; matrix: T.Matrix4; bounds: T.Sphere }[] = []
   const felled = new Set<string>()
   const stumps = new T.InstancedMesh(
@@ -247,6 +249,9 @@ export function woodland(scene: T.Scene, m: Models, atlas: ReturnType<typeof spr
   shade.instanceMatrix.setUsage(T.DynamicDrawUsage)
   shade.count = 1
   shade.setMatrixAt(0, trees[0].matrix)
+  // Nearby branches can cover a wall. More distant trees are often
+  // behind it. Let the workshop, deck and cliffs occlude those needles.
+  mid.renderOrder = 2.5
   far.renderOrder = 5 // Test the cards against opaque terrain before drawing the sky.
   // Prepare the actual tinted programs, with one tree per distance band.
   // A fresh InstancedMesh otherwise draws its full capacity at the origin.
@@ -262,6 +267,11 @@ export function woodland(scene: T.Scene, m: Models, atlas: ReturnType<typeof spr
   mid.name = 'SpruceMid'
   far.name = 'SpruceImpostors'
   scene.add(near, mid, far, shade)
+  const closeTrees = fixedInstances(near)
+  const midTrees = fixedInstances(mid)
+  const shadeTrees = fixedInstances(shade)
+  const closeFirs = fixedInstances(signs)
+  const shadeFirs = fixedInstances(signShade)
   const last = new T.Vector3(Infinity, 0, 0),
     orientation = new T.Quaternion()
   const previousSun = new T.Vector3(Infinity, 0, 0)
@@ -269,7 +279,7 @@ export function woodland(scene: T.Scene, m: Models, atlas: ReturnType<typeof spr
     height = 0
   // Include both representations throughout the transition and allow for
   // camera travel between list rebuilds. Never demote a tree to fit a batch.
-  const turn = 0.06
+  const turn = 0.03
   return (camera: T.Camera, s: World, now = s.now) => {
     updateTrees(s, camera.position, now)
     const from = camera.position
@@ -302,16 +312,13 @@ export function woodland(scene: T.Scene, m: Models, atlas: ReturnType<typeof spr
       far.instanceMatrix.needsUpdate = far.instanceColor!.needsUpdate = true
       changed = false
     }
-    signs.count = signShade.count = 0
     for (const f of signFirs) {
       if (felled.has(f.id) || moving.has(f.id)) continue
-      if (view.sees(f.bounds)) signs.setMatrixAt(signs.count++, f.matrix)
-      if (view.casts(f.bounds)) signShade.setMatrixAt(signShade.count++, f.matrix)
+      if (view.sees(f.bounds)) closeFirs.add(f.matrix)
+      if (view.casts(f.bounds)) shadeFirs.add(f.matrix)
     }
-    signs.visible = signs.count > 0
-    signShade.visible = signShade.count > 0
-    signs.instanceMatrix.needsUpdate = signShade.instanceMatrix.needsUpdate = true
-    near.count = mid.count = shade.count = 0
+    closeFirs.finish()
+    shadeFirs.finish()
     stumps.count = 0
     if (felled.size) {
       for (const id of felled) {
@@ -344,7 +351,7 @@ export function woodland(scene: T.Scene, m: Models, atlas: ReturnType<typeof spr
         d = dx * dx + dz * dz
       if (d > f.midEnd) continue
       // Trees behind us can still throw shadows into view.
-      if (d < f.nearEnd && view.casts(f.bounds)) shade.setMatrixAt(shade.count++, f.matrix)
+      if (d < f.nearEnd && view.casts(f.bounds)) shadeTrees.add(f.matrix)
       if (!view.sees(f.bounds)) continue
       f.distance2 = d
       onscreen.push(f)
@@ -352,27 +359,12 @@ export function woodland(scene: T.Scene, m: Models, atlas: ReturnType<typeof spr
     // Build front to back only when a list changes. Near branches can
     // depth-reject much of the snow and needles on the next row of trees.
     for (const f of onscreen.sort(closeFirst)) {
-      if (f.distance2 < f.nearEnd) {
-        near.setMatrixAt(near.count, f.matrix)
-        near.setColorAt(near.count++, f.tint)
-      }
-      if (f.distance2 > f.midStart) {
-        mid.setMatrixAt(mid.count, f.matrix)
-        mid.setColorAt(mid.count++, f.tint)
-      }
+      if (f.distance2 < f.nearEnd) closeTrees.add(f.matrix, f.tint)
+      if (f.distance2 > f.midStart) midTrees.add(f.matrix, f.tint)
     }
-    for (const b of [near, mid, shade]) {
-      b.visible = b.count > 0
-      if (!b.count) continue
-      b.instanceMatrix.clearUpdateRanges()
-      b.instanceMatrix.addUpdateRange(0, b.count * 16)
-      b.instanceMatrix.needsUpdate = true
-      if (b.instanceColor) {
-        b.instanceColor.clearUpdateRanges()
-        b.instanceColor.addUpdateRange(0, b.count * 3)
-        b.instanceColor.needsUpdate = true
-      }
-    }
+    closeTrees.finish()
+    midTrees.finish()
+    shadeTrees.finish()
   }
 }
 
@@ -547,11 +539,12 @@ export function landscape(scene: T.Scene, m: Models, atlas: ReturnType<typeof sp
 }
 
 export function pickups(s: T.Scene, m: Models) {
+  const stock = new T.Group()
   const pile = new T.Group()
   pile.position.set(wood.x, 0, wood.z)
   pile.rotation.y = 0.546
-  s.add(pile)
-  m.make('WoodCradle', pile)
+  stock.add(pile)
+  m.make('WoodCradle', s, wood.x, 0, wood.z).rotation.copy(pile.rotation)
   // In every crew size each upper billet rests on two lower neighbours.
   // Pull them off from the top without repositioning the surviving pile.
   const logs = [
@@ -585,8 +578,9 @@ export function pickups(s: T.Scene, m: Models) {
     .map((p) => {
       const h = elevation(p.x, p.z)
       m.place('Twigs', p.x, h, p.z, 1.014)
-      return { id: p.id, berries: m.make('Fruit', s, p.x, h, p.z, 1.014) }
+      return { id: p.id, berries: m.make('Fruit', stock, p.x, h, p.z, 1.014) }
     })
+  batchStock(s, stock, m.view)
   m.place('Twigs', berry.x, 0, berry.z, 1.087)
   const clusters = [0, 2, 4, 1, 3, 5].map((i) =>
     m.make('Berries' + i, s, berry.x, 0, berry.z, 1.087),

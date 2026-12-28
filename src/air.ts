@@ -46,10 +46,23 @@ const filtered = T.ShaderChunk.shadowmap_pars_fragment.replace(
    ) / 12.25;`,
 )
 // Both Lambert and the metallic finish vanish behind the terminator.
-const visible = T.ShaderChunk.lights_fragment_begin.replace(
-  'directLight.visible && receiveShadow ) ? getShadow( directionalShadowMap',
-  'directLight.visible && receiveShadow && dot(geometryNormal,directLight.direction)>0. ) ? getShadow( directionalShadowMap',
-)
+const visible = T.ShaderChunk.lights_fragment_begin
+  .replace(
+    'directLight.visible && receiveShadow ) ? getShadow( directionalShadowMap',
+    'directLight.visible && receiveShadow && dot(geometryNormal,directLight.direction)>0. ) ? getShadow( directionalShadowMap',
+  )
+  // The mill, tree and coal have small, finite pools of light. Outside
+  // their reach Three's attenuation is exactly zero. Skip the power,
+  // normalization and BRDF there, and the whole loop body for a dark lamp.
+  .replace(
+    /getPointLightInfo\([^;]+;[\s\S]*?RE_Direct\([^;]+;/,
+    `if (pointLight.color != vec3(0.)) {
+      vec3 delta = pointLight.position - geometryPosition;
+      if (pointLight.distance <= 0. || dot(delta, delta) < pointLight.distance * pointLight.distance) {
+        $&
+      }
+    }`,
+  )
 export function winterShadows(shader: T.WebGLProgramParametersWithUniforms) {
   shader.fragmentShader = shader.fragmentShader
     .replace('#include <shadowmap_pars_fragment>', filtered)

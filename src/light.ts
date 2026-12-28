@@ -3,10 +3,9 @@ import { tune } from './game/rules.ts'
 import type { World } from './game/world.ts'
 import type { Elf } from './game/player.ts'
 import { elevation } from './game/terrain.ts'
-import { tree } from './game/yard.ts'
 import sunSettings from '../art/sun.json' with { type: 'json' }
 import { glow, mix, random, sunLayer, type Models } from './models.ts'
-import { lampShader } from './lamp-light.ts'
+import { lampShader, trailShader } from './lamp-light.ts'
 import { turbulence } from './noise.ts'
 import { shadowSize } from './scene-draw.ts'
 
@@ -65,48 +64,54 @@ const skyShader = `
   c+=vec3(.933,.424,.162)*exp(-light*10.);
   c=mix(c,vec3(.484,.581,.827)*(1.-.38*slope),weather*.78);
   c+=vec3(3.,2.6,.963)*(1.-smoothstep(.017,.019,light))*(1.-weather);
-  // The two folded bands share a current but slide past one another.
-  // Sweep the fine striations along the folds, never straight down the sky.
-  float a=atan(ray.x,-ray.z);
+  vec3 cloudTint=mix(vec3(.521,.614,.819),vec3(1.,.954,.873),rim);
+  cloudTint+=warmth*vec3(.725,.241,-.107);
   float phase=time*.062831853;
-  float turn=sin(a*3.0-phase)+.42*sin(a*7.+phase*.71);
-  float curl=a+.56*ray.y+.13*turn+.078*sin(ray.y*7.1+phase);
-  float arch=.316+.116*sin(4.*curl+phase)+.053*cos(7.*curl-phase);
-  // The retreat looks up the lane. Keep the lower fold across the gap
-  // between rooftops as the camera settles and the light changes.
-  if(victory>0.){
-    curl=a+.38*(ray.y-.43)+.069*sin(ray.y*15.+phase*.47-1.59);
-    arch=.461+.086*sin(6.*curl+phase)+.041*sin(16.*curl+.55-2.*phase);
+  float curl=0., aurora=0., star=0.;
+  vec3 glow=vec3(0.);
+  // The day sky needs neither the curtains, the moon nor the star field.
+  if(night>0. || victory>0.){
+    // The two folded bands share a current but slide past one another.
+    // Sweep the fine striations along the folds, never straight down the sky.
+    float a=atan(ray.x,-ray.z);
+    float turn=sin(a*3.0-phase)+.42*sin(a*7.+phase*.71);
+    curl=a+.56*ray.y+.13*turn+.078*sin(ray.y*7.1+phase);
+    float arch=.316+.116*sin(4.*curl+phase)+.053*cos(7.*curl-phase);
+    // The retreat looks up the lane. Keep the lower fold across the gap
+    // between rooftops as the camera settles and the light changes.
+    if(victory>0.){
+      curl=a+.38*(ray.y-.43)+.069*sin(ray.y*15.+phase*.47-1.59);
+      arch=.461+.086*sin(6.*curl+phase)+.041*sin(16.*curl+.55-2.*phase);
+    }
+    aurora=ray.y-arch-.014*fleck.r;
+    float sweep=.684+.164*cos(curl*12.+phase)+.083*sin(curl*23.-phase);
+    float wisp=texture2D(pigment,vec2(ray.x+.016*sin(phase),ray.z*.351+aurora*.184)).r-.5;
+    float ribbon=exp(-abs(aurora)*mix(48.,14.,step(0.,aurora)));
+    float velvet=exp(-abs(aurora)*mix(23.,6.,step(0.,aurora)));
+    float crest=exp(-abs(aurora+.011)*121.);
+    float halo=.114+.054*cos(5.*curl-2.*phase);
+    float veil=exp(-abs(aurora-halo)*19.);
+    glow=vec3(.024,.451,.37)*(ribbon+.423*crest);
+    glow+=vec3(.061,.233,.338)*(velvet+.52*veil);
+    glow+=vec3(.138,.099,.215)*veil;
+    glow*=max(.03,sweep+.397*wisp)*smoothstep(.037,.173,ray.y);
+    glow*=1.-smoothstep(.66,.915,ray.y);
+    vec2 grid=ray.xz*(187./(1.+h));
+    float seed=fract(sin(dot(floor(grid),vec2(12.71,37.5)))*431.69);
+    float starSize=.194+.075*step(.995,seed);
+    star=step(.963,seed)*smoothstep(.08,.277,h)*(1.-smoothstep(0.,starSize,length(fract(grid)-.5)));
+    vec3 dusk=mix(vec3(.089,.138,.31),vec3(.002,.006,.031),slope);
+    dusk+=(glow+star*.71)*(.95-.54*weather);
+    vec3 moon=normalize(vec3(-.097,.11+.246*smoothstep(.32,.963,night),-1.));
+    dusk=moonlight(dusk,ray,moon,.032,smoothstep(.389,.79,night)*(1.-weather*.91));
+    vec3 shade=mix(vec3(.061,.095,.183),vec3(.119,.196,.307),rim);
+    shade+=glow*.31+vec3(.14,.163,.23)*exp(-length(ray-moon)*6.);
+    c=mix(c,dusk,night);
+    cloudTint=mix(cloudTint,shade,night);
   }
-  float aurora=ray.y-arch-.014*fleck.r;
-  float sweep=.684+.164*cos(curl*12.+phase)+.083*sin(curl*23.-phase);
-  float wisp=texture2D(pigment,vec2(ray.x+.016*sin(phase),ray.z*.351+aurora*.184)).r-.5;
-  float ribbon=exp(-abs(aurora)*mix(48.,14.,step(0.,aurora)));
-  float velvet=exp(-abs(aurora)*mix(23.,6.,step(0.,aurora)));
-  float crest=exp(-abs(aurora+.011)*121.);
-  float halo=.114+.054*cos(5.*curl-2.*phase);
-  float veil=exp(-abs(aurora-halo)*19.);
-  vec3 glow=vec3(.024,.451,.37)*(ribbon+.423*crest);
-  glow+=vec3(.061,.233,.338)*(velvet+.52*veil);
-  glow+=vec3(.138,.099,.215)*veil;
-  glow*=max(.03,sweep+.397*wisp)*smoothstep(.037,.173,ray.y);
-  glow*=1.-smoothstep(.66,.915,ray.y);
-  vec2 grid=ray.xz*(187./(1.+h));
-  float seed=fract(sin(dot(floor(grid),vec2(12.71,37.5)))*431.69);
-  float starSize=.194+.075*step(.995,seed);
-  float star=step(.963,seed)*smoothstep(.08,.277,h)*(1.-smoothstep(0.,starSize,length(fract(grid)-.5)));
-  vec3 dusk=mix(vec3(.089,.138,.31),vec3(.002,.006,.031),slope);
-  dusk+=(glow+star*.71)*(.95-.54*weather);
-  vec3 moon=normalize(vec3(-.097,.11+.246*smoothstep(.32,.963,night),-1.));
-  dusk=moonlight(dusk,ray,moon,.032,smoothstep(.389,.79,night)*(1.-weather*.91));
-  vec3 fair=mix(vec3(.521,.614,.819),vec3(1.,.954,.873),rim);
-  fair+=warmth*vec3(.725,.241,-.107);
-  vec3 shade=mix(vec3(.061,.095,.183),vec3(.119,.196,.307),rim);
-  shade+=glow*.31+vec3(.14,.163,.23)*exp(-length(ray-moon)*6.);
-  c=mix(c,dusk,night);
   vec3 sunset=vec3(.638,.192,.041)*twilight*exp(-h*2.59)*(.152+.848*exp(-light*1.826));
   c+=sunset*(1.-weather);
-  vec3 cloudTint=mix(fair,shade,night)+sunset*(1.35+rim)*(.733-.493*weather);
+  cloudTint+=sunset*(1.35+rim)*(.733-.493*weather);
   c=mix(c,cloudTint,cloudCover*(.765-.27*night+.158*weather));
   // In dense fog the cloud bases disappear into the same haze as
   // the foothills, leaving the higher part of the sky readable.
@@ -145,6 +150,9 @@ function snowflakes(scene: T.Scene, renderer: T.WebGLRenderer, m: Models) {
         daylight: m.daylight,
         lamps: m.lamps,
         firelight: { value: m.firelight },
+        trail: { value: m.trail },
+        flashPosition: m.flashPosition,
+        flashEnergy: m.flashEnergy,
         sunMap: { value: m.sun.shadow.map!.depthTexture },
         sunView: { value: m.sun.shadow.matrix },
       },
@@ -152,8 +160,10 @@ function snowflakes(scene: T.Scene, renderer: T.WebGLRenderer, m: Models) {
       depthWrite: false,
       vertexShader:
         lampShader +
+        trailShader +
         `
       uniform float time,gust,resolution,daylight;
+      uniform vec3 flashPosition,flashEnergy;
       uniform highp sampler2DShadow sunMap;
       uniform mat4 sunView;
       varying vec4 tint;
@@ -194,10 +204,18 @@ function snowflakes(scene: T.Scene, renderer: T.WebGLRenderer, m: Models) {
         float sunlight=texture(sunMap,coord);
         vec3 sky=mix(vec3(.49,.636,.904),vec3(.887,.944,1.),daylight);
         vec3 color=sky+sunlight*(.13+.087*daylight)*vec3(1.,.74,.368);
+        vec3 ray=lanternRay(world);
+        color+=vec3(1.,.294,.062)*min(1.2,lanternPower(dot(ray,ray))*2.48);
         if(abs(world.x)<19.2 && abs(world.z+6.)<7.2 && world.y<9.3) {
           float amber=lampAt(world).w;
           color=mix(color,vec3(1.2,.913,.49),smoothstep(.09,.92,amber));
         }
+        // The coal, frost ring and muzzle flare light nearby flakes. Shade
+        // once per particle so the whole exposure streak takes the same tint.
+        vec3 toFlash=flashPosition-world;
+        float dd=dot(toFlash,toFlash);
+        float falloff=max(0.,1.-dd/64.);
+        color+=flashEnergy*(falloff*falloff/(5.3+dd));
         tint=vec4(color,alpha*(.514+.376*flake)*(1.-.56*blur));
       }`,
       fragmentShader: `
@@ -285,9 +303,6 @@ export function lighting(s: T.Scene, renderer: T.WebGLRenderer, m: Models) {
   sun.shadow.bias = -0.00016
   sun.shadow.radius = 2.38
   s.add(skydome, sun, sun.target, hemi)
-  const gold = new T.PointLight(0xffae27, 0, 10, 1.45)
-  gold.position.set(tree.x, 3.33, tree.z + 1.1)
-  s.add(gold)
   const colors = [
     0xffc886, 0x93b5ff, 0xff8c3d, 0x98b6ef, 0x6685c9, 0xffde93, 0xbab6c9, 0x6879a9, 0x91b1dd,
     0x334f7e, 0xbecbe6, 0xd5dbf2, 0xb2c6f6,
@@ -296,7 +311,7 @@ export function lighting(s: T.Scene, renderer: T.WebGLRenderer, m: Models) {
   const azimuth = new T.Vector3().fromArray(sunSettings.direction).normalize()
   const u = new T.Vector3(0, 1, 0).cross(azimuth).normalize(),
     v = new T.Vector3().crossVectors(azimuth, u)
-  return (world: World, me: Elf, now: number, camera: T.Camera, progress: number) => {
+  return (world: World, me: Elf, now: number, camera: T.Camera) => {
     const t = (now * 0.001) % 10000
     // A team wipe can happen while the sun is still high. Hold the light
     // at the moment they fell, even while the replay vote is open.
@@ -355,7 +370,6 @@ export function lighting(s: T.Scene, renderer: T.WebGLRenderer, m: Models) {
       .lerp(colors[10], cloud * 0.83)
       .lerp(colors[9], n)
     mist.density = storm ? 0.032 : fog ? 0.028 : snow ? 0.016 : 0.0113
-    gold.intensity = progress * 15.7
     flakes(t, storm, storm || snow || world.phase === 'siege')
     return n
   }

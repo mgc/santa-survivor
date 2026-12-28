@@ -3,6 +3,7 @@ import { flags } from './game/yard.ts'
 import { elevation } from './game/terrain.ts'
 import type { Elf } from './game/player.ts'
 import { radial, type Models } from './models.ts'
+import { trailLamps } from './lamp-light.ts'
 
 // Hide a foreground sign as a unit, including the lamp and its glow.
 // The arrow, letters and cloth all share the same post coordinates.
@@ -278,7 +279,6 @@ export function guideposts(s: T.Scene, m: Models) {
   const hidden = { value: new T.Vector2(-100, -100) }
   const banners = new T.InstancedMesh(shape, marked(cloth, hidden), flags.length)
   const pose = new T.Object3D()
-  const pools: T.Vector3[] = []
   const post = marked(guideWood(m.painted, wind), hidden)
   const lamp = marked(lantern(m.lit, wind), hidden)
   trailBoards(s, m, post, hidden)
@@ -287,7 +287,6 @@ export function guideposts(s: T.Scene, m: Models) {
       sign = Math.cos(yaw)
     m.place('Hook', x, y, z, 1.952, yaw, 0xffffff, true, post)
     m.place('Flame', x, y, z, 1.952, yaw, 0xffffff, false, lamp)
-    pools.push(new T.Vector3(x + 1.2 * sign, y + 2.3, z))
     pose.position.set(x + 0.589 * sign, y + 2.194, z + 0.197 * sign)
     pose.rotation.y = yaw
     pose.updateMatrix()
@@ -295,7 +294,7 @@ export function guideposts(s: T.Scene, m: Models) {
   })
   banners.castShadow = true
   const flares = new T.Points(
-    new T.BufferGeometry().setFromPoints(pools),
+    new T.BufferGeometry().setFromPoints(trailLamps),
     new T.PointsMaterial({
       map: radial(['#fff', '#ffffff59', '#ffffff22', '#ffffff00']),
       size: 4,

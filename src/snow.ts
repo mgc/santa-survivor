@@ -18,9 +18,11 @@ import {
   bridge,
 } from './game/terrain.ts'
 import { creekBanks, nearby } from './game/yard.ts'
-import { iceEdge, nearIce } from './game/ice.ts'
+import { dense, side, snowGrid, stride } from './snow-grid.ts'
+import { iceEdge } from './game/ice.ts'
 import { lampShader } from './lamp-light.ts'
 import { frostMap, glaze, polish, iceLight } from './ice-light.ts'
+import { mirrorUV, type iceMirror } from './ice-mirror.ts'
 
 // Microrelief stays below ankle height in the walking lanes. At the feet of
 // solid trunks and walls the wind can build a higher bank. Ground props use
@@ -101,6 +103,7 @@ export function snow(
   models: Models,
   shade: T.Texture,
   moving: ReturnType<typeof movingShadows>,
+  mirror: ReturnType<typeof iceMirror>,
 ) {
   const surface = new T.MeshLambertMaterial({ vertexColors: true })
   const detail = `
@@ -239,61 +242,18 @@ export function snow(
     surface.onBeforeCompile(s, renderer)
     s.uniforms.frost = { value: frost }
     s.uniforms.firelight = { value: models.firelight }
+    s.uniforms.lookingGlass = { value: mirror.texture }
+    s.uniforms.reflecting = mirror.enabled
     const prefix = '#define YARD_ICE\nvarying float iceEdge;\n'
     s.vertexShader = prefix + 'attribute float margin;\n' + s.vertexShader
-    s.fragmentShader = prefix + lampShader + 'uniform sampler2D frost;\n' + s.fragmentShader
+    s.fragmentShader =
+      prefix +
+      lampShader +
+      mirrorUV +
+      'uniform bool reflecting; uniform sampler2D frost,lookingGlass;\n' +
+      s.fragmentShader
   }
-  // Shared edge vertices keep changes in mesh detail watertight.
-  const dense = 84,
-    side = 18,
-    simplify = 4
-  const coarse: number[] = []
-  function index(x: number, z: number) {
-    return z * (dense + 1) + x
-  }
-  for (let z = 0; z < dense; z += simplify)
-    for (let x = 0; x < dense; x += simplify) {
-      const mid = index(x + simplify / 2, z + simplify / 2)
-      const next = (dx: number, dz: number, ix: number, iz: number, border: boolean) => {
-        const stride = border ? 1 : simplify
-        for (let j = 0; j < simplify; j += stride)
-          coarse.push(
-            mid,
-            index(dx + ix * (j + stride), dz + iz * (j + stride)),
-            index(dx + ix * j, dz + iz * j),
-          )
-      }
-      next(x, z, 1, 0, z === 0)
-      next(x + simplify, z, 0, 1, x + simplify === dense)
-      next(x + simplify, z + simplify, -1, 0, z + simplify === dense)
-      next(x, z + simplify, 0, -1, x === 0)
-    }
-  const low = new T.Uint16BufferAttribute(coarse, 1)
-  const tiles: {
-    mesh: T.Mesh
-    x: number
-    z: number
-    high: T.BufferAttribute
-  }[] = []
-  for (let a = 0; a < 8; a++)
-    for (let b = 0; b < 8; b++) {
-      const cx = (a - 3.5) * side,
-        cz = (b - 3.5) * side - 36
-      const tile = new T.PlaneGeometry(side, side, dense, dense)
-        .rotateX(-Math.PI / 2)
-        .translate(cx, 0, cz)
-      const p = tile.getAttribute('position'),
-        c = new T.Float32BufferAttribute(new Float32Array(p.count * 3), 3)
-      tile.setAttribute('color', c)
-      const frozen = nearIce(cx, cz, side / 2)
-      if (frozen)
-        tile.setAttribute('margin', new T.Float32BufferAttribute(new Float32Array(p.count), 1))
-      const mesh = new T.Mesh(tile, frozen ? icy : surface)
-      mesh.renderOrder = 3 // Depth-test snow against the crew, trees and architecture.
-      mesh.receiveShadow = true
-      scene.add(mesh)
-      tiles.push({ mesh, x: cx, z: cz, high: tile.index! })
-    }
+  const grid = snowGrid(scene, surface, icy)
   // The last bootprint can be just two metres from the edge of the
   // heightfield. Join the hills to its exact vertices with the same painted
   // snow and shadow receiver. Thin successive rings away from the player.
@@ -314,55 +274,50 @@ export function snow(
         #endif`,
     )
   }
-  const hills = new T.Mesh(foothills(8 * dense), highland)
+  const hills = new T.Mesh(foothills(stride - 1), highland)
   hills.renderOrder = 4
   hills.receiveShadow = true
   scene.add(hills)
   async function shape(progress: (fraction: number) => void) {
-    const row = 8 * dense + 1
-    if (models.horizon.length !== row * row)
+    if (models.horizon.length !== stride * stride)
       throw new Error('Horizon bake and snow grid do not match')
-    for (const [index, { mesh, x: cx, z: cz }] of tiles.entries()) {
-      // Yield between rows so compilation checks and the loading meter can run.
-      if (index % 8 === 0) {
-        progress(index / tiles.length)
-        await new Promise<void>((resolve) => setTimeout(resolve, 0))
+    // Use the same float grid as the original 18-metre planes and horizon bake.
+    const offset = Float32Array.from({ length: dense + 1 }, (_, i) => side * (i / dense - 0.5))
+    for (const { row, tiles, position, color, margin } of grid.rows) {
+      progress(row / grid.rows.length)
+      await new Promise<void>((resolve) => setTimeout(resolve, 0))
+      for (const { column, x: cx, z: cz, bounds } of tiles) {
+        const paths = tileTrails(cx, cz, side)
+        let bottom = Infinity,
+          top = -Infinity
+        for (let j = 0; j <= dense; j++) {
+          const z = Math.fround(cz + offset[j])
+          for (let i = 0; i <= dense; i++) {
+            const x = Math.fround(cx + offset[i])
+            const k = column * dense + j * stride + i
+            const { h, red, green, blue, edge } = drifts(x, z, paths)
+            const y = onDeck(x, z) ? -0.054 : onBridge(x, z) ? bridge.h - 1.59 : h
+            bottom = Math.min(bottom, y)
+            top = Math.max(top, y)
+            position.setXYZ(k, x, y, z)
+            margin?.setX(k, Math.min(4, edge))
+            const shade = models.horizon[row * dense * stride + k] / 255
+            color.setXYZ(
+              k,
+              red * (1 - 0.772 * shade),
+              green * (1 - 0.639 * shade),
+              blue * (1 - 0.432 * shade),
+            )
+          }
+        }
+        bounds.min.set(cx - side / 2, bottom, cz - side / 2)
+        bounds.max.set(cx + side / 2, top, cz + side / 2)
       }
-      const offset = ((index % 8) * row + Math.floor(index / 8)) * dense
-      const paths = tileTrails(cx, cz, side)
-      const tile = mesh.geometry
-      const margin = tile.getAttribute('margin')
-      const p = tile.getAttribute('position'),
-        c = tile.getAttribute('color')
-      for (let i = 0; i < p.count; i++) {
-        const x = p.getX(i),
-          z = p.getZ(i)
-        const { h, red, green, blue, edge } = drifts(x, z, paths)
-        margin?.setX(i, Math.min(4, edge))
-        const y = onDeck(x, z) ? -0.054 : onBridge(x, z) ? bridge.h - 1.59 : h
-        p.setY(i, y)
-        const k = offset + Math.floor(i / (dense + 1)) * row + (i % (dense + 1))
-        const shade = models.horizon[k] / 255
-        c.setXYZ(
-          i,
-          red * (1 - 0.772 * shade),
-          green * (1 - 0.639 * shade),
-          blue * (1 - 0.432 * shade),
-        )
-      }
-      tile.computeVertexNormals()
     }
+    grid.finish()
     progress(1)
   }
-  function update(position: T.Vector3) {
-    for (const tile of tiles) {
-      const d = (tile.x - position.x) ** 2 + (tile.z - position.z) ** 2
-      tile.mesh.visible = d < 153 ** 2
-      const indices = d < 27 ** 2 ? tile.high : low
-      if (tile.mesh.geometry.index !== indices) tile.mesh.geometry.setIndex(indices)
-    }
-  }
-  return { shape, update }
+  return { shape, update: grid.update }
 }
 
 // A square ring runs clockwise, beginning at its north-west corner. The

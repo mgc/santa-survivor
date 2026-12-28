@@ -47,8 +47,11 @@ try {
     await (await import('./connections.mjs'))[mode](d, report)
   } else {
     const large = ['perf', 'siege', 'regions'].includes(mode)
-    const [red, blue] = large ? await d.pair(1440, 900) : await d.pair()
+    // Keep the second client at 1280 × 720 in both live comparisons.
+    const size = process.env.GRAPHICS_HEIGHT === '2160' ? [3840, 2160] : [1440, 900]
+    const [red, blue] = large ? await d.pair(...size) : await d.pair()
     report.view = await gpu(red)
+    if (large) assert.deepEqual([report.view.width, report.view.height], size)
     console.log(report.view)
     if (mode === 'full' || mode === 'first') {
       report.lobby = await fit(red, ['#lobby > section', '#ready', '#room', '#invite'])

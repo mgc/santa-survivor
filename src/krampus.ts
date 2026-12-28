@@ -114,7 +114,8 @@ export function krampus(m: Models, parent: T.Group, hand?: T.Vector3) {
     const eye = glow(hood, side * 0.306, 0.254, -1.499, 0.683, 0xff511b, 0.58)
     return { arm, side, sleeve, glove, fingers, leg, shin, eye }
   })
-  const fit = sew(m.finished)
+  const suit = sew(m.finished)
+  m.mirror.addSuit(suit)
   const [left, right] = limbs
   const trail = clawWake(parent, left.glove, left.fingers)
   let kind: Enemy['attack'],
@@ -434,7 +435,7 @@ export function krampus(m: Models, parent: T.Group, hand?: T.Vector3) {
     gape = clamp(gape, 0, 1)
     jaw.rotation.x = -0.436 * gape
     jaw.position.z = -0.868 - 0.177 * gape
-    fit()
+    suit.fit()
     flick(now, gape, snap)
     trail(now, streak, snap)
     vapor(now, exhale * (1 - stun), snap)

@@ -8,6 +8,7 @@ import { chromium, firefox, webkit } from 'playwright'
 import { preview } from 'vite'
 import { setupDuel, encounter } from '../lab/encounter.js'
 import { Shift } from '../src/game/shift.ts'
+import { fell, timberById, timberLead } from '../src/game/timber.ts'
 import { studies, auditGraphics, pairedRuns } from './graphics-lab.mjs'
 import { routes } from '../src/game/terrain.ts'
 import { isSoftwareRenderer } from '../src/graphics.ts'
@@ -61,15 +62,23 @@ export function replay() {
       // uses an alpha channel, so a raw PNG would unpremultiply the
       // coverage around needles and produce a false bright fringe.
       const atStart = window.programLinks
-      if (walk) {
+      if (walk || fight) {
         let i = 0
         const move = () => {
+          if (fight) {
+            Object.assign(s, fight[i / 2])
+            return
+          }
           Object.assign(s.players.me, poses[i])
           if (s.sleds[0]) Object.assign(s.sleds[0], poses[i])
         }
-        move()
+        if (walk && !fight) move()
         window.travel = (until) => {
           for (; i < until; i++) {
+            // Three also uses Math.random for object IDs. Keep spray
+            // from sleds and boots comparable when a batch replaces
+            // individual meshes in one build. Only affects stills.
+            seed = Math.imul(i + 1, 0x9e3779b9) >>> 0
             tick += 1000 / 60
             s.now += 1000 / 60
             if (i % 2 === 0) {
@@ -80,15 +89,24 @@ export function replay() {
             frame(tick)
           }
           if (gl.getError()) throw Error('WebGL failure during visibility test')
-          return window.draws
+          return {
+            ...window.draws,
+            buffers: window.bufferTraffic,
+            postLoadLinks: window.programLinks - atStart,
+          }
         }
       }
-      for (let i = 0; i < (smoke ? 4 : 36); i++) {
-        tick += 1000 / 60
-        s.now += 1000 / 60
-        worker.onmessage({ data: { type: 'snap', data: structuredClone(s) } })
-        window.draws = { calls: 0, triangles: 0 }
-        frame(tick)
+      // The duel uses the same 60 warm-up ticks and 30 Hz snapshots as
+      // the timed replay. Never feed it the static siege's walking poses.
+      if (fight) window.travel(60)
+      else {
+        for (let i = 0; i < (smoke ? 4 : 36); i++) {
+          tick += 1000 / 60
+          s.now += 1000 / 60
+          worker.onmessage({ data: { type: 'snap', data: structuredClone(s) } })
+          window.draws = { calls: 0, triangles: 0 }
+          frame(tick)
+        }
       }
       if (capture === 'movie') {
         // Render two actual game updates per film frame. This path is
@@ -114,6 +132,7 @@ export function replay() {
         alpha: gl.getContextAttributes().alpha,
         postLoadLinks: window.programLinks - atStart,
         shadowStorage: window.shadowStorage,
+        buffers: window.bufferTraffic,
         ...window.draws,
       }
     }
@@ -225,9 +244,61 @@ export function route(points, yaw, sled, round) {
   return { s, poses }
 }
 
+// At the hinge the tree leaves its standing batch. The same moving stem
+// must still appear in the sun's view when it falls behind the camera.
+function timberViews() {
+  const views = {}
+  let round = 315
+  for (const [name, id, yaw] of [
+    ['birch', 'forest281', -0.17],
+    ['pine', 'wood0', 0.13],
+    ['spruce', 'forest39', 0.4],
+  ]) {
+    const site = timberById.get(id)
+    const here = {
+      x: site.x - 3.8 * Math.sin(yaw),
+      z: site.z + 3.8 * Math.cos(yaw),
+    }
+    const stages = {
+      standing: null,
+      chipped: null,
+      falling: 0.72,
+      landing: 0.98,
+      down: 2,
+      cut: 3,
+    }
+    for (const [stage, fraction] of Object.entries(stages)) {
+      const data = route([here, { x: here.x + 1, z: here.z }], yaw, false, round++)
+      views[name + '-' + stage] = data
+      const { s } = data
+      delete s.players.friend
+      Object.assign(s.players.me, here)
+      if (stage === 'standing') continue
+      const tree = { notch: -0.98, at: s.now - 3000 }
+      s.patches[id] = stage === 'cut' ? 0 : site.capacity - 1
+      s.timber[id] = tree
+      if (fraction === null) continue
+      // Stills advance 36 ticks. Match the real time to ground contact
+      // on each slope, including the pause before the hinge releases.
+      const fall = fell(site, tree, 1, s.now)
+      const age = fraction * (fall.impact - fall.at)
+      tree.fall = fell(site, tree, 1, s.now + 600 - timberLead - age)
+    }
+  }
+  return views
+}
+
 const capture = process.env.GRAPHICS_CAPTURE
-const views = capture || process.env.GRAPHICS_ROUTES ? studies(route) : {}
+const selected = process.env.GRAPHICS_ONLY?.split(',').filter(Boolean)
 const travel = process.env.GRAPHICS_WALK === '1'
+const visibility = travel && !selected?.length
+const buffers = process.env.GRAPHICS_BUFFERS === '1'
+if (buffers) assert(visibility, 'Buffer counts use the complete untimed walk')
+const views =
+  capture || process.env.GRAPHICS_ROUTES || selected?.length
+    ? studies(route, visibility || !!selected?.length)
+    : {}
+if (visibility) Object.assign(views, timberViews())
 if (travel) assert.equal(capture, 'all')
 const allCases =
   capture && !travel
@@ -249,11 +320,10 @@ const allCases =
       }
 const frameOnly = process.env.GRAPHICS_FRAME_ONLY === '1'
 if (frameOnly) assert(!capture && !process.env.GRAPHICS_PAIR)
-const selected = process.env.GRAPHICS_ONLY?.split(',').filter(Boolean)
-if (selected?.includes('duel')) {
+if (visibility || selected?.includes('duel')) {
   // Supply the identical 30 Hz approach, swipe, stomp and throw to
   // both renderers. Advance Battle outside the browser timing loop.
-  assert(!capture && !process.env.GRAPHICS_PAIR)
+  assert(!process.env.GRAPHICS_MOVIE)
   const { s, poses } = studies(route).watch
   setupDuel(s)
   const start = s.now
@@ -340,17 +410,22 @@ if (import.meta.main) {
         },
       )
     }
-    if (capture) await page.addInitScript(auditGraphics)
+    if (capture) await page.addInitScript(auditGraphics, buffers)
     await page.addInitScript(replay)
     if (pair) {
       assert(!capture)
       await pairedRuns(page, server.resolvedUrls.local[0], pair, cases, errors, results, label)
     } else {
       await page.goto(server.resolvedUrls.local[0])
-      await page.waitForFunction(() => window.booted(), null, {
-        polling: 100,
-        timeout: smoke ? 90000 : 30000,
-      })
+      try {
+        await page.waitForFunction(() => window.booted(), null, {
+          polling: 100,
+          timeout: smoke ? 90000 : 30000,
+        })
+      } catch (e) {
+        assert.deepEqual(errors, [])
+        throw e
+      }
       const report = {}
       if (capture) {
         await page.addStyleTag({
@@ -372,12 +447,19 @@ if (import.meta.main) {
           assert(counts.calls > 0 && counts.triangles > 0)
           assert.equal(counts.width, viewport.width)
           assert.equal(counts.height, viewport.height)
-          for (const n of walk ? [60, 120, 180, 240, 300] : [0]) {
-            const id = walk ? key + '-' + n : key
-            if (walk) Object.assign(counts, await page.evaluate((i) => window.travel(i), n))
+          // Frame counts include the warm-up. Sample the wind-up, slash,
+          // raised boot, landing, coal in hand, flight and impact.
+          const stops = data.fight
+            ? [150, 172, 240, 259, 308, 319, 329, 340]
+            : walk
+              ? [60, 120, 180, 240, 300]
+              : [0]
+          for (const n of stops) {
+            const id = n ? key + '-' + n : key
+            if (n) Object.assign(counts, await page.evaluate((i) => window.travel(i), n))
             assert.deepEqual(errors, [])
             report[id] = { ...counts }
-            await page.screenshot({ path: join(results, label, id + '.png') })
+            if (!buffers) await page.screenshot({ path: join(results, label, id + '.png') })
             console.log('Captured', id, counts.calls, counts.triangles)
           }
           if (smoke) console.log(counts.driver, counts.samples + 'x MSAA')

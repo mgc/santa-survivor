@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
-import { SceneryView } from '../src/scenery-view.ts'
+import { fixedInstances, SceneryView } from '../src/scenery-view.ts'
 import { sceneryTravel, spruceNear, spruceFar, spruceRanges } from '../src/scenery-lod.ts'
 
 function setup() {
@@ -17,6 +17,69 @@ function setup() {
 }
 const ball = (x: number, y: number, z: number) => new T.Sphere(new T.Vector3(x, y, z), 0.11)
 
+test('scenery keeps tints and transforms together as cached draw buffers grow and shrink', () => {
+  const mesh = new T.InstancedMesh(new T.BoxGeometry(), new T.MeshBasicMaterial(), 23)
+  const capacity = mesh.instanceMatrix
+  const list = fixedInstances(mesh)
+  const trees = Array.from({ length: 24 }, (_, i) => ({
+    pose: new T.Matrix4().makeTranslation(i, i * 2, -i),
+    tint: new T.Color(i / 32, 0, 1 - i / 32),
+  }))
+  const frame = (count: number, first = 0) => {
+    const slots = trees.slice(0, count)
+    if (count) slots[0] = trees[first]
+    for (const tree of slots) list.add(tree.pose, tree.tint)
+    list.finish()
+    assert.equal(mesh.visible, !!count)
+    assert.equal(mesh.count, count)
+    assert(mesh.instanceMatrix.count >= count)
+    assert.equal(mesh.instanceMatrix.count, mesh.instanceColor!.count)
+    assert.strictEqual(mesh.instanceMatrix.array.buffer, capacity.array.buffer)
+    assert.deepEqual(mesh.instanceMatrix.updateRanges, [])
+    assert.deepEqual(mesh.instanceColor!.updateRanges, [])
+    for (const [slot, tree] of slots.entries()) {
+      const pose = new T.Matrix4()
+      const tint = new T.Color()
+      mesh.getMatrixAt(slot, pose)
+      mesh.getColorAt(slot, tint)
+      assert(tree.pose.equals(pose))
+      assert(tree.tint.equals(tint))
+    }
+  }
+  frame(3)
+  const small = mesh.instanceMatrix
+  const colors = mesh.instanceColor!
+  assert.equal(small.count, 8)
+  frame(8)
+  assert.strictEqual(mesh.instanceMatrix, small)
+  const versions = [small.version, colors.version]
+  frame(8)
+  frame(1)
+  frame(0)
+  frame(8)
+  assert.deepEqual([small.version, colors.version], versions)
+  frame(9)
+  const medium = mesh.instanceMatrix
+  assert.equal(medium.count, 16)
+  frame(16)
+  assert.strictEqual(mesh.instanceMatrix, medium)
+  frame(17)
+  frame(23)
+  assert.strictEqual(mesh.instanceMatrix, capacity)
+  const tints = mesh.instanceColor!
+  assert.strictEqual(tints.array.buffer, colors.array.buffer)
+  const full = [capacity.version, tints.version]
+  frame(1, 23)
+  assert.strictEqual(mesh.instanceMatrix, small)
+  assert(small.version > versions[0] && colors.version > versions[1])
+  // All the matrices still match the CPU array, but the larger GPU
+  // buffer has not seen the new first tree. Switching must upload it.
+  frame(23, 23)
+  assert.strictEqual(mesh.instanceMatrix, capacity)
+  assert.strictEqual(mesh.instanceColor, tints)
+  assert(capacity.version > full[0] && tints.version > full[1])
+})
+
 test('a hidden tree can throw a shadow across the camera, but only down-sun', () => {
   const { view } = setup()
   const left = ball(-17, 0, -9)
@@ -26,6 +89,28 @@ test('a hidden tree can throw a shadow across the camera, but only down-sun', ()
   assert(!view.casts(right))
   assert(!view.casts(ball(0, 0, -90)), 'outside the light frustum')
   assert(view.sees(ball(0, 0, -90)), 'visible beyond the shadow map')
+})
+
+test('the sun drops individual casters only when the entire shadow misses the view', () => {
+  const { view, sun } = setup()
+  const scene = new T.Scene()
+  const mesh = new T.Mesh(new T.BoxGeometry(0.3, 0.3, 0.3))
+  mesh.castShadow = true
+  const base = mesh.intersectsFrustum
+  let visible = true
+  mesh.intersectsFrustum = (f) => visible && base.call(mesh, f)
+  scene.add(mesh)
+  view.filterCasters(scene)
+  const rays = sun.shadow.getFrustum()
+  mesh.position.set(17, 0, -9)
+  mesh.updateMatrixWorld()
+  assert(!mesh.intersectsFrustum(rays))
+  assert(mesh.intersectsFrustum(rays.clone()), 'another camera still sees this object')
+  mesh.position.x = -17
+  mesh.updateMatrixWorld()
+  assert(mesh.intersectsFrustum(rays))
+  visible = false
+  assert(!mesh.intersectsFrustum(rays), 'preserve the original box test')
 })
 
 test('sphere sweep includes edge receivers during simultaneous orbit, zoom and travel', () => {
@@ -54,7 +139,7 @@ test('sphere sweep includes edge receivers during simultaneous orbit, zoom and t
   }
 })
 
-test('every tree retains the complete GPU fade band during cached camera travel', () => {
+test('both tree programs cover the cut during cached travel, without duplicating the full fade', () => {
   for (let i = -1024; i < 1024; i++) {
     const x = i * 0.171,
       z = 153 * Math.sin(i)
@@ -64,6 +149,7 @@ test('every tree retains the complete GPU fade band during cached camera travel'
     const ranges = spruceRanges(x, z)
     assert(Math.sqrt(ranges.nearEnd) > spruceNear[1] / scale + sceneryTravel)
     assert(Math.sqrt(ranges.midEnd) > spruceFar[1] / scale + sceneryTravel)
-    assert(Math.sqrt(ranges.midStart) < spruceNear[0] / scale - sceneryTravel)
+    assert(Math.sqrt(ranges.midStart) < spruceNear[1] / scale - sceneryTravel)
+    assert(Math.sqrt(ranges.midStart) > spruceNear[0] / scale)
   }
 })

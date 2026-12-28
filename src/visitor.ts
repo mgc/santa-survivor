@@ -8,6 +8,7 @@ import { tune } from './game/rules.ts'
 import { snowHeight } from './snow.ts'
 import { attackSpec, lungeReach } from './game/combat.ts'
 import type { guardRanks } from './guard-ranks.ts'
+import { fixedInstances } from './scenery-view.ts'
 import { contact, glow, Models, mix } from './models.ts'
 import { krampus } from './krampus.ts'
 export { coalRelease } from './krampus.ts'
@@ -553,7 +554,11 @@ export function visitor(
   // per part for the whole field. Late arrivals need just one spare rig.
   function restingGuards() {
     const sample = rig('minion', true)
-    const parts: { source: T.Mesh; batch: T.InstancedMesh }[] = []
+    const parts: {
+      source: T.Mesh
+      batch: T.InstancedMesh
+      list: ReturnType<typeof fixedInstances>
+    }[] = []
     const mirror = new T.Matrix4().makeScale(-1, 1, 1)
     sample.root.traverse((source) => {
       if (!(source instanceof T.Mesh)) return
@@ -568,13 +573,10 @@ export function visitor(
       batch.instanceMatrix.setUsage(T.DynamicDrawUsage)
       batch.count = 0
       scene.add(batch)
-      parts.push({ source, batch })
+      parts.push({ source, batch, list: fixedInstances(batch) })
     })
     const poses = new WeakMap<Corpse, (T.Matrix4 | null)[]>()
     return {
-      begin() {
-        for (const { batch } of parts) batch.count = 0
-      },
       add(v: Corpse) {
         let pose = poses.get(v)
         if (!pose) {
@@ -589,18 +591,11 @@ export function visitor(
         }
         for (let i = 0; i < pose.length; i++) {
           const matrix = pose[i]
-          const { batch } = parts[i]
-          if (matrix) batch.setMatrixAt(batch.count++, matrix)
+          if (matrix) parts[i].list.add(matrix)
         }
       },
       finish() {
-        for (const { batch } of parts) {
-          batch.visible = batch.count > 0
-          if (!batch.visible) continue
-          batch.instanceMatrix.clearUpdateRanges()
-          batch.instanceMatrix.addUpdateRange(0, batch.count * 16)
-          batch.instanceMatrix.needsUpdate = true
-        }
+        for (const { list } of parts) list.finish()
       },
     }
   }
@@ -657,7 +652,6 @@ export function visitor(
       r.root.visible = false
       if (r.target) r.target.visible = false
     }
-    guards?.begin()
     if (!cinema)
       for (const v of s.corpses) {
         if (v.kind === 'crow') continue

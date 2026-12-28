@@ -23,7 +23,11 @@ adjacent() {
 }
 
 live() {
-  export BROWSER_BUILD=$1 EVIDENCE_DIR="$home/live/$2"
+  local -x BROWSER_BUILD=$1 EVIDENCE_DIR="$home/$3/$2"
+  if [[ $3 == live-4k ]]; then
+    local -x GRAPHICS_HEIGHT=2160
+    bash scripts/browser.sh regions
+  fi
   bash scripts/browser.sh perf
   bash scripts/browser.sh siege
 }
@@ -37,6 +41,26 @@ run_group() {
         bash scripts/browser.sh forest "$before" reference
       GRAPHICS_HEIGHT=2160 GRAPHICS_CAPTURE=all EVIDENCE_DIR="$home/native" \
         bash scripts/browser.sh forest "$after" final ;;
+    details)
+      # Keep close-ups and attack frames out of the 14-view gallery.
+      for height in 1080 2160; do
+        for side in before after; do
+          GRAPHICS_HEIGHT=$height GRAPHICS_ONLY=duel,skate,lantern,cannon,frost GRAPHICS_CAPTURE=all \
+            EVIDENCE_DIR="$home/details/$height" bash scripts/browser.sh forest "${!side}" "$side"
+        done
+      done ;;
+    duel)
+      GRAPHICS_ONLY=duel GRAPHICS_UNCAPPED=1 FOREST_PAIRS=6 EVIDENCE_DIR="$home/duel" \
+        node tests/forest-compare.mjs "$before" "$after"
+      for height in 1080 2160; do
+        GRAPHICS_ONLY=duel GRAPHICS_HEIGHT=$height FOREST_PAIRS=4 EVIDENCE_DIR="$home/duel-$height" \
+          node tests/forest-compare.mjs "$before" "$after"
+      done ;;
+    # Repeat the exact fight after a daylight yard walk. Keep this separate
+    # from the fresh launch and include the early intervals in both.
+    yard-duel)
+      GRAPHICS_ONLY=yard,duel GRAPHICS_UNCAPPED=1 FOREST_PAIRS=6 EVIDENCE_DIR="$home/yard-duel" \
+        node tests/forest-compare.mjs "$before" "$after" ;;
     textures)
       EVIDENCE_DIR="$home/codec" node tests/texture-study.mjs
       GRAPHICS_PNG="$home/codec" GRAPHICS_CAPTURE=all EVIDENCE_DIR="$home/gallery" \
@@ -75,26 +99,35 @@ run_group() {
         GRAPHICS_HEIGHT=$height GRAPHICS_UNCAPPED=1 FOREST_PAIRS=4 EVIDENCE_DIR="$home/${height}p" \
           node tests/forest-compare.mjs "$before" "$after"
       done ;;
+    # Optional NVIDIA telemetry. Never poll while collecting the main timings.
+    clocks)
+      node tests/graphics-clocks.mjs "$home/clocks" "$before" "$after" ;;
+    buffers)
+      for side in before after; do
+        GRAPHICS_CAPTURE=all GRAPHICS_WALK=1 GRAPHICS_BUFFERS=1 EVIDENCE_DIR="$home/buffers" \
+          bash scripts/browser.sh forest "${!side}" "$side"
+      done ;;
     visibility)
       EVIDENCE_DIR="$home/visibility" node tests/graphics-visibility.mjs "$after" ;;
     entry)
       EVIDENCE_DIR="$home/entry" bash scripts/browser.sh graphics-start "$before" "$after" ;;
-    live)
+    solo)
+      GRAPHICS_HEIGHT=2160 EVIDENCE_DIR="$home/solo" \
+        bash scripts/browser.sh graphics-solo "$before" "$after" ;;
+    live|live-4k)
       for i in 1 2 3 4; do
-        if ((i % 2)); then
-          live "$before" before-$i
-          live "$after" after-$i
-        else
-          live "$after" after-$i
-          live "$before" before-$i
-        fi
+        order=(before after)
+        if ((i % 2 == 0)); then order=(after before); fi
+        for side in "${order[@]}"; do
+          live "${!side}" "$side-$i" "$1"
+        done
       done ;;
     *) echo "Unknown graphics group $1" >&2; exit 1 ;;
   esac
 }
 
 if [[ $group == all ]]; then
-  for step in stills movie paired matched control uncapped scale display pacing live entry visibility; do
+  for step in stills details movie paired matched control uncapped duel scale display pacing live entry buffers visibility; do
     run_group "$step"
   done
 else

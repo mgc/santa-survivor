@@ -62,6 +62,70 @@ function encounter(kind: EnemyKind = 'santa') {
   return { s, boss, scene, hand, frame }
 }
 
+test('the reflected suit uses the costume mesh and its live folds only while Santa is present', async () => {
+  const m = await loadVisitors()
+  const scene = new T.Scene()
+  const update = visitor(scene, m)
+  const s = newWorld()
+  const me = { x: 12, z: 10 }
+  const boss = spawnEnemy(s, 'santa', { x: 12, z: 5 })
+  const camera = new T.PerspectiveCamera(55, 16 / 9, 0.1, 180)
+  camera.position.set(12, 3, 12)
+  camera.lookAt(12, 0, 5)
+  camera.updateMatrixWorld()
+  let pass: T.Scene | undefined
+  const renderer = {
+    getClearColor() {},
+    getClearAlpha: () => 1,
+    setClearColor() {},
+    getRenderTarget: () => null,
+    setRenderTarget() {},
+    render(scene: T.Scene) {
+      pass = scene
+    },
+  } as unknown as T.WebGLRenderer
+  const suit = scene.getObjectByName('YuleSuit')
+  assert(suit instanceof T.Mesh)
+  const draw = (now: number) => {
+    m.shadows.begin(me.x, me.z)
+    update(s, now, 1 / 60, me)
+    m.mirror.render(renderer, camera)
+    assert(pass)
+    const mesh = pass.children.find((o) => o instanceof T.Mesh && o.geometry === suit.geometry)
+    assert(mesh instanceof T.Mesh)
+    return mesh
+  }
+  const reflected = draw(1000)
+  assert(reflected.visible)
+  const { vertexShader, fragmentShader } = T.ShaderLib.lambert
+  const shader = {
+    vertexShader,
+    fragmentShader,
+    uniforms: {},
+  } as T.WebGLProgramParametersWithUniforms
+  suit.material.onBeforeCompile(shader, {} as T.WebGLRenderer)
+  const u = reflected.material.uniforms
+  assert.strictEqual(u.joint.value, shader.uniforms.joint.value)
+  assert.strictEqual(u.folds.value, shader.uniforms.folds.value)
+  assert.match(reflected.material.vertexShader, /fold\(position\)/)
+  const first = u.joint.value[0].clone()
+  boss.x += 1
+  assert.strictEqual(draw(1017), reflected)
+  assert(!first.equals(u.joint.value[0]))
+  s.enemies = []
+  assert(!draw(1034).visible)
+  Object.assign(boss, { id: boss.id + 1, x: 53, z: 24 })
+  s.enemies = [boss]
+  assert(!draw(1051).visible)
+  assert.equal(u.opacity.value, 0)
+  Object.assign(boss, { x: 12, z: 10.5 })
+  assert(draw(1068).visible)
+  assert(u.opacity.value > 0 && u.opacity.value < 1)
+  boss.z = 5
+  assert(draw(1085).visible)
+  assert.equal(u.opacity.value, 1)
+})
+
 test('animals and guards telegraph with their bodies without marking the snow', () => {
   for (const kind of ['wolf', 'bear', 'minion'] as const) {
     const { s, boss: foe, scene, frame } = encounter(kind)
@@ -255,6 +319,64 @@ test('The charging coal touches the claw and meets the same release point on a l
   }
 })
 
+test('one light follows the burning coal, stays dark on cancellation and flashes only on impact', async () => {
+  const { assault } = await import('../src/coal.ts')
+  const { s, boss, scene, hand, frame } = encounter()
+  const camera = new T.PerspectiveCamera()
+  const effects = assault(scene)
+  const lights = () => scene.children.filter((o) => o instanceof T.PointLight)
+  assert.equal(lights().length, 1)
+  const [light] = lights()
+  const release = 12300
+  s.phase = 'siege'
+  boss.attack = 'coal'
+  boss.attackAt = release + coalFlight
+  boss.attackPos = { x: boss.x + 3, z: boss.z + 4 }
+  function draw(time: number) {
+    frame(time)
+    effects.update(s, time, boss, hand, camera)
+    assert(light.visible && lights()[0] === light)
+  }
+  effects.prepare(camera)
+  effects.reset()
+  assert.equal(light.intensity, 0)
+  draw(release - 138)
+  assert(light.intensity > 0 && light.color.r > light.color.b)
+  assert(light.position.distanceTo(hand) < 1e-6)
+  draw(release)
+  assert(light.position.distanceTo(hand) < 1e-6)
+  const origin = light.position.clone()
+  draw(release + coalFlight / 2)
+  assert(Number.isNaN(hand.x))
+  assert(light.intensity > 0 && light.position.distanceTo(origin) > 1)
+  boss.attackAt = 0
+  draw(release + coalFlight)
+  assert.equal(light.intensity, 0)
+  for (const kind of ['stomp', 'coal'] as const) {
+    const at = s.now + 1100
+    boss.attackAt = at
+    boss.attack = kind
+    draw(at - 80)
+    assert.equal(light.intensity > 0, kind === 'coal')
+    boss.attackAt = 0
+    s.flashes = [{ ...boss.attackPos, kind, at, id: 1, from: boss }]
+    draw(at)
+    assert.equal(light.position.x, boss.attackPos.x)
+    assert.equal(light.position.z, boss.attackPos.z)
+    assert.equal(light.color.r > light.color.b, kind === 'coal')
+    const peak = light.intensity
+    draw(at + 100)
+    assert(light.intensity > 0 && light.intensity < peak)
+    draw(at + 400)
+    assert.equal(light.intensity, 0)
+  }
+  draw(s.flashes[0].at)
+  assert(light.intensity > 0)
+  s.phase = 'working'
+  draw(s.now + 1)
+  assert.equal(light.intensity, 0)
+})
+
 test('A stomp holds one sole high and plants it on impact even after the attack is cleared', () => {
   const { boss, scene, frame } = encounter()
   boss.attack = 'stomp'
@@ -404,6 +526,35 @@ test('Fallen guards keep the last pose, reflections and slope in a bounded set o
     assert(matrix.elements.every((n, j) => Math.abs(n - pose[i].elements[j]) < 0.0001))
     assert(part.castShadow && part.receiveShadow)
   }
+  const matrices = batches().map((b) => b.instanceMatrix)
+  const versions = matrices.map((attr) => attr.version)
+  frame(1000)
+  assert.deepEqual(
+    matrices.map((attr) => attr.version),
+    versions,
+  )
+  // Looking away can temporarily remove a body from the batch. A
+  // different body in the same slot must still refresh all five parts.
+  const original = me.x
+  me.x = 80
+  frame(1100)
+  assert.equal(batches().length, 0)
+  me.x = original
+  frame(1200)
+  assert.equal(batches().length, 5)
+  assert.deepEqual(
+    matrices.map((attr) => attr.version),
+    versions,
+  )
+  const firstBody = new T.Matrix4()
+  batches()[0].getMatrixAt(0, firstBody)
+  world.corpses = [{ ...body, id: 2, x: body.x + 3 }]
+  frame(1400)
+  for (const [i, attr] of matrices.entries()) assert(attr.version > versions[i])
+  const next = new T.Matrix4()
+  batches()[0].getMatrixAt(0, next)
+  assert(Math.abs(next.elements[12] - firstBody.elements[12]) > 2)
+
   world.corpses = Array.from({ length: tune.maxCorpses }, (_, i) => ({
     ...body,
     id: i + 1,
@@ -460,7 +611,8 @@ test('marching guards keep hand, boot, eye and shadow transforms when batched or
     for (const draw of draws) {
       assert(draw.castShadow && draw.receiveShadow)
       assert(draw.boundingSphere && draw.boundingSphere.radius > 0)
-      assert.deepEqual(draw.instanceMatrix.updateRanges, [{ start: 0, count: draw.count * 16 }])
+      assert(draw.instanceMatrix.version > 0)
+      assert.deepEqual(draw.instanceMatrix.updateRanges, [])
       for (let i = 0; i < draw.count; i++) {
         const matrix = new T.Matrix4()
         draw.getMatrixAt(i, matrix)

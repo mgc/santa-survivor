@@ -168,7 +168,8 @@ export function tongue(m: Models, head: T.Object3D) {
     T.DynamicDrawUsage,
   )
   const finish = new T.BufferAttribute(new Uint8Array(count * 4), 4, true)
-  const color = new T.BufferAttribute(new Uint8Array(count * 3), 3, true)
+  // Match the packed costume so the shared finish keeps its RGBA program.
+  const color = new T.BufferAttribute(new Uint8Array(count * 4), 4, true)
   const index: number[] = []
   // All cross-sections share an orthonormal frame. Cache both the
   // profile and unit normals, including the slope at the tip.
@@ -195,11 +196,12 @@ export function tongue(m: Models, head: T.Object3D) {
       )
       const light =
         (0.075 + 0.925 * Math.min(1, t * 2.41)) * (groove ? 0.56 : 0.84 + 0.14 * Math.sin(a))
-      color.setXYZ(
+      color.setXYZW(
         i,
         (0.623 + 0.342 * t) * light,
         (0.029 + 0.072 * t) * light,
         (0.056 + 0.093 * t) * light,
+        1,
       )
       finish.setXYZW(i, 0.086 + 0.914 * Math.min(1, t * 3), groove ? 0.41 : 0.19, 0, 0)
     }

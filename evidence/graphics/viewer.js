@@ -77,15 +77,31 @@ const labels = {
   ascent: 'Ascent',
   descent: 'Sled descent',
 }
+// Extra poses have draw counts but no walks or benchmark samples.
+const walks = Object.keys(scenes)
+const data = window.metrics
+if (data?.closeups) {
+  Object.assign(scenes, data.closeups)
+  scenes.mill[2] =
+    'Look at the brass gear teeth, the curved glass and the blue light inside the engine.'
+  scenes.dusk[2] =
+    'Look across the ice glints toward the eaves. The workshop lamps light the porch as the sun sets.'
+  scenes.forest[2] = 'Look at the copper fittings and the light on the snow beside the trail sign.'
+  scenes.fen[2] =
+    'Follow the reflected runes across the water. The field gun waits on the far bank to the left.'
+  scenes.night[2] =
+    'Look across the yard to the lights on the tree and their reflection in the ice.'
+}
 const keys = Object.keys(scenes)
 const $ = (selector) => document.querySelector(selector)
 const stage = $('#stage'),
   slide = $('#slide'),
   wipe = $('#wipe'),
   report = $('#report')
-const data = window.metrics
+const revisions = data?.revisions?.join(' → ')
 const gpu = data?.driver.match(/NVIDIA [^)]+|AMD [^)]+|Intel[^)]+/)?.[0] || data?.driver
 $('#device').textContent = gpu ? gpu + '  ·  Chromium' : 'Open with metrics.js for benchmarks'
+if (revisions) $('#device').textContent += '  ·  ' + revisions
 $('#benchmarks').hidden = $('#stats').hidden = !data
 $('#controls').onclick = () => $('#help').showModal()
 let selected
@@ -133,8 +149,12 @@ const details = {
   night: [0.82, 0.24],
   star: [0.5, 0.29],
   watch: [0.5, 0.32],
+  skate: [0.54, 0.69],
+  lantern: [0.49, 0.51],
+  cannon: [0.59, 0.5],
+  frost: [0.55, 0.71],
 }
-function inspect(active, [x, y]) {
+function inspect(active, [x, y] = [0.5, 0.35]) {
   const origin = (t) => Math.max(0, Math.min(100, 200 * t - 50)) + '%'
   slide.style.setProperty('--detail', origin(x) + ' ' + origin(y))
   slide.classList.toggle('detail', active)
@@ -170,11 +190,16 @@ function pick(key) {
     const table = $('#stats tbody')
     table.replaceChildren()
     const { before, after } = data[key]
-    for (const [name, format] of [
+    const timed = walks.includes(key)
+    $('#stats thead th').textContent = timed ? '1080p uncapped' : '1080p still'
+    const timings = [
       ['Frame rate', (s) => s.FPS.toFixed(1) + ' fps'],
       ['Frame p95', (s) => s.frameP95.toFixed(2) + ' ms'],
       ['Median CPU', (s) => s.CPUp50.toFixed(2) + ' ms'],
       ['Median GPU', (s) => s.GPUp50.toFixed(2) + ' ms'],
+    ]
+    for (const [name, format] of [
+      ...(timed ? timings : []),
       ['Draw calls', (s) => s.calls],
       ['Triangles', (s) => (s.triangles / 1e6).toFixed(2) + ' M'],
     ])
@@ -251,9 +276,13 @@ function renderTimes() {
   if (!data) return
   $('#intro').textContent =
     gpu +
+    (revisions ? ' · ' + revisions : '') +
     ' · 1920 × 1080 · Uncapped · ' +
     data.combined.after.frames.toLocaleString('en-US') +
-    ' frames per build across 18 routes. Each run starts with 60 warm-up frames and measures the following 300.'
+    ' frames per build across 18 routes. Each run starts with 60 warm-up frames and measures the following 300.' +
+    (data.closeups
+      ? ` The ${Object.keys(data.closeups).length} close-ups are separate stills.`
+      : '')
   const times = (field, places) =>
     ['before', 'after'].map((side) => data.combined[side][field].toFixed(places)).join(' → ')
   $('#latency').textContent = times('frameP99', 2) + ' ms'
@@ -273,7 +302,7 @@ function renderTimes() {
     th.textContent = name
     header.append(th)
   }
-  for (const key of ['combined', ...keys, ...Object.keys(labels)]) {
+  for (const key of ['combined', ...walks, ...Object.keys(labels)]) {
     const { before, after } = data[key]
     const values = (m) => [before[m].toFixed(2), after[m].toFixed(2)]
     const row = small.matches ? values(metric.value) : fields.map((f) => values(f).join(' → '))
@@ -298,7 +327,7 @@ const chart = ['before', 'after'].map((side, i) => ({
   peak: $('#peak-' + side),
   side,
 }))
-for (const key of [...keys, ...Object.keys(labels)]) {
+for (const key of [...walks, ...Object.keys(labels)]) {
   route.add(new Option(scenes[key]?.[1] || labels[key], key))
 }
 function inspectSeries() {
@@ -381,7 +410,7 @@ metric.onchange = renderTimes
 small.addEventListener('change', renderTimes)
 renderTimes()
 $('#benchmarks').onclick = () => {
-  route.value = keys[selected]
+  if (walks.includes(keys[selected])) route.value = keys[selected]
   inspectSeries()
   report.showModal()
   report.scrollTop = 0

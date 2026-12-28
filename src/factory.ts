@@ -142,7 +142,7 @@ function hearth(s: T.Scene, m: Models) {
   const festive = m.make('Garland', s, 0, 0, 0, 1, openings)
   const bulbs = m.make('GarlandLights', s, 0, 0, 0, 1, lightGlass)
   glass.castShadow = bulbs.castShadow = false
-  const halos = lampHalos(s, m.wall, m.daylight)
+  const halos = lampHalos(s, m.wall, m.daylight, m.fixtures)
   const smoke = chimneys(s, m.daylight)
   return {
     wood,
@@ -200,7 +200,16 @@ export function factory(s: T.Scene, m: Models) {
   base.add(signal)
   const pickup = glow(base, 0, 0.548, 0.47, 1.71, 0xffac32)
   const ribbon = glow(wrapping, 0, 1.3, 0.297, 1.95, 0xffbb45)
+  // Both oak shaders are prepared at load time. Use the cabin's solid
+  // material on the deck and the mill when the cut plane is parked
+  // below the ground. The roof and garland retain their own cutaways.
+  const panels: T.Mesh[] = []
+  s.traverse((mesh) => {
+    if (mesh instanceof T.Mesh && mesh.material === wood) panels.push(mesh)
+  })
   return (world: World, now: number, dt: number, camera: ChaseCamera, me: Vec) => {
+    const surface = m.wall.normal.y === 1 ? solid : wood
+    for (const panel of panels) panel.material = surface
     const active = world.phase === 'working'
     const level =
       world.phase === 'defeat' ? 1 - T.MathUtils.smoothstep(now - world.started, 2300, 5400) : 1

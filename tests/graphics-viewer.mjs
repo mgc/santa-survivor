@@ -2,11 +2,20 @@
 import assert from 'node:assert/strict'
 import { chromium } from 'playwright'
 import { access, mkdir } from 'node:fs/promises'
-import { fileURLToPath } from 'node:url'
+import { fileURLToPath, pathToFileURL } from 'node:url'
+import { parseArgs } from 'node:util'
 
+const { positionals, values } = parseArgs({
+  allowPositionals: true,
+  options: { details: { type: 'boolean' } },
+})
+assert(positionals.length <= 1)
+const url = positionals.length
+  ? pathToFileURL(positionals[0])
+  : new URL('../evidence/graphics/index.html', import.meta.url)
+const extra = values.details
 await mkdir('.work', { recursive: true })
 const browser = await chromium.launch({ args: ['--disable-gpu'] })
-const url = new URL('../evidence/graphics/index.html', import.meta.url)
 const errors = []
 try {
   for (const [width, height] of [
@@ -24,7 +33,7 @@ try {
     const el = (selector) => page.locator(selector)
     const text = (selector) => el(selector).innerText()
     assert.equal(await text('#title'), 'The last lamp')
-    assert.equal(await el('.reel a').count(), 14)
+    assert.equal(await el('.reel a').count(), extra ? 26 : 14)
     assert.equal(await el('#times tbody tr').count(), 19)
     await el('.prev').click()
     await page.waitForURL('**#mill')
@@ -174,6 +183,17 @@ try {
       })
       await page.screenshot({ path: '.work/dashboard-' + width + '.png', fullPage: true })
     }
+    if (extra) {
+      await el('a[href="#duel-319"]').click()
+      await el('#title').filter({ hasText: 'The coal throw' }).waitFor()
+      assert.equal(await el('#stats thead th:first-child').textContent(), '1080p still')
+      assert.deepEqual(await el('#stats tbody th').allTextContents(), ['Draw calls', 'Triangles'])
+      await el('#benchmarks').click()
+      assert.equal(await el('#route option').count(), 18)
+      assert.equal(await el('#times tbody tr').count(), 19)
+      assert(!(await el('#route').inputValue()).startsWith('duel'))
+      await page.keyboard.press('Escape')
+    }
     if (width === 1440) {
       await el('#zoom').click()
       for (const thumb of await el('.reel a').all()) {
@@ -192,8 +212,9 @@ try {
         const key = (await thumb.getAttribute('href')).slice(1)
         assert((await el('#lab-link').getAttribute('href')).endsWith('/' + key + '-after.webp'))
       }
+      const last = await el('#route').inputValue()
       await el('#benchmarks').click()
-      assert.equal(await el('#route').inputValue(), 'watch')
+      assert.equal(await el('#route').inputValue(), extra ? last : 'watch')
       await page.keyboard.press('Escape')
       await el('.next').click()
       await page.waitForURL('**#yard')

@@ -41,6 +41,7 @@ small{font:650 10px/1.35 "Segoe UI",system-ui,sans-serif;text-transform:uppercas
 .stats b {font-weight:600;font-size:15px;color:var(--paper)}
 footer{width:fit-content;max-width:100%;align-self:center}
 #duel{width:fit-content;margin:0 auto 8px;padding:3px;display:flex;gap:2px;pointer-events:auto}
+#pose{color:var(--gold);font-size:13px;padding-inline:8px}
 #duel button{display:flex;align-items:center;gap:9px;padding:6px 12px;font-size:13px;line-height:19px}
 #duel button[aria-pressed="true"]{background:var(--gold);color:#112033}
 #duel kbd{opacity:.72;font:inherit;font-weight:650;font-size:11px}
@@ -94,6 +95,7 @@ dt{color:var(--gold)}dd{margin:0}
   #aa{display:none}
 }
 @media(max-width:510px) {
+  #pose{padding-inline:2px;font-size:12px}
   #duel button{padding:6px 9px}
   #duel kbd{display:none}
   #controls:has(#duel:not([hidden])) #stick{bottom:172px}
@@ -114,6 +116,8 @@ dt{color:var(--gold)}dd{margin:0}
   .options{gap:4px}
 }
 @media(max-width:370px){
+  #duel button{padding-inline:5px;font-size:12px}
+  #pose{max-width:102px}
   .mast{font-size:0;gap:0}
   #scene{width:107px;font-size:14px}
   #versions button{padding-inline:5px}

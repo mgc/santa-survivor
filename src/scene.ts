@@ -52,7 +52,9 @@ export async function build(
   const trail = tracks(renderer, scene, fx.step)
   const environment = createEnvironment(scene, m, renderer, trail.texture)
   m.flush(scene)
+  m.view.filterCasters(scene)
   const avatars = spawn.map((_, i) => elf(scene, m, i, style))
+  m.mirror.mount(avatars)
   const perform = avatars.map(() => reactions())
   const outlines = avatars.map((a) => visibility(m, a))
   const pose = crewLimbs(scene, m, avatars)
@@ -63,11 +65,12 @@ export async function build(
   const enemies = visitor(scene, m, hand, patrol)
   const flock = crows(scene, m)
   const assaultFX = assault(scene)
+  m.flashPosition.value = assaultFX.spill.position
   const blast = blastPreview(scene)
   const shafts = arrows(scene, m.shadows)
   const inFlight = thrownItems(scene, m)
   const powderFX = powder(scene)
-  const cannon = cannonView(scene, m)
+  const cannon = cannonView(scene, m, assaultFX.spill)
   const endings = finales(scene, m)
   const loft = cabin(m)
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)')
@@ -84,6 +87,7 @@ export async function build(
     renderer.compileAsync(loft.kitchenScene, loft.camera),
     compilePass(renderer, m.sun.shadow.map as T.WebGLRenderTarget, casters, camera, scene),
     m.shadows.compile(renderer),
+    m.mirror.compile(renderer),
   ]
   renderer.getContext().flush()
   await Promise.all([...programs, environment.shapeSnow(progress)])
@@ -187,7 +191,6 @@ export async function build(
       } else m.wall.copy(camera.wall)
       environment.update(s, actors, now, dt, camera)
       m.shadows.begin(camera.position.x, camera.position.z)
-      cannon.update(s, me, now, dt, camera.position)
       const mounts = enemies(s, now, dt, me, cinema)
       const birds = flock(s, now, me, !!cinema)
       shafts(s, now, mounts, birds)
@@ -195,6 +198,10 @@ export async function build(
       inFlight(s, now)
       const boss = s.phase === 'siege' ? s.enemies.find((e) => e.kind === 'santa') : undefined
       assaultFX.update(s, now, boss, hand, camera)
+      // The attack resets the shared light each frame before the cannon
+      // can use it for a muzzle flash.
+      cannon.update(s, me, now, dt, camera.position)
+      m.flashEnergy.value.copy(assaultFX.spill.color).multiplyScalar(assaultFX.spill.intensity)
       const danger = boss && Math.hypot(me.x - boss.x, me.z - boss.z) < 12.58
       avatars.forEach((a, i) => {
         a.root.visible = false
@@ -242,6 +249,7 @@ export async function build(
       if (live(s) || s.blood.length) trail.update(s, now, dt)
       props.finish()
       m.shadows.render(renderer)
+      m.mirror.render(renderer, camera)
       // The fractured rim marks this rescue. Keep the HUD direction
       // without covering the ice and water in the gold objective glow.
       const iceRescue = guide?.playerId && freezing(s, guide.playerId)
