@@ -1,4 +1,5 @@
 import { driver, seatRiders } from '../game/hauling.ts'
+import { iceChange } from '../game/ice.ts'
 import { trapped, type Elf } from '../game/player.ts'
 import type { Enemy, Sled, World } from '../game/world.ts'
 import type { Shift } from '../game/shift.ts'
@@ -10,7 +11,8 @@ function runner({ id, x, z, vx, vz, yaw, turnRate, gliding }: Sled) {
   return { id, x, z, vx, vz, yaw, turnRate, gliding }
 }
 type Runner = ReturnType<typeof runner>
-function pose(p: Elf, now: number, sled?: Sled) {
+function pose(p: Elf, s: World, sled?: Sled) {
+  const now = s.now
   const {
     x,
     y,
@@ -51,6 +53,7 @@ function pose(p: Elf, now: number, sled?: Sled) {
           face,
         }),
     knockId: p.knock?.id,
+    iceAt: iceChange(s.iceHole, p.id),
     trapUntil: p.trap?.until,
     revive: p.revive,
     slip: p.slip ?? undefined,
@@ -169,7 +172,7 @@ export class MotionStream {
       return true
     }
     const m: Partial<Motion> = {}
-    const me = pose(p, s.now, p.sled ? s.sleds.find((v) => driver(v) === id) : undefined)
+    const me = pose(p, s, p.sled ? s.sleds.find((v) => driver(v) === id) : undefined)
     if (changed('me', me)) m.pose = me
     if (game.coordinator) {
       if (full) {
@@ -227,8 +230,13 @@ export class MotionStream {
       p = s.players[m.id]
     if (!p?.connected || m.round !== s.round || m.tick <= (this.last.get(m.id) ?? 0)) return
     this.last.set(m.id, m.tick)
-    if (m.pose && m.pose.knockId === p.knock?.id && m.pose.trapUntil === p.trap?.until) {
-      const { driving, knockId, trapUntil, slip, iceSteps, ...v } = m.pose
+    if (
+      m.pose &&
+      m.pose.knockId === p.knock?.id &&
+      m.pose.trapUntil === p.trap?.until &&
+      m.pose.iceAt === iceChange(s.iceHole, p.id)
+    ) {
+      const { driving, knockId, trapUntil, iceAt, slip, iceSteps, ...v } = m.pose
       Object.assign(p, v)
       // A pose can arrive after the reliable knockout, lift or boarding.
       // An ordinary walking pose also clears the last slip on this peer.

@@ -9,6 +9,7 @@ import type { Elf } from './game/player.ts'
 import type { World } from './game/world.ts'
 import { clear } from './game/movement.ts'
 import { slipPose } from './stride.ts'
+import { freezing } from './game/ice.ts'
 
 // Cut through foreground timber during a close fight in the narrow
 // sled lane. Leave ordinary camera collision and the aiming ray alone.
@@ -99,7 +100,8 @@ export class Follow {
     a.z += (focus.z - a.z) * k
     const support = state && !p.sled ? logRise(state, p) : 0
     // Follow part of the drop so the heels and cape stay above the prompt.
-    const seated = p.slip && state ? slipPose(p, state.now).down : 0
+    const seated =
+      state && p.id && freezing(state, p.id) ? 1 : p.slip && state ? slipPose(p, state.now).down : 0
     const height = elevation(focus.x, focus.z) + support + (p.y ?? 0) - 0.39 * seated
     a.y += (height - a.y) * (1 - Math.exp(-dt * 13))
     // Give the much taller boss headroom. Blend into the wide view
@@ -221,6 +223,8 @@ export class Follow {
       !this.holdKit &&
       extra < 0.011
     ) {
+      // A rescuer's hat can completely hide the elf at the waterline.
+      if (state.iceHole && !state.iceHole.exit) shoulder(state.iceHole, 2.1, 4)
       for (const q of state.enemies) {
         if (
           q.kind !== 'santa' &&

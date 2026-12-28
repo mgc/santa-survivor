@@ -6,7 +6,7 @@ import { hasBench } from './designs.ts'
 import { stepLength, tune } from './rules.ts'
 import { limits, nearby, smallTrees } from './yard.ts'
 import { onDeck } from './terrain.ts'
-import { accelerate, ice, onIce, type Velocity } from './ice.ts'
+import { accelerate, freezing, ice, onIce, onPond, type Velocity } from './ice.ts'
 
 // Adjacent posts approximate a two-and-a-half metre barricade. This keeps
 // placement, steering, projectile traces and enemy navigation in agreement.
@@ -115,8 +115,7 @@ function slide(p: Elf, moving: boolean, slippery: boolean, dt: number, now: numb
   }
   // Held input counts too. Replace the pose instead of mutating a
   // snapshot shared with the renderer and pending prediction replays.
-  if (slip.riseAt === undefined && moving && age >= ice.fallTime)
-    p.slip = { at: slip.at, riseAt: now }
+  if (slip.riseAt === undefined && moving && age >= ice.fallTime) p.slip = { ...slip, riseAt: now }
   // Let the boots shoot out before the coat makes contact.
   accelerate(p, 0, 0, !slippery ? 18 : age < ice.landing ? ice.drag : ice.coatDrag, dt)
   return true
@@ -135,6 +134,14 @@ export function walk(
   p.yaw = u.yaw
   if (trapped(p, now) || (p.knock && now < p.knock.at + tune.knockTime)) return
   if (!p.connected || p.on || p.sled) return
+  if (s?.iceHole && !s.iceHole.exit) {
+    if (freezing(s, p.id)) return
+    // A rescuer can plant their feet at the rim while holding E.
+    if (p.revive?.id === s.iceHole.victim && !p.y && !p.vy) {
+      p.vx = p.vz = 0
+      return
+    }
+  }
   const len = Math.hypot(u.x, u.z)
   const slippery = !!p.hp && !p.y && !p.vy && onIce(p.x, p.z)
   const fallen = slide(p, len > 0.08, slippery, dt, now)
@@ -187,6 +194,8 @@ export function walk(
         const gap = q.kind === 'bear' ? 1.52 : q.kind === 'wolf' ? 1.09 : 0.83
         if (dist(p, q) < gap) repel(p, p.x - q.x, p.z - q.z, gap)
       }
+  const hole = s?.iceHole
+  if (hole && !hole.exit && !p.y) repel(p, p.x - hole.x, p.z - hole.z, ice.holeRadius + 0.22)
   resolve(p, tune.radius, s, slippery ? p : undefined)
   // Count actual grounded strides, including a coast after releasing
   // the keys. Riding, bracing on the handles and jumping are safe.
@@ -199,6 +208,9 @@ export function walk(
   if (p.iceSteps >= ice.steps && !dodging(p, now)) {
     p.iceSteps = 0
     p.slip = { at: now }
+    // Keep the first contact even if this seat coasts past the bank
+    // before the coordinator receives the slip.
+    if (!s?.iceHole && onPond(p.x, p.z)) p.slip.pond = { x: p.x, z: p.z }
     p.revive = null
     p.drawing = null
     p.face = angle(p.vx, p.vz)

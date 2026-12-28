@@ -6,19 +6,24 @@ import {
   assert,
   dist,
   driver,
+  face,
   key,
   keys,
   look,
   ready,
+  save,
   shots,
   sleep,
   until,
 } from './driver.mjs'
 import { pond } from '../src/game/terrain.ts'
-import { onPond } from '../src/game/ice.ts'
+import { freezing, onPond } from '../src/game/ice.ts'
 
 const game = await browserGame({ staged: true })
-const d = await driver(game, { audio: true })
+const d = await driver(game, {
+  audio: true,
+  prepareContext: (ctx) => ctx.addInitScript(() => localStorage.setItem('no-music', 'yes')),
+})
 const { crew, room } = d
 async function place(a, dx, dz, yaw, pitch) {
   const x = pond.x + dx,
@@ -30,32 +35,99 @@ async function place(a, dx, dz, yaw, pitch) {
 }
 
 try {
-  const [red, blue] = await d.pair()
+  const pair = await d.pair()
+  const [helper, victim] = process.env.FEN_HOST ? [...pair].reverse() : pair
   await ready(crew)
-  await Promise.all([place(red, -2.3, 6.65, 0.36, 14), place(blue, 0, 8, 0, 14)])
+  await Promise.all([place(helper, -2.9, 6.42, 0.48, 57), place(victim, 0, 8, 0, 64)])
   for (const a of crew)
     if ((await a.page.isVisible('#guide')) || (await a.page.isVisible('#lesson'))) await key(a, 'j')
   await Promise.all(
     crew.map((a) => a.page.waitForSelector('#shift-ribbon', { state: 'hidden', timeout: 15000 })),
   )
   await shots(crew, 'bank')
-  await keys(blue, 'w')
-  await until(() => blue.p.iceSteps > 1)
-  await keys(blue)
-  await agree(crew, (a) => a.s.players[blue.id].slip && !a.s.players[blue.id].vz)
-  assert(onPond(blue.p.x, blue.p.z))
+  await sleep(640)
+  await keys(victim, 'w')
+  await until(() => victim.p.iceSteps > 1)
+  await keys(victim)
+  await agree(
+    crew,
+    (a) => freezing(a.s, victim.id) && !a.s.players[victim.id].hp,
+    5000,
+    'first slip opens a hole',
+  )
+  const hole = victim.s.iceHole
+  assert(onPond(hole.x, hole.z))
+  await sleep(330)
+  await shots(crew, 'break')
+  await keys(victim, 'w')
+  await key(victim, 'Space')
+  await sleep(900)
+  await keys(victim)
+  await shots(crew, 'freezing')
+  assert.match(await victim.page.locator('#warning').innerText(), /Freezing/)
+  const audio = []
+  for (const a of crew) {
+    const p = a.s.players[victim.id]
+    assert(dist(p, hole) < 0.01 && !p.hp && !p.slip && !p.vz)
+    const events = await a.page.evaluate(async () => (await window.readAudio()).events)
+    for (const name of ['ice-creak', 'ice-break'])
+      assert.equal(events.filter((e) => e.name === name).length, 1, a.p.name + ' ' + name)
+    const creak = events.find((e) => e.name === 'ice-creak').at
+    const splash = events.find((e) => e.name === 'ice-break').at
+    assert(creak < splash, 'the creak warns of weak ice before it gives way')
+    audio.push({ name: a.p.name, creak, splash })
+    assert.equal(events.filter((e) => e.name === 'wallop').length, 0)
+  }
+  await face(helper, victim.p, 52)
+  await keys(helper, 'w')
+  await until(() => dist(helper.p, hole) < 1.96, 3000, 'within reach')
+  await keys(helper, 'e')
+  await until(() => helper.p.revive?.id === victim.id, 1500, 'start rescue')
+  await sleep(160)
+  await keys(helper)
+  await sleep(800)
+  assert(!victim.p.hp && !helper.p.revive && helper.p.hp)
+  const prompt = helper.page.locator('#prompt')
+  assert.match(await prompt.innerText(), new RegExp('Pull ' + victim.p.name + ' out'))
+  await shots(crew, 'rim')
+  await keys(helper, 'e')
+  await victim.page
+    .locator('#warning')
+    .filter({ hasText: helper.p.name + ' is pulling you out' })
+    .waitFor({ timeout: 1500 })
+  await sleep(215)
+  await shots(crew, 'pull')
+  await agree(
+    crew,
+    (a) => a.s.players[victim.id].hp === 50 && !!a.s.iceHole.exit,
+    3800,
+    'pulled out',
+  )
+  await keys(helper)
+  await sleep(1600)
+  await shots(crew, 'rescued')
+  for (const a of crew) assert(dist(a.s.players[victim.id], victim.s.iceHole.exit) < 0.1)
+  await keys(victim, 'w')
+  await agree(crew, (a) => a.s.players[victim.id].slip, 5600, 'later falls stay on ice')
+  await sleep(320)
   await shots(crew, 'slide')
-  await keys(blue, 'w')
-  await agree(crew, (a) => !a.s.players[blue.id].slip)
-  await until(() => blue.p.z < pond.z - 6.2 && !blue.p.slip)
-  await keys(blue)
-  await agree(crew, (a) => !onPond(a.s.players[blue.id].x, a.s.players[blue.id].z))
+  await until(() => victim.p.z < pond.z - 6.1 && !victim.p.slip)
+  await keys(victim)
+  await agree(crew, (a) => !onPond(a.s.players[victim.id].x, a.s.players[victim.id].z))
   for (const a of crew) {
     const events = await a.page.evaluate(async () => (await window.readAudio()).events)
-    assert.equal(events.filter((e) => e.name === 'ice-creak').length, 1)
+    assert.equal(events.filter((e) => e.name === 'ice-break').length, 1)
+    assert(events.some((e) => e.name === 'wallop'))
   }
   assert.deepEqual(d.errors, [])
-  console.log('Both browsers heard one creak and saw the elf slip and cross Wisp Fen.')
+  await save('fen', { helper: helper.p.name, victim: victim.p.name, audio, errors: d.errors })
+  await d.finishVideo()
+  console.log(
+    helper.p.name +
+      ' rescued ' +
+      victim.p.name +
+      '. Both browsers heard the creak and splash, then saw a normal slip and crossing.',
+  )
 } catch (error) {
   await d.debug().catch(() => {})
   throw error

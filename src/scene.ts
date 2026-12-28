@@ -16,7 +16,8 @@ import { visitor } from './visitor.ts'
 import * as T from 'three'
 import { spawn } from './game/yard.ts'
 import { live, online, projectiles, type World } from './game/world.ts'
-import type { Vec } from './game/geometry.ts'
+import type { Guide } from './client/guide.ts'
+import { freezing } from './game/ice.ts'
 import type { Elf } from './game/player.ts'
 import { elevation } from './game/terrain.ts'
 import { Models } from './models.ts'
@@ -124,7 +125,7 @@ export async function build(
       assaultFX.reset()
       powderFX.reset()
     },
-    update(s: World, people: Elf[], now: number, dt: number, camera: ChaseCamera, guide?: Vec) {
+    update(s: World, people: Elf[], now: number, dt: number, camera: ChaseCamera, guide?: Guide) {
       const age = Math.max(0, now - s.started) / 1000
       fx.update(s, people, now, dt, camera)
       powderFX.update(s, now, camera)
@@ -197,6 +198,7 @@ export async function build(
           item?.kind === 'shotgun' && now - p.fireAt < 380
             ? s.flashes.findLast((f) => f.spread && f.at === p.fireAt && f.victimId === p.id)?.spread
             : undefined,
+          !cinema ? s.iceHole : null,
         )
         rig.face?.apply(perform[p.i](s, p, actors, now))
         if (item && item.kind !== 'bow') props.inHand(item, rig.load)
@@ -204,7 +206,10 @@ export async function build(
       if (live(s) || s.blood.length) trail.update(s, now, dt)
       props.finish()
       m.shadows.render(renderer)
-      ring(now, live(s) ? guide : undefined)
+      // The fractured rim marks this rescue. Keep the HUD direction
+      // without covering the ice and water in the gold objective glow.
+      const iceRescue = guide?.playerId && freezing(s, guide.playerId)
+      ring(now, live(s) && !iceRescue ? guide : undefined)
       return scene
     },
   }

@@ -3,6 +3,7 @@ import { forestStage, timberModels } from './timber-view.ts'
 import { timberTarget } from './game/timber.ts'
 import { tune } from './game/rules.ts'
 import { carvedStone, waterLight } from './water-light.ts'
+import { fenIce } from './fen-ice.ts'
 import { forInstances } from './scene-draw.ts'
 import type { World } from './game/world.ts'
 import type { Elf } from './game/player.ts'
@@ -57,6 +58,7 @@ function current(
   shade: T.Texture,
   stones: ReturnType<typeof fenStones>,
 ) {
+  const opening = new T.Vector4()
   const water = new T.ShaderMaterial({
     fog: true,
     uniforms: {
@@ -72,6 +74,7 @@ function current(
       contactAtlas: { value: m.shadows.texture },
       snowCenter: { value: m.shadows.center },
       fen: { value: new T.Vector2(pond.x, pond.z) },
+      opening: { value: opening },
       creek: { value: new T.Vector2(bridge.x, bridge.z) },
     },
     vertexShader: `
@@ -92,10 +95,13 @@ function current(
       uniform sampler2D shade,contactAtlas;
       uniform vec2 snowCenter;
       uniform vec2 fen;
+      uniform vec4 opening;
       uniform vec2 creek;
       ${waterLight}
       void main(){
         vec2 w=here.xz;
+        bool under=w.x>0. && here.y<${pond.h - 0.025};
+        if(!under && opening.z>0. && distance(w,opening.xy)<opening.z) discard;
         vec2 flow=w.x<0.?vec2(.004,.021):vec2(.008,-.005);
         vec3 broad=texture2D(paint,w*.065-time*flow).rgb-.5;
         vec3 ripple=texture2D(waves,w*.318+time*flow.yx+broad.rr*.054).rgb;
@@ -147,6 +153,15 @@ function current(
           float foam=.66+.213*cos(streak*29.+time*.721);
           lake+=vec3(.067,.115,.191)*smoothstep(2.232,3.79,streak)*foam;
         }
+        else if(under) {
+          // Exposed water lies below the chipped edge. Keep the same
+          // reflected rune light, with a darker bed and short ripples.
+          float r=length(w-opening.xy)/max(.001,opening.z);
+          float wave=cos(32.*r-11.*opening.w+3.*broad.g);
+          float foam=smoothstep(.83,1.,wave)*smoothstep(.21,.59,r);
+          lake=lake*.36+vec3(.003,.029,.047)+vec3(.061,.139,.172)*foam;
+          lake+=vec3(.053,.172,.221)*smoothstep(.72,.91,r);
+        }
         else {
           lake*=1.-.47*smoothstep(5.02,6.229,length(w-fen));
           vec2 uv=(w-snowCenter)/${2 * m.shadows.half}.+.5;
@@ -164,6 +179,7 @@ function current(
   stream.rotation.x = -Math.PI * 0.5
   stream.position.set(bridge.x, bridge.h - 0.939, bridge.z)
   scene.add(pool, stream)
+  const fracture = fenIce(scene, water, opening)
   // Cold air pools under the trees behind the standing stones. Each
   // thin layer fades away if the player walks onto the rear bank.
   const mist = new T.ShaderMaterial({
@@ -203,9 +219,10 @@ function current(
     scene.add(fog)
   }
 
-  return (now: number) => {
+  return (now: number, s: World) => {
     water.uniforms.time.value = (now * 0.001) % 10000
     water.uniforms.night.value = 1 - m.daylight.value
+    fracture(s.iceHole, now, m.daylight.value)
   }
 }
 
@@ -854,7 +871,7 @@ export function landmarks(scene: T.Scene, m: Models, shade: T.Texture, tracks: T
     hollyFar.visible = orchardRange > nearest(groveDetail)
     stand.visible = birchTrees.some((p) => dist(p, eye) < furthest(groveDetail))
     standFar.visible = birchTrees.some((p) => dist(p, eye) > nearest(groveDetail))
-    water(now)
+    water(now, s)
     // Treat the twisted arch as one piece. A circular cutaway through its
     // layered bark would expose the inside as you pass a support. Leave
     // the overhead span alone on the open trail between the two trunks.

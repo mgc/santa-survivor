@@ -1,4 +1,6 @@
 import { pond } from './terrain.ts'
+import type { Vec } from './geometry.ts'
+import type { World } from './world.ts'
 
 // The frozen puddles leave a snow lane between the two starter piles.
 // North is -Z. The ground mesh samples the same contour as the simulation.
@@ -32,12 +34,23 @@ export function iceEdge(x: number, z: number) {
     0.09 * Math.sin(3.2 * x - 2.83 * z)
   )
 }
-export const onPond = (x: number, z: number) =>
-  (x - pond.x) ** 2 + (z - pond.z) ** 2 <= pond.r ** 2
+export const onPond = (x: number, z: number) => (x - pond.x) ** 2 + (z - pond.z) ** 2 <= pond.r ** 2
 export const onIce = (x: number, z: number) => onPond(x, z) || iceEdge(x, z) <= 0
+
+// One fracture per sheet. Keep the exit with the hole until dawn, so a
+// delayed pose or a second slip can't put the rescued elf back in the water.
+export type IceHole = Vec & { at: number; victim: string; exit?: Vec & { at: number } }
+export function freezing(s: World, id: string) {
+  return s.iceHole?.victim === id && !s.iceHole.exit
+}
+export function iceChange(hole: IceHole | null, id: string) {
+  if (hole?.victim === id) return hole.exit?.at ?? hole.at
+}
 
 export const ice = {
   steps: 3,
+  holeRadius: 0.77,
+  fractureTime: 120,
   landing: 230,
   fallTime: 520,
   riseTime: 310,

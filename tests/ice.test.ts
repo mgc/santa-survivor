@@ -5,7 +5,7 @@ import { beforeStep, MotionStream } from '../src/coop/motion.ts'
 import { spawnEnemy } from '../src/game/combat.ts'
 import { hurt } from '../src/game/damage.ts'
 import type { Vec } from '../src/game/geometry.ts'
-import { ice, icePatches, onIce, onPond } from '../src/game/ice.ts'
+import { freezing, ice, icePatches, onIce, onPond } from '../src/game/ice.ts'
 import { target } from '../src/game/interaction.ts'
 import { free, speed } from '../src/game/movement.ts'
 import { stepLength, tune } from '../src/game/rules.ts'
@@ -13,6 +13,7 @@ import { elevation, groundElevation, pond } from '../src/game/terrain.ts'
 import { cabin, spawn, wood } from '../src/game/yard.ts'
 import type { Sled } from '../src/game/world.ts'
 import { snowHeight } from '../src/snow.ts'
+import { replica } from './replica.ts'
 import { Trial } from './simulation.ts'
 
 const [west, east] = icePatches
@@ -61,8 +62,54 @@ test('the fen is level and walkable above the original submerged basin', () => {
   }
 })
 
-test('walking out from the wisp bank gives the same three strides and recovery', () => {
+function plunge(t: Trial) {
+  const p = t.by('a', pond, 0, 8)
+  for (let i = 0; i < 60 && p.hp; i++) travel(t, 0, 1, -1)
+  assert(t.s.iceHole && freezing(t.s, 'a') && !p.hp)
+  assert(onPond(p.x, p.z))
+  return t.s.iceHole
+}
+
+test('the first fall breaks the fen ice and a teammate has to pull the elf out', () => {
   const t = new Trial()
+  t.a.hand = { kind: 'bundle', id: ++t.s.serial, items: ['wisp'] }
+  const hole = plunge(t)
+  const p = t.a
+  assert.equal(p.hand, null)
+  assert.equal(t.s.dropped.at(-1)?.item.kind, 'bundle')
+  assert(!p.slip && !p.vx && !p.vz && !p.iceSteps)
+  assert(!t.s.blood.length && !p.knock)
+  assert.equal(target(p, t.s), undefined)
+  travel(t, 1, 50)
+  t.send('a', 'jump')
+  t.advance(14_000)
+  assert.deepEqual([p.x, p.z, p.y, p.hp], [hole.x, hole.z, 0, 0])
+
+  const q = t.by('b', hole, 0, 1.65)
+  assert.equal(target(q, t.s)?.label, 'Pull Red out')
+  q.vz = -4
+  q.iceSteps = 2.99
+  t.send('b', 'e')
+  t.step(7)
+  assert(q.revive && !q.slip && !q.vz)
+  t.game.input('b', { x: 0, z: 0, yaw: 0, round: t.s.round, seq: ++t.sequence }, t.s.now)
+  t.advance(tune.reviveHold)
+  assert(freezing(t.s, 'a') && !p.hp && !q.revive)
+  t.holdE('b')
+  assert(!freezing(t.s, 'a') && !q.iceSteps)
+  assert.equal(p.hp, 50)
+  assert(hole.exit && hole.exit.x === p.x && hole.exit.z === p.z)
+  assert(Math.hypot(p.x - hole.x, p.z - hole.z) > ice.holeRadius)
+  travel(t, 1, 7)
+  assert(p.vx > 0 && p.iceSteps > 0)
+})
+
+test('after a rescue, crossing the fen gives the same three strides and recovery until dawn', () => {
+  const t = new Trial()
+  const hole = plunge(t)
+  t.by('b', hole, 0, 1.5)
+  t.holdE('b')
+  t.by('b', pond, -6, 3)
   const p = t.by('a', pond, 0, 8)
   const falls: number[] = []
   for (let i = 0; i < 114; i++) {
@@ -73,6 +120,124 @@ test('walking out from the wisp bank gives the same three strides and recovery',
   assert.equal(falls.length, 2)
   assert(Math.abs(pond.z + pond.r - falls[0] - 3 * stepLength(tune.speed)) < 0.4)
   assert(!p.slip && !p.iceSteps && p.z < pond.z - pond.r)
+  assert.equal(p.hp, 50)
+  t.next()
+  assert.equal(t.s.iceHole, null)
+  assert.notEqual(plunge(t).at, hole.at)
+})
+
+test('simultaneous slips open only one hole, and disconnecting does not free the victim', () => {
+  const t = new Trial()
+  for (const id of ['b', 'a']) {
+    const p = t.by(id, pond, id === 'a' ? 1 : -1, 2)
+    p.iceSteps = 2.98
+    p.vz = -5
+  }
+  t.step(8)
+  assert(freezing(t.s, 'a') && t.b.slip && t.b.hp === 100)
+  t.game.disconnect('a', t.s.now)
+  t.game.join('a', t.s.now)
+  travel(t, 1, 30)
+  assert(!t.a.hp && t.a.x === t.s.iceHole?.x && !t.a.vx)
+  t.game.leave('a', t.s.now)
+  assert(t.s.iceHole?.exit)
+  assert.equal(t.game.join('a', t.s.now).hp, 100)
+  assert(!freezing(t.s, 'a'))
+})
+
+test('a slightly earlier guest slip wins even when the host sees their own fall first', () => {
+  const host = new Trial()
+  const guest = new Trial()
+  host.game.localSeat = 'a'
+  guest.game.localSeat = 'b'
+  guest.game.coordinator = false
+  host.step()
+  for (const [t, id, x] of [
+    [host, 'a', 1],
+    [guest, 'b', -1],
+  ] as const) {
+    const p = t.by(id, pond, x, 2)
+    p.vz = -5
+    p.iceSteps = ice.steps - 0.01
+  }
+  const before = beforeStep(guest.s)
+  guest.step(3)
+  host.step(2)
+  assert(host.a.slip && !host.b.slip)
+  const msg = new MotionStream().frame(guest.game, 'b', before)
+  assert(msg?.pose?.slip?.pond && msg.pose.slip.at < host.a.slip.at)
+  new MotionStream().receive(host.game, msg, 'a')
+  host.step(6)
+  assert(freezing(host.s, 'b') && host.a.hp === 100 && host.a.slip)
+  assert.equal(guest.s.iceHole, null)
+})
+
+test('a slip that coasts over the bank breaks the ice within reach of dry snow', () => {
+  const t = new Trial()
+  const p = t.by('a', pond, 0, pond.r - 0.24)
+  p.iceSteps = ice.steps - 0.01
+  p.vz = 5
+  t.step(2)
+  assert(p.slip?.pond && !onPond(p.x, p.z))
+  t.step(5)
+  const hole = t.s.iceHole
+  assert(hole && freezing(t.s, 'a'))
+  assert(Math.hypot(hole.x - pond.x, hole.z - pond.z) + ice.holeRadius <= pond.r + 1e-6)
+  const helper = t.by('b', pond, 0, pond.r + 0.6)
+  assert(!onIce(helper.x, helper.z))
+  t.holdE('b')
+  assert(hole.exit && p.hp === 50)
+})
+
+test('falling in as the last standing elf follows the usual defeat rule', () => {
+  const solo = new Trial(1)
+  solo.ok('a', 'solo')
+  plunge(solo)
+  assert.equal(solo.s.phase, 'defeat')
+  const crew = new Trial()
+  plunge(crew)
+  assert.equal(crew.s.phase, 'working')
+  hurt(crew.s, crew.b, 100)
+  crew.step()
+  assert.equal(crew.s.phase, 'defeat')
+})
+
+test('a late join or an old motion packet cannot undo the plunge or the rescue', () => {
+  const t = new Trial()
+  const peer = replica(t.game)
+  const sender = new MotionStream()
+  const stale = sender.frame(t.game, 'a', beforeStep(t.s))!
+  const hole = plunge(t)
+  const incoming = peer.sync()
+  const late = peer.join()
+  for (const s of [incoming, late]) {
+    assert(freezing(s, 'a') && !s.players.a.hp)
+    assert.equal(s.players.a.x, hole.x)
+    assert.equal(s.players.a.z, hole.z)
+  }
+  const stream = new MotionStream()
+  stream.receive(t.game, stale, 'a')
+  assert.equal(t.a.z, hole.z)
+  const trapped = sender.frame(t.game, 'a', beforeStep(t.s))!
+  t.by('b', hole, 0, 1.4)
+  t.holdE('b')
+  stream.receive(t.game, trapped, 'a')
+  assert.deepEqual([t.a.x, t.a.z], [hole.exit!.x, hole.exit!.z])
+  for (const s of [peer.sync(), peer.join()]) {
+    assert(!freezing(s, 'a') && s.players.a.hp === 50)
+    assert.deepEqual([s.players.a.x, s.players.a.z], [t.a.x, t.a.z])
+  }
+  assert.equal(peer.commits, 2)
+  // A later trap on solid ground takes precedence over the old exit,
+  // including for a newcomer who has never seen either pose.
+  t.advance(2000)
+  t.by('a', east, 0, 0)
+  trap(t, east)
+  t.step()
+  assert(t.a.trap)
+  for (const s of [peer.sync(), peer.join()]) {
+    assert.deepEqual([s.players.a.x, s.players.a.z], [t.a.x, t.a.z])
+  }
 })
 
 test('a sharp turn and a release keep entry momentum on ice, with normal grip on the snow', () => {

@@ -1,4 +1,6 @@
 import { canChop, chopTimber } from './felling.ts'
+import { pullOut } from './fen.ts'
+import { freezing } from './ice.ts'
 import { timberTarget, timberById } from './timber.ts'
 import { bearing, dist, type Vec } from './geometry.ts'
 import { canStow, isToy, itemName, ingredients } from './items.ts'
@@ -293,6 +295,7 @@ export function updateRevive(p: Elf, s: World) {
   if (s.now - hold.at < tune.reviveHold) return
   p.revive = null
   markUse(p, s.now, null)
+  if (freezing(s, friend.id)) pullOut(s, p, friend)
   friend.hp = 50
   friend.knock = null
   friend.healAt = s.now
@@ -322,7 +325,10 @@ export function target(p: Elf, s: World): Target | undefined {
   const helping = p.revive && s.players[p.revive.id]
   const friend =
     helping && canRevive(p, helping, s) ? helping : online(s).find((q) => canRevive(p, q, s))
-  if (friend) return { kind: 'revive', pos: friend, elf: friend, label: 'Revive ' + friend.name }
+  if (friend) {
+    const label = freezing(s, friend.id) ? 'Pull ' + friend.name + ' out' : 'Revive ' + friend.name
+    return { kind: 'revive', pos: friend, elf: friend, label }
+  }
   if (above(s, p)) return
   if (p.hand?.kind === 'barrel') {
     const pos = placement(p, s)!

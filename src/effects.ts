@@ -275,6 +275,11 @@ export function effects(s: T.Scene) {
         for (const d of state.defenses)
           if (d.kind === 'trap' && now - d.fireAt < 510 && changed('trap' + d.id, d.fireAt))
             sounds.play('strike', 0.24 * close(d), 0.85, pan(d), 0, 0, 0.31)
+        const hole = state.iceHole
+        if (hole && !hole.exit && now - hole.at < 550 && changed('ice-break', hole.at)) {
+          const hear = 1 - T.MathUtils.smoothstep(dist(me, hole), 14, 36)
+          sounds.play('ice-break', 0.58 * close(hole) * hear, 1, pan(hole))
+        }
         for (const p of people) {
           const vol = close(p),
             y = elevation(p.x, p.z) + p.y
@@ -300,7 +305,12 @@ export function effects(s: T.Scene) {
           // Use the confirmed fall time so replaying a predicted step
           // cannot trigger the landing twice.
           const slip = state.players[p.id]?.slip
-          if (slip && now - slip.at < ice.landing && changed('slip' + p.i, slip.at)) {
+          if (
+            slip &&
+            (!slip.pond || hole) &&
+            now - slip.at < ice.landing &&
+            changed('slip' + p.i, slip.at)
+          ) {
             rustle(0.18 * vol, pan(p), 1.29)
             const delay = (ice.landing - (now - slip.at)) / 1000
             sounds.play('wallop', 0.31 * vol, 1.24, pan(p), delay, 0, 0.33)

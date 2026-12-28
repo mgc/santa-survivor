@@ -49,6 +49,7 @@ clips = {
     'axe-swing': (.18, .34, 0),
     'sled': (0, .75, .5),
     'ice-creak': (.56, .73, 0),
+    'ice-break': (.83, .92, 0),
     'ominous': (.02, .79, 0),
     'wolf-bite': (.195, .90, 0),
     'bear-bite': (.171, .89, 0),
@@ -73,6 +74,7 @@ clips = {
 ends = {
     'axe-swing': .382,
     'ice-creak': 2.78,
+    'ice-break': 2.05,
     'timber-split': 2.172, 'timber-strain': 2.52, 'timber-rush': 1.62,
     'timber-crash': 2.101, 'timber-snow': 1.38,
     'wolf-fall': .94, 'wolf-whine': 2.16, 'elf-cry': 1.02,

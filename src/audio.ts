@@ -36,6 +36,7 @@ const names = [
   'rack',
   'sled',
   'ice-creak',
+  'ice-break',
   'snarl',
   'caw',
   'caw-rough',
@@ -177,6 +178,7 @@ export function audio() {
     const clip = cache.get(name)
     if (!clip || offset >= clip.duration) return
     const priority =
+      name.startsWith('ice-') ||
       name.startsWith('timber-') ||
       name === 'powder' ||
       name === 'stomp' ||

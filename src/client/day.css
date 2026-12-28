@@ -782,6 +782,16 @@
   background: #771c0ff2;
   box-shadow: inset 0 0 0 1px #ffbf75;
 }
+#danger.freezing {
+  background: radial-gradient(ellipse 73% 68%, transparent 43%, #88ddff70 76%, #e8fbff 107%);
+  box-shadow: inset 0 0 6vw #c5f5ff;
+}
+#warning.freezing,
+#labels .freezing {
+  background: linear-gradient(#174269, #0c2946);
+  color: #e3fbff;
+  box-shadow: 0 0 0 1px #91eaff, 0 1px 10px #00345c88;
+}
 #boss {
   min-width: min(23.5rem, 34vw);
 }

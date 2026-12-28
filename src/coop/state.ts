@@ -1,6 +1,7 @@
 import { Counter } from '@automerge/automerge'
 import { ingredientIds, type Ingredient } from '../game/items.ts'
-import { newElf, pin, type Elf } from '../game/player.ts'
+import { newElf, pin, stopAt, type Elf } from '../game/player.ts'
+import { iceChange } from '../game/ice.ts'
 import type { Enemy, World } from '../game/world.ts'
 import type { Shift } from '../game/shift.ts'
 import { match, toysOutsideMill } from '../game/orders.ts'
@@ -385,8 +386,11 @@ export class Projection {
       // the derived seat height and runner velocity along with the claim.
       if (p.sled && p.sled !== q.sled) dismount(s, p)
       if ((dawn || !prev) && w.trial) positionForPractice(p, w.trial.kind)
-      // Poses normally belong to their seat. A knockdown transfers the
-      // landing once, even when the unreliable motion stream arrives late.
+      // Poses normally belong to their seat. Apply each shared landing
+      // once. A new trap or knockdown takes priority over an old rescue.
+      const hole = w.iceHole
+      if (hole?.victim === q.id && (first || iceChange(hole, q.id) !== iceChange(s.iceHole, q.id)))
+        stopAt(p, hole.exit ?? hole)
       if (q.knock && p.knock?.id !== q.knock.id)
         Object.assign(p, q.knock.to, { vx: 0, vy: 0, vz: 0, y: 0 })
       if (q.trap && q.trap.until > now && q.trap.until !== p.trap?.until) pin(p, q.trap)
@@ -426,6 +430,7 @@ export class Projection {
     Object.assign(s, w, { players, barrels, sleds: s.sleds, enemies, now, parked })
     // Rooms created before archery or tree felling can lack these collections.
     s.arrows = w.arrows ?? {}
+    s.iceHole = w.iceHole ?? null
     s.timber = w.timber ?? {}
     s.axeStrokes = w.axeStrokes ?? {}
     readSleds(s, w.sleds, doc.placed)

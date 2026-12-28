@@ -1,7 +1,7 @@
 import { keyName } from './keys.ts'
 import { forest, routes, west, east, type Patch, patches } from '../game/yard.ts'
 import { dist, type Vec } from '../game/geometry.ts'
-import { icePatches } from '../game/ice.ts'
+import { freezing, icePatches } from '../game/ice.ts'
 import type { Elf } from '../game/player.ts'
 import { type World, online } from '../game/world.ts'
 import { branches, destination, places, type Destination } from './guide.ts'
@@ -149,6 +149,7 @@ export function mapView(s: World, p: Elf, where?: Destination) {
         q.i +
         '" title="' +
         q.name +
+        (freezing(s, q.id) ? ' · Freezing' : '') +
         '">' +
         (p.i === q.i ? icon('arrow') : '') +
         '</span>',
