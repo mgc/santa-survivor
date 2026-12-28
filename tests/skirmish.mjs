@@ -21,8 +21,9 @@ import { target } from '../src/game/interaction.ts'
 import { mittenDelay } from '../src/game/duel.ts'
 import { slapTarget } from '../src/game/slap.ts'
 import { clear, free } from '../src/game/movement.ts'
+import { iceEdge } from '../src/game/ice.ts'
 import { clamp, forward } from '../src/game/geometry.ts'
-import { evade } from './scripted-fight.ts'
+import { evade, rallyOnSnow } from './scripted-fight.ts'
 
 const letters = ['w', 'wd', 'd', 'ds', 's', 'sa', 'a', 'aw']
 const boss = (s) => s.enemies.find((e) => e.kind === 'santa')
@@ -143,7 +144,8 @@ export function dodge(a, threat, target, record, radius) {
     const reach = attackSpec(threat).reach + lungeReach
     if (dist(p, threat) > reach + 0.24) return p
     const retreat = position(threat, forward(bearing(threat, p)), reach + 0.75)
-    if (clear(p, retreat, undefined, s, undefined, 0.32)) return retreat
+    if (iceEdge(retreat.x, retreat.z) > 0.8 && clear(p, retreat, undefined, s, undefined, 0.32))
+      return retreat
   }
   return evade(p, s, threat, target, radius)
 }
@@ -172,6 +174,7 @@ export async function fight(a, b, record) {
   }
   // Draw the charge through the lane before circling for the first strike.
   if (santa.z < 0.5) goal = { x: a.i % 2 ? -8.22 : -4.78, z: 5.6 }
+  else goal = rallyOnSnow(goal)
   const afterCoal = s.flashes.some((f) => f.kind === 'coal')
   if (assist) {
     goal = friend

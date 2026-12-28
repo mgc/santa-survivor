@@ -33,6 +33,9 @@ import { designs } from '../src/game/designs.ts'
 
 // Leave a lane between the chute and the paper table for the courier.
 export const ironSpot = { x: mill.x + 1.18, z: mill.z + 1.39 }
+// Keep both waiting elves on the strip of snow above the workshop ice.
+export const guardSpot = { x: 17.5, z: 3.2 }
+const reserveSpot = { x: 11, z: 2.7 }
 const left = (a) => a.s.deadline - a.s.now
 function initial(t) {
   t.change((s, crew) => {
@@ -72,7 +75,7 @@ function initial(t) {
   t.pose(0, -8, -18)
   t.pose(1, -2, -4)
   t.pose(2, ironSpot.x, ironSpot.z, mill)
-  t.pose(3, 17, 5.3, east)
+  t.pose(3, guardSpot.x, guardSpot.z, east)
   t.advance(t.s.deadline - t.s.now - 86000)
 }
 
@@ -104,14 +107,11 @@ async function wisp(a, record, prefix, count) {
   record.pack = a.s.enemies.filter((e) => e.kind === 'wolf' && dist(e, wolf) < 7).map((e) => e.id)
   console.log(prefix, 'Fen', record.fen, 'wolf', dist(a.p, wolf))
   const chase = (record.chase = [])
-  for (const [name, point] of [
-    ['stones', a.p],
-    ['trail', { x: 39, z: -24 }],
-    ['gate', east],
+  for (const [name, next] of [
+    ['stones', { x: 39, z: -24 }],
+    ['trail', east],
+    ['gate', { x: 10, z: 1.2 }],
   ]) {
-    // Run backwards while watching the wolf. Turning all the way around
-    // between checkpoints leaves the courier standing in the next bite.
-    if (point !== a.p) await walkTo(a, point, 0.62, false)
     const pup = () => nearestHunter(a, record)
     const gap = () => dist(a.p, pup())
     await face(a, pup())
@@ -125,11 +125,15 @@ async function wisp(a, record, prefix, count) {
     await face(a, pup())
     const { id, x, z } = pup()
     chase.push({ where: name, remaining: left(a), gap: gap(), id, x, z })
-    await shot(a, prefix + '-chase-' + name)
     console.log(prefix, name, 'gap', gap(), 'left', left(a))
+    // Keep running backwards while Chromium saves the frame. Waiting
+    // for the screenshot leaves the courier standing in the next bite.
+    if (name === 'gate') record.atGate = left(a)
+    await Promise.all([
+      shot(a, prefix + '-chase-' + name),
+      walkTo(a, next, name === 'gate' ? 0.57 : 0.62, false),
+    ])
   }
-  record.atGate = left(a)
-  await walkTo(a, { x: 10, z: 1.2 }, 0.57, false)
   await store(a)
   record.atChest = left(a)
   console.log(prefix, 'wisp at chest with', record.atChest, 'left')
@@ -166,7 +170,7 @@ async function spend(a, record, prefix, count) {
     record.repaid = { ...paid, seconds }
     record.madeUp = left(a)
     await shot(a, 'robot-paid')
-    await walkTo(a, { x: 11, z: 6.3 })
+    await walkTo(a, reserveSpot)
     await face(a, mill)
   } else {
     await make(a, 'barricade')
@@ -175,7 +179,7 @@ async function spend(a, record, prefix, count) {
     assert.equal(a.s.stock.wood, 0)
     // Keep the kit behind Gold until Blue is through. Standing in the
     // narrow gate would block both shells and draw the wolf onto Red.
-    await walkTo(a, { x: 11, z: 6.3 })
+    await walkTo(a, reserveSpot)
     await face(a, east)
     await until(() => !!record.atGate, 55000, 'east gate approach')
     await until(() => !!record.shot, 17000, 'guard at the east gate')
@@ -359,7 +363,7 @@ async function consequence(d, report, record, prefix) {
     // damage from Red's page while Gold moves into a clear view.
     await Promise.all([
       (async () => {
-        await walkTo(gold, { x: 15.4, z: 5 })
+        await walkTo(gold, { x: 15.4, z: 2.7 })
         await face(gold, pos)
       })(),
       (async () => {
