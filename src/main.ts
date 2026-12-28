@@ -37,7 +37,13 @@ import { timberShock } from './game/timber.ts'
 import { defaultPitch, Follow } from './camera.ts'
 import { build, loadModels } from './scene.ts'
 import { frameCheck } from './frame-check.ts'
-import { graphicsWarning, isSoftwareRenderer, rendererName } from './graphics.ts'
+import {
+  GraphicsRate,
+  graphicsWarning,
+  highPixelRatio,
+  isSoftwareRenderer,
+  rendererName,
+} from './graphics.ts'
 
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)')
 const canvas = el<HTMLCanvasElement>('#yard'),
@@ -51,14 +57,65 @@ const canvas = el<HTMLCanvasElement>('#yard'),
 const scene = new T.Scene(),
   follow = new Follow(),
   camera = follow.camera
-const hud = createHud(camera, press, menuChanged)
+const lowPreference = 'santa-survivor:low-graphics'
+const rate = new GraphicsRate()
+let watchWelcome = false
+const graphics = {
+  low: false,
+  choose(low: boolean) {
+    watchWelcome = false
+    // Only remember an explicit choice. Enabling acceleration and relaunching
+    // the browser should restore High after an automatic fallback.
+    try {
+      if (low) localStorage.setItem(lowPreference, 'yes')
+      else localStorage.removeItem(lowPreference)
+    } catch {
+      // A private window can still change quality for this game.
+    }
+    selectGraphics(low)
+  },
+}
+const hud = createHud(camera, press, menuChanged, graphics)
 const { toast } = hud
 let renderer: T.WebGLRenderer
 let check: ReturnType<typeof frameCheck> | undefined
 function resize() {
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 1.35))
+  rate.reset()
+  renderer.setPixelRatio(
+    graphics.low ? rate.lowPixelRatio(innerWidth, innerHeight) : highPixelRatio(),
+  )
   renderer.setSize(innerWidth, innerHeight)
   follow.resize(innerWidth, innerHeight)
+}
+function selectGraphics(low: boolean) {
+  if (low === graphics.low) return
+  graphics.low = low
+  el('#low-graphics').hidden = !low
+  for (const button of document.querySelectorAll<HTMLButtonElement>('[data-graphics]'))
+    button.setAttribute('aria-pressed', String((button.dataset.graphics === 'low') === low))
+  resize()
+  check?.restart()
+  if (art) void applyGraphics()
+}
+async function applyGraphics() {
+  try {
+    await art.setLow(graphics.low)
+  } catch (error) {
+    // The optional chunk can disappear during a deployment. Leave the room
+    // and High renderer usable if the first attempt to load it fails.
+    console.warn('Could not load Low graphics', error)
+    if (graphics.low) {
+      graphics.choose(false)
+      toast('Low mode unavailable · Reload the game to retry')
+    }
+  }
+}
+function warn(issue: 'software' | 'slow') {
+  watchWelcome = false
+  selectGraphics(true)
+  const panel = graphicsWarning(issue, graphics)
+  if (check) check.panel.prepend(panel)
+  else document.body.append(panel)
 }
 let room: Session | undefined, state: World | undefined, art: Awaited<ReturnType<typeof build>>
 let last = performance.now(),
@@ -367,6 +424,12 @@ invite.onclick = () => {
 }
 addEventListener('keydown', (e) => {
   if (!interruption.hidden || e.ctrlKey || e.altKey || e.metaKey || !connected) return
+  if (
+    e.target instanceof Element &&
+    e.target.closest('#graphics-warning, #low-graphics') &&
+    /^(Space|Enter)$/.test(e.code)
+  )
+    return
   const dialog = openDialog()
   // The screen behind Controls may still be visible until the next frame.
   // Start keyboard navigation at the selector, even during that transition.
@@ -478,6 +541,7 @@ addEventListener('keyup', (e) => {
 })
 addEventListener('blur', clear)
 document.addEventListener('visibilitychange', () => {
+  rate.reset()
   if (document.hidden) clear()
 })
 
@@ -654,6 +718,7 @@ function snapshot(s: World) {
   received = performance.now()
   check?.packet(received, s.now)
   const prev = state
+  if (s.phase !== prev?.phase) rate.reset()
   if (coast && !s.sleds.some((v) => v.gliding && driver(v) === me.id)) coast = false
   state = s
   if (
@@ -724,6 +789,16 @@ function frame(time: number) {
   const steering = prediction.local.sled && follow.yaw !== sentYaw
   if (live(s) && (steering || time - sent >= 1000 / tune.hz - 1)) send()
   if (time < fadeUntil) return
+  // Keep the /check/ resolution passes fixed. During a shift High has no
+  // frame monitor and only the explicit controls can switch quality.
+  if ((graphics.low ? !check : watchWelcome && s.phase === 'waiting') && !document.hidden) {
+    const action = rate.frame(time, graphics.low)
+    if (action === 'low') warn('slow')
+    if (action === 'resize') {
+      const ratio = rate.lowPixelRatio(innerWidth, innerHeight)
+      if (ratio !== renderer.getPixelRatio()) renderer.setPixelRatio(ratio)
+    }
+  }
   const people = lifts.update(prediction.advance(control(), dt), dt, now)
   const local = (people[0] = anticipation.show(people[0], now))
   if (local.hand?.kind === 'bow') local.angle = bowAngle()
@@ -765,7 +840,7 @@ function frame(time: number) {
   hud.update(s, local, people.slice(1), now, time)
   if (s.drill) drill(s, local, now)
   const active = art.update(view, people, now, dt, camera, hud.guide)
-  if (active) renderer.render(active, camera)
+  if (active) art.render(active, camera)
   // The warm-up draw has no crew or lobby yet. Reveal the canvas and HUD
   // together only after rendering the first connected frame.
   if (canvas.hidden) {
@@ -888,15 +963,20 @@ async function boot() {
     interruption.hidden = true
     if (connected) toast('Workshop restored')
   })
-  resize()
-  window.addEventListener('resize', resize)
   const gpu = rendererName(renderer.getContext())
-  if (import.meta.env.MODE === 'check') check = frameCheck(renderer, gpu)
-  if (isSoftwareRenderer(gpu)) {
-    const warning = graphicsWarning('software')
-    if (check) check.panel.prepend(warning)
-    else document.body.append(warning)
+  const software = isSoftwareRenderer(gpu)
+  let low = software
+  try {
+    low ||= localStorage.getItem(lowPreference) === 'yes'
+  } catch {
+    // Renderer detection also works without storage.
   }
+  if (low) selectGraphics(true)
+  else resize()
+  window.addEventListener('resize', resize)
+  if (import.meta.env.MODE === 'check') check = frameCheck(renderer, gpu, graphics)
+  if (software) warn('software')
+  else if (!graphics.low) watchWelcome = true
   // Reading shader logs on first use forces a GPU round trip, even after compileAsync.
   // Keep diagnostics in development and the graphics-check build.
   if (import.meta.env.MODE === 'production') renderer.debug.checkShaderErrors = false
@@ -921,12 +1001,22 @@ async function boot() {
   }
 }
 async function prepareYard(models: ReturnType<typeof loadModels>) {
-  art = await build(scene, renderer, camera, await models, (fraction) => {
-    progress.value = 61 + Math.round(14 * fraction)
-  })
+  art = await build(
+    scene,
+    renderer,
+    camera,
+    await models,
+    (fraction) => {
+      progress.value = 61 + Math.round(14 * fraction)
+    },
+    undefined,
+    graphics.low,
+  )
+  // The warning is interactive while the models load.
+  await applyGraphics()
   progress.value = 84
   art.prepare(camera)
-  renderer.render(scene, camera)
+  if (!graphics.low) renderer.render(scene, camera)
   progress.value = 92
 }
 boot().catch((error) => {

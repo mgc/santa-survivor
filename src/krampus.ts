@@ -92,7 +92,7 @@ export function krampus(m: Models, parent: T.Group, hand?: T.Vector3) {
   const body = new T.Group()
   body.rotation.order = 'YXZ'
   parent.add(body)
-  const { bind, sew } = costume(parent)
+  const { bind, sew } = costume(parent, m)
   const cape = bind(m.make('YuleMantle', body), 'coat')
   const hood = m.make('YuleHood', body, 0, 5.519, -0.612)
   const beard = bind(hood, 'beard')

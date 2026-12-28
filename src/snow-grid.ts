@@ -9,6 +9,8 @@ export const side = 18
 export const stride = across * dense + 1
 const count = stride * (dense + 1)
 
+export const coarseStep = 6
+
 // Put all triangles for one square together. Consecutive squares can
 // then share a draw range, even when their neighbours use another LOD.
 function topology(step: number) {
@@ -17,9 +19,10 @@ function topology(step: number) {
     const index = (x: number, z: number) => z * stride + column * dense + x
     for (let z = 0; z < dense; z += step)
       for (let x = 0; x < dense; x += step) {
-        if (step === 1) {
+        if (step === 1 || step === coarseStep) {
           const i = index(x, z)
-          indices.push(i, i + stride, i + 1, i + stride, i + stride + 1, i + 1)
+          const j = i + step * stride
+          indices.push(i, j, i + step, j, j + step, i + step)
           continue
         }
         // Keep all perimeter vertices, including at a coarse/fine join.
@@ -104,6 +107,22 @@ export function snowGrid(scene: T.Scene, surface: T.Material, icy: T.Material) {
     }
   }
 
+  // A single resolution can join adjacent squares directly. Keep the
+  // same height and ice attributes so collisions and rendering agree.
+  let coarse: T.BufferAttribute | undefined
+  let simple = false
+  function setLow(materials?: { snow: T.Material; ice: T.Material }) {
+    simple = !!materials
+    if (simple) coarse ??= topology(coarseStep)
+    for (const { tiles } of rows) {
+      for (const { mesh } of tiles) {
+        mesh.material = mesh.geometry.hasAttribute('margin')
+          ? (materials?.ice ?? icy)
+          : (materials?.snow ?? surface)
+      }
+    }
+  }
+
   const frustum = new T.Frustum()
   const projection = new T.Matrix4()
   function update(camera: T.Camera) {
@@ -119,7 +138,7 @@ export function snowGrid(scene: T.Scene, surface: T.Material, icy: T.Material) {
           run = undefined
           continue
         }
-        const index = distance < 27 ** 2 ? high : low
+        const index = simple ? coarse! : distance < 27 ** 2 ? high : low
         const length = index.count / across
         if (run && run.material === mesh.material && run.geometry.index === index) {
           run.geometry.drawRange.count += length
@@ -132,5 +151,5 @@ export function snowGrid(scene: T.Scene, surface: T.Material, icy: T.Material) {
       }
     }
   }
-  return { rows, finish, update }
+  return { rows, finish, update, setLow }
 }

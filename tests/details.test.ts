@@ -1043,3 +1043,59 @@ test('every elf and held item grow 50% in the cabin and return to yard size on e
     }
   }
 })
+
+test('Low reduces the shipped meshes without crossing live suit joints and restores High', async () => {
+  const { visitor } = await import('../src/visitor.ts')
+  const { lowGraphics } = await import('../src/low-graphics.ts')
+  const scene = new T.Scene()
+  const mist = new T.FogExp2(0xddeeff)
+  scene.fog = mist
+  const models = new Models()
+  models.meshes = new Map(m.meshes)
+  models.sun.castShadow = true
+  visitor(scene, models)
+  const suit = scene.getObjectByName('YuleSuit') as T.Mesh
+  const original = suit.geometry.index!
+  const panel = suit.geometry.getAttribute('panel')
+  const indices = new Map(Array.from(models.meshes, ([k, g]) => [k, g.index]))
+  const renderer = { shadowMap: { enabled: true } } as T.WebGLRenderer
+  const camera = new T.PerspectiveCamera(54, 16 / 9, 0.055, 295)
+  models.needles.anisotropy = 2
+  const mode = await lowGraphics(renderer, scene, camera, models, {
+    maps: {
+      tracks: new T.Texture(),
+      shade: new T.Texture(),
+      frost: new T.CanvasTexture(canvas as unknown as HTMLCanvasElement),
+    },
+    setLow() {},
+  })
+  try {
+    mode.select(true)
+    assert(!renderer.shadowMap.enabled && !models.sun.castShadow)
+    assert(camera.far < 60)
+    assert.strictEqual(scene.fog!.color, mist.color)
+    assert.strictEqual(models.geometry('BlueSpruce').index, indices.get('BlueSpruce'))
+    assert.equal(models.needles.anisotropy, 2)
+    assert(models.geometry('Eaves').index!.count < indices.get('Eaves')!.count / 5)
+    const reduced = suit.geometry.index!
+    assert(reduced.count > 0 && reduced.count < original.count / 3)
+    const joints = new Set<number>()
+    for (let i = 0; i < reduced.count; i += 3) {
+      const joint = panel.getX(reduced.getX(i))
+      assert.equal(panel.getX(reduced.getX(i + 1)), joint)
+      assert.equal(panel.getX(reduced.getX(i + 2)), joint)
+      joints.add(joint)
+    }
+    assert.equal(joints.size, 9)
+    mode.select(false)
+    mode.select(true)
+    assert.strictEqual(suit.geometry.index, reduced)
+  } finally {
+    mode.select(false)
+  }
+  assert(renderer.shadowMap.enabled && models.sun.castShadow)
+  assert.equal(camera.far, 295)
+  assert.strictEqual(scene.fog, mist)
+  assert.strictEqual(suit.geometry.index, original)
+  for (const [key, index] of indices) assert.strictEqual(models.geometry(key).index, index)
+})

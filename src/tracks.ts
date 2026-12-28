@@ -111,9 +111,16 @@ export function tracks(renderer: T.WebGLRenderer, scene: T.Scene, step: (p: Elf)
     renderer.setRenderTarget(null)
     renderer.setClearColor(c, a)
   }
-  reset()
+  // Allocate on the first prepare or quality selection. A Low start
+  // never needs the 4096² footprint target.
   return {
     texture: field.texture,
+    dispose: () => field.dispose(),
+    setLow(low: boolean) {
+      const size = low ? 1024 : 4096
+      field.setSize(size, size)
+      reset()
+    },
     prepare() {
       spray.prepare()
       brush.count = 1

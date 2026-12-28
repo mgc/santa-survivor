@@ -487,9 +487,29 @@ input {
   font: 0.79rem monospace;
   user-select: text;
 }
+.graphics-options {
+  display: flex;
+  align-items: center;
+  gap: 0.38em;
+  margin: 0.6em 0;
+  font-weight: bold;
+}
+.graphics-options button[data-graphics] {
+  margin: 0;
+  font-size: inherit;
+  line-height: 1.25;
+  height: 2em;
+  padding: 0.24em 0.75em;
+}
+.graphics-options button[data-graphics][aria-pressed="true"] {
+  color: #17232c;
+  background: var(--gold);
+  border-color: var(--ivory);
+  text-shadow: none;
+}
 #graphics-warning {
   z-index: 20;
-  --top: calc(var(--inset) + 2.78rem);
+  --top: calc(var(--inset) + 3.73rem);
   position: fixed;
   top: var(--top);
   left: var(--inset);
@@ -503,6 +523,9 @@ input {
     sans-serif;
   text-shadow: 0 1px 2px #001326;
   user-select: text;
+}
+main:has(#modal:not([hidden])) ~ :is(#frame-check, #graphics-warning) {
+  display: none;
 }
 #graphics-warning.unavailable {
   top: 50%;

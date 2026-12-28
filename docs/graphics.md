@@ -1,10 +1,10 @@
 # Graphics lab
 
-[Open the comparison](../evidence/graphics/index.html) · [Walk around in 3D](#walk-around-in-3d) · [Rendering notes](#how-the-light-reaches-a-pixel) · [Measurements](#measurements) · [Reproduce the comparison](#reproducing-the-comparison) · [TODO](#todo)
+[Open the comparison](../evidence/graphics/index.html) · [Walk around in 3D](#walk-around-in-3d) · [Low mode](#low-graphics-mode) · [Rendering notes](#how-the-light-reaches-a-pixel) · [Measurements](#measurements) · [Reproduce the comparison](#reproducing-the-comparison) · [TODO](#todo)
 
 What can we light ahead of time? The sun always points in the same direction and the workshop stays put. Its roof disappears as the camera passes through it. The elves move, the snow takes footprints and the tree lights up one delivery at a time. The lab uses that split to give metal, wool, ice and needles distinct responses to light while keeping the moving parts responsive.
 
-The current renderer reflects the crew, Santa’s coat and moving lights in the workshop ice. Lanterns cast short shadows across the trail, and the cannon and Santa’s coal light the snow. The northern lights keep their original colours and motion. The gallery and measurement tables below preserve the earlier comparison.
+On High the renderer reflects the crew, Santa’s coat and moving lights in the workshop ice. Lanterns cast short shadows across the trail, and the cannon and Santa’s coal light the snow. The northern lights keep their original colours and motion. The gallery and measurement tables below preserve the earlier comparison.
 
 ## Compare the scenes
 
@@ -36,6 +36,31 @@ Open `graphics-playground.html` directly in a WebGL 2 browser. The file contains
 - Change the time of day or weather in the toolbar. **Space** pauses, **.** advances a paused scene by 1/60 second, **R** resets the scene and **H** hides the controls.
 
 The playground calls the scene builders directly. It shares the camera, walking physics and preset world state, and omits sound, networking and the game HUD. The second context loads on first use and takes extra memory. Only the selected renderer draws. Both canvases request multisampling. The browser determines the sample count. The live meter gives a short local reading. The [recorded comparison](#measurements) uses two separate production builds.
+
+## Low graphics mode
+
+Press **H** and use **Graphics → High / Low** beside the input selector. The same buttons appear on the graphics acceleration warning. In Low, click **🥔 Low Graphics Mode** by Invite to open Controls. Quality is local to the player. The game keeps the room, camera, simulation, inventory and clock running through a switch. Local tracks in the snow clear when the footprint buffer changes size.
+
+[Startup](../src/main.ts) checks the renderer on the game's WebGL 2 context before preparing the scene. Known software renderers start in Low. A generic name gets the normal High start. After a one-second warmup the [frame counter](../src/graphics.ts) needs two consecutive one-second windows below 20 FPS on the visible welcome screen to switch. Resizing, hiding the tab or changing phase restarts the sample. A slow fight cannot automatically switch a High player to Low.
+
+Automatic choices expire on reload so enabling acceleration can restore High. Choosing Low explicitly saves the preference in this browser. Choosing High clears it and prevents another automatic switch in this session. Browsers that disable WebGL 2 entirely still need to enable it and reload.
+
+| Rendering work | High | Low |
+|---|---|---|
+| 3D view | Window size at up to 1.35× device scale | One sample per pixel, starting at the pixel count of 480 × 270 |
+| Visibility | 295 m far plane and weather haze | Fog from 21 to 40 m and a 41 m far plane |
+| Forest | Full trees and distant cards | The existing spruce cards at all distances, with foreground cutaways |
+| Models and terrain | Original index buffers and near snow detail | Fewer triangles from the same vertices, with coarser snow and ice |
+| Lighting | Sun shadows, ice reflections and material detail | Baked lighting, reduced surface shading, small contact shadows and visible ice edges |
+| Effects | Snowfall, delivery tree wires and lights | No falling snow or light strings, with delivery progress lights and attack cues retained |
+
+Only Low adjusts its pixel budget while playing. Two seconds below 25 FPS step the resolution down. Six seconds above 48 FPS step it up. The range is equivalent to 256 × 144 through 864 × 486, preserving aspect ratio and leaving the HUD at native resolution. The optional `/check/` page holds the resolution fixed for each measurement and starts again when quality changes.
+
+The [Low renderer](../src/low-graphics.ts) loads with the first Low request. It uses the existing meshoptimizer dependency once to select smaller triangle lists. It treats moving costume panels separately and leaves the source geometry for tree cutting and atlas baking intact. High reuses the original buffers, textures, fog and multisampled canvas. There are no extra model or texture downloads.
+
+### Testing Low
+
+Build with `pnpm build` first. `pnpm test:graphics` checks the warning, automatic fallback, override and recovery. `pnpm test:graphics-low` runs Chromium with `--disable-gpu` and records 8.5-second frame samples in a private room and a Santa drill. Look in `.work/evidence/graphics-low/` for screenshots and `frames.json`. The reported drawing size is the size at the end of each sample. Set `GRAPHICS_HEIGHT=720` for a smaller window or use `GRAPHICS_LOW=1 pnpm test:practice` to check Low on an accelerated browser.
 
 ## How the light reaches a pixel
 

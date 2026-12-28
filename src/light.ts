@@ -8,6 +8,7 @@ import { glow, mix, random, sunLayer, type Models } from './models.ts'
 import { lampShader, trailShader } from './lamp-light.ts'
 import { turbulence } from './noise.ts'
 import { shadowSize } from './scene-draw.ts'
+import { highPixelRatio } from './graphics.ts'
 
 // Intersect a direction in world space with a shallow layer of clouds.
 // Wind moves this horizontal field over the valley. Longitude is used
@@ -281,7 +282,13 @@ export function lighting(s: T.Scene, renderer: T.WebGLRenderer, m: Models) {
   // PCF reads only the native depth texture. Pair it with a renderable
   // R8 attachment. Even the larger map stays within the original budget
   // with a four-byte depth allocation. Avoid reallocating on each resize.
-  const size = shadowSize(renderer.domElement, renderer.capabilities.maxTextureSize)
+  // Choose the High shadow size even when the first frame will be Low.
+  // The target is allocated on the GPU only when shadows are used.
+  const canvas =
+    renderer.getPixelRatio() < 1
+      ? renderer.getSize(new T.Vector2()).multiplyScalar(highPixelRatio()).floor()
+      : renderer.domElement
+  const size = shadowSize(canvas, renderer.capabilities.maxTextureSize)
   sun.shadow.mapSize.set(size, size)
   const depth = new T.DepthTexture(size, size, T.UnsignedIntType)
   depth.compareFunction = T.LessEqualCompare
@@ -370,7 +377,7 @@ export function lighting(s: T.Scene, renderer: T.WebGLRenderer, m: Models) {
       .lerp(colors[10], cloud * 0.83)
       .lerp(colors[9], n)
     mist.density = storm ? 0.032 : fog ? 0.028 : snow ? 0.016 : 0.0113
-    flakes(t, storm, storm || snow || world.phase === 'siege')
+    flakes(t, storm, !m.low && (storm || snow || world.phase === 'siege'))
     return n
   }
 }

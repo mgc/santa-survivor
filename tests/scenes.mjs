@@ -149,7 +149,19 @@ async function ending(d, report, t, name, prefix = '') {
   if (name === 'freedom') assert(red.s.enemies.some((e) => e.kind === 'santa' && e.hp > 0))
   if (name === 'defeat') assert(d.crew.every((a) => a.p.hp === 0))
   await settle(630)
-  await shot(red, prefix + name)
+  const frame = await shot(red, prefix + name)
+  if (name === 'vacation') {
+    // Look between the parasol and the islet. A short far plane once
+    // clipped the entire sky while the crew and beach still rendered.
+    const { default: sharp } = await import('sharp')
+    const sky = await sharp(frame)
+      .resize(100, 100, { fit: 'fill' })
+      .extract({ left: 80, top: 11, width: 8, height: 6 })
+      .removeAlpha()
+      .raw()
+      .toBuffer()
+    assert(sky.filter((v, i) => i % 3 === 2 && v > 100).length > 24, 'Missing beach sky')
+  }
   t.advance(1420)
   await settle(283)
   await shot(blue, prefix + name + '-motion')

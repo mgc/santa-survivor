@@ -21,6 +21,7 @@ export { random } from './random.ts'
 export const sunLayer = 1
 export type Model = T.Mesh<T.BufferGeometry, T.Material>
 export class Models {
+  low = false
   readonly shadows = movingShadows()
   meshes = new Map<string, T.BufferGeometry>()
   private sunFaces = new Map<string, T.BufferAttribute>()
@@ -288,6 +289,7 @@ export class Models {
       winterShadows(s)
     }
     this.finished.onBeforeCompile = (shader, renderer) => {
+      if (this.low) return this.smooth.onBeforeCompile(shader, renderer)
       this.painted.onBeforeCompile(shader, renderer)
       finishSurface(shader)
       shader.uniforms.lamps = this.lamps
@@ -332,6 +334,7 @@ export class Models {
     // Bounce snow light onto coats in shadow. The bright embroidery
     // catches more light than the wool, even as the sun goes down.
     this.wool.onBeforeCompile = (shader, renderer) => {
+      if (this.low) return this.smooth.onBeforeCompile(shader, renderer)
       this.finished.onBeforeCompile(shader, renderer)
       shader.fragmentShader = shader.fragmentShader.replace(
         '#include <opaque_fragment>',
@@ -429,10 +432,9 @@ export class Models {
       const name = key.split(':')[0]
       const band = groundFade[name]
       const base = b.mat === this.painted ? paint : b.mat
-      const material = band ? groundMaterial(base, band, this.sceneryEye) : base
+      const material = band ? groundMaterial(base, band, this) : base
       const mesh = new T.InstancedMesh(this.geometry(name), material, b.matrices.length)
-      if (band && b.shadow)
-        mesh.customDepthMaterial = groundMaterial(b.mat, band, this.sceneryEye, true)
+      if (band && b.shadow) mesh.customDepthMaterial = groundMaterial(b.mat, band, this, true)
       b.matrices.forEach((m, i) => {
         mesh.setMatrixAt(i, m)
         mesh.setColorAt(i, b.colors[i])
@@ -476,11 +478,14 @@ export class Models {
       const shadows = caster && fixedInstances(caster)
       this.scenery.push((view) => {
         const eye = view.eye
+        // Leave room for the stagger and camera travel after the 9–12 m
+        // fade on Low. Obstacles, resources and route markers stay put.
+        const reach = this.low && band ? 14 : radius
         for (let i = 0; i < b.matrices.length; i++) {
           const matrix = b.matrices[i]
           const u = matrix.elements[12] - eye.x,
             v = matrix.elements[14] - eye.z
-          if (u * u + v * v > radius * radius) continue
+          if (u * u + v * v > reach * reach) continue
           if (shadows && view.casts(bounds[i])) shadows.add(matrix)
           if (!mesh.castShadow && !view.sees(bounds[i])) continue
           visible.add(matrix, b.colors[i])

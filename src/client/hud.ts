@@ -1,3 +1,4 @@
+import type { GraphicsControl } from '../graphics.ts'
 import { indoors } from '../game/interior.ts'
 import { reservationSeconds } from '../coop/reopen.ts'
 import { keyHint, keyName } from './keys.ts'
@@ -131,7 +132,12 @@ function lobbyView(send: Send) {
   }
 }
 
-export function createHud(camera: Camera, send: Send, menuChanged: () => void) {
+export function createHud(
+  camera: Camera,
+  send: Send,
+  menuChanged: () => void,
+  graphics: GraphicsControl,
+) {
   installIcons()
   const lobby = el('#lobby'),
     room = el('#room'),
@@ -163,8 +169,20 @@ export function createHud(camera: Camera, send: Send, menuChanged: () => void) {
   const fps = el('#fps')
   let sampleStart: number | undefined
   let frameCount = 0
-  const station = menus(send, menuChanged, navigate, selectPaper, toggleFullscreen, toggleFps)
+  const station = menus(
+    send,
+    menuChanged,
+    navigate,
+    selectPaper,
+    toggleFullscreen,
+    toggleFps,
+    graphics,
+  )
   controls.onclick = () => station.open('help')
+  el('#low-graphics').onclick = () => {
+    station.open('help')
+    el('#modal [data-graphics=low]').focus({ preventScroll: true })
+  }
 
   function toggleFps() {
     fps.hidden = !fps.hidden

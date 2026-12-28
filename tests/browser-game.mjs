@@ -15,6 +15,9 @@ export async function browserGame({ staged = false, seed, practice = false, audi
     url: site.resolvedUrls.local[0] + (practice ? '?practice' : ''),
     room,
     async attach(page, observe = () => {}, relay = room.url) {
+      // Run the same gameplay and HUD suites in Low on hardware browsers, too.
+      if (process.env.GRAPHICS_LOW === '1')
+        await page.addInitScript(() => localStorage.setItem('santa-survivor:low-graphics', 'yes'))
       if (!staged) {
         // A one-way binding avoids an evaluation on every snapshot. Chromium
         // can treat those evaluations as user gestures during the autoplay test.

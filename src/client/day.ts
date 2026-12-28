@@ -691,11 +691,15 @@ export function dayView(camera: Camera, paper: { readonly current: Finish }) {
   let used = 0
   const { put, reset, reserve } = labelLayout()
   function project(pos: Vec, lift: number) {
-    v.set(pos.x, elevation(pos.x, pos.z) + lift, pos.z).project(camera)
+    // The Low far plane clips scenery, but a distant teammate or objective
+    // can still be straight ahead. Check the camera side before projection.
+    v.set(pos.x, elevation(pos.x, pos.z) + lift, pos.z).applyMatrix4(camera.matrixWorldInverse)
+    const behind = v.z >= 0
+    v.applyMatrix4(camera.projectionMatrix)
     return {
       x: (v.x + 1) * innerWidth * 0.5,
       y: (1 - v.y) * innerHeight * 0.5,
-      behind: v.z > 1 || v.z < -1,
+      behind: behind || v.z < -1,
     }
   }
   function label(title: string, cls: string) {
@@ -778,7 +782,7 @@ export function dayView(camera: Camera, paper: { readonly current: Finish }) {
         s,
       )
     }
-    if (s.cannon && guide?.icon !== 'cannon' && !attached(s.cannon, p.id) && !indoors(p)) {
+    if (s.cannon && !attached(s.cannon, p.id) && !indoors(p)) {
       const d = dist(s.cannon.motion, p)
       if (d > 3.8 && d < 21) tag(s.cannon.motion, 3.02, icon('cannon') + ' Cannon')
     }

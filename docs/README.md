@@ -107,6 +107,8 @@ Goal increases round up. The planner checks whether the crew can make the order 
 
 Open **Controls** in the lobby or press **H**. Choose **WASD**, **Numpad** or **Controller** from the **Input** dropdown. Your browser remembers the choice. If you previously enabled the left-handed keypad, it starts on **Numpad**.
 
+Use **Graphics → Low** in Controls to reduce rendering work without leaving your room. The HUD and menus stay sharp as the 3D view adjusts its resolution. Choose **High** to restore the full view. The browser remembers a manual Low setting until you select High. Press **P** to check the frame rate.
+
 ### Controller
 
 Use HTTPS or localhost and a controller that the browser recognizes with a [standard gamepad mapping](https://www.w3.org/TR/gamepad/#remapping). Focus the game, press a controller button and check for **Controller connected** in Controls. The first press can wake the controller. Release the sticks after switching windows or closing a menu. If the controller disconnects, you can keep playing with WASD and the mouse.
@@ -279,6 +281,7 @@ Run `pnpm build` before these suites. They use Playwright Chromium, Xvfb, xauth 
 | `pnpm test:folding` · `pnpm test:aftermath` | Wrapping from both sides, scissors, teammate pickup, defeats on different terrain, late joins and replay |
 | `pnpm test:mill-sound` | Listen from two locations, help a running job and verify the machine falls silent. Uses FFmpeg and ffprobe to index the recording and check its streams |
 | `pnpm test:latency` | Two browsers with 32–48 ms of delay each way. Check remote turns, a local stop during a 1.4 s stall and agreement after traffic resumes |
+| `pnpm test:graphics-low` | Turn off GPU acceleration in Chromium and record frame intervals in a solo room and Santa practice |
 | `pnpm test:context` | Force a WebGL interruption in one of two browsers, restore the view, then try reloading and recovering a dropped load |
 | `pnpm test:wipeout` | Two players fill part of the Medium order, face a wolf on the real clock, lose before the first bell and replay |
 | `pnpm test:hard` | Five shifts from a two-player Hard lobby using the normal controls and clock |
@@ -333,9 +336,9 @@ Trailer recording needs GPU-PV, Xvfb, FFmpeg with X11 capture, C059 and DejaVu S
 
 ### Check graphics
 
-The launchers use GPU-PV on supported WSL systems. Set `GPU_MODE=gpu` to require it, or `GPU_MODE=cpu` to exercise software rendering. A dismissible warning identifies known software renderers. In Chrome, check `chrome://settings/system`, enable graphics acceleration and relaunch between sessions. If WebGL 2 fails to start, follow the recovery prompt and reload. If the browser loses its 3D context during play, movement stops. The clock continues. A restored view keeps the session and clears local footprints. If the view stays frozen, the recovery panel offers to reload this tab. Your held bundle will drop in place.
+The launchers use GPU-PV on supported WSL systems. Set `GPU_MODE=gpu` to require it, or `GPU_MODE=cpu` to exercise software rendering. A known software renderer starts on [Low](graphics.md#low-graphics-mode). Two consecutive seconds below 20 FPS on the visible welcome screen also switch to Low. The warning includes the graphics selector. A manual choice takes priority for the rest of the session. Automatic changes are local to the tab. In Chrome, check `chrome://settings/system`, enable graphics acceleration and relaunch between sessions. If WebGL 2 fails to start, follow the recovery prompt and reload. If the browser loses its 3D context during play, movement stops. The clock continues. A restored view keeps the session and clears local footprints. If the view stays frozen, the recovery panel offers to reload this tab. Your held bundle will drop in place.
 
-Run `pnpm build:check` **after** the normal build to add [the optional frame check](http://127.0.0.1:4210/check/) to the same server. A normal rebuild removes it. It creates a separate room, measures full and half drawing-buffer dimensions for the same view, restores resolution and offers a copyable local report. FPS counts rendering callbacks. The gap readings compare simulation ticks with their arrival in this tab. For comparable frame tests, close other game tabs and let video recording finish first.
+Run `pnpm build:check` **after** the normal build to add [the optional frame check](http://127.0.0.1:4210/check/) to the same server. A normal rebuild removes it. It creates a separate room, measures full and half drawing-buffer dimensions for the chosen quality, restores resolution and offers a copyable local report. FPS counts rendering callbacks. The gap readings compare simulation ticks with their arrival in this tab. For comparable frame tests, close other game tabs and let video recording finish first.
 
 ### Rebuild assets
 

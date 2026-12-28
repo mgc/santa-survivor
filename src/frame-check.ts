@@ -1,9 +1,10 @@
 import type { WebGLRenderer } from 'three'
 import { tune } from './game/rules.ts'
+import type { GraphicsControl } from './graphics.ts'
 
 // Only the opt-in /check/ build calls this. Measurements stay in the tab.
 // Both passes use the actual game renderer.
-export function frameCheck(renderer: WebGLRenderer, gpu: string) {
+export function frameCheck(renderer: WebGLRenderer, gpu: string, graphics: GraphicsControl) {
   const gl = renderer.getContext()
   const warmup = 1800
   const duration = 5000
@@ -62,8 +63,7 @@ export function frameCheck(renderer: WebGLRenderer, gpu: string) {
     if (half) setHalf(false)
     base = renderer.getPixelRatio()
     buttons.hidden = true
-    report.textContent =
-      gpu + '\nWindow ' + innerWidth + ' × ' + innerHeight + ' · DPR ' + devicePixelRatio.toFixed(2)
+    report.textContent = `${gpu}\nWindow ${innerWidth} × ${innerHeight} · DPR ${devicePixelRatio.toFixed(2)} · ${graphics.low ? 'Low' : 'High'}`
     status.textContent = 'Waiting for the yard…'
     pass = 0
     resetPass()
@@ -85,14 +85,16 @@ export function frameCheck(renderer: WebGLRenderer, gpu: string) {
   document.addEventListener('visibilitychange', () => {
     if (pass < 2) run()
   })
-  window.addEventListener('resize', () => {
-    // The game resize handler has already restored the native pixel ratio.
+  function restart() {
+    // The game has already applied the new quality or window size.
     half = false
     run()
-  })
+  }
+  window.addEventListener('resize', restart)
   run()
   return {
     panel,
+    restart,
     packet(at: number, tickTime: number) {
       if (pass === 2 || previous < 0) return
       if (lastPacket >= 0) {

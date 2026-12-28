@@ -210,6 +210,20 @@ test('spruce batches overlap, keep the horizon resident and drop every copy on h
   assert.equal(cards.instanceMatrix.version, version)
   assert.equal(cards.geometry.index!.count, 6)
   move(18)
+  const allCards = cards.count
+  const regular = cards.material
+  models.low = true
+  update.setLow(true)
+  update(camera, t.s)
+  assert(!near.visible && !mid.visible && !shadows.visible)
+  assert(has(cards, tree) && cards.count < allCards)
+  assert.notStrictEqual(cards.material, regular)
+  models.low = false
+  update.setLow(false)
+  update(camera, t.s)
+  assert(has(near, tree) && near.visible)
+  assert.strictEqual(cards.material, regular)
+  assert.equal(cards.count, allCards)
   const live = t.s.patches
   // No camera or count change accompanies the second chop. Switch
   // from instancing at the hit and retain only the stump after bucking.
