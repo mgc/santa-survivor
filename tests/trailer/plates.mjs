@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import sharp from 'sharp'
 import { join } from 'node:path'
 // Drawn in the same gold leaf and blue-black inks as the loading plaque.
@@ -22,9 +23,6 @@ const base = `<defs>
     <linearGradient id="snow" x1="0" y1="0" x2="0" y2="1">
       <stop stop-color="#ffffff"/><stop offset=".59" stop-color="#fff9db"/><stop offset="1" stop-color="#f2c788"/>
     </linearGradient>
-    <linearGradient id="bell"><stop stop-color="#9a4a1c"/><stop offset=".14" stop-color="#e88521"/><stop offset=".37" stop-color="#ffed8c"/><stop offset=".5" stop-color="#ffd547"/><stop offset=".81" stop-color="#be5d15"/><stop offset="1" stop-color="#ffe689"/></linearGradient>
-    <linearGradient id="red" x2=".45" y2="1"><stop stop-color="#ff5845"/><stop offset=".56" stop-color="#c9282a"/><stop offset="1" stop-color="#6c1420"/></linearGradient>
-    <linearGradient id="leaf" x2="0" y2="1"><stop stop-color="#90c479"/><stop offset=".58" stop-color="#287665"/><stop offset="1" stop-color="#095045"/></linearGradient>
     <radialGradient id="halo" cx=".5" cy=".5" r=".49"><stop stop-color="#031524" stop-opacity=".98"/><stop offset=".47" stop-color="#031829" stop-opacity=".93"/><stop offset=".76" stop-color="#081529" stop-opacity=".67"/><stop offset="1" stop-color="#02121f" stop-opacity="0"/></radialGradient>
     <linearGradient id="mist" x2="0" y2="1"><stop stop-color="#030f21" stop-opacity="0"/><stop offset=".65" stop-color="#021421" stop-opacity=".78"/><stop offset="1" stop-color="#031523" stop-opacity=".81"/></linearGradient>
     </defs>`
@@ -38,28 +36,6 @@ function heading(word, baseline, size, spacing, fill) {
       ${letters('fill="#9c5828" stroke="#622903" stroke-width="4"', 3)}
       ${letters('fill="url(#' + fill + ')" stroke="#ffedb9" stroke-width="2.4"')}</g>`
 }
-// A split horn over a jingle bell. Fine bands remain legible at mobile size.
-const crest =
-  pair(`
-    <path d="M931 294 Q872 283 858 227 Q842 177 890 141 Q868 193 902 211 Q915 220 955 222Z" fill="#301c20" stroke="#091520" stroke-width="13"/>
-    <path d="M931 294 Q872 283 858 227 Q842 177 890 141 Q868 193 902 211 Q915 220 955 222Z" fill="none" stroke="url(#metal)" stroke-width="4"/>
-    <path d="M868 249Q886 228 909 217M887 275Q903 241 925 222M857 219Q871 208 890 205M856 198L882 190M862 174L882 174" stroke="#c69058" stroke-width="4" fill="none"/>
-    <path d="M891 289 Q835 243 771 273 Q764 284 739 270 L702 257 Q741 304 801 293 Q809 310 891 289" fill="url(#leaf)" stroke="#e3b76b" stroke-width="3"/>
-    <path d="M865 288Q765 271 692 280L614 288M736 268L599 284M856 304L771 313" fill="none" stroke="#f4d383" stroke-width="3"/>
-    <circle cx="873" cy="283" r="17" fill="url(#red)" stroke="#edbd72" stroke-width="3"/>
-    <circle cx="866" cy="276" r="4" fill="#fff6ce"/>
-    <path d="M951 235L908 246L887 328L917 310L932 343L969 241Z" fill="url(#red)" stroke="#f5c45e" stroke-width="4"/>
-    <path d="M965 251Q930 185 894 208Q892 229 904 246Q917 258 961 256Z" fill="url(#red)" stroke="#f5c45e" stroke-width="4"/>
-  `) +
-  `
-    <g transform="rotate(-9 960 310)" stroke-linejoin="round">
-      <circle cx="960" cy="253" r="14" fill="url(#red)" stroke="#f7b541" stroke-width="4"/>
-      <circle cx="960" cy="332" r="14" fill="url(#bell)" stroke="#4e2717" stroke-width="4"/>
-      <path d="M913 327Q925 317 925 292Q927 261 960 261Q993 261 995 292Q995 317 1007 327Z" stroke="#402319" stroke-width="4" fill="url(#bell)"/>
-      <path d="M925 302H995" stroke="#a85519" stroke-width="4"/>
-      <path d="M915 325Q960 319 1005 325" fill="none" stroke="#ffe896" stroke-width="11" stroke-linecap="round"/>
-      <path d="M928 298Q931 269 955 265" fill="none" stroke="#fff7d4" stroke-width="4"/>
-    </g>`
 const banner =
   pair(
     `<path d="M338 790L862 790L889 777L914 790L888 801L862 790Z" fill="#eca54c" stroke="#ffdc7c" stroke-width="3"/><path d="M361 782L691 783L647 777Z" fill="#fff3b2"/>`,
@@ -75,11 +51,11 @@ function titlePlate() {
   return wrap(`
       <rect width="1920" height="1080" fill="#071023" opacity=".21"/>
       <ellipse cx="960" cy="525" rx="1130" ry="740" fill="url(#halo)"/>
-      ${crest}
       ${heading('SANTA', 520, 209, 25, 'snow')}
       ${heading('SURVIVOR', 730, 212, 4, 'metal')}
       ${banner}
-      ${line('CO-OP FOR 2–6 PLAYERS', 882, 37)}
+      ${line('CO-OP FOR 2–6 PLAYERS', 873, 35, 8)}
+      ${line('https://santa.horse', 956, 62, 1)}
       ${pair(star(476, 437, 29) + star(424, 439, 9) + star(384, 432, 4))}
     `)
 }
@@ -103,8 +79,12 @@ export async function plates(folder) {
     debt: subtitle('Miss a single gift…', 'DECEMBER 24'),
     santa: subtitle('He collects in person.', 'CHRISTMAS EVE'),
   }
-  for (const [name, svg] of Object.entries(entries))
-    await sharp(svg)
-      .png()
-      .toFile(join(folder, name + '.png'))
+  for (const [name, svg] of Object.entries(entries)) {
+    const plate = sharp(svg)
+    if (name === 'title') {
+      const crest = readFileSync(new URL('./crest.webp', import.meta.url))
+      plate.composite([{ input: crest, left: (W - 680) / 2, top: 77 }])
+    }
+    await plate.png().toFile(join(folder, name + '.png'))
+  }
 }

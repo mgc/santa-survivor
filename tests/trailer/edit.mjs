@@ -143,7 +143,7 @@ for (const [i, info] of cuts.entries()) {
     video = 'page'
     if (lockup) {
       const shine = [
-        [930, 273, 0.2],
+        [960, 232, 0.2],
         [546, 385, 0.73],
         [983, 579, 1.34],
         [1532, 694, 1.91],
@@ -162,11 +162,8 @@ for (const [i, info] of cuts.entries()) {
       }
     }
   }
-  const last = i === cuts.length - 1
-  graph.push(
-    `[${video}]${last ? 'fade=out:st=' + fx(length - 0.85) + ':d=0.78,' : ''}format=yuv420p[v]`,
-  )
-  const tail = last ? 0.89 : anchorTail(take)
+  graph.push(`[${video}]format=yuv420p[v]`)
+  const tail = i === cuts.length - 1 ? 0.89 : anchorTail(take)
   graph.push(
     `[1:a]aresample=48000:async=1:first_pts=0,apad=whole_dur=${length},atrim=end_sample=${frames * 800},asetpts=PTS-STARTPTS,volume=${gain}dB,afade=in:d=0.036,afade=out:st=${fx(length - tail)}:d=${tail}[a]`,
   )
