@@ -63,6 +63,7 @@ export async function fixtures(seed = 628, audience?: string) {
   }
   return {
     url: sync.url,
+    repo: sync.repo,
     get bytes() {
       return bytes
     },

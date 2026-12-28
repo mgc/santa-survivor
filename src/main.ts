@@ -19,7 +19,14 @@ import { createHud, el } from './client/hud.ts'
 import { inputCode, movement, numpad } from './client/keys.ts'
 import { closeKey } from './client/signs.ts'
 import { announceRoom } from './client/host.ts'
-import { copyInvite, enterRoom, inviteError, saveSeat } from './client/invite.ts'
+import {
+  copyInvite,
+  destination,
+  enterRoom,
+  inviteError,
+  rememberRoom,
+  saveSeat,
+} from './client/invite.ts'
 import { Prediction } from './client/prediction.ts'
 import { Lifts } from './client/lifts.ts'
 import { gameRenderer } from './canvas.ts'
@@ -275,6 +282,16 @@ el('#solo-continue').onclick = () => {
 el('#solo-invite').onclick = () => {
   solo.close()
   invite.click()
+}
+el('#new-room').onclick = () => {
+  if (!connected || !state || openDialog()) return
+  if (
+    state.phase !== 'waiting' &&
+    !ended(state) &&
+    !confirm('Leave this game and start a new room? Your crew can keep playing here.')
+  )
+    return
+  location.assign('./index.html?new')
 }
 el('#info').onclick = () => {
   if (!connected || state?.phase !== 'waiting' || openDialog()) return
@@ -590,12 +607,21 @@ retry.onclick = () => {
   retry.textContent = 'Joining…'
   void connect()
 }
+// Retrying must not follow a change to localStorage from a different tab.
+const targetRoom = destination()
 async function connect(session = new Session()) {
-  const id = location.hash.slice(1)
+  const id = targetRoom
   if (id && !/^[a-zA-Z0-9_-]{1,64}$/.test(id)) {
     session.terminate()
     return fail('This invite is invalid', 'Ask your friend to send the full invite link.')
   }
+  session.on('waiting', (seconds) => {
+    el('#loading label').textContent = seconds
+      ? 'Checking for returning elves… ' + seconds + 's'
+      : 'Joining your crew…'
+    el('#loading-new').hidden = false
+    el('#error').hidden = true
+  })
   try {
     room = await enterRoom(id, session)
   } catch (e) {
@@ -603,7 +629,7 @@ async function connect(session = new Session()) {
     const { title, hint, retry } = inviteError(e)
     return fail(title, hint, retry)
   }
-  history.replaceState({ session: room.sessionId }, '', '#' + room.roomId)
+  rememberRoom(room)
   announceRoom(room.roomId)
   progress.value = 97
   connected = true

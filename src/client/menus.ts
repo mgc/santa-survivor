@@ -639,6 +639,10 @@ export function menus(
       el('#invite').click()
       return
     }
+    if ('newRoom' in d) {
+      el('#new-room').click()
+      return
+    }
     if ('quantity' in d) {
       qty = clamp(qty + Number(d.quantity), 1, tune.queue)
       last = -Infinity
@@ -764,7 +768,9 @@ export function menus(
       el('#modal footer'),
       '<div>' +
         team +
-        '</div><div><button data-invite>Invite <kbd>I</kbd></button>' +
+        '</div><div>' +
+        (page === 'help' && !s.drill ? '<button data-new-room>New Room</button>' : '') +
+        '<button data-invite>Invite <kbd>I</kbd></button>' +
         (page !== 'orders' && !s.drill && live(s)
           ? '<button data-open="orders">Map & ' +
             (siege ? 'stock' : 'orders') +

@@ -1,6 +1,37 @@
 import type { Session } from '../coop/session.ts'
 import { hostInvite } from './host.ts'
 import { el } from './signs.ts'
+
+// The installed app, directory URL and index.html share a workshop. Two
+// deployments on one origin (e.g. /demo/ and /games/santa/) stay separate.
+const lastRoom = 'santa-survivor:last-room:' + new URL('.', location.href).pathname
+export function destination() {
+  const url = new URL(location.href)
+  const invite = url.hash.slice(1)
+  if (invite || url.searchParams.has('practice') || url.searchParams.has('new')) return invite
+  try {
+    return localStorage.getItem(lastRoom) ?? ''
+  } catch {
+    return ''
+  }
+}
+
+export function rememberRoom(room: Session) {
+  const url = new URL(location.href)
+  if (url.searchParams.has('new')) {
+    url.pathname = new URL('.', url).pathname
+    url.searchParams.delete('new')
+  }
+  url.hash = room.roomId
+  history.replaceState({ session: room.sessionId }, '', url)
+  if (room.practice) return
+  try {
+    localStorage.setItem(lastRoom, room.roomId)
+  } catch {
+    // A full invite remains usable with storage disabled.
+  }
+}
+
 const seatKey = (id: string) => 'coop-seat:' + id
 export function saveSeat(room: Session) {
   try {
@@ -49,20 +80,24 @@ export async function enterRoom(id: string, session: Session) {
 }
 
 export function inviteError(error: unknown) {
-  if (
-    error instanceof Error &&
-    /Room full|Invite expired|unavailable|Invalid invite/i.test(error.message)
-  ) {
+  if (error instanceof Error) {
     if (/Room full/.test(error.message))
       return {
         title: 'Room full · Six elf seats taken',
         hint: 'Disconnected elves keep their seats for 60 seconds. Retry this invite when a seat opens.',
         retry: 'Retry invite',
       }
-    return {
-      title: 'This invite has expired',
-      hint: 'Ask a friend in the workshop to copy a fresh invite.',
-    }
+    if (/Invalid invite/i.test(error.message))
+      return {
+        title: 'This invite is invalid',
+        hint: 'Ask your friend to send the full invite link.',
+      }
+    if (/Join timed out|unavailable/i.test(error.message))
+      return {
+        title: 'This room is unavailable',
+        hint: 'Try again or open the invite from your crew.',
+        retry: 'Retry',
+      }
   }
   return {
     title: 'Unable to reach the workshop',
@@ -87,7 +122,8 @@ export async function copyInvite(room: Session, full: boolean, toast: (message: 
     const hint = loopback
       ? 'Copy this link to play on the same computer.'
       : 'Copy this link to invite a friend to your room.'
-    el('#invite-dialog small').textContent = hint + (full ? ' All six seats are taken for now.' : '')
+    el('#invite-dialog small').textContent =
+      hint + (full ? ' All six seats are taken for now.' : '')
     el<HTMLDialogElement>('#invite-dialog').showModal()
     input.focus()
     input.select()

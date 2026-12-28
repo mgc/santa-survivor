@@ -17,6 +17,7 @@
       <div id="loading" class="plaque">
         <label for="load-progress">Opening the workshop…</label>
         <progress id="load-progress" max="100"></progress>
+        <a id="loading-new" href="./index.html?new" hidden>New Room</a>
       </div>
       <div id="lobby" hidden>
         <header class="plaque wordmark">
@@ -87,10 +88,27 @@
           </svg>
           <span>Controls <kbd>H</kbd></span>
         </button>
-        <button id="invite" title="Copy invite link (I)" aria-keyshortcuts="I" hidden>
+        <button
+          id="new-room"
+          title="Start a separate room with a new invite"
+          aria-label="New Room"
+          hidden
+        >
+          <svg viewBox="0 0 20 20" aria-hidden="true">
+            <path d="M2 9l8-7 8 7M4 8v10h12V8M10 9v6M7 12h6" />
+          </svg>
+          <span>New Room</span>
+        </button>
+        <button
+          id="invite"
+          title="Copy invite link (I)"
+          aria-label="Invite"
+          aria-keyshortcuts="I"
+          hidden
+        >
           <svg viewBox="0 0 20 20" aria-hidden="true">
             <path d="M8 6l3-3a4.2 4.2 0 0 1 6 6l-3 3m-2 2-3 3a4.2 4.2 0 0 1-6-6l3-3m1 5 6-6" /></svg
-          >Invite <kbd>I</kbd>
+          ><span>Invite</span> <kbd>I</kbd>
         </button>
       </aside>
       <section id="modal" hidden></section>
@@ -118,7 +136,7 @@
         <p></p>
         <small class="small"></small>
         <button id="retry" class="gold" hidden></button>
-        <a href="./index.html">Start a new room</a>
+        <a href="./index.html?new">New Room</a>
       </div>
     </main>
     <section id="interrupted" role="alert" hidden>

@@ -329,6 +329,11 @@ kbd {
   margin: 0;
   font-size: 1.22rem;
 }
+#loading-new {
+  pointer-events: auto;
+  align-self: center;
+}
+#loading-new,
 #error a {
   color: var(--gold);
   font-size: 0.97rem;

@@ -3,6 +3,7 @@ import { packageUrl } from '../client/host.ts'
 import { readSnapshot } from './snapshot.ts'
 
 type Events = {
+  waiting: (seconds: number) => void
   snap: (s: World) => void
   blocked: (reason: string) => void
   drop: () => void
@@ -12,6 +13,7 @@ type Events = {
 export class Session {
   sessionId = ''
   roomId = ''
+  practice = false
   // Load the module and Wasm while the yard is being built. Save early failures
   // for open() so they use the same retry path as a refused connection.
   private worker!: Worker
@@ -47,9 +49,11 @@ export class Session {
       let previous: World | undefined
       this.worker.onmessage = ({ data: { type, data } }) => {
         if (type === 'error') return fail(data)
-        if (type === 'join') {
+        if (type === 'waiting') this.handlers.waiting?.(data)
+        else if (type === 'join') {
           this.roomId = data.roomId
           this.sessionId = data.sessionId
+          this.practice = !!data.practice
           resolve(this)
         } else if (type === 'snap') {
           previous = readSnapshot(data, previous)

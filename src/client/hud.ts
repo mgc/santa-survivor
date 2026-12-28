@@ -10,7 +10,7 @@ import { isToy, itemName, papers } from '../game/items.ts'
 import { starLit } from '../game/orders.ts'
 import { openingSize } from '../game/planner.ts'
 import type { Elf } from '../game/player.ts'
-import { live, online, type World } from '../game/world.ts'
+import { ended, live, online, type World } from '../game/world.ts'
 import { dayView } from './day.ts'
 import {
   branches,
@@ -134,6 +134,7 @@ export function createHud(camera: Camera, send: Send, menuChanged: () => void) {
   installIcons()
   const lobby = el('#lobby'),
     room = el('#room'),
+    newRoom = el('#new-room'),
     controls = el('#controls'),
     enableSound = el('#enable-sound'),
     play = el('#play'),
@@ -449,6 +450,7 @@ export function createHud(camera: Camera, send: Send, menuChanged: () => void) {
     room.classList.toggle('working', s.phase === 'working')
     room.classList.toggle('dream', s.phase === 'snowflake')
     controls.hidden = s.phase !== 'waiting'
+    newRoom.hidden = s.phase !== 'waiting' && !ended(s)
     enableSound.hidden = controls.hidden || !needsAudioGesture()
     if (s.phase === 'waiting') {
       lobby.hidden = !!station.active
