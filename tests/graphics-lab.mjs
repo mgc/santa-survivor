@@ -3,6 +3,7 @@ import { mkdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { newCannon } from '../src/game/cannon-body.ts'
 import { muzzle } from '../src/game/cannon-fire.ts'
+import { bearing } from '../src/game/geometry.ts'
 import { spawnEnemy } from '../src/game/combat.ts'
 import { isSoftwareRenderer } from '../src/graphics.ts'
 
@@ -95,12 +96,23 @@ export function studies(route, details = false) {
     gun.shot = { ...muzzle(gun.motion), owner: 'me', id: 1, at: cannon.s.now + 538 }
     gun.readyAt = gun.shot.at + 60000
     cannon.s.cannon = gun
-    Object.assign(views, { skate, lantern, cannon })
+    // Look along the narrow sheet so Santa and his reflection fit between
+    // the tree and the berry bush. The playground animates this encounter.
+    const eye = { x: 9.12, z: 5.94 }
+    const boss = { x: 16.66, z: 4.91 }
+    const frost = study(221, eye.x, eye.z, bearing(eye, boss) - 0.27, 12000, 'snow')
+    delete frost.s.players.friend
+    frost.s.phase = 'siege'
+    frost.s.enemies = []
+    const guest = spawnEnemy(frost.s, 'santa', boss)
+    guest.yaw = bearing(boss, eye)
+    for (const order of frost.s.orders) order.done = order.qty
+    Object.assign(views, { skate, lantern, cannon, frost })
   }
   return views
 }
 
-export function auditGraphics() {
+export function auditGraphics(buffers) {
   // The release turns off expensive shader diagnostics. Check every
   // linked program during the untimed visual audit, including hidden LODs.
   const gl = WebGL2RenderingContext.prototype
@@ -131,6 +143,39 @@ export function auditGraphics() {
       throw new Error(
         'WebGL shader link failed: ' + this.getProgramInfoLog(p) + ' ' + logs.join(' '),
       )
+    }
+  }
+
+  if (buffers) {
+    // Cumulative bytes requested through WebGL, including load and warm-up.
+    // These count API calls, not resident memory or traffic on the GPU bus.
+    const totals = { allocations: 0, allocatedBytes: 0, updates: 0, updatedBytes: 0 }
+    window.bufferTraffic = totals
+    for (const name of ['bufferData', 'bufferSubData']) {
+      const submit = gl[name]
+      gl[name] = function (...args) {
+        const [target, , , start = 0, count = 0] = args
+        if (
+          this.canvas.id === 'yard' &&
+          (target === this.ARRAY_BUFFER || target === this.ELEMENT_ARRAY_BUFFER)
+        ) {
+          const allocate = name === 'bufferData'
+          const src = args[allocate ? 1 : 2]
+          // Both overloads use element offsets and lengths. A zero length
+          // means the remainder of the view, including for a DataView.
+          const unit = src.BYTES_PER_ELEMENT ?? 1
+          const bytes =
+            typeof src === 'number' ? src : count ? count * unit : src.byteLength - start * unit
+          if (allocate) {
+            totals.allocations++
+            totals.allocatedBytes += bytes
+          } else {
+            totals.updates++
+            totals.updatedBytes += bytes
+          }
+        }
+        return submit.apply(this, args)
+      }
     }
   }
 

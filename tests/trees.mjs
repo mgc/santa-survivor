@@ -39,9 +39,12 @@ try {
   await page.route(game.url, (route) => route.fulfill({ contentType: 'text/html', body: '<body>' }))
   await page.goto(game.url)
   await page.addScriptTag({ content: probe.output[0].code })
+  const spruces = []
   for (const aa of [true, false]) {
-    const samples = await page.evaluate((enabled) => window.SpruceProbe.probe(enabled), aa)
-    console.log('Spruce and ground coverage passed with', samples, 'MSAA samples')
+    const result = await page.evaluate((enabled) => window.SpruceProbe.probe(enabled), aa)
+    spruces.push(result)
+    console.log('Spruce and ground coverage passed with', result.samples, 'MSAA samples')
+    console.table(result.transitions)
   }
   await page.close()
   const [red, blue] = await d.pair(1408, 792)
@@ -155,6 +158,7 @@ try {
   assert.deepEqual(d.errors, [])
   await save('trees', {
     mode: 'trees',
+    spruces,
     clock: 'isolated fixture',
     view,
     views,

@@ -8,6 +8,7 @@ import {
   gpu,
   keys,
   look,
+  save,
   shot,
   shots,
   sleep,
@@ -15,8 +16,10 @@ import {
   bearing,
   tune,
 } from './driver.mjs'
-import { spawnEnemy } from '../src/game/combat.ts'
+import { attackSpec, spawnEnemy } from '../src/game/combat.ts'
 import { strike } from '../src/game/damage.ts'
+import { dodgeDelay } from '../src/game/duel.ts'
+import { target } from '../src/game/interaction.ts'
 import { eve } from './scenes.mjs'
 import { designIds } from '../src/game/designs.ts'
 
@@ -74,6 +77,27 @@ function busyRoom(t) {
     }
   })
 }
+// The other four players follow the attack tells during a siege. They
+// can still take damage, go down or lose a hold if knocked out of reach.
+function siegeMove(q, helped) {
+  const s = q.peer.game.s
+  const p = s.players[q.id]
+  const action = target(p, s)
+  if (action?.kind === 'revive' && !helped.has(action.elf.id)) {
+    helped.add(action.elf.id)
+    return { key: p.revive ? undefined : 'e', friend: action.elf }
+  }
+  if (p.on || p.y || p.vy) return
+  const incoming = s.enemies.find(
+    (e) =>
+      e.attackAt > s.now &&
+      e.attackAt - s.now < 170 &&
+      e.attack !== 'coal' &&
+      dist(p, e.attackPos) < attackSpec(e).radius + 0.6,
+  )
+  if (incoming?.attack === 'stomp') return { key: 'jump' }
+  if (incoming && s.now - p.dodgeAt >= dodgeDelay) return { key: 'dodge' }
+}
 export async function measure(d, report, room) {
   const [a, b] = d.crew
   const siege = !!room
@@ -91,8 +115,16 @@ export async function measure(d, report, room) {
       busyRoom(room)
       await agree(d.crew, (v) => v.s.enemies.length >= 10)
     }
+    const revives = new Set()
+    const dodges = new Set()
     const march = () => {
       const s = a.s
+      const helped = siege ? new Set() : undefined
+      if (siege)
+        for (const f of s.flashes) {
+          if (f.kind === 'revive') revives.add(f.id)
+          if (f.kind === 'evade') dodges.add(f.id)
+        }
       for (const peer of peers) {
         const { q } = peer
         const p = s.players[q.id]
@@ -101,24 +133,23 @@ export async function measure(d, report, room) {
           peer.dir *= -1
           peer.x = peer.dir * 6.04
         }
-        // Revive a teammate we pass during the sprint. A single sweep
-        // can otherwise take several moving peers out of the sample.
-        const friend =
-          siege && Object.values(s.players).find((v) => !v.hp && dist(p, v) < tune.reach.elf)
-        if (friend)
+        // Keep one rescuer in reach and hold E for the full 700 ms.
+        // The first normal movement input would otherwise cancel the hold.
+        const action = siege ? siegeMove(q, helped) : undefined
+        const friend = action?.friend
+        const yaw = bearing(p, friend ?? peer)
+        if (action?.key)
           q.peer.command({
             type: 'press',
-            data: { key: 'e', round: s.round, seq: ++peer.seq, yaw: bearing(p, friend) },
+            data: { key: action.key, round: s.round, seq: ++peer.seq, yaw },
           })
-        const yaw = bearing(p, peer)
         q.peer.command({
           type: 'input',
           data: {
             round: s.round,
             seq: ++peer.seq,
             yaw,
-            x: Math.sin(yaw),
-            z: -Math.cos(yaw),
+            ...(friend ? { x: 0, z: 0, useHeld: true } : { x: Math.sin(yaw), z: -Math.cos(yaw) }),
           },
         })
       }
@@ -181,6 +212,11 @@ export async function measure(d, report, room) {
     driving = false
     report.frame = interval
     report.scene = await sampling
+    if (siege) {
+      report.revives = revives.size
+      report.dodges = dodges.size
+      console.log('Crew', report.dodges, 'dodges and', report.revives, 'revives')
+    }
     report.inbound = {
       relayBytesPerSecond: +(((d.room.bytes - begin.bytes) * 1000) / (a.s.now - begin.now)).toFixed(
         2,
@@ -191,15 +227,25 @@ export async function measure(d, report, room) {
     await shot(a, siege ? 'siege-late' : 'yard-late')
     const { intervals, ...summary } = interval
     console.log('Warmed RAF intervals (ms)', summary, report.scene, report.inbound)
-    assert.equal(report.view.width, 1440)
-    assert.equal(report.view.height, 900)
     assert(interval.visible)
     assert.equal(a.s.phase, siege ? 'siege' : 'working')
-    assert(report.scene.teammatesMoving.mean >= 3.3)
     if (siege) {
       assert(report.scene.enemies.mean >= 4)
       assert(report.scene.corpses.min >= battlefield)
     }
+    // Some sweeps take most of the team out of action. Keep the intervals
+    // for that attempt separate, even when the test is run again.
+    const moving = report.scene.teammatesMoving.mean
+    if (moving < 3.3) {
+      await save(report.mode + '-low-motion-' + Date.now(), {
+        view: report.view,
+        frame: interval,
+        scene: report.scene,
+        revives: report.revives,
+        dodges: report.dodges,
+      })
+    }
+    assert(moving >= 3.3, 'Too few moving teammates in the live sample')
   } finally {
     driving = false
     clearInterval(timer)

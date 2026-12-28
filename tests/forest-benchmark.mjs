@@ -89,7 +89,11 @@ export function replay() {
             frame(tick)
           }
           if (gl.getError()) throw Error('WebGL failure during visibility test')
-          return { ...window.draws, postLoadLinks: window.programLinks - atStart }
+          return {
+            ...window.draws,
+            buffers: window.bufferTraffic,
+            postLoadLinks: window.programLinks - atStart,
+          }
         }
       }
       // The duel uses the same 60 warm-up ticks and 30 Hz snapshots as
@@ -128,6 +132,7 @@ export function replay() {
         alpha: gl.getContextAttributes().alpha,
         postLoadLinks: window.programLinks - atStart,
         shadowStorage: window.shadowStorage,
+        buffers: window.bufferTraffic,
         ...window.draws,
       }
     }
@@ -287,6 +292,8 @@ const capture = process.env.GRAPHICS_CAPTURE
 const selected = process.env.GRAPHICS_ONLY?.split(',').filter(Boolean)
 const travel = process.env.GRAPHICS_WALK === '1'
 const visibility = travel && !selected?.length
+const buffers = process.env.GRAPHICS_BUFFERS === '1'
+if (buffers) assert(visibility, 'Buffer counts use the complete untimed walk')
 const views =
   capture || process.env.GRAPHICS_ROUTES || selected?.length
     ? studies(route, visibility || !!selected?.length)
@@ -403,7 +410,7 @@ if (import.meta.main) {
         },
       )
     }
-    if (capture) await page.addInitScript(auditGraphics)
+    if (capture) await page.addInitScript(auditGraphics, buffers)
     await page.addInitScript(replay)
     if (pair) {
       assert(!capture)
@@ -452,7 +459,7 @@ if (import.meta.main) {
             if (n) Object.assign(counts, await page.evaluate((i) => window.travel(i), n))
             assert.deepEqual(errors, [])
             report[id] = { ...counts }
-            await page.screenshot({ path: join(results, label, id + '.png') })
+            if (!buffers) await page.screenshot({ path: join(results, label, id + '.png') })
             console.log('Captured', id, counts.calls, counts.triangles)
           }
           if (smoke) console.log(counts.driver, counts.samples + 'x MSAA')

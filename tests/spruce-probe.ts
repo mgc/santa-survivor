@@ -87,24 +87,31 @@ export async function probe(antialias: boolean) {
     outline(19.999, a, 0.75)
     if (outline(20.001, a, 0.75).diff > 0.005) throw Error('Needles popped at the detail cut')
   }
+  const transitions = []
   for (const [start, end] of [
     [15, 22],
     [42, 61],
   ]) {
     let last = outline(start, -0.32, 0)
+    let maxChange = 0
+    let maxDifference = 0
     for (let i = 1; i <= (end - start) * 8; i++) {
       const d = start + i / 8
       const next = outline(d, -0.32 + i * 0.004, i / 60)
-      if (!(next.ink > 0.08 && Math.abs(next.ink - last.ink) < 0.03 * last.ink && next.diff < 0.06))
+      const change = Math.abs(next.ink - last.ink) / last.ink
+      maxChange = Math.max(maxChange, change)
+      maxDifference = Math.max(maxDifference, next.diff)
+      if (!(next.ink > 0.08 && change < 0.03 && next.diff < 0.06))
         throw Error('Unstable spruce outline on snow at ' + d + ' m: ' + JSON.stringify(next))
       last = next
     }
+    transitions.push({ start, end, maxChange, maxDifference })
   }
   checkGround(renderer, models)
   if (gl.getError()) throw Error('WebGL error during scenery test')
   const samples = gl.getParameter(gl.SAMPLES)
   renderer.dispose()
-  return samples
+  return { samples, transitions }
 }
 
 // The orthographic view keeps each silhouette fixed. Advance just the chase

@@ -37,18 +37,40 @@ await build({
             })
         }
         if (!id.endsWith('/src/scenery-view.ts')) return
-        return source.replace(
-          /  (sees|casts)\(sphere: T\.Sphere\) \{[\s\S]*?\n  \}/g,
-          (_, name) => {
+        return source
+          .replace(
+            /export function fixedInstances\(mesh: T\.InstancedMesh\) \{[\s\S]*?\n\}/,
+            () => {
+              methods.push('instances')
+              // Pack every slot on each pass, without cached order or buffer sizes.
+              return `export function fixedInstances(mesh) {
+              let count = 0
+              return {
+                add(matrix, tint) {
+                  mesh.setMatrixAt(count, matrix)
+                  if (tint) mesh.setColorAt(count, tint)
+                  count++
+                },
+                finish() {
+                  mesh.visible = count > 0
+                  mesh.count = count
+                  mesh.instanceMatrix.needsUpdate = true
+                  if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true
+                  count = 0
+                }
+              }
+            }`
+            },
+          )
+          .replace(/  (sees|casts)\(sphere: T\.Sphere\) \{[\s\S]*?\n  \}/g, (_, name) => {
             methods.push(name)
             return '  ' + name + '() { return true }'
-          },
-        )
+          })
       },
     },
   ],
 })
-assert.deepEqual(methods.sort(), ['casts', 'runs', 'sees', 'snow', 'stock'])
+assert.deepEqual(methods.sort(), ['casts', 'instances', 'runs', 'sees', 'snow', 'stock'])
 
 async function capture(path, label) {
   execFileSync('bash', ['scripts/browser.sh', 'forest', path, label], {
@@ -59,9 +81,9 @@ async function capture(path, label) {
 }
 const off = await capture(control, 'off')
 const on = await capture(game, 'on')
-// 14 gallery cameras, 20 route stops, 8 attack frames, 3 close views
+// 14 gallery cameras, 20 route stops, 8 attack frames, 4 close views
 // and 6 stages of felling each of 3 tree species.
-assert.equal(Object.keys(off).length, 63)
+assert.equal(Object.keys(off).length, 64)
 assert.deepEqual(Object.keys(off), Object.keys(on))
 
 // Changing submission order can change individual coverage samples along
