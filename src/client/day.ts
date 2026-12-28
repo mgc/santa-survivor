@@ -441,7 +441,7 @@ function prompt(s: World, p: Elf, q: Target, paper: Finish, now: number) {
   if (q.kind === 'bed')
     return `<kbd>${keyName('E')}</kbd><span>${q.label}<small>Ends the day${Object.values(s.players).filter((q) => q.connected).length > 1 ? ' for everyone' : ' early'}</small></span>`
   if (q.kind === 'door' && !indoors(p))
-    return `<kbd>${keyName('E')}</kbd><span>${q.label}<small>Kitchen and blue bed</small></span>`
+    return `<kbd>${keyName('E')}</kbd><span>${q.label}<small>Kitchen and beds</small></span>`
   if (q.kind === 'revive') {
     const progress =
       p.revive && p.revive.id === q.elf?.id ? (now - p.revive.at) / tune.reviveHold : 0
