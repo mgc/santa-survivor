@@ -4,12 +4,13 @@ import { beforeStep, MotionStream } from '../src/coop/motion.ts'
 import { fenWolves, spawnEnemy } from '../src/game/combat.ts'
 import { crowPosition } from '../src/game/crow-flight.ts'
 import { perched } from '../src/game/crows.ts'
+import { strike } from '../src/game/damage.ts'
 import { dist } from '../src/game/geometry.ts'
 import { target } from '../src/game/interaction.ts'
-import { bed, bedside, doorstep, entry, indoors } from '../src/game/interior.ts'
+import { bed, bedside, doorstep, entry, exitMat, indoors } from '../src/game/interior.ts'
 import { speed } from '../src/game/movement.ts'
 import { tune } from '../src/game/rules.ts'
-import { spawn, split } from '../src/game/yard.ts'
+import { east, spawn, split } from '../src/game/yard.ts'
 import { replica } from './replica.ts'
 import { Trial } from './simulation.ts'
 
@@ -22,7 +23,7 @@ function pickup(t: Trial) {
   return id
 }
 
-function hold(t: Trial, recorder?: number, x = 0) {
+function input(t: Trial, recorder?: number, x = 0) {
   t.game.input(
     'a',
     {
@@ -35,6 +36,10 @@ function hold(t: Trial, recorder?: number, x = 0) {
     },
     t.s.now,
   )
+}
+
+function hold(t: Trial, recorder?: number, x = 0) {
+  input(t, recorder, x)
   t.step()
 }
 
@@ -69,7 +74,7 @@ test('one bedside recorder shares ordinary belt slots, drops and ownership witho
   assert.equal(view.sync().players.b.hand?.id, id)
 })
 
-test('the sound is a held pose, never a permanent room edit or a stale input', () => {
+test('playing indoors only sends the held pose and never leaves a stale input', () => {
   const t = new Trial()
   const id = pickup(t)
   const listener = new Trial()
@@ -97,6 +102,62 @@ test('the sound is a held pose, never a permanent room edit or a stale input', (
   t.game.disconnect('a', t.s.now)
   assert(!t.a.playingRecorder)
   assert.equal(t.s.dropped[0].item.id, id)
+})
+
+test('one quick outdoor tap brings a single trail wolf after the musician past a closer teammate', () => {
+  const t = new Trial()
+  const id = pickup(t)
+  play(t, id)
+  hold(t)
+  assert.equal(t.s.recorderHunt, null)
+  assert.equal(t.s.enemies.length, 0)
+  t.by('a', spawn[0], 0, 0)
+  t.by('b', east, 0, 0)
+  hold(t, id + 1)
+  assert.equal(t.s.recorderHunt, null)
+  const view = replica(t.game)
+  // Both mouse edges can reach the worker in one tick.
+  input(t, id)
+  hold(t)
+  const wolf = t.s.enemies[0]
+  assert.equal(wolf.kind, 'wolf')
+  assert(wolf.x > east.x && wolf.z < east.z && dist(wolf, east) < 20)
+  assert(dist(wolf, t.a) > 25)
+  assert.deepEqual(view.sync().recorderHunt, { player: 'a', wolf: wolf.id })
+  assert.deepEqual(view.join().recorderHunt, t.s.recorderHunt)
+  const start = { ...wolf }
+  t.step(tune.hz - 1)
+  assert.equal(dist(wolf, start), 0)
+  t.ok('a', 'equip', { qty: 1 })
+  for (let i = 0; i < 12 * tune.hz && t.a.hp === 100; i++) t.step()
+  assert(t.a.hp < 100)
+  assert.equal(t.b.hp, 100)
+  t.ok('a', 'equip', { qty: 1 })
+  hold(t, id)
+  assert.equal(t.s.enemies.length, 1)
+  strike(t.s, wolf, wolf.hp, t.a)
+  play(t, id)
+  assert.equal(t.s.enemies.length, 0)
+  t.next()
+  assert.equal(t.a.hand?.id, id)
+  play(t, id)
+  assert.equal(t.s.enemies.length, 0)
+})
+
+test('crossing the threshold while playing starts the hunt and retreating indoors cannot end it', () => {
+  const t = new Trial(1)
+  t.ok('a', 'solo')
+  const id = pickup(t)
+  play(t, id)
+  t.by('a', exitMat, 0, 0)
+  t.ok('a', 'e')
+  assert(!indoors(t.a))
+  hold(t)
+  assert.equal(t.s.enemies.length, 1)
+  t.by('a', bedside, 1.48, 1.25)
+  for (let i = 0; i < 14 * tune.hz && t.a.hp === 100; i++) t.step()
+  assert(indoors(t.s.enemies[0]))
+  assert(t.a.hp < 100)
 })
 
 test('playing immediately reduces walking speed by 40% and preserves upgrades on release', () => {
@@ -265,6 +326,9 @@ for (const inside of [true, false])
       t.s.crows = [0, 1, 2].map(perched)
       play(t, id)
       assert(t.s.crows.every((c) => c.mode === 'perch'))
+      // Only the flock should be able to damage the musician during this test.
+      const wolf = t.s.enemies[0]
+      strike(t.s, wolf, wolf.hp, t.a)
       hold(t)
       t.by('a', inside ? entry : { x: 1, z: 0 }, 0, 0)
       const view = replica(t.game)

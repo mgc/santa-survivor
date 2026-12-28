@@ -254,6 +254,7 @@ export type World = {
   parked: Delivery[]
   dropped: Drop[]
   bedsideRecorder: number
+  recorderHunt: { player: string; wolf: number } | null
   delivered: number
   score: number
   bank: number
@@ -304,6 +305,7 @@ export function newWorld(round = 0, difficulty: Difficulty = 'easy'): World {
     parked: [],
     dropped: [],
     bedsideRecorder: 0,
+    recorderHunt: null,
     delivered: 0,
     score: 0,
     bank: 0,

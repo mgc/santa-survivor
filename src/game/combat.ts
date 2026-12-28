@@ -407,8 +407,14 @@ export class Battle {
   update(s: World, keepDefeated = false) {
     const crew = online(s)
     const player = recorderLure(crew, s.now)
+    const hunt = s.recorderHunt
+    if (hunt && !hunt.wolf) {
+      // In the trees beside the first bend past the east gate on the Fen trail.
+      hunt.wolf = spawnEnemy(s, 'wolf', { x: 29, z: -15 }, tune.recorderDelay).id
+    }
+    const quarry = hunt && crew.find((p) => p.id === hunt.player && p.hp > 0)
     const elves = crew.filter((q) => q.hp > 0 && !indoors(q))
-    if (!elves.length && !player && !s.enemies.some(indoors)) {
+    if (!elves.length && !player && !s.enemies.some((e) => indoors(e) || e.id === hunt?.wolf)) {
       if (this.lures.size) this.pursuit = new Pursuit()
       this.lures.clear()
       return cancelAttacks(s)
@@ -433,7 +439,10 @@ export class Battle {
     }
     for (const e of s.enemies) {
       if (!e.hp) continue
-      const musician = player?.hp && hearsRecorder(e, player) ? player : undefined
+      const hunter = e.id === hunt?.wolf
+      // The trail wolf returns to the first musician when the tune ends.
+      const musician =
+        player?.hp && hearsRecorder(e, player) ? player : hunter && quarry?.hp ? quarry : undefined
       const inside = !!musician && indoors(musician)
       const lure = musician && musician.id + (inside ? ':cabin' : ':yard')
       // Only interrupt attacks and paths for creatures whose target changed.
@@ -444,7 +453,7 @@ export class Battle {
         else this.lures.delete(e.id)
       }
       const inCabin = indoors(e)
-      if (s.now < e.stunUntil || (!musician && !inCabin && s.now < e.readyAt)) {
+      if (s.now < e.stunUntil || (s.now < e.readyAt && (hunter || (!musician && !inCabin)))) {
         moveEnemy(s, e)
         continue
       }
@@ -454,8 +463,8 @@ export class Battle {
         if (s.now >= e.attackAt) hit(s, e)
         continue
       }
-      // The loft is a separate walkable island. Use the same entrance as
-      // the elves, and leave it again as soon as the indoor music stops.
+      // The loft is a separate walkable island. Use the elves' entrance
+      // in either direction whenever the target is on the other side.
       const door = inCabin === inside ? undefined : inCabin ? entry : doorstep
       if (door && dist(e, door) <= 1.12) {
         Object.assign(e, inCabin ? doorstep : entry)

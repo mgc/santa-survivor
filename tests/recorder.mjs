@@ -1,7 +1,8 @@
 import { browserGame } from './browser-game.mjs'
-import { agree, assert, driver, ready, shot, sleep, until } from './driver.mjs'
+import { agree, assert, driver, ready, shot, sleep, tune, until } from './driver.mjs'
 import { spawnEnemy } from '../src/game/combat.ts'
 import { bedside, indoors } from '../src/game/interior.ts'
+import { east, spawn } from '../src/game/yard.ts'
 
 // Let the guest play so the lure has to reach the coordinator. Listen to
 // the decoded source on both peers, including the first unlocked press.
@@ -58,10 +59,42 @@ try {
     const cues = await a.page.evaluate(() => window.readCues().filter((c) => c.name === 'recorder'))
     assert.equal(cues.length, 2)
     assert(cues.every((c) => c.offset === 0 && c.loop))
+    assert.equal(a.s.recorderHunt, null)
+  }
+
+  // A single tap by the guest must reach the coordinator even if the two
+  // mouse events fall within one frame. Put the host directly in the way.
+  game.room.change((s) => {
+    s.enemies = []
+  })
+  game.room.pose(0, east.x, east.z)
+  game.room.pose(1, spawn[1].x, spawn[1].z)
+  await agree(d.crew, (a) => !a.s.enemies.length && !indoors(a.p))
+  await sleep(tune.bedtimeMs + 300) // Allow belt controls after the door fade.
+  await page.keyboard.press('1')
+  await both((p) => p.hand?.id === id)
+  await page.mouse.click(640, 360)
+  await agree(
+    d.crew,
+    (a) =>
+      a.s.recorderHunt?.player === guest.id &&
+      a.s.enemies.length === 1 &&
+      a.s.recorderHunt.wolf === a.s.enemies[0].id,
+    4000,
+    'one shared wolf for the guest',
+  )
+  await both((p) => !p.playingRecorder)
+  await page.mouse.click(640, 360)
+  await page.keyboard.press('1')
+  await both((p) => p.pack[0]?.id === id)
+  await agree(d.crew, (a) => a.s.players[guest.id].hp < 100, 14000, 'wolf caught guest')
+  for (const a of d.crew) {
+    assert.equal(a.s.enemies.length, 1)
+    assert.equal(a.s.players[host.id].hp, 100)
   }
   assert.deepEqual(d.errors, [])
   console.log(
-    'Both peers heard the recorder, saw the wolf pursue the guest and stopped on release or stow.',
+    'Both peers heard the tune and saw one trail wolf chase the guest after the music stopped.',
   )
 } finally {
   await d.browser.close()

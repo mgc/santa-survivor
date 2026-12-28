@@ -460,6 +460,12 @@ export class Shift {
       return
     return u
   }
+  // Record even a guest's tap that starts and stops between two pose packets.
+  // The coordinator fills in the wolf ID once, for the entire game.
+  private startHunt(p: Elf) {
+    if (!this.s.recorderHunt && playingRecorder(p) && !indoors(p))
+      this.s.recorderHunt = { player: p.id, wolf: 0 }
+  }
   input(id: string, m: Input, now: number) {
     const u = this.accept(id, m)
     if (
@@ -483,6 +489,7 @@ export class Shift {
       p.revive = null
     if (now - u.at > tune.inputTimeout) p.playingRecorder = null
     playRecorder(p, m.recorder, now)
+    this.startHunt(p)
     u.at = now
     u.latest = u.seq = m.seq
     if (m.angle !== undefined) this.s.players[id].angle = clamp(m.angle, minAngle, maxAngle)
@@ -593,6 +600,7 @@ export class Shift {
         const wasInside = indoors(p)
         const reason = use(p, s, undefined, m.choice, this.coordinator)
         if (indoors(p) !== wasInside) {
+          this.startHunt(p)
           u.x = u.z = 0
           u.yaw = p.yaw
         }

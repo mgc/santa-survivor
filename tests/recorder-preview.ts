@@ -16,11 +16,13 @@ class RecorderPreview extends Shift {
     const { s } = this
     s.started -= 24_000
     const host = s.players[id]
-    if (this.mode === 'fen') {
+    if (this.mode === 'fen' || this.mode === 'hunt') {
       host.hand = { kind: 'recorder', id: s.bedsideRecorder }
       s.bedsideRecorder = 0
-      spawnEnemy(s, 'wolf', fenWolves[1])
-      spawnEnemy(s, 'bear', split)
+      if (this.mode === 'fen') {
+        spawnEnemy(s, 'wolf', fenWolves[1])
+        spawnEnemy(s, 'bear', split)
+      }
     } else {
       Object.assign(host, {
         x: bedside.x + 1.48,
@@ -38,8 +40,7 @@ class RecorderPreview extends Shift {
 }
 
 export function openPeer(join: Join, send: Parameters<typeof connect>[1]) {
-  if (join.room !== 'recorder' && join.room !== 'music' && join.room !== 'fen')
-    return connect(join, send)
+  if (!['recorder', 'music', 'fen', 'hunt'].includes(join.room)) return connect(join, send)
   const game = new RecorderPreview(42)
   game.mode = join.room
   return connect({ ...join, room: '' }, send, game)
