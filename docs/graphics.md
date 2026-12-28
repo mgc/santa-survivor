@@ -4,6 +4,8 @@
 
 What can we light ahead of time? The sun always points in the same direction and the workshop stays put. Its roof disappears as the camera passes through it. The elves move, the snow takes footprints and the tree lights up one delivery at a time. The lab uses that split to give metal, wool, ice and needles distinct responses to light while keeping the moving parts responsive.
 
+The current renderer reflects the crew, Santa’s coat and moving lights in the workshop ice. Lanterns cast short shadows across the trail, and the cannon and Santa’s coal light the snow. The northern lights keep their original colours and motion. The gallery and measurement tables below preserve the earlier comparison.
+
 ## Compare the scenes
 
 Open `evidence/graphics/index.html` in a browser after cloning. GitHub shows the HTML source. The viewer reads its images and charts from adjacent files, so you can also copy the whole `evidence/graphics` folder and open it offline. You need neither a running game nor a GPU benchmark.
@@ -18,20 +20,20 @@ Open `evidence/graphics/index.html` in a browser after cloning. GitHub shows the
 
 ## Walk around in 3D
 
-
-The [playground](../lab/) lets you move the camera and switch renderers in the same scene. Generating it needs a Git checkout that contains the original revision `41ec3164d358832261b40a8b5c5134bea6a35001`. If your checkout has a different history, use the gallery above or generate the playground in an archive with the original history.
+The [playground](../lab/) lets you move the camera and switch renderers in the same scene. By default it loads the game just before the first lighting changes (`d4b3ecb` in the current history). Pass another local commit to compare with that revision instead. Both versions must have compatible scene builders. The historical version predates the cannon. Use `5ef3d7c` to see it on both sides.
 
 ```sh
 pnpm install --frozen-lockfile
-node scripts/graphics-playground.mjs
+node scripts/graphics-playground.mjs 5ef3d7c
 ```
 
-Open `graphics-playground.html` directly in a WebGL 2 browser. The file contains both renderers and their assets. Generation pairs the original with the checked-out code. To match the gallery, generate it at `96e7110`.
+Open `graphics-playground.html` directly in a WebGL 2 browser. The file contains the reference renderer, your working copy and both sets of assets. Open the controls guide to check the reference commit.
 
 - **WASD** walks the elf. Drag to look around. Scroll or pinch to zoom. On touchscreens use the thumbstick to walk.
 - **Q** switches the renderer. **1** selects the original and **2** selects the lab. Both use the same camera and character position.
-- **←** and **→** cycle through 17 presets. The gallery’s 14 views are joined by **Spruce walk**, **Christmas tree** and **Santa attacks**. In the last one, **C** follows Santa’s face, **T** slows time to a quarter speed and **J** jumps.
-- Change the time of day or weather in the toolbar. **Space** pauses, **R** resets the scene and **H** hides the controls.
+- **←** and **→** cycle through 21 presets. Alongside the gallery’s 14 views, try **Workshop ice**, **Santa on ice**, **Lantern trail**, **Powder flash**, **Spruce walk**, **Christmas tree** and **Santa attacks**. In both fights, **C** follows Santa’s face and **J** jumps. In **Powder flash**, **F** replays the shot. All three scenes support quarter speed with **T**.
+- In **Santa attacks**, choose **Attack pose** to pause at one of eight moments. Try **Release** and press **C** to inspect the horns. On touchscreens, tap **Step** in either paused fight or the cannon view. To open a pose directly, append its frame number to the address, as in `graphics-playground.html#duel-319`.
+- Change the time of day or weather in the toolbar. **Space** pauses, **.** advances a paused scene by 1/60 second, **R** resets the scene and **H** hides the controls.
 
 The playground calls the scene builders directly. It shares the camera, walking physics and preset world state, and omits sound, networking and the game HUD. The second context loads on first use and takes extra memory. Only the selected renderer draws. Both canvases request multisampling. The browser determines the sample count. The live meter gives a short local reading. The [recorded comparison](#measurements) uses two separate production builds.
 
@@ -112,7 +114,7 @@ Close needles and fading trees use alpha-to-coverage. The alpha selects which mu
 ## Why the cost stays low
 
 - [Scene visibility](../src/scenery-view.ts) tests the camera and the moving shadow volume separately. A tree behind the eye can still cast into the view. Sweep its bounding sphere along the sun direction and intersect the allowable interval with each plane. Leave room for camera travel, lens changes, rotation and the edge of the shadow filter. Draw closer trees first within each batch and upload only the active instances.
-- [Crew rendering](../src/elf.ts) collects rigid limbs after inverse kinematics. Six instanced meshes cover thighs, shins, boots, snowshoes, sleeves and forearms. A player needing a combat stencil uses the original draw path. Mirrored hands and flexible cloth keep their own transforms.
+- [Crew rendering](../src/elf.ts) collects rigid limbs after inverse kinematics. Six instanced meshes cover thighs, shins, boots, snowshoes, sleeves and forearms. The current renderer adds separate left and right mitten batches. A player needing a combat stencil uses the original draw path. Flexible cloth keeps its own transforms.
 - [Wind-up guards](../src/guard-ranks.ts) share four draws for the bodies, feet and two sets of arms of up to 16 live rigs. Putting the mirror transform on one batch preserves winding. Eyes, contact shadows, fallen actors and extra rigs keep their own controls.
 - The [visibility check](../tests/graphics-visibility.mjs) compares raw images with scenery culling enabled and disabled, keeping the detail thresholds and shaders fixed. Use it after changing a bound or a culling rule, then check turns and cutaways in motion.
 - [Sun meshes](../art/shadows.mjs) reuse the existing vertex buffers. Separate reduced index lists now cover the mill, garland and deck too. The renderer disables color writes and shrinks the unused color attachment from RGBA8 to R8. It takes the initial drawing buffer size into account when allocating the depth texture. At five million pixels or above it uses 3840² instead of 3072², capped by the hardware texture limit. The allocation survives resizes for the life of the scene. [Shadow filtering](../src/air.ts) on the painted meshes and snow uses a separable 3×3 kernel. The four hardware depth comparisons combine neighbouring weights, following [Ignacio Castaño’s bilinear PCF method](https://www.ludicon.com/castano/blog/articles/shadow-mapping-summary-part-1/). Fractional coordinates can cover 16 depth texels. Removing the screen-space rotation stopped the moving grain around boots and branches. A nine-lookup 5×5 tent softened those edges further but took longer on the GPU in five test scenes at 4K. Backlit faces skip this lookup.
@@ -192,7 +194,7 @@ These are storage estimates for individual resources. The two shadow rows are al
 
 ## Reproducing the comparison
 
-The packaged [model checks](../evidence/graphics/models.txt), [asset hashes](../evidence/graphics/assets.sha256), [rebuild log](../evidence/graphics/reproducibility.txt) and [release manifest](../evidence/graphics/release.json) cover the game assets through the Dream Upgrades cabin update. The gallery keeps its original captures and timings. To verify the gallery, links and recorded numbers without new measurements, install dependencies and Playwright Chromium, then run the following from the repository root.
+The packaged [model checks](../evidence/graphics/models.txt), [asset hashes](../evidence/graphics/assets.sha256), [rebuild log](../evidence/graphics/reproducibility.txt) and [release manifest](../evidence/graphics/release.json) cover the 88 game assets in the current release. The gallery keeps its original captures and timings. To verify the gallery, links and recorded numbers without new measurements, install dependencies and Playwright Chromium, then run the following from the repository root.
 
 ```sh
 pnpm verify:evidence
@@ -201,7 +203,7 @@ pnpm test:graphics-viewer
 
 To rebuild the report from saved captures, point `node tests/graphics-report.mjs INPUT OUTPUT` at the directory holding `gallery/`, `native/` and `uncapped/`. Use a fresh output directory. The raw sample ZIP contains timing and draw data. Regenerating the gallery also needs the source PNG files.
 
-To capture a new pair, use a checkout with both historical revisions. The original run used Node 24.24.0 and pnpm 10.34.10. The [launcher](../scripts/browser.sh) expects a hardware WebGL 2 context with timer queries, Chromium, Xvfb and the WSL D3D12 driver. Other systems may need different browser launch settings.
+For a new comparison in the current history, use `5ef3d7c` and `d935a0d` as the two revisions and supply the same IDs to the report generator. The archived commands below require both historical revision IDs, which are absent from the rewritten history. The original run used Node 24.24.0 and pnpm 10.34.10. The [launcher](../scripts/browser.sh) expects a hardware WebGL 2 context with timer queries, Chromium, Xvfb and the WSL D3D12 driver. Other systems may need different browser launch settings.
 
 ```bash
 set -eo pipefail
@@ -223,8 +225,16 @@ node tests/graphics-report.mjs "$lab" "$lab/report"
 
 Open `$lab/report/index.html`. For model and texture changes, see [rebuilding assets](README.md#rebuild-assets).
 
+## Santa fight
+
+The [replay](../tests/forest-benchmark.mjs) supplies the same 30 Hz snapshots for the approach, sweep, stomp and throw. It advances the simulation at 60 steps per second on both renderers. In six alternating pairs on an RTX 4080, uncapped 1080p throughput rose from 343.09 FPS at `5ef3d7c` to 381.05 FPS at `d935a0d`. Median CPU time fell from 2.4 to 1.9 ms and GPU time from 1.010 to 0.858 ms. The biggest gain in isolation came from aligning the [costume data](../src/mantle.ts) to four bytes per vertex.
+
+The lab had six intervals over 25 ms, all in the first 27 measured frames. With a yard walk before the same fight, the long intervals fell on the yard and both fights had none. At 60 Hz both builds held 60 FPS in the fight at 1080p and 4K, with a worst interval of 16.8 ms. The earlier 4K walks showed more missed refreshes in the lab, so report display pacing separately.
+
+Use `bash scripts/graphics-lab.sh BEFORE AFTER duel` with two production folders, then run the `yard-duel` group to check the effect of the starting scene.
+
 ## TODO
 
-- [ ] Investigate the [uncapped Santa fight regression](santa-survivor-implementation.md#presentation). Use `GRAPHICS_ONLY=duel` with the forest replay to isolate the swing, stomp and coal throw. Compare CPU and GPU cost in the replay. Use the close-up camera in the playground to check the animation visually.
+- [x] Profile the [uncapped Santa fight](#santa-fight) and check the eight attack poses in the playground.
 - [ ] If the renderer changes again, use the [comparison driver](../scripts/graphics-lab.sh) to check refresh-limited 1080p and 4K pacing, adjacent-frame controls, live sessions and fresh starts. Keep the earlier 12-view study separate from this 14-view gallery.
 - [ ] Revisit the texture study after changing the needle atlas or the workshop probe. Check the outlines of the spruces in motion, especially against the bright snow. Use the `visibility` group to compare culling at the gallery cameras and along the longer routes.
