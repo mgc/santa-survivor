@@ -59,11 +59,36 @@ async function capture(path, label) {
 }
 const off = await capture(control, 'off')
 const on = await capture(game, 'on')
-assert.equal(Object.keys(off).length, 34)
+// 14 gallery cameras, 20 route stops, 8 attack frames, 3 close views
+// and 6 stages of felling each of 3 tree species.
+assert.equal(Object.keys(off).length, 63)
 assert.deepEqual(Object.keys(off), Object.keys(on))
 
+// Changing submission order can change individual coverage samples along
+// edges. A missing branch or a clipped shadow leaves a connected patch.
+function largestPatch(pixels, width) {
+  let largest = 0
+  for (const first of pixels) {
+    pixels.delete(first)
+    const queue = [first]
+    for (let i = 0; i < queue.length; i++) {
+      const index = queue[i]
+      const column = index % width
+      for (let dx = -1; dx <= 1; dx++) {
+        if (column + dx < 0 || column + dx >= width) continue
+        for (let dy = -1; dy <= 1; dy++) {
+          const next = index + dx + dy * width
+          if (pixels.delete(next)) queue.push(next)
+        }
+      }
+    }
+    largest = Math.max(largest, queue.length)
+  }
+  return largest
+}
+
 const header =
-  'scene,callsOff,callsOn,trianglesOff,trianglesOn,pixels,changed,overOne,overEight,maximum'
+  'scene,callsOff,callsOn,trianglesOff,trianglesOn,pixels,changed,overOne,overEight,maximum,largestPatch'
 const rows = [header]
 for (const key of Object.keys(on)) {
   const a = off[key],
@@ -71,6 +96,7 @@ for (const key of Object.keys(on)) {
   assert.equal(a.driver, b.driver)
   for (const view of [a, b]) {
     assert.deepEqual([view.width, view.height], [1920, 1080])
+    assert.equal(view.postLoadLinks, 0, 'Shader linked after loading in ' + key)
     assert(view.triangles > 0)
   }
   assert(b.triangles <= a.triangles && b.calls <= a.calls)
@@ -82,9 +108,9 @@ for (const key of Object.keys(on)) {
   const [x, y] = await Promise.all(['off', 'on'].map(raw))
   assert.equal(x.length, 1920 * 1080 * 3)
   assert.equal(x.length, y.length)
+  const pixels = new Set()
   let changed = 0,
     overOne = 0,
-    overEight = 0,
     maximum = 0
   for (let i = 0; i < x.length; i += 3) {
     const delta = Math.max(
@@ -94,9 +120,16 @@ for (const key of Object.keys(on)) {
     )
     if (delta) changed++
     if (delta > 1) overOne++
-    if (delta > 8) overEight++
+    if (delta > 8) pixels.add(i / 3)
     maximum = Math.max(maximum, delta)
   }
+  const overEight = pixels.size
+  const patch = largestPatch(pixels, a.width)
+  assert(
+    overEight < a.width * a.height * 0.0005,
+    key + ' changed ' + overEight + ' pixels by >8',
+  )
+  assert(patch <= 64, key + ' changed a connected region of ' + patch + ' pixels by >8')
   rows.push(
     [
       key,
@@ -109,6 +142,7 @@ for (const key of Object.keys(on)) {
       overOne,
       overEight,
       maximum,
+      patch,
     ].join(','),
   )
 }
