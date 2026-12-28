@@ -902,7 +902,7 @@ export function dayView(camera: Camera, paper: { readonly current: Finish }) {
     } else if (rescuer) alert = rescuer.name + (cold ? ' is pulling you out' : ' is reviving you')
     else if (waiting)
       alert = (cold ? 'Freezing' : 'Downed') + ' · Waiting for a teammate to reconnect'
-    else if (cold) alert = 'Freezing · A teammate must pull you out'
+    else if (cold) alert = others.length ? 'Freezing · A teammate must pull you out' : 'Freezing'
     else alert = `Downed · Use ${keyName('WASD')} to crawl to a friend`
     if (
       !alert &&

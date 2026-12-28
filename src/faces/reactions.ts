@@ -4,7 +4,7 @@ import { clamp } from '../game/geometry.ts'
 import { guarding, dodging } from '../game/duel.ts'
 import { live, type World } from '../game/world.ts'
 import { lastBite, playingRecorder, trapped, type Elf } from '../game/player.ts'
-import { freezing } from '../game/ice.ts'
+import { freezing, ice } from '../game/ice.ts'
 import type { Acting } from './rig.ts'
 
 type Mood = Expression | 'Rest'
@@ -112,9 +112,9 @@ function respond(start: number, random: () => number) {
   return (s: World, p: Elf, people: Elf[], now: number): Cue => {
     if (s.phase === 'waiting') return waiting(now)
     if (s.phase === 'freedom' || s.drill === 'won') return { name: 'Grin', tip: 0.115, roll: 0.063 }
-    if (live(s) && freezing(s, p.id)) {
+    if ((live(s) || s.phase === 'defeat') && freezing(s, p.id)) {
       const age = now - p.hitAt
-      if (age < 790) return { name: 'Alarm', tip: 0.19, close: age > 190 && age < 495 }
+      if (age < ice.plungeTime) return { name: 'Alarm', tip: 0.19, close: age > 190 && age < 495 }
       return { name: 'Worry', tip: 0.092 + 0.032 * Math.sin(age * 0.037), roll: -0.056 }
     }
     if (!p.hp || s.phase === 'defeat' || s.drill === 'lost')

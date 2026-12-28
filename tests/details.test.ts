@@ -9,7 +9,7 @@ import { queue, finishJobs, takeToy, emergenceMs } from '../src/game/machine.ts'
 import { newElf, names } from '../src/game/player.ts'
 import { crownFlight } from '../src/crown.ts'
 import { snowballWindup } from '../src/game/damage.ts'
-import { tileTrails, trailDistance } from '../src/game/terrain.ts'
+import { pond, tileTrails, trailDistance } from '../src/game/terrain.ts'
 import { newWorld, type Sled } from '../src/game/world.ts'
 import { newCannon } from '../src/game/cannon-body.ts'
 import { fireCannon } from '../src/game/cannon-fire.ts'
@@ -359,6 +359,40 @@ test('slipping kicks up both boots, then the elf plants the snowshoes to stand',
   p.slip = null
   frame(ice.fallTime + ice.riseTime)
   assert(Math.abs(bounds('Head0').max.y - standing) < 0.05)
+})
+
+test('the defeat pose keeps a freezing elf at the waterline', () => {
+  const p = { ...newElf(0), x: pond.x, z: pond.z, hitAt: 8000, hp: 0 }
+  const hole = { x: p.x, z: p.z, at: p.hitAt, openedAt: p.hitAt, victim: p.id }
+  const rig = elf(new T.Scene(), m, p.i)
+  function depth(age: number, defeatAge?: number) {
+    rig.update(
+      p,
+      p.hitAt + age,
+      1 / 60,
+      [p],
+      null,
+      null,
+      undefined,
+      false,
+      undefined,
+      defeatAge,
+      undefined,
+      undefined,
+      false,
+      0,
+      undefined,
+      undefined,
+      hole,
+    )
+    return pond.h - rig.root.position.y
+  }
+  assert.equal(depth(0), 0)
+  assert(depth(275) > 1.1)
+  for (const seconds of [0, 1, 3]) {
+    const submerged = depth(ice.plungeTime + seconds * 1000, seconds)
+    assert(submerged > 0.85 && submerged < 1)
+  }
 })
 
 test('Boot landings stamp snow before and after stepping over a log', () => {

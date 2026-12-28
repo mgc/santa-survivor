@@ -37,6 +37,39 @@ test('only an explicit solo start opens a shift for one connected elf', () => {
   assert.equal(g.s.dayCrew, 1)
 })
 
+test('one Play again vote after a solo defeat starts a fresh day one at the same difficulty', () => {
+  const t = new Trial(1, 142, 'hard')
+  t.ok('a', 'solo')
+  t.next()
+  t.a.hp = 0
+  t.step()
+  assert.equal(t.s.phase, 'defeat')
+  const round = t.s.round
+  t.ok('a', 'ready')
+  assert.equal(t.s.phase, 'working')
+  assert(t.s.round > round)
+  assert.equal(t.s.day, 1)
+  assert.equal(t.s.dayCrew, 1)
+  assert.equal(t.s.difficulty, 'hard')
+  assert.equal(t.s.score, 0)
+  assert.equal(t.a.hp, tune.maxHealth)
+  assert(!t.a.ready && !t.s.defeated)
+})
+
+test('a co-op defeat still needs a teammate even if one leaves the results screen', () => {
+  const t = new Trial()
+  t.a.hp = t.b.hp = 0
+  t.step()
+  t.game.disconnect('b', t.s.now)
+  t.ok('a', 'ready')
+  assert.equal(t.s.phase, 'defeat')
+  assert(t.a.ready)
+  t.game.join('b')
+  t.ok('b', 'ready')
+  assert.equal(t.s.phase, 'working')
+  assert.equal(t.s.dayCrew, 2)
+})
+
 test('a private crew starts with all connected votes and refuses a seventh elf', () => {
   const g = new Shift(142)
   g.join('one', 100)

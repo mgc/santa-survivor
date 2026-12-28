@@ -196,7 +196,9 @@ Clear every obligation by the final cutoff to earn **Vacation**. Any remaining s
 
 ### If someone loses connection
 
-The WebSocket adapter retries automatically. After roughly five seconds without presence updates, the coordinator releases the absent elf’s carried load and holds their belt and seat for 30 seconds. A same-tab reload can reclaim that seat. If the coordinator leaves, the lowest remaining active seat takes over. Live positions come from the last received updates. In-flight attacks and AI choices can change during handoff. The clock keeps running. To replay from the results screen, at least two players must be connected and everyone must vote to play again. To start solo, choose **New Room**.
+The WebSocket adapter retries automatically. After roughly five seconds without presence updates, the coordinator releases the absent elf’s carried load and holds their belt and seat for 30 seconds. A same-tab reload can reclaim that seat. If the coordinator leaves, the lowest remaining active seat takes over. Live positions come from the last received updates. In-flight attacks and AI choices can change during handoff. The clock keeps running.
+
+After a solo defeat, click **Play again** to restart on day one in the same room at the same difficulty. If a friend joins you on the results screen, you both vote. Multiplayer replays need at least two connected players and everyone’s vote. To switch from a multiplayer game to a solo run, choose **New Room**.
 
 The design favors immediate local actions. Simultaneous hits and stock changes add up, contested tools have one winning owner, and parcels are counted by serial. Multi-step actions such as consuming shared stock while starting two jobs are best effort. Concurrent spending can overdraw supplies. There is no rollback or consensus protocol for network partitions.
 

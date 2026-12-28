@@ -199,7 +199,8 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
       const riding = !!p.sled && !p.pushing
       const trappedInIce = hole?.victim === p.id
       const downed = !p.hp && !trappedInIce
-      const fall = defeatAge === undefined ? 0 : T.MathUtils.smoothstep(defeatAge, 0, 0.673)
+      const collapse = downed && defeatAge !== undefined
+      const fall = collapse ? T.MathUtils.smoothstep(defeatAge, 0, 0.673) : 0
       const { down: seated, kick, push, brace: balance, tilt } = slipPose(p, now)
       const jumping = !cheering && !p.on && !riding && p.y > 0.025
       const lifting = people.some((q) => q.on === p.id)
@@ -390,7 +391,7 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
       else yaw += error * ease(dt, wet ? 5.5 : since < 330 ? 28 : 16)
       turn = mix(turn, clamp(error * 0.93, -1, 1), ease(dt, 9))
       lag = mix(lag, turn, ease(dt, 7))
-      if (defeatAge !== undefined) {
+      if (collapse) {
         // Settle into the actual slope. A fallen elf spans considerably
         // more ground than the two boots used by normal locomotion.
         yaw = p.face

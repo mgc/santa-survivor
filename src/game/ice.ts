@@ -76,6 +76,7 @@ export const ice = {
   steps: 3,
   holeRadius: 0.77,
   fractureTime: 120,
+  plungeTime: 790,
   landing: 230,
   fallTime: 520,
   riseTime: 310,

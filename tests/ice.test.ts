@@ -337,11 +337,33 @@ test('a slip that coasts over the bank breaks the ice within reach of dry snow',
   assert(p.iceExit && p.hp === 50)
 })
 
-test('falling in as the last standing elf follows the usual defeat rule', () => {
+test('a solo elf finishes the plunge before defeat and stays in the hole', () => {
+  const solo = new Trial(1)
+  solo.ok('a', 'solo')
+  const hole = plunge(solo)
+  assert.equal(solo.s.phase, 'working')
+  solo.advance(ice.plungeTime - 1)
+  assert.equal(solo.s.phase, 'working')
+  solo.advance(1)
+  assert.equal(solo.s.phase, 'defeat')
+  const fallen = solo.s.defeated![0]
+  assert(freezing(solo.s, fallen.id) && !dist(fallen, hole))
+  assert.equal(fallen.hitAt, hole.at)
+})
+
+test('the bell cannot turn a last-second solo plunge into a completed day', () => {
   const solo = new Trial(1)
   solo.ok('a', 'solo')
   plunge(solo)
+  solo.s.deadline = solo.s.now + 100
+  solo.advance(100)
+  assert.equal(solo.s.phase, 'working')
+  solo.advance(ice.plungeTime - 100)
   assert.equal(solo.s.phase, 'defeat')
+  assert.equal(solo.s.tally, null)
+})
+
+test('a teammate can rescue a freezing elf until the rest of the crew goes down', () => {
   const crew = new Trial()
   plunge(crew)
   assert.equal(crew.s.phase, 'working')

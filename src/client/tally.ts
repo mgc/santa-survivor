@@ -1,7 +1,7 @@
 import type { Elf } from '../game/player.ts'
 import { productIds, products } from '../game/items.ts'
 import { demand } from '../game/orders.ts'
-import { online, type Tally, type World } from '../game/world.ts'
+import { canReplaySolo, online, type Tally, type World } from '../game/world.ts'
 import { el, html, txt, votes, type Send } from './signs.ts'
 import { icon, type Icon } from './icons.ts'
 import { gift, letter, spell, sprig } from './tally-art.ts'
@@ -220,7 +220,11 @@ export function tally(send: Send) {
       }
       txt(again, p.ready ? 'Ready · Cancel' : 'Play again')
       again.className = p.ready ? 'chosen' : 'gold'
-      html(el('#votes'), online(s).length < 2 ? 'Invite another elf to replay' : votes(s))
+      const crew = online(s)
+      html(
+        el('#votes'),
+        crew.length > 1 ? votes(s) : canReplaySolo(s, crew) ? '' : 'Invite another elf to replay',
+      )
     }
   }
   return update

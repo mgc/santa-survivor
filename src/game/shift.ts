@@ -17,7 +17,7 @@ import {
 import { minAngle, maxAngle, trackCrow } from './bow.ts'
 import { Felling } from './felling.ts'
 import { breakIce } from './ice-rescue.ts'
-import { occupiedHole } from './ice.ts'
+import { ice, occupiedHole } from './ice.ts'
 import { angle, clamp, diff } from './geometry.ts'
 import { stationAt, updateRevive, use } from './interaction.ts'
 import { above, board, lift, lower, moveSleds, release, syncStacks } from './hauling.ts'
@@ -56,7 +56,7 @@ import {
 } from './damage.ts'
 import { offer, stockYard } from './planner.ts'
 import { settle, wispMissing } from './orders.ts'
-import { live, ended, newWorld, online, type Phase, type World } from './world.ts'
+import { canReplaySolo, live, ended, newWorld, online, type Phase, type World } from './world.ts'
 import { patches, spawn } from './yard.ts'
 
 type Pad = Input & {
@@ -68,6 +68,11 @@ type Pad = Input & {
 }
 function pad(round: number, yaw = 0): Pad {
   return { round, seq: 0, x: 0, z: 0, yaw, at: 0, latest: 0 }
+}
+
+// A disconnected elf can still return to revive the crew until the seat expires.
+function allDown(crew: Elf[]) {
+  return crew.some((p) => p.connected) && crew.every((p) => p.hp === 0)
 }
 
 export class Shift {
@@ -206,9 +211,9 @@ export class Shift {
       this.morning()
       return
     }
-    if (crew.length < 2 || crew.some((p) => !p.ready) || (s.phase !== 'waiting' && !ended(s)))
-      return
-    this.startGame(crew.length)
+    if (s.phase !== 'waiting' && !ended(s)) return
+    if (crew.length < 2 && !canReplaySolo(s, crew)) return
+    if (crew.every((p) => p.ready)) this.startGame(crew.length)
   }
   private startGame(crewSize: number) {
     const s = this.s
@@ -326,10 +331,11 @@ export class Shift {
     if (!this.coordinator) return
     const s = this.s
     if (!live(s)) return
-    // A lost connection is not a knockdown. The standing elf can
-    // still return and revive the crew until the room releases the seat.
     const crew = Object.values(s.players)
-    if (crew.some((p) => p.connected) && crew.every((p) => p.hp === 0)) {
+    if (allDown(crew)) {
+      // Finish the solo plunge in the chase camera before cutting to defeat.
+      const hole = crew.length === 1 && occupiedHole(s, crew[0].id)
+      if (hole && s.now - hole.at < ice.plungeTime) return
       // Preserve the fallen crew and the time of day, even if seats are
       // released or reused before the group starts the next game.
       s.defeated = structuredClone(crew)
@@ -374,10 +380,12 @@ export class Shift {
     if (this.coordinator && (s.barrels.length || s.grenades.length)) detonateDue(s)
     if (this.coordinator && s.snowballs.length) advanceSnowballs(s, previous)
     if (this.coordinator && s.phase === 'working') {
-      // A fuse expiring just before the bell can wipe the whole crew
-      // within this tick. End the run before counting any completions.
-      if (now >= s.deadline) this.outcome()
-      if (s.phase !== 'working') return
+      // A last-second wipeout takes precedence over the bell, even if
+      // the solo plunge is still playing.
+      if (now >= s.deadline && allDown(Object.values(s.players))) {
+        this.outcome()
+        return
+      }
       finishJobs(s, now)
       if (now >= s.deadline || s.bedtime) {
         this.collect()
