@@ -4,15 +4,15 @@
 
 ![Sleeping elves and warm lanterns frame a moonlit window in the cabin.](../art-direction/04-the-longest-night/workshop-research/00-cabin.png)
 
-Keep the sleeping elves visible on either side of the glass. The lanterns light the beds and leave the cool center clear for the branches.
+Keep the sleeping elves visible on either side of the glass. A lantern and a woodstove light the beds and leave the cool center clear for the branches.
 
 ## The 3D room
 
 ![Dream Upgrades with two elves, the cabin window and the live upgrade tree.](dream-cabin.webp)
 
-[The Blender model](../../art/cabin.py) includes the timber loft, stove, lantern, two hairstyles and an embroidered quilt. Run `bash scripts/art.sh cabin` to rebuild the model. The mesh stores ambient occlusion and visibility of the warm side light and the window. The renderer uses these values for soft contact shadows as the fire flickers.
+Run `bash scripts/art.sh cabin` to rebuild the room after a change to the [character lab](../characters.md). The [exporter](../../art/sleepers.mjs) holds each of the six heads in a blink, preserving the lab’s tapered jaw, nose, face paint and hair. [Blender](../../art/cabin.py) fits the nightcaps, tucks the braids behind the quilt and bakes the contact shadows. The mesh also stores how much light reaches each surface from the window and the warm side of the room.
 
-[The cabin scene](../../src/cabin.ts) shares the game renderer and has its own camera. Only the cabin renders during the vote. The two lowest connected seats set the caps, quilts, hair and skin. The snow falls beyond the window frame, in front of and between the same spruces used in the valley. A taller gable makes room for the tree on portrait screens. Reduced motion holds the camera, sleepers, fire and sky still.
+[The cabin scene](../../src/cabin.ts) shares the game renderer and has its own camera. Only the cabin renders during the vote. The two lowest connected seats choose the heads and matching colors for the caps and quilts. The stove stands clear of the right bed with its door facing into the room. The flame sits behind the grate and its position determines where the firelight falls. The snow falls beyond the window frame, in front of and between the same spruces used in the valley. A taller gable makes room for the tree on portrait screens. Reduced motion holds the camera, sleepers, fire and sky still.
 
 Run `pnpm build` and `pnpm test:dream` to capture the screen with two players and check the motion preference, voting and return to dawn.
 

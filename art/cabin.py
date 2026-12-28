@@ -1,5 +1,6 @@
 """The loft over the sleeping cabin. Y up, metres, feet towards +Z."""
 
+import json
 import os
 import sys
 
@@ -8,7 +9,7 @@ from craft import *
 
 clean()
 walnut, cherry, honey = "623021", "974529", "d68c46"
-ink, cream, wool, flax = "291525", "ffe9bc", "bababa", "dfb484"
+cream, wool, flax, hand = "ffe9bc", "bababa", "dfb484", "ffc18b"
 
 
 def stroke(b, points, c, r=0.01, n=7, steps=3):
@@ -26,199 +27,36 @@ def lathe(b, x, z, rows, c, n=16, smooth=True):
     b.tube([(x, y, z, r) for y, r in rows], 0, c, n, smooth=smooth)
 
 
-# Vertex alpha selects the crew palette channel. Keep the lighter streaks
-# in the hair, cheek blush and folds relative to each seat's base colors.
-skin, blush = "ffc18b", "ea705b"
-hair, highlight, low = "b3a8a8", "f1e4dc", "835e68"
-
-
+# Vertex alpha selects wool or hands. The face comes from the character lab.
 class Sleeper(Clay):
     def pt(self, p, c):
         k = super().pt(p, c)
         key = getattr(c, "key", c)
-        if key == wool:
-            family = 1
-        elif key in (skin, blush, "ffab73", "bf5036", "ffb37e", "bb5633"):
-            family = 2
-        elif key in (hair, highlight, low):
-            family = 3
-        else:
-            family = 0
-        self.c[k] = (*self.c[k][:3], family / 3)
+        family = 0.5 if key == wool else 1 if key == hand else 0
+        self.c[k] = (*self.c[k][:3], family)
         return k
 
 
-def elf(b, braided):
-    # The chin narrows below soft cheeks. Paint the blush directly on the face.
-    def face(t, a):
-        x, y = cos(t * pi - pi / 2) * cos(a), sin(t * pi - pi / 2)
-        rouge = exp(-((abs(x) - 0.63) ** 2 * 14 + (y + 0.23) ** 2 * 30))
-        return mix(skin, blush, 0.82 * rouge)
+def rest(b):
+    place(b, 0, (-0.015, 1.451, 0.269), rot(0.075, "Y") @ rot(-0.211, "X") @ rot(-0.143, "Z"))
 
-    b.ball((0, -0.012, 0), (0.266, 0.259, 0.224), face, 52, 34)
 
-    def front(x, y, d=0.002):
-        return (x, y, 0.224 * sqrt(max(0.01, 1 - (x / 0.266) ** 2 - ((y + 0.012) / 0.259) ** 2)) + d)
+def head(data):
+    b = Sleeper()
+    positions, colors, indices = data["positions"], data["colors"], data["indices"]
+    for i in range(0, len(positions), 3):
+        x, y, z = positions[i : i + 3]
+        # Below the jaw, let the braids trail back along the pillow.
+        if abs(x) > 0.162 and y < -0.162 and z > 0:
+            z -= min(0.23, 0.92 * (-y - 0.162))
+        b.pt((x, y, z), tuple(colors[i : i + 3]))
+    for i in range(0, len(indices), 3):
+        b.face(indices[i : i + 3])
+    rest(b)
+    return b
 
-    b.ball((0, -0.062, 0.218), (0.036, 0.026, 0.027), "ffab73", 16, 10)
-    for side in (-1, 1):
-        # Closed lids follow the cheeks. The ends taper into two short lashes.
-        def line(points, c, d=0.003):
-            stroke(b, [(*front(side * x, y, d), r) for x, y, r in points], c)
 
-        line(
-            [
-                (0.042, -0.03, 0.001),
-                (0.084, -0.054, 0.009),
-                (0.132, -0.053, 0.011),
-                (0.169, -0.03, 0.007),
-                (0.183, -0.018, 0.001),
-            ],
-            "401420",
-        )
-        for i in range(2):
-            line(
-                [
-                    (0.147 + i * 0.012, -0.043 + i * 0.009, 0.006),
-                    (0.166 + i * 0.01, -0.044 + i * 0.01, 0.004),
-                    (0.18 + i * 0.009, -0.04 + i * 0.012, 0.0006),
-                ],
-                "401420",
-            )
-        line(
-            [
-                (0.044, 0.028, 0.001),
-                (0.073, 0.042, 0.009),
-                (0.111, 0.046, 0.01),
-                (0.155, 0.029, 0.001),
-            ],
-            low,
-        )
-        for x, y in [(0.126, -0.084), (0.156, -0.07), (0.146, -0.095)]:
-            b.ball(front(x * side, y, 0), 0.004, "bb5633", 6, 4)
-
-        # Curled outer edge and inset concha, narrowing into a single tip.
-        def ear(x, y, z):
-            return (side * (0.2 + (x - 0.2) * 0.86), y, z)
-
-        b.tube(
-            [
-                (*ear(0.201, -0.022, 0), 0.042, 0.038),
-                (*ear(0.285, -0.015, 0.005), 0.078, 0.037),
-                (*ear(0.399, 0.041, -0.01), 0.052, 0.023),
-                (*ear(0.565, 0.124, -0.035), 0.002, 0.002),
-            ],
-            0,
-            lambda t, a: mix(blush, skin, 0.22 + 0.72 * t),
-            14,
-            ref=(0, 1, 0),
-            curve=5,
-        )
-        stroke(
-            b,
-            [
-                (*ear(0.25, -0.046, 0.041), 0.012),
-                (*ear(0.306, 0.003, 0.04), 0.027),
-                (*ear(0.38, 0.039, 0.019), 0.02),
-                (*ear(0.533, 0.113, -0.03), 0.0005),
-            ],
-            "bf5036",
-        )
-        stroke(
-            b,
-            [
-                (*ear(0.235, -0.038, 0.044), 0.018),
-                (*ear(0.291, 0.039, 0.042), 0.02),
-                (*ear(0.395, 0.077, 0.016), 0.014),
-                (*ear(0.562, 0.125, -0.033), 0.001),
-            ],
-            skin,
-        )
-    stroke(
-        b,
-        [
-            (*front(x, -0.151 + 0.019 * (x / 0.069) ** 2), 0.001 + 0.005 * cos(x / 0.069 * pi / 2))
-            for x in [-0.069, -0.048, -0.02, 0, 0.02, 0.048, 0.069]
-        ],
-        "842638",
-    )
-
-    # Combed locks tuck behind the ears, leaving the pillow visible below.
-    def lock(pts, col):
-        b.tube(pts, 0, col, 12, curve=5, ref=(0, 0, 1))
-        stroke(
-            b,
-            [(x, y, z + r * 0.95, max(0.001, r * 0.1)) for x, y, z, r, w in pts],
-            highlight,
-            0.003,
-            5,
-        )
-
-    for side in (-1, 1):
-        for j in range(3):
-            x = side * (0.215 + j * 0.018)
-            lock(
-                [
-                    (side * 0.147, 0.18, 0.084, 0.049, 0.055),
-                    (x, 0.073, 0.12 - j * 0.047, 0.036, 0.06),
-                    (x * 0.98, -0.019, 0.106 - j * 0.044, 0.029, 0.032),
-                    (x * 0.93, -0.089 - j * 0.022, 0.089 - j * 0.047, 0.001, 0.001),
-                ],
-                hair if j < 2 else low,
-            )
-    lock(
-        [
-            (0.067, 0.167, 0.12, 0.042, 0.045),
-            (-0.059, 0.135, 0.19, 0.042, 0.05),
-            (-0.197, 0.084, 0.14, 0.04, 0.054),
-            (-0.242, -0.028, 0.108, 0.001, 0.001),
-        ],
-        hair,
-    )
-    lock(
-        [
-            (0.066, 0.191, 0.119, 0.039, 0.035),
-            (0.012, 0.135, 0.192, 0.032, 0.045),
-            (-0.079, 0.095, 0.202, 0.031, 0.029),
-            (-0.168, 0.067, 0.188, 0.001, 0.001),
-        ],
-        highlight,
-    )
-    lock(
-        [
-            (0.039, 0.169, 0.156, 0.032, 0.049),
-            (0.131, 0.119, 0.18, 0.038, 0.049),
-            (0.204, 0.065, 0.131, 0.031, 0.043),
-            (0.238, 0.006, 0.106, 0.001, 0.001),
-        ],
-        hair,
-    )
-    if braided:
-        for strand in range(3):
-            pts = []
-            for j in range(29):
-                t = j / 28
-                a = t * 3.8 * pi + strand * tau / 3
-                pts.append(
-                    (
-                        -0.249 - 0.35 * t + 0.035 * cos(a),
-                        -0.074 - 0.39 * t,
-                        0.107 + 0.542 * t * t + 0.028 * sin(a),
-                        0.041 - 0.018 * t,
-                    )
-                )
-            b.tube(pts, 0, [hair, highlight, hair][strand], 8)
-        b.ball((-0.604, -0.46, 0.648), (0.054, 0.04, 0.054), wool)
-        stroke(
-            b,
-            [
-                (-0.604, -0.47, 0.649, 0.032),
-                (-0.615, -0.541, 0.71, 0.052),
-                (-0.634, -0.612, 0.706, 0.002),
-            ],
-            hair,
-        )
-
+def nightcap(b):
     # The nightcap hangs under its own weight. Vary the cross-section as it
     # folds at the crown and slides down the far side of the pillow.
     fold = [
@@ -266,11 +104,12 @@ def elf(b, braided):
             flax,
             5,
         )
-    place(b, brim, (0, 0.054, -0.029), rot(0.125, "Z") @ rot(0.1, "X"))
-    place(b, 0, (-0.015, 1.416, 0.269), rot(-0.257, "Y") @ rot(-0.24, "X") @ rot(-0.125, "Z"))
+    place(b, brim, (0, 0.036, -0.029), rot(0.125, "Z") @ rot(0.1, "X"))
+    rest(b)
 
 
 def bedding(b):
+    nightcap(b)
     b.box((0, 0.65, 1.04), (1.5, 0.31, 2.04), flax, 0.145)
     # Flanged linen pillow, with a depression under the cap.
     pillow = len(b.v)
@@ -279,14 +118,16 @@ def bedding(b):
         x = 0.714 * u * (1 - 0.08 * v * v)
         y = 0.414 * v * (1 - 0.09 * u * u)
         f = (max(0, 1 - u * u) * max(0, 1 - v * v)) ** 0.42
-        z = 0.254 * f - 0.122 * exp(-6 * (u * u + v * v)) + 0.015 * cos(22 * u + 3 * v) * v**4
+        # Ease the linen back across the top, clear of the longest ears.
+        z = (0.254 - 0.119 * max(0, v)) * f
+        z += 0.015 * cos(22 * u + 3 * v) * v**4 - 0.122 * exp(-6 * (u * u + v * v))
         return (x, y, z)
 
     b.grid([[(cushion(i / 22, j / 14), cream) for i in range(-22, 23)] for j in range(-14, 15)])
     for s in [-1, 1]:
         b.tube([cushion(i / 22, s) for i in range(-22, 23)], 0.016, flax, 7)
         b.tube([cushion(s, i / 14) for i in range(-14, 15)], 0.016, flax, 7)
-    place(b, pillow, (0, 1.187, 0.053), rot(-0.36, "X"))
+    place(b, pillow, (0, 1.187, 0.041), rot(-0.418, "X"))
 
     # Draped duvet. The embroidery on each square follows the actual folds.
     def quilt(u, t, stitch=0):
@@ -344,8 +185,8 @@ def bedding(b):
                 for k in [0.049, 0.092]:
                     stitch([branch(k), branch(k + 0.035, 0.034 * s)], 0.01)
     for s in [-1, 1]:
-        x, y, z = quilt(s * 0.245, 0)
-        b.ball((x, y + 0.047, z - 0.03), (0.094, 0.064, 0.089), "ffb37e", 14, 8)
+        x, y, z = quilt(s * 0.334, 0)
+        b.ball((x, y + 0.047, z - 0.03), (0.094, 0.064, 0.089), hand, 14, 8)
         for j in range(4):
             dx = (j - 1.5) * 0.039
             h = 0.018 * abs(j - 1)
@@ -357,7 +198,7 @@ def bedding(b):
                     (x + dx, y + 0.052 - h, z + 0.072, 0.021),
                     (x + dx, y + 0.033 - h, z + 0.073, 0.003),
                 ],
-                "ffc18b",
+                hand,
             )
 
 
@@ -562,22 +403,21 @@ def lantern(b):
 
 
 def stove(b):
-    x, z = 2.837, 1.844
+    # Local +Z is the firebox door. The scene turns the whole assembly together.
     for s in [-1, 1]:
-        b.box((x + s * 0.214, 0.16, z + 0.201), (0.103, 0.32, 0.11), iron, mat=rot(-s * 0.185, "Z"))
+        for depth in [-0.158, 0.158]:
+            b.box((s * 0.186, 0.136, depth), (0.092, 0.282, 0.092), iron, mat=rot(-s * 0.185, "Z"))
     lathe(
         b,
-        x,
-        z,
+        0,
+        0,
         [
             (0.206, 0.307),
             (0.281, 0.363),
             (0.323, 0.29),
             (0.954, 0.29),
             (1.097, 0.343),
-            (1.21, 0.264),
-            (1.318, 0.127),
-            (10.85, 0.127),
+            (1.182, 0.299),
         ],
         iron,
         24,
@@ -587,28 +427,29 @@ def stove(b):
         (0.405, 0.286),
         (0.943, 0.292),
         (1.09, 0.34),
-        (1.4, 0.129),
-        (1.54, 0.129),
-        (2.244, 0.129),
-        (3.17, 0.129),
     ]:
-        b.torus((x, y, z), r, 0.023, bronze, 32, 7, rot(pi / 2, "X"))
-    b.box((x, 0.677, z + 0.274), (0.446, 0.589, 0.115), bronze, 0.056)
-    b.box((x, 0.677, z + 0.322), (0.406, 0.55, 0.069), iron, 0.053)
+        b.torus((0, y, 0), r, 0.023, bronze, 32, 7, rot(pi / 2, "X"))
+    # Offset the flue on the cast iron top.
+    flue = -0.114, 0.052
+    lathe(b, *flue, [(1.17, 0.168), (1.291, 0.127), (10.85, 0.127)], iron, 24)
+    for h in [1.32, 1.54, 2.244, 3.17]:
+        b.torus((flue[0], h, flue[1]), 0.129, 0.023, bronze, 32, 7, rot(pi / 2, "X"))
+    b.box((0, 0.677, 0.274), (0.446, 0.589, 0.115), bronze, 0.056)
+    b.box((0, 0.677, 0.322), (0.406, 0.55, 0.069), iron, 0.053)
     for s in [-1, 1]:
         stroke(
             b,
             [
-                (x, 0.442, z + 0.371),
-                (x, 0.707, z + 0.371),
-                (x + s * 0.053, 0.835, z + 0.371),
-                (x + s * 0.173, 0.901, z + 0.371),
+                (0, 0.442, 0.371),
+                (0, 0.707, 0.371),
+                (s * 0.053, 0.835, 0.371),
+                (s * 0.173, 0.901, 0.371),
             ],
             iron,
             0.021,
         )
-    b.box((x, 0.588, z + 0.371), (0.389, 0.031, 0.046), iron)
-    b.ball((x - 0.234, 0.649, z + 0.35), 0.048, brass)
+    b.box((0, 0.588, 0.371), (0.389, 0.031, 0.046), iron)
+    b.ball((-0.227, 0.66, 0.35), 0.041, brass)
 
 
 def garland(b):
@@ -758,11 +599,11 @@ def keepsakes(b):
 
 # Bake local contact, warm key and broad window visibility into _surface.
 # Lighting stays dynamic in the game. Both beds share the oak and bedding.
-def occlude(objects, *, bed=False, skip=()):
+def occlude(objects, *, bed=False, blockers=()):
     from mathutils.bvhtree import BVHTree
 
     xyz, faces = [], []
-    for o in objects:
+    for o in [*objects, *blockers]:
         offset = len(xyz)
         xyz.extend(v.co for v in o.data.vertices)
         faces.extend([v + offset for v in f.vertices] for f in o.data.polygons)
@@ -775,16 +616,13 @@ def occlude(objects, *, bed=False, skip=()):
     def lamp(x, y, z, size):
         center = V((x, y, z))
         if bed:
-            center = rot(-0.512) @ (center - V((-3.057, 0, -0.34)))
+            center = rot(-0.47) @ (center - V((-2.97, 0, -0.34)))
         return [V((center.x, -center.z, center.y)) + size * V((r.x, 0, r.y)) for r in rays[::2]]
 
-    # Lantern and diffuse reflection off the side wall. A wide key keeps
-    # the shadows of the fringe soft on the little faces.
+    # Lantern and diffuse reflection off the side wall.
     key = lamp(-3.61, 2.16, 1.45, 0.72)
     glass = lamp(0, 3.0, -2.04, 1.61)
     for o in objects:
-        if o.name in skip:
-            continue
         data = o.data.attributes["_surface"].data
         for v in o.data.vertices:
             n = v.normal
@@ -817,20 +655,23 @@ garland(room)
 room.build("DreamGable")
 room = Clay()
 lantern(room)
-stove(room)
 keepsakes(room)
 room.build("DreamLoft")
-for b, name in [(bed, "DreamOak"), (bedding, "DreamQuilt")]:
-    clay = Sleeper() if b == bedding else Clay()
-    b(clay)
+for build, name, clay in [
+    (stove, "DreamStove", Clay()),
+    (bed, "DreamOak", Clay()),
+    (bedding, "DreamQuilt", Sleeper()),
+]:
+    build(clay)
     clay.build(name)
-for braided in [False, True]:
-    b = Sleeper()
-    elf(b, braided)
-    b.build("DreamBraid" if braided else "DreamLocks")
+with open(os.path.join(work, "sleepers.json")) as file:
+    heads = [head(data).build(f"DreamHead{i}") for i, data in enumerate(json.load(file))]
 if not os.getenv("FAST"):
     meshes = bpy.data.objects
     occlude([meshes["DreamLoft"], meshes["DreamGable"]])
-    occlude([meshes["DreamBraid"], meshes["DreamQuilt"], meshes["DreamOak"]], bed=True)
-    occlude([meshes["DreamLocks"], meshes["DreamQuilt"]], bed=True, skip=("DreamQuilt",))
+    occlude([meshes["DreamStove"]])
+    bedding_meshes = [meshes["DreamQuilt"], meshes["DreamOak"]]
+    occlude([heads[0], *bedding_meshes], bed=True)
+    for h in heads[1:]:
+        occlude([h], bed=True, blockers=bedding_meshes)
 export("cabin")

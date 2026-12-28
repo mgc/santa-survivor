@@ -1,15 +1,8 @@
 import * as T from 'three'
+import { skinColor } from './faces/head.ts'
 import { random, type Models } from './models.ts'
 
-// Wool, hair and skin for the six seats in art/cast.py, under firelight.
-const colors = [
-  [0xb6293b, 0x87341a, 0xffc18b],
-  [0x30538b, 0xe79440, 0xffbd8b],
-  [0x29704b, 0x572924, 0xd88b61],
-  [0xcf7a23, 0x742a17, 0xb96849],
-  [0x8853b3, 0x352342, 0xffb889],
-  [0x258e91, 0xedc879, 0xd28e60],
-]
+const wool = [0xb6293b, 0x30538b, 0x29704b, 0xcf7a23, 0x8853b3, 0x258e91]
 
 // One time source drives flame shape, halo and reflected light. Offset the
 // firebox from the lantern so the two sides don't pulse in unison.
@@ -21,7 +14,7 @@ const firelight = /* glsl */ `
 
 const surfaceVertex = /* glsl */ `
   uniform float age, sleeper;
-  uniform vec3 cloth,hair,skin;
+  uniform vec3 cloth,skin;
   attribute vec4 _surface;
   varying vec3 point, local, N, pigment, occlusion;
   void main(){
@@ -36,9 +29,8 @@ const surfaceVertex = /* glsl */ `
     pigment=color.rgb;
     #ifdef USE_COLOR_ALPHA
       if(sleeper!=0.){
-        if(color.a>.84) pigment=hair*color.rgb*2.28;
-        else if(color.a>.5) pigment=skin*color.rgb/vec3(1.,.542,.263);
-        else if(color.a>.16) pigment=cloth*color.r*2.;
+        if(color.a>.75) pigment=skin;
+        else if(color.a>.25) pigment=cloth*color.r*2.;
       }
     #endif
     occlusion=_surface.xyz;
@@ -49,6 +41,7 @@ const surfaceVertex = /* glsl */ `
 const surfaceFragment = /* glsl */ `
   uniform float age, sleeper;
   uniform sampler2D paint;
+  uniform vec3 firebox, stoveOrigin;
   varying vec3 point, local, N, pigment, occlusion;
   ${firelight}
   float sq(float x){return x*x;}
@@ -61,7 +54,7 @@ const surfaceFragment = /* glsl */ `
     vec3 n=normalize(N);
     vec3 view=normalize(cameraPosition-point);
     if(dot(n,view)<0.) n=-n;
-    vec3 lamp=vec3(sign(point.x)*2.68,1.12,2.39)-point;
+    vec3 lamp=(point.x<0.?vec3(-2.68,1.12,2.39):firebox)-point;
     float flicker=pulse(age+step(0.,point.x));
     float warm=flicker/(.33+dot(lamp,lamp));
     float glow=warm*(.11+.86*max(dot(n,normalize(lamp)),0.));
@@ -118,6 +111,7 @@ const surfaceFragment = /* glsl */ `
       result*=1.-.91*pool(p.xz,vec2(1.97,2.),vec2(.44,.24));
       result*=1.-.88*pool(p.xz,vec2(1.3,1.1),vec2(.26,.28));
       result*=1.-.89*pool(point.xz,vec2(-1.09,1.34),vec2(.29,.21));
+      result*=1.-.92*pool(point.xz,stoveOrigin.xz,vec2(.48,.46));
     }
     gl_FragColor=vec4(result/(1.+result*.74),1.);
     #include <colorspace_fragment>
@@ -252,7 +246,7 @@ function winter(scene: T.Scene, age: { value: number }, m: Models) {
   scene.add(snow)
 }
 
-function fires(scene: T.Scene, age: { value: number }) {
+function fires(scene: T.Scene, age: { value: number }, stove: T.Group) {
   function light(
     x: number,
     y: number,
@@ -261,6 +255,7 @@ function fires(scene: T.Scene, age: { value: number }) {
     h: number,
     fragment: string,
     halo = false,
+    parent: T.Object3D = scene,
   ) {
     const flame = new T.Mesh(
       new T.PlaneGeometry(w, h),
@@ -283,14 +278,15 @@ function fires(scene: T.Scene, age: { value: number }) {
         uniform float age;
         ${firelight}
         void main(){
-          float t=age+${x > 0 ? '1.0' : '0.0'};
+          float t=age+${parent === stove || x > 0 ? '1.0' : '0.0'};
           float heat=pulse(t);
           ${fragment}
         }`,
       }),
     )
     flame.position.set(x, y, z)
-    scene.add(flame)
+    parent.add(flame)
+    return flame
   }
   function candle(x: number, y: number, z: number, k: number) {
     light(
@@ -323,24 +319,28 @@ function fires(scene: T.Scene, age: { value: number }) {
       true,
     )
   }
-  light(
-    2.837,
+  const door = light(
+    0,
     0.68,
-    2.203,
+    0.359,
     0.35,
     0.48,
     `
-    float x=q.x;
-    float h=q.y+.19*sin(x*9.+t*3.)+.09*sin(x*14.-t*4.);
-    float d=smoothstep(-.34,1.,h+.31*x*x);
-    vec3 c=mix(vec3(1.,.87,.25),vec3(.86,.17,.013),d);
-    c*=1.-.72*smoothstep(.61,1.,q.y+.38*x*x);
+    float h=q.y*.5+.5;
+    float x=q.x+.14*h*sin(t*4.-h*7.);
+    float tips=.14*sin(x*9.+t*2.-h*8.)+.08*sin(14.*x-4.*t);
+    float flame=h+.28*x*x+tips;
+    vec3 c=mix(vec3(1.,.39,.04),vec3(.21,.046,.023),smoothstep(.33,1.,h));
+    c+=vec3(.89,.51,.045)*(1.-smoothstep(.41,.73,flame));
+    c+=vec3(.4,.27,.17)*(1.-smoothstep(.15,.55,flame));
     gl_FragColor=vec4(c*heat,1.);`,
+    false,
+    stove,
   )
-  for (const [x, y, z] of [
-    [-2.806, 1.1, 2.04],
-    [2.837, 0.7, 2.203],
-  ]) {
+  // The flame sits behind the grate. Its halo faces the camera and the
+  // reflected light in the room follows the same point on the door.
+  const firebox = door.getWorldPosition(new T.Vector3())
+  for (const [x, y, z] of [[-2.806, 1.1, 2.04], firebox.toArray()]) {
     light(
       x,
       y,
@@ -350,16 +350,24 @@ function fires(scene: T.Scene, age: { value: number }) {
       `
       float d=length(q);
       float shine=.34*exp(-2.9*d)+.72*exp(-8.*d)+.84*exp(-18.*d);
+      shine*=${x > 0 ? '.6' : '1.'};
       gl_FragColor=vec4(vec3(1.,.52,.12)*shine*heat,1.-smoothstep(.67,1.,d));`,
       true,
     )
   }
+  return firebox
 }
 
 export function cabin(m: Models) {
   const scene = new T.Scene(),
     camera = new T.PerspectiveCamera(32, 16 / 9, 0.1, 40)
   const age = { value: 0 }
+  const stove = new T.Group()
+  stove.position.set(3.445, 0, 1.844)
+  stove.rotation.y = -1.16
+  stove.scale.setScalar(0.91)
+  winter(scene, age, m)
+  const firebox = fires(scene, age, stove)
   function surface(side = 0) {
     return new T.ShaderMaterial({
       vertexColors: true,
@@ -369,25 +377,26 @@ export function cabin(m: Models) {
         paint: { value: m.paint },
         sleeper: { value: side },
         cloth: { value: new T.Color() },
-        hair: { value: new T.Color() },
+        firebox: { value: firebox },
+        stoveOrigin: { value: stove.position },
         skin: { value: new T.Color() },
       },
       vertexShader: surfaceVertex,
       fragmentShader: surfaceFragment,
     })
   }
-  winter(scene, age, m)
-  fires(scene, age)
   const wood = surface()
+  stove.add(new T.Mesh(m.geometry('DreamStove'), wood))
+  scene.add(stove)
   const gable = new T.Mesh(m.geometry('DreamGable'), wood)
   scene.add(gable, new T.Mesh(m.geometry('DreamLoft'), wood))
   const beds = [-1, 1].map((side) => {
     const bed = new T.Group()
-    bed.position.set(side * 3.057, 0, -0.34)
-    bed.rotation.y = -side * 0.512
+    bed.position.set(side * 2.97, 0, -0.34)
+    bed.rotation.y = -side * 0.47
     bed.scale.x = -side
     const linen = surface(side)
-    const head = new T.Mesh(m.geometry('DreamLocks'), linen)
+    const head = new T.Mesh(m.geometry('DreamHead0'), linen)
     bed.add(
       new T.Mesh(m.geometry('DreamOak'), wood),
       new T.Mesh(m.geometry('DreamQuilt'), linen),
@@ -398,11 +407,9 @@ export function cabin(m: Models) {
     return (seat: number) => {
       if (seat === previousSeat) return
       previousSeat = seat
-      head.geometry = m.geometry(seat % 2 ? 'DreamBraid' : 'DreamLocks')
-      const [cloth, hair, skin] = colors[seat]
-      linen.uniforms.cloth.value.setHex(cloth)
-      linen.uniforms.hair.value.setHex(hair)
-      linen.uniforms.skin.value.setHex(skin)
+      head.geometry = m.geometry('DreamHead' + seat)
+      linen.uniforms.cloth.value.setHex(wool[seat])
+      linen.uniforms.skin.value = skinColor(seat)
     }
   })
   camera.rotation.x = 0.014

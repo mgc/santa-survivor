@@ -10,6 +10,7 @@ export BLENDER_USER_CONFIG="$PWD/.work/blender"
 if [ $# -eq 0 ]; then set -- mill grove cast outpost landmarks kit beasts shore cabin; fi
 for piece in "$@"; do
   if [ "$piece" = grove ]; then node art/bulbs.mjs; fi
+  if [ "$piece" = cabin ]; then node art/sleepers.mjs; fi
   blender -b --factory-startup --python-exit-code 1 -P "art/$piece.py"
   node art/pack.mjs "$piece"
 done

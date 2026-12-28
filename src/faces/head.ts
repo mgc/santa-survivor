@@ -11,6 +11,11 @@ const seats = [
   ['f9a37e', 'b9513b', '352342', '25132d', -1, 0.87],
   ['c98056', '9e4335', 'edc879', '683120', 1, 0.92],
 ] as const
+
+export function skinColor(seat: number) {
+  return paint(seats[seat][0])
+}
+
 // Vary the resting proportions and which side leads the smirk.
 const quirks = [
   // ear reach, ear rise, eye opening, brow thickness, mouth span, smirk side, eye spacing

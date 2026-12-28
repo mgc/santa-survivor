@@ -4,7 +4,7 @@
   "node": "v24.24.0",
   "pnpm": "10.34.10",
   "files": 196,
-  "bytes": 72883036,
+  "bytes": 73283606,
   "manifest": [
     {
       "path": "LICENSE.txt",
@@ -22,14 +22,14 @@
       "sha256": "5a278fe8680163d9e8eaa0fa4fdb6fc4dcb046e580d7b0765ccab7c778254dd1"
     },
     {
-      "path": "assets/index-2fWqfmYk.js",
-      "bytes": 438883,
-      "sha256": "c083a8c89398eb94ce57e502602b4ce14bfd25a133c240146ba8d8c0f7ad760e"
-    },
-    {
       "path": "assets/index-BrQrdE5U.css",
       "bytes": 56111,
       "sha256": "25ecb57c63f6814038205cce032cfa9ce01d93d58ec27806e677cf14f7980236"
+    },
+    {
+      "path": "assets/index-DM3Wpn69.js",
+      "bytes": 439124,
+      "sha256": "b2feec98178bafde697889582bf648946112abb949de453f5a338e874857a915"
     },
     {
       "path": "assets/math-D7KdL-bO.js",
@@ -77,14 +77,14 @@
       "sha256": "5a278fe8680163d9e8eaa0fa4fdb6fc4dcb046e580d7b0765ccab7c778254dd1"
     },
     {
-      "path": "check/assets/index-D8tT92Jo.js",
-      "bytes": 441961,
-      "sha256": "a806138c382c0ce2e4af21b03739b8aa2cb6eb3bf6d4dca38a1af6704f364d99"
-    },
-    {
       "path": "check/assets/index-D_a33JqM.css",
       "bytes": 56123,
       "sha256": "0d700b8b8198343e8d919d8906bd6c455b8e87432370c195d12375cac7a40373"
+    },
+    {
+      "path": "check/assets/index-eM05mzeD.js",
+      "bytes": 442202,
+      "sha256": "7bb9eeb6053bac52a46921b327c6531ff0bcbcb63dd2d6798f3973e1d7ed6a1f"
     },
     {
       "path": "check/assets/math-D7KdL-bO.js",
@@ -139,7 +139,7 @@
     {
       "path": "check/index.html",
       "bytes": 7758,
-      "sha256": "f6b5079b8d52233ffa0a8fa5ae04a46490e19ce51f5ef38ecb0b63226491aa1a"
+      "sha256": "3269e50837267fd47c6908284803c918c10a837ff50e89cd1fd05d2d19853f1c"
     },
     {
       "path": "check/manifest.webmanifest",
@@ -153,8 +153,8 @@
     },
     {
       "path": "check/models/cabin.glb",
-      "bytes": 1115700,
-      "sha256": "c71ef8d8f2a7bf575a9411b6ad5d863f053521735b5a0a5cd92f4728b4553f2e"
+      "bytes": 1315744,
+      "sha256": "dda50a63d9120df49c115298c6a947b2aad4c437c51bcacece8938cc256b824c"
     },
     {
       "path": "check/models/cast.glb",
@@ -574,7 +574,7 @@
     {
       "path": "index.html",
       "bytes": 7704,
-      "sha256": "77d02372235d200b5aba75f5318ad2119b9d6b2e78e28eca4f2e078c1cc9ccee"
+      "sha256": "d9bef9f44d9ff89e02d5b8897aed697c60c8b2025945644b874cb5e6478dad1d"
     },
     {
       "path": "manifest.webmanifest",
@@ -588,8 +588,8 @@
     },
     {
       "path": "models/cabin.glb",
-      "bytes": 1115700,
-      "sha256": "c71ef8d8f2a7bf575a9411b6ad5d863f053521735b5a0a5cd92f4728b4553f2e"
+      "bytes": 1315744,
+      "sha256": "dda50a63d9120df49c115298c6a947b2aad4c437c51bcacece8938cc256b824c"
     },
     {
       "path": "models/cast.glb",
