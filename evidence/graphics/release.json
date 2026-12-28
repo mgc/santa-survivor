@@ -1,10 +1,10 @@
 {
-  "url": "http://127.0.0.1:44071/",
+  "url": "http://127.0.0.1:44399/",
   "check": true,
   "node": "v24.24.0",
   "pnpm": "10.34.10",
   "files": 220,
-  "bytes": 78211449,
+  "bytes": 78211439,
   "manifest": [
     {
       "path": "LICENSE.txt",
@@ -138,8 +138,8 @@
     },
     {
       "path": "check/index.html",
-      "bytes": 8473,
-      "sha256": "38cb4391f80d439fe1c1e6c1864b5affd8fb526c10dbc30b09ef33e89ebef082"
+      "bytes": 8468,
+      "sha256": "85c58df8d72472705053acc7afae0a999aef48d403756e4346efd7f3a24f5f9e"
     },
     {
       "path": "check/manifest.webmanifest",
@@ -633,8 +633,8 @@
     },
     {
       "path": "index.html",
-      "bytes": 8419,
-      "sha256": "19708b517d1d6894a43b854bb8ad4a118d4a8c60333d17c129f4414b0a5e3168"
+      "bytes": 8414,
+      "sha256": "16c06b48799af6bc22e8e5acfb577ced85f701706c66ab9cedddd82c6ad980ce"
     },
     {
       "path": "manifest.webmanifest",
