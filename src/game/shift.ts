@@ -1,3 +1,4 @@
+import { indoors } from './interior.ts'
 import {
   bufferTime,
   dodgeDelay,
@@ -17,7 +18,8 @@ import { occupiedHole } from './ice.ts'
 import { angle, clamp, diff } from './geometry.ts'
 import { stationAt, updateRevive, use } from './interaction.ts'
 import { above, board, lift, lower, moveSleds, release, syncStacks } from './hauling.ts'
-import { boost, cancel, craft, finishJobs, fold, queue, start } from './machine.ts'
+import { limitBundle } from './drops.ts'
+import { boost, cancel, craft, pauseJobs, finishJobs, fold, queue, start } from './machine.ts'
 import { syncBarrels, drop, equip, recover, releaseHand, snatch, store, take } from './inventory.ts'
 import { edit, commit, refundInvalidChoices } from './designs.ts'
 import { isDifficulty } from './difficulty.ts'
@@ -149,6 +151,7 @@ export class Shift {
     s.arrows = {}
     this.arrowTimes.clear()
     s.phase = name
+    if (name !== 'tally') s.bedtime = false
     s.started = s.now
     s.deadline = deadline
     s.round++
@@ -198,6 +201,8 @@ export class Shift {
     if (this.frozenAt)
       for (const b of s.barrels) if (b.explodeAt !== undefined) b.explodeAt += s.now - this.frozenAt
     for (const p of Object.values(s.players)) {
+      p.strongUntil = 0
+      limitBundle(s, p)
       const { hand, pack, connected } = p
       Object.assign(p, newElf(p.i, p.id), { hand, pack, connected })
       if (p.connected) this.pads.set(p.id, pad(s.round, p.yaw))
@@ -266,7 +271,13 @@ export class Shift {
     settle(s)
     s.parked = []
     this.frozenAt = Math.min(s.now, s.deadline)
+    pauseJobs(s, this.frozenAt)
     this.phase('tally', s.now + (s.day === 5 ? tune.lastTally : tune.tally))
+    // Settle immediately. Leave the full tally and all its beats after the blackout.
+    if (s.bedtime) {
+      s.started += tune.bedtimeMs
+      s.deadline += tune.bedtimeMs
+    }
   }
   private afterTally() {
     const s = this.s
@@ -329,7 +340,7 @@ export class Shift {
       if (now >= s.deadline) this.outcome()
       if (s.phase !== 'working') return
       finishJobs(s, now)
-      if (now >= s.deadline) {
+      if (now >= s.deadline || s.bedtime) {
         this.collect()
         return
       }
@@ -337,6 +348,7 @@ export class Shift {
     }
     for (const p of online(s)) {
       if (this.localSeat && this.localSeat !== p.id) continue
+      limitBundle(s, p)
       const u = this.pads.get(p.id)
       if (!u) continue
       if (p.revive) {
@@ -489,11 +501,16 @@ export class Shift {
     if (m.angle !== undefined) p.angle = clamp(m.angle, minAngle, maxAngle)
     if (!['draw', 'loose', 'jump'].includes(m.key)) p.drawing = null
     const blocked = this.action(p, u, m)
+    limitBundle(s, p)
+    // A guest publishes the request. Only the coordinator closes the
+    // working day, using the same settlement and clock as the bell.
+    if (this.coordinator && s.bedtime) this.collect()
     this.outcome()
     return blocked
   }
   private action(p: Elf, u: Pad, m: Action): string | undefined {
     const s = this.s
+    if (indoors(p) && !['e', 'x', 'equip', 'snatch', 'craft', 'jump'].includes(m.key)) return
     switch (m.key) {
       case 'draw':
         if (p.hand?.kind === 'bow' && !p.drawing && !p.pushing)
@@ -523,8 +540,15 @@ export class Shift {
         }
         return
       }
-      case 'e':
-        return use(p, s, undefined, m.choice, this.coordinator)
+      case 'e': {
+        const wasInside = indoors(p)
+        const reason = use(p, s, undefined, m.choice, this.coordinator)
+        if (indoors(p) !== wasInside) {
+          u.x = u.z = 0
+          u.yaw = p.yaw
+        }
+        return reason
+      }
       case 'x':
         releaseHand(s, p)
         return
@@ -581,7 +605,8 @@ export class Shift {
       p.activity = { at: s.now, kind: error ? 'blocked' : 'work' }
       return error
     }
-    if (station === 'bench' && m.key === 'craft') return work(craft(s, p, m.choice, m.qty))
+    if ((station === 'bench' || station === 'kitchen') && m.key === 'craft')
+      return work(craft(s, p, m.choice, m.qty, station))
     if (s.phase === 'siege') return 'Collection is closed'
     if (station === 'mill') {
       if (m.key === 'queue') return work(queue(s, m.choice, m.qty, p))

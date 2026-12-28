@@ -1,3 +1,5 @@
+import { capacity } from '../game/player.ts'
+import { indoors, porchDoor } from '../game/interior.ts'
 import { timberTarget } from '../game/timber.ts'
 import { keyName } from './keys.ts'
 import { dist, type Vec } from '../game/geometry.ts'
@@ -57,6 +59,7 @@ export const places = {
   split: mark(split, 'ore', 'Split Crown'),
   timber: mark(timber, 'wood', 'Timber Run'),
   fen: mark(fen, 'wisp', 'Wisp Fen'),
+  kitchen: mark(porchDoor, 'popsicle', 'Kitchen', 'Make treats or rest in the blue bed.'),
   chest: mark(chest, 'chest', 'Shared chest'),
   bench: mark(bench, 'hammer', 'Workbench'),
   mill: mark(mill, 'mill', 'Magic Mill'),
@@ -106,7 +109,7 @@ function boughTip(s: World, p: Elf, size: number, need: number, crew: number) {
   if (size > need) return 'Q to climb down · This branch takes ' + need + ' elves.'
   if (p.hand && p.hand.kind !== 'bundle' && !canStow(p.hand))
     return 'Free your hands before gathering pinecones.'
-  if (p.hand?.kind === 'bundle' && p.hand.items.length >= tune.capacity)
+  if (p.hand?.kind === 'bundle' && p.hand.items.length >= capacity(p, s.now))
     return 'Unload at the chest or a sled before picking more.'
   if (size < need) {
     if (need > 2) return 'Stack ' + need + ' elves with Q. The top elf picks with E.'
@@ -123,6 +126,7 @@ export function destination(
   p: Elf,
   preferTool = false,
 ): Guide | undefined {
+  if (indoors(p)) p = { ...p, ...porchDoor }
   if (
     where === 'bench' &&
     s.day === 2 &&
@@ -171,7 +175,8 @@ export function destination(
       const fits =
         !p.hand ||
         canStow(p.hand) ||
-        (p.hand.kind === 'bundle' && p.hand.items.length + drop.item.items.length <= tune.capacity)
+        (p.hand.kind === 'bundle' &&
+          p.hand.items.length + drop.item.items.length <= capacity(p, s.now))
       if (!fits && result) continue
       const distance = dist(drop, p)
       if (distance >= best) continue
@@ -257,7 +262,7 @@ function supply(s: World, p: Elf, kind: Product | 'axe' | 'pickaxe'): Guide {
     const bag = p.hand.items
     const left = ingredientIds.find((k) => (need[k] ?? 0) > bag.filter((t) => t === k).length)
     if (tool && !left) return { ...places.bench, tip: 'Bring your bundle to craft ' + goal + '.' }
-    if (left && bag.length < tune.capacity) {
+    if (left && bag.length < capacity(p, s.now)) {
       const point = destination(left, s, p)
       if (point?.high || (point?.tip && !point.tool)) return point
       const more = (need[left] ?? 0) - bag.filter((t) => t === left).length

@@ -1,3 +1,4 @@
+import { indoors } from '../game/interior.ts'
 import { keyHint } from './keys.ts'
 import type { Camera } from 'three'
 import { musicMuted, muted, needsAudioGesture, toggleMusic, toggleSound } from '../audio.ts'
@@ -461,6 +462,7 @@ export function createHud(camera: Camera, send: Send, menuChanged: () => void) {
         guide = undefined
         return
       }
+      if (pinned === 'kitchen' && indoors(p)) pinned = undefined
       if (pinned) {
         const item = Object.hasOwn(branches, pinned) ? 'cone' : pinned
         const reached =
@@ -470,9 +472,14 @@ export function createHud(camera: Camera, send: Send, menuChanged: () => void) {
         const gathered = p.hand?.kind === 'bundle' && p.hand.items.some((k) => k === item)
         if (reached || (gathered && (learning(s) || item === 'cone'))) pinned = undefined
       }
-      guide = guidance(s, p, others, pinned, requested, dismissed, trackTool)
+      const visible = others.filter((q) => indoors(q) === indoors(p))
+      guide = indoors(p)
+        ? undefined
+        : guidance(s, p, visible, pinned, requested, dismissed, trackTool)
+      if (guide && indoors(guide))
+        guide = { ...places.kitchen, tip: 'Enter the cabin to collect this item.' }
       const guiding = trackTool || requested || !!pinned || (learning(s) && !dismissed)
-      day(s, p, others, now, time - begun, guide, muted(), guiding)
+      day(s, p, visible, now, time - begun, guide, muted(), guiding)
       return
     }
     if (s.phase === 'snowflake') {

@@ -1,3 +1,4 @@
+import { indoors } from './game/interior.ts'
 import { winterAir, winterShadows } from './air.ts'
 import type { Models } from './models.ts'
 import * as T from 'three'
@@ -89,7 +90,7 @@ function drifts(x: number, z: number, paths?: ReturnType<typeof tileTrails>) {
   }
 }
 export function snowHeight(x: number, z: number) {
-  if (onDeck(x, z) || onBridge(x, z)) return elevation(x, z)
+  if (indoors({ x, z }) || onDeck(x, z) || onBridge(x, z)) return elevation(x, z)
   return surfaceHeight(x, z, drifts(x, z).h)
 }
 

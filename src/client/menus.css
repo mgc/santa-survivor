@@ -627,3 +627,69 @@
     display: none;
   }
 }
+
+.kitchen .ingredients,
+.kitchen .ingredients button,
+.kitchen .ingredients span {
+  display: flex;
+  align-items: center;
+  gap: 0.29em;
+}
+.kitchen .ingredients {
+  flex-wrap: wrap;
+  margin: 0.18rem 0 0.32rem;
+  color: var(--soft);
+  font: 500 max(12px, 0.72rem) var(--sans);
+}
+.kitchen .ingredients i {
+  color: var(--gold);
+  font-style: normal;
+}
+.kitchen .ingredients button,
+.kitchen .ingredients span {
+  padding: 0.16em 0.33em;
+  background: #0b2035ad;
+  border: 1px solid #57949e8c;
+  border-radius: 0.29rem;
+  font: inherit;
+}
+.kitchen .ingredients button:hover {
+  background: #285063;
+}
+.kitchen .ingredients .icon {
+  width: 1.2em;
+  height: 1.2em;
+}
+#modal .kitchen .entry > .icon {
+  width: 2.68rem;
+  height: 2.68rem;
+}
+#modal .kitchen .sidebar .line {
+  justify-content: start;
+  gap: 0.5rem;
+}
+#modal .kitchen .line b {
+  margin-left: auto;
+  color: var(--gold);
+}
+/* Leave room for all four shortage messages on a widescreen display. */
+@media (min-aspect-ratio: 5/3) {
+  #modal .kitchen .entry {
+    padding-block: 0.29rem;
+  }
+  #modal .kitchen .ingredients {
+    margin-bottom: 0.16rem;
+  }
+}
+@media (max-width: 460px) {
+  #modal .kitchen .entry > .icon {
+    width: 1.72rem;
+    height: 1.72rem;
+  }
+  #modal .kitchen .entry button.gold {
+    padding: 0.4em 0.45em;
+  }
+  #modal .kitchen .entry {
+    gap: 0.28rem;
+  }
+}

@@ -1,3 +1,4 @@
+import { indoors, porchDoor } from '../game/interior.ts'
 import { keyName } from './keys.ts'
 import { forest, routes, west, east, type Patch, patches } from '../game/yard.ts'
 import { dist, type Vec } from '../game/geometry.ts'
@@ -62,6 +63,7 @@ function woodcut() {
     ['timber', 97, 10],
     ['fen', 131, 39],
     ['holly', 30, 93],
+    ['kitchen', 53, 116],
     ['chest', 119, 116],
   ] as const
   const anchors = pins
@@ -204,9 +206,10 @@ export function mapView(s: World, p: Elf, where?: Destination) {
   )
 }
 export function movePins(root: HTMLElement, s: World, p: Elf, pinned?: Destination) {
+  if (indoors(p)) p = { ...p, ...porchDoor }
   // A moving teammate should never replace a button under a cursor.
   for (const q of online(s)) {
-    const [x, y] = xy(q)
+    const [x, y] = xy(indoors(q) ? porchDoor : q)
     const pin = root.querySelector<HTMLElement>('[data-map-elf="' + q.i + '"]')!
     pin.style.cssText = at(x, y) + ';--elf:' + colors[q.i] + ';--heading:' + q.yaw + 'rad'
   }
@@ -217,7 +220,8 @@ export function movePins(root: HTMLElement, s: World, p: Elf, pinned?: Destinati
     ?.querySelector<HTMLElement>('[data-pin]:hover, [data-pin]:focus-visible')
   const place = (hovered?.dataset.pin as Destination | undefined) ?? pinned
   const marker = root.querySelector<HTMLElement>('.map-target')!
-  const target = place ? destination(place, s, p) : undefined
+  const goal = place ? destination(place, s, p) : undefined
+  const target = goal && indoors(goal) ? places.kitchen : goal
   marker.hidden = !target
   let caption = place ? 'No supplies left here.' : 'Choose a waypoint. Red flags lead home.'
   if (target) {

@@ -1,3 +1,4 @@
+import { indoors } from './game/interior.ts'
 import { arrows } from './archery.ts'
 import { launch, releasedArrow } from './game/bow.ts'
 import { logRise } from './game/timber.ts'
@@ -78,6 +79,7 @@ export async function build(
   const programs = [
     renderer.compileAsync(scene, camera),
     renderer.compileAsync(loft.scene, loft.camera),
+    renderer.compileAsync(loft.kitchenScene, loft.camera),
     compilePass(renderer, m.sun.shadow.map as T.WebGLRenderTarget, casters, camera, scene),
     m.shadows.compile(renderer),
   ]
@@ -115,6 +117,7 @@ export async function build(
       }
     },
     silence: fx.silence,
+    door: fx.door,
     reset(dawn: boolean) {
       if (dawn) {
         avatars.forEach((a) => a.reset())
@@ -127,6 +130,35 @@ export async function build(
     },
     update(s: World, people: Elf[], now: number, dt: number, camera: ChaseCamera, guide?: Guide) {
       const age = Math.max(0, now - s.started) / 1000
+      // Share the live rigs and item serials with the kitchen. Its lens
+      // sees only this room, with individual limbs in place of yard batches.
+      const inside = indoors(people[0]) && (live(s) || s.phase === 'tally')
+      const parent = inside ? loft.occupants : scene
+      if (avatars[0].root.parent !== parent) {
+        avatars.forEach((a, i) => {
+          outlines[i](false)
+          parent.add(a.root)
+        })
+        if (inside) pose(false)
+      }
+      if (inside) {
+        const lens = loft.enter(reducedMotion.matches ? 2 : age, camera)
+        m.eyeTarget.value.set(0, 0.85, 0).applyMatrix4(lens.matrixWorldInverse)
+        props.begin()
+        avatars.forEach((a) => (a.root.visible = false))
+        const guests = people.filter(indoors)
+        fx.update(s, guests, now, dt, camera)
+        for (const p of guests) {
+          const rig = avatars[p.i]
+          rig.update(p, now, dt, guests, p.hand, null, live(s) ? fx.floorStep : undefined)
+          rig.face?.apply(perform[p.i](s, p, guests, now))
+          if (p.hand && p.hand.kind !== 'bow') props.inHand(p.hand, rig.load)
+        }
+        props.floorItems(s, now, people[0], parent)
+        props.finish()
+        renderer.render(loft.kitchenScene, lens)
+        return null
+      }
       fx.update(s, people, now, dt, camera)
       powderFX.update(s, now, camera)
       // Render the loft through its own lens. Leave the chase camera and
@@ -171,6 +203,7 @@ export async function build(
       props.update(s, me, now, dt, fx.delivered)
       const throws = projectiles(s)
       for (const p of actors) {
+        if (!cinema && indoors(p)) continue
         const rig = avatars[p.i]
         if (!cinema && p.i !== me.i && m.hidden(p) && !clear(me, p, undefined, s)) continue
         const toss = throws.findLast((g) => g.owner === p.id)

@@ -11,6 +11,8 @@ import { launch } from '../src/game/bow.ts'
 import { Practice } from '../src/game/practice.ts'
 import { practiceKits } from '../src/game/duel.ts'
 import { edit } from '../src/game/designs.ts'
+import { kitchen } from '../src/game/interior.ts'
+import { use } from '../src/game/interaction.ts'
 import { newElf } from '../src/game/player.ts'
 import { timberSites, timberPose, alongBole } from '../src/game/timber.ts'
 import { bearing } from '../src/game/geometry.ts'
@@ -725,4 +727,87 @@ test('a room names itself and its package for Patchwork, and gameplay leaves tha
   replica.s.stock.wood++
   const next = commit(base, projection, replica)
   assert.deepEqual(A.toJS(next)['@patchwork'], { type, suggestedImportUrl })
+})
+
+for (const lethal of [true, false]) {
+  test(
+    'one wolf yields one cut after concurrent ' + (lethal ? 'killing blows' : 'combined damage'),
+    () => {
+      const host = room()
+      const wolf = spawnEnemy(host.s, 'wolf', { x: 1.7, z: 6 })
+      const base = A.from(createDoc(host, 'red'))
+      const red = new Projection()
+      red.remember(host)
+      const { replica, projection: blue } = peer(base)
+      const target = replica.s.enemies.find((e) => e.id === wolf.id)!
+      Object.assign(target, { x: wolf.x, z: wolf.z })
+      const damage = lethal ? wolf.hp : Math.ceil(wolf.hp * 0.58)
+      strike(host.s, wolf, damage, host.s.players.red)
+      strike(replica.s, target, damage, replica.s.players.blue)
+      const merged = A.merge(commit(base, red, host), commit(A.clone(base), blue, replica))
+      red.read(host, merged, 151)
+      const resolved = commit(merged, red, host)
+      blue.read(replica, resolved, 200)
+      const late = peer(resolved)
+      for (const game of [host, replica, late.replica]) {
+        assert(!game.s.enemies.some((e) => e.id === wolf.id))
+        const meat = game.s.dropped.filter((d) => d.item.kind === 'meat')
+        assert.equal(meat.length, 1)
+        assert.equal(meat[0].item.id, wolf.id)
+        assert.equal(meat[0].from.z, 6)
+      }
+      assert.equal(resolved.world.dropped.length, 1)
+      assert.equal(late.projection.changes(late.replica).length, 0)
+    },
+  )
+}
+
+test('concurrent cooks using the same cut of wolf meat keep one hotdog across the room', () => {
+  const host = room()
+  const cut = { kind: 'meat' as const, id: ++host.s.serial }
+  host.s.shelf.push(cut)
+  const base = A.from(createDoc(host, 'red'))
+  const cook = (id: string, serial: number) => {
+    const { replica, projection } = peer(base)
+    replica.s.serial = serial
+    const p = replica.s.players[id]
+    Object.assign(p, { x: kitchen.x, z: 1 })
+    assert.equal(craft(replica.s, p, 'hotdog', 1, 'kitchen'), undefined)
+    return commit(A.clone(base), projection, replica)
+  }
+  const doc = A.merge(cook('red', 1500), cook('blue', 2000))
+  const { replica, projection } = peer(doc)
+  for (const s of [replica.s, peer(commit(doc, projection, replica)).replica.s]) {
+    assert(!s.shelf.length)
+    const held = Object.values(s.players).flatMap((p) => (p.hand ? [p.hand] : []))
+    assert.deepEqual(held, [{ kind: 'hotdog', id: cut.id }])
+    assert(!s.dropped.length)
+  }
+})
+
+test('Hand Jam healing reaches the host and late joiners without streaming regeneration', () => {
+  const host = room()
+  const p = host.s.players.blue
+  p.hp = 22
+  p.hitAt = host.s.now
+  p.hand = { kind: 'handJam', id: ++host.s.serial }
+  const doc = A.from(createDoc(host, 'red'))
+  const red = new Projection()
+  red.remember(host)
+  const { replica, projection } = peer(doc)
+  const blue = replica.s.players.blue
+  Object.assign(blue, { x: kitchen.x, z: 1 })
+  replica.s.now += 450
+  assert.equal(use(blue, replica.s), undefined)
+  const healed = commit(doc, projection, replica)
+  red.read(host, healed, replica.s.now)
+  for (const elf of [blue, host.s.players.blue, peer(healed).replica.s.players.blue]) {
+    assert.equal(elf.hp, 72)
+    assert.equal(elf.hand, null)
+    assert.equal(elf.healAt, 0)
+  }
+  host.s.players.blue.hp += 2
+  assert.equal(red.changes(host).length, 0)
+  red.read(host, healed, replica.s.now + 13000)
+  assert.equal(host.s.players.blue.hp, 74)
 })

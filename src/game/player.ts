@@ -1,3 +1,4 @@
+import { tune } from './rules.ts'
 import { neutralAngle } from './bow.ts'
 import type { Swing } from './duel.ts'
 import type { Vec } from './geometry.ts'
@@ -31,7 +32,7 @@ export type Elf = Vec & {
   // Short-lived cues follow player motion and never affect an interaction timer.
   activity?: { at: number; kind: 'deliver' | 'work' | 'blocked' }
   useAt: number
-  useCue: 'handle' | 'wisp' | 'wrap' | null
+  useCue: 'handle' | 'wisp' | 'wrap' | 'door' | 'bite' | 'freeze' | 'cook' | null
   swingAt: number
   hitAt: number
   trap: (Vec & { id: number; until: number }) | null
@@ -48,9 +49,27 @@ export type Elf = Vec & {
   angle: number
   shotPower: number
   fireAt: number
+  swiftUntil: number
+  strongUntil: number
+  quickUntil: number
+  jamAt: number
   boostAt: number
   chopAt: number
   healAt: number
+}
+
+// A bite finishes after the corresponding item has left the hand.
+export function lastBite(p: Elf) {
+  return Math.max(
+    p.swiftUntil - tune.popsicleMs,
+    p.strongUntil - tune.hotdogMs,
+    p.quickUntil - tune.iceCreamMs,
+    p.jamAt || -Infinity,
+  )
+}
+
+export function capacity(p: Elf, now: number) {
+  return p.strongUntil > now ? tune.strongCapacity : tune.capacity
 }
 
 export function trapped(p: Elf, now: number) {
@@ -150,7 +169,7 @@ export function newElf(i: number, id = String(i)): Elf {
     face: yaw,
     hand: null,
     pack: [null, null, null],
-    hp: 100,
+    hp: tune.maxHealth,
     on: '',
     sled: 0,
     pushing: false,
@@ -175,6 +194,10 @@ export function newElf(i: number, id = String(i)): Elf {
     drawing: null,
     shotPower: 0,
     fireAt: 0,
+    swiftUntil: 0,
+    strongUntil: 0,
+    quickUntil: 0,
+    jamAt: 0,
     boostAt: 0,
     chopAt: 0,
     healAt: 0,

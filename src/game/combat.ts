@@ -1,3 +1,4 @@
+import { indoors } from './interior.ts'
 import { defense } from './duel.ts'
 import { bearing, dist, forward, type Vec } from './geometry.ts'
 import { bodyRadius, clearShot, cutElf, hurt, strike, flash, ignite, vulnerable } from './damage.ts'
@@ -383,11 +384,11 @@ export class Battle {
   }
 
   update(s: World, keepDefeated = false) {
-    const elves = online(s).filter((q) => q.hp > 0)
+    const elves = online(s).filter((q) => q.hp > 0 && !indoors(q))
     if (!elves.length) return cancelAttacks(s)
     for (const p of elves) {
-      if (p.hp < 100 && s.now - Math.max(p.hitAt, p.healAt) > 12_000)
-        p.hp = Math.min(100, p.hp + 2 / tune.hz)
+      if (p.hp < tune.maxHealth && s.now - Math.max(p.hitAt, p.healAt) > 12_000)
+        p.hp = Math.min(tune.maxHealth, p.hp + 2 / tune.hz)
     }
     defend(s, elves)
     const { extraEnemies, speedPercent } = difficultyRules[s.difficulty]

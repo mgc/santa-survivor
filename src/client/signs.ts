@@ -25,6 +25,13 @@ export function clock(ms: number) {
   return String(Math.floor(n / 60)).padStart(2, '0') + ':' + String(n % 60).padStart(2, '0')
 }
 export const duskTime = clock(tune.duskStart)
+export const popsicleBonus = '+' + Math.round(tune.popsicleGain * 100) + '%'
+export const foodEffect = {
+  popsicle: `${popsicleBonus} speed · ${tune.popsicleMs / 1000} seconds`,
+  iceCream: `2× toy making and wrapping · ${tune.iceCreamMs / 1000} seconds`,
+  hotdog: `Carry ${tune.strongCapacity} materials · ${tune.hotdogMs / 1000} seconds`,
+  handJam: `Restore ${tune.handJamHeal * 100}% health`,
+}
 export const hostile = { wolf: 'Wolf', bear: 'Bear', minion: 'Minion', santa: 'Santa' }
 
 // Help and the map do not pause the room. Use the same warning whether

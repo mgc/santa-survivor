@@ -1,3 +1,4 @@
+import { indoors, floor } from './interior.ts'
 import { dodging, dodgeTime, guarding, locked, swings } from './duel.ts'
 import { angle, bearing, clamp, dist, gap, type Vec, type Obstacle } from './geometry.ts'
 import { trapped, type Control, type Elf } from './player.ts'
@@ -24,11 +25,12 @@ export function solid(b: Obstacle, s?: World) {
 }
 
 export function free(p: Vec, r: number, s?: World) {
+  const bounds = indoors(p) ? floor : limits
   return (
-    p.x > limits.left + r &&
-    p.x < limits.right - r &&
-    p.z > limits.north + r &&
-    p.z < limits.south - r &&
+    p.x > bounds.left + r &&
+    p.x < bounds.right - r &&
+    p.z > bounds.north + r &&
+    p.z < bounds.south - r &&
     nearby(p.x, p.z, r).every((b) => !solid(b, s) || gap(p, b) > r) &&
     !s?.defenses.some((b) => b.kind === 'barricade' && b.hp > 0 && barrierGap(p, b) <= r)
   )
@@ -47,6 +49,7 @@ function repel(p: Vec, dx: number, dz: number, min: number) {
 }
 
 export function resolve(p: Vec, r: number = tune.radius, s?: World, sliding?: Velocity) {
+  const bounds = indoors(p) ? floor : limits
   const x0 = p.x,
     z0 = p.z
   for (let pass = 0; pass < 2; pass++) {
@@ -75,8 +78,8 @@ export function resolve(p: Vec, r: number = tune.radius, s?: World, sliding?: Ve
           continue
         for (const v of posts(b)) repel(p, p.x - v.x, p.z - v.z, r + 0.48)
       }
-    p.x = clamp(p.x, limits.left + r, limits.right - r)
-    p.z = clamp(p.z, limits.north + r, limits.south - r)
+    p.x = clamp(p.x, bounds.left + r, bounds.right - r)
+    p.z = clamp(p.z, bounds.north + r, bounds.south - r)
   }
   if (sliding) {
     // Kill only the speed into the obstacle. A glancing blow should
@@ -92,16 +95,18 @@ export function resolve(p: Vec, r: number = tune.radius, s?: World, sliding?: Ve
   }
 }
 
-export function speed(p: Elf, s?: World) {
+export function speed(p: Elf, s?: World, now = s?.now ?? 0) {
   if (!p.hp) return 0.96
   let k = 1
   if (s) {
     if (s.owned.includes('walk')) k += tune.walkGain
-    if (s.owned.includes('shoes') && !onDeck(p.x, p.z) && !onIce(p.x, p.z)) k += tune.snowGain
+    if (s.owned.includes('shoes') && !indoors(p) && !onDeck(p.x, p.z) && !onIce(p.x, p.z))
+      k += tune.snowGain
     if (Object.values(s.players).some((q) => q.on === p.id)) k *= 0.8
   }
+  if (now < p.swiftUntil) k *= 1 + tune.popsicleGain
   if (p.hand?.kind === 'barrel') k *= 0.87
-  else if (p.hand?.kind === 'bundle') k *= 1 - 0.033 * p.hand.items.length
+  else if (p.hand?.kind === 'bundle') k *= 1 - 0.033 * Math.min(p.hand.items.length, tune.capacity)
   return tune.speed * k * (p.drawing ? 0.65 : 1)
 }
 
@@ -150,7 +155,8 @@ export function walk(
     if (len > 0.08) p.face = angle(u.x, u.z)
     const m = p.melee
     const planted = s && locked(p, now)
-    const k = (speed(p, s) / Math.max(1, len)) * (planted ? 0.21 : s && guarding(p, now) ? 0.44 : 1)
+    const k =
+      (speed(p, s, now) / Math.max(1, len)) * (planted ? 0.21 : s && guarding(p, now) ? 0.44 : 1)
     const step = planted && m && Math.abs(now - m.at - swings[m.kind].contact + 35) < 64 ? 1.85 : 0
     const grip = slippery ? ice.grip : tune.acceleration
     const brake = slippery ? ice.drag : tune.brake
@@ -250,6 +256,7 @@ export function crossesBox(a: Vec, b: Vec, o: Obstacle, pad: number) {
 }
 
 export function clear(a: Vec, b: Vec, ignore?: string, s?: World, ignoreDefense?: number, pad = 0) {
+  if (indoors(a) !== indoors(b)) return false
   const dx = b.x - a.x,
     dz = b.z - a.z
   for (const o of nearby(a.x, a.z, Math.max(Math.abs(dx), Math.abs(dz)) + pad)) {

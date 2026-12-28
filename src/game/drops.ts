@@ -1,7 +1,7 @@
 import { dist, forward, type Vec } from './geometry.ts'
 import { canStow, type Item } from './items.ts'
 import { clear, free, resolve } from './movement.ts'
-import type { Elf } from './player.ts'
+import { capacity, type Elf } from './player.ts'
 import { logRise } from './timber.ts'
 import { tune } from './rules.ts'
 import type { Barrel, Drop, World } from './world.ts'
@@ -129,6 +129,16 @@ export function recover(s: World) {
     d.from = { x: d.x, z: d.z }
   }
 }
+// Expiry or a handoff to an elf without the bonus must never erase supplies.
+// Leave the excess as an ordinary bundle which anyone can pick up.
+export function limitBundle(s: World, p: Elf) {
+  const hand = p.hand
+  if (hand?.kind !== 'bundle') return
+  const limit = capacity(p, s.now)
+  if (hand.items.length > limit)
+    drop(s, p, { id: ++s.serial, kind: 'bundle', items: hand.items.splice(limit) }, p)
+}
+
 export function releaseHand(s: World, p: Elf, by?: Elf) {
   if (p.hand) drop(s, p, p.hand, by)
   p.hand = null

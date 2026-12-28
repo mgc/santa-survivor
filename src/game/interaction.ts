@@ -1,17 +1,32 @@
+import {
+  indoors,
+  porchDoor,
+  porchReach,
+  yardYaw,
+  doorstep,
+  entry,
+  exitMat,
+  onExitMat,
+  atCounter,
+  atBed,
+  bed,
+  sideDoor,
+  kitchen,
+} from './interior.ts'
 import { canChop, chopTimber } from './felling.ts'
 import { pullOut } from './ice-rescue.ts'
 import { freezing, occupiedHole } from './ice.ts'
 import { timberTarget, timberById } from './timber.ts'
 import { bearing, dist, type Vec } from './geometry.ts'
-import { canStow, isToy, itemName, ingredients } from './items.ts'
+import { canStow, gearNames, isFood, isToy, itemName, ingredients } from './items.ts'
 import { above, cargoSize, nearestSled } from './hauling.ts'
 import { hasBench } from './designs.ts'
-import { aiming, clear, near } from './movement.ts'
-import { collectFold, emerging, fold, takeToy } from './machine.ts'
+import { aiming, clear, near, free } from './movement.ts'
+import { hurry, collectFold, emerging, fold, takeToy } from './machine.ts'
 import { harvestDrop, preparePickup } from './drops.ts'
 import { takeBarrel, store, deposit, place, placement, flightTime } from './inventory.ts'
 import { stage } from './orders.ts'
-import { markUse, pickupCue, trapped, type Elf } from './player.ts'
+import { capacity, markUse, pickupCue, trapped, type Elf } from './player.ts'
 import { tune } from './rules.ts'
 import { live, online, type Barrel, type Drop, type World, type Sled } from './world.ts'
 import {
@@ -29,11 +44,15 @@ import {
 export { assist } from './machine.ts'
 export { placement, type Placement } from './inventory.ts'
 
-const stations = { mill, bench, chest, wrap }
+const stations = { mill, bench, chest, wrap, kitchen }
 export type Station = keyof typeof stations
 const stationIds = Object.keys(stations) as Station[]
 export type Target = {
   kind:
+    | 'door'
+    | 'bed'
+    | 'eat'
+    | 'kitchen'
     | 'revive'
     | 'snowball'
     | 'tree'
@@ -66,6 +85,7 @@ const dropScore = (p: Elf, v: Drop) => (dist(p, v) < tune.radius ? 0.66 : aimSco
 
 export function stationAt(p: Elf, s: World) {
   if (!live(s) || !p.hp || p.slip || trapped(p, s.now) || p.sled || p.on || above(s, p)) return
+  if (indoors(p)) return atCounter(p) ? 'kitchen' : undefined
   return stationIds
     .filter((k) => !(k === 'bench' && !hasBench(s)) && near(p, stations[k], tune.reach[k], k, s))
     .sort((a, b) => aimScore(p, stations[a]) - aimScore(p, stations[b]))[0]
@@ -73,6 +93,7 @@ export function stationAt(p: Elf, s: World) {
 
 function atStation(p: Elf, s: World, k: Station): Target {
   const pos = stations[k]
+  if (k === 'kitchen') return { kind: k, pos, label: 'Kitchen', menu: k }
   if (k === 'mill') {
     if (s.phase === 'siege') return { kind: k, pos, label: 'Mill', blocked: 'The mill is closed' }
     const toy = s.mill.output[0] ?? emerging(s)
@@ -171,7 +192,7 @@ function harvestBlock(s: World, p: Elf, patch: Patch) {
         : 'Stack ' + (patch.high + 1) + ' elves to reach this'
   }
   if (p.hand?.kind === 'bundle') {
-    if (p.hand.items.length >= tune.capacity) return 'Hands full · unload at chest or sled'
+    if (p.hand.items.length >= capacity(p, s.now)) return 'Hands full · unload at chest or sled'
     if (patch.tool) return 'Unload your bundle before equipping the ' + patch.tool
   }
   if (patch.tool && p.hand?.kind !== patch.tool) return 'Equip the ' + patch.tool
@@ -310,6 +331,36 @@ export function updateRevive(p: Elf, s: World) {
   })
 }
 
+function doorTarget(p: Elf, s: World): Target | undefined {
+  if (s.drill || p.on || p.sled || p.y || p.vy) return
+  if (onExitMat(p))
+    return { kind: 'door', pos: p.z < 4.02 ? sideDoor : exitMat, label: 'Return to yard' }
+  if (
+    Math.abs(p.x - porchDoor.x) < 1.75 &&
+    p.z > -2.6 &&
+    aiming(p, porchDoor, porchReach, Math.PI / 3, 'cabin', s)
+  )
+    return { kind: 'door', pos: porchDoor, label: 'Enter cabin' }
+}
+
+function crossThreshold(p: Elf, s: World) {
+  const leaving = indoors(p)
+  const to = leaving ? doorstep : entry
+  // Spread out arrivals. Exact overlap gives the normal player repulsion
+  // no direction to push, especially when a party enters together.
+  const crew = online(s)
+  const spots = [0, 0.8, -0.8].flatMap((dx) =>
+    [0, 0.8].map((dz) => ({ x: to.x + dx, z: to.z + (leaving ? dz : -dz) })),
+  )
+  const open = spots.filter((q) => free(q, tune.radius, s))
+  if (!open.length) return 'Doorway blocked'
+  const spot = open.find((q) => crew.every((other) => dist(other, q) > 0.7))
+  Object.assign(p, spot ?? open[0])
+  p.yaw = p.face = p.aim = leaving ? yardYaw : 0
+  p.vx = p.vz = p.iceSteps = 0
+  p.useCue = 'door'
+}
+
 // Preview and action share one selector. The worker checks again against
 // its latest hands, inventory and phase when the player acts.
 export function target(p: Elf, s: World): Target | undefined {
@@ -342,12 +393,36 @@ export function target(p: Elf, s: World): Target | undefined {
   }
   const v = nearestSled(s, p)
   if (v && p.sled) return sledTarget(s, p, v)
+  const inside = indoors(p)
+  const door = doorTarget(p, s)
+  const sleep: Target | undefined =
+    s.phase === 'working' && atBed(p) && !p.y && !p.vy
+      ? { kind: 'bed', pos: bed, label: 'Go to bed' }
+      : undefined
+  if (p.hand && isFood(p.hand.kind)) {
+    if (door || sleep) return door ?? sleep
+    if (stationAt(p, s) === 'chest') return atStation(p, s, 'chest')
+    if (v && !p.on) return sledTarget(s, p, v)
+    return {
+      kind: 'eat',
+      pos: p,
+      label: 'Eat ' + gearNames[p.hand.kind].toLowerCase(),
+      blocked: p.hand.kind === 'handJam' && p.hp >= tune.maxHealth ? 'Health full' : undefined,
+    }
+  }
   const available = !p.hand || canStow(p.hand)
-  const room = p.hand?.kind === 'bundle' ? tune.capacity - p.hand.items.length : 0
+  const room = p.hand?.kind === 'bundle' ? capacity(p, s.now) - p.hand.items.length : 0
+  // The cabin has a fixed camera. Pick the closest accessible item even
+  // when a teammate drops it behind the cook at the counter.
   const drops = s.dropped
-    .filter((c) => s.now >= c.at + flightTime(c) && near(p, c, tune.reach.drop, undefined, s))
-    .sort((a, b) => dropScore(p, a) - dropScore(p, b))
-  const cut = aimedSite(s, p)
+    .filter((c) => {
+      if (s.now < c.at + flightTime(c)) return false
+      return inside
+        ? dist(p, c) <= tune.reach.drop && clear(p, c, undefined, s)
+        : near(p, c, tune.reach.drop, undefined, s)
+    })
+    .sort((a, b) => (inside ? dist(p, a) - dist(p, b) : dropScore(p, a) - dropScore(p, b)))
+  const cut = inside ? undefined : aimedSite(s, p)
   if (drops.length && !p.on) {
     // A bundle set down beside a trunk must not displace the axe prompt.
     // Fallen logs can cross other trees. E still collects loose pieces
@@ -368,6 +443,9 @@ export function target(p: Elf, s: World): Target | undefined {
       return { kind: 'drop', pos: drop, drop, cut, label: 'Pick up ' + name }
     }
   }
+  // A drop on the sill is still retrievable, including after a disconnect.
+  if (door) return door
+  if (sleep) return sleep
   if (cut) return { kind: 'gather', pos: cut, label: harvestLabel(cut, s), patch: cut }
   if (available && !p.on && !p.y) {
     const barrel = s.barrels
@@ -380,6 +458,7 @@ export function target(p: Elf, s: World): Target | undefined {
   const station = stationAt(p, s)
   if (station && (!v || station !== 'chest' || p.hand || !v.cargo.length))
     return atStation(p, s, station)
+  if (inside) return
   if (!p.on && near(p, tree, tune.reach.tree, 'tree', s)) {
     if (isToy(p.hand) || !p.hand)
       return {
@@ -462,6 +541,23 @@ export function use(p: Elf, s: World, site?: string, paper?: string, coordinator
   // drop. Leave the next click or pickup available immediately.
   if (site === undefined && q.patch?.tool) return
   markUse(p, s.now, null)
+  if (q.kind === 'eat' && p.hand && isFood(p.hand.kind)) {
+    if (p.hand.kind === 'iceCream') hurry(s, p)
+    else if (p.hand.kind === 'hotdog') p.strongUntil = s.now + tune.hotdogMs
+    else if (p.hand.kind === 'handJam') {
+      p.hp = Math.min(tune.maxHealth, p.hp + tune.maxHealth * tune.handJamHeal)
+      p.jamAt = s.now
+    } else p.swiftUntil = s.now + tune.popsicleMs
+    p.hand = null
+    p.aim = p.face
+    p.useCue = 'bite'
+    return
+  }
+  if (q.kind === 'bed') {
+    s.bedtime = true
+    return
+  }
+  if (q.kind === 'door') return crossThreshold(p, s)
   p.aim = bearing(p, q.pos)
   p.face = p.aim
   switch (q.kind) {

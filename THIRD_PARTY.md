@@ -17,9 +17,12 @@ OpenAI Sound supplied the recordings for 48 more effects and six original instru
 | Use | Additional OpenAI Sound clips in the game |
 | --- | --- |
 | Work, weather and magic | clockwork, flywheel, bell, axe-swing, chop, sled, wisp, wrap, paper, flake, glitter, surf, ice-creak, ice-break |
+| Cabin | door, floor |
 | Wildlife and the crew | growl, snarl, wolf-bite, bear-bite, wolf-fall, wolf-whine, caw, caw-rough, wings, elf-cry, elf-yell, elf-wail, elf-whoop |
 | Combat and Santa | wallop, blade, boom, bow, arrow-hit, shot, shotgun, rack, strike, wick, powder, ominous, cowbells, stomp, pitch, cinder |
 | Music | daybreak, blue-hour, dreams, last-stand, victory, loss |
+
+The cabin uses three original OpenAI Sound recordings of a latch, a hinge and six small wooden footsteps. [art/cabin_foley.py](art/cabin_foley.py) layers the door with the timber creak and adds short room reflections to each boot contact.
 
 Five new original OpenAI Sound recordings cover splitting wood, creaking fibres, rushing pine branches, the heavy trunk impact and snow crunch. The game mixes these local effects according to each tree's flight time and point of contact.
 

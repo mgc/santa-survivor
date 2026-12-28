@@ -4,7 +4,11 @@ import { stationAt, type Station } from '../game/interaction.ts'
 import {
   canStow,
   gearIds,
+  foods,
+  gearNames,
   ingredientIds,
+  quantity as ingredientQuantity,
+  supplyQuantity,
   ingredients,
   isToy,
   itemName,
@@ -15,11 +19,21 @@ import {
   type Finish,
   type Stock,
 } from '../game/items.ts'
-import { cycle, emerging, foldTime, hopper, shortage, stationSupplies } from '../game/machine.ts'
+import {
+  cycle,
+  emerging,
+  foldTime,
+  hopper,
+  shortage,
+  stationSupplies,
+  kitchenSupplies,
+  mealShortage,
+  workTime,
+} from '../game/machine.ts'
 import { match, unmade, wispNeed } from '../game/orders.ts'
 import type { Elf } from '../game/player.ts'
 import { freezing } from '../game/ice.ts'
-import { recipes, crafts } from '../game/recipes.ts'
+import { recipes, crafts, meals } from '../game/recipes.ts'
 import { tune } from '../game/rules.ts'
 import { live, type World } from '../game/world.ts'
 import { clamp } from '../game/geometry.ts'
@@ -34,6 +48,7 @@ import {
   el,
   html,
   preview,
+  foodEffect,
   swatch,
   threat,
   txt,
@@ -46,6 +61,7 @@ const titles = {
   orders: 'Santa’s orders',
   mill: 'Magic Mill',
   bench: 'Workbench',
+  kitchen: 'Cabin kitchen',
   wrap: 'Wrapping table',
   chest: 'Shared chest',
 }
@@ -54,6 +70,7 @@ const symbols: Record<Menu, Icon> = {
   orders: 'map',
   mill: 'mill',
   bench: 'hammer',
+  kitchen: 'iceCream',
   wrap: 'basic',
   chest: 'chest',
 }
@@ -151,7 +168,7 @@ function siegeBook(s: World) {
   )
 }
 
-function mill(s: World, stock: Stock, n: number) {
+function mill(s: World, stock: Stock, n: number, p: Elf) {
   const m = s.mill
   const arriving = emerging(s)
   const need = unmade(s)
@@ -175,7 +192,7 @@ function mill(s: World, stock: Stock, n: number) {
         '</small></h4><p>' +
         stockText(r.inputs) +
         ' each · ' +
-        cycle(s, k) / 1000 +
+        Math.ceil(workTime(cycle(s, k), s.now, p.quickUntil) / 100) / 10 +
         's</p>' +
         '<p class="hasten">' +
         icon(r.tool) +
@@ -270,6 +287,39 @@ function quantity(n: number) {
   )
 }
 
+function kitchen(pool: ReturnType<typeof kitchenSupplies>, n: number) {
+  const rows = foods
+    .map((k) => {
+      const { cost, extra } = meals[k]
+      const inputs = ingredientIds
+        .filter((i) => cost[i])
+        .map(
+          (i) =>
+            `<button data-pin="${i}">${icon(i)}${ingredientQuantity(i, n * cost[i]!)}</button>`,
+        )
+      if (extra) inputs.push(`<span>${icon(extra)}${supplyQuantity(extra, n)}</span>`)
+      const need = mealShortage(pool, k, n)
+      return `<article class="entry">${icon(k)}
+      <div><h4>${gearNames[k]}</h4>
+      <div class="ingredients">${inputs.join('<i>+</i>')}</div>
+      <p class="positive">${foodEffect[k]}</p>
+      ${need ? '<p class="negative">Need ' + need + '</p>' : ''}</div>
+      <button data-craft="${k}" aria-label="Craft ${n} ${gearNames[k]}" class="gold" ${need ? 'disabled' : ''}>Craft ×${n}</button>
+      </article>`
+    })
+    .join('')
+  return `<section><div class="menu-heading"><h3>Recipes</h3>${quantity(n)}</div>${rows}</section>
+    <section class="sidebar">
+      <h3>Kitchen supplies</h3>
+      <div class="line">${icon('snowball')} Snowballs <b>${pool.extras.snowball.length}</b></div>
+      <div class="line">${icon('meat')} Wolf meat <b>${pool.extras.meat.length}</b></div>
+      <p class="small">Find snowballs west of the cabin. Get a lift from a friend for pinecones. Each wolf drops one block of meat.</p>
+      <p class="small">Use your hand or belt, nearby elves’ hands and the chest. Extra servings land at your feet.</p>
+      <h3>Take one for the road</h3>
+      <p class="small">Hold food and press ${keyName('E')} to eat. Stow with ${keyName('1–3')} or drop with ${keyName('X')}. Hand Jam heals instantly. For timed bonuses, eat the same food again to reset its timer.</p>
+      <p class="small">When strength runs out, any materials over four land beside you.</p></section>`
+}
+
 function bench(s: World, stock: Stock, n: number, family: string) {
   const owned = gearIds.filter((k) => s.owned.includes(k))
   const families = ['All', ...new Set(owned.map((k) => designs[k].family))]
@@ -356,7 +406,7 @@ function chest(s: World, p: Elf) {
           '>Take</button></article>',
       )
       .join('') ||
-      '<p class="small">Nothing stored. Bring a toy, parcel, tool or kit here to save it for later.</p>') +
+      '<p class="small">Nothing stored. Bring a toy, parcel, tool, kit or food to save it for later.</p>') +
     '</section>' +
     '<section class="sidebar"><h3>In hand</h3><p>' +
     (hand?.kind === 'barrel'
@@ -376,7 +426,7 @@ function chest(s: World, p: Elf) {
       : '') +
     (s.phase === 'siege'
       ? '<h3>Last stand</h3><p class="small">Collection has closed. Store spare gifts to free your hands. The Workbench can still make weapons and defenses from stock.</p>'
-      : `<h3>Shared supplies</h3><p class="small">The mill and Workbench use chest stock. The mill also uses bundles held nearby.</p><h3>Chute → Wrap → Tree</h3><p class="small">Use ${keyName('E')} at each stop. Only parcels delivered to the fir before the bell count.</p>`) +
+      : `<h3>Shared supplies</h3><p class="small">The mill, Workbench and kitchen can use chest stock and nearby bundles.</p><h3>Chute → Wrap → Tree</h3><p class="small">Use ${keyName('E')} at each stop. Only parcels delivered to the fir before the bell count.</p>`) +
     '</section>'
   )
 }
@@ -402,7 +452,7 @@ function wrapping(s: World, p: Elf, paper: Finish) {
           papers[k] +
           (selected ? ' ' + icon('tick') : '') +
           ' <small>' +
-          foldTime(k) / 1000 +
+          Math.ceil(workTime(foldTime(k), s.now, p.quickUntil) / 10) / 100 +
           's</small></h4><p>' +
           designs[k].effect +
           '</p></div><button data-wrap="' +
@@ -458,7 +508,7 @@ function controls() {
         row('Click/Esc', 'Capture or release the mouse')) +
     row('Space', 'Jump with your load') +
     row('Shift', 'Dodge as you move, or hop back from rest') +
-    row('E', 'Gather, unload, wrap, deliver or place. Hold to revive.') +
+    row('E', 'Use, enter the cabin or eat. Hold to revive.') +
     row('Tab', 'Open a station or change your wrapping paper') +
     row('M', 'Map, orders and stock') +
     row('J', 'Toggle the next-step guide') +
@@ -476,12 +526,11 @@ function controls() {
     ' <kbd>L</kbd></button> <button data-fps aria-keyshortcuts="P">' +
     (el('#fps').hidden ? 'Show FPS' : 'Hide FPS') +
     ' <kbd>P</kbd>' +
-    '</button><h3>Day one</h3><p class="small">Make an axe at the Workbench with 2 sticks and 1 stone. Click to chop oaks for logs or smaller trees for sticks. Pick up each piece with ' +
-    keyName('E') +
-    ' and carry up to four.</p></section>' +
+    '</button><h3>Day one</h3><p class="small">Make an axe at the Workbench with 2 sticks and 1 stone. Chop oaks for logs or small trees for sticks. ' +
+    `Cook at the cabin. Eat with ${keyName('E')} or use the blue bed to end the day early.</p></section>` +
     '<section><h3>Together</h3>' +
     row('I', 'Copy the invite link at any time') +
-    row('X', 'Close a menu, or drop your load in the yard') +
+    row('X', 'Close a menu or drop what you’re holding') +
     row(
       numpad ? '1–3' : '1/2/3',
       'Stow or equip gear. Picking up an item stows your gear or drops it if your belt is full.',
@@ -655,7 +704,9 @@ export function menus(
           ? 'Christmas Eve'
           : '',
     )
-    const pooled = page === 'mill' || page === 'bench' ? stationSupplies(s, page) : undefined
+    const pantry = page === 'kitchen' ? kitchenSupplies(s, p) : undefined
+    const pooled =
+      pantry ?? (page === 'mill' || page === 'bench' ? stationSupplies(s, page) : undefined)
     const stock = pooled?.stock ?? s.stock
     html(
       el('#modal .stock'),
@@ -678,12 +729,14 @@ export function menus(
             mapView(s, p, where) +
             '</section>'
           : page === 'mill'
-            ? mill(s, stock, qty)
-            : page === 'bench'
-              ? bench(s, stock, qty, family)
-              : page === 'chest'
-                ? chest(s, p)
-                : wrapping(s, p, paper)
+            ? mill(s, stock, qty, p)
+            : pantry
+              ? kitchen(pantry, qty)
+              : page === 'bench'
+                ? bench(s, stock, qty, family)
+                : page === 'chest'
+                  ? chest(s, p)
+                  : wrapping(s, p, paper)
     html(body, copy)
     if (page === 'orders') movePins(body, s, p, where)
     if (!body.classList.contains(page)) body.className = 'menu-body ' + page

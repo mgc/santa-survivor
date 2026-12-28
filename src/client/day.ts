@@ -1,3 +1,12 @@
+import {
+  cabinElfScale,
+  indoors,
+  porchDoor,
+  porchReach,
+  exitMat,
+  bed,
+  kitchen,
+} from '../game/interior.ts'
 import { launch, draw, flight, arrowSpeed, trace, maxFlight, releasedArrow } from '../game/bow.ts'
 import { beltNumber, keyHint, keyName } from './keys.ts'
 import { recovery, melee, combatNear } from '../game/duel.ts'
@@ -21,13 +30,15 @@ import {
   isToy,
   itemName,
   papers,
+  isFood,
+  type Food,
   products,
   weapons,
   type Finish,
 } from '../game/items.ts'
 import { contributing, emerging, hopper, millStock, shortage } from '../game/machine.ts'
 import { wispNeed } from '../game/orders.ts'
-import { trapped, type Elf } from '../game/player.ts'
+import { capacity, trapped, type Elf } from '../game/player.ts'
 import { recipes } from '../game/recipes.ts'
 import { tune } from '../game/rules.ts'
 import { slapTarget } from '../game/slap.ts'
@@ -39,7 +50,20 @@ import { chest, mill, spawn, tree, wrap } from '../game/yard.ts'
 import { fenLead, places, type Guide } from './guide.ts'
 import { labelLayout } from './label-layout.ts'
 import { icon, itemIcon } from './icons.ts'
-import { clock, duskTime, el, hostile, html, names, preview, swatch, threat, txt } from './signs.ts'
+import {
+  clock,
+  duskTime,
+  popsicleBonus,
+  foodEffect,
+  el,
+  hostile,
+  html,
+  names,
+  preview,
+  swatch,
+  threat,
+  txt,
+} from './signs.ts'
 
 const weather = { sun: 'Clear', snow: 'Snow', storm: 'Storm', fog: 'Fog' }
 const frames = (n: number) => Math.min(100, Math.max(0, Math.round(n * 100))) + '%'
@@ -117,14 +141,19 @@ function ledger(s: World, p: Elf) {
       : '')
   )
 }
-function inventory(p: Elf) {
+function inventory(p: Elf, now: number) {
+  function effect(k: Food, end: number, label: string) {
+    return end > now
+      ? `<div class="plaque swift ${k}" title="${foodEffect[k]}">${icon(k)} ${label} · ${Math.ceil((end - now) / 1000)}s</div>`
+      : ''
+  }
   const h = p.hand
   const hand = h
     ? '<div id="held" class="plaque hand">' +
       icon(itemIcon(h)) +
       '<span class="label">' +
       itemName(h) +
-      (h.kind === 'bundle' ? ' · ' + h.items.length + '/' + tune.capacity : '') +
+      (h.kind === 'bundle' ? ' · ' + h.items.length + '/' + capacity(p, now) : '') +
       '</span>' +
       (p.slip ? '' : key('X', 'Drop')) +
       '</div>'
@@ -148,6 +177,9 @@ function inventory(p: Elf) {
     icon('heart') +
     Math.ceil(p.hp) +
     '</div>' +
+    effect('popsicle', p.swiftUntil, popsicleBonus) +
+    effect('hotdog', p.strongUntil, 'Carry ' + tune.strongCapacity) +
+    effect('iceCream', p.quickUntil, 'Toys & wrap 2×') +
     hand +
     '<div id="slots" class="plaque pack">' +
     pack +
@@ -184,6 +216,15 @@ function directions(
   if (p.slip || trapped(p, s.now) || freezing(s, p.id))
     return line(key('M', 'Map'), key('H', 'Help'), muted ? icon('muted') : '')
   const station = stationAt(p, s)
+  if (indoors(p))
+    return line(
+      key('W', 'Kitchen'),
+      s.phase === 'working' ? key('A', 'Bed') : '',
+      key('S', 'Exit'),
+      station && !q?.menu ? key('Tab', 'Kitchen') : '',
+      canStow(p.hand) || p.pack.some(Boolean) ? key('1–3', 'Belt') : '',
+      key('M', 'Map'),
+    )
   const sled = q?.kind === 'sled' ? undefined : nearestSled(s, p)
   const h = p.hand
   const stacked = above(s, p)
@@ -293,6 +334,12 @@ function directions(
 
 function prompt(s: World, p: Elf, q: Target, paper: Finish, now: number) {
   const t = p.hand
+  if (q.kind === 'eat' && !q.blocked && t && isFood(t.kind))
+    return `<kbd>${keyName('E')}</kbd><span>${q.label}<small>${foodEffect[t.kind]}</small></span>`
+  if (q.kind === 'bed')
+    return `<kbd>${keyName('E')}</kbd><span>${q.label}<small>Ends the day${Object.values(s.players).filter((q) => q.connected).length > 1 ? ' for everyone' : ' early'}</small></span>`
+  if (q.kind === 'door' && !indoors(p))
+    return `<kbd>${keyName('E')}</kbd><span>${q.label}<small>Kitchen and blue bed</small></span>`
   if (q.kind === 'revive') {
     const progress =
       p.revive && p.revive.id === q.elf?.id ? (now - p.revive.at) / tune.reviveHold : 0
@@ -516,7 +563,7 @@ export function dayView(camera: Camera, paper: { readonly current: Finish }) {
   const entries: HTMLElement[] = []
   const v = new Vector3()
   let used = 0
-  const { put, reset } = labelLayout()
+  const { put, reset, reserve } = labelLayout()
   function project(pos: Vec, lift: number) {
     v.set(pos.x, elevation(pos.x, pos.z) + lift, pos.z).project(camera)
     return {
@@ -565,7 +612,8 @@ export function dayView(camera: Camera, paper: { readonly current: Finish }) {
         : ''
     const toy = isToy(q.hand) ? icon(itemIcon(q.hand)) : ''
     const seated = q.slip ? slipPose(q, now).down : 0
-    const lift = q.y + (stacked ? 1.22 : q.hp ? 2.3 - 0.78 * seated : cold ? 1.46 : 1.1)
+    const height = stacked ? 1.22 : q.hp ? 2.3 - 0.78 * seated : cold ? 1.46 : 1.1
+    const lift = q.y + height * (indoors(q) ? cabinElfScale : 1)
     if (tag(q, lift, name + health + toy + distance, cls, stacked)) return
 
     const angle = d === 0 ? (q.y >= p.y ? 0 : Math.PI) : diff(bearing(p, q), p.yaw)
@@ -582,6 +630,16 @@ export function dayView(camera: Camera, paper: { readonly current: Finish }) {
   }
   function labels(s: World, p: Elf, others: Elf[], risk?: Set<string>, guidedId?: string) {
     used = 0
+    // Keep the bed and kitchen signs clear of the larger elves' hats.
+    if (indoors(p)) {
+      for (const elf of [p, ...others]) {
+        if (!elf.connected) continue
+        const top = project(elf, elf.y + 2 * cabinElfScale)
+        const feet = project(elf, elf.y)
+        const h = feet.y - top.y
+        reserve({ x: top.x, y: top.y + h / 2, w: h * 0.56, h })
+      }
+    }
     for (const q of others) {
       // The active revive or crawl marker already names and points to this elf.
       if (!q.connected || q.id === guidedId) continue
@@ -660,6 +718,19 @@ export function dayView(camera: Camera, paper: { readonly current: Finish }) {
         ++placed >= 3
       )
         break
+    }
+    if (indoors(p)) {
+      tag(kitchen, 2.02, icon('iceCream') + 'Kitchen', 'defense')
+      if (s.phase === 'working') tag(bed, 2.4, icon('bed') + 'Bed', 'defense')
+      if (tip.hidden && p.z >= 2.5) tag(exitMat, 0.64, 'Yard ↓', 'defense')
+    } else if (!s.drill && dist(p, porchDoor) < 14 && p.z > -2.6 && dist(p, porchDoor) > porchReach)
+      tag(porchDoor, 3.55, icon('iceCream') + 'Cabin kitchen', 'defense')
+    if (!indoors(p)) {
+      const meat = s.dropped.find(
+        (d) => d.item.kind === 'meat' && dist(d, p) < 9 && s.now > d.at + tune.flight,
+      )
+      if (meat && dist(meat, p) > tune.reach.drop)
+        tag(meat, 0.85, icon('meat') + 'Wolf meat', 'defense')
     }
     for (let j = used; j < entries.length; j++) entries[j].hidden = true
     const waiting =
@@ -811,7 +882,13 @@ export function dayView(camera: Camera, paper: { readonly current: Finish }) {
     tip.classList.toggle('blocked', !!q?.blocked && !q.sled)
     // The camera and sled move between worker updates at different rates.
     // Anchor the controls for everyone aboard, including the pusher.
-    if (p.sled && q?.sled) put(tip, innerWidth * 0.5, innerHeight * 0.89)
+    if (indoors(p)) {
+      const atFeet = project(p, 0)
+      const above = project(p, p.y + 2.5 * cabinElfScale)
+      const bottom = atFeet.y + innerHeight * 0.117
+      const y = bottom < innerHeight * 0.88 ? bottom : above.y - 24
+      put(tip, clamp(atFeet.x, innerWidth * 0.23, innerWidth * 0.77), y)
+    } else if (p.sled && q?.sled) put(tip, innerWidth * 0.5, innerHeight * 0.89)
     else put(tip, pt.behind ? innerWidth * 0.5 : px, py)
     return stats ? station : undefined
   }
@@ -863,11 +940,12 @@ export function dayView(camera: Camera, paper: { readonly current: Finish }) {
         )
       }
     }
+    cursor.hidden = indoors(p)
     reset()
     const q = target(p, s)
     const caught = p.slip || trapped(p, s.now) || freezing(s, p.id)
-    const opponent = caught ? undefined : slapTarget(p, s)
-    const held = caught ? undefined : p.hand?.kind
+    const opponent = caught || indoors(p) ? undefined : slapTarget(p, s)
+    const held = caught || indoors(p) ? undefined : p.hand?.kind
     const weapon = isToolWeapon(held) ? held : weapons.find((k) => k === held)
     const released = weapon === 'bow' ? releasedArrow(s, p, now) : undefined
     const flying = released?.impact ? undefined : released
@@ -885,7 +963,7 @@ export function dayView(camera: Camera, paper: { readonly current: Finish }) {
     objective(p, g, q, measured)
     const risk = weapon ? exposed(s, p, weapon, hits) : undefined
     labels(s, p, others, risk, marker.hidden ? undefined : g?.playerId)
-    html(belt, inventory(p))
+    html(belt, inventory(p, now))
     const exposedNames = risk?.size
       ? [...risk].map((id) => (id === p.id ? 'You' : s.players[id].name))
       : []

@@ -54,6 +54,7 @@ export type Fold = {
   toy: Toy
   wrap: Finish
   owner: string
+  fastUntil?: number
   finish: number
   duration: number
   slot?: number
@@ -244,6 +245,7 @@ export type World = {
   delivered: number
   score: number
   bank: number
+  bedtime: boolean
   tally: Tally | null
   owned: Design[]
   chosen: Partial<Record<Design, string>>
@@ -290,6 +292,7 @@ export function newWorld(round = 0, difficulty: Difficulty = 'easy'): World {
     delivered: 0,
     score: 0,
     bank: 0,
+    bedtime: false,
     tally: null,
     owned: ['basic', 'wooden', 'axe'],
     chosen: {},

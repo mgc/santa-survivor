@@ -5,6 +5,7 @@ import { icePose, type IceHole } from '../game/ice.ts'
 import type { Enemy, World } from '../game/world.ts'
 import type { Shift } from '../game/shift.ts'
 import { match, toysOutsideMill } from '../game/orders.ts'
+import { strike } from '../game/damage.ts'
 import { stickTrees } from '../game/yard.ts'
 import { syncBarrels } from '../game/drops.ts'
 import { dismount, seatRiders, syncStacks } from '../game/hauling.ts'
@@ -26,6 +27,10 @@ function member({
   hitAt,
   healAt,
   iceExit,
+  jamAt,
+  swiftUntil,
+  strongUntil,
+  quickUntil,
   trap,
   knock,
 }: Elf) {
@@ -43,6 +48,10 @@ function member({
     hitAt,
     healAt,
     iceExit,
+    jamAt,
+    swiftUntil,
+    strongUntil,
+    quickUntil,
     trap,
     knock,
   }
@@ -98,7 +107,7 @@ function shared(s: World) {
 type Shared = ReturnType<typeof shared>
 type LegacyHole = Omit<IceHole, 'openedAt'> & { exit?: Elf['iceExit'] }
 type Counts<T> = { [K in keyof T]: Counter }
-type Creature = Pick<Enemy, 'id' | 'kind' | 'maxHp'> & { damage: Counter }
+type Creature = Pick<Enemy, 'id' | 'kind' | 'maxHp'> & { damage: Counter; felled?: boolean }
 export type GameDoc = {
   // Lets Patchwork recognize a room and offer the package that opens it.
   // Rooms saved by earlier builds don't have it.
@@ -257,6 +266,7 @@ export class Projection {
   private excessOutput: number[] = []
   private stock!: World['stock']
   private health!: Map<number, number>
+  private jointKills = new Map<number, Enemy>()
   private owners!: Record<string, string>
   private calendar!: GameDoc['calendar']
   remember(game: Shift, world = plain(shared(game.s)), encoded = '') {
@@ -270,19 +280,30 @@ export class Projection {
 
   changes(game: Shift): Edit[] {
     const s = game.s,
-      draft = shared(s),
       edits: Edit[] = []
+    // Two individually nonlethal hits can kill a wolf only when the damage
+    // counters merge. Finish it at the coordinator's last known position.
+    if (game.coordinator && s.round === this.previous.round)
+      for (const [id, wolf] of this.jointKills) {
+        strike(s, wolf, wolf.hp, wolf)
+        edits.push((doc) => {
+          doc.enemies[id].felled = true
+        })
+      }
+    this.jointKills.clear()
+    const draft = shared(s)
     const fresh = draft.round !== this.previous.round
     for (const p of Object.values(draft.players)) {
       const old = this.previous.players[p.id]
-      // Passive regeneration runs locally. Commit damage, revives and phase resets.
+      // Passive regeneration runs locally. Damage, revives and Hand Jam are shared.
       if (
         !fresh &&
         old &&
         old.hp > 0 &&
         p.hp >= old.hp &&
         old.hitAt === p.hitAt &&
-        old.healAt === p.healAt
+        old.healAt === p.healAt &&
+        old.jamAt === p.jamAt
       )
         p.hp = old.hp
     }
@@ -374,7 +395,11 @@ export class Projection {
           edits.push((doc) => {
             doc.enemies[e.id] = creature(e)
           })
-        else if (hp > e.hp) edits.push((doc) => doc.enemies[e.id].damage.increment(hp - e.hp))
+        else if (hp > e.hp)
+          edits.push((doc) => {
+            doc.enemies[e.id].damage.increment(hp - e.hp)
+            if (e.kind === 'wolf' && !e.hp) doc.enemies[e.id].felled = true
+          })
       }
     s.enemies = s.enemies.filter((e) => e.hp > 0)
     this.remember(game, next, encoded)
@@ -407,6 +432,7 @@ export class Projection {
         prev &&
         prev.hitAt === q.hitAt &&
         prev.healAt === q.healAt &&
+        prev.jamAt === q.jamAt &&
         prev.hp > 0 &&
         q.hp > 0
       )
@@ -432,10 +458,16 @@ export class Projection {
       players[q.id] = p
     }
     const enemies: Enemy[] = []
-    for (const { id, kind, maxHp, damage } of Object.values(doc.enemies)) {
+    if (reset) this.jointKills.clear()
+    for (const { id, kind, maxHp, damage, felled } of Object.values(doc.enemies)) {
       const hp = Math.max(kind === 'santa' ? w.retreat : 0, maxHp - damage.value)
-      if (!hp) continue
       const prev = s.enemies.find((e) => e.id === id)
+      if (!hp) {
+        if (felled) this.jointKills.delete(id)
+        else if (!reset && !w.drill && game.coordinator && kind === 'wolf' && prev?.hp)
+          this.jointKills.set(id, prev)
+        continue
+      }
       enemies.push({
         x: 0,
         z: 0,
@@ -472,9 +504,21 @@ export class Projection {
     }
     s.patches = { ...w.patches, ...counts }
     this.excessDrops = []
-    if (excess.size) {
+    // A wolf, its meat and the finished hotdog share one serial. The same
+    // is true of a snowball and its cone. A contested drop must never survive
+    // in two places after teammates cook or pick it up at the same time.
+    const serving = (d: World['dropped'][number]) =>
+      d.item.kind === 'meat' || d.item.kind === 'hotdog' || d.item.kind === 'iceCream'
+    if (excess.size || w.dropped.some(serving)) {
+      const claimed = new Set([...s.shelf, ...s.sleds.flatMap((v) => v.cargo)].map((v) => v.id))
       s.dropped = w.dropped.filter((d, i) => {
-        if (!excess.has(d.item.id)) return true
+        const id = d.item.id
+        if (serving(d)) {
+          if (!claimed.has(id) && !doc.owners[id]) {
+            claimed.add(id)
+            return true
+          }
+        } else if (!excess.has(id)) return true
         this.excessDrops.unshift(i)
         return false
       })
