@@ -57,6 +57,25 @@ export class Trial {
   advance(ms: number) {
     this.game.advance(this.s.now + ms)
   }
+  holdE(id: string, args: Choice = {}) {
+    this.ok(id, 'e', args)
+    const at = this.s.now
+    for (const ms of [350, tune.reviveHold]) {
+      this.game.input(
+        id,
+        {
+          x: 0,
+          z: 0,
+          yaw: this.s.players[id].yaw,
+          round: this.s.round,
+          seq: ++this.sequence,
+          useHeld: ms < tune.reviveHold,
+        },
+        at + ms,
+      )
+      this.game.advance(at + ms)
+    }
+  }
   step(n = 1) {
     for (let i = 0; i < n; i++) this.game.step(this.s.now + 1000 / tune.hz)
   }

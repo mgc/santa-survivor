@@ -15,7 +15,7 @@ import {
 } from '../src/game/damage.ts'
 import { dist } from '../src/game/geometry.ts'
 import { target, placement } from '../src/game/interaction.ts'
-import { weapons } from '../src/game/items.ts'
+import { craftedWeapons } from '../src/game/items.ts'
 import { free } from '../src/game/movement.ts'
 import { tune } from '../src/game/rules.ts'
 import { slapTarget } from '../src/game/slap.ts'
@@ -96,7 +96,7 @@ test('powder knocks exposed elves away, respects cover and allows rescue after l
   t.by('c', a, 1, 0)
   assert.notEqual(target(outside, s)?.kind, 'revive')
   t.advance(tune.knockTime)
-  t.ok('c', 'e')
+  t.holdE('c')
   assert.equal(a.hp, 50)
   assert.equal(a.knock, null)
 })
@@ -219,8 +219,8 @@ test('two yard barrels and two at Split Crown leave firing lanes and wall placem
   )
 })
 
-test('every melee weapon, aimed shot and grenade lights one fuse and leaves time to run', () => {
-  for (const kind of weapons) {
+test('every crafted weapon lights one fuse and leaves time to run', () => {
+  for (const kind of craftedWeapons) {
     const t = new Trial()
     const { a, s } = t
     const powder = s.barrels[1]

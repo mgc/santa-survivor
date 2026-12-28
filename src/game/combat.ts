@@ -1,13 +1,14 @@
 import { defense } from './duel.ts'
 import { bearing, dist, forward, type Vec } from './geometry.ts'
-import { bodyRadius, clearShot, hurt, strike, flash, ignite } from './damage.ts'
+import { bodyRadius, clearShot, cutElf, hurt, strike, flash, ignite, vulnerable } from './damage.ts'
+import { dismount } from './hauling.ts'
 import { barrierGap, clear, free, resolve } from './movement.ts'
 import { Pursuit } from './navigation.ts'
-import type { Elf } from './player.ts'
+import { pin, trapped, type Elf } from './player.ts'
 import { tune } from './rules.ts'
 import { difficultyRules, enemyDamage } from './difficulty.ts'
 import { east, west } from './yard.ts'
-import { online, type World, type Enemy, type EnemyKind } from './world.ts'
+import { online, type World, type Enemy, type EnemyKind, type Defense } from './world.ts'
 
 // Compress the attack sequence and its animation together, leaving the
 // approach, other enemies, revive window and powder fuses on room time.
@@ -140,27 +141,62 @@ export function arrive(s: World) {
   if (extraEnemies >= 2) spawnEnemy(s, 'minion', { x: -2.1, z: -20.4 }, 4300)
 }
 
-function defend(s: World) {
+function spring(s: World, v: Defense, elves: Elf[]) {
+  // One set of jaws catches one body. Only feet on the snow can trip it.
+  let caught: Enemy | Elf | undefined
+  let nearest = Infinity
+  for (const e of s.enemies) {
+    const d = dist(v, e)
+    if (e.hp && d < nearest && d < 0.84 + bodyRadius(e.kind) && clear(v, e, undefined, s)) {
+      caught = e
+      nearest = d
+    }
+  }
+  for (const p of elves) {
+    if (p.on || (p.sled && !p.pushing) || p.y || p.vy || trapped(p, s.now) || !vulnerable(p, s.now))
+      continue
+    const d = dist(v, p)
+    if (d < nearest && d < 0.48 + tune.radius && clear(v, p, undefined, s)) {
+      caught = p
+      nearest = d
+    }
+  }
+  if (!caught) return
+  v.fireAt = s.now
+  if ('kind' in caught) {
+    strike(s, caught, tune.trapDamage, v, 0, true, { kind: 'cut' })
+    caught.stunUntil = s.now + (caught.kind === 'santa' ? 1150 : tune.trapHold)
+    cancel(caught)
+  } else {
+    cutElf(s, caught, tune.trapDamage, v)
+    if (!caught.hp) return
+    if (caught.pushing) dismount(s, caught)
+    pin(caught, { id: v.id, x: caught.x, z: caught.z, until: s.now + tune.trapHold })
+  }
+}
+
+function defend(s: World, elves: Elf[]) {
   for (const v of s.defenses) {
     if (v.hp <= 0 || v.kind === 'barricade') continue
     const trap = v.kind === 'trap'
     if (v.fireAt && s.now - v.fireAt < (trap ? tune.trapReset : tune.turretDelay)) continue
+    if (trap) {
+      spring(s, v, elves)
+      continue
+    }
     const q = s.enemies
       .filter(
         (e) =>
           e.hp > 0 &&
-          dist(v, e) < (trap ? 0.84 + bodyRadius(e.kind) : 15) &&
-          (trap || Math.cos(v.yaw - bearing(v, e)) > 0.5) &&
-          (trap ? clear(v, e, undefined, s) : clearShot(v, e, s)),
+          dist(v, e) < 15 &&
+          Math.cos(v.yaw - bearing(v, e)) > 0.5 &&
+          clearShot(v, e, s),
       )
       .sort((a, b) => dist(a, v) - dist(b, v))[0]
     if (!q) continue
     v.fireAt = s.now
-    strike(s, q, trap ? 40 : 12, v, 0, true)
-    if (trap) {
-      q.stunUntil = s.now + (q.kind === 'santa' ? 1150 : 2350)
-      cancel(q)
-    } else flash(s, 'turret', q, v)
+    strike(s, q, 12, v, 0, true)
+    flash(s, 'turret', q, v)
   }
 }
 
@@ -316,7 +352,7 @@ export class Battle {
       if (p.hp < 100 && s.now - Math.max(p.hitAt, p.healAt) > 12_000)
         p.hp = Math.min(100, p.hp + 2 / tune.hz)
     }
-    defend(s)
+    defend(s, elves)
     const { extraEnemies, speedPercent } = difficultyRules[s.difficulty]
     const siege = s.phase === 'siege'
     if (siege && !s.drill && s.now >= this.waveAt) {

@@ -18,7 +18,7 @@ import {
 } from '../game/duel.ts'
 import { readyAt, santaPracticeGoal, weaponStats } from '../game/damage.ts'
 import { gearNames } from '../game/items.ts'
-import type { Elf } from '../game/player.ts'
+import { trapped, type Elf } from '../game/player.ts'
 import { attackSpec } from '../game/combat.ts'
 import { dist } from '../game/geometry.ts'
 import { timber } from '../game/terrain.ts'
@@ -37,6 +37,7 @@ export class Anticipation {
     if (
       this.pose ||
       !p.hp ||
+      trapped(p, now) ||
       p.impactAt ||
       !melee(k) ||
       !combatNear(s, p) ||
@@ -54,7 +55,13 @@ export class Anticipation {
     const m = this.pose
     if (!m) return p
     const age = now - m.at
-    if (!p.hp || m.item !== p.hand?.id || age > 320 || (p.fireAt !== this.previous && !p.melee)) {
+    if (
+      !p.hp ||
+      trapped(p, now) ||
+      m.item !== p.hand?.id ||
+      age > 320 ||
+      (p.fireAt !== this.previous && !p.melee)
+    ) {
       this.pose = undefined
       return p
     }

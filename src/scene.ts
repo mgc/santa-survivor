@@ -4,7 +4,7 @@ import { lobbyPortrait } from './lobby.ts'
 import type { FaceStyle } from './faces/rig.ts'
 import type { ChaseCamera } from './camera.ts'
 import { clear } from './game/movement.ts'
-import { blastPreview, grenades } from './blast.ts'
+import { blastPreview, thrownItems } from './blast.ts'
 import { assault } from './coal.ts'
 import { powder } from './powder.ts'
 import { visibility } from './visibility.ts'
@@ -13,7 +13,7 @@ import { guardRanks } from './guard-ranks.ts'
 import { visitor } from './visitor.ts'
 import * as T from 'three'
 import { spawn } from './game/yard.ts'
-import { live, type World } from './game/world.ts'
+import { live, projectiles, type World } from './game/world.ts'
 import type { Vec } from './game/geometry.ts'
 import type { Elf } from './game/player.ts'
 import { elevation } from './game/terrain.ts'
@@ -58,7 +58,7 @@ export async function build(
   const flock = crows(scene, m)
   const assaultFX = assault(scene)
   const blast = blastPreview(scene)
-  const inFlight = grenades(scene, m)
+  const inFlight = thrownItems(scene, m)
   const powderFX = powder(scene)
   const endings = finales(scene, m)
   const vacation = holiday(m, style !== 'original')
@@ -153,12 +153,15 @@ export async function build(
       })
       props.begin()
       props.update(s, me, now, dt, fx.delivered)
+      const throws = projectiles(s)
       for (const p of actors) {
         const rig = avatars[p.i]
         if (!cinema && p.i !== me.i && m.hidden(p) && !clear(me, p, undefined, s)) continue
-        const toss = s.grenades.find((g) => g.owner === p.id)
-        const item =
-          toss && now < toss.releaseAt && p.hp ? { kind: 'grenade' as const, id: toss.id } : p.hand
+        const toss = throws.findLast((g) => g.owner === p.id)
+        const item: Elf['hand'] =
+          toss && now < toss.releaseAt && p.hp
+            ? { kind: 'landAt' in toss ? 'snowball' : 'grenade', id: toss.id }
+            : p.hand
         const logLift = !cinema && !p.sled ? logRise(s, p) : 0
         rig.update(
           p,

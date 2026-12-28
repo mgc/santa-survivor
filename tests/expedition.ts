@@ -164,13 +164,28 @@ export class Expedition {
     if (s.phase === 'working') this.t.bell()
   }
   input(id: string, x: number, z: number, yaw: number) {
-    this.t.game.input(id, { round: this.s.round, seq: ++this.t.sequence, x, z, yaw }, this.s.now)
+    this.t.game.input(
+      id,
+      {
+        round: this.s.round,
+        seq: ++this.t.sequence,
+        x,
+        z,
+        yaw,
+        useHeld: !!this.s.players[id].revive,
+      },
+      this.s.now,
+    )
   }
   *press(id: string, key: Action['key'], args: Choice = {}, face?: Vec): Script {
     const p = this.s.players[id]
     while (p.impactAt || dodging(p, this.s.now)) yield
     const yaw = face ? bearing(p, face) : p.yaw
     const block = this.t.send(id, key, args, yaw)
+    while (key === 'e' && p.revive) {
+      this.input(id, 0, 0, yaw)
+      yield
+    }
     if (block)
       throw Error(
         [id, key, JSON.stringify(args), block, 'near', p.x, p.z, 'on', this.s.day].join(' '),

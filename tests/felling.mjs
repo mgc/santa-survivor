@@ -12,6 +12,7 @@ import {
   key,
   look,
   ready,
+  revive,
   save,
   shot,
   shots,
@@ -182,7 +183,7 @@ try {
   await shot(blue, 'help')
   await sleep(300)
   mark('revive')
-  await key(blue, 'e')
+  await revive(blue)
   await agree(crew, (q) => q.s.players[green.id].hp >= 50 && !q.s.players[green.id].knock)
   report.revive = green.p.hp
   await sleep(940)
@@ -269,7 +270,7 @@ try {
   await walkTo(green, blue.p, 1.68, false)
   await until(() => target(green.p, green.s)?.kind === 'revive')
   await shot(green, 'help-blue')
-  await key(green, 'e')
+  await revive(green)
   await agree(crew, (q) => q.s.players[blue.id].hp >= 50)
   await sleep(950)
 

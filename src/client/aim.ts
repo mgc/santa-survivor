@@ -11,7 +11,7 @@ export function exposed(s: World, p: Elf, k: AttackItem, hits = shotTargets(s, p
   if (k === 'grenade') centres.add(flightEnd(s, p, k))
   for (const q of hits) {
     if ('name' in q) atRisk.add(q.id)
-    else if ('explosive' in q) centres.add(q)
+    else if ('explosive' in q && k !== 'snowball') centres.add(q)
   }
   // A Set visits new centres as they are added, once each.
   for (const at of centres) {

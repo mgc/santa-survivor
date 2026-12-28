@@ -1,6 +1,6 @@
 import { Counter } from '@automerge/automerge'
 import { ingredientIds, type Ingredient } from '../game/items.ts'
-import { newElf, type Elf } from '../game/player.ts'
+import { newElf, pin, type Elf } from '../game/player.ts'
 import type { Enemy, World } from '../game/world.ts'
 import type { Shift } from '../game/shift.ts'
 import { match, toysOutsideMill } from '../game/orders.ts'
@@ -24,9 +24,10 @@ function member({
   pushing,
   hitAt,
   healAt,
+  trap,
   knock,
 }: Elf) {
-  return { id, i, connected, ready, hand, pack, hp, on, sled, pushing, hitAt, healAt, knock }
+  return { id, i, connected, ready, hand, pack, hp, on, sled, pushing, hitAt, healAt, trap, knock }
 }
 function shared(s: World) {
   const {
@@ -380,6 +381,7 @@ export class Projection {
       // landing once, even when the unreliable motion stream arrives late.
       if (q.knock && p.knock?.id !== q.knock.id)
         Object.assign(p, q.knock.to, { vx: 0, vy: 0, vz: 0, y: 0 })
+      if (q.trap && q.trap.until > now && q.trap.until !== p.trap?.until) pin(p, q.trap)
       Object.assign(p, q)
       if (p.hand && doc.owners[p.hand.id] !== p.id) p.hand = null
       p.pack = p.pack.map((v) => (v && doc.owners[v.id] === p.id ? v : null))

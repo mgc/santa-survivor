@@ -133,7 +133,7 @@ test('A nearby revive still takes priority over E with a preferred paper', () =>
   t.by('b', wrap, 0.65)
   t.a.hand = { kind: 'car', id: ++t.s.serial }
   t.b.hp = 0
-  t.ok('a', 'e', { choice: 'ribbon' })
+  t.holdE('a', { choice: 'ribbon' })
   assert.equal(t.b.hp, 50)
   assert.equal(t.s.fold, null)
   assert.equal(t.a.hand.kind, 'car')

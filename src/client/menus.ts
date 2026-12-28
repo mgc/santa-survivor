@@ -144,7 +144,7 @@ function siegeBook(s: World) {
     s.retreat +
     ` HP. Slap with ${keyName('F')}. Click or press ${keyName('C')} to swing an axe or use a weapon.</p>` +
     `<h3>Read his attacks</h3><p class="small">One hit from Santa downs you. Back away from his swing. Jump with ${keyName('Space')} at the stomp. Run clear of the coal.</p>` +
-    `<h3>Fight together</h3><p class="small">Press ${keyName('E')} near a fallen elf to restore half their health. If everyone falls, Santa wins.</p>` +
+    `<h3>Fight together</h3><p class="small">Hold ${keyName('E')} for ${tune.reviveHold / 1000} seconds near a fallen elf to restore half their health. If everyone falls, Santa wins.</p>` +
     '<h3>Stay supplied</h3><p class="small">The mill is closed. Make gear at the Workbench. Pick up extra gear from the ground.</p>' +
     '<h3>Watch your aim</h3><p class="small">Shots and blasts hurt friends. Keep clear of the blast ring when a fuse starts burning.</p></div>'
   )
@@ -346,10 +346,9 @@ function chest(s: World, p: Elf) {
           icon(itemIcon(item)) +
           '<div><h4>' +
           itemName(item) +
-          '</h4><p>Tag ' +
-          item.id +
-          (isToy(item) ? ' · ' + preview(s, item) : '') +
-          '</p></div><button data-take="' +
+          '</h4>' +
+          (isToy(item) ? '<p>' + preview(s, item) + '</p>' : '') +
+          '</div><button data-take="' +
           item.id +
           '"' +
           (hand && !gear ? ' disabled' : '') +
@@ -425,7 +424,7 @@ function wrapping(s: World, p: Elf, paper: Finish) {
     (s.fold
       ? itemName(s.fold.toy) + ' · ' + (s.fold.toy.wrap ? 'Parcel ready' : 'Folding')
       : toy
-        ? icon(toy.kind) + ' ' + itemName(toy) + ' · Tag ' + toy.id
+        ? icon(toy.kind) + ' ' + itemName(toy)
         : 'Bring a loose toy from the mill.') +
     '</p>' +
     '<h3>Your choice <span>' +
@@ -458,7 +457,7 @@ function controls() {
         row('Click/Esc', 'Capture or release the mouse')) +
     row('Space', 'Jump with your load') +
     row('Shift', 'Dodge as you move, or hop back from rest') +
-    row('E', 'Revive, gather, unload, wrap, deliver or place') +
+    row('E', 'Gather, unload, wrap, deliver or place. Hold to revive.') +
     row('Tab', 'Open a station or change your wrapping paper') +
     row('M', 'Map, orders and stock') +
     row('J', 'Toggle the next-step guide') +
@@ -513,9 +512,11 @@ function controls() {
     tune.duration / 60000 +
     ' minutes. With ' +
     duskTime +
-    ' left, wisps appear at Wisp Fen. Revive friends with ' +
+    ' left, wisps appear at Wisp Fen. Hold ' +
     keyName('E') +
-    '. If everyone falls, the game ends.</p></section>'
+    ' for ' +
+    tune.reviveHold / 1000 +
+    ' seconds beside a fallen friend to revive them. If everyone falls, the game ends.</p></section>'
   )
 }
 

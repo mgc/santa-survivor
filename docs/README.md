@@ -109,7 +109,7 @@ On the separate arrow keys, **←** attacks, **→** snatches, **↑** opens the
 | --- | --- |
 | WASD, Space | Move relative to the camera, jump with your load |
 | Drag, click, Esc | Drag to look, click to capture the mouse, Esc to release browser capture |
-| E | Revive first, otherwise use the action shown at your target. Gather, unload, take, wrap, deliver or place |
+| E | Hold for 0.7 seconds beside a fallen elf to revive them. Tap to gather, unload, take, wrap, deliver or place |
 | Tab | Open the nearby station, even with an item ready in the chute. Choose paper at the wrapping table |
 | 1, 2, 3 | Stow, equip or swap a tool or weapon. Picking up an item automatically stows the held tool or leaves it on the ground if the belt is full |
 | X | Close the open menu and resume your previous look mode. In the yard, drop the visible item or whole bundle |
@@ -139,7 +139,11 @@ Teammate names stay visible across the valley, even when you hide the guide. Arr
 
 The camera rises when you carry a defense, sled kit or barrel. Turn to aim the preview, then press **E** to place it. A blocked placement keeps the item. There are two barrels in the yard and two at Split Crown. Approach an unlit one on foot and use **E** to move it. **X** drops it at your feet. When a fuse lights, get outside the ring or behind cover. The blast knocks down even a full-health elf.
 
-A damaged barricade or turret shows its remaining health nearby. A sprung trap shows when it will reset. An exclamation mark at the aim ring and an amber name tag warn when someone could take friendly fire. The grenade arcs toward the dashed circle and explodes on landing. Lead moving targets and leave room for friends to get clear. Cover can block a shot or bring a blast closer.
+A damaged barricade or turret shows its remaining health nearby. Traps catch enemies and elves, including the elf who set the trap. Stepping on one costs 40 health and pins you for 2.35 seconds. Jump over the jaws or walk around them. A sprung trap resets after 12 seconds.
+
+Look for the red tray of snowballs beside the firewood in the yard. Face the pile and press **E** to take one. Aim, then click or press **C** to throw it. A snowball bursts into powder on impact and deals 1 damage on a direct hit. You can keep coming back for more.
+
+An exclamation mark at the aim ring and an amber name tag warn when someone could take friendly fire. The grenade arcs toward the dashed circle and explodes on landing. Lead moving targets and leave room for friends to get clear. Cover can block a shot or bring a blast closer.
 
 From day three, two extra wolves roam at dusk. The chance of a bear at Timber Run doubles to 80% on days four and five. Some hunt in pairs. Watch the animals’ shoulders and jaws to anticipate a bite. A wounded elf leaves blood on the snow. A fallen elf can crawl and a friend can revive them to half health. If everyone falls, the run ends immediately in **Defeat**, even on day one. The camera settles on your fallen crew. Only points earned before this shift count. Defeated animals and guards fall where they die. You can walk over them until the next dawn or replay.
 
@@ -163,7 +167,7 @@ Run `pnpm wolf` and open the [practice room](http://127.0.0.1:4210/?practice). P
 | Crows | Score three points at Timber Run. Shoot a crow with a bow or shotgun, or avoid a dive by dodging, jumping, turning or guarding. |
 | Santa | Deal 1,080 damage with 20 shotgun hits, 40 arrows or a mix of attacks. Evade or parry his sweep, jump the stomp and run out of the coal mark. Practice isolates the boss. The campaign keeps the full siege and reinforcements. |
 
-Move with **WASD** and aim with the mouse. **Click** or press **C** to attack. Tap **F** to slap. A slightly early tap queues one follow-up against the same enemy. Mittens repeat every 540 ms and the candy cane every 420 ms. Damage sticks when you retreat. Slaps from two different players less than 520 ms apart interrupt wolves and tin guards. Spread out so you don't hit a friend. **E** revives a fallen teammate.
+Move with **WASD** and aim with the mouse. **Click** or press **C** to attack. Tap **F** to slap. A slightly early tap queues one follow-up against the same enemy. Mittens repeat every 540 ms and the candy cane every 420 ms. Damage sticks when you retreat. Slaps from two different players less than 520 ms apart interrupt wolves and tin guards. Spread out so you don't hit a friend. Hold **E** for 0.7 seconds beside a fallen teammate to revive them.
 
 Tap **Shift** to dodge along your movement direction or backward from rest. **Right-click** with a melee weapon to guard for 600 ms. Face the attacker and time the guard just before contact to parry. Strike while the target is exposed for bonus damage. See the [combat playtest notes](wolf-combat.md) for the timing and balance checks.
 
@@ -224,6 +228,7 @@ Run `pnpm build` before these suites. They use Playwright Chromium, Xvfb, xauth 
 | `pnpm test:trails` · `pnpm test:rescue` | Fixture routes in both directions, loaded returns, dusk console, wolf and rescue at the chute |
 | `pnpm test:aim` | Both sides of the shotgun spread, a barrel hit, a grenade throw near friends, a clear throw and the cabin wall |
 | `pnpm test:field` | Fixture weapons, defenses, friendly fire, barrel, crawl, revive, sled and stack |
+| `pnpm test:yard-items` | Two players test trap damage and sounds, timed rescues, chest labels and a direct snowball hit |
 | `pnpm test:trees` | Both elves see all ten harvestable oaks. Compare the lane and trail signs, then cut four loads to leave a stump |
 | `pnpm test:relocate` · `pnpm test:nightfall` | Both carriers move the same Split Crown barrel, test a chain reaction, preview the next order, see a hunting pair, watch enemies fall and check a late arrival and the next dawn |
 | `pnpm test:open-house` | Live Automerge peers reuse one link for five real shifts, including creator departure, late arrivals, an ending and replay |

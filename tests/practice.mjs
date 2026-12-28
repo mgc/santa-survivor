@@ -1,7 +1,7 @@
 import { browserGame } from './browser-game.mjs'
 import { agree, assert, dist, driver, fit, key, keys, look, shot, until } from './driver.mjs'
 import { practiceKits, melee } from '../src/game/duel.ts'
-import { weaponStats } from '../src/game/damage.ts'
+import { craftedWeapons } from '../src/game/items.ts'
 
 const game = await browserGame({ practice: true })
 const d = await driver(game, { audio: true })
@@ -49,7 +49,7 @@ try {
   console.log('✓ Practice keeps its encounter and kit selection keys in numpad mode.')
   await page.click('[data-foe=bear]')
   await page.locator('[data-foe=bear][aria-pressed=true]').waitFor()
-  assert.deepEqual([...practiceKits].sort(), [...Object.keys(weaponStats), 'mittens'].sort())
+  assert.deepEqual([...practiceKits].sort(), [...craftedWeapons, 'axe', 'pickaxe', 'mittens'].sort())
   const damage = {
     axe: 16,
     sword: 18,

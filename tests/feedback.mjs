@@ -18,7 +18,7 @@ import {
   dist,
   go,
   key,
-  use,
+  revive,
   replay,
   assert,
   tune,
@@ -187,10 +187,10 @@ try {
   await sleep(185)
   await shots(crew, 'bear-bite')
   await hear('bear-bite')
-  await hear('elf-yell')
+  await hear('elf-wilhelm')
   await sleep(561)
   await go(blue, 2.59, 9.87, 0.21)
-  await use(blue)
+  await revive(blue)
   await both((a) => a.s.players[red.p.id].hp === 50, 'revive')
   await shots(crew, 'rescue')
   await hear('wisp')
@@ -411,7 +411,7 @@ try {
   await knockout(blue, 'stomp', 'stomp')
   await phase(crew, 'defeat')
   await hear('loss')
-  await hear('elf-cry')
+  await hear('elf-whoop')
   await sleep(1510)
   await shot(blue, 'defeat')
   await sleep(2540)
@@ -419,8 +419,6 @@ try {
     const cues = await events(a)
     const clips = (name) => cues.filter((e) => e.name === name)
     for (const name of [
-      'elf-cry',
-      'elf-yell',
       'wolf-bite',
       'bear-bite',
       'wolf-fall',
@@ -436,13 +434,16 @@ try {
       'loss',
     ])
       assert(clips(name).length > 0, name)
-    assert.equal(clips('elf-yell').length, 2, 'bear knockdown and final sweep')
+    assert.deepEqual(
+      cues.filter((e) => e.name.startsWith('elf-') && e.name !== 'elf-cry').map((e) => e.name),
+      ['elf-wilhelm', 'elf-wail', 'elf-whoop'],
+      'one distinct scream per knockdown, including the lethal sweep',
+    )
     assert.equal(clips('wallop').length, 1, 'only the final sweep connects')
     assert.equal(clips('stomp').length, 2, 'one jump and one knockdown')
     const firstMorning = clips('daybreak')[0].at
     assert.equal(clips('dreams').filter((e) => e.at > firstMorning).length, 1)
-    for (const name of ['elf-cry', 'bear-bite', 'victory', 'loss'])
-      assert.equal(clips(name).length, 1, name)
+    for (const name of ['bear-bite', 'victory', 'loss']) assert.equal(clips(name).length, 1, name)
     for (const name of ['forest', 'gust', 'dreams', 'last-stand'])
       assert(clips(name).every((e) => e.loop && e.channels === 2))
     assert(clips('forest')[0].seconds > 80)

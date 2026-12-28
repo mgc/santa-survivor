@@ -145,7 +145,7 @@ test('the falling trunk knocks down multiple people once, misses the branches an
     t.advance(tune.knockTime + 1)
     t.by('d', victim, 1.25, 0)
     assert.equal(target(needles, s)?.kind, 'revive')
-    t.ok('d', 'e')
+    t.holdE('d')
     assert.equal(victim.hp, 50)
     assert.equal(victim.knock, null)
     t.by('b', site, 0.16, -5)
@@ -218,7 +218,7 @@ test('a short trunk downs the cutter, but misses someone beyond the tip or under
     t.advance(tune.knockTime + 1)
     t.by('b', cutter, 1.25, 0)
     assert.equal(target(rescuer, s)?.kind, 'revive')
-    t.ok('b', 'e')
+    t.holdE('b')
     assert.equal(cutter.hp, 50)
     assert.equal(cutter.knock, null)
   }

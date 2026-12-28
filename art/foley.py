@@ -52,6 +52,9 @@ clips = {
     'wolf-whine': (.222, .68, 0),
     'elf-cry': (.028, .84, 0),
     'elf-yell': (.028, .73, 0),
+    'elf-wilhelm': (.01, .62, 0),
+    'elf-wail': (.154, .70, 0),
+    'elf-whoop': (.19, .78, 0),
     'wick': (.045, .94, 0),
     'glitter': (.221, .81, 0),
     'flake': (.02, .55, 0),
@@ -66,6 +69,7 @@ ends = {
     'timber-split': 2.172, 'timber-strain': 2.52, 'timber-rush': 1.62,
     'timber-crash': 2.101, 'timber-snow': 1.38,
     'wolf-fall': .94, 'wolf-whine': 2.16, 'elf-cry': 1.02,
+    'elf-wilhelm': 1.38, 'elf-wail': 1.18, 'elf-whoop': 1.31,
     'caw': .69, 'caw-rough': 4.26, 'wings': .738,
     'wallop': 1.27, 'bear-bite': 1.42, 'wick': 2.31, 'glitter': 1.78,
 }

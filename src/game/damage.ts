@@ -1,6 +1,6 @@
 import { crowFall, crowPosition } from './crow-flight.ts'
 import { melee, recovery, swings, windup, combatNear, type Melee } from './duel.ts'
-import { bearing, dist, forward, type Vec } from './geometry.ts'
+import { bearing, clamp, dist, forward, type Vec } from './geometry.ts'
 import { release } from './hauling.ts'
 import { releaseHand, putBarrel } from './inventory.ts'
 import { clear, resolve } from './movement.ts'
@@ -9,7 +9,16 @@ import { elevation } from './terrain.ts'
 import { logRise } from './timber.ts'
 import type { Weapon } from './items.ts'
 import type { Elf } from './player.ts'
-import { online, type Barrel, type Crow, type Enemy, type Flash, type World } from './world.ts'
+import {
+  online,
+  type Barrel,
+  type Crow,
+  type Enemy,
+  type Flash,
+  type Grenade,
+  type Snowball,
+  type World,
+} from './world.ts'
 
 export type AttackItem = Weapon | 'axe' | 'pickaxe'
 export function isToolWeapon(k: unknown): k is 'axe' | 'pickaxe' {
@@ -26,6 +35,7 @@ export const weaponStats: Record<
   bow: { range: 26, damage: 24, cooldown: 890, arc: 0.065 },
   shotgun: { range: 8.6, damage: 54, cooldown: 1640, arc: 0.46 },
   grenade: { range: 9, damage: 170, cooldown: 1000, arc: 0.4 },
+  snowball: { range: 9, damage: 1, cooldown: 700, arc: 0.052 },
 }
 // Two arrows take as much health from Santa as a close shotgun blast.
 // The campaign keeps the full crew-scaled siege. Practice uses a fixed goal.
@@ -68,32 +78,48 @@ export function flash(
   })
 }
 
-function impactAngle(from: Vec, p: Elf) {
+function impactAngle(from: Vec, p: Elf | Enemy) {
   return from.x === p.x && from.z === p.z ? p.yaw + Math.PI : bearing(from, p)
 }
 
-export function hurt(s: World, p: Elf, damage: number, from: Vec = p) {
-  if (damage <= 0 || !p.hp || !p.connected || (p.healAt && s.now - p.healAt < 2_000)) return false
-  // No spray for glancing misses, harmless slaps or revive protection.
+function spill(s: World, p: Elf | Enemy, damage: number, from: Vec) {
   // All clients reconstruct the same arc without streaming the particles.
   s.blood.push([
     ++s.serial,
     s.now,
     Math.round(p.x * 100),
     Math.round(p.z * 100),
-    Math.round(p.y * 100),
+    'y' in p ? Math.round(p.y * 100) : 0,
     Math.round(impactAngle(from, p) * 100),
     damage,
   ])
   if (s.blood.length > tune.maxSpills) s.blood.shift()
+}
+
+export function vulnerable(p: Elf, now: number) {
+  return p.hp > 0 && p.connected && (!p.healAt || now - p.healAt >= 2_000)
+}
+
+export function hurt(s: World, p: Elf, damage: number, from: Vec = p, spray = true) {
+  if (damage <= 0 || !vulnerable(p, s.now)) return false
+  if (spray) spill(s, p, damage, from)
   p.hp = Math.max(0, p.hp - damage)
   p.hitAt = s.now
   if (!p.hp) {
     flash(s, 'down', p, from, { victimId: p.id })
+    p.trap = null
+    p.revive = null
     p.impactAt = 0
     releaseHand(s, p)
     release(s, p)
   }
+  return true
+}
+
+// A lethal cut already has a full knockdown scream.
+export function cutElf(s: World, p: Elf, damage: number, from: Vec, weapon?: Melee) {
+  if (!hurt(s, p, damage, from)) return false
+  if (p.hp) flash(s, 'cut', p, from, { victimId: p.id, weapon })
   return true
 }
 
@@ -131,24 +157,34 @@ export function strike(
   from: Vec,
   push = 0,
   automatic = false,
-  cue?: { kind: 'counter' | 'cut' | 'chop'; weapon: Melee } | { kind: 'glance' | 'teamSlap' },
+  cue?:
+    { kind: 'counter' | 'cut' | 'chop'; weapon?: Melee } | { kind: 'glance' | 'teamSlap' | 'snow' },
 ) {
   if (!e.hp) return
   // Defenses buy rescue time and clear minions. Santa must be driven over
   // the retreat mark by the elves rather than an unattended timer.
   const floor = e.kind === 'santa' ? s.retreat + Number(automatic) : 0
+  const hp = e.hp
   e.hp = Math.max(Math.min(floor, e.hp), e.hp - damage)
+  if (hp > e.hp && (cue?.kind === 'cut' || cue?.kind === 'counter' || cue?.kind === 'chop'))
+    spill(s, e, hp - e.hp, from)
   const { x, z } = e
   e.hitAt = s.now
-  flash(
-    s,
-    e.kind === 'wolf' && !e.hp ? 'wolfDeath' : (cue?.kind ?? 'hit'),
-    e,
-    from,
-    cue && 'id' in from && typeof from.id === 'string'
-      ? { victimId: from.id, enemyKind: e.kind, ...('weapon' in cue ? { weapon: cue.weapon } : {}) }
-      : undefined,
-  )
+  const wolfDeath = e.kind === 'wolf' && !e.hp
+  if (wolfDeath || cue?.kind !== 'snow')
+    flash(
+      s,
+      wolfDeath ? 'wolfDeath' : (cue?.kind ?? 'hit'),
+      e,
+      from,
+      cue
+        ? {
+            victimId: attacker(from),
+            enemyKind: e.kind,
+            ...('weapon' in cue ? { weapon: cue.weapon } : {}),
+          }
+        : undefined,
+    )
   if (push > 0 && e.kind !== 'santa') {
     const aim = forward(bearing(from, e)),
       k = push / (e.kind === 'bear' ? 18 : 9)
@@ -158,7 +194,7 @@ export function strike(
       resolve(e, bodyRadius(e.kind), s)
     }
     if (e.kind !== 'bear' || push >= 1.5) {
-      e.stunUntil = s.now + 270
+      e.stunUntil = Math.max(e.stunUntil, s.now + 270)
       e.attackAt = 0
       e.readyAt = s.now + 600
     }
@@ -185,6 +221,75 @@ export function strike(
 }
 export const blastRadius = 4.45
 export const throwWindup = 160
+export const snowballRadius = 0.17
+
+// One arc for drawing, contact checks and trails. Room replicas need
+// only the release pose, fixed landing point and two clock readings.
+export function throwPoint(g: Grenade | Snowball, at: number, out: Vec & { y: number }) {
+  const snow = 'landAt' in g
+  const span = (snow ? g.landAt : g.explodeAt) - g.releaseAt
+  const u = clamp((at - g.releaseAt) / span, 0, 1)
+  const endY = elevation(g.x, g.z) + (snow ? snowballRadius : 0.14)
+  const lift = (snow ? 8 : 25) * (span / 1000) ** 2 * u * (1 - u)
+  out.x = g.from.x + (g.x - g.from.x) * u
+  out.y = g.from.y + (endY - g.from.y) * u + lift
+  out.z = g.from.z + (g.z - g.from.z) * u
+  return out
+}
+
+function snowContact(s: World, g: Snowball, previous: number) {
+  if (s.now < g.releaseAt) return
+  const end = Math.min(s.now, g.landAt)
+  const start = clamp(previous, g.releaseAt, end)
+  const people = online(s).filter((p) => p.hp && p.id !== g.owner)
+  // Sweep a slow tick in short segments so the ball can't skip a body.
+  const steps = Math.max(1, Math.ceil((end - start) / 12))
+  const pos = throwPoint(g, start, { ...g.from })
+  const last = { ...pos }
+  for (let i = 0; i <= steps; i++) {
+    const at = start + (end - start) * (i / steps)
+    if (s.phase === 'working' && at >= s.deadline) return
+    throwPoint(g, at, pos)
+    const hit = (v: Vec, radius: number, height: number, base = 0) => {
+      if (dist(pos, v) > radius + snowballRadius) return false
+      const dy = pos.y - elevation(v.x, v.z) - base
+      return dy >= -snowballRadius && dy <= height + snowballRadius && clear(pos, v, undefined, s)
+    }
+    if (!clear(last, pos, undefined, s)) return last
+    const elf = people.find((p) => hit(p, tune.radius, 1.83, p.y))
+    if (elf) {
+      hurt(s, elf, weaponStats.snowball.damage, g.from, false)
+      return pos
+    }
+    const foe = s.enemies.find(
+      (e) =>
+        e.hp &&
+        hit(e, bodyRadius(e.kind), e.kind === 'santa' ? 3.7 : e.kind === 'wolf' ? 1.1 : 1.75),
+    )
+    if (foe) {
+      strike(s, foe, weaponStats.snowball.damage, g, 0, false, { kind: 'snow' })
+      return pos
+    }
+    if (
+      s.barrels.some((b) => hit(b, 0.43, 1.2)) ||
+      pos.y <= elevation(pos.x, pos.z) + snowballRadius ||
+      at >= g.landAt
+    )
+      return pos
+    Object.assign(last, pos)
+  }
+}
+
+export function advanceSnowballs(s: World, previous: number) {
+  for (let i = s.snowballs.length - 1; i >= 0; i--) {
+    const g = s.snowballs[i]
+    const pos = snowContact(s, g, previous)
+    if (!pos) continue
+    s.snowballs.splice(i, 1)
+    flash(s, 'snow', pos, g.from, { height: pos.y - elevation(pos.x, pos.z) })
+  }
+}
+
 export const barrelRadius = 5.4
 const blastReach = (at: Vec) => ('explosive' in at ? barrelRadius : blastRadius)
 export function inBlast(s: World, at: Vec, q: Vec, radius = blastReach(at)) {
@@ -254,6 +359,11 @@ export function blast(s: World, at: Vec | Barrel, damage = 120) {
 // Arc and target checks are read-only. The HUD uses these same functions
 // to warn the shooter. An actual attack always resolves again in the room.
 export function flightEnd(s: World, p: Elf, k: Weapon) {
+  // Aim at the first visible body's present location, never track it in flight.
+  if (k === 'snowball') {
+    const hit = shotTargets(s, p, k)[0]
+    if (hit) return { x: hit.x, z: hit.z }
+  }
   const cfg = weaponStats[k]
   const f = forward(p.yaw)
   const end = { x: p.x, z: p.z }
@@ -264,7 +374,7 @@ export function flightEnd(s: World, p: Elf, k: Weapon) {
     if (!clear(end, next, undefined, s)) break
     Object.assign(end, next)
   }
-  if (k !== 'grenade') {
+  if (k !== 'grenade' && k !== 'snowball') {
     const t = arcFraction(p, end)
     end.x = p.x + (end.x - p.x) * t
     end.z = p.z + (end.z - p.z) * t
@@ -295,11 +405,13 @@ export function shotTargets(s: World, p: Elf, k: AttackItem) {
         (!('hp' in q) || q.hp > 0) &&
         d <= cfg.range + r &&
         Math.cos(bearing(p, q) - p.yaw) >= Math.cos(cfg.arc + Math.atan2(r, d)) &&
-        (ranged ? clearShot(p, q, s) : clear(p, q, undefined, s))
+        (ranged || k === 'snowball' ? clearShot(p, q, s) : clear(p, q, undefined, s))
       )
     })
     .sort((a, b) => dist(a, p) - dist(b, p))
-  return k === 'bow' || k === 'cane' || isToolWeapon(k) ? targets.slice(0, 1) : targets
+  return k === 'bow' || k === 'snowball' || k === 'cane' || isToolWeapon(k)
+    ? targets.slice(0, 1)
+    : targets
 }
 
 export function readyAt(p: Elf, k: AttackItem) {
@@ -318,11 +430,11 @@ export function fire(s: World, p: Elf, k: AttackItem) {
   p.melee = null
   p.fireAt = s.now
   p.face = p.aim = p.yaw
-  if (k === 'grenade') {
+  if (k === 'grenade' || k === 'snowball') {
     const landing = flightEnd(s, p, k)
     const releaseAt = s.now + throwWindup
     const aim = forward(p.yaw)
-    s.grenades.push({
+    const toss = {
       ...landing,
       id: p.hand!.id,
       owner: p.id,
@@ -332,8 +444,17 @@ export function fire(s: World, p: Elf, k: AttackItem) {
         z: p.z + 0.39 * aim.z + 0.33 * aim.x,
       },
       releaseAt,
-      explodeAt: releaseAt + Math.round(300 + 46 * dist(p, landing)),
-    })
+    }
+    const distance = dist(p, landing)
+    if (k === 'snowball') {
+      if (!clear(p, toss.from, undefined, s)) Object.assign(toss.from, { x: p.x, z: p.z })
+      // Aim through the body, so the ball meets it above the boots. A
+      // dodged throw continues to the ground or the first piece of cover.
+      const scale = distance ? Math.min(1.25, cfg.range / distance) : 1
+      toss.x = p.x + (landing.x - p.x) * scale
+      toss.z = p.z + (landing.z - p.z) * scale
+      s.snowballs.push({ ...toss, landAt: releaseAt + Math.round(205 + 42 * distance * scale) })
+    } else s.grenades.push({ ...toss, explodeAt: releaseAt + Math.round(300 + 46 * distance) })
     p.hand = null
     return
   }
@@ -383,7 +504,7 @@ export function contact(s: World, p: Elf, k: Melee) {
       })
       q.opening = 0
       m.hit = s.now
-    } else if ('hp' in q) hurt(s, q, Math.ceil(weaponStats[k].damage * 0.45), p)
+    } else if ('hp' in q) cutElf(s, q, Math.ceil(weaponStats[k].damage * 0.45), p, k)
     else if ('explosive' in q) ignite(s, q, p)
   }
 }

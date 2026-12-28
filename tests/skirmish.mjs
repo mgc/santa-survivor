@@ -18,7 +18,7 @@ import {
 } from './driver.mjs'
 import { attackSpec, lungeReach } from '../src/game/combat.ts'
 import { target } from '../src/game/interaction.ts'
-import { mittenDelay } from '../src/game/duel.ts'
+import { dodgeDelay, dodgeTime, mittenDamage, mittenDelay } from '../src/game/duel.ts'
 import { slapTarget } from '../src/game/slap.ts'
 import { clear, free } from '../src/game/movement.ts'
 import { clamp, forward } from '../src/game/geometry.ts'
@@ -96,12 +96,22 @@ export async function leap(a, santa, record) {
     santa.attack !== 'stomp' ||
     left <= 0 ||
     left > 630 ||
-    dist(p, santa.attackPos) >= attackSpec(santa).radius + 0.5
+    dist(p, santa.attackPos) >= attackSpec(santa).radius + 1.5
   )
     return false
-  if (p.hp && !p.y && !p.vy && !p.impactAt && left < 438 && a.jumped !== santa.attackAt) {
+  // A rescue can put both players in the same stomp. Give the press
+  // time to reach the room, and retry if a preceding dodge blocked it.
+  if (
+    p.hp &&
+    !p.y &&
+    !p.vy &&
+    !p.impactAt &&
+    left < 525 &&
+    s.now - p.dodgeAt > dodgeTime &&
+    s.now - (a.jumpedAt ?? 0) > 140
+  ) {
     await key(a, 'Space')
-    a.jumped = santa.attackAt
+    a.jumpedAt = s.now
     record.jumps++
   }
   return !p.y && !p.vy
@@ -109,14 +119,14 @@ export async function leap(a, santa, record) {
 
 // Keep eyes on the attacker while making one of the eight WASD directions
 // point along the escape path. Never chase a revive through a lethal tell.
-export async function steer(a, goal, face, stop = 0.29) {
+export async function steer(a, goal, face, stop = 0.29, holdE = false) {
   const direction = bearing(a.p, goal)
   const moving = dist(a.p, goal) > stop
   const octant = Math.PI / 4
   const yaw = moving ? direction - Math.round(diff(direction, face) / octant) * octant : face
   const aimed = await pan(a, yaw, moving ? 0.081 : 0.17)
   const dash = Math.round(diff(direction, aimed) / octant)
-  await keys(a, moving ? letters[(dash + 8) % 8] : '')
+  await keys(a, (moving ? letters[(dash + 8) % 8] : '') + (holdE ? 'e' : ''))
   return aimed
 }
 
@@ -180,10 +190,6 @@ export async function fight(a, b, record) {
     if (dist(p, friend) > 3 && afterCoal) {
       goal = position(santa, forward(around), 3.07)
     }
-    if (!p.impactAt && target(p, s)?.kind === 'revive') {
-      await key(a, 'e')
-      record.revives++
-    }
   }
   // When both elves land on the same side, a single swing could end the
   // run. Brake or backpedal before he winds up instead of rushing in.
@@ -197,7 +203,19 @@ export async function fight(a, b, record) {
   }
   if (threat) goal = dodge(a, threat, santa, record, spacing)
   const face = assist && !threat ? friend : (small ?? santa)
-  const aimed = await steer(a, goal, bearing(p, face))
+  const help = assist && !p.impactAt && target(p, s)?.kind === 'revive'
+  if (a.keys.has('e') && friend.hp && friend.healAt) record.revives++
+  // Stop inside reach for the hold. A jump or dodge can interrupt it,
+  // but give a new press time to reach the next snapshot before retrying.
+  if (help && !p.revive && a.keys.has('e') && s.now - a.helpAt > 200) await keys(a)
+  if (help && !a.keys.has('e')) a.helpAt = s.now
+  const stop = help && !threat ? 1.62 : 0.29
+  const aimed = await steer(a, goal, bearing(p, face), stop, help)
+  // Run out of the coal mark before stopping for another 700 ms hold.
+  if (threat?.attack === 'coal' && dist(p, threat.attackPos) < attackSpec(threat).radius) {
+    if (s.now - p.dodgeAt >= dodgeDelay && !p.impactAt && !p.y && !p.vy) await key(a, 'Shift')
+    return
+  }
   // Save the end of the sweep for a dodge if we cannot walk clear.
   if (threat?.attack === 'swing' && threat.attackAt - s.now <= 325) {
     if (threat.attackAt - s.now <= 170 && dist(p, threat) <= attackSpec(threat).reach + lungeReach)
@@ -244,7 +262,7 @@ export async function play(d, report, record, active) {
       health[i] = actor.p.hp
     }
     if (!active && q.hp < last) {
-      record.hits += (last - q.hp) / 18
+      record.hits += (last - q.hp) / mittenDamage('santa')
       last = q.hp
     }
     if (sec(s) >= next) {
@@ -297,7 +315,7 @@ export async function play(d, report, record, active) {
   record.remaining = boss(a.s).hp
   record.damage = Math.round(record.damage)
   record.outcome = a.s.phase
-  if (!active) record.hits = Math.ceil((record.initial - record.remaining) / 18)
+  if (!active) record.hits = Math.ceil((record.initial - record.remaining) / mittenDamage('santa'))
   await shots(crews, 'battle-end')
   await save(report.mode, report)
   console.log('end of live fight', record.outcome, record.seconds)

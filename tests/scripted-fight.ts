@@ -127,9 +127,13 @@ export function fight(t: Trial, limit = 750, hold = 0) {
         if (rescue) {
           goal.x = friend.x
           goal.z = friend.z
-          if (dist(p, friend) < tune.reach.elf && clear(p, friend, undefined, s) && !p.impactAt) {
+          if (
+            !p.revive &&
+            dist(p, friend) < tune.reach.elf &&
+            clear(p, friend, undefined, s) &&
+            !p.impactAt
+          ) {
             t.send(p.id, 'e', {}, bearing(p, friend))
-            if (friend.hp > 0) revives++
           }
         }
         if (threat && p.hp) {
@@ -149,7 +153,11 @@ export function fight(t: Trial, limit = 750, hold = 0) {
           control.x = (goal.x - p.x) / d
           control.z = (goal.z - p.z) / d
         }
-        t.game.input(p.id, { ...control, seq: ++t.sequence, round: s.round }, s.now)
+        t.game.input(
+          p.id,
+          { ...control, seq: ++t.sequence, round: s.round, useHeld: !!p.revive },
+          s.now,
+        )
         // Keep the final part of a sweep free for a dodge, including
         // when another guard has cut off the walk out of the ring.
         if (p.hp && threat?.attack === 'swing' && left > 0 && left <= 325) {
@@ -175,6 +183,7 @@ export function fight(t: Trial, limit = 750, hold = 0) {
       }
     }
     t.step()
+    revives += players.filter((p, i) => !hp[i] && p.hp).length
     for (const flash of s.flashes) if (flash.kind === 'turret') shots.add(flash.id)
     for (const v of s.defenses) if (v.kind === 'trap' && v.fireAt) sprung.add(v.id + '/' + v.fireAt)
     damageTaken += players.reduce((n, p, i) => n + Math.max(0, hp[i] - p.hp), 0)

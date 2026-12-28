@@ -241,6 +241,13 @@ try {
   t.pose(1, red.p.x + 1, red.p.z, red.p)
   await until((d) => Math.abs(d.s.players[blueId].x - red.p.x - 1) < 0.05)
   blue.send('e', { yaw: bearing(blue.p, red.p) })
+  for (let i = 0; i < 8; i++) {
+    await delay(100)
+    blue.peer.command({
+      type: 'input',
+      data: { x: 0, z: 0, yaw: blue.p.yaw, seq: ++blue.seq, round: siegeRound, useHeld: i < 7 },
+    })
+  }
   await until((d) => d.s.players[red.p.id].hp === 50)
   assert.equal(red.s.round, siegeRound)
   assert.equal(blue.id, blueId)

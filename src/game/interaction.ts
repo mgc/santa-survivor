@@ -9,10 +9,21 @@ import { collectFold, emerging, fold, takeToy } from './machine.ts'
 import { harvestDrop, preparePickup } from './drops.ts'
 import { takeBarrel, store, deposit, place, placement, flightTime } from './inventory.ts'
 import { stage } from './orders.ts'
-import { markUse, pickupCue, type Elf } from './player.ts'
+import { markUse, pickupCue, trapped, type Elf } from './player.ts'
 import { tune } from './rules.ts'
 import { live, online, type Barrel, type Drop, type World, type Sled } from './world.ts'
-import { bench, mill, chest, wrap, patches, tree, nearby, stickTrees, type Patch } from './yard.ts'
+import {
+  bench,
+  mill,
+  chest,
+  wrap,
+  patches,
+  tree,
+  snowPile,
+  nearby,
+  stickTrees,
+  type Patch,
+} from './yard.ts'
 export { assist } from './machine.ts'
 export { placement, type Placement } from './inventory.ts'
 
@@ -22,6 +33,7 @@ const stationIds = Object.keys(stations) as Station[]
 export type Target = {
   kind:
     | 'revive'
+    | 'snowball'
     | 'tree'
     | 'drop'
     | 'gather'
@@ -248,21 +260,67 @@ function cargo(s: World, p: Elf, v: Sled) {
   }
 }
 
+function canRevive(p: Elf, q: Elf, s: World) {
+  return (
+    !p.on &&
+    q.id !== p.id &&
+    q.connected &&
+    !q.hp &&
+    (!q.knock || s.now >= q.knock.at + tune.knockTime) &&
+    dist(p, q) <= tune.reach.elf &&
+    clear(p, q, undefined, s)
+  )
+}
+
+// A hold belongs to one particular knockdown. Never transfer a partial
+// rescue to another teammate or to the next time this one falls.
+export function updateRevive(p: Elf, s: World) {
+  const hold = p.revive
+  if (!hold) return
+  const friend = s.players[hold.id]
+  if (
+    !p.hp ||
+    !p.connected ||
+    trapped(p, s.now) ||
+    !friend ||
+    friend.hitAt !== hold.hitAt ||
+    !canRevive(p, friend, s)
+  ) {
+    p.revive = null
+    return
+  }
+  if (s.now - hold.at < tune.reviveHold) return
+  p.revive = null
+  markUse(p, s.now, null)
+  friend.hp = 50
+  friend.knock = null
+  friend.healAt = s.now
+  s.flashes.push({
+    id: ++s.serial,
+    kind: 'revive',
+    at: s.now,
+    x: friend.x,
+    z: friend.z,
+    from: { x: p.x, z: p.z },
+  })
+}
+
 // Preview and action share one selector. The worker checks again against
 // its latest hands, inventory and phase when the player acts.
 export function target(p: Elf, s: World): Target | undefined {
-  if (!live(s) || !p.hp || !p.connected || (s.phase === 'working' && s.now >= s.deadline)) return
-  // Helping takes priority even behind one's shoulder.
-  const friend = online(s).find(
-    (q) =>
-      q.id !== p.id &&
-      !q.hp &&
-      (!q.knock || s.now >= q.knock.at + tune.knockTime) &&
-      dist(p, q) <= tune.reach.elf &&
-      clear(p, q, undefined, s),
+  if (
+    !live(s) ||
+    !p.hp ||
+    !p.connected ||
+    trapped(p, s.now) ||
+    (s.phase === 'working' && s.now >= s.deadline)
   )
-  if (friend && !p.on)
-    return { kind: 'revive', pos: friend, elf: friend, label: 'Revive ' + friend.name }
+    return
+  // Helping takes priority even behind one's shoulder.
+  const helping = p.revive && s.players[p.revive.id]
+  const friend =
+    helping && canRevive(p, helping, s) ? helping : online(s).find((q) => canRevive(p, q, s))
+  if (friend) return { kind: 'revive', pos: friend, elf: friend, label: 'Revive ' + friend.name }
   if (above(s, p)) return
   if (p.hand?.kind === 'barrel') {
     const pos = placement(p, s)!
@@ -340,6 +398,18 @@ export function target(p: Elf, s: World): Target | undefined {
     best = { kind: 'gather', pos: a, label: harvestLabel(a, s), patch: a, blocked }
     score = n
   }
+  if (
+    !s.drill &&
+    available &&
+    !p.on &&
+    !p.y &&
+    p.hand?.kind !== 'snowball' &&
+    aimScore(p, snowPile) < score &&
+    aiming(p, snowPile, tune.reach.drop, 0.63, 'snowballs', s)
+  ) {
+    best = { kind: 'snowball', pos: snowPile, label: 'Pick up snowball' }
+    score = aimScore(p, snowPile)
+  }
   if (v && !p.on && (!best || best.blocked || (p.hand && aimScore(p, v) < score - 0.2)))
     return sledTarget(s, p, v)
   const pos = placement(p, s)
@@ -364,7 +434,6 @@ export function toolSite(p: Elf, q?: Target) {
     return patch.id
 }
 export function use(p: Elf, s: World, site?: string, paper?: string, coordinator = true) {
-  if (p.useAt && s.now - p.useAt < tune.pickDelay) return
   let q = target(p, s)
   // A tool click names the patch shown when it was pressed. A late click
   // must never act on a station, a wounded elf or a different patch.
@@ -373,6 +442,13 @@ export function use(p: Elf, s: World, site?: string, paper?: string, coordinator
     if (q?.cut) q = { kind: 'gather', patch: q.cut, pos: q.cut, label: harvestLabel(q.cut, s) }
   }
   if (!q || q.blocked || q.menu) return q?.blocked
+  if (q.kind === 'revive') {
+    const friend = q.elf!
+    p.revive ??= { id: friend.id, at: s.now, hitAt: friend.hitAt }
+    p.face = p.aim = bearing(p, friend)
+    return
+  }
+  if (p.useAt && s.now - p.useAt < tune.pickDelay) return
   // E must never start a swing, even if a teammate just took the last
   // drop. Leave the next click or pickup available immediately.
   if (site === undefined && q.patch?.tool) return
@@ -380,21 +456,11 @@ export function use(p: Elf, s: World, site?: string, paper?: string, coordinator
   p.aim = bearing(p, q.pos)
   p.face = p.aim
   switch (q.kind) {
-    case 'revive': {
-      const friend = q.elf!
-      friend.hp = 50
-      friend.knock = null
-      friend.healAt = s.now
-      s.flashes.push({
-        id: ++s.serial,
-        kind: 'revive',
-        at: s.now,
-        x: friend.x,
-        z: friend.z,
-        from: { x: p.x, z: p.z },
-      })
+    case 'snowball':
+      if (!preparePickup(s, p)) return full
+      p.hand = { kind: 'snowball', id: ++s.serial }
+      p.useCue = 'handle'
       break
-    }
     case 'barrel':
       takeBarrel(s, p, q.barrel!)
       p.useCue = 'handle'

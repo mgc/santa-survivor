@@ -147,12 +147,12 @@ export async function combo(crew, escape) {
           window
             .readCues()
             .slice(start)
-            .filter((e) =>
-              ['pitch', 'cinder', 'stomp', 'cowbells', 'wallop', 'elf-yell', 'elf-cry'].includes(
-                e.name,
-              ),
+            .filter(
+              (e) =>
+                ['pitch', 'cinder', 'stomp', 'cowbells', 'wallop'].includes(e.name) ||
+                (e.name.startsWith('elf-') && e.name !== 'elf-cry'),
             )
-            .map((e) => e.name),
+            .map((e) => (e.name.startsWith('elf-') ? 'scream' : e.name)),
         starts[i],
       ),
     ),
@@ -162,7 +162,7 @@ export async function combo(crew, escape) {
       'cowbells',
       'stomp',
       'pitch',
-      ...(escape ? [] : ['elf-cry']),
+      ...(escape ? [] : ['scream']),
       'cinder',
     ])
   console.log('stomp jump and coal', log.jumpMs, 'ms', log.afterStomp, log.afterCoal, log.sounds)

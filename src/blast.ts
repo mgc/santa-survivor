@@ -1,27 +1,12 @@
 import * as T from 'three'
-import { blastRadius, flightEnd } from './game/damage.ts'
-import type { Elf } from './game/player.ts'
+import { blastRadius, flightEnd, throwPoint } from './game/damage.ts'
+import { trapped, type Elf } from './game/player.ts'
 import { elevation } from './game/terrain.ts'
-import { live, type Grenade, type World } from './game/world.ts'
-import { clamp } from './game/geometry.ts'
+import { live, projectiles, type World } from './game/world.ts'
 import { glow, type Models } from './models.ts'
+import { snowball } from './snowballs.ts'
 
-// Evaluate the same path for the grenade and its trailing embers. The
-// horizontal velocity is constant and the height is a parabola between
-// the release and landing elevations. No frame-by-frame integration.
-function point(g: Grenade, at: number, out: T.Vector3) {
-  const span = g.explodeAt - g.releaseAt
-  const u = clamp((at - g.releaseAt) / span, 0, 1)
-  const endY = elevation(g.x, g.z) + 0.14
-  const lift = 25 * (span / 1000) ** 2 * u * (1 - u)
-  out.set(
-    g.from.x + (g.x - g.from.x) * u,
-    g.from.y + (endY - g.from.y) * u + lift,
-    g.from.z + (g.z - g.from.z) * u,
-  )
-}
-
-export function grenades(scene: T.Scene, models: Models) {
+export function thrownItems(scene: T.Scene, models: Models) {
   const shape = new T.OctahedronGeometry(1)
   const hot = new T.MeshBasicMaterial({ color: 0xffe28d })
   function projectile() {
@@ -39,7 +24,7 @@ export function grenades(scene: T.Scene, models: Models) {
     trail.instanceMatrix.setUsage(T.DynamicDrawUsage)
     root.add(trail)
     scene.add(root)
-    return { root, shell, flame, trail }
+    return { root, shell, flame, trail, ball: snowball(root) }
   }
   const pool: ReturnType<typeof projectile>[] = []
   const spark = new T.Object3D()
@@ -47,29 +32,37 @@ export function grenades(scene: T.Scene, models: Models) {
   return (s: World, now: number) => {
     let n = 0
     if (live(s))
-      for (const g of s.grenades) {
+      for (const g of projectiles(s)) {
         if (now < g.releaseAt) continue
-        const { root, shell, flame, trail } = (pool[n] ??= projectile())
+        const { root, shell, flame, trail, ball } = (pool[n] ??= projectile())
         n++
         root.visible = true
         const age = (now - g.releaseAt) * 0.001
-        point(g, now, shell.position)
-        shell.rotation.set(-age * 13.9 - 0.3, age * 4.1, -0.22 - age * 4.8)
+        ball.visible = 'landAt' in g
+        shell.visible = !ball.visible
+        const body = ball.visible ? ball : shell
+        throwPoint(g, now, body.position)
+        body.rotation.set(-age * 13.9 - 0.3, age * 4.1, -0.22 - age * 4.8)
         flame.material.opacity = 0.8 + 0.2 * Math.sin(age * 75)
-        const { x, z } = shell.position
+        const { x, z } = body.position
         models.shadows.cast(x, z, 0.24, 0.24, 0.56)
         trail.count = 0
         for (let i = 0; i < 18; i++) {
           const t = ((i + age * 76) % 18) / 18
-          const at = now - t * 276
+          const at = now - t * (ball.visible ? 144 : 276)
           if (at < g.releaseAt) continue
-          point(g, at, spark.position)
+          throwPoint(g, at, spark.position)
           spark.position.x += 0.16 * t * Math.sin(i * 8.2)
           spark.position.y += t * (0.18 * Math.cos(i * 11) - 0.22 * t)
           spark.scale.setScalar((0.068 + 0.025 * Math.sin(i * 5)) * (1 - t))
           spark.updateMatrix()
           trail.setMatrixAt(trail.count, spark.matrix)
-          trail.setColorAt(trail.count++, color.setRGB(1.5, 1.32 - t, 0.8 - t * 0.72))
+          trail.setColorAt(
+            trail.count++,
+            ball.visible
+              ? color.setRGB(0.65, 0.89, 1.5)
+              : color.setRGB(1.5, 1.32 - t, 0.8 - t * 0.72),
+          )
         }
         trail.instanceMatrix.needsUpdate = true
         if (trail.instanceColor) trail.instanceColor.needsUpdate = true
@@ -109,16 +102,21 @@ export function blastPreview(scene: T.Scene) {
   marks.add(diamond)
   scene.add(marks)
   return (s: World, p: Elf) => {
-    marks.visible = live(s) && p.hp > 0 && p.hand?.kind === 'grenade'
+    const snow = p.hand?.kind === 'snowball'
+    marks.visible =
+      live(s) && p.hp > 0 && !trapped(p, s.now) && (snow || p.hand?.kind === 'grenade')
     if (!marks.visible) return
-    const end = flightEnd(s, p, 'grenade')
+    const end = flightEnd(s, p, snow ? 'snowball' : 'grenade')
+    const radius = snow ? 0.58 : blastRadius
+    amber.color.setHex(snow ? 0x35e6ff : 0xffa430)
+    diamond.scale.setScalar(snow ? 0.52 : 1)
     diamond.position.set(end.x, elevation(end.x, end.z) + 0.12, end.z)
     for (let i = 0; i < count * 2; i++) {
       const angle = ((Math.floor(i / 2) + (i % 2) * 0.61) * 2 * Math.PI) / count
       const dx = Math.sin(angle),
         dz = Math.cos(angle)
-      const x = end.x + blastRadius * dx,
-        z = end.z + blastRadius * dz
+      const x = end.x + radius * dx,
+        z = end.z + radius * dz
       const h = elevation(x, z) + 0.115
       points.setXYZ(2 * i, x, h, z)
       points.setXYZ(2 * i + 1, x - 0.105 * dx, h, z - 0.105 * dz)

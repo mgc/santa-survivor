@@ -2,11 +2,11 @@ import * as T from 'three'
 import { clamp, dist, type Vec } from './game/geometry.ts'
 import { type Elf } from './game/player.ts'
 import type { Melee } from './game/duel.ts'
-import { type World } from './game/world.ts'
+import { projectiles, type World } from './game/world.ts'
 import { mill, chest, tree, wrap } from './game/yard.ts'
 import { attackSpec, coalFlight, santaTempo } from './game/combat.ts'
 import { timberEffects } from './timber-effects.ts'
-import { audio } from './audio.ts'
+import { audio, screams } from './audio.ts'
 import { tallyCues } from './client/tally-timing.ts'
 import { elevation } from './game/terrain.ts'
 import { tune } from './game/rules.ts'
@@ -64,6 +64,8 @@ export function effects(s: T.Scene) {
     return value > 0 && old !== value
   }
   const seen = new Set<number>()
+  // Keep the rotation across days, even if the same elf falls every time.
+  let nextScream = 0
   let nextWarning = 0,
     nextRustle = 0
   let previousRustle = ''
@@ -233,7 +235,7 @@ export function effects(s: T.Scene) {
         }
       }
       if (playing) {
-        for (const g of state.grenades) {
+        for (const g of projectiles(state)) {
           if (now < g.releaseAt || now - g.releaseAt > 160) continue
           if (changed('throw' + g.owner, g.id))
             sounds.play('blade', 0.28 * close(g.from), 0.88, pan(g.from), 0, 0.028, 0.29)
@@ -412,12 +414,13 @@ export function effects(s: T.Scene) {
                 break
             }
             const seat = (f.victimId && state.players[f.victimId]?.i) || 0
+            const voice = screams[nextScream++ % screams.length]
             sounds.play(
-              seat % 2 ? 'elf-cry' : 'elf-yell',
+              voice,
               (f.kind === 'sweep' ? 0.56 : 0.63) * vol,
-              [0.91, 1.07, 0.82, 0.91, 1.07, 1.22][seat],
+              voice === 'elf-wilhelm' ? 1 : [0.94, 1.03, 0.86, 0.98, 1.07, 1.12][seat],
               side,
-              0.115,
+              0.065,
             )
             break
           }
@@ -474,8 +477,29 @@ export function effects(s: T.Scene) {
           case 'cut':
           case 'counter':
             if (f.weapon) cut(f.weapon, (f.kind === 'counter' ? 1.24 : 1) * vol, jitter, side)
-            if (f.kind === 'counter' && f.enemyKind === 'wolf')
-              sounds.play('wolf-whine', 0.3 * vol, 1.12 * jitter, side, 0.035)
+            // The jaws and the sword share the victim's reaction. Only a
+            // weapon adds a blade sound, and deaths have their own voice.
+            if (f.enemyKind === 'wolf')
+              sounds.play('wolf-whine', 0.3 * vol, 1.12 * jitter, side, 0.035, 0, 0.7)
+            else if (f.enemyKind === 'bear' || f.enemyKind === 'santa')
+              sounds.play(
+                'growl',
+                0.42 * vol,
+                (f.enemyKind === 'bear' ? 0.92 : 0.68) * jitter,
+                side,
+                0.035,
+                0.16,
+                0.55,
+              )
+            else
+              sounds.play(
+                'elf-cry',
+                0.38 * vol,
+                (f.enemyKind === 'minion' ? 1.24 : 1) * jitter,
+                side,
+                0.035,
+              )
+            if (!f.weapon) break
             burst(
               0.7 * f.x + 0.3 * f.from.x,
               y + 0.91,
@@ -521,6 +545,9 @@ export function effects(s: T.Scene) {
               sounds.play('strike', 0.37 * vol, 1.56 * jitter, side - 0.32, 0.09, 0, 0.42)
               sounds.play('strike', 0.21 * vol, 1.94 * jitter, side + 0.32, 0.24, 0, 0.34)
             }
+            break
+          case 'snow':
+            sounds.play('timber-snow', 0.52 * vol, 1.3 * jitter, side, 0, 0, 0.54)
             break
           case 'hit':
             // A single shot or blast can produce several impact flashes.

@@ -340,12 +340,13 @@ export function createHud(camera: Camera, send: Send, menuChanged: () => void) {
     }
     if (code === 'KeyE') {
       const at = target(p, s)
+      if (at?.kind === 'revive') return false
       if (at?.menu && !at.blocked) {
         station.open(at.menu)
         return true
       }
       if (isToy(p.hand) && !p.hand.wrap) {
-        // The room still resolves E, including a nearby revive or handoff.
+        // The room still resolves E, including a nearby handoff.
         send({ key: 'e', choice: paper.current })
         return true
       }

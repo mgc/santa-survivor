@@ -1,0 +1,172 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { beforeStep, MotionStream } from '../src/coop/motion.ts'
+import { spawnEnemy } from '../src/game/combat.ts'
+import { target } from '../src/game/interaction.ts'
+import { tune } from '../src/game/rules.ts'
+import { replica } from './replica.ts'
+import { Trial } from './simulation.ts'
+
+function deploy() {
+  const t = new Trial()
+  const { a, s } = t
+  t.by('a', { x: 10, z: 6 }, 0, 0)
+  a.hand = { kind: 'trap', id: ++s.serial }
+  t.ok('a', 'e', {}, 0)
+  t.step()
+  assert.equal(s.defenses[0].fireAt, 0)
+  return t
+}
+
+test('the builder can walk into the jaws and cannot move, jump, act or be lifted until release', () => {
+  const t = deploy()
+  const { a, b, game, s } = t
+  const v = s.defenses[0]
+  const walk = () =>
+    game.input(a.id, { seq: ++t.sequence, round: s.round, yaw: 0, x: 0, z: -1 }, s.now)
+  walk()
+  t.step(13)
+  assert.equal(a.hp, 60)
+  assert.equal(a.trap?.until, v.fireAt + tune.trapHold)
+  assert.equal(s.blood.length, 1)
+  assert.equal(s.blood[0][6], 40)
+  assert.equal(s.flashes.at(-1)?.kind, 'cut')
+  assert.equal(s.flashes.at(-1)?.victimId, a.id)
+  const z = a.z
+  t.by('b', a, 1.52, 0)
+  assert.match(t.send(b.id, 'lift')!, /standing/)
+  assert.equal(target(a, s), undefined)
+  t.ok(a.id, 'jump')
+  t.ok(a.id, 'f')
+  assert.equal(a.impactAt, 0)
+  t.advance(a.trap!.until - s.now - 40)
+  walk()
+  t.step()
+  assert.deepEqual([a.vx, a.vz, a.y, a.z], [0, 0, 0, z])
+  t.step()
+  assert(a.z < z)
+  assert.equal(a.hp, 60)
+  assert.equal(s.blood.length, 1)
+  game.step(v.fireAt + tune.trapReset)
+  assert.equal(a.hp, 20)
+})
+
+test('a trap skips jumpers and revive protection, then injures just one elf and respects knockdown', () => {
+  const t = deploy()
+  const { a, b, s } = t
+  const v = s.defenses[0]
+  t.by('b', v, 0, 0)
+  t.ok('b', 'jump')
+  t.step(9)
+  assert(b.y > 0)
+  assert.equal(v.fireAt, 0)
+  b.healAt = s.now
+  t.step(18)
+  assert.equal(b.y, 0)
+  assert.equal(v.fireAt, 0)
+  t.advance(2000)
+  t.by('a', v, 0.75, 0)
+  b.hp = 32
+  t.step()
+  assert.equal(b.hp, 0)
+  assert.equal(a.hp, 100)
+  assert.equal(b.trap, null)
+  assert.deepEqual(
+    s.flashes.map((f) => f.kind),
+    ['down'],
+  )
+  assert.equal(target(a, s)?.kind, 'revive')
+})
+
+test('riders pass over the jaws, but a caught pusher lets go without spilling the cargo', () => {
+  const t = deploy()
+  const { a, b, s } = t
+  const trap = s.defenses[0]
+  const bow = { kind: 'bow' as const, id: ++s.serial }
+  const sled = {
+    id: ++s.serial,
+    x: trap.x,
+    z: trap.z - 0.65,
+    yaw: 0,
+    vx: 0,
+    vz: 0,
+    riders: [] as string[],
+    pusher: '',
+    cargo: [bow],
+  }
+  s.sleds.push(sled)
+  t.by('b', sled, 1.2, 0)
+  t.ok('b', 'ride')
+  t.step()
+  assert.equal(trap.fireAt, 0)
+  assert.equal(b.hp, 100)
+  t.by('a', trap, 0, 0)
+  t.ok('a', 'push')
+  t.step()
+  assert.equal(a.trap?.id, trap.id)
+  assert.equal(a.hp, 60)
+  assert.equal(a.sled, 0)
+  assert.equal(sled.pusher, '')
+  assert.deepEqual(sled.riders, [b.id])
+  assert.deepEqual(sled.cargo, [bow])
+})
+
+test('a trap interrupts an active rescue and the remaining hold cannot revive a teammate', () => {
+  const t = deploy()
+  const { a, b, s } = t
+  t.by('a', s.defenses[0], 0, 0)
+  t.by('b', a, 1.25, 0)
+  b.hp = 0
+  t.ok('a', 'e')
+  assert.equal(a.revive?.id, b.id)
+  t.step()
+  assert.equal(a.revive, null)
+  t.holdE('a')
+  assert.equal(b.hp, 0)
+})
+
+test('a catch is projected to a guest and stale motion cannot carry them past the trap', () => {
+  const t = deploy()
+  const { b, game, s } = t
+  const copy = replica(game)
+  const stream = new MotionStream()
+  const stale = stream.frame(game, b.id, beforeStep(s))!
+  assert(stale.pose)
+  t.by('b', s.defenses[0], 0, 0)
+  t.step()
+  const guest = copy.sync().players.b
+  assert.deepEqual(guest.trap, b.trap)
+  assert.deepEqual([guest.hp, guest.x, guest.z], [60, b.x, b.z])
+  assert.deepEqual(copy.join().players.b.trap, b.trap)
+  stream.receive(game, stale, 'a')
+  assert.equal(b.x, b.trap?.x)
+  assert.equal(b.z, b.trap?.z)
+})
+
+test('sprung jaws spray blood and cue the struck species, including a single lethal wolf cry', () => {
+  for (const kind of ['bear', 'wolf', 'minion', 'santa'] as const) {
+    const t = deploy()
+    const { s } = t
+    const foe = spawnEnemy(s, kind, s.defenses[0], 0)
+    foe.attackAt = s.now + 50
+    t.step()
+    assert.equal(foe.hp, foe.maxHp - tune.trapDamage)
+    assert.equal(foe.attackAt, 0)
+    assert(foe.stunUntil > s.now)
+    assert.equal(s.blood[0][6], tune.trapDamage)
+    const cut = s.flashes.at(-1)!
+    assert.equal(cut.kind, 'cut')
+    assert.equal(cut.enemyKind, kind)
+    assert.equal(cut.weapon, undefined)
+    if (kind === 'wolf') {
+      foe.hp = 1
+      t.advance(tune.trapReset)
+      t.step()
+      assert.deepEqual(
+        s.flashes.map((f) => f.kind),
+        ['wolfDeath'],
+      )
+      assert.equal(s.blood.length, 2)
+    }
+  }
+})

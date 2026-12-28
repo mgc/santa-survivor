@@ -207,6 +207,12 @@ const designs: Record<Design, string> = {
 const images = {
   ...designs,
 
+  snowball:
+    disc(16, 17, 13, '#83b8e5') +
+    path('M4 16Q5 5 16 5Q26 5 28 16Q24 22 18 22Q9 24 4 16Z', '#d9efff', 'none') +
+    ink('M8 15Q10 9 17 9', '#fff', 3) +
+    ink('M22 2V12M17 7H27', '#fff', 1.8),
+
   mittens:
     path('M9 25L3 16C0 11 4 8 8 11L10 13V9C10 -1 27 -1 27 10V16Q27 21 24 25Z', red) +
     ink('M18 8V18M14 11L22 15M14 15L22 11', ivory, 1.5) +

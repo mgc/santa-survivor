@@ -1,8 +1,22 @@
 import { browserGame } from './browser-game.mjs'
 // Two built clients, deterministic positions around the upgraded workshop.
 process.env.EVIDENCE_DIR ??= '.work/evidence/details'
-const { driver, ready, save, gpu, key, keys, look, shots, shot, sleep, assert, agree, until } =
-  await import('./driver.mjs')
+const {
+  driver,
+  ready,
+  save,
+  gpu,
+  key,
+  keys,
+  look,
+  shots,
+  shot,
+  sleep,
+  assert,
+  agree,
+  until,
+  revive,
+} = await import('./driver.mjs')
 const game = await browserGame({ staged: true })
 const d = await driver(game)
 try {
@@ -203,7 +217,7 @@ try {
     await sleep(1140)
     room.pose(1, red.p.x - side, red.p.z, red.p)
     await blue.page.locator('#prompt').filter({ hasText: 'Revive Red' }).waitFor()
-    await key(blue, 'e')
+    await revive(blue)
     await agree(d.crew, (a) => a.s.players[red.p.id].hp === 50)
   }
   assert.equal(red.s.barrels.length, 2)

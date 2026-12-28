@@ -10,7 +10,9 @@ import { live, type World } from '../game/world.ts'
 const tick = 1 / tune.hz
 
 function changedSupport(p: Elf, q: Elf) {
-  return p.on !== q.on || p.sled !== q.sled || p.pushing !== q.pushing
+  return (
+    p.on !== q.on || p.sled !== q.sled || p.pushing !== q.pushing || p.trap?.until !== q.trap?.until
+  )
 }
 function smooth(p: Elf, next: Elf, weight: number) {
   if (changedSupport(p, next) || dist(p, next) > 2.1) weight = 1

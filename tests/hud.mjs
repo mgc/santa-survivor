@@ -1020,7 +1020,7 @@ try {
   mark(
     'Dusk, long inventory, three current orders, five debts, ally HP, revive and wildlife fit together',
   )
-  await key('e')
+  await page.keyboard.press('e', { delay: tune.reviveHold + 110 })
   await until(() => t.crew[1].hp === 50)
   t.pose(0, -6, 17)
   t.change((s, crew) => {
@@ -1036,7 +1036,7 @@ try {
   await text('#menu-health', 'X to crawl')
   await key('x')
   mark(
-    'E revives a fallen teammate at half health. Downed elves see a helper and a distinct map symbol.',
+    'Holding E revives a teammate at half health. Downed elves see a helper and a distinct map symbol.',
   )
   t.advance(t.s.deadline - t.s.now)
   t.advance(3000)

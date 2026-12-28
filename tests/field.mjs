@@ -103,6 +103,9 @@ async function defenses(d, report, t) {
   )
   await sleep(tune.flight + 108)
   await action(a, 'drop')
+  // Leave both the return trip to the bench and the later six-elf
+  // lineup clear of the jaws. Either can now spring our own trap.
+  await look(a, Math.PI / 3)
   await pressToPlace(d, a, 'trap')
   await make(a, 'barricade')
   await go(a, -3.66, 6.211)

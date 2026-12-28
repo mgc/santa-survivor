@@ -43,6 +43,7 @@ function compare(view: World, world: World, tick: number) {
     'crows',
     'defenses',
     'grenades',
+    'snowballs',
     'retreat',
   ] as const) {
     assert.deepEqual(

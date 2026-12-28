@@ -41,14 +41,15 @@ export const papers = {
 } as const
 export type Finish = keyof typeof papers
 export const tools = ['axe', 'pickaxe', 'saw', 'scissors', 'screwdriver', 'iron'] as const
-export const weapons = ['cane', 'sword', 'bow', 'shotgun', 'grenade'] as const
+export const craftedWeapons = ['cane', 'sword', 'bow', 'shotgun', 'grenade'] as const
+export const weapons = [...craftedWeapons, 'snowball'] as const
 export const defenses = ['barricade', 'trap', 'turret'] as const
-export const gearIds = [...tools, ...weapons, ...defenses, 'sled'] as const
+export const gearIds = [...tools, ...craftedWeapons, ...defenses, 'sled'] as const
 export type Tool = (typeof tools)[number]
 export type Weapon = (typeof weapons)[number]
 export type DefenseKind = (typeof defenses)[number]
 export type Gear = (typeof gearIds)[number]
-export const gearNames: Record<Gear, string> = {
+export const gearNames: Record<Gear | 'snowball', string> = {
   axe: 'Axe',
   pickaxe: 'Pickaxe',
   saw: 'Saw',
@@ -60,13 +61,14 @@ export const gearNames: Record<Gear, string> = {
   bow: 'Bow',
   shotgun: 'Shotgun',
   grenade: 'Grenade',
+  snowball: 'Snowball',
   barricade: 'Barricade',
   trap: 'Trap',
   turret: 'Turret',
   sled: 'Sled',
 }
 export type Toy = { id: number; kind: Product; wrap?: Finish }
-export type GearItem = { id: number; kind: Gear }
+export type GearItem = { id: number; kind: Gear | 'snowball' }
 export type Bundle = { id: number; kind: 'bundle'; items: Ingredient[] }
 // The hand holds a reference to the live barrel. Its position and fuse
 // stay in the room's list of barrels throughout the carry.

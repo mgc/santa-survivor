@@ -30,6 +30,8 @@ export type Elf = Vec & {
   useCue: 'handle' | 'wisp' | 'wrap' | null
   swingAt: number
   hitAt: number
+  trap: (Vec & { id: number; until: number }) | null
+  revive: { id: string; at: number; hitAt: number } | null
   knock: { id: number; at: number; from: Vec & { y: number }; to: Vec } | null
   impactAt: number
   aim: number
@@ -44,6 +46,22 @@ export type Elf = Vec & {
   healAt: number
 }
 
+export function trapped(p: Elf, now: number) {
+  return !!p.trap && p.trap.until > now
+}
+
+// The coordinator supplies the exact position where the jaws closed.
+// A guest might have predicted several more steps by the time it arrives.
+export function pin(p: Elf, trap: NonNullable<Elf['trap']>) {
+  p.trap = trap
+  p.revive = null
+  p.x = trap.x
+  p.z = trap.z
+  p.vx = p.vz = p.y = p.vy = 0
+  p.dodgeAt = p.guardAt = p.impactAt = 0
+  p.melee = null
+}
+
 // Send the cue with the gesture. A peer's hand can change before the next
 // frame, and actions with their own effects only need the animation here.
 export function markUse(p: Elf, at: number, cue: Elf['useCue']) {
@@ -56,7 +74,7 @@ export function pickupCue(item: Item | null): Elf['useCue'] {
 }
 
 export type Control = Vec & { yaw: number; coast?: boolean }
-export type Input = Control & { round: number; seq: number }
+export type Input = Control & { round: number; seq: number; useHeld?: boolean }
 export const keys = [
   'ready',
   'solo',
@@ -122,6 +140,8 @@ export function newElf(i: number, id = String(i)): Elf {
     useCue: null,
     swingAt: 0,
     hitAt: 0,
+    trap: null,
+    revive: null,
     knock: null,
     impactAt: 0,
     aim: 0,

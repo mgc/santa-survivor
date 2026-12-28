@@ -26,13 +26,13 @@ import {
 } from '../game/items.ts'
 import { contributing, emerging, hopper, millStock, shortage } from '../game/machine.ts'
 import { wispNeed } from '../game/orders.ts'
-import type { Elf } from '../game/player.ts'
+import { trapped, type Elf } from '../game/player.ts'
 import { recipes } from '../game/recipes.ts'
 import { tune } from '../game/rules.ts'
 import { slapTarget } from '../game/slap.ts'
 import { elevation } from '../game/terrain.ts'
 import type { Sled, World } from '../game/world.ts'
-import { chest, mill, spawn, tree, wrap } from '../game/yard.ts'
+import { chest, mill, snowPile, spawn, tree, wrap } from '../game/yard.ts'
 import { fenLead, places, type Guide } from './guide.ts'
 import { labelLayout } from './label-layout.ts'
 import { icon, itemIcon } from './icons.ts'
@@ -178,6 +178,7 @@ function directions(
   q?: Target,
   swinging = false,
 ) {
+  if (trapped(p, s.now)) return line(key('M', 'Map'), key('H', 'Help'), muted ? icon('muted') : '')
   const station = stationAt(p, s)
   const sled = q?.kind === 'sled' ? undefined : nearestSled(s, p)
   const h = p.hand
@@ -186,7 +187,13 @@ function directions(
   const vehicle = sled ? line(sledCount(sled), ...sledControls(s, p, sled)) : ''
   const gear = canStow(h)
   const site = !swinging && toolSite(p, q) ? (q?.cut ?? q?.patch) : undefined
-  const use = site ? harvestLabel(site, s) : isToolWeapon(weapon) ? 'Swing ' + weapon : 'Attack'
+  const use = site
+    ? harvestLabel(site, s)
+    : isToolWeapon(weapon)
+      ? 'Swing ' + weapon
+      : weapon === 'snowball'
+        ? 'Throw snowball'
+        : 'Attack'
   const hand = gear
     ? line(weapon ? key('Click', 'or ' + key('C', use)) : '', key('1–3', 'Stow or swap'))
     : !h && !p.pushing && !stacked && p.pack.some(Boolean)
@@ -196,7 +203,12 @@ function directions(
   const lift =
     standing &&
     !h &&
-    closestElf(s, p, (friend) => !friend.sled && friend.hp > 0 && !friend.on && !friend.y)
+    closestElf(
+      s,
+      p,
+      (friend) =>
+        !friend.sled && friend.hp > 0 && !friend.on && !friend.y && !trapped(friend, s.now),
+    )
   const carrier =
     (!h || gear) &&
     !p.pushing &&
@@ -224,7 +236,7 @@ function directions(
       : opening && !opponent && (!p.swingAt || s.now - p.swingAt >= tune.cooldown)
         ? key('F', 'Strike')
         : '',
-    opening && !q && !p.on ? key('E', 'Revive a fallen elf') : '',
+    opening && !q && !p.on ? 'Hold ' + key('E', 'to revive a fallen elf') : '',
   )
   const basic =
     station && !q?.menu && !(s.phase === 'siege' && (station === 'mill' || station === 'wrap'))
@@ -265,8 +277,21 @@ function directions(
   )
 }
 
-function prompt(s: World, p: Elf, q: Target, paper: Finish) {
+function prompt(s: World, p: Elf, q: Target, paper: Finish, now: number) {
   const t = p.hand
+  if (q.kind === 'revive') {
+    const progress =
+      p.revive && p.revive.id === q.elf?.id ? (now - p.revive.at) / tune.reviveHold : 0
+    return (
+      'Hold <kbd>' +
+      keyName('E') +
+      '</kbd><span>' +
+      q.label +
+      '<span class="meter"><i style="width:' +
+      frames(progress) +
+      '"></i></span></span>'
+    )
+  }
   if (q.sled) {
     const actions = sledControls(s, p, q.sled)
     if (!q.blocked) actions.unshift(key('E', q.label))
@@ -350,6 +375,7 @@ function prompt(s: World, p: Elf, q: Target, paper: Finish) {
     canStow(t) &&
     (q.kind === 'gather' ||
       q.kind === 'drop' ||
+      q.kind === 'snowball' ||
       q.kind === 'barrel' ||
       q.kind === 'mill' ||
       q.kind === 'wrap')
@@ -512,9 +538,9 @@ export function dayView(camera: Camera, paper: { readonly current: Finish }) {
     put(node, x, y, true, offset)
     return !node.hidden
   }
-  function teammate(p: Elf, q: Elf, stacked: boolean, cls: string) {
+  function teammate(p: Elf, q: Elf, stacked: boolean, cls: string, now: number) {
     const d = dist(p, q)
-    const name = swatch(q) + q.name + (!q.hp ? ' · Down' : '')
+    const name = swatch(q) + q.name + (!q.hp ? ' · Down' : trapped(q, now) ? ' · Trapped' : '')
     const distance = d > 8 ? ' · ' + Math.ceil(d) + ' m' : ''
     const health =
       q.hp < 100 && q.hp
@@ -542,7 +568,13 @@ export function dayView(camera: Camera, paper: { readonly current: Finish }) {
     for (const q of others) {
       // The active revive or crawl marker already names and points to this elf.
       if (!q.connected || q.id === guidedId) continue
-      teammate(p, q, !!q.on || !!above(s, q), !q.hp ? 'down' : risk?.has(q.id) ? 'exposed' : '')
+      teammate(
+        p,
+        q,
+        !!q.on || !!above(s, q),
+        !q.hp ? 'down' : risk?.has(q.id) ? 'exposed' : '',
+        s.now,
+      )
     }
     const shown = new Set<string>()
     for (const z of s.enemies) {
@@ -581,7 +613,13 @@ export function dayView(camera: Camera, paper: { readonly current: Finish }) {
     // The east gate may be busy. Give friends and threats label priority,
     // then show the closest few defenses while they are doing work.
     const active = s.defenses.filter((b) => {
-      if (b.kind === 'trap') return b.fireAt && s.now - b.fireAt < tune.trapReset && dist(p, b) < 11
+      if (b.kind === 'trap') {
+        // While the jaws are closed, show just the release countdown.
+        // The longer reset timer would sit over the trapped elf's head.
+        if (!b.fireAt || s.now - b.fireAt >= tune.trapReset || dist(p, b) >= 11) return false
+        const caught = (q: Elf) => q.connected && b.id === q.trap?.id && trapped(q, s.now)
+        return !caught(p) && !others.some(caught)
+      }
       if (!b.hitAt) return false
       return (b.hp ? s.now - b.hitAt < 4800 : s.now - b.hitAt < 2400) && dist(p, b) < 19
     })
@@ -606,16 +644,33 @@ export function dayView(camera: Camera, paper: { readonly current: Finish }) {
       )
         break
     }
+    // Find a spot for the pile only after teammate and danger labels.
+    if (!s.drill && dist(p, snowPile) < 12 && p.hand?.kind !== 'snowball')
+      tag(snowPile, 1.52, icon('snowball') + 'Snowballs', 'defense')
     for (let j = used; j < entries.length; j++) entries[j].hidden = true
     const waiting =
       !p.hp &&
       !others.some((q) => q.connected && q.hp) &&
       Object.values(s.players).some((q) => !q.connected && q.hp)
-    let alert = p.hp
-      ? threat(s, p)
-      : waiting
-        ? 'Downed · Waiting for a teammate to reconnect'
-        : `Downed · Use ${keyName('WASD')} to crawl to a friend`
+    const rescuer =
+      !p.hp &&
+      others.find(
+        (q) =>
+          q.connected &&
+          q.hp &&
+          q.revive?.id === p.id &&
+          q.revive.hitAt === p.hitAt &&
+          s.now - q.revive.at < tune.reviveHold + tune.inputTimeout,
+      )
+    let alert = trapped(p, s.now)
+      ? 'Trapped · Free in ' + (Math.ceil((p.trap!.until - s.now) / 100) / 10).toFixed(1) + 's'
+      : p.hp
+        ? threat(s, p)
+        : rescuer
+          ? rescuer.name + ' is reviving you'
+          : waiting
+            ? 'Downed · Waiting for a teammate to reconnect'
+            : `Downed · Use ${keyName('WASD')} to crawl to a friend`
     if (
       !alert &&
       s.dusk &&
@@ -719,7 +774,7 @@ export function dayView(camera: Camera, paper: { readonly current: Finish }) {
             innerHeight * 0.35,
             innerHeight * (low ? 0.88 : 0.79),
           )
-    if (q) html(tip, prompt(s, p, q, paper.current))
+    if (q) html(tip, prompt(s, p, q, paper.current, now))
     else if (swing && isToolWeapon(p.hand?.kind)) {
       const hit = 'Swing ' + p.hand.kind + ('kind' in swing ? ' at ' + hostile[swing.kind] : '')
       html(tip, '<kbd>Click</kbd><span>' + hit + `<small>or press ${keyName('C')}</small></span>`)
@@ -783,8 +838,9 @@ export function dayView(camera: Camera, paper: { readonly current: Finish }) {
     }
     reset()
     const q = target(p, s)
-    const opponent = slapTarget(p, s)
-    const held = p.hand?.kind
+    const caught = trapped(p, s.now)
+    const opponent = caught ? undefined : slapTarget(p, s)
+    const held = caught ? undefined : p.hand?.kind
     const weapon = isToolWeapon(held) ? held : weapons.find((k) => k === held)
     const hits = weapon ? shotTargets(s, p, weapon) : undefined
     const swing = isToolWeapon(held) && p.hp ? hits?.[0] : undefined

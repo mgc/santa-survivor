@@ -1,6 +1,6 @@
 import { dodging, dodgeTime, guarding, locked, swings } from './duel.ts'
 import { angle, bearing, clamp, dist, gap, type Vec, type Obstacle } from './geometry.ts'
-import type { Control, Elf } from './player.ts'
+import { trapped, type Control, type Elf } from './player.ts'
 import type { Defense, World } from './world.ts'
 import { hasBench } from './designs.ts'
 import { tune } from './rules.ts'
@@ -18,6 +18,7 @@ export function barrierGap(p: Vec, b: Defense) {
   return Math.min(...posts(b).map((v) => dist(p, v))) - 0.48
 }
 function solid(b: Obstacle, s?: World) {
+  if (b.site === 'snowballs' && s?.drill) return false
   return b.site !== 'bench' || !s || hasBench(s)
 }
 
@@ -100,7 +101,7 @@ export function walk(
   now = s?.now ?? 0,
 ) {
   p.yaw = u.yaw
-  if (p.knock && now < p.knock.at + tune.knockTime) return
+  if (trapped(p, now) || (p.knock && now < p.knock.at + tune.knockTime)) return
   if (!p.connected || p.on || p.sled) return
   const len = Math.hypot(u.x, u.z)
   if (len > 0.08) p.face = angle(u.x, u.z)

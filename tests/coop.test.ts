@@ -582,6 +582,9 @@ test('an out-of-order pose cannot undo a tree hit or move a revived player back 
   const during = stream.frame(game, 'blue', beforeStep(s))!
   Object.assign(s.players.red, { x: p.x - 1.25, z: p.z })
   game.press('red', { key: 'e', seq: 5, round: s.round, yaw: 1.57 }, f.end + 500)
+  assert.equal(p.hp, 0)
+  game.input('red', { seq: 6, round: s.round, yaw: 1.57, x: 0, z: 0, useHeld: true }, f.end + 850)
+  game.advance(f.end + 1200)
   assert.equal(p.hp, 50)
   projection.read(replica, createDoc(game, 'red'), s.now)
   q.x += 2

@@ -159,6 +159,19 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
       const elapsed = attackPose ? now - attackPose.at : 10000
       const contact = cfg.contact
       const smooth = T.MathUtils.smoothstep
+      // Bend the knees and reach down for a rescue. After the initial
+      // recoil, a trapped elf braces over the boot until the jaws open.
+      const freeToBend = !downed && !p.sled && !jumping && !lifting && !cheering
+      const helping =
+        freeToBend && p.revive
+          ? smooth(now - p.revive.at, 0, 160) * smooth(p.revive.at + tune.reviveHold - now, 0, 145)
+          : 0
+      const brace =
+        freeToBend && p.trap
+          ? smooth(now - p.trap.until + tune.trapHold, 160, 485) *
+            smooth(p.trap.until - now, 0, 220)
+          : 0
+      const crouch = (helping + brace) * (item ? 0.52 : 1) * (1 - 0.64 * run)
       // Wind back beside the hat, release over the shoulder, then let
       // the empty mitten sweep down across the body.
       const toss = releaseAt && !downed && !cheering ? now - releaseAt : Infinity
@@ -188,7 +201,8 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
         : 0
       const boost = now - Math.max(p.boostAt, p.chopAt)
       const stroke = Math.sin(Math.PI * clamp(boost / 325, 0, 1))
-      const sighted = item?.kind === 'bow' || item?.kind === 'shotgun' || item?.kind === 'grenade'
+      const throwable = item?.kind === 'grenade' || item?.kind === 'snowball'
+      const sighted = item?.kind === 'bow' || item?.kind === 'shotgun' || throwable
       const placing =
         item?.kind === 'barrel' ||
         item?.kind === 'sled' ||
@@ -214,7 +228,15 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
         (1 - T.MathUtils.smoothstep(weaving, 0.85, 1)) *
         (1 - run)
       const target =
-        guard || evade || loadUp || drive || since < 380 || used < 245 || boost < 295 || fired < 370
+        helping ||
+        guard ||
+        evade ||
+        loadUp ||
+        drive ||
+        since < 380 ||
+        used < 245 ||
+        boost < 295 ||
+        fired < 370
           ? p.aim
           : flourish > 0.1
             ? bearing(p, wrap)
@@ -277,6 +299,7 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
               0.16 * cock +
               (0.12 + 0.28 * Math.cos(dodgeAngle)) * evade +
               0.09 * guard +
+              0.48 * crouch +
               0.256 * reach +
               0.37 * lunge -
               0.32 * hit +
@@ -297,7 +320,7 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
       // Brace above the cargo when aiming or striking from a passenger
       // seat. A seated shoulder cannot reach over the top of the logs.
       const seat = 0.074 + 0.44 * (item ? 1 : swing)
-      const hips = downed ? 0.278 - 0.092 * fall : riding ? seat : 0.72 - 0.092 * glide
+      const hips = downed ? 0.278 - 0.092 * fall : riding ? seat : 0.72 - 0.17 * crouch - 0.092 * glide
       torso.position
         .set(
           0,
@@ -350,7 +373,7 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
           load.rotation.y += side * (wide ? 1.02 : 0.32) * (across - loadUp)
           load.rotation.z += side * (wide ? -0.92 : -0.27) * loadUp + 0.62 * guard
         }
-        if (item.kind === 'grenade' && toss < 0) {
+        if (throwable && toss < 0) {
           load.position.lerp(new V(0.51, 1.42, 0.24), smooth(toss, -throwWindup, -72))
           load.position.lerp(new V(0.33, 1.55, -0.39), follow)
           load.position.y += 0.19 * Math.sin(Math.PI * follow)
@@ -495,7 +518,9 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
         } else if (carrying) {
           const target = new V(d * span, 0.018, 0.058)
           hand.copy(target.applyQuaternion(load.quaternion).add(load.position))
-        } else if (reach > 0) hand.lerp(new V(d * 0.117, 0.694, -0.588), reach)
+        } else if (crouch > 0)
+          hand.lerp(new V(d * 0.19, 0.42 + 0.11 * helping, -0.32 - 0.27 * helping), crouch)
+        else if (reach > 0) hand.lerp(new V(d * 0.117, 0.694, -0.588), reach)
         else if (riding) hand.set(0.221 * d, 0.394, -0.225)
         else if (jumping) hand.set(0.641 * d, 1.038, 0.161)
         if (toss < 310 && d < 0) hand.lerp(new V(-0.34, 1.02, -0.49), cock)

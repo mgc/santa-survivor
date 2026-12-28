@@ -63,10 +63,39 @@ export function timberEffects(scene: T.Scene, sounds: Pick<ReturnType<typeof aud
     shards.count = 0
     clock.value = (now % 1000000) * 0.001
     for (const hit of s.flashes) {
-      if (!hit.timberId || dist(p, hit) > 28) continue
+      if ((!hit.timberId && hit.kind !== 'snow') || dist(p, hit) > 28) continue
       const t = (now - hit.at) * 0.001
       if (t < 0 || t > 0.7) continue
       const y = elevation(hit.x, hit.z) + (hit.height ?? 0.68)
+      if (hit.kind === 'snow') {
+        // A quick expanding powder puff and a handful of heavier clumps.
+        const spread = 1 - Math.exp(-9 * t)
+        for (let i = 0; i < 38; i++) {
+          const v = seeds[i]
+          const a = v.a + (hit.id % 11)
+          const cloud = i < 10
+          const age = t / (0.38 + v.c * 0.23)
+          if (age >= 1) continue
+          const r = cloud ? spread * v.r * 0.67 : t * (1 + 3 * v.r)
+          const x = hit.x + r * Math.sin(a),
+            z = hit.z + r * Math.cos(a)
+          if (cloud && n < fog.origins.count) {
+            fog.origins.setXYZW(
+              n,
+              x,
+              y + spread * v.k * 0.67,
+              z,
+              0.18 + spread * (0.34 + v.b * 0.43),
+            )
+            fog.colors.setXYZW(n++, v.a, 0, 0.96 * (1 - age ** 1.4), 1)
+          } else {
+            const h = y + t * (v.k * 6 - 1.1 - 8 * t)
+            if (h > elevation(x, z))
+              chip(x, h, z, t, a, (0.04 + v.b * 0.075) * (1 - age), 0xf3faff, false)
+          }
+        }
+        continue
+      }
       for (let i = 0; i < 24; i++) {
         const v = seeds[i]
         const a = v.a + (hit.id % 11)

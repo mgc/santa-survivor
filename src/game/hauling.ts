@@ -1,6 +1,6 @@
 import { angle, bearing, clamp, diff, dist, forward, type Vec } from './geometry.ts'
 import { near, free, clear, resolve, speed } from './movement.ts'
-import type { Control, Elf } from './player.ts'
+import { trapped, type Control, type Elf } from './player.ts'
 import { tune } from './rules.ts'
 import { elevation } from './terrain.ts'
 import type { Barrel, World, Sled } from './world.ts'
@@ -84,7 +84,7 @@ export function lift(s: World, p: Elf) {
     return
   }
   if (p.hand || p.sled || p.y) return 'Empty your hands and stand on the ground to lift'
-  const q = closestElf(s, p, (e) => !e.sled && e.hp > 0 && !e.on && e.y === 0)
+  const q = closestElf(s, p, (e) => !e.sled && e.hp > 0 && !e.on && e.y === 0 && !trapped(e, s.now))
   if (!q) return 'Face a standing elf'
   p.face = bearing(p, q)
   q.on = p.id

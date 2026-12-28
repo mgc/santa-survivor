@@ -24,6 +24,7 @@ export const mill = { x: 7.3, z: -6.6 },
   wrap = { x: 12.5, z: -7.2 },
   tree = { x: 18, z: -2 },
   wood = { x: -9, z: 9.5 },
+  snowPile = { x: -6.35, z: 9.1 },
   berry = { x: 10, z: 10 },
   cabin = { x: -13.4, z: -7.8 }
 export const spawn = [
@@ -209,6 +210,7 @@ export const obstacles: Obstacle[] = [
   box(wrap.x, wrap.z, 1.86, 0.92, 1.42, 'wrap'),
   ...porch,
   circle(tree.x, tree.z, 1.44, 9, 'tree'),
+  circle(snowPile.x, snowPile.z, 0.79, 1.06, 'snowballs'),
   ...flags.map(([x, z]) => circle(x, z, 0.19, 3.2, 'post')),
   ...cliffs.map(([x, z, w, d, h]) => box(x, z, w, d, h)),
   ...runes.map(([x, z, r]) => circle(x, z, r * 0.92, r * 2.55)),

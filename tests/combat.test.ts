@@ -43,7 +43,7 @@ test('Santa keeps the solo health budget if more elves join after dawn', () => {
   assert.equal(spawnEnemy(s, 'santa', { x: 0, z: 4 }).maxHp, 2970)
 })
 
-test('all weapons have cooldown, reach, friendly-fire and damage; a grenade is single-use', () => {
+test('all weapons have cooldown, reach and friendly fire. Thrown weapons are single-use', () => {
   for (const k of weapons) {
     const t = new Trial(),
       { s, a, b } = t
@@ -64,13 +64,19 @@ test('all weapons have cooldown, reach, friendly-fire and damage; a grenade is s
       t.advance(1)
       assert.equal(b.hp, 38)
       assert.equal(b.knock, null)
+    } else if (k === 'snowball') {
+      assert.equal(a.hand, null)
+      assert.equal(b.hp, 100)
+      t.game.advance(s.snowballs[0].landAt)
+      assert.equal(b.hp, 99)
     }
     assert(b.hp < 100, k + ' friendly fire')
-    assert.equal(a.hand === null, k === 'grenade')
+    const thrown = k === 'grenade' || k === 'snowball'
+    assert.equal(a.hand === null, thrown)
     const hp = b.hp
     t.ok('a', 'click', {}, 0, cfg.cooldown - 1)
     assert.equal(b.hp, hp, k + ' cooldown')
-    if (k === 'grenade') continue
+    if (thrown) continue
     t.by('b', tree)
     const e = spawnEnemy(s, 'bear', { x: a.x, z: a.z - 1.5 })
     t.ok('a', 'click', {}, 0, cfg.cooldown)
@@ -237,7 +243,7 @@ test('a crawling elf stays where they fell, can move, and a revive overrides a r
   a.yaw = -Math.PI / 2
   assert.equal(target(a, s)?.kind, 'revive')
   const here = { x: b.x, z: b.z }
-  t.ok('a', 'e')
+  t.holdE('a')
   assert.equal(b.hp, 50)
   assert.deepEqual({ x: b.x, z: b.z }, here)
   assert.equal(s.mill.output.length, 1)
@@ -307,7 +313,7 @@ test('a barricade blocks attacks and buys enough time to revive before it breaks
   assert(!clear(wolf, a, undefined, s))
   t.step()
   assert(wolf.attackAt > s.now)
-  t.ok('a', 'e')
+  t.holdE('a')
   assert.equal(b.hp, 50)
   t.step(35)
   assert(wall.hp < 180 && wall.hp > 0)
@@ -678,10 +684,10 @@ test('aim warning respects single hits, spread, barrel chains and nearby cover',
   assert.deepEqual([a.hp, b.hp, c.hp], [0, 0, 100])
   t.advance(tune.knockTime)
   t.by('c', a, 1, 0)
-  t.ok('c', 'e')
+  t.holdE('c')
   assert.equal(a.hp, 50)
   t.by('c', b, 1, 0)
-  t.ok('c', 'e')
+  t.holdE('c')
   assert.equal(b.hp, 50)
   t.by('a', { x: -13.4, z: 0.32 }, 0, 0)
   t.by('b', { x: -13.4, z: -13.5 }, 0, 0)
@@ -704,7 +710,7 @@ test('a standing seat can reconnect to rescue a downed crew, even during the sie
     assert.equal(s.round, round)
     assert.equal(game.join(b.id, s.now + 80), b)
     t.by(b.id, a, 1, 0)
-    t.ok(b.id, 'e')
+    t.holdE(b.id)
     assert.equal(a.hp, 50)
     assert.equal(s.phase, phase)
     assert.equal(s.round, round)

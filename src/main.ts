@@ -78,7 +78,7 @@ function control() {
 }
 function send() {
   if (!room || !state || !connected || !live(state)) return
-  const msg = { ...control(), round, seq: ++seq }
+  const msg = { ...control(), round, seq: ++seq, useHeld: keys.has('KeyE') }
   room.send('input', msg)
   sent = performance.now()
   sentYaw = msg.yaw
@@ -314,7 +314,7 @@ addEventListener('keydown', (e) => {
 })
 addEventListener('keyup', (e) => {
   const code = inputCode(e.code, hud.modal ? undefined : state?.drill)
-  if (keys.delete(code) && /^Key[WASD]$/.test(code)) {
+  if (keys.delete(code) && /^Key[WASDE]$/.test(code)) {
     if (code === 'KeyW')
       coast = !down('S') && !!state?.sleds.some((v) => driver(v) === prediction.local.id)
     send()

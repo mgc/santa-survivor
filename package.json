@@ -80,6 +80,7 @@
     "test:invite": "bash scripts/browser.sh invite",
     "test:krampus": "bash scripts/browser.sh krampus",
     "test:feedback": "bash scripts/browser.sh feedback",
+    "test:yard-items": "bash scripts/browser.sh yard-items",
     "test:stains": "bash scripts/browser.sh stains",
     "test:powder": "bash scripts/browser.sh powder",
     "review:reel": "node tests/feedback-film.mjs",

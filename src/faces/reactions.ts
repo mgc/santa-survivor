@@ -3,7 +3,7 @@ import { danger, eyeContact, station } from './attention.ts'
 import { clamp } from '../game/geometry.ts'
 import { guarding, dodging } from '../game/duel.ts'
 import { live, type World } from '../game/world.ts'
-import type { Elf } from '../game/player.ts'
+import { trapped, type Elf } from '../game/player.ts'
 import type { Acting } from './rig.ts'
 
 type Mood = Expression | 'Rest'
@@ -132,6 +132,8 @@ function respond(start: number, random: () => number) {
     if (!watcher) greet(undefined, p, now)
     if (recent(p.hitAt, now, 348) || dodging(p, now))
       return { name: 'Alarm', target: threat, tip: 0.102 }
+    if (trapped(p, now)) return { name: 'Worry', tip: -0.14 }
+    if (p.revive) return { name: 'Focus', tip: -0.13 }
     const attack = recent(p.fireAt, now, 448) || recent(p.swingAt, now, 391) || guarding(p, now)
     if (threat && (threat.urgent || alarmUntil > now)) {
       if (attack) return { name: 'Focus', target: threat, tip: -0.048 }

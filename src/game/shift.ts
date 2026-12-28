@@ -12,7 +12,7 @@ import {
 } from './duel.ts'
 import { Felling } from './felling.ts'
 import { angle, clamp, diff } from './geometry.ts'
-import { stationAt, use } from './interaction.ts'
+import { stationAt, updateRevive, use } from './interaction.ts'
 import { above, board, lift, moveSleds, release, syncStacks } from './hauling.ts'
 import { boost, cancel, craft, finishJobs, fold, queue, start } from './machine.ts'
 import { syncBarrels, drop, equip, recover, releaseHand, snatch, store, take } from './inventory.ts'
@@ -20,7 +20,7 @@ import { edit, commit, refundInvalidChoices } from './designs.ts'
 import { isDifficulty } from './difficulty.ts'
 import { walk } from './movement.ts'
 import { weapons } from './items.ts'
-import { newElf, keys, type Action, type Input, type Elf } from './player.ts'
+import { newElf, keys, trapped, type Action, type Input, type Elf } from './player.ts'
 import { tune } from './rules.ts'
 import { impact, slapTarget, swing } from './slap.ts'
 import { arrive, Battle, cancelAttacks, wildlife } from './combat.ts'
@@ -28,6 +28,7 @@ import { Flock } from './crows.ts'
 import {
   detonate,
   detonateDue,
+  advanceSnowballs,
   fire,
   flash,
   readyAt,
@@ -110,6 +111,7 @@ export class Shift {
     if (!p?.connected) return
     this.pads.delete(id)
     p.connected = p.ready = false
+    p.revive = null
     p.melee = null
     p.impactAt = 0
     if (!ended(s)) releaseHand(s, p)
@@ -135,6 +137,7 @@ export class Shift {
     if (s.phase === 'siege' || name === 'defeat') cancelAttacks(s)
     // A projectile still in flight at the bell cannot hit a fresh spawn.
     s.grenades.length = 0
+    s.snowballs.length = 0
     s.phase = name
     s.started = s.now
     s.deadline = deadline
@@ -142,6 +145,7 @@ export class Shift {
     for (const p of Object.values(s.players)) {
       p.ready = false
       delete p.activity
+      p.revive = null
       p.ack = 0
       p.melee = null
       p.impactAt = p.vx = p.vz = 0
@@ -291,6 +295,7 @@ export class Shift {
   advance(now: number) {
     const s = this.s
     if (!Number.isFinite(now) || now < s.now) return
+    const previous = s.now
     s.now = now
     // Keep any final blow visible until its normal short expiry.
     if (s.flashes.length)
@@ -302,6 +307,7 @@ export class Shift {
     if (!live(s)) return
     if (this.coordinator) this.felling.advance(s, s.phase === 'working' && now >= s.deadline)
     if (this.coordinator && (s.barrels.length || s.grenades.length)) detonateDue(s)
+    if (this.coordinator && s.snowballs.length) advanceSnowballs(s, previous)
     if (this.coordinator && s.phase === 'working') {
       // A fuse expiring just before the bell can wipe the whole crew
       // within this tick. End the run before counting any completions.
@@ -318,8 +324,12 @@ export class Shift {
       if (this.localSeat && this.localSeat !== p.id) continue
       const u = this.pads.get(p.id)
       if (!u) continue
+      if (p.revive) {
+        if (now - Math.max(p.revive.at, u.at) > tune.inputTimeout) p.revive = null
+        else updateRevive(p, s)
+      }
       const m = p.melee
-      if (!p.hp || (m && m.item !== p.hand?.id)) {
+      if (!p.hp || trapped(p, now) || (m && m.item !== p.hand?.id)) {
         p.melee = null
         u.queued = undefined
         u.pending = undefined
@@ -393,6 +403,15 @@ export class Shift {
       !Number.isFinite(m.z)
     )
       return
+    const p = this.s.players[id]
+    // A keyup can arrive in the tick that completes the hold. Credit time
+    // already held, but never bridge a gap in the input stream.
+    if (
+      p.revive &&
+      (now - Math.max(p.revive.at, u.at) > tune.inputTimeout ||
+        (m.useHeld !== true && now - p.revive.at < tune.reviveHold))
+    )
+      p.revive = null
     u.at = now
     u.latest = u.seq = m.seq
     u.yaw = m.yaw
@@ -436,9 +455,18 @@ export class Shift {
     if (m.key === 'buy' || m.key === 'undo') return edit(s, p, m.choice, m.key === 'undo', m.price)
     if (m.key !== 'click' || m.choice !== undefined || (u.queued && 'slap' in u.queued))
       u.queued = undefined
-    if (!live(s) || !p.hp || p.impactAt || dodging(p, now) || guarding(p, now) || locked(p, now))
+    if (
+      !live(s) ||
+      !p.hp ||
+      trapped(p, now) ||
+      p.impactAt ||
+      dodging(p, now) ||
+      guarding(p, now) ||
+      locked(p, now)
+    )
       return
     p.yaw = m.yaw
+    if (m.key !== 'e') p.revive = null
     const blocked = this.action(p, u, m)
     this.outcome()
     return blocked

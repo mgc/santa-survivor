@@ -313,6 +313,7 @@ export async function route(a, ...path) {
   for (const p of path) await go(a, ...p)
 }
 export const key = (a, k) => a.page.keyboard.press(k)
+export const revive = (a) => a.page.keyboard.press('e', { delay: tune.reviveHold + 110 })
 export async function use(a, n = 1) {
   for (let j = 0; j < n; j++) {
     await key(a, 'e')
@@ -356,7 +357,8 @@ export async function action(a, kind) {
     1600,
     () => a.p.name + ' expected ' + kind + ' got ' + JSON.stringify(target(a.p, a.s)),
   )
-  await use(a)
+  if (kind === 'revive') await revive(a)
+  else await use(a)
 }
 export async function station(a, id, x, z, tol) {
   const site = { chest, mill, wrap, tree, bench }[id]

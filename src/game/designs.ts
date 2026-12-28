@@ -100,7 +100,13 @@ export const designs: Record<Design, Plan> = {
   shotgun: bench('Weapons', 'shotgun', 24, 'A powerful short-range spread.', 'sword'),
   grenade: bench('Weapons', 'grenade', 9, 'Throw once. Blasts hurt friends too.', 'bow', 'pickaxe'),
   barricade: bench('Defenses', 'barricade', 1, 'Block a lane until attackers break through.'),
-  trap: bench('Defenses', 'trap', 4, 'Stun a passing attacker. Resets after 12 s.', 'barricade'),
+  trap: bench(
+    'Defenses',
+    'trap',
+    4,
+    'Catch and hurt foes or elves. Resets after 12 s.',
+    'barricade',
+  ),
   turret: bench(
     'Defenses',
     'turret',

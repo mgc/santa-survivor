@@ -16,6 +16,7 @@ import type { Elf } from './game/player.ts'
 import { flightTime, placement } from './game/inventory.ts'
 import { elevation, onBridge, onDeck } from './game/terrain.ts'
 import { snowHeight } from './snow.ts'
+import { snowball, snowballPile } from './snowballs.ts'
 import { chest, mill, tree, wrap } from './game/yard.ts'
 import { tune } from './game/rules.ts'
 import { contact, glow, Models, mix, radial } from './models.ts'
@@ -81,6 +82,7 @@ function tag(text: string) {
 }
 
 export function goods(scene: T.Scene, m: Models) {
+  const pile = snowballPile(scene)
   const tags = new Map<string, T.MeshBasicMaterial>()
   const labelGeo = new T.PlaneGeometry(0.138, 0.088)
   // Only live item serials have a pose. Shared geometry stays in Models.
@@ -127,6 +129,7 @@ export function goods(scene: T.Scene, m: Models) {
   }
   function part(item: Item, g: T.Group) {
     if (item.kind === 'barrel') m.make('Powder', g)
+    else if (item.kind === 'snowball') snowball(g).position.y = 0.17
     else if (isToy(item)) {
       m.make(item.wrap ? gifts[item.wrap] : toys[item.kind], g)
       if (item.wrap) {
@@ -400,7 +403,13 @@ export function goods(scene: T.Scene, m: Models) {
     const q = placement(p, s)
     const item = p.hand
     preview.visible = !!q && !!item && !!p.hp && (s.phase === 'working' || s.phase === 'siege')
-    if (!preview.visible || !q || (!isGear(item) && item?.kind !== 'barrel')) return
+    if (
+      !preview.visible ||
+      !q ||
+      (!isGear(item) && item?.kind !== 'barrel') ||
+      item.kind === 'snowball'
+    )
+      return
     if (preview.name !== item.kind) {
       preview.name = item.kind
       preview.clear()
@@ -468,6 +477,7 @@ export function goods(scene: T.Scene, m: Models) {
     ) {
       // The camera moves to a composed final view, potentially through
       // player-built cover or a dropped kit. Keep the foreground clear.
+      pile.visible = !s.drill && s.phase !== 'freedom'
       if (s.phase === 'freedom') return
       outputs(s, now)
       snow(s, now, me)

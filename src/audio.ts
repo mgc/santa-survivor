@@ -2,6 +2,7 @@ import { tune } from './game/rules.ts'
 import type { World } from './game/world.ts'
 import { needsSeek, scoreAt, upcoming, type Cue } from './score.ts'
 
+export const screams = ['elf-wilhelm', 'elf-wail', 'elf-whoop', 'elf-yell'] as const
 const names = [
   'step',
   'slap',
@@ -39,7 +40,7 @@ const names = [
   'wolf-fall',
   'wolf-whine',
   'elf-cry',
-  'elf-yell',
+  ...screams,
   'wick',
   'glitter',
   'flake',
