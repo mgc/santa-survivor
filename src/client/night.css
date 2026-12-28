@@ -9,11 +9,14 @@
   z-index: 2;
 }
 #snowflake {
-  background: #101623;
+  background:
+    linear-gradient(#060d1cb0, transparent 15%, transparent 84%, #0308179c),
+    radial-gradient(ellipse at center, #07194229, transparent 50%, #08081c40 100%);
   color: #fff4d6;
 }
 #snowflake.waking {
   z-index: 7;
+  background-color: #583c23a3;
   pointer-events: none;
   animation: dawn 0.48s ease forwards;
 }
@@ -45,85 +48,6 @@
   }
   to {
     clip-path: circle(0%);
-  }
-}
-#bedroom,
-#bedroom > * {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  pointer-events: none;
-}
-#bedroom {
-  transform-origin: 50% 50%;
-  animation: settle 1.3s ease-out both;
-}
-#bedroom .cot {
-  top: auto;
-  width: 31.25%;
-  height: 66.667%;
-  transform-origin: 50% 80%;
-  animation: breathe 4.7s ease-in-out infinite alternate;
-}
-#bedroom .right {
-  --mirror: -1;
-  left: auto;
-  animation-delay: -2.4s;
-}
-#bedroom .night-light {
-  background:
-    radial-gradient(ellipse 14% 26% at 4% 63%, #ffad4747, transparent),
-    radial-gradient(ellipse 14% 26% at 96% 63%, #ffad4747, transparent),
-    radial-gradient(ellipse 10% 23% at 22% 28%, #ff8b1c46, transparent),
-    radial-gradient(ellipse 10% 23% at 78% 28%, #ff8b1c46, transparent);
-  animation: flicker 1.4s ease-in-out infinite alternate;
-}
-#bedroom .grain {
-  background: radial-gradient(ellipse at center, #09192936, #07142403 71%, #060d1fb3 105%);
-}
-#bedroom::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background:
-    linear-gradient(#060d1cba, transparent 16%, transparent 82%, #030817ac),
-    radial-gradient(ellipse at center, #0820404a, transparent 45%, #08081c4d 96%);
-}
-@keyframes breathe {
-  from {
-    transform: scale(var(--mirror, 1), 1);
-  }
-  to {
-    transform: scale(var(--mirror, 1), 1.009);
-  }
-}
-@keyframes settle {
-  from {
-    transform: scale(1.065);
-    opacity: 0.6;
-  }
-  to {
-    transform: scale(1);
-    opacity: 1;
-  }
-}
-@keyframes flicker {
-  0%,
-  80% {
-    opacity: 0.5;
-  }
-  61%,
-  100% {
-    opacity: 0.89;
-  }
-  75%,
-  12% {
-    opacity: 0.61;
-  }
-  34%,
-  90% {
-    opacity: 0.8;
   }
 }
 .night-head {
@@ -520,6 +444,11 @@
   gap: 0.32rem;
   padding: 0.73rem 0.94rem 0.82rem;
 }
+/* Keep both recommendations above the left nightcap. */
+#planning:has(.suggestion + .suggestion) {
+  padding-block: 0.5rem;
+  gap: 0.19rem;
+}
 #planning h3 {
   font-size: 1.24rem;
   color: var(--gold);
@@ -729,6 +658,37 @@
   #planning {
     padding-block: 0.45rem;
     gap: 0.2rem;
+  }
+}
+@media (min-width: 691px) and (max-height: 470px) {
+  #planning,
+  #plan.plaque {
+    padding-inline: 0.55rem;
+    width: clamp(25.4vw, 48vw - 42vh, 28vw);
+  }
+  #room.dream {
+    inset: 1.35vh auto auto calc(2.1vw + 8.5rem);
+  }
+  #plan header .icon {
+    display: none;
+  }
+  #plan.plaque {
+    top: 10vh;
+    padding-block: 0.4rem;
+    gap: 0.19rem;
+  }
+  #planning,
+  #planning:has(.suggestion + .suggestion) {
+    padding-block: 0.25rem;
+    gap: 0.09rem;
+  }
+  #planning .eyebrow {
+    margin: 0;
+    padding-block: 0.18rem;
+    letter-spacing: 0.06em;
+  }
+  #planning .suggestion {
+    padding-block: 0.2rem;
   }
 }
 @media (max-width: 1000px) {
@@ -1263,11 +1223,6 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  #bedroom .cot,
-  #bedroom .night-light {
-    animation-play-state: paused;
-  }
-  #bedroom,
   #branches .crystal,
   .tendrils {
     animation-duration: 0.01ms;

@@ -14,7 +14,6 @@ import { orderGoal } from '../game/planner.ts'
 import { crafts } from '../game/recipes.ts'
 import type { World } from '../game/world.ts'
 import { tune } from '../game/rules.ts'
-import { paintCabin } from './cabin.ts'
 import { icon } from './icons.ts'
 import { count, el, html, points, txt, votes, type Send } from './signs.ts'
 
@@ -412,7 +411,7 @@ function preview(s: World, k: Design) {
 
 function frame(s: World) {
   return (
-    '<div id="bedroom"></div><div class="night-head">' +
+    '<div class="night-head">' +
     '<span>' +
     icon('moon') +
     ' Night ' +
@@ -438,8 +437,7 @@ export function snowflake(send: Send) {
   let selected: Design = 'walk'
   let drawn = -1,
     lastState = '',
-    lastVotes = '',
-    lastCrew = ''
+    lastVotes = ''
   function choose(k: Design) {
     selected = k
     lastState = ''
@@ -462,16 +460,11 @@ export function snowflake(send: Send) {
         s.day === 1
           ? mobilityPick(s)
           : (picks?.gear ?? picks?.toy ?? designIds.find((k) => !buyBlock(s, k)) ?? 'sled')
-      lastState = lastVotes = lastCrew = ''
+      lastState = lastVotes = ''
     }
     const crew = Object.values(s.players)
       .filter((q) => q.connected)
       .sort((a, b) => a.i - b.i)
-    const sleepers = crew.slice(0, 2).map((q) => q.i)
-    if (lastCrew !== sleepers.join()) {
-      lastCrew = sleepers.join()
-      paintCabin(el('#bedroom'), sleepers)
-    }
     const voting = crew.map((q) => q.i + (q.ready ? 'yes' : 'no')).join('')
     if (lastVotes !== voting) {
       lastVotes = voting

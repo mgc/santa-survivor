@@ -192,7 +192,7 @@ These are storage estimates for individual resources. The two shadow rows are al
 
 ## Reproducing the comparison
 
-The packaged [model checks](../evidence/graphics/models.txt), [asset hashes](../evidence/graphics/assets.sha256), [rebuild log](../evidence/graphics/reproducibility.txt) and [release manifest](../evidence/graphics/release.json) cover the game assets through the tree-felling update. The gallery keeps its original captures and timings. To verify the gallery, links and recorded numbers without new measurements, install dependencies and Playwright Chromium, then run the following from the repository root.
+The packaged [model checks](../evidence/graphics/models.txt), [asset hashes](../evidence/graphics/assets.sha256), [rebuild log](../evidence/graphics/reproducibility.txt) and [release manifest](../evidence/graphics/release.json) cover the game assets through the Dream Upgrades cabin update. The gallery keeps its original captures and timings. To verify the gallery, links and recorded numbers without new measurements, install dependencies and Playwright Chromium, then run the following from the repository root.
 
 ```sh
 pnpm verify:evidence

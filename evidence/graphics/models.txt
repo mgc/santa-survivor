@@ -1,4 +1,5 @@
 beasts.glb 610924 bytes 24 meshes 0 errors 0 warnings
+cabin.glb 1323340 bytes 11 meshes 0 errors 0 warnings
 cast.glb 387224 bytes 32 meshes 0 errors 0 warnings
 grove.glb 1116828 bytes 33 meshes 0 errors 0 warnings
 kit.glb 572724 bytes 39 meshes 0 errors 0 warnings

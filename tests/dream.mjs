@@ -111,6 +111,19 @@ try {
   }
   await sleep(1420)
   await shot(red, 'dream-upgrades')
+
+  // Sample the actual WebGL room without the animated frost UI. The view
+  // through the window should only move for players who allow motion.
+  const windowShot = (a) =>
+    a.page.screenshot({
+      style: 'main { visibility: hidden !important }',
+      clip: { x: 455, y: 110, width: 360, height: 290 },
+    })
+  const [snow, still] = await Promise.all(d.crew.map(windowShot))
+  await sleep(370)
+  const [later, reduced] = await Promise.all(d.crew.map(windowShot))
+  assert(!snow.equals(later), 'snow and northern lights move')
+  assert(still.equals(reduced), 'reduced motion holds the cabin still')
   await red.page.click('[data-node="barricade"]')
   await red.page.click('[data-buy="barricade"]')
   await agree(d.crew, (a) => a.s.bank === 0 && a.s.chosen.barricade === 'Red')

@@ -13,7 +13,7 @@ import { guardRanks } from './guard-ranks.ts'
 import { visitor } from './visitor.ts'
 import * as T from 'three'
 import { spawn } from './game/yard.ts'
-import { live, projectiles, type World } from './game/world.ts'
+import { live, online, projectiles, type World } from './game/world.ts'
 import type { Vec } from './game/geometry.ts'
 import type { Elf } from './game/player.ts'
 import { elevation } from './game/terrain.ts'
@@ -24,12 +24,13 @@ import { tracks } from './tracks.ts'
 import { goods, marker } from './goods.ts'
 import { crewLimbs, elf } from './elf.ts'
 import { compilePass, prepareDraws } from './scene-draw.ts'
+import { cabin } from './cabin.ts'
 import { holiday } from './holiday.ts'
 import { finales } from './endings.ts'
 
 export async function loadModels(progress: (fraction: number) => void) {
   const models = new Models()
-  await models.load(['kit', 'beasts', 'shore'], progress)
+  await models.load(['kit', 'beasts', 'shore', 'cabin'], progress)
   return models
 }
 
@@ -61,6 +62,8 @@ export async function build(
   const inFlight = thrownItems(scene, m)
   const powderFX = powder(scene)
   const endings = finales(scene, m)
+  const loft = cabin(m)
+  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)')
   const vacation = holiday(m, style !== 'original')
   const casters = prepareDraws(scene, () => {
     pose()
@@ -70,6 +73,7 @@ export async function build(
   // computing the snow heights so the driver and the CPU can work in parallel.
   const programs = [
     renderer.compileAsync(scene, camera),
+    renderer.compileAsync(loft.scene, loft.camera),
     compilePass(renderer, m.sun.shadow.map as T.WebGLRenderTarget, casters, camera, scene),
     m.shadows.compile(renderer),
   ]
@@ -121,9 +125,16 @@ export async function build(
       const age = Math.max(0, now - s.started) / 1000
       fx.update(s, people, now, dt, camera)
       powderFX.update(s, now, camera)
-      // The cabin fills the screen. Keep its sounds, votes and frost moving
-      // without rendering the entire hidden valley behind it.
-      if (s.phase === 'snowflake') return null
+      // Render the loft through its own lens. Leave the chase camera and
+      // the valley's snow and shadow buffers untouched until dawn.
+      if (s.phase === 'snowflake') {
+        const seats = online(s)
+          .map((p) => p.i)
+          .sort((a, b) => a - b)
+        loft.update(reducedMotion.matches ? 2 : age, seats, camera.aspect)
+        renderer.render(loft.scene, loft.camera)
+        return null
+      }
       if (s.phase === 'vacation') return vacation(people, age, camera)
       const { cinema, actors: cast } = endings(s, people, age, camera)
       const waiting = s.phase === 'waiting'

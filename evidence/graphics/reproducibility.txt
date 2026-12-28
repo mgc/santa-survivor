@@ -1,6 +1,7 @@
 public/banks.webp: OK
 public/horizon.webp: OK
 public/models/beasts.glb: OK
+public/models/cabin.glb: OK
 public/models/cast.glb: OK
 public/models/grove.glb: OK
 public/models/kit.glb: OK
@@ -32,6 +33,9 @@ public/sound/daybreak.mp3: OK
 public/sound/december.mp3: OK
 public/sound/dreams.mp3: OK
 public/sound/elf-cry.wav: OK
+public/sound/elf-wail.wav: OK
+public/sound/elf-whoop.wav: OK
+public/sound/elf-wilhelm.wav: OK
 public/sound/elf-yell.wav: OK
 public/sound/flake.wav: OK
 public/sound/flywheel.wav: OK
