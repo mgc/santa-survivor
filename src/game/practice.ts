@@ -84,6 +84,10 @@ export class Practice {
     for (const old of online(prev)) {
       const p = next.join(old.id)
       this.outfit(p.id, next)
+      // Starting the fight must leave an unchanged hand alone in the
+      // shared document. A guest may still be selecting their weapon.
+      if (prev.drill === 'ready' && p.hand && p.hand.kind === old.hand?.kind)
+        p.hand.id = old.hand.id
     }
     this.shift = next
   }
