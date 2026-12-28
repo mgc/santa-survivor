@@ -162,6 +162,7 @@ function control() {
     !!prediction?.local.sled,
     coast,
   )
+  if (playingWith) return { ...input, recorder: playingWith.id }
   return holdingBow() ? { ...input, angle: bowAngle() } : input
 }
 function send() {
@@ -171,7 +172,6 @@ function send() {
     round,
     seq: ++seq,
     useHeld: padUse || keys.has('KeyE'),
-    recorder: playingWith?.id,
   }
   room.send('input', msg)
   sent = performance.now()
@@ -726,7 +726,6 @@ function frame(time: number) {
   if (time < fadeUntil) return
   const people = lifts.update(prediction.advance(control(), dt), dt, now)
   const local = (people[0] = anticipation.show(people[0], now))
-  local.playingRecorder = !!playingWith
   if (local.hand?.kind === 'bow') local.angle = bowAngle()
   const view = prediction.drivingView(s)
   if (!ended(s))

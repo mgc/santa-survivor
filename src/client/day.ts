@@ -446,7 +446,7 @@ function prompt(s: World, p: Elf, q: Target, paper: Finish, now: number) {
   const t = p.hand
   if (q.cannon) return cannonPrompt(s, p, q, now)
   if (q.kind === 'recorder' && !t)
-    return `<kbd>${keyName('E')}</kbd><span>${q.label}<small>Play to lure enemies</small></span>`
+    return `<kbd>${keyName('E')}</kbd><span>${q.label}<small>Play to lure nearby enemies</small></span>`
   if (q.kind === 'eat' && !q.blocked && t && isFood(t.kind))
     return `<kbd>${keyName('E')}</kbd><span>${q.label}<small>${foodEffect[t.kind]}</small></span>`
   if (q.kind === 'bed')

@@ -1,12 +1,13 @@
 // Preview-only starting positions. The resulting invite opens the same
 // live Automerge room for the rest of the party with the normal game worker.
 import { openPeer as connect, type Join } from '../src/coop/peer.ts'
-import { spawnEnemy } from '../src/game/combat.ts'
+import { fenWolves, spawnEnemy } from '../src/game/combat.ts'
 import { bedside } from '../src/game/interior.ts'
 import { Shift } from '../src/game/shift.ts'
+import { split } from '../src/game/yard.ts'
 
 class RecorderPreview extends Shift {
-  wildlife = false
+  mode = 'music'
 
   override join(id: string, now = this.s.now) {
     const elf = super.join(id, now)
@@ -15,18 +16,31 @@ class RecorderPreview extends Shift {
     const { s } = this
     s.started -= 24_000
     const host = s.players[id]
-    Object.assign(host, { x: bedside.x + 1.48, z: bedside.z + 1.25, yaw: 0, face: -1.9 })
-    if (this.wildlife) {
-      spawnEnemy(s, 'wolf', { x: -46, z: -16 })
-      spawnEnemy(s, 'bear', { x: 43, z: -46 })
+    if (this.mode === 'fen') {
+      host.hand = { kind: 'recorder', id: s.bedsideRecorder }
+      s.bedsideRecorder = 0
+      spawnEnemy(s, 'wolf', fenWolves[1])
+      spawnEnemy(s, 'bear', split)
+    } else {
+      Object.assign(host, {
+        x: bedside.x + 1.48,
+        z: bedside.z + 1.25,
+        yaw: 0,
+        face: -1.9,
+      })
+      if (this.mode === 'recorder') {
+        spawnEnemy(s, 'wolf', { x: -46, z: -16 })
+        spawnEnemy(s, 'bear', { x: 51, z: -73 })
+      }
     }
     return host
   }
 }
 
 export function openPeer(join: Join, send: Parameters<typeof connect>[1]) {
-  if (join.room !== 'recorder' && join.room !== 'music') return connect(join, send)
+  if (join.room !== 'recorder' && join.room !== 'music' && join.room !== 'fen')
+    return connect(join, send)
   const game = new RecorderPreview(42)
-  game.wildlife = join.room === 'recorder'
+  game.mode = join.room
   return connect({ ...join, room: '' }, send, game)
 }

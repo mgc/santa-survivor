@@ -1,7 +1,8 @@
 import { tune } from './rules.ts'
 import { neutralAngle } from './bow.ts'
 import type { Swing } from './duel.ts'
-import type { Vec } from './geometry.ts'
+import { dist, type Vec } from './geometry.ts'
+import { doorstep, entry, indoors } from './interior.ts'
 import { isToy, type GearItem, type Item } from './items.ts'
 import { spawn } from './yard.ts'
 
@@ -46,7 +47,7 @@ export type Elf = Vec & {
   dodgeAt: number
   dodgeYaw: number
   drawing: { at: number; item: number; crow?: number } | null
-  playingRecorder: boolean
+  playingRecorder: { at: number; item: number } | null
   angle: number
   shotPower: number
   fireAt: number
@@ -79,16 +80,42 @@ export function trapped(p: Elf, now: number) {
   return !!p.trap && p.trap.until > now
 }
 
-// A pose and its inventory change can arrive in either order in co-op.
-export function playingRecorder(p: Elf) {
+function canPlayRecorder(p: Elf, item: number) {
   return (
-    p.playingRecorder &&
     p.connected &&
     p.hp > 0 &&
     !p.slip &&
     !p.pushing &&
-    p.hand?.kind === 'recorder'
+    p.hand?.kind === 'recorder' &&
+    item === p.hand.id
   )
+}
+
+export function playRecorder(p: Elf, item: number | undefined, now: number) {
+  if (item === undefined || !canPlayRecorder(p, item)) p.playingRecorder = null
+  else if (p.playingRecorder?.item !== item) p.playingRecorder = { at: now, item }
+}
+
+// A pose and its inventory change can arrive in either order in co-op.
+export function playingRecorder(p: Elf) {
+  return !!p.playingRecorder && canPlayRecorder(p, p.playingRecorder.item)
+}
+
+export function recorderLure(crew: Elf[], now: number) {
+  return crew.find(
+    (p) =>
+      p.playingRecorder && now - p.playingRecorder.at >= tune.recorderDelay && playingRecorder(p),
+  )
+}
+
+// The cabin has its own coordinates. Sound crosses at the same door as enemies.
+export function hearsRecorder(listener: Vec, musician: Vec) {
+  const inside = indoors(musician)
+  const distance =
+    indoors(listener) === inside
+      ? dist(listener, musician)
+      : dist(listener, inside ? doorstep : entry) + dist(musician, inside ? entry : doorstep)
+  return distance <= tune.recorderRadius
 }
 
 // The coordinator supplies the exact position where the jaws closed.
@@ -103,7 +130,7 @@ export function stopAt(p: Elf, spot: Vec) {
   p.iceSteps = 0
   p.revive = null
   p.drawing = null
-  p.playingRecorder = false
+  p.playingRecorder = null
   p.x = spot.x
   p.z = spot.z
   p.vx = p.vz = p.y = p.vy = 0
@@ -122,8 +149,13 @@ export function pickupCue(item: Item | null): Elf['useCue'] {
   return isToy(item) && item.wrap ? 'wrap' : 'handle'
 }
 
-export type Control = Vec & { yaw: number; angle?: number; coast?: boolean }
-export type Input = Control & { round: number; seq: number; useHeld?: boolean; recorder?: number }
+export type Control = Vec & {
+  yaw: number
+  angle?: number
+  coast?: boolean
+  recorder?: number
+}
+export type Input = Control & { round: number; seq: number; useHeld?: boolean }
 export const keys = [
   'ready',
   'solo',
@@ -208,7 +240,7 @@ export function newElf(i: number, id = String(i)): Elf {
     dodgeYaw: 0,
     angle: neutralAngle,
     drawing: null,
-    playingRecorder: false,
+    playingRecorder: null,
     shotPower: 0,
     fireAt: 0,
     swiftUntil: 0,

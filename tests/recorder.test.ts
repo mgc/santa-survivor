@@ -1,13 +1,15 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { beforeStep, MotionStream } from '../src/coop/motion.ts'
-import { spawnEnemy } from '../src/game/combat.ts'
+import { fenWolves, spawnEnemy } from '../src/game/combat.ts'
 import { crowPosition } from '../src/game/crow-flight.ts'
 import { perched } from '../src/game/crows.ts'
 import { dist } from '../src/game/geometry.ts'
 import { target } from '../src/game/interaction.ts'
-import { bed, bedside, doorstep, indoors } from '../src/game/interior.ts'
+import { bed, bedside, doorstep, entry, indoors } from '../src/game/interior.ts'
+import { speed } from '../src/game/movement.ts'
 import { tune } from '../src/game/rules.ts'
+import { spawn, split } from '../src/game/yard.ts'
 import { replica } from './replica.ts'
 import { Trial } from './simulation.ts'
 
@@ -20,11 +22,11 @@ function pickup(t: Trial) {
   return id
 }
 
-function hold(t: Trial, recorder?: number) {
+function hold(t: Trial, recorder?: number, x = 0) {
   t.game.input(
     'a',
     {
-      x: 0,
+      x,
       z: 0,
       yaw: 0,
       round: t.s.round,
@@ -34,6 +36,10 @@ function hold(t: Trial, recorder?: number) {
     t.s.now,
   )
   t.step()
+}
+
+function play(t: Trial, id: number, ticks = tune.hz + 1) {
+  for (let i = 0; i < ticks; i++) hold(t, id)
 }
 
 test('one bedside recorder shares ordinary belt slots, drops and ownership without masking sleep', () => {
@@ -93,33 +99,88 @@ test('the sound is a held pose, never a permanent room edit or a stale input', (
   assert.equal(t.s.dropped[0].item.id, id)
 })
 
-test('a song interrupts attacks, pulls the whole map and releases enemies to ordinary targeting', () => {
+test('playing immediately reduces walking speed by 40% and preserves upgrades on release', () => {
+  const t = new Trial()
+  const id = pickup(t)
+  t.by('a', spawn[0], 0, 0)
+  for (const upgraded of [false, true]) {
+    if (upgraded) t.s.owned.push('walk')
+    const pace = speed(t.a, t.s)
+    for (let i = 0; i < 6; i++) hold(t, id, 1)
+    assert(Math.abs(t.a.vx - pace * 0.6) < 0.001)
+    for (let i = 0; i < 6; i++) hold(t, undefined, 1)
+    assert.equal(t.a.vx, pace)
+  }
+})
+
+test('both Wisp Fen wolves hear a sustained tune from every yard spawn, but Split Crown stays quiet', () => {
+  for (const start of spawn) {
+    const t = new Trial()
+    const id = pickup(t)
+    t.by('a', start, 0, 0)
+    const wolves = fenWolves.map((pos) => spawnEnemy(t.s, 'wolf', pos, 0))
+    const bear = spawnEnemy(t.s, 'bear', split, 0)
+    play(t, id, tune.hz - 1)
+    hold(t)
+    play(t, id, tune.hz - 1)
+    wolves.forEach((wolf, i) => assert.equal(dist(wolf, fenWolves[i]), 0))
+    play(t, id, 2)
+    wolves.forEach((wolf, i) => assert(dist(wolf, fenWolves[i]) > 0))
+    assert.equal(dist(bear, split), 0)
+    hold(t)
+    const stopped = wolves.map((wolf) => ({ ...wolf }))
+    t.step(5)
+    wolves.forEach((wolf, i) => assert.equal(dist(wolf, stopped[i]), 0))
+  }
+})
+
+test('only attacks within earshot switch to the musician and revert on release', () => {
   const t = new Trial()
   const id = pickup(t)
   t.by('a', { x: 2, z: 16 }, 0, 0)
   t.by('b', { x: 0, z: 5 }, 0, 0)
+  play(t, id, tune.hz - 3)
   const wolf = spawnEnemy(t.s, 'wolf', { x: 0, z: 3.6 }, 0)
-  const bear = spawnEnemy(t.s, 'bear', { x: 43, z: -46 }, 0)
-  const start = { ...bear }
-  t.step()
+  hold(t, id)
   assert(wolf.attackAt)
   assert.equal(dist(wolf.attackPos, t.b), 0)
-  assert.equal(dist(bear, start), 0)
   const d = dist(wolf, t.a)
-  hold(t, id)
+  play(t, id, 3)
   assert(!wolf.attackAt)
   assert(dist(wolf, t.a) < d)
-  assert(dist(bear, start) > 0)
-  const stop = { ...bear }
   hold(t)
-  assert.equal(dist(bear, stop), 0)
   assert(wolf.attackAt)
   assert.equal(dist(wolf.attackPos, t.b), 0)
+})
+
+test('a moving musician cannot interrupt a distant attack until entering range', () => {
+  const t = new Trial()
+  const id = pickup(t)
+  t.by('a', spawn[0], 0, 0)
+  t.by('b', split, 0, 1.7)
+  play(t, id, tune.hz - 4)
+  const bear = spawnEnemy(t.s, 'bear', split, 0)
+  hold(t, id)
+  const bite = bear.attackAt
+  assert(bite)
+  play(t, id, 6)
+  assert.equal(bear.attackAt, bite)
+  t.by('a', { x: -15, z: 0 }, 0, 0)
+  hold(t, id)
+  assert(!bear.attackAt)
+  t.by('a', spawn[0], 0, 0)
+  hold(t, id)
+  assert(bear.attackAt)
+  assert.equal(dist(bear.attackPos, t.b), 0)
+  const resumed = bear.attackAt
+  hold(t)
+  assert.equal(bear.attackAt, resumed)
 })
 
 test('even a newly spawned minion and Santa ignore nearer players and turrets while lured', () => {
   const t = new Trial()
   const id = pickup(t)
+  play(t, id)
   t.s.phase = 'siege'
   t.s.started -= 30_000
   t.by('a', { x: 2, z: 16 }, 0, 0)
@@ -150,6 +211,7 @@ test('even a newly spawned minion and Santa ignore nearer players and turrets wh
 test('a lured wolf passes a nearby barricade but breaks through one blocking the route', () => {
   const t = new Trial()
   const id = pickup(t)
+  play(t, id)
   t.by('a', { x: 0, z: 16 }, 0, 0)
   const wolf = spawnEnemy(t.s, 'wolf', { x: 0, z: 6 }, 0)
   const wall = {
@@ -199,10 +261,16 @@ for (const inside of [true, false])
     () => {
       const t = new Trial()
       const id = pickup(t)
-      if (!inside) t.by('a', { x: 1, z: 12 }, 0, 0)
+      t.by('a', spawn[0], 0, 0)
       t.s.crows = [0, 1, 2].map(perched)
+      play(t, id)
+      assert(t.s.crows.every((c) => c.mode === 'perch'))
+      hold(t)
+      t.by('a', inside ? entry : { x: 1, z: 0 }, 0, 0)
       const view = replica(t.game)
-      hold(t, id)
+      play(t, id, tune.hz - 1)
+      assert(t.s.crows.every((c) => c.mode === 'perch'))
+      play(t, id, 2)
       assert(t.s.crows.every((c) => c.orbit?.player === 'a' && c.transit))
       assert.deepEqual(view.sync().crows, t.s.crows)
       for (let i = 0; i < 16 * tune.hz && t.a.hp === 100; i++) hold(t, id)

@@ -2,6 +2,9 @@
 export const tune = {
   hz: 30,
   speed: 5.6,
+  recorderWalk: 0.6,
+  recorderRadius: 90,
+  recorderDelay: 1_000,
   popsicleMs: 30_000,
   iceCreamMs: 30_000,
   hotdogMs: 60_000,

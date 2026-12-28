@@ -13,7 +13,7 @@ import { flash, hurt } from './damage.ts'
 import { difficultyRules, enemyDamage } from './difficulty.ts'
 import { dist, type Vec } from './geometry.ts'
 import { clear, free } from './movement.ts'
-import { playingRecorder, type Elf } from './player.ts'
+import { hearsRecorder, recorderLure, type Elf } from './player.ts'
 import { timber } from './terrain.ts'
 import { online, type Crow, type World } from './world.ts'
 
@@ -139,7 +139,12 @@ export class Flock {
     // the last committed 460 ms of each dive available for a dodge.
     const speed = 1 + difficultyRules[s.difficulty].speedPercent / 100
     const crew = online(s)
-    const musician = crew.find(playingRecorder)
+    const player = recorderLure(crew, now)
+    // The flock takes off together as soon as one bird hears the instrument.
+    const musician =
+      player && s.crows.some((c) => hearsRecorder(crowPosition(c, now), player))
+        ? player
+        : undefined
     const nearby = musician ? [musician] : crew.filter((p) => p.hp > 0 && !p.on && inRange(p))
     const lead = s.crows[0]
     // Adjust the orbit between passes. Crossing the threshold or changing

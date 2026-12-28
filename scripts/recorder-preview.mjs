@@ -14,4 +14,5 @@ const site = await preview({
 })
 site.printUrls()
 console.log('Recorder with wildlife · ' + site.resolvedUrls.local[0] + '#recorder')
+console.log('Wisp Fen wolf from the yard · ' + site.resolvedUrls.local[0] + '#fen')
 console.log('Recorder before dusk · ' + site.resolvedUrls.local[0] + '#music')

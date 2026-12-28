@@ -28,7 +28,16 @@ import { edit, commit, refundInvalidChoices } from './designs.ts'
 import { isDifficulty } from './difficulty.ts'
 import { walk } from './movement.ts'
 import { weapons } from './items.ts'
-import { newElf, keys, trapped, type Action, type Input, type Elf } from './player.ts'
+import {
+  newElf,
+  keys,
+  playRecorder,
+  playingRecorder,
+  trapped,
+  type Action,
+  type Input,
+  type Elf,
+} from './player.ts'
 import { tune } from './rules.ts'
 import { impact, slapTarget, swing } from './slap.ts'
 import { arrive, Battle, cancelAttacks, wildlife } from './combat.ts'
@@ -122,7 +131,7 @@ export class Shift {
       p = s.players[id]
     if (!p?.connected) return
     this.pads.delete(id)
-    p.playingRecorder = false
+    p.playingRecorder = null
     p.drawing = null
     p.connected = p.ready = false
     if (this.coordinator) letGo(s, id)
@@ -166,7 +175,7 @@ export class Shift {
     for (const p of Object.values(s.players)) {
       p.ready = false
       p.drawing = null
-      p.playingRecorder = false
+      p.playingRecorder = null
       delete p.activity
       p.revive = null
       p.slip = null
@@ -386,8 +395,7 @@ export class Shift {
         else updateRevive(p, s)
       }
       if (!p.hp || p.drawing?.item !== p.hand?.id) p.drawing = null
-      if (now - u.at > tune.inputTimeout || !p.hp || p.slip || p.hand?.kind !== 'recorder')
-        p.playingRecorder = false
+      if (now - u.at > tune.inputTimeout || !playingRecorder(p)) p.playingRecorder = null
       const m = p.melee
       if (!p.hp || p.slip || trapped(p, now) || (m && m.item !== p.hand?.id)) {
         p.melee = null
@@ -473,9 +481,9 @@ export class Shift {
         (m.useHeld !== true && now - p.revive.at < tune.reviveHold))
     )
       p.revive = null
+    if (now - u.at > tune.inputTimeout) p.playingRecorder = null
+    playRecorder(p, m.recorder, now)
     u.at = now
-    p.playingRecorder =
-      p.hand?.kind === 'recorder' && m.recorder === p.hand.id && p.hp > 0 && !p.slip && !p.pushing
     u.latest = u.seq = m.seq
     if (m.angle !== undefined) this.s.players[id].angle = clamp(m.angle, minAngle, maxAngle)
     u.yaw = m.yaw
@@ -535,7 +543,7 @@ export class Shift {
     if (m.angle !== undefined) p.angle = clamp(m.angle, minAngle, maxAngle)
     if (!['draw', 'loose', 'jump'].includes(m.key)) p.drawing = null
     const blocked = this.action(p, u, m)
-    if (p.hand?.kind !== 'recorder') p.playingRecorder = false
+    if (!playingRecorder(p)) p.playingRecorder = null
     limitBundle(s, p)
     // A guest publishes the request. Only the coordinator closes the
     // working day, using the same settlement and clock as the bell.

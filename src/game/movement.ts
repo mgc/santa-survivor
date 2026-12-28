@@ -2,7 +2,7 @@ import { indoors, floor } from './interior.ts'
 import { attached, outsideCannon } from './cannon-body.ts'
 import { dodging, dodgeTime, guarding, locked, swings } from './duel.ts'
 import { angle, bearing, clamp, dist, gap, type Vec, type Obstacle } from './geometry.ts'
-import { trapped, type Control, type Elf } from './player.ts'
+import { playingRecorder, trapped, type Control, type Elf } from './player.ts'
 import type { Defense, World } from './world.ts'
 import { hasBench } from './designs.ts'
 import { stepLength, tune } from './rules.ts'
@@ -112,6 +112,7 @@ export function speed(p: Elf, s?: World, now = s?.now ?? 0) {
   if (now < p.swiftUntil) k *= 1 + tune.popsicleGain
   if (p.hand?.kind === 'barrel') k *= 0.87
   else if (p.hand?.kind === 'bundle') k *= 1 - 0.033 * Math.min(p.hand.items.length, tune.capacity)
+  else if (playingRecorder(p)) k *= tune.recorderWalk
   return tune.speed * k * (p.drawing ? 0.65 : 1)
 }
 
