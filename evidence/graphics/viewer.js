@@ -152,6 +152,7 @@ const details = {
   skate: [0.54, 0.69],
   lantern: [0.49, 0.51],
   cannon: [0.59, 0.5],
+  frost: [0.55, 0.71],
 }
 function inspect(active, [x, y] = [0.5, 0.35]) {
   const origin = (t) => Math.max(0, Math.min(100, 200 * t - 50)) + '%'
@@ -279,7 +280,9 @@ function renderTimes() {
     ' · 1920 × 1080 · Uncapped · ' +
     data.combined.after.frames.toLocaleString('en-US') +
     ' frames per build across 18 routes. Each run starts with 60 warm-up frames and measures the following 300.' +
-    (data.closeups ? ' The 11 close-ups are separate stills.' : '')
+    (data.closeups
+      ? ` The ${Object.keys(data.closeups).length} close-ups are separate stills.`
+      : '')
   const times = (field, places) =>
     ['before', 'after'].map((side) => data.combined[side][field].toFixed(places)).join(' → ')
   $('#latency').textContent = times('frameP99', 2) + ' ms'

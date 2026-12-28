@@ -30,10 +30,15 @@ const closeups = {
     'Powder flash',
     'The muzzle flash lights the wood of the carriage and the snow below the barrel.',
   ],
+  frost: [
+    'Workshop ice',
+    'Santa on ice',
+    'Look below Santa’s boots. The gold trim of his coat and the red cap of the elf show through the scratched ice.',
+  ],
   'duel-150': [
     'Santa attacks · 150',
     'Wind-up',
-    'The coat folds under the raised arm. Look for the green and violet curtains above the mountains.',
+    'The coat folds under the raised arm. Follow the highlights along the sleeve and down the beard.',
   ],
   'duel-172': [
     'Santa attacks · 172',

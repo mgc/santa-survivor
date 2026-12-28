@@ -38,9 +38,13 @@
     <div id="stick" hidden aria-label="Walk"><i></i></div>
     <footer>
       <div class="glass" id="duel" hidden>
+        <select id="pose" title="Pause at an attack pose" aria-label="Attack pose">
+          <option value="" disabled>Attack pose</option>
+        </select>
         <button id="portrait" aria-pressed="false" title="Follow Santa’s face (C)">Close-up <kbd>C</kbd></button>
         <button id="fire" hidden title="Replay the muzzle flash (F)">Fire <kbd>F</kbd></button>
         <button id="slow" aria-pressed="false" title="Quarter speed (T)">¼ speed <kbd>T</kbd></button>
+        <button id="step" hidden title="Advance one frame (.)">Step <kbd>.</kbd></button>
         <button id="jump" title="Jump (J)">Jump <kbd>J</kbd></button>
       </div>
       <p id="helptext">WASD to walk · Drag to look · Scroll to zoom · Q to compare</p>
@@ -83,11 +87,11 @@
       <dt>1 / 2 or Q</dt><dd>Original / lab or switch between them</dd>
       <dt>← / →</dt><dd>Change location</dd>
       <dt>Space</dt><dd>Pause or resume. While paused, drag to look around or press . to advance one frame.</dd>
-      <dt>Santa attacks</dt><dd>Santa chases you, but you can’t die. J jumps the stomp. Use C to follow his face, drag to orbit and T for quarter speed.</dd>
+      <dt>Santa fights</dt><dd>In Santa attacks and Santa on ice, Santa chases you. You can’t die. J jumps the stomp. Use C to follow his face, drag to orbit and T for quarter speed. In Santa attacks, choose an attack pose to pause there. Use Step to advance one frame.</dd>
       <dt>Powder flash</dt><dd>Press F to replay the shot, even when paused. T switches to quarter speed.</dd>
       <dt>R / H</dt><dd>Reset this view / hide controls</dd>
     </dl>
-    <p>This silent study omits the game interface, network and simulation. Readings are local and vary with display limits. GPU time uses WebGL timer queries when available.</p>
+    <p>This silent study uses the game’s movement and combat without the HUD or network. Readings are local and vary with display limits. GPU time uses WebGL timer queries when available.</p>
     <p id="device"></p>
     <button id="licenses">License and notices</button>
   </dialog>

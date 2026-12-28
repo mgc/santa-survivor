@@ -33,7 +33,7 @@ try {
     const el = (selector) => page.locator(selector)
     const text = (selector) => el(selector).innerText()
     assert.equal(await text('#title'), 'The last lamp')
-    assert.equal(await el('.reel a').count(), extra ? 25 : 14)
+    assert.equal(await el('.reel a').count(), extra ? 26 : 14)
     assert.equal(await el('#times tbody tr').count(), 19)
     await el('.prev').click()
     await page.waitForURL('**#mill')

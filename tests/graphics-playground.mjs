@@ -5,6 +5,39 @@ import { pathToFileURL } from 'node:url'
 import { chromium, firefox, webkit } from 'playwright'
 import sharp from 'sharp'
 import { isSoftwareRenderer } from '../src/graphics.ts'
+import { encounter, setupDuel } from '../lab/encounter.js'
+import { poses, seek } from '../lab/poses.js'
+import { route } from './forest-benchmark.mjs'
+import { studies } from './graphics-lab.mjs'
+
+// Compare the whole animation lead-in against the 30 Hz snapshots used by
+// the fight replay. In particular, a landing must include the preceding wind-up.
+function verifyPoses() {
+  const initial = studies(route).watch.s
+  setupDuel(initial)
+  const s = structuredClone(initial)
+  const fight = encounter(s, s.players.me)
+  const snapshots = Array.from({ length: 180 }, (_, i) => {
+    s.now = initial.now + 800 + (i * 1000) / 30
+    s.deadline = s.now + 12000
+    fight.update()
+    return structuredClone([s.enemies, s.flashes])
+  })
+  for (const id of Object.keys(poses)) {
+    const world = structuredClone(initial)
+    const duel = encounter(world, world.players.me)
+    let steps = 0
+    const history = seek(world, duel, Number(id), () => steps++)
+    assert.equal(steps, Number(id))
+    assert.equal(history.length, 30)
+    for (const [i, view] of history.entries()) {
+      const tick = steps - history.length + i
+      assert.deepEqual([view.enemies, view.flashes], snapshots[Math.floor(tick / 2)])
+      assert.equal(view.now, initial.now + 800 + (tick * 1000) / 60)
+    }
+  }
+}
+verifyPoses()
 
 const folder = process.env.EVIDENCE_DIR ?? '.work/playground'
 await mkdir(folder, { recursive: true })
@@ -26,7 +59,7 @@ const browser = await engine.launch({
 })
 try {
   const errors = []
-  async function open(options) {
+  async function open(options, hash = '') {
     const page = await browser.newPage({ offline: true, ...options })
     page.on('pageerror', (e) => {
       errors.push(e.message)
@@ -43,7 +76,7 @@ try {
     })
     page.on('websocket', () => errors.push('Unexpected relay'))
     page.setDefaultTimeout(45000)
-    await page.goto(file.href)
+    await page.goto(file.href + hash)
     return page
   }
   let page = await open({ viewport: { width: 1440, height: 900 } })
@@ -140,7 +173,7 @@ try {
     const views = await el('scene')
       .locator('option')
       .evaluateAll((list) => list.map((option) => option.value))
-    assert.equal(views.length, 20)
+    assert.equal(views.length, 21)
     for (const name of views) {
       await el('scene').selectOption(name)
       await settle()
@@ -182,7 +215,53 @@ try {
           'Close-up did not change the view',
         )
         await el('pause').click()
+        assert(await el('pose').isVisible())
+        const shots = {}
+        for (const id of Object.keys(poses)) {
+          await el('pose').selectOption(id)
+          assert.equal(await el('pause').getAttribute('aria-pressed'), 'true')
+          assert.equal(await el('pose').inputValue(), id)
+          assert.equal(new URL(page.url()).hash, '#duel-' + id)
+          shots[id] = await shot('pose-' + id)
+        }
+        for (const [a, b] of [
+          [150, 172],
+          [240, 259],
+          [308, 319],
+          [329, 340],
+        ])
+          assert(difference(shots[a], shots[b]) > 1, 'Identical poses ' + a + ' and ' + b)
+        await el('original').click()
+        const oldImpact = await shot('impact-original')
+        assert(difference(oldImpact, await shot('impact-held')) < 0.05, 'Impact kept playing')
+        await el('lab').click()
+        assert.equal(await el('pose').inputValue(), '340')
+        await el('portrait').click()
+        await el('pose').selectOption('319')
+        assert.equal(await el('portrait').getAttribute('aria-pressed'), 'true')
+        const release = await shot('release-face')
+        await el('step').click()
+        // Stepping advances the encounter on the next animation callback.
+        assert(difference(release, await shot('release-step')) > 0.05)
+        assert.equal(await el('pose').inputValue(), '')
+        assert.equal(new URL(page.url()).hash, '#santa')
+        await el('pause').click()
         await el('reset').click()
+      }
+      if (name === 'frost') {
+        assert(await el('pose').isHidden())
+        assert.equal(await el('light').inputValue(), 'siege')
+        assert(await el('jump').isVisible())
+        assert(await el('portrait').isVisible())
+        assert(await el('fire').isHidden())
+        await el('pause').click()
+        await el('reset').click()
+        const frozen = await shot('frost')
+        await page.keyboard.press('Period')
+        const step = await shot('frost-step')
+        assert(difference(frozen, step) > 0.05, 'The fight on the ice did not advance')
+        assert(difference(step, await shot('frost-held')) < 0.05, 'The ice fight resumed')
+        await el('pause').click()
       }
       if (name === 'cannon') {
         assert(await el('fire').isVisible())
@@ -243,6 +322,8 @@ try {
       await el('lab').click()
       await settle()
     }
+    await el('scene').selectOption('santa')
+    await el('pose').selectOption('308')
     for (const [width, height] of [
       [1024, 768],
       [800, 450],
@@ -254,14 +335,12 @@ try {
       await settle()
       assert(
         await page.evaluate(() =>
-          [...document.querySelectorAll('.rail, header>*, footer, .rail button, select')].every(
-            (el) => {
-              const r = el.getBoundingClientRect()
-              return (
-                r.top >= 0 && r.left >= 0 && r.right <= innerWidth && r.bottom <= innerHeight
-              )
-            },
-          ),
+          [
+            ...document.querySelectorAll('.rail, header>*, footer, footer button, select'),
+          ].every((el) => {
+            const r = el.getBoundingClientRect()
+            return r.top >= 0 && r.left >= 0 && r.right <= innerWidth && r.bottom <= innerHeight
+          }),
         ),
         'control overflow ' + width,
       )
@@ -323,8 +402,29 @@ try {
     await send('touchEnd', [])
     assert(difference(close, await shot('touch-orbit')) > 4, 'Could not orbit the frozen boss')
     await el('pause').tap()
+    await settle()
+    assert.equal(
+      await el('pause').getAttribute('aria-pressed'),
+      'false',
+      'Lost tap after orbit',
+    )
     await el('jump').tap()
     assert.equal(await el('slow').getAttribute('aria-pressed'), 'true')
+    await page.close()
+    page = await open(
+      { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true },
+      '#duel-319',
+    )
+    await el('controls').waitFor()
+    assert.equal(await el('scene').inputValue(), 'santa')
+    assert.equal(await el('pose').inputValue(), '319')
+    assert.equal(await el('pause').getAttribute('aria-pressed'), 'true')
+    const paused = await shot('touch-release')
+    assert(difference(paused, await shot('touch-release-held')) < 0.05)
+    await el('step').tap()
+    assert(difference(paused, await shot('touch-release-step')) > 0.05)
+    await el('pause').tap()
+    assert(await el('jump').isVisible())
   }
   assert.deepEqual(errors, [])
   console.log('Local 3D comparison passed', platform)
