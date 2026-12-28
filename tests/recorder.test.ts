@@ -121,6 +121,10 @@ test('one quick outdoor tap brings a single trail wolf after the musician past a
   hold(t)
   const wolf = t.s.enemies[0]
   assert.equal(wolf.kind, 'wolf')
+  const calls = t.s.flashes.filter((f) => f.kind === 'wolfHowl')
+  assert.equal(calls.length, 1)
+  assert.equal(dist(calls[0], wolf), 0)
+  assert.equal(calls[0].at, t.s.now)
   assert(wolf.x > east.x && wolf.z < east.z && dist(wolf, east) < 20)
   assert(dist(wolf, t.a) > 25)
   assert.deepEqual(view.sync().recorderHunt, { player: 'a', wolf: wolf.id })

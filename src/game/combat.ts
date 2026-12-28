@@ -410,7 +410,9 @@ export class Battle {
     const hunt = s.recorderHunt
     if (hunt && !hunt.wolf) {
       // In the trees beside the first bend past the east gate on the Fen trail.
-      hunt.wolf = spawnEnemy(s, 'wolf', { x: 29, z: -15 }, tune.recorderDelay).id
+      const wolf = spawnEnemy(s, 'wolf', { x: 29, z: -15 }, tune.recorderDelay)
+      hunt.wolf = wolf.id
+      flash(s, 'wolfHowl', wolf)
     }
     const quarry = hunt && crew.find((p) => p.id === hunt.player && p.hp > 0)
     const elves = crew.filter((q) => q.hp > 0 && !indoors(q))

@@ -184,6 +184,7 @@ export type Flash = Vec & {
     | 'hit'
     | 'revive'
     | 'down'
+    | 'wolfHowl'
     | 'wolfDeath'
     | 'guardHit'
     | 'wolfBite'

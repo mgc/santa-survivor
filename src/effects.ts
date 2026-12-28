@@ -165,6 +165,7 @@ export function effects(s: T.Scene) {
       const right = camera.matrixWorld.elements
       const pan = (v: Vec) =>
         (0.73 * ((v.x - me!.x) * right[0] + (v.z - me!.z) * right[2])) / Math.max(3, dist(me!, v))
+      sounds.updatePans()
       timber(state, me, now, pan)
       const open = clamp((Math.hypot(me.x, me.z) - 13) / 23, 0, 1)
       const storm = state.weather === 'storm'
@@ -549,6 +550,13 @@ export function effects(s: T.Scene) {
           continue
         }
         switch (f.kind) {
+          case 'wolfHowl': {
+            // Keep the lone opening call anchored to the trail as the listener turns.
+            const level = 0.67 / (1 + 0.012 * dist(me, f))
+            // A first click may also be unlocking audio. Retry until the flash expires.
+            if (!sounds.play('howl', level, 0.94, () => pan(f), 0, 0.93, 3.65)) seen.delete(f.id)
+            break
+          }
           case 'sweep':
           case 'down': {
             // A knockout is also a sweep hit. Give each victim just one

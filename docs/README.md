@@ -162,6 +162,8 @@ Watch for two blue patches of ice in the yard, one in the southwest corner and o
 
 The lobby plays quiet music over forest sounds. If your browser pauses audio, click **Enable sound** or press a key. A bell marks a new arrival and a higher note marks a ready vote. Listen for the wolf pack at dusk. Music enters briefly at dawn, rises as the bell approaches, softens during Dream Upgrades and swells with Santa’s attacks. Most of a shift leaves room for the wind, falling snow, bird calls and workshop sounds. See the [field recordings and music credits](../THIRD_PARTY.md).
 
+Pick up the **recorder** by the blue bed with **E**. Hold the left mouse button to play. You walk 40% slower and draw enemies within 90 metres toward you. Release to stop. The first time anyone plays outdoors, listen for a howl from the Wisp Fen trail. That wolf keeps hunting the musician even after the tune stops.
+
 Head west for Holly Hollow and the Split Crown mine, or pass the cabin for the two uphill shortcuts. Timber Run is on the ridge. Four big oaks grow in the clearings east of it. Look for a big oak with a tall, bare trunk to chop with an axe. Equipping an axe points you to the nearest oak that still has logs. A pickaxe points to the nearest ore vein. Press **J** to clear the marker. Click or press **C** to swing your tool.
 
 The first chop cuts a notch and drops one piece. The second fells the tree. Once it lands, chop the fallen trunk for the rest. An oak yields sixteen logs in total. A smaller tree yields four sticks. The Christmas tree and trees supporting pinecone branches give sticks and stay standing. Each pickaxe strike releases one piece of ore. Anyone can press **E** to pick up a landed piece. The first pickup stows your tool. You can carry four pieces at once, or eight for a minute after eating a Bearrito.
@@ -253,6 +255,7 @@ Run `pnpm build` before these suites. They use Playwright Chromium, Xvfb, xauth 
 | `pnpm test:controls` · `pnpm test:numpad` · `pnpm test:crew` · `pnpm test:graphics` | Pointer and keyboard, clipboard fallback, connection recovery, four and six seats, seventh refusal, invalid invite and software/WebGL fallback |
 | `pnpm test:gamepad` | A simulated standard gamepad in Chromium checks the input selector, menus, movement, co-op, archery, reconnection and practice. |
 | `pnpm test:mouse` | Dismiss station menus with mouse and keyboard, resume mouse look, recover from a denied capture, strike a wolf with an axe, pick and bow, then use clicks to chop and mine |
+| `pnpm test:recorder` | Two players hear the recorder start and stop, lure a wolf into the cabin and hear a directional howl when the trail wolf starts hunting the musician |
 | `pnpm test:details` | Inspect snowshoes in motion, the fixed canopy, the mill’s animated tank, stacked cargo, hand placement and ramming a barrel from both sled positions |
 | `pnpm test:ice` | Check two falls and recoveries, the movement prompt and landing sounds, a loaded sled coasting across the yard and a wolf sliding through a bite in two browsers |
 | `pnpm test:fen` | Check creaking ice, the break, an interrupted rescue, a second plunge into the same hole and the crossing in two browsers. Set `FEN_HOST=1` to swap roles |

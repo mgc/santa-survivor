@@ -60,6 +60,8 @@ try {
     assert.equal(cues.length, 2)
     assert(cues.every((c) => c.offset === 0 && c.loop))
     assert.equal(a.s.recorderHunt, null)
+    const heardHowl = await a.page.evaluate(() => window.readCues().some((c) => c.name === 'howl'))
+    assert.equal(heardHowl, false)
   }
 
   // A single tap by the guest must reach the coordinator even if the two
@@ -84,6 +86,14 @@ try {
     'one shared wolf for the guest',
   )
   await both((p) => !p.playingRecorder)
+  await Promise.all(
+    d.crew.map((a) =>
+      a.page.waitForFunction(() => {
+        const howl = window.playing('howl')
+        return howl?.rms > 0.003 && Math.abs(howl.pan) > 0.12
+      }, null, { timeout: 3000 }),
+    ),
+  )
   await page.mouse.click(640, 360)
   await page.keyboard.press('1')
   await both((p) => p.pack[0]?.id === id)
@@ -91,6 +101,9 @@ try {
   for (const a of d.crew) {
     assert.equal(a.s.enemies.length, 1)
     assert.equal(a.s.players[host.id].hp, 100)
+    const howls = await a.page.evaluate(() => window.readCues().filter((c) => c.name === 'howl'))
+    assert.equal(howls.length, 1)
+    assert(!howls[0].loop && howls[0].offset > 0)
   }
   assert.deepEqual(d.errors, [])
   console.log(

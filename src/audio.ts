@@ -113,6 +113,7 @@ export function audio() {
   let previousStep = Math.floor(Math.random() * snowTakes)
   const cache = new Map<Clip, AudioBuffer>()
   const playing = new Set<AudioBufferSourceNode>()
+  const moving = new Map<AudioBufferSourceNode, { pan: AudioParam; direction: () => number }>()
   const scores = new Map<Cue, AudioBuffer>()
   const pending = new Set<Cue>()
   const retry = new Map<Cue, number>()
@@ -178,10 +179,19 @@ export function audio() {
   addEventListener('keydown', unlock)
   addEventListener('click', unlock)
 
-  function play(name: Clip, gain: number, pitch = 1, pan = 0, delay = 0, offset = 0, excerpt = 0) {
+  function play(
+    name: Clip,
+    gain: number,
+    pitch = 1,
+    pan: number | (() => number) = 0,
+    delay = 0,
+    offset = 0,
+    excerpt = 0,
+  ) {
     const clip = cache.get(name)
     if (!clip || offset >= clip.duration) return
     const priority =
+      name === 'howl' ||
       name.startsWith('ice-') ||
       name.startsWith('timber-') ||
       name === 'door' ||
@@ -206,12 +216,16 @@ export function audio() {
     src.playbackRate.value = pitch
     vol.gain.value = gain
     src.connect(vol)
-    if (Math.abs(pan) > 0.02) {
+    if (typeof pan === 'function' || Math.abs(pan) > 0.02) {
       const panner = ctx.createStereoPanner()
-      panner.pan.value = Math.max(-1, Math.min(1, pan))
+      panner.pan.value = typeof pan === 'function' ? pan() : Math.max(-1, Math.min(1, pan))
+      if (typeof pan === 'function') moving.set(src, { pan: panner.pan, direction: pan })
       vol.connect(panner).connect(master!)
     } else vol.connect(master!)
-    src.onended = () => playing.delete(src)
+    src.onended = () => {
+      playing.delete(src)
+      moving.delete(src)
+    }
     playing.add(src)
     if (excerpt) {
       // Offsets and lengths are measured in the recording. Fade the edges
@@ -394,6 +408,13 @@ export function audio() {
   }
   return {
     play,
+    updatePans() {
+      for (const [src, { pan, direction }] of moving) {
+        const side = direction()
+        if (Math.abs(side - pan.value) > 0.01)
+          pan.setTargetAtTime(side, src.context.currentTime, 0.04)
+      }
+    },
     music,
     fuse,
     ambience,
@@ -406,6 +427,7 @@ export function audio() {
       if (stopEffects) {
         for (const src of playing) src.stop()
         playing.clear()
+        moving.clear()
       }
       for (const lane of loops.values()) glide(lane, 0, 0.087)
     },
