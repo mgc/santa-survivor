@@ -34,7 +34,7 @@ import {
 import { compare, orders, guardChute, watchRidge } from './campaign.mjs'
 import { haul, pressToPlace } from './field.mjs'
 import { demand } from '../src/game/orders.ts'
-import { price } from '../src/game/designs.ts'
+import { designs } from '../src/game/designs.ts'
 import { orderGoal } from '../src/game/planner.ts'
 import { patches, spawn } from '../src/game/yard.ts'
 
@@ -262,7 +262,7 @@ async function vote(d, log, plan) {
     const buyer = d.crew[(log.day - 1 + i) % d.crew.length]
     await buy(buyer, id)
     await agree(d.crew, (a) => a.s.chosen[id] === buyer.p.name)
-    log.purchases.push({ design: id, price: price(red.s, id), by: buyer.p.name })
+    log.purchases.push({ design: id, price: designs[id].price, by: buyer.p.name })
   }
   const vote = (a) => a.page.click('[data-ready]')
   await Promise.all(d.crew.slice(0, -1).map(vote))

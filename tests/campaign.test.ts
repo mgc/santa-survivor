@@ -4,7 +4,7 @@ import type { Finish, Product, Toy } from '../src/game/items.ts'
 import { ingredientIds } from '../src/game/items.ts'
 import { cycle, foldTime, hopper, shortage } from '../src/game/machine.ts'
 import { crafts, recipes } from '../src/game/recipes.ts'
-import { hasBench, designIds, designs, price, treeCost, type Design } from '../src/game/designs.ts'
+import { hasBench, designIds, designs, treeCost, type Design } from '../src/game/designs.ts'
 import { match, starLit, wispMissing } from '../src/game/orders.ts'
 import { bearing } from '../src/game/geometry.ts'
 import { tune } from '../src/game/rules.ts'
@@ -731,12 +731,12 @@ test('a fold finished while the owner lifts a friend waits for a free pair of ha
   assert.equal(s.fold, null)
 })
 
-test('night prices retain exact refunds, reuse free slots and exclude the starter Axe', () => {
+test('all upgrades cost their listed price regardless of purchase order or refunds', () => {
   const t = new Trial(),
     { s } = t
   t.bell()
   t.reveal()
-  assert.equal(treeCost(), 354)
+  assert.equal(treeCost(), 174)
   s.bank = treeCost()
   const sequence: Design[] = [
     'pickaxe',
@@ -752,37 +752,27 @@ test('night prices retain exact refunds, reuse free slots and exclude the starte
     'walk',
   ]
   for (const choice of sequence) {
-    assert.equal(price(s, choice), designs[choice].price)
+    const before = s.bank
     t.ok('a', 'buy', { choice })
+    assert.equal(before - s.bank, designs[choice].price)
   }
-  assert.equal(price(s, 'axe'), 0)
-  assert.equal(price(s, 'trap'), 10)
-  assert.match(t.send('b', 'buy', { choice: 'trap', price: 4 })!, /Price changed/)
-  assert.match(t.send('b', 'buy', { choice: 'trap', price: undefined })!, /Price changed/)
-  t.ok('b', 'buy', { choice: 'trap' })
+  assert.match(t.send('b', 'buy', { choice: 'trap', price: 10 })!, /Price changed/)
+  t.ok('b', 'buy', { choice: 'trap', price: undefined })
   const beforeUndo = s.bank
   t.ok('b', 'undo', { choice: 'ribbon' })
   assert.equal(s.bank, beforeUndo + 5)
-  assert.equal(price(s, 'trap'), 10)
-  assert.equal(price(s, 'fancy'), 4)
   t.ok('a', 'buy', { choice: 'fancy' })
   t.ok('a', 'undo', { choice: 'trap' })
-  assert.equal(s.bank, beforeUndo + 5 - 4 + 10)
-  assert.equal(price(s, 'ribbon'), 11)
+  assert.equal(s.bank, beforeUndo + 5 - 4 + 4)
   assert.match(t.send('b', 'buy', { choice: 'axe' })!, /Already owned/)
   for (const choice of designIds) {
     if (s.owned.includes(choice) || s.chosen[choice]) continue
-    const extra = s.designOrder.filter(Boolean).length < 17 ? 6 : 24
-    assert.equal(price(s, choice), designs[choice].price + extra)
+    const before = s.bank
     t.ok('a', 'buy', { choice })
+    assert.equal(before - s.bank, designs[choice].price)
   }
   assert.equal(s.bank, 0)
   assert.equal(s.score, 1)
   t.unanimous()
   assert.deepEqual(s.owned.slice().sort(), designIds.slice().sort())
-  assert.equal(s.designOrder.length, 23)
-  assert.equal(price(s, 'axe'), 0)
-  assert.equal(price(s, 'fancy'), 4)
-  assert.equal(price(s, 'ribbon'), 11)
-  assert.equal(price(s, 'shoes'), 37)
 })

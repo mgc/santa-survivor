@@ -142,21 +142,6 @@
   align-items: center;
   font-size: 1.44rem;
 }
-.night-head .bank {
-  position: relative;
-}
-#rates {
-  position: absolute;
-  right: 0;
-  top: 100%;
-  text-align: right;
-  white-space: nowrap;
-}
-#rates small {
-  display: block;
-  font: 500 max(11px, 0.67rem)/1.16 var(--sans);
-  color: var(--ice);
-}
 .night-head b {
   font-weight: 500;
 }
@@ -755,10 +740,6 @@
   }
 }
 @media (max-width: 690px) {
-  #rates {
-    white-space: normal;
-    width: 31vw;
-  }
   #branches {
     width: min(89vw, 62vh);
     top: 37%;

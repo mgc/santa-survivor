@@ -232,7 +232,7 @@ The crew starts with **Wooden toys, Basic paper and Axe**. A design gives the te
 
 Follow the lines from the center of the snowflake. Each node opens the next choices along its line. At a fork either path is available once the shared node and any listed requirements on other arms are unlocked.
 
-| Branch | Design and base point price | Requirement and effect |
+| Branch | Design and point price | Requirement and effect |
 |---|---|---|
 | Wrapping | Fancy paper 4 · Ribbon 5 · Gift bag 3 | Each branches from Basic paper. See [fold times and bonuses](#wrapping-paper-station). |
 | Toys | Mechanical toys 3 · Electronic toys 4 | Mechanical toys require Wooden toys and Pickaxe. Learn robots before consoles. |
@@ -261,7 +261,7 @@ Follow the lines from the center of the snowflake. Each node opens the next choi
 
 Any elf can propose a purchase or undo anyone’s choice **from tonight**. A proposal spends the displayed price and can satisfy a prerequisite immediately. Undo dependents first. Undo refunds the exact price. Starting designs and previous nights are permanent for this run.
 
-The first 11 paid designs cost the listed price, purchases 12–17 cost six more each, and purchases 18–23 cost 24 more each. Undo frees that price slot for the next purchase. If a teammate changes the price while another elf is choosing, review the new price before buying.
+Each design costs the listed price regardless of purchase order. Undo refunds the full price.
 
 Every edit clears ready votes. When every connected elf is ready, the choices lock in, unused points carry over and dawn begins. Recipes appear at existing stations. Physical equipment still needs to be crafted.
 

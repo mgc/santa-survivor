@@ -102,7 +102,7 @@ try {
     await waitFor(a, '[data-node="walk"].unaffordable .pin-state', '4')
     await a.page.locator('[data-node="sled"].locked .i-lock').waitFor()
     await a.page.locator('[data-node="mechanical"].locked .i-lock').waitFor()
-    assert.equal(await a.page.locator('#rates').textContent(), '')
+    assert.equal(await a.page.locator('#rates').count(), 0)
     assert.doesNotMatch(await a.page.innerText('#night-go'), /Anyone can undo|reset ready votes/)
     await waitFor(a, '#night-go', 'Ready for dawn')
     assert.equal(await a.page.getAttribute('[data-node="walk"]', 'aria-pressed'), 'true')

@@ -1,13 +1,5 @@
 import assert from 'node:assert/strict'
-import {
-  buyBlock,
-  designIds,
-  designs,
-  price,
-  pricing,
-  treeCost,
-  type Design,
-} from '../src/game/designs.ts'
+import { buyBlock, designIds, designs, treeCost, type Design } from '../src/game/designs.ts'
 import { isToy } from '../src/game/items.ts'
 import { demand, match, unmade } from '../src/game/orders.ts'
 import { budget } from '../src/game/planner.ts'
@@ -122,7 +114,7 @@ export function farm(crew: number, method: Method, surplus: number | number[] = 
   const unowned = designIds.filter((k) => !s.owned.includes(k))
   assert.equal(
     e.spent,
-    s.owned.reduce((n, k) => n + price(s, k), 0),
+    s.owned.reduce((n, k) => n + designs[k].price, 0),
   )
   assert.equal(e.spent + s.bank, s.score)
   const nightFour = {
@@ -219,22 +211,19 @@ function sample() {
     )
   }
   const prices = Object.fromEntries(designIds.map((k) => [k, designs[k].price]))
-  return { cost: treeCost(), prices, pricing: structuredClone(pricing), runs, stress }
+  return { cost: treeCost(), prices, runs, stress }
 }
 
 export function farmingReview() {
   const current = sample()
-  let former, flat
+  let former
   try {
-    for (const tier of pricing) tier.extra = 0
-    flat = sample()
     for (const k of designIds) designs[k].price = oldCosts[k] ?? designs[k].price
     former = sample()
   } finally {
     for (const k of designIds) designs[k].price = current.prices[k]
-    pricing.forEach((tier, i) => (tier.extra = current.pricing[i].extra))
   }
-  return { former, flat, current }
+  return { former, current }
 }
 
 // Learn both advanced families through ordinary production. Then do no

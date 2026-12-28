@@ -1,10 +1,6 @@
 import { keyHint } from './keys.ts'
 import {
   buyBlock,
-  nextDesign,
-  premium,
-  price,
-  pricing,
   designIds,
   designs,
   known,
@@ -152,7 +148,7 @@ function state(s: World, k: Design) {
   if (s.owned.includes(k)) return 'owned'
   if (s.chosen[k]) return 'tonight'
   if (designs[k].requires.some((id) => !known(s, id))) return 'locked'
-  return price(s, k) > s.bank ? 'unaffordable' : 'available'
+  return designs[k].price > s.bank ? 'unaffordable' : 'available'
 }
 
 type NodeState = ReturnType<typeof state>
@@ -186,24 +182,16 @@ function legend() {
   )
 }
 
-// The first suggestion can take the last slot at the current price.
-function reserveCost(s: World, id: Design) {
-  const designOrder = [...s.designOrder]
-  designOrder[nextDesign(s)] = id
-  return { ...s, designOrder, bank: s.bank - price(s, id) }
-}
 function mobilityPick(s: World) {
   return known(s, 'walk') ? 'sled' : 'walk'
 }
 function sledTip(s: World) {
   const id = mobilityPick(s)
   const chosen = known(s, 'sled')
-  const cost = price(s, id)
+  const cost = designs[id].price
   const tip =
     id === 'walk'
-      ? 'Unlock Walk faster first, then get the Sled for ' +
-        points(price(reserveCost(s, id), 'sled')) +
-        '.'
+      ? 'Unlock Walk faster first, then get the Sled for ' + points(designs.sled.price) + '.'
       : chosen
         ? 'Craft it tomorrow at the Workbench.'
         : cost > s.bank
@@ -234,12 +222,10 @@ function lastNightPicks(s: World) {
       (id) =>
         (designs[id].family === 'Weapons' || designs[id].family === 'Defenses') && !buyBlock(s, id),
     )
-    .sort((a, b) => price(s, b) - price(s, a))
+    .sort((a, b) => designs[b].price - designs[a].price)
 
-  // Reserve the recipe's slot when possible, including any price rise on the next purchase.
   if (toy) {
-    const afterToy = reserveCost(s, toy)
-    const pair = gear.find((id) => !buyBlock(afterToy, id))
+    const pair = gear.find((id) => designs[id].price + designs[toy].price <= s.bank)
     if (pair) return { gear: pair, toy }
   }
   return { gear: gear[0], toy }
@@ -256,7 +242,7 @@ function christmasEve(s: World, saving: number) {
       designs[id].name +
       '<b>' +
       (id === toy ? '−' + saving + ' toys · ' : '') +
-      points(price(s, id)) +
+      points(designs[id].price) +
       '</b></button>'
     )
   }
@@ -327,26 +313,11 @@ function tomorrow(s: World, crew: number) {
   )
 }
 
-function pricingNote(s: World) {
-  const i = nextDesign(s)
-  if (i < pricing[0].until - 2) return ''
-  const level = pricing.findIndex((tier) => i < tier.until)
-  if (level < 0) return '<small>All designs chosen.</small>'
-  const current = premium(i)
-  const next = pricing[level + 1]
-  const when = pricing[level].until + 1
-  const today = current
-    ? 'Prices include +' + current + ' points.'
-    : 'Base prices through design ' + (when - 1) + '.'
-  const change = next ? '<br>Design ' + when + ' onward · +' + next.extra + ' each.' : ''
-  return '<small class="rates">' + today + change + '</small>'
-}
-
 function preview(s: World, k: Design) {
   const d = designs[k],
     purchase = s.chosen[k],
     owned = s.owned.includes(k)
-  const quoted = price(s, k)
+  const quoted = designs[k].price
   const blocked = purchase ? undoBlock(s, k) : buyBlock(s, k)
   const name = owned
     ? 'Owned'
@@ -449,7 +420,7 @@ function frame(s: World) {
     '</span><h1 class="etching">Dream Upgrades</h1>' +
     '<div class="bank"><span>' +
     icon('star') +
-    '<b id="team-points"></b></span><div id="rates"></div></div></div>' +
+    '<b id="team-points"></b></span></div></div>' +
     '<div id="branches">' +
     nodes() +
     '</div>' +
@@ -509,16 +480,15 @@ export function snowflake(send: Send) {
       txt(btn, p.ready ? 'Ready · Undo' : 'Ready for dawn')
       btn.className = p.ready ? 'chosen' : 'gold'
     }
-    const status = selected + ' ' + s.bank + JSON.stringify([s.chosen, s.designOrder, crew.length])
+    const status = selected + ' ' + s.bank + JSON.stringify([s.chosen, crew.length])
     if (lastState === status) return
     lastState = status
     txt(el('#team-points'), s.bank + ' team ' + (s.bank === 1 ? 'point' : 'points'))
-    html(el('#rates'), pricingNote(s))
     txt(el('#central-points'), String(s.bank))
     for (const k of designIds) {
       const node = el('[data-node="' + k + '"]'),
         mode = state(s, k)
-      const cost = price(s, k)
+      const cost = designs[k].price
       const detail =
         mode === 'tonight'
           ? 'chosen by ' + s.chosen[k]

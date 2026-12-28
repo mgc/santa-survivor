@@ -154,7 +154,6 @@ test('a refund racing a snowflake purchase cancels only the broken branch on bot
     const synced = peer(commit(merged, projection, replica)).replica.s
     for (const s of [replica.s, synced]) {
       assert.deepEqual(s.chosen, { barricade: 'Red' })
-      assert.deepEqual(s.designOrder, ['barricade', null, null])
       assert.equal(s.bank, g.s.tally!.bank - 1)
     }
   }

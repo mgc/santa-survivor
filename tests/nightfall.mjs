@@ -173,7 +173,6 @@ try {
   // Leave a recipe available and enough points for a trap alongside it.
   t.change((s) => {
     s.owned = s.owned.filter((id) => id !== 'electronic')
-    s.designOrder = s.designOrder.filter((id) => id !== 'electronic')
     s.bank = 8
   })
   await skip()

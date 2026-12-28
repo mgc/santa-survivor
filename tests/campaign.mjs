@@ -34,7 +34,7 @@ import {
   walkTo,
   seconds,
 } from './journey.mjs'
-import { designs, buyBlock, price } from '../src/game/designs.ts'
+import { designs, buyBlock } from '../src/game/designs.ts'
 import { demand } from '../src/game/orders.ts'
 import { ingredients, emptyStock } from '../src/game/items.ts'
 import { recipes, crafts } from '../src/game/recipes.ts'
@@ -96,7 +96,6 @@ export function compare(d) {
       'orders',
       'owned',
       'chosen',
-      'designOrder',
       'bank',
       'tally',
     ]) {
@@ -482,7 +481,7 @@ async function decide(d, day, recovery) {
     const actor = day.purchases.length % 2 ? blue : red
     await buy(actor, id)
     await agree(d.crew, (a) => a.s.chosen[id] === actor.p.name)
-    day.purchases.push({ design: id, price: price(red.s, id), by: actor.p.name })
+    day.purchases.push({ design: id, price: designs[id].price, by: actor.p.name })
   }
   await shot(blue, 'plan-' + day.day)
   await red.page.click('[data-ready]')

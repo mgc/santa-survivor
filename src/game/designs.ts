@@ -132,38 +132,15 @@ export function hasBench(s: World) {
 export function known(s: World, d: Design) {
   return s.owned.includes(d) || Object.hasOwn(s.chosen, d)
 }
-// Paid designs share a price schedule. Hold the original position of each
-// purchase so an out-of-order undo never reprices somebody else's design.
-// Reuse the earliest free position before charging for a later one.
-export const pricing = [
-  { until: 11, extra: 0 },
-  { until: 17, extra: 6 },
-  { until: 23, extra: 24 },
-]
-export function nextDesign(s: World) {
-  const open = s.designOrder.indexOf(null)
-  return open === -1 ? s.designOrder.length : open
-}
-export function premium(position: number) {
-  return pricing.find((tier) => position < tier.until)?.extra ?? 0
-}
-export function price(s: World, d: Design) {
-  const base = designs[d].price
-  if (!base) return base
-  const position = s.designOrder.indexOf(d)
-  if (position < 0 && known(s, d)) return base
-  return base + premium(position < 0 ? nextDesign(s) : position)
-}
 export function treeCost() {
-  const paid = designIds.filter((k) => designs[k].price > 0)
-  return paid.reduce((sum, d, i) => sum + designs[d].price + premium(i), 0)
+  return designIds.reduce((sum, id) => sum + designs[id].price, 0)
 }
 export function buyBlock(s: World, d: Design) {
   if (s.owned.includes(d)) return 'Already owned'
   if (s.chosen[d]) return 'Chosen tonight by ' + s.chosen[d]
   const missing = designs[d].requires.filter((k) => !known(s, k))
   if (missing.length) return 'Requires ' + missing.map((k) => designs[k].name).join(' + ')
-  const n = price(s, d) - s.bank
+  const n = designs[d].price - s.bank
   return n > 0 ? 'Need ' + n + ' more point' + (n === 1 ? '' : 's') : undefined
 }
 export function undoBlock(s: World, d: Design) {
@@ -172,12 +149,6 @@ export function undoBlock(s: World, d: Design) {
   return children.length
     ? 'Undo ' + children.map((k) => designs[k].name).join(' and ') + ' first'
     : undefined
-}
-
-function removeChoice(s: World, d: Design) {
-  const position = s.designOrder.indexOf(d)
-  if (position >= 0) s.designOrder[position] = null
-  delete s.chosen[d]
 }
 
 // Two peers can each make a valid edit against the same window, one
@@ -189,13 +160,13 @@ export function refundInvalidChoices(s: World) {
   let invalid = orphan()
   if (!invalid || !s.tally) return
   while (invalid) {
-    removeChoice(s, invalid)
+    delete s.chosen[invalid]
     invalid = orphan()
   }
   // Either peer's balance may have won the merge. Use the bank at the
-  // bell and the original price slots of the remaining purchases.
+  // bell and subtract the remaining purchases.
   s.bank = s.tally.bank
-  for (const k of designIds) if (s.chosen[k]) s.bank -= price(s, k)
+  for (const k of designIds) if (s.chosen[k]) s.bank -= designs[k].price
   for (const p of Object.values(s.players)) p.ready = false
 }
 
@@ -205,15 +176,12 @@ export function edit(s: World, p: Elf, choice: string | undefined, undo: boolean
   const d = choice as Design
   const blocked = undo ? undoBlock(s, d) : buyBlock(s, d)
   if (blocked) return blocked
-  const cost = price(s, d)
+  const cost = designs[d].price
   if (undo) {
-    removeChoice(s, d)
+    delete s.chosen[d]
     s.bank += cost
   } else {
-    // Another elf may have bought the last design at the displayed price.
-    // A missing quote may only authorize the original list price.
-    if ((quote ?? designs[d].price) !== cost) return 'Price changed · check the new total'
-    s.designOrder[nextDesign(s)] = d
+    if (quote !== undefined && quote !== cost) return 'Price changed · check the new total'
     s.chosen[d] = p.name
     s.bank -= cost
   }

@@ -231,7 +231,6 @@ export type World = {
   bank: number
   tally: Tally | null
   owned: Design[]
-  designOrder: (Design | null)[]
   chosen: Partial<Record<Design, string>>
   sleds: Sled[]
   enemies: Enemy[]
@@ -275,7 +274,6 @@ export function newWorld(round = 0, difficulty: Difficulty = 'easy'): World {
     bank: 0,
     tally: null,
     owned: ['basic', 'wooden', 'axe'],
-    designOrder: [],
     chosen: {},
     sleds: [],
     enemies: [],

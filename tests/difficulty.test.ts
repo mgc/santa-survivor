@@ -4,7 +4,7 @@ import test from 'node:test'
 import { attackSpec, Battle, creature, spawnEnemy, wildlife } from '../src/game/combat.ts'
 import { crowDiveMs, crowPose } from '../src/game/crows.ts'
 import { bodyRadius } from '../src/game/damage.ts'
-import { hasBench, price } from '../src/game/designs.ts'
+import { hasBench, designs } from '../src/game/designs.ts'
 import { difficulties, difficultyRules } from '../src/game/difficulty.ts'
 import { dist } from '../src/game/geometry.ts'
 import { free } from '../src/game/movement.ts'
@@ -84,7 +84,7 @@ test('the shared workbench is solid on day one and teaches the axe for free, wit
   const { s, a } = t
   assert(hasBench(s))
   assert(!free(bench, 0.34, s))
-  assert.equal(price(s, 'axe'), 0)
+  assert.equal(designs.axe.price, 0)
   assert.equal(a.hand, null)
   assert(a.pack.every((item) => !item))
   t.by('a', bench)

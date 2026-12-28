@@ -36,7 +36,6 @@ function compare(view: World, world: World, tick: number) {
     'fold',
     'dropped',
     'owned',
-    'designOrder',
     'chosen',
     'bank',
     'tally',
