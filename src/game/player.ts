@@ -1,3 +1,4 @@
+import { neutralAngle } from './bow.ts'
 import type { Swing } from './duel.ts'
 import type { Vec } from './geometry.ts'
 import { isToy, type GearItem, type Item } from './items.ts'
@@ -43,6 +44,9 @@ export type Elf = Vec & {
   guardItem: number
   dodgeAt: number
   dodgeYaw: number
+  drawing: { at: number; item: number; crow?: number } | null
+  angle: number
+  shotPower: number
   fireAt: number
   boostAt: number
   chopAt: number
@@ -60,6 +64,7 @@ export function pin(p: Elf, trap: NonNullable<Elf['trap']>) {
   p.slip = null
   p.iceSteps = 0
   p.revive = null
+  p.drawing = null
   p.x = trap.x
   p.z = trap.z
   p.vx = p.vz = p.y = p.vy = 0
@@ -78,7 +83,7 @@ export function pickupCue(item: Item | null): Elf['useCue'] {
   return isToy(item) && item.wrap ? 'wrap' : 'handle'
 }
 
-export type Control = Vec & { yaw: number; coast?: boolean }
+export type Control = Vec & { yaw: number; angle?: number; coast?: boolean }
 export type Input = Control & { round: number; seq: number; useHeld?: boolean }
 export const keys = [
   'ready',
@@ -95,6 +100,9 @@ export const keys = [
   'ride',
   'push',
   'equip',
+  'draw',
+  'loose',
+  'lower',
   'click',
   'guard',
   'dodge',
@@ -111,6 +119,7 @@ export type Action = {
   round: number
   seq: number
   yaw: number
+  angle?: number
   choice?: string
   price?: number
   qty?: number
@@ -157,6 +166,9 @@ export function newElf(i: number, id = String(i)): Elf {
     guardItem: 0,
     dodgeAt: 0,
     dodgeYaw: 0,
+    angle: neutralAngle,
+    drawing: null,
+    shotPower: 0,
     fireAt: 0,
     boostAt: 0,
     chopAt: 0,

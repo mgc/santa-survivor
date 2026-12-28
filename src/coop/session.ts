@@ -59,9 +59,12 @@ export class Session {
         else if (type === 'reconnect') this.handlers.reconnect?.()
       }
       const url = import.meta.env.VITE_SYNC_URL || 'wss://subduction.sync.inkandswitch.com'
-      const practice = new URLSearchParams(location.search).has('practice')
+      const params = new URLSearchParams(location.search)
+      const practice = params.has('practice')
       addEventListener('pagehide', this.close, { once: true })
-      this.worker.postMessage({ room, id, url, practice, packageUrl })
+      const kit = params.has('shotgun') ? 'shotgun' : params.has('bow') ? 'bow' : undefined
+      const preset = kit && { kit, foe: params.get(kit) === 'crows' ? 'crows' : 'bear' }
+      this.worker.postMessage({ room, id, url, practice, packageUrl, preset })
     })
   }
 }

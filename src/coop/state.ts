@@ -280,6 +280,14 @@ export class Projection {
     // remember() on a remote read invalidates the key, including repairs.
     const encoded = JSON.stringify(draft)
     const next: Shared = encoded === this.encoded ? this.previous : JSON.parse(encoded)
+    // Replace the whole collection each round so a shot sent concurrently
+    // with a reset stays on the old map, even if it was empty here.
+    if (fresh) {
+      edits.push((doc) => {
+        doc.world.arrows = next.arrows
+      })
+      this.previous.arrows = next.arrows
+    }
     // A practice retry reuses the branch IDs. Give the new flock its
     // own list so a last shot from the previous round can't hit it.
     if (fresh && next.trial?.kind === 'crows') {
@@ -416,7 +424,8 @@ export class Projection {
     for (const k of ingredientIds) s.stock[k] = Math.max(0, doc.stock[k].value)
     const parked = Object.values(w.parked).sort((a, b) => a.id - b.id)
     Object.assign(s, w, { players, barrels, sleds: s.sleds, enemies, now, parked })
-    // Rooms saved before tree felling have only the original resource counts.
+    // Rooms created before archery or tree felling can lack these collections.
+    s.arrows = w.arrows ?? {}
     s.timber = w.timber ?? {}
     s.axeStrokes = w.axeStrokes ?? {}
     readSleds(s, w.sleds, doc.placed)

@@ -110,9 +110,9 @@ export function crowPose(c: Crow, at: number) {
 // Centre of the breast with one folded wing resting in the snow.
 export const restingHeight = 0.26
 
-export function crowFall(s: World, c: Crow, from: Vec): FallenCrow {
-  const p = crowPosition(c, s.now)
-  const prev = crowPosition(c, s.now - 40)
+export function crowFall(s: World, c: Crow, from: Vec, at = s.now): FallenCrow {
+  const p = crowPosition(c, at)
+  const prev = crowPosition(c, at - 40)
   const push = forward(bearing(from, p))
   // Keep some flight momentum under the drag of the wings. Settle short
   // of tree trunks and use the snow at the landing point on a slope.
@@ -135,5 +135,5 @@ export function crowFall(s: World, c: Crow, from: Vec): FallenCrow {
       break
     }
   }
-  return { kind: 'crow', id: c.id, at: s.now, flight: c, x, z, duration: duration * 1000 }
+  return { kind: 'crow', id: c.id, at, flight: c, x, z, duration: duration * 1000 }
 }

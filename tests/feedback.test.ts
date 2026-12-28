@@ -1,3 +1,4 @@
+import { drawTime } from '../src/game/bow.ts'
 import { beforeStep, MotionStream } from '../src/coop/motion.ts'
 import { replica } from './replica.ts'
 import assert from 'node:assert/strict'
@@ -123,11 +124,15 @@ test('Only health loss produces a spray, using the incoming direction and height
   assert(!hurt(s, a, 0, b))
   assert(!s.blood.length)
   a.y = 1.76
+  b.angle = 0.82
+  b.hand = { kind: 'bow', id: ++s.serial }
+  b.drawing = { at: s.now - drawTime, item: b.hand.id }
   fire(s, b, 'bow')
+  t.advance(65)
   assert.equal(a.hp, 89)
   assert.equal(s.blood.length, 1)
   const [, at, x, z, height, yaw, damage] = s.blood[0]
-  assert.deepEqual([at, x, z, height, Math.abs(yaw), damage], [s.now, 100, 700, 176, 314, 11])
+  assert.deepEqual([at, x, z, height, Math.abs(yaw), damage], [s.now, 100, 700, 176, 294, 11])
   assert(hurt(s, a, 250, b))
   assert(!hurt(s, a, 15, b))
   assert.equal(s.blood.length, 2)

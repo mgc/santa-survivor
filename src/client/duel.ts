@@ -1,3 +1,4 @@
+import { drawTime } from '../game/bow.ts'
 import { keyName } from './keys.ts'
 import {
   mittenDamage,
@@ -108,18 +109,20 @@ const wolfHints = {
   mittens: 'Land two slaps together with a friend to interrupt a bite.',
 }
 function hint(kind: (typeof trials)[number], kit: PracticeKit) {
-  if (kind === 'crows' && (kit === 'bow' || kit === 'shotgun'))
+  if (kind === 'crows' && kit === 'bow')
+    return 'Hold to draw. Aim near a crow. A green ring leads its flight. Release to shoot, or dodge three dives.'
+  if (kind === 'crows' && kit === 'shotgun')
     return 'Shoot crows or avoid their dives to score three points. Aim toward a bird and fire.'
   if (kind === 'crows')
     return melee(kit)
       ? 'Avoid three dives. When the wings fold, dodge, jump or raise your weapon.'
       : 'Avoid three dives. Watch for the wings to fold, then dodge or jump.'
   if (kind === 'santa' && kit === 'bow')
-    return 'Land 40 arrows to drive Santa back. Stay clear of the coal and move between shots.'
+    return 'Land 20 fully drawn arrows to drive Santa back. Stay clear of the coal and move between shots.'
   if (kind === 'santa' && kit === 'shotgun')
     return 'Land 20 blasts to drive Santa back. Dodge his sweep and jump the stomp while reloading.'
   if (kit === 'bow')
-    return 'Aim with the mouse. Arrows hit the first target in line. Dodge while you draw again.'
+    return 'Hold left mouse or C to draw. Release when the ring turns gold for a hard hit. Right-click cancels.'
   if (kit === 'shotgun')
     return 'Get within 8.6 m. The spread hits everyone in front of you. Dodge while you reload.'
   if (kit === 'grenade')
@@ -246,12 +249,16 @@ export function practice(send: (msg: object) => void) {
       else if (dodging(p, now)) stance = 'Dodge'
       else if (p.swingAt && now - p.swingAt < mittenDelay) stance = 'Slap'
       else if (p.melee && now - p.fireAt < recovery(p.melee)) stance = 'Swing'
-      else if (reloading) stance = kit === 'bow' ? 'Drawing' : 'Reloading'
+      else if (p.drawing) stance = now - p.drawing.at >= drawTime ? 'Full draw' : 'Drawing'
+      else if (reloading) stance = kit === 'bow' ? 'Nocking' : 'Reloading'
       else stance = 'Ready'
     }
     txt(el('#practice .duel-vitals small'), stance)
     const event = s.flashes.findLast(
-      (f) => (f.victimId === p.id || f.kind === 'teamSlap') && now - f.at < 365,
+      (f) =>
+        f.kind !== 'arrowHit' &&
+        (f.victimId === p.id || f.kind === 'teamSlap') &&
+        now - f.at < 365,
     )
     const words = {
       parry: 'Parry!',
@@ -289,7 +296,16 @@ export function practice(send: (msg: object) => void) {
       if (kit === 'mittens')
         attack = `<kbd>${keyName('F')}</kbd> Slap` + cooldown(p.swingAt, mittenDelay)
       else {
-        const action = ranged ? 'Shoot' : kit === 'grenade' ? 'Throw' : 'Strike'
+        const action =
+          kit === 'bow'
+            ? p.drawing
+              ? 'Release to shoot'
+              : 'Hold to draw'
+            : ranged
+              ? 'Shoot'
+              : kit === 'grenade'
+                ? 'Throw'
+                : 'Strike'
         attack = `<kbd>Click</kbd> / <kbd>${keyName('C')}</kbd> ` + action
         if (reloading) attack += cooldown(p.fireAt, weaponStats[kit].cooldown)
       }
@@ -299,7 +315,11 @@ export function practice(send: (msg: object) => void) {
       [
         `<kbd>${keyName('WASD')}</kbd> Move`,
         attack,
-        melee(kit) ? '<kbd>RMB</kbd> Guard' + cooldown(p.guardAt, guardDelay) : '',
+        kit === 'bow'
+          ? '<kbd>RMB</kbd> Cancel'
+          : melee(kit)
+            ? '<kbd>RMB</kbd> Guard' + cooldown(p.guardAt, guardDelay)
+            : '',
         `<kbd>${keyName('Shift')}</kbd> Dodge` + cooldown(p.dodgeAt, dodgeDelay),
         progress ? `<kbd>${keyName('Space')}</kbd> Jump` : '',
         active ? '<kbd>R</kbd> Reset' : '<kbd>←</kbd> <kbd>→</kbd> Encounter',

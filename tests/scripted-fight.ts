@@ -1,3 +1,4 @@
+import { drawTime } from '../src/game/bow.ts'
 import { bearing, clamp, diff, dist, forward, type Vec } from '../src/game/geometry.ts'
 import { mittenDelay } from '../src/game/duel.ts'
 import { tune } from '../src/game/rules.ts'
@@ -181,7 +182,11 @@ export function fight(t: Trial, limit = 750, hold = 0) {
             dist(p, target) < weaponStats[weapon].range &&
             s.now - p.fireAt >= weaponStats[weapon].cooldown
           ) {
-            t.send(p.id, 'click', {}, yaw)
+            if (weapon === 'bow') {
+              if (!p.drawing) t.send(p.id, 'draw', {}, yaw)
+              else if (s.now - p.drawing.at >= drawTime) t.send(p.id, 'loose', {}, aim)
+              else continue
+            } else t.send(p.id, 'click', {}, yaw)
             presses++
           }
         } else if (s.now - p.swingAt >= mittenDelay) {

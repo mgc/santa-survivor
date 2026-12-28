@@ -7,6 +7,9 @@ import { Shift } from '../src/game/shift.ts'
 import { spawnEnemy } from '../src/game/combat.ts'
 import { perched } from '../src/game/crows.ts'
 import { strike } from '../src/game/damage.ts'
+import { launch } from '../src/game/bow.ts'
+import { Practice } from '../src/game/practice.ts'
+import { practiceKits } from '../src/game/duel.ts'
 import { edit } from '../src/game/designs.ts'
 import { newElf } from '../src/game/player.ts'
 import { timberSites, timberPose, alongBole } from '../src/game/timber.ts'
@@ -37,6 +40,35 @@ function commit(doc: A.Doc<GameDoc>, projection: Projection, game: Shift) {
     for (const edit of edits) edit(d)
   })
 }
+
+test('starting practice at the same time a guest picks the shotgun keeps the chosen weapon', () => {
+  const host = new Practice(),
+    guest = new Practice()
+  host.reset(false)
+  for (const id of ['red', 'blue']) {
+    host.shift.join(id, 100)
+    host.outfit(id)
+  }
+  const red = new Projection(),
+    blue = new Projection()
+  const start = A.from(createDoc(host.shift, 'red'), { actor: 'ff' })
+  red.remember(host.shift)
+  blue.read(guest.shift, start, 100, true)
+  const round = host.shift.s.round
+  guest.shift.s.serial = 1000
+  guest.command('blue', { round, kit: practiceKits.indexOf('shotgun') })
+  host.command('red', { round, start: true })
+  const picking = commit(A.clone(start, { actor: '01' }), blue, guest.shift)
+  const playing = commit(start, red, host.shift)
+  const merged = A.merge(playing, picking)
+  for (const [projection, practice] of [[red, host], [blue, guest]] as const) {
+    projection.read(practice.shift, merged, 103)
+    const s = practice.shift.s
+    assert.equal(s.drill, 'live')
+    assert.equal(s.trial?.kits.blue, 'shotgun')
+    assert.equal(s.players.blue.hand?.kind, 'shotgun')
+  }
+})
 
 test('moving characters and a carried barrel produce no document operations', () => {
   const g = room(),
@@ -96,6 +128,25 @@ test('concurrent damage and stock changes add up and a dead enemy stays gone', (
   assert.equal(replica.s.enemies.length, 0)
   assert.equal(replica.s.stock.wood, g.s.stock.wood + 4)
   assert.equal(Object.values(result.enemies)[0].damage.value, 98)
+})
+test('an arrow released as another player resets cannot enter the next fight', () => {
+  const base = A.from(createDoc(room(), 'red'))
+  const { replica, projection } = peer(base)
+  const s = replica.s
+  const a = launch(s, s.players.blue, s.now)
+  a.id = ++s.serial
+  s.arrows[a.id] = a
+  const shot = commit(A.clone(base), projection, replica)
+  const retry = peer(base)
+  retry.replica.s.round++
+  const reset = commit(A.clone(base), retry.projection, retry.replica)
+  for (const [first, second] of [
+    [shot, reset],
+    [reset, shot],
+  ]) {
+    const merged = A.merge(A.clone(first), A.clone(second))
+    assert.deepEqual(peer(merged).replica.s.arrows, {})
+  }
 })
 test('a concurrent takeoff cannot bring shot crows back or carry a kill into a retry', () => {
   const g = room()

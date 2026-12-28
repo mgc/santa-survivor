@@ -2,6 +2,7 @@ import { Repo, Presence, isValidDocumentId } from '@automerge/automerge-repo'
 import { MemoryStorageAdapter, SubductionBackend } from '@automerge/automerge-repo-subduction'
 import { WebSocketNetworkAdapter } from '@automerge/automerge-repo-subduction-network-websocket'
 import { Shift } from '../game/shift.ts'
+import { practiceKits } from '../game/duel.ts'
 import { Practice } from '../game/practice.ts'
 import { tune } from '../game/rules.ts'
 import { spawn } from '../game/yard.ts'
@@ -15,6 +16,7 @@ export type Join = {
   id: string
   practice: boolean
   packageUrl?: string
+  preset?: { kit: 'bow' | 'shotgun'; foe: 'bear' | 'crows' }
 }
 export type Command =
   | { type: 'input'; data: Input }
@@ -26,7 +28,7 @@ const timeout = 5000
 // One independent simulation, document replica and presence session per player.
 // The worker owns the message port, while this module owns the network lifecycle.
 export async function openPeer(
-  { room, id, url, practice, packageUrl }: Join,
+  { room, id, url, practice, packageUrl, preset }: Join,
   send: (type: string, data?: unknown) => void,
   game = new Shift(),
   gameClock = clock,
@@ -49,6 +51,11 @@ export async function openPeer(
       }
       game.join(id, now())
       if (practice) drill.outfit(id)
+      if (practice && preset) {
+        drill.command(id, { round: game.s.round, foe: preset.foe })
+        game = drill.shift
+        drill.command(id, { round: game.s.round, kit: practiceKits.indexOf(preset.kit) })
+      }
     }
     const handle = isValidDocumentId(room)
       ? await repo.find<GameDoc>(room)

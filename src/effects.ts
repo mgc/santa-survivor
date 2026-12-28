@@ -1,3 +1,4 @@
+import { drawTime } from './game/bow.ts'
 import * as T from 'three'
 import { clamp, dist, type Vec } from './game/geometry.ts'
 import { type Elf } from './game/player.ts'
@@ -6,6 +7,8 @@ import { projectiles, type World } from './game/world.ts'
 import { mill, chest, tree, wrap } from './game/yard.ts'
 import { attackSpec, coalFlight, santaTempo } from './game/combat.ts'
 import { timberEffects } from './timber-effects.ts'
+import { rackDelay } from './game/shotgun.ts'
+import { shotgunEffects } from './shotgun.ts'
 import { audio, screams } from './audio.ts'
 import { tallyCues } from './client/tally-timing.ts'
 import { elevation } from './game/terrain.ts'
@@ -16,6 +19,7 @@ import { live } from './game/world.ts'
 export function effects(s: T.Scene) {
   const sounds = audio()
   const timber = timberEffects(s, sounds)
+  const shotgun = shotgunEffects(s)
   // Use the short crack at the start of the coal recording and the tearing
   // part of the wrapping sound. The swing itself plays even on a miss.
   function cut(weapon: Melee, vol: number, pitch: number, side: number) {
@@ -120,6 +124,7 @@ export function effects(s: T.Scene) {
     reset(dawn: boolean) {
       silenceWarning()
       sounds.reset(dawn)
+      shotgun.reset()
       age.fill(0)
       events.clear()
       health.clear()
@@ -272,6 +277,14 @@ export function effects(s: T.Scene) {
         for (const p of people) {
           const vol = close(p),
             y = elevation(p.x, p.z) + p.y
+          if (changed('draw' + p.i, p.drawing?.at ?? 0) && p.drawing)
+            sounds.play('timber-strain', 0.28 * vol, 1.7, pan(p), 0, 0.05, 0.42)
+          if (
+            changed('taut' + p.i, p.drawing && now - p.drawing.at >= drawTime ? p.drawing.at : 0) &&
+            p.drawing &&
+            now - p.drawing.at >= drawTime
+          )
+            sounds.play('clack', 0.19 * vol, 1.58, pan(p), 0, 0, 0.15)
           const hp = health.get(p.i) ?? 100
           health.set(p.i, p.hp)
           // Use the confirmed fall time so replaying a predicted step
@@ -568,6 +581,28 @@ export function effects(s: T.Scene) {
           case 'snow':
             sounds.play('timber-snow', 0.52 * vol, 1.3 * jitter, side, 0, 0, 0.54)
             break
+          case 'shotgun': {
+            const gain = close(f.from),
+              direction = pan(f.from)
+            sounds.play('shotgun', 0.71 * gain, jitter * 0.94, direction)
+            sounds.play('rack', 0.59 * gain, 0.94, direction, rackDelay / 1000)
+            shotgun.fire(state, f, now)
+            break
+          }
+          case 'bow': {
+            const power = f.shotPower ?? 1
+            sounds.play(
+              'bow',
+              (0.23 + 0.51 * power) * close(f.from),
+              1.32 - 0.42 * power,
+              pan(f.from),
+            )
+            break
+          }
+          case 'arrowHit':
+            sounds.play('arrow-hit', (0.53 + 0.42 * (f.shotPower ?? 1)) * vol, jitter, side)
+            if (!f.damage) burst(f.x, y + (f.height ?? 0), f.z, 9, 0.74)
+            break
           case 'hit':
             // A single shot or blast can produce several impact flashes.
             burst(f.x, y + (f.height ?? 0.68), f.z, 16, 1.67)
@@ -576,8 +611,6 @@ export function effects(s: T.Scene) {
             const clip = {
               wood: 'chop',
               ore: 'strike',
-              bow: 'bow',
-              shotgun: 'shot',
               turret: 'shot',
               revive: 'wisp',
             } as const
@@ -591,6 +624,7 @@ export function effects(s: T.Scene) {
           }
         }
       }
+      shotgun.update(now)
       for (let i = 0; i < count; i++) {
         const k = i * 3
         if (age[i] <= 0) {

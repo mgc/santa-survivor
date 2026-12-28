@@ -1,3 +1,5 @@
+import { arrows } from './archery.ts'
+import { launch, releasedArrow } from './game/bow.ts'
 import { logRise } from './game/timber.ts'
 import { reactions } from './faces/reactions.ts'
 import { lobbyPortrait } from './lobby.ts'
@@ -59,6 +61,7 @@ export async function build(
   const flock = crows(scene, m)
   const assaultFX = assault(scene)
   const blast = blastPreview(scene)
+  const shafts = arrows(scene, m.shadows)
   const inFlight = thrownItems(scene, m)
   const powderFX = powder(scene)
   const endings = finales(scene, m)
@@ -151,8 +154,9 @@ export async function build(
       } else m.wall.copy(camera.wall)
       environment.update(s, actors, now, dt, camera)
       m.shadows.begin(camera.position.x, camera.position.z)
-      enemies(s, now, dt, me, cinema)
-      flock(s, now, me, !!cinema)
+      const mounts = enemies(s, now, dt, me, cinema)
+      const birds = flock(s, now, me, !!cinema)
+      shafts(s, now, mounts, birds)
       blast(s, me)
       inFlight(s, now)
       const boss = s.phase === 'siege' ? s.enemies.find((e) => e.kind === 'santa') : undefined
@@ -189,9 +193,13 @@ export async function build(
           toss?.releaseAt,
           waiting,
           logLift,
+          item?.kind === 'bow' ? releasedArrow(s, p, now) ?? launch(s, p, now) : undefined,
+          item?.kind === 'shotgun' && now - p.fireAt < 380
+            ? s.flashes.findLast((f) => f.spread && f.at === p.fireAt && f.victimId === p.id)?.spread
+            : undefined,
         )
         rig.face?.apply(perform[p.i](s, p, actors, now))
-        if (item) props.inHand(item, rig.load)
+        if (item && item.kind !== 'bow') props.inHand(item, rig.load)
       }
       if (live(s) || s.blood.length) trail.update(s, now, dt)
       props.finish()

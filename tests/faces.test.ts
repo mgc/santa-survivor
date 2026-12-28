@@ -1,3 +1,4 @@
+import { drawTime } from '../src/game/bow.ts'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { Vector3, type BufferAttribute } from 'three'
@@ -308,7 +309,13 @@ test('Only the finishing player smirks, including chain reactions and a falling 
     targetId: a.id,
   })
   assert(danger(s, a, s.now)?.urgent)
+  Object.assign(a, { hp: 100, knock: null, x: spot.x, z: spot.z + 1.1 })
+  a.yaw = -0.2
+  a.angle = 0.035
+  a.hand = { kind: 'bow', id: ++s.serial }
+  a.drawing = { at: s.now - drawTime, item: a.hand.id }
   fire(s, a, 'bow')
+  t.advance(32)
   assert.equal(s.corpses.at(-1)?.kind, 'crow')
   assert.equal(s.corpses.at(-1)?.by, a.id)
 })

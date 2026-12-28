@@ -176,6 +176,7 @@ export function monitorAudio(survey = false) {
     const event = {
       name,
       rate,
+      delay: Math.max(0, (args[0] ?? 0) - this.context.currentTime),
       state: this.context.state,
       at: Date.now(),
       loop: this.loop,

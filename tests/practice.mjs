@@ -1,7 +1,9 @@
+import { drawTime } from '../src/game/bow.ts'
 import { browserGame } from './browser-game.mjs'
 import { agree, assert, dist, driver, fit, key, keys, look, shot, until } from './driver.mjs'
 import { practiceKits, melee } from '../src/game/duel.ts'
 import { craftedWeapons } from '../src/game/items.ts'
+import { shotgun } from '../src/game/shotgun.ts'
 
 const game = await browserGame({ practice: true })
 const d = await driver(game, { audio: true })
@@ -18,6 +20,27 @@ try {
   const reset = async () => {
     await key(red, 'r')
     await stage('ready')
+  }
+  async function soundsThrough(start, last) {
+    const events = await page.waitForFunction(
+      ([start, last]) => {
+        const names = window
+          .readCues()
+          .slice(start)
+          .map((s) => s.name)
+        return names.includes(last) && names
+      },
+      [start, last],
+      { timeout: 3000 },
+    )
+    return events.jsonValue()
+  }
+  async function checkArrow(start) {
+    const sounds = await soundsThrough(start, 'arrow-hit')
+    assert.deepEqual(
+      sounds.filter((name) => ['bow', 'arrow-hit', 'wallop', 'step'].includes(name)),
+      ['bow', 'arrow-hit'],
+    )
   }
 
   await selected('axe')
@@ -55,7 +78,7 @@ try {
     sword: 18,
     cane: 8,
     mittens: 2,
-    bow: 24,
+    bow: 48,
     shotgun: 54,
     grenade: 144,
     pickaxe: 14,
@@ -75,7 +98,11 @@ try {
     }
     const before = await page.evaluate(() => window.readCues().length)
     if (kit === 'shotgun') await page.mouse.click(640, 360)
-    else await key(red, 'c')
+    else if (kit === 'bow') {
+      await page.keyboard.down('c')
+      await until(() => red.p.drawing && red.s.now - red.p.drawing.at >= drawTime)
+      await page.keyboard.up('c')
+    } else await key(red, 'c')
     if (kit === 'grenade') {
       await until(() => red.s.grenades.some((g) => red.s.now >= g.releaseAt))
       assert.equal(red.p.hand, null)
@@ -85,30 +112,38 @@ try {
     await until(() => red.s.trial.score > 0, 2000, kit + ' missed')
     assert.equal(red.s.trial.score, damage[kit])
     if (melee(kit)) {
-      await page.waitForFunction(
-        (start) =>
-          window
-            .readCues()
-            .slice(start)
-            .some((s) => s.name === 'wrap'),
-        before,
-      )
-      const sounds = await page.evaluate(
-        (start) =>
-          window
-            .readCues()
-            .slice(start)
-            .map((s) => s.name),
-        before,
-      )
+      const sounds = await soundsThrough(before, 'wrap')
       assert(sounds.includes('cinder'))
       assert(!sounds.some((k) => ['chop', 'slap', 'wallop'].includes(k)))
     } else if (kit === 'bow' || kit === 'shotgun') {
       await page
         .locator('.duel-vitals small')
-        .filter({ hasText: kit === 'bow' ? 'Drawing' : 'Reloading' })
+        .filter({ hasText: kit === 'bow' ? 'Nocking' : 'Reloading' })
         .waitFor()
       await shot(red, kit)
+      if (kit === 'bow') {
+        await checkArrow(before)
+        await reset()
+        await start()
+        await look(red, 1.1, 190)
+        const ground = await page.evaluate(() => window.readCues().length)
+        await key(red, 'c')
+        await checkArrow(ground)
+        assert.equal(red.s.trial.score, 0)
+        assert(Object.values(red.s.arrows).some((a) => a.impact && !a.impact.enemy))
+        console.log('✓ One arrow impact after each release on the bear and on snow')
+      } else {
+        await soundsThrough(before, 'rack')
+        const cues = await page.evaluate((start) => window.readCues().slice(start), before)
+        const gun = cues.filter((c) => ['shot', 'shotgun', 'rack'].includes(c.name))
+        assert.deepEqual(
+          gun.map((c) => c.name),
+          ['shotgun', 'rack'],
+        )
+        assert(gun[0].delay < 0.01 && gun[1].delay > 0.4)
+        assert(gun[1].delay + gun[1].seconds / gun[1].rate < shotgun.cooldown / 1000)
+        console.log('✓ One shotgun blast and one delayed pump cycle before the next shot')
+      }
     } else if (kit === 'grenade') {
       assert.equal(red.p.hand, null)
       await stage('won')
@@ -141,8 +176,10 @@ try {
   await agree(d.crew, (a) => a.s.trial.kind === 'minion' && geared(a))
   await start()
   await key(red, '8')
-  await key(red, 'c')
-  await agree(d.crew, (a) => geared(a) && a.s.enemies[0]?.hp === 24)
+  await page.keyboard.down('c')
+  await until(() => red.p.drawing && red.s.now - red.p.drawing.at >= 650)
+  await page.keyboard.up('c')
+  await agree(d.crew, (a) => geared(a) && a.s.enemies[0]?.hp < 48 && a.s.enemies[0]?.hp > 0)
   await key(blue, 'c')
   await stage('won')
   await reset()
@@ -153,11 +190,20 @@ try {
 
   await page.click('[data-foe=crows]')
   await agree(d.crew, (a) => a.s.trial.kind === 'crows' && geared(a))
-  await page.locator('.duel-actions').filter({ hasText: 'Shoot' }).waitFor()
+  await page.locator('.duel-actions').filter({ hasText: 'Hold to draw' }).waitFor()
   for (const shooter of [red, blue]) {
     await start()
-    // Both seats start facing the centre perch. Shoot before the flock scatters.
-    await key(shooter, 'c')
+    // Aim up and to the left. Use only the visible ring to time the
+    // release, with no access to flight coordinates or future positions.
+    if (shooter === red) {
+      const before = await page.evaluate(() => window.readCues().length)
+      await page.mouse.move(640, 410)
+      await page.mouse.down()
+      await page.mouse.move(443, 166, { steps: 18 })
+      await page.waitForSelector('#dot.archery.full.tracking')
+      await page.mouse.up()
+      await checkArrow(before)
+    } else await key(shooter, 'c')
     await agree(
       d.crew,
       (a) => a.s.crows.length === 2 && a.s.trial.score === 1 && a.s.corpses.length === 1,
@@ -170,8 +216,21 @@ try {
     for (const a of d.crew)
       assert.deepEqual(
         a.s.crows.map((c) => c.id),
-        [0, 2],
+        shooter === red ? [1, 2] : [0, 2],
       )
+    if (shooter === red) {
+      // Keep the same aim. The two remaining birds will cross it in turn.
+      for (const remaining of [1, 0]) {
+        const before = await page.evaluate(() => window.readCues().length)
+        await page.keyboard.down('c')
+        await page.waitForSelector('#dot.archery.full.tracking', { timeout: 11000 })
+        await page.keyboard.up('c')
+        await checkArrow(before)
+        await agree(d.crew, (a) => a.s.crows.length === remaining)
+      }
+      await stage('won')
+      console.log('✓ Three shots on the green ring cleared all three crows on both clients')
+    }
     await reset()
     await agree(
       d.crew,

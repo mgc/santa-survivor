@@ -1,0 +1,39 @@
+{
+  "source": "Real-time gameplay in shotgun practice. Game audio on. Music off. Reset cut.",
+  "gainDb": 2,
+  "seconds": 11.36,
+  "cuts": [
+    {
+      "time": 0,
+      "length": 6.8,
+      "shot": "first",
+      "player": "red",
+      "videoSeek": 5.93,
+      "soundSeek": 1.254
+    },
+    {
+      "time": 6.8,
+      "length": 4.56,
+      "shot": "bird",
+      "player": "red",
+      "videoSeek": 14.036,
+      "soundSeek": 9.36
+    }
+  ],
+  "run": {
+    "marks": {
+      "bear": 1798418395014,
+      "bearEnd": 1798418401809,
+      "birds": 1798418403120,
+      "birdsEnd": 1798418407692
+    },
+    "shotTimes": [
+      1798418395623,
+      1798418397791,
+      1798418399897,
+      1798418403551,
+      1798418405558
+    ],
+    "errors": []
+  }
+}

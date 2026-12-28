@@ -18,7 +18,7 @@ export function posts(b: Vec & { yaw: number }): Vec[] {
 export function barrierGap(p: Vec, b: Defense) {
   return Math.min(...posts(b).map((v) => dist(p, v))) - 0.48
 }
-function solid(b: Obstacle, s?: World) {
+export function solid(b: Obstacle, s?: World) {
   if (b.site === 'snowballs' && s?.drill) return false
   return b.site !== 'bench' || !s || hasBench(s)
 }
@@ -102,7 +102,7 @@ export function speed(p: Elf, s?: World) {
   }
   if (p.hand?.kind === 'barrel') k *= 0.87
   else if (p.hand?.kind === 'bundle') k *= 1 - 0.033 * p.hand.items.length
-  return tune.speed * k
+  return tune.speed * k * (p.drawing ? 0.65 : 1)
 }
 
 function slide(p: Elf, moving: boolean, slippery: boolean, dt: number, now: number) {
@@ -200,6 +200,7 @@ export function walk(
     p.iceSteps = 0
     p.slip = { at: now }
     p.revive = null
+    p.drawing = null
     p.face = angle(p.vx, p.vz)
     p.melee = null
     p.impactAt = p.guardItem = 0

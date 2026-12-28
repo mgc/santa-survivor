@@ -8,6 +8,10 @@ Open `graphics/index.html` locally to use the slider and frame plots. Keep the d
 
 [Sled steering and downhill glide](sled/steering.mp4) compares the same steering taps before and after the change, follows a loaded sled down Timber Run from both driving positions and compares them on level snow. See the [measurements and controls](sled/README.md).
 
+[Bow practice](bow/bow-demo.mp4) shows a short draw, full draws against the bear, two arrows lodged in the snow and three hits on flying crows. The recording runs at game speed with game effects audible and music off. [Cut timings](bow/bow-demo.json) give the three takes. Try them in the [practice room](../docs/README.md#combat-practice).
+
+[Shotgun practice](shotgun/shotgun-demo.mp4) shows the spread, recoil and pump action against the bear and crows. The [cut timings](shotgun/shotgun-demo.json) cover both encounters.
+
 [Small trees and landing sounds](timber/small-trees.mp4) follows two players through a four-stick harvest, a birch and fir landing, a tall tree for comparison and a rescue. Each camera uses its player's stereo game audio at the same playback level. See the [recording details](timber/small-trees.json) or the [three-player timber run](timber/tree-felling.mp4).
 
 The workshop screenshot shows the upgraded building. The yard and siege frames come from the six-player performance check. Run the commands below from the repository root after `pnpm build`. Their default outputs live under `.work/`, so running tests leaves these references intact.

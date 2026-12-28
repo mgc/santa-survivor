@@ -1,3 +1,4 @@
+import { drawTime } from '../src/game/bow.ts'
 import { browserGame } from './browser-game.mjs'
 // Real clicks and pointer lock in the built app. Only the private room
 // fixture sets up positions, gear and an approaching wolf.
@@ -174,7 +175,19 @@ try {
     await until(() => red.p.hand?.kind === item)
     await until(() => red.s.now - red.p.fireAt >= weaponStats[item].cooldown + 50)
     aim()
-    await tap()
+    if (item === 'bow') {
+      const at = red.p.fireAt
+      await r.mouse.down()
+      await until(() => red.p.drawing)
+      await r.mouse.down({ button: 'right' })
+      await r.mouse.up({ button: 'right' })
+      await r.mouse.up()
+      await until(() => !red.p.drawing)
+      assert.equal(red.p.fireAt, at)
+      await r.mouse.down()
+      await until(() => red.p.drawing && red.s.now - red.p.drawing.at >= drawTime)
+      await r.mouse.up()
+    } else await tap()
     await held(true)
     expected -= (swings[item] ?? weaponStats[item]).damage
     await until(() => wolf.hp === expected)

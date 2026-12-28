@@ -116,8 +116,10 @@ function bird(scene: T.Scene, m: Models, paint: T.Material) {
     return { side, shoulder, arm, fan }
   })
   root.visible = false
+  const inverse = new T.Quaternion()
   return {
     root,
+    inverse,
     pose(c: Crow, now: number, fall?: FallenCrow) {
       const age = fall ? Math.max(0, now - fall.at) : 0
       // Begin at the exact wing and head pose on the frame of impact.
@@ -126,6 +128,7 @@ function bird(scene: T.Scene, m: Models, paint: T.Material) {
       root.visible = true
       root.position.set(p.x, elevation(p.x, p.z) + p.y, p.z)
       root.rotation.set(p.pitch, -p.yaw, -p.bank, 'YXZ')
+      if (fall) inverse.copy(root.quaternion).invert()
 
       const t = now * 0.001 + c.id * 2.363
       const elapsed = now - c.start
@@ -252,12 +255,13 @@ export function crows(scene: T.Scene, m: Models) {
     for (const update of perches) update(s, now)
     for (const b of flock) b.root.visible = false
     mist()
-    if (cinema || dist(me, timber) > 62) return
+    if (cinema || dist(me, timber) > 62) return flock
     for (const body of s.corpses)
       if (body.kind === 'crow') flock[body.id].pose(body.flight, now, body)
     for (const c of s.crows) {
       flock[c.id].pose(c, now)
       if (c.mode === 'dive') mist(c, now)
     }
+    return flock
   }
 }

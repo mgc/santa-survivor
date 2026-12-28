@@ -227,7 +227,8 @@ test('every crafted weapon lights one fuse and leaves time to run', () => {
     const distance = kind === 'grenade' ? 9 : kind === 'bow' || kind === 'shotgun' ? 7 : 1.5
     t.by('a', powder, -distance, 0)
     a.hand = { kind, id: ++s.serial }
-    t.ok('a', 'click')
+    if (kind === 'bow') t.shoot()
+    else t.ok('a', 'click')
     if (kind === 'grenade') {
       assert.equal(powder.explodeAt, undefined)
       t.game.advance(s.grenades[0].explodeAt)
@@ -260,14 +261,18 @@ test('competing hits never reset a fuse and the shared fuse survives flash expir
   a.hand = { kind: 'bow', id: ++s.serial }
   const { sync, join } = replica(t.game)
   const stream = new MotionStream()
-  t.ok('b', 'f')
-  t.ok('a', 'click', {}, a.yaw, 100)
+  t.ok('a', 'draw')
+  t.ok('a', 'loose', {}, a.yaw, 1500)
+  t.ok('b', 'f', {}, b.yaw, 100)
+  t.advance(100)
   const due = s.now + tune.barrelFuse
   assert.equal(sync().barrels[0].explodeAt, due)
   assert.equal(join().barrels[0].explodeAt, due)
   t.advance(tune.windup - 100)
   assert.equal(s.flashes.filter((f) => f.kind === 'fuse').length, 1)
-  t.ok('a', 'click', {}, a.yaw, 1_200)
+  t.ok('a', 'draw', {}, a.yaw, 200)
+  t.ok('a', 'loose', {}, a.yaw, 770)
+  t.advance(270)
   assert(!s.flashes.some((f) => f.kind === 'fuse'))
   assert.equal(slapTarget(b, s), undefined)
   t.advance(700)
@@ -328,7 +333,7 @@ test('a barricade stops a shot, claws and the blast that finally breaks it', () 
   s.defenses.push(wall)
   t.by('a', powder, -6, 0)
   a.hand = { kind: 'bow', id: ++s.serial }
-  t.ok('a', 'click')
+  t.shoot()
   assert.equal(powder.explodeAt, undefined)
   const wolf = spawnEnemy(s, 'wolf', { x: powder.x - 2.2, z: powder.z }, 0)
   t.step()
@@ -353,8 +358,8 @@ test('the bell freezes burning powder through both design votes and the last tal
     t.by('a', powder, -8, 0)
     a.hand = { kind: 'bow', id: ++s.serial }
     s.bank = 1
-    t.game.advance(s.deadline - 450)
-    t.ok('a', 'click', {}, a.yaw, 0)
+    t.game.advance(s.deadline - 450 - 2210)
+    t.shoot()
     t.game.advance(s.deadline + 30)
     assert(s.barrels.includes(powder))
     t.reveal()

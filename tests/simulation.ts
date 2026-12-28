@@ -4,10 +4,12 @@ import { designs, type Design } from '../src/game/designs.ts'
 import type { Action } from '../src/game/player.ts'
 import type { Difficulty } from '../src/game/difficulty.ts'
 import { tune } from '../src/game/rules.ts'
+import { weaponStats } from '../src/game/damage.ts'
+import { drawTime } from '../src/game/bow.ts'
 import { Shift } from '../src/game/shift.ts'
 import { chest, bench, mill, wrap, tree } from '../src/game/yard.ts'
 
-export type Choice = Pick<Action, 'choice' | 'qty' | 'id' | 'price'>
+export type Choice = Pick<Action, 'choice' | 'qty' | 'angle' | 'id' | 'price'>
 
 // Controlled-clock fixture. Only deterministic rule tests place actors
 // directly. The expedition driver moves through the real physics instead.
@@ -50,6 +52,11 @@ export class Trial {
       undefined,
       id + ' ' + key + ' ' + JSON.stringify(args),
     )
+  }
+  shoot(yaw = this.a.yaw, angle = this.a.angle, travel = 350) {
+    this.ok('a', 'draw', { angle }, yaw, weaponStats.bow.cooldown)
+    this.ok('a', 'loose', { angle }, yaw, drawTime)
+    this.advance(travel)
   }
   unanimous() {
     for (const id of this.ids) this.ok(id, 'ready', {}, 0, 0)

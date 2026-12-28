@@ -1,3 +1,4 @@
+import { neutralAngle, minAngle, maxAngle } from './game/bow.ts'
 import { Anticipation, practice } from './client/duel.ts'
 import { combatNear, practiceKits, trials } from './game/duel.ts'
 import * as T from 'three'
@@ -22,7 +23,7 @@ import { Prediction } from './client/prediction.ts'
 import { Lifts } from './client/lifts.ts'
 import { gameRenderer } from './canvas.ts'
 import { timberShock } from './game/timber.ts'
-import { Follow } from './camera.ts'
+import { defaultPitch, Follow } from './camera.ts'
 import { build, loadModels } from './scene.ts'
 import { frameCheck } from './frame-check.ts'
 import { graphicsWarning, isSoftwareRenderer, rendererName } from './graphics.ts'
@@ -71,10 +72,27 @@ let drag = false,
   dragY = 0
 const down = (code: string) => Number(keys.has('Key' + code))
 
+let drawingWith: 'mouse' | 'key' | undefined
+function bowAngle() {
+  return clamp(neutralAngle + defaultPitch - follow.pitch, minAngle, maxAngle)
+}
+function holdingBow() {
+  return room && state && live(state) && state.players[room.sessionId]?.hand?.kind === 'bow'
+}
+function lower() {
+  if (drawingWith) press({ key: 'lower' })
+  drawingWith = undefined
+}
+function loose() {
+  if (aiming() && holdingBow()) press({ key: 'loose' })
+  else lower()
+  drawingWith = undefined
+}
 function control() {
   const f = down('W') - down('S')
   const r = down('D') - down('A')
-  return movement(follow.yaw, f, r, !!prediction?.local.sled, coast)
+  const input = movement(follow.yaw, f, r, !!prediction?.local.sled, coast)
+  return holdingBow() ? { ...input, angle: bowAngle() } : input
 }
 function send() {
   if (!room || !state || !connected || !live(state)) return
@@ -86,6 +104,7 @@ function send() {
 }
 function clear() {
   coast = false
+  lower()
   drag = false
   keys.clear()
   send()
@@ -100,11 +119,24 @@ function press(action: Press) {
       state.now + performance.now() - received,
       follow.yaw,
     )
-  room.send('press', { ...action, round, seq: ++seq, yaw: follow.yaw })
+  room.send('press', {
+    ...action,
+    ...(holdingBow() ? { angle: bowAngle() } : {}),
+    round,
+    seq: ++seq,
+    yaw: follow.yaw,
+  })
 }
-function stroke() {
+function stroke(source: 'mouse' | 'key' = 'mouse') {
   if (!room || !state || !live(state) || hud.modal || openDialog()) return
   const p = state.players[room.sessionId]
+  if (p.hand?.kind === 'bow') {
+    if (!drawingWith) {
+      drawingWith = source
+      press({ key: 'draw' })
+    }
+    return
+  }
   if (state.drill && !p.hand) return press({ key: 'f' })
   if (isToolWeapon(p.hand?.kind)) {
     // Name the exact site. A missed attack stays a swing even if the
@@ -301,7 +333,7 @@ addEventListener('keydown', (e) => {
   if (code === 'KeyC') {
     // Drag-only play and browsers without pointer lock can still fire or help.
     e.preventDefault()
-    stroke()
+    stroke('key')
     return
   }
   if (!/^Key[WASD]$/.test(code) && !bindings[code] && !/^Digit[1-3]$/.test(code)) return
@@ -314,6 +346,7 @@ addEventListener('keydown', (e) => {
 })
 addEventListener('keyup', (e) => {
   const code = inputCode(e.code, hud.modal ? undefined : state?.drill)
+  if (code === 'KeyC' && drawingWith === 'key') loose()
   if (keys.delete(code) && /^Key[WASDE]$/.test(code)) {
     if (code === 'KeyW')
       coast = !down('S') && !!state?.sleds.some((v) => driver(v) === prediction.local.id)
@@ -339,7 +372,16 @@ function aiming() {
 canvas.oncontextmenu = (e) => {
   if (aiming()) e.preventDefault()
 }
+// Pointer events report only the first pressed button. A right click
+// while the left button draws the bow still emits a mouse event.
+canvas.onmousedown = (e) => {
+  if (e.button === 2 && drawingWith) {
+    e.preventDefault()
+    lower()
+  }
+}
 canvas.onpointerdown = (e) => {
+  if (e.button === 2 && drawingWith) return
   if (e.button === 2 && aiming() && state && combatNear(state, prediction.local)) {
     e.preventDefault()
     press({ key: 'guard' })
@@ -349,6 +391,7 @@ canvas.onpointerdown = (e) => {
   if (document.pointerLockElement === canvas) {
     if (!releasing) stroke()
   } else {
+    if (holdingBow()) stroke()
     drag = true
     dragStarted = e.timeStamp
     dragX = e.clientX
@@ -368,11 +411,26 @@ canvas.onpointermove = (e) => {
   dragY = e.clientY
   moved += Math.abs(dx) + Math.abs(dy)
   follow.yaw = diff(follow.yaw + dx * 0.004, 0)
-  follow.pitch = clamp(follow.pitch + dy * 0.003, -0.18, 0.94)
+  const bow = holdingBow()
+  const level = defaultPitch + neutralAngle
+  follow.pitch = clamp(
+    follow.pitch + dy * 0.003,
+    bow ? level - maxAngle : -0.38,
+    bow ? level - minAngle : 0.94,
+  )
 }
 canvas.onpointerup = (e) => {
   if (!e.isPrimary || e.button !== 0) return
-  const tap = drag && moved < 4 && !e.ctrlKey && !e.altKey && !e.metaKey
+  if (drawingWith === 'mouse') {
+    loose()
+    if (drag && aiming()) {
+      mouseLook = true
+      syncMouse()
+    }
+    drag = false
+    return
+  }
+  const tap = !holdingBow() && drag && moved < 4 && !e.ctrlKey && !e.altKey && !e.metaKey
   drag = false
   if (tap && !document.pointerLockElement && aiming() && room && state && live(state)) {
     // A short first click uses a held tool or weapon in the view direction,
@@ -403,6 +461,7 @@ function snapshot(s: World) {
   if (about.open && s.phase !== 'waiting') about.close()
   if (solo.open && (s.phase !== 'waiting' || online(s).length > 1)) solo.close()
   if (s.round !== round) {
+    drawingWith = undefined
     round = s.round
     keys.clear()
     coast = false
@@ -433,6 +492,7 @@ function frame(time: number) {
   if (live(s) && (steering || time - sent >= 1000 / tune.hz - 1)) send()
   const people = lifts.update(prediction.advance(control(), dt), dt, now)
   const local = (people[0] = anticipation.show(people[0], now))
+  if (local.hand?.kind === 'bow') local.angle = bowAngle()
   const view = prediction.drivingView(s)
   if (!ended(s))
     follow.update(

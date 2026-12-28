@@ -1,5 +1,6 @@
 // Production room, no clock or fixture access. Build the Christmas Eve
 // decision from the actual orders, with four independent inventories.
+import { drawTime } from '../src/game/bow.ts'
 import {
   agree,
   assert,
@@ -107,10 +108,17 @@ async function coverGate(a, log, weapon, x, z) {
       .filter((q) => q.hp && dist(q, p) < stat.range + 1)
       .sort((q, r) => dist(q, p) - dist(r, p))[0]
     if (closest) {
+      if (weapon === 'bow' && !p.drawing) await a.page.keyboard.down('c')
       await pan(a, bearing(p, closest), 0.022)
       const line = shotTargets(a.s, a.p, weapon)
       if (line.length && line.every((q) => 'kind' in q) && a.s.now - a.p.fireAt >= stat.cooldown) {
-        await key(a, 'c')
+        if (weapon === 'bow') {
+          if (!a.p.drawing || a.s.now - a.p.drawing.at < drawTime) {
+            await sleep(44)
+            continue
+          }
+          await a.page.keyboard.up('c')
+        } else await key(a, 'c')
         shots.push(seconds(a.s))
         await sleep(96)
       }
@@ -119,6 +127,7 @@ async function coverGate(a, log, weapon, x, z) {
   }
   log.cover.push({ name: a.p.name, weapon, shots, hp: a.p.hp })
   if (a.p.hp) await stow(a)
+  if (weapon === 'bow') await a.page.keyboard.up('c')
 }
 
 async function work(d, log, repay) {

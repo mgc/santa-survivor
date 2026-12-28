@@ -41,7 +41,7 @@ test('an arrow hits the first target in range and cannot pass through an elf or 
   t.by('a', perch, 0, 6)
   assert.deepEqual(shotTargets(s, { ...a, yaw: Math.PI }, 'bow'), [])
   t.by('b', perch, 0, 3)
-  t.ok('a', 'click')
+  t.shoot()
   assert(b.hp < 100)
   assert.equal(s.crows.length, 3)
   t.by('b', timber, 8, 9)
@@ -59,12 +59,12 @@ test('an arrow hits the first target in range and cannot pass through an elf or 
   s.defenses = []
   assert.deepEqual(shotTargets(s, a, 'sword'), [])
   const view = replica(t.game)
-  t.ok('a', 'click', {}, a.yaw, 1000)
+  t.shoot(a.yaw - 0.045, 0.637)
   assert.deepEqual(
     s.crows.map((c) => c.id),
     [0, 2],
   )
-  assert.equal(s.flashes.at(-1)?.height, perch.y)
+  assert.equal(s.flashes.findLast((f) => f.kind === 'crowDown')?.height, perch.y)
   assert.deepEqual(view.sync().crows, s.crows)
   assert.deepEqual(view.join().crows, s.crows)
   const calls: number[] = []
