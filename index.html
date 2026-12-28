@@ -2,6 +2,7 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
+    <style>html { background: black }</style>
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#102831" />
     <title>Santa Survivor · The Longest Night</title>
@@ -11,13 +12,12 @@
     <link rel="preload" href="/shift-ribbon.webp" as="image" />
   </head>
   <body>
-    <canvas id="yard"></canvas>
+    <canvas id="yard" hidden></canvas>
 
     <main>
       <div id="loading" class="plaque">
         <label for="load-progress">Opening the workshop…</label>
         <progress id="load-progress" max="100"></progress>
-        <a id="loading-new" href="./index.html?new" hidden>New Room</a>
       </div>
       <div id="lobby" hidden>
         <header class="plaque wordmark">

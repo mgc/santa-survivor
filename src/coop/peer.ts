@@ -16,6 +16,7 @@ export type Join = {
   room: string
   id: string
   practice: boolean
+  prepared?: () => boolean
   packageUrl?: string
   preset?: { kit: 'bow' | 'shotgun'; foe: 'bear' | 'crows' }
 }
@@ -29,7 +30,7 @@ const timeout = 5000
 // One independent simulation, document replica and presence session per player.
 // The worker owns the message port, while this module owns the network lifecycle.
 export async function openPeer(
-  { room, id, url, practice, packageUrl, preset }: Join,
+  { room, id, url, practice, packageUrl, preset, prepared = () => true }: Join,
   send: (type: string, data?: unknown) => void,
   game = new Shift(),
   gameClock = clock,
@@ -84,7 +85,7 @@ export async function openPeer(
   } else projection.remember(game)
   game.localSeat = id
   game.coordinator = leader === id
-  const presence = new Presence<{ id: string; checking?: boolean }>({ handle })
+  const presence = new Presence<{ id: string; loadingId?: string; checking?: boolean }>({ handle })
   const commands: Command[] = []
   const missing = new Map<string, number>()
   const unconfirmed = new Set<string>()
@@ -157,24 +158,31 @@ export async function openPeer(
     } else stream.receive(game, m, leader)
   })
   presence.on('snapshot', ({ state }) => {
-    if (state.id) stream.forget(state.id)
+    const seat = state.id || state.loadingId
+    if (seat) stream.forget(seat)
     stream.refresh()
   })
+  // Listen during asset loading without claiming a playable seat.
+  let loading = !prepared()
   presence.start({
-    initialState: { id, checking: !!reopen },
+    initialState: loading ? { id: '', loadingId: id, checking: true } : { id, checking: !!reopen },
     heartbeatMs: 1000,
     peerTtlMs: timeout,
   })
   let lastHello = 0
   function membership(t: number) {
+    if (loading && prepared()) {
+      loading = false
+      lastHello = 0
+    }
     if (clock() - lastHello > 2000) {
-      presence.broadcast('id', id)
+      presence.broadcast(loading ? 'loadingId' : 'id', id)
       lastHello = clock()
     }
     const peers = Object.values(presence.getPeerStates().value).filter(
-      (p) => Date.now() - p.lastSeenAt < timeout && p.value.id,
+      (p) => Date.now() - p.lastSeenAt < timeout,
     )
-    const seen = new Set([id, ...peers.map((p) => p.value.id)])
+    const seen = new Set([id, ...peers.map((p) => p.value.id).filter(Boolean)])
     const players = game.s.players
     if (reopen) {
       // Never promote a visitor over a live elf, even if the coordinator has
@@ -182,7 +190,11 @@ export async function openPeer(
       if (peers.some(({ value }) => !value.checking && players[value.id]?.connected)) {
         reopen = undefined
       } else {
-        const remaining = reopen.poll(clock(), id, seen)
+        // A lone visitor can finish the whole check behind the loader. If
+        // several arrive together, elect only among ready visitors so a
+        // stalled download cannot win the election and block everyone.
+        const remaining = reopen.poll(clock(), id, seen, loading && peers.length > 0)
+        if (loading) return
         if (!remaining) {
           reopen = undefined
           const lobby = new Shift()
@@ -205,6 +217,7 @@ export async function openPeer(
         return
       }
     }
+    if (loading) return
     for (const key of Object.keys(players)) {
       if (seen.has(key)) missing.delete(key)
       else if (!missing.has(key)) missing.set(key, clock())
@@ -281,7 +294,7 @@ export async function openPeer(
     game.s.serial = Math.max(game.s.serial, (t - 1577836800000) * 4096 + slot * 512)
     const before = beforeStep(game.s)
     membership(t)
-    if (reopen) return
+    if (loading || reopen) return
     if (!game.s.players[id]?.connected) {
       if (countdown) {
         countdown = 0

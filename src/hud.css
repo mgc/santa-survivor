@@ -44,7 +44,6 @@ body {
   margin: 0;
   overflow: hidden;
   user-select: none;
-  background: radial-gradient(ellipse at 50% 70%, #315169, #102339 83%);
   color: var(--ivory);
   font-family: Georgia, 'Times New Roman', serif;
 }
@@ -329,11 +328,6 @@ kbd {
   margin: 0;
   font-size: 1.22rem;
 }
-#loading-new {
-  pointer-events: auto;
-  align-self: center;
-}
-#loading-new,
 #error a {
   color: var(--gold);
   font-size: 0.97rem;

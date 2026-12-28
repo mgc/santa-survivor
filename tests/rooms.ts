@@ -168,7 +168,7 @@ describe('returning to one room', { concurrency: true, timeout: 100_000 }, () =>
     const r = await room(t)
     const handle = await r.repo.create(oldCampaign())
     const refused = assert.rejects(r.join('blue', handle.documentId), /Join timed out/)
-    await delay(3500)
+    await delay(1000)
     await handle.change((doc) => {
       doc.world.score++
     })

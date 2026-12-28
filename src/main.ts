@@ -70,6 +70,12 @@ const drill = practice((m) => room?.send('practice', { ...m, round }))
 let prediction: Prediction
 let fadeUntil = 0,
   readyAt = 0
+function blackScreen() {
+  const shade = document.createElement('div')
+  shade.style.cssText = 'position:fixed;inset:0;background:black;z-index:100'
+  document.body.append(shade)
+  return shade
+}
 function crossThreshold(bedtime = false) {
   if (!bedtime) art.door()
   if (reducedMotion.matches) return
@@ -81,9 +87,7 @@ function crossThreshold(bedtime = false) {
   const duration = reveal + (bedtime ? 750 : 620)
   readyAt = now + reveal
   fadeUntil = bedtime ? readyAt : now + out + 16
-  const shade = document.createElement('div')
-  shade.style.cssText = 'position:fixed;inset:0;background:black;z-index:100'
-  document.body.append(shade)
+  const shade = blackScreen()
   const fade = shade.animate(
     [
       { opacity: 0 },
@@ -502,10 +506,6 @@ function snapshot(s: World) {
   received = performance.now()
   check?.packet(received, s.now)
   const prev = state
-  if (!prev && progress.value < progress.max) {
-    progress.value = progress.max
-    el('#loading').hidden = true
-  }
   if (coast && !s.sleds.some((v) => v.gliding && driver(v) === me.id)) coast = false
   state = s
   if (about.open && s.phase !== 'waiting') about.close()
@@ -584,6 +584,19 @@ function frame(time: number) {
   if (s.drill) drill(s, local, now)
   const active = art.update(view, people, now, dt, camera, hud.guide)
   if (active) renderer.render(active, camera)
+  // The warm-up draw has no crew or lobby yet. Reveal the canvas and HUD
+  // together only after rendering the first connected frame.
+  if (canvas.hidden) {
+    canvas.hidden = false
+    progress.value = progress.max
+    el('#loading').hidden = true
+    if (!reducedMotion.matches) {
+      const shade = blackScreen()
+      shade.style.pointerEvents = 'none'
+      const fade = shade.animate([{ opacity: 1 }, { opacity: 0 }], 550)
+      fade.onfinish = () => shade.remove()
+    }
+  }
   check?.frame(time, performance.now() - before)
 }
 function fail(title: string, hint: string, button?: string) {
@@ -610,22 +623,19 @@ retry.onclick = () => {
 // Retrying must not follow a change to localStorage from a different tab.
 const targetRoom = destination()
 async function connect(session = new Session()) {
-  const id = targetRoom
-  if (id && !/^[a-zA-Z0-9_-]{1,64}$/.test(id)) {
-    session.terminate()
-    return fail('This invite is invalid', 'Ask your friend to send the full invite link.')
-  }
   session.on('waiting', (seconds) => {
     el('#loading label').textContent = seconds
       ? 'Checking for returning elves… ' + seconds + 's'
       : 'Joining your crew…'
-    el('#loading-new').hidden = false
     el('#error').hidden = true
   })
   try {
-    room = await enterRoom(id, session)
+    const joined = await enterRoom(targetRoom, session)
+    await session.prepared
+    room = joined
   } catch (e) {
     session.terminate()
+    await session.prepared
     const { title, hint, retry } = inviteError(e)
     return fail(title, hint, retry)
   }
@@ -663,6 +673,9 @@ async function connect(session = new Session()) {
   renderer.setAnimationLoop(frame)
 }
 async function boot() {
+  if (targetRoom && !/^[a-zA-Z0-9_-]{1,64}$/.test(targetRoom)) {
+    return fail('This invite is invalid', 'Ask your friend to send the full invite link.')
+  }
   try {
     renderer = gameRenderer(canvas)
   } catch (error) {
@@ -708,26 +721,31 @@ async function boot() {
   progress.value = 5
   follow.reset(spawn[0])
   follow.update(spawn[0], 0)
-  const models = await loadModels((fraction) => {
+  const models = loadModels((fraction) => {
     const value = 5 + Math.round(56 * fraction)
     if (value > progress.value) progress.value = value
   })
-  // Give the model downloads the whole connection. The worker and Wasm
-  // can load while the CPU shapes the snow and the GPU builds its programs.
-  const session = new Session()
+  // An invite or remembered room can be checked while the models download.
+  // Fresh rooms and practice still wait to create a document until ready.
+  if (!targetRoom) await models
+  const prepared = prepareYard(models)
+  const session = new Session(targetRoom ? prepared : undefined)
   try {
-    art = await build(scene, renderer, camera, models, (fraction) => {
-      progress.value = 61 + Math.round(14 * fraction)
-    })
-    progress.value = 84
-    art.prepare(camera)
-    renderer.render(scene, camera)
-    progress.value = 92
-    await connect(session)
+    if (!targetRoom) await prepared
+    await Promise.all([prepared, connect(session)])
   } catch (error) {
     session.terminate()
     throw error
   }
+}
+async function prepareYard(models: ReturnType<typeof loadModels>) {
+  art = await build(scene, renderer, camera, await models, (fraction) => {
+    progress.value = 61 + Math.round(14 * fraction)
+  })
+  progress.value = 84
+  art.prepare(camera)
+  renderer.render(scene, camera)
+  progress.value = 92
 }
 boot().catch((error) => {
   console.error(error)

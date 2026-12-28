@@ -29,8 +29,15 @@ try {
   tab.setDefaultTimeout(30000)
   tab.on('pageerror', (err) => d.errors.push(err.message))
   await tab.goto(game.url)
-  await tab.locator('#loading-new').waitFor()
+  await tab.getByText(/Checking for returning elves/).waitFor()
+  assert.equal(await tab.locator('#loading a, #loading button').count(), 0)
+  assert(await tab.locator('#yard').isHidden())
+  assert.equal(
+    await tab.evaluate(() => getComputedStyle(document.documentElement).backgroundColor),
+    'rgb(0, 0, 0)',
+  )
   await tab.locator('#ready').waitFor()
+  assert(await tab.locator('#yard').isVisible())
   assert.equal(tab.url(), second)
   console.log('New Room makes a distinct shareable link. Reload and a new tab return to it.')
 
@@ -49,8 +56,23 @@ try {
   host.send('solo')
   await until(() => host.s.phase === 'working')
   const deadline = host.s.deadline
+  // The worker must reach the relay even when the first model is stalled.
+  // The page should still be dark and the guest should have no seat.
+  const assets = Promise.withResolvers()
+  await tab.route('**/models/*.glb', async (route) => {
+    await assets.promise
+    await route.continue()
+  })
+  const socket = tab.waitForEvent('websocket')
   await tab.goto(original)
+  await socket
+  assert(await tab.locator('#yard').isHidden())
+  assert((await tab.locator('progress').evaluate((bar) => bar.value)) < 61)
+  assert.equal(Object.keys(host.s.players).length, 1)
+  assets.resolve()
   await tab.locator('#play').waitFor()
+  assert(await tab.locator('#yard').isVisible())
+  assert.equal(host.s.deadline, deadline)
   assert.equal(await remembered(tab), host.peer.roomId)
   await tab.close()
   const next = await ctx.newPage()

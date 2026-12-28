@@ -14,6 +14,10 @@ export class Session {
   sessionId = ''
   roomId = ''
   practice = false
+  readonly prepared?: Promise<void>
+  constructor(prepared?: Promise<void>) {
+    this.prepared = prepared
+  }
   // Load the module and Wasm while the yard is being built. Save early failures
   // for open() so they use the same retry path as a refused connection.
   private worker!: Worker
@@ -68,7 +72,16 @@ export class Session {
       addEventListener('pagehide', this.close, { once: true })
       const kit = params.has('shotgun') ? 'shotgun' : params.has('bow') ? 'bow' : undefined
       const preset = kit && { kit, foe: params.get(kit) === 'crows' ? 'crows' : 'bear' }
-      this.worker.postMessage({ room, id, url, practice, packageUrl, preset })
+      this.worker.postMessage({
+        room,
+        id,
+        url,
+        practice,
+        packageUrl,
+        preset,
+        preparing: !!this.prepared,
+      })
+      this.prepared?.then(() => this.send('prepared', null), reject)
     })
   }
 }

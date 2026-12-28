@@ -8,14 +8,17 @@ function send(type: string, data?: unknown) {
   postMessage({ type, data })
 }
 
-onmessage = async ({ data }: MessageEvent<Join>) => {
-  onmessage = null
+onmessage = async ({ data }: MessageEvent<Join & { preparing?: boolean }>) => {
+  let prepared = !data.preparing
+  let peer: Awaited<ReturnType<typeof openPeer>> | undefined
+  // The renderer can finish before or after the initial document lookup.
+  onmessage = ({ data }: MessageEvent<Command | { type: 'close' } | { type: 'prepared' }>) => {
+    if (data.type === 'prepared') prepared = true
+    else if (data.type === 'close') void peer?.close()
+    else peer?.command(data)
+  }
   try {
-    const peer = await openPeer(data, send)
-    onmessage = ({ data }: MessageEvent<Command | { type: 'close' }>) => {
-      if (data.type === 'close') void peer.close()
-      else peer.command(data)
-    }
+    peer = await openPeer({ ...data, prepared: () => prepared }, send)
   } catch (error) {
     send('error', String(error))
   }
