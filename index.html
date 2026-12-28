@@ -189,7 +189,7 @@
         </p>
         <h3>Recent changes:</h3>
         <ul>
-          <li>Phones and tablets now show the trailer. Open the same link on a computer to play.</li>
+          <li>Phones and tablets show a preview while the trailer loads. Open the same link on a computer to play.</li>
           <li>Find the recorder by the blue bed. Play outside to lure enemies and listen for a howl from the Wisp Fen trail.</li>
           <li>Ice now reflects elves and Santa.</li>
           <li>Find the cannon above Wisp Fen. Grab the ropes together and bring it back to camp.</li>
@@ -203,16 +203,27 @@
       </form>
     </dialog>
     <template id="mobile">
+      <style>@import './src/mobile.css';</style>
       <main>
         <h1>Santa Survivor</h1>
         <p class="players">Coop 2-6 players</p>
-        <iframe
-          title="Santa Survivor gameplay trailer"
-          src="https://www.youtube-nocookie.com/embed/F2HdV-rVqyc?playsinline=1"
-          referrerpolicy="strict-origin-when-cross-origin"
-          allow="encrypted-media; picture-in-picture; web-share"
-          allowfullscreen
-        ></iframe>
+        <div class="trailer">
+          <a href="https://youtu.be/F2HdV-rVqyc">
+            <img
+              src="https://i.ytimg.com/vi_webp/F2HdV-rVqyc/sddefault.webp"
+              fetchpriority="high"
+              alt=""
+            />
+            <span>▶ Watch on YouTube</span>
+          </a>
+          <iframe
+            title="Santa Survivor gameplay trailer"
+            src="https://www.youtube-nocookie.com/embed/F2HdV-rVqyc?playsinline=1"
+            referrerpolicy="strict-origin-when-cross-origin"
+            allow="encrypted-media; picture-in-picture; web-share"
+            allowfullscreen
+          ></iframe>
+        </div>
         <p>
           Work together to make and wrap every toy in five days. Miss one and you’ll fight Santa
           on Christmas Eve.
@@ -224,6 +235,21 @@
         </footer>
       </main>
     </template>
+    <script>
+      // Show the mobile page during parsing, before the deferred game entry runs.
+      // iPadOS can report a desktop Mac user agent, even with a mouse connected.
+      if (
+        /Android|Mobi|iPhone|iPad|iPod/i.test(navigator.userAgent) ||
+        (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1) ||
+        matchMedia('(pointer: coarse) and (hover: none)').matches
+      ) {
+        const mobile = document.getElementById('mobile').content
+        const player = mobile.querySelector('iframe')
+        player.addEventListener('load', () => player.parentElement.classList.add('ready'))
+        document.body.replaceChildren(mobile)
+        document.body.hidden = false
+      }
+    </script>
     <script type="module" src="/src/start.ts"></script>
   </body>
 </html>

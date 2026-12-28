@@ -80,16 +80,37 @@ try {
     const page = await context.browser().newPage(devices[device])
     const requests = []
     page.on('request', (request) => requests.push(request.url()))
-    // Exercise the embed without contacting YouTube during the test.
-    const trailer = 'https://www.youtube-nocookie.com/embed/F2HdV-rVqyc'
-    await page.route('https://www.youtube-nocookie.com/**', (route) =>
-      route.fulfill({ contentType: 'text/html', body: '<title>Trailer</title>' }),
+    // Hold the entry module and player back. The text and poster should already work.
+    const pending = Promise.withResolvers()
+    await page.route('**/assets/index-*.js', async (route) => {
+      await pending.promise
+      await route.continue()
+    })
+    await page.route('https://i.ytimg.com/**', (route) =>
+      route.fulfill({ contentType: 'image/png', body: Buffer.from(files['icon-192.png']) }),
     )
-    const embed = page.waitForRequest(trailer + '*')
-    await page.goto(origin + path)
-    await embed
+    await page.route('https://www.youtube-nocookie.com/**', async (route) => {
+      await pending.promise
+      await route.fulfill({ contentType: 'text/html', body: '<title>Trailer</title>' })
+    })
+    const embed = page.waitForRequest('https://www.youtube-nocookie.com/embed/F2HdV-rVqyc*')
+    await page.goto(origin + path, { waitUntil: 'commit' })
+    const preview = page.locator('.trailer a')
+    await preview.waitFor()
+    await preview.locator('img').evaluate((image) => image.decode())
+    assert.equal(await preview.getAttribute('href'), 'https://youtu.be/F2HdV-rVqyc')
+    assert.ok(requests.some((url) => url.includes('i.ytimg.com/vi_webp/F2HdV-rVqyc/')))
+    const copy = page.getByText(/Work together to make and wrap/)
+    const before = await copy.boundingBox()
+    assert.ok(before && before.height > 0)
     const player = page.getByTitle('Santa Survivor gameplay trailer')
+    await embed
+    assert.ok(await player.isHidden())
+    pending.resolve()
+    await page.waitForLoadState('load')
     await player.waitFor()
+    assert.ok(await preview.isHidden())
+    assert.deepEqual(await copy.boundingBox(), before)
     const bounds = await player.boundingBox()
     assert.ok(bounds.y + bounds.height <= page.viewportSize().height, device)
     assert.equal(page.url(), origin + path)
@@ -101,7 +122,7 @@ try {
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
     assert.deepEqual(
       requests.filter((url) =>
-        /\/(main-|worker-|three-|math-|models\/|sound\/|shift-ribbon\.webp|sw\.js)/.test(url),
+        /\/(main-|worker-|three-|math-|models\/|sound\/|shift-ribbon\.webp|sw\.js)|\.css$/.test(url),
       ),
       [],
     )
@@ -118,7 +139,7 @@ try {
     })
     page.on('pageerror', (error) => errors.push(error.message))
     page.on('request', (request) => {
-      if (request.url().includes('youtube')) errors.push('Unexpected trailer on desktop')
+      if (/youtube|ytimg/.test(request.url())) errors.push('Unexpected trailer on desktop')
     })
     page.on('response', (response) => {
       const url = new URL(response.url())
