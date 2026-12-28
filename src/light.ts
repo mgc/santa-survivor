@@ -71,47 +71,41 @@ const skyShader = `
   vec3 glow=vec3(0.);
   // The day sky needs neither the curtains, the moon nor the star field.
   if(night>0. || victory>0.){
+    // The two folded bands share a current but slide past one another.
+    // Sweep the fine striations along the folds, never straight down the sky.
     float a=atan(ray.x,-ray.z);
-    float turn=sin(a*3.-phase)+.42*sin(a*7.+phase*.71);
-    curl=a+.48*ray.y+.12*turn+.068*sin(ray.y*7.1+phase);
-    float arch=.294+.101*sin(4.*curl+phase)+.061*cos(7.*curl-phase);
-    // Hold the lower fold between the rooftops during the retreat.
+    float turn=sin(a*3.0-phase)+.42*sin(a*7.+phase*.71);
+    curl=a+.56*ray.y+.13*turn+.078*sin(ray.y*7.1+phase);
+    float arch=.316+.116*sin(4.*curl+phase)+.053*cos(7.*curl-phase);
+    // The retreat looks up the lane. Keep the lower fold across the gap
+    // between rooftops as the camera settles and the light changes.
     if(victory>0.){
       curl=a+.38*(ray.y-.43)+.069*sin(ray.y*15.+phase*.47-1.59);
       arch=.461+.086*sin(6.*curl+phase)+.041*sin(16.*curl+.55-2.*phase);
     }
-    aurora=ray.y-arch-.009*fleck.r;
-    // Wrap the paint around the pole. The fine streaks follow the
-    // folds, with no texture seam or mip discontinuity facing south.
-    float angle=curl*2.-phase*.27;
-    vec2 pole=vec2(cos(angle),sin(angle));
-    vec2 silk=texture2D(pigment,.663*pole+aurora*.036).rg-.5;
+    aurora=ray.y-arch-.014*fleck.r;
     float sweep=.684+.164*cos(curl*12.+phase)+.083*sin(curl*23.-phase);
-    float stroke=clamp(.873+.893*silk.r+.315*silk.g+.133*sin(curl*79.+phase),.13,1.51);
-    float ribbon=exp(-abs(aurora)*mix(69.,14.,step(0.,aurora)));
-    float velvet=exp(-abs(aurora)*mix(24.,5.,step(0.,aurora)));
-    float crest=exp(-abs(aurora+.009)*133.);
-    // An offset violet fold slides behind the sharper green edge.
-    float second=aurora-.094-.068*cos(5.*curl-phase*1.7);
-    float veil=exp(-abs(second)*mix(42.,11.,step(0.,second)));
-    vec3 tint=mix(vec3(.021,.589,.383),vec3(.031,.281,.46),smoothstep(-.01,.089,aurora));
-    glow=tint*(ribbon+.416*crest);
-    glow+=vec3(.047,.25,.36)*velvet+vec3(.188,.099,.31)*veil;
-    glow*=sweep*stroke*smoothstep(.037,.17,h)*(1.-smoothstep(.66,.915,h));
+    float wisp=texture2D(pigment,vec2(ray.x+.016*sin(phase),ray.z*.351+aurora*.184)).r-.5;
+    float ribbon=exp(-abs(aurora)*mix(48.,14.,step(0.,aurora)));
+    float velvet=exp(-abs(aurora)*mix(23.,6.,step(0.,aurora)));
+    float crest=exp(-abs(aurora+.011)*121.);
+    float halo=.114+.054*cos(5.*curl-2.*phase);
+    float veil=exp(-abs(aurora-halo)*19.);
+    glow=vec3(.024,.451,.37)*(ribbon+.423*crest);
+    glow+=vec3(.061,.233,.338)*(velvet+.52*veil);
+    glow+=vec3(.138,.099,.215)*veil;
+    glow*=max(.03,sweep+.397*wisp)*smoothstep(.037,.173,ray.y);
+    glow*=1.-smoothstep(.66,.915,ray.y);
     vec2 grid=ray.xz*(187./(1.+h));
     float seed=fract(sin(dot(floor(grid),vec2(12.71,37.5)))*431.69);
-    float radius=.194+.075*step(.995,seed);
-    // Conserve the brightness of subpixel points while turning.
-    float width=max(radius,.74*length(fwidth(grid)));
-    float dotSize=min(1.,radius/width);
-    star=step(.963,seed)*smoothstep(.08,.277,h)*dotSize*dotSize*
-         (1.-smoothstep(0.,width,length(fract(grid)-.5)));
+    float starSize=.194+.075*step(.995,seed);
+    star=step(.963,seed)*smoothstep(.08,.277,h)*(1.-smoothstep(0.,starSize,length(fract(grid)-.5)));
     vec3 dusk=mix(vec3(.089,.138,.31),vec3(.002,.006,.031),slope);
     dusk+=(glow+star*.71)*(.95-.54*weather);
     vec3 moon=normalize(vec3(-.097,.11+.246*smoothstep(.32,.963,night),-1.));
     dusk=moonlight(dusk,ray,moon,.032,smoothstep(.389,.79,night)*(1.-weather*.91));
     vec3 shade=mix(vec3(.061,.095,.183),vec3(.119,.196,.307),rim);
-    shade+=glow*.38+vec3(.14,.163,.23)*exp(-length(ray-moon)*6.);
+    shade+=glow*.31+vec3(.14,.163,.23)*exp(-length(ray-moon)*6.);
     c=mix(c,dusk,night);
     cloudTint=mix(cloudTint,shade,night);
   }
