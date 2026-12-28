@@ -27,6 +27,7 @@ export class Models {
   private sunFaces = new Map<string, T.BufferAttribute>()
   painted = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide })
   smooth = this.painted.clone()
+  copper = this.painted.clone()
   finished = this.painted.clone()
   jam = new T.MeshPhongMaterial({
     vertexColors: true,
@@ -266,6 +267,22 @@ export class Models {
    #endif
    `,
         )
+    }
+    this.copper.onBeforeCompile = (s, renderer) => {
+      this.painted.onBeforeCompile(s, renderer)
+      // The plates and loose chips reflect a warm strip of sky.
+      // Leave the oxidised roots matte and skip the layered stone grain.
+      s.fragmentShader = s.fragmentShader.replace(
+        '#include <opaque_fragment>',
+        `
+        float copper=smoothstep(.01,.17,diffuseColor.r-diffuseColor.g);
+        vec3 reflected=reflect(-dir,normal);
+        float glint=pow(saturate(dot(reflected,normalize(vec3(-.31,.75,.55)))),12.);
+        outgoingLight+=copper*(diffuseColor.rgb*vec3(.38,.27,.23)*(.47+.53*daylight)
+                              +vec3(.64,.32,.17)*glint*(.34+.66*daylight));
+        #include <opaque_fragment>
+        `,
+      )
     }
     // The glossy skin still catches the window and sky in the cabin's
     // shadow. Both reflections follow the surface as it moves in the hand.

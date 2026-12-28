@@ -6,13 +6,13 @@ import os, sys
 sys.path.insert(0,os.path.dirname(__file__))
 from craft import *
 from cannon import carronade
+from copper import copper, nugget
 
 clean()
 blue='237ab2'
 blueblack='163860'
 ruby='de231c'
 green='16704d'
-copper='c67031'
 silver='afbfd4'
 honey='ffdf61'
 tan='d79a55'
@@ -140,12 +140,12 @@ for name in ['Stick','Stone','Pinecone','Iceshard','Copper','Lanternbug','Holly'
             g.tube([(-.296,0,z,.026),(-.079,.045,z,.035),(.08,.033,z,.029),(.28,.061,z,.02)],0,oak,7)
             g.tube([(0,.04,z),(.13,.145,z)],.018,tan,6)
             g.ball((-.298,0,z),.024,tan,6,4)
-    if name in ['Stone','Copper']:
+    if name=='Stone':
         g.ball((0,0,0),(.151,.109,.118),lambda t,a:mix(iron,silver,t),8,5,noise=.16)
-        if name=='Copper':
-            for i in range(12):
-                a=tau*i/12
-                g.ball((.108*cos(a),.063+.035*sin(4*a),.086*sin(a)),(.065,.048,.063),shade(copper,rand(.85,1.8)),6,4,noise=.15)
+    if name=='Copper':
+        nugget(g)
+        # Advance past the old nugget's noise without rerolling the other kit.
+        random.getrandbits(520 * 32)
     if name=='Pinecone':
         g.ball((0,.054,0),(.081,.105,.081),bark,7,5)
         for j in range(4):

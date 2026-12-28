@@ -115,6 +115,7 @@ add(
   ],
   'axe',
 )
+export const oreRadius = 1.05
 add(
   'ore',
   18,
@@ -128,6 +129,7 @@ add(
   ],
   'pickaxe',
 )
+export const oreVeins = patches.filter((p) => p.item === 'ore')
 for (let i = 0; i < 10; i++) {
   const a = (i * Math.PI) / 5
   patches.push({
@@ -225,7 +227,7 @@ for (const p of patches) {
   if (p.item === 'wood')
     obstacles.push(circle(p.x, p.z, p.starter ? 0.89 : 0.68, p.tool ? 8 : 1.38, p.id))
   if (p.item === 'berry') obstacles.push(circle(p.x, p.z, 0.63, 1.42, p.id))
-  if (p.item === 'ore') obstacles.push(circle(p.x, p.z, 1.05, 1.62, p.id))
+  if (p.item === 'ore') obstacles.push(circle(p.x, p.z, oreRadius, 1.62, p.id))
 }
 
 // Every near tree is also an obstacle. Leave room for a two-rider sled along

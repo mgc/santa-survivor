@@ -21,6 +21,7 @@ import {
   cliffs,
   crane,
   orchard,
+  oreVeins,
   patches,
   pond,
   runes,
@@ -237,10 +238,9 @@ function current(
 
 // Broad seams and small chips run diagonally through otherwise smooth
 // fracture faces. Keep the pale snow lips free of exposed rock pigment.
-function granite(m: Models, copper = false, distant = false) {
+function granite(m: Models, distant = false) {
   const mat = m.painted.clone()
-  mat.customProgramCacheKey = () =>
-    distant ? 'peaks' : copper ? 'quarry-copper' : 'quarry-granite'
+  mat.customProgramCacheKey = () => (distant ? 'peaks' : 'quarry-granite')
   mat.onBeforeCompile = (s, r) => {
     m.painted.onBeforeCompile(s, r)
     s.fragmentShader = s.fragmentShader.replace(
@@ -277,15 +277,6 @@ function granite(m: Models, copper = false, distant = false) {
         #endif`,
       )
     }
-    if (copper)
-      s.fragmentShader = s.fragmentShader.replace(
-        '#include <opaque_fragment>',
-        `
-      vec3 metal=diffuseColor.rgb*vec3(.399,.293,.188);
-      outgoingLight+=metal*(.346+.461*daylight)+chip*metal;
-      #include <opaque_fragment>
-    `,
-      )
   }
   return mat
 }
@@ -327,6 +318,10 @@ const creekAccess = (z: number) => Math.abs(Math.abs(z - creek.z) - 6.1) < 1.4
 // individual pieces uniformly. Keep the runners clear, preserve the
 // harvestable silhouettes and leave a full apron around each pickup.
 function trailside(m: Models, slate: T.Material) {
+  // Keep the ore landing area free of scenery tall enough to hide a nugget.
+  // Cull after rolling each prop so the rest of the trail stays the same.
+  const nearOre = (x: number, z: number) =>
+    oreVeins.some((p) => (p.x - x) ** 2 + (p.z - z) ** 2 < 3.55 ** 2)
   const r = random(38103),
     chipped = random(7947)
   const place = (
@@ -366,7 +361,7 @@ function trailside(m: Models, slate: T.Material) {
           false,
         )
       }
-    } else {
+    } else if (!nearOre(x, z)) {
       m.place(name, x, snowHeight(x, z) - depth, z, size, yaw, tint, false)
     }
   }
@@ -378,17 +373,19 @@ function trailside(m: Models, slate: T.Material) {
       (p) => !p.tool && p.item !== 'berry' && (p.x - x) ** 2 + (p.z - z) ** 2 < 1.85 ** 2,
     )
     const height = size * (0.513 + r() * 0.312) * (low ? 0.61 : 1)
-    m.place(
-      'DriftRock',
-      x,
-      snowHeight(x, z) - height * 0.206,
-      z,
-      [size, height, size * (0.71 + r() * 0.413)],
-      a,
-      0xffffff,
-      true,
-      slate,
-    )
+    const depth = size * (0.71 + r() * 0.413)
+    if (!nearOre(x, z))
+      m.place(
+        'DriftRock',
+        x,
+        snowHeight(x, z) - height * 0.206,
+        z,
+        [size, height, depth],
+        a,
+        0xffffff,
+        true,
+        slate,
+      )
     const sign = r() < 0.5 ? 1 : -1
     const t = size * (0.641 + r() * 0.348) * sign
     const dx = x + l * t,
@@ -701,7 +698,7 @@ export function landmarks(scene: T.Scene, m: Models, shade: T.Texture, tracks: T
   landmark(hoist)
   m.make('CraneBeacon', hoist, 0, 0, 0, 1, m.lit)
   glow(hoist, -1.55, 4.46, -0.926, 3.1, 0xff8e20, 0.826)
-  const skyline = m.make('SplitPeaks', scene, 108.1, 14.917, -125.8, 1, granite(m, false, true))
+  const skyline = m.make('SplitPeaks', scene, 108.1, 14.917, -125.8, 1, granite(m, true))
   skyline.scale.set(1.965, 1.686, 1.218)
   skyline.rotation.y = -1.26
   skyline.castShadow = skyline.receiveShadow = false
@@ -973,8 +970,7 @@ export function resources(scene: T.Scene, m: Models) {
   const cones = treeMaterial(m.painted, undefined, undefined, m)
   needleBounds(m.geometry('ConeBough'))
   const timberShadow = treeDepth(m.sceneryEye, timberDetail)
-  const rock = granite(m),
-    copper = granite(m, true)
+  const rock = granite(m)
   const sites = patches.filter((p) => !p.starter && p.item !== 'berry' && p.item !== 'wisp')
   const stock = new T.Group()
   const views = sites.map((p, i) => {
@@ -1015,10 +1011,12 @@ export function resources(scene: T.Scene, m: Models) {
       return { p, mesh, spent, height: 1.781, crown, timber: pineParts(p, mesh.rotation.y) }
     }
     if (p.item === 'ore') {
-      m.place('VeinRock', p.x, y, p.z, 1, i, 0xffffff, true, rock)
-      const mesh = m.make('CopperVein', stock, p.x, y, p.z, 1, copper)
-      mesh.rotation.y = i
-      return { p, mesh, height: 1.657 }
+      // Keep the broad fan visible from the winding Split Crown trail.
+      const yaw = 0.31 + 0.62 * Math.sin(i * 2.4)
+      m.place('VeinRock', p.x, y, p.z, 1, yaw, 0xffffff, true, rock)
+      const mesh = m.make('CopperVein', stock, p.x, y, p.z, 1, m.copper)
+      mesh.rotation.y = yaw
+      return { p, mesh, height: 1.78 }
     }
     const name =
       p.item === 'stick'

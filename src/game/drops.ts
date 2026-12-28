@@ -1,4 +1,5 @@
-import { dist, forward, type Vec } from './geometry.ts'
+import { random } from '../random.ts'
+import { bearing, dist, forward, type Vec } from './geometry.ts'
 import { cannonGap, offset } from './cannon-body.ts'
 import { ice, nearbyHole } from './ice.ts'
 import { canStow, isFood, isToy, type Item } from './items.ts'
@@ -7,16 +8,22 @@ import { capacity, type Elf } from './player.ts'
 import { logRise } from './timber.ts'
 import { tune } from './rules.ts'
 import type { Barrel, Drop, World } from './world.ts'
-import type { Patch } from './yard.ts'
+import { oreRadius, oreVeins, type Patch } from './yard.ts'
+
+// The room records one extraction per unique loose item, even when a whole
+// vein breaks in a single tick. Keep the source after the rock is spent.
+function loosePiece(s: World, patch: Patch, from: Vec) {
+  const item = { kind: 'bundle' as const, id: ++s.serial, items: [patch.item] }
+  return { from, item, at: s.now, source: patch.id }
+}
 
 // Scatter the first few pieces on both sides of the strike, in easy
 // reach of the cutter. Never place a piece inside the trunk or vein.
 export function harvestDrop(s: World, p: Elf, patch: Patch) {
   const dir = forward(p.aim)
-  const radius = patch.radius ?? (patch.item === 'wood' ? 0.68 : 1.05)
+  const radius = patch.radius ?? (patch.item === 'wood' ? 0.68 : oreRadius)
   const from = { x: patch.x - radius * dir.x, z: patch.z - radius * dir.z }
-  const item = { kind: 'bundle' as const, id: ++s.serial, items: [patch.item] }
-  const piece = { from, item, at: s.now, source: patch.id }
+  const piece = loosePiece(s, patch, from)
   const clearOfLog = (pos: Vec) => logRise(s, pos) < 0.045
   // The first piece needs to clear the future landing as well as the
   // standing tree, even when its collector moves round the stump.
@@ -45,6 +52,64 @@ export function harvestDrop(s: World, p: Elf, patch: Patch) {
   s.dropped.push({ ...piece, ...landing(p, p, s, clearOfLog) })
 }
 
+const goldenAngle = 2.39996
+
+// Find space for the entire heap on the exposed side of the rock. Try
+// progressively tighter heaps on a crowded trail before sharing a spot.
+function pileSite(s: World, vein: Patch, barrel: Barrel, roll: () => number) {
+  const facing = bearing(vein, barrel)
+  for (const spread of [0.63, 0.43, 0.21, 0]) {
+    for (let i = 0; i < 32; i++) {
+      // Favour the side visible from the blast before searching behind it.
+      const angle = i < 4 ? (roll() - 0.5) * 2.4 : i * goldenAngle
+      const dir = forward(facing + angle)
+      const r = oreRadius + 0.65 + spread
+      const pos = { x: vein.x + dir.x * r, z: vein.z + dir.z * r }
+      if (!free(pos, spread + tune.radius, s) || !clear(vein, pos, vein.id, s, undefined, spread))
+        continue
+      if (
+        spread &&
+        (!clearLanding(s, pos, spread + tune.radius) ||
+          (s.horse && dist(s.horse.motion, pos) < spread + 1.48) ||
+          s.dropped.some((d) => dist(d, pos) < spread + 0.45) ||
+          logRise(s, pos) > 0.045)
+      )
+        continue
+      return { ...pos, spread }
+    }
+  }
+  // The barrel itself occupied open ground along the clear blast path.
+  return { x: barrel.x, z: barrel.z, spread: 0 }
+}
+
+export function blastOre(s: World, barrel: Barrel, radius: number) {
+  const roll = random(s.now ^ barrel.id ^ s.serial)
+  for (const vein of oreVeins) {
+    const count = s.patches[vein.id] ?? vein.capacity
+    // The warning ring only has to reach the near face of the rock. Ignore
+    // that rock in the trace, but keep intervening cliffs and barricades.
+    if (!count || dist(barrel, vein) >= radius + oreRadius || !clear(barrel, vein, vein.id, s))
+      continue
+    const heap = pileSite(s, vein, barrel, roll)
+    const spin = roll() * Math.PI * 2
+    s.patches[vein.id] = 0
+    // Scatter a base outwards in a spiral, then fill in towards the centre.
+    // Keep the last pieces over the base even for a partly mined vein.
+    const base = Math.ceil(count * 0.56)
+    for (let i = 0; i < count; i++) {
+      const dir = forward(spin + i * goldenAngle + (roll() - 0.5) * 0.34)
+      const ring = i < base ? i + roll() : (count - i - roll()) * 0.53
+      const r = heap.spread * Math.sqrt(ring / base)
+      const from = { x: vein.x + dir.x * 0.46, z: vein.z + dir.z * 0.46 }
+      s.dropped.push({
+        ...loosePiece(s, vein, from),
+        x: heap.x + dir.x * r,
+        z: heap.z + dir.z * r,
+      })
+    }
+  }
+}
+
 export function landing(
   p: Pick<Elf, 'aim'>,
   q: Vec,
@@ -54,7 +119,7 @@ export function landing(
 ) {
   for (const r of radii) {
     for (let i = 0; i < 32; i++) {
-      const dir = forward(p.aim + 1.67 + i * 2.39996)
+      const dir = forward(p.aim + 1.67 + i * goldenAngle)
       const spot = { x: q.x + dir.x * r, z: q.z + dir.z * r }
       if (
         (!allowed || allowed(spot)) &&

@@ -16,10 +16,10 @@ import {
 import { dist } from '../src/game/geometry.ts'
 import { target, placement } from '../src/game/interaction.ts'
 import { craftedWeapons } from '../src/game/items.ts'
-import { free } from '../src/game/movement.ts'
+import { clear, free } from '../src/game/movement.ts'
 import { tune } from '../src/game/rules.ts'
 import { slapTarget } from '../src/game/slap.ts'
-import { east } from '../src/game/yard.ts'
+import { east, oreRadius, oreVeins } from '../src/game/yard.ts'
 import { Trial } from './simulation.ts'
 
 test('tool clicks light one fuse at melee distance, never from afar or through a wall', () => {
@@ -217,6 +217,120 @@ test('two yard barrels and two at Split Crown leave firing lanes and wall placem
     s.barrels.map((v) => v.id),
     ids,
   )
+})
+
+test('both Split Crown barrels turn the nearby copper into a single reachable pile each', () => {
+  const t = new Trial()
+  const { s } = t
+  const { sync, join } = replica(t.game)
+  const barrels = s.barrels.slice(2)
+  for (const b of barrels) ignite(s, b, t.a)
+  t.advance(tune.barrelFuse - 1)
+  assert.equal(s.dropped.length, 0)
+  t.advance(1)
+  assert.equal(s.stock.ore, 0)
+  assert.equal(s.dropped.length, 36)
+  assert.equal(new Set(s.dropped.map((d) => d.item.id)).size, 36)
+  for (const site of oreVeins.slice(-2)) {
+    assert.equal(s.patches[site.id], 0)
+    const pile = s.dropped.filter((d) => d.source === site.id)
+    assert.equal(pile.length, site.capacity)
+    assert.equal(new Set(pile.map((d) => d.x)).size, site.capacity)
+    for (const d of pile) {
+      assert.deepEqual(d.item, { kind: 'bundle', id: d.item.id, items: ['ore'] })
+      assert.equal(d.at, s.now)
+      assert(dist(d.from, site) < oreRadius)
+      assert(dist(d, site) < 3.5 && free(d, tune.radius, s))
+      assert(clear(site, d, site.id, s))
+      assert(pile.every((other) => dist(d, other) < 1.7))
+    }
+  }
+  assert.deepEqual(sync().dropped, s.dropped)
+  const late = join()
+  assert.deepEqual(late.patches, s.patches)
+  assert.deepEqual(late.dropped, s.dropped)
+  // A teammate with empty hands can collect the pieces after landing.
+  t.by('b', s.dropped[0], 0, 0)
+  t.advance(tune.flight - 1)
+  assert.notEqual(target(t.b, s)?.kind, 'drop')
+  t.advance(1)
+  assert.equal(target(t.b, s)?.kind, 'drop')
+  for (let i = 0; i < tune.capacity; i++) t.ok('b', 'e')
+  assert.equal(t.b.hand?.kind, 'bundle')
+  assert.deepEqual(t.b.hand.items, Array(tune.capacity).fill('ore'))
+  assert.equal(s.dropped.length, 36 - tune.capacity)
+  assert.deepEqual(sync().dropped, s.dropped)
+  assert.deepEqual(join().players.b.hand, t.b.hand)
+})
+
+test('blast timing changes both where a pile lands and how the pieces scatter', () => {
+  function land(delay: number) {
+    const t = new Trial()
+    t.advance(delay)
+    detonate(t.s, t.s.barrels[2])
+    const [a, b] = t.s.dropped
+    return { x: a.x, z: a.z, gap: dist(a, b) }
+  }
+  const pile = land(100)
+  assert.deepEqual(land(100), pile)
+  const later = land(800)
+  assert(dist(pile, later) > 0.1)
+  assert.notEqual(pile.gap, later.gap)
+})
+
+test('one blast extracts the remaining pieces of all exposed veins exactly once', () => {
+  const t = new Trial()
+  const { s, a } = t
+  const [first, second] = oreVeins.slice(2, 4)
+  a.hand = { kind: 'pickaxe', id: ++s.serial }
+  t.by('a', first)
+  t.ok('a', 'click', { choice: first.id })
+  t.advance(tune.flight)
+  t.ok('a', 'e')
+  assert.equal(t.a.hand?.kind, 'bundle')
+  assert.deepEqual(t.a.hand.items, ['ore'])
+  const midpoint = { x: first.x, z: (first.z + second.z) / 2 }
+  const [keg, next] = s.barrels
+  Object.assign(keg, midpoint)
+  Object.assign(next, midpoint, { x: midpoint.x + 1.5 })
+  t.by('a', { x: 0, z: 10 })
+  detonate(s, keg)
+  assert.equal(s.patches[first.id], 0)
+  assert.equal(s.patches[second.id], 0)
+  assert.equal(s.dropped.filter((d) => d.source === first.id).length, first.capacity - 1)
+  assert.equal(s.dropped.filter((d) => d.source === second.id).length, second.capacity)
+  assert.equal(next.explodeAt, s.now + tune.barrelFuse)
+  const pieces = structuredClone(s.dropped)
+  t.advance(tune.barrelFuse)
+  assert(!s.barrels.includes(next))
+  assert.deepEqual(s.dropped, pieces)
+})
+
+test('only a barrel whose ring reaches exposed ore can break it', () => {
+  const { s } = new Trial()
+  const [vein] = oreVeins
+  const before = { ...s.patches }
+  const [outside, covered, exposed] = s.barrels
+  const at = (r: number) => ({ x: vein.x + r, z: vein.z })
+  blast(s, at(2))
+  detonate(s, Object.assign(outside, at(barrelRadius + oreRadius + 0.01)))
+  const wall = {
+    ...at(2),
+    kind: 'barricade' as const,
+    id: ++s.serial,
+    yaw: Math.PI / 2,
+    hp: 60,
+    hitAt: 0,
+    fireAt: 0,
+  }
+  s.defenses.push(wall)
+  detonate(s, Object.assign(covered, at(3.5)))
+  assert.equal(wall.hp, 0)
+  assert.deepEqual(s.patches, before)
+  assert.equal(s.dropped.length, 0)
+  detonate(s, Object.assign(exposed, at(barrelRadius + oreRadius - 0.01)))
+  assert.deepEqual(s.patches, { ...before, [vein.id]: 0 })
+  assert.equal(s.dropped.length, vein.capacity)
 })
 
 test('every crafted weapon lights one fuse and leaves time to run', () => {

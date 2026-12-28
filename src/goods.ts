@@ -61,7 +61,7 @@ const packing: Record<Ingredient, [number, number, number, number]> = {
   berry: [1.18, 1, 1.22, 0.061],
   stick: [0.536, 1.18, 1.73, 0.031],
   cone: [1.42, 1.07, 1.47, 0.054],
-  ore: [1, 1, 1.19, 0.106],
+  ore: [1, 0.82, 1.19, 0.1],
   ice: [1, 0.783, 1.39, 0.051],
   wisp: [0.894, 1, 1.24, 0.063],
 }
@@ -168,7 +168,7 @@ export function goods(scene: T.Scene, m: Models) {
           Math.floor(i / 2) * 0.22,
           0,
           k === 'wood' ? 0.632 : 1,
-          k === 'wisp' ? m.lit : m.painted,
+          k === 'wisp' ? m.lit : k === 'ore' ? m.copper : m.painted,
         )
         obj.rotation.y = k === 'stick' ? 1.3 : 0.063 * i
       })
@@ -249,6 +249,7 @@ export function goods(scene: T.Scene, m: Models) {
       shade.visible = true
       shade.position.set(x + 0.19, 0.036, z + 0.21)
     }
+    const ore: { pos: Vec; y: number }[] = []
     for (const drop of s.dropped) {
       if (dist(drop, me) > 52) continue
       // Let the tool reach the bark or rock before the piece pops out.
@@ -262,6 +263,7 @@ export function goods(scene: T.Scene, m: Models) {
         z = mix(drop.from.z, drop.z, drift)
       const h = snowHeight(x, z),
         gear = canStow(drop.item)
+      const copper = drop.source?.startsWith('ore')
       const base =
         drop.item.kind === 'bearMeat'
           ? 0.29
@@ -272,7 +274,9 @@ export function goods(scene: T.Scene, m: Models) {
               : drop.item.kind === 'iceCream' || drop.item.kind === 'hotdog'
                 ? 0.178
                 : drop.item.kind === 'bundle'
-                  ? 0.16
+                  ? copper
+                    ? 0.1
+                    : 0.16
                   : gear
                     ? 0.132
                     : 0.017
@@ -287,6 +291,21 @@ export function goods(scene: T.Scene, m: Models) {
       const size = drop.source ? 1.35 : isGear(drop.item) && !gear ? 0.423 : 1
       const yaw = drop.source ? ((drop.item.id * 2.4) % Math.PI) + (1 - f) * 2.1 : 0.787 * f
       const obj = show(drop.item, parent, x, y, z, size * scale, yaw)
+      // Settle overlapping nuggets onto the pieces still beneath them.
+      // Only the landing positions are shared. Taking a lower piece lets
+      // the ones it supported drop back down without a second room edit.
+      if (copper) {
+        let lift = 0
+        for (const lower of ore) {
+          const gap2 = (drop.x - lower.pos.x) ** 2 + (drop.z - lower.pos.z) ** 2
+          if (gap2 < 0.32 ** 2)
+            lift = Math.max(lift, (lower.y - h + 0.21) * Math.sqrt(1 - gap2 / 0.32 ** 2))
+        }
+        lift = Math.min(lift, 0.45)
+        ore.push({ pos: drop, y: h + lift })
+        obj.position.y += f * f * lift
+        obj.rotation.x = 0.46 * Math.sin(yaw * 6)
+      }
       const jam = drop.item.kind === 'handJam'
       obj.rotation.z = 0.63 * Math.sin(f * Math.PI * 2) + (gear && !jam ? Math.PI * 0.48 * f : 0)
       if (jam) {
@@ -302,7 +321,8 @@ export function goods(scene: T.Scene, m: Models) {
         shade.visible = true
         shade.scale.setScalar(scale)
         shade.position.set(x, 0.04, z)
-      } else shadow(drop.item.id, x, h, z, 1.52, 1.23, yaw, 0.27 + 0.54 * f * f)
+      } else if (copper) shadow(drop.item.id, x, h, z, 0.85, 0.72, yaw, 0.73 * f)
+      else shadow(drop.item.id, x, h, z, 1.52, 1.23, yaw, 0.27 + 0.54 * f * f)
     }
   }
   // Orient tools flat and fit the actual model (including a turret's

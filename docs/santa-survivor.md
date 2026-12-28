@@ -205,7 +205,7 @@ The [compact valley](design/map-ideas/README.md) forms a loop. Take the west gat
 | Fallen logs, sticks, stones, berries and icicles | Tap **E** at a patch or pick up loose bundles. Carry four mixed ingredients, or eight for a minute after eating a Bearrito. Supplies near the gate are sparse. |
 | Wood | Equip an axe to mark the nearest productive oak. Four grow east of Timber Run. Aim at a tall bare trunk and click or press **C**. The first chop drops a log and leaves a notch. The second fells the tree. Chop the fallen trunk for the other fifteen logs. |
 | Sticks from trees | The first chop drops a stick. The second fells the tree. Chop the fallen trunk for three more sticks. The delivery fir and pinecone trees stay upright and give four sticks each. |
-| Ore | Equip a pickaxe to mark the nearest seam. Mine along the Split Crown route. Each vein has 18 pieces. Each hit drops one piece. |
+| Ore | Equip a pickaxe to mark the nearest seam. Look for copper crowns along the Split Crown route. Each vein has 18 pieces. A hit drops one piece. A nearby barrel blast drops everything left in the vein in a loose pile. |
 | Pinecones | All grow above ground. Lift a friend with **Q** and let the top elf pick with **E**. Follow two-elf markers at Holly Hollow, the uphill trails or Timber Run. Higher branches support a challenge for three to six. |
 | Wisps | At dusk, gather at the glowing pond in Wisp Fen. Carry them home or save them for a later console. |
 

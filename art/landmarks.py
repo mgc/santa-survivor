@@ -3,6 +3,7 @@ import os, sys
 
 sys.path.insert(0, os.path.dirname(__file__))
 from carving import *
+from copper import copper_crown
 from evergreen import sprig, sky_light, needle_paint
 from water import water_atlas
 
@@ -889,79 +890,10 @@ for i in range(9):
     M.ball((x,.016,z),(.316,.122,.313),snow,6,3)
 M.build("IceFringe")
 
-# The slanted copper seam and basalt below share the same cross-sections.
-# The dark fissure and flecks of oxidised copper remain after extraction.
-M=Clay()
-ore=Clay()
-n=11
-matrix=[]
-for i in range(n):
-    a = i*tau/n
-    x,z = cos(a),-sin(a)
-    k=1+.076*sin(3*a)+.047*cos(5*a)
-    q=.7+.453*sin(2*a-.704)+.089*cos(5*a)
-    matrix.append((x*k,z*k,q))
-seam=[]
-prev=[]
-for k,s,d,base in [(1.013,0,-.611,.249),(1.061,.6,-.297,.741),
-                   (1.049,1,-.143,.939),(.973,1,-.116,.641),(.916,1,-.063,.413),
-                   (.938,1,.117,.644),(1.011,1,.173,.947),(.914,0,1.296,.882),
-                   (.801,0,1.384,1.188)]:
-    ring=[]
-    for x,z,y in matrix:
-        h=y*s+d+rand(-.021,.022)
-        if d==-.116: color=choice(["1d685d","2a917d","304f53","1c4341"])
-        else: color=shade(choice(granite),base*rand(.678,1.161))
-        ring.append(M.pt((k*x+.102*h,h,k*z),color))
-    if prev: M.join(prev,ring,False)
-    prev=ring
-M.face(prev,False)
-M.ball((.054,1.364,-.169),(.781,.156,.699),lambda t,a:shade(snow,.638+.49*t),
-       10,5,noise=.084)
-
-def copper(x,z,y,r):
-    return x*r+.102*y,y,z*r
-
-for i,(x,z,y) in enumerate(matrix):
-    u,v,h=matrix[(i+1)%n]
-    if i in [0,4,7]:
-        M.tube([(*copper(x,z,y-.121,1.059),.013),
-                (*copper((x+u)*.5,(z+v)*.5,(y+h)*.5-.224,1.061),.046),
-                (*copper(u,v,h-.451,1.074),.004)],0,"168674",4)
-    for j in range(2 if i%3 else 1):
-        inset=.437 if j else .012
-        end=.991 if j or i%3==0 else .49
-        rise=rand(.181,.279) if i%3 else .33
-        fall=rand(.128,.233)
-        width=rand(.129,.242)
-        offset=.041*sin(4.63*i)
-        def facet(f,t,r):
-            f=inset+(end-inset)*f
-            return copper(x+(u-x)*f,z+(v-z)*f,y+(h-y)*f+offset+t,1+r)
-        base = [facet(-.04,-fall,.014),facet(.823,-fall,-.016),facet(1.081,-.017,.013),
-                facet(.997,rise*.927,-.011),facet(.131,rise,.007),facet(-.126,.023,-.029)]
-        top = [facet(.009,-fall*.463,width*.8),facet(.619,-fall*.482,width*.689),
-               facet(.879,.031,width),facet(.742,rise*.581,width*.867),
-               facet(.257,rise*.696,width*.503),facet(.031,.063,width*.773)]
-        e = [ore.pt(p,c) for p,c in zip(base,["642710","71351a","b25c21","cf6e32","f19a50","753214"])]
-        t = [ore.pt(p,c) for p,c in zip(top,["9c431b","a84f20","e48335","ffb958","e47033","99401f"])]
-        ore.join(e,t,False)
-        peak=ore.pt(facet(.397,.044,width*1.331),"f08437")
-        for k in range(len(t)):
-            ore.face((t[k-1],t[k],peak),False)
-        ore.tube([(*top[4],.005),(*top[3],.014),(*top[2],.003)],0,"ffdaa1",4)
-        if i%2==0:
-            ore.tube([(*top[3],.008),(*facet(.397,.044,width*1.331),.001)],0,"ffd278",4)
-for i in range(8):
-    a=i*2.17
-    x,z=cos(a),sin(a)
-    width=rand(.267,.458)
-    with turn([M],x*1.013,z*1.013,a):
-        M.tube([(0,-.487,0,width*.96),(.012,.092,.016,width),
-                (.054,rand(.253,.413),.046,width*.719)],0,
-               lambda t,a:shade(choice(granite),.237+t*.86),5,smooth=False)
-M.build("VeinRock")
-ore.build("CopperVein")
+copper_crown()
+# Reserve the old vein's random stream so rebuilding the crown never
+# reshuffles the runestones, forage, mountains or trees downstream.
+random.getrandbits(892 * 32)
 
 # Gneiss tablets. The central plane stays clear for the inlaid glyphs,
 # with thinner splinters cleaving from the sides of the main slab.

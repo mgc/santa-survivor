@@ -4,6 +4,7 @@ import { shotgun, spread } from './shotgun.ts'
 import { melee, recovery, swings, windup, combatNear, type Melee } from './duel.ts'
 import { bearing, clamp, dist, forward, type Vec } from './geometry.ts'
 import { release } from './hauling.ts'
+import { blastOre } from './drops.ts'
 import { landing, releaseHand, putBarrel } from './inventory.ts'
 import { clear, resolve } from './movement.ts'
 import { tune } from './rules.ts'
@@ -366,6 +367,7 @@ export function blast(s: World, at: Vec | Barrel, damage = 120) {
   // stepping down from a carrier cannot move them out of the blast.
   const hit = online(s).filter((p) => p.hp && inBlast(s, at, p, radius))
   if ('explosive' in at) {
+    blastOre(s, at, radius)
     for (const p of hit.sort((a, b) => b.y - a.y)) {
       const dir = forward(impactAngle(at, p))
       knockDown(s, p, at.id, { x: 2 * dir.x, z: 2 * dir.z }, at)

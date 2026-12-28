@@ -21,6 +21,7 @@ import {
 } from './driver.mjs'
 import { placement } from '../src/game/inventory.ts'
 import { split } from '../src/game/terrain.ts'
+import { oreVeins } from '../src/game/yard.ts'
 
 const game = await browserGame({ staged: true })
 const d = await driver(game)
@@ -103,11 +104,18 @@ try {
   const chain = blue.s.flashes.find((f) => f.kind === 'blast' && f.barrelId === second.id)
   assert(chain && chain.at >= blast.at + tune.barrelFuse)
   await shots(crew, 'chain')
-  for (const a of crew)
+  // The second ring catches the edge of the vein on the way up the trail.
+  const vein = oreVeins.find((site) => site.id === 'ore4')
+  const pile = (a) => a.s.dropped.filter((d) => d.source === vein.id)
+  assert.deepEqual(pile(red), pile(blue))
+  for (const a of crew) {
+    assert.equal(a.s.patches[vein.id], 0)
+    assert.equal(pile(a).length, vein.capacity)
     assert.deepEqual(
       a.s.barrels,
       initial.filter((b) => b.z > -50),
     )
+  }
   assert.deepEqual(d.errors, [])
   console.log('Two carries, placement, drop and fuse', keg, placed, dropped, blast.at - due)
   await save('relocate', {

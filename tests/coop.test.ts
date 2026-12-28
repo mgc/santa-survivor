@@ -6,7 +6,7 @@ import * as A from '@automerge/automerge'
 import { Shift } from '../src/game/shift.ts'
 import { spawnEnemy } from '../src/game/combat.ts'
 import { perched } from '../src/game/crows.ts'
-import { strike } from '../src/game/damage.ts'
+import { detonate, strike } from '../src/game/damage.ts'
 import { launch } from '../src/game/bow.ts'
 import { Practice } from '../src/game/practice.ts'
 import { practiceKits } from '../src/game/duel.ts'
@@ -16,7 +16,7 @@ import { use } from '../src/game/interaction.ts'
 import { newElf } from '../src/game/player.ts'
 import { timberSites, timberPose, alongBole } from '../src/game/timber.ts'
 import { bearing } from '../src/game/geometry.ts'
-import { stickTrees, smallTrees, coneSpruce, type Patch } from '../src/game/yard.ts'
+import { oreVeins, stickTrees, smallTrees, coneSpruce, type Patch } from '../src/game/yard.ts'
 import { createDoc, Projection, type GameDoc } from '../src/coop/state.ts'
 import { beforeStep, MotionStream } from '../src/coop/motion.ts'
 
@@ -487,6 +487,36 @@ test('a guest drives the handles locally, even when motion arrives before the G 
   assert.deepEqual(blue.s.sleds, red.s.sleds)
   assert.equal(blue.s.players.blue.sled, 0)
   assert.equal(blue.s.players.blue.pushing, false)
+})
+
+test('a concurrent pickaxe strike and barrel blast converge on one vein of loose ore', () => {
+  const game = room()
+  const s = game.s
+  const [site] = oreVeins
+  s.players.blue.hand = { kind: 'pickaxe', id: ++s.serial }
+  const barrel = Object.assign(s.barrels[0], { x: site.x + 3, z: site.z })
+  const host = new Projection()
+  host.remember(game)
+  const base = A.from(createDoc(game, 'red'))
+  const { replica, projection } = peer(base)
+  replica.s.serial = 1000
+  Object.assign(replica.s.players.blue, { x: site.x, z: site.z + 1.8 })
+  replica.press('blue', { round: s.round, key: 'click', choice: site.id, yaw: 0, seq: 1 }, 1000)
+  const mined = commit(A.clone(base), projection, replica)
+  assert.equal(mined.world.patches[site.id], site.capacity - 1)
+  detonate(s, barrel)
+  const blasted = commit(base, host, game)
+  const merged = A.merge(blasted, mined)
+  host.read(game, merged, 1010)
+  assert.equal(s.patches[site.id], 0)
+  assert.equal(s.dropped.length, site.capacity)
+  assert.equal(new Set(s.dropped.map((d) => d.item.id)).size, site.capacity)
+  const repaired = commit(merged, host, game)
+  assert.equal(repaired.world.dropped.length, site.capacity)
+  const late = peer(repaired)
+  assert.equal(late.replica.s.patches[site.id], 0)
+  assert.deepEqual(late.replica.s.dropped, s.dropped)
+  assert.equal(late.projection.changes(late.replica).length, 0)
 })
 
 test('concurrent trimmings on a cone spruce merge, and the last cut drops just one stick', () => {
