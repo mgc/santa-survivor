@@ -123,8 +123,8 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
       const hop = Math.max(0, flight * (takeoff - 0.5 * tune.gravity * flight))
       const spring = cheering ? Math.min(1, hop * 2) : 0
       const riding = !!p.sled && !p.pushing
-      const hole = fen?.victim === p.id ? fen : null
-      const downed = !p.hp && (!hole || !!hole.exit)
+      const trappedInIce = fen?.victim === p.id
+      const downed = !p.hp && !trappedInIce
       const fall = defeatAge === undefined ? 0 : T.MathUtils.smoothstep(defeatAge, 0, 0.673)
       const { down: seated, kick, push, brace: balance, tilt } = slipPose(p, now)
       const jumping = !cheering && !p.on && !riding && p.y > 0.025
@@ -150,14 +150,14 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
       // Feet go through the ice first. Sink past the resting waterline,
       // bob back and catch the rim. On rescue, rise onto the nearby ice.
       const smooth = T.MathUtils.smoothstep
-      const wetAge = hole ? now - hole.at : 0
-      const pulling = hole?.exit ? smooth(now - hole.exit.at, 0, 410) : 0
-      const wet = hole && pulling < 1 ? 1 - pulling : 0
+      const wetAge = now - p.hitAt
+      const pulling = p.iceExit ? smooth(now - p.iceExit.at, 0, 410) : 0
+      const wet = fen && (trappedInIce || p.iceExit) ? 1 - pulling : 0
       const dip = wet * smooth(wetAge, 0, 275)
       const shiver = dip * Math.sin(time * 43) * (0.6 + 0.4 * Math.sin(time * 4))
-      if (hole && wet) {
-        at.x = mix(hole.x, at.x, pulling)
-        at.z = mix(hole.z, at.z, pulling)
+      if (fen && wet) {
+        at.x = mix(fen.x, at.x, pulling)
+        at.z = mix(fen.z, at.z, pulling)
         at.y -=
           dip * (0.934 + 0.245 * (1 - smooth(wetAge, 275, 630)) + 0.031 * Math.sin(time * 4.2))
       }
@@ -203,7 +203,7 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
       // short of the edge. Follow the elf actually holding the rescue.
       const helper = wet ? people.find((q) => q.revive?.id === p.id) : undefined
       const grab = helper?.revive ? smooth(now - helper.revive.at, 0, 180) * wet : 0
-      const tug = fen && !fen.exit && p.revive?.id === fen.victim ? helping : 0
+      const tug = fen && p.revive?.id === fen.victim ? helping : 0
       const trapBrace =
         freeToBend && p.trap
           ? smooth(now - p.trap.until + tune.trapHold, 160, 485) *

@@ -2,7 +2,7 @@ import type { Arrow } from './bow.ts'
 import type { Spread } from './shotgun.ts'
 import type { AxeStroke, Timber } from './timber.ts'
 import type { Vec } from './geometry.ts'
-import type { IceHole, Velocity } from './ice.ts'
+import type { IceHoles, Velocity } from './ice.ts'
 import {
   emptyStock,
   type DefenseKind,
@@ -228,7 +228,7 @@ export type World = {
   dayCrew: number
   weather: Weather
   dusk: boolean
-  iceHole: IceHole | null
+  iceHoles: IceHoles
   serial: number
   patches: Record<string, number>
   timber: Record<string, Timber>
@@ -274,7 +274,7 @@ export function newWorld(round = 0, difficulty: Difficulty = 'easy'): World {
     dayCrew: 0,
     weather: 'sun',
     dusk: false,
-    iceHole: null,
+    iceHoles: {},
     serial: 0,
     patches: {},
     timber: {},

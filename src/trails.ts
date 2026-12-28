@@ -222,7 +222,7 @@ function current(
   return (now: number, s: World) => {
     water.uniforms.time.value = (now * 0.001) % 10000
     water.uniforms.night.value = 1 - m.daylight.value
-    fracture(s.iceHole, now, m.daylight.value)
+    fracture(s.iceHoles.fen, now, m.daylight.value)
   }
 }
 

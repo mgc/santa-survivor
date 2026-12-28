@@ -385,6 +385,26 @@ test('simultaneous claims cannot leave a third rider or a second pusher attached
   }
 })
 
+test('an older pond room preserves the hole and each side of a rescue on upgrade', () => {
+  for (const rescued of [false, true]) {
+    const game = room()
+    const legacy = createDoc(game, 'red')
+    const hole = { x: 55, z: -48, at: 70, victim: 'red' }
+    const exit = { x: 56.14, z: -48, at: 100 }
+    Reflect.deleteProperty(legacy.world, 'iceHoles')
+    Reflect.deleteProperty(legacy.world.players.red, 'iceExit')
+    Object.assign(legacy.world, { iceHole: rescued ? { ...hole, exit } : hole })
+    legacy.world.players.red.hp = rescued ? 50 : 0
+    const old = A.from(legacy)
+    const { replica, projection } = peer(old)
+    const saved = commit(old, projection, replica)
+    assert.equal(saved.world.iceHoles.fen?.victim, rescued ? '' : 'red')
+    assert.equal(saved.world.iceHoles.fen?.openedAt, hole.at)
+    const elf = peer(saved).replica.s.players.red
+    assert.equal(elf.x, rescued ? exit.x : hole.x)
+  }
+})
+
 test('an older room with two copies of a sled recovers its crew and cargo once', () => {
   const split = A.change(sledRoom(), (doc) => {
     const v = doc.world.sleds[0]

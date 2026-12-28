@@ -6,7 +6,7 @@ import { hasBench } from './designs.ts'
 import { stepLength, tune } from './rules.ts'
 import { limits, nearby, smallTrees } from './yard.ts'
 import { onDeck } from './terrain.ts'
-import { accelerate, freezing, ice, onIce, onPond, type Velocity } from './ice.ts'
+import { accelerate, ice, inOpening, onIce, onPond, type Velocity } from './ice.ts'
 
 // Adjacent posts approximate a two-and-a-half metre barricade. This keeps
 // placement, steering, projectile traces and enemy navigation in agreement.
@@ -134,10 +134,11 @@ export function walk(
   p.yaw = u.yaw
   if (trapped(p, now) || (p.knock && now < p.knock.at + tune.knockTime)) return
   if (!p.connected || p.on || p.sled) return
-  if (s?.iceHole && !s.iceHole.exit) {
-    if (freezing(s, p.id)) return
+  const hole = s?.iceHoles.fen
+  if (hole?.victim) {
+    if (hole.victim === p.id) return
     // A rescuer can plant their feet at the rim while holding E.
-    if (p.revive?.id === s.iceHole.victim && !p.y && !p.vy) {
+    if (p.revive?.id === hole.victim && !p.y && !p.vy) {
       p.vx = p.vz = 0
       return
     }
@@ -194,9 +195,16 @@ export function walk(
         const gap = q.kind === 'bear' ? 1.52 : q.kind === 'wolf' ? 1.09 : 0.83
         if (dist(p, q) < gap) repel(p, p.x - q.x, p.z - q.z, gap)
       }
-  const hole = s?.iceHole
-  if (hole && !hole.exit && !p.y) repel(p, p.x - hole.x, p.z - hole.z, ice.holeRadius + 0.22)
+  if (hole?.victim && !p.y) repel(p, p.x - hole.x, p.z - hole.z, ice.holeRadius + 0.22)
   resolve(p, tune.radius, s, slippery ? p : undefined)
+  // Keep a fast guest slide in the opening until the coordinator sees
+  // the contact, even if several movement packets arrive together.
+  if (hole && !hole.victim && inOpening(p, hole)) {
+    p.x = hole.x
+    p.z = hole.z
+    p.vx = p.vz = 0
+    return
+  }
   // Count actual grounded strides, including a coast after releasing
   // the keys. Riding, bracing on the handles and jumping are safe.
   if (!slippery || fallen || !onIce(p.x, p.z)) {
@@ -210,7 +218,7 @@ export function walk(
     p.slip = { at: now }
     // Keep the first contact even if this seat coasts past the bank
     // before the coordinator receives the slip.
-    if (!s?.iceHole && onPond(p.x, p.z)) p.slip.pond = { x: p.x, z: p.z }
+    if (!hole && onPond(p.x, p.z)) p.slip.pond = { x: p.x, z: p.z }
     p.revive = null
     p.drawing = null
     p.face = angle(p.vx, p.vz)

@@ -223,8 +223,9 @@ export class Follow {
       !this.holdKit &&
       extra < 0.011
     ) {
-      // A rescuer's hat can completely hide the elf at the waterline.
-      if (state.iceHole && !state.iceHole.exit) shoulder(state.iceHole, 2.1, 4)
+      // Keep the exposed water visible past the hat, even after a rescue.
+      const hole = state.iceHoles.fen
+      if (hole) shoulder(hole, 2.1, 4)
       for (const q of state.enemies) {
         if (
           q.kind !== 'santa' &&

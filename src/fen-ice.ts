@@ -73,27 +73,29 @@ export function fenIce(scene: T.Scene, water: T.ShaderMaterial, opening: T.Vecto
   group.add(pool, rim, chunks)
   group.visible = false
   scene.add(group)
-  return (hole: IceHole | null, now: number, light: number) => {
-    const age = hole ? Math.max(0, now - hole.at) : 0
-    const close = hole?.exit ? T.MathUtils.smoothstep(now - hole.exit.at, 310, 1280) : 0
-    const open = T.MathUtils.smoothstep(age, 0, 210) * (1 - close)
+  return (hole: IceHole | undefined, now: number, light: number) => {
+    const age = hole ? Math.max(0, now - hole.openedAt) : 0
+    const open = T.MathUtils.smoothstep(age, 0, 210)
     group.visible = open > 0.005
     if (!hole || !group.visible) {
       opening.z = 0
       return
     }
     const t = age * 0.001
-    opening.set(hole.x, hole.z, radius * open, t)
+    const splash = Math.max(0, now - hole.at) * 0.001
+    opening.set(hole.x, hole.z, radius * open, splash)
     group.position.set(hole.x, pond.h, hole.z)
     group.scale.set(open, 1, open)
     rim.material.color.setRGB(0.26 + 0.74 * light, 0.42 + 0.58 * light, 0.66 + 0.34 * light)
     let count = 0
-    for (let i = 0; i < 38; i++) {
+    // Ice chips settle once. Only the spray flies up on another plunge.
+    const pieces = splash < 1.24 ? 38 : 10
+    for (let i = 0; i < pieces; i++) {
       const chip = i < 10
       const a = 2.4 * i + 0.285
       const size = chip ? 0.105 + 0.039 * Math.cos(i * 4) : 0.028
       const speed = (chip ? 2.64 : 4.25) + 1.18 * Math.sin(i * 5.11)
-      const flight = Math.max(0, t - 0.117)
+      const flight = Math.max(0, (chip ? t : splash) - 0.117)
       const landed = (2 * speed) / 9.8
       if (!chip && flight > landed) continue
       const moving = Math.min(flight, landed)

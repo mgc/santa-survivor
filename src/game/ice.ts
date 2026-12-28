@@ -1,5 +1,6 @@
 import { pond } from './terrain.ts'
 import type { Vec } from './geometry.ts'
+import type { Elf } from './player.ts'
 import type { World } from './world.ts'
 
 // The frozen puddles leave a snow lane between the two starter piles.
@@ -37,14 +38,24 @@ export function iceEdge(x: number, z: number) {
 export const onPond = (x: number, z: number) => (x - pond.x) ** 2 + (z - pond.z) ** 2 <= pond.r ** 2
 export const onIce = (x: number, z: number) => onPond(x, z) || iceEdge(x, z) <= 0
 
-// One fracture per sheet. Keep the exit with the hole until dawn, so a
-// delayed pose or a second slip can't put the rescued elf back in the water.
-export type IceHole = Vec & { at: number; victim: string; exit?: Vec & { at: number } }
-export function freezing(s: World, id: string) {
-  return s.iceHole?.victim === id && !s.iceHole.exit
+// The rim only breaks once. Each plunge has its own time and occupant.
+export type IceHole = Vec & { openedAt: number; at: number; victim: string }
+export const sheets = ['fen'] as const
+export type Sheet = (typeof sheets)[number]
+export type IceHoles = Partial<Record<Sheet, IceHole>>
+export function occupiedHole(s: { iceHoles: IceHoles }, id: string) {
+  for (const sheet of sheets) {
+    const hole = s.iceHoles[sheet]
+    if (hole?.victim === id) return hole
+  }
 }
-export function iceChange(hole: IceHole | null, id: string) {
-  if (hole?.victim === id) return hole.exit?.at ?? hole.at
+export function freezing(s: World, id: string) {
+  return !!occupiedHole(s, id)
+}
+// Keep the exit with the rescued elf. Another player can fall in before
+// a distant peer has even received the rescue.
+export function icePose(s: { iceHoles: IceHoles }, p: Pick<Elf, 'id' | 'iceExit'>) {
+  return occupiedHole(s, p.id) ?? p.iceExit
 }
 
 export const ice = {
@@ -64,6 +75,17 @@ export const ice = {
   sledDrag: 0.14,
   enemyGrip: 3.4,
   enemyDrag: 1.45,
+}
+
+export function inOpening(p: Elf, hole: IceHole) {
+  return (
+    p.hp > 0 &&
+    !p.on &&
+    !p.sled &&
+    !p.y &&
+    !p.vy &&
+    (p.x - hole.x) ** 2 + (p.z - hole.z) ** 2 <= ice.holeRadius ** 2
+  )
 }
 
 export type Velocity = { vx: number; vz: number }

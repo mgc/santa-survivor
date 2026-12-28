@@ -198,7 +198,7 @@ export async function build(
           item?.kind === 'shotgun' && now - p.fireAt < 380
             ? s.flashes.findLast((f) => f.spread && f.at === p.fireAt && f.victimId === p.id)?.spread
             : undefined,
-          !cinema ? s.iceHole : null,
+          !cinema ? s.iceHoles.fen : null,
         )
         rig.face?.apply(perform[p.i](s, p, actors, now))
         if (item && item.kind !== 'bow') props.inHand(item, rig.load)

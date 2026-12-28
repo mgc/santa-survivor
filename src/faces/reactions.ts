@@ -113,7 +113,7 @@ function respond(start: number, random: () => number) {
     if (s.phase === 'waiting') return waiting(now)
     if (s.phase === 'freedom' || s.drill === 'won') return { name: 'Grin', tip: 0.115, roll: 0.063 }
     if (live(s) && freezing(s, p.id)) {
-      const age = now - s.iceHole!.at
+      const age = now - p.hitAt
       if (age < 790) return { name: 'Alarm', tip: 0.19, close: age > 190 && age < 495 }
       return { name: 'Worry', tip: 0.092 + 0.032 * Math.sin(age * 0.037), roll: -0.056 }
     }

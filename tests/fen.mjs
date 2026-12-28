@@ -55,7 +55,7 @@ try {
     5000,
     'first slip opens a hole',
   )
-  const hole = victim.s.iceHole
+  const hole = victim.s.iceHoles.fen
   assert(onPond(hole.x, hole.z))
   await sleep(330)
   await shots(crew, 'break')
@@ -99,14 +99,46 @@ try {
   await shots(crew, 'pull')
   await agree(
     crew,
-    (a) => a.s.players[victim.id].hp === 50 && !!a.s.iceHole.exit,
+    (a) => a.s.players[victim.id].hp === 50 && !a.s.iceHoles.fen.victim,
     3800,
     'pulled out',
   )
   await keys(helper)
+  await face(victim, hole, 70)
   await sleep(1600)
   await shots(crew, 'rescued')
-  for (const a of crew) assert(dist(a.s.players[victim.id], victim.s.iceHole.exit) < 0.1)
+  for (const a of crew) {
+    assert(dist(a.s.players[victim.id], victim.p.iceExit) < 0.1)
+    assert.equal(a.s.iceHoles.fen.openedAt, hole.at)
+  }
+  // The rescuer can step straight into the same hole, with the first
+  // victim now in a position to pull them out.
+  await face(helper, hole)
+  await keys(helper, 'w')
+  await agree(crew, (a) => freezing(a.s, helper.id), 3000, 'rescuer fell in')
+  await keys(helper)
+  await sleep(295)
+  await shots(crew, 'splash')
+  for (const a of crew) {
+    const repeat = a.s.iceHoles.fen
+    assert(repeat.at > hole.at && repeat.openedAt === hole.at && !dist(repeat, hole))
+    assert(!a.s.players[helper.id].hp && a.s.players[victim.id].hp === 50)
+  }
+  await sleep(980)
+  await keys(victim, 'e')
+  await until(() => victim.p.revive?.id === helper.id, 1500, 'second rescue')
+  await sleep(260)
+  await shots(crew, 'return')
+  await agree(
+    crew,
+    (a) => a.s.players[helper.id].hp === 50 && !a.s.iceHoles.fen.victim,
+    3200,
+    'rescuer freed',
+  )
+  await keys(victim)
+  await sleep(1250)
+  await shots(crew, 'open')
+  await look(victim, 0, -70)
   await keys(victim, 'w')
   await agree(crew, (a) => a.s.players[victim.id].slip, 5600, 'later falls stay on ice')
   await sleep(320)
@@ -116,7 +148,9 @@ try {
   await agree(crew, (a) => !onPond(a.s.players[victim.id].x, a.s.players[victim.id].z))
   for (const a of crew) {
     const events = await a.page.evaluate(async () => (await window.readAudio()).events)
-    assert.equal(events.filter((e) => e.name === 'ice-break').length, 1)
+    const splashes = events.filter((e) => e.name === 'ice-break')
+    assert.equal(splashes.length, 2)
+    assert(splashes[0].offset === 0 && splashes[1].offset > 0)
     assert(events.some((e) => e.name === 'wallop'))
   }
   assert.deepEqual(d.errors, [])
@@ -126,7 +160,7 @@ try {
     helper.p.name +
       ' rescued ' +
       victim.p.name +
-      '. Both browsers heard the creak and splash, then saw a normal slip and crossing.',
+      ' and fell in the same hole. Both browsers saw the second rescue and crossing.',
   )
 } catch (error) {
   await d.debug().catch(() => {})

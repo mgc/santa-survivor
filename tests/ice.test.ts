@@ -4,7 +4,7 @@ import { Prediction } from '../src/client/prediction.ts'
 import { beforeStep, MotionStream } from '../src/coop/motion.ts'
 import { spawnEnemy } from '../src/game/combat.ts'
 import { hurt } from '../src/game/damage.ts'
-import type { Vec } from '../src/game/geometry.ts'
+import { dist, type Vec } from '../src/game/geometry.ts'
 import { freezing, ice, icePatches, onIce, onPond } from '../src/game/ice.ts'
 import { target } from '../src/game/interaction.ts'
 import { free, speed } from '../src/game/movement.ts'
@@ -65,9 +65,9 @@ test('the fen is level and walkable above the original submerged basin', () => {
 function plunge(t: Trial) {
   const p = t.by('a', pond, 0, 8)
   for (let i = 0; i < 60 && p.hp; i++) travel(t, 0, 1, -1)
-  assert(t.s.iceHole && freezing(t.s, 'a') && !p.hp)
+  assert(t.s.iceHoles.fen && freezing(t.s, 'a') && !p.hp)
   assert(onPond(p.x, p.z))
-  return t.s.iceHole
+  return t.s.iceHoles.fen
 }
 
 test('the first fall breaks the fen ice and a teammate has to pull the elf out', () => {
@@ -98,19 +98,69 @@ test('the first fall breaks the fen ice and a teammate has to pull the elf out',
   t.holdE('b')
   assert(!freezing(t.s, 'a') && !q.iceSteps)
   assert.equal(p.hp, 50)
-  assert(hole.exit && hole.exit.x === p.x && hole.exit.z === p.z)
+  assert(p.iceExit && !dist(p.iceExit, p) && !hole.victim)
   assert(Math.hypot(p.x - hole.x, p.z - hole.z) > ice.holeRadius)
   travel(t, 1, 7)
   assert(p.vx > 0 && p.iceSteps > 0)
 })
 
-test('after a rescue, crossing the fen gives the same three strides and recovery until dawn', () => {
+test('an open hole catches the rescuer and the same elf again without another slip', () => {
+  const t = new Trial()
+  const peer = replica(t.game)
+  const hole = plunge(t)
+  const { x, z, openedAt } = hole
+  peer.sync()
+  t.by('b', hole, 0, 1.5)
+  t.holdE('b')
+  const exit = t.a.iceExit!
+  t.b.vz = -4
+  t.step(8)
+  assert(freezing(t.s, 'b') && !t.b.hp && !t.b.slip && !t.b.iceSteps)
+  assert(!freezing(t.s, 'a') && t.a.hp === 50 && !dist(t.a, exit))
+  assert(hole.at > openedAt)
+  // Let the first rescue and the next plunge arrive in one change.
+  for (const s of [peer.sync(), peer.join()]) {
+    assert(!dist(s.players.a, exit) && s.players.a.hp === 50)
+    assert(freezing(s, 'b') && !dist(s.players.b, hole))
+  }
+  t.holdE('a')
+  assert(!hole.victim && t.b.hp === 50)
+  const previous = hole.at
+  travel(t, (x - t.a.x) / 1.14, 18, (z - t.a.z) / 1.14)
+  assert(freezing(t.s, 'a') && !t.a.hp && !t.a.iceExit)
+  assert(hole.at > previous && !dist(hole, { x, z }) && hole.openedAt === openedAt)
+  t.holdE('b')
+  assert(t.a.hp === 50 && !hole.victim)
+  assert(dist(t.a, hole) > ice.holeRadius && dist(t.b, hole) > ice.holeRadius)
+})
+
+test('a slide into open water needs rescue, a jump over it is safe', () => {
   const t = new Trial()
   const hole = plunge(t)
   t.by('b', hole, 0, 1.5)
   t.holdE('b')
   t.by('b', pond, -6, 3)
-  const p = t.by('a', pond, 0, 8)
+  const p = t.by('a', hole, -2, 0)
+  p.vx = tune.speed
+  t.send('a', 'jump')
+  travel(t, 1, 23)
+  assert(p.hp === 50 && !p.y && p.x > hole.x + ice.holeRadius)
+  t.by('a', hole, -2, 0)
+  p.vx = tune.speed
+  p.iceSteps = ice.steps - 0.01
+  t.step()
+  assert(p.slip && !hole.victim)
+  t.step(12)
+  assert(freezing(t.s, 'a') && !p.slip && !p.hp)
+})
+
+test('crossing beside the hole leaves the normal slip and recovery until dawn', () => {
+  const t = new Trial()
+  const hole = plunge(t)
+  t.by('b', hole, 0, 1.5)
+  t.holdE('b')
+  t.by('b', pond, -6, 3)
+  const p = t.by('a', pond, 1.15, 8)
   const falls: number[] = []
   for (let i = 0; i < 114; i++) {
     const up = !p.slip
@@ -122,7 +172,8 @@ test('after a rescue, crossing the fen gives the same three strides and recovery
   assert(!p.slip && !p.iceSteps && p.z < pond.z - pond.r)
   assert.equal(p.hp, 50)
   t.next()
-  assert.equal(t.s.iceHole, null)
+  assert.deepEqual(t.s.iceHoles, {})
+  assert.equal(t.a.iceExit, null)
   assert.notEqual(plunge(t).at, hole.at)
 })
 
@@ -138,9 +189,9 @@ test('simultaneous slips open only one hole, and disconnecting does not free the
   t.game.disconnect('a', t.s.now)
   t.game.join('a', t.s.now)
   travel(t, 1, 30)
-  assert(!t.a.hp && t.a.x === t.s.iceHole?.x && !t.a.vx)
+  assert(!t.a.hp && t.a.x === t.s.iceHoles.fen?.x && !t.a.vx)
   t.game.leave('a', t.s.now)
-  assert(t.s.iceHole?.exit)
+  assert(t.s.iceHoles.fen && !t.s.iceHoles.fen.victim)
   assert.equal(t.game.join('a', t.s.now).hp, 100)
   assert(!freezing(t.s, 'a'))
 })
@@ -169,7 +220,7 @@ test('a slightly earlier guest slip wins even when the host sees their own fall 
   new MotionStream().receive(host.game, msg, 'a')
   host.step(6)
   assert(freezing(host.s, 'b') && host.a.hp === 100 && host.a.slip)
-  assert.equal(guest.s.iceHole, null)
+  assert.deepEqual(guest.s.iceHoles, {})
 })
 
 test('a slip that coasts over the bank breaks the ice within reach of dry snow', () => {
@@ -180,13 +231,13 @@ test('a slip that coasts over the bank breaks the ice within reach of dry snow',
   t.step(2)
   assert(p.slip?.pond && !onPond(p.x, p.z))
   t.step(5)
-  const hole = t.s.iceHole
+  const hole = t.s.iceHoles.fen
   assert(hole && freezing(t.s, 'a'))
   assert(Math.hypot(hole.x - pond.x, hole.z - pond.z) + ice.holeRadius <= pond.r + 1e-6)
   const helper = t.by('b', pond, 0, pond.r + 0.6)
   assert(!onIce(helper.x, helper.z))
   t.holdE('b')
-  assert(hole.exit && p.hp === 50)
+  assert(p.iceExit && p.hp === 50)
 })
 
 test('falling in as the last standing elf follows the usual defeat rule', () => {
@@ -222,7 +273,7 @@ test('a late join or an old motion packet cannot undo the plunge or the rescue',
   t.by('b', hole, 0, 1.4)
   t.holdE('b')
   stream.receive(t.game, trapped, 'a')
-  assert.deepEqual([t.a.x, t.a.z], [hole.exit!.x, hole.exit!.z])
+  assert.deepEqual([t.a.x, t.a.z], [t.a.iceExit!.x, t.a.iceExit!.z])
   for (const s of [peer.sync(), peer.join()]) {
     assert(!freezing(s, 'a') && s.players.a.hp === 50)
     assert.deepEqual([s.players.a.x, s.players.a.z], [t.a.x, t.a.z])

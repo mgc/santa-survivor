@@ -1,5 +1,5 @@
 import { driver, seatRiders } from '../game/hauling.ts'
-import { iceChange } from '../game/ice.ts'
+import { icePose } from '../game/ice.ts'
 import { trapped, type Elf } from '../game/player.ts'
 import type { Enemy, Sled, World } from '../game/world.ts'
 import type { Shift } from '../game/shift.ts'
@@ -53,7 +53,7 @@ function pose(p: Elf, s: World, sled?: Sled) {
           face,
         }),
     knockId: p.knock?.id,
-    iceAt: iceChange(s.iceHole, p.id),
+    iceAt: icePose(s, p)?.at,
     trapUntil: p.trap?.until,
     revive: p.revive,
     slip: p.slip ?? undefined,
@@ -234,7 +234,7 @@ export class MotionStream {
       m.pose &&
       m.pose.knockId === p.knock?.id &&
       m.pose.trapUntil === p.trap?.until &&
-      m.pose.iceAt === iceChange(s.iceHole, p.id)
+      m.pose.iceAt === icePose(s, p)?.at
     ) {
       const { driving, knockId, trapUntil, iceAt, slip, iceSteps, ...v } = m.pose
       Object.assign(p, v)

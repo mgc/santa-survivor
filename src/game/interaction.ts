@@ -1,6 +1,6 @@
 import { canChop, chopTimber } from './felling.ts'
 import { pullOut } from './fen.ts'
-import { freezing } from './ice.ts'
+import { freezing, occupiedHole } from './ice.ts'
 import { timberTarget, timberById } from './timber.ts'
 import { bearing, dist, type Vec } from './geometry.ts'
 import { canStow, isToy, itemName, ingredients } from './items.ts'
@@ -295,7 +295,8 @@ export function updateRevive(p: Elf, s: World) {
   if (s.now - hold.at < tune.reviveHold) return
   p.revive = null
   markUse(p, s.now, null)
-  if (freezing(s, friend.id)) pullOut(s, p, friend)
+  const hole = occupiedHole(s, friend.id)
+  if (hole) pullOut(s, p, friend, hole)
   friend.hp = 50
   friend.knock = null
   friend.healAt = s.now

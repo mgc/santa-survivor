@@ -275,10 +275,19 @@ export function effects(s: T.Scene) {
         for (const d of state.defenses)
           if (d.kind === 'trap' && now - d.fireAt < 510 && changed('trap' + d.id, d.fireAt))
             sounds.play('strike', 0.24 * close(d), 0.85, pan(d), 0, 0, 0.31)
-        const hole = state.iceHole
-        if (hole && !hole.exit && now - hole.at < 550 && changed('ice-break', hole.at)) {
+        const hole = state.iceHoles.fen
+        if (hole?.victim && now - hole.at < 550 && changed('ice-break', hole.at)) {
           const hear = 1 - T.MathUtils.smoothstep(dist(me, hole), 14, 36)
-          sounds.play('ice-break', 0.58 * close(hole) * hear, 1, pan(hole))
+          // Skip the sharp crack and play just the splash on re-entry.
+          const first = hole.at === hole.openedAt
+          sounds.play(
+            'ice-break',
+            0.58 * close(hole) * hear,
+            first ? 1 : 0.91,
+            pan(hole),
+            0,
+            first ? 0 : 0.146,
+          )
         }
         for (const p of people) {
           const vol = close(p),

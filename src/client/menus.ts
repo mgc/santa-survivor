@@ -513,7 +513,7 @@ function controls() {
     tune.duration / 60000 +
     ' minutes. With ' +
     duskTime +
-    ' left, wisps appear at Wisp Fen. The first elf to slip there each day falls through the ice and needs a rescue. Hold ' +
+    ' left, wisps appear at Wisp Fen. The first slip cracks the pond open. Anyone who steps into the hole needs a rescue. Hold ' +
     keyName('E') +
     ' for ' +
     tune.reviveHold / 1000 +
