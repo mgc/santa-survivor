@@ -1,4 +1,5 @@
 import { capacity } from '../game/player.ts'
+import { attached } from '../game/cannon-body.ts'
 import { indoors, porchDoor } from '../game/interior.ts'
 import { timberTarget } from '../game/timber.ts'
 import { keyName } from './keys.ts'
@@ -72,7 +73,7 @@ export const branches = {
   uphill: 'Uphill trail',
   crown2: 'Timber bough',
 }
-export type Destination = keyof typeof places | keyof typeof branches | Ingredient
+export type Destination = keyof typeof places | keyof typeof branches | Ingredient | 'cannon'
 
 // A day-one arrival gets the same help as a founding member of the crew.
 export const learning = (s: World) => s.phase === 'working' && s.day === 1
@@ -129,6 +130,10 @@ export function destination(
   preferTool = false,
 ): Guide | undefined {
   if (indoors(p)) p = { ...p, ...porchDoor }
+  if (where === 'cannon')
+    return s.cannon
+      ? mark(s.cannon.motion, 'cannon', 'Cannon', 'Grab a side rope with another elf.')
+      : undefined
   if (
     where === 'bench' &&
     s.day === 2 &&
@@ -424,6 +429,8 @@ export function guidance(
     if (site) return site
   }
   if (dismissed || p.hand?.kind === 'barrel') return
+  if (attached(s.cannon, p.id) && (!pinned || pinned === 'cannon')) return
+  if (pinned === 'cannon') return destination(pinned, s, p)
   const available = !p.hand || canStow(p.hand)
   const ready = s.mill.output.at(0)
   const arriving = !ready && emerging(s)

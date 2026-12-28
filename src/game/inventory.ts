@@ -1,4 +1,5 @@
 import { indoors, doorstep } from './interior.ts'
+import { cannonGap } from './cannon-body.ts'
 import { dist, forward, type Vec } from './geometry.ts'
 import { canStow, isDefense, type Item } from './items.ts'
 import { closestElf, above } from './hauling.ts'
@@ -119,6 +120,7 @@ export function placement(p: Elf, s: World): Placement | undefined {
       (v) =>
         s.defenses.some((q) => q.hp > 0 && dist(q, v) < r + 0.72) ||
         s.sleds.some((q) => dist(q, v) < r + 1.2) ||
+        (s.cannon && cannonGap(v, s.cannon.motion) < r + 0.4) ||
         s.barrels.some((q) => q.carrier !== p.id && dist(q, v) < r + 0.56) ||
         s.dropped.some((q) => dist(q, v) < r + 0.48) ||
         patches.some((q) => dist(q, v) < r + 0.45),

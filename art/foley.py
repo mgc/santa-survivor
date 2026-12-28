@@ -58,6 +58,7 @@ clips = {
     'wolf-fall': (.131, .78, 0),
     'wolf-whine': (.222, .68, 0),
     'elf-cry': (.028, .84, 0),
+    'elf-haul': (0, .76, 0),
     'elf-yell': (.028, .73, 0),
     'elf-wilhelm': (.01, .62, 0),
     'elf-wail': (.154, .70, 0),

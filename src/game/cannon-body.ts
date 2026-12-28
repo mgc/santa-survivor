@@ -1,0 +1,190 @@
+import { clamp, dist, forward, type Vec } from './geometry.ts'
+import { nearbyHole, startSlip, type Velocity } from './ice.ts'
+import type { Elf } from './player.ts'
+import { elevation } from './terrain.ts'
+import type { World } from './world.ts'
+
+export type Mount = Vec & { yaw: number }
+export type Shot = {
+  id: number
+  owner: string
+  at: number
+  yaw: number
+  from: Vec & { y: number }
+  pitch: number
+  impact?: Vec & { y: number; at: number }
+}
+export type CannonMotion = Mount & {
+  vx: number
+  vz: number
+  spin: number
+  tension: number
+  blocked: boolean
+  // Elastic displacement from the handle station and the elf's velocity
+  // in the snow plane, excluding rigid rotation with the bed.
+  pulls: Record<string, Vec & Velocity & { iceSteps?: number }>
+}
+export type Drop =
+  | { cause: 'light' | 'heavy' | 'split' | 'set' }
+  | ({ cause: 'ice'; first: string; feet: Record<string, Vec> } & Velocity)
+export type Order = {
+  id: number
+  round: number
+  at: number
+  action: 'grab' | 'leave' | 'lower' | 'fire'
+}
+export type Cannon = {
+  parked: Mount
+  // Each time the support changes, ignore poses from the previous rig.
+  revision: number
+  grips: Record<string, { slot: number; at: number }>
+  liftedAt: number | null
+  landing: ({ at: number; crew: string[] } & Drop) | null
+  slipped: boolean
+  requests: Record<string, Order>
+  readyAt: number
+  shot: Shot | null
+  motion: CannonMotion // ephemeral, omitted from the document
+}
+export const cannonSite: Mount = { x: 42, z: -50.5, yaw: 2.47 }
+export const liftWindow = 1000
+export const reloadMs = 60_000
+export const halfWidth = 1.01
+export const halfLength = 1.85
+export const muzzleLength = 2.02
+export const boreHeight = 1.69
+export const borePitch = 0.042
+export const ropeSpacing = 1.22
+export const resting = (at: Mount): CannonMotion => ({
+  ...at,
+  vx: 0,
+  vz: 0,
+  spin: 0,
+  tension: 0,
+  blocked: false,
+  pulls: {},
+})
+export function newCannon(parked: Mount = cannonSite): Cannon {
+  return {
+    parked: { ...parked },
+    revision: 0,
+    grips: {},
+    liftedAt: null,
+    landing: null,
+    slipped: false,
+    requests: {},
+    readyAt: 0,
+    shot: null,
+    motion: resting(parked),
+  }
+}
+export function attached(c: Cannon | null | undefined, id: string) {
+  return !!c?.grips[id]
+}
+export function offset(m: Mount, across: number, ahead: number) {
+  const f = forward(m.yaw)
+  return { x: m.x - f.z * across + f.x * ahead, z: m.z + f.x * across + f.z * ahead }
+}
+export const ropeSide = (slot: number) => (slot < 3 ? -1 : 1)
+export const ropeAlong = (slot: number) => (1 - (slot % 3)) * ropeSpacing
+export const breech = (m: Mount) => offset(m, 0, -halfLength - 0.54)
+export function station(m: Mount, slot: number, pull?: Vec) {
+  const side = ropeSide(slot)
+  let across = side * (halfWidth + 0.65)
+  let ahead = ropeAlong(slot)
+  if (pull) {
+    // Brace against the side rather than stepping into the wood.
+    const f = forward(m.yaw)
+    across += side * clamp(side * (pull.z * f.x - pull.x * f.z), -0.145, 0.28)
+    ahead += clamp(pull.x * f.x + pull.z * f.z, -0.318, 0.318)
+  }
+  return offset(m, across, ahead)
+}
+
+// Fit a plane to the snow under the base. Both the muzzle and the
+// visible barrel follow the slope, including on the descent from the fen.
+export function bedding(m: Mount) {
+  const ground = (x: number, z: number) => {
+    const p = offset(m, x, z)
+    return elevation(p.x, p.z)
+  }
+  const a = ground(0, 1.6),
+    b = ground(0, -1.6)
+  const l = ground(-0.94, 0),
+    r = ground(0.94, 0)
+  return {
+    y: (a + b + l + r) / 4,
+    pitch: Math.atan2(a - b, 3.2),
+    roll: Math.atan2(r - l, 1.88),
+  }
+}
+
+export function cannonGap(p: Vec, m: Mount) {
+  const f = forward(m.yaw)
+  const x = p.x - m.x,
+    z = p.z - m.z
+  return Math.max(Math.abs(x * f.z - z * f.x) - halfWidth, Math.abs(x * f.x + z * f.z) - halfLength)
+}
+
+// Walk around the wood. The deck gun has enough room down either side
+// to approach all three loops without having to climb over the base.
+export function outsideCannon(p: Vec, m: Mount, radius: number) {
+  if (dist(p, m) > 2.13 + radius) return
+  const f = forward(m.yaw)
+  const dx = p.x - m.x,
+    dz = p.z - m.z
+  const x = -dx * f.z + dz * f.x,
+    z = dx * f.x + dz * f.z
+  const a = halfWidth + radius - Math.abs(x),
+    b = halfLength + radius - Math.abs(z)
+  if (a <= 0 || b <= 0) return
+  Object.assign(
+    p,
+    a < b
+      ? offset(m, (Math.sign(x) || 1) * (halfWidth + radius), z)
+      : offset(m, x, (Math.sign(z) || 1) * (halfLength + radius)),
+  )
+}
+
+export function seatCrew(s: World) {
+  const c = s.cannon
+  if (!c) return
+  const m = c.motion
+  const place = (id: string, slot: number) => {
+    const p = s.players[id]
+    if (!p?.connected || !p.hp || p.sled || p.on || (p.trap && p.trap.until > s.now)) return
+    const pull = m.pulls[id]
+    const at = station(m, slot, pull)
+    p.x = at.x
+    p.z = at.z
+    p.y = p.vy = 0
+    p.iceSteps = pull?.iceSteps ?? 0
+    p.slip = null
+    p.vx = (pull?.vx ?? m.vx) - m.spin * (at.z - m.z)
+    p.vz = (pull?.vz ?? m.vz) + m.spin * (at.x - m.x)
+    p.face = m.yaw - (ropeSide(slot) * Math.PI) / 2
+  }
+  for (const id in c.grips) place(id, c.grips[id].slot)
+}
+
+// Every seat starts the same fall at the last supported positions, even
+// if the final moving frame was lost. Recovery belongs to each seat.
+export function fallWithCannon(s: World, p: Elf, drop: Cannon['landing']) {
+  if (drop?.cause !== 'ice' || !drop.feet[p.id]) return
+  Object.assign(p, drop.feet[p.id], { vx: drop.vx, vz: drop.vz })
+  startSlip(p, drop.at, p.id === drop.first && !nearbyHole(s, p))
+}
+
+export const liftHeight = 0.32
+export function liftAmount(c: Cannon, now: number) {
+  const up = c.liftedAt
+  const first = Object.values(c.grips)[0]
+  if (up !== null) {
+    const t = clamp((now - up) / 330, 0, 1)
+    return liftHeight * (1 - (1 - t) ** 3) + 0.04 * Math.sin(t * Math.PI)
+  }
+  if (first) return 0.078 * clamp((now - first.at) / 215, 0, 1)
+  if (!c.landing) return 0
+  const t = clamp((now - c.landing.at) / 155, 0, 1)
+  return (c.landing.cause === 'light' ? 0.078 : liftHeight) * (1 - t * t)
+}

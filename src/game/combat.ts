@@ -311,6 +311,18 @@ function hit(s: World, e: Enemy) {
 // Capture the actual entry velocity at the snow line. Even while aiming
 // a bite or recovering from a miss, a creature can skid past its mark.
 function moveEnemy(s: World, e: Enemy, desired?: Velocity) {
+  if (e.shove) {
+    // The cannon interrupts even a committed stomp. Resolve the impulse
+    // against cover on each tick, then return to ordinary AI movement.
+    const v = e.shove
+    e.slide = null
+    e.x += v.vx / tune.hz
+    e.z += v.vz / tune.hz
+    resolve(e, bodyRadius(e.kind), s, v)
+    accelerate(v, 0, 0, 52, 1 / tune.hz)
+    if (!v.vx && !v.vz) e.shove = undefined
+    return
+  }
   if (!desired && !e.slide) return
   const r = bodyRadius(e.kind)
   const dt = 1 / tune.hz

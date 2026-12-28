@@ -10,6 +10,7 @@ import { clear } from './game/movement.ts'
 import { blastPreview, thrownItems } from './blast.ts'
 import { assault } from './coal.ts'
 import { powder } from './powder.ts'
+import { cannonView } from './cannon-view.ts'
 import { visibility } from './visibility.ts'
 import { crows } from './crows.ts'
 import { guardRanks } from './guard-ranks.ts'
@@ -66,6 +67,7 @@ export async function build(
   const shafts = arrows(scene, m.shadows)
   const inFlight = thrownItems(scene, m)
   const powderFX = powder(scene)
+  const cannon = cannonView(scene, m)
   const endings = finales(scene, m)
   const loft = cabin(m)
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)')
@@ -185,6 +187,7 @@ export async function build(
       } else m.wall.copy(camera.wall)
       environment.update(s, actors, now, dt, camera)
       m.shadows.begin(camera.position.x, camera.position.z)
+      cannon.update(s, me, now, dt, camera.position)
       const mounts = enemies(s, now, dt, me, cinema)
       const birds = flock(s, now, me, !!cinema)
       shafts(s, now, mounts, birds)
@@ -230,6 +233,7 @@ export async function build(
             ? s.flashes.findLast((f) => f.spread && f.at === p.fireAt && f.victimId === p.id)?.spread
             : undefined,
           !cinema ? nearbyHole(s, p) : null,
+          !cinema ? cannon.grip(s, p) : undefined,
         )
         rig.face?.apply(perform[p.i](s, p, actors, now))
         rig.wear(crownFor(s, p), cinema ? Infinity : now)

@@ -722,6 +722,34 @@
 .sled-controls span {
   white-space: nowrap;
 }
+.gun-controls strong {
+  min-width: 12em;
+}
+.gun-controls span.tugs {
+  display: flex;
+  justify-content: center;
+  gap: 0.42em;
+  padding: 0.18em 0 0.52em;
+}
+.gun-controls .pull {
+  display: grid;
+  place-items: center;
+  width: 1.33em;
+  height: 1.33em;
+  border-radius: 50%;
+  font: 900 1.16rem/1 var(--sans);
+  -webkit-text-stroke: 0.6px;
+  color: #101725;
+  background: var(--elf);
+  transform: rotate(var(--turn));
+}
+.gun-controls .pull.self {
+  outline: 2px solid var(--ivory);
+  outline-offset: 1px;
+}
+.gun-controls .tugs + .meter i {
+  background: linear-gradient(#ffd281, #ec4220);
+}
 #mill {
   display: block;
   text-align: center;

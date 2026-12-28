@@ -42,9 +42,16 @@ void main(){
   #include <colorspace_fragment>
 }`
 
-function billows(parent: T.Group, clock: { value: number }, rng: () => number, scale: number) {
-  const particles = Array.from({ length: 31 }, (_, i) => {
-    const snow = i >= 19,
+function billows(
+  parent: T.Group,
+  clock: { value: number },
+  rng: () => number,
+  scale: number,
+  cannon: boolean,
+) {
+  const particles = Array.from({ length: cannon ? 48 : 31 }, (_, i) => {
+    const smoke = i >= 31,
+      snow = i >= 19 && !smoke,
       core = i < 4
     const a = i * 2.39996 + rng() * 0.68
     const radius = core ? 0.62 : snow ? 4.6 + rng() * 1.42 : 1.17 + 1.64 * rng()
@@ -55,10 +62,16 @@ function billows(parent: T.Group, clock: { value: number }, rng: () => number, s
       x: Math.cos(a) * radius,
       z: Math.sin(a) * radius,
       rise: core ? 1.82 + i * 0.34 : snow ? 0.15 + rng() * 0.38 : 0.64 + 3.19 * rng(),
-      delay: core ? 0.022 * i : rng() * 0.105,
-      size: core ? 2.83 : snow ? 0.91 + rng() * 0.74 : 0.99 + rng() * 1.49,
-      heat: core ? 1.46 : 0.843 + 0.371 * rng(),
-      life: core ? 2.61 : snow ? 0.81 + rng() * 0.29 : 1.42 + rng() * 1.16,
+      delay: smoke ? 0.16 + rng() * 0.41 : core ? 0.022 * i : rng() * 0.105,
+      size: smoke ? 1.92 + rng() : core ? 2.83 : snow ? 0.91 + rng() * 0.74 : 0.99 + rng() * 1.49,
+      heat: smoke ? 0.13 : core ? 1.46 : 0.843 + 0.371 * rng(),
+      life: smoke
+        ? 2.62 + rng() * 1.13
+        : core
+          ? 2.61
+          : snow
+            ? 0.81 + rng() * 0.29
+            : 1.42 + rng() * 1.16,
     }
   })
   const { origins, colors, mesh, show } = plumeLayer(parent, clock, particles.length)
@@ -191,7 +204,7 @@ function fragments(parent: T.Group, rng: () => number, metal: boolean) {
     if (sparks.instanceColor) sparks.instanceColor.needsUpdate = true
   }
 }
-function charge(scene: T.Scene, seed: number, grenade = false) {
+function charge(scene: T.Scene, seed: number, grenade = false, cannon = false) {
   const root = new T.Group(),
     clock = { value: 0 }
   root.visible = false
@@ -199,7 +212,7 @@ function charge(scene: T.Scene, seed: number, grenade = false) {
   const rng = random(seed)
   const radius = grenade ? blastRadius : barrelRadius
   const scale = radius / barrelRadius
-  const updatePlumes = billows(root, clock, rng, scale)
+  const updatePlumes = billows(root, clock, rng, scale, cannon)
   const spray = fragments(root, rng, grenade)
   const pulse = glow(root, 0.086, 1.177, 0.081, 1.4, 0xff872a, 0.91)
   const heat = glow(root, 0, 0.74, 0, 1.16, 0xff3812, 0.41)
@@ -242,7 +255,7 @@ function charge(scene: T.Scene, seed: number, grenade = false) {
     },
     update(now: number, camera: T.Camera) {
       const t = (clock.value = (now - this.at) * (grenade ? 0.00135 : 0.001))
-      root.visible = t < 2.62
+      root.visible = t < (cannon ? 4.34 : 2.62)
       if (!root.visible) {
         this.id = -1
         return
@@ -264,8 +277,9 @@ function charge(scene: T.Scene, seed: number, grenade = false) {
 export function powder(scene: T.Scene) {
   const pool = [731, 3701, 1151, 5623].map((seed) => charge(scene, seed))
   const grenades = [charge(scene, 8329, true)]
+  const impact = charge(scene, 3727, false, true)
   function reset() {
-    for (const b of [...pool, ...grenades]) {
+    for (const b of [...pool, ...grenades, impact]) {
       b.id = -1
       b.root.visible = false
     }
@@ -278,8 +292,19 @@ export function powder(scene: T.Scene) {
     },
     reset,
     update(s: World, now: number, camera: T.Camera) {
+      // The shot is also in the room document. A dropped effects packet
+      // must not leave the crew watching a cannonball disappear silently.
+      const shot = s.cannon?.shot
+      const hit = shot?.impact
+      if (hit && now >= hit.at && now - hit.at < 4340) impact.place(shot.id, hit, hit.at)
+      else if (!hit) {
+        const blow = s.flashes.findLast((f) => f.kind === 'cannonHit')
+        if (blow) impact.place(blow.id, blow, blow.at)
+      }
+      if (impact.id >= 0) impact.update(now, camera)
       // A killing throw can win practice in the very same snapshot.
-      if (!live(s) && s.drill !== 'won' && s.drill !== 'lost') return reset()
+      if (!live(s) && s.drill !== 'won' && s.drill !== 'lost' && s.phase !== 'freedom')
+        return reset()
       const slot = (id: number) => pool.find((b) => b.id === id) ?? pool.find((b) => b.id === -1)
       for (const b of s.barrels)
         if (b.explodeAt !== undefined) slot(b.id)?.place(b.id, b, b.explodeAt)

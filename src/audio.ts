@@ -48,6 +48,7 @@ const names = [
   'wolf-fall',
   'wolf-whine',
   'elf-cry',
+  'elf-haul',
   ...screams,
   'wick',
   'glitter',

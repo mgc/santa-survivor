@@ -70,6 +70,9 @@ export function effects(s: T.Scene) {
     return value > 0 && old !== value
   }
   const seen = new Set<number>()
+  const nextBreath = new Map<number, number>()
+  // Isolated effort breaths in elf-haul.wav, with a little lead-in.
+  const breaths = [0, 0.77, 1.43, 2.06, 2.56, 3.17, 3.88, 4.53, 5.15, 5.67, 6.21, 6.84, 7.35]
   // Keep the rotation across days, even if the same elf falls every time.
   let nextScream = 0
   let nextCreak = 0,
@@ -147,6 +150,7 @@ export function effects(s: T.Scene) {
       shotgun.reset()
       age.fill(0)
       events.clear()
+      nextBreath.clear()
       health.clear()
       if (dawn) seen.clear()
       nextCreak = nextWarning = nextRustle = 0
@@ -314,6 +318,29 @@ export function effects(s: T.Scene) {
         for (const p of people) {
           const vol = close(p),
             y = elevation(p.x, p.z) + p.y
+          const load = state.cannon
+          const grip = load?.grips[p.id]
+          if (load && grip && dist(p, me) < 18) {
+            const strain = load.motion.tension
+            if (changed('heave' + p.i, grip.at)) {
+              sounds.play('timber-strain', 0.29 * vol, 1.18, pan(p), 0, 0.045, 0.48)
+              nextBreath.set(p.i, now + 72 + p.i * 87)
+            }
+            if (
+              now >= (nextBreath.get(p.i) ?? 0) &&
+              (now - grip.at < 560 || strain || Math.hypot(p.vx, p.vz) > 0.12)
+            ) {
+              const take = breaths[Math.floor(Math.random() * breaths.length)]
+              const pitch = [0.91, 1.08, 0.83, 1.18, 1, 0.87][p.i] * (0.95 + Math.random() * 0.12)
+              const local = p.id === me.id
+              const level = local ? 0.46 : 0.38 / Math.sqrt(Object.keys(load.grips).length)
+              sounds.play('elf-haul', vol * (level + 0.09 * strain), pitch, pan(p), 0, take, 0.45)
+              nextBreath.set(
+                p.i,
+                now + 690 + Math.random() * 820 + (local ? 0 : 330) - strain * 270,
+              )
+            }
+          }
           const crown = crownFor(state, p)
           if (crown) {
             const flight = crownFlight()
@@ -650,6 +677,25 @@ export function effects(s: T.Scene) {
             break
           case 'fuse':
             sounds.play('strike', 0.32 * vol, 1.61, side)
+            break
+          case 'cannonDrop': {
+            const weight = (f.shotPower ?? 1) * vol
+            sounds.play('wallop', 0.74 * weight, 0.69, side, 0.13)
+            sounds.play('timber-snow', 0.69 * weight, 0.87, side, 0.14, 0, 0.72)
+            sounds.play('rack', 0.23 * weight, 0.75, side, 0.16, 0, 0.61)
+            break
+          }
+          case 'cannon': {
+            const level = 1 / (1 + 0.06 * dist(me, f))
+            sounds.play('shotgun', level, 0.67, side)
+            sounds.play('boom', level * 0.91, 0.72, side, 0.018)
+            sounds.play('powder', level * 0.67, 0.79, side * 0.54, 0.063)
+            burst(f.x, y + (f.height ?? 1.7), f.z, 46, 2.35)
+            break
+          }
+          case 'cannonHit':
+            sounds.play('powder', 1.13 / (1 + 0.038 * dist(me, f)), 0.91, side * 0.66)
+            sounds.play('cinder', vol * 0.81, 0.77, side)
             break
           case 'blast':
             if (f.barrelId !== undefined) {

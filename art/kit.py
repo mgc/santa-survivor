@@ -5,6 +5,7 @@ at the mitten. Each rigid layer is one vertex-painted mesh after export.
 import os, sys
 sys.path.insert(0,os.path.dirname(__file__))
 from craft import *
+from cannon import carronade
 
 clean()
 blue='237ab2'
@@ -420,4 +421,5 @@ for i in range(6):
                 stitch(.056*cos(a+.292*side),.056*sin(a+.292*side))],.0036,linen,5)
 h.ball((.624,.021,.091),(.028,.024,.026),brass,10,5)
 h.build('CapThread')
+carronade()
 export('kit')

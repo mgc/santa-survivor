@@ -1,5 +1,5 @@
 import { bridge, creek, pond } from './terrain.ts'
-import type { Vec } from './geometry.ts'
+import { angle, type Vec } from './geometry.ts'
 import type { Elf } from './player.ts'
 import type { World } from './world.ts'
 
@@ -103,6 +103,19 @@ export function inOpening(p: Elf, hole: IceHole) {
 }
 
 export type Velocity = { vx: number; vz: number }
+
+export function startSlip(p: Elf, now: number, canBreak: boolean) {
+  p.iceSteps = 0
+  p.slip = { at: now }
+  // Keep the first contact even if this seat coasts past the bank
+  // before the coordinator receives the slip.
+  if (canBreak && weakIce(p.x, p.z)) p.slip.water = { x: p.x, z: p.z }
+  p.revive = null
+  p.drawing = null
+  p.face = angle(p.vx, p.vz)
+  p.melee = null
+  p.impactAt = p.guardItem = 0
+}
 
 // Limit the *vector* change. A diagonal input can't exert more force,
 // and a sharp turn retains the sideways component of the old velocity.

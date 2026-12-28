@@ -1,4 +1,5 @@
 import type { Arrow } from './bow.ts'
+import type { Cannon } from './cannon-body.ts'
 import type { Spread } from './shotgun.ts'
 import type { AxeStroke, Timber } from './timber.ts'
 import type { Vec } from './geometry.ts'
@@ -77,6 +78,7 @@ export type Enemy = Vec & {
   id: number
   kind: EnemyKind
   slide?: Velocity | null
+  shove?: Velocity
   hp: number
   maxHp: number
   yaw: number
@@ -165,6 +167,9 @@ export type Flash = Vec & {
   id: number
   kind:
     | 'blast'
+    | 'cannon'
+    | 'cannonHit'
+    | 'cannonDrop'
     | 'snow'
     | 'fuse'
     | 'sweep'
@@ -254,6 +259,7 @@ export type World = {
   owned: Design[]
   chosen: Partial<Record<Design, string>>
   sleds: Sled[]
+  cannon: Cannon | null
   enemies: Enemy[]
   crowns: Record<number, Crown>
   corpses: (Corpse | FallenCrow)[]
@@ -302,6 +308,7 @@ export function newWorld(round = 0, difficulty: Difficulty = 'easy'): World {
     owned: ['basic', 'wooden', 'axe'],
     chosen: {},
     sleds: [],
+    cannon: null,
     enemies: [],
     crowns: {},
     corpses: [],

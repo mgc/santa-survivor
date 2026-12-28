@@ -1,4 +1,5 @@
 import { indoors, loftScale, loftX } from './game/interior.ts'
+import { attached } from './game/cannon-body.ts'
 import { draw, bowHeight, maxAngle } from './game/bow.ts'
 import { MathUtils, PerspectiveCamera, Plane, Vector3 } from 'three'
 import { clamp, gap, type Vec } from './game/geometry.ts'
@@ -55,6 +56,7 @@ export class Follow {
   private counter = 0
   private table = 0
   private hauling = 0
+  private crosswise = 0
   private passing = 0
   private logging = 0
   private placing = 0
@@ -68,7 +70,7 @@ export class Follow {
     this.archery = this.tension = 0
     this.gathering = undefined
     this.counter = this.table = 0
-    this.hauling = 0
+    this.hauling = this.crosswise = 0
     this.passing = this.placing = this.holdKit = this.logging = 0
   }
   resize(w: number, h: number) {
@@ -110,7 +112,13 @@ export class Follow {
     const k = 1 - Math.exp(-dt * 19)
     // Looking down the runners should line up with W. Anchor the boom
     // over the bed so the handle arc doesn't swing the camera out wide.
-    const focus = (p.sled && state?.sleds.find((v) => v.id === p.sled)) || p
+    // Keep a failed one-elf heave in the normal side view. The camera
+    // only pulls back once the crew actually lifts the timbers.
+    const cannon =
+      p.id && state?.cannon && state.cannon.liftedAt !== null && attached(state.cannon, p.id)
+        ? state.cannon
+        : null
+    const focus = cannon?.motion || (p.sled && state?.sleds.find((v) => v.id === p.sled)) || p
     a.x += (focus.x - a.x) * k
     a.z += (focus.z - a.z) * k
     const support = state && !p.sled ? logRise(state, p) : 0
@@ -124,7 +132,14 @@ export class Follow {
     const battle = santa
       ? 1 - MathUtils.smoothstep(Math.hypot(p.x - santa.x, p.z - santa.z), 4.6, 15.2)
       : 0
-    this.hauling += (Number(!!p.sled) - this.hauling) * (1 - Math.exp(-dt * 6.64))
+    const haul = cannon ? 1.31 : Number(!!p.sled)
+    this.hauling += (haul - this.hauling) * (1 - Math.exp(-dt * 6.64))
+    // When pulling across the barrel, ease above the iron so the
+    // carrier on the far rope stays visible without rotating the view.
+    const across = cannon
+      ? MathUtils.smoothstep(Math.abs(Math.sin(yaw - cannon.motion.yaw)), 0.19, 0.79)
+      : 0
+    this.crosswise += (across - this.crosswise) * (1 - Math.exp(-dt * 5.4))
     let extra = this.hauling * 0.923 + battle * 2.73
     let layers = 0
     let under = p.id
@@ -301,8 +316,9 @@ export class Follow {
       ) +
       zoom * (closeFight ? 0.185 : 0.108) +
       this.hauling * (0.324 + Math.max(0, 0.131 - this.pitch))
+    const overBarrel = MathUtils.lerp(ordinary, Math.max(ordinary, 1.16), this.crosswise)
     const pitch = MathUtils.lerp(
-      MathUtils.lerp(ordinary, Math.max(ordinary, 0.94), this.placing),
+      MathUtils.lerp(overBarrel, Math.max(ordinary, 0.94), this.placing),
       Math.max(-0.42, this.pitch),
       this.archery,
     )

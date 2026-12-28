@@ -1,4 +1,5 @@
 import { MathUtils } from 'three'
+import { attached, seatCrew, type Mount } from '../game/cannon-body.ts'
 import { diff, dist } from '../game/geometry.ts'
 import { dodging } from '../game/duel.ts'
 import { driver } from '../game/hauling.ts'
@@ -33,13 +34,14 @@ export class Prediction {
   private world?: World
   private now = 0
   private runnerLag = 0
+  private load?: Mount
   private people: Elf[] = []
   constructor(me: Elf) {
     this.local = { ...me }
   }
 
   sent(input: Input) {
-    if (this.local.sled) return
+    if (this.local.sled || attached(this.world?.cannon, this.local.id)) return
     this.pending.push(input)
     if (this.pending.length > 18) this.pending.shift()
   }
@@ -49,12 +51,14 @@ export class Prediction {
     this.pending.length = 0
     this.remotes.clear()
     this.people = []
+    this.load = undefined
     this.world = undefined
   }
 
   reconcile(me: Elf, s: World) {
     const fresh = !this.world || this.world.round !== s.round
     this.world = s
+    if (fresh) this.load = undefined
     this.now = s.now
     const others = Object.values(s.players).filter((p) => p.connected && p.id !== me.id)
     for (const id of this.remotes.keys()) if (!s.players[id]?.connected) this.remotes.delete(id)
@@ -69,7 +73,7 @@ export class Prediction {
       this.runnerLag =
         fresh || changedSupport(local, me) ? tick : Math.min(2 * tick, this.runnerLag + tick)
     }
-    if (me.sled || me.on) {
+    if (me.sled || me.on || attached(s.cannon, me.id)) {
       // Receive inventory and seating immediately. Move with the carrier
       // at render frequency below, so a fast descent never catches up in jumps.
       smooth(local, me, fresh ? 1 : 0)
@@ -95,8 +99,11 @@ export class Prediction {
   // Spread that step across display frames before damping the camera and
   // model. Never extrapolate through a wall or replay a remote pose.
   drivingView(s: World): World {
+    if (this.world !== s) return s
+    if (this.load && s.cannon)
+      s = { ...s, cannon: { ...s.cannon, motion: { ...s.cannon.motion, ...this.load } } }
     const id = this.local.sled
-    if (!id || this.world !== s || !live(s)) return s
+    if (!id || !live(s)) return s
     const v = s.sleds.find((q) => q.id === id)
     const back = Math.min(tick, this.runnerLag)
     if (!v || driver(v) !== this.local.id || back <= 0 || !(v.vx || v.vz || v.turnRate)) return s
@@ -118,7 +125,7 @@ export class Prediction {
     this.runnerLag = Math.max(0, this.runnerLag - dt)
     const walking = 1 - Math.exp(-dt * 19)
     const riding = 1 - Math.exp(-dt * 26) // Same rate as the runners in goods.ts.
-    if (local.sled || local.on) {
+    if (local.sled || local.on || attached(s.cannon, local.id)) {
       smooth(local, s.players[local.id], local.sled ? riding : walking)
     } else if (live(s)) walk(local, control, dt, this.people.slice(1), s, this.now)
     local.yaw = control.yaw
@@ -126,6 +133,21 @@ export class Prediction {
       const next = s.players[id]
       smooth(remote, next, next.sled ? riding : walking)
     }
+    // One interpolated frame drives the bed, rope pivots, boots and camera.
+    // Never smooth two ends of a rigid load independently on a sharp turn.
+    const c = s.cannon
+    if (c && Object.keys(c.grips).length) {
+      const m = c.motion
+      const prev = this.load ?? m
+      const f = dist(m, prev) > 2 ? 1 : walking
+      this.load = {
+        x: MathUtils.lerp(prev.x, m.x, f),
+        z: MathUtils.lerp(prev.z, m.z, f),
+        yaw: prev.yaw + diff(m.yaw, prev.yaw) * f,
+      }
+      const view = this.drivingView(s)
+      seatCrew({ ...view, players: Object.fromEntries(this.people.map((p) => [p.id, p])) })
+    } else this.load = undefined
     // A carried elf shares the rendered base position, including a local
     // carrier's movement between packets. The room supplies the stack height.
     for (const p of this.people) {

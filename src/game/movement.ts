@@ -1,4 +1,5 @@
 import { indoors, floor } from './interior.ts'
+import { attached, outsideCannon } from './cannon-body.ts'
 import { dodging, dodgeTime, guarding, locked, swings } from './duel.ts'
 import { angle, bearing, clamp, dist, gap, type Vec, type Obstacle } from './geometry.ts'
 import { trapped, type Control, type Elf } from './player.ts'
@@ -7,7 +8,7 @@ import { hasBench } from './designs.ts'
 import { stepLength, tune } from './rules.ts'
 import { limits, nearby, smallTrees } from './yard.ts'
 import { onDeck } from './terrain.ts'
-import { accelerate, ice, inOpening, nearbyHole, onIce, weakIce, type Velocity } from './ice.ts'
+import { accelerate, ice, inOpening, nearbyHole, onIce, startSlip, type Velocity } from './ice.ts'
 
 // Adjacent posts approximate a two-and-a-half metre barricade. This keeps
 // placement, steering, projectile traces and enemy navigation in agreement.
@@ -95,15 +96,19 @@ export function resolve(p: Vec, r: number = tune.radius, s?: World, sliding?: Ve
   }
 }
 
+// The crew's permanent upgrades apply to walking and hauling alike.
+export function walkingMultiplier(s: World, p: Vec) {
+  let k = 1
+  if (s.owned.includes('walk')) k += tune.walkGain
+  if (s.owned.includes('shoes') && !indoors(p) && !onDeck(p.x, p.z) && !onIce(p.x, p.z))
+    k += tune.snowGain
+  return k
+}
+
 export function speed(p: Elf, s?: World, now = s?.now ?? 0) {
   if (!p.hp) return 0.96
-  let k = 1
-  if (s) {
-    if (s.owned.includes('walk')) k += tune.walkGain
-    if (s.owned.includes('shoes') && !indoors(p) && !onDeck(p.x, p.z) && !onIce(p.x, p.z))
-      k += tune.snowGain
-    if (Object.values(s.players).some((q) => q.on === p.id)) k *= 0.8
-  }
+  let k = s ? walkingMultiplier(s, p) : 1
+  if (s && Object.values(s.players).some((q) => q.on === p.id)) k *= 0.8
   if (now < p.swiftUntil) k *= 1 + tune.popsicleGain
   if (p.hand?.kind === 'barrel') k *= 0.87
   else if (p.hand?.kind === 'bundle') k *= 1 - 0.033 * Math.min(p.hand.items.length, tune.capacity)
@@ -138,7 +143,7 @@ export function walk(
 ) {
   p.yaw = u.yaw
   if (trapped(p, now) || (p.knock && now < p.knock.at + tune.knockTime)) return
-  if (!p.connected || p.on || p.sled) return
+  if (!p.connected || p.on || p.sled || attached(s?.cannon, p.id)) return
   const hole = s && nearbyHole(s, p)
   if (hole?.victim) {
     if (hole.victim === p.id) return
@@ -202,6 +207,7 @@ export function walk(
         if (dist(p, q) < gap) repel(p, p.x - q.x, p.z - q.z, gap)
       }
   if (hole?.victim && !p.y) repel(p, p.x - hole.x, p.z - hole.z, ice.holeRadius + 0.22)
+  if (s?.cannon && p.y < 1.9) outsideCannon(p, s.cannon.motion, tune.radius)
   resolve(p, tune.radius, s, slippery ? p : undefined)
   // Keep a fast guest slide in the opening until the coordinator sees
   // the contact, even if several movement packets arrive together.
@@ -219,18 +225,7 @@ export function walk(
   }
   const pace = Math.hypot(p.vx, p.vz)
   p.iceSteps += Math.min(pace * dt, Math.hypot(p.x - x, p.z - z)) / stepLength(pace)
-  if (p.iceSteps >= ice.steps && !dodging(p, now)) {
-    p.iceSteps = 0
-    p.slip = { at: now }
-    // Keep the first contact even if this seat coasts past the bank
-    // before the coordinator receives the slip.
-    if (!hole && weakIce(p.x, p.z)) p.slip.water = { x: p.x, z: p.z }
-    p.revive = null
-    p.drawing = null
-    p.face = angle(p.vx, p.vz)
-    p.melee = null
-    p.impactAt = p.guardItem = 0
-  }
+  if (p.iceSteps >= ice.steps && !dodging(p, now)) startSlip(p, now, !hole)
 }
 
 function disk(a: Vec, dx: number, dz: number, b: Vec, r: number) {
