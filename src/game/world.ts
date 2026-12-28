@@ -1,4 +1,5 @@
 import type { Arrow } from './bow.ts'
+import type { Spread } from './shotgun.ts'
 import type { AxeStroke, Timber } from './timber.ts'
 import type { Vec } from './geometry.ts'
 import {
@@ -184,6 +185,7 @@ export type Flash = Vec & {
   from: Vec
   damage?: number
   shotPower?: number
+  spread?: Spread
   timberId?: string
   barrelId?: number
   crowId?: number

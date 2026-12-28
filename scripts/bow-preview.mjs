@@ -14,3 +14,4 @@ const site = await preview({
 })
 console.log(site.resolvedUrls.local[0] + '?practice&bow')
 console.log(site.resolvedUrls.local[0] + '?practice&bow=crows')
+console.log(site.resolvedUrls.local[0] + '?practice&shotgun')

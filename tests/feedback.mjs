@@ -196,7 +196,7 @@ try {
   await hear('wisp')
   for (const a of crew) {
     const cues = await count(a)
-    assert(cues.includes('shot'))
+    assert(cues.includes('shotgun') && cues.includes('rack'))
     assert(!cues.includes('clack'), 'shots and revives have their own sounds')
     assert(!cues.includes('wings'), 'no pickup rustle on a revive')
   }

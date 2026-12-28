@@ -131,6 +131,17 @@ try {
         assert.equal(red.s.trial.score, 0)
         assert(Object.values(red.s.arrows).some((a) => a.impact && !a.impact.enemy))
         console.log('✓ One arrow impact after each release on the bear and on snow')
+      } else {
+        await soundsThrough(before, 'rack')
+        const cues = await page.evaluate((start) => window.readCues().slice(start), before)
+        const gun = cues.filter((c) => ['shot', 'shotgun', 'rack'].includes(c.name))
+        assert.deepEqual(
+          gun.map((c) => c.name),
+          ['shotgun', 'rack'],
+        )
+        assert(gun[0].delay < 0.01 && gun[1].delay > 0.4)
+        assert(gun[1].delay + gun[1].seconds / gun[1].rate < weaponStats.shotgun.cooldown / 1000)
+        console.log('✓ One shotgun blast and one delayed pump cycle before the next shot')
       }
     } else if (kit === 'grenade') {
       assert.equal(red.p.hand, null)

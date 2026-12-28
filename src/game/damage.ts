@@ -1,5 +1,6 @@
 import { flight, launch, trace, embedTime, maxFlight, type CrowTarget } from './bow.ts'
 import { crowFall, crowPosition } from './crow-flight.ts'
+import { shotgun, spread } from './shotgun.ts'
 import { melee, recovery, swings, windup, combatNear, type Melee } from './duel.ts'
 import { bearing, dist, forward, type Vec } from './geometry.ts'
 import { release } from './hauling.ts'
@@ -25,7 +26,7 @@ export const weaponStats: Record<
   cane: { range: 2.3, damage: 16, cooldown: 560, arc: 0.8 },
   sword: { range: 2.65, damage: 26, cooldown: 810, arc: 1.12 },
   bow: { range: 26, damage: 48, cooldown: 360, arc: 0 },
-  shotgun: { range: 8.6, damage: 54, cooldown: 1640, arc: 0.46 },
+  shotgun,
   grenade: { range: 9, damage: 170, cooldown: 1000, arc: 0.4 },
 }
 // A full draw takes as much health from Santa as a close shotgun blast.
@@ -58,7 +59,7 @@ export function flash(
   from: Vec = at,
   details?: Pick<
     Flash,
-    'damage' | 'shotPower' | 'victimId' | 'barrelId' | 'crowId' | 'height' | 'enemyKind' | 'weapon'
+    'damage' | 'shotPower' | 'spread' | 'victimId' | 'barrelId' | 'crowId' | 'height' | 'enemyKind' | 'weapon'
   >,
 ) {
   s.flashes.push({
@@ -358,6 +359,7 @@ export function fire(s: World, p: Elf, k: AttackItem) {
     return
   }
   const targets = shotTargets(s, p, k)
+  const spray = k === 'shotgun' ? spread(s, p, targets) : undefined
   const push = k === 'cane' ? 2 : k === 'shotgun' ? 1.4 : isToolWeapon(k) ? 0.6 : 0
   for (const q of targets) {
     if ('kind' in q) {
@@ -370,10 +372,13 @@ export function fire(s: World, p: Elf, k: AttackItem) {
     } else if ('hp' in q) hurt(s, q, Math.ceil(cfg.damage * 0.45), p)
     else ignite(s, q, p)
   }
-  if (k === 'shotgun') {
+  if (spray) {
     const first = targets[0]
-    const aim = first && 'crow' in first ? { height: first.height } : undefined
-    flash(s, k, first ?? flightEnd(s, p, k), p, aim)
+    flash(s, 'shotgun', spray.muzzle, p, {
+      spread: spray,
+      victimId: p.id,
+      ...(first && 'crow' in first ? { height: first.height } : {}),
+    })
   }
 }
 

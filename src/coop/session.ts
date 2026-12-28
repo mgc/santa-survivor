@@ -61,8 +61,9 @@ export class Session {
       const params = new URLSearchParams(location.search)
       const practice = params.has('practice')
       addEventListener('pagehide', this.close, { once: true })
-      const bow = params.has('bow') ? (params.get('bow') === 'crows' ? 'crows' : 'bear') : undefined
-      this.worker.postMessage({ room, id, url, practice, bow })
+      const kit = params.has('shotgun') ? 'shotgun' : params.has('bow') ? 'bow' : undefined
+      const preset = kit && { kit, foe: params.get(kit) === 'crows' ? 'crows' : 'bear' }
+      this.worker.postMessage({ room, id, url, practice, preset })
     })
   }
 }

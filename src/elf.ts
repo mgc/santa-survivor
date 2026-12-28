@@ -6,6 +6,7 @@ import { forInstances } from './scene-draw.ts'
 import { bladeTrail } from './blade.ts'
 import { swings, guarding, guardTime, dodgeTime } from './game/duel.ts'
 import { throwWindup } from './game/damage.ts'
+import { rackDelay, type Spread } from './game/shotgun.ts'
 import * as T from 'three'
 import { Models, contact, type Model, mix } from './models.ts'
 import { bearing, clamp, diff, dist } from './game/geometry.ts'
@@ -104,6 +105,7 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
       portrait = false,
       logLift = 0,
       bowShot?: Arrow,
+      spray?: Spread,
     ) {
       const cheering = victoryAge !== null
       // Stagger the first two leaps, with a bent knee and the other foot
@@ -147,6 +149,10 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
       const hit = hs < 390 ? Math.sin((Math.PI * hs) / 390) : 0
       const reach = used < 395 ? Math.sin((Math.PI * used) / 395) : 0
       const fired = now - p.fireAt
+      const smooth = T.MathUtils.smoothstep
+      const cycle = fired - rackDelay
+      // The two stops in rack.wav land 0.19 and 0.78 s after it starts.
+      const pump = smooth(cycle, 0, 190) * (1 - smooth(cycle, 610, 780))
       const attackPose = p.melee && p.melee.item === item?.id && !downed ? p.melee : null
       const guard =
         guarding(p, now) && !downed
@@ -157,7 +163,6 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
       const cfg = swings[attackPose?.kind ?? 'axe']
       const elapsed = attackPose ? now - attackPose.at : 10000
       const contact = cfg.contact
-      const smooth = T.MathUtils.smoothstep
       // Wind back beside the hat, release over the shoulder, then let
       // the empty mitten sweep down across the body.
       const toss = releaseAt && !downed && !cheering ? now - releaseAt : Infinity
@@ -343,6 +348,16 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
           -0.244 - 0.101 * Math.sin(phase) * run + 0.26 * stroke,
           'YXZ',
         )
+        if (item.kind === 'shotgun') {
+          const lift = (spray?.angle ?? 0) * (1 - smooth(fired, 92, 380))
+          const align = spray ? diff(yaw, spray.yaw) * (1 - smooth(fired, 92, 380)) : 0
+          load.rotation.set(lift + 0.46 * recoil - 0.11 * pump, align, -0.12 - 0.18 * pump, 'YXZ')
+          load.position.set(
+            0.3,
+            0.953 + bob + 0.4 * Math.sin(lift) + 0.09 * recoil,
+            -0.404 * Math.cos(lift) + 0.29 * recoil,
+          )
+        }
         if (attackPose || guard) {
           load.position.x += side * (0.14 * loadUp - (wide ? 0.61 : 0.25) * across) - 0.3 * guard
           load.position.y += (wide ? 0.16 : 0.41) * loadUp - 0.11 * drive + 0.18 * guard
@@ -493,7 +508,11 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
             if (d === 1) hand.copy(nock)
             else hand.set(0, -0.103, 0).applyQuaternion(load.quaternion).add(load.position)
           } else if (d === 1) hand.copy(load.position)
-          else if (item?.kind === 'shotgun') hand.set(0.013, 1.019, -0.686)
+          else if (item?.kind === 'shotgun')
+            hand
+              .set(-0.046, 0.03, -0.48 + 0.23 * pump)
+              .applyQuaternion(load.quaternion)
+              .add(load.position)
           else if (guard || loadUp || drive)
             hand.lerp(new V(-0.08, 1.05 + 0.14 * loadUp, -0.475), Math.max(guard, loadUp, drive))
           else if (action > 0.01) hand.lerp(new V(0.253, 1.01, -0.638), action)

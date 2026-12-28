@@ -10,7 +10,13 @@ import type { Action, Input } from '../game/player.ts'
 import { createDoc, type GameDoc, Projection } from './state.ts'
 import { beforeStep, MotionStream, type Motion } from './motion.ts'
 
-export type Join = { url: string; room: string; id: string; practice: boolean; bow?: 'bear' | 'crows' }
+export type Join = {
+  url: string
+  room: string
+  id: string
+  practice: boolean
+  preset?: { kit: 'bow' | 'shotgun'; foe: 'bear' | 'crows' }
+}
 export type Command =
   | { type: 'input'; data: Input }
   | { type: 'press'; data: Action }
@@ -21,7 +27,7 @@ const timeout = 5000
 // One independent simulation, document replica and presence session per player.
 // The worker owns the message port, while this module owns the network lifecycle.
 export async function openPeer(
-  { room, id, url, practice, bow }: Join,
+  { room, id, url, practice, preset }: Join,
   send: (type: string, data?: unknown) => void,
   game = new Shift(),
   gameClock = clock,
@@ -44,10 +50,10 @@ export async function openPeer(
       }
       game.join(id, now())
       if (practice) drill.outfit(id)
-      if (practice && bow) {
-        drill.command(id, { round: game.s.round, foe: bow })
+      if (practice && preset) {
+        drill.command(id, { round: game.s.round, foe: preset.foe })
         game = drill.shift
-        drill.command(id, { round: game.s.round, kit: practiceKits.indexOf('bow') })
+        drill.command(id, { round: game.s.round, kit: practiceKits.indexOf(preset.kit) })
       }
     }
     const handle = isValidDocumentId(room)

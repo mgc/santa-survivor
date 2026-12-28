@@ -30,6 +30,8 @@ const names = [
   'wisp',
   'ominous',
   'shot',
+  'shotgun',
+  'rack',
   'sled',
   'snarl',
   'caw',
@@ -177,6 +179,8 @@ export function audio() {
       name === 'stomp' ||
       name === 'wallop' ||
       name === 'arrow-hit' ||
+      name === 'shotgun' ||
+      name === 'rack' ||
       name === 'cinder' ||
       name === 'pitch' ||
       name === 'cowbells' ||

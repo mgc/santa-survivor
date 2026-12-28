@@ -155,6 +155,8 @@ The design favors immediate local actions. Simultaneous hits and stock changes a
 
 Run `pnpm preview:bow` for [bear practice](http://127.0.0.1:4270/?practice&bow) or [crow practice](http://127.0.0.1:4270/?practice&bow=crows). Both use the standard public Automerge relay. Forward only port 4270 if the browser runs on a different machine. Press **Enter** to start. Hold left mouse or **C** until the sight closes and turns gold. Release to shoot or right-click to cancel.
 
+For [shotgun practice](http://127.0.0.1:4270/?practice&shotgun), press **Enter** and click or tap **C** to fire. Line up several targets inside the 8.6 m spread and keep friends clear. The [shotgun demo](../evidence/shotgun/shotgun-demo.mp4) shows the expanding cone and the pump action after each blast.
+
 The [bow demo](../evidence/bow/bow-demo.mp4) compares a quick shot with a full draw, then shows arrows striking snow and all three flying crows. Listen for the string at release and the shaft vibrating on impact. The [Valheim bow controls](https://valheim.gamecore.wiki/en/items/bows/) inspired the draw and cancel actions. Here, a full draw takes 1.5 seconds. A stronger draw steadies the aim and increases speed, damage and impact volume.
 
 Run `pnpm wolf` and open the [practice room](http://127.0.0.1:4210/?practice). Play solo or press **I** to invite a friend. Click a tab or use **← / →** to choose the shared encounter. Choose your gear by clicking a button or pressing **1** Axe, **2** Sword, **3** Candy cane, **4** Mittens, **5** Bow, **6** Shotgun, **7** Grenade or **8** Pickaxe. **Enter** starts or retries the fight. **R** returns everyone to the menu, keeping each player's selection. A spent grenade leaves you in mittens until you retry.

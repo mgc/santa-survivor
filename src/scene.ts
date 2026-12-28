@@ -180,6 +180,9 @@ export async function build(
           waiting,
           logLift,
           item?.kind === 'bow' ? releasedArrow(s, p, now) ?? launch(s, p, now) : undefined,
+          item?.kind === 'shotgun' && now - p.fireAt < 380
+            ? s.flashes.findLast((f) => f.spread && f.at === p.fireAt && f.victimId === p.id)?.spread
+            : undefined,
         )
         rig.face?.apply(perform[p.i](s, p, actors, now))
         if (item && item.kind !== 'bow') props.inHand(item, rig.load)

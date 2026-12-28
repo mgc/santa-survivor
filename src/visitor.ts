@@ -682,7 +682,7 @@ export function visitor(
     for (const v of s.flashes) {
       if (n * 3 + 6 > vertices.length) break
       const time = now - v.at
-      if (time > 163 || !['turret', 'shotgun'].includes(v.kind)) continue
+      if (time > 163 || v.kind !== 'turret') continue
       const f = clamp(time / 163, 0, 1)
       const start = v.from
       const end = v
