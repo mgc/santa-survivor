@@ -1,7 +1,9 @@
+import { cabinElfScale, indoors } from './game/interior.ts'
 import * as T from 'three'
 import { clamp, dist, diff, type Vec } from './game/geometry.ts'
 import {
   canStow,
+  isDefense,
   isToy,
   isGear,
   products,
@@ -129,6 +131,11 @@ export function goods(scene: T.Scene, m: Models) {
   }
   function part(item: Item, g: T.Group) {
     if (item.kind === 'barrel') m.make('Powder', g)
+    else if (item.kind === 'popsicle') m.make('BerryPop', g)
+    else if (item.kind === 'iceCream') m.make('IceCream', g)
+    else if (item.kind === 'hotdog') m.make('Hotdog', g)
+    else if (item.kind === 'handJam') m.make('HandJam', g, 0, 0, 0, 1, m.jam)
+    else if (item.kind === 'meat') m.make('WolfMeat', g)
     else if (item.kind === 'snowball') snowball(g).position.y = 0.17
     else if (isToy(item)) {
       m.make(item.wrap ? gifts[item.wrap] : toys[item.kind], g)
@@ -145,12 +152,12 @@ export function goods(scene: T.Scene, m: Models) {
     } else {
       const n = item.items.length
       item.items.forEach((k, i) => {
-        const t = n === 1 ? 0 : n === 3 && i === 2 ? 0 : i % 2 === 1 ? 0.132 : -0.132
+        const t = n % 2 && i === n - 1 ? 0 : i % 2 === 1 ? 0.132 : -0.132
         const obj = m.make(
           materials[k],
           g,
           t,
-          i < 2 ? 0 : 0.22,
+          Math.floor(i / 2) * 0.22,
           0,
           k === 'wood' ? 0.632 : 1,
           k === 'wisp' ? m.lit : m.painted,
@@ -205,6 +212,7 @@ export function goods(scene: T.Scene, m: Models) {
       0,
       size,
     )
+    if (item.kind === 'hotdog') o.rotation.y = Math.PI
     if (isToy(item) && item.wrap) paper.receive(item, o, parent)
   }
   const paper = folding(scene, show)
@@ -221,7 +229,7 @@ export function goods(scene: T.Scene, m: Models) {
     }
     paper.update(s, now)
   }
-  function snow(s: World, now: number, me: Elf) {
+  function snow(s: World, now: number, me: Elf, parent: T.Object3D = scene) {
     for (const drop of s.dropped) {
       if (dist(drop, me) > 52) continue
       // Let the tool reach the bark or rock before the piece pops out.
@@ -235,21 +243,50 @@ export function goods(scene: T.Scene, m: Models) {
         z = mix(drop.from.z, drop.z, drift)
       const h = snowHeight(x, z),
         gear = canStow(drop.item)
-      const base = drop.item.kind === 'bundle' ? 0.16 : gear ? 0.132 : 0.017
+      const base =
+        drop.item.kind === 'meat'
+          ? 0.245
+          : drop.item.kind === 'iceCream' || drop.item.kind === 'hotdog'
+            ? 0.178
+            : drop.item.kind === 'bundle'
+              ? 0.16
+              : gear
+                ? 0.132
+                : 0.017
+      // Keep a dropped item the same size as it was in the elf's hand.
+      const inside = indoors(drop)
+      const scale = inside ? cabinElfScale : 1
       const y =
-        h + base + (1 - f) * 1.17 + Math.sin(f * Math.PI) * 0.724 + (drop.height ?? 0) * (1 - f * f)
+        h +
+        scale * (base + (1 - f) * 1.17) +
+        Math.sin(f * Math.PI) * 0.724 +
+        (drop.height ?? 0) * (1 - f * f)
       const size = drop.source ? 1.35 : isGear(drop.item) && !gear ? 0.423 : 1
       const yaw = drop.source ? ((drop.item.id * 2.4) % Math.PI) + (1 - f) * 2.1 : 0.787 * f
-      const obj = show(drop.item, scene, x, y, z, size, yaw)
-      obj.rotation.z = 0.63 * Math.sin(f * Math.PI * 2) + (gear ? Math.PI * 0.48 * f : 0)
-      shadow(drop.item.id, x, h, z, 1.52, 1.23, yaw, 0.27 + 0.54 * f * f)
+      const obj = show(drop.item, parent, x, y, z, size * scale, yaw)
+      const jam = drop.item.kind === 'handJam'
+      obj.rotation.z = 0.63 * Math.sin(f * Math.PI * 2) + (gear && !jam ? Math.PI * 0.48 * f : 0)
+      if (jam) {
+        // Spread over the floor on impact. The drips disappear into the pool.
+        const settle = f ** 8
+        obj.scale.multiplyScalar(1 + 0.23 * settle)
+        obj.scale.y = scale * (1 - 0.38 * settle)
+        obj.position.y -= 0.19 * scale * settle
+      }
+      if (inside) {
+        if (!shadows.has(drop.item.id)) shadows.set(drop.item.id, contact(parent, 1.25, 0.91, 0.64))
+        const shade = shadows.get(drop.item.id)!
+        shade.visible = true
+        shade.scale.setScalar(scale)
+        shade.position.set(x, 0.04, z)
+      } else shadow(drop.item.id, x, h, z, 1.52, 1.23, yaw, 0.27 + 0.54 * f * f)
     }
   }
   // Orient tools flat and fit the actual model (including a turret's
   // head) inside a cell. This pose is discarded when the serial leaves
   // the bed, so the next pickup still uses the full-sized grip origin.
   function fitCargo(o: T.Group, item: Item) {
-    const angle = canStow(item) ? Math.PI * 0.5 : 0
+    const angle = canStow(item) && item.kind !== 'handJam' ? Math.PI * 0.5 : 0
     if (!o.userData.fit) {
       const box = new T.Box3(),
         turn = new T.Matrix4().makeRotationZ(angle)
@@ -403,25 +440,20 @@ export function goods(scene: T.Scene, m: Models) {
     const q = placement(p, s)
     const item = p.hand
     preview.visible = !!q && !!item && !!p.hp && (s.phase === 'working' || s.phase === 'siege')
-    if (
-      !preview.visible ||
-      !q ||
-      (!isGear(item) && item?.kind !== 'barrel') ||
-      item.kind === 'snowball'
-    )
-      return
+    if (!preview.visible || !q || !item) return
     if (preview.name !== item.kind) {
       preview.name = item.kind
       preview.clear()
-      const base = m.make(
-        item.kind === 'barrel' ? 'Powder' : kits[item.kind],
-        preview,
-        0,
-        0,
-        0,
-        1,
-        ghost,
-      )
+      const model =
+        item.kind === 'barrel'
+          ? 'Powder'
+          : item.kind === 'sled'
+            ? kits.sled
+            : isDefense(item)
+              ? kits[item.kind]
+              : undefined
+      if (!model) return
+      const base = m.make(model, preview, 0, 0, 0, 1, ghost)
       base.castShadow = base.receiveShadow = false
       if (item.kind === 'turret') {
         const gun = m.make('TurretGun', preview, 0, 0.69, 0, 1, ghost)
@@ -458,6 +490,7 @@ export function goods(scene: T.Scene, m: Models) {
   }
   return {
     inHand,
+    floorItems: snow,
     runner(id: number) {
       const g = views.get(id)
       return g?.visible && g.name === 'runner' ? g : undefined

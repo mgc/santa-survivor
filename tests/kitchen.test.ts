@@ -1,0 +1,613 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { spawnEnemy } from '../src/game/combat.ts'
+import { hurt, strike } from '../src/game/damage.ts'
+import { cycle, foldTime, kitchenSupplies } from '../src/game/machine.ts'
+import { Trial } from './simulation.ts'
+import { bearing, dist, forward } from '../src/game/geometry.ts'
+import {
+  indoors,
+  bed,
+  kitchen,
+  sideDoor,
+  exitMat,
+  doorstep,
+  porchDoor,
+  entry,
+} from '../src/game/interior.ts'
+import { clear, free, speed, walk } from '../src/game/movement.ts'
+import { target, stationAt, placement } from '../src/game/interaction.ts'
+import { tune } from '../src/game/rules.ts'
+import { berry, chest, mill, wrap, snowPile, patches } from '../src/game/yard.ts'
+import { capacity, type Elf } from '../src/game/player.ts'
+import { Prediction } from '../src/client/prediction.ts'
+
+function approach(t: Trial, p: Elf) {
+  Object.assign(p, doorstep, { face: 0, yaw: 0 })
+  assert.equal(target(p, t.s)?.label, 'Enter cabin')
+  t.ok(p.id, 'e')
+  assert(indoors(p))
+}
+function move(t: Trial, p: Elf, x: number, z: number, steps = 40) {
+  for (let i = 0; i < steps; i++) walk(p, { x, z, yaw: 0 }, 1 / tune.hz, [], t.s)
+}
+test('the wreath door leads to a bounded, shared room and the rug leads back outside', () => {
+  const t = new Trial(6)
+  const players = Object.values(t.s.players)
+  for (const p of players) {
+    approach(t, p)
+    assert(!target(p, t.s))
+    assert(free(p, tune.radius, t.s))
+    assert(!clear(p, doorstep, undefined, t.s))
+    for (const q of players) if (q !== p) assert(dist(p, q) > 0.7)
+  }
+  const { a, s } = t
+  move(t, a, 0, -1)
+  assert.equal(stationAt(a, s), 'kitchen')
+  assert.equal(target(a, s)?.menu, 'kitchen')
+  for (const side of [-1, 1]) {
+    move(t, a, side, 0)
+    assert(free(a, tune.radius - 0.001, s))
+    assert(indoors(a))
+    assert.equal(target(a, s)?.kind, side < 0 ? 'bed' : 'kitchen')
+  }
+  move(t, a, 0, 1)
+  assert.equal(target(a, s)?.kind, 'door')
+  t.ok('a', 'e')
+  assert(!indoors(a))
+  assert(free(a, tune.radius, s))
+  assert.equal(target(a, s), undefined)
+  assert(indoors(t.b))
+})
+test('gathered ingredients turn into one transferable serial, from counter to belt, rug, chest and hand', () => {
+  const t = new Trial()
+  const { s, a, b } = t
+  const icicle = patches.find((p) => p.item === 'ice' && s.patches[p.id])!
+  for (const site of [berry, icicle]) {
+    t.by('a', site)
+    t.ok('a', 'e')
+  }
+  assert.equal(a.hand?.kind, 'bundle')
+  assert.deepEqual(a.hand.items, ['berry', 'ice'])
+  approach(t, a)
+  move(t, a, 0, -1)
+  t.ok('a', 'craft', { choice: 'popsicle' })
+  const pop = s.players.a.hand
+  assert.equal(pop?.kind, 'popsicle')
+  assert.equal(target(a, s)?.kind, 'eat')
+  t.ok('a', 'equip', { qty: 2 })
+  assert.equal(a.pack[1], pop)
+  t.ok('a', 'equip', { qty: 2 })
+  move(t, a, 0, 1)
+  t.ok('a', 'x')
+  assert.equal(s.dropped[0].item, pop)
+  t.advance(tune.flight)
+  assert.equal(target(a, s)?.kind, 'drop')
+  t.ok('a', 'e')
+  assert.equal(a.hand, pop)
+  t.ok('a', 'e')
+  assert(!indoors(a))
+  t.by('a', chest)
+  assert.equal(target(a, s)?.kind, 'chest')
+  t.ok('a', 'e')
+  assert.equal(s.shelf[0], pop)
+  assert.equal(a.swiftUntil, 0)
+  t.by('b', chest)
+  t.ok('b', 'take', { id: pop.id })
+  assert.equal(b.hand, pop)
+  assert.equal(s.shelf.length, 0)
+  assert.match(t.send('a', 'take', { id: pop.id })!, /taken/)
+})
+test('kitchen spends local bundles before shared stock and keeps other ingredients and extra servings', () => {
+  const t = new Trial()
+  const { s, a, b } = t
+  t.by('a', kitchen, -0.6)
+  t.by('b', kitchen, 0.6)
+  a.hand = { kind: 'bundle', id: ++s.serial, items: ['berry', 'ice', 'berry'] }
+  b.hand = { kind: 'bundle', id: ++s.serial, items: ['ice', 'wood'] }
+  s.stock.berry = 3
+  const stock = { ...s.stock }
+  const batch = { choice: 'popsicle', qty: 3 }
+  assert.match(t.send('a', 'craft', batch)!, /1 icicle/)
+  assert.deepEqual(s.stock, stock)
+  assert.equal(a.hand.items.length, 3)
+  assert.equal(b.hand.items.length, 2)
+  for (const qty of [-1, 0, 1.5, tune.queue + 1]) t.send('a', 'craft', { choice: 'popsicle', qty })
+  assert.equal(s.dropped.length, 0)
+  s.stock.ice = 1
+  t.ok('a', 'craft', batch)
+  assert.deepEqual(b.hand.items, ['wood'])
+  assert.equal(s.stock.berry, 2)
+  assert.equal(s.stock.ice, 0)
+  assert.equal(s.dropped.length, 2)
+  assert.equal(new Set([a.hand.id, ...s.dropped.map((d) => d.item.id)]).size, 3)
+  for (const d of s.dropped) {
+    assert(indoors(d))
+    assert.equal(d.item.kind, 'popsicle')
+    assert(free(d, 0.14, s))
+    assert(clear(d, a, undefined, s))
+  }
+  const serials = s.dropped.map((d) => d.item.id)
+  t.next()
+  assert(!indoors(t.a))
+  assert.deepEqual(
+    s.dropped.filter(indoors).map((d) => d.item.id),
+    serials,
+  )
+  assert.equal(t.a.hand?.kind, 'popsicle')
+})
+test('Hand Jam costs one wisp and one berry, heals half a bar and grants no invulnerability', () => {
+  const t = new Trial()
+  const { a, b, s } = t
+  t.by('a', kitchen)
+  const recipe = { choice: 'handJam' }
+  a.hand = { kind: 'bundle', id: ++s.serial, items: ['wisp'] }
+  assert.match(t.send('a', 'craft', recipe)!, /1 berry/)
+  assert.deepEqual(a.hand.items, ['wisp'])
+  s.stock.berry = 2
+  assert.match(t.send('a', 'craft', { ...recipe, qty: 2 })!, /1 wisp/)
+  assert.equal(s.stock.berry, 2)
+  t.ok('a', 'craft', recipe)
+  assert.equal(s.stock.berry, 1)
+  const jam = s.players.a.hand
+  assert.equal(jam?.kind, 'handJam')
+  assert.equal(target(a, s)?.blocked, 'Health full')
+  assert.equal(t.send('a', 'e'), 'Health full')
+  assert.equal(a.hand, jam)
+  assert(hurt(s, a, 80))
+  assert.equal(target(a, s)?.label, 'Eat hand jam')
+  t.ok('a', 'e')
+  assert.equal(a.hp, 70)
+  assert.equal(b.hp, 100)
+  assert.equal(a.hand, null)
+  assert.equal(a.useCue, 'bite')
+  assert.equal(a.jamAt, s.now)
+  assert.equal(a.swiftUntil + a.strongUntil + a.quickUntil, 0)
+  assert(hurt(s, a, 5))
+  assert.equal(a.hp, 65)
+  s.stock.wisp = 1
+  t.ok('a', 'craft', recipe)
+  assert.equal(s.stock.wisp + s.stock.berry, 0)
+  t.ok('a', 'e')
+  assert.equal(a.hp, 100)
+  assert.equal(a.hand, null)
+})
+test('a popsicle increases walking speed by 60% for 30 seconds, refreshing instead of stacking', () => {
+  const t = new Trial()
+  const { a, b, s } = t
+  s.owned.push('walk', 'shoes')
+  const base = speed(a, s)
+  const eat = () => {
+    a.hand = { kind: 'popsicle', id: ++s.serial }
+    t.ok('a', 'e')
+    assert.equal(a.hand, null)
+    assert.equal(a.swiftUntil, s.now + 30000)
+    assert(Math.abs(speed(a, s) - base * 1.6) < 1e-8)
+    assert.equal(speed(b, s), base)
+  }
+  eat()
+  t.advance(12500)
+  eat()
+  t.advance(29999)
+  assert(Math.abs(speed(a, s) - base * 1.6) < 1e-8)
+  assert.equal(speed(a, s, s.now + 1), base)
+  t.advance(1)
+  assert.equal(speed(a, s), base)
+  t.ok('a', 'e')
+  assert.equal(speed(a, s), base)
+})
+test('predicted walking and the worker agree on both sides of the door and at boost expiry', () => {
+  const t = new Trial()
+  const { a, s } = t
+  const prediction = new Prediction(a)
+  prediction.reconcile(a, s)
+  approach(t, a)
+  prediction.reconcile(a, s)
+  assert.equal(prediction.local.x, entry.x)
+  assert.equal(prediction.local.z, entry.z)
+  a.hand = { kind: 'popsicle', id: ++s.serial }
+  t.ok('a', 'e')
+  Object.assign(a, { ...exitMat, z: 5 })
+  t.ok('a', 'e')
+  prediction.reconcile(a, s)
+  assert(!indoors(prediction.local))
+  t.advance(29500)
+  prediction.reconcile(a, s)
+  for (let i = 0; i < 24; i++) {
+    const input = { x: 1, z: 0, yaw: Math.PI / 2 }
+    const dt = 1 / tune.hz
+    t.advance(dt * 1000)
+    walk(a, input, dt, [], s)
+    const [local] = prediction.advance(input, dt)
+    assert(Math.abs(local.vx - a.vx) < 1e-6)
+    assert(dist(local, a) < 1e-6)
+  }
+  assert.equal(a.vx, tune.speed)
+})
+test('the two benches enforce different recipes and the threshold stays clear of kits', () => {
+  const t = new Trial()
+  const { s, a } = t
+  s.stock.berry = s.stock.ice = 1
+  s.stock.stick = s.stock.stone = 5
+  t.settings('a', 'bench')
+  assert(t.send('a', 'craft', { choice: 'popsicle' }))
+  t.by('a', kitchen)
+  assert(t.send('a', 'craft', { choice: 'axe' }))
+  assert(t.send('a', 'craft', { choice: 'snowball' }))
+  assert.equal(a.hand, null)
+  a.hand = { kind: 'barricade', id: ++s.serial }
+  assert(!placement(a, s))
+  t.by('a', doorstep, 0, 2.28)
+  assert.match(placement(a, s)?.blocked ?? '', /entrance/)
+  t.by('a', porchDoor, 0, -8.5)
+  assert.notEqual(target(a, s)?.kind, 'door')
+  Object.assign(a, doorstep, { yaw: bearing(doorstep, porchDoor), vy: tune.jump })
+  assert.notEqual(target(a, s)?.kind, 'door')
+})
+
+test('the whole rug leads out with a snack, facing a clear run toward the workshop', () => {
+  for (const side of [-1, 0, 1]) {
+    const t = new Trial()
+    const { a, s } = t
+    Object.assign(a, { x: exitMat.x + side * 3.1, z: 5.08 })
+    a.hand = { kind: 'popsicle', id: ++s.serial }
+    assert.equal(target(a, s)?.label, 'Return to yard')
+    t.ok('a', 'e')
+    assert.equal(a.hand.kind, 'popsicle')
+    assert.equal(target(a, s)?.kind, 'eat')
+    t.ok('a', 'e')
+    assert.equal(a.hand, null)
+    const run = { ...forward(a.yaw), yaw: a.yaw }
+    for (let i = 0; i < tune.hz * 2; i++) {
+      walk(a, run, 1 / tune.hz, [], s)
+      assert(!a.slip)
+    }
+    assert(a.x > 2)
+  }
+})
+test('a dropped serving stays available to another elf after the cook disconnects', () => {
+  const t = new Trial()
+  const { s, a, b } = t
+  approach(t, a)
+  approach(t, b)
+  a.hand = { kind: 'popsicle', id: ++s.serial }
+  const serial = a.hand.id
+  t.game.disconnect('a', s.now)
+  assert.equal(a.hand, null)
+  assert.equal(s.dropped.length, 1)
+  assert(indoors(s.dropped[0]))
+  t.advance(tune.flight)
+  t.ok('b', 'e')
+  assert.equal(b.hand?.id, serial)
+  assert.equal(s.dropped.length, 0)
+  t.ok('b', 'e')
+  assert.equal(b.swiftUntil, s.now + 30000)
+  assert.equal(a.swiftUntil, 0)
+})
+
+test('loading, unloading and taking a popsicle from a teammate preserves the serving until eaten', () => {
+  const t = new Trial()
+  const { s, a, b } = t
+  const sled = {
+    id: ++s.serial,
+    x: 4,
+    z: 4,
+    yaw: 0,
+    vx: 0,
+    vz: 0,
+    cargo: [],
+    riders: [],
+    pusher: '',
+  }
+  s.sleds.push(sled)
+  const pop = { kind: 'popsicle' as const, id: ++s.serial }
+  a.hand = pop
+  t.by('a', sled)
+  assert.equal(target(a, s)?.label, 'Load sled')
+  t.ok('a', 'e')
+  assert.equal(a.hand, null)
+  assert.equal(sled.cargo[0], pop)
+  t.by('b', sled, -1.65, 0)
+  assert.equal(target(b, s)?.label, 'Take cargo')
+  t.ok('b', 'e')
+  assert.equal(b.hand, pop)
+  assert.equal(sled.cargo.length, 0)
+  t.by('a', b, -1.25, 0)
+  t.ok('a', 'snatch')
+  assert.equal(b.hand, null)
+  assert.equal(a.hand, pop)
+  assert.equal(a.swiftUntil, 0)
+  assert.equal(b.swiftUntil, 0)
+  t.by('a', sled, -4, 0)
+  t.ok('a', 'e')
+  assert.equal(a.hand, null)
+  assert.equal(a.swiftUntil, s.now + 30000)
+  assert.equal(b.swiftUntil, 0)
+})
+
+test('the fixed cabin camera lets a cook pick up a nearby drop just behind them', () => {
+  const t = new Trial()
+  const { a, b, s } = t
+  t.by('a', kitchen, 0, 1.8)
+  t.by('b', kitchen, 1.04, 2.32)
+  const pop = { kind: 'popsicle' as const, id: ++s.serial }
+  b.hand = pop
+  t.ok('b', 'x')
+  assert.equal(target(a, s)?.kind, 'kitchen')
+  t.advance(tune.flight)
+  assert.equal(target(a, s)?.kind, 'drop')
+  t.by('a', kitchen, -1.15, 1.8)
+  assert.equal(target(a, s)?.kind, 'kitchen')
+  t.by('a', kitchen, 0, 1.8)
+  t.ok('a', 'e')
+  assert.equal(a.hand, pop)
+  assert.equal(s.dropped.length, 0)
+})
+
+test('a fallen wolf drops one block, recoverable from the ground and cookable from the chest', () => {
+  const t = new Trial()
+  const { s, a, b } = t
+  const wolf = spawnEnemy(s, 'wolf', { x: 0, z: 6 })
+  strike(s, wolf, wolf.hp - 1, a)
+  assert(!s.dropped.length)
+  strike(s, wolf, 1, a, 1.5)
+  strike(s, wolf, 100, b)
+  const bear = spawnEnemy(s, 'bear', { x: 5, z: 8 })
+  strike(s, bear, bear.hp, a)
+  assert.equal(s.dropped.length, 1)
+  const drop = s.dropped[0]
+  assert.equal(drop.item.kind, 'meat')
+  assert(dist(wolf, drop) < 1.2)
+  assert(free(drop, 0.14, s))
+  t.by('a', drop)
+  assert.notEqual(target(a, s)?.kind, 'drop')
+  t.advance(tune.flight)
+  assert.equal(target(a, s)?.label, 'Pick up Wolf meat')
+  t.ok('a', 'e')
+  assert.equal(a.hand, drop.item)
+  t.by('a', chest)
+  t.ok('a', 'e')
+  assert.equal(s.shelf[0], drop.item)
+  t.by('b', kitchen)
+  assert.match(t.send('b', 'craft', { choice: 'hotdog', qty: 2 })!, /Need 1 block of wolf meat/)
+  assert.equal(s.shelf[0], drop.item)
+  t.ok('b', 'craft', { choice: 'hotdog' })
+  assert.equal(b.hand?.kind, 'hotdog')
+  assert.equal(s.shelf.length, 0)
+  assert.match(t.send('b', 'craft', { choice: 'hotdog' })!, /wolf meat/)
+  t.ok('b', 'e')
+  assert.equal(b.hand, null)
+  assert.equal(b.strongUntil, s.now + 60_000)
+  assert.equal(capacity(b, s.now), 8)
+  assert.equal(capacity(a, s.now), 4)
+  assert.equal(b.quickUntil, 0)
+})
+
+test('hotdogs also use meat brought straight to the kitchen, with each extra portion safely dropped', () => {
+  const t = new Trial()
+  const { s, a, b } = t
+  t.by('a', kitchen)
+  t.by('b', kitchen, 1)
+  a.hand = { id: ++s.serial, kind: 'meat' }
+  b.hand = { id: ++s.serial, kind: 'meat' }
+  const spare = (b.pack[0] = { id: ++s.serial, kind: 'meat' })
+  assert.equal(target(a, s)?.menu, 'kitchen')
+  assert.equal(kitchenSupplies(s, a).extras.meat.length, 2)
+  t.ok('a', 'craft', { choice: 'hotdog', qty: 2 })
+  assert.equal(s.players.a.hand?.kind, 'hotdog')
+  assert.equal(b.hand, null)
+  assert.equal(b.pack[0], spare)
+  assert.equal(s.dropped[0].item.kind, 'hotdog')
+  assert.notEqual(s.dropped[0].item.id, s.players.a.hand?.id)
+  Object.assign(a, sideDoor)
+  assert.equal(target(a, s)?.kind, 'door')
+  t.ok('a', 'e')
+  assert.equal(indoors(a), false)
+  t.by('a', chest)
+  t.ok('a', 'e')
+  assert.equal(s.shelf[0].kind, 'hotdog')
+  assert(!a.strongUntil)
+})
+
+test('hotdog lets one elf harvest eight materials, then leaves every excess item at their feet', () => {
+  const t = new Trial()
+  const { s, a, b } = t
+  a.hand = { id: ++s.serial, kind: 'hotdog' }
+  t.ok('a', 'e')
+  const expires = s.now + 60_000
+  s.patches.berry = 10
+  t.by('a', berry)
+  for (let k = 0; k < 8; k++) t.ok('a', 'e')
+  const stack = s.players.a.hand
+  assert(stack?.kind === 'bundle')
+  assert.equal(stack.items.length, 8)
+  assert.match(t.send('a', 'e')!, /Hands full/)
+  t.advance(expires - s.now - 1)
+  assert.equal(stack.items.length, 8)
+  t.advance(1)
+  assert.equal(capacity(a, s.now), 4)
+  assert.deepEqual(stack.items, Array(4).fill('berry'))
+  assert.equal(s.dropped.length, 1)
+  const d = s.dropped[0]
+  assert.notEqual(d.item.id, stack.id)
+  assert(d.item.kind === 'bundle')
+  assert.deepEqual(d.item.items, Array(4).fill('berry'))
+  t.advance(tune.flight)
+  t.by('b', d)
+  t.ok('b', 'e')
+  assert.equal(b.hand, d.item)
+  for (const id of ['a', 'b']) {
+    t.by(id, chest)
+    t.ok(id, 'e')
+  }
+  assert.equal(s.stock.berry, 8)
+  assert(!s.dropped.length)
+})
+
+test('a strong elf can pass a full stack to another elf without exceeding their capacity', () => {
+  const t = new Trial()
+  const { s, a, b } = t
+  a.strongUntil = s.now + 60_000
+  a.hand = {
+    kind: 'bundle',
+    id: ++s.serial,
+    items: ['berry', 'wood', 'wood', 'stick', 'cone', 'stone', 'ice', 'ice'],
+  }
+  t.by('b', a, 1.1, 0)
+  t.ok('b', 'snatch')
+  assert.equal(a.hand, null)
+  assert(b.hand?.kind === 'bundle')
+  assert.deepEqual(b.hand.items, ['berry', 'wood', 'wood', 'stick'])
+  const rest = s.dropped[0].item
+  assert(rest.kind === 'bundle')
+  assert.deepEqual(rest.items, ['cone', 'stone', 'ice', 'ice'])
+})
+
+test('a real snowball from the pile, four berries and a pinecone make one ice cream cone, with no partial charges', () => {
+  const t = new Trial()
+  const { s, a, b } = t
+  t.by('a', snowPile)
+  t.ok('a', 'e')
+  const ball = s.players.a.hand
+  assert.equal(ball?.kind, 'snowball')
+  t.ok('a', 'equip', { qty: 2 })
+  t.by('a', kitchen)
+  t.by('b', kitchen, -1)
+  b.hand = { kind: 'bundle', id: ++s.serial, items: ['berry', 'berry', 'berry', 'cone'] }
+  assert.match(t.send('a', 'craft', { choice: 'iceCream' })!, /1 berry/)
+  assert.equal(a.pack[1], ball)
+  assert.equal(b.hand.items.length, 4)
+  s.stock.berry = 5
+  s.stock.cone = 1
+  assert.match(t.send('a', 'craft', { choice: 'iceCream', qty: 2 })!, /1 snowball/)
+  assert.equal(s.stock.berry, 5)
+  assert.equal(s.stock.cone, 1)
+  t.ok('a', 'craft', { choice: 'iceCream' })
+  assert.equal(s.players.a.hand?.kind, 'iceCream')
+  assert.equal(a.pack[1], null)
+  assert.equal(b.hand, null)
+  assert.equal(s.stock.berry, 4)
+  assert.equal(s.stock.cone, 1)
+  t.ok('a', 'e')
+  assert.equal(a.quickUntil, s.now + 30_000)
+  assert.equal(a.strongUntil, 0)
+  assert.equal(capacity(a, s.now), 4)
+  assert.equal(b.quickUntil, 0)
+})
+
+test('an ice cream cone doubles only the eater’s mill queue and wrapping during its 30 seconds', () => {
+  const t = new Trial()
+  const { a, s } = t
+  a.hand = { kind: 'iceCream', id: ++s.serial }
+  t.ok('a', 'e')
+  const start = s.now
+  s.stock.wood = 8
+  t.by('a', mill)
+  t.by('b', mill, 0.98)
+  t.ok('a', 'queue', { choice: 'car', qty: 2 })
+  t.ok('b', 'queue', { choice: 'car' })
+  const cycleMs = cycle(s, 'car')
+  const first = s.mill.running!
+  assert.equal(first.owner, 'a')
+  assert.equal(first.duration, cycleMs / 2)
+  t.advance(first.finish - s.now)
+  const second = s.mill.running!
+  assert.equal(second.finish, first.finish + cycleMs / 2)
+  t.advance(second.finish - s.now)
+  assert.equal(s.mill.running!.owner, 'b')
+  assert.equal(s.mill.running!.duration, cycleMs)
+  t.ok('a', 'e')
+  t.by('a', wrap)
+  t.ok('a', 'wrap', { choice: 'basic' })
+  assert.equal(s.fold!.duration, foldTime('basic') / 2)
+  t.advance(s.fold!.duration)
+  assert.equal(s.fold, null)
+  t.by('b', mill)
+  t.ok('b', 'e')
+  t.by('b', wrap)
+  t.ok('b', 'wrap', { choice: 'basic' })
+  assert.equal(s.fold!.duration, foldTime('basic'))
+  t.advance(start + 28_000 - s.now)
+  t.by('a', mill)
+  t.ok('a', 'queue', { choice: 'car' })
+  assert.equal(s.mill.running!.duration, cycleMs - (a.quickUntil - s.now))
+  t.advance(a.quickUntil - s.now)
+  assert.equal(s.mill.running!.finish - s.now, cycleMs - 2 * 1850)
+})
+
+test('eating during a job accelerates its remaining work and refreshing cannot quadruple it', () => {
+  const t = new Trial()
+  const { s, a } = t
+  t.by('a', mill)
+  s.stock.wood = 2
+  t.ok('a', 'queue', { choice: 'car' })
+  const job = s.mill.running!
+  t.by('a', wrap)
+  a.hand = { kind: 'car', id: ++s.serial }
+  t.ok('a', 'wrap', { choice: 'basic' })
+  const task = s.fold!
+  const millEnd = job.finish,
+    wrapEnd = task.finish
+  t.advance(500)
+  a.hand = { kind: 'iceCream', id: ++s.serial }
+  t.ok('a', 'e')
+  assert.equal(job.finish - s.now, (millEnd - s.now) / 2)
+  assert.equal(task.finish - s.now, (wrapEnd - s.now) / 2)
+  const newFinish = [job.finish, task.finish]
+  t.advance(220)
+  a.hand = { kind: 'iceCream', id: ++s.serial }
+  t.ok('a', 'e')
+  assert.deepEqual([job.finish, task.finish], newFinish)
+  assert.equal(a.quickUntil, s.now + 30_000)
+})
+
+test('the blue bed settles the day once, pauses paid jobs, and wakes the crew without buffs', () => {
+  const t = new Trial()
+  const { s, a, b } = t
+  a.hand = { kind: 'iceCream', id: ++s.serial }
+  t.ok('a', 'e')
+  t.by('a', mill)
+  s.stock.wood = 2
+  t.ok('a', 'queue', { choice: 'car' })
+  const start = s.now
+  t.advance(1000)
+  const supper = (b.hand = { kind: 'hotdog', id: ++s.serial })
+  t.by('b', bed, 0, 0.66)
+  assert.equal(target(b, s)?.kind, 'bed')
+  const before = s.round
+  t.ok('b', 'e')
+  const remaining = cycle(s, 'car') - 2 * (s.now - start)
+  assert(s.bedtime)
+  assert.equal(s.phase, 'tally')
+  assert.equal(s.round, before + 1)
+  assert.equal(s.tally?.day, 1)
+  assert.equal(s.deadline - s.started, tune.tally)
+  assert.equal(s.started - s.now, tune.bedtimeMs)
+  assert.equal(b.hand, supper)
+  t.reveal()
+  assert.equal(t.s.phase, 'snowflake')
+  t.unanimous()
+  assert.equal(t.s.day, 2)
+  assert(!t.s.bedtime)
+  assert(!indoors(b))
+  assert.equal(t.s.players.b.hand?.id, supper.id)
+  assert.equal(t.a.quickUntil, 0)
+  assert.equal(s.mill.running!.finish - s.now, remaining)
+  t.advance(remaining)
+  assert.equal(s.mill.output.length, 1)
+})
+
+test('going to bed on the fifth night still leads to the final showdown with unmet orders', () => {
+  const t = new Trial()
+  t.s.day = 5
+  t.by('a', bed, 0, 0.66)
+  t.ok('a', 'e')
+  assert(t.s.bedtime)
+  assert.equal(t.s.deadline - t.s.started, tune.lastTally)
+  t.reveal()
+  assert.equal(t.s.phase, 'siege')
+  assert(!t.s.bedtime)
+  assert(!indoors(t.a))
+  t.by('a', bed, 0, 0.66)
+  assert.notEqual(target(t.a, t.s)?.kind, 'bed')
+})

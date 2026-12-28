@@ -1,3 +1,4 @@
+import { indoors } from './interior.ts'
 import { clamp, type Vec } from './geometry.ts'
 
 // One heightfield shared by the renderer, camera, movement and runners.
@@ -148,6 +149,7 @@ export function bridgeRise(x: number) {
   return bridge.h + 1.27 * Math.max(0, 1 - a * a)
 }
 export function elevation(x: number, z: number) {
+  if (indoors({ x, z })) return 0
   const edge = Math.max(Math.abs(x) - 21, -z - 12, z - 22)
   if (edge <= 0) {
     const outside = Math.max(deck.left - x, x - deck.right, deck.north - z, z - deck.south)

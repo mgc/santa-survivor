@@ -49,7 +49,18 @@ export type Tool = (typeof tools)[number]
 export type Weapon = (typeof weapons)[number]
 export type DefenseKind = (typeof defenses)[number]
 export type Gear = (typeof gearIds)[number]
-export const gearNames: Record<Gear | 'snowball', string> = {
+export const foods = ['popsicle', 'iceCream', 'hotdog', 'handJam'] as const
+export type Food = (typeof foods)[number]
+export function isFood(kind?: string): kind is Food {
+  return foods.some((k) => k === kind)
+}
+export type KitchenSupply = 'snowball' | 'meat'
+export function supplyQuantity(k: KitchenSupply, n: number) {
+  const unit = k === 'meat' ? 'block' : 'snowball'
+  return n + ' ' + unit + (n === 1 ? '' : 's') + (k === 'meat' ? ' of wolf meat' : '')
+}
+
+export const gearNames: Record<Gear | KitchenSupply | Food, string> = {
   axe: 'Axe',
   pickaxe: 'Pickaxe',
   saw: 'Saw',
@@ -62,13 +73,18 @@ export const gearNames: Record<Gear | 'snowball', string> = {
   shotgun: 'Shotgun',
   grenade: 'Grenade',
   snowball: 'Snowball',
+  popsicle: 'Berry popsicle',
+  iceCream: 'Ice cream cone',
+  hotdog: 'Hotdog',
+  handJam: 'Hand Jam',
+  meat: 'Wolf meat',
   barricade: 'Barricade',
   trap: 'Trap',
   turret: 'Turret',
   sled: 'Sled',
 }
 export type Toy = { id: number; kind: Product; wrap?: Finish }
-export type GearItem = { id: number; kind: Gear | 'snowball' }
+export type GearItem = { id: number; kind: Gear | KitchenSupply | Food }
 export type Bundle = { id: number; kind: 'bundle'; items: Ingredient[] }
 // The hand holds a reference to the live barrel. Its position and fuse
 // stay in the room's list of barrels throughout the carry.

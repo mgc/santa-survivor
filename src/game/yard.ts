@@ -1,3 +1,4 @@
+import { indoors } from './interior.ts'
 import { gap, type Vec, type Obstacle } from './geometry.ts'
 import type { Ingredient } from './items.ts'
 import { bridge, pond, trailDistance, limits } from './terrain.ts'
@@ -446,5 +447,6 @@ for (const b of obstacles) {
 }
 const empty: Obstacle[] = []
 export function nearby(x: number, z: number, radius = 0): Obstacle[] {
+  if (indoors({ x, z })) return empty
   return radius > 6 ? obstacles : (bins.get(cell(x, z)) ?? empty)
 }

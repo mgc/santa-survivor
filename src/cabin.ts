@@ -1,3 +1,4 @@
+import { kitchen, loftScale, loftX } from './game/interior.ts'
 import * as T from 'three'
 import { skinColor } from './faces/head.ts'
 import { random, type Models } from './models.ts'
@@ -13,14 +14,14 @@ const firelight = /* glsl */ `
 `
 
 const surfaceVertex = /* glsl */ `
-  uniform float age, sleeper;
+  uniform float age, sleeper, awake;
   uniform vec3 cloth,skin;
   attribute vec4 _surface;
   varying vec3 point, local, N, pigment, occlusion;
   void main(){
     local=position;
     vec3 p=position;
-    if(sleeper!=0.){
+    if(sleeper!=0. && awake==0.){
       float lift=.009*sin(1.57*age+sleeper*1.8);
       p.y+=lift*smoothstep(.68,1.25,p.y)*(1.-smoothstep(.54,1.92,p.z));
     }
@@ -118,7 +119,7 @@ const surfaceFragment = /* glsl */ `
   }
 `
 
-function winter(scene: T.Scene, age: { value: number }, m: Models) {
+function winter(scene: T.Object3D, age: { value: number }, m: Models) {
   const paint = m.paint
   const sky = new T.Mesh(
     new T.PlaneGeometry(44, 26),
@@ -179,7 +180,7 @@ function winter(scene: T.Scene, age: { value: number }, m: Models) {
         float haze=smoothstep(4.,15.,-p.z);
         vec3 snow=vec3(.03,.09,.2)+sqrt(color.b)*light*vec3(.39,.53,.68);
         tint=mix(snow,vec3(.09,.225,.38),haze*.89);
-        gl_Position=projectionMatrix*viewMatrix*p;
+        gl_Position=projectionMatrix*modelViewMatrix*p;
       }`,
       fragmentShader: `
       varying vec2 sprig;
@@ -228,7 +229,7 @@ function winter(scene: T.Scene, age: { value: number }, m: Models) {
       void main(){
         vec3 p=vec3(position.x*11.-5.5,6.*fract(position.y-age*(.06+.04*position.x))-.8,-2.6-9.*position.z);
         p.x+=.26*sin(age*.87+p.y*.73+position.z*43.);
-        gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
+        gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
         gl_PointSize=1.5+3.6*(1.-position.z);
         alpha=.8-.6*position.z;
       }
@@ -246,7 +247,7 @@ function winter(scene: T.Scene, age: { value: number }, m: Models) {
   scene.add(snow)
 }
 
-function fires(scene: T.Scene, age: { value: number }, stove: T.Group) {
+function fires(scene: T.Object3D, age: { value: number }, stove: T.Group, kitchen = false) {
   function light(
     x: number,
     y: number,
@@ -302,22 +303,34 @@ function fires(scene: T.Scene, age: { value: number }, stove: T.Group) {
     gl_FragColor=vec4(1.,.99-.53*d,.8-.78*d,1.-smoothstep(.68,.91,d));`,
     )
   }
-  candle(-2.806, 1.114, 2.04, 1)
-  for (const [x, h] of [
-    [-3.659, 0.29],
-    [-3.44, 0.424],
-    [-3.21, 0.19],
-  ]) {
-    candle(x, 2.77 + h, -1.405, 0.71)
+  if (kitchen) {
     light(
-      x,
-      2.77 + h,
-      -1.376,
-      0.94,
-      0.94,
-      `gl_FragColor=vec4(1.,.5,.09,.79*heat*exp(-4.*length(q)));`,
+      1.661,
+      2.968,
+      -0.57,
+      1.82,
+      1.82,
+      `float d=length(q); gl_FragColor=vec4(vec3(1.,.54,.154),.53*exp(-4.76*d)+.88*exp(-17.*d));`,
       true,
     )
+  } else {
+    candle(-2.806, 1.114, 2.04, 1)
+    for (const [x, h] of [
+      [-3.659, 0.29],
+      [-3.44, 0.424],
+      [-3.21, 0.19],
+    ]) {
+      candle(x, 2.77 + h, -1.405, 0.71)
+      light(
+        x,
+        2.77 + h,
+        -1.376,
+        0.94,
+        0.94,
+        `gl_FragColor=vec4(1.,.5,.09,.79*heat*exp(-4.*length(q)));`,
+        true,
+      )
+    }
   }
   const door = light(
     0,
@@ -340,7 +353,9 @@ function fires(scene: T.Scene, age: { value: number }, stove: T.Group) {
   // The flame sits behind the grate. Its halo faces the camera and the
   // reflected light in the room follows the same point on the door.
   const firebox = door.getWorldPosition(new T.Vector3())
-  for (const [x, y, z] of [[-2.806, 1.1, 2.04], firebox.toArray()]) {
+  for (const [x, y, z] of kitchen
+    ? [firebox.toArray()]
+    : [[-2.806, 1.1, 2.04], firebox.toArray()]) {
     light(
       x,
       y,
@@ -358,10 +373,175 @@ function fires(scene: T.Scene, age: { value: number }, stove: T.Group) {
   return firebox
 }
 
+// The day camera sits on the west side of the loft. Keep this lighting in
+// cabinet coordinates so contact patches and the pools follow the scenery.
+const kitchenFragment = /* glsl */ `
+  uniform float age, sleeper, metal;
+  uniform sampler2D paint;
+  varying vec3 point, local, N, pigment, occlusion;
+  ${firelight}
+  float pool(vec2 p,vec2 center,vec2 radius){
+    vec2 d=(p-center)/radius;
+    return exp(-dot(d,d));
+  }
+  vec3 east(vec3 v){return vec3(v.z,v.y,-v.x);}
+  void main(){
+    vec3 p=east(point);
+    vec3 n=normalize(east(N));
+    vec3 view=normalize(east(cameraPosition-point));
+    if(dot(n,view)<0.) n=-n;
+    float ao=.09+.91*occlusion.x;
+    float gloss=metal<0.?occlusion.z:metal;
+    vec3 lamp=vec3(1.661,2.89,-.647)-p;
+    vec3 stove=vec3(-1.22,.996,-.295)-p;
+    vec3 window=vec3(-4.63,2.12,.993)-p;
+    float warm=5.16/(1.17+1.42*dot(lamp,lamp));
+    float heat=2.27*pulse(age+1.)/(.51+1.44*dot(stove,stove));
+    float moon=2.74/(1.4+dot(window,window));
+    float facing=max(0.,n.z);
+    float rim=pow(1.-clamp(dot(n,view),0.,1.),3.);
+    vec3 yellow=vec3(1.,.584,.24);
+    vec3 flame=vec3(1.,.354,.063);
+    vec3 blue=vec3(.276,.514,1.15);
+    vec3 albedo=pigment;
+    vec2 uv=abs(n.y)>.64?p.xz:vec2(p.x+p.z,p.y);
+    vec3 brush=texture2D(paint,uv*.962).rgb-.5;
+    vec2 grainUV=abs(n.x)>.74 || p.z< -1.61 || p.y<.003 ? uv.yx : uv;
+    vec3 grain=texture2D(paint,grainUV*vec2(.52,6.3)+brush.r*.11).rgb-.5;
+    float streak=grain.x+.54*grain.z;
+    albedo*=max(.41,1.+.92*brush.x+.5*brush.z+streak*(sleeper!=0.?.35:1.-.57*gloss));
+    vec3 light=vec3(.123,.11,.145)*(.94+.61*n.y)+vec3(.215,.119,.076)*facing;
+    light+=yellow*warm*(.246+.91*max(0.,dot(n,normalize(lamp))));
+    light+=flame*heat*(.21+.97*max(0.,dot(n,normalize(stove))));
+    light+=blue*moon*(.16+.94*max(0.,dot(n,normalize(window))));
+    vec3 halfLamp=normalize(view+normalize(lamp));
+    float glint=pow(max(0.,dot(n,halfLamp)),29.);
+    float sparkle=pow(max(0.,dot(n,normalize(view+normalize(stove)))),17.);
+    vec3 spec=yellow*warm*((.091+.89*gloss)*glint+rim*.078);
+    spec+=flame*heat*((.095+.54*gloss)*sparkle+rim*.069);
+    spec+=blue*moon*rim*.127;
+    if(sleeper!=0.){
+      light+=vec3(.19,.261,.552);
+      spec*=.32;
+    }
+    // The warm edge of the overhead light catches hammered copper, the
+    // opposite edge picks up a narrow glint from the window.
+    spec+=gloss*(yellow*.73*warm*pow(max(0.,dot(n,normalize(vec3(-.38,.47,1.)))),48.)
+      +blue*.27*pow(max(0.,dot(n,normalize(vec3(.59,.073,1.)))),36.));
+    vec3 c=(albedo*light+spec)*ao;
+    if(p.z< -1.455) {
+      float shelf=pool(vec2(max(abs(p.x-1.34)-1.41,0.),p.y),vec2(0.,2.23),vec2(.24,.18));
+      c*=.65-.38*shelf;
+    }
+    if(p.y>1.149 && p.y<1.17 && p.x>-.67 && p.x<3.85 && n.y>.8) {
+      float churn=pool(p.xz,vec2(2.89,-.785),vec2(.438,.351));
+      c*=1.-.79*churn;
+      c+=yellow*.226*pool(p.xz,vec2(1.536,-.62),vec2(1.53,.57))*(1.+streak);
+    }
+    if (p.x< -4.046) c+=vec3(.009,.026,.074)*moon;
+    if(p.z< -.14 && p.y> .18 && p.y<1.064 && p.x>-.68 && p.x<3.743){
+      c+=yellow*.153*albedo*ao;
+    }
+    if(p.y<.058 && n.y>.6) c*=.72;
+    c*=1.-.22*smoothstep(3.17,5.2,abs(p.x));
+    if(p.y<.058){
+      // Silhouettes beneath the bench, turned feet, hearth and slippers.
+      float shade=pool(vec2(max(abs(p.x-1.594)-1.97,0.),p.z),vec2(0.,-.68),vec2(.37,.66));
+      float feet=pool(vec2(abs(p.x-1.594),p.z),vec2(2.012,-.37),vec2(.19,.164));
+      float bed=pool(vec2(max(abs(p.x+3.18)-.986,0.),p.z),vec2(0.,-.68),vec2(.36,.88));
+      float boots=pool(p.xz,vec2(-2.89,.438),vec2(.335,.19));
+      float stones=pool(p.xz,vec2(-1.25,-.87),vec2(.621,.644));
+      c*=1.-.93*max(max(shade,feet),max(bed,max(stones,boots)));
+      float shafts=pool(p.xz,vec2(-3.68,1.64),vec2(1.27,.917));
+      float bars=smoothstep(.025,.079,abs(mod(p.z-.52*p.x,.744)-.372));
+      c+=vec3(.088,.176,.32)*shafts*bars*max(.35,1.+streak*1.42);
+      c+=flame*.241*pool(p.xz,vec2(-1.245,-.13),vec2(.405,.805))*pulse(age+1.);
+    }
+    if(distance(p,vec3(1.661,3.026,-.745))<.49 && pigment.b>.295){
+      c+=vec3(6.,2.68,.53);
+    }
+    c+=vec3(.004,.006,.016)*(.74+.36*n.y);
+    gl_FragColor=vec4(c/(1.+c*.69),1.);
+    #include <colorspace_fragment>
+  }
+`
+
+function kitchenRoom(m: Models, age: { value: number }) {
+  const kitchenScene = new T.Scene()
+  kitchenScene.background = new T.Color(0x233856)
+  const stage = new T.Group()
+  kitchenScene.add(stage)
+  const sky = new T.Group()
+  sky.rotation.y = Math.PI / 2
+  sky.position.set(-2.22, 0, -6.56)
+  winter(sky, age, m)
+  stage.add(sky)
+  function surface(metal: number, quilt = false) {
+    return new T.ShaderMaterial({
+      vertexColors: true,
+      side: T.DoubleSide,
+      uniforms: {
+        age,
+        awake: { value: 1 },
+        paint: { value: m.paint },
+        sleeper: { value: quilt ? 1 : 0 },
+        cloth: { value: new T.Color(wool[1]) },
+        skin: { value: new T.Color() },
+        metal: { value: metal },
+      },
+      vertexShader: surfaceVertex,
+      fragmentShader: kitchenFragment,
+    })
+  }
+  const painted = surface(-1)
+  const counter = new T.Mesh(m.geometry('Kitchen'), painted)
+  counter.position.set((kitchen.x - loftX) * loftScale, 0, -0.82)
+  stage.add(new T.Mesh(m.geometry('KitchenRoom'), painted), counter)
+  const blue = new T.Group()
+  blue.add(
+    new T.Mesh(m.geometry('DreamOak'), surface(0)),
+    new T.Mesh(m.geometry('DayQuilt'), surface(0, true)),
+  )
+  blue.position.set(-4.271, 0, -0.823)
+  blue.rotation.y = 1.417
+  blue.scale.setScalar(1.025)
+  const stove = new T.Group()
+  stove.add(new T.Mesh(m.geometry('DreamStove'), surface(0.58)))
+  stove.position.set(-1.224, 0.18, -0.856)
+  stove.scale.setScalar(1.196)
+  stove.rotation.y = 0.095
+  stage.add(blue, stove)
+  fires(stage, age, stove, true)
+
+  const occupants = new T.Group()
+  occupants.scale.setScalar(loftScale)
+  occupants.position.x = -loftX * loftScale
+  const rim = new T.DirectionalLight(0xaacfff, 1.53)
+  rim.position.set(-2.5, 3, -3)
+  const lamp = new T.PointLight(0xffc57a, 7.4, 6)
+  lamp.position.set(1.66, 2.98, -0.612)
+  const fire = new T.PointLight(0xff923d, 3.1, 4.4)
+  fire.position.set(-1.224, 0.993, -0.24)
+  const lens = new T.PerspectiveCamera()
+  stage.add(occupants, new T.HemisphereLight(0xffebdc, 0xf1b3a2, 1.39), rim, lamp, fire, lens)
+  stage.rotation.y = -Math.PI / 2
+  stage.updateMatrixWorld()
+  function enter(seconds: number, view: T.PerspectiveCamera) {
+    age.value = seconds
+    lens.copy(view)
+    lens.position.x -= loftX
+    lens.position.multiplyScalar(loftScale)
+    lens.updateMatrixWorld()
+    return lens
+  }
+  return { kitchenScene, enter, occupants }
+}
+
 export function cabin(m: Models) {
   const scene = new T.Scene(),
     camera = new T.PerspectiveCamera(32, 16 / 9, 0.1, 40)
-  const age = { value: 0 }
+  const age = { value: 0 },
+    awake = { value: 0 }
   const stove = new T.Group()
   stove.position.set(3.445, 0, 1.844)
   stove.rotation.y = -1.16
@@ -374,6 +554,7 @@ export function cabin(m: Models) {
       side: T.DoubleSide,
       uniforms: {
         age,
+        awake,
         paint: { value: m.paint },
         sleeper: { value: side },
         cloth: { value: new T.Color() },
@@ -396,12 +577,9 @@ export function cabin(m: Models) {
     bed.rotation.y = -side * 0.47
     bed.scale.x = -side
     const linen = surface(side)
+    const quilt = new T.Mesh(m.geometry('DreamQuilt'), linen)
     const head = new T.Mesh(m.geometry('DreamHead0'), linen)
-    bed.add(
-      new T.Mesh(m.geometry('DreamOak'), wood),
-      new T.Mesh(m.geometry('DreamQuilt'), linen),
-      head,
-    )
+    bed.add(new T.Mesh(m.geometry('DreamOak'), wood), quilt, head)
     scene.add(bed)
     let previousSeat = -1
     return (seat: number) => {
@@ -430,5 +608,5 @@ export function cabin(m: Models) {
       camera.setViewOffset(aspect, 1, 0, -0.095 * portrait, aspect, 1)
     }
   }
-  return { scene, camera, update }
+  return { scene, camera, update, ...kitchenRoom(m, age) }
 }

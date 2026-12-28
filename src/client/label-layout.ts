@@ -95,5 +95,8 @@ export function labelLayout() {
       'translate3d(' + Math.round(x) + 'px,' + Math.round(y) + 'px,0) translate(-50%,-50%)'
     if (node.style.transform !== transform) node.style.transform = transform
   }
-  return { put, reset }
+  function reserve(bounds: Bounds) {
+    occupied.push(bounds)
+  }
+  return { put, reset, reserve }
 }

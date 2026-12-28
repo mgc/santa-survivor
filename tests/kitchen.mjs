@@ -1,0 +1,377 @@
+import { browserGame } from './browser-game.mjs'
+import {
+  agree,
+  assert,
+  driver,
+  key,
+  keys,
+  look,
+  phase,
+  ready,
+  shot,
+  sleep,
+  target,
+  until,
+} from './driver.mjs'
+import { spawnEnemy } from '../src/game/combat.ts'
+import { indoors, doorstep, bed } from '../src/game/interior.ts'
+import { chest, berry, patches, mill, wrap, wood, snowPile } from '../src/game/yard.ts'
+
+const game = await browserGame({ staged: true })
+const d = await driver(game, { audio: true })
+const t = game.room
+try {
+  const [a, b] = await d.pair(1440, 900)
+  await b.page.emulateMedia({ reducedMotion: 'reduce' })
+  await ready(d.crew)
+  const ice = patches.find((site) => site.item === 'ice' && a.s.patches[site.id])
+  for (const [player, site] of [
+    [a, berry],
+    [b, ice],
+  ]) {
+    t.pose(player.i, site.x, site.z + 1.65)
+    await sleep(600)
+    await look(player, 0)
+    await key(player, 'e')
+    await agree(
+      d.crew,
+      (q) => q.s.players[player.id].hand?.items?.[0] === site.item,
+      3000,
+      'gather ' + site.item,
+    )
+  }
+  await key(a, 'm')
+  await a.page.locator('[data-pin="kitchen"]').waitFor()
+  await shot(a, 'map')
+  await a.page.locator('[data-pin="kitchen"]').click()
+  t.pose(0, doorstep.x, doorstep.z)
+  await sleep(800)
+  await look(a, 0)
+  await shot(a, 'porch')
+  await key(a, 'e')
+  await agree(d.crew, (q) => indoors(q.s.players[a.id]), 4000, 'enter cabin')
+  assert(!indoors(b.p))
+  await sleep(1900)
+  await shot(a, 'cabin')
+  await keys(a, 'w')
+  await until(() => a.p.z < 0.9, 3000, 'walk to kitchen')
+  await keys(a)
+  await sleep(400)
+  await shot(a, 'worktop')
+  await key(a, 'e')
+  const craft = a.page.locator('[data-craft=popsicle]')
+  await craft.waitFor()
+  await a.page.getByRole('heading', { name: 'Ice cream cone', exact: true }).waitFor()
+  assert.match(await a.page.locator('.kitchen').innerText(), /\+60% speed · 30 seconds/)
+  assert(await craft.isDisabled())
+  assert(await a.page.locator('[data-craft=handJam]').isDisabled())
+  assert.match(await a.page.locator('.kitchen').innerText(), /Need 1 icicle/)
+  await shot(a, 'missing')
+  t.pose(1, doorstep.x, doorstep.z)
+  await sleep(600)
+  await key(b, 'e')
+  await agree(d.crew, (q) => indoors(q.s.players[b.id]), 4000, 'second arrival')
+  await sleep(650)
+  await keys(b, 'w')
+  await until(() => b.p.z < 1.24, 3000, 'bring icicle to kitchen')
+  await keys(b)
+  await a.page.waitForFunction(() => !document.querySelector('[data-craft=popsicle]').disabled)
+  await shot(a, 'menu')
+  await craft.click()
+  await agree(d.crew, (q) => q.s.players[a.id].hand?.kind === 'popsicle', 4000, 'craft')
+  const id = a.p.hand.id
+  await a.page.locator('#modal').waitFor({ state: 'hidden' })
+  await sleep(400)
+  const landed = () =>
+    agree(d.crew, (q) => target(q.p, q.s)?.drop?.item.id === id, 3000, 'both can retrieve it')
+  await key(a, 'x')
+  await landed()
+  await shot(a, 'dropped')
+  // Either elf can pick it up without turning the fixed cabin camera.
+  await key(b, 'e')
+  await agree(d.crew, (q) => q.s.players[b.id].hand?.id === id, 3000, 'guest pick up')
+  await key(b, 'x')
+  await landed()
+  await a.page.locator('#prompt').filter({ hasText: 'Pick up Berry popsicle' }).waitFor()
+  await key(a, 'e')
+  await agree(d.crew, (q) => q.s.players[a.id].hand?.id === id, 3000, 'host pick up')
+  await keys(a, 's')
+  await until(() => a.p.z > 2.15, 3000, 'carry')
+  await keys(a)
+  await sleep(300)
+  await shot(a, 'carry')
+  await shot(b, 'shared')
+  assert.equal(b.p.hand, null)
+  for (const [width, height] of [
+    [1280, 720],
+    [390, 844],
+    [1920, 810],
+    [1440, 900],
+  ]) {
+    await a.page.setViewportSize({ width, height })
+    await sleep(300)
+    await shot(a, 'carry-' + width)
+  }
+  await keys(a, 's')
+  await until(() => a.p.z > 4.3, 3000, 'go to mat')
+  await keys(a)
+  await sleep(260)
+  await shot(a, 'mat')
+  await key(a, 'e')
+  await agree(d.crew, (q) => !indoors(q.s.players[a.id]), 4000, 'return')
+  await sleep(1900)
+  await shot(a, 'yard')
+  t.pose(0, chest.x, chest.z + 1.8)
+  await sleep(700)
+  await look(a, 0)
+  await key(a, 'e')
+  await agree(d.crew, (q) => q.s.shelf.some((i) => i.id === id), 4000, 'stored')
+  await key(a, 'e')
+  await a.page.locator('[data-take="' + id + '"]').click()
+  await until(() => a.p.hand?.id === id)
+  await a.page.locator('#modal').waitFor({ state: 'hidden' })
+  t.pose(0, 0, 0)
+  await sleep(750)
+  await key(a, 'e')
+  await agree(
+    d.crew,
+    (q) => q.s.players[a.id].swiftUntil > q.s.now && !q.s.players[a.id].hand,
+    4000,
+    'eaten',
+  )
+  await keys(a, 's')
+  await until(() => Math.hypot(a.p.vx, a.p.vz) > 8.9, 3000, '60% faster run')
+  await shot(a, 'boost')
+  await keys(a)
+  assert.equal(b.p.swiftUntil, 0)
+  await a.page.locator('#belt .swift').filter({ hasText: '+60%' }).waitFor()
+  t.advance(27000)
+  await until(() => a.s.now >= a.p.swiftUntil, 6000, 'boost ends')
+  await a.page.locator('#belt .swift').waitFor({ state: 'hidden' })
+  await keys(a, 'w')
+  await until(() => Math.hypot(a.p.vx, a.p.vz) > 5.5, 3000, 'ordinary running')
+  assert(Math.hypot(a.p.vx, a.p.vz) <= 5.61)
+  await keys(a)
+  console.log(
+    'Two elves gathered, shared the kitchen, crafted, dropped, stored and ate one popsicle. Boost expired at normal speed.',
+  )
+  const near = async (player, position, dz = 1.72) => {
+    t.pose(player.i, position.x, position.z + dz, player.p.yaw)
+    await sleep(590)
+    await look(player, 0)
+  }
+  const prompt = (player, label) =>
+    player.page
+      .locator('#prompt')
+      .filter({ hasText: label })
+      .waitFor({ state: 'visible', timeout: 8000 })
+  const together = (fn, why) => agree(d.crew, fn, 4000, why)
+
+  // A single hit on a wounded wolf should produce one real, shareable item.
+  await near(a, { x: 0, z: 6 }, 4.5)
+  t.change((s, [red]) => {
+    red.hand = { kind: 'shotgun', id: ++s.serial }
+    const wolf = spawnEnemy(s, 'wolf', { x: 0, z: 6 }, 9000)
+    wolf.hp = 20
+    s.stock.berry = 4
+    s.stock.cone = 1
+    s.stock.wood = 2
+    s.patches.wood = 10
+  })
+  await together(
+    (q) => q.s.players[a.id].hand?.kind === 'shotgun' && q.s.enemies.some((e) => e.kind === 'wolf'),
+    'wolf',
+  )
+  await sleep(380)
+  await key(a, 'c')
+  const cuts = (q) => q.s.dropped.filter((d) => d.item.kind === 'meat')
+  await together((q) => cuts(q).length === 1, 'one cut per wolf')
+  const meat = cuts(a)[0],
+    serial = meat.item.id
+  await sleep(550)
+  await shot(a, 'fallen-wolf')
+  await near(a, meat, 1.28)
+  await prompt(a, 'Pick up Wolf meat')
+  await key(a, 'e')
+  await together((q) => q.s.players[a.id].hand?.id === serial && !cuts(q).length, 'harvest')
+  await shot(a, 'wolf-meat')
+  await near(a, chest)
+  await prompt(a, 'Store Wolf meat')
+  await key(a, 'e')
+  await together((q) => q.s.shelf.some((item) => item.id === serial), 'meat stored')
+
+  // Blue has stayed in the kitchen the whole time. A single click spends
+  // the meat on the shared shelf. Red keeps the normal four-piece limit.
+  // Red may have pushed Blue back along the aisle during the handoff.
+  await keys(b, 'w')
+  await until(() => b.p.z < 1.06, 3500, 'guest approaches counter')
+  await keys(b)
+  t.change((s, [, blue]) => {
+    s.stock.wisp = 1
+    s.stock.berry = 5
+    blue.hp = 32
+    blue.hitAt = s.now
+  })
+  await together((q) => q.s.players[b.id].hp === 32, 'injury')
+  await prompt(b, 'Kitchen')
+  await key(b, 'e')
+  const jam = b.page.locator('[data-craft=handJam]:enabled')
+  await jam.waitFor()
+  assert.match(await b.page.locator('.kitchen').innerText(), /Restore 50% health/)
+  await shot(b, 'four-recipes')
+  await jam.click()
+  await together(
+    (q) => !q.s.stock.wisp && q.s.stock.berry === 4 && q.s.players[b.id].hand?.kind === 'handJam',
+    'one berry and one wisp for Hand Jam',
+  )
+  await prompt(b, 'Eat hand jam')
+  await sleep(260)
+  await shot(b, 'hand-jam')
+  await key(b, 'e')
+  await together(
+    (q) => q.s.players[b.id].hp === 82 && !q.s.players[b.id].hand,
+    'guest heals for 50',
+  )
+  await sleep(450)
+  await shot(b, 'healed')
+  console.log('Both players saw the guest heal from 32 to 82 with Hand Jam.')
+  await prompt(b, 'Kitchen')
+  await key(b, 'e')
+  await b.page.locator('[data-craft=hotdog]:enabled').click()
+  await together(
+    (q) =>
+      !q.s.shelf.some((item) => item.id === serial) && q.s.players[b.id].hand?.kind === 'hotdog',
+    'cook hotdog',
+  )
+  await prompt(b, 'Eat hotdog')
+  await sleep(300)
+  await key(b, 'e')
+  await together(
+    (q) => q.s.players[b.id].strongUntil > q.s.now + 56000 && !q.s.players[a.id].strongUntil,
+    'strength',
+  )
+  await keys(b, 's')
+  await until(() => b.p.z > 4.21, 4000, 'hotdog exit')
+  await keys(b)
+  await prompt(b, 'Return to yard')
+  await key(b, 'e')
+  await together((q) => !indoors(q.s.players[b.id]), 'return with strength')
+  await near(b, wood)
+  for (let n = 1; n <= 8; n++) {
+    await key(b, 'e')
+    await until(() => b.p.hand?.items?.length === n, 2500, 'pick up wood ' + n)
+    await sleep(130)
+  }
+  await together((q) => q.s.players[b.id].hand?.items?.length === 8, 'carry eight')
+  await shot(b, 'strength')
+  await near(b, chest)
+  await key(b, 'e')
+  await together((q) => q.s.stock.wood === 10, 'unload eight')
+
+  await near(a, snowPile, 1.49)
+  await prompt(a, 'Pick up snowball')
+  await key(a, 'e')
+  await together((q) => q.s.players[a.id].hand?.kind === 'snowball', 'collect snowball')
+  await near(a, doorstep, 0)
+  await prompt(a, 'Enter cabin')
+  await key(a, 'e')
+  await together((q) => indoors(q.s.players[a.id]), 'return to kitchen')
+  // Start holding W while the door is still opening. Movement should
+  // resume on the reveal without having to release and press again.
+  await sleep(280)
+  await keys(a, 'w')
+  await until(() => a.p.z < 1.06, 3400, 'approach with snowball')
+  await keys(a)
+  await prompt(a, 'Kitchen')
+  await key(a, 'e')
+  await a.page.locator('[data-craft=iceCream]:enabled').click()
+  await together(
+    (q) => q.s.players[a.id].hand?.kind === 'iceCream' && !q.s.stock.berry && !q.s.stock.cone,
+    'make ice cream cone',
+  )
+  await keys(a, 's')
+  await until(() => a.p.z > 2.03, 3000, 'carry ice cream cone')
+  await keys(a)
+  await prompt(a, 'Eat ice cream cone')
+  await shot(a, 'ice-cream-cone')
+  await key(a, 'e')
+  await together(
+    (q) => q.s.players[a.id].quickUntil > q.s.now + 26000 && !q.s.players[b.id].quickUntil,
+    'double speed',
+  )
+  await keys(a, 's')
+  await until(() => a.p.z > 4.21, 4000, 'ice cream exit')
+  await keys(a)
+  await prompt(a, 'Return to yard')
+  await key(a, 'e')
+  await together((q) => !indoors(q.s.players[a.id]), 'exit')
+  await sleep(1810)
+  await near(a, mill)
+  await key(a, 'e')
+  await a.page.locator('[data-queue=car]').click()
+  await together((q) => q.s.mill.running?.duration === 5500, '5.5 second car')
+  await shot(a, 'fast-mill')
+  await prompt(a, 'Take Wooden car')
+  await key(a, 'e')
+  await together((q) => q.s.players[a.id].hand?.kind === 'car', 'take fast car')
+  await near(a, wrap)
+  await key(a, 'e')
+  await together((q) => q.s.fold?.duration === 1600, '1.6 second wrap')
+  await shot(a, 'fast-wrap')
+  await together((q) => q.s.players[a.id].hand?.wrap === 'basic', 'wrapped')
+  console.log(
+    'Wolf meat, chest hotdog, eight-piece stack and double-speed mill and wrapping passed.',
+  )
+
+  // The guest can send everyone to the ordinary scorecard before the bell.
+  await near(b, doorstep, 0)
+  await prompt(b, 'Enter cabin')
+  await key(b, 'e')
+  await together((q) => indoors(q.s.players[b.id]), 'bedtime')
+  await keys(b, 'a')
+  await until(() => b.p.x < bed.x + 0.35, 3400, 'cross to blue bed')
+  await keys(b, 'w')
+  await until(() => b.p.z < 1.1, 2900, 'approach blue bed')
+  await keys(b)
+  await prompt(b, 'Go to bed')
+  await shot(b, 'bed')
+  assert(b.s.deadline - b.s.now > 10_000)
+  await key(b, 'e')
+  await phase(d.crew, 'tally')
+  await together((q) => q.s.bedtime && q.s.tally?.made === 1, 'same early score')
+  await sleep(710)
+  await shot(a, 'blackout')
+  await sleep(1950)
+  await shot(b, 'early-tally')
+  const heard = await a.page.evaluate(() => window.readCues())
+  const doors = heard.filter((e) => e.name === 'door')
+  assert(doors.length >= 4 && doors.every((e) => e.seconds >= 1.5))
+  const steps = heard.filter((e) => e.name === 'floor')
+  assert(steps.length > 2 && new Set(steps.map((e) => e.offset)).size >= 2)
+  assert(heard.some((e) => e.name === 'bell'))
+  console.log(
+    'Guest bedtime and Web Audio cues verified.',
+    doors.length,
+    'door swings,',
+    steps.length,
+    'wooden footsteps.',
+  )
+
+  t.advance(t.s.deadline - t.s.now)
+  await phase(d.crew, 'snowflake')
+  await b.page.waitForSelector('[data-ready]')
+  await sleep(500)
+  await shot(b, 'dream')
+  await Promise.all(d.crew.map((q) => q.page.click('[data-ready]')))
+  await phase(d.crew, 'working')
+  await agree(d.crew, (q) => !indoors(q.p) && q.s.day === 2, 3000, 'dawn')
+  await sleep(640)
+  await shot(b, 'dawn')
+  assert.deepEqual(d.errors, [])
+} catch (e) {
+  await d.debug()
+  throw e
+} finally {
+  await d.browser.close()
+  await game.close()
+}

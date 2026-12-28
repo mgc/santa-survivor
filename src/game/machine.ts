@@ -1,19 +1,24 @@
+import { atCounter, kitchen } from './interior.ts'
 import {
   ingredientIds,
   emptyStock,
   products,
   isToy,
   papers,
-  gearNames,
+  gearIds,
+  isFood,
+  foods,
+  type Food,
+  type KitchenSupply,
   stockText,
+  supplyQuantity,
   type Bundle,
-  type Gear,
   type Product,
   type Toy,
   type Stock,
   type Finish,
 } from './items.ts'
-import { recipes, crafts, type Cost } from './recipes.ts'
+import { recipes, crafts, meals, type Cost } from './recipes.ts'
 import { latestPaper } from './designs.ts'
 import { markUse, type Elf } from './player.ts'
 import type { World } from './world.ts'
@@ -24,9 +29,11 @@ import { landing, preparePickup } from './drops.ts'
 import { bench, mill, wrap } from './yard.ts'
 import { dist } from './geometry.ts'
 
-export type Job = { id: number; kind: Product; qty: number }
+export type Job = { id: number; kind: Product; qty: number; owner?: string }
 export type Running = {
   id: number
+  owner?: string
+  fastUntil?: number
   kind: Product
   finish: number
   duration: number
@@ -83,25 +90,28 @@ export function takeToy(s: World, p: Elf, coordinator = true) {
   if (coordinator) start(s)
 }
 
-const stations = { mill, bench }
+const stations = { mill, bench, kitchen }
 type SupplyStation = keyof typeof stations
+
+function atStation(s: World, p: Elf, station: SupplyStation) {
+  const pos = stations[station]
+  return (
+    p.connected &&
+    p.hp > 0 &&
+    !p.sled &&
+    !p.on &&
+    (station === 'kitchen' ? atCounter(p) : dist(p, pos) <= tune.reach[station]) &&
+    !above(s, p) &&
+    clear(p, pos, station, s)
+  )
+}
 
 export function contributing(
   s: World,
   p: Elf,
   station: SupplyStation = 'mill',
 ): p is Elf & { hand: Bundle } {
-  const pos = stations[station]
-  return (
-    p.hand?.kind === 'bundle' &&
-    p.connected &&
-    p.hp > 0 &&
-    !p.sled &&
-    !p.on &&
-    dist(p, pos) <= tune.reach[station] &&
-    !above(s, p) &&
-    clear(p, pos, station, s)
-  )
+  return p.hand?.kind === 'bundle' && atStation(s, p, station)
 }
 
 // Menus and purchases use the same pool. Each station can reach only
@@ -116,6 +126,37 @@ export function stationSupplies(s: World, station: SupplyStation, operator?: Elf
     else carriers.push(p)
   }
   return { stock, carriers }
+}
+
+// The cook may spend their own belt items. A helper contributes only
+// what they visibly hold. The chest shelf comes last, as with raw stock.
+export function kitchenSupplies(s: World, cook: Elf) {
+  const extras: Record<KitchenSupply, number[]> = { snowball: [], meat: [] }
+  function count(item: Elf['hand']) {
+    if (item?.kind === 'snowball' || item?.kind === 'meat') extras[item.kind].push(item.id)
+  }
+  count(cook.hand)
+  cook.pack.forEach(count)
+  for (const p of Object.values(s.players))
+    if (p.id !== cook.id && atStation(s, p, 'kitchen')) count(p.hand)
+  s.shelf.forEach(count)
+  return { ...stationSupplies(s, 'kitchen', cook), extras }
+}
+
+export function mealShortage(pool: ReturnType<typeof kitchenSupplies>, food: Food, n: number) {
+  const { cost, extra } = meals[food]
+  const raw = shortage(pool.stock, cost, n)
+  if (!extra) return raw
+  const need = n - pool.extras[extra].length
+  if (need <= 0) return raw
+  return [raw, supplyQuantity(extra, need)].filter(Boolean).join(' + ')
+}
+
+function spendExtras(s: World, cook: Elf, ids: number[]) {
+  const due = new Set(ids)
+  for (const p of Object.values(s.players)) if (p.hand && due.has(p.hand.id)) p.hand = null
+  cook.pack = cook.pack.map((item) => (item && due.has(item.id) ? null : item))
+  s.shelf = s.shelf.filter((item) => !due.has(item.id))
 }
 
 export function millStock(s: World) {
@@ -155,9 +196,13 @@ export function start(s: World, at = s.now, by?: Elf) {
   const i = m.queue.findIndex((j) => covers(stock, recipes[j.kind].inputs))
   if (i < 0) return
   const j = m.queue[i],
-    duration = cycle(s, j.kind)
+    owner = j.owner && s.players[j.owner],
+    fastUntil = owner ? owner.quickUntil : 0,
+    duration = workTime(cycle(s, j.kind), at, fastUntil)
   spend(s, recipes[j.kind].inputs, carriers)
   m.running = { id: ++s.serial, kind: j.kind, finish: at + duration, duration, lastBoost: 0 }
+  if (j.owner) m.running.owner = j.owner
+  if (fastUntil > at) m.running.fastUntil = fastUntil
   if (--j.qty === 0) m.queue.splice(i, 1)
 }
 
@@ -171,7 +216,7 @@ export function queue(s: World, choice?: string, qty = 1, by?: Elf) {
     s.mill.queue.reduce((n, j) => n + j.qty, qty) > tune.queue
   )
     return 'Queue limit · ' + tune.queue + ' units'
-  s.mill.queue.push({ id: ++s.serial, kind, qty })
+  s.mill.queue.push({ id: ++s.serial, kind, qty, ...(by && { owner: by.id }) })
   start(s, s.now, by)
 }
 export function cancel(s: World, id?: number) {
@@ -180,20 +225,73 @@ export function cancel(s: World, id?: number) {
   s.mill.queue.splice(i, 1)
 }
 
-export function craft(s: World, p: Elf, choice?: string, qty = 1) {
-  if (!choice || !Object.hasOwn(gearNames, choice)) return 'Choose a design'
-  const kind = choice as Gear
-  if (!s.owned.includes(kind)) return 'Design not learned'
+export function craft(
+  s: World,
+  p: Elf,
+  choice?: string,
+  qty = 1,
+  station: 'bench' | 'kitchen' = 'bench',
+) {
+  const designs = station === 'kitchen' ? foods : gearIds
+  const kind = designs.find((k) => k === choice)
+  if (!kind) return 'Choose a design'
   if (!Number.isSafeInteger(qty) || qty < 1 || qty > tune.queue) return 'Choose 1–' + tune.queue
-  const { stock, carriers } = stationSupplies(s, 'bench', p)
-  if (!covers(stock, crafts[kind], qty)) return 'Need ' + shortage(stock, crafts[kind], qty)
-  spend(s, crafts[kind], carriers, qty)
+  // The meat or snowball becomes the meal. Keeping its serial lets a
+  // simultaneous cook or pickup in another replica resolve to one owner.
+  let serials: number[] = []
+  if (isFood(kind)) {
+    const pool = kitchenSupplies(s, p)
+    const missing = mealShortage(pool, kind, qty)
+    if (missing) return 'Need ' + missing
+    const { cost, extra } = meals[kind]
+    spend(s, cost, pool.carriers, qty)
+    if (extra) {
+      serials = pool.extras[extra].slice(0, qty)
+      spendExtras(s, p, serials)
+    }
+  } else {
+    if (!s.owned.includes(kind)) return 'Design not learned'
+    const { stock, carriers } = stationSupplies(s, 'bench', p)
+    if (!covers(stock, crafts[kind], qty)) return 'Need ' + shortage(stock, crafts[kind], qty)
+    spend(s, crafts[kind], carriers, qty)
+  }
   for (let i = 0; i < qty; i++) {
-    const item = { id: ++s.serial, kind }
-    if (p.hand) s.dropped.push({ ...landing(p, p, s), from: { ...bench }, at: s.now, item })
+    const item = { id: serials[i] ?? ++s.serial, kind }
+    if (p.hand)
+      s.dropped.push({ ...landing(p, p, s), from: { ...stations[station] }, at: s.now, item })
     else p.hand = item
   }
-  markUse(p, s.now, 'handle')
+  const cold = kind === 'popsicle' || kind === 'iceCream'
+  markUse(p, s.now, isFood(kind) ? (cold ? 'freeze' : 'cook') : 'handle')
+}
+
+// Only the portion of a job inside the ice cream window runs at double
+// speed. Store a real deadline, avoiding a stream of per-tick edits in co-op.
+export function workTime(work: number, at: number, until: number) {
+  return work - Math.min(work / 2, Math.max(0, until - at))
+}
+
+type Timer = { finish: number; duration: number; fastUntil?: number }
+function retime(job: Timer, at: number, until: number) {
+  if (job.finish <= at) return
+  const left = job.finish - at
+  const work = left + Math.max(0, Math.min(job.finish, job.fastUntil ?? 0) - at)
+  const next = workTime(work, at, until)
+  job.duration += next - left
+  job.finish = at + next
+  if (until > at) job.fastUntil = until
+  else delete job.fastUntil
+}
+
+export function hurry(s: World, p: Elf) {
+  p.quickUntil = s.now + tune.iceCreamMs
+  if (s.mill.running?.owner === p.id) retime(s.mill.running, s.now, p.quickUntil)
+  if (s.fold?.owner === p.id && !s.fold.toy.wrap) retime(s.fold, s.now, p.quickUntil)
+}
+
+export function pauseJobs(s: World, at: number) {
+  if (s.mill.running?.fastUntil) retime(s.mill.running, at, 0)
+  if (s.fold?.fastUntil && !s.fold.toy.wrap) retime(s.fold, at, 0)
 }
 
 export function foldTime(choice: Finish) {
@@ -206,8 +304,9 @@ export function fold(s: World, p: Elf, choice: string = latestPaper(s)) {
   if (!Object.hasOwn(papers, choice) || !s.owned.includes(choice as Finish))
     return 'Choose an unlocked finish'
   const wrap = choice as Finish,
-    duration = foldTime(wrap)
+    duration = workTime(foldTime(wrap), s.now, p.quickUntil)
   s.fold = { toy: p.hand, wrap, owner: p.id, duration, finish: s.now + duration }
+  if (p.quickUntil > s.now) s.fold.fastUntil = p.quickUntil
   const slot = p.pack.findIndex((x) => x?.kind === 'scissors')
   p.hand = p.pack[slot] ?? null
   if (slot >= 0) {

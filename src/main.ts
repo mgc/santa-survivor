@@ -1,3 +1,4 @@
+import { indoors, yardYaw } from './game/interior.ts'
 import { neutralAngle, minAngle, maxAngle } from './game/bow.ts'
 import { Anticipation, practice } from './client/duel.ts'
 import { combatNear, practiceKits, trials } from './game/duel.ts'
@@ -60,6 +61,33 @@ let last = performance.now(),
 let anticipation = new Anticipation()
 const drill = practice((m) => room?.send('practice', { ...m, round }))
 let prediction: Prediction
+let fadeUntil = 0,
+  readyAt = 0
+function crossThreshold(bedtime = false) {
+  if (!bedtime) art.door()
+  if (reducedMotion.matches) return
+  // Hold the old lens through the fade out. Switch under solid black, then
+  // bring up the room or the first beat of the scorecard.
+  const now = performance.now()
+  const out = bedtime ? 590 : 440
+  const reveal = tune.bedtimeMs
+  const duration = reveal + (bedtime ? 750 : 620)
+  readyAt = now + reveal
+  fadeUntil = bedtime ? readyAt : now + out + 16
+  const shade = document.createElement('div')
+  shade.style.cssText = 'position:fixed;inset:0;background:black;z-index:100'
+  document.body.append(shade)
+  const fade = shade.animate(
+    [
+      { opacity: 0 },
+      { opacity: 1, offset: out / duration },
+      { opacity: 1, offset: reveal / duration },
+      { opacity: 0 },
+    ],
+    duration,
+  )
+  fade.onfinish = () => shade.remove()
+}
 let lifts: Lifts
 const keys = new Set<string>()
 // Releasing W can let a moving sled run downhill. Braking, losing
@@ -89,6 +117,7 @@ function loose() {
   drawingWith = undefined
 }
 function control() {
+  if (performance.now() < readyAt) return movement(follow.yaw, 0, 0, false, false)
   const f = down('W') - down('S')
   const r = down('D') - down('A')
   const input = movement(follow.yaw, f, r, !!prediction?.local.sled, coast)
@@ -111,7 +140,7 @@ function clear() {
 }
 type Press = Omit<Action, 'round' | 'seq' | 'yaw'>
 function press(action: Press) {
-  if (!room || !state || !connected || !interruption.hidden) return
+  if (!room || !state || !connected || !interruption.hidden || performance.now() < readyAt) return
   if (action.key === 'click' && action.choice === undefined)
     anticipation.begin(
       state,
@@ -130,6 +159,7 @@ function press(action: Press) {
 function stroke(source: 'mouse' | 'key' = 'mouse') {
   if (!room || !state || !live(state) || hud.modal || openDialog()) return
   const p = state.players[room.sessionId]
+  if (indoors(p)) return
   if (p.hand?.kind === 'bow') {
     if (!drawingWith) {
       drawingWith = source
@@ -269,7 +299,9 @@ addEventListener('keydown', (e) => {
   const dialog = openDialog()
   // Num Lock off can otherwise scroll the page, move focus or delete text.
   if (numpad && code !== e.code && code && (!dialog || code === 'KeyX')) e.preventDefault()
-  if (e.repeat) return
+  // A new direction held through the blackout takes effect as the room
+  // appears. control() keeps the elf still until then.
+  if (e.repeat || (performance.now() < readyAt && !/^Key[WASD]$/.test(code))) return
   if (dialog) {
     if (dialog === solo && code === 'KeyI') {
       e.preventDefault()
@@ -410,6 +442,7 @@ canvas.onpointermove = (e) => {
   dragX = e.clientX
   dragY = e.clientY
   moved += Math.abs(dx) + Math.abs(dy)
+  if (indoors(prediction.local)) return
   follow.yaw = diff(follow.yaw + dx * 0.004, 0)
   const bow = holdingBow()
   const level = defaultPitch + neutralAngle
@@ -461,6 +494,7 @@ function snapshot(s: World) {
   if (about.open && s.phase !== 'waiting') about.close()
   if (solo.open && (s.phase !== 'waiting' || online(s).length > 1)) solo.close()
   if (s.round !== round) {
+    if (s.phase === 'tally' && s.bedtime && prev?.phase === 'working') crossThreshold(true)
     drawingWith = undefined
     round = s.round
     keys.clear()
@@ -476,6 +510,15 @@ function snapshot(s: World) {
     hud.reset(received)
   }
   if (s.drill && s.drill !== 'live' && prev?.drill === 'live') releaseMouse()
+  if (live(s) && indoors(prediction.local) !== indoors(me)) {
+    crossThreshold()
+    follow.reset({ ...me, yaw: indoors(me) ? 0 : yardYaw })
+    follow.resize(innerWidth, innerHeight)
+    lifts = new Lifts()
+    drawingWith = undefined
+    keys.clear()
+    coast = false
+  }
   prediction.reconcile(me, s)
 }
 
@@ -490,6 +533,7 @@ function frame(time: number) {
   // local worker still applies only the newest input on each physics tick.
   const steering = prediction.local.sled && follow.yaw !== sentYaw
   if (live(s) && (steering || time - sent >= 1000 / tune.hz - 1)) send()
+  if (time < fadeUntil) return
   const people = lifts.update(prediction.advance(control(), dt), dt, now)
   const local = (people[0] = anticipation.show(people[0], now))
   if (local.hand?.kind === 'bow') local.angle = bowAngle()

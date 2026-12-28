@@ -941,3 +941,8 @@
     0 1px 4px #140b09,
     0 2px 2px #140b09;
 }
+#belt .swift {
+  color: var(--mint);
+  border-color: #7ae7d8;
+  font-variant-numeric: tabular-nums;
+}

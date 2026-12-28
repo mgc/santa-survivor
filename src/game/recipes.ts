@@ -1,4 +1,4 @@
-import type { Gear, Product, Stock, Tool } from './items.ts'
+import type { Food, Gear, KitchenSupply, Product, Stock, Tool } from './items.ts'
 import type { Design } from './designs.ts'
 
 export type Cost = Readonly<Partial<Stock>>
@@ -14,6 +14,14 @@ export const recipes: Record<Product, Recipe> = {
     requires: 'mechanical',
   },
   console: { inputs: { ore: 2, wisp: 1 }, duration: 7_000, tool: 'iron', requires: 'electronic' },
+}
+// Snowballs and meat have their own serial numbers and live on the shelf.
+export type FoodRecipe = { cost: Cost; extra?: KitchenSupply }
+export const meals: Record<Food, FoodRecipe> = {
+  popsicle: { cost: { berry: 1, ice: 1 } },
+  iceCream: { cost: { cone: 1, berry: 4 }, extra: 'snowball' },
+  hotdog: { cost: {}, extra: 'meat' },
+  handJam: { cost: { wisp: 1, berry: 1 } },
 }
 export const crafts: Record<Gear, Cost> = {
   axe: { stick: 2, stone: 1 },

@@ -73,7 +73,22 @@ The guide follows the actual toy, carrier or recoverable drop. If another elf ta
 
 ### Station plan
 
-The sleeping cabin stands to the left of the sled lane. The open-front workshop stands to the right. From the lane toward the fir, the deck holds the **shared chest, Workbench, Magic Mill and wrapping table**, all under one roof from day one. Returning sleds unload at one end. Outgoing parcels leave at the other. The cabin interior is the overnight setting.
+The sleeping cabin stands to the left of the sled lane. The open-front workshop stands to the right. From the lane toward the fir, the deck holds the **shared chest, Workbench, Magic Mill and wrapping table**, all under one roof from day one. Returning sleds unload at one end. Outgoing parcels leave at the other. Press **E** at the wreath door to enter the cabin. The shift clock keeps running, and other elves can keep working outside.
+
+### Cabin kitchen
+
+Press **W** to reach the red counter under the copper lamp. Press **E** to open the kitchen, or **Tab** if a pickup or snack has priority. Press **E** on the rug or at the side door to leave. At the blue bed, **E** ends the working day for everyone. The usual scorecard, upgrade vote and dawn follow. Unfinished jobs pause as they would at the bell.
+
+| Food | Ingredients for one | Effect for the elf who eats it |
+|---|---|---|
+| Berry popsicle | 1 berry and 1 icicle | Move 60% faster for 30 seconds. |
+| Ice cream cone | 1 pinecone, 4 berries and 1 snowball | Make toys and wrap presents twice as fast for 30 seconds. This includes your jobs already underway. Any work left when the timer runs out continues at normal speed. |
+| Hotdog | 1 block of wolf meat | Carry up to 8 materials for 60 seconds. When strength expires, the first 4 stay in hand and the rest drop nearby. |
+| Hand Jam | 1 wisp and 1 berry | Restore half your maximum health, up to 100. You keep the jam if you’re already at full health. |
+
+Each fallen wolf leaves one block of meat. Pick it up with **E** and carry it to the counter or store it in the shared chest. Pick up a snowball at the pile between the cabin and the west fence. The cook can use meat and snowballs from their hand or belt, a helper’s hand at the counter or the chest shelf. Pinecones still require a lift from another elf.
+
+The kitchen charges a whole batch of up to 20 servings together. The first serving goes into your hand if it is free after payment. Pick up remaining servings from the floor. Food fits in belt slots, the chest and sleds. Drop a serving with **X** or let a teammate take it with **R**. With food equipped, press **E** when the prompt says **Eat**. Different bonuses can run together. For timed bonuses, eating the same food again resets its timer.
 
 ### Three-station workshop
 
@@ -83,7 +98,7 @@ The sleeping cabin stands to the left of the sled lane. The open-front workshop 
 | Magic Mill | One toy’s ingredients each time a cycle starts | A loose toy at the chute. Somebody must carry it to the table. |
 | Wrapping table | One loose toy and the chosen unlimited finish | The same toy, wrapped and ready to carry to the fir. |
 
-**The Workbench and mill both use “Chest + hands.”** Each sees the shared raw stock and bundles held by eligible elves within reach of that station. A carrier must be conscious, connected, clear of obstructions and off a sled or shoulder stack. A freshly requested job uses the operator’s matching materials first, then nearby helpers’ materials, then the chest. Unused materials stay with their owner. A helper can supply a missing ingredient just by walking up. Walking away takes unspent materials out of reach.
+**The Workbench, mill and kitchen use “Chest + hands.”** Each sees the shared raw stock and bundles held by eligible elves within reach of that station. A carrier must be conscious, connected, clear of obstructions and off a sled or shoulder stack. A freshly requested job uses the operator’s matching materials first, then nearby helpers’ materials, then the chest. Unused materials stay with their owner. A helper can supply a missing ingredient just by walking up. Walking away takes unspent materials out of reach.
 
 **Example.** Blue brings one stick and a stone to the Workbench. The axe is one stick short. Red walks up with a stick and a berry. Blue can now craft. Blue gets the axe, Red keeps the berry and neither elf has to visit the chest.
 
@@ -180,7 +195,7 @@ The [compact valley](design/map-ideas/README.md) forms a loop. Take the west gat
 
 | Find | How to collect |
 |---|---|
-| Fallen logs, sticks, stones, berries and icicles | Tap **E** at a patch or pick up loose bundles. Carry up to four mixed ingredients at once. Supplies near the gate are sparse. |
+| Fallen logs, sticks, stones, berries and icicles | Tap **E** at a patch or pick up loose bundles. Carry four mixed ingredients, or eight for a minute after eating a hotdog. Supplies near the gate are sparse. |
 | Wood | Equip an axe to mark the nearest productive oak. Aim at a tall bare trunk and click or press **C**. The first chop drops a log and leaves a notch. The second fells the tree. Chop the fallen trunk for the other fifteen logs. |
 | Sticks from trees | The first chop drops a stick. The second fells the tree. Chop the fallen trunk for three more sticks. The delivery fir and pinecone trees stay upright and give four sticks each. |
 | Ore | Equip a pickaxe to mark the nearest seam. Mine along the Split Crown route. Each vein has 18 pieces. Each hit drops one piece. |

@@ -6,6 +6,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
 from craft import *
+from kitchen import place, lathe, hearth, kitchen, popsicle, hotdog, ice_cream, hand_jam, wolf_meat
 
 clean()
 walnut, cherry, honey = "623021", "974529", "d68c46"
@@ -14,17 +15,6 @@ cream, wool, flax, hand = "ffe9bc", "bababa", "dfb484", "ffc18b"
 
 def stroke(b, points, c, r=0.01, n=7, steps=3):
     b.tube(points, r, c, n=n, curve=steps)
-
-
-def place(b, start, origin, rotation):
-    for k in range(start, len(b.v)):
-        x, z, y = b.v[k]
-        x, y, z = V(origin) + rotation @ V((x, y, -z))
-        b.v[k] = (x, -z, y)
-
-
-def lathe(b, x, z, rows, c, n=16, smooth=True):
-    b.tube([(x, y, z, r) for y, r in rows], 0, c, n, smooth=smooth)
 
 
 # Vertex alpha selects wool or hands. The face comes from the character lab.
@@ -102,7 +92,14 @@ def nightcap(b):
         b,
         0,
         0,
-        [(0.083, 0.278), (0.09, 0.296), (0.108, 0.306), (0.172, 0.304), (0.187, 0.29), (0.19, 0.27)],
+        [
+            (0.083, 0.278),
+            (0.09, 0.296),
+            (0.108, 0.306),
+            (0.172, 0.304),
+            (0.187, 0.29),
+            (0.19, 0.27),
+        ],
         wool,
         48,
     )
@@ -123,8 +120,9 @@ def nightcap(b):
     rest(b)
 
 
-def bedding(b):
-    nightcap(b)
+def bedding(b, asleep=True):
+    if asleep:
+        nightcap(b)
     b.box((0, 0.65, 1.04), (1.5, 0.31, 2.04), flax, 0.145)
     # Flanged linen pillow, with a depression under the cap.
     pillow = len(b.v)
@@ -135,7 +133,9 @@ def bedding(b):
         f = (max(0, 1 - u * u) * max(0, 1 - v * v)) ** 0.42
         # Ease the linen back across the top, clear of the longest ears.
         z = (0.254 - 0.119 * max(0, v)) * f
-        z += 0.015 * cos(22 * u + 3 * v) * v**4 - 0.122 * exp(-6 * (u * u + v * v))
+        z += 0.015 * cos(22 * u + 3 * v) * v**4 - (0.122 if asleep else 0) * exp(
+            -6 * (u * u + v * v)
+        )
         return (x, y, z)
 
     b.grid([[(cushion(i / 22, j / 14), cream) for i in range(-22, 23)] for j in range(-14, 15)])
@@ -149,7 +149,14 @@ def bedding(b):
         a = u * 1.52
         x = 0.76 * sin(a)
         z = 0.5 + 1.68 * t - 0.103 * u * u + 0.033 * sin(u * 6 + t * 3)
-        y = 0.75 + (0.32 + 0.165 * exp(-(((t - 0.15) * 3.2) ** 2))) * cos(a) ** 0.63
+        y = (
+            0.75
+            + (
+                (0.32 if asleep else 0.19)
+                + (0.165 if asleep else 0.047) * exp(-(((t - 0.15) * 3.2) ** 2))
+            )
+            * cos(a) ** 0.63
+        )
         # A small dip at the collar keeps the embroidered edge below the chin.
         y -= 0.014 * exp(-((u * 4) ** 2 + (t * 10) ** 2))
         y -= 0.232 * t**8 + 0.116 * u**8
@@ -201,6 +208,8 @@ def bedding(b):
             for s in [-1, 1]:
                 for k in [0.049, 0.092]:
                     stitch([branch(k), branch(k + 0.035, 0.034 * s)], 0.01)
+    if not asleep:
+        return
     for s in [-1, 1]:
         x, y, z = quilt(s * 0.334, 0)
         b.ball((x, y + 0.047, z - 0.03), (0.094, 0.064, 0.089), hand, 14, 8)
@@ -287,7 +296,9 @@ def bed(b):
                 0.007,
             )
         for delta, r, c in [(0, 0.067, cherry), (0.036, 0.013, honey), (-0.072, 0.012, honey)]:
-            b.tube([(i * 0.025, rim(i * 0.025) + delta, z + 0.02) for i in range(-30, 31)], r, c, 10)
+            b.tube(
+                [(i * 0.025, rim(i * 0.025) + delta, z + 0.02) for i in range(-30, 31)], r, c, 10
+            )
         b.box((0, bottom, z), (1.52, 0.103, 0.143), cherry)
         y = h - 0.252
         for j in range(8):
@@ -332,7 +343,9 @@ def bed(b):
 
 def loft(b):
     for i in range(30):
-        b.box((0, -0.062, i * 0.372 - 2.3), (12, 0.12, 0.371), shade(walnut, rand(0.67, 1.06)), 0.008)
+        b.box(
+            (0, -0.062, i * 0.372 - 2.3), (12, 0.12, 0.371), shade(walnut, rand(0.67, 1.06)), 0.008
+        )
     # Lancet window with paired cusps cut into the rafters.
     z = -2.26
 
@@ -352,7 +365,9 @@ def loft(b):
             b.box((s * 5.28, 2.5, z + i * 0.38), (0.18, 5.1, 0.379), walnut)
         for x in [0.56, 1.53, 2.52]:
             top = arch(x)
-            b.box((x * s, (0.64 + top) * 0.5, z), (0.14 if x > 2 else 0.066, top - 0.64, 0.17), walnut)
+            b.box(
+                (x * s, (0.64 + top) * 0.5, z), (0.14 if x > 2 else 0.066, top - 0.64, 0.17), walnut
+            )
         edge = [(s * 2.53 * sin(i * pi / 80), arch(2.53 * sin(i * pi / 80)), z) for i in range(41)]
         edge.append((s * 2.53, 0.61, z))
         b.tube(edge, 0.136, cherry, 12)
@@ -381,7 +396,11 @@ def loft(b):
         for i in range(23):
             depth = z + 0.48 * i
             b.beam(
-                (s * 5.55, 3.15, depth), (0, 5.95, depth), 0.132, 0.496, shade(walnut, rand(0.66, 1.0))
+                (s * 5.55, 3.15, depth),
+                (0, 5.95, depth),
+                0.132,
+                0.496,
+                shade(walnut, rand(0.66, 1.0)),
             )
         for depth in [z + 0.27, 1.91, 5.19, 7.61]:
             b.beam((s * 5.41, 2.94, depth), (0, 5.72, depth), 0.235, 0.29, walnut)
@@ -548,6 +567,36 @@ def garland(b):
             )
 
 
+def boot(b, origin, turn):
+    start = len(b.v)
+    b.tube(
+        [
+            (0, 0.322, 0, 0.084),
+            (0, 0.232, 0, 0.076),
+            (0, 0.094, 0.003, 0.094),
+            (0, 0.085, 0.109, 0.081),
+            (0, 0.079, 0.2, 0.052),
+            (0, 0.128, 0.257, 0.031),
+            (0, 0.169, 0.248, 0.003),
+        ],
+        0,
+        "9a4923",
+        10,
+        curve=3,
+    )
+    lathe(b, 0, 0, [(0.313, 0.096), (0.343, 0.096)], honey, 12)
+    lathe(b, 0, 0, [(0.341, 0.083), (0.345, 0.083)], dark, 12)
+    lathe(b, 0, 0, [(0.136, 0.095), (0.164, 0.095)], walnut, 12)
+    b.box((0, 0.144, 0.099), (0.054, 0.047, 0.022), brass, 0.01)
+    place(b, start, origin, rot(turn))
+
+
+def day_room(b):
+    hearth(b)
+    for j in range(2):
+        boot(b, (-2.875 + j * 0.236, 0, 0.341 + j * 0.084), -0.99 + 0.24 * j)
+
+
 def keepsakes(b):
     # The books and candles sit just above the headboard.
     b.box((-3.754, 2.527, -1.484), (1.562, 0.106, 0.628), cherry)
@@ -564,29 +613,7 @@ def keepsakes(b):
     # Pairs of upturned toes by the posts.
     for s in [-1, 1]:
         for j in range(2):
-            start = len(b.v)
-            b.tube(
-                [
-                    (0, 0.322, 0, 0.084),
-                    (0, 0.232, 0, 0.076),
-                    (0, 0.094, 0.003, 0.094),
-                    (0, 0.085, 0.109, 0.081),
-                    (0, 0.079, 0.2, 0.052),
-                    (0, 0.128, 0.257, 0.031),
-                    (0, 0.169, 0.248, 0.003),
-                ],
-                0,
-                "9a4923",
-                10,
-                curve=3,
-            )
-            lathe(b, 0, 0, [(0.313, 0.096), (0.343, 0.096)], honey, 12)
-            lathe(b, 0, 0, [(0.341, 0.083), (0.345, 0.083)], dark, 12)
-            lathe(b, 0, 0, [(0.136, 0.095), (0.164, 0.095)], walnut, 12)
-            b.box((0, 0.144, 0.099), (0.054, 0.047, 0.022), brass, 0.01)
-            place(
-                b, start, (s * (1.84 + 0.216 * j), 0, 1.842 + 0.108 * j), rot(-s * (1.23 - 0.32 * j))
-            )
+            boot(b, (s * (1.84 + 0.216 * j), 0, 1.842 + 0.108 * j), -s * (1.23 - 0.32 * j))
     for i, (x, y, z, w, c) in enumerate(
         [
             (-1.14, 0.114, 1.294, 0.226, red),
@@ -607,7 +634,11 @@ def keepsakes(b):
         x = 0.186 * j
         for s in [-1, 1]:
             b.tube(
-                [(x - 0.088, 0.017, 2.512), (x, 0.017, 2.512 + s * 0.063), (x + 0.088, 0.017, 2.512)],
+                [
+                    (x - 0.088, 0.017, 2.512),
+                    (x, 0.017, 2.512 + s * 0.063),
+                    (x + 0.088, 0.017, 2.512),
+                ],
                 0.01,
                 flax,
                 5,
@@ -616,7 +647,7 @@ def keepsakes(b):
 
 # Bake local contact, warm key and broad window visibility into _surface.
 # Lighting stays dynamic in the game. Both beds share the oak and bedding.
-def occlude(objects, *, bed=False, blockers=()):
+def occlude(objects, *, bed=False, blockers=(), keep_finish=False):
     from mathutils.bvhtree import BVHTree
 
     xyz, faces = [], []
@@ -659,11 +690,12 @@ def occlude(objects, *, bed=False, blockers=()):
                         visible += 1
                 return visible / len(lights)
 
-            data[v.index].vector = (
-                1 - 0.91 * seen / len(rays),
-                visibility(key) if bed else 1,
-                visibility(glass),
-            )
+            ao = 1 - 0.91 * seen / len(rays)
+            if keep_finish:
+                # In daylight the other two channels hold surface roughness and metalness.
+                data[v.index].vector.x = ao
+            else:
+                data[v.index].vector = (ao, visibility(key) if bed else 1, visibility(glass))
 
 
 room = Clay()
@@ -678,6 +710,14 @@ for build, name, clay in [
     (stove, "DreamStove", Clay()),
     (bed, "DreamOak", Clay()),
     (bedding, "DreamQuilt", Sleeper()),
+    (lambda b: bedding(b, False), "DayQuilt", Sleeper()),
+    (popsicle, "BerryPop", Clay()),
+    (ice_cream, "IceCream", Clay()),
+    (hotdog, "Hotdog", Clay()),
+    (hand_jam, "HandJam", Clay()),
+    (wolf_meat, "WolfMeat", Clay()),
+    (kitchen, "Kitchen", Clay()),
+    (day_room, "KitchenRoom", Clay()),
 ]:
     build(clay)
     clay.build(name)
@@ -689,6 +729,9 @@ if not os.getenv("FAST"):
     occlude([meshes["DreamStove"]])
     bedding_meshes = [meshes["DreamQuilt"], meshes["DreamOak"]]
     occlude([heads[0], *bedding_meshes], bed=True)
+    occlude([meshes["DayQuilt"]], bed=True, blockers=[meshes["DreamOak"]])
+    occlude([meshes["Kitchen"]], keep_finish=True)
+    occlude([meshes["KitchenRoom"]], keep_finish=True)
     for h in heads[1:]:
         occlude([h], bed=True, blockers=bedding_meshes)
 export("cabin")

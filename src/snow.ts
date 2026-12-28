@@ -1,3 +1,4 @@
+import { indoors } from './game/interior.ts'
 import { winterAir, winterShadows } from './air.ts'
 import type { Models } from './models.ts'
 import * as T from 'three'
@@ -77,7 +78,7 @@ function drifts(x: number, z: number, paths?: ReturnType<typeof tileTrails>) {
   }
 }
 export function snowHeight(x: number, z: number) {
-  return onDeck(x, z) || onBridge(x, z) ? elevation(x, z) : drifts(x, z).h
+  return indoors({ x, z }) || onDeck(x, z) || onBridge(x, z) ? elevation(x, z) : drifts(x, z).h
 }
 
 // A fixed 144-metre square shares its exact UV mapping with tracks.ts.

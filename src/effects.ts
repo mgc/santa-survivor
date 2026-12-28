@@ -1,3 +1,4 @@
+import { indoors } from './game/interior.ts'
 import { drawTime } from './game/bow.ts'
 import * as T from 'three'
 import { clamp, dist, type Vec } from './game/geometry.ts'
@@ -74,6 +75,7 @@ export function effects(s: T.Scene) {
   let nextWarning = 0,
     nextRustle = 0
   let previousRustle = ''
+  let lastFloor = 0
   let warning: AudioBufferSourceNode | undefined
   function silenceWarning() {
     warning?.stop()
@@ -109,6 +111,7 @@ export function effects(s: T.Scene) {
   }
   return {
     burst,
+    door: () => sounds.play('door', 0.43, 0.97 + 0.055 * Math.random()),
     delivered(id: number, position: T.Vector3) {
       // Two deliveries can land in a single snapshot. Celebrate each at its own wheels.
       if (changed('parked' + id, 1)) {
@@ -119,6 +122,22 @@ export function effects(s: T.Scene) {
     step(p: Elf) {
       const vol = me?.i === p.i ? 0.138 : 0.077 / (1 + 0.19 * dist(p, me ?? p))
       sounds.play('step', vol, 0.84 + Math.random() * 0.2)
+    },
+    // Boot contacts on the floorboards use the same stride as snow prints.
+    floorStep(x: number, z: number, _yaw: number, p: Elf) {
+      if (!me) return
+      const gain = p.i === me.i ? 0.225 : 0.136 / (1 + 0.15 * Math.hypot(x - me.x, z - me.z))
+      // Six 450 ms contacts, with enough headroom for the reflections to ring out.
+      lastFloor = (lastFloor + 1 + Math.floor(Math.random() * 5)) % 6
+      sounds.play(
+        'floor',
+        gain,
+        1.11 + Math.random() * 0.14,
+        clamp((x - me.x) * 0.21, -0.7, 0.7),
+        0,
+        lastFloor * 0.45,
+        0.45,
+      )
     },
     silence: () => sounds.reset(),
     reset(dawn: boolean) {
@@ -134,9 +153,9 @@ export function effects(s: T.Scene) {
     update(state: World, people: Elf[], now: number, dt: number, camera: T.Camera) {
       me = people[0]
       const playing = live(state),
-        outside = playing || state.phase === 'waiting',
+        outside = (playing && !indoors(me)) || state.phase === 'waiting',
         vacation = state.phase === 'vacation'
-      const close = (v: Vec) => 1 / (1 + 0.135 * dist(me!, v))
+      const close = (v: Vec) => (indoors(me!) !== indoors(v) ? 0 : 1 / (1 + 0.135 * dist(me!, v)))
       const right = camera.matrixWorld.elements
       const pan = (v: Vec) =>
         (0.73 * ((v.x - me!.x) * right[0] + (v.z - me!.z) * right[2])) / Math.max(3, dist(me!, v))
@@ -303,7 +322,30 @@ export function effects(s: T.Scene) {
             }
           }
           if (changed('use' + p.i, p.useAt) && now - p.useAt < 510) {
-            if (p.useCue === 'handle') rustle(0.095 * vol, pan(p))
+            if (p.useCue === 'door') {
+              // The local latch starts with the blackout, before this frame.
+              if (p.i !== me.i) sounds.play('door', 0.29 * vol, 1, pan(p))
+            } else if (p.useCue === 'bite') {
+              // Keep the crunch in sync with the mitten reaching the mouth.
+              const soft = p.strongUntil - tune.hotdogMs === p.useAt || p.jamAt === p.useAt
+              const bite = Math.max(0, 192 - (now - p.useAt)) / 1000
+              sounds.play(
+                'cinder',
+                (soft ? 0.127 : 0.22) * vol,
+                soft ? 1.06 : 1.63,
+                pan(p),
+                bite,
+                0.002,
+                0.154,
+              )
+              sounds.play('wisp', 0.27 * vol, 1.17, pan(p), bite + 0.06)
+            } else if (p.useCue === 'cook') {
+              sounds.play('cinder', 0.25 * vol, 1.24, pan(p), 0, 0, 0.35)
+              sounds.play('clack', 0.15 * vol, 1.37, pan(p), 0.23, 0, 0.13)
+            } else if (p.useCue === 'freeze') {
+              sounds.play('clack', 0.18 * vol, 1.42, pan(p), 0, 0, 0.13)
+              sounds.play('glitter', 0.21 * vol, 1.32, pan(p), 0.045)
+            } else if (p.useCue === 'handle') rustle(0.095 * vol, pan(p))
             else if (p.useCue) sounds.play(p.useCue, 0.32 * vol, 0.9 + Math.random() * 0.24, pan(p))
             burst(p.x + 0.37 * Math.sin(p.aim), y + 0.9, p.z - 0.37 * Math.cos(p.aim), 9, 0.871)
           }
@@ -423,7 +465,7 @@ export function effects(s: T.Scene) {
         if (seen.has(f.id) || now < f.at) continue
         seen.add(f.id)
         if (seen.size > 256) seen.delete(seen.values().next().value!)
-        if (now - f.at > 510) continue
+        if (now - f.at > 510 || indoors(me) !== indoors(f)) continue
         const y = elevation(f.x, f.z),
           vol = close(f),
           side = pan(f)

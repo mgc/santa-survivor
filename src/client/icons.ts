@@ -207,6 +207,49 @@ const designs: Record<Design, string> = {
 const images = {
   ...designs,
 
+  iceCream:
+    path('M8 15H24L17 31H15Z', gold) +
+    ink('M11 19L18 24M15 26L22 19M14 18L20 22', '#995229', 1.25) +
+    path('M7 17Q3 13 9 10Q7 7 13 6L16 1Q23 4 21 8Q27 10 24 13Q30 19 16 18Z', '#ef334d') +
+    ink('M8 14Q14 15 23 12M11 9Q16 10 20 7', ivory, 2.25),
+  hotdog:
+    '<g transform="rotate(-33 16 16)">' +
+    path('M2 17Q0 7 10 7H23Q31 7 30 18Q30 25 22 25H9Q2 25 2 17Z', gold) +
+    ink('M4 15H28', '#8f252a', 8) +
+    ink('M4 14H28', '#e7472c', 6) +
+    ink('M5 14Q8 10 11 14T17 14T23 14T27 14', '#ffe349', 2) +
+    path('M3 18Q13 21 29 18Q31 25 22 25H9Q3 25 3 18Z', '#ef993c', 'none') +
+    '</g>',
+  handJam:
+    path(
+      'M3 15Q3 10 9 9Q11 3 18 4Q23 4 25 11Q31 13 30 19Q30 23 27 23Q25 23 24 20Q22 20 23 25C24 32 16 32 17 26Q18 20 14 22Q10 27 7 22Q1 22 3 15Z',
+      '#ad0b40',
+    ) +
+    path(
+      'M4 16Q3 11 10 10Q14 2 20 6Q23 7 24 12Q30 14 29 19Q26 15 23 18Q20 20 20 26Q18 17 12 20Q9 22 4 16Z',
+      '#f82254',
+      'none',
+    ) +
+    ink('M12 10Q14 6 18 7M6 15L7 14M26 15L27 17', '#fff4e7', 2.2) +
+    disc(20, 27, 1.1, '#ffb8ac', 'none') +
+    disc(6, 27, 2.1, '#e81742'),
+  meat:
+    path('M3 11L21 4L29 9V21L12 28L3 22Z', '#9d2932') +
+    path('M3 11L21 4L29 9L12 17Z', '#f3756b') +
+    ink('M4 14L12 20L28 13M16 7L23 12', '#ffd4ad', 2.3) +
+    ink('M11 18V26', '#692630', 1),
+  bed:
+    path('M3 12H14Q15 8 24 10L30 13V23H3Z', blue) +
+    path('M4 10Q5 7 10 8Q13 8 13 14H4Z', ivory) +
+    ink('M3 6V26M3 21H29M29 12V26', '#e5a55e', 3) +
+    ink('M20 11V19M16 13L24 17M16 17L24 13', ivory, 1.3),
+  popsicle:
+    '<g transform="rotate(26 16 16)">' +
+    ink('M16 18V29', '#e5a55e', 4) +
+    path('M7 21V11Q7 1 16 1Q25 1 25 11V21Q25 23 22 23H10Q7 23 7 21Z', '#c82b56') +
+    path('M8 14L24 11V15L8 18Z', '#ffb6a9', 'none') +
+    ink('M11 11Q11 5 16 5', ivory, 2) +
+    '</g>',
   snowball:
     disc(16, 17, 13, '#83b8e5') +
     path('M4 16Q5 5 16 5Q26 5 28 16Q24 22 18 22Q9 24 4 16Z', '#d9efff', 'none') +

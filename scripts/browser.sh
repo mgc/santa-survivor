@@ -12,7 +12,7 @@ case "$suite" in
   graphics-start) runner=tests/graphics-start.mjs; shift ;;
   forest) runner=tests/forest-benchmark.mjs; EVIDENCE_DIR=${EVIDENCE_DIR:-.work/forest}; shift ;;
   advanced) suite=trails ;;
-  lobby|mouse|numpad|day-one|details|mill-sound|workshop|folding|aftermath|hud|dream|sky|wolves|practice|crows|woodcutters|nightfall|felling|trees|relocate|feedback|yard-items|stains|powder|ice|invite|krampus) runner=tests/$suite.mjs ;;
+  kitchen|lobby|mouse|numpad|day-one|details|mill-sound|workshop|folding|aftermath|hud|dream|sky|wolves|practice|crows|woodcutters|nightfall|felling|trees|relocate|feedback|yard-items|stains|powder|ice|invite|krampus) runner=tests/$suite.mjs ;;
   latency) runner=tests/latency.mjs ;;
 esac
 export EVIDENCE_DIR="${EVIDENCE_DIR:-.work/evidence/$suite}"

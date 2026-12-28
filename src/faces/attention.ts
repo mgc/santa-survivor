@@ -90,7 +90,8 @@ const controls = { mill, wrap, bench }
 export function station(s: World, p: Elf, now: number) {
   if (p.sled || p.on || p.y > 0.21 || Math.abs(p.z - mill.z) > 4.1) return
   const key = stationAt(p, s)
-  if (!key || key === 'chest' || (s.phase === 'siege' && key !== 'bench')) return
+  if (!key || key === 'chest' || key === 'kitchen' || (s.phase === 'siege' && key !== 'bench'))
+    return
   const target = controls[key]
   const activity = p.activity
   const operating =

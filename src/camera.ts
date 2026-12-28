@@ -1,3 +1,4 @@
+import { indoors, loftScale, loftX } from './game/interior.ts'
 import { draw, bowHeight, maxAngle } from './game/bow.ts'
 import { MathUtils, PerspectiveCamera, Plane, Vector3 } from 'three'
 import { clamp, gap, type Vec } from './game/geometry.ts'
@@ -91,6 +92,20 @@ export class Follow {
   }
   update(p: Vec & Partial<Elf>, dt: number, people: Elf[] = [], santa?: Vec, state?: World) {
     const { anchor: a, camera: c, yaw } = this
+    if (indoors(p)) {
+      // Frame the whole room in landscape. For a tall screen, follow the
+      // elf along the counter instead of looking above and below the set.
+      const half = clamp(0.294 / c.aspect, 0.165, 0.216)
+      const travel = Math.max(0, 4.58 - 17.3 * half * c.aspect) / loftScale
+      a.x += (p.x - a.x) * (1 - Math.exp(-dt * 12))
+      const x = clamp(a.x, loftX - travel, loftX + travel)
+      c.position.set(x, 6.45 / loftScale, 18.7 / loftScale)
+      c.lookAt(x, 1.213 / loftScale, 0.33 / loftScale)
+      c.fov = MathUtils.radToDeg(2 * Math.atan(half))
+      c.updateProjectionMatrix()
+      c.updateMatrixWorld()
+      return
+    }
     const k = 1 - Math.exp(-dt * 19)
     // Looking down the runners should line up with W. Anchor the boom
     // over the bed so the handle arc doesn't swing the camera out wide.

@@ -5,6 +5,8 @@ import { needsSeek, scoreAt, upcoming, type Cue } from './score.ts'
 export const screams = ['elf-wilhelm', 'elf-wail', 'elf-whoop', 'elf-yell'] as const
 const names = [
   'step',
+  'door',
+  'floor',
   'slap',
   'clack',
   'mill',
@@ -177,6 +179,7 @@ export function audio() {
     if (!clip || offset >= clip.duration) return
     const priority =
       name.startsWith('timber-') ||
+      name === 'door' ||
       name === 'powder' ||
       name === 'stomp' ||
       name === 'wallop' ||

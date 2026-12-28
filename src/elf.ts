@@ -1,3 +1,4 @@
+import { cabinElfScale, indoors } from './game/interior.ts'
 import { longbow } from './archery.ts'
 import type { Arrow } from './game/bow.ts'
 import { buildFace, fittedCap, type FaceStyle } from './faces/rig.ts'
@@ -17,7 +18,7 @@ import { elevation, onBridge, onDeck } from './game/terrain.ts'
 import { onIce } from './game/ice.ts'
 import { snowHeight } from './snow.ts'
 import { canStow, isToy, type Item } from './game/items.ts'
-import { type Elf } from './game/player.ts'
+import { lastBite, type Elf } from './game/player.ts'
 import { bootPose, slipPose, stepLength } from './stride.ts'
 const V = T.Vector3
 const leaps = [0, 0.457, 0.731, 0.27, 0.68, 1.09]
@@ -41,6 +42,51 @@ function joint(a: T.Vector3, b: T.Vector3, pole: T.Vector3, len: number) {
   const u = pole.addScaledVector(d, -pole.dot(d)).normalize()
   return a.clone().lerp(b, 0.5).addScaledVector(u, h)
 }
+// Ice crystals kick out behind the boots. The pose is derived from the
+// same expiry as the HUD, so a remote elf needs no particle messages.
+const reducedMotion = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')
+function frostSteps(root: T.Group) {
+  const flecks = new T.InstancedMesh(
+    new T.OctahedronGeometry(),
+    new T.MeshBasicMaterial({ color: 0xc8ffff }),
+    12,
+  )
+  flecks.frustumCulled = false
+  root.add(flecks)
+  const pose = new T.Object3D()
+  return (p: Elf, now: number, yaw: number, pace: number) => {
+    flecks.visible =
+      !reducedMotion?.matches &&
+      p.hp > 0 &&
+      p.swiftUntil > now &&
+      pace > 1 &&
+      !p.sled &&
+      !p.on &&
+      !p.slip
+    if (!flecks.visible) return
+    const c = Math.cos(yaw),
+      s = Math.sin(yaw)
+    const dx = (c * p.vx + s * p.vz) / pace,
+      dz = (c * p.vz - s * p.vx) / pace
+    const fade = Math.min(1, (p.swiftUntil - now) / 720)
+    for (let i = 0; i < flecks.count; i++) {
+      const t = (now / 380 + i / 12) % 1
+      const back = t * pace * 0.245
+      const side = (i % 2 ? 1 : -1) * (0.12 + 0.27 * t + 0.052 * Math.sin(i * 3.7))
+      pose.position.set(
+        -back * dx - side * dz,
+        0.083 + (0.33 + 0.18 * Math.cos(i * 5)) * Math.sin(t * 2.48),
+        -back * dz + side * dx,
+      )
+      pose.rotation.z = t * 3 + i
+      pose.scale.set(0.033, 0.068, 0.033).multiplyScalar(fade * Math.sin(t * Math.PI))
+      pose.updateMatrix()
+      flecks.setMatrixAt(i, pose.matrix)
+    }
+    flecks.instanceMatrix.needsUpdate = true
+  }
+}
+
 export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle = 'light') {
   const root = new T.Group(),
     torso = new T.Group()
@@ -71,6 +117,9 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
   })
   const load = new T.Group()
   root.add(load)
+  const bite = m.make('BerryPop', load)
+  bite.visible = bite.castShadow = false
+  const frost = frostSteps(root)
   const bow = longbow(load)
   const streak = bladeTrail(root, load)
   let run = 0,
@@ -111,6 +160,9 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
       bowShot?: Arrow,
       spray?: Spread,
     ) {
+      const inside = indoors(p)
+      const scale = inside ? cabinElfScale : 1
+      root.scale.setScalar(scale)
       const cheering = victoryAge !== null
       // Stagger the first two leaps, with a bent knee and the other foot
       // reaching down before the landing. Leave the shadow on the rampart.
@@ -294,10 +346,11 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
         root.position.y = height(0, 0)
         root.rotation.set(tilt, -yaw, roll, 'YXZ')
       } else root.rotation.set(0, -yaw, 0, 'YXZ')
-      const length = stepLength(pace)
+      // Measure the distance in the rig's local units to keep planted boots still.
+      const length = stepLength(pace / scale)
       const advance =
         pace > 0.05 && travelled < 1.51
-          ? Math.min(Math.PI * 0.91, (travelled * Math.PI) / length)
+          ? Math.min(Math.PI * 0.91, (travelled * Math.PI) / (length * scale))
           : 0
       phase = (phase + advance) % (Math.PI * 2)
       const wobble = brace * Math.sin(phase + index)
@@ -373,6 +426,17 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
         cape.mesh.rotation.x = -tilt - 0.66 * seated - 0.19 * kick
         cape.mesh.position.copy(clasp).applyQuaternion(cape.mesh.quaternion).negate().add(clasp)
       }
+      frost(p, now, yaw, pace)
+      // The item leaves inventory immediately. Finish the bite locally
+      // unless another action already needs the hand.
+      const last = lastBite(p)
+      const eaten = now - last
+      const eating =
+        !item && !downed && !p.slip && !cheering && !p.sled && eaten >= 0 && eaten < 430
+      bite.visible = eating && eaten < 295
+      // The jam rests on the mitten and jiggles a little with each step.
+      const jiggle = item?.kind === 'handJam' ? 0.095 * run * Math.sin(2 * phase - 0.8) : 0
+      load.scale.set(1 - jiggle / 2, 1 + jiggle, 1 - jiggle / 2)
       const carrying = !!item
       const tool = canStow(item)
       const action = Math.max(stroke, attack)
@@ -385,7 +449,24 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
             : item?.kind === 'bundle'
               ? 0.181
               : 0.27
-      if (tool) {
+      if (eating) {
+        const hotdog = last === p.strongUntil - tune.hotdogMs
+        bite.geometry = m.geometry(
+          hotdog
+            ? 'Hotdog'
+            : last === p.jamAt
+              ? 'HandJam'
+              : last === p.quickUntil - tune.iceCreamMs
+                ? 'IceCream'
+                : 'BerryPop',
+        )
+        bite.material = last === p.jamAt ? m.jam : m.painted
+        bite.rotation.y = hotdog ? Math.PI : 0
+        const lift = smooth(eaten, 0, 197)
+        load.position.set(0.38 - 0.23 * lift, 0.953 + bob + 0.137 * lift, -0.404 - 0.029 * lift)
+        load.rotation.set(0.24 + 0.15 * lift, 0, -0.244 + 0.57 * lift)
+        bite.scale.setScalar(1 - smooth(eaten, 159, 295))
+      } else if (tool) {
         const low = item.kind === 'shotgun' || item.kind === 'bow'
         load.position.set(
           0.38 - 0.086 * action,
@@ -400,6 +481,10 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
           -0.244 - 0.101 * Math.sin(phase) * run + 0.26 * stroke,
           'YXZ',
         )
+        if (item.kind === 'handJam') {
+          load.position.x += 0.18
+          load.rotation.set(-0.04 + jiggle / 2, 0, -0.06 + jiggle)
+        }
         if (item.kind === 'shotgun') {
           const lift = (spray?.angle ?? 0) * (1 - smooth(fired, 92, 380))
           const align = spray ? diff(yaw, spray.yaw) * (1 - smooth(fired, 92, 380)) : 0
@@ -500,19 +585,20 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
           if (shoes) ankle.y += 0.05 * push
           ankle.z += 0.17 * push - 0.103 * kick
         } else if (!p.on) {
-          const x = at.x + ankle.x * Math.cos(yaw) - ankle.z * Math.sin(yaw),
-            z = at.z + ankle.x * Math.sin(yaw) + ankle.z * Math.cos(yaw)
-          const hard = onDeck(x, z) || onBridge(x, z) || onIce(x, z)
+          const x = at.x + scale * (ankle.x * Math.cos(yaw) - ankle.z * Math.sin(yaw)),
+            z = at.z + scale * (ankle.x * Math.sin(yaw) + ankle.z * Math.cos(yaw))
+          const hard = inside || onDeck(x, z) || onBridge(x, z) || onIce(x, z)
           const sink = hard || shoes ? 0 : 0.036
           if (logLift === 0) ankle.y += clamp(snowHeight(x, z) - sink - ground, -0.13, 0.145)
-          m.shadows.cast(
-            x + 0.055 * Math.sin(yaw),
-            z - 0.055 * Math.cos(yaw),
-            shoes ? 0.336 : 0.291,
-            shoes ? 0.611 : 0.476,
-            0.91 * (1 - air) ** 2,
-            yaw + d * 0.087,
-          )
+          if (!inside)
+            m.shadows.cast(
+              x + 0.055 * Math.sin(yaw),
+              z - 0.055 * Math.cos(yaw),
+              shoes ? 0.336 : 0.291,
+              shoes ? 0.611 : 0.476,
+              0.91 * (1 - air) ** 2,
+              yaw + d * 0.087,
+            )
           if (landed && logLift === 0) stamp?.(x, z, yaw + d * 0.087, p, shoes)
         }
         const knee = joint(
@@ -577,6 +663,8 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
               -0.112 - 0.09 * Math.cos(cheer),
             )
           }
+        } else if (eating) {
+          if (d === 1) hand.lerp(load.position, 1 - smooth(eaten, 252, 430))
         } else if (tool) {
           if (nock) {
             if (d === 1) hand.copy(nock)
@@ -628,9 +716,9 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
         mitt.rotation.x = p.pushing ? 0 : -0.54 * step
         mitt.scale.x = d
       }
-      const solid = cheering || onDeck(at.x, at.z) || onBridge(at.x, at.z)
+      const solid = cheering || inside || onDeck(at.x, at.z) || onBridge(at.x, at.z)
       shade.visible = !p.on && !riding && solid
-      if (!p.on && !riding && !cheering)
+      if (!p.on && !riding && !cheering && !inside)
         m.shadows.cast(
           at.x,
           at.z,
@@ -648,7 +736,7 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
           0.84 * (fall + seated),
           yaw,
         )
-      shade.position.y = cheering ? 0.006 - hop : 0.046 - p.y
+      shade.position.y = cheering ? 0.006 - hop : (0.046 - p.y) / scale
       shade.position.z = -0.19 * fall
       shade.scale.y = 1 + 2.04 * fall
       shade.material.opacity = 0.72 + 0.261 * fall - 0.19 * run - 0.21 * Math.min(1, p.y)
@@ -675,13 +763,15 @@ export function crewLimbs(scene: T.Scene, models: Models, crew: ReturnType<typeo
     scene.add(batch)
     return { batch, pieces }
   })
-  return () => {
+  return (batching = true) => {
+    // The cabin has its own scene. Release all shared parts on entry,
+    // including those of guests who have yet to come through the door.
     for (const { batch, pieces } of batches) {
       batch.count = 0
       for (const { root, parts } of pieces) {
-        if (!root.visible) continue
+        if (batching && !root.visible) continue
         for (const part of parts) {
-          if (part.material !== models.finished) {
+          if (!batching || part.material !== models.finished) {
             part.layers.enable(0)
             continue
           }

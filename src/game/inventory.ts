@@ -1,3 +1,4 @@
+import { indoors, doorstep } from './interior.ts'
 import { dist, forward, type Vec } from './geometry.ts'
 import { canStow, isDefense, type Item } from './items.ts'
 import { closestElf, above } from './hauling.ts'
@@ -23,7 +24,7 @@ export {
 export function equip(p: Elf, qty = 0) {
   if (p.pushing) return 'Release the sled first'
   if (!Number.isInteger(qty) || qty < 1 || qty > p.pack.length) return 'Choose a pack slot'
-  if (p.hand && !canStow(p.hand)) return 'Only tools and weapons fit in a belt slot'
+  if (p.hand && !canStow(p.hand)) return 'Only gear and food fit in a belt slot'
   const old = p.pack[qty - 1]
   p.pack[qty - 1] = p.hand
   p.hand = old
@@ -82,7 +83,7 @@ function overlapsDeck(v: Vec, radius: number) {
   return dx * dx + dz * dz <= radius * radius
 }
 export function placement(p: Elf, s: World): Placement | undefined {
-  if (p.slip) return
+  if (p.slip || indoors(p)) return
   if (!isDefense(p.hand) && p.hand?.kind !== 'sled' && p.hand?.kind !== 'barrel') return
   const kind = p.hand.kind
   const dir = forward(p.yaw)
@@ -93,6 +94,8 @@ export function placement(p: Elf, s: World): Placement | undefined {
   if (p.y || p.sled || p.on) blocked = 'Stand on the ground'
   else if (s.defenses.length >= 36 && isDefense(p.hand)) blocked = 'Defense limit reached'
   else if (s.sleds.length >= 6 && kind === 'sled') blocked = 'Sled limit reached'
+  else if (parts.some((v) => dist(v, doorstep) < r + 1.35))
+    blocked = 'Keep the cabin entrance clear'
   else if (parts.some((v) => !free(v, r, s) || !clear(p, v, undefined, s)))
     blocked = 'Blocked · find open snow'
   else if (

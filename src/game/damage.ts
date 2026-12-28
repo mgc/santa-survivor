@@ -4,7 +4,7 @@ import { shotgun, spread } from './shotgun.ts'
 import { melee, recovery, swings, windup, combatNear, type Melee } from './duel.ts'
 import { bearing, clamp, dist, forward, type Vec } from './geometry.ts'
 import { release } from './hauling.ts'
-import { releaseHand, putBarrel } from './inventory.ts'
+import { landing, releaseHand, putBarrel } from './inventory.ts'
 import { clear, resolve } from './movement.ts'
 import { tune } from './rules.ts'
 import { elevation } from './terrain.ts'
@@ -206,6 +206,16 @@ export function strike(
     }
   }
   if (!e.hp && e.kind !== 'santa') {
+    // One cut per wolf. Reuse the unique creature ID, so two peers landing
+    // the last blow at once still refer to the same piece of meat.
+    if (wolfDeath && !s.drill) {
+      s.dropped.push({
+        ...landing({ aim: e.yaw }, e, s),
+        at: s.now,
+        from: { x: e.x, z: e.z },
+        item: { kind: 'meat', id: e.id },
+      })
+    }
     // Keep the new position reached by the normal obstacle-resolved push.
     // Reconstruct a side fall even if the final shot was head on.
     const lateral = Math.sin(bearing({ x, z }, from) - e.yaw)

@@ -11,6 +11,7 @@ import { snowballWindup } from '../src/game/damage.ts'
 import { tileTrails, trailDistance } from '../src/game/terrain.ts'
 import { newWorld, type Sled } from '../src/game/world.ts'
 import { stepLength } from '../src/stride.ts'
+import { entry, doorstep } from '../src/game/interior.ts'
 import { ice, icePatches } from '../src/game/ice.ts'
 
 // Inspect geometry from the packaged models, so changes to the art or
@@ -28,7 +29,7 @@ const { millTank } = await import('../src/mill-tank.ts')
 const V = T.Vector3
 const m = new Models()
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
-for (const name of ['cast', 'kit', 'mill', 'grove', 'outpost']) {
+for (const name of ['cast', 'kit', 'mill', 'grove', 'outpost', 'cabin']) {
   const bytes = await readFile(new URL('../public/models/' + name + '.glb', import.meta.url))
   const { scene } = await loader.parseAsync(new Uint8Array(bytes).buffer, '')
   m.register(scene)
@@ -696,4 +697,83 @@ test('the two chimney outlets use one static batch and follow their own cutaways
   assert.equal(positions.version, version)
   draw(10, false, 1, false, false)
   assert.equal(plume.visible, false)
+})
+
+test('each food fits in the mitten and the correct mesh finishes the last bite', () => {
+  const scene = new T.Scene()
+  const rig = elf(scene, m, 0)
+  const p = newElf(0)
+  const bite = rig.load.getObjectByName('BerryPop')!
+  assert(bite instanceof T.Mesh)
+  for (const [index, [name, timer, ms]] of (
+    [
+      ['BerryPop', 'swiftUntil', 30_000],
+      ['IceCream', 'quickUntil', 30_000],
+      ['Hotdog', 'strongUntil', 60_000],
+      ['HandJam', 'jamAt', 0],
+    ] as const
+  ).entries()) {
+    const mesh = m.geometry(name)
+    mesh.computeBoundingBox()
+    assert(mesh.boundingBox!.min.y < 0 && mesh.boundingBox!.max.y > 0.65)
+    const at = 5000 + index * 900
+    p[timer] = at + ms
+    rig.update(p, at + 140, 1 / 60, [p], null, null)
+    assert(bite.visible)
+    assert.equal(bite.geometry, mesh)
+    assert(rig.load.position.y > 1)
+    rig.update(p, at + 330, 1 / 60, [p], null, null)
+    assert(!bite.visible)
+  }
+})
+
+test('Hand Jam drips below the mitten, spreads on landing and returns to shape on pickup', () => {
+  const scene = new T.Scene()
+  const props = goods(scene, m)
+  const load = new T.Group()
+  const p = newElf(0)
+  Object.assign(p, entry)
+  const s = newWorld()
+  const item = { id: ++s.serial, kind: 'handJam' as const }
+  props.inHand(item, load)
+  const glob = load.getObjectByName('HandJam')!
+  assert(glob instanceof T.Mesh)
+  assert.equal(glob.material, m.jam)
+  const held = new T.Box3().setFromObject(glob, true)
+  assert(held.min.y < -0.1 && held.max.y > 0.55)
+  assert(held.getSize(new V()).x > 0.65)
+  s.dropped.push({ ...entry, item, from: entry, at: 100 })
+  props.floorItems(s, 2000, p)
+  scene.updateMatrixWorld()
+  const spread = new T.Box3().setFromObject(glob, true)
+  assert(spread.getSize(new V()).x > 1.5 * held.getSize(new V()).x)
+  assert(spread.getSize(new V()).y < held.getSize(new V()).y)
+  assert(spread.min.y < 0 && spread.max.y > 0)
+  props.inHand(item, load)
+  load.updateMatrixWorld()
+  assert(new T.Box3().setFromObject(glob, true).equals(held))
+})
+
+test('every elf and held item grow 50% in the cabin and return to yard size on exit', () => {
+  for (const i of names.keys()) {
+    const p = newElf(i)
+    const rig = elf(new T.Scene(), m, i)
+    const coat = rig.root.getObjectByName('Coat' + i)!
+    const snack = m.make('Hotdog', rig.load)
+    for (const [spot, size] of [
+      [doorstep, 1],
+      [entry, 1.5],
+      [doorstep, 1],
+    ] as const) {
+      Object.assign(p, spot)
+      m.shadows.begin(p.x, p.z)
+      rig.update(p, 5000, 1 / 60, [p], { kind: 'hotdog', id: 1 })
+      rig.root.updateMatrixWorld()
+      assert.equal(rig.root.position.x, p.x)
+      assert.equal(rig.root.position.z, p.z)
+      for (const mesh of [coat, snack]) {
+        assert(mesh.getWorldScale(new V()).distanceTo(new V(size, size, size)) < 1e-6)
+      }
+    }
+  }
 })

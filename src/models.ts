@@ -25,6 +25,12 @@ export class Models {
   private sunFaces = new Map<string, T.BufferAttribute>()
   painted = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide })
   finished = this.painted.clone()
+  jam = new T.MeshPhongMaterial({
+    vertexColors: true,
+    emissive: 0x2f0010,
+    specular: 0xffc7c2,
+    shininess: 38,
+  })
   wool = this.painted.clone()
   lit = new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide })
   batches = new Map<
@@ -238,6 +244,27 @@ export class Models {
     #include <opaque_fragment>
    `,
           )
+      winterAir(s)
+      winterShadows(s)
+    }
+    // The glossy skin still catches the window and sky in the cabin's
+    // shadow. Both reflections follow the surface as it moves in the hand.
+    this.jam.onBeforeCompile = (s) => {
+      s.uniforms.daylight = this.daylight
+      s.fragmentShader = 'uniform float daylight;\n' + s.fragmentShader
+      s.fragmentShader = s.fragmentShader.replace(
+        '#include <opaque_fragment>',
+        `
+        vec3 eye = normalize(vViewPosition);
+        vec3 ray = reflect(-eye, normal);
+        float rim = pow(1. - saturate(dot(normal, eye)), 3.);
+        float sky = pow(saturate(dot(ray, normalize(vec3(-.5, .7, .5)))), 18.);
+        float sheen = pow(saturate(dot(ray, normalize(vec3(.9, .35, -.2)))), 9.);
+        outgoingLight += diffuseColor.rgb * (.18 + .38 * saturate(normal.y) + .52 * rim);
+        outgoingLight += vec3(1., .73, .78) * (sky + .17 * sheen + .13 * rim);
+        #include <opaque_fragment>
+        `,
+      )
       winterAir(s)
       winterShadows(s)
     }
