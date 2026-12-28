@@ -13,6 +13,8 @@ public/needles.webp: OK
 public/paint.webp: OK
 public/relief.webp: OK
 public/ripples.webp: OK
+public/sound/arrow-hit.wav: OK
+public/sound/axe-swing.wav: OK
 public/sound/bear-bite.wav: OK
 public/sound/bell.wav: OK
 public/sound/birds.mp3: OK
@@ -31,19 +33,24 @@ public/sound/clockwork.wav: OK
 public/sound/cowbells.wav: OK
 public/sound/daybreak.mp3: OK
 public/sound/december.mp3: OK
+public/sound/door.wav: OK
 public/sound/dreams.mp3: OK
 public/sound/elf-cry.wav: OK
+public/sound/elf-haul.wav: OK
 public/sound/elf-wail.wav: OK
 public/sound/elf-whoop.wav: OK
 public/sound/elf-wilhelm.wav: OK
 public/sound/elf-yell.wav: OK
 public/sound/flake.wav: OK
+public/sound/floor.wav: OK
 public/sound/flywheel.wav: OK
 public/sound/forest.mp3: OK
 public/sound/glitter.wav: OK
 public/sound/growl.wav: OK
 public/sound/gust.mp3: OK
 public/sound/howl.mp3: OK
+public/sound/ice-break.wav: OK
+public/sound/ice-creak.wav: OK
 public/sound/last-stand.mp3: OK
 public/sound/loss.mp3: OK
 public/sound/mill.wav: OK (supplied PCM)
@@ -51,8 +58,10 @@ public/sound/ominous.wav: OK
 public/sound/paper.wav: OK
 public/sound/pitch.wav: OK
 public/sound/powder.mp3: OK
+public/sound/rack.wav: OK
 public/sound/raven.mp3: OK
 public/sound/shot.wav: OK
+public/sound/shotgun.wav: OK
 public/sound/slap.wav: OK (supplied PCM)
 public/sound/sled.wav: OK
 public/sound/snarl.wav: OK
