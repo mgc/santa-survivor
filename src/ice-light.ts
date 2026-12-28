@@ -121,6 +121,14 @@ export const iceLight = /* glsl */ `
     outgoingLight+=blue*clarity*(.196+.38*fresnel)*smoothstep(.76,1.,streak);
     float flare=max(0.,dot(reflection,normalize(vec3(-.315,.192,-1.))));
     outgoingLight+=vec3(1.,.72,.4)*pow(flare,136.)*sunlit*clarity*1.43;
+    if(reflecting){
+      vec2 blur=vec2(1.92,3.14)*scratches+.171*wash.gb;
+      vec4 mirror=texture2D(lookingGlass,mirrorUV(groundIce.xz+blur));
+      float weight=clarity*(.48+.31*fresnel)*(1.-smoothstep(27.,49.,length(vViewPosition)));
+      vec3 light=mix(vec3(.39,.46,.69),vec3(.96,.851,.84),daylight);
+      vec3 shine=mirror.rgb*mix(vec3(1.48-.68*daylight),light,mirror.a);
+      outgoingLight=outgoingLight*(1.-weight*mirror.a)+shine*weight;
+    }
     outgoingLight+=vec3(.24,.54,.61)*frozen*openSnow*(.073+.42*veins.b+.26*rime+.23*crust);
   }
 `

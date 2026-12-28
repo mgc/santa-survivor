@@ -42,6 +42,9 @@ export class ChaseCamera extends PerspectiveCamera {
 }
 
 export const defaultPitch = 0.166
+const millPadding = 0.41
+const feather = 0.777
+const maxClearance = millPadding + feather
 export class Follow {
   camera = new ChaseCamera(54, 1, 0.055, 295)
   yaw = 0
@@ -339,7 +342,6 @@ export class Follow {
         0.789 + 1.016 * Math.tanh((pitch - 0.09) * 5),
         this.table,
       )
-    const obstacles = nearby(a.x + dx * r * 0.5, a.z + dz * r * 0.5, r * 0.5 + 1.36)
     let room = 1,
       outside = 1
     // Keep a second clearance for surfaces that cannot be cut away.
@@ -360,7 +362,12 @@ export class Follow {
         room = Math.min(room, limit)
         break
       }
-      for (const b of obstacles) {
+      // Query the padded bin at each sample. A single query around a long
+      // boom (Santa or stacked elves) exceeds the six-metre bin margin
+      // and would scan every obstacle in the valley up to 42 times.
+      for (const b of nearby(q.x, q.z)) {
+        if (Math.abs(b.x - q.x) > b.w + maxClearance || Math.abs(b.z - q.z) > b.d + maxClearance)
+          continue
         if (b.site && state?.timber[b.site]?.fall) continue
         const station = b.site === 'wrap' || b.site === 'chest'
         const ore = b.site?.startsWith('ore')
@@ -368,11 +375,11 @@ export class Follow {
           continue
         const height = surface + b.h + (station ? 0.63 : ore ? 0.34 : 0)
         if (height < h - 0.25) continue
-        const padding = b.site === 'tree' ? -0.28 : b.site === 'mill' ? 0.41 : 0.31
+        const padding = b.site === 'tree' ? -0.28 : b.site === 'mill' ? millPadding : 0.31
         const d = gap(q, b)
-        if (d > padding + 0.777) continue
+        if (d > padding + feather) continue
         const weight =
-          (1 - MathUtils.smoothstep(d, padding, padding + 0.777)) *
+          (1 - MathUtils.smoothstep(d, padding, padding + feather)) *
           MathUtils.smoothstep(gap(a, b) - d, 0, 0.213) *
           MathUtils.smoothstep(height - h, -0.25, 0)
         const allowed = 1 - weight * (1 - limit)

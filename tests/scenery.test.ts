@@ -28,6 +28,28 @@ test('a hidden tree can throw a shadow across the camera, but only down-sun', ()
   assert(view.sees(ball(0, 0, -90)), 'visible beyond the shadow map')
 })
 
+test('the sun drops individual casters only when the entire shadow misses the view', () => {
+  const { view, sun } = setup()
+  const scene = new T.Scene()
+  const mesh = new T.Mesh(new T.BoxGeometry(0.3, 0.3, 0.3))
+  mesh.castShadow = true
+  const base = mesh.intersectsFrustum
+  let visible = true
+  mesh.intersectsFrustum = (f) => visible && base.call(mesh, f)
+  scene.add(mesh)
+  view.filterCasters(scene)
+  const rays = sun.shadow.getFrustum()
+  mesh.position.set(17, 0, -9)
+  mesh.updateMatrixWorld()
+  assert(!mesh.intersectsFrustum(rays))
+  assert(mesh.intersectsFrustum(rays.clone()), 'another camera still sees this object')
+  mesh.position.x = -17
+  mesh.updateMatrixWorld()
+  assert(mesh.intersectsFrustum(rays))
+  visible = false
+  assert(!mesh.intersectsFrustum(rays), 'preserve the original box test')
+})
+
 test('sphere sweep includes edge receivers during simultaneous orbit, zoom and travel', () => {
   const { view, camera, sun } = setup()
   camera.near = 1.167
@@ -54,7 +76,7 @@ test('sphere sweep includes edge receivers during simultaneous orbit, zoom and t
   }
 })
 
-test('every tree retains the complete GPU fade band during cached camera travel', () => {
+test('both tree programs cover the cut during cached travel, without duplicating the full fade', () => {
   for (let i = -1024; i < 1024; i++) {
     const x = i * 0.171,
       z = 153 * Math.sin(i)
@@ -64,6 +86,7 @@ test('every tree retains the complete GPU fade band during cached camera travel'
     const ranges = spruceRanges(x, z)
     assert(Math.sqrt(ranges.nearEnd) > spruceNear[1] / scale + sceneryTravel)
     assert(Math.sqrt(ranges.midEnd) > spruceFar[1] / scale + sceneryTravel)
-    assert(Math.sqrt(ranges.midStart) < spruceNear[0] / scale - sceneryTravel)
+    assert(Math.sqrt(ranges.midStart) < spruceNear[1] / scale - sceneryTravel)
+    assert(Math.sqrt(ranges.midStart) > spruceNear[0] / scale)
   }
 })

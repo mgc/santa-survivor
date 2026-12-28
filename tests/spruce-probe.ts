@@ -2,6 +2,7 @@ import * as T from 'three'
 import { woodland } from '../src/land.ts'
 import { Models } from '../src/models.ts'
 import { spruceAtlas } from '../src/spruce-atlas.ts'
+import { sceneryTravel } from '../src/scenery-lod.ts'
 
 // Keep one tree at a fixed on-screen size. A bright, even light and white
 // fog against black make holes in the silhouette measurable at any distance.
@@ -21,7 +22,8 @@ export async function probe(antialias: boolean) {
   woodland(forest, models, atlas)
   const scene = new T.Scene()
   scene.fog = new T.FogExp2(0xffffff, 0.0113)
-  scene.add(new T.HemisphereLight(0xffffff, 0xffffff, 60))
+  const light = new T.HemisphereLight(0xffffff, 0xffffff, 60)
+  scene.add(light)
   for (const name of ['SpruceNear', 'SpruceMid', 'SpruceImpostors']) {
     const mesh = forest.getObjectByName(name) as T.InstancedMesh
     mesh.count = 1
@@ -66,6 +68,38 @@ export async function probe(antialias: boolean) {
     scene.fog.density = density
     sweep(1.53 / density, 2.2 / density, 45, true)
   }
+  // A clipped white crown on black can hide a one-frame flash of snow
+  // through the needles. Reverse the contrast, move the tips and orbit
+  // through the switches. Measure both total ink and per-pixel change.
+  scene.fog.density = 0.0113
+  scene.background = new T.Color(0xffffff)
+  light.intensity = 0.7
+  const previous = new Uint8Array(pixels.length)
+  function outline(d: number, angle: number, time: number) {
+    models.breeze.value.set(time, 0.041)
+    const ink = 1 - coverage(d, angle)
+    let diff = 0
+    for (let i = 1; i < pixels.length; i += 4) diff += Math.abs(pixels[i] - previous[i])
+    previous.set(pixels)
+    return { ink, diff: diff / (width * height * 255 * ink) }
+  }
+  for (const a of [0, 0.48, 1.52, 2.85]) {
+    outline(19.999, a, 0.75)
+    if (outline(20.001, a, 0.75).diff > 0.005) throw Error('Needles popped at the detail cut')
+  }
+  for (const [start, end] of [
+    [15, 22],
+    [42, 61],
+  ]) {
+    let last = outline(start, -0.32, 0)
+    for (let i = 1; i <= (end - start) * 8; i++) {
+      const d = start + i / 8
+      const next = outline(d, -0.32 + i * 0.004, i / 60)
+      if (!(next.ink > 0.08 && Math.abs(next.ink - last.ink) < 0.03 * last.ink && next.diff < 0.06))
+        throw Error('Unstable spruce outline on snow at ' + d + ' m: ' + JSON.stringify(next))
+      last = next
+    }
+  }
   checkGround(renderer, models)
   if (gl.getError()) throw Error('WebGL error during scenery test')
   const samples = gl.getParameter(gl.SAMPLES)
@@ -106,7 +140,7 @@ function checkGround(renderer: T.WebGLRenderer, models: Models) {
       return sum
     }
     const from = camera.clone()
-    from.position.z = end + 1.4
+    from.position.z = end + sceneryTravel - 0.01
     models.thinScenery(from, 0)
     for (const pass of [null, mesh.customDepthMaterial]) {
       scene.overrideMaterial = pass

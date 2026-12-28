@@ -5,7 +5,114 @@ import { winterShadows } from '../src/air.ts'
 import { groveDetail, needleDepth, timberDetail, treeDepth } from '../src/scenery-lod.ts'
 import { compilePass, forInstances, prepareDraws, shadowSize } from '../src/scene-draw.ts'
 import { carvedStone } from '../src/water-light.ts'
-import { lampLight, lampHalos } from '../src/lamp-light.ts'
+import { lampLight, lampHalos, lampReach, trailLamps, trailLight } from '../src/lamp-light.ts'
+import { iceMirror, onMirror } from '../src/ice-mirror.ts'
+import { trailShadow } from '../src/groundlight.ts'
+import { iceEdge, icePatches } from '../src/game/ice.ts'
+import type { Models } from '../src/models.ts'
+import { random } from '../src/random.ts'
+
+test('every lookup cell touching a trail light identifies that lamp at its true height', () => {
+  const map = trailLight()
+  const { data, width, height } = map.image
+  assert(data instanceof Float32Array)
+  assert.equal(data.byteLength, 64 * 1024)
+  assert.equal(map.magFilter, T.NearestFilter)
+  assert.equal(map.minFilter, T.NearestFilter)
+  const step = 144 / width
+  for (const p of trailLamps) {
+    let hits = 0
+    for (let z = 0; z < height; z++) {
+      for (let x = 0; x < width; x++) {
+        // Exact distance to the nearest point of the square, including its corners.
+        const dx = Math.max(0, Math.abs((x + 0.5) * step - 72 - p.x) - step / 2)
+        const dz = Math.max(0, Math.abs((z + 0.5) * step - 108 - p.z) - step / 2)
+        if (Math.hypot(dx, dz) > lampReach) continue
+        const light = new T.Vector3().fromArray(data, 4 * (x + width * z))
+        assert(light.distanceTo(p) < 0.00001)
+        hits++
+      }
+    }
+    assert(hits > 0)
+  }
+})
+
+test('a lantern casts across the elf, spreading and softening the coat shadow', () => {
+  const lamp = trailLamps[0]
+  function project(dx: number, lift = 0) {
+    const foot = lamp.clone().add(new T.Vector3(dx, lift - 2.3, 0))
+    const strokes: number[][] = []
+    trailShadow((...args) => strokes.push(args as number[]), foot, lift, 0.7)
+    return strokes
+  }
+  const [foot, coat] = project(1)
+  assert(foot[0] > lamp.x + 1 && coat[0] > foot[0])
+  assert.equal(coat[1], lamp.z)
+  assert(coat[3] > foot[3] && coat[4] < foot[4])
+  assert(project(-1)[1][0] < lamp.x - 1)
+  const jump = project(1, 0.8)[0]
+  assert(jump[0] > foot[0] && jump[4] < foot[4])
+  assert.equal(project(lampReach + 0.01).length, 0)
+})
+
+test('projections of a jumping or falling elf reach the ice even from outside the rim', () => {
+  const rnd = random(409)
+  for (const sheet of icePatches) {
+    const eye = new T.Vector3(sheet.x, 3, sheet.z + 6)
+    assert(onMirror(eye, new T.Vector3(sheet.x, 0, sheet.z - sheet.rz - 1)))
+    assert(!onMirror(eye, new T.Vector3(sheet.x + 24, 0, sheet.z + 14)))
+    let hits = 0
+    for (let i = 0; i < 5000; i++) {
+      eye.set(sheet.x + 36 * rnd() - 18, 0.4 + 6 * rnd(), sheet.z + 36 * rnd() - 18)
+      const feet = new T.Vector3(sheet.x + 22 * rnd() - 11, 2 * rnd(), sheet.z + 16 * rnd() - 8)
+      const angle = rnd() * Math.PI * 2
+      const part = feet
+        .clone()
+        .add(new T.Vector3(1.5 * Math.sin(angle), 2.84 * rnd(), 1.5 * Math.cos(angle)))
+      const point = eye.clone().lerp(part, eye.y / (eye.y + part.y))
+      if (iceEdge(point.x, point.z) > 0.1) continue
+      assert(onMirror(eye, feet))
+      hits++
+    }
+    assert(hits > 300)
+  }
+})
+
+test('the mirror skips hidden ice and restores the target and clear colour on failure', () => {
+  const mirror = iceMirror({ wall: new T.Plane() } as Models)
+  const camera = new T.PerspectiveCamera(55, 16 / 9, 0.1, 180)
+  const screen = new T.WebGLRenderTarget(2, 2)
+  let bound = screen,
+    alpha = 0.4
+  const colour = new T.Color(0xacedff)
+  const renderer = {
+    getClearColor: (out: T.Color) => out.copy(colour),
+    getClearAlpha: () => alpha,
+    setClearColor(c: T.ColorRepresentation, a: number) {
+      colour.set(c)
+      alpha = a
+    },
+    getRenderTarget: () => bound,
+    setRenderTarget: (value: T.WebGLRenderTarget) => (bound = value),
+    render() {
+      assert.strictEqual(bound.texture, mirror.texture)
+      assert.equal(alpha, 0)
+      throw new Error('interrupted reflection')
+    },
+  } as unknown as T.WebGLRenderer
+  camera.position.set(12, 3, 12)
+  camera.lookAt(12, 3, 32)
+  camera.updateMatrixWorld()
+  mirror.render(renderer, camera)
+  assert(!mirror.enabled.value)
+  camera.lookAt(12, 0, 5)
+  camera.updateMatrixWorld()
+  assert.throws(() => mirror.render(renderer, camera), /interrupted reflection/)
+  assert(mirror.enabled.value)
+  assert.strictEqual(bound, screen)
+  assert.equal(colour.getHex(), 0xacedff)
+  assert.equal(alpha, 0.4)
+})
 
 test('the warm light volume follows the porch lamps and leaves the mill chute unlit', () => {
   const texture = lampLight()
@@ -54,6 +161,19 @@ test('all halo sources share one additive draw and follow the workshop cutaway',
   update(6, 0.8, false, true, true)
   assert.deepEqual(uniforms.power.value.toArray(), [0, 0.8, 0.8])
   assert.deepEqual(uniforms.cut.value.toArray(), [0.6, 0, 0.8, -6])
+})
+
+test('finite point lights skip unlit surfaces before evaluating the BRDF', () => {
+  const shader = {
+    fragmentShader: T.ShaderLib.lambert.fragmentShader,
+  } as T.WebGLProgramParametersWithUniforms
+  winterShadows(shader)
+  const source = shader.fragmentShader
+  const gate = source.indexOf('if (pointLight.color != vec3(0.))')
+  const range = source.indexOf('pointLight.distance <= 0. || dot(delta, delta)')
+  assert(gate > 0 && range > gate)
+  assert(source.indexOf('getPointLightInfo(') > range)
+  assert.equal(source.match(/getPointLightInfo\(/g)?.length, 1)
 })
 
 test('subtexel PCF preserves a symmetric 3×3 kernel and skips backlit faces', () => {

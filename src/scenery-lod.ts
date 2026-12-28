@@ -25,7 +25,7 @@ export const timberDetail: Band = [28, 34]
 export const groveDetail: Band = [36, 44]
 
 // The camera can move this far before the CPU refreshes instance lists.
-export const sceneryTravel = 1.44
+export const sceneryTravel = 0.72
 const stagger = 0.05
 export const nearest = ([start]: Band) => start / (1 + stagger)
 export const furthest = ([, end]: Band) => end / (1 - stagger)
@@ -35,9 +35,12 @@ export const furthest = ([, end]: Band) => end / (1 - stagger)
 export function spruceRanges(x: number, z: number) {
   const scale = 1 + stagger * Math.sin(2.37 * x + 3.71 * z)
   const slack = sceneryTravel + 0.12
+  // Both meshes have the same silhouette. Only the near shader runs
+  // during the detail fade. The middle copy starts at the exact cut.
+  const cut = spruceNear[1] / scale
   return {
-    nearEnd: (spruceNear[1] / scale + slack) ** 2,
-    midStart: (spruceNear[0] / scale - slack) ** 2,
+    nearEnd: (cut + slack) ** 2,
+    midStart: (cut - slack) ** 2,
     midEnd: (spruceFar[1] / scale + slack) ** 2,
   }
 }
@@ -97,6 +100,30 @@ export function needleBounds(geometry: T.BufferGeometry) {
   const sphere = geometry.boundingSphere!
   sphere.radius += 0.06
   return sphere
+}
+
+// Bark and snow write depth before the masked sprays. Keep a single draw
+// and preserve triangle order within each set. Share the vertex buffers
+// without changing the input to the atlas bake or the shadow geometry.
+export function solidFirst(source: T.BufferGeometry) {
+  const geometry = new T.BufferGeometry()
+  for (const [name, attribute] of Object.entries(source.attributes))
+    geometry.setAttribute(name, attribute)
+  const { uv } = source.attributes
+  const faces = source.index!
+  const order = faces.clone()
+  let index = 0
+  for (const needles of [false, true]) {
+    for (let i = 0; i < faces.count; i += 3) {
+      if (uv.getX(faces.getX(i)) > 0 !== needles) continue
+      order.setX(index++, faces.getX(i))
+      order.setX(index++, faces.getX(i + 1))
+      order.setX(index++, faces.getX(i + 2))
+    }
+  }
+  geometry.setIndex(order)
+  needleBounds(geometry)
+  return geometry
 }
 
 export function treeMaterial(

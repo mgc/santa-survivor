@@ -255,6 +255,64 @@ test('The charging coal touches the claw and meets the same release point on a l
   }
 })
 
+test('one light follows the burning coal, stays dark on cancellation and flashes only on impact', async () => {
+  const { assault } = await import('../src/coal.ts')
+  const { s, boss, scene, hand, frame } = encounter()
+  const camera = new T.PerspectiveCamera()
+  const effects = assault(scene)
+  const lights = () => scene.children.filter((o) => o instanceof T.PointLight)
+  assert.equal(lights().length, 1)
+  const [light] = lights()
+  const release = 12300
+  s.phase = 'siege'
+  boss.attack = 'coal'
+  boss.attackAt = release + coalFlight
+  boss.attackPos = { x: boss.x + 3, z: boss.z + 4 }
+  function draw(time: number) {
+    frame(time)
+    effects.update(s, time, boss, hand, camera)
+    assert(light.visible && lights()[0] === light)
+  }
+  effects.prepare(camera)
+  effects.reset()
+  assert.equal(light.intensity, 0)
+  draw(release - 138)
+  assert(light.intensity > 0 && light.color.r > light.color.b)
+  assert(light.position.distanceTo(hand) < 1e-6)
+  draw(release)
+  assert(light.position.distanceTo(hand) < 1e-6)
+  const origin = light.position.clone()
+  draw(release + coalFlight / 2)
+  assert(Number.isNaN(hand.x))
+  assert(light.intensity > 0 && light.position.distanceTo(origin) > 1)
+  boss.attackAt = 0
+  draw(release + coalFlight)
+  assert.equal(light.intensity, 0)
+  for (const kind of ['stomp', 'coal'] as const) {
+    const at = s.now + 1100
+    boss.attackAt = at
+    boss.attack = kind
+    draw(at - 80)
+    assert.equal(light.intensity > 0, kind === 'coal')
+    boss.attackAt = 0
+    s.flashes = [{ ...boss.attackPos, kind, at, id: 1, from: boss }]
+    draw(at)
+    assert.equal(light.position.x, boss.attackPos.x)
+    assert.equal(light.position.z, boss.attackPos.z)
+    assert.equal(light.color.r > light.color.b, kind === 'coal')
+    const peak = light.intensity
+    draw(at + 100)
+    assert(light.intensity > 0 && light.intensity < peak)
+    draw(at + 400)
+    assert.equal(light.intensity, 0)
+  }
+  draw(s.flashes[0].at)
+  assert(light.intensity > 0)
+  s.phase = 'working'
+  draw(s.now + 1)
+  assert.equal(light.intensity, 0)
+})
+
 test('A stomp holds one sole high and plants it on impact even after the attack is cleared', () => {
   const { boss, scene, frame } = encounter()
   boss.attack = 'stomp'

@@ -638,9 +638,22 @@ test('instanced boots follow the planted feet and return to the local stencil du
   assert(!local.layers.isEnabled(0))
   boot.getMatrixAt(0, matrix)
   assert.deepEqual(matrix.elements, local.matrixWorld.elements.map(Math.fround))
+  const mitts = crew[0].root.getObjectsByProperty('name', 'Mitten')
+  for (const [i, side] of ['Left', 'Right'].entries()) {
+    const mitt = scene.getObjectByName('Crew' + side + 'Mitten') as T.InstancedMesh
+    assert.equal(mitt.count, 2)
+    mitt.getMatrixAt(0, matrix)
+    assert(matrix.determinant() > 0)
+    matrix.premultiply(mitt.matrixWorld)
+    assert.equal(Math.sign(matrix.determinant()), i ? 1 : -1)
+    for (const [j, x] of matrix.elements.entries())
+      assert(Math.abs(x - mitts[i].matrixWorld.elements[j]) < 1e-5)
+  }
   mark(true)
   collect()
   assert(local.layers.isEnabled(0) && local.material.stencilWrite)
+  assert(mitts.every((part) => part.layers.isEnabled(0)))
+  assert.equal((scene.getObjectByName('CrewLeftMitten') as T.InstancedMesh).count, 1)
   assert.equal(boot.count, 2)
   assert(!shoes.visible)
   mark(false)

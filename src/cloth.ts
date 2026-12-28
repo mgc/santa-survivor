@@ -1,12 +1,26 @@
 import * as T from 'three'
 import type { Model } from './models.ts'
 
+// Follow the same warp as the silhouette without a second set of pose
+// equations. Two short tangents span the local surface. Their cross
+// product gives the inverse-transpose normal even under shear.
+export function warpedNormal(warp: string) {
+  return /* glsl */ `
+    vec3 warpedNormal(vec3 p, vec3 n) {
+      vec3 seed = abs(n.y)<.93 ? vec3(0.,1.,0.) : vec3(1.,0.,0.);
+      vec3 a = normalize(cross(n,seed))*.003;
+      vec3 b = cross(n,a);
+      vec3 q = ${warp}(p);
+      vec3 u = ${warp}(p+a)-q, v = ${warp}(p+b)-q;
+      return normalize(cross(u,v));
+    }
+  `
+}
+
 // The same bend must run in the wool, sun depth, and occluded silhouette passes.
 // Each garment has its own uniforms, but all six elves share the programs.
-const bend = /* glsl */ `
-  uniform vec4 clothPose;
-  uniform bool cap;
-  vec3 bendCloth(vec3 p) {
+export const drape = /* glsl */ `
+  vec3 drape(vec3 p, vec4 clothPose, bool cap) {
     float swing = clothPose.x, run = clothPose.y, time = clothPose.z, fall = clothPose.w;
     if (cap) {
       float t = clamp((-p.x - .14) * 1.39, 0., 1.);
@@ -37,11 +51,22 @@ export function cloth(mesh: Model, cap: boolean) {
       shader.uniforms.clothPose = { value: pose }
       shader.uniforms.cap = { value: cap }
       shader.vertexShader =
-        bend +
-        shader.vertexShader.replace(
-          '#include <begin_vertex>',
-          '#include <begin_vertex>\ntransformed = bendCloth(transformed);',
-        )
+        drape +
+        `
+        uniform vec4 clothPose;
+        uniform bool cap;
+        vec3 bendCloth(vec3 p){return drape(p, clothPose, cap);}
+        ` +
+        warpedNormal('bendCloth') +
+        shader.vertexShader
+          .replace(
+            '#include <beginnormal_vertex>',
+            '#include <beginnormal_vertex>\nobjectNormal = warpedNormal(position,objectNormal);',
+          )
+          .replace(
+            '#include <begin_vertex>',
+            '#include <begin_vertex>\ntransformed = bendCloth(transformed);',
+          )
     }
     return material
   }

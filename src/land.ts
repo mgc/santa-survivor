@@ -1,13 +1,14 @@
 import { forestModels, forestStage, stemLayout } from './timber-view.ts'
 import { dist, type Vec } from './game/geometry.ts'
 import { guideposts } from './guideposts.ts'
+import { batchStock } from './stock.ts'
 import * as T from 'three'
 import { Models, random, sunLayer } from './models.ts'
 import { alpine } from './alpine.ts'
 import type { spruceAtlas } from './spruce-atlas.ts'
 import {
   sceneryTravel as travel,
-  needleBounds,
+  solidFirst,
   spruceRanges,
   spruceFar,
   spruceNear,
@@ -99,8 +100,8 @@ export function woodland(scene: T.Scene, m: Models, atlas: ReturnType<typeof spr
   const onscreen: Stand[] = []
   const closeFirst = (a: Stand, b: Stand) => a.distance2 - b.distance2
   const dummy = new T.Object3D()
-  const full = m.geometry('BlueSpruce')
-  const bounds = needleBounds(full)
+  const full = solidFirst(m.geometry('BlueSpruce'))
+  const bounds = full.boundingSphere!
   const add = (x: number, z: number, scale: number, yaw: number, id?: string) => {
     const y = alpine(x, z)
     const exterior = Math.max(Math.abs(x), Math.abs(z + 36)) > 72
@@ -123,8 +124,8 @@ export function woodland(scene: T.Scene, m: Models, atlas: ReturnType<typeof spr
     })
   }
   const canopy = trailSpruce(m)
-  const saplings = m.geometry('FlagFir')
-  const saplingBounds = needleBounds(saplings)
+  const saplings = solidFirst(m.geometry('FlagFir'))
+  const saplingBounds = saplings.boundingSphere!
   const signFirs: { id: string; matrix: T.Matrix4; bounds: T.Sphere }[] = []
   const felled = new Set<string>()
   const stumps = new T.InstancedMesh(
@@ -247,6 +248,9 @@ export function woodland(scene: T.Scene, m: Models, atlas: ReturnType<typeof spr
   shade.instanceMatrix.setUsage(T.DynamicDrawUsage)
   shade.count = 1
   shade.setMatrixAt(0, trees[0].matrix)
+  // Nearby branches can cover a wall. More distant trees are often
+  // behind it. Let the workshop, deck and cliffs occlude those needles.
+  mid.renderOrder = 2.5
   far.renderOrder = 5 // Test the cards against opaque terrain before drawing the sky.
   // Prepare the actual tinted programs, with one tree per distance band.
   // A fresh InstancedMesh otherwise draws its full capacity at the origin.
@@ -269,7 +273,7 @@ export function woodland(scene: T.Scene, m: Models, atlas: ReturnType<typeof spr
     height = 0
   // Include both representations throughout the transition and allow for
   // camera travel between list rebuilds. Never demote a tree to fit a batch.
-  const turn = 0.06
+  const turn = 0.03
   return (camera: T.Camera, s: World, now = s.now) => {
     updateTrees(s, camera.position, now)
     const from = camera.position
@@ -547,11 +551,12 @@ export function landscape(scene: T.Scene, m: Models, atlas: ReturnType<typeof sp
 }
 
 export function pickups(s: T.Scene, m: Models) {
+  const stock = new T.Group()
   const pile = new T.Group()
   pile.position.set(wood.x, 0, wood.z)
   pile.rotation.y = 0.546
-  s.add(pile)
-  m.make('WoodCradle', pile)
+  stock.add(pile)
+  m.make('WoodCradle', s, wood.x, 0, wood.z).rotation.copy(pile.rotation)
   // In every crew size each upper billet rests on two lower neighbours.
   // Pull them off from the top without repositioning the surviving pile.
   const logs = [
@@ -585,8 +590,9 @@ export function pickups(s: T.Scene, m: Models) {
     .map((p) => {
       const h = elevation(p.x, p.z)
       m.place('Twigs', p.x, h, p.z, 1.014)
-      return { id: p.id, berries: m.make('Fruit', s, p.x, h, p.z, 1.014) }
+      return { id: p.id, berries: m.make('Fruit', stock, p.x, h, p.z, 1.014) }
     })
+  batchStock(s, stock, m.view)
   m.place('Twigs', berry.x, 0, berry.z, 1.087)
   const clusters = [0, 2, 4, 1, 3, 5].map((i) =>
     m.make('Berries' + i, s, berry.x, 0, berry.z, 1.087),

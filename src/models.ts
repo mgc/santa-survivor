@@ -1,4 +1,4 @@
-import { lampLight, lampShader } from './lamp-light.ts'
+import { lampLight, lampShader, trailLight, trailShader } from './lamp-light.ts'
 import { SceneryView } from './scenery-view.ts'
 import { forInstances } from './scene-draw.ts'
 import { winterAir, winterShadows } from './air.ts'
@@ -53,11 +53,15 @@ export class Models {
   workshop = new T.Texture()
   daylight = { value: 1 }
   readonly lamps = { value: 1 }
+  readonly fixtures = new T.Vector3()
+  readonly bulbs = { value: 0 }
+  readonly glass = new T.Color()
   readonly firelight = lampLight()
+  readonly trail = trailLight()
   eyeTarget = { value: new T.Vector3() }
   readonly sceneryEye = new T.Vector2()
   readonly sun = new T.DirectionalLight()
-  private view = new SceneryView()
+  readonly view = new SceneryView()
   private scenery: ((view: SceneryView) => void)[] = []
   // Hollow out just the obstructing foreground foliage along the boom.
   // All boughs and garlands share the same cutoff, including the tiny bulbs.
@@ -238,7 +242,7 @@ export class Models {
         'varying vec3 brush;\n' +
         s.vertexShader.replace(
           '#include <begin_vertex>',
-          '#include <begin_vertex>\nbrush=transformed;',
+          '#include <begin_vertex>\nbrush=position;',
         )
       s.fragmentShader =
         'uniform sampler2D paint; varying vec3 brush;\n' +
@@ -280,12 +284,32 @@ export class Models {
       finishSurface(shader)
       shader.uniforms.lamps = this.lamps
       shader.uniforms.firelight = { value: this.firelight }
+      shader.uniforms.trail = { value: this.trail }
       shader.fragmentShader =
         lampShader +
-        shader.fragmentShader.replace(
-          '#include <opaque_fragment>',
-          `
+        trailShader +
+        shader.fragmentShader
+          .replace(
+            '#include <lights_fragment_end>',
+            `
+    #include <lights_fragment_end>
     vec3 yard = cameraPosition-transpose(mat3(viewMatrix))*vViewPosition;
+    vec3 toFlame = lanternRay(yard);
+    float flameD2 = dot(toFlame,toFlame);
+    float flame = lanternPower(flameD2)*lamps;
+    if(flame>0.){
+      directLight.direction = mat3(viewMatrix)*toFlame*inversesqrt(.002+flameD2);
+      directLight.color = vec3(1.,.411,.083)*flame*(13.-4.*daylight);
+      directLight.visible = true;
+      RE_Direct(directLight,geometryPosition,geometryNormal,geometryViewDir,
+                geometryClearcoatNormal,material,reflectedLight);
+      reflectedLight.directDiffuse += .026*directLight.color*material.diffuseColor;
+    }
+            `,
+          )
+          .replace(
+            '#include <opaque_fragment>',
+            `
     if(abs(yard.x)<19.2 && abs(yard.z+6.)<7.2 && yard.y<9.3) {
       vec4 lamp=lampAt(yard);
       float fade=1.-smoothstep(.83,1.,max(abs(yard.x)/19.2,abs(yard.z+6.)/7.2));
@@ -295,7 +319,7 @@ export class Models {
     }
     #include <opaque_fragment>
         `,
-        )
+          )
     }
     // Bounce snow light onto coats in shadow. The bright embroidery
     // catches more light than the wool, even as the sun goes down.

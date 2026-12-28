@@ -142,7 +142,7 @@ function hearth(s: T.Scene, m: Models) {
   const festive = m.make('Garland', s, 0, 0, 0, 1, openings)
   const bulbs = m.make('GarlandLights', s, 0, 0, 0, 1, lightGlass)
   glass.castShadow = bulbs.castShadow = false
-  const halos = lampHalos(s, m.wall, m.daylight)
+  const halos = lampHalos(s, m.wall, m.daylight, m.fixtures)
   const smoke = chimneys(s, m.daylight)
   return {
     wood,

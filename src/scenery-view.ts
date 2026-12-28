@@ -13,6 +13,30 @@ export class SceneryView {
   private reach = 0
   private turn = 0
 
+  // Apply the same receiver test to individual scenery meshes, including
+  // sun-only children of buildings. Keep custom box tests and leave other
+  // cameras alone. A falling tree can change geometry as well as pose.
+  filterCasters(scene: T.Scene) {
+    const sphere = new T.Sphere()
+    scene.traverse((mesh) => {
+      if (
+        !(mesh instanceof T.Mesh) ||
+        mesh instanceof T.InstancedMesh ||
+        !mesh.castShadow ||
+        !mesh.frustumCulled
+      )
+        return
+      const test = mesh.intersectsFrustum
+      mesh.intersectsFrustum = (frustum) => {
+        if (!test.call(mesh, frustum)) return false
+        if (frustum !== this.shadow) return true
+        const g = mesh.geometry
+        if (!g.boundingSphere) g.computeBoundingSphere()
+        return this.casts(sphere.copy(g.boundingSphere!).applyMatrix4(mesh.matrixWorld))
+      }
+    })
+  }
+
   refresh(camera: T.Camera, sun: T.DirectionalLight, turn: number) {
     // A lens change can coincide with a camera move before the next draw.
     camera.updateWorldMatrix(true, false)

@@ -52,7 +52,9 @@ export async function build(
   const trail = tracks(renderer, scene, fx.step)
   const environment = createEnvironment(scene, m, renderer, trail.texture)
   m.flush(scene)
+  m.view.filterCasters(scene)
   const avatars = spawn.map((_, i) => elf(scene, m, i, style))
+  environment.mirror.mount(avatars)
   const perform = avatars.map(() => reactions())
   const outlines = avatars.map((a) => visibility(m, a))
   const pose = crewLimbs(scene, m, avatars)
@@ -84,6 +86,7 @@ export async function build(
     renderer.compileAsync(loft.kitchenScene, loft.camera),
     compilePass(renderer, m.sun.shadow.map as T.WebGLRenderTarget, casters, camera, scene),
     m.shadows.compile(renderer),
+    environment.mirror.compile(renderer),
   ]
   renderer.getContext().flush()
   await Promise.all([...programs, environment.shapeSnow(progress)])
@@ -242,6 +245,7 @@ export async function build(
       if (live(s) || s.blood.length) trail.update(s, now, dt)
       props.finish()
       m.shadows.render(renderer)
+      environment.mirror.render(renderer, camera)
       // The fractured rim marks this rescue. Keep the HUD direction
       // without covering the ice and water in the gold objective glow.
       const iceRescue = guide?.playerId && freezing(s, guide.playerId)

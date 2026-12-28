@@ -1,5 +1,7 @@
 import * as T from 'three'
 
+export const treeScale = 0.865
+
 // Share the exact bulb order and positions with the Blender light bake.
 export function garland() {
   const bulbs: T.Vector3[] = []

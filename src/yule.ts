@@ -1,5 +1,5 @@
-import { treeMaterial, needleBounds } from './scenery-lod.ts'
-import { garland } from './tree-wire.ts'
+import { treeMaterial, solidFirst } from './scenery-lod.ts'
+import { garland, treeScale } from './tree-wire.ts'
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { tree } from './game/yard.ts'
@@ -8,10 +8,9 @@ import { glow, type Models } from './models.ts'
 // One draw carries the whole string, including the dark end. A delivery
 // moves the boundary along the existing wire. The surface reflects the
 // sky above it and the snow below, even when the filament is off.
-function treeBulbs(m: Models, bulbs: T.Vector3[]) {
+function treeBulbs(m: Models, bulbs: T.Vector3[], pool: T.PointLight) {
   const paint = new T.MeshLambertMaterial({ color: 0xd47622 })
-  const active = { value: 0 }
-  const glass = new T.Color()
+  const { bulbs: active, glass } = m
   const phase = { value: 0 }
   // The hand-painted tree and its snow caps receive spill from up to
   // two visible bulbs per vertex. Trace visibility in the resting
@@ -128,6 +127,8 @@ function treeBulbs(m: Models, bulbs: T.Vector3[]) {
       lights.setDrawRange(0, active.value)
       phase.value = (now * 0.0037) % (2 * Math.PI)
       glass.setHex(assault ? 0xff3411 : win ? 0xffed9f : 0xffce5d)
+      pool.color.setHex(assault ? 0xff3411 : 0xffae27)
+      pool.intensity = (active.value / bulbs.length) * (assault ? 21 : 15.7)
       glints.material.opacity = (win ? 1.45 : 1.031) * (1.24 - 0.42 * m.daylight.value)
       glints.material.color.setHex(assault ? 0xff3818 : 0xff901c)
     },
@@ -137,7 +138,7 @@ function treeBulbs(m: Models, bulbs: T.Vector3[]) {
 export function yule(scene: T.Scene, m: Models) {
   const root = new T.Group()
   root.position.set(tree.x, 0, tree.z)
-  root.scale.setScalar(0.865)
+  root.scale.setScalar(treeScale)
   scene.add(root)
   const cord = m.canopy(new T.MeshLambertMaterial({ color: 0x573e25 }), 'fir')
   const { bulbs, wire } = garland()
@@ -145,10 +146,14 @@ export function yule(scene: T.Scene, m: Models) {
     (pts) => new T.TubeGeometry(new T.CatmullRomCurve3(pts), 94, 0.021, 4, false),
   )
   root.add(new T.Mesh(mergeGeometries(strands), cord))
-  const garlandLights = treeBulbs(m, bulbs)
+  // Keep the pool in world space even when the foreground boughs cut away.
+  const pool = new T.PointLight(0xffae27, 0, 10, 1.45)
+  pool.position.set(tree.x, 3.33, tree.z + 1.1)
+  scene.add(pool)
+  const garlandLights = treeBulbs(m, bulbs, pool)
   const leaves = treeMaterial(m.canopy(garlandLights.boughs, 'bough'), undefined, undefined, m)
-  needleBounds(m.geometry('Yule'))
-  m.make('Yule', root, 0, 0, 0, 1, leaves)
+  const pine = m.make('Yule', root, 0, 0, 0, 1, leaves)
+  pine.geometry = solidFirst(pine.geometry)
   root.add(garlandLights.beads, garlandLights.glints)
   const star = new T.Group()
   star.position.y = 8.84
