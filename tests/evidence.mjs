@@ -192,7 +192,7 @@ test('the graphics assets match both independently rebuilt releases', () => {
     assert.equal(delivered.get(path), hash, path)
     assert.equal(delivered.get('check/' + path), hash, path)
   }
-  assert.equal(names.size, 88)
+  assert.equal(names.size, 89)
   const assets = globSync([
     'public/models/*.glb',
     'public/sound/*',

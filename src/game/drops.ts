@@ -140,6 +140,7 @@ export function limitBundle(s: World, p: Elf) {
 }
 
 export function releaseHand(s: World, p: Elf, by?: Elf) {
+  p.playingRecorder = null
   if (p.hand) drop(s, p, p.hand, by)
   p.hand = null
 }

@@ -60,6 +60,7 @@ public/sound/pitch.wav: OK
 public/sound/powder.mp3: OK
 public/sound/rack.wav: OK
 public/sound/raven.mp3: OK
+public/sound/recorder.mp3: OK
 public/sound/shot.wav: OK
 public/sound/shotgun.wav: OK
 public/sound/slap.wav: OK (supplied PCM)

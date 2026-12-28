@@ -66,7 +66,9 @@ export function supplyQuantity(k: KitchenSupply, n: number) {
   )
 }
 
-export const gearNames: Record<Gear | KitchenSupply | Food, string> = {
+// The cabin recorder is stowable gear with no workbench recipe.
+export const gearNames: Record<Gear | KitchenSupply | Food | 'recorder', string> = {
+  recorder: 'Recorder',
   axe: 'Axe',
   pickaxe: 'Pickaxe',
   saw: 'Saw',
@@ -92,7 +94,7 @@ export const gearNames: Record<Gear | KitchenSupply | Food, string> = {
   sled: 'Sled',
 }
 export type Toy = { id: number; kind: Product; wrap?: Finish }
-export type GearItem = { id: number; kind: Gear | KitchenSupply | Food }
+export type GearItem = { id: number; kind: keyof typeof gearNames }
 export type Bundle = { id: number; kind: 'bundle'; items: Ingredient[] }
 // The hand holds a reference to the live barrel. Its position and fuse
 // stay in the room's list of barrels throughout the carry.

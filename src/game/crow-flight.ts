@@ -1,5 +1,6 @@
 import { bearing, clamp, diff, dist, forward, type Vec } from './geometry.ts'
 import { clear } from './movement.ts'
+import { doorstep, entry, indoors } from './interior.ts'
 import { tune } from './rules.ts'
 import { elevation } from './terrain.ts'
 import { forest } from './yard.ts'
@@ -30,6 +31,7 @@ export function crowHome(c: Crow) {
 }
 export const crowDiveMs = 1200
 export const climbMs = 1010
+export const ridgeOrbit = { x: 13.35, z: -79.48 }
 const turnMs = 7350
 
 const mix = (a: number, b: number, k: number) => a + (b - a) * k
@@ -43,9 +45,22 @@ export function crowPosition(c: Crow, at: number) {
   const home = crowHome(c)
   if (c.mode === 'perch') return home
   const angle = turn(c, at) * 2 * Math.PI
-  const x = 13.35 + 5.35 * Math.cos(angle)
-  const z = -79.48 + 2.2 * Math.sin(angle)
-  const y = 5.45 + 0.46 * Math.sin(2 * angle + c.id)
+  const center = c.orbit ?? ridgeOrbit
+  const inside = indoors(center)
+  const x = center.x + (inside ? 1.95 : 5.35) * Math.cos(angle)
+  const z = center.z + (inside ? 0.92 : 2.2) * Math.sin(angle)
+  const y = (inside ? 3.12 : 5.45) + 0.46 * Math.sin(2 * angle + c.id)
+  if (c.transit && at < c.end) {
+    const { from, viaDoor } = c.transit
+    if (viaDoor && at < viaDoor) {
+      const door = inside ? doorstep : entry
+      const t = clamp((at - c.start) / (viaDoor - c.start), 0, 1)
+      return { x: mix(from.x, door.x, t), z: mix(from.z, door.z, t), y: mix(from.y, 1.9, t ** 5) }
+    }
+    const start = viaDoor ? { ...(inside ? entry : doorstep), y: 1.9 } : from
+    const t = clamp((at - (viaDoor || c.start)) / (c.end - (viaDoor || c.start)), 0, 1)
+    return { x: mix(start.x, x, t), z: mix(start.z, z, t), y: mix(start.y, y, smooth(t * 3)) }
+  }
   if (c.mode === 'circle') return { x, y, z }
   if (c.mode === 'dive' && c.aim && c.hitAt !== undefined) {
     // Rejoin the moving orbit with matching position and velocity. Cross

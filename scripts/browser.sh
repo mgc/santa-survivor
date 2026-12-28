@@ -16,6 +16,7 @@ case "$suite" in
   kitchen|lobby|mouse|numpad|day-one|details|mill-sound|workshop|folding|aftermath|hud|dream|sky|wolves|practice|crows|woodcutters|nightfall|felling|trees|relocate|feedback|yard-items|stains|powder|ice|fen|invite|rooms|krampus) runner=tests/$suite.mjs ;;
   latency) runner=tests/latency.mjs ;;
   cannon) runner=tests/cannon.mjs ;;
+  recorder) runner=tests/recorder.mjs ;;
   gamepad) runner=tests/gamepad.mjs ;;
 esac
 export EVIDENCE_DIR="${EVIDENCE_DIR:-.work/evidence/$suite}"

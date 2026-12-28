@@ -22,7 +22,7 @@ import { bridge, elevation, onBridge, onDeck, pond } from './game/terrain.ts'
 import { onIce, type IceHole } from './game/ice.ts'
 import { snowHeight } from './snow.ts'
 import { canStow, isToy, type Item } from './game/items.ts'
-import { lastBite, type Elf } from './game/player.ts'
+import { lastBite, playingRecorder, type Elf } from './game/player.ts'
 import { bootPose, slipPose, stepLength } from './stride.ts'
 const V = T.Vector3
 const leaps = [0, 0.457, 0.731, 0.27, 0.68, 1.09]
@@ -130,6 +130,7 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
   const streak = bladeTrail(root, load)
   let breath: ReturnType<typeof coldBreath> | undefined
   let run = 0,
+    playing = 0,
     glide = 0,
     phase = 0,
     yaw = 0,
@@ -142,7 +143,7 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
     wear()
     for (const { shoe } of sides) shoe.visible = false
     root.visible = false
-    run = glide = phase = yaw = turn = lag = raising = lastRelease = 0
+    run = playing = glide = phase = yaw = turn = lag = raising = lastRelease = 0
   }
   return {
     root,
@@ -346,6 +347,8 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
         (1 - T.MathUtils.smoothstep(weaving, 0.85, 1)) *
         (1 - run)
       const archery = item?.kind === 'bow' && !downed && !cheering
+      const playingNow = playingRecorder(p) && !cheering && !downed
+      playing = item?.kind === 'recorder' ? mix(playing, playingNow ? 1 : 0, ease(dt, 21)) : 0
       const target =
         helping ||
         guard ||
@@ -376,7 +379,9 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
             helper ?? (partner && dist(p, partner) < 6 ? partner : p.x < 0 ? bridge : pond),
           )
         : target
-      const error = diff(p.slip ? p.face : toward, yaw)
+      // A stationary player turns out from the bed to play into the room.
+      const perform = playingNow && inside && pace < 0.18
+      const error = diff(perform ? -2.19 : p.slip ? p.face : toward, yaw)
       // The passenger can still turn to shoot. Only the pusher stays
       // square to the rail and keeps one hand on it during a slap.
       if (grip) yaw = p.face
@@ -546,6 +551,16 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
           -0.244 - 0.101 * Math.sin(phase) * run + 0.26 * stroke,
           'YXZ',
         )
+        if (playing > 0.001) {
+          // Anchor the beak to the mouth through the whole walking stride.
+          const tilt = new T.Euler(0.78 + 0.042 * Math.sin(9 * time), Math.PI, 0)
+          const grip = new T.Quaternion().setFromEuler(tilt).premultiply(torso.quaternion)
+          load.quaternion.slerp(grip, playing)
+          load.position.lerp(
+            body(0, 1.303, -0.224).sub(new V(0, 0.53, 0).applyQuaternion(grip)),
+            playing,
+          )
+        }
         if (item.kind === 'handJam') {
           load.position.x += 0.18
           load.rotation.set(-0.04 + jiggle / 2, 0, -0.06 + jiggle)
@@ -737,7 +752,11 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
         } else if (eating) {
           if (d === 1) hand.lerp(load.position, 1 - smooth(eaten, 252, 430))
         } else if (tool) {
-          if (nock) {
+          if (playing > 0.001) {
+            if (d > 0) hand.copy(load.position)
+            const hold = new V(-0.067 * d, d > 0 ? -0.09 : 0.146, 0.032)
+            hand.lerp(hold.applyQuaternion(load.quaternion).add(load.position), playing)
+          } else if (nock) {
             if (d === 1) hand.copy(nock)
             else hand.set(0, -0.103, 0).applyQuaternion(load.quaternion).add(load.position)
           } else if (d === 1) hand.copy(load.position)

@@ -227,8 +227,16 @@ function directions(
   if (p.slip || trapped(p, s.now) || freezing(s, p.id) || attached(s.cannon, p.id))
     return line(key('M', 'Map'), key('H', 'Help'), muted ? icon('muted') : '')
   const station = stationAt(p, s)
+  const play =
+    p.hand?.kind === 'recorder'
+      ? key(
+          layout === 'Controller' ? 'Click' : 'Left mouse',
+          p.playingRecorder ? 'Release to stop' : 'Hold to lure enemies',
+        )
+      : ''
   if (indoors(p))
     return line(
+      play,
       key('W', 'Kitchen'),
       s.phase === 'working' ? key('A', 'Bed') : '',
       key('S', 'Exit'),
@@ -257,6 +265,7 @@ function directions(
             : 'Attack'
   const hand = gear
     ? line(
+        play,
         weapon
           ? layout === 'Controller'
             ? key('C', use)
@@ -436,6 +445,8 @@ function cannonPrompt(s: World, p: Elf, q: Target, now: number) {
 function prompt(s: World, p: Elf, q: Target, paper: Finish, now: number) {
   const t = p.hand
   if (q.cannon) return cannonPrompt(s, p, q, now)
+  if (q.kind === 'recorder' && !t)
+    return `<kbd>${keyName('E')}</kbd><span>${q.label}<small>Play to lure nearby enemies</small></span>`
   if (q.kind === 'eat' && !q.blocked && t && isFood(t.kind))
     return `<kbd>${keyName('E')}</kbd><span>${q.label}<small>${foodEffect[t.kind]}</small></span>`
   if (q.kind === 'bed')
@@ -545,6 +556,7 @@ function prompt(s: World, p: Elf, q: Target, paper: Finish, now: number) {
     !q.menu &&
     canStow(t) &&
     (q.kind === 'gather' ||
+      q.kind === 'recorder' ||
       q.kind === 'drop' ||
       q.kind === 'snowball' ||
       q.kind === 'barrel' ||

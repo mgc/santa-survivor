@@ -73,6 +73,7 @@ export async function build(
   const cannon = cannonView(scene, m, assaultFX.spill)
   const endings = finales(scene, m)
   const loft = cabin(m)
+  let intruders: ReturnType<typeof visitor> | undefined
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)')
   const vacation = holiday(m, style !== 'original')
   const casters = prepareDraws(scene, () => {
@@ -123,6 +124,7 @@ export async function build(
       }
     },
     silence: fx.silence,
+    recorder: fx.recorder,
     door: fx.door,
     reset(dawn: boolean) {
       if (dawn) {
@@ -153,6 +155,10 @@ export async function build(
         props.begin()
         avatars.forEach((a) => (a.root.visible = false))
         const guests = people.filter(indoors)
+        // The kitchen uses individual meshes, outside the yard's instancing passes.
+        if (s.enemies.some(indoors)) intruders ??= visitor(loft.occupants, m)
+        intruders?.(s, now, dt, guests[0])
+        flock(s, now, guests[0], false, parent)
         fx.update(s, guests, now, dt, camera)
         for (const p of guests) {
           const rig = avatars[p.i]

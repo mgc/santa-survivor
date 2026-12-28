@@ -1,4 +1,5 @@
-import { cabinElfScale, indoors } from './game/interior.ts'
+import { bedside, cabinElfScale, indoors } from './game/interior.ts'
+import { recorderGeometry } from './recorder.ts'
 import * as T from 'three'
 import { clamp, dist, diff, type Vec } from './game/geometry.ts'
 import {
@@ -84,6 +85,7 @@ function tag(text: string) {
 }
 
 export function goods(scene: T.Scene, m: Models) {
+  const recorder = recorderGeometry()
   const pile = snowballPile(scene)
   const tags = new Map<string, T.MeshBasicMaterial>()
   const labelGeo = new T.PlaneGeometry(0.138, 0.088)
@@ -130,7 +132,11 @@ export function goods(scene: T.Scene, m: Models) {
     return o
   }
   function part(item: Item, g: T.Group) {
-    if (item.kind === 'barrel') m.make('Powder', g)
+    if (item.kind === 'recorder') {
+      const mesh = new T.Mesh(recorder, m.painted)
+      mesh.castShadow = mesh.receiveShadow = true
+      g.add(mesh)
+    } else if (item.kind === 'barrel') m.make('Powder', g)
     else if (item.kind === 'popsicle') m.make('BerryPop', g)
     else if (item.kind === 'iceCream') m.make('IceCream', g)
     else if (item.kind === 'hotdog') m.make('Hotdog', g)
@@ -233,6 +239,16 @@ export function goods(scene: T.Scene, m: Models) {
     paper.update(s, now)
   }
   function snow(s: World, now: number, me: Elf, parent: T.Object3D = scene) {
+    if (s.bedsideRecorder && indoors(me)) {
+      const id = s.bedsideRecorder
+      const { x, z } = bedside
+      const instrument = show({ kind: 'recorder', id }, parent, x, 0.74, z, cabinElfScale)
+      instrument.rotation.set(-0.32, 0, 0.26)
+      if (!shadows.has(id)) shadows.set(id, contact(parent, 0.9, 0.55, 0.76))
+      const shade = shadows.get(id)!
+      shade.visible = true
+      shade.position.set(x + 0.19, 0.036, z + 0.21)
+    }
     for (const drop of s.dropped) {
       if (dist(drop, me) > 52) continue
       // Let the tool reach the bark or rock before the piece pops out.

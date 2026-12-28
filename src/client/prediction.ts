@@ -4,7 +4,7 @@ import { diff, dist } from '../game/geometry.ts'
 import { dodging } from '../game/duel.ts'
 import { driver } from '../game/hauling.ts'
 import { walk } from '../game/movement.ts'
-import type { Control, Elf, Input } from '../game/player.ts'
+import { playRecorder, type Control, type Elf, type Input } from '../game/player.ts'
 import { tune } from '../game/rules.ts'
 import { live, type World } from '../game/world.ts'
 
@@ -83,7 +83,10 @@ export class Prediction {
     // A dodge has a committed direction. Replaying pending steering packets
     // at its initial speed would teleport the elf ahead on a slow link.
     if (live(s) && !dodging(me, s.now))
-      for (const u of this.pending) walk(corrected, u, 1 / tune.hz, others, s)
+      for (const u of this.pending) {
+        playRecorder(corrected, u.recorder, s.now)
+        walk(corrected, u, 1 / tune.hz, others, s)
+      }
     const blend = fresh || dist(local, corrected) > 1 || changedSupport(local, me) ? 1 : 0.28
     Object.assign(local, me, {
       x: MathUtils.lerp(local.x, corrected.x, blend),
@@ -127,7 +130,11 @@ export class Prediction {
     const riding = 1 - Math.exp(-dt * 26) // Same rate as the runners in goods.ts.
     if (local.sled || local.on || attached(s.cannon, local.id)) {
       smooth(local, s.players[local.id], local.sled ? riding : walking)
-    } else if (live(s)) walk(local, control, dt, this.people.slice(1), s, this.now)
+    }
+    if (live(s)) {
+      playRecorder(local, control.recorder, this.now)
+      walk(local, control, dt, this.people.slice(1), s, this.now)
+    }
     local.yaw = control.yaw
     for (const [id, remote] of this.remotes) {
       const next = s.players[id]

@@ -2,7 +2,7 @@ import { indoors } from './game/interior.ts'
 import { drawTime } from './game/bow.ts'
 import * as T from 'three'
 import { clamp, dist, type Vec } from './game/geometry.ts'
-import { type Elf } from './game/player.ts'
+import { playingRecorder, type Elf } from './game/player.ts'
 import type { Melee } from './game/duel.ts'
 import { crownFor, live, projectiles, type World } from './game/world.ts'
 import { crownFlight } from './crown.ts'
@@ -144,6 +144,7 @@ export function effects(s: T.Scene) {
       )
     },
     silence: () => sounds.reset(),
+    recorder: sounds.recorder,
     reset(dawn: boolean) {
       silenceWarning()
       sounds.reset(dawn)
@@ -164,11 +165,14 @@ export function effects(s: T.Scene) {
       const right = camera.matrixWorld.elements
       const pan = (v: Vec) =>
         (0.73 * ((v.x - me!.x) * right[0] + (v.z - me!.z) * right[2])) / Math.max(3, dist(me!, v))
+      sounds.updatePans()
       timber(state, me, now, pan)
       const open = clamp((Math.hypot(me.x, me.z) - 13) / 23, 0, 1)
       const storm = state.weather === 'storm'
       const elapsed = now - state.started
       sounds.music(state, now)
+      const musician = playing && people.find(playingRecorder)
+      sounds.recorder(musician ? close(musician) : 0, musician ? pan(musician) : 0)
       prizes(state, elapsed)
       const slide = state.sleds.reduce((n, v) => Math.max(n, Math.hypot(v.vx, v.vz) * close(v)), 0)
       // A thinner, higher scrape than the runners. Share one loop even
@@ -546,6 +550,13 @@ export function effects(s: T.Scene) {
           continue
         }
         switch (f.kind) {
+          case 'wolfHowl': {
+            // Keep the lone opening call anchored to the trail as the listener turns.
+            const level = 0.67 / (1 + 0.012 * dist(me, f))
+            // A first click may also be unlocking audio. Retry until the flash expires.
+            if (!sounds.play('howl', level, 0.94, () => pan(f), 0, 0.93, 3.65)) seen.delete(f.id)
+            break
+          }
           case 'sweep':
           case 'down': {
             // A knockout is also a sweep hit. Give each victim just one

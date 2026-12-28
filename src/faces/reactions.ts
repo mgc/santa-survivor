@@ -3,7 +3,7 @@ import { danger, eyeContact, station } from './attention.ts'
 import { clamp } from '../game/geometry.ts'
 import { guarding, dodging } from '../game/duel.ts'
 import { live, type World } from '../game/world.ts'
-import { lastBite, trapped, type Elf } from '../game/player.ts'
+import { lastBite, playingRecorder, trapped, type Elf } from '../game/player.ts'
 import { freezing } from '../game/ice.ts'
 import type { Acting } from './rig.ts'
 
@@ -226,6 +226,10 @@ export function reactions(random: () => number = Math.random) {
     frame.pitch = approach(frame.pitch, nod + 0.016 * Math.sin(sway * 0.83), rate(10))
     frame.yaw = approach(frame.yaw, turn, rate(9))
     frame.roll = approach(frame.roll, cue.roll ?? 0, rate(waiting ? 4 : 9))
+    if (playingRecorder(p)) {
+      // Keep looking with the eyes while the mouth stays on the instrument.
+      frame.pitch = frame.yaw = frame.roll = 0
+    }
     return frame
   }
 }

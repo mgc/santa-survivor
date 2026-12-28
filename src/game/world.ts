@@ -131,6 +131,8 @@ export type Crow = {
   id: number
   stump?: boolean
   mode: 'perch' | 'rise' | 'circle' | 'dive' | 'return'
+  orbit?: Vec & { player: string }
+  transit?: { from: Vec & { y: number }; viaDoor: number }
   epoch: number
   speed?: number
   start: number
@@ -182,6 +184,7 @@ export type Flash = Vec & {
     | 'hit'
     | 'revive'
     | 'down'
+    | 'wolfHowl'
     | 'wolfDeath'
     | 'guardHit'
     | 'wolfBite'
@@ -251,6 +254,8 @@ export type World = {
   made: number
   parked: Delivery[]
   dropped: Drop[]
+  bedsideRecorder: number
+  recorderHunt: { player: string; wolf: number } | null
   delivered: number
   score: number
   bank: number
@@ -300,6 +305,8 @@ export function newWorld(round = 0, difficulty: Difficulty = 'easy'): World {
     made: 0,
     parked: [],
     dropped: [],
+    bedsideRecorder: 0,
+    recorderHunt: null,
     delivered: 0,
     score: 0,
     bank: 0,

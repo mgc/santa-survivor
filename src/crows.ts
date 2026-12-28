@@ -1,7 +1,9 @@
 import * as T from 'three'
 import { cutHeight, timberPose } from './game/timber.ts'
+import { indoors } from './game/interior.ts'
 import {
   crowHome,
+  crowPosition,
   crowPose,
   crowRoosts,
   restingHeight,
@@ -10,7 +12,7 @@ import {
 } from './game/crow-flight.ts'
 import { diff, dist, type Vec } from './game/geometry.ts'
 import { tune } from './game/rules.ts'
-import { elevation, timber } from './game/terrain.ts'
+import { elevation } from './game/terrain.ts'
 import type { Crow, FallenCrow, World } from './game/world.ts'
 import { Models } from './models.ts'
 import { snowHeight } from './snow.ts'
@@ -251,14 +253,20 @@ export function crows(scene: T.Scene, m: Models) {
     rotation = new T.Quaternion()
   const flock = crowRoosts.map(() => bird(scene, m, paint))
   const mist = downdraft(scene)
-  return (s: World, now: number, me: Vec, cinema = false) => {
-    for (const update of perches) update(s, now)
+  return (s: World, now: number, me: Vec, cinema = false, parent: T.Object3D = scene) => {
+    if (!indoors(me)) for (const update of perches) update(s, now)
     for (const b of flock) b.root.visible = false
     mist()
-    if (cinema || dist(me, timber) > 62) return flock
+    if (cinema) return flock
     for (const body of s.corpses)
-      if (body.kind === 'crow') flock[body.id].pose(body.flight, now, body)
+      if (body.kind === 'crow' && dist(me, body) < 62) {
+        const b = flock[body.id]
+        if (b.root.parent !== parent) parent.add(b.root)
+        b.pose(body.flight, now, body)
+      }
     for (const c of s.crows) {
+      if (dist(me, crowPosition(c, now)) > 62) continue
+      if (flock[c.id].root.parent !== parent) parent.add(flock[c.id].root)
       flock[c.id].pose(c, now)
       if (c.mode === 'dive') mist(c, now)
     }

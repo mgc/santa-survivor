@@ -2,7 +2,7 @@ import { indoors, floor } from './interior.ts'
 import { attached, outsideCannon } from './cannon-body.ts'
 import { dodging, dodgeTime, guarding, locked, swings } from './duel.ts'
 import { angle, bearing, clamp, dist, gap, type Vec, type Obstacle } from './geometry.ts'
-import { trapped, type Control, type Elf } from './player.ts'
+import { playingRecorder, trapped, type Control, type Elf } from './player.ts'
 import type { Defense, World } from './world.ts'
 import { hasBench } from './designs.ts'
 import { stepLength, tune } from './rules.ts'
@@ -112,6 +112,7 @@ export function speed(p: Elf, s?: World, now = s?.now ?? 0) {
   if (now < p.swiftUntil) k *= 1 + tune.popsicleGain
   if (p.hand?.kind === 'barrel') k *= 0.87
   else if (p.hand?.kind === 'bundle') k *= 1 - 0.033 * Math.min(p.hand.items.length, tune.capacity)
+  else if (playingRecorder(p)) k *= tune.recorderWalk
   return tune.speed * k * (p.drawing ? 0.65 : 1)
 }
 
@@ -234,6 +235,9 @@ function disk(a: Vec, dx: number, dz: number, b: Vec, r: number) {
   const t = clamp((x * dx + z * dz) / (dx * dx + dz * dz || 1), 0, 1)
   return (dx * t - x) ** 2 + (dz * t - z) ** 2 < r * r
 }
+export function crossesBarrier(a: Vec, b: Vec, barrier: Defense, pad: number) {
+  return posts(barrier).some((v) => disk(a, b.x - a.x, b.z - a.z, v, 0.48 + pad))
+}
 // Exact segment checks avoid missing thin posts on long ranged attacks.
 export function crossesBox(a: Vec, b: Vec, o: Obstacle, pad: number) {
   const dx = b.x - a.x,
@@ -271,7 +275,7 @@ export function clear(a: Vec, b: Vec, ignore?: string, s?: World, ignoreDefense?
   if (s)
     for (const d of s.defenses) {
       if (d.id === ignoreDefense || d.kind !== 'barricade' || d.hp <= 0) continue
-      if (posts(d).some((v) => disk(a, dx, dz, v, 0.48 + pad))) return false
+      if (crossesBarrier(a, b, d, pad)) return false
     }
   return true
 }

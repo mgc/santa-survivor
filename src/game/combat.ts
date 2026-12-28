@@ -1,12 +1,12 @@
-import { indoors } from './interior.ts'
+import { doorstep, entry, indoors } from './interior.ts'
 import { defense } from './duel.ts'
 import { bearing, dist, forward, type Vec } from './geometry.ts'
 import { bodyRadius, clearShot, cutElf, hurt, strike, flash, ignite, vulnerable } from './damage.ts'
 import { dismount } from './hauling.ts'
-import { barrierGap, clear, free, resolve } from './movement.ts'
+import { barrierGap, clear, crossesBarrier, free, resolve } from './movement.ts'
 import { Pursuit } from './navigation.ts'
 import { accelerate, ice, onIce, type Velocity } from './ice.ts'
-import { pin, trapped, type Elf } from './player.ts'
+import { hearsRecorder, pin, recorderLure, trapped, type Elf } from './player.ts'
 import { tune } from './rules.ts'
 import { difficultyRules, enemyDamage } from './difficulty.ts'
 import { east, west } from './yard.ts'
@@ -105,9 +105,14 @@ export function spawnEnemy(s: World, kind: EnemyKind, pos: Vec, delay = 1700) {
   return e
 }
 
+export const fenWolves = [
+  { x: 43, z: -46 },
+  { x: 63, z: -36 },
+] as const
+
 export function wildlife(s: World, roll: () => number) {
   const nearStones = roll() < 0.5
-  spawnEnemy(s, 'wolf', nearStones ? { x: 43, z: -46 } : { x: 63, z: -36 }, 3800)
+  spawnEnemy(s, 'wolf', fenWolves[nearStones ? 0 : 1], 3800)
   const bearChance = s.day >= 4 ? 0.8 : 0.4
   spawnEnemy(
     s,
@@ -357,6 +362,7 @@ function moveEnemy(s: World, e: Enemy, desired?: Velocity) {
 
 export class Battle {
   pursuit = new Pursuit()
+  private lures = new Map<number, string>()
   waveAt = 0
   // One Santa per siege. The sequence belongs to the room, while clients
   // need only the current attack, its fixed centre and the impact deadline.
@@ -399,8 +405,22 @@ export class Battle {
   }
 
   update(s: World, keepDefeated = false) {
-    const elves = online(s).filter((q) => q.hp > 0 && !indoors(q))
-    if (!elves.length) return cancelAttacks(s)
+    const crew = online(s)
+    const player = recorderLure(crew, s.now)
+    const hunt = s.recorderHunt
+    if (hunt && !hunt.wolf) {
+      // In the trees beside the first bend past the east gate on the Fen trail.
+      const wolf = spawnEnemy(s, 'wolf', { x: 29, z: -15 }, tune.recorderDelay)
+      hunt.wolf = wolf.id
+      flash(s, 'wolfHowl', wolf)
+    }
+    const quarry = hunt && crew.find((p) => p.id === hunt.player && p.hp > 0)
+    const elves = crew.filter((q) => q.hp > 0 && !indoors(q))
+    if (!elves.length && !player && !s.enemies.some((e) => indoors(e) || e.id === hunt?.wolf)) {
+      if (this.lures.size) this.pursuit = new Pursuit()
+      this.lures.clear()
+      return cancelAttacks(s)
+    }
     for (const p of elves) {
       if (p.hp < tune.maxHealth && s.now - Math.max(p.hitAt, p.healAt) > 12_000)
         p.hp = Math.min(tune.maxHealth, p.hp + 2 / tune.hz)
@@ -408,7 +428,7 @@ export class Battle {
     defend(s, elves)
     const { extraEnemies, speedPercent } = difficultyRules[s.difficulty]
     const siege = s.phase === 'siege'
-    if (siege && !s.drill && s.now >= this.waveAt) {
+    if (siege && elves.length && !s.drill && s.now >= this.waveAt) {
       // Keep the morning ceiling even as new helpers arrive. A smaller
       // standing crew still gets the usual breathing space for rescues.
       const crew = Math.min(crewSize(s), elves.length)
@@ -421,7 +441,21 @@ export class Battle {
     }
     for (const e of s.enemies) {
       if (!e.hp) continue
-      if (s.now < e.stunUntil || s.now < e.readyAt) {
+      const hunter = e.id === hunt?.wolf
+      // The trail wolf returns to the first musician when the tune ends.
+      const musician =
+        player?.hp && hearsRecorder(e, player) ? player : hunter && quarry?.hp ? quarry : undefined
+      const inside = !!musician && indoors(musician)
+      const lure = musician && musician.id + (inside ? ':cabin' : ':yard')
+      // Only interrupt attacks and paths for creatures whose target changed.
+      if (this.lures.get(e.id) !== lure) {
+        cancel(e)
+        this.pursuit.paths.delete(e)
+        if (lure) this.lures.set(e.id, lure)
+        else this.lures.delete(e.id)
+      }
+      const inCabin = indoors(e)
+      if (s.now < e.stunUntil || (s.now < e.readyAt && (hunter || (!musician && !inCabin)))) {
         moveEnemy(s, e)
         continue
       }
@@ -431,38 +465,52 @@ export class Battle {
         if (s.now >= e.attackAt) hit(s, e)
         continue
       }
-      const target = elves.filter((q) => q.hp > 0).sort((a, b) => dist(a, e) - dist(b, e))[0]
-      if (!target) break
+      // The loft is a separate walkable island. Use the elves' entrance
+      // in either direction whenever the target is on the other side.
+      const door = inCabin === inside ? undefined : inCabin ? entry : doorstep
+      if (door && dist(e, door) <= 1.12) {
+        Object.assign(e, inCabin ? doorstep : entry)
+        e.slide = null
+        this.pursuit.paths.delete(e)
+        continue
+      }
+      const target =
+        door ?? musician ?? elves.filter((q) => q.hp > 0).sort((a, b) => dist(a, e) - dist(b, e))[0]
+      if (!target) continue
       const d = dist(e, target)
-      if (!siege && d > 25) {
+      if (!musician && !siege && d > 25) {
         moveEnemy(s, e)
         continue
       }
+      const r = bodyRadius(e.kind)
+      // Ignore emplacements while lured, except a wall across the actual path.
+      const next = musician ? this.pursuit.next(e, target, r, s.now) : undefined
       const obstruction = s.defenses.find(
         (b) =>
           b.kind === 'barricade' &&
           b.hp > 0 &&
           barrierGap(e, b) < cfg.reach - 0.6 &&
+          (!next || crossesBarrier(e, next, b, r)) &&
           clear(e, b, undefined, s, b.id),
       )
       const defense =
         obstruction ??
-        s.defenses.find(
-          (b) =>
-            b.kind === 'turret' &&
-            b.hp > 0 &&
-            dist(e, b) < cfg.reach &&
-            clear(e, b, undefined, s, b.id),
-        )
-      const goal = defense ?? target
-      const close = !!defense || (d <= cfg.reach && clear(e, target, undefined, s))
-      if (this.windup(s, e, elves, goal, close)) {
+        (!musician &&
+          s.defenses.find(
+            (b) =>
+              b.kind === 'turret' &&
+              b.hp > 0 &&
+              dist(e, b) < cfg.reach &&
+              clear(e, b, undefined, s, b.id),
+          ))
+      const goal = defense || target
+      const close = !!defense || (!door && d <= cfg.reach && clear(e, target, undefined, s))
+      const canAttack = s.now >= e.readyAt && (!door || defense)
+      if ((canAttack && this.windup(s, e, musician ? [musician] : elves, goal, close)) || close) {
         moveEnemy(s, e)
         continue
       }
-      const r = bodyRadius(e.kind)
-      const next = this.pursuit.next(e, goal, r, s.now)
-      e.yaw = bearing(e, next)
+      e.yaw = bearing(e, next ?? this.pursuit.next(e, target, r, s.now))
       const dir = forward(e.yaw)
       const pace = cfg.speed * (1 + speedPercent / 100)
       moveEnemy(s, e, { vx: dir.x * pace, vz: dir.z * pace })

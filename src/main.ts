@@ -128,6 +128,14 @@ const down = (code: string) => Number(keys.has('Key' + code))
 
 type Source = 'mouse' | 'key' | 'pad'
 let drawingWith: Source | undefined
+let playingWith: { source: Source; id: number } | undefined
+function stopRecorder(source?: Source) {
+  if (!playingWith || (source && playingWith.source !== source)) return
+  if (!source && playingWith.source === 'mouse') drag = false
+  playingWith = undefined
+  art.recorder(0)
+  send()
+}
 function bowAngle() {
   return clamp(neutralAngle + defaultPitch - follow.pitch, minAngle, maxAngle)
 }
@@ -154,11 +162,17 @@ function control() {
     !!prediction?.local.sled,
     coast,
   )
+  if (playingWith) return { ...input, recorder: playingWith.id }
   return holdingBow() ? { ...input, angle: bowAngle() } : input
 }
 function send() {
   if (!room || !state || !connected || !live(state)) return
-  const msg = { ...control(), round, seq: ++seq, useHeld: padUse || keys.has('KeyE') }
+  const msg = {
+    ...control(),
+    round,
+    seq: ++seq,
+    useHeld: padUse || keys.has('KeyE'),
+  }
   room.send('input', msg)
   sent = performance.now()
   sentYaw = msg.yaw
@@ -166,6 +180,7 @@ function send() {
 }
 function clear() {
   coast = false
+  stopRecorder()
   lower()
   drag = false
   keys.clear()
@@ -193,6 +208,14 @@ function press(action: Press) {
 function stroke(source: Source = 'mouse') {
   if (!room || !state || !live(state) || hud.modal || openDialog()) return
   const p = state.players[room.sessionId]
+  if (p.hand?.kind === 'recorder') {
+    if (!playingWith && p.hp && !p.slip && !p.pushing && performance.now() >= readyAt) {
+      playingWith = { source, id: p.hand.id }
+      art.recorder(1)
+      send()
+    }
+    return
+  }
   if (indoors(p)) return
   if (p.hand?.kind === 'bow') {
     if (!drawingWith) {
@@ -446,6 +469,7 @@ function actionDown(code: string, source: 'key' | 'pad') {
 addEventListener('keyup', (e) => {
   const code = inputCode(e.code, hud.modal ? undefined : state?.drill)
   if (code === 'KeyC' && drawingWith === 'key') loose()
+  if (code === 'KeyC') stopRecorder('key')
   if (keys.delete(code) && /^Key[WASDE]$/.test(code)) {
     if (code === 'KeyW')
       coast = !down('S') && !!state?.sleds.some((v) => driver(v) === prediction.local.id)
@@ -490,7 +514,8 @@ canvas.onpointerdown = (e) => {
   if (document.pointerLockElement === canvas) {
     if (!releasing) stroke()
   } else {
-    if (holdingBow()) stroke()
+    if (holdingBow() || (room && state?.players[room.sessionId]?.hand?.kind === 'recorder'))
+      stroke()
     drag = true
     dragStarted = e.timeStamp
     dragX = e.clientX
@@ -524,8 +549,9 @@ function look(yaw: number, pitch: number) {
 }
 canvas.onpointerup = (e) => {
   if (!e.isPrimary || e.button !== 0) return
-  if (drawingWith === 'mouse') {
-    loose()
+  if (drawingWith === 'mouse' || playingWith?.source === 'mouse') {
+    if (drawingWith === 'mouse') loose()
+    stopRecorder('mouse')
     if (drag && aiming()) {
       mouseLook = true
       syncMouse()
@@ -548,6 +574,10 @@ canvas.onpointerup = (e) => {
   }
 }
 canvas.onpointercancel = clear
+// Releasing left while another button stays down emits no pointerup.
+addEventListener('mouseup', (e) => {
+  if (e.button === 0) stopRecorder('mouse')
+})
 
 function pollController(s: World, dt: number, time: number) {
   const pad = controller.poll(time)
@@ -555,6 +585,7 @@ function pollController(s: World, dt: number, time: number) {
     resetPad()
     coast = false
     if (drawingWith === 'pad') lower()
+    stopRecorder('pad')
     send()
     if (!pad) toast('Controller disconnected · Press the H key for controls')
   }
@@ -614,6 +645,7 @@ function playWithPad(s: World, pad: PadFrame, dt: number) {
     if (hud.modal) return
   }
   if (pad.released.includes('RT') && drawingWith === 'pad') loose()
+  if (pad.released.includes('RT')) stopRecorder('pad')
 }
 
 function snapshot(s: World) {
@@ -624,6 +656,11 @@ function snapshot(s: World) {
   const prev = state
   if (coast && !s.sleds.some((v) => v.gliding && driver(v) === me.id)) coast = false
   state = s
+  if (
+    playingWith &&
+    (s.round !== round || !me.hp || me.slip || me.pushing || me.hand?.id !== playingWith.id)
+  )
+    stopRecorder()
   if (about.open && s.phase !== 'waiting') about.close()
   if (solo.open && (s.phase !== 'waiting' || online(s).length > 1)) solo.close()
   if (s.round !== round) {
