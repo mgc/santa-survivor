@@ -38,7 +38,7 @@ class Sleeper(Clay):
 
 
 def rest(b):
-    place(b, 0, (-0.015, 1.451, 0.269), rot(0.075, "Y") @ rot(-0.211, "X") @ rot(-0.143, "Z"))
+    place(b, 0, (-0.015, 1.461, 0.269), rot(0.075, "Y") @ rot(-0.19, "X") @ rot(-0.143, "Z"))
 
 
 def head(data):
@@ -46,10 +46,25 @@ def head(data):
     positions, colors, indices = data["positions"], data["colors"], data["indices"]
     for i in range(0, len(positions), 3):
         x, y, z = positions[i : i + 3]
-        # Below the jaw, let the braids trail back along the pillow.
+        pigment = tuple(colors[i : i + 3])
+        # The reclined angle foreshortens the lab profile. Bring the nose
+        # tip forward, leaving the bridge and the frames where they are.
+        if z > 0.242:
+            radius = math.hypot(x, y + 0.074)
+            z += 0.014 * max(0, 1 - radius / 0.023) ** 1.4
         if abs(x) > 0.162 and y < -0.162 and z > 0:
+            # Let the braids trail back along the pillow.
             z -= min(0.23, 0.92 * (-y - 0.162))
-        b.pt((x, y, z), tuple(colors[i : i + 3]))
+        elif y < -0.062:
+            # Taper from the cheekbones to the chin, fading out towards
+            # the ears. Keep the neck in the shadow of the jaw.
+            jaw = min(1, (-y - 0.062) / 0.17)
+            weight = max(0, min(1, (0.264 - math.hypot(x, z)) / 0.052))
+            x *= 1 - 0.3 * weight * jaw**1.5
+            z += 0.012 * weight * jaw**2
+            shadow = jaw**2 * max(0, min(1, (0.13 - z) / 0.075))
+            pigment = shade(pigment, 1 - 0.66 * shadow)
+        b.pt((x, y, z), pigment)
     for i in range(0, len(indices), 3):
         b.face(indices[i : i + 3])
     rest(b)
@@ -135,6 +150,8 @@ def bedding(b):
         x = 0.76 * sin(a)
         z = 0.5 + 1.68 * t - 0.103 * u * u + 0.033 * sin(u * 6 + t * 3)
         y = 0.75 + (0.32 + 0.165 * exp(-(((t - 0.15) * 3.2) ** 2))) * cos(a) ** 0.63
+        # A small dip at the collar keeps the embroidered edge below the chin.
+        y -= 0.014 * exp(-((u * 4) ** 2 + (t * 10) ** 2))
         y -= 0.232 * t**8 + 0.116 * u**8
         y += (
             0.018 * sin(12 * u + 3 * t)

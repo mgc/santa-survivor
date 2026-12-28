@@ -4,7 +4,7 @@
   "node": "v24.24.0",
   "pnpm": "10.34.10",
   "files": 196,
-  "bytes": 73283606,
+  "bytes": 73298798,
   "manifest": [
     {
       "path": "LICENSE.txt",
@@ -153,8 +153,8 @@
     },
     {
       "path": "check/models/cabin.glb",
-      "bytes": 1315744,
-      "sha256": "dda50a63d9120df49c115298c6a947b2aad4c437c51bcacece8938cc256b824c"
+      "bytes": 1323340,
+      "sha256": "8eead12a23282edd9ffe419ea5df9846457fd09426520716c38eb46d51fd8c46"
     },
     {
       "path": "check/models/cast.glb",
@@ -588,8 +588,8 @@
     },
     {
       "path": "models/cabin.glb",
-      "bytes": 1315744,
-      "sha256": "dda50a63d9120df49c115298c6a947b2aad4c437c51bcacece8938cc256b824c"
+      "bytes": 1323340,
+      "sha256": "8eead12a23282edd9ffe419ea5df9846457fd09426520716c38eb46d51fd8c46"
     },
     {
       "path": "models/cast.glb",
