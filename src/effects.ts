@@ -12,7 +12,7 @@ import { shotgunEffects } from './shotgun.ts'
 import { audio, screams } from './audio.ts'
 import { tallyCues } from './client/tally-timing.ts'
 import { elevation } from './game/terrain.ts'
-import { ice, onIce, onPond } from './game/ice.ts'
+import { ice, nearbyHole, onIce, sheets, weakIce } from './game/ice.ts'
 import { tune } from './game/rules.ts'
 import { live } from './game/world.ts'
 
@@ -275,9 +275,12 @@ export function effects(s: T.Scene) {
         for (const d of state.defenses)
           if (d.kind === 'trap' && now - d.fireAt < 510 && changed('trap' + d.id, d.fireAt))
             sounds.play('strike', 0.24 * close(d), 0.85, pan(d), 0, 0, 0.31)
-        const hole = state.iceHoles.fen
-        if (hole?.victim && now - hole.at < 550 && changed('ice-break', hole.at)) {
+        for (const sheet of sheets) {
+          const hole = state.iceHoles[sheet]
+          if (!hole?.victim || now - hole.at >= 550 || !changed('ice-break' + sheet, hole.at))
+            continue
           const hear = 1 - T.MathUtils.smoothstep(dist(me, hole), 14, 36)
+          if (!hear) continue
           // Skip the sharp crack and play just the splash on re-entry.
           const first = hole.at === hole.openedAt
           sounds.play(
@@ -302,11 +305,11 @@ export function effects(s: T.Scene) {
             sounds.play('clack', 0.19 * vol, 1.58, pan(p), 0, 0, 0.15)
           const hp = health.get(p.i) ?? 100
           health.set(p.i, p.hp)
-          // Only the first weighted step on the pond. A slide, jump or
+          // Only the first weighted step on weak ice. A slide, jump or
           // recovery on the same sheet does not count as another entry.
-          const foot = 'fen' + p.i
-          if (!onPond(p.x, p.z)) events.delete(foot)
-          else if (p.iceSteps && changed(foot, 1) && now >= nextCreak) {
+          const foot = 'creak' + p.i
+          if (!weakIce(p.x, p.z)) events.delete(foot)
+          else if (p.iceSteps && changed(foot, 1) && now >= nextCreak && dist(me, p) < 25) {
             const hear = 1 - T.MathUtils.smoothstep(dist(me, p), 10, 25)
             sounds.play('ice-creak', 0.35 * vol * hear, 1.04 + p.i * 0.028, pan(p), 0, 0, 1.17)
             nextCreak = now + 750
@@ -316,7 +319,7 @@ export function effects(s: T.Scene) {
           const slip = state.players[p.id]?.slip
           if (
             slip &&
-            (!slip.pond || hole) &&
+            (!slip.water || nearbyHole(state, slip.water)) &&
             now - slip.at < ice.landing &&
             changed('slip' + p.i, slip.at)
           ) {

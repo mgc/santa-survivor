@@ -402,7 +402,7 @@ export function guidance(
     .sort((a, b) => dist(a, p) - dist(b, p))[0]
   if (fallen) {
     const label = freezing(s, fallen.id)
-      ? fallen.name + ' is freezing at Wisp Fen'
+      ? fallen.name + ' is freezing at ' + (fallen.x < 0 ? 'Holly Hollow' : 'Wisp Fen')
       : 'Revive ' + fallen.name
     return { ...mark(fallen, 'heart', label), playerId: fallen.id }
   }

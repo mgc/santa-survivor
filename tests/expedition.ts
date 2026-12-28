@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict'
 import { Trial, type Choice } from './simulation.ts'
 import { bearing, dist, forward, type Vec } from '../src/game/geometry.ts'
-import { clear, free } from '../src/game/movement.ts'
+import { clear, crossesBox, free } from '../src/game/movement.ts'
 import { footprint, logPatch, timberTarget } from '../src/game/timber.ts'
 import { pathTo } from '../src/game/navigation.ts'
 import { designIds, buyBlock, type Design } from '../src/game/designs.ts'
 import {
   chest,
+  creekBanks,
   mill,
   bench,
   wrap,
@@ -40,6 +41,10 @@ import type { Difficulty } from '../src/game/difficulty.ts'
 import { tune } from '../src/game/rules.ts'
 import type { Action } from '../src/game/player.ts'
 import type { Phase } from '../src/game/world.ts'
+
+// Couriers take the bridge or go around the banks, even when a
+// shortcut over thin ice would be clear of solid obstacles.
+const crossesCreek = (a: Vec, b: Vec, r: number) => creekBanks.some((o) => crossesBox(a, b, o, r))
 
 // Deterministic movement scripts. No inventory or position writes,
 // shortcuts, forced deliveries or time acceleration inside the simulation.
@@ -196,6 +201,8 @@ export class Expedition {
 
   *go(id: string, to: Vec, look: Vec = to, tolerance = 0.27, r = 0.36): Script {
     const p = this.s.players[id]
+    const direct = (q: Vec) =>
+      !crossesCreek(p, q, r) && clear(p, q, undefined, this.s, undefined, r)
     let path: Vec[] = []
     let steps = 0,
       previous = { x: p.x, z: p.z },
@@ -213,12 +220,12 @@ export class Expedition {
             JSON.stringify({ id, day: this.s.day, at: [p.x, p.z], to, path: path.slice(0, 4) }),
         )
       if (!path.length || stuck > 6) {
-        path = clear(p, to, undefined, this.s, undefined, r) ? [to] : [...pathTo(p, to, r), to]
+        path = direct(to) ? [to] : [...pathTo(p, to, r, crossesCreek), to]
         stuck = 0
       }
       if (steps % 6 === 1) {
         for (let j = path.length - 1; j > 0; j--)
-          if (clear(p, path[j], undefined, this.s, undefined, r)) {
+          if (direct(path[j])) {
             path.splice(0, j)
             break
           }

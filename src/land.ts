@@ -28,7 +28,7 @@ import {
   berry,
   limits,
 } from './game/yard.ts'
-import { elevation, trailDistance } from './game/terrain.ts'
+import { elevation, groundElevation, trailDistance } from './game/terrain.ts'
 import type { Elf } from './game/player.ts'
 import type { World } from './game/world.ts'
 
@@ -521,6 +521,7 @@ export function landscape(scene: T.Scene, m: Models, atlas: ReturnType<typeof sp
       put('HollySprig', x, elevation(x, z) - 0.03, z, 1.06, 1)
     }
   }
+  // Keep scattered stones on the bed, below any opening in the ice.
   for (let i = 0; i < 720; i++) {
     const x = r() * 137 - 68.5,
       z = r() * 102 - 98
@@ -529,7 +530,7 @@ export function landscape(scene: T.Scene, m: Models, atlas: ReturnType<typeof sp
     put(
       'Pebble',
       x,
-      elevation(x, z) - 0.117,
+      groundElevation(x, z) - 0.117,
       z,
       [size, size * 0.97, size],
       r() * 6,

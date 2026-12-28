@@ -1,4 +1,4 @@
-import { pond } from './terrain.ts'
+import { bridge, creek, pond } from './terrain.ts'
 import type { Vec } from './geometry.ts'
 import type { Elf } from './player.ts'
 import type { World } from './world.ts'
@@ -36,13 +36,27 @@ export function iceEdge(x: number, z: number) {
   )
 }
 export const onPond = (x: number, z: number) => (x - pond.x) ** 2 + (z - pond.z) ** 2 <= pond.r ** 2
-export const onIce = (x: number, z: number) => onPond(x, z) || iceEdge(x, z) <= 0
+export const onIce = (x: number, z: number) => !!weakIce(x, z) || iceEdge(x, z) <= 0
 
 // The rim only breaks once. Each plunge has its own time and occupant.
 export type IceHole = Vec & { openedAt: number; at: number; victim: string }
-export const sheets = ['fen'] as const
+export const sheets = ['fen', 'hollowNorth', 'hollowSouth'] as const
 export type Sheet = (typeof sheets)[number]
 export type IceHoles = Partial<Record<Sheet, IceHole>>
+
+export function weakIce(x: number, z: number): Sheet | undefined {
+  if (onPond(x, z)) return 'fen'
+  const dz = z - creek.z
+  if (Math.abs(x - creek.x) <= creek.w && Math.abs(dz) > bridge.d && Math.abs(dz) <= creek.d)
+    return dz < 0 ? 'hollowNorth' : 'hollowSouth'
+}
+
+// Actors can approach from dry ground. The bridge separates the two
+// stretches of creek, and the fen is on the other side of the valley.
+export function nearbyHole(s: World, p: Vec) {
+  return s.iceHoles[p.x > 0 ? 'fen' : p.z < bridge.z ? 'hollowNorth' : 'hollowSouth']
+}
+
 export function occupiedHole(s: { iceHoles: IceHoles }, id: string) {
   for (const sheet of sheets) {
     const hole = s.iceHoles[sheet]

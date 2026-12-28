@@ -9,7 +9,7 @@ import type { Elf } from './game/player.ts'
 import type { World } from './game/world.ts'
 import { clear } from './game/movement.ts'
 import { slipPose } from './stride.ts'
-import { freezing } from './game/ice.ts'
+import { freezing, nearbyHole } from './game/ice.ts'
 
 // Cut through foreground timber during a close fight in the narrow
 // sled lane. Leave ordinary camera collision and the aiming ray alone.
@@ -224,7 +224,7 @@ export class Follow {
       extra < 0.011
     ) {
       // Keep the exposed water visible past the hat, even after a rescue.
-      const hole = state.iceHoles.fen
+      const hole = nearbyHole(state, p)
       if (hole) shoulder(hole, 2.1, 4)
       for (const q of state.enemies) {
         if (

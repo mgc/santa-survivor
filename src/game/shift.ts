@@ -12,7 +12,7 @@ import {
 } from './duel.ts'
 import { minAngle, maxAngle, trackCrow } from './bow.ts'
 import { Felling } from './felling.ts'
-import { breakIce } from './fen.ts'
+import { breakIce } from './ice-rescue.ts'
 import { occupiedHole } from './ice.ts'
 import { angle, clamp, diff } from './geometry.ts'
 import { stationAt, updateRevive, use } from './interaction.ts'

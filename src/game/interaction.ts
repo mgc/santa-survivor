@@ -1,5 +1,5 @@
 import { canChop, chopTimber } from './felling.ts'
-import { pullOut } from './fen.ts'
+import { pullOut } from './ice-rescue.ts'
 import { freezing, occupiedHole } from './ice.ts'
 import { timberTarget, timberById } from './timber.ts'
 import { bearing, dist, type Vec } from './geometry.ts'

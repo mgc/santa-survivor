@@ -9,13 +9,14 @@ import {
   groundElevation,
   nearPond,
   pond,
+  surfaceHeight,
   trailDistance,
   tileTrails,
   onBridge,
   onDeck,
   bridge,
 } from './game/terrain.ts'
-import { nearby } from './game/yard.ts'
+import { creekBanks, nearby } from './game/yard.ts'
 import { iceEdge, nearIce } from './game/ice.ts'
 import { lampShader } from './lamp-light.ts'
 import { frostMap, glaze, polish, iceLight } from './ice-light.ts'
@@ -31,6 +32,9 @@ function drifts(x: number, z: number, paths?: ReturnType<typeof tileTrails>) {
     drift = 0
   if (nearPond(x, z)) {
     const shore = Math.max(0, Math.hypot(x - pond.x, z - pond.z) - pond.r)
+    occlusion = Math.max(0, 1 - shore * 0.53) ** 2.73
+  } else if (Math.abs(x - bridge.x) < 7 && Math.abs(z - bridge.z) < 20) {
+    const shore = Math.max(0, Math.min(gap({ x, z }, creekBanks[0]), gap({ x, z }, creekBanks[1])))
     occlusion = Math.max(0, 1 - shore * 0.53) ** 2.73
   }
   for (const o of nearby(x, z)) {
@@ -86,8 +90,7 @@ function drifts(x: number, z: number, paths?: ReturnType<typeof tileTrails>) {
 }
 export function snowHeight(x: number, z: number) {
   if (onDeck(x, z) || onBridge(x, z)) return elevation(x, z)
-  const h = drifts(x, z).h
-  return nearPond(x, z) ? Math.max(pond.h, h) : h
+  return surfaceHeight(x, z, drifts(x, z).h)
 }
 
 // A fixed 144-metre square shares its exact UV mapping with tracks.ts.

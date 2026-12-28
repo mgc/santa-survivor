@@ -1,6 +1,5 @@
 import * as T from 'three'
 import { ice, type IceHole } from './game/ice.ts'
-import { pond } from './game/terrain.ts'
 
 const radius = ice.holeRadius
 const point = (a: number, r: number, y: number) =>
@@ -57,7 +56,12 @@ function fracture() {
 
 // All pieces use the room clock. A late observer sees the settled ice
 // immediately, without replaying the splash or simulating debris.
-export function fenIce(scene: T.Scene, water: T.ShaderMaterial, opening: T.Vector4) {
+export function brokenIce(
+  scene: T.Scene,
+  water: T.ShaderMaterial,
+  opening: T.Vector4,
+  height: number,
+) {
   const group = new T.Group()
   const rim = fracture()
   const pool = new T.Mesh(new T.CircleGeometry(radius + 0.08, 32), water)
@@ -69,7 +73,8 @@ export function fenIce(scene: T.Scene, water: T.ShaderMaterial, opening: T.Vecto
     38,
   )
   const piece = new T.Object3D()
-  chunks.frustumCulled = false
+  // Include the highest splash, even if a peer first sees settled chips.
+  chunks.boundingSphere = new T.Sphere(new T.Vector3(), 2.25)
   group.add(pool, rim, chunks)
   group.visible = false
   scene.add(group)
@@ -84,7 +89,7 @@ export function fenIce(scene: T.Scene, water: T.ShaderMaterial, opening: T.Vecto
     const t = age * 0.001
     const splash = Math.max(0, now - hole.at) * 0.001
     opening.set(hole.x, hole.z, radius * open, splash)
-    group.position.set(hole.x, pond.h, hole.z)
+    group.position.set(hole.x, height, hole.z)
     group.scale.set(open, 1, open)
     rim.material.color.setRGB(0.26 + 0.74 * light, 0.42 + 0.58 * light, 0.66 + 0.34 * light)
     let count = 0

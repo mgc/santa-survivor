@@ -26,7 +26,7 @@ export type Elf = Vec & {
   sled: number // id of sled riding/pushing, 0 otherwise
   pushing: boolean
   iceSteps: number
-  slip: { at: number; riseAt?: number; pond?: Vec } | null
+  slip: { at: number; riseAt?: number; water?: Vec } | null
   iceExit: (Vec & { at: number }) | null
   // Short-lived cues follow player motion and never affect an interaction timer.
   activity?: { at: number; kind: 'deliver' | 'work' | 'blocked' }

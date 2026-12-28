@@ -17,7 +17,7 @@ import * as T from 'three'
 import { spawn } from './game/yard.ts'
 import { live, online, projectiles, type World } from './game/world.ts'
 import type { Guide } from './client/guide.ts'
-import { freezing } from './game/ice.ts'
+import { freezing, nearbyHole } from './game/ice.ts'
 import type { Elf } from './game/player.ts'
 import { elevation } from './game/terrain.ts'
 import { Models } from './models.ts'
@@ -198,7 +198,7 @@ export async function build(
           item?.kind === 'shotgun' && now - p.fireAt < 380
             ? s.flashes.findLast((f) => f.spread && f.at === p.fireAt && f.victimId === p.id)?.spread
             : undefined,
-          !cinema ? s.iceHoles.fen : null,
+          !cinema ? nearbyHole(s, p) : null,
         )
         rig.face?.apply(perform[p.i](s, p, actors, now))
         if (item && item.kind !== 'bow') props.inHand(item, rig.load)

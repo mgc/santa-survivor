@@ -1,4 +1,4 @@
-// Two independent workers walk into the pond from the wisp bank.
+// Two independent workers walk onto the pond or the creek from the bank.
 // Only the starting positions are staged. The crossing uses real keys.
 import { browserGame } from './browser-game.mjs'
 import {
@@ -16,8 +16,15 @@ import {
   sleep,
   until,
 } from './driver.mjs'
-import { pond } from '../src/game/terrain.ts'
-import { freezing, onPond } from '../src/game/ice.ts'
+import { bridge, creek, pond } from '../src/game/terrain.ts'
+import { freezing, onPond, sheets, weakIce } from '../src/game/ice.ts'
+
+const sheet = process.argv[2] ?? 'fen'
+assert(sheets.includes(sheet))
+const hollow = sheet !== 'fen'
+const origin = hollow ? creek : pond
+const side = sheet === 'hollowNorth' ? -1 : 1
+const heading = side < 0 ? Math.PI : 0
 
 const game = await browserGame({ staged: true })
 const d = await driver(game, {
@@ -26,8 +33,9 @@ const d = await driver(game, {
 })
 const { crew, room } = d
 async function place(a, dx, dz, yaw, pitch) {
-  const x = pond.x + dx,
-    z = pond.z + dz
+  const x = origin.x + side * dx,
+    z = origin.z + side * dz
+  if (side < 0) yaw -= Math.PI
   room.pose(a.i, x, z, yaw)
   await until(() => dist(a.p, { x, z }) < 0.12)
   await sleep(200)
@@ -38,7 +46,10 @@ try {
   const pair = await d.pair()
   const [helper, victim] = process.env.FEN_HOST ? [...pair].reverse() : pair
   await ready(crew)
-  await Promise.all([place(helper, -2.9, 6.42, 0.48, 57), place(victim, 0, 8, 0, 64)])
+  await Promise.all([
+    place(helper, hollow ? -1.45 : -2.9, hollow ? creek.d + 0.65 : 6.42, hollow ? 0.31 : 0.48, 57),
+    place(victim, 0, hollow ? creek.d + 2.15 : 8, 0, 64),
+  ])
   for (const a of crew)
     if ((await a.page.isVisible('#guide')) || (await a.page.isVisible('#lesson'))) await key(a, 'j')
   await Promise.all(
@@ -55,8 +66,9 @@ try {
     5000,
     'first slip opens a hole',
   )
-  const hole = victim.s.iceHoles.fen
-  assert(onPond(hole.x, hole.z))
+  const hole = victim.s.iceHoles[sheet]
+  assert.equal(weakIce(hole.x, hole.z), sheet)
+  assert.deepEqual(Object.keys(victim.s.iceHoles), [sheet])
   await sleep(330)
   await shots(crew, 'break')
   await keys(victim, 'w')
@@ -99,7 +111,7 @@ try {
   await shots(crew, 'pull')
   await agree(
     crew,
-    (a) => a.s.players[victim.id].hp === 50 && !a.s.iceHoles.fen.victim,
+    (a) => a.s.players[victim.id].hp === 50 && !a.s.iceHoles[sheet].victim,
     3800,
     'pulled out',
   )
@@ -109,7 +121,7 @@ try {
   await shots(crew, 'rescued')
   for (const a of crew) {
     assert(dist(a.s.players[victim.id], victim.p.iceExit) < 0.1)
-    assert.equal(a.s.iceHoles.fen.openedAt, hole.at)
+    assert.equal(a.s.iceHoles[sheet].openedAt, hole.at)
   }
   // The rescuer can step straight into the same hole, with the first
   // victim now in a position to pull them out.
@@ -120,7 +132,7 @@ try {
   await sleep(295)
   await shots(crew, 'splash')
   for (const a of crew) {
-    const repeat = a.s.iceHoles.fen
+    const repeat = a.s.iceHoles[sheet]
     assert(repeat.at > hole.at && repeat.openedAt === hole.at && !dist(repeat, hole))
     assert(!a.s.players[helper.id].hp && a.s.players[victim.id].hp === 50)
   }
@@ -131,22 +143,27 @@ try {
   await shots(crew, 'return')
   await agree(
     crew,
-    (a) => a.s.players[helper.id].hp === 50 && !a.s.iceHoles.fen.victim,
+    (a) => a.s.players[helper.id].hp === 50 && !a.s.iceHoles[sheet].victim,
     3200,
     'rescuer freed',
   )
   await keys(victim)
   await sleep(1250)
   await shots(crew, 'open')
-  await look(victim, 0, -70)
+  await look(victim, heading, -70)
   await keys(victim, 'w')
   await agree(crew, (a) => a.s.players[victim.id].slip, 5600, 'later falls stay on ice')
   await sleep(320)
   await shots(crew, 'slide')
-  await until(() => victim.p.z < pond.z - 6.1 && !victim.p.slip)
+  const arrived = (p) => (hollow ? Math.abs(p.z - bridge.z) < bridge.d + 0.5 : p.z < pond.z - 6.1)
+  await until(() => arrived(victim.p) && !victim.p.slip, 5400, 'reach the railing or the far bank')
   await keys(victim)
-  await agree(crew, (a) => !onPond(a.s.players[victim.id].x, a.s.players[victim.id].z))
+  await agree(crew, (a) => arrived(a.s.players[victim.id]))
   for (const a of crew) {
+    const p = a.s.players[victim.id]
+    if (hollow) assert((p.z - bridge.z) * side > bridge.d, 'stopped outside the stone rail')
+    else assert(!onPond(p.x, p.z))
+    assert(!a.s.iceHoles[sheet].victim && a.s.iceHoles[sheet].openedAt === hole.at)
     const events = await a.page.evaluate(async () => (await window.readAudio()).events)
     const splashes = events.filter((e) => e.name === 'ice-break')
     assert.equal(splashes.length, 2)
@@ -154,10 +171,18 @@ try {
     assert(events.some((e) => e.name === 'wallop'))
   }
   assert.deepEqual(d.errors, [])
-  await save('fen', { helper: helper.p.name, victim: victim.p.name, audio, errors: d.errors })
+  await save('fen', {
+    sheet,
+    helper: helper.p.name,
+    victim: victim.p.name,
+    audio,
+    errors: d.errors,
+  })
   await d.finishVideo()
   console.log(
-    helper.p.name +
+    sheet +
+      ' · ' +
+      helper.p.name +
       ' rescued ' +
       victim.p.name +
       ' and fell in the same hole. Both browsers saw the second rescue and crossing.',

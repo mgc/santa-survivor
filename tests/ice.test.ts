@@ -5,11 +5,19 @@ import { beforeStep, MotionStream } from '../src/coop/motion.ts'
 import { spawnEnemy } from '../src/game/combat.ts'
 import { hurt } from '../src/game/damage.ts'
 import { dist, type Vec } from '../src/game/geometry.ts'
-import { freezing, ice, icePatches, onIce, onPond } from '../src/game/ice.ts'
+import { freezing, ice, icePatches, onIce, onPond, weakIce } from '../src/game/ice.ts'
 import { target } from '../src/game/interaction.ts'
 import { free, speed } from '../src/game/movement.ts'
 import { stepLength, tune } from '../src/game/rules.ts'
-import { elevation, groundElevation, pond } from '../src/game/terrain.ts'
+import {
+  bridge,
+  bridgeRise,
+  creek,
+  creekRocks,
+  elevation,
+  groundElevation,
+  pond,
+} from '../src/game/terrain.ts'
 import { cabin, spawn, wood } from '../src/game/yard.ts'
 import type { Sled } from '../src/game/world.ts'
 import { snowHeight } from '../src/snow.ts'
@@ -59,6 +67,95 @@ test('the fen is level and walkable above the original submerged basin', () => {
         assert.equal(snowHeight(x, z), pond.h)
       }
     }
+  }
+})
+
+test('the two halves of the Hollow creek are level below a safe bridge with solid rails', () => {
+  const t = new Trial()
+  for (const side of [-1, 1]) {
+    for (let dz = 3.25; dz <= 13; dz += 0.25) {
+      for (let dx = -3.25; dx <= 3.25; dx += 0.25) {
+        const x = bridge.x + dx,
+          z = bridge.z + side * dz
+        assert.equal(weakIce(x, z), side < 0 ? 'hollowNorth' : 'hollowSouth')
+        assert(onIce(x, z) && free({ x, z }, tune.radius))
+        assert(groundElevation(x, z) < creek.h - 0.1)
+        assert.equal(elevation(x, z), creek.h)
+        assert.equal(snowHeight(x, z), creek.h)
+      }
+    }
+    const p = t.by('a', bridge, 0, 0)
+    assert.equal(elevation(p.x, p.z), bridgeRise(p.x))
+    assert(!onIce(p.x, p.z))
+    travel(t, 0, 35, side)
+    assert(Math.abs(p.z - bridge.z) < bridge.d && p.iceSteps === 0)
+    t.by('a', bridge, side * 6, 0)
+    travel(t, -side, 76)
+    assert((bridge.x - p.x) * side > bridge.w && !p.slip && p.hp === 100)
+  }
+  assert.deepEqual(t.s.iceHoles, {})
+})
+
+test('the fen and both banks break independently, including for a crew joining mid-rescue', () => {
+  const t = new Trial(6)
+  const peer = replica(t.game)
+  for (const p of [t.by('a', pond, 0, 2), t.by('b', creek, 0, -9), t.by('c', creek, 0, 9)]) {
+    p.iceSteps = ice.steps - 0.01
+    p.vx = 5
+  }
+  t.step(7)
+  const { fen, hollowNorth: north, hollowSouth: south } = t.s.iceHoles
+  assert(fen && north && south)
+  assert.equal(north.openedAt, south.openedAt)
+  assert.equal(fen.openedAt, north.openedAt)
+  for (const s of [t.s, peer.sync(), peer.join()]) {
+    assert.deepEqual(
+      [s.iceHoles.fen?.victim, s.iceHoles.hollowNorth?.victim, s.iceHoles.hollowSouth?.victim],
+      ['a', 'b', 'c'],
+    )
+    for (const id of ['a', 'b', 'c']) assert(freezing(s, id) && !s.players[id].hp)
+  }
+  t.by('e', north, 0, 1.4)
+  t.holdE('e')
+  assert(t.b.hp === 50 && !north.victim)
+  assert(freezing(t.s, 'a') && freezing(t.s, 'c'))
+  t.by('d', fen)
+  t.holdE('d')
+  t.by('a', north, 0, 0)
+  t.step()
+  for (const s of [peer.sync(), peer.join()]) {
+    assert.equal(s.iceHoles.fen?.victim, '')
+    assert.equal(s.iceHoles.hollowNorth?.victim, 'a')
+    assert.equal(s.iceHoles.hollowSouth?.victim, 'c')
+    assert.equal(s.iceHoles.hollowNorth?.openedAt, fen.openedAt)
+    assert(freezing(s, 'a') && !dist(s.players.a, north) && s.players.b.hp === 50)
+  }
+  t.holdE('e')
+  t.by('f', south)
+  t.holdE('f')
+  assert(Object.values(t.s.iceHoles).every((hole) => !hole.victim))
+  t.next()
+  for (const s of [t.s, peer.sync(), peer.join()]) assert.deepEqual(s.iceHoles, {})
+})
+
+test('a break beside the bridge or a snow cap leaves a reachable opening on the ice', () => {
+  for (const [dx, dz] of [[0, 3.25], [0, -3.25], [3.27, -12.93], [-3.27, 12.93], ...creekRocks]) {
+    const t = new Trial()
+    const p = t.by('a', creek, dx, dz)
+    p.iceSteps = ice.steps - 0.01
+    p.vz = -Math.sign(dz) * 5
+    t.step(7)
+    const hole = t.s.iceHoles[dz < 0 ? 'hollowNorth' : 'hollowSouth']
+    assert(hole && freezing(t.s, 'a'))
+    assert(Math.abs(hole.x - creek.x) + ice.holeRadius <= creek.w + 1e-6)
+    assert(Math.abs(hole.z - creek.z) + ice.holeRadius <= creek.d + 1e-6)
+    assert(Math.abs(hole.z - creek.z) - ice.holeRadius > bridge.d)
+    for (const [x, z, r] of creekRocks)
+      assert(Math.hypot(hole.x - creek.x - x, hole.z - creek.z - z) >= r + ice.holeRadius - 1e-6)
+    const helper = t.by('b', hole, 0, 1.45 * Math.sign(dz))
+    assert(free(helper, tune.radius))
+    t.holdE('b')
+    assert(p.hp === 50 && free(p, tune.radius) && dist(p, hole) > ice.holeRadius)
   }
 })
 
@@ -216,7 +313,7 @@ test('a slightly earlier guest slip wins even when the host sees their own fall 
   host.step(2)
   assert(host.a.slip && !host.b.slip)
   const msg = new MotionStream().frame(guest.game, 'b', before)
-  assert(msg?.pose?.slip?.pond && msg.pose.slip.at < host.a.slip.at)
+  assert(msg?.pose?.slip?.water && msg.pose.slip.at < host.a.slip.at)
   new MotionStream().receive(host.game, msg, 'a')
   host.step(6)
   assert(freezing(host.s, 'b') && host.a.hp === 100 && host.a.slip)
@@ -229,7 +326,7 @@ test('a slip that coasts over the bank breaks the ice within reach of dry snow',
   p.iceSteps = ice.steps - 0.01
   p.vz = 5
   t.step(2)
-  assert(p.slip?.pond && !onPond(p.x, p.z))
+  assert(p.slip?.water && !onPond(p.x, p.z))
   t.step(5)
   const hole = t.s.iceHoles.fen
   assert(hole && freezing(t.s, 'a'))

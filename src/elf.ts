@@ -14,7 +14,7 @@ import { bearing, clamp, diff, dist } from './game/geometry.ts'
 import { tune } from './game/rules.ts'
 import { wrap } from './game/yard.ts'
 import type { Fold } from './game/world.ts'
-import { elevation, onBridge, onDeck, pond } from './game/terrain.ts'
+import { bridge, elevation, onBridge, onDeck, pond } from './game/terrain.ts'
 import { onIce, type IceHole } from './game/ice.ts'
 import { snowHeight } from './snow.ts'
 import { canStow, isToy, type Item } from './game/items.ts'
@@ -112,7 +112,7 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
       logLift = 0,
       bowShot?: Arrow,
       spray?: Spread,
-      fen?: IceHole | null,
+      hole?: IceHole | null,
     ) {
       const cheering = victoryAge !== null
       // Stagger the first two leaps, with a bent knee and the other foot
@@ -123,7 +123,7 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
       const hop = Math.max(0, flight * (takeoff - 0.5 * tune.gravity * flight))
       const spring = cheering ? Math.min(1, hop * 2) : 0
       const riding = !!p.sled && !p.pushing
-      const trappedInIce = fen?.victim === p.id
+      const trappedInIce = hole?.victim === p.id
       const downed = !p.hp && !trappedInIce
       const fall = defeatAge === undefined ? 0 : T.MathUtils.smoothstep(defeatAge, 0, 0.673)
       const { down: seated, kick, push, brace: balance, tilt } = slipPose(p, now)
@@ -152,12 +152,12 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
       const smooth = T.MathUtils.smoothstep
       const wetAge = now - p.hitAt
       const pulling = p.iceExit ? smooth(now - p.iceExit.at, 0, 410) : 0
-      const wet = fen && (trappedInIce || p.iceExit) ? 1 - pulling : 0
+      const wet = hole && (trappedInIce || p.iceExit) ? 1 - pulling : 0
       const dip = wet * smooth(wetAge, 0, 275)
       const shiver = dip * Math.sin(time * 43) * (0.6 + 0.4 * Math.sin(time * 4))
-      if (fen && wet) {
-        at.x = mix(fen.x, at.x, pulling)
-        at.z = mix(fen.z, at.z, pulling)
+      if (hole && wet) {
+        at.x = mix(hole.x, at.x, pulling)
+        at.z = mix(hole.z, at.z, pulling)
         at.y -=
           dip * (0.934 + 0.245 * (1 - smooth(wetAge, 275, 630)) + 0.031 * Math.sin(time * 4.2))
       }
@@ -203,7 +203,7 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
       // short of the edge. Follow the elf actually holding the rescue.
       const helper = wet ? people.find((q) => q.revive?.id === p.id) : undefined
       const grab = helper?.revive ? smooth(now - helper.revive.at, 0, 180) * wet : 0
-      const tug = fen && p.revive?.id === fen.victim ? helping : 0
+      const tug = hole && p.revive?.id === hole.victim ? helping : 0
       const trapBrace =
         freeToBend && p.trap
           ? smooth(now - p.trap.until + tune.trapHold, 160, 485) *
@@ -298,7 +298,10 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
         ? mix(cap.mesh.rotation.y, people.length > 1 ? 0.38 + (index % 3) * 0.05 : 0, ease(dt, 9))
         : 0
       const toward = wet
-        ? bearing(p, helper ?? (partner && dist(p, partner) < 6 ? partner : pond))
+        ? bearing(
+            p,
+            helper ?? (partner && dist(p, partner) < 6 ? partner : p.x < 0 ? bridge : pond),
+          )
         : target
       const error = diff(p.slip ? p.face : toward, yaw)
       // The passenger can still turn to shoot. Only the pusher stays
@@ -656,8 +659,8 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
           hand.z -= 0.34 * push
         }
         if (hit && !p.pushing && !nock) hand.y += hit * 0.27
-        if (tug && fen && (!carrying || (tool && d < 0)))
-          hand.lerp(new V(0.193 * d, 0.45, -0.55 * dist(p, fen)), tug)
+        if (tug && hole && (!carrying || (tool && d < 0)))
+          hand.lerp(new V(0.193 * d, 0.45, -0.55 * dist(p, hole)), tug)
         if (wet) {
           const flail = 1 - smooth(wetAge, 205, 575)
           hand.lerp(

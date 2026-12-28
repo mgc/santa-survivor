@@ -127,7 +127,7 @@ On the separate arrow keys, **←** attacks, **→** snatches, **↑** opens the
 
 Watch for two blue patches of ice in the yard, one in the southwest corner and one by the workshop. After about three steps your elf slips and slides on their seat. **Hold a movement key to get up** and take a few more steps. You keep your health and whatever you’re carrying. Aim a sled before you reach the ice, since it coasts a long way. Enemies can skid past you, too.
 
-**Listen for creaking at Wisp Fen.** The first elf to slip on the frozen pond each day breaks through the ice. They drop what they’re holding and freeze in place. A teammate must get close and **hold E** to pull them out with half health. The hole stays open until dawn. Anyone who steps or slides into it needs another rescue. Steer around it or jump clear.
+**Listen for creaking at Wisp Fen and Holly Hollow.** The pond and each side of the creek by the bridge can break once a day. The first elf to slip on each sheet falls through, drops what they’re holding and freezes in place. Get close and **hold E** to pull them out with half health. The cracks and the hole stay until dawn. Anyone who steps or slides into the opening needs another rescue. Steer around it, jump clear or take the bridge.
 
 The lobby plays quiet music over forest sounds. If your browser pauses audio, click **Enable sound** or press a key. A bell marks a new arrival and a higher note marks a ready vote. Listen for the wolf pack at dusk. Music enters briefly at dawn, rises as the bell approaches, softens during Dream Upgrades and swells with Santa’s attacks. Most of a shift leaves room for the wind, falling snow, bird calls and workshop sounds. See the [field recordings and music credits](../THIRD_PARTY.md).
 
@@ -221,6 +221,7 @@ Run `pnpm build` before these suites. They use Playwright Chromium, Xvfb, xauth 
 | `pnpm test:details` | Inspect snowshoes in motion, the fixed canopy, the mill’s animated tank, stacked cargo, hand placement and ramming a barrel from both sled positions |
 | `pnpm test:ice` | Check two falls and recoveries, the movement prompt and landing sounds, a loaded sled coasting across the yard and a wolf sliding through a bite in two browsers |
 | `pnpm test:fen` | Check creaking ice, the break, an interrupted rescue, a second plunge into the same hole and the crossing in two browsers. Set `FEN_HOST=1` to swap roles |
+| `pnpm test:hollow` | Repeat both rescues north and south of the bridge, swap player roles and check the stone rails |
 | `pnpm test:workshop` | Two browsers share difficulty, compete for an emerging toy, hear the paper folding, swap tools with a full belt and chop a small tree for sticks |
 | `pnpm test:folding` · `pnpm test:aftermath` | Wrapping from both sides, scissors, teammate pickup, defeats on different terrain, late joins and replay |
 | `pnpm test:mill-sound` | Listen from two locations, help a running job and verify the machine falls silent. Uses FFmpeg and ffprobe to index the recording and check its streams |
