@@ -1,5 +1,6 @@
 import { tune } from '../game/rules.ts'
 import type { World } from '../game/world.ts'
+import { padBindings, withDown } from './gamepad.ts'
 
 // Give A/D a finer angle with W or S on a sled. Normalize before
 // sending so the worker's per-axis clamp never changes the trim angle.
@@ -7,10 +8,11 @@ export function movement(yaw: number, f: number, r: number, sled: boolean, coast
   const s = Math.sin(yaw),
     c = Math.cos(yaw)
   if (sled && f && r) {
+    const throttle = Math.min(1, Math.hypot(f, r))
     r *= tune.sledTrim
     const length = Math.hypot(f, r)
-    f /= length
-    r /= length
+    f = (f * throttle) / length
+    r = (r * throttle) / length
   }
   const input = { x: f * s + r * c, z: r * s - f * c, yaw }
   return sled && coast ? { ...input, coast: true } : input
@@ -18,7 +20,7 @@ export function movement(yaw: number, f: number, r: number, sled: boolean, coast
 
 // Use physical keys. With Num Lock off the same keys report names such
 // as End, Clear or Delete, but their KeyboardEvent.code stays the same.
-const pad = new Map<string, string>([
+const keypad = new Map<string, string>([
   ['Numpad5', 'KeyW'],
   ['Numpad1', 'KeyA'],
   ['Numpad2', 'KeyS'],
@@ -44,26 +46,31 @@ const shortcuts = new Map([
   ['ArrowDown', 'KeyJ'],
   ['ArrowLeft', 'KeyC'],
 ])
-const replaced = new Set([...pad.values(), 'ShiftRight'])
-const preference = 'santa-survivor:left-handed-numpad'
-export let numpad = false
+const replaced = new Set([...keypad.values(), 'ShiftRight'])
+const preference = 'santa-survivor:controls'
+export const layouts = ['WASD', 'Numpad', 'Controller'] as const
+type Layout = (typeof layouts)[number]
+export let layout: Layout = 'WASD'
 try {
-  numpad = localStorage.getItem(preference) === 'true'
+  const saved = localStorage.getItem(preference)
+  layout =
+    layouts.find((name) => name === saved) ??
+    (localStorage.getItem('santa-survivor:left-handed-numpad') === 'true' ? 'Numpad' : 'WASD')
 } catch {
-  // Storage may be disabled. The switch still works for this page.
+  // Storage may be disabled. The selector still works for this page.
 }
 
-export function setNumpad(enabled: boolean) {
-  numpad = enabled
+export function setLayout(next: Layout) {
+  layout = next
   try {
-    localStorage.setItem(preference, String(enabled))
+    localStorage.setItem(preference, next)
   } catch {
     // Keep the in-memory preference.
   }
 }
 
 export function inputCode(physical: string, drill?: World['drill']) {
-  if (!numpad) return physical
+  if (layout !== 'Numpad') return physical
   // Practice uses arrows to browse enemies, digits for kits and R to retry.
   if (drill) {
     if (physical === 'NumpadEnter') return 'Enter'
@@ -72,7 +79,7 @@ export function inputCode(physical: string, drill?: World['drill']) {
     if (drill !== 'live' && physical.startsWith('Arrow')) return physical
   }
   const code = physical === 'NumpadComma' ? 'NumpadDecimal' : physical
-  return pad.get(code) ?? shortcuts.get(code) ?? (replaced.has(code) ? '' : code)
+  return keypad.get(code) ?? shortcuts.get(code) ?? (replaced.has(code) ? '' : code)
 }
 
 const symbols: Record<string, string> = {
@@ -88,19 +95,47 @@ const symbols: Record<string, string> = {
   ArrowLeft: '←',
 }
 const labels = new Map<string, string>()
-for (const [physical, action] of [...pad, ...shortcuts]) {
-  const name = action === 'ShiftLeft' ? 'Shift' : action.replace(/^(Key|Digit)/, '')
+const actionName = (action: string) =>
+  action === 'ShiftLeft' ? 'Shift' : action.replace(/^(Key|Digit)/, '')
+for (const [physical, action] of [...keypad, ...shortcuts]) {
+  const name = actionName(action)
   const symbol = symbols[physical] ?? physical.slice(-1)
   labels.set(name, physical.startsWith('Numpad') ? 'Num ' + symbol : symbol)
 }
 labels.set('WASD', 'Num 5/1/2/3')
 labels.set('1–3', 'Num 7–9')
 
-export const keyName = (name: string) => (numpad ? (labels.get(name) ?? name) : name)
-export const beltNumber = (slot: number) => slot + (numpad ? 7 : 1)
+const buttons = new Map([
+  ['WASD', 'Left stick'],
+  ['W', 'LS ↑'],
+  ['A', 'LS ←'],
+  ['S', 'LS ↓'],
+  ['D', 'LS →'],
+  ['1–3', '← ↑ →'],
+])
+for (const [button, code] of Object.entries(padBindings)) buttons.set(actionName(code), button)
+for (const [button, code] of Object.entries(withDown))
+  buttons.set(actionName(code), '↓ + ' + button)
+buttons.set('RMB', buttons.get('Guard')!)
+buttons.set('Click', buttons.get('C')!)
+
+export function keyName(name: string) {
+  if (layout === 'Controller') return buttons.get(name) ?? name
+  if (layout === 'Numpad') return labels.get(name) ?? name
+  return name
+}
+export const beltNumber = (slot: number) =>
+  layout === 'Controller' ? keyName(String(slot + 1)) : slot + (layout === 'Numpad' ? 7 : 1)
 
 // Only for plain-text instructions. Counts, item names and markup are
 // independent of the selected layout.
 export function keyHint(text: string) {
-  return numpad ? text.replace(/\b(WASD|Shift|Space|Tab|[EXFQRGVJM])\b/g, keyName) : text
+  if (layout === 'Controller')
+    return text.replace(
+      /\b(Click or press C|Click|a click|WASD|Shift|Space|Tab|RMB|[EXFQRGVJMI])\b/g,
+      (name) => (name.includes('click') || name.startsWith('Click') ? keyName('C') : keyName(name)),
+    )
+  return layout === 'Numpad'
+    ? text.replace(/\b(WASD|Shift|Space|Tab|[EXFQRGVJM])\b/g, keyName)
+    : text
 }

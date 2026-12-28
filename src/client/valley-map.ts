@@ -216,9 +216,10 @@ export function movePins(root: HTMLElement, s: World, p: Elf, pinned?: Destinati
   }
   // Preview a destination before committing. The stock buttons are also
   // waypoints, so the party can inspect the nearest source of a material.
-  const hovered = root
-    .closest('#modal')
-    ?.querySelector<HTMLElement>('[data-pin]:hover, [data-pin]:focus-visible')
+  const modal = root.closest('#modal')
+  const hovered =
+    modal?.querySelector<HTMLElement>('[data-pin][data-pad-focus]') ??
+    modal?.querySelector<HTMLElement>('[data-pin]:hover, [data-pin]:focus-visible')
   const place = (hovered?.dataset.pin as Destination | undefined) ?? pinned
   const marker = root.querySelector<HTMLElement>('.map-target')!
   const goal = place ? destination(place, s, p) : undefined
@@ -234,7 +235,7 @@ export function movePins(root: HTMLElement, s: World, p: Elf, pinned?: Destinati
         target.high === 1 && p.jumpUntil > s.now && !p.on
           ? ' · ' + keyName('Space') + ' jump · ' + keyName('E') + ' pick'
           : online(s).length <= target.high
-            ? ' · I to invite'
+            ? ' · ' + keyName('I') + ' to invite'
             : ' · ' + keyName('Q') + ' lift · ' + keyName('E') + ' pick'
     else if (target.tool && p.hand?.kind !== target.tool) caption += ' · Bring ' + target.tool
     else if (

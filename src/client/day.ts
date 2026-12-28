@@ -8,7 +8,7 @@ import {
   kitchen,
 } from '../game/interior.ts'
 import { launch, draw, flight, arrowSpeed, trace, maxFlight, releasedArrow } from '../game/bow.ts'
-import { beltNumber, keyHint, keyName } from './keys.ts'
+import { beltNumber, keyHint, keyName, layout } from './keys.ts'
 import { recovery, melee, combatNear } from '../game/duel.ts'
 import { MathUtils, Vector3, type Camera } from 'three'
 import { crownFlight } from '../crown.ts'
@@ -192,7 +192,14 @@ function sledControls(s: World, p: Elf, sled: Sled) {
   if (p.sled) {
     return [
       p.pushing ? key('G', 'Release') : key('V', 'Dismount'),
-      driver(sled) === p.id ? key('WASD', 'Steer with mouse · ' + keyName('S') + ' brakes') : '',
+      driver(sled) === p.id
+        ? key(
+            'WASD',
+            layout === 'Controller'
+              ? 'Steer with right stick · Pull back to brake'
+              : 'Steer with mouse · ' + keyName('S') + ' brakes',
+          )
+        : '',
     ].filter(Boolean)
   }
   if (p.y || p.on || above(s, p)) return []
@@ -237,7 +244,7 @@ function directions(
   const use =
     weapon === 'bow'
       ? p.drawing
-        ? 'Release to shoot · RMB cancel'
+        ? keyHint('Release to shoot · RMB cancel')
         : 'Hold to draw'
       : site
         ? harvestLabel(site, s)
@@ -247,7 +254,14 @@ function directions(
             ? 'Throw snowball'
             : 'Attack'
   const hand = gear
-    ? line(weapon ? key('Click', 'or ' + key('C', use)) : '', key('1–3', 'Stow or swap'))
+    ? line(
+        weapon
+          ? layout === 'Controller'
+            ? key('C', use)
+            : key('Click', 'or ' + key('C', use))
+          : '',
+        key('1–3', 'Stow or swap'),
+      )
     : !h && !p.pushing && !stacked && p.pack.some(Boolean)
       ? line(key('1–3', 'Equip'))
       : ''
@@ -319,7 +333,11 @@ function directions(
     !opponent
       ? line(
           keyName('WASD') + ' move',
-          document.pointerLockElement ? 'Esc release' : 'Click to look',
+          layout === 'Controller'
+            ? 'Right stick look'
+            : document.pointerLockElement
+              ? 'Esc release'
+              : 'Click to look',
           key('E', 'Use'),
           key('Space', 'Jump'),
         )
@@ -384,10 +402,10 @@ function prompt(s: World, p: Elf, q: Target, paper: Finish, now: number) {
         n === 2
           ? enough
             ? `${keyName('Q')} · Lift a friend · Rider picks with ${keyName('E')}`
-            : 'Eat a hotdog to jump up or invite a friend with I'
+            : 'Eat a hotdog to jump up or invite a friend with ' + keyName('I')
           : enough
             ? `${keyName('Q')} · Stack ` + n + ` elves · Top elf picks with ${keyName('E')}`
-            : 'I · Invite more friends'
+            : keyName('I') + ' · Invite more friends'
       return '<span>Pinecone · ' + n + ' elves<small>' + hint + '</small></span>'
     }
   }
@@ -399,7 +417,7 @@ function prompt(s: World, p: Elf, q: Target, paper: Finish, now: number) {
           : '<span>Face the tree to chop</span>'
         : '<span>Face the vein to mine</span>'
     return (
-      '<kbd>Click</kbd><span>' +
+      `<kbd>${keyName('Click')}</kbd><span>` +
       q.label +
       '<small>' +
       remaining(s, q.patch) +
@@ -461,12 +479,12 @@ function prompt(s: World, p: Elf, q: Target, paper: Finish, now: number) {
       '<small>' +
       (q.cut
         ? s.timber[q.cut.id]
-          ? 'Click to ' +
+          ? keyHint('Click to ') +
             harvestLabel(q.cut, s).toLowerCase() +
             ' · ' +
             remaining(s, q.cut) +
             ' left · '
-          : 'Click to keep ' + (q.cut.tool === 'axe' ? 'chopping' : 'mining') + ' · '
+          : keyHint('Click to keep ') + (q.cut.tool === 'axe' ? 'chopping' : 'mining') + ' · '
         : q.patch
           ? remaining(s, q.patch) + ' left · '
           : '') +
@@ -522,7 +540,9 @@ function machine(s: World, p: Elf, now: number, atTable: boolean, q?: Target) {
           's</strong>' +
           bar(1 - (f.finish - now) / f.duration) +
           (boost && p.hand?.kind === 'scissors'
-            ? `<small class="punch">Click or ${keyName('C')} · ` + boost + '</small>'
+            ? `<small class="punch">${layout === 'Controller' ? '' : 'Click or '}${keyName('C')} · ` +
+              boost +
+              '</small>'
             : '<small>' +
               (owner?.connected ? owner.name : 'On the table') +
               ' · ' +
@@ -548,7 +568,9 @@ function machine(s: World, p: Elf, now: number, atTable: boolean, q?: Target) {
           (q?.kind === 'mill' && !q.menu ? ` · ${keyName('E')} to take` : ' at the chute') +
           '</small>'
         : boost && p.hand?.kind !== 'scissors'
-          ? `<small class="punch">Click or ${keyName('C')} · ` + boost + '</small>'
+          ? `<small class="punch">${layout === 'Controller' ? '' : 'Click or '}${keyName('C')} · ` +
+            boost +
+            '</small>'
           : s.owned.includes(recipes[r.kind].tool)
             ? '<small>Faster with ' + gearNames[recipes[r.kind].tool] + '</small>'
             : '<small>Runs on its own</small>')
@@ -891,7 +913,13 @@ export function dayView(camera: Camera, paper: { readonly current: Finish }) {
     if (q) html(tip, prompt(s, p, q, paper.current, now))
     else if (swing && isToolWeapon(p.hand?.kind)) {
       const hit = 'Swing ' + p.hand.kind + ('kind' in swing ? ' at ' + hostile[swing.kind] : '')
-      html(tip, '<kbd>Click</kbd><span>' + hit + `<small>or press ${keyName('C')}</small></span>`)
+      html(
+        tip,
+        `<kbd>${keyName('Click')}</kbd><span>` +
+          hit +
+          (layout === 'Controller' ? '' : `<small>or press ${keyName('C')}</small>`) +
+          '</span>',
+      )
     } else if (opponent) {
       html(tip, `<kbd>${keyName('F')}</kbd><span>` + strikeLabel(opponent) + '</span>')
     }

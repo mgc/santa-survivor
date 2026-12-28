@@ -1,4 +1,5 @@
-import { keyHint, keyName, numpad, setNumpad } from './keys.ts'
+import { keyHint, keyName, layout, layouts, setLayout } from './keys.ts'
+import { controller } from './gamepad.ts'
 import { designs } from '../game/designs.ts'
 import { stationAt, type Station } from '../game/interaction.ts'
 import {
@@ -164,7 +165,7 @@ function siegeBook(s: World) {
     '<div class="order-book"><h3>Hold the workshop</h3>' +
     '<p class="small">Santa retreats at ' +
     s.retreat +
-    ` HP. Slap with ${keyName('F')}. Click or press ${keyName('C')} to swing an axe or use a weapon.</p>` +
+    ` HP. Slap with ${keyName('F')}. ${layout === 'Controller' ? 'Press' : 'Click or press'} ${keyName('C')} to swing an axe or use a weapon.</p>` +
     `<h3>Read his attacks</h3><p class="small">${warning} Back away from his swing. Jump with ${keyName('Space')} at the stomp. Run clear of the coal.</p>` +
     `<h3>Fight together</h3><p class="small">Hold ${keyName('E')} for ${tune.reviveHold / 1000} seconds near a fallen elf to restore half their health. If everyone falls, Santa wins.</p>` +
     '<h3>Stay supplied</h3><p class="small">The mill is closed. Make gear at the Workbench. Pick up extra gear from the ground.</p>' +
@@ -383,7 +384,11 @@ function bench(s: World, stock: Stock, n: number, family: string) {
     '</section><section class="sidebar"><h3>Crafting</h3><p class="small">The bench uses your bundle first, then nearby elves’ bundles, then the chest.</p>' +
     `<p class="small">If your hands are free after crafting, you take the first item. Pick up the rest beside the bench with ${keyName('E')}.</p>` +
     '<h3>Tools & weapons</h3><p class="small">Press ' +
-    (numpad ? 'Num 7, 8 or 9' : '1, 2 or 3') +
+    (layout === 'Controller'
+      ? 'D-pad ←, ↑ or →'
+      : layout === 'Numpad'
+        ? 'Num 7, 8 or 9'
+        : '1, 2 or 3') +
     ` to stow or swap. Your equipment stays in your belt through a slap.</p><h3>Defenses & sleds</h3><p class="small">Carry to open snow. Turn to aim, then press ${keyName('E')} to place. Dropping a kit leaves it inactive.</p></section>`
   )
 }
@@ -490,11 +495,12 @@ function wrapping(s: World, p: Elf, paper: Finish) {
     papers[paper] +
     '</span></h3>' +
     `<p class="small">New paper is selected automatically. Press <kbd>${keyName('E')}</kbd> to wrap. Use <kbd>${keyName('Tab')}</kbd> to change your choice until the next paper upgrade.</p>` +
-    `<h3>Faster folds</h3><p class="small">Carry scissors in your belt. Aim at the table, then click or press ${keyName('C')} for each snip. Stay close to collect the parcel.</p><h3>Finish the trip</h3><p class="small">Carry your parcel to the fir. Press ${keyName('E')} to deliver it before the bell.</p></section>`
+    `<h3>Faster folds</h3><p class="small">Carry scissors in your belt. Aim at the table, then ${layout === 'Controller' ? 'press' : 'click or press'} ${keyName('C')} for each snip. Stay close to collect the parcel.</p><h3>Finish the trip</h3><p class="small">Carry your parcel to the fir. Press ${keyName('E')} to deliver it before the bell.</p></section>`
   )
 }
 
 function controls() {
+  const numpad = layout === 'Numpad'
   const row = (keys: string, label: string) =>
     '<div class="binding"><b>' +
     keys
@@ -504,6 +510,50 @@ function controls() {
     '</b><span>' +
     keyHint(label) +
     '</span></div>'
+  const settings =
+    '<button data-sound>' +
+    icon(muted() ? 'muted' : 'audio') +
+    (muted() ? ' Turn sound on' : ' Mute all') +
+    '</button> <button data-music>' +
+    (musicMuted() ? 'Enable music' : 'Mute music') +
+    '</button> <button data-fullscreen aria-keyshortcuts="L"' +
+    (document.fullscreenEnabled ? '' : ' disabled title="Fullscreen unavailable here"') +
+    '>' +
+    (document.fullscreenElement ? 'Exit fullscreen' : 'Fullscreen') +
+    ' <kbd>L</kbd></button> <button data-fps aria-keyshortcuts="P">' +
+    (el('#fps').hidden ? 'Show FPS' : 'Hide FPS') +
+    ' <kbd>P</kbd></button>'
+  if (layout === 'Controller')
+    return (
+      '<section><h3>In the yard</h3>' +
+      row('WASD', 'Move relative to your view') +
+      row('Right stick', 'Look around, aim and steer') +
+      row('Space', 'Jump with your load') +
+      row('E', 'Use, enter or eat. Hold to revive or free a friend.') +
+      row('Tab', 'Open a station or choose wrapping paper') +
+      row('X', 'Drop your load or close a menu') +
+      row('1–3', 'D-pad left, up or right to stow or equip gear') +
+      row('M', 'Map, orders and stock. Reset in practice.') +
+      row('J', 'Toggle the guide or clear a waypoint') +
+      row('H', 'Open or close these controls') +
+      '<h3>Controller</h3><p role="status" class="pad-status">' +
+      controller.status +
+      '</p>' +
+      '<p class="small">Button names follow the Xbox layout. The keyboard and mouse still work.</p>' +
+      settings +
+      '</section><section><h3>Combat & teamwork</h3>' +
+      row('C', 'Attack, chop, mine or help. With a bow, hold to draw and release to shoot.') +
+      row('RMB', 'Guard, tap to parry or cancel a bow shot') +
+      row('Shift', 'Dodge as you move or hop back from rest') +
+      row('F', 'Slap together to interrupt an enemy') +
+      row('Q', 'Press the left stick to lift, lower or climb down') +
+      row('R', 'Press the right stick to snatch from a carrier') +
+      row('G', 'Push or release a sled. Use E for cargo.') +
+      row('V', 'Ride or dismount. Centre the left stick to glide downhill. Pull back to brake.') +
+      row('I', 'Copy the invite link') +
+      '<h3>Menus</h3><p class="small">Use the D-pad or left stick to move, <kbd>A</kbd> to select and <kbd>B</kbd> to go back. Use <kbd>LB</kbd> and <kbd>RB</kbd> to step through every button.</p>' +
+      '<p class="small">For a combination like <kbd>↓ + X</kbd>, hold D-pad down and press the face button.</p></section>'
+    )
   return (
     '<section><h3>In the yard</h3>' +
     (numpad
@@ -520,19 +570,8 @@ function controls() {
     row('J', 'Toggle the next-step guide') +
     row('N', 'Toggle all sound') +
     row('K', 'Toggle music') +
-    '<button data-sound>' +
-    icon(muted() ? 'muted' : 'audio') +
-    (muted() ? ' Turn sound on' : ' Mute all') +
-    '</button> <button data-music>' +
-    (musicMuted() ? 'Enable music' : 'Mute music') +
-    '</button> <button data-fullscreen aria-keyshortcuts="L"' +
-    (document.fullscreenEnabled ? '' : ' disabled title="Fullscreen unavailable here"') +
-    '>' +
-    (document.fullscreenElement ? 'Exit fullscreen' : 'Fullscreen') +
-    ' <kbd>L</kbd></button> <button data-fps aria-keyshortcuts="P">' +
-    (el('#fps').hidden ? 'Show FPS' : 'Hide FPS') +
-    ' <kbd>P</kbd>' +
-    '</button><h3>Day one</h3><p class="small">Make an axe at the Workbench with 2 sticks and 1 stone. Chop oaks for logs or small trees for sticks. ' +
+    settings +
+    '<h3>Day one</h3><p class="small">Make an axe at the Workbench with 2 sticks and 1 stone. Chop oaks for logs or small trees for sticks. ' +
     `Cook at the cabin. Eat with ${keyName('E')} or use the blue bed to end the day early.</p></section>` +
     '<section><h3>Together</h3>' +
     row('I', 'Copy the invite link at any time') +
@@ -612,14 +651,20 @@ export function menus(
       titles[next] +
       '</span></h2>' +
       (next === 'help'
-        ? '<button data-numpad role="switch" aria-label="Left-handed numpad">Left-handed numpad<span aria-hidden="true"></span></button>'
+        ? `<label class="control-layout">Input <select name="controls">${layouts.map((name) => `<option>${name}</option>`).join('')}</select></label>`
         : '') +
       '<div id="menu-health" hidden></div><div id="station-time"></div><button data-close aria-label="Close">Close <kbd></kbd></button></header><div class="stock"></div><div class="menu-body"></div><footer></footer></article>'
-    refreshKeys()
-  }
-  function refreshKeys() {
-    host.querySelector('[data-numpad]')?.setAttribute('aria-checked', String(numpad))
     closeKey(el('#modal [data-close]'))
+    const selector = host.querySelector('select')
+    if (selector) {
+      selector.value = layout
+      selector.onchange = () => {
+        setLayout(layouts[selector.selectedIndex])
+        closeKey(el('#modal [data-close]'))
+        changed()
+        last = -Infinity
+      }
+    }
   }
   host.onclick = (e) => {
     if (e.target === host) {
@@ -650,12 +695,6 @@ export function menus(
       family = d.family
       last = -Infinity
       el('#modal .menu-body').scrollTop = 0
-      return
-    }
-    if ('numpad' in d) {
-      setNumpad(!numpad)
-      refreshKeys()
-      last = -Infinity
       return
     }
     if ('sound' in d || 'music' in d) {
@@ -720,7 +759,9 @@ export function menus(
         ? ''
         : '<div class="stock-label">' +
             (pooled ? 'Chest + hands' : 'Chest stock') +
-            '<small>Click to locate</small></div>' +
+            (layout === 'Controller'
+              ? '<small>A to locate</small></div>'
+              : '<small>Click to locate</small></div>') +
             supplies(stock),
     )
     const body = el('#modal .menu-body')
@@ -772,7 +813,9 @@ export function menus(
             (siege ? 'stock' : 'orders') +
             ` <kbd>${keyName('M')}</kbd></button>`
           : '') +
-        (page !== 'help' ? '<button data-open="help">Help <kbd>H</kbd></button>' : '') +
+        (page !== 'help'
+          ? `<button data-open="help">Help <kbd>${keyName('H')}</kbd></button>`
+          : '') +
         '</div>',
     )
   }

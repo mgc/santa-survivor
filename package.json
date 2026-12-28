@@ -65,6 +65,7 @@
     "test:mill-sound": "bash scripts/browser.sh mill-sound",
     "test:mouse": "bash scripts/browser.sh mouse",
     "test:numpad": "bash scripts/browser.sh numpad",
+    "test:gamepad": "bash scripts/browser.sh gamepad",
     "test:day-one": "bash scripts/browser.sh day-one",
     "test:lobby": "bash scripts/browser.sh lobby",
     "test:hud": "bash scripts/browser.sh hud",

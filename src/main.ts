@@ -16,7 +16,9 @@ import type { Action } from './game/player.ts'
 import { tune } from './game/rules.ts'
 import { spawn } from './game/yard.ts'
 import { createHud, el } from './client/hud.ts'
-import { inputCode, movement, numpad } from './client/keys.ts'
+import { inputCode, layout, movement } from './client/keys.ts'
+import { controller, padBindings, withDown, type PadFrame } from './client/gamepad.ts'
+import { PadMenu } from './client/gamepad-menu.ts'
 import { closeKey } from './client/signs.ts'
 import { announceRoom } from './client/host.ts'
 import { copyInvite, enterRoom, inviteError, saveSeat } from './client/invite.ts'
@@ -90,6 +92,17 @@ function crossThreshold(bedtime = false) {
 }
 let lifts: Lifts
 const keys = new Set<string>()
+const padMenu = new PadMenu()
+let padMove = { x: 0, y: 0 },
+  padUse = false,
+  padConnected = false
+function resetPad() {
+  controller.reset()
+  padMenu.clear()
+  if (layout !== 'Controller') padConnected = false
+  padMove = { x: 0, y: 0 }
+  padUse = false
+}
 // Releasing W can let a moving sled run downhill. Braking, losing
 // focus and changing seats all cancel that intent.
 let coast = false
@@ -100,7 +113,8 @@ let drag = false,
   dragY = 0
 const down = (code: string) => Number(keys.has('Key' + code))
 
-let drawingWith: 'mouse' | 'key' | undefined
+type Source = 'mouse' | 'key' | 'pad'
+let drawingWith: Source | undefined
 function bowAngle() {
   return clamp(neutralAngle + defaultPitch - follow.pitch, minAngle, maxAngle)
 }
@@ -120,12 +134,18 @@ function control() {
   if (performance.now() < readyAt) return movement(follow.yaw, 0, 0, false, false)
   const f = down('W') - down('S')
   const r = down('D') - down('A')
-  const input = movement(follow.yaw, f, r, !!prediction?.local.sled, coast)
+  const input = movement(
+    follow.yaw,
+    f || r ? f : -padMove.y,
+    f || r ? r : padMove.x,
+    !!prediction?.local.sled,
+    coast,
+  )
   return holdingBow() ? { ...input, angle: bowAngle() } : input
 }
 function send() {
   if (!room || !state || !connected || !live(state)) return
-  const msg = { ...control(), round, seq: ++seq, useHeld: keys.has('KeyE') }
+  const msg = { ...control(), round, seq: ++seq, useHeld: padUse || keys.has('KeyE') }
   room.send('input', msg)
   sent = performance.now()
   sentYaw = msg.yaw
@@ -136,6 +156,7 @@ function clear() {
   lower()
   drag = false
   keys.clear()
+  resetPad()
   send()
 }
 type Press = Omit<Action, 'round' | 'seq' | 'yaw'>
@@ -156,7 +177,7 @@ function press(action: Press) {
     yaw: follow.yaw,
   })
 }
-function stroke(source: 'mouse' | 'key' = 'mouse') {
+function stroke(source: Source = 'mouse') {
   if (!room || !state || !live(state) || hud.modal || openDialog()) return
   const p = state.players[room.sessionId]
   if (indoors(p)) return
@@ -228,11 +249,12 @@ function releaseMouse() {
 function menuChanged() {
   // Called in the selection or dismissal gesture so the browser can grant
   // lock immediately. Clearing the drag also rules out a stray release.
+  if (layout === 'Controller') mouseLook = false
   if (hud.modal || openDialog()) {
     const p = room && state?.players[room.sessionId]
     if (p?.melee || p?.swingAt) press({ key: 'unqueue' })
     clear()
-  }
+  } else resetPad()
   syncMouse()
 }
 document.addEventListener('pointerlockerror', lockDenied)
@@ -261,7 +283,11 @@ const dialogs = [inviteDialog, solo, about]
 function openDialog() {
   return dialogs.find((dialog) => dialog.open)
 }
-for (const dialog of dialogs) dialog.addEventListener('close', syncMouse)
+for (const dialog of dialogs)
+  dialog.addEventListener('close', () => {
+    resetPad()
+    syncMouse()
+  })
 el('#ready').onclick = () => {
   if (!connected || state?.phase !== 'waiting' || openDialog()) return
   if (online(state).length > 1) return press({ key: 'ready' })
@@ -295,10 +321,29 @@ invite.onclick = () => {
 }
 addEventListener('keydown', (e) => {
   if (!interruption.hidden || e.ctrlKey || e.altKey || e.metaKey || !connected) return
-  const code = inputCode(e.code, hud.modal ? undefined : state?.drill)
   const dialog = openDialog()
+  // The screen behind Controls may still be visible until the next frame.
+  // Start keyboard navigation at the selector, even during that transition.
+  if (!dialog && e.code === 'Tab' && hud.modal) {
+    const selector = document.querySelector('#modal select')
+    if (selector instanceof HTMLSelectElement) {
+      if (!el('#modal').contains(document.activeElement)) {
+        e.preventDefault()
+        selector.focus()
+      }
+      return
+    }
+  }
+  // Leave arrow navigation and native type-ahead to the control selector.
+  if (
+    e.target instanceof HTMLSelectElement &&
+    /^(Arrow|Home|End|Enter|Space|Key[WNC])/.test(e.code)
+  )
+    return
+  const code = inputCode(e.code, hud.modal ? undefined : state?.drill)
   // Num Lock off can otherwise scroll the page, move focus or delete text.
-  if (numpad && code !== e.code && code && (!dialog || code === 'KeyX')) e.preventDefault()
+  if (layout === 'Numpad' && code !== e.code && code && (!dialog || code === 'KeyX'))
+    e.preventDefault()
   // A new direction held through the blackout takes effect as the room
   // appears. control() keeps the elf still until then.
   if (e.repeat || (performance.now() < readyAt && !/^Key[WASD]$/.test(code))) return
@@ -351,31 +396,30 @@ addEventListener('keydown', (e) => {
     )
       return
   }
-  if (hud.key(code, state)) {
-    e.preventDefault()
-    return
-  }
-  if (hud.modal || !state || !live(state) || keys.has(code)) return
+  if (actionDown(code, 'key')) e.preventDefault()
+})
+function actionDown(code: string, source: 'key' | 'pad') {
+  if (hud.key(code, state)) return true
+  if (hud.modal || !state || !live(state) || keys.has(code)) return false
   if (code.startsWith('Shift') && combatNear(state, prediction.local)) {
-    e.preventDefault()
     send()
     press({ key: 'dodge' })
-    return
+    return true
   }
   if (code === 'KeyC') {
     // Drag-only play and browsers without pointer lock can still fire or help.
-    e.preventDefault()
-    stroke('key')
-    return
+    stroke(source)
+    return true
   }
-  if (!/^Key[WASD]$/.test(code) && !bindings[code] && !/^Digit[1-3]$/.test(code)) return
-  e.preventDefault()
-  keys.add(code)
+  if (!/^Key[WASD]$/.test(code) && !bindings[code] && !/^Digit[1-3]$/.test(code)) return false
+  if (source === 'key') keys.add(code)
+  else if (code === 'KeyE') padUse = true
   if (code === 'KeyW' || code === 'KeyS') coast = false
   if (bindings[code]) press({ key: bindings[code] })
   else if (code.startsWith('Digit')) press({ key: 'equip', qty: Number(code.slice(-1)) })
   else send()
-})
+  return true
+}
 addEventListener('keyup', (e) => {
   const code = inputCode(e.code, hud.modal ? undefined : state?.drill)
   if (code === 'KeyC' && drawingWith === 'key') loose()
@@ -442,12 +486,15 @@ canvas.onpointermove = (e) => {
   dragX = e.clientX
   dragY = e.clientY
   moved += Math.abs(dx) + Math.abs(dy)
+  look(dx * 0.004, dy * 0.003)
+}
+function look(yaw: number, pitch: number) {
   if (indoors(prediction.local)) return
-  follow.yaw = diff(follow.yaw + dx * 0.004, 0)
+  follow.yaw = diff(follow.yaw + yaw, 0)
   const bow = holdingBow()
   const level = defaultPitch + neutralAngle
   follow.pitch = clamp(
-    follow.pitch + dy * 0.003,
+    follow.pitch + pitch,
     bow ? level - maxAngle : -0.38,
     bow ? level - minAngle : 0.94,
   )
@@ -479,6 +526,73 @@ canvas.onpointerup = (e) => {
 }
 canvas.onpointercancel = clear
 
+function pollController(s: World, dt: number, time: number) {
+  const pad = controller.poll(time)
+  if (padConnected && (!pad || pad.changed)) {
+    resetPad()
+    coast = false
+    if (drawingWith === 'pad') lower()
+    send()
+    if (!pad) toast('Controller disconnected · Press the H key for controls')
+  }
+  padConnected = !!pad
+  if (!pad || time < readyAt) return
+  const dialog = openDialog()
+  if (dialog) {
+    if (pad.pressed.includes('B')) dialog.close()
+    else padMenu.update(dialog, pad, time)
+    return
+  }
+  if (pad.pressed.includes('Menu') && hud.key('KeyH', s)) return
+  if (pad.pressed.includes('View')) {
+    if (s.drill && !hud.modal && s.drill === 'live') room?.send('practice', { round, reset: true })
+    else if (!s.drill) hud.key('KeyM', s)
+    return
+  }
+  if (hud.modal) {
+    if (pad.pressed.includes('B')) hud.key('KeyX', s)
+    else padMenu.update(el('#modal .panel'), pad, time)
+    return
+  }
+  if (s.drill && s.drill !== 'live') {
+    padMenu.update(el('#practice .duel-menu'), pad, time)
+    return
+  }
+  if (!live(s)) {
+    if (s.phase === 'waiting' && !el('#lobby').hidden) padMenu.update(el('main'), pad, time)
+    else if (s.phase === 'snowflake') padMenu.update(el('#snowflake'), pad, time)
+    else if (ended(s)) padMenu.update(el('#outcome'), pad, time)
+    return
+  }
+  playWithPad(s, pad, dt)
+}
+
+function playWithPad(s: World, pad: PadFrame, dt: number) {
+  if (pad.move.y || down('W') || down('S')) coast = false
+  else if (padMove.y < 0) coast = s.sleds.some((v) => driver(v) === prediction.local.id)
+  padMove = pad.move
+  if (pad.look.x || pad.look.y) look(pad.look.x * 3.6 * dt, pad.look.y * 2.2 * dt)
+  if (pad.released.includes('X') && padUse) {
+    padUse = false
+    send()
+  }
+  for (const button of pad.pressed) {
+    const code = (pad.held.has('↓') && withDown[button]) || padBindings[button]
+    if (!code || (s.drill && /^(Key[JM]|Tab|Digit)/.test(code))) continue
+    if (code === 'KeyI') {
+      invite.click()
+      return
+    }
+    if (code === 'Guard') {
+      if (drawingWith) lower()
+      else if (combatNear(s, prediction.local)) press({ key: 'guard' })
+    } else actionDown(code, 'pad')
+    // A station may have opened. Never apply another edge to the new screen.
+    if (hud.modal) return
+  }
+  if (pad.released.includes('RT') && drawingWith === 'pad') loose()
+}
+
 function snapshot(s: World) {
   const me = s.players[room!.sessionId]
   if (!me?.connected) return
@@ -498,6 +612,7 @@ function snapshot(s: World) {
     drawingWith = undefined
     round = s.round
     keys.clear()
+    resetPad()
     coast = false
     drag = false
     releaseMouse()
@@ -517,6 +632,7 @@ function snapshot(s: World) {
     lifts = new Lifts()
     drawingWith = undefined
     keys.clear()
+    resetPad()
     coast = false
   }
   prediction.reconcile(me, s)
@@ -529,6 +645,9 @@ function frame(time: number) {
   const dt = clamp((time - last) * 0.001, 0, 0.075)
   last = time
   const now = s.now + clamp(time - received, 0, 500)
+  if (layout === 'Controller' && !document.hidden && document.hasFocus()) {
+    pollController(s, dt, time)
+  }
   // Sample mouse steering once per display frame while turning. The
   // local worker still applies only the newest input on each physics tick.
   const steering = prediction.local.sled && follow.yaw !== sentYaw

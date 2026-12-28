@@ -126,7 +126,9 @@ A guest publishes an early hand claim while retaining the document’s running-j
 
 ## Presentation
 
-**Input and prediction.** [keys.ts](../src/client/keys.ts) maps physical key codes and prompt names, including a saved numpad layout. `main.ts` suspends mouse capture for menus and requests it again on dismissal if the player was using mouse look. Escape cancels the preference. Closing a menu does not drop the item or trigger an attack.
+**Input and prediction.** [keys.ts](../src/client/keys.ts) maps physical keys and prompts for the saved WASD, Numpad or Controller layout. In Controller mode, [gamepad.ts](../src/client/gamepad.ts) polls the browser once per focused frame, filters stick drift and detects presses and releases. [gamepad-menu.ts](../src/client/gamepad-menu.ts) navigates the visible menu. Gameplay uses the same movement, camera and action paths as keyboard and mouse. Losing focus or disconnecting cancels held actions, including a drawn bow.
+
+`main.ts` suspends mouse capture for menus and requests it again on dismissal if the player was using mouse look with a keyboard layout. Escape cancels the preference. Closing a menu does not drop the item or trigger an attack.
 
 [Prediction](../src/client/prediction.ts) replays unacknowledged inputs through `walk`, smooths small corrections and interpolates remote elves. Seats and stacks follow their support. Committed dodges avoid double movement. [camera.ts](../src/camera.ts) follows the displayed elf. A new round or reconnect clears stale inputs and visual state.
 

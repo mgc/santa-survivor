@@ -207,6 +207,7 @@
   outline: none;
 }
 #branches .node:hover,
+#branches .node[data-pad-focus],
 #branches .node:focus-visible {
   z-index: 5;
   filter: none;
@@ -314,6 +315,7 @@
   border-color: #edb96e;
 }
 #branches .node:hover .crystal,
+#branches .node[data-pad-focus] .crystal,
 #branches .node:focus-visible .crystal {
   filter: brightness(1.26);
   scale: 1.1;
@@ -335,7 +337,7 @@
   pointer-events: none;
   display: none;
 }
-.node:is(:hover, :focus-visible) .tooltip {
+.node:is(:hover, :focus-visible, [data-pad-focus]) .tooltip {
   display: block;
 }
 #plan.plaque {

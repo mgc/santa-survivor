@@ -1,5 +1,5 @@
 import { indoors } from '../game/interior.ts'
-import { keyHint } from './keys.ts'
+import { keyHint, keyName } from './keys.ts'
 import type { Camera } from 'three'
 import { musicMuted, muted, needsAudioGesture, toggleMusic, toggleSound } from '../audio.ts'
 import { designs, type Design } from '../game/designs.ts'
@@ -449,9 +449,11 @@ export function createHud(camera: Camera, send: Send, menuChanged: () => void) {
     room.hidden = !!station.active
     room.classList.toggle('working', s.phase === 'working')
     room.classList.toggle('dream', s.phase === 'snowflake')
+    txt(el('#invite kbd'), live(s) ? keyName('I') : 'I')
     controls.hidden = s.phase !== 'waiting'
     enableSound.hidden = controls.hidden || !needsAudioGesture()
     if (s.phase === 'waiting') {
+      txt(el('#controls kbd'), keyName('H'))
       lobby.hidden = !!station.active
       waiting(s, p)
       return

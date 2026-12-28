@@ -337,9 +337,9 @@ Defeat the opponent, score three points against the crows or deal 1,080 damage t
 
 ## Controls
 
-Open **Controls** with **H** to switch to the saved left-handed numpad layout. The on-screen prompts follow the selection.
+Open **Controls** with **H** and use the **Input** dropdown to choose **WASD**, **Numpad** or **[Controller](README.md#controller)**. The browser saves your choice and updates the prompts. Controller mode uses the left stick to move and the right stick to aim. Press **Menu** for the full list of bindings.
 
-| Action | Standard | Left-handed |
+| Action | WASD | Numpad |
 |---|---|---|
 | Move forward, left, back, right | W, A, S, D | Num 5, 1, 2, 3 |
 | Jump, dodge | Space, Shift | Num 0, 4 |

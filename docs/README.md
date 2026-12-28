@@ -27,7 +27,7 @@ Allow about **33 minutes** for five shifts with two minutes between each pair of
 
 ## Start a room
 
-Use Node 24, pnpm 10.34.10 and desktop browsers with WebGL 2, a keyboard and a mouse. All runtime assets are in this repository. From the project directory run
+Use Node 24, pnpm 10.34.10 and a desktop browser with WebGL 2. Play with a keyboard and mouse or select a [controller](#controller) in Controls. All runtime assets are in this repository. From the project directory run
 
 ```sh
 pnpm install --frozen-lockfile
@@ -92,9 +92,30 @@ Goal increases round up. The planner checks whether the crew can make the order 
 
 ## Controls
 
-### Left-handed numpad
+Open **Controls** in the lobby or press **H**. Choose **WASD**, **Numpad** or **Controller** from the **Input** dropdown. Your browser remembers the choice. If you previously enabled the left-handed keypad, it starts on **Numpad**.
 
-Open **Controls** in the lobby or press **H** and switch on **Left-handed numpad**. This browser remembers your choice. You can leave Num Lock on or off. Use the mouse as usual and the physical keypad for these actions.
+### Controller
+
+Use HTTPS or localhost and a controller that the browser recognizes with a [standard gamepad mapping](https://www.w3.org/TR/gamepad/#remapping). Focus the game, press a controller button and check for **Controller connected** in Controls. The first press can wake the controller. Release the sticks after switching windows or closing a menu. If the controller disconnects, you can keep playing with WASD and the mouse.
+
+The prompts use Xbox button names. On a PlayStation layout, **A / B / X / Y** correspond to **cross / circle / square / triangle**. In menus, use the D-pad or left stick to move, **A** to select and **B** to go back. **LB** and **RB** step through all available buttons.
+
+| Controller | Action |
+| --- | --- |
+| Left stick, right stick | Move, look and aim. Push the left stick farther to run faster. |
+| A, B | Jump, drop |
+| X, Y | Use or hold to rescue, open a station or choose paper |
+| RT, LT | Attack or help, guard or parry. Hold RT to draw a bow and release to shoot. LT cancels. |
+| LB, RB | Dodge, slap |
+| Left stick click (L3), right stick click (R3) | Lift or lower a friend, snatch |
+| D-pad ←, ↑, → | Stow or swap gear in slots 1, 2, 3 |
+| Hold D-pad ↓ and press X or Y | Push or ride a sled. Repeat to leave. Centre the left stick to glide downhill and pull back to brake. |
+| Hold D-pad ↓ and press A or B | Toggle guidance, copy an invite |
+| View, Menu | Map and orders, Controls. In combat practice, View resets the fight. |
+
+### Numpad
+
+You can leave Num Lock on or off. Use the mouse as usual and the physical keypad for these actions.
 
 | Keypad | Action |
 | --- | --- |
@@ -224,6 +245,7 @@ Run `pnpm build` before these suites. They use Playwright Chromium, Xvfb, xauth 
 | `pnpm test:relay` | Three players start, two join while a loose car lies at the roots. Follow the tagged car through a slap and recovery. Carry two logs directly to the mill and check that all five guides stay on after two deliveries |
 | `pnpm test:day-one` | Join before and after the goal. Check the team celebration, an extra of the wrong type, guidance through dusk and the one-time Workbench marker on day two |
 | `pnpm test:controls` · `pnpm test:numpad` · `pnpm test:crew` · `pnpm test:graphics` | Pointer and keyboard, clipboard fallback, connection recovery, four and six seats, seventh refusal, expired invite and software/WebGL fallback |
+| `pnpm test:gamepad` | A simulated standard gamepad in Chromium checks the input selector, menus, movement, co-op, archery, reconnection and practice. |
 | `pnpm test:mouse` | Dismiss station menus with mouse and keyboard, resume mouse look, recover from a denied capture, strike a wolf with an axe, pick and bow, then use clicks to chop and mine |
 | `pnpm test:details` | Inspect snowshoes in motion, the fixed canopy, the mill’s animated tank, stacked cargo, hand placement and ramming a barrel from both sled positions |
 | `pnpm test:ice` | Check two falls and recoveries, the movement prompt and landing sounds, a loaded sled coasting across the yard and a wolf sliding through a bite in two browsers |

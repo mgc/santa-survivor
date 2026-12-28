@@ -47,42 +47,28 @@
 #modal header .icon {
   color: var(--ice);
 }
-#modal [data-numpad] {
+#modal .control-layout {
   display: inline-flex;
   align-items: center;
-  gap: 0.58rem;
+  gap: 0.55rem;
   margin-left: 0.55rem;
-  padding: 0.38rem 0.62rem;
-  font: 650 max(13px, 0.8rem)/1.25 var(--sans);
-  white-space: nowrap;
+  font: 650 max(13px, 0.82rem)/1.25 var(--sans);
+  color: var(--soft);
 }
-#modal [data-numpad] span {
-  display: flex;
-  align-items: center;
-  width: 2.1rem;
-  height: 1.12rem;
-  padding: 0.13rem;
-  border-radius: 1rem;
-  background: #061925;
-  box-shadow: inset 0 0 0 1px #d9ecfc75;
+.control-layout select {
+  font: inherit;
+  color: var(--ivory);
+  background: #102831;
+  border: 1px solid #ecc883bb;
+  border-radius: 0.32rem;
+  padding: 0.34rem 0.52rem;
+  cursor: pointer;
+  color-scheme: dark;
 }
-#modal [data-numpad] span::before {
-  content: '';
-  width: 0.86rem;
-  height: 0.86rem;
-  border-radius: 50%;
-  background: var(--ivory);
-}
-#modal [data-numpad][aria-checked='true'] {
+.pad-status {
+  font: 650 max(13px, 0.81rem)/1.3 var(--sans);
   color: var(--mint);
-  border-color: var(--mint);
-}
-#modal [data-numpad][aria-checked='true'] span {
-  background: var(--mint);
-  justify-content: flex-end;
-}
-#modal [data-numpad][aria-checked='true'] span::before {
-  background: var(--ink);
+  margin-bottom: 0.34rem;
 }
 #menu-health {
   display: flex;
@@ -408,8 +394,11 @@
   color: var(--ivory);
 }
 .binding {
-  min-height: 1.72rem;
-  padding-block: 0.16rem;
+  min-height: 1.62rem;
+  padding-block: 0.1rem;
+}
+.help .binding kbd {
+  white-space: nowrap;
 }
 .menu-body.help h3:not(:first-child) {
   margin-top: 0.65rem;
@@ -598,10 +587,10 @@
   }
 }
 @media (max-width: 840px) {
-  #modal header:has([data-numpad]) {
+  #modal header:has(.control-layout) {
     flex-wrap: wrap;
   }
-  #modal [data-numpad] {
+  #modal .control-layout {
     margin-left: 0;
   }
 }

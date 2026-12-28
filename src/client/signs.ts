@@ -1,4 +1,4 @@
-import { keyName, numpad } from './keys.ts'
+import { keyName, layout } from './keys.ts'
 import type { Elf, Action } from '../game/player.ts'
 import { type World, type Order, online } from '../game/world.ts'
 import { attackSpec, coalImpact, lungeReach } from '../game/combat.ts'
@@ -17,7 +17,7 @@ export const swatch = (p: Elf) => '<span class="swatch" style="--elf:' + colors[
 export const count = (n: number, one: string, more = one + 's') => n + ' ' + (n === 1 ? one : more)
 export const points = (n: number) => count(n, 'point')
 export function closeKey(button: HTMLElement) {
-  button.setAttribute('aria-keyshortcuts', numpad ? '.' : 'X')
+  button.setAttribute('aria-keyshortcuts', layout === 'Numpad' ? '.' : 'X')
   txt(button.querySelector('kbd')!, keyName('X'))
 }
 export function clock(ms: number) {

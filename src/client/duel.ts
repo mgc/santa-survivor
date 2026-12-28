@@ -1,5 +1,5 @@
 import { drawTime } from '../game/bow.ts'
-import { keyName } from './keys.ts'
+import { keyName, layout } from './keys.ts'
 import {
   mittenDamage,
   mittenDelay,
@@ -122,14 +122,16 @@ function hint(kind: (typeof trials)[number], kit: PracticeKit) {
   if (kind === 'santa' && kit === 'shotgun')
     return 'Land 20 blasts to drive Santa back. Dodge his sweep and jump the stomp while reloading.'
   if (kit === 'bow')
-    return 'Hold left mouse or C to draw. Release when the ring turns gold for a hard hit. Right-click cancels.'
+    return layout === 'Controller'
+      ? 'Hold RT to draw. Release when the ring turns gold for a hard hit. LT cancels.'
+      : 'Hold left mouse or C to draw. Release when the ring turns gold for a hard hit. Right-click cancels.'
   if (kit === 'shotgun')
     return 'Get within 8.6 m. The spread hits everyone in front of you. Dodge while you reload.'
   if (kit === 'grenade')
     return 'Lead moving targets. Keep friends clear of the dashed circle. One throw per fight.'
   switch (kind) {
     case 'wolf':
-      return wolfHints[kit]
+      return layout === 'Controller' ? wolfHints[kit].replace('right-click', 'LT') : wolfHints[kit]
     case 'bear':
       return kit === 'mittens'
         ? 'Thick fur absorbs most of a slap. Mittens deal just ' +
@@ -286,7 +288,11 @@ export function practice(send: (msg: object) => void) {
         s.drill === 'won' ? goals[kind] : s.drill === 'lost' ? 'Down in the snow' : titles[kind],
       )
       txt(el('#practice p'), hint(kind, kit))
-      buttons.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.kit === kit)))
+      buttons.forEach((b) => {
+        b.setAttribute('aria-pressed', String(b.dataset.kit === kit))
+        b.querySelector('kbd')!.hidden = layout === 'Controller'
+      })
+      txt(el('#practice .gold kbd'), layout === 'Controller' ? 'A' : 'Enter')
       txt(el('#practice .gold span'), s.drill === 'ready' ? 'Start fight' : 'Fight again')
     }
     const cooldown = (at: number, delay: number) =>
@@ -306,7 +312,10 @@ export function practice(send: (msg: object) => void) {
               : kit === 'grenade'
                 ? 'Throw'
                 : 'Strike'
-        attack = `<kbd>Click</kbd> / <kbd>${keyName('C')}</kbd> ` + action
+        attack =
+          (layout === 'Controller' ? '' : '<kbd>Click</kbd> / ') +
+          `<kbd>${keyName('C')}</kbd> ` +
+          action
         if (reloading) attack += cooldown(p.fireAt, weaponStats[kit].cooldown)
       }
     }
@@ -316,14 +325,20 @@ export function practice(send: (msg: object) => void) {
         `<kbd>${keyName('WASD')}</kbd> Move`,
         attack,
         kit === 'bow'
-          ? '<kbd>RMB</kbd> Cancel'
+          ? `<kbd>${keyName('RMB')}</kbd> Cancel`
           : melee(kit)
-            ? '<kbd>RMB</kbd> Guard' + cooldown(p.guardAt, guardDelay)
+            ? `<kbd>${keyName('RMB')}</kbd> Guard` + cooldown(p.guardAt, guardDelay)
             : '',
         `<kbd>${keyName('Shift')}</kbd> Dodge` + cooldown(p.dodgeAt, dodgeDelay),
         progress ? `<kbd>${keyName('Space')}</kbd> Jump` : '',
-        active ? '<kbd>R</kbd> Reset' : '<kbd>←</kbd> <kbd>→</kbd> Encounter',
-        '<kbd>H</kbd> Controls',
+        layout === 'Controller'
+          ? active
+            ? '<kbd>View</kbd> Reset'
+            : '<kbd>D-pad</kbd> Move · <kbd>A</kbd> Select'
+          : active
+            ? '<kbd>R</kbd> Reset'
+            : '<kbd>←</kbd> <kbd>→</kbd> Encounter',
+        `<kbd>${keyName('H')}</kbd> Controls`,
       ]
         .filter(Boolean)
         .join(' &nbsp; '),
