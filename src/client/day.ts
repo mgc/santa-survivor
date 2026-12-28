@@ -766,7 +766,7 @@ export function dayView(camera: Camera, paper: { readonly current: Finish }) {
         s,
       )
     }
-    if (s.cannon && guide?.icon !== 'cannon' && !attached(s.cannon, p.id) && !indoors(p)) {
+    if (s.cannon && !attached(s.cannon, p.id) && !indoors(p)) {
       const d = dist(s.cannon.motion, p)
       if (d > 3.8 && d < 21) tag(s.cannon.motion, 3.02, icon('cannon') + ' Cannon')
     }

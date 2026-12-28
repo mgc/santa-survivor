@@ -199,11 +199,6 @@ export function mapView(s: World, p: Elf, where?: Destination) {
     '<div class="map">' +
     backdrop +
     cones +
-    (s.cannon
-      ? '<button class="map-pin" data-pin="cannon" title="Cannon" aria-label="Cannon">' +
-        icon('cannon') +
-        '</button>'
-      : '') +
     wisps +
     crew +
     '<i class="map-target" hidden></i></div><div class="map-note"><span></span>' +
@@ -213,11 +208,6 @@ export function mapView(s: World, p: Elf, where?: Destination) {
 }
 export function movePins(root: HTMLElement, s: World, p: Elf, pinned?: Destination) {
   if (indoors(p)) p = { ...p, ...porchDoor }
-  const gun = root.querySelector<HTMLElement>('[data-pin="cannon"]')
-  if (gun && s.cannon) {
-    const [x, y] = xy(s.cannon.motion)
-    gun.style.cssText = at(x, y)
-  }
   // A moving teammate should never replace a button under a cursor.
   for (const q of online(s)) {
     const [x, y] = xy(indoors(q) ? porchDoor : q)

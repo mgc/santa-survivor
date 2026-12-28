@@ -188,7 +188,7 @@ Yesterday the team owed one car. Today Santa asks for three. Four cars and a fan
 
 ## Forest and hauling
 
-**[Cannon](cannon.md)**. Look just uphill from Wisp Fen or pin the cannon on the map. Two elves with empty hands press **E** at separate ropes within a second of each other. Up to four others can join while moving. Every elf can pull. You can drag a resting partner and steer by pulling at an angle. Walk together for speed. If the ropes start to strain, ease off before you lose your grip.
+**[Cannon](cannon.md)**. Pin Wisp Fen on the map and look just uphill from the pond. Two elves with empty hands press **E** at separate ropes within a second of each other. Up to four others can join while moving. Every elf can pull. You can drag a resting partner and steer by pulling at an angle. Walk together for speed. If the ropes start to strain, ease off before you lose your grip.
 
 Allow about three minutes to bring it back to camp with two elves, or two minutes with **Walk faster** and **Snow shoes**. Without Snow shoes, three steps on ice by a single carrier can bring everyone down. Get up and lift together again to finish crossing.
 
