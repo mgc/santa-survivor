@@ -157,6 +157,8 @@ function snowflakes(scene: T.Scene, renderer: T.WebGLRenderer, m: Models) {
         lamps: m.lamps,
         firelight: { value: m.firelight },
         trail: { value: m.trail },
+        flashPosition: m.flashPosition,
+        flashEnergy: m.flashEnergy,
         sunMap: { value: m.sun.shadow.map!.depthTexture },
         sunView: { value: m.sun.shadow.matrix },
       },
@@ -167,6 +169,7 @@ function snowflakes(scene: T.Scene, renderer: T.WebGLRenderer, m: Models) {
         trailShader +
         `
       uniform float time,gust,resolution,daylight;
+      uniform vec3 flashPosition,flashEnergy;
       uniform highp sampler2DShadow sunMap;
       uniform mat4 sunView;
       varying vec4 tint;
@@ -213,6 +216,12 @@ function snowflakes(scene: T.Scene, renderer: T.WebGLRenderer, m: Models) {
           float amber=lampAt(world).w;
           color=mix(color,vec3(1.2,.913,.49),smoothstep(.09,.92,amber));
         }
+        // The coal, frost ring and muzzle flare light nearby flakes. Shade
+        // once per particle so the whole exposure streak takes the same tint.
+        vec3 toFlash=flashPosition-world;
+        float dd=dot(toFlash,toFlash);
+        float falloff=max(0.,1.-dd/64.);
+        color+=flashEnergy*(falloff*falloff/(5.3+dd));
         tint=vec4(color,alpha*(.514+.376*flake)*(1.-.56*blur));
       }`,
       fragmentShader: `

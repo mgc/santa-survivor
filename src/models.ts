@@ -11,6 +11,7 @@ import {
   sceneryTravel,
 } from './scenery-lod.ts'
 import { movingShadows } from './groundlight.ts'
+import { iceMirror } from './ice-mirror.ts'
 import type { Vec } from './game/geometry.ts'
 import * as T from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
@@ -56,6 +57,11 @@ export class Models {
   readonly fixtures = new T.Vector3()
   readonly bulbs = { value: 0 }
   readonly glass = new T.Color()
+  // Energy in linear RGB, updated after the attack and cannon choose the
+  // point light for the current frame. Both particle passes read it directly.
+  readonly flashPosition = { value: new T.Vector3() }
+  readonly flashEnergy = { value: new T.Color(0) }
+  readonly mirror = iceMirror(this)
   readonly firelight = lampLight()
   readonly trail = trailLight()
   eyeTarget = { value: new T.Vector3() }

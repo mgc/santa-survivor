@@ -54,7 +54,7 @@ export async function build(
   m.flush(scene)
   m.view.filterCasters(scene)
   const avatars = spawn.map((_, i) => elf(scene, m, i, style))
-  environment.mirror.mount(avatars)
+  m.mirror.mount(avatars)
   const perform = avatars.map(() => reactions())
   const outlines = avatars.map((a) => visibility(m, a))
   const pose = crewLimbs(scene, m, avatars)
@@ -65,6 +65,7 @@ export async function build(
   const enemies = visitor(scene, m, hand, patrol)
   const flock = crows(scene, m)
   const assaultFX = assault(scene)
+  m.flashPosition.value = assaultFX.spill.position
   const blast = blastPreview(scene)
   const shafts = arrows(scene, m.shadows)
   const inFlight = thrownItems(scene, m)
@@ -86,7 +87,7 @@ export async function build(
     renderer.compileAsync(loft.kitchenScene, loft.camera),
     compilePass(renderer, m.sun.shadow.map as T.WebGLRenderTarget, casters, camera, scene),
     m.shadows.compile(renderer),
-    environment.mirror.compile(renderer),
+    m.mirror.compile(renderer),
   ]
   renderer.getContext().flush()
   await Promise.all([...programs, environment.shapeSnow(progress)])
@@ -200,6 +201,7 @@ export async function build(
       // The attack resets the shared light each frame before the cannon
       // can use it for a muzzle flash.
       cannon.update(s, me, now, dt, camera.position)
+      m.flashEnergy.value.copy(assaultFX.spill.color).multiplyScalar(assaultFX.spill.intensity)
       const danger = boss && Math.hypot(me.x - boss.x, me.z - boss.z) < 12.58
       avatars.forEach((a, i) => {
         a.root.visible = false
@@ -247,7 +249,7 @@ export async function build(
       if (live(s) || s.blood.length) trail.update(s, now, dt)
       props.finish()
       m.shadows.render(renderer)
-      environment.mirror.render(renderer, camera)
+      m.mirror.render(renderer, camera)
       // The fractured rim marks this rescue. Keep the HUD direction
       // without covering the ice and water in the gold objective glow.
       const iceRescue = guide?.playerId && freezing(s, guide.playerId)

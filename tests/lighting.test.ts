@@ -6,7 +6,7 @@ import { groveDetail, needleDepth, timberDetail, treeDepth } from '../src/scener
 import { compilePass, forInstances, prepareDraws, shadowSize } from '../src/scene-draw.ts'
 import { carvedStone } from '../src/water-light.ts'
 import { lampLight, lampHalos, lampReach, trailLamps, trailLight } from '../src/lamp-light.ts'
-import { iceMirror, onMirror } from '../src/ice-mirror.ts'
+import { iceMirror, onMirror, reflectionGap } from '../src/ice-mirror.ts'
 import { trailShadow } from '../src/groundlight.ts'
 import { iceEdge, icePatches } from '../src/game/ice.ts'
 import type { Models } from '../src/models.ts'
@@ -75,6 +75,41 @@ test('projections of a jumping or falling elf reach the ice even from outside th
       hits++
     }
     assert(hits > 300)
+  }
+})
+
+test('the reflection cutoff follows the long axis and the projected reach of a tall coat', () => {
+  const rnd = random(61)
+  for (const sheet of icePatches) {
+    const centre = new T.Vector3(sheet.x, 0, sheet.z)
+    const axis = new T.Vector3(sheet.cos, 0, sheet.sin)
+    const rim = (1 + 0.68 / sheet.rz) * sheet.rx
+    for (const side of [-1, 1]) {
+      for (const d of [1.49, 1.9, 2.33]) {
+        const feet = centre.clone().addScaledVector(axis, side * (rim + d))
+        const eye = feet.clone()
+        eye.y = 3
+        assert(Math.abs(reflectionGap(eye, feet, 11) - d) < 1e-6)
+      }
+    }
+    let hits = 0
+    for (let i = 0; i < 5000; i++) {
+      const eye = new T.Vector3(
+        sheet.x + 30 * rnd() - 15,
+        0.5 + 5 * rnd(),
+        sheet.z + 24 * rnd() - 12,
+      )
+      const feet = new T.Vector3(sheet.x + 32 * rnd() - 16, rnd(), sheet.z + 20 * rnd() - 10)
+      const angle = rnd() * Math.PI * 2
+      const part = feet
+        .clone()
+        .add(new T.Vector3(2.32 * Math.sin(angle), 11 * rnd(), 2.32 * Math.cos(angle)))
+      const point = eye.clone().lerp(part, eye.y / (eye.y + part.y))
+      if (iceEdge(point.x, point.z) > 0.1) continue
+      assert(reflectionGap(eye, feet, 11) < 2.32)
+      hits++
+    }
+    assert(hits > 150)
   }
 })
 

@@ -6,7 +6,6 @@ import { progress, starLit } from './game/orders.ts'
 import type { Models } from './models.ts'
 import { groundLight } from './groundlight.ts'
 import { snow } from './snow.ts'
-import { iceMirror } from './ice-mirror.ts'
 import { lighting } from './light.ts'
 import { landscape, pickups } from './land.ts'
 import { yule } from './yule.ts'
@@ -22,8 +21,7 @@ export function createEnvironment(
 ) {
   const illumination = lighting(scene, renderer, m)
   const contact = groundLight()
-  const mirror = iceMirror(m)
-  const ground = snow(scene, trackTexture, m, contact.texture, m.shadows, mirror)
+  const ground = snow(scene, trackTexture, m, contact.texture, m.shadows, m.mirror)
   const atlas = spruceAtlas(m)
   const scenery = landscape(scene, m, atlas)
   const supplies = resources(scene, m)
@@ -34,7 +32,6 @@ export function createEnvironment(
   contact.paint(m)
   let fraction = 0
   return {
-    mirror,
     prepare: () => atlas.prepare(renderer),
     shapeSnow: ground.shape,
     reset() {

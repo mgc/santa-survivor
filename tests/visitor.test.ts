@@ -62,6 +62,70 @@ function encounter(kind: EnemyKind = 'santa') {
   return { s, boss, scene, hand, frame }
 }
 
+test('the reflected suit uses the costume mesh and its live folds only while Santa is present', async () => {
+  const m = await loadVisitors()
+  const scene = new T.Scene()
+  const update = visitor(scene, m)
+  const s = newWorld()
+  const me = { x: 12, z: 10 }
+  const boss = spawnEnemy(s, 'santa', { x: 12, z: 5 })
+  const camera = new T.PerspectiveCamera(55, 16 / 9, 0.1, 180)
+  camera.position.set(12, 3, 12)
+  camera.lookAt(12, 0, 5)
+  camera.updateMatrixWorld()
+  let pass: T.Scene | undefined
+  const renderer = {
+    getClearColor() {},
+    getClearAlpha: () => 1,
+    setClearColor() {},
+    getRenderTarget: () => null,
+    setRenderTarget() {},
+    render(scene: T.Scene) {
+      pass = scene
+    },
+  } as unknown as T.WebGLRenderer
+  const suit = scene.getObjectByName('YuleSuit')
+  assert(suit instanceof T.Mesh)
+  const draw = (now: number) => {
+    m.shadows.begin(me.x, me.z)
+    update(s, now, 1 / 60, me)
+    m.mirror.render(renderer, camera)
+    assert(pass)
+    const mesh = pass.children.find((o) => o instanceof T.Mesh && o.geometry === suit.geometry)
+    assert(mesh instanceof T.Mesh)
+    return mesh
+  }
+  const reflected = draw(1000)
+  assert(reflected.visible)
+  const { vertexShader, fragmentShader } = T.ShaderLib.lambert
+  const shader = {
+    vertexShader,
+    fragmentShader,
+    uniforms: {},
+  } as T.WebGLProgramParametersWithUniforms
+  suit.material.onBeforeCompile(shader, {} as T.WebGLRenderer)
+  const u = reflected.material.uniforms
+  assert.strictEqual(u.joint.value, shader.uniforms.joint.value)
+  assert.strictEqual(u.folds.value, shader.uniforms.folds.value)
+  assert.match(reflected.material.vertexShader, /fold\(position\)/)
+  const first = u.joint.value[0].clone()
+  boss.x += 1
+  assert.strictEqual(draw(1017), reflected)
+  assert(!first.equals(u.joint.value[0]))
+  s.enemies = []
+  assert(!draw(1034).visible)
+  Object.assign(boss, { id: boss.id + 1, x: 53, z: 24 })
+  s.enemies = [boss]
+  assert(!draw(1051).visible)
+  assert.equal(u.opacity.value, 0)
+  Object.assign(boss, { x: 12, z: 10.5 })
+  assert(draw(1068).visible)
+  assert(u.opacity.value > 0 && u.opacity.value < 1)
+  boss.z = 5
+  assert(draw(1085).visible)
+  assert.equal(u.opacity.value, 1)
+})
+
 test('animals and guards telegraph with their bodies without marking the snow', () => {
   for (const kind of ['wolf', 'bear', 'minion'] as const) {
     const { s, boss: foe, scene, frame } = encounter(kind)

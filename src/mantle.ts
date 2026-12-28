@@ -5,7 +5,7 @@ import { warpedNormal } from './cloth.ts'
 
 // Animate the same silhouette in sunlight and in the depth pass. The
 // sleeves share the mantle's program. Bind landmarks are in model space.
-const deformation = /* glsl */ `
+export const deformation = /* glsl */ `
   attribute vec2 panel;
   uniform mat4 joint[PARTS];
   uniform vec4 folds[PARTS];
@@ -193,13 +193,21 @@ export function costume(root: T.Group) {
     root.add(suit)
     const bounds = new T.Sphere(new T.Vector3(), 7)
     geometry.boundingSphere = bounds
-    return () => {
-      bounds.center.copy(root.position)
-      bounds.center.y += 4
+    return {
+      root,
+      geometry,
+      joints,
+      folds,
+      fit() {
+        bounds.center.copy(root.position)
+        bounds.center.y += 4
+      },
     }
   }
   return { bind, sew }
 }
+export type Suit = ReturnType<ReturnType<typeof costume>['sew']>
+
 // The arm transform describes the forearm. Undo the bend on the upper
 // sleeve in the vertex shader and keep its root pinned to the shoulder.
 // Thus the same transform also places anything in the palm.
