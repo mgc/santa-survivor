@@ -16,6 +16,7 @@ const names = [
   'bow',
   'arrow-hit',
   'blade',
+  'axe-swing',
   'boom',
   'chop',
   'timber-split',

@@ -49,7 +49,7 @@ export function thrownItems(scene: T.Scene, models: Models) {
         trail.count = 0
         for (let i = 0; i < 18; i++) {
           const t = ((i + age * 76) % 18) / 18
-          const at = now - t * (ball.visible ? 144 : 276)
+          const at = now - t * (ball.visible ? 54 : 276)
           if (at < g.releaseAt) continue
           throwPoint(g, at, spark.position)
           spark.position.x += 0.16 * t * Math.sin(i * 8.2)
@@ -102,21 +102,17 @@ export function blastPreview(scene: T.Scene) {
   marks.add(diamond)
   scene.add(marks)
   return (s: World, p: Elf) => {
-    const snow = p.hand?.kind === 'snowball'
     marks.visible =
-      live(s) && p.hp > 0 && !p.slip && !trapped(p, s.now) && (snow || p.hand?.kind === 'grenade')
+      live(s) && p.hp > 0 && !p.slip && !trapped(p, s.now) && p.hand?.kind === 'grenade'
     if (!marks.visible) return
-    const end = flightEnd(s, p, snow ? 'snowball' : 'grenade')
-    const radius = snow ? 0.58 : blastRadius
-    amber.color.setHex(snow ? 0x35e6ff : 0xffa430)
-    diamond.scale.setScalar(snow ? 0.52 : 1)
+    const end = flightEnd(s, p, 'grenade')
     diamond.position.set(end.x, elevation(end.x, end.z) + 0.12, end.z)
     for (let i = 0; i < count * 2; i++) {
       const angle = ((Math.floor(i / 2) + (i % 2) * 0.61) * 2 * Math.PI) / count
       const dx = Math.sin(angle),
         dz = Math.cos(angle)
-      const x = end.x + radius * dx,
-        z = end.z + radius * dz
+      const x = end.x + blastRadius * dx,
+        z = end.z + blastRadius * dz
       const h = elevation(x, z) + 0.115
       points.setXYZ(2 * i, x, h, z)
       points.setXYZ(2 * i + 1, x - 0.105 * dx, h, z - 0.105 * dz)

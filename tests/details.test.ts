@@ -7,6 +7,7 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import { visibility } from '../src/visibility.ts'
 import { queue, finishJobs, takeToy, emergenceMs } from '../src/game/machine.ts'
 import { newElf, names } from '../src/game/player.ts'
+import { snowballWindup } from '../src/game/damage.ts'
 import { tileTrails, trailDistance } from '../src/game/terrain.ts'
 import { newWorld, type Sled } from '../src/game/world.ts'
 import { stepLength } from '../src/stride.ts'
@@ -91,6 +92,37 @@ test('Each unlock puts a pair of snowshoes on the ankle pivots and reset removes
     assert(shoes.every((q) => !q.visible))
     frame(false)
     assert(shoes.every((q) => !q.visible))
+  }
+})
+
+test('an early snowball hit still lets the throwing hand finish its sweep', () => {
+  const p = newElf(0)
+  p.fireAt = 3000
+  const release = p.fireAt + snowballWindup
+  const close = elf(new T.Scene(), m, 0)
+  const far = elf(new T.Scene(), m, 0)
+  const frame = (rig: typeof close, age: number, inFlight: boolean) => {
+    m.shadows.begin(p.x, p.z)
+    rig.update(
+      p,
+      release + age,
+      1 / 60,
+      [p],
+      age < 0 ? { kind: 'snowball', id: 42 } : null,
+      null,
+      undefined,
+      false,
+      undefined,
+      undefined,
+      undefined,
+      inFlight ? release : undefined,
+    )
+    return rig.root.getObjectsByProperty('name', 'Mitten')[1].position.clone()
+  }
+  for (const age of [-snowballWindup, -36, 0, 50, 90, 148, 230, 310]) {
+    const hand = frame(close, age, age < 50)
+    assert(hand.distanceTo(frame(far, age, true)) < 0.001, 'follow-through at ' + age)
+    if (age === 90) assert(hand.z < -0.45)
   }
 })
 
@@ -347,6 +379,32 @@ test('The mill follows the active recipe, including all three wooden toys, and p
     finishJobs(s, s.now)
     s.mill.output.shift()
   }
+})
+
+test('The aurora spins while idle and making toys, with three times the speed on Swift mill', () => {
+  assert(!m.meshes.has('Furnace'))
+  const { s, frame, base, uniforms } = millView()
+  const light = base.children.find((child) => child instanceof T.PointLight)
+  assert(light instanceof T.PointLight)
+  assert.equal(light.position.y, base.getObjectByName('AuroraTank')!.position.y)
+  function turns() {
+    const initial = uniforms.spin.value
+    for (let i = 0; i < 12; i++) frame()
+    const tau = 2 * Math.PI
+    return ((uniforms.spin.value - initial + tau) % tau) / tau
+  }
+  const idle = turns()
+  assert(idle > 0.14 && idle < 0.2)
+  const blue = light.color.clone()
+  s.owned.push('swiftMill')
+  assert(Math.abs(turns() - 3 * idle) < 1e-6)
+  s.owned.pop()
+  assert.equal(queue(s, 'car'), undefined)
+  const working = turns()
+  assert(working > 0.2 && working < 0.3)
+  assert(!light.color.equals(blue))
+  s.owned.push('swiftMill')
+  assert(Math.abs(turns() - 3 * working) < 1e-6)
 })
 
 test('Swift mill speeds up both wheels and the tank without replacing the recipe', () => {

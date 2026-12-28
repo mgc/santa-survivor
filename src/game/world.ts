@@ -26,7 +26,7 @@ type Throw = Vec & {
   releaseAt: number
 }
 export type Grenade = Throw & { explodeAt: number }
-export type Snowball = Throw & { landAt: number }
+export type Snowball = Throw & { landAt: number; vy: number }
 export function projectiles(s: World): (Grenade | Snowball)[] {
   return s.snowballs.length ? [...s.grenades, ...s.snowballs] : s.grenades
 }

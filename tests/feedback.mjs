@@ -251,6 +251,12 @@ try {
   await sleep(2100)
   console.log('Enemy strike and escape', report.bars.at(-1))
 
+  // The escape crosses the west ice. Get back up before the next slap.
+  if (red.p.slip) {
+    await red.page.keyboard.press('w', { delay: 120 })
+    await both((a) => !a.s.players[red.p.id].slip, 'back on feet after the escape')
+  }
+
   // Light the second one by hand while facing away from the other elf.
   const east = red.s.barrels.find((b) => b.x > 0 && b.z > 0)
   await position(t, [
@@ -439,7 +445,13 @@ try {
       ['elf-wilhelm', 'elf-wail', 'elf-whoop'],
       'one distinct scream per knockdown, including the lethal sweep',
     )
-    assert.equal(clips('wallop').length, 1, 'only the final sweep connects')
+    // Slips on the workshop ice use the same impact sound before the siege.
+    const siege = clips('last-stand')[0].at
+    assert.equal(
+      clips('wallop').filter((e) => e.at >= siege).length,
+      1,
+      'only the final sweep connects',
+    )
     assert.equal(clips('stomp').length, 2, 'one jump and one knockdown')
     const firstMorning = clips('daybreak')[0].at
     assert.equal(clips('dreams').filter((e) => e.at > firstMorning).length, 1)

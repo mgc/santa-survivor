@@ -329,7 +329,7 @@ with turn([M,L],13.47,-2.368,-.121):
         M.tube([(0,7.941,.264),(.37*sign,7.039,.245),(.973*sign,5.917,.226),
                 (1.729*sign,5.047,.201),(2.284*sign,4.739,.172)],.022,"db8641",6,curve=3)
         M.beam((1.493*sign,4.366,-.133),(.832*sign,5.208,-.127),.19,.183,oak)
-# Furnace flue reaches the beacon. Upgrading the mill keeps the same chimney.
+# The mill flue reaches the beacon. Upgrading the mill keeps the same chimney.
 for y,w,h,c in [(7.78,.29,1.904,bronze),(7.63,.328,.16,iron),(8.47,.36,.215,brass),(8.691,.41,.181,bronze)]:
     M.tube([(7.3,y-h/2,-9.24),(7.3,y+h/2,-9.24)],w,c,12)
 M.build("Eaves")

@@ -5,7 +5,7 @@ import { cloth } from './cloth.ts'
 import { forInstances } from './scene-draw.ts'
 import { bladeTrail } from './blade.ts'
 import { swings, guarding, guardTime, dodgeTime } from './game/duel.ts'
-import { throwWindup } from './game/damage.ts'
+import { snowballWindup, throwWindup } from './game/damage.ts'
 import { rackDelay, type Spread } from './game/shotgun.ts'
 import * as T from 'three'
 import { Models, contact, type Model, mix } from './models.ts'
@@ -79,12 +79,13 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
     yaw = 0,
     turn = 0,
     lag = 0,
-    raising = 0
+    raising = 0,
+    lastRelease = 0
   root.visible = false
   function reset() {
     for (const { shoe } of sides) shoe.visible = false
     root.visible = false
-    run = glide = phase = yaw = turn = lag = raising = 0
+    run = glide = phase = yaw = turn = lag = raising = lastRelease = 0
   }
   return {
     root,
@@ -186,9 +187,16 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
       const crouch = (helping + trapBrace) * (item ? 0.52 : 1) * (1 - 0.64 * run)
       // Wind back beside the hat, release over the shoulder, then let
       // the empty mitten sweep down across the body.
-      const toss = releaseAt && !downed && !cheering ? now - releaseAt : Infinity
-      const cock = smooth(toss, -throwWindup, -72) * (1 - smooth(toss, -72, 0))
-      const follow = smooth(toss, -72, 0) * (1 - smooth(toss, 90, 310))
+      // At close range the ball can burst before the follow-through ends.
+      // Only a new attack can replace this throw, even with two balls in flight.
+      if (releaseAt && releaseAt > p.fireAt) lastRelease = releaseAt
+      const throwing = p.fireAt > 0 && lastRelease > p.fireAt
+      const toss = throwing && !downed && !cheering ? now - lastRelease : Infinity
+      const windup = item?.kind === 'snowball' ? snowballWindup : throwWindup
+      const pull = smooth(toss, -windup, -0.45 * windup)
+      const release = smooth(toss, -0.45 * windup, 0)
+      const cock = pull * (1 - release)
+      const follow = release * (1 - smooth(toss, 90, 310))
       // Hold the contact pose only on a confirmed hit, then release the
       // shoulders through the swing. The feet and room keep moving.
       const age = elapsed - (attackPose?.hit ? clamp(elapsed - contact, 0, cfg.stop) : 0)
@@ -203,7 +211,7 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
       const weight = (attackPose?.combo === 3 ? 1.18 : 1) * drive
       const attack = attackPose
         ? drive
-        : releaseAt
+        : throwing
           ? 0
           : Math.sin(Math.PI * clamp(fired / 410, 0, 1))
       const recoiling = item?.kind === 'shotgun' || item?.kind === 'bow'
@@ -411,7 +419,7 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
           load.rotation.z += side * (wide ? -0.92 : -0.27) * loadUp + 0.62 * guard
         }
         if (throwable && toss < 0) {
-          load.position.lerp(new V(0.51, 1.42, 0.24), smooth(toss, -throwWindup, -72))
+          load.position.lerp(new V(0.51, 1.42, 0.24), pull)
           load.position.lerp(new V(0.33, 1.55, -0.39), follow)
           load.position.y += 0.19 * Math.sin(Math.PI * follow)
           load.rotation.x += 0.68 * cock - 0.54 * follow

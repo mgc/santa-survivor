@@ -42,7 +42,9 @@ try {
         a.page.evaluate(() =>
           window
             .readCues()
-            .filter((e) => ['wrap', 'clack', 'chop', 'strike', 'wings'].includes(e.name))
+            .filter((e) =>
+              ['wrap', 'clack', 'chop', 'strike', 'wings', 'blade', 'axe-swing'].includes(e.name),
+            )
             .map((e) => e.name),
         ),
       ),
@@ -241,6 +243,13 @@ try {
   })
   assert(pine)
   await Promise.all([near(red, pine, 0, 1.7), near(blue, pine, -3, 2)])
+  await look(red, Math.PI)
+  const beforeMiss = await actionSounds()
+  await key(red, 'c')
+  await checkSounds(beforeMiss, ['axe-swing'])
+  assert(!red.s.timber[pine.id])
+  await look(red, 0)
+  note('Both players hear one soft axe swing when Red turns away from the spruce.')
   await red.page.locator('#prompt').filter({ hasText: 'Chop sticks' }).waitFor()
   await red.page.locator('#guide:visible').filter({ hasText: 'Wood' }).waitFor()
   await shot(red, 'small-tree')

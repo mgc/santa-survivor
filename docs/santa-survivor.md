@@ -111,9 +111,9 @@ Every recipe follows **mill → carry → wrap → carry → deliver**. All cost
 
 ### Click to help the mill
 
-The mill works unattended. Snow drifts under the northern lights while it waits. Watch the tank to see what’s running. Mint-green sparks swirl for wooden toys, blue and violet spirals turn for robots, and electric cyan pulses sweep through the glass for consoles. The tank flashes gold when a toy is ready. The chimney stays lit while a toy is waiting.
+The mill works unattended. The aurora swirls above the chute even when the mill is idle. It spins faster as a toy takes shape. Mint-green sparks swirl for wooden toys, blue and violet spirals turn for robots, and electric cyan pulses sweep through the glass for consoles. The tank flashes gold when a toy is ready. The chimney stays lit while a toy is waiting.
 
-**Swift mill** shortens new cycles by 25%. The wheels turn faster and a gold star orbits inside the tank.
+**Swift mill** shortens new cycles by 25%. The wheels turn faster, the aurora spins three times as fast and a gold star orbits inside the tank.
 
 Aim at a running job with the matching tool in hand. Each click or **C** stroke takes 0.32 seconds off the remaining cycle. A helper with scissors can take 0.51 seconds off a fold. Allow one stroke every 0.22 seconds per helper and per job. Holding the button gives no repeated boost. Extra progress never spills into another toy.
 

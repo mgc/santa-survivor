@@ -137,31 +137,51 @@ try {
   console.log('Chest hides internal IDs, keeps gift hints and distinguishes identical bows.')
 
   const { x, z } = snowPile
-  t.pose(0, x + 7, z + 1.8, -Math.PI / 2)
-  t.pose(1, x, z + 1.8, 0)
+  // Throw down the side of the yard, just off the line of the crosshair
+  // and well beyond the reach of a grenade.
+  t.pose(0, x - 0.85, z + 17.8, 0)
+  t.pose(1, x + 1.42, z + 5.5, 0)
   t.change((s, [a]) => {
     a.hp = 100
     a.healAt = 0
     s.defenses = []
   })
+  await both((a) => Math.abs(a.s.players[blue.p.id].x - x - 1.42) < 0.05, 'beside the house')
   await look(blue, 0)
+  await sleep(360)
+  assert.doesNotMatch(await blue.page.locator('#labels').innerText(), /\bSnowballs\b/i)
+  await shot(blue, 'pile')
+  t.pose(1, x, z + 1.8, 0)
   await prompt.filter({ hasText: 'Pick up snowball' }).waitFor({ timeout: 4000 })
   await sleep(360)
+  assert.doesNotMatch(await blue.page.locator('#labels').innerText(), /\bSnowballs\b/i)
   await shot(blue, 'snowballs')
   await key(blue, 'e')
   await both((a) => a.s.players[blue.p.id].hand?.kind === 'snowball', 'ball in hand')
   assert.equal(blue.p.pack[0].id, id)
-  await look(blue, Math.PI / 2)
+  await look(blue, Math.PI)
+  await blue.page.locator('#dot.aim.risk').waitFor({ state: 'attached', timeout: 3000 })
   await sleep(460)
   await shot(blue, 'aim')
   await key(blue, 'c')
   await both((a) => a.s.snowballs.length === 1, 'ball in flight')
-  await until(() => blue.s.now >= blue.s.snowballs[0]?.releaseAt + 92)
-  await shot(blue, 'throw')
+  const fired = blue.p.fireAt
+  const { releaseAt } = blue.s.snowballs[0]
+  assert(releaseAt - fired <= 100)
+  await until(() => blue.s.now >= releaseAt + 92)
+  const flight = shot(blue, 'throw')
   await both(
     (a) => a.s.players[red.p.id].hp === 99 && a.s.flashes.some((f) => f.kind === 'snow'),
     'direct hit',
   )
+  // The flash lives for only 700 ms. Read both snapshots before waiting
+  // for Chromium to encode the screenshots.
+  for (const a of d.crew) {
+    const puff = a.s.flashes.find((f) => f.kind === 'snow')
+    assert(puff.at - fired < 520, 'quick throw over 16 metres')
+    assert(puff.height > 0.65, 'hit above the boots')
+  }
+  await flight
   await sleep(72)
   await shot(blue, 'puff')
   await sleep(220)
@@ -171,9 +191,7 @@ try {
     assert.equal((await cues(a)).filter((name) => name === 'timber-snow').length, 1)
     assert(!(await cues(a)).includes('powder'))
   }
-  console.log(
-    'Guest snowball throw dealt exactly one damage with a single snow puff on both peers.',
-  )
+  console.log('Both peers saw one damage and one puff from a 16-metre throw using bow aim.')
   assert.deepEqual(d.errors, [])
 } finally {
   await d.browser.close()

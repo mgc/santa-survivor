@@ -30,11 +30,11 @@ export function snowball(parent: T.Object3D) {
 }
 
 export function snowballPile(scene: T.Scene) {
-  const rack = new T.Group()
-  rack.position.set(snowPile.x, snowHeight(snowPile.x, snowPile.z), snowPile.z)
-  rack.rotation.y = 0.34
-  scene.add(rack)
-  const shade = contact(rack, 3.5, 3.5, 0.95)
+  const pile = new T.Group()
+  pile.position.set(snowPile.x, snowHeight(snowPile.x, snowPile.z), snowPile.z)
+  pile.rotation.y = 0.34
+  scene.add(pile)
+  const shade = contact(pile, 3.5, 3.5, 0.95)
   shade.position.y = 0.048
   // Four square layers, nested in the hollows of the row below.
   const balls = new T.InstancedMesh(shape, snow, 30)
@@ -46,7 +46,7 @@ export function snowballPile(scene: T.Scene) {
       for (let j = 0; j < side; j++) {
         part.position.set(
           (i - (side - 1) / 2) * 0.35,
-          0.29 + (4 - side) * 0.25,
+          snowballRadius - 0.012 + (4 - side) * 0.25,
           (j - (side - 1) / 2) * 0.35,
         )
         part.rotation.y = n * 2.4
@@ -56,36 +56,7 @@ export function snowballPile(scene: T.Scene) {
         balls.setColorAt(n++, tint.setScalar(1 - (side - 1) * 0.062))
       }
   }
-  // A red wooden tray and brass trim separate the pile from the ground.
-  const tray = new T.InstancedMesh(new T.BoxGeometry(), new T.MeshLambertMaterial(), 13)
-  n = 0
-  function board(
-    x: number,
-    y: number,
-    z: number,
-    width: number,
-    height: number,
-    depth: number,
-    color: number,
-  ) {
-    part.position.set(x, y, z)
-    part.scale.set(width, height, depth)
-    part.rotation.set(0, 0, 0)
-    part.updateMatrix()
-    tray.setMatrixAt(n, part.matrix)
-    tray.setColorAt(n++, tint.setHex(color))
-  }
-  board(0, 0.045, 0, 1.5, 0.16, 1.5, 0x572718)
-  for (const side of [-1, 1]) {
-    board(0, 0.16, side * 0.735, 1.52, 0.25, 0.07, 0xad2524)
-    board(side * 0.735, 0.16, 0, 0.07, 0.25, 1.4, 0x952127)
-    board(0, 0.247, side * 0.737, 1.54, 0.033, 0.077, 0xf7c35d)
-    board(side * 0.737, 0.247, 0, 0.077, 0.033, 1.4, 0xf7c35d)
-    for (const end of [-1, 1]) board(end * 0.72, 0.165, side * 0.72, 0.123, 0.32, 0.123, 0xd79437)
-  }
-  for (const mesh of [balls, tray]) {
-    mesh.castShadow = mesh.receiveShadow = true
-    rack.add(mesh)
-  }
-  return rack
+  balls.castShadow = balls.receiveShadow = true
+  pile.add(balls)
+  return pile
 }

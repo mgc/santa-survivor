@@ -143,7 +143,7 @@ The camera rises when you carry a defense, sled kit or barrel. Turn to aim the p
 
 A damaged barricade or turret shows its remaining health nearby. Traps catch enemies and elves, including the elf who set the trap. Stepping on one costs 40 health and pins you for 2.35 seconds. Jump over the jaws or walk around them. A sprung trap resets after 12 seconds.
 
-Look for the red tray of snowballs beside the firewood in the yard. Face the pile and press **E** to take one. Aim, then click or press **C** to throw it. A snowball bursts into powder on impact and deals 1 damage on a direct hit. You can keep coming back for more.
+Snowballs are piled between the cabin and the west fence. Face the pile and press **E** to take one. Aim as you would with the bow, then click or press **C** to throw. Snowballs fly fast, burst into powder on impact and deal 1 damage on a direct hit. You can keep coming back for more.
 
 An exclamation mark at the aim ring and an amber name tag warn when someone could take friendly fire. The grenade arcs toward the dashed circle and explodes on landing. Lead moving targets and leave room for friends to get clear. Cover can block a shot or bring a blast closer.
 

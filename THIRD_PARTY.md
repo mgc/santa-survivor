@@ -10,13 +10,13 @@ The bear wears a folded gold paper crown modeled from the player's drawing. The 
 
 ## Sound and music
 
-All 66 game clips are local. Five original OpenAI Sound effects come from the supplied project. They are chime, clack, mill, slap and step. The last file has eight 250 ms boot contacts. Web Audio varies the contact, playback speed and envelope.
+All 67 game clips are local. Five original OpenAI Sound effects come from the supplied project. They are chime, clack, mill, slap and step. The last file has eight 250 ms boot contacts. Web Audio varies the contact, playback speed and envelope.
 
-OpenAI Sound supplied the recordings for 45 more effects and six original instrumental cues. The source WAVs live in `art/sound/` and `art/music/`.
+OpenAI Sound supplied the recordings for 46 more effects and six original instrumental cues. The source WAVs live in `art/sound/` and `art/music/`.
 
 | Use | Additional OpenAI Sound clips in the game |
 | --- | --- |
-| Work, weather and magic | clockwork, flywheel, bell, chop, sled, wisp, wrap, paper, flake, glitter, surf |
+| Work, weather and magic | clockwork, flywheel, bell, axe-swing, chop, sled, wisp, wrap, paper, flake, glitter, surf |
 | Wildlife and the crew | growl, snarl, wolf-bite, bear-bite, wolf-fall, wolf-whine, caw, caw-rough, wings, elf-cry, elf-yell, elf-wail, elf-whoop |
 | Combat and Santa | wallop, blade, boom, bow, arrow-hit, shot, shotgun, rack, strike, wick, powder, ominous, cowbells, stomp, pitch, cinder |
 | Music | daybreak, blue-hour, dreams, last-stand, victory, loss |
@@ -41,7 +41,7 @@ The other nine clips come from seven field recordings under `art/field/`. The Fr
 | pack.mp3 | NPS and MSU Acoustic Atlas / Jennifer Jerrett, [wolves near Soda Butte](https://www.nps.gov/yell/learn/photosmultimedia/sounds-wolves.htm) | howl, chorus |
 | december.mp3 | NPS and MSU Acoustic Atlas / Jennifer Jerrett, [wolves outside Officer's Row on Christmas morning, 2013](https://www.nps.gov/yell/learn/photosmultimedia/sounds-wolves.htm) | december |
 
-Run `pnpm art:audio` with Python 3 and FFmpeg with libmp3lame installed. [art/foley.py](art/foley.py) contains the trims, filters, levels and loop overlaps. It creates 45 mono effects and 16 MP3 files alongside the five supplied PCM effects. The browser fetches these assets from the static site. The playtest movies use the game pages' own final audio mix.
+Run `pnpm art:audio` with Python 3 and FFmpeg with libmp3lame installed. [art/foley.py](art/foley.py) contains the trims, filters, levels and loop overlaps. It creates 46 mono effects and 16 MP3 files alongside the five supplied PCM effects. The browser fetches these assets from the static site. The playtest movies use the game pages' own final audio mix.
 
 ## Code and dependencies
 

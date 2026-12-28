@@ -7,7 +7,7 @@ import { compilePass, forInstances, prepareDraws, shadowSize } from '../src/scen
 import { carvedStone } from '../src/water-light.ts'
 import { lampLight, lampHalos } from '../src/lamp-light.ts'
 
-test('the light volume points toward the furnace and fades away from it', () => {
+test('the warm light volume follows the porch lamps and leaves the mill chute unlit', () => {
   const texture = lampLight()
   const { data, width, height, depth } = texture.image
   assert.equal(texture.minFilter, T.LinearFilter)
@@ -15,17 +15,19 @@ test('the light volume points toward the furnace and fades away from it', () => 
   assert(data instanceof Uint8Array)
   assert.equal(data.byteLength, 768 * 1024)
   assert.equal(data.length, 4 * width * height * depth)
-  const sample = (z: number) => {
-    // x = 7.35, y = 1.05. The lamp is at z = -6.81, between cells
-    // 20 and 21. The blue channel packs the mean direction along z.
-    const start = 4 * ((z * height + 4) * width + 88)
+  const sample = (z: number, x = 84, y = 12) => {
+    // At x = 6.15, y = 3.45 the lantern is between z cells 29 and 30.
+    // The blue channel packs the mean direction along z.
+    const start = 4 * ((z * height + y) * width + x)
     return { direction: data[start + 2] / 127.5 - 1, energy: 5 * (data[start + 3] / 255) ** 2 }
   }
-  assert(sample(18).direction > 0.5)
-  assert(sample(24).direction < -0.5)
-  assert(sample(21).energy > 3)
-  assert(sample(21).energy > sample(24).energy)
-  assert(sample(24).energy > 4 * sample(depth - 1).energy)
+  assert(sample(27).direction > 0.5)
+  assert(sample(32).direction < -0.5)
+  assert(sample(29).energy > 2)
+  assert(sample(29).energy > sample(32).energy)
+  assert(sample(32).energy > 4 * sample(depth - 1).energy)
+  // No amber source at the bottom of the mill, only spill from the porch.
+  assert(sample(21, 88, 4).energy < 0.5)
   for (let i = 0; i < data.length; i += 4) {
     const d2 = (data[i] - 127.5) ** 2 + (data[i + 1] - 127.5) ** 2 + (data[i + 2] - 127.5) ** 2
     assert(

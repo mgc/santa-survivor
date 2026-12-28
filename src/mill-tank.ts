@@ -15,7 +15,7 @@ const fragment = `
   ${workshopProbe}
   varying vec3 reflection;
   uniform float daylight;
-  uniform float t, progress, flash, power;
+  uniform float t, spin, progress, flash, power;
   uniform int recipe;
   uniform bool swift;
   varying vec2 uvTank;
@@ -53,29 +53,30 @@ const fragment = `
   }
 
   vec3 curtains(float a,float y) {
-    float rate=recipe==idle ? .21 : 1.25;
-    float curl=a+.27*y+.075*sin(4.*a-rate*t);
+    // Only the broad ribbons turn at rotor speed. The thin streaks and
+    // snow drift locally so they don't strobe as the current speeds up.
+    float glass=uvTank.x*tau;
+    float curl=glass+.27*y+.075*sin(4.*glass-t);
     float fibres=.68+.20*sin(39.*curl-t)+.12*cos(91.*curl+1.2*t);
-    float fold=y-.44-.18*sin(2.*a-rate*t)-.06*cos(5.*a+.57*rate*t);
-    float wave=y-.27-.14*cos(3.*a+rate*t);
+    float fold=y-.50-.235*sin(a)-.073*cos(2.*a+.63*t);
+    float wave=y-.39-.19*cos(a+.43*sin(.72*t));
     float veil=exp(-abs(fold)*mix(25.,5.,step(0.,fold)));
     float ridge=exp(-abs(fold)*89.);
     float lower=exp(-abs(wave)*19.);
     vec3 c;
     if (recipe==idle) {
-      c=vec3(.003,.017,.066)+vec3(.015,.41,.27)*veil*fibres
-        +vec3(.087,.10,.35)*lower+vec3(.066,.21,.18)*ridge;
+      c=vec3(.003,.017,.066)+vec3(.015,.66,.42)*veil*fibres
+        +vec3(.12,.11,.51)*lower+vec3(.12,.58,.42)*ridge;
       float drift=.015*sin(1.2*t+5.*y);
-      float snow=flakes(vec2(a/tau+drift,y+t*.12),34.,.193)
-                +.64*flakes(vec2(a/tau-.5*drift,y+t*.071),53.,.136);
+      float snow=flakes(vec2(uvTank.x+drift,y+t*.12),34.,.193)
+                +.64*flakes(vec2(uvTank.x-.5*drift,y+t*.071),53.,.136);
       return c+vec3(.95,1.23,1.6)*snow;
     }
     c=vec3(.002,.065,.042)+vec3(.012,.78,.37)*(veil*fibres+.54*lower)
       +vec3(.54,1.,.73)*(ridge+.45*exp(-abs(wave)*73.));
-    // The little sparks turn with the two folds, tracing the current.
-    float sparks=flakes(vec2((a-t*.65)/tau,fold),49.,.17)
-                +.66*flakes(vec2((a+t*.37)/tau,wave),68.,.14);
-    return c+vec3(.87,1.4,.73)*sparks;
+    float sparks=flakes(uvTank-vec2(.10,.16)*t,49.,.17)
+                +.66*flakes(uvTank+vec2(.06,.12)*t,68.,.14);
+    return c+vec3(.87,1.4,.73)*sparks*(.28+veil+lower);
   }
 
   vec3 spiral(float x,float phase,vec3 dye) {
@@ -89,12 +90,13 @@ const fragment = `
 
   vec3 pulses(float a,float y) {
     float beat=t*.87;
-    float wave=fract(1.47*y+beat);
+    float wave=fract(1.47*y+beat-.25*sin(a));
     float ring=abs(wave-.5);
-    float spark=.018*sin(23.*a+6.*t)+.012*cos(57.*a-13.*t)+.006*sin(103.*a);
+    float glass=uvTank.x*tau;
+    float spark=.018*sin(23.*glass+6.*t)+.012*cos(57.*glass-13.*t)+.006*sin(103.*glass);
     float arc=abs(wave-.5+spark);
     float current=pow(.5+.5*cos(tau*beat),4.);
-    float trace=pow(.5+.5*cos(22.*a),12.);
+    float trace=pow(.5+.5*cos(22.*glass),12.);
     vec3 cyan=vec3(.002,.8,1.);
     return vec3(.001,.038,.094)+cyan*(.17*current+1.25*exp(-11.*ring)
       +trace*(.13+.33*current)*exp(-3.*ring)+.54*exp(-35.*abs(ring-.11)))
@@ -104,13 +106,13 @@ const fragment = `
   // A five-pointed gold star on a tilted orbit inside the glass. Project
   // it and its fading trail together so the star never clips the brass rim.
   vec3 orbit(vec3 c,vec2 p) {
-    float angle=1.78*t-azimuth;
+    float angle=spin-azimuth;
     vec2 axis=vec2(.60,.38);
     vec2 q=p-axis*vec2(sin(angle),cos(angle));
     float depth=.5+.5*sin(angle+.8);
     vec2 v=p/axis;
     float behind=mod(angle-atan(v.x,v.y),tau);
-    float trail=exp(-22.*abs(length(v)-1.)-2.2*behind);
+    float trail=exp(-19.*abs(length(v)-1.)-1.05*behind);
     vec3 gold=vec3(1.,.46,.032);
     c+=gold*(.83*trail+.82*exp(-8.*length(q)));
     float a=atan(q.x,q.y)+.18*sin(angle);
@@ -122,12 +124,12 @@ const fragment = `
   }
 
   void main() {
-    float a=uvTank.x*tau;
+    float a=uvTank.x*tau-spin;
     float y=uvTank.y;
     vec2 p=vec2(across,(y-.5)*1.78);
     vec3 c;
     if (recipe==mechanical) {
-      float phase=7.8*y-2.68*t-azimuth+.23*sin(5.*y+t);
+      float phase=7.8*y+spin-azimuth+.23*sin(5.*y+t);
       c=vec3(.018,.005,.10)+spiral(p.x,phase,vec3(.016,.24,1.))
         +spiral(p.x,phase+tau*.5,vec3(.45,.026,1.));
     } else if (recipe==electronic) {
@@ -136,10 +138,10 @@ const fragment = `
       c=curtains(a,y);
     }
     if (recipe==mechanical || recipe==electronic) c+=vec3(.42,.86,1.)*flakes(uvTank-vec2(.058,.24)*t,54.,.16);
-    float fill=1.-smoothstep(progress-.057,progress+.057,y+.02*sin(a*4.-t));
+    float fill=1.-smoothstep(progress-.057,progress+.057,y+.02*sin(a));
     c*=1.+.44*fill;
     if (flash>0.) {
-      float rays=pow(.5+.5*cos(9.*a-2.*t),3.);
+      float rays=pow(.5+.5*cos(9.*uvTank.x*tau-2.*t),3.);
       vec3 amber=vec3(1.,.35,.013)*(.73+.32*rays)
         +vec3(1.,.68,.23)*exp(-5.*abs(y-.24-.46*flash));
       c=mix(c,amber,flash);
@@ -168,6 +170,7 @@ export function millTank(base: T.Object3D, m: Models, wood: T.Material) {
     workshopProbe: { value: m.workshop },
     daylight: m.daylight,
     t: { value: 0 },
+    spin: { value: 0 },
     recipe: { value: 0 },
     progress: { value: 0 },
     swift: { value: false },
@@ -199,6 +202,9 @@ export function millTank(base: T.Object3D, m: Models, wood: T.Material) {
   glass.position.set(0, 2.268, -1.95)
   base.add(glass)
   const halo = glow(base, 0, 2.268, -0.53, 3.36)
+  const light = new T.PointLight(0xffffff, 0, 4.8, 1.6)
+  light.position.copy(halo.position)
+  base.add(light)
   const cylinder = { x: mill.x, z: mill.z + glass.position.z }
   const gold = new T.Color(0xffac18)
   let round = -1,
@@ -230,6 +236,11 @@ export function millTank(base: T.Object3D, m: Models, wood: T.Material) {
       ? 0.54 * T.MathUtils.smoothstep(now, job.finish - emergenceMs, job.finish)
       : 0
     const flash = Math.max(charge, 1 - T.MathUtils.smoothstep(now - lastFlash, 55, 780))
+    // Keep the current turning between jobs. Integrate the angle so changing
+    // gears never jumps a ribbon or the star to another side of the glass.
+    const turnsPerSecond = (job ? 1.15 : 0.8) * (swift ? 3 : 1)
+    const tau = Math.PI * 2
+    uniforms.spin.value = (uniforms.spin.value + dt * turnsPerSecond * tau) % tau
     uniforms.t.value += step
     uniforms.recipe.value = recipe
     uniforms.swift.value = swift
@@ -240,6 +251,8 @@ export function millTank(base: T.Object3D, m: Models, wood: T.Material) {
     uniforms.power.value = 0.055 + 0.945 * level
     glass.visible = halo.visible = !m.hidden(cylinder)
     halo.material.color.setHex(colors[recipe]).lerp(gold, flash)
+    light.color.copy(halo.material.color)
+    light.intensity = level * ((job ? 2.6 : 1.6) + 4 * flash)
     inlay.color.copy(halo.material.color).multiplyScalar(2.3 * level)
     halo.material.opacity = level * ((job ? 0.27 : 0.15) + 0.54 * flash)
     return flash

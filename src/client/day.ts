@@ -35,7 +35,7 @@ import { elevation } from '../game/terrain.ts'
 import { ice } from '../game/ice.ts'
 import { slipPose } from '../stride.ts'
 import type { Sled, World } from '../game/world.ts'
-import { chest, mill, snowPile, spawn, tree, wrap } from '../game/yard.ts'
+import { chest, mill, spawn, tree, wrap } from '../game/yard.ts'
 import { fenLead, places, type Guide } from './guide.ts'
 import { labelLayout } from './label-layout.ts'
 import { icon, itemIcon } from './icons.ts'
@@ -659,9 +659,6 @@ export function dayView(camera: Camera, paper: { readonly current: Finish }) {
       )
         break
     }
-    // Find a spot for the pile only after teammate and danger labels.
-    if (!s.drill && dist(p, snowPile) < 12 && p.hand?.kind !== 'snowball')
-      tag(snowPile, 1.52, icon('snowball') + 'Snowballs', 'defense')
     for (let j = used; j < entries.length; j++) entries[j].hidden = true
     const waiting =
       !p.hp &&

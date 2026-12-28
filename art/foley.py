@@ -46,6 +46,7 @@ clips = {
     'bow': (.096, .85, 0),
     'arrow-hit': (.215, .92, 0),
     'blade': (.012, .74, 0),
+    'axe-swing': (.18, .34, 0),
     'sled': (0, .75, .5),
     'ominous': (.02, .79, 0),
     'wolf-bite': (.195, .90, 0),
@@ -69,6 +70,7 @@ clips = {
 
 # Trim silence so it doesn't count towards the limit on simultaneous voices.
 ends = {
+    'axe-swing': .382,
     'timber-split': 2.172, 'timber-strain': 2.52, 'timber-rush': 1.62,
     'timber-crash': 2.101, 'timber-snow': 1.38,
     'wolf-fall': .94, 'wolf-whine': 2.16, 'elf-cry': 1.02,
@@ -96,6 +98,13 @@ def effect(name, start, level, loop):
         sum(mono[i-2:i+3]) + 2 * mono[i] + mono[i+1] + mono[i-1]
         for i in range(2, len(mono) - 2, 2)
     ]
+    if name == 'axe-swing':
+        # Roll off microphone rumble below the airy pass before normalizing.
+        for _ in range(2):
+            low = 0.
+            for i, sample in enumerate(raw):
+                low += .04 * (sample - low)
+                raw[i] -= low
     if loop:
         n = int(rate * loop)
         for j in range(n):

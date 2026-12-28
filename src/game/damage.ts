@@ -25,6 +25,7 @@ export type AttackItem = Weapon | 'axe' | 'pickaxe'
 export function isToolWeapon(k: unknown): k is 'axe' | 'pickaxe' {
   return k === 'axe' || k === 'pickaxe'
 }
+const snowballAim = { range: 26, arc: 0.065 }
 export const weaponStats: Record<
   AttackItem,
   { range: number; damage: number; cooldown: number; arc: number }
@@ -36,7 +37,7 @@ export const weaponStats: Record<
   bow: { range: 26, damage: 48, cooldown: 360, arc: 0 },
   shotgun,
   grenade: { range: 9, damage: 170, cooldown: 1000, arc: 0.4 },
-  snowball: { range: 9, damage: 1, cooldown: 700, arc: 0.052 },
+  snowball: { ...snowballAim, damage: 1, cooldown: 380 },
 }
 // A full draw takes as much health from Santa as a close shotgun blast.
 // The campaign keeps the full crew-scaled siege. Practice uses a fixed goal.
@@ -226,18 +227,23 @@ export function strike(
 }
 export const blastRadius = 4.45
 export const throwWindup = 160
+export const snowballWindup = 80
 export const snowballRadius = 0.17
+const snowballSpeed = 44
+const snowballGravity = 16
 
-// One arc for drawing, contact checks and trails. Room replicas need
-// only the release pose, fixed landing point and two clock readings.
+// One arc for drawing, contact checks and trails on every client.
 export function throwPoint(g: Grenade | Snowball, at: number, out: Vec & { y: number }) {
   const snow = 'landAt' in g
   const span = (snow ? g.landAt : g.explodeAt) - g.releaseAt
   const u = clamp((at - g.releaseAt) / span, 0, 1)
-  const endY = elevation(g.x, g.z) + (snow ? snowballRadius : 0.14)
-  const lift = (snow ? 8 : 25) * (span / 1000) ** 2 * u * (1 - u)
+  const t = (span / 1000) * u
   out.x = g.from.x + (g.x - g.from.x) * u
-  out.y = g.from.y + (endY - g.from.y) * u + lift
+  if (snow) out.y = g.from.y + t * (g.vy - 0.5 * snowballGravity * t)
+  else {
+    const endY = elevation(g.x, g.z) + 0.14
+    out.y = g.from.y + (endY - g.from.y) * u + 25 * (span / 1000) ** 2 * u * (1 - u)
+  }
   out.z = g.from.z + (g.z - g.from.z) * u
   return out
 }
@@ -248,7 +254,7 @@ function snowContact(s: World, g: Snowball, previous: number) {
   const start = clamp(previous, g.releaseAt, end)
   const people = online(s).filter((p) => p.hp && p.id !== g.owner)
   // Sweep a slow tick in short segments so the ball can't skip a body.
-  const steps = Math.max(1, Math.ceil((end - start) / 12))
+  const steps = Math.max(1, Math.ceil(((end - start) * snowballSpeed) / (1000 * snowballRadius)))
   const pos = throwPoint(g, start, { ...g.from })
   const last = { ...pos }
   for (let i = 0; i <= steps; i++) {
@@ -363,17 +369,22 @@ export function blast(s: World, at: Vec | Barrel, damage = 120) {
 
 // Arc and target checks are read-only. The HUD uses these same functions
 // to warn the shooter. An actual attack always resolves again in the room.
-export function flightEnd(s: World, p: Elf, k: Weapon) {
+export function flightEnd(s: World, p: Elf, k: Weapon): Vec & { height?: number } {
+  const cfg = weaponStats[k]
   // Aim at the first visible body's present location, never track it in flight.
   if (k === 'snowball') {
     const hit = shotTargets(s, p, k)[0]
-    if (hit) return { x: hit.x, z: hit.z }
+    if (hit) {
+      const height = 'y' in hit ? hit.y + 1.04 : 'kind' in hit && hit.kind === 'wolf' ? 0.72 : 1
+      // The near side of a target can be in range even when its centre isn't.
+      const reach = Math.min(1, cfg.range / dist(p, hit))
+      return { x: p.x + (hit.x - p.x) * reach, z: p.z + (hit.z - p.z) * reach, height }
+    }
   }
   if (k === 'bow') {
     const a = launch(s, p, s.now)
     return trace(s, a, 0, maxFlight)?.point ?? flight(a, maxFlight)
   }
-  const cfg = weaponStats[k]
   const f = forward(p.yaw)
   const end = { x: p.x, z: p.z }
   // Resolve static cover in short segments. Grenades burst against cover.
@@ -383,12 +394,43 @@ export function flightEnd(s: World, p: Elf, k: Weapon) {
     if (!clear(end, next, undefined, s)) break
     Object.assign(end, next)
   }
-  if (k !== 'grenade' && k !== 'snowball') {
+  if (k !== 'grenade') {
     const t = arcFraction(p, end)
     end.x = p.x + (end.x - p.x) * t
     end.z = p.z + (end.z - p.z) * t
   }
   return end
+}
+
+// Aim through the visible target at chest height. Once the mitten lets go,
+// the same initial velocity drives the drawn ball and the room's hit checks.
+// If the target ducks away, continue down to the snow or the range limit.
+function launchSnowball(s: World, p: Elf, toss: Omit<Snowball, 'landAt' | 'vy'>, height?: number) {
+  const { from } = toss
+  const distance = dist(p, toss)
+  // If the extended mitten clips cover, use the same clear line as the bow.
+  if (
+    distance < dist(p, from) ||
+    !clear(p, from, undefined, s) ||
+    (height !== undefined && !clear(from, toss, undefined, s))
+  )
+    Object.assign(from, { x: p.x, z: p.z })
+  const ground = elevation(toss.x, toss.z)
+  const time = Math.max(0.015, dist(from, toss) / snowballSpeed)
+  // Meet cover at chest height. Only an open miss aims down at the snow.
+  const aimY = ground + (height ?? (distance < snowballAim.range - 0.01 ? 1.04 : snowballRadius))
+  const vy = (aimY - from.y) / time + 0.5 * snowballGravity * time
+  let duration = time
+  if (height !== undefined) {
+    const drop = from.y - ground - snowballRadius
+    const landing =
+      (vy + Math.sqrt(Math.max(0, vy * vy + 2 * snowballGravity * drop))) / snowballGravity
+    const limit = time + (snowballAim.range - distance) / snowballSpeed
+    duration = Math.min(landing, limit)
+    toss.x = from.x + (toss.x - from.x) * (duration / time)
+    toss.z = from.z + (toss.z - from.z) * (duration / time)
+  }
+  s.snowballs.push({ ...toss, vy, landAt: toss.releaseAt + duration * 1000 })
 }
 
 export function shotTargets(s: World, p: Elf, k: AttackItem) {
@@ -450,10 +492,11 @@ export function fire(s: World, p: Elf, k: AttackItem) {
   }
   if (k === 'grenade' || k === 'snowball') {
     const landing = flightEnd(s, p, k)
-    const releaseAt = s.now + throwWindup
+    const releaseAt = s.now + (k === 'snowball' ? snowballWindup : throwWindup)
     const aim = forward(p.yaw)
     const toss = {
-      ...landing,
+      x: landing.x,
+      z: landing.z,
       id: p.hand!.id,
       owner: p.id,
       from: {
@@ -463,16 +506,9 @@ export function fire(s: World, p: Elf, k: AttackItem) {
       },
       releaseAt,
     }
-    const distance = dist(p, landing)
-    if (k === 'snowball') {
-      if (!clear(p, toss.from, undefined, s)) Object.assign(toss.from, { x: p.x, z: p.z })
-      // Aim through the body, so the ball meets it above the boots. A
-      // dodged throw continues to the ground or the first piece of cover.
-      const scale = distance ? Math.min(1.25, cfg.range / distance) : 1
-      toss.x = p.x + (landing.x - p.x) * scale
-      toss.z = p.z + (landing.z - p.z) * scale
-      s.snowballs.push({ ...toss, landAt: releaseAt + Math.round(205 + 42 * distance * scale) })
-    } else s.grenades.push({ ...toss, explodeAt: releaseAt + Math.round(300 + 46 * distance) })
+    if (k === 'snowball') launchSnowball(s, p, toss, landing.height)
+    else
+      s.grenades.push({ ...toss, explodeAt: releaseAt + Math.round(300 + 46 * dist(p, landing)) })
     p.hand = null
     return
   }

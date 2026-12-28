@@ -2,10 +2,10 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { exposed } from '../src/client/aim.ts'
 import { spawnEnemy } from '../src/game/combat.ts'
-import { flightEnd, throwPoint, weaponStats } from '../src/game/damage.ts'
+import { flightEnd, shotTargets, throwPoint, weaponStats } from '../src/game/damage.ts'
 import { bearing, dist } from '../src/game/geometry.ts'
 import { target } from '../src/game/interaction.ts'
-import { snowPile, spawn, wood } from '../src/game/yard.ts'
+import { cabin, fences, snowPile, spawn, wood } from '../src/game/yard.ts'
 import { replica } from './replica.ts'
 import { Trial } from './simulation.ts'
 
@@ -21,6 +21,9 @@ function armed() {
 test('the pile is usable on day one, leaves room for the wood run and supplies fresh throws', () => {
   const t = new Trial()
   const { a, s } = t
+  const west = fences.find((f) => f.x < cabin.x && Math.abs(f.z - snowPile.z) < f.d)!
+  assert(west.x + 1 < snowPile.x && snowPile.x < cabin.x - 5)
+  assert(Math.abs(cabin.z - snowPile.z) < 3.73)
   const bow = { kind: 'bow', id: ++s.serial } as const
   a.hand = bow
   for (const start of spawn) {
@@ -95,22 +98,67 @@ test('one delayed hit deals one damage to a single foe without blood or splash d
 })
 
 test('a direct throw bursts against the body and never travels past maximum range', () => {
-  for (const range of [1.5, 3, 7, 9]) {
+  const reach = weaponStats.bow.range
+  for (const range of [1.5, 3, 7, 9, 16, 23, reach, reach + 0.38]) {
     const t = armed()
     const { a, b, s } = t
+    t.by('a', { x: 0, z: 24 }, 0, 0)
     t.by('b', a, 0, -range)
-    t.ok('a', 'click', {}, 0)
+    // At the limit, aim slightly right. The offset of the throwing hand
+    // must not shorten the range of a shot that just catches a shoulder.
+    t.ok('a', 'click', {}, range > reach ? 0.07 : 0)
     const g = s.snowballs[0]
     assert(dist(g, a) <= weaponStats.snowball.range)
     t.game.advance(g.landAt)
     assert.equal(b.hp, 99, 'player at ' + range)
     const hit = s.flashes.find((f) => f.kind === 'snow')!
     assert(dist(hit, b) < 0.55)
-    if (range < 9) assert(hit.height! > 0.65, 'contact height ' + hit.height + ' at ' + range)
+    assert(hit.height! > 0.65, 'contact height ' + hit.height + ' at ' + range)
   }
 })
 
-test('aim is fixed on release but a player can move clear or intercept in flight', () => {
+test('throwing past the pile uses the clear bow sightline when the mitten would hit snow', () => {
+  const t = armed()
+  const { a, b, s } = t
+  t.by('a', snowPile, 0, 1.7)
+  t.by('b', a, -1.5, -2.6)
+  a.yaw = bearing(a, b)
+  assert.deepEqual(shotTargets(s, a, 'bow'), [b])
+  assert.deepEqual([...exposed(s, a, 'snowball')], [b.id])
+  t.ok('a', 'click')
+  t.game.advance(s.snowballs[0].landAt)
+  assert.equal(b.hp, 99)
+  assert(dist(s.flashes[0], b) < 0.55)
+})
+
+test('snowballs keep the original aim tolerance and hit an off-centre target 18 metres away within half a second', () => {
+  for (const offset of [1.4, 2]) {
+    const t = armed()
+    const { a, b, s } = t
+    t.by('a', { x: 0, z: 24 }, 0, 0)
+    t.by('b', a, offset, -18)
+    a.yaw = 0
+    const aimed = offset === 1.4
+    assert.deepEqual(shotTargets(s, a, 'snowball'), aimed ? [b] : [])
+    assert.deepEqual(shotTargets(s, a, 'bow'), [])
+    assert.deepEqual([...exposed(s, a, 'snowball')], aimed ? [b.id] : [])
+    t.ok('a', 'click', {}, 0)
+    const start = s.now
+    const g = s.snowballs[0]
+    assert(g.releaseAt - start <= 100)
+    t.game.advance(start + 200)
+    assert.equal(b.hp, 100)
+    t.game.advance(start + 500)
+    assert.equal(b.hp, aimed ? 99 : 100)
+    t.game.advance(g.landAt + 1)
+    assert.equal(s.snowballs.length, 0)
+    assert.equal(s.flashes.length, 1)
+    assert.equal(b.hp, aimed ? 99 : 100)
+    if (!aimed) assert(Math.abs(dist(a, s.flashes[0]) - weaponStats.bow.range) < 0.1)
+  }
+})
+
+test('a player can dodge or intercept a snowball after release', () => {
   for (const intercept of [false, true]) {
     const t = armed()
     const { s, a, b } = t
@@ -155,6 +203,7 @@ test('a snowball splashes on powder or cover without igniting a fuse or hurting 
       ['snow'],
     )
     assert(s.flashes[0].z >= at.z)
+    assert(s.flashes[0].height! > 0.65, 'puff on the face of the cover')
   }
 })
 

@@ -2,7 +2,7 @@ import { chimneys } from './chimneys.ts'
 import { lampShader, lampHalos } from './lamp-light.ts'
 import { finishSurface } from './surface.ts'
 import * as T from 'three'
-import { Models, glow, radial } from './models.ts'
+import { Models, glow } from './models.ts'
 import { millTank } from './mill-tank.ts'
 import type { ChaseCamera } from './camera.ts'
 import { chest, bench, wrap, deck, mill, porch } from './game/yard.ts'
@@ -10,7 +10,7 @@ import { hasBench } from './game/designs.ts'
 import type { World } from './game/world.ts'
 import { clamp, dist, type Vec } from './game/geometry.ts'
 
-// Each flame has a reach across the curved timber and its own elliptical
+// Each lantern has a reach across the curved timber and its own elliptical
 // reflection on the deck. Anchor occlusion under the occupied bays, leaving
 // the Workbench gap unshaded until the first design is committed.
 function oak(m: Models, occupied: { value: number }) {
@@ -103,7 +103,6 @@ function oak(m: Models, occupied: { value: number }) {
          float gold=.76*pool((u-vec2(2.,-4.669))*1.69)
           +.96*pool((u-vec2(10.46,-4.669))*1.69)
           +.49*pool((u-vec2(13.413,-4.669))*1.76)
-          +.856*pool((u-vec2(7.3,-5.388))*1.85)
           +.48*pool((u-vec2(-1.426,-4.669))*1.66);
          outgoingLight += lamps*gold*vec3(.569,.226,.049)*brushWork;
          outgoingLight *= 1.-.836*occlusion;
@@ -148,7 +147,6 @@ function hearth(s: T.Scene, m: Models) {
   return {
     wood,
     solid: cabinWood,
-    lit,
     update: (world: World, t: number, level: number, camera: ChaseCamera, me: Vec) => {
       const cinema = world.phase === 'freedom'
       cabin.visible = cinema || !camera.hideCabin
@@ -179,49 +177,8 @@ function hearth(s: T.Scene, m: Models) {
   }
 }
 
-// Reuse the furnace door's triangles. The cut plane and power follow the
-// other emissive panes. Sliding pigment fields break up the tongues of fire.
-function hearthFire(m: Models, lit: T.MeshBasicMaterial, time: { value: number }) {
-  const face = lit.clone()
-  face.clippingPlanes = lit.clippingPlanes
-  face.color = lit.color
-  face.onBeforeCompile = (s) => {
-    s.uniforms.fireTime = time
-    s.uniforms.coals = { value: m.paint }
-    s.vertexShader =
-      'varying vec2 hearth;\n' +
-      s.vertexShader.replace(
-        '#include <begin_vertex>',
-        '#include <begin_vertex>\nhearth=(position.xy-vec2(0.,.525))/vec2(.91,.65);',
-      )
-    s.fragmentShader =
-      'varying vec2 hearth; uniform float fireTime; uniform sampler2D coals;\n' +
-      s.fragmentShader.replace(
-        '#include <opaque_fragment>',
-        `
-        float t=fireTime;
-        vec2 p=hearth;
-        vec2 uv=p*vec2(.191,.053)-vec2(0.,t*.11);
-        vec2 flow=texture2D(coals,uv).rg-.5;
-        float curl=p.x+flow.r*.166+.029*sin(p.y*6.-t*3.);
-        float rise=.62-.71*abs(p.x)+.067*sin(t*4.)+.146*cos(curl*26.)+.136*sin(curl*17.+t*2.);
-        float heat=smoothstep(-.258,.282,rise-p.y+flow.g*.462);
-        vec3 fire=mix(vec3(.199,.014,.001),vec3(1.24,.234,.004),heat);
-        fire+=vec3(.502,.57,.129)*smoothstep(.262,.923,heat-.74*p.y);
-        float opening=smoothstep(.0,.094,min(.5-abs(p.x),min(p.y,1.-p.y)));
-        // Light through the iron grate above the conveyor.
-        float slot=abs(fract(p.x*6.+.5)-.5);
-        float grate=smoothstep(.043,.108,slot)+smoothstep(.136,.223,p.y);
-        outgoingLight=diffuse*fire*(.22+.78*opening*min(1.,grate));
-        #include <opaque_fragment>
-      `,
-      )
-  }
-  return face
-}
-
 export function factory(s: T.Scene, m: Models) {
-  const { wood, solid, lit, update: lamps } = hearth(s, m)
+  const { wood, solid, update: lamps } = hearth(s, m)
   const cabinChest = m.make('TeamChest', s, chest.x, deck.h, chest.z, 1, solid)
   const lid = m.make('ChestLid', cabinChest, 0, 0.854, -0.555, 1, solid)
   const hum = glow(cabinChest, 0, 0.874, 0.161, 1.921, 0xffcd67)
@@ -232,22 +189,8 @@ export function factory(s: T.Scene, m: Models) {
   const spools = m.make('RibbonSpools', wrapping, 0, 0, 0, 1, solid)
   const bags = m.make('GiftBags', wrapping, 0, 0, 0, 1, solid)
   const base = m.make('MagicMill', s, mill.x, deck.h, mill.z, 1, wood)
-  const clock = { value: 0 }
-  m.make('Furnace', base, 0, 0, 0, 1, hearthFire(m, lit, clock)).castShadow = false
   const rack = m.make('LongChute', base, 0, 0, 0, 1, wood)
   const tank = millTank(base, m, wood)
-  const furnace = new T.Mesh(
-    new T.PlaneGeometry(2.939, 2.939),
-    new T.MeshBasicMaterial({
-      map: radial(['#fff', '#ffffff68', '#ffffff26', '#ffffff11', '#ffffff00']),
-      color: 0xff8f20,
-      depthWrite: false,
-      transparent: true,
-      blending: T.AdditiveBlending,
-    }),
-  )
-  furnace.position.set(0, 0.831, -0.351)
-  base.add(furnace)
   const beacon = glow(base, 0, 8.862, -2.64, 4.81, 0xffb236)
   const signal = new T.Mesh(
     new T.CylinderGeometry(0.366, 0.368, 0.217, 12),
@@ -255,9 +198,6 @@ export function factory(s: T.Scene, m: Models) {
   )
   signal.position.set(0, 8.731, -2.64)
   base.add(signal)
-  const fire = new T.PointLight(0xff952f, 7, 6, 1.49)
-  fire.position.set(-0.086, 1.378, 0.517)
-  base.add(fire)
   const pickup = glow(base, 0, 0.548, 0.47, 1.71, 0xffac32)
   const ribbon = glow(wrapping, 0, 1.3, 0.297, 1.95, 0xffbb45)
   return (world: World, now: number, dt: number, camera: ChaseCamera, me: Vec) => {
@@ -265,7 +205,6 @@ export function factory(s: T.Scene, m: Models) {
     const level =
       world.phase === 'defeat' ? 1 - T.MathUtils.smoothstep(now - world.started, 2300, 5400) : 1
     const t = (now * 0.001) % 10000
-    clock.value = t
     lamps(world, t, level, camera, me)
     // Small stations fit under the raised combat camera. Cut one away
     // as a whole only if it crosses the line from the eye to the elf.
@@ -294,11 +233,7 @@ export function factory(s: T.Scene, m: Models) {
       )
     lid.rotation.x += ((open ? -1.08 : 0) - lid.rotation.x) * (1 - Math.exp(-dt * 12))
     hum.material.opacity = level * Math.max(0, -lid.rotation.x) * 0.79
-    const flash = tank(world, now, dt, level)
-    furnace.visible = !m.hidden(mill)
-    fire.intensity =
-      level * (3.91 + 0.264 * Math.sin(t * 10) + 0.162 * Math.cos(17 * t) + 6 * flash)
-    furnace.material.opacity = level * (0.421 + 0.053 * Math.cos(t * 12) + 0.56 * flash)
+    tank(world, now, dt, level)
     signal.visible = beacon.visible = active && world.mill.output.length > 0
     const pulse = 0.5 + 0.5 * Math.sin(t * 7.8)
     beacon.material.opacity = 0.623 + pulse * 1.38

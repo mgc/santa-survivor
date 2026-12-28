@@ -318,8 +318,9 @@ export function effects(s: T.Scene) {
           if (changed('weapon' + p.i, p.fireAt) && now - p.fireAt < 510) {
             if (p.hand?.kind === 'sword' || p.hand?.kind === 'cane')
               sounds.play('blade', 0.42 * vol, p.hand.kind === 'sword' ? 1 : 1.26)
-            if (p.hand?.kind === 'axe' || p.hand?.kind === 'pickaxe')
-              sounds.play('blade', 0.39 * vol, p.hand.kind === 'axe' ? 0.79 : 1.08, pan(p))
+            if (p.hand?.kind === 'axe')
+              sounds.play('axe-swing', 0.09 * vol, 0.78 + Math.random() * 0.08, pan(p))
+            if (p.hand?.kind === 'pickaxe') sounds.play('blade', 0.39 * vol, 1.08, pan(p))
           }
         }
         if (changed('wrap', state.fold?.toy.id ?? 0) && state.fold)
