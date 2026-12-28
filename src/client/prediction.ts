@@ -3,6 +3,7 @@ import { attached, seatCrew, type Mount } from '../game/cannon-body.ts'
 import { diff, dist } from '../game/geometry.ts'
 import { dodging } from '../game/duel.ts'
 import { driver } from '../game/hauling.ts'
+import { seatHorse } from '../game/horse.ts'
 import { walk } from '../game/movement.ts'
 import { playRecorder, type Control, type Elf, type Input } from '../game/player.ts'
 import { tune } from '../game/rules.ts'
@@ -12,7 +13,11 @@ const tick = 1 / tune.hz
 
 function changedSupport(p: Elf, q: Elf) {
   return (
-    p.on !== q.on || p.sled !== q.sled || p.pushing !== q.pushing || p.trap?.until !== q.trap?.until
+    p.on !== q.on ||
+    p.sled !== q.sled ||
+    p.horse !== q.horse ||
+    p.pushing !== q.pushing ||
+    p.trap?.until !== q.trap?.until
   )
 }
 function smooth(p: Elf, next: Elf, weight: number) {
@@ -35,13 +40,14 @@ export class Prediction {
   private now = 0
   private runnerLag = 0
   private load?: Mount
+  private horse?: Mount
   private people: Elf[] = []
   constructor(me: Elf) {
     this.local = { ...me }
   }
 
   sent(input: Input) {
-    if (this.local.sled || attached(this.world?.cannon, this.local.id)) return
+    if (this.local.sled || this.local.horse || attached(this.world?.cannon, this.local.id)) return
     this.pending.push(input)
     if (this.pending.length > 18) this.pending.shift()
   }
@@ -52,13 +58,14 @@ export class Prediction {
     this.remotes.clear()
     this.people = []
     this.load = undefined
+    this.horse = undefined
     this.world = undefined
   }
 
   reconcile(me: Elf, s: World) {
     const fresh = !this.world || this.world.round !== s.round
     this.world = s
-    if (fresh) this.load = undefined
+    if (fresh) this.load = this.horse = undefined
     this.now = s.now
     const others = Object.values(s.players).filter((p) => p.connected && p.id !== me.id)
     for (const id of this.remotes.keys()) if (!s.players[id]?.connected) this.remotes.delete(id)
@@ -73,7 +80,7 @@ export class Prediction {
       this.runnerLag =
         fresh || changedSupport(local, me) ? tick : Math.min(2 * tick, this.runnerLag + tick)
     }
-    if (me.sled || me.on || attached(s.cannon, me.id)) {
+    if (me.sled || me.horse || me.on || attached(s.cannon, me.id)) {
       // Receive inventory and seating immediately. Move with the carrier
       // at render frequency below, so a fast descent never catches up in jumps.
       smooth(local, me, fresh ? 1 : 0)
@@ -103,6 +110,8 @@ export class Prediction {
   // model. Never extrapolate through a wall or replay a remote pose.
   drivingView(s: World): World {
     if (this.world !== s) return s
+    if (this.horse && s.horse)
+      s = { ...s, horse: { ...s.horse, motion: { ...s.horse.motion, ...this.horse } } }
     if (this.load && s.cannon)
       s = { ...s, cannon: { ...s.cannon, motion: { ...s.cannon.motion, ...this.load } } }
     const id = this.local.sled
@@ -128,7 +137,7 @@ export class Prediction {
     this.runnerLag = Math.max(0, this.runnerLag - dt)
     const walking = 1 - Math.exp(-dt * 19)
     const riding = 1 - Math.exp(-dt * 26) // Same rate as the runners in goods.ts.
-    if (local.sled || local.on || attached(s.cannon, local.id)) {
+    if (local.sled || local.horse || local.on || attached(s.cannon, local.id)) {
       smooth(local, s.players[local.id], local.sled ? riding : walking)
     }
     if (live(s)) {
@@ -155,6 +164,21 @@ export class Prediction {
       const view = this.drivingView(s)
       seatCrew({ ...view, players: Object.fromEntries(this.people.map((p) => [p.id, p])) })
     } else this.load = undefined
+    if (s.horse) {
+      const m = s.horse.motion
+      const prev = this.horse ?? m
+      const f = dist(m, prev) > 2.1 ? 1 : riding
+      this.horse = {
+        x: MathUtils.lerp(prev.x, m.x, f),
+        z: MathUtils.lerp(prev.z, m.z, f),
+        yaw: prev.yaw + diff(m.yaw, prev.yaw) * f,
+      }
+      if (s.horse.riders.length)
+        seatHorse({
+          ...this.drivingView(s),
+          players: Object.fromEntries(this.people.map((p) => [p.id, p])),
+        })
+    } else this.horse = undefined
     // A carried elf shares the rendered base position, including a local
     // carrier's movement between packets. The room supplies the stack height.
     for (const p of this.people) {

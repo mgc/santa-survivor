@@ -99,6 +99,7 @@ function atStation(s: World, p: Elf, station: SupplyStation) {
     p.connected &&
     p.hp > 0 &&
     !p.sled &&
+    !p.horse &&
     !p.on &&
     (station === 'kitchen' ? atCounter(p) : dist(p, pos) <= tune.reach[station]) &&
     !above(s, p) &&
@@ -343,6 +344,7 @@ export function finishJobs(s: World, through: number) {
       p.hp > 0 &&
       (!p.hand || p.hand.kind === 'scissors') &&
       !p.sled &&
+      !p.horse &&
       !p.on &&
       !above(s, p) &&
       dist(p, wrap) <= tune.reach.wrap &&
@@ -353,7 +355,7 @@ export function finishJobs(s: World, through: number) {
 }
 
 export function assist(p: Elf, s: World) {
-  if (s.phase !== 'working' || !p.hp || p.sled || p.on) return
+  if (s.phase !== 'working' || !p.hp || p.sled || p.horse || p.on) return
   const j = s.mill.running
   if (
     j &&

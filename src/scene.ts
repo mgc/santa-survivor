@@ -11,6 +11,7 @@ import { blastPreview, thrownItems } from './blast.ts'
 import { assault } from './coal.ts'
 import { powder } from './powder.ts'
 import { cannonView } from './cannon-view.ts'
+import { horseView } from './horse-view.ts'
 import { visibility } from './visibility.ts'
 import { crows } from './crows.ts'
 import { guardRanks } from './guard-ranks.ts'
@@ -35,7 +36,7 @@ import { finales } from './endings.ts'
 
 export async function loadModels(progress: (fraction: number) => void) {
   const models = new Models()
-  await models.load(['kit', 'beasts', 'shore', 'cabin'], progress)
+  await models.load(['kit', 'beasts', 'shore', 'cabin', 'horse'], progress)
   return models
 }
 
@@ -71,6 +72,7 @@ export async function build(
   const inFlight = thrownItems(scene, m)
   const powderFX = powder(scene)
   const cannon = cannonView(scene, m, assaultFX.spill)
+  const horse = horseView(scene, m, trail.hoof, fx.hoof)
   const endings = finales(scene, m)
   const loft = cabin(m)
   let intruders: ReturnType<typeof visitor> | undefined
@@ -215,6 +217,7 @@ export async function build(
       })
       props.begin()
       props.update(s, me, now, dt, fx.delivered)
+      horse.update(s, now, dt, camera)
       const throws = projectiles(s)
       for (const p of actors) {
         if (!cinema && indoors(p)) continue
@@ -225,7 +228,7 @@ export async function build(
           toss && now < toss.releaseAt && p.hp
             ? { kind: 'landAt' in toss ? 'snowball' : 'grenade', id: toss.id }
             : p.hand
-        const logLift = !cinema && !p.sled ? logRise(s, p) : 0
+        const logLift = !cinema && !p.sled && !p.horse ? logRise(s, p) : 0
         rig.update(
           p,
           now,
@@ -235,7 +238,7 @@ export async function build(
           s.phase === 'freedom' ? age : null,
           live(s) ? trail.stamp : undefined,
           s.owned.includes('shoes'),
-          p.sled ? props.runner(p.sled) : undefined,
+          p.horse ? horse.body : p.sled ? props.runner(p.sled) : undefined,
           s.phase === 'defeat' ? age : undefined,
           s.phase === 'working' && s.fold?.owner === p.id ? s.fold : undefined,
           toss?.releaseAt,

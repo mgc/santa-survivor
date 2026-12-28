@@ -15,6 +15,8 @@ import { rackDelay, type Spread } from './game/shotgun.ts'
 import * as T from 'three'
 import { Models, contact, type Model, mix } from './models.ts'
 import { bearing, clamp, diff, dist } from './game/geometry.ts'
+import { gallop, saddleDrop, saddleHeight, seatOffset } from './game/horse.ts'
+import { saddleLoad } from './game/drops.ts'
 import { tune } from './game/rules.ts'
 import { wrap } from './game/yard.ts'
 import type { Fold } from './game/world.ts'
@@ -129,6 +131,8 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
   const bow = longbow(load)
   const streak = bladeTrail(root, load)
   let breath: ReturnType<typeof coldBreath> | undefined
+  let lastSeat: Elf['horse'] = null
+  let board: { from: T.Vector3; at: number; duration: number; side: number } | undefined
   let run = 0,
     playing = 0,
     glide = 0,
@@ -141,6 +145,8 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
   root.visible = false
   function reset() {
     wear()
+    lastSeat = null
+    board = undefined
     for (const { shoe } of sides) shoe.visible = false
     root.visible = false
     run = playing = glide = phase = yaw = turn = lag = raising = lastRelease = 0
@@ -196,7 +202,9 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
       const flight = Math.max(0, jumpTime < 1.1 ? jumpTime : jumpTime - 1.368)
       const hop = Math.max(0, flight * (takeoff - 0.5 * tune.gravity * flight))
       const spring = cheering ? Math.min(1, hop * 2) : 0
-      const riding = !!p.sled && !p.pushing
+      const riding = !!p.horse || (!!p.sled && !p.pushing)
+      const rear = p.horse === 'rear'
+      const canter = p.horse ? Math.min(1, Math.hypot(p.vx, p.vz) / gallop) : 0
       const trappedInIce = hole?.victim === p.id
       const downed = !p.hp && !trappedInIce
       const fall = defeatAge === undefined ? 0 : T.MathUtils.smoothstep(defeatAge, 0, 0.673)
@@ -212,11 +220,38 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
       // interpolated frame as its actual handles, even on a banked turn.
       const at = new V(p.x, 0, p.z)
       if (runner) {
-        if (riding) at.set(runner.userData.riders[0] === p.id ? -0.38 : 0.38, 0.572, 0.651)
+        if (p.horse) at.set(0, saddleHeight, -seatOffset(rear))
+        else if (riding) at.set(runner.userData.riders[0] === p.id ? -0.38 : 0.38, 0.572, 0.651)
         else at.set(0, 0, 1.775)
         runner.localToWorld(at)
       }
       const ground = elevation(at.x, at.z) + logLift
+      // Animate the climb from this client's last drawn position. Finish
+      // on the moving saddle, including the short slide into a free front seat.
+      if (p.horse !== lastSeat) {
+        const dx = root.position.x - at.x,
+          dz = root.position.z - at.z
+        const side = dx * Math.cos(p.face) + dz * Math.sin(p.face)
+        board =
+          p.horse && Math.hypot(dx, dz) < 3.6
+            ? {
+                from: root.position.clone(),
+                at: now,
+                duration: lastSeat ? 283 : 417,
+                side: lastSeat ? 0 : Math.sign(side),
+              }
+            : undefined
+        lastSeat = p.horse
+      }
+      if (board && (now < board.at || now >= board.at + board.duration)) board = undefined
+      const lift = board ? (now - board.at) / board.duration : 1
+      const settle = board?.side ? T.MathUtils.smoothstep(lift, 0.12, 0.92) : 1
+      if (board) {
+        const top = at.y
+        at.lerp(board.from, 1 - T.MathUtils.smoothstep(lift, 0.04, 0.91))
+        at.y =
+          mix(board.from.y, top, lift) + Math.sin(Math.PI * lift) * (board.side ? 0.812 : 0.143)
+      }
       const travelled = Math.hypot(root.position.x - at.x, root.position.z - at.z)
       root.visible = true
       if (!runner || !riding) at.y = ground + p.y + hop
@@ -267,7 +302,7 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
       const contact = cfg.contact
       // Bend the knees and reach down for a rescue. After the initial
       // recoil, a trapped elf braces over the boot until the jaws open.
-      const freeToBend = !downed && !p.sled && !jumping && !lifting && !cheering
+      const freeToBend = !downed && !p.sled && !riding && !jumping && !lifting && !cheering
       const helping =
         freeToBend && p.revive
           ? smooth(now - p.revive.at, 0, 160) * smooth(p.revive.at + tune.reviveHold - now, 0, 145)
@@ -364,7 +399,7 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
             ? bearing(p, wrap)
             : (sighted || placing) && !riding && !cheering
               ? p.yaw
-              : runner
+              : runner && !p.horse
                 ? -runner.rotation.y
                 : p.face
       // Face the lens on the first frame. Angle the floppy tips back to
@@ -384,7 +419,7 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
       const error = diff(perform ? -2.19 : p.slip ? p.face : toward, yaw)
       // The passenger can still turn to shoot. Only the pusher stays
       // square to the rail and keeps one hand on it during a slap.
-      if (grip) yaw = p.face
+      if (grip || p.horse) yaw = p.face
       else if (runner && p.pushing) yaw = -runner.rotation.y
       else if (archery && !p.slip) yaw = p.yaw
       else yaw += error * ease(dt, wet ? 5.5 : since < 330 ? 28 : 16)
@@ -403,7 +438,9 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
         const roll = Math.atan((height(0.35, 0) - height(-0.35, 0)) / 0.7)
         root.position.y = height(0, 0)
         root.rotation.set(tilt, -yaw, roll, 'YXZ')
-      } else root.rotation.set(0, -yaw, 0, 'YXZ')
+      } else if (runner && p.horse)
+        root.rotation.set(runner.rotation.x, -yaw, runner.rotation.z, 'YXZ')
+      else root.rotation.set(0, -yaw, 0, 'YXZ')
       // Measure the distance in the rig's local units to keep planted boots still.
       const length = stepLength(pace / scale)
       const advance =
@@ -424,25 +461,27 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
       const bank = Math.sin(dodgeAngle) * evade
       const lean = downed
         ? 1.09 + 0.309 * fall
-        : riding
-          ? -0.081
-          : grip
-            ? 0.172 - 0.29 * grip.effort + 0.04 * Math.cos(phase)
-            : p.pushing
-              ? 0.235 + 0.116 * run + 0.07 * glide
-              : 0.195 * run +
-                0.31 * weight -
-                0.16 * loadUp +
-                0.22 * follow -
-                0.16 * cock +
-                (0.12 + 0.28 * Math.cos(dodgeAngle)) * evade +
-                0.09 * guard +
-                0.48 * crouch +
-                0.256 * reach +
-                0.37 * lunge -
-                0.32 * hit +
-                0.27 * stroke -
-                0.22 * recoil
+        : p.horse
+          ? (rear ? 0.01 : 0.115) + 0.155 * canter
+          : riding
+            ? -0.081
+            : grip
+              ? 0.172 - 0.29 * grip.effort + 0.04 * Math.cos(phase)
+              : p.pushing
+                ? 0.235 + 0.116 * run + 0.07 * glide
+                : 0.195 * run +
+                  0.31 * weight -
+                  0.16 * loadUp +
+                  0.22 * follow -
+                  0.16 * cock +
+                  (0.12 + 0.28 * Math.cos(dodgeAngle)) * evade +
+                  0.09 * guard +
+                  0.48 * crouch +
+                  0.256 * reach +
+                  0.37 * lunge -
+                  0.32 * hit +
+                  0.27 * stroke -
+                  0.22 * recoil
       torso.rotation.set(
         cheering ? 0.106 + spring * 0.106 : -lean * (1 - seated) + tilt + 0.14 * brace,
         0.11 * run * Math.sin(phase) -
@@ -456,6 +495,7 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
         'YXZ',
       )
       if (archery) torso.rotation.y -= 0.54
+      if (p.horse && sighted) torso.rotation.y -= clamp(diff(p.yaw, yaw), -1.35, 1.35)
       torso.rotation.x -= 0.28 * tug
       if (wet) {
         torso.rotation.x =
@@ -464,7 +504,7 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
       }
       // Brace above the cargo when aiming or striking from a passenger
       // seat. A seated shoulder cannot reach over the top of the logs.
-      const seat = 0.074 + 0.44 * (item ? 1 : swing)
+      const seat = p.horse ? 0.72 - saddleDrop * settle : 0.074 + 0.44 * (item ? 1 : swing)
       const hips = downed
         ? 0.278 - 0.092 * fall
         : riding
@@ -484,12 +524,13 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
         new V(x, y, z).applyQuaternion(torso.quaternion).add(torso.position)
       const gust = cheering
         ? 0.44 + 0.24 * Math.cos(time * 2.47 + index) + spring * 0.39
-        : Math.max(run, glide)
+        : Math.max(run, glide, canter)
       cap.pose.set(lag - 0.36 * bank + wobble, gust + 0.5 * kick, time, fall + seated)
-      cape.pose.set(cheering ? -0.514 + lag : lag - 0.62 * bank, riding ? 0.947 : gust, time, fall)
+      const billow = p.horse === 'front' ? 0.48 : riding ? 0.947 : gust
+      cape.pose.set(cheering ? -0.514 + lag : lag - 0.62 * bank, billow, time, fall)
       // Pivot the cape at the clasp as the shoulders lean back. Its hem
       // trails along the ice instead of going under the seated elf.
-      if (p.slip || cape.mesh.rotation.x) {
+      if (seated || p.slip || cape.mesh.rotation.x) {
         cape.mesh.rotation.x = -tilt - 0.66 * seated - 0.19 * kick
         cape.mesh.position.copy(clasp).applyQuaternion(cape.mesh.quaternion).negate().add(clasp)
       }
@@ -508,6 +549,7 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
       const tool = canStow(item)
       const action = Math.max(stroke, attack)
       const armSide = index === 1 && !tool ? -1 : 1
+      const cargo = p.horse && item && !sighted ? saddleLoad(item, rear) : undefined
       const span =
         item?.kind === 'barrel'
           ? 0.365
@@ -607,7 +649,31 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
         )
       }
       const nock = bow(p, now, yaw, archery, bowShot)
-      if (p.slip && carrying) {
+      if (cargo) {
+        // Each elf cradles their load outside a different thigh. Leave
+        // the space between the riders clear, including on banked turns.
+        const rest = tool ? 1 - Math.max(action, loadUp, across, playing) : 1
+        load.scale.setScalar(cargo.size)
+        // The recorder already follows the mouth in the seated pose.
+        load.position.y -= saddleDrop * settle * (1 - playing)
+        load.position.lerp(new V(cargo.x, cargo.y + bob + saddleDrop * (1 - settle), cargo.z), rest)
+        load.rotation.x = mix(load.rotation.x, 0.034 * canter, rest)
+        load.rotation.y = mix(
+          load.rotation.y,
+          item?.kind === 'bundle' ? -0.09 : 0.18 * cargo.side,
+          rest,
+        )
+        load.rotation.z = mix(load.rotation.z, cargo.roll, rest)
+      } else if (p.horse && tool) {
+        load.position.y -= saddleDrop * settle
+        if (nock) nock.y -= saddleDrop * settle
+        else if (sighted) {
+          const angle = diff(yaw, p.yaw)
+          load.position.applyAxisAngle(up, angle)
+          load.rotation.y += angle
+        }
+      }
+      if (seated && carrying) {
         // Keep the parcel over the lap and the tool clear of the knees.
         load.position.lerp(
           body(tool ? 0.42 : 0, 0.99, item.kind === 'barrel' ? -0.64 : -0.43),
@@ -649,7 +715,13 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
             shoes ? 0.254 : 0.099,
             0.656 + step * 0.176 + 0.028 * d * fall,
           )
-        else if (riding) ankle.set((shoes ? 0.166 : 0.141) * d, shoes ? 0.228 : 0.115, -0.163)
+        else if (p.horse) {
+          ankle.lerp(new V((shoes ? 0.602 : 0.555) * d, -0.302, -0.102), settle)
+          if (board?.side === -d) {
+            ankle.y += 0.37 * Math.sin(Math.PI * lift)
+            ankle.z += 0.27 * Math.sin(Math.PI * lift)
+          }
+        } else if (riding) ankle.set((shoes ? 0.166 : 0.141) * d, shoes ? 0.228 : 0.115, -0.163)
         else if (jumping) ankle.set((shoes ? 0.174 : 0.124) * d, 0.222 + d * 0.07, 0.093 + d * 0.29)
         else if (cheering) {
           const leading = d === (index % 2 ? 1 : -1)
@@ -658,7 +730,7 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
             (shoes ? 0.135 : 0.105) + spring * (leading ? 0.303 : 0.061),
             leading ? -0.192 - spring * 0.172 : 0.148 + 0.206 * spring,
           )
-        } else if (p.slip) {
+        } else if (p.slip || seated) {
           // Slide on the heels, then draw the feet under the hips.
           ankle.lerp(new V(0.214 * d, shoes ? 0.416 : 0.142, -0.558 + 0.053 * d), seated)
           ankle.y += (0.42 + 0.126 * d) * kick
@@ -686,8 +758,8 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
         const knee = joint(
           hip,
           ankle,
-          new V(d * 0.145, downed ? -1 : riding ? 0.21 : seated, -1),
-          0.326,
+          new V(d * (p.horse ? 0.84 : 0.145), downed ? -1 : riding ? 0.21 : seated, -1),
+          p.horse ? 0.366 : 0.326,
         )
         segment(thigh, hip, knee, 0.32)
         segment(shin, knee, ankle, 0.306)
@@ -751,6 +823,18 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
           }
         } else if (eating) {
           if (d === 1) hand.lerp(load.position, 1 - smooth(eaten, 252, 430))
+        } else if (p.horse && (!item || cargo) && playing <= 0.001) {
+          if (item && d === cargo?.side) {
+            hand.copy(load.position)
+            if (!tool) {
+              hand.y -= item.kind === 'barrel' ? 0.107 : 0.022
+              hand.z += 0.093
+            }
+          } else {
+            if (rear) hand.set(d * 0.216, 0.358, -0.498)
+            else hand.set(d * 0.218, 0.381, -0.426)
+            hand.y += saddleDrop * (1 - settle)
+          }
         } else if (tool) {
           if (playing > 0.001) {
             if (d > 0) hand.copy(load.position)

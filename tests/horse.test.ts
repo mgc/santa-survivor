@@ -1,0 +1,348 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { movement } from '../src/client/keys.ts'
+import { Prediction } from '../src/client/prediction.ts'
+import { Projection } from '../src/coop/state.ts'
+import { spawnEnemy } from '../src/game/combat.ts'
+import { bearing, dist } from '../src/game/geometry.ts'
+import {
+  atRest,
+  gallop,
+  moveHorse,
+  requestHorse,
+  seatHorse,
+  settleHorse,
+  saddleHeight,
+  seatOffset,
+} from '../src/game/horse.ts'
+import { onIce } from '../src/game/ice.ts'
+import { onBridge } from '../src/game/terrain.ts'
+import { target } from '../src/game/interaction.ts'
+import { free } from '../src/game/movement.ts'
+import { holly, patches } from '../src/game/yard.ts'
+import { Trial } from './simulation.ts'
+
+function hollow() {
+  const t = new Trial(3)
+  t.next()
+  t.next()
+  return { t, h: t.s.horse! }
+}
+
+function pair(start = { x: 0, z: 24, yaw: 0 }) {
+  const { t, h } = hollow()
+  t.by('a', holly)
+  t.a.hand = { kind: 'bundle', id: ++t.s.serial, items: ['berry'] }
+  t.ok('a', 'e')
+  t.ok('a', 'e')
+  t.by('b', holly, 0, -1.51)
+  t.b.hand = { kind: 'bundle', id: ++t.s.serial, items: ['wood', 'wood', 'wood', 'wood'] }
+  t.ok('b', 'e')
+  h.motion = { ...atRest(start, t.s.now), mode: 'ride', until: 0 }
+  seatHorse(t.s)
+  return { t, h }
+}
+
+function move(t: Trial, n: number, f = 1, r = 0, yaw = 0, who = 'a') {
+  for (let i = 0; i < n; i++) {
+    const u = movement(yaw, f, r, true)
+    t.game.input(who, { ...u, round: t.s.round, seq: ++t.sequence }, t.s.now)
+    t.step()
+  }
+}
+
+test('Hearth appears at dawn on Day 3. A real hand-picked berry tames without mounting', () => {
+  const t = new Trial()
+  assert.equal(t.s.horse, null)
+  t.next()
+  assert.equal(t.s.day, 2)
+  assert.equal(t.s.horse, null)
+  t.next()
+  const s = t.game.s
+  assert.equal(s.day, 3)
+  const h = s.horse!
+  assert.equal(dist(h.motion, holly), 0)
+  assert.equal(h.tamedAt, null)
+  t.by('a', holly)
+  assert.match(t.send('a', 'e')!, /berry/)
+  const berry = patches.find((q) => q.id === 'berry2')!
+  t.by('a', berry, 0, 1.72)
+  t.ok('a', 'e')
+  assert.equal(t.a.hand?.kind, 'bundle')
+  t.by('a', holly)
+  assert.equal(target(t.a, s)?.label, 'Tame Hearth')
+  t.ok('a', 'e')
+  assert.equal(t.a.hand, null)
+  assert.equal(h.tamedAt, s.now)
+  assert.deepEqual(h.riders, [])
+  t.by('b', h.motion, 0, -1.5)
+  t.ok('b', 'e')
+  t.ok('a', 'e')
+  assert.deepEqual(h.riders, ['b', 'a'])
+  t.next()
+  assert.equal(s.horse?.tamedAt, h.tamedAt)
+  assert.deepEqual(s.horse?.riders, [])
+  assert.equal(t.a.horse, null)
+})
+
+test('one berry leaves all other supplies in the same bundle and a third elf cannot board', () => {
+  const { t, h } = hollow()
+  const hand = {
+    kind: 'bundle',
+    id: ++t.s.serial,
+    items: ['ice', 'berry', 'wood', 'berry'],
+  } as const
+  t.a.hand = { ...hand, items: [...hand.items] }
+  t.by('a', h.motion)
+  t.ok('a', 'e')
+  assert.deepEqual(t.a.hand, { ...hand, items: ['ice', 'wood', 'berry'] })
+  t.ok('a', 'e')
+  t.by('b', h.motion, 0, -1.8)
+  t.ok('b', 'e')
+  t.by('c', h.motion, -1.8, 0)
+  assert.match(t.send('c', 'e')!, /Both seats/)
+  assert.deepEqual(h.riders, ['a', 'b'])
+  assert.equal(t.s.players.c.horse, null)
+})
+
+test('a loaded rear rider cannot steer. Dismounting passes the reins and keeps the load through turns', () => {
+  const { t, h } = pair()
+  const load = structuredClone(t.b.hand)
+  move(t, 20, 1, 0, 1, 'b')
+  assert.equal(h.motion.z, 24)
+  assert.equal(h.motion.yaw, 0)
+  move(t, 23)
+  assert.ok(h.motion.vz < -4)
+  assert.equal(t.b.y, saddleHeight)
+  assert.ok(Math.abs(dist(t.a, t.b) - (seatOffset(false) - seatOffset(true))) < 1e-6)
+  t.ok('a', 'e')
+  assert.equal(t.b.horse, 'front')
+  move(t, 17, 1, 1, 0.3, 'b')
+  assert.ok(h.motion.vx > 1)
+  t.ok('b', 'e')
+  assert.equal(h.motion.mode, 'stand')
+  assert.equal(t.b.horse, null)
+  assert.deepEqual(t.b.hand, load)
+  const parked = { ...h.motion }
+  t.step(90)
+  assert.equal(dist(h.motion, parked), 0)
+  t.step(22)
+  assert.equal(h.motion.mode, 'graze')
+  t.step(175)
+  assert.ok(dist(h.motion, parked) > 0.4)
+  assert.ok(dist(h.motion, parked) < 4.5)
+})
+
+test('slow contact is safe. A crash throws both riders and spills both loads for pickup', () => {
+  const { t, h } = pair()
+  const gift = { kind: 'train', wrap: 'bag', id: ++t.s.serial } as const
+  t.a.hand = gift
+  const load = structuredClone(t.b.hand)
+  move(t, 40)
+  const trot = -h.motion.vz
+  assert.ok(trot > 5 && trot < 9)
+  move(t, 55)
+  assert.ok(-h.motion.vz >= gallop - 0.01)
+  while (h.riders.length && t.s.now < t.s.started + 6000) move(t, 1)
+  assert.equal(h.motion.mode, 'bounce')
+  assert.ok(h.motion.vz > 4)
+  assert.deepEqual(h.riders, [])
+  const at = h.motion.z
+  for (const p of [t.a, t.b]) {
+    assert.equal(p.hp, 100)
+    assert.equal(p.horse, null)
+    assert.equal(p.knock?.cause, 'fall')
+    assert.equal(p.knock?.from.y, saddleHeight)
+    assert.ok(free(p, 0.33, t.s))
+  }
+  assert.ok(dist(t.a, t.b) > 1.2)
+  assert.equal(t.a.hand, null)
+  assert.equal(t.b.hand, null)
+  assert.equal(t.s.dropped.length, 2)
+  const drops = t.s.dropped.slice()
+  for (const [p, d] of [
+    [t.a, drops[0]],
+    [t.b, drops[1]],
+  ] as const) {
+    assert.ok(d.thrown && d.height === saddleHeight)
+    assert.ok(dist(p, d) < 0.9 && free(d, 0.14, t.s))
+    assert.ok(!target(p, t.s))
+  }
+  t.step(20)
+  assert.ok(h.motion.z > at + 0.7)
+  assert.equal(h.motion.mode, 'stand')
+  t.ok('a', 'e', {}, bearing(t.a, drops[0]))
+  t.ok('b', 'e', {}, bearing(t.b, drops[1]))
+  assert.deepEqual(t.a.hand, gift)
+  assert.deepEqual(t.b.hand, load)
+  assert.deepEqual(t.s.dropped, [])
+  t.by('b', h.motion, 0, 1.7)
+  t.ok('b', 'e')
+  move(t, 35, 1, 0, 0, 'b')
+  assert.equal(t.b.horse, 'front')
+  assert.ok(Math.abs(h.motion.vz) < 0.01)
+  assert.deepEqual(t.b.hand, load)
+})
+
+test('from Holly Hollow across the bridge and ice, a diagonal fence crash separates the riders and their loads', () => {
+  const { t, h } = pair({ ...holly, yaw: 1.93 })
+  const m = h.motion
+  t.a.hand = { kind: 'axe', id: ++t.s.serial }
+  t.a.pack[0] = { kind: 'pickaxe', id: ++t.s.serial }
+  t.b.strongUntil = t.s.now + 15000
+  t.b.hand = { kind: 'bundle', id: ++t.s.serial, items: Array(8).fill('wood') }
+  const cargo = structuredClone([t.a.hand, t.b.hand])
+  const belt = structuredClone(t.a.pack)
+  let bridge = false,
+    ice = false
+  for (let i = 0; i < 220 && h.riders.length; i++) {
+    const yaw = m.z < -12.45 ? 2.63 : m.x < -32.9 ? 1.58 : 2.61
+    move(t, 1, 1, 0, yaw)
+    bridge ||= onBridge(m.x, m.z)
+    ice ||= onIce(m.x, m.z)
+  }
+  assert.ok(bridge && ice && m.z > 24)
+  assert.equal(m.mode, 'bounce')
+  assert.ok(dist(t.a, t.b) > 3.5)
+  assert.deepEqual(t.a.pack, belt)
+  assert.equal(t.s.dropped.length, 2)
+  t.step(22)
+  for (const [i, p] of [t.a, t.b].entries()) {
+    const drop = t.s.dropped.find((d) => d.item.id === cargo[i].id)!
+    assert.ok(free(p, 0.33, t.s) && free(drop, 0.14, t.s) && dist(p, drop) < 0.9)
+    t.ok(p.id, 'e', {}, bearing(p, drop))
+    assert.deepEqual(p.hand, cargo[i])
+  }
+  assert.deepEqual(t.s.dropped, [])
+})
+
+test('a guest can dismount immediately after spurring, before the coordinator replies', () => {
+  const { t, h } = pair()
+  requestHorse(t.s, t.a, 'spur', false)
+  requestHorse(t.s, t.a, 'dismount', false)
+  settleHorse(t.s)
+  assert.deepEqual(h.riders, ['b'])
+  assert.equal(t.a.knock?.cause, 'dismount')
+  assert.equal(t.b.horse, 'front')
+})
+
+test('a crash interrupts a passenger using the recorder and drops that same instrument once', () => {
+  const { t, h } = pair()
+  const item = { kind: 'recorder', id: t.s.bedsideRecorder } as const
+  t.s.bedsideRecorder = 0
+  t.b.hand = item
+  for (let i = 0; i < 130 && h.riders.length; i++) {
+    t.game.input(
+      'b',
+      {
+        round: t.s.round,
+        seq: ++t.sequence,
+        yaw: 1,
+        x: 0,
+        z: 0,
+        recorder: item.id,
+      },
+      t.s.now,
+    )
+    move(t, 1)
+    if (h.riders.length) assert.equal(t.b.playingRecorder?.item, item.id)
+  }
+  assert.equal(h.motion.mode, 'bounce')
+  assert.equal(t.b.playingRecorder, null)
+  assert.equal(t.b.hand, null)
+  assert.deepEqual(
+    t.s.dropped.map((d) => d.item),
+    [item],
+  )
+})
+
+test('an ejected barrel remains the same live barrel, never an extra dropped item', () => {
+  const { t, h } = pair()
+  const id = ++t.s.serial
+  t.s.barrels.push({ id, x: t.b.x, z: t.b.z, carrier: t.b.id, explosive: true })
+  t.b.hand = { id, kind: 'barrel' }
+  move(t, 130)
+  assert.equal(h.riders.length, 0)
+  assert.equal(t.b.hand, null)
+  const barrel = t.s.barrels.find((b) => b.id === id)!
+  assert.ok(!barrel.carrier && dist(barrel, t.b) < 1)
+  assert.ok(!t.s.dropped.some((d) => d.item.id === id))
+  t.ok('b', 'e', {}, bearing(t.b, barrel), 800)
+  assert.deepEqual(t.b.hand, { kind: 'barrel', id })
+})
+
+test('full impacts count at any point in a tick, a glancing brush with a barrel does not', () => {
+  const { t, h } = pair()
+  const controls = new Map([['a', { at: t.s.now, x: 0, z: -1, yaw: 0 }]])
+  function start(z: number) {
+    h.riders = ['a', 'b']
+    h.motion = { ...atRest({ x: 0, z, yaw: 0 }, t.s.now), mode: 'ride', vz: -gallop, until: 0 }
+    seatHorse(t.s)
+  }
+  for (let i = 0; i < 50; i++) {
+    start(10 + i * 0.009)
+    for (let j = 0; j < 52 && h.riders.length; j++) moveHorse(t.s, controls)
+    assert.equal(h.motion.mode, 'bounce')
+    assert.deepEqual(h.riders, [])
+  }
+  start(24)
+  t.s.barrels.push({ id: ++t.s.serial, x: 0.949, z: 20, explosive: true })
+  for (let j = 0; j < 16; j++) moveHorse(t.s, controls)
+  assert.deepEqual(h.riders, ['a', 'b'])
+  assert.ok(h.motion.x < 0 && h.motion.z < 18)
+})
+
+test('spur shortens the run-up. Braking and reverse keep both seats facing the trail', () => {
+  const { t, h } = pair()
+  t.ok('a', 'jump')
+  move(t, 11)
+  assert.ok(h.motion.vz < -4)
+  move(t, 30, -1)
+  assert.ok(h.motion.vz > 2)
+  assert.equal(h.motion.yaw, 0)
+  t.game.disconnect(t.a.id, t.s.now)
+  assert.deepEqual(h.riders, ['b'])
+  assert.equal(t.b.horse, 'front')
+})
+
+test('unattended wandering stays in the hollow and bolts from a nearby live enemy', () => {
+  const { t, h } = hollow()
+  const saved = new Projection()
+  saved.remember(t.game)
+  let walks = 0,
+    grazes = 0
+  for (let i = 0; i < 950; i++) {
+    const before = h.motion.mode
+    t.step()
+    assert.ok(dist(h.motion, holly) < 4.6)
+    if (before !== h.motion.mode) h.motion.mode === 'walk' ? walks++ : grazes++
+  }
+  assert.ok(walks > 1 && grazes > 1)
+  assert.equal(saved.changes(t.game).length, 0)
+  const e = spawnEnemy(t.s, 'wolf', { x: h.motion.x + 2.1, z: h.motion.z + 0.12 })
+  const start = dist(h.motion, e)
+  t.step()
+  assert.equal(h.motion.mode, 'flee')
+  t.step(55)
+  assert.ok(dist(h.motion, e) > start + 3)
+})
+
+test('rider poses follow one interpolated transform and release on the crash snapshot', () => {
+  const { t, h } = pair()
+  const prediction = new Prediction(t.b)
+  prediction.reconcile(t.b, structuredClone(t.s))
+  const controls = { x: 0, z: 1, yaw: 0 }
+  for (let i = 0; i < 120; i++) {
+    move(t, 1)
+    const s = structuredClone(t.s)
+    prediction.reconcile(s.players.b, s)
+    const [local, driver] = prediction.advance(controls, 1 / 60)
+    if (h.riders.length) {
+      const view = prediction.drivingView(s)
+      assert.ok(Math.abs(dist(local, view.horse!.motion) - 0.51) < 0.0001)
+      assert.ok(Math.abs(dist(driver, view.horse!.motion) - 0.32) < 0.0001)
+    }
+  }
+  assert.equal(prediction.local.horse, null)
+  assert.ok(prediction.local.knock)
+})

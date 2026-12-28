@@ -212,7 +212,7 @@ function defend(s: World, elves: Elf[]) {
 // alone never clears the ground shock.
 function jumping(s: World, p: Elf) {
   for (let i = 0; p.on && i < 6; i++) p = s.players[p.on]
-  return !p.sled && p.y > 0.22
+  return !p.sled && !p.horse && p.y > 0.22
 }
 
 // The mark never follows its target. A wall built across the shot after

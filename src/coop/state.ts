@@ -10,6 +10,7 @@ import { strike } from '../game/damage.ts'
 import { patches, stickTrees } from '../game/yard.ts'
 import { syncBarrels } from '../game/drops.ts'
 import { dismount, seatRiders, syncStacks } from '../game/hauling.ts'
+import { atRest, newHorse, seatHorse, type Horse } from '../game/horse.ts'
 import { positionForPractice } from '../game/practice.ts'
 
 // The document is a projection of the simulation. In particular, a running
@@ -62,6 +63,9 @@ function member({
 function parkedCannon({ motion, ...record }: Cannon) {
   return record
 }
+function parkedHorse({ motion, ...record }: Horse) {
+  return record
+}
 function shared(s: World) {
   const {
     now,
@@ -74,6 +78,7 @@ function shared(s: World) {
     blood,
     stock,
     sleds,
+    horse,
     cannon,
     barrels,
     deadline,
@@ -93,6 +98,7 @@ function shared(s: World) {
   return {
     ...fields,
     cannon: cannon && parkedCannon(cannon),
+    horse: horse && parkedHorse(horse),
     deadline: s.drill ? 0 : deadline,
     orders: lines,
     delivered: s.phase === 'working' ? delivered - parked.length : delivered,
@@ -348,9 +354,11 @@ export class Projection {
       edits.push((doc) => {
         doc.world.arrows = next.arrows
         doc.world.cannon = next.cannon
+        doc.world.horse = next.horse
       })
       this.previous.arrows = next.arrows
       this.previous.cannon = next.cannon
+      this.previous.horse = next.horse
     }
     // A practice retry reuses the branch IDs. Give the new flock its
     // own list so a last shot from the previous round can't hit it.
@@ -484,6 +492,7 @@ export class Projection {
         Object.assign(p, q.knock.to, { vx: 0, vy: 0, vz: 0, y: 0 })
       if (q.trap && q.trap.until > now && q.trap.until !== p.trap?.until) pin(p, q.trap)
       Object.assign(p, q)
+      p.horse = null
       if (reset || !p.hp || !p.connected || p.on || p.sled) {
         p.slip = null
         p.iceSteps = 0
@@ -542,13 +551,27 @@ export class Projection {
               : resting(w.cannon.parked),
         }
       : null
-    Object.assign(s, w, { players, barrels, sleds: s.sleds, enemies, now, parked, cannon })
+    const horse = w.horse
+      ? {
+          ...w.horse,
+          motion:
+            !reset && s.horse?.revision === w.horse.revision
+              ? s.horse.motion
+              : atRest(w.horse.parked, now),
+        }
+      : null
+    if (horse?.riders.length && horse.motion.mode !== 'ride') {
+      horse.motion.mode = 'ride'
+      horse.motion.until = 0
+    }
+    Object.assign(s, w, { players, barrels, sleds: s.sleds, enemies, now, parked, cannon, horse })
     // Rooms created before archery or tree felling can lack these collections.
     s.arrows = w.arrows ?? {}
     s.crowns = w.crowns ?? {}
     s.timber = w.timber ?? {}
     s.axeStrokes = w.axeStrokes ?? {}
     readSleds(s, w.sleds, doc.placed)
+    seatHorse(s)
     // Automerge preserves causal insertion order. If the last piece was
     // struck twice, every peer keeps the same drop, including late joiners.
     const counts: World['patches'] = {}
@@ -634,6 +657,14 @@ export class Projection {
     this.remember(game)
     if (w.cannon === undefined && game.coordinator && !s.drill && s.phase !== 'waiting')
       s.cannon = newCannon()
+    if (
+      w.horse === undefined &&
+      game.coordinator &&
+      !s.drill &&
+      s.day >= 3 &&
+      s.phase !== 'waiting'
+    )
+      s.horse = newHorse(now)
     // Diff against the stored counts and claims to persist any corrections.
     // A later dismount must not promote a stale claim.
     if (w.mill.running && !s.mill.running) {

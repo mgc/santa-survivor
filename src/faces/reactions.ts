@@ -220,7 +220,7 @@ export function reactions(random: () => number = Math.random) {
     frame.eyes[pose.length + 2] = open * Math.max(0, -gaze)
     frame.eyes[pose.length + 3] = open * Math.max(0, gaze)
     const sway = now * 0.00212 + p.i
-    const pace = p.on || p.sled ? 0 : Math.min(1, Math.hypot(p.vx, p.vz) / 4.4)
+    const pace = p.on || p.sled || p.horse ? 0 : Math.min(1, Math.hypot(p.vx, p.vz) / 4.4)
     const nod = (waiting ? 0.252 : pace * 0.172) + (cue.tip ?? 0) + (cue.target?.pitch ?? 0)
     const turn = cue.close ? (p.i % 2 ? -0.39 : 0.39) : (cue.target?.yaw ?? -0.042 * Math.sin(sway))
     frame.pitch = approach(frame.pitch, nod + 0.016 * Math.sin(sway * 0.83), rate(10))

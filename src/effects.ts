@@ -127,6 +127,13 @@ export function effects(s: T.Scene) {
       const vol = me?.i === p.i ? 0.138 : 0.077 / (1 + 0.19 * dist(p, me ?? p))
       sounds.play('step', vol, 0.84 + Math.random() * 0.2)
     },
+    hoof(at: Vec, hind: boolean) {
+      if (!me || dist(me, at) > 26) return
+      const volume = 1 / (1 + 0.19 * dist(me, at))
+      const rate = (hind ? 0.69 : 0.79) + Math.random() * 0.059
+      sounds.play('step', 0.116 * volume, rate)
+      sounds.play('clack', 0.115 * volume, rate * 0.77, 0, 0, 0, 0.106)
+    },
     // Boot contacts on the floorboards use the same stride as snow prints.
     floorStep(x: number, z: number, _yaw: number, p: Elf) {
       if (!me) return
@@ -167,6 +174,18 @@ export function effects(s: T.Scene) {
         (0.73 * ((v.x - me!.x) * right[0] + (v.z - me!.z) * right[2])) / Math.max(3, dist(me!, v))
       sounds.updatePans()
       timber(state, me, now, pan)
+      const horse = state.horse
+      if (horse && playing && outside) {
+        const pos = horse.motion
+        if (horse.tamedAt && now - horse.tamedAt < 800 && changed('tame', horse.tamedAt)) {
+          sounds.play('glitter', 0.42 * close(pos), 1.06, pan(pos))
+          burst(pos.x, elevation(pos.x, pos.z) + 2.55, pos.z, 18, 0.86)
+        }
+        if (pos.mode === 'bounce' && changed('crash', pos.until)) {
+          sounds.play('wallop', 0.58 * close(pos), 0.76, pan(pos))
+          sounds.play('cowbells', 0.18 * close(pos), 1.36, pan(pos), 0.055, 0, 0.53)
+        }
+      }
       const open = clamp((Math.hypot(me.x, me.z) - 13) / 23, 0, 1)
       const storm = state.weather === 'storm'
       const elapsed = now - state.started

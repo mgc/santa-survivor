@@ -144,7 +144,7 @@ export function walk(
 ) {
   p.yaw = u.yaw
   if (trapped(p, now) || (p.knock && now < p.knock.at + tune.knockTime)) return
-  if (!p.connected || p.on || p.sled || attached(s?.cannon, p.id)) return
+  if (!p.connected || p.on || p.sled || p.horse || attached(s?.cannon, p.id)) return
   const hole = s && nearbyHole(s, p)
   if (hole?.victim) {
     if (hole.victim === p.id) return
@@ -192,7 +192,15 @@ export function walk(
     if (p.y <= 0) p.y = p.vy = 0
   }
   for (const other of others) {
-    if (other === p || other.i === p.i || other.on || other.sled || !other.connected || !other.hp)
+    if (
+      other === p ||
+      other.i === p.i ||
+      other.on ||
+      other.sled ||
+      other.horse ||
+      !other.connected ||
+      !other.hp
+    )
       continue
     const d = dist(p, other)
     if (d > 0 && d < 0.7) {
@@ -209,6 +217,12 @@ export function walk(
       }
   if (hole?.victim && !p.y) repel(p, p.x - hole.x, p.z - hole.z, ice.holeRadius + 0.22)
   if (s?.cannon && p.y < 1.9) outsideCannon(p, s.cannon.motion, tune.radius)
+  if (s?.horse && p.y < 1.6) {
+    const m = s.horse.motion
+    for (const ahead of [0.67, 0, -0.67]) {
+      repel(p, p.x - m.x - Math.sin(m.yaw) * ahead, p.z - m.z + Math.cos(m.yaw) * ahead, 0.8)
+    }
+  }
   resolve(p, tune.radius, s, slippery ? p : undefined)
   // Keep a fast guest slide in the opening until the coordinator sees
   // the contact, even if several movement packets arrive together.

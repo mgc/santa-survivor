@@ -510,6 +510,10 @@ function controls() {
     '</b><span>' +
     keyHint(label) +
     '</span></div>'
+  const hearth = row(
+    'E',
+    'From day 3, offer Hearth a berry in Holly Hollow. Press again to ride or dismount. First rider steers. Space spurs. A full-speed crash throws both riders and their loads.',
+  )
   const settings =
     '<button data-sound>' +
     icon(muted() ? 'muted' : 'audio') +
@@ -550,6 +554,7 @@ function controls() {
       row('R', 'Press the right stick to snatch from a carrier') +
       row('G', 'Push or release a sled. Use E for cargo.') +
       row('V', 'Ride or dismount. Centre the left stick to glide downhill. Pull back to brake.') +
+      hearth +
       row('E', 'Grab a side rope or fire from behind. Carry to turn.') +
       row('I', 'Copy the invite link') +
       '<h3>Menus</h3><p class="small">Use the D-pad or left stick to move, <kbd>A</kbd> to select and <kbd>B</kbd> to go back. Use <kbd>LB</kbd> and <kbd>RB</kbd> to step through every button.</p>' +
@@ -588,6 +593,7 @@ function controls() {
     ) +
     row('R', 'Snatch from a carrier') +
     row('Q', 'Lift or lower. The top elf picks pinecones with E.') +
+    hearth +
     row('E', 'Grab a side rope or fire from behind. Carry to turn.') +
     (numpad
       ? row('G', 'Push or release a sled. Use E for cargo.') +

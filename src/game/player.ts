@@ -26,6 +26,7 @@ export type Elf = Vec & {
   hp: number
   on: string // id of lower elf, '' if on own feet
   sled: number // id of sled riding/pushing, 0 otherwise
+  horse: 'front' | 'rear' | null // derived from the shared seating order
   pushing: boolean
   iceSteps: number
   slip: { at: number; riseAt?: number; water?: Vec } | null
@@ -38,7 +39,13 @@ export type Elf = Vec & {
   hitAt: number
   trap: (Vec & { id: number; until: number }) | null
   revive: { id: string; at: number; hitAt: number; trapUntil?: number } | null
-  knock: { id: number; at: number; from: Vec & { y: number }; to: Vec } | null
+  knock: {
+    id: number
+    at: number
+    from: Vec & { y: number }
+    to: Vec
+    cause?: 'fall' | 'dismount'
+  } | null
   impactAt: number
   aim: number
   melee: Swing | null
@@ -220,6 +227,7 @@ export function newElf(i: number, id = String(i)): Elf {
     hp: tune.maxHealth,
     on: '',
     sled: 0,
+    horse: null,
     pushing: false,
     iceSteps: 0,
     slip: null,
