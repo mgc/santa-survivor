@@ -24,7 +24,7 @@ The cane can swing every 420 ms. A regular hit deals 8 damage and a counter deal
 
 ## Other encounters
 
-The wolf playtest exposed two problems with extending one set of rules everywhere. A bear with a 1.31 s wind-up and 29 damage gave a solo attacker long stretches to swing without much risk. The guards, on the other hand, fight in groups alongside a boss who can down a healthy elf in one blow. Giving them the bear's durability would leave little time to rescue a teammate. Crows approach from above and Santa already has three distinct attacks. Players need to recognize which response will work before committing.
+The wolf playtest exposed two problems with extending one set of rules everywhere. A bear with a 1.31 s wind-up and 29 damage gave a solo attacker long stretches to swing without much risk. The guards, on the other hand, fight in groups alongside a boss who can down a healthy elf in one blow on Medium or Hard. Giving them the bear's durability would leave little time to rescue a teammate. Crows approach from above and Santa already has three distinct attacks. Players need to recognize which response will work before committing.
 
 [Keen Games' notes on projectile parries](https://enshrouded.com/en-US/news/changelog-for-patch-13-v0904) describe a brief visual signal for the opportunity to defend. Here the signal comes from the enemy's motion, with the timing bar available in practice.
 
@@ -35,7 +35,7 @@ The wolf playtest exposed two problems with extending one set of rules everywher
 | Bear | Both paws lift. The growl rises in pitch at half health. | 144 HP. Two 52-damage bites drop a healthy elf. The next wind-up shortens from 1,150 to 865 ms. Rapid solo attacks lost with every melee kit. Seven clean axe counters won. |
 | Tin guard | The striking arm lifts. There is no circle on the snow. | 48 HP. A 480 ms swing deals 24 damage. Recovery takes 700 ms. A sword can clear a lone guard quickly. Repeated cane shoves and sword finishers meet 2.05 s of stagger resistance. |
 | Crows | Watch the wings fold as the bird commits to its line. | A dive deals 15 damage. Guard from any direction, jump, turn sharply or dodge. Three safe passes clear the shared drill. |
-| Santa | Read the raised arm, boot or coal. | Each unopposed impact deals 100 damage. The drill isolates the boss and ends after 1,080 damage (20 shotgun hits or 20 fully drawn arrows). The campaign retains the 16% retreat threshold and reinforcements. |
+| Santa | Read the raised arm, boot or coal. | Each clean hit deals 30 damage in practice and on Easy. On Medium and Hard it downs a healthy elf. The drill isolates the boss and ends after 1,080 damage (20 shotgun hits or 20 fully drawn arrows). The campaign retains the 16% retreat threshold and reinforcements. |
 
 The swing sound starts as the weapon moves. Contact adds a short crack and a tearing sound, pitched lower for an axe and higher for a candy cane. Each hit records the weapon that landed it, so teammates hear the same kind of impact even if the attacker has already changed equipment.
 

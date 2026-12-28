@@ -322,7 +322,7 @@ The fifth bell closes delivery and settles the score once. **Every outstanding l
 
 After a short final tally, the crew regroups at full health. The chest, Workbench, equipment, sleds and placed defenses remain useful. Toy production, wrapping and delivery are closed. Horned, Krampus-like Santa advances with tin guards. Reinforcements keep coming. Waiting him out cannot win.
 
-Santa alternates a **sweep** and **stomp** up close and throws **flaming coal** at range. A clean hit from any of them downs a healthy elf. Turn aside or dodge the sweep. Jump clear of the ground shock when the boot falls. Escape the marked coal blast or put solid cover in its path. A stationary shoulder stack or sled seat cannot clear the stomp.
+Santa alternates a **sweep** and **stomp** up close and throws **flaming coal** at range. On Easy, each clean hit costs 30 HP. On Medium and Hard, one clean hit downs a healthy elf. Turn aside or dodge the sweep. Jump clear of the ground shock when the boot falls. Escape the marked coal blast or put solid cover in its path. A stationary shoulder stack or sled seat cannot clear the stomp.
 
 Santa retreats at about 16% health. A pair needs 60 shotgun hits between them. Each extra elf at dawn adds ten hits to the total. Six elves need 100 hits, about 17 each. A fully drawn arrow does as much damage to Santa as one shotgun hit. Defense damage counts. Keep a rescuer out of the attack.
 

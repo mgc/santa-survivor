@@ -42,15 +42,15 @@ export async function combo(crew, escape) {
     const q = boss()
     assert.deepEqual(enemy(blue).attackPos, q.attackPos)
     assert.equal(q.attackAt, enemy(blue).attackAt)
-    const { radius, windup, damage } = attackSpec(q)
-    assert.equal(damage, 100)
+    const { radius, windup } = attackSpec(q)
+    assert.equal(red.s.difficulty, 'easy')
     log.moves.push({
       kind,
       at: q.attackAt - red.s.started,
       center: q.attackPos,
       radius,
       windup,
-      damage,
+      damage: tune.easySantaDamage,
     })
     console.log(kind, 'at', q.attackPos, 'impact', q.attackAt - red.s.started)
     return q.attackAt
@@ -123,12 +123,12 @@ export async function combo(crew, escape) {
   assert(hit.at >= impact && hit.at - impact < 128)
   log.impactMetres = +dist(blue.p, mark).toFixed(2)
   assert.equal(log.impactMetres > log.moves[2].radius, escape)
-  assert.equal(blue.p.hp, escape ? 100 : 0)
+  assert.equal(blue.p.hp, escape ? 100 : 70)
   assert.equal(red.s.players[blue.p.id].hp, blue.p.hp)
   for (const a of crew) {
     const down = a.s.flashes.find((f) => f.kind === 'down' && f.victimId === blue.p.id)
-    assert.equal(down?.at, escape ? undefined : hit.at)
-    if (!escape) assert.equal(a.s.blood.at(-1)[6], 100)
+    assert.equal(down, undefined)
+    if (!escape) assert.equal(a.s.blood.at(-1)[6], 30)
   }
   await Promise.all([
     run,
@@ -158,13 +158,7 @@ export async function combo(crew, escape) {
     ),
   )
   for (const sounds of log.sounds)
-    assert.deepEqual(sounds, [
-      'cowbells',
-      'stomp',
-      'pitch',
-      ...(escape ? [] : ['scream']),
-      'cinder',
-    ])
+    assert.deepEqual(sounds, ['cowbells', 'stomp', 'pitch', 'cinder'])
   console.log('stomp jump and coal', log.jumpMs, 'ms', log.afterStomp, log.afterCoal, log.sounds)
   return log
 }

@@ -156,12 +156,16 @@ function orderBook(s: World, p: Elf) {
   )
 }
 function siegeBook(s: World) {
+  const warning =
+    s.difficulty === 'easy'
+      ? `Each clean hit from Santa costs ${tune.easySantaDamage} HP.`
+      : 'One clean hit from Santa downs you.'
   return (
     '<div class="order-book"><h3>Hold the workshop</h3>' +
     '<p class="small">Santa retreats at ' +
     s.retreat +
     ` HP. Slap with ${keyName('F')}. Click or press ${keyName('C')} to swing an axe or use a weapon.</p>` +
-    `<h3>Read his attacks</h3><p class="small">One hit from Santa downs you. Back away from his swing. Jump with ${keyName('Space')} at the stomp. Run clear of the coal.</p>` +
+    `<h3>Read his attacks</h3><p class="small">${warning} Back away from his swing. Jump with ${keyName('Space')} at the stomp. Run clear of the coal.</p>` +
     `<h3>Fight together</h3><p class="small">Hold ${keyName('E')} for ${tune.reviveHold / 1000} seconds near a fallen elf to restore half their health. If everyone falls, Santa wins.</p>` +
     '<h3>Stay supplied</h3><p class="small">The mill is closed. Make gear at the Workbench. Pick up extra gear from the ground.</p>' +
     '<h3>Watch your aim</h3><p class="small">Shots and blasts hurt friends. Keep clear of the blast ring when a fuse starts burning.</p></div>'

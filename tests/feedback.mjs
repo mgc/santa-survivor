@@ -377,11 +377,15 @@ try {
   freshBarrels()
   await finalNight()
   await hear('last-stand', 2)
-  // Both start at full health. Red stays in reach. Blue is outside
+  // Both are one Easy hit from falling. Red stays in reach. Blue is outside
   // the first swing, but doesn't jump the stomp that follows it.
   t.pose(0, -1, 7)
   t.pose(1, 2.6, 9.35, { x: -1, z: 4.05 })
-  t.change((s) => {
+  t.change((s, elves) => {
+    for (const p of elves) {
+      p.hp = 30
+      p.hitAt = s.now
+    }
     s.enemies = s.enemies.filter((e) => e.kind === 'santa')
     const boss = s.enemies[0]
     Object.assign(boss, { x: -1, z: 4.05, readyAt: s.now + 1200 })
@@ -390,7 +394,7 @@ try {
   async function knockout(victim, move, impact) {
     await both((a) => a.s.enemies.some((e) => e.attack === move), move + ' wind-up')
     const at = boss().attackAt
-    assert(crew.every((a) => a.s.players[victim.p.id].hp === 100))
+    assert(crew.every((a) => a.s.players[victim.p.id].hp === 30))
     await shots(crew, 'final-' + move)
     await both(
       (a) => a.s.flashes.some((f) => f.kind === 'down' && f.victimId === victim.p.id),
@@ -401,7 +405,7 @@ try {
       assert(down.at >= at && down.at - at <= 128)
       assert(a.s.flashes.some((f) => f.kind === impact && f.at === down.at))
       assert.equal(a.s.players[victim.p.id].hp, 0)
-      assert.equal(a.s.blood.at(-1)[6], 100)
+      assert.equal(a.s.blood.at(-1)[6], 30)
     }
     report.siege.downs.push({
       victim: victim.p.name,
@@ -411,7 +415,7 @@ try {
     })
   }
   await knockout(red, 'swing', 'sweep')
-  assert.equal(blue.p.hp, 100)
+  assert.equal(blue.p.hp, 30)
   await sleep(112)
   await shots(crew, 'wallop')
   await knockout(blue, 'stomp', 'stomp')

@@ -36,6 +36,7 @@ export const tune = {
   trapReset: 12_000,
   trapHold: 7_000,
   trapDamage: 40,
+  easySantaDamage: 30,
   reviveHold: 700,
   turretDelay: 1_200,
   hopper: 3,

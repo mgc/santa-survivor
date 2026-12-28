@@ -249,8 +249,10 @@ test('each enemy gains speed and damage, including the shorter wolf bite', () =>
       }
       s.now = foe.attackAt
       battle.update(s)
-      assert.equal(a.hp, Math.max(0, 100 - Math.round(cfg.damage * (1 + damagePercent / 100))))
-      assert.equal(s.blood.at(-1)?.[6], Math.round(cfg.damage * (1 + damagePercent / 100)))
+      const damage =
+        kind === 'santa' && d === 'easy' ? 30 : Math.round(cfg.damage * (1 + damagePercent / 100))
+      assert.equal(a.hp, Math.max(0, 100 - damage))
+      assert.equal(s.blood.at(-1)?.[6], damage)
     }
   }
 })

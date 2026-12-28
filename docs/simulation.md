@@ -130,13 +130,15 @@ The [two-player browser test](../tests/crows.mjs) covers the approach, a hit and
 
 ### Santa’s attacks
 
+Each clean hit costs an elf 30 HP on Easy, 120 HP on Medium or 140 HP on Hard. A healthy elf can survive three hits on Easy.
+
 | Attack | Warning | Impact | Avoidance |
 | --- | --- | --- | --- |
-| Arm sweep | 0.525 s | 100 damage within 3.1 m of the mark | Step clear, dodge at contact or face the blow and parry |
-| Stomp | 0.700 s | 100 within 4.7 m of the boot | Jump over the shock or run clear. The bottom elf of a stack must clear 22 cm |
-| Flaming coal | 0.785 s, including 0.35 s in flight | 100 within 3.8 m of impact | Leave the fixed target. New cover intercepts the throw |
+| Arm sweep | 0.525 s | Within 3.1 m of the mark | Step clear, dodge at contact or face the blow and parry |
+| Stomp | 0.700 s | Within 4.7 m of the boot | Jump over the shock or run clear. The bottom elf of a stack must clear 22 cm |
+| Flaming coal | 0.785 s, including 0.35 s in flight | Within 3.8 m of impact | Leave the fixed target. New cover intercepts the throw |
 
-Santa moves at 2.72 m/s and alternates sweep and stomp at close range. Recovery takes 0.585 s for a sweep, 0.55 s for a stomp and 0.49 s for a throw. Each can down a healthy elf. The corresponding damage to structures remains 88, 94 and 80. His minions have 48 HP, run at 3.55 m/s and deal 24 damage after a 0.48 s wind-up. They raise one arm to warn of the swing and recover in 0.70 s. Only Santa marks his swing on the snow. After two close attacks he can throw at the farthest visible elf within 22 m. He can also throw at a retreating crew after his opening approach. Throws have a 3.2 s cooldown. Watch the bells, the raised boot, the glowing coal and the ground warning. A trap can interrupt the attack. A blast can light a barrel.
+Santa moves at 2.72 m/s and alternates sweep and stomp at close range. Recovery takes 0.585 s for a sweep, 0.55 s for a stomp and 0.49 s for a throw. Base damage to structures is 88, 94 and 80 respectively. His minions have 48 HP, run at 3.55 m/s and deal 24 damage after a 0.48 s wind-up. They raise one arm to warn of the swing and recover in 0.70 s. Only Santa marks his swing on the snow. After two close attacks he can throw at the farthest visible elf within 22 m. He can also throw at a retreating crew after his opening approach. Throws have a 3.2 s cooldown. Watch the bells, the raised boot, the glowing coal and the ground warning. A trap can interrupt the attack. A blast can light a barrel.
 
 [Movement](../src/game/movement.ts), [hauling](../src/game/hauling.ts), [interactions](../src/game/interaction.ts), [damage](../src/game/damage.ts) and [enemy behavior](../src/game/combat.ts) contain the corresponding rules.
 

@@ -252,10 +252,13 @@ function hit(s: World, e: Enemy) {
       dist(b, center) <= cfg.radius &&
       clear(origin, b, undefined, s, b.id),
   )
+  const damage =
+    e.kind === 'santa' && s.difficulty === 'easy'
+      ? tune.easySantaDamage
+      : enemyDamage(s.difficulty, cfg.damage)
   let playerHit = false
   for (const p of victims) {
     const at = { x: p.x, z: p.z } // A fatal hit can dismount an elf.
-    const damage = enemyDamage(s.difficulty, cfg.damage)
     // A shield cannot stop a ground shock or burning coal. Jump the
     // stomp or leave the blast. Other strikes can be evaded or turned.
     const response =
