@@ -195,6 +195,9 @@ export function effects(s: T.Scene) {
       // A thinner, higher scrape than the runners. Share one loop even
       // when the whole crew slides across a patch together.
       let scrape = 0
+      const hooves = horse?.motion
+      if (hooves && onIce(hooves.x, hooves.z))
+        scrape = Math.hypot(hooves.vx, hooves.vz) * close(hooves) * 0.46
       for (const p of people)
         if ((p.iceSteps || p.slip) && onIce(p.x, p.z))
           scrape = Math.max(scrape, Math.hypot(p.vx, p.vz) * close(p) * 0.61)

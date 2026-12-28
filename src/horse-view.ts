@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { bearing, clamp, diff, dist, forward, type Vec } from './game/geometry.ts'
 import { gallop, horseName, saddleHeight, seatOffset, type HorseMotion } from './game/horse.ts'
+import { onIce } from './game/ice.ts'
 import { elevation, onBridge, onDeck } from './game/terrain.ts'
 import { live, type World } from './game/world.ts'
 import { contact, glow, mix, type Models, type Model } from './models.ts'
@@ -139,6 +140,7 @@ export function horseView(
   const shade = contact(root, 2.2, 3.59, 0.82)
   let phase = 0,
     graze = 0,
+    skid = 0,
     gait = 0,
     lastRound = -1
   return {
@@ -169,15 +171,20 @@ export function horseView(
       graze = fresh ? nibble : mix(graze, nibble, 1 - Math.exp(-dt * (nibble > graze ? 3.1 : 6.15)))
       const bounce =
         m.mode === 'bounce' ? Math.sin(Math.PI * clamp((m.until - now) / 430, 0, 1)) : 0
-      gait = fresh ? speed : mix(gait, speed, 1 - Math.exp(-dt * 13))
+      // Brace low and wide on ice. Sliding distance shouldn't drive a full gallop cycle.
+      const slip = onIce(m.x, m.z) ? smooth(speed, 0.8, 4) : 0
+      const response = 1 - Math.exp(-dt * 13)
+      skid = fresh ? slip : mix(skid, slip, response)
+      const strideSpeed = speed * (1 - 0.8 * slip)
+      gait = fresh ? strideSpeed : mix(gait, strideSpeed, response)
       const galloping = smooth(gait, 5.4, 9.9)
-      const moving = smooth(gait, 0, 1.16)
+      const moving = smooth(gait, 0, 1.16) * (1 - 0.68 * skid)
       const length = 1.59 + 0.264 * gait
-      phase = (phase + travel / length) % 1
+      phase = (phase + (travel * (1 - 0.8 * skid)) / length) % 1
       const cycle = phase * tau
       const thrust = 0.083 * galloping * Math.sin(cycle + 2.2)
       const rise = -0.034 * Math.cos(cycle * 2 - 0.42) * (1 - galloping) + thrust
-      body.position.y = 0.013 * Math.sin(2.78 * t) + rise * moving + 0.066 * bounce
+      body.position.y = 0.013 * Math.sin(2.78 * t) + rise * moving + 0.066 * bounce - 0.09 * skid
       body.rotation.set(
         pitch + 0.049 * galloping * Math.sin(cycle) + 0.182 * bounce,
         0,
@@ -242,8 +249,11 @@ export function horseView(
         const hip = new V(side * 0.268, hind ? 1.324 : 1.345, hind ? 0.793 : -0.764)
           .applyQuaternion(body.quaternion)
           .add(body.position)
-        const z = (hind ? 0.868 : -0.813) + 0.084 * side * (1 - moving) + sign * stride * moving
-        const x = side * (0.294 + 0.048 * air)
+        const z =
+          (hind ? 0.868 + 0.13 * skid : -0.813 - 0.19 * skid) +
+          0.084 * side * (1 - moving) +
+          sign * stride * moving
+        const x = side * (0.294 + 0.048 * air + 0.125 * skid)
         const wx = m.x - f.z * x - f.x * z,
           wz = m.z + f.x * x - f.z * z
         const y =
@@ -261,7 +271,7 @@ export function horseView(
         models.shadows.cast(wx, wz, 0.5, 0.633, 0.84 * (1 - air), m.yaw)
         if (!fresh && moving > 0.3 && u < leg.phase && leg.phase - u > 0.5 && travel > 0.001) {
           print(wx, wz, m)
-          sound(m, hind)
+          if (!onIce(wx, wz)) sound(m, hind)
         }
         leg.phase = u
       }

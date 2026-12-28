@@ -17,6 +17,7 @@ import {
   until,
 } from './driver.mjs'
 import { atRest, gallop, newHorse } from '../src/game/horse.ts'
+import { icePatches, onIce } from '../src/game/ice.ts'
 import { holly } from '../src/game/terrain.ts'
 
 const game = await browserGame({ staged: true })
@@ -148,6 +149,7 @@ try {
   await shot(blue, 'direction')
   await seen((a) => a.s.horse.motion.mode === 'graze', 'back to grazing')
   for (const a of crew) {
+    assert.equal(a.p.hp, 100, 'ordinary dismount keeps full health')
     const heard = await a.page.evaluate(() =>
       window.readCues().some((e) => e.name === 'horse-crash'),
     )
@@ -195,12 +197,14 @@ try {
     )
     assert.equal(impacts[0].state, 'running')
     report.crashes.push(impacts[0])
+    assert.equal((await a.page.locator('.plaque.hp:visible').innerText()).trim(), '65')
     assert.equal(a.p.horse, null)
     assert.equal(a.s.horse.riders.length, 0)
     for (const [rider, item] of [
       [red, gift],
       [blue, load],
     ]) {
+      assert.equal(a.s.players[rider.id].hp, 65, 'each rider loses 35 HP once')
       assert.equal(a.s.players[rider.id].hand, null)
       const drops = a.s.dropped.filter((d) => d.item.id === item.id)
       assert.equal(drops.length, 1)
@@ -222,13 +226,56 @@ try {
   assert.deepEqual(red.p.hand, gift)
   await sleep(650)
   await shot(blue, 'recovered')
+  console.log(
+    '✓ Full gallop, tracks, bounce, 35 HP lost per rider, one whinny per listener, both loads recovered',
+  )
+
+  // Turn across the east patch and let go. Both clients must see the
+  // loaded horse slide sideways onto snow before coming to a stop.
+  const { z } = icePatches[1]
+  const yaw = Math.PI / 2
+  g.change((s) => {
+    const h = s.horse
+    h.parked = { x: 3.85, z, yaw }
+    h.motion = { ...atRest(h.parked, s.now), mode: 'stand', until: s.now + 18000 }
+    h.revision++
+  })
+  await seen((a) => Math.abs(a.s.horse.motion.x - 3.85) < 0.1, 'ice approach')
+  await Promise.all([place(red, 3.85, z - 1.6, yaw), place(blue, 3.85, z + 1.6, yaw)])
+  await key(red, 'e')
+  await seen((a) => a.s.players[red.id].horse === 'front', 'driver with parcel')
+  await key(blue, 'e')
+  await seen((a) => a.s.players[blue.id].horse === 'rear', 'passenger with logs')
+  await look(blue, -0.25)
+  await keys(red, 'w')
+  await until(() => red.s.horse.motion.x > 8, 4000, 'reach ice')
+  await keys(red, 'a')
+  await until(() => red.s.horse.motion.yaw < 0.68, 2000, 'turn on ice')
+  await keys(red)
+  const release = red.s.horse.motion.x
+  await seen((a) => {
+    const m = a.s.horse.motion
+    return onIce(m.x, m.z) && m.yaw < 0.8 && m.vx > 4
+  }, 'sideways slide')
+  for (const a of crew) assert.match(await a.page.locator('#prompt').innerText(), /Sliding/)
+  await shot(blue, 'slide')
+  await seen((a) => a.s.horse.motion.x > 16 && a.s.horse.motion.vx > 3, 'carry speed across ice')
+  await seen((a) => !a.s.horse.motion.vx && !a.s.horse.motion.vz, 'stop on snow')
+  for (const a of crew) {
+    const m = a.s.horse.motion
+    assert.ok(!onIce(m.x, m.z) && m.x > release + 5)
+    assert.deepEqual(a.s.horse.riders, [red.id, blue.id])
+    assert.deepEqual(a.s.players[red.id].hand, gift)
+    assert.deepEqual(a.s.players[blue.id].hand, load)
+    assert.ok(!a.p.slip)
+  }
+  report.slide = { release, stop: red.s.horse.motion.x }
+  await shot(blue, 'snow')
+  console.log('✓ Both riders slide across ice, stop on snow and keep their cargo')
   assert.deepEqual(d.errors, [])
   report.network = d.network()
   await save('horse', report)
   await d.finishVideo()
-  console.log(
-    '✓ Spur, tracks, full gallop, bounce, one whinny per listener, parcel and four logs recovered intact',
-  )
 } catch (error) {
   console.error(error, g.s.horse)
   await d.debug().catch(() => {})

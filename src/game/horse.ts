@@ -1,7 +1,7 @@
 import { attached, offset, outsideCannon, type Mount } from './cannon-body.ts'
 import { clearLanding, spillRider } from './drops.ts'
 import { angle, bearing, clamp, diff, dist, forward, type Vec } from './geometry.ts'
-import { ice, nearbyHole, type Velocity } from './ice.ts'
+import { accelerate, ice, nearbyHole, onIce, type Velocity } from './ice.ts'
 import { clear, free, near, resolve } from './movement.ts'
 import { markUse, stopAt, trapped, type Control, type Elf } from './player.ts'
 import { tune } from './rules.ts'
@@ -28,7 +28,7 @@ type Order = {
 }
 export type HorseMotion = Mount &
   Velocity & {
-    mode: 'graze' | 'walk' | 'stand' | 'flee' | 'ride' | 'bounce'
+    mode: 'graze' | 'walk' | 'stand' | 'flee' | 'ride' | 'bounce' | 'slide'
     until: number
     goal: Vec
     turnRate: number
@@ -105,6 +105,13 @@ function checkpoint(h: Horse) {
 }
 
 function wait(h: Horse, now: number) {
+  const m = h.motion
+  // Leaving the last seat on ice doesn't stop a moving horse.
+  if ((m.vx || m.vz) && onIce(m.x, m.z)) {
+    m.mode = 'slide'
+    m.turnRate = m.until = 0
+    return
+  }
   h.motion = { ...atRest(h.parked, now), mode: 'stand', until: now + pause }
 }
 
@@ -228,8 +235,10 @@ function apply(s: World, h: Horse, p: Elf, order: Order) {
     return
   }
   if (!h.riders.length) {
-    const { x, z, yaw } = h.motion
-    h.motion = { ...atRest({ x, z, yaw }, s.now), mode: 'ride', until: 0 }
+    const m = h.motion
+    if (m.mode !== 'slide' && !onIce(m.x, m.z)) m.vx = m.vz = 0
+    m.mode = 'ride'
+    m.turnRate = m.until = 0
   }
   h.riders.push(p.id)
   checkpoint(h)
@@ -275,7 +284,8 @@ export function settleHorse(s: World) {
 
 function crash(s: World, h: Horse) {
   const m = h.motion
-  for (const id of h.riders) jumpOff(s, s.players[id], m, true)
+  const thrown = h.riders
+  for (const id of thrown) jumpOff(s, s.players[id], m, true)
   h.riders = []
   m.mode = 'bounce'
   m.until = s.now + 430
@@ -283,6 +293,7 @@ function crash(s: World, h: Horse) {
   m.vx *= -0.47
   m.vz *= -0.47
   checkpoint(h)
+  return thrown
 }
 
 // Three overlapping discs cover the chest, saddle and haunches. Correct
@@ -330,28 +341,35 @@ function move(s: World, h: Horse) {
   m.vz = vz * ratio
 }
 
+// Without a push, coast to a stop. Braking, turning and spurring on ice
+// all draw on the same limited grip, even with snowshoes on the riders.
+function setPace(m: HorseMotion, target: number, acceleration?: number) {
+  const f = forward(m.yaw)
+  if (onIce(m.x, m.z)) {
+    const grip = acceleration === undefined ? ice.drag : ice.horseGrip
+    return accelerate(m, f.x * target, f.z * target, grip, dt)
+  }
+  const along = m.vx * f.x + m.vz * f.z
+  const slowing = Math.abs(target) < Math.abs(along) || target * along < 0
+  const rate = acceleration === undefined ? 8.4 : slowing ? 21 : acceleration
+  const next = along + clamp(target - along, -rate * dt, rate * dt)
+  // Snow catches sideways drift quickly, even with the reins released.
+  accelerate(m, next * f.x, next * f.z, tune.brake, dt)
+}
+
 function steer(m: HorseMotion, yaw: number, pace: number, acceleration: number) {
   const speed = Math.hypot(m.vx, m.vz)
   const limit = 4.1 - 2.59 * clamp(speed / gallop, 0, 1)
   const error = diff(yaw, m.yaw)
   m.turnRate += (clamp(9 * error, -limit, limit) - m.turnRate) * 0.53
   m.yaw = diff(m.yaw + m.turnRate * dt, 0)
-  const f = forward(m.yaw)
-  const along = m.vx * f.x + m.vz * f.z
-  const target = pace * clamp(1.32 * Math.cos(error), 0, 1)
-  const rate = Math.abs(target) < Math.abs(along) || target * along < 0 ? 21 : acceleration
-  const next = along + clamp(target - along, -rate * dt, rate * dt)
-  m.vx = next * f.x
-  m.vz = next * f.z
+  setPace(m, pace * clamp(1.32 * Math.cos(error), 0, 1), acceleration)
 }
 
 function drive(m: HorseMotion, now: number, u?: Control & { at: number }) {
   if (!u || now - u.at > tune.inputTimeout || Math.hypot(u.x, u.z) < 0.055) {
-    const coast = Math.max(0, 1 - (8.4 * dt) / (Math.hypot(m.vx, m.vz) || 1))
-    m.vx *= coast
-    m.vz *= coast
     m.turnRate = 0
-    return
+    return setPace(m, 0)
   }
   // Same camera-relative steering and reverse as the sled. Holding forward
   // builds through the gaits. A spur shortens the run-up, not the stop.
@@ -401,7 +419,11 @@ function roam(s: World, h: Horse) {
     steer(m, bearing(m, m.goal), 8.7, 15)
     return
   }
-  if (m.mode === 'flee') {
+  if (m.mode === 'slide') {
+    setPace(m, 0)
+    if (m.vx || m.vz) return
+  }
+  if (m.mode === 'flee' || m.mode === 'slide') {
     // Once safe, linger here. Wild horses return to Holly Hollow at dawn.
     checkpoint(h)
     wait(h, s.now)
@@ -447,6 +469,7 @@ export function moveHorse(s: World, pads: Map<string, Control & { at: number }>)
     m.vx *= 0.91
     m.vz *= 0.91
   } else roam(s, h)
-  if (h.motion === m && (m.vx || m.vz || m.turnRate)) move(s, h)
+  const thrown = h.motion === m && (m.vx || m.vz || m.turnRate) ? move(s, h) : undefined
   seatHorse(s)
+  return thrown
 }

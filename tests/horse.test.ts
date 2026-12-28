@@ -15,8 +15,8 @@ import {
   saddleHeight,
   seatOffset,
 } from '../src/game/horse.ts'
-import { onIce } from '../src/game/ice.ts'
-import { onBridge } from '../src/game/terrain.ts'
+import { icePatches, onIce } from '../src/game/ice.ts'
+import { bridge, creek, onBridge, pond } from '../src/game/terrain.ts'
 import { target } from '../src/game/interaction.ts'
 import { free, speed } from '../src/game/movement.ts'
 import { holly, patches } from '../src/game/yard.ts'
@@ -121,6 +121,7 @@ test('a loaded rear rider cannot steer. Dismounting passes the reins and keeps t
   assert.ok(h.motion.vx > 1)
   t.ok('b', 'e')
   assert.equal(h.motion.mode, 'stand')
+  assert.deepEqual([t.a.hp, t.b.hp], [100, 100])
   assert.equal(t.b.horse, null)
   assert.deepEqual(t.b.hand, load)
   const parked = { ...h.motion }
@@ -149,7 +150,7 @@ test('two riders with wood outpace Walk Faster and Snowshoes even with a Berry P
   assert.ok(pace > boosted)
 })
 
-test('slow contact is safe. A crash throws both riders and spills both loads for pickup', () => {
+test('a crash costs both riders 35 HP once and spills both loads. Slow contact is safe', () => {
   const { t, h } = pair()
   const gift = { kind: 'train', wrap: 'bag', id: ++t.s.serial } as const
   t.a.hand = gift
@@ -165,7 +166,8 @@ test('slow contact is safe. A crash throws both riders and spills both loads for
   assert.deepEqual(h.riders, [])
   const at = h.motion.z
   for (const p of [t.a, t.b]) {
-    assert.equal(p.hp, 100)
+    assert.equal(p.hp, 65)
+    assert.equal(p.hitAt, t.s.now)
     assert.equal(p.horse, null)
     assert.equal(p.knock?.cause, 'fall')
     assert.equal(p.knock?.from.y, saddleHeight)
@@ -198,6 +200,49 @@ test('slow contact is safe. A crash throws both riders and spills both loads for
   assert.equal(t.b.horse, 'front')
   assert.ok(Math.abs(h.motion.vz) < 0.01)
   assert.deepEqual(t.b.hand, load)
+  assert.deepEqual([t.a.hp, t.b.hp], [65, 65])
+})
+
+test('a solo crash subtracts 35 HP from an injured rider and spares the elf who got off', () => {
+  const { t, h } = pair()
+  t.ok('b', 'e')
+  t.a.hp = 50
+  t.a.hitAt = t.s.now
+  move(t, 130)
+  assert.deepEqual(h.riders, [])
+  assert.equal(t.a.knock?.cause, 'fall')
+  assert.equal(t.a.hp, 15)
+  assert.equal(t.b.hp, 100)
+  assert.equal(t.b.hand?.kind, 'bundle')
+})
+
+test('a crash can down both riders without duplicating their cargo or preventing a revive', () => {
+  const { t, h } = pair()
+  t.a.hand = { kind: 'axe', id: ++t.s.serial }
+  const cargo = [t.a.hand, t.b.hand]
+  t.a.hp = 35
+  t.b.hp = 20
+  t.a.hitAt = t.b.hitAt = t.s.now
+  move(t, 130)
+  assert.deepEqual(h.riders, [])
+  assert.deepEqual(
+    t.s.dropped.map((d) => d.item),
+    cargo,
+  )
+  for (const p of [t.a, t.b]) {
+    assert.equal(p.hp, 0)
+    assert.equal(p.horse, null)
+    assert.equal(p.hand, null)
+    assert.equal(p.knock?.cause, 'fall')
+    assert.equal(p.hitAt, p.knock?.at)
+    assert.equal(t.s.flashes.filter((f) => f.kind === 'down' && f.victimId === p.id).length, 1)
+  }
+  assert.equal(t.s.players.c.hp, 100)
+  t.by('c', t.b)
+  t.holdE('c')
+  assert.equal(t.b.hp, 50)
+  assert.equal(t.b.knock, null)
+  assert.equal(t.a.hp, 0)
 })
 
 test('from Holly Hollow across the bridge and ice, a diagonal fence crash separates the riders and their loads', () => {
@@ -230,6 +275,82 @@ test('from Holly Hollow across the bridge and ice, a diagonal fence crash separa
     assert.deepEqual(p.hand, cargo[i])
   }
   assert.deepEqual(t.s.dropped, [])
+})
+
+test('turning on the frozen pond keeps sideways momentum until the snow grips again', () => {
+  const yaw = Math.PI / 2
+  const { t, h } = pair({ x: pond.x - 2, z: pond.z, yaw })
+  const m = h.motion
+  m.vx = 7
+  move(t, 14, 0, -1, yaw)
+  assert.ok(m.yaw < 0.5 && m.vx > 6 && m.vz < -0.5)
+  const release = m.x
+  move(t, 15, 0, 0, yaw)
+  assert.ok(m.x > release + 2.8 && onIce(m.x, m.z))
+  assert.equal(t.b.vx, m.vx)
+  t.step(55)
+  assert.ok(!onIce(m.x, m.z) && !m.vx && !m.vz)
+  assert.deepEqual(h.riders, ['a', 'b'])
+  assert.deepEqual(t.s.iceHoles, {})
+  assert.deepEqual([t.a.hp, t.b.hp], [100, 100])
+})
+
+test('snow catches a sideways slide without stopping forward travel when the reins are loose', () => {
+  const { t, h } = pair({ x: pond.x + pond.r - 0.15, z: pond.z, yaw: 0 })
+  const m = h.motion
+  m.vx = 12
+  m.vz = -6
+  t.step()
+  assert.ok(!onIce(m.x, m.z) && m.vx > 11)
+  t.step(8)
+  assert.ok(Math.abs(m.vx) < 0.01 && m.vz < -4)
+})
+
+test('a rider’s snowshoes leave Blaze’s ice braking unchanged and the bridge has normal grip', () => {
+  const yaw = Math.PI / 2
+  const banks = [creek.z - 5, creek.z + 5].map((z) => ({ x: creek.x, z }))
+  for (const spot of [...icePatches, pond, ...banks, bridge]) {
+    const { t, h } = pair({ x: spot.x - 1, z: spot.z, yaw })
+    t.s.owned = ['shoes']
+    h.motion.vx = 5
+    move(t, 12, -1, 0, yaw)
+    if (spot === bridge) assert.ok(h.motion.vx < 0)
+    else assert.ok(h.motion.vx > 3 && h.motion.vx < 5)
+  }
+})
+
+test('changing riders preserves a slide and the horse grazes where it finally stops', () => {
+  const { t, h } = pair({ x: pond.x - 4, z: pond.z, yaw: Math.PI / 2 })
+  h.motion.vx = 6
+  t.ok('a', 'e')
+  t.ok('b', 'e')
+  t.step(7)
+  assert.equal(h.motion.mode, 'slide')
+  assert.ok(h.motion.vx > 5)
+  const pace = h.motion.vx
+  t.by('c', h.motion, 0, 1.4)
+  t.ok('c', 'e')
+  assert.equal(h.motion.vx, pace)
+  t.ok('c', 'e')
+  t.step(75)
+  assert.equal(h.motion.mode, 'stand')
+  assert.ok(h.parked.x > pond.x + pond.r && !h.motion.vx)
+  t.step(120)
+  assert.equal(h.motion.mode, 'graze')
+  assert.equal(dist(h.motion, h.parked), 0)
+})
+
+test('sliding into an obstacle at full speed damages riders once even with the reins released', () => {
+  const { t, h } = pair({ x: pond.x - 3, z: pond.z, yaw: Math.PI / 2 })
+  h.motion.vx = gallop
+  t.s.barrels.push({ id: ++t.s.serial, x: pond.x + 2, z: pond.z, explosive: true })
+  t.step(9)
+  assert.equal(h.motion.mode, 'bounce')
+  assert.ok(h.motion.vx < 0)
+  t.step(45)
+  assert.deepEqual(h.riders, [])
+  assert.deepEqual([t.a.hp, t.b.hp], [65, 65])
+  assert.equal(t.s.dropped.length, 1)
 })
 
 test('a guest can dismount immediately after spurring, before the coordinator replies', () => {

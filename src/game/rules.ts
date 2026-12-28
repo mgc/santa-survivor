@@ -11,6 +11,7 @@ export const tune = {
   bearritoMs: 60_000,
   maxHealth: 100,
   handJamHeal: 0.5,
+  horseCrashDamage: 0.35,
   strongCapacity: 8,
   popsicleGain: 0.6,
   walkGain: 0.2,

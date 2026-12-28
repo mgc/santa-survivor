@@ -184,7 +184,9 @@ Teammate names stay visible across the valley, even when you hide the guide. Arr
 
 **Ride Blaze from day 3.** Find the chestnut horse grazing in the meadow at Holly Hollow. Carry a berry, face Blaze and press **E**. Three hearts appear. Press **E** again to ride. Once tame, Blaze keeps a horseshoe label and the same direction arrows as teammates, with no map pin.
 
-The first rider steers with the mouse and **A/D**. Hold **W** to accelerate to 14 m/s, tap **Space** to spur, or hold **S** to brake and back up. A second elf can ride with a full bundle or a parcel. Press **E** to get off with your load. If the driver leaves, the passenger takes the reins. At full gallop, a head-on collision makes Blaze whinny and bounce back. Both riders fall and drop what they were holding. Press **E** to recover the items. After a few seconds alone, Blaze grazes and wanders nearby. Enemies can scare Blaze away.
+The first rider steers with the mouse and **A/D**. Hold **W** to accelerate to 14 m/s, tap **Space** to spur, or hold **S** to brake and back up. A second elf can ride with a full bundle or a parcel. Press **E** to get off with your load. If the driver leaves, the passenger takes the reins.
+
+**Brake before the ice.** Blaze can slide sideways through turns and keep moving after you let go or dismount. Snowshoes only help on foot. At full gallop, a head-on collision makes Blaze whinny and bounce back. Each rider falls, drops what they were holding and loses **35% of maximum health** (35 HP). Press **E** to recover the items. A rider with 35 HP or less needs a teammate to revive them. After a few seconds alone, Blaze grazes and wanders near the stopping point. Enemies can scare Blaze away.
 
 The camera rises when you carry a defense, sled kit or barrel. Turn to aim the preview, then press **E** to place it. A blocked placement keeps the item. There are two barrels in the yard and two at Split Crown. Approach an unlit one on foot and use **E** to move it. **X** drops it at your feet. When a fuse lights, get outside the ring or behind cover. The blast knocks down even a full-health elf.
 
@@ -308,7 +310,7 @@ Run `pnpm build` before these suites. They use Playwright Chromium, Xvfb, xauth 
 | `pnpm test:feedback` · `pnpm test:stains` | Two views of the combat, barrel and sound cues, plus snow stains through graphics recovery, reconnect and dawn |
 | `pnpm test:powder` | Simultaneous fuses and explosions at full size on six clients. Add `BARREL_PAIR=1` to measure two on the same GPU |
 | `pnpm test:cannon` | Six Automerge peers contend for handles and shots. Two browsers and four additional peers then bring the cannon home and use it against Santa. |
-| `pnpm test:horse` | Check contested taming and seats, host migration, guest steering, passenger cargo, hoofprints, the crash and recovery of both loads. Run `pnpm build` first. |
+| `pnpm test:horse` | Check contested taming and seats, host migration, guest steering, passenger cargo, hoofprints, crash damage, recovery of both loads and a slide across the ice. Run `pnpm build` first. |
 | `pnpm test:crows` | Two players at Timber Run. Check perches, caws, unmarked dives, 15-health hits at rest and at a run, a dodge, the return to the roost and a quiet morning. Time both views during ten seconds of attacks |
 | `pnpm test:woodcutters` | Run the six-player logging trip on a seeded morning with three crows. Two elves take a full sled through the arch while a third mines ore. All six must agree on the damage and final stock |
 | `pnpm test:wolves` · `pnpm test:sky` · `pnpm test:dream` | Animal attacks, crown, skyline in different directions, tally timing, reduced motion and Dream Upgrades |

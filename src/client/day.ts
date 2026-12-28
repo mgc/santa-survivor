@@ -46,7 +46,7 @@ import { recipes } from '../game/recipes.ts'
 import { tune } from '../game/rules.ts'
 import { slapTarget } from '../game/slap.ts'
 import { elevation } from '../game/terrain.ts'
-import { freezing, ice } from '../game/ice.ts'
+import { freezing, ice, onIce } from '../game/ice.ts'
 import { slipPose } from '../stride.ts'
 import type { Sled, World } from '../game/world.ts'
 import { chest, mill, spawn, tree, wrap } from '../game/yard.ts'
@@ -488,6 +488,7 @@ function prompt(s: World, p: Elf, q: Target, paper: Finish, now: number) {
       horseName +
       ' · ' +
       gait +
+      (speed > 0.8 && onIce(h.motion.x, h.motion.z) ? ' · Sliding' : '') +
       '</strong>' +
       controls.map((action) => '<span>' + action + '</span>').join('') +
       '</div>'

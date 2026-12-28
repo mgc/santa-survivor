@@ -138,7 +138,8 @@ export function tracks(renderer: T.WebGLRenderer, scene: T.Scene, step: (p: Elf)
     reset,
     stamp,
     hoof(x: number, z: number, m: HorseMotion) {
-      if (onDeck(x, z) || onBridge(x, z) || onIce(x, z)) return
+      if (onDeck(x, z) || onBridge(x, z)) return
+      if (onIce(x, z)) return scatter(x, z, m.vx, m.vz, 4)
       mark(x, z, m.yaw, 0.427, 0.49, true)
       scatter(x, z, m.vx, m.vz, 6 + Math.round(Math.hypot(m.vx, m.vz) * 1.42))
     },

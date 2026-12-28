@@ -50,6 +50,7 @@ import {
   advanceArrows,
   fire,
   flash,
+  hurt,
   readyAt,
   contact,
   isToolWeapon,
@@ -715,8 +716,14 @@ export class Shift {
       seatCrew(s)
     }
     if (s.horse) {
-      if (this.coordinator) moveHorse(s, this.pads)
-      else seatHorse(s)
+      if (this.coordinator) {
+        const thrown = moveHorse(s, this.pads)
+        if (thrown) {
+          // Both riders and their cargo must be clear before a knockout releases gear.
+          const damage = tune.maxHealth * tune.horseCrashDamage
+          for (const id of thrown) hurt(s, s.players[id], damage, s.horse.motion, false)
+        }
+      } else seatHorse(s)
     }
     if (this.coordinator) breakIce(s, players)
     syncStacks(s)

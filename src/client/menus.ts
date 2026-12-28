@@ -513,7 +513,7 @@ function controls() {
     '</span></div>'
   const horse = row(
     'E',
-    `From day 3, offer ${horseName} a berry in Holly Hollow. Press again to ride or dismount. First rider steers. Space spurs. A full-speed crash throws both riders and their loads.`,
+    `From day 3, offer ${horseName} a berry in Holly Hollow. Press again to ride or dismount. First rider steers. Space spurs. Brake early on ice. A full-speed crash throws each rider, drops their load and costs ${tune.horseCrashDamage * 100}% of max health.`,
   )
   const settings =
     '<button data-sound>' +
