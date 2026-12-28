@@ -314,14 +314,16 @@ function bridgeSnow(m: Models, tracks: T.Texture) {
 // Line up the gaps in the holly, reeds and bank stones on both shores.
 const creekAccess = (z: number) => Math.abs(Math.abs(z - creek.z) - 6.1) < 1.4
 
+// A pile can land up to three metres from a vein. Allow another metre
+// for the overhang of a rock so the copper stays visible on the snow.
+const nearOre = (x: number, z: number) =>
+  oreVeins.some((p) => (p.x - x) ** 2 + (p.z - z) ** 2 < 4 ** 2)
+
 // Gather small stones and winter foliage in patches instead of scattering
 // individual pieces uniformly. Keep the runners clear, preserve the
 // harvestable silhouettes and leave a full apron around each pickup.
 function trailside(m: Models, slate: T.Material) {
-  // Keep the ore landing area free of scenery tall enough to hide a nugget.
   // Cull after rolling each prop so the rest of the trail stays the same.
-  const nearOre = (x: number, z: number) =>
-    oreVeins.some((p) => (p.x - x) ** 2 + (p.z - z) ** 2 < 3.55 ** 2)
   const r = random(38103),
     chipped = random(7947)
   const place = (
@@ -728,9 +730,14 @@ export function landmarks(scene: T.Scene, m: Models, shade: T.Texture, tracks: T
         )
         if (j === nz - 1 && i % 3 === 0 && high - low > 2.61)
           m.place('IceFringe', x, high - 0.181, z + (d / nz) * 1.133, 0.92 + r() * 0.318)
-        const dx = ((i === 0 ? -1 : i === nx - 1 ? 1 : 0) * w) / nx
-        const dz = ((j === 0 ? -1 : j === nz - 1 ? 1 : 0) * d) / nz
+        let dx = ((i === 0 ? -1 : i === nx - 1 ? 1 : 0) * w) / nx
+        let dz = ((j === 0 ? -1 : j === nz - 1 ? 1 : 0) * d) / nz
         if (dx || dz) {
+          // Tuck the decorative cliff foot back inside its solid near a vein.
+          if (nearOre(x + dx, z + dz)) {
+            dx *= 0.2
+            dz *= 0.2
+          }
           const u = x + dx * 0.812,
             v = z + dz * 0.847
           const base = elevation(u, v)
