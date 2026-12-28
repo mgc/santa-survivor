@@ -8,10 +8,12 @@
     <title>Santa Survivor · The Longest Night</title>
     <link rel="icon" href="/car.svg" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
-    <link rel="manifest" href="/manifest.webmanifest" />
-    <link rel="preload" href="/shift-ribbon.webp" as="image" />
+    <template id="game-links">
+      <link rel="manifest" href="/manifest.webmanifest" />
+      <link rel="preload" href="/shift-ribbon.webp" as="image" />
+    </template>
   </head>
-  <body>
+  <body hidden>
     <canvas id="yard" hidden></canvas>
 
     <main>
@@ -187,6 +189,7 @@
         </p>
         <h3>Recent changes:</h3>
         <ul>
+          <li>Phones and tablets now show the trailer. Open the same link on a computer to play.</li>
           <li>Find the recorder by the blue bed. Play outside to lure enemies and listen for a howl from the Wisp Fen trail.</li>
           <li>Ice now reflects elves and Santa.</li>
           <li>Find the cannon above Wisp Fen. Grab the ropes together and bring it back to camp.</li>
@@ -199,6 +202,28 @@
         <button id="install" type="button" class="gold" hidden>Install Santa Survivor</button>
       </form>
     </dialog>
-    <script type="module" src="/src/main.ts"></script>
+    <template id="mobile">
+      <main>
+        <h1>Santa Survivor</h1>
+        <p class="players">Coop 2-6 players</p>
+        <iframe
+          title="Santa Survivor gameplay trailer"
+          src="https://www.youtube-nocookie.com/embed/F2HdV-rVqyc?playsinline=1"
+          referrerpolicy="strict-origin-when-cross-origin"
+          allow="encrypted-media; picture-in-picture; web-share"
+          allowfullscreen
+        ></iframe>
+        <p>
+          Work together to make and wrap every toy in five days. Miss one and you’ll fight Santa
+          on Christmas Eve.
+        </p>
+        <p class="desktop">Open this link on a computer to play.</p>
+        <footer>
+          <a href="https://youtu.be/F2HdV-rVqyc">Watch on YouTube</a>
+          <a href="https://github.com/mgc/santa-survivor">Source code on GitHub</a>
+        </footer>
+      </main>
+    </template>
+    <script type="module" src="/src/start.ts"></script>
   </body>
 </html>

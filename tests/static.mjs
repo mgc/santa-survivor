@@ -5,7 +5,7 @@ import { readFile } from 'node:fs/promises'
 import { extname } from 'node:path'
 import { createServer } from 'node:http'
 import { unzipSync } from 'fflate'
-import { chromium } from 'playwright'
+import { chromium, devices } from 'playwright'
 import sharp from 'sharp'
 import { relay } from '../scripts/relay.ts'
 
@@ -71,6 +71,43 @@ const context = await chromium.launchPersistentContext('', {
     : ['--enable-unsafe-swiftshader'],
 })
 try {
+  for (const [device, path] of [
+    ['iPhone 13', '/'],
+    ['iPhone 13 landscape', '/'],
+    ['Pixel 7', '/#invite'],
+    ['iPad Pro 11', prefix + '?practice#invite'],
+  ]) {
+    const page = await context.browser().newPage(devices[device])
+    const requests = []
+    page.on('request', (request) => requests.push(request.url()))
+    // Exercise the embed without contacting YouTube during the test.
+    const trailer = 'https://www.youtube-nocookie.com/embed/F2HdV-rVqyc'
+    await page.route('https://www.youtube-nocookie.com/**', (route) =>
+      route.fulfill({ contentType: 'text/html', body: '<title>Trailer</title>' }),
+    )
+    const embed = page.waitForRequest(trailer + '*')
+    await page.goto(origin + path)
+    await embed
+    const player = page.getByTitle('Santa Survivor gameplay trailer')
+    await player.waitFor()
+    const bounds = await player.boundingBox()
+    assert.ok(bounds.y + bounds.height <= page.viewportSize().height, device)
+    assert.equal(page.url(), origin + path)
+    assert.equal(await page.locator('#yard, #loading').count(), 0)
+    assert.equal(
+      await page.getByRole('link', { name: /GitHub/ }).getAttribute('href'),
+      'https://github.com/mgc/santa-survivor',
+    )
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+    assert.deepEqual(
+      requests.filter((url) =>
+        /\/(main-|worker-|three-|math-|models\/|sound\/|shift-ribbon\.webp|sw\.js)/.test(url),
+      ),
+      [],
+    )
+    await page.close()
+    console.log('Verified trailer without game downloads on ' + device)
+  }
   for (const path of ['/', prefix + '?practice']) {
     const page = await context.newPage()
     page.setDefaultTimeout(90000)
@@ -80,6 +117,9 @@ try {
       if (msg.type() === 'error') console.error(msg.text().slice(0, 300))
     })
     page.on('pageerror', (error) => errors.push(error.message))
+    page.on('request', (request) => {
+      if (request.url().includes('youtube')) errors.push('Unexpected trailer on desktop')
+    })
     page.on('response', (response) => {
       const url = new URL(response.url())
       if (url.origin !== origin) return
