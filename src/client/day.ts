@@ -10,6 +10,7 @@ import {
 import { launch, draw, flight, arrowSpeed, trace, maxFlight, releasedArrow } from '../game/bow.ts'
 import { beltNumber, keyHint, keyName, layout } from './keys.ts'
 import { recovery, melee, combatNear } from '../game/duel.ts'
+import { attached, liftWindow } from '../game/cannon-body.ts'
 import { MathUtils, Vector3, type Camera } from 'three'
 import { crownFlight } from '../crown.ts'
 import { exposed } from './aim.ts'
@@ -53,6 +54,7 @@ import { labelLayout } from './label-layout.ts'
 import { icon, itemIcon } from './icons.ts'
 import {
   clock,
+  colors,
   duskTime,
   popsicleBonus,
   foodEffect,
@@ -222,7 +224,7 @@ function directions(
   q?: Target,
   swinging = false,
 ) {
-  if (p.slip || trapped(p, s.now) || freezing(s, p.id))
+  if (p.slip || trapped(p, s.now) || freezing(s, p.id) || attached(s.cannon, p.id))
     return line(key('M', 'Map'), key('H', 'Help'), muted ? icon('muted') : '')
   const station = stationAt(p, s)
   if (indoors(p))
@@ -352,8 +354,81 @@ function directions(
   )
 }
 
+function cannonPrompt(s: World, p: Elf, q: Target, now: number) {
+  const c = s.cannon!,
+    m = c.motion
+  const hands = Object.keys(c.grips)
+    .filter((id) => s.players[id])
+    .sort((a, b) => s.players[a].i - s.players[b].i)
+  const mine = c.grips[p.id]
+  const reload = c.readyAt > now ? 'Reloading · ' + Math.ceil((c.readyAt - now) / 1000) + 's' : ''
+  const card = (heading: string, ...options: string[]) =>
+    '<div class="sled-controls gun-controls"><strong>' +
+    heading +
+    '</strong>' +
+    options
+      .filter(Boolean)
+      .map((option) => '<span>' + option + '</span>')
+      .join('') +
+    '</div>'
+  if (q.blocked) return card(q.blocked)
+  if (mine && c.liftedAt === null)
+    return card(
+      'Waiting for a second elf' + bar(1 - (now - mine.at) / liftWindow),
+      key('E', 'Let go'),
+    )
+  if (mine) {
+    const strain = m.tension > 0.035
+    const cue = strain ? 'Ropes straining!' : m.blocked ? 'Blocked' : 'Carrying'
+    const arrows = !strain
+      ? ''
+      : hands
+          .map((id) => {
+            const pull = m.pulls[id]
+            const v = pull && Math.hypot(pull.x, pull.z) > 0.05 ? pull : null
+            const turn = v ? Math.round((diff(Math.atan2(v.x, -v.z), p.yaw) * 180) / Math.PI) : 0
+            const elf = s.players[id]
+            return (
+              '<b class="pull' +
+              (p.id === id ? ' self' : '') +
+              '" style="--elf:' +
+              colors[elf.i] +
+              ';--turn:' +
+              turn +
+              'deg" title="' +
+              elf.name +
+              '">' +
+              (v ? '↑' : '•') +
+              '</b>'
+            )
+          })
+          .join('')
+    return card(
+      (strain ? '<span class="tugs">' + arrows + '</span>' : '') +
+        cue +
+        ' · ' +
+        hands.length +
+        '/6' +
+        (strain ? bar(m.tension) : ''),
+      key('E', 'Let go'),
+      key('X', 'Set down'),
+    )
+  }
+  const lift =
+    q.cannon!.slot >= 0
+      ? key('E', hands.length ? 'Grab rope' : 'Lift together')
+      : hands.length === 6
+        ? 'All ropes taken'
+        : 'Move to a side rope'
+  if (hands.length)
+    return card(c.liftedAt === null ? 'Lift now!' : 'Carrying · ' + hands.length + '/6', lift)
+  if (q.cannon?.fire) return card('Cannon', reload || key('E', 'Fire'), 'Carry to turn')
+  return card('Cannon', lift, reload || 'Fire from behind')
+}
+
 function prompt(s: World, p: Elf, q: Target, paper: Finish, now: number) {
   const t = p.hand
+  if (q.cannon) return cannonPrompt(s, p, q, now)
   if (q.kind === 'eat' && !q.blocked && t && isFood(t.kind))
     return `<kbd>${keyName('E')}</kbd><span>${q.label}<small>${foodEffect[t.kind]}</small></span>`
   if (q.kind === 'bed')
@@ -660,7 +735,7 @@ export function dayView(camera: Camera, paper: { readonly current: Finish }) {
     node.style.setProperty('--turn', angle.toFixed(3) + 'rad')
     put(node, innerWidth * (0.5 + x * scale * 0.46), innerHeight * (0.5 + y * scale * 0.4))
   }
-  function labels(s: World, p: Elf, others: Elf[], risk?: Set<string>, guidedId?: string) {
+  function labels(s: World, p: Elf, others: Elf[], risk?: Set<string>, guide?: Guide) {
     used = 0
     // Keep the bed and kitchen signs clear of the larger elves' hats.
     if (indoors(p)) {
@@ -674,7 +749,8 @@ export function dayView(camera: Camera, paper: { readonly current: Finish }) {
     }
     for (const q of others) {
       // The active revive or crawl marker already names and points to this elf.
-      if (!q.connected || q.id === guidedId) continue
+      if (!q.connected || q.id === guide?.playerId) continue
+      if (s.cannon?.grips[p.id] && s.cannon.grips[q.id]) continue
       teammate(
         p,
         q,
@@ -682,6 +758,10 @@ export function dayView(camera: Camera, paper: { readonly current: Finish }) {
         freezing(s, q.id) ? 'freezing' : !q.hp ? 'down' : risk?.has(q.id) ? 'exposed' : '',
         s,
       )
+    }
+    if (s.cannon && guide?.icon !== 'cannon' && !attached(s.cannon, p.id) && !indoors(p)) {
+      const d = dist(s.cannon.motion, p)
+      if (d > 3.8 && d < 21) tag(s.cannon.motion, 3.02, icon('cannon') + ' Cannon')
     }
     const shown = new Set<string>()
     for (const z of s.enemies) {
@@ -790,8 +870,15 @@ export function dayView(camera: Camera, paper: { readonly current: Finish }) {
       alert = rescuer
         ? rescuer.name + ' is freeing you'
         : 'Trapped · Free in ' + (Math.ceil((p.trap!.until - s.now) / 100) / 10).toFixed(1) + 's'
-    else if (p.hp) alert = threat(s, p)
-    else if (rescuer) alert = rescuer.name + (cold ? ' is pulling you out' : ' is reviving you')
+    else if (p.hp) {
+      const drop = s.cannon?.landing
+      if (drop && drop.crew.includes(p.id) && s.now - drop.at < 2450 && drop.cause !== 'set')
+        alert =
+          drop.cause === 'split'
+            ? 'Cannon dropped · Too much tension'
+            : '2 or more elves needed to carry the cannon'
+      else alert = threat(s, p)
+    } else if (rescuer) alert = rescuer.name + (cold ? ' is pulling you out' : ' is reviving you')
     else if (waiting)
       alert = (cold ? 'Freezing' : 'Downed') + ' · Waiting for a teammate to reconnect'
     else if (cold) alert = 'Freezing · A teammate must pull you out'
@@ -932,7 +1019,8 @@ export function dayView(camera: Camera, paper: { readonly current: Finish }) {
       const bottom = atFeet.y + innerHeight * 0.117
       const y = bottom < innerHeight * 0.88 ? bottom : above.y - 24
       put(tip, clamp(atFeet.x, innerWidth * 0.23, innerWidth * 0.77), y)
-    } else if (p.sled && q?.sled) put(tip, innerWidth * 0.5, innerHeight * 0.89)
+    } else if (q?.cannon) put(tip, innerWidth * 0.5, innerHeight * 0.85)
+    else if (p.sled && q?.sled) put(tip, innerWidth * 0.5, innerHeight * 0.89)
     else put(tip, pt.behind ? innerWidth * 0.5 : px, py)
     return stats ? station : undefined
   }
@@ -984,7 +1072,7 @@ export function dayView(camera: Camera, paper: { readonly current: Finish }) {
         )
       }
     }
-    cursor.hidden = indoors(p)
+    cursor.hidden = indoors(p) || attached(s.cannon, p.id)
     reset()
     const q = target(p, s)
     const caught = p.slip || trapped(p, s.now) || freezing(s, p.id)
@@ -1006,7 +1094,7 @@ export function dayView(camera: Camera, paper: { readonly current: Finish }) {
     const measured = action(s, p, q, now, opponent, swing)
     objective(p, g, q, measured)
     const risk = weapon ? exposed(s, p, weapon, hits) : undefined
-    labels(s, p, others, risk, marker.hidden ? undefined : g?.playerId)
+    labels(s, p, others, risk, marker.hidden ? undefined : g)
     html(belt, inventory(p, now))
     const exposedNames = risk?.size
       ? [...risk].map((id) => (id === p.id ? 'You' : s.players[id].name))

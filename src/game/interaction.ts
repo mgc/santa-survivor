@@ -20,6 +20,8 @@ import { timberTarget, timberById } from './timber.ts'
 import { bearing, dist, type Vec } from './geometry.ts'
 import { canStow, gearNames, isFood, isToy, itemName, ingredients } from './items.ts'
 import { above, cargoSize, nearestSled } from './hauling.ts'
+import { attached } from './cannon-body.ts'
+import { cannonTarget, requestCannon } from './cannon.ts'
 import { hasBench } from './designs.ts'
 import { aiming, clear, near, free } from './movement.ts'
 import { hurry, collectFold, emerging, fold, takeToy } from './machine.ts'
@@ -65,6 +67,7 @@ export type Target = {
     | 'sled'
     | 'place'
     | 'barrel'
+    | 'cannon'
   pos: Vec
   label: string
   menu?: Station
@@ -74,6 +77,7 @@ export type Target = {
   cut?: Patch
   drop?: Drop
   barrel?: Barrel
+  cannon?: ReturnType<typeof cannonTarget>
   sled?: Sled
   elf?: Elf
 }
@@ -84,6 +88,7 @@ const aimScore = (p: Elf, v: Vec) => dist(p, v) - 0.9 * Math.cos(bearing(p, v) -
 const dropScore = (p: Elf, v: Drop) => (dist(p, v) < tune.radius ? 0.66 : aimScore(p, v))
 
 export function stationAt(p: Elf, s: World) {
+  if (attached(s.cannon, p.id)) return
   if (!live(s) || !p.hp || p.slip || trapped(p, s.now) || p.sled || p.on || above(s, p)) return
   if (indoors(p)) return atCounter(p) ? 'kitchen' : undefined
   return stationIds
@@ -382,6 +387,10 @@ export function target(p: Elf, s: World): Target | undefined {
     (s.phase === 'working' && s.now >= s.deadline)
   )
     return
+  const cannon = cannonTarget(s, p)
+  if (cannon && attached(s.cannon, p.id)) {
+    return { kind: 'cannon', label: 'Release', pos: s.cannon!.motion, cannon }
+  }
   // Helping takes priority even behind one's shoulder.
   const helping = p.revive && s.players[p.revive.id]
   const friend =
@@ -459,6 +468,13 @@ export function target(p: Elf, s: World): Target | undefined {
   // A drop on the sill is still retrievable, including after a disconnect.
   if (door) return door
   if (sleep) return sleep
+  if (cannon && !p.hand)
+    return {
+      kind: 'cannon',
+      label: cannon.fire ? 'Fire cannon' : 'Lift cannon',
+      pos: s.cannon!.motion,
+      cannon,
+    }
   if (cut) return { kind: 'gather', pos: cut, label: harvestLabel(cut, s), patch: cut }
   if (available && !p.on && !p.y) {
     const barrel = s.barrels
@@ -471,6 +487,14 @@ export function target(p: Elf, s: World): Target | undefined {
   const station = stationAt(p, s)
   if (station && (!v || station !== 'chest' || p.hand || !v.cargo.length))
     return atStation(p, s, station)
+  if (cannon && p.hand)
+    return {
+      kind: 'cannon',
+      label: 'Cannon',
+      pos: s.cannon!.motion,
+      cannon,
+      blocked: 'Empty your hands to use the cannon',
+    }
   if (inside) return
   if (!p.on && near(p, tree, tune.reach.tree, 'tree', s)) {
     if (isToy(p.hand) || !p.hand)
@@ -543,6 +567,13 @@ export function use(p: Elf, s: World, site?: string, paper?: string, coordinator
     if (q?.cut) q = { kind: 'gather', patch: q.cut, pos: q.cut, label: harvestLabel(q.cut, s) }
   }
   if (!q || q.blocked || q.menu) return q?.blocked
+  if (q.kind === 'cannon')
+    return requestCannon(
+      s,
+      p,
+      attached(s.cannon, p.id) ? 'leave' : q.cannon?.fire ? 'fire' : 'grab',
+      coordinator,
+    )
   if (q.kind === 'revive') {
     const friend = q.elf!
     p.revive ??= { id: friend.id, at: s.now, hitAt: friend.hitAt, trapUntil: friend.trap?.until }

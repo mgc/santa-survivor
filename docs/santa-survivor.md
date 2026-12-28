@@ -188,6 +188,10 @@ Yesterday the team owed one car. Today Santa asks for three. Four cars and a fan
 
 ## Forest and hauling
 
+**[Cannon](cannon.md)**. Look just uphill from Wisp Fen or pin the cannon on the map. Two elves with empty hands press **E** at separate ropes within a second of each other. Up to four others can join while moving. Every elf can pull. You can drag a resting partner and steer by pulling at an angle. Walk together for speed. If the ropes start to strain, ease off before you lose your grip.
+
+Carry the cannon toward your target to turn the barrel. Use **E** to release your rope or **X** to set it down for everyone. It stays where you leave it through the night. Stand behind the grounded cannon and press **E** to fire. The blast kills nearby creatures and knocks back Santa for half of his maximum health. The cannon takes a minute to reload.
+
 ### The yard runs out
 
 The starter woodpile holds two pieces of wood per opening car plus two for the train. The berry patch has one berry per opening car. Any of these starter supplies still in the yard disappear at the first bell. Gathered goods survive. Later harvest sites are finite and keep their depletion overnight.
@@ -348,6 +352,8 @@ Open **Controls** with **H** and use the **Input** dropdown to choose **WASD**, 
 | Swap a belt slot with the hand | 1, 2, 3 | Num 7, 8, 9 |
 | Slap, lift or lower, snatch | F, Q, R | Num +, Num −, Right arrow |
 | Push or release sled, ride or dismount | G, V | Num /, Num * |
+| Grab or release a cannon rope, fire from behind | E | Num 6 |
+| Set the cannon down for everyone | X | Decimal |
 | Use a tool, attack or help at a station | Left click or C | Same or Left arrow |
 | Guard | Right click | Right click |
 | Map and orders, guide or clear marker | M, J | Same or Up, Down |

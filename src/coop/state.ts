@@ -1,4 +1,5 @@
 import { Counter } from '@automerge/automerge'
+import { newCannon, resting, seatCrew, type Cannon } from '../game/cannon-body.ts'
 import { ingredientIds, type Ingredient } from '../game/items.ts'
 import { newElf, pin, stopAt, type Elf } from '../game/player.ts'
 import { icePose, type IceHole } from '../game/ice.ts'
@@ -58,6 +59,9 @@ function member({
     knock,
   }
 }
+function parkedCannon({ motion, ...record }: Cannon) {
+  return record
+}
 function shared(s: World) {
   const {
     now,
@@ -70,6 +74,7 @@ function shared(s: World) {
     blood,
     stock,
     sleds,
+    cannon,
     barrels,
     deadline,
     orders,
@@ -87,6 +92,7 @@ function shared(s: World) {
     }
   return {
     ...fields,
+    cannon: cannon && parkedCannon(cannon),
     deadline: s.drill ? 0 : deadline,
     orders: lines,
     delivered: s.phase === 'working' ? delivered - parked.length : delivered,
@@ -339,8 +345,10 @@ export class Projection {
     if (fresh) {
       edits.push((doc) => {
         doc.world.arrows = next.arrows
+        doc.world.cannon = next.cannon
       })
       this.previous.arrows = next.arrows
+      this.previous.cannon = next.cannon
     }
     // A practice retry reuses the branch IDs. Give the new flock its
     // own list so a last shot from the previous round can't hit it.
@@ -518,7 +526,18 @@ export class Projection {
     const barrels = w.barrels.map((b) => ({ x: 0, z: 0, ...b }))
     for (const k of ingredientIds) s.stock[k] = Math.max(0, doc.stock[k].value)
     const parked = Object.values(w.parked).sort((a, b) => a.id - b.id)
-    Object.assign(s, w, { players, barrels, sleds: s.sleds, enemies, now, parked })
+    // An unrelated stock edit must never rewind a moving load to the fen.
+    // On release the durable parked pose takes priority over old packets.
+    const cannon = w.cannon
+      ? {
+          ...w.cannon,
+          motion:
+            !reset && s.cannon?.revision === w.cannon.revision
+              ? s.cannon.motion
+              : resting(w.cannon.parked),
+        }
+      : null
+    Object.assign(s, w, { players, barrels, sleds: s.sleds, enemies, now, parked, cannon })
     // Rooms created before archery or tree felling can lack these collections.
     s.arrows = w.arrows ?? {}
     s.crowns = w.crowns ?? {}
@@ -605,8 +624,11 @@ export class Projection {
     for (const b of barrels) if (b.carrier && !players[b.carrier]) delete b.carrier
     syncStacks(s)
     syncBarrels(s)
+    seatCrew(s)
     game.resumeCalendar(doc.calendar.frozenAt, doc.calendar.waveAt)
     this.remember(game)
+    if (w.cannon === undefined && game.coordinator && !s.drill && s.phase !== 'waiting')
+      s.cannon = newCannon()
     // Diff against the stored counts and claims to persist any corrections.
     // A later dismount must not promote a stale claim.
     if (w.mill.running && !s.mill.running) {

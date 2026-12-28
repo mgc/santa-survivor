@@ -87,6 +87,8 @@
     "test:yard-items": "bash scripts/browser.sh yard-items",
     "test:stains": "bash scripts/browser.sh stains",
     "test:powder": "bash scripts/browser.sh powder",
+    "test:cannon": "node tests/cannon-relay.ts && bash scripts/browser.sh cannon",
+    "record:cannon": "CAPTURE_CREW=1 EVIDENCE_DIR=.work/cannon-reel bash scripts/browser.sh cannon && node tests/cannon-film.mjs",
     "test:ice": "bash scripts/browser.sh ice",
     "test:fen": "bash scripts/browser.sh fen",
     "test:hollow": "bash scripts/browser.sh hollowSouth && FEN_HOST=1 bash scripts/browser.sh hollowNorth",

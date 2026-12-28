@@ -1,0 +1,461 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { Shift } from '../src/game/shift.ts'
+import { routes } from '../src/game/terrain.ts'
+import { spawnEnemy } from '../src/game/combat.ts'
+import { bearing, dist, forward, type Vec } from '../src/game/geometry.ts'
+import {
+  breech,
+  cannonSite,
+  liftAmount,
+  newCannon,
+  offset,
+  station,
+  type Mount,
+} from '../src/game/cannon-body.ts'
+import { ballAt } from '../src/game/cannon-fire.ts'
+import { cannonTarget } from '../src/game/cannon.ts'
+import type { Action } from '../src/game/player.ts'
+import { tune } from '../src/game/rules.ts'
+import { replica } from './replica.ts'
+import { beforeStep, MotionStream } from '../src/coop/motion.ts'
+import { createDoc, Projection } from '../src/coop/state.ts'
+import * as A from '@automerge/automerge'
+
+const range = { x: -6.5, z: 15, yaw: 0 }
+const slots = [1, 4, 0, 3, 2, 5]
+function scene(size = 2, start: Mount = cannonSite) {
+  const g = new Shift(42)
+  let seq = 1
+  const crew = slots.slice(0, size).map((_, i) => String(i))
+  function press(i: number, key: Action['key'] = 'e', ms = 0) {
+    return g.press(
+      crew[i],
+      { round: g.s.round, seq: ++seq, key, yaw: g.s.players[crew[i]].yaw },
+      g.s.now + ms,
+    )
+  }
+  for (const id of crew) g.join(id, 100)
+  for (let i = 0; i < size; i++) press(i, size === 1 ? 'solo' : 'ready')
+  const s = g.s
+  s.enemies = []
+  s.crows = []
+  if (start !== cannonSite) s.cannon = newCannon(start)
+  const c = s.cannon!
+  const p = crew.map((id) => s.players[id])
+  for (let i = 0; i < size; i++) Object.assign(p[i], station(start, slots[i]), { yaw: start.yaw })
+  function walk(ticks: number, ...angles: (number | null)[]) {
+    for (let j = 0; j < ticks; j++) {
+      const t = s.now + 1000 / tune.hz
+      for (let i = 0; i < size; i++) {
+        const yaw = angles[i % angles.length]
+        const v = yaw === null ? { x: 0, z: 0 } : forward(yaw)
+        g.input(crew[i], { round: s.round, seq: ++seq, ...v, yaw: yaw ?? 0 }, t)
+      }
+      g.step(t)
+    }
+  }
+  function lift() {
+    for (let i = 0; i < size; i++) press(i)
+    assert.deepEqual(
+      crew.map((id) => c.grips[id]?.slot),
+      slots.slice(0, size),
+    )
+    assert.notEqual(c.liftedAt, null)
+  }
+  function shoot(i: number, ms = 0) {
+    Object.assign(p[i], breech(c.parked))
+    return press(i, 'e', ms)
+  }
+  return { g, s, c, p, press, walk, lift, shoot }
+}
+
+test('a lone elf can budge the base but gets a thud and a hint after one second', () => {
+  const { s, c, g, press, walk } = scene(1)
+  assert.deepEqual(c.parked, cannonSite)
+  press(0)
+  walk(18, 0)
+  assert.equal(c.liftedAt, null)
+  assert.ok(liftAmount(c, s.now) > 0 && liftAmount(c, s.now) < 0.12)
+  assert.equal(dist(c.motion, cannonSite), 0)
+  g.advance(1250)
+  assert.deepEqual(c.grips, {})
+  assert.equal(c.landing?.cause, 'light')
+  assert.deepEqual(c.landing?.crew, ['0'])
+  assert.equal(s.flashes.at(-1)?.kind, 'cannonDrop')
+  assert.equal(liftAmount(c, 1450), 0)
+})
+
+test('the two lift presses must be within a second, including the latency allowance', () => {
+  for (const ms of [998, 1000, 1001, 1500]) {
+    const { c, press } = scene()
+    press(0)
+    press(1, 'e', ms)
+    assert.equal(c.liftedAt !== null, ms <= 1000)
+    assert.equal(Object.keys(c.grips).length, ms <= 1000 ? 2 : 1)
+    assert.ok(c.grips['1'])
+  }
+})
+
+test('a bearrito allows a slow solo lift until its existing buff expires', () => {
+  const { s, c, g, p, press, walk } = scene(1)
+  p[0].hand = { kind: 'bearrito', id: ++s.serial }
+  press(0)
+  assert.ok(p[0].strongUntil > s.now)
+  press(0, 'e', 200)
+  walk(30, cannonSite.yaw)
+  assert.ok(Math.abs(c.motion.vx / Math.sin(cannonSite.yaw) - 0.52) < 0.001)
+  g.advance(p[0].strongUntil)
+  assert.deepEqual(c.grips, {})
+  assert.equal(c.landing?.cause, 'heavy')
+})
+
+test('one elf can tug a resting partner along and feels the drag', () => {
+  const { c, p, walk, lift } = scene(2, range)
+  lift()
+  walk(50, 0, null)
+  assert.ok(c.motion.vz < -0.67 && c.motion.vz > -0.72)
+  assert.ok(c.motion.pulls['0'].z < -0.24 && c.motion.pulls['1'].z > 0)
+  assert.ok(c.motion.z < range.z - 0.9 && p[1].z < range.z - 0.7)
+  assert.equal(c.motion.tension, 0)
+  walk(60, null)
+  assert.equal(c.motion.vz, 0)
+  assert.ok(c.liftedAt !== null)
+})
+
+test('perpendicular forces walk the diagonal, continuously faster as directions converge', () => {
+  for (const deg of [90, 73, 65, 60, 45, 12, 0]) {
+    const { c, walk, lift } = scene(2, range)
+    lift()
+    const yaw = (deg * Math.PI) / 180
+    walk(60, 0, yaw)
+    assert.equal(c.motion.tension, 0)
+    assert.ok(Math.abs(c.motion.vx - 0.75 * Math.sin(yaw)) < 0.001)
+    assert.ok(Math.abs(c.motion.vz + 0.75 * (1 + Math.cos(yaw))) < 0.001)
+    assert.ok(Math.abs(c.motion.yaw - yaw / 2) < 0.05)
+  }
+})
+
+test('equal opposed pulls cancel, a quick reversal recovers, sustained strain drops', () => {
+  const { c, walk, lift } = scene(2, range)
+  lift()
+  walk(15, 0, Math.PI)
+  assert.equal(dist(c.motion, range), 0)
+  assert.ok(c.motion.tension > 0.2 && c.motion.tension < 0.85)
+  assert.ok(c.motion.pulls['0'].z < -0.27 && c.motion.pulls['1'].z > 0.27)
+  walk(16, 0)
+  assert.equal(c.motion.tension, 0)
+  assert.ok(c.motion.vz < -1)
+  walk(20, 0, Math.PI)
+  assert.ok(c.motion.tension > 0.6 && c.liftedAt !== null)
+  walk(10, 0, Math.PI)
+  assert.deepEqual(c.grips, {})
+  assert.equal(c.landing?.cause, 'split')
+  assert.equal(dist(c.parked, c.motion), 0)
+})
+
+test('unequal opposed pulls keep moving and strain builds from spring extension', () => {
+  const { g, s, c, lift } = scene(2, range)
+  lift()
+  for (let i = 0; i < 60; i++) {
+    const t = s.now + 1000 / tune.hz
+    for (const [id, z] of [
+      ['0', -1],
+      ['1', 0.5],
+    ] as const)
+      g.input(id, { round: s.round, seq: 100 + i, yaw: 0, x: 0, z }, t)
+    g.step(t)
+  }
+  assert.ok(c.motion.z < range.z - 0.5)
+  assert.equal(c.motion.tension, 0)
+  assert.equal(c.landing, null)
+})
+
+test('lost input expires before an abandoned tug can pull the load down', () => {
+  const { g, s, c, lift, walk } = scene(2, range)
+  lift()
+  walk(1, 0, Math.PI)
+  for (let i = 0; i < 80; i++) g.step(s.now + 1000 / tune.hz)
+  assert.equal(c.motion.tension, 0)
+  assert.equal(c.landing, null)
+  assert.equal(Object.keys(c.grips).length, 2)
+  assert.equal(dist(range, c.motion), 0)
+})
+
+test('an oblique split moves while the ropes stretch and takes longer to drop', () => {
+  const { c, walk, lift } = scene(2, range)
+  lift()
+  walk(30, 0, Math.PI * 0.75)
+  assert.ok(dist(range, c.motion) > 0.35)
+  assert.ok(c.motion.tension > 0.3 && c.motion.tension < 0.95)
+  walk(26, 0, Math.PI * 0.75)
+  assert.equal(c.landing?.cause, 'split')
+})
+
+test('each new helper increases the pace and a majority can pull against one elf', () => {
+  for (let size = 2; size <= 6; size++) {
+    const { c, lift, walk } = scene(size, { ...range, x: -5 })
+    lift()
+    walk(60, 0)
+    assert.ok(Math.abs(Math.hypot(c.motion.vx, c.motion.vz) - (0.1 + size * 0.7)) < 0.01)
+    if (size !== 6) continue
+    const z = c.motion.z
+    walk(17, 0, 0, 0, 0, 0, Math.PI)
+    assert.ok(c.motion.z < z - 1.5 && c.motion.tension > 0.3)
+    walk(12, 0, 0, 0, 0, 0, Math.PI)
+    assert.equal(c.landing?.cause, 'split')
+    assert.equal(c.landing?.crew.length, 6)
+  }
+})
+
+test('even nearly opposite pulls creep in the direction of the resultant force', () => {
+  const { c, lift, walk } = scene(2, range)
+  lift()
+  walk(15, 0, Math.PI - 0.0008)
+  assert.ok(c.motion.x > range.x && c.motion.vx > 0 && c.motion.vx < 0.001)
+  assert.ok(c.motion.tension > 0)
+})
+
+test('a full crew can back out after pinning a front handle against the lamp at the fen', () => {
+  const start = { x: 49.85, z: -40.79, yaw: 2.454 }
+  const { c, lift, walk } = scene(6, start)
+  lift()
+  walk(20, 1.7)
+  assert.ok(c.motion.blocked)
+  walk(40, -0.75)
+  assert.ok(!c.motion.blocked && dist(start, c.motion) > 3)
+  assert.equal(Object.keys(c.grips).length, 6)
+})
+
+test('a carrier can detach or disconnect, and cannot keep carrying while down', () => {
+  const { c, g, s, p, press, lift } = scene(4)
+  lift()
+  press(3)
+  assert.equal(Object.keys(c.grips).length, 3)
+  g.disconnect('2', s.now)
+  assert.equal(Object.keys(c.grips).length, 2)
+  p[1].hp = 0
+  g.step(s.now + 34)
+  assert.deepEqual(c.grips, {})
+  assert.equal(c.liftedAt, null)
+})
+
+test('the bell parks the load off the trail and clears grips for the next day', () => {
+  const { c, g, s, walk, lift } = scene()
+  lift()
+  walk(30, cannonSite.yaw)
+  const { x, z, yaw } = c.motion
+  g.advance(s.deadline)
+  assert.deepEqual(c.parked, { x, z, yaw })
+  assert.deepEqual(c.grips, {})
+  assert.equal(c.shot, null)
+})
+
+for (const n of [2, 6])
+  test(n + ' elves can negotiate the trail, east gate and camp tree', () => {
+    const { c, walk, lift } = scene(n)
+    lift()
+    const path: Vec[] = [
+      ...routes.east.slice(9),
+      { x: 20.8, z: 2 },
+      { x: 16, z: 3 },
+      { x: 6, z: 2 },
+    ]
+    for (const to of path) {
+      let ticks = 0
+      while (dist(c.motion, to) > 0.4 && ++ticks < 300) walk(1, bearing(c.motion, to))
+      assert.ok(ticks < 300, JSON.stringify({ to, m: c.motion }))
+    }
+    assert.ok(c.liftedAt !== null)
+  })
+
+test('E on any side loop grabs, only E behind a grounded cannon fires', () => {
+  const { s, c, p, press, lift, shoot } = scene(2, range)
+  for (let slot = 0; slot < 6; slot++) {
+    Object.assign(p[0], station(range, slot))
+    assert.deepEqual(cannonTarget(s, p[0]), { slot, fire: false })
+  }
+  Object.assign(p[0], station(range, 1))
+  lift()
+  press(1, 'click')
+  assert.equal(c.shot, null)
+  press(0, 'x')
+  p[1].hand = { kind: 'bearrito', id: ++s.serial }
+  shoot(1)
+  assert.equal(c.shot, null)
+  Object.assign(p[0], breech(range), { yaw: 2.2 })
+  assert.equal(cannonTarget(s, p[0])?.fire, true)
+  press(0, 'push')
+  press(0, 'click')
+  assert.equal(c.shot, null)
+  assert.equal(c.motion.yaw, range.yaw)
+  press(0)
+  assert.ok(c.shot)
+})
+
+test('carrying turns the barrel and looking away after set-down leaves the shot on course', () => {
+  const { c, p, lift, walk, press, shoot } = scene(2, range)
+  lift()
+  walk(40, 0.65)
+  walk(48, null)
+  assert.ok(Math.abs(c.motion.yaw - 0.65) < 0.005)
+  press(0, 'x')
+  p[0].yaw = -1.7
+  shoot(0)
+  assert.equal(c.shot!.yaw, c.parked.yaw)
+  assert.equal(c.motion.yaw, c.parked.yaw)
+})
+
+test('one swept, arcing round hits a group, spares elves, interrupts and knocks back Santa', () => {
+  const { c, s, g, p, shoot } = scene(2, range)
+  const santa = spawnEnemy(s, 'santa', { x: -6.5, z: 0 })
+  const bear = spawnEnemy(s, 'bear', { x: -3.4, z: 2 })
+  const wolf = spawnEnemy(s, 'wolf', { x: -10.2, z: 1 })
+  const minion = spawnEnemy(s, 'minion', { x: -5, z: 4 })
+  const safe = spawnEnemy(s, 'bear', { x: 3, z: 3 })
+  santa.attackAt = s.now + 1000
+  Object.assign(p[1], { x: -5, z: 2 })
+  const hp = p[1].hp
+  shoot(0)
+  const shot = c.shot!
+  assert.equal(shot.owner, '0')
+  assert.equal(c.readyAt, shot.at + 60_000)
+  assert.ok(ballAt(shot, 100).y > shot.from.y)
+  assert.ok(ballAt(shot, 500).y < shot.from.y)
+  g.advance(s.now + 500)
+  assert.ok(shot.impact)
+  assert.ok(shot.impact.at - shot.at < 250)
+  assert.equal(santa.hp, santa.maxHp / 2)
+  assert.equal(santa.attackAt, 0)
+  assert.ok(santa.shove!.vz < 0)
+  assert.equal(bear.hp + wolf.hp + minion.hp, 0)
+  assert.equal(safe.hp, safe.maxHp)
+  assert.equal(p[1].hp, hp)
+  assert.equal(s.flashes.filter((f) => f.kind === 'cannonHit').length, 1)
+  g.advance(s.now + 50)
+  assert.equal(santa.hp, santa.maxHp / 2)
+})
+
+test('a low diving crow is caught mid-flight and a bird outside the blast survives', () => {
+  const { c, s, g, shoot } = scene(2, range)
+  s.crows = [
+    {
+      id: 0,
+      mode: 'dive',
+      epoch: 0,
+      start: 0,
+      end: s.now + 1200,
+      aim: offset(range, 0, 15),
+      hitAt: s.now + 232,
+    },
+    { id: 1, mode: 'perch', epoch: 0, start: 0, end: 0 },
+  ]
+  shoot(0)
+  g.advance(s.now + 500)
+  assert.ok(c.shot?.impact)
+  assert.deepEqual(
+    s.crows.map((c) => c.id),
+    [1],
+  )
+  assert.ok(s.corpses.some((b) => b.kind === 'crow' && b.id === 0 && b.by === '0'))
+})
+
+test('the coordinator rechecks the location and freshness of a queued fire request', () => {
+  const { s, g, p, c } = scene(2, range)
+  const order = { id: 1, round: s.round, at: s.now, action: 'fire' as const }
+  c.requests['1'] = order
+  g.advance(s.now + 50)
+  assert.equal(c.shot, null)
+  Object.assign(p[1], breech(range))
+  c.requests['1'] = { ...order, id: 2 }
+  g.advance(s.now + 2000)
+  assert.equal(c.shot, null)
+  assert.deepEqual(c.requests, {})
+})
+
+test('a second shot cannot slip through during reload, including across a carry', () => {
+  const { c, s, g, p, press, lift, walk, shoot } = scene()
+  shoot(0)
+  const first = c.shot!
+  assert.match(shoot(1)!, /60s/)
+  assert.equal(c.shot, first)
+  p.forEach((elf, i) => Object.assign(elf, station(c.motion, slots[i])))
+  lift()
+  walk(30, cannonSite.yaw)
+  press(0, 'x')
+  g.advance(first.at + 59_999)
+  assert.match(shoot(1)!, /1s/)
+  assert.equal(c.shot, first)
+  shoot(1, 1)
+  assert.equal(c.shot?.owner, '1')
+  assert.equal(c.shot?.at, s.now)
+  assert.equal(c.readyAt, first.at + 120_000)
+})
+
+test('the projectile hits solid cover before a creature beyond the Christmas tree', () => {
+  const at = { x: 18, z: 6, yaw: 0 }
+  const { s, g, c, shoot } = scene(2, at)
+  const bear = spawnEnemy(s, 'bear', offset(at, 0, 16))
+  shoot(0)
+  g.advance(s.now + 1000)
+  const hit = c.shot!.impact!
+  assert.ok(hit.z > -2 && hit.z < 2)
+  assert.equal(bear.hp, bear.maxHp)
+})
+
+test('motion creates no history, parked transform and cooldown survive a cold read', () => {
+  const { g, c, walk, press, lift, shoot } = scene()
+  const remote = replica(g)
+  lift()
+  remote.sync()
+  const before = remote.commits
+  for (let i = 0; i < 55; i++) {
+    walk(1, cannonSite.yaw)
+    remote.sync()
+  }
+  assert.equal(remote.commits, before)
+  press(1, 'x')
+  shoot(0)
+  remote.sync()
+  assert.ok(c.shot)
+  const saved = remote.join().cannon!
+  assert.deepEqual(saved.parked, c.parked)
+  assert.equal(dist(saved.motion, c.motion), 0)
+  assert.equal(saved.readyAt, c.readyAt)
+  assert.deepEqual(saved.shot, c.shot)
+})
+
+test('early carry motion is hydrated, survives unrelated edits, and is ignored after landing', () => {
+  const { g, s, c, walk, lift, press } = scene()
+  const remote = new Shift()
+  remote.coordinator = false
+  const rx = new MotionStream(),
+    tx = new MotionStream(),
+    writer = new Projection(),
+    reader = new Projection()
+  let doc = A.from(createDoc(g, '0'))
+  writer.remember(g)
+  reader.read(remote, doc, s.now, true)
+  const sync = () => {
+    const ops = writer.changes(g)
+    doc = A.change(doc, (d) => ops.forEach((edit) => edit(d)))
+    reader.read(remote, doc, s.now)
+    rx.hydrate(remote.s)
+  }
+  const before = beforeStep(s)
+  lift()
+  walk(25, cannonSite.yaw)
+  const moving = structuredClone(tx.frame(g, '0', before)!)
+  rx.receive(remote, moving, '0')
+  assert.equal(dist(remote.s.cannon!.motion, cannonSite), 0)
+  sync()
+  assert.equal(dist(remote.s.cannon!.motion, c.motion), 0)
+  s.stock.wood++
+  sync()
+  assert.equal(dist(remote.s.cannon!.motion, c.motion), 0)
+  walk(25, cannonSite.yaw)
+  press(0, 'x')
+  sync()
+  rx.receive(remote, { ...moving, tick: moving.tick + 1 }, '0')
+  assert.equal(dist(remote.s.cannon!.motion, c.parked), 0)
+})

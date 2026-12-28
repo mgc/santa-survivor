@@ -6,7 +6,7 @@ import * as T from 'three'
 import { Session } from './coop/session.ts'
 import './hud.css'
 import './client/install.ts'
-import { clamp, diff } from './game/geometry.ts'
+import { clamp, diff, dist } from './game/geometry.ts'
 import { isToolWeapon, shotTargets } from './game/damage.ts'
 import { driver } from './game/hauling.ts'
 import { target, toolSite } from './game/interaction.ts'
@@ -91,6 +91,7 @@ function crossThreshold(bedtime = false) {
   fade.onfinish = () => shade.remove()
 }
 let lifts: Lifts
+let turnToLoad = 0
 const keys = new Set<string>()
 const padMenu = new PadMenu()
 let padMove = { x: 0, y: 0 },
@@ -635,6 +636,13 @@ function snapshot(s: World) {
     resetPad()
     coast = false
   }
+  // Opposite handles are usually approached from opposite directions. Give
+  // the crew a common "forward" just once, then leave everyone's look free.
+  const c = s.cannon
+  if (c?.grips[me.id] && c.liftedAt !== null) {
+    if (!prev?.cannon?.grips[me.id] || prev.cannon.liftedAt === null)
+      turnToLoad = diff(c.motion.yaw, follow.yaw)
+  } else turnToLoad = 0
   prediction.reconcile(me, s)
 }
 
@@ -645,6 +653,14 @@ function frame(time: number) {
   const dt = clamp((time - last) * 0.001, 0, 0.075)
   last = time
   const now = s.now + clamp(time - received, 0, 500)
+  if (turnToLoad) {
+    const step =
+      reducedMotion.matches || Math.abs(turnToLoad) < 0.002
+        ? turnToLoad
+        : turnToLoad * (1 - Math.exp(-dt * 11))
+    follow.yaw = diff(follow.yaw + step, 0)
+    turnToLoad -= step
+  }
   if (layout === 'Controller' && !document.hidden && document.hasFocus()) {
     pollController(s, dt, time)
   }
@@ -666,11 +682,20 @@ function frame(time: number) {
       view,
     )
   if (!reducedMotion.matches && live(s)) {
-    const shock=timberShock(s, local, now)
-    if(shock) {
-      camera.position.y+=.086*shock
-      camera.rotateX(.017*shock)
-      camera.rotateZ(.006*shock)
+    const shot = s.cannon?.shot
+    if (shot && now >= shot.at && now - shot.at < 445) {
+      const age = now - shot.at
+      const kick = (1 - age / 445) ** 2 * clamp((29 - dist(local, shot.from)) / 21, 0, 1)
+      camera.position.y += 0.142 * Math.sin(age * 0.062) * kick
+      camera.rotateX(0.046 * Math.sin(age * 0.043 + 0.42) * kick)
+      camera.rotateZ(0.021 * Math.sin(age * 0.072) * kick)
+      camera.updateMatrixWorld()
+    }
+    const shock = timberShock(s, local, now)
+    if (shock) {
+      camera.position.y += 0.086 * shock
+      camera.rotateX(0.017 * shock)
+      camera.rotateZ(0.006 * shock)
       camera.updateMatrixWorld()
     }
   }

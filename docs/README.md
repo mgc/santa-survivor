@@ -14,6 +14,7 @@ Run all commands from the repository root.
 | [Simulation and balance](simulation.md) | Tuning values, campaign measurements, travel times and the limits of automated playtests |
 | [Graphics lab](graphics.md) | [Interactive comparison](../evidence/graphics/index.html), rendering techniques and 18-route timing results |
 | [Combat playtest](wolf-combat.md) | Guard and dodge timing, weapon comparisons and encounter checks |
+| [Wisp Fen cannon](cannon.md) | How to lift, steer and fire it, plus the rules for sharing one load across the room |
 
 ## Campaign
 
@@ -280,6 +281,7 @@ Run `pnpm build` before these suites. They use Playwright Chromium, Xvfb, xauth 
 | `pnpm test:krampus` | Two angles on a sweep, a jump over the stomp and a coal impact. The feedback test tries the dodge |
 | `pnpm test:feedback` · `pnpm test:stains` | Two views of the combat, barrel and sound cues, plus snow stains through graphics recovery, reconnect and dawn |
 | `pnpm test:powder` | Simultaneous fuses and explosions at full size on six clients. Add `BARREL_PAIR=1` to measure two on the same GPU |
+| `pnpm test:cannon` | Six Automerge peers contend for handles and shots. Two browsers and four additional peers then bring the cannon home and use it against Santa. |
 | `pnpm test:crows` | Two players at Timber Run. Check perches, caws, unmarked dives, 15-health hits at rest and at a run, a dodge, the return to the roost and a quiet morning. Time both views during ten seconds of attacks |
 | `pnpm test:woodcutters` | Run the six-player logging trip on a seeded morning with three crows. Two elves take a full sled through the arch while a third mines ore. All six must agree on the damage and final stock |
 | `pnpm test:wolves` · `pnpm test:sky` · `pnpm test:dream` | Animal attacks, crown, skyline in different directions, tally timing, reduced motion and Dream Upgrades |
@@ -302,6 +304,7 @@ Build the game first. For recording and editing, install FFmpeg and ffprobe with
 | `pnpm test:reel` | `pnpm review:reel` | Two players in the winter yard |
 | `pnpm test:descent` | `pnpm review:descent` | Continuous sled ride |
 | `pnpm test:film` | `pnpm review:film` | Two Christmas Eve decisions in four browsers |
+| `pnpm record:cannon` | Included, or rerun `node tests/cannon-film.mjs` | Two sets of movement keys, the six-elf return from Wisp Fen and the shot at Santa |
 | `pnpm record:trailer` | `pnpm review:trailer` | Gameplay trailer with captions and shot list |
 
 Trailer recording needs GPU-PV, Xvfb, FFmpeg with X11 capture, C059 and DejaVu Sans, and several GB in `.work/trailer/`. Use `TAKE_DIR` on both commands to change the raw footage directory. See the [take plan](../tests/trailer/plan.mjs) for individual shots. Run `pnpm test:trailer` after export to check the movie, captions, timing and audio.
@@ -323,7 +326,7 @@ pnpm validate
 pnpm build
 ```
 
-Run `pnpm test:art` to rebuild the models, textures and audio in a fresh temporary directory and compare 79 files with the shipped copies. The release check also covers the static WebP images for the lobby letter and morning banner.
+Run `pnpm test:art` to rebuild the models, textures and audio in a fresh temporary directory and compare the results with the shipped copies. The release check also covers the static WebP images for the lobby letter and morning banner.
 
 [The graphics notes](graphics.md) describe the texture channels and bakes. Changes to the yard obstacles or terrain height function require a fresh horizon map. Run `node art/horizon.mjs` or use the normal art build. The outpost build bakes the [workshop reflection probe](../art/reflection.py). The landmarks build generates the [stone, bridge and gravel atlas](../art/water.py) used at the water’s edge. Rebuild both with `bash scripts/art.sh outpost landmarks`.
 

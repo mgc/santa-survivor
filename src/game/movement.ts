@@ -1,4 +1,5 @@
 import { indoors, floor } from './interior.ts'
+import { attached, outsideCannon } from './cannon-body.ts'
 import { dodging, dodgeTime, guarding, locked, swings } from './duel.ts'
 import { angle, bearing, clamp, dist, gap, type Vec, type Obstacle } from './geometry.ts'
 import { trapped, type Control, type Elf } from './player.ts'
@@ -138,7 +139,7 @@ export function walk(
 ) {
   p.yaw = u.yaw
   if (trapped(p, now) || (p.knock && now < p.knock.at + tune.knockTime)) return
-  if (!p.connected || p.on || p.sled) return
+  if (!p.connected || p.on || p.sled || attached(s?.cannon, p.id)) return
   const hole = s && nearbyHole(s, p)
   if (hole?.victim) {
     if (hole.victim === p.id) return
@@ -202,6 +203,7 @@ export function walk(
         if (dist(p, q) < gap) repel(p, p.x - q.x, p.z - q.z, gap)
       }
   if (hole?.victim && !p.y) repel(p, p.x - hole.x, p.z - hole.z, ice.holeRadius + 0.22)
+  if (s?.cannon && p.y < 1.9) outsideCannon(p, s.cannon.motion, tune.radius)
   resolve(p, tune.radius, s, slippery ? p : undefined)
   // Keep a fast guest slide in the opening until the coordinator sees
   // the contact, even if several movement packets arrive together.

@@ -5,6 +5,7 @@ import { buildFace, fittedCap, type FaceStyle } from './faces/rig.ts'
 import { cloth } from './cloth.ts'
 import { crownMount } from './crown.ts'
 import { coldBreath } from './frost.ts'
+import type { Handhold } from './cannon-view.ts'
 import { forInstances } from './scene-draw.ts'
 import { bladeTrail } from './blade.ts'
 import { swings, guarding, guardTime, dodgeTime } from './game/duel.ts'
@@ -166,6 +167,7 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
       bowShot?: Arrow,
       spray?: Spread,
       hole?: IceHole | null,
+      grip?: Handhold,
     ) {
       const inside = indoors(p)
       const scale = inside ? cabinElfScale : 1
@@ -362,7 +364,8 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
       const error = diff(p.slip ? p.face : toward, yaw)
       // The passenger can still turn to shoot. Only the pusher stays
       // square to the rail and keeps one hand on it during a slap.
-      if (runner && p.pushing) yaw = -runner.rotation.y
+      if (grip) yaw = p.face
+      else if (runner && p.pushing) yaw = -runner.rotation.y
       else if (archery && !p.slip) yaw = p.yaw
       else yaw += error * ease(dt, wet ? 5.5 : since < 330 ? 28 : 16)
       turn = mix(turn, clamp(error * 0.93, -1, 1), ease(dt, 9))
@@ -390,6 +393,7 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
       phase = (phase + advance) % (Math.PI * 2)
       const wobble = brace * Math.sin(phase + index)
       const bob =
+        (grip ? -0.054 - grip.effort * 0.085 + 0.013 * Math.sin(time * 8.2 + index) : 0) +
         (cheering ? 0.026 * Math.sin(5.83 * time + index) : 0) +
         run * (0.018 + 0.045 * Math.cos(2 * phase)) +
         0.009 * Math.sin(time * 3.1)
@@ -402,21 +406,23 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
         ? 1.09 + 0.309 * fall
         : riding
           ? -0.081
-          : p.pushing
-            ? 0.235 + 0.116 * run + 0.07 * glide
-            : 0.195 * run +
-              0.31 * weight -
-              0.16 * loadUp +
-              0.22 * follow -
-              0.16 * cock +
-              (0.12 + 0.28 * Math.cos(dodgeAngle)) * evade +
-              0.09 * guard +
-              0.48 * crouch +
-              0.256 * reach +
-              0.37 * lunge -
-              0.32 * hit +
-              0.27 * stroke -
-              0.22 * recoil
+          : grip
+            ? 0.172 - 0.29 * grip.effort + 0.04 * Math.cos(phase)
+            : p.pushing
+              ? 0.235 + 0.116 * run + 0.07 * glide
+              : 0.195 * run +
+                0.31 * weight -
+                0.16 * loadUp +
+                0.22 * follow -
+                0.16 * cock +
+                (0.12 + 0.28 * Math.cos(dodgeAngle)) * evade +
+                0.09 * guard +
+                0.48 * crouch +
+                0.256 * reach +
+                0.37 * lunge -
+                0.32 * hit +
+                0.27 * stroke -
+                0.22 * recoil
       torso.rotation.set(
         cheering ? 0.106 + spring * 0.106 : -lean * (1 - seated) + tilt + 0.14 * brace,
         0.11 * run * Math.sin(phase) -
@@ -601,7 +607,7 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
         )
         ankle.z += d * (0.16 * drive + 0.08 * guard)
         ankle.x += d * (0.055 * loadUp + 0.09 * guard)
-        if ((sighted || placing || drive || evade || guard) && run > 0.01) {
+        if ((sighted || placing || drive || evade || guard || grip) && run > 0.01) {
           // Align the supporting foot to actual travel when strafing.
           const angle = diff(Math.atan2(p.vx, -p.vz), yaw)
           ankle.x -= ankle.z * Math.sin(angle)
@@ -682,7 +688,11 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
             0.105 - 0.025 * fall,
             -0.494 - 0.172 * step + 0.142 * fall * d,
           )
-        else if (p.pushing && runner) {
+        else if (grip) {
+          hand.set(0, -0.304, -grip.side * d * 0.146)
+          root.worldToLocal(grip.loop.localToWorld(hand))
+          hand.z += 0.021
+        } else if (p.pushing && runner) {
           // Mitten origin is at the wrist, 21 mm behind the palm.
           hand.set(0.277 * d, 0.921, 1.16)
           root.worldToLocal(runner.localToWorld(hand))
@@ -753,7 +763,7 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
           if (seated) hand.lerp(new V(0.417 * d, 0.095, 0.48), seated)
           hand.z -= 0.34 * push
         }
-        if (hit && !p.pushing && !nock) hand.y += hit * 0.27
+        if (hit && !p.pushing && !nock && !grip) hand.y += hit * 0.27
         if (tug && hole && (!carrying || (tool && d < 0)))
           hand.lerp(new V(0.193 * d, 0.45, -0.55 * dist(p, hole)), tug)
         if (wet) {
@@ -774,7 +784,7 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
         segment(arm, shoulder, elbow, 0.26)
         segment(fore, elbow, hand, 0.259)
         mitt.position.copy(hand)
-        mitt.rotation.x = p.pushing ? 0 : -0.54 * step
+        mitt.rotation.x = p.pushing || grip ? 0 : -0.54 * step
         mitt.scale.x = d
       }
       const solid = cheering || inside || onDeck(at.x, at.z) || onBridge(at.x, at.z)

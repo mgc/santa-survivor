@@ -1,4 +1,7 @@
 import { indoors } from './interior.ts'
+import { attached, newCannon, seatCrew } from './cannon-body.ts'
+import { letGo, moveCannon, requestCannon, resetCannon, settleCannon } from './cannon.ts'
+import { advanceCannonball } from './cannon-fire.ts'
 import {
   bufferTime,
   dodgeDelay,
@@ -81,6 +84,7 @@ export class Shift {
   private frozenAt = 0
   private battle = new Battle()
   private arrowTimes = new Map<number, number>()
+  private sweptAt = 0
   private felling = new Felling()
   private flock: Flock
 
@@ -120,6 +124,7 @@ export class Shift {
     this.pads.delete(id)
     p.drawing = null
     p.connected = p.ready = false
+    if (this.coordinator) letGo(s, id)
     p.revive = null
     p.melee = null
     p.impactAt = 0
@@ -150,6 +155,7 @@ export class Shift {
     s.grenades.length = 0
     s.snowballs.length = 0
     s.arrows = {}
+    resetCannon(s)
     this.arrowTimes.clear()
     s.phase = name
     if (name !== 'tally') s.bedtime = false
@@ -237,6 +243,7 @@ export class Shift {
       if (s.fold && !s.fold.toy.wrap) s.fold.finish += pause
       s.weather = (['sun', 'fog', 'snow', 'storm'] as const)[Math.floor(this.random() * 4)]
     } else {
+      s.cannon = newCannon()
       for (const pos of [
         { x: -19, z: 4 },
         { x: 20, z: 7.5 },
@@ -345,6 +352,11 @@ export class Shift {
       return
     }
     if (!live(s)) return
+    if (this.coordinator && s.cannon) {
+      advanceCannonball(s, this.sweptAt)
+      this.sweptAt = now
+      if (s.phase !== 'working' || now < s.deadline) settleCannon(s)
+    }
     if (this.coordinator) advanceArrows(s, this.arrowTimes)
     if (this.coordinator) this.felling.advance(s, s.phase === 'working' && now >= s.deadline)
     if (this.coordinator && (s.barrels.length || s.grenades.length)) detonateDue(s)
@@ -525,6 +537,12 @@ export class Shift {
   }
   private action(p: Elf, u: Pad, m: Action): string | undefined {
     const s = this.s
+    const c = s.cannon
+    if (c && attached(c, p.id)) {
+      if (m.key === 'x') return requestCannon(s, p, 'lower', this.coordinator)
+      if (m.key === 'e') return requestCannon(s, p, 'leave', this.coordinator)
+      return
+    }
     if (indoors(p) && !['e', 'x', 'equip', 'snatch', 'craft', 'jump'].includes(m.key)) return
     switch (m.key) {
       case 'draw':
@@ -655,6 +673,10 @@ export class Shift {
       }
       if (p.drawing) trackCrow(s, p)
     }
+    if (s.cannon) {
+      if (this.coordinator) moveCannon(s, this.pads)
+      seatCrew(s)
+    }
     if (this.coordinator) breakIce(s, players)
     syncStacks(s)
     if (this.coordinator && !s.mill.running && s.mill.queue.length) start(s)
@@ -669,6 +691,7 @@ export class Shift {
     if (!this.coordinator) return
     this.flock.update(s)
     this.battle.update(s, !!this.localSeat)
+    if (s.cannon) settleCannon(s)
     if (s.flashes.length > tune.maxFlashes) s.flashes = s.flashes.slice(-tune.maxFlashes)
     this.outcome()
   }

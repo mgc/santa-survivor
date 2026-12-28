@@ -1,4 +1,5 @@
 import { angle, bearing, clamp, diff, dist, forward, type Vec } from './geometry.ts'
+import { attached } from './cannon-body.ts'
 import { near, free, clear, resolve, speed } from './movement.ts'
 import { trapped, type Control, type Elf } from './player.ts'
 import { tune } from './rules.ts'
@@ -94,7 +95,14 @@ export function lift(s: World, p: Elf) {
   const q = closestElf(
     s,
     p,
-    (e) => !e.sled && e.hp > 0 && !e.on && !e.slip && e.y === 0 && !trapped(e, s.now),
+    (e) =>
+      !e.sled &&
+      !attached(s.cannon, e.id) &&
+      e.hp > 0 &&
+      !e.on &&
+      !e.slip &&
+      e.y === 0 &&
+      !trapped(e, s.now),
   )
   if (!q) return 'Face a standing elf'
   p.face = bearing(p, q)
