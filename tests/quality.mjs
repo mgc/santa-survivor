@@ -6,6 +6,8 @@ import { bowHeight, drawTime, neutralAngle } from '../src/game/bow.ts'
 import { elevation } from '../src/game/terrain.ts'
 import { coneTargets, oreVeins, patches } from '../src/game/yard.ts'
 import { tune } from '../src/game/rules.ts'
+import { spawnEnemy } from '../src/game/combat.ts'
+import { guardDelay } from '../src/game/duel.ts'
 
 const game = await browserGame({ staged: true })
 const d = await driver(game)
@@ -165,6 +167,35 @@ try {
   await both((a) => a.s.players[host.id].hand?.kind === 'cane', 'candy cane in hand')
   await sleep(700)
   await shot(guest, 'candy-cane')
+
+  room.pose(0, -7, 8)
+  await hold('cane')
+  room.change((s, [, elf]) => {
+    s.enemies = []
+    spawnEnemy(s, 'bear', { x: elf.x, z: elf.z - 1.8 }, 600)
+  })
+  await shown('#context', 'Guard')
+  assert(await page.isHidden('#guard'), 'no lesson for proximity alone')
+  await shown('#guard.tip', 'Right-click to block')
+  await shot(guest, 'guard-tip')
+  await page.mouse.click(620, 340, { button: 'right' })
+  await shown('#guard.active', 'Blocking')
+  await shot(guest, 'guard')
+  await shown('#guard.block', 'Blocked')
+  await shot(guest, 'blocked')
+  await both(
+    (a) => a.s.flashes.some((f) => f.kind === 'block' && f.victimId === guest.id),
+    'both players saw the block',
+  )
+  await until(() => guest.s.now - guest.p.guardAt > guardDelay)
+  await until(() => guest.s.enemies[0].attackAt > guest.s.now + 500)
+  await until(() => guest.s.enemies[0].attackAt - guest.s.now < 800)
+  assert(await page.isHidden('#guard'), 'the next attack does not repeat the tip')
+  assert.equal(await page.evaluate(() => localStorage.getItem('santa-survivor:block-tip')), 'seen')
+  room.change((s) => {
+    s.enemies = []
+  })
+  console.log('One block tip, active shield and confirmed block on both clients.')
 
   await guest.ctx.close()
   await until(() => !host.s.players[guest.id]?.connected)

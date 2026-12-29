@@ -9,7 +9,7 @@ import {
 } from '../game/interior.ts'
 import { launch, draw, flight, arrowSpeed, trace, maxFlight, releasedArrow } from '../game/bow.ts'
 import { beltNumber, keyHint, keyName, layout } from './keys.ts'
-import { recovery, melee, combatNear } from '../game/duel.ts'
+import { recovery, melee, combatNear, guarding } from '../game/duel.ts'
 import { flightTime } from '../game/drops.ts'
 import { attached, liftWindow } from '../game/cannon-body.ts'
 import { MathUtils, Vector3, type Camera } from 'three'
@@ -55,6 +55,7 @@ import type { Sled, World } from '../game/world.ts'
 import { chest, mill, spawn, tree, wrap } from '../game/yard.ts'
 import { fenLead, places, type Guide } from './guide.ts'
 import { labelLayout } from './label-layout.ts'
+import { guardView } from './guard.ts'
 import { icon, itemIcon } from './icons.ts'
 import {
   clock,
@@ -793,6 +794,7 @@ export function dayView(camera: Camera, paper: { readonly current: Finish }) {
   const v = new Vector3()
   let used = 0
   const { put, reset, reserve } = labelLayout()
+  const guard = guardView()
   function project(pos: Vec, lift: number) {
     // The Low far plane clips scenery, but a distant teammate or objective
     // can still be straight ahead. Check the camera side before projection.
@@ -837,7 +839,7 @@ export function dayView(camera: Camera, paper: { readonly current: Finish }) {
     const d = dist(p, q)
     const cold = freezing(s, q.id)
     const status = cold ? ' · Freezing' : !q.hp ? ' · Down' : trapped(q, now) ? ' · Trapped' : ''
-    const name = swatch(q) + q.name + status
+    const name = swatch(q) + q.name + status + (q.hp && guarding(q, now) ? icon('shield') : '')
     const distance = d > 8 ? ' · ' + Math.ceil(d) + ' m' : ''
     const health =
       q.hp < 100 && q.hp
@@ -1236,6 +1238,8 @@ export function dayView(camera: Camera, paper: { readonly current: Finish }) {
       }
     }
     reset()
+    const shield = guard(s, p, now)
+    if (shield) put(shield, innerWidth / 2, innerHeight * 0.42)
     const q = target(p, s)
     const caught = p.slip || trapped(p, s.now) || freezing(s, p.id)
     const strike = caught || indoors(p) ? undefined : slapTarget(p, s)

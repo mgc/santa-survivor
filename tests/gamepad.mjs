@@ -2,6 +2,7 @@ import { browserGame } from './browser-game.mjs'
 import { assert, driver, shot, until, phase } from './driver.mjs'
 import { wood, mill, chest, oreVeins } from '../src/game/yard.ts'
 import { drawTime } from '../src/game/bow.ts'
+import { guardTime } from '../src/game/duel.ts'
 
 // Only replace the device boundary. Exercise the built client, its animation
 // loop and the actual commands and snapshots on the other side of the worker.
@@ -385,7 +386,8 @@ async function practice() {
     await sample()
     await tap(6)
     await until(() => red.p.guardAt > 0)
-    await until(() => red.s.now - red.p.guardAt > 650)
+    await text('#guard', 'Blocking')
+    await until(() => red.s.now - red.p.guardAt > guardTime)
     await sample({ buttons: [4], axes: [1, 0, 0, 0] })
     await until(() => red.p.dodgeAt > 0)
     await sample()

@@ -645,6 +645,7 @@ main:has(#lobby[aria-busy][hidden]) #loading {
   color: var(--ember);
 }
 #labels > div,
+#guard,
 #guide,
 #prompt,
 #mill {
@@ -652,6 +653,46 @@ main:has(#lobby[aria-busy][hidden]) #loading {
   left: 0;
   top: 0;
   will-change: transform;
+}
+#guard {
+  display: flex;
+  align-items: center;
+  gap: 0.38em;
+  max-width: 94vw;
+  padding: 0.38em 0.8em 0.49em;
+  color: var(--mint);
+  background: #092438f5;
+  border: 1px solid currentColor;
+  border-radius: 0.57em;
+  box-shadow: 0 0.14em 0.6em #05182777;
+  overflow: hidden;
+  font: 700 max(13px, 0.82rem)/1.25 var(--sans);
+}
+#guard .icon {
+  flex: none;
+  width: 1.5em;
+  height: 1.5em;
+}
+#guard::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0;
+  height: 0.23em;
+  background: currentColor;
+  transform: scaleX(var(--left));
+  transform-origin: left;
+}
+#guard.tip {
+  color: var(--ivory);
+  border-color: var(--gold);
+  font-size: max(12px, 0.73rem);
+}
+#guard.block {
+  background: #0f493f;
+}
+#guard.parry {
+  color: var(--gold);
+  box-shadow: 0 0 0.65em #ffd96e77;
 }
 #order,
 #clock {

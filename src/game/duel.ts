@@ -35,7 +35,7 @@ export type Swing = {
 export const dodgeTime = 235,
   dodgeDelay = 1680,
   guardDelay = 975,
-  guardTime = 600
+  guardTime = 900
 export const parryTime = (kind: Melee) => (kind === 'sword' ? 230 : 175)
 export const mittenDamage = (kind: EnemyKind) => (kind === 'bear' ? 2 : kind === 'santa' ? 4 : 11)
 export const mittenDelay = 540

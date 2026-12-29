@@ -8,7 +8,7 @@ At the checkpoint, `fire()` in [damage.ts](../src/game/damage.ts) awarded melee 
 
 ## Defense timing
 
-A right-click guards for 600 ms. An early block reduces damage and displays “Blocked”. An axe, pickaxe or candy cane parries in the last 175 ms before contact. A sword gets 230 ms. A parry prevents damage and lets you counter immediately. The guard cooldown is 975 ms from the button press.
+A right-click guards for 900 ms. An early block reduces damage and displays “Blocked”. An axe, pickaxe or candy cane parries in the last 175 ms before contact. A sword gets 230 ms. A parry prevents damage and lets you counter immediately. The guard cooldown is 975 ms from the button press.
 
 Shift starts a 235 ms dodge in the movement direction, or backward from rest. The opening burst peaks near 15 m/s and eases back to running speed. On open ground a tap covers roughly 2.5 m including braking. The first 185 ms protect against bites, guard swings, crow dives and Santa's sweep. A stomp or burning coal can still hit an elf inside its footprint. The dodge cooldown is 1.68 seconds.
 

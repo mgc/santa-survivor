@@ -234,7 +234,7 @@ Open [combat practice on santa.horse](https://santa.horse/?practice). Play solo 
 
 Move with **WASD** and aim with the mouse. **Click** or press **C** to attack. Tap **F** to slap. A slightly early tap queues one follow-up against the same enemy. Mittens repeat every 540 ms and the candy cane every 420 ms. Damage sticks when you retreat. Slaps from two different players less than 520 ms apart interrupt wolves and tin guards. Spread out so you don't hit a friend. Hold **E** for 0.7 seconds beside a fallen teammate to revive them.
 
-Tap **Shift** to dodge along your movement direction or backward from rest. **Right-click** with a melee weapon to guard for 600 ms. Face the attacker and time the guard just before contact to parry. Strike while the target is exposed for bonus damage. See the [combat playtest notes](wolf-combat.md) for the timing and balance checks.
+Tap **Shift** to dodge along your movement direction or backward from rest. Face an attacker and **right-click** with an axe, pickaxe, sword or candy cane to block for 900 ms. The shield shows how much time is left. Block just before contact to parry, then strike while the target is exposed for bonus damage. See the [combat playtest notes](wolf-combat.md) for the timing and balance checks.
 
 ### Local practice and weapon previews
 
