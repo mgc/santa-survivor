@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { Scene, Vector3, type InstancedBufferGeometry, type Mesh } from 'three'
 import { arrivalMagic } from '../src/arrivals.ts'
-import { Follow } from '../src/camera.ts'
+import { defaultPitch, Follow } from '../src/camera.ts'
 import { diff, dist } from '../src/game/geometry.ts'
 import { newElf, type Elf } from '../src/game/player.ts'
 import { elevation } from '../src/game/terrain.ts'
@@ -35,7 +35,7 @@ test('Every viewer sees the same footprints, right through the turn into play', 
       for (let frame = 0; frame <= hz * 4; frame++) {
         const before = camera.position.clone()
         view.update(me, frame ? 1 / hz : 0, crew, undefined, s)
-        const actors = lobbyPortrait(crew, camera.lobbyEye)
+        const actors = lobbyPortrait(crew, camera.position)
         assert.equal(actors[0].id, me.id)
         for (const actor of actors) assert.equal(dist(actor, seats[actor.i]), 0)
         if (!frame) assert.deepEqual(camera.matrixWorld, start)
@@ -93,7 +93,7 @@ test('A join interrupted by departures follows the same camera path at 15, 30, 6
     for (const [i, point] of sample(hz).entries()) assert(point.distanceTo(reference[i]) < 1e-8)
 })
 
-test('Ready mid-join keeps the last view, carries a drag and follows immediate movement', () => {
+test('Ready mid-join keeps the last frame and ignores any lobby look input', () => {
   const preview = newElf(0, 'preview')
   const me = newElf(9)
   const crew = [me, newElf(0), newElf(8)]
@@ -110,13 +110,11 @@ test('Ready mid-join keeps the last view, carries a drag and follows immediate m
   view.reset(me, true)
   s.phase = 'working'
   view.update(me, 0, crew, undefined, s)
-  assert.equal(view.pitch, 0.43)
-  assert(Math.abs(diff(view.yaw, me.yaw + 0.14)) < 1e-8)
+  assert.equal(view.pitch, defaultPitch)
+  assert.equal(view.yaw, me.yaw)
   assert(view.camera.position.distanceTo(start.position) < 1e-8)
   assert(view.camera.quaternion.angleTo(start.quaternion) < 1e-6)
   const direct = lens(me)
-  direct.pitch = view.pitch
-  direct.yaw = view.yaw
   for (let i = 0; i < 90; i++) {
     me.z -= 0.08
     view.update(me, 1 / 60, crew, undefined, s)

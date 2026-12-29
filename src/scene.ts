@@ -233,7 +233,7 @@ export async function build(
         return null
       }
       const waiting = s.phase === 'waiting'
-      if (waiting && !emptyLobby) people = lobbyPortrait(people, camera.lobbyEye)
+      if (waiting && !emptyLobby) people = lobbyPortrait(people, camera.position)
       fx.update(s, people, now, dt, camera)
       powderFX.update(s, now, camera)
       // Render the loft through its own lens. Leave the chase camera and

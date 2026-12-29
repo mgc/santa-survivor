@@ -37,7 +37,7 @@ Phones and tablets show the [trailer](https://youtu.be/dSHm_2kt-Ys) without down
 
 **Your elf** opens on your first visit to the lobby. Pick a look and a display name, then choose **Save elf**. Use the pencil beside **You** to edit later. This browser remembers your elf and shares it each time you connect.
 
-**Play in the snow** as soon as you join. Walk with **WASD**, jump with **Space** and slap with **F** or a click in the yard. Drag to orbit the lineup. A lobby slap costs the other elf **5 HP**. Fallen elves can crawl and ready up. Everyone starts day one where they are, with full health. On a controller, use the sticks to walk and look, **RB** to slap and **Y** to ready up while roaming. Use the D-pad and **A** to select lobby buttons.
+**Play in the snow** as soon as you join. Walk with **WASD**, jump with **Space** and slap with **F**. The camera stays on the lineup until the shift starts. You can click in the yard to focus the game safely. A lobby slap costs the other elf **5 HP**. Fallen elves can crawl and ready up. Everyone starts day one where they are, with full health. On a controller, use the left stick to walk, **RB** to slap and **Y** to ready up while roaming. Use the D-pad and **A** to select lobby buttons.
 
 The same link works throughout the game. Friends can drop in on a working shift, join a decision in Dream Upgrades, help in the siege or vote for a replay. Use **I** to copy it again. Orders, wildlife and Santa’s strength use the number of elves at dawn. They adapt next morning. At ten occupied or reserved seats a visitor can wait and retry with the same link.
 

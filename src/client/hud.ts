@@ -147,7 +147,7 @@ function lobbyView(send: Send, camera: Camera) {
           ? keyHint('WASD to play in the snow · F to slap')
           : layout === 'Controller'
             ? 'A to jump · RB to slap · Y to ' + vote
-            : keyHint('Drag to orbit · Space to jump · F to slap'),
+            : keyHint('WASD to walk · Space to jump · F to slap'),
     )
     let action = alone
       ? 'Start'

@@ -9,6 +9,7 @@ import {
   driver,
   fit,
   key,
+  look,
   phase,
   shot,
   sleep,
@@ -209,12 +210,24 @@ async function checkSnow() {
     const start = { ...guest.p }
     const other = { ...host.p }
     await page.waitForSelector('#lobby-you:visible')
-    // Orbit and inspect the crew without making the elf leave the lineup.
-    await page.mouse.move(490, 391)
-    await page.mouse.down()
-    await page.mouse.move(548, 358, { steps: 5 })
-    await page.mouse.up()
+    // Bring the window into focus, click again, then drag on both axes.
+    // Neither an idle elf nor a roaming one should receive an action.
+    async function focusYard() {
+      const presses = guest.presses
+      await page.mouse.click(610, 345)
+      await page.mouse.click(610, 345)
+      await page.mouse.move(490, 391)
+      await page.mouse.down()
+      await page.mouse.move(715, 269, { steps: 5 })
+      await page.mouse.up()
+      const frames = guest.frames
+      await until(() => guest.frames > frames + 3)
+      assert.equal(guest.presses, presses)
+      assert(!(await page.evaluate(() => !!document.pointerLockElement)))
+    }
+    await focusYard()
     assert(!guest.p.roaming && !guest.p.swingAt)
+    assert.equal(host.p.hp, other.hp)
     await page.keyboard.press('f')
     await agree(d.crew, (p) => p.s.players[host.id].hp === other.hp - 5)
     assert(!guest.p.ready && !host.p.ready)
@@ -222,7 +235,7 @@ async function checkSnow() {
     assert(host.p.hitAt > 0)
     await host.page.locator('#lobby-you').filter({ hasText: '95 HP' }).waitFor()
     assert(await page.isVisible('#lobby-you'))
-    await until(() => Math.abs(start.yaw - guest.p.yaw) > 0.1)
+    assert.equal(guest.input.yaw, other.yaw)
     await page.keyboard.down('w')
     await until(() => dist(start, guest.p) > 2)
     await page.keyboard.press('Space')
@@ -238,12 +251,13 @@ async function checkSnow() {
     await shot(guest, 'playing-in-snow')
     const swing = guest.p.swingAt
     await until(() => guest.s.now - swing >= tune.cooldown)
-    await page.mouse.click(530, 347)
-    await until(() => guest.p.swingAt > swing)
-    assert(!(await page.evaluate(() => !!document.pointerLockElement)))
     await page.click('#ready')
     await agree(d.crew, (p) => p.s.players[guest.id].ready)
     const ready = { ...guest.p }
+    await focusYard()
+    assert.equal(guest.input.yaw, ready.yaw)
+    assert.equal(guest.p.swingAt, swing)
+    assert(guest.p.ready)
     await page.keyboard.down('d')
     await until(() => dist(guest.p, ready) > 1)
     await page.keyboard.up('d')
@@ -251,11 +265,14 @@ async function checkSnow() {
     await host.page.click('[data-difficulty=hard]')
     await agree(d.crew, (p) => p.s.difficulty === 'hard' && p.s.players[guest.id].ready)
     const before = { ...guest.p }
-    // One elf stands still while the other holds a direction through Start.
+    // Release a lobby click after Start while the host keeps moving.
+    await page.mouse.move(610, 345)
+    await page.mouse.down()
     await host.page.keyboard.down('s')
     await until(() => dist(other, host.p) > 1)
     await host.page.click('#ready')
     await phase(d.crew, 'working')
+    await page.mouse.up()
     for (const p of d.crew) {
       assert(Object.values(p.s.players).every((q) => q.hp === tune.maxHealth && !q.hitAt))
     }
@@ -265,9 +282,11 @@ async function checkSnow() {
     await agree(d.crew, (p) => dist(p.s.players[guest.id], before) < 0.03)
     assert.equal(guest.p.yaw, before.yaw)
     assert(!guest.p.roaming && !guest.p.activity && !guest.p.swingAt)
+    assert(!(await page.evaluate(() => !!document.pointerLockElement)))
+    await look(guest, before.yaw + 0.35, 60)
     assert.deepEqual(d.errors, [])
     console.log(
-      '✓ Snow play before Ready. The guest stops and the host runs straight into day one.',
+      '✓ Lobby clicks and drags are inert. Walking carries through Start and mouse look unlocks.',
     )
   } finally {
     await d.browser.close()

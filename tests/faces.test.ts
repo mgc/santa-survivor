@@ -42,7 +42,7 @@ test('Waiting elves face the initial lens, keep each face distinct and leave all
       follow.resize(1280, 720)
       follow.update(me, 1 / 60, people, undefined, s)
       const c = follow.camera
-      const group = lobbyPortrait(people, c.lobbyEye)
+      const group = lobbyPortrait(people, c.position)
       assert.equal(group[0].i, seat)
       assert.equal(dist(group[0], me), 0)
       assert.equal(follow.reach, 7.02)
@@ -65,11 +65,7 @@ test('Waiting elves face the initial lens, keep each face distinct and leave all
       }
       follow.yaw += 0.51
       follow.update(me, 1 / 60, people, undefined, s)
-      const turned = lobbyPortrait(people, c.lobbyEye)
-      for (const [i, p] of turned.entries()) {
-        assert.equal(dist(p, group[i]), 0)
-        assert(Math.abs(diff(p.face, group[i].face)) < 0.001)
-      }
+      assert.deepEqual(lobbyPortrait(people, c.position), group)
       assert.deepEqual(people, original)
     }
 })

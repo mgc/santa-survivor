@@ -20,7 +20,6 @@ import { freezing, nearbyHole } from './game/ice.ts'
 export class ChaseCamera extends PerspectiveCamera {
   readonly wall = new Plane(new Vector3(0, 1, 0), this.far)
   hideCabin = false
-  readonly lobbyEye = { x: 0, z: 0 }
 
   cutaway(a: Vec, dx: number, dz: number, away: number, clearance: number, active: boolean) {
     this.hideCabin = false
@@ -58,7 +57,6 @@ export class Follow {
   reach = 7.02
   private archery = 0
   private tension = 0
-  private homeYaw = 0
   private lobby?: LobbyFrame
   private approach?: { offset: Vector3; turn: number; pull: number; age: number }
   private counter = 0
@@ -73,24 +71,18 @@ export class Follow {
   reset(p: Vec & Partial<Elf>, startingShift = false) {
     const start = new Vector3(p.x, elevation(p.x, p.z) + (p.y ?? 0), p.z)
     this.approach = undefined
+    this.yaw = p.yaw ?? 0
+    this.pitch = defaultPitch
     if (startingShift && this.lobby) {
       // Take the exact last frame, even if the crew was still gathering.
-      // A roaming elf already steers with the player's chosen heading.
-      const heading = p.roaming ? this.homeYaw : (p.yaw ?? 0)
       this.approach = {
         offset: this.anchor.clone().sub(start),
-        turn: diff(lobbyYaw, heading),
+        turn: diff(lobbyYaw, this.yaw),
         pull: this.lobby.pull.value,
         age: 0,
       }
-      if (!p.roaming) this.yaw = diff(this.yaw - this.homeYaw + heading, 0)
-    } else {
-      this.yaw = p.yaw ?? 0
-      this.pitch = defaultPitch
-      this.boom = 1
-    }
+    } else this.boom = 1
     this.anchor.copy(start)
-    this.homeYaw = p.yaw ?? 0
     this.lobby = undefined
     this.reach = 7.02
     this.archery = this.tension = 0
@@ -160,7 +152,10 @@ export class Follow {
         z = line.z.value
       a.set(x, elevation(x, z), z)
       pull = line.pull.value
-      yaw = yaw - this.homeYaw + lobbyYaw
+      // Only the size of the lineup changes the view. Keep movement
+      // aligned with the same fixed camera for every seat.
+      yaw = this.yaw = lobbyYaw
+      this.pitch = defaultPitch
     } else if (this.approach) {
       // Dolly towards the moving chase camera, so a player can run or
       // steer immediately without cutting the turn short.
@@ -456,10 +451,6 @@ export class Follow {
       this.hauling * 0.475 +
       tight * (1.02 - 0.824 * this.table)
     c.position.set(a.x + dx * away, a.y + y, a.z + dz * away)
-    if (this.lobby) {
-      c.lobbyEye.x = a.x - Math.sin(lobbyYaw) * away
-      c.lobbyEye.z = a.z + Math.cos(lobbyYaw) * away
-    }
     c.cutaway(a, dx, dz, away, r * this.boom, (b - this.boom) * r > 0.001 || battle > 0.32)
     // Match the near-wall clip at the projecting lanterns and eaves.
     // This lets the lens pass their brackets without swinging the elf

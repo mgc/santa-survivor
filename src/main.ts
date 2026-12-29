@@ -284,7 +284,6 @@ function press(action: Press) {
   })
 }
 function stroke(source: Source = 'mouse') {
-  if (playInSnow()) return press({ key: 'f' })
   if (!room || !state || !live(state) || hud.modal || openDialog()) return
   const p = state.players[room.sessionId]
   if (p.hand?.kind === 'recorder') {
@@ -336,7 +335,7 @@ function lockDenied() {
 function syncMouse() {
   if (requesting || releasing) return
   const held = document.pointerLockElement === canvas
-  const wanted = mouseLook && aiming() && state && live(state)
+  const wanted = mouseLook && aiming()
   if (!wanted) {
     if (held) {
       releasing = true
@@ -604,7 +603,8 @@ function actionDown(code: string, source: 'key' | 'pad') {
   }
   if (code === 'KeyC') {
     // Drag-only play and browsers without pointer lock can still fire or help.
-    stroke(source)
+    if (state.phase === 'waiting') press({ key: 'f' })
+    else stroke(source)
     return true
   }
   if (!/^Key[WASD]$/.test(code) && !bindings[code] && !/^Digit[1-3]$/.test(code)) return false
@@ -633,12 +633,14 @@ document.addEventListener('visibilitychange', () => {
 })
 
 function aiming() {
+  // Leave the lobby canvas inert so clicking to focus can't start a swing
+  // or carry a drag through the last Ready vote.
   return (
     interruption.hidden &&
     interactive() &&
     state &&
     (!state.drill || state.drill === 'live') &&
-    (live(state) || state.phase === 'waiting') &&
+    live(state) &&
     !hud.modal &&
     !openDialog()
   )
@@ -713,12 +715,6 @@ canvas.onpointerup = (e) => {
   const tap = !holdingBow() && drag && moved < 4 && !e.ctrlKey && !e.altKey && !e.metaKey
   drag = false
   if (tap && !document.pointerLockElement && aiming() && room && state) {
-    // In the lobby a tap swings a mitten. The cursor stays free for Ready.
-    if (state.phase === 'waiting') {
-      if (e.timeStamp - dragStarted < 500) stroke()
-      return
-    }
-    if (!live(state)) return
     // A short first click uses a held tool or weapon in the view direction,
     // just like C. It works even in a browser that refuses pointer lock.
     if (
@@ -770,12 +766,11 @@ function pollController(s: World, dt: number, time: number) {
     return
   }
   if (s.phase === 'waiting' && !el('#lobby').hidden) {
-    // The sticks control the elf, while the D-pad can always reach the
-    // lobby buttons. Return A to jumping as soon as the player moves.
+    // The left stick moves the elf while the D-pad can reach the lobby
+    // buttons. Return A to jumping as soon as the player moves.
     const moving = pad.move.x || pad.move.y
     const slap = pad.pressed.includes('RB') || pad.pressed.includes('RT')
     const main = el('main')
-    if (pad.look.x || pad.look.y) look(pad.look.x * 3.6 * dt, pad.look.y * 2.2 * dt)
     if ((moving || slap) && playInSnow()) padMenu.clear()
     if (prediction.local.roaming) {
       padMove = pad.move

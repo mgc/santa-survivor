@@ -323,6 +323,7 @@ test('The camera frames the original lineup until the shift starts, even from a 
     guest.x += 12
     guest.z -= 6
     me.roaming = true
+    me.yaw = camera.yaw
     for (let i = 0; i < 120; i++) {
       me.z -= 0.06
       me.y = Math.sin(i / 10) ** 2
@@ -336,23 +337,24 @@ test('The camera frames the original lineup until the shift starts, even from a 
     camera.yaw += 0.52
     camera.pitch += 0.08
     advance()
-    const turned = camera.camera.matrixWorld.clone()
-    assert.notDeepEqual(turned, start)
+    assert.deepEqual(camera.camera.matrixWorld, start)
     me.x += 4
     me.z += 9
     advance()
-    assert.deepEqual(camera.camera.matrixWorld, turned)
-    const heading = camera.yaw
+    assert.deepEqual(camera.camera.matrixWorld, start)
+    assert.equal(camera.yaw, me.yaw)
     camera.reset(me, true)
-    assert.equal(camera.yaw, heading)
+    assert.equal(camera.yaw, me.yaw)
     const playing = { ...g.s, phase: 'working' as const }
     camera.update(me, 0, people, undefined, playing)
     assert(
-      camera.camera.matrixWorld.elements.every((v, i) => Math.abs(v - turned.elements[i]) < 1e-10),
+      camera.camera.matrixWorld.elements.every((v, i) => Math.abs(v - start.elements[i]) < 1e-10),
     )
     const chase = new Follow()
-    chase.reset({ ...me, yaw: heading })
-    chase.pitch = camera.pitch
+    chase.reset(me)
+    // Both axes unlock immediately, including during the opening dolly.
+    camera.yaw = chase.yaw = me.yaw + 0.52
+    camera.pitch = chase.pitch = 0.25
     chase.resize(1280, 720)
     for (let i = 0; i < 160; i++) {
       me.z -= 0.025
