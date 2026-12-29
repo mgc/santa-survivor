@@ -33,7 +33,8 @@ test('only an explicit solo start opens a shift for one connected elf', () => {
   assert.equal(g.s.difficulty, 'hard')
   assert(g.s.orders.length)
   g.join('two', 106)
-  assert.equal(g.s.deadline, 105 + tune.duration)
+  assert.equal(g.s.days, 12)
+  assert.equal(g.s.deadline, 105 + 240_000)
   assert.equal(g.s.dayCrew, 1)
 })
 

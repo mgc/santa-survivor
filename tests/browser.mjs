@@ -62,6 +62,9 @@ try {
     if (level !== 'easy') {
       await blue.page.click('[data-difficulty="' + level + '"]')
       await agree(d.crew, (a) => a.s.difficulty === level)
+      // These scenarios use the original five-day orders and timings.
+      await blue.page.click('[data-days="5"]')
+      await agree(d.crew, (a) => a.s.days === 5)
       await shot(red, level + '-lobby')
     }
     await ready(d.crew)

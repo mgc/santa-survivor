@@ -178,7 +178,7 @@ test('day two previews and orders add two toys for pairs and three for larger cr
       const expected = levels[i]
       assert.equal(goalSize(2, crew, difficulty), expected)
       assert.equal(orderGoal(2, crew, false, false, difficulty), expected)
-      const s = newWorld(0, difficulty)
+      const s = newWorld(0, difficulty, 5)
       stockYard(s, crew)
       s.day = 2
       s.patches.wood = s.patches.berry = 0
@@ -399,7 +399,7 @@ test('a changed roster still owes a pine bird after inheriting two unfilled firs
       for (let second = 2; second <= 6; second++)
         for (let remaining = 2; remaining <= 6; remaining++)
           for (const roll of [0.02, 0.5, 0.83]) {
-            const s = newWorld(0, difficulty)
+            const s = newWorld(0, difficulty, 5)
             stockYard(s, opening)
             s.day = 1
             s.orders.push(...offer(s, () => roll, opening))

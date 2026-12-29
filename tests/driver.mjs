@@ -1,3 +1,4 @@
+import { shiftDuration } from '../src/game/campaign.ts'
 // Observe commands and snapshots at the browser's worker boundary.
 import { monitorAudio, recordMix } from './audio.mjs'
 import { chromium } from 'playwright'
@@ -255,7 +256,7 @@ export async function ready(crew) {
   await phase(crew, 'working')
   await agree(
     crew,
-    (a) => a.s.deadline === crew[0].s.deadline && a.s.deadline - a.s.started === tune.duration,
+    (a) => a.s.deadline === crew[0].s.deadline && a.s.deadline - a.s.started === shiftDuration(a.s.days),
   )
   await Promise.all(crew.map((a) => a.page.waitForSelector('#play:visible')))
   await sleep(230)
@@ -452,6 +453,7 @@ export async function replay(d, report) {
   const [a, ...others] = crew
   const ended = a.s.phase
   const difficulty = a.s.difficulty
+  const days = a.s.days
   const before = a.page.url()
   await Promise.all(others.map((q) => q.page.click('#again')))
   await agree(others, (q) => q.p.ready, 3500, 'replay pending')
@@ -472,9 +474,14 @@ export async function replay(d, report) {
     await a.page.click('[data-difficulty=' + difficulty + ']')
     await agree(crew, (q) => q.s.difficulty === difficulty)
   }
+  if (a.s.days !== days) {
+    await a.page.click('[data-days="' + days + '"]')
+    await agree(crew, (q) => q.s.days === days)
+  }
   await ready(crew)
   for (const q of crew) {
     const s = q.s
+    assert.equal(s.days, days)
     assert.equal(q.page.url(), before)
     assert.equal(s.day, 1)
     assert.equal(s.difficulty, difficulty)
@@ -507,7 +514,7 @@ export async function replay(d, report) {
     )
     assert(Object.values(s.stock).every((v) => !v))
     assert(s.patches.wood > 0)
-    assert.equal(s.deadline - s.started, tune.duration)
+    assert.equal(s.deadline - s.started, shiftDuration(s.days))
   }
   await sleep(540)
   await shot(a, 'after-' + ended)

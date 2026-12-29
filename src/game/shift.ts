@@ -1,3 +1,4 @@
+import { duskDuration, defaultDays, isCampaignDays, shiftDuration, type CampaignDays } from './campaign.ts'
 import { indoors } from './interior.ts'
 import { carried, isSaw, newCannon, seatCrew } from './cannon-body.ts'
 import { requestCannon, requestPresent, settleLoads } from './cannon.ts'
@@ -258,9 +259,9 @@ export class Shift {
       this.phase('waiting')
     }
   }
-  private resetCampaign(crewSize: number, difficulty?: Difficulty) {
+  private resetCampaign(crewSize: number, difficulty?: Difficulty, days?: CampaignDays) {
     const s = this.s
-    const fresh = (this.s = newWorld(s.round, difficulty))
+    const fresh = (this.s = newWorld(s.round, difficulty, days))
     if (this.localSeat) fresh.serial = s.serial
     fresh.now = s.now
     for (const [id, p] of Object.entries(s.players))
@@ -271,7 +272,7 @@ export class Shift {
   private startGame(crewSize: number) {
     const lobby = this.s
     const held = new Map(this.pads)
-    this.resetCampaign(crewSize, lobby.difficulty)
+    this.resetCampaign(crewSize, lobby.difficulty, lobby.days)
     this.morning(true)
     for (const p of Object.values(this.s.players)) {
       continueFromLobby(p, lobby.players[p.id])
@@ -331,7 +332,7 @@ export class Shift {
     s.dayCrew = online(s).length
     if (s.day >= 3 && !s.horse) s.horse = newHorse(s.now)
     s.crows = this.flock.dawn(s.day, s)
-    this.phase('working', s.now + tune.duration)
+    this.phase('working', s.now + shiftDuration(s.days))
     this.stand()
     recover(s)
     start(s)
@@ -384,7 +385,7 @@ export class Shift {
       delayJobs(s, s.now - s.deadline)
       this.frozenAt = s.now
     } else this.frozenAt = Math.min(s.now, s.deadline)
-    this.phase('tally', s.now + (s.day === 5 ? tune.lastTally : tune.tally))
+    this.phase('tally', s.now + (s.day === s.days ? tune.lastTally : tune.tally))
     // Settle immediately. Leave the full tally and all its beats after the blackout.
     if (s.bedtime) {
       s.started += tune.bedtimeMs
@@ -393,7 +394,7 @@ export class Shift {
   }
   private afterTally() {
     const s = this.s
-    if (s.day === 5) {
+    if (s.day === s.days) {
       if (!s.tally!.missing.length) this.phase('vacation')
       else {
         this.phase('siege')
@@ -509,8 +510,8 @@ export class Shift {
         this.closeWorkshop()
         if (s.phase !== 'working') return
       }
-      if (!s.dusk && s.deadline - now <= tune.duskStart) this.dusk()
-      if (s.deadline - now <= tune.duskStart / 2) northRaid(s)
+      if (!s.dusk && s.deadline - now <= duskDuration(s.days)) this.dusk()
+      if (s.deadline - now <= duskDuration(s.days) / 2) northRaid(s)
     }
     for (const p of online(s)) {
       if (this.coordinator && p.drink) settleDrink(s, p)
@@ -653,6 +654,11 @@ export class Shift {
     if (m.key === 'difficulty') {
       if (s.phase !== 'waiting' || !isDifficulty(m.choice) || m.choice === s.difficulty) return
       s.difficulty = m.choice
+      s.days = defaultDays(m.choice)
+      return
+    }
+    if (m.key === 'campaign') {
+      if (s.phase === 'waiting' && isCampaignDays(m.qty)) s.days = m.qty
       return
     }
     if (m.key === 'solo') {

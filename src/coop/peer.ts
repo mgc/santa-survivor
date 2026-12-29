@@ -125,15 +125,16 @@ export async function openPeer(
   let openedLobby = !room && !practice
   let status: RoomCheck | undefined
   function waiting(mode: RoomCheck['mode'], seconds = 0) {
-    const { day, difficulty } = game.s
+    const { day, days, difficulty } = game.s
     if (
       status?.mode === mode &&
       status.seconds === seconds &&
       status.difficulty === difficulty &&
+      status.days === days &&
       status.day === day
     )
       return
-    status = { mode, seconds, difficulty, day }
+    status = { mode, seconds, difficulty, day, days }
     send('waiting', status)
   }
   let reopen = room ? checkRoom(initial, id, since) : undefined
@@ -243,6 +244,7 @@ export async function openPeer(
     const lobby = new Shift()
     lobby.s.round = game.s.round + 1
     lobby.s.difficulty = game.s.difficulty
+    lobby.s.days = game.s.days
     lobby.join(id, now())
     const fresh = createDoc(lobby, id, initial['@patchwork']?.suggestedImportUrl)
     // Replace all collections together. The synchronous change event

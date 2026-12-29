@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { tune } from './game/rules.ts'
+import { duskDuration } from './game/campaign.ts'
 import type { World } from './game/world.ts'
 import type { Elf } from './game/player.ts'
 import { cabin, deck } from './game/yard.ts'
@@ -327,11 +327,12 @@ export function lighting(s: T.Scene, renderer: T.WebGLRenderer, m: Models) {
     // at the moment they fell, even while the replay vote is open.
     const early = world.phase === 'defeat' && world.deadline > 0
     const remaining = world.deadline - (early ? world.started : now)
+    const duskMs = duskDuration(world.days)
     const n =
       world.phase === 'waiting'
         ? 0
         : world.phase === 'working' || early
-          ? T.MathUtils.smoothstep(tune.duskStart - remaining, -25000, tune.duskStart * 0.73)
+          ? T.MathUtils.smoothstep(duskMs - remaining, -25000, duskMs * 0.73)
           : world.phase === 'freedom'
             ? 0.73
             : 1

@@ -63,6 +63,9 @@ try {
   await key(blue, 'm')
   await text(blue, '#modal .order-book', 'Clear the square')
   await key(blue, 'x')
+  // Closing the map can restore pointer lock asynchronously. Wait for
+  // the yard before the driver starts the free-mouse aiming gesture.
+  await blue.page.waitForSelector('#modal', { state: 'hidden' })
   await look(blue, 0)
   assert(shotTargets(blue.s, blue.p, 'shotgun').some((e) => e.kind === 'wolf'))
   await key(blue, 'c')

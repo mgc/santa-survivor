@@ -1,3 +1,4 @@
+import { defaultDays, isCampaignDays, type CampaignDays } from '../game/campaign.ts'
 import type { RoomCheck } from '../coop/reopen.ts'
 import { isDifficulty, type Difficulty } from '../game/difficulty.ts'
 import { stockYard } from '../game/planner.ts'
@@ -11,6 +12,7 @@ export class LobbyPreview {
   readonly player = newElf(0, 'preview')
   check?: RoomCheck
   choice?: Difficulty
+  days?: CampaignDays
   solo = false
 
   constructor() {
@@ -27,12 +29,20 @@ export class LobbyPreview {
     this.check = check
     if (!this.canStart) {
       this.choice = undefined
+      this.days = undefined
       this.solo = false
     }
     this.world.difficulty = this.choice ?? check.difficulty
+    this.world.days = this.days ?? check.days
   }
 
   choose(choice?: string) {
-    if (this.canStart && isDifficulty(choice)) this.world.difficulty = this.choice = choice
+    if (!this.canStart || !isDifficulty(choice)) return
+    this.world.difficulty = this.choice = choice
+    this.chooseDays(defaultDays(choice))
+  }
+
+  chooseDays(days?: number) {
+    if (this.canStart && isCampaignDays(days)) this.world.days = this.days = days
   }
 }
