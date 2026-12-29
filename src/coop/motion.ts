@@ -113,7 +113,7 @@ export type Motion = {
   tick: number
   time?: number
   pose?: ReturnType<typeof pose>
-  pull?: { present?: number; saw?: number; revision: number; x: number; z: number }
+  pull?: { present?: number; saw?: number; revision: number; x: number; z: number; sent?: number }
   load?: { revision: number; motion: LoadMotion }
   presents?: { id: number; revision: number; motion: LoadMotion }[]
   saws?: { id: number; revision: number; motion: LoadMotion }[]

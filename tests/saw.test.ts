@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { MotionStream } from '../src/coop/motion.ts'
 import { fits } from '../src/game/carry.ts'
 import {
+  carriedSaw,
   liftWindow,
   newSaw,
   offset,
@@ -62,8 +63,9 @@ function lift(t: Trial, saw: Saw) {
 
 function pair(t: Trial, delay: number = sawDelay) {
   t.advance(delay)
-  t.ok('a', 'click', {}, 0, 0)
-  t.ok('b', 'click', {}, 0, 0)
+  const key = carriedSaw(t.s, 'a')?.stroke?.direction === 'sawLeft' ? 'sawRight' : 'sawLeft'
+  t.ok('a', key, {}, 0, 0)
+  t.ok('b', key, {}, 0, 0)
 }
 
 function walk(t: Trial, ticks: number, a: number, b = a) {
@@ -155,7 +157,7 @@ test('one elf cannot lift, even with a Bearrito. The second needs free hands and
   const saw = setUp(t, beside(oak))
   t.a.strongUntil = t.s.now + 4000
   t.ok('a', 'e')
-  t.ok('a', 'click')
+  t.ok('a', 'sawLeft')
   assert.equal(saw.liftedAt, null)
   assert.equal(saw.waiting, null)
   t.by('c', t.a, 0, 0)
@@ -191,24 +193,25 @@ test('the one-second lift window uses the partner’s press time, even on a late
   }
 })
 
-test('a matched pair within the window gives one stroke. A solo tap, repeat or stale target gives none', () => {
+test('matching taps count at 360 ms and miss at 361 ms, ignoring repeats and stale targets', () => {
+  assert.equal(sawWindow, 360)
   const t = new Trial()
   const saw = setUp(t, beside(oak))
   lift(t, saw)
   const { s } = t
   assert.equal(sawWork(s, saw)?.site, oak.id)
-  t.send('a', 'click', { id: saw.id + 1 })
-  t.send('a', 'click', { choice: 'wood1' })
+  t.send('a', 'sawLeft', { id: saw.id + 1 })
+  t.send('a', 'sawLeft', { choice: 'wood1' })
   assert.ok(!saw.waiting?.site)
-  t.send('a', 'click')
+  t.send('a', 'sawLeft')
   const at = s.now
-  t.ok('a', 'click')
+  t.ok('a', 'sawLeft', {}, 0, sawWindow - 1)
   assert.equal(saw.waiting?.at, at)
   t.advance(at + sawWindow + 1 - s.now)
-  t.send('b', 'click')
+  t.send('b', 'sawLeft')
   assert.equal(saw.waiting?.by, 'b')
   assert.equal(s.timber[oak.id], undefined)
-  t.ok('a', 'click', {}, 0, sawWindow)
+  t.ok('a', 'sawLeft', {}, 0, sawWindow)
   assert.equal(saw.stroke?.count, 1)
   assert.ok(s.timber[oak.id] && !s.timber[oak.id].fall)
   assert.equal(s.patches[oak.id], oak.capacity - 1)
@@ -229,6 +232,54 @@ test('a matched pair within the window gives one stroke. A solo tap, repeat or s
   pair(t)
   assert.equal(s.patches[oak.id], oak.capacity - 2)
   assert.equal(s.dropped.filter((d) => d.source === oak.id).length, 2)
+})
+
+test('both elves choose the same side and reverse only after success, regardless of camera yaw', () => {
+  const t = new Trial()
+  const saw = setUp(t, beside(redwoods[0]))
+  lift(t, saw)
+  t.send('a', 'click')
+  t.send('b', 'click')
+  assert.equal(saw.waiting, null)
+  t.send('a', 'sawLeft')
+  t.send('b', 'sawRight')
+  assert.equal(saw.waiting, null)
+  assert.equal(t.s.timber[redwoods[0].id], undefined)
+
+  t.send('b', 'sawRight', {}, Math.PI)
+  t.send('a', 'sawRight')
+  assert.equal(saw.stroke?.direction, 'sawRight')
+  const first = saw.stroke
+  const blade = { ...saw.motion }
+  t.advance(sawDelay)
+  t.send('b', 'sawRight')
+  t.send('a', 'sawRight')
+  t.send('a', 'sawLeft')
+  t.send('b', 'sawRight')
+  assert.equal(saw.stroke, first)
+  assert.deepEqual(saw.motion, blade)
+  assert.equal(t.s.timber[redwoods[0].id].strokes, 1)
+  t.send('a', 'sawLeft')
+  t.send('b', 'sawLeft', {}, Math.PI, sawWindow)
+  assert.equal(saw.stroke?.direction, 'sawLeft')
+  assert.equal(t.s.timber[redwoods[0].id].strokes, 2)
+})
+
+test('out-of-order taps use the press times and a late miss cannot displace a newer tap', () => {
+  const t = new Trial()
+  const saw = setUp(t, beside(oak))
+  lift(t, saw)
+  t.advance(450)
+  const at = t.s.now
+  requestSaw(t.s, saw, t.a, 'sawLeft', true, oak.id, at)
+  requestSaw(t.s, saw, t.b, 'sawLeft', true, oak.id, at - sawWindow - 1)
+  assert.equal(saw.waiting?.at, at)
+  t.advance(300)
+  requestSaw(t.s, saw, t.b, 'sawLeft', true, oak.id, at - sawWindow)
+  assert.equal(saw.stroke?.pairedAt, at)
+  assert.equal(saw.stroke?.at, at + 300)
+  pair(t, sawDelay - 300)
+  assert.ok(t.s.timber[oak.id].fall)
 })
 
 test('the blade and both sets of boots fit at every tree the axe can reach', () => {
@@ -301,8 +352,8 @@ test('three Fen redwoods take ten paired strokes, then yield four oak harvests e
     const saw = setUp(t, beside(tree))
     lift(t, saw)
     assert.equal(sawWork(s, saw)?.site, id)
-    t.ok('a', 'click')
-    t.ok('b', 'click', {}, 0, sawWindow + 1)
+    t.ok('a', 'sawLeft')
+    t.ok('b', 'sawLeft', {}, 0, sawWindow + 1)
     assert.equal(Object.hasOwn(s.timber, id), false)
     let last = saw.motion.z
     for (let i = 1; i <= 10; i++) {
@@ -356,9 +407,9 @@ test('three Fen redwoods take ten paired strokes, then yield four oak harvests e
       // One guest request arrives as the final section is being sawn.
       if (left === 4) {
         t.advance(sawDelay)
-        t.ok('a', 'click', { choice: 'log-' + fall.id }, 0, 0)
+        t.ok('a', 'sawLeft', { choice: 'log-' + fall.id }, 0, 0)
         chopTimber(s, helper, site, false)
-        t.ok('b', 'click', { choice: 'log-' + fall.id }, 0, 0)
+        t.ok('b', 'sawLeft', { choice: 'log-' + fall.id }, 0, 0)
         t.step()
       } else pair(t)
       assert.equal(s.patches[id], left - 4)
@@ -434,8 +485,8 @@ test('a redwood keeps its cut across early and late releases, even with a second
   t.game.disconnect('a', s.now)
   assert.equal(saw.liftedAt, null)
   assert.equal(sawWork(s, other)?.site, tree.id)
-  t.ok('c', 'click')
-  t.ok('d', 'click')
+  t.ok('c', 'sawRight')
+  t.ok('d', 'sawRight', {}, 0, 0)
   assert.equal(s.timber[tree.id].strokes, 10)
   assert.ok(s.timber[tree.id].fall)
 })
@@ -492,7 +543,7 @@ test('leaving the tree cancels a pending tap. Opposing pulls drop the saw like t
   const t = new Trial()
   const saw = setUp(t, beside(oak))
   lift(t, saw)
-  t.ok('a', 'click')
+  t.ok('a', 'sawLeft')
   assert.ok(saw.waiting)
   walk(t, 15, Math.PI)
   assert.equal(saw.waiting, null)
@@ -543,7 +594,7 @@ test('disconnection, knockout or the bell frees both carriers and cancels all pe
     const t = new Trial(3)
     const saw = setUp(t, beside(oak))
     lift(t, saw)
-    t.ok('a', 'click')
+    t.ok('a', 'sawLeft')
     if (why === 'disconnect') t.game.disconnect('b', t.s.now)
     if (why === 'knockout') {
       t.b.hp = 0
@@ -565,9 +616,9 @@ test('delayed partner requests are judged by press time and cannot cross a landi
   requestSaw(s, saw, t.b, 'grab', false)
   t.ok('a', 'e')
   assert.ok(saw.liftedAt !== null)
-  t.send('a', 'click')
+  t.send('a', 'sawLeft')
   t.advance(sawWindow - 1)
-  requestSaw(s, saw, t.b, 'stroke', false)
+  requestSaw(s, saw, t.b, 'sawLeft', false)
   const early = saw.requests.b
   t.advance(200)
   assert.equal(saw.stroke?.count, 1)
@@ -575,7 +626,7 @@ test('delayed partner requests are judged by press time and cannot cross a landi
   s.dropped = []
   lift(t, saw)
   t.advance(sawDelay)
-  t.send('a', 'click')
+  t.send('a', 'sawLeft')
   saw.requests.b = { ...early, at: s.now }
   t.advance(0)
   saw.requests.b = { ...early, at: s.now, revision: saw.revision, round: s.round - 1 }

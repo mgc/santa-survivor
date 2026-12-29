@@ -169,6 +169,7 @@ function crossThreshold(bedtime = false) {
 let lifts: Lifts
 let turnToLoad = 0
 const keys = new Set<string>()
+const sawKeys = new Set<string>()
 const padMenu = new PadMenu()
 let padMove = { x: 0, y: 0 },
   padUse = false,
@@ -280,6 +281,7 @@ function clear() {
   lower()
   drag = false
   keys.clear()
+  sawKeys.clear()
   resetPad()
   send()
 }
@@ -353,6 +355,14 @@ function repeatChop(s: World, p: Elf) {
   hold.pending = false
   hold.next = s.now + tune.chopDelay
 }
+function drawSaw(left: boolean) {
+  if (!room || !state || !live(state)) return false
+  const saw = carriedSaw(state, room.sessionId)
+  const work = saw && sawWork(state, saw)
+  if (!saw || !work) return false
+  press({ key: left ? 'sawLeft' : 'sawRight', id: saw.id, choice: work.site })
+  return true
+}
 function stroke(source: Source = 'mouse') {
   if (!room || !state || !live(state) || hud.modal || openDialog()) return
   const p = state.players[room.sessionId]
@@ -372,12 +382,7 @@ function stroke(source: Source = 'mouse') {
     }
     return
   }
-  const saw = carriedSaw(state, p.id)
-  if (saw) {
-    const work = sawWork(state, saw)
-    if (work) press({ key: 'click', id: saw.id, choice: work.site })
-    return
-  }
+  if (carriedSaw(state, p.id)) return
   if (state.drill && !p.hand) return press({ key: 'f' })
   if (isToolWeapon(p.hand?.kind)) {
     // Name the exact site. A missed attack stays a swing even if the
@@ -693,6 +698,16 @@ function actionDown(code: string, source: 'key' | 'pad') {
     else stroke(source)
     return true
   }
+  if (source === 'key' && (code === 'KeyA' || code === 'KeyD')) {
+    // Keep steering on approach. A fresh side tap at rest only moves the blade.
+    if (
+      sawKeys.size ||
+      (!down('W') && !down('S') && !down('A') && !down('D') && drawSaw(code === 'KeyA'))
+    ) {
+      sawKeys.add(code)
+      return true
+    }
+  }
   if (!/^Key[WASD]$/.test(code) && !bindings[code] && !/^Digit[1-3]$/.test(code)) return false
   if (source === 'key') keys.add(code)
   else if (code === 'KeyE') padUse = true
@@ -705,6 +720,7 @@ function actionDown(code: string, source: 'key' | 'pad') {
 addEventListener('keyup', (e) => {
   const code = inputCode(e.code, hud.modal ? undefined : state?.drill)
   if (code === 'KeyZ') stopFreeLook('key')
+  sawKeys.delete(code)
   if (code === 'KeyC' && drawingWith === 'key') loose()
   if (code === 'KeyC') {
     stopRecorder('key')
@@ -844,9 +860,7 @@ canvas.onpointerup = (e) => {
     if (
       !swung &&
       e.timeStamp - dragStarted < 500 &&
-      (state.drill ||
-        canStow(state.players[room.sessionId].hand) ||
-        carriedSaw(state, room.sessionId))
+      (state.drill || canStow(state.players[room.sessionId].hand))
     )
       stroke()
     mouseLook = true
@@ -938,6 +952,12 @@ function playWithPad(s: World, pad: PadFrame, dt: number) {
     send()
   }
   for (const button of pad.pressed) {
+    if (
+      (button === '←' || button === '→') &&
+      !pad.held.has(button === '←' ? '→' : '←') &&
+      drawSaw(button === '←')
+    )
+      continue
     const code = (pad.held.has('↓') && withDown[button]) || padBindings[button]
     if (!code || (s.drill && /^(Key[JM]|Tab|Digit)/.test(code))) continue
     if (code === 'KeyI') {
@@ -1126,11 +1146,7 @@ function frame(time: number) {
   // The preview is a camera reference only. Reveal the actual seat first.
   const active = art.update(view, people, now, dt, camera, hud.guide, !!preview)
   if (active) art.render(active, camera)
-  if (s.phase === 'waiting' && !preview && !s.drill) {
-    if (!openDialog() && !hud.modal && !local.ready && editor.show(local, art.models, true))
-      menuChanged()
-    editor.draw(time, dt)
-  }
+  if (s.phase === 'waiting' && !preview && !s.drill) editor.draw(time, dt)
   // Reveal the yard behind the controls after its first complete frame.
   if (canvas.hidden) {
     canvas.hidden = false
