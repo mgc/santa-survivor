@@ -6,6 +6,7 @@ import { elevation, onBridge, onDeck } from './game/terrain.ts'
 import { live, type World } from './game/world.ts'
 import { contact, glow, mix, type Models, type Model } from './models.ts'
 import { snowHeight } from './snow.ts'
+import { traces } from './traces.ts'
 
 const V = T.Vector3
 const down = new V(0, -1, 0)
@@ -133,6 +134,7 @@ export function horseView(
     })),
   )
   const tack = reins(body, head)
+  const harness = traces(body, models)
   const love = hearts(root)
   const berry = models.make('Holly', scene)
   berry.visible = false
@@ -144,7 +146,7 @@ export function horseView(
     lastRound = -1
   return {
     body,
-    update(s: World, now: number, dt: number, camera: T.Camera) {
+    update(s: World, now: number, dt: number, camera: T.Camera, sled?: T.Group) {
       const h = s.horse
       berry.visible = false
       root.visible = !!h && live(s)
@@ -223,6 +225,7 @@ export function horseView(
         berry.scale.setScalar(1.11 * (1 - smooth(u, 0.77, 1)))
       }
       tack(!!h.riders.length)
+      harness(sled, now, speed)
       shade.visible = onDeck(m.x, m.z) || onBridge(m.x, m.z)
       shade.rotation.order = 'YXZ'
       shade.rotation.x = pitch - Math.PI / 2

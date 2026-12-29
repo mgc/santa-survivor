@@ -6,6 +6,7 @@ import { trapped, type Control, type Elf } from './player.ts'
 import { tune } from './rules.ts'
 import { spawn } from './yard.ts'
 import { elevation } from './terrain.ts'
+import { approachHorse, runnerRadius as radius } from './tow.ts'
 import { accelerate, ice, onIce } from './ice.ts'
 import type { Barrel, World, Sled } from './world.ts'
 
@@ -152,6 +153,7 @@ export function board(s: World, p: Elf, push: boolean) {
   const sled = nearestSled(s, p)
   if (!sled) return 'Move closer to the sled'
   if (push) {
+    if (sled.hitched) return 'Unhitch the sled first'
     if (sled.pusher) return 'Someone is pushing'
     if (p.hand) return 'Load or stow your item first'
     // Attaching can move the runners farther in one tick than steering.
@@ -186,7 +188,6 @@ export function board(s: World, p: Elf, push: boolean) {
 }
 
 const dt = 1 / tune.hz
-const radius = 0.79
 const handle = 1.45
 
 // The runner centre owns translation and yaw. A pusher walks the arc
@@ -296,6 +297,7 @@ function move(s: World, v: Sled, pusher: Elf | undefined, control: Control | und
   v.z += v.vz * dt
   resolve(v, radius, s)
   if (pusher) {
+    if (s.horse) approachHorse(s, v, { x, z })
     const at = behind(v, v.yaw)
     const feet = { ...at }
     resolve(feet, tune.radius, s)
@@ -334,7 +336,7 @@ export function seatRiders(s: World, v: Sled) {
 }
 // A pushed sled and its handles must be integrated by the same worker.
 export function driver(v: Sled) {
-  return v.pusher || v.riders[0]
+  return v.hitched ? '' : v.pusher || v.riders[0]
 }
 export function moveSleds(
   s: World,
@@ -349,22 +351,17 @@ export function moveSleds(
       seatRiders(s, v)
       continue
     }
-    const pusher = s.players[v.pusher]
-    const x = v.x,
-      z = v.z
-    move(s, v, pusher, input.get(owner))
+    // The horse already advanced a hitched sled on this same tick.
+    if (!v.hitched) move(s, v, s.players[v.pusher], input.get(owner))
     seatRiders(s, v)
     // Sweep the runners between ticks. Require real motion into the
     // barrel, not an idling pusher, a parked sled or a glancing retreat.
-    const dx = v.x - x,
-      dz = v.z - z
+    const dx = v.vx * dt,
+      dz = v.vz * dt
     const travel = dx * dx + dz * dz
-    if (
-      !s.barrels.length ||
-      travel < (tune.ramSpeed * dt) ** 2 ||
-      Math.hypot(v.vx, v.vz) < tune.ramSpeed
-    )
-      continue
+    if (!s.barrels.length || travel < (tune.ramSpeed * dt) ** 2) continue
+    const x = v.x - dx,
+      z = v.z - dz
     for (const b of s.barrels) {
       if (b.carrier && v.riders.includes(b.carrier)) continue
       const t = Math.min(1, ((b.x - x) * dx + (b.z - z) * dz) / travel)

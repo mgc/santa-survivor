@@ -119,17 +119,57 @@ try {
     }
   }
   console.log('✓ The guest driver steers through an unrelated stock edit and passenger input.')
+  const cargo = structuredClone(spare.p.hand!)
+  room.change((s) => {
+    s.players[spare.id].hand = null
+    s.sleds.push({
+      id: ++s.serial,
+      x: stopped.x,
+      z: stopped.z + 5.4,
+      yaw: 0,
+      vx: 0,
+      vz: 0,
+      riders: [],
+      pusher: '',
+      cargo: [cargo],
+    })
+  })
+  room.pose(spare.p.i, stopped.x, stopped.z + 6.85, 0)
+  await until((p) => !p.s.players[spare.id].hand && !!p.s.sleds.length)
+  spare.send('push')
+  await until((p) => p.s.sleds[0].pusher === spare.id)
+  const push = setInterval(() => steer(spare, 0, true), 40)
+  try {
+    await until((p) => dist(p.s.sleds[0], stopped) < 3.25)
+  } finally {
+    clearInterval(push)
+    steer(spare, 0, false)
+  }
+  spare.send('e')
+  await until((p) => !!p.s.sleds[0].hitched && !p.s.players[spare.id].pushing)
+  const gap = { x: stopped.x, z: stopped.z + 1.6 }
+  room.pose(spare.p.i, gap.x + 1.3, gap.z, gap)
+  spare.send('e')
+  await until((p) => !p.s.sleds[0].hitched)
+  spare.send('e')
+  await until((p) => !!p.s.sleds[0].hitched)
+  console.log('✓ A guest pushes into place, hitches from the handles and reties the ropes on foot.')
+  room.pose(spare.p.i, stopped.x + 1.48, stopped.z + 3.2, -Math.PI / 2)
+  spare.send('ride')
+  await until((p) => p.s.sleds[0].riders[0] === spare.id)
+  const parked = { ...room.s.sleds[0] }
   await disconnect(host)
   await until((p) => p.s.players[host.id]?.connected !== true)
   for (const p of crew) {
     assert.ok(dist(stopped, p.s.horse!.motion) < 0.04)
+    assert.ok(p.s.sleds[0].hitched && dist(parked, p.s.sleds[0]) < 0.04)
     assert.deepEqual(p.s.horse!.riders, [driver.id, passenger.id])
   }
   await disconnect(driver)
   await until((p) => p.s.players[passenger.id].horse === 'front' && p.s.horse!.riders.length === 1)
   const run = setInterval(() => steer(passenger, 0, true), 40)
   try {
-    await until((p) => p.s.horse!.motion.z < stopped.z - 1)
+    await until((p) => p.s.horse!.motion.z < stopped.z - 2 && p.s.sleds[0].z < parked.z - 1)
   } finally {
     clearInterval(run)
     steer(passenger, 0, false)
@@ -141,8 +181,13 @@ try {
   for (const p of crew) {
     assert.deepEqual(p.s.players[passenger.id].hand, load)
     assert.ok(dist(p.s.players[passenger.id], p.s.horse!.motion) > 1)
+    const v = p.s.sleds[0]
+    assert(v.hitched && dist(v, p.s.horse!.motion) < 4.51)
+    assert.deepEqual(v.cargo, [cargo])
+    assert.deepEqual(v.riders, [spare.id])
+    assert.ok(dist(p.s.players[spare.id], v) < 0.7)
   }
-  console.log('✓ Coordinator and driver departures preserve position, handoff and passenger cargo.')
+  console.log('✓ Coordinator and driver departures preserve both vehicles, passengers and cargo.')
 } finally {
   await room.close()
 }

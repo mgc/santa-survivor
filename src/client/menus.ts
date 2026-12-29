@@ -556,7 +556,7 @@ function controls() {
       row('F', 'Slap together to interrupt an enemy') +
       row('Q', 'Press the left stick to lift, lower or climb down') +
       row('R', 'Press the right stick to snatch or unpack a big present') +
-      row('G', 'Push or release a sled. Use E for cargo.') +
+      row('G', 'Push or release a sled. E loads cargo or hitches it to a horse.') +
       row('V', 'Ride or dismount. Centre the left stick to glide downhill. Pull back to brake.') +
       row('E', 'Grab a side rope or fire from behind. Carry to turn.') +
       row('I', 'Copy the invite link') +
@@ -598,14 +598,14 @@ function controls() {
     row('Q', 'Lift or lower. The top elf picks pinecones with E.') +
     row('E', 'Grab a side rope or fire from behind. Carry to turn.') +
     (numpad
-      ? row('G', 'Push or release a sled. Use E for cargo.') +
+      ? row('G', 'Push/release sled. E to load or hitch to a horse.') +
         row(
           'V',
           'Ride or dismount. Steer with the mouse. Release Num 5 downhill to glide. Num 2 brakes.',
         )
       : row(
           'G/V',
-          'Push or ride a sled. Repeat to leave. E for cargo. Steer with the mouse. Release W downhill to glide. S brakes.',
+          'Push or ride a sled. Repeat to leave. E loads cargo or hitches it to a horse. Mouse steers. Release W downhill to glide. S brakes.',
         )) +
     row(
       'Click/C',

@@ -155,7 +155,13 @@ export const designs: Record<Design, Plan> = {
     effect: 'All elves move ' + tune.walkGain * 100 + '% faster.',
     requires: [],
   },
-  sled: bench('Mobility', 'sled', 2, 'Haul 16 items and two riders. Steer downhill.', 'walk'),
+  sled: bench(
+    'Mobility',
+    'sled',
+    2,
+    'Haul 16 items and two riders. Hitch behind a tame horse with E.',
+    'walk',
+  ),
   shoes: {
     family: 'Mobility',
     name: 'Snow shoes',

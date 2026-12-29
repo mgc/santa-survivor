@@ -81,6 +81,7 @@ export type Sled = Vec & {
   vz: number
   riders: string[]
   pusher: string
+  hitched?: true
 }
 export type EnemyKind = 'wolf' | 'bear' | 'minion' | 'santa'
 export type Enemy = Vec & {

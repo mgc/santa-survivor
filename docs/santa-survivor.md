@@ -230,6 +230,8 @@ Swing again to keep cutting or mining. **E** picks up a landed piece. Anyone can
 
 With empty hands, take the last load off away from the workshop or unload straight into the chest nearby. Gear that cannot fit on the shelf stays aboard. Raw materials still unload.
 
+**Horse and sled.** From day three, offer a berry to the horse at Holly Hollow with **E**. Push a sled behind the tame horse and press **E** at the handles or beside the gap to hitch. The front horse rider steers. Both seats on the sled stay available for passengers. The horse waits with the load when the riders get off. Press **E** on foot beside the ropes to unhitch.
+
 ### Dusk is playable
 
 At one minute remaining, the fen lights up and predators enter the valley. **M** shows the map, supplies and orders. When a wisp is missing the guide can send a courier out before dusk. Collected wisps can be saved. Unpicked lights disappear at the bell. Even with a lit star the crew can risk an encounter for another haul.
@@ -372,6 +374,7 @@ Open **Controls** with **H** and use the **Input** dropdown to choose **WASD**, 
 | Swap a belt slot with the hand | 1, 2, 3 | Num 7, 8, 9 |
 | Slap, lift or lower, snatch | F, Q, R | Num +, Num −, Right arrow |
 | Push or release sled, ride or dismount | G, V | Num /, Num * |
+| Hitch or unhitch the sled at the horse | E | Num 6 |
 | Grab or release a cannon rope, fire from behind | E | Num 6 |
 | Set the cannon down for everyone | X | Decimal |
 | Use a tool, attack or help at a station | Left click or C | Same or Left arrow |

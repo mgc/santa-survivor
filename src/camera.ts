@@ -1,6 +1,7 @@
 import { indoors, loftScale, loftX, porchDoor } from './game/interior.ts'
 import { carried } from './game/cannon-body.ts'
 import { saddleDrop } from './game/horse.ts'
+import { hitchedSled } from './game/tow.ts'
 import { draw, bowHeight, maxAngle } from './game/bow.ts'
 import { MathUtils, PerspectiveCamera, Plane, Vector3 } from 'three'
 import { clamp, diff, gap, type Vec } from './game/geometry.ts'
@@ -63,6 +64,7 @@ export class Follow {
   private table = 0
   private hauling = 0
   private riding = 0
+  private towing = 0
   private crosswise = 0
   private passing = 0
   private logging = 0
@@ -88,7 +90,7 @@ export class Follow {
     this.archery = this.tension = 0
     this.counter = this.table = 0
     this.hauling = this.crosswise = 0
-    this.riding = 0
+    this.riding = this.towing = 0
     this.passing = this.placing = this.holdKit = this.logging = 0
   }
   resize(w: number, h: number) {
@@ -134,14 +136,20 @@ export class Follow {
       (p.horse && state?.horse?.motion) ||
       (p.sled && state?.sleds.find((v) => v.id === p.sled)) ||
       p
-    a.x += (focus.x - a.x) * k
-    a.z += (focus.z - a.z) * k
+    // Frame the runner tips and rear seat above the driving controls.
+    // Return to the rider's shoulder for the bow's aiming ray.
+    const sled = state && hitchedSled(state)
+    const towing = !!(p.horse && sled && p.hand?.kind !== 'bow')
+    this.towing += (Number(towing) - this.towing) * (1 - Math.exp(-dt * 6.5))
+    const center = towing ? 0.44 * this.towing : 0
+    a.x += (MathUtils.lerp(focus.x, sled?.x ?? focus.x, center) - a.x) * k
+    a.z += (MathUtils.lerp(focus.z, sled?.z ?? focus.z, center) - a.z) * k
     const support = state && !p.sled && !p.horse ? logRise(state, p) : 0
     // Follow part of the drop so the heels and cape stay above the prompt.
     const seated =
       state && p.id && freezing(state, p.id) ? 1 : p.slip && state ? slipPose(p, state.now).down : 0
     const height = elevation(focus.x, focus.z) + support + (p.y ?? 0) - 0.39 * seated
-    a.y += (height - a.y) * (1 - Math.exp(-dt * 13))
+    a.y += (height - 0.93 * this.towing - a.y) * (1 - Math.exp(-dt * 13))
     let pull = 0
     if (state?.phase === 'waiting' && people.length) {
       const line = (this.lobby ??= new LobbyFrame())
@@ -187,7 +195,7 @@ export class Follow {
       p.horse && state?.horse
         ? MathUtils.smoothstep(Math.cos(yaw - state.horse.motion.yaw), 0.32, 1)
         : 0
-    let extra = this.hauling * 0.923 + this.riding * 0.88 + battle * 2.73
+    let extra = this.hauling * 0.923 + this.riding * 0.88 + this.towing * 2.75 + battle * 2.73
     let layers = 0
     let under = p.id
     // The carrier needs enough headroom for every hat in a stack.
@@ -270,6 +278,10 @@ export class Follow {
       if (weight > Math.abs(pass)) pass = sign * weight
     }
     if (still) {
+      if (sled && state?.horse) {
+        const m = state.horse.motion
+        shoulder({ x: (m.x + sled.x) / 2, z: (m.z + sled.z) / 2 }, 1.7, 2.45)
+      }
       // At pickup range a barrel can fit entirely behind the elf's coat.
       if (state && !p.sled)
         for (const b of state.barrels)
@@ -375,7 +387,8 @@ export class Follow {
       ) +
       zoom * (closeFight ? 0.185 : 0.108) +
       this.hauling * (0.324 + Math.max(0, 0.131 - this.pitch)) +
-      this.riding * alongHorse * 0.151
+      this.riding * alongHorse * 0.151 +
+      this.towing * 0.115
     const overBarrel = MathUtils.lerp(ordinary, Math.max(ordinary, 1.16), this.crosswise)
     const pitch = MathUtils.lerp(
       MathUtils.lerp(overBarrel, Math.max(ordinary, 0.94), this.placing),
@@ -482,7 +495,8 @@ export class Follow {
         Math.min(0.068, extra * 0.012) -
         battle * 0.111 * (1 - tight) +
         this.hauling * 0.148 +
-        this.riding * 0.195,
+        this.riding * 0.195 +
+        this.towing * 0.079,
       -0.27,
       1.464,
     )
