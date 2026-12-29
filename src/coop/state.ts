@@ -1,7 +1,7 @@
 import { Counter } from '@automerge/automerge'
 import { fallWithCannon, newCannon, resting, seatCrew, type Cannon } from '../game/cannon-body.ts'
 import { ingredientIds, type Ingredient } from '../game/items.ts'
-import { newElf, pin, stopAt, type Elf } from '../game/player.ts'
+import { continueFromLobby, newElf, pin, stopAt, type Elf } from '../game/player.ts'
 import { icePose, type IceHole } from '../game/ice.ts'
 import type { Enemy, World } from '../game/world.ts'
 import type { Shift } from '../game/shift.ts'
@@ -470,6 +470,8 @@ export class Projection {
     for (const q of Object.values(w.players)) {
       const prev = s.players[q.id],
         p = (!dawn && prev) || newElf(q.i, q.id, w.day)
+      if (dawn && !first && s.phase === 'waiting' && w.phase === 'working' && w.day === 1)
+        continueFromLobby(p, prev)
       if (
         !dawn &&
         prev &&

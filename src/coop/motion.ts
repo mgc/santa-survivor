@@ -42,6 +42,9 @@ function pose(p: Elf, s: World, sled?: Sled) {
     boostAt,
   } = p
   return {
+    // A reloaded tab can reuse a roaming seat. Explicitly return that elf
+    // to the lineup on peers that still have its previous pose.
+    ...(s.phase === 'waiting' && { roaming: !!p.roaming }),
     // Every peer derives the passengers from the same runner transform.
     ...((p.sled && !p.pushing) || p.horse || attached(s.cannon, p.id)
       ? {}

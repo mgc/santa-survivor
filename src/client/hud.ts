@@ -1,7 +1,7 @@
 import type { GraphicsControl } from '../graphics.ts'
 import { indoors } from '../game/interior.ts'
 import { reservationSeconds } from '../coop/reopen.ts'
-import { keyHint, keyName } from './keys.ts'
+import { keyHint, keyName, layout } from './keys.ts'
 import { Vector3, type Camera } from 'three'
 import { elevation } from '../game/terrain.ts'
 import { spawn } from '../game/yard.ts'
@@ -46,6 +46,12 @@ const morningMs = 10_000
 const guidanceMs = 4000
 const praiseMs = 5500
 
+function seatStatus(q: Elf, me: Elf) {
+  if (q.id === me.id) return q.ready ? 'You · Ready' : 'You'
+  if (!q.connected) return 'Reconnecting…'
+  return q.ready ? 'Ready' : 'Not ready'
+}
+
 function lobbyView(send: Send, camera: Camera) {
   const you = el('#lobby-you')
   const hat = new Vector3()
@@ -73,7 +79,8 @@ function lobbyView(send: Send, camera: Camera) {
     const alone = total < 2
     const pending = preview && !preview.canStart ? preview.check : undefined
     // Only identify a player once their actual seat is known.
-    you.hidden = !!preview || alone
+    you.hidden = !!preview || alone || !!p.roaming
+    el('#santa-letter').hidden = !!p.roaming
     if (!you.hidden) {
       const { x, z } = spawn[p.i]
       hat.set(x, elevation(x, z) + 2.22, z).project(camera)
@@ -128,7 +135,18 @@ function lobbyView(send: Send, camera: Camera) {
     }
     txt(status, title)
     txt(el('#join-hint'), hint)
-    decision.hidden = alone
+    decision.hidden = !!preview
+    const vote = alone ? 'start' : p.ready ? 'cancel' : 'ready up'
+    txt(
+      decision,
+      !p.roaming
+        ? keyHint('WASD to play in the snow · F to slap')
+        : layout === 'Controller'
+          ? 'A to jump · RB to slap · Y to ' + vote
+          : document.pointerLockElement
+            ? 'Enter to ' + vote + ' · Esc for cursor'
+            : keyHint('Drag to look · Space to jump · F to slap'),
+    )
     let action = alone
       ? 'Start'
       : p.ready
@@ -158,16 +176,18 @@ function lobbyView(send: Send, camera: Camera) {
             (list.length === 1 ? ' first' : '') +
             '">' +
             swatch(q) +
-            '<p title="' + q.name + '"><strong>' +
+            '<p title="' +
+            q.name +
+            '"><strong>' +
             q.name +
             '</strong><small>' +
-            (p.id === q.id ? 'You · ' : '') +
-            (!q.connected ? 'Reconnecting…' : q.ready ? 'Ready' : 'Not ready') +
+            seatStatus(q, p) +
             '</small></p>' +
             (q.ready && p.id !== q.id ? icon('tick') : '') +
             (p.id === q.id
               ? '<button id="edit-elf" aria-label="Edit your elf" title="Edit your elf">' +
-                icon('pencil') + '<span>Edit</span></button>'
+                icon('pencil') +
+                '<span>Edit</span></button>'
               : '') +
             '</div>',
         )

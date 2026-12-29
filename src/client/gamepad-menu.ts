@@ -37,6 +37,10 @@ export class PadMenu {
   private direction = ''
   private repeat = 0
 
+  active(root: HTMLElement) {
+    return this.root === root && !!this.focus
+  }
+
   clear() {
     this.focus?.removeAttribute('data-pad-focus')
     this.focus = this.root = undefined

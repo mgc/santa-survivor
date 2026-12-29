@@ -20,7 +20,9 @@ export function canSlap(p: Elf, q: Victim, now: number, s?: World) {
     (!('hp' in q) || q.hp > 0) &&
     (!('explosive' in q) || (q.explodeAt === undefined && q.carrier !== p.id)) &&
     (!('y' in q) || Math.abs(q.y - p.y) < 1.9) &&
-    near(p, q, reach(q), undefined, s)
+    (s?.phase === 'waiting'
+      ? 'name' in q && dist(p, q) <= reach(q) && clear(p, q, undefined, s)
+      : near(p, q, reach(q), undefined, s))
   )
 }
 
@@ -33,6 +35,12 @@ export function slapTarget(p: Elf, s: World, now = s.now) {
 }
 export function swing(p: Elf, s: World, expected?: number) {
   const q = slapTarget(p, s)
+  // Let an elf try out the mitten even before their first friend arrives.
+  if (!q && s.phase === 'waiting' && (!p.swingAt || s.now - p.swingAt >= tune.cooldown)) {
+    p.swingAt = s.now
+    p.face = p.aim = p.yaw
+    return
+  }
   if (!q || (expected !== undefined && q.id !== expected)) return
   p.swingAt = s.now
   p.aim = bearing(p, q)
@@ -73,6 +81,12 @@ export function impact(p: Elf, id: string | number | undefined, s: World) {
     flash(s, 'glance', q, p, { victimId: p.id })
   } else if ('hp' in q) {
     if (!q.connected || Math.abs(q.y - p.y) >= 1.9) return
+    // Carry the reaction on the attacker's motion stream. A playful hit
+    // never writes to the other player's seat or the saved game.
+    if (s.phase === 'waiting') {
+      p.activity = { kind: 'slap', at: s.now, victim: q.id }
+      return
+    }
     q.hitAt = s.now
     releaseHand(s, q, p)
     lower(s, q)

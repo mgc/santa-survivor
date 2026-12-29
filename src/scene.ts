@@ -231,6 +231,8 @@ export async function build(
         render(loft.kitchenScene, lens)
         return null
       }
+      const waiting = s.phase === 'waiting'
+      if (waiting && !emptyLobby) people = lobbyPortrait(people, camera.lobbyEye)
       fx.update(s, people, now, dt, camera)
       powderFX.update(s, now, camera)
       // Render the loft through its own lens. Leave the chase camera and
@@ -242,15 +244,9 @@ export async function build(
       }
       if (s.phase === 'vacation') return vacation(s, people, age, camera)
       const { cinema, actors: cast } = endings(s, people, age, camera)
-      const waiting = s.phase === 'waiting'
       const actors = emptyLobby
         ? []
-        : arrivals.update(
-            s,
-            waiting ? lobbyPortrait(people, camera.lobbyEye) : cast,
-            dt,
-            reducedMotion.matches,
-          )
+        : arrivals.update(s, waiting ? people : cast, dt, reducedMotion.matches)
       // The yard still needs its light and camera target before the
       // first elf appears through the cloud.
       const me = s.phase === 'defeat' ? actors[0] : people[0]
@@ -302,13 +298,13 @@ export async function build(
           actors,
           item,
           s.phase === 'freedom' ? age : null,
-          live(s) ? trail.stamp : undefined,
+          live(s) || (waiting && p.roaming) ? trail.stamp : undefined,
           s.owned.includes('shoes'),
           p.horse ? horse.body : p.sled ? props.runner(p.sled) : undefined,
           s.phase === 'defeat' ? age : undefined,
           s.phase === 'working' && s.fold?.owner === p.id ? s.fold : undefined,
           toss?.releaseAt,
-          waiting,
+          waiting && !p.roaming,
           logLift,
           item?.kind === 'bow' ? (releasedArrow(s, p, now) ?? launch(s, p, now)) : undefined,
           item?.kind === 'shotgun' && now - p.fireAt < 380
@@ -321,7 +317,8 @@ export async function build(
         rig.wear(crownFor(s, p), cinema ? Infinity : now)
         if (item && item.kind !== 'bow') props.inHand(item, rig.load)
       }
-      if (live(s) || s.blood.length) trail.update(s, now, dt)
+      if (live(s) || (waiting && people.some((p) => p.roaming)) || s.blood.length)
+        trail.update(s, now, dt)
       props.finish()
       m.shadows.render(renderer)
       if (!low) m.mirror.render(renderer, camera)

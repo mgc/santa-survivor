@@ -30,6 +30,7 @@ import { isDifficulty } from './difficulty.ts'
 import { walk } from './movement.ts'
 import { weapons } from './items.ts'
 import {
+  continueFromLobby,
   newElf,
   keys,
   playRecorder,
@@ -228,6 +229,11 @@ export class Shift {
     stockYard(fresh, crewSize)
     this.frozenAt = 0
     this.morning(true)
+    if (s.phase === 'waiting')
+      for (const p of Object.values(fresh.players)) {
+        continueFromLobby(p, s.players[p.id])
+        if (p.connected) this.pads.get(p.id)!.yaw = p.yaw
+      }
   }
 
   private stand() {
@@ -374,6 +380,15 @@ export class Shift {
       this.checkReady()
       return
     }
+    if (s.phase === 'waiting') {
+      // Each owner resolves only their own mitten contact, even on a host.
+      for (const [id, u] of this.pads) {
+        if (this.localSeat && this.localSeat !== id) continue
+        const p = s.players[id]
+        if (p.impactAt && now >= p.impactAt) impact(p, u.victim, s)
+      }
+      return
+    }
     if (!live(s)) return
     if (this.coordinator && s.horse && (s.phase !== 'working' || now < s.deadline)) settleHorse(s)
     if (this.coordinator && s.cannon) {
@@ -484,7 +499,7 @@ export class Shift {
     const u = this.accept(id, m)
     if (
       !u ||
-      !live(this.s) ||
+      (!live(this.s) && this.s.phase !== 'waiting') ||
       !Number.isFinite(now) ||
       now < this.s.now ||
       (now >= this.s.deadline && this.s.phase === 'working') ||
@@ -493,6 +508,7 @@ export class Shift {
     )
       return
     const p = this.s.players[id]
+    if (this.s.phase === 'waiting') p.roaming = true
     // A keyup can arrive in the tick that completes the hold. Credit time
     // already held, but never bridge a gap in the input stream.
     if (
@@ -550,11 +566,15 @@ export class Shift {
       }
       return
     }
+    if (s.phase === 'waiting') {
+      if (m.key !== 'f' && m.key !== 'jump') return
+      p.roaming = true
+    }
     if (m.key === 'buy' || m.key === 'undo') return edit(s, p, m.choice, m.key === 'undo', m.price)
     if (m.key !== 'click' || m.choice !== undefined || (u.queued && 'slap' in u.queued))
       u.queued = undefined
     if (
-      !live(s) ||
+      (!live(s) && s.phase !== 'waiting') ||
       !p.hp ||
       (p.knock && now < p.knock.at + tune.knockTime) ||
       trapped(p, now) ||
@@ -706,11 +726,13 @@ export class Shift {
     this.advance(now)
     if (this.localSeat && this.s.phase !== 'snowflake') this.checkReady()
     const s = this.s
-    if (!live(s)) return
+    const waiting = s.phase === 'waiting'
+    if (!live(s) && !waiting) return
     const players = online(s)
     for (const [id, u] of this.pads) {
       if (this.localSeat && this.localSeat !== id) continue
       const p = s.players[id]
+      if (waiting && !p.roaming) continue
       p.ack = u.seq
       if (now - u.at > tune.inputTimeout) {
         u.x = u.z = 0
@@ -718,12 +740,14 @@ export class Shift {
       }
       const wasUp = !p.slip
       walk(p, u, 1 / tune.hz, players, s)
+      if (waiting) continue
       if (wasUp && p.slip) {
         u.pending = u.queued = undefined
         lower(s, p)
       }
       if (p.drawing) trackCrow(s, p)
     }
+    if (waiting) return
     if (s.cannon) {
       if (this.coordinator) moveCannon(s, this.pads)
       seatCrew(s)

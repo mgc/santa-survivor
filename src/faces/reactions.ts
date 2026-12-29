@@ -110,7 +110,15 @@ function respond(start: number, random: () => number) {
   let work: ReturnType<typeof station>
   let kill = 0
   return (s: World, p: Elf, people: Elf[], now: number): Cue => {
-    if (s.phase === 'waiting') return waiting(now)
+    if (s.phase === 'waiting') {
+      if (
+        recent(p.hitAt, now, 345) &&
+        people.some((q) => q.activity?.kind === 'slap' && q.activity.victim === p.id)
+      )
+        return { name: 'Alarm', tip: -0.16, roll: 0.21 }
+      if (p.roaming && recent(p.swingAt, now, 390)) return { name: 'Grin', tip: 0.062 }
+      return waiting(now)
+    }
     if (s.phase === 'freedom' || s.drill === 'won') return { name: 'Grin', tip: 0.115, roll: 0.063 }
     if ((live(s) || s.phase === 'defeat') && freezing(s, p.id)) {
       const age = now - p.hitAt
@@ -201,7 +209,7 @@ export function reactions(random: () => number = Math.random) {
     const dt = clamp((now - last) * 0.001, 0, 0.16)
     last = now
     const cue = decide(s, p, people, now)
-    const waiting = s.phase === 'waiting'
+    const waiting = s.phase === 'waiting' && !p.roaming
     const rate = (k: number) => (reset ? 1 : 1 - Math.exp(-dt * k))
     const faceSpeed = rate(waiting ? 5 : cue.name === 'Alarm' ? 26 : 14)
     frame.name = cue.name

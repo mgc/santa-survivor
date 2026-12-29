@@ -26,7 +26,7 @@ All six heads were built locally. No project files went to a generation service,
 
 ![Six elves face the camera between Santa’s letter and the roster](../evidence/characters/lobby-6.jpg)
 
-The [solo view](../evidence/characters/lobby-1.jpg) keeps the original cabin, sun and workshop in frame. The camera moves back a little as [a friend joins](../evidence/characters/lobby-2.jpg), then higher and farther back as more elves arrive. Compare [the original six-player view](../evidence/characters/lobby-before.jpg) or [watch the camera move](../evidence/characters/waiting.mp4). The elves face the initial camera and gather in a shallow arc around your spawn. You can still orbit them. The menu, letter, gameplay positions and camera after the shift starts are unchanged.
+The [solo view](../evidence/characters/lobby-1.jpg) keeps the original cabin, sun and workshop in frame. The camera moves back a little as [a friend joins](../evidence/characters/lobby-2.jpg), then higher and farther back as more elves arrive. Compare [the original six-player view](../evidence/characters/lobby-before.jpg) or [watch the camera move](../evidence/characters/waiting.mp4). The elves face the initial camera and gather in a shallow arc around your spawn. Move, slap or turn the camera to leave the portrait and play in the snow. This moves your camera into the usual chase view. Friends who stay in the lineup keep their group view.
 
 | Situation | What the player sees |
 | --- | --- |

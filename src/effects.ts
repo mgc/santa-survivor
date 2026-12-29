@@ -271,6 +271,11 @@ export function effects(s: T.Scene) {
         else if (ready > (events.get('ready') ?? ready)) sounds.play('chime', 0.105, 1.37)
         events.set('seats', seats)
         events.set('ready', ready)
+        for (const p of people) {
+          if (now - p.hitAt >= 510 || !changed('hit' + p.i, p.hitAt)) continue
+          sounds.play('slap', 0.62 * close(p), 1.08, pan(p))
+          burst(p.x, elevation(p.x, p.z) + p.y + 1.39, p.z, 34, 1.96)
+        }
       }
       if (outside) {
         // Rare details move between the trees, with a different recording

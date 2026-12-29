@@ -14,6 +14,8 @@ export type Elf = Vec & {
   i: number
   name: string
   profile?: Profile
+  // Leaves the lineup on first input. Shared with poses only, never a vote.
+  roaming?: boolean
   connected: boolean
   ready: boolean
   ack: number
@@ -34,7 +36,9 @@ export type Elf = Vec & {
   slip: { at: number; riseAt?: number; water?: Vec } | null
   iceExit: (Vec & { at: number }) | null
   // Short-lived cues follow player motion and never affect an interaction timer.
-  activity?: { at: number; kind: 'deliver' | 'work' | 'blocked' }
+  activity?:
+    | { at: number; kind: 'deliver' | 'work' | 'blocked' }
+    | { at: number; kind: 'slap'; victim: string }
   useAt: number
   useCue: 'handle' | 'wisp' | 'wrap' | 'door' | 'bite' | 'freeze' | 'cook' | null
   swingAt: number
@@ -213,6 +217,14 @@ export function spawnYaw(at: Vec, day = 1) {
   const dx = at.x - spawn[0].x
   const focus = 2.91 + (day === 1 && dx > 0 ? 0.6 : 0.224) * dx
   return Math.atan2(focus - at.x, at.z + 6)
+}
+
+// The new shift owns its inventory, health and action timers. A player who
+// was already out on the snow keeps just their motion through the handoff.
+export function continueFromLobby(p: Elf, previous?: Elf) {
+  if (!previous?.connected || !previous.roaming) return
+  const { x, y, z, vx, vy, vz, face, yaw } = previous
+  Object.assign(p, { x, y, z, vx, vy, vz, face, yaw })
 }
 
 export function newElf(i: number, id = String(i), day = 1): Elf {

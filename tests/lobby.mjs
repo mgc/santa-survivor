@@ -2,7 +2,7 @@ import { browserGame } from './browser-game.mjs'
 import sharp from 'sharp'
 // Hold real requests at two points during boot, then listen to the actual
 // Web Audio outputs under both Chromium autoplay policies.
-import { agree, assert, driver, fit, key, phase, shot, until } from './driver.mjs'
+import { agree, assert, dist, driver, fit, key, phase, shot, until } from './driver.mjs'
 
 const game = await browserGame()
 const models = Promise.withResolvers()
@@ -184,6 +184,63 @@ async function checkSolo() {
     await d.browser.close()
   }
 }
+async function checkSnow() {
+  const d = await driver(game)
+  try {
+    const [host, guest] = await d.pair()
+    const { page } = guest
+    const start = { ...guest.p }
+    const other = { ...host.p }
+    await page.waitForSelector('#lobby-you:visible')
+    await page.keyboard.press('f')
+    await agree(d.crew, (p) => p.s.players[guest.id].activity?.victim === host.id)
+    assert(!guest.p.ready && !host.p.ready)
+    assert(!host.p.roaming)
+    assert.equal(host.p.hitAt, 0)
+    assert.equal(host.p.hp, other.hp)
+    assert(await host.page.isVisible('#lobby-you'))
+    assert(await page.isHidden('#lobby-you'))
+    await page.mouse.move(490, 391)
+    await page.mouse.down()
+    await page.mouse.move(548, 358, { steps: 5 })
+    await page.mouse.up()
+    await until(() => Math.abs(start.yaw - guest.p.yaw) > 0.1)
+    await page.keyboard.down('w')
+    await until(() => dist(start, guest.p) > 2)
+    await page.keyboard.press('Space')
+    await until(() => guest.p.y > 0.2)
+    await page.keyboard.up('w')
+    await until(() => !guest.p.y && !guest.p.vx && !guest.p.vz)
+    await until(() => dist(host.s.players[guest.id], guest.p) < 0.02)
+    assert.equal(dist(other, host.p), 0)
+    assert.equal(host.s.phase, 'waiting')
+    assert.equal(host.s.deadline, 0)
+    await shot(guest, 'playing-in-snow')
+    await page.mouse.click(530, 347)
+    await page.waitForFunction(() => !!document.pointerLockElement)
+    await page.keyboard.press('Enter')
+    await agree(d.crew, (p) => p.s.players[guest.id].ready)
+    await page.keyboard.press('Escape')
+    await page.waitForFunction(() => !document.pointerLockElement)
+    const ready = { ...guest.p }
+    await page.keyboard.down('d')
+    await until(() => dist(guest.p, ready) > 1)
+    await page.keyboard.up('d')
+    await until(() => !guest.p.vx && !guest.p.vz)
+    await host.page.click('[data-difficulty=hard]')
+    await agree(d.crew, (p) => p.s.difficulty === 'hard' && p.s.players[guest.id].ready)
+    const before = { ...guest.p }
+    await host.page.click('#ready')
+    await phase(d.crew, 'working')
+    await agree(d.crew, (p) => dist(p.s.players[guest.id], before) < 0.03)
+    assert.equal(guest.p.yaw, before.yaw)
+    assert(!guest.p.roaming && !guest.p.activity && !guest.p.swingAt)
+    assert.deepEqual(d.errors, [])
+    console.log('✓ Walk, look, jump and slap before Ready. Day one starts where the guest stopped.')
+  } finally {
+    await d.browser.close()
+  }
+}
 async function checkFullLobby() {
   const d = await driver(game)
   const friends = []
@@ -225,6 +282,7 @@ async function checkFullLobby() {
 try {
   await checkSolo()
   await checkLobby()
+  await checkSnow()
   await checkFullLobby()
   const d = await driver(game, {
     audio: true,

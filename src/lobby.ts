@@ -2,16 +2,23 @@ import { bearing, type Vec } from './game/geometry.ts'
 import type { Elf } from './game/player.ts'
 import { spawn } from './game/yard.ts'
 
-// A seat has the same footprint in every view. Only the facing direction
-// changes for the portrait. Dragging the camera doesn't spin the crew.
+// A player leaves the lineup independently of their ready vote. Keep
+// untouched seats facing the original lens when a friend runs past.
 export function lobbyPortrait(people: Elf[], eye: Vec) {
   const [me, ...guests] = people
   guests.sort((a, b) => a.i - b.i)
-  return [me, ...guests].map((p) => {
+  const cast = [me, ...guests].map((p) => {
+    if (p.roaming) return { ...p }
     const at = spawn[p.i]
     const face = bearing(at, eye)
     return { ...p, ...at, face, aim: face }
   })
+  for (const { activity } of cast) {
+    if (activity?.kind !== 'slap') continue
+    const friend = cast.find((p) => p.id === activity.victim)
+    if (friend) friend.hitAt = Math.max(friend.hitAt, activity.at)
+  }
+  return cast
 }
 
 // Ease the center and distance together, even when a second guest joins

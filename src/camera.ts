@@ -114,6 +114,10 @@ export class Follow {
     immediateLobby = false,
   ) {
     const c = this.camera
+    // Reuse the opening dolly on the local player's first move. The other
+    // clients stay on their own group camera until they take control.
+    if (this.lobby && state?.phase === 'waiting' && p.roaming)
+      this.reset({ ...p, yaw: this.homeYaw }, true)
     let { anchor: a, yaw } = this
     if (indoors(p)) {
       // Frame the whole room in landscape. For a tall screen, follow the
@@ -152,7 +156,7 @@ export class Follow {
     const height = elevation(focus.x, focus.z) + support + (p.y ?? 0) - 0.39 * seated
     a.y += (height - a.y) * (1 - Math.exp(-dt * 13))
     let pull = 0
-    if (state?.phase === 'waiting' && people.length) {
+    if (state?.phase === 'waiting' && !p.roaming && people.length) {
       const line = (this.lobby ??= new LobbyFrame())
       line.update(people, dt, immediateLobby)
       const x = line.x.value,

@@ -1,0 +1,253 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { Follow } from '../src/camera.ts'
+import { Prediction } from '../src/client/prediction.ts'
+import { beforeStep, MotionStream } from '../src/coop/motion.ts'
+import { createDoc, Projection } from '../src/coop/state.ts'
+import { dist } from '../src/game/geometry.ts'
+import { newElf, type Action } from '../src/game/player.ts'
+import { Shift } from '../src/game/shift.ts'
+import { tune } from '../src/game/rules.ts'
+import { spawn } from '../src/game/yard.ts'
+import { lobbyPortrait } from '../src/lobby.ts'
+import { replica } from './replica.ts'
+
+function lobby(count = 2) {
+  const g = new Shift(409)
+  const people = Array.from({ length: count }, (_, i) => g.join(String(i), 10_000))
+  let seq = 0
+  function press(i: number, key: Action['key'], extra?: Partial<Action>) {
+    g.press(String(i), { key, seq: ++seq, yaw: 0, round: g.s.round, ...extra }, g.s.now)
+  }
+  function move(i: number, x: number, z: number, steps: number) {
+    for (let j = 0; j < steps; j++) {
+      const now = g.s.now + 1000 / tune.hz
+      g.input(String(i), { x, z, yaw: 0, seq: ++seq, round: g.s.round }, now)
+      g.step(now)
+    }
+  }
+  return { g, people, press, move }
+}
+
+test('An unready elf can walk, jump and swing alone. The clock and workshop wait for Start', () => {
+  const {
+    g,
+    people: [a],
+    press,
+    move,
+  } = lobby(1)
+  const doc = replica(g)
+  const initial = structuredClone(g.s.patches)
+  move(0, 1, 0, 18)
+  assert(dist(a, spawn[0]) > 2)
+  assert(a.roaming && !a.ready)
+  press(0, 'jump')
+  move(0, 0, 0, 4)
+  assert(a.y > 0)
+  press(0, 'f')
+  assert.equal(a.swingAt, g.s.now)
+  assert.equal(a.impactAt, 0)
+  for (const key of ['e', 'x', 'lift', 'snatch', 'click', 'dodge', 'push', 'ride'] as const)
+    press(0, key)
+  // Release on lost key-up, even if the client disappears or the tab stalls.
+  move(0, -1, 0, 3)
+  g.advance(g.s.now + tune.inputTimeout + 1)
+  for (let n = 0; n < tune.hz; n++) g.step(g.s.now + 1000 / tune.hz)
+  assert.equal(a.y, 0)
+  assert.equal(a.vx, 0)
+  assert.equal(a.vz, 0)
+  g.advance(g.s.now + 30 * 60_000)
+  assert.equal(g.s.phase, 'waiting')
+  assert.equal(g.s.deadline, 0)
+  assert.equal(g.s.orders.length, 0)
+  assert.deepEqual(g.s.patches, initial)
+  assert.equal(a.hand, null)
+  assert.equal(g.s.enemies.length, 0)
+  doc.sync()
+  assert.equal(doc.commits, 0)
+  press(0, 'solo')
+  assert.equal(g.s.phase, 'working')
+  assert.equal(dist(a, g.s.players[0]), 0)
+  assert.equal(g.s.players[0].swingAt, 0)
+  assert.equal(g.s.players[0].roaming, undefined)
+})
+
+test('A mitten hit is a shared pose. It affects neither the victim nor the game document', () => {
+  const {
+    g,
+    people: [a, b],
+    press,
+  } = lobby()
+  const doc = replica(g)
+  const viewer = new Shift()
+  new Projection().read(viewer, createDoc(g, a.id), g.s.now, true)
+  const before = beforeStep(g.s)
+  const stream = new MotionStream()
+  const original = structuredClone(b)
+  press(0, 'f')
+  const swing = a.swingAt
+  assert.equal(a.impactAt, swing + tune.windup)
+  g.step(swing + tune.windup - 1)
+  assert(!a.activity)
+  g.step(swing + tune.windup)
+  assert.deepEqual(b, original)
+  const packet = stream.frame(g, a.id, before)!
+  stream.receive(viewer, packet, a.id)
+  const actors = lobbyPortrait(Object.values(viewer.s.players), { x: 2, z: 25 })
+  assert.equal(actors[1].hitAt, g.s.now)
+  assert.equal(viewer.s.players[b.id].hitAt, 0)
+  assert(actors[0].roaming && !actors[1].roaming)
+  press(0, 'f')
+  assert.equal(a.swingAt, swing)
+  doc.sync()
+  assert.equal(doc.commits, 0)
+  assert.deepEqual(doc.join().players[b.id], original)
+})
+
+test('A missed slap stays a miss. Leaving, returning and canceling Ready leave the shift paused', () => {
+  const {
+    g,
+    people: [a, b],
+    press,
+    move,
+  } = lobby(3)
+  press(1, 'ready')
+  press(0, 'f')
+  g.disconnect(b.id, g.s.now)
+  g.step(g.s.now + tune.windup)
+  assert(!a.activity)
+  assert.equal(a.impactAt, 0)
+  g.join(b.id)
+  assert(!b.ready)
+  move(1, 0, -1, 12)
+  press(1, 'ready')
+  press(2, 'difficulty', { choice: 'hard' })
+  move(1, 0, 1, 6)
+  assert(b.roaming && b.ready)
+  press(1, 'ready')
+  assert(!b.ready && b.roaming)
+  assert.equal(g.s.phase, 'waiting')
+  assert.equal(g.s.difficulty, 'hard')
+})
+
+test('Reloading a roaming seat returns it to the lineup on the other screens', () => {
+  const {
+    g,
+    people: [host, guest],
+    move,
+  } = lobby()
+  const observer = new Shift()
+  const saved = createDoc(g, host.id)
+  new Projection().read(observer, saved, g.s.now, true)
+  const receiver = new MotionStream()
+  const prediction = new Prediction(observer.s.players[host.id])
+  const view = (source: Shift) => {
+    const packet = new MotionStream().frame(source, guest.id, beforeStep(source.s))!
+    receiver.receive(observer, packet, host.id)
+    prediction.reconcile(observer.s.players[host.id], observer.s)
+    prediction.advance({ x: 0, z: 0, yaw: 0 }, 1 / 60)
+    return prediction.remotes.get(guest.id)!
+  }
+  move(1, 0, 1, 20)
+  assert(view(g).roaming)
+  receiver.forget(guest.id)
+  const fresh = new Shift()
+  new Projection().read(fresh, saved, g.s.now, true)
+  const guestView = view(fresh)
+  assert(!observer.s.players[guest.id].roaming)
+  assert(!guestView.roaming)
+  assert.equal(dist(guestView, spawn[guest.i]), 0)
+})
+
+test('The final Ready carries motion but no stale attacks into day one for both replicas', () => {
+  const {
+    g,
+    people: [a, b],
+    press,
+    move,
+  } = lobby()
+  const doc = replica(g)
+  const remote = doc.sync()
+  move(0, 0, -1, 17)
+  move(1, 1, 0, 12)
+  Object.assign(remote.players[0], a)
+  Object.assign(remote.players[1], b)
+  press(0, 'ready')
+  doc.sync()
+  press(1, 'jump')
+  move(1, 0, -1, 4)
+  press(1, 'f')
+  assert(b.y > 0 && b.swingAt)
+  // The first player also coasts while the second one jumps.
+  for (const p of [a, b]) Object.assign(remote.players[p.id], p)
+  press(1, 'ready')
+  for (const next of [g.s, doc.sync()]) {
+    assert.equal(next.phase, 'working')
+    for (const prev of [a, b]) {
+      const p = next.players[prev.id]
+      assert.equal(dist(p, prev), 0)
+      assert.equal(p.y, prev.y)
+      assert.equal(p.vy, prev.vy)
+      assert(!p.roaming && !p.ready && !p.swingAt && !p.impactAt && !p.activity)
+    }
+  }
+  const x = g.s.players[0].x
+  press(0, 'f', { round: 0 })
+  g.input(a.id, { seq: 512, round: 0, x: 1, z: 0, yaw: 0 }, g.s.now)
+  g.step(g.s.now + 35)
+  assert.equal(g.s.players[0].x, x)
+  assert.equal(g.s.players[0].swingAt, 0)
+})
+
+test('Only the driver leaves the group lens, smoothly, even in the tenth seat', () => {
+  for (const index of [0, 1, 9]) {
+    const { g, people } = lobby(10)
+    const me = people[index]
+    const guest = people[(index + 1) % 10]
+    const camera = new Follow()
+    camera.reset(me)
+    camera.resize(1280, 720)
+    const advance = (dt = 1 / 60) => camera.update(me, dt, people, undefined, g.s)
+    advance()
+    const start = camera.camera.position.clone()
+    guest.roaming = true
+    guest.x += 12
+    guest.z -= 6
+    advance()
+    assert(start.distanceTo(camera.camera.position) < 0.0001)
+    me.roaming = true
+    advance()
+    assert(start.distanceTo(camera.camera.position) < 0.02)
+    const chase = new Follow()
+    chase.reset(me)
+    chase.resize(1280, 720)
+    for (let i = 0; i < 132; i++) {
+      me.z -= 0.045
+      advance()
+      chase.update(me, 1 / 60, people)
+    }
+    assert(camera.camera.position.distanceTo(chase.camera.position) < 0.001)
+  }
+})
+
+test('Prediction only moves an elf under local control, and ignores stale round input', () => {
+  const {
+    g,
+    people: [me],
+  } = lobby()
+  const prediction = new Prediction(me)
+  prediction.reconcile(me, g.s)
+  const input = { x: 1, z: 0, yaw: 0, round: g.s.round, seq: 1 }
+  prediction.advance(input, 1 / 30)
+  assert.equal(dist(me, prediction.local), 0)
+  me.roaming = true
+  prediction.sent(input)
+  prediction.reconcile(me, g.s)
+  const x = prediction.local.x
+  assert(x > me.x)
+  prediction.advance(input, 1 / 30)
+  assert(prediction.local.x > x)
+  const next = newElf(me.i)
+  prediction.reconcile(next, { ...g.s, round: 1, phase: 'working' })
+  assert.equal(dist(next, prediction.local), 0)
+})
