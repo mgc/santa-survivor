@@ -1,0 +1,100 @@
+import assert from 'node:assert/strict'
+import { buyBlock } from '../src/game/designs.ts'
+import type { Difficulty } from '../src/game/difficulty.ts'
+import { target } from '../src/game/interaction.ts'
+import { bed, doorstep, indoors, porchDoor } from '../src/game/interior.ts'
+import { isToy } from '../src/game/items.ts'
+import { demand, unmade } from '../src/game/orders.ts'
+import { budget } from '../src/game/planner.ts'
+import { tune } from '../src/game/rules.ts'
+import { mill, wrap, tree } from '../src/game/yard.ts'
+import { Expedition, plans, seconds } from './expedition.ts'
+
+const total = (counts: Record<string, number>) => Object.values(counts).reduce((a, b) => a + b, 0)
+
+// No helper to run the chute. Queue a wooden order, gather one load
+// while it runs, then wrap and stage any completed toys before leaving.
+function* work(e: Expedition) {
+  const { s, a } = e.t
+  if (s.day > 1) yield* e.tool('a', 'axe')
+  const jobs = unmade(s)
+  assert.equal(jobs.robot + jobs.console + jobs.bird, 0)
+  const { materials } = budget(s, [])
+  const need = {
+    wood: Math.max(0, materials.wood - s.stock.wood),
+    berry: Math.max(0, materials.berry - s.stock.berry),
+  }
+  yield* e.station('a', mill)
+  for (const k of ['car', 'train'] as const)
+    if (jobs[k]) yield* e.press('a', 'queue', { choice: k, qty: jobs[k] }, mill)
+  while (total(demand(s.orders))) {
+    if (!s.mill.output.length && total(need)) {
+      // Bring at least one load of wood before collecting train berries.
+      const berry =
+        need.berry &&
+        (!need.wood ||
+          s.stock.wood >= 2 ||
+          (need.wood < materials.wood && !s.stock.berry && jobs.train))
+      const k = berry ? 'berry' : 'wood'
+      const n = Math.min(tune.capacity, need[k])
+      yield* e.gather('a', k, n, k === 'wood' && s.day > 1)
+      need[k] -= n
+      continue
+    }
+    yield* e.station('a', mill)
+    while (!s.mill.output.length) yield
+    yield* e.press('a', 'e', {}, mill)
+    const toy = a.hand
+    assert(isToy(toy))
+    yield* e.station('a', wrap)
+    if (s.owned.includes('bag')) yield* e.press('a', 'wrap', { choice: 'bag' }, wrap)
+    else yield* e.press('a', 'e', {}, wrap)
+    while (!toy.wrap) yield
+    if (s.fold) {
+      yield* e.station('a', wrap)
+      yield* e.press('a', 'e', {}, wrap)
+    }
+    yield* e.station('a', tree)
+    yield* e.press('a', 'e', {}, tree)
+  }
+}
+
+export function soloRun(seed: number, difficulty: Difficulty, earlyBed: boolean) {
+  const e = new Expedition(1, seed, 'wooden', difficulty, 12)
+  const { t } = e
+  t.ok('a', 'solo')
+  const { s } = e
+  const days = []
+  for (let day = 1; day <= 12; day++) {
+    assert.equal(s.phase, 'working')
+    const due = total(demand(s.orders))
+    e.run(work(e))
+    assert.equal(total(demand(s.orders)), 0)
+    const finalParcel = seconds(s.now - s.started)
+    if (earlyBed && day < s.days && s.deadline - s.now > 13_000) {
+      e.run(e.go('a', doorstep, porchDoor))
+      e.run(e.press('a', 'e', {}, porchDoor))
+      assert(indoors(t.a))
+      e.run(e.go('a', { x: bed.x, z: bed.z + 0.7 }, bed))
+      assert.equal(target(t.a, s)?.kind, 'bed')
+      t.ok('a', 'e')
+      assert(s.bedtime)
+    }
+    days.push({ day, due, finalParcel, slept: s.bedtime })
+    e.waitForBell()
+    if (e.s.phase === 'defeat') break
+    t.reveal()
+    if (e.s.phase === 'snowflake') {
+      for (const d of plans.wooden) {
+        if (s.owned.includes(d)) continue
+        if (buyBlock(s, d)) break
+        t.ok('a', 'buy', { choice: d })
+      }
+      t.advance(90_000)
+      t.unanimous()
+    }
+  }
+  assert.deepEqual(e.errors, [])
+  if (earlyBed) assert.equal(s.phase, 'vacation')
+  return { seed, difficulty, earlyBed, days, outcome: s.phase }
+}

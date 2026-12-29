@@ -130,7 +130,11 @@ function available(p: Patch, s: World) {
 
 function extraTimber(s: World, crew: number) {
   const canSaw = crew >= 2 && Object.keys(s.saws).length > 0
-  return grove.filter(({ p }) => s.patches[p.id] && (canSaw || s.timber[p.id]?.fall))
+  // An axe crew can keep working an existing log before a second
+  // redwood needs a partner. Keep nearer trees first within each group.
+  return grove
+    .filter(({ p }) => s.patches[p.id] && (canSaw || s.timber[p.id]?.fall))
+    .sort((a, b) => Number(!!s.timber[b.p.id]?.fall) - Number(!!s.timber[a.p.id]?.fall))
 }
 function timberSupply(s: World, crew: number, looseWood: number) {
   const extra = canRequireExtraWood(s)
@@ -386,14 +390,20 @@ function handGoal(world: World, crew: number, requested: number, oneFamily: bool
 // for the last two shifts. This is a preference, never a hard resource cap.
 function woodAllowance(s: World, crew: number) {
   if (s.days === 5 || s.day < 3 || crew < 2) return Infinity
-  const { wood, extra } = timberSupply(s, crew, looseSupplies(s).portable.wood)
+  const { wood, extra, trees } = timberSupply(s, crew, looseSupplies(s).portable.wood)
+  // An uncut redwood is a way to cover a shortfall. Simply owning a saw
+  // shouldn't turn every remaining bird into another two-log delivery.
+  const standing = trees.reduce((n, { p }) => n + (s.timber[p.id]?.fall ? 0 : s.patches[p.id]), 0)
   const owed = budget(s, [], crew).materials.wood
   const remaining = s.days - s.day + 1
   // Allow two four-stick loads per elf on Hard, up to six wood for the
   // workshop. This spreads work across days while the budget checks real
   // supplies and travel, including any redwoods reachable with a saw.
   const reserve = extra ? Math.min(6, 2 * crew) : 0
-  return owed + 2 * Math.ceil(Math.max(0, wood + reserve - owed) / (2 * remaining))
+  const available = Math.max(0, wood - standing + reserve - owed)
+  // With no later shift to borrow from, rounding up an odd supply to
+  // the next car would add a seventh conversion at the very last bell.
+  return owed + (remaining === 1 ? available : 2 * Math.ceil(available / (2 * remaining)))
 }
 
 export function offer(s: World, roll: () => number, crew = online(s).length): Order[] {

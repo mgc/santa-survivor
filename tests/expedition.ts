@@ -320,7 +320,7 @@ export class Expedition {
     for (const p of points) yield* this.go(id, p, p, tolerance)
   }
 
-  approach(id: string, site: Patch, pickup = false) {
+  approach(id: string, site: Patch, retry = false) {
     const p = this.s.players[id]
     const spots = Array.from({ length: 16 }, (_, i) => {
       const dir = forward((i * Math.PI) / 8)
@@ -330,17 +330,13 @@ export class Expedition {
       .filter((q) => site.item !== 'wisp' || dist(q, pond) >= pond.r + 0.85)
       .filter((q) => free(q, 0.48, this.s) && clear(q, site, site.id, this.s))
       .filter((q) => {
-        const facing = { ...p, ...q, yaw: bearing(q, site) }
-        if (pickup) {
-          const prompt = target(facing, this.s)
-          return prompt?.kind === 'gather' && prompt.patch?.id === site.id
-        }
         if (!this.s.timber[site.id]?.fall) return true
+        const facing = { ...p, ...q, yaw: bearing(q, site) }
         return toolSite(facing, target(facing, this.s)) === site.id
       })
       .sort((a, b) => {
         const gap = (v: Vec) => Math.min(...this.s.dropped.map((d) => dist(v, d)))
-        return (pickup && gap(b) - gap(a)) || dist(a, p) - dist(b, p)
+        return (retry && gap(b) - gap(a)) || dist(a, p) - dist(b, p)
       })
     assert(spots.length, site.id + ' has no reachable pickup')
     // After a gate fight the nearest approach to a pile can offer wolf
@@ -737,10 +733,16 @@ export class Expedition {
   *deliver(toy: Toy): Script {
     const s = this.s,
       b = this.t.b
-    yield* this.station('b', wrap)
-    const paper = s.owned.includes('ribbon') ? 'ribbon' : s.owned.includes('bag') ? 'bag' : 'basic'
-    if (paper === 'basic') yield* this.press('b', 'e', {}, wrap)
-    else yield* this.press('b', 'wrap', { choice: paper }, wrap)
+    if (!toy.wrap && s.fold?.toy !== toy) {
+      yield* this.station('b', wrap)
+      const paper = s.owned.includes('ribbon')
+        ? 'ribbon'
+        : s.owned.includes('bag')
+          ? 'bag'
+          : 'basic'
+      if (paper === 'basic') yield* this.press('b', 'e', {}, wrap)
+      else yield* this.press('b', 'wrap', { choice: paper }, wrap)
+    }
     while (!toy.wrap || !b.hp) yield
     // A bite during folding can interrupt the automatic pickup. A rescued
     // courier can collect the finished parcel and still make the delivery.
@@ -823,8 +825,24 @@ export class Expedition {
     }
     if (s.difficulty === 'hard') this.guards.add('b')
   }
+  // A bell can find the final toy in the chute, still folding, or already
+  // in the courier's hands. It counts against unmade at the next dawn.
+  *finishOvernight(): Script {
+    const { s, b } = this.t
+    if (isToy(b.hand)) yield* this.deliver(b.hand)
+    if (s.fold) yield* this.deliver(s.fold.toy)
+    while (s.mill.running || s.mill.output.length) {
+      yield* this.station('b', mill)
+      while (!s.mill.output.length) yield
+      yield* this.press('b', 'e', {}, mill)
+      assert(isToy(b.hand))
+      yield* this.deliver(b.hand)
+    }
+  }
   prepare(jobs: Plan) {
     const s = this.s
+    if (s.days === 12 && s.orders.some((o) => o.day < s.day && o.done < o.qty))
+      this.run(this.finishOvernight())
     if (s.day > 1) this.run(this.tool('a', 'axe'))
     if (s.owned.includes('pickaxe') && (jobs.robot || jobs.console))
       this.run(this.tool('a', 'pickaxe'))

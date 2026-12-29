@@ -4,12 +4,14 @@ import { join } from 'node:path'
 import { duskDuration, shiftDuration } from '../src/game/campaign.ts'
 import { difficulties, type Difficulty } from '../src/game/difficulty.ts'
 import { orderGoal } from '../src/game/planner.ts'
+import { tune } from '../src/game/rules.ts'
 import { crafts, recipes } from '../src/game/recipes.ts'
 import { patches, redwoods, smallTrees } from '../src/game/yard.ts'
 import { Expedition, plans, seconds, type Strategy } from './expedition.ts'
 import { stressOrders } from './forecast.ts'
 import { fight } from './scripted-fight.ts'
 import { RedwoodExpedition } from './redwood-route.ts'
+import { soloRun } from './solo-balance.ts'
 import { Trial } from './simulation.ts'
 
 const crews = Array.from({ length: 9 }, (_, i) => i + 2)
@@ -95,6 +97,37 @@ function run(difficulty: Difficulty, crew: number, strategy: Strategy, saw = fal
   }
 }
 
+// Lose the same amount of daylight every morning after the starter
+// supplies expire. Keep the seeds matched to the main balanced runs.
+function delayed(crew: number, secondsLost: number) {
+  class SlowStart extends Expedition {
+    prepare(jobs: Parameters<Expedition['prepare']>[0]) {
+      if (this.s.day > 1) this.run(this.wait(secondsLost * tune.hz))
+      super.prepare(jobs)
+    }
+  }
+  const seed = 43 + (crew - 2) * 127 + strategies.indexOf('balanced')
+  const e = new SlowStart(crew, seed, 'balanced', 'hard', 12)
+  const { days, outcome } = e.campaign()
+  const missed = days.filter((d) => d.outstanding)
+  assert.equal(outcome, 'vacation')
+  assert.deepEqual(
+    e.errors,
+    missed.map((d) => 'Bell interrupted work on day ' + d.day),
+  )
+  return {
+    crew,
+    seed,
+    secondsLost,
+    outcome,
+    atDusk: days
+      .filter((d) => !d.outstanding && d.finalParcel >= daySeconds - duskSeconds)
+      .map((d) => d.day),
+    missed: missed.map((d) => ({ day: d.day, outstanding: d.outstanding })),
+    days,
+  }
+}
+
 function review(difficulty: Difficulty) {
   const campaigns = crews.flatMap((crew) => strategies.map((plan) => run(difficulty, crew, plan)))
   for (const crew of crews)
@@ -150,7 +183,17 @@ function review(difficulty: Difficulty) {
   // across all crew sizes. Only the saw runs buy the saw design.
   const sawRuns =
     difficulty === 'hard' ? [run('hard', 8, 'balanced', true), run('hard', 8, 'wooden', true)] : []
-  return { summary, campaigns, orders, pressure, sieges, sawRuns }
+  const delayedStarts =
+    difficulty === 'hard'
+      ? [20, 30, 40].flatMap((secondsLost) =>
+          [2, 3, 4, 6, 8, 10].map((crew) => delayed(crew, secondsLost)),
+        )
+      : []
+  const solo = [43, 301, 72566].flatMap((seed) => [
+    soloRun(seed, difficulty, false),
+    soloRun(seed, difficulty, true),
+  ])
+  return { summary, campaigns, orders, pressure, sieges, sawRuns, delayedStarts, solo }
 }
 
 const report = {

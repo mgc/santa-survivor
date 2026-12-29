@@ -219,6 +219,14 @@ test('only long Hard can require crafted wood, and sticks for birds are separate
   assert.equal(plan.redwoodWood, 0)
   assert.equal(s.dropped.length, 0)
   assert.equal(s.stock.wood, 0)
+  s.stock.wood = 1
+  assert(
+    budget(
+      s,
+      offer(s, () => 0.7),
+    ).craftWood <= 6,
+  )
+  s.stock.wood = 0
   for (const difficulty of difficulties) {
     const days = difficulty === 'hard' ? 5 : 12
     const other: typeof s = { ...s, days, day: days, difficulty }
@@ -257,8 +265,12 @@ test('a learned saw alone or a lone elf cannot claim standing redwoods', () => {
   s.owned.push('saw')
   const car = [{ kind: 'car' as const, day: 12, qty: 1, done: 0 }]
   assert.equal(budget(s, car).redwoodWood, 0)
+  const withoutSaw = offer(s, () => 0.7)
   s.saws[1] = newSaw(1, { x: 0, z: 1, yaw: 0 })
   assert.equal(budget(s, car, 1).redwoodWood, 0)
+  const withSaw = offer(s, () => 0.7)
+  assert.deepEqual(withSaw, withoutSaw)
+  assert.equal(budget(s, withSaw).redwoodWood, 6)
   const cut = budget(s, car, 2)
   assert(cut.ok)
   assert.equal(cut.redwoodWood, 2)
