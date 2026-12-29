@@ -1,11 +1,13 @@
 import type { VoiceMessage, VoiceSignal } from '../coop/voice.ts'
 import { live, type World } from '../game/world.ts'
 import { voiceDistance, voiceRange } from './spatial.ts'
+import { voiceStats } from './voice-stats.ts'
 
 type Call = {
   pc: RTCPeerConnection
   early: string[]
   sender?: RTCRtpSender
+  stats?: ReturnType<typeof voiceStats>
   detach?: () => void
 }
 type Link = {
@@ -64,6 +66,13 @@ export class VoiceMesh {
     if (link.call?.pc.connectionState === 'connected') return 'Connected'
     if (link.attempt > 1 || (link.attempt && !link.call)) return 'Retrying'
     return 'Connecting'
+  }
+
+  traffic(id: string, time: number) {
+    const call = this.links.get(id)?.call
+    if (call?.pc.connectionState !== 'connected') return
+    call.stats ??= voiceStats(call.pc)
+    return { ...call.stats(time), attached: call.sender?.track?.readyState === 'live' }
   }
 
   private remove(id: string) {

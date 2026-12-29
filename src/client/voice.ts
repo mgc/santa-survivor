@@ -6,6 +6,7 @@ import { live, type World } from '../game/world.ts'
 import { closeKey, el, txt } from './signs.ts'
 import { voiceDistance, voiceRange } from './spatial.ts'
 import { voiceMix } from './voice-audio.ts'
+import { voiceInput } from './voice-input.ts'
 import { VoiceMesh } from './voice-mesh.ts'
 
 type Mode = 'listen' | 'push' | 'open'
@@ -18,6 +19,10 @@ export function voiceChat() {
   const status = el('#voice-status')
   const settings = el('#voice-settings')
   const volume = el<HTMLInputElement>('#voice-volume')
+  const percent = el('#voice-percent')
+  const input = voiceInput((id) => {
+    if (mic && mode) void choose(mode, id)
+  })
   const crew = el('#voice-crew')
   const mute = el('#voice-mute')
   const speaking = new Set<string>()
@@ -34,12 +39,30 @@ export function voiceChat() {
   let renderAt = 0
 
   function hint() {
-    if (request) return 'Waiting for microphone access…'
+    if (request) return mic ? 'Switching microphones…' : 'Waiting for microphone access…'
     if (!mode) return 'Voice is off. Choose a mode to join.'
+    if (!mesh) return 'Reconnecting · Your microphone is off.'
     if (mode === 'listen') return 'Listening · Your microphone is off.'
+    if (mic?.enabled && mic.muted) return 'Mic unavailable. Check the device or switch inputs.'
     if (mode === 'push')
       return mic?.enabled ? 'Mic on · Release T to mute.' : 'Mic muted · Hold T to talk.'
     return mic?.enabled ? 'Mic on · Press T to mute.' : 'Mic muted · Press T to talk.'
+  }
+
+  function playbackHint(running: boolean) {
+    if (!mode) return ''
+    if (muted()) return ' Sound is off. Press N in the game to listen.'
+    if (!volume.valueAsNumber) return ' Voice volume is zero.'
+    if (!running) return ' Audio paused. Click to resume.'
+    return ''
+  }
+
+  function showAudio() {
+    const running = voiceOutput()?.ctx.state === 'running'
+    input.update(mix?.inputLevel() ?? 0, running, !!request)
+    const sound = playbackHint(running)
+    txt(status, error || hint() + sound)
+    status.classList.toggle('negative', !!error || !!sound || !!(mic?.enabled && mic.muted))
   }
 
   function render() {
@@ -62,9 +85,7 @@ export function voiceChat() {
     settings.hidden = !mode
     mute.hidden = mode !== 'open'
     txt(mute, transmitting ? 'Mute mic (T)' : 'Unmute mic (T)')
-    const sound = mode && muted() ? ' Sound is off. Press N in the game to listen.' : ''
-    txt(status, error || hint() + sound)
-    status.classList.toggle('negative', !!error)
+    showAudio()
   }
 
   function updateMic() {
@@ -86,6 +107,8 @@ export function voiceChat() {
 
   function updateVolume() {
     mix?.volume(document.hidden ? 0 : volume.valueAsNumber / 100)
+    txt(percent, volume.value + '%')
+    if (dialog.open) showAudio()
   }
 
   function connect() {
@@ -95,14 +118,25 @@ export function voiceChat() {
     updateMic()
   }
 
-  function stopMic() {
-    transmitting = false
+  function setMic(next?: MediaStreamTrack) {
     if (mic) {
       mic.onended = null
       mic.stop()
     }
-    mic = undefined
-    mix?.microphone(null)
+    mic = next
+    input.set(mic)
+    if (!mic) {
+      transmitting = false
+      mix?.microphone(null)
+      return
+    }
+    mic.enabled = false
+    mic.onended = () => {
+      setMic()
+      mode = 'listen'
+      error = 'Microphone disconnected. Listening only.'
+      render()
+    }
   }
 
   function leave() {
@@ -112,7 +146,7 @@ export function voiceChat() {
     error = ''
     mesh?.close()
     mesh = undefined
-    stopMic()
+    setMic()
     mix?.close()
     mix = undefined
     button.classList.remove('speaking')
@@ -120,22 +154,24 @@ export function voiceChat() {
     render()
   }
 
-  async function choose(next: Mode) {
+  async function choose(next: Mode, deviceId?: string) {
     if (request) return
     error = ''
-    if (mode === next) return render()
+    if (mode === next && !deviceId) return render()
     const output = voiceOutput()
     if (!output || !window.RTCPeerConnection || !window.isSecureContext) {
       error = 'Voice needs a browser with WebRTC and audio on HTTPS or localhost.'
       return render()
     }
-    if (next === 'listen') stopMic()
-    else if (!mic) {
+    const newMic = next !== 'listen' && (!mic || !!deviceId)
+    if (next === 'listen') setMic()
+    else if (newMic) {
       const token = (request = {})
       render()
       try {
         const stream = await navigator.mediaDevices.getUserMedia({
           audio: {
+            ...(deviceId ? { deviceId: { exact: deviceId } } : {}),
             echoCancellation: true,
             noiseSuppression: true,
             autoGainControl: true,
@@ -147,30 +183,28 @@ export function voiceChat() {
           for (const track of stream.getTracks()) track.stop()
           return
         }
-        mic = stream.getAudioTracks()[0]
-        mic.enabled = false
-        mic.onended = () => {
-          stopMic()
-          mode = 'listen'
-          error = 'Microphone disconnected. Listening only.'
-          render()
-        }
+        const [track] = stream.getAudioTracks()
+        if (!track || track.readyState === 'ended') throw new DOMException('No live microphone')
+        setMic(track)
       } catch (e) {
         if (request !== token) return
-        error =
-          e instanceof DOMException && e.name === 'NotAllowedError'
+        error = mic
+          ? 'Could not switch inputs. Still using the previous microphone.'
+          : e instanceof DOMException && e.name === 'NotAllowedError'
             ? 'Microphone blocked. Allow it in your browser or choose Listen only.'
-            : 'No microphone available. Check your input or choose Listen only.'
+            : e instanceof DOMException && e.name === 'NotReadableError'
+              ? 'Mic unavailable. Check other apps and your system microphone settings.'
+              : 'No microphone available. Check your input or choose Listen only.'
       } finally {
         if (request === token) request = undefined
       }
-      if (!mic) return render()
+      if (error || !mic) return render()
     }
     try {
       mix ??= voiceMix(output.ctx, output.master, speaking, silenced)
-      if (mic && mode !== 'push' && mode !== 'open') mix.microphone(mic)
+      if (mic && newMic) mix.microphone(mic)
       mode = next
-      transmitting = mode === 'open'
+      if (!deviceId) transmitting = mode === 'open'
       updateVolume()
       if (mesh) updateMic()
       else connect()
@@ -181,7 +215,7 @@ export function voiceChat() {
     }
   }
 
-  function roster(people: Elf[], spatial: boolean) {
+  function roster(people: Elf[], spatial: boolean, time: number) {
     if (!mesh) return
     for (const row of Array.from(crew.children)) {
       if (!people.some((p) => p.id === (row as HTMLElement).dataset.id)) row.remove()
@@ -192,7 +226,8 @@ export function voiceChat() {
       if (!row) {
         const item = document.createElement('div')
         item.dataset.id = p.id
-        item.innerHTML = '<strong></strong><small></small><button></button>'
+        item.innerHTML =
+          '<strong></strong><small></small><button></button><span class="voice-link"></span>'
         item.querySelector('button')!.onclick = () => {
           if (!silenced.delete(p.id)) silenced.add(p.id)
           renderAt = 0
@@ -202,14 +237,37 @@ export function voiceChat() {
       }
       const quiet = silenced.has(p.id)
       let state: string = mesh.status(p.id)
-      if (state === 'Connected' && spatial && voiceDistance(people[0], p) >= voiceRange)
-        state = 'Out of range'
+      const link = row.querySelector<HTMLElement>('.voice-link')!
+      const metres = spatial ? voiceDistance(people[0], p) : 0
+      const traffic = mesh.traffic(p.id, time)
+      link.hidden = !traffic
+      if (traffic) {
+        const parts = []
+        if (metres >= voiceRange) {
+          state = 'Out of range'
+          parts.push(isFinite(metres) ? Math.round(metres) + ' m away' : 'Cabin door between you')
+          parts.push('Audio paused')
+        } else {
+          const incoming = mix?.receiving(p.id)
+          if (quiet || muted() || !volume.valueAsNumber)
+            state = incoming ? 'Audio in · Muted' : 'Muted here'
+          else if (incoming) state = 'Speaking'
+          if (spatial) state += ' · ' + Math.round(metres) + ' m'
+          if (!mic) parts.push('Listen only')
+          else if (!mic.enabled) parts.push('Send muted')
+          else if (mic.muted) parts.push('Send paused')
+          else if (!traffic.attached) parts.push('No mic track')
+          else parts.push('Send ' + packets(traffic.sent))
+          parts.push('Receive ' + packets(traffic.received))
+        }
+        if (traffic.ping != null) parts.push('Ping ' + traffic.ping + ' ms')
+        txt(link, parts.join(' · '))
+        link.title =
+          'Audio packets per second and round-trip time. Packets can carry silence. A dash means no reading yet.'
+      }
       const toggle = row.querySelector('button')!
       txt(row.querySelector('strong')!, p.name)
-      txt(
-        row.querySelector('small')!,
-        speaking.has(p.id) ? 'Speaking' : state === 'Retrying' ? 'No route · Retrying' : state,
-      )
+      txt(row.querySelector('small')!, state === 'Retrying' ? 'No route · Retrying' : state)
       row.classList.toggle('positive', speaking.has(p.id))
       txt(toggle, quiet ? 'Unmute' : 'Mute')
       toggle.setAttribute('aria-label', toggle.textContent + ' ' + p.name)
@@ -268,10 +326,15 @@ export function voiceChat() {
       if (!mix) return
       mix.update(people, world, right, time)
       button.classList.toggle('speaking', speaking.has(room.sessionId))
-      if (dialog.open && time >= renderAt) {
-        roster(people, live(world))
+      if (dialog.open && !document.hidden && time >= renderAt) {
+        showAudio()
+        roster(people, live(world), time)
         renderAt = time + 180
       }
     },
   }
+}
+
+function packets(rate?: number) {
+  return rate == null ? '—' : rate + ' pkt/s'
 }

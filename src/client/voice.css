@@ -48,13 +48,14 @@
   background: #04132399;
 }
 #voice-dialog .panel {
+  max-height: 94dvh;
   align-items: stretch;
   text-align: left;
 }
 #voice-dialog header,
 #voice-dialog footer,
 #voice-dialog label,
-#voice-crew > div {
+.voice-reading {
   display: flex;
   gap: 0.55rem;
   align-items: center;
@@ -85,8 +86,52 @@
   color: var(--mint);
 }
 #voice-settings {
-  display: grid;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
   gap: 0.7rem;
+  font-variant-numeric: tabular-nums;
+}
+#voice-input {
+  background: #0a1f2b99;
+  padding: 0.48rem 0.55rem;
+  border-radius: 0.3rem;
+}
+#voice-device {
+  min-width: 0;
+  flex: 1;
+  color-scheme: dark;
+  background: #102831;
+  color: var(--mint);
+  border: 1px solid #ecc88388;
+  padding: 0.2em;
+  border-radius: 0.3em;
+  text-overflow: ellipsis;
+}
+#voice-device:disabled {
+  opacity: 1;
+  border-color: transparent;
+  appearance: none;
+  text-align: right;
+}
+.voice-reading {
+  margin-top: 0.42rem;
+}
+#voice-level {
+  flex: 1;
+  height: 0.6rem;
+  border-radius: 0.1rem;
+  background: linear-gradient(to right, var(--mint) var(--level, 0%), #55728066 0);
+  mask: repeating-linear-gradient(to right, #000 0 calc(5% - 2px), transparent 0 5%);
+}
+#voice-db {
+  min-width: 4.5em;
+  color: var(--mint);
+  text-align: right;
+}
+#voice-percent {
+  min-width: 3em;
+  text-align: right;
 }
 #voice-volume {
   flex: 1;
@@ -96,14 +141,22 @@
 }
 #voice-crew {
   max-height: 31dvh;
+  min-height: 3rem;
   overflow-y: auto;
+  scrollbar-color: #55848b #0a1f2b;
+  scrollbar-width: thin;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.24rem;
 }
 #voice-crew:empty {
   display: none;
 }
 #voice-crew > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  column-gap: 0.55rem;
   background: #0a1f2b99;
   border-radius: 0.3rem;
   padding: 0.32rem 0.5rem;
@@ -117,6 +170,12 @@
   margin-left: auto;
   font-size: max(11px, 0.7rem);
 }
+.voice-link {
+  margin-top: 0.12rem;
+  grid-column: 1 / -1;
+  font: 500 max(11px, 0.68rem)/1.4 var(--sans);
+  color: var(--soft);
+}
 #voice-crew button {
   min-width: 5em;
 }
@@ -128,6 +187,22 @@
   border-top: 1px solid #f2cd8555;
   padding-top: 0.65rem;
   font-size: max(11px, 0.69rem);
+}
+@media (max-height: 640px) {
+  #voice-dialog .panel,
+  #voice-settings {
+    gap: 0.45rem;
+  }
+  #voice-dialog .panel {
+    padding-block: 0.8rem;
+  }
+}
+/* On a very short screen scroll the whole dialog, not two nested regions. */
+@media (max-height: 510px) {
+  #voice-dialog .panel,
+  #voice-crew {
+    max-height: none;
+  }
 }
 @media (max-width: 850px) {
   #voice kbd,

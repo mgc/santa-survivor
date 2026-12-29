@@ -11,6 +11,23 @@ Join the same invite in two browsers over HTTPS or localhost. Put on headphones 
 
 The voice slider and the **Mute** button beside each name affect just your playback. **N** mutes the game output, including voice. Your microphone has its own control. The green marks on name tags show speech detected on your device. The game never saves microphone audio.
 
+## If only one player can hear
+
+Start in the lobby to rule out distance and the cabin. Both players should press **Y**. Take turns speaking for a few seconds while holding **T** or using **Open mic**. Check the same direction on both screens.
+
+| What you see | What to check |
+| --- | --- |
+| Your **Input level** stays **Muted** | Hold **T** in push-to-talk mode or unmute your open mic. Keep the game tab visible. |
+| Your meter stays **Quiet** as you speak | Check the headset mute switch and the microphone selected in the game. Choose another input if available. Hover over the selection for device details. |
+| Your meter moves but your friend's row says **No mic track** or **Send 0 pkt/s** for several seconds | Check that both of you are in range. Leave voice and rejoin to rebuild the audio connection. |
+| Your **Send** rate rises but your friend's **Receive** rate stays at zero | Rejoin voice and compare the two screens again. A dash means the browser has no recent measurement. |
+| Your friend sees **Audio in · Muted** | Your voice reached their game. Have them check **Unmute** beside your name, voice volume and the game's **N** sound toggle. |
+| Your friend sees **Speaking** but hears nothing | Check their tab mute, system output device and headphone volume. |
+
+The meter measures the active microphone in decibels relative to full scale. A reading closer to zero is louder. The browser [sends silence on a disabled track](https://developer.mozilla.org/en-US/docs/Web/API/MediaStreamTrack/enabled), so the meter stops while muted. Switching devices preserves mute. Listen-only mode releases the input.
+
+While the panel is open, the game checks [WebRTC statistics](https://developer.mozilla.org/en-US/docs/Web/API/RTCPeerConnection/getStats) about once per second. **Send** and **Receive** count audio packets per second. Even silence can produce packets. **Ping** is the connection's round-trip time when available. Device names, levels and these readings stay local.
+
 ## Listen offline
 
 Run `pnpm preview:voice` and open `.work/Voices-in-the-snow.html`. The file works on its own. Choose a landmark under **Call from** to hear it from the workbench, or drag the red elf to set distance and direction. **Compare A / B** plays the same sound dry and then with the selected environment. The default clip is the game's existing elf whoop. **Use a clip** plays up to eight seconds of your own audio locally. The preview never opens your mic.

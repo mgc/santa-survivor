@@ -13,7 +13,7 @@
 | [Graphics lab](graphics.md) | [Interactive comparison](../evidence/graphics/index.html), rendering techniques and 18-route timing results |
 | [Combat playtest](wolf-combat.md) | Guard and dodge timing, weapon comparisons and encounter checks |
 | [Wisp Fen cannon](cannon.md) | How to lift, steer and fire it, plus the rules for sharing one load across the room |
-| [Proximity voice](voice.md) | Microphone controls, hearing range, snowy forest acoustics and direct connections |
+| [Proximity voice](voice.md) | Microphone controls, [one-way audio checks](voice.md#if-only-one-player-can-hear), hearing range and snowy forest acoustics |
 
 ## Campaign
 

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { forestCover, forestImpulse, reflectionGain } from '../src/client/forest-acoustics.ts'
 import { stereo, voiceDistance, voiceGain } from '../src/client/spatial.ts'
+import { voiceRates, voiceStats } from '../src/client/voice-stats.ts'
 import { validVoice, type VoiceMessage } from '../src/coop/voice.ts'
 import { bedside } from '../src/game/interior.ts'
 import { timberById } from '../src/game/timber.ts'
@@ -18,6 +19,44 @@ import {
   wrap,
 } from '../src/game/yard.ts'
 import { newWorld } from '../src/game/world.ts'
+
+test('voice rates distinguish a stalled direction from counters that are unavailable or stale', () => {
+  const before = { at: 10, sent: 85, received: 40 }
+  const next = { at: 1210, sent: 85, received: 100, ping: 0.042 }
+  assert.deepEqual(voiceRates(next, before), { sent: 0, received: 50, ping: 42 })
+  assert.equal(voiceRates(next).sent, undefined)
+  assert.equal(voiceRates({ ...next, sent: 4 }, before).sent, undefined)
+  assert.equal(voiceRates({ ...next, at: 6010 }, before).received, undefined)
+  assert.equal(voiceRates({ at: 1210 }, before).received, undefined)
+})
+
+test('only the selected route supplies ping and a failed stats read clears old data', async () => {
+  let reads = 0
+  const connection = {
+    async getStats() {
+      if (++reads === 3) throw new Error('stats unavailable')
+      return new Map([
+        ['send', { type: 'outbound-rtp', packetsSent: 40 * reads }],
+        ['receive', { type: 'inbound-rtp', packetsReceived: 50 * reads }],
+        ['route', { type: 'transport', selectedCandidatePairId: 'active' }],
+        ['unused', { type: 'candidate-pair', currentRoundTripTime: 0.2 }],
+        ['active', { type: 'candidate-pair', currentRoundTripTime: 0.012 }],
+      ])
+    },
+  }
+  const read = voiceStats(connection)
+  assert.equal(read(0), undefined)
+  await Promise.resolve()
+  assert.equal(read(900)?.ping, 12)
+  assert.equal(reads, 1)
+  read(1000)
+  await Promise.resolve()
+  assert.deepEqual(read(1050), { sent: 40, received: 50, ping: 12 })
+  read(2000)
+  await Promise.resolve()
+  assert.equal(read(2400), undefined)
+  assert.equal(reads, 3)
+})
 
 test('voice has a close conversation zone, a smooth fade and a hard limit', () => {
   assert.equal(voiceGain(0), 1)
