@@ -1,7 +1,7 @@
 import { el, txt } from './signs.ts'
 
-// This is the same enabled track sent to WebRTC. Never clone or open a
-// separate mic to measure sound while muted or listening only.
+// Always show the physical input, even when the outgoing voice is pitched.
+// Never clone or open a separate mic to measure sound.
 export function voiceInput(change: (id: string) => void) {
   const group = el('#voice-input')
   const device = el<HTMLSelectElement>('#voice-device')

@@ -112,9 +112,11 @@ export function voiceMix(
       bus.gain.setTargetAtTime(value, ctx.currentTime, 0.02)
     },
     microphone(track: MediaStreamTrack | null) {
+      if (track && mic?.mediaStream.getAudioTracks()[0] === track) return mic
       mic?.disconnect()
       mic = track ? ctx.createMediaStreamSource(new MediaStream([track])) : undefined
       localMeter = mic && voiceMeter(mic)
+      return mic
     },
     play(id: string, track: MediaStreamTrack) {
       const lane = listen(track)

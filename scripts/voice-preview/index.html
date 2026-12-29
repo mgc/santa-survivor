@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'"
+      content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline' data:"
     />
     <title>Voices in the snow · Santa Survivor</title>
     <link rel="icon" href="@ICON@" />
@@ -397,7 +397,9 @@
         <div class="upper">Proximity voice</div>
       </header>
       <h1>Voices in the snow</h1>
-      <p>Listen from the workbench. Compare the same call from Wisp Fen over the running mill.</p>
+      <p id="intro">
+        Listen from the workbench. Compare the same call from Wisp Fen over the running mill.
+      </p>
       <div class="lab">
         <section class="map" aria-label="Listening position">
           <svg
@@ -473,6 +475,7 @@
             <label for="pin">Call from</label
             ><select id="pin">
               <option value="">Free position</option>
+              <option value="close">Straight ahead · 6 m</option>
               <option value="near">Nearby · 16 m</option>
             </select>
           </div>
@@ -498,14 +501,16 @@
             </nav>
           </div>
           <div class="source">
-            <div><strong id="name">Elf whoop</strong><small>Local audio only</small></div>
+            <div><strong id="name">Wisp Fen call</strong><small>Local audio only</small></div>
             <label class="file">Use a clip<input type="file" id="file" accept="audio/*" /></label>
             <button id="record">Record 3 s</button>
           </div>
           <div class="row">
-            <label for="reference">Compare with</label>
+            <label for="reference">Compare</label>
             <select id="reference">
-              <option value="previous">Previous preview</option>
+              <option value="elf">Elf voice</option>
+              <option value="snow">Forest echoes</option>
+              <option value="previous" selected>Previous preview</option>
               <option value="live">Original release</option>
             </select>
           </div>
@@ -519,7 +524,7 @@
       </div>
       <p class="foot">
         Only Record opens your microphone. Your three-second call stays in this tab. Files play for
-        up to eight seconds. The game’s elf whoop is by OpenAI Sound. The forest model draws on
+        up to eight seconds. The sample call is by OpenAI Sound. The forest model draws on
         <a
           href="https://eprints.whiterose.ac.uk/id/eprint/78001/"
           target="_blank"

@@ -9,6 +9,8 @@ Join the same invite in two browsers over HTTPS or localhost. Put on headphones 
 | Open mic | The mic starts live. Tap T or use **Mute mic** to toggle it. A hidden tab silences the mic until you return. |
 | Leave voice | Close all voice connections and release the microphone. Stay in the game. |
 
+**Elf voice** starts off. Switch it on before joining or during a call to raise your outgoing voice by five semitones at your usual speaking pace. Your browser processes the microphone once and shares the result with the crew. The meter still shows the actual input. The setting follows microphone changes and resets when you leave voice or reload. If the effect fails during a call, the game switches to Listen only.
+
 The voice slider and the **Mute** button beside each name affect just your playback. **N** mutes the game output, including voice. Your microphone has its own control. The green marks on name tags show speech detected on your device. The game never saves microphone audio.
 
 The game remembers a microphone you choose from the dropdown in this browser. When you next turn on your mic, it tries that input first, even if it’s virtual. If it’s missing, the game keeps your preference for when it returns. Automatic selection prefers the system default and skips recognized virtual inputs such as Steam Streaming Microphone, VB-Audio and OBS when another labeled mic is available. Some browsers only reveal device names after you grant permission.
@@ -34,11 +36,13 @@ While the panel is open, the game checks [WebRTC statistics](https://developer.m
 
 ## Listen offline
 
-Run `pnpm preview:voice` and open `.work/Voices-in-the-snow.html`. It starts with the caller at Wisp Fen and the listener at the workbench. **Compare A / B** plays the previous forest preview followed by the new mix. Both passes start the same wind and mill recordings at the same point. The preview leaves out the score and one-shot game sounds. **Compare with** also offers the original voice release. **Play** uses the new mix.
+Run `pnpm preview:voice` for two self-contained listening presets. Open `.work/Elf-voice.html` and choose **Compare A / B** to hear the same call at its original pitch, then with Elf voice. Both passes use the in-game mix at 6 m. **Play elf** plays just the second version.
+
+Open `.work/Voices-in-the-snow.html` to hear the caller at Wisp Fen from the workbench. **Compare A / B** plays the previous forest preview followed by the new mix. Both passes start the same wind and mill recordings at the same point. The preview leaves out the score and one-shot game sounds. In either file, choose **Forest echoes** under **Compare** to isolate the change in reflections.
 
 Drag the red elf to move the caller. Choosing a landmark under **Call from** sets the distance, direction and obstruction from the workbench in a fresh world. The illustrated trees are decorative. Try **Clear**, **Trees** and **Ridge** to hear different degrees of muffling, or **Dry** for distance and direction alone.
 
-The default clip is the game's elf whoop. **Use a clip** plays up to eight seconds of your own audio locally. Only **Record 3 s** opens the microphone. Call out “Help!” once, then compare. Recording ends automatically after three seconds. Cancelling or hiding the tab discards an unfinished take. The recording stays in memory until replaced or the page closes. The preview works offline and never joins a game.
+The sample call “Help! I’m stuck in Wisp Fen!” was made with OpenAI Sound for the preview. **Use a clip** plays up to eight seconds of your own audio locally. Only **Record 3 s** opens the microphone. Call out “Help!” once, then compare. Recording ends automatically after three seconds. Cancelling or hiding the tab discards an unfinished take. The recording stays in memory until replaced or the page closes. The preview works offline and never joins a game.
 
 ## What carries across the valley
 
@@ -56,16 +60,16 @@ The game measures straight-line distance in metres, including terrain height. Vo
 
 Both clients check the boundary. The sender detaches the microphone track for an out-of-range peer. The receiver also fades the sound using the interpolated positions visible on screen. The call stays connected, so walking back into range resumes audio without another handshake.
 
-Beyond 30 m, a strong incoming voice briefly lowers the listener's music, wind and workshop loops. The maximum reduction is about 8 dB from 50 m onward. Multiple voices share a single reduction. Warnings, footsteps and other voices stay at their own levels. The game measures loudness locally and never needs to recognize words. Muted and out-of-range calls cannot trigger the effect.
+Beyond 30 m, a strong incoming voice briefly lowers the listener's music, wind and workshop loops. The maximum reduction is 1.5 dB from 50 m onward. Multiple voices share a single reduction. Warnings, footsteps and other voices stay at their own levels. The game measures loudness locally and never needs to recognize words. Muted and out-of-range calls cannot trigger the effect.
 
 ## Snow and trees
 
 Two measurements informed the [generated stereo impulse response](../src/client/forest-acoustics.ts).
 
 - [Experimental measurements of acoustical properties of snow](https://www.sciencedirect.com/science/article/abs/pii/S0003682X1500208X) found that the snow samples absorbed more energy above 1 kHz than below it. The model gives the ground a weak, low-pass reflection. The direct voice retains the consonants that make speech easy to follow.
-- [Shelley, Murphy and Chadwick’s recordings in snow-covered Koli National Park](https://eprints.whiterose.ac.uk/id/eprint/78001/1/56.dafx2013_submission_26.pdf) show a directional first arrival, high speech clarity and scattered reflections. The 1 kHz octave took an estimated 1.3–1.7 seconds to decay by 60 dB. The model uses a few distinct trunk reflections followed by a quiet diffuse tail. The midrange decays over 1.45 seconds and the broadband component over 0.42 seconds.
+- [Shelley, Murphy and Chadwick’s recordings in snow-covered Koli National Park](https://eprints.whiterose.ac.uk/id/eprint/78001/1/56.dafx2013_submission_26.pdf) show a directional first arrival, high speech clarity and scattered reflections. The 1 kHz octave took an estimated 1.3–1.7 seconds to decay by 60 dB. For the game we deliberately shorten that decay to 0.52 seconds in the midrange and 0.2 seconds for the broadband scatter. The early returns from nearby trees give a sense of direction. Later echoes fade quickly so that syllables stay distinct. A 3.4 kHz filter softens the reflections without filtering the direct voice.
 
-These values approximate one snowy forest. The reflection timings, blend, and hearing distance are gameplay choices. The [mixer](../src/client/voice-audio.ts) shares one stereo convolver across incoming voices. It checks standing trees within 20 m of the listener four times a second. Felling trees reduces the reflections. Distant voices have proportionally more reflected sound. In dense forest at 16 m, the reflected signal is about 9 dB stronger than in the original mix at the same input level.
+These values approximate one snowy forest. The reflection timings, blend, and hearing distance are gameplay choices. The [mixer](../src/client/voice-audio.ts) shares one stereo convolver across incoming voices. It checks standing trees within 20 m of the listener four times a second. Felling trees reduces the reflections. Distant voices have proportionally more reflected sound. At the same distance a clearing gets about a quarter of the reflected level of a dense stand of trees.
 
 Outdoors, each audible voice gets a low-pass filter before panning and reflections. High frequencies gradually soften beyond 20 m. Eight times a second the game checks the path between the elves at head height. The cutoff stays above 2.6 kHz through trees, keeping more consonants audible. A solid ridge can lower it to about 1.1 kHz. The cutoff changes smoothly as the elves move. Rotating the camera only affects panning. The lobby and cabin skip the outdoor effect.
 

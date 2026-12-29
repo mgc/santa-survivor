@@ -107,6 +107,7 @@ try {
   assert.deepEqual(await a.evaluate(() => [window.mics.length, window.calls.length]), [0, 0])
   await shot(red, 'lobby')
   await a.click('#voice')
+  assert.equal(await a.getAttribute('#voice-elf', 'aria-checked'), 'false')
   await shot(red, 'off')
   await a.evaluate(() => {
     const media = navigator.mediaDevices
@@ -128,6 +129,10 @@ try {
     window.failNextCall = true
   })
   await b.keyboard.press('y')
+  // Selecting the effect alone must never request mic access.
+  await b.click('#voice-elf')
+  await b.waitForSelector('#voice-elf[aria-checked=true]')
+  assert.equal(await b.evaluate(() => window.mics.length), 0)
   await b.click('[data-voice=push]')
   await caller.locator('#voice-crew small').filter({ hasText: 'Retrying' }).waitFor()
   await Promise.all([connected(a), connected(b)])
@@ -144,7 +149,14 @@ try {
     await b.evaluate(() => window.mics[0].label),
   )
   await b.locator('.voice-link').filter({ hasText: 'Send muted' }).waitFor()
+  assert(
+    await b.evaluate(() => {
+      window.elfTrack = window.calls[0].getSenders()[0].track
+      return window.elfTrack !== window.mics[0] && !window.elfTrack.enabled
+    }),
+  )
   await b.keyboard.down('t')
+  assert(await b.evaluate(() => window.elfTrack.enabled))
   await b.waitForFunction(() => Number(document.querySelector('#voice-level').ariaValueNow) > -40)
   await b
     .locator('.voice-link')
@@ -158,6 +170,7 @@ try {
   await shot(blue, 'mic')
   await b.keyboard.up('t')
   assert.equal(await b.innerText('#voice-db'), 'Muted')
+  assert.equal(await b.evaluate(() => window.elfTrack.enabled), false)
   await quiet(a)
   const saved = await game.room.repo.find(new URL(a.url()).hash.slice(1))
   assert.doesNotMatch(
@@ -183,6 +196,11 @@ try {
   console.log('Listen only requires no mic. Holding T sends audio. Key release and blur mute it.')
   await b.keyboard.press('y')
   await b.click('[data-voice=open]')
+  await sound(a)
+  // Return to the original microphone in place and release the processed track.
+  await b.click('#voice-elf')
+  await b.waitForFunction(() => window.calls[0].getSenders()[0].track === window.mics[0])
+  assert.equal(await b.evaluate(() => window.elfTrack.readyState), 'ended')
   await sound(a)
   await a.click('#voice-crew button')
   await quiet(a)
@@ -225,7 +243,7 @@ try {
   // Red's sender while keeping its local input and Blue's sender live.
   await a.evaluate(() => window.calls.at(-1).getSenders()[0].replaceTrack(null))
   await a.locator('.voice-link').filter({ hasText: 'No mic track' }).waitFor()
-  // This part of the test is outdoors. Allow the 1.5 s impulse and the
+  // This part of the test is outdoors. Allow the 0.6 s impulse and the
   // analyser window to drain, then check a full fake-mic pulse interval.
   await quiet(b, 1750)
   await sound(a)
@@ -234,6 +252,15 @@ try {
   // Chromium's fake capture device exposes multiple working inputs. Changing
   // devices must not unmute a muted player or renegotiate the connection.
   await a.keyboard.press('t')
+  await a.click('#voice-elf')
+  await a.waitForSelector('#voice-elf[aria-checked=true]')
+  await a.waitForFunction(() => window.calls[0].getSenders()[0].track !== window.mics[0])
+  assert(
+    await a.evaluate(() => {
+      window.elfTrack = window.calls[0].getSenders()[0].track
+      return !window.elfTrack.enabled && !window.mics[0].enabled
+    }),
+  )
   const device = a.locator('#voice-device')
   await a.waitForFunction(() => !document.querySelector('#voice-device').disabled)
   await a.evaluate(() => {
@@ -247,6 +274,7 @@ try {
   await device.selectOption({ index: 1 })
   await a.locator('#voice-status').filter({ hasText: 'previous microphone' }).waitFor()
   assert.equal(await a.evaluate(() => window.mics[0].readyState), 'live')
+  assert.equal(await a.evaluate(() => window.elfTrack.readyState), 'live')
   assert.equal(
     await device.inputValue(),
     await a.evaluate(() => window.mics[0].getSettings().deviceId),
@@ -255,11 +283,20 @@ try {
   await a.waitForFunction(() => window.mics[0].readyState === 'ended')
   assert.equal(await device.inputValue(), selected)
   assert.equal(await a.evaluate(() => window.mics[1].enabled), false)
+  await a.waitForFunction(() => {
+    const next = window.calls[0].getSenders()[0].track
+    return (
+      window.elfTrack.readyState === 'ended' &&
+      next?.readyState === 'live' &&
+      next !== window.mics[1] &&
+      !next.enabled
+    )
+  })
   await quiet(b, 1750)
   await a.keyboard.press('t')
   await sound(b)
   await a.setViewportSize({ width: 320, height: 640 })
-  await fit(red, ['#voice-device', '#voice-level', '.voice-link', '#voice-leave'])
+  await fit(red, ['#voice-elf', '#voice-device', '#voice-level', '.voice-link', '#voice-leave'])
   await shot(red, 'mic-narrow')
   await a.setViewportSize({ width: 1280, height: 720 })
   await a.click('[data-voice=listen]')
@@ -269,6 +306,7 @@ try {
   await quiet(b, 1750)
   assert.equal(await b.evaluate(() => window.calls.length), 1)
   await a.click('#voice-leave')
+  assert.equal(await a.getAttribute('#voice-elf', 'aria-checked'), 'false')
   await b.waitForFunction(() => window.calls.every((c) => c.connectionState === 'closed'))
   await a.click('[data-voice=push]')
   await a.waitForSelector('#voice-input')
@@ -353,15 +391,22 @@ try {
     b.waitForFunction((active) => !!window.calls[0]?.getSenders()[0]?.track === active, active)
   await sending(true)
   await sound(a)
-  await a.waitForFunction(() => window.sampleVoice().send > 0.1)
+  await a.waitForFunction(() => window.sampleVoice().send > 0.03)
   const clearing = await a.evaluate(() => window.sampleVoice())
-  assert(clearing.gain > 0.98 && clearing.send < 0.16)
+  assert(clearing.gain > 0.98 && clearing.send < 0.07)
   await a.waitForFunction(() => window.mixer('forest')?.at(-2) === 1)
   staged.room.pose(0, -6.5, -28)
   staged.room.pose(1, -6.5, -38)
   await a.waitForFunction(() => {
     const { gain, send, reflected, cutoff } = window.sampleVoice()
-    return gain > 0.7 && gain < 0.78 && send > 0.5 && reflected > 0.0002 && cutoff > 18000
+    return (
+      gain > 0.7 &&
+      gain < 0.78 &&
+      send > 0.32 &&
+      send < 0.42 &&
+      reflected > 0.0002 &&
+      cutoff > 18000
+    )
   })
   await shot(red, 'forest')
   // Stand directly in front of the workbench and call from the map pins.
@@ -374,19 +419,22 @@ try {
     await move(mark)
     await a.waitForFunction((x) => {
       const { gain, peak, pan, cutoff } = window.sampleVoice()
-      return gain > 0.1 && gain < 0.2 && peak > 0.001 && pan * x > 0 && cutoff > 2500 && cutoff < 6000
+      return (
+        gain > 0.1 && gain < 0.2 && peak > 0.001 && pan * x > 0 && cutoff > 2500 && cutoff < 6000
+      )
     }, mark.x)
     await sending(true)
     if (mark === fen) {
       // Only the listener should hear the background ease back. Even an
       // active remote microphone must stop affecting it when muted here.
-      await a.waitForFunction(() => window.mixer('forest').at(-2) < 0.8)
+      await a.waitForFunction(() => window.mixer('forest').at(-2) < 0.95)
+      assert((await a.evaluate(() => window.mixer('forest').at(-2))) >= 0.84)
       assert.equal(await b.evaluate(() => window.mixer('forest').at(-2)), 1)
       await a.keyboard.press('y')
       await a.click('#voice-crew button')
       await a.waitForFunction(() => window.mixer('forest').at(-2) > 0.99)
       await a.click('#voice-crew button')
-      await a.waitForFunction(() => window.mixer('forest').at(-2) < 0.8)
+      await a.waitForFunction(() => window.mixer('forest').at(-2) < 0.95)
       await a.keyboard.press('y')
     }
   }

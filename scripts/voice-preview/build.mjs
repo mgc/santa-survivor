@@ -1,5 +1,4 @@
-// Produce one offline HTML file with the game's call, workbench ambience
-// and spatial audio. No requests to the game server or sync service.
+// Both listening presets are self-contained. No game server or sync service.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -19,7 +18,7 @@ const [bundle] = await build({
 })
 const page = readFileSync('scripts/voice-preview/index.html', 'utf8')
 const icon = readFileSync('public/icon-192.png').toString('base64')
-const clip = readFileSync('public/sound/elf-whoop.wav').toString('base64')
+const clip = readFileSync('scripts/voice-preview/call.mp3').toString('base64')
 const html = page
   .replaceAll('@ICON@', 'data:image/png;base64,' + icon)
   .replace('/* VOICE_SCRIPT */', () => bundle.output[0].code)
@@ -28,7 +27,9 @@ const html = page
   .replace('@GUST@', readFileSync('public/sound/gust.mp3').toString('base64'))
   .replace('@CLOCKWORK@', readFileSync('public/sound/clockwork.wav').toString('base64'))
   .replace('@FLYWHEEL@', readFileSync('public/sound/flywheel.wav').toString('base64'))
-const output = resolve('.work/Voices-in-the-snow.html')
 mkdirSync('.work', { recursive: true })
-writeFileSync(output, html)
-console.log('Open the headphone comparison at', pathToFileURL(output).href)
+for (const name of ['Voices-in-the-snow', 'Elf-voice']) {
+  const output = resolve('.work/' + name + '.html')
+  writeFileSync(output, name === 'Elf-voice' ? html.replace('<body>', '<body data-elf>') : html)
+  console.log('Open the headphone comparison at', pathToFileURL(output).href)
+}

@@ -128,9 +128,10 @@ test('only audible, strong, distant calls make room in the background mix', () =
   assert.equal(backgroundDip(d, 0.01, playback), 0)
   assert.equal(backgroundDip(d, 0.1, 0), 0)
   assert.equal(backgroundDip(70, 0.1, voiceGain(70)), 0)
-  assert(backgroundDip(69, 0.1, voiceGain(69)) < 0.15)
+  assert(backgroundDip(69, 0.1, voiceGain(69)) < 0.04)
   const call = backgroundDip(d, 0.1, playback)
-  assert(call >= 0.55 && call <= 0.6)
+  assert(Math.abs(20 * Math.log10(1 - call) + 1.5) < 0.01)
+  assert.equal(backgroundDip(d, 1, 1), call)
   assert(backgroundDip(d, 0.025, playback) < call)
   assert(backgroundDip(40, 0.1, voiceGain(40)) < call)
 })
@@ -154,8 +155,9 @@ test('reflection level follows distance and trees still standing around the list
   assert.equal(forestCover(trail, world), 0)
   assert(reflectionGain(10, cover) > reflectionGain(10, 0))
   assert(reflectionGain(10, cover) > reflectionGain(1, cover))
-  assert(reflectionGain(10, cover) > 0.5)
-  assert(reflectionGain(20, cover) < 0.65)
+  assert(reflectionGain(10, cover) > 0.32)
+  assert(reflectionGain(20, cover) < 0.42)
+  assert(reflectionGain(20, 0) < 0.1)
 })
 
 test('terrain screens voices in both directions and cutting a tree opens the path', () => {
@@ -188,7 +190,7 @@ test('open air preserves nearby speech and progressively softens distant voices'
   }
 })
 
-test('snowy forest has sparse early echoes and an audible, decorrelated midrange tail', () => {
+test('snow retains stereo width but softens late echoes before the next syllable', () => {
   for (const rate of [44100, 48000]) {
     const left = forestImpulse(rate, 0)
     const right = forestImpulse(rate, 1)
@@ -199,18 +201,18 @@ test('snowy forest has sparse early echoes and an audible, decorrelated midrange
       return sum
     }
     for (const channel of [left, right]) {
-      assert.equal(channel.length, rate * 1.5)
+      assert.equal(channel.length, rate * 0.6)
       assert.equal(energy(channel, channel, 0, 0.001), 0)
       const ground = energy(channel, channel, 0.001, 0.01)
       assert(ground > 0 && ground < energy(channel, channel, 0.01, 0.03))
-      // Compare equal 200 ms windows 600 ms apart after the discrete echoes.
-      const ratio = energy(channel, channel, 0.2, 0.4) / energy(channel, channel, 0.8, 1)
-      const rt60 = (0.6 * 60) / (10 * Math.log10(ratio))
-      assert(rt60 > 1.25 && rt60 < 1.75)
-      const late = energy(channel, channel, 0.05, 1.5)
+      // Compare equal 100 ms windows 240 ms apart after the discrete echoes.
+      const ratio = energy(channel, channel, 0.1, 0.2) / energy(channel, channel, 0.34, 0.44)
+      const rt60 = (0.24 * 60) / (10 * Math.log10(ratio))
+      assert(rt60 > 0.45 && rt60 < 0.6)
+      const late = energy(channel, channel, 0.05, 0.6)
       const reflected = late * reflectionGain(10, 1) ** 2
-      assert(reflected > 0.012 && reflected < 0.025)
-      assert(Math.abs(energy(left, right, 0.05, 1.5)) < late * 0.2)
+      assert(reflected > 0.0002 && reflected < 0.0006)
+      assert(Math.abs(energy(left, right, 0.05, 0.6)) < late * 0.2)
     }
   }
 })
