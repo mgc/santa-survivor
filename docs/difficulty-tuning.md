@@ -2,6 +2,10 @@
 
 Walk up to the Workbench during a game, press **E** or **Tab**, and select **Tune Difficulty**. Anyone in the room can edit and publish. The game clock keeps running.
 
+![Upgrade pricing in the Workshop tab with a proposed 140% cost beside the live 100% price, Snowflake branches and yard supplies](difficulty-tuning/upgrade-pricing.png)
+
+In **Workshop**, adjust **Upgrade costs** to preview the price of each Snowflake branch. The dashed lines mark live prices. Select a branch to see the cost of each design.
+
 ## Try a change
 
 1. Pick Easy, Medium or Hard, then 5 or 12 days. These are six independent presets. Switching between them here only changes your view.
