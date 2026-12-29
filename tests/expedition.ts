@@ -418,7 +418,7 @@ export class Expedition {
       )
       assert(sites.length, 'Ran out of ' + k + ' day ' + this.s.day)
       const cost = (q: Patch) =>
-        dist(p, q) + (farEnd && q.x < 10 ? 80 : 0) + (preferTool && !q.tool ? 110 : 0)
+        (farEnd && this.s.days === 12 ? -dist(chest, q) : dist(p, q) + (farEnd && q.x < 10 ? 80 : 0)) + (preferTool && !q.tool ? 110 : 0)
       sites.sort((a, b) => cost(a) - cost(b))
       // Two loggers approaching the last stand should not race for the
       // same four logs. Wait for a partner to finish cutting if necessary.
@@ -495,7 +495,10 @@ export class Expedition {
     if (dist(p, chest) > tune.reach.chest) yield* this.station(id, chest)
     // Helping an injured teammate within reach takes priority at the chest.
     if (target(p, this.s)?.kind === 'revive') yield* this.press(id, 'e', {}, chest)
-    yield* this.press(id, 'e', {}, chest)
+    // A bundle dropped by a fallen teammate can intercept E here.
+    // Use the chest's Store action when a pickup would take priority.
+    const prompt = target({ ...p, yaw: bearing(p, chest) }, this.s)
+    yield* this.press(id, p.hand && prompt?.kind === 'drop' ? 'store' : 'e', {}, chest)
     assert(!p.hand, 'Bundle did not unload')
   }
   *together(...tasks: Generator<void, unknown, void>[]): Script {
@@ -597,7 +600,7 @@ export class Expedition {
     // The third elf can split a large timber-only run when nobody
     // needs to mine or head out to the fen.
     const partner =
-      this.t.ids[3] ?? (!stock.ore && !stock.wisp && stock.wood > 34 ? extra : undefined)
+      this.t.ids[3] ?? (s.days === 12 || (!stock.ore && !stock.wisp && stock.wood > 34) ? extra : undefined)
     const splitLoad = (wood: number, ore: number) =>
       s.days === 12 ? wood >= 12 && wood + ore > 16 : wood > 20 && wood + ore > 28
     const picker = this.t.ids[5]
@@ -632,6 +635,7 @@ export class Expedition {
         tasks.push(this.gather(partner, 'wood', amount, true, true))
         if (partner === extra) {
           yield* this.together(this.haul(stock, logging), ...tasks)
+          if (wisps) yield* this.wisps(extra, wisps)
           return
         }
       }

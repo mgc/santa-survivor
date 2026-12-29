@@ -54,15 +54,18 @@ const openingExtras = ['train', 'bird'] as const
 // a lighter order between peaks. Even ten elves share a single mill.
 const targets = {
   5: [3, 4, 6, 7, 9],
-  12: [3, 4, 5, 6, 5, 6, 7, 6, 7, 8, 7, 8],
+  12: [3, 4, 5, 6, 5, 6, 6, 5, 6, 7, 6, 7],
 }
-const longLimits = [8, 8, 8, 9, 8, 9, 10, 9, 10, 11, 10, 12]
+const longLimits = [8, 7, 7, 8, 7, 8, 9, 8, 9, 10, 9, 10]
 
 function baseGoal(day: number, crew: number, difficulty: Difficulty, days: CampaignDays) {
   const limit = days === 12 ? longLimits[day - 1] : 16
   const base = Math.min(limit, Math.round(targets[days][day - 1] * (Math.max(2, crew) / 2) ** 0.58))
   const { goalPercent, minExtraToys } = difficultyRules[difficulty]
-  return base + Math.max(minExtraToys, Math.ceil((base * goalPercent) / 100))
+  const goal = base + Math.max(minExtraToys, Math.ceil((base * goalPercent) / 100))
+  // Once starter piles expire, smaller crews spend most of a shift hauling.
+  if (days === 12 && day > 1 && crew <= 3) return Math.min(goal, crew <= 2 ? 10 : 13)
+  return goal
 }
 export function openingSize(crew: number, difficulty: Difficulty = 'easy', days: CampaignDays = 5) {
   return baseGoal(1, crew, difficulty, days) + openingExtras.length
