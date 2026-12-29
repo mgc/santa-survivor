@@ -21,6 +21,9 @@ export class ChaseCamera extends PerspectiveCamera {
   readonly wall = new Plane(new Vector3(0, 1, 0), this.far)
   hideCabin = false
   readonly lobbyEye = { x: 0, z: 0 }
+  // Only the rendered view and its bearings use this offset. Steering,
+  // placement and the poses sent to teammates keep their original yaw.
+  readonly freeLook = { active: false, yaw: 0, pitch: 0 }
 
   cutaway(a: Vec, dx: number, dz: number, away: number, clearance: number, active: boolean) {
     this.hideCabin = false
@@ -64,13 +67,20 @@ export class Follow {
   private counter = 0
   private table = 0
   private hauling = 0
+  private driving = 0
   private riding = 0
   private crosswise = 0
   private passing = 0
   private logging = 0
   private placing = 0
   private holdKit = 0
+  orbit(yaw: number, pitch: number) {
+    const view = this.camera.freeLook
+    view.yaw = diff(view.yaw + yaw, 0)
+    view.pitch = clamp(this.pitch + view.pitch + pitch, -0.38, 0.94) - this.pitch
+  }
   reset(p: Vec & Partial<Elf>, startingShift = false) {
+    Object.assign(this.camera.freeLook, { active: false, yaw: 0, pitch: 0 })
     const start = new Vector3(p.x, elevation(p.x, p.z) + (p.y ?? 0), p.z)
     this.approach = undefined
     if (startingShift && this.lobby) {
@@ -94,7 +104,7 @@ export class Follow {
     this.reach = 7.02
     this.archery = this.tension = 0
     this.counter = this.table = 0
-    this.hauling = this.crosswise = 0
+    this.hauling = this.driving = this.crosswise = 0
     this.riding = 0
     this.passing = this.placing = this.holdKit = this.logging = 0
   }
@@ -115,6 +125,15 @@ export class Follow {
   ) {
     const c = this.camera
     let { anchor: a, yaw } = this
+    const view = c.freeLook
+    if (!view.active && (view.yaw || view.pitch)) {
+      const decay = immediateLobby ? 0 : Math.exp(-dt * 14)
+      view.yaw *= decay
+      view.pitch *= decay
+      if (Math.abs(view.yaw) + Math.abs(view.pitch) < 0.001) view.yaw = view.pitch = 0
+    }
+    yaw += view.yaw
+    const elevationAngle = this.pitch + view.pitch
     if (indoors(p)) {
       // Frame the whole room in landscape. For a tall screen, follow the
       // elf along the counter instead of looking above and below the set.
@@ -178,6 +197,8 @@ export class Follow {
       : 0
     const haul = cannon ? 1.31 : Number(!!p.sled)
     this.hauling += (haul - this.hauling) * (1 - Math.exp(-dt * 6.64))
+    // Keep the wide framing of the sled, but allow a glance up to the horizon.
+    this.driving += ((view.active ? 0 : haul) - this.driving) * (1 - Math.exp(-dt * 6.64))
     // The saddle already lifts the camera above the path. Keep the horizon
     // in sight at a gallop and let the passenger look around the driver.
     this.riding += (Number(!!p.horse) - this.riding) * (1 - Math.exp(-dt * 7.6))
@@ -210,7 +231,7 @@ export class Follow {
     // Stay under the roof at the workbench. Kits deploy out on the snow.
     if (kit && !p.sled && !p.horse && !p.on && !onDeck(p.x, p.z)) this.holdKit = 0.39
     else this.holdKit = p.hand || p.sled || p.on || !p.hp ? 0 : Math.max(0, this.holdKit - dt)
-    const placing = this.holdKit > 0 ? 1 : 0
+    const placing = this.holdKit > 0 && !view.active ? 1 : 0
     this.placing += (placing - this.placing) * (1 - Math.exp(-dt * (placing ? 6.81 : 5.34)))
     if (this.placing < 0.0001) this.placing = 0
     // At the short chute a front-on view hides the toy behind the cap.
@@ -369,12 +390,12 @@ export class Follow {
     )
     const ordinary =
       Math.max(
-        this.pitch,
+        elevationAngle,
         0.11 * Math.min(1, layers * 0.4) - 0.38 * Math.max(0, 1 - layers * 0.4),
         -0.38 + 0.562 * battle,
       ) +
       zoom * (closeFight ? 0.185 : 0.108) +
-      this.hauling * (0.324 + Math.max(0, 0.131 - this.pitch)) +
+      this.driving * (0.324 + Math.max(0, 0.131 - elevationAngle)) +
       this.riding * alongHorse * 0.151
     const overBarrel = MathUtils.lerp(ordinary, Math.max(ordinary, 1.16), this.crosswise)
     const pitch = MathUtils.lerp(

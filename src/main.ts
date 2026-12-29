@@ -18,7 +18,7 @@ import { tune } from './game/rules.ts'
 import { spawn } from './game/yard.ts'
 import { createHud, el } from './client/hud.ts'
 import { LobbyPreview } from './client/lobby.ts'
-import { inputCode, layout, movement } from './client/keys.ts'
+import { freeLookTarget, inputCode, layout, movement } from './client/keys.ts'
 import { controller, padBindings, withDown, type PadFrame } from './client/gamepad.ts'
 import { PadMenu } from './client/gamepad-menu.ts'
 import { closeKey } from './client/signs.ts'
@@ -188,6 +188,20 @@ let drag = false,
 const down = (code: string) => Number(keys.has('Key' + code))
 
 type Source = 'mouse' | 'key' | 'pad'
+let lookingWith: { source: Source; target: number } | undefined
+function startFreeLook(source: Source) {
+  if (!state || !live(state) || !aiming()) return false
+  const target = freeLookTarget(prediction.local)
+  if (target === undefined) return false
+  lookingWith ??= { source, target }
+  camera.freeLook.active = true
+  return true
+}
+function stopFreeLook(source?: Source) {
+  if (source && lookingWith?.source !== source) return
+  lookingWith = undefined
+  camera.freeLook.active = false
+}
 let drawingWith: Source | undefined
 let playingWith: { source: Source; id: number } | undefined
 let chopping:
@@ -246,6 +260,7 @@ function send() {
 }
 function clear() {
   coast = false
+  stopFreeLook()
   chopping = undefined
   stopRecorder()
   lower()
@@ -613,6 +628,7 @@ addEventListener('keydown', (e) => {
 function actionDown(code: string, source: 'key' | 'pad') {
   if (hud.key(code, state)) return true
   if (hud.modal || !state || !live(state) || keys.has(code)) return false
+  if (code === 'KeyZ') return startFreeLook(source)
   if (code.startsWith('Shift') && combatNear(state, prediction.local)) {
     send()
     press({ key: 'dodge' })
@@ -634,6 +650,7 @@ function actionDown(code: string, source: 'key' | 'pad') {
 }
 addEventListener('keyup', (e) => {
   const code = inputCode(e.code, hud.modal ? undefined : state?.drill)
+  if (code === 'KeyZ') stopFreeLook('key')
   if (code === 'KeyC' && drawingWith === 'key') loose()
   if (code === 'KeyC') {
     stopRecorder('key')
@@ -675,6 +692,15 @@ canvas.onmousedown = (e) => {
 }
 canvas.onpointerdown = (e) => {
   if (e.button === 2 && drawingWith) return
+  if (e.button === 2 && startFreeLook('mouse')) {
+    e.preventDefault()
+    if (!document.pointerLockElement) {
+      dragX = e.clientX
+      dragY = e.clientY
+      canvas.setPointerCapture(e.pointerId)
+    }
+    return
+  }
   if (e.button === 2 && aiming() && state && combatNear(state, prediction.local)) {
     e.preventDefault()
     press({ key: 'guard' })
@@ -698,7 +724,11 @@ canvas.onpointerdown = (e) => {
   }
 }
 canvas.onpointermove = (e) => {
-  if (!aiming() || (!drag && document.pointerLockElement !== canvas)) return
+  if (
+    !aiming() ||
+    (!drag && lookingWith?.source !== 'mouse' && document.pointerLockElement !== canvas)
+  )
+    return
   // Absolute pointer coordinates stay on the canvas through a captured
   // drag, even when a window switch resets the OS relative-mouse origin.
   const locked = document.pointerLockElement === canvas
@@ -711,6 +741,7 @@ canvas.onpointermove = (e) => {
 }
 function look(yaw: number, pitch: number) {
   if (indoors(prediction.local)) return
+  if (lookingWith) return follow.orbit(yaw, pitch)
   follow.yaw = diff(follow.yaw + yaw, 0)
   const bow = holdingBow()
   const level = defaultPitch + neutralAngle
@@ -721,6 +752,7 @@ function look(yaw: number, pitch: number) {
   )
 }
 canvas.onpointerup = (e) => {
+  if (e.button === 2) stopFreeLook('mouse')
   if (!e.isPrimary || e.button !== 0) return
   if (drawingWith === 'mouse' || playingWith?.source === 'mouse') {
     if (drawingWith === 'mouse') loose()
@@ -752,6 +784,7 @@ canvas.onpointerup = (e) => {
 canvas.onpointercancel = clear
 // Releasing left while another button stays down emits no pointerup.
 addEventListener('mouseup', (e) => {
+  if (e.button === 2) stopFreeLook('mouse')
   if (e.button === 0) {
     stopRecorder('mouse')
     stopChopping('mouse')
@@ -764,6 +797,7 @@ function pollController(s: World, dt: number, time: number) {
     resetPad()
     coast = false
     if (drawingWith === 'pad') lower()
+    stopFreeLook('pad')
     stopChopping('pad')
     stopRecorder('pad')
     send()
@@ -802,6 +836,8 @@ function pollController(s: World, dt: number, time: number) {
 }
 
 function playWithPad(s: World, pad: PadFrame, dt: number) {
+  if (pad.released.includes('LT')) stopFreeLook('pad')
+  if (pad.pressed.includes('LT') && !drawingWith) startFreeLook('pad')
   if (pad.move.y || down('W') || down('S')) coast = false
   else if (padMove.y < 0) coast = s.sleds.some((v) => driver(v) === prediction.local.id)
   padMove = pad.move
@@ -819,7 +855,7 @@ function playWithPad(s: World, pad: PadFrame, dt: number) {
     }
     if (code === 'Guard') {
       if (drawingWith) lower()
-      else if (combatNear(s, prediction.local)) press({ key: 'guard' })
+      else if (!lookingWith && combatNear(s, prediction.local)) press({ key: 'guard' })
     } else actionDown(code, 'pad')
     // A station may have opened. Never apply another edge to the new screen.
     if (hud.modal) return
@@ -840,6 +876,8 @@ function snapshot(s: World) {
   if (s.phase !== prev?.phase) rate.reset()
   if (coast && !s.sleds.some((v) => v.gliding && driver(v) === me.id)) coast = false
   state = s
+  if (lookingWith && (!live(s) || s.round !== round || freeLookTarget(me) !== lookingWith.target))
+    stopFreeLook()
   if (
     playingWith &&
     (s.round !== round || !me.hp || me.slip || me.pushing || me.hand?.id !== playingWith.id)

@@ -547,7 +547,7 @@ function controls() {
         'C',
         'Attack or help. Hold to keep chopping or mining. Hold and release to shoot a bow.',
       ) +
-      row('RMB', 'Block for 0.9s, parry or cancel a bow shot') +
+      row('RMB', 'Block, parry or cancel a bow shot. Hold for free look with a sled or trap.') +
       row('Shift', 'Dodge as you move or hop back from rest') +
       row('F', 'Slap together to interrupt an enemy') +
       row('Q', 'Press the left stick to lift, lower or climb down') +
@@ -588,7 +588,7 @@ function controls() {
     row('F', 'Slap in pairs to interrupt wolves and guards') +
     row(
       'RMB',
-      'Face the attacker to block for 0.9s with a melee weapon. Tap just before impact to parry.',
+      'Face a foe to block. Tap before impact to parry. With a sled or trap, hold RMB or Z for free look.',
     ) +
     row('R', 'Snatch from a carrier') +
     row('Q', 'Lift or lower. The top elf picks pinecones with E.') +

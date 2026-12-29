@@ -158,6 +158,7 @@ On the separate arrow keys, **←** attacks, **→** snatches, **↑** opens the
 | X | Close the open menu and resume your previous look mode. In the yard, drop the visible item or whole bundle |
 | F, R | Slap or fight at close range, snatch from a carrier |
 | Right-click, Shift | Guard with a melee weapon or dodge when enemies are close. An overhead guard can turn aside a crow from any direction |
+| Hold right mouse or Z | Free look while holding a sled or trap, pushing a sled or riding. On a controller, hold LT and turn the right stick. Placement and steering stay fixed as you look around. Release to return |
 | Q | Lift a standing friend, set the stack down or climb down. Build a stack of up to ten |
 | G, V | G takes or releases the handles with empty hands. V takes or leaves one of two seats. The pusher steers, or the first rider if the handles are free. Press W and steer with the mouse. Release W downhill to glide. A and D adjust your line. S brakes, then reverses. E loads or takes cargo and unloads at the chest |
 | Left click or C | Hold to keep chopping or mining the same target. Tap to swing at a foe, use a weapon, help the mill or snip at the table. Your first click also captures the mouse |

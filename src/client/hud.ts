@@ -1,4 +1,5 @@
 import type { GraphicsControl } from '../graphics.ts'
+import type { ChaseCamera } from '../camera.ts'
 import { indoors } from '../game/interior.ts'
 import { reservationSeconds } from '../coop/reopen.ts'
 import { keyHint, keyName } from './keys.ts'
@@ -174,7 +175,7 @@ function lobbyView(send: Send, camera: Camera) {
 }
 
 export function createHud(
-  camera: Camera,
+  camera: ChaseCamera,
   send: Send,
   menuChanged: () => void,
   graphics: GraphicsControl,
