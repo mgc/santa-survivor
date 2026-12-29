@@ -20,6 +20,7 @@ try {
   await page.evaluate(() => document.exitPointerLock())
   await page.waitForFunction(() => !document.pointerLockElement)
   const shown = (selector, hasText) => page.locator(selector).filter({ hasText }).waitFor()
+  await shown('#elf-count', '2 elves')
   async function hold(kind) {
     room.change((s, [, elf]) => {
       elf.hand = { id: ++s.serial, kind }
@@ -93,7 +94,7 @@ try {
   await page.keyboard.up('c')
   await sleep(tune.chopDelay + 300)
   assert(d.crew.every(mined(3)), 'releasing C stops mining')
-  await shown('#prompt', 'Hold Click to keep mining')
+  await shown('#prompt', 'Hold C to keep mining')
   await shot(guest, 'keep-mining')
   await page.mouse.move(600, 360)
   await page.mouse.down()
@@ -118,6 +119,44 @@ try {
   await page.mouse.up()
   assert.equal(guest.s.patches[oak.id], oak.capacity - 1)
   console.log('Held key, free mouse and captured mouse repeat only until release or stow.')
+
+  await page.evaluate(() => document.exitPointerLock())
+  await page.waitForFunction(() => !document.pointerLockElement)
+  room.pose(1, 0, 14)
+  room.change((s, [, elf]) => {
+    elf.hand = null
+    s.dropped = []
+    for (const [kind, x, z] of [
+      ['axe', -2, 4],
+      ['bow', 17, 13],
+      ['sword', 0, 19],
+      ['saw', 161, 2],
+      ['trap', 0, 5],
+      ['handJam', 3, 4],
+    ]) {
+      s.dropped.push({ item: { id: ++s.serial, kind }, x, z, from: { x, z }, at: s.now - 900 })
+    }
+  })
+  await until(() => !guest.p.hand)
+  await look(guest, 0, Math.round((pitch - neutralAngle) / 0.003))
+  await shown('#labels .gear:not(.bearing)', 'Axe · 11 m')
+  await shown('#labels .gear.bearing', 'Bow')
+  assert.equal(await page.locator('#labels .gear:visible').count(), 2)
+  await shot(guest, 'dropped-gear')
+  await look(guest, Math.PI)
+  await shown('#labels .gear', 'Sword')
+  assert.equal(await page.locator('#labels .gear:visible').count(), 1)
+  room.pose(1, 0, 17.8, Math.PI)
+  await shown('#prompt', 'Pick up Sword')
+  await page.waitForSelector('#labels .gear:visible', { state: 'hidden' })
+  await key(guest, 'e')
+  await both((a) => a.s.players[guest.id].hand?.kind === 'sword', 'find and collect weapon')
+  console.log('Only landed gear ahead in the same area gets labels, arrows and range.')
+
+  await guest.ctx.close()
+  await until(() => !host.s.players[guest.id]?.connected)
+  await host.page.locator('#elf-count').filter({ hasText: '1 elf' }).waitFor()
+  console.log('The elf count drops immediately for a reserved, disconnected seat.')
 
   assert.deepEqual(d.errors, [])
 } catch (error) {

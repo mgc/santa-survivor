@@ -10,6 +10,7 @@ import {
 import { launch, draw, flight, arrowSpeed, trace, maxFlight, releasedArrow } from '../game/bow.ts'
 import { beltNumber, keyHint, keyName, layout } from './keys.ts'
 import { recovery, melee, combatNear } from '../game/duel.ts'
+import { flightTime } from '../game/drops.ts'
 import { attached, liftWindow } from '../game/cannon-body.ts'
 import { MathUtils, Vector3, type Camera } from 'three'
 import { crownFlight } from '../crown.ts'
@@ -37,6 +38,7 @@ import {
   isFood,
   type Food,
   products,
+  tools,
   weapons,
   type Finish,
 } from '../game/items.ts'
@@ -667,14 +669,14 @@ function prompt(s: World, p: Elf, q: Target, paper: Finish, now: number) {
       (q.cut
         ? s.timber[q.cut.id]
           ? 'Hold ' +
-            keyName('Click') +
+            keyName('C') +
             ' to ' +
             harvestLabel(q.cut, s).toLowerCase() +
             ' · ' +
             remaining(s, q.cut) +
             ' left · '
           : 'Hold ' +
-            keyName('Click') +
+            keyName('C') +
             ' to keep ' +
             (q.cut.tool === 'axe' ? 'chopping' : 'mining') +
             ' · '
@@ -771,6 +773,8 @@ function machine(s: World, p: Elf, now: number, atTable: boolean, q?: Target) {
   return title + (demand ? '<small>Need ' + demand + '</small>' : '')
 }
 
+const markedGear = new Set<string>([...tools, ...weapons])
+
 export function dayView(camera: Camera, paper: { readonly current: Finish }) {
   const order = el('#order'),
     timer = el('#clock'),
@@ -857,6 +861,26 @@ export function dayView(camera: Camera, paper: { readonly current: Finish }) {
     const node = label(title + icon('arrow'), (x < 0 ? 'bearing left ' : 'bearing ') + cls)
     node.style.setProperty('--turn', angle.toFixed(3) + 'rad')
     put(node, innerWidth * (0.5 + x * scale * 0.46), innerHeight * (0.5 + y * scale * 0.4))
+  }
+  function droppedGear(s: World, p: Elf, guide?: Guide) {
+    // Reuse the same forward half-circle and edge arrows as teammates.
+    // Prioritize gear in the middle of the view when the yard is busy.
+    const candidates = []
+    for (const drop of s.dropped) {
+      if (!markedGear.has(drop.item.kind) || indoors(p) !== indoors(drop)) continue
+      if (s.now < drop.at + flightTime(drop) || (guide && dist(guide, drop) < 0.1)) continue
+      const range = dist(p, drop)
+      if (range <= tune.reach.drop) continue
+      const angle = Math.abs(diff(bearing(p, drop), p.yaw))
+      if (angle > Math.PI / 2) continue
+      candidates.push({ drop, range, angle })
+    }
+    candidates.sort((a, b) => a.angle - b.angle || a.range - b.range)
+    for (const { drop, range } of candidates.slice(0, 3)) {
+      const name = drop.item.kind === 'cane' ? 'Candy cane' : itemName(drop.item)
+      const title = icon(itemIcon(drop.item)) + name + ' · ' + Math.ceil(range) + ' m'
+      if (!tag(drop, 0.96, title, 'gear')) direction(p, drop, title, 'gear')
+    }
   }
   function labels(s: World, p: Elf, others: Elf[], risk?: Set<string>, guide?: Guide) {
     used = 0
@@ -985,6 +1009,7 @@ export function dayView(camera: Camera, paper: { readonly current: Finish }) {
         tag(meat, 0.85, icon(kind) + gearNames[kind], 'defense')
       }
     }
+    droppedGear(s, p, guide)
     for (let j = used; j < entries.length; j++) entries[j].hidden = true
     const waiting =
       !p.hp &&

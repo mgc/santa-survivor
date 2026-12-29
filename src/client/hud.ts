@@ -182,6 +182,7 @@ export function createHud(
   installIcons()
   const lobby = el('#lobby'),
     room = el('#room'),
+    elfCount = el('#elf-count'),
     newRoom = el('#new-room'),
     controls = el('#controls'),
     enableSound = el('#enable-sound'),
@@ -525,6 +526,11 @@ export function createHud(
     room.hidden = !!station.active
     room.classList.toggle('working', s.phase === 'working')
     room.classList.toggle('dream', s.phase === 'snowflake')
+    elfCount.hidden = !live(s)
+    if (!elfCount.hidden) {
+      const n = online(s).length
+      txt(elfCount, n === 1 ? '1 elf' : n + ' elves')
+    }
     txt(el('#invite kbd'), live(s) ? keyName('I') : 'I')
     controls.hidden = s.phase !== 'waiting'
     newRoom.hidden = s.phase !== 'waiting' && !ended(s)

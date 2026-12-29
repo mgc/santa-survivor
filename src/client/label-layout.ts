@@ -10,16 +10,19 @@ type Size = { w: number; h: number }
 export function labelLayout() {
   // The Low indicator can sit beside or below Invite. Cache its actual
   // position when the room controls or the viewport change size.
-  let indicator: Bounds | undefined
-  const low = el('#low-graphics')
+  const controls: Bounds[] = []
+  const low = el('#low-graphics'),
+    room = el('#room')
   const buttons = new ResizeObserver(() => {
-    indicator = undefined
-    if (low.hidden) return
-    const { left, top, width: w, height: h } = low.getBoundingClientRect()
-    if (w) indicator = { x: left + w / 2, y: top + h / 2, w, h }
+    controls.length = 0
+    for (const panel of [room, low]) {
+      if (panel.hidden) continue
+      const { left, top, width: w, height: h } = panel.getBoundingClientRect()
+      if (w) controls.push({ x: left + w / 2, y: top + h / 2, w, h })
+    }
   })
   buttons.observe(low)
-  buttons.observe(el('#room'))
+  buttons.observe(room)
   buttons.observe(document.body)
   const sizes = new WeakMap<Element, Size>()
   const observer = new ResizeObserver((entries) => {
@@ -53,7 +56,7 @@ export function labelLayout() {
       margin = innerWidth * 0.016
     occupied.length = 0
     occupied.push({ x: cx, y: cy, w: 16, h: 16 })
-    if (indicator) occupied.push(indicator)
+    occupied.push(...controls)
     for (const panel of fixed) {
       if (
         panel.hidden ||
@@ -69,9 +72,8 @@ export function labelLayout() {
           : right
             ? innerWidth - margin - w / 2
             : margin + w / 2
-      const height = panel.id === 'clock' ? h * 1.53 : h
-      const y = bottom ? innerHeight - margin - height / 2 : margin + height / 2
-      occupied.push({ x, y, w, h: height })
+      const y = bottom ? innerHeight - margin - h / 2 : margin + h / 2
+      occupied.push({ x, y, w, h })
     }
   }
   function put(node: HTMLElement, px: number, py: number, tag = false, offset = 0) {

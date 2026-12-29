@@ -174,6 +174,8 @@ Watch for two blue patches of ice in the yard, one in the southwest corner and o
 
 The lobby plays quiet music over forest sounds. If your browser pauses audio, click **Enable sound** or press a key. A bell marks a new arrival and a higher note marks a ready vote. Listen for the wolf pack at dusk. Music enters briefly at dawn, rises as the bell approaches, softens during Dream Upgrades and swells with Santa’s attacks. Most of a shift leaves room for the wind, falling snow, bird calls and workshop sounds. See the [field recordings and music credits](../THIRD_PARTY.md).
 
+The count by **Invite** includes everyone connected, even elves inside the cabin. To find a dropped tool or weapon, turn toward it. Gold labels show what it is and how far away it landed. Follow the edge arrows until you can see the gear, then press **E** to pick it up.
+
 Pick up the **recorder** by the blue bed with **E**. Hold the left mouse button to play. You walk 40% slower and draw enemies within 90 metres toward you. Release to stop. The first time anyone plays outdoors, listen for a howl from the Wisp Fen trail. That wolf keeps hunting the musician even after the tune stops.
 
 Head west for Holly Hollow and the Split Crown mine, or pass the cabin for the two uphill shortcuts. Timber Run is on the ridge. Four big oaks grow in the clearings east of it. Look for a big oak with a tall, bare trunk to chop with an axe. Equipping an axe points you to the nearest oak that still has logs. A pickaxe points to the nearest ore vein. Press **J** to clear the marker. Hold **left mouse**, **C** or the controller’s **right trigger** to repeat swings at that tree, fallen log or vein. Release to stop.

@@ -352,6 +352,26 @@ main:has(#lobby[aria-busy][hidden]) #loading {
 #room.working button {
   background: #0a2136d9;
 }
+#elf-count {
+  align-self: center;
+  display: flex;
+  gap: 0.38em;
+  align-items: center;
+  padding: 0.34em 0.64em;
+  color: var(--ivory);
+  background: #0a2136d9;
+  border-radius: 1em;
+  font: 600 max(12px, 0.7rem)/1.2 var(--sans);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+#elf-count::before {
+  content: '';
+  border-radius: 50%;
+  width: 0.53em;
+  height: 0.53em;
+  background: var(--mint);
+}
 #low-graphics {
   top: calc(100% + 0.36rem);
   right: 0;
@@ -680,6 +700,20 @@ main:has(#lobby[aria-busy][hidden]) #loading {
 }
 #labels .bearing.left .i-arrow {
   order: -1;
+}
+#labels .gear {
+  background: #102735e8;
+  color: #ffe3a4;
+  font-variant-numeric: tabular-nums;
+}
+#labels .gear:not(.bearing)::after {
+  content: '';
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  transform: translateX(-50%);
+  border: 0.32em solid transparent;
+  border-top-color: var(--gold);
 }
 #labels .icon {
   width: 1.28em;

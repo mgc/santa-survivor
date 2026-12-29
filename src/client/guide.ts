@@ -394,7 +394,7 @@ function toolDestination(s: World, p: Elf): Guide | undefined {
             : s.timber[site.id]
               ? 'Click to fell the tree.'
               : 'Chop wood at a tall tree. Smaller trees give sticks.'
-          : 'Click to mine ore. Pick up each piece with E.',
+          : 'Hold ' + keyName('C') + ' to mine ore. Pick up each piece with E.',
       ),
       tool,
     }
