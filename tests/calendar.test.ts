@@ -3,6 +3,7 @@ import test from 'node:test'
 import { LobbyPreview } from '../src/client/lobby.ts'
 import { createDoc, Projection } from '../src/coop/state.ts'
 import { december, duskDuration, shiftDuration } from '../src/game/campaign.ts'
+import { newSaw } from '../src/game/cannon-body.ts'
 import { difficulties } from '../src/game/difficulty.ts'
 import { target } from '../src/game/interaction.ts'
 import { bed } from '../src/game/interior.ts'
@@ -10,7 +11,7 @@ import { demand, progress, stage, starLit } from '../src/game/orders.ts'
 import { budget, offer, openingSize } from '../src/game/planner.ts'
 import { Shift } from '../src/game/shift.ts'
 import { tune } from '../src/game/rules.ts'
-import { patches } from '../src/game/yard.ts'
+import { patches, redwoods, smallTrees } from '../src/game/yard.ts'
 import { scoreAt, upcoming } from '../src/score.ts'
 import { replica } from './replica.ts'
 import { Trial } from './simulation.ts'
@@ -162,7 +163,7 @@ test('12 Days opens with the lobby count and only asks for consoles backed by st
   for (const difficulty of difficulties)
     for (let n = 1; n <= 10; n++) {
       const t = new Trial(n, 555, difficulty, 12)
-      if (n === 1) t.ok('a','solo')
+      if (n === 1) t.ok('a', 'solo')
       const { s } = t
       assert.equal(
         s.orders.reduce((a, o) => a + o.qty, 0),
@@ -180,4 +181,88 @@ test('12 Days opens with the lobby count and only asks for consoles backed by st
       assert(budget(s, order).ok)
       assert.equal(s.deadline - s.started, shiftDuration(s.days))
     }
+})
+
+test('12 Days on Hard sends the two gate packs at 30 and 15 seconds left', () => {
+  const t = new Trial(7, 19, 'hard', 12)
+  const { s } = t
+  const peers = replica(t.game)
+  const raiders = () => s.enemies.filter((e) => e.raider).length
+  t.game.advance(s.deadline - 30_001)
+  assert.equal(raiders(), 0)
+  t.game.advance(s.deadline - 30_000)
+  assert.equal(raiders(), 3)
+  t.game.advance(s.deadline - 15_001)
+  assert.equal(s.northWolfAt, 0)
+  t.game.advance(s.deadline - 15_000)
+  assert.equal(raiders(), 6)
+  assert.equal(peers.sync().northWolfAt, s.now)
+  t.game.advance(s.deadline - 1)
+  assert.equal(raiders(), 6)
+})
+
+function outOfWood() {
+  const { s } = new Trial(4, 19, 'hard', 12)
+  s.day = 12
+  s.orders = []
+  for (const p of patches) if (p.item === 'wood' && p.tool !== 'saw') s.patches[p.id] = 0
+  return s
+}
+
+test('only long Hard can require crafted wood, and sticks for birds are separate', () => {
+  const s = outOfWood()
+  const order = offer(s, () => 0.7)
+  const plan = budget(s, order)
+  assert(plan.ok)
+  assert.equal(plan.craftWood, 6)
+  assert.equal(plan.materials.stick, demand(order).bird * 2 + 4 * plan.craftWood)
+  assert.equal(plan.redwoodWood, 0)
+  assert.equal(s.dropped.length, 0)
+  assert.equal(s.stock.wood, 0)
+  for (const difficulty of difficulties) {
+    const days = difficulty === 'hard' ? 5 : 12
+    const other: typeof s = { ...s, days, day: days, difficulty }
+    const safe = budget(
+      other,
+      offer(other, () => 0.7),
+    )
+    assert(safe.ok)
+    assert.equal(safe.craftWood + safe.redwoodWood + safe.materials.wood, 0)
+  }
+})
+
+test('stocked sticks need no axe, but a sapling cannot supply its own axe', () => {
+  const s = outOfWood()
+  const car = [{ kind: 'car' as const, day: 12, qty: 1, done: 0 }]
+  for (const p of patches) if (p.item === 'stick' || p.item === 'stone') s.patches[p.id] = 0
+  s.stock.stick = 8
+  const stocked = budget(s, car)
+  assert(stocked.ok)
+  assert.equal(stocked.materials.stone, 0)
+  assert.equal(stocked.materials.stick, 8)
+  s.stock.stick = 0
+  s.stock.stone = 1
+  assert(!budget(s, car).ok)
+  s.stock.stick = 2
+  const saplings = budget(s, car)
+  assert(saplings.ok)
+  assert.equal(saplings.materials.stick, 10)
+  assert.equal(saplings.materials.stone, 1)
+  for (const p of smallTrees.values()) s.patches[p.id] = 0
+  assert(!budget(s, car).ok)
+})
+
+test('a learned saw alone or a lone elf cannot claim standing redwoods', () => {
+  const s = outOfWood()
+  s.owned.push('saw')
+  const car = [{ kind: 'car' as const, day: 12, qty: 1, done: 0 }]
+  assert.equal(budget(s, car).redwoodWood, 0)
+  s.saws[1] = newSaw(1, { x: 0, z: 1, yaw: 0 })
+  assert.equal(budget(s, car, 1).redwoodWood, 0)
+  const cut = budget(s, car, 2)
+  assert(cut.ok)
+  assert.equal(cut.redwoodWood, 2)
+  assert.equal(cut.craftWood, 0)
+  for (const p of redwoods) s.patches[p.id] = 0
+  assert.equal(budget(s, car, 2).craftWood, 2)
 })

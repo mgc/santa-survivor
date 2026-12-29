@@ -8,6 +8,7 @@ import type { World } from './world.ts'
 
 // The east trail to camp is about 99 m. A pair needs three minutes
 // on foot or two with both walking upgrades. Extra hands save daylight.
+export const sawSpeed = 3.8
 const pace = [0, 0.2, 0.55, 2.2, 2.9, 3.6, 4.3]
 const thrust = 600 // newtons at full stick
 const walkingDrag = 55 // newton seconds per metre
@@ -42,7 +43,7 @@ export function pullRopes(c: Load, pads: Map<string, Steering>, s: World) {
   const n = crew.length
   // Calibrate only the steady, all-in pace. Speed in every other case
   // falls out of net force and drag, including a single elf tugging six.
-  const speedLimit = (isSaw(c) ? 3.8 : pace[n]) * walkingMultiplier(s, m)
+  const speedLimit = (isSaw(c) ? sawSpeed : pace[n]) * walkingMultiplier(s, m)
   const drag = n * (thrust / speedLimit - walkingDrag)
   const mass =
     (isSaw(c) ? 38 : loadMass) * (!s.owned.includes('shoes') && onIce(m.x, m.z) ? 1.8 : 1)

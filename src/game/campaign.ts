@@ -12,6 +12,10 @@ export function defaultDays(difficulty: Difficulty): CampaignDays {
   return difficulty === 'easy' ? 5 : 12
 }
 
+export function canRequireExtraWood(s: { days: CampaignDays; difficulty: Difficulty }) {
+  return s.days === 12 && s.difficulty === 'hard'
+}
+
 export function shiftDuration(days: CampaignDays) {
   return days === 12 ? 240_000 : tune.duration
 }

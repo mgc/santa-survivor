@@ -1,4 +1,4 @@
-import { campaignDays, december, shiftDuration } from '../game/campaign.ts'
+import { campaignDays, canRequireExtraWood, december, shiftDuration } from '../game/campaign.ts'
 import type { GraphicsControl } from '../graphics.ts'
 import type { ChaseCamera } from '../camera.ts'
 import { indoors } from '../game/interior.ts'
@@ -76,7 +76,8 @@ function lobbyView(send: Send, camera: Camera) {
     button.dataset.days = String(days)
     const title = days === 5 ? 'Quick Game' : '12 Days'
     const minutes = shiftDuration(days) / 60_000
-    button.innerHTML = '<span>' + icon('tick') + title + '</span><small>' + days + ' × ' + minutes + ' min</small>'
+    button.innerHTML =
+      '<span>' + icon('tick') + title + '</span><small>' + days + ' × ' + minutes + ' min</small>'
     button.setAttribute('aria-label', title + ', ' + days + ' shifts of ' + minutes + ' minutes')
     button.onclick = () => {
       if (button.getAttribute('aria-pressed') !== 'true') send({ key: 'campaign', qty: days })
@@ -124,7 +125,8 @@ function lobbyView(send: Send, camera: Camera) {
     for (const button of modes) {
       button.disabled = !!pending
       const chosen = String(Number(button.dataset.days) === s.days)
-      if (chosen !== button.getAttribute('aria-pressed')) button.setAttribute('aria-pressed', chosen)
+      if (chosen !== button.getAttribute('aria-pressed'))
+        button.setAttribute('aria-pressed', chosen)
     }
     for (const button of buttons) {
       button.disabled = !!pending
@@ -375,6 +377,8 @@ export function createHud(
       ribbon.classList.remove('opening')
       if (s.day === 3 && s.orders.some((o) => o.kind === 'bird' && o.done < o.qty))
         toast('Pinecones · Lift with Q, jump after a hotdog or shoot them down.')
+      else if (s.day === 5 && canRequireExtraWood(s))
+        toast('Stock up on wood · Saw redwoods in pairs or craft 1 wood from 4 sticks.')
     }
   }
   function reset(time: number) {
@@ -618,10 +622,14 @@ export function createHud(
     if (!fps.hidden) updateFps(time)
     if (!s.drill && !state && s.phase === 'working' && now - s.started < 1000) {
       const left = s.days - s.day
-      const title = left ? (left + 1) + ' days until Christmas!' : 'CHRISTMAS EVE'
-      const message = !left ? 'Santa’s coming. Watch out!'
-        : !s.orders.some((o) => o.day === s.day) ? 'Catch up on unfinished orders.'
-        : left === 1 ? 'Finish the gifts or prepare to fight.' : mornings[s.day - 1]
+      const title = left ? left + 1 + ' days until Christmas!' : 'CHRISTMAS EVE'
+      const message = !left
+        ? 'Santa’s coming. Watch out!'
+        : !s.orders.some((o) => o.day === s.day)
+          ? 'Catch up on unfinished orders.'
+          : left === 1
+            ? 'Finish the gifts or prepare to fight.'
+            : mornings[s.day - 1]
       announce(title, message, morningMs)
       // A single destination on the second morning. Reaching the bench,
       // choosing another pin or pressing J clears it like a map waypoint.

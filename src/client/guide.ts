@@ -1,4 +1,4 @@
-import { duskDuration } from '../game/campaign.ts'
+import { canRequireExtraWood, duskDuration } from '../game/campaign.ts'
 import { presentRing } from '../game/big-present.ts'
 import { capacity } from '../game/player.ts'
 import { carried, presentCapacity } from '../game/cannon-body.ts'
@@ -250,10 +250,56 @@ export function destination(
       )
     }
   }
+  // Long Hard orders can outlast the hand piles and ordinary timber.
+  // Follow a physical saw or the four-stick recipe when that happens.
+  if (!result && canRequireExtraWood(s)) {
+    if (k === 'wood') {
+      const sticks =
+        p.hand?.kind === 'bundle' ? p.hand.items.filter((i) => i === 'stick').length : 0
+      if (s.stock.stick + sticks >= crafts.wood.stick!)
+        return { ...places.bench, tip: 'Craft 1 wood from 4 sticks at the Workbench.' }
+      const saw = Object.values(s.saws)[0]
+      if (saw && online(s).length >= 2 && redwoods.some((q) => s.patches[q.id])) {
+        if (saw.liftedAt !== null) return destination('redwoods', s, p)
+        return mark(
+          saw.motion,
+          'saw',
+          'Two-handled saw',
+          'Lift together and cut a redwood above Wisp Fen.',
+        )
+      }
+      const source = destination('stick', s, p)
+      if (source)
+        return {
+          ...source,
+          tip: source.tool ? source.tip : 'Gather 4 sticks to make wood at the Workbench.',
+        }
+    }
+    if (k === 'stick') {
+      let closest: Vec | undefined
+      for (const source of smallTrees.values()) {
+        if (s.patches[source.id] === 0) continue
+        const tree = timberTarget(s, source, p)
+        if (tree && (!closest || dist(p, tree) < dist(p, closest))) closest = tree
+      }
+      if (closest)
+        return {
+          ...mark(
+            closest,
+            'stick',
+            'Small tree',
+            'Chop a small tree for sticks. Four make 1 wood.',
+          ),
+          tool: 'axe',
+        }
+    }
+  }
   if (k === 'wisp' && !result)
     return {
       ...places.fen,
-      tip: s.dusk ? 'No wisps left at the fen.' : 'Wisps appear at dusk · ' + duskTime(s) + ' left.',
+      tip: s.dusk
+        ? 'No wisps left at the fen.'
+        : 'Wisps appear at dusk · ' + duskTime(s) + ' left.',
     }
   return result
 }
@@ -332,11 +378,13 @@ function supply(s: World, p: Elf, kind: Product | 'axe' | 'pickaxe'): Guide {
     return {
       ...first,
       tip:
-        first.tool === 'axe'
-          ? first.z < -14 && p.z > -10 && Math.abs(p.x) < 22
-            ? 'Chop wood · Take the lane between the buildings.'
-            : 'Chop wood with a click. Pick up each log with E.'
-          : 'Mine ore with a click. Pick up each piece with E.',
+        first.icon === 'stick'
+          ? first.tip
+          : first.tool === 'axe'
+            ? first.z < -14 && p.z > -10 && Math.abs(p.x) < 22
+              ? 'Chop wood · Take the lane between the buildings.'
+              : 'Chop wood with a click. Pick up each log with E.'
+            : 'Mine ore with a click. Pick up each piece with E.',
     }
   if (canStow(p.hand) && (!first || first.tool) && (tool || !p.pack.includes(null))) {
     const slot = p.pack.indexOf(null)
@@ -436,6 +484,7 @@ function toolDestination(s: World, p: Elf): Guide | undefined {
       tool,
     }
   }
+  if (!result && tool === 'axe' && canRequireExtraWood(s)) return destination('wood', s, p)
   return result
 }
 
