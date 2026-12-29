@@ -2,7 +2,14 @@ import { indoors } from '../game/interior.ts'
 import type { Elf } from '../game/player.ts'
 import { live, type World } from '../game/world.ts'
 import { muted } from '../audio.ts'
-import { forestCover, forestReverb, reflectionGain } from './forest-acoustics.ts'
+import {
+  forestCover,
+  forestReverb,
+  reflectionGain,
+  voiceCutoff,
+  voiceFilter,
+  voiceObstruction,
+} from './forest-acoustics.ts'
 import { stereo, voiceDistance, voiceGain, voiceRange } from './spatial.ts'
 
 // Sample locally. Neither microphone levels nor speaking flags go over sync.
@@ -67,16 +74,21 @@ export function voiceMix(
     const send = ctx.createGain()
     send.gain.value = 0
     const pan = ctx.createStereoPanner()
-    gain.connect(send).connect(reverb)
-    source.connect(gain).connect(pan).connect(bus)
+    const filter = voiceFilter(ctx)
+    source.connect(gain).connect(filter)
+    filter.connect(send).connect(reverb)
+    filter.connect(pan).connect(bus)
     return {
       gain: gain.gain,
       pan: pan.pan,
       send: send.gain,
+      frequency: filter.frequency,
+      traceAt: 0,
       meter: meter(source),
       close() {
         source.disconnect()
         gain.disconnect()
+        filter.disconnect()
         send.disconnect()
         pan.disconnect()
         audio.pause()
@@ -137,6 +149,20 @@ export function voiceMix(
         const gain = !inRange || silenced.has(id) ? 0 : voiceGain(metres)
         const pan = gain && spatial && other ? stereo(me, other, right) : 0
         const wet = gain && woods ? reflectionGain(metres, cover) : 0
+        if (gain && woods && other) {
+          if (time >= lane.traceAt) {
+            const blocked = voiceObstruction(me, other, world)
+            lane.frequency.setTargetAtTime(
+              voiceCutoff(metres, blocked, ctx.sampleRate),
+              ctx.currentTime,
+              0.07,
+            )
+            lane.traceAt = time + 125
+          }
+        } else if (lane.traceAt) {
+          lane.frequency.setTargetAtTime(ctx.sampleRate / 2, ctx.currentTime, 0.02)
+          lane.traceAt = 0
+        }
         if (Math.abs(lane.send.value - wet) > 0.001)
           lane.send.setTargetAtTime(wet, ctx.currentTime, 0.06)
         if (Math.abs(lane.gain.value - gain) > 0.001)

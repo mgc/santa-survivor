@@ -34,13 +34,15 @@ While the panel is open, the game checks [WebRTC statistics](https://developer.m
 
 ## Listen offline
 
-Run `pnpm preview:voice` and open `.work/Voices-in-the-snow.html`. The file works on its own. Choose a landmark under **Call from** to hear it from the workbench, or drag the red elf to set distance and direction. **Compare A / B** plays the same sound dry and then with the selected environment. The default clip is the game's existing elf whoop. **Use a clip** plays up to eight seconds of your own audio locally. The preview never opens your mic.
+Run `pnpm preview:voice` and open `.work/Voices-in-the-snow.html`. The file works on its own. **Compare A / B** plays the original mix followed by the new mix at the same distance and angle. **Play** uses the new mix. Try **Clear**, **Trees** and **Ridge** to hear different degrees of muffling, or **Dry** for distance and direction alone.
+
+Drag the red elf to move the caller. Choosing a landmark under **Call from** sets the distance, direction and obstruction from the workbench in a fresh world. The illustrated trees are decorative. The default clip is the game's elf whoop. **Use a clip** plays up to eight seconds of your own audio locally. The preview never opens your mic.
 
 ## What carries across the valley
 
 The lobby and the breaks between shifts have a single centred conversation. During play, turn the camera toward a friend to centre their voice. The cabin is a separate space. A pair of players on opposite sides of its door cannot hear each other.
 
-The game measures straight-line distance in metres, including terrain height. Voices are full volume through 3 m, about 4 dB down at 10 m and fade completely over the last 4 m before the 70 m limit. The [distance curve](../src/client/spatial.ts) is the same in both directions. With the listener at the workbench, the [map landmarks](../src/game/terrain.ts) give these direct levels before the volume control, stereo panning and reflections.
+The game measures straight-line distance in metres, including terrain height. Voices are full volume through 3 m, about 2.6 dB down at 10 m and 7.4 dB down at 20 m. They fade completely over the last 4 m before the 70 m limit. The [distance curve](../src/client/spatial.ts) is the same in both directions. With the listener at the workbench, the [map landmarks](../src/game/terrain.ts) give these direct levels before filtering, the volume control, stereo panning and reflections.
 
 | Caller | Distance | Level relative to nearby speech |
 | --- | ---: | ---: |
@@ -59,7 +61,9 @@ Two measurements informed the [generated stereo impulse response](../src/client/
 - [Experimental measurements of acoustical properties of snow](https://www.sciencedirect.com/science/article/abs/pii/S0003682X1500208X) found that the snow samples absorbed more energy above 1 kHz than below it. The model gives the ground a weak, low-pass reflection. The direct voice retains the consonants that make speech easy to follow.
 - [Shelley, Murphy and Chadwick’s recordings in snow-covered Koli National Park](https://eprints.whiterose.ac.uk/id/eprint/78001/1/56.dafx2013_submission_26.pdf) show a directional first arrival, high speech clarity and scattered reflections. The 1 kHz octave took an estimated 1.3–1.7 seconds to decay by 60 dB. The model uses a few distinct trunk reflections followed by a quiet diffuse tail. The midrange decays over 1.45 seconds and the broadband component over 0.42 seconds.
 
-These values approximate one snowy forest. The reflection timings, blend, and hearing distance are gameplay choices. The [mixer](../src/client/voice-audio.ts) shares one stereo convolver across incoming voices. It checks standing trees within 20 m of the listener four times a second. Felling trees reduces the reflections. Distant voices have proportionally more reflected sound. Distance and mute apply before that split. The lobby and cabin skip the outdoor effect.
+These values approximate one snowy forest. The reflection timings, blend, and hearing distance are gameplay choices. The [mixer](../src/client/voice-audio.ts) shares one stereo convolver across incoming voices. It checks standing trees within 20 m of the listener four times a second. Felling trees reduces the reflections. Distant voices have proportionally more reflected sound. In dense forest at 16 m, the reflected signal is about 9 dB stronger than in the original mix at the same input level.
+
+Outdoors, each audible voice gets a low-pass filter before panning and reflections. High frequencies gradually soften beyond 20 m. Eight times a second the game checks the path between the elves at head height. Trunks and rises in the terrain lower the cutoff, down to about 1.1 kHz behind a ridge. The cutoff changes smoothly as the elves move. Rotating the camera only affects panning. The lobby and cabin skip the outdoor effect.
 
 ## Connections and privacy
 
