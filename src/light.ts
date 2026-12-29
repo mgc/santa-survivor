@@ -327,7 +327,7 @@ export function lighting(s: T.Scene, renderer: T.WebGLRenderer, m: Models) {
     // at the moment they fell, even while the replay vote is open.
     const early = world.phase === 'defeat' && world.deadline > 0
     const remaining = world.deadline - (early ? world.started : now)
-    const duskMs = duskDuration(world.days)
+    const duskMs = duskDuration(world.days, world)
     const n =
       world.phase === 'waiting'
         ? 0

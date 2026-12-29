@@ -1,3 +1,5 @@
+import { recipeFor, rulesFor } from '../game/tuning.ts'
+import { enemyDamage } from '../game/difficulty.ts'
 import { december, shiftDuration } from '../game/campaign.ts'
 import { graphicsButtons, type GraphicsControl } from '../graphics.ts'
 import { keyHint, keyName, layout, layouts, setLayout } from './keys.ts'
@@ -49,6 +51,7 @@ import {
   closeKey,
   count,
   duskTime,
+  wispHint,
   el,
   html,
   preview,
@@ -125,7 +128,7 @@ function orderBook(s: World, p: Elf) {
           products[o.kind].name +
           (o.day < s.day ? ' · Dec ' + december(s, o.day) : '') +
           '<small>' +
-          stockText(recipes[o.kind].inputs) +
+          stockText(recipeFor(s, o.kind).inputs) +
           '</small></span>' +
           '<b class="' +
           (o.done === o.qty ? 'positive' : '') +
@@ -167,14 +170,16 @@ function orderBook(s: World, p: Elf) {
     ' needed · ' +
     s.stock.wisp +
     ' in stock<br>' +
-    (s.days === 12 ? 'Save wisps at dusk for future console orders.' : 'Console · Requires a wisp · Wisp Fen at dusk') +
+    (s.days === 12 ? 'Save wisps at dusk for future console orders.' : 'Console · ' + wispHint(s)) +
     '</p></div>'
   )
 }
 function siegeBook(s: World) {
+  const rules = rulesFor(s)
+  const damage = enemyDamage(s.difficulty, rules.santaDamage, rules)
   const warning =
-    s.difficulty === 'easy'
-      ? `Each clean hit from Santa costs ${tune.easySantaDamage} HP.`
+    damage < tune.maxHealth
+      ? `Each clean hit from Santa costs ${damage} HP.`
       : 'One clean hit from Santa downs you.'
   return (
     '<div class="order-book"><h3>Hold the workshop</h3>' +
@@ -197,7 +202,7 @@ function mill(s: World, stock: Stock, n: number, p: Elf) {
     .filter((k) => s.owned.includes(recipes[k].requires))
     .sort((a, b) => Number(!!need[b]) - Number(!!need[a]))
     .map((k) => {
-      const r = recipes[k]
+      const r = recipeFor(s, k)
       const queued = m.queue.reduce((sum, j) => sum + (j.kind === k ? j.qty : 0), 0)
       const remaining = Math.max(0, need[k] - queued)
       const next = remaining ? remaining + ' to queue' : match(s, k) ? 'Covered' : 'Extra'
@@ -222,7 +227,7 @@ function mill(s: World, stock: Stock, n: number, p: Elf) {
         designs[r.tool].name +
         ' speeds this up.</p>' +
         (k === 'console'
-          ? '<p class="positive">' + icon('wisp') + ' Requires a wisp · Wisp Fen at dusk</p>'
+          ? '<p class="positive">' + icon('wisp') + ' ' + wispHint(s) + '</p>'
           : k === 'bird'
             ? '<p class="positive">' +
               icon('cone') +
@@ -243,7 +248,7 @@ function mill(s: World, stock: Stock, n: number, p: Elf) {
     .join('')
   const waiting = m.queue
     .map((j) => {
-      const short = shortage(stock, recipes[j.kind].inputs)
+      const short = shortage(stock, recipeFor(s, j.kind).inputs)
       return (
         '<div class="line">' +
         icon(j.kind) +
@@ -408,7 +413,9 @@ function bench(s: World, pool: ReturnType<typeof benchSupplies>, n: number, fami
         )
       })
       .join('') +
-    '</section><section class="sidebar"><h3>Crafting</h3><p class="small">The bench uses your bundle first, then nearby elves’ bundles, then the chest.</p>' +
+    '</section><section class="sidebar">' +
+    (s.trial ? '' : '<button type="button" data-tune>Tune Difficulty</button>') +
+    '<h3>Crafting</h3><p class="small">The bench uses your bundle first, then nearby elves’ bundles, then the chest.</p>' +
     `<div class="line">${icon('bone')} Bones <b>${pool.bones.length}</b></div>
     <p class="small">Chop a fallen wolf or bear with an axe or sword. Use bones from your hand, belt, nearby elves’ hands or the chest.</p>` +
     `<p class="small">With free hands you take the first piece of gear. Pick up the rest beside the bench with ${keyName('E')}.</p>` +
@@ -537,6 +544,11 @@ function wrapping(s: World, p: Elf, paper: Finish) {
   )
 }
 
+function shiftLength(s: World) {
+  const duration = s.phase === 'working' ? s.deadline - s.started : shiftDuration(s.days, rulesFor(s))
+  return duration % 60000 ? clock(duration) : duration / 60000 + ' minutes'
+}
+
 function controls(s: World) {
   const numpad = layout === 'Numpad'
   const row = (keys: string, label: string) =>
@@ -647,8 +659,8 @@ function controls(s: World) {
         : 'Click or press C to attack or help. Hold to chop or mine. With a bow, hold to draw and release to fire. Right-click cancels. Watch for friendly fire.',
     ) +
     '<h3>After dusk</h3><p class="small">Shifts last ' +
-    shiftDuration(s.days) / 60000 +
-    ' minutes. With ' +
+    shiftLength(s) +
+    '. With ' +
     duskTime(s) +
     ' left, wisps appear at Wisp Fen. Thin ice breaks after 3 steps, or 6 with snowshoes. Hold ' +
     keyName('E') +
@@ -718,6 +730,8 @@ export function menus(
     const btn = (e.target as Element).closest('button')
     if (!btn || btn.disabled) return
     const d = btn.dataset
+    // The native tuner is layered over the Workbench.
+    if ('tune' in d) return
     if (d.graphics) {
       graphics.choose(d.graphics === 'low')
       return

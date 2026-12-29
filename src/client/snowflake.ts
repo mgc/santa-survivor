@@ -4,18 +4,20 @@ import {
   designIds,
   designs,
   known,
+  priceFor,
   undoBlock,
   type Design,
   type Family,
 } from '../game/designs.ts'
 import { stockText } from '../game/items.ts'
 import type { Elf } from '../game/player.ts'
+import { rulesFor } from '../game/tuning.ts'
 import { orderGoal } from '../game/planner.ts'
 import { benchIds, crafts } from '../game/recipes.ts'
 import type { World } from '../game/world.ts'
 import { tune } from '../game/rules.ts'
 import { icon } from './icons.ts'
-import { count, el, html, points, txt, votes, type Send } from './signs.ts'
+import { count, el, html, points, txt, votes, wispHint, type Send } from './signs.ts'
 
 const arms: Family[] = ['Wrapping', 'Toys', 'Tools', 'Weapons', 'Defenses', 'Mobility']
 // Coordinates along each arm, before rotating the whole branch into place.
@@ -109,12 +111,13 @@ function filigree() {
     '</g></g></svg>'
   )
 }
-function nodes() {
+function nodes(s: World) {
   const buttons = designIds
     .map((k) => {
       const d = designs[k]
       const [x, y] = positions[k]
-      const label = d.name + (d.price ? ' · ' + points(d.price) : '')
+      const price = priceFor(s, k)
+      const label = d.name + (price ? ' · ' + points(price) : '')
       return (
         '<button class="node" data-node="' +
         k +
@@ -150,7 +153,7 @@ function state(s: World, k: Design) {
   if (s.owned.includes(k)) return 'owned'
   if (s.chosen[k]) return 'tonight'
   if (designs[k].requires.some((id) => !known(s, id))) return 'locked'
-  return designs[k].price > s.bank ? 'unaffordable' : 'available'
+  return priceFor(s, k) > s.bank ? 'unaffordable' : 'available'
 }
 
 type NodeState = ReturnType<typeof state>
@@ -190,10 +193,10 @@ function mobilityPick(s: World) {
 function sledTip(s: World) {
   const id = mobilityPick(s)
   const chosen = known(s, 'sled')
-  const cost = designs[id].price
+  const cost = priceFor(s, id)
   const tip =
     id === 'walk'
-      ? 'Unlock Walk faster first, then get the Sled for ' + points(designs.sled.price) + '.'
+      ? 'Unlock Walk faster first, then get the Sled for ' + points(priceFor(s, 'sled')) + '.'
       : chosen
         ? 'Craft it tomorrow at the Workbench.'
         : cost > s.bank
@@ -224,10 +227,10 @@ function lastNightPicks(s: World) {
       (id) =>
         (designs[id].family === 'Weapons' || designs[id].family === 'Defenses') && !buyBlock(s, id),
     )
-    .sort((a, b) => designs[b].price - designs[a].price)
+    .sort((a, b) => priceFor(s, b) - priceFor(s, a))
 
   if (toy) {
-    const pair = gear.find((id) => designs[id].price + designs[toy].price <= s.bank)
+    const pair = gear.find((id) => priceFor(s, id) + priceFor(s, toy) <= s.bank)
     if (pair) return { gear: pair, toy }
   }
   return { gear: gear[0], toy }
@@ -243,8 +246,8 @@ function christmasEve(s: World, saving: number) {
       icon(id) +
       designs[id].name +
       '<b>' +
-      (id === toy ? '−' + saving + (saving === 1 ? ' toy · ' : ' toys · ') : '') +
-      points(designs[id].price) +
+      (id === toy && saving ? '−' + saving + (saving === 1 ? ' toy · ' : ' toys · ') : '') +
+      points(priceFor(s, id)) +
       '</b></button>'
     )
   }
@@ -261,7 +264,7 @@ function tomorrow(s: World, crew: number) {
   const mechanical = known(s, 'mechanical')
   const electronic = known(s, 'electronic')
   const goal = (robots: boolean, consoles: boolean) =>
-    orderGoal(day, crew, robots, consoles, s.difficulty, s.days)
+    orderGoal(day, crew, robots, consoles, s.difficulty, s.days, rulesFor(s))
   const base = goal(false, false)
   const target = goal(mechanical, electronic)
   const remaining = s.orders.reduce((n, o) => n + o.qty - o.done, 0)
@@ -280,6 +283,7 @@ function tomorrow(s: World, crew: number) {
   const minimum = goal(true, true)
   const each = base - goal(true, false)
   if (day === s.days) return heading + christmasEve(s, each)
+  if (!each) return heading + '<p>Toy designs add variety. Your order size stays the same.</p>'
 
   function recipe(id: 'mechanical' | 'electronic') {
     const applied = known(s, id)
@@ -318,7 +322,10 @@ function preview(s: World, k: Design) {
   const d = designs[k],
     purchase = s.chosen[k],
     owned = s.owned.includes(k)
-  const quoted = designs[k].price
+  const quoted = priceFor(s, k)
+  let effect = k === 'electronic' ? 'Consoles. ' + wispHint(s) + '.' : d.effect
+  if ((k === 'mechanical' || k === 'electronic') && rulesFor(s).lockedExtra)
+    effect += ' Fewer basic orders from day 3.'
   const blocked = purchase ? undoBlock(s, k) : buyBlock(s, k)
   const name = owned
     ? 'Owned'
@@ -401,7 +408,7 @@ function preview(s: World, k: Design) {
     '</small></div></header>' +
     '<p>' +
     (k === 'electronic' ? icon('wisp') + ' ' : '') +
-    keyHint(d.effect) +
+    keyHint(effect) +
     '</p>' +
     (d.family === 'Defenses'
       ? '<p>' + keyHint('Carry the kit outside. Press E to place.') + '</p>'
@@ -426,7 +433,7 @@ function frame(s: World) {
     icon('star') +
     '<b id="team-points"></b></span></div></div>' +
     '<div id="branches">' +
-    nodes() +
+    nodes(s) +
     '</div>' +
     '<section id="plan" class="plaque panel"></section>' +
     '<section id="planning" class="plaque panel" aria-live="polite"></section>' +
@@ -482,7 +489,8 @@ export function snowflake(send: Send) {
       txt(btn, p.ready ? 'Ready · Undo' : 'Ready for dawn')
       btn.className = p.ready ? 'chosen' : 'gold'
     }
-    const status = selected + ' ' + s.bank + JSON.stringify([s.chosen, crew.length])
+    const status =
+      selected + ' ' + s.bank + JSON.stringify([s.chosen, s.chosenPrices, crew.length, rulesFor(s)])
     if (lastState === status) return
     lastState = status
     txt(el('#team-points'), s.bank + ' team ' + (s.bank === 1 ? 'point' : 'points'))
@@ -490,7 +498,7 @@ export function snowflake(send: Send) {
     for (const k of designIds) {
       const node = el('[data-node="' + k + '"]'),
         mode = state(s, k)
-      const cost = designs[k].price
+      const cost = priceFor(s, k)
       const detail =
         mode === 'tonight'
           ? 'chosen by ' + s.chosen[k]

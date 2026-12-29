@@ -1,6 +1,7 @@
 import { gearNames, papers, type Finish, type Gear } from './items.ts'
 import type { Elf } from './player.ts'
 import type { World } from './world.ts'
+import { rulesFor } from './tuning.ts'
 import { tune } from './rules.ts'
 
 export type Family = 'Wrapping' | 'Toys' | 'Tools' | 'Weapons' | 'Defenses' | 'Mobility'
@@ -67,14 +68,14 @@ export const designs: Record<Design, Plan> = {
   mechanical: toy(
     'Mechanical toys',
     3,
-    'Make robots with wood and ore. Shorter orders from day 3.',
+    'Make robots with wood and ore.',
     'wooden',
     'pickaxe',
   ),
   electronic: toy(
     'Electronic toys',
     4,
-    'Consoles. Requires a wisp · Wisp Fen at dusk. Fewer basic orders from day 3.',
+    'Make consoles with ore and wisps.',
     'mechanical',
   ),
   swiftMill: toy('Swift mill', 16, 'Shorten new production cycles by 25%.', 'wooden'),
@@ -186,15 +187,27 @@ export function hasBench(s: World) {
 export function known(s: World, d: Design) {
   return s.owned.includes(d) || Object.hasOwn(s.chosen, d)
 }
-export function treeCost() {
-  return designIds.reduce((sum, id) => sum + designs[id].price, 0)
+export function upgradePrice(d: Design, percent: number) {
+  const base = designs[d].price
+  return base ? Math.max(1, Math.round((base * percent) / 100)) : 0
+}
+
+export function priceFor(s: World, d: Design) {
+  // A late price change can affect new purchases, never the refund for
+  // a design already chosen. Legacy votes always paid the base price.
+  if (s.chosen[d]) return s.chosenPrices[d] ?? designs[d].price
+  return upgradePrice(d, rulesFor(s).upgradeCostPercent)
+}
+
+export function treeCost(percent = 100) {
+  return designIds.reduce((sum, id) => sum + upgradePrice(id, percent), 0)
 }
 export function buyBlock(s: World, d: Design) {
   if (s.owned.includes(d)) return 'Already owned'
   if (s.chosen[d]) return 'Chosen tonight by ' + s.chosen[d]
   const missing = designs[d].requires.filter((k) => !known(s, k))
   if (missing.length) return 'Requires ' + missing.map((k) => designs[k].name).join(' + ')
-  const n = designs[d].price - s.bank
+  const n = priceFor(s, d) - s.bank
   return n > 0 ? 'Need ' + n + ' more point' + (n === 1 ? '' : 's') : undefined
 }
 export function undoBlock(s: World, d: Design) {
@@ -215,12 +228,13 @@ export function refundInvalidChoices(s: World) {
   if (!invalid || !s.tally) return
   while (invalid) {
     delete s.chosen[invalid]
+    delete s.chosenPrices[invalid]
     invalid = orphan()
   }
   // Either peer's balance may have won the merge. Use the bank at the
   // bell and subtract the remaining purchases.
   s.bank = s.tally.bank
-  for (const k of designIds) if (s.chosen[k]) s.bank -= designs[k].price
+  for (const k of designIds) if (s.chosen[k]) s.bank -= priceFor(s, k)
 }
 
 export function edit(s: World, p: Elf, choice: string | undefined, undo: boolean, quote?: number) {
@@ -229,13 +243,15 @@ export function edit(s: World, p: Elf, choice: string | undefined, undo: boolean
   const d = choice as Design
   const blocked = undo ? undoBlock(s, d) : buyBlock(s, d)
   if (blocked) return blocked
-  const cost = designs[d].price
+  const cost = priceFor(s, d)
   if (undo) {
     delete s.chosen[d]
+    delete s.chosenPrices[d]
     s.bank += cost
   } else {
     if (quote !== undefined && quote !== cost) return 'Price changed · check the new total'
     s.chosen[d] = p.name
+    s.chosenPrices[d] = cost
     s.bank -= cost
   }
 }
@@ -244,6 +260,7 @@ export function commit(s: World) {
   // The last paper the crew actually unlocked is the table's new default.
   s.owned.push(...(Object.keys(s.chosen) as Design[]))
   s.chosen = {}
+  s.chosenPrices = {}
 }
 
 export function latestPaper(s: World): Finish {

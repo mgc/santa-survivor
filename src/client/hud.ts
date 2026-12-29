@@ -9,7 +9,8 @@ import { elevation } from '../game/terrain.ts'
 import { tune } from '../game/rules.ts'
 import { musicMuted, muted, needsAudioGesture, toggleMusic, toggleSound } from '../audio.ts'
 import { designs, type Design } from '../game/designs.ts'
-import { difficulties, difficultyRules, gatePackSize } from '../game/difficulty.ts'
+import { rulesFor } from '../game/tuning.ts'
+import { difficulties, gatePackSize } from '../game/difficulty.ts'
 import { dist } from '../game/geometry.ts'
 import { stationAt, target } from '../game/interaction.ts'
 import { fancy, isToy, itemName, papers, products } from '../game/items.ts'
@@ -117,14 +118,29 @@ function lobbyView(send: Send, camera: Camera) {
     }
     roster.hidden = !!preview
     details.hidden = !!pending
-    const rule = difficultyRules[s.difficulty]
-    const wolves = gatePackSize(s.difficulty, total)
-    const order = openingSize(Math.max(total, 2), s.difficulty, s.days)
+    const rule = rulesFor(s)
+    const wolves = gatePackSize(s.difficulty, total, rule)
+    const order = openingSize(Math.max(total, 2), s.difficulty, s.days, rule)
     txt(dates, 'December ' + december(s, 1) + ' – 24')
     txt(shifts, s.days === 5 ? 'five' : 'twelve')
     for (const button of modes) {
       button.disabled = !!pending
-      const chosen = String(Number(button.dataset.days) === s.days)
+      const days = Number(button.dataset.days) as 5 | 12
+      const chosen = String(days === s.days)
+      const seconds = rulesFor(s, days).shiftSeconds
+      const time =
+        seconds % 60
+          ? Math.floor(seconds / 60) + 'm ' + (seconds % 60) + 's'
+          : seconds / 60 + ' min'
+      const description = days + ' × ' + time
+      const small = button.querySelector('small')!
+      if (small.textContent !== description) {
+        small.textContent = description
+        button.setAttribute(
+          'aria-label',
+          (days === 5 ? 'Quick Game' : '12 Days') + ', ' + description,
+        )
+      }
       if (chosen !== button.getAttribute('aria-pressed'))
         button.setAttribute('aria-pressed', chosen)
     }
@@ -139,16 +155,20 @@ function lobbyView(send: Send, camera: Camera) {
       'Day one · ' +
         order +
         ' toys · ' +
-        (s.difficulty === 'easy'
+        (!wolves && !rule.speedPercent && !rule.damagePercent && !rule.extraEnemies
           ? 'Standard enemies<br>Recommended for new crews'
-          : (s.difficulty === 'hard'
-              ? wolves + (wolves === 1 ? ' wolf' : ' wolves') + ' per gate'
-              : 'Wolf at east gate') +
+          : (!wolves
+              ? 'No gate raids'
+              : rule.gateWaves === 2
+                ? wolves + (wolves === 1 ? ' wolf' : ' wolves') + ' per gate'
+                : wolves === 1
+                  ? 'Wolf at east gate'
+                  : wolves + ' wolves at east gate') +
             '<br>Enemies move ' +
-            rule.speedPercent +
-            '% faster and hit ' +
-            rule.damagePercent +
-            '% harder'),
+            Math.abs(rule.speedPercent) +
+            (rule.speedPercent < 0 ? '% slower and hit ' : '% faster and hit ') +
+            Math.abs(rule.damagePercent) +
+            (rule.damagePercent < 0 ? '% softer' : '% harder')),
     )
     let title = alone ? 'Waiting for an elf' : n + ' of ' + total + ' ready'
     let hint = alone
@@ -508,7 +528,15 @@ export function createHud(
       )
         toast('Team difficulty · ' + s.difficulty[0].toUpperCase() + s.difficulty.slice(1))
       else if (previous.phase === 'waiting' && s.phase === 'waiting' && s.days !== previous.days)
-        toast(s.days === 5 ? 'Quick Game · 5 days' : '12 Days · 4-minute shifts')
+        toast(
+          s.days === 5
+            ? 'Quick Game · 5 days'
+            : '12 Days · ' +
+                (rulesFor(s).shiftSeconds % 60
+                  ? rulesFor(s).shiftSeconds + '-second'
+                  : rulesFor(s).shiftSeconds / 60 + '-minute') +
+                ' shifts',
+        )
       for (const q of Object.values(s.players)) {
         if (q.id === p.id) continue
         const before = previous.players[q.id]

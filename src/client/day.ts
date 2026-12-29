@@ -12,6 +12,7 @@ import { launch, draw, flight, arrowSpeed, trace, maxFlight, releasedArrow } fro
 import { beltNumber, freeLookTarget, keyHint, keyName, layout } from './keys.ts'
 import { recovery, melee, combatNear, guarding } from '../game/duel.ts'
 import { squareThreats } from '../game/combat.ts'
+import { recipeFor, rulesFor } from '../game/tuning.ts'
 import { gatePackSize } from '../game/difficulty.ts'
 import { flightTime } from '../game/drops.ts'
 import {
@@ -860,7 +861,7 @@ function machine(s: World, p: Elf, now: number, atTable: boolean, q?: Target) {
               '</small>')
   }
   const waiting = m.queue[0]
-  const demand = waiting ? shortage(millStock(s), recipes[waiting.kind].inputs) : ''
+  const demand = waiting ? shortage(millStock(s), recipeFor(s, waiting.kind).inputs) : ''
   const title = m.output.length
     ? '<strong>' + m.output.length + ' / ' + hopper(s) + ' in chute</strong>'
     : ''
@@ -1205,9 +1206,9 @@ export function dayView(camera: ChaseCamera, paper: { readonly current: Finish }
     else if (cold) alert = others.length ? 'Freezing · A teammate must pull you out' : 'Freezing'
     else alert = `Downed · Use ${keyName('WASD')} to crawl to a friend`
     if (!alert && s.dusk && s.phase === 'working') {
-      const count = gatePackSize(s.difficulty, s.dayCrew)
+      const count = gatePackSize(s.difficulty, s.dayCrew, rulesFor(s))
       const pack = count > 1 ? count + ' wolves' : 'Wolf'
-      if (s.deadline - s.now > duskDuration(s.days) - 6000)
+      if (s.deadline - s.now > duskDuration(s.days, s) - 6000)
         alert = count ? 'Dusk · ' + pack + ' at the east gate!' : 'Dusk · Wisps are out!'
       else if (s.northWolfAt && s.now - s.northWolfAt < 5000) alert = pack + ' at the north gate!'
     }

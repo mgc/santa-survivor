@@ -90,6 +90,8 @@ A room link contains its document ID. Anyone with the ID and relay access can mo
 
 ## Choose a difficulty
 
+These are the built-in values. During a game, open **Workbench → Tune Difficulty** to [edit and simulate the six presets together](difficulty-tuning.md). **Update Game** applies every pending change in the room.
+
 | Level | Opening cars for two | Daily base goal | Extra dusk hunters | Minions at siege start | Enemy speed | Enemy damage |
 | --- | ---: | --- | ---: | ---: | ---: | ---: |
 | Easy | 3 | Standard | 0 | 2 | Standard | Standard |

@@ -28,7 +28,7 @@ The [balance baseline](../evidence/balance.json) includes the per-day weather, o
 
 ### Team difficulty
 
-Everyone shares the lobby settings. Choosing Easy sets five days. Medium and Hard set twelve. Either duration can then be selected by hand. Votes are preserved. Both choices lock at dawn. Play again restores Easy and five days. [Difficulty values](../src/game/difficulty.ts) are shared between the selector, encounters and order planner.
+Everyone shares the lobby settings. Choosing Easy sets five days. Medium and Hard set twelve. Either duration can then be selected by hand. Votes are preserved. Both choices lock at dawn. Play again restores Easy and five days. The selector, encounters and order planner use the same [preset values](../src/game/tuning.ts). Use the [shared Workbench tuner](difficulty-tuning.md) to edit and simulate each preset. The measurements below use the defaults.
 
 | Setting | Extra base orders | Extra dusk hunters / opening minions | Pursuit speed | Attack damage | Wolf bite | Crow strike |
 | --- | --- | ---: | ---: | ---: | ---: | ---: |

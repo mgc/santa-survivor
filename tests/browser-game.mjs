@@ -86,8 +86,10 @@ export async function browserGame({ staged = false, seed, practice = false, audi
         }
       })
       await page.addInitScript(() => {
+        const BrowserWorker = window.Worker
         window.Worker = class {
-          constructor() {
+          constructor(url, options) {
+            if (options?.name === 'difficulty-forecast') return new BrowserWorker(url, options)
             window.receiveFromPeer = (json) => this.onmessage?.({ data: JSON.parse(json) })
             queueMicrotask(() => this.onmessage?.({ data: { type: 'ready' } }))
           }

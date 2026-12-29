@@ -125,6 +125,7 @@
     "test:edges": "bash scripts/browser.sh edges",
     "test:corners": "bash scripts/browser.sh corners",
     "test:scenes": "bash scripts/browser.sh scenes",
+    "test:tuning": "bash scripts/browser.sh tuning",
     "test:calendar": "bash scripts/browser.sh calendar",
     "test:campaign": "bash scripts/browser.sh campaign",
     "test:hard": "bash scripts/browser.sh hard",

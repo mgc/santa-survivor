@@ -2,7 +2,7 @@ import type { World } from '../game/world.ts'
 
 type History = 'blood' | 'corpses' | 'flashes'
 type Cached = History | 'patches' | 'timber'
-type Frame = Omit<World, Cached> & Partial<Pick<World, Cached>>
+type Frame = Omit<World, Cached> & Partial<Pick<World, Cached>> & { reuseTuning?: true }
 
 // These event records are immutable after emission. The lists themselves
 // can grow, expire, roll over at capacity or be replaced by remote motion.
@@ -16,11 +16,19 @@ function unchanged(rows: unknown[], previous: unknown[]) {
 export class Snapshots {
   private previous: Partial<Record<History, unknown[]>> = {}
   private round?: number
+  private tuning?: World['tuning']
   private patches = ''
   private timber = ''
 
   encode(s: World): Frame {
     const frame: Frame = { ...s }
+    // A fresh full world without tuning must clear any old overrides.
+    // Mark only intentional reuse, including across JSON-only transports.
+    if (s.tuning && this.round === s.round && this.tuning === s.tuning) {
+      delete frame.tuning
+      frame.reuseTuning = true
+    }
+    this.tuning = s.tuning
     // Patch counts change in place. Reusing them on the page also keeps
     // the forest's instance buffers valid while nobody is harvesting.
     const patches = JSON.stringify(s.patches)
@@ -45,6 +53,10 @@ export class Snapshots {
 // A Session consumes every message from one ordered worker port. Each
 // frame owns its live data and can share unchanged history with the last.
 export function readSnapshot(frame: Frame, previous?: World): World {
+  if (frame.reuseTuning) {
+    frame.tuning = previous!.tuning
+    delete frame.reuseTuning
+  }
   frame.patches ??= previous!.patches
   frame.timber ??= previous!.timber
   frame.blood ??= previous!.blood

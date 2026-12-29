@@ -35,6 +35,9 @@ export default defineConfig({
               notices.set(pkg, '## ' + name + ' ' + version + ' (' + license + ')\n\n' + text)
             }
           }
+          // The forecast worker uses only game code. Its empty report
+          // must not overwrite the networking worker's dependency notices.
+          if (!notices.size) return
           this.emitFile({
             type: 'asset',
             fileName: 'worker-licenses.md',

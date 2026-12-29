@@ -7,6 +7,7 @@ import { inBlast } from '../game/damage.ts'
 import { dist } from '../game/geometry.ts'
 import { timber } from '../game/terrain.ts'
 import { tune } from '../game/rules.ts'
+import { rulesFor } from '../game/tuning.ts'
 import { fancy, products, type Toy } from '../game/items.ts'
 import { match } from '../game/orders.ts'
 import { icon } from './icons.ts'
@@ -36,7 +37,11 @@ export function clock(ms: number) {
   const n = Math.ceil(Math.max(ms, 0) / 1000)
   return String(Math.floor(n / 60)).padStart(2, '0') + ':' + String(n % 60).padStart(2, '0')
 }
-export const duskTime = (s: World) => clock(duskDuration(s.days))
+export const duskTime = (s: World) => clock(duskDuration(s.days, s))
+export function wispHint(s: World) {
+  const n = rulesFor(s).console_wisp
+  return 'Requires ' + (n === 1 ? 'a wisp' : count(n, 'wisp')) + ' · Wisp Fen at dusk'
+}
 export const popsicleBonus = '+' + Math.round(tune.popsicleGain * 100) + '%'
 export const foodEffect = {
   popsicle: `${popsicleBonus} speed · ${tune.popsicleMs / 1000} seconds`,

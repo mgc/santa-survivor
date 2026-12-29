@@ -41,6 +41,7 @@ import {
 } from './machine.ts'
 import { syncBarrels, drop, equip, recover, releaseHand, snatch, store, take } from './inventory.ts'
 import { edit, commit, refundInvalidChoices } from './designs.ts'
+import { rulesFor } from './tuning.ts'
 import { isDifficulty, type Difficulty } from './difficulty.ts'
 import { walk } from './movement.ts'
 import { weapons } from './items.ts'
@@ -261,6 +262,7 @@ export class Shift {
     const fresh = (this.s = newWorld(s.round, difficulty, days))
     if (this.localSeat) fresh.serial = s.serial
     fresh.now = s.now
+    if (s.tuning) fresh.tuning = s.tuning
     for (const [id, p] of Object.entries(s.players))
       fresh.players[id] = { ...newElf(p.i, id), connected: p.connected }
     stockYard(fresh, crewSize)
@@ -329,7 +331,9 @@ export class Shift {
     s.dayCrew = online(s).length
     if (s.day >= 3 && !s.horse) s.horse = newHorse(s.now)
     s.crows = this.flock.dawn(s.day, s)
-    this.phase('working', s.now + shiftDuration(s.days))
+    const rules = rulesFor(s)
+    s.shiftDuskMs = rules.duskSeconds * 1000
+    this.phase('working', s.now + shiftDuration(s.days, rules))
     this.stand()
     recover(s)
     start(s)
@@ -338,7 +342,7 @@ export class Shift {
   private dusk() {
     const s = this.s
     s.dusk = true
-    const n = Math.max(wispMissing(s) + 1, s.dayCrew, 3)
+    const n = Math.max(wispMissing(s) + 1, s.dayCrew, rulesFor(s).minWisps)
     const wisps = patches
       .filter((p) => p.item === 'wisp')
       .map((p) => ({ p, rank: p.z + this.random() * 9 }))
@@ -507,8 +511,8 @@ export class Shift {
         this.closeWorkshop()
         if (s.phase !== 'working') return
       }
-      if (!s.dusk && s.deadline - now <= duskDuration(s.days)) this.dusk()
-      if (s.deadline - now <= duskDuration(s.days) / 2) northRaid(s)
+      if (!s.dusk && s.deadline - now <= duskDuration(s.days, s)) this.dusk()
+      if (s.deadline - now <= duskDuration(s.days, s) / 2) northRaid(s)
     }
     for (const p of online(s)) {
       if (this.coordinator && p.drink) settleDrink(s, p)

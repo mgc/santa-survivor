@@ -1,5 +1,5 @@
 import type { Difficulty } from './difficulty.ts'
-import { tune } from './rules.ts'
+import { builtIn, preset, rulesFor, type Rules, type Tuned } from './tuning.ts'
 
 export const campaignDays = [5, 12] as const
 export type CampaignDays = (typeof campaignDays)[number]
@@ -12,16 +12,17 @@ export function defaultDays(difficulty: Difficulty): CampaignDays {
   return difficulty === 'easy' ? 5 : 12
 }
 
-export function canRequireExtraWood(s: { days: CampaignDays; difficulty: Difficulty }) {
-  return s.days === 12 && s.difficulty === 'hard'
+export function canRequireExtraWood(s: Tuned) {
+  return !!rulesFor(s).extraWood
 }
 
-export function shiftDuration(days: CampaignDays) {
-  return days === 12 ? 240_000 : tune.duration
+export function shiftDuration(days: CampaignDays, rules: Rules = builtIn[preset('easy', days)]) {
+  return rules.shiftSeconds * 1000
 }
 
-export function duskDuration(days: CampaignDays) {
-  return days === 12 ? 30_000 : tune.duskStart
+export function duskDuration(days: CampaignDays, s?: Tuned & { shiftDuskMs?: number }) {
+  if (s?.shiftDuskMs !== undefined) return s.shiftDuskMs
+  return (s ? rulesFor(s, days) : builtIn[preset('easy', days)]).duskSeconds * 1000
 }
 
 // Both calendars end on December 24. Order lines keep their original shift number.

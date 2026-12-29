@@ -20,6 +20,7 @@ import {
   type Stock,
   type Finish,
 } from './items.ts'
+import { recipeFor } from './tuning.ts'
 import { benchIds, recipes, crafts, meals, type BenchItem, type Cost } from './recipes.ts'
 import { fits, foothold } from './carry.ts'
 import { latestPaper } from './designs.ts'
@@ -63,7 +64,7 @@ function covers(stock: Stock, cost: Cost, qty = 1) {
   return ingredientIds.every((k) => stock[k] >= (cost[k] ?? 0) * qty)
 }
 export function cycle(s: World, kind: Product) {
-  return recipes[kind].duration * (s.owned.includes('swiftMill') ? 0.75 : 1)
+  return recipeFor(s, kind).duration * (s.owned.includes('swiftMill') ? 0.75 : 1)
 }
 export function hopper(s: World) {
   return tune.hopper * (s.owned.includes('bigChute') ? 2 : 1)
@@ -213,13 +214,13 @@ export function start(s: World, at = s.now, by?: Elf) {
   )
     return
   const { stock, carriers } = stationSupplies(s, 'mill', by)
-  const i = m.queue.findIndex((j) => covers(stock, recipes[j.kind].inputs))
+  const i = m.queue.findIndex((j) => covers(stock, recipeFor(s, j.kind).inputs))
   if (i < 0) return
   const j = m.queue[i],
     owner = j.owner && s.players[j.owner],
     fastUntil = owner ? owner.quickUntil : 0,
     duration = workTime(cycle(s, j.kind), at, fastUntil)
-  spend(s, recipes[j.kind].inputs, carriers)
+  spend(s, recipeFor(s, j.kind).inputs, carriers)
   m.running = { id: ++s.serial, kind: j.kind, finish: at + duration, duration, lastBoost: 0 }
   if (j.owner) m.running.owner = j.owner
   if (fastUntil > at) m.running.fastUntil = fastUntil

@@ -5,10 +5,12 @@ import { Shift } from '../game/shift.ts'
 import { horsePress } from '../game/interaction.ts'
 import { practiceKits } from '../game/duel.ts'
 import { Practice } from '../game/practice.ts'
+import { builtIn, presets, type TuningView } from '../game/tuning.ts'
 import { tune } from '../game/rules.ts'
 import { spawn } from '../game/yard.ts'
 import type { Action, Input } from '../game/player.ts'
 import { names, readProfile, type Profile } from '../game/profile.ts'
+import { editTuning, hasTuningMaps, prepareTuning, type TuningEdit } from './tuning.ts'
 import { createDoc, type GameDoc, Projection } from './state.ts'
 import { beforeStep, MotionStream, type Motion } from './motion.ts'
 import { checkInMs, checkRoom, heldUntil, reservationMs, type RoomCheck } from './reopen.ts'
@@ -24,6 +26,8 @@ export type Join = {
   preset?: { kit: 'bow' | 'shotgun'; foe: 'bear' | 'crows' }
 }
 export type Command =
+  | { type: 'tune'; data: TuningEdit }
+  | { type: 'tuningView'; data: TuningView | null }
   | { type: 'profile'; data: Profile }
   | { type: 'input'; data: Input }
   | { type: 'press'; data: Action }
@@ -89,18 +93,25 @@ export async function openPeer(
   let projection = new Projection(),
     stream = new MotionStream()
   let leader = initial.coordinator
+  let legacyTuning = !hasTuningMaps(initial)
   if (room) {
     if (initial.world.trial) game = drill.shift
     projection.read(game, initial, now(), true)
   } else projection.remember(game)
   game.localSeat = id
   game.coordinator = leader === id
-  type Visitor = { id: string; loadingId?: string; checking?: boolean; profile?: Profile }
+  type Visitor = {
+    id: string
+    loadingId?: string
+    checking?: boolean
+    profile?: Profile
+    tuningView?: TuningView | null
+  }
   const presence = new Presence<Visitor>({ handle })
   // Presence sends a snapshot to new arrivals and accepts a single-channel
   // update on Save. A wardrobe change never edits the campaign or seat.
   const checked = new WeakMap<object, Profile | undefined>()
-  function dress({ id, profile }: Visitor) {
+  function dress({ id, profile, tuningView }: Visitor) {
     if (!Object.hasOwn(game.s.players, id)) return
     const p = game.s.players[id]
     if (profile && typeof profile === 'object' && !checked.has(profile))
@@ -109,6 +120,14 @@ export async function openPeer(
     if (look) p.profile = look
     else if (p.profile) delete p.profile
     p.name = look?.name ?? names[p.i]
+    if (
+      tuningView &&
+      presets.includes(tuningView.preset) &&
+      (tuningView.field === undefined ||
+        Object.hasOwn(builtIn[tuningView.preset], tuningView.field))
+    )
+      p.tuningView = tuningView
+    else if (p.tuningView) delete p.tuningView
   }
   const commands: Command[] = []
   const missing = new Map<string, number>()
@@ -247,6 +266,9 @@ export async function openPeer(
     lobby.s.days = game.s.days
     lobby.join(id, now())
     const fresh = createDoc(lobby, id, initial['@patchwork']?.suggestedImportUrl)
+    // Presets belong to the room, across campaigns and stale lobby reopens.
+    delete fresh.difficultyTuning
+    delete fresh.proposedDifficultyTuning
     // Replace all collections together. The synchronous change event
     // hydrates the elected writer as well as the other visitors.
     lastCheckIn = clock()
@@ -372,6 +394,7 @@ export async function openPeer(
       dropped = false
       presence.broadcast('id', id)
       if (profile) presence.broadcast('profile', profile)
+      if (presence.getLocalState().tuningView) presence.broadcast('tuningView', null)
       if (joined) send('reconnect')
     }
   })
@@ -447,6 +470,10 @@ export async function openPeer(
         doc.coordinator = id
       })
     }
+    if (game.coordinator && !game.s.trial && legacyTuning) {
+      legacyTuning = false
+      edits.push(prepareTuning)
+    }
     if (game.coordinator && reservationsChanged && !game.s.trial) {
       reservationsChanged = false
       const holds = Object.fromEntries(
@@ -507,6 +534,18 @@ export async function openPeer(
     roomId: handle.documentId,
     command(message: Command) {
       if (dropped) return
+      if (message.type === 'tuningView') {
+        if (joined && !game.s.trial) presence.broadcast('tuningView', message.data)
+        return
+      }
+      if (message.type === 'tune') {
+        // Between ticks, use the normal document change event so even the
+        // author sees exactly the same projection as every other player.
+        const edit = message.data
+        if (joined && game.s.players[id]?.connected && !game.s.trial)
+          void handle.change((doc) => editTuning(doc, edit)).catch(fail)
+        return
+      }
       // Stamp each edge on this peer's game clock, before the 30 Hz
       // simulation batches inputs. The two partners can be on different ticks.
       if (
