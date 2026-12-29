@@ -1061,7 +1061,9 @@ export function dayView(camera: ChaseCamera, paper: { readonly current: Finish }
       s.now - s.started > tune.duration - tune.duskStart &&
       s.now - s.started < tune.duration - tune.duskStart + 6000
     )
-      alert = 'Dusk · Wisps are out!'
+      alert = s.difficulty === 'easy' ? 'Dusk · Wisps are out!' : 'Dusk · Wolf at the east gate!'
+    if (!alert && s.phase === 'working' && s.northWolfAt && s.now - s.northWolfAt < 5000)
+      alert = 'Wolf at the north gate!'
     warning.hidden = !alert
     if (alert) {
       txt(warning, alert)

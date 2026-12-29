@@ -29,10 +29,10 @@ Everyone sees the same selector in the lobby. It defaults to Easy. Changing diff
 | Setting | Extra base orders | Dusk hunters and opening minions added | Pursuit speed | Attack damage | Wolf bite | Crow strike |
 | --- | --- | ---: | ---: | ---: | ---: | ---: |
 | Easy | None | 0 | ×1 | ×1 | 36 | 15 |
-| Medium | 12.5%, rounded up | 1 | ×1.08 | ×1.20 | 43 | 18 |
-| Hard | 25%, rounded up, minimum two | 2 | ×1.16 | ×1.40 | 50 | 21 |
+| Medium | 25%, rounded up, minimum two | 2 | ×1.14 | ×1.30 | 47 | 20 |
+| Hard | 50%, rounded up, minimum three | 4 | ×1.28 | ×1.60 | 58 | 24 |
 
-A higher setting also raises the reinforcement cap and damage to defenses. Difficulty leaves the three-bird roost size and the 80% roll unchanged. The figures below describe Easy unless a setting is named.
+On Medium and Hard a wolf approaches from 2 m outside the east gate three seconds after dusk. Hard also adds a bear on the western route. With 30 seconds left, another wolf arrives outside the north gate and starts moving two seconds later. Gate arrivals use the room clock, trigger a directional howl and leave the original attack windups and parry windows intact. A higher setting also raises the reinforcement cap and damage to defenses. Difficulty leaves the three-bird roost size and the 80% roll unchanged. The figures below describe Easy unless a setting is named.
 
 ### Work and scoring
 
@@ -62,16 +62,16 @@ A higher setting also raises the reinforcement cap and damage to defenses. Diffi
 
 [The planner](../src/game/planner.ts) starts with targets of 3, 4, 6, 7 and 9. It multiplies by `(crew / 2) ^ 0.58`, rounds and caps this base at 16. On day one, it adds one train and one pine bird to the difficulty-adjusted car count. From day three, each locked toy family adds two basic deliveries. The preview changes with every purchase and undo. Mechanical opens robots, electronic opens consoles. Regular wood orders include cars and trains. On day three, one basic slot is reserved for a pine bird, including its two sticks and a pinecone. A solo survivor needs an existing cone or bird. The game avoids demanding a lift when there is no possible partner.
 
-Day two adds two presents for a pair and three for larger crews after difficulty rounding. Solo keeps its existing target. The planner repeats the first two or three selections from the car and train order so weather and wildlife use the same random draws as before.
+Day two adds two presents for a pair and three for larger crews after difficulty rounding. Solo uses the difficulty-adjusted base with no additional toys. The planner repeats the first two or three selections from the car and train order so weather and wildlife use the same random draws as before.
 
 | Players at dawn | Day 2 Easy | Day 2 Medium | Day 2 Hard |
 | ---: | ---: | ---: | ---: |
-| 1 | 4 | 5 | 6 |
-| 2 | 6 | 7 | 8 |
-| 3 | 8 | 9 | 10 |
-| 4 | 9 | 10 | 11 |
-| 5 | 10 | 11 | 12 |
-| 6 | 11 | 12 | 13 |
+| 1 | 4 | 6 | 7 |
+| 2 | 6 | 8 | 9 |
+| 3 | 8 | 10 | 11 |
+| 4 | 9 | 11 | 12 |
+| 5 | 10 | 12 | 14 |
+| 6 | 11 | 13 | 15 |
 
 On Easy, the later targets depend on which toy families the crew has unlocked.
 
@@ -133,7 +133,7 @@ The [two-player browser test](../tests/crows.mjs) covers the approach, a hit and
 
 ### Santa’s attacks
 
-Each clean hit costs an elf 30 HP on Easy, 120 HP on Medium or 140 HP on Hard. A healthy elf can survive three hits on Easy.
+Each clean hit costs an elf 30 HP on Easy, 130 HP on Medium or 160 HP on Hard. A healthy elf can survive three hits on Easy.
 
 | Attack | Warning | Impact | Avoidance |
 | --- | --- | --- | --- |

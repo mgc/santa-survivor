@@ -51,8 +51,8 @@ const openingExtras = ['train', 'bird'] as const
 
 function baseGoal(day: number, crew: number, difficulty: Difficulty) {
   const base = Math.min(16, Math.round([3, 4, 6, 7, 9][day - 1] * (Math.max(2, crew) / 2) ** 0.58))
-  const { goalPercent } = difficultyRules[difficulty]
-  return base + Math.max(difficulty === 'hard' ? 2 : 0, Math.ceil((base * goalPercent) / 100))
+  const { goalPercent, minExtraToys } = difficultyRules[difficulty]
+  return base + Math.max(minExtraToys, Math.ceil((base * goalPercent) / 100))
 }
 export function openingSize(crew: number, difficulty: Difficulty = 'easy') {
   return baseGoal(1, crew, difficulty) + openingExtras.length

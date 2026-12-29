@@ -101,7 +101,7 @@ function lobbyView(send: Send, camera: Camera) {
         (s.difficulty === 'easy'
           ? 'Standard enemies<br>Recommended for new crews'
           : rule.extraEnemies +
-            (rule.extraEnemies === 1 ? ' extra enemy' : ' extra enemies') +
+            ' extra enemies' +
             '<br>Enemies move ' +
             rule.speedPercent +
             '% faster and hit ' +

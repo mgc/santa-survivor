@@ -258,6 +258,7 @@ export type World = {
   dayCrew: number
   weather: Weather
   dusk: boolean
+  northWolfAt: number
   iceHoles: IceHoles
   serial: number
   patches: Record<string, number>
@@ -310,6 +311,7 @@ export function newWorld(round = 0, difficulty: Difficulty = 'easy'): World {
     dayCrew: 0,
     weather: 'sun',
     dusk: false,
+    northWolfAt: 0,
     iceHoles: {},
     serial: 0,
     patches: {},

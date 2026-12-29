@@ -203,7 +203,8 @@ try {
   await text('#status', '1 of 6')
   await click('[data-difficulty="hard"]')
   await text('#difficulty-detail', openingSize(6, 'hard') + ' toys')
-  await text('#difficulty-detail', '2 extra enemies')
+  await text('#difficulty-detail', '4 extra enemies')
+  await text('#difficulty-detail', '28% faster and hit 60% harder')
   await text('#note', /^Team difficulty · Hard$/)
   await text('#status', '1 of 6')
   assert.equal(t.s.difficulty, 'hard')
@@ -216,7 +217,8 @@ try {
   send(crew[0], 'difficulty', 'medium')
   await visible('[data-difficulty="medium"][aria-pressed="true"]')
   await text('#difficulty-detail', openingSize(6, 'medium') + ' toys')
-  await text('#difficulty-detail', '1 extra enemy')
+  await text('#difficulty-detail', '2 extra enemies')
+  await text('#difficulty-detail', '14% faster and hit 30% harder')
   await click('[data-difficulty="easy"]')
   await text('#difficulty-detail', 'Standard enemies')
   await text('#status', '1 of 6')
@@ -1043,6 +1045,18 @@ try {
     'Holding E revives a teammate at half health. Downed elves see a helper and a distinct map symbol.',
   )
   t.advance(t.s.deadline - t.s.now)
+  await text('#boss .clearing', '5 enemies left')
+  await hidden('#clock')
+  await hidden('#tally')
+  await sizes(async () => {
+    await fit(overlay)
+    await unobstructed(overlay)
+  })
+  t.change((s) => {
+    s.enemies = []
+  })
+  t.advance(1)
+  mark('The bell keeps the square live and counts the five enemies until they are gone.')
   t.advance(3000)
   await text('#tally', 'Day 4 complete')
   await wait(900)

@@ -138,7 +138,14 @@ export function wildlife(s: World, roll: () => number) {
   if (crewSize(s) >= 5) spawnEnemy(s, 'wolf', { x: 27, z: -60 })
   const { extraEnemies } = difficultyRules[s.difficulty]
   if (extraEnemies >= 1) spawnEnemy(s, 'wolf', { x: -12, z: -38 })
-  if (extraEnemies >= 2) spawnEnemy(s, 'bear', { x: 51, z: -21 })
+  // Put the workshop in reach, even if nobody goes to the forest.
+  // Start outside the fence and stagger the approaches so elves can
+  // react to the dusk warning, set a trap or regroup between attacks.
+  if (extraEnemies >= 2) {
+    const wolf = spawnEnemy(s, 'wolf', { x: east.x + 2, z: east.z }, 3000)
+    flash(s, 'wolfHowl', wolf)
+  }
+  if (extraEnemies >= 3) spawnEnemy(s, 'bear', { x: -36, z: -31 })
   if (s.day < 3) return
 
   // A new hunter above the mine. The other either patrols a return
@@ -150,6 +157,15 @@ export function wildlife(s: World, roll: () => number) {
   else if (route < 2 / 3) spawnEnemy(s, 'wolf', { x: -34, z: -70 }, 2430)
   else if (route < 5 / 6) spawnEnemy(s, 'wolf', { x: -49, z: -21 }, 2430)
   else spawnEnemy(s, 'wolf', nearStones ? { x: 46, z: -42 } : { x: 59, z: -40 }, 4530)
+}
+
+// On Hard the last hunter enters halfway through dusk. Keep the arrival
+// on the shared clock so a host handoff cannot send a second wolf.
+export function northHunter(s: World) {
+  if (s.northWolfAt || difficultyRules[s.difficulty].extraEnemies < 4) return
+  s.northWolfAt = s.now
+  const wolf = spawnEnemy(s, 'wolf', { x: lane.x, z: -17 }, 2000)
+  flash(s, 'wolfHowl', wolf)
 }
 
 // Leave room for the trailing glove to swing past the porch as Santa turns.
@@ -164,6 +180,8 @@ export function arrive(s: World) {
   const { extraEnemies } = difficultyRules[s.difficulty]
   if (extraEnemies >= 1) spawnEnemy(s, 'minion', { x: -10.6, z: -19.8 }, 3500)
   if (extraEnemies >= 2) spawnEnemy(s, 'minion', { x: -2.1, z: -20.4 }, 4300)
+  if (extraEnemies >= 3) spawnEnemy(s, 'minion', { x: east.x + 3, z: east.z }, 6800)
+  if (extraEnemies >= 4) spawnEnemy(s, 'minion', { x: west.x - 3, z: west.z }, 7900)
 }
 
 function spring(s: World, v: Defense, elves: Elf[]) {

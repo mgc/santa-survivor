@@ -80,12 +80,14 @@ A room link contains its document ID. Anyone with the ID and relay access can mo
 | Level | Opening cars for two | Daily base goal | Extra enemies at dusk and at the start of the siege | Enemy speed | Enemy damage |
 | --- | ---: | --- | ---: | ---: | ---: |
 | Easy | 3 | Standard | 0 | Standard | Standard |
-| Medium | 4 | +12.5% | 1 | +8% | +20% |
-| Hard | 5 | +25%, at least two more | 2 | +16% | +40% |
+| Medium | 5 | +25%, at least two more | 2 | +14% | +30% |
+| Hard | 6 | +50%, at least three more | 4 | +28% | +60% |
 
-Every crew also owes **one train and one pine bird** on day one. For two elves, that makes five toys on Easy, six on Medium and seven on Hard.
+Every crew also owes **one train and one pine bird** on day one. For two elves, that makes five toys on Easy, seven on Medium and eight on Hard.
 
 Goal increases round up. The planner checks whether the crew can make the order with its remaining time and supplies. Hard also leaves less time for mistakes. A wolf can down a healthy elf with two bites on Hard.
+
+On Medium and Hard, listen for a howl at dusk. A wolf approaches the workshop from the east gate. On Hard, another arrives at the north gate with 30 seconds left. Defend the gates together while a courier brings back wisps.
 
 ## The first parcel
 

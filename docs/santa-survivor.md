@@ -40,8 +40,10 @@ A disconnected elf leaves their load behind during play. Their seat and belt are
 | Difficulty | Opening cars for two | Increase to base goal | Extra enemies at dusk and at siege start | Enemy speed | Enemy damage |
 |---|---:|---|---:|---:|---:|
 | Easy, default | 3 | None | 0 | Standard | Standard |
-| Medium | 4 | 12.5%, rounded up | 1 | +8% | +20% |
-| Hard | 5 | 25%, rounded up, at least 2 extra | 2 | +16% | +40% |
+| Medium | 5 | 25%, rounded up, at least 2 extra | 2 | +14% | +30% |
+| Hard | 6 | 50%, rounded up, at least 3 extra | 4 | +28% | +60% |
+
+Medium adds a hunter on the trail and a wolf at the east gate when dusk starts. Hard adds a bear on the western trail and sends a second wolf to the north gate with 30 seconds left. A howl and a warning announce each gate attack. The crew can meet it outside the fence, set traps, or regroup by the workshop.
 
 ### Five mornings
 
@@ -167,7 +169,7 @@ Defenses can help against wildlife as well as Santa. They stay where placed and 
 
 Each line asks for a specific toy and count. The crew sees the new list at dawn, alongside all unfinished lines. Larger crews get larger targets, with less work per elf. On day one, crew size and difficulty set the car count. Multiplayer crews also owe one train and one pine bird.
 
-Day two adds two presents for a pair and three for crews of three to ten after difficulty scaling. Solo targets on day two are four on Easy, five on Medium and six on Hard. For a pair on Easy, the five daily targets are **5, 6, 6, 7 and 9** with both toy families unlocked by day three.
+Day two adds two presents for a pair and three for crews of three to ten after difficulty scaling. Solo targets on day two are four on Easy, six on Medium and seven on Hard. For a pair on Easy, the five daily targets are **5, 6, 6, 7 and 9** with both toy families unlocked by day three.
 
 From day three, each of **Mechanical toys** and **Electronic toys** still locked adds **two basic toys** to the plan. A pair on Easy therefore starts day three with a target of ten with neither, eight with one, or six with both. Each unlock also introduces its own recipe to the possible orders. Day three gives the first slot to a pine bird so the crew has a reason to climb onto one another’s shoulders.
 
