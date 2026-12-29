@@ -23,6 +23,31 @@ export function elfPortrait(canvas: HTMLCanvasElement, models: Models) {
   rim.position.set(2, 3, -3)
   scene.add(new T.HemisphereLight(0xfffaff, 0xbfd5ff, 1.86), key, rim)
 
+  // A CSS mask on the animated canvas is expensive in Firefox. Draw the
+  // fade last in clip space, scaling premultiplied RGB and alpha together.
+  const fadeHeight = 0.14
+  const fade = new T.Mesh(
+    new T.PlaneGeometry(2, 2 * fadeHeight).translate(0, fadeHeight - 1, 0),
+    new T.ShaderMaterial({
+      transparent: true,
+      depthTest: false,
+      depthWrite: false,
+      blending: T.CustomBlending,
+      blendSrc: T.ZeroFactor,
+      blendDst: T.SrcAlphaFactor,
+      vertexShader: `varying float weight;
+        void main() {
+          weight = uv.y;
+          gl_Position = vec4(position, 1.0);
+        }`,
+      fragmentShader: `varying float weight;
+        void main() { gl_FragColor = vec4(weight); }`,
+    }),
+  )
+  fade.frustumCulled = false
+  fade.renderOrder = Infinity
+  scene.add(fade)
+
   const pose: number[] = features.map((name) =>
     name === 'Grin' ? 0.56 : name === 'Smirk' ? 0.18 : 0,
   )
@@ -87,6 +112,7 @@ export function elfPortrait(canvas: HTMLCanvasElement, models: Models) {
       const y = 0.97 + zoom * 0.44
       camera.position.set(0, 1.39 + zoom * 0.14, 4.04 - zoom * 1.65)
       camera.lookAt(0, y, 0)
+      fade.visible = close
       render.render(scene, camera)
     },
   }
