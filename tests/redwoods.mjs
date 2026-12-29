@@ -67,7 +67,8 @@ try {
   )
   const prompts = () => together((a) => a.page.locator('#prompt').innerText())
   const initial = await prompts()
-  for (const line of initial) assert.equal(line, 'Fen redwood · 0/10\nX Set down')
+  for (const line of initial)
+    assert.equal(line, 'Fen redwood · 0/10\nMove left and right together\nX Set down')
   await key(blue, 'a')
   await both((a) => saw(a).waiting?.by === blue.id, 'lone press')
   assert.deepEqual(await prompts(), initial)
@@ -124,6 +125,7 @@ try {
   await look(blue, -1.15, 28)
   await sleep(600)
   await shot(blue, 'log')
+  for (const line of await prompts()) assert.match(line, /Move left and right together/)
   await together((a) => key(a, 'a'))
   await both(
     (a) =>

@@ -127,7 +127,27 @@ function build(scene: T.Scene, m: Models, geometry: T.BufferGeometry) {
     const hint = glow(loop, 0, 0.1, 0, 0.87, 0xffbe32)
     return { slot, loop, hint, side, saw: { pull: 0, stance: 0 }, effort: 0 }
   })
-  return { root, ends, reach: 0, cutting: 0, id: 0, last: 0, from: 0, to: 0, pull: 0 }
+  return { root, ends, reach: 0, cutting: 0, id: 0, last: 0, from: 0, to: 0, pull: 0, nudge: 0 }
+}
+
+// Use the latest unpaired tap from this lift. A confirmed stroke
+// supersedes both gestures, even if a pose arrives after the cut.
+function bladeNudge(s: World, saw: Saw, site: string | undefined, now: number) {
+  if (!site || saw.liftedAt === null) return 0
+  let last = saw.stroke?.pairedAt ?? saw.stroke?.at ?? -Infinity
+  let tug = 0
+  for (const id in saw.grips) {
+    const tap = s.players[id]?.activity
+    if (tap?.kind !== 'saw' || tap.site !== site) continue
+    if (tap.at < saw.liftedAt || tap.at <= last) continue
+    last = tap.at
+    // At full extension, kick back slightly to keep the grip clear of the trunk.
+    const atStop = saw.stroke?.site === site && saw.stroke.direction === tap.direction
+    tug = pullingSide(tap.direction) * (atStop ? -0.13 : 0.22)
+  }
+  const ms = now - last
+  const pulse = T.MathUtils.smoothstep(ms, 0, 85) - T.MathUtils.smoothstep(ms, 85, 270)
+  return tug * pulse
 }
 
 export function sawView(scene: T.Scene, models: Models) {
@@ -149,18 +169,17 @@ export function sawView(scene: T.Scene, models: Models) {
     const reach = patch ? Math.sign(ahead) * clamp(gap - 0.19, 0, 0.48) : 0
     if (rig.id !== saw.id) {
       rig.id = saw.id
-      rig.reach = rig.cutting = rig.last = rig.to = rig.pull = 0
+      rig.reach = rig.cutting = rig.last = rig.to = rig.pull = rig.nudge = 0
     }
     const blend = 1 - Math.exp(-dt * 18)
     rig.cutting += (Number(!!work) - rig.cutting) * blend
     rig.reach += (reach - rig.reach) * blend
-    // Each accepted pair makes one draw. Hold that end until the other
-    // elf pulls back. A missed tap leaves the blade exactly where it was.
+    // Start a matched draw from the visible blade, even mid-tug.
     const stroke = saw.stroke
     const embedded = stroke?.release && patch
     if (stroke && rig.last !== stroke.at) {
       rig.last = stroke.at
-      rig.from = rig.pull
+      rig.from = rig.pull + rig.nudge
       rig.to = pullingSide(stroke.direction)
     }
     const age = (now - rig.last) / sawDelay
@@ -168,6 +187,8 @@ export function sawView(scene: T.Scene, models: Models) {
     rig.pull = rig.to
       ? T.MathUtils.lerp(rig.from, rig.to, T.MathUtils.smoothstep(age, 0, 0.74))
       : rig.pull * Math.exp(-dt * 10)
+    rig.nudge = bladeNudge(s, saw, work?.site, now)
+    const pull = rig.pull + rig.nudge
     const speed = clamp(Math.hypot(m.vx, m.vz) / 3, 0, 1)
     const bob = 0.021 * speed * Math.sin(now * 0.015) + 0.034 * m.tension * Math.sin(now * 0.035)
     // A carrier can stand on the log while their partner stands in the
@@ -187,7 +208,7 @@ export function sawView(scene: T.Scene, models: Models) {
     let level = (l + r) / 2
     if (raised < 1 && !embedded) level += Math.max(0, ground(m) - 0.04 - level) * (1 - raised)
     const lift = 0.102 + (0.68 - (0.782 - cutHeight) * rig.cutting) * raised
-    const at = offset(m, travel * rig.pull, rig.reach)
+    const at = offset(m, travel * pull, rig.reach)
     root.visible = true
     root.position.set(at.x, level + lift + bob, at.z)
     root.rotation.set(
@@ -201,7 +222,7 @@ export function sawView(scene: T.Scene, models: Models) {
       const grip = ends[slot === sawSlots[0] ? 0 : 1]
       handles.set(id, grip)
       grip.effort = saw.liftedAt === null ? 1 : clamp(0.2 + 0.34 * speed + m.tension, 0, 1)
-      grip.saw.pull = grip.side * rig.pull
+      grip.saw.pull = grip.side * pull
       grip.saw.stance = Math.max(rig.cutting, Math.abs(rig.pull)) * (1 - speed)
     }
   }

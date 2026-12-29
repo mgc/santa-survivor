@@ -220,7 +220,7 @@ test('ropes retain their anchors and use individual normal matrices under tensio
   }
 })
 
-test('each matched stroke reverses the blade and both shoulders, with four mittens on the grips', async () => {
+test('missed taps nudge the blade and matched strokes reverse it with four mittens on the grips', async () => {
   const { sawView } = await import('../src/saw-view.ts')
   const scene = new T.Scene()
   const view = sawView(scene, m)
@@ -276,12 +276,27 @@ test('each matched stroke reverses the blade and both shoulders, with four mitte
   }
   let last = frame(0)
   assert.equal(last.x, 0)
+  function expectNudge(side: number) {
+    const distance = side * (frame(90).x - last.x)
+    assert(distance > 0.02 && distance < 0.1)
+    assert.equal(frame(320).x, last.x)
+  }
+  requestSaw(s, saw, crew[0], 'sawLeft', true)
+  expectNudge(-1)
+  s.now += 320
+  requestSaw(s, saw, crew[1], 'sawRight', true)
+  expectNudge(1)
+  assert.equal(saw.stroke, null)
+  assert.equal(s.timber[site.id], undefined)
   for (let n = 1; n <= 10; n++) {
     s.now += sawDelay
     const direction = n % 2 ? 'sawLeft' : 'sawRight'
     requestSaw(s, saw, crew[0], direction, true)
     assert.equal(frame(0).x, last.x)
+    const start = frame(90).x
+    s.now += 90
     requestSaw(s, saw, crew[1], direction, true)
+    assert.equal(frame(0).x, start)
     const sign = n % 2 ? -1 : 1
     const mid = frame(250)
     const end = frame(520)
@@ -289,6 +304,17 @@ test('each matched stroke reverses the blade and both shoulders, with four mitte
     if (n > 1)
       for (const [i, x] of end.shoulders.entries()) assert(sign * (x - last.shoulders[i]) > 0.35)
     last = end
+    if (n === 5) {
+      // At the widest part of the trunk, an early reversal and a repeated
+      // pull must both spring back without pushing the grip into the bark.
+      s.now += 540
+      for (const p of crew) requestSaw(s, saw, p, 'sawRight', true)
+      expectNudge(1)
+      s.now += 400
+      for (const p of crew) requestSaw(s, saw, p, 'sawLeft', true)
+      expectNudge(1)
+      assert.equal(s.timber[site.id].strokes, n)
+    }
   }
   assert(Math.abs(frame(1500).x) < 0.24)
 })

@@ -215,7 +215,12 @@ export function requestSaw(
 ): undefined {
   const drawing = action === 'sawLeft' || action === 'sawRight'
   const site = drawing ? sawWork(s, c)?.site : undefined
-  if (drawing && (!site || (target !== undefined && site !== target))) return
+  if (drawing) {
+    if (!site || (target !== undefined && site !== target)) return
+    // Show the tug even during cooldown or with a request in flight.
+    // The gesture travels with the elf's pose and cannot advance the cut.
+    p.activity = { kind: 'saw', at, site, direction: action }
+  }
   if (c.requests[p.id] && action !== 'leave' && action !== 'lower') return
   const order: SawOrder = {
     id: ++s.serial,
