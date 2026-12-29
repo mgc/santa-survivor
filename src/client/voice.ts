@@ -3,6 +3,7 @@ import { reservationMs } from '../coop/reopen.ts'
 import type { Session } from '../coop/session.ts'
 import type { Elf } from '../game/player.ts'
 import { live, type World } from '../game/world.ts'
+import { elfMicrophone, prepareElfVoice } from './elf-voice.ts'
 import { openMic, rememberMic } from './microphone.ts'
 import { closeKey, el, txt } from './signs.ts'
 import { voiceDistance, voiceRange } from './spatial.ts'
@@ -26,6 +27,7 @@ export function voiceChat(toast: (message: string) => void) {
   })
   const crew = el('#voice-crew')
   const mute = el('#voice-mute')
+  const elf = el<HTMLButtonElement>('#voice-elf')
   const speaking = new Set<string>()
   const silenced = new Set<string>()
   let room: Session
@@ -33,6 +35,10 @@ export function voiceChat(toast: (message: string) => void) {
   let mesh: VoiceMesh | undefined
   let mix: ReturnType<typeof voiceMix> | undefined
   let mic: MediaStreamTrack | undefined
+  let pitched = false
+  let preparing = false
+  let effect: ReturnType<typeof elfMicrophone> | undefined
+  let snapshot: World | undefined
   let transmitting = false
   let error = ''
   let request: AbortController | undefined
@@ -43,6 +49,7 @@ export function voiceChat(toast: (message: string) => void) {
   let renderAt = 0
 
   function hint() {
+    if (preparing) return 'Preparing elf voice…'
     if (request) return mic ? 'Switching microphones…' : 'Waiting for microphone access…'
     if (!mode) return 'Voice is off. Choose a mode to join.'
     if (!mesh) return 'Reconnecting · Your microphone is off.'
@@ -82,6 +89,9 @@ export function voiceChat(toast: (message: string) => void) {
     button.classList.toggle('chosen', !!mode)
     button.classList.toggle('mic-live', enabled)
     if (!dialog.open) return
+    elf.disabled = !!request
+    elf.setAttribute('aria-checked', String(pitched))
+    txt(elf, pitched ? 'On' : 'Off')
     for (const b of modes) {
       b.disabled = !!request
       b.classList.toggle('chosen', b.dataset.voice === mode)
@@ -94,7 +104,9 @@ export function voiceChat(toast: (message: string) => void) {
   }
 
   function updateMic() {
-    if (mic) mic.enabled = !!mesh && transmitting && !document.hidden
+    const active = !!mesh && transmitting && !document.hidden && !preparing
+    if (mic) mic.enabled = active
+    effect?.enable(active)
     if (!mic?.enabled) resetQuiet()
     render()
   }
@@ -159,7 +171,7 @@ export function voiceChat(toast: (message: string) => void) {
     input.set(mic)
     if (!mic) {
       transmitting = false
-      mix?.microphone(null)
+      routeMic()
       return
     }
     mic.enabled = false
@@ -171,9 +183,60 @@ export function voiceChat(toast: (message: string) => void) {
     }
   }
 
+  function routeMic() {
+    effect?.close()
+    effect = undefined
+    const source = mix?.microphone(mic ?? null)
+    if (source && pitched) effect = elfMicrophone(source, elfFailed)
+    if (snapshot) mesh?.publish(snapshot, pitched ? effect?.track : mic)
+  }
+
+  function elfFailed() {
+    // A broken effect must never silently send the unprocessed voice.
+    cancelRequest()
+    pitched = false
+    if (mic) {
+      mode = 'listen'
+      setMic()
+    }
+    error = 'Elf voice unavailable.' + (mode === 'listen' ? ' Listening only.' : '')
+    if (!dialog.open) toast(error)
+    render()
+  }
+
+  elf.onclick = async () => {
+    if (request) return
+    error = ''
+    if (!pitched) {
+      const token = (request = new AbortController())
+      preparing = true
+      updateMic()
+      try {
+        const output = voiceOutput()
+        if (!output) throw new Error('No audio context')
+        await prepareElfVoice(output.ctx)
+      } catch {
+        if (request !== token) return
+        elfFailed()
+        return
+      }
+      if (request !== token) return
+      request = undefined
+      preparing = false
+    }
+    pitched = !pitched
+    try {
+      routeMic()
+      updateMic()
+    } catch {
+      elfFailed()
+    }
+  }
+
   function cancelRequest() {
     request?.abort()
     request = undefined
+    preparing = false
   }
 
   function leave() {
@@ -183,6 +246,8 @@ export function voiceChat(toast: (message: string) => void) {
     error = ''
     mesh?.close()
     mesh = undefined
+    pitched = false
+    snapshot = undefined
     setMic()
     mix?.close()
     mix = undefined
@@ -229,7 +294,7 @@ export function voiceChat(toast: (message: string) => void) {
     }
     try {
       mix ??= voiceMix(output, speaking, silenced)
-      if (mic && newMic) mix.microphone(mic)
+      if (mic && newMic) routeMic()
       mode = next
       if (!deviceId) transmitting = mode === 'open'
       updateVolume()
@@ -305,7 +370,9 @@ export function voiceChat(toast: (message: string) => void) {
 
   close.onclick = () => dialog.close()
   dialog.onclose = () => {
-    cancelRequest()
+    // Allow a chosen effect to finish loading even if the panel closes.
+    // A pending microphone permission prompt must always be cancelled.
+    if (!preparing) cancelRequest()
     error = ''
   }
   for (const b of modes) b.onclick = () => void choose(b.dataset.voice as Mode)
@@ -338,7 +405,7 @@ export function voiceChat(toast: (message: string) => void) {
       button.hidden = false
     },
     pause() {
-      cancelRequest()
+      if (!preparing) cancelRequest()
       if (!mesh) return
       mesh.close()
       mesh = undefined
@@ -348,7 +415,8 @@ export function voiceChat(toast: (message: string) => void) {
     },
     resume: connect,
     snapshot(world: World) {
-      mesh?.publish(world, mic)
+      snapshot = world
+      mesh?.publish(world, pitched ? effect?.track : mic)
     },
     update(people: Elf[], world: World, right: readonly number[], time: number) {
       if (!mix) return

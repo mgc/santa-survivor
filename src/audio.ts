@@ -95,7 +95,7 @@ export const muted = () => silent
 export const musicMuted = () => noMusic
 let master: GainNode | undefined, orchestra: GainNode | undefined, background: GainNode | undefined
 // Voice uses the same output mute and limiter as effects. The microphone
-// itself is sent straight to WebRTC, never to our own speakers.
+// is only for WebRTC, never our own speakers.
 export function voiceOutput() {
   if (master && background && master.context instanceof AudioContext)
     return { ctx: master.context, master, background }

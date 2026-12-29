@@ -55,6 +55,7 @@
 #voice-dialog header,
 #voice-dialog footer,
 #voice-dialog label,
+.voice-elf-row,
 .voice-reading {
   display: flex;
   gap: 0.55rem;
@@ -81,6 +82,36 @@
 }
 #voice-modes button {
   padding-inline: 0.25em;
+}
+.voice-elf-row strong {
+  margin-right: 0.38rem;
+  color: var(--gold);
+}
+#voice-elf-hint {
+  font-size: 0.91em;
+}
+#voice-dialog #voice-elf {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex: 0 0 4.4rem;
+  gap: 0.3rem;
+  padding: 0.28rem 0.54rem;
+  border-radius: 2rem;
+  font-size: 0.82rem;
+}
+#voice-elf::before {
+  content: '';
+  width: 0.82rem;
+  height: 0.82rem;
+  border-radius: 50%;
+  background: currentColor;
+}
+#voice-elf[aria-checked='true'] {
+  flex-direction: row-reverse;
+  color: var(--mint);
+  border-color: currentColor;
+  background: #165341;
 }
 #voice-status:not(.negative) {
   color: var(--mint);
