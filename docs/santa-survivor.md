@@ -104,7 +104,7 @@ Press **W** to reach the red counter under the copper lamp. Press **E** to open 
 
 Face a fallen wolf or bear and click or press **C** with an axe or sword. One chop yields one block of meat and one bone. Anyone can harvest the carcass. Press **E** to pick up the meat and carry it to the counter or store it in the shared chest. Pick up a snowball at the pile between the cabin and the west fence. The cook can use meat and snowballs from their hand or belt, a helper’s hand at the counter or the chest shelf. After a hotdog, jump with **Space** and press **E** at the top of the jump to pick a low pinecone.
 
-In Dream Upgrades, unlock **Bone knife** after Sharpened candy cane or **Millinery** after Snow shoes. The Workbench uses parts from your hand or belt, a nearby helper’s hand or the shared chest. A bone makes a knife with the same swing and knockback as the cane.
+In Dream Upgrades, unlock **Bone knife** after Sharpened candy cane or **Millinery** after Walk faster. The Workbench uses parts from your hand or belt, a nearby helper’s hand or the shared chest. A bone makes a knife with the same swing and knockback as the cane.
 
 Chopping a wolf also yields a **wolf head**. Press **E** on a fallen crow to collect its **crow body**. Each part makes one hat under Millinery at the Workbench. Press **E** to wear the finished hat beside the bench. Equipping a new trophy leaves the previous one on the ground for another elf. The starting cap is your default. Hats survive revivals and stay on overnight.
 
@@ -314,7 +314,7 @@ Follow the lines from the center of the snowflake. Each node opens the next choi
 | Screwdriver | 6 | Axe and Mechanical toys | 1 wood + 1 ore |
 | Soldering iron | 6 | Saw and Electronic toys | 2 ore + 1 stone |
 | Sled | 2 | Walk faster | 3 wood + 1 stick |
-| Millinery | 4 | Snow shoes | 1 wolf head or 1 crow body, depending on the hat |
+| Millinery | 4 | Walk faster | 1 wolf head or 1 crow body, depending on the hat |
 | Sharpened candy cane | 1 | — | 1 stick + 1 berry |
 | Bone knife | 2 | Sharpened candy cane | 1 bone |
 | Sword | 12 | Bone knife and Pickaxe | 1 wood + 1 ore |

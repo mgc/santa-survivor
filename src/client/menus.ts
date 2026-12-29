@@ -428,7 +428,7 @@ function bench(s: World, pool: ReturnType<typeof benchSupplies>, n: number, fami
     '<p class="small">Chop a fallen wolf or bear with an axe or sword. Pick up fallen crows. Use parts from your hand, belt, nearby elves’ hands or the chest.</p>' +
     (s.owned.includes('millinery')
       ? `<p class="positive">Press ${keyName('E')} to wear a hat beside the bench. Your previous hat drops for a friend.</p>`
-      : '<p class="small">Dream of Millinery after Snow shoes to make hats.</p>') +
+      : '<p class="small">Dream of Millinery after Walk faster to make hats.</p>') +
     (s.owned.includes('boneKnife')
       ? ''
       : '<p class="small">Dream of Bone knife after Sharpened candy cane.</p>') +

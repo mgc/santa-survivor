@@ -39,7 +39,7 @@ class CarcassesPreview extends Shift {
       this.advance(now)
       return host
     }
-    s.owned.push('cane', 'boneKnife', 'walk', 'shoes', 'millinery')
+    s.owned.push('cane', 'boneKnife', 'walk', 'millinery')
     Object.assign(host, { x: 1, z: 8, yaw: 0, face: 0 })
     host.hand = { kind: 'axe', id: ++s.serial }
     host.pack[0] = { kind: 'sword', id: ++s.serial }

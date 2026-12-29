@@ -38,13 +38,13 @@ try {
   )
   await key(blue, 'x')
   room.change((s) => {
-    s.bank = 23
+    s.bank = 10
   })
   room.advance(room.s.deadline - room.s.now)
   await both((q) => q.s.phase === 'tally', 'first bell')
   room.advance(room.s.deadline - room.s.now)
   await both((q) => q.s.phase === 'snowflake', 'Dream Upgrades')
-  for (const id of ['cane', 'boneKnife', 'walk', 'shoes', 'millinery']) {
+  for (const id of ['cane', 'boneKnife', 'walk', 'millinery']) {
     await red.page.click('[data-node=' + id + ']')
     if (id === 'millinery' || id === 'boneKnife') await shot(red, 'dream-' + id)
     await red.page.click('[data-buy=' + id + ']')

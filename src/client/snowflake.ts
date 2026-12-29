@@ -48,8 +48,8 @@ const positions: Record<Design, [number, number]> = {
   fountain: [0, 263],
   walk: [0, 104],
   sled: [-62, 210],
-  shoes: [54, 179],
-  millinery: [103, 263],
+  millinery: [0, 263],
+  shoes: [62, 210],
 }
 function position(family: Family, x: number, r: number) {
   const a = (arms.indexOf(family) * Math.PI) / 3

@@ -256,8 +256,8 @@ const designs: Record<Design, string> = {
     ink('M19 19L27 7', ivory, 1.3) +
     disc(20, 18, 3, gold),
   boneKnife:
-    path('M10 19L18 8Q22 4 30 2L24 14L15 23Z', ivory) +
-    ink('M14 19L25 8L20 16', '#c69158', 1.4) +
+    path('M10 19L18 8Q22 4 30 2L24 14L15 23Z', `var(--enamel,${ivory})`) +
+    ink('M14 19L25 8L20 16', 'var(--ink-line,#c69158)', 1.4) +
     path('M3 26L10 17L16 23L7 30Q2 31 3 26Z', red) +
     ink('M6 23L10 27M8 20L13 25', ivory, 1.3) +
     path('M7 17L10 15L19 23L17 26Z', gold),

@@ -639,7 +639,7 @@ test('snowflake branches require their inner node and can be undone only from th
   const forks: [Design, Design, ...Design[]][] = [
     ['walk', 'sled'],
     ['walk', 'shoes'],
-    ['shoes', 'millinery', 'walk'],
+    ['walk', 'millinery'],
     ['barricade', 'trap'],
     ['barricade', 'fountain'],
     ['barricade', 'turret', 'pickaxe'],
