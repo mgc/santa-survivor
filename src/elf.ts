@@ -133,6 +133,7 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
   let breath: ReturnType<typeof coldBreath> | undefined
   let lastSeat: Elf['horse'] = null
   let board: { from: T.Vector3; at: number; duration: number; side: number } | undefined
+  let facingLens = false
   let run = 0,
     playing = 0,
     glide = 0,
@@ -148,8 +149,12 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
     lastSeat = null
     board = undefined
     for (const { shoe } of sides) shoe.visible = false
+    // A visible lobby elf starts the morning facing the player. Let
+    // the rig turn in place instead of cutting straight to its cape.
+    if (!root.visible) facingLens = false
+    if (!facingLens) yaw = 0
     root.visible = false
-    run = playing = glide = phase = yaw = turn = lag = raising = lastRelease = 0
+    run = playing = glide = phase = turn = lag = raising = lastRelease = 0
   }
   return {
     root,
@@ -418,12 +423,19 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
       // A stationary player turns out from the bed to play into the room.
       const perform = playingNow && inside && pace < 0.18
       const error = diff(perform ? -2.19 : p.slip ? p.face : toward, yaw)
-      // The passenger can still turn to shoot. Only the pusher stays
-      // square to the rail and keeps one hand on it during a slap.
-      if (grip || p.horse) yaw = p.face
-      else if (runner && p.pushing) yaw = -runner.rotation.y
-      else if (archery && !p.slip) yaw = p.yaw
-      else yaw += error * ease(dt, wet ? 5.5 : since < 330 ? 28 : 16)
+      if (facingLens && !portrait && !pace && !item) {
+        const step = 10 * dt
+        yaw += clamp(error, -step, step)
+        facingLens = Math.abs(error) > step
+      } else {
+        facingLens = portrait
+        // The passenger can still turn to shoot. Only the pusher stays
+        // square to the rail and keeps one hand on it during a slap.
+        if (grip || p.horse) yaw = p.face
+        else if (runner && p.pushing) yaw = -runner.rotation.y
+        else if (archery && !p.slip) yaw = p.yaw
+        else yaw += error * ease(dt, wet ? 5.5 : since < 330 ? 28 : 16)
+      }
       turn = mix(turn, clamp(error * 0.93, -1, 1), ease(dt, 9))
       lag = mix(lag, turn, ease(dt, 7))
       if (collapse) {

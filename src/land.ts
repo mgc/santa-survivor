@@ -463,11 +463,11 @@ export function landscape(scene: T.Scene, m: Models, atlas: ReturnType<typeof sp
       false,
     )
   }
-  // The last drift on the south approach. Low grass and frozen sprigs
-  // frame the yard without closing the passage between starter piles.
+  // Frame the yard from below the crew's boots, including the pan
+  // through the two outer starting positions.
   for (const [x, z, side] of [
-    [-3.076, 16.67, -1],
-    [8.184, 16.54, 1],
+    [-1.74, 18.34, -1],
+    [6.82, 18.21, 1],
   ]) {
     put('HollySprig', x + 0.223 * side, -0.025, z + 0.116, side < 0 ? 1.13 : 0.72, side * 0.43)
     put(

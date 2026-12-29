@@ -1,4 +1,5 @@
 import { browserGame } from './browser-game.mjs'
+import sharp from 'sharp'
 // Hold real requests at two points during boot, then listen to the actual
 // Web Audio outputs under both Chromium autoplay policies.
 import { agree, assert, driver, fit, key, phase, shot, until } from './driver.mjs'
@@ -6,6 +7,29 @@ import { agree, assert, driver, fit, key, phase, shot, until } from './driver.mj
 const game = await browserGame()
 const models = Promise.withResolvers()
 const match = Promise.withResolvers()
+
+// Sample just the center hat and coat in the two-player view. The snow
+// in an unassigned lobby should contain neither costume.
+async function centerCostume(png) {
+  const rgb = await sharp(png)
+    .resize(1280, 720)
+    .extract({ left: 590, top: 390, width: 100, height: 178 })
+    .removeAlpha()
+    .raw()
+    .toBuffer()
+  let red = 0,
+    blue = 0
+  for (let i = 0; i < rgb.length; i += 3) {
+    const r = rgb[i],
+      g = rgb[i + 1],
+      b = rgb[i + 2]
+    if (r - g > 50 && r - b > 50) red++
+    if (b - r > 36 && b - g > 20 && r < 85) blue++
+  }
+  if (Math.max(red, blue) < 700) return null
+  return red > blue ? 'Red' : 'Blue'
+}
+
 async function hold(context, i) {
   if (i) return
   // Some drivers never report warm-up completion when several games
@@ -84,13 +108,17 @@ async function checkLobby() {
     await page.click('#ready')
     await agree(d.crew, (a) => a.s.phase === 'waiting' && a.s.players[red.p.id].ready)
     await Promise.all([bell(red, 2), bell(blue, 1)])
-    await shot(blue, 'ready')
+    // Wait for the clouds to clear before comparing both views.
+    await blue.page.waitForTimeout(1750)
+    assert.equal(await centerCostume(await shot(blue, 'ready')), blue.p.name)
+    assert.equal(await centerCostume(await shot(red, 'host-ready')), red.p.name)
     await page.click('#info')
     await page.waitForSelector('#about[open]')
     await blue.page.click('#ready')
     await phase(d.crew, 'working')
     await page.locator('#about').waitFor({ state: 'hidden' })
     await page.locator('#info').waitFor({ state: 'hidden' })
+    assert.equal(await centerCostume(await shot(blue, 'working')), blue.p.name)
     for (const a of d.crew) {
       await a.page.waitForFunction(
         () => window.playing('daybreak')?.level > 0.15 && window.playing('dreams').level < 0.001,
@@ -184,7 +212,9 @@ try {
     await page.click('#solo-continue')
     await page.getByRole('button', { name: 'Cancel start' }).click()
     await page.getByRole('button', { name: 'Start', exact: true }).waitFor()
-    await shot(red, 'connecting')
+    // Hold the worker until the initial canvas fade has finished.
+    await page.waitForTimeout(650)
+    assert.equal(await centerCostume(await shot(red, 'connecting')), null)
     await page.keyboard.press('h')
     await page.waitForSelector('#modal:visible')
     match.resolve()

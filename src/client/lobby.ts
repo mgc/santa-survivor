@@ -5,7 +5,7 @@ import { newElf } from '../game/player.ts'
 import { newWorld } from '../game/world.ts'
 
 // A local portrait, never a seat or a worker snapshot. A negative round
-// ensures the first real world always initializes its own camera and input.
+// ensures the first real world always initializes prediction and input.
 export class LobbyPreview {
   readonly world = newWorld(-1)
   readonly player = newElf(0, 'preview')

@@ -4,6 +4,7 @@ import { launch, releasedArrow } from './game/bow.ts'
 import { logRise } from './game/timber.ts'
 import { reactions } from './faces/reactions.ts'
 import { lobbyPortrait } from './lobby.ts'
+import { arrivalMagic } from './arrivals.ts'
 import type { FaceStyle } from './faces/rig.ts'
 import type { ChaseCamera } from './camera.ts'
 import { clear } from './game/movement.ts'
@@ -51,6 +52,8 @@ export async function build(
 ) {
   renderer.localClippingEnabled = true
   const fx = effects(scene)
+  const arrivals = arrivalMagic(scene)
+  const places: string[] = []
   const trail = tracks(renderer, scene, fx.step)
   const environment = createEnvironment(scene, m, renderer, trail.texture)
   m.flush(scene)
@@ -179,16 +182,27 @@ export async function build(
         environment.reset()
       }
       fx.reset(dawn)
+      arrivals.reset()
+      places.length = 0
       assaultFX.reset()
       powderFX.reset()
     },
-    update(s: World, people: Elf[], now: number, dt: number, camera: ChaseCamera, guide?: Guide) {
+    update(
+      s: World,
+      people: Elf[],
+      now: number,
+      dt: number,
+      camera: ChaseCamera,
+      guide?: Guide,
+      emptyLobby = false,
+    ) {
       const age = Math.max(0, now - s.started) / 1000
       // Share the live rigs and item serials with the kitchen. Its lens
       // sees only this room, with individual limbs in place of yard batches.
       const inside = indoors(people[0]) && (live(s) || s.phase === 'tally')
       const parent = inside ? loft.occupants : scene
       if (avatars[0].root.parent !== parent) {
+        arrivals.reset()
         avatars.forEach((a, i) => {
           outlines[i](false)
           parent.add(a.root)
@@ -230,8 +244,17 @@ export async function build(
       if (s.phase === 'vacation') return vacation(s, people, age, camera)
       const { cinema, actors: cast } = endings(s, people, age, camera)
       const waiting = s.phase === 'waiting'
-      const actors = waiting ? lobbyPortrait(people, camera.position) : cast
-      const me = waiting || s.phase === 'defeat' ? actors[0] : people[0]
+      const actors = emptyLobby
+        ? []
+        : arrivals.update(
+            s,
+            waiting ? lobbyPortrait(people, camera.position, places) : cast,
+            dt,
+            reducedMotion.matches,
+          )
+      // The yard still needs its light and camera target before the
+      // first elf appears through the cloud.
+      const me = s.phase === 'defeat' ? actors[0] : people[0]
       if (cinema) m.eyeTarget.value.set(0, 0, -4.11)
       else
         m.eyeTarget.value
@@ -241,7 +264,7 @@ export async function build(
         m.wall.normal.set(0, 1, 0)
         m.wall.constant = camera.far
       } else m.wall.copy(camera.wall)
-      environment.update(s, actors, now, dt, camera)
+      environment.update(s, waiting ? people : actors, now, dt, camera)
       m.shadows.begin(camera.position.x, camera.position.z)
       const mounts = enemies(s, now, dt, me, cinema)
       const birds = flock(s, now, me, !!cinema)
