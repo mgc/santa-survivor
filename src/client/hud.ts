@@ -1,3 +1,4 @@
+import { campaignDays, canRequireExtraWood, december, shiftDuration } from '../game/campaign.ts'
 import type { GraphicsControl } from '../graphics.ts'
 import type { ChaseCamera } from '../camera.ts'
 import { indoors } from '../game/interior.ts'
@@ -37,11 +38,16 @@ import { tally } from './tally.ts'
 export { el } from './signs.ts'
 
 const mornings = [
-  ['5 days until Christmas!', 'Make as many presents as you can!'],
-  ['4 days until Christmas!', 'Missed gifts stay on Santa’s list.'],
-  ['3 days until Christmas!', 'Watch each other’s backs at dusk.'],
-  ['2 days until Christmas!', 'Finish the gifts or prepare to fight.'],
-  ['CHRISTMAS EVE', 'Santa’s coming. Watch out!'],
+  'Make as many presents as you can!',
+  'Missed gifts stay on Santa’s list.',
+  'Watch each other’s backs at dusk.',
+  'Save wisps at dusk for future consoles.',
+  'Make extra gifts for more upgrade points.',
+  'Lift a friend to reach the pinecones.',
+  'Bring home a sled full of supplies.',
+  'Stock up on wisps for the next order.',
+  'Try the kitchen for a warm meal.',
+  'Keep an eye on your unfinished orders.',
 ]
 // Includes the unfurl and fade.
 const morningMs = 10_000
@@ -62,6 +68,23 @@ function lobbyView(send: Send, camera: Camera) {
     decision = el('#decision'),
     ready = el<HTMLButtonElement>('#ready')
   html(el('.wordmark span'), icon('tree'))
+  const dates = el('.wordmark small')
+  const shifts = el('#shift-count')
+  const campaign = el('#campaign div')
+  const modes = campaignDays.map((days) => {
+    const button = document.createElement('button')
+    button.dataset.days = String(days)
+    const title = days === 5 ? 'Quick Game' : '12 Days'
+    const minutes = shiftDuration(days) / 60_000
+    button.innerHTML =
+      '<span>' + icon('tick') + title + '</span><small>' + days + ' × ' + minutes + ' min</small>'
+    button.setAttribute('aria-label', title + ', ' + days + ' shifts of ' + minutes + ' minutes')
+    button.onclick = () => {
+      if (button.getAttribute('aria-pressed') !== 'true') send({ key: 'campaign', qty: days })
+    }
+    campaign.append(button)
+    return button
+  })
   const level = el('#difficulty div')
   const details = el('#difficulty-detail')
   const buttons = difficulties.map((choice) => {
@@ -96,7 +119,15 @@ function lobbyView(send: Send, camera: Camera) {
     details.hidden = !!pending
     const rule = difficultyRules[s.difficulty]
     const wolves = gatePackSize(s.difficulty, total)
-    const order = openingSize(Math.max(total, 2), s.difficulty)
+    const order = openingSize(Math.max(total, 2), s.difficulty, s.days)
+    txt(dates, 'December ' + december(s, 1) + ' – 24')
+    txt(shifts, s.days === 5 ? 'five' : 'twelve')
+    for (const button of modes) {
+      button.disabled = !!pending
+      const chosen = String(Number(button.dataset.days) === s.days)
+      if (chosen !== button.getAttribute('aria-pressed'))
+        button.setAttribute('aria-pressed', chosen)
+    }
     for (const button of buttons) {
       button.disabled = !!pending
       const chosen = String(button.dataset.difficulty === s.difficulty)
@@ -122,7 +153,7 @@ function lobbyView(send: Send, camera: Camera) {
     let title = alone ? 'Waiting for an elf' : n + ' of ' + total + ' ready'
     let hint = alone
       ? 'Invite 1–9 friends to join your crew.'
-      : 'Choose a team difficulty together.'
+      : 'Choose a campaign and difficulty together.'
     if (pending?.mode === 'resume') {
       title = 'Game in progress'
       hint = 'Day ' + pending.day + ' · Looking for your crew…'
@@ -137,7 +168,7 @@ function lobbyView(send: Send, camera: Camera) {
       hint = 'Your shift will start when the room opens.'
     } else if (preview && !preview.check) {
       title = 'Gather your crew'
-      hint = 'Choose a difficulty or start solo.'
+      hint = 'Choose your settings or start solo.'
     }
     txt(status, title)
     txt(el('#join-hint'), hint)
@@ -346,6 +377,8 @@ export function createHud(
       ribbon.classList.remove('opening')
       if (s.day === 3 && s.orders.some((o) => o.kind === 'bird' && o.done < o.qty))
         toast('Pinecones · Lift with Q, jump after a hotdog or shoot them down.')
+      else if (s.day === 5 && canRequireExtraWood(s))
+        toast('Stock up on wood · Saw redwoods in pairs or craft 1 wood from 4 sticks.')
     }
   }
   function reset(time: number) {
@@ -474,6 +507,8 @@ export function createHud(
         s.difficulty !== previous.difficulty
       )
         toast('Team difficulty · ' + s.difficulty[0].toUpperCase() + s.difficulty.slice(1))
+      else if (previous.phase === 'waiting' && s.phase === 'waiting' && s.days !== previous.days)
+        toast(s.days === 5 ? 'Quick Game · 5 days' : '12 Days · 4-minute shifts')
       for (const q of Object.values(s.players)) {
         if (q.id === p.id) continue
         const before = previous.players[q.id]
@@ -581,7 +616,7 @@ export function createHud(
             const message = !gift.forDay
               ? 'Extra delivered'
               : gift.forDay !== s.day
-                ? 'Make up delivered · Dec ' + (gift.forDay + 19)
+                ? 'Make up delivered · Dec ' + december(s, gift.forDay)
                 : done + ' of ' + total + ' delivered'
             toast(message + (bonus ? ' · +' + bonus + ' at the bell' : ''))
           }
@@ -600,7 +635,17 @@ export function createHud(
   ) {
     if (!fps.hidden) updateFps(time)
     if (!s.drill && !state && s.phase === 'working' && now - s.started < 1000) {
-      const [title, message] = mornings[s.day - 1]
+      const left = s.days - s.day
+      const title = left ? left + 1 + ' days until Christmas!' : 'CHRISTMAS EVE'
+      const message = !left
+        ? 'Santa’s coming. Watch out!'
+        : !s.orders.some((o) => o.day === s.day)
+          ? 'Catch up on unfinished orders.'
+          : left === 1
+            ? 'Finish the gifts or prepare to fight.'
+            : left === 2 && canRequireExtraWood(s)
+              ? 'Save sticks. Four make one wood at the Workbench.'
+              : mornings[s.day - 1]
       announce(title, message, morningMs)
       // A single destination on the second morning. Reaching the bench,
       // choosing another pin or pressing J clears it like a map waypoint.

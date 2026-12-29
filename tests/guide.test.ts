@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { destination, fenLead, guidance, learning } from '../src/client/guide.ts'
+import { newSaw } from '../src/game/cannon-body.ts'
 import { spawnEnemy } from '../src/game/combat.ts'
 import { emergenceMs, queue } from '../src/game/machine.ts'
 import { stockYard } from '../src/game/planner.ts'
@@ -407,4 +408,24 @@ test('tool guides skip loose pieces, uncut stick trees and starter piles and ret
     }
     assert.equal(locate(), undefined)
   }
+})
+
+test('a long Hard order still guides the crew when ordinary wood is gone', () => {
+  const { s, p, next } = morning()
+  s.day = s.days = 12
+  s.difficulty = 'hard'
+  s.orders = [{ day: 12, kind: 'car', done: 0, qty: 1 }]
+  s.stock.wood = 0
+  for (const q of patches) if (q.item === 'wood' && q.tool !== 'saw') s.patches[q.id] = 0
+  assert.equal(next()?.icon, 'stick')
+  s.saws[1] = newSaw(1, { x: 0, z: 0, yaw: 0 })
+  assert.equal(next()?.icon, 'stick')
+  s.players.b = newElf(1, 'b')
+  assert.equal(next()?.icon, 'saw')
+  s.stock.stick = 4
+  assert.equal(next()?.icon, 'hammer')
+  s.stock.stick = 0
+  for (const q of patches) if (q.tool === 'saw' || q.item === 'stick') s.patches[q.id] = 0
+  p.hand = { kind: 'axe', id: ++s.serial }
+  assert.match(next()!.tip, /small tree/)
 })

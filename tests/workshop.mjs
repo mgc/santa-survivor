@@ -1,3 +1,4 @@
+import { duskDuration } from '../src/game/campaign.ts'
 import { browserGame } from './browser-game.mjs'
 // Two clients, one ordinary room protocol. The private fixture supplies
 // positions and a handful of ingredients. The mill, wrap and input clocks run live.
@@ -68,7 +69,10 @@ try {
   await blue.page.click('[data-difficulty="medium"]')
   await both((a) => a.s.difficulty === 'medium' && a.s.players[red.p.id].ready, 'Red stays ready')
   await red.page.click('[data-difficulty="hard"]')
-  await both((a) => a.s.difficulty === 'hard' && a.s.players[red.p.id].ready, 'Hard')
+  await both(
+    (a) => a.s.difficulty === 'hard' && a.s.days === 12 && a.s.players[red.p.id].ready,
+    'Hard',
+  )
   await shot(red, 'hard')
   await blue.page.getByRole('button', { name: 'Ready & start' }).click()
   await phase(d.crew, 'working')
@@ -299,8 +303,8 @@ try {
   note('Both players hear the fold, axe and pickaxe alone, with a soft rustle for pickup.')
   await Promise.all([near(red, mill), near(blue, wrap)])
   for (const [gate, left, hunters] of [
-    ['east', tune.duskStart, 5],
-    ['north', tune.duskStart / 2, 6],
+    ['east', duskDuration(t.s.days), 5],
+    ['north', duskDuration(t.s.days) / 2, 6],
   ]) {
     t.advance(t.s.deadline - t.s.now - left + 10)
     // Keep the hunters outside while both clients inspect the cue.

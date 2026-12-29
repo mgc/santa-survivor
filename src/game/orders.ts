@@ -24,14 +24,15 @@ export function stage(s: World, t: Toy, present?: number) {
 }
 export function progress(s: World) {
   const today = s.orders.filter((o) => o.day === s.day)
-  if (!today.length) return 0
+  if (!s.orders.length) return 0
+  const all = s.day === s.days || (s.days === 12 && !today.length)
   const left = s.orders.reduce(
-    (n, o) => n + (s.day === 5 || o.day === s.day ? o.qty - o.done : 0),
+    (n, o) => n + (all || o.day === s.day ? o.qty - o.done : 0),
     0,
   )
   const done =
     today.reduce((n, o) => n + o.done, 0) +
-    (s.day === 5 ? s.parked.filter((g) => g.forDay && g.forDay !== 5).length : 0)
+    (all ? s.parked.filter((g) => g.forDay && g.forDay !== s.day).length : 0)
   return left ? done / (done + left) : 1
 }
 export function starLit(s: World) {

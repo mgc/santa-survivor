@@ -1,8 +1,8 @@
 # Santa Survivor
 
-**Game specification · Five-day campaign and combat practice · December 2026**
+**Game specification · Quick Game, 12 Days and combat practice · December 2026**
 
-A crew of one to ten elves has five shifts to fill Santa’s orders. Make the toys, wrap them and put them under the courtyard fir. Clear the whole list by the Christmas Eve bell and the crew gets a beach vacation. Leave one gift outstanding and Santa comes to collect in person. **If every elf goes down together, the run ends immediately**, even on the first morning.
+A crew of one to ten elves has five or twelve shifts to fill Santa’s orders. Make the toys, wrap them and put them under the courtyard fir. Clear the whole list by the Christmas Eve bell and the crew gets a beach vacation. Leave one gift outstanding and Santa comes to collect in person. **If every elf goes down together, the run ends immediately**, even on the first morning.
 
 [Run](#run-structure) · [First gift](#first-gift) · [Workshop](#workshop-and-magic) · [Orders](#orders-and-deliveries) · [Forest](#forest-and-hauling) · [Scoring](#nightly-scoring) · [Dream Upgrades](#the-snowflake) · [Combat](#elves-and-damage) · [Endings](#christmas-eve) · [Controls](#controls) · [Playtests](#playtest-checks)
 
@@ -27,17 +27,24 @@ The last log could finish yesterday’s robot or pay for a barricade. Give the c
 
 ## Run structure
 
-A campaign has **25 minutes of scheduled play** across December 20–24, plus tallies, time for upgrades and a possible untimed siege. A crew spending about two minutes on each upgrade night reaches the final decision in roughly 34 minutes.
+Choose the calendar beside the lobby difficulty. Easy starts on **Quick Game**. Medium and Hard start on **12 Days**. Any elf can then change the calendar without changing difficulty. The choice locks at the first dawn. Every calendar ends on December 24.
+
+| Calendar | Dates | Daylight | Dusk | Total shift time | Upgrade nights |
+|---|---|---|---|---|---|
+| Quick Game | Dec 20–24 | 4 min | 60 s | 5 × 5 min = 25 min | Up to 4 |
+| 12 Days | Dec 13–24 | 3 min 30 s | 30 s | 12 × 4 min = 48 min | Up to 11 |
+
+Allow roughly 34 or 72 minutes with two minutes per upgrade night and the normal tallies. Clearing the square and fighting Santa can extend the game. Early bedtime can shorten it.
 
 ### Starting and joining
 
-The lobby opens while the yard loads and the game checks for other elves. You can open **Controls**, share an existing invite or choose a difficulty. If you find a crew, their game takes precedence over your local choices. Santa’s letter explains the five shifts and ends with “If I’m one gift short, prepare to get stomped.” Arrival and ready bells distinguish a new friend from a vote.
+The lobby opens while the yard loads and the game checks for other elves. You can open **Controls**, share an existing invite or choose the difficulty and calendar. If you find a crew, their game takes precedence over your local choices. Santa’s letter shows the selected length and ends with “If I’m one gift short, prepare to get stomped.” Arrival and ready bells distinguish a new friend from a vote.
 
 Click the pencil in your **You** tile in the lobby to open **Your elf**. You start with your assigned outfit and color name. Click the name to replace it. Use the arrows to change your clothes, hair, skin, face, glasses, ears and details. Click the preview to zoom, or drag to turn. **Save elf** stores your choices in this browser and shares them with the crew on this visit and future connections. Closing the editor without saving discards the draft.
 
 Once your elf appears, you can play in the snow before or after choosing Ready. Use **WASD** to walk, **Space** to jump and **F** to slap. You can click the yard to focus the game. The view stays on the lineup and Santa’s note remains visible. Mouse look and the right stick unlock when the shift starts. You can slap every **0.3 seconds** in the lobby. A slightly early tap queues one follow-up. Each hit takes **5 HP** from the other elf. At zero you can crawl and still choose Ready. Reviving teammates is only available during play. Everyone starts the first shift at full health, right where they ended up.
 
-Any elf can choose the shared difficulty in the lobby. Everyone keeps their ready mark when the difficulty changes. A lone elf can choose **Start** and then **Continue**. With two or more elves, the shift starts when everyone connected is ready. **I** copies an invite that works throughout the run, including upgrades, the siege and replay. Each dawn fixes that day’s crew size for orders and danger. A late arrival can help immediately without increasing today’s quota.
+Any elf can choose the shared difficulty and calendar in the lobby. Everyone keeps their ready mark when either changes. A lone elf can choose **Start** and then **Continue**. With two or more elves, the shift starts when everyone connected is ready. **I** copies an invite that works throughout the run, including upgrades, the siege and replay. Each dawn fixes that day’s crew size for orders and danger. A late arrival can help immediately without increasing today’s quota.
 
 A disconnected elf leaves their load behind during play. Their seat and belt are held for 30 seconds after the loss is detected. They can return in the same tab. If the seat expires, the gear drops and a new elf can join. Absent elves do not vote. If the whole crew disconnects, a visitor can host the same game after five seconds of silence while the other elves still have time to return. This requires a free seat. A returning host rejoins as a player.
 
@@ -47,13 +54,13 @@ A disconnected elf leaves their load behind during play. Their seat and belt are
 | Medium | 5 | 25%, rounded up, at least 2 extra | 2 | +14% | +30% |
 | Hard | 6 | 50%, rounded up, at least 3 extra | 4–10 / 4 | +28% | +60% |
 
-Medium adds a hunter on the trail and a wolf at the east gate when dusk starts. Hard adds a bear on the western trail and a second attack from the north gate with 30 seconds left. Each Hard attack sends one wolf per three elves at dawn, rounded up. A howl and a warning announce the gate and pack size. The wolves start moving a second apart and can spot elves across the square. The crew can meet it outside the fence, set traps, or regroup by the workshop.
+Medium adds a hunter on the trail and a wolf at the east gate when dusk starts. Hard adds a bear on the western trail and a second attack from the north gate halfway through dusk, with 30 seconds left in Quick Game or 15 seconds left in 12 Days. Each Hard attack sends one wolf per three elves at dawn, rounded up. A howl and a warning announce the gate and pack size. The wolves start moving a second apart and can spot elves across the square. The crew can meet it outside the fence, set traps, or regroup by the workshop.
 
-### Five mornings
+### Morning ribbons
 
 A ten-second ribbon welcomes the crew each morning. The clock runs during the ribbon and while reading a map or station menu. The countdown here runs to Christmas Day. At collection the tally counts down to Christmas Eve.
 
-| Date | Morning message | What changes |
+| Quick Game date | Morning message | What changes |
 |---|---|---|
 | Dec 20 | Make as many presents as you can! | Wooden cars, a train, a pine bird, starter piles, a full day of guidance and a working bench with the axe recipe. |
 | Dec 21 | Missed gifts stay on Santa’s list. | Starter piles are gone. Each elf gets one initial Workbench marker. Start hauling from the forest. |
@@ -61,7 +68,9 @@ A ten-second ribbon welcomes the crew each morning. The clock runs during the ri
 | Dec 23 | Finish the gifts or prepare to fight. | Greater bear risk. Tonight is the last chance to buy designs. |
 | Dec 24 | Santa’s coming. Watch out! | Finish today’s list and all outstanding work or face Santa with whatever the crew can muster. |
 
-Every shift has **four minutes of daylight and one minute of playable dusk**. Wisps and predators arrive with 1:00 left. The bell ends production and delivery. The crew must clear the square before tally. The tally lasts eight seconds on days 1–4 and 6.5 seconds on day five. Ordinary nights are safe, even after a miss.
+In 12 Days, the first three lessons arrive on December 13–15. The next seven mornings cover wisp banking, extra gifts, pinecones, hauling, cooking and outstanding orders. On Hard the tenth morning reminds the crew to save sticks for wood. Both calendars use the same final two warnings. A shift without new orders asks the crew to catch up.
+
+Wisps and predators arrive at the start of dusk. Dusk is included in the shift time. The bell ends production and delivery. The crew must clear the square before tally. Tallies last eight seconds until Christmas Eve, then 6.5 seconds. Ordinary nights are safe, even after a miss.
 
 ## First gift
 
@@ -83,7 +92,7 @@ The sleeping cabin stands to the left of the sled lane. The open-front workshop 
 
 ### Cabin kitchen
 
-Press **W** to reach the red counter under the copper lamp. Press **E** to open the kitchen, or **Tab** if a pickup or snack has priority. Press **E** on the rug or at the side door to leave. On days 1–4, **E** at the blue bed ends the working day for everyone once the square is clear. The usual scorecard, upgrade vote and dawn follow. Unfinished jobs pause as they would at the bell. On Christmas Eve, the kitchen stays open until the bell, but the crew can’t go to bed early. The cabin closes during Santa’s siege.
+Press **W** to reach the red counter under the copper lamp. Press **E** to open the kitchen, or **Tab** if a pickup or snack has priority. Press **E** on the rug or at the side door to leave. Before Christmas Eve, **E** at the blue bed ends the working day for everyone once the square is clear. The usual scorecard, upgrade vote and dawn follow. Unfinished jobs pause as they would at the bell. On Christmas Eve, the kitchen stays open until the bell, but the crew can’t go to bed early. The cabin closes during Santa’s siege.
 
 | Food | Ingredients for one | Effect for the elf who eats it |
 |---|---|---|
@@ -177,17 +186,19 @@ Defenses can help against wildlife as well as Santa. They stay where placed and 
 
 Each line asks for a specific toy and count. The crew sees the new list at dawn, alongside all unfinished lines. Larger crews get larger targets, with less work per elf. On day one, crew size and difficulty set the car count. Multiplayer crews also owe one train and one pine bird.
 
-Day two adds two presents for a pair and three for crews of three to ten after difficulty scaling. Solo targets on day two are four on Easy, six on Medium and seven on Hard. For a pair on Easy, the five daily targets are **5, 6, 6, 7 and 9** with both toy families unlocked by day three.
+Day two adds two presents for a pair and three for crews of three to ten after difficulty scaling. Solo targets on day two are four on Easy, six on Medium and seven on Hard. For a pair on Easy in Quick Game, the five daily targets are **5, 6, 6, 7 and 9** with both toy families unlocked by day three.
 
-From day three, each of **Mechanical toys** and **Electronic toys** still locked adds **two basic toys** to the plan. A pair on Easy therefore starts day three with a target of ten with neither, eight with one, or six with both. Each unlock also introduces its own recipe to the possible orders. Day three gives the first slot to a pine bird so the crew has a reason to climb onto one another’s shoulders.
+From day three, each of **Mechanical toys** and **Electronic toys** still locked adds **two basic toys** in Quick Game or **one** in 12 Days. A pair on Easy in Quick Game therefore starts day three with a target of ten with neither, eight with one, or six with both. Each unlock also introduces its own recipe to the possible orders. Day three gives the first slot to a pine bird so the crew has a reason to climb onto one another’s shoulders.
 
-Treat the preview as an upper bound on new work. Available ingredients, already made toys, tools, outstanding orders and travel time can reduce the count or change the mix. The plan tries to leave at most one new wisp to fetch at dusk. If a crew has exhausted the valley, the last fallback is a car order with any missing basic supplies left loose on the trail. Previous debt still stands.
+Treat the preview as an upper bound on new work. Available ingredients, already made toys, tools, outstanding orders and travel time can reduce the count or change the mix. Quick Game allows up to one missing wisp to fetch at dusk. In 12 Days, bank wisps ahead of time to get new console orders. Every third shift prioritizes a pine bird, and a full backlog can leave a shift for catch-up.
+
+On 12 Days Hard, the order can require wood beyond the oaks and fallen logs. Bank sticks from small trees and turn four into one wood at the Workbench. A pair with a crafted saw can instead fell a redwood above Wisp Fen for 64 wood. Bring an axe to cut the fallen log. The last fallback for a completely exhausted valley is a car order with any missing basic supplies left loose on the trail. Previous debt still stands.
 
 ### The courtyard tree
 
 For a single gift, press **E** with a wrapped parcel before the bell. The prompt shows which order it will fill. A loose toy stays in hand with a reminder to wrap it. Dropping a parcel under the tree leaves it on the snow. The fir’s branches stay in place as elves approach.
 
-Lights climb the fir with progress. On days 1–4 the star lights for today’s target, even if older work remains. On Christmas Eve it waits for every obligation. The star leaves the clock, dangers and ability to work unchanged.
+Lights climb the fir with progress. The star lights for today’s target, even if older work remains. On Christmas Eve and on catch-up shifts with no new order it waits for every obligation. The star leaves the clock, dangers and ability to work unchanged.
 
 ### Big presents
 
@@ -240,7 +251,7 @@ With empty hands, take the last load off away from the workshop or unload straig
 
 ### Dusk is playable
 
-At one minute remaining, the fen lights up and predators enter the valley. **M** shows the map, supplies and orders. When a wisp is missing the guide can send a courier out before dusk. Collected wisps can be saved. Unpicked lights disappear at the bell. Even with a lit star the crew can risk an encounter for another haul.
+The fen lights up and predators enter the valley with one minute remaining in Quick Game or 30 seconds in 12 Days. **M** shows the map, supplies and orders. When a wisp is missing the guide can send a courier out before dusk. Collected wisps can be saved. Unpicked lights disappear at the bell. Even with a lit star the crew can risk an encounter for another haul.
 
 ### Overnight reset
 
@@ -264,13 +275,13 @@ The bell freezes the result before the first box opens. The shipment reveal sepa
 
 A ribbon-wrapped extra console earns four delivery points. This includes two for the console, one for the ribbon and one for the extra. A stored toy earns its production point once. Wrapping, carrying, normal order credit and Workbench gear add no base points. Four toys made on day two, one extra delivered and two quality finishes earn **4 + 1 + 2 = 7**. The team adds seven to both its run score and spendable bank. Only the bank changes when spending.
 
-After tally on nights 1–4 a positive balance opens **Dream Upgrades**. An empty bank skips directly to morning. Night one always opens after a completed shift. Night four is the last opportunity to spend. Day five still earns points. A wipe during a shift ends it before tally and leaves only previously settled points in the score.
+After tally on every night before Christmas Eve, a positive balance opens **Dream Upgrades**. An empty bank skips directly to morning. Night one always opens after a completed shift. The night of December 23 is the last opportunity to spend. Christmas Eve still earns points. A wipe during a shift ends it before tally and leaves only previously settled points in the score.
 
 ## The Snowflake
 
 **Dream Upgrades** is the screen’s title. [Frost on Glass](design/frost-on-glass.md) is the visual treatment. While the elves sleep, one six-armed snowflake on the cabin window shows the shared designs. The legend reads **Available**, **Proposed** and **Unlocked**. Select a node to see price, requirements and benefit.
 
-The left panel shows tomorrow’s maximum new order and any unfinished toys separately. On night one it recommends **Walk faster**, then **Sled**. Nights two and three show how toy designs reduce the next goal. On night four, the crew sees an affordable weapon or defense and a toy unlock where available, with a reminder to finish the list or prepare to fight.
+The left panel shows tomorrow’s maximum new order and any unfinished toys separately. On night one it recommends **Walk faster**, then **Sled**. Later nights show how toy designs reduce the next goal. On the final upgrade night, the crew sees an affordable weapon or defense and a toy unlock where available, with a reminder to finish the list or prepare to fight.
 
 ### Unlock inventory
 
@@ -331,9 +342,9 @@ Read the eyes, shoulders, jaws and raised weapons. Bites, tin guard swings and c
 
 | Threat | When and where | Easy behavior |
 |---|---|---|
-| Three crows | 80% chance each morning on days 2–4 at Timber Run | Approach the roost and the flock rises, caws and dives. Each hit costs 15 health. Cut sharply, jump, dodge, guard or leave the ridge. A bow or shotgun can bring down a perched or flying crow. Pick up a landed bird before dawn to wear it as a hat. |
+| Three crows | 80% chance at Timber Run on days 2–4 in Quick Game or 2–11 in 12 Days | Approach the roost and the flock rises, caws and dives. Each hit costs 15 health. Cut sharply, jump, dodge, guard or leave the ridge. A bow or shotgun can bring down a perched or flying crow. Pick up a landed bird before dawn to wear it as a hat. |
 | Wolf | Dusk every day, with more hunters for larger crews and two extra from day three, sometimes paired | 92 health. A 36-damage bite can down an elf in three hits. A wounded wolf can follow a miss with a faster bite. |
-| Bear | The ridge encounter has a 40% bear chance, rising to 80% on days four and five. A second hunting area has a bear from day two. | 144 health. Look for the crooked gold paper crown. Bites deal 52 damage and wind up faster at half health. |
+| Bear | The ridge encounter has a 40% bear chance, rising to 80% from day four onward. A second hunting area has a bear from day two. | 144 health. Look for the crooked gold paper crown. Bites deal 52 damage and wind up faster at half health. |
 | Tin guard | Siege, including reinforcements | 48 health. A raised arm gives 0.48 seconds’ warning before a 24-damage swing. |
 
 ### Fighting back
@@ -347,7 +358,7 @@ Read the eyes, shoulders, jaws and raised weapons. Bites, tin guard swings and c
 
 ## Christmas Eve
 
-The fifth bell closes delivery. Once the square is safe, the crew settles the score. **Every outstanding line across all five days** decides what happens next. There is no fifth purchase screen.
+The final bell closes delivery. Once the square is safe, the crew settles the score. **Every outstanding line across the campaign** decides what happens next. There is no purchase screen after the final tally.
 
 | Ending | Trigger | Last shot |
 |---|---|---|
@@ -361,7 +372,7 @@ After a short final tally, the crew regroups at full health. The chest, Workbenc
 
 Santa alternates a **sweep** and **stomp** up close and throws **flaming coal** at range. On Easy, each clean hit costs 30 HP. On Medium and Hard, one clean hit downs a healthy elf. Turn aside or dodge the sweep. Jump clear of the ground shock when the boot falls. Escape the marked coal blast or put solid cover in its path. A stationary shoulder stack or sled seat cannot clear the stomp.
 
-Santa retreats at about 16% health. A pair needs 60 shotgun hits between them. Each extra elf at dawn adds ten hits to the total. Six elves need 100 hits, about 17 each. A fully drawn arrow does as much damage to Santa as one shotgun hit. Defense damage counts. Keep a rescuer out of the attack.
+Santa retreats at about 16% health. A pair needs 60 shotgun hits between them. Each elf above two at the final dawn adds ten hits on Easy and Medium or fifteen on Hard. Six elves need 100 hits on Easy and Medium or 120 on Hard. A fully drawn arrow does as much damage to Santa as one shotgun hit. Defense damage counts. Keep a rescuer out of the attack.
 
 When all connected elves choose **Play again**, the crew returns to the same room’s lobby. A lone elf can return with one click. Difficulty resets to Easy and all ready marks clear. Choose a difficulty and start a fresh campaign from the lobby.
 

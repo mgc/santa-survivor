@@ -15,7 +15,7 @@ import { bench, bridge, mill, patches, tree } from '../src/game/yard.ts'
 import { weapons } from '../src/game/items.ts'
 import type { Phase } from '../src/game/world.ts'
 
-test('each extra elf adds only ten blasts to the siege and a full draw equals one blast', () => {
+test('on Easy each extra elf adds ten blasts to the siege and a full draw equals one blast', () => {
   for (const [i, blasts] of [60, 70, 80, 90, 100].entries()) {
     for (const kind of ['shotgun', 'bow'] as const) {
       const t = new Trial(i + 2)
@@ -38,10 +38,28 @@ test('each extra elf adds only ten blasts to the siege and a full draw equals on
   }
 })
 
+test('Hard adds 15 hits per extra elf above two on either calendar, using the last dawn roster', () => {
+  for (const days of [5, 12] as const)
+    for (const difficulty of ['easy', 'medium', 'hard'] as const)
+      for (const crew of [2,3,4,6,10]) {
+        const t = new Trial(crew, 31, difficulty, days)
+        while (t.s.day < days) t.next()
+        if (crew < 10) t.game.join('late', t.s.now)
+        t.next()
+        const boss = t.s.enemies.find(e=>e.kind==='santa')!
+        assert.equal(boss.hp,3836+(crew-2)*(difficulty==='hard'?964:643))
+        assert.equal(t.s.retreat,Math.ceil(boss.hp*0.16))
+        assert.equal(Math.ceil((boss.hp-t.s.retreat)/weaponStats.shotgun.damage),
+          60 + (crew-2)*(difficulty==='hard'?15:10))
+      }
+})
+
 test('Santa keeps the solo health budget if more elves join after dawn', () => {
-  const { s } = new Trial(4)
-  s.dayCrew = 1
-  assert.equal(spawnEnemy(s, 'santa', { x: 0, z: 4 }).maxHp, 2970)
+  for (const difficulty of ['easy', 'medium', 'hard'] as const) {
+    const { s } = new Trial(4, 31, difficulty)
+    s.dayCrew = 1
+    assert.equal(spawnEnemy(s, 'santa', { x: 0, z: 4 }).maxHp, 2970)
+  }
 })
 
 test('all weapons have cooldown, reach and friendly fire. Thrown weapons are single-use', () => {

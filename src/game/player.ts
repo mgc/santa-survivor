@@ -175,6 +175,7 @@ export const keys = [
   'ready',
   'solo',
   'difficulty',
+  'campaign',
   'buy',
   'undo',
   'e',

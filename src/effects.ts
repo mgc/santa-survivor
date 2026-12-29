@@ -1,3 +1,4 @@
+import { duskDuration } from './game/campaign.ts'
 import { carried } from './game/cannon-body.ts'
 import { indoors } from './game/interior.ts'
 import { drawTime } from './game/bow.ts'
@@ -98,7 +99,7 @@ export function effects(s: T.Scene) {
       sounds.play('clack', 0.34, pitch * 1.32, side)
       if (points) sounds.play('wisp', 0.36, pitch, side)
     }
-    if (tally.day !== 5) {
+    if (tally.day !== state.days) {
       // Advanced designs become available after the first-day award.
       const bonus = tally.award || tally.giftBonus
       if (bonus) lid(tallyCues.award, 0.91, bonus, -0.46)
@@ -499,10 +500,8 @@ export function effects(s: T.Scene) {
           burst(tree.x, 5.8, tree.z, 90, 3.7)
         if (state.phase === 'working') {
           const remaining = Math.max(0, state.deadline - now)
-          if (changed('dusk', state.dusk ? 1 : 0) && remaining > tune.duskStart - 2000) {
-            const call = (['howl', 'december', 'chorus', 'howl', 'december'] as const)[
-              state.day - 1
-            ]
+          if (changed('dusk', state.dusk ? 1 : 0) && remaining > duskDuration(state.days) - 2000) {
+            const call = (['howl', 'december', 'chorus'] as const)[(state.day - 1) % 3]
             sounds.play(call, 0.172, state.day < 4 ? 1 : 0.938, state.day % 2 ? -0.34 : 0.27)
           }
           if (remaining < 10000 && changed('last', Math.ceil(remaining / 1000)))

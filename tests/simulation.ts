@@ -1,3 +1,4 @@
+import type { CampaignDays } from '../src/game/campaign.ts'
 import assert from 'node:assert/strict'
 import { bearing, type Vec } from '../src/game/geometry.ts'
 import { designs, type Design } from '../src/game/designs.ts'
@@ -26,13 +27,14 @@ export class Trial {
   get b() {
     return this.s.players.b
   }
-  constructor(crew = 2, seed = 72566, difficulty: Difficulty = 'easy') {
+  constructor(crew = 2, seed = 72566, difficulty: Difficulty = 'easy', days: CampaignDays = 5) {
     this.game = new Shift(seed)
     for (const id of 'abcdefghij'.slice(0, crew)) {
       this.game.join(id, 1_000_000)
       this.ids.push(id)
     }
     if (difficulty !== 'easy') this.ok('a', 'difficulty', { choice: difficulty })
+    if (this.s.days !== days) this.ok('a', 'campaign', { qty: days })
     this.unanimous()
   }
   send(id: string, key: Action['key'], args: Choice = {}, yaw = this.s.players[id].yaw, delay = 0) {
@@ -120,7 +122,7 @@ export class Trial {
     }
   }
   siege() {
-    for (let i = 0; i < 5; i++) this.next()
+    for (let i = 0; i < this.s.days; i++) this.next()
     assert.equal(this.s.phase, 'siege')
   }
 }

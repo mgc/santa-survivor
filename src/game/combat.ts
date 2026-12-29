@@ -72,10 +72,12 @@ export function cancelAttacks(s: World) {
 
 const crewSize = (s: World) => s.dayCrew || online(s).length
 
-function santaHealth(crew: number) {
+function santaHealth(s: World) {
+  const crew = crewSize(s)
   if (crew < 2) return 2970 // One elf left at dawn.
-  // At 16% retreat, each additional elf adds just ten shotgun hits to the fight.
-  return creature.santa.hp + (crew - 2) * 643
+  // At 16% retreat each additional elf adds 15 shotgun hits on Hard,
+  // ten on Easy and Medium. Use the same dawn roster as the order.
+  return creature.santa.hp + (crew - 2) * (s.difficulty === 'hard' ? 964 : 643)
 }
 
 export function spawnEnemy(s: World, kind: EnemyKind, pos: Vec, delay = 1700) {
@@ -88,7 +90,7 @@ export function spawnEnemy(s: World, kind: EnemyKind, pos: Vec, delay = 1700) {
     spot.x = pos.x + f.x * r
     spot.z = pos.z + f.z * r
   }
-  const maxHp = kind === 'santa' ? santaHealth(crewSize(s)) : creature[kind].hp
+  const maxHp = kind === 'santa' ? santaHealth(s) : creature[kind].hp
   const e: Enemy = {
     ...spot,
     id: ++s.serial,

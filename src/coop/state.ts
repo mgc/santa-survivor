@@ -1,3 +1,4 @@
+import { isCampaignDays } from '../game/campaign.ts'
 import { Counter } from '@automerge/automerge'
 import {
   fallWithLoad,
@@ -561,6 +562,8 @@ export class Projection {
         w.phase === 'siege')
     const startingShift =
       reset && !first && s.phase === 'waiting' && w.phase === 'working' && w.day === 1
+    // A game saved before the selector always used five shifts, even on Hard.
+    if (!isCampaignDays(w.days)) w.days = 5
     const storedHoles = w.iceHoles
     if (!storedHoles) {
       w.iceHoles = {}
