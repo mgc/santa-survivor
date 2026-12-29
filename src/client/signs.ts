@@ -55,7 +55,7 @@ export const popsicleBonus = '+' + Math.round(tune.popsicleGain * 100) + '%'
 export const hatBonus: Record<Hat, string> = {
   bearCrown: `+${tune.crownCapacity} carry capacity`,
   wolfHat: `+${tune.wolfWalkGain * 100}% walk speed`,
-  crowHat: `+${tune.crowShotGain * 100}% shot damage`,
+  crowHat: 'Jump for pinecones',
 }
 // The pickup prompt, waypoint and toast use the same recipe and unlock.
 export function huntingTip(s: World, material: BenchMaterial) {

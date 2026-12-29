@@ -48,6 +48,7 @@ import { walk } from './movement.ts'
 import { weapons } from './items.ts'
 import {
   continueFromLobby,
+  hasHighJump,
   newElf,
   keys,
   playRecorder,
@@ -785,7 +786,7 @@ export class Shift {
         return
       case 'jump':
         if (p.y === 0 && p.vy === 0 && !p.on && !p.sled)
-          p.vy = s.now < p.jumpUntil ? tune.highJump : tune.jump
+          p.vy = hasHighJump(p, s) ? tune.highJump : tune.jump
         return
       case 'f': {
         if (!this.slapEnabled) return

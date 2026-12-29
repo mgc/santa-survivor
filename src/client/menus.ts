@@ -95,7 +95,7 @@ function supplies(stock: Stock) {
           k +
           '" title="' +
           (k === 'cone'
-            ? `Find pinecones · Lift with ${keyName('Q')} or jump after a hotdog · Pick with ${keyName('E')}`
+            ? `Find pinecones · Lift with ${keyName('Q')} or jump with a crow hat or hotdog · Pick with ${keyName('E')}`
             : 'Find ' + ingredients[k].singular) +
           '">' +
           icon(k) +
@@ -233,7 +233,7 @@ function mill(s: World, stock: Stock, n: number, p: Elf) {
           : k === 'bird'
             ? '<p class="positive">' +
               icon('cone') +
-              ` Lift with ${keyName('Q')} or jump after a hotdog. Pick pinecones with ${keyName('E')}.</p>`
+              ` Lift with ${keyName('Q')} or jump with a crow hat or hotdog. Pick pinecones with ${keyName('E')}.</p>`
             : '') +
         (short ? '<p class="negative">Batch needs ' + short + '</p>' : '') +
         '</div><button data-queue="' +
@@ -344,7 +344,7 @@ function kitchen(pool: ReturnType<typeof kitchenSupplies>, n: number) {
       <div class="line">${icon('meat')} Wolf meat <b>${pool.extras.meat.length}</b></div>
       <div class="line">${icon('bearMeat')} Bear meat <b>${pool.extras.bearMeat.length}</b></div>
       <p class="small">Look west of the cabin for snowballs. Chop a fallen wolf or bear with an axe or sword for one block of meat and a bone.</p>
-      <p class="small">For low pinecones, get a lift or eat a hotdog. Jump with ${keyName('Space')} and pick with ${keyName('E')}.</p>
+      <p class="small">Wear a crow hat or eat a hotdog to reach low pinecones. Jump with ${keyName('Space')} and pick with ${keyName('E')}.</p>
       <p class="small">Cook from your hand or belt, nearby elves’ hands and the chest. Extras land at your feet.</p>
       <h3>Take one for the road</h3>
       <p class="small">Eat with ${keyName('E')}, stow with ${keyName('1–3')} or drop with ${keyName('X')}. Eat the same food again to reset its timer.</p>
@@ -362,7 +362,7 @@ const benchPlans = {
   crowHat: {
     family: 'Millinery',
     name: gearNames.crowHat,
-    effect: hatBonus.crowHat + ' with a bow or shotgun.',
+    effect: 'Jump with Space and press E at the top to pick low pinecones.',
   },
 }
 function bench(s: World, pool: ReturnType<typeof benchSupplies>, n: number, family: string) {

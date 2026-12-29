@@ -102,7 +102,7 @@ Press **W** to reach the red counter under the copper lamp. Press **E** to open 
 | Bearrito | 1 block of bear meat and 1 berry | Carry 8 materials for 60 seconds, or 9 with the bear crown. Excess materials drop beside you when either bonus ends. |
 | Hand Jam | 1 wisp and 1 berry | Restore half your maximum health, up to 100. You keep the jam if you’re already at full health. |
 
-Face a fallen wolf or bear and click or press **C** with an axe or sword. One chop yields one block of meat and one bone. Anyone can harvest the carcass. Press **E** to pick up the meat and carry it to the counter or store it in the shared chest. Pick up a snowball at the pile between the cabin and the west fence. The cook can use meat and snowballs from their hand or belt, a helper’s hand at the counter or the chest shelf. After a hotdog, jump with **Space** and press **E** at the top of the jump to pick a low pinecone.
+Face a fallen wolf or bear and click or press **C** with an axe or sword. One chop yields one block of meat and one bone. Anyone can harvest the carcass. Press **E** to pick up the meat and carry it to the counter or store it in the shared chest. Pick up a snowball at the pile between the cabin and the west fence. The cook can use meat and snowballs from their hand or belt, a helper’s hand at the counter or the chest shelf. After eating a hotdog or while wearing a crow hat, jump with **Space** and press **E** at the top of the jump to pick a low pinecone.
 
 In Dream Upgrades, unlock **Bone knife** after Sharpened candy cane or **Millinery** after Walk faster. The Workbench uses parts from your hand or belt, a nearby helper’s hand or the shared chest. A bone makes a knife with the same swing and knockback as the cane.
 
@@ -111,7 +111,7 @@ Chopping a wolf also yields a **wolf head**. Press **E** on a fallen crow to col
 | Hat | How to obtain it | While worn |
 |---|---|---|
 | Wolfskin hat | Craft from 1 wolf head | +15% walking speed |
-| Fancy crow hat | Craft from 1 crow body | +25% bow and shotgun damage against enemies |
+| Fancy crow hat | Craft from 1 crow body | Jump high enough to pick low pinecones alone while wearing it. |
 | Bear crown | Finish a bear or pick up a dropped crown | Carry 1 extra material |
 
 The kitchen charges a whole batch of up to 20 servings together. The first serving goes into your hand if it is free after payment. Pick up remaining servings from the floor. Food fits in belt slots, the chest and sleds. Drop a serving with **X** or let a teammate take it with **R**. With food equipped, press **E** when the prompt says **Eat**. Different bonuses can run together. For timed bonuses, eating the same food again resets its timer.
@@ -247,7 +247,7 @@ The [compact valley](design/map-ideas/README.md) forms a loop. Take the west gat
 
 Swing again to keep cutting or mining. **E** picks up a landed piece. Anyone can collect while the woodcutter keeps swinging. Picking up a resource with a tool equipped stows the tool in a free belt slot or drops it nearby if the belt is full.
 
-**Shoulders.** Start a lift standing with free hands. The bottom elf moves and can jump. The top elf needs the right stack height for the branch. A hotdog jump lets a single elf reach a two-elf branch. **Q** lowers a stack or lets a passenger climb down. A slap breaks the stack above the victim.
+**Shoulders.** Start a lift standing with free hands. The bottom elf moves and can jump. The top elf needs the right stack height for the branch. A single elf can jump to reach a two-elf branch while wearing a crow hat or after eating a hotdog. **Q** lowers a stack or lets a passenger climb down. A slap breaks the stack above the victim.
 
 **Sled.** Craft and place it like a kit. Load up to 16 units with **E**. Every ingredient in a bundle counts. Two riders fit in separate seats in addition to the cargo and pusher. **G** takes or releases the handles with empty hands. **V** boards or dismounts. The pusher steers, then the first rider takes over when the pusher lets go. Start with **W** and steer with the mouse. Use **A/D** for corrections. Downhill the pusher plants both boots and glides as fast as the riders. Release **W** to coast and keep steering. **S** brakes, then backs up. Push for speed on level ground and uphill. Loaded sleds turn more slowly. Show the available actions together when targeting the sled and keep the prompts steady in motion.
 

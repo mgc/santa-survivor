@@ -18,7 +18,6 @@ import type { Elf } from './player.ts'
 import {
   online,
   recordFall,
-  wornHat,
   type Barrel,
   type Corpse,
   type Enemy,
@@ -542,14 +541,10 @@ export function fire(s: World, p: Elf, k: AttackItem, coordinator = true) {
   }
   const targets = shotTargets(s, p, k)
   const spray = k === 'shotgun' ? spread(s, p, targets) : undefined
-  const damage =
-    k === 'shotgun' && wornHat(s, p) === 'crowHat'
-      ? Math.round(cfg.damage * (1 + tune.crowShotGain))
-      : cfg.damage
   const push = quickBlade(k) ? 2 : k === 'shotgun' ? 1.4 : isToolWeapon(k) ? 0.6 : 0
   for (const q of targets) {
     if ('kind' in q) {
-      strike(s, q, damage, p, push, false, undefined, coordinator)
+      strike(s, q, cfg.damage, p, push, false, undefined, coordinator)
     } else if ('cone' in q) {
       shakeCone(s, q, p)
     } else if ('crow' in q) {
@@ -655,7 +650,7 @@ export function advanceArrows(s: World, times: Map<number, number>) {
       }
       const hp = q.hp
       const base = q.kind === 'santa' ? weaponStats.shotgun.damage : weaponStats.bow.damage
-      const shot = Math.round(base * strength * (a.crowBoost ? 1 + tune.crowShotGain : 1))
+      const shot = Math.round(base * strength)
       strike(s, q, shot, source, a.power < 0.35 ? 0 : 1.85 * a.power ** 2)
       damage = hp - q.hp
     } else if (q && 'cone' in q) {

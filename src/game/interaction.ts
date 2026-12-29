@@ -45,7 +45,16 @@ import { hurry, collectFold, emerging, fold, takeToy } from './machine.ts'
 import { harvestDrop, preparePickup } from './drops.ts'
 import { takeBarrel, store, deposit, place, placement, flightTime } from './inventory.ts'
 import { stage } from './orders.ts'
-import { capacity, markUse, pickupCue, trapped, type Action, type Elf, type HorseUse } from './player.ts'
+import {
+  capacity,
+  hasHighJump,
+  markUse,
+  pickupCue,
+  trapped,
+  type Action,
+  type Elf,
+  type HorseUse,
+} from './player.ts'
 import { tune } from './rules.ts'
 import {
   live,
@@ -236,7 +245,7 @@ function harvestBlock(s: World, p: Elf, patch: Patch) {
     // The taller branches still require the right number of teammates.
     let level = 0
     for (let q = p; q.on && level < spawn.length; q = s.players[q.on]) level++
-    if (!level && patch.item === 'cone' && patch.high === 1 && s.now < p.jumpUntil) {
+    if (!level && patch.item === 'cone' && patch.high === 1 && hasHighJump(p, s)) {
       if (p.y < tune.liftHeight) return 'Jump to reach this'
       level = 1
     }

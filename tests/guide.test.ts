@@ -175,6 +175,11 @@ test('Pinecones direct the crew to the right bough, including a solo invitation 
   s.orders = [{ kind: 'bird', day: 3, qty: 1, done: 0 }]
   s.stock.stick = 2
   assert.match(next()!.tip, /invite a friend/)
+  const hat = ++s.serial
+  s.crowns[hat] = { x: p.x, z: p.z, yaw: 0, at: s.now, by: p.id, kind: 'crowHat' }
+  assert.equal(next()?.label, 'Pinecone · High jump')
+  assert.match(next()!.tip, /Jump with Space and press E/)
+  delete s.crowns[hat]
   const blue = newElf(1)
   s.players[blue.id] = blue
   assert.equal(next()?.high, 1)

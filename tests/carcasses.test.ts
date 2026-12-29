@@ -16,7 +16,7 @@ import { free, speed } from '../src/game/movement.ts'
 import { capacity } from '../src/game/player.ts'
 import { tune } from '../src/game/rules.ts'
 import { crownFor, wornHat } from '../src/game/world.ts'
-import { bench, chest } from '../src/game/yard.ts'
+import { bench, chest, patches } from '../src/game/yard.ts'
 import { Trial } from './simulation.ts'
 
 const spot = { x: 0, z: 6 }
@@ -302,8 +302,39 @@ test('the bear crown adds one slot, drops excess safely, and can pass to another
   assert.equal(capacity(b, s), 5)
 })
 
+test('the crow hat lets its wearer jump for low pinecones without a hotdog', () => {
+  const t = new Trial()
+  const { s, a, b } = t
+  const low = patches.find((q) => q.id === 'uphill')!
+  const high = patches.find((q) => q.id === 'crown3')!
+  const id = ++s.serial
+  s.crowns[id] = { ...spot, at: s.now, yaw: 0, by: a.id, kind: 'crowHat' }
+  t.by('a', low)
+  assert.match(t.send('a', 'e')!, /Jump to reach/)
+  t.ok('a', 'jump')
+  t.ok('b', 'jump')
+  assert.equal(a.vy, tune.highJump)
+  assert.equal(b.vy, tune.jump)
+  t.step(16)
+  assert(a.y >= tune.liftHeight)
+  t.ok('a', 'e')
+  assert(a.hand?.kind === 'bundle')
+  assert.deepEqual(a.hand.items, ['cone'])
+  assert.equal(s.patches[low.id], low.capacity - 1)
+
+  t.by('a', high, 0, -1.65)
+  t.ok('a', 'jump')
+  t.step(16)
+  assert.match(t.send('a', 'e')!, /Stack 3 elves/)
+  s.crowns[id].by = b.id
+  t.by('a', low)
+  t.ok('a', 'jump')
+  assert.equal(a.vy, tune.jump)
+  assert.equal(a.jumpUntil, 0)
+})
+
 for (const weapon of ['bow', 'shotgun'] as const)
-  test('the crow hat boosts ' + weapon + ' damage for the wearer at release', () => {
+  test('the crow hat leaves ' + weapon + ' damage unchanged', () => {
     for (const shooter of [false, true]) {
       const t = new Trial()
       const { s, a, b } = t
@@ -319,8 +350,7 @@ for (const weapon of ['bow', 'shotgun'] as const)
         s.crowns[id].by = shooter ? b.id : a.id
         t.advance(300)
       } else t.ok('a', 'click')
-      const expected = weaponStats[weapon].damage * (shooter ? 1.25 : 1)
-      assert.equal(target.maxHp - target.hp, Math.round(expected))
+      assert.equal(target.maxHp - target.hp, weaponStats[weapon].damage)
     }
   })
 

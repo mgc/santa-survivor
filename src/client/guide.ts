@@ -1,6 +1,6 @@
 import { canRequireExtraWood, duskDuration } from '../game/campaign.ts'
 import { presentRing } from '../game/big-present.ts'
-import { capacity } from '../game/player.ts'
+import { capacity, hasHighJump } from '../game/player.ts'
 import { carried, presentCapacity } from '../game/cannon-body.ts'
 import { indoors, porchDoor } from '../game/interior.ts'
 import { timberTarget } from '../game/timber.ts'
@@ -115,10 +115,10 @@ function boughTip(s: World, p: Elf, size: number, need: number, crew: number) {
   if (p.hand?.kind === 'bow')
     return 'Aim at the pinecones and release. Pick up each fallen cone with E.'
   if (p.hand?.kind === 'shotgun') return 'Shoot the pinecones at close range. Pick them up with E.'
-  const jumping = size === 1 && need === 2 && p.jumpUntil > s.now
+  const jumping = size === 1 && need === 2 && hasHighJump(p, s)
   if (!jumping && crew < need)
     return need === 2
-      ? 'Eat a hotdog to jump for pinecones or press I to invite a friend.'
+      ? 'Wear a crow hat or eat a hotdog to jump for pinecones. Press I to invite a friend.'
       : 'Invite more elves for this high branch.'
   if (size > need) return 'Q to climb down · This branch takes ' + need + ' elves.'
   if (p.hand && p.hand.kind !== 'bundle' && !canStow(p.hand))
@@ -215,7 +215,7 @@ export function destination(
             ? branches[branch]
             : site.high && shoot
               ? 'Pinecones · Shoot down'
-              : site.high === 1 && size === 1 && p.jumpUntil > s.now
+              : site.high === 1 && size === 1 && hasHighJump(p, s)
                 ? 'Pinecone · High jump'
                 : site.high
                   ? label + ' · ' + n + ' elves'

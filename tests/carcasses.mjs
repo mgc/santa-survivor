@@ -2,8 +2,9 @@ import { browserGame } from './browser-game.mjs'
 import { agree, assert, driver, key, look, ready, shot, sleep, until } from './driver.mjs'
 import { spawnEnemy } from '../src/game/combat.ts'
 import { crowRoosts, perched } from '../src/game/crows.ts'
+import { tune } from '../src/game/rules.ts'
 import { wornHat } from '../src/game/world.ts'
-import { bench } from '../src/game/yard.ts'
+import { bench, patches } from '../src/game/yard.ts'
 
 // Stage positions and loadouts. Both peers use the usual controls for each
 // kill, chop, pickup, craft and follow-up attack.
@@ -191,7 +192,7 @@ try {
   await shot(blue, 'carrying-crow')
   await hatRecipe('crowHat', 'Fancy crow hat')
   await both((q) => loose(q, 'wolfHat')?.item.id === head.item.id, 'wolfskin landed on the ground')
-  await blue.page.locator('#belt').filter({ hasText: '+25% shot damage' }).waitFor()
+  await blue.page.locator('#belt').filter({ hasText: 'Jump for pinecones' }).waitFor()
   await sleep(1100)
   await shot(blue, 'crow-hat')
   await portrait('crow-portrait')
@@ -208,16 +209,31 @@ try {
   )
   await portrait('both-hats')
 
-  // A normal shotgun hit deals 54. Blue's hat turns this one into a
-  // finishing blow, passing the crown to a guest who already has a hat.
+  const branch = patches.find((p) => p.id === 'uphill')
+  await near(blue, branch)
+  await prompt(blue, 'Jump for pinecones')
+  await key(blue, 'Space')
+  await until(() => blue.p.y >= tune.liftHeight, 1500, 'crow hat high jump')
+  await key(blue, 'e')
+  await both(
+    (q) =>
+      q.s.players[blue.id].hand?.items?.[0] === 'cone' &&
+      q.s.patches[branch.id] === branch.capacity - 1,
+    'guest picked a pinecone with the crow hat',
+  )
+  await key(blue, 'x')
+  await both((q) => !q.s.players[blue.id].hand, 'drop the pinecone')
+  console.log('✓ Blue jumped for a pinecone with the crow hat and both peers saw the pickup.')
+
+  // A normal shotgun hit earns the crown and replaces the guest's hat.
   await near(blue, { x: 6, z: 6 }, 4.5)
   room.change((s, [, b]) => {
     b.hand = { kind: 'shotgun', id: ++s.serial }
     const bear = spawnEnemy(s, 'bear', { x: 6, z: 6 }, 9000)
-    bear.hp = 68
+    bear.hp = 54
     id = bear.id
   })
-  await both((q) => enemy(q)?.hp === 68 && q.s.players[blue.id].hand?.kind === 'shotgun', 'bear')
+  await both((q) => enemy(q)?.hp === 54 && q.s.players[blue.id].hand?.kind === 'shotgun', 'bear')
   await key(blue, 'c')
   await both(
     (q) => body(q)?.kind === 'bear' && worn(q) === 'bearCrown' && loose(q, 'crowHat'),
@@ -234,7 +250,7 @@ try {
     'crow hat handed to Red',
   )
   assert.equal(loose(red, 'wolfHat').item.id, head.item.id)
-  console.log('✓ Blue hit for 68 with the crow hat, earned the crown and handed the hat on to Red.')
+  console.log('✓ Blue earned the crown and handed the crow hat on to Red.')
   assert.deepEqual(d.errors, [])
 } catch (error) {
   console.error(error)

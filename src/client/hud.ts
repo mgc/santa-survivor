@@ -409,7 +409,7 @@ export function createHud(
     if (ribbon.classList.contains('opening') && ribbonLeft <= morningMs - guidanceMs) {
       ribbon.classList.remove('opening')
       if (s.day === 3 && s.orders.some((o) => o.kind === 'bird' && o.done < o.qty))
-        toast('Pinecones · Lift with Q, jump after a hotdog or shoot them down.')
+        toast('Pinecones · Lift with Q, jump with a crow hat or hotdog, or shoot them down.')
       else if (s.day === 5 && canRequireExtraWood(s))
         toast('Stock up on wood · Saw redwoods in pairs or craft 1 wood from 4 sticks.')
     }

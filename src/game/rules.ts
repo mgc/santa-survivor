@@ -16,7 +16,6 @@ export const tune = {
   horseCrashDamage: 0.35,
   strongCapacity: 8,
   crownCapacity: 1,
-  crowShotGain: 0.25,
   wolfWalkGain: 0.15,
   popsicleGain: 0.6,
   walkGain: 0.2,

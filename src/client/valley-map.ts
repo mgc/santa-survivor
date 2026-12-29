@@ -3,7 +3,7 @@ import { keyName } from './keys.ts'
 import { forest, routes, west, east, type Patch, patches } from '../game/yard.ts'
 import { dist, type Vec } from '../game/geometry.ts'
 import { freezing, icePatches } from '../game/ice.ts'
-import type { Elf } from '../game/player.ts'
+import { hasHighJump, type Elf } from '../game/player.ts'
 import { type World, online } from '../game/world.ts'
 import { branches, destination, places, type Destination } from './guide.ts'
 import { icon } from './icons.ts'
@@ -173,7 +173,8 @@ export function mapView(s: World, p: Elf, where?: Destination) {
           .filter((k) => s.patches[k.id] && Object.hasOwn(branches, k.id))
           .map((k) => {
             const title =
-              branches[k.id as keyof typeof branches] + ' · Lift, jump with a hotdog or shoot down pinecones'
+              branches[k.id as keyof typeof branches] +
+              ' · Get a lift, jump with a crow hat or hotdog, or shoot down pinecones'
             const [x, y] = xy(k)
             return (
               '<button class="map-pin bough" data-pin="' +
@@ -233,7 +234,7 @@ export function movePins(root: HTMLElement, s: World, p: Elf, pinned?: Destinati
     caption = target.label + ' · ' + Math.ceil(dist(p, target)) + ' m'
     if (target.high)
       caption +=
-        target.high === 1 && p.jumpUntil > s.now && !p.on
+        target.high === 1 && hasHighJump(p, s) && !p.on
           ? ' · ' + keyName('Space') + ' jump · ' + keyName('E') + ' pick'
           : online(s).length <= target.high
             ? ' · ' + keyName('I') + ' to invite'

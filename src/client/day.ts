@@ -64,7 +64,7 @@ import {
 } from '../game/items.ts'
 import { contributing, emerging, hopper, millStock, shortage } from '../game/machine.ts'
 import { wispNeed } from '../game/orders.ts'
-import { capacity, spawnYaw, trapped, type Elf } from '../game/player.ts'
+import { capacity, hasHighJump, spawnYaw, trapped, type Elf } from '../game/player.ts'
 import { recipes } from '../game/recipes.ts'
 import { tune } from '../game/rules.ts'
 import { slapTarget } from '../game/slap.ts'
@@ -700,7 +700,7 @@ function prompt(s: World, p: Elf, q: Target, paper: Finish, now: number, freeLoo
         '</small></span>'
       )
     const n = q.patch.high + 1
-    if (n === 2 && p.jumpUntil > s.now) {
+    if (n === 2 && hasHighJump(p, s)) {
       if (p.y < tune.liftHeight)
         return `<kbd>${keyName('Space')}</kbd><span>Jump for pinecones<small>Press ${keyName('E')} at the top of your jump</small></span>`
     } else {
@@ -709,7 +709,7 @@ function prompt(s: World, p: Elf, q: Target, paper: Finish, now: number, freeLoo
         n === 2
           ? enough
             ? `${keyName('Q')} · Lift a friend · Rider picks with ${keyName('E')}`
-            : 'Eat a hotdog to jump up or invite a friend with ' + keyName('I')
+            : 'Jump with a crow hat or hotdog · ' + keyName('I') + ' to invite a friend'
           : enough
             ? `${keyName('Q')} · Stack ` + n + ` elves · Top elf picks with ${keyName('E')}`
             : keyName('I') + ' · Invite more friends'

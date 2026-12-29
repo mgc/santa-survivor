@@ -98,6 +98,10 @@ export function capacity(p: Elf, s: World, now = s.now) {
   return base + (wornHat(s, p) === 'bearCrown' ? tune.crownCapacity : 0)
 }
 
+export function hasHighJump(p: Elf, s: World) {
+  return p.jumpUntil > s.now || wornHat(s, p) === 'crowHat'
+}
+
 export function trapped(p: Elf, now: number) {
   return !!p.trap && p.trap.until > now
 }
