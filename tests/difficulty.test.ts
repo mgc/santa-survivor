@@ -55,7 +55,7 @@ test('changing difficulty preserves every ready mark in the shared waiting room'
   assert.equal(game.s.difficulty, 'hard')
 })
 
-test('difficulty is fixed at ready, even across a replay, reconnect and late arrival', () => {
+test('difficulty stays fixed until the crew votes to return to the lobby', () => {
   const t = new Trial(2, 17, 'hard')
   const { s } = t
   const before = structuredClone(s.orders)
@@ -78,10 +78,17 @@ test('difficulty is fixed at ready, even across a replay, reconnect and late arr
   t.step()
   assert.equal(s.phase, 'defeat')
   t.ok('b', 'difficulty', { choice: 'easy' })
+  assert.equal(s.difficulty, 'hard')
   t.unanimous()
-  assert.equal(t.s.difficulty, 'hard')
+  assert.equal(t.s.phase, 'waiting')
+  assert.equal(t.s.difficulty, 'easy')
+  assert.deepEqual(t.s.orders, [])
+  t.ok('b', 'difficulty', { choice: 'medium' })
+  t.unanimous()
+  assert.equal(t.s.phase, 'working')
+  assert.equal(t.s.difficulty, 'medium')
   assert.equal(t.s.day, 1)
-  assert.deepEqual(t.s.orders, before)
+  assert.deepEqual(t.s.orders, new Trial(2, 17, 'medium').s.orders)
   assert.deepEqual(t.s.owned, ['basic', 'wooden', 'axe'])
 })
 

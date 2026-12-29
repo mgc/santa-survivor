@@ -84,15 +84,15 @@ try {
       await green.page.waitForSelector('#again:visible')
       assert.equal(green.s.defeated.length, 2)
       assert.equal(green.p.hp, 100)
-      assert.deepEqual(
-        green.s.defeated.map((p) => p.id),
-        defeated.map((p) => p.id),
-      )
+      // Replicas can enumerate the player map in different orders.
+      const seats = (crew) => crew.map((p) => [p.i, p.id]).sort(([a], [b]) => a - b)
+      assert.deepEqual(seats(green.s.defeated), seats(defeated))
       await sleep(920)
       await shot(green, 'late')
     }
     await Promise.all(d.crew.map((p) => p.page.click('#again')))
-    await phase(d.crew, 'working')
+    await phase(d.crew, 'waiting')
+    await ready(d.crew)
     await agree(d.crew, (p) => p.s.day === 1 && p.s.score === 0 && !p.s.defeated && p.p.hp === 100)
     await Promise.all(d.crew.map((p) => p.page.waitForSelector('#play:visible')))
     replay.push(name)

@@ -145,15 +145,30 @@ test('A full crew stays on the gate for Freedom and in frame after a defeat near
   for (const name of ['Breach', 'Broken', 'Wheel', 'KitPick', 'CampLight', 'CampWick'])
     models.meshes.set(name, new T.BoxGeometry())
   const scene = new T.Scene()
-  const stage = finales(scene, models)
+  const yard: [T.PointLight, T.PointLight] = [new T.PointLight(), new T.PointLight()]
+  scene.add(...yard)
+  const stage = finales(scene, models, yard)
+  function lights() {
+    const visible: T.PointLight[] = []
+    scene.traverseVisible((object) => {
+      if (object instanceof T.PointLight) visible.push(object)
+    })
+    return visible
+  }
   const beam = scene.getObjectByName('Breach')!
   const camera = new Follow().camera
   camera.aspect = 16 / 9
   const s = newWorld()
   const crew = Array.from({ length: 10 }, (_, i) => newElf(i, String(i), 5))
+  assert.deepEqual(lights(), yard)
+  s.phase = 'siege'
+  stage(s, crew, 0, camera)
+  assert.deepEqual(lights(), yard)
   s.phase = 'freedom'
   for (const count of [6, 7, 8, 9, 10, 2]) {
     const { actors } = stage(s, crew.slice(0, count), 0, camera)
+    assert.equal(lights().length, yard.length)
+    assert(lights().every((light) => light.parent?.name === 'CampLight' && light.intensity > 0))
     assert.equal(actors.length, count)
     for (const p of actors) {
       // The flat snow on the gate beam is 7.324 m wide in art/kit.py.
@@ -162,6 +177,9 @@ test('A full crew stays on the gate for Freedom and in frame after a defeat near
       assert(Math.abs(q.x) < 0.92)
     }
   }
+  s.phase = 'waiting'
+  stage(s, crew, 0, camera)
+  assert.deepEqual(lights(), yard)
   s.phase = 'defeat'
   s.defeated = crew
   for (const me of crew) {

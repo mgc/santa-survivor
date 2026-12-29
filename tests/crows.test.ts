@@ -160,6 +160,8 @@ test('dawn, not attendance, determines the flock across replays without changing
           t.a.hp = t.b.hp = 0
           t.step()
           t.unanimous()
+          assert.equal(t.s.phase, 'waiting')
+          t.unanimous()
         }
       }
     }

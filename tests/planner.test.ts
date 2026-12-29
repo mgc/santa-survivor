@@ -126,6 +126,8 @@ test('the morning uses committed designs after a refund, then a replay clears th
   for (const p of Object.values(t.s.players)) p.hp = 0
   t.step()
   t.unanimous()
+  assert.equal(t.s.phase, 'waiting')
+  t.unanimous()
   assert.equal(t.s.day, 1)
   finishToday()
   t.next()

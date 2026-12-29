@@ -32,7 +32,7 @@ Phones and tablets show the [trailer](https://youtu.be/dSHm_2kt-Ys) without down
 
 1. Open [santa.horse](https://santa.horse/) to create a room or return to your last campaign on this site. If a friend sent you an invite, open that link to join their room.
 2. Click **Invite** or press **I** and send friends the entire link, including the `#` and room ID. If the browser blocks clipboard access, copy the selected address manually.
-3. Choose a team difficulty. Everyone sees the same setting and keeps their ready mark when it changes. Easy is the default. A replay keeps your selection.
+3. Choose a team difficulty. Everyone sees the same setting and keeps their ready mark when it changes. Easy is the default for each new game.
 4. If you’re on your own, click **Start** and then **Continue**. Friends can join later. With two to ten elves, click **Ready up**. The last player clicks **Ready & start**.
 
 **Your elf** opens on your first visit to the lobby. Pick a look and a display name, then choose **Save elf**. Use the pencil beside **You** to edit later. This browser remembers your elf and shares it each time you connect.
@@ -212,7 +212,7 @@ Clear every obligation by the final cutoff to earn **Vacation**. Any remaining s
 
 The WebSocket adapter retries automatically. After roughly five seconds without presence updates, the coordinator releases the absent elf’s carried load and holds their belt and seat for 30 seconds. A same-tab reload can reclaim that seat. If the coordinator leaves, the lowest remaining active seat takes over. If everyone drops, a new visitor with a free seat can take over after five seconds of silence. The original host returns as a player. A handoff keeps the remaining reconnect time and the game clock keeps running. Live positions come from the last received updates. In-flight attacks and AI choices can change during handoff.
 
-After a solo defeat, click **Play again** to restart on day one in the same room at the same difficulty. If a friend joins you on the results screen, you both vote. Multiplayer replays need at least two connected players and everyone’s vote. To switch from a multiplayer game to a solo run, choose **New Room**.
+Click **Play again** to return to the lobby. If friends are connected, everyone votes first. You keep the same room link and seats. Choose a difficulty again, then ready up together or select **Start** to play solo.
 
 The design favors immediate local actions. Simultaneous hits and stock changes add up, contested tools have one winning owner, and parcels are counted by serial. Multi-step actions such as consuming shared stock while starting two jobs are best effort. Concurrent spending can overdraw supplies. There is no rollback or consensus protocol for network partitions.
 

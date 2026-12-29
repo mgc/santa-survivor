@@ -11,7 +11,7 @@ import { lens } from './holiday.ts'
 
 // All three cuts are visual. Nothing here creates a job or changes a seat,
 // the actual Santa's health, a score, a station or the campaign ledger.
-export function finales(scene: T.Scene, m: Models) {
+export function finales(scene: T.Scene, m: Models, yardLights: [T.PointLight, T.PointLight]) {
   const defeat = aftermath()
   const victory = new T.Group()
   scene.add(victory)
@@ -52,6 +52,9 @@ export function finales(scene: T.Scene, m: Models) {
   function stage(s: World, people: Elf[], t: number, camera: ChaseCamera) {
     let cinema: (Vec & { yaw: number }) | undefined
     victory.visible = s.phase === 'freedom'
+    // Three keys programs by light count. Trade the off-camera tree and
+    // idle attack flash for the two lanterns without recompiling the yard.
+    for (const light of yardLights) light.visible = !victory.visible
     let actors = people
     if (victory.visible) {
       const size = people.length

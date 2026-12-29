@@ -77,7 +77,7 @@ Movement and actions carry `round`, a sequence number and yaw. Validate seat, ro
 | From | Transition |
 |---|---|
 | `waiting` | The coordinator accepts an explicit `solo` action with exactly one connected elf. With two or more, everyone must be ready. The campaign uses the chosen difficulty. |
-| A terminal phase | If the only connected elf was the sole elf at defeat, one ready vote restarts the campaign. Otherwise replay requires at least two connected elves and unanimous readiness. It keeps the chosen difficulty. |
+| A terminal phase | Once all connected elves vote to replay, reset the campaign and return to `waiting` in the same room. Preserve seats, clear votes and restore Easy. Starting day one requires a separate lobby decision. |
 | `working` | Dawn sets `dayCrew` and the deadline. With 60 seconds left, populate wisp sites and spawn wildlife. On cutoff, finish only work strictly before the deadline, release attachments, clear starter and wisp sites, settle once and enter `tally`. |
 | `tally`, days 1–4 | A positive bank opens `snowflake`. Otherwise advance directly to morning. In `snowflake` the coordinator commits at unanimity or after five seconds with one unready member of a multiplayer crew. The shared `deadline` tracks this countdown. |
 | `tally`, day 5 | Empty `tally.missing` selects `vacation`. Otherwise enter `siege`, stand the crew up and schedule reinforcements. |

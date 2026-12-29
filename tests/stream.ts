@@ -128,6 +128,14 @@ const route = new Expedition(crew, seed, 'bankWisps')
 const stream = new Stream(crew, seed)
 route.t = stream
 const start = stream.s.now
+function replay() {
+  stream.unanimous()
+  stream.sample()
+  assert.equal(stream.s.phase, 'waiting')
+  assert(Object.values(stream.s.players).every((p) => !p.ready))
+  stream.unanimous()
+  opening()
+}
 function opening() {
   stream.sample()
   const s = stream.s
@@ -147,8 +155,7 @@ assert.deepEqual(first.errors, [])
 assert.equal(first.outcome, 'vacation')
 const vacation = { score: first.score, delivered: stream.s.delivered }
 console.log('First run · Vacation', vacation, stream.stats.updates)
-stream.unanimous()
-opening()
+replay()
 route.strategy = 'mechanical'
 for (let i = 1; i <= 4; i++) route.day()
 assert.deepEqual(route.errors, [])
@@ -160,8 +167,7 @@ assert.equal(stream.s.phase, 'siege')
 const combat = fight(stream)
 assert.equal(combat.outcome, 'freedom')
 const freedom = { score: stream.s.score, delivered: stream.s.delivered, combat }
-stream.unanimous()
-opening()
+replay()
 
 const seconds = +((stream.s.now - start) / 1000).toFixed(2)
 // Both five-day calendars run at full speed, with eight 90-second votes.

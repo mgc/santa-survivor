@@ -385,7 +385,7 @@ export class Projection {
         })
     // Each extraction creates a uniquely numbered loose piece. Keep its ID
     // after pickup so two first cuts can't overwrite the same sparse count.
-    if (fresh && next.phase === 'working' && next.day === 1) {
+    if (fresh && (next.phase === 'waiting' || (next.phase === 'working' && next.day === 1))) {
       edits.push((doc) => {
         doc.cuts = []
         // A last hit in the old game cannot crown a player on replay.
@@ -454,7 +454,8 @@ export class Projection {
     const s = game.s,
       w = plain(doc.world),
       reset = first || w.round !== s.round
-    const dawn = reset && (w.phase === 'working' || w.phase === 'siege')
+    const freshCrew =
+      reset && (w.phase === 'waiting' || w.phase === 'working' || w.phase === 'siege')
     const storedHoles = w.iceHoles
     if (!storedHoles) {
       w.iceHoles = {}
@@ -469,11 +470,11 @@ export class Projection {
     const players: World['players'] = {}
     for (const q of Object.values(w.players)) {
       const prev = s.players[q.id],
-        p = (!dawn && prev) || newElf(q.i, q.id, w.day)
-      if (dawn && !first && s.phase === 'waiting' && w.phase === 'working' && w.day === 1)
+        p = (!freshCrew && prev) || newElf(q.i, q.id, w.day)
+      if (freshCrew && !first && s.phase === 'waiting' && w.phase === 'working' && w.day === 1)
         continueFromLobby(p, prev)
       if (
-        !dawn &&
+        !freshCrew &&
         prev &&
         prev.hitAt === q.hitAt &&
         prev.healAt === q.healAt &&
@@ -485,7 +486,7 @@ export class Projection {
       // A remote dismount can arrive before its first pose on foot. Clear
       // the derived seat height and runner velocity along with the claim.
       if (p.sled && p.sled !== q.sled) dismount(s, p)
-      if ((dawn || !prev) && w.trial) positionForPractice(p, w.trial.kind)
+      if ((freshCrew || !prev) && w.trial) positionForPractice(p, w.trial.kind)
       // Poses normally belong to their seat. Apply each shared landing
       // once. A new trap or knockdown takes priority over an old rescue.
       if (s.cannon?.grips[p.id] && !w.cannon?.grips[p.id]) p.iceSteps = 0
@@ -641,7 +642,7 @@ export class Projection {
         s.delivered++
       }
     if (s.drill) s.deadline = now + (s.trial?.kind === 'crows' ? 141000 : 49000)
-    if (dawn) {
+    if (freshCrew) {
       s.blood = []
       s.corpses = []
       s.flashes = []

@@ -34,6 +34,7 @@ export function createEnvironment(
   return {
     prepare: () => atlas.prepare(renderer),
     maps: ground.maps,
+    treeLight: tree.light,
     setLow(materials?: Parameters<typeof ground.setLow>[0]) {
       const low = !!materials
       ground.setLow(materials)

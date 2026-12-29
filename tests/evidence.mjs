@@ -75,8 +75,13 @@ test('two complete Automerge campaigns and both restarts', () => {
   assert.equal(run.phases.filter((p) => p === '1 working').length, 3)
   assert.equal(run.phases.filter((p) => p.endsWith('tally')).length, 10)
   assert.equal(run.phases.filter((p) => p.endsWith('snowflake')).length, 8)
-  assert(run.phases.includes('5 vacation'))
-  assert.deepEqual(run.phases.slice(-3), ['5 siege', '5 freedom', '1 working'])
+  const vacation = run.phases.indexOf('5 vacation')
+  assert.deepEqual(run.phases.slice(vacation, vacation + 3), [
+    '5 vacation',
+    '1 waiting',
+    '1 working',
+  ])
+  assert.deepEqual(run.phases.slice(-4), ['5 siege', '5 freedom', '1 waiting', '1 working'])
   assert.equal(run.freedom.combat.remaining, run.freedom.combat.retreat)
 })
 

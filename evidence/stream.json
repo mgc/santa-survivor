@@ -2,39 +2,39 @@
   "setup": "Two six-seat runs at 30 Hz in the TypeScript simulation with same-room replays. Reconstructed shared state after each Automerge change and loaded a fresh replica at every phase.",
   "crew": 6,
   "seed": 553,
-  "seconds": 4072.75,
+  "seconds": 3975.55,
   "vacation": {
-    "score": 55,
-    "delivered": 54
+    "score": 60,
+    "delivered": 59
   },
   "freedom": {
-    "score": 58,
-    "delivered": 42,
+    "score": 63,
+    "delivered": 47,
     "combat": {
       "outcome": "freedom",
-      "seconds": 273.8,
-      "initial": 10198,
-      "remaining": 1632,
-      "retreat": 1632,
+      "seconds": 176.6,
+      "initial": 6408,
+      "remaining": 1026,
+      "retreat": 1026,
       "tells": {
-        "swing": 71,
-        "stomp": 71,
-        "coal": 70
+        "swing": 45,
+        "stomp": 45,
+        "coal": 44
       },
-      "jumps": 419,
-      "presses": 2399,
-      "dodges": 2339,
-      "revives": 7,
+      "jumps": 262,
+      "presses": 1511,
+      "dodges": 1456,
+      "revives": 0,
       "turretShots": 0,
       "trapsSprung": 0,
-      "damageTaken": 798
+      "damageTaken": 114
     }
   },
-  "updates": 122196,
-  "commits": 2538,
+  "updates": 119282,
+  "commits": 2108,
   "peakFlashes": 13,
-  "peakSpills": 16,
-  "peakCorpses": 34,
+  "peakSpills": 4,
+  "peakCorpses": 22,
   "phases": [
     "1 working",
     "1 tally",
@@ -51,6 +51,7 @@
     "5 working",
     "5 tally",
     "5 vacation",
+    "1 waiting",
     "1 working",
     "1 tally",
     "1 snowflake",
@@ -67,6 +68,7 @@
     "5 tally",
     "5 siege",
     "5 freedom",
+    "1 waiting",
     "1 working"
   ]
 }

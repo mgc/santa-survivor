@@ -171,6 +171,20 @@ export async function lowGraphics(
   )
   return {
     dispose: () => frame.dispose(),
+    // Low skips the full shader warm-up. Draw the lane on one pixel so
+    // its trees and gate are ready even if the fight faces the other way.
+    prepare() {
+      const saved = renderer.getRenderTarget()
+      try {
+        frame.setSize(1, 1)
+        renderer.setRenderTarget(frame)
+        const eye = new T.PerspectiveCamera(75, 2, 0.055, camera.far)
+        eye.position.set(-6.2, 1.2, 8)
+        renderer.render(scene, eye)
+      } finally {
+        renderer.setRenderTarget(saved)
+      }
+    },
     select(low: boolean) {
       for (const { geometry, full, reduced } of levels) geometry.setIndex(low ? reduced : full)
       renderer.shadowMap.enabled = m.sun.castShadow = !low

@@ -144,7 +144,10 @@ export async function openPeer(
     reopen = undefined
     leader = doc.coordinator
     const previous = game.s.round
-    if (doc.world.phase === 'waiting' && doc.world.round !== previous) {
+    // Play again keeps seated peers in the same session. Preserve their
+    // motion sequence numbers and the coordinator's clock offset.
+    const seated = joined && doc.world.players[id]?.connected
+    if (!seated && doc.world.phase === 'waiting' && doc.world.round !== previous) {
       // A new lobby under the same document ID. Discard the old simulation's
       // transient jobs, commands and buffered motion as well as its save.
       game = new Shift()
