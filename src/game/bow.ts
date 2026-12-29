@@ -1,6 +1,6 @@
 import { crowPosition } from './crow-flight.ts'
 import { bearing, clamp, diff, dist, forward, gap, type Vec } from './geometry.ts'
-import { barrierGap, solid } from './movement.ts'
+import { barrierGap, isBarrier, solid } from './movement.ts'
 import type { Elf } from './player.ts'
 import { elevation } from './terrain.ts'
 import { logRise } from './timber.ts'
@@ -223,8 +223,7 @@ export function trace(s: World, a: Arrow, start: number, end: number) {
       if (!solid(b, s)) continue
       return true
     }
-    if (h < 1.7 && s.defenses.some((d) => d.hp && d.kind === 'barricade' && barrierGap(pt, d) <= 0))
-      return true
+    if (h < 1.7 && s.defenses.some((d) => isBarrier(d) && barrierGap(pt, d) <= 0)) return true
     for (const body of bodies) {
       const { center, bottom, top, radius } = body
       if (

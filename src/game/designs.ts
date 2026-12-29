@@ -121,6 +121,15 @@ export const designs: Record<Design, Plan> = {
     'barricade',
     'pickaxe',
   ),
+  fountain: bench(
+    'Defenses',
+    'fountain',
+    4,
+    'CHOCOLATE RAIN · Drink for full health. One drink per fountain every ' +
+      tune.fountainReset / 1000 +
+      's.',
+    'barricade',
+  ),
   walk: {
     family: 'Mobility',
     name: 'Walk faster',

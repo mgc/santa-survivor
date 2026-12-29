@@ -11,6 +11,8 @@ export const tune = {
   bearritoMs: 60_000,
   maxHealth: 100,
   handJamHeal: 0.5,
+  fountainReset: 60_000,
+  fountainRadius: 0.86,
   horseCrashDamage: 0.35,
   strongCapacity: 8,
   popsicleGain: 0.6,
@@ -38,7 +40,7 @@ export const tune = {
   maxCorpses: 192,
   maxSpills: 128, // recent impacts retained for a fresh snapshot
   barrelFuse: 2_200,
-  defenseHP: { barricade: 180, trap: 85, turret: 85 },
+  defenseHP: { barricade: 180, trap: 85, turret: 85, fountain: 85 },
   trapReset: 12_000,
   trapHold: 10_000,
   enemyTrapHold: 7_000,
@@ -75,6 +77,7 @@ export const tune = {
     drop: 2.15,
     elf: 2.05,
     sled: 2.5,
+    fountain: 2.5,
   },
 } as const
 

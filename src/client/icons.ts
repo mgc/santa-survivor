@@ -6,6 +6,7 @@ import type { Item } from '../game/items.ts'
 const gradients: Record<string, string[]> = {
   gold: ['#fff6bd', '#ffd96e', '#cc7227', '#8f4016'],
   bronze: ['#ffc783', '#d68b4a', '#914823', '#613120'],
+  cocoa: ['#ffc084', '#ad5732', '#6b2d22', '#35151a'],
   iron: ['#f3faff', '#c3ddef', '#7094b8', '#384668'],
   blue: ['#96f2ff', '#4b91df', '#24478a', '#172843'],
   ruby: ['#ffa454', '#f55031', '#af1e25', '#641224'],
@@ -197,6 +198,17 @@ const designs: Record<Design, string> = {
     ink('M25 4L28 11') +
     disc(12, 16, 7, blue) +
     disc(12, 16, 3, gold),
+  fountain:
+    path('M12 29L14 24H18L20 29Z', red) +
+    ink('M9 30H23', gold, 2.4) +
+    path('M3 20H29Q28 27 16 27T3 20Z', gold) +
+    path(
+      'M7 21Q6 16 12 15V12Q8 13 10 10Q11 8 16 7Q24 8 22 12H20V15Q26 16 25 21Q18 23 7 21Z',
+      color('cocoa'),
+    ) +
+    ink('M9 16Q16 18 23 16M11 11Q16 12 21 11', ivory, 1.45) +
+    ink('M3 16Q4 7 10 8M29 16Q28 7 22 8', wood, 2.3) +
+    path('M16 8L12 4C10 1 14 -1 16 2C19 -1 22 2 20 4Z', red, dark, 1.1),
   walk: boot,
   shoes: disc(11, 21, 9, blue) + boot + ink('M5 10L20 20M18 10L6 20', ivory, 2),
   sled:

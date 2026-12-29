@@ -43,6 +43,7 @@ const positions: Record<Design, [number, number]> = {
   barricade: [0, 104],
   trap: [-62, 210],
   turret: [62, 210],
+  fountain: [0, 263],
   walk: [0, 104],
   sled: [-62, 210],
   shoes: [62, 210],
@@ -400,7 +401,9 @@ function preview(s: World, k: Design) {
     (k === 'electronic' ? icon('wisp') + ' ' : '') +
     keyHint(d.effect) +
     '</p>' +
-    (d.family === 'Defenses' ? '<p>Build at the Workbench · Carry · Place</p>' : '') +
+    (d.family === 'Defenses'
+      ? '<p>' + keyHint('Carry the kit outside. Press E to place.') + '</p>'
+      : '') +
     station +
     cost +
     (needs ? '<p>Requires ' + needs + '</p>' : '') +

@@ -35,6 +35,7 @@ export const crafts: Record<Gear, Cost> = {
   barricade: { wood: 1, stick: 1 },
   trap: { stick: 2, stone: 1 },
   turret: { wood: 2, ore: 2 },
+  fountain: { cone: 4, ice: 4 },
   cane: { stick: 1, berry: 1 },
   sword: { wood: 1, ore: 1 },
   bow: { stick: 2, wood: 1 },

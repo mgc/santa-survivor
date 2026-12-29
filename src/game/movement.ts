@@ -17,7 +17,11 @@ export function posts(b: Vec & { yaw: number }): Vec[] {
     dz = 0.86 * Math.sin(b.yaw)
   return [{ x: b.x - dx, z: b.z - dz }, b, { x: b.x + dx, z: b.z + dz }]
 }
+export function isBarrier(b: Defense) {
+  return b.hp > 0 && (b.kind === 'barricade' || b.kind === 'fountain')
+}
 export function barrierGap(p: Vec, b: Defense) {
+  if (b.kind === 'fountain') return dist(p, b) - tune.fountainRadius
   return Math.min(...posts(b).map((v) => dist(p, v))) - 0.48
 }
 export function solid(b: Obstacle, s?: World) {
@@ -33,7 +37,7 @@ export function free(p: Vec, r: number, s?: World) {
     p.z > bounds.north + r &&
     p.z < bounds.south - r &&
     nearby(p.x, p.z, r).every((b) => !solid(b, s) || gap(p, b) > r) &&
-    !s?.defenses.some((b) => b.kind === 'barricade' && b.hp > 0 && barrierGap(p, b) <= r)
+    !s?.defenses.some((b) => isBarrier(b) && barrierGap(p, b) <= r)
   )
 }
 
@@ -70,14 +74,10 @@ export function resolve(p: Vec, r: number = tune.radius, s?: World, sliding?: Ve
     }
     if (s)
       for (const b of s.defenses) {
-        if (
-          b.kind !== 'barricade' ||
-          b.hp <= 0 ||
-          Math.abs(p.x - b.x) > r + 1.4 ||
-          Math.abs(p.z - b.z) > r + 1.4
-        )
+        if (!isBarrier(b) || Math.abs(p.x - b.x) > r + 1.4 || Math.abs(p.z - b.z) > r + 1.4)
           continue
-        for (const v of posts(b)) repel(p, p.x - v.x, p.z - v.z, r + 0.48)
+        if (b.kind === 'fountain') repel(p, p.x - b.x, p.z - b.z, r + tune.fountainRadius)
+        else for (const v of posts(b)) repel(p, p.x - v.x, p.z - v.z, r + 0.48)
       }
     p.x = clamp(p.x, bounds.left + r, bounds.right - r)
     p.z = clamp(p.z, bounds.north + r, bounds.south - r)
@@ -250,6 +250,8 @@ function disk(a: Vec, dx: number, dz: number, b: Vec, r: number) {
   return (dx * t - x) ** 2 + (dz * t - z) ** 2 < r * r
 }
 export function crossesBarrier(a: Vec, b: Vec, barrier: Defense, pad: number) {
+  if (barrier.kind === 'fountain')
+    return disk(a, b.x - a.x, b.z - a.z, barrier, tune.fountainRadius + pad)
   return posts(barrier).some((v) => disk(a, b.x - a.x, b.z - a.z, v, 0.48 + pad))
 }
 // Exact segment checks avoid missing thin posts on long ranged attacks.
@@ -288,7 +290,7 @@ export function clear(a: Vec, b: Vec, ignore?: string, s?: World, ignoreDefense?
   }
   if (s)
     for (const d of s.defenses) {
-      if (d.id === ignoreDefense || d.kind !== 'barricade' || d.hp <= 0) continue
+      if (d.id === ignoreDefense || !isBarrier(d)) continue
       if (crossesBarrier(a, b, d, pad)) return false
     }
   return true

@@ -152,7 +152,7 @@ On the separate arrow keys, **←** attacks, **→** snatches, **↑** opens the
 | --- | --- |
 | WASD, Space | Move relative to the camera, jump with your load |
 | Drag, click, Esc | Drag to look, click to capture the mouse, Esc to release browser capture |
-| E | Hold for 0.7 seconds to revive a fallen elf or free a trapped teammate. Tap to gather, unload, take, wrap, deliver or place |
+| E | Hold for 0.7 seconds to revive a fallen elf or free a trapped teammate. Tap to gather, unload, take, wrap, deliver, place or drink |
 | Tab | Open the nearby station, even with an item ready in the chute. Choose paper at the wrapping table |
 | 1, 2, 3 | Stow, equip or swap a tool or weapon. Picking up an item automatically stows the held tool or leaves it on the ground if the belt is full |
 | X | Close the open menu and resume your previous look mode. In the yard, drop the visible item or whole bundle |
@@ -195,6 +195,8 @@ The first rider steers with the mouse and **A/D**. Hold **W** to accelerate to 1
 The camera rises when you carry a defense, sled kit or barrel. Turn to aim the preview, then press **E** to place it. A blocked placement keeps the item. There are two barrels in the yard and two at Split Crown. Approach an unlit one on foot and use **E** to move it. **X** drops it at your feet. When a fuse lights, get outside the ring or behind cover. The blast knocks down even a full-health elf.
 
 A damaged barricade or turret shows its remaining health nearby. Traps catch enemies and elves, including the elf who set the trap. Stepping on one costs 40 health and pins you for 10 seconds. A teammate can free you early by standing nearby and holding **E** for 0.7 seconds. Jump over the jaws or walk around them. A sprung trap resets after 12 seconds.
+
+**CHOCOLATE RAIN!** Unlock **Chocolate fountain** for 4 points after Barricade on the Defenses branch. Bring 4 pinecones and 4 icicles to the Workbench, carry the kit into the yard and place it with **E**. When the chocolate is flowing, face the fountain and tap **E** to restore full health. Each fountain takes 60 seconds to refill for the whole crew. An elf at full health leaves the drink ready.
 
 Snowballs are piled between the cabin and the west fence. Face the pile and press **E** to take one. Aim as you would with the bow, then click or press **C** to throw. Snowballs fly fast, burst into powder on impact and deal 1 damage on a direct hit. You can keep coming back for more.
 
@@ -308,6 +310,7 @@ Run `pnpm build` before these suites. They use Playwright Chromium, Xvfb, xauth 
 | `pnpm test:aim` | Both sides of the shotgun spread, a barrel hit, a grenade throw near friends, a clear throw and the cabin wall |
 | `pnpm test:field` | Fixture weapons, defenses, friendly fire, barrel, crawl, revive, sled and stack |
 | `pnpm test:yard-items` | Two players test trap damage and sounds, timed rescues, chest labels and a direct snowball hit |
+| `pnpm test:fountain` | Two players unlock, craft and place a chocolate fountain, then take turns drinking across a shared refill |
 | `pnpm test:trees` | Both elves see all ten harvestable oaks. Compare the lane and trail signs, then cut four loads to leave a stump |
 | `pnpm test:relocate` · `pnpm test:nightfall` | Both carriers move the same Split Crown barrel, test a chain reaction, preview the next order, see a hunting pair, watch enemies fall and check a late arrival and the next dawn |
 | `pnpm test:open-house` | Live Automerge peers reuse one link for five real shifts, including creator departure, late arrivals, an ending and replay |

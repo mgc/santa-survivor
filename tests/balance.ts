@@ -87,7 +87,7 @@ const dusk = [0, 3, 4].flatMap((stored) =>
 const hauls = [haulTrial(false), haulTrial(true)]
 const farming = farmingReview()
 assert.equal(farming.former.cost, 99)
-assert.equal(farming.current.cost, 174)
+assert.equal(farming.current.cost, 178)
 assert.equal(farming.current.cost, totalCost)
 assert(farming.current.stress.every((run) => !run.locked))
 assert(farming.former.runs.some((run) => run.surplus === 4 && !run.locked))
@@ -194,7 +194,7 @@ const report = {
       'Earn both advanced toy families through ordinary inputs, with or without 3 wisps stored at dusk on day two. Skip days three and four. In reduceToPair runs, four seats leave a six-player crew before the fourth bell. Compare the same ledger at its original crew size and its actual size at dawn. The smaller team can lose the planner’s safety margin. It must still finish at least 15 seconds early. Planner times use milliseconds. Time left uses seconds. Fen departures can begin 24 seconds before dusk.',
     pace: 'Isolated fifth shift with the exact materials already stocked. One courier queues, walks, folds basic paper, stages at the tree and returns. Five possible assist patterns. Four strokes per job, steady strokes on consoles, steady on every job, a different helper each job and every helper simultaneously, all compared against no strokes. One click per eight ticks per active helper. Times from start in seconds.',
     defenses:
-      'Two elves earn Pickaxe, Ribbon and all three defenses. Leave one car short after building a trap, a turret, a barricade and a spare trap. Same stock and spend, deliberately placing with E versus leaving loose with X. The spare crosses into the siege. Hold gives the number of seconds before the pair start fighting, included in elapsed time. No weapon designs.',
+      'Two elves earn Pickaxe, Ribbon and three defenses. Leave one car short after building a trap, a turret, a barricade and a spare trap. Same stock and spend, deliberately placing with E versus leaving loose with X. The spare crosses into the siege. Hold gives the number of seconds before the pair start fighting, included in elapsed time. No weapon designs.',
   },
   totalCost,
   challenges,

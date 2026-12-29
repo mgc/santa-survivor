@@ -1,5 +1,6 @@
 import { bedside, cabinElfScale, indoors } from './game/interior.ts'
 import { recorderGeometry } from './recorder.ts'
+import { fountainArt } from './fountain.ts'
 import * as T from 'three'
 import { clamp, dist, diff, type Vec } from './game/geometry.ts'
 import {
@@ -26,7 +27,7 @@ import { contact, glow, Models, mix, radial } from './models.ts'
 
 const toys = { car: 'Roadster', robot: 'Robot', console: 'Console', bird: 'Bird', train: 'Train' }
 const gifts = { basic: 'Package', fancy: 'Gala', ribbon: 'BowGift', bag: 'Bag' }
-const kits: Record<Gear, string> = {
+const kits: Record<Exclude<Gear, 'fountain'>, string> = {
   axe: 'KitAxe',
   pickaxe: 'KitPick',
   saw: 'KitSaw',
@@ -84,8 +85,10 @@ function tag(text: string) {
   return new T.MeshBasicMaterial({ map, transparent: true, depthWrite: false })
 }
 
-export function goods(scene: T.Scene, m: Models) {
+export function goods(scene: T.Scene, m: Models, eye?: Vec) {
   const recorder = recorderGeometry()
+  let cocoa: ReturnType<typeof fountainArt> | undefined
+  const fountain = () => (cocoa ??= fountainArt(m))
   const pile = snowballPile(scene)
   const tags = new Map<string, T.MeshBasicMaterial>()
   const labelGeo = new T.PlaneGeometry(0.138, 0.088)
@@ -136,7 +139,8 @@ export function goods(scene: T.Scene, m: Models) {
       const mesh = new T.Mesh(recorder, m.painted)
       mesh.castShadow = mesh.receiveShadow = true
       g.add(mesh)
-    } else if (item.kind === 'barrel') m.make('Powder', g)
+    } else if (item.kind === 'fountain') fountain().kit(g)
+    else if (item.kind === 'barrel') m.make('Powder', g)
     else if (item.kind === 'popsicle') m.make('BerryPop', g)
     else if (item.kind === 'iceCream') m.make('IceCream', g)
     else if (item.kind === 'hotdog') m.make('Hotdog', g)
@@ -202,15 +206,13 @@ export function goods(scene: T.Scene, m: Models) {
       return
     }
     const miniature =
-      item.kind === 'sled'
+      item.kind === 'sled' || item.kind === 'barricade' || item.kind === 'fountain'
         ? 0.34
-        : item.kind === 'barricade'
-          ? 0.34
-          : item.kind === 'turret'
-            ? 0.49
-            : item.kind === 'trap'
-              ? 0.58
-              : 0
+        : item.kind === 'turret'
+          ? 0.49
+          : item.kind === 'trap'
+            ? 0.58
+            : 0
     const size = miniature || (isToy(item) ? (item.wrap ? 0.96 : 0.857) : 1)
     const o = show(
       item,
@@ -487,17 +489,20 @@ export function goods(scene: T.Scene, m: Models) {
     if (preview.name !== item.kind) {
       preview.name = item.kind
       preview.clear()
-      const model =
-        item.kind === 'barrel'
-          ? 'Powder'
-          : item.kind === 'sled'
-            ? kits.sled
-            : isDefense(item)
-              ? kits[item.kind]
-              : undefined
-      if (!model) return
-      const base = m.make(model, preview, 0, 0, 0, 1, ghost)
-      base.castShadow = base.receiveShadow = false
+      if (item.kind === 'fountain') fountain().kit(preview, ghost)
+      else {
+        const model =
+          item.kind === 'barrel'
+            ? 'Powder'
+            : item.kind === 'sled'
+              ? kits.sled
+              : isDefense(item)
+                ? kits[item.kind]
+                : undefined
+        if (!model) return
+        const base = m.make(model, preview, 0, 0, 0, 1, ghost)
+        base.castShadow = base.receiveShadow = false
+      }
       if (item.kind === 'turret') {
         const gun = m.make('TurretGun', preview, 0, 0.69, 0, 1, ghost)
         gun.castShadow = gun.receiveShadow = false
@@ -510,7 +515,7 @@ export function goods(scene: T.Scene, m: Models) {
     preview.position.set(q.x, elevation(q.x, q.z) + 0.04, q.z)
     preview.rotation.y = -q.yaw
   }
-  function defenses(s: World, now: number) {
+  function defenses(s: World, now: number, viewer: Vec) {
     for (const b of s.barrels) {
       if (b.carrier) continue
       const o = get(b.id, 'ground-barrel', scene, (g) => m.make('Powder', g))
@@ -520,6 +525,7 @@ export function goods(scene: T.Scene, m: Models) {
     for (const d of s.defenses) {
       const o = get(d.id, d.hp ? 'placed-' + d.kind : 'broken', scene, (g) => {
         if (!d.hp) m.make('Broken', g, 0, 0, 0, d.kind === 'barricade' ? 1 : 0.52)
+        else if (d.kind === 'fountain') g.userData.flow = fountain().place(g)
         else part(d, g)
       })
       o.position.set(d.x, elevation(d.x, d.z), d.z)
@@ -528,6 +534,10 @@ export function goods(scene: T.Scene, m: Models) {
         o.children[1].position.z = 0.227 * Math.sin(Math.PI * clamp((now - d.fireAt) / 220, 0, 1))
       }
       if (d.kind === 'trap') o.scale.y = d.fireAt && now - d.fireAt < tune.trapReset ? 0.36 : 1
+      if (d.hp && d.kind === 'fountain') {
+        const facing = Math.atan2(viewer.x - d.x, viewer.z - d.z) + d.yaw
+        o.userData.flow(now, d.fireAt, facing)
+      }
       shadow(d.id, d.x, o.position.y, d.z, d.kind === 'barricade' ? 3.52 : 1.62, 1.76, d.yaw)
     }
   }
@@ -559,7 +569,7 @@ export function goods(scene: T.Scene, m: Models) {
       snow(s, now, me)
       for (const v of s.sleds) sled(v, dt, now)
       unloading(now)
-      defenses(s, now)
+      defenses(s, now, eye ?? me)
       previewPlacement(s, me)
       s.parked.slice(-45).forEach((parcel, i) => {
         const a = ((i % 15) * Math.PI * 2) / 15 + 0.26 * Math.floor(i / 15)

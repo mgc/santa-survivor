@@ -7,7 +7,7 @@ import { clamp, diff, gap, type Vec } from './game/geometry.ts'
 import { cabin, deck, mill, nearby, spawn, wrap } from './game/yard.ts'
 import { timberById, timberTarget, logRise } from './game/timber.ts'
 import { elevation, onDeck } from './game/terrain.ts'
-import { isDefense, isToy } from './game/items.ts'
+import { isPlaceable, isToy } from './game/items.ts'
 import { spawnYaw, type Elf } from './game/player.ts'
 import { LobbyFrame } from './lobby.ts'
 import type { World } from './game/world.ts'
@@ -206,7 +206,7 @@ export class Follow {
     // An elf standing directly behind a trap can completely hide the
     // preview. Look down along the same yaw while carrying a kit. Linger
     // briefly after setting it down so the new object stays in view.
-    const kit = isDefense(p.hand) || p.hand?.kind === 'sled' || p.hand?.kind === 'barrel'
+    const kit = isPlaceable(p.hand)
     // Stay under the roof at the workbench. Kits deploy out on the snow.
     if (kit && !p.sled && !p.horse && !p.on && !onDeck(p.x, p.z)) this.holdKit = 0.39
     else this.holdKit = p.hand || p.sled || p.on || !p.hp ? 0 : Math.max(0, this.holdKit - dt)
@@ -307,6 +307,14 @@ export class Follow {
       // Keep the exposed water visible past the hat, even after a rescue.
       const hole = nearbyHole(state, p)
       if (hole) shoulder(hole, 2.1, 4)
+      for (const d of state.defenses)
+        if (
+          d.kind === 'fountain' &&
+          d.hp &&
+          Math.hypot(d.x - p.x, d.z - p.z) < 3.7 &&
+          clear(p, d, undefined, state, d.id)
+        )
+          shoulder(d, 2.4, 3.7)
       for (const q of state.enemies) {
         if (
           q.kind !== 'santa' &&

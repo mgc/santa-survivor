@@ -62,7 +62,7 @@ export async function build(
   const perform = avatars.map(() => reactions())
   const outlines = avatars.map((a) => visibility(m, a))
   const pose = crewLimbs(scene, m, avatars)
-  const props = goods(scene, m),
+  const props = goods(scene, m, camera.position),
     ring = marker(scene)
   const hand = new T.Vector3()
   const patrol = guardRanks(scene, m)

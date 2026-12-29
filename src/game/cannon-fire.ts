@@ -11,7 +11,7 @@ import {
 import { crowFall, crowPosition } from './crow-flight.ts'
 import { barrelRadius, bodyRadius, flash, ignite, strike } from './damage.ts'
 import { dist, forward, gap, type Vec } from './geometry.ts'
-import { barrierGap, solid } from './movement.ts'
+import { barrierGap, isBarrier, solid } from './movement.ts'
 import { tune } from './rules.ts'
 import { elevation, limits } from './terrain.ts'
 import type { World } from './world.ts'
@@ -73,13 +73,7 @@ function collision(s: World, q: Vec & { y: number }, at: number) {
     return true
   }
   for (const b of s.defenses)
-    if (
-      b.hp &&
-      b.kind === 'barricade' &&
-      height <= 1.7 + ballRadius &&
-      barrierGap(q, b) <= ballRadius
-    )
-      return true
+    if (isBarrier(b) && height <= 1.7 + ballRadius && barrierGap(q, b) <= ballRadius) return true
   // A close pass through fur or a wing should count even between poses.
   for (const e of s.enemies) {
     if (!e.hp || dist(q, e) > bodyRadius(e.kind) + 0.61) continue

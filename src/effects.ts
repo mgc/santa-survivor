@@ -415,6 +415,12 @@ export function effects(s: T.Scene) {
               burst(p.x, y + 1.39, p.z, 34, 1.96)
             }
           }
+          if (changed('drink' + p.i, p.drinkAt) && now - p.drinkAt < 550) {
+            const sip = Math.max(0, 200 - (now - p.drinkAt)) / 1000
+            sounds.play('ice-break', 0.19 * vol, 1.53, pan(p), sip, 0.21, 0.28)
+            sounds.play('wisp', 0.32 * vol, 1.23, pan(p), sip + 0.1)
+            burst(p.x, y + 1.21, p.z, 21, 1.25)
+          }
           if (changed('use' + p.i, p.useAt) && now - p.useAt < 510) {
             if (p.useCue === 'door') {
               // The local latch starts with the blackout, before this frame.

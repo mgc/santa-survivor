@@ -43,7 +43,7 @@ export type Finish = keyof typeof papers
 export const tools = ['axe', 'pickaxe', 'saw', 'scissors', 'screwdriver', 'iron'] as const
 export const craftedWeapons = ['cane', 'sword', 'bow', 'shotgun', 'grenade'] as const
 export const weapons = [...craftedWeapons, 'snowball'] as const
-export const defenses = ['barricade', 'trap', 'turret'] as const
+export const defenses = ['barricade', 'trap', 'turret', 'fountain'] as const
 export const gearIds = [...tools, ...craftedWeapons, ...defenses, 'sled'] as const
 export type Tool = (typeof tools)[number]
 export type Weapon = (typeof weapons)[number]
@@ -91,6 +91,7 @@ export const gearNames: Record<Gear | KitchenSupply | Food | 'recorder', string>
   barricade: 'Barricade',
   trap: 'Trap',
   turret: 'Turret',
+  fountain: 'Chocolate fountain',
   sled: 'Sled',
 }
 export type Toy = { id: number; kind: Product; wrap?: Finish }
@@ -109,8 +110,11 @@ export function isGear(item?: Item | null): item is GearItem {
 export function isDefense(item?: Item | null): item is GearItem & { kind: DefenseKind } {
   return !!item && defenses.some((k) => k === item.kind)
 }
+export function isPlaceable(item?: Item | null) {
+  return item?.kind === 'sled' || item?.kind === 'barrel' || isDefense(item)
+}
 export function canStow(item?: Item | null): item is GearItem {
-  return isGear(item) && !isDefense(item) && item.kind !== 'sled'
+  return isGear(item) && !isPlaceable(item)
 }
 export function fancy(t: Toy) {
   return t.wrap === 'fancy' || t.wrap === 'ribbon'

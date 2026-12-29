@@ -185,7 +185,7 @@ test('a barrel downs the whole crew in range once and drops the visible load', (
 })
 
 test('a full defense or sled footprint must clear the deck before placement can consume a kit', () => {
-  for (const kind of ['barricade', 'trap', 'turret', 'sled'] as const) {
+  for (const kind of ['barricade', 'trap', 'turret', 'fountain', 'sled'] as const) {
     const t = new Trial(),
       { a, s } = t
     t.by('a', { x: 2, z: -0.74 }, 0, 0)

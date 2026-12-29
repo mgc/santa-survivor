@@ -45,7 +45,8 @@ function frame(s: World, fallen: Elf[]) {
     if (e.kind === 'santa') block(e, 1.42, 6.4)
     else block(e, e.kind === 'bear' ? 1.35 : 0.79, e.kind === 'bear' ? 2.4 : 1.53)
   }
-  for (const d of s.defenses) if (d.kind !== 'trap') block(d, 0.95, 1.42)
+  for (const d of s.defenses)
+    if (d.kind !== 'trap') block(d, 0.95, d.kind === 'fountain' ? 2.4 : 1.42)
   for (const b of s.barrels) block(b, 0.69, 1.21)
   for (const v of s.sleds) block(v, 1.44, 1.43)
   // Test sightlines to shoulders, not just clearance at the eye. Prefer a

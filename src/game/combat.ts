@@ -3,7 +3,7 @@ import { defense } from './duel.ts'
 import { bearing, dist, forward, type Vec } from './geometry.ts'
 import { bodyRadius, clearShot, cutElf, hurt, strike, flash, ignite, vulnerable } from './damage.ts'
 import { dismount } from './hauling.ts'
-import { barrierGap, clear, crossesBarrier, free, resolve } from './movement.ts'
+import { barrierGap, clear, crossesBarrier, free, isBarrier, resolve } from './movement.ts'
 import { Pursuit } from './navigation.ts'
 import { accelerate, ice, onIce, type Velocity } from './ice.ts'
 import { hearsRecorder, pin, recorderLure, trapped, type Elf } from './player.ts'
@@ -189,7 +189,7 @@ function spring(s: World, v: Defense, elves: Elf[]) {
 
 function defend(s: World, elves: Elf[]) {
   for (const v of s.defenses) {
-    if (v.hp <= 0 || v.kind === 'barricade') continue
+    if (v.hp <= 0 || (v.kind !== 'trap' && v.kind !== 'turret')) continue
     const trap = v.kind === 'trap'
     if (v.fireAt && s.now - v.fireAt < (trap ? tune.trapReset : tune.turretDelay)) continue
     if (trap) {
@@ -495,8 +495,7 @@ export class Battle {
       const next = musician ? this.pursuit.next(e, target, r, s.now) : undefined
       const obstruction = s.defenses.find(
         (b) =>
-          b.kind === 'barricade' &&
-          b.hp > 0 &&
+          isBarrier(b) &&
           barrierGap(e, b) < cfg.reach - 0.6 &&
           (!next || crossesBarrier(e, next, b, r)) &&
           clear(e, b, undefined, s, b.id),

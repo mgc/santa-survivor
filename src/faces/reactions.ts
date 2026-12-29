@@ -158,6 +158,10 @@ function respond(start: number, random: () => number) {
       recent(p.activity.at, now, 1870)
     )
       return { name: 'Grin', tip: 0.098, roll: 0.067 }
+    if (recent(p.drinkAt, now, 1280)) {
+      const sipping = now - p.drinkAt
+      return { name: 'Grin', tip: 0.088, close: sipping > 255 && sipping < 505 }
+    }
     if (recent(lastBite(p), now, 1180))
       return { name: 'Grin', tip: 0.052, wink: wink(now - lastBite(p) - 160) }
     if (recent(kill, now, 1540)) return { name: 'Smirk', target: threat, roll: -0.094 }

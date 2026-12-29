@@ -32,7 +32,15 @@ import { takeBarrel, store, deposit, place, placement, flightTime } from './inve
 import { stage } from './orders.ts'
 import { capacity, markUse, pickupCue, trapped, type Elf } from './player.ts'
 import { tune } from './rules.ts'
-import { live, online, type Barrel, type Drop, type World, type Sled } from './world.ts'
+import {
+  live,
+  online,
+  type Barrel,
+  type Defense,
+  type Drop,
+  type World,
+  type Sled,
+} from './world.ts'
 import {
   bench,
   mill,
@@ -58,6 +66,7 @@ export type Target = {
     | 'bed'
     | 'recorder'
     | 'eat'
+    | 'drink'
     | 'kitchen'
     | 'revive'
     | 'snowball'
@@ -83,6 +92,7 @@ export type Target = {
   cut?: Patch
   drop?: Drop
   barrel?: Barrel
+  fountain?: Defense
   cannon?: ReturnType<typeof cannonTarget>
   sled?: Sled
   elf?: Elf
@@ -352,6 +362,59 @@ export function updateRevive(p: Elf, s: World) {
   })
 }
 
+export function refillSeconds(fountain: Defense, now: number) {
+  return fountain.fireAt
+    ? Math.max(0, Math.ceil((fountain.fireAt + tune.fountainReset - now) / 1000))
+    : 0
+}
+
+function canInteract(p: Elf, s: World) {
+  return (
+    live(s) &&
+    p.hp > 0 &&
+    p.connected &&
+    !p.slip &&
+    !trapped(p, s.now) &&
+    (s.phase !== 'working' || s.now < s.deadline) &&
+    (!p.knock || s.now >= p.knock.at + tune.knockTime)
+  )
+}
+
+function canReachFountain(p: Elf, fountain: Defense, s: World) {
+  return (
+    fountain.kind === 'fountain' &&
+    fountain.hp > 0 &&
+    !p.on &&
+    !p.sled &&
+    !p.horse &&
+    !p.y &&
+    !p.vy &&
+    dist(p, fountain) <= tune.reach.fountain &&
+    clear(p, fountain, undefined, s, fountain.id)
+  )
+}
+
+// Only the coordinator spends a serving. Recheck a guest's reach against
+// the named basin, even if a different one is now closer.
+export function settleDrink(s: World, p: Elf) {
+  const request = p.drink
+  p.drink = null
+  if (
+    !request ||
+    request.round !== s.round ||
+    Math.abs(s.now - request.at) > 1900 ||
+    !canInteract(p, s) ||
+    p.hp >= tune.maxHealth ||
+    above(s, p) ||
+    attached(s.cannon, p.id)
+  )
+    return
+  const fountain = s.defenses.find((v) => v.id === request.id)
+  if (!fountain || !canReachFountain(p, fountain, s) || refillSeconds(fountain, s.now)) return
+  fountain.fireAt = p.drinkAt = s.now
+  p.hp = tune.maxHealth
+}
+
 function doorTarget(p: Elf, s: World): Target | undefined {
   if (s.drill || p.on || p.sled || p.y || p.vy) return
   if (onExitMat(p))
@@ -386,16 +449,7 @@ function crossThreshold(p: Elf, s: World) {
 // Preview and action share one selector. The worker checks again against
 // its latest hands, inventory and phase when the player acts.
 export function target(p: Elf, s: World): Target | undefined {
-  if (
-    !live(s) ||
-    !p.hp ||
-    !p.connected ||
-    p.slip ||
-    trapped(p, s.now) ||
-    (s.phase === 'working' && s.now >= s.deadline)
-  )
-    return
-  if (p.knock && s.now < p.knock.at + tune.knockTime) return
+  if (!canInteract(p, s)) return
   if (p.horse) return horseTarget(s, p)
   const cannon = cannonTarget(s, p)
   if (cannon && attached(s.cannon, p.id)) {
@@ -574,6 +628,21 @@ function nearbyTarget(
     best = { kind: 'snowball', pos: snowPile, label: 'Pick up snowball' }
     score = aimScore(p, snowPile)
   }
+  for (const fountain of s.defenses) {
+    if (!canReachFountain(p, fountain, s) || Math.cos(bearing(p, fountain) - p.yaw) < 0.5) continue
+    const seconds = refillSeconds(fountain, s.now)
+    const blocked = seconds
+      ? 'Refills in ' + seconds + 's'
+      : p.hp >= tune.maxHealth
+        ? 'Health full'
+        : p.drink
+          ? 'Pouring…'
+          : undefined
+    const n = aimScore(p, fountain) + (blocked ? 1.6 : 0)
+    if (n >= score) continue
+    best = { kind: 'drink', pos: fountain, fountain, label: 'Drink chocolate', blocked }
+    score = n
+  }
   if (v && !p.on && (!best || best.blocked || (p.hand && aimScore(p, v) < score - 0.2)))
     return sledTarget(s, p, v)
   const pos = placement(p, s)
@@ -646,6 +715,10 @@ export function use(p: Elf, s: World, site?: string, paper?: string, coordinator
   p.aim = bearing(p, q.pos)
   p.face = p.aim
   switch (q.kind) {
+    case 'drink':
+      p.drink = { id: q.fountain!.id, at: s.now, round: s.round }
+      if (coordinator) settleDrink(s, p)
+      break
     case 'recorder':
       if (!preparePickup(s, p)) return full
       p.hand = { kind: 'recorder', id: s.bedsideRecorder }

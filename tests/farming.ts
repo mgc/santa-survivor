@@ -153,6 +153,7 @@ const oldCosts: Partial<Record<Design, number>> = {
   grenade: 5,
   trap: 3,
   turret: 10,
+  fountain: 0, // No fountain in the former 99-point tree.
   shoes: 6,
 }
 

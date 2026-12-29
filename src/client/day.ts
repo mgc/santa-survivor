@@ -22,6 +22,7 @@ import {
   target,
   toolSite,
   harvestLabel,
+  refillSeconds,
   remaining,
   stationAt,
   assist,
@@ -513,6 +514,13 @@ function prompt(s: World, p: Elf, q: Target, paper: Finish, now: number) {
     )
   }
   if (q.cannon) return cannonPrompt(s, p, q, now)
+  if (q.kind === 'drink') {
+    const key = q.blocked ? '' : `<kbd>${keyName('E')}</kbd>`
+    const sip = p.drinkAt && p.drinkAt === q.fountain?.fireAt && now - p.drinkAt < 1500
+    const title = sip ? 'CHOCOLATE RAIN' : q.blocked ? gearNames.fountain : q.label
+    const detail = q.blocked || `Heal to full · One drink every ${tune.fountainReset / 1000}s`
+    return key + '<span>' + title + '<small>' + detail + '</small></span>'
+  }
   if (q.kind === 'recorder' && !t)
     return `<kbd>${keyName('E')}</kbd><span>${q.label}<small>Play to lure nearby enemies</small></span>`
   if (q.kind === 'eat' && !q.blocked && t && isFood(t.kind))
@@ -904,6 +912,11 @@ export function dayView(camera: Camera, paper: { readonly current: Finish }) {
     // The east gate may be busy. Give friends and threats label priority,
     // then show the closest few defenses while they are doing work.
     const active = s.defenses.filter((b) => {
+      // The close-up prompt already has the clock. Leave the spray clear.
+      if (b.kind === 'fountain' && b.hp) {
+        const distance = dist(p, b)
+        if (distance > tune.reach.fountain && distance < 14) return true
+      }
       if (b.kind === 'trap') {
         // While the jaws are closed, show just the release countdown.
         // The longer reset timer would sit over the trapped elf's head.
@@ -918,22 +931,18 @@ export function dayView(camera: Camera, paper: { readonly current: Finish }) {
     let placed = 0
     for (const b of active) {
       const name = gearNames[b.kind]
-      const caption =
-        b.kind === 'trap'
-          ? 'Trap resets in ' + Math.ceil((tune.trapReset - s.now + b.fireAt) / 1000) + 's'
-          : b.hp
-            ? name +
-              ' · ' +
-              b.hp +
-              ' HP<span class="health"><i style="width:' +
-              frames(b.hp / tune.defenseHP[b.kind]) +
-              '"></i></span>'
-            : name + ' broken'
-      if (
-        tag(b, b.kind === 'trap' || !b.hp ? 0.74 : 1.54, icon(b.kind) + caption, 'defense') &&
-        ++placed >= 3
-      )
-        break
+      let caption: string
+      if (b.kind === 'fountain' && b.hp && (!b.hitAt || s.now - b.hitAt >= 4800)) {
+        const seconds = refillSeconds(b, s.now)
+        caption = seconds ? 'Refill · ' + seconds + 's' : 'CHOCOLATE RAIN'
+      } else if (b.kind === 'trap') {
+        caption = 'Trap resets in ' + Math.ceil((tune.trapReset - s.now + b.fireAt) / 1000) + 's'
+      } else if (b.hp) {
+        const width = frames(b.hp / tune.defenseHP[b.kind])
+        caption = `${name} · ${b.hp} HP<span class="health"><i style="width:${width}"></i></span>`
+      } else caption = name + ' broken'
+      const height = b.kind === 'trap' || !b.hp ? 0.74 : b.kind === 'fountain' ? 3.1 : 1.54
+      if (tag(b, height, icon(b.kind) + caption, 'defense') && ++placed >= 3) break
     }
     if (indoors(p)) {
       tag(kitchen, 2.02, icon('iceCream') + 'Kitchen', 'defense')

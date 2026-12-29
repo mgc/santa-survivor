@@ -74,6 +74,8 @@ export type Elf = Vec & {
   strongUntil: number
   quickUntil: number
   jamAt: number
+  drinkAt: number
+  drink: { id: number; round: number; at: number } | null
   boostAt: number
   chopAt: number
   healAt: number
@@ -275,6 +277,8 @@ export function newElf(i: number, id = String(i), day = 1): Elf {
     strongUntil: 0,
     quickUntil: 0,
     jamAt: 0,
+    drinkAt: 0,
+    drink: null,
     boostAt: 0,
     chopAt: 0,
     healAt: 0,

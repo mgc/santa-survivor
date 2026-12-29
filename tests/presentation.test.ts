@@ -217,7 +217,9 @@ test('A miniature in hand deploys at full scale, cargo leaves the stack intact',
     view.update(s, me, 3000, 1 / 60, () => {})
     view.finish()
   }
-  for (const kind of ['trap', 'turret', 'barricade', 'sled'] as (DefenseKind | 'sled')[]) {
+  for (const kind of ['trap', 'turret', 'barricade', 'fountain', 'sled'] as (
+    DefenseKind | 'sled'
+  )[]) {
     const item: GearItem = { id: ++s.serial, kind }
     me.hand = item
     refresh()
@@ -249,6 +251,39 @@ test('A miniature in hand deploys at full scale, cargo leaves the stack intact',
   s.sleds[0].cargo = []
   refresh()
   assert.deepEqual(pose(), inHand)
+})
+
+test('chocolate arcs move, shower the drinker, then stop until the shared refill', async () => {
+  const models = await loadModels()
+  const { fountainArt } = await import('../src/fountain.ts')
+  const basin = new T.Group()
+  const update = fountainArt(models).place(basin)
+  const rain = basin.children.find((mesh) => mesh instanceof T.InstancedMesh)!
+  update(3000, 0, 0)
+  assert(rain.visible && rain.count > 0)
+  const before = rain.instanceMatrix.array.slice()
+  update(3160, 0, 0)
+  assert.notDeepEqual(rain.instanceMatrix.array, before)
+  const span = () => {
+    const position = new T.Vector3()
+    const matrix = new T.Matrix4()
+    let radius = 0
+    for (let i = 0; i < rain.count; i++) {
+      rain.getMatrixAt(i, matrix)
+      position.setFromMatrixPosition(matrix)
+      radius = Math.max(radius, Math.hypot(position.x, position.z))
+    }
+    return radius
+  }
+  assert(span() < 0.8, 'ready jets fall into the basin')
+  update(3600, 3200, 0)
+  assert(rain.visible && span() > 1, 'a drink triggers a wider shower')
+  update(5200, 3200, 0)
+  assert(!rain.visible)
+  update(63_199, 3200, 0)
+  assert(!rain.visible)
+  update(63_200, 3200, 0)
+  assert(rain.visible && rain.count > 0 && span() < 0.8)
 })
 
 test('Thirty-six simultaneous turrets and an oversized burst fit the bounded tracer buffer', async () => {
@@ -487,7 +522,7 @@ test('the near edge of a placement preview clears the hat without changing yaw',
   assert(deck.distanceTo(rig.camera.position) < 0.01, 'camera rose through the eaves')
   p.z = 6.11
   p.hand = null
-  for (const kind of ['trap', 'turret', 'barricade', 'sled'] as const) {
+  for (const kind of ['trap', 'turret', 'barricade', 'fountain', 'sled'] as const) {
     for (const pitch of [-0.18, 0.166, 0.94]) {
       rig.reset(p)
       rig.pitch = pitch

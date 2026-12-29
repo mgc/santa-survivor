@@ -836,6 +836,53 @@ for (const [kind, meal] of [
   })
 }
 
+test('concurrent guest drinks share one refill deadline across a host handoff and late join', () => {
+  const host = room()
+  host.join('green')
+  const s = host.s
+  const red = new Projection()
+  const id = ++s.serial
+  s.defenses.push({ id, kind: 'fountain', x: 0, z: 8, yaw: 0, hp: 85, fireAt: 0, hitAt: 0 })
+  for (const key of ['blue', 'green']) {
+    s.players[key].hp = 17
+    Object.assign(s.players[key], { x: 0, z: 10, yaw: 0 })
+  }
+  const base = A.from(createDoc(host, 'red'))
+  red.remember(host)
+  function drink(key: string) {
+    const { replica, projection } = peer(base)
+    const p = replica.s.players[key]
+    Object.assign(p, { x: 0, z: 10, yaw: 0 })
+    assert.equal(use(p, replica.s, undefined, undefined, false), undefined)
+    assert.equal(p.drink?.id, id)
+    assert.equal(p.hp, 17)
+    return commit(A.clone(base), projection, replica)
+  }
+  const merged = A.merge(drink('blue'), drink('green'))
+  red.read(host, merged, 200)
+  host.advance(201)
+  const resolved = commit(merged, red, host)
+  const { replica, projection } = peer(resolved)
+  const { blue, green } = replica.s.players
+  assert.deepEqual([blue.hp, green.hp].sort((a, b) => a - b), [17, 100])
+  assert.equal(blue.drink, null)
+  assert.equal(green.drink, null)
+  assert.equal(replica.s.defenses[0].fireAt, 201)
+  const waiting = blue.hp === 17 ? blue : green
+  Object.assign(waiting, { x: 0, z: 10, yaw: 0 })
+  replica.coordinator = true
+  replica.advance(60_200)
+  assert.equal(use(waiting, replica.s), 'Refills in 1s')
+  assert.deepEqual(projection.changes(replica), [], 'no per-tick refill edits')
+  replica.advance(60_201)
+  assert.equal(use(waiting, replica.s), undefined)
+  const next = commit(resolved, projection, replica)
+  const late = peer(next).replica.s
+  assert.equal(late.players[waiting.id].hp, 100)
+  assert.equal(late.players[waiting.id].drinkAt, 60_201)
+  assert.equal(late.defenses[0].fireAt, 60_201)
+})
+
 test('Hand Jam healing reaches the host and late joiners without streaming regeneration', () => {
   const host = room()
   const p = host.s.players.blue

@@ -6,6 +6,7 @@ import { cloth } from './cloth.ts'
 import { trailShadow } from './groundlight.ts'
 import { crownMount } from './crown.ts'
 import { coldBreath } from './frost.ts'
+import { cocoaMug } from './fountain.ts'
 import type { Handhold } from './cannon-view.ts'
 import { forInstances } from './scene-draw.ts'
 import { bladeTrail } from './blade.ts'
@@ -23,7 +24,7 @@ import type { Fold } from './game/world.ts'
 import { bridge, elevation, onBridge, onDeck, pond } from './game/terrain.ts'
 import { onIce, type IceHole } from './game/ice.ts'
 import { snowHeight } from './snow.ts'
-import { canStow, isToy, type Item } from './game/items.ts'
+import { canStow, isPlaceable, isToy, type Item } from './game/items.ts'
 import { lastBite, playingRecorder, type Elf } from './game/player.ts'
 import { bootPose, slipPose, stepLength } from './stride.ts'
 const V = T.Vector3
@@ -127,6 +128,7 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
   root.add(load)
   const bite = m.make('BerryPop', load)
   bite.visible = bite.castShadow = false
+  let cup: Model | undefined
   const frost = frostSteps(root)
   const bow = longbow(load)
   const streak = bladeTrail(root, load)
@@ -365,12 +367,7 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
       const stroke = Math.sin(Math.PI * clamp(boost / 325, 0, 1))
       const throwable = item?.kind === 'grenade' || item?.kind === 'snowball'
       const sighted = item?.kind === 'bow' || item?.kind === 'shotgun' || throwable
-      const placing =
-        item?.kind === 'barrel' ||
-        item?.kind === 'sled' ||
-        item?.kind === 'barricade' ||
-        item?.kind === 'trap' ||
-        item?.kind === 'turret'
+      const placing = isPlaceable(item)
       // Flick the paper up, wind in the two ribbons and open the
       // mittens for the catch. Walking or turning away releases the pose.
       const weaving =
@@ -569,6 +566,25 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
       load.scale.set(1 - jiggle / 2, 1 + jiggle, 1 - jiggle / 2)
       const carrying = !!item
       const tool = canStow(item)
+      // Only animate the accepted drink. A weapon stays in the other
+      // hand, and a new action can interrupt the gesture immediately.
+      const sip = now - p.drinkAt
+      const drinking =
+        p.drinkAt > 0 &&
+        sip >= 0 &&
+        sip < 810 &&
+        freeToBend &&
+        !grip &&
+        !eating &&
+        (!item || tool) &&
+        !sighted &&
+        !playingNow &&
+        Math.max(p.fireAt, p.swingAt, p.useAt, p.hitAt, p.guardAt, p.dodgeAt) <= p.drinkAt
+      if (drinking && !cup) {
+        cup = new T.Mesh(cocoaMug(), m.painted)
+        root.add(cup)
+      }
+      if (cup) cup.visible = drinking
       const action = Math.max(stroke, attack)
       const armSide = index === 1 && !tool ? -1 : 1
       const cargo = p.horse && item && !sighted ? saddleLoad(item, rear) : undefined
@@ -923,6 +939,13 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
           )
           if (helper)
             hand.lerp(new V(0.193 * d, ground - at.y + 0.45, -0.45 * dist(p, helper)), grab)
+        }
+        if (drinking && cup && d < 0) {
+          const raise = smooth(sip, 0, 258) * (1 - smooth(sip, 510, 810))
+          hand.lerp(body(-0.184, 1.19, -0.385), raise)
+          cup.position.copy(hand)
+          cup.rotation.x = 0.64 * smooth(sip, 209, 389) * (1 - smooth(sip, 486, 662))
+          cup.scale.setScalar(smooth(sip, 0, 110) * (1 - smooth(sip, 681, 810)))
         }
         const pole = nock && d === 1 ? new V(0.9, -0.25, 0.93) : new V(0.63 * d, -1, 0.47)
         const elbow = joint(shoulder, hand, pole, 0.275)

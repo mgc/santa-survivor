@@ -157,6 +157,7 @@ Unlock a design in Dream Upgrades, pay materials for each unit at the Workbench,
 | Barricade | Blocks a lane and intercepts attacks until broken. 180 health. |
 | Trap | Deals 40 damage and stuns enemies. Trapped elves are held for 10 seconds or until a teammate holds **E** nearby for 0.7 seconds. Resets in 12 seconds. 85 health. |
 | Turret | Fires automatically at a visible enemy in a 120° forward arc within 15 m. Deals 12 damage every 1.2 seconds. 85 health. |
+| Chocolate fountain | Face the flowing chocolate and tap E to restore full health. Each fountain serves one injured elf every 60 seconds. 85 health. |
 
 Defenses can help against wildlife as well as Santa. They stay where placed and keep their damage. The crew can craft and place more during the siege.
 
@@ -278,6 +279,7 @@ Follow the lines from the center of the snowflake. Each node opens the next choi
 | Barricade | 1 | — | 1 wood + 1 stick |
 | Trap | 4 | Barricade | 2 sticks + 1 stone |
 | Turret | 26 | Barricade and Pickaxe | 2 wood + 2 ore |
+| Chocolate fountain | 4 | Barricade | 4 pinecones + 4 icicles |
 
 ### Spending together
 

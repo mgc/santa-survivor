@@ -1,7 +1,7 @@
 import { indoors, doorstep } from './interior.ts'
 import { cannonGap } from './cannon-body.ts'
 import { dist, forward, type Vec } from './geometry.ts'
-import { canStow, isDefense, type Item } from './items.ts'
+import { canStow, isDefense, isPlaceable, type Item } from './items.ts'
 import { closestElf, above } from './hauling.ts'
 import { clear, free, posts } from './movement.ts'
 import { markUse, pickupCue, type Elf } from './player.ts'
@@ -85,12 +85,19 @@ function overlapsDeck(v: Vec, radius: number) {
 }
 export function placement(p: Elf, s: World): Placement | undefined {
   if (p.slip || p.horse || indoors(p)) return
-  if (!isDefense(p.hand) && p.hand?.kind !== 'sled' && p.hand?.kind !== 'barrel') return
+  if (!p.hand || !isPlaceable(p.hand)) return
   const kind = p.hand.kind
   const dir = forward(p.yaw)
   const pos = { x: p.x + dir.x * 2.28, z: p.z + dir.z * 2.28, yaw: p.yaw }
   const parts = kind === 'barricade' ? posts(pos) : [pos]
-  const r = kind === 'sled' ? 0.92 : kind === 'trap' ? 0.48 : 0.63
+  const r =
+    kind === 'sled'
+      ? 0.92
+      : kind === 'trap'
+        ? 0.48
+        : kind === 'fountain'
+          ? tune.fountainRadius
+          : 0.63
   let blocked: string | undefined
   if (p.y || p.sled || p.on) blocked = 'Stand on the ground'
   else if (s.defenses.length >= 36 && isDefense(p.hand)) blocked = 'Defense limit reached'

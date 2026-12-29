@@ -19,7 +19,7 @@ import { Felling } from './felling.ts'
 import { breakIce } from './ice-rescue.ts'
 import { ice, occupiedHole } from './ice.ts'
 import { angle, clamp, diff } from './geometry.ts'
-import { stationAt, updateRevive, use } from './interaction.ts'
+import { settleDrink, stationAt, updateRevive, use } from './interaction.ts'
 import { above, board, lift, lower, moveSleds, release, syncStacks } from './hauling.ts'
 import { moveHorse, newHorse, requestHorse, resetHorse, seatHorse, settleHorse } from './horse.ts'
 import { limitBundle } from './drops.ts'
@@ -141,6 +141,7 @@ export class Shift {
     p.playingRecorder = null
     p.drawing = null
     p.connected = p.ready = false
+    p.drink = null
     if (this.coordinator) letGo(s, id)
     p.revive = null
     p.melee = null
@@ -186,6 +187,7 @@ export class Shift {
       p.playingRecorder = null
       delete p.activity
       p.revive = null
+      p.drink = null
       p.slip = null
       p.iceSteps = 0
       p.ack = 0
@@ -408,6 +410,7 @@ export class Shift {
       if (!s.dusk && s.deadline - now <= tune.duskStart) this.dusk()
     }
     for (const p of online(s)) {
+      if (this.coordinator && p.drink) settleDrink(s, p)
       if (this.localSeat && this.localSeat !== p.id) continue
       limitBundle(s, p)
       const u = this.pads.get(p.id)

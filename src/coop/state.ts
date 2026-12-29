@@ -30,6 +30,8 @@ function member({
   healAt,
   iceExit,
   jamAt,
+  drinkAt,
+  drink,
   swiftUntil,
   jumpUntil,
   strongUntil,
@@ -52,6 +54,8 @@ function member({
     healAt,
     iceExit,
     jamAt,
+    drinkAt,
+    drink,
     swiftUntil,
     jumpUntil,
     strongUntil,
@@ -326,7 +330,7 @@ export class Projection {
     const fresh = draft.round !== this.previous.round
     for (const p of Object.values(draft.players)) {
       const old = this.previous.players[p.id]
-      // Passive regeneration runs locally. Damage, revives and Hand Jam are shared.
+      // Passive regeneration runs locally. Damage and deliberate healing are shared.
       if (
         !fresh &&
         old &&
@@ -334,7 +338,8 @@ export class Projection {
         p.hp >= old.hp &&
         old.hitAt === p.hitAt &&
         old.healAt === p.healAt &&
-        old.jamAt === p.jamAt
+        old.jamAt === p.jamAt &&
+        old.drinkAt === p.drinkAt
       )
         p.hp = old.hp
     }
@@ -469,6 +474,9 @@ export class Projection {
     }
     const players: World['players'] = {}
     for (const q of Object.values(w.players)) {
+      // Rooms saved before fountains have no drink timestamp.
+      q.drinkAt ??= 0
+      q.drink ??= null
       const prev = s.players[q.id],
         p = (!freshCrew && prev) || newElf(q.i, q.id, w.day)
       if (
@@ -477,6 +485,7 @@ export class Projection {
         prev.hitAt === q.hitAt &&
         prev.healAt === q.healAt &&
         prev.jamAt === q.jamAt &&
+        prev.drinkAt === q.drinkAt &&
         prev.hp > 0 &&
         q.hp > 0
       )
