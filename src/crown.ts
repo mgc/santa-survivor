@@ -50,7 +50,8 @@ export function crownMount(m: Models, head: T.Object3D, cap: Model) {
     crown.rotation.set(-0.046, -0.04, (kind === 'wolfHat' ? 0 : 0.091) + 0.087 * bounce)
     if (t === 1) return worn
     const { x, z, yaw } = award
-    if (!award.kind) start.set(x + 1.29 * Math.sin(yaw), elevation(x, z) + 1.86, z - 1.29 * Math.cos(yaw))
+    if (!award.kind)
+      start.set(x + 1.29 * Math.sin(yaw), elevation(x, z) + 1.86, z - 1.29 * Math.cos(yaw))
     else start.set(x, elevation(x, z) + 0.25, z)
     head.localToWorld(crown.position).lerp(start, 1 - t)
     crown.position.y += (bear ? 5.6 : 3.7) * t * (1 - t)

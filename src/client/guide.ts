@@ -44,7 +44,7 @@ import {
 } from '../game/yard.ts'
 import { online, type World } from '../game/world.ts'
 import type { Icon } from './icons.ts'
-import { duskTime, hostile } from './signs.ts'
+import { duskTime, hostile, huntingTip } from './signs.ts'
 
 export type Guide = Vec & {
   icon: Icon
@@ -233,8 +233,7 @@ export function destination(
       const fits =
         !p.hand ||
         canStow(p.hand) ||
-        (p.hand.kind === 'bundle' &&
-          p.hand.items.length + drop.item.items.length <= capacity(p, s))
+        (p.hand.kind === 'bundle' && p.hand.items.length + drop.item.items.length <= capacity(p, s))
       if (!fits && result) continue
       const distance = dist(drop, p)
       if (distance >= best) continue
@@ -572,10 +571,8 @@ export function guidance(
   // Do not ask an armed elf to stow their axe while a wolf is biting.
   if (fighting) return
   if (p.hand && isBenchMaterial(p.hand.kind)) {
-    const bone = p.hand.kind === 'bone'
-    if (!s.owned.includes(bone ? 'boneKnife' : 'millinery'))
-      return { ...places.chest, tip: 'Save it in the chest. Dream of ' + (bone ? 'Bone knife' : 'Millinery') + ' tonight.' }
-    return { ...places.bench, tip: bone ? 'Craft a bone knife at the Workbench.' : 'Craft a hat at the Workbench.' }
+    const { ready, tip } = huntingTip(s, p.hand.kind)
+    return { ...(ready ? places.bench : places.chest), tip }
   }
   if (isToy(p.hand) && p.hand.wrap)
     return { ...places.tree, tip: 'Put the present under the tree.' }

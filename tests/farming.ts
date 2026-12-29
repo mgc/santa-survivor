@@ -104,7 +104,13 @@ export class Farming extends Expedition {
   }
 }
 
-export function farm(crew: number, method: Method, surplus: number | number[] = 4, seed = 301, extraBirds = 0) {
+export function farm(
+  crew: number,
+  method: Method,
+  surplus: number | number[] = 4,
+  seed = 301,
+  extraBirds = 0,
+) {
   const e = new Farming(crew, seed, 'balanced')
   const schedule = Array.isArray(surplus) ? surplus : Array<number>(4).fill(surplus)
   const days = schedule.map((q) => e.produce(method, q, e.s.day === 3 ? extraBirds : 0))

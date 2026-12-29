@@ -12,7 +12,17 @@ import { designs, type Design } from '../game/designs.ts'
 import { difficulties, difficultyRules, gatePackSize } from '../game/difficulty.ts'
 import { dist } from '../game/geometry.ts'
 import { stationAt, target } from '../game/interaction.ts'
-import { fancy, gearNames, isBenchMaterial, isToy, itemName, papers, products } from '../game/items.ts'
+import {
+  fancy,
+  gearNames,
+  isBenchMaterial,
+  isHat,
+  isToy,
+  itemName,
+  papers,
+  products,
+} from '../game/items.ts'
+import { bench } from '../game/yard.ts'
 import { starLit } from '../game/orders.ts'
 import { presentCapacity } from '../game/cannon-body.ts'
 import { openingSize } from '../game/planner.ts'
@@ -32,7 +42,7 @@ import { icon, installIcons } from './icons.ts'
 import { menus } from './menus.ts'
 import type { LobbyPreview } from './lobby.ts'
 import { paperPreference } from './paper.ts'
-import { el, hatBonus, html, swatch, txt, type Send } from './signs.ts'
+import { el, hatBonus, html, huntingTip, swatch, txt, type Send } from './signs.ts'
 import { snowflake } from './snowflake.ts'
 import { tally } from './tally.ts'
 export { el } from './signs.ts'
@@ -556,19 +566,26 @@ export function createHud(
           }
         const hat = wornHat(s, p)
         if (hat && crownFor(s, p)?.at !== crownFor(previous, p)?.at) {
-          const label = hat === 'bearCrown' ? 'The bear’s crown is yours!' : gearNames[hat] + ' equipped'
+          const label =
+            hat === 'bearCrown' ? 'The bear’s crown is yours!' : gearNames[hat] + ' equipped'
           toast(label + ' · ' + hatBonus[hat])
+        } else if (p.useAt !== before?.useAt && p.useCue === 'handle') {
+          const made = s.dropped.find(
+            (d) =>
+              d.at === p.useAt &&
+              d.from.x === bench.x &&
+              d.from.z === bench.z &&
+              isHat(d.item.kind),
+          )
+          if (made) toast(itemName(made.item) + ' ready · ' + keyName('E') + ' to wear')
         }
         if (
-          p.hand && isBenchMaterial(p.hand.kind) &&
+          p.hand &&
+          isBenchMaterial(p.hand.kind) &&
           p.hand.id !== before?.hand?.id &&
           (dismissed || (!learning(s) && !requested))
-        ) {
-          const design = p.hand.kind === 'bone' ? 'boneKnife' : 'millinery'
-          toast(s.owned.includes(design)
-            ? 'Craft a ' + (design === 'boneKnife' ? 'bone knife' : 'hat') + ' at the Workbench'
-            : 'Stow it for later · Dream of ' + designs[design].name)
-        }
+        )
+          toast(huntingTip(s, p.hand.kind).tip)
         if (before?.hp === 0 && p.hp > 0) toast('Revived · Half health')
         if (before && p.jamAt > before.jamAt && p.hp > before.hp)
           toast('Hand Jam · ' + Math.ceil(p.hp) + ' HP')

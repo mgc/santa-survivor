@@ -66,10 +66,19 @@ export function isBenchMaterial(kind?: string): kind is BenchMaterial {
   return benchMaterials.some((k) => kind === k)
 }
 export function materialText(kind: BenchMaterial, qty: number) {
-  const noun = kind === 'crowBody' && qty !== 1 ? 'crow bodies' : gearNames[kind].toLowerCase() + (qty === 1 ? '' : 's')
+  const noun =
+    kind === 'crowBody' && qty !== 1
+      ? 'crow bodies'
+      : gearNames[kind].toLowerCase() + (qty === 1 ? '' : 's')
   return qty + ' ' + noun
 }
-export const animalDrops = ['meat', 'bearMeat', ...benchMaterials, ...craftedHats, 'bearCrown'] as const
+export const animalDrops = [
+  'meat',
+  'bearMeat',
+  ...benchMaterials,
+  ...craftedHats,
+  'bearCrown',
+] as const
 export function isAnimalDrop(item: Item) {
   return animalDrops.some((kind) => item.kind === kind)
 }

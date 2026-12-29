@@ -565,11 +565,11 @@ export class Shift {
           !guarding(p, now)
         ) {
           p.yaw = next.yaw
-          fire(s, p, p.hand.kind)
+          fire(s, p, p.hand.kind, this.coordinator)
           u.pending = p.melee?.at
         }
       }
-      if (p.impactAt && now >= p.impactAt) impact(p, this.pads.get(p.id)?.victim, s)
+      if (p.impactAt && now >= p.impactAt) impact(p, u.victim, s, this.coordinator)
     }
     this.outcome()
   }
@@ -824,7 +824,7 @@ export class Shift {
             u.queued ??= { item: p.hand!.id, at, yaw: p.yaw }
             return
           }
-          fire(s, p, k)
+          fire(s, p, k, this.coordinator)
           if (p.melee && p.melee.at === s.now) u.pending = s.now
         } else boost(s, p, m.id, this.coordinator)
         return

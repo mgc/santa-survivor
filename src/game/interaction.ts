@@ -18,11 +18,21 @@ import { canChop, chopTimber } from './felling.ts'
 import { squareThreats } from './combat.ts'
 import { canButcher, carcassTarget } from './carcasses.ts'
 import { settleHat } from './headwear.ts'
+import { crowRoosts } from './crow-flight.ts'
 import { pullOut } from './ice-rescue.ts'
 import { freezing, occupiedHole } from './ice.ts'
 import { isRedwood, timberTarget, timberById } from './timber.ts'
 import { bearing, dist, type Vec } from './geometry.ts'
-import { canStow, gearNames, isAnimalDrop, isFood, isHat, isToy, itemName, ingredients } from './items.ts'
+import {
+  canStow,
+  gearNames,
+  isAnimalDrop,
+  isFood,
+  isHat,
+  isToy,
+  itemName,
+  ingredients,
+} from './items.ts'
 import { above, cargoSize, nearestSled } from './hauling.ts'
 import { horseTarget, requestHorse } from './horse.ts'
 import { attached, carried, isSaw, presentCapacity, type Saw } from './cannon-body.ts'
@@ -648,9 +658,7 @@ function nearbyTarget(
       : available
         ? drops[0]
         : drops.find(
-            (d) =>
-              isHat(d.item.kind) ||
-              (d.item.kind === 'bundle' && d.item.items.length <= room),
+            (d) => isHat(d.item.kind) || (d.item.kind === 'bundle' && d.item.items.length <= room),
           )
     if (drop) {
       const name =
@@ -889,8 +897,8 @@ export function use(
       const bird = q.crow!
       if (!preparePickup(s, p)) return full
       // One serial per roost per day, even if two peers pick it up at once.
-      // Generated gear uses positive serials. The three roosts use 0–2.
-      p.hand = { kind: 'crowBody', id: -(s.day * 3 + bird.id + 1) }
+      // Generated gear uses positive serials. Roost IDs start at zero.
+      p.hand = { kind: 'crowBody', id: -(s.day * crowRoosts.length + bird.id + 1) }
       s.corpses.splice(s.corpses.indexOf(bird), 1)
       p.useCue = 'handle'
       break

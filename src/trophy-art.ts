@@ -124,7 +124,9 @@ function wolfMask(m: Models) {
 
 function wolfHead(m: Models) {
   const jaw = part(m, 'WolfJaw').translate(0, -0.109, -0.165)
-  return mergeGeometries([...wolfMask(m), jaw]).scale(0.73, 0.73, 0.73).rotateX(-0.15)
+  return mergeGeometries([...wolfMask(m), jaw])
+    .scale(0.73, 0.73, 0.73)
+    .rotateX(-0.15)
 }
 
 function wolfHat(m: Models) {
@@ -204,7 +206,11 @@ function crowModel(m: Models, folded: boolean) {
     part(m, 'CrowJaw').translate(0, -0.063, -0.13),
   ]
   for (const g of head)
-    bird.push(folded ? g.rotateX(-0.47).translate(0, 0.111, -0.223) : g.rotateY(0.55).translate(0, 0.218, -0.195))
+    bird.push(
+      folded
+        ? g.rotateX(-0.47).translate(0, 0.111, -0.223)
+        : g.rotateY(0.55).translate(0, 0.218, -0.195),
+    )
   for (const s of [-1, 1]) {
     const arm = part(m, 'CrowWing', s)
     const fan = part(m, 'CrowFan', s)

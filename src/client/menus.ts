@@ -349,8 +349,16 @@ function kitchen(pool: ReturnType<typeof kitchenSupplies>, n: number) {
 const benchPlans = {
   ...designs,
   wood: { name: 'Wood', family: 'Materials', effect: 'Make one piece of wood for toys or gear.' },
-  wolfHat: { family: 'Millinery', name: gearNames.wolfHat, effect: hatBonus.wolfHat + ' while worn.' },
-  crowHat: { family: 'Millinery', name: gearNames.crowHat, effect: hatBonus.crowHat + ' with a bow or shotgun.' },
+  wolfHat: {
+    family: 'Millinery',
+    name: gearNames.wolfHat,
+    effect: hatBonus.wolfHat + ' while worn.',
+  },
+  crowHat: {
+    family: 'Millinery',
+    name: gearNames.crowHat,
+    effect: hatBonus.crowHat + ' with a bow or shotgun.',
+  },
 }
 function bench(s: World, pool: ReturnType<typeof benchSupplies>, n: number, family: string) {
   const owned = benchIds.filter((k) => {
@@ -395,7 +403,8 @@ function bench(s: World, pool: ReturnType<typeof benchSupplies>, n: number, fami
           ' <small>' +
           d.family +
           '</small></h4><p>' +
-          (extra ? icon(extra) + ' ' : '') + benchCost(k) +
+          (extra ? icon(extra) + ' ' : '') +
+          benchCost(k) +
           ' each</p><p>' +
           keyHint(d.effect) +
           '</p>' +
@@ -411,12 +420,18 @@ function bench(s: World, pool: ReturnType<typeof benchSupplies>, n: number, fami
       })
       .join('') +
     '</section><section class="sidebar"><h3>Crafting</h3><p class="small">The bench uses your bundle first, then nearby elves’ bundles, then the chest.</p>' +
-    benchMaterials.map(k => `<div class="line">${icon(k)} ${gearNames[k]} <b>${pool.extras[k].length}</b></div>`).join('') +
+    benchMaterials
+      .map(
+        (k) => `<div class="line">${icon(k)} ${gearNames[k]} <b>${pool.extras[k].length}</b></div>`,
+      )
+      .join('') +
     '<p class="small">Chop a fallen wolf or bear with an axe or sword. Pick up fallen crows. Use parts from your hand, belt, nearby elves’ hands or the chest.</p>' +
     (s.owned.includes('millinery')
       ? `<p class="positive">Press ${keyName('E')} to wear a hat beside the bench. Your previous hat drops for a friend.</p>`
       : '<p class="small">Dream of Millinery after Snow shoes to make hats.</p>') +
-    (s.owned.includes('boneKnife') ? '' : '<p class="small">Dream of Bone knife after Sharpened candy cane.</p>') +
+    (s.owned.includes('boneKnife')
+      ? ''
+      : '<p class="small">Dream of Bone knife after Sharpened candy cane.</p>') +
     `<p class="small">With free hands you take the first piece of gear. Pick up the rest beside the bench with ${keyName('E')}.</p>` +
     (owned.includes('bigPresent')
       ? `<h3>Big present</h3><p class="small">Find the red box on the snow outside the bench. Pack with ${keyName('E')}, unpack with ${keyName('R')}. Press ${keyName('E')} together on opposite sides to lift.</p>`

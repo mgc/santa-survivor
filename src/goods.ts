@@ -158,7 +158,12 @@ export function goods(scene: T.Scene, m: Models, eye?: Vec) {
       mesh.castShadow = mesh.receiveShadow = true
       g.add(mesh)
     } else if (item.kind === 'bearCrown') m.make('BearCrown', g, 0, 0, 0, 1.155, m.lit)
-    else if (isBenchMaterial(item.kind) || item.kind === 'boneKnife' || item.kind === 'wolfHat' || item.kind === 'crowHat')
+    else if (
+      isBenchMaterial(item.kind) ||
+      item.kind === 'boneKnife' ||
+      item.kind === 'wolfHat' ||
+      item.kind === 'crowHat'
+    )
       trophy(m, g, item.kind)
     else if (item.kind === 'fountain') fountain().kit(g)
     else if (item.kind === 'barrel') m.make('Powder', g)

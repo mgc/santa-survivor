@@ -16,7 +16,7 @@ import { free, speed } from '../src/game/movement.ts'
 import { capacity } from '../src/game/player.ts'
 import { tune } from '../src/game/rules.ts'
 import { crownFor, wornHat } from '../src/game/world.ts'
-import { bench } from '../src/game/yard.ts'
+import { bench, chest } from '../src/game/yard.ts'
 import { Trial } from './simulation.ts'
 
 const spot = { x: 0, z: 6 }
@@ -223,6 +223,46 @@ test('wolf heads and fallen crows travel to the bench before either hat can be w
   strike(t.s, bear, bear.hp, t.a)
   assert.equal(crownFor(t.s, t.a), t.s.crowns[bear.id])
   assert.equal(t.s.dropped.find((d) => d.item.kind === 'crowHat')?.item.id, body.id)
+})
+
+test('12 Days keeps crows from the same roost distinct on the shelf and through a batch craft', () => {
+  const t = new Trial(2, 72566, 'easy', 12)
+  const { s, a } = t
+  const ids = []
+  s.bank = 21
+  while (s.day < s.days) {
+    if (s.day === 11) t.next('walk', 'shoes', 'millinery')
+    else t.next()
+    const bird = s.crows.find((c) => c.id === 0)
+    if (!bird) continue
+    const body = { ...crowFall(s, bird, spot), ...spot }
+    s.crows = s.crows.filter((c) => c !== bird)
+    s.corpses.push(body)
+    t.advance(body.duration)
+    t.by('a', body)
+    t.ok('a', 'e')
+    assert.equal(a.hand?.kind, 'crowBody')
+    ids.push(a.hand!.id)
+    t.by('a', chest)
+    t.ok('a', 'e')
+    assert.equal(a.hand, null)
+  }
+  assert(ids.length >= 2)
+  assert.equal(new Set(ids).size, ids.length)
+  assert.deepEqual(
+    s.shelf.map((item) => item.id),
+    ids,
+  )
+  t.by('a', bench)
+  t.ok('a', 'craft', { choice: 'crowHat', qty: ids.length })
+  assert(!s.shelf.length)
+  const hats = s.dropped.filter((d) => d.item.kind === 'crowHat')
+  assert.deepEqual(
+    hats.map((d) => d.item.id),
+    ids,
+  )
+  assert(hats.every((d) => free(d, 0.35, s)))
+  assert(hats.every((d) => hats.every((other) => other === d || dist(d, other) > 0.67)))
 })
 
 test('the bear crown adds one slot, drops excess safely, and can pass to another elf', () => {

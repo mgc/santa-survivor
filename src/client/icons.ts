@@ -114,7 +114,10 @@ const blade = path('M10 20L24 4L30 2L29 8L12 23Z', iron) + ink('M13 19L25 7', iv
 const arch = ink('M4 28L28 4', wood, 3.1)
 const scroll = path('M17 26H3L19 10H30Z', ivory) + ink('M11 22H18M16 17H23') + paper
 const wolfFace =
-  path('M5 14L3 3L12 8Q16 6 20 8L29 3L27 14L30 21L26 20L25 25L19 23L16 28L13 23L7 25L6 20L2 21Z', iron) +
+  path(
+    'M5 14L3 3L12 8Q16 6 20 8L29 3L27 14L30 21L26 20L25 25L19 23L16 28L13 23L7 25L6 20L2 21Z',
+    iron,
+  ) +
   path('M5 13L13 16L16 21L19 16L27 13L22 21L16 26L10 21Z', ivory) +
   ink('M8 13L12 15M20 15L24 13', dark, 2.5) +
   path('M13 20H19L16 23Z', dark)
@@ -319,18 +322,23 @@ const images = {
     path('M4 10L11 16L16 5L21 16L28 10L25 26Q16 29 7 26Z', gold) +
     ink('M7 22Q16 25 25 22', red, 2.5) +
     disc(16, 19, 3, mint) +
-    disc(4, 9, 2, gold) + disc(16, 5, 2, gold) + disc(28, 9, 2, gold),
+    disc(4, 9, 2, gold) +
+    disc(16, 5, 2, gold) +
+    disc(28, 9, 2, gold),
   wolfHead: wolfFace,
   wolfHat:
     path('M8 12L3 29L10 27L16 18L22 27L29 29L24 12Z', iron) +
-    '<g transform="translate(3 0) scale(.81)">' + wolfFace + '</g>' +
+    '<g transform="translate(3 0) scale(.81)">' +
+    wolfFace +
+    '</g>' +
     path('M7 20Q16 24 25 20L24 25Q16 28 8 25Z', red) +
     disc(16, 24, 2.6, gold),
   crowBody: '<g transform="rotate(-28 16 16)">' + crow + '</g>',
   crowHat:
     crow +
     path('M6 20H25L30 25Q16 31 2 25Z', blue) +
-    ink('M7 21Q16 24 24 21', red, 2.8) + disc(17, 23, 2.5, gold),
+    ink('M7 21Q16 24 24 21', red, 2.8) +
+    disc(17, 23, 2.5, gold),
   meat:
     path('M3 11L21 4L29 9V21L12 28L3 22Z', '#9d2932') +
     path('M3 11L21 4L29 9L12 17Z', '#f3756b') +

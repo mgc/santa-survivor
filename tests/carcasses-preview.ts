@@ -22,7 +22,12 @@ class CarcassesPreview extends Shift {
     s.started -= 15_000
     const host = s.players[id]
     const crown = { x: -3.55, z: 7.8 }
-    s.dropped.push({ ...crown, from: crown, at: now - 2000, item: { kind: 'bearCrown', id: ++s.serial } })
+    s.dropped.push({
+      ...crown,
+      from: crown,
+      at: now - 2000,
+      item: { kind: 'bearCrown', id: ++s.serial },
+    })
     if (this.dream) {
       // Open the real vote, with enough points to inspect every branch.
       // The workbench draws from the shelf after the player votes for dawn.
@@ -39,10 +44,11 @@ class CarcassesPreview extends Shift {
     host.hand = { kind: 'axe', id: ++s.serial }
     host.pack[0] = { kind: 'sword', id: ++s.serial }
     host.pack[1] = { kind: 'bow', id: ++s.serial }
-    // Neither animal has a finisher. Start in the regular elf cap.
+    // Stage the bear's crown beside it. The host starts in the ordinary elf cap.
     for (const kind of ['wolf', 'bear'] as const) {
       const animal = spawnEnemy(s, kind, { x: kind === 'wolf' ? 1 : -3.6, z: 6 })
-      strike(s, animal, animal.hp, host, 0, true)
+      strike(s, animal, animal.hp, host, 0, kind === 'wolf')
+      if (kind === 'bear') delete s.crowns[animal.id]
     }
     s.enemies = s.enemies.filter((e) => e.hp)
     s.corpses.push({ ...crowFall(s, perched(0), host, now - 3000), x: 3.95, z: 5.3 })

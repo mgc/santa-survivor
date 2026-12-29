@@ -83,6 +83,7 @@ import {
   popsicleBonus,
   foodEffect,
   hatBonus,
+  huntingTip,
   el,
   hostile,
   html,
@@ -206,7 +207,9 @@ function inventory(s: World, p: Elf, now: number) {
     icon('heart') +
     Math.ceil(p.hp) +
     '</div>' +
-    (hat ? `<div class="plaque swift ${hat}" title="${gearNames[hat]}">${icon(hat)} ${hatBonus[hat]}</div>` : '') +
+    (hat
+      ? `<div class="plaque swift ${hat}" title="${gearNames[hat]}">${icon(hat)} ${hatBonus[hat]}</div>`
+      : '') +
     effect('popsicle', p.swiftUntil, popsicleBonus) +
     effect('hotdog', p.jumpUntil, 'High jump') +
     effect('bearrito', p.strongUntil, 'Carry ' + capacity(p, s, now)) +
@@ -623,11 +626,8 @@ function prompt(s: World, p: Elf, q: Target, paper: Finish, now: number, freeLoo
     return `<kbd>${keyName('E')}</kbd><span>Wear ${gearNames[pickupKind]}<small>${hatBonus[pickupKind]}${swap}</small></span>`
   }
   if (isBenchMaterial(pickupKind) && !canStow(t)) {
-    const design = pickupKind === 'bone' ? 'boneKnife' : 'millinery'
-    const result = pickupKind === 'bone' ? 'boneKnife' : pickupKind === 'wolfHead' ? 'wolfHat' : 'crowHat'
-    const hint = s.owned.includes(design) ? 'Workbench · ' + gearNames[result]
-      : 'Dream of ' + (design === 'boneKnife' ? 'Bone knife' : 'Millinery') + ' to craft'
-    return `<kbd>${keyName('E')}</kbd><span>${q.label}<small>${hint}</small></span>`
+    const { tip } = huntingTip(s, pickupKind)
+    return `<kbd>${keyName('E')}</kbd><span>${q.label}<small>${tip}</small></span>`
   }
   if (q.kind === 'drink') {
     const key = q.blocked ? '' : `<kbd>${keyName('E')}</kbd>`

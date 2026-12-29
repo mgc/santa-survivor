@@ -340,9 +340,7 @@ function preview(s: World, k: Design) {
       '</span>'
     : ''
   const recipe = benchIds.find((g) => g === k)
-  const cost = recipe
-    ? '<span class="unit-cost">' + benchCost(recipe) + ' per unit</span>'
-    : ''
+  const cost = recipe ? '<span class="unit-cost">' + benchCost(recipe) + ' per unit</span>' : ''
   const needs = d.requires
     .filter((id) => !s.owned.includes(id))
     .map(

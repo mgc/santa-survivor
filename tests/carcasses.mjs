@@ -20,15 +20,26 @@ const near = async (p, spot, dz = 1.65) => {
 }
 try {
   const [red, blue] = await d.pair(1440, 900)
+  if (process.env.CAMPAIGN_DAYS === '12') {
+    await red.page.click('[data-days="12"]')
+    await both((q) => q.s.days === 12, '12 Days selected')
+  }
   await ready(d.crew)
   room.advance(15000)
   await near(blue, bench)
   await prompt(blue, 'Workbench')
   await key(blue, 'e')
   await blue.page.waitForSelector('[data-craft=axe]')
-  assert.equal(await blue.page.locator('[data-craft=boneKnife],[data-craft=wolfHat],[data-craft=crowHat]').count(), 0)
+  assert.equal(
+    await blue.page
+      .locator('[data-craft=boneKnife],[data-craft=wolfHat],[data-craft=crowHat]')
+      .count(),
+    0,
+  )
   await key(blue, 'x')
-  room.change((s) => { s.bank = 23 })
+  room.change((s) => {
+    s.bank = 23
+  })
   room.advance(room.s.deadline - room.s.now)
   await both((q) => q.s.phase === 'tally', 'first bell')
   room.advance(room.s.deadline - room.s.now)
@@ -41,7 +52,11 @@ try {
   }
   await red.page.click('[data-ready]')
   await blue.page.click('[data-ready]')
-  await both((q) => q.s.phase === 'working' && q.s.owned.includes('millinery') && q.s.owned.includes('boneKnife'), 'shared upgrades')
+  await both(
+    (q) =>
+      q.s.phase === 'working' && q.s.owned.includes('millinery') && q.s.owned.includes('boneKnife'),
+    'shared upgrades',
+  )
   console.log('✓ The bench starts locked. Red bought both recipes for the team in Dream Upgrades.')
   const here = { x: 0, z: 6 }
   await near(red, here, 4.8)
@@ -93,6 +108,10 @@ try {
     await both((q) => loose(q, kind) && !q.s.players[blue.id].hand, 'craft ' + kind)
     await blue.page.locator('#modal').waitFor({ state: 'hidden' })
     await prompt(blue, 'Wear ' + label)
+    await blue.page
+      .locator('#note')
+      .filter({ hasText: label + ' ready' })
+      .waitFor({ timeout: 2500 })
     await shot(blue, 'wear-' + kind)
     await key(blue, 'e')
     await both((q) => worn(q) === kind && !loose(q, kind), 'wear ' + kind)
@@ -102,7 +121,9 @@ try {
   await blue.page.locator('#belt').filter({ hasText: '+15% walk speed' }).waitFor()
   await sleep(1100)
   await shot(blue, 'wolf-hat')
-  console.log('✓ Red shot the wolf. Blue chopped it, made a wolfskin hat and equipped it for +15% walking speed.')
+  console.log(
+    '✓ Red shot the wolf. Blue chopped it, made a wolfskin hat and equipped it for +15% walking speed.',
+  )
 
   await near(blue, bone, 1.3)
   await prompt(blue, 'Pick up Bone')
@@ -162,7 +183,10 @@ try {
   await sleep(490)
   await shot(blue, 'crow')
   await key(blue, 'e')
-  await both((q) => !fallen(q) && worn(q) === 'wolfHat' && q.s.players[blue.id].hand?.kind === 'crowBody', 'carry crow')
+  await both(
+    (q) => !fallen(q) && worn(q) === 'wolfHat' && q.s.players[blue.id].hand?.kind === 'crowBody',
+    'carry crow',
+  )
   assert(blue.p.pack.some((k) => k?.kind === 'boneKnife'))
   await shot(blue, 'carrying-crow')
   await hatRecipe('crowHat', 'Fancy crow hat')
@@ -174,10 +198,43 @@ try {
   await near(red, loose(red, 'wolfHat'), 1.2)
   await prompt(red, 'Wear Wolfskin hat')
   await key(red, 'e')
-  await both((q) => worn(q, red) === 'wolfHat' && worn(q) === 'crowHat' && !loose(q, 'wolfHat'), 'two hats')
+  await both(
+    (q) => worn(q, red) === 'wolfHat' && worn(q) === 'crowHat' && !loose(q, 'wolfHat'),
+    'two hats',
+  )
   assert.equal(red.p.hand.kind, 'shotgun')
-  console.log('✓ Blue crafted the crow hat. Red picked up the dropped wolfskin without putting down the shotgun.')
+  console.log(
+    '✓ Blue crafted the crow hat. Red picked up the dropped wolfskin without putting down the shotgun.',
+  )
   await portrait('both-hats')
+
+  // A normal shotgun hit deals 54. Blue's hat turns this one into a
+  // finishing blow, passing the crown to a guest who already has a hat.
+  await near(blue, { x: 6, z: 6 }, 4.5)
+  room.change((s, [, b]) => {
+    b.hand = { kind: 'shotgun', id: ++s.serial }
+    const bear = spawnEnemy(s, 'bear', { x: 6, z: 6 }, 9000)
+    bear.hp = 68
+    id = bear.id
+  })
+  await both((q) => enemy(q)?.hp === 68 && q.s.players[blue.id].hand?.kind === 'shotgun', 'bear')
+  await key(blue, 'c')
+  await both(
+    (q) => body(q)?.kind === 'bear' && worn(q) === 'bearCrown' && loose(q, 'crowHat'),
+    'guest earned a crown and dropped the crow hat',
+  )
+  await blue.page.locator('#belt').filter({ hasText: '+1 carry capacity' }).waitFor()
+  await sleep(1100)
+  await shot(blue, 'bear-crown')
+  await near(red, loose(red, 'crowHat'), 1.2)
+  await prompt(red, 'Wear Fancy crow hat')
+  await key(red, 'e')
+  await both(
+    (q) => worn(q, red) === 'crowHat' && worn(q) === 'bearCrown' && loose(q, 'wolfHat'),
+    'crow hat handed to Red',
+  )
+  assert.equal(loose(red, 'wolfHat').item.id, head.item.id)
+  console.log('✓ Blue hit for 68 with the crow hat, earned the crown and handed the hat on to Red.')
   assert.deepEqual(d.errors, [])
 } catch (error) {
   console.error(error)

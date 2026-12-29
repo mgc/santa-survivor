@@ -1,6 +1,7 @@
 import { presentSpots, spawnPresent } from './big-present.ts'
 import { carried, loadInWay, newSaw, sawSlots, station, type Mount } from './cannon-body.ts'
 import { atCounter, kitchen } from './interior.ts'
+import { dropHat } from './headwear.ts'
 import {
   ingredientIds,
   emptyStock,
@@ -24,7 +25,15 @@ import {
   type Stock,
   type Finish,
 } from './items.ts'
-import { benchDesign, benchIds, recipes, crafts, meals, type BenchItem, type Cost } from './recipes.ts'
+import {
+  benchDesign,
+  benchIds,
+  recipes,
+  crafts,
+  meals,
+  type BenchItem,
+  type Cost,
+} from './recipes.ts'
 import { fits, foothold } from './carry.ts'
 import { latestPaper } from './designs.ts'
 import { markUse, type Elf } from './player.ts'
@@ -348,14 +357,12 @@ export function craft(
       continue
     }
     const id = serials[i] ?? ++s.serial
+    if (isHat(kind)) {
+      dropHat(s, p, { id, kind }, { ...bench })
+      continue
+    }
     const item: Item = kind === 'wood' ? { id, kind: 'bundle', items: [kind] } : { id, kind }
-    // Finished hats go on the snow, ready for any elf to wear with E.
-    if (isHat(kind))
-      s.dropped.push({
-        ...landing(p, p, s, (q) => clearLanding(s, q, 0.35) && clear(p, q, undefined, s)),
-        from: { ...bench }, at: s.now, item,
-      })
-    else if (p.hand)
+    if (p.hand)
       s.dropped.push({ ...landing(p, p, s), from: { ...stations[station] }, at: s.now, item })
     else p.hand = item
   }
