@@ -147,7 +147,7 @@ try {
   for (const id of ['red', 'blue']) game.press(id, { key: 'ready', seq: 1, round: 0, yaw: 0 }, now)
   game.s.sleds.push({
     id: ++game.s.serial,
-    x: 1,
+    x: (game.s.players.red.x + game.s.players.blue.x) / 2,
     z: 14.9,
     vx: 0,
     vz: 0,
