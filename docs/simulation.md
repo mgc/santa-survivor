@@ -182,6 +182,8 @@ In a separate comparison, the same 30 crews of two to six waited until work was 
 
 On the new Easy and Medium settings all 30 crews reached Vacation with the same tactics. These runs measure the cost of delaying defense. Human win rates are unknown.
 
+Run `pnpm test:hard` for a five-day check with two browsers on the normal clock. The elves split gathering while the mill runs, meet the wolves in the square and wait for the bell each night. In one run they delivered 55 toys for 105 points and reached Vacation. The last two consoles arrived during the attacks, with about 32 seconds left on days four and five. The test also checks both players’ tallies and their return to the lobby after replay.
+
 ### Day two balance
 
 These measurements used the game at `49d6ccf` with and without the Day 2 increase, before the tree-felling changes.
