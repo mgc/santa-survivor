@@ -202,11 +202,11 @@ function diff(before: unknown, after: unknown, path: string[], edits: Edit[]) {
   const at = (doc: GameDoc, keys: string[]) =>
     keys.reduce<Values>((p, k) => p[k] as Values, doc as unknown as Values)
   if (Array.isArray(before) && Array.isArray(after)) {
-    // Sleds and birds keep their relative order. Edit surviving rows in
-    // place so concurrent boarding can't duplicate a sled and a new
-    // flight path can't resurrect a crow shot by another peer.
+    // Sleds, defenses and birds keep their relative order. Edit surviving
+    // rows in place so motion, damage or a trap reset can't reinsert an
+    // object another peer has just removed.
     const list = path[1]
-    if (path.length === 2 && (list === 'sleds' || list === 'crows')) {
+    if (path.length === 2 && (list === 'sleds' || list === 'crows' || list === 'defenses')) {
       let next = 0
       for (const row of before) {
         const index = next

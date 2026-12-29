@@ -95,7 +95,8 @@ export const gearNames: Record<Gear | KitchenSupply | Food | 'recorder', string>
   sled: 'Sled',
 }
 export type Toy = { id: number; kind: Product; wrap?: Finish }
-export type GearItem = { id: number; kind: keyof typeof gearNames }
+// A recovered trap carries its blast damage through storage and re-placement.
+export type GearItem = { id: number; kind: keyof typeof gearNames; trapHP?: number }
 export type Bundle = { id: number; kind: 'bundle'; items: Ingredient[] }
 // The hand holds a reference to the live barrel. Its position and fuse
 // stay in the room's list of barrels throughout the carry.

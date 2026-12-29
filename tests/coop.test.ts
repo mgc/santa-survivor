@@ -43,6 +43,49 @@ function commit(doc: A.Doc<GameDoc>, projection: Projection, game: Shift) {
   })
 }
 
+test('two peers retrieving the same trap converge on one owner during another defense hit', () => {
+  const host = room()
+  const s = host.s
+  const trap = {
+    kind: 'trap' as const,
+    id: ++s.serial,
+    x: 10,
+    z: 6,
+    hp: 85,
+    yaw: 0,
+    hitAt: 0,
+    fireAt: 0,
+  }
+  s.defenses.push(trap, { ...trap, id: ++s.serial, x: 15, kind: 'turret' })
+  const start = A.from(createDoc(host, 'red'))
+  const red = new Projection()
+  red.remember(host)
+  const { replica, projection: blue } = peer(start)
+  for (const [game, id] of [
+    [host, 'red'],
+    [replica, 'blue'],
+  ] as const) {
+    const p = game.s.players[id]
+    Object.assign(p, { x: 10, z: 7.4, yaw: 0 })
+    use(p, game.s)
+    assert.equal(p.hand?.id, trap.id)
+  }
+  s.defenses[0].hp -= 60
+  const other = commit(A.clone(start), blue, replica)
+  const merged = A.merge(commit(start, red, host), other)
+  for (const [projection, game] of [
+    [red, host],
+    [blue, replica],
+  ] as const) {
+    projection.read(game, merged, 201)
+    assert.deepEqual(
+      game.s.defenses.map((d) => [d.kind, d.hp]),
+      [['turret', 25]],
+    )
+    assert.equal(Object.values(game.s.players).filter((p) => p.hand?.id === trap.id).length, 1)
+  }
+})
+
 test('starting practice at the same time a guest picks the shotgun keeps the chosen weapon', () => {
   const host = new Practice(),
     guest = new Practice()

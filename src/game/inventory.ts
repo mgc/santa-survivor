@@ -159,7 +159,7 @@ export function place(s: World, p: Elf) {
       x,
       z,
       yaw,
-      hp: tune.defenseHP[p.hand.kind],
+      hp: p.hand.trapHP ?? tune.defenseHP[p.hand.kind],
       fireAt: 0,
       hitAt: 0,
     })

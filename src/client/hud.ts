@@ -403,6 +403,10 @@ export function createHud(
     if (code === 'KeyE') {
       const at = target(p, s)
       if (at?.kind === 'revive') return false
+      if (at?.trap) {
+        send({ key: 'e', id: at.trap.id, choice: 'trap' })
+        return true
+      }
       if (p.hand?.kind === 'handJam' && (at?.kind === 'eat' || at?.kind === 'heal')) {
         send({ key: 'e', id: p.hand.id, choice: at.elf?.id ?? p.id })
         return true

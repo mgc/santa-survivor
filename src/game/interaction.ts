@@ -80,6 +80,7 @@ export type Target = {
     | 'chest'
     | 'sled'
     | 'place'
+    | 'trap'
     | 'barrel'
     | 'cannon'
     | 'horse'
@@ -94,6 +95,7 @@ export type Target = {
   drop?: Drop
   barrel?: Barrel
   fountain?: Defense
+  trap?: Defense
   cannon?: ReturnType<typeof cannonTarget>
   sled?: Sled
   elf?: Elf
@@ -595,6 +597,18 @@ function nearbyTarget(
     }
   if (cut) return { kind: 'gather', pos: cut, label: harvestLabel(cut, s), patch: cut }
   if (available && !p.on && !p.y) {
+    // Stand clear of the jaws. A trap can be reached from where it was
+    // placed, but can't be re-armed early by picking it up during reset.
+    const trap = s.defenses
+      .filter(
+        (b) =>
+          b.kind === 'trap' &&
+          b.hp > 0 &&
+          (!b.fireAt || s.now - b.fireAt >= tune.trapReset) &&
+          aiming(p, b, tune.reach.patch, 0.53, undefined, s),
+      )
+      .sort((a, b) => aimScore(p, a) - aimScore(p, b))[0]
+    if (trap) return { kind: 'trap', pos: trap, trap, label: 'Pick up trap' }
     const barrel = s.barrels
       .filter(
         (b) => !b.carrier && b.explodeAt === undefined && near(p, b, tune.reach.drop, undefined, s),
@@ -709,8 +723,12 @@ export function use(
   // A named handoff must not turn into a bite or go to a different elf
   // if someone moves, heals, or goes down before the worker sees E.
   if (action?.key === 'e' && action.id !== undefined) {
-    const recipient = q.kind === 'heal' ? q.elf : q.kind === 'eat' ? p : undefined
-    if (action.id !== p.hand?.id || !recipient || action.choice !== recipient.id) return
+    if (action.choice === 'trap') {
+      if (q.trap?.id !== action.id) return
+    } else {
+      const recipient = q.kind === 'heal' ? q.elf : q.kind === 'eat' ? p : undefined
+      if (action.id !== p.hand?.id || !recipient || action.choice !== recipient.id) return
+    }
   }
   if (q.kind === 'horse' && q.action) return requestHorse(s, p, q.action, coordinator)
   if (q.kind === 'cannon')
@@ -777,6 +795,15 @@ export function use(
       takeBarrel(s, p, q.barrel!)
       p.useCue = 'handle'
       break
+    case 'trap': {
+      const trap = q.trap!
+      if (!preparePickup(s, p)) return full
+      s.defenses.splice(s.defenses.indexOf(trap), 1)
+      p.hand = { id: trap.id, kind: 'trap' }
+      if (trap.hp < tune.defenseHP.trap) p.hand.trapHP = trap.hp
+      p.useCue = 'handle'
+      break
+    }
     case 'drop': {
       const drop = q.drop!
       if (p.hand?.kind === 'bundle' && drop.item.kind === 'bundle') {

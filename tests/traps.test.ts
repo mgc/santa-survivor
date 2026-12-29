@@ -19,6 +19,60 @@ function deploy() {
   return t
 }
 
+test('a placed trap can be recovered and moved without losing its identity or repairing it', () => {
+  const t = deploy()
+  const { a, s } = t
+  const trap = s.defenses[0]
+  trap.hp -= 60
+  const peer = replica(t.game)
+  assert.equal(target(a, s)?.label, 'Pick up trap')
+  t.ok('a', 'e', { choice: 'trap', id: trap.id })
+  for (const view of [s, peer.sync(), peer.join()]) {
+    assert.deepEqual(view.players.a.hand, { id: trap.id, kind: 'trap', trapHP: 25 })
+    assert.equal(view.defenses.length, 0)
+  }
+  // A second old pickup may not deploy it again.
+  t.ok('a', 'e', { choice: 'trap', id: trap.id })
+  assert.equal(s.defenses.length, 0)
+  t.ok('a', 'e', {}, Math.PI)
+  for (const view of [s, peer.sync(), peer.join()]) {
+    assert.equal(view.players.a.hand, null)
+    assert.equal(view.defenses.length, 1)
+    const moved = view.defenses[0]
+    assert.equal(moved.id, trap.id)
+    assert.equal(moved.hp, 25)
+    assert(moved.z > a.z && trap.z < a.z)
+  }
+})
+
+test('only an intact, armed trap within reach and in front can be picked up', () => {
+  const t = deploy()
+  const { b, s } = t
+  const trap = s.defenses[0]
+  t.by('b', trap, -3, 0)
+  assert(!target(b, s)?.trap)
+  t.by('b', trap, -1.35, 0)
+  b.yaw = -Math.PI / 2
+  assert(!target(b, s)?.trap)
+  b.yaw = Math.PI / 2
+  trap.hp = 0
+  assert(!target(b, s)?.trap)
+  trap.hp = 85
+  trap.fireAt = s.now
+  t.advance(tune.trapReset - 1)
+  assert(!target(b, s)?.trap)
+  t.advance(1)
+  b.hand = { kind: 'bundle', items: ['stick'], id: ++s.serial }
+  assert(!target(b, s)?.trap)
+  const axe = { kind: 'axe' as const, id: ++s.serial }
+  b.hand = axe
+  assert.equal(target(b, s)?.trap, trap)
+  t.ok('b', 'e')
+  assert.equal(b.pack[0], axe)
+  assert.deepEqual(b.hand, { id: trap.id, kind: 'trap' })
+  assert.equal(s.defenses.length, 0)
+})
+
 test('the builder can walk into the jaws and cannot move, jump, act or be lifted until release', () => {
   const t = deploy()
   const { a, b, game, s } = t

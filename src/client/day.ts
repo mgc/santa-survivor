@@ -645,6 +645,7 @@ function prompt(s: World, p: Elf, q: Target, paper: Finish, now: number) {
       q.kind === 'recorder' ||
       q.kind === 'drop' ||
       q.kind === 'snowball' ||
+      q.kind === 'trap' ||
       q.kind === 'barrel' ||
       q.kind === 'mill' ||
       q.kind === 'wrap')
@@ -1113,7 +1114,7 @@ export function dayView(camera: Camera, paper: { readonly current: Finish }) {
     const px = clamp(pt.x, innerWidth * 0.21, innerWidth * 0.79)
     // Put the prompt below the object. Leave room to see the ribbon on a
     // dropped gift and the point of contact between a tool and its seam.
-    const low = q?.kind === 'drop' || q?.kind === 'gather'
+    const low = q?.kind === 'drop' || q?.kind === 'gather' || q?.kind === 'trap'
     const py =
       pt.behind || centre
         ? innerHeight * 0.85
