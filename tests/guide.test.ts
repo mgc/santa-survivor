@@ -8,7 +8,7 @@ import { newElf } from '../src/game/player.ts'
 import { tune } from '../src/game/rules.ts'
 import { newWorld } from '../src/game/world.ts'
 import { fell } from '../src/game/timber.ts'
-import { bench, mill, patches, smallTrees } from '../src/game/yard.ts'
+import { bench, mill, patches, redwoods, smallTrees } from '../src/game/yard.ts'
 
 function morning() {
   const s = newWorld(),
@@ -31,6 +31,34 @@ function morning() {
   const next = () => guidance(s, p, [], undefined, true)
   return { s, p, next }
 }
+
+test('the Redwoods pin follows the log and moves on when a tree is spent', () => {
+  const { s, p } = morning()
+  const tree = redwoods[0]
+  p.x = tree.x
+  p.z = tree.z + 3
+  const point = () => destination('redwoods', s, p)
+  assert.equal(point()?.x, tree.x)
+  assert.match(point()!.tip, /64 wood/)
+  assert.notEqual(destination('wood', s, p, true)?.x, tree.x)
+  const trunk = { at: s.now, notch: Math.PI, strokes: 10 }
+  const fall = fell(tree, trunk, 12, s.now)
+  s.timber[tree.id] = { ...trunk, fall }
+  s.patches[tree.id] = 60
+  assert.equal(point()?.z, fall.rest.z)
+  assert.match(point()!.tip, /Stand clear/)
+  fall.settled = true
+  assert.match(point()!.tip, /60 wood/)
+  assert.match(point()!.tip, /axe or the two-handled saw/)
+  p.hand = { kind: 'axe', id: ++s.serial }
+  const wood = destination('wood', s, p, true)
+  assert.equal(wood?.tool, 'axe')
+  assert.equal(wood?.z, point()?.z)
+  s.patches[tree.id] = 0
+  assert.notEqual(point()?.x, tree.x)
+  for (const q of redwoods) s.patches[q.id] = 0
+  assert.equal(point(), undefined)
+})
 
 test('the kitchen waypoint explains the Christmas Eve and siege restrictions', () => {
   const { s, p } = morning()

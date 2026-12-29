@@ -12,10 +12,11 @@ import { snowballWindup } from '../src/game/damage.ts'
 import { swings, windup } from '../src/game/duel.ts'
 import { pond, tileTrails, trailDistance } from '../src/game/terrain.ts'
 import { newWorld, type Sled } from '../src/game/world.ts'
-import { deck, east, fences, porch, tree } from '../src/game/yard.ts'
+import { deck, east, fences, porch, redwoods, tree } from '../src/game/yard.ts'
 import { papers, type Finish } from '../src/game/items.ts'
 import { tune } from '../src/game/rules.ts'
-import { newCannon } from '../src/game/cannon-body.ts'
+import { newCannon, newSaw, sawSlots, seatLoad } from '../src/game/cannon-body.ts'
+import { requestSaw, sawDelay } from '../src/game/saw.ts'
 import { fireCannon } from '../src/game/cannon-fire.ts'
 import { stepLength } from '../src/stride.ts'
 import { entry, doorstep } from '../src/game/interior.ts'
@@ -217,6 +218,77 @@ test('ropes retain their anchors and use individual normal matrices under tensio
       }
     }
   }
+})
+
+test('each matched click reverses the blade and both shoulders, with four mittens on the grips', async () => {
+  const { sawView } = await import('../src/saw-view.ts')
+  const scene = new T.Scene()
+  const view = sawView(scene, m)
+  const s = newWorld()
+  const site = redwoods[0]
+  s.now = 5000
+  s.patches[site.id] = site.capacity
+  const saw = newSaw(++s.serial, { x: site.x, z: site.z + 1.4, yaw: 0 })
+  s.saws[saw.id] = saw
+  saw.liftedAt = s.now - 500
+  const crew = [newElf(0), newElf(1)]
+  const rigs = crew.map((p) => {
+    s.players[p.id] = p
+    saw.grips[p.id] = { slot: sawSlots[p.i], at: saw.liftedAt! }
+    return elf(scene, m, p.i)
+  })
+  seatLoad(s, saw)
+  function frame(ms: number) {
+    const now = s.now + ms
+    m.shadows.begin(site.x, site.z)
+    view.update(s, crew[0], now, 1 / 60)
+    const shoulders = rigs.map((rig, i) => {
+      const p = crew[i]
+      const grip = view.grip(p)!
+      rig.update(
+        p,
+        now,
+        1 / 60,
+        crew,
+        null,
+        null,
+        undefined,
+        false,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        false,
+        0,
+        undefined,
+        undefined,
+        null,
+        grip,
+      )
+      for (const mitt of rig.root.getObjectsByProperty('name', 'Mitten')) {
+        const palm = grip.loop.worldToLocal(mitt.localToWorld(new V(0, 0, -0.021)))
+        assert(Math.abs(palm.y) < 0.15 && Math.hypot(palm.x, palm.z) < 0.085)
+      }
+      return rig.root.getObjectByName('Coat' + i)!.localToWorld(new V(0, 1.08, 0)).x
+    })
+    return { x: scene.getObjectByName('CrosscutSaw')!.position.x - site.x, shoulders }
+  }
+  let last = frame(0)
+  assert.equal(last.x, 0)
+  for (let n = 1; n <= 10; n++) {
+    s.now += sawDelay
+    requestSaw(s, saw, crew[0], 'stroke', true)
+    assert.equal(frame(0).x, last.x)
+    requestSaw(s, saw, crew[1], 'stroke', true)
+    const sign = n % 2 ? 1 : -1
+    const mid = frame(250)
+    const end = frame(520)
+    assert(sign * end.x > 0.24 && sign * (mid.x - last.x) > 0 && sign * (end.x - mid.x) > 0)
+    if (n > 1)
+      for (const [i, x] of end.shoulders.entries()) assert(sign * (x - last.shoulders[i]) > 0.35)
+    last = end
+  }
+  assert(Math.abs(frame(1500).x) < 0.24)
 })
 
 test('the cannon borrows the attack light only during a flash and leaves Santa priority', async () => {

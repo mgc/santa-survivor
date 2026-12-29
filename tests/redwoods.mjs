@@ -1,0 +1,143 @@
+// The near-Fen preview only supplies the starting positions and a crafted
+// saw. Both real workers must agree on every cut, including the last one.
+import { browserGame } from './browser-game.mjs'
+import {
+  agree,
+  assert,
+  dist,
+  driver,
+  face,
+  key,
+  keys,
+  look,
+  ready,
+  shot,
+  shots,
+  sleep,
+  target,
+  until,
+} from './driver.mjs'
+import { toolSite } from '../src/game/interaction.ts'
+import { sawDelay, sawWork } from '../src/game/saw.ts'
+import { timberTarget } from '../src/game/timber.ts'
+import { redwoods } from '../src/game/yard.ts'
+
+const game = await browserGame()
+const d = await driver(game, {
+  prepareContext: (ctx) => ctx.addInitScript(() => localStorage.setItem('no-music', 'yes')),
+})
+const { crew } = d
+const together = (fn) => Promise.all(crew.map(fn))
+const tree = redwoods[0]
+const saw = (a) => Object.values(a.s.saws)[0]
+const trunk = (a) => a.s.timber[tree.id]
+const both = (fn, why) => agree(crew, fn, 5000, why)
+
+async function carry(input, arrived) {
+  const [host] = crew
+  try {
+    await together((a) => keys(a, input))
+    await until(() => arrived(saw(host).motion), 5000, 'carry ' + input)
+  } finally {
+    await together((a) => keys(a))
+  }
+  await sleep(720)
+}
+
+try {
+  const [red, blue] = await d.pair(1440, 810)
+  await ready(crew)
+  await both((a) => saw(a) && dist(a.p, tree) < 6, 'grove preview')
+  await together(async (a) => {
+    a.dragStep = 32
+    await a.page.waitForSelector('#shift-ribbon', { state: 'hidden', timeout: 15000 })
+    if ((await a.page.isVisible('#guide')) || (await a.page.isVisible('#lesson'))) await key(a, 'j')
+  })
+  await shot(red, 'handles')
+  await together((a) => key(a, 'e'))
+  await both((a) => saw(a).liftedAt !== null, 'lift together')
+  await sleep(950)
+  await carry('w', () => sawWork(red.s, saw(red))?.site === tree.id)
+  await both((a) => sawWork(a.s, saw(a))?.site === tree.id, 'line up on redwood')
+  await look(blue, 0.24, 32)
+  await sleep(800)
+  await shots(crew, 'ready')
+  await together((a) =>
+    a.page.locator('#prompt').filter({ hasText: '0/10' }).waitFor({ timeout: 2000 }),
+  )
+  await key(blue, 'c')
+  await both((a) => saw(a).waiting?.by === blue.id, 'lone press')
+  await sleep(600)
+  assert(crew.every((a) => !trunk(a)))
+  await shot(red, 'miss')
+  const heading = red.p.yaw
+  for (let n = 1; n <= 10; n++) {
+    const mouse = red.page.mouse
+    const click = n === 1 ? mouse.click(720, 405) : mouse.down().then(() => mouse.up())
+    await Promise.all([click, key(blue, 'c')])
+    await both((a) => trunk(a)?.strokes === n, 'matched stroke ' + n)
+    if (n === 10) break
+    await both((a) => !trunk(a).fall && a.s.patches[tree.id] === 64, 'uncut wood')
+    await both(
+      (a) => Math.abs(saw(a).motion.z - tree.z - tree.radius * (1 - n / 5)) < 0.01,
+      'depth ' + n,
+    )
+    await sleep(sawDelay + 120)
+    assert(Math.abs(red.p.yaw - heading) < 0.01, 'saw click kept both elves in view')
+    if ([1, 2, 5, 6, 9].includes(n)) await shots(crew, 'stroke-' + n)
+  }
+  await both((a) => trunk(a).fall && a.s.patches[tree.id] === 60, 'trunk breaks')
+  await sleep(2000)
+  await shots(crew, 'fall')
+  await both((a) => trunk(a).fall.settled, 'settled')
+  await both((a) => a.s.dropped.filter((p) => p.source === tree.id).length === 4, 'four blocks')
+  assert(crew.every((a) => a.p.hp > 0))
+  await look(blue, 0, -32)
+  await carry('d', (m) => m.x > tree.x + 2.42)
+  await carry('s', (m) => m.z > trunk(red).fall.rest.z - 0.35)
+  await carry('a', () => sawWork(red.s, saw(red))?.kind === 'log')
+  await both((a) => sawWork(a.s, saw(a))?.kind === 'log', 'clear of the stump')
+  await look(blue, -1.15, 28)
+  await sleep(600)
+  await shot(blue, 'log')
+  await together((a) => key(a, 'c'))
+  await both(
+    (a) =>
+      a.s.patches[tree.id] === 56 && a.s.dropped.filter((p) => p.source === tree.id).length === 8,
+    'four more blocks',
+  )
+  await sleep(850)
+  await shot(blue, 'harvest')
+  await key(blue, 'x')
+  await both((a) => saw(a).liftedAt === null && !Object.keys(saw(a).grips).length, 'set down')
+  await sleep(650)
+  await shot(blue, 'down')
+  // The guest can finish the same log alone. Aim at the wood itself,
+  // even while the tool and the loose blocks are competing for E.
+  await face(blue, timberTarget(blue.s, tree, blue.p))
+  await key(blue, '1')
+  await both((a) => a.s.players[blue.id].hand?.kind === 'axe', 'guest drew axe')
+  await until(() => toolSite(blue.p, target(blue.p, blue.s)) === tree.id, 2500, 'axe on log')
+  await shot(blue, 'axe')
+  await key(blue, 'c')
+  await both(
+    (a) =>
+      a.s.patches[tree.id] === 52 && a.s.dropped.filter((p) => p.source === tree.id).length === 12,
+    'four blocks with the axe',
+  )
+  await sleep(680)
+  await shot(blue, 'chopped')
+  await d.finishVideo()
+  assert.deepEqual(d.errors, [])
+  console.log('passed · carried, missed, cut ten times, felled, harvested with saw and guest axe')
+} catch (error) {
+  console.error(
+    error,
+    crew.map((a) => a.s && saw(a)),
+  )
+  await d.debug()
+  process.exitCode = 1
+} finally {
+  await d.browser.close()
+  await game.close()
+}

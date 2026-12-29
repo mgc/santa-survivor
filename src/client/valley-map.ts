@@ -61,6 +61,7 @@ function woodcut() {
   const pins = [
     ['split', 34, 15],
     ['timber', 97, 10],
+    ['redwoods', 131, 23],
     ['fen', 131, 39],
     ['holly', 30, 93],
     ['kitchen', 53, 116],

@@ -1015,7 +1015,14 @@ export function resources(scene: T.Scene, m: Models) {
       caster.customDepthMaterial = timberShadow
       crown.castShadow = crown.receiveShadow = false
       const spent = m.make('CutStump', scene, p.x, y, p.z, 1.13)
-      return { p, mesh, spent, height: 1.781, crown, timber: pineParts(p, mesh.rotation.y) }
+      return {
+        p,
+        mesh,
+        spent,
+        height: 1.781,
+        crown,
+        timber: pineParts(p, mesh, crown, caster, spent),
+      }
     }
     if (p.item === 'ore') {
       // Keep the broad fan visible from the winding Split Crown trail.
@@ -1096,9 +1103,9 @@ export function resources(scene: T.Scene, m: Models) {
           if (at && dist(me, at) < 24) points.setXYZ(n++, at.x, elevation(at.x, at.z) + 2.0, at.z)
           continue
         }
-        mesh.visible = !!remaining && (!tree || now < tree.at) && range < furthest(timberDetail)
-        crown.visible =
-          !!remaining && (!tree || now < tree.at || range >= 38) && range > nearest(timberDetail)
+        const intact = p.tool === 'saw' || !tree || now < tree.at
+        mesh.visible = !!remaining && intact && range < furthest(timberDetail)
+        crown.visible = !!remaining && (intact || range >= 38) && range > nearest(timberDetail)
       } else mesh.visible = !!remaining && d < 38
       if (!mesh.visible) continue
       if (mesh instanceof T.Group) {

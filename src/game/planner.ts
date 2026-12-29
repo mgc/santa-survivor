@@ -43,6 +43,9 @@ export function trailMetres(q: Vec) {
   return total
 }
 const sources = patches
+  // The bonus grove requires a pair throughout the harvest. Keep every
+  // order feasible if one elf finishes a shift alone.
+  .filter((p) => p.tool !== 'saw')
   // Every new order can use a two-elf branch. Taller stacks are optional.
   .filter((p) => !p.high || p.high === 1)
   .map((p) => ({ p, m: p.starter ? dist(p, chest) : trailMetres(p) }))

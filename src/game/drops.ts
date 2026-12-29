@@ -5,7 +5,7 @@ import { ice, nearbyHole } from './ice.ts'
 import { canStow, isFood, isToy, type Item } from './items.ts'
 import { clear, free, resolve } from './movement.ts'
 import { capacity, type Elf } from './player.ts'
-import { logRise } from './timber.ts'
+import { isRedwood, logRise } from './timber.ts'
 import { tune } from './rules.ts'
 import type { Barrel, Drop, World } from './world.ts'
 import { oreRadius, oreVeins, type ConeTarget, type Patch } from './yard.ts'
@@ -38,7 +38,7 @@ export function shakeCone(s: World, q: ConeTarget, from: Vec) {
 
 // Scatter the first few pieces on both sides of the strike, in easy
 // reach of the cutter. Never place a piece inside the trunk or vein.
-export function harvestDrop(s: World, p: Elf, patch: Patch) {
+export function harvestDrop(s: World, p: Pick<Elf, 'x' | 'z' | 'aim'>, patch: Patch) {
   const dir = forward(p.aim)
   const radius = patch.radius ?? (patch.item === 'wood' ? 0.68 : oreRadius)
   const from = { x: patch.x - radius * dir.x, z: patch.z - radius * dir.z }
@@ -68,7 +68,10 @@ export function harvestDrop(s: World, p: Elf, patch: Patch) {
       }
     }
   }
-  s.dropped.push({ ...piece, ...landing(p, p, s, clearOfLog) })
+  // Crews can buck a whole redwood from one station. Fan the later
+  // blocks out into the clearing instead of hiding dozens in one spot.
+  const rings = isRedwood(patch) ? [1.2, 1.92, 2.64, 3.36, 4.08, 4.8] : undefined
+  s.dropped.push({ ...piece, ...landing(p, p, s, clearOfLog, rings) })
 }
 
 const goldenAngle = 2.39996
