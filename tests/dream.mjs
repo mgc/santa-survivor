@@ -49,7 +49,7 @@ try {
     const expected = (
       tally.day === 5
         ? []
-        : [...(tally.award ? [tally.award] : []), tally.made, tally.extra, tally.fancy]
+        : [...[tally.award, tally.giftBonus].filter(Boolean), tally.made, tally.extra, tally.fancy]
     )
       .concat(tally.earned)
       .map((n) => '+' + n)
@@ -157,13 +157,19 @@ try {
       { day: 2, kind: 'car', qty: 1, done: 0 },
       { day: 3, kind: 'car', qty: 4, done: 0 },
       { day: 3, kind: 'bird', qty: 2, done: 0 },
+      { day: 3, kind: 'robot', qty: 1, done: 0 },
+      { day: 3, kind: 'console', qty: 1, done: 0 },
     ]
-    s.made = 6
-    for (let i = 0; i < s.made; ++i)
+    s.made = 8
+    for (let i = 0; i < 6; ++i)
       assert(stage(s, { kind: 'car', id: ++s.serial, wrap: i < 2 ? 'basic' : 'ribbon' }))
+    for (const kind of ['robot', 'console'])
+      assert(stage(s, { kind, id: ++s.serial, wrap: 'basic' }))
   })
   await bell('Dream Upgrades')
-  assert.equal(red.s.tally.earned, 11)
+  assert.equal(red.s.tally.earned, 16)
+  assert.equal(red.s.tally.giftBonus, 3)
+  await waitFor(red, '#tally .shipment', 'Robots & consoles')
   assert.equal(red.s.tally.makeup, 1)
   await waitFor(red, '[data-missing="bird"]', '2 birds')
   await shot(blue, 'dream-reduced')
@@ -183,7 +189,7 @@ try {
   await bell('Siege')
   await waitFor(red, '[data-missing="robot"]', '1 robot')
   await phase(d.crew, 'siege', tune.lastTally)
-  assert.equal(red.s.score, 15)
+  assert.equal(red.s.score, 20)
   assert.deepEqual(d.errors, [])
   report.network = d.network()
   await save('dream', report)

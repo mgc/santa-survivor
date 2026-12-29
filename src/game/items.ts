@@ -25,11 +25,11 @@ export function stockText(cost: Readonly<Partial<Stock>>) {
 }
 
 export const products = {
-  car: { name: 'Wooden car', order: 'Cars' },
-  train: { name: 'Train', order: 'Trains' },
-  bird: { name: 'Pine bird', order: 'Birds' },
-  robot: { name: 'Mechanical robot', order: 'Robots' },
-  console: { name: 'Game console', order: 'Consoles' },
+  car: { name: 'Wooden car', order: 'Cars', deliveryBonus: 0 },
+  train: { name: 'Train', order: 'Trains', deliveryBonus: 0 },
+  bird: { name: 'Pine bird', order: 'Birds', deliveryBonus: 0 },
+  robot: { name: 'Mechanical robot', order: 'Robots', deliveryBonus: 1 },
+  console: { name: 'Game console', order: 'Consoles', deliveryBonus: 2 },
 } as const
 export type Product = keyof typeof products
 export const productIds = Object.keys(products) as Product[]

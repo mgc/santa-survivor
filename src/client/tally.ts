@@ -56,6 +56,14 @@ function boxes(t: Tally) {
         at: cue.award,
         paper: 'fir',
       })
+    if (t.giftBonus)
+      rows.push({
+        id: 'robot',
+        label: 'Robots &amp; consoles',
+        points: t.giftBonus,
+        at: cue.award,
+        paper: 'fir',
+      })
     rows.push(
       { id: 'mill', label: 'Toys made', points: t.made, at: cue.made, paper: 'blue' },
       { id: 'parcel', label: 'Extras delivered', points: t.extra, at: cue.extra, paper: 'ruby' },
@@ -160,6 +168,7 @@ function final(t: Tally, ending: keyof typeof letters) {
     t.extra +
     ' · Fancy +' +
     t.fancy +
+    (t.giftBonus ? ' · Robots &amp; consoles +' + t.giftBonus : '') +
     '</span></div>' +
     total(t, true)
   )

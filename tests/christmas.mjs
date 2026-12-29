@@ -347,7 +347,8 @@ async function consequence(d, report, record, prefix) {
   assert.equal(record.tally.missing.length, prefix === 'robot' ? 0 : 1)
   assert.equal(record.tally.makeup, prefix === 'robot' ? 1 : 0)
   assert.equal(record.tally.today, record.tally.target)
-  assert.equal(record.tally.earned, prefix === 'robot' ? 16 : 15)
+  assert.equal(record.tally.giftBonus, prefix === 'robot' ? 3 : 2)
+  assert.equal(record.tally.earned, prefix === 'robot' ? 19 : 17)
   await sleep(4000)
   await shot(blue, prefix + '-tally')
   if (prefix === 'robot') {

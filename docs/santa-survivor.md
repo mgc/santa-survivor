@@ -236,10 +236,12 @@ The bell freezes the result before the first box opens. The shipment reveal sepa
 |---|---:|
 | Complete day one, even with no output | +1 once |
 | Finish a new toy, including a pickup during emergence | +1 on the day made |
+| Deliver a mechanical robot | +1 on the day delivered |
+| Deliver a game console | +2 on the day delivered |
 | Deliver an extra wrapped gift | +1 on the day delivered |
 | Deliver a gift in Fancy paper or Ribbon | +1 on the day delivered |
 
-A fancy extra earns both bonuses. A stored toy earns its production point once. Wrapping, carrying, normal order credit and Workbench gear add no base points. Four toys made on day two, one extra delivered and two quality finishes earn **4 + 1 + 2 = 7**. The team adds seven to both its run score and spendable bank. Only the bank changes when spending.
+A ribbon-wrapped extra console earns four delivery points. This includes two for the console, one for the ribbon and one for the extra. A stored toy earns its production point once. Wrapping, carrying, normal order credit and Workbench gear add no base points. Four toys made on day two, one extra delivered and two quality finishes earn **4 + 1 + 2 = 7**. The team adds seven to both its run score and spendable bank. Only the bank changes when spending.
 
 After tally on nights 1–4 a positive balance opens **Dream Upgrades**. An empty bank skips directly to morning. Night one always opens after a completed shift. Night four is the last opportunity to spend. Day five still earns points. A wipe during a shift ends it before tally and leaves only previously settled points in the score.
 

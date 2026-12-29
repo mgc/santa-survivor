@@ -11,7 +11,7 @@ import { designs, type Design } from '../game/designs.ts'
 import { difficulties, difficultyRules } from '../game/difficulty.ts'
 import { dist } from '../game/geometry.ts'
 import { stationAt, target } from '../game/interaction.ts'
-import { isToy, itemName, papers } from '../game/items.ts'
+import { fancy, isToy, itemName, papers, products } from '../game/items.ts'
 import { starLit } from '../game/orders.ts'
 import { openingSize } from '../game/planner.ts'
 import type { Elf } from '../game/player.ts'
@@ -488,13 +488,16 @@ export function createHud(
           const done = today.reduce((n, o) => n + o.done, 0),
             total = today.reduce((n, o) => n + o.qty, 0)
           const gift = s.parked.at(-1)
-          toast(
-            !gift?.forDay
-              ? 'Extra delivered · +1 at the bell'
+          if (gift) {
+            const bonus =
+              products[gift.kind].deliveryBonus + Number(!gift.forDay) + Number(fancy(gift))
+            const message = !gift.forDay
+              ? 'Extra delivered'
               : gift.forDay !== s.day
                 ? 'Make up delivered · Dec ' + (gift.forDay + 19)
-                : done + ' of ' + total + ' delivered',
-          )
+                : done + ' of ' + total + ' delivered'
+            toast(message + (bonus ? ' · +' + bonus + ' at the bell' : ''))
+          }
         }
       }
     }

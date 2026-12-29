@@ -10,6 +10,7 @@ import { bearing } from '../src/game/geometry.ts'
 import { tune } from '../src/game/rules.ts'
 import { mill, wrap, bench, tree, chest, patches, wood } from '../src/game/yard.ts'
 import { Trial } from './simulation.ts'
+import { preview } from '../src/client/signs.ts'
 
 function deliver(t: Trial, kind: Product = 'car', paper: Finish = 'basic') {
   const p = t.by('a', tree)
@@ -433,6 +434,7 @@ test('today, oldest matching debt, extras and quality points stay separate and n
     makeup: 2,
     extra: 2,
     fancy: 1,
+    giftBonus: 0,
     award: 0,
     earned: 10,
     bank: 10,
@@ -443,6 +445,50 @@ test('today, oldest matching debt, extras and quality points stay separate and n
   t.unanimous()
   assert(s.orders.filter((o) => o.day === 4).every((o) => o.done === 0))
   assert.equal(s.parked.length, 0)
+})
+
+test('robot and console bonuses stack with extra and fancy points on delivery only', () => {
+  const t = new Trial(),
+    { s } = t
+  s.day = 4
+  s.orders = [
+    { day: 3, kind: 'robot', qty: 1, done: 0 },
+    { day: 4, kind: 'console', qty: 1, done: 0 },
+  ]
+  s.made = 4
+  s.shelf.push({ id: ++s.serial, kind: 'console', wrap: 'fancy' })
+  const robot: Toy = { id: ++s.serial, kind: 'robot', wrap: 'bag' }
+  assert.match(preview(s, robot), /Make up.*Robot \+1/)
+  deliver(t, 'robot', 'bag')
+  deliver(t, 'console', 'ribbon')
+  assert.match(
+    preview(s, { ...robot, kind: 'console', wrap: 'fancy' }),
+    /Extra \+1 · Console \+2 · Fancy \+1/,
+  )
+  deliver(t, 'console', 'fancy')
+  assert.equal(s.score, 0)
+  t.bell()
+  assert.equal(s.tally?.giftBonus, 5)
+  assert.equal(s.tally?.fancy, 2)
+  assert.equal(s.tally?.extra, 1)
+  assert.equal(s.tally?.earned, 12)
+  assert.equal(s.score, 12)
+  assert.equal(s.bank, 12)
+  t.reveal()
+  t.unanimous()
+  s.orders = [{ day: 5, kind: 'console', qty: 1, done: 0 }]
+  t.by('a', chest)
+  t.ok('a', 'take', { id: s.shelf[0].id })
+  t.by('a', tree)
+  t.ok('a', 'e')
+  t.bell()
+  assert.equal(s.tally?.made, 0)
+  assert.equal(s.tally?.giftBonus, 2)
+  assert.equal(s.tally?.earned, 3)
+  t.reveal()
+  assert.equal(s.phase, 'vacation')
+  assert.equal(s.score, 15)
+  assert.equal(s.bank, 15)
 })
 
 test('a shelf parcel earns its production point once and its delivery bonuses on the later day', () => {

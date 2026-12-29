@@ -1,4 +1,4 @@
-import { fancy, productIds, isToy, type Product, type Toy } from './items.ts'
+import { fancy, productIds, products, isToy, type Product, type Toy } from './items.ts'
 import type { Order, Tally, World } from './world.ts'
 
 // Each act of staging chooses exactly one line. No staging action can pay
@@ -66,9 +66,12 @@ export function wispMissing(s: World) {
 export function settle(s: World) {
   const today = s.orders.filter((o) => o.day === s.day)
   const extra = s.parked.filter((t) => !t.forDay).length
-  const bonus = s.parked.filter(fancy).length
+  const wrapped = s.parked.filter(fancy).length
+  // A stored toy earns its production point now and its delivery bonuses
+  // only on the shift when its tag reaches the tree.
+  const giftBonus = s.parked.reduce((sum, t) => sum + products[t.kind].deliveryBonus, 0)
   const award = Number(s.day === 1)
-  const earned = s.made + award + extra + bonus
+  const earned = s.made + award + extra + wrapped + giftBonus
   s.score += earned
   s.bank += earned
   const tally: Tally = {
@@ -78,7 +81,8 @@ export function settle(s: World) {
     target: today.reduce((n, o) => n + o.qty, 0),
     makeup: s.parked.filter((t) => t.forDay && t.forDay !== s.day).length,
     extra,
-    fancy: bonus,
+    fancy: wrapped,
+    giftBonus,
     award,
     earned,
     missing: s.orders.filter((o) => o.done < o.qty).map((o) => ({ ...o })),

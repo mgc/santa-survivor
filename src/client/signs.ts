@@ -132,7 +132,9 @@ export function preview(s: World, t: Toy): string {
         (due.qty - due.done === 1 ? due.kind : products[due.kind].order.toLowerCase())
       : ''
   const credit = line ? ' · ' + (line.done + 1) + ' / ' + line.qty : ''
-  return matchType + credit + (fancy(t) ? ' · Fancy +1' : '') + left
+  const bonus = products[t.kind].deliveryBonus
+  const gift = bonus ? ' · ' + (t.kind === 'robot' ? 'Robot' : 'Console') + ' +' + bonus : ''
+  return matchType + credit + gift + (fancy(t) ? ' · Fancy +1' : '') + left
 }
 export function votes(s: World) {
   const crew = online(s)

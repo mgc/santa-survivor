@@ -97,8 +97,10 @@ export function effects(s: T.Scene) {
       sounds.play('clack', 0.34, pitch * 1.32, side)
       if (points) sounds.play('wisp', 0.36, pitch, side)
     }
-    if (tally.award) lid(tallyCues.award, 0.91, tally.award, -0.46)
     if (tally.day !== 5) {
+      // Advanced designs become available after the first-day award.
+      const bonus = tally.award || tally.giftBonus
+      if (bonus) lid(tallyCues.award, 0.91, bonus, -0.46)
       lid(tallyCues.made, 1.08, tally.made, -0.27)
       lid(tallyCues.extra, 1.28, tally.extra, 0.08)
       lid(tallyCues.fancy, 1.56, tally.fancy, 0.38)

@@ -141,7 +141,12 @@ function orderBook(s: World, p: Elf) {
     (due.length ? lines(due) : '<p class="small">No outstanding work.</p>') +
     '<h3>Extra <small>' +
     count(extra, 'delivery', 'deliveries') +
-    '</small></h3><p class="small">+1 for each extra and +1 for each fancy parcel at the bell.</p>' +
+    '</small></h3><p class="small">Delivery bonuses stack. Each extra or fancy finish adds +1. ' +
+    'Robots add +' +
+    products.robot.deliveryBonus +
+    ' and consoles +' +
+    products.console.deliveryBonus +
+    '.</p>' +
     (isToy(p.hand)
       ? '<div class="tag-preview">' + icon(itemIcon(p.hand)) + preview(s, p.hand) + '</div>'
       : '') +
@@ -199,7 +204,9 @@ function mill(s: World, stock: Stock, n: number, p: Elf) {
         stockText(r.inputs) +
         ' each · ' +
         Math.ceil(workTime(cycle(s, k), s.now, p.quickUntil) / 100) / 10 +
-        's</p>' +
+        's' +
+        (products[k].deliveryBonus ? ' · +' + products[k].deliveryBonus + ' on delivery' : '') +
+        '</p>' +
         '<p class="hasten">' +
         icon(r.tool) +
         ' ' +

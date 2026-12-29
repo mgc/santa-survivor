@@ -53,6 +53,7 @@ export type Tally = {
   makeup: number
   extra: number
   fancy: number
+  giftBonus: number
   award: number
   earned: number
   missing: Order[]
