@@ -1,6 +1,6 @@
 import type { Arrow } from './bow.ts'
 import type { Horse } from './horse.ts'
-import type { Cannon } from './cannon-body.ts'
+import type { BigPresent, Cannon } from './cannon-body.ts'
 import type { Spread } from './shotgun.ts'
 import type { AxeStroke, Timber } from './timber.ts'
 import type { Vec } from './geometry.ts'
@@ -44,7 +44,7 @@ export type Phase =
   'waiting' | 'working' | 'tally' | 'snowflake' | 'siege' | 'vacation' | 'freedom' | 'defeat'
 export type Weather = 'sun' | 'snow' | 'storm' | 'fog'
 export type Order = { day: number; kind: Product; qty: number; done: number }
-export type Delivery = Toy & { forDay: number } // 0 = extra
+export type Delivery = Toy & { forDay: number; present?: number; stageIndex?: number } // 0 = extra
 export type Tally = {
   day: number
   made: number
@@ -53,6 +53,7 @@ export type Tally = {
   makeup: number
   extra: number
   fancy: number
+  bigPresentBonus?: number
   award: number
   earned: number
   missing: Order[]
@@ -274,6 +275,8 @@ export type World = {
   sleds: Sled[]
   horse: Horse | null
   cannon: Cannon | null
+  presents: Record<number, BigPresent>
+  presentCrafts: Record<string, { at: number; round: number; qty: number }>
   enemies: Enemy[]
   crowns: Record<number, Crown>
   corpses: (Corpse | FallenCrow)[]
@@ -326,6 +329,8 @@ export function newWorld(round = 0, difficulty: Difficulty = 'easy'): World {
     sleds: [],
     horse: null,
     cannon: null,
+    presents: {},
+    presentCrafts: {},
     enemies: [],
     crowns: {},
     corpses: [],

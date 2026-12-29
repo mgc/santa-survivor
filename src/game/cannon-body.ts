@@ -1,5 +1,6 @@
 import { clamp, dist, forward, type Vec } from './geometry.ts'
 import { nearbyHole, startSlip, type Velocity } from './ice.ts'
+import type { Toy } from './items.ts'
 import type { Elf } from './player.ts'
 import { elevation } from './terrain.ts'
 import type { World } from './world.ts'
@@ -31,9 +32,10 @@ export type Order = {
   id: number
   round: number
   at: number
-  action: 'grab' | 'leave' | 'lower' | 'fire'
+  action: 'grab' | 'leave' | 'lower' | 'fire' | 'pack' | 'unpack'
+  toy?: number
 }
-export type Cannon = {
+export type CarryRig = {
   parked: Mount
   // Each time the support changes, ignore poses from the previous rig.
   revision: number
@@ -42,10 +44,20 @@ export type Cannon = {
   landing: ({ at: number; crew: string[] } & Drop) | null
   slipped: boolean
   requests: Record<string, Order>
-  readyAt: number
-  shot: Shot | null
   motion: CannonMotion // ephemeral, omitted from the document
 }
+export type Cannon = CarryRig & { readyAt: number; shot: Shot | null }
+export type BigPresent = CarryRig & { id: number; toys: Toy[] }
+export type Load = Cannon | BigPresent
+export const presentCapacity = 4
+export const presentSlots = [1, 4] as const
+export const presentDepth = 0.85 // half the length along the travel axis
+export function carried(s: World | undefined, id: string) {
+  if (!s) return
+  if (s.cannon?.grips[id]) return s.cannon
+  for (const k in s.presents) if (s.presents[k].grips[id]) return s.presents[k]
+}
+
 export const cannonSite: Mount = { x: 42, z: -50.5, yaw: 2.47 }
 export const liftWindow = 1000
 export const reloadMs = 60_000
@@ -64,7 +76,7 @@ export const resting = (at: Mount): CannonMotion => ({
   blocked: false,
   pulls: {},
 })
-export function newCannon(parked: Mount = cannonSite): Cannon {
+export function newRig(parked: Mount): CarryRig {
   return {
     parked: { ...parked },
     revision: 0,
@@ -73,12 +85,13 @@ export function newCannon(parked: Mount = cannonSite): Cannon {
     landing: null,
     slipped: false,
     requests: {},
-    readyAt: 0,
-    shot: null,
     motion: resting(parked),
   }
 }
-export function attached(c: Cannon | null | undefined, id: string) {
+export function newCannon(parked: Mount = cannonSite): Cannon {
+  return { ...newRig(parked), readyAt: 0, shot: null }
+}
+export function attached(c: CarryRig | null | undefined, id: string) {
   return !!c?.grips[id]
 }
 export function offset(m: Mount, across: number, ahead: number) {
@@ -119,16 +132,16 @@ export function bedding(m: Mount) {
   }
 }
 
-export function cannonGap(p: Vec, m: Mount) {
+export function cannonGap(p: Vec, m: Mount, length = halfLength) {
   const f = forward(m.yaw)
   const x = p.x - m.x,
     z = p.z - m.z
-  return Math.max(Math.abs(x * f.z - z * f.x) - halfWidth, Math.abs(x * f.x + z * f.z) - halfLength)
+  return Math.max(Math.abs(x * f.z - z * f.x) - halfWidth, Math.abs(x * f.x + z * f.z) - length)
 }
 
 // Walk around the wood. The deck gun has enough room down either side
 // to approach all three loops without having to climb over the base.
-export function outsideCannon(p: Vec, m: Mount, radius: number) {
+export function outsideCannon(p: Vec, m: Mount, radius: number, length = halfLength) {
   if (dist(p, m) > 2.13 + radius) return
   const f = forward(m.yaw)
   const dx = p.x - m.x,
@@ -136,18 +149,31 @@ export function outsideCannon(p: Vec, m: Mount, radius: number) {
   const x = -dx * f.z + dz * f.x,
     z = dx * f.x + dz * f.z
   const a = halfWidth + radius - Math.abs(x),
-    b = halfLength + radius - Math.abs(z)
+    b = length + radius - Math.abs(z)
   if (a <= 0 || b <= 0) return
   Object.assign(
     p,
     a < b
       ? offset(m, (Math.sign(x) || 1) * (halfWidth + radius), z)
-      : offset(m, x, (Math.sign(z) || 1) * (halfLength + radius)),
+      : offset(m, x, (Math.sign(z) || 1) * (length + radius)),
   )
 }
 
-export function seatCrew(s: World) {
-  const c = s.cannon
+export function outsideLoads(s: World, p: Vec, radius: number) {
+  if (s.cannon) outsideCannon(p, s.cannon.motion, radius)
+  for (const k in s.presents) outsideCannon(p, s.presents[k].motion, radius, presentDepth)
+}
+
+export function loadInWay(s: World, p: Vec, radius: number, except?: Load) {
+  if (s.cannon && s.cannon !== except && cannonGap(p, s.cannon.motion) < radius) return true
+  for (const k in s.presents) {
+    const box = s.presents[k]
+    if (box !== except && cannonGap(p, box.motion, presentDepth) < radius) return true
+  }
+  return false
+}
+
+export function seatCrew(s: World, c: CarryRig | null = s.cannon) {
   if (!c) return
   const m = c.motion
   const place = (id: string, slot: number) => {
@@ -176,7 +202,7 @@ export function fallWithCannon(s: World, p: Elf, drop: Cannon['landing']) {
 }
 
 export const liftHeight = 0.32
-export function liftAmount(c: Cannon, now: number) {
+export function liftAmount(c: CarryRig, now: number) {
   const up = c.liftedAt
   const first = Object.values(c.grips)[0]
   if (up !== null) {

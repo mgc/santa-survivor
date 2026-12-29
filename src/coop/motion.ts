@@ -1,5 +1,5 @@
 import { driver, seatRiders } from '../game/hauling.ts'
-import { attached, seatCrew, type CannonMotion } from '../game/cannon-body.ts'
+import { carried, seatCrew, type CannonMotion } from '../game/cannon-body.ts'
 import { seatHorse, type HorseMotion } from '../game/horse.ts'
 import { icePose } from '../game/ice.ts'
 import { trapped, type Elf } from '../game/player.ts'
@@ -15,6 +15,7 @@ function runner({ id, x, z, vx, vz, yaw, turnRate, gliding }: Sled) {
 type Runner = ReturnType<typeof runner>
 function pose(p: Elf, s: World, sled?: Sled) {
   const now = s.now
+  const load = carried(s, p.id)
   const {
     x,
     y,
@@ -43,7 +44,7 @@ function pose(p: Elf, s: World, sled?: Sled) {
   } = p
   return {
     // Every peer derives the passengers from the same runner transform.
-    ...((p.sled && !p.pushing) || p.horse || attached(s.cannon, p.id)
+    ...((p.sled && !p.pushing) || p.horse || load
       ? {}
       : {
           x: cm(x),
@@ -55,13 +56,14 @@ function pose(p: Elf, s: World, sled?: Sled) {
           face,
         }),
     knockId: p.knock?.id,
-    support: attached(s.cannon, p.id) ? s.cannon!.revision : undefined,
+    support: load?.revision,
+    present: load && 'toys' in load ? load.id : undefined,
     saddle: p.horse ? s.horse?.revision : undefined,
     iceAt: icePose(s, p)?.at,
     trapUntil: p.trap?.until,
     revive: p.revive,
     slip: p.slip ?? undefined,
-    iceSteps: p.iceSteps && !attached(s.cannon, p.id) ? cm(p.iceSteps) : undefined,
+    iceSteps: p.iceSteps && !load ? cm(p.iceSteps) : undefined,
     yaw,
     aim,
     melee,
@@ -106,8 +108,9 @@ export type Motion = {
   tick: number
   time?: number
   pose?: ReturnType<typeof pose>
-  pull?: { revision: number; x: number; z: number }
+  pull?: { present?: number; revision: number; x: number; z: number }
   load?: { revision: number; motion: CannonMotion }
+  presents?: { id: number; revision: number; motion: CannonMotion }[]
   reins?: { revision: number; x: number; z: number; yaw: number }
   horse?: { revision: number; motion: HorseMotion }
   enemies?: ReturnType<typeof enemyPose>[]
@@ -134,6 +137,10 @@ export class MotionStream {
   private early = new Map<number, ReturnType<typeof enemyPose>>()
   private earlyDrivers = new Map<string, { round: number; expires: number; pose: Runner }>()
   private earlyLoad?: { round: number; load: NonNullable<Motion['load']> }
+  private earlyPresents = new Map<
+    number,
+    { round: number; revision: number; motion: CannonMotion }
+  >()
   private nextPull = 0
   private nextReins = 0
   private earlyHorse?: { round: number; horse: NonNullable<Motion['horse']> }
@@ -164,6 +171,15 @@ export class MotionStream {
         }
         this.earlyLoad = undefined
       }
+    }
+    for (const [id, load] of this.earlyPresents) {
+      const box = s.presents[id]
+      if (load.round === s.round && box && load.revision > box.revision) continue
+      if (load.round === s.round && box?.revision === load.revision) {
+        box.motion = load.motion
+        seatCrew(s, box)
+      }
+      this.earlyPresents.delete(id)
     }
     for (const [id, { round, expires, pose }] of this.earlyDrivers) {
       if (
@@ -220,9 +236,15 @@ export class MotionStream {
       }
     }
     const c = s.cannon
-    if (c && !game.coordinator && attached(c, id)) {
+    const rig = carried(s, id)
+    if (rig && !game.coordinator) {
       const pad = game.pads.get(id)!
-      const pull = { revision: c.revision, x: pad.x, z: pad.z }
+      const pull = {
+        revision: rig.revision,
+        ...('toys' in rig && { present: rig.id }),
+        x: pad.x,
+        z: pad.z,
+      }
       // Refresh held controls before the input timeout, including a lost stop.
       if (changed('pull', pull) || s.now >= this.nextPull) {
         m.pull = pull
@@ -233,6 +255,12 @@ export class MotionStream {
       if (c && Object.keys(c.grips).length) {
         const load = { revision: c.revision, motion: c.motion }
         if (changed('load', load)) m.load = load
+      }
+      for (const id in s.presents) {
+        const box = s.presents[id]
+        if (!Object.keys(box.grips).length) continue
+        const load = { id: box.id, revision: box.revision, motion: box.motion }
+        if (changed('present' + id, load)) (m.presents ??= []).push(load)
       }
       if (full) {
         m.time = s.now
@@ -309,20 +337,34 @@ export class MotionStream {
         seatCrew(s)
       } else if (m.load.revision > c.revision) this.earlyLoad = { round: s.round, load: m.load }
     }
-    if (game.coordinator && c && m.pull?.revision === c.revision && attached(c, m.id)) {
+    if (m.id === leader)
+      for (const load of m.presents ?? []) {
+        const box = s.presents[load.id]
+        if (!box) continue
+        if (load.revision === box.revision) {
+          box.motion = load.motion
+          seatCrew(s, box)
+        } else if (load.revision > box.revision)
+          this.earlyPresents.set(load.id, { round: s.round, ...load })
+      }
+    const rig = carried(s, m.id)
+    const boxId = rig && 'toys' in rig ? rig.id : undefined
+    if (game.coordinator && rig && m.pull?.revision === rig.revision && m.pull.present === boxId) {
       const pad = game.pads.get(m.id)
       const { x, z } = m.pull
       if (pad && [x, z].every(Number.isFinite)) Object.assign(pad, { x, z, at: s.now })
     }
     if (
       m.pose &&
-      m.pose.support === (attached(c, m.id) ? c!.revision : undefined) &&
+      m.pose.support === rig?.revision &&
+      m.pose.present === boxId &&
       m.pose.saddle === (p.horse ? h?.revision : undefined) &&
       m.pose.knockId === p.knock?.id &&
       m.pose.trapUntil === p.trap?.until &&
       m.pose.iceAt === icePose(s, p)?.at
     ) {
-      const { driving, knockId, trapUntil, iceAt, slip, iceSteps, support, saddle, ...v } = m.pose
+      const { driving, knockId, trapUntil, iceAt, slip, iceSteps, support, present, saddle, ...v } =
+        m.pose
       Object.assign(p, v)
       // A pose can arrive after the reliable knockout, lift or boarding.
       // An ordinary walking pose also clears the last slip on this peer.

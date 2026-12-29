@@ -38,7 +38,7 @@ export class Farming extends Expedition {
     wish.push('walk', 'shoes', 'swiftMill', 'bigChute')
     // Keep designated simple builds on wood and their chosen paper until
     // the last vote, then try to buy every remaining affordable design.
-    const late: Design[] = ['mechanical', 'electronic', 'ribbon', 'bag', 'fancy']
+    const late: Design[] = ['mechanical', 'electronic', 'ribbon', 'bag', 'fancy', 'bigPresent']
     wish.push(
       ...designIds.filter((k) => (s.day === 4 && method !== 'storeBoth') || !late.includes(k)),
     )
@@ -142,6 +142,7 @@ export function farm(crew: number, method: Method, surplus: number | number[] = 
 // Price comparison uses the former data only in this controlled-clock process.
 // Every purchase still goes through the same dependency, bank and vote checks.
 const oldCosts: Partial<Record<Design, number>> = {
+  bigPresent: 0, // Absent from the earlier upgrade tree.
   swiftMill: 8,
   bigChute: 6,
   scissors: 3,
@@ -189,13 +190,13 @@ function sample() {
       )
     }
   }
-  // Keep total production through day four constant as day two takes more
-  // of the output. The pair ships one extra early to allow for longer trips.
+  // Cover all 184 points by night four. The pair needs one more ribbon
+  // parcel and the six-elf crew needs two to afford Big present.
   const stress = [2, 4, 6].map((crew) =>
     farm(
       crew,
       'ribbon',
-      crew === 2 ? [7, 16, 12, 8] : crew === 4 ? [7, 11, 10, 10] : [7, 10, 8, 5],
+      crew === 2 ? [7, 16, 12, 9] : crew === 4 ? [7, 11, 10, 10] : [7, 11, 8, 6],
     ),
   )
   for (const run of stress) {

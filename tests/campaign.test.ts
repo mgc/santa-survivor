@@ -771,7 +771,7 @@ test('all upgrades cost their listed price regardless of purchase order or refun
     { s } = t
   t.bell()
   t.reveal()
-  assert.equal(treeCost(), 178)
+  assert.equal(treeCost(), 184)
   s.bank = treeCost()
   const sequence: Design[] = [
     'pickaxe',

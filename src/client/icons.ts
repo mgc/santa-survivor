@@ -115,6 +115,12 @@ const arch = ink('M4 28L28 4', wood, 3.1)
 const scroll = path('M17 26H3L19 10H30Z', ivory) + ink('M11 22H18M16 17H23') + paper
 const designs: Record<Design, string> = {
   basic: paper,
+  bigPresent:
+    path('M3 13H29V29H3Z', red) +
+    path('M1 9H31V15H1Z', red) +
+    path('M16 9Q6 -3 5 5Q4 10 16 9Q28 10 27 5Q26 -3 16 9Z', gold) +
+    path('M13 9H19V29H13Z', gold) +
+    ink('M6 22H10M8 20V24M22 22H26M24 20V24', ivory, 1.6),
   fancy: scroll,
   ribbon:
     path('M14 16L7 29L6 23L1 24L8 14Z', red) +

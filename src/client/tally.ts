@@ -61,6 +61,14 @@ function boxes(t: Tally) {
       { id: 'parcel', label: 'Extras delivered', points: t.extra, at: cue.extra, paper: 'ruby' },
       { id: 'ribbon', label: 'Fancy delivered', points: t.fancy, at: cue.fancy, paper: 'mint' },
     )
+    if (t.bigPresentBonus)
+      rows.push({
+        id: 'bigPresent',
+        label: 'Big present · 3×',
+        points: t.bigPresentBonus,
+        at: cue.fancy,
+        paper: 'fir',
+      })
   }
   return rows
 }
@@ -160,6 +168,7 @@ function final(t: Tally, ending: keyof typeof letters) {
     t.extra +
     ' · Fancy +' +
     t.fancy +
+    (t.bigPresentBonus ? ' · Big present +' + t.bigPresentBonus : '') +
     '</span></div>' +
     total(t, true)
   )

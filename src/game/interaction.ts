@@ -22,8 +22,9 @@ import { bearing, dist, type Vec } from './geometry.ts'
 import { canStow, gearNames, isFood, isToy, itemName, ingredients } from './items.ts'
 import { above, cargoSize, nearestSled } from './hauling.ts'
 import { horseTarget, requestHorse } from './horse.ts'
-import { attached } from './cannon-body.ts'
-import { cannonTarget, requestCannon } from './cannon.ts'
+import { attached, carried, presentCapacity } from './cannon-body.ts'
+import { presentTarget } from './big-present.ts'
+import { cannonTarget, requestPresent, requestCannon } from './cannon.ts'
 import { hasBench } from './designs.ts'
 import { aiming, clear, near, free } from './movement.ts'
 import { hurry, collectFold, emerging, fold, takeToy } from './machine.ts'
@@ -80,6 +81,7 @@ export type Target = {
     | 'sled'
     | 'place'
     | 'barrel'
+    | 'present'
     | 'cannon'
     | 'horse'
   action?: 'tame' | 'ride' | 'dismount'
@@ -93,6 +95,7 @@ export type Target = {
   drop?: Drop
   barrel?: Barrel
   fountain?: Defense
+  present?: ReturnType<typeof presentTarget>
   cannon?: ReturnType<typeof cannonTarget>
   sled?: Sled
   elf?: Elf
@@ -104,7 +107,7 @@ const aimScore = (p: Elf, v: Vec) => dist(p, v) - 0.9 * Math.cos(bearing(p, v) -
 const dropScore = (p: Elf, v: Drop) => (dist(p, v) < tune.radius ? 0.66 : aimScore(p, v))
 
 export function stationAt(p: Elf, s: World) {
-  if (attached(s.cannon, p.id)) return
+  if (carried(s, p.id)) return
   if (!live(s) || !p.hp || p.slip || trapped(p, s.now) || p.sled || p.horse || p.on || above(s, p))
     return
   if (indoors(p)) return atCounter(p) ? 'kitchen' : undefined
@@ -451,6 +454,14 @@ function crossThreshold(p: Elf, s: World) {
 export function target(p: Elf, s: World): Target | undefined {
   if (!canInteract(p, s)) return
   if (p.horse) return horseTarget(s, p)
+  const load = carried(s, p.id)
+  if (load && 'toys' in load)
+    return {
+      kind: 'present',
+      label: 'Release',
+      pos: load.motion,
+      present: { box: load, slot: load.grips[p.id].slot },
+    }
   const cannon = cannonTarget(s, p)
   if (cannon && attached(s.cannon, p.id)) {
     return { kind: 'cannon', label: 'Release', pos: s.cannon!.motion, cannon }
@@ -469,7 +480,28 @@ export function target(p: Elf, s: World): Target | undefined {
   }
   if (above(s, p)) return
   const horse = horseTarget(s, p)
-  const other = nearbyTarget(p, s, cannon)
+  let other = nearbyTarget(p, s, cannon)
+  const present = presentTarget(s, p)
+  if (present) {
+    const { box, slot } = present
+    let blocked: string | undefined
+    if (!p.hand) {
+      if (slot < 0) blocked = 'Move to a free side handle'
+    } else if (!isToy(p.hand)) blocked = full
+    else if (p.hand.wrap) blocked = 'Bring a loose toy'
+    else if (box.toys.length === presentCapacity) blocked = 'Big present full'
+    else if (Object.keys(box.grips).length) blocked = 'Set it down to pack'
+    const score = aimScore(p, box.motion) - 0.85
+    if (!other || other.blocked || (!blocked && score < aimScore(p, other.pos))) {
+      other = {
+        kind: 'present',
+        label: p.hand ? 'Pack ' + itemName(p.hand) : 'Lift together',
+        pos: box.motion,
+        present,
+        blocked,
+      }
+    }
+  }
   if (!horse) return other
   if (!other || other.blocked) return horse
   if (horse.blocked) return other
@@ -676,6 +708,14 @@ export function use(p: Elf, s: World, site?: string, paper?: string, coordinator
   }
   if (!q || q.blocked || q.menu) return q?.blocked
   if (q.kind === 'horse' && q.action) return requestHorse(s, p, q.action, coordinator)
+  if (q.present)
+    return requestPresent(
+      s,
+      p,
+      q.present.box,
+      p.hand ? 'pack' : q.present.box.grips[p.id] ? 'leave' : 'grab',
+      coordinator,
+    )
   if (q.kind === 'cannon')
     return requestCannon(
       s,

@@ -1,4 +1,12 @@
-import type { Food, Gear, KitchenSupply, Product, Stock, Tool } from './items.ts'
+import {
+  gearIds,
+  type Food,
+  type Gear,
+  type KitchenSupply,
+  type Product,
+  type Stock,
+  type Tool,
+} from './items.ts'
 import type { Design } from './designs.ts'
 
 export type Cost = Readonly<Partial<Stock>>
@@ -24,7 +32,9 @@ export const meals: Record<Food, FoodRecipe> = {
   bearrito: { cost: { berry: 1 }, extra: 'bearMeat' },
   handJam: { cost: { wisp: 1, berry: 1 } },
 }
-export const crafts: Record<Gear, Cost> = {
+export const benchIds = [...gearIds, 'bigPresent'] as const
+export const crafts: Record<Gear | 'bigPresent', Cost> = {
+  bigPresent: { stick: 8 },
   axe: { stick: 2, stone: 1 },
   pickaxe: { stick: 1, stone: 2 },
   saw: { wood: 1, stone: 2 },

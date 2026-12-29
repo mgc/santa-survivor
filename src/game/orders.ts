@@ -7,11 +7,18 @@ export function match(s: World, kind: Product) {
   const open = s.orders.filter((o) => o.kind === kind && o.done < o.qty)
   return open.find((o) => o.day === s.day) ?? open.sort((a, b) => a.day - b.day)[0]
 }
-export function stage(s: World, t: Toy) {
-  if (!t.wrap || s.phase !== 'working' || s.now >= s.deadline) return false
+export function stage(s: World, t: Toy, present?: number) {
+  if ((!t.wrap && !present) || s.phase !== 'working' || s.now >= s.deadline) return false
   const line = match(s, t.kind)
   if (line) line.done++
-  s.parked.push({ ...t, forDay: line?.day ?? 0 })
+  // When the multiplier is available, the order of hand-ins determines
+  // which toys earn the extra point. Serial numbers reflect production.
+  s.parked.push({
+    ...t,
+    forDay: line?.day ?? 0,
+    ...(s.owned.includes('bigPresent') && { stageIndex: s.parked.length }),
+    ...(present && { present }),
+  })
   s.delivered++
   return true
 }
@@ -38,6 +45,7 @@ export function goods(s: World) {
 export function toysOutsideMill(s: World) {
   return [
     ...s.shelf,
+    ...Object.values(s.presents).flatMap((box) => box.toys),
     s.fold?.toy,
     ...Object.values(s.players).map((p) => p.hand),
     ...s.dropped.map((d) => d.item),
@@ -68,7 +76,13 @@ export function settle(s: World) {
   const extra = s.parked.filter((t) => !t.forDay).length
   const bonus = s.parked.filter(fancy).length
   const award = Number(s.day === 1)
-  const earned = s.made + award + extra + bonus
+  // The original production point may already have settled on an earlier day.
+  // Add two more copies of each packed toy's value, including its extra point.
+  const bigPresentBonus = s.parked.reduce(
+    (total, t) => total + (t.present ? 2 * (1 + Number(!t.forDay)) : 0),
+    0,
+  )
+  const earned = s.made + award + extra + bonus + bigPresentBonus
   s.score += earned
   s.bank += earned
   const tally: Tally = {
@@ -79,6 +93,7 @@ export function settle(s: World) {
     makeup: s.parked.filter((t) => t.forDay && t.forDay !== s.day).length,
     extra,
     fancy: bonus,
+    ...(bigPresentBonus && { bigPresentBonus }),
     award,
     earned,
     missing: s.orders.filter((o) => o.done < o.qty).map((o) => ({ ...o })),

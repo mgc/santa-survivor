@@ -1,5 +1,5 @@
 import { Counter } from '@automerge/automerge'
-import { fallWithCannon, newCannon, resting, seatCrew, type Cannon } from '../game/cannon-body.ts'
+import { fallWithCannon, newCannon, resting, seatCrew, type Load } from '../game/cannon-body.ts'
 import { ingredientIds, type Ingredient } from '../game/items.ts'
 import { newElf, pin, stopAt, type Elf } from '../game/player.ts'
 import { icePose, type IceHole } from '../game/ice.ts'
@@ -64,7 +64,7 @@ function member({
     knock,
   }
 }
-function parkedCannon({ motion, ...record }: Cannon) {
+function parkedLoad<T extends Load>({ motion, ...record }: T) {
   return record
 }
 function parkedHorse({ motion, ...record }: Horse) {
@@ -84,6 +84,7 @@ function shared(s: World) {
     sleds,
     horse,
     cannon,
+    presents,
     barrels,
     deadline,
     orders,
@@ -101,7 +102,8 @@ function shared(s: World) {
     }
   return {
     ...fields,
-    cannon: cannon && parkedCannon(cannon),
+    cannon: cannon && parkedLoad(cannon),
+    presents: Object.fromEntries(Object.values(presents).map((box) => [box.id, parkedLoad(box)])),
     horse: horse && parkedHorse(horse),
     deadline: s.drill ? 0 : deadline,
     orders: lines,
@@ -362,10 +364,14 @@ export class Projection {
       edits.push((doc) => {
         doc.world.arrows = next.arrows
         doc.world.cannon = next.cannon
+        doc.world.presents = next.presents
+        doc.world.presentCrafts = next.presentCrafts
         doc.world.horse = next.horse
       })
       this.previous.arrows = next.arrows
       this.previous.cannon = next.cannon
+      this.previous.presents = next.presents
+      this.previous.presentCrafts = next.presentCrafts
       this.previous.horse = next.horse
     }
     // A practice retry reuses the branch IDs. Give the new flock its
@@ -472,6 +478,12 @@ export class Projection {
         if (exit && w.players[victim]) w.players[victim].iceExit = exit
       }
     }
+    // A snatch or a slap can race the coordinator packing that same
+    // serial. The boxed copy wins, including after the crew hands it in.
+    const packed = new Set<number>()
+    for (const box of Object.values(w.presents ?? {}))
+      for (const toy of box.toys) packed.add(toy.id)
+    for (const toy of Object.values(w.parked)) if (toy.present) packed.add(toy.id)
     const players: World['players'] = {}
     for (const q of Object.values(w.players)) {
       // Rooms saved before fountains have no drink timestamp.
@@ -499,6 +511,11 @@ export class Projection {
       if (s.cannon?.grips[p.id] && !w.cannon?.grips[p.id]) p.iceSteps = 0
       if (!reset && w.cannon && w.cannon.revision !== s.cannon?.revision)
         fallWithCannon(s, p, w.cannon.landing)
+      for (const box of Object.values(s.presents))
+        if (box.grips[p.id] && !w.presents?.[box.id]?.grips[p.id]) p.iceSteps = 0
+      for (const box of Object.values(w.presents ?? {}))
+        if (!reset && box.revision !== s.presents[box.id]?.revision)
+          fallWithCannon(s, p, box.landing)
       const spot = icePose(w, q)
       if (spot && (first || spot.at !== icePose(s, p)?.at)) stopAt(p, spot)
       if (q.knock && p.knock?.id !== q.knock.id)
@@ -510,7 +527,7 @@ export class Projection {
         p.slip = null
         p.iceSteps = 0
       }
-      if (p.hand && doc.owners[p.hand.id] !== p.id) p.hand = null
+      if (p.hand && (packed.has(p.hand.id) || doc.owners[p.hand.id] !== p.id)) p.hand = null
       p.pack = p.pack.map((v) => (v && doc.owners[v.id] === p.id ? v : null))
       players[q.id] = p
     }
@@ -552,7 +569,11 @@ export class Projection {
     }
     const barrels = w.barrels.map((b) => ({ x: 0, z: 0, ...b }))
     for (const k of ingredientIds) s.stock[k] = Math.max(0, doc.stock[k].value)
-    const parked = Object.values(w.parked).sort((a, b) => a.id - b.id)
+    // Resolve concurrent hand-ins at the same position by serial, keeping
+    // earlier deliveries ahead of later ones even after a coordinator change.
+    const parked = Object.values(w.parked).sort(
+      (a, b) => (a.stageIndex ?? 0) - (b.stageIndex ?? 0) || a.id - b.id,
+    )
     // An unrelated stock edit must never rewind a moving load to the fen.
     // On release the durable parked pose takes priority over old packets.
     const cannon = w.cannon
@@ -564,6 +585,12 @@ export class Projection {
               : resting(w.cannon.parked),
         }
       : null
+    const presents: World['presents'] = {}
+    for (const box of Object.values(w.presents ?? {})) {
+      const prev = s.presents[box.id]
+      const motion = !reset && prev?.revision === box.revision ? prev.motion : resting(box.parked)
+      presents[box.id] = { ...box, motion }
+    }
     const horse = w.horse
       ? {
           ...w.horse,
@@ -577,13 +604,28 @@ export class Projection {
       horse.motion.mode = 'ride'
       horse.motion.until = 0
     }
-    Object.assign(s, w, { players, barrels, sleds: s.sleds, enemies, now, parked, cannon, horse })
+    Object.assign(s, w, {
+      players,
+      barrels,
+      sleds: s.sleds,
+      enemies,
+      now,
+      parked,
+      cannon,
+      horse,
+      presents,
+      presentCrafts: w.presentCrafts ?? {},
+    })
     // Rooms created before archery or tree felling can lack these collections.
     s.arrows = w.arrows ?? {}
     s.crowns = w.crowns ?? {}
     s.timber = w.timber ?? {}
     s.axeStrokes = w.axeStrokes ?? {}
     readSleds(s, w.sleds, doc.placed)
+    if (packed.size) {
+      s.shelf = s.shelf.filter((item) => !packed.has(item.id))
+      for (const v of s.sleds) v.cargo = v.cargo.filter((item) => !packed.has(item.id))
+    }
     seatHorse(s)
     // Automerge preserves causal insertion order. If the last piece was
     // struck twice, every peer keeps the same drop, including late joiners.
@@ -607,7 +649,7 @@ export class Projection {
       d.item.kind === 'hotdog' ||
       d.item.kind === 'bearrito' ||
       d.item.kind === 'iceCream'
-    if (excess.size || w.dropped.some(serving)) {
+    if (packed.size || excess.size || w.dropped.some(serving)) {
       const claimed = new Set([...s.shelf, ...s.sleds.flatMap((v) => v.cargo)].map((v) => v.id))
       s.dropped = w.dropped.filter((d, i) => {
         const id = d.item.id
@@ -616,7 +658,7 @@ export class Projection {
             claimed.add(id)
             return true
           }
-        } else if (!excess.has(id)) return true
+        } else if (!excess.has(id) && !packed.has(id)) return true
         this.excessDrops.unshift(i)
         return false
       })
@@ -624,7 +666,7 @@ export class Projection {
     // A pickup and a timed completion edit different properties. Prefer
     // the serial that has already left the mill, even if it has since been
     // wrapped or delivered. Preserve the order of unrelated chute entries.
-    if (s.fold && w.parked[s.fold.toy.id]) s.fold = null
+    if (s.fold && (w.parked[s.fold.toy.id] || packed.has(s.fold.toy.id))) s.fold = null
     this.excessOutput = []
     if (s.mill.running || s.mill.output.length) {
       const seen = new Set([...parked, ...toysOutsideMill(s)].map((t) => t.id))
@@ -666,6 +708,7 @@ export class Projection {
     syncStacks(s)
     syncBarrels(s)
     seatCrew(s)
+    for (const box of Object.values(presents)) seatCrew(s, box)
     game.resumeCalendar(doc.calendar.frozenAt, doc.calendar.waveAt)
     this.remember(game)
     if (w.cannon === undefined && game.coordinator && !s.drill && s.phase !== 'waiting')
@@ -685,11 +728,19 @@ export class Projection {
       this.previous.made = w.made
     }
     if (w.fold && !s.fold) this.previous.fold = w.fold
+    if (packed.size) {
+      this.previous.shelf = w.shelf
+      for (const q of Object.values(w.players))
+        if (q.hand && packed.has(q.hand.id)) this.previous.players[q.id].hand = q.hand
+      for (const id of packed) if (doc.owners[id]) this.owners[id] = doc.owners[id]
+    }
     // Create missing maps before diffing individual cuts in an older room.
     if (!storedHoles) {
       this.previous.iceHoles = storedHoles
       for (const q of Object.values(this.previous.players)) q.iceExit = null
     }
+    if (!w.presents) this.previous.presents = w.presents
+    if (!w.presentCrafts) this.previous.presentCrafts = w.presentCrafts
     if (!w.timber) this.previous.timber = w.timber
     if (!w.crowns) this.previous.crowns = w.crowns
     if (!w.axeStrokes) this.previous.axeStrokes = w.axeStrokes

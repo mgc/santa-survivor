@@ -12,6 +12,7 @@ import { dist } from '../game/geometry.ts'
 import { stationAt, target } from '../game/interaction.ts'
 import { isToy, itemName, papers } from '../game/items.ts'
 import { starLit } from '../game/orders.ts'
+import { presentCapacity } from '../game/cannon-body.ts'
 import { openingSize } from '../game/planner.ts'
 import type { Elf } from '../game/player.ts'
 import { crownFor, ended, live, online, type World } from '../game/world.ts'
@@ -450,6 +451,25 @@ export function createHud(
       }
       if (live(s) && s.round === previous.round) {
         const before = previous.players[p.id]
+        const boxes = Object.values(s.presents)
+        const previousBoxes = previous.presents
+        if (boxes.some((b) => !previousBoxes[b.id]))
+          toast('Big present outside the Workbench · Pack 4 loose toys')
+        const packed = before?.hand
+        if (
+          boxes.some(
+            (b) =>
+              b.toys.length === presentCapacity &&
+              previousBoxes[b.id]?.toys.length < presentCapacity,
+          )
+        )
+          toast('Big present full · Lift together on opposite sides')
+        else if (
+          isToy(packed) &&
+          !p.hand &&
+          boxes.some((b) => b.toys.some((toy) => toy.id === packed.id))
+        )
+          toast(itemName(packed) + ' packed in the big present')
         if (crownFor(s, p) && !crownFor(previous, p)) toast('The bear’s crown is yours!')
         if (before?.hp === 0 && p.hp > 0) toast('Revived · Half health')
         if (
@@ -461,12 +481,26 @@ export function createHud(
         )
           toast(
             itemName(p.hand) +
-              (p.hand.wrap ? ' · Deliver under the tree' : ' · Take to the wrapping table'),
+              (p.hand.wrap
+                ? ' · Deliver under the tree'
+                : boxes.some((b) => b.toys.length < presentCapacity)
+                  ? ' · Pack in the big present or wrap'
+                  : ' · Take to the wrapping table'),
           )
         // An early pickup can complete production with the chute empty.
         if (s.made > previous.made && s.mill.output.length && !learning(s))
           toast('Toy ready at the chute')
-        if (s.delivered > previous.delivered && learning(s) && !starLit(previous) && starLit(s)) {
+        if (
+          s.delivered > previous.delivered &&
+          s.parked.some((t) => t.present && previousBoxes[t.present])
+        ) {
+          toast('Big present delivered · 4 toys at 3× value')
+        } else if (
+          s.delivered > previous.delivered &&
+          learning(s) &&
+          !starLit(previous) &&
+          starLit(s)
+        ) {
           // Only the required gifts count. An unmatched parcel earns a
           // bonus and never triggers or repeats the celebration.
           note.hidden = true

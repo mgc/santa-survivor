@@ -1,4 +1,4 @@
-import { gearIds, gearNames, papers, type Finish, type Gear } from './items.ts'
+import { gearNames, papers, type Finish, type Gear } from './items.ts'
 import type { Elf } from './player.ts'
 import type { World } from './world.ts'
 import { tune } from './rules.ts'
@@ -7,6 +7,7 @@ export type Family = 'Wrapping' | 'Toys' | 'Tools' | 'Weapons' | 'Defenses' | 'M
 export type Design =
   | Finish
   | Gear
+  | 'bigPresent'
   | 'wooden'
   | 'mechanical'
   | 'electronic'
@@ -53,6 +54,14 @@ export const designs: Record<Design, Plan> = {
   fancy: paper('fancy', 4, 'Earn +1 per fancy parcel delivered.', 'basic'),
   ribbon: paper('ribbon', 5, 'Earn +1 per ribbon parcel with a quicker fold.', 'basic'),
   bag: paper('bag', 3, 'Finish a parcel in under one second. No quality bonus.', 'basic'),
+  bigPresent: {
+    family: 'Wrapping',
+    name: 'Big present',
+    price: 6,
+    effect: 'Pack 4 loose toys. Carry it under the tree with a friend for 3× their value.',
+    requires: ['basic'],
+    station: 'bench',
+  },
   wooden: toy('Wooden toys', 0, 'Make cars, trains and pine birds.'),
   mechanical: toy(
     'Mechanical toys',
@@ -148,7 +157,7 @@ export const designs: Record<Design, Plan> = {
 }
 export const designIds = Object.keys(designs) as Design[]
 export function hasBench(s: World) {
-  return s.owned.some((id) => gearIds.some((k) => k === id))
+  return s.owned.some((id) => designs[id]?.station === 'bench')
 }
 export function known(s: World, d: Design) {
   return s.owned.includes(d) || Object.hasOwn(s.chosen, d)

@@ -2,6 +2,7 @@ import { indoors, yardYaw } from './game/interior.ts'
 import { neutralAngle, minAngle, maxAngle } from './game/bow.ts'
 import { Anticipation, practice } from './client/duel.ts'
 import { combatNear, practiceKits, trials } from './game/duel.ts'
+import { carried } from './game/cannon-body.ts'
 import * as T from 'three'
 import { Session } from './coop/session.ts'
 import { reservationSeconds } from './coop/reopen.ts'
@@ -819,12 +820,11 @@ function snapshot(s: World) {
   }
   // Opposite handles are usually approached from opposite directions. Give
   // the crew a common "forward" just once, then leave everyone's look free.
-  const c = s.cannon
+  const c = carried(s, me.id)
   if (me.horse && s.horse) {
     if (!prev?.players[me.id]?.horse) turnToLoad = diff(s.horse.motion.yaw, follow.yaw)
-  } else if (c?.grips[me.id] && c.liftedAt !== null) {
-    if (!prev?.cannon?.grips[me.id] || prev.cannon.liftedAt === null)
-      turnToLoad = diff(c.motion.yaw, follow.yaw)
+  } else if (c && c.liftedAt !== null) {
+    if (carried(prev, me.id)?.liftedAt !== c.liftedAt) turnToLoad = diff(c.motion.yaw, follow.yaw)
   } else turnToLoad = 0
   prediction.reconcile(me, s)
 }

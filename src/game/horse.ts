@@ -1,4 +1,4 @@
-import { attached, offset, outsideCannon, type Mount } from './cannon-body.ts'
+import { carried, offset, outsideLoads, type Mount } from './cannon-body.ts'
 import { clearLanding, spillRider } from './drops.ts'
 import { angle, bearing, clamp, diff, dist, forward, type Vec } from './geometry.ts'
 import { accelerate, ice, nearbyHole, onIce, type Velocity } from './ice.ts'
@@ -185,7 +185,7 @@ export function horseTarget(s: World, p: Elf) {
     p.vy ||
     p.revive ||
     p.slip ||
-    attached(s.cannon, p.id) ||
+    carried(s, p.id) ||
     !p.hp ||
     !p.connected ||
     trapped(p, s.now) ||
@@ -314,7 +314,7 @@ function move(s: World, h: Horse) {
     const q = offset(next, 0, ahead)
     const at = { ...q }
     resolve(at, radius, s)
-    if (s.cannon) outsideCannon(at, s.cannon.motion, radius)
+    outsideLoads(s, at, radius)
     const repel = (body: Vec, r: number) => {
       const d = dist(at, body)
       if (d < r) {

@@ -1,6 +1,6 @@
 import { random } from '../random.ts'
 import { bearing, dist, forward, type Vec } from './geometry.ts'
-import { cannonGap, offset } from './cannon-body.ts'
+import { loadInWay, offset } from './cannon-body.ts'
 import { ice, nearbyHole } from './ice.ts'
 import { canStow, isFood, isToy, type Item } from './items.ts'
 import { clear, free, resolve } from './movement.ts'
@@ -247,7 +247,7 @@ export function clearLanding(s: World, q: Vec, r: number) {
   const hole = nearbyHole(s, q)
   return (
     (!hole || dist(q, hole) > ice.holeRadius + r) &&
-    (!s.cannon || cannonGap(q, s.cannon.motion) > r) &&
+    !loadInWay(s, q, r) &&
     s.sleds.every((v) => dist(q, v) > 0.8 + r) &&
     s.barrels.every((b) => b.carrier || dist(q, b) > 0.47 + r)
   )

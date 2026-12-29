@@ -1,3 +1,5 @@
+import { presentSpots, spawnPresent } from './big-present.ts'
+import { carried } from './cannon-body.ts'
 import { atCounter, kitchen } from './interior.ts'
 import {
   ingredientIds,
@@ -5,7 +7,6 @@ import {
   products,
   isToy,
   papers,
-  gearIds,
   isFood,
   foods,
   type Food,
@@ -18,7 +19,7 @@ import {
   type Stock,
   type Finish,
 } from './items.ts'
-import { recipes, crafts, meals, type Cost } from './recipes.ts'
+import { benchIds, recipes, crafts, meals, type Cost } from './recipes.ts'
 import { latestPaper } from './designs.ts'
 import { markUse, type Elf } from './player.ts'
 import type { World } from './world.ts'
@@ -233,8 +234,9 @@ export function craft(
   choice?: string,
   qty = 1,
   station: 'bench' | 'kitchen' = 'bench',
+  coordinator = true,
 ) {
-  const designs = station === 'kitchen' ? foods : gearIds
+  const designs = station === 'kitchen' ? foods : benchIds
   const kind = designs.find((k) => k === choice)
   if (!kind) return 'Choose a design'
   if (!Number.isSafeInteger(qty) || qty < 1 || qty > tune.queue) return 'Choose 1–' + tune.queue
@@ -255,6 +257,20 @@ export function craft(
     if (!s.owned.includes(kind)) return 'Design not learned'
     const { stock, carriers } = stationSupplies(s, 'bench', p)
     if (!covers(stock, crafts[kind], qty)) return 'Need ' + shortage(stock, crafts[kind], qty)
+    if (kind === 'bigPresent') {
+      if (s.phase !== 'working' || s.now >= s.deadline) return 'Collection is closed'
+      const spots = presentSpots(s, qty)
+      if (!spots) return 'Clear space outside the Workbench'
+      // Allocate ground space and spend the pooled sticks on a single peer.
+      if (!coordinator) {
+        s.presentCrafts[p.id] ??= { at: s.now, round: s.round, qty }
+        return
+      }
+      spend(s, crafts[kind], carriers, qty)
+      for (const spot of spots) spawnPresent(s, spot)
+      markUse(p, s.now, 'handle')
+      return
+    }
     spend(s, crafts[kind], carriers, qty)
   }
   for (let i = 0; i < qty; i++) {
@@ -265,6 +281,22 @@ export function craft(
   }
   const cold = kind === 'popsicle' || kind === 'iceCream'
   markUse(p, s.now, isFood(kind) ? (cold ? 'freeze' : 'cook') : 'handle')
+}
+
+export function settlePresentCrafts(s: World) {
+  for (const id in s.presentCrafts) {
+    const request = s.presentCrafts[id],
+      p = s.players[id]
+    delete s.presentCrafts[id]
+    if (
+      request.round === s.round &&
+      Math.abs(s.now - request.at) <= 1900 &&
+      p &&
+      !carried(s, id) &&
+      atStation(s, p, 'bench')
+    )
+      craft(s, p, 'bigPresent', request.qty)
+  }
 }
 
 // Only the portion of a job inside the ice cream window runs at double

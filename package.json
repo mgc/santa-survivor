@@ -94,6 +94,7 @@
     "test:fountain": "bash scripts/browser.sh fountain",
     "test:stains": "bash scripts/browser.sh stains",
     "test:powder": "bash scripts/browser.sh powder",
+    "test:big-present": "bash scripts/browser.sh big-present",
     "test:cannon": "node tests/cannon-relay.ts && bash scripts/browser.sh cannon",
     "record:cannon": "CAPTURE_CREW=1 EVIDENCE_DIR=.work/cannon-reel bash scripts/browser.sh cannon && node tests/cannon-film.mjs",
     "test:ice": "bash scripts/browser.sh ice",

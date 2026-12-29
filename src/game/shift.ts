@@ -1,6 +1,13 @@
 import { indoors } from './interior.ts'
-import { attached, newCannon, seatCrew } from './cannon-body.ts'
-import { letGo, moveCannon, requestCannon, resetCannon, settleCannon } from './cannon.ts'
+import { carried, newCannon, seatCrew } from './cannon-body.ts'
+import {
+  letGo,
+  moveLoad,
+  requestCannon,
+  requestPresent,
+  resetLoads,
+  settleLoads,
+} from './cannon.ts'
 import { advanceCannonball } from './cannon-fire.ts'
 import {
   bufferTime,
@@ -19,11 +26,21 @@ import { Felling } from './felling.ts'
 import { breakIce } from './ice-rescue.ts'
 import { ice, occupiedHole } from './ice.ts'
 import { angle, clamp, diff } from './geometry.ts'
-import { settleDrink, stationAt, updateRevive, use } from './interaction.ts'
+import { settleDrink, stationAt, target, updateRevive, use } from './interaction.ts'
 import { above, board, lift, lower, moveSleds, release, syncStacks } from './hauling.ts'
 import { moveHorse, newHorse, requestHorse, resetHorse, seatHorse, settleHorse } from './horse.ts'
 import { limitBundle } from './drops.ts'
-import { boost, cancel, craft, pauseJobs, finishJobs, fold, queue, start } from './machine.ts'
+import {
+  boost,
+  cancel,
+  craft,
+  settlePresentCrafts,
+  pauseJobs,
+  finishJobs,
+  fold,
+  queue,
+  start,
+} from './machine.ts'
 import { syncBarrels, drop, equip, recover, releaseHand, snatch, store, take } from './inventory.ts'
 import { edit, commit, refundInvalidChoices } from './designs.ts'
 import { isDifficulty, type Difficulty } from './difficulty.ts'
@@ -173,7 +190,7 @@ export class Shift {
     s.grenades.length = 0
     s.snowballs.length = 0
     s.arrows = {}
-    resetCannon(s)
+    resetLoads(s)
     resetHorse(s)
     this.arrowTimes.clear()
     s.phase = name
@@ -389,7 +406,10 @@ export class Shift {
     if (this.coordinator && s.cannon) {
       advanceCannonball(s, this.sweptAt)
       this.sweptAt = now
-      if (s.phase !== 'working' || now < s.deadline) settleCannon(s)
+    }
+    if (this.coordinator && (s.phase !== 'working' || now < s.deadline)) {
+      settlePresentCrafts(s)
+      settleLoads(s)
     }
     if (this.coordinator) advanceArrows(s, this.arrowTimes)
     if (this.coordinator) this.felling.advance(s, s.phase === 'working' && now >= s.deadline)
@@ -591,7 +611,7 @@ export class Shift {
   }
   private action(p: Elf, u: Pad, m: Action): string | undefined {
     const s = this.s
-    const c = s.cannon
+    const c = carried(s, p.id)
     if (s.horse?.requests[p.id]?.action === 'tame') return
     if (p.horse) {
       if (m.key === 'e') return requestHorse(s, p, 'dismount', this.coordinator)
@@ -599,11 +619,17 @@ export class Shift {
         return requestHorse(s, p, 'spur', this.coordinator)
       if (m.key === 'push' || m.key === 'ride' || m.key === 'lift') return
     }
-    if (c && attached(c, p.id)) {
+    if (c && 'toys' in c) {
+      if (m.key === 'x' || m.key === 'e')
+        return requestPresent(s, p, c, m.key === 'x' ? 'lower' : 'leave', this.coordinator)
+      return
+    }
+    if (c) {
       if (m.key === 'x') return requestCannon(s, p, 'lower', this.coordinator)
       if (m.key === 'e') return requestCannon(s, p, 'leave', this.coordinator)
       return
     }
+    if (s.presentCrafts[p.id] || Object.values(s.presents).some((box) => box.requests[p.id])) return
     if (indoors(p) && !['e', 'x', 'equip', 'snatch', 'craft', 'jump'].includes(m.key)) return
     switch (m.key) {
       case 'draw':
@@ -667,8 +693,12 @@ export class Shift {
       case 'ride':
       case 'push':
         return board(s, p, m.key === 'push')
-      case 'snatch':
+      case 'snatch': {
+        const box = !p.hand && target(p, s)?.present?.box
+        if (box && box.toys.length && !Object.keys(box.grips).length)
+          return requestPresent(s, p, box, 'unpack', this.coordinator)
         return snatch(s, p)
+      }
       case 'equip':
         if (above(s, p)) return 'Lower your teammate before equipping'
         return equip(p, m.qty)
@@ -702,7 +732,7 @@ export class Shift {
       return error
     }
     if ((station === 'bench' || station === 'kitchen') && m.key === 'craft')
-      return work(craft(s, p, m.choice, m.qty, station))
+      return work(craft(s, p, m.choice, m.qty, station, this.coordinator))
     if (s.phase === 'siege') return 'Collection is closed'
     if (station === 'mill') {
       if (m.key === 'queue') return work(queue(s, m.choice, m.qty, p))
@@ -736,8 +766,13 @@ export class Shift {
       if (p.drawing) trackCrow(s, p)
     }
     if (s.cannon) {
-      if (this.coordinator) moveCannon(s, this.pads)
+      if (this.coordinator) moveLoad(s, s.cannon, this.pads)
       seatCrew(s)
+    }
+    for (const k in s.presents) {
+      const box = s.presents[k]
+      if (this.coordinator) moveLoad(s, box, this.pads)
+      seatCrew(s, box)
     }
     if (s.horse) {
       if (this.coordinator) {
@@ -763,7 +798,7 @@ export class Shift {
     if (!this.coordinator) return
     this.flock.update(s)
     this.battle.update(s, !!this.localSeat)
-    if (s.cannon) settleCannon(s)
+    settleLoads(s)
     if (s.flashes.length > tune.maxFlashes) s.flashes = s.flashes.slice(-tune.maxFlashes)
     this.outcome()
   }

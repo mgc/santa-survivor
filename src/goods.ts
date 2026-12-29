@@ -1,4 +1,5 @@
 import { bedside, cabinElfScale, indoors } from './game/interior.ts'
+import { presentView } from './present-view.ts'
 import { recorderGeometry } from './recorder.ts'
 import { fountainArt } from './fountain.ts'
 import * as T from 'three'
@@ -86,6 +87,7 @@ function tag(text: string) {
 }
 
 export function goods(scene: T.Scene, m: Models, eye?: Vec) {
+  const presents = presentView(scene, m)
   const recorder = recorderGeometry()
   let cocoa: ReturnType<typeof fountainArt> | undefined
   const fountain = () => (cocoa ??= fountainArt(m))
@@ -548,6 +550,7 @@ export function goods(scene: T.Scene, m: Models, eye?: Vec) {
       const g = views.get(id)
       return g?.visible && g.name === 'runner' ? g : undefined
     },
+    grip: presents.grip,
     begin() {
       views.forEach((o) => (o.visible = false))
       shadows.forEach((o) => (o.visible = false))
@@ -571,23 +574,27 @@ export function goods(scene: T.Scene, m: Models, eye?: Vec) {
       unloading(now)
       defenses(s, now, eye ?? me)
       previewPlacement(s, me)
-      s.parked.slice(-45).forEach((parcel, i) => {
-        const a = ((i % 15) * Math.PI * 2) / 15 + 0.26 * Math.floor(i / 15)
-        const radius = 2.008 + 0.171 * Math.cos(i * 19)
-        const x = tree.x + radius * Math.sin(a),
-          z = tree.z + radius * Math.cos(a)
-        const o = show(
-          parcel,
-          scene,
-          x,
-          snowHeight(x, z) + 0.006 + 0.573 * Math.floor(i / 15),
-          z,
-          1.092,
-          a,
-        )
-        delivered(parcel.id, o.position)
-        shadow(parcel.id, x, 0, z)
-      })
+      presents.update(s, me, now, dt, delivered, show)
+      s.parked
+        .filter((t) => !t.present)
+        .slice(-45)
+        .forEach((parcel, i) => {
+          const a = ((i % 15) * Math.PI * 2) / 15 + 0.26 * Math.floor(i / 15)
+          const radius = 2.008 + 0.171 * Math.cos(i * 19)
+          const x = tree.x + radius * Math.sin(a),
+            z = tree.z + radius * Math.cos(a)
+          const o = show(
+            parcel,
+            scene,
+            x,
+            snowHeight(x, z) + 0.006 + 0.573 * Math.floor(i / 15),
+            z,
+            1.092,
+            a,
+          )
+          delivered(parcel.id, o.position)
+          shadow(parcel.id, x, 0, z)
+        })
     },
     finish() {
       for (const [id, o] of views)
@@ -627,7 +634,7 @@ export function marker(scene: T.Scene) {
   group.add(ring)
   const points = Array.from({ length: 7 }, () => glow(group, 0, 0, 0, 0.27, 0xffd439, 1))
   group.visible = false
-  return (now: number, dest?: Vec) => {
+  return (now: number, dest?: Vec & { radius?: number }) => {
     group.visible = !!dest
     if (!dest) return
     const { x, z } = dest
@@ -637,7 +644,8 @@ export function marker(scene: T.Scene) {
     mat.opacity = 0.69 + pulse * 0.3
     gold.opacity = 0.67 + pulse * 0.26
     const r = dist(tree, dest) < 0.005 ? 2.45 : dist(wrap, dest) < 0.005 ? 1.78 : 1.19
-    group.scale.set(r * (1 + 0.074 * pulse), 1, r * (1 + 0.074 * pulse))
+    const size = dest.radius ?? r * (1 + 0.074 * pulse)
+    group.scale.set(size, 1, size)
     points.forEach((p, i) => {
       const a = i * 2.228 + phase * 0.29
       const f = (phase * 0.21 + i * 0.147) % 1
