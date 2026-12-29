@@ -8,11 +8,11 @@ Santa Survivor is a cooperative browser game for up to ten players. Play as an e
 
 Miss an order and it rolls over to the next day. Finish everything by Christmas Eve and your crew earns a vacation. Otherwise, you’ll have to defend the workshop from Santa himself.
 
-[Play Santa Survivor](https://santa.horse/) · [Watch extended gameplay](https://youtu.be/EZyBy_Z9c8E) · [Read the guide to playing, building, and hosting the game](docs/README.md)
+[Play Santa Survivor](https://santa.horse/)
 
-The [character lab](docs/characters.md) shows how the elves react to each other, the workshop and nearby enemies. [Try the offline comparison](evidence/characters/index.html), [watch the room fill](evidence/characters/waiting.mp4), or [review the benchmarks](characters/README.md#performance). The hosted game is a separate release.
+[Watch extended gameplay](https://youtu.be/EZyBy_Z9c8E) 
 
-The [graphics lab](docs/graphics.md) explains the winter lighting, materials and reflections. [Compare 14 scenes](evidence/graphics/index.html) or [look inside the workshop](evidence/graphics/frames/mill-after.webp). After cloning, open `evidence/graphics/index.html` in a browser for the interactive viewer. It works offline without a build.
+[Read the guide to playing, building, and hosting the game](docs/README.md)
 
 ## License
 
