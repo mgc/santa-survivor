@@ -9,7 +9,8 @@ import { Pursuit } from './navigation.ts'
 import { accelerate, ice, onIce, type Velocity } from './ice.ts'
 import { hearsRecorder, pin, recorderLure, trapped, type Elf } from './player.ts'
 import { tune } from './rules.ts'
-import { difficultyRules, enemyDamage, gatePackSize } from './difficulty.ts'
+import { reinforcements, rulesFor, santaStats } from './tuning.ts'
+import { enemyDamage, gatePackSize } from './difficulty.ts'
 import { deck, east, inSquare, lane, spawn, west } from './yard.ts'
 import { online, type World, type Enemy, type EnemyKind, type Defense } from './world.ts'
 
@@ -23,13 +24,13 @@ export const creature = {
   bear: { hp: 144, speed: 3.05, reach: 2.3, windup: 1150, recover: 1450, radius: 2.58, damage: 52 },
   minion: { hp: 48, speed: 3.55, reach: 1.7, windup: 480, recover: 700, radius: 1.7, damage: 24 },
   santa: {
-    hp: 3836, // Two elves need 60 shotgun hits to force a retreat.
+    hp: tune.santaPair,
     speed: 2.72,
     reach: 3.22,
     windup: 1050 / santaTempo,
     recover: 1170 / santaTempo,
     radius: 3.1,
-    damage: 100,
+    damage: tune.santaDamage,
     structureDamage: 88,
   },
 } as const
@@ -72,14 +73,6 @@ export function cancelAttacks(s: World) {
 
 const crewSize = (s: World) => s.dayCrew || online(s).length
 
-function santaHealth(s: World) {
-  const crew = crewSize(s)
-  if (crew < 2) return 2970 // One elf left at dawn.
-  // At 16% retreat each additional elf adds 15 shotgun hits on Hard,
-  // ten on Easy and Medium. Use the same dawn roster as the order.
-  return creature.santa.hp + (crew - 2) * (s.difficulty === 'hard' ? 964 : 643)
-}
-
 export function spawnEnemy(s: World, kind: EnemyKind, pos: Vec, delay = 1700) {
   const radius = bodyRadius(kind)
   const spot = { x: pos.x, z: pos.z }
@@ -90,7 +83,7 @@ export function spawnEnemy(s: World, kind: EnemyKind, pos: Vec, delay = 1700) {
     spot.x = pos.x + f.x * r
     spot.z = pos.z + f.z * r
   }
-  const maxHp = kind === 'santa' ? santaHealth(s) : creature[kind].hp
+  const maxHp = kind === 'santa' ? santaStats(rulesFor(s), crewSize(s)).maxHp : creature[kind].hp
   const e: Enemy = {
     ...spot,
     id: ++s.serial,
@@ -127,7 +120,7 @@ export const fenWolves = [
 ] as const
 
 function attackGate(s: World, gate: 'east' | 'north') {
-  const size = gatePackSize(s.difficulty, crewSize(s))
+  const size = gatePackSize(s.difficulty, crewSize(s), rulesFor(s))
   for (let i = 0; i < size; i++) {
     // File in from the trail, giving the crew a chance to parry each bite.
     const pos =
@@ -141,7 +134,8 @@ function attackGate(s: World, gate: 'east' | 'north') {
 export function wildlife(s: World, roll: () => number) {
   const nearStones = roll() < 0.5
   spawnEnemy(s, 'wolf', fenWolves[nearStones ? 0 : 1], 3800)
-  const bearChance = s.day >= 4 ? 0.8 : 0.4
+  const rules = rulesFor(s)
+  const bearChance = (s.day >= 4 ? rules.lateBear : rules.earlyBear) / 100
   spawnEnemy(
     s,
     roll() < bearChance ? 'bear' : 'wolf',
@@ -150,7 +144,7 @@ export function wildlife(s: World, roll: () => number) {
   if (s.day >= 2) spawnEnemy(s, 'bear', { x: -53, z: -39 })
   if (s.day >= 3 || crewSize(s) >= 4) spawnEnemy(s, 'wolf', { x: -46, z: -16 })
   if (crewSize(s) >= 5) spawnEnemy(s, 'wolf', { x: 27, z: -60 })
-  const { extraEnemies } = difficultyRules[s.difficulty]
+  const { extraEnemies } = rules
   if (extraEnemies >= 1) spawnEnemy(s, 'wolf', { x: -12, z: -38 })
   // Put the workshop in reach, even if nobody goes to the forest.
   // Start outside the fence and stagger the approaches so elves can
@@ -172,7 +166,7 @@ export function wildlife(s: World, roll: () => number) {
 
 // The second attack uses the shared clock so a host handoff cannot repeat it.
 export function northRaid(s: World) {
-  if (s.northWolfAt || s.difficulty !== 'hard') return
+  if (s.northWolfAt || rulesFor(s).gateWaves < 2) return
   s.northWolfAt = s.now
   attackGate(s, 'north')
 }
@@ -182,11 +176,11 @@ const squareEntrance = { x: lane.x, z: 1 }
 
 export function arrive(s: World) {
   s.enemies = []
-  const boss = spawnEnemy(s, 'santa', { x: lane.x, z: -18.6 }, 2600)
-  s.retreat = Math.ceil(boss.maxHp * 0.16)
+  spawnEnemy(s, 'santa', { x: lane.x, z: -18.6 }, 2600)
+  s.retreat = santaStats(rulesFor(s), crewSize(s)).retreat
   spawnEnemy(s, 'minion', east, 1550)
   spawnEnemy(s, 'minion', west, 1950)
-  const { extraEnemies } = difficultyRules[s.difficulty]
+  const { extraEnemies } = rulesFor(s)
   if (extraEnemies >= 1) spawnEnemy(s, 'minion', { x: -10.6, z: -19.8 }, 3500)
   if (extraEnemies >= 2) spawnEnemy(s, 'minion', { x: -2.1, z: -20.4 }, 4300)
   if (extraEnemies >= 3) spawnEnemy(s, 'minion', { x: east.x + 3, z: east.z }, 6800)
@@ -302,10 +296,12 @@ function hit(s: World, e: Enemy) {
       dist(b, center) <= cfg.radius &&
       clear(origin, b, undefined, s, b.id),
   )
-  const damage =
-    e.kind === 'santa' && s.difficulty === 'easy'
-      ? tune.easySantaDamage
-      : enemyDamage(s.difficulty, cfg.damage)
+  const rules = rulesFor(s)
+  const damage = enemyDamage(
+    s.difficulty,
+    e.kind === 'santa' ? rules.santaDamage : cfg.damage,
+    rules,
+  )
   let playerHit = false
   for (const p of victims) {
     const at = { x: p.x, z: p.z } // A fatal hit can dismount an elf.
@@ -346,7 +342,7 @@ function hit(s: World, e: Enemy) {
   const structureDamage = 'structureDamage' in cfg ? cfg.structureDamage : cfg.damage
   for (const b of defenses) {
     b.hitAt = s.now
-    b.hp = Math.max(0, b.hp - enemyDamage(s.difficulty, structureDamage))
+    b.hp = Math.max(0, b.hp - enemyDamage(s.difficulty, structureDamage, rules))
   }
   if (e.attack === 'stomp' || e.attack === 'coal') flash(s, e.attack, center, e)
   else if (!playerHit) flash(s, e.kind === 'wolf' ? 'wolfMiss' : 'miss', center, e)
@@ -475,18 +471,20 @@ export class Battle {
         p.hp = Math.min(tune.maxHealth, p.hp + 2 / tune.hz)
     }
     defend(s, elves)
-    const { extraEnemies, speedPercent } = difficultyRules[s.difficulty]
+    const rules = rulesFor(s)
+    const { speedPercent } = rules
     const siege = s.phase === 'siege'
     if (siege && elves.length && !s.drill && s.now >= this.waveAt) {
       // Keep the morning ceiling even as new helpers arrive. A smaller
       // standing crew still gets the usual breathing space for rescues.
       const crew = Math.min(crewSize(s), elves.length)
       const count = s.enemies.filter((e) => e.kind === 'minion').length
-      if (count < Math.ceil(crew * 1.35) + 1 + extraEnemies) {
+      const wave = reinforcements(rules, crew)
+      if (count < wave.cap) {
         const at = Math.floor((s.now - s.started) / 1000) % 3 === 0 ? west : east
         spawnEnemy(s, 'minion', at)
       }
-      this.waveAt = s.now + Math.round(25_000 / crew ** 0.64)
+      this.waveAt = s.now + wave.interval
     }
     for (const e of s.enemies) {
       if (!e.hp) continue

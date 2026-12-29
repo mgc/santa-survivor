@@ -20,6 +20,7 @@ import { newMachine, type Machine } from './machine.ts'
 import { tune } from './rules.ts'
 import type { Elf } from './player.ts'
 import type { Design } from './designs.ts'
+import type { Tuning } from './tuning.ts'
 import type { Difficulty } from './difficulty.ts'
 import type { Melee, PracticeKit } from './duel.ts'
 
@@ -256,6 +257,9 @@ export type World = {
   defeated?: Elf[]
   difficulty: Difficulty
   days: CampaignDays
+  tuning?: Tuning
+  // Pin the dusk window when the shift starts, even if the preset changes.
+  shiftDuskMs?: number
   round: number
   phase: Phase
   now: number
@@ -288,6 +292,8 @@ export type World = {
   tally: Tally | null
   owned: Design[]
   chosen: Partial<Record<Design, string>>
+  // Paid quotes survive live price changes until tonight's vote settles.
+  chosenPrices: Partial<Record<Design, number>>
   sleds: Sled[]
   horse: Horse | null
   cannon: Cannon | null
@@ -353,6 +359,7 @@ export function newWorld(
     tally: null,
     owned: ['basic', 'wooden', 'axe'],
     chosen: {},
+    chosenPrices: {},
     sleds: [],
     horse: null,
     cannon: null,

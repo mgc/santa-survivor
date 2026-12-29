@@ -25,7 +25,8 @@ import { contributing, emerging, millStock, missing, stationSupplies } from '../
 import { match, starLit, unmade, wispMissing } from '../game/orders.ts'
 import type { Elf } from '../game/player.ts'
 import { freezing } from '../game/ice.ts'
-import { crafts, recipes } from '../game/recipes.ts'
+import { recipeFor } from '../game/tuning.ts'
+import { crafts } from '../game/recipes.ts'
 import { tune } from '../game/rules.ts'
 import {
   bench,
@@ -89,7 +90,7 @@ export const learning = (s: World) => s.phase === 'working' && s.day === 1
 // Allow time to run to the fen before dusk. Wisps from
 // earlier days still count even when they haven't reached the chest.
 export function fenLead(s: World, missing?: number) {
-  const seconds = Math.ceil((s.deadline - duskDuration(s.days) - s.now) / 1000)
+  const seconds = Math.ceil((s.deadline - duskDuration(s.days, s) - s.now) / 1000)
   if (s.phase !== 'working' || s.dusk || seconds < 1 || seconds > 28) return 0
   let need = missing ?? wispMissing(s)
   if (need <= 0) return 0
@@ -312,7 +313,7 @@ function nextJob(s: World, p: Elf) {
   const first =
     s.mill.queue[0]?.kind ?? pending.find((o) => o.day === s.day)?.kind ?? pending[0]?.kind
   if (first !== 'console' || s.dusk) return first
-  const need = missing(millStock(s), recipes.console.inputs)
+  const need = missing(millStock(s), recipeFor(s, 'console').inputs)
   if (!need.wisp || need.ore) return first
   if (p.hand?.kind === 'bundle' && p.hand.items.includes('wisp')) return first
   if (s.dropped.some(({ item }) => item.kind === 'bundle' && item.items.includes('wisp')))
@@ -330,7 +331,7 @@ function supply(s: World, p: Elf, kind: Product | 'axe' | 'pickaxe'): Guide {
   const tool = kind === 'axe' || kind === 'pickaxe'
   const goal = kind === 'axe' ? 'an axe' : 'a ' + kind
   const { stock, carriers } = stationSupplies(s, tool ? 'bench' : 'mill')
-  const need = missing(stock, tool ? crafts[kind] : recipes[kind].inputs)
+  const need = missing(stock, tool ? crafts[kind] : recipeFor(s, kind).inputs)
   const lacking = ingredientIds.find((k) => need[k])
   // A bundle within reach is already included in this station's stock.
   if (carriers.some((carrier) => carrier.id === p.id)) {
@@ -408,12 +409,12 @@ function supply(s: World, p: Elf, kind: Product | 'axe' | 'pickaxe'): Guide {
 // When the last required toy is in someone's hands, give the rest of
 // the crew work they can do now. Supplies in the chest survive the night.
 function prepare(s: World, p: Elf): Guide {
-  const timeForCar = s.deadline - s.now > recipes.car.duration + tune.fold + 4000
+  const timeForCar = s.deadline - s.now > recipeFor(s, 'car').duration + tune.fold + 4000
   const extras = timeForCar && starLit(s) && !s.mill.running
   if (
     extras &&
     (p.hand?.kind !== 'bundle' || contributing(s, p)) &&
-    !missing(millStock(s), recipes.car.inputs).wood
+    !missing(millStock(s), recipeFor(s, 'car').inputs).wood
   )
     return { ...places.mill, tip: 'Queue an extra car. Deliver it for +1.' }
   if (p.hand?.kind === 'bundle')

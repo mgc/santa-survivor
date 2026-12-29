@@ -90,6 +90,8 @@ A room link contains its document ID. Anyone with the ID and relay access can mo
 
 ## Choose a difficulty
 
+These are the built-in values. During a game, open **Workbench → Tune Difficulty** to [edit and simulate the six presets together](difficulty-tuning.md). **Update Game** applies every pending change in the room.
+
 | Level | Opening cars for two | Daily base goal | Extra dusk hunters | Minions at siege start | Enemy speed | Enemy damage |
 | --- | ---: | --- | ---: | ---: | ---: | ---: |
 | Easy | 3 | Standard | 0 | 2 | Standard | Standard |
@@ -320,6 +322,7 @@ Run `pnpm build` before these suites. They use Playwright Chromium, Xvfb, xauth 
 
 | Command | What it checks |
 | --- | --- |
+| `pnpm test:tuning` | Edit shared difficulty presets, simulate a season, verify Dream prices and refunds and join a room with a pending draft |
 | `pnpm test:calendar` | Choose either campaign in two browsers and check the dates, 30-second dusk, eleven upgrade votes, Vacation, replay and a full lobby with a controlled clock |
 | `pnpm test:lobby` | Delay model downloads and room creation. Check the early lobby, controls, solo cancellation, difficulty, audio, invites, playing in the snow and movement into day one |
 | `pnpm test:elf-editor` | Check private drafts, saving, blocked storage, duplicate outfits and automatic profile sharing across rooms |

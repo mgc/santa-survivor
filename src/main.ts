@@ -7,6 +7,7 @@ import * as T from 'three'
 import { Session } from './coop/session.ts'
 import { reservationSeconds } from './coop/reopen.ts'
 import './hud.css'
+import { difficultyTuner } from './client/tuner.ts'
 import './client/install.ts'
 import { clamp, diff, dist } from './game/geometry.ts'
 import { isToolWeapon, shotTargets } from './game/damage.ts'
@@ -533,7 +534,18 @@ el('#roster').onclick = (event) => {
     menuChanged()
   }
 }
-const dialogs = [inviteDialog, solo, about, horseNaming, editor.dialog]
+const tuner = difficultyTuner(
+  (edit) => room?.send('tune', edit),
+  (view) => room?.send('tuningView', view),
+)
+el('#modal').addEventListener('click', (event) => {
+  if (!(event.target instanceof Element) || !event.target.closest('[data-tune]')) return
+  if (room && state && !openDialog()) {
+    tuner.show(state, room.sessionId)
+    menuChanged()
+  }
+})
+const dialogs = [inviteDialog, solo, about, horseNaming, editor.dialog, tuner.dialog]
 function openDialog() {
   return dialogs.find((dialog) => dialog.open)
 }
@@ -602,7 +614,7 @@ addEventListener('keydown', (e) => {
   )
     return
   const dialog = openDialog()
-  if (dialog === horseNaming || dialog === editor.dialog) return
+  if (dialog === horseNaming || dialog === editor.dialog || dialog === tuner.dialog) return
   // The screen behind Controls may still be visible until the next frame.
   // Start keyboard navigation at the selector, even during that transition.
   if (!dialog && e.code === 'Tab' && hud.modal) {
@@ -988,6 +1000,7 @@ function snapshot(s: World) {
   if (s.phase !== prev?.phase) rate.reset()
   if (coast && !s.sleds.some((v) => v.gliding && driver(v) === me.id)) coast = false
   state = s
+  tuner.update(s)
   if (lookingWith && (!live(s) || s.round !== round || freeLookTarget(me) !== lookingWith.target))
     stopFreeLook()
   if (

@@ -10,7 +10,8 @@ import {
 import { doorstep, entry, indoors } from './interior.ts'
 import { defense } from './duel.ts'
 import { flash, hurt } from './damage.ts'
-import { difficultyRules, enemyDamage } from './difficulty.ts'
+import { rulesFor } from './tuning.ts'
+import { enemyDamage } from './difficulty.ts'
 import { dist, type Vec } from './geometry.ts'
 import { clear, free } from './movement.ts'
 import { hearsRecorder, recorderLure, type Elf } from './player.ts'
@@ -98,7 +99,7 @@ function peck(s: World, c: Crow, nearby: Elf[]) {
     // Lift the weapon overhead to turn a dive from any direction.
     if (response === 'parry') victim.guardItem = 0
     flash(s, response, victim, from, { crowId: c.id, victimId: victim.id })
-  } else if (hurt(s, victim, enemyDamage(s.difficulty, crowDamage), from)) {
+  } else if (hurt(s, victim, enemyDamage(s.difficulty, crowDamage, rulesFor(s)), from)) {
     flash(s, 'crowHit', victim, from, { crowId: c.id, victimId: victim.id })
   }
 }
@@ -129,7 +130,9 @@ export class Flock {
     n = Math.imul(n ^ (n >>> 15), 0x735a2d97)
     const roll = ((n ^ (n >>> 15)) >>> 0) / 0x100000000
     // Keep existing flock days and leave the bottom 20% of rolls quiet.
-    return roll >= 0.2 ? crowRoosts.map((_, i) => home(i, s)) : []
+    return roll >= (100 - (s ? rulesFor(s).crowChance : 80)) / 100
+      ? crowRoosts.map((_, i) => home(i, s))
+      : []
   }
 
   update(s: World) {
@@ -141,7 +144,7 @@ export class Flock {
     const now = s.now
     // Accelerate the entire flight path, including the orbit, while keeping
     // the last committed 460 ms of each dive available for a dodge.
-    const speed = 1 + difficultyRules[s.difficulty].speedPercent / 100
+    const speed = 1 + rulesFor(s).speedPercent / 100
     const crew = online(s)
     const player = recorderLure(crew, now)
     // The flock takes off together as soon as one bird hears the instrument.

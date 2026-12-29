@@ -6,6 +6,7 @@ import { dist, type Vec } from './geometry.ts'
 import { doorstep, entry, indoors } from './interior.ts'
 import { isToy, type GearItem, type Item } from './items.ts'
 import { laterSpawn, spawn } from './yard.ts'
+import type { TuningView } from './tuning.ts'
 import { names, type Profile } from './profile.ts'
 
 export { names }
@@ -15,6 +16,7 @@ export type Elf = Vec & {
   i: number
   name: string
   profile?: Profile
+  tuningView?: TuningView
   // Leaves the lineup on first input. Shared with poses only, never a vote.
   roaming?: boolean
   connected: boolean

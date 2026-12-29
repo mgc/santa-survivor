@@ -1,4 +1,6 @@
-import { isCampaignDays } from '../game/campaign.ts'
+import { initialTuning, readTuning, type TuningDoc } from './tuning.ts'
+import { rulesFor, santaStats } from '../game/tuning.ts'
+import { duskDuration, isCampaignDays } from '../game/campaign.ts'
 import { Counter } from '@automerge/automerge'
 import {
   fallWithLoad,
@@ -103,6 +105,7 @@ function shared(s: World) {
     orders,
     parked,
     delivered,
+    tuning,
     ...fields
   } = s
   // A day's progress is derived from the set of staged serials. Concurrent
@@ -159,7 +162,7 @@ type Creature = Pick<Enemy, 'id' | 'kind' | 'maxHp'> & {
   // The last hit from each source breaks ties when merged damage kills a bear.
   hits?: Record<string, number>
 }
-export type GameDoc = {
+export type GameDoc = TuningDoc & {
   // Lets Patchwork recognize a room and offer the package that opens it.
   // Rooms saved by earlier builds don't have it.
   '@patchwork'?: { type: 'santa-survivor'; suggestedImportUrl?: string }
@@ -212,6 +215,7 @@ export function createDoc(game: Shift, id: string, packageUrl?: string): GameDoc
       ...(packageUrl && { suggestedImportUrl: packageUrl }),
     },
     version: 1,
+    ...initialTuning(s.tuning),
     coordinator: id,
     reservedUntil: {},
     world: plain(shared(s)),
@@ -347,6 +351,7 @@ function readSleds(
 export class Projection {
   private previous!: Shared
   private encoded = ''
+  private encodedTuning = ''
   private excessDrops: number[] = []
   private excessOutput: number[] = []
   private stock!: World['stock']
@@ -574,6 +579,22 @@ export class Projection {
       reset && !first && s.phase === 'waiting' && w.phase === 'working' && w.day === 1
     // A game saved before the selector always used five shifts, even on Hard.
     if (!isCampaignDays(w.days)) w.days = 5
+    const encoded = JSON.stringify({
+      difficultyTuning: doc.difficultyTuning,
+      proposedDifficultyTuning: doc.proposedDifficultyTuning,
+    })
+    if (encoded !== this.encodedTuning || first) {
+      this.encodedTuning = encoded
+      const tuning = readTuning(JSON.parse(encoded))
+      if (Object.keys(tuning.active).length || Object.keys(tuning.proposed).length)
+        s.tuning = tuning
+      else delete s.tuning
+    }
+    if (w.shiftDuskMs === undefined) {
+      // Legacy rooms started this shift on the built-in schedule.
+      if (w.phase === 'working') w.shiftDuskMs = duskDuration(w.days)
+      else delete s.shiftDuskMs
+    }
     const storedHoles = w.iceHoles
     if (!storedHoles) {
       w.iceHoles = {}
@@ -655,7 +676,20 @@ export class Projection {
     }
     const enemies: Enemy[] = []
     if (reset) this.pendingKills.clear()
-    for (const { id, kind, maxHp, damage, felled, hits, spawn } of Object.values(doc.enemies)) {
+    // Santa's damage is a merged counter. Recompute his ceiling and
+    // retreat together, without turning an HP edit into a hit or a heal.
+    const boss =
+      w.phase === 'siege' && !w.drill && w.dayCrew
+        ? santaStats(
+            rulesFor({ difficulty: w.difficulty, days: w.days, tuning: s.tuning }),
+            w.dayCrew,
+          )
+        : undefined
+    if (boss) w.retreat = boss.retreat
+    for (const { id, kind, maxHp: initialHp, damage, felled, hits, spawn } of Object.values(
+      doc.enemies,
+    )) {
+      const maxHp = kind === 'santa' && boss ? boss.maxHp : initialHp
       const hp = Math.max(kind === 'santa' ? w.retreat : 0, maxHp - damage.value)
       const prev = s.enemies.find((e) => e.id === id)
       if (!hp) {
@@ -756,6 +790,7 @@ export class Projection {
       horse,
       presents,
       presentCrafts: w.presentCrafts ?? {},
+      chosenPrices: w.chosenPrices ?? {},
     })
     // Rooms created before archery or tree felling can lack these collections.
     s.arrows = w.arrows ?? {}

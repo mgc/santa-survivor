@@ -17,13 +17,27 @@ export function isDifficulty(value: unknown): value is Difficulty {
   return difficulties.some((d) => d === value)
 }
 
-export function enemyDamage(difficulty: Difficulty, damage: number) {
-  return Math.round((damage * (100 + difficultyRules[difficulty].damagePercent)) / 100)
+export function enemyDamage(
+  difficulty: Difficulty,
+  damage: number,
+  rule: { damagePercent: number } = difficultyRules[difficulty],
+) {
+  return Math.round((damage * (100 + rule.damagePercent)) / 100)
 }
 
-// A full workshop can surround a lone wolf. Scale both Hard attacks
-// with the same dawn roster used to size the day's order.
-export function gatePackSize(difficulty: Difficulty, crew: number) {
-  if (difficulty === 'easy') return 0
-  return difficulty === 'hard' ? Math.max(1, Math.ceil(crew / 3)) : 1
+export const gateRules = {
+  easy: { gateWaves: 0, crewPerWolf: 0 },
+  medium: { gateWaves: 1, crewPerWolf: 0 },
+  hard: { gateWaves: 2, crewPerWolf: 3 },
+} as const
+
+// A full workshop can surround a lone wolf. Scale attacks with the
+// same dawn roster used to size the day's order.
+export function gatePackSize(
+  difficulty: Difficulty,
+  crew: number,
+  rule: { gateWaves: number; crewPerWolf: number } = gateRules[difficulty],
+) {
+  if (!rule.gateWaves) return 0
+  return rule.crewPerWolf ? Math.max(1, Math.ceil(crew / rule.crewPerWolf)) : 1
 }

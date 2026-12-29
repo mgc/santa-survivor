@@ -1,0 +1,62 @@
+# Tuning a workshop together
+
+Walk up to the Workbench during a game, press **E** or **Tab**, and select **Tune Difficulty**. Anyone in the room can edit and publish. The game clock keeps running.
+
+![Upgrade pricing in the Workshop tab with a proposed 140% cost beside the live 100% price, Snowflake branches and yard supplies](difficulty-tuning/upgrade-pricing.png)
+
+In **Workshop**, adjust **Upgrade costs** to preview prices in Dream Upgrades. The dashed lines mark live prices. Select a branch to see the cost of each design.
+
+At 140%, **Bone knife** on Weapons goes from 2 to 3 points and **Millinery** on Mobility goes from 4 to 6. The materials you need to craft a knife or hat stay the same.
+
+## Try a change
+
+1. Pick Easy, Medium or Hard, then 5 or 12 days. These are six independent presets. Switching between them here only changes your view.
+2. Select a day in the order chart. Change the base toy count or cap with the slider or enter an exact number. Gold fields show the live value. Click that value to undo a single edit.
+3. Try different preview crews, toy designs and work speeds. When the planner can require extra wood, **Workshop** lets you compare a two-person saw with crafting from sticks. Solo crews use sticks. These choices stay local.
+4. Choose **Simulate** to compare the draft with the current game for that preset. Compare how often the crew clears its backlog, which days run close to the bell, and how long an unarmed crew lasts against Santa.
+5. Select the unsaved change count to review all edits, including other players’ changes. Select a row to jump to its setting. **Update Game publishes the whole list across all six presets.**
+
+The editing count shows who has the window open. Hover over it to see their presets. A name beside a field means someone else has it focused. If two people edit the same number at once, Automerge chooses a common value. Check the shared draft before applying it.
+
+**Discard preset edits** clears the shared proposal only for the selected preset. **Use defaults** proposes the built-in values for that preset. It takes **Update Game** to make them live. Closing the window keeps the draft available, including after a replay in the same room.
+
+## What changes when
+
+| Setting | Effect |
+| --- | --- |
+| Orders, shift and dusk length | The next dawn uses the new values. Today's clock, issued orders and outstanding deliveries stay intact. Day 1 piles are set when a campaign starts. |
+| Toy recipes and mill timing | The next job to start uses the new numbers. A paid job keeps its ingredients and finish time. |
+| Upgrade costs | New Snowflake purchases use the percentage in Workshop. Each paid design rounds to the nearest point with a minimum of one. Free designs stay free. Undo refunds the price paid, even after a price change. |
+| Extra timber | The planner may count redwoods or four sticks per wood when preparing orders. Players can always use either route. |
+| Wildlife and wisps | New spawns use the updated settings. Current enemies stay in place. Speed and damage apply to ongoing combat. |
+| Santa | Health and retreat update together, preserving damage already dealt. The next reinforcement check uses the new cap and schedules the following check at the new interval. |
+
+## Reading the forecast
+
+The chart shows one example season starting from a fresh valley. Its colored stacks show the orders that fit after the planner checks time, tools, supplies and earlier debt. The dashed lines show how the corresponding live totals differ. In the price chart, hover over a purchased upgrade to see which night the crew bought it.
+
+The supply graph compares use, including tools, against starting patches and daily wisp spawns. Extra trees are shown separately. Starter piles expire after day one. If the valley runs out, the planner can leave emergency bundles along the trail for a final basic order. The chart reports these separately and the simulation counts seasons that needed them. Distances, tools, dusk windows and lifting requirements can limit how much of the supply a crew can use.
+
+The forecast runs 48 matched seeds for the selected draft and live rules. It uses the game's order planner, recipes, paths, mill, scoring and upgrade prices. Runs account for finite supplies and carry unfinished toys forward. Pace varies by crew and day. Combat interruptions and travel time are estimates. **All orders filled** means the crew finishes its entire ledger by the last bell, assuming the players survive the shifts. These counts describe the model and do not measure player win rates.
+
+The **Upgrade timing** table shows the purchase order, scaled prices, mean purchase night and how often each design was affordable before the last shift. Crews save for the next listed design before buying anything below it. The mean excludes crews that never bought the design.
+
+A separate 30 Hz siege test uses the game's actual combat code. The same scripted unarmed crew jumps, dodges, slaps and revives in each comparison, with a 750-second limit. This test runs even when all the simulated crews earned Vacation. The forecast worker never uses the room's random seed or changes the current game.
+
+## Automerge fields
+
+The [setting definitions](../src/game/tuning.ts) specify defaults, valid keys and integer ranges. The [shared editor](../src/coop/tuning.ts) stores sparse numeric overrides under `difficultyTuning` and pending differences under `proposedDifficultyTuning`. Each contains a map for each preset, such as `hard-12`. Missing or invalid values inherit the built-in setting, and each missing proposal inherits its live value. Existing room documents without either map start on the same defaults.
+
+For example, these two edits to Hard over 12 days would raise upgrade prices by 25% and set day 8's base to six toys once published.
+
+```json
+{
+  "proposedDifficultyTuning": {
+    "hard-12": { "upgradeCostPercent": 125, "target8": 6 }
+  }
+}
+```
+
+Change individual fields in the existing maps so concurrent edits to other settings merge. Publishing updates the live leaves and clears the observed proposals in one Automerge change. A concurrent edit the publisher has not received remains a draft when it arrives. Presence and local preview controls stay outside the saved settings.
+
+Run `pnpm test` for rule and merge coverage. Run `pnpm build` and `pnpm test:tuning` for the two-editor workflow and a third player joining late. The [campaign balance suites](simulation.md) exercise the longer input-driven campaigns.

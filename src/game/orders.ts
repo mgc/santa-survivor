@@ -1,3 +1,4 @@
+import { recipeFor } from './tuning.ts'
 import { fancy, productIds, products, isToy, type Product, type Toy } from './items.ts'
 import type { Order, Tally, World } from './world.ts'
 
@@ -66,7 +67,7 @@ export function unmade(s: World, lines = s.orders) {
   return n
 }
 export function wispNeed(s: World) {
-  return unmade(s).console
+  return unmade(s).console * recipeFor(s, 'console').inputs.wisp!
 }
 export function wispMissing(s: World) {
   return Math.max(0, wispNeed(s) - s.stock.wisp)

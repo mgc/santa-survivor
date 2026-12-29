@@ -6,8 +6,16 @@ import { crafts, recipes } from './recipes.ts'
 import { demand, goods, unmade } from './orders.ts'
 import { cycle, start, foldTime } from './machine.ts'
 import { tune } from './rules.ts'
-import { difficultyRules, type Difficulty } from './difficulty.ts'
-import { emptyStock, ingredientIds, productIds, type Item, type Product } from './items.ts'
+import type { Difficulty } from './difficulty.ts'
+import { builtIn, preset, recipeFor, rulesFor, type Rules } from './tuning.ts'
+import {
+  emptyStock,
+  ingredientIds,
+  productIds,
+  type Item,
+  type Product,
+  type Stock,
+} from './items.ts'
 import {
   chest,
   fen,
@@ -69,36 +77,37 @@ const saplings = [...smallTrees.values()]
   .sort((a, b) => a.m - b.m)
 const openingExtras = ['train', 'bird'] as const
 
-// The long calendar has three stretches of four shifts. Give the workshop
-// a lighter order between peaks. Even ten elves share a single mill.
-const targets = {
-  5: [3, 4, 6, 7, 9],
-  12: [3, 4, 5, 6, 5, 6, 6, 5, 6, 7, 6, 7],
-}
-const longLimits = [8, 7, 7, 8, 7, 8, 9, 8, 9, 10, 9, 10]
-
-function baseGoal(day: number, crew: number, difficulty: Difficulty, days: CampaignDays) {
-  const limit = days === 12 ? longLimits[day - 1] : 16
-  const base = Math.min(limit, Math.round(targets[days][day - 1] * (Math.max(2, crew) / 2) ** 0.58))
-  const { goalPercent, minExtraToys } = difficultyRules[difficulty]
+function baseGoal(day: number, crew: number, rules: Rules) {
+  const { goalPercent, minExtraToys, crewExponent, pairCap, trioCap } = rules
+  const limit = rules[`limit${day}`]
+  const base = Math.min(
+    limit,
+    Math.round(rules[`target${day}`] * (Math.max(2, crew) / 2) ** (crewExponent / 100)),
+  )
   const goal = base + Math.max(minExtraToys, Math.ceil((base * goalPercent) / 100))
   // Once starter piles expire, smaller crews spend most of a shift hauling.
-  if (days === 12 && day > 1 && crew <= 3) return Math.min(goal, crew <= 2 ? 10 : 13)
-  return goal
+  const cap = crew <= 2 ? pairCap : crew === 3 ? trioCap : 0
+  return day > 1 && cap ? Math.min(goal, cap) : goal
 }
-export function openingSize(crew: number, difficulty: Difficulty = 'easy', days: CampaignDays = 5) {
-  return baseGoal(1, crew, difficulty, days) + openingExtras.length
+export function openingSize(
+  crew: number,
+  difficulty: Difficulty = 'easy',
+  days: CampaignDays = 5,
+  rules: Rules = builtIn[preset(difficulty, days)],
+) {
+  return baseGoal(1, crew, rules) + openingExtras.length
 }
 export function goalSize(
   day: number,
   crew: number,
   difficulty: Difficulty = 'easy',
   days: CampaignDays = 5,
+  rules: Rules = builtIn[preset(difficulty, days)],
 ) {
-  if (day === 1) return openingSize(crew, difficulty, days)
-  const count = baseGoal(day, crew, difficulty, days)
+  if (day === 1) return openingSize(crew, difficulty, days, rules)
+  const count = baseGoal(day, crew, rules)
   // Add the same number across difficulties, after rounding the base goal.
-  if (day === 2 && crew >= 2) return count + (crew === 2 ? 2 : 3)
+  if (day === 2 && crew >= 2) return count + (crew === 2 ? rules.secondPair : rules.secondTeam)
   return count
 }
 // The public target can be shown before a vote, without revealing rolls.
@@ -112,16 +121,19 @@ export function orderGoal(
   electronic: boolean,
   difficulty: Difficulty = 'easy',
   days: CampaignDays = 5,
+  rules: Rules = builtIn[preset(difficulty, days)],
 ) {
   const missing = day < 3 ? 0 : Number(!mechanical) + Number(!electronic)
-  const count = goalSize(day, crew, difficulty, days)
-  return count + missing * (days === 12 ? 1 : 2)
+  const count = goalSize(day, crew, difficulty, days, rules)
+  return count + missing * rules.lockedExtra
 }
 export function stockYard(s: World, crew: number) {
   for (const p of patches) s.patches[p.id] = p.item === 'wisp' ? 0 : p.capacity
-  const cars = baseGoal(1, crew, s.difficulty, s.days)
-  s.patches.wood = 2 * cars + (s.days === 12 && crew === 1 ? 4 : 2)
-  s.patches.berry = cars
+  const cars = baseGoal(1, crew, rulesFor(s))
+  const train = recipeFor(s, 'train').inputs
+  s.patches.wood =
+    recipeFor(s, 'car').inputs.wood! * (cars + Number(s.days === 12 && crew === 1)) + train.wood!
+  s.patches.berry = Math.max(cars, train.berry!)
 }
 
 function available(p: Patch, s: World) {
@@ -180,8 +192,21 @@ function atMillArrival(s: World): World {
   start(copy, running.finish)
   return copy.mill.running ? atMillArrival(copy) : s
 }
-export function budget(world: World, proposed: Order[], crew = online(world).length) {
+// Forecasts can use the very same route choices to debit an isolated
+// valley. The live planner only prices routes and never collects them.
+export type Collection = {
+  patches: Map<Patch, number>
+  loose: Stock
+  tools: ('axe' | 'pickaxe')[]
+}
+export function budget(
+  world: World,
+  proposed: Order[],
+  crew = online(world).length,
+  take?: Collection,
+) {
   const s = atMillArrival(world)
+  const rules = rulesFor(s)
   const lines = [...s.orders, ...proposed],
     jobs = unmade(s, lines)
   const count = Object.values(demand(lines)).reduce((a, b) => a + b, 0)
@@ -192,7 +217,8 @@ export function budget(world: World, proposed: Order[], crew = online(world).len
     if (!jobs[k]) continue
     if (!s.owned.includes(recipes[k].requires)) problems.push('Locked ' + k)
     millMs += cycle(s, k) * jobs[k]
-    for (const a of ingredientIds) materials[a] += jobs[k] * (recipes[k].inputs[a] ?? 0)
+    const { inputs } = recipeFor(s, k)
+    for (const a of ingredientIds) materials[a] += jobs[k] * (inputs[a] ?? 0)
   }
   const carried: (Item | null)[] = [
     ...s.shelf,
@@ -235,6 +261,7 @@ export function budget(world: World, proposed: Order[], crew = online(world).len
     if (timber.extra && k === 'axe' && looseSticks < crafts.axe.stick!)
       problems.push('Need sticks for axe')
     for (const i of ingredientIds) materials[i] += crafts[k][i] ?? 0
+    take?.tools.push(k)
     tools++
   }
   // Count the known mobility designs. Most of every trail is snow, but
@@ -259,6 +286,7 @@ export function budget(world: World, proposed: Order[], crew = online(world).len
       if (p.item !== item || (p.high && crew < 2)) continue
       let n = Math.min(units, available(p, s))
       units -= n
+      if (n) take?.patches.set(p, n)
       while (n > 0) {
         const qty = Math.min(tune.capacity, n)
         // Empty outbound, fully loaded return, bend and deposit allowance.
@@ -281,6 +309,7 @@ export function budget(world: World, proposed: Order[], crew = online(world).len
     for (const k of b.items)
       if (shortages[k]) {
         shortages[k]--
+        if (take) take.loose[k]++
         used = true
       }
     if (used) loads.push(((trailMetres(b.pos) * 2.2) / pace + 5) * 1000)
@@ -291,6 +320,7 @@ export function budget(world: World, proposed: Order[], crew = online(world).len
   for (const { p, m } of timber.trees) {
     if (!shortages.wood) break
     const taken = Math.min(shortages.wood, s.patches[p.id])
+    take?.patches.set(p, taken)
     redwoodWood += taken
     shortages.wood -= taken
     if (!s.timber[p.id]?.fall) {
@@ -304,9 +334,12 @@ export function budget(world: World, proposed: Order[], crew = online(world).len
   if (timber.extra && s.owned.includes('axe') && shortages.stick) {
     for (const { p, m } of saplings) {
       if (!shortages.stick) break
-      const take = Math.min(shortages.stick, s.patches[p.id] ?? p.capacity)
-      if (take) loads.push(((m * 2.2) / pace + 6) * 1000 + (take + 1) * tune.chopDelay)
-      shortages.stick -= take
+      const n = Math.min(shortages.stick, s.patches[p.id] ?? p.capacity)
+      if (n) {
+        take?.patches.set(p, n)
+        loads.push(((m * 2.2) / pace + 6) * 1000 + (n + 1) * tune.chopDelay)
+      }
+      shortages.stick -= n
     }
   }
   for (const item of ingredientIds)
@@ -324,7 +357,7 @@ export function budget(world: World, proposed: Order[], crew = online(world).len
   const lastParcel =
     2000 + 3200 / (s.owned.includes('walk') ? 1 + tune.walkGain : 1) + foldTime(paper)
   const duskMs = wisp ? returnMs + cycle(s, 'console') * wisp + lastParcel : 0
-  if (duskMs > duskDuration(s.days)) problems.push('Dusk window')
+  if (duskMs > duskDuration(s.days, s)) problems.push('Dusk window')
   const gatheringMs =
     loads.reduce((a, b) => a + b, 0) + tools * 6_000 + craftWood * 4_000 + (wisp ? returnMs : 0)
   const first = goods(s).length || s.mill.running || !loads.length ? 0 : Math.min(...loads)
@@ -332,14 +365,16 @@ export function budget(world: World, proposed: Order[], crew = online(world).len
   // On the long calendar reserve less and allow a shift devoted to arrears.
   const remaining = s.days - s.day
   const reserve =
-    s.days === 5 ? remaining * 24_000 : proposed.length ? Math.min(40_000, remaining * 5000) : 0
+    s.days === 12 && !proposed.length
+      ? 0
+      : Math.min(rules.reserveCap || Infinity, remaining * rules.reserveSeconds) * 1000
   const assembly = first + millMs + handling
   const work = (gatheringMs + count * handling + 8_000) / Math.max(1, crew)
   // Leave room for a slow first batch, sorting mixed supplies, and evading
   // wildlife. The robot and console lines share one mill, not parallel lanes.
-  const margin = s.difficulty === 'hard' ? 20_000 : s.difficulty === 'medium' ? 32_000 : 44_000
+  const margin = rules.marginSeconds * 1000
   const totalMs = Math.max(assembly, work, ...loads) + margin
-  if (totalMs + reserve > shiftDuration(s.days)) problems.push('Shift window')
+  if (totalMs + reserve > shiftDuration(s.days, rules)) problems.push('Shift window')
   return {
     ok: !problems.length,
     problems,
@@ -376,13 +411,17 @@ function handGoal(world: World, crew: number, requested: number, oneFamily: bool
   const wood = portable.wood + s.stock.wood
   const sticks = portable.stick + s.stock.stick
   const cones = portable.cone + s.stock.cone
-  const capacity = Math.floor(wood / 2) + Math.min(Math.floor(sticks / 2), cones)
+  const bird = recipeFor(s, 'bird').inputs
+  const capacity =
+    Math.floor(wood / recipeFor(s, 'car').inputs.wood!) +
+    Math.min(Math.floor(sticks / bird.stick!), Math.floor(cones / bird.cone!))
   const debt = s.orders.reduce((n, o) => n + o.qty - o.done, 0)
   let spare = capacity + goods(s).length + Number(!!s.mill.running) - debt
-  for (let d = s.day; d <= s.days; d++) spare -= goalSize(d, crew, s.difficulty, s.days)
+  for (let d = s.day; d <= s.days; d++)
+    spare -= goalSize(d, crew, s.difficulty, s.days, rulesFor(s))
   const perDay = Math.max(0, Math.ceil(spare / (s.days + 1 - s.day)))
   const share = oneFamily ? Math.floor(perDay / 2) : perDay
-  return Math.min(requested, goalSize(s.day, crew, s.difficulty, s.days) + share)
+  return Math.min(requested, goalSize(s.day, crew, s.difficulty, s.days, rulesFor(s)) + share)
 }
 
 // Share the remaining timber across the long calendar. Without this,
@@ -403,12 +442,14 @@ function woodAllowance(s: World, crew: number) {
   const available = Math.max(0, wood - standing + reserve - owed)
   // With no later shift to borrow from, rounding up an odd supply to
   // the next car would add a seventh conversion at the very last bell.
-  return owed + (remaining === 1 ? available : 2 * Math.ceil(available / (2 * remaining)))
+  const logs = recipeFor(s, 'car').inputs.wood!
+  return owed + (remaining === 1 ? available : logs * Math.ceil(available / (logs * remaining)))
 }
 
 export function offer(s: World, roll: () => number, crew = online(s).length): Order[] {
   const { day, owned } = s
-  const count = baseGoal(day, crew, s.difficulty, s.days)
+  const rules = rulesFor(s)
+  const count = baseGoal(day, crew, rules)
   if (day === 1) {
     // A solo elf cannot reach a branch at the opening bell. Keep the
     // advertised toy count and replace the pine bird with a car.
@@ -422,30 +463,36 @@ export function offer(s: World, roll: () => number, crew = online(s).length): Or
   const high = owned.includes('pickaxe') && owned.includes('electronic') && day >= 3
   const mechanical = owned.includes('pickaxe') && owned.includes('mechanical') && day >= 3
   const wishlist: Product[] = []
-  const robots = mechanical ? Math.max(1, Math.floor(count * (roll() < 0.5 ? 0.25 : 0.35))) : 0
+  const share = (n: number, a: number, b: number) => {
+    const percent = roll() < 0.5 ? a : b
+    return percent ? Math.max(1, Math.floor(n * (percent / 100))) : 0
+  }
+  const robots = mechanical ? share(count, rules.robotLow, rules.robotHigh) : 0
   const advanced = high
-    ? Math.max(1, Math.floor((count + (day === s.days ? 1 : 0)) * (roll() < 0.5 ? 0.18 : 0.25)))
+    ? share(count + Number(day === s.days), rules.consoleLow, rules.consoleHigh)
     : 0
-  if (high) wishlist.push('console')
-  if (mechanical) wishlist.push('robot')
-  const easy: Product = logging ? (roll() < 0.62 ? 'car' : 'train') : 'bird'
+  if (advanced) wishlist.push('console')
+  if (robots) wishlist.push('robot')
+  const easy: Product = logging ? (roll() < rules.carChance / 100 ? 'car' : 'train') : 'bird'
   wishlist.push(easy)
   for (let i = 1; i < advanced; i++) wishlist.push('console')
   for (let i = 1; i < robots; i++) wishlist.push('robot')
   const second = easy === 'car' ? 'train' : 'car'
   if (logging && wishlist.length < count) wishlist.push(second)
-  while (wishlist.length < count) wishlist.push(logging && roll() < 0.34 ? second : easy)
+  while (wishlist.length < count)
+    wishlist.push(logging && roll() < rules.varietyChance / 100 ? second : easy)
   // Keep the original advanced mix and number of random draws. Extra
   // basics never inflate the wisp trip or reroll weather and wildlife.
-  let requested = orderGoal(day, crew, mechanical, high, s.difficulty, s.days)
+  let requested = orderGoal(day, crew, mechanical, high, s.difficulty, s.days, rules)
   // Repeat the opening car/train mix without advancing the weather and wildlife rolls.
   if (day === 2) wishlist.push(...wishlist.slice(0, requested - count))
   if (day >= 3 && !logging && requested > count)
     requested = handGoal(s, crew, requested, mechanical || high)
+  if (wishlist.length > requested) wishlist.length = requested
   while (wishlist.length < requested) wishlist.push(logging ? 'car' : 'bird')
   // Prioritize one pine bird in place of a basic slot. Budget the lift
   // and its two sticks before accepting the other requested deliveries.
-  if (day === 3 || (s.days === 12 && day % 3 === 0)) {
+  if (day === 3 || (day > 3 && rules.birdEvery && (day - 3) % rules.birdEvery === 0)) {
     wishlist.pop()
     wishlist.unshift('bird')
   }

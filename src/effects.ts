@@ -500,7 +500,10 @@ export function effects(s: T.Scene) {
           burst(tree.x, 5.8, tree.z, 90, 3.7)
         if (state.phase === 'working') {
           const remaining = Math.max(0, state.deadline - now)
-          if (changed('dusk', state.dusk ? 1 : 0) && remaining > duskDuration(state.days) - 2000) {
+          if (
+            changed('dusk', state.dusk ? 1 : 0) &&
+            remaining > duskDuration(state.days, state) - 2000
+          ) {
             const call = (['howl', 'december', 'chorus'] as const)[(state.day - 1) % 3]
             sounds.play(call, 0.172, state.day < 4 ? 1 : 0.938, state.day % 2 ? -0.34 : 0.27)
           }

@@ -30,7 +30,7 @@ export function scoreAt(s: World, now: number): Passage | undefined {
     case 'working': {
       const left = (s.deadline - now) / 1000
       if (s.dusk) {
-        const twilight = duskDuration(s.days) / 1000 - left
+        const twilight = duskDuration(s.days, s) / 1000 - left
         // Let the opening notes decay into the forest. After 10.5 seconds
         // of wildlife, re-enter just before the stronger pulse at 36 s.
         if (s.days === 5 && twilight >= 0 && twilight < 18.5)
@@ -79,7 +79,7 @@ export function upcoming(s: World): Cue | undefined {
     case 'snowflake':
       return 'daybreak'
     case 'working':
-      if (!s.dusk && s.deadline - s.now < duskDuration(s.days) + 16_000) return 'blue-hour'
+      if (!s.dusk && s.deadline - s.now < duskDuration(s.days, s) + 16_000) return 'blue-hour'
       if (s.dusk && s.day < s.days) return 'dreams'
       break
     case 'tally':

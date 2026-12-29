@@ -1,7 +1,7 @@
 import type { CampaignDays } from '../src/game/campaign.ts'
 import assert from 'node:assert/strict'
 import { bearing, type Vec } from '../src/game/geometry.ts'
-import { designs, type Design } from '../src/game/designs.ts'
+import { designs, priceFor, type Design } from '../src/game/designs.ts'
 import type { Action } from '../src/game/player.ts'
 import type { Difficulty } from '../src/game/difficulty.ts'
 import { tune } from '../src/game/rules.ts'
@@ -40,7 +40,7 @@ export class Trial {
   send(id: string, key: Action['key'], args: Choice = {}, yaw = this.s.players[id].yaw, delay = 0) {
     const quote =
       key === 'buy' && args.choice && Object.hasOwn(designs, args.choice)
-        ? designs[args.choice as Design].price
+        ? priceFor(this.s, args.choice as Design)
         : undefined
     return this.game.press(
       id,

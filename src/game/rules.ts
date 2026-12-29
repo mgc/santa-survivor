@@ -48,6 +48,8 @@ export const tune = {
   trapHold: 10_000,
   enemyTrapHold: 7_000,
   trapDamage: 40,
+  santaPair: 3836, // Two elves need 60 shotgun hits to force a retreat.
+  santaDamage: 100,
   easySantaDamage: 30,
   reviveHold: 700,
   turretDelay: 1_200,
