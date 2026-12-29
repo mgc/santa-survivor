@@ -896,7 +896,7 @@ test('concurrent guest drinks share one refill deadline across a host handoff an
     const { replica, projection } = peer(base)
     const p = replica.s.players[key]
     Object.assign(p, { x: 0, z: 10, yaw: 0 })
-    assert.equal(use(p, replica.s, undefined, undefined, false), undefined)
+    assert.equal(use(p, replica.s, undefined, false), undefined)
     assert.equal(p.drink?.id, id)
     assert.equal(p.hp, 17)
     return commit(A.clone(base), projection, replica)

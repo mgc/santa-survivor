@@ -167,7 +167,7 @@ test('the host discards invalid guest requests without spending the serving', ()
     const fountain = build(t)
     t.by('b', fountain, 0, -2.34)
     b.hp = 30
-    use(b, s, undefined, undefined, false)
+    use(b, s, undefined, false)
     assert.equal(b.drink?.id, fountain.id)
     assert.equal(b.hp, 30)
     if (change === 'left') b.z -= 3
