@@ -166,16 +166,26 @@ export async function crew(d, report) {
   assert.equal(new Set(report.six.names).size, 6)
   await shots(d.crew.slice(4), 'opening')
   await shot(d.crew[5], 'six')
-  const seventh = await d.open(link, 6, 1280, 720, true)
-  assert.match(await seventh.page.textContent('#error'), /Room full/)
-  await shot(seventh, 'full-room')
-  await seventh.ctx.close()
+  // Fill the remaining seats with independent peers without needing eleven GPUs.
+  const guests = []
+  for (let i = 6; i < 10; i++) guests.push(await d.room.join('guest-' + i, link.split('#')[1]))
+  await count(10)
+  const names = Object.values(red.s.players).map((p) => p.name)
+  assert.equal(new Set(names).size, 10)
+  assert.deepEqual(red.s.orders, report.four.opening)
+  report.ten = { names }
+  const eleventh = await d.open(link, 10, 1280, 720, true)
+  assert.match(await eleventh.page.textContent('#error'), /Room full/)
+  await shot(eleventh, 'full-room')
+  await eleventh.ctx.close()
+  await Promise.all(guests.map((p) => d.room.disconnect(p.id)))
+  await count(6)
   const stale = await d.open(d.url + '#staleRoom', 7, 1280, 720, true)
   assert.match(await stale.page.textContent('#error'), /invalid/)
   await shot(stale, 'stale')
   await stale.ctx.close()
   report.refusals = d.refusals
-  console.log('six players, seventh refused and stale refused')
+  console.log('ten players, eleventh refused and stale refused')
   const teal = d.crew[5]
   await Promise.all(
     d.crew.map((a, i) => go(a, [2, -2, 6, -6, 9, -9][i], [0.5, 0.5, 3, 3, 6, 6][i], 0.85)),

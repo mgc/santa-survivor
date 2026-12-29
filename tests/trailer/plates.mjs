@@ -54,7 +54,7 @@ function titlePlate() {
       ${heading('SANTA', 520, 209, 25, 'snow')}
       ${heading('SURVIVOR', 730, 212, 4, 'metal')}
       ${banner}
-      ${line('CO-OP FOR 2–6 PLAYERS', 873, 35, 8)}
+      ${line('CO-OP FOR 2–10 PLAYERS', 873, 35, 8)}
       ${line('https://santa.horse', 956, 62, 1)}
       ${pair(star(476, 437, 29) + star(424, 439, 9) + star(384, 432, 4))}
     `)

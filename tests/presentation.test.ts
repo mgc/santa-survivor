@@ -10,13 +10,13 @@ import { elevation } from '../src/game/terrain.ts'
 import { cabin, tree, wrap } from '../src/game/yard.ts'
 
 // Camera framing is checked in projection, including both ends of the orbit.
-test('All six hats and the base elf fit when the carrier tilts the view up', () => {
-  const players = Array.from({ length: 6 }, (_, i) => newElf(i))
+test('All ten hats and the base elf fit when the carrier tilts the view up', () => {
+  const players = Array.from({ length: 10 }, (_, i) => newElf(i))
   const root = players[0]
   root.x = 2.62
   root.z = 10.04
   root.yaw = 0
-  for (let i = 1; i < 6; i++) players[i].on = players[i - 1].id
+  for (let i = 1; i < players.length; i++) players[i].on = players[i - 1].id
   for (const [w, h] of [
     [1280, 720],
     [1440, 900],
@@ -27,7 +27,7 @@ test('All six hats and the base elf fit when the carrier tilts the view up', () 
     for (const pitch of [-0.18, 0.166, 0.66]) {
       rig.pitch = pitch
       for (let i = 0; i < 120; i++) rig.update(root, 1 / 60, players)
-      for (const y of [0, 5 * 1.76 + 2]) {
+      for (const y of [0, 9 * 1.76 + 2]) {
         const q = new T.Vector3(root.x, elevation(root.x, root.z) + y, root.z).project(rig.camera)
         assert(q.y < 0.97 && q.y > -0.97, 'outside frame at ' + [w, h, y, pitch, q.y])
       }
@@ -380,12 +380,12 @@ test('The cap clears an approaching wolf before the bite without changing aim', 
   assert(Math.abs(px(elf)) < 1)
 })
 
-test('opening sightlines leave the fir clear of the clock for all six seats', () => {
+test('opening sightlines leave the fir clear of the clock for all ten seats', () => {
   for (const [w, h] of [
     [1280, 720],
     [1440, 900],
   ]) {
-    for (let i = 0; i < 6; i++) {
+    for (let i = 0; i < 10; i++) {
       const p = newElf(i)
       const rig = new Follow()
       rig.resize(w, h)

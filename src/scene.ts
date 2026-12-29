@@ -158,7 +158,7 @@ export async function build(
         renderer.setScissor(0, 0, 1, 1)
         renderer.setScissorTest(true)
         // compileAsync links hidden materials too, but the first stencil draw
-        // can still stall when Santa closes in. One elf covers all six seats.
+        // can still stall when Santa closes in. One elf covers every seat.
         sample.visible = true
         outlines[0](true)
         renderer.render(scene, camera)

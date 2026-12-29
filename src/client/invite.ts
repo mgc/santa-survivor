@@ -85,7 +85,7 @@ export function inviteError(error: unknown) {
   if (error instanceof Error) {
     if (/Room full/.test(error.message))
       return {
-        title: 'Room full · Six elf seats taken',
+        title: 'Room full · Ten elf seats taken',
         hint: `Disconnected elves keep their seats for ${reservationSeconds} seconds. Retry this invite when a seat opens.`,
         retry: 'Retry invite',
       }
@@ -125,7 +125,7 @@ export async function copyInvite(roomId: string, full: boolean, toast: (message:
       ? 'Copy this link to play on the same computer.'
       : 'Copy this link to invite a friend to your room.'
     el('#invite-dialog small').textContent =
-      hint + (full ? ' All six seats are taken for now.' : '')
+      hint + (full ? ' All ten seats are taken for now.' : '')
     el<HTMLDialogElement>('#invite-dialog').showModal()
     input.focus()
     input.select()

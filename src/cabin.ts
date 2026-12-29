@@ -6,7 +6,10 @@ import { center, forward } from './faces/geometry.ts'
 import { skinColor } from './faces/head.ts'
 import { random, type Models } from './models.ts'
 
-const wool = [0xb6293b, 0x30538b, 0x29704b, 0xcf7a23, 0x8853b3, 0x258e91]
+const wool = [
+  0xb6293b, 0x30538b, 0x29704b, 0xcf7a23, 0x8853b3, 0x258e91, 0xdb327c, 0x86b526, 0x209ed9,
+  0x292b37,
+]
 // Flame above the bedside wick in art/cabin.py.
 const lantern = new T.Vector3(-2.7, 1.114, 2.42)
 

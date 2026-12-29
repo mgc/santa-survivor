@@ -18,7 +18,7 @@ export function warpedNormal(warp: string) {
 }
 
 // The same bend must run in the wool, sun depth, and occluded silhouette passes.
-// Each garment has its own uniforms, but all six elves share the programs.
+// Each garment has its own uniforms, but all elves share the programs.
 export const drape = /* glsl */ `
   vec3 drape(vec3 p, vec4 clothPose, bool cap) {
     float swing = clothPose.x, run = clothPose.y, time = clothPose.z, fall = clothPose.w;

@@ -9,7 +9,7 @@ import { accelerate, ice, onIce, type Velocity } from './ice.ts'
 import { hearsRecorder, pin, recorderLure, trapped, type Elf } from './player.ts'
 import { tune } from './rules.ts'
 import { difficultyRules, enemyDamage } from './difficulty.ts'
-import { deck, east, lane, west } from './yard.ts'
+import { deck, east, lane, spawn, west } from './yard.ts'
 import { online, type World, type Enemy, type EnemyKind, type Defense } from './world.ts'
 
 // Compress the attack sequence and its animation together, leaving the
@@ -215,7 +215,7 @@ function defend(s: World, elves: Elf[]) {
 // A stack jumps together. Standing on a teammate or sitting on a sled
 // alone never clears the ground shock.
 function jumping(s: World, p: Elf) {
-  for (let i = 0; p.on && i < 6; i++) p = s.players[p.on]
+  for (let i = 0; p.on && i < spawn.length; i++) p = s.players[p.on]
   return !p.sled && !p.horse && p.y > 0.22
 }
 

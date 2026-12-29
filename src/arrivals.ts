@@ -9,7 +9,7 @@ import { billboards } from './plume.ts'
 import { random } from './random.ts'
 
 // Soft mint clouds and four-point gold stars share a single draw, even
-// when a guest discovers all five companions in the first room snapshot.
+// when a guest discovers the whole crew in the first room snapshot.
 const material = () =>
   new T.ShaderMaterial({
     uniforms: { clouds: { value: turbulence } },

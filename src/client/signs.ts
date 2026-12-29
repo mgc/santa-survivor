@@ -12,7 +12,18 @@ import { icon } from './icons.ts'
 
 export type Send = (press: Omit<Action, 'round' | 'seq' | 'yaw'>) => void
 export const el = <E extends HTMLElement = HTMLElement>(s: string) => document.querySelector<E>(s)!
-export const colors = ['#ef3e32', '#499af4', '#5ab66a', '#eabe33', '#b781dd', '#22c8bd']
+export const colors = [
+  '#ef3e32',
+  '#499af4',
+  '#5ab66a',
+  '#eabe33',
+  '#b781dd',
+  '#22c8bd',
+  '#ff71ac',
+  '#b4dc39',
+  '#62d7ff',
+  '#58566c',
+]
 export const swatch = (p: Elf) => '<span class="swatch" style="--elf:' + colors[p.i] + '"></span>'
 export const count = (n: number, one: string, more = one + 's') => n + ' ' + (n === 1 ? one : more)
 export const points = (n: number) => count(n, 'point')

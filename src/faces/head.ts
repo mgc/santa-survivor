@@ -10,6 +10,10 @@ const seats = [
   ['a9583d', '7a2c27', '6c2413', '301017', 1, 0.94],
   ['f9a37e', 'b9513b', '352342', '25132d', -1, 0.87],
   ['c98056', '9e4335', 'edc879', '683120', 1, 0.92],
+  ['985137', '6e2c25', '2d1b24', '24181b', -1, 0.88],
+  ['ffc297', 'c46956', 'b84923', '76341f', 1, 0.94],
+  ['d9885e', 'a0483a', '553129', '3d201a', 1, 0.9],
+  ['b86744', '87352e', 'ebcda6', '60302b', -1, 0.93],
 ] as const
 
 export function skinColor(seat: number) {
@@ -25,6 +29,10 @@ const quirks = [
   [0.91, 0.15, 0.875, 1.25, 0.89, 1, 0.346],
   [1.08, 0.093, 0.922, 0.91, 0.914, -1, 0.362],
   [1, -0.106, 1.09, 0.915, 1.04, 1, 0.37],
+  [0.96, 0.12, 1.04, 0.95, 0.94, -1, 0.34],
+  [1.06, -0.05, 0.91, 1.19, 1.07, 1, 0.36],
+  [1.02, 0.04, 1.06, 0.83, 1.01, 1, 0.35],
+  [0.95, 0.09, 0.95, 1.06, 0.98, -1, 0.33],
 ]
 export const features = ['Smirk', 'Grin', 'Alarm', 'Focus', 'Doubt', 'Worry'] as const
 export const targets = [...features, 'Blink', 'Wink', 'Left', 'Right'] as const
@@ -159,7 +167,7 @@ function hair(c: Clay, seat: number) {
 }
 
 function frames(c: Clay, seat: number) {
-  if (seat !== 2 && seat !== 5) return
+  if (seat % 3 !== 2) return
   const metal = seat === 2 ? '9e4819' : '263044'
   for (const s of [-1, 1]) {
     c.grid(

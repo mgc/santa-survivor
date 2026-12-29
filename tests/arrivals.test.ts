@@ -34,7 +34,7 @@ test('Only the camera travels over the snow, and each player stays at their own 
       const places: string[] = []
       const footprints = new Map<string, { x: number; z: number }>()
       view.joinLobby(preview)
-      for (let frame = 0; frame <= hz * 3; frame++) {
+      for (let frame = 0; frame <= hz * 4; frame++) {
         const dt = frame ? 1 / hz : 0
         const before = camera.position.clone()
         const focus = view.lobbyFocus(me, dt, false)
@@ -78,7 +78,7 @@ test('A join interrupted by departures follows the same camera path at 15, 30, 6
     view.update(preview, 1 / hz, [preview], undefined, s)
     view.joinLobby(preview)
     const points: Vector3[] = []
-    for (const count of [6, 3, 4, 5, 2, 1]) {
+    for (const count of [10, 3, 4, 8, 2, 1]) {
       const team = crew.slice(0, count)
       for (let i = 0; i < hz / 5; i++) {
         const me = view.lobbyFocus(crew[0], 1 / hz, false)
@@ -233,10 +233,10 @@ test('Only a new or returning companion gets a puff at their portrait, independe
 
 test('A full crew appears in sequence with no duplicate costumes, and reduced motion skips the reveal', () => {
   const { draw, cloud, magic } = stage()
-  const crew = spawn.map((_, i) => newElf((i + 5) % 6))
+  const crew = spawn.map((_, i) => newElf((i + 9) % spawn.length))
   const original = structuredClone(crew)
   const sizes = new Set<number>()
-  for (let i = 0; i < 100; i++) {
+  for (let i = 0; i < 115; i++) {
     const actors = draw(crew, 0.02)
     const seats = actors.map((p) => p.i)
     if (!i) assert.deepEqual(seats, [])
@@ -245,13 +245,13 @@ test('A full crew appears in sequence with no duplicate costumes, and reduced mo
     assert(cloud.geometry.instanceCount <= cloud.geometry.getAttribute('origin').count)
     sizes.add(seats.length)
   }
-  assert.deepEqual([...sizes], [0, 1, 2, 3, 4, 5, 6])
+  assert.deepEqual([...sizes], [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10])
   assert(!cloud.visible)
   assert.deepEqual(crew, original)
   magic.reset()
   assert.deepEqual(
     draw(crew, 0, true).map((p) => p.i),
-    [5, 0, 1, 2, 3, 4],
+    [9, 0, 1, 2, 3, 4, 5, 6, 7, 8],
   )
   draw(crew, 0.02)
   assert(!cloud.visible)

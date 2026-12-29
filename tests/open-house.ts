@@ -115,8 +115,10 @@ try {
     }
     log('dusk')
     if (day === 3) {
+      while (members.length < 10) await arrive()
       await assert.rejects(room.join(), /Room full/i)
-      log('seventh refused')
+      log('eleventh refused')
+      while (members.length > 6) await leave(members.at(-1)!)
     }
     if (day === 5) {
       await after(tune.duration / 1000 - 30)

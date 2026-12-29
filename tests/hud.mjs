@@ -127,7 +127,7 @@ try {
   if (await page.isVisible('#graphics-warning .dismiss')) await click('#graphics-warning .dismiss')
   await visible('[data-difficulty="easy"][aria-pressed="true"]')
   await text('#santa-letter', 'prepare to get stomped.')
-  await text('#join-hint', 'Invite 1–5 friends')
+  await text('#join-hint', 'Invite 1–9 friends')
   await fit('#lobby .panel,#difficulty,#ready')
   await shot('lobby')
   const title = page.locator('#lobby .wordmark')

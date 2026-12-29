@@ -166,9 +166,40 @@ async function checkSolo() {
     await d.browser.close()
   }
 }
+async function checkFullLobby() {
+  const d = await driver(game)
+  const friends = []
+  try {
+    const host = await d.open(game.url, 0)
+    const link = host.page.url()
+    for (let i = 1; i < 9; i++) friends.push(await d.room.join('friend-' + i, link.split('#')[1]))
+    const guest = await d.open(link, 9)
+    const { page } = guest
+    await page.waitForSelector('#roster > :nth-child(10)')
+    assert.equal(guest.p.name, 'Onyx')
+    for (const friend of friends) friend.send('ready')
+    await host.page.click('#ready')
+    await page.getByRole('button', { name: 'Ready & start' }).waitFor()
+    await fit(guest, ['#roster', '#ready'])
+    await shot(guest, 'ten-ready')
+    await page.click('#ready')
+    await phase(d.crew, 'working')
+    assert.equal(guest.s.dayCrew, 10)
+    const z = guest.p.z
+    await page.keyboard.down('w')
+    await until(() => host.s.players[guest.id].z < z - 0.4)
+    await page.keyboard.up('w')
+    assert.deepEqual(d.errors, [])
+    console.log('✓ All ten elves can ready up. The host sees the tenth elf move.')
+  } finally {
+    await d.browser.close()
+    await Promise.all(friends.map((p) => d.room.disconnect(p.id)))
+  }
+}
 try {
   await checkSolo()
   await checkLobby()
+  await checkFullLobby()
   const d = await driver(game, {
     audio: true,
     autoplayPolicy: 'no-user-gesture-required',

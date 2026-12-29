@@ -107,7 +107,9 @@ export class Follow {
     const from = this.entrance
     if (!from) return me
     from.age += dt
-    const t = reducedMotion ? 1 : MathUtils.smootherstep(from.age, 0, 0.93)
+    // Give the far seats a longer pan to keep the same feel across the yard.
+    const duration = Math.max(0.93, Math.hypot(me.x - from.x, me.z - from.z) * 0.18)
+    const t = reducedMotion ? 1 : MathUtils.smootherstep(from.age, 0, duration)
     const turn = diff(me.face, from.face)
     this.yaw = diff(this.yaw + turn * (t - from.progress), 0)
     from.progress = t
@@ -198,10 +200,10 @@ export class Follow {
     let layers = 0
     let under = p.id
     // The carrier needs enough headroom for every hat in a stack.
-    for (let i = 0; under && i < 5; i++) {
+    for (let i = 0; under && i < people.length - 1; i++) {
       const upper = people.find((other) => other.on === under)
       if (!upper) break
-      extra += 2.395
+      extra += layers < 5 ? 2.395 : 2.95
       layers++
       under = upper.id
     }
@@ -502,7 +504,7 @@ export class Follow {
       ),
       // The open snow is slightly right of center between letter and roster.
       -yaw +
-        0.012 * pull -
+        Math.min(0.031, 0.012 * pull) -
         arc *
           MathUtils.lerp(
             0.75 + 0.065 * zoom - (0.091 + 0.27 * tight * tight) * this.table,

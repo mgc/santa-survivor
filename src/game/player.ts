@@ -6,7 +6,18 @@ import { doorstep, entry, indoors } from './interior.ts'
 import { isToy, type GearItem, type Item } from './items.ts'
 import { spawn } from './yard.ts'
 
-export const names = ['Red', 'Blue', 'Green', 'Gold', 'Violet', 'Teal'] as const
+export const names = [
+  'Red',
+  'Blue',
+  'Green',
+  'Gold',
+  'Violet',
+  'Teal',
+  'Pink',
+  'Lime',
+  'Sky',
+  'Onyx',
+] as const
 
 export type Elf = Vec & {
   id: string

@@ -4,7 +4,7 @@
 
 Human note: This game was created with Codex / Astra 6.3 on Dec 25th 2026. Do whatever you like with it.
 
-Santa Survivor is a cooperative browser game for up to six players. Play as an elf on your own or with friends. You have five days to fill Santa’s toy orders. Gather supplies in the forest, build and wrap toys, and get them under the tree before the bell rings.
+Santa Survivor is a cooperative browser game for up to ten players. Play as an elf on your own or with friends. You have five days to fill Santa’s toy orders. Gather supplies in the forest, build and wrap toys, and get them under the tree before the bell rings.
 
 Miss an order and it rolls over to the next day. Finish everything by Christmas Eve and your crew earns a vacation. Otherwise, you’ll have to defend the workshop from Santa himself.
 

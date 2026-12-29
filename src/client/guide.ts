@@ -31,6 +31,7 @@ import {
   mill,
   patches,
   smallTrees,
+  spawn,
   split,
   timber,
   tree,
@@ -98,8 +99,8 @@ export function fenLead(s: World, missing?: number) {
 // the top elf can harvest. A group on foot looks for a two-elf bough first.
 function stackSize(s: World, p: Elf) {
   let count = 1
-  for (let q = p; q?.on && count < 6; q = s.players[q.on]) ++count
-  for (let q = above(s, p); q && count < 6; q = above(s, q)) ++count
+  for (let q = p; q?.on && count < spawn.length; q = s.players[q.on]) ++count
+  for (let q = above(s, p); q && count < spawn.length; q = above(s, q)) ++count
   return count
 }
 function boughTip(s: World, p: Elf, size: number, need: number, crew: number) {

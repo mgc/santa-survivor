@@ -4,8 +4,9 @@ import { writeFile } from 'node:fs/promises'
 import { center, forward } from '../src/faces/geometry.ts'
 import { features, sculpt, targets } from '../src/faces/head.ts'
 import { compact } from '../src/faces/light.ts'
+import { names } from '../src/game/player.ts'
 
-const heads = Array.from({ length: 6 }, (_, seat) => {
+const heads = names.map((_, seat) => {
   const { geometry, apply } = compact(sculpt(seat))
   apply(
     features.map(() => 0),

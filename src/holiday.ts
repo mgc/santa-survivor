@@ -5,7 +5,7 @@ import { crownMount } from './crown.ts'
 import { crownFor, type World } from './game/world.ts'
 import { features, targets } from './faces/head.ts'
 import { contact, Models, random } from './models.ts'
-import type { Elf } from './game/player.ts'
+import { names, type Elf } from './game/player.ts'
 
 export function lens(camera: T.PerspectiveCamera, fov: number) {
   const target = T.MathUtils.radToDeg(
@@ -186,7 +186,7 @@ export function holiday(m: Models, expressive = true) {
   const clouds = [-29, -15, 20, 26, 36].map((x, i) =>
     m.make('Cumulus', s, x, 1.92 + (i % 3), -54 + i, 1.21 + rng() * 0.49),
   )
-  const guests = Array.from({ length: 6 }, (_, i) => {
+  const guests = names.map((_, i) => {
     const chair = m.make('Lounge' + i, s)
     const upper = new T.Group()
     chair.add(upper)

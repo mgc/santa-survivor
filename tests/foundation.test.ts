@@ -24,14 +24,14 @@ test('rooms have independent finite stock, queues, serials and output hoppers', 
   assert.equal(first.stock.wood, 0)
   assert.equal(first.mill.output.length, 1)
   assert.notEqual(first.mill.running?.id, first.mill.output[0].id)
-  assert.equal(spawn.length, 6)
+  assert.equal(spawn.length, 10)
   assert.deepEqual(second, newWorld())
 })
-test('local prediction replays pending movement only, smooths five peers and forgets leavers', () => {
+test('local prediction replays pending movement only, smooths nine peers and forgets leavers', () => {
   const s = newWorld()
   s.phase = 'working'
   s.deadline = tune.duration
-  for (let i = 0; i < 6; i++) s.players[String(i)] = newElf(i)
+  for (let i = 0; i < 10; i++) s.players[String(i)] = newElf(i)
   const me = s.players['0'],
     other = s.players['1']
   const prediction = new Prediction(me)
@@ -41,7 +41,7 @@ test('local prediction replays pending movement only, smooths five peers and for
   me.ack = 1
   prediction.reconcile(me, s)
   assert.equal(prediction.local.vx, tune.acceleration / tune.hz)
-  assert.equal(prediction.remotes.size, 5)
+  assert.equal(prediction.remotes.size, 9)
   assert.equal(me.x, spawn[0].x)
   me.ack = 2
   me.x = 4
@@ -58,7 +58,7 @@ test('local prediction replays pending movement only, smooths five peers and for
   s.phase = 'tally'
   prediction.reconcile(me, s)
   const x = local.x
-  assert.equal(prediction.advance(input, 1 / 60).length, 5)
+  assert.equal(prediction.advance(input, 1 / 60).length, 9)
   assert.equal(local.x, x)
 })
 

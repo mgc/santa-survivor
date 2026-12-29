@@ -97,13 +97,13 @@ function lobbyView(send: Send) {
     )
     let title = alone ? 'Waiting for an elf' : n + ' of ' + total + ' ready'
     let hint = alone
-      ? 'Invite 1–5 friends to join your crew.'
+      ? 'Invite 1–9 friends to join your crew.'
       : 'Choose a team difficulty together.'
     if (pending?.mode === 'resume') {
       title = 'Game in progress'
       hint = 'Day ' + pending.day + ' · Looking for your crew…'
     } else if (pending?.mode === 'full') {
-      title = 'All six seats held'
+      title = 'All ten seats held'
       hint = 'Waiting for a seat to open…'
     } else if (pending) {
       title = 'Joining your crew'

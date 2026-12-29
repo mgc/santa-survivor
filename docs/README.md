@@ -16,7 +16,7 @@
 
 ## Campaign
 
-Up to six elves share one workshop on December 20–24. Make the toys on the board, wrap them, then put them under the fir before the bell. Miss a line and it comes back tomorrow. On Christmas Eve, either the crew goes on vacation or Santa comes to collect.
+Up to ten elves share one workshop on December 20–24. Make the toys on the board, wrap them, then put them under the fir before the bell. Miss a line and it comes back tomorrow. On Christmas Eve, either the crew goes on vacation or Santa comes to collect.
 
 Allow about **33 minutes** for five shifts with two minutes between each pair of days, plus any siege. Each shift has four minutes of daylight and a final minute of dusk. In **Dream Upgrades**, a five-second countdown starts when only one teammate is still choosing. Daylight keeps running while you browse a station or map.
 
@@ -33,13 +33,13 @@ Phones and tablets show the [trailer](https://youtu.be/dSHm_2kt-Ys) without down
 1. Open [santa.horse](https://santa.horse/) to create a room or return to your last campaign on this site. If a friend sent you an invite, open that link to join their room.
 2. Click **Invite** or press **I** and send friends the entire link, including the `#` and room ID. If the browser blocks clipboard access, copy the selected address manually.
 3. Choose a team difficulty. Everyone sees the same setting, and changing it clears ready marks. Easy is the default. A replay keeps your selection.
-4. If you’re on your own, click **Start** and then **Continue**. Friends can join later. With two to six elves, click **Ready up**. The last player clicks **Ready & start**.
+4. If you’re on your own, click **Start** and then **Continue**. Friends can join later. With two to ten elves, click **Ready up**. The last player clicks **Ready & start**.
 
-The same link works throughout the game. Friends can drop in on a working shift, join a decision in Dream Upgrades, help in the siege or vote for a replay. Use **I** to copy it again. Orders, wildlife and Santa’s strength use the number of elves at dawn. They adapt next morning. At six occupied or reserved seats a visitor can wait and retry with the same link.
+The same link works throughout the game. Friends can drop in on a working shift, join a decision in Dream Upgrades, help in the siege or vote for a replay. Use **I** to copy it again. Orders, wildlife and Santa’s strength use the number of elves at dawn. They adapt next morning. At ten occupied or reserved seats a visitor can wait and retry with the same link.
 
 The lobby opens while the yard loads and the game checks the room. You can open **Controls**, copy an existing invite or choose a difficulty. You can even confirm a solo start and cancel it while you wait. Those choices apply only if you open the lobby yourself. If your crew is already playing, you join their game.
 
-If nobody answers for five seconds and there’s a free seat, a new player can host a recent game and keep it going. Reload the original tab to reclaim your seat and belt. If all six seats are held, wait for one to open or choose **New Room**. Once a deserted game’s reconnect time runs out, the next crew gets a fresh lobby with the same link and difficulty.
+If nobody answers for five seconds and there’s a free seat, a new player can host a recent game and keep it going. Reload the original tab to reclaim your seat and belt. If all ten seats are held, wait for one to open or choose **New Room**. Once a deserted game’s reconnect time runs out, the next crew gets a fresh lobby with the same link and difficulty.
 
 Choose **New Room** in the lobby, on the results screen or in **Controls** (**H**) for a separate invite. The other players stay in their room. A successful campaign join becomes your new default. Practice and failed joins leave it unchanged. On a different device, open the full invite once.
 
@@ -158,7 +158,7 @@ On the separate arrow keys, **←** attacks, **→** snatches, **↑** opens the
 | X | Close the open menu and resume your previous look mode. In the yard, drop the visible item or whole bundle |
 | F, R | Slap or fight at close range, snatch from a carrier |
 | Right-click, Shift | Guard with a melee weapon or dodge when enemies are close. An overhead guard can turn aside a crow from any direction |
-| Q | Lift a standing friend, set the stack down or climb down. Build a stack of up to six |
+| Q | Lift a standing friend, set the stack down or climb down. Build a stack of up to ten |
 | G, V | G takes or releases the handles with empty hands. V takes or leaves one of two seats. The pusher steers, or the first rider if the handles are free. Press W and steer with the mouse. Release W downhill to glide. A and D adjust your line. S brakes, then reverses. E loads or takes cargo and unloads at the chest |
 | Left click or C | Chop or mine, swing at a foe in reach, use a weapon, help the current mill job with a matching tool or snip at the table. Your first click also captures the mouse |
 | M, J | View map, stock and orders, pin a destination, toggle or clear guidance |
@@ -257,7 +257,7 @@ Run `pnpm preview:sled` for a private [Timber Run](http://127.0.0.1:4264/#push) 
 Run `pnpm test` for the game rules and Automerge merge tests. Install Chromium with `pnpm exec playwright install chromium` if needed. Then run `pnpm test:coop`. It builds the game and runs the following checks with private, in-memory relays where needed.
 
 * `pnpm test:race` exercises duplicate input, contested pickups, simultaneous spending, stale quotes, refunds, late arrivals, reconnects and rescue.
-* `pnpm test:seats` fills all six seats, waits for a real 30-second reservation to expire and checks that players can reclaim their seats after a disconnect.
+* `pnpm test:seats` fills all ten seats, waits for a real 30-second reservation to expire and checks that players can reclaim their seats after a disconnect.
 * `pnpm test:stream` runs two six-player campaigns. It checks every local render snapshot, compares shared state after each document change and loads a fresh replica at every phase.
 * `node tests/coop.mjs` runs the built workers in Chromium. It covers movement, late joins, coordinator departure, six seats, simultaneous hits, practice reset, shared sled rides and steering handoffs.
 
@@ -278,7 +278,7 @@ Run `pnpm build` before these suites. They use Playwright Chromium, Xvfb, xauth 
 | `pnpm test:relay` | Three players start, two join while a loose car lies at the roots. Follow the tagged car through a slap and recovery. Carry two logs directly to the mill and check that all five guides stay on after two deliveries |
 | `pnpm test:day-one` | Join before and after the goal. Check the team celebration, an extra of the wrong type, guidance through dusk and the one-time Workbench marker on day two |
 | `pnpm test:rooms` | Concurrent arrivals, five-second takeovers, repeated host losses, reservation expiry, early lobby choices, saved rooms, New Room and practice isolation |
-| `pnpm test:controls` · `pnpm test:numpad` · `pnpm test:crew` · `pnpm test:graphics` | Pointer and keyboard, clipboard fallback, connection recovery, four and six seats, seventh refusal, invalid invite and software/WebGL fallback |
+| `pnpm test:controls` · `pnpm test:numpad` · `pnpm test:crew` · `pnpm test:graphics` | Pointer and keyboard, clipboard fallback, connection recovery, four to ten seats, eleventh refusal, invalid invite and software/WebGL fallback |
 | `pnpm test:gamepad` | A simulated standard gamepad in Chromium checks the input selector, menus, movement, co-op, archery, reconnection and practice. |
 | `pnpm test:mouse` | Dismiss station menus with mouse and keyboard, resume mouse look, recover from a denied capture, strike a wolf with an axe, pick and bow, then use clicks to chop and mine |
 | `pnpm test:recorder` | Two players hear the recorder start and stop, lure a wolf into the cabin and hear a directional howl when the trail wolf starts hunting the musician |

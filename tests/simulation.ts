@@ -28,7 +28,7 @@ export class Trial {
   }
   constructor(crew = 2, seed = 72566, difficulty: Difficulty = 'easy') {
     this.game = new Shift(seed)
-    for (const id of 'abcdef'.slice(0, crew)) {
+    for (const id of 'abcdefghij'.slice(0, crew)) {
       this.game.join(id, 1_000_000)
       this.ids.push(id)
     }

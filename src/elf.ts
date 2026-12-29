@@ -27,7 +27,7 @@ import { canStow, isToy, type Item } from './game/items.ts'
 import { lastBite, playingRecorder, type Elf } from './game/player.ts'
 import { bootPose, slipPose, stepLength } from './stride.ts'
 const V = T.Vector3
-const leaps = [0, 0.457, 0.731, 0.27, 0.68, 1.09]
+const leaps = [0, 0.457, 0.731, 0.27, 0.68, 1.09, 0.16, 0.85, 0.35, 0.58]
 const down = new V(0, -1, 0)
 const up = new V(0, 1, 0)
 const clasp = new V(0, 1.136, 0.14)

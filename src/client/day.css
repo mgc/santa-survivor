@@ -110,6 +110,17 @@ main:has(#lobby[aria-busy][hidden]) #loading {
   overflow: auto;
   scrollbar-width: thin;
 }
+/* Keep the wings of a large crew clear of the letter and roster. */
+@media (min-width: 851px) {
+  #lobby:has(#roster > :nth-child(7)) #santa-letter {
+    left: 2.5vw;
+    font-size: min(1.17rem, 1.67vw, 4vh);
+  }
+  #lobby .panel:has(#roster > :nth-child(7)) {
+    width: clamp(16rem, 25.5vw, 19.5rem);
+    padding-inline: 0.74rem;
+  }
+}
 #status {
   font-size: 1.48rem;
   line-height: 1.12;

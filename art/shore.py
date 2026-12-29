@@ -157,8 +157,8 @@ g.build('BootCuff')
 
 # Folding chair, bent knees, bare feet, alternate relaxed poses. The upper
 # bodies are separate so the cast can breathe and nod independently.
-shirts=['ce241b','194c9c','377236','e5761b','8a43a1','108581']
-skin=['ffb184','ffb48a','cc8056','a9583d','f9a37e','c98056']
+shirts=['ce241b','194c9c','377236','e5761b','8a43a1','108581','db327c','86b526','209ed9','292b37']
+skin=['ffb184','ffb48a','cc8056','a9583d','f9a37e','c98056','985137','ffc297','d9885e','b86744']
 for seat,color in enumerate(shirts):
     face=skin[seat]
     g=Clay()
