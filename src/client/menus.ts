@@ -537,10 +537,7 @@ function controls() {
     '</b><span>' +
     keyHint(label) +
     '</span></div>'
-  const sawControls = row(
-    'E',
-    'Lift a saw together. Stop, then both tap A/D in sync, alternating sides.',
-  )
+  const sawControls = row('E', 'Lift a saw. Both stop and alternate A/D in sync.')
   const settings =
     '<button data-sound>' +
     icon(muted() ? 'muted' : 'audio') +
