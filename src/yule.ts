@@ -209,6 +209,7 @@ export function yule(scene: T.Scene, m: Models) {
     garlandLights.update(win, ratio, now, assault)
   }
   // The glow points still mark delivery progress without 195 solid bulbs.
+  update.light = pool
   update.setLow = (low: boolean) => {
     wireMesh.visible = garlandLights.beads.visible = !low
   }

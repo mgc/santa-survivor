@@ -232,6 +232,8 @@ function snowflakes(scene: T.Scene, renderer: T.WebGLRenderer, m: Models) {
     }),
   )
   veil.frustumCulled = false
+  // The Low warm-up has no sun shadow texture for the snow sampler.
+  veil.visible = false
   scene.add(veil)
   return (time: number, storm: boolean, active: boolean) => {
     veil.visible = active

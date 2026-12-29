@@ -76,7 +76,7 @@ export async function build(
   const powderFX = powder(scene)
   const cannon = cannonView(scene, m, assaultFX.spill)
   const horse = horseView(scene, m, trail.hoof, fx.hoof)
-  const endings = finales(scene, m)
+  const endings = finales(scene, m, [environment.treeLight, assaultFX.spill])
   const loft = cabin(m)
   let intruders: ReturnType<typeof visitor> | undefined
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)')
@@ -143,6 +143,7 @@ export async function build(
     prepare(camera: T.Camera) {
       environment.prepare()
       if (low) {
+        low.prepare()
         trail.reset()
         return
       }
