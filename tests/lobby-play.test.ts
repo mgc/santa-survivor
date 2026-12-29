@@ -199,6 +199,31 @@ test('The final Ready carries motion but no stale attacks into day one for both 
   assert.equal(g.s.players[0].swingAt, 0)
 })
 
+test('Holding a direction across Ready keeps full speed for host and guest without renewing it', () => {
+  const host = lobby()
+  const guest = lobby()
+  guest.g.coordinator = false
+  host.move(0, 0, 1, 10)
+  guest.move(1, 0, 1, 10)
+  const pressed = host.g.s.now
+  host.g.advance(pressed + 180)
+  host.press(0, 'ready')
+  host.press(1, 'ready')
+  new Projection().read(guest.g, createDoc(host.g, '0'), host.g.s.now)
+  for (const [index, { g }] of [host, guest].entries()) {
+    const p = g.s.players[index]
+    assert.equal(g.s.phase, 'working')
+    assert.equal(p.vz, tune.speed)
+    const z = p.z
+    g.step(g.s.now + 1000 / tune.hz)
+    assert.equal(p.vz, tune.speed)
+    assert(Math.abs(p.z - z - tune.speed / tune.hz) < 1e-6)
+    // With no fresh input the original timeout must still stop the elf.
+    g.step(pressed + tune.inputTimeout + 1)
+    assert(p.vz < tune.speed)
+  }
+})
+
 test('Only the driver leaves the group lens, smoothly, even in the tenth seat', () => {
   for (const index of [0, 1, 9]) {
     const { g, people } = lobby(10)

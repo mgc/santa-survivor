@@ -53,6 +53,9 @@ try {
   await page.click('#edit-elf')
   await page.click('#elf-zoom')
   await name.click()
+  // Typing movement and attack keys in a draft must leave the lineup alone.
+  await name.pressSequentially('wasd f')
+  assert.equal(await name.inputValue(), 'wasd f')
   await name.fill('Pip O’Snow')
   await click('Next clothing color')
   assert.equal(await name.inputValue(), 'Pip O’Snow')
@@ -74,6 +77,7 @@ try {
     skin: styles.skin.indexOf('Mint'),
   }
   await sleep(180)
+  assert(!red.p.roaming && !red.p.swingAt && !red.p.y)
   assert.equal(await stored(), null)
   assert.equal(blue.s.players[red.id].name, 'Red')
   assert.equal(blue.s.players[red.id].profile, undefined)

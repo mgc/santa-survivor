@@ -83,9 +83,18 @@ export class Shift {
   // additionally runs the calendar, jobs, fuses, empty sleds and creatures.
   localSeat?: string
   coordinator = true
-  attach(id: string) {
+  attach(id: string, held?: Pad) {
     const p = this.s.players[id]
-    if (p) this.pads.set(id, pad(this.s.round, p.yaw))
+    if (!p) return
+    const next = pad(this.s.round, p.yaw)
+    // Keep steering until the first input of day one arrives. Retain its
+    // original expiry and discard queued actions and sequence numbers.
+    if (held && this.s.now - held.at <= tune.inputTimeout) {
+      next.x = held.x
+      next.z = held.z
+      next.at = held.at
+    }
+    this.pads.set(id, next)
   }
   resumeCalendar(frozenAt: number, waveAt: number) {
     this.frozenAt = frozenAt
@@ -236,11 +245,12 @@ export class Shift {
   }
   private startGame(crewSize: number) {
     const lobby = this.s
+    const held = new Map(this.pads)
     this.resetCampaign(crewSize, lobby.difficulty)
     this.morning(true)
     for (const p of Object.values(this.s.players)) {
       continueFromLobby(p, lobby.players[p.id])
-      if (p.connected) this.pads.get(p.id)!.yaw = p.yaw
+      if (p.connected) this.attach(p.id, held.get(p.id))
     }
   }
 

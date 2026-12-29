@@ -230,13 +230,19 @@ async function checkSnow() {
     await host.page.click('[data-difficulty=hard]')
     await agree(d.crew, (p) => p.s.difficulty === 'hard' && p.s.players[guest.id].ready)
     const before = { ...guest.p }
+    // One elf stands still while the other holds a direction through Start.
+    await host.page.keyboard.down('s')
+    await until(() => dist(other, host.p) > 1)
     await host.page.click('#ready')
     await phase(d.crew, 'working')
+    const crossing = { ...host.p }
+    await until(() => dist(crossing, host.p) > 1.5)
+    await host.page.keyboard.up('s')
     await agree(d.crew, (p) => dist(p.s.players[guest.id], before) < 0.03)
     assert.equal(guest.p.yaw, before.yaw)
     assert(!guest.p.roaming && !guest.p.activity && !guest.p.swingAt)
     assert.deepEqual(d.errors, [])
-    console.log('✓ Walk, look, jump and slap before Ready. Day one starts where the guest stopped.')
+    console.log('✓ Snow play before Ready. The guest stops and the host runs straight into day one.')
   } finally {
     await d.browser.close()
   }

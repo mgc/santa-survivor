@@ -456,6 +456,8 @@ export class Projection {
       reset = first || w.round !== s.round
     const freshCrew =
       reset && (w.phase === 'waiting' || w.phase === 'working' || w.phase === 'siege')
+    const startingShift =
+      reset && !first && s.phase === 'waiting' && w.phase === 'working' && w.day === 1
     const storedHoles = w.iceHoles
     if (!storedHoles) {
       w.iceHoles = {}
@@ -471,8 +473,7 @@ export class Projection {
     for (const q of Object.values(w.players)) {
       const prev = s.players[q.id],
         p = (!freshCrew && prev) || newElf(q.i, q.id, w.day)
-      if (freshCrew && !first && s.phase === 'waiting' && w.phase === 'working' && w.day === 1)
-        continueFromLobby(p, prev)
+      if (startingShift) continueFromLobby(p, prev)
       if (
         !freshCrew &&
         prev &&
@@ -651,8 +652,9 @@ export class Projection {
     if (s.phase === 'defeat' && !s.defeated) s.defeated = structuredClone(Object.values(players))
     for (const p of Object.values(players)) {
       if (p.on && !players[p.on]) p.on = ''
-      if ((!p.connected || reset) && game.pads.has(p.id)) game.pads.delete(p.id)
-      if (p.connected && !game.pads.has(p.id)) game.attach(p.id)
+      if (!p.connected) game.pads.delete(p.id)
+      else if (reset || !game.pads.has(p.id))
+        game.attach(p.id, startingShift ? game.pads.get(p.id) : undefined)
     }
     for (const id of game.pads.keys()) if (!players[id]) game.pads.delete(id)
     for (const b of barrels) if (b.carrier && !players[b.carrier]) delete b.carrier
