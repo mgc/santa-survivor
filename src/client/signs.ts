@@ -42,9 +42,9 @@ export const foodEffect = {
   iceCream: `2× toy making and wrapping · ${tune.iceCreamMs / 1000} seconds`,
   hotdog: `Jump to reach low pinecones · ${tune.hotdogMs / 1000} seconds`,
   bearrito: `Carry ${tune.strongCapacity} materials · ${tune.bearritoMs / 1000} seconds`,
-  handJam: `Restore ${tune.handJamHeal * 100}% health`,
+  handJam: `Restore ${tune.handJamHeal * 100}% health to yourself or a friend you face`,
 }
-export const hostile = { wolf: 'Wolf', bear: 'Bear', minion: 'Minion', santa: 'Santa' }
+export const hostile = { wolf: 'Wolf', bear: 'Bear', minion: 'Minion', santa: 'Santa', crow: 'Crow' }
 
 // Help and the map do not pause the room. Use the same warning whether
 // the player is reading a recipe or running through the woods.
@@ -114,7 +114,7 @@ export function names(orders: Order[]) {
 }
 
 export function preview(s: World, t: Toy): string {
-  if (s.phase === 'siege') return 'Collection closed'
+  if (s.phase !== 'working') return 'Collection closed'
   if (!t.wrap) return 'Loose toy · Visit the wrapping table first'
   const line = match(s, t.kind)
   const due =
@@ -132,7 +132,9 @@ export function preview(s: World, t: Toy): string {
         (due.qty - due.done === 1 ? due.kind : products[due.kind].order.toLowerCase())
       : ''
   const credit = line ? ' · ' + (line.done + 1) + ' / ' + line.qty : ''
-  return matchType + credit + (fancy(t) ? ' · Fancy +1' : '') + left
+  const bonus = products[t.kind].deliveryBonus
+  const gift = bonus ? ' · ' + (t.kind === 'robot' ? 'Robot' : 'Console') + ' +' + bonus : ''
+  return matchType + credit + gift + (fancy(t) ? ' · Fancy +1' : '') + left
 }
 export function votes(s: World) {
   const crew = online(s)

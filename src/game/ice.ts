@@ -74,6 +74,7 @@ export function icePose(s: { iceHoles: IceHoles }, p: Pick<Elf, 'id' | 'iceExit'
 
 export const ice = {
   steps: 3,
+  snowshoeSteps: 6,
   holeRadius: 0.77,
   fractureTime: 120,
   plungeTime: 790,
@@ -91,6 +92,14 @@ export const ice = {
   horseGrip: 3.5,
   enemyGrip: 3.4,
   enemyDrag: 1.45,
+}
+
+// Snowshoes grip solid ice, but even a wide footprint can break an intact
+// sheet. Once it's broken, only the existing opening is dangerous in shoes.
+export function iceStepLimit(s: World | undefined, p: Vec) {
+  if (!s?.owned.includes('shoes')) return ice.steps
+  const sheet = weakIce(p.x, p.z)
+  return sheet && !s.iceHoles[sheet] ? ice.snowshoeSteps : Infinity
 }
 
 export function inOpening(p: Elf, hole: IceHole) {

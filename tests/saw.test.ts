@@ -13,12 +13,13 @@ import {
   type Saw,
 } from '../src/game/cannon-body.ts'
 import { bearing, dist, forward } from '../src/game/geometry.ts'
+import { ice } from '../src/game/ice.ts'
 import { canChop, chopTimber, touches } from '../src/game/felling.ts'
 import { target, toolSite } from '../src/game/interaction.ts'
 import { craft, queue } from '../src/game/machine.ts'
 import { tune } from '../src/game/rules.ts'
 import { requestSaw, sawDelay, sawWindow, sawWork } from '../src/game/saw.ts'
-import { elevation, limits } from '../src/game/terrain.ts'
+import { elevation, limits, pond } from '../src/game/terrain.ts'
 import {
   alongBole,
   fell,
@@ -551,6 +552,22 @@ test('leaving the tree cancels a pending tap. Opposing pulls drop the saw like t
   assert.equal(saw.landing?.cause, 'split')
   assert.deepEqual(saw.grips, {})
   assert.equal(saw.liftedAt, null)
+})
+
+test('snowshoes give a saw crew extra strides before the pond breaks under one handle', () => {
+  const t = new Trial()
+  t.s.owned.push('shoes')
+  const saw = setUp(t, { x: pond.x, z: pond.z + 4, yaw: 0 })
+  lift(t, saw)
+  let mostSteps = 0
+  for (let i = 0; i < 120 && saw.liftedAt !== null; i++) {
+    walk(t, 1, 0)
+    mostSteps = Math.max(mostSteps, t.a.iceSteps, t.b.iceSteps)
+  }
+  assert.ok(mostSteps > ice.steps && mostSteps < ice.snowshoeSteps)
+  assert.equal(saw.landing?.cause, 'ice')
+  assert.equal([t.a, t.b].filter((p) => p.slip?.water).length, 1)
+  assert.deepEqual(saw.grips, {})
 })
 
 test('a spill on the ice drops both handles and reaches the other replica exactly once', () => {

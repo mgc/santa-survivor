@@ -348,7 +348,7 @@ test('a crew on thin ice opens just one hole and can recover the load', () => {
   assert.ok(dist(c.motion, c.parked) > 1)
 })
 
-test('snow shoes prevent slips on solid and weak ice, with the walking bonus still active', () => {
+test('snowshoes keep carriers upright on solid ice but only delay breaking thin ice', () => {
   for (const start of [rim, fen]) {
     const { s, c, p, walk, lift } = scene(2, start)
     s.owned.push('walk', 'shoes')
@@ -357,8 +357,14 @@ test('snow shoes prevent slips on solid and weak ice, with the walking bonus sti
     assert.ok(c.liftedAt !== null && dist(c.motion, start) > 3.25)
     assert.equal(c.landing, null)
     assert.deepEqual(s.iceHoles, {})
-    assert.ok(p.every((q) => !q.slip && !q.iceSteps && q.hp))
-    if (start === fen) assert.ok(Math.abs(c.motion.vz + 0.66) < 0.001)
+    assert.ok(p.every((q) => !q.slip && q.hp))
+    if (start === fen) {
+      assert.ok(Math.abs(c.motion.vz + 0.66) < 0.001)
+      assert.ok(p.some((q) => q.iceSteps > ice.steps && q.iceSteps < ice.snowshoeSteps))
+      walk(45, start.yaw)
+      assert.equal(s.cannon?.landing?.cause, 'ice')
+      assert.ok(s.iceHoles.fen?.victim)
+    } else assert.ok(p.every((q) => !q.iceSteps))
   }
 })
 
@@ -427,6 +433,24 @@ test('one swept, arcing round hits a group, spares elves, interrupts and knocks 
   assert.equal(s.flashes.filter((f) => f.kind === 'cannonHit').length, 1)
   g.advance(s.now + 50)
   assert.equal(santa.hp, santa.maxHp / 2)
+})
+
+test('a cannonball already in flight can clear the square after the bell', () => {
+  const { c, s, g, shoot } = scene(2, range)
+  s.now = s.deadline - 30
+  s.dusk = true
+  const bear = spawnEnemy(s, 'bear', { x: -6.5, z: 0 })
+  shoot(0)
+  const shot = c.shot!
+  g.advance(s.deadline)
+  assert.equal(s.phase, 'clearing')
+  assert.equal(c.shot, shot)
+  assert.ok(!shot.impact)
+  g.advance(s.now + 500)
+  assert.ok(shot.impact)
+  assert.equal(bear.hp, 0)
+  assert.equal(s.phase, 'tally')
+  assert.equal(s.score, 1)
 })
 
 test('a low diving crow is caught mid-flight and a bird outside the blast survives', () => {

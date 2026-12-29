@@ -6,7 +6,7 @@ import { elevation } from './terrain.ts'
 import { logRise } from './timber.ts'
 import { saddleDrop } from './horse.ts'
 import type { World, Barrel, Enemy, Crow } from './world.ts'
-import { nearby, smallTrees } from './yard.ts'
+import { coneTargets, nearby, smallTrees, type ConeTarget } from './yard.ts'
 
 export const drawTime = 1500
 export const followThrough = 300
@@ -40,7 +40,7 @@ export type Arrow = {
   }
 }
 export type CrowTarget = Vec & { id: number; crow: Crow; height: number }
-type Target = Elf | Enemy | Barrel | CrowTarget
+export type ShotTarget = Elf | Enemy | Barrel | CrowTarget | ConeTarget
 export function draw(p: Pick<Elf, 'drawing'>, now: number) {
   return p.drawing ? clamp((now - p.drawing.at) / drawTime, 0, 1) : 0
 }
@@ -171,14 +171,14 @@ export function flight(a: Arrow, ms: number) {
 // flush with a wall can't put the arrow on the far side of it.
 export function trace(s: World, a: Arrow, start: number, end: number) {
   const bodies: {
-    q: Target
+    q: ShotTarget
     center: Vec
     bottom: number
     top: number
     radius: number
     head: boolean
   }[] = []
-  function body(q: Target, low: number, high: number, radius: number, offset = 0) {
+  function body(q: ShotTarget, low: number, high: number, radius: number, offset = 0) {
     const base = elevation(q.x, q.z)
     const f = forward('yaw' in q ? q.yaw : 0)
     const center = { x: q.x + f.x * offset, z: q.z + f.z * offset }
@@ -211,6 +211,14 @@ export function trace(s: World, a: Arrow, start: number, end: number) {
   for (const b of s.barrels) {
     const base = b.carrier ? (s.players[b.carrier]?.y ?? 0) + 0.45 : 0
     body(b, base, base + 1.13, 0.49)
+  }
+  // Gravity changes pitch only. Reject distant boughs off the flight
+  // line before testing the swept arrow tip against the hanging cluster.
+  const dir = forward(a.yaw)
+  for (const q of coneTargets) {
+    if (!s.patches[q.id]) continue
+    const across = (q.x - a.from.x) * dir.z - (q.z - a.from.z) * dir.x
+    if (Math.abs(across) <= 0.59) body(q, q.height - 0.38, q.height + 0.38, 0.59)
   }
   function collision(ms: number) {
     const pt = flight(a, ms)

@@ -6,6 +6,7 @@ import { replica } from './replica.ts'
 import { beforeStep, MotionStream } from '../src/coop/motion.ts'
 import { createDoc, Projection } from '../src/coop/state.ts'
 import { deliveryRadius } from '../src/game/big-present.ts'
+import { spawnEnemy } from '../src/game/combat.ts'
 import { station, carried, newCannon, type BigPresent } from '../src/game/cannon-body.ts'
 import { bearing, dist, forward } from '../src/game/geometry.ts'
 import { latestPaper, designs } from '../src/game/designs.ts'
@@ -262,6 +263,57 @@ test('a partial load cannot score, and the bell parks a full one until both elve
   assert.equal(s.tally?.made, 0)
   assert.equal(s.tally?.earned, 8)
   assert.equal(s.score, 13)
+})
+
+test('a fight at the bell frees both carriers and saves an undelivered box for tomorrow', () => {
+  const { t, s, box } = start()
+  fill(t, box)
+  lift(t, box)
+  const wolf = spawnEnemy(s, 'wolf', { x: 8, z: 6 })
+  t.bell()
+  assert.equal(s.phase, 'clearing')
+  assert.equal(carried(s, 'a'), undefined)
+  assert.equal(carried(s, 'b'), undefined)
+  assert.equal(box.liftedAt, null)
+  assert.equal(box.toys.length, 4)
+  assert.equal(s.delivered, 0)
+  assert.equal(s.score, 0)
+  assert.notEqual(target(t.a, s)?.kind, 'present')
+  wolf.hp = 0
+  t.step(1)
+  assert.equal(s.phase, 'tally')
+  assert.equal(s.score, 5)
+  assert.equal(s.presents[box.id].toys.length, 4)
+})
+
+test('the box triples robot, console and extra points when the yard is finally safe', () => {
+  const { t, s, box } = start()
+  s.day = 3
+  s.orders = [
+    { day: 2, kind: 'robot', qty: 1, done: 0 },
+    { day: 3, kind: 'console', qty: 1, done: 0 },
+    { day: 3, kind: 'car', qty: 1, done: 0 },
+  ]
+  Object.assign(box.motion, { x: tree.x - deliveryRadius + 0.05, z: tree.z })
+  fill(t, box)
+  box.toys[0].kind = 'robot'
+  box.toys[1].kind = box.toys[2].kind = 'console'
+  lift(t, box)
+  walk(t, 1)
+  const wolf = spawnEnemy(s, 'wolf', { x: 8, z: 6 })
+  t.bell()
+  assert.equal(s.phase, 'clearing')
+  assert.equal(s.score, 0)
+  const late = replica(t.game).join()
+  assert.deepEqual(late.parked, s.parked)
+  assert.equal(late.delivered, 4)
+  wolf.hp = 0
+  t.step(1)
+  assert.equal(s.tally?.makeup, 1)
+  assert.equal(s.tally?.extra, 1)
+  assert.equal(s.tally?.giftBonus, 5)
+  assert.equal(s.tally?.bigPresentBonus, 20)
+  assert.equal(s.score, 3 * (2 + 3 + 4 + 1))
 })
 
 test('hand-in order keeps the same extras and payout after joining or changing coordinator', () => {

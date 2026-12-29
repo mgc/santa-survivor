@@ -591,7 +591,7 @@ test('the bell freezes burning powder through both design votes and the last tal
   }
 })
 
-test('an overdue room tick settles pre-bell explosions and defers the exact cutoff', () => {
+test('a pre-bell explosion clears the square, a fuse due at the bell burns into the fight', () => {
   for (const before of [1, 0]) {
     const t = new Trial()
     const { a, s } = t
@@ -602,10 +602,15 @@ test('an overdue room tick settles pre-bell explosions and defers the exact cuto
     t.ok('a', 'click', {}, a.yaw, 0)
     spawnEnemy(s, 'wolf', { x: powder.x, z: powder.z + 1.5 })
     t.game.advance(s.deadline + 50)
-    assert.equal(s.phase, 'tally')
+    assert.equal(s.phase, before ? 'tally' : 'clearing')
     assert.equal(s.flashes.filter((f) => f.kind === 'wolfDeath').length, before)
     assert.equal(s.barrels.includes(powder), !before)
     assert.equal(a.hp, before ? 0 : 100)
+    t.advance(1)
+    assert.equal(s.phase, 'tally')
+    assert.equal(s.flashes.filter((f) => f.kind === 'wolfDeath').length, 1)
+    assert(!s.barrels.includes(powder))
+    assert.equal(a.hp, 0)
   }
 })
 

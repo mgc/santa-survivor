@@ -9,6 +9,7 @@ import { queue, finishJobs, takeToy, emergenceMs } from '../src/game/machine.ts'
 import { newElf, names } from '../src/game/player.ts'
 import { crownFlight } from '../src/crown.ts'
 import { snowballWindup } from '../src/game/damage.ts'
+import { swings, windup } from '../src/game/duel.ts'
 import { pond, tileTrails, trailDistance } from '../src/game/terrain.ts'
 import { newWorld, type Sled } from '../src/game/world.ts'
 import { deck, east, fences, porch, redwoods, tree } from '../src/game/yard.ts'
@@ -1109,6 +1110,38 @@ test('the two chimney outlets use one static batch and follow their own cutaways
   assert.equal(positions.version, version)
   draw(10, false, 1, false, false)
   assert.equal(plume.visible, false)
+})
+
+test('the candy cane hooks round the grip and leads with its pointed end', () => {
+  const scene = new T.Scene()
+  const p = newElf(0)
+  const rig = elf(scene, m, p.i)
+  p.hand = { id: 42, kind: 'cane' }
+  goods(scene, m).inHand(p.hand, rig.load)
+  const cane = rig.load.getObjectByName('KitCane')!
+  assert(cane instanceof T.Mesh)
+  const vertices = cane.geometry.getAttribute('position')
+  const points = Array.from({ length: vertices.count }, (_, i) =>
+    new V().fromBufferAttribute(vertices, i),
+  )
+  const point = points.reduce((a, b) => (a.y > b.y ? a : b))
+  assert(point.distanceTo(new V(0, 1.04, 0)) < 0.001)
+  assert(points.some((v) => v.z < -0.28 && v.y < -0.12), 'crook curves below the mitten')
+  assert(points.filter((v) => v.y > 1).every((v) => Math.hypot(v.x, v.z) < 0.021))
+
+  const reach = (now: number) => {
+    rig.update(p, now, 1 / 60, [p])
+    rig.root.updateMatrixWorld()
+    const end = rig.root.worldToLocal(cane.localToWorld(point.clone()))
+    return rig.load.position.z - end.z
+  }
+  assert(reach(5000) > 0.55, 'tip faces forward at rest')
+  p.guardAt = 5500
+  p.guardItem = 42
+  assert(reach(5630) > 0.7, 'tip stays forward during guard')
+  p.fireAt = 7000
+  p.melee = windup(p, 'cane', p.fireAt, p.yaw)
+  assert(reach(p.fireAt + swings.cane.contact) > 0.8, 'tip leads the attack')
 })
 
 test('each food fits in the mitten and the correct mesh finishes the last bite', () => {

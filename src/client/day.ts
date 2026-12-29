@@ -8,8 +8,11 @@ import {
   kitchen,
 } from '../game/interior.ts'
 import { launch, draw, flight, arrowSpeed, trace, maxFlight, releasedArrow } from '../game/bow.ts'
-import { beltNumber, keyHint, keyName, layout } from './keys.ts'
-import { recovery, melee, combatNear } from '../game/duel.ts'
+import { beltNumber, freeLookTarget, keyHint, keyName, layout } from './keys.ts'
+import { recovery, melee, combatNear, guarding } from '../game/duel.ts'
+import { squareThreats } from '../game/combat.ts'
+import { gatePackSize } from '../game/difficulty.ts'
+import { flightTime } from '../game/drops.ts'
 import {
   carried,
   isSaw,
@@ -20,7 +23,8 @@ import {
 } from '../game/cannon-body.ts'
 import { sawWork } from '../game/saw.ts'
 import { isRedwood, redwoodStrokes } from '../game/timber.ts'
-import { MathUtils, Vector3, type Camera } from 'three'
+import { MathUtils, Vector3 } from 'three'
+import type { ChaseCamera } from '../camera.ts'
 import { crownFlight } from '../crown.ts'
 import { exposed } from './aim.ts'
 import { isToolWeapon, shotTargets, weaponStats, type AttackItem } from '../game/damage.ts'
@@ -46,7 +50,9 @@ import {
   papers,
   isFood,
   type Food,
+  type Item,
   products,
+  tools,
   weapons,
   type Finish,
 } from '../game/items.ts'
@@ -57,12 +63,13 @@ import { recipes } from '../game/recipes.ts'
 import { tune } from '../game/rules.ts'
 import { slapTarget } from '../game/slap.ts'
 import { elevation } from '../game/terrain.ts'
-import { freezing, ice, onIce } from '../game/ice.ts'
+import { freezing, ice, iceStepLimit, onIce } from '../game/ice.ts'
 import { slipPose } from '../stride.ts'
 import type { Sled, World } from '../game/world.ts'
 import { chest, mill, spawn, tree, wrap } from '../game/yard.ts'
 import { fenLead, places, type Guide } from './guide.ts'
 import { labelLayout } from './label-layout.ts'
+import { guardView } from './guard.ts'
 import { icon, itemIcon } from './icons.ts'
 import {
   clock,
@@ -202,16 +209,18 @@ function inventory(p: Elf, now: number) {
     '</div>'
   )
 }
-function sledControls(s: World, p: Elf, sled: Sled) {
+function sledControls(s: World, p: Elf, sled: Sled, freeLook = false) {
   if (p.sled) {
     return [
       p.pushing ? key('G', 'Release') : key('V', 'Dismount'),
       driver(sled) === p.id
         ? key(
             'WASD',
-            layout === 'Controller'
-              ? 'Steer with right stick · Pull back to brake'
-              : 'Steer with mouse · ' + keyName('S') + ' brakes',
+            freeLook
+              ? 'Move · Release free look to steer'
+              : layout === 'Controller'
+                ? 'Steer with right stick · Pull back to brake'
+                : 'Steer with mouse · ' + keyName('S') + ' brakes',
           )
         : '',
     ].filter(Boolean)
@@ -351,7 +360,7 @@ function directions(
     opening && !q && !p.on ? 'Hold ' + key('E', 'to revive a fallen elf') : '',
   )
   const basic =
-    station && !q?.menu && !(s.phase === 'siege' && (station === 'mill' || station === 'wrap'))
+    station && !q?.menu && !(s.phase !== 'working' && (station === 'mill' || station === 'wrap'))
       ? key(
           'Tab',
           station === 'wrap'
@@ -365,7 +374,7 @@ function directions(
       : ''
   return (
     (p.hp ? vehicle + friends + hand + combat : '') +
-    (!siege &&
+    (s.phase === 'working' &&
     (time < 10_000 || (s.day === 1 && !s.made && dist(p, spawn[p.i]) < 1.2)) &&
     p.hp &&
     !h &&
@@ -385,7 +394,7 @@ function directions(
       : '') +
     line(
       basic,
-      key('M', s.phase === 'siege' ? 'Map & stock' : 'Map & orders'),
+      key('M', s.phase === 'working' ? 'Map & orders' : 'Map & stock'),
       key('H', 'Help'),
       p.hp ? key('J', guiding ? 'Hide guide' : siege ? 'Find Santa' : 'Guide') : '',
       muted ? icon('muted') : '',
@@ -466,7 +475,9 @@ function carryPrompt(s: World, p: Elf, q: Target, now: number) {
     )
   if (mine) {
     const strain = m.tension > 0.035
-    const risk = Math.max(...hands.map((id) => m.pulls[id]?.iceSteps ?? 0)) / ice.steps
+    const risk = Math.max(
+      ...hands.map((id) => (m.pulls[id]?.iceSteps ?? 0) / iceStepLimit(s, s.players[id])),
+    )
     if (isSaw(c) && !strain && !risk) {
       const [cue, ...actions] = sawCue(s, c, now)
       return card(cue, ...actions, key('X', 'Set down'))
@@ -477,7 +488,7 @@ function carryPrompt(s: World, p: Elf, q: Target, now: number) {
         box.toys.length === presentCapacity
           ? 'Big present · 4 toys · 3×'
           : 'Set down to pack 4 toys'
-    if (risk > 0) cue = 'Slipping!'
+    if (risk > 0) cue = s.owned.includes('shoes') ? 'Thin ice!' : 'Slipping!'
     if (m.blocked) cue = 'Blocked'
     if (strain) cue = box || q.saw ? 'Pull together!' : 'Ropes straining!'
     const arrows = !strain
@@ -534,7 +545,7 @@ function escapeText(text: string) {
   return text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
 }
 
-function prompt(s: World, p: Elf, q: Target, paper: Finish, now: number) {
+function prompt(s: World, p: Elf, q: Target, paper: Finish, now: number, freeLook: boolean) {
   const t = p.hand
   if (q.kind === 'horse' && !q.sled && s.horse) {
     const h = s.horse
@@ -597,8 +608,16 @@ function prompt(s: World, p: Elf, q: Target, paper: Finish, now: number) {
   }
   if (q.kind === 'recorder' && !t)
     return `<kbd>${keyName('E')}</kbd><span>${q.label}<small>Play to lure nearby enemies</small></span>`
+  if (q.kind === 'heal' && q.elf) {
+    const gain = Math.ceil(Math.min(tune.maxHealth - q.elf.hp, tune.maxHealth * tune.handJamHeal))
+    return `<kbd>${keyName('E')}</kbd><span>${escapeText(q.label)}<small>Hand Jam · +${gain} HP</small></span>`
+  }
+  if (q.kind === 'eat' && q.blocked && t?.kind === 'handJam')
+    return '<span>Health full<small>Face an injured elf to share Hand Jam</small></span>'
   if (q.kind === 'eat' && !q.blocked && t && isFood(t.kind))
     return `<kbd>${keyName('E')}</kbd><span>${q.label}<small>${foodEffect[t.kind]}</small></span>`
+  if (q.kind === 'bed' && q.blocked)
+    return '<span>' + q.blocked + '<small>Enemies are inside the gates</small></span>'
   if (q.kind === 'bed')
     return `<kbd>${keyName('E')}</kbd><span>${q.label}<small>Ends the day${Object.values(s.players).filter((q) => q.connected).length > 1 ? ' for everyone' : ' early'}</small></span>`
   if (q.kind === 'door' && !indoors(p))
@@ -618,7 +637,7 @@ function prompt(s: World, p: Elf, q: Target, paper: Finish, now: number) {
   }
   if (q.sled) {
     const link = q.kind === 'horse'
-    const actions = link && nearestSled(s, p) !== q.sled ? [] : sledControls(s, p, q.sled)
+    const actions = link && nearestSled(s, p) !== q.sled ? [] : sledControls(s, p, q.sled, freeLook)
     if (!q.blocked) actions.unshift(key('E', escapeText(q.label)))
     // An empty sled's fallback label already lists G/V. On a loaded
     // sled, E and the relevant driving controls belong together too.
@@ -643,6 +662,12 @@ function prompt(s: World, p: Elf, q: Target, paper: Finish, now: number) {
     )
   }
   if (q.patch?.high && !p.on && q.blocked) {
+    if (t?.kind === 'bow' || t?.kind === 'shotgun')
+      return (
+        '<span>Pinecones<small>' +
+        (t.kind === 'bow' ? 'Aim up at the cluster and release' : 'Face the cluster and shoot') +
+        '</small></span>'
+      )
     const n = q.patch.high + 1
     if (n === 2 && p.jumpUntil > s.now) {
       if (p.y < tune.liftHeight)
@@ -682,7 +707,7 @@ function prompt(s: World, p: Elf, q: Target, paper: Finish, now: number) {
       q.label +
       '<small>' +
       remaining(s, q.patch) +
-      ` left · Pick up each piece with ${keyName('E')}</small></span>`
+      ` left · Hold to repeat · ${keyName('E')} to pick up</small></span>`
     )
   }
   if (q.blocked && q.patch?.tool && t?.kind === 'bundle')
@@ -727,6 +752,7 @@ function prompt(s: World, p: Elf, q: Target, paper: Finish, now: number) {
       q.kind === 'recorder' ||
       q.kind === 'drop' ||
       q.kind === 'snowball' ||
+      q.kind === 'trap' ||
       q.kind === 'barrel' ||
       q.kind === 'mill' ||
       q.kind === 'wrap')
@@ -741,12 +767,18 @@ function prompt(s: World, p: Elf, q: Target, paper: Finish, now: number) {
       '<small>' +
       (q.cut
         ? s.timber[q.cut.id]
-          ? keyHint('Click to ') +
+          ? 'Hold ' +
+            keyName('C') +
+            ' to ' +
             harvestLabel(q.cut, s).toLowerCase() +
             ' · ' +
             remaining(s, q.cut) +
             ' left · '
-          : keyHint('Click to keep ') + (q.cut.tool === 'axe' ? 'chopping' : 'mining') + ' · '
+          : 'Hold ' +
+            keyName('C') +
+            ' to keep ' +
+            (q.cut.tool === 'axe' ? 'chopping' : 'mining') +
+            ' · '
         : q.patch
           ? remaining(s, q.patch) + ' left · '
           : '') +
@@ -778,7 +810,7 @@ function prompt(s: World, p: Elf, q: Target, paper: Finish, now: number) {
               ' left' +
               (q.patch.high && p.on && !q.blocked ? ` · ${keyName('Q')} to climb down` : '')
             : q.kind === 'place' && !q.blocked
-              ? `Turn to aim · ${keyName('X')} drops loose`
+              ? `${freeLook ? 'Aim fixed' : 'Turn to aim'} · ${keyName('X')} drops loose`
               : ''
   return (
     (q.blocked ? '' : `<kbd>${keyName('E')}</kbd>`) +
@@ -840,7 +872,9 @@ function machine(s: World, p: Elf, now: number, atTable: boolean, q?: Target) {
   return title + (demand ? '<small>Need ' + demand + '</small>' : '')
 }
 
-export function dayView(camera: Camera, paper: { readonly current: Finish }) {
+const markedGear = new Set<string>([...tools, ...weapons])
+
+export function dayView(camera: ChaseCamera, paper: { readonly current: Finish }) {
   const order = el('#order'),
     timer = el('#clock'),
     belt = el('#belt'),
@@ -858,6 +892,7 @@ export function dayView(camera: Camera, paper: { readonly current: Finish }) {
   const v = new Vector3()
   let used = 0
   const { put, reset, reserve } = labelLayout()
+  const guard = guardView()
   function project(pos: Vec, lift: number) {
     // The Low far plane clips scenery, but a distant teammate or objective
     // can still be straight ahead. Check the camera side before projection.
@@ -902,7 +937,7 @@ export function dayView(camera: Camera, paper: { readonly current: Finish }) {
     const d = dist(p, q)
     const cold = freezing(s, q.id)
     const status = cold ? ' · Freezing' : !q.hp ? ' · Down' : trapped(q, now) ? ' · Trapped' : ''
-    const name = swatch(q) + q.name + status
+    const name = swatch(q) + q.name + status + (q.hp && guarding(q, now) ? icon('shield') : '')
     const distance = d > 8 ? ' · ' + Math.ceil(d) + ' m' : ''
     const health =
       q.hp < 100 && q.hp
@@ -918,7 +953,7 @@ export function dayView(camera: Camera, paper: { readonly current: Finish }) {
   }
   function direction(p: Elf, q: Vec, title: string, cls: string, above = false) {
     const same = p.x === q.x && p.z === q.z
-    const angle = same ? (above ? 0 : Math.PI) : diff(bearing(p, q), p.yaw)
+    const angle = same ? (above ? 0 : Math.PI) : diff(bearing(p, q), p.yaw + camera.freeLook.yaw)
     if (!same && Math.abs(angle) > Math.PI / 2) return
     const x = Math.sin(angle),
       y = -Math.cos(angle)
@@ -926,6 +961,40 @@ export function dayView(camera: Camera, paper: { readonly current: Finish }) {
     const node = label(title + icon('arrow'), (x < 0 ? 'bearing left ' : 'bearing ') + cls)
     node.style.setProperty('--turn', angle.toFixed(3) + 'rad')
     put(node, innerWidth * (0.5 + x * scale * 0.46), innerHeight * (0.5 + y * scale * 0.4))
+  }
+  function droppedGear(s: World, p: Elf, load?: Load, guide?: Guide) {
+    // Reuse the same forward half-circle and edge arrows as teammates.
+    // Prioritize gear in the middle of the view when the yard is busy.
+    const candidates: { pos: Vec; item: Item; range: number; angle: number }[] = []
+    function mark(pos: Vec, item: Item) {
+      if (indoors(p) !== indoors(pos) || (guide && dist(guide, pos) < 0.1)) return
+      const range = dist(p, pos)
+      if (range <= (item.kind === 'saw' ? 2.8 : tune.reach.drop)) return
+      const angle = Math.abs(diff(bearing(p, pos), p.yaw + camera.freeLook.yaw))
+      if (angle <= Math.PI / 2) candidates.push({ pos, item, range, angle })
+    }
+    for (const drop of s.dropped) {
+      if (markedGear.has(drop.item.kind) && s.now >= drop.at + flightTime(drop))
+        mark(drop, drop.item)
+    }
+    // Two-handled saws stay in the world when set down. A partner
+    // waiting at one handle gets a separate, time-sensitive cue.
+    if (!load && !indoors(p))
+      for (const id in s.saws) {
+        const saw = s.saws[id]
+        if (saw.liftedAt !== null) continue
+        if (!Object.keys(saw.grips).length) mark(saw.motion, { kind: 'saw', id: saw.id })
+        else {
+          const d = dist(saw.motion, p)
+          if (d > 2.8 && d < 20) tag(saw.motion, 1.1, icon('saw') + ' Lift now!')
+        }
+      }
+    candidates.sort((a, b) => a.angle - b.angle || a.range - b.range)
+    for (const { pos, item, range } of candidates.slice(0, 3)) {
+      const name = item.kind === 'cane' ? 'Candy cane' : itemName(item)
+      const title = icon(itemIcon(item)) + name + ' · ' + Math.ceil(range) + ' m'
+      if (!tag(pos, 0.96, title, 'gear')) direction(p, pos, title, 'gear')
+    }
   }
   function labels(s: World, p: Elf, others: Elf[], risk?: Set<string>, guide?: Guide) {
     used = 0
@@ -969,18 +1038,6 @@ export function dayView(camera: Camera, paper: { readonly current: Finish }) {
       const d = dist(s.cannon.motion, p)
       if (d > 3.8 && d < 21) tag(s.cannon.motion, 3.02, icon('cannon') + ' Cannon')
     }
-    if (!load && !indoors(p))
-      for (const id in s.saws) {
-        const saw = s.saws[id]
-        if (saw.liftedAt !== null) continue
-        const d = dist(saw.motion, p)
-        if (d > 2.8 && d < 20)
-          tag(
-            saw.motion,
-            1.1,
-            icon('saw') + (Object.keys(saw.grips).length ? ' Lift now!' : ' Two-handled saw'),
-          )
-      }
     const h = s.horse
     if (h && h.tamedAt !== null && !p.horse && !indoors(p)) {
       const d = dist(p, h.motion)
@@ -1079,6 +1136,7 @@ export function dayView(camera: Camera, paper: { readonly current: Finish }) {
         tag(meat, 0.85, icon(kind) + gearNames[kind], 'defense')
       }
     }
+    droppedGear(s, p, load, guide)
     for (let j = used; j < entries.length; j++) entries[j].hidden = true
     const waiting =
       !p.hp &&
@@ -1121,14 +1179,13 @@ export function dayView(camera: Camera, paper: { readonly current: Finish }) {
       alert = (cold ? 'Freezing' : 'Downed') + ' · Waiting for a teammate to reconnect'
     else if (cold) alert = others.length ? 'Freezing · A teammate must pull you out' : 'Freezing'
     else alert = `Downed · Use ${keyName('WASD')} to crawl to a friend`
-    if (
-      !alert &&
-      s.dusk &&
-      s.phase === 'working' &&
-      s.now - s.started > tune.duration - tune.duskStart &&
-      s.now - s.started < tune.duration - tune.duskStart + 6000
-    )
-      alert = 'Dusk · Wisps are out!'
+    if (!alert && s.dusk && s.phase === 'working') {
+      const count = gatePackSize(s.difficulty, s.dayCrew)
+      const pack = count > 1 ? count + ' wolves' : 'Wolf'
+      if (s.deadline - s.now > tune.duskStart - 6000)
+        alert = count ? 'Dusk · ' + pack + ' at the east gate!' : 'Dusk · Wisps are out!'
+      else if (s.northWolfAt && s.now - s.northWolfAt < 5000) alert = pack + ' at the north gate!'
+    }
     warning.hidden = !alert
     if (alert) {
       txt(warning, alert)
@@ -1151,7 +1208,12 @@ export function dayView(camera: Camera, paper: { readonly current: Finish }) {
     const leftLimit = Math.min(171, innerWidth * 0.158),
       rightLimit = innerWidth - leftLimit
     const off = behind || x < 0 || x > innerWidth || y < 0 || y > innerHeight
-    const a = diff(bearing(p, g), p.yaw)
+    // In view, the enemy health bar already identifies this target.
+    if (g.icon === 'threat' && !off && d <= 35 && g.label !== hostile.crow) {
+      marker.hidden = true
+      return
+    }
+    const a = diff(bearing(p, g), p.yaw + camera.freeLook.yaw)
     const left = a < 0
     marker.classList.toggle('off', off)
     marker.classList.toggle('left', off && left)
@@ -1226,7 +1288,7 @@ export function dayView(camera: Camera, paper: { readonly current: Finish }) {
     const px = clamp(pt.x, innerWidth * 0.21, innerWidth * 0.79)
     // Put the prompt below the object. Leave room to see the ribbon on a
     // dropped gift and the point of contact between a tool and its seam.
-    const low = q?.kind === 'drop' || q?.kind === 'gather'
+    const low = q?.kind === 'drop' || q?.kind === 'gather' || q?.kind === 'trap'
     const py =
       pt.behind || centre
         ? innerHeight * 0.85
@@ -1235,7 +1297,7 @@ export function dayView(camera: Camera, paper: { readonly current: Finish }) {
             innerHeight * 0.35,
             innerHeight * (low ? 0.88 : 0.79),
           )
-    if (q) html(tip, prompt(s, p, q, paper.current, now))
+    if (q) html(tip, prompt(s, p, q, paper.current, now, camera.freeLook.active))
     else if (swing && isToolWeapon(p.hand?.kind)) {
       const hit = 'Swing ' + p.hand.kind + ('kind' in swing ? ' at ' + hostile[swing.kind] : '')
       html(
@@ -1258,7 +1320,11 @@ export function dayView(camera: Camera, paper: { readonly current: Finish }) {
       const y = bottom < innerHeight * 0.88 ? bottom : above.y - 24
       put(tip, clamp(atFeet.x, innerWidth * 0.23, innerWidth * 0.77), y)
     } else if (q?.cannon || q?.present || q?.saw) put(tip, innerWidth * 0.5, innerHeight * 0.85)
-    else if ((q?.sled && (p.sled || q.kind === 'horse')) || p.horse)
+    else if (
+      (q?.sled && (p.sled || q.kind === 'horse')) ||
+      p.horse ||
+      (q?.kind === 'place' && camera.freeLook.active)
+    )
       put(tip, innerWidth * 0.5, innerHeight * 0.89)
     else put(tip, pt.behind ? innerWidth * 0.5 : px, py)
     return stats ? station : undefined
@@ -1273,10 +1339,10 @@ export function dayView(camera: Camera, paper: { readonly current: Finish }) {
     muted: boolean,
     guiding: boolean,
   ) {
-    const siege = s.phase === 'siege'
-    order.hidden = timer.hidden = siege
-    boss.hidden = !siege
-    if (!siege) {
+    const working = s.phase === 'working'
+    order.hidden = timer.hidden = !working
+    boss.hidden = working
+    if (working) {
       const remain = s.deadline - now
       html(order, ledger(s, p))
       html(
@@ -1292,6 +1358,14 @@ export function dayView(camera: Camera, paper: { readonly current: Finish }) {
           '</small>',
       )
       timer.classList.toggle('urgent', remain < 20000)
+    } else if (s.phase === 'clearing') {
+      const left = squareThreats(s).length
+      const count = left === 1 ? '1 enemy left' : left + ' enemies left'
+      const hint = indoors(p) ? 'Return to the yard to help' : 'Deliveries closed'
+      html(
+        boss,
+        `<div class="plaque clearing"><header><b>${icon('threat')} Clear the square</b><small>${count}</small></header><p>${hint}</p></div>`,
+      )
     } else {
       const santa = s.enemies.find((z) => z.kind === 'santa')
       if (santa) {
@@ -1312,13 +1386,16 @@ export function dayView(camera: Camera, paper: { readonly current: Finish }) {
       }
     }
     reset()
+    const shield = guard(s, p, now)
+    if (shield) put(shield, innerWidth / 2, innerHeight * 0.42)
     const q = target(p, s)
     const caught = p.slip || trapped(p, s.now) || freezing(s, p.id)
     const strike = caught || indoors(p) ? undefined : slapTarget(p, s)
     const opponent = strike && 'name' in strike && inLine(s, p) ? undefined : strike
     const held = caught || indoors(p) ? undefined : p.hand?.kind
     const weapon = isToolWeapon(held) ? held : weapons.find((k) => k === held)
-    cursor.hidden = indoors(p) || !!carried(s, p.id) || (!!p.horse && !weapon)
+    cursor.hidden =
+      camera.freeLook.active || indoors(p) || !!carried(s, p.id) || (!!p.horse && !weapon)
     const released = weapon === 'bow' ? releasedArrow(s, p, now) : undefined
     const flying = released?.impact ? undefined : released
     const arrow = weapon === 'bow' ? (flying ?? launch(s, p, now)) : undefined
@@ -1346,11 +1423,21 @@ export function dayView(camera: Camera, paper: { readonly current: Finish }) {
         exposedNames.join(', ') +
         '</div>'
       : ''
-    html(help, caution + directions(s, p, elapsed, muted, guiding, opponent, weapon, q, !!swing))
+    const look = camera.freeLook.active
+      ? line('Free look · Release to return')
+      : freeLookTarget(p) !== undefined
+        ? line('Hold ' + key('RMB', 'for free look'))
+        : ''
+    html(
+      help,
+      caution + look + directions(s, p, elapsed, muted, guiding, opponent, weapon, q, !!swing),
+    )
     cursor.classList.toggle('archery', !!arrow)
+    const cone = hits?.find((q) => 'cone' in q)
     cursor.classList.toggle(
       'tracking',
-      !!(impact?.target && 'crow' in impact.target && p.drawing?.crow === impact.target.id),
+      !!cone ||
+        !!(impact?.target && 'crow' in impact.target && p.drawing?.crow === impact.target.id),
     )
     if (arrow) {
       const power = flying?.power ?? draw(p, now)
@@ -1373,6 +1460,11 @@ export function dayView(camera: Camera, paper: { readonly current: Finish }) {
         (f) => f.kind === 'arrowHit' && f.victimId === p.id && f.damage && now - f.at < 480,
       )
       cursor.dataset.damage = strike ? '−' + strike.damage : ''
+    } else if (cone) {
+      const pt = project(cone, cone.height)
+      cursor.style.left = pt.x + 'px'
+      cursor.style.top = pt.y + 'px'
+      cursor.dataset.damage = ''
     } else {
       cursor.style.left = cursor.style.top = ''
       cursor.dataset.damage = ''

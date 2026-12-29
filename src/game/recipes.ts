@@ -31,8 +31,11 @@ export const meals: Record<Food, FoodRecipe> = {
   bearrito: { cost: { berry: 1 }, extra: 'bearMeat' },
   handJam: { cost: { wisp: 1, berry: 1 } },
 }
-export const benchIds = [...gearIds, 'barrel', 'bigPresent'] as const
+// Raw wood uses the same batch and supply rules as equipment, but is
+// always available and stays a material rather than a belt item.
+export const benchIds = [...gearIds, 'barrel', 'bigPresent', 'wood'] as const
 export const crafts: Record<(typeof benchIds)[number], Cost> = {
+  wood: { stick: 4 },
   bigPresent: { stick: 8 },
   axe: { stick: 2, stone: 1 },
   pickaxe: { stick: 1, stone: 2 },

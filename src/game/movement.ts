@@ -8,7 +8,16 @@ import { hasBench } from './designs.ts'
 import { stepLength, tune } from './rules.ts'
 import { limits, nearby, smallTrees } from './yard.ts'
 import { onDeck } from './terrain.ts'
-import { accelerate, ice, inOpening, nearbyHole, onIce, startSlip, type Velocity } from './ice.ts'
+import {
+  accelerate,
+  ice,
+  iceStepLimit,
+  inOpening,
+  nearbyHole,
+  onIce,
+  startSlip,
+  type Velocity,
+} from './ice.ts'
 
 // Adjacent posts approximate a two-and-a-half metre barricade. This keeps
 // placement, steering, projectile traces and enemy navigation in agreement.
@@ -157,7 +166,8 @@ export function walk(
     }
   }
   const len = Math.hypot(u.x, u.z)
-  const slippery = !!p.hp && !p.y && !p.vy && !s?.owned.includes('shoes') && onIce(p.x, p.z)
+  const groundedOnIce = !!p.hp && !p.y && !p.vy && onIce(p.x, p.z)
+  const slippery = groundedOnIce && !s?.owned.includes('shoes')
   const fallen = slide(p, len > 0.08, slippery, dt, now)
   if (!fallen) {
     if (len > 0.08) p.face = angle(u.x, u.z)
@@ -236,13 +246,14 @@ export function walk(
   }
   // Count actual grounded strides, including a coast after releasing
   // the keys. Riding, bracing on the handles and jumping are safe.
-  if (!slippery || fallen || !onIce(p.x, p.z)) {
+  const limit = groundedOnIce && !fallen && onIce(p.x, p.z) ? iceStepLimit(s, p) : Infinity
+  if (limit === Infinity) {
     p.iceSteps = 0
     return
   }
   const pace = Math.hypot(p.vx, p.vz)
   p.iceSteps += Math.min(pace * dt, Math.hypot(p.x - x, p.z - z)) / stepLength(pace)
-  if (p.iceSteps >= ice.steps && !dodging(p, now))
+  if (p.iceSteps >= limit && !dodging(p, now))
     startSlip(p, now, !hole && s?.phase !== 'waiting')
 }
 

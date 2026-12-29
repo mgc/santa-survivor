@@ -15,7 +15,7 @@ import type { Enemy, World } from '../game/world.ts'
 import type { Shift } from '../game/shift.ts'
 import { match, toysOutsideMill } from '../game/orders.ts'
 import { strike } from '../game/damage.ts'
-import { patches, stickTrees } from '../game/yard.ts'
+import { coneTargets, patches, stickTrees } from '../game/yard.ts'
 import { syncBarrels } from '../game/drops.ts'
 import { dismount, seatRiders, syncStacks } from '../game/hauling.ts'
 import { atRest, newHorse, seatHorse, type Horse } from '../game/horse.ts'
@@ -104,7 +104,8 @@ function shared(s: World) {
   // A day's progress is derived from the set of staged serials. Concurrent
   // hand-ins cannot overwrite the same order line or count one parcel twice.
   const lines = orders.map((o) => ({ ...o }))
-  if (s.phase === 'working')
+  const unsettled = s.phase === 'working' || s.phase === 'clearing'
+  if (unsettled)
     for (const toy of parked) {
       const line = lines.find((o) => o.day === toy.forDay && o.kind === toy.kind)
       if (line) line.done--
@@ -117,7 +118,7 @@ function shared(s: World) {
     horse: horse && parkedHorse(horse),
     deadline: s.drill ? 0 : deadline,
     orders: lines,
-    delivered: s.phase === 'working' ? delivered - parked.length : delivered,
+    delivered: unsettled ? delivered - parked.length : delivered,
     parked: Object.fromEntries(parked.map((t) => [t.id, t])),
     players: Object.fromEntries(Object.entries(players).map(([id, p]) => [id, member(p)])),
     sleds: sleds.map(({ id, cargo, riders, pusher, unloadedAt, hitched }) => ({
@@ -139,6 +140,9 @@ type Shared = ReturnType<typeof shared>
 type LegacyHole = Omit<IceHole, 'openedAt'> & { exit?: Elf['iceExit'] }
 type Counts<T> = { [K in keyof T]: Counter }
 type Creature = Pick<Enemy, 'id' | 'kind' | 'maxHp'> & {
+  // Initial approach only. Until the first motion packet arrives, a new
+  // coordinator must not mistake every forest animal for a yard threat.
+  spawn?: Pick<Enemy, 'x' | 'z' | 'readyAt' | 'raider'>
   damage: Counter
   felled?: boolean
   // The last hit from each source breaks ties when merged damage kills a bear.
@@ -156,7 +160,8 @@ export type GameDoc = {
   coordinator: string
   world: Shared
   stock: Counts<World['stock']>
-  cuts?: { source: string; id: number; available: number }[]
+  // A hand-picked pinecone goes straight into a bundle and has no loose ID.
+  cuts?: { source: string; id?: number; available: number }[]
   enemies: Record<string, Creature>
   owners: Record<string, string>
   placed: Record<string, { x: number; z: number; yaw: number }>
@@ -170,6 +175,7 @@ function creature(e: Enemy): Creature {
     id: e.id,
     kind: e.kind,
     maxHp: e.maxHp,
+    spawn: { x: e.x, z: e.z, readyAt: e.readyAt, ...(e.raider && { raider: true }) },
     damage: new Counter(e.maxHp - e.hp),
     ...(e.kind === 'bear' && { hits: {} }),
   }
@@ -215,11 +221,11 @@ function diff(before: unknown, after: unknown, path: string[], edits: Edit[]) {
   const at = (doc: GameDoc, keys: string[]) =>
     keys.reduce<Values>((p, k) => p[k] as Values, doc as unknown as Values)
   if (Array.isArray(before) && Array.isArray(after)) {
-    // Sleds and birds keep their relative order. Edit surviving rows in
-    // place so concurrent boarding can't duplicate a sled and a new
-    // flight path can't resurrect a crow shot by another peer.
+    // Sleds, defenses and birds keep their relative order. Edit surviving
+    // rows in place so motion, damage or a trap reset can't reinsert an
+    // object another peer has just removed.
     const list = path[1]
-    if (path.length === 2 && (list === 'sleds' || list === 'crows')) {
+    if (path.length === 2 && (list === 'sleds' || list === 'crows' || list === 'defenses')) {
       let next = 0
       for (const row of before) {
         const index = next
@@ -331,6 +337,7 @@ export class Projection {
   private excessDrops: number[] = []
   private excessOutput: number[] = []
   private stock!: World['stock']
+  private remaining!: World['patches']
   private health!: Map<number, number>
   private jointKills = new Map<number, Enemy>()
   private owners!: Record<string, string>
@@ -338,6 +345,9 @@ export class Projection {
   remember(game: Shift, world = plain(shared(game.s)), encoded = '') {
     this.encoded = encoded
     this.previous = world
+    // Keep the resolved supply separate from the raw document counts
+    // that may still need to be repaired after two simultaneous shots.
+    this.remaining = world.patches
     this.stock = { ...game.s.stock }
     this.health = new Map(game.s.enemies.map((e) => [e.id, e.hp]))
     this.owners = holders(game.s)
@@ -439,14 +449,28 @@ export class Projection {
       })
       this.previous.crowns = next.crowns
     } else {
+      const picked = new Map<string, number>()
+      for (const { id } of coneTargets) {
+        const used = this.remaining[id] - next.patches[id]
+        if (used > 0) picked.set(id, used)
+      }
       for (const { source, item } of next.dropped) {
-        if (!source || this.previous.patches[source] === next.patches[source]) continue
+        if (!source || this.remaining[source] === next.patches[source]) continue
         if (this.previous.dropped.some((d) => d.item.id === item.id)) continue
-        const available = this.previous.patches[source] ?? stickTrees.get(source)!.capacity
+        const available = this.remaining[source] ?? stickTrees.get(source)!.capacity
+        if (picked.has(source)) picked.set(source, picked.get(source)! - 1)
         edits.push((doc) => {
           if (!doc.cuts) doc.cuts = []
           doc.cuts.push({ source, id: item.id, available })
         })
+      }
+      for (const [source, count] of picked) {
+        const available = this.remaining[source]
+        if (count > 0)
+          edits.push((doc) => {
+            if (!doc.cuts) doc.cuts = []
+            for (let i = 0; i < count; i++) doc.cuts.push({ source, available })
+          })
       }
     }
     // Remove contested final pieces before applying edits indexed against
@@ -501,7 +525,11 @@ export class Projection {
       w = plain(doc.world),
       reset = first || w.round !== s.round
     const freshCrew =
-      reset && (w.phase === 'waiting' || w.phase === 'working' || w.phase === 'siege')
+      reset &&
+      (w.phase === 'waiting' ||
+        w.phase === 'working' ||
+        w.phase === 'clearing' ||
+        w.phase === 'siege')
     const startingShift =
       reset && !first && s.phase === 'waiting' && w.phase === 'working' && w.day === 1
     const storedHoles = w.iceHoles
@@ -584,7 +612,7 @@ export class Projection {
     }
     const enemies: Enemy[] = []
     if (reset) this.jointKills.clear()
-    for (const { id, kind, maxHp, damage, felled, hits } of Object.values(doc.enemies)) {
+    for (const { id, kind, maxHp, damage, felled, hits, spawn } of Object.values(doc.enemies)) {
       const hp = Math.max(kind === 'santa' ? w.retreat : 0, maxHp - damage.value)
       const prev = s.enemies.find((e) => e.id === id)
       if (!hp) {
@@ -611,6 +639,7 @@ export class Projection {
         readyAt: 0,
         stunUntil: 0,
         attackPos: { x: 0, z: 0 },
+        ...spawn,
         ...prev,
         id,
         kind,
@@ -690,9 +719,16 @@ export class Projection {
     // struck twice, every peer keeps the same drop, including late joiners.
     const counts: World['patches'] = {}
     const excess = new Set<number>()
-    for (const { source, id, available } of doc.cuts ?? []) {
-      const left = counts[source] ?? available
-      if (left > 0) counts[source] = left - 1
+    // A last cone already picked into a bundle takes precedence over a
+    // concurrent shot. All other loose pieces retain causal list order.
+    const cuts = doc.cuts ?? []
+    for (const { source, id, available } of cuts) {
+      counts[source] ??= available
+      if (id === undefined && counts[source] > 0) counts[source]--
+    }
+    for (const { source, id } of cuts) {
+      if (id === undefined) continue
+      if (counts[source] > 0) counts[source]--
       else excess.add(id)
     }
     s.patches = { ...w.patches, ...counts }
@@ -742,7 +778,7 @@ export class Projection {
         s.made++
       }
     }
-    if (s.phase === 'working')
+    if (s.phase === 'working' || s.phase === 'clearing')
       for (const toy of parked) {
         const line = match(s, toy.kind)
         toy.forDay = line?.day ?? 0

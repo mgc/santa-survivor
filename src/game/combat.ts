@@ -1,4 +1,5 @@
 import { doorstep, entry, indoors } from './interior.ts'
+import { crowPosition } from './crow-flight.ts'
 import { defense } from './duel.ts'
 import { bearing, dist, forward, type Vec } from './geometry.ts'
 import { bodyRadius, clearShot, cutElf, hurt, strike, flash, ignite, vulnerable } from './damage.ts'
@@ -8,8 +9,8 @@ import { Pursuit } from './navigation.ts'
 import { accelerate, ice, onIce, type Velocity } from './ice.ts'
 import { hearsRecorder, pin, recorderLure, trapped, type Elf } from './player.ts'
 import { tune } from './rules.ts'
-import { difficultyRules, enemyDamage } from './difficulty.ts'
-import { deck, east, lane, spawn, west } from './yard.ts'
+import { difficultyRules, enemyDamage, gatePackSize } from './difficulty.ts'
+import { deck, east, inSquare, lane, spawn, west } from './yard.ts'
 import { online, type World, type Enemy, type EnemyKind, type Defense } from './world.ts'
 
 // Compress the attack sequence and its animation together, leaving the
@@ -105,10 +106,35 @@ export function spawnEnemy(s: World, kind: EnemyKind, pos: Vec, delay = 1700) {
   return e
 }
 
+// Only live threats inside the courtyard count. A recorder can bring
+// a flock down from the ridge, so use its actual position over the snow.
+export function squareThreats(s: World) {
+  const threats: (Vec & { kind: EnemyKind | 'crow' })[] = s.enemies.filter(
+    (e) => e.hp > 0 && inSquare(e),
+  )
+  for (const c of s.crows) {
+    const pos = crowPosition(c, s.now)
+    if (inSquare(pos)) threats.push({ ...pos, kind: 'crow' })
+  }
+  return threats
+}
+
 export const fenWolves = [
   { x: 43, z: -46 },
   { x: 63, z: -36 },
 ] as const
+
+function attackGate(s: World, gate: 'east' | 'north') {
+  const size = gatePackSize(s.difficulty, crewSize(s))
+  for (let i = 0; i < size; i++) {
+    // File in from the trail, giving the crew a chance to parry each bite.
+    const pos =
+      gate === 'east' ? { x: east.x + 2 + 2 * i, z: east.z } : { x: lane.x, z: -17 - 2 * i }
+    const wolf = spawnEnemy(s, 'wolf', pos, (gate === 'east' ? 3000 : 2000) + i * 1000)
+    wolf.raider = true
+    if (i === 0) flash(s, 'wolfHowl', wolf)
+  }
+}
 
 export function wildlife(s: World, roll: () => number) {
   const nearStones = roll() < 0.5
@@ -124,7 +150,11 @@ export function wildlife(s: World, roll: () => number) {
   if (crewSize(s) >= 5) spawnEnemy(s, 'wolf', { x: 27, z: -60 })
   const { extraEnemies } = difficultyRules[s.difficulty]
   if (extraEnemies >= 1) spawnEnemy(s, 'wolf', { x: -12, z: -38 })
-  if (extraEnemies >= 2) spawnEnemy(s, 'bear', { x: 51, z: -21 })
+  // Put the workshop in reach, even if nobody goes to the forest.
+  // Start outside the fence and stagger the approaches so elves can
+  // react to the dusk warning, set a trap or regroup between attacks.
+  attackGate(s, 'east')
+  if (extraEnemies >= 3) spawnEnemy(s, 'bear', { x: -36, z: -31 })
   if (s.day < 3) return
 
   // A new hunter above the mine. The other either patrols a return
@@ -136,6 +166,13 @@ export function wildlife(s: World, roll: () => number) {
   else if (route < 2 / 3) spawnEnemy(s, 'wolf', { x: -34, z: -70 }, 2430)
   else if (route < 5 / 6) spawnEnemy(s, 'wolf', { x: -49, z: -21 }, 2430)
   else spawnEnemy(s, 'wolf', nearStones ? { x: 46, z: -42 } : { x: 59, z: -40 }, 4530)
+}
+
+// The second attack uses the shared clock so a host handoff cannot repeat it.
+export function northRaid(s: World) {
+  if (s.northWolfAt || s.difficulty !== 'hard') return
+  s.northWolfAt = s.now
+  attackGate(s, 'north')
 }
 
 // Leave room for the trailing glove to swing past the porch as Santa turns.
@@ -150,6 +187,8 @@ export function arrive(s: World) {
   const { extraEnemies } = difficultyRules[s.difficulty]
   if (extraEnemies >= 1) spawnEnemy(s, 'minion', { x: -10.6, z: -19.8 }, 3500)
   if (extraEnemies >= 2) spawnEnemy(s, 'minion', { x: -2.1, z: -20.4 }, 4300)
+  if (extraEnemies >= 3) spawnEnemy(s, 'minion', { x: east.x + 3, z: east.z }, 6800)
+  if (extraEnemies >= 4) spawnEnemy(s, 'minion', { x: west.x - 3, z: west.z }, 7900)
 }
 
 function spring(s: World, v: Defense, elves: Elf[]) {
@@ -486,7 +525,9 @@ export class Battle {
         door ?? musician ?? elves.filter((q) => q.hp > 0).sort((a, b) => dist(a, e) - dist(b, e))[0]
       if (!target) continue
       const d = dist(e, target)
-      if (!musician && !siege && d > 25) {
+      // Gate wolves can see the whole courtyard, including the far side
+      // of the workshop. Wild hunters still need someone on their trail.
+      if (!musician && !siege && d > 25 && !(e.raider && inSquare(target))) {
         moveEnemy(s, e)
         continue
       }

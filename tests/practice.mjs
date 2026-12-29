@@ -1,6 +1,6 @@
 import { drawTime } from '../src/game/bow.ts'
 import { browserGame } from './browser-game.mjs'
-import { agree, assert, dist, driver, fit, key, keys, look, shot, until } from './driver.mjs'
+import { agree, assert, dist, driver, fit, freeMouse, key, keys, look, shot, until } from './driver.mjs'
 import { practiceKits, melee } from '../src/game/duel.ts'
 import { craftedWeapons } from '../src/game/items.ts'
 import { shotgun } from '../src/game/shotgun.ts'
@@ -97,8 +97,13 @@ try {
       await keys(red)
     }
     const before = await page.evaluate(() => window.readCues().length)
-    if (kit === 'shotgun') await page.mouse.click(640, 360)
-    else if (kit === 'bow') {
+    if (kit === 'shotgun') {
+      // With the mouse captured, moving to the centre would turn away
+      // from the target. Fire from the starting heading.
+      await page.waitForFunction(() => document.pointerLockElement)
+      await page.mouse.down()
+      await page.mouse.up()
+    } else if (kit === 'bow') {
       await page.keyboard.down('c')
       await until(() => red.p.drawing && red.s.now - red.p.drawing.at >= drawTime)
       await page.keyboard.up('c')
@@ -197,6 +202,7 @@ try {
     // release, with no access to flight coordinates or future positions.
     if (shooter === red) {
       const before = await page.evaluate(() => window.readCues().length)
+      await freeMouse(red)
       await page.mouse.move(640, 410)
       await page.mouse.down()
       await page.mouse.move(443, 166, { steps: 18 })

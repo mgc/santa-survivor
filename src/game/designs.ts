@@ -172,7 +172,10 @@ export const designs: Record<Design, Plan> = {
     family: 'Mobility',
     name: 'Snow shoes',
     price: 13,
-    effect: 'Gain another ' + tune.snowGain * 100 + '% of base speed on snow. Never slip on ice.',
+    effect:
+      '+' +
+      tune.snowGain * 100 +
+      '% speed on snow. Grip solid ice. Twice as many steps on thin ice.',
     requires: ['walk'],
   },
 }

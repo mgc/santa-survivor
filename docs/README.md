@@ -81,15 +81,17 @@ A room link contains its document ID. Anyone with the ID and relay access can mo
 
 ## Choose a difficulty
 
-| Level | Opening cars for two | Daily base goal | Extra enemies at dusk and at the start of the siege | Enemy speed | Enemy damage |
-| --- | ---: | --- | ---: | ---: | ---: |
-| Easy | 3 | Standard | 0 | Standard | Standard |
-| Medium | 4 | +12.5% | 1 | +8% | +20% |
-| Hard | 5 | +25%, at least two more | 2 | +16% | +40% |
+| Level | Opening cars for two | Daily base goal | Extra dusk hunters | Minions at siege start | Enemy speed | Enemy damage |
+| --- | ---: | --- | ---: | ---: | ---: | ---: |
+| Easy | 3 | Standard | 0 | 2 | Standard | Standard |
+| Medium | 5 | +25%, at least two more | 2 | 4 | +14% | +30% |
+| Hard | 6 | +50%, at least three more | 4–10 | 6 | +28% | +60% |
 
-Every crew also owes **one train and one pine bird** on day one. For two elves, that makes five toys on Easy, six on Medium and seven on Hard.
+Co-op crews also owe **one train and one pine bird** on day one. For two elves, that makes five toys on Easy, seven on Medium and eight on Hard. A solo elf gets the same total in cars and trains so the order can be filled without a lift.
 
 Goal increases round up. The planner checks whether the crew can make the order with its remaining time and supplies. Hard also leaves less time for mistakes. A wolf can down a healthy elf with two bites on Hard.
+
+On Medium and Hard, listen for a howl at dusk and watch the east gate. Medium sends one wolf. **Hard** sends one wolf per three elves at dawn, rounded up, then an equally large pack through the north gate with 30 seconds left. Four elves face two wolves at each gate, a second apart. Leave someone in the square to defend the tree while a courier brings back wisps.
 
 ## The first parcel
 
@@ -97,16 +99,17 @@ Goal increases round up. The planner checks whether the crew can make the order 
 * Stand at the glowing **Magic Mill**, open **Tab**, choose the quantity and queue wooden cars. You can also carry supplies straight to the mill. When each toy starts, it uses what you and nearby teammates are holding first, then takes the rest from the chest. A waiting job can start as soon as a carrier arrives. Listen for a steady whirr and the ticking of the flywheels. Two elves can speed up wooden toys by using the two-handled saw at the chute. A lit chimney signals a toy waiting in the chute.
 * Use **E** as soon as the toy starts coming out of the mill. A held tool moves to the belt or drops beside you if all three slots are full. Carry it right to the wrapping table. Use **Tab** to choose paper, even before you bring a toy. With a toy in hand the choice starts wrapping immediately. When you unlock new paper, **E** uses it automatically for everyone. Each elf can choose a different finish with **Tab** until the next paper upgrade. Watch and listen for the paper folding around the toy. Stay for the parcel, take it to the big fir and press **E** when the preview shows the right order. Only a staged parcel counts.
 * Check **M** before the bell. A match fills today's line first, then the oldest matching debt. Anything else is extra. When the crew fills the first order, a ribbon congratulates everyone. Keep making gifts for extra points or gather supplies for tomorrow. The starter piles disappear after day one. Supplies in the shared chest stay put.
-* At night, inspect the shipment. Each new toy earns one point at the chute. Extras and fancy or ribbon deliveries earn a point each. Day one adds one even if empty. In **Dream Upgrades**, click a node on the snowflake to see its effect, price and dependencies. Spend the shared bank and undo tonight’s purchases in reverse dependency order. Your **Ready** vote stays on when someone changes an upgrade. Dawn starts as soon as everyone is ready. When just one teammate is still choosing, a five-second countdown starts. A solo player can take as long as they need.
+* **Clear the square.** The bell closes deliveries. If enemies are still inside the courtyard fences, defeat them or draw them through a gate. Follow the marker to the nearest one. Keep at least one elf standing until the square is safe to earn this shift’s points.
+* At night, the point values pop up above the opened presents. Each new toy earns one point at the chute. Delivering a robot adds one point and delivering a console adds two. Extras and fancy or ribbon deliveries earn a point each, even when they also qualify for a toy bonus. Day one adds one even if empty. In **Dream Upgrades**, click a node on the snowflake to see its effect, price and dependencies. Spend the shared bank and undo tonight’s purchases in reverse dependency order. Your **Ready** vote stays on when someone changes an upgrade. Dawn starts as soon as everyone is ready. When just one teammate is still choosing, a five-second countdown starts. A solo player can take as long as they need.
 * Each upgrade has a fixed price. Undo returns the full amount to the shared bank.
 * Follow each snowflake line from the center out. Start with **Walk faster** for four points, then spend two more to unlock the **Sled**. Craft it with three wood and one stick. For advanced toys, unlock **Pickaxe**, then **Mechanical toys**, then **Electronic toys**.
-* Follow the **Kitchen** pin on the map and press **E** at the wreath door. Walk toward the counter with **W** and press **E**. Use **Tab** at the counter if your hands are full. Press **E** on the rug or beside the door to leave. On days 1–4, press **E** beside the blue bed to finish the day early for the entire crew and count the shipment. On day 5 you can still cook until the bell. The cabin closes during Santa’s siege.
+* Follow the **Kitchen** pin on the map and press **E** at the wreath door. Walk toward the counter with **W** and press **E**. Use **Tab** at the counter if your hands are full. Press **E** on the rug or beside the door to leave. On days 1–4, press **E** beside the blue bed to finish the day early once the square is clear. On day 5 you can still cook until the bell. The cabin closes during Santa’s siege.
 * Hold a snack and press **E** when the prompt says **Eat**. A berry and an icicle make a **berry popsicle** that lets you **move 60% faster for 30 seconds**. A pinecone, four berries and a snowball make an **ice cream cone** for **double toy making and wrapping speed for 30 seconds**.
 * Cook one block of **wolf meat** into a **hotdog** for 60 seconds of high jumps. Press **Space** near a low pinecone branch, then **E** near the top of the jump to pick one on your own.
 * Land the finishing blow on a bear to [wear its crown for the rest of the game](../evidence/bear-crown.mp4). Take the **bear meat** to the kitchen or store it in the chest. Combine one block with one berry to make a **Bearrito**. It lets you carry **eight materials** for 60 seconds. When strength wears off, anything over four lands beside you.
-* Mix one wisp and one berry for **Hand Jam**. Eat it to restore **50% of your maximum health**. You keep the jam at full health.
-* The **Workbench** and **axe** recipe are available at the start. Bring two sticks and one stone straight to the bench to make an axe. The bench uses your bundle first, then nearby elves’ bundles, then chest stock. You need enough for the whole batch. If your hands are free after crafting, you take the first item. Any other gear lands beside the bench.
-* Save two logs and one berry for the **train**. For the **pine bird**, carry two sticks and a pinecone to the mill. Have a friend lift you with **Q** so you can pick the cone with **E**. Day three calls for another pine bird.
+* Mix one wisp and one berry for **Hand Jam**. Face an injured elf nearby and press **E** when you see their name to heal them. Turn away to eat it yourself. Each serving restores up to **50 HP**. You keep the jam at full health. Hold **E** to revive a downed elf first.
+* The **Workbench** is open from the start. Bring two sticks and one stone to make an **axe**, or turn **four sticks into one wood**. The bench uses your bundle first, then nearby elves’ bundles, then chest stock. You need enough for the whole batch. If your hands are free after crafting, you take the first item. Any other items land beside the bench.
+* Save two logs and one berry for the **train**. For the **pine bird**, carry two sticks and a pinecone to the mill. Have a friend lift you with **Q** so you can pick the cone with **E**, or shoot one down. Day three calls for another pine bird.
 * Starting on day three, each toy family still locked adds two basic deliveries to the morning plan. For a pair on Easy on day three, the starting targets are ten with neither design, eight with one, or six with both. Review the next target while voting. Old debts, available supplies and time can change the final list.
 
 ## Controls
@@ -155,16 +158,17 @@ On the separate arrow keys, **←** attacks, **→** snatches, **↑** opens the
 | Input | Use |
 | --- | --- |
 | WASD, Space | Move relative to the camera, jump with your load |
-| Drag, click, Esc | Drag to look, click to capture the mouse, Esc to release browser capture |
-| E | Hold for 0.7 seconds to revive a fallen elf or free a trapped teammate. Tap to gather, unload, take, wrap, deliver, place or drink |
+| Drag, double-click, Esc | The game tries to capture the mouse at the start of play. Double-click in the yard to capture it again. Esc releases it. You can also drag to look around |
+| E | Hold for 0.7 seconds to revive a fallen elf or free a trapped teammate. Tap to gather, unload, take, wrap, deliver, place, heal a friend with Hand Jam or drink |
 | Tab | Open the nearby station, even with an item ready in the chute. Choose paper at the wrapping table |
 | 1, 2, 3 | Stow, equip or swap a tool or weapon. Picking up an item automatically stows the held tool or leaves it on the ground if the belt is full |
 | X | Close the open menu and resume your previous look mode. In the yard, drop the visible item or whole bundle |
 | F, R | Slap or fight at close range, snatch from a carrier |
 | Right-click, Shift | Guard with a melee weapon or dodge when enemies are close. An overhead guard can turn aside a crow from any direction |
+| Hold right mouse or Z | Free look while holding a sled or trap, pushing a sled or riding. On a controller, hold LT and turn the right stick. Placement and steering stay fixed as you look around. Release to return |
 | Q | Lift a standing friend, set the stack down or climb down. Build a stack of up to ten |
 | G, V | G takes or releases the handles with empty hands. V takes or leaves one of two seats. The pusher steers, or the first rider if the handles are free. Press W and steer with the mouse. Release W downhill to glide. A and D adjust your line. S brakes, then reverses. E loads or takes cargo and unloads at the chest |
-| Left click or C | Chop or mine, swing at a foe in reach, use a weapon, help the current mill job with a matching tool or snip at the table. Your first click also captures the mouse |
+| Left click or C | Hold to keep chopping or mining the same target. Tap to swing at a foe, use a weapon, help the mill or snip at the table. Your first click also captures the mouse |
 | M, J | View map, stock and orders, pin a destination, toggle or clear guidance |
 | I | Copy the current room invite at any point |
 | H | Open help, fullscreen and audio settings |
@@ -174,13 +178,15 @@ On the separate arrow keys, **←** attacks, **→** snatches, **↑** opens the
 
 Watch for two blue patches of ice in the yard, one in the southwest corner and one by the workshop. **Snow shoes** give you traction on ice. Without them, your elf slips and slides on their seat after about three steps. **Hold a movement key to get up** and take a few more steps. You keep your health and whatever you’re carrying. Aim a sled before you reach the ice, since it coasts a long way. Enemies can skid past you, too.
 
-**Listen for creaking at Wisp Fen and Holly Hollow.** The pond and each side of the creek by the bridge can break once a day. The first elf to slip on each sheet falls through, drops what they’re holding and freezes in place. Get close and **hold E** to pull them out with half health. The cracks and the hole stay until dawn. Anyone who steps or slides into the opening needs another rescue. Steer around it, jump clear or take the bridge.
+**Listen for creaking at Wisp Fen and Holly Hollow.** The pond and each side of the creek by the bridge can break once a day. You have about three steps on thin ice, or six with snowshoes. The first elf to slip on each sheet falls through, drops what they’re holding and freezes in place. Get close and **hold E** to pull them out with half health. The cracks and the hole stay until dawn. Anyone who steps or slides into the opening needs another rescue. Steer around it, jump clear or take the bridge.
 
 The lobby plays quiet music over forest sounds. If your browser pauses audio, click **Enable sound** or press a key. A bell marks a new arrival and a higher note marks a ready vote. Listen for the wolf pack at dusk. Music enters briefly at dawn, rises as the bell approaches, softens during Dream Upgrades and swells with Santa’s attacks. Most of a shift leaves room for the wind, falling snow, bird calls and workshop sounds. See the [field recordings and music credits](../THIRD_PARTY.md).
 
+The count by **Invite** includes everyone connected, even elves inside the cabin. To find a dropped tool or weapon, turn toward it. Gold labels show its name and distance. Follow the edge arrows, then press **E** to pick it up. A two-handled saw needs a partner on the other handle.
+
 Pick up the **recorder** by the blue bed with **E**. Hold the left mouse button to play. You walk 40% slower and draw enemies within 90 metres toward you. Release to stop. The first time anyone plays outdoors, listen for a howl from the Wisp Fen trail. That wolf keeps hunting the musician even after the tune stops.
 
-Head west for Holly Hollow and the Split Crown mine, or pass the cabin for the two uphill shortcuts. Timber Run is on the ridge. Four big oaks grow in the clearings east of it. Look for a big oak with a tall, bare trunk to chop with an axe. Equipping an axe points you to the nearest oak or fallen redwood that still has wood. A pickaxe points to the nearest ore vein. Press **J** to clear the marker. Click or press **C** to swing your tool.
+Head west for Holly Hollow and the Split Crown mine, or pass the cabin for the two uphill shortcuts. Timber Run is on the ridge. Four big oaks grow in the clearings east of it. Look for a big oak with a tall, bare trunk to chop with an axe. Equipping an axe points you to the nearest oak or fallen redwood that still has wood. A pickaxe points to the nearest ore vein. Press **J** to clear the marker. Hold **left mouse**, **C** or the controller’s **right trigger** to repeat swings at that tree, fallen log or vein. Release to stop.
 
 **Use the two-handled saw together.** Unlock it for 3 points, then craft one at the Workbench with 1 wood and 2 stones. Find it on the snow in front of the bench. With empty hands, stand at opposite ends and press **E** within a second of each other. Steer together with **WASD**, just like the [cannon](cannon.md). Bring the middle of the blade to a trunk. Release the movement keys and agree on a starting side. Both tap **A** together, then **D** together, or start with **D** and reverse. On the numpad use **1** and **3**, or use **left** and **right** on the D-pad. Call the rhythm out loud. You have 360 ms to match each other, and the saw needs 680 ms between strokes. A miss keeps the last cut in place. An oak takes two matched strokes to fell. Either elf can press **X** to set it down.
 
@@ -188,7 +194,11 @@ Head west for Holly Hollow and the Split Crown mine, or pass the cabin for the t
 
 On ordinary trees, the first chop cuts a notch and drops one piece. The second fells the tree. Once it lands, chop the fallen trunk for the rest. An oak yields sixteen logs in total. A smaller tree yields four sticks. The Christmas tree and trees supporting pinecone branches give sticks and stay standing. Look for three copper plates rising out of the dark rock. Each pickaxe strike releases one of the vein’s 18 pieces. A barrel blast that reaches the vein knocks all the remaining ore into a pile nearby. Anyone can press **E** to pick up a landed piece. The first pickup stows your tool. You can carry four pieces at once, or eight for a minute after eating a Bearrito.
 
-All pinecones grow on branches. Pin a two-elf branch on the map at Holly Hollow, either uphill bend or Timber Run. Face another elf with empty hands and press **Q** for a lift, or jump after eating a hotdog. Stack three elves to reach the higher red bow at Timber Run or either of the two bows uphill behind the standing stones at Wisp Fen. Pick from the top with **E**. Climb down for supplies on the ground. Follow red cloth home. Dusk begins with **1:00** left. Only then can you collect wild wisps at Wisp Fen through the east gate. Leave early for the Fen, gather as dusk falls and bank any spares in the chest. Each console needs one wisp and seven seconds in a standard mill. The morning plan asks for at most one fresh wisp beyond those already available. Watch for pursuing animals even after the star lights.
+All pinecones grow on branches. Pin a two-elf branch on the map at Holly Hollow, either uphill bend or Timber Run. Face another elf with empty hands and press **Q** for a lift, or jump after eating a hotdog. Stack three elves to reach the higher red bow at Timber Run or either of the two bows uphill behind the standing stones at Wisp Fen. Pick from the top with **E**. Climb down for supplies on the ground.
+
+You can also **shoot down pinecones** from any height. Aim a bow at the cluster or face it at close range with a shotgun. Look for a mint ring. Each hit knocks one cone off that branch. Press **E** to pick it up after it lands.
+
+Follow red cloth home. Dusk begins with **1:00** left. Only then can you collect wild wisps at Wisp Fen through the east gate. Leave early for the Fen, gather as dusk falls and bank any spares in the chest. Each console needs one wisp and seven seconds in a standard mill. The morning plan asks for at most one fresh wisp beyond those already available. Watch for pursuing animals even after the star lights.
 
 On days two through four, each morning has an **80% chance** of three crows roosting in the spruces above Timber Run. One arrow or shotgun hit kills a perched or flying crow for the rest of the day. With the bow, draw and aim near a bird. A green ring shows where the arrow should meet it. Release while the ring is green. The shotgun adjusts for height automatically. Listen for a caw and watch the wings fold. You can dodge, jump, turn sharply or guard. Each swoop can take **15 health** on Easy. There’s no mark on the snow. Head back down the trail to shake them off.
 
@@ -206,7 +216,7 @@ The camera rises when you carry a defense, sled kit or barrel. Turn to aim the p
 
 Unlock **Explosive barrel** on the Weapons branch for 24 points after Sharpened candy cane and Pickaxe. Craft the same barrels found in the yard for **2 ore and 8 sticks** each at the Workbench. Set one down with **E**. Hit it with **F** or a weapon to start its 2.2-second fuse. A blast can also break open nearby ore veins.
 
-A damaged barricade or turret shows its remaining health nearby. Traps catch enemies and elves, including the elf who set the trap. Stepping on one costs 40 health and pins you for 10 seconds. A teammate can free you early by standing nearby and holding **E** for 0.7 seconds. Jump over the jaws or walk around them. A sprung trap resets after 12 seconds.
+A damaged barricade or turret shows its remaining health nearby. Traps catch enemies and elves, including the elf who set the trap. Stepping on one costs 40 health and pins you for 10 seconds. A teammate can free you early by standing nearby and holding **E** for 0.7 seconds. Jump over the jaws or walk around them. To move a trap, face it from a safe step away, press **E** to pick it up and **E** again to place it. Wait for a sprung trap to reset first (12 seconds). Moving it preserves any damage.
 
 **CHOCOLATE RAIN!** Unlock **Chocolate fountain** for 4 points after Barricade on the Defenses branch. Bring 8 sticks, 4 pinecones and 4 icicles to the Workbench, carry the kit into the yard and place it with **E**. When the chocolate is flowing, face the fountain and tap **E** to restore full health. Each fountain takes 60 seconds to refill for the whole crew. An elf at full health leaves the drink ready.
 
@@ -240,7 +250,7 @@ Open [combat practice on santa.horse](https://santa.horse/?practice). Play solo 
 
 Move with **WASD** and aim with the mouse. **Click** or press **C** to attack. Tap **F** to slap. A slightly early tap queues one follow-up against the same enemy. Mittens repeat every 540 ms and the candy cane every 420 ms. Damage sticks when you retreat. Slaps from two different players less than 520 ms apart interrupt wolves and tin guards. Spread out so you don't hit a friend. Hold **E** for 0.7 seconds beside a fallen teammate to revive them.
 
-Tap **Shift** to dodge along your movement direction or backward from rest. **Right-click** with a melee weapon to guard for 600 ms. Face the attacker and time the guard just before contact to parry. Strike while the target is exposed for bonus damage. See the [combat playtest notes](wolf-combat.md) for the timing and balance checks.
+Tap **Shift** to dodge along your movement direction or backward from rest. Face an attacker and **right-click** with an axe, pickaxe, sword or candy cane to block for 900 ms. The shield shows how much time is left. Block just before contact to parry, then strike while the target is exposed for bonus damage. See the [combat playtest notes](wolf-combat.md) for the timing and balance checks.
 
 ### Local practice and weapon previews
 
@@ -313,7 +323,7 @@ Run `pnpm build` before these suites. They use Playwright Chromium, Xvfb, xauth 
 | `pnpm test:graphics-low` | Turn off GPU acceleration in Chromium and record frame intervals in a solo room and Santa practice |
 | `pnpm test:context` | Force a WebGL interruption in one of two browsers, restore the view, then try reloading and recovering a dropped load |
 | `pnpm test:wipeout` | Two players fill part of the Medium order, face a wolf on the real clock, lose before the first bell and replay |
-| `pnpm test:hard` | Five shifts from a two-player Hard lobby using the normal controls and clock |
+| `pnpm test:hard` | Use the normal controls and clock to share gathering, fill orders and defend both gates through all five shifts in a two-player Hard lobby |
 | `NIGHT_MS=120000 pnpm test:campaign` | Five normal shifts in two browsers. Visit the northern clearing in spare time, vote together, reach Vacation and replay |
 | `NIGHT_MS=120000 pnpm test:recovery` | Empty day one, hand-crafted axe, five makeups, voting refresh, withheld robot and full unarmed siege |
 | `NIGHT_MS=120000 pnpm test:catchup` | Set aside a ribbon robot and a wisp. Use both on Christmas Eve and settle the old debt |
@@ -328,6 +338,8 @@ Run `pnpm build` before these suites. They use Playwright Chromium, Xvfb, xauth 
 | `pnpm test:field` | Fixture weapons, defenses, friendly fire, barrel, crawl, revive, sled and stack |
 | `pnpm test:yard-items` | Two players test trap damage and sounds, timed rescues, chest labels, a direct snowball hit and a guest crafting and lighting a barrel |
 | `pnpm test:fountain` | Two players unlock, craft and place a chocolate fountain, then take turns drinking across a shared refill |
+| `pnpm test:qol` | Guest healing, wood crafting, pinecones, repeated harvesting, gear markers, blocking, free look and live crew count |
+| `pnpm test:clearing` | Two elves face a blocked bedtime, the guest clears the square and both earn the robot bonus. A later team wipe preserves only the earlier score |
 | `pnpm test:trees` | Both elves see all fourteen harvestable oaks. Compare the lane and trail signs, then cut four loads to leave a stump |
 | `pnpm test:relocate` · `pnpm test:nightfall` | Both carriers move the same Split Crown barrel, test a chain reaction, preview the next order, see a hunting pair, watch enemies fall and check a late arrival and the next dawn |
 | `pnpm test:open-house` | Live Automerge peers reuse one link for five real shifts, including creator departure, late arrivals, an ending and replay |

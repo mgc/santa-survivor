@@ -183,8 +183,18 @@ async function spend(a, record, prefix, count) {
     await face(a, east)
     await until(() => !!record.atGate, 55000, 'east gate approach')
     await until(() => !!record.shot, 17000, 'guard at the east gate')
-    await walkTo(a, { x: 19.3, z: 1.56 }, 0.18)
-    await look(a, Math.PI / 2)
+    // Fallen wolves can leave meat in the intended footprint. Check
+    // the kit preview and step along the gate to find a clear site.
+    for (const [x, z] of [
+      [19.3, 1.56],
+      [20.1, 1.52],
+      [18.5, 2.5],
+      [19.5, 2.5],
+    ]) {
+      await walkTo(a, { x, z }, 0.18)
+      await look(a, Math.PI / 2)
+      if (!placement(a.p, a.s)?.blocked) break
+    }
     await shot(a, 'barricade-preview')
     const pos = placement(a.p, a.s)
     assert(pos && !pos.blocked, JSON.stringify(pos ?? a.p.hand))
@@ -347,7 +357,8 @@ async function consequence(d, report, record, prefix) {
   assert.equal(record.tally.missing.length, prefix === 'robot' ? 0 : 1)
   assert.equal(record.tally.makeup, prefix === 'robot' ? 1 : 0)
   assert.equal(record.tally.today, record.tally.target)
-  assert.equal(record.tally.earned, prefix === 'robot' ? 16 : 15)
+  assert.equal(record.tally.giftBonus, prefix === 'robot' ? 3 : 2)
+  assert.equal(record.tally.earned, prefix === 'robot' ? 19 : 17)
   await sleep(4000)
   await shot(blue, prefix + '-tally')
   if (prefix === 'robot') {

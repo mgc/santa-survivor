@@ -4,9 +4,12 @@ import {
   agree,
   action,
   assert,
+  bearing,
   dist,
   face,
+  freeMouse,
   key,
+  keys,
   look,
   menu,
   paper,
@@ -38,11 +41,12 @@ import { designs, buyBlock } from '../src/game/designs.ts'
 import { demand } from '../src/game/orders.ts'
 import { ingredients, emptyStock } from '../src/game/items.ts'
 import { recipes, crafts } from '../src/game/recipes.ts'
-import { east, fen, mill, patches } from '../src/game/yard.ts'
+import { east, fen, inSquare, mill, patches } from '../src/game/yard.ts'
 import { replay } from './driver.mjs'
 import { shotTargets, weaponStats } from '../src/game/damage.ts'
-import { mittenDelay } from '../src/game/duel.ts'
+import { dodgeDelay, guardDelay, guarding, mittenDelay } from '../src/game/duel.ts'
 import { slapTarget } from '../src/game/slap.ts'
+import { danger, dodge, steer } from './skirmish.mjs'
 
 const round = (t) => Math.round(t * 1000) / 1000
 const asClock = (s) => round(seconds(s))
@@ -184,6 +188,38 @@ const closest = (a) =>
   a.s.enemies.filter((e) => e.hp).sort((x, y) => dist(a.p, x) - dist(a.p, y))[0]
 const fallen = (a) =>
   Object.values(a.s.players).find((q) => q.id !== a.p.id && q.connected && !q.hp)
+
+// The Hard pair meets both waves on open snow. Fight with paired mittens,
+// turning to parry a bite with the axe or backing out of the red mark.
+async function defendYard(a, record) {
+  const { p, s } = a
+  const friend = Object.values(s.players).find((q) => q.id !== p.id && q.connected)
+  if (!friend) return
+  if (!p.hp) return steer(a, friend, bearing(p, friend))
+  const threat = danger(s, p)
+  const wolf = s.enemies
+    .filter((e) => e.hp && inSquare(e))
+    .sort((x, y) => dist(p, x) - dist(p, y))[0]
+  const rally = { x: 6 + a.i, z: 0.4 + a.i }
+  const help = !friend.hp && !wolf && target(p, s)?.kind === 'revive'
+  const focus = threat ?? wolf ?? (!friend.hp ? friend : rally)
+  const block = p.hand?.kind === 'axe' && s.now - p.guardAt >= guardDelay
+  record.evasions ??= 0
+  const goal = threat && !block ? dodge(a, threat, threat, record, 1.65) : focus
+  const stop = threat && !block ? 0.2 : focus === rally ? 0.5 : 1.48
+  const yaw = await steer(a, goal, bearing(p, focus), stop, help)
+  if (help || p.impactAt || guarding(p, s.now)) return
+  if (threat) {
+    if (threat.attackAt - s.now < 164) {
+      if (block) await a.page.mouse.click(640, 360, { button: 'right' })
+      else if (s.now - p.dodgeAt >= dodgeDelay) await key(a, 'Shift')
+    }
+  } else if (wolf && s.now - p.swingAt >= mittenDelay && slapTarget({ ...p, yaw }, s)?.kind) {
+    await key(a, 'f')
+    record.defended = (record.defended ?? 0) + 1
+  }
+}
+
 async function protect(a, record) {
   if (!a.p.hp) return
   const friend = fallen(a)
@@ -221,14 +257,25 @@ export async function guardChute(a, day) {
   const stop = Date.now() + beforeBell(a.s) + 2000
   while (a.s.phase === 'working') {
     const e = closest(a)
-    if (a.p.hp && !fallen(a) && a.s.mill.output.length && (!e || dist(a.p, e) > 4.5)) break
+    // The tree sits beside the east gate. Clear the first rush before
+    // carrying the next parcel across the square with both hands full.
+    const watch = a.s.difficulty === 'hard' && beforeBell(a.s) <= tune.duskStart + 10_000
+    const raid = watch && (!a.s.dusk || a.s.enemies.some((q) => q.raider && q.hp))
+    if (!raid && a.p.hp && !fallen(a) && a.s.mill.output.length && (!e || dist(a.p, e) > 4.5)) break
     assert(Date.now() < stop, 'waiting for chute')
+    if (watch) {
+      if (a.p.hp && !a.p.hand && a.p.pack.some((v) => v?.kind === 'axe')) await equip(a, 'axe')
+      await defendYard(a, day)
+      await sleep(30)
+      continue
+    }
     if (a.s.dusk) await protect(a, day)
     await sleep(123)
   }
+  await keys(a)
   assert.equal(a.s.phase, 'working')
-  if (dist(a.p, mill) > tune.reach.mill) await arrive(a, 'mill')
-  else await face(a, mill)
+  if (dist(a.p, mill) <= tune.reach.mill) await face(a, mill)
+  if (target(a.p, a.s)?.kind !== 'mill') await arrive(a, 'mill')
 }
 export async function trip(a, n, record) {
   const start = a.s.now
@@ -265,6 +312,11 @@ export async function trip(a, n, record) {
   const axe = a.p.pack.find((q) => q?.kind === 'axe')
   if (axe && a.p.hp) await equip(a, 'axe')
   while (Date.now() < end && a.s.phase === 'working') {
+    if (a.s.difficulty === 'hard') {
+      await defendYard(a, record)
+      await sleep(30)
+      continue
+    }
     const e = closest(a)
     if (a.p.hp && !fallen(a) && e && dist(a.p, e) > 2.2 && dist(a.p, e) < 14 && dist(e, mill) < 5) {
       await walkTo(a, { x: mill.x - 0.8, z: mill.z + 2 }, 1.15, false)
@@ -286,17 +338,16 @@ export async function trip(a, n, record) {
     }
     await sleep(110)
   }
+  await keys(a)
   if (axe && a.p.hp && a.p.hand?.id === axe.id && a.s.phase === 'working') await stow(a)
 }
-async function supply(a, jobs, day) {
-  const log = day.loads
-  if (day.day === 1) {
-    await gather(a, 'wood', 2 * jobs.car, log)
-    // Bring back sticks for the bird as well as the axe and pickaxe.
-    await gather(a, 'stick', 3 + 2 * jobs.bird, log)
-    await gather(a, 'stone', 3, log)
-    return
-  }
+async function openingHaul(a, jobs, log) {
+  await gather(a, 'wood', 2 * jobs.car, log)
+  // Bring back sticks for the bird as well as the axe and pickaxe.
+  await gather(a, 'stick', 3 + 2 * jobs.bird, log)
+  await gather(a, 'stone', 3, log)
+}
+function suppliesFor(jobs, stock) {
   const needs = emptyStock()
   for (const [k, n] of Object.entries(jobs))
     for (const [item, amount] of Object.entries(recipes[k].inputs)) {
@@ -304,10 +355,13 @@ async function supply(a, jobs, day) {
     }
   // Subtract existing stock after tool crafts and before starting the queue.
   for (const item of Object.keys(ingredients)) {
-    needs[item] = Math.max(0, needs[item] - day.millStock[item])
+    needs[item] = Math.max(0, needs[item] - stock[item])
   }
+  return needs
+}
+async function supply(a, needs, day, byMaker) {
   for (const item of ['wood', 'berry', 'stick', 'cone', 'ore']) {
-    if (needs[item]) await gather(a, item, needs[item], log, true)
+    if (!byMaker.includes(item)) await gather(a, item, needs[item], day.loads, true)
   }
   day.stockTime = asClock(a.s)
   console.log('raw inputs, day', day.day, needs, day.stockTime)
@@ -322,6 +376,10 @@ async function supply(a, jobs, day) {
 }
 export async function work(d, day, recovery) {
   const [red, blue] = d.crew
+  const hard = red.s.difficulty === 'hard'
+  if (hard) {
+    for (const a of d.crew) if (a.p.hand?.kind === 'axe') await stow(a)
+  }
   // The alternative strategy repays the whole empty first day. On the fifth
   // date, fill only today's lines, leaving yesterday's robot in the chest.
   const jobs = demand(red.s.orders.filter((o) => !recovery || day.day !== 5 || o.day === 5))
@@ -336,7 +394,7 @@ export async function work(d, day, recovery) {
     // the last two starter logs and a berry from the opening haul.
     await pickCones(d, red, blue, day, jobs.bird)
     await Promise.all([
-      supply(blue, jobs, day),
+      openingHaul(blue, jobs, day.loads),
       (async () => {
         await orders(red, { ...jobs, car: jobs.car - 2 })
         await assembly(d, n, day)
@@ -344,16 +402,22 @@ export async function work(d, day, recovery) {
     ])
   } else {
     for (const tool of ['axe', 'pickaxe'])
-      if (blue.s.owned.includes(tool)) await ensureTool(blue, tool, day.loads)
+      if (blue.s.owned.includes(tool))
+        await ensureTool(hard && tool === 'pickaxe' ? red : blue, tool, day.loads)
     if (day.day === 3) assert(jobs.bird > 0)
     while (jobs.bird > blue.s.stock.cone) {
       await pickCones(d, red, blue, day, Math.min(tune.capacity, jobs.bird - blue.s.stock.cone))
     }
     day.millStock = blue.s.stock
+    const needs = suppliesFor(jobs, day.millStock)
+    // On Hard both elves gather while the first loads run. Red can have
+    // the ordinary parcels delivered before Blue leaves for Wisp Fen.
+    const byMaker = hard ? ['berry', 'stick', 'ore'] : []
     await Promise.all([
-      supply(blue, jobs, day),
+      supply(blue, needs, day, byMaker),
       (async () => {
         await orders(red, jobs)
+        for (const item of byMaker) await gather(red, item, needs[item], day.loads, true)
         await assembly(d, n, day)
       })(),
     ])
@@ -408,6 +472,25 @@ async function visitRidge(d, day) {
 
 export async function finishShift(d, day) {
   const [red] = d.crew
+  if (red.s.difficulty === 'hard') {
+    if (day.day === 1) await ensureTool(red, 'axe', day.loads)
+    await Promise.all(
+      d.crew.map(async (a) => {
+        await freeMouse(a)
+        if (a.p.hp && !a.p.hand && a.p.pack.some((v) => v?.kind === 'axe')) await equip(a, 'axe')
+        await walkTo(a, { x: 6 + a.i, z: 0.4 + a.i })
+      }),
+    )
+    const untilClear = Date.now() + beforeBell(red.s) + 90_000
+    while (red.s.phase === 'working' || red.s.phase === 'clearing') {
+      assert(Date.now() < untilClear, 'no end to the gate fight')
+      if (red.s.dusk) await Promise.all(d.crew.map((a) => defendYard(a, day)))
+      await sleep(red.s.dusk ? 30 : 250)
+    }
+    await Promise.all(d.crew.map((a) => keys(a)))
+    day.health = d.crew.map((a) => a.p.hp)
+    return
+  }
   await walkTo(red, { x: 1.4, z: 10.65 })
   await look(red, 0)
   // A wolf can follow the runner through the east gate and catch an
@@ -478,6 +561,7 @@ async function decide(d, day, recovery) {
         ['swiftMill', 'shoes', 'bigChute', 'saw'],
       ][day.day - 1]
   day.purchases = []
+  if (day.day === 3 && red.s.difficulty === 'hard') preferences.push('shoes')
   for (const id of preferences) {
     if (buyBlock(red.s, id)) continue
     const actor = day.purchases.length % 2 ? blue : red

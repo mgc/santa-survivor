@@ -20,6 +20,32 @@ const game = await browserGame({ staged: true })
 const d = await driver(game)
 const waitFor = (a, selector, text) =>
   a.page.locator(selector).filter({ hasText: text }).waitFor({ state: 'visible' })
+
+// Each lid opens onto one accessible value. The caption stays beneath the
+// box, including on a narrow screen where one label may wrap to two lines.
+async function checkPresents(page, expected) {
+  const gifts = page.locator('#tally .shipment')
+  assert.equal(await gifts.locator('.icon').count(), 0)
+  assert.deepEqual(await gifts.locator('.surprise [data-count]').allTextContents(), expected)
+  const aligned = await gifts.evaluateAll((list) =>
+    list.every((row) => {
+      const number = row.querySelector('[data-count]')
+      const value = number.getBoundingClientRect()
+      const mouth = row.querySelector('.shine').getBoundingClientRect()
+      const caption = row.querySelector('p').getBoundingClientRect()
+      return (
+        number.getAttribute('aria-label') === number.textContent &&
+        !number.closest('[aria-hidden=true]') &&
+        getComputedStyle(number).opacity === '1' &&
+        value.bottom < mouth.top &&
+        caption.top > mouth.bottom &&
+        Math.abs(value.x + value.width / 2 - (mouth.x + mouth.width / 2)) < mouth.width / 5
+      )
+    }),
+  )
+  assert(aligned, 'points above the open presents and category names below')
+}
+
 try {
   const [red, blue] = await d.pair()
   const t = game.room
@@ -49,7 +75,13 @@ try {
     const expected = (
       tally.day === 5
         ? []
-        : [...(tally.award ? [tally.award] : []), tally.made, tally.extra, tally.fancy]
+        : [
+            ...[tally.award, tally.giftBonus].filter(Boolean),
+            tally.made,
+            tally.extra,
+            tally.fancy,
+            ...[tally.bigPresentBonus].filter(Boolean),
+          ]
     )
       .concat(tally.earned)
       .map((n) => '+' + n)
@@ -57,7 +89,8 @@ try {
     assert.equal(await blue.page.locator('#tally .letter').isVisible(), false)
     assert.equal(
       await blue.page
-        .locator('#tally .earned')
+        .locator('#tally .scoreline span')
+        .first()
         .evaluate((e) => getComputedStyle(e, '::after').display),
       'none',
     )
@@ -76,6 +109,7 @@ try {
       d.crew.map(async (a) => {
         await waitFor(a, '#next-night', next)
         assert.deepEqual(await numbers(a), expected)
+        await checkPresents(a.page, tally.day === 5 ? expected : expected.slice(0, -1))
         assert.equal(
           await a.page.locator('#tally .scoreline b').last().textContent(),
           String(tally.score),
@@ -83,7 +117,13 @@ try {
         const bank = a.page.locator('#tally .scoreline span').filter({ hasText: 'Banked to spend' })
         if (tally.day === 5) assert.equal(await bank.count(), 0)
         else assert.equal(await bank.locator('b').textContent(), String(tally.bank))
-        await fit(a, ['#tally .panel', '#tally .review', '#next-night'])
+        await fit(a, [
+          '#tally .panel',
+          '#tally .review',
+          '#next-night',
+          '#tally .shipment:first-child',
+          '#tally .shipment:last-child',
+        ])
       }),
     )
     await shot(red, prefix)
@@ -149,24 +189,37 @@ try {
   assert.equal(red.s.day, 3)
   await blue.page.setViewportSize({ width: 1440, height: 900 })
 
-  // Make-up, extra and fancy rewards are separate. One delivered fancy
-  // extra qualifies for both bonuses. Outstanding quantities remain visible.
+  // Pack two cars and both advanced toys. The final ribbon car also
+  // qualifies as an extra. Both bonus rows and the debt stay visible.
   t.change((s) => {
-    s.owned.push('ribbon')
+    s.owned.push('ribbon', 'bigPresent')
     s.orders = [
       { day: 2, kind: 'car', qty: 1, done: 0 },
       { day: 3, kind: 'car', qty: 4, done: 0 },
       { day: 3, kind: 'bird', qty: 2, done: 0 },
+      { day: 3, kind: 'robot', qty: 1, done: 0 },
+      { day: 3, kind: 'console', qty: 1, done: 0 },
     ]
-    s.made = 6
-    for (let i = 0; i < s.made; ++i)
-      assert(stage(s, { kind: 'car', id: ++s.serial, wrap: i < 2 ? 'basic' : 'ribbon' }))
+    s.made = 8
+    const box = ++s.serial
+    for (const kind of ['car', 'car', 'robot', 'console'])
+      assert(stage(s, { kind, id: ++s.serial }, box))
+    for (let i = 0; i < 4; ++i) assert(stage(s, { kind: 'car', id: ++s.serial, wrap: 'ribbon' }))
   })
   await bell('Dream Upgrades')
-  assert.equal(red.s.tally.earned, 11)
+  assert.equal(red.s.tally.earned, 30)
+  assert.equal(red.s.tally.giftBonus, 3)
+  assert.equal(red.s.tally.bigPresentBonus, 14)
+  await waitFor(red, '#tally .shipment', 'Robots & consoles')
+  await waitFor(red, '#tally .shipment', 'Big present · 3×')
   assert.equal(red.s.tally.makeup, 1)
   await waitFor(red, '[data-missing="bird"]', '2 birds')
   await shot(blue, 'dream-reduced')
+  await blue.page.setViewportSize({ width: 360, height: 740 })
+  await checkPresents(blue.page, ['+3', '+8', '+1', '+4', '+14'])
+  await fit(blue, ['#tally .panel', '#tally .shipment:last-child', '#next-night'])
+  await shot(blue, 'dream-narrow')
+  await blue.page.setViewportSize({ width: 1440, height: 900 })
   await phase(d.crew, 'snowflake', tune.tally)
   await Promise.all(d.crew.map((a) => a.page.click('[data-ready]')))
   await phase(d.crew, 'working')
@@ -181,9 +234,11 @@ try {
     s.made = 3
   })
   await bell('Siege')
+  await waitFor(red, '#tally .shipment', 'Earned this shift')
+  assert.equal(await red.page.locator('#tally .scoreline b').count(), 1)
   await waitFor(red, '[data-missing="robot"]', '1 robot')
   await phase(d.crew, 'siege', tune.lastTally)
-  assert.equal(red.s.score, 15)
+  assert.equal(red.s.score, 34)
   assert.deepEqual(d.errors, [])
   report.network = d.network()
   await save('dream', report)

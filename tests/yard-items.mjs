@@ -40,6 +40,17 @@ try {
   await look(blue, 0)
   await key(blue, 'e')
   await both((a) => a.s.defenses.length === 1, 'trap placed')
+  const serial = blue.s.defenses[0].id
+  await blue.page.locator('#prompt').filter({ hasText: 'Pick up trap' }).waitFor()
+  await sleep(160)
+  await key(blue, 'e')
+  await both(
+    (a) => !a.s.defenses.length && a.s.players[blue.id].hand?.id === serial,
+    'trap recovered',
+  )
+  await sleep(160)
+  await key(blue, 'e')
+  await both((a) => a.s.defenses[0]?.id === serial, 'same trap placed again')
   await keys(blue, 'w')
   await both((a) => a.s.players[blue.p.id].hp === 60 && a.s.blood.length === 1, 'guest caught')
   await blue.page.locator('#warning').filter({ hasText: 'Trapped' }).waitFor({ timeout: 2000 })

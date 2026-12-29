@@ -1,7 +1,8 @@
 import { browserGame } from './browser-game.mjs'
 import { assert, driver, shot, until, phase } from './driver.mjs'
-import { wood, mill, chest } from '../src/game/yard.ts'
+import { wood, mill, chest, oreVeins } from '../src/game/yard.ts'
 import { drawTime } from '../src/game/bow.ts'
+import { guardTime } from '../src/game/duel.ts'
 
 // Only replace the device boundary. Exercise the built client, its animation
 // loop and the actual commands and snapshots on the other side of the worker.
@@ -134,6 +135,7 @@ async function campaign() {
     await tap(0)
     await phase(d.crew, 'working')
     await text('#context', 'Left stick')
+    assert.equal(await page.evaluate(() => !!document.pointerLockElement), false)
     await text('#context', 'Right stick')
     await text('#context', 'X Use')
     assert.deepEqual(await page.locator('#slots b').allTextContents(), ['←', '↑', '→'])
@@ -238,9 +240,33 @@ async function campaign() {
     await text('#prompt', 'Push')
     await tap(13, 2)
     await text('#prompt', 'Release')
+    await text('#context', 'Hold LT for free look')
+    const heading = red.p.yaw
+    await sample({ buttons: [6], axes: [0, 0, 1, 0] })
+    await text('#context', 'Release to return')
+    await sample({ buttons: [6], axes: [0, 0, 1, 0] })
+    await sample()
+    await text('#context', 'Hold LT for free look')
+    assert(Math.abs(red.p.yaw - heading) < 0.01)
     await tap(13, 2)
     await until(() => !red.p.sled)
     console.log('✓ Lift, snatch, blur during rescue, revive, ride and push with a second peer')
+    const ore = oreVeins[0]
+    const angleToOre = red.p.yaw
+    t.pose(0, ore.x - 1.9 * Math.sin(angleToOre), ore.z + 1.9 * Math.cos(angleToOre), angleToOre)
+    t.change((s, [p]) => {
+      p.hand = { id: ++s.serial, kind: 'pickaxe' }
+    })
+    await text('#prompt', 'Hold to repeat')
+    await sample({ buttons: [7] })
+    await until(() => red.s.patches[ore.id] === ore.capacity - 2)
+    await sample()
+    await until(() => red.s.now - red.p.chopAt > 900)
+    assert.equal(red.s.patches[ore.id], ore.capacity - 2)
+    t.change((s, [p]) => {
+      p.hand = null
+    })
+    console.log('✓ Holding RT repeats mining and releasing stops it')
     t.pose(0, mill.x, mill.z + 1.8)
     t.change((s) => {
       s.stock.wood = 4
@@ -383,7 +409,8 @@ async function practice() {
     await sample()
     await tap(6)
     await until(() => red.p.guardAt > 0)
-    await until(() => red.s.now - red.p.guardAt > 650)
+    await text('#guard', 'Blocking')
+    await until(() => red.s.now - red.p.guardAt > guardTime)
     await sample({ buttons: [4], axes: [1, 0, 0, 0] })
     await until(() => red.p.dodgeAt > 0)
     await sample()

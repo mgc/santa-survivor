@@ -173,7 +173,7 @@ export function mapView(s: World, p: Elf, where?: Destination) {
           .filter((k) => s.patches[k.id] && Object.hasOwn(branches, k.id))
           .map((k) => {
             const title =
-              branches[k.id as keyof typeof branches] + ' · Pinecones with a lift or hotdog'
+              branches[k.id as keyof typeof branches] + ' · Lift, jump with a hotdog or shoot down pinecones'
             const [x, y] = xy(k)
             return (
               '<button class="map-pin bough" data-pin="' +

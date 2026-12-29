@@ -78,10 +78,11 @@ Movement and actions carry `round`, a sequence number and yaw. Validate seat, ro
 |---|---|
 | `waiting` | The coordinator accepts an explicit `solo` action with exactly one connected elf. With two or more, everyone must be ready. The campaign uses the chosen difficulty. |
 | A terminal phase | Once all connected elves vote to replay, reset the campaign and return to `waiting` in the same room. Preserve seats, clear votes and restore Easy. Starting day one requires a separate lobby decision. |
-| `working` | Dawn sets `dayCrew` and the deadline. With 60 seconds left, populate wisp sites and spawn wildlife. On cutoff, finish only work strictly before the deadline, release attachments, clear starter and wisp sites, settle once and enter `tally`. |
+| `working` | Dawn sets `dayCrew` and the deadline. With 60 seconds left, populate wisp sites and spawn wildlife. At cutoff, finish work strictly before the deadline, clear starter and wisp sites and pause jobs. If the square is safe, settle once and enter `tally`. Otherwise enter `clearing`. |
+| `clearing` | Keep the current round, poses, combat and rescues active. The bell still closes production and deliveries. When no living enemy or flying crow is inside the yard fences, release attachments and settle once. Only the job timers pause during this fight. |
 | `tally`, days 1–4 | A positive bank opens `snowflake`. Otherwise advance directly to morning. In `snowflake` the coordinator commits at unanimity or after five seconds with one unready member of a multiplayer crew. The shared `deadline` tracks this countdown. |
 | `tally`, day 5 | Empty `tally.missing` selects `vacation`. Otherwise enter `siege`, stand the crew up and schedule reinforcements. |
-| `working` or `siege` | If all held seats are down and someone is connected, capture the fallen crew and enter `defeat`. Check this before Santa’s retreat can select `freedom`. |
+| `working`, `clearing` or `siege` | If all held seats are down and someone is connected, capture the fallen crew and enter `defeat`. Check this before Santa’s retreat can select `freedom`. |
 
 Morning preserves hands and packs while restoring players at spawn. Extend unfinished job and fold deadlines by the frozen interval. Adjust burning barrel fuses on return to play. Clear daily production, shipment, blood and corpses. The siege restores the crew but keeps collection closed.
 
@@ -133,7 +134,7 @@ A guest publishes an early hand claim while retaining the document’s running-j
 
 **Input and prediction.** [keys.ts](../src/client/keys.ts) maps physical keys and prompts for the saved WASD, Numpad or Controller layout. In Controller mode, [gamepad.ts](../src/client/gamepad.ts) polls the browser once per focused frame, filters stick drift and detects presses and releases. [gamepad-menu.ts](../src/client/gamepad-menu.ts) navigates the visible menu. Gameplay uses the same movement, camera and action paths as keyboard and mouse. Losing focus or disconnecting cancels held actions, including a drawn bow.
 
-`main.ts` suspends mouse capture for menus and requests it again on dismissal if the player was using mouse look with a keyboard layout. Escape cancels the preference. Closing a menu does not drop the item or trigger an attack.
+`main.ts` requests mouse capture when play starts on a keyboard layout. If the ready gesture has expired, it waits for movement input. A double-click in the yard requests capture again. Menus suspend capture until dismissal. Escape or a browser unlock cancels the preference. Closing a menu does not drop the item or trigger an attack.
 
 [Prediction](../src/client/prediction.ts) replays unacknowledged inputs through `walk`, smooths small corrections and interpolates remote elves. Seats and stacks follow their support. Committed dodges avoid double movement. [camera.ts](../src/camera.ts) follows the displayed elf. A new round or reconnect clears stale inputs and visual state.
 

@@ -402,6 +402,10 @@ const images = {
     path('M3 19H26L29 27H2Z', red) +
     ink('M8 21V26M22 21V26M13 23H17M15 21V25', ivory),
   arrow: path('M16 2L29 29L16 22L3 29Z', gold),
+  shield:
+    path('M16 1Q21 5 29 6V13Q29 24 16 31Q3 24 3 13V6Q11 5 16 1Z', gold) +
+    path('M16 5L25 9V13Q25 21 16 26Q7 21 7 13V9Z', blue) +
+    ink('M11 14L15 18L22 11', ivory, 2.7),
   pencil:
     path('M4 21L21 4Q24 1 28 5T28 11L11 28L2 30Z', gold) +
     path('M4 21L11 28L2 30Z', ivory) + ink('M18 7L25 14M5 26L7 28', dark, 2),

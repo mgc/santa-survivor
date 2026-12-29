@@ -1,7 +1,7 @@
 import { indoors } from './interior.ts'
 import { carried, isSaw, newCannon, seatCrew } from './cannon-body.ts'
 import { requestCannon, requestPresent, settleLoads } from './cannon.ts'
-import { letGo, moveLoad, resetLoads } from './carry.ts'
+import { letGo, moveLoad, parkPresents, resetLoads } from './carry.ts'
 import { requestSaw } from './saw.ts'
 import { advanceCannonball } from './cannon-fire.ts'
 import {
@@ -29,6 +29,7 @@ import {
   boost,
   cancel,
   craft,
+  delayJobs,
   settleLoadCrafts,
   pauseJobs,
   finishJobs,
@@ -54,7 +55,7 @@ import {
 } from './player.ts'
 import { tune } from './rules.ts'
 import { impact, slapTarget, swing } from './slap.ts'
-import { arrive, Battle, cancelAttacks, wildlife } from './combat.ts'
+import { arrive, Battle, cancelAttacks, northRaid, squareThreats, wildlife } from './combat.ts'
 import { Flock } from './crows.ts'
 import {
   detonate,
@@ -300,9 +301,7 @@ export class Shift {
     const s = this.s
     if (!first) {
       s.day++
-      const pause = s.now - this.frozenAt
-      if (s.mill.running) s.mill.running.finish += pause
-      if (s.fold && !s.fold.toy.wrap) s.fold.finish += pause
+      delayJobs(s, s.now - this.frozenAt)
       s.weather = (['sun', 'fog', 'snow', 'storm'] as const)[Math.floor(this.random() * 4)]
     } else {
       s.cannon = newCannon()
@@ -316,6 +315,7 @@ export class Shift {
         spawnBarrel(s, pos)
     }
     s.dusk = false
+    s.northWolfAt = 0
     s.blood = []
     s.corpses = []
     s.tally = null
@@ -343,17 +343,42 @@ export class Shift {
     for (const { p } of wisps.slice(0, n)) s.patches[p.id] = 1
     wildlife(s, this.random)
   }
-  private collect() {
+  private closeWorkshop() {
     const s = this.s
     if (s.phase !== 'working') return
-    for (const p of Object.values(s.players)) release(s, p)
+    // A guest's bed request can race an enemy crossing a gate. Recheck
+    // on the coordinator before ending the day for the whole crew.
+    const blocked = squareThreats(s).length > 0
+    if (blocked) {
+      s.bedtime = false
+      if (s.now < s.deadline) return
+    }
     for (const patch of patches) if (patch.starter || patch.item === 'wisp') s.patches[patch.id] = 0
+    pauseJobs(s, Math.min(s.now, s.deadline))
+    if (blocked) {
+      // Park undelivered presents and free both carriers to fight.
+      parkPresents(s)
+      // Keep the same round, active attacks, player poses and projectiles.
+      // The bell still cuts off work, even if the fight takes a long time.
+      s.phase = 'clearing'
+      return
+    }
+    this.collect()
+  }
+  private collect() {
+    const s = this.s
+    for (const p of Object.values(s.players)) release(s, p)
     s.enemies = []
     s.crows = []
     settle(s)
     s.parked = []
-    this.frozenAt = Math.min(s.now, s.deadline)
-    pauseJobs(s, this.frozenAt)
+    // Fuses kept burning while the workshop was closed. Only mill and
+    // wrapping timers need the extra pause between the bell and safety.
+    if (s.phase === 'clearing') {
+      s.bedtime = false // Ignore bed requests still in flight at the bell.
+      delayJobs(s, s.now - s.deadline)
+      this.frozenAt = s.now
+    } else this.frozenAt = Math.min(s.now, s.deadline)
     this.phase('tally', s.now + (s.day === 5 ? tune.lastTally : tune.tally))
     // Settle immediately. Leave the full tally and all its beats after the blackout.
     if (s.bedtime) {
@@ -393,7 +418,9 @@ export class Shift {
         p.horse = null
         p.pushing = false
       }
-      this.phase('defeat', s.phase === 'working' ? s.deadline : 0)
+      this.phase('defeat', s.phase === 'siege' ? 0 : s.deadline)
+    } else if (s.phase === 'clearing') {
+      if (!squareThreats(s).length) this.collect()
     } else if (
       s.phase === 'siege' &&
       s.enemies.some((e) => e.kind === 'santa' && e.hp <= s.retreat)
@@ -467,16 +494,17 @@ export class Shift {
     if (this.coordinator && s.phase === 'working') {
       // A last-second wipeout takes precedence over the bell, even if
       // the solo plunge is still playing.
-      if (now >= s.deadline && allDown(Object.values(s.players))) {
+      if ((now >= s.deadline || s.bedtime) && allDown(Object.values(s.players))) {
         this.outcome()
         return
       }
       finishJobs(s, now)
       if (now >= s.deadline || s.bedtime) {
-        this.collect()
-        return
+        this.closeWorkshop()
+        if (s.phase !== 'working') return
       }
       if (!s.dusk && s.deadline - now <= tune.duskStart) this.dusk()
+      if (s.deadline - now <= tune.duskStart / 2) northRaid(s)
     }
     for (const p of online(s)) {
       if (this.coordinator && p.drink) settleDrink(s, p)
@@ -660,8 +688,8 @@ export class Shift {
     limitBundle(s, p)
     // A guest publishes the request. Only the coordinator closes the
     // working day, using the same settlement and clock as the bell.
-    if (this.coordinator && s.bedtime) this.collect()
     this.outcome()
+    if (this.coordinator && s.bedtime) this.closeWorkshop()
     return blocked
   }
   private action(p: Elf, u: Pad, m: Action): string | undefined {
@@ -727,7 +755,7 @@ export class Shift {
       }
       case 'e': {
         const wasInside = indoors(p)
-        const reason = use(p, s, undefined, m.choice, this.coordinator)
+        const reason = use(p, s, m, this.coordinator)
         if (indoors(p) !== wasInside) {
           this.startHunt(p)
           u.x = u.z = 0
@@ -775,7 +803,7 @@ export class Shift {
         const k = isToolWeapon(item) ? item : weapons.find((w) => w === item)
         if (m.choice !== undefined) {
           if (!isToolWeapon(item) || shotTargets(s, p, item).length) return
-          return use(p, s, m.choice, undefined, this.coordinator)
+          return use(p, s, m, this.coordinator)
         }
         if (k) {
           const at = readyAt(p, k)
@@ -800,7 +828,7 @@ export class Shift {
     }
     if ((station === 'bench' || station === 'kitchen') && m.key === 'craft')
       return work(craft(s, p, m.choice, m.qty, station, this.coordinator))
-    if (s.phase === 'siege') return 'Collection is closed'
+    if (s.phase !== 'working') return 'Collection is closed'
     if (station === 'mill') {
       if (m.key === 'queue') return work(queue(s, m.choice, m.qty, p))
       if (m.key === 'cancel') return work(cancel(s, m.id))

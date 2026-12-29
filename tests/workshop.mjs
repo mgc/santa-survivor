@@ -72,10 +72,8 @@ try {
   await shot(red, 'hard')
   await blue.page.getByRole('button', { name: 'Ready & start' }).click()
   await phase(d.crew, 'working')
-  await both((a) => a.s.orders[0].qty === 5 && a.s.owned.includes('axe'), 'hard opening')
-  note(
-    'Both screens keep Red ready through difficulty changes, and Hard opens with five cars.',
-  )
+  await both((a) => a.s.orders[0].qty === 6 && a.s.owned.includes('axe'), 'hard opening')
+  note('Both screens keep Red ready through difficulty changes, and Hard opens with six cars.')
   await Promise.all(
     d.crew.map((a) => a.page.waitForFunction(() => window.mixer('forest')?.[0] > 0.04)),
   )
@@ -299,9 +297,27 @@ try {
   await both((a) => a.s.patches[vein.id] === vein.capacity - 1, 'mined ore')
   await checkSounds(beforeMine, ['strike'])
   note('Both players hear the fold, axe and pickaxe alone, with a soft rustle for pickup.')
+  await Promise.all([near(red, mill), near(blue, wrap)])
+  for (const [gate, left, hunters] of [
+    ['east', tune.duskStart, 5],
+    ['north', tune.duskStart / 2, 6],
+  ]) {
+    t.advance(t.s.deadline - t.s.now - left + 10)
+    // Keep the hunters outside while both clients inspect the cue.
+    t.change((s) => {
+      for (const e of s.enemies) e.stunUntil = s.deadline
+    })
+    await both((a) => a.s.enemies.length === hunters, gate + ' attack')
+    for (const a of d.crew)
+      await a.page
+        .locator('#warning')
+        .filter({ hasText: 'Wolf at the ' + gate + ' gate!' })
+        .waitFor()
+    await shot(blue, gate + '-gate')
+  }
+  note('Both elves see two distinct gate warnings on Hard.')
   // Interrupt a long fold mid-note. A completed wrap also silences the
   // lane above, but a phase transition must not leave it playing either.
-  await near(blue, wrap)
   t.change((s, [, b]) => {
     b.hand = { kind: 'bird', id: ++s.serial }
   })

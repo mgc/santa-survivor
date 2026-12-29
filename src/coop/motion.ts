@@ -91,7 +91,7 @@ function pose(p: Elf, s: World, sled?: Sled) {
     driving: sled ? runner(sled) : undefined,
   }
 }
-function enemyPose({ hp, maxHp, kind, slide, ...e }: Enemy) {
+function enemyPose({ hp, maxHp, kind, raider, slide, ...e }: Enemy) {
   return { ...e, x: cm(e.x), z: cm(e.z), slide: slide && { vx: cm(slide.vx), vz: cm(slide.vz) } }
 }
 type Hit = Pick<

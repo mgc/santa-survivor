@@ -133,7 +133,11 @@ export class Flock {
   }
 
   update(s: World) {
-    if (!s.crows.length || s.phase !== 'working' || s.now >= s.deadline) return
+    if (
+      !s.crows.length ||
+      (s.phase !== 'clearing' && (s.phase !== 'working' || s.now >= s.deadline))
+    )
+      return
     const now = s.now
     // Accelerate the entire flight path, including the orbit, while keeping
     // the last committed 460 ms of each dive available for a dodge.
