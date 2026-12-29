@@ -5,13 +5,7 @@ import { fixtures } from './fixture.ts'
 // A private relay and static preview per suite. Live suites use the unmodified
 // browser worker. For staged scenes, run the same peer in Node so only the test
 // process can place actors or skip time. No fixture commands ship in the game.
-export async function browserGame({
-  staged = false,
-  seed,
-  practice = false,
-  audience,
-  editor = false,
-} = {}) {
+export async function browserGame({ staged = false, seed, practice = false, audience } = {}) {
   const site = await preview({
     build: { outDir: process.env.BROWSER_BUILD ?? 'dist-game' },
     preview: { host: '127.0.0.1', port: 0 },
@@ -21,18 +15,6 @@ export async function browserGame({
     url: site.resolvedUrls.local[0] + (practice ? '?practice' : ''),
     room,
     async attach(page, observe = () => {}, relay = room.url) {
-      // Most suites play as the assigned color. Dismiss the first-visit
-      // dialog just as a guest would, without writing a saved profile.
-      if (!editor)
-        await page.context().addInitScript(() => {
-          document.addEventListener(
-            'toggle',
-            (e) => {
-              if (e.target.id === 'elf-editor' && e.target.open) e.target.close()
-            },
-            true,
-          )
-        })
       // Run the same gameplay and HUD suites in Low on hardware browsers, too.
       if (process.env.GRAPHICS_LOW === '1')
         await page.addInitScript(() => localStorage.setItem('santa-survivor:low-graphics', 'yes'))

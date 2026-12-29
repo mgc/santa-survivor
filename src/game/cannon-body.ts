@@ -48,16 +48,24 @@ export type CarryRig<Request = Order> = {
 }
 export type Cannon = CarryRig & { readyAt: number; shot: Shot | null }
 export type BigPresent = CarryRig & { id: number; toys: Toy[] }
+export type SawDirection = 'sawLeft' | 'sawRight'
 export type SawOrder = Omit<Order, 'action' | 'toy'> & {
-  action: 'grab' | 'leave' | 'lower' | 'stroke'
+  action: 'grab' | 'leave' | 'lower' | SawDirection
   revision: number
   site?: string
 }
 export type Saw = CarryRig<SawOrder> & {
   id: number
-  waiting: { by: string; site: string; at: number } | null
-  // While embedded in a redwood, lowering withdraws to the nearer edge.
-  stroke: { site: string; at: number; count: number; release?: Mount } | null
+  waiting: { by: string; site: string; at: number; direction: SawDirection } | null
+  stroke: {
+    site: string
+    at: number
+    pairedAt: number
+    count: number
+    direction: SawDirection
+    // While embedded in a redwood, lowering withdraws to the nearer edge.
+    release?: Mount
+  } | null
 }
 export type Load = Cannon | BigPresent | Saw
 export const isSaw = (c: Load): c is Saw => 'stroke' in c

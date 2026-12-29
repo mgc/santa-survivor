@@ -30,6 +30,7 @@ export type Command =
   | { type: 'practice'; data: Parameters<Practice['command']>[1] }
 const clock = () => Math.floor(performance.timeOrigin + performance.now())
 const timeout = 5000
+type SawTime = { type: 'sawTime'; id: string; to: string; sent: number; at: number }
 
 // One independent simulation, document replica and presence session per player.
 // The worker owns the message port, while this module owns the network lifecycle.
@@ -47,6 +48,11 @@ export async function openPeer(
   const drill = new Practice()
   let offset = 0
   const now = () => gameClock() + offset
+  // The world clock tolerates 200 ms of skew per player. Measure the round trip
+  // for saw carriers so both get the full timing window, even on different clocks.
+  let sawClock: { leader: string; sent: number; rtt: number; offset: number } | undefined
+  // Keep the last shared time across a handoff until the next echo arrives.
+  const sawNow = () => gameClock() + (sawClock?.offset ?? offset)
   drill.now = now
   async function connect() {
     await socket.connected()
@@ -162,6 +168,7 @@ export async function openPeer(
       vacancyAt = 0
       commands.length = pending.length = 0
       offset = 0
+      sawClock = undefined
     }
     game.coordinator = leader === id
     projection.read(game, doc, Math.max(game.s.now, now()))
@@ -183,8 +190,26 @@ export async function openPeer(
     }
   })
   handle.on('ephemeral-message', ({ message }) => {
-    const m = message as Motion
+    const m = message as Motion | SawTime
+    if (m?.type === 'sawTime') {
+      if (m.to !== id || m.id !== leader || sawClock?.leader !== leader || m.sent !== sawClock.sent)
+        return
+      // Use the fastest round trip so a queued packet cannot shift the beat.
+      const rtt = gameClock() - m.sent
+      if (rtt >= 0 && rtt < sawClock.rtt && Number.isFinite(m.at)) {
+        sawClock.rtt = rtt
+        sawClock.offset = m.at - m.sent - Math.round(rtt / 2)
+      }
+      return
+    }
     if (!m || m.type !== 'motion' || m.id === id) return
+    if (
+      game.coordinator &&
+      m.pull?.saw &&
+      m.pull.sent !== undefined &&
+      game.s.saws[m.pull.saw]?.grips[m.id]
+    )
+      handle.broadcast({ type: 'sawTime', id, to: m.id, sent: m.pull.sent, at: sawNow() })
     unconfirmed.delete(m.id)
     reopen = undefined
     if (m.id === leader && m.time !== undefined) {
@@ -443,6 +468,13 @@ export async function openPeer(
       update((doc) => {
         for (const edit of edits) edit(doc)
       })
+    if (packet?.pull?.saw) {
+      if (sawClock?.leader !== leader)
+        sawClock = { leader, sent: -Infinity, rtt: Infinity, offset: sawClock?.offset ?? offset }
+      const local = gameClock()
+      if (local - sawClock.sent >= (sawClock.rtt === Infinity ? 600 : 3000))
+        packet.pull.sent = sawClock.sent = local
+    }
     if (packet) handle.broadcast(packet)
     // Starting a shift replaces the player objects. Apply looks to the new
     // seats before their very first frame, independent of player order.
@@ -475,6 +507,14 @@ export async function openPeer(
     roomId: handle.documentId,
     command(message: Command) {
       if (dropped) return
+      // Stamp each edge on this peer's game clock, before the 30 Hz
+      // simulation batches inputs. The two partners can be on different ticks.
+      if (
+        message.type === 'press' &&
+        (message.data.key === 'sawLeft' || message.data.key === 'sawRight')
+      ) {
+        message = { type: 'press', data: { ...message.data, sawAt: sawNow() } }
+      }
       if (message.type === 'press' && message.data.key === 'e' && !message.data.horseUse) {
         const action = horsePress(game.s, id, message.data.yaw)
         if (action) message = { type: 'press', data: { ...message.data, ...action } }

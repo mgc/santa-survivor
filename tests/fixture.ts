@@ -25,6 +25,7 @@ export class Player {
   peer!: Peer
   s!: World
   seq = 0
+  clockSkew = 0
   blocked: string[] = []
   constructor(id: string) {
     this.id = id
@@ -96,7 +97,7 @@ export async function fixtures(seed = 628, audience?: string) {
           notify?.(type, data)
         },
         new Scene(seed),
-        clock,
+        () => clock() + player.clockSkew,
       )
       players.set(id, player)
       this.roomId = player.peer.roomId

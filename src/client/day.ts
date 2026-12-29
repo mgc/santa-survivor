@@ -22,7 +22,7 @@ import {
   type Load,
   type Saw,
 } from '../game/cannon-body.ts'
-import { sawDelay, sawWindow, sawWork } from '../game/saw.ts'
+import { sawWork } from '../game/saw.ts'
 import { isRedwood, redwoodStrokes } from '../game/timber.ts'
 import { MathUtils, Vector3 } from 'three'
 import type { ChaseCamera } from '../camera.ts'
@@ -403,7 +403,7 @@ function directions(
   )
 }
 
-function sawCue(s: World, saw: Saw, p: Elf, now: number) {
+function sawCue(s: World, saw: Saw, now: number) {
   const age = saw.stroke ? now - saw.stroke.at : Infinity
   const trunk = saw.stroke && s.timber[saw.stroke.site]
   if (trunk?.fall && (trunk.strokes ? !trunk.fall.settled : age < 1800))
@@ -422,15 +422,8 @@ function sawCue(s: World, saw: Saw, p: Elf, now: number) {
       saw.motion.blocked ? 'Blocked · Turn together' : 'Carrying saw',
       key('WASD', 'Carry to a tree'),
     ]
-  const waiting = saw.waiting?.site === work.site ? saw.waiting : undefined
-  const elapsed = waiting ? now - waiting.at : Infinity
   let cue: string
-  if (age < sawDelay) cue = '<em class="positive">In sync!</em>' + bar(age / sawDelay)
-  else if (waiting && elapsed <= sawWindow)
-    cue = (waiting.by === p.id ? 'Waiting for partner' : 'Tap now!') + bar(1 - elapsed / sawWindow)
-  else if (saw.requests[p.id]?.action === 'stroke') cue = 'Waiting for partner'
-  else if (elapsed < 1400) cue = 'Missed · Try again'
-  else if (work.kind === 'mill') cue = 'Help the mill'
+  if (work.kind === 'mill') cue = 'Help the mill'
   else if (work.kind === 'trim') cue = 'Cut sticks'
   else if (work.kind === 'log')
     cue = isRedwood(work.patch) ? 'Redwood log · ' + s.patches[work.patch.id] + ' wood' : 'Cut log'
@@ -438,11 +431,7 @@ function sawCue(s: World, saw: Saw, p: Elf, now: number) {
   else cue = s.timber[work.site] ? 'Fell tree · 1/2' : 'Notch tree · 0/2'
   if (work.kind === 'tree' && work.patch.tool === 'saw')
     cue += ' · ' + (s.timber[work.site]?.strokes ?? 0) + '/' + redwoodStrokes
-  const tap =
-    layout === 'Controller'
-      ? key('C', 'Tap together')
-      : key('Click', 'or') + ' ' + key('C', 'together')
-  return [cue, tap]
+  return [cue]
 }
 
 function carryPrompt(s: World, p: Elf, q: Target, now: number) {
@@ -491,8 +480,8 @@ function carryPrompt(s: World, p: Elf, q: Target, now: number) {
       ...hands.map((id) => (m.pulls[id]?.iceSteps ?? 0) / iceStepLimit(s, s.players[id])),
     )
     if (isSaw(c) && !strain && !risk) {
-      const [cue, action] = sawCue(s, c, p, now)
-      return card(cue, action, key('X', 'Set down'))
+      const [cue, ...actions] = sawCue(s, c, now)
+      return card(cue, ...actions, key('X', 'Set down'))
     }
     let cue = 'Carrying'
     if (box)

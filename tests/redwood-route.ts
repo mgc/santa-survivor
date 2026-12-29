@@ -87,7 +87,9 @@ export class RedwoodExpedition extends Expedition {
       while (c.stroke && s.now - c.stroke.at < sawDelay) yield
       assert.equal(sawWork(s, c)?.site, site.id)
       yield* this.together(
-        ...pair.map((id) => this.press(id, 'click', { choice: site.id, id: c.id }, site)),
+        ...pair.map((id) =>
+          this.press(id, i % 2 ? 'sawRight' : 'sawLeft', { choice: site.id, id: c.id }, site),
+        ),
       )
       assert.equal(s.timber[site.id]?.strokes, i + 1)
     }

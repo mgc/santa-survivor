@@ -220,7 +220,7 @@ test('ropes retain their anchors and use individual normal matrices under tensio
   }
 })
 
-test('each matched click reverses the blade and both shoulders, with four mittens on the grips', async () => {
+test('each matched stroke reverses the blade and both shoulders, with four mittens on the grips', async () => {
   const { sawView } = await import('../src/saw-view.ts')
   const scene = new T.Scene()
   const view = sawView(scene, m)
@@ -245,6 +245,7 @@ test('each matched click reverses the blade and both shoulders, with four mitten
     const shoulders = rigs.map((rig, i) => {
       const p = crew[i]
       const grip = view.grip(p)!
+      assert(!grip.loop.children.some((child) => child instanceof T.Sprite && child.visible))
       rig.update(
         p,
         now,
@@ -277,10 +278,11 @@ test('each matched click reverses the blade and both shoulders, with four mitten
   assert.equal(last.x, 0)
   for (let n = 1; n <= 10; n++) {
     s.now += sawDelay
-    requestSaw(s, saw, crew[0], 'stroke', true)
+    const direction = n % 2 ? 'sawLeft' : 'sawRight'
+    requestSaw(s, saw, crew[0], direction, true)
     assert.equal(frame(0).x, last.x)
-    requestSaw(s, saw, crew[1], 'stroke', true)
-    const sign = n % 2 ? 1 : -1
+    requestSaw(s, saw, crew[1], direction, true)
+    const sign = n % 2 ? -1 : 1
     const mid = frame(250)
     const end = frame(520)
     assert(sign * end.x > 0.24 && sign * (mid.x - last.x) > 0 && sign * (end.x - mid.x) > 0)

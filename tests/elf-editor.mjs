@@ -4,7 +4,7 @@ import { agree, assert, driver, phase, sleep, until } from './driver.mjs'
 import { defaults, styles } from '../src/game/profile.ts'
 
 const key = 'santa-survivor:elf'
-const game = await browserGame({ editor: true })
+const game = await browserGame()
 const d = await driver(game, {
   async prepareContext(context, i) {
     if (i === 1)
@@ -26,6 +26,10 @@ try {
   const click = (label) => page.getByRole('button', { name: label, exact: true }).click()
   const name = page.locator('#elf-name')
   const editor = page.locator('#elf-editor')
+  await page.waitForSelector('#edit-elf:visible')
+  assert(!(await editor.isVisible()))
+  assert.equal(await stored(), null)
+  await click('Edit your elf')
   await editor.waitFor()
   assert.equal(await name.inputValue(), 'Red')
   assert.equal(await page.locator('.elf-trait').count(), 8)
@@ -44,6 +48,9 @@ try {
   assert.equal(red.p.name, 'Red')
 
   const blue = await d.open(page.url(), 1)
+  await blue.page.waitForSelector('#edit-elf:visible')
+  assert(!(await blue.page.isVisible('#elf-editor')))
+  await blue.page.click('#edit-elf')
   await blue.page.waitForSelector('#elf-editor:visible')
   assert.equal(await blue.page.inputValue('#elf-name'), 'Blue')
   await blue.page.click('#elf-save')

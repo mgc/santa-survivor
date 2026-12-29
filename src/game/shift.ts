@@ -720,8 +720,12 @@ export class Shift {
           ? requestSaw(s, load, p, action, this.coordinator)
           : requestCannon(s, p, action, this.coordinator)
       }
-      if (isSaw(load) && m.key === 'click' && (m.id === undefined || m.id === load.id))
-        return requestSaw(s, load, p, 'stroke', this.coordinator, m.choice)
+      if (
+        isSaw(load) &&
+        (m.key === 'sawLeft' || m.key === 'sawRight') &&
+        (m.id === undefined || m.id === load.id)
+      )
+        return requestSaw(s, load, p, m.key, this.coordinator, m.choice, m.sawAt)
       return
     }
     if (s.presentCrafts[p.id] || Object.values(s.presents).some((box) => box.requests[p.id])) return

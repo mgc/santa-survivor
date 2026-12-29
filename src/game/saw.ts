@@ -9,6 +9,7 @@ import {
   station,
   type Mount,
   type Saw,
+  type SawDirection,
   type SawOrder,
 } from './cannon-body.ts'
 import { canStand, claim, fits, foothold, letGo, park, settleGrips } from './carry.ts'
@@ -25,8 +26,8 @@ import { mill, nearby, stickTrees, type Patch } from './yard.ts'
 
 export const sawWindow = 360
 export const sawDelay = tune.chopDelay
-// The pulling end drives both the blade animation and the spray of chips.
-export const pullingSide = (count: number) => (count % 2 ? 1 : -1)
+// Left and right belong to the blade, regardless of either camera's yaw.
+export const pullingSide = (direction: SawDirection) => (direction === 'sawLeft' ? -1 : 1)
 
 // Claim the near end only. Standing beside a partner must never reach
 // through them and teleport an elf across the entire blade.
@@ -122,7 +123,7 @@ export function sawWork(s: World, c: Saw): SawWork | undefined {
 // Square the blade to the trunk on contact, keeping each elf on their own
 // side. Once the midpoint passes the trunk centre, the entry bearing still
 // determines the next stroke and the direction in which the tree falls.
-function crosscut(s: World, c: Saw, tree: Patch, id: number) {
+function crosscut(s: World, c: Saw, tree: Patch, id: number, stroke: NonNullable<Saw['stroke']>) {
   const previous = s.timber[tree.id]
   const count = (previous?.strokes ?? 0) + 1
   const angle = previous?.notch ?? bearing(tree, c.motion)
@@ -140,11 +141,11 @@ function crosscut(s: World, c: Saw, tree: Patch, id: number) {
   if (!fits(s, c, next, tree.id) || !fits(s, c, release)) return park(s, c, { cause: 'set' })
   // The chips fly off the end being pulled, at the intersection of
   // the blade and the bark. Each pull changes sides.
-  const edge = Math.sqrt(radius ** 2 - depth ** 2) * pullingSide(count)
+  const edge = Math.sqrt(radius ** 2 - depth ** 2) * pullingSide(stroke.direction)
   strikeTimber(s, tree, entry, id, offset(at(depth), edge, 0))
   c.parked = next
   c.motion = resting(next)
-  c.stroke = { site: tree.id, at: s.now, count }
+  c.stroke = { ...stroke, count }
   if (count < redwoodStrokes) c.stroke.release = release
   seatLoad(s, c)
 }
@@ -164,29 +165,43 @@ function apply(s: World, c: Saw, p: Elf, order: SawOrder) {
   if (revision !== c.revision || !attached(c, p.id)) return
   if (action === 'leave' || action === 'lower') return letGo(s, p.id)
   if (
-    action !== 'stroke' ||
+    (action !== 'sawLeft' && action !== 'sawRight') ||
     !site ||
     c.liftedAt === null ||
+    !Number.isFinite(at) ||
     at < c.liftedAt ||
-    (c.stroke && at - c.stroke.at < sawDelay)
+    (c.stroke && at - (c.stroke.pairedAt ?? c.stroke.at) < sawDelay)
   )
     return
   for (const id in c.grips) if (!canStand(s, s.players[id]) || s.players[id].hand) return
   const work = sawWork(s, c)
   if (!work || work.site !== site) return
   const first = c.waiting
-  if (!first || first.site !== site || Math.abs(at - first.at) > sawWindow) {
-    c.waiting = { by: p.id, site, at }
+  // A late packet from a missed beat must not replace a fresher press.
+  if (first?.site === site && at < first.at - sawWindow) return
+  if (!first || first.site !== site || at - first.at > sawWindow) {
+    c.waiting = { by: p.id, site, at, direction: action }
     return
   }
   if (first.by === p.id) return
   c.waiting = null
+  // Consume both taps even on disagreement. Only a completed draw
+  // changes the direction required on the next beat.
+  if (first.direction !== action || (c.stroke?.site === site && c.stroke.direction === action))
+    return
+  const stroke: NonNullable<Saw['stroke']> = {
+    site,
+    direction: action,
+    at: s.now,
+    pairedAt: Math.max(at, first.at),
+    count: (c.stroke?.count ?? 0) + 1,
+  }
   if (work.kind === 'mill') {
     if (!boostMill(s, work.job, 2 * tune.clickGain)) return
   } else if (work.kind === 'tree' && work.patch.tool === 'saw') {
-    return crosscut(s, c, work.patch, order.id)
+    return crosscut(s, c, work.patch, order.id, stroke)
   } else strikeTimber(s, work.patch, c.motion, order.id)
-  c.stroke = { site, at: s.now, count: (c.stroke?.count ?? 0) + 1 }
+  c.stroke = stroke
 }
 
 export function requestSaw(
@@ -196,15 +211,17 @@ export function requestSaw(
   action: SawOrder['action'],
   coordinator: boolean,
   target?: string,
+  at = s.now,
 ): undefined {
-  const site = action === 'stroke' ? sawWork(s, c)?.site : undefined
-  if (action === 'stroke' && (!site || (target !== undefined && site !== target))) return
+  const drawing = action === 'sawLeft' || action === 'sawRight'
+  const site = drawing ? sawWork(s, c)?.site : undefined
+  if (drawing && (!site || (target !== undefined && site !== target))) return
   if (c.requests[p.id] && action !== 'leave' && action !== 'lower') return
   const order: SawOrder = {
     id: ++s.serial,
     round: s.round,
     revision: c.revision,
-    at: s.now,
+    at,
     action,
     site,
   }
