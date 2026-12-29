@@ -1,9 +1,10 @@
 import { attackSpec, lungeReach } from '../game/combat.ts'
 import { crowRadius } from '../game/crows.ts'
-import { combatNear, guardDelay, guarding, guardTime, melee } from '../game/duel.ts'
+import { combatNear, dodging, guardDelay, guarding, guardTime, locked, melee } from '../game/duel.ts'
 import { dist } from '../game/geometry.ts'
 import { clear } from '../game/movement.ts'
 import { trapped, type Elf } from '../game/player.ts'
+import { tune } from '../game/rules.ts'
 import type { World } from '../game/world.ts'
 import { icon } from './icons.ts'
 import { layout } from './keys.ts'
@@ -22,6 +23,9 @@ export function blockThreat(s: World, p: Elf) {
     p.vy ||
     p.impactAt ||
     trapped(p, s.now) ||
+    (p.knock && s.now < p.knock.at + tune.knockTime) ||
+    dodging(p, s.now) ||
+    locked(p, s.now) ||
     (p.guardAt && s.now - p.guardAt < guardDelay) ||
     !combatNear(s, p)
   )

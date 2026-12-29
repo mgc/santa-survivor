@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Trial } from './simulation.ts'
 import { spawnEnemy } from '../src/game/combat.ts'
-import { guardTime, swings, type Melee } from '../src/game/duel.ts'
+import { guardTime, swings, windup, type Melee } from '../src/game/duel.ts'
 import { dist } from '../src/game/geometry.ts'
 import { blockThreat } from '../src/client/guard.ts'
 
@@ -163,6 +163,20 @@ test('the block lesson needs a weapon and a blockable attack in reach', () => {
   assert.equal(blockThreat(s, a), 'crow')
   a.guardAt = s.now
   assert.equal(blockThreat(s, a), undefined)
+})
+
+test('the one-time block lesson waits until the elf can act', () => {
+  const { a, s } = fight()
+  a.melee = windup(a, 'axe', s.now, 0)
+  assert.equal(blockThreat(s, a), undefined)
+  a.melee = null
+  a.dodgeAt = s.now
+  assert.equal(blockThreat(s, a), undefined)
+  a.dodgeAt = 0
+  a.knock = { id: 1, at: s.now, from: { x: 0, y: 0, z: 6 }, to: { x: 0, z: 7 } }
+  assert.equal(blockThreat(s, a), undefined)
+  a.knock = null
+  assert.equal(blockThreat(s, a), 'ground')
 })
 
 test('early guards take chip damage and a guard facing away fails', () => {
