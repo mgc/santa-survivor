@@ -1,10 +1,10 @@
 import type { GraphicsControl } from '../graphics.ts'
 import { indoors } from '../game/interior.ts'
 import { reservationSeconds } from '../coop/reopen.ts'
-import { keyHint, keyName } from './keys.ts'
+import { keyHint, keyName, layout } from './keys.ts'
 import { Vector3, type Camera } from 'three'
 import { elevation } from '../game/terrain.ts'
-import { spawn } from '../game/yard.ts'
+import { tune } from '../game/rules.ts'
 import { musicMuted, muted, needsAudioGesture, toggleMusic, toggleSound } from '../audio.ts'
 import { designs, type Design } from '../game/designs.ts'
 import { difficulties, difficultyRules } from '../game/difficulty.ts'
@@ -47,6 +47,12 @@ const morningMs = 10_000
 const guidanceMs = 4000
 const praiseMs = 5500
 
+function seatStatus(q: Elf, me: Elf) {
+  if (q.id === me.id) return q.ready ? 'You · Ready' : 'You'
+  if (!q.connected) return 'Reconnecting…'
+  return q.ready ? 'Ready' : 'Not ready'
+}
+
 function lobbyView(send: Send, camera: Camera) {
   const you = el('#lobby-you')
   const hat = new Vector3()
@@ -73,13 +79,15 @@ function lobbyView(send: Send, camera: Camera) {
       total = crew.length
     const alone = total < 2
     const pending = preview && !preview.canStart ? preview.check : undefined
-    // The portrait is local until admission. Don't claim a particular
-    // seat or show a day-one order while joining an existing game.
-    you.hidden = !!preview || alone
+    // Only identify a player once their actual seat is known.
+    const healthy = p.hp === tune.maxHealth
+    you.hidden = !!preview || (alone && healthy)
     if (!you.hidden) {
-      const { x, z } = spawn[p.i]
-      hat.set(x, elevation(x, z) + 2.22, z).project(camera)
-      you.hidden = Math.abs(hat.z) > 1
+      const { x, y, z } = p
+      hat.set(x, elevation(x, z) + y + (p.hp ? 2.22 : 1.33), z).project(camera)
+      you.hidden = Math.abs(hat.z) > 1 || Math.abs(hat.x) > 1 || Math.abs(hat.y) > 1
+      const health = p.hp ? p.hp + ' HP' : 'Down'
+      txt(you, healthy ? 'You' : 'You' + (total > 6 ? '\n' : ' · ') + health)
       you.style.left = (1 + hat.x) * 50 + '%'
       you.style.top = (1 - hat.y) * 50 + '%'
     }
@@ -130,7 +138,18 @@ function lobbyView(send: Send, camera: Camera) {
     }
     txt(status, title)
     txt(el('#join-hint'), hint)
-    decision.hidden = alone
+    decision.hidden = !!preview
+    const vote = alone ? 'start' : p.ready ? 'cancel' : 'ready up'
+    txt(
+      decision,
+      !p.hp
+        ? keyHint('WASD to crawl · Full health at the start')
+        : !p.roaming
+          ? keyHint('WASD to play in the snow · F to slap')
+          : layout === 'Controller'
+            ? 'A to jump · RB to slap · Y to ' + vote
+            : keyHint('WASD to walk · Space to jump · F to slap'),
+    )
     let action = alone
       ? 'Start'
       : p.ready
@@ -160,13 +179,19 @@ function lobbyView(send: Send, camera: Camera) {
             (list.length === 1 ? ' first' : '') +
             '">' +
             swatch(q) +
-            '<p><strong>' +
+            '<p title="' +
             q.name +
-            (p.id === q.id ? ' · You' : '') +
+            '"><strong>' +
+            q.name +
             '</strong><small>' +
-            (!q.connected ? 'Reconnecting…' : q.ready ? 'Ready' : 'Not ready') +
+            seatStatus(q, p) +
             '</small></p>' +
-            (q.ready ? icon('tick') : '') +
+            (q.ready && p.id !== q.id ? icon('tick') : '') +
+            (p.id === q.id
+              ? '<button id="edit-elf" aria-label="Edit your elf" title="Edit your elf">' +
+                icon('pencil') +
+                '<span>Edit</span></button>'
+              : '') +
             '</div>',
         )
         .join(''),

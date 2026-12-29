@@ -7,6 +7,7 @@ import { Practice } from '../game/practice.ts'
 import { tune } from '../game/rules.ts'
 import { spawn } from '../game/yard.ts'
 import type { Action, Input } from '../game/player.ts'
+import { names, readProfile, type Profile } from '../game/profile.ts'
 import { createDoc, type GameDoc, Projection } from './state.ts'
 import { beforeStep, MotionStream, type Motion } from './motion.ts'
 import { checkInMs, checkRoom, heldUntil, reservationMs, type RoomCheck } from './reopen.ts'
@@ -16,11 +17,13 @@ export type Join = {
   room: string
   id: string
   practice: boolean
+  profile?: Profile
   prepared?: () => boolean
   packageUrl?: string
   preset?: { kit: 'bow' | 'shotgun'; foe: 'bear' | 'crows' }
 }
 export type Command =
+  | { type: 'profile'; data: Profile }
   | { type: 'input'; data: Input }
   | { type: 'press'; data: Action }
   | { type: 'practice'; data: Parameters<Practice['command']>[1] }
@@ -30,7 +33,7 @@ const timeout = 5000
 // One independent simulation, document replica and presence session per player.
 // The worker owns the message port, while this module owns the network lifecycle.
 export async function openPeer(
-  { room, id, url, practice, packageUrl, preset, prepared = () => true }: Join,
+  { room, id, url, practice, packageUrl, preset, profile, prepared = () => true }: Join,
   send: (type: string, data?: unknown) => void,
   game = new Shift(),
   gameClock = clock,
@@ -85,7 +88,21 @@ export async function openPeer(
   } else projection.remember(game)
   game.localSeat = id
   game.coordinator = leader === id
-  const presence = new Presence<{ id: string; loadingId?: string; checking?: boolean }>({ handle })
+  type Visitor = { id: string; loadingId?: string; checking?: boolean; profile?: Profile }
+  const presence = new Presence<Visitor>({ handle })
+  // Presence sends a snapshot to new arrivals and accepts a single-channel
+  // update on Save. A wardrobe change never edits the campaign or seat.
+  const checked = new WeakMap<object, Profile | undefined>()
+  function dress({ id, profile }: Visitor) {
+    if (!Object.hasOwn(game.s.players, id)) return
+    const p = game.s.players[id]
+    if (profile && typeof profile === 'object' && !checked.has(profile))
+      checked.set(profile, readProfile(profile))
+    const look = profile && checked.get(profile)
+    if (look) p.profile = look
+    else if (p.profile) delete p.profile
+    p.name = look?.name ?? names[p.i]
+  }
   const commands: Command[] = []
   const missing = new Map<string, number>()
   const unconfirmed = new Set<string>()
@@ -187,7 +204,10 @@ export async function openPeer(
   // Listen during asset loading without claiming a playable seat.
   let loading = !prepared()
   presence.start({
-    initialState: loading ? { id: '', loadingId: id, checking: true } : { id, checking: !!reopen },
+    initialState: {
+      ...(loading ? { id: '', loadingId: id, checking: true } : { id, checking: !!reopen }),
+      ...(profile && { profile }),
+    },
     heartbeatMs: 1000,
     peerTtlMs: timeout,
   })
@@ -323,6 +343,7 @@ export async function openPeer(
       stream.refresh()
       dropped = false
       presence.broadcast('id', id)
+      if (profile) presence.broadcast('profile', profile)
       if (joined) send('reconnect')
     }
   })
@@ -371,6 +392,10 @@ export async function openPeer(
       stream.refresh()
     }
     for (const m of commands.splice(0)) {
+      if (m.type === 'profile' && game.s.phase === 'waiting') {
+        const next = readProfile(m.data)
+        if (next) presence.broadcast('profile', (profile = next))
+      }
       if (m.type === 'input') game.input(id, m.data, t)
       if (m.type === 'press') {
         const reason = game.press(id, m.data, t)
@@ -416,6 +441,11 @@ export async function openPeer(
         for (const edit of edits) edit(doc)
       })
     if (packet) handle.broadcast(packet)
+    // Starting a shift replaces the player objects. Apply looks to the new
+    // seats before their very first frame, independent of player order.
+    dress(presence.getLocalState())
+    for (const { value } of Object.values(presence.getPeerStates().value))
+      if (value.id && value.id !== id) dress(value)
     // The local worker packs this view separately from network traffic.
     send('snap', game.s)
   }

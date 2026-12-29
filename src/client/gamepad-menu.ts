@@ -37,6 +37,10 @@ export class PadMenu {
   private direction = ''
   private repeat = 0
 
+  active(root: HTMLElement) {
+    return this.root === root && !!this.focus
+  }
+
   clear() {
     this.focus?.removeAttribute('data-pad-focus')
     this.focus = this.root = undefined
@@ -71,7 +75,7 @@ export class PadMenu {
     next ??=
       buttons.find((b) =>
         b.matches(
-          '#ready, #solo-continue, #again, .duel-menu .gold, [data-node].selected, [data-craft], [data-queue], [data-take], [data-store], [data-wrap], [data-guide], [data-clear]',
+          '#ready, #elf-save, #solo-continue, #again, .duel-menu .gold, [data-node].selected, [data-craft], [data-queue], [data-take], [data-store], [data-wrap], [data-guide], [data-clear]',
         ),
       ) ??
       buttons.find((b) => b.hasAttribute('data-close')) ??

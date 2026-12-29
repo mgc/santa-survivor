@@ -19,6 +19,7 @@ import { tune } from './game/rules.ts'
 import { spawn } from './game/yard.ts'
 import { createHud, el } from './client/hud.ts'
 import { LobbyPreview } from './client/lobby.ts'
+import { elfEditor } from './client/elf-editor.ts'
 import { inputCode, layout, movement } from './client/keys.ts'
 import { controller, padBindings, withDown, type PadFrame } from './client/gamepad.ts'
 import { PadMenu } from './client/gamepad-menu.ts'
@@ -227,8 +228,19 @@ function control() {
   if (playingWith) return { ...input, recorder: playingWith.id }
   return holdingBow() ? { ...input, angle: bowAngle() } : input
 }
+function inControl(s: World) {
+  return live(s) || (s.phase === 'waiting' && prediction.local.roaming)
+}
+function playInSnow() {
+  if (!connected || preview || state?.phase !== 'waiting' || hud.modal || openDialog()) return false
+  if (!prediction.local.roaming) {
+    prediction.local.roaming = true
+    send()
+  }
+  return true
+}
 function send() {
-  if (!room || !state || !connected || !live(state)) return
+  if (!room || !state || !connected || !inControl(state)) return
   const msg = {
     ...control(),
     round,
@@ -324,7 +336,7 @@ function lockDenied() {
 function syncMouse() {
   if (requesting || releasing) return
   const held = document.pointerLockElement === canvas
-  const wanted = mouseLook && aiming() && state && live(state)
+  const wanted = mouseLook && aiming()
   if (!wanted) {
     if (held) {
       releasing = true
@@ -363,8 +375,12 @@ function menuChanged() {
 document.addEventListener('pointerlockerror', lockDenied)
 document.addEventListener('pointerlockchange', () => {
   if (document.pointerLockElement !== canvas) {
-    if (!releasing) mouseLook = false
-    clear()
+    // An explicit release already stopped the old controls. A new movement
+    // key can arrive before the browser delivers this notification.
+    if (!releasing && mouseLook) {
+      mouseLook = false
+      clear()
+    }
   } else if (el('#note').textContent === freeMouse) el('#note').hidden = true
   requesting = releasing = drag = false
   syncMouse()
@@ -417,7 +433,18 @@ function updateHorseNaming(s: World, id: string) {
   menuChanged()
 }
 
-const dialogs = [inviteDialog, solo, about, horseNaming]
+const editor = elfEditor((profile, stored) => {
+  room?.send('profile', profile)
+  if (!stored) toast('Storage is blocked. Your elf is saved for this visit.')
+})
+el('#roster').onclick = (event) => {
+  if (!(event.target instanceof Element && event.target.closest('#edit-elf'))) return
+  if (room && state?.phase === 'waiting' && !preview && !openDialog()) {
+    editor.show(state.players[room.sessionId], art.models)
+    menuChanged()
+  }
+}
+const dialogs = [inviteDialog, solo, about, horseNaming, editor.dialog]
 function openDialog() {
   return dialogs.find((dialog) => dialog.open)
 }
@@ -486,7 +513,7 @@ addEventListener('keydown', (e) => {
   )
     return
   const dialog = openDialog()
-  if (dialog === horseNaming) return
+  if (dialog === horseNaming || dialog === editor.dialog) return
   // The screen behind Controls may still be visible until the next frame.
   // Start keyboard navigation at the selector, even during that transition.
   if (!dialog && e.code === 'Tab' && hud.modal) {
@@ -533,6 +560,7 @@ addEventListener('keydown', (e) => {
     return
   }
   if (code === 'Escape' && !hud.modal && mouseLook) {
+    clear()
     releaseMouse()
     return
   }
@@ -565,7 +593,10 @@ addEventListener('keydown', (e) => {
 })
 function actionDown(code: string, source: 'key' | 'pad') {
   if (hud.key(code, state)) return true
-  if (hud.modal || !state || !live(state) || keys.has(code)) return false
+  if (hud.modal || !state || keys.has(code)) return false
+  if (state.phase === 'waiting') {
+    if (!/^(Key[WASDFC]|Space)$/.test(code) || !playInSnow()) return false
+  } else if (!live(state)) return false
   if (code.startsWith('Shift') && combatNear(state, prediction.local)) {
     send()
     press({ key: 'dodge' })
@@ -573,7 +604,8 @@ function actionDown(code: string, source: 'key' | 'pad') {
   }
   if (code === 'KeyC') {
     // Drag-only play and browsers without pointer lock can still fire or help.
-    stroke(source)
+    if (state.phase === 'waiting') press({ key: 'f' })
+    else stroke(source)
     return true
   }
   if (!/^Key[WASD]$/.test(code) && !bindings[code] && !/^Digit[1-3]$/.test(code)) return false
@@ -602,12 +634,14 @@ document.addEventListener('visibilitychange', () => {
 })
 
 function aiming() {
+  // Leave the lobby canvas inert so clicking to focus can't start a swing
+  // or carry a drag through the last Ready vote.
   return (
     interruption.hidden &&
     interactive() &&
     state &&
     (!state.drill || state.drill === 'live') &&
-    (live(state) || state.phase === 'waiting') &&
+    live(state) &&
     !hud.modal &&
     !openDialog()
   )
@@ -681,7 +715,7 @@ canvas.onpointerup = (e) => {
   }
   const tap = !holdingBow() && drag && moved < 4 && !e.ctrlKey && !e.altKey && !e.metaKey
   drag = false
-  if (tap && !document.pointerLockElement && aiming() && room && state && live(state)) {
+  if (tap && !document.pointerLockElement && aiming() && room && state) {
     // A short first click uses a held tool or weapon in the view direction,
     // just like C. It works even in a browser that refuses pointer lock.
     if (
@@ -732,9 +766,27 @@ function pollController(s: World, dt: number, time: number) {
     padMenu.update(el('#practice .duel-menu'), pad, time)
     return
   }
+  if (s.phase === 'waiting' && !el('#lobby').hidden) {
+    // The left stick moves the elf while the D-pad can reach the lobby
+    // buttons. Return A to jumping as soon as the player moves.
+    const moving = pad.move.x || pad.move.y
+    const slap = pad.pressed.includes('RB') || pad.pressed.includes('RT')
+    const main = el('main')
+    if ((moving || slap) && playInSnow()) padMenu.clear()
+    if (prediction.local.roaming) {
+      padMove = pad.move
+      if (slap) press({ key: 'f' })
+      if (pad.pressed.includes('Y')) el('#ready').click()
+      if (!padMenu.active(main) && !pad.pressed.some((b) => ['←', '↑', '↓', '→'].includes(b))) {
+        if (pad.pressed.includes('A')) press({ key: 'jump' })
+        return
+      }
+    }
+    padMenu.update(main, pad, time)
+    return
+  }
   if (!live(s)) {
-    if (s.phase === 'waiting' && !el('#lobby').hidden) padMenu.update(el('main'), pad, time)
-    else if (s.phase === 'snowflake') padMenu.update(el('#snowflake'), pad, time)
+    if (s.phase === 'snowflake') padMenu.update(el('#snowflake'), pad, time)
     else if (ended(s)) padMenu.update(el('#outcome'), pad, time)
     return
   }
@@ -783,27 +835,33 @@ function snapshot(s: World) {
   )
     stopRecorder()
   if (about.open && s.phase !== 'waiting') about.close()
+  if (editor.dialog.open && s.phase !== 'waiting') editor.dialog.close()
   if (solo.open && (s.phase !== 'waiting' || online(s).length > 1)) solo.close()
   if (s.round !== round) {
     if (s.phase === 'tally' && s.bedtime && prev?.phase === 'working') crossThreshold(true)
     const joiningLobby = prev?.phase === 'waiting' && s.phase === 'waiting'
+    const startingShift =
+      prev?.phase === 'waiting' && !!prev.players[me.id] && s.phase === 'working'
+    const keepPlaying = startingShift && prediction.local.roaming
     drawingWith = undefined
     round = s.round
-    keys.clear()
-    resetPad()
-    coast = false
+    if (!keepPlaying) {
+      keys.clear()
+      resetPad()
+      coast = false
+    } else padMenu.clear()
     if (!joiningLobby) {
       drag = false
       releaseMouse()
-      const startingShift =
-        prev?.phase === 'waiting' && !!prev.players[me.id] && s.phase === 'working'
-      follow.reset(me, startingShift)
+      follow.reset(keepPlaying ? prediction.local : me, startingShift)
       follow.resize(innerWidth, innerHeight)
     }
     anticipation = new Anticipation()
     prediction = new Prediction(me)
     lifts = new Lifts()
-    art?.reset(!prev || s.phase === 'working' || (s.phase === 'waiting' && !joiningLobby))
+    art?.reset(
+      !prev || (s.phase === 'working' && !startingShift) || (s.phase === 'waiting' && !joiningLobby),
+    )
     // Leave Controls open when the local lobby becomes the shared lobby.
     if (!joiningLobby) hud.reset(received)
   }
@@ -855,7 +913,7 @@ function frame(time: number) {
   // local worker still applies only the newest input on each physics tick.
   const steering =
     (prediction.local.sled || prediction.local.horse === 'front') && follow.yaw !== sentYaw
-  if (live(s) && (steering || time - sent >= 1000 / tune.hz - 1)) send()
+  if (inControl(s) && (steering || time - sent >= 1000 / tune.hz - 1)) send()
   if (time < fadeUntil) return
   // Keep the /check/ resolution passes fixed. During a shift High has no
   // frame monitor and only the explicit controls can switch quality.
@@ -920,6 +978,11 @@ function frame(time: number) {
   // The preview is a camera reference only. Reveal the actual seat first.
   const active = art.update(view, people, now, dt, camera, hud.guide, !!preview)
   if (active) art.render(active, camera)
+  if (s.phase === 'waiting' && !preview && !s.drill) {
+    if (!openDialog() && !hud.modal && !local.ready && editor.show(local, art.models, true))
+      menuChanged()
+    editor.draw(time, dt)
+  }
   // Reveal the yard behind the controls after its first complete frame.
   if (canvas.hidden) {
     canvas.hidden = false

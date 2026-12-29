@@ -94,7 +94,7 @@ export class Prediction {
     const corrected = { ...me }
     // A dodge has a committed direction. Replaying pending steering packets
     // at its initial speed would teleport the elf ahead on a slow link.
-    if (live(s) && !dodging(me, s.now))
+    if ((live(s) || (s.phase === 'waiting' && me.roaming)) && !dodging(me, s.now))
       for (const u of this.pending) {
         playRecorder(corrected, u.recorder, s.now)
         walk(corrected, u, 1 / tune.hz, others, s)
@@ -156,7 +156,7 @@ export class Prediction {
     if (local.sled || local.horse || local.on || carried(s, local.id)) {
       smooth(local, s.players[local.id], local.sled ? riding : walking)
     }
-    if (live(s)) {
+    if (live(s) || (s.phase === 'waiting' && local.roaming)) {
       playRecorder(local, control.recorder, this.now)
       walk(local, control, dt, this.people.slice(1), s, this.now)
     }

@@ -388,6 +388,9 @@ const images = {
     ink('M6 9Q16 13 26 9M5 16Q16 20 27 16M6 24Q16 28 26 24', iron, 2.6) +
     ink('M16 5Q14 1 21 1', gold, 1.7),
   arrow: path('M16 2L29 29L16 22L3 29Z', gold),
+  pencil:
+    path('M4 21L21 4Q24 1 28 5T28 11L11 28L2 30Z', gold) +
+    path('M4 21L11 28L2 30Z', ivory) + ink('M18 7L25 14M5 26L7 28', dark, 2),
   horseshoe:
     path(
       'M4 4L11 3C13 7 9 10 9 16C9 25 23 25 23 16C23 10 19 7 21 3L28 4C27 9 31 12 30 18C28 34 4 34 2 18C1 12 5 9 4 4Z',

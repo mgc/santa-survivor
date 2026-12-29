@@ -76,6 +76,7 @@ export async function fixtures(seed = 628, audience?: string) {
       room?: string,
       notify?: Listener,
       prepared?: () => boolean,
+      profile?: import('../src/game/profile.ts').Profile,
     ) {
       const player = new Player(id)
       let resolve!: () => void, reject!: (reason: Error) => void
@@ -84,7 +85,7 @@ export async function fixtures(seed = 628, audience?: string) {
         reject = fail
       })
       player.peer = await openPeer(
-        { url: sync.url, id, room: room ?? this.roomId, practice: false, prepared },
+        { url: sync.url, id, room: room ?? this.roomId, practice: false, prepared, profile },
         (type, data) => {
           if (type === 'snap') {
             player.s = structuredClone(data as World)
