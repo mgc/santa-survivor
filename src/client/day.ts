@@ -14,7 +14,14 @@ import { recovery, melee, combatNear, guarding } from '../game/duel.ts'
 import { squareThreats } from '../game/combat.ts'
 import { gatePackSize } from '../game/difficulty.ts'
 import { flightTime } from '../game/drops.ts'
-import { carried, isSaw, liftWindow, presentCapacity, type Load, type Saw } from '../game/cannon-body.ts'
+import {
+  carried,
+  isSaw,
+  liftWindow,
+  presentCapacity,
+  type Load,
+  type Saw,
+} from '../game/cannon-body.ts'
 import { sawDelay, sawWindow, sawWork } from '../game/saw.ts'
 import { isRedwood, redwoodStrokes } from '../game/timber.ts'
 import { MathUtils, Vector3 } from 'three'

@@ -68,10 +68,9 @@ export function resetLoads(s: World) {
     resetLoad(s, s.cannon)
     s.cannon.shot = null
   }
-  parkPresents(s)
   for (const k in s.saws) resetLoad(s, s.saws[k])
+  parkPresents(s)
 }
-
 export function parkPresents(s: World) {
   for (const k in s.presents) resetLoad(s, s.presents[k])
   s.presentCrafts = {}
