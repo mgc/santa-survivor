@@ -56,7 +56,7 @@ The game measures straight-line distance in metres, including terrain height. Vo
 
 Both clients check the boundary. The sender detaches the microphone track for an out-of-range peer. The receiver also fades the sound using the interpolated positions visible on screen. The call stays connected, so walking back into range resumes audio without another handshake.
 
-Beyond 30 m, a strong incoming voice briefly lowers the listener's music, wind and workshop loops. The maximum reduction is about 8 dB from 50 m onward. Multiple voices share a single reduction. Warnings, footsteps and other voices stay at their own levels. The game measures loudness locally and never needs to recognize words. Muted and out-of-range calls cannot trigger the effect.
+Beyond 30 m, a strong incoming voice briefly lowers the listener's music, wind and workshop loops. The maximum reduction is 1.5 dB from 50 m onward. Multiple voices share a single reduction. Warnings, footsteps and other voices stay at their own levels. The game measures loudness locally and never needs to recognize words. Muted and out-of-range calls cannot trigger the effect.
 
 ## Snow and trees
 

@@ -380,13 +380,14 @@ try {
     if (mark === fen) {
       // Only the listener should hear the background ease back. Even an
       // active remote microphone must stop affecting it when muted here.
-      await a.waitForFunction(() => window.mixer('forest').at(-2) < 0.8)
+      await a.waitForFunction(() => window.mixer('forest').at(-2) < 0.95)
+      assert((await a.evaluate(() => window.mixer('forest').at(-2))) >= 0.84)
       assert.equal(await b.evaluate(() => window.mixer('forest').at(-2)), 1)
       await a.keyboard.press('y')
       await a.click('#voice-crew button')
       await a.waitForFunction(() => window.mixer('forest').at(-2) > 0.99)
       await a.click('#voice-crew button')
-      await a.waitForFunction(() => window.mixer('forest').at(-2) < 0.8)
+      await a.waitForFunction(() => window.mixer('forest').at(-2) < 0.95)
       await a.keyboard.press('y')
     }
   }
