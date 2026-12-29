@@ -4,7 +4,7 @@ import { browserGame } from './browser-game.mjs'
 import { agree, assert, driver, key, look, ready, shot, sleep, until } from './driver.mjs'
 import { bowHeight, drawTime, neutralAngle } from '../src/game/bow.ts'
 import { elevation } from '../src/game/terrain.ts'
-import { coneTargets, oreVeins, patches } from '../src/game/yard.ts'
+import { bench, coneTargets, oreVeins, patches } from '../src/game/yard.ts'
 import { tune } from '../src/game/rules.ts'
 import { spawnEnemy } from '../src/game/combat.ts'
 import { guardDelay } from '../src/game/duel.ts'
@@ -49,6 +49,32 @@ try {
   )
   assert.equal(guest.p.hp, 100)
   console.log('Both players saw the targeted Hand Jam heal.')
+
+  room.pose(0, bench.x + 1, bench.z + 1.6)
+  room.pose(1, bench.x, bench.z + 1.6)
+  room.change((s, [red]) => {
+    red.hand = { id: ++s.serial, kind: 'bundle', items: ['stick', 'berry'] }
+    s.stock.stick = 3
+  })
+  await shown('#prompt', 'Workbench')
+  await key(guest, 'Tab')
+  const wood = page.locator('[data-craft="wood"]')
+  await shown('.entry:has([data-craft="wood"])', '4 sticks each')
+  await page.click('[data-quantity="1"]')
+  await shown('.entry:has([data-craft="wood"])', 'Need 4 sticks')
+  assert(await wood.isDisabled())
+  await page.click('[data-quantity="-1"]')
+  await shown('[data-craft="wood"]', '×1')
+  await shot(guest, 'make-wood')
+  await wood.click()
+  await both(
+    (a) =>
+      a.s.players[guest.id].hand?.items?.join() === 'wood' &&
+      a.s.players[host.id].hand?.items?.join() === 'berry' &&
+      !a.s.stock.stick,
+    'craft wood from chest and nearby sticks',
+  )
+  console.log('The starting Workbench trades four sticks for wood on both clients.')
 
   const q = coneTargets.find((q) => q.id === 'cone2')
   room.pose(1, q.x - 5, q.z)

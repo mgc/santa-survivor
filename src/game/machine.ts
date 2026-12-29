@@ -5,7 +5,6 @@ import {
   products,
   isToy,
   papers,
-  gearIds,
   isFood,
   foods,
   type Food,
@@ -13,12 +12,13 @@ import {
   stockText,
   supplyQuantity,
   type Bundle,
+  type Item,
   type Product,
   type Toy,
   type Stock,
   type Finish,
 } from './items.ts'
-import { recipes, crafts, meals, type Cost } from './recipes.ts'
+import { recipes, benchIds, crafts, meals, type Cost } from './recipes.ts'
 import { latestPaper } from './designs.ts'
 import { markUse, type Elf } from './player.ts'
 import type { World } from './world.ts'
@@ -234,7 +234,7 @@ export function craft(
   qty = 1,
   station: 'bench' | 'kitchen' = 'bench',
 ) {
-  const designs = station === 'kitchen' ? foods : gearIds
+  const designs = station === 'kitchen' ? foods : benchIds
   const kind = designs.find((k) => k === choice)
   if (!kind) return 'Choose a design'
   if (!Number.isSafeInteger(qty) || qty < 1 || qty > tune.queue) return 'Choose 1–' + tune.queue
@@ -252,13 +252,14 @@ export function craft(
       spendExtras(s, p, serials)
     }
   } else {
-    if (!s.owned.includes(kind)) return 'Design not learned'
+    if (kind !== 'wood' && !s.owned.includes(kind)) return 'Design not learned'
     const { stock, carriers } = stationSupplies(s, 'bench', p)
     if (!covers(stock, crafts[kind], qty)) return 'Need ' + shortage(stock, crafts[kind], qty)
     spend(s, crafts[kind], carriers, qty)
   }
   for (let i = 0; i < qty; i++) {
-    const item = { id: serials[i] ?? ++s.serial, kind }
+    const id = serials[i] ?? ++s.serial
+    const item: Item = kind === 'wood' ? { id, kind: 'bundle', items: [kind] } : { id, kind }
     if (p.hand)
       s.dropped.push({ ...landing(p, p, s), from: { ...stations[station] }, at: s.now, item })
     else p.hand = item

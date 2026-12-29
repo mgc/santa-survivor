@@ -11,6 +11,7 @@ import { tune } from '../src/game/rules.ts'
 import { mill, wrap, bench, tree, chest, patches, wood } from '../src/game/yard.ts'
 import { Trial } from './simulation.ts'
 import { preview } from '../src/client/signs.ts'
+import { replica } from './replica.ts'
 
 function deliver(t: Trial, kind: Product = 'car', paper: Finish = 'basic') {
   const p = t.by('a', tree)
@@ -112,6 +113,50 @@ test('station authority rejects distant use, missing designs, invalid quantities
   assert.match(t.send('b', 'craft', { choice: 'barricade' })!, /1 wood/)
   assert.equal(s.stock.stick, 1)
   assert.match(t.send('a', 'cancel', { id: s.mill.running!.id })!, /waiting/)
+  assert.equal(s.stock.wood, 0)
+})
+
+test('the starting bench turns four sticks into one wood per unit and shares real bundles', () => {
+  const t = new Trial()
+  const { a, b, s } = t
+  const two = { choice: 'wood', qty: 2 }
+  assert.match(t.send('a', 'craft', two)!, /closer/)
+  t.by('a', bench)
+  t.by('b', bench, 0.9)
+  a.hand = { id: ++s.serial, kind: 'bundle', items: ['stick', 'stick', 'stick'] }
+  b.hand = { id: ++s.serial, kind: 'bundle', items: ['stick', 'berry', 'stick'] }
+  s.stock.stick = 2
+  assert.match(t.send('a', 'craft', two)!, /Need 1 stick/)
+  assert.equal(a.hand.items.length, 3)
+  assert.equal(b.hand.items.length, 3)
+  assert.equal(s.stock.stick, 2)
+  assert.equal(s.dropped.length, 0)
+  s.stock.stick++
+  const peers = replica(t.game)
+  t.ok('a', 'craft', two)
+  for (const view of [s, peers.sync(), peers.join()]) {
+    const hand = view.players.a.hand
+    assert(hand?.kind === 'bundle')
+    assert.deepEqual(hand.items, ['wood'])
+    const helper = view.players.b.hand
+    assert(helper?.kind === 'bundle')
+    assert.deepEqual(helper.items, ['berry'])
+    assert.equal(view.stock.stick, 0)
+    assert.equal(view.stock.wood, 0)
+    assert.equal(view.dropped.length, 1)
+    const drop = view.dropped[0].item
+    assert(drop.kind === 'bundle')
+    assert.deepEqual(drop.items, ['wood'])
+    assert.notEqual(hand.id, drop.id)
+  }
+  t.advance(1000)
+  t.ok('a', 'e')
+  t.by('a', chest)
+  t.ok('a', 'e')
+  assert.equal(s.stock.wood, 2)
+  t.by('a', mill)
+  t.ok('a', 'queue', { choice: 'car' })
+  assert.equal(s.mill.running?.kind, 'car')
   assert.equal(s.stock.wood, 0)
 })
 

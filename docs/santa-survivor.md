@@ -95,7 +95,7 @@ The kitchen charges a whole batch of up to 20 servings together. The first servi
 
 | Station | What it consumes | What the player gets |
 |---|---|---|
-| Workbench | Materials for the entire selected batch, paid immediately | Physical tools, weapons, defense kits or sleds. One goes to a free hand. The rest land beside the bench. |
+| Workbench | Materials for the entire selected batch, paid immediately | Wood bundles, tools, weapons, defense kits or sleds. One goes to a free hand. The rest land beside the bench. |
 | Magic Mill | One toy’s ingredients each time a cycle starts | A loose toy at the chute. Somebody must carry it to the table. |
 | Wrapping table | One loose toy and the chosen unlimited finish | The same toy, wrapped and ready to carry to the fir. |
 
@@ -267,6 +267,7 @@ Follow the lines from the center of the snowflake. Each node opens the next choi
 | Workbench design | Base points | Requires | Per unit |
 |---|---:|---|---|
 | Axe | Starting | — | 2 sticks + 1 stone |
+| Wood | Starting | — | 4 sticks |
 | Pickaxe | 2 | Axe | 1 stick + 2 stones |
 | Saw | 3 | Axe | 1 wood + 2 stones |
 | Scissors | 4 | Pickaxe | 1 stick + 1 ore |

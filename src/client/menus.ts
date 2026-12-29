@@ -5,7 +5,6 @@ import { designs } from '../game/designs.ts'
 import { stationAt, type Station } from '../game/interaction.ts'
 import {
   canStow,
-  gearIds,
   foods,
   gearNames,
   ingredientIds,
@@ -35,7 +34,7 @@ import {
 import { match, unmade, wispNeed } from '../game/orders.ts'
 import type { Elf } from '../game/player.ts'
 import { freezing } from '../game/ice.ts'
-import { recipes, crafts, meals } from '../game/recipes.ts'
+import { recipes, benchIds, crafts, meals } from '../game/recipes.ts'
 import { tune } from '../game/rules.ts'
 import { live, type World } from '../game/world.ts'
 import { clamp } from '../game/geometry.ts'
@@ -335,9 +334,13 @@ function kitchen(pool: ReturnType<typeof kitchenSupplies>, n: number) {
       <p class="small">When strength runs out, any materials over four land beside you.</p></section>`
 }
 
+const benchPlans = {
+  ...designs,
+  wood: { name: 'Wood', family: 'Materials', effect: 'Make one piece of wood for toys or gear.' },
+}
 function bench(s: World, stock: Stock, n: number, family: string) {
-  const owned = gearIds.filter((k) => s.owned.includes(k))
-  const families = ['All', ...new Set(owned.map((k) => designs[k].family))]
+  const owned = benchIds.filter((k) => k === 'wood' || s.owned.includes(k))
+  const families = ['All', ...new Set(owned.map((k) => benchPlans[k].family))]
   const tabs =
     owned.length > 4
       ? '<nav>' +
@@ -361,9 +364,9 @@ function bench(s: World, stock: Stock, n: number, family: string) {
     tabs +
     '</div>' +
     owned
-      .filter((k) => family === 'All' || designs[k].family === family)
+      .filter((k) => family === 'All' || benchPlans[k].family === family)
       .map((k) => {
-        const d = designs[k]
+        const d = benchPlans[k]
         const need = shortage(stock, crafts[k], n)
         const shortageText = need ? 'Need ' + need : ''
         return (
@@ -583,7 +586,7 @@ function controls() {
     row('N', 'Toggle all sound') +
     row('K', 'Toggle music') +
     settings +
-    '<h3>Day one</h3><p class="small">Make an axe at the Workbench with 2 sticks and 1 stone. Chop oaks for logs or small trees for sticks. ' +
+    '<h3>Day one</h3><p class="small">Make an axe at the Workbench with 2 sticks and 1 stone. Chop oaks for logs or small trees for sticks. Turn 4 sticks into 1 wood at the bench. ' +
     `Cook at the cabin. Eat with ${keyName('E')} or use the blue bed to end the day early.</p></section>` +
     '<section><h3>Together</h3>' +
     row('I', 'Copy the invite link at any time') +

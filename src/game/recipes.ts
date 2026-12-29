@@ -1,4 +1,11 @@
-import type { Food, Gear, KitchenSupply, Product, Stock, Tool } from './items.ts'
+import {
+  gearIds,
+  type Food,
+  type KitchenSupply,
+  type Product,
+  type Stock,
+  type Tool,
+} from './items.ts'
 import type { Design } from './designs.ts'
 
 export type Cost = Readonly<Partial<Stock>>
@@ -24,7 +31,11 @@ export const meals: Record<Food, FoodRecipe> = {
   bearrito: { cost: { berry: 1 }, extra: 'bearMeat' },
   handJam: { cost: { wisp: 1, berry: 1 } },
 }
-export const crafts: Record<Gear, Cost> = {
+// Raw wood uses the same batch and supply rules as equipment, but is
+// always available and stays a material rather than a belt item.
+export const benchIds = [...gearIds, 'wood'] as const
+export const crafts: Record<(typeof benchIds)[number], Cost> = {
+  wood: { stick: 4 },
   axe: { stick: 2, stone: 1 },
   pickaxe: { stick: 1, stone: 2 },
   saw: { wood: 1, stone: 2 },
