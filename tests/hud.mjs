@@ -204,6 +204,7 @@ try {
   await click('[data-difficulty="hard"]')
   await text('#difficulty-detail', openingSize(6, 'hard') + ' toys')
   await text('#difficulty-detail', '2 extra enemies')
+  await text('#note', /^Team difficulty · Hard$/)
   await text('#status', '1 of 6')
   assert.equal(t.s.difficulty, 'hard')
   assert.equal(t.crew.filter((p) => p.ready).length, 1)
