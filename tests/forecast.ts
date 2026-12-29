@@ -65,8 +65,12 @@ export function finalDesigns(crew: number) {
 
 // Deliberately keep all prior obligations open. This independently stresses
 // the aggregate headroom guard, rather than assuming every day went well.
-export function stressOrders(seeds = 100, difficulty: Difficulty = 'easy', calendar: CampaignDays = 5) {
-  const [first, last] = calendar === 5 ? [2,6] : [1,10]
+export function stressOrders(
+  seeds = 100,
+  difficulty: Difficulty = 'easy',
+  calendar: CampaignDays = 5,
+) {
+  const [first, last] = calendar === 5 ? [2, 6] : [1, 10]
   let days = 0,
     catchUpDays = 0,
     peakDusk = 0,
@@ -97,7 +101,10 @@ export function stressOrders(seeds = 100, difficulty: Difficulty = 'easy', calen
               proposed.some((o) => o.kind === 'bird'),
               message(),
             )
-          assert(plan.totalMs <= shiftDuration(calendar) && plan.duskMs <= duskDuration(calendar), message())
+          assert(
+            plan.totalMs <= shiftDuration(calendar) && plan.duskMs <= duskDuration(calendar),
+            message(),
+          )
           if (!build.includes('electronic')) assert(!proposed.some((o) => o.kind === 'console'))
           if (!build.includes('mechanical')) assert(!proposed.some((o) => o.kind === 'robot'))
           assert.equal(s.dropped.length, 0, 'No emergency materials for normal offers')

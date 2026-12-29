@@ -188,7 +188,7 @@ export class Expedition {
   private routes = new Pursuit()
   private patrol = 0
 
-  private patrolYard() {
+  protected patrolYard() {
     const s = this.s
     if (this.patrol++ % 2 !== 0) return
     const threats = s.enemies.filter((e) => e.hp && inSquare(e))
@@ -549,10 +549,14 @@ export class Expedition {
     if (dist(p, chest) > tune.reach.chest) yield* this.station(id, chest)
     // Helping an injured teammate within reach takes priority at the chest.
     if (target(p, this.s)?.kind === 'revive') yield* this.press(id, 'e', {}, chest)
-    // A bundle dropped by a fallen teammate can intercept E here.
-    // Use the chest's Store action when a pickup would take priority.
+    // A teammate can use the last ingredient as we approach. An empty
+    // hand pressing E here could pick up an unrelated drop.
+    if (!p.hand) return
+    // After helping, a second downed elf or a drop can still take
+    // priority over the chest. Use its explicit Store action in that case.
     const prompt = target({ ...p, yaw: bearing(p, chest) }, this.s)
-    yield* this.press(id, p.hand && prompt?.kind === 'drop' ? 'store' : 'e', {}, chest)
+    const intercepted = prompt?.kind === 'drop' || prompt?.kind === 'revive'
+    yield* this.press(id, intercepted ? 'store' : 'e', {}, chest)
     assert(!p.hand, 'Bundle did not unload')
   }
   *together(...tasks: Generator<void, unknown, void>[]): Script {
