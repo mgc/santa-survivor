@@ -114,15 +114,25 @@ function knife() {
   return mergeGeometries([...pieces, blade])
 }
 
-function wolfHat(m: Models) {
-  // Leave the lower jaw off. The pale fangs hang either side of the
-  // forehead, with the silver-tipped brush trailing over the cape.
-  const parts = [
-    oval(0x475271, 0.308, 0.21, 0.303).translate(0, 0.078, 0.005),
+function wolfMask(m: Models) {
+  return [
     part(m, 'WolfMask'),
     part(m, 'WolfEyes'),
     ...[-1, 1].map((side) => part(m, 'WolfEar', side).translate(side * 0.196, 0.219, 0.002)),
   ]
+}
+
+function wolfHead(m: Models) {
+  const jaw = part(m, 'WolfJaw').translate(0, -0.109, -0.165)
+  return mergeGeometries([...wolfMask(m), jaw])
+    .scale(0.73, 0.73, 0.73)
+    .rotateX(-0.15)
+}
+
+function wolfHat(m: Models) {
+  // Leave the lower jaw off. The pale fangs hang either side of the
+  // forehead, with the silver-tipped brush trailing over the cape.
+  const parts = [oval(0x475271, 0.308, 0.21, 0.303).translate(0, 0.078, 0.005), ...wolfMask(m)]
   for (const g of parts.slice(1)) g.scale(0.93, 0.81, 0.79).rotateX(0.12).translate(0, 0.135, -0.07)
   parts.push(
     part(m, 'WolfBrush')
@@ -178,14 +188,29 @@ function crowHat(m: Models) {
     oval(gold, 0.067, 0.068, 0.027).translate(0, 0.104, -0.274),
     oval(0x1fc9bd, 0.041, 0.043, 0.021).translate(0, 0.105, -0.293),
   ]
-  // Pose the bird with a turned head and raised, swept-back primaries.
+  parts.push(crowModel(m, false).scale(0.7, 0.7, 0.7).translate(0, 0.31, 0))
+  return mergeGeometries(parts)
+}
+
+function crowBody(m: Models) {
+  return crowModel(m, true).scale(0.82, 0.82, 0.82).rotateZ(1.37)
+}
+
+// Fold the wings and tuck the beak for the bird in hand. The finished hat
+// raises the primaries and turns the head to one side.
+function crowModel(m: Models, folded: boolean) {
   const bird = [part(m, 'CrowBody'), part(m, 'CrowTail').rotateX(-0.18).translate(0, -0.063, 0.214)]
   const head = [
     part(m, 'CrowHead'),
     part(m, 'CrowEyes'),
     part(m, 'CrowJaw').translate(0, -0.063, -0.13),
   ]
-  for (const g of head) bird.push(g.rotateY(0.55).translate(0, 0.218, -0.195))
+  for (const g of head)
+    bird.push(
+      folded
+        ? g.rotateX(-0.47).translate(0, 0.111, -0.223)
+        : g.rotateY(0.55).translate(0, 0.218, -0.195),
+    )
   for (const s of [-1, 1]) {
     const arm = part(m, 'CrowWing', s)
     const fan = part(m, 'CrowFan', s)
@@ -195,17 +220,16 @@ function crowHat(m: Models) {
     for (const g of [arm, fan])
       bird.push(
         g
-          .rotateX(-0.43)
-          .rotateY(-0.92 * s)
-          .rotateZ(s * 0.47)
+          .rotateX(folded ? 0.07 : -0.43)
+          .rotateY((folded ? -1.31 : -0.92) * s)
+          .rotateZ(s * (folded ? -0.35 : 0.47))
           .translate(s * 0.144, 0.077, -0.107),
       )
   }
-  for (const g of bird) parts.push(g.scale(0.7, 0.7, 0.7).translate(0, 0.31, 0))
-  return mergeGeometries(parts)
+  return mergeGeometries(bird)
 }
 
-const shapes = { wolfHat, crowHat, bone, boneKnife: knife }
+const shapes = { wolfHead, crowBody, wolfHat, crowHat, bone, boneKnife: knife }
 export function trophy(m: Models, parent: T.Object3D, kind: keyof typeof shapes) {
   const key = 'Trophy-' + kind
   if (!m.meshes.has(key)) m.meshes.set(key, shapes[kind](m))

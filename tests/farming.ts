@@ -54,7 +54,7 @@ export class Farming extends Expedition {
     return chosen
   }
 
-  produce(method: Method, surplus: number) {
+  produce(method: Method, surplus: number, birds = 0) {
     const { s, t } = this
     this.first = this.dueAt = this.fenTrip = 0
     this.lead = 24_000
@@ -62,7 +62,8 @@ export class Farming extends Expedition {
     const startShelf = s.shelf.length
     const jobs = unmade(s)
     const varieties = method === 'storeBoth' ? Math.floor(surplus / 2) : 0
-    jobs.car += surplus - varieties
+    jobs.car += surplus - varieties - birds
+    jobs.bird += birds
     jobs.train += varieties
     const stored = method === 'store' || method === 'storeBoth'
     // Starter wood covers the order. The twelve loose logs only cover six extras.
@@ -103,10 +104,16 @@ export class Farming extends Expedition {
   }
 }
 
-export function farm(crew: number, method: Method, surplus: number | number[] = 4, seed = 301) {
+export function farm(
+  crew: number,
+  method: Method,
+  surplus: number | number[] = 4,
+  seed = 301,
+  extraBirds = 0,
+) {
   const e = new Farming(crew, seed, 'balanced')
   const schedule = Array.isArray(surplus) ? surplus : Array<number>(4).fill(surplus)
-  const days = schedule.map((q) => e.produce(method, q))
+  const days = schedule.map((q) => e.produce(method, q, e.s.day === 3 ? extraBirds : 0))
   const s = e.s
   const due = demand(s.orders)
   const left = unmade(s)
@@ -142,6 +149,8 @@ export function farm(crew: number, method: Method, surplus: number | number[] = 
 // Price comparison uses the former data only in this controlled-clock process.
 // Every purchase still goes through the same dependency, bank and vote checks.
 const oldCosts: Partial<Record<Design, number>> = {
+  boneKnife: 0,
+  millinery: 0,
   bigPresent: 0, // Absent from the earlier upgrade tree.
   swiftMill: 8,
   bigChute: 6,
@@ -191,12 +200,12 @@ function sample() {
       )
     }
   }
-  // Earn the full 208 points before the last vote. Use the paired route
-  // from seed 300 to fit the longer logging trips into days three and four.
+  // Earn all 214 points before the last vote. The pair collects two extra
+  // cones on day three's shared lift for birds instead of another log trip.
   const stress = [
-    farm(2, 'ribbon', [17, 17, 11, 10], 300),
-    farm(4, 'ribbon', [12, 11, 12, 12]),
-    farm(6, 'ribbon', [7, 11, 11, 11]),
+    farm(2, 'ribbon', [17, 17, 13, 10], 300, 2),
+    farm(4, 'ribbon', [12, 12, 13, 12]),
+    farm(6, 'ribbon', [7, 12, 12, 11]),
   ]
   for (const run of stress) {
     assert.equal(

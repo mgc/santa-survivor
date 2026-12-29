@@ -1,4 +1,5 @@
 import { tune } from './rules.ts'
+import { wornHat, type World } from './world.ts'
 import { neutralAngle } from './bow.ts'
 import type { Swing } from './duel.ts'
 import { dist, type Vec } from './geometry.ts'
@@ -71,6 +72,7 @@ export type Elf = Vec & {
   jamAt: number
   drinkAt: number
   drink: { id: number; round: number; at: number } | null
+  tryOn: (Vec & { id: number; round: number; droppedAt: number }) | null
   boostAt: number
   chopAt: number
   healAt: number
@@ -87,8 +89,9 @@ export function lastBite(p: Elf) {
   )
 }
 
-export function capacity(p: Elf, now: number) {
-  return p.strongUntil > now ? tune.strongCapacity : tune.capacity
+export function capacity(p: Elf, s: World, now = s.now) {
+  const base = p.strongUntil > now ? tune.strongCapacity : tune.capacity
+  return base + (wornHat(s, p) === 'bearCrown' ? tune.crownCapacity : 0)
 }
 
 export function trapped(p: Elf, now: number) {
@@ -288,6 +291,7 @@ export function newElf(i: number, id = String(i), day = 1): Elf {
     jamAt: 0,
     drinkAt: 0,
     drink: null,
+    tryOn: null,
     boostAt: 0,
     chopAt: 0,
     healAt: 0,

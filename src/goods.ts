@@ -7,6 +7,7 @@ import * as T from 'three'
 import { clamp, dist, diff, type Vec } from './game/geometry.ts'
 import {
   canStow,
+  isBenchMaterial,
   isDefense,
   isToy,
   isGear,
@@ -31,7 +32,11 @@ const toys = { car: 'Roadster', robot: 'Robot', console: 'Console', bird: 'Bird'
 const gifts = { basic: 'Package', fancy: 'Gala', ribbon: 'BowGift', bag: 'Bag' }
 // Height of the mesh pivot when the loose item rests on the snow.
 const dropHeight: Partial<Record<Item['kind'], number>> = {
+  wolfHead: 0.227,
+  crowBody: 0.22,
   wolfHat: 0.25,
+  crowHat: 0.04,
+  bearCrown: 0.075,
   bone: 0.163,
   bearMeat: 0.29,
   bearrito: 0.226,
@@ -152,7 +157,13 @@ export function goods(scene: T.Scene, m: Models, eye?: Vec) {
       const mesh = new T.Mesh(recorder, m.painted)
       mesh.castShadow = mesh.receiveShadow = true
       g.add(mesh)
-    } else if (item.kind === 'bone' || item.kind === 'boneKnife' || item.kind === 'wolfHat')
+    } else if (item.kind === 'bearCrown') m.make('BearCrown', g, 0, 0, 0, 1.155, m.lit)
+    else if (
+      isBenchMaterial(item.kind) ||
+      item.kind === 'boneKnife' ||
+      item.kind === 'wolfHat' ||
+      item.kind === 'crowHat'
+    )
       trophy(m, g, item.kind)
     else if (item.kind === 'fountain') fountain().kit(g)
     else if (item.kind === 'barrel') m.make('Powder', g)
@@ -280,7 +291,7 @@ export function goods(scene: T.Scene, m: Models, eye?: Vec) {
       const x = mix(drop.from.x, drop.x, drift),
         z = mix(drop.from.z, drop.z, drift)
       const h = snowHeight(x, z),
-        gear = canStow(drop.item)
+        gear = canStow(drop.item) && drop.item.kind !== 'wolfHead' && drop.item.kind !== 'crowBody'
       const copper = drop.source?.startsWith('ore')
       const base =
         drop.item.kind === 'bundle'
@@ -304,7 +315,7 @@ export function goods(scene: T.Scene, m: Models, eye?: Vec) {
           : 1
       const yaw = drop.source
         ? ((drop.item.id * 2.4) % Math.PI) + (1 - f) * 2.1
-        : drop.item.kind === 'wolfHat'
+        : drop.item.kind === 'wolfHat' || drop.item.kind === 'wolfHead'
           ? 2.67 * f
           : 0.787 * f
       const obj = show(drop.item, parent, x, y, z, size * scale, yaw)

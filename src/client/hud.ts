@@ -12,12 +12,22 @@ import { designs, type Design } from '../game/designs.ts'
 import { difficulties, difficultyRules, gatePackSize } from '../game/difficulty.ts'
 import { dist } from '../game/geometry.ts'
 import { stationAt, target } from '../game/interaction.ts'
-import { fancy, isToy, itemName, papers, products } from '../game/items.ts'
+import {
+  fancy,
+  gearNames,
+  isBenchMaterial,
+  isHat,
+  isToy,
+  itemName,
+  papers,
+  products,
+} from '../game/items.ts'
+import { bench } from '../game/yard.ts'
 import { starLit } from '../game/orders.ts'
 import { presentCapacity } from '../game/cannon-body.ts'
 import { openingSize } from '../game/planner.ts'
 import type { Elf } from '../game/player.ts'
-import { crownFor, ended, live, online, type World } from '../game/world.ts'
+import { crownFor, ended, live, online, wornHat, type World } from '../game/world.ts'
 import { dayView } from './day.ts'
 import {
   branches,
@@ -32,7 +42,7 @@ import { icon, installIcons } from './icons.ts'
 import { menus } from './menus.ts'
 import type { LobbyPreview } from './lobby.ts'
 import { paperPreference } from './paper.ts'
-import { el, html, swatch, txt, type Send } from './signs.ts'
+import { el, hatBonus, html, huntingTip, swatch, txt, type Send } from './signs.ts'
 import { snowflake } from './snowflake.ts'
 import { tally } from './tally.ts'
 export { el } from './signs.ts'
@@ -554,21 +564,28 @@ export function createHud(
             toast('Two-handled saw ready · On the snow in front of the Workbench')
             break
           }
-        const hat = crownFor(s, p)
-        if (hat && hat.at !== crownFor(previous, p)?.at)
-          toast(
-            hat.kind === 'wolfHat'
-              ? 'Wolfskin hat equipped'
-              : hat.kind === 'crowHat'
-                ? 'Fancy crow hat equipped'
-                : 'The bear’s crown is yours!',
+        const hat = wornHat(s, p)
+        if (hat && crownFor(s, p)?.at !== crownFor(previous, p)?.at) {
+          const label =
+            hat === 'bearCrown' ? 'The bear’s crown is yours!' : gearNames[hat] + ' equipped'
+          toast(label + ' · ' + hatBonus[hat])
+        } else if (p.useAt !== before?.useAt && p.useCue === 'handle') {
+          const made = s.dropped.find(
+            (d) =>
+              d.at === p.useAt &&
+              d.from.x === bench.x &&
+              d.from.z === bench.z &&
+              isHat(d.item.kind),
           )
+          if (made) toast(itemName(made.item) + ' ready · ' + keyName('E') + ' to wear')
+        }
         if (
-          p.hand?.kind === 'bone' &&
+          p.hand &&
+          isBenchMaterial(p.hand.kind) &&
           p.hand.id !== before?.hand?.id &&
           (dismissed || (!learning(s) && !requested))
         )
-          toast('Craft a bone knife at the Workbench')
+          toast(huntingTip(s, p.hand.kind).tip)
         if (before?.hp === 0 && p.hp > 0) toast('Revived · Half health')
         if (before && p.jamAt > before.jamAt && p.hp > before.hp)
           toast('Hand Jam · ' + Math.ceil(p.hp) + ' HP')

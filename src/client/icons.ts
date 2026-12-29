@@ -113,6 +113,19 @@ const flake = Array.from(
 const blade = path('M10 20L24 4L30 2L29 8L12 23Z', iron) + ink('M13 19L25 7', ivory, 1.5)
 const arch = ink('M4 28L28 4', wood, 3.1)
 const scroll = path('M17 26H3L19 10H30Z', ivory) + ink('M11 22H18M16 17H23') + paper
+const wolfFace =
+  path(
+    'M5 14L3 3L12 8Q16 6 20 8L29 3L27 14L30 21L26 20L25 25L19 23L16 28L13 23L7 25L6 20L2 21Z',
+    iron,
+  ) +
+  path('M5 13L13 16L16 21L19 16L27 13L22 21L16 26L10 21Z', ivory) +
+  ink('M8 13L12 15M20 15L24 13', dark, 2.5) +
+  path('M13 20H19L16 23Z', dark)
+const crow =
+  path('M2 14L9 9L13 13L5 15Z', gold) +
+  path('M8 11Q11 0 19 6L24 15L31 20L23 20Q13 26 8 11Z', '#384668') +
+  ink('M15 12L22 17L16 16', '#66adca', 1.5) +
+  disc(12.5, 9, 1.9, gold)
 const designs: Record<Design, string> = {
   basic: paper,
   bigPresent:
@@ -235,6 +248,19 @@ const designs: Record<Design, string> = {
     ink('M6 9Q16 13 26 9M5 16Q16 20 27 16M6 24Q16 28 26 24', iron, 2.6) +
     ink('M16 5Q14 1 21 1', gold, 1.7),
   walk: boot,
+  millinery:
+    path('M7 6Q15 3 24 6L23 21H9Z', blue) +
+    path('M8 16Q16 18 24 16V22H8Z', gold) +
+    path('M3 19Q16 24 29 19Q32 26 19 28Q1 29 3 19Z', blue) +
+    path('M21 17Q19 6 30 2Q31 9 27 10L29 11Z', red) +
+    ink('M19 19L27 7', ivory, 1.3) +
+    disc(20, 18, 3, gold),
+  boneKnife:
+    path('M10 19L18 8Q22 4 30 2L24 14L15 23Z', `var(--enamel,${ivory})`) +
+    ink('M14 19L25 8L20 16', 'var(--ink-line,#c69158)', 1.4) +
+    path('M3 26L10 17L16 23L7 30Q2 31 3 26Z', red) +
+    ink('M6 23L10 27M8 20L13 25', ivory, 1.3) +
+    path('M7 17L10 15L19 23L17 26Z', gold),
   shoes: disc(11, 21, 9, blue) + boot + ink('M5 10L20 20M18 10L6 20', ivory, 2),
   sled:
     path('M7 9L27 5L28 15L5 20Z', wood) +
@@ -292,24 +318,27 @@ const images = {
   bone:
     path('M4 21C0 17 4 12 9 16L17 8C14 2 22 0 24 5C30 3 32 10 27 12C28 16 23 18 20 15L12 23C15 30 7 32 6 27C1 28 0 22 4 21Z', ivory) +
     ink('M8 23L21 10M21 9L20 7M8 23L6 22', '#c69158', 1.6),
-  boneKnife:
-    path('M10 19L18 8Q22 4 30 2L24 14L15 23Z', ivory) +
-    ink('M14 19L25 8L20 16', '#c69158', 1.4) +
-    path('M3 26L10 17L16 23L7 30Q2 31 3 26Z', red) +
-    ink('M6 23L10 27M8 20L13 25', ivory, 1.3) +
-    path('M7 17L10 15L19 23L17 26Z', gold),
+  bearCrown:
+    path('M4 10L11 16L16 5L21 16L28 10L25 26Q16 29 7 26Z', gold) +
+    ink('M7 22Q16 25 25 22', red, 2.5) +
+    disc(16, 19, 3, mint) +
+    disc(4, 9, 2, gold) +
+    disc(16, 5, 2, gold) +
+    disc(28, 9, 2, gold),
+  wolfHead: wolfFace,
   wolfHat:
-    path('M5 14L3 3L12 8Q16 6 20 8L29 3L27 14L30 21L26 20L25 25L19 23L16 28L13 23L7 25L6 20L2 21Z', iron) +
-    path('M5 13L13 16L16 21L19 16L27 13L22 21L16 26L10 21Z', ivory) +
-    ink('M8 13L12 15M20 15L24 13', dark, 2.5) +
-    path('M13 20H19L16 23Z', dark),
+    path('M8 12L3 29L10 27L16 18L22 27L29 29L24 12Z', iron) +
+    '<g transform="translate(3 0) scale(.81)">' +
+    wolfFace +
+    '</g>' +
+    path('M7 20Q16 24 25 20L24 25Q16 28 8 25Z', red) +
+    disc(16, 24, 2.6, gold),
+  crowBody: '<g transform="rotate(-28 16 16)">' + crow + '</g>',
   crowHat:
-    path('M2 14L9 9L13 13L5 15Z', gold) +
-    path('M8 11Q11 0 19 6L24 15L31 20L23 20Q13 26 8 11Z', '#384668') +
-    ink('M15 12L22 17L16 16', '#66adca', 1.5) +
-    disc(12.5, 9, 1.9, gold) +
+    crow +
     path('M6 20H25L30 25Q16 31 2 25Z', blue) +
-    ink('M7 21Q16 24 24 21', red, 2.8) + disc(17, 23, 2.5, gold),
+    ink('M7 21Q16 24 24 21', red, 2.8) +
+    disc(17, 23, 2.5, gold),
   meat:
     path('M3 11L21 4L29 9V21L12 28L3 22Z', '#9d2932') +
     path('M3 11L21 4L29 9L12 17Z', '#f3756b') +

@@ -259,7 +259,7 @@ export function recover(s: World) {
 export function limitBundle(s: World, p: Elf) {
   const hand = p.hand
   if (hand?.kind !== 'bundle') return
-  const limit = capacity(p, s.now)
+  const limit = capacity(p, s)
   if (hand.items.length > limit)
     drop(s, p, { id: ++s.serial, kind: 'bundle', items: hand.items.splice(limit) }, p)
 }

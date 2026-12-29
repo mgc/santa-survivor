@@ -55,7 +55,30 @@ export function isFood(kind?: string): kind is Food {
   return foods.some((k) => k === kind)
 }
 export type KitchenSupply = 'snowball' | 'meat' | 'bearMeat'
-export const animalDrops = ['meat', 'bearMeat', 'bone', 'wolfHat'] as const
+export const benchMaterials = ['bone', 'wolfHead', 'crowBody'] as const
+export type BenchMaterial = (typeof benchMaterials)[number]
+export const craftedHats = ['wolfHat', 'crowHat'] as const
+export type Hat = (typeof craftedHats)[number] | 'bearCrown'
+export function isHat(kind: string): kind is Hat {
+  return kind === 'wolfHat' || kind === 'crowHat' || kind === 'bearCrown'
+}
+export function isBenchMaterial(kind?: string): kind is BenchMaterial {
+  return benchMaterials.some((k) => kind === k)
+}
+export function materialText(kind: BenchMaterial, qty: number) {
+  const noun =
+    kind === 'crowBody' && qty !== 1
+      ? 'crow bodies'
+      : gearNames[kind].toLowerCase() + (qty === 1 ? '' : 's')
+  return qty + ' ' + noun
+}
+export const animalDrops = [
+  'meat',
+  'bearMeat',
+  ...benchMaterials,
+  ...craftedHats,
+  'bearCrown',
+] as const
 export function isAnimalDrop(item: Item) {
   return animalDrops.some((kind) => item.kind === kind)
 }
@@ -72,7 +95,7 @@ export function supplyQuantity(k: KitchenSupply, n: number) {
 
 // The cabin recorder is stowable gear with no workbench recipe.
 export const gearNames: Record<
-  Gear | KitchenSupply | Food | 'recorder' | 'bone' | 'wolfHat',
+  Gear | KitchenSupply | Food | 'recorder' | BenchMaterial | Hat,
   string
 > = {
   recorder: 'Recorder',
@@ -85,7 +108,11 @@ export const gearNames: Record<
   cane: 'Sharpened candy cane',
   boneKnife: 'Bone knife',
   bone: 'Bone',
+  wolfHead: 'Wolf head',
+  crowBody: 'Crow body',
   wolfHat: 'Wolfskin hat',
+  crowHat: 'Fancy crow hat',
+  bearCrown: 'Bear crown',
   sword: 'Sword',
   bow: 'Bow',
   shotgun: 'Shotgun',
@@ -125,7 +152,7 @@ export function isPlaceable(item?: Item | null) {
   return item?.kind === 'sled' || item?.kind === 'barrel' || isDefense(item)
 }
 export function canStow(item?: Item | null): item is GearItem {
-  return isGear(item) && item.kind !== 'wolfHat' && !isPlaceable(item)
+  return isGear(item) && !isHat(item.kind) && !isPlaceable(item)
 }
 export function fancy(t: Toy) {
   return t.wrap === 'fancy' || t.wrap === 'ribbon'

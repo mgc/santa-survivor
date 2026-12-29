@@ -15,4 +15,5 @@ if (!process.argv.includes('--build-only')) {
     preview: { host: '127.0.0.1', port: Number(process.env.PORT ?? 4282), strictPort: true },
   })
   console.log('Fallen animals by the workshop · ' + site.resolvedUrls.local[0] + '#carcasses')
+  console.log('Dream Upgrades and stocked chest · ' + site.resolvedUrls.local[0] + '#millinery')
 }

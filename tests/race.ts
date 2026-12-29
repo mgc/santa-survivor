@@ -175,7 +175,7 @@ try {
   await until((d) => !d.s.players[guest.id]?.connected)
 
   t.change((s) => {
-    s.day = 5
+    s.day = s.days
     for (const o of s.orders) o.done = o.qty
   })
   t.advance(t.s.deadline - t.s.now)
@@ -212,6 +212,7 @@ try {
       'saw',
       'ribbon',
       'cane',
+      'boneKnife',
       'bow',
       'sword',
       'shotgun',
@@ -237,7 +238,7 @@ try {
   red.send('ready')
   blue.send('ready')
   await until((d) => d.s.phase === 'working')
-  t.change((s) => (s.day = 5))
+  t.change((s) => (s.day = s.days))
   t.advance(t.s.deadline - t.s.now)
   t.advance(tune.lastTally)
   await until((d) => d.s.phase === 'siege')

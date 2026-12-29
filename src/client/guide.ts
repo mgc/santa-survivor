@@ -13,6 +13,7 @@ import {
   canStow,
   ingredients,
   ingredientIds,
+  isBenchMaterial,
   isToy,
   type Item,
   quantity,
@@ -43,7 +44,7 @@ import {
 } from '../game/yard.ts'
 import { online, type World } from '../game/world.ts'
 import type { Icon } from './icons.ts'
-import { duskTime, hostile } from './signs.ts'
+import { duskTime, hostile, huntingTip } from './signs.ts'
 
 export type Guide = Vec & {
   icon: Icon
@@ -121,7 +122,7 @@ function boughTip(s: World, p: Elf, size: number, need: number, crew: number) {
   if (size > need) return 'Q to climb down · This branch takes ' + need + ' elves.'
   if (p.hand && p.hand.kind !== 'bundle' && !canStow(p.hand))
     return 'Free your hands before gathering pinecones.'
-  if (p.hand?.kind === 'bundle' && p.hand.items.length >= capacity(p, s.now))
+  if (p.hand?.kind === 'bundle' && p.hand.items.length >= capacity(p, s))
     return 'Unload at the chest or a sled before picking more.'
   if (jumping) return 'Jump with Space and press E at the top to pick pinecones.'
   if (size < need) {
@@ -232,8 +233,7 @@ export function destination(
       const fits =
         !p.hand ||
         canStow(p.hand) ||
-        (p.hand.kind === 'bundle' &&
-          p.hand.items.length + drop.item.items.length <= capacity(p, s.now))
+        (p.hand.kind === 'bundle' && p.hand.items.length + drop.item.items.length <= capacity(p, s))
       if (!fits && result) continue
       const distance = dist(drop, p)
       if (distance >= best) continue
@@ -365,7 +365,7 @@ function supply(s: World, p: Elf, kind: Product | 'axe' | 'pickaxe'): Guide {
     const bag = p.hand.items
     const left = ingredientIds.find((k) => (need[k] ?? 0) > bag.filter((t) => t === k).length)
     if (tool && !left) return { ...places.bench, tip: 'Bring your bundle to craft ' + goal + '.' }
-    if (left && bag.length < capacity(p, s.now)) {
+    if (left && bag.length < capacity(p, s)) {
       const point = destination(left, s, p)
       if (point?.high || (point?.tip && !point.tool)) return point
       const more = (need[left] ?? 0) - bag.filter((t) => t === left).length
@@ -570,8 +570,10 @@ export function guidance(
   if (!learning(s) && !requested) return
   // Do not ask an armed elf to stow their axe while a wolf is biting.
   if (fighting) return
-  if (p.hand?.kind === 'bone')
-    return { ...places.bench, tip: 'Craft a bone knife at the Workbench.' }
+  if (p.hand && isBenchMaterial(p.hand.kind)) {
+    const { ready, tip } = huntingTip(s, p.hand.kind)
+    return { ...(ready ? places.bench : places.chest), tip }
+  }
   if (isToy(p.hand) && p.hand.wrap)
     return { ...places.tree, tip: 'Put the present under the tree.' }
   if (!p.hand || isToy(p.hand)) {

@@ -57,7 +57,7 @@ export function swing(p: Elf, s: World, expected?: number | string | null) {
 
 // Recheck the same target at mitten contact. If it moved or vanished, the
 // swing misses rather than being redirected to an innocent bystander.
-export function impact(p: Elf, id: string | number | undefined, s: World) {
+export function impact(p: Elf, id: string | number | undefined, s: World, coordinator = true) {
   p.impactAt = 0
   const q =
     typeof id === 'string'
@@ -81,7 +81,7 @@ export function impact(p: Elf, id: string | number | undefined, s: World) {
     }
     // A slap can finish any wounded foe. Bears and Santa hold their ground.
     if (q.kind === 'santa' || q.kind === 'bear' || q.hp <= damage)
-      return strike(s, q, damage, p, 0, false, { kind: 'glance' })
+      return strike(s, q, damage, p, 0, false, { kind: 'glance' }, coordinator)
     q.hp -= damage
     q.mitten = { at: s.now, by: p.id }
     flash(s, 'glance', q, p, { victimId: p.id })

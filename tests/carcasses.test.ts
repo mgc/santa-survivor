@@ -1,19 +1,22 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { drawTime } from '../src/game/bow.ts'
 import { carcassTarget } from '../src/game/carcasses.ts'
 import { spawnEnemy } from '../src/game/combat.ts'
 import { crowFall, crowPosition } from '../src/game/crow-flight.ts'
 import { perched } from '../src/game/crows.ts'
-import { strike } from '../src/game/damage.ts'
+import { strike, weaponStats } from '../src/game/damage.ts'
+import { flightTime } from '../src/game/drops.ts'
 import { swings } from '../src/game/duel.ts'
 import { dist } from '../src/game/geometry.ts'
 import { target } from '../src/game/interaction.ts'
 import { kitchen } from '../src/game/interior.ts'
 import { benchSupplies } from '../src/game/machine.ts'
-import { free } from '../src/game/movement.ts'
+import { free, speed } from '../src/game/movement.ts'
+import { capacity } from '../src/game/player.ts'
 import { tune } from '../src/game/rules.ts'
-import { crownFor } from '../src/game/world.ts'
-import { bench } from '../src/game/yard.ts'
+import { crownFor, wornHat } from '../src/game/world.ts'
+import { bench, chest } from '../src/game/yard.ts'
 import { Trial } from './simulation.ts'
 
 const spot = { x: 0, z: 6 }
@@ -61,7 +64,7 @@ for (const kind of ['bear', 'wolf'] as const)
         t.advance(recover)
         assert.deepEqual(
           s.dropped.map((d) => d.item.kind),
-          kind === 'wolf' ? ['meat', 'bone', 'wolfHat'] : ['bearMeat', 'bone'],
+          kind === 'wolf' ? ['meat', 'bone', 'wolfHead'] : ['bearMeat', 'bone'],
         )
         assert.equal(new Set(s.dropped.map((d) => d.item.id)).size, s.dropped.length)
       },
@@ -130,45 +133,196 @@ test('a live foe takes precedence and the player can return to the first body', 
   )
 })
 
-test('a wolfskin and then a landed crow replace the hat without using hands or belt', () => {
+test('wolf heads and fallen crows travel to the bench before either hat can be worn', () => {
   const t = new Trial()
   const { s, a, b } = t
   const wolf = spawnEnemy(s, 'wolf', spot)
   strike(s, wolf, wolf.hp, b)
   t.by('a', wolf)
-  a.hand = { kind: 'sword', id: ++s.serial }
-  a.pack = a.pack.map(() => ({ kind: 'axe', id: ++s.serial }))
-  const gear = structuredClone([a.hand, a.pack])
+  const sword = (a.hand = { kind: 'sword', id: ++s.serial })
   t.ok('a', 'click')
   t.advance(swings.sword.contact)
   t.advance(tune.flight)
-  const hat = s.dropped.find((d) => d.item.kind === 'wolfHat')!
-  t.by('a', hat, 0, 1)
-  assert.equal(target(a, s)?.drop, hat)
+  const head = s.dropped.find((d) => d.item.kind === 'wolfHead')!
+  t.by('a', head, 0, 0.3)
+  assert.equal(target(a, s)?.drop, head)
   t.ok('a', 'e')
-  assert(!s.dropped.includes(hat))
-  assert.equal(crownFor(s, a)?.kind, 'wolfHat')
-  assert.deepEqual([a.hand, a.pack], gear)
-  assert(!crownFor(s, b))
+  assert.equal(a.hand, head.item)
+  assert.equal(a.pack[0], sword)
+  assert(!crownFor(s, a))
+  t.by('a', bench)
+  assert.equal(t.send('a', 'craft', { choice: 'wolfHat' }), 'Design not learned')
+  assert.equal(a.hand, head.item)
+
   const bird = perched(0)
   const pos = crowPosition(bird, s.now)
   const fall = crowFall(s, bird, { x: pos.x, z: pos.z + 6 })
   s.corpses.push(fall)
-  t.by('a', fall, 0, 1.3)
+  t.by('b', fall, 0, 1.3)
   t.advance(fall.duration - 1)
-  assert.notEqual(target(a, s)?.kind, 'crow')
+  assert.notEqual(target(b, s)?.kind, 'crow')
   t.advance(2)
-  assert.equal(target(a, s)?.crow, fall)
-  t.ok('a', 'e')
-  assert.equal(crownFor(s, a)?.kind, 'crowHat')
+  assert.equal(target(b, s)?.crow, fall)
+  t.ok('b', 'e')
+  const body = b.hand!
+  assert.equal(body.kind, 'crowBody')
+  assert(!crownFor(s, b))
   assert.equal(s.corpses.length, 0)
+  t.by('b', bench, 1)
+  assert.equal(t.send('b', 'craft', { choice: 'crowHat' }), 'Design not learned')
+  assert.equal(b.hand, body)
+  // Carry the parts through a real Dream vote. Both recipes unlock together.
+  s.bank = 8
+  t.next('walk', 'millinery')
+  assert(!s.owned.includes('shoes'))
+  t.by('a', bench)
+  t.by('b', bench, 1)
+  assert.equal(t.send('a', 'craft', { choice: 'crowHat', qty: 3 }), 'Need 2 crow bodies')
+  assert.equal(t.send('a', 'craft', { choice: 'wolfHat', qty: 2 }), 'Need 1 wolf head')
+  t.ok('a', 'craft', { choice: 'wolfHat' })
+  assert(!a.hand)
+  assert.equal(b.hand, body)
+  const wolfHat = s.dropped.find((d) => d.item.kind === 'wolfHat')!
+  assert.equal(wolfHat.item.id, head.item.id)
+  assert(!crownFor(s, a))
+  t.advance(tune.flight)
+  const normal = speed(a, s)
+  t.by('a', wolfHat, 0, 0.5)
+  t.ok('a', 'e')
+  assert.equal(wornHat(s, a), 'wolfHat')
+  assert.equal(speed(a, s), normal * 1.15)
+  assert.equal(speed(b, s), normal)
+  assert(!s.dropped.some((d) => d.item.kind === 'bearCrown'))
+
+  t.by('a', bench)
+  t.ok('a', 'craft', { choice: 'crowHat' })
+  assert.equal(b.hand, null)
+  const crowHat = s.dropped.find((d) => d.item.kind === 'crowHat')!
+  assert.equal(crowHat.item.id, body.id)
+  t.advance(tune.flight)
+  t.by('a', crowHat, 0, 0.5)
+  a.hand = { kind: 'axe', id: ++s.serial }
+  a.pack = a.pack.map(() => ({ kind: 'sword', id: ++s.serial }))
+  const gear = structuredClone([a.hand, a.pack])
+  t.ok('a', 'e')
+  assert.equal(wornHat(s, a), 'crowHat')
+  assert.equal(speed(a, s), normal)
   assert.deepEqual([a.hand, a.pack], gear)
+  const old = s.dropped.find((d) => d.item.kind === 'wolfHat')!
+  assert.equal(old.item.id, head.item.id)
+  t.by('b', old, 0, 0.5)
+  assert.notEqual(target(b, s)?.drop, old)
+  t.advance(flightTime(old))
+  t.ok('b', 'e')
+  assert.equal(wornHat(s, b), 'wolfHat')
+  assert.equal(speed(b, s), normal * 1.15)
+  assert(!s.dropped.includes(old))
   t.next()
-  assert.equal(crownFor(t.s, t.a)?.kind, 'crowHat')
+  assert.equal(wornHat(t.s, t.a), 'crowHat')
+  assert.equal(wornHat(t.s, t.b), 'wolfHat')
   const bear = spawnEnemy(t.s, 'bear', spot)
   strike(t.s, bear, bear.hp, t.a)
   assert.equal(crownFor(t.s, t.a), t.s.crowns[bear.id])
+  assert.equal(t.s.dropped.find((d) => d.item.kind === 'crowHat')?.item.id, body.id)
 })
+
+test('12 Days keeps crows from the same roost distinct on the shelf and through a batch craft', () => {
+  const t = new Trial(2, 72566, 'easy', 12)
+  const { s, a } = t
+  const ids = []
+  s.bank = 8
+  while (s.day < s.days) {
+    if (s.day === 11) t.next('walk', 'millinery')
+    else t.next()
+    const bird = s.crows.find((c) => c.id === 0)
+    if (!bird) continue
+    const body = { ...crowFall(s, bird, spot), ...spot }
+    s.crows = s.crows.filter((c) => c !== bird)
+    s.corpses.push(body)
+    t.advance(body.duration)
+    t.by('a', body)
+    t.ok('a', 'e')
+    assert.equal(a.hand?.kind, 'crowBody')
+    ids.push(a.hand!.id)
+    t.by('a', chest)
+    t.ok('a', 'e')
+    assert.equal(a.hand, null)
+  }
+  assert(ids.length >= 2)
+  assert.equal(new Set(ids).size, ids.length)
+  assert.deepEqual(
+    s.shelf.map((item) => item.id),
+    ids,
+  )
+  t.by('a', bench)
+  t.ok('a', 'craft', { choice: 'crowHat', qty: ids.length })
+  assert(!s.shelf.length)
+  const hats = s.dropped.filter((d) => d.item.kind === 'crowHat')
+  assert.deepEqual(
+    hats.map((d) => d.item.id),
+    ids,
+  )
+  assert(hats.every((d) => free(d, 0.35, s)))
+  assert(hats.every((d) => hats.every((other) => other === d || dist(d, other) > 0.67)))
+})
+
+test('the bear crown adds one slot, drops excess safely, and can pass to another elf', () => {
+  const t = new Trial()
+  const { s, a, b } = t
+  const bear = spawnEnemy(s, 'bear', spot)
+  strike(s, bear, bear.hp, a)
+  assert.equal(capacity(a, s), 5)
+  assert.equal(capacity(b, s), 4)
+  a.strongUntil = s.now + 8000
+  assert.equal(capacity(a, s), 9)
+  a.hand = { id: ++s.serial, kind: 'bundle', items: Array(9).fill('stick') }
+  const pos = { x: 0, z: 10 }
+  const item = { id: ++s.serial, kind: 'wolfHat' as const }
+  s.dropped.push({ ...pos, item, from: pos, at: s.now - 1000 })
+  t.by('a', pos)
+  t.ok('a', 'e')
+  assert.equal(wornHat(s, a), 'wolfHat')
+  assert.equal(capacity(a, s), 8)
+  assert.equal(a.hand.items.length, 8)
+  const surplus = s.dropped.find((d) => d.item.kind === 'bundle')!.item
+  assert(surplus.kind === 'bundle')
+  assert.deepEqual(surplus.items, ['stick'])
+  const crown = s.dropped.find((d) => d.item.kind === 'bearCrown')!
+  assert.notEqual(crown.item.id, bear.id)
+  t.advance(flightTime(crown))
+  t.by('b', crown, 0, 0.3)
+  t.ok('b', 'e')
+  assert.equal(wornHat(s, b), 'bearCrown')
+  assert.equal(capacity(b, s), 5)
+  assert(!s.dropped.includes(crown))
+  // Another bear replaces the crown with a new one. The old serial survives.
+  const second = spawnEnemy(s, 'bear', spot)
+  strike(s, second, second.hp, b)
+  assert.equal(s.dropped.find((d) => d.item.kind === 'bearCrown')?.item.id, crown.item.id)
+  assert.equal(capacity(b, s), 5)
+})
+
+for (const weapon of ['bow', 'shotgun'] as const)
+  test('the crow hat boosts ' + weapon + ' damage for the wearer at release', () => {
+    for (const shooter of [false, true]) {
+      const t = new Trial()
+      const { s, a, b } = t
+      const target = spawnEnemy(s, 'bear', { x: 0, z: 7 }, 20_000)
+      t.by('a', target, 0, 3)
+      t.by('b', a, 10, 0)
+      const id = ++s.serial
+      s.crowns[id] = { ...spot, at: s.now, yaw: 0, by: shooter ? a.id : b.id, kind: 'crowHat' }
+      a.hand = { id: ++s.serial, kind: weapon }
+      if (weapon === 'bow') {
+        t.ok('a', 'draw')
+        t.ok('a', 'loose', {}, 0, drawTime)
+        s.crowns[id].by = shooter ? b.id : a.id
+        t.advance(300)
+      } else t.ok('a', 'click')
+      const expected = weaponStats[weapon].damage * (shooter ? 1.25 : 1)
+      assert.equal(target.maxHp - target.hp, Math.round(expected))
+    }
+  })
 
 test('the workbench spends one bone per knife in hand, belt, helper and shelf order', () => {
   const t = new Trial()
@@ -185,11 +339,14 @@ test('the workbench spends one bone per knife in hand, belt, helper and shelf or
   assert.equal(t.send('a', 'craft', { choice }), 'Choose a design')
   t.by('a', bench)
   const stock = { ...s.stock }
+  assert.equal(t.send('a', 'craft', { choice }), 'Design not learned')
+  assert.equal(a.hand, hand)
+  s.owned.push('boneKnife')
   assert.equal(t.send('a', 'craft', { choice, qty: 4 }), 'Need 1 bone')
   t.by('b', bench, 0.9)
   assert.equal(t.send('a', 'craft', { choice, qty: 6 }), 'Need 2 bones')
   const ids = [hand, belt, shared, shelf].map((item) => item.id)
-  assert.deepEqual(benchSupplies(s, a).bones, ids)
+  assert.deepEqual(benchSupplies(s, a).extras.bone, ids)
   t.ok('a', 'craft', { choice, qty: 4 })
   assert.deepEqual(
     [a.hand, ...s.dropped.map((d) => d.item)],

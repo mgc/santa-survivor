@@ -1,6 +1,7 @@
 import { flight, launch, trace, embedTime, maxFlight, type ShotTarget } from './bow.ts'
 import { crowFall, crowPosition } from './crow-flight.ts'
 import { canButcher, carcassTarget, chopCarcass } from './carcasses.ts'
+import { awardCrown } from './headwear.ts'
 import { shotgun, spread } from './shotgun.ts'
 import { melee, quickBlade, recovery, swings, windup, combatNear, type Melee } from './duel.ts'
 import { bearing, clamp, dist, forward, type Vec } from './geometry.ts'
@@ -17,7 +18,9 @@ import type { Elf } from './player.ts'
 import {
   online,
   recordFall,
+  wornHat,
   type Barrel,
+  type Corpse,
   type Enemy,
   type Flash,
   type Grenade,
@@ -171,6 +174,7 @@ export function strike(
   automatic = false,
   cue?:
     { kind: 'counter' | 'cut' | 'chop'; weapon?: Melee } | { kind: 'glance' | 'teamSlap' | 'snow' },
+  coordinator = true,
 ) {
   if (!e.hp) return
   // Defenses buy rescue time and clear minions. Santa must be driven over
@@ -214,13 +218,10 @@ export function strike(
     }
   }
   if (!e.hp && e.kind !== 'santa') {
-    // The crown belongs to the finisher. Any elf can harvest the body later.
-    if (e.kind === 'bear' && by && s.players[by])
-      s.crowns[e.id] = { by, at: s.now, x, z, yaw: e.yaw }
     // Keep the new position reached by the normal obstacle-resolved push.
     // Reconstruct a side fall even if the final shot was head on.
     const lateral = Math.sin(bearing({ x, z }, from) - e.yaw)
-    recordFall(s, {
+    const body: Corpse = {
       ...(by ? { by } : {}),
       id: e.id,
       kind: e.kind,
@@ -231,7 +232,11 @@ export function strike(
       z: e.z,
       dx: e.x - x,
       dz: e.z - z,
-    })
+    }
+    recordFall(s, body)
+    // Guests show the fall immediately. Only the coordinator swaps the
+    // finisher's hat so simultaneous kills cannot knock off two hats.
+    if (body.kind === 'bear' && (coordinator || s.drill)) awardCrown(s, body)
   }
 }
 export const blastRadius = 4.45
@@ -496,7 +501,7 @@ export function beginSwing(s: World, p: Elf, k: Melee, now: number) {
   return m
 }
 
-export function fire(s: World, p: Elf, k: AttackItem) {
+export function fire(s: World, p: Elf, k: AttackItem, coordinator = true) {
   const cfg = weaponStats[k]
   if (s.now < readyAt(p, k)) return
   if (k === 'bow' && (!p.drawing || p.drawing.item !== p.hand?.id)) return
@@ -537,10 +542,14 @@ export function fire(s: World, p: Elf, k: AttackItem) {
   }
   const targets = shotTargets(s, p, k)
   const spray = k === 'shotgun' ? spread(s, p, targets) : undefined
+  const damage =
+    k === 'shotgun' && wornHat(s, p) === 'crowHat'
+      ? Math.round(cfg.damage * (1 + tune.crowShotGain))
+      : cfg.damage
   const push = quickBlade(k) ? 2 : k === 'shotgun' ? 1.4 : isToolWeapon(k) ? 0.6 : 0
   for (const q of targets) {
     if ('kind' in q) {
-      strike(s, q, cfg.damage, p, push)
+      strike(s, q, damage, p, push, false, undefined, coordinator)
     } else if ('cone' in q) {
       shakeCone(s, q, p)
     } else if ('crow' in q) {
@@ -587,10 +596,16 @@ export function contact(s: World, p: Elf, k: Melee, coordinator = true) {
       const base = q.kind === 'santa' ? (quickBlade(k) ? 12 : weaponStats[k].damage) : cfg.damage
       const amount = base + (open ? cfg.counter - cfg.damage : 0) + (heavy ? 12 : 0)
       q.recoil = Math.sin(bearing(q, p) - q.yaw) >= 0 ? -1 : 1
-      strike(s, q, amount, p, stagger ? (heavy ? 0.85 : 1.35) : 0, false, {
-        kind: open ? 'counter' : isToolWeapon(k) ? 'chop' : 'cut',
-        weapon: k,
-      })
+      strike(
+        s,
+        q,
+        amount,
+        p,
+        stagger ? (heavy ? 0.85 : 1.35) : 0,
+        false,
+        { kind: open ? 'counter' : isToolWeapon(k) ? 'chop' : 'cut', weapon: k },
+        coordinator,
+      )
       q.opening = 0
       m.hit = s.now
     } else if ('hp' in q) cutElf(s, q, Math.ceil(weaponStats[k].damage * 0.45), p, k)
@@ -640,7 +655,8 @@ export function advanceArrows(s: World, times: Map<number, number>) {
       }
       const hp = q.hp
       const base = q.kind === 'santa' ? weaponStats.shotgun.damage : weaponStats.bow.damage
-      strike(s, q, Math.round(base * strength), source, a.power < 0.35 ? 0 : 1.85 * a.power ** 2)
+      const shot = Math.round(base * strength * (a.crowBoost ? 1 + tune.crowShotGain : 1))
+      strike(s, q, shot, source, a.power < 0.35 ? 0 : 1.85 * a.power ** 2)
       damage = hp - q.hp
     } else if (q && 'cone' in q) {
       shakeCone(s, q, source)

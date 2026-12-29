@@ -9,10 +9,11 @@ import {
   seatCrew,
   type Load,
 } from '../game/cannon-body.ts'
-import { ingredientIds, isAnimalDrop, type Ingredient } from '../game/items.ts'
+import { ingredientIds, isAnimalDrop, isHat, type Ingredient } from '../game/items.ts'
 import { continueFromLobby, newElf, pin, stopAt, type Elf } from '../game/player.ts'
 import { icePose, type IceHole } from '../game/ice.ts'
-import type { Enemy, World } from '../game/world.ts'
+import type { Corpse, Enemy, World } from '../game/world.ts'
+import { awardCrown } from '../game/headwear.ts'
 import type { Shift } from '../game/shift.ts'
 import { match, toysOutsideMill } from '../game/orders.ts'
 import { strike } from '../game/damage.ts'
@@ -41,6 +42,7 @@ function member({
   jamAt,
   drinkAt,
   drink,
+  tryOn,
   swiftUntil,
   jumpUntil,
   strongUntil,
@@ -65,6 +67,7 @@ function member({
     jamAt,
     drinkAt,
     drink,
+    tryOn,
     swiftUntil,
     jumpUntil,
     strongUntil,
@@ -349,7 +352,7 @@ export class Projection {
   private stock!: World['stock']
   private remaining!: World['patches']
   private health!: Map<number, number>
-  private jointKills = new Map<number, Enemy>()
+  private pendingKills = new Map<number, Enemy | Corpse>()
   private owners!: Record<string, string>
   private calendar!: GameDoc['calendar']
   remember(game: Shift, world = plain(shared(game.s)), encoded = '') {
@@ -367,17 +370,19 @@ export class Projection {
   changes(game: Shift): Edit[] {
     const s = game.s,
       edits: Edit[] = []
-    // Two individually nonlethal hits can kill an animal only when the damage
-    // counters merge. Finish it at the coordinator's last known position.
+    // Merged nonlethal hits need a final strike. A guest's lethal hit
+    // already recorded the fall, so only the crown transfer remains.
     if (game.coordinator && s.round === this.previous.round)
-      for (const [id, animal] of this.jointKills) {
-        const source = { x: animal.x, z: animal.z, owner: animal.hitBy }
-        strike(s, animal, animal.hp, source)
+      for (const [id, animal] of this.pendingKills) {
+        if ('hp' in animal) {
+          const source = { x: animal.x, z: animal.z, owner: animal.hitBy }
+          strike(s, animal, animal.hp, source)
+        } else awardCrown(s, animal)
         edits.push((doc) => {
           doc.enemies[id].felled = true
         })
       }
-    this.jointKills.clear()
+    if (game.coordinator || s.round !== this.previous.round) this.pendingKills.clear()
     const draft = shared(s)
     const fresh = draft.round !== this.previous.round
     for (const p of Object.values(draft.players)) {
@@ -533,16 +538,21 @@ export class Projection {
           edits.push((doc) => {
             doc.enemies[e.id] = creature(e)
           })
-        else if (hp > e.hp)
+        else if (hp > e.hp) {
+          const fall = !e.hp && e.kind === 'bear' && !game.coordinator && next.corpses['bear:' + e.id]
+          // Keep the claim locally too in case this guest takes over the room.
+          if (fall && fall.kind === 'bear') this.pendingKills.set(e.id, fall)
           edits.push((doc) => {
             const entry = doc.enemies[e.id]
             entry.damage.increment(hp - e.hp)
+            if (fall) return
             if ((e.kind === 'wolf' || e.kind === 'bear') && !e.hp) entry.felled = true
             else if (e.kind === 'bear') {
               if (!entry.hits) entry.hits = {}
               entry.hits[e.hitBy ?? ''] = e.hitAt
             }
           })
+        }
       }
     s.enemies = s.enemies.filter((e) => e.hp > 0)
     this.remember(game, next, encoded)
@@ -586,6 +596,7 @@ export class Projection {
       // Rooms saved before fountains have no drink timestamp.
       q.drinkAt ??= 0
       q.drink ??= null
+      q.tryOn ??= null
       const prev = s.players[q.id],
         p = (!freshCrew && prev) || newElf(q.i, q.id, w.day)
       if (startingShift) continueFromLobby(p, prev)
@@ -643,12 +654,14 @@ export class Projection {
       players[q.id] = p
     }
     const enemies: Enemy[] = []
-    if (reset) this.jointKills.clear()
+    if (reset) this.pendingKills.clear()
     for (const { id, kind, maxHp, damage, felled, hits, spawn } of Object.values(doc.enemies)) {
       const hp = Math.max(kind === 'santa' ? w.retreat : 0, maxHp - damage.value)
       const prev = s.enemies.find((e) => e.id === id)
       if (!hp) {
-        if (felled) this.jointKills.delete(id)
+        const fall = kind === 'bear' && w.corpses?.['bear:' + id]
+        if (felled) this.pendingKills.delete(id)
+        else if (fall && fall.kind === 'bear') this.pendingKills.set(id, fall)
         else if (
           !reset &&
           game.coordinator &&
@@ -658,7 +671,7 @@ export class Projection {
           const last = Object.entries(hits ?? {}).sort(
             ([a, x], [b, y]) => y - x || a.localeCompare(b),
           )[0]
-          this.jointKills.set(id, { ...prev, hitBy: last?.[0] || undefined })
+          this.pendingKills.set(id, { ...prev, hitBy: last?.[0] || undefined })
         }
         continue
       }
@@ -776,7 +789,7 @@ export class Projection {
     for (const p of patches) if (p.item === 'wood' && p.tool) s.patches[p.id] ??= p.capacity
     this.excessDrops = []
     // A cut and its meal, a snowball and its cone, or a bone and its knife
-    // share one serial. A worn wolfskin also claims its loose drop's serial.
+    // share one serial. A worn hat also claims its loose drop's serial.
     const tracked = (d: World['dropped'][number]) =>
       isAnimalDrop(d.item) ||
       d.item.kind === 'boneKnife' ||
@@ -788,7 +801,7 @@ export class Projection {
       s.dropped = w.dropped.filter((d, i) => {
         const id = d.item.id
         if (tracked(d)) {
-          const worn = d.item.kind === 'wolfHat' && s.crowns[id]
+          const worn = isHat(d.item.kind) && s.crowns[id]
           if (!worn && !claimed.has(id) && !doc.owners[id]) {
             claimed.add(id)
             return true
