@@ -172,9 +172,9 @@ const report = {
     daySeconds: tune.duration / 1000,
     duskSeconds: tune.duskStart / 1000,
     campaigns:
-      'A hauler and a toy maker use ordinary game inputs from spawn. A third elf joins for branches, fruit and wisps, and a fourth can split large logging orders. The crew votes together. No sled, direct item grants or tool boosts. Idle time still runs to the fixed bell. A vote takes 90 simulated seconds after the tally.',
+      'A hauler and a toy maker use ordinary game inputs from spawn. A third elf joins for branches, fruit and wisps. An available third or fourth elf can split large logging orders. The crew votes together. No sled, direct item grants or tool boosts. Time runs to the bell and the crew clears any remaining enemies. A vote takes 90 simulated seconds after the tally.',
     challenges:
-      'Medium and Hard repeat all five crew sizes and six strategies from Easy. The courier sets out 24 seconds before dusk and waits for first glow at the Fen. Same six build histories for the order stress test and empty hands for the siege.',
+      'Medium and Hard repeat all five crew sizes and six strategies from Easy. The courier sets out 24 seconds before dusk and waits for first glow at the Fen. The crew regroups after work to defend the yard. On Hard idle elves also guard the courier between jobs, dodge bites, revive teammates and recover dropped parcels. The siege starts with empty hands.',
     waiting:
       'Mill waiting records seconds with pending work and no running job, including waits for dusk and a full chute.',
     recovery:
