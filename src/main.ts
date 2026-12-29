@@ -990,11 +990,7 @@ function frame(time: number) {
   // The preview is a camera reference only. Reveal the actual seat first.
   const active = art.update(view, people, now, dt, camera, hud.guide, !!preview)
   if (active) art.render(active, camera)
-  if (s.phase === 'waiting' && !preview && !s.drill) {
-    if (!openDialog() && !hud.modal && !local.ready && editor.show(local, art.models, true))
-      menuChanged()
-    editor.draw(time, dt)
-  }
+  if (s.phase === 'waiting' && !preview && !s.drill) editor.draw(time, dt)
   // Reveal the yard behind the controls after its first complete frame.
   if (canvas.hidden) {
     canvas.hidden = false

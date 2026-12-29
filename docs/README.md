@@ -35,7 +35,7 @@ Phones and tablets show the [trailer](https://youtu.be/dSHm_2kt-Ys) without down
 3. Choose a team difficulty. Everyone sees the same setting and keeps their ready mark when it changes. Easy is the default for each new game.
 4. If you’re on your own, click **Start** and then **Continue**. Friends can join later. With two to ten elves, click **Ready up**. The last player clicks **Ready & start**.
 
-**Your elf** opens on your first visit to the lobby. Pick a look and a display name, then choose **Save elf**. Use the pencil beside **You** to edit later. This browser remembers your elf and shares it each time you connect.
+To customize your elf, click the pencil beside **You** in the lobby. Pick a look and a display name, then choose **Save elf**. This browser remembers your elf and shares it each time you connect.
 
 **Play in the snow** as soon as you join. Walk with **WASD**, jump with **Space** and slap with **F**. The camera stays on the lineup until the shift starts. You can click in the yard to focus the game safely. A lobby slap costs the other elf **5 HP**. Tap again for another swing every **0.3 seconds**. Fallen elves can crawl and ready up. Everyone starts day one where they are, with full health. On a controller, use the left stick to walk, **RB** to slap and **Y** to ready up while roaming. Use the D-pad and **A** to select lobby buttons.
 

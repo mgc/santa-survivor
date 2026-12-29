@@ -33,7 +33,6 @@ export function elfEditor(saved: (profile: Profile, stored: boolean) => void) {
   let portrait: ReturnType<typeof elfPortrait> | undefined
   let draft: Profile
   let automatic = true
-  let offered = false
   input.maxLength = nameLimit
 
   const controls = traits.map((trait, i) => {
@@ -105,12 +104,8 @@ export function elfEditor(saved: (profile: Profile, stored: boolean) => void) {
   }
   return {
     dialog,
-    show(player: Elf, models: Models, firstVisit = false) {
-      if (firstVisit && offered) return false
-      offered = true
-      const current = player.profile ?? savedElf()
-      if (firstVisit && current) return false
-      draft = { ...(current ?? defaults[player.i]) }
+    show(player: Elf, models: Models) {
+      draft = { ...(player.profile ?? savedElf() ?? defaults[player.i]) }
       automatic = draft.name === names[draft.color]
       input.value = draft.name
       input.removeAttribute('aria-invalid')
@@ -119,7 +114,6 @@ export function elfEditor(saved: (profile: Profile, stored: boolean) => void) {
       dialog.showModal()
       portrait ??= elfPortrait(el('#elf-portrait'), models)
       portrait.reset()
-      return true
     },
     draw(time: number, dt: number) {
       if (dialog.open) portrait?.draw(draft, time, dt)
