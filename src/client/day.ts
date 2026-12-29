@@ -51,6 +51,7 @@ import {
   papers,
   isFood,
   type Food,
+  type Item,
   products,
   tools,
   weapons,
@@ -648,8 +649,7 @@ function prompt(s: World, p: Elf, q: Target, paper: Finish, now: number, freeLoo
   }
   if (q.sled) {
     const link = q.kind === 'horse'
-    const actions =
-      link && nearestSled(s, p) !== q.sled ? [] : sledControls(s, p, q.sled, freeLook)
+    const actions = link && nearestSled(s, p) !== q.sled ? [] : sledControls(s, p, q.sled, freeLook)
     if (!q.blocked) actions.unshift(key('E', escapeText(q.label)))
     // An empty sled's fallback label already lists G/V. On a loaded
     // sled, E and the relevant driving controls belong together too.
@@ -974,24 +974,38 @@ export function dayView(camera: ChaseCamera, paper: { readonly current: Finish }
     node.style.setProperty('--turn', angle.toFixed(3) + 'rad')
     put(node, innerWidth * (0.5 + x * scale * 0.46), innerHeight * (0.5 + y * scale * 0.4))
   }
-  function droppedGear(s: World, p: Elf, guide?: Guide) {
+  function droppedGear(s: World, p: Elf, load?: Load, guide?: Guide) {
     // Reuse the same forward half-circle and edge arrows as teammates.
     // Prioritize gear in the middle of the view when the yard is busy.
-    const candidates = []
-    for (const drop of s.dropped) {
-      if (!markedGear.has(drop.item.kind) || indoors(p) !== indoors(drop)) continue
-      if (s.now < drop.at + flightTime(drop) || (guide && dist(guide, drop) < 0.1)) continue
-      const range = dist(p, drop)
-      if (range <= tune.reach.drop) continue
-      const angle = Math.abs(diff(bearing(p, drop), p.yaw + camera.freeLook.yaw))
-      if (angle > Math.PI / 2) continue
-      candidates.push({ drop, range, angle })
+    const candidates: { pos: Vec; item: Item; range: number; angle: number }[] = []
+    function mark(pos: Vec, item: Item) {
+      if (indoors(p) !== indoors(pos) || (guide && dist(guide, pos) < 0.1)) return
+      const range = dist(p, pos)
+      if (range <= (item.kind === 'saw' ? 2.8 : tune.reach.drop)) return
+      const angle = Math.abs(diff(bearing(p, pos), p.yaw + camera.freeLook.yaw))
+      if (angle <= Math.PI / 2) candidates.push({ pos, item, range, angle })
     }
+    for (const drop of s.dropped) {
+      if (markedGear.has(drop.item.kind) && s.now >= drop.at + flightTime(drop))
+        mark(drop, drop.item)
+    }
+    // Two-handled saws stay in the world when set down. A partner
+    // waiting at one handle gets a separate, time-sensitive cue.
+    if (!load && !indoors(p))
+      for (const id in s.saws) {
+        const saw = s.saws[id]
+        if (saw.liftedAt !== null) continue
+        if (!Object.keys(saw.grips).length) mark(saw.motion, { kind: 'saw', id: saw.id })
+        else {
+          const d = dist(saw.motion, p)
+          if (d > 2.8 && d < 20) tag(saw.motion, 1.1, icon('saw') + ' Lift now!')
+        }
+      }
     candidates.sort((a, b) => a.angle - b.angle || a.range - b.range)
-    for (const { drop, range } of candidates.slice(0, 3)) {
-      const name = drop.item.kind === 'cane' ? 'Candy cane' : itemName(drop.item)
-      const title = icon(itemIcon(drop.item)) + name + ' · ' + Math.ceil(range) + ' m'
-      if (!tag(drop, 0.96, title, 'gear')) direction(p, drop, title, 'gear')
+    for (const { pos, item, range } of candidates.slice(0, 3)) {
+      const name = item.kind === 'cane' ? 'Candy cane' : itemName(item)
+      const title = icon(itemIcon(item)) + name + ' · ' + Math.ceil(range) + ' m'
+      if (!tag(pos, 0.96, title, 'gear')) direction(p, pos, title, 'gear')
     }
   }
   function labels(s: World, p: Elf, others: Elf[], risk?: Set<string>, guide?: Guide) {
@@ -1036,18 +1050,6 @@ export function dayView(camera: ChaseCamera, paper: { readonly current: Finish }
       const d = dist(s.cannon.motion, p)
       if (d > 3.8 && d < 21) tag(s.cannon.motion, 3.02, icon('cannon') + ' Cannon')
     }
-    if (!load && !indoors(p))
-      for (const id in s.saws) {
-        const saw = s.saws[id]
-        if (saw.liftedAt !== null) continue
-        const d = dist(saw.motion, p)
-        if (d > 2.8 && d < 20)
-          tag(
-            saw.motion,
-            1.1,
-            icon('saw') + (Object.keys(saw.grips).length ? ' Lift now!' : ' Two-handled saw'),
-          )
-      }
     const h = s.horse
     if (h && h.tamedAt !== null && !p.horse && !indoors(p)) {
       const d = dist(p, h.motion)
@@ -1146,7 +1148,7 @@ export function dayView(camera: ChaseCamera, paper: { readonly current: Finish }
         tag(meat, 0.85, icon(kind) + gearNames[kind], 'defense')
       }
     }
-    droppedGear(s, p, guide)
+    droppedGear(s, p, load, guide)
     for (let j = used; j < entries.length; j++) entries[j].hidden = true
     const waiting =
       !p.hp &&

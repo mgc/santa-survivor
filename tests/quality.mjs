@@ -7,6 +7,7 @@ import { elevation } from '../src/game/terrain.ts'
 import { bench, coneTargets, oreVeins, patches } from '../src/game/yard.ts'
 import { tune } from '../src/game/rules.ts'
 import { spawnEnemy } from '../src/game/combat.ts'
+import { newSaw } from '../src/game/cannon-body.ts'
 import { guardDelay } from '../src/game/duel.ts'
 import { placement } from '../src/game/inventory.ts'
 import { diff, dist } from '../src/game/geometry.ts'
@@ -156,11 +157,13 @@ try {
   room.change((s, [, elf]) => {
     elf.hand = null
     s.dropped = []
+    const saw = newSaw(++s.serial, { x: -28, z: 7, yaw: 0 })
+    s.saws[saw.id] = saw
     for (const [kind, x, z] of [
       ['axe', -2, 4],
       ['bow', 17, 13],
       ['sword', 0, 19],
-      ['saw', 161, 2],
+      ['pickaxe', 161, 2],
       ['trap', 0, 5],
       ['handJam', 3, 4],
     ]) {
@@ -171,7 +174,8 @@ try {
   await look(guest, 0, Math.round((pitch - neutralAngle) / 0.003))
   await shown('#labels .gear:not(.bearing)', 'Axe · 11 m')
   await shown('#labels .gear.bearing', 'Bow')
-  assert.equal(await page.locator('#labels .gear:visible').count(), 2)
+  await shown('#labels .gear.bearing.left', 'Two-handled saw · 29 m')
+  assert.equal(await page.locator('#labels .gear:visible').count(), 3)
   await shot(guest, 'dropped-gear')
   await look(guest, Math.PI)
   await shown('#labels .gear', 'Sword')
@@ -187,6 +191,7 @@ try {
   room.pose(1, 0, 13.4)
   room.change((s, [red, blue]) => {
     s.dropped = []
+    s.saws = {}
     red.hand = { id: ++s.serial, kind: 'cane' }
     red.face = Math.PI / 2
     blue.hand = null
