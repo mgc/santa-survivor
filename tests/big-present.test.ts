@@ -7,7 +7,15 @@ import { beforeStep, MotionStream } from '../src/coop/motion.ts'
 import { createDoc, Projection } from '../src/coop/state.ts'
 import { deliveryRadius } from '../src/game/big-present.ts'
 import { spawnEnemy } from '../src/game/combat.ts'
-import { station, carried, newCannon, type BigPresent } from '../src/game/cannon-body.ts'
+import {
+  station,
+  carried,
+  deliverySlots,
+  newCannon,
+  offset,
+  presentDepth,
+  type BigPresent,
+} from '../src/game/cannon-body.ts'
 import { bearing, dist, forward } from '../src/game/geometry.ts'
 import { latestPaper, designs } from '../src/game/designs.ts'
 import { target } from '../src/game/interaction.ts'
@@ -236,6 +244,28 @@ test('the whole bench-to-tree route is clear, four staged toys fill current orde
   assert.equal(s.tally?.earned, 15)
   assert.equal(s.score, 15)
   assert.equal(s.bank, 15)
+})
+
+test('a delivered box blocks its own spot at the fir until collection', () => {
+  const { t, s, box } = start()
+  assert.ok(stage(s, { kind: 'car', id: ++s.serial, wrap: 'basic' }))
+  Object.assign(box.motion, { x: tree.x - deliveryRadius + 0.05, z: tree.z })
+  fill(t, box)
+  lift(t, box)
+  walk(t, 1)
+  assert.equal(s.delivered, 5)
+
+  function approach(index: number) {
+    const slot = deliverySlots[index]
+    t.settings('b', 'bench')
+    t.by('a', offset(slot, 0, -2), 0, 0)
+    walk(t, 18, slot.yaw)
+    return dist(t.a, tree) - dist(slot, tree)
+  }
+  assert.ok(Math.abs(approach(0) - (presentDepth + tune.radius)) < 0.001)
+  assert.ok(approach(1) < 0, 'four packed toys occupy only one spot')
+  t.next()
+  assert.ok(approach(0) < 0, 'the spot opens again after collection')
 })
 
 test('a partial load cannot score, and the bell parks a full one until both elves lift again', () => {

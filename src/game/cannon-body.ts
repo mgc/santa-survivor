@@ -4,6 +4,7 @@ import type { Toy } from './items.ts'
 import type { Elf } from './player.ts'
 import { elevation } from './terrain.ts'
 import type { World } from './world.ts'
+import { tree } from './yard.ts'
 
 export type Mount = Vec & { yaw: number }
 export type Shot = {
@@ -74,6 +75,25 @@ export const presentSlots = [1, 4] as const
 export const sawSlots = presentSlots
 export const presentCapacity = 4
 export const presentDepth = 0.85 // half the length along the travel axis
+
+// Leave 10 cm beyond the normal parcels. Start on the Workbench side
+// and skip the porch post and east fence. Each box faces the trunk.
+const outerRadius = 2.55 + 0.1 + presentDepth
+export const deliverySlots = [-70, -23, 24, 71, 155, 202].map((degrees) => {
+  const angle = (degrees * Math.PI) / 180
+  return {
+    x: tree.x + outerRadius * Math.sin(angle),
+    z: tree.z + outerRadius * Math.cos(angle),
+    yaw: -angle,
+  }
+})
+
+export function deliveredPresentIds(s: World) {
+  const ids = new Set<number>()
+  for (const toy of s.parked) if (toy.present) ids.add(toy.present)
+  return ids
+}
+
 export function carried(s: World | undefined, id: string) {
   if (!s) return
   if (s.cannon?.grips[id]) return s.cannon
@@ -192,6 +212,10 @@ export function outsideCannon(p: Vec, m: Mount, radius: number, length = halfLen
 export function outsideLoads(s: World, p: Vec, radius: number) {
   if (s.cannon) outsideCannon(p, s.cannon.motion, radius)
   for (const k in s.presents) outsideCannon(p, s.presents[k].motion, radius, presentDepth)
+  if (!s.parked.length || dist(p, tree) > outerRadius + halfWidth + presentDepth + radius) return
+  // Extra boxes stack on the same six footprints.
+  const count = Math.min(deliveredPresentIds(s).size, deliverySlots.length)
+  for (let i = 0; i < count; i++) outsideCannon(p, deliverySlots[i], radius, presentDepth)
 }
 
 export function loadInWay(s: World, p: Vec, radius: number, except?: Load) {

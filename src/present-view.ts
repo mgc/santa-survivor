@@ -3,6 +3,8 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {
   bedding,
+  deliveredPresentIds,
+  deliverySlots,
   halfWidth,
   liftAmount,
   liftHeight,
@@ -13,7 +15,6 @@ import {
 } from './game/cannon-body.ts'
 import { presentTarget } from './game/big-present.ts'
 import { clamp, diff } from './game/geometry.ts'
-import { tree } from './game/yard.ts'
 import { snowHeight } from './snow.ts'
 import { glow, type Models } from './models.ts'
 import type { Handhold } from './cannon-view.ts'
@@ -30,16 +31,7 @@ const honey = 0xffb631,
 const w = halfWidth - 0.055,
   d = presentDepth - 0.055
 
-// Normal parcels reach about 2.55 m from the trunk, including their tags.
-// Leave 10 cm of snow between them and the inside face of each big box.
-// Start on the Workbench side and skip the porch post and east fence.
-const outerRing = [-70, -23, 24, 71, 155, 202].map((degrees) => {
-  const yaw = T.MathUtils.degToRad(degrees)
-  const radius = 2.55 + 0.1 + presentDepth
-  const x = tree.x + radius * Math.sin(yaw)
-  const z = tree.z + radius * Math.cos(yaw)
-  return { x, y: snowHeight(x, z) + 0.02, z, yaw }
-})
+const outerRing = deliverySlots.map((slot) => ({ ...slot, y: snowHeight(slot.x, slot.z) + 0.02 }))
 
 // Two shared meshes. Keep the printed sprigs matte and the satin bands
 // reflective under the same lanterns and winter sky as the workshop.
@@ -257,9 +249,8 @@ export function presentView(scene: T.Scene, models: Models) {
         }
       }
       // Keep a single red gift at the fir for each group of four serials.
-      const parked = new Set(s.parked.flatMap((t) => (t.present ? [t.present] : [])))
       let i = 0
-      for (const id of parked) {
+      for (const id of deliveredPresentIds(s)) {
         const fresh = !boxes.has(id)
         const b = view(id)
         const slot = outerRing[i % outerRing.length]
@@ -275,7 +266,7 @@ export function presentView(scene: T.Scene, models: Models) {
           b.fallSpeed += 9.8 * dt
           p.y = Math.max(y, p.y - b.fallSpeed * dt)
         } else p.y = y
-        root.rotation.set(0, root.rotation.y + diff(slot.yaw, root.rotation.y) * f, 0)
+        root.rotation.set(0, root.rotation.y + diff(-slot.yaw, root.rotation.y) * f, 0)
         lid.visible = true
         lid.position.y = lid.rotation.z = 0
         for (const h of b.handles) h.loop.visible = false
