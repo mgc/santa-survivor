@@ -542,7 +542,7 @@ function controls(s: World) {
     '</span></div>'
   const sawControls = row(
     'E',
-    'Lift a saw together. Stop and alternate A/D, both tapping the same direction in sync.',
+    'Lift a saw together. Stop, then both tap A/D in sync, alternating sides.',
   )
   const settings =
     '<button data-sound>' +
