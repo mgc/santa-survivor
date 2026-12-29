@@ -148,6 +148,21 @@ test('difficulty scales the opening cars and every crew also owes one train and 
   }
 })
 
+test('solo gets the full opening quota without needing a partner to reach a cone', () => {
+  for (const difficulty of difficulties) {
+    for (const seed of [17, 301, 72566]) {
+      const t = new Trial(1, seed, difficulty)
+      t.ok('a', 'solo')
+      const { s } = t
+      const { car, train, bird } = demand(s.orders)
+      assert.equal(s.dayCrew, 1)
+      assert.equal(car + train, goalSize(1, 1, difficulty))
+      assert.equal(bird, 0)
+      assert(budget(s, []).ok)
+    }
+  }
+})
+
 test('day two previews and orders add two toys for pairs and three for larger crews', () => {
   const targets = [
     [4, 6, 7],
@@ -286,8 +301,9 @@ test('dusk leaves Easy quiet but sends staggered wolves through the gates to a w
 })
 
 test('Hard sends one hunter per three dawn seats through each gate, in staggered waves', () => {
-  for (let crew = 2; crew <= 10; crew++) {
+  for (let crew = 1; crew <= 10; crew++) {
     const t = new Trial(crew, 17, 'hard')
+    if (crew === 1) t.ok('a', 'solo')
     const { s } = t
     const count = Math.ceil(crew / 3)
     if (crew < 10) t.game.join('late', s.now)
