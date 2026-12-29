@@ -232,6 +232,8 @@ Swing again to keep cutting or mining. **E** picks up a landed piece. Anyone can
 
 With empty hands, take the last load off away from the workshop or unload straight into the chest nearby. Gear that cannot fit on the shelf stays aboard. Raw materials still unload.
 
+**Horse and sled.** From day three, offer a berry to the horse at Holly Hollow with **E**. Push a sled behind the tame horse and press **E** at the handles or beside the gap to hitch. The front horse rider steers. Both seats on the sled stay available for passengers. The horse waits with the load when the riders get off. Press **E** on foot beside the ropes to unhitch.
+
 ### Dusk is playable
 
 At one minute remaining, the fen lights up and predators enter the valley. **M** shows the map, supplies and orders. When a wisp is missing the guide can send a courier out before dusk. Collected wisps can be saved. Unpicked lights disappear at the bell. Even with a lit star the crew can risk an encounter for another haul.
@@ -296,6 +298,7 @@ Follow the lines from the center of the snowflake. Each node opens the next choi
 | Bow | 10 | Sharpened candy cane | 2 sticks + 1 wood |
 | Shotgun | 24 | Sword | 2 wood + 3 ore |
 | Grenade | 9 | Bow and Pickaxe | 1 icicle + 1 ore |
+| Explosive barrel | 24 | Sharpened candy cane and Pickaxe | 8 sticks + 2 ore |
 | Barricade | 1 | — | 1 wood + 1 stick |
 | Trap | 4 | Barricade | 2 sticks + 1 stone |
 | Turret | 26 | Barricade and Pickaxe | 2 wood + 2 ore |
@@ -335,7 +338,7 @@ Read the eyes, shoulders, jaws and raised weapons. Bites, tin guard swings and c
 - **Right-click** with a melee weapon near danger to guard for 0.9 seconds. Face a ground attacker. Guard just before contact to parry and open a counterattack. A later impact into an existing guard deals reduced damage. An overhead guard can deflect a crow from any direction.
 - **Shift** dodges along the movement direction or backwards from rest. Dodge and guard require nearby danger and footing on the ground. Watch for the next attack during recovery.
 - **Bow** shots follow the sight and drop with distance. Hold left mouse or **C** to draw, then release to fire. The gold ring marks full power after 1.5 seconds. A short draw is slower and hits more softly. Right-click to lower the bow. Arrows stay in the snow or your target for 30 seconds. The **shotgun** hits a short spread. A **grenade** is single-use, arcs toward the preview and bursts into fire and fragments on landing. Cover matters. Weapons and blasts can wound friends. Watch for the amber warning when aiming through a teammate.
-- **Barrels** start in two pairs, one in the yard and one at Split Crown. Carry and reposition an unlit barrel with **E**. A hit, shot, enemy strike or nearby explosion lights a 2.2-second fuse. A moving sled ramming a barrel detonates it immediately. Keep this a discovery in play.
+- **Barrels** start in two pairs, one in the yard and one at Split Crown. Unlock Explosive barrel under Weapons to make more at the Workbench. Carry and reposition an unlit barrel with **E**. A hit, shot, enemy strike or nearby explosion lights a 2.2-second fuse. A moving sled ramming a barrel detonates it immediately. Keep this a discovery in play.
 
 ## Christmas Eve
 
@@ -376,6 +379,7 @@ Open **Controls** with **H** and use the **Input** dropdown to choose **WASD**, 
 | Swap a belt slot with the hand | 1, 2, 3 | Num 7, 8, 9 |
 | Slap, lift or lower, snatch | F, Q, R | Num +, Num −, Right arrow |
 | Push or release sled, ride or dismount | G, V | Num /, Num * |
+| Hitch or unhitch the sled at the horse | E | Num 6 |
 | Grab or release a cannon rope, fire from behind | E | Num 6 |
 | Set the cannon down for everyone | X | Decimal |
 | Use a tool, attack or help at a station | Left click or C | Same or Left arrow |

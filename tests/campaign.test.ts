@@ -644,6 +644,8 @@ test('snowflake branches require their inner node and can be undone only from th
     ['barricade', 'turret', 'pickaxe'],
     ['cane', 'sword', 'pickaxe'],
     ['cane', 'bow'],
+    ['cane', 'barrel', 'pickaxe'],
+    ['pickaxe', 'barrel', 'cane'],
     ['sword', 'shotgun', 'cane', 'pickaxe'],
     ['bow', 'grenade', 'cane', 'pickaxe'],
     ['pickaxe', 'scissors'],
@@ -862,7 +864,7 @@ test('all upgrades cost their listed price regardless of purchase order or refun
     { s } = t
   t.bell()
   t.reveal()
-  assert.equal(treeCost(), 184)
+  assert.equal(treeCost(), 208)
   s.bank = treeCost()
   const sequence: Design[] = [
     'pickaxe',

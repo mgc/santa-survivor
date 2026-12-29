@@ -32,7 +32,7 @@ import { hurry, collectFold, emerging, fold, takeToy } from './machine.ts'
 import { harvestDrop, preparePickup } from './drops.ts'
 import { takeBarrel, store, deposit, place, placement, flightTime } from './inventory.ts'
 import { stage } from './orders.ts'
-import { capacity, markUse, pickupCue, trapped, type Action, type Elf } from './player.ts'
+import { capacity, markUse, pickupCue, trapped, type Action, type Elf, type HorseUse } from './player.ts'
 import { tune } from './rules.ts'
 import {
   live,
@@ -87,7 +87,7 @@ export type Target = {
     | 'present'
     | 'cannon'
     | 'horse'
-  action?: 'tame' | 'ride' | 'dismount'
+  action?: HorseUse
   pos: Vec
   label: string
   menu?: Station
@@ -286,7 +286,9 @@ function sledTarget(s: World, p: Elf, v: Sled): Target {
       ? 'V · Dismount'
       : p.y
         ? 'Stand on the ground'
-        : [!v.pusher && 'G · Push', v.riders.length < 2 && 'V · Ride'].filter(Boolean).join('   ')
+        : [!v.pusher && !v.hitched && 'G · Push', v.riders.length < 2 && 'V · Ride']
+            .filter(Boolean)
+            .join('   ')
   return { ...q, label: 'Sled', blocked: controls || 'Sled in use' }
 }
 function cargo(s: World, p: Elf, v: Sled) {
@@ -473,6 +475,14 @@ function crossThreshold(p: Elf, s: World) {
   p.useCue = 'door'
 }
 
+// E toggles the hitch and also mounts a newly tamed horse. Remember the
+// displayed action before a teammate can change it in the next worker tick.
+export function horsePress(s: World, id: string, yaw: number) {
+  if (!s.horse || !s.players[id]) return
+  const q = target({ ...s.players[id], yaw }, s)
+  if (q?.action) return { horseUse: q.action, id: q.sled?.id }
+}
+
 // Preview and action share one selector. The worker checks again against
 // its latest hands, inventory and phase when the player acts.
 export function target(p: Elf, s: World): Target | undefined {
@@ -508,6 +518,7 @@ export function target(p: Elf, s: World): Target | undefined {
     if (patient) return { kind: 'heal', pos: patient, elf: patient, label: 'Heal ' + patient.name }
   }
   const horse = horseTarget(s, p)
+  if (horse?.action === 'hitch' || horse?.action === 'unhitch') return horse
   let other = nearbyTarget(p, s, cannon)
   const present = presentTarget(s, p)
   if (present) {
@@ -769,7 +780,7 @@ export function use(
       if (action.id !== p.hand?.id || !recipient || action.choice !== recipient.id) return
     }
   }
-  if (q.kind === 'horse' && q.action) return requestHorse(s, p, q.action, coordinator)
+  if (q.kind === 'horse' && q.action) return requestHorse(s, p, q.action, coordinator, q.sled?.id)
   if (q.present)
     return requestPresent(
       s,

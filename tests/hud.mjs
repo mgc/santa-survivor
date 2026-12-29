@@ -290,6 +290,7 @@ try {
   await text('#modal', 'Shifts last 5 minutes')
   await text('#modal', '01:00 left')
   await text('#modal', 'pinecones with E')
+  await text('#modal', 'hitches it to a horse')
   await text('#modal', 'Make an axe at the Workbench')
   await text('#modal', 'If everyone falls, the game ends')
   await text('[data-close] kbd', 'X')
@@ -593,9 +594,13 @@ try {
   await shot('price')
   await click('[data-undo="trap"]')
   await text('#team-points', '39 team points')
-  mark(
-    'A late design keeps its listed cost and refunds the exact points',
-  )
+  await buy('barrel')
+  await text('#plan', '8 sticks + 2 ore per unit')
+  await text('#team-points', '15 team points')
+  await shot('barrel')
+  await click('[data-undo="barrel"]')
+  await text('#team-points', '39 team points')
+  mark('A late design keeps its listed cost and refunds the exact points')
   await click('[data-node="pickaxe"]')
   await text('#plan', 'Undo first')
   await page.mouse.move(4, 4)
@@ -1072,6 +1077,8 @@ try {
   )
   t.advance(t.s.deadline - t.s.now)
   await visible('[data-ready]')
+  // The host can see the upgrade screen while guests are still on the tally.
+  await until(() => crew.every((room) => room.s.phase === 'snowflake'))
   for (const room of crew) send(room)
   await click('[data-ready]')
   await text('#clock', 'Dec 24')

@@ -8,6 +8,7 @@ export type Design =
   | Finish
   | Gear
   | 'bigPresent'
+  | 'barrel'
   | 'wooden'
   | 'mechanical'
   | 'electronic'
@@ -114,6 +115,14 @@ export const designs: Record<Design, Plan> = {
   ),
   shotgun: bench('Weapons', 'shotgun', 24, 'A powerful short-range spread.', 'sword'),
   grenade: bench('Weapons', 'grenade', 9, 'Throw once. Blasts hurt friends too.', 'bow', 'pickaxe'),
+  barrel: {
+    family: 'Weapons',
+    name: 'Explosive barrel',
+    price: 24,
+    effect: `E sets it down. Hit it to light the ${tune.barrelFuse / 1000} s fuse. Blasts ore and foes.`,
+    requires: ['cane', 'pickaxe'],
+    station: 'bench',
+  },
   barricade: bench('Defenses', 'barricade', 1, 'Block a lane until attackers break through.'),
   trap: bench(
     'Defenses',
@@ -146,7 +155,13 @@ export const designs: Record<Design, Plan> = {
     effect: 'All elves move ' + tune.walkGain * 100 + '% faster.',
     requires: [],
   },
-  sled: bench('Mobility', 'sled', 2, 'Haul 16 items and two riders. Steer downhill.', 'walk'),
+  sled: bench(
+    'Mobility',
+    'sled',
+    2,
+    'Haul 16 items and two riders. Hitch behind a tame horse with E.',
+    'walk',
+  ),
   shoes: {
     family: 'Mobility',
     name: 'Snow shoes',

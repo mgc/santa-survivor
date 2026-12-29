@@ -22,6 +22,7 @@ import { isToolWeapon, shotTargets, weaponStats, type AttackItem } from '../game
 import { bearing, clamp, diff, dist, type Vec } from '../game/geometry.ts'
 import { above, closestElf, nearestSled, cargoSize, driver } from '../game/hauling.ts'
 import { fullGallop, horseName } from '../game/horse.ts'
+import { hitchedSled } from '../game/tow.ts'
 import {
   target,
   toolSite,
@@ -216,12 +217,16 @@ function sledControls(s: World, p: Elf, sled: Sled, freeLook = false) {
   }
   if (p.y || p.on || above(s, p)) return []
   return [
-    !p.hand && !sled.pusher ? key('G', 'Push') : '',
+    !p.hand && !sled.pusher && !sled.hitched ? key('G', 'Push') : '',
     sled.riders.length < 2 ? key('V', 'Ride') : '',
   ].filter(Boolean)
 }
 const sledCount = (v: Sled) =>
-  'Sled · ' + cargoSize(v) + ' / ' + tune.sledCapacity + (v.gliding ? ' · Gliding' : '')
+  (v.hitched ? 'Hitched sled · ' : 'Sled · ') +
+  cargoSize(v) +
+  ' / ' +
+  tune.sledCapacity +
+  (v.gliding ? ' · Gliding' : '')
 
 // The team starts within reach of each other. Keep the movement lesson
 // until the player takes a step or turns to face a companion.
@@ -267,7 +272,7 @@ function directions(
       canStow(p.hand) || p.pack.some(Boolean) ? key('1–3', 'Belt') : '',
       key('M', 'Map'),
     )
-  const sled = q?.kind === 'sled' ? undefined : nearestSled(s, p)
+  const sled = q?.sled ? undefined : nearestSled(s, p)
   const h = p.hand
   const stacked = above(s, p)
   const standing = !p.y && !p.on && !stacked && !p.sled
@@ -491,7 +496,7 @@ function escapeText(text: string) {
 
 function prompt(s: World, p: Elf, q: Target, paper: Finish, now: number, freeLook: boolean) {
   const t = p.hand
-  if (q.kind === 'horse' && s.horse) {
+  if (q.kind === 'horse' && !q.sled && s.horse) {
     const h = s.horse
     if (q.blocked)
       return (
@@ -511,6 +516,7 @@ function prompt(s: World, p: Elf, q: Target, paper: Finish, now: number, freeLoo
             : 'Front seat · You steer') +
         '</small></span>'
       )
+    const sled = hitchedSled(s)
     const speed = Math.hypot(h.motion.vx, h.motion.vz)
     const gait =
       speed >= fullGallop
@@ -535,6 +541,7 @@ function prompt(s: World, p: Elf, q: Target, paper: Finish, now: number, freeLoo
       ' · ' +
       gait +
       (speed > 0.8 && onIce(h.motion.x, h.motion.z) ? ' · Sliding' : '') +
+      (sled ? ' · ' + icon('sled') + ' ' + cargoSize(sled) + ' / ' + tune.sledCapacity : '') +
       '</strong>' +
       controls.map((action) => '<span>' + action + '</span>').join('') +
       '</div>'
@@ -578,18 +585,27 @@ function prompt(s: World, p: Elf, q: Target, paper: Finish, now: number, freeLoo
     )
   }
   if (q.sled) {
-    const actions = sledControls(s, p, q.sled, freeLook)
-    if (!q.blocked) actions.unshift(key('E', q.label))
+    const link = q.kind === 'horse'
+    const actions =
+      link && nearestSled(s, p) !== q.sled ? [] : sledControls(s, p, q.sled, freeLook)
+    if (!q.blocked) actions.unshift(key('E', escapeText(q.label)))
     // An empty sled's fallback label already lists G/V. On a loaded
     // sled, E and the relevant driving controls belong together too.
-    const note =
-      q.blocked && !p.pushing && (!actions.length || q.label !== 'Sled')
-        ? ' · ' + keyHint(q.blocked)
-        : ''
+    let title = sledCount(q.sled)
+    if (link) title = icon('link') + ' ' + (q.blocked || title)
+    else if (q.blocked && !p.pushing && (!actions.length || q.label !== 'Sled'))
+      title += ' · ' + keyHint(q.blocked)
+    else if (
+      p.pushing &&
+      s.horse &&
+      s.horse.tamedAt !== null &&
+      !hitchedSled(s) &&
+      dist(s.horse.motion, q.sled) < 9
+    )
+      title += ' · Line up behind ' + escapeText(horseName(s.horse)) + ' to hitch'
     return (
       '<div class="sled-controls"><strong>' +
-      sledCount(q.sled) +
-      note +
+      title +
       '</strong>' +
       actions.map((action) => '<span>' + action + '</span>').join('') +
       '</div>'
@@ -1228,7 +1244,11 @@ export function dayView(camera: ChaseCamera, paper: { readonly current: Finish }
       const y = bottom < innerHeight * 0.88 ? bottom : above.y - 24
       put(tip, clamp(atFeet.x, innerWidth * 0.23, innerWidth * 0.77), y)
     } else if (q?.cannon || q?.present) put(tip, innerWidth * 0.5, innerHeight * 0.85)
-    else if ((p.sled && q?.sled) || p.horse || (q?.kind === 'place' && camera.freeLook.active))
+    else if (
+      (q?.sled && (p.sled || q.kind === 'horse')) ||
+      p.horse ||
+      (q?.kind === 'place' && camera.freeLook.active)
+    )
       put(tip, innerWidth * 0.5, innerHeight * 0.89)
     else put(tip, pt.behind ? innerWidth * 0.5 : px, py)
     return stats ? station : undefined

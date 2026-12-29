@@ -27,7 +27,7 @@ import type { World } from './world.ts'
 import { tune } from './rules.ts'
 import { above } from './hauling.ts'
 import { aiming, clear } from './movement.ts'
-import { landing, preparePickup } from './drops.ts'
+import { clearLanding, landing, preparePickup, spawnBarrel, takeBarrel } from './drops.ts'
 import { bench, mill, wrap } from './yard.ts'
 import { dist } from './geometry.ts'
 
@@ -275,6 +275,15 @@ export function craft(
     spend(s, crafts[kind], carriers, qty)
   }
   for (let i = 0; i < qty; i++) {
+    // A barrel is always a live world object, including while in hand.
+    if (kind === 'barrel') {
+      const pos = p.hand
+        ? landing(p, p, s, (q) => clearLanding(s, q, 0.47), [1.14, 2, 2.9, 3.8, 4.7])
+        : p
+      const barrel = spawnBarrel(s, pos)
+      if (!p.hand) takeBarrel(s, p, barrel)
+      continue
+    }
     const id = serials[i] ?? ++s.serial
     const item: Item = kind === 'wood' ? { id, kind: 'bundle', items: [kind] } : { id, kind }
     if (p.hand)

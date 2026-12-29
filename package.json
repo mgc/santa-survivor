@@ -58,7 +58,7 @@
     "validate": "node art/validate.mjs",
     "test:balance": "node tests/balance.ts",
     "test:relay": "bash scripts/browser.sh relay",
-    "test:horse": "node tests/horse-relay.ts && bash scripts/browser.sh horse",
+    "test:horse": "node tests/horse-relay.ts && bash scripts/browser.sh horse && bash scripts/browser.sh tow",
     "test:crew": "bash scripts/browser.sh crew",
     "test:details": "bash scripts/browser.sh details",
     "test:workshop": "bash scripts/browser.sh workshop",

@@ -26,11 +26,11 @@ import { minAngle, maxAngle, trackCrow } from './bow.ts'
 import { Felling } from './felling.ts'
 import { breakIce } from './ice-rescue.ts'
 import { ice, occupiedHole } from './ice.ts'
-import { angle, clamp, diff } from './geometry.ts'
+import { angle, clamp, diff, type Vec } from './geometry.ts'
 import { settleDrink, stationAt, target, updateRevive, use } from './interaction.ts'
 import { above, board, lift, lower, moveSleds, release, syncStacks } from './hauling.ts'
 import { moveHorse, newHorse, requestHorse, resetHorse, seatHorse, settleHorse } from './horse.ts'
-import { limitBundle } from './drops.ts'
+import { limitBundle, spawnBarrel } from './drops.ts'
 import {
   boost,
   cancel,
@@ -103,6 +103,7 @@ export class Shift {
   // additionally runs the calendar, jobs, fuses, empty sleds and creatures.
   localSeat?: string
   coordinator = true
+  private hoofprints: Vec[] = []
   attach(id: string, held?: Pad) {
     const p = this.s.players[id]
     if (!p) return
@@ -207,6 +208,7 @@ export class Shift {
     s.arrows = {}
     resetLoads(s)
     resetHorse(s)
+    this.hoofprints.length = 0
     this.arrowTimes.clear()
     s.phase = name
     if (name !== 'tally') s.bedtime = false
@@ -316,7 +318,7 @@ export class Shift {
         { x: -49.5, z: -79.5 },
         { x: -42.75, z: -73.5 },
       ])
-        s.barrels.push({ ...pos, id: ++s.serial, explosive: true })
+        spawnBarrel(s, pos)
     }
     s.dusk = false
     s.northWolfAt = 0
@@ -700,6 +702,10 @@ export class Shift {
     const s = this.s
     const c = carried(s, p.id)
     if (s.horse?.requests[p.id]?.action === 'tame') return
+    if (m.key === 'e' && m.horseUse) {
+      const q = target(p, s)
+      if (q?.action !== m.horseUse || q.sled?.id !== m.id) return
+    }
     if (p.horse) {
       if (m.key === 'e') return requestHorse(s, p, 'dismount', this.coordinator)
       if (m.key === 'jump' && p.horse === 'front')
@@ -869,7 +875,7 @@ export class Shift {
     }
     if (s.horse) {
       if (this.coordinator) {
-        const thrown = moveHorse(s, this.pads)
+        const thrown = moveHorse(s, this.pads, this.hoofprints)
         if (thrown) {
           // Both riders and their cargo must be clear before a knockout releases gear.
           const damage = tune.maxHealth * tune.horseCrashDamage

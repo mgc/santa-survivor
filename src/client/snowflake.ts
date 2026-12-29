@@ -40,6 +40,7 @@ const positions: Record<Design, [number, number]> = {
   sword: [-54, 179],
   bow: [54, 179],
   shotgun: [-103, 263],
+  barrel: [0, 263],
   grenade: [103, 263],
   barricade: [0, 104],
   trap: [-62, 210],

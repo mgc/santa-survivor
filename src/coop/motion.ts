@@ -1,6 +1,7 @@
 import { driver, seatRiders } from '../game/hauling.ts'
 import { carried, seatCrew, type CannonMotion } from '../game/cannon-body.ts'
 import { seatHorse, type HorseMotion } from '../game/horse.ts'
+import { hitchedSled } from '../game/tow.ts'
 import { icePose } from '../game/ice.ts'
 import { trapped, type Elf } from '../game/player.ts'
 import type { Enemy, Sled, World } from '../game/world.ts'
@@ -115,7 +116,7 @@ export type Motion = {
   load?: { revision: number; motion: CannonMotion }
   presents?: { id: number; revision: number; motion: CannonMotion }[]
   reins?: { revision: number; x: number; z: number; yaw: number }
-  horse?: { revision: number; motion: HorseMotion }
+  horse?: { revision: number; motion: HorseMotion; sled?: Runner }
   enemies?: ReturnType<typeof enemyPose>[]
   sleds?: Runner[]
   hits?: Hit[]
@@ -133,6 +134,17 @@ export function beforeStep(s: World) {
     bodies: s.corpses.at(-1),
   }
 }
+
+function receiveHorse(s: World, pose: NonNullable<Motion['horse']>) {
+  s.horse!.motion = pose.motion
+  seatHorse(s)
+  if (!pose.sled) return
+  const v = hitchedSled(s)
+  if (v?.id !== pose.sled.id) return
+  Object.assign(v, pose.sled)
+  seatRiders(s, v)
+}
+
 export class MotionStream {
   private sent = new Map<string, string>()
   private last = new Map<string, number>()
@@ -149,6 +161,9 @@ export class MotionStream {
   private earlyHorse?: { round: number; horse: NonNullable<Motion['horse']> }
   private drive(s: World, id: string, pose: Runner) {
     const sled = s.sleds.find((v) => v.id === pose.id)
+    // Discard the last packet from the handles even if a rider has
+    // stayed aboard and will take over again after unhitching.
+    if (sled?.hitched) return true
     if (!sled || driver(sled) !== id) return false
     Object.assign(sled, pose)
     seatRiders(s, sled)
@@ -158,10 +173,7 @@ export class MotionStream {
     if (this.earlyHorse) {
       const { round, horse } = this.earlyHorse
       if (round !== s.round || !s.horse || horse.revision <= s.horse.revision) {
-        if (round === s.round && horse.revision === s.horse?.revision) {
-          s.horse.motion = horse.motion
-          seatHorse(s)
-        }
+        if (round === s.round && horse.revision === s.horse?.revision) receiveHorse(s, horse)
         this.earlyHorse = undefined
       }
     }
@@ -228,7 +240,8 @@ export class MotionStream {
     if (changed('me', me)) m.pose = me
     const h = s.horse
     if (h && game.coordinator) {
-      const horse = { revision: h.revision, motion: h.motion }
+      const sled = hitchedSled(s)
+      const horse = { revision: h.revision, motion: h.motion, sled: sled && runner(sled) }
       if (changed('horse', horse)) m.horse = horse
     } else if (h && h.riders[0] === id) {
       const { x, z, yaw } = game.pads.get(id)!
@@ -280,7 +293,7 @@ export class MotionStream {
       // release even if they return to their old position.
       for (const v of s.sleds) {
         const key = 's' + v.id
-        if (driver(v)) this.sent.delete(key)
+        if (v.hitched || driver(v)) this.sent.delete(key)
         else {
           const value = runner(v)
           if (changed(key, value)) (m.sleds ??= []).push(value)
@@ -325,10 +338,8 @@ export class MotionStream {
     this.last.set(m.id, m.tick)
     const h = s.horse
     if (m.id === leader && m.horse && h) {
-      if (m.horse.revision === h.revision) {
-        h.motion = m.horse.motion
-        seatHorse(s)
-      } else if (m.horse.revision > h.revision) this.earlyHorse = { round: s.round, horse: m.horse }
+      if (m.horse.revision === h.revision) receiveHorse(s, m.horse)
+      else if (m.horse.revision > h.revision) this.earlyHorse = { round: s.round, horse: m.horse }
     }
     if (game.coordinator && h && m.reins?.revision === h.revision && h.riders[0] === m.id) {
       const pad = game.pads.get(m.id)
@@ -391,7 +402,7 @@ export class MotionStream {
       }
       for (const v of m.sleds ?? []) {
         const sled = s.sleds.find((q) => q.id === v.id)
-        if (sled && !driver(sled)) Object.assign(sled, v)
+        if (sled && !sled.hitched && !driver(sled)) Object.assign(sled, v)
       }
       for (const [id, hp] of Object.entries(m.health ?? {})) {
         const q = s.players[id]

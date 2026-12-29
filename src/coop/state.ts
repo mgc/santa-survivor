@@ -111,12 +111,13 @@ function shared(s: World) {
     delivered: unsettled ? delivered - parked.length : delivered,
     parked: Object.fromEntries(parked.map((t) => [t.id, t])),
     players: Object.fromEntries(Object.entries(players).map(([id, p]) => [id, member(p)])),
-    sleds: sleds.map(({ id, cargo, riders, pusher, unloadedAt }) => ({
+    sleds: sleds.map(({ id, cargo, riders, pusher, unloadedAt, hitched }) => ({
       id,
       cargo,
       riders,
       pusher,
       unloadedAt,
+      ...(hitched && { hitched }),
     })),
     barrels: barrels.map((b) =>
       b.carrier
@@ -273,20 +274,39 @@ function diff(before: unknown, after: unknown, path: string[], edits: Edit[]) {
 // A concurrent insertion into the last seat can leave three claims. Use
 // Automerge's converged list order for riders and its single pusher value
 // for the handles. Both ends of an attachment must still agree.
-function readSleds(s: World, rows: Shared['sleds'], placed: GameDoc['placed']) {
+function readSleds(
+  s: World,
+  rows: Shared['sleds'],
+  placed: GameDoc['placed'],
+  horseMoved: boolean,
+) {
   const sleds: World['sleds'] = []
   for (const row of rows) {
     let v = sleds.find((q) => q.id === row.id)
     if (!v) {
       const prev = s.sleds.find((q) => q.id === row.id)
-      v = { vx: 0, vz: 0, ...placed[row.id], ...prev, ...row, riders: [], pusher: '', cargo: [] }
+      const parked = (horseMoved && row.hitched) || prev?.hitched !== row.hitched
+      v = {
+        vx: 0,
+        vz: 0,
+        ...placed[row.id],
+        ...(!parked && prev),
+        ...row,
+        riders: [],
+        pusher: '',
+        cargo: [],
+      }
+      // Even concurrent claims during a handoff can leave only one
+      // linked sled. All peers see the same list order.
+      if (v.hitched && (!s.horse || s.horse.tamedAt === null || sleds.some((q) => q.hitched)))
+        delete v.hitched
       sleds.push(v)
     }
     // A room saved by an earlier build can already contain a split sled.
     for (const item of row.cargo) if (!v.cargo.some((q) => q.id === item.id)) v.cargo.push(item)
     const valid = (p: Elf | undefined) => p?.connected && p.hp > 0 && p.sled === row.id
     const pusher = s.players[row.pusher]
-    if (!v.pusher && valid(pusher) && pusher.pushing) v.pusher = row.pusher
+    if (!v.hitched && !v.pusher && valid(pusher) && pusher.pushing) v.pusher = row.pusher
     for (const id of row.riders) {
       const p = s.players[id]
       if (valid(p) && !p.pushing && v.riders.length < 2 && !v.riders.includes(id)) v.riders.push(id)
@@ -392,13 +412,16 @@ export class Projection {
       })
       this.previous.crows = next.crows
     }
-    // Sled placement can originate on any peer. Only its initial fixed
-    // location goes in the document. Moving runners travel with their driver.
-    for (const { id, x, z, yaw } of s.sleds)
-      if (!this.previous.sleds.some((v) => v.id === id))
+    // A fresh reader needs matching endpoints at the last horse checkpoint.
+    // Between checkpoints the pair travels together in motion packets.
+    const checkpoint = fresh || this.previous.horse?.revision !== next.horse?.revision
+    for (const { id, x, z, yaw, hitched } of s.sleds) {
+      const prev = this.previous.sleds.find((v) => v.id === id)
+      if (!prev || prev.hitched !== hitched || (hitched && checkpoint))
         edits.push((doc) => {
           doc.placed[id] = { x, z, yaw }
         })
+    }
     for (const { id } of this.previous.sleds)
       if (!s.sleds.some((v) => v.id === id))
         edits.push((doc) => {
@@ -626,13 +649,11 @@ export class Projection {
       const motion = !reset && prev?.revision === box.revision ? prev.motion : resting(box.parked)
       presents[box.id] = { ...box, motion }
     }
+    const horseMoved = reset || s.horse?.revision !== w.horse?.revision
     const horse = w.horse
       ? {
           ...w.horse,
-          motion:
-            !reset && s.horse?.revision === w.horse.revision
-              ? s.horse.motion
-              : atRest(w.horse.parked, now),
+          motion: horseMoved ? atRest(w.horse.parked, now) : s.horse!.motion,
         }
       : null
     if (horse?.riders.length && horse.motion.mode !== 'ride') {
@@ -656,7 +677,7 @@ export class Projection {
     s.crowns = w.crowns ?? {}
     s.timber = w.timber ?? {}
     s.axeStrokes = w.axeStrokes ?? {}
-    readSleds(s, w.sleds, doc.placed)
+    readSleds(s, w.sleds, doc.placed, horseMoved)
     if (packed.size) {
       s.shelf = s.shelf.filter((item) => !packed.has(item.id))
       for (const v of s.sleds) v.cargo = v.cargo.filter((item) => !packed.has(item.id))

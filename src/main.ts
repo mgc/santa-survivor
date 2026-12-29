@@ -11,7 +11,7 @@ import './client/install.ts'
 import { clamp, diff, dist } from './game/geometry.ts'
 import { isToolWeapon, shotTargets } from './game/damage.ts'
 import { driver } from './game/hauling.ts'
-import { target, toolSite } from './game/interaction.ts'
+import { horsePress, target, toolSite } from './game/interaction.ts'
 import { canStow } from './game/items.ts'
 import { live, ended, online, type World } from './game/world.ts'
 import { trapped, type Action, type Elf } from './game/player.ts'
@@ -299,6 +299,7 @@ function press(action: Press) {
     )
   room.send('press', {
     ...action,
+    ...(action.key === 'e' && horsePress(state, room.sessionId, follow.yaw)),
     ...(holdingBow() ? { angle: bowAngle() } : {}),
     round,
     seq: ++seq,

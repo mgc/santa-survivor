@@ -3,10 +3,11 @@ import { clearLanding, spillRider } from './drops.ts'
 import { angle, bearing, clamp, diff, dist, forward, type Vec } from './geometry.ts'
 import { accelerate, ice, nearbyHole, onIce, type Velocity } from './ice.ts'
 import { clear, free, near, resolve } from './movement.ts'
-import { markUse, stopAt, trapped, type Control, type Elf } from './player.ts'
+import { markUse, stopAt, trapped, type Control, type Elf, type HorseUse } from './player.ts'
 import { tune } from './rules.ts'
 import { holly } from './terrain.ts'
-import type { World } from './world.ts'
+import { behindHorse, hitchedSled, hitchTarget, pullSled, setHitch } from './tow.ts'
+import type { Sled, World } from './world.ts'
 
 const dt = 1 / tune.hz
 export function horseName(h: Horse) {
@@ -25,8 +26,10 @@ const pause = 3500
 type Order = {
   at: number
   round: number
-  action: 'tame' | 'ride' | 'dismount' | 'spur'
+  action: HorseUse | 'spur'
   bundle?: number
+  sled?: number
+  revision?: number
 }
 export type HorseMotion = Mount &
   Velocity & {
@@ -179,7 +182,7 @@ export function horseTarget(s: World, p: Elf) {
   const kind = 'horse' as const
   if (p.horse) return { kind, pos, label: 'Dismount', action: 'dismount' as const }
   if (
-    p.sled ||
+    (p.sled && !p.pushing) ||
     p.on ||
     p.y ||
     p.vy ||
@@ -191,10 +194,14 @@ export function horseTarget(s: World, p: Elf) {
     trapped(p, s.now) ||
     (p.knock && s.now < p.knock.at + tune.knockTime) ||
     Object.values(s.players).some((q) => q.on === p.id) ||
-    pos.mode === 'bounce' ||
-    !near(p, pos, 2.85, undefined, s)
+    pos.mode === 'bounce'
   )
     return
+  if (h.tamedAt !== null) {
+    const link = hitchTarget(s, p, pos, horseName(h))
+    if (link) return link
+  }
+  if (p.sled || !near(p, pos, 2.85, undefined, s)) return
   if (h.tamedAt === null) {
     const hasBerry = p.hand?.kind === 'bundle' && p.hand.items.includes('berry')
     return {
@@ -225,6 +232,14 @@ function apply(s: World, h: Horse, p: Elf, order: Order) {
   const target = horseTarget(s, p)
   if (!target || target.blocked || target.action !== order.action) return
   if (order.action === 'dismount') return leaveHorse(s, p)
+  if (order.action === 'hitch' || order.action === 'unhitch') {
+    if (!('sled' in target) || order.sled !== target.sled.id || order.revision !== h.revision)
+      return
+    setHitch(s, p, target.sled, order.action === 'hitch')
+    checkpoint(h)
+    if (!h.riders.length) wait(h, s.now)
+    return
+  }
   if (order.action === 'tame') {
     const bundle = p.hand
     if (bundle?.kind !== 'bundle' || bundle.id !== order.bundle) return
@@ -257,6 +272,7 @@ export function requestHorse(
   p: Elf,
   action: Order['action'],
   coordinator: boolean,
+  sled?: number,
 ): undefined {
   const h = s.horse
   if (!h) return
@@ -264,6 +280,10 @@ export function requestHorse(
   if (pending && !(pending.action === 'spur' && action === 'dismount')) return
   const order: Order = { at: s.now, round: s.round, action }
   if (action === 'tame') order.bundle = p.hand?.id
+  if (action === 'hitch' || action === 'unhitch') {
+    order.sled = sled
+    order.revision = h.revision
+  }
   if (coordinator) apply(s, h, p, order)
   else h.requests[p.id] = order
 }
@@ -299,7 +319,6 @@ function crash(s: World, h: Horse) {
   m.turnRate = 0
   m.vx *= -0.47
   m.vz *= -0.47
-  checkpoint(h)
   return thrown
 }
 
@@ -364,16 +383,22 @@ function setPace(m: HorseMotion, target: number, acceleration?: number) {
   accelerate(m, next * f.x, next * f.z, tune.brake, dt)
 }
 
-function steer(m: HorseMotion, yaw: number, pace: number, acceleration: number) {
+function steer(m: HorseMotion, yaw: number, pace: number, acceleration: number, sled?: Sled) {
   const speed = Math.hypot(m.vx, m.vz)
-  const limit = 4.1 - 2.59 * clamp(speed / gallop, 0, 1)
   const error = diff(yaw, m.yaw)
+  let limit = 4.1 - 2.59 * clamp(speed / gallop, 0, 1)
+  if (sled) {
+    // The outside trace resists turning tighter, especially when pivoting
+    // from rest. Turning back into line should always be easy.
+    const bend = Math.sign(error) * diff(m.yaw, bearing(sled, m))
+    limit = Math.min(limit, 2.9 - 1.65 * clamp(bend, 0, 1))
+  }
   m.turnRate += (clamp(9 * error, -limit, limit) - m.turnRate) * 0.53
   m.yaw = diff(m.yaw + m.turnRate * dt, 0)
   setPace(m, pace * clamp(1.32 * Math.cos(error), 0, 1), acceleration)
 }
 
-function drive(m: HorseMotion, now: number, u?: Control & { at: number }) {
+function drive(m: HorseMotion, now: number, u?: Control & { at: number }, sled?: Sled) {
   if (!u || now - u.at > tune.inputTimeout || Math.hypot(u.x, u.z) < 0.055) {
     m.turnRate = 0
     return setPace(m, 0)
@@ -386,17 +411,24 @@ function drive(m: HorseMotion, now: number, u?: Control & { at: number }) {
   const throttle = Math.min(1, Math.hypot(u.x, u.z))
   const pace = backward ? -2.45 : gallop
   const gain = backward ? 7 : m.until > now ? 11.5 : Math.hypot(m.vx, m.vz) < 4 ? 7 : 3.85
-  steer(m, angle(sign * u.x, sign * u.z), pace * throttle, gain)
+  steer(m, angle(sign * u.x, sign * u.z), pace * throttle, gain, sled)
 }
 
 function path(s: World, from: Vec, to: Vec) {
   return free(to, radius + 0.12, s) && clear(from, to, undefined, s, undefined, radius)
 }
 
-function roam(s: World, h: Horse) {
+function roam(s: World, h: Horse, hitched: boolean) {
   const m = h.motion
+  // A parked sled can't wander away while the crew is unloading it.
+  // A moving horse still has to finish its slide on ice.
+  if (hitched && m.mode !== 'slide') {
+    m.mode = 'graze'
+    m.vx = m.vz = m.turnRate = 0
+    return
+  }
   let threat: Vec | undefined
-  let range = m.mode === 'flee' ? 12 : 8.5
+  let range = hitched ? 0 : m.mode === 'flee' ? 12 : 8.5
   for (const e of s.enemies) {
     const d = dist(e, m)
     if (e.hp > 0 && d < range) {
@@ -436,6 +468,20 @@ function roam(s: World, h: Horse) {
     wait(h, s.now)
     return
   }
+  // Wait for the team to finish hitching, even if they're still choosing
+  // a name. Resume ordinary grazing when they walk away from both ends.
+  if (
+    h.tamedAt !== null &&
+    s.sleds.some(
+      (v) =>
+        behindHorse(m, v) &&
+        (v.pusher || Object.values(s.players).some((p) => p.connected && dist(p, m) < 4.6)),
+    )
+  ) {
+    m.mode = 'graze'
+    m.vx = m.vz = m.turnRate = 0
+    return
+  }
   if (m.mode === 'stand' && m.until <= s.now) {
     m.mode = 'graze'
     m.until = s.now + 3150
@@ -463,20 +509,27 @@ function roam(s: World, h: Horse) {
   m.vx = m.vz = m.turnRate = 0
 }
 
-export function moveHorse(s: World, pads: Map<string, Control & { at: number }>) {
+export function moveHorse(s: World, pads: Map<string, Control & { at: number }>, path: Vec[] = []) {
   const h = s.horse
   if (!h) return
   const m = h.motion
-  if (h.riders.length) drive(m, s.now, pads.get(h.riders[0]))
+  const sled = hitchedSled(s)
+  const from = sled && { x: m.x, z: m.z, yaw: m.yaw }
+  if (!sled) path.length = 0
+  if (h.riders.length) drive(m, s.now, pads.get(h.riders[0]), sled)
   else if (m.mode === 'bounce') {
     if (s.now >= m.until) {
       checkpoint(h)
-      return wait(h, s.now)
+      wait(h, s.now)
+    } else {
+      m.vx *= 0.91
+      m.vz *= 0.91
     }
-    m.vx *= 0.91
-    m.vz *= 0.91
-  } else roam(s, h)
+  } else roam(s, h, !!sled)
   const thrown = h.motion === m && (m.vx || m.vz || m.turnRate) ? move(s, h) : undefined
+  if (sled && from) pullSled(s, sled, from, h.motion, path)
+  // A snag can correct the horse's position on the impact tick.
+  if (thrown) checkpoint(h)
   seatHorse(s)
   return thrown
 }
