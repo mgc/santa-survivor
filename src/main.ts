@@ -20,6 +20,7 @@ import { trapped, type Action, type Elf } from './game/player.ts'
 import { tune } from './game/rules.ts'
 import { spawn } from './game/yard.ts'
 import { createHud, el } from './client/hud.ts'
+import { voiceChat } from './client/voice.ts'
 import { LobbyPreview } from './client/lobby.ts'
 import { elfEditor } from './client/elf-editor.ts'
 import { freeLookTarget, inputCode, layout, movement } from './client/keys.ts'
@@ -80,7 +81,8 @@ const graphics = {
     selectGraphics(low)
   },
 }
-const hud = createHud(camera, press, menuChanged, graphics)
+const voice = voiceChat()
+const hud = createHud(camera, press, menuChanged, graphics, voice.speaking)
 const { toast } = hud
 let renderer: T.WebGLRenderer
 let check: ReturnType<typeof frameCheck> | undefined
@@ -275,6 +277,7 @@ function send() {
   prediction.sent(msg)
 }
 function clear() {
+  voice.release()
   coast = false
   stopFreeLook()
   chopping = undefined
@@ -545,7 +548,7 @@ el('#modal').addEventListener('click', (event) => {
     menuChanged()
   }
 })
-const dialogs = [inviteDialog, solo, about, horseNaming, editor.dialog, tuner.dialog]
+const dialogs = [inviteDialog, solo, about, horseNaming, editor.dialog, tuner.dialog, voice.dialog]
 function openDialog() {
   return dialogs.find((dialog) => dialog.open)
 }
@@ -589,6 +592,11 @@ el('#info').onclick = () => {
   about.showModal()
   menuChanged()
 }
+voice.button.onclick = () => {
+  if (!connected || preview || openDialog()) return
+  voice.open()
+  menuChanged()
+}
 invite.onclick = () => {
   if (!interactive() || openDialog()) return
   if (room && location.hash !== '#' + room.roomId) return
@@ -615,6 +623,14 @@ addEventListener('keydown', (e) => {
     return
   const dialog = openDialog()
   if (dialog === horseNaming || dialog === editor.dialog || dialog === tuner.dialog) return
+  if ((!dialog || dialog === voice.dialog) && (e.code === 'KeyY' || e.code === 'KeyT')) {
+    e.preventDefault()
+    if (e.repeat) return
+    if (e.code === 'KeyT') voice.talk()
+    else if (dialog) dialog.close()
+    else voice.button.click()
+    return
+  }
   // The screen behind Controls may still be visible until the next frame.
   // Start keyboard navigation at the selector, even during that transition.
   if (!dialog && e.code === 'Tab' && hud.modal) {
@@ -731,6 +747,7 @@ function actionDown(code: string, source: 'key' | 'pad') {
   return true
 }
 addEventListener('keyup', (e) => {
+  if (e.code === 'KeyT') voice.release()
   const code = inputCode(e.code, hud.modal ? undefined : state?.drill)
   if (code === 'KeyZ') stopFreeLook('key')
   sawKeys.delete(code)
@@ -992,6 +1009,7 @@ function playWithPad(s: World, pad: PadFrame, dt: number) {
 }
 
 function snapshot(s: World) {
+  voice.snapshot(s)
   const me = preview?.player ?? s.players[room!.sessionId]
   if (!me?.connected) return
   received = performance.now()
@@ -1154,6 +1172,7 @@ function frame(time: number) {
       camera.updateMatrixWorld()
     }
   }
+  voice.update(people, s, camera.matrixWorld.elements, time)
   hud.update(s, local, people.slice(1), now, time, preview)
   updateHorseNaming(s, local.id)
   if (s.drill) drill(s, local, now)
@@ -1229,6 +1248,7 @@ async function connect(session = new Session()) {
   if (canvas.hidden) progress.value = 97
   connected = true
   saveSeat(room)
+  voice.attach(room)
   room.on('blocked', toast)
   room.on('snap', (s) => {
     const local = preview
@@ -1246,6 +1266,7 @@ async function connect(session = new Session()) {
     }
   })
   room.on('drop', () => {
+    voice.pause()
     state = undefined
     prediction?.suspend()
     fail(
@@ -1255,18 +1276,20 @@ async function connect(session = new Session()) {
   })
   room.on('reconnect', () => {
     connected = true
+    voice.resume()
     queueMicrotask(() => saveSeat(room!))
     el('#room').hidden = false
     el('#error').hidden = true
     toast('Reconnected · Back in the workshop')
   })
-  room.on('leave', () =>
+  room.on('leave', () => {
+    voice.leave()
     fail(
       'Disconnected',
       'Rejoin this room to return to your crew if a seat is still available.',
       'Rejoin room',
-    ),
-  )
+    )
+  })
   el('#error').hidden = true
   invite.hidden = false
   if (!preview) renderer.setAnimationLoop(frame)
@@ -1287,6 +1310,7 @@ async function boot() {
   // Release held controls immediately so a walker can't run off blind.
   canvas.addEventListener('webglcontextlost', (event) => {
     event.preventDefault()
+    voice.leave()
     clear()
     releaseMouse()
     openDialog()?.close()

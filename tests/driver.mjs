@@ -34,6 +34,7 @@ export async function driver(
   game,
   {
     audio = false,
+    fakeMicrophone = false,
     survey = false,
     prepareSeat,
     prepareContext,
@@ -57,6 +58,7 @@ export async function driver(
           ]
         : [disableGpu ? '--disable-gpu' : '--enable-unsafe-swiftshader']),
       ...(autoplayPolicy ? ['--autoplay-policy=' + autoplayPolicy] : []),
+      ...(fakeMicrophone ? ['--use-fake-device-for-media-stream'] : []),
       '--disable-background-timer-throttling',
       '--disable-backgrounding-occluded-windows',
       '--disable-renderer-backgrounding',

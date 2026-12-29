@@ -14,6 +14,7 @@ import { timberEffects } from './timber-effects.ts'
 import { rackDelay } from './game/shotgun.ts'
 import { shotgunEffects } from './shotgun.ts'
 import { audio, screams } from './audio.ts'
+import { stereo } from './client/spatial.ts'
 import { tallyCues } from './client/tally-timing.ts'
 import { elevation } from './game/terrain.ts'
 import { ice, nearbyHole, onIce, sheets, weakIce } from './game/ice.ts'
@@ -175,8 +176,7 @@ export function effects(s: T.Scene) {
         vacation = state.phase === 'vacation'
       const close = (v: Vec) => (indoors(me!) !== indoors(v) ? 0 : 1 / (1 + 0.135 * dist(me!, v)))
       const right = camera.matrixWorld.elements
-      const pan = (v: Vec) =>
-        (0.73 * ((v.x - me!.x) * right[0] + (v.z - me!.z) * right[2])) / Math.max(3, dist(me!, v))
+      const pan = (v: Vec) => stereo(me!, v, right)
       sounds.updatePans()
       timber(state, me, now, pan)
       const horse = state.horse

@@ -71,7 +71,7 @@ function seatStatus(q: Elf, me: Elf) {
   return q.ready ? 'Ready' : 'Not ready'
 }
 
-function lobbyView(send: Send, camera: Camera) {
+function lobbyView(send: Send, camera: Camera, speaking: ReadonlySet<string>) {
   const you = el('#lobby-you')
   const hat = new Vector3()
   const status = el('#status'),
@@ -260,6 +260,8 @@ function lobbyView(send: Send, camera: Camera) {
         )
         .join(''),
     )
+    // Preserve the focused Edit button while speech comes and goes.
+    list.forEach((elf, i) => roster.children[i].classList.toggle('speaking', speaking.has(elf.id)))
   }
 }
 
@@ -268,6 +270,7 @@ export function createHud(
   send: Send,
   menuChanged: () => void,
   graphics: GraphicsControl,
+  speaking: ReadonlySet<string>,
 ) {
   installIcons()
   const lobby = el('#lobby'),
@@ -284,8 +287,8 @@ export function createHud(
     shipment = el('#tally'),
     ending = el('#outcome')
   const paper = paperPreference(),
-    day = dayView(camera, paper),
-    waiting = lobbyView(send, camera),
+    day = dayView(camera, paper, speaking),
+    waiting = lobbyView(send, camera, speaking),
     flake = snowflake(send),
     review = tally(send)
   let state: World | undefined, local: Elf | undefined, guide: Guide | undefined

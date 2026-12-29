@@ -94,6 +94,11 @@ let silent = preference('quiet'),
 export const muted = () => silent
 export const musicMuted = () => noMusic
 let master: GainNode | undefined, orchestra: GainNode | undefined
+// Voice uses the same output mute and limiter as effects. The microphone
+// itself is sent straight to WebRTC, never to our own speakers.
+export function voiceOutput() {
+  if (master && master.context instanceof AudioContext) return { ctx: master.context, master }
+}
 export const needsAudioGesture = () => !silent && master?.context.state === 'suspended'
 export function toggleSound() {
   silent = !silent
@@ -158,7 +163,7 @@ export function audio() {
     if (!ctx && window.AudioContext && window.OfflineAudioContext) {
       ctx = new AudioContext()
       // Decode into a fixed sample rate, independent of the speaker's
-      // native clock. No second real-time output or microphone is used.
+      // native clock, without a second real-time output.
       decoder = new OfflineAudioContext(2, 1, 24000)
       master = ctx.createGain()
       master.gain.value = silent ? 0 : 0.85
