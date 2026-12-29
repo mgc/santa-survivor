@@ -210,7 +210,7 @@ try {
   assert.equal(red.s.tally.earned, 30)
   assert.equal(red.s.tally.giftBonus, 3)
   assert.equal(red.s.tally.bigPresentBonus, 14)
-  await waitFor(red, '#tally .shipment', 'Robots & consoles')
+  await waitFor(red, '#tally .shipment', 'Robots & electronics')
   await waitFor(red, '#tally .shipment', 'Big present · 3×')
   assert.equal(red.s.tally.makeup, 1)
   await waitFor(red, '[data-missing="bird"]', '2 birds')

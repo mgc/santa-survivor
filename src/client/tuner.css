@@ -497,6 +497,9 @@
 #tuner .t-console {
   --bar: #9463a4;
 }
+#tuner .t-walkieTalkie {
+  --bar: #168986;
+}
 #tuner .t-over {
   --bar: #bb452b;
 }

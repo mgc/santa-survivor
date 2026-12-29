@@ -5,6 +5,7 @@ import type { Elf } from '../game/player.ts'
 import { live, type World } from '../game/world.ts'
 import { elfMicrophone, prepareElfVoice } from './elf-voice.ts'
 import { openMic, rememberMic } from './microphone.ts'
+import { heldRadio } from './radio.ts'
 import { closeKey, el, txt } from './signs.ts'
 import { voiceDistance, voiceRange } from './spatial.ts'
 import { voiceMix } from './voice-audio.ts'
@@ -49,6 +50,8 @@ export function voiceChat(toast: (message: string) => void) {
   let effect: ReturnType<typeof elfMicrophone> | undefined
   let snapshot: World | undefined
   let transmitting = false
+  let radio: number | undefined
+  let keyed: number | undefined
   let error = ''
   let request: AbortController | undefined
   let quietSince: number | undefined
@@ -65,6 +68,8 @@ export function voiceChat(toast: (message: string) => void) {
     if (mode === 'listen') return 'Listening · Your microphone is off.'
     if (mic?.enabled && mic.muted) return 'Mic unavailable. Check the device or switch inputs.'
     if (quiet) return 'No sound detected. Check your microphone selection and mute switch.'
+    if (keyed) return 'Broadcasting · Release T to stop.'
+    if (radio) return (mic?.enabled ? 'Local mic on' : 'Mic muted') + ' · Hold T to broadcast.'
     if (mode === 'push')
       return mic?.enabled ? 'Mic on · Release T to mute.' : 'Mic muted · Hold T to talk.'
     return mic?.enabled ? 'Mic on · Press T to mute.' : 'Mic muted · Press T to talk.'
@@ -90,13 +95,14 @@ export function voiceChat(toast: (message: string) => void) {
     const enabled = !!mic?.enabled
     let label = 'Voice'
     if (mode === 'listen') label = 'Listening'
-    else if (enabled) label = 'Mic on'
+    else if (enabled) label = keyed ? 'On air' : 'Mic on'
     else if (mode) label = mode === 'push' ? 'Hold T' : 'Muted'
     txt(button.querySelector('span')!, label)
     button.title = 'Proximity voice (Y) · ' + label
     button.setAttribute('aria-label', 'Proximity voice · ' + label)
     button.classList.toggle('chosen', !!mode)
     button.classList.toggle('mic-live', enabled)
+    button.classList.toggle('broadcasting', enabled && !!keyed)
     if (!dialog.open) return
     elf.disabled = !!request
     elf.setAttribute('aria-checked', String(pitched))
@@ -108,15 +114,22 @@ export function voiceChat(toast: (message: string) => void) {
     }
     settings.hidden = !mode
     mute.hidden = mode !== 'open'
-    txt(mute, transmitting ? 'Mute mic (T)' : 'Unmute mic (T)')
+    txt(mute, (transmitting || keyed ? 'Mute mic' : 'Unmute mic') + (radio ? '' : ' (T)'))
     showAudio()
   }
 
+  function publish() {
+    if (!snapshot || !mesh) return
+    const track = pitched ? effect?.track : mic
+    mesh.publish(snapshot, track, track?.enabled && !mic?.muted ? keyed : undefined)
+  }
+
   function updateMic() {
-    const active = !!mesh && transmitting && !document.hidden && !preparing
+    const active = !!mesh && (transmitting || !!keyed) && !document.hidden && !preparing
     if (mic) mic.enabled = active
     effect?.enable(active)
     if (!mic?.enabled) resetQuiet()
+    publish()
     render()
   }
 
@@ -145,14 +158,22 @@ export function voiceChat(toast: (message: string) => void) {
   }
 
   function release() {
-    if (mode !== 'push' || !transmitting) return
-    transmitting = false
+    if (!keyed && (mode !== 'push' || !transmitting)) return
+    keyed = undefined
+    if (mode === 'push') transmitting = false
     updateMic()
   }
 
   function talk() {
-    if (!mic || !mesh || document.hidden) return
-    transmitting = mode === 'push' || !transmitting
+    if (document.hidden) return
+    if (!mic || !mesh) {
+      if (radio && !dialog.open) toast('Press Y to enable your microphone for radio calls')
+      return
+    }
+    // Open mic is always local. A radio needs a deliberate press, and
+    // release restores the previous local mute state.
+    if (radio) keyed = radio
+    else transmitting = mode === 'push' || !transmitting
     updateMic()
   }
 
@@ -179,6 +200,7 @@ export function voiceChat(toast: (message: string) => void) {
     mic = next
     input.set(mic)
     if (!mic) {
+      keyed = undefined
       transmitting = false
       routeMic()
       return
@@ -197,7 +219,7 @@ export function voiceChat(toast: (message: string) => void) {
     effect = undefined
     const source = mix?.microphone(mic ?? null)
     if (source && pitched) effect = elfMicrophone(source, elfFailed)
-    if (snapshot) mesh?.publish(snapshot, pitched ? effect?.track : mic)
+    publish()
   }
 
   function elfFailed() {
@@ -313,7 +335,10 @@ export function voiceChat(toast: (message: string) => void) {
       mix ??= voiceMix(output, speaking, silenced)
       if (mic && newMic) routeMic()
       mode = next
-      if (!deviceId) transmitting = mode === 'open'
+      if (!deviceId) {
+        keyed = undefined
+        transmitting = mode === 'open'
+      }
       updateVolume()
       if (mesh) updateMic()
       else connect()
@@ -353,7 +378,8 @@ export function voiceChat(toast: (message: string) => void) {
       link.hidden = !traffic
       if (traffic) {
         const parts = []
-        if (metres >= voiceRange) {
+        const radioIn = mix?.viaRadio(p.id)
+        if (metres >= voiceRange && !radioIn && !traffic.viaRadio) {
           state = 'Out of range'
           parts.push(isFinite(metres) ? Math.round(metres) + ' m away' : 'Cabin door between you')
           parts.push('Audio paused')
@@ -362,7 +388,9 @@ export function voiceChat(toast: (message: string) => void) {
           if (quiet || muted() || !volume.valueAsNumber)
             state = incoming ? 'Audio in · Muted' : 'Muted here'
           else if (incoming) state = 'Speaking'
-          if (spatial) state += ' · ' + Math.round(metres) + ' m'
+          if (radioIn) state += ' · Radio in'
+          else if (traffic.viaRadio) state += ' · Radio out'
+          else if (spatial) state += ' · ' + Math.round(metres) + ' m'
           if (!mic) parts.push('Listen only')
           else if (!mic.enabled) parts.push('Send muted')
           else if (mic.muted) parts.push('Send paused')
@@ -393,7 +421,11 @@ export function voiceChat(toast: (message: string) => void) {
     error = ''
   }
   for (const b of modes) b.onclick = () => void choose(b.dataset.voice as Mode)
-  mute.onclick = talk
+  mute.onclick = () => {
+    transmitting = !transmitting && !keyed
+    keyed = undefined
+    updateMic()
+  }
   el('#voice-leave').onclick = leave
   volume.oninput = updateVolume
   document.addEventListener('visibilitychange', () => {
@@ -426,18 +458,26 @@ export function voiceChat(toast: (message: string) => void) {
       if (!mesh) return
       mesh.close()
       mesh = undefined
+      keyed = undefined
       if (mode === 'push') transmitting = false
       updateMic()
       expiry = window.setTimeout(leave, reservationMs)
     },
     resume: connect,
     snapshot(world: World) {
+      const held = room && live(world) ? heldRadio(world.players[room.sessionId]) : undefined
+      const changed = radio !== held || snapshot?.round !== world.round
       snapshot = world
-      mesh?.publish(world, pitched ? effect?.track : mic)
+      if (changed) {
+        radio = held
+        if (keyed) return release()
+        render()
+      }
+      publish()
     },
     update(people: Elf[], world: World, right: readonly number[], time: number) {
       if (!mix) return
-      mix.update(people, world, right, time)
+      mix.update(people, world, right, time, mesh?.radios)
       checkInput(time)
       button.classList.toggle('speaking', speaking.has(room.sessionId))
       if (dialog.open && !document.hidden && time >= renderAt) {

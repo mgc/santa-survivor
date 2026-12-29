@@ -28,7 +28,14 @@ import { chest, mill, tree, wrap } from './game/yard.ts'
 import { tune } from './game/rules.ts'
 import { contact, glow, Models, mix, radial } from './models.ts'
 
-const toys = { car: 'Roadster', robot: 'Robot', console: 'Console', bird: 'Bird', train: 'Train' }
+const toys = {
+  car: 'Roadster',
+  robot: 'Robot',
+  console: 'Console',
+  walkieTalkie: 'WalkieTalkie',
+  bird: 'Bird',
+  train: 'Train',
+}
 const gifts = { basic: 'Package', fancy: 'Gala', ribbon: 'BowGift', bag: 'Bag' }
 // Height of the mesh pivot when the loose item rests on the snow.
 const dropHeight: Partial<Record<Item['kind'], number>> = {

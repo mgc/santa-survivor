@@ -55,7 +55,14 @@ export function toysOutsideMill(s: World) {
   ].filter(isToy)
 }
 export function demand(lines: Order[]) {
-  const n: Record<Product, number> = { car: 0, train: 0, bird: 0, robot: 0, console: 0 }
+  const n: Record<Product, number> = {
+    car: 0,
+    train: 0,
+    bird: 0,
+    robot: 0,
+    console: 0,
+    walkieTalkie: 0,
+  }
   for (const o of lines) n[o.kind] += o.qty - o.done
   return n
 }

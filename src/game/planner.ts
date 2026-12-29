@@ -463,14 +463,12 @@ export function offer(s: World, roll: () => number, crew = online(s).length): Or
   const high = owned.includes('pickaxe') && owned.includes('electronic') && day >= 3
   const mechanical = owned.includes('pickaxe') && owned.includes('mechanical') && day >= 3
   const wishlist: Product[] = []
-  const share = (n: number, a: number, b: number) => {
-    const percent = roll() < 0.5 ? a : b
-    return percent ? Math.max(1, Math.floor(n * (percent / 100))) : 0
-  }
-  const robots = mechanical ? share(count, rules.robotLow, rules.robotHigh) : 0
-  const advanced = high
-    ? share(count + Number(day === s.days), rules.consoleLow, rules.consoleHigh)
-    : 0
+  const share = (n: number, percent: number) =>
+    percent ? Math.max(1, Math.floor(n * (percent / 100))) : 0
+  const robots = mechanical ? share(count, roll() < 0.5 ? rules.robotLow : rules.robotHigh) : 0
+  const electronicRoll = high ? roll() : 0
+  const consoles = electronicRoll < 0.5 ? rules.consoleLow : rules.consoleHigh
+  const advanced = high ? share(count + Number(day === s.days), consoles) : 0
   if (advanced) wishlist.push('console')
   if (robots) wishlist.push('robot')
   const easy: Product = logging ? (roll() < rules.carChance / 100 ? 'car' : 'train') : 'bird'
@@ -530,10 +528,27 @@ export function offer(s: World, roll: () => number, crew = online(s).length): Or
       break
     }
   }
+  // Use the middle third of the electronics roll, equally likely with
+  // either console share. Don't reroll weather or grow the day's target.
+  // Swap only basic slots, and budget the entire set before asking for it.
+  if (high && day >= (s.days === 12 ? 7 : 4) && Math.abs(electronicRoll - 0.5) < 1 / 6) {
+    // Each radio takes a whole pack of ore. Ask for more than a pair
+    // only when ore is already banked. Leave one elf to run the mill.
+    const banked = Math.floor(s.stock.ore / recipeFor(s, 'walkieTalkie').inputs.ore!)
+    const maxRadios = Math.min(4, 2 + banked)
+    const gatherers = Math.max(1, crew - 1)
+    for (let qty = Math.min(accepted.length, maxRadios); qty >= 2; qty--) {
+      if (!accepted.slice(-qty).every((k) => k === 'car' || k === 'train')) continue
+      const proposal = groups(day, accepted.slice().fill('walkieTalkie', -qty))
+      const plan = budget(s, proposal, crew)
+      if (plan.ok && plan.gatheringMs <= gatherers * shiftDuration(s.days, rules)) return proposal
+    }
+  }
   if (accepted.length) return groups(day, accepted)
   // Try every learned recipe before invoking the trail fallback. A team
   // may have manufactured and stored an otherwise impossible order.
   for (const k of productIds) {
+    if (k === 'walkieTalkie') continue // Never request a single radio as a fallback.
     const test = [line(day, k, 1)]
     if (owned.includes(recipes[k].requires) && budget(s, test, crew).ok) return test
   }

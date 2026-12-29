@@ -18,6 +18,12 @@
 #voice.speaking {
   box-shadow: 0 0 0.5em #a7fbe2ba;
 }
+#room #voice.broadcasting {
+  background: #81241d;
+  color: #fff4d4;
+  border-color: var(--gold);
+  box-shadow: 0 0 0.55em #ff9a47aa;
+}
 .speaking .swatch {
   position: relative;
   border-color: var(--mint);

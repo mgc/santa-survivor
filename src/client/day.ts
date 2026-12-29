@@ -52,6 +52,7 @@ import {
   isBenchMaterial,
   isHat,
   isToy,
+  isUnwrappedRadio,
   itemName,
   papers,
   isFood,
@@ -277,6 +278,9 @@ function directions(
   if (p.horse || p.slip || trapped(p, s.now) || freezing(s, p.id) || carried(s, p.id))
     return line(key('M', 'Map'), key('H', 'Help'), muted ? icon('muted') : '')
   const station = stationAt(p, s)
+  const radio = isUnwrappedRadio(p.hand)
+    ? line('Hold ' + key('T', 'to broadcast'), key('Y', 'Voice'))
+    : ''
   const play =
     p.hand?.kind === 'recorder'
       ? key(
@@ -285,7 +289,7 @@ function directions(
         )
       : ''
   if (indoors(p))
-    return line(
+    return radio + line(
       play,
       key('W', 'Kitchen'),
       s.phase === 'working' ? key('A', 'Bed') : '',
@@ -327,7 +331,7 @@ function directions(
       )
     : !h && !p.pushing && !stacked && p.pack.some(Boolean)
       ? line(key('1–3', 'Equip'))
-      : ''
+      : radio
   const heldUp = p.on ? key('Q', 'Climb down') : stacked ? key('Q', 'Lower') : ''
   const lift =
     standing &&

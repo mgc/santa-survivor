@@ -156,7 +156,7 @@ function orderBook(s: World, p: Elf) {
     '</small></h3><p class="small">Delivery bonuses stack. Each extra or fancy finish adds +1. ' +
     'Robots add +' +
     products.robot.deliveryBonus +
-    ' and consoles +' +
+    ' and electronic toys +' +
     products.console.deliveryBonus +
     '.</p>' +
     (isToy(p.hand)
@@ -228,6 +228,9 @@ function mill(s: World, stock: Stock, n: number, p: Elf) {
         ' ' +
         designs[r.tool].name +
         ' speeds this up.</p>' +
+        (k === 'walkieTalkie'
+          ? '<p class="positive">Before wrapping, join voice with Y and hold T to broadcast.</p>'
+          : '') +
         (k === 'console'
           ? '<p class="positive">' + icon('wisp') + ' ' + wispHint(s) + '</p>'
           : k === 'bird'
@@ -639,7 +642,11 @@ function controls(s: World) {
     row('M', 'Map, orders and stock') +
     row('J', 'Toggle the next-step guide') +
     row('N/K', 'Mute all sound with N or just music with K') +
-    row('Y/T', 'Y opens voice. Hold T to talk or tap to mute.') +
+    row(
+      'Y/T',
+      'Y opens voice. Hold T to talk or tap to mute.' +
+        (s.owned.includes('electronic') ? ' With a Walkie Talkie, hold T to broadcast.' : ''),
+    ) +
     settings +
     '<h3>Day one</h3><p class="small">Make an axe at the Workbench with 2 sticks and 1 stone. Chop oaks for logs or small trees for sticks. Trade 4 sticks for 1 wood. ' +
     'Cook in the cabin. Sleep early in the blue bed.</p></section>' +

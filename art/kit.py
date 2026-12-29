@@ -96,6 +96,34 @@ for i,c in enumerate([blue,ruby,green,honey]):
     g.ball((-.07+.039*cos(a),.441,.046+.039*sin(a)),.014,c,7,4)
 g.build('Console')
 
+# Pocket radio. A brass aerial socket, red thumb key and enamel case
+# keep the silhouette readable even on the back of a moving sled.
+g=Clay()
+g.box((0,.267,0),(.385,.534,.215),coal,.05)
+g.box((0,.278,.012),(.407,.46,.222),ruby,.044)
+g.box((0,.381,.023),(.416,.218,.232),honey,.04)
+g.box((0,.381,.135),(.33,.15,.031),pine)
+g.box((-.031,.382,.152),(.219,.099,.012),teal)
+for i in range(4):
+    g.box((-.102+.044*i,.36+.007*i,.16),(.022,.021+.014*i,.009),pine)
+for y,c in [(.412,ruby),(.352,linen)]:
+    g.ball((.118,y,.15),(.022,.022,.014),c,8,4)
+for i in range(4):
+    g.box((0,.11+.041*i,.122),(.261-.018*(i-1.5)**2,.022,.017),coal)
+g.box((-.211,.303,0),(.046,.15,.102),coal)
+g.box((-.236,.303,0),(.028,.107,.081),ruby)
+g.box((0,.283,-.116),(.182,.291,.031),pine)
+g.box((0,.408,-.138),(.177,.041,.026),brass)
+for x,r,c in [(-.118,.049,brass),(.103,.066,iron)]:
+    pipe(g,(x,.516,0),(x,.576,0),r,c,12)
+pipe(g,(.103,.576,0),(.103,.592,0),.061,ruby,12)
+g.box((.103,.594,-.025),(.015,.01,.052),linen)
+g.tube([(-.118,.57,0,.034),(-.118,.64,0,.022),(-.118,.814,0,.018)],0,coal,10)
+for y in [.604,.63]:
+    pipe(g,(-.118,y,0),(-.118,y+.012,0),.032,brass)
+g.ball((-.118,.823,0),.038,ruby)
+g.build('WalkieTalkie')
+
 # Gift tags are carried on gold string and labelled by the game.
 for name,body,lid,band in [
       ('Package','ce2924','f13824','ffb638'),('Gala','1959aa','227ed2','ffe08a'),

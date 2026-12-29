@@ -15,6 +15,7 @@ import {
   ingredientIds,
   isBenchMaterial,
   isToy,
+  products,
   type Item,
   quantity,
   type Ingredient,
@@ -329,7 +330,7 @@ function nextJob(s: World, p: Elf) {
 
 function supply(s: World, p: Elf, kind: Product | 'axe' | 'pickaxe'): Guide {
   const tool = kind === 'axe' || kind === 'pickaxe'
-  const goal = kind === 'axe' ? 'an axe' : 'a ' + kind
+  const goal = kind === 'axe' ? 'an axe' : 'a ' + (tool ? kind : products[kind].short.toLowerCase())
   const { stock, carriers } = stationSupplies(s, tool ? 'bench' : 'mill')
   const need = missing(stock, tool ? crafts[kind] : recipeFor(s, kind).inputs)
   const lacking = ingredientIds.find((k) => need[k])
@@ -613,7 +614,9 @@ export function guidance(
             sled,
             'sled',
             'Loaded sled',
-            p.hand ? 'Stow your gear to take cargo.' : 'Get the ' + toy.kind + ' from the sled.',
+            p.hand
+              ? 'Stow your gear to take cargo.'
+              : 'Get the ' + products[toy.kind].short.toLowerCase() + ' from the sled.',
           )
       }
     }

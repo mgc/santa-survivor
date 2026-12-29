@@ -105,7 +105,14 @@ export function stressOrders(
             plan.totalMs <= shiftDuration(calendar) && plan.duskMs <= duskDuration(calendar),
             message(),
           )
-          if (!build.includes('electronic')) assert(!proposed.some((o) => o.kind === 'console'))
+          if (!build.includes('electronic'))
+            assert(
+              !proposed.some((o) => o.kind === 'console' || o.kind === 'walkieTalkie'),
+              message(),
+            )
+          for (const line of proposed)
+            if (line.kind === 'walkieTalkie')
+              assert(line.qty >= 2 && day >= (calendar === 5 ? 4 : 7), message())
           if (!build.includes('mechanical')) assert(!proposed.some((o) => o.kind === 'robot'))
           assert.equal(s.dropped.length, 0, 'No emergency materials for normal offers')
           distinct.add(JSON.stringify(proposed))

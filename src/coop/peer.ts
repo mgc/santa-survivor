@@ -211,14 +211,16 @@ export async function openPeer(
       pending = []
     }
   })
-  let voice = ''
+  // Repeat the current radio key with the voice heartbeat so a late
+  // listener or a lost release catches up without a saved game edit.
+  let voice: Extract<VoiceSignal, { kind: 'hello' }> | undefined
   function signal(data: VoiceSignal) {
     handle.broadcast({ type: 'voice', id, ...data })
   }
   handle.on('ephemeral-message', (event) => {
     const m = event.message as Motion | SawTime | VoiceMessage
     if (m?.type === 'voice') {
-      if (dropped || !joined || !validVoice(m, voice) || m.id === id) return
+      if (dropped || !joined || !voice || !validVoice(m, voice.session) || m.id === id) return
       const peer = presence.getPeerStates().value[peerStateKey(event)]
       if (
         peer?.value.id === m.id &&
@@ -315,7 +317,7 @@ export async function openPeer(
     }
     if (clock() - lastHello > 2000) {
       presence.broadcast(loading ? 'loadingId' : 'id', id)
-      if (voice && game.s.players[id]?.connected) signal({ kind: 'hello', session: voice })
+      if (voice && game.s.players[id]?.connected) signal(voice)
       lastHello = clock()
     }
     const peers = Object.values(presence.getPeerStates().value).filter(
@@ -404,7 +406,7 @@ export async function openPeer(
     if (status !== 'connected' && !dropped) {
       reopen = undefined
       commands.length = 0
-      voice = ''
+      voice = undefined
       dropped = true
       if (joined) send('drop')
       else fail('Connection lost while joining')
@@ -569,9 +571,9 @@ export async function openPeer(
       }
       if (message.type === 'voice') {
         const data = message.data
-        if (data.kind === 'hello') voice = data.session
-        if (voice !== data.session) return
-        if (data.kind === 'bye') voice = ''
+        if (data.kind === 'hello') voice = data
+        if (voice?.session !== data.session) return
+        if (data.kind === 'bye') voice = undefined
         if (joined && game.s.players[id]?.connected) signal(data)
         return
       }

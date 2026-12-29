@@ -1027,6 +1027,7 @@ try {
     s.orders = ['car', 'train', 'bird', 'robot', 'console', 'robot', 'train', 'console'].map(
       (kind, i) => ({ kind, day: [1, 2, 2, 3, 3, 4, 4, 4][i], qty: i + 4, done: 1 }),
     )
+    s.orders.push({ kind: 'walkieTalkie', day: 4, qty: 2, done: 0 })
     s.parked = ['robot', 'train', 'console'].map((kind) => ({
       kind,
       wrap: 'ribbon',
@@ -1037,7 +1038,7 @@ try {
   crowd(false)
   await checkCrowd('dusk')
   mark(
-    'Dusk, long inventory, three current orders, five debts, ally HP, revive and wildlife fit together',
+    'Dusk, long inventory, four current orders, five debts, ally HP, revive and wildlife fit together',
   )
   await page.keyboard.press('e', { delay: tune.reviveHold + 110 })
   await until(() => t.crew[1].hp === 50)
@@ -1073,15 +1074,16 @@ try {
   t.advance(3000)
   await text('#tally', 'Day 4 complete')
   await wait(900)
-  assert.equal(await page.locator('[data-missing]').count(), 5)
+  assert.equal(await page.locator('[data-missing]').count(), 6)
   await text('[data-missing="train"]', '13 trains')
+  await text('[data-missing="walkieTalkie"]', '2 walkie talkies')
   await sizes(async (width) => {
     await fit('#tally .panel,.review,.missing')
     await unobstructed('[data-missing],#next-night,.groups,.postal,.scoreline')
     await shot('tally-' + width)
   })
   mark(
-    'Eight incomplete order lines roll up to five illustrated, counted designs at all three sizes',
+    'Nine incomplete order lines roll up to six illustrated, counted designs at all three sizes',
   )
   t.advance(t.s.deadline - t.s.now)
   await visible('[data-ready]')

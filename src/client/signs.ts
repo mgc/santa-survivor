@@ -141,11 +141,14 @@ export function html(node: Element, content: string) {
 export function txt(node: Element, value: string) {
   if (node.textContent !== value) node.textContent = value
 }
+export function toyCount(kind: Order['kind'], n: number) {
+  return count(n, products[kind].short.toLowerCase())
+}
 export function names(orders: Order[]) {
-  const result = new Map<string, number>()
+  const result = new Map<Order['kind'], number>()
   for (const o of orders)
     if (o.qty > o.done) result.set(o.kind, (result.get(o.kind) ?? 0) + o.qty - o.done)
-  return [...result].map(([kind, n]) => count(n, kind)).join(' · ')
+  return [...result].map(([kind, n]) => toyCount(kind, n)).join(' · ')
 }
 
 export function preview(s: World, t: Toy): string {
@@ -159,16 +162,10 @@ export function preview(s: World, t: Toy): string {
     : line.day === s.day
       ? 'Today'
       : 'Make up · Dec ' + december(s, line.day)
-  const left =
-    !line && due
-      ? ' · Still need ' +
-        (due.qty - due.done) +
-        ' ' +
-        (due.qty - due.done === 1 ? due.kind : products[due.kind].order.toLowerCase())
-      : ''
+  const left = !line && due ? ' · Still need ' + toyCount(due.kind, due.qty - due.done) : ''
   const credit = line ? ' · ' + (line.done + 1) + ' / ' + line.qty : ''
   const bonus = products[t.kind].deliveryBonus
-  const gift = bonus ? ' · ' + (t.kind === 'robot' ? 'Robot' : 'Console') + ' +' + bonus : ''
+  const gift = bonus ? ' · ' + products[t.kind].short + ' +' + bonus : ''
   return matchType + credit + gift + (fancy(t) ? ' · Fancy +1' : '') + left
 }
 export function votes(s: World) {

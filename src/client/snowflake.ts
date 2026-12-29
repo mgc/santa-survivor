@@ -324,7 +324,8 @@ function preview(s: World, k: Design) {
     purchase = s.chosen[k],
     owned = s.owned.includes(k)
   const quoted = priceFor(s, k)
-  let effect = k === 'electronic' ? 'Consoles. ' + wispHint(s) + '.' : d.effect
+  let effect = d.effect
+  if (k === 'electronic') effect += ' Console · ' + wispHint(s) + '.'
   if ((k === 'mechanical' || k === 'electronic') && rulesFor(s).lockedExtra)
     effect += ' Fewer basic orders from day 3.'
   const blocked = purchase ? undoBlock(s, k) : buyBlock(s, k)

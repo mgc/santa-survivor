@@ -24,12 +24,16 @@ export function stockText(cost: Readonly<Partial<Stock>>) {
   return ingredientIds.flatMap((k) => (cost[k] ? [quantity(k, cost[k]!)] : [])).join(' + ')
 }
 
+function product(name: string, short = name, deliveryBonus = 0) {
+  return { name, short, order: short + 's', deliveryBonus } as const
+}
 export const products = {
-  car: { name: 'Wooden car', order: 'Cars', deliveryBonus: 0 },
-  train: { name: 'Train', order: 'Trains', deliveryBonus: 0 },
-  bird: { name: 'Pine bird', order: 'Birds', deliveryBonus: 0 },
-  robot: { name: 'Mechanical robot', order: 'Robots', deliveryBonus: 1 },
-  console: { name: 'Game console', order: 'Consoles', deliveryBonus: 2 },
+  car: product('Wooden car', 'Car'),
+  train: product('Train'),
+  bird: product('Pine bird', 'Bird'),
+  robot: product('Mechanical robot', 'Robot', 1),
+  console: product('Game console', 'Console', 2),
+  walkieTalkie: product('Walkie Talkie', 'Walkie Talkie', 2),
 } as const
 export type Product = keyof typeof products
 export const productIds = Object.keys(products) as Product[]
@@ -141,6 +145,11 @@ export type Item = Bundle | Toy | GearItem | { kind: 'barrel'; id: number }
 
 export function isToy(item?: Item | null): item is Toy {
   return !!item && Object.hasOwn(products, item.kind)
+}
+export function isUnwrappedRadio(
+  item?: Item | null,
+): item is Toy & { kind: 'walkieTalkie'; wrap?: undefined } {
+  return item?.kind === 'walkieTalkie' && !item.wrap
 }
 export function isGear(item?: Item | null): item is GearItem {
   return !!item && Object.hasOwn(gearNames, item.kind)

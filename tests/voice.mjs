@@ -1,7 +1,7 @@
 import { browserGame } from './browser-game.mjs'
-import { agree, assert, dist, driver, fit, ready, shot, sleep } from './driver.mjs'
+import { agree, assert, dist, driver, fit, look, ready, shot, sleep } from './driver.mjs'
 import { bedside } from '../src/game/interior.ts'
-import { bench, fen, holly, pond, split, timber } from '../src/game/yard.ts'
+import { bench, fen, holly, mill, pond, split, timber, tree, wrap } from '../src/game/yard.ts'
 
 // Observe the real game, Automerge workers and RTCPeerConnections. Only the
 // microphone hardware is fake. Never request the developer's actual input.
@@ -71,6 +71,20 @@ const options = {
             const send = next.get(filter).find((n) => n instanceof GainNode)
             const mix = peak(next.get(pan)[0])
             const wet = peak(next.get(next.get(send)[0])[0])
+            // The radio uses a second mono path to this same panner.
+            window.sampleRadio = () => {
+              const gate = next.get(node).find((n) => n !== gain && n instanceof GainNode)
+              if (!gate) return
+              const [high] = next.get(gate)
+              const [presence] = next.get(high)
+              const [drive] = next.get(presence)
+              const [low] = next.get(drive)
+              return {
+                gain: gate.gain.value,
+                band: [high.frequency.value, low.frequency.value],
+                shaped: drive instanceof WaveShaperNode && next.get(low).includes(pan),
+              }
+            }
             window.sampleVoice = () => ({
               gain: gain.gain.value,
               cutoff: filter.frequency.value,
@@ -107,6 +121,8 @@ try {
   assert.deepEqual(await a.evaluate(() => [window.mics.length, window.calls.length]), [0, 0])
   await shot(red, 'lobby')
   await a.click('#voice')
+  const tips = a.locator('#voice-settings + p:has(+ .voice-privacy)')
+  assert.match(await tips.innerText(), /70 m.*cabin door\.\s+Hold T with a Walkie Talkie/)
   assert.equal(await a.getAttribute('#voice-elf', 'aria-checked'), 'true')
   await shot(red, 'default')
   // Changing the effect alone must never request mic access.
@@ -482,11 +498,190 @@ try {
       window.sampleVoice().reflected < 0.00001 &&
       window.sampleVoice().cutoff > 18000,
   )
-  assert.equal(await b.evaluate(() => window.calls.length), 1)
-  assert.deepEqual(scene.errors, [])
   console.log(
     'Clear yard, forest reflections, range cutoff, cabin separation and return to range OK.',
   )
+
+  // Build the pair in the real mill and pick up one on each peer.
+  const room = staged.room
+  room.pose(0, mill.x - 0.68, mill.z + 1.65)
+  room.pose(1, mill.x + 0.68, mill.z + 1.65)
+  await agree(scene.crew, (p) => dist(p.p, mill) < 2)
+  // The cabin exit fades to black and temporarily blocks station input.
+  await a.locator('#prompt').filter({ hasText: 'Magic Mill' }).waitFor()
+  await a.locator('#voice').click({ trial: true })
+  await Promise.all([look(red, 0), look(blue, 0)])
+  await a.keyboard.press('Tab')
+  await a.waitForSelector('[data-queue="car"]')
+  const radio = a.locator('[data-queue="walkieTalkie"]')
+  assert.equal(await radio.count(), 0)
+  room.change((s) => {
+    s.day = 4
+    s.owned.push('pickaxe', 'mechanical', 'electronic')
+    s.orders = [{ day: s.day, kind: 'walkieTalkie', qty: 2, done: 0 }]
+    s.stock.ore = s.stock.stick = 8
+    s.enemies = []
+  })
+  await radio.waitFor()
+  await a.click('[data-quantity="1"]')
+  await radio.filter({ hasText: 'Queue ×2' }).waitFor()
+  await shot(red, 'radio-recipe')
+  await radio.click()
+  await agree(scene.crew, (p) => p.s.mill.running?.kind === 'walkieTalkie')
+  room.advance(14100)
+  await agree(scene.crew, (p) => p.s.mill.output.length === 2)
+  await shot(blue, 'radio-chute')
+  for (const elf of scene.crew) {
+    await elf.page.locator('#prompt').filter({ hasText: 'Take Walkie Talkie' }).waitFor()
+    await elf.page.keyboard.press('e')
+    await agree(scene.crew, (p) => p.s.players[elf.id].hand?.kind === 'walkieTalkie')
+  }
+  const receiver = red.p.hand.id
+  const transmitter = blue.p.hand.id
+  assert.notEqual(receiver, transmitter)
+  assert.equal(red.s.stock.ore + red.s.stock.stick, 0)
+  // Listen only stays private. Even at arm's length we should hear one
+  // filtered voice, with no second copy through the forest reflections.
+  await a.keyboard.press('t')
+  assert.equal(await a.evaluate(() => window.mics.length), 0)
+  await b.keyboard.down('t')
+  await a.waitForFunction(() => {
+    const dry = window.sampleVoice()
+    return window.sampleRadio?.()?.gain > 0.99 && dry.gain < 0.001 && dry.send < 0.001
+  })
+  await b.keyboard.up('t')
+  await a.waitForFunction(
+    () => window.sampleRadio().gain < 0.001 && window.sampleVoice().gain > 0.99,
+  )
+  await sound(a)
+  room.pose(0, bench.x, bench.z + 1.6)
+  await move(split)
+  // Open mic never broadcasts by itself, even when both elves have sets.
+  await sending(false)
+  await quiet(a, 1150)
+  await b.keyboard.down('t')
+  await b.waitForSelector('#voice.broadcasting')
+  await sending(true)
+  await a.waitForFunction(() => window.sampleRadio?.()?.gain > 0.99)
+  await sleep(400) // Past the opening squelch and analyser window.
+  await sound(a)
+  const signal = await a.evaluate(() => window.sampleRadio())
+  assert(signal.shaped)
+  assert.deepEqual(signal.band, [315, 3600])
+  assert((await a.evaluate(() => window.sampleVoice().gain)) < 0.001)
+  await shot(blue, 'radio-on-air')
+  await a.keyboard.press('y')
+  await a.locator('#voice-crew small').filter({ hasText: 'Radio in' }).waitFor()
+  await shot(red, 'radio-listener')
+  await a.click('#voice-crew button')
+  await quiet(a)
+  await a.click('#voice-crew button')
+  await a.keyboard.press('y')
+  await sound(a)
+  // Set the receiver on the snow. Walk away from it without releasing T.
+  await a.keyboard.press('x')
+  await agree(scene.crew, (p) => p.s.dropped.some((d) => d.item.id === receiver))
+  const drop = red.s.dropped.find((d) => d.item.id === receiver)
+  await sleep(500)
+  await sound(a)
+  room.pose(0, bedside.x, bedside.z)
+  await sending(false)
+  await a.waitForFunction(() => window.sampleRadio().gain < 0.001)
+  await quiet(a)
+  room.pose(0, drop.x, drop.z + 1.4)
+  await sending(true)
+  await a.waitForFunction(() => window.sampleRadio().gain > 0.99)
+  await sound(a)
+  await b.keyboard.up('t')
+  await sending(false)
+  await quiet(a)
+  assert(await b.evaluate(() => window.mics[0].enabled))
+  assert.equal(await b.evaluate(() => window.calls.length), 1)
+
+  // A press can make a single call from a locally muted open mic.
+  // Releasing the key must not leave that microphone on.
+  await b.keyboard.press('y')
+  await b.click('#voice-mute')
+  await b.keyboard.press('y')
+  assert.equal(await b.evaluate(() => window.mics[0].enabled), false)
+  await b.keyboard.down('t')
+  await sending(true)
+  await sound(a)
+  await b.keyboard.up('t')
+  await sending(false)
+  assert.equal(await b.evaluate(() => window.mics[0].enabled), false)
+  await quiet(a)
+
+  // Red picks up the set again. A late arrival in listen-only mode
+  // should hear Blue through Red's radio, with no set or mic of their own.
+  await look(red, 0)
+  await a.keyboard.press('e')
+  await agree(scene.crew, (p) => p.s.players[red.id].hand?.id === receiver)
+  const green = await scene.open(a.url(), 2, 820, 580)
+  const c = green.page
+  await c.waitForSelector('#play:visible')
+  room.pose(2, red.p.x + 2, red.p.z)
+  await agree(scene.crew, (p) => dist(p.s.players[green.id], red.p) < 3)
+  assert.equal(green.p.hand, null)
+  await b.keyboard.press('y')
+  await b.click('[data-voice=push]')
+  await b.keyboard.press('y')
+  await b.keyboard.down('t')
+  await sending(true)
+  await sound(a)
+  await c.keyboard.press('y')
+  await c.click('[data-voice=listen]')
+  await c
+    .locator('#voice-crew small')
+    .filter({ hasText: 'Speaking · Radio in' })
+    .waitFor({ timeout: 18000 })
+  await sleep(400)
+  await sound(c)
+  assert.equal(await c.evaluate(() => window.mics.length), 0)
+  await shot(green, 'radio-bystander')
+  room.pose(2, bedside.x, bedside.z)
+  await c.locator('#voice-crew small').filter({ hasText: 'Radio in' }).waitFor({ state: 'hidden' })
+  await quiet(c)
+  await sound(a)
+  // In push mode, losing the transmitter mid-press must cut the mic.
+  await b.keyboard.press('x')
+  await sending(false)
+  assert.equal(await b.evaluate(() => window.mics[0].enabled), false)
+  await b.keyboard.up('t')
+  await quiet(a)
+  assert.equal(await b.evaluate(() => window.calls.length), 2)
+
+  // Take the same radios through a live call at the wrapping table.
+  // The receiver goes quiet as soon as wrapping starts and keeps its tag.
+  const loose = blue.s.dropped.find((d) => d.item.id === transmitter)
+  room.pose(1, loose.x, loose.z + 1.4)
+  room.pose(0, wrap.x, wrap.z + 2)
+  await Promise.all([look(red, 0), look(blue, 0)])
+  await b.locator('#prompt').filter({ hasText: 'Walkie Talkie' }).waitFor()
+  await b.keyboard.press('e')
+  await agree(scene.crew, (p) => p.s.players[blue.id].hand?.id === transmitter)
+  await b.keyboard.down('t')
+  await sending(true)
+  await sound(a)
+  await a.locator('#prompt').filter({ hasText: 'Wrap' }).waitFor()
+  await a.keyboard.press('e')
+  await agree(scene.crew, (p) => p.s.fold?.toy.id === receiver)
+  await sending(false)
+  await shot(red, 'radio-wrapping')
+  await quiet(a)
+  await agree(scene.crew, (p) => p.s.players[red.id].hand?.wrap === 'basic')
+  assert.equal(red.p.hand.id, receiver)
+  await b.keyboard.up('t')
+  room.pose(0, tree.x, tree.z + 2.48)
+  await a.locator('#prompt').filter({ hasText: 'Deliver' }).waitFor()
+  await a.keyboard.press('e')
+  await agree(scene.crew, (p) => p.s.orders[0].done === 1)
+  assert.equal(red.s.parked[0].id, receiver)
+  assert.deepEqual(scene.errors, [])
+  console.log('Walkie Talkies, open mic, push, mute, dropped sets, bystanders and delivery OK.')
+} catch (e) {
+  await scene.debug()
+  throw e
 } finally {
   await scene.browser.close()
   await staged.close()

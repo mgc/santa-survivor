@@ -376,6 +376,16 @@ const images = {
   car,
   robot,
   console: pad,
+  walkieTalkie:
+    ink('M11 11V3', dark, 3) +
+    disc(11, 3, 2, red) +
+    path('M18 7H23V12H18ZM4 15H8V21H4Z', red) +
+    path('M6 13Q6 10 9 10H22Q25 10 25 13V27Q25 30 22 30H9Q6 30 6 27Z', red) +
+    path('M6 13Q6 10 9 10H22Q25 10 25 13V20H6Z', gold) +
+    path('M9 13H19V18H9Z', mint, dark, 1.2) +
+    disc(22, 15.5, 1.3, red, dark, 0.9) +
+    ink('M11 23H20M11 26H20') +
+    ink('M25 5Q28 6 28 9M26 1.5Q31 3 31 8', ivory, 1.6),
   train:
     path('M3 21L7 19V11H5V6H13V11H11L18 12V4H30V8H27V20L30 22V24H3Z', blue) +
     path('M18 5H30V9H18Z', red) +

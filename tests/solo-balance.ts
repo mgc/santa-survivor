@@ -18,7 +18,7 @@ function* work(e: Expedition) {
   const { s, a } = e.t
   if (s.day > 1) yield* e.tool('a', 'axe')
   const jobs = unmade(s)
-  assert.equal(jobs.robot + jobs.console + jobs.bird, 0)
+  assert.equal(jobs.robot + jobs.console + jobs.walkieTalkie + jobs.bird, 0)
   const { materials } = budget(s, [])
   const need = {
     wood: Math.max(0, materials.wood - s.stock.wood),

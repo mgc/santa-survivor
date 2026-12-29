@@ -25,6 +25,12 @@ export const recipes: Record<Product, Recipe> = {
     requires: 'mechanical',
   },
   console: { inputs: { ore: 2, wisp: 1 }, duration: 7_000, tool: 'iron', requires: 'electronic' },
+  walkieTalkie: {
+    inputs: { ore: 4, stick: 4 },
+    duration: 7_000,
+    tool: 'iron',
+    requires: 'electronic',
+  },
 }
 // Snowballs and meat have their own serial numbers and live on the shelf.
 export type FoodRecipe = { cost: Cost; extra?: KitchenSupply }
