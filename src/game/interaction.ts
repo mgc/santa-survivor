@@ -15,6 +15,7 @@ import {
   kitchen,
 } from './interior.ts'
 import { canChop, chopTimber } from './felling.ts'
+import { squareThreats } from './combat.ts'
 import { pullOut } from './ice-rescue.ts'
 import { freezing, occupiedHole } from './ice.ts'
 import { timberTarget, timberById } from './timber.ts'
@@ -120,7 +121,7 @@ function atStation(p: Elf, s: World, k: Station): Target {
   const pos = stations[k]
   if (k === 'kitchen') return { kind: k, pos, label: 'Kitchen', menu: k }
   if (k === 'mill') {
-    if (s.phase === 'siege') return { kind: k, pos, label: 'Mill', blocked: 'The mill is closed' }
+    if (s.phase !== 'working') return { kind: k, pos, label: 'Mill', blocked: 'The mill is closed' }
     const toy = s.mill.output[0] ?? emerging(s)
     if (toy && (!p.hand || canStow(p.hand))) return { kind: k, pos, label: 'Take ' + itemName(toy) }
     return { kind: k, pos, label: 'Magic Mill', menu: k }
@@ -137,7 +138,7 @@ function atStation(p: Elf, s: World, k: Station): Target {
   }
   const f = s.fold
   const blocked =
-    s.phase === 'siege'
+    s.phase !== 'working'
       ? 'Wrapping is closed'
       : f
         ? !f.toy.wrap
@@ -528,7 +529,12 @@ function nearbyTarget(
   const door = doorTarget(p, s)
   const sleep: Target | undefined =
     s.phase === 'working' && s.day < 5 && atBed(p) && !p.y && !p.vy
-      ? { kind: 'bed', pos: bed, label: 'Go to bed' }
+      ? {
+          kind: 'bed',
+          pos: bed,
+          label: 'Go to bed',
+          blocked: squareThreats(s).length ? 'Clear the square first' : undefined,
+        }
       : undefined
   if (p.hand && isFood(p.hand.kind)) {
     if (door || sleep) return door ?? sleep
@@ -635,7 +641,7 @@ function nearbyTarget(
         pos: tree,
         label: 'Deliver ' + (p.hand ? itemName(p.hand) : 'parcel'),
         blocked:
-          s.phase === 'siege'
+          s.phase !== 'working'
             ? 'Collection is closed'
             : !p.hand
               ? 'Bring a wrapped parcel'

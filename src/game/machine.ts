@@ -288,6 +288,7 @@ function retime(job: Timer, at: number, until: number) {
 
 export function hurry(s: World, p: Elf) {
   p.quickUntil = s.now + tune.iceCreamMs
+  if (s.phase !== 'working') return
   if (s.mill.running?.owner === p.id) retime(s.mill.running, s.now, p.quickUntil)
   if (s.fold?.owner === p.id && !s.fold.toy.wrap) retime(s.fold, s.now, p.quickUntil)
 }
@@ -295,6 +296,11 @@ export function hurry(s: World, p: Elf) {
 export function pauseJobs(s: World, at: number) {
   if (s.mill.running?.fastUntil) retime(s.mill.running, at, 0)
   if (s.fold?.fastUntil && !s.fold.toy.wrap) retime(s.fold, at, 0)
+}
+
+export function delayJobs(s: World, pause: number) {
+  if (s.mill.running) s.mill.running.finish += pause
+  if (s.fold && !s.fold.toy.wrap) s.fold.finish += pause
 }
 
 export function foldTime(choice: Finish) {

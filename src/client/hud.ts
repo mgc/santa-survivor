@@ -399,7 +399,7 @@ export function createHud(
     }
     if (code === 'Tab') {
       const k = stationAt(p, s)
-      station.open(k && !(s.phase === 'siege' && (k === 'mill' || k === 'wrap')) ? k : 'orders')
+      station.open(k && !(s.phase !== 'working' && (k === 'mill' || k === 'wrap')) ? k : 'orders')
       return true
     }
     if (code === 'KeyE') {
@@ -426,7 +426,14 @@ export function createHud(
     return false
   }
   function changes(s: World, p: Elf) {
-    if (s.drill || !live(s) || (p.hand?.kind !== 'axe' && p.hand?.kind !== 'pickaxe')) {
+    if (s.phase === 'clearing') {
+      trackTool = false
+      if (previous?.phase !== 'clearing') {
+        ribbon.hidden = true
+        pinned = undefined
+        requested = true
+      }
+    } else if (s.drill || !live(s) || (p.hand?.kind !== 'axe' && p.hand?.kind !== 'pickaxe')) {
       trackTool = false
     } else if (!previous || !live(previous) || p.hand.id !== previous.players[p.id]?.hand?.id) {
       trackTool = true

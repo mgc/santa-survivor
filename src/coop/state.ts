@@ -94,7 +94,8 @@ function shared(s: World) {
   // A day's progress is derived from the set of staged serials. Concurrent
   // hand-ins cannot overwrite the same order line or count one parcel twice.
   const lines = orders.map((o) => ({ ...o }))
-  if (s.phase === 'working')
+  const unsettled = s.phase === 'working' || s.phase === 'clearing'
+  if (unsettled)
     for (const toy of parked) {
       const line = lines.find((o) => o.day === toy.forDay && o.kind === toy.kind)
       if (line) line.done--
@@ -105,7 +106,7 @@ function shared(s: World) {
     horse: horse && parkedHorse(horse),
     deadline: s.drill ? 0 : deadline,
     orders: lines,
-    delivered: s.phase === 'working' ? delivered - parked.length : delivered,
+    delivered: unsettled ? delivered - parked.length : delivered,
     parked: Object.fromEntries(parked.map((t) => [t.id, t])),
     players: Object.fromEntries(Object.entries(players).map(([id, p]) => [id, member(p)])),
     sleds: sleds.map(({ id, cargo, riders, pusher, unloadedAt }) => ({
@@ -479,7 +480,11 @@ export class Projection {
       w = plain(doc.world),
       reset = first || w.round !== s.round
     const freshCrew =
-      reset && (w.phase === 'waiting' || w.phase === 'working' || w.phase === 'siege')
+      reset &&
+      (w.phase === 'waiting' ||
+        w.phase === 'working' ||
+        w.phase === 'clearing' ||
+        w.phase === 'siege')
     const storedHoles = w.iceHoles
     if (!storedHoles) {
       w.iceHoles = {}
@@ -667,7 +672,7 @@ export class Projection {
         s.made++
       }
     }
-    if (s.phase === 'working')
+    if (s.phase === 'working' || s.phase === 'clearing')
       for (const toy of parked) {
         const line = match(s, toy.kind)
         toy.forDay = line?.day ?? 0

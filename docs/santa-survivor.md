@@ -55,7 +55,7 @@ A ten-second ribbon welcomes the crew each morning. The clock runs during the ri
 | Dec 23 | Finish the gifts or prepare to fight. | Greater bear risk. Tonight is the last chance to buy designs. |
 | Dec 24 | Santa’s coming. Watch out! | Finish today’s list and all outstanding work or face Santa with whatever the crew can muster. |
 
-Every shift has **four minutes of daylight and one minute of playable dusk**. Wisps and predators arrive with 1:00 left. The bell ends production and delivery. The tally lasts eight seconds on days 1–4 and 6.5 seconds on day five. Ordinary nights are safe, even after a miss.
+Every shift has **four minutes of daylight and one minute of playable dusk**. Wisps and predators arrive with 1:00 left. The bell ends production and delivery. The crew must clear the square before tally. The tally lasts eight seconds on days 1–4 and 6.5 seconds on day five. Ordinary nights are safe, even after a miss.
 
 ## First gift
 
@@ -77,7 +77,7 @@ The sleeping cabin stands to the left of the sled lane. The open-front workshop 
 
 ### Cabin kitchen
 
-Press **W** to reach the red counter under the copper lamp. Press **E** to open the kitchen, or **Tab** if a pickup or snack has priority. Press **E** on the rug or at the side door to leave. On days 1–4, **E** at the blue bed ends the working day for everyone. The usual scorecard, upgrade vote and dawn follow. Unfinished jobs pause as they would at the bell. On Christmas Eve, the kitchen stays open until the bell, but the crew can’t go to bed early. The cabin closes during Santa’s siege.
+Press **W** to reach the red counter under the copper lamp. Press **E** to open the kitchen, or **Tab** if a pickup or snack has priority. Press **E** on the rug or at the side door to leave. On days 1–4, **E** at the blue bed ends the working day for everyone once the square is clear. The usual scorecard, upgrade vote and dawn follow. Unfinished jobs pause as they would at the bell. On Christmas Eve, the kitchen stays open until the bell, but the crew can’t go to bed early. The cabin closes during Santa’s siege.
 
 | Food | Ingredients for one | Effect for the elf who eats it |
 |---|---|---|
@@ -224,7 +224,7 @@ At one minute remaining, the fen lights up and predators enter the valley. **M**
 
 ### Overnight reset
 
-At the bell the crew dismounts, predators and crows leave, and unfinished mill cycles and folds pause. Work finishing exactly at the cutoff waits. On the next workday, paid jobs resume with the time they had left. Waiting batches, output, parcels, carried goods, belts, loose items, sled cargo, remaining barrels, defenses, stock, upgrades and outstanding orders persist.
+The bell pauses unfinished mill cycles and folds. If enemies are inside the courtyard fences, the game shows how many remain. Defeat them or lead them outside the gates. The guide locates the nearest threat. Combat, rescues, equipment and fuses remain active. A team wipe forfeits the shift. When the square is safe, the crew dismounts, wildlife leaves and Santa counts the shipment. Work finishing exactly at the cutoff waits. On the next workday, paid jobs resume with the time they had left. Waiting batches, output, parcels, carried goods, belts, loose items, sled cargo, remaining barrels, defenses, stock, upgrades and outstanding orders persist.
 
 Elves regroup at full health. Fresh snow clears prints, runner marks, stains and fallen enemies. Later mornings can be clear, foggy, snowy or stormy. Ordinary nights impose no additional losses for missed work.
 
@@ -322,7 +322,7 @@ Read the eyes, shoulders, jaws and raised weapons. Bites, tin guard swings and c
 
 ## Christmas Eve
 
-The fifth bell closes delivery and settles the score once. **Every outstanding line across all five days** decides what happens next. There is no fifth purchase screen.
+The fifth bell closes delivery. Once the square is safe, the crew settles the score. **Every outstanding line across all five days** decides what happens next. There is no fifth purchase screen.
 
 | Ending | Trigger | Last shot |
 |---|---|---|

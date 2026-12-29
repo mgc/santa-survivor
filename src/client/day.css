@@ -1091,6 +1091,12 @@ main:has(#lobby[aria-busy][hidden]) #loading {
 #boss header b {
   font-size: 1.04rem;
 }
+#boss .clearing p {
+  margin: 0.19rem 0 0;
+  text-align: left;
+  color: var(--ivory);
+  font: 500 max(12px, 0.76rem)/1.2 var(--sans);
+}
 #boss small {
   font-size: 0.76rem;
   color: var(--ember);

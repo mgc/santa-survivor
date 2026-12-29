@@ -10,6 +10,7 @@ import {
 import { launch, draw, flight, arrowSpeed, trace, maxFlight, releasedArrow } from '../game/bow.ts'
 import { beltNumber, freeLookTarget, keyHint, keyName, layout } from './keys.ts'
 import { recovery, melee, combatNear, guarding } from '../game/duel.ts'
+import { squareThreats } from '../game/combat.ts'
 import { flightTime } from '../game/drops.ts'
 import { attached, liftWindow } from '../game/cannon-body.ts'
 import { MathUtils, Vector3 } from 'three'
@@ -343,7 +344,7 @@ function directions(
     opening && !q && !p.on ? 'Hold ' + key('E', 'to revive a fallen elf') : '',
   )
   const basic =
-    station && !q?.menu && !(s.phase === 'siege' && (station === 'mill' || station === 'wrap'))
+    station && !q?.menu && !(s.phase !== 'working' && (station === 'mill' || station === 'wrap'))
       ? key(
           'Tab',
           station === 'wrap'
@@ -357,7 +358,7 @@ function directions(
       : ''
   return (
     (p.hp ? vehicle + friends + hand + combat : '') +
-    (!siege &&
+    (s.phase === 'working' &&
     (time < 10_000 || (s.day === 1 && !s.made && dist(p, spawn[p.i]) < 1.2)) &&
     p.hp &&
     !h &&
@@ -377,7 +378,7 @@ function directions(
       : '') +
     line(
       basic,
-      key('M', s.phase === 'siege' ? 'Map & stock' : 'Map & orders'),
+      key('M', s.phase === 'working' ? 'Map & orders' : 'Map & stock'),
       key('H', 'Help'),
       p.hp ? key('J', guiding ? 'Hide guide' : siege ? 'Find Santa' : 'Guide') : '',
       muted ? icon('muted') : '',
@@ -541,6 +542,8 @@ function prompt(s: World, p: Elf, q: Target, paper: Finish, now: number, freeLoo
     return '<span>Health full<small>Face an injured elf to share Hand Jam</small></span>'
   if (q.kind === 'eat' && !q.blocked && t && isFood(t.kind))
     return `<kbd>${keyName('E')}</kbd><span>${q.label}<small>${foodEffect[t.kind]}</small></span>`
+  if (q.kind === 'bed' && q.blocked)
+    return '<span>' + q.blocked + '<small>Enemies are inside the gates</small></span>'
   if (q.kind === 'bed')
     return `<kbd>${keyName('E')}</kbd><span>${q.label}<small>Ends the day${Object.values(s.players).filter((q) => q.connected).length > 1 ? ' for everyone' : ' early'}</small></span>`
   if (q.kind === 'door' && !indoors(p))
@@ -1081,6 +1084,11 @@ export function dayView(camera: ChaseCamera, paper: { readonly current: Finish }
     const leftLimit = Math.min(171, innerWidth * 0.158),
       rightLimit = innerWidth - leftLimit
     const off = behind || x < 0 || x > innerWidth || y < 0 || y > innerHeight
+    // In view, the enemy health bar already identifies this target.
+    if (g.icon === 'threat' && !off && d <= 35 && g.label !== hostile.crow) {
+      marker.hidden = true
+      return
+    }
     const a = diff(bearing(p, g), p.yaw + camera.freeLook.yaw)
     const left = a < 0
     marker.classList.toggle('off', off)
@@ -1203,10 +1211,10 @@ export function dayView(camera: ChaseCamera, paper: { readonly current: Finish }
     muted: boolean,
     guiding: boolean,
   ) {
-    const siege = s.phase === 'siege'
-    order.hidden = timer.hidden = siege
-    boss.hidden = !siege
-    if (!siege) {
+    const working = s.phase === 'working'
+    order.hidden = timer.hidden = !working
+    boss.hidden = working
+    if (working) {
       const remain = s.deadline - now
       html(order, ledger(s, p))
       html(
@@ -1222,6 +1230,14 @@ export function dayView(camera: ChaseCamera, paper: { readonly current: Finish }
           '</small>',
       )
       timer.classList.toggle('urgent', remain < 20000)
+    } else if (s.phase === 'clearing') {
+      const left = squareThreats(s).length
+      const count = left === 1 ? '1 enemy left' : left + ' enemies left'
+      const hint = indoors(p) ? 'Return to the yard to help' : 'Deliveries closed'
+      html(
+        boss,
+        `<div class="plaque clearing"><header><b>${icon('threat')} Clear the square</b><small>${count}</small></header><p>${hint}</p></div>`,
+      )
     } else {
       const santa = s.enemies.find((z) => z.kind === 'santa')
       if (santa) {

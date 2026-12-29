@@ -5,6 +5,7 @@ import { timberTarget } from '../game/timber.ts'
 import { keyName } from './keys.ts'
 import { dist, type Vec } from '../game/geometry.ts'
 import { isToolWeapon } from '../game/damage.ts'
+import { squareThreats } from '../game/combat.ts'
 import { above } from '../game/hauling.ts'
 import {
   canStow,
@@ -39,7 +40,7 @@ import {
 } from '../game/yard.ts'
 import { online, type World } from '../game/world.ts'
 import type { Icon } from './icons.ts'
-import { duskTime } from './signs.ts'
+import { duskTime, hostile } from './signs.ts'
 
 export type Guide = Vec & {
   icon: Icon
@@ -136,6 +137,8 @@ export function destination(
   if (indoors(p)) p = { ...p, ...porchDoor }
   if (where === 'kitchen' && s.phase === 'siege')
     return { ...places.kitchen, tip: 'The cabin is closed during the siege.' }
+  if (where === 'kitchen' && s.phase === 'clearing')
+    return { ...places.kitchen, tip: 'Cook treats here. The shift has ended.' }
   if (where === 'kitchen' && s.day === 5)
     return { ...places.kitchen, tip: 'Cook treats here. The bed is off limits on Christmas Eve.' }
   if (
@@ -430,6 +433,13 @@ export function guidance(
       ? fallen.name + ' is freezing at ' + (fallen.x < 0 ? 'Holly Hollow' : 'Wisp Fen')
       : 'Revive ' + fallen.name
     return { ...mark(fallen, 'heart', label), playerId: fallen.id }
+  }
+  if (s.phase === 'clearing' && !pinned) {
+    if (!requested) return
+    const nearest = squareThreats(s).sort((a, b) => dist(p, a) - dist(p, b))[0]
+    // At melee distance leave the crosshair and attack telegraphs clear.
+    if (nearest && dist(p, nearest) > 5) return mark(nearest, 'threat', hostile[nearest.kind])
+    return
   }
   // Leave room for the attack and block prompts when a harvesting tool
   // doubles as a weapon. The resource guide returns after the fight.

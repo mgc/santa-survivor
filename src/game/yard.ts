@@ -173,14 +173,19 @@ const box = (x: number, z: number, w: number, d: number, h: number, site?: strin
   h,
   site,
 })
+// The line between the two gateposts is part of the courtyard boundary.
+const side = 23, north = -14.25, south = 26.8
+export function inSquare({ x, z }: Vec) {
+  return Math.abs(x) <= side && z >= north && z <= south
+}
 export const fences = [
-  box(0, 26.8, 23, 0.12, 1.3),
-  box(-23, 15.2, 0.12, 11.6, 1.3),
-  box(23, 15.4, 0.12, 11.4, 1.3),
-  box(-23, -8.7, 0.12, 5.55, 1.3),
-  box(23, -8.45, 0.12, 5.8, 1.3),
-  box(-16.25, -14.25, 6.75, 0.12, 1.3),
-  box(9.75, -14.25, 13.25, 0.12, 1.3),
+  box(0, south, side, 0.12, 1.3),
+  box(-side, 15.2, 0.12, 11.6, 1.3),
+  box(side, 15.4, 0.12, 11.4, 1.3),
+  box(-side, -8.7, 0.12, 5.55, 1.3),
+  box(side, -8.45, 0.12, 5.8, 1.3),
+  box(-16.25, north, 6.75, 0.12, 1.3),
+  box(9.75, north, 13.25, 0.12, 1.3),
 ]
 export const flags = [
   [-22.85, -3.26, 0],

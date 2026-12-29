@@ -41,7 +41,15 @@ export function projectiles(s: World): (Grenade | Snowball)[] {
 }
 
 export type Phase =
-  'waiting' | 'working' | 'tally' | 'snowflake' | 'siege' | 'vacation' | 'freedom' | 'defeat'
+  | 'waiting'
+  | 'working'
+  | 'clearing'
+  | 'tally'
+  | 'snowflake'
+  | 'siege'
+  | 'vacation'
+  | 'freedom'
+  | 'defeat'
 export type Weather = 'sun' | 'snow' | 'storm' | 'fog'
 export type Order = { day: number; kind: Product; qty: number; done: number }
 export type Delivery = Toy & { forDay: number } // 0 = extra
@@ -354,7 +362,10 @@ export function crownFor(s: World, p: Elf) {
   return first
 }
 export function live(s: World) {
-  return (s.phase === 'working' || s.phase === 'siege') && (!s.drill || s.drill === 'live')
+  return (
+    (s.phase === 'working' || s.phase === 'clearing' || s.phase === 'siege') &&
+    (!s.drill || s.drill === 'live')
+  )
 }
 export function ended(s: World) {
   return s.phase === 'vacation' || s.phase === 'freedom' || s.phase === 'defeat'

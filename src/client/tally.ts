@@ -142,7 +142,7 @@ const letters = {
 // score and show what the crew delivered without inventing a nightly award.
 function fallen(s: World) {
   return `<div class="eyebrow etching">Day ${s.day} · Final score</div>
-    <h1>Defeat</h1><p>The whole crew fell before the bell.</p>
+    <h1>Defeat</h1><p>${s.started >= s.deadline ? 'The crew fell defending the square.' : 'The whole crew fell before the bell.'}</p>
     <div class="last-score">This shift · Made ${s.made} · Delivered ${s.parked.length}</div>
     <div class="scoreline"><span>Days complete<b>${s.day - 1}</b></span>
       <span>Run score<b>${s.score}</b></span></div>`

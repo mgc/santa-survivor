@@ -15,7 +15,7 @@ import {
 } from './game/items.ts'
 import { emergenceMs, emerging } from './game/machine.ts'
 import { folding } from './folding.ts'
-import type { World, Sled } from './game/world.ts'
+import { live, type World, type Sled } from './game/world.ts'
 import type { Elf } from './game/player.ts'
 import { flightTime, placement } from './game/inventory.ts'
 import { elevation, onBridge, onDeck } from './game/terrain.ts'
@@ -486,7 +486,7 @@ export function goods(scene: T.Scene, m: Models, eye?: Vec) {
   function previewPlacement(s: World, p: Elf) {
     const q = placement(p, s)
     const item = p.hand
-    preview.visible = !!q && !!item && !!p.hp && (s.phase === 'working' || s.phase === 'siege')
+    preview.visible = !!q && !!item && !!p.hp && live(s)
     if (!preview.visible || !q || !item) return
     if (preview.name !== item.kind) {
       preview.name = item.kind

@@ -102,6 +102,11 @@ function supplies(stock: Stock) {
   )
 }
 function orderBook(s: World, p: Elf) {
+  if (s.phase === 'clearing')
+    return `<div class="order-book"><h3>Clear the square</h3>
+      <p class="small">Defeat the enemies inside the fences or draw them out through the gates. The crew loses if everyone falls.</p>
+      <h3>Help each other</h3><p class="small">Hold ${keyName('E')} beside a fallen elf to revive them. Make weapons and defenses at the Workbench.</p>
+      <h3>Deliveries closed</h3><p class="small">The mill and wrapping table are paused. Once the square is safe, the crew earns points for the shipment at the bell.</p></div>`
   const due = s.orders.filter((o) => o.day < s.day && o.done < o.qty)
   const n = unmade(s)
   const today = s.orders.filter((o) => o.day === s.day)
@@ -446,7 +451,7 @@ function chest(s: World, p: Elf) {
         ? '<p class="small">Taking an item stows your gear in your belt.</p>'
         : '<p class="negative">Belt full · Taking an item drops your held gear.</p>'
       : '') +
-    (s.phase === 'siege'
+    (s.phase !== 'working'
       ? '<h3>Last stand</h3><p class="small">Collection has closed. Store spare gifts to free your hands. The Workbench can still make weapons and defenses from stock.</p>'
       : `<h3>Shared supplies</h3><p class="small">The mill, Workbench and kitchen can use chest stock and nearby bundles.</p><h3>Chute → Wrap → Tree</h3><p class="small">Use ${keyName('E')} at each stop. Only parcels delivered to the fir before the bell count.</p>`) +
     '</section>'
@@ -749,7 +754,8 @@ export function menus(
   function update(s: World, p: Elf, now: number, paper: Finish, where?: Destination) {
     if (!page) return
     const book = page === 'orders' || page === 'help'
-    if (!book && (!live(s) || stationAt(p, s) !== page)) {
+    const closed = s.phase !== 'working' && (page === 'mill' || page === 'wrap')
+    if (closed || (!book && (!live(s) || stationAt(p, s) !== page))) {
       close()
       return
     }
@@ -770,9 +776,11 @@ export function menus(
       el('#station-time'),
       s.phase === 'working'
         ? 'Dec ' + (s.day + 19) + ' · ' + clock(s.deadline - now)
-        : s.phase === 'siege'
-          ? 'Christmas Eve'
-          : '',
+        : s.phase === 'clearing'
+          ? 'Clear the square'
+          : s.phase === 'siege'
+            ? 'Christmas Eve'
+            : '',
     )
     const pantry = page === 'kitchen' ? kitchenSupplies(s, p) : undefined
     const pooled =
@@ -791,7 +799,11 @@ export function menus(
     )
     const body = el('#modal .menu-body')
     const siege = s.phase === 'siege'
-    if (page === 'orders') txt(el('#modal h2 span'), siege ? 'Defend the workshop' : titles.orders)
+    if (page === 'orders')
+      txt(
+        el('#modal h2 span'),
+        siege ? 'Defend the workshop' : s.phase === 'clearing' ? 'Map & stock' : titles.orders,
+      )
     const copy =
       page === 'help'
         ? controls()
@@ -837,7 +849,7 @@ export function menus(
         '<button data-invite>Invite <kbd>I</kbd></button>' +
         (page !== 'orders' && !s.drill && live(s)
           ? '<button data-open="orders">Map & ' +
-            (siege ? 'stock' : 'orders') +
+            (s.phase === 'working' ? 'orders' : 'stock') +
             ` <kbd>${keyName('M')}</kbd></button>`
           : '') +
         (page !== 'help'

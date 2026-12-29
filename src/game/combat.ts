@@ -1,4 +1,5 @@
 import { doorstep, entry, indoors } from './interior.ts'
+import { crowPosition } from './crow-flight.ts'
 import { defense } from './duel.ts'
 import { bearing, dist, forward, type Vec } from './geometry.ts'
 import { bodyRadius, clearShot, cutElf, hurt, strike, flash, ignite, vulnerable } from './damage.ts'
@@ -9,7 +10,7 @@ import { accelerate, ice, onIce, type Velocity } from './ice.ts'
 import { hearsRecorder, pin, recorderLure, trapped, type Elf } from './player.ts'
 import { tune } from './rules.ts'
 import { difficultyRules, enemyDamage } from './difficulty.ts'
-import { deck, east, lane, spawn, west } from './yard.ts'
+import { deck, east, inSquare, lane, spawn, west } from './yard.ts'
 import { online, type World, type Enemy, type EnemyKind, type Defense } from './world.ts'
 
 // Compress the attack sequence and its animation together, leaving the
@@ -103,6 +104,19 @@ export function spawnEnemy(s: World, kind: EnemyKind, pos: Vec, delay = 1700) {
   }
   s.enemies.push(e)
   return e
+}
+
+// Only live threats inside the courtyard count. A recorder can bring
+// a flock down from the ridge, so use its actual position over the snow.
+export function squareThreats(s: World) {
+  const threats: (Vec & { kind: EnemyKind | 'crow' })[] = s.enemies.filter(
+    (e) => e.hp > 0 && inSquare(e),
+  )
+  for (const c of s.crows) {
+    const pos = crowPosition(c, s.now)
+    if (inSquare(pos)) threats.push({ ...pos, kind: 'crow' })
+  }
+  return threats
 }
 
 export const fenWolves = [

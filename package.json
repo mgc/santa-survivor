@@ -93,6 +93,7 @@
     "test:yard-items": "bash scripts/browser.sh yard-items",
     "test:fountain": "bash scripts/browser.sh fountain",
     "test:qol": "bash scripts/browser.sh quality",
+    "test:clearing": "bash scripts/browser.sh clearing",
     "test:stains": "bash scripts/browser.sh stains",
     "test:powder": "bash scripts/browser.sh powder",
     "test:cannon": "node tests/cannon-relay.ts && bash scripts/browser.sh cannon",

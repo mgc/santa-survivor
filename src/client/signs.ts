@@ -44,7 +44,7 @@ export const foodEffect = {
   bearrito: `Carry ${tune.strongCapacity} materials · ${tune.bearritoMs / 1000} seconds`,
   handJam: `Restore ${tune.handJamHeal * 100}% health to yourself or a friend you face`,
 }
-export const hostile = { wolf: 'Wolf', bear: 'Bear', minion: 'Minion', santa: 'Santa' }
+export const hostile = { wolf: 'Wolf', bear: 'Bear', minion: 'Minion', santa: 'Santa', crow: 'Crow' }
 
 // Help and the map do not pause the room. Use the same warning whether
 // the player is reading a recipe or running through the woods.
@@ -114,7 +114,7 @@ export function names(orders: Order[]) {
 }
 
 export function preview(s: World, t: Toy): string {
-  if (s.phase === 'siege') return 'Collection closed'
+  if (s.phase !== 'working') return 'Collection closed'
   if (!t.wrap) return 'Loose toy · Visit the wrapping table first'
   const line = match(s, t.kind)
   const due =
