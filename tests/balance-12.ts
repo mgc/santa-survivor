@@ -5,21 +5,22 @@ import { duskDuration, shiftDuration } from '../src/game/campaign.ts'
 import { difficulties, type Difficulty } from '../src/game/difficulty.ts'
 import { orderGoal } from '../src/game/planner.ts'
 import { crafts, recipes } from '../src/game/recipes.ts'
-import { patches, smallTrees } from '../src/game/yard.ts'
+import { patches, redwoods, smallTrees } from '../src/game/yard.ts'
 import { Expedition, plans, seconds, type Strategy } from './expedition.ts'
 import { stressOrders } from './forecast.ts'
 import { fight } from './scripted-fight.ts'
+import { RedwoodExpedition } from './redwood-route.ts'
 import { Trial } from './simulation.ts'
 
 const crews = Array.from({ length: 9 }, (_, i) => i + 2)
 const strategies = Object.keys(plans) as Strategy[]
 const daySeconds = seconds(shiftDuration(12))
 const duskSeconds = seconds(duskDuration(12))
-const timber = patches.filter((p) => !p.starter && p.item === 'wood')
+const timber = patches.filter((p) => !p.starter && p.item === 'wood' && p.tool !== 'saw')
 const baseWood = timber.reduce((sum, p) => sum + p.capacity, 0)
 const smallTreeSticks = [...smallTrees.values()].reduce((sum, p) => sum + p.capacity, 0)
 const sticksPerWood = crafts.wood.stick!
-const redwoodYield = 64
+const redwoodYield = redwoods[0].capacity
 
 // Capacity sensitivity only. No sticks, redwoods or free stock are injected
 // into the input-driven campaigns. Day one's opening piles are separate.
@@ -40,66 +41,122 @@ function woodPressure(difficulty: Difficulty, crew: number) {
   return { crew, wanted, gap, scenarios }
 }
 
-function run(difficulty: Difficulty, crew: number, strategy: Strategy, index: number) {
-  const seed = 43 + (crew - 2) * 127 + index
-  const e = new Expedition(crew, seed, strategy, difficulty, 12)
+function run(difficulty: Difficulty, crew: number, strategy: Strategy, saw = false) {
+  const seed = 43 + (crew - 2) * 127 + strategies.indexOf(strategy)
+  const Driver = saw ? RedwoodExpedition : Expedition
+  const e = new Driver(crew, seed, strategy, difficulty, 12)
   const campaign = e.campaign()
   const { s } = e
-  assert.deepEqual(e.errors, [])
-  assert(s.phase === 'vacation' || s.phase === 'defeat')
-  assert.equal(campaign.days.length, s.phase === 'vacation' ? 12 : s.day - 1)
+  const atSiege = s.phase === 'siege'
+  assert.deepEqual(e.errors, atSiege ? ['Bell interrupted work on day 12'] : [])
+  assert(s.phase === 'vacation' || atSiege || s.phase === 'defeat')
+  assert.equal(campaign.days.length, s.phase === 'defeat' ? s.day - 1 : 12)
   if (s.phase === 'defeat') assert(Object.values(s.players).every((p) => !p.hp))
   for (const d of campaign.days) {
     assert(d.finalParcel <= daySeconds)
     assert(d.wispsRequired <= d.startStock.wisp)
-    assert.equal(d.outstanding, Number(strategy === 'debt' && d.day === 1))
+    if (atSiege && d.day === s.days) assert(d.outstanding > 0)
+    else assert.equal(d.outstanding, Number(strategy === 'debt' && d.day === 1))
   }
   const harvested = timber.reduce((sum, p) => sum + p.capacity - s.patches[p.id], 0)
   const birds = s.orders.filter((o) => o.kind === 'bird').map((o) => o.qty)
+  const smallSticks = [...smallTrees.values()].reduce(
+    (n, p) => n + p.capacity - (s.patches[p.id] ?? p.capacity),
+    0,
+  )
+  const crafted = campaign.days.reduce((n, d) => n + d.craftedWood, 0)
+  const stillOwed = s.orders.reduce((sum, o) => sum + o.qty - o.done, 0)
+  const siege = atSiege ? fight(e.t) : undefined
+  if (siege) assert(['freedom', 'defeat'].includes(siege.outcome))
+  const redwood =
+    e instanceof RedwoodExpedition
+      ? {
+          madeSaw: e.madeSaw,
+          lifted: e.lifted,
+          felled: e.felled,
+          trips: e.trips,
+          units: e.trips.reduce((n, t) => n + t.units, 0),
+        }
+      : undefined
+  if (redwood) {
+    assert.equal(redwood.units, redwoodYield)
+    assert.equal(campaign.outcome, 'vacation')
+  }
   return {
     ...campaign,
+    redwood,
     harvested,
+    smallSticks,
+    crafted,
     mostBirds: Math.max(0, ...birds),
-    lostDay: s.phase === 'defeat' ? s.day : undefined,
-    stillOwed: s.orders.reduce((sum, o) => sum + o.qty - o.done, 0),
+    lostDay: campaign.outcome === 'defeat' ? s.day : undefined,
+    stillOwed,
+    siege,
   }
 }
 
 function review(difficulty: Difficulty) {
-  const campaigns = crews.flatMap((crew) =>
-    strategies.map((plan, i) => run(difficulty, crew, plan, i)),
-  )
+  const campaigns = crews.flatMap((crew) => strategies.map((plan) => run(difficulty, crew, plan)))
+  for (const crew of crews)
+    assert(
+      campaigns.some((c) => c.crew === crew && c.outcome === 'vacation'),
+      'No working route for ' + crew,
+    )
   const completed = campaigns.flatMap((c) => c.days)
-  const delivery = completed.map((d) => d.finalParcel).sort((a, b) => a - b)
+  const delivery = completed
+    .filter((d) => !d.outstanding)
+    .map((d) => d.finalParcel)
+    .sort((a, b) => a - b)
   const summary = {
     difficulty,
     campaigns: campaigns.length,
     vacations: campaigns.filter((c) => c.outcome === 'vacation').length,
+    sieges: campaigns.filter((c) => c.siege).length,
+    freedoms: campaigns.filter((c) => c.siege?.outcome === 'freedom').length,
+    lostDuringWork: campaigns.filter((c) => c.lostDay).length,
     shifts: completed.length,
+    settledLedgers: delivery.length,
     median: delivery[Math.floor(delivery.length / 2)],
     p95: delivery[Math.ceil(delivery.length * 0.95) - 1],
     inDusk: delivery.filter((t) => t >= daySeconds - duskSeconds).length,
     lastTen: delivery.filter((t) => t >= daySeconds - 10).length,
     mostWood: Math.max(...campaigns.map((c) => c.harvested)),
+    usedBenchWood: campaigns.filter((c) => c.crafted).length,
+    mostCrafted: Math.max(...campaigns.map((c) => c.crafted)),
     mostBirds: Math.max(...campaigns.map((c) => c.mostBirds)),
   }
   console.log(summary)
-  const sieges = [2, 4, 6, 10].map((crew) => {
-    const t = new Trial(crew, 72566, difficulty, 12)
-    t.siege()
-    const result = fight(t)
-    assert(['freedom', 'defeat'].includes(result.outcome))
-    return { crew, ...result }
+  const sieges = crews.map((crew) => {
+    function unarmed(previous = false) {
+      const t = new Trial(crew, 72566, difficulty, 12)
+      t.siege()
+      // Hold the merged combat rules, minions, seed and inputs constant.
+      // For the control only, set the pre-tuning health and retreat point.
+      if (previous) {
+        const santa = t.s.enemies.find((e) => e.kind === 'santa')!
+        santa.hp = santa.maxHp = 3836 + 643 * (crew - 2)
+        t.s.retreat = Math.ceil(santa.maxHp * 0.16)
+      }
+      const result = fight(t)
+      assert(['freedom', 'defeat'].includes(result.outcome))
+      return result
+    }
+    const before = difficulty === 'hard' ? unarmed(true) : undefined
+    return { crew, ...unarmed(), before }
   })
   const orders = stressOrders(100, difficulty, 12)
   const pressure = crews.map((crew) => woodPressure(difficulty, crew))
-  return { summary, campaigns, orders, pressure, sieges }
+  // These matched routes are separate from the six strategies used
+  // across all crew sizes. Only the saw runs buy the saw design.
+  const sawRuns =
+    difficulty === 'hard' ? [run('hard', 8, 'balanced', true), run('hard', 8, 'wooden', true)] : []
+  return { summary, campaigns, orders, pressure, sieges, sawRuns }
 }
 
 const report = {
   daySeconds,
   duskSeconds,
-  wood: { baseWood, smallTreeSticks, sticksPerWood, redwoodYield },
+  wood: { baseWood, smallTreeSticks, sticksPerWood, redwoodYield, planted: redwoods.length },
   results: difficulties.map(review),
 }
 const directory = process.env.EVIDENCE_DIR || '.work/evidence'

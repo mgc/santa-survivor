@@ -14,6 +14,7 @@ import {
   wrap,
   tree,
   patches,
+  smallTrees,
   inSquare,
   routes,
   east,
@@ -34,7 +35,7 @@ import {
 } from '../src/game/items.ts'
 import { crafts, recipes } from '../src/game/recipes.ts'
 import { match, unmade, wispNeed } from '../src/game/orders.ts'
-import { target, toolSite } from '../src/game/interaction.ts'
+import { remaining, target, toolSite } from '../src/game/interaction.ts'
 import { dodgeDelay, dodging, mittenDelay } from '../src/game/duel.ts'
 import { evade } from './scripted-fight.ts'
 import { attackSpec } from '../src/game/combat.ts'
@@ -100,12 +101,19 @@ export class Expedition {
   wispPickup = 0
   hostile = 0
   spent = 0
+  craftedWood = 0
   slaps = 0
   errors: string[] = []
   get s() {
     return this.t.s
   }
-  constructor(crew: number, seed: number, strategy: Strategy, difficulty: Difficulty = 'easy', days: CampaignDays = 5) {
+  constructor(
+    crew: number,
+    seed: number,
+    strategy: Strategy,
+    difficulty: Difficulty = 'easy',
+    days: CampaignDays = 5,
+  ) {
     this.t = new Trial(crew, seed, difficulty, days)
     // A dedicated courier can wait at the fen for the glow. Pairs on
     // Easy also exercise the shorter route starting at the first glow.
@@ -167,7 +175,8 @@ export class Expedition {
       if (s.dusk && s.enemies.some((e) => dist(e, this.t.a) < 10)) this.hostile++
       this.tick()
     }
-    if (running.length && s.phase !== 'defeat') this.errors.push('Bell interrupted work on day ' + s.day)
+    if (running.length && s.phase !== 'defeat')
+      this.errors.push('Bell interrupted work on day ' + s.day)
   }
   *wait(n = 1): Script {
     for (let i = 0; i < n; i++) yield
@@ -311,7 +320,7 @@ export class Expedition {
     for (const p of points) yield* this.go(id, p, p, tolerance)
   }
 
-  approach(id: string, site: Patch) {
+  approach(id: string, site: Patch, pickup = false) {
     const p = this.s.players[id]
     const spots = Array.from({ length: 16 }, (_, i) => {
       const dir = forward((i * Math.PI) / 8)
@@ -321,11 +330,18 @@ export class Expedition {
       .filter((q) => site.item !== 'wisp' || dist(q, pond) >= pond.r + 0.85)
       .filter((q) => free(q, 0.48, this.s) && clear(q, site, site.id, this.s))
       .filter((q) => {
-        if (!this.s.timber[site.id]?.fall) return true
         const facing = { ...p, ...q, yaw: bearing(q, site) }
+        if (pickup) {
+          const prompt = target(facing, this.s)
+          return prompt?.kind === 'gather' && prompt.patch?.id === site.id
+        }
+        if (!this.s.timber[site.id]?.fall) return true
         return toolSite(facing, target(facing, this.s)) === site.id
       })
-      .sort((a, b) => dist(a, p) - dist(b, p))
+      .sort((a, b) => {
+        const gap = (v: Vec) => Math.min(...this.s.dropped.map((d) => dist(v, d)))
+        return (pickup && gap(b) - gap(a)) || dist(a, p) - dist(b, p)
+      })
     assert(spots.length, site.id + ' has no reachable pickup')
     return spots[0]
   }
@@ -373,7 +389,7 @@ export class Expedition {
           while (!fall.settled) yield
           if (dist(p, fall.rest) > tune.reach.patch - 0.15) yield* this.patch(id, site)
         }
-        const before = this.s.patches[site.id]
+        const before = remaining(this.s, site)
         const point = timberTarget(this.s, site, p)!
         if (tree?.fall && dist(p, point) > tune.reach.patch) yield* this.go(id, point, point, 1.48)
         // A small tree can hide the end of a log. Check the same prompt
@@ -396,7 +412,34 @@ export class Expedition {
           .filter((d) => d.source === site.id)
           .sort((a, b) => dist(a, p) - dist(b, p))[0]
       if (piece && dist(p, piece) > tune.reach.drop) yield* this.go(id, piece, piece, 1.45)
+      if (!site.tool) {
+        // A wolf killed near the trail can leave meat over a stick pile.
+        const prompt = target({ ...p, yaw: bearing(p, site) }, this.s)
+        if (prompt?.kind !== 'gather' || prompt.patch?.id !== site.id)
+          yield* this.go(id, this.approach(id, site, true), site, 0.1)
+      }
       yield* this.press(id, 'e', {}, piece || site)
+    }
+  }
+  // When the oaks run out, bring a four-stick load to the Workbench.
+  // The crafted bundle still needs a separate trip to the chest.
+  *makeWood(id: string, count: number): Script {
+    yield* this.tool(id, 'axe')
+    for (let n = 0; n < count; n++) {
+      while (true) {
+        const reserved = unmade(this.s).bird * recipes.bird.inputs.stick!
+        if (this.s.stock.stick < crafts.wood.stick! + reserved)
+          yield* this.gather(id, 'stick', crafts.wood.stick!, true)
+        yield* this.station(id, bench)
+        if (
+          this.s.stock.stick >=
+          crafts.wood.stick! + unmade(this.s).bird * recipes.bird.inputs.stick!
+        )
+          break
+      }
+      yield* this.press(id, 'craft', { choice: 'wood' }, bench)
+      this.craftedWood++
+      yield* this.unload(id)
     }
   }
   *gather(
@@ -409,16 +452,23 @@ export class Expedition {
     const requested = n
     const p = this.s.players[id]
     while (n > 0) {
-      const sites = patches.filter(
+      const sites = (k === 'stick' && preferTool ? [...smallTrees.values()] : patches).filter(
         (q) =>
           q.item === k &&
           !q.high &&
-          this.s.patches[q.id] &&
+          remaining(this.s, q) &&
           (!q.tool || p.hand?.kind === q.tool || p.pack.some((g) => g?.kind === q.tool)),
       )
+      if (!sites.length && k === 'wood' && this.s.days === 12 && this.s.difficulty === 'hard') {
+        yield* this.makeWood(id, n)
+        n = 0
+        break
+      }
       assert(sites.length, 'Ran out of ' + k + ' day ' + this.s.day)
       const cost = (q: Patch) =>
-        (farEnd && this.s.days === 12 ? -dist(chest, q) : dist(p, q) + (farEnd && q.x < 10 ? 80 : 0)) + (preferTool && !q.tool ? 110 : 0)
+        (farEnd && this.s.days === 12
+          ? -dist(chest, q)
+          : dist(p, q) + (farEnd && q.x < 10 ? 80 : 0)) + (preferTool && !q.tool ? 110 : 0)
       sites.sort((a, b) => cost(a) - cost(b))
       // Two loggers approaching the last stand should not race for the
       // same four logs. Wait for a partner to finish cutting if necessary.
@@ -436,7 +486,7 @@ export class Expedition {
         }
       }
       yield* this.patch(id, q)
-      const units = Math.min(n, tune.capacity, this.s.patches[q.id])
+      const units = Math.min(n, tune.capacity, remaining(this.s, q))
       yield* this.takeLoad(id, q, units)
       this.gathering.delete(q.id)
       if (p.hand?.kind !== 'bundle')
@@ -600,7 +650,8 @@ export class Expedition {
     // The third elf can split a large timber-only run when nobody
     // needs to mine or head out to the fen.
     const partner =
-      this.t.ids[3] ?? (s.days === 12 || (!stock.ore && !stock.wisp && stock.wood > 34) ? extra : undefined)
+      this.t.ids[3] ??
+      (s.days === 12 || (!stock.ore && !stock.wisp && stock.wood > 34) ? extra : undefined)
     const splitLoad = (wood: number, ore: number) =>
       s.days === 12 ? wood >= 12 && wood + ore > 16 : wood > 20 && wood + ore > 28
     const picker = this.t.ids[5]
@@ -624,7 +675,13 @@ export class Expedition {
         tasks.push(this.pine(this.t.ids[4], picker, stock.cone, bring))
       } else stock.stick = yield* this.pine('a', extra, stock.cone, stock.stick)
     }
-    const optional = this.strategy === 'bankWisps' && s.day >= 2 && s.day < s.days && (s.days === 5 || s.stock.wisp < 2) ? 3 : 0
+    const optional =
+      this.strategy === 'bankWisps' &&
+      s.day >= 2 &&
+      s.day < s.days &&
+      (s.days === 5 || s.stock.wisp < 2)
+        ? 3
+        : 0
     const wisps = Math.max(stock.wisp, optional)
     if (extra) {
       // Split long logging trips between opposite trail ends. Leave enough
@@ -779,6 +836,7 @@ export class Expedition {
       this.hostile =
       this.slaps =
         0
+    this.craftedWood = 0
     const startStock = { ...s.stock },
       day = s.day,
       weather = s.weather
@@ -792,6 +850,19 @@ export class Expedition {
     this.prepare(jobs)
     this.guards = new Set(s.difficulty === 'hard' ? this.t.ids : [])
     this.run(this.supplies(jobs), this.production(jobs))
+    // Use spare daylight to stockpile sticks for both birds and the
+    // four-to-one wood recipe. No resources are granted or staged.
+    if (
+      s.days === 12 &&
+      s.difficulty === 'hard' &&
+      s.day >= 5 &&
+      s.day < 12 &&
+      s.deadline - s.now > 64_000 &&
+      s.stock.stick < 24 &&
+      this.t.ids.length > 2
+    ) {
+      this.run(this.gather('a', 'stick', 8, true))
+    }
     this.waitForBell()
     if ((s.phase as Phase) === 'defeat') throw new CrewDefeated('Crew down on day ' + day)
     const tally = s.tally!
@@ -821,6 +892,7 @@ export class Expedition {
       debt,
       outstanding,
       startStock,
+      craftedWood: this.craftedWood,
       wispsRequired: due,
       fenTrip: this.fenTrip,
       duskToStock: this.wispTime,
