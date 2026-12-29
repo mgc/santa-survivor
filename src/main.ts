@@ -2,7 +2,7 @@ import { indoors, yardYaw } from './game/interior.ts'
 import { neutralAngle, minAngle, maxAngle } from './game/bow.ts'
 import { Anticipation, practice } from './client/duel.ts'
 import { combatNear, practiceKits, trials } from './game/duel.ts'
-import { carried } from './game/cannon-body.ts'
+import { carried, carriedSaw } from './game/cannon-body.ts'
 import * as T from 'three'
 import { Session } from './coop/session.ts'
 import { reservationSeconds } from './coop/reopen.ts'
@@ -12,6 +12,7 @@ import { clamp, diff, dist } from './game/geometry.ts'
 import { isToolWeapon, shotTargets } from './game/damage.ts'
 import { driver } from './game/hauling.ts'
 import { horsePress, target, toolSite } from './game/interaction.ts'
+import { sawWork } from './game/saw.ts'
 import { canStow } from './game/items.ts'
 import { live, ended, online, type World } from './game/world.ts'
 import type { Action } from './game/player.ts'
@@ -302,6 +303,12 @@ function stroke(source: Source = 'mouse') {
       drawingWith = source
       press({ key: 'draw' })
     }
+    return
+  }
+  const saw = carriedSaw(state, p.id)
+  if (saw) {
+    const work = sawWork(state, saw)
+    if (work) press({ key: 'click', id: saw.id, choice: work.site })
     return
   }
   if (state.drill && !p.hand) return press({ key: 'f' })
@@ -681,6 +688,8 @@ canvas.onpointerdown = (e) => {
 }
 canvas.onpointermove = (e) => {
   if (!aiming() || (!drag && document.pointerLockElement !== canvas)) return
+  // Pointer lock can deliver a queued move from before the click.
+  if (e.timeStamp < dragStarted) return
   // Absolute pointer coordinates stay on the canvas through a captured
   // drag, even when a window switch resets the OS relative-mouse origin.
   const locked = document.pointerLockElement === canvas
@@ -721,7 +730,9 @@ canvas.onpointerup = (e) => {
     // just like C. It works even in a browser that refuses pointer lock.
     if (
       e.timeStamp - dragStarted < 500 &&
-      (state.drill || canStow(state.players[room.sessionId].hand))
+      (state.drill ||
+        canStow(state.players[room.sessionId].hand) ||
+        carriedSaw(state, room.sessionId))
     )
       stroke()
     mouseLook = true

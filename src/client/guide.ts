@@ -31,6 +31,7 @@ import {
   holly,
   mill,
   patches,
+  redwoods,
   smallTrees,
   spawn,
   split,
@@ -63,6 +64,7 @@ export const places = {
   split: mark(split, 'ore', 'Split Crown'),
   timber: mark(timber, 'wood', 'Timber Run'),
   fen: mark(fen, 'wisp', 'Wisp Fen'),
+  redwoods: mark(redwoods[0], 'saw', 'Redwoods'),
   kitchen: mark(porchDoor, 'popsicle', 'Kitchen', 'Make treats or rest in the blue bed.'),
   chest: mark(chest, 'chest', 'Shared chest'),
   bench: mark(bench, 'hammer', 'Workbench'),
@@ -137,6 +139,28 @@ export function destination(
     return { ...places.kitchen, tip: 'The cabin is closed during the siege.' }
   if (where === 'kitchen' && s.day === 5)
     return { ...places.kitchen, tip: 'Cook treats here. The bed is off limits on Christmas Eve.' }
+  if (where === 'redwoods') {
+    // Follow the wood to its landing, then point to the next stocked tree.
+    let nearest: Guide | undefined
+    for (const tree of redwoods) {
+      if (!s.patches[tree.id]) continue
+      const fall = s.timber[tree.id]?.fall
+      const at = timberTarget(s, tree, p) ?? fall?.rest
+      if (!at || (nearest && dist(p, nearest) <= dist(p, at))) continue
+      const tip = !fall
+        ? 'Bring a two-handled saw and a friend.'
+        : fall.settled
+          ? 'Use an axe or the two-handled saw.'
+          : 'Stand clear until the log settles.'
+      nearest = mark(
+        at,
+        fall?.settled ? 'axe' : 'saw',
+        fall ? 'Redwood log' : 'Fen redwood',
+        tip + ' ' + s.patches[tree.id] + ' wood left.',
+      )
+    }
+    return nearest
+  }
   if (
     where === 'bench' &&
     s.day === 2 &&
@@ -155,7 +179,14 @@ export function destination(
     result: Guide | undefined
   for (const source of patches) {
     const site = timberTarget(s, source, p)
-    if (!site || site.item !== k || !s.patches[site.id] || (branch && site.id !== branch)) continue
+    if (
+      !site ||
+      site.tool === 'saw' ||
+      site.item !== k ||
+      !s.patches[site.id] ||
+      (branch && site.id !== branch)
+    )
+      continue
     const inconvenient = preferTool ? !site.tool : site.tool && site.tool !== p.hand?.kind
     const n = (site.high ?? 0) + 1
     const heightPenalty = site.high ? (n > crew ? 2000 : 0) + 200 * Math.abs(size - n) : 0
@@ -372,7 +403,7 @@ function toolDestination(s: World, p: Elf): Guide | undefined {
   let result: Guide | undefined
   for (const source of patches) {
     const fall = s.timber[source.id]?.fall
-    if (tool === 'axe' && fall && !fall.settled && dist(source, p) < 4)
+    if (source.tool === 'axe' && tool === 'axe' && fall && !fall.settled && dist(source, p) < 4)
       return { ...mark(fall.rest, 'wood', 'Wood'), tool }
     const site = timberTarget(s, source, p)
     if (!site || site.item !== item || site.tool !== tool || !s.patches[site.id]) continue

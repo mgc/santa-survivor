@@ -1,16 +1,18 @@
 import { knockDown } from './damage.ts'
 import { harvestDrop } from './drops.ts'
-import { bearing, clamp, dist, forward } from './geometry.ts'
+import { bearing, clamp, dist, forward, type Vec } from './geometry.ts'
 import { aiming, clear } from './movement.ts'
 import type { Elf } from './player.ts'
 import { tune } from './rules.ts'
 import { elevation } from './terrain.ts'
 import {
   trunkSize,
+  blocksPerCut,
   boleRadius,
   cutHeight,
   fell,
   logRise,
+  redwoodStrokes,
   timberById,
   timberLead,
   timberPose,
@@ -27,7 +29,10 @@ import type { Patch } from './yard.ts'
 // A fallen log can run up against another trunk. The axe only needs
 // an unobstructed path to the exposed bark, even if its centre is hidden.
 export function canChop(p: Elf, site: Patch, s: World) {
-  if (!s.timber[site.id]?.fall) return aiming(p, site, tune.reach.patch, tune.toolArc, site.id, s)
+  if (site.tool !== 'axe') return false
+  const fall = s.timber[site.id]?.fall
+  if (!fall) return aiming(p, site, tune.reach.patch, tune.toolArc, site.id, s)
+  if (!fall.settled) return false
   const d = dist(p, site)
   if (d > tune.reach.patch || Math.cos(bearing(p, site) - p.yaw) < Math.cos(tune.toolArc))
     return false
@@ -75,6 +80,14 @@ function apply(s: World, stroke: AxeStroke) {
   if ((tree?.fall?.id ?? 0) !== stroke.log) return
   const patch = timberTarget(s, site, stroke, stroke.aim)
   if (!patch || !canChop({ ...p, x: stroke.x, z: stroke.z, yaw: stroke.aim }, patch, s)) return
+  strikeTimber(s, patch, stroke, stroke.id)
+}
+
+// The cut belongs to the tree. A pair can lower the saw or change
+// partners without losing the work already done on a redwood.
+export function strikeTimber(s: World, patch: Patch, stroke: Vec, id: number, edge?: Vec) {
+  const site = timberById.get(patch.id) ?? patch
+  const tree = s.timber[site.id]
   const aim = bearing(stroke, patch),
     dir = forward(aim)
   const radius = patch.radius ?? 0.68
@@ -84,20 +97,32 @@ function apply(s: World, stroke: AxeStroke) {
     kind: 'wood',
     timberId: site.id,
     at,
-    x: patch.x - radius * dir.x,
-    z: patch.z - radius * dir.z,
+    x: edge?.x ?? patch.x - radius * dir.x,
+    z: edge?.z ?? patch.z - radius * dir.z,
     from: { x: stroke.x, z: stroke.z },
-    height: tree?.fall ? Math.max(0.32, 1.6 * radius) : cutHeight + 0.1,
+    height: edge
+      ? cutHeight + elevation(site.x, site.z) - elevation(edge.x, edge.z)
+      : tree?.fall
+        ? Math.max(0.32, 1.6 * radius)
+        : cutHeight + 0.1,
   })
-  if (tree && !tree.fall) {
-    tree.fall = fell(site, tree, stroke.id, s.now)
+  if (site.tool === 'saw' && !tree?.fall) {
+    const trunk = (s.timber[site.id] ??= { notch: bearing(site, stroke), at })
+    trunk.strokes = (trunk.strokes ?? 0) + 1
+    if (trunk.strokes < redwoodStrokes) return
+    trunk.fall = fell(site, trunk, id, s.now)
+  } else if (tree && !tree.fall) {
+    tree.fall = fell(site, tree, id, s.now)
     return
+  } else if (!tree && timberById.has(site.id)) {
+    s.timber[site.id] = { notch: bearing(site, stroke), at }
   }
-  if (!tree) s.timber[site.id] = { notch: bearing(site, stroke), at }
   // Only touched stick trees have a count in the document.
-  const left = (s.patches[site.id] ?? site.capacity) - 1
+  const available = s.patches[site.id] ?? site.capacity
+  const pieces = Math.min(available, blocksPerCut(site))
+  const left = available - pieces
   s.patches[site.id] = left
-  harvestDrop(s, { ...p, x: stroke.x, z: stroke.z, aim }, patch)
+  for (let i = 0; i < pieces; i++) harvestDrop(s, { x: stroke.x, z: stroke.z, aim }, patch)
   // Hundreds of small trees can be spent. The zero count alone keeps
   // their stumps visible and prevents new cuts, even for late joiners.
   if (!left && site.item === 'stick') delete s.timber[site.id]

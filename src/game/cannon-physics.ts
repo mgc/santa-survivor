@@ -1,4 +1,4 @@
-import { type CarryRig, offset, ropeAlong, ropeSide } from './cannon-body.ts'
+import { isSaw, type Load, offset, ropeAlong, ropeSide } from './cannon-body.ts'
 import { angle, clamp, diff, dist } from './geometry.ts'
 import { onIce } from './ice.ts'
 import { walkingMultiplier } from './movement.ts'
@@ -23,7 +23,7 @@ export type Steering = Pick<Control, 'x' | 'z'> & { at: number }
 // spring pulls their boots back and the bed forward with the same force.
 // Integrate in the snow plane. When the base pivots, carry its stations
 // with it so merely turning a corner never winds up the ropes.
-export function pullRopes(c: CarryRig, pads: Map<string, Steering>, s: World) {
+export function pullRopes(c: Load, pads: Map<string, Steering>, s: World) {
   const m = c.motion
   const crew = Object.entries(c.grips).map(([id, { slot }]) => {
     const pull = (m.pulls[id] ??= { x: 0, z: 0, vx: m.vx, vz: m.vz })
@@ -42,9 +42,10 @@ export function pullRopes(c: CarryRig, pads: Map<string, Steering>, s: World) {
   const n = crew.length
   // Calibrate only the steady, all-in pace. Speed in every other case
   // falls out of net force and drag, including a single elf tugging six.
-  const speedLimit = pace[n] * walkingMultiplier(s, m)
+  const speedLimit = (isSaw(c) ? 3.8 : pace[n]) * walkingMultiplier(s, m)
   const drag = n * (thrust / speedLimit - walkingDrag)
-  const mass = !s.owned.includes('shoes') && onIce(m.x, m.z) ? loadMass * 1.8 : loadMass
+  const mass =
+    (isSaw(c) ? 38 : loadMass) * (!s.owned.includes('shoes') && onIce(m.x, m.z) ? 1.8 : 1)
   const cx = crew.reduce((sum, q) => sum + q.arm.x, 0) / n
   const cz = crew.reduce((sum, q) => sum + q.arm.z, 0) / n
   for (let step = 0; step < substeps; step++) {

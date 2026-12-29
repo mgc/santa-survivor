@@ -5,6 +5,7 @@ import {
   presentCapacity,
   presentSlots,
   station,
+  stationOffset,
   type BigPresent,
   type Mount,
   type Order,
@@ -23,10 +24,13 @@ import { bench, tree } from './yard.ts'
 // so the mill, chest and workbench can still be approached from the yard.
 export function presentSpots(s: World, count: number) {
   const spots: Mount[] = []
+  const saws = Object.values(s.saws)
   function open(p: Vec, r: number) {
     return (
       free(p, r, s) &&
       !loadInWay(s, p, r + 0.15) &&
+      // A saw lies flat, but its handles still need room on both sides.
+      !saws.some((saw) => dist(saw.motion, p) < r + stationOffset) &&
       !s.barrels.some((b) => !b.carrier && dist(b, p) < r + 0.5) &&
       !s.dropped.some((d) => dist(d, p) < r + 0.3) &&
       !s.sleds.some((v) => dist(v, p) < r + 1.5) &&
