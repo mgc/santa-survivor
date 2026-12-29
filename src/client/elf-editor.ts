@@ -20,7 +20,7 @@ const labels: Record<Trait, string> = {
   dye: 'Hair color',
   glasses: 'Glasses',
   detail: 'Details',
-  color: 'Clothing color',
+  color: 'Clothes',
   skin: 'Skin',
   face: 'Face',
   ears: 'Ears',
