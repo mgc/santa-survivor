@@ -75,6 +75,29 @@ async function checkLobby() {
     await page.waitForSelector('#enable-sound')
     await shot(red, 'waiting')
     const original = page.viewportSize()
+    await page
+      .locator('#lobby-keys')
+      .filter({ hasText: 'Double-click to capture the mouse' })
+      .waitFor()
+    assert.equal(await page.locator('#lobby-keys kbd').innerText(), 'L')
+    for (const [width, height] of [
+      [1280, 720],
+      [1024, 600],
+      [800, 600],
+      [612, 440],
+    ]) {
+      await page.setViewportSize({ width, height })
+      const [help, panel, letter] = await fit(red, [
+        '#lobby-keys',
+        '#lobby .panel',
+        '#santa-letter',
+      ])
+      assert(help.left + help.width <= panel.left, 'hint overlaps ready panel at ' + width)
+      assert(
+        help.left >= letter.left + letter.width || help.top >= letter.top + letter.height,
+        'hint overlaps letter at ' + width,
+      )
+    }
     await page.setViewportSize({ width: 320, height: 640 })
     const [title, buttons] = await fit(red, ['#lobby .wordmark', '#room', '#info', '#controls'])
     assert(title.left + title.width <= buttons.left)
@@ -177,6 +200,7 @@ async function checkSolo() {
     await dialog.getByRole('button', { name: 'Continue' }).click()
     await phase(d.crew, 'working')
     await page.waitForSelector('#play:visible')
+    await page.waitForFunction(() => document.pointerLockElement === document.querySelector('#yard'))
     assert.equal(red.s.dayCrew, 1)
     assert.deepEqual(d.errors, [])
     console.log('✓ A lone elf can dismiss the prompt or continue into day one.')
@@ -208,13 +232,17 @@ async function checkFullLobby() {
       return tag.left > innerWidth / 2 && tag.right < panel.left
     })
     await fit(guest, ['#roster', '#ready', '#lobby-you'])
+    const yaw = guest.p.yaw
     await page.click('#ready')
     await phase(d.crew, 'working')
     assert.equal(guest.s.dayCrew, 10)
+    await page.waitForSelector('#play:visible')
+    await page.waitForFunction(() => document.pointerLockElement === document.querySelector('#yard'))
     const z = guest.p.z
     await page.keyboard.down('w')
     await until(() => host.s.players[guest.id].z < z - 0.4)
     await page.keyboard.up('w')
+    assert(Math.abs(guest.p.yaw - yaw) < 0.01, 'capture changed the initial camera heading')
     assert.deepEqual(d.errors, [])
     console.log('✓ All ten elves can ready up. The host sees the tenth elf move.')
   } finally {

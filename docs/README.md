@@ -151,8 +151,8 @@ On the separate arrow keys, **←** attacks, **→** snatches, **↑** opens the
 | Input | Use |
 | --- | --- |
 | WASD, Space | Move relative to the camera, jump with your load |
-| Drag, click, Esc | Drag to look, click to capture the mouse, Esc to release browser capture |
-| E | Hold for 0.7 seconds to revive a fallen elf or free a trapped teammate. Tap to gather, unload, take, wrap, deliver, place or drink |
+| Drag, double-click, Esc | The game tries to capture the mouse at the start of play. Double-click in the yard to capture it again. Esc releases it. You can also drag to look around |
+| E | Hold for 0.7 seconds to revive a fallen elf or free a trapped teammate. Tap to gather, unload, take, wrap, deliver, place, heal a friend with Hand Jam or drink |
 | Tab | Open the nearby station, even with an item ready in the chute. Choose paper at the wrapping table |
 | 1, 2, 3 | Stow, equip or swap a tool or weapon. Picking up an item automatically stows the held tool or leaves it on the ground if the belt is full |
 | X | Close the open menu and resume your previous look mode. In the yard, drop the visible item or whole bundle |

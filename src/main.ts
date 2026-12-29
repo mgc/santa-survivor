@@ -371,10 +371,11 @@ function stroke(source: Source = 'mouse') {
 // Pointer lock changes asynchronously. An elf who captured the mouse keeps
 // that preference through a menu, including switches between menu pages.
 // An explicit Escape or a browser-initiated unlock cancels the preference.
-let mouseLook = false,
+let mouseLook: boolean | 'auto' = false,
   requesting = false,
-  releasing = false
-const freeMouse = 'Mouse free · Drag to look or click to recapture'
+  releasing = false,
+  lockedAt = 0
+const freeMouse = 'Mouse free · Drag to look or double-click to recapture'
 function lockDenied() {
   if (!requesting) return
   requesting = false
@@ -395,6 +396,13 @@ function syncMouse() {
     return
   }
   if (held) return
+  // The crew may have taken longer to ready up than the browser allows
+  // after a click. In that case wait for a movement key in the game.
+  if (
+    mouseLook === 'auto' &&
+    (navigator.userActivation?.isActive === false || document.hidden || !document.hasFocus())
+  )
+    return
   if (document.hidden || !document.hasFocus()) {
     mouseLook = false
     return
@@ -423,11 +431,15 @@ function menuChanged() {
   syncMouse()
 }
 document.addEventListener('pointerlockerror', lockDenied)
-document.addEventListener('pointerlockchange', () => {
+document.addEventListener('pointerlockchange', (e) => {
   if (document.pointerLockElement !== canvas) {
     if (!releasing) mouseLook = false
     clear()
-  } else if (el('#note').textContent === freeMouse) el('#note').hidden = true
+  } else {
+    lockedAt = e.timeStamp
+    if (mouseLook === 'auto') mouseLook = true
+    if (el('#note').textContent === freeMouse) el('#note').hidden = true
+  }
   requesting = releasing = drag = false
   syncMouse()
 })
@@ -598,6 +610,7 @@ addEventListener('keydown', (e) => {
     releaseMouse()
     return
   }
+  if (mouseLook === 'auto' && !drag && /^Key[WASD]$/.test(code)) syncMouse()
   if (state?.drill && !hud.modal) {
     if (state.trial && state.drill !== 'live' && (code === 'ArrowLeft' || code === 'ArrowRight')) {
       e.preventDefault()
@@ -682,6 +695,12 @@ function aiming() {
 canvas.oncontextmenu = (e) => {
   if (aiming()) e.preventDefault()
 }
+canvas.ondblclick = (e) => {
+  if (e.button || e.ctrlKey || e.altKey || e.metaKey || !state || !live(state) || !aiming()) return
+  e.preventDefault()
+  mouseLook = true
+  syncMouse()
+}
 // Pointer events report only the first pressed button. A right click
 // while the left button draws the bow still emits a mouse event.
 canvas.onmousedown = (e) => {
@@ -691,6 +710,9 @@ canvas.onmousedown = (e) => {
   }
 }
 canvas.onpointerdown = (e) => {
+  // A second click can arrive after the browser has started locking
+  // the pointer but before pointerlockchange updates the document.
+  if (requesting || releasing) return
   if (e.button === 2 && drawingWith) return
   if (e.button === 2 && startFreeLook('mouse')) {
     e.preventDefault()
@@ -708,7 +730,7 @@ canvas.onpointerdown = (e) => {
   }
   if (!e.isPrimary || e.button !== 0 || e.ctrlKey || e.altKey || e.metaKey || !aiming()) return
   if (document.pointerLockElement === canvas) {
-    if (!releasing) stroke()
+    stroke()
   } else {
     if (holdingBow() || (room && state?.players[room.sessionId]?.hand?.kind === 'recorder'))
       stroke()
@@ -732,11 +754,15 @@ canvas.onpointermove = (e) => {
   // Absolute pointer coordinates stay on the canvas through a captured
   // drag, even when a window switch resets the OS relative-mouse origin.
   const locked = document.pointerLockElement === canvas
+  // Some browsers deliver a queued cursor warp after locking. It was
+  // generated before capture and must not turn the elf on the first frame.
+  if (locked && (requesting || e.timeStamp <= lockedAt)) return
   const dx = locked ? e.movementX : e.clientX - dragX
   const dy = locked ? e.movementY : e.clientY - dragY
   dragX = e.clientX
   dragY = e.clientY
   moved += Math.abs(dx) + Math.abs(dy)
+  if (!locked && moved >= 4 && mouseLook === 'auto') mouseLook = false
   look(dx * 0.004, dy * 0.003)
 }
 function look(yaw: number, pitch: number) {
@@ -896,7 +922,6 @@ function snapshot(s: World) {
     coast = false
     if (!joiningLobby) {
       drag = false
-      releaseMouse()
       const startingShift =
         prev?.phase === 'waiting' && !!prev.players[me.id] && s.phase === 'working'
       follow.reset(me, startingShift)
@@ -909,7 +934,13 @@ function snapshot(s: World) {
     // Leave Controls open when the local lobby becomes the shared lobby.
     if (!joiningLobby) hud.reset(received)
   }
-  if (s.drill && s.drill !== 'live' && prev?.drill === 'live') releaseMouse()
+  // A fresh shift, a late join or a practice retry can start on a vote
+  // from another tab. Only a focused keyboard player should get capture.
+  if (live(s) && (!prev || !live(prev) || s.round !== prev.round)) {
+    if (layout !== 'Controller' && (!prev || prev.phase === 'waiting' || s.drill || mouseLook))
+      mouseLook = 'auto'
+    syncMouse()
+  } else if (prev && live(prev) && !live(s)) syncMouse()
   if (live(s) && indoors(prediction.local) !== indoors(me)) {
     crossThreshold()
     follow.reset({ ...me, yaw: indoors(me) ? 0 : yardYaw })

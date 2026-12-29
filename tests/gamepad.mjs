@@ -121,6 +121,7 @@ async function campaign() {
     await tap(0)
     await phase(d.crew, 'working')
     await text('#context', 'Left stick')
+    assert.equal(await page.evaluate(() => !!document.pointerLockElement), false)
     await text('#context', 'Right stick')
     await text('#context', 'X Use')
     assert.deepEqual(await page.locator('#slots b').allTextContents(), ['←', '↑', '→'])

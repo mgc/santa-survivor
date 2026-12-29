@@ -368,7 +368,7 @@ Open **Controls** with **H** and use the **Input** dropdown to choose **WASD**, 
 
 **Low** shortens the view and reduces effects while keeping the HUD at full resolution. The game selects it automatically on software WebGL or after sustained slow frames on the welcome screen. Click **🥔 Low Graphics Mode** by Invite to open Controls. You can switch back there or in the acceleration warning. Only your own view changes.
 
-Click to capture the mouse or drag to look around. **X** closes a menu and resumes the previous look mode. **Esc** releases browser capture. Pin a destination on the map to follow a specific trail or resource.
+Press **L** for fullscreen. The game tries to capture the mouse when play starts. Double-click to capture it again or drag to look around. **X** closes a menu and resumes the previous look mode. **Esc** releases browser capture. Pin a destination on the map to follow a specific trail or resource.
 
 ## Playtest checks
 

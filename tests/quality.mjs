@@ -179,16 +179,15 @@ try {
   await shown('#context', 'Guard')
   assert(await page.isHidden('#guard'), 'no lesson for proximity alone')
   await shown('#guard.tip', 'Right-click to block')
-  await shot(guest, 'guard-tip')
+  // Keep screenshot encoding out of the timed input and impact windows.
   await page.mouse.click(620, 340, { button: 'right' })
   await shown('#guard.active', 'Blocking')
-  await shot(guest, 'guard')
   await shown('#guard.block', 'Blocked')
-  await shot(guest, 'blocked')
   await both(
     (a) => a.s.flashes.some((f) => f.kind === 'block' && f.victimId === guest.id),
     'both players saw the block',
   )
+  await shot(guest, 'blocked')
   await until(() => guest.s.now - guest.p.guardAt > guardDelay)
   await until(() => guest.s.enemies[0].attackAt > guest.s.now + 500)
   await until(() => guest.s.enemies[0].attackAt - guest.s.now < 800)

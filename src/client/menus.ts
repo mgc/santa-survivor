@@ -563,10 +563,10 @@ function controls() {
     '<section><h3>In the yard</h3>' +
     (numpad
       ? '<div class="binding"><b class="move-pad"><kbd>5</kbd><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd></b><span>5 forward · 1 left · 2 back · 3 right<br>Works with Num Lock on or off.</span></div>' +
-        row('Drag', 'Look around. Click to capture, Esc to release.')
+        row('Drag', 'Look around. Double-click to capture, Esc to release.')
       : row('WASD', 'Run at ' + tune.speed + ' m/s relative to your view') +
         row('Drag', 'Look around with a free mouse') +
-        row('Click/Esc', 'Capture or release the mouse')) +
+        row('Click/Esc', 'Double-click to capture. Esc releases the mouse.')) +
     row('Space', 'Jump with your load') +
     row('Shift', 'Dodge as you move, or hop back from rest') +
     row('E', 'Use, enter or eat. Hold to revive or free a friend.') +
