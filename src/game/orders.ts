@@ -1,5 +1,5 @@
 import { recipeFor } from './tuning.ts'
-import { fancy, productIds, products, isToy, type Product, type Toy } from './items.ts'
+import { qualityBonus, productIds, products, isToy, type Product, type Toy } from './items.ts'
 import type { Order, Tally, World } from './world.ts'
 
 // Each act of staging chooses exactly one line. No staging action can pay
@@ -49,6 +49,7 @@ export function toysOutsideMill(s: World) {
     ...s.shelf,
     ...Object.values(s.presents).flatMap((box) => box.toys),
     s.fold?.toy,
+    s.tying?.toy,
     ...Object.values(s.players).map((p) => p.hand),
     ...s.dropped.map((d) => d.item),
     ...s.sleds.flatMap((k) => k.cargo),
@@ -76,13 +77,14 @@ export function wispMissing(s: World) {
 export function settle(s: World) {
   const today = s.orders.filter((o) => o.day === s.day)
   const extra = s.parked.filter((t) => !t.forDay).length
-  const wrapped = s.parked.filter(fancy).length
+  let wrapped = 0
   // A stored toy earns its production point now and its delivery bonuses
   // only on the shift when its tag reaches the tree.
   const award = Number(s.day === 1)
   let giftBonus = 0
   let bigPresentBonus = 0
   for (const toy of s.parked) {
+    wrapped += qualityBonus(toy)
     const bonus = products[toy.kind].deliveryBonus
     giftBonus += bonus
     // A big present adds two more copies of each packed toy's value.

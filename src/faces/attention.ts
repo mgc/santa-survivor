@@ -2,8 +2,8 @@ import { bearing, clamp, diff, dist, type Vec } from '../game/geometry.ts'
 import { clear } from '../game/movement.ts'
 import { elevation } from '../game/terrain.ts'
 import { crowPosition } from '../game/crow-flight.ts'
-import { stationAt } from '../game/interaction.ts'
-import { bench, mill, wrap } from '../game/yard.ts'
+import { facingBows, stationAt, tableWork } from '../game/interaction.ts'
+import { bench, bowMat, mill, paperMat } from '../game/yard.ts'
 import type { Elf } from '../game/player.ts'
 import type { World } from '../game/world.ts'
 
@@ -86,24 +86,25 @@ export function eyeContact(s: World, p: Elf, people: Elf[]) {
   return chosen
 }
 
-const controls = { mill, wrap, bench }
+const controls = { mill, wrap: paperMat, bench }
 export function station(s: World, p: Elf, now: number) {
   if (p.sled || p.on || p.y > 0.21 || Math.abs(p.z - mill.z) > 4.1) return
   const key = stationAt(p, s)
   if (!key || key === 'chest' || key === 'kitchen' || (s.phase === 'siege' && key !== 'bench'))
     return
-  const target = controls[key]
+  const target = key === 'wrap' && facingBows(p, s) ? bowMat : controls[key]
   const activity = p.activity
   const operating =
     activity && activity.kind !== 'deliver' && now - activity.at < 1510 && activity.at >= s.started
   const boosting = p.boostAt > 0 && now - p.boostAt < 790
-  const folding = key === 'wrap' && s.fold?.owner === p.id && !s.fold.toy.wrap
+  const job = key === 'wrap' ? tableWork(p, s) : undefined
+  const folding = job?.owner === p.id
   const watching = Math.abs(diff(bearing(p, target), p.yaw)) < 0.55 && Math.hypot(p.vx, p.vz) < 0.5
   const pickup =
     p.useAt > 0 && now - p.useAt < 710 && Math.abs(diff(bearing(p, target), p.aim)) < 0.43
   if (!operating && !boosting && !folding && !watching && !pickup) return
   const stalled = key === 'mill' && !s.mill.running && s.mill.queue.length > 0
-  const busy = key === 'wrap' && s.fold && !s.fold.toy.wrap && !folding
+  const busy = job && !folding
   const doubtful = !!((operating && activity.kind === 'blocked') || stalled || busy)
   return { ...look(p, target, 1.028), doubtful }
 }

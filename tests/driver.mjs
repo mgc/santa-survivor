@@ -7,7 +7,7 @@ import { setTimeout as sleep } from 'node:timers/promises'
 import assert from 'node:assert/strict'
 import { dist, bearing, diff } from '../src/game/geometry.ts'
 import { tune } from '../src/game/rules.ts'
-import { chest, mill, wrap, tree, bench } from '../src/game/yard.ts'
+import { bowMat, chest, mill, paperMat, wrap, tree, bench } from '../src/game/yard.ts'
 import { target } from '../src/game/interaction.ts'
 export { sleep, dist, bearing, diff, assert, tune, target }
 
@@ -429,15 +429,27 @@ export async function take(a) {
   await until(() => a.p.hand?.id === id, 2100, 'take toy #' + id)
   return id
 }
-export async function paper(a, finish = 'basic') {
+export async function paper(a, finish = 'basic', addBow = false) {
   const id = a.p.hand.id
+  if (a.s.owned.includes('ribbon')) await face(a, paperMat)
   // E repeats this elf's paper. Open the station only for a change,
   // including when switching back to basic from a premium finish.
   const prompt = a.page.locator('#prompt:visible [data-paper]')
   if ((await prompt.getAttribute('data-paper')) === finish) await action(a, 'wrap')
   else await menu(a, 'wrap', finish)
+  if (a.s.owned.includes('ribbon')) {
+    await until(() => a.s.fold?.toy.wrap === finish, 5300, 'fold toy #' + id)
+    await action(a, 'wrap')
+  }
   await until(() => a.p.hand?.wrap === finish, 5300, 'wrap toy #' + id)
   assert.equal(a.p.hand.id, id)
+  if (addBow) {
+    await face(a, bowMat)
+    await action(a, 'tie')
+    await until(() => a.s.tying?.toy.bow, 4000, 'tie bow #' + id)
+    await action(a, 'tie')
+    await until(() => a.p.hand?.bow && a.p.hand.id === id, 2100, 'collect gift #' + id)
+  }
 }
 export async function deliver(a) {
   const { id, wrap } = a.p.hand
@@ -495,6 +507,7 @@ export async function replay(d, report) {
     assert(s.barrels.every((b) => b.explodeAt === undefined))
     assert.equal(s.mill.running, null)
     assert.equal(s.fold, null)
+    assert.equal(s.tying, null)
     assert.deepEqual(s.owned, ['basic', 'wooden', 'axe'])
     assert.deepEqual(s.orders.map((o) => o.kind), ['car', 'train', 'bird'])
     assert(s.orders.every((o) => o.done === 0))

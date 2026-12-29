@@ -9,6 +9,7 @@ export const designFamilies = ['Wrapping', 'Toys', 'Tools', 'Weapons', 'Defenses
 export type Family = (typeof designFamilies)[number]
 export type Design =
   | Finish
+  | 'ribbon'
   | Gear
   | 'millinery'
   | 'bigPresent'
@@ -56,8 +57,16 @@ const toy = (name: string, price: number, effect: string, ...requires: Design[])
 // Other requirements unlock the materials or recipes that a design uses.
 export const designs: Record<Design, Plan> = {
   basic: paper('basic', 0, 'Wrap a loose toy with unlimited paper.'),
-  fancy: paper('fancy', 4, 'Earn +1 per fancy parcel delivered.', 'basic'),
-  ribbon: paper('ribbon', 5, 'Earn +1 per ribbon parcel with a quicker fold.', 'basic'),
+  fancy: paper('fancy', 4, 'Earn +1 for each gift delivered in Fancy paper.', 'basic'),
+  ribbon: {
+    family: 'Wrapping',
+    name: 'Ribbon bows',
+    price: 5,
+    effect:
+      'Add a bow station to the table. Tie a bow on a wrapped gift for +1, even on Fancy paper.',
+    requires: ['basic'],
+    station: 'wrap',
+  },
   bag: paper('bag', 3, 'Finish a parcel in under one second. No quality bonus.', 'basic'),
   bigPresent: {
     family: 'Wrapping',

@@ -17,7 +17,7 @@ import {
 } from '../driver.mjs'
 import { guide } from '../field.mjs'
 import { designs } from '../../src/game/designs.ts'
-import { mill, routes } from '../../src/game/yard.ts'
+import { bowMat, mill, paperMat, routes, tree } from '../../src/game/yard.ts'
 import { timberTarget } from '../../src/game/timber.ts'
 import { toolSite } from '../../src/game/interaction.ts'
 import { cycle } from '../../src/game/machine.ts'
@@ -270,7 +270,7 @@ async function workshop(d, t) {
   const [red, blue] = d.crew
   const s = t.s
   grown(s)
-  // Keep the full ribbon animation. A fresh seat otherwise picks the quick bag.
+  // Start on Fancy paper. A fresh seat otherwise picks the quick bag.
   s.owned = s.owned.filter((id) => !['walk', 'shoes', 'bag'].includes(id))
   // Two spaces at the front of the tree. Blue has a present ready by the
   // workbench and helps Red finish the last toy before collecting it.
@@ -278,7 +278,8 @@ async function workshop(d, t) {
     stage(s, {
       kind: i < 2 ? 'robot' : 'car',
       id: ++s.serial,
-      wrap: ['fancy', 'basic', 'ribbon'][i % 3],
+      wrap: i % 3 ? 'basic' : 'fancy',
+      ...(i % 3 === 2 && { bow: true }),
     })
   s.made = 14
   const ready = { id: ++s.serial, kind: 'robot', wrap: 'fancy' }
@@ -325,22 +326,31 @@ async function workshop(d, t) {
     await go(red, 11.44, -5.46, 0.2)
     await sleep(306)
     await partner
-    assert.equal(target(red.p, red.s)?.kind, 'wrap')
-    mark('fold')
+    await face(red, paperMat)
     await action(red, 'wrap')
-    await until(() => red.s.fold?.toy.id === id)
+    await until(() => red.s.fold?.toy.wrap === 'fancy', 5200, 'paper folded')
+    await action(red, 'wrap')
+    await until(() => red.p.hand?.id === id)
+    await face(red, bowMat)
+    mark('fold')
+    await action(red, 'tie')
     const pull = pan(red, 58, 35, 2220)
-    await both(d, (a) => a.s.players[red.p.id].hand?.wrap === 'ribbon', 4200, 'finished present')
+    await both(d, (a) => a.s.tying?.toy.bow, 3500, 'bow tied')
+    await pull
+    await face(red, bowMat)
+    await action(red, 'tie')
+    await both(d, (a) => a.s.players[red.p.id].hand?.bow, 2000, 'finished present')
     mark('wrapped')
     const relay = (async () => {
-      await go(blue, 17.18, 1.12, 0.18)
+      await go(blue, tree.x - 1.45, tree.z + 2.74, 0.18)
+      await face(blue, tree)
       await deliver(blue)
       mark('blueGift')
       await go(blue, 19.76, 1.45, 0.25)
     })()
-    await pull
     await pan(red, 123, -31, 1050)
-    await go(red, 15.32, -0.15, 0.28)
+    await go(red, tree.x - 2.82, tree.z + 1.4, 0.28)
+    await face(red, tree)
     mark('fir')
     await sleep(671)
     assert.equal(red.p.hand.id, id)

@@ -10,7 +10,7 @@ import { attackSpec, spawnEnemy } from '../src/game/combat.ts'
 import { designIds, designs } from '../src/game/designs.ts'
 import { emergenceMs, newMachine } from '../src/game/machine.ts'
 import { openingSize } from '../src/game/planner.ts'
-import { mill, chest, bench, tree, wrap, patches } from '../src/game/yard.ts'
+import { mill, chest, bench, tree, wrap, bowMat, patches } from '../src/game/yard.ts'
 import { tune } from '../src/game/rules.ts'
 import { recipes } from '../src/game/recipes.ts'
 const folder = process.env.EVIDENCE_DIR ?? '.work/evidence/hud'
@@ -852,19 +852,34 @@ try {
   assert(t.crew[0].pack.some((q) => q?.kind === 'saw'))
   t.pose(0, wrap.x, wrap.z + 2.02)
   await text('#prompt', 'Wrap')
-  await text('#prompt [data-paper="ribbon"]', 'Ribbon')
+  await text('#prompt [data-paper="basic"]', 'Basic paper')
   await key('Tab')
-  await visible('[data-wrap="ribbon"][aria-pressed="true"]')
+  await visible('[data-wrap="basic"][aria-pressed="true"]')
+  await text('#modal', 'Bow station')
+  assert.equal(await page.locator('[data-wrap="ribbon"]').count(), 0)
   await fit('#modal .panel,#modal .menu-body')
   await key('Tab')
   await hidden('#modal')
   await until(() => t.s.now - t.crew[0].useAt >= tune.pickDelay)
   await key('e')
   await until(() => !!t.s.fold)
-  assert.equal(t.s.fold.wrap, 'ribbon')
-  t.advance(3000)
-  await until(() => t.crew[0].hand?.wrap === 'ribbon')
-  mark('A real overnight unlock changes the table, prompt and E action to Ribbon.')
+  assert.equal(t.s.fold.wrap, 'basic')
+  t.advance(tune.fold + 100)
+  await text('#prompt', 'Take parcel')
+  assert(!t.crew[0].hand)
+  await key('e')
+  await text('#prompt', 'turn right')
+  t.pose(0, bowMat.x, bowMat.z + 1.7)
+  await text('#prompt', 'Tie a bow')
+  await until(() => t.s.now - t.crew[0].useAt >= tune.pickDelay)
+  await key('e')
+  await until(() => !!t.s.tying)
+  t.advance(tune.tieBow + 100)
+  await text('#prompt', 'Take parcel with bow')
+  assert(!t.crew[0].hand)
+  await key('e')
+  await until(() => t.crew[0].hand?.bow)
+  mark('Ribbon bows unlocks the right mat. E takes, places and collects the same gift.')
   t.change((s, crew) => {
     s.shelf.push(crew[0].hand)
     crew[0].hand = null

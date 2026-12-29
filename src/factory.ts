@@ -5,7 +5,7 @@ import * as T from 'three'
 import { Models, glow } from './models.ts'
 import { millTank } from './mill-tank.ts'
 import type { ChaseCamera } from './camera.ts'
-import { chest, bench, wrap, deck, mill, porch } from './game/yard.ts'
+import { chest, bench, wrap, paperMat, bowMat, deck, mill, porch } from './game/yard.ts'
 import { cabinOffset, workshopOffset } from './game/outpost.ts'
 import { hasBench } from './game/designs.ts'
 import type { World } from './game/world.ts'
@@ -206,7 +206,8 @@ export function factory(s: T.Scene, m: Models) {
   signal.position.set(0, 8.731, -2.64)
   base.add(signal)
   const pickup = glow(base, 0, 0.548, 0.47, 1.71, 0xffac32)
-  const ribbon = glow(wrapping, 0, 1.3, 0.297, 1.95, 0xffbb45)
+  const paper = glow(wrapping, paperMat.x - wrap.x, 1.3, 0.297, 1.78, 0xffbb45)
+  const ribbon = glow(wrapping, bowMat.x - wrap.x, 1.3, 0.297, 1.78, 0xffc445)
   // Both oak shaders are prepared at load time. Use the cabin's solid
   // material on the deck and the mill when the cut plane is parked
   // below the ground. The roof and garland retain their own cutaways.
@@ -255,7 +256,8 @@ export function factory(s: T.Scene, m: Models) {
     beacon.material.opacity = 0.623 + pulse * 1.38
     pickup.visible = signal.visible
     pickup.material.opacity = 0.33 + 0.48 * pulse
-    ribbon.visible = world.phase === 'working' && !!world.fold
-    ribbon.material.opacity = 0.426 + 0.261 * pulse
+    paper.visible = active && !!world.fold
+    ribbon.visible = active && !!world.tying
+    paper.material.opacity = ribbon.material.opacity = 0.426 + 0.261 * pulse
   }
 }

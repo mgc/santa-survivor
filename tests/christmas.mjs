@@ -284,7 +284,7 @@ async function guard(a, record, prefix) {
     // One of the variable Christmas Eve lists asks for a second new console.
     const id = await take(a)
     await arrive(a, 'wrap')
-    await paper(a, 'ribbon')
+    await paper(a, 'basic', true)
     await arrive(a, 'tree')
     const seconds = await deliver(a)
     record.prior = { ...a.s.parked.find((g) => g.id === id), seconds }
@@ -293,7 +293,7 @@ async function guard(a, record, prefix) {
   await take(a)
   assert.equal(a.p.hand.kind, 'console')
   await arrive(a, 'wrap')
-  await paper(a, 'ribbon')
+  await paper(a, 'basic', true)
   record.parcel = a.p.hand
   await shot(a, prefix + '-parcel')
   await walkTo(a, { x: 11.62, z: -1.28 })
@@ -325,9 +325,7 @@ async function lastParcel(crew, record, prefix) {
   record.last = { ...blue.s.parked.find((g) => g.id === tag.id), seconds }
   record.deliveredWith = blue.s.deadline - blue.p.useAt
   assert(record.deliveredWith > 0 && record.deliveredWith < 1550)
-  await agree(crew, (a) =>
-    a.s.parked.some((t) => t.id === tag.id && t.wrap === 'ribbon' && t.forDay === 5),
-  )
+  await agree(crew, (a) => a.s.parked.some((t) => t.id === tag.id && t.bow && t.forDay === 5))
   assert.equal(starLit(blue.s), prefix === 'robot')
   await shot(blue, prefix + '-delivered')
   console.log(prefix, 'bell margin', record.deliveredWith)

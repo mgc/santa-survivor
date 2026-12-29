@@ -5,12 +5,13 @@ import { graphicsButtons, type GraphicsControl } from '../graphics.ts'
 import { keyHint, keyName, layout, layouts, setLayout } from './keys.ts'
 import { controller } from './gamepad.ts'
 import { designs } from '../game/designs.ts'
-import { stationAt, type Station } from '../game/interaction.ts'
+import { facingBows, stationAt, type Station } from '../game/interaction.ts'
 import {
   benchMaterials,
   canStow,
   foods,
   gearNames,
+  hasBow,
   ingredientIds,
   quantity as ingredientQuantity,
   supplyQuantity,
@@ -153,7 +154,7 @@ function orderBook(s: World, p: Elf) {
     (due.length ? lines(due) : '<p class="small">No outstanding work.</p>') +
     '<h3>Extra <small>' +
     count(extra, 'delivery', 'deliveries') +
-    '</small></h3><p class="small">Delivery bonuses stack. Each extra or fancy finish adds +1. ' +
+    '</small></h3><p class="small">Delivery bonuses stack. Extras, Fancy paper and bows each add +1. ' +
     'Robots add +' +
     products.robot.deliveryBonus +
     ' and consoles +' +
@@ -500,7 +501,14 @@ function chest(s: World, p: Elf) {
 }
 function wrapping(s: World, p: Elf, paper: Finish) {
   const toy = isToy(p.hand) && !p.hand.wrap ? p.hand : undefined
-  const now = toy && !s.fold
+  const bows = s.owned.includes('ribbon')
+  const use = keyName('E')
+  const now = toy && !s.fold && !facingBows(p, s)
+  const bowStatus = s.tying
+    ? hasBow(s.tying.toy)
+      ? 'Ready'
+      : 'Tying…'
+    : Math.ceil(workTime(tune.tieBow, s.now, p.quickUntil) / 10) / 100 + 's'
   const finishes = Object.keys(papers) as Finish[]
   return (
     '<section><h3>' +
@@ -539,12 +547,17 @@ function wrapping(s: World, p: Elf, paper: Finish) {
         )
       })
       .join('') +
+    (bows
+      ? `<article class="entry">${icon('ribbon')}<div><h4>Bow station <small>${bowStatus}</small></h4><p>Pick up a wrapped gift with <kbd>${use}</kbd>. Turn right and press <kbd>${use}</kbd> to add a bow for +1. Press <kbd>${use}</kbd> again to collect it.</p></div></article>`
+      : '') +
     '</section><section class="sidebar"><h3>At the table</h3><p>' +
     (s.fold
       ? itemName(s.fold.toy) + ' · ' + (s.fold.toy.wrap ? 'Parcel ready' : 'Folding')
-      : toy
-        ? icon(toy.kind) + ' ' + itemName(toy)
-        : 'Bring a loose toy from the mill.') +
+      : isToy(p.hand)
+        ? icon(itemIcon(p.hand)) + ' ' + itemName(p.hand)
+        : s.tying
+          ? itemName(s.tying.toy) + ' · ' + bowStatus
+          : 'Bring a loose toy from the mill.') +
     '</p>' +
     '<h3>Your choice <span>' +
     icon(paper) +
@@ -555,7 +568,7 @@ function wrapping(s: World, p: Elf, paper: Finish) {
     (s.owned.includes('bigPresent')
       ? `<h3>Big present · 3×</h3><p class="small">Craft a box at the Workbench for 8 sticks. Pack 4 loose toys with ${keyName('E')} and carry it to the fir with a friend.</p>`
       : '') +
-    `<h3>Faster folds</h3><p class="small">Carry scissors in your belt. Aim at the table, then ${layout === 'Controller' ? 'press' : 'click or press'} ${keyName('C')} for each snip. Stay close to collect the parcel.</p><h3>Finish the trip</h3><p class="small">Carry your parcel to the fir. Press ${keyName('E')} to deliver it before the bell.</p></section>`
+    `<h3>Faster folds</h3><p class="small">Carry scissors in your belt. Aim at the paper, then ${layout === 'Controller' ? 'press' : 'click or press'} ${keyName('C')} for each snip. ${bows ? 'Press ' + use + ' to take the parcel.' : 'Stay close to collect the parcel.'}</p><h3>Finish the trip</h3><p class="small">Carry your parcel to the fir. Press ${use} to deliver it before the bell.</p></section>`
   )
 }
 

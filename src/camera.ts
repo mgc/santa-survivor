@@ -5,7 +5,7 @@ import { hitchedSled } from './game/tow.ts'
 import { draw, bowHeight, maxAngle } from './game/bow.ts'
 import { MathUtils, PerspectiveCamera, Plane, Vector3 } from 'three'
 import { clamp, diff, gap, type Vec } from './game/geometry.ts'
-import { cabin, deck, mill, nearby, spawn, wrap } from './game/yard.ts'
+import { bowMat, cabin, deck, mill, nearby, paperMat, spawn, wrap } from './game/yard.ts'
 import { timberById, timberTarget, logRise } from './game/timber.ts'
 import { elevation, onDeck } from './game/terrain.ts'
 import { isAnimalDrop, isPlaceable, isToy } from './game/items.ts'
@@ -280,14 +280,18 @@ export class Follow {
       p.hp &&
       !p.y &&
       extra < 0.012 &&
-      (isToy(p.hand) || (state.fold && state.fold.owner === p.id))
+      (isToy(p.hand) || state.fold?.owner === p.id || state.tying?.owner === p.id)
     ) {
-      const x = p.x - wrap.x,
-        z = p.z - wrap.z
-      const r = Math.hypot(x, z)
-      const facing = (z * Math.cos(yaw) - x * Math.sin(yaw)) / Math.max(0.01, r)
-      folding =
-        MathUtils.smoothstep(facing, 0.59, 0.992) * (1 - MathUtils.smoothstep(r, 2.41, 3.52))
+      const focus = (spot: Vec) => {
+        const x = p.x - spot.x,
+          z = p.z - spot.z
+        const r = Math.hypot(x, z)
+        const facing = (z * Math.cos(yaw) - x * Math.sin(yaw)) / Math.max(0.01, r)
+        return MathUtils.smoothstep(facing, 0.59, 0.992) * (1 - MathUtils.smoothstep(r, 2.41, 3.52))
+      }
+      folding = focus(wrap)
+      if (state.owned.includes('ribbon'))
+        folding = Math.max(folding, focus(paperMat), focus(bowMat))
     }
     this.table += (folding - this.table) * (1 - Math.exp(-dt * 6))
     // When two elves stop for a handoff, ease aside so the other

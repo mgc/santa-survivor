@@ -14,7 +14,8 @@ import { difficulties, gatePackSize } from '../game/difficulty.ts'
 import { dist } from '../game/geometry.ts'
 import { stationAt, target } from '../game/interaction.ts'
 import {
-  fancy,
+  hasBow,
+  qualityBonus,
   gearNames,
   isBenchMaterial,
   isHat,
@@ -630,7 +631,9 @@ export function createHud(
           toast(
             itemName(p.hand) +
               (p.hand.wrap
-                ? ' · Deliver under the tree'
+                ? s.owned.includes('ribbon') && !hasBow(p.hand) && !s.tying
+                  ? ' · Add a bow on the right or deliver'
+                  : ' · Deliver under the tree'
                 : boxes.some((b) => b.toys.length < presentCapacity)
                   ? ' · Pack in the big present or wrap'
                   : ' · Take to the wrapping table'),
@@ -660,7 +663,7 @@ export function createHud(
           const gift = s.parked.at(-1)
           if (gift) {
             const bonus =
-              products[gift.kind].deliveryBonus + Number(!gift.forDay) + Number(fancy(gift))
+              products[gift.kind].deliveryBonus + Number(!gift.forDay) + qualityBonus(gift)
             const message = !gift.forDay
               ? 'Extra delivered'
               : gift.forDay !== s.day

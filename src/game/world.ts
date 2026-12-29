@@ -73,13 +73,15 @@ export type Tally = {
   score: number
   bank: number
 }
-export type Fold = {
+export type TableJob = {
   toy: Toy
-  wrap: Finish
   owner: string
   fastUntil?: number
   finish: number
   duration: number
+}
+export type Fold = TableJob & {
+  wrap: Finish
   slot?: number
   lastBoost?: number
 }
@@ -279,6 +281,7 @@ export type World = {
   shelf: Item[]
   mill: Machine
   fold: Fold | null
+  tying: TableJob | null
   orders: Order[]
   made: number
   parked: Delivery[]
@@ -346,6 +349,7 @@ export function newWorld(
     shelf: [],
     mill: newMachine(),
     fold: null,
+    tying: null,
     orders: [],
     made: 0,
     parked: [],

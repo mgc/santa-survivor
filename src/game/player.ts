@@ -77,6 +77,7 @@ export type Elf = Vec & {
   drinkAt: number
   drink: { id: number; round: number; at: number } | null
   tryOn: (Vec & { id: number; round: number; droppedAt: number }) | null
+  bowRequest: { id: number; round: number; at: number; take: boolean } | null
   boostAt: number
   chopAt: number
   healAt: number
@@ -300,6 +301,7 @@ export function newElf(i: number, id = String(i), day = 1): Elf {
     drinkAt: 0,
     drink: null,
     tryOn: null,
+    bowRequest: null,
     boostAt: 0,
     chopAt: 0,
     healAt: 0,

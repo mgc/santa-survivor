@@ -45,6 +45,7 @@ function member({
   drinkAt,
   drink,
   tryOn,
+  bowRequest,
   swiftUntil,
   jumpUntil,
   strongUntil,
@@ -70,6 +71,7 @@ function member({
     drinkAt,
     drink,
     tryOn,
+    bowRequest,
     swiftUntil,
     jumpUntil,
     strongUntil,
@@ -618,6 +620,7 @@ export class Projection {
       q.drinkAt ??= 0
       q.drink ??= null
       q.tryOn ??= null
+      q.bowRequest ??= null
       const prev = s.players[q.id],
         p = (!freshCrew && prev) || newElf(q.i, q.id, w.day)
       if (startingShift) continueFromLobby(p, prev)
@@ -790,6 +793,7 @@ export class Projection {
       horse,
       presents,
       presentCrafts: w.presentCrafts ?? {},
+      tying: w.tying ?? null,
       chosenPrices: w.chosenPrices ?? {},
     })
     // Rooms created before archery or tree felling can lack these collections.
@@ -850,6 +854,7 @@ export class Projection {
     // the serial that has already left the mill, even if it has since been
     // wrapped or delivered. Preserve the order of unrelated chute entries.
     if (s.fold && (w.parked[s.fold.toy.id] || packed.has(s.fold.toy.id))) s.fold = null
+    if (s.tying && (w.parked[s.tying.toy.id] || packed.has(s.tying.toy.id))) s.tying = null
     this.excessOutput = []
     if (s.mill.running || s.mill.output.length) {
       const seen = new Set([...parked, ...toysOutsideMill(s)].map((t) => t.id))
@@ -910,6 +915,7 @@ export class Projection {
       this.previous.made = w.made
     }
     if (w.fold && !s.fold) this.previous.fold = w.fold
+    if (w.tying && !s.tying) this.previous.tying = w.tying
     if (packed.size) {
       this.previous.shelf = w.shelf
       for (const q of Object.values(w.players))

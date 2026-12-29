@@ -8,9 +8,11 @@ import { keyName } from './keys.ts'
 import { dist, type Vec } from '../game/geometry.ts'
 import { isToolWeapon } from '../game/damage.ts'
 import { squareThreats } from '../game/combat.ts'
+import { facingBows } from '../game/interaction.ts'
 import { above } from '../game/hauling.ts'
 import {
   canStow,
+  hasBow,
   ingredients,
   ingredientIds,
   isBenchMaterial,
@@ -30,6 +32,7 @@ import { crafts } from '../game/recipes.ts'
 import { tune } from '../game/rules.ts'
 import {
   bench,
+  bowMat,
   chest,
   fen,
   holly,
@@ -555,6 +558,7 @@ export function guidance(
       (ready ||
         arriving ||
         s.fold ||
+        s.tying ||
         s.dropped.some((d) => isToy(d.item)) ||
         s.shelf.some(isToy) ||
         s.sleds.some((v) => v.cargo.some(isToy)))
@@ -576,7 +580,13 @@ export function guidance(
     return { ...(ready ? places.bench : places.chest), tip }
   }
   if (isToy(p.hand) && p.hand.wrap)
-    return { ...places.tree, tip: 'Put the present under the tree.' }
+    return {
+      ...places.tree,
+      tip:
+        s.owned.includes('ribbon') && !hasBow(p.hand) && !s.tying
+          ? 'Deliver now or add a bow on the right for +1.'
+          : 'Put the present under the tree.',
+    }
   if (!p.hand || isToy(p.hand)) {
     const box = Object.values(s.presents)
       .filter((b) =>
@@ -596,8 +606,11 @@ export function guidance(
       )
   }
   if (isToy(p.hand)) return { ...places.wrap, tip: 'Take the toy to the wrapping table.' }
-  if (s.fold?.owner === p.id && !s.fold.toy.wrap) return
+  if (available && s.tying && hasBow(s.tying.toy) && (!s.fold?.toy.wrap || facingBows(p, s)))
+    return mark(bowMat, 'ribbon', 'Bow station', 'Take the parcel with the bow.')
   if (s.fold?.toy.wrap && available) return { ...places.wrap, tip: 'Take the wrapped parcel.' }
+  if (s.tying?.owner === p.id && !hasBow(s.tying.toy)) return
+  if (s.fold?.owner === p.id && !s.fold.toy.wrap) return
   if (p.hand?.kind === 'bundle' && (ready || arriving))
     return { ...places.chest, tip: 'Unload your bundle to collect a toy at the chute.' }
   if (available) {

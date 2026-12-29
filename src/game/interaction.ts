@@ -25,6 +25,7 @@ import { isRedwood, timberTarget, timberById } from './timber.ts'
 import { bearing, dist, type Vec } from './geometry.ts'
 import {
   canStow,
+  hasBow,
   gearNames,
   isAnimalDrop,
   isFood,
@@ -41,7 +42,7 @@ import { cannonTarget, requestPresent, requestCannon } from './cannon.ts'
 import { requestSaw, sawTarget } from './saw.ts'
 import { hasBench } from './designs.ts'
 import { aiming, clear, near, free } from './movement.ts'
-import { hurry, collectFold, emerging, fold, takeToy } from './machine.ts'
+import { hurry, collectFold, emerging, fold, settleBow, takeToy } from './machine.ts'
 import { harvestDrop, preparePickup } from './drops.ts'
 import { takeBarrel, store, deposit, place, placement, flightTime } from './inventory.ts'
 import { stage } from './orders.ts'
@@ -72,6 +73,8 @@ import {
   mill,
   chest,
   wrap,
+  paperMat,
+  bowMat,
   patches,
   tree,
   snowPile,
@@ -105,6 +108,7 @@ export type Target = {
     | 'mill'
     | 'bench'
     | 'wrap'
+    | 'tie'
     | 'chest'
     | 'sled'
     | 'place'
@@ -150,6 +154,20 @@ export function stationAt(p: Elf, s: World) {
     .sort((a, b) => aimScore(p, stations[a]) - aimScore(p, stations[b]))[0]
 }
 
+// Both mats share the table's reach. Aim across the seam or step sideways
+// to change stations. Picking a parcel up never changes the target by itself.
+export function facingBows(p: Elf, s: World) {
+  if (!s.owned.includes('ribbon')) return false
+  const aim = (mat: Vec) => Math.cos(bearing(p, mat) - p.yaw)
+  return aim(bowMat) > aim(paperMat)
+}
+
+export function tableWork(p: Elf, s: World) {
+  if (s.phase !== 'working' || (!s.fold && !s.tying)) return
+  if (facingBows(p, s)) return s.tying && !hasBow(s.tying.toy) ? s.tying : undefined
+  return s.fold && !s.fold.toy.wrap ? s.fold : undefined
+}
+
 function atStation(p: Elf, s: World, k: Station): Target {
   const pos = stations[k]
   if (k === 'kitchen') return { kind: k, pos, label: 'Kitchen', menu: k }
@@ -169,22 +187,35 @@ function atStation(p: Elf, s: World, k: Station): Target {
       }
     return { kind: k, pos, label: 'Shared chest', menu: k }
   }
+  if (s.phase !== 'working') return { kind: k, pos, label: 'Wrap', blocked: 'Wrapping is closed' }
+  if (facingBows(p, s)) {
+    const b = s.tying
+    const blocked = b
+      ? !hasBow(b.toy)
+        ? 'Tying a bow…'
+        : p.hand && !canStow(p.hand)
+          ? full
+          : undefined
+      : !isToy(p.hand) || !p.hand.wrap
+        ? 'Bring a wrapped parcel from the left'
+        : hasBow(p.hand)
+          ? 'Carry the parcel to the fir'
+          : undefined
+    return { kind: 'tie', pos: bowMat, label: b ? 'Take parcel with bow' : 'Tie a bow', blocked }
+  }
   const f = s.fold
-  const blocked =
-    s.phase !== 'working'
-      ? 'Wrapping is closed'
-      : f
-        ? !f.toy.wrap
-          ? 'Wrapping…'
-          : p.hand && !canStow(p.hand)
-            ? full
-            : undefined
-        : !isToy(p.hand)
-          ? 'Bring a loose toy'
-          : p.hand.wrap
-            ? 'Carry the parcel to the fir'
-            : undefined
-  return { kind: k, pos, label: f ? 'Take parcel' : 'Wrap', blocked }
+  const blocked = f
+    ? !f.toy.wrap
+      ? 'Wrapping…'
+      : p.hand && !canStow(p.hand)
+        ? full
+        : undefined
+    : !isToy(p.hand)
+      ? 'Bring a loose toy'
+      : p.hand.wrap
+        ? 'Carry the parcel to the fir'
+        : undefined
+  return { kind: k, pos: paperMat, label: f ? 'Take parcel' : 'Wrap', blocked }
 }
 
 export function harvestLabel(a: Patch, s?: World) {
@@ -976,6 +1007,13 @@ export function use(
       if (!s.fold) return fold(s, p, action?.choice)
       p.useCue = 'wrap'
       return collectFold(s, p)
+    case 'tie': {
+      const gift = s.tying?.toy ?? p.hand
+      if (!isToy(gift)) return
+      p.bowRequest = { id: gift.id, at: s.now, round: s.round, take: !!s.tying }
+      if (coordinator) settleBow(s, p)
+      break
+    }
     case 'sled':
       return cargo(s, p, q.sled!)
     case 'place':

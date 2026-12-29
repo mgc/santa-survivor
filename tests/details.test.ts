@@ -168,17 +168,26 @@ test('a full stack of presents leaves a walking path on both sides of the tree',
       wrap,
       forDay: 5,
     }))
-    m.shadows.begin(tree.x, tree.z)
-    stock.begin()
-    stock.update(s, me, s.now, 1 / 60, () => {})
-    stock.finish()
-    const gifts = scene.getObjectsByProperty('name', 'car' + wrap)
-    assert.equal(gifts.length, 45)
-    const bounds = new T.Box3()
-    for (const gift of gifts) bounds.expandByObject(gift, true)
-    assert(bounds.min.x - deck.right > 2 * tune.radius, wrap + ' beside the workshop')
-    assert(fence.x - fence.w - bounds.max.x > 2 * tune.radius, wrap + ' beside the fence')
-    assert(bounds.max.z + tune.radius < east.z, wrap + ' in front of the east gate')
+    // Tying changes the same serial's model, including when it is cached.
+    for (const tied of [false, true]) {
+      if (tied) for (const gift of s.parked) gift.bow = true
+      m.shadows.begin(tree.x, tree.z)
+      stock.begin()
+      stock.update(s, me, s.now, 1 / 60, () => {})
+      stock.finish()
+      const key = 'car' + wrap + (tied ? '-bow' : '')
+      const gifts = scene.getObjectsByProperty('name', key)
+      assert.equal(gifts.length, 45)
+      const bounds = new T.Box3()
+      for (const gift of gifts) {
+        assert.equal(!!gift.getObjectByName('GiftBow'), tied)
+        assert.equal(!!gift.getObjectByName('GiftSash'), tied && wrap !== 'bag')
+        bounds.expandByObject(gift, true)
+      }
+      assert(bounds.min.x - deck.right > 2 * tune.radius, key + ' beside the workshop')
+      assert(fence.x - fence.w - bounds.max.x > 2 * tune.radius, key + ' beside the fence')
+      assert(bounds.max.z + tune.radius < east.z, key + ' in front of the east gate')
+    }
   }
 })
 

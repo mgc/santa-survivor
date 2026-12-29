@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import type { Finish, Product, Toy } from '../src/game/items.ts'
+import type { Product, Toy } from '../src/game/items.ts'
 import { ingredientIds } from '../src/game/items.ts'
 import { cycle, foldTime, hopper, shortage } from '../src/game/machine.ts'
 import { crafts, recipes } from '../src/game/recipes.ts'
@@ -13,7 +13,7 @@ import { Trial } from './simulation.ts'
 import { preview } from '../src/client/signs.ts'
 import { replica } from './replica.ts'
 
-function deliver(t: Trial, kind: Product = 'car', paper: Finish = 'basic') {
+function deliver(t: Trial, kind: Product = 'car', paper: Toy['wrap'] = 'basic') {
   const p = t.by('a', tree)
   p.hand = { kind, id: ++t.s.serial, wrap: paper }
   t.ok('a', 'e')
@@ -233,8 +233,8 @@ test('hopper capacity, unlocked cycles and per-serial chute pickup apply to real
   assert.equal(s.mill.queue.length, 0)
 })
 
-test('basic, fancy, ribbon and bag finishes persist; the scissors leave and return to the carrier’s own belt', () => {
-  for (const choice of ['basic', 'fancy', 'ribbon', 'bag'] as const) {
+test('basic, fancy and bag finishes persist and scissors return to the carrier’s own belt', () => {
+  for (const choice of ['basic', 'fancy', 'bag'] as const) {
     const t = new Trial(),
       { s, a } = t
     s.owned.push('pickaxe', 'scissors')
@@ -262,7 +262,7 @@ test('basic, fancy, ribbon and bag finishes persist; the scissors leave and retu
     t.by('a', tree)
     t.ok('a', 'e')
     t.bell()
-    assert.equal(s.tally?.fancy, Number(choice === 'fancy' || choice === 'ribbon'))
+    assert.equal(s.tally?.fancy, Number(choice === 'fancy'))
   }
   assert(foldTime('bag') < foldTime('basic'))
 })

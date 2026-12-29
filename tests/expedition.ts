@@ -11,6 +11,8 @@ import {
   creekBanks,
   mill,
   bench,
+  bowMat,
+  paperMat,
   wrap,
   tree,
   patches,
@@ -26,6 +28,7 @@ import {
   emptyStock,
   ingredientIds,
   productIds,
+  hasBow,
   isToy,
   type Ingredient,
   type Product,
@@ -34,6 +37,7 @@ import {
   type Stock,
 } from '../src/game/items.ts'
 import { crafts, recipes } from '../src/game/recipes.ts'
+import { foldTime } from '../src/game/machine.ts'
 import { match, unmade, wispNeed } from '../src/game/orders.ts'
 import { remaining, target, toolSite } from '../src/game/interaction.ts'
 import { dodgeDelay, dodging, mittenDelay } from '../src/game/duel.ts'
@@ -734,26 +738,44 @@ export class Expedition {
       yield* this.gather('a', item, count, item === 'wood' && logging)
     }
   }
-  *deliver(toy: Toy): Script {
+  *useMat(mat: Vec): Script {
+    const { b } = this.t
+    // Turn in place between the two mats. Walk back after a knockback.
+    while (!b.hp || b.impactAt || dodging(b, this.s.now)) yield
+    if (dist(b, stand(wrap, 1.8)) > 0.27) yield* this.station('b', wrap)
+    yield* this.press('b', 'e', {}, mat)
+  }
+  *deliver(toy: Toy, parcelsLeft = 1): Script {
     const s = this.s,
       b = this.t.b
+    // Use bows to fund upgrades. After the last vote, prioritize getting
+    // every order under the tree, including any debt from earlier shifts.
+    const earnBonus = s.day < s.days && s.owned.includes('ribbon')
     if (!toy.wrap && s.fold?.toy !== toy) {
       yield* this.station('b', wrap)
-      const paper = s.owned.includes('ribbon')
-        ? 'ribbon'
-        : s.owned.includes('bag')
-          ? 'bag'
-          : 'basic'
-      if (paper === 'basic') yield* this.press('b', 'e', {}, wrap)
+      // Make a double-bonus parcel while the mill waits for supplies.
+      const idle = !s.mill.running && !s.mill.output.length && s.mill.queue.length
+      const paper =
+        earnBonus && idle && s.owned.includes('fancy')
+          ? 'fancy'
+          : s.owned.includes('bag')
+            ? 'bag'
+            : 'basic'
+      if (paper === 'basic') yield* this.press('b', 'e', { choice: paper }, paperMat)
       else yield* this.press('b', 'wrap', { choice: paper }, wrap)
     }
     while (!toy.wrap || !b.hp) yield
-    // A bite during folding can interrupt the automatic pickup. A rescued
-    // courier can collect the finished parcel and still make the delivery.
-    while (s.fold?.toy === toy) {
-      while (!b.hp) yield
-      yield* this.station('b', wrap)
-      if (b.hp) yield* this.press('b', 'e', {}, wrap)
+    // The bow upgrade leaves wrapped parcels on the paper mat. A bite
+    // during folding can also interrupt the automatic pickup.
+    if (s.fold?.toy === toy) yield* this.useMat(paperMat)
+    // Allow the planner's walk and handling time plus each remaining
+    // fold. Skip the optional detour when the order is close to the bell.
+    const circuit = 7800 + foldTime(s.owned.includes('bag') ? 'bag' : 'basic')
+    const timeForBow = s.deadline - s.now > (parcelsLeft - 1) * circuit + 3200 + tune.tieBow
+    if (earnBonus && timeForBow && !hasBow(toy) && !s.tying) yield* this.useMat(bowMat)
+    if (s.tying?.toy === toy) {
+      while (!toy.bow || !b.hp) yield
+      yield* this.useMat(bowMat)
     }
     assert.equal(b.hand, toy)
     // A downed runner drops the parcel. After a revive, fetch that
@@ -824,7 +846,7 @@ export class Expedition {
         yield* this.station('b', chest)
         yield* this.press('b', 'e', {}, chest)
         assert(s.shelf.includes(toy))
-      } else yield* this.deliver(toy)
+      } else yield* this.deliver(toy, count - i)
       if (i < count - 1) yield* this.station('b', mill)
     }
     if (s.difficulty === 'hard') this.guards.add('b')
@@ -835,6 +857,7 @@ export class Expedition {
     const { s, b } = this.t
     if (isToy(b.hand)) yield* this.deliver(b.hand)
     if (s.fold) yield* this.deliver(s.fold.toy)
+    if (s.tying) yield* this.deliver(s.tying.toy)
     while (s.mill.running || s.mill.output.length) {
       yield* this.station('b', mill)
       while (!s.mill.output.length) yield

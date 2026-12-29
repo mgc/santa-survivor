@@ -14,9 +14,10 @@ import {
   save,
   shot,
   sleep,
+  tune,
   until,
 } from './driver.mjs'
-import { wrap } from '../src/game/yard.ts'
+import { bowMat, paperMat, tree, wrap } from '../src/game/yard.ts'
 import { foldTime } from '../src/game/machine.ts'
 
 const game = await browserGame({ staged: true })
@@ -39,7 +40,7 @@ try {
     await look(a, bearing(at, wrap))
   }
   async function frame(a, name) {
-    const f = a.s.fold
+    const f = a.s.tying ?? a.s.fold
     frames.push({
       name,
       seat: a.i,
@@ -54,7 +55,7 @@ try {
   for (const [kind, finish, x, z] of [
     ['car', 'basic', 0, 1.78],
     ['robot', 'fancy', -0.95, 1.83],
-    ['bird', 'ribbon', 0.95, 1.78],
+    ['bird', 'basic', 0.95, 1.78],
     ['train', 'bag', -0.44, 1.54],
     ['console', 'basic', 0.57, 1.53],
   ]) {
@@ -77,6 +78,7 @@ try {
       await key(red, 'Tab')
       await red.page.click('[data-wrap="' + finish + '"]')
     }
+    if (red.s.owned.includes('ribbon')) await look(red, bearing(red.p, paperMat))
     await agree(
       d.crew,
       (a) => a.s.fold?.toy.id === id && a.s.fold.wrap === finish,
@@ -107,6 +109,13 @@ try {
         if (kind === 'robot' && t === 0.39) await frame(blue, 'bystander')
       }
     }
+    if (red.s.owned.includes('ribbon')) {
+      await agree(d.crew, (a) => a.s.fold?.toy.wrap === finish, 3800, 'waiting on paper mat')
+      assert(!red.p.hand || red.p.hand.kind === 'scissors')
+      assert(!red.s.fold.toy.bow)
+      await frame(red, kind + '-plain')
+      await key(red, 'e')
+    }
     await agree(
       d.crew,
       (a) => a.s.players[red.p.id]?.hand?.id === id && a.s.players[red.p.id].hand.wrap === finish,
@@ -119,6 +128,28 @@ try {
     }
     await sleep(314)
     await frame(red, kind + '-done')
+    if (kind === 'robot' || kind === 'bird' || kind === 'train') {
+      await look(red, bearing(red.p, bowMat))
+      await red.page.locator('#prompt').filter({ hasText: 'Tie a bow' }).waitFor()
+      await frame(red, kind + '-place')
+      await key(red, 'e')
+      await agree(d.crew, (a) => a.s.tying?.toy.id === id && !a.s.players[red.p.id].hand)
+      const job = red.s.tying
+      for (const fraction of [0.32, 0.56, 0.81]) {
+        await until(() => red.s.now >= job.finish - (1 - fraction) * job.duration)
+        await frame(red, kind + '-bow-' + Math.round(fraction * 100))
+      }
+      await agree(d.crew, (a) => a.s.tying?.toy.bow)
+      await sleep(430)
+      assert.equal(red.p.hand, null)
+      await frame(red, kind + '-bow-ready')
+      await key(red, 'e')
+      await agree(d.crew, (a) => !a.s.tying && a.s.players[red.p.id].hand?.bow)
+      assert.equal(red.p.hand.id, id)
+      assert.equal(red.p.hand.wrap, finish)
+      await sleep(400)
+      await frame(red, kind + '-bow-taken')
+    }
     jobs.push(record)
     console.log('wrapped', record)
   }
@@ -155,13 +186,48 @@ try {
   assert.equal(blue.p.hand.wrap, 'basic')
   await sleep(406)
   await frame(blue, 'pickup')
+  // A guest starts the bow job and hands off the same serial to the host.
+  await look(blue, bearing(blue.p, bowMat))
+  await key(blue, 'e')
+  await agree(d.crew, (a) => a.s.tying?.toy.id === left && !a.s.players[blue.p.id].hand)
+  // Keep folding on the left while the other mat ties the first parcel.
+  const next = ++room.s.serial
+  room.change((s, [p]) => {
+    p.hand = { kind: 'train', id: next }
+  })
+  await pose(red, 0.11, 1.86)
+  await look(red, bearing(red.p, paperMat))
+  await until(() => red.p.hand?.id === next)
+  await key(red, 'e')
+  await agree(d.crew, (a) => a.s.tying?.toy.id === left && a.s.fold?.toy.id === next)
+  await frame(red, 'both-working')
+  await agree(d.crew, (a) => a.s.tying?.toy.bow && a.s.fold?.toy.wrap)
+  await sleep(500)
+  await frame(red, 'both-ready')
+  await look(red, bearing(red.p, bowMat))
+  await red.page.locator('#prompt').filter({ hasText: 'Take parcel with bow' }).waitFor()
+  await key(red, 'e')
+  await agree(d.crew, (a) => !a.s.tying && a.s.players[red.p.id].hand?.id === left)
+  await look(blue, bearing(blue.p, paperMat))
+  await key(blue, 'e')
+  await agree(d.crew, (a) => !a.s.fold && a.s.players[blue.p.id].hand?.id === next)
+  assert(!blue.p.hand.bow)
+  room.pose(red.i, tree.x, tree.z + 2.65, 0)
+  await until(() => dist(red.p, tree) < 3)
+  await look(red, bearing(red.p, tree))
+  await until(() => red.s.now - red.p.useAt >= tune.pickDelay)
+  await red.page.locator('#prompt').filter({ hasText: 'Fancy +1' }).waitFor()
+  await key(red, 'e')
+  await agree(d.crew, (a) => a.s.parked.some((gift) => gift.id === left && gift.bow))
+  await sleep(450)
+  await frame(red, 'bow-delivered')
   assert.deepEqual(d.errors, [])
   await save('folding', {
     mode: 'folding',
     clock: 'isolated fixture',
     view,
     jobs,
-    shared: { id: left, finish: blue.p.hand.wrap, receiver: blue.i },
+    shared: { id: left, finish: 'basic', receiver: blue.i, deliveredBy: red.i },
     frames,
     errors: d.errors,
     network: d.network(),

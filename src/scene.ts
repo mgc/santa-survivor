@@ -8,6 +8,7 @@ import { arrivalMagic } from './arrivals.ts'
 import type { FaceStyle } from './faces/rig.ts'
 import type { ChaseCamera } from './camera.ts'
 import { clear } from './game/movement.ts'
+import { tableWork } from './game/interaction.ts'
 import { blastPreview, thrownItems } from './blast.ts'
 import { assault } from './coal.ts'
 import { powder } from './powder.ts'
@@ -302,6 +303,7 @@ export async function build(
             ? { kind: 'landAt' in toss ? 'snowball' : 'grenade', id: toss.id }
             : p.hand
         const logLift = !cinema && !p.sled && !p.horse ? logRise(s, p) : 0
+        const work = tableWork(p, s)
         rig.update(
           p,
           now,
@@ -313,7 +315,7 @@ export async function build(
           s.owned.includes('shoes'),
           p.horse ? horse.body : p.sled ? props.runner(p.sled) : undefined,
           s.phase === 'defeat' ? age : undefined,
-          s.phase === 'working' && s.fold?.owner === p.id ? s.fold : undefined,
+          work?.owner === p.id ? work : undefined,
           toss?.releaseAt,
           waiting && !p.roaming,
           logLift,

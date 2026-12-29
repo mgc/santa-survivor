@@ -6,6 +6,7 @@ import { execFileSync, spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { hasBow } from '../../src/game/items.ts'
 import { trailerCaptions } from './captions.mjs'
 
 const path = join(process.env.EVIDENCE_DIR || '.work/evidence/review', 'santa-survivor-trailer')
@@ -61,8 +62,8 @@ if (film.cuts.some((cut) => cut.take === 'loading')) {
       name,
     )
   }
-  const { kind, wrap, forDay } = logs.workshop.present
-  assert.deepEqual([kind, wrap, forDay], ['robot', 'ribbon', 4])
+  const { kind, forDay } = logs.workshop.present
+  assert.deepEqual([kind, hasBow(logs.workshop.present), forDay], ['robot', true, 4])
   assert(logs.wolf.chase.metres > 14 && logs.wolf.chase.gap < 4)
   if (storm) {
     assert.deepEqual(logs.timber.tree.loads, [4, 4])
