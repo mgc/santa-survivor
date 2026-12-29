@@ -431,12 +431,7 @@ export function createHud(
         s.phase === 'waiting' &&
         s.difficulty !== previous.difficulty
       )
-        toast(
-          'Team difficulty · ' +
-            s.difficulty[0].toUpperCase() +
-            s.difficulty.slice(1) +
-            (Object.values(previous.players).some((q) => q.ready) ? ' · Ready marks cleared' : ''),
-        )
+        toast('Team difficulty · ' + s.difficulty[0].toUpperCase() + s.difficulty.slice(1))
       for (const q of Object.values(s.players)) {
         if (q.id === p.id) continue
         const before = previous.players[q.id]
