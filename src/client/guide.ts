@@ -431,7 +431,12 @@ export function guidance(
       : 'Revive ' + fallen.name
     return { ...mark(fallen, 'heart', label), playerId: fallen.id }
   }
-  if (trackTool) {
+  // Leave room for the attack and block prompts when a harvesting tool
+  // doubles as a weapon. The resource guide returns after the fight.
+  const fighting =
+    (isToolWeapon(p.hand?.kind) || weapons.some((k) => p.hand?.kind === k)) &&
+    s.enemies.some((e) => e.hp && dist(p, e) < 5)
+  if (trackTool && !fighting) {
     const site = toolDestination(s, p)
     if (site) return site
   }
@@ -464,11 +469,7 @@ export function guidance(
   if (s.phase !== 'working') return
   if (!learning(s) && !requested) return
   // Do not ask an armed elf to stow their axe while a wolf is biting.
-  if (
-    (isToolWeapon(p.hand?.kind) || weapons.some((k) => p.hand?.kind === k)) &&
-    s.enemies.some((e) => e.hp && dist(p, e) < 5)
-  )
-    return
+  if (fighting) return
   if (isToy(p.hand))
     return p.hand.wrap
       ? { ...places.tree, tip: 'Put the present under the tree.' }
