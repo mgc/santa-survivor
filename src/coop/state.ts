@@ -8,7 +8,7 @@ import {
   seatCrew,
   type Load,
 } from '../game/cannon-body.ts'
-import { ingredientIds, isAnimalDrop, type Ingredient } from '../game/items.ts'
+import { ingredientIds, isAnimalDrop, isHat, type Ingredient } from '../game/items.ts'
 import { continueFromLobby, newElf, pin, stopAt, type Elf } from '../game/player.ts'
 import { icePose, type IceHole } from '../game/ice.ts'
 import type { Enemy, World } from '../game/world.ts'
@@ -40,6 +40,7 @@ function member({
   jamAt,
   drinkAt,
   drink,
+  tryOn,
   swiftUntil,
   jumpUntil,
   strongUntil,
@@ -64,6 +65,7 @@ function member({
     jamAt,
     drinkAt,
     drink,
+    tryOn,
     swiftUntil,
     jumpUntil,
     strongUntil,
@@ -583,6 +585,7 @@ export class Projection {
       // Rooms saved before fountains have no drink timestamp.
       q.drinkAt ??= 0
       q.drink ??= null
+      q.tryOn ??= null
       const prev = s.players[q.id],
         p = (!freshCrew && prev) || newElf(q.i, q.id, w.day)
       if (startingShift) continueFromLobby(p, prev)
@@ -773,7 +776,7 @@ export class Projection {
     for (const p of patches) if (p.item === 'wood' && p.tool) s.patches[p.id] ??= p.capacity
     this.excessDrops = []
     // A cut and its meal, a snowball and its cone, or a bone and its knife
-    // share one serial. A worn wolfskin also claims its loose drop's serial.
+    // share one serial. A worn hat also claims its loose drop's serial.
     const tracked = (d: World['dropped'][number]) =>
       isAnimalDrop(d.item) ||
       d.item.kind === 'boneKnife' ||
@@ -785,7 +788,7 @@ export class Projection {
       s.dropped = w.dropped.filter((d, i) => {
         const id = d.item.id
         if (tracked(d)) {
-          const worn = d.item.kind === 'wolfHat' && s.crowns[id]
+          const worn = isHat(d.item.kind) && s.crowns[id]
           if (!worn && !claimed.has(id) && !doc.owners[id]) {
             claimed.add(id)
             return true

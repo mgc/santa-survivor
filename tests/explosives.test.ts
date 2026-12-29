@@ -30,8 +30,8 @@ test('unlocking barrels costs 24 points, then two ore and eight sticks per barre
   s.stock.ore = 2
   s.stock.stick = 8
   assert.match(t.send('a', 'craft', { choice: 'barrel' })!, /not learned/)
-  s.bank = 26 // plus the first night's star, less three for the two prerequisites
-  t.next('pickaxe', 'cane', 'barrel')
+  s.bank = 30 // The first night's star covers the last point of the 31-point path.
+  t.next('pickaxe', 'barricade', 'trap', 'barrel')
   assert.equal(s.bank, 0)
   t.by('a', bench)
   t.by('b', bench, 1.1)

@@ -60,14 +60,23 @@ test('the Redwoods pin follows the log and moves on when a tree is spent', () =>
   assert.equal(point(), undefined)
 })
 
-test('a held bone points to the workbench without replacing an explicit destination', () => {
+test('hunting parts lead to storage until their designs are learned, respecting pinned destinations', () => {
   const { s, p, next } = morning()
   p.hand = { kind: 'bone', id: ++s.serial }
+  assert.equal(next()?.label, 'Shared chest')
+  s.owned.push('boneKnife')
   assert.equal(next()?.label, 'Workbench')
   assert.equal(guidance(s, p, [], 'chest')?.label, 'Shared chest')
   assert.equal(guidance(s, p, []), undefined)
   s.day = 1
   assert.match(guidance(s, p, [])!.tip, /bone knife/)
+  for (const kind of ['crowBody', 'wolfHead'] as const) {
+    p.hand = { kind, id: ++s.serial }
+    assert.match(next()!.tip, /Millinery/)
+    s.owned.push('millinery')
+    assert.equal(next()?.label, 'Workbench')
+    s.owned.pop()
+  }
 })
 
 test('the kitchen waypoint explains the Christmas Eve and siege restrictions', () => {

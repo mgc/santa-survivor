@@ -105,10 +105,11 @@ On Medium and Hard, listen for a howl at dusk and watch the east gate. Medium se
 * Follow each snowflake line from the center out. Start with **Walk faster** for four points, then spend two more to unlock the **Sled**. Craft it with three wood and one stick. For advanced toys, unlock **Pickaxe**, then **Mechanical toys**, then **Electronic toys**.
 * Follow the **Kitchen** pin on the map and press **E** at the wreath door. Walk toward the counter with **W** and press **E**. Use **Tab** at the counter if your hands are full. Press **E** on the rug or beside the door to leave. On days 1–4, press **E** beside the blue bed to finish the day early once the square is clear. On day 5 you can still cook until the bell. The cabin closes during Santa’s siege.
 * Hold a snack and press **E** when the prompt says **Eat**. A berry and an icicle make a **berry popsicle** that lets you **move 60% faster for 30 seconds**. A pinecone, four berries and a snowball make an **ice cream cone** for **double toy making and wrapping speed for 30 seconds**.
-* Face a fallen wolf or bear with an **axe** or **sword**. Click or press **C** once to chop the carcass, then **E** to pick up each item. Both yield one block of meat and one **bone**. At the Workbench, craft one bone into a **bone knife**. It fights just like the sharpened candy cane and needs no upgrade.
-* A wolf also leaves a **wolfskin hat**. Press **E** on the hat to wear it, or on a dead crow to wear a **fancy crow hat**. The elf who finishes a bear still [gets its crown](../evidence/bear-crown.mp4) immediately. Each hat replaces the last and stays on through dawn.
+* Face a fallen wolf or bear with an **axe** or **sword**. Click or press **C** once to chop the carcass, then **E** to pick up each item. Both yield one block of meat and one **bone**. Unlock **Bone knife** for 2 points after Sharpened candy cane in Dream Upgrades. One bone makes one knife at the Workbench. It fights just like the cane.
+* A wolf also yields a **wolf head**. Press **E** to pick up a fallen crow for its **crow body**. Unlock **Millinery** for 4 points after Snow shoes and take the parts to the Workbench. One head makes a **wolfskin hat** for **+15% walking speed**. One crow body makes a **fancy crow hat** for **+25% bow and shotgun damage**.
+* Press **E** to wear a finished hat beside the bench. The elf who finishes a bear [gets its crown](../evidence/bear-crown.mp4) immediately and can carry **one extra material**. Changing hats drops your previous trophy for another elf. Your starting cap stays with you. Hats stay on through dawn.
 * Cook one block of **wolf meat** into a **hotdog** for 60 seconds of high jumps. Press **Space** near a low pinecone branch, then **E** near the top of the jump to pick one on your own.
-* Take the **bear meat** to the kitchen or store it in the chest. Combine one block with one berry to make a **Bearrito**. It lets you carry **eight materials** for 60 seconds. When strength wears off, anything over four lands beside you.
+* Take the **bear meat** to the kitchen or store it in the chest. Combine one block with one berry to make a **Bearrito**. It lets you carry **eight materials** for 60 seconds, or nine with the crown. Any excess lands beside you when a bonus ends.
 * Mix one wisp and one berry for **Hand Jam**. Face an injured elf nearby and press **E** when you see their name to heal them. Turn away to eat it yourself. Each serving restores up to **50 HP**. You keep the jam at full health. Hold **E** to revive a downed elf first.
 * The **Workbench** is open from the start. Bring two sticks and one stone to make an **axe**, or turn **four sticks into one wood**. The bench uses your bundle first, then nearby elves’ bundles, then chest stock. You need enough for the whole batch. If your hands are free after crafting, you take the first item. Any other items land beside the bench.
 * Save two logs and one berry for the **train**. For the **pine bird**, carry two sticks and a pinecone to the mill. Have a friend lift you with **Q** so you can pick the cone with **E**, or shoot one down. Day three calls for another pine bird.
@@ -216,7 +217,7 @@ The first rider steers with the mouse and **A/D**. Hold **W** to accelerate to 1
 
 The camera rises when you carry a defense, sled kit or barrel. Turn to aim the preview, then press **E** to place it. A blocked placement keeps the item. There are two barrels in the yard and two at Split Crown. Approach an unlit one on foot and use **E** to move it. **X** drops it at your feet. When a fuse lights, get outside the ring or behind cover. The blast knocks down even a full-health elf.
 
-Unlock **Explosive barrel** on the Weapons branch for 24 points after Sharpened candy cane and Pickaxe. Craft the same barrels found in the yard for **2 ore and 8 sticks** each at the Workbench. Set one down with **E**. Hit it with **F** or a weapon to start its 2.2-second fuse. A blast can also break open nearby ore veins.
+Unlock **Explosive barrel** on the Defenses branch for 24 points after Trap and Pickaxe. Craft the same barrels found in the yard for **2 ore and 8 sticks** each at the Workbench. Set one down with **E**. Hit it with **F** or a weapon to start its 2.2-second fuse. A blast can also break open nearby ore veins.
 
 A damaged barricade or turret shows its remaining health nearby. Traps catch enemies and elves, including the elf who set the trap. Stepping on one costs 40 health and pins you for 10 seconds. A teammate can free you early by standing nearby and holding **E** for 0.7 seconds. Jump over the jaws or walk around them. To move a trap, face it from a safe step away, press **E** to pick it up and **E** again to place it. Wait for a sprung trap to reset first (12 seconds). Moving it preserves any damage.
 
@@ -280,7 +281,10 @@ Run `pnpm preview:redwoods` for the [Fen redwoods playtest](http://127.0.0.1:428
 
 Run `pnpm preview:horse` for a [Holly Hollow playtest](http://127.0.0.1:4268/). Choose **Start** and **Continue** for solo play, or use **Invite** before starting. The horse waits beside a parked sled on day 3. The first elf starts with a berry and the other elves get four logs each. Press **E** to tame the horse, then walk to the gap and press **E** to hitch. The regular campaign still starts on day 1.
 
-Run `pnpm preview:carcasses` for a [hunting playtest](http://127.0.0.1:4282/#carcasses). You start facing a fallen wolf with an axe in hand and a sword in slot 1. There’s a bear to the left, a dead crow to the right and a Workbench on the porch ahead. Open the shortcut again for a fresh room.
+Run `pnpm preview:carcasses` for two local shortcuts. Each link creates a fresh room you can share with **I**.
+
+* [Hunt and craft](http://127.0.0.1:4282/#carcasses) starts with Bone knife and Millinery unlocked. Face the wolf with your axe, or equip the sword in slot 1. There’s a bear and a loose crown to the left, a fallen crow to the right and a Workbench on the porch ahead.
+* [Try Dream Upgrades](http://127.0.0.1:4282/#millinery) starts at the vote with points for every design. A bone, a wolf head and a crow body are on the chest shelf for the morning.
 
 Run `pnpm preview:kitchen` for a [kitchen playtest](http://127.0.0.1:4272/#kitchen). Start at the wreath door with empty hands. The chest has supplies for all five recipes, including wisps, pinecones, snowballs and both kinds of meat. Each visit to the shortcut creates a new room. Use [the lobby](http://127.0.0.1:4272/) to start with normal supplies. This preview uses the same Automerge relay as the main game. Forward just the website port and share the **Invite** link from inside the game.
 
@@ -349,7 +353,7 @@ Run `pnpm build` before these suites. They use Playwright Chromium, Xvfb, xauth 
 | `pnpm test:open-house` | Live Automerge peers reuse one link for five real shifts, including creator departure, late arrivals, an ending and replay |
 | `pnpm test:invite` | The same invite across six screens, a late vote, siege, replay, full-room retry and a real seat timeout |
 | `pnpm test:practice` | All nine kits, weapon impacts, grenade retries and two players switching encounters in the practice room |
-| `pnpm test:carcasses` | One elf hunts while the other harvests a wolf, equips both hats in turn, crafts a bone knife and uses it in combat. |
+| `pnpm test:carcasses` | Two elves unlock the recipes, harvest a wolf and a crow, make and share both hats, and fight with a bone knife. |
 | `pnpm test:krampus` | Two angles on a sweep, a jump over the stomp and a coal impact. The feedback test tries the dodge |
 | `pnpm test:feedback` · `pnpm test:stains` | Two views of the combat, barrel and sound cues, plus snow stains through graphics recovery, reconnect and dawn |
 | `pnpm test:powder` | Simultaneous fuses and explosions at full size on six clients. Add `BARREL_PAIR=1` to measure two on the same GPU |

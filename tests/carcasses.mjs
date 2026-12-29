@@ -2,7 +2,7 @@ import { browserGame } from './browser-game.mjs'
 import { agree, assert, driver, key, look, ready, shot, sleep, until } from './driver.mjs'
 import { spawnEnemy } from '../src/game/combat.ts'
 import { crowRoosts, perched } from '../src/game/crows.ts'
-import { crownFor } from '../src/game/world.ts'
+import { wornHat } from '../src/game/world.ts'
 import { bench } from '../src/game/yard.ts'
 
 // Stage positions and loadouts. Both peers use the usual controls for each
@@ -22,6 +22,27 @@ try {
   const [red, blue] = await d.pair(1440, 900)
   await ready(d.crew)
   room.advance(15000)
+  await near(blue, bench)
+  await prompt(blue, 'Workbench')
+  await key(blue, 'e')
+  await blue.page.waitForSelector('[data-craft=axe]')
+  assert.equal(await blue.page.locator('[data-craft=boneKnife],[data-craft=wolfHat],[data-craft=crowHat]').count(), 0)
+  await key(blue, 'x')
+  room.change((s) => { s.bank = 23 })
+  room.advance(room.s.deadline - room.s.now)
+  await both((q) => q.s.phase === 'tally', 'first bell')
+  room.advance(room.s.deadline - room.s.now)
+  await both((q) => q.s.phase === 'snowflake', 'Dream Upgrades')
+  for (const id of ['cane', 'boneKnife', 'walk', 'shoes', 'millinery']) {
+    await red.page.click('[data-node=' + id + ']')
+    if (id === 'millinery' || id === 'boneKnife') await shot(red, 'dream-' + id)
+    await red.page.click('[data-buy=' + id + ']')
+    await both((q) => q.s.chosen[id], 'bought ' + id)
+  }
+  await red.page.click('[data-ready]')
+  await blue.page.click('[data-ready]')
+  await both((q) => q.s.phase === 'working' && q.s.owned.includes('millinery') && q.s.owned.includes('boneKnife'), 'shared upgrades')
+  console.log('✓ The bench starts locked. Red bought both recipes for the team in Dream Upgrades.')
   const here = { x: 0, z: 6 }
   await near(red, here, 4.8)
   let id
@@ -47,22 +68,41 @@ try {
   const loot = blue.s.dropped
   assert.deepEqual(
     loot.map((d) => d.item.kind),
-    ['meat', 'bone', 'wolfHat'],
+    ['meat', 'bone', 'wolfHead'],
   )
   assert.deepEqual(red.s.dropped, loot)
-  const [, bone, hat] = loot
+  const [, bone, head] = loot
   await sleep(680)
   await shot(red, 'drops')
-  await near(blue, hat, 1.3)
-  await prompt(blue, 'Pick up Wolfskin hat')
-  await shot(blue, 'wolfskin')
+  await near(blue, head, 1.3)
+  await prompt(blue, 'Pick up Wolf head')
+  await shot(blue, 'wolf-head')
   await key(blue, 'e')
-  const worn = (q) => crownFor(q.s, q.s.players[blue.id])?.kind
-  await both((q) => worn(q) === 'wolfHat' && q.s.dropped.length === 2, 'wear wolfskin')
-  assert.equal(blue.p.hand.kind, 'axe')
+  const worn = (q, who = blue) => wornHat(q.s, q.s.players[who.id])
+  const loose = (q, kind) => q.s.dropped.find((d) => d.item.kind === kind)
+  await both((q) => !worn(q) && q.s.players[blue.id].hand?.kind === 'wolfHead', 'carry wolf head')
+  const hatRecipe = async (kind, label) => {
+    await near(blue, bench)
+    await prompt(blue, 'Workbench')
+    await key(blue, 'e')
+    await blue.page.click('[data-family=Millinery]')
+    const recipe = blue.page.locator('[data-craft=' + kind + ']:enabled')
+    await recipe.waitFor({ timeout: 4000 })
+    await shot(blue, 'recipe-' + kind)
+    await recipe.click()
+    await both((q) => loose(q, kind) && !q.s.players[blue.id].hand, 'craft ' + kind)
+    await blue.page.locator('#modal').waitFor({ state: 'hidden' })
+    await prompt(blue, 'Wear ' + label)
+    await shot(blue, 'wear-' + kind)
+    await key(blue, 'e')
+    await both((q) => worn(q) === kind && !loose(q, kind), 'wear ' + kind)
+  }
+  await hatRecipe('wolfHat', 'Wolfskin hat')
+  assert.equal(blue.p.pack[0].kind, 'axe')
+  await blue.page.locator('#belt').filter({ hasText: '+15% walk speed' }).waitFor()
   await sleep(1100)
   await shot(blue, 'wolf-hat')
-  console.log('✓ Red shot the wolf. Blue chopped it, put on its wolfskin and kept the axe.')
+  console.log('✓ Red shot the wolf. Blue chopped it, made a wolfskin hat and equipped it for +15% walking speed.')
 
   await near(blue, bone, 1.3)
   await prompt(blue, 'Pick up Bone')
@@ -70,9 +110,9 @@ try {
   await both((q) => q.s.players[blue.id].hand?.id === bone.item.id, 'carry bone')
   await near(blue, bench)
   await prompt(blue, 'Workbench')
-  await blue.page.locator('#lesson').filter({ hasText: 'bone knife' }).waitFor({ timeout: 3000 })
   await shot(blue, 'bone')
   await key(blue, 'e')
+  await blue.page.click('[data-family=Weapons]')
   const craft = blue.page.locator('[data-craft=boneKnife]:enabled')
   await craft.waitFor({ timeout: 4000 })
   await shot(blue, 'recipe')
@@ -118,16 +158,26 @@ try {
   const fallen = (q) => q.s.corpses.find((b) => b.kind === 'crow')
   await both((q) => !q.s.crows.length && fallen(q), 'falling crow')
   await near(blue, fallen(blue), 1.45)
-  await prompt(blue, 'Pick up dead crow')
+  await prompt(blue, 'Pick up crow body')
   await sleep(490)
   await shot(blue, 'crow')
   await key(blue, 'e')
-  await both((q) => !fallen(q) && worn(q) === 'crowHat', 'replace wolfskin')
-  assert.equal(blue.p.hand.kind, 'boneKnife')
+  await both((q) => !fallen(q) && worn(q) === 'wolfHat' && q.s.players[blue.id].hand?.kind === 'crowBody', 'carry crow')
+  assert(blue.p.pack.some((k) => k?.kind === 'boneKnife'))
+  await shot(blue, 'carrying-crow')
+  await hatRecipe('crowHat', 'Fancy crow hat')
+  await both((q) => loose(q, 'wolfHat')?.item.id === head.item.id, 'wolfskin landed on the ground')
+  await blue.page.locator('#belt').filter({ hasText: '+25% shot damage' }).waitFor()
   await sleep(1100)
   await shot(blue, 'crow-hat')
   await portrait('crow-portrait')
-  console.log('✓ Both elves saw the dead crow turn into a fancy hat in place of the wolfskin.')
+  await near(red, loose(red, 'wolfHat'), 1.2)
+  await prompt(red, 'Wear Wolfskin hat')
+  await key(red, 'e')
+  await both((q) => worn(q, red) === 'wolfHat' && worn(q) === 'crowHat' && !loose(q, 'wolfHat'), 'two hats')
+  assert.equal(red.p.hand.kind, 'shotgun')
+  console.log('✓ Blue crafted the crow hat. Red picked up the dropped wolfskin without putting down the shotgun.')
+  await portrait('both-hats')
   assert.deepEqual(d.errors, [])
 } catch (error) {
   console.error(error)

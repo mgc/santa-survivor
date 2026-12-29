@@ -5,6 +5,7 @@ import { letGo, moveLoad, parkPresents, resetLoads } from './carry.ts'
 import { requestSaw } from './saw.ts'
 import { advanceCannonball } from './cannon-fire.ts'
 import { settleChops } from './carcasses.ts'
+import { settleHat } from './headwear.ts'
 import {
   bufferTime,
   dodgeDelay,
@@ -171,6 +172,7 @@ export class Shift {
     p.drawing = null
     p.connected = p.ready = false
     p.drink = null
+    p.tryOn = null
     if (this.coordinator) letGo(s, id)
     p.revive = null
     p.melee = null
@@ -218,6 +220,7 @@ export class Shift {
       delete p.activity
       p.revive = null
       p.drink = null
+      p.tryOn = null
       p.slip = null
       p.iceSteps = 0
       p.ack = 0
@@ -511,6 +514,7 @@ export class Shift {
     }
     for (const p of online(s)) {
       if (this.coordinator && p.drink) settleDrink(s, p)
+      if (this.coordinator && p.tryOn) settleHat(s, p)
       if (this.localSeat && this.localSeat !== p.id) continue
       limitBundle(s, p)
       const u = this.pads.get(p.id)

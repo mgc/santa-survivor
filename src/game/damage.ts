@@ -1,6 +1,7 @@
 import { flight, launch, trace, embedTime, maxFlight, type ShotTarget } from './bow.ts'
 import { crowFall, crowPosition } from './crow-flight.ts'
 import { canButcher, carcassTarget, chopCarcass } from './carcasses.ts'
+import { wear } from './headwear.ts'
 import { shotgun, spread } from './shotgun.ts'
 import { melee, quickBlade, recovery, swings, windup, combatNear, type Melee } from './duel.ts'
 import { bearing, clamp, dist, forward, type Vec } from './geometry.ts'
@@ -17,6 +18,7 @@ import type { Elf } from './player.ts'
 import {
   online,
   recordFall,
+  wornHat,
   type Barrel,
   type Enemy,
   type Flash,
@@ -216,7 +218,7 @@ export function strike(
   if (!e.hp && e.kind !== 'santa') {
     // The crown belongs to the finisher. Any elf can harvest the body later.
     if (e.kind === 'bear' && by && s.players[by])
-      s.crowns[e.id] = { by, at: s.now, x, z, yaw: e.yaw }
+      wear(s, e.id, { by, at: s.now, x, z, yaw: e.yaw })
     // Keep the new position reached by the normal obstacle-resolved push.
     // Reconstruct a side fall even if the final shot was head on.
     const lateral = Math.sin(bearing({ x, z }, from) - e.yaw)
@@ -537,10 +539,12 @@ export function fire(s: World, p: Elf, k: AttackItem) {
   }
   const targets = shotTargets(s, p, k)
   const spray = k === 'shotgun' ? spread(s, p, targets) : undefined
+  const damage = k === 'shotgun' && wornHat(s, p) === 'crowHat'
+    ? Math.round(cfg.damage * (1 + tune.crowShotGain)) : cfg.damage
   const push = quickBlade(k) ? 2 : k === 'shotgun' ? 1.4 : isToolWeapon(k) ? 0.6 : 0
   for (const q of targets) {
     if ('kind' in q) {
-      strike(s, q, cfg.damage, p, push)
+      strike(s, q, damage, p, push)
     } else if ('cone' in q) {
       shakeCone(s, q, p)
     } else if ('crow' in q) {
@@ -640,7 +644,8 @@ export function advanceArrows(s: World, times: Map<number, number>) {
       }
       const hp = q.hp
       const base = q.kind === 'santa' ? weaponStats.shotgun.damage : weaponStats.bow.damage
-      strike(s, q, Math.round(base * strength), source, a.power < 0.35 ? 0 : 1.85 * a.power ** 2)
+      const shot = Math.round(base * strength * (a.crowBoost ? 1 + tune.crowShotGain : 1))
+      strike(s, q, shot, source, a.power < 0.35 ? 0 : 1.85 * a.power ** 2)
       damage = hp - q.hp
     } else if (q && 'cone' in q) {
       shakeCone(s, q, source)

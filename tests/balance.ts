@@ -90,7 +90,7 @@ const dusk = [0, 3, 4].flatMap((stored) =>
 const hauls = [haulTrial(false), haulTrial(true)]
 const farming = farmingReview()
 assert.equal(farming.former.cost, 99)
-assert.equal(farming.current.cost, 208)
+assert.equal(farming.current.cost, 214)
 assert.equal(farming.current.cost, totalCost)
 assert(farming.current.stress.every((run) => !run.locked))
 assert(farming.former.runs.some((run) => run.surplus === 4 && !run.locked))
@@ -100,8 +100,8 @@ assert(
     (run) =>
       Array.isArray(run.surplus) &&
       run.surplus[1] === 11 &&
-      run.score === totalCost - designs.barrel.price &&
-      run.locked === 1,
+      run.score === totalCost - designs.barrel.price - designs.boneKnife.price - designs.millinery.price &&
+      run.locked === 2,
   ),
 )
 assert(

@@ -6,6 +6,10 @@ import {
   emptyStock,
   products,
   isToy,
+  isBenchMaterial,
+  isHat,
+  materialText,
+  type BenchMaterial,
   papers,
   isFood,
   foods,
@@ -20,7 +24,7 @@ import {
   type Stock,
   type Finish,
 } from './items.ts'
-import { benchIds, recipes, crafts, meals, type BenchItem, type Cost } from './recipes.ts'
+import { benchDesign, benchIds, recipes, crafts, meals, type BenchItem, type Cost } from './recipes.ts'
 import { fits, foothold } from './carry.ts'
 import { latestPaper } from './designs.ts'
 import { markUse, type Elf } from './player.ts'
@@ -142,16 +146,19 @@ function shelfSupplies(s: World, operator: Elf, station: 'kitchen' | 'bench') {
 }
 
 export function benchSupplies(s: World, operator: Elf) {
-  const bones = shelfSupplies(s, operator, 'bench').flatMap((item) =>
-    item?.kind === 'bone' ? [item.id] : [],
-  )
-  return { ...stationSupplies(s, 'bench', operator), bones }
+  const extras: Record<BenchMaterial, number[]> = { bone: [], wolfHead: [], crowBody: [] }
+  for (const item of shelfSupplies(s, operator, 'bench'))
+    if (item && isBenchMaterial(item.kind)) extras[item.kind].push(item.id)
+  return { ...stationSupplies(s, 'bench', operator), extras }
 }
 
 export function benchShortage(pool: ReturnType<typeof benchSupplies>, kind: BenchItem, n: number) {
   const cost = crafts[kind]
-  const bones = (cost.bone ?? 0) * n - pool.bones.length
-  return bones > 0 ? bones + (bones === 1 ? ' bone' : ' bones') : shortage(pool.stock, cost, n)
+  if (cost.extra) {
+    const missing = n - pool.extras[cost.extra].length
+    if (missing > 0) return materialText(cost.extra, missing)
+  }
+  return shortage(pool.stock, cost, n)
 }
 
 export function kitchenSupplies(s: World, cook: Elf) {
@@ -281,7 +288,7 @@ export function craft(
   const kind = designs.find((k) => k === choice)
   if (!kind) return 'Choose a design'
   if (!Number.isSafeInteger(qty) || qty < 1 || qty > tune.queue) return 'Choose 1–' + tune.queue
-  // Keep the serial when a bone becomes a knife or a cut becomes a meal.
+  // Keep the serial when a hunting material becomes gear or a meal.
   // Concurrent crafts and pickups in other replicas resolve to one owner.
   let serials: number[] = []
   if (isFood(kind)) {
@@ -295,14 +302,15 @@ export function craft(
       spendExtras(s, p, serials)
     }
   } else {
-    if (kind !== 'wood' && kind !== 'boneKnife' && !s.owned.includes(kind)) return 'Design not learned'
+    const design = benchDesign(kind)
+    if (design && !s.owned.includes(design)) return 'Design not learned'
     const pool = benchSupplies(s, p)
     const missing = benchShortage(pool, kind, qty)
     if (missing) return 'Need ' + missing
     const { carriers } = pool
-    const bones = crafts[kind].bone
-    if (bones) {
-      serials = pool.bones.slice(0, qty * bones)
+    const extra = crafts[kind].extra
+    if (extra) {
+      serials = pool.extras[extra].slice(0, qty)
       spendExtras(s, p, serials)
     }
     if (kind === 'bigPresent' || kind === 'saw') {
@@ -341,7 +349,13 @@ export function craft(
     }
     const id = serials[i] ?? ++s.serial
     const item: Item = kind === 'wood' ? { id, kind: 'bundle', items: [kind] } : { id, kind }
-    if (p.hand)
+    // Finished hats go on the snow, ready for any elf to wear with E.
+    if (isHat(kind))
+      s.dropped.push({
+        ...landing(p, p, s, (q) => clearLanding(s, q, 0.35) && clear(p, q, undefined, s)),
+        from: { ...bench }, at: s.now, item,
+      })
+    else if (p.hand)
       s.dropped.push({ ...landing(p, p, s), from: { ...stations[station] }, at: s.now, item })
     else p.hand = item
   }

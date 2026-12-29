@@ -20,7 +20,7 @@ A wolf takes nine hits. A solo player who tapped as quickly as possible landed s
 
 ## Candy cane and bone knife
 
-Craft a bone knife from a single bone at the Workbench. Both weapons swing every 420 ms. A regular hit deals 8 damage and a counter deals 11. Twelve regular hits kill a fresh wolf. A solo player trading blows at full speed can land the last hit just before the third bite. After a shove, the wolf resists further shoves for 2.05 seconds. Use the faster follow-ups to deal damage, and watch for a bite even while your hits are landing.
+In the campaign, unlock Bone knife after Sharpened candy cane for 2 Dream points. Craft it from a single bone at the Workbench. Both weapons swing every 420 ms. A regular hit deals 8 damage and a counter deals 11. Twelve regular hits kill a fresh wolf. A solo player trading blows at full speed can land the last hit just before the third bite. After a shove, the wolf resists further shoves for 2.05 seconds. Use the faster follow-ups to deal damage, and watch for a bite even while your hits are landing.
 
 ## Other encounters
 

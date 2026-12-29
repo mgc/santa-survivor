@@ -6,7 +6,7 @@ import { inBlast } from '../game/damage.ts'
 import { dist } from '../game/geometry.ts'
 import { timber } from '../game/terrain.ts'
 import { tune } from '../game/rules.ts'
-import { fancy, products, type Toy } from '../game/items.ts'
+import { fancy, products, type Hat, type Toy } from '../game/items.ts'
 import { match } from '../game/orders.ts'
 import { icon } from './icons.ts'
 
@@ -37,6 +37,11 @@ export function clock(ms: number) {
 }
 export const duskTime = clock(tune.duskStart)
 export const popsicleBonus = '+' + Math.round(tune.popsicleGain * 100) + '%'
+export const hatBonus: Record<Hat, string> = {
+  bearCrown: `+${tune.crownCapacity} carry capacity`,
+  wolfHat: `+${tune.wolfWalkGain * 100}% walk speed`,
+  crowHat: `+${tune.crowShotGain * 100}% shot damage`,
+}
 export const foodEffect = {
   popsicle: `${popsicleBonus} speed · ${tune.popsicleMs / 1000} seconds`,
   iceCream: `2× toy making and wrapping · ${tune.iceCreamMs / 1000} seconds`,

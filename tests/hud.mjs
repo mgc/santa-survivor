@@ -535,9 +535,9 @@ try {
   // Banked stock is raised only in the isolated fixture to visit every
   // design with the production mouse handler in a single test run.
   t.change((s) => {
-    s.bank = 100
+    s.bank = 112
   })
-  await text('#team-points', '100')
+  await text('#team-points', '112')
   for (const d of designIds) {
     await click(button('data-node', d))
     await text('#plan h2', designs[d].name)
@@ -562,7 +562,7 @@ try {
   await until(() => !t.s.chosen.mechanical)
   await click('[data-node="pickaxe"]')
   await click('[data-undo="pickaxe"]')
-  await text('#team-points', '100')
+  await text('#team-points', '112')
   mark('Cross-player refund shows buyer, lists dependents and restores points')
   await click('[data-node="sled"]')
   assert(await page.isDisabled('[data-buy="sled"]'))
@@ -584,7 +584,9 @@ try {
     'ribbon',
     'barricade',
     'cane',
+    'boneKnife',
     'sword',
+    'bow',
     'shotgun',
   ])
     await buy(d)
@@ -596,13 +598,14 @@ try {
   await text('#plan', 'Undo · +4 points')
   await text('#team-points', '35 team points')
   await shot('price')
-  await click('[data-undo="trap"]')
-  await text('#team-points', '39 team points')
   await buy('barrel')
   await text('#plan', '8 sticks + 2 ore per unit')
-  await text('#team-points', '15 team points')
+  await text('#team-points', '11 team points')
   await shot('barrel')
   await click('[data-undo="barrel"]')
+  await text('#team-points', '35 team points')
+  await click('[data-node="trap"]')
+  await click('[data-undo="trap"]')
   await text('#team-points', '39 team points')
   mark('A late design keeps its listed cost and refunds the exact points')
   await click('[data-node="pickaxe"]')

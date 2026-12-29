@@ -10,6 +10,7 @@ import {
   type DefenseKind,
   type Finish,
   type Item,
+  type Hat,
   type Product,
   type Stock,
   type Toy,
@@ -131,7 +132,7 @@ export type Corpse = Vec & {
 }
 // One award per animal or pickup, including when two elves claim it together.
 // Bear crowns in saved games have no kind. Keep the takeoff point after pickup.
-export type Crown = Vec & { by: string; at: number; yaw: number; kind?: 'wolfHat' | 'crowHat' }
+export type Crown = Vec & { by: string; at: number; yaw: number; kind?: Hat }
 export type Defense = Vec & {
   id: number
   kind: DefenseKind
@@ -385,6 +386,10 @@ export function crownFor(s: World, p: Elf) {
     if (crown.by === p.id && (!latest || crown.at > latest.at)) latest = crown
   }
   return latest
+}
+export function wornHat(s: World, p: Elf): Hat | undefined {
+  const award = crownFor(s, p)
+  return award && (award.kind ?? 'bearCrown')
 }
 export function live(s: World) {
   return (

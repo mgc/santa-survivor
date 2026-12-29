@@ -639,15 +639,18 @@ test('snowflake branches require their inner node and can be undone only from th
   const forks: [Design, Design, ...Design[]][] = [
     ['walk', 'sled'],
     ['walk', 'shoes'],
+    ['shoes', 'millinery', 'walk'],
     ['barricade', 'trap'],
     ['barricade', 'fountain'],
     ['barricade', 'turret', 'pickaxe'],
-    ['cane', 'sword', 'pickaxe'],
+    ['cane', 'boneKnife'],
+    ['boneKnife', 'sword', 'cane', 'pickaxe'],
     ['cane', 'bow'],
-    ['cane', 'barrel', 'pickaxe'],
-    ['pickaxe', 'barrel', 'cane'],
-    ['sword', 'shotgun', 'cane', 'pickaxe'],
-    ['bow', 'grenade', 'cane', 'pickaxe'],
+    ['trap', 'barrel', 'barricade', 'pickaxe'],
+    ['pickaxe', 'barrel', 'barricade', 'trap'],
+    ['bow', 'shotgun', 'cane', 'pickaxe'],
+    ['pickaxe', 'shotgun', 'cane', 'bow'],
+    ['cane', 'grenade', 'pickaxe'],
     ['pickaxe', 'scissors'],
     ['saw', 'iron', 'pickaxe', 'mechanical', 'electronic'],
     ['mechanical', 'electronic', 'pickaxe'],
@@ -864,7 +867,7 @@ test('all upgrades cost their listed price regardless of purchase order or refun
     { s } = t
   t.bell()
   t.reveal()
-  assert.equal(treeCost(), 208)
+  assert.equal(treeCost(), 214)
   s.bank = treeCost()
   const sequence: Design[] = [
     'pickaxe',
@@ -873,6 +876,7 @@ test('all upgrades cost their listed price regardless of purchase order or refun
     'ribbon',
     'barricade',
     'cane',
+    'boneKnife',
     'sword',
     'saw',
     'scissors',
