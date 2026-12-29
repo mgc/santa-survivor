@@ -168,10 +168,11 @@ try {
       .waitFor({ state: 'visible', timeout: 8000 })
   const together = (fn, why) => agree(d.crew, fn, 4000, why)
 
-  // A single hit on a wounded wolf should produce one real, shareable item.
+  // A killing blow leaves the wolf intact. Take a separate swing for the cut.
   await near(a, { x: 0, z: 6 }, 4.5)
   t.change((s, [red]) => {
     red.hand = { kind: 'shotgun', id: ++s.serial }
+    red.pack[0] = { kind: 'axe', id: ++s.serial }
     const wolf = spawnEnemy(s, 'wolf', { x: 0, z: 6 }, 9000)
     wolf.hp = 20
     s.stock.berry = 4
@@ -186,11 +187,17 @@ try {
   await sleep(380)
   await key(a, 'c')
   const cuts = (q) => q.s.dropped.filter((d) => d.item.kind === 'meat')
+  const wolf = (q) => q.s.corpses.find((c) => c.kind === 'wolf')
+  await together((q) => wolf(q) && !cuts(q).length, 'intact wolf')
+  await sleep(550)
+  await shot(a, 'fallen-wolf')
+  await near(a, wolf(a))
+  await key(a, '1')
+  await prompt(a, 'Chop wolf carcass')
+  await key(a, 'c')
   await together((q) => cuts(q).length === 1, 'one cut per wolf')
   const meat = cuts(a)[0],
     serial = meat.item.id
-  await sleep(550)
-  await shot(a, 'fallen-wolf')
   await near(a, meat, 1.28)
   await prompt(a, 'Pick up Wolf meat')
   await key(a, 'e')
@@ -201,10 +208,11 @@ try {
   await key(a, 'e')
   await together((q) => q.s.shelf.some((item) => item.id === serial), 'meat stored')
 
-  await near(a, { x: 0, z: 6 }, 4.5)
+  await near(a, { x: 6, z: 6 }, 4.5)
   t.change((s, [red]) => {
     red.hand = { kind: 'shotgun', id: ++s.serial }
-    const bear = spawnEnemy(s, 'bear', { x: 0, z: 6 }, 9000)
+    red.pack[0] = { kind: 'sword', id: ++s.serial }
+    const bear = spawnEnemy(s, 'bear', { x: 6, z: 6 }, 9000)
     bear.yaw = Math.PI
     bear.hp = 20
   })
@@ -213,14 +221,20 @@ try {
   await shot(a, 'bear')
   await key(a, 'c')
   const steaks = (q) => q.s.dropped.filter((d) => d.item.kind === 'bearMeat')
-  await together((q) => steaks(q).length === 1, 'one cut per bear')
-  const steak = steaks(a)[0],
-    bear = steak.item.id
+  const fallen = (q) => q.s.corpses.find((c) => c.kind === 'bear')
+  await together((q) => fallen(q) && !steaks(q).length, 'intact bear')
+  const bear = fallen(a).id
   const crowned = (q) => q.s.crowns[bear]?.by === a.id
   await together(crowned, 'both peers credit Red with the crown')
   await sleep(1120)
   await a.page.locator('#note').filter({ hasText: 'The bear’s crown is yours!' }).waitFor()
   await shot(a, 'crowned')
+  await near(a, fallen(a))
+  await key(a, '1')
+  await prompt(a, 'Chop bear carcass')
+  await key(a, 'c')
+  await together((q) => steaks(q).length === 1, 'one cut per bear')
+  const steak = steaks(a)[0]
   await near(a, steak, 1.28)
   await prompt(a, 'Pick up Bear meat')
   await key(a, 'e')

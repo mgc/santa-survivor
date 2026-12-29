@@ -500,7 +500,21 @@ export function createHud(
             toast('Two-handled saw ready · On the snow in front of the Workbench')
             break
           }
-        if (crownFor(s, p) && !crownFor(previous, p)) toast('The bear’s crown is yours!')
+        const hat = crownFor(s, p)
+        if (hat && hat.at !== crownFor(previous, p)?.at)
+          toast(
+            hat.kind === 'wolfHat'
+              ? 'Wolfskin hat equipped'
+              : hat.kind === 'crowHat'
+                ? 'Fancy crow hat equipped'
+                : 'The bear’s crown is yours!',
+          )
+        if (
+          p.hand?.kind === 'bone' &&
+          p.hand.id !== before?.hand?.id &&
+          (dismissed || (!learning(s) && !requested))
+        )
+          toast('Craft a bone knife at the Workbench')
         if (before?.hp === 0 && p.hp > 0) toast('Revived · Half health')
         if (
           s.phase === 'working' &&

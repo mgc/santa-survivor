@@ -503,6 +503,8 @@ export function guidance(
     s.enemies.some((e) => e.hp && dist(p, e) < 5)
   )
     return
+  if (p.hand?.kind === 'bone')
+    return { ...places.bench, tip: 'Craft a bone knife at the Workbench.' }
   if (isToy(p.hand) && p.hand.wrap)
     return { ...places.tree, tip: 'Put the present under the tree.' }
   if (!p.hand || isToy(p.hand)) {

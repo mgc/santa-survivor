@@ -9,15 +9,14 @@ import {
   dodging,
   locked,
   melee,
+  quickBlade,
   recovery,
-  windup,
-  combatNear,
   practiceKits,
   trials,
   type PracticeKit,
   type Swing,
 } from '../game/duel.ts'
-import { readyAt, santaPracticeGoal, weaponStats } from '../game/damage.ts'
+import { beginSwing, readyAt, santaPracticeGoal, weaponStats } from '../game/damage.ts'
 import { gearNames } from '../game/items.ts'
 import { trapped, type Elf } from '../game/player.ts'
 import { attackSpec } from '../game/combat.ts'
@@ -42,7 +41,6 @@ export class Anticipation {
       p.slip ||
       p.impactAt ||
       !melee(k) ||
-      !combatNear(s, p) ||
       (s.drill && s.drill !== 'live') ||
       now < readyAt(p, k) ||
       guarding(p, now) ||
@@ -51,7 +49,7 @@ export class Anticipation {
     )
       return
     this.previous = p.fireAt
-    this.pose = windup(p, k, now, yaw)
+    this.pose = beginSwing(s, { ...p, yaw }, k, now)
   }
   show(p: Elf, now: number) {
     const m = this.pose
@@ -131,7 +129,8 @@ function hint(kind: (typeof trials)[number], kit: PracticeKit) {
     return 'Lead moving targets. Keep friends clear of the dashed circle. One throw per fight.'
   switch (kind) {
     case 'wolf':
-      return layout === 'Controller' ? wolfHints[kit].replace('right-click', 'LT') : wolfHints[kit]
+      const tip = wolfHints[quickBlade(kit) ? 'cane' : kit]
+      return layout === 'Controller' ? tip.replace('right-click', 'LT') : tip
     case 'bear':
       return kit === 'mittens'
         ? 'Thick fur absorbs most of a slap. Mittens deal just ' +

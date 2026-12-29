@@ -15,17 +15,24 @@ export const practiceKits = [
   'shotgun',
   'grenade',
   'pickaxe',
+  'boneKnife',
 ] as const
 export type PracticeKit = (typeof practiceKits)[number]
+export function quickBlade(k: unknown): k is 'cane' | 'boneKnife' {
+  return k === 'cane' || k === 'boneKnife'
+}
+const quickSwing = { contact: 120, recover: 420, lock: 230, damage: 8, counter: 11, stop: 36 }
 export const swings = {
   axe: { contact: 213, recover: 860, lock: 505, damage: 16, counter: 23, stop: 62 },
   pickaxe: { contact: 229, recover: 900, lock: 540, damage: 14, counter: 20, stop: 66 },
   sword: { contact: 146, recover: 520, lock: 276, damage: 18, counter: 26, stop: 43 },
-  cane: { contact: 120, recover: 420, lock: 230, damage: 8, counter: 11, stop: 36 },
+  cane: quickSwing,
+  boneKnife: quickSwing,
 }
 export type Melee = keyof typeof swings
 export type Swing = {
   kind: Melee
+  carcass?: number
   item: number
   at: number
   combo: number
@@ -41,7 +48,7 @@ export const mittenDamage = (kind: EnemyKind) => (kind === 'bear' ? 2 : kind ===
 export const mittenDelay = 540
 export const bufferTime = 155
 export function melee(k: unknown): k is Melee {
-  return k === 'axe' || k === 'pickaxe' || k === 'sword' || k === 'cane'
+  return k === 'axe' || k === 'pickaxe' || k === 'sword' || quickBlade(k)
 }
 export function combatNear(s: World, p: Elf) {
   return (

@@ -8,7 +8,7 @@ import {
   seatCrew,
   type Load,
 } from '../game/cannon-body.ts'
-import { ingredientIds, type Ingredient } from '../game/items.ts'
+import { ingredientIds, isAnimalDrop, type Ingredient } from '../game/items.ts'
 import { continueFromLobby, newElf, pin, stopAt, type Elf } from '../game/player.ts'
 import { icePose, type IceHole } from '../game/ice.ts'
 import type { Enemy, World } from '../game/world.ts'
@@ -111,6 +111,13 @@ function shared(s: World) {
     }
   return {
     ...fields,
+    // Campaign wildlife can be harvested. Key each animal separately so
+    // concurrent kills converge and removing one body leaves the rest alone.
+    corpses: Object.fromEntries(
+      corpses
+        .filter((body) => !s.drill && body.kind !== 'minion')
+        .map((body) => [body.kind + ':' + body.id, body]),
+    ),
     cannon: cannon && parkedLoad(cannon),
     presents: Object.fromEntries(Object.values(presents).map((box) => [box.id, parkedLoad(box)])),
     saws: Object.fromEntries(Object.values(saws).map((c) => [c.id, parkedLoad(c)])),
@@ -157,6 +164,7 @@ export type GameDoc = {
   world: Shared
   stock: Counts<World['stock']>
   cuts?: { source: string; id: number; available: number }[]
+  harvested?: Record<string, boolean>
   enemies: Record<string, Creature>
   owners: Record<string, string>
   placed: Record<string, { x: number; z: number; yaw: number }>
@@ -199,6 +207,7 @@ export function createDoc(game: Shift, id: string, packageUrl?: string): GameDoc
     world: plain(shared(s)),
     stock: counters(s.stock),
     cuts: [],
+    harvested: {},
     calendar: game.calendar(),
     placed: Object.fromEntries(s.sleds.map(({ id, x, z, yaw }) => [id, { x, z, yaw }])),
     enemies: Object.fromEntries(s.enemies.map((e) => [e.id, creature(e)])),
@@ -388,9 +397,29 @@ export class Projection {
     // remember() on a remote read invalidates the key, including repairs.
     const encoded = JSON.stringify(draft)
     const next: Shared = encoded === this.encoded ? this.previous : JSON.parse(encoded)
+    // Two killing blows can concurrently create the same key. If the
+    // second creation arrives after the first body was collected, its
+    // addition survives a map deletion. Remember the claim until dawn.
+    if (!fresh && next !== this.previous && this.previous.corpses) {
+      for (const key in this.previous.corpses)
+        if (!next.corpses[key])
+          edits.push((doc) => {
+            if (!doc.harvested) doc.harvested = {}
+            doc.harvested[key] = true
+          })
+    }
     // Replace the whole collection each round so a shot sent concurrently
     // with a reset stays on the old map, even if it was empty here.
     if (fresh) {
+      // Dawn reuses the three crow IDs. Give the new day its own map so
+      // a late hit cannot put yesterday's bird back on the snow.
+      if (next.phase === 'working' || next.phase === 'waiting') {
+        edits.push((doc) => {
+          doc.world.corpses = next.corpses
+          doc.harvested = {}
+        })
+        this.previous.corpses = next.corpses
+      }
       edits.push((doc) => {
         doc.world.arrows = next.arrows
         doc.world.cannon = next.cannon
@@ -662,8 +691,16 @@ export class Projection {
       horse.motion.mode = 'ride'
       horse.motion.until = 0
     }
+    const bodies = Object.entries(w.corpses ?? {})
+      .filter(([key]) => !doc.harvested?.[key])
+      .map(([, body]) => body)
+      .sort((a, b) => a.at - b.at || a.id - b.id)
     Object.assign(s, w, {
       players,
+      corpses: [
+        ...bodies,
+        ...(freshCrew ? [] : s.corpses.filter((body) => w.drill || body.kind === 'minion')),
+      ],
       barrels,
       sleds: s.sleds,
       enemies,
@@ -699,21 +736,21 @@ export class Projection {
     // Older rooms lack initial stock for the extra oaks and Fen redwoods.
     for (const p of patches) if (p.item === 'wood' && p.tool) s.patches[p.id] ??= p.capacity
     this.excessDrops = []
-    // An animal, its meat and the finished meal share one serial. The same
-    // is true of a snowball and its cone. A contested drop must never survive
-    // in two places after teammates cook or pick it up at the same time.
-    const serving = (d: World['dropped'][number]) =>
-      d.item.kind === 'meat' ||
-      d.item.kind === 'bearMeat' ||
+    // A cut and its meal, a snowball and its cone, or a bone and its knife
+    // share one serial. A worn wolfskin also claims its loose drop's serial.
+    const tracked = (d: World['dropped'][number]) =>
+      isAnimalDrop(d.item) ||
+      d.item.kind === 'boneKnife' ||
       d.item.kind === 'hotdog' ||
       d.item.kind === 'bearrito' ||
       d.item.kind === 'iceCream'
-    if (packed.size || excess.size || w.dropped.some(serving)) {
+    if (packed.size || excess.size || w.dropped.some(tracked)) {
       const claimed = new Set([...s.shelf, ...s.sleds.flatMap((v) => v.cargo)].map((v) => v.id))
       s.dropped = w.dropped.filter((d, i) => {
         const id = d.item.id
-        if (serving(d)) {
-          if (!claimed.has(id) && !doc.owners[id]) {
+        if (tracked(d)) {
+          const worn = d.item.kind === 'wolfHat' && s.crowns[id]
+          if (!worn && !claimed.has(id) && !doc.owners[id]) {
             claimed.add(id)
             return true
           }
@@ -752,7 +789,6 @@ export class Projection {
     if (s.drill) s.deadline = now + (s.trial?.kind === 'crows' ? 141000 : 49000)
     if (freshCrew) {
       s.blood = []
-      s.corpses = []
       s.flashes = []
       delete s.defeated
     }
@@ -803,6 +839,8 @@ export class Projection {
     if (!w.timber) this.previous.timber = w.timber
     if (!w.saws) this.previous.saws = w.saws
     if (!w.crowns) this.previous.crowns = w.crowns
+    // Include any obsolete rows in the baseline so the next commit prunes them.
+    this.previous.corpses = w.corpses
     if (!w.axeStrokes) this.previous.axeStrokes = w.axeStrokes
     this.previous.patches = w.patches
     this.previous.sleds = w.sleds

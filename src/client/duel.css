@@ -124,6 +124,9 @@
 .duel-menu nav button kbd {
   margin-left: auto;
 }
+.duel-menu nav button:last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+}
 .duel-menu nav button[aria-pressed='true'] {
   background: #206358;
   color: var(--mint);
@@ -252,7 +255,11 @@
     margin-bottom: 0;
   }
   #practice nav button {
-    padding-block: 0.19rem;
+    padding-block: 0.1rem;
+  }
+  .duel-menu nav .icon {
+    width: 1.25rem;
+    height: 1.25rem;
   }
   .duel-menu .gold,
   .duel-foes button {

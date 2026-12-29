@@ -4,7 +4,7 @@ import { seatHorse, type HorseMotion } from '../game/horse.ts'
 import { hitchedSled } from '../game/tow.ts'
 import { icePose } from '../game/ice.ts'
 import { trapped, type Elf } from '../game/player.ts'
-import type { Enemy, Sled, World } from '../game/world.ts'
+import { recordFall, type Enemy, type Sled, type World } from '../game/world.ts'
 import type { Shift } from '../game/shift.ts'
 import { tune } from '../game/rules.ts'
 
@@ -127,13 +127,19 @@ export type Motion = {
   falls?: World['corpses']
   health?: Record<string, number>
 }
+// Harvestable bodies live in the document. Track only cosmetic falls here
+// so removing a carcass cannot cause old guard deaths to be sent again.
+function lastFall(s: World) {
+  return s.drill ? s.corpses.at(-1) : s.corpses.findLast((b) => b.kind === 'minion')
+}
+
 export function beforeStep(s: World) {
   return {
     flash: s.flashes.at(-1),
     spill: s.blood.at(-1),
     round: s.round,
     enemies: s.enemies.map(({ id, x, z, hp }) => ({ id, x, z, hp })),
-    bodies: s.corpses.at(-1),
+    bodies: lastFall(s),
   }
 }
 
@@ -317,8 +323,13 @@ export class MotionStream {
     const spills = s.blood.slice(before.spill ? s.blood.indexOf(before.spill) + 1 : 0)
     if (flashes.length) m.flashes = flashes
     if (spills.length) m.spills = spills
-    if (s.corpses.length && before.bodies !== s.corpses.at(-1))
-      m.falls = s.corpses.slice(before.bodies ? s.corpses.indexOf(before.bodies) + 1 : 0)
+    const latest = lastFall(s)
+    if (latest && before.bodies !== latest) {
+      const falls = s.corpses
+        .slice(before.bodies ? s.corpses.indexOf(before.bodies) + 1 : 0)
+        .filter((b) => s.drill || b.kind === 'minion')
+      if (falls.length) m.falls = falls
+    }
     if (!Object.keys(m).length) return
     return { type: 'motion', id, round: s.round, tick: ++this.tick, ...m }
   }
@@ -425,7 +436,10 @@ export class MotionStream {
     if (m.spills) s.blood = s.blood.concat(m.spills).slice(-tune.maxSpills)
     if (m.falls)
       for (const body of m.falls)
-        if (!s.corpses.some((b) => b.kind === body.kind && b.id === body.id))
-          s.corpses = s.corpses.concat(body).slice(-tune.maxCorpses)
+        if (
+          (s.drill || body.kind === 'minion') &&
+          !s.corpses.some((b) => b.kind === body.kind && b.id === body.id)
+        )
+          recordFall(s, body)
   }
 }

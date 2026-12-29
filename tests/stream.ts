@@ -14,6 +14,13 @@ import { fight } from './scripted-fight.ts'
 // Compare durable game data for both a connected peer and a freshly loaded
 // document. Normalize absent optional fields just as the projection does.
 function compare(view: World, world: World, tick: number) {
+  const wildlife = (s: World) =>
+    s.corpses.filter((b) => b.kind !== 'minion').sort((a, b) => a.at - b.at || a.id - b.id)
+  assert.deepEqual(
+    JSON.parse(JSON.stringify(wildlife(view))),
+    JSON.parse(JSON.stringify(wildlife(world))),
+    'harvestable bodies at tick ' + tick,
+  )
   for (const key of [
     'phase',
     'round',

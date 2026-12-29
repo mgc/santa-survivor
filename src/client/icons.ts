@@ -289,6 +289,27 @@ const images = {
     ink('M12 10Q14 6 18 7M6 15L7 14M26 15L27 17', '#fff4e7', 2.2) +
     disc(20, 27, 1.1, '#ffb8ac', 'none') +
     disc(6, 27, 2.1, '#e81742'),
+  bone:
+    path('M4 21C0 17 4 12 9 16L17 8C14 2 22 0 24 5C30 3 32 10 27 12C28 16 23 18 20 15L12 23C15 30 7 32 6 27C1 28 0 22 4 21Z', ivory) +
+    ink('M8 23L21 10M21 9L20 7M8 23L6 22', '#c69158', 1.6),
+  boneKnife:
+    path('M10 19L18 8Q22 4 30 2L24 14L15 23Z', ivory) +
+    ink('M14 19L25 8L20 16', '#c69158', 1.4) +
+    path('M3 26L10 17L16 23L7 30Q2 31 3 26Z', red) +
+    ink('M6 23L10 27M8 20L13 25', ivory, 1.3) +
+    path('M7 17L10 15L19 23L17 26Z', gold),
+  wolfHat:
+    path('M5 14L3 3L12 8Q16 6 20 8L29 3L27 14L30 21L26 20L25 25L19 23L16 28L13 23L7 25L6 20L2 21Z', iron) +
+    path('M5 13L13 16L16 21L19 16L27 13L22 21L16 26L10 21Z', ivory) +
+    ink('M8 13L12 15M20 15L24 13', dark, 2.5) +
+    path('M13 20H19L16 23Z', dark),
+  crowHat:
+    path('M2 14L9 9L13 13L5 15Z', gold) +
+    path('M8 11Q11 0 19 6L24 15L31 20L23 20Q13 26 8 11Z', '#384668') +
+    ink('M15 12L22 17L16 16', '#66adca', 1.5) +
+    disc(12.5, 9, 1.9, gold) +
+    path('M6 20H25L30 25Q16 31 2 25Z', blue) +
+    ink('M7 21Q16 24 24 21', red, 2.8) + disc(17, 23, 2.5, gold),
   meat:
     path('M3 11L21 4L29 9V21L12 28L3 22Z', '#9d2932') +
     path('M3 11L21 4L29 9L12 17Z', '#f3756b') +

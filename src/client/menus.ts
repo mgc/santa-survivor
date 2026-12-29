@@ -27,6 +27,8 @@ import {
   hopper,
   shortage,
   stationSupplies,
+  benchSupplies,
+  benchShortage,
   kitchenSupplies,
   mealShortage,
   workTime,
@@ -319,7 +321,7 @@ function kitchen(pool: ReturnType<typeof kitchenSupplies>, n: number) {
       <div class="line">${icon('snowball')} Snowballs <b>${pool.extras.snowball.length}</b></div>
       <div class="line">${icon('meat')} Wolf meat <b>${pool.extras.meat.length}</b></div>
       <div class="line">${icon('bearMeat')} Bear meat <b>${pool.extras.bearMeat.length}</b></div>
-      <p class="small">Look west of the cabin for snowballs. Each wolf or bear drops one block of meat.</p>
+      <p class="small">Look west of the cabin for snowballs. Chop a fallen wolf or bear with an axe or sword for one block of meat and a bone.</p>
       <p class="small">For low pinecones, get a lift or eat a hotdog. Jump with ${keyName('Space')} and pick with ${keyName('E')}.</p>
       <p class="small">Cook from your hand or belt, nearby elves’ hands and the chest. Extras land at your feet.</p>
       <h3>Take one for the road</h3>
@@ -327,11 +329,17 @@ function kitchen(pool: ReturnType<typeof kitchenSupplies>, n: number) {
       <p class="small">When strength runs out, any materials over four land beside you.</p></section>`
 }
 
-function bench(s: World, stock: Stock, n: number, family: string) {
+// The bone itself is the only requirement. There is no Snowflake purchase.
+const benchPlans = {
+  ...designs,
+  boneKnife: { family: 'Weapons', name: gearNames.boneKnife, effect: designs.cane.effect },
+}
+function bench(s: World, pool: ReturnType<typeof benchSupplies>, n: number, family: string) {
   const owned = benchIds.filter(
-    (k) => s.owned.includes(k) && (k !== 'bigPresent' || s.phase === 'working'),
+    (k) =>
+      k === 'boneKnife' || (s.owned.includes(k) && (k !== 'bigPresent' || s.phase === 'working')),
   )
-  const families = ['All', ...new Set(owned.map((k) => designs[k].family))]
+  const families = ['All', ...new Set(owned.map((k) => benchPlans[k].family))]
   const tabs =
     owned.length > 4
       ? '<nav>' +
@@ -355,10 +363,10 @@ function bench(s: World, stock: Stock, n: number, family: string) {
     tabs +
     '</div>' +
     owned
-      .filter((k) => family === 'All' || designs[k].family === family)
+      .filter((k) => family === 'All' || benchPlans[k].family === family)
       .map((k) => {
-        const d = designs[k]
-        const need = shortage(stock, crafts[k], n)
+        const d = benchPlans[k]
+        const need = benchShortage(pool, k, n)
         const shortageText = need ? 'Need ' + need : ''
         return (
           '<article class="entry">' +
@@ -368,7 +376,7 @@ function bench(s: World, stock: Stock, n: number, family: string) {
           ' <small>' +
           d.family +
           '</small></h4><p>' +
-          stockText(crafts[k]) +
+          (crafts[k].bone ? icon('bone') + ' ' + crafts[k].bone + ' bone' : stockText(crafts[k])) +
           ' each</p><p>' +
           keyHint(d.effect) +
           '</p>' +
@@ -384,6 +392,8 @@ function bench(s: World, stock: Stock, n: number, family: string) {
       })
       .join('') +
     '</section><section class="sidebar"><h3>Crafting</h3><p class="small">The bench uses your bundle first, then nearby elves’ bundles, then the chest.</p>' +
+    `<div class="line">${icon('bone')} Bones <b>${pool.bones.length}</b></div>
+    <p class="small">Chop a fallen wolf or bear with an axe or sword. Use bones from your hand, belt, nearby elves’ hands or the chest.</p>` +
     `<p class="small">With free hands you take the first piece of gear. Pick up the rest beside the bench with ${keyName('E')}.</p>` +
     (owned.includes('bigPresent')
       ? `<h3>Big present</h3><p class="small">Find the red box on the snow outside the bench. Pack with ${keyName('E')}, unpack with ${keyName('R')}. Press ${keyName('E')} together on opposite sides to lift.</p>`
@@ -778,8 +788,8 @@ export function menus(
           : '',
     )
     const pantry = page === 'kitchen' ? kitchenSupplies(s, p) : undefined
-    const pooled =
-      pantry ?? (page === 'mill' || page === 'bench' ? stationSupplies(s, page) : undefined)
+    const benchPool = page === 'bench' ? benchSupplies(s, p) : undefined
+    const pooled = pantry ?? benchPool ?? (page === 'mill' ? stationSupplies(s, page) : undefined)
     const stock = pooled?.stock ?? s.stock
     html(
       el('#modal .stock'),
@@ -808,7 +818,7 @@ export function menus(
             : pantry
               ? kitchen(pantry, qty)
               : page === 'bench'
-                ? bench(s, stock, qty, family)
+                ? bench(s, benchPool!, qty, family)
                 : page === 'chest'
                   ? chest(s, p)
                   : wrapping(s, p, paper)

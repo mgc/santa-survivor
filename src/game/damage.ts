@@ -1,11 +1,12 @@
 import { flight, launch, trace, embedTime, maxFlight, type CrowTarget } from './bow.ts'
 import { crowFall, crowPosition } from './crow-flight.ts'
+import { canButcher, carcassTarget, chopCarcass } from './carcasses.ts'
 import { shotgun, spread } from './shotgun.ts'
-import { melee, recovery, swings, windup, combatNear, type Melee } from './duel.ts'
+import { melee, quickBlade, recovery, swings, windup, combatNear, type Melee } from './duel.ts'
 import { bearing, clamp, dist, forward, type Vec } from './geometry.ts'
 import { release } from './hauling.ts'
 import { blastOre } from './drops.ts'
-import { landing, releaseHand, putBarrel } from './inventory.ts'
+import { releaseHand, putBarrel } from './inventory.ts'
 import { clear, resolve } from './movement.ts'
 import { tune } from './rules.ts'
 import { elevation } from './terrain.ts'
@@ -14,6 +15,7 @@ import type { Weapon } from './items.ts'
 import type { Elf } from './player.ts'
 import {
   online,
+  recordFall,
   type Barrel,
   type Enemy,
   type Flash,
@@ -27,13 +29,15 @@ export function isToolWeapon(k: unknown): k is 'axe' | 'pickaxe' {
   return k === 'axe' || k === 'pickaxe'
 }
 const snowballAim = { range: 26, arc: 0.065 }
+const quickStats = { range: 2.3, damage: 16, cooldown: 560, arc: 0.8 }
 export const weaponStats: Record<
   AttackItem,
   { range: number; damage: number; cooldown: number; arc: number }
 > = {
   axe: { range: 2.02, damage: 25, cooldown: 860, arc: 0.82 },
   pickaxe: { range: 2.16, damage: 22, cooldown: 900, arc: 0.68 },
-  cane: { range: 2.3, damage: 16, cooldown: 560, arc: 0.8 },
+  cane: quickStats,
+  boneKnife: quickStats,
   sword: { range: 2.65, damage: 26, cooldown: 810, arc: 1.12 },
   bow: { range: 26, damage: 48, cooldown: 360, arc: 0 },
   shotgun,
@@ -209,28 +213,13 @@ export function strike(
     }
   }
   if (!e.hp && e.kind !== 'santa') {
-    // One cut per animal. Reuse the unique creature ID, so two peers landing
-    // the last blow at once still refer to the same piece of meat.
+    // The crown belongs to the finisher. Any elf can harvest the body later.
     if (e.kind === 'bear' && by && s.players[by])
       s.crowns[e.id] = { by, at: s.now, x, z, yaw: e.yaw }
-    if ((wolfDeath || e.kind === 'bear') && !s.drill) {
-      s.dropped.push({
-        ...landing(
-          { aim: e.yaw },
-          e,
-          s,
-          undefined,
-          wolfDeath ? undefined : [2, 1.7, 1.4, 1.14, 0.85],
-        ),
-        at: s.now,
-        from: { x: e.x, z: e.z },
-        item: { kind: wolfDeath ? 'meat' : 'bearMeat', id: e.id },
-      })
-    }
     // Keep the new position reached by the normal obstacle-resolved push.
     // Reconstruct a side fall even if the final shot was head on.
     const lateral = Math.sin(bearing({ x, z }, from) - e.yaw)
-    s.corpses.push({
+    recordFall(s, {
       ...(by ? { by } : {}),
       id: e.id,
       kind: e.kind,
@@ -242,7 +231,6 @@ export function strike(
       dx: e.x - x,
       dz: e.z - z,
     })
-    if (s.corpses.length > tune.maxCorpses) s.corpses.shift()
   }
 }
 export const blastRadius = 4.45
@@ -482,26 +470,36 @@ export function shotTargets(s: World, p: Elf, k: AttackItem) {
       )
     })
     .sort((a, b) => dist(a, p) - dist(b, p))
-  return k === 'snowball' || k === 'cane' || isToolWeapon(k) ? targets.slice(0, 1) : targets
+  return k === 'snowball' || quickBlade(k) || isToolWeapon(k) ? targets.slice(0, 1) : targets
 }
 
 export function readyAt(p: Elf, k: AttackItem) {
   if (!p.fireAt) return 0
   return p.fireAt + (p.melee ? recovery(p.melee) : weaponStats[k].cooldown)
 }
+
+export function meleeNear(s: World, p: Elf, k: Melee) {
+  return combatNear(s, p) || (canButcher(k) && !!carcassTarget(s, p))
+}
+
+// Predict the same overhead chop on the local client as in the room.
+// Lock onto an existing body so a killing blow cannot harvest it too.
+export function beginSwing(s: World, p: Elf, k: Melee, now: number) {
+  const body = canButcher(k) ? carcassTarget(s, p) : undefined
+  if (!body && !combatNear(s, p)) return
+  const m = windup(p, k, now, p.yaw)
+  if (body && !shotTargets(s, p, k).length) m.carcass = body.id
+  return m
+}
+
 export function fire(s: World, p: Elf, k: AttackItem) {
   const cfg = weaponStats[k]
   if (s.now < readyAt(p, k)) return
   if (k === 'bow' && (!p.drawing || p.drawing.item !== p.hand?.id)) return
-  if (melee(k) && combatNear(s, p)) {
-    p.melee = windup(p, k, s.now, p.yaw)
-    p.fireAt = s.now
-    p.face = p.aim = p.yaw
-    return
-  }
-  p.melee = null
+  p.melee = (melee(k) && beginSwing(s, p, k, s.now)) || null
   p.fireAt = s.now
   p.face = p.aim = p.yaw
+  if (p.melee) return
   if (k === 'bow') {
     const a = launch(s, p, s.now)
     a.id = ++s.serial
@@ -535,14 +533,13 @@ export function fire(s: World, p: Elf, k: AttackItem) {
   }
   const targets = shotTargets(s, p, k)
   const spray = k === 'shotgun' ? spread(s, p, targets) : undefined
-  const push = k === 'cane' ? 2 : k === 'shotgun' ? 1.4 : isToolWeapon(k) ? 0.6 : 0
+  const push = quickBlade(k) ? 2 : k === 'shotgun' ? 1.4 : isToolWeapon(k) ? 0.6 : 0
   for (const q of targets) {
     if ('kind' in q) {
       strike(s, q, cfg.damage, p, push)
     } else if ('crow' in q) {
       s.crows = s.crows.filter((c) => c.id !== q.id)
-      s.corpses.push({ ...crowFall(s, q.crow, p), by: p.id })
-      if (s.corpses.length > tune.maxCorpses) s.corpses.shift()
+      recordFall(s, { ...crowFall(s, q.crow, p), by: p.id })
       flash(s, 'crowDown', q, p, { crowId: q.id, height: q.height, victimId: p.id })
     } else if ('hp' in q) hurt(s, q, Math.ceil(cfg.damage * 0.45), p)
     else ignite(s, q, p)
@@ -559,21 +556,29 @@ export function fire(s: World, p: Elf, k: AttackItem) {
 
 // Contact is evaluated once in the room, after the attacker has committed.
 // The same sector used by the friendly-fire preview covers the whole swing.
-export function contact(s: World, p: Elf, k: Melee) {
+export function contact(s: World, p: Elf, k: Melee, coordinator = true) {
   const m = p.melee!
   const cfg = swings[k]
   const targets = shotTargets(s, { ...p, yaw: m.aim }, k)
+  if (m.carcass !== undefined) {
+    const body = carcassTarget(s, { ...p, yaw: m.aim })
+    if (body?.id === m.carcass && !targets.length && canButcher(k)) {
+      chopCarcass(s, p, body, coordinator)
+      m.hit = s.now
+    }
+    return
+  }
   for (const q of targets) {
     if ('kind' in q) {
       const open = (q.opening ?? 0) > s.now
       const heavy = k === 'sword' && m.combo === 3
       const stagger =
         (q.kind === 'wolf' || q.kind === 'minion') &&
-        (heavy || k === 'cane') &&
+        (heavy || quickBlade(k)) &&
         s.now >= (q.resistedUntil ?? 0)
       if (stagger) q.resistedUntil = s.now + 2050
       // Preserve the value of bringing workshop weapons to the long siege.
-      const base = q.kind === 'santa' ? (k === 'cane' ? 12 : weaponStats[k].damage) : cfg.damage
+      const base = q.kind === 'santa' ? (quickBlade(k) ? 12 : weaponStats[k].damage) : cfg.damage
       const amount = base + (open ? cfg.counter - cfg.damage : 0) + (heavy ? 12 : 0)
       q.recoil = Math.sin(bearing(q, p) - q.yaw) >= 0 ? -1 : 1
       strike(s, q, amount, p, stagger ? (heavy ? 0.85 : 1.35) : 0, false, {
@@ -633,8 +638,7 @@ export function advanceArrows(s: World, times: Map<number, number>) {
       damage = hp - q.hp
     } else if (q && 'crow' in q) {
       s.crows = s.crows.filter((c) => c.id !== q.id)
-      s.corpses.push({ ...crowFall(s, q.crow, source, at), by: a.owner })
-      if (s.corpses.length > tune.maxCorpses) s.corpses.shift()
+      recordFall(s, { ...crowFall(s, q.crow, source, at), by: a.owner })
       a.impact.crow = q.id
       flash(s, 'crowDown', q, source, { crowId: q.id, height: q.height, victimId: a.owner })
     } else if (q && 'hp' in q) {

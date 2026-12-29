@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { spawnEnemy } from '../src/game/combat.ts'
 import { hurt, strike } from '../src/game/damage.ts'
+import { swings } from '../src/game/duel.ts'
 import { cycle, foldTime, kitchenSupplies } from '../src/game/machine.ts'
 import { Trial } from './simulation.ts'
 import { bearing, dist, forward } from '../src/game/geometry.ts'
@@ -345,7 +346,7 @@ test('the fixed cabin camera lets a cook pick up a nearby drop just behind them'
   assert.equal(s.dropped.length, 0)
 })
 
-test('a fallen wolf drops one block, recoverable from the ground and cookable from the chest', () => {
+test('chopping a fallen wolf yields one block, recoverable from the ground and cookable from the chest', () => {
   const t = new Trial()
   const { s, a, b } = t
   const wolf = spawnEnemy(s, 'wolf', { x: 0, z: 6 })
@@ -353,7 +354,15 @@ test('a fallen wolf drops one block, recoverable from the ground and cookable fr
   assert(!s.dropped.length)
   strike(s, wolf, 1, a, 1.5)
   strike(s, wolf, 100, b)
-  assert.equal(s.dropped.length, 1)
+  assert.equal(s.dropped.length, 0)
+  t.by('a', wolf)
+  a.hand = { kind: 'axe', id: ++s.serial }
+  t.ok('a', 'click')
+  t.advance(swings.axe.contact)
+  assert.deepEqual(
+    s.dropped.map((d) => d.item.kind),
+    ['meat', 'bone', 'wolfHat'],
+  )
   const drop = s.dropped[0]
   assert.equal(drop.item.kind, 'meat')
   assert(dist(wolf, drop) < 1.2)
@@ -397,7 +406,16 @@ test('one bear crowns the finisher and yields one shared cut for a berry Bearrit
   assert(award)
   assert.equal(award.by, b.id)
   assert.equal(award.at, s.now)
-  assert.equal(s.dropped.length, 1)
+  assert.equal(s.dropped.length, 0)
+  t.by('a', bear)
+  a.hand = { kind: 'sword', id: ++s.serial }
+  t.ok('a', 'click')
+  t.advance(swings.sword.recover)
+  t.ok('a', 'equip', { qty: 1 })
+  assert.deepEqual(
+    s.dropped.map((d) => d.item.kind),
+    ['bearMeat', 'bone'],
+  )
   const [cut] = s.dropped
   assert.deepEqual(cut.item, { kind: 'bearMeat', id: bear.id })
   assert(free(cut, 0.14, s))
@@ -427,7 +445,7 @@ test('one bear crowns the finisher and yields one shared cut for a berry Bearrit
   assert.equal(crownFor(s, b), award)
 })
 
-test('an automatic kill drops bear meat without a crown, while delayed hits credit their owner', () => {
+test('an automatic kill leaves a bear without a crown award, while delayed hits credit their owner', () => {
   const { s, a, b } = new Trial()
   const source = { x: 1, z: 5 }
   for (const [i, from] of [
@@ -438,7 +456,9 @@ test('an automatic kill drops bear meat without a crown, while delayed hits cred
     const bear = spawnEnemy(s, 'bear', { x: 0, z: 6 })
     strike(s, bear, bear.hp, from, 0, i === 0)
     assert.equal(s.crowns[bear.id]?.by, [undefined, a.id, b.id][i])
-    assert.equal(s.dropped[i].item.kind, 'bearMeat')
+    assert.equal(s.corpses[i].id, bear.id)
+    assert.equal(s.corpses[i].kind, 'bear')
+    assert.equal(s.dropped.length, 0)
   }
   assert.equal(Object.keys(s.crowns).length, 2)
 })

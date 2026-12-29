@@ -19,7 +19,7 @@ import {
   type Stock,
   type Finish,
 } from './items.ts'
-import { benchIds, recipes, crafts, meals, type Cost } from './recipes.ts'
+import { benchIds, recipes, crafts, meals, type BenchItem, type Cost } from './recipes.ts'
 import { fits, foothold } from './carry.ts'
 import { latestPaper } from './designs.ts'
 import { markUse, type Elf } from './player.ts'
@@ -131,19 +131,34 @@ export function stationSupplies(s: World, station: SupplyStation, operator?: Elf
   return { stock, carriers }
 }
 
-// The cook may spend their own belt items. A helper contributes only
+// The operator may spend their own belt items. A helper contributes only
 // what they visibly hold. The chest shelf comes last, as with raw stock.
+function shelfSupplies(s: World, operator: Elf, station: 'kitchen' | 'bench') {
+  const items = [operator.hand, ...operator.pack]
+  for (const p of Object.values(s.players))
+    if (p.id !== operator.id && atStation(s, p, station)) items.push(p.hand)
+  return items.concat(s.shelf)
+}
+
+export function benchSupplies(s: World, operator: Elf) {
+  const bones = shelfSupplies(s, operator, 'bench').flatMap((item) =>
+    item?.kind === 'bone' ? [item.id] : [],
+  )
+  return { ...stationSupplies(s, 'bench', operator), bones }
+}
+
+export function benchShortage(pool: ReturnType<typeof benchSupplies>, kind: BenchItem, n: number) {
+  const cost = crafts[kind]
+  const bones = (cost.bone ?? 0) * n - pool.bones.length
+  return bones > 0 ? bones + (bones === 1 ? ' bone' : ' bones') : shortage(pool.stock, cost, n)
+}
+
 export function kitchenSupplies(s: World, cook: Elf) {
   const extras: Record<KitchenSupply, number[]> = { snowball: [], meat: [], bearMeat: [] }
-  function count(item: Elf['hand']) {
+  for (const item of shelfSupplies(s, cook, 'kitchen')) {
     if (item?.kind === 'snowball' || item?.kind === 'meat' || item?.kind === 'bearMeat')
       extras[item.kind].push(item.id)
   }
-  count(cook.hand)
-  cook.pack.forEach(count)
-  for (const p of Object.values(s.players))
-    if (p.id !== cook.id && atStation(s, p, 'kitchen')) count(p.hand)
-  s.shelf.forEach(count)
   return { ...stationSupplies(s, 'kitchen', cook), extras }
 }
 
@@ -156,10 +171,10 @@ export function mealShortage(pool: ReturnType<typeof kitchenSupplies>, food: Foo
   return [raw, supplyQuantity(extra, need)].filter(Boolean).join(' + ')
 }
 
-function spendExtras(s: World, cook: Elf, ids: number[]) {
+function spendExtras(s: World, operator: Elf, ids: number[]) {
   const due = new Set(ids)
   for (const p of Object.values(s.players)) if (p.hand && due.has(p.hand.id)) p.hand = null
-  cook.pack = cook.pack.map((item) => (item && due.has(item.id) ? null : item))
+  operator.pack = operator.pack.map((item) => (item && due.has(item.id) ? null : item))
   s.shelf = s.shelf.filter((item) => !due.has(item.id))
 }
 
@@ -265,8 +280,8 @@ export function craft(
   const kind = designs.find((k) => k === choice)
   if (!kind) return 'Choose a design'
   if (!Number.isSafeInteger(qty) || qty < 1 || qty > tune.queue) return 'Choose 1–' + tune.queue
-  // The meat or snowball becomes the meal. Keeping its serial lets a
-  // simultaneous cook or pickup in another replica resolve to one owner.
+  // Keep the serial when a bone becomes a knife or a cut becomes a meal.
+  // Concurrent crafts and pickups in other replicas resolve to one owner.
   let serials: number[] = []
   if (isFood(kind)) {
     const pool = kitchenSupplies(s, p)
@@ -279,9 +294,16 @@ export function craft(
       spendExtras(s, p, serials)
     }
   } else {
-    if (!s.owned.includes(kind)) return 'Design not learned'
-    const { stock, carriers } = stationSupplies(s, 'bench', p)
-    if (!covers(stock, crafts[kind], qty)) return 'Need ' + shortage(stock, crafts[kind], qty)
+    if (kind !== 'boneKnife' && !s.owned.includes(kind)) return 'Design not learned'
+    const pool = benchSupplies(s, p)
+    const missing = benchShortage(pool, kind, qty)
+    if (missing) return 'Need ' + missing
+    const { carriers } = pool
+    const bones = crafts[kind].bone
+    if (bones) {
+      serials = pool.bones.slice(0, qty * bones)
+      spendExtras(s, p, serials)
+    }
     if (kind === 'bigPresent' || kind === 'saw') {
       if (kind === 'bigPresent' && (s.phase !== 'working' || s.now >= s.deadline))
         return 'Collection is closed'

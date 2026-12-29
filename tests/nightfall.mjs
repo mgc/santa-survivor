@@ -157,8 +157,8 @@ try {
   await until(() => green.p.x < -4.8)
   await look(green, bearing(green.p, { x: 0, z: 1 }), 30)
   await sleep(435)
-  // Falls are live effects. A late joiner sees the deaths, without old animations.
-  assert.deepEqual(green.s.corpses, [])
+  // Late joiners can still chop the animals the crew left on the ground.
+  assert.deepEqual(green.s.corpses, red.s.corpses)
   assert.equal(green.s.enemies.length, 0)
   log.joinedAfterMs = green.s.now - log.falls[0][0].at
   await shots(crew, 'late')

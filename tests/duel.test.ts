@@ -228,75 +228,80 @@ test('sword chain cleaves once per target and the finisher interrupts', () => {
   }
 })
 
-test('cane follow-ups land every 420 ms without repeatedly interrupting the wolf', () => {
-  const { t, a, s, wolf } = fight('cane')
-  t.send('a', 'click', {}, 0)
-  const start = a.fireAt
-  t.advance(120)
-  assert.equal(wolf.hp, 84)
-  assert.equal(wolf.attackAt, 0)
-  assert(dist(a, wolf) > 2.9)
-  const resistance = wolf.resistedUntil
+for (const kind of ['cane', 'boneKnife'] as const) {
+  test(kind + ' follow-ups land every 420 ms without repeatedly interrupting the wolf', () => {
+    const { t, a, s, wolf } = fight(kind)
+    t.send('a', 'click', {}, 0)
+    const start = a.fireAt
+    t.advance(120)
+    assert.equal(wolf.hp, 84)
+    assert.equal(wolf.attackAt, 0)
+    assert(dist(a, wolf) > 2.9)
+    const resistance = wolf.resistedUntil
 
-  // Close the gap after the shove, then queue the next cut early.
-  t.by('a', wolf, 0, 1.7)
-  t.send('a', 'click', {}, 0, 180)
-  t.advance(119)
-  assert.equal(a.fireAt, start)
-  t.advance(1)
-  assert.equal(a.fireAt, start + 420)
-  t.advance(120)
-  assert.equal(wolf.hp, 76)
-  assert.equal(wolf.resistedUntil, resistance)
-  assert(dist(a, wolf) < 1.8)
-  t.step(7)
-  const bite = wolf.attackAt
-  assert(bite > s.now)
-  t.send('a', 'click', {}, 0, start + 840 - s.now)
-  t.advance(120)
-  assert.equal(wolf.hp, 68)
-  assert.equal(wolf.attackAt, bite)
-})
+    // Close the gap after the shove, then queue the next cut early.
+    t.by('a', wolf, 0, 1.7)
+    t.send('a', 'click', {}, 0, 180)
+    t.advance(119)
+    assert.equal(a.fireAt, start)
+    t.advance(1)
+    assert.equal(a.fireAt, start + 420)
+    t.advance(120)
+    assert.equal(wolf.hp, 76)
+    assert.equal(wolf.resistedUntil, resistance)
+    assert(dist(a, wolf) < 1.8)
+    t.step(7)
+    const bite = wolf.attackAt
+    assert(bite > s.now)
+    t.send('a', 'click', {}, 0, start + 840 - s.now)
+    t.advance(120)
+    assert.equal(wolf.hp, 68)
+    assert.equal(wolf.attackAt, bite)
+  })
 
-test('a candy cane counter deals 11 damage after a parry', () => {
-  const { t, s, a, wolf } = fight('cane')
-  t.send('a', 'guard', {}, 0, wolf.attackAt - s.now - 150)
-  t.step(5)
-  assert.equal(a.hp, 100)
-  t.send('a', 'click', {}, 0)
-  t.advance(120)
-  assert.equal(wolf.hp, 81)
-  assert(s.flashes.some((event) => event.kind === 'counter' && event.weapon === 'cane'))
-})
+  test(kind + ' counter deals 11 damage after a parry', () => {
+    const { t, s, a, wolf } = fight(kind)
+    t.send('a', 'guard', {}, 0, wolf.attackAt - s.now - 150)
+    t.step(5)
+    assert.equal(a.hp, 100)
+    t.send('a', 'click', {}, 0)
+    t.advance(120)
+    assert.equal(wolf.hp, 81)
+    assert(s.flashes.some((event) => event.kind === 'counter' && event.weapon === kind))
+  })
 
-test('a solo cane rush wins just before the third bite, but one missed finish loses', () => {
-  for (const miss of [false, true]) {
-    const t = new Trial()
-    const { s, a } = t
-    t.game.leave('b', s.now)
-    t.by('a', { x: 0, z: 8 }, 0, 0)
-    a.hand = { kind: 'cane', id: ++s.serial }
-    const wolf = spawnEnemy(s, 'wolf', { x: 0, z: 0 }, 800)
-    // Start the windup as the wolf runs into reach. Tap every 100 ms,
-    // without moving or defending. In the second run aim the last swing away.
-    for (let i = 0; i < 90 && dist(a, wolf) >= 2.82; i++) t.step()
-    let hits = 0
-    let deadline = 0
-    for (let i = 0; i < 240 && a.hp && wolf.hp; i++) {
-      if (i % 3 === 0) t.send('a', 'click', {}, miss && hits === 11 ? Math.PI : 0)
-      deadline = wolf.attackAt
-      const hp = wolf.hp
-      t.step()
-      if (wolf.hp < hp) hits++
-    }
-    if (miss) {
-      assert.equal(a.hp, 0)
-      assert.equal(wolf.hp, 4)
-    } else {
-      assert.equal(hits, 12)
-      assert.equal(wolf.hp, 0)
-      assert.equal(a.hp, 28)
-      assert(deadline > s.now && deadline - s.now < swings.cane.recover)
-    }
-  }
-})
+  test(
+    'a solo ' + kind + ' rush wins just before the third bite, but one missed finish loses',
+    () => {
+      for (const miss of [false, true]) {
+        const t = new Trial()
+        const { s, a } = t
+        t.game.leave('b', s.now)
+        t.by('a', { x: 0, z: 8 }, 0, 0)
+        a.hand = { kind, id: ++s.serial }
+        const wolf = spawnEnemy(s, 'wolf', { x: 0, z: 0 }, 800)
+        // Start the windup as the wolf runs into reach. Tap every 100 ms,
+        // without moving or defending. In the second run aim the last swing away.
+        for (let i = 0; i < 90 && dist(a, wolf) >= 2.82; i++) t.step()
+        let hits = 0
+        let deadline = 0
+        for (let i = 0; i < 240 && a.hp && wolf.hp; i++) {
+          if (i % 3 === 0) t.send('a', 'click', {}, miss && hits === 11 ? Math.PI : 0)
+          deadline = wolf.attackAt
+          const hp = wolf.hp
+          t.step()
+          if (wolf.hp < hp) hits++
+        }
+        if (miss) {
+          assert.equal(a.hp, 0)
+          assert.equal(wolf.hp, 4)
+        } else {
+          assert.equal(hits, 12)
+          assert.equal(wolf.hp, 0)
+          assert.equal(a.hp, 28)
+          assert(deadline > s.now && deadline - s.now < swings[kind].recover)
+        }
+      }
+    },
+  )
+}

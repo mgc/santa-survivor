@@ -8,6 +8,7 @@ const edge: Record<Melee, [number, number]> = {
   pickaxe: [0.34, -0.48],
   sword: [1.25, 0],
   cane: [0.88, -0.23],
+  boneKnife: [0.89, -0.14],
 }
 export function bladeTrail(root: T.Group, load: T.Group) {
   const n = 7

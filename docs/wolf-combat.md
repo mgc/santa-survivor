@@ -8,7 +8,7 @@ At the checkpoint, `fire()` in [damage.ts](../src/game/damage.ts) awarded melee 
 
 ## Defense timing
 
-A right-click guards for 600 ms. An early block reduces damage and displays “Blocked”. An axe, pickaxe or candy cane parries in the last 175 ms before contact. A sword gets 230 ms. A parry prevents damage and lets you counter immediately. The guard cooldown is 975 ms from the button press.
+A right-click guards for 600 ms. An early block reduces damage and displays “Blocked”. An axe, pickaxe, candy cane or bone knife parries in the last 175 ms before contact. A sword gets 230 ms. A parry prevents damage and lets you counter immediately. The guard cooldown is 975 ms from the button press.
 
 Shift starts a 235 ms dodge in the movement direction, or backward from rest. The opening burst peaks near 15 m/s and eases back to running speed. On open ground a tap covers roughly 2.5 m including braking. The first 185 ms protect against bites, guard swings, crow dives and Santa's sweep. A stomp or burning coal can still hit an elf inside its footprint. The dodge cooldown is 1.68 seconds.
 
@@ -18,9 +18,9 @@ Each slap takes 167 ms to land. Slaps against enemies can start 540 ms apart. A 
 
 A wolf takes nine hits. A solo player who tapped as quickly as possible landed six in the browser before the third bite, leaving the wolf at 26 HP. A second player can interrupt a wolf or guard by landing a slap less than 520 ms after a teammate's slap. The two players see the same shove and hear a heavier impact. Practice also calls out a team hit.
 
-## Candy cane
+## Candy cane and bone knife
 
-The cane can swing every 420 ms. A regular hit deals 8 damage and a counter deals 11. Twelve regular hits kill a fresh wolf. A solo player trading blows at full speed can land the last hit just before the third bite. After a shove, the wolf resists further shoves for 2.05 seconds. Use the faster follow-ups to deal damage, and watch for a bite even while your hits are landing.
+Craft a bone knife from a single bone at the Workbench. Both weapons swing every 420 ms. A regular hit deals 8 damage and a counter deals 11. Twelve regular hits kill a fresh wolf. A solo player trading blows at full speed can land the last hit just before the third bite. After a shove, the wolf resists further shoves for 2.05 seconds. Use the faster follow-ups to deal damage, and watch for a bite even while your hits are landing.
 
 ## Other encounters
 
