@@ -72,8 +72,8 @@
   scrollbar-width: thin;
 }
 #elf-editor::backdrop {
-  background: #051420a8;
-  backdrop-filter: blur(4px);
+  /* Blurring the animated yard here can stall every frame in Firefox. */
+  background: #051420cc;
 }
 #elf-editor form {
   display: flex;
@@ -294,9 +294,6 @@
 }
 #elf-zoom[aria-pressed='true']::before {
   content: none;
-}
-#elf-zoom[aria-pressed='true'] canvas {
-  mask-image: linear-gradient(black 86%, transparent);
 }
 #elf-editor footer {
   display: flex;

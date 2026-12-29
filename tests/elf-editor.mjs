@@ -32,6 +32,11 @@ try {
   assert.equal(await stored(), null)
   await click('Edit your elf')
   await editor.waitFor()
+  assert.equal(
+    await editor.evaluate((dialog) => getComputedStyle(dialog, '::backdrop').backdropFilter),
+    'none',
+    'Keep the live yard free of full-screen backdrop filters while editing',
+  )
   assert.equal(await name.inputValue(), 'Red')
   assert.equal(await page.locator('.elf-trait').count(), 8)
   assert.equal(await page.locator('[data-trait=color] > span').innerText(), 'CLOTHES')
@@ -61,6 +66,12 @@ try {
   await agree(d.crew, (client) => client.s.players[blue.id]?.ready)
   await page.click('#edit-elf')
   await page.click('#elf-zoom')
+  assert.equal(await page.getAttribute('#elf-zoom', 'aria-pressed'), 'true')
+  assert.equal(
+    await page.locator('#elf-portrait').evaluate((canvas) => getComputedStyle(canvas).maskImage),
+    'none',
+    'Fade the zoomed portrait in WebGL without masking the animated canvas in CSS',
+  )
   await name.click()
   // Typing movement and attack keys in a draft must leave the lineup alone.
   await name.pressSequentially('wasd f')
