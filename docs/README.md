@@ -25,6 +25,8 @@ Choose a campaign next to **Team difficulty** in the lobby. Dusk is part of the 
 | Quick Game | Dec 20–24 | 5 min | Last 60 s | 25 min | About 34 min |
 | 12 Days | Dec 13–24 | 4 min | Last 30 s | 48 min | About 72 min |
 
+See the [campaign balance report](campaign-balance.md) for the Hard changes, resource costs and simulated results.
+
 Clearing the square and a possible siege take extra time. In **Dream Upgrades**, a five-second countdown starts when only one teammate is still choosing. Daylight keeps running while you browse a station or map.
 
 [Play on santa.horse](https://santa.horse/) · [Combat practice](https://santa.horse/?practice) · [Screenshots and test baselines](../evidence/README.md)
@@ -207,7 +209,7 @@ All pinecones grow on branches. Pin a two-elf branch on the map at Holly Hollow,
 
 You can also **shoot down pinecones** from any height. Aim a bow at the cluster or face it at close range with a shotgun. Look for a mint ring. Each hit knocks one cone off that branch. Press **E** to pick it up after it lands.
 
-Follow red cloth home. Dusk begins with **1:00** left. Only then can you collect wild wisps at Wisp Fen through the east gate. Leave early for the Fen, gather as dusk falls and bank any spares in the chest. Each console needs one wisp and seven seconds in a standard mill. The morning plan asks for at most one fresh wisp beyond those already available. Watch for pursuing animals even after the star lights.
+Follow red cloth home. Dusk begins with **1:00** left in Quick Game or **0:30** in 12 Days. Only then can you collect wild wisps at Wisp Fen through the east gate. Leave early for the Fen, gather as dusk falls and bank any spares in the chest. Each console needs one wisp and seven seconds in a standard mill. Quick Game can ask for one fresh wisp. In 12 Days the morning plan only asks for consoles the crew can supply from existing stock. Watch for pursuing animals even after the star lights.
 
 On days two through four, each morning has an **80% chance** of three crows roosting in the spruces above Timber Run. One arrow or shotgun hit kills a perched or flying crow for the rest of the day. With the bow, draw and aim near a bird. A green ring shows where the arrow should meet it. Release while the ring is green. The shotgun adjusts for height automatically. Listen for a caw and watch the wings fold. You can dodge, jump, turn sharply or guard. Each swoop can take **15 health** on Easy. There’s no mark on the snow. Head back down the trail to shake them off.
 
@@ -300,7 +302,7 @@ Run `pnpm test` for the game rules and Automerge merge tests. Install Chromium w
 
 Run `pnpm profile:worker` to [measure local snapshot and garbage collection costs](worker.md) in Chromium. The profiler builds its own test bundle.
 
-For a longer live check, `pnpm test:open-house` plays five full shifts with a changing crew. It takes about 34 minutes. These multiplayer reports default to `.work/`. The [seeded balance simulations](campaign-balance.md) (`pnpm test:balance` and `pnpm test:balance:12`) and asset validation (`pnpm validate`) also run independently of the site.
+For a longer live check, `pnpm test:open-house` plays five full shifts with a changing crew. It takes about 34 minutes. These multiplayer reports default to `.work/`. The [seeded balance simulations](campaign-balance.md) (`pnpm test:balance`, `pnpm test:balance:12` and `pnpm test:balance:gates`) and asset validation (`pnpm validate`) also run independently of the site.
 
 With the built game running via `pnpm start`, `pnpm test:release` rebuilds from a separate copy using the frozen lockfile and the local pnpm cache. It compares every served file with both builds, including the optional graphics check if present. Use the same `PORT` for both commands if you override 4210. Run `pnpm test:static` to check the downloadable archive at the site root and under a nested path.
 

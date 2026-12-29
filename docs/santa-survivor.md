@@ -68,7 +68,7 @@ A ten-second ribbon welcomes the crew each morning. The clock runs during the ri
 | Dec 23 | Finish the gifts or prepare to fight. | Greater bear risk. Tonight is the last chance to buy designs. |
 | Dec 24 | Santa’s coming. Watch out! | Finish today’s list and all outstanding work or face Santa with whatever the crew can muster. |
 
-In 12 Days, the first three lessons arrive on December 13–15. The next seven mornings cover wisp banking, extra gifts, pinecones, hauling, cooking and outstanding orders. Both calendars use the same final two warnings. A shift without new orders asks the crew to catch up.
+In 12 Days, the first three lessons arrive on December 13–15. The next seven mornings cover wisp banking, extra gifts, pinecones, hauling, cooking and outstanding orders. On Hard the tenth morning reminds the crew to save sticks for wood. Both calendars use the same final two warnings. A shift without new orders asks the crew to catch up.
 
 Wisps and predators arrive at the start of dusk. Dusk is included in the shift time. The bell ends production and delivery. The crew must clear the square before tally. Tallies last eight seconds until Christmas Eve, then 6.5 seconds. Ordinary nights are safe, even after a miss.
 
@@ -247,7 +247,7 @@ With empty hands, take the last load off away from the workshop or unload straig
 
 ### Dusk is playable
 
-At one minute remaining, the fen lights up and predators enter the valley. **M** shows the map, supplies and orders. When a wisp is missing the guide can send a courier out before dusk. Collected wisps can be saved. Unpicked lights disappear at the bell. Even with a lit star the crew can risk an encounter for another haul.
+The fen lights up and predators enter the valley with one minute remaining in Quick Game or 30 seconds in 12 Days. **M** shows the map, supplies and orders. When a wisp is missing the guide can send a courier out before dusk. Collected wisps can be saved. Unpicked lights disappear at the bell. Even with a lit star the crew can risk an encounter for another haul.
 
 ### Overnight reset
 

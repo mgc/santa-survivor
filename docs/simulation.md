@@ -10,6 +10,7 @@ From the project directory, with Node 24 and the locked dependencies installed, 
 pnpm test
 pnpm test:balance
 pnpm test:balance:12
+pnpm test:balance:gates
 ```
 
 For both calendars, see the [campaign balance report](campaign-balance.md). It includes the Hard health comparison, paired redwood runs and delayed-start tests.
