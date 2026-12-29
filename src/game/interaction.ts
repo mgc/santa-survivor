@@ -722,7 +722,8 @@ export function use(
   if (!q || q.blocked || q.menu) return q?.blocked
   // A named handoff must not turn into a bite or go to a different elf
   // if someone moves, heals, or goes down before the worker sees E.
-  if (action?.key === 'e' && action.id !== undefined) {
+  // An ID alone can refer to the mill job at the chute.
+  if (action?.key === 'e' && action.id !== undefined && action.choice !== undefined) {
     if (action.choice === 'trap') {
       if (q.trap?.id !== action.id) return
     } else {
