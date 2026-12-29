@@ -121,7 +121,7 @@ A carrier needs both hands to lift a teammate. Lower the stack with Q before dra
 
 ### Timber Run
 
-The [crows](../src/game/crows.ts) have their own random sequence. Each dawn on days two, three and four has an independent 80% chance of three birds. The whole crew sees the same result, including anyone who joins after dawn. A quiet morning does not influence the next roll. Visiting the ridge does not change the weather, orders or dusk animals.
+The [crows](../src/game/crows.ts) have their own random sequence. Each dawn on days 2–4 in Quick Game or days 2–11 in 12 Days has an independent 80% chance of three birds. The whole crew sees the same result, including anyone who joins after dawn. A quiet morning does not influence the next roll. Visiting the ridge does not change the weather, orders or dusk animals.
 
 Approach within 10.2 m of a roost on the northern ridge and all three lift off, calling in sequence. They take turns swooping, moving on to the next nearby elf after each pass. The first strike lands around 3.2 seconds after takeoff. Another follows about every 2.3 seconds if there is a clear path. Birds track a moving target into the dive and commit to their final course about 0.46 seconds before contact. There is no target marker. A low pass can cost one elf **15 HP**. A late change of direction, jump or dodge can save you. A melee guard turns a dive from any direction. A perfect parry releases the guard immediately. Run back through the arch and the birds return to the trees when the last elf has cleared the ridge. Crows outside the square do not delay the tally.
 
