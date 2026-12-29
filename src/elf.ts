@@ -26,8 +26,9 @@ import { onIce, type IceHole } from './game/ice.ts'
 import { snowHeight } from './snow.ts'
 import { canStow, isPlaceable, isToy, type Item } from './game/items.ts'
 import { lastBite, playingRecorder, type Elf } from './game/player.ts'
+import { snowAngel } from './game/snow-angel.ts'
 import { defaults } from './game/profile.ts'
-import { bootPose, slipPose, stepLength } from './stride.ts'
+import { angelPose, bootPose, slipPose, stepLength } from './stride.ts'
 const V = T.Vector3
 const leaps = [0, 0.457, 0.731, 0.27, 0.68, 1.09, 0.16, 0.85, 0.35, 0.58]
 const down = new V(0, -1, 0)
@@ -241,6 +242,10 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
       const trappedInIce = hole?.victim === p.id
       const downed = !p.hp && !trappedInIce
       const collapse = downed && defeatAge !== undefined
+      const print = downed && !collapse && !cheering && snowAngel(p, now)
+      const angel = print ? angelPose(now - print.at) : undefined
+      const back = angel?.back ?? 0
+      const rolling = angel ? Math.sin(angel.roll) : 0
       const fall = collapse ? T.MathUtils.smoothstep(defeatAge, 0, 0.673) : 0
       const { down: seated, kick, push, brace: balance, tilt } = slipPose(p, now)
       const jumping = !cheering && !p.on && !riding && p.y > 0.025
@@ -475,10 +480,10 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
       }
       turn = mix(turn, clamp(error * 0.93, -1, 1), ease(dt, 9))
       lag = mix(lag, turn, ease(dt, 7))
-      if (collapse) {
+      if (collapse || print) {
         // Settle into the actual slope. A fallen elf spans considerably
         // more ground than the two boots used by normal locomotion.
-        yaw = p.face
+        yaw = print ? print.face : p.face
         run = turn = 0
         const c = Math.cos(yaw),
           s = Math.sin(yaw)
@@ -486,8 +491,9 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
           snowHeight(at.x + x * c - z * s, at.z + x * s + z * c)
         const tilt = Math.atan((height(0, -0.81) - height(0, 0.67)) / 1.48)
         const roll = Math.atan((height(0.35, 0) - height(-0.35, 0)) / 0.7)
-        root.position.y = height(0, 0)
-        root.rotation.set(tilt, -yaw, roll, 'YXZ')
+        const weight = collapse ? 1 : back
+        root.position.y = mix(at.y, height(0, 0), weight)
+        root.rotation.set(tilt * weight, -yaw, roll * weight, 'YXZ')
       } else if (runner && p.horse)
         root.rotation.set(runner.rotation.x, -yaw, runner.rotation.z, 'YXZ')
       else root.rotation.set(0, -yaw, 0, 'YXZ')
@@ -516,7 +522,7 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
       const dodgeAngle = p.dodgeYaw - yaw
       const bank = Math.sin(dodgeAngle) * evade
       const lean = downed
-        ? 1.09 + 0.309 * fall
+        ? 1.09 + 0.309 * fall + 0.44 * back
         : p.horse
           ? (rear ? 0.01 : 0.115) + 0.155 * canter
           : riding
@@ -553,6 +559,8 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
       if (archery) torso.rotation.y -= 0.54
       if (p.horse && sighted) torso.rotation.y -= clamp(diff(p.yaw, yaw), -1.35, 1.35)
       torso.rotation.x -= 0.28 * tug
+      // Roll around the spine, keeping the head at the same end of the print.
+      if (angel) torso.rotateY(angel.roll)
       if (wet) {
         torso.rotation.x =
           mix(torso.rotation.x, -0.18 - pulling * 0.73 - 0.19 * grab, wet) + 0.027 * shiver
@@ -562,7 +570,7 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
       // seat. A seated shoulder cannot reach over the top of the logs.
       const seat = p.horse ? 0.72 - saddleDrop * settle : 0.074 + 0.44 * (item ? 1 : swing)
       const hips = downed
-        ? 0.278 - 0.092 * fall
+        ? 0.278 - 0.092 * fall - 0.095 * back + 0.085 * rolling
         : riding
           ? seat
           : 0.72 - 0.17 * crouch - 0.092 * glide - 0.44 * seated + 0.06 * kick - 0.084 * push
@@ -583,7 +591,7 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
         : Math.max(run, glide, canter)
       cap.pose.set(lag - 0.36 * bank + wobble, gust + 0.5 * kick, time, fall + seated)
       const billow = p.horse === 'front' ? 0.48 : riding ? 0.947 : gust
-      cape.pose.set(cheering ? -0.514 + lag : lag - 0.62 * bank, billow, time, fall)
+      cape.pose.set(cheering ? -0.514 + lag : lag - 0.62 * bank, billow, time, fall + back)
       // Pivot the cape at the clasp as the shoulders lean back. Its hem
       // trails along the ice instead of going under the seated elf.
       if (seated || p.slip || cape.mesh.rotation.x) {
@@ -798,7 +806,14 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
         }
         ankle.x += d * 0.048 * stance
         ankle.z += (0.185 + d * 0.19) * stance
-        if (downed)
+        if (angel) {
+          const width = (shoes ? 0.177 : 0.119) + 0.618 * Math.sin(angel.leg)
+          ankle.set(
+            d * Math.cos(angel.roll) * width,
+            (shoes ? 0.254 : 0.099) + (0.135 - d * 0.109) * rolling,
+            0.021 + 0.635 * Math.cos(angel.leg),
+          )
+        } else if (downed)
           ankle.set(
             ((shoes ? 0.177 : 0.119) + 0.068 * fall) * d,
             shoes ? 0.254 : 0.099,
@@ -847,7 +862,9 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
         const knee = joint(
           hip,
           ankle,
-          new V(d * (p.horse ? 0.84 : 0.145), downed ? -1 : riding ? 0.21 : seated, -1),
+          angel
+            ? new V(d * 0.145, -1, -1).applyAxisAngle(new V(0, 0, 1), -angel.roll)
+            : new V(d * (p.horse ? 0.84 : 0.145), downed ? -1 : riding ? 0.21 : seated, -1),
           p.horse ? 0.366 : 0.326,
         )
         segment(thigh, hip, knee, 0.32)
@@ -866,14 +883,25 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
                   0.32 * kick,
           -d * 0.087,
           0.01,
+          'XYZ',
         )
+        if (angel)
+          boot.rotation.set(-1.03 - 0.54 * back, -d * (0.087 + angel.leg), -angel.roll, 'YZX')
         const shoulder = body(d * 0.178, 1.072, 0)
         const hand = new V(
           0.264 * d + turn * 0.03,
           0.646 + bob + 0.078 * run + 0.149 * step * step,
           0.375 * step - 0.076,
         )
-        if (downed)
+        if (angel) {
+          // Tuck the arms in for the turn, then trace a fan with each mitten.
+          const width = mix(0.287, 0.178 + 0.53 * Math.cos(angel.arm), back)
+          hand.set(
+            d * Math.cos(angel.roll) * width - 0.15 * rolling,
+            0.105 - 0.05 * back + (0.233 - d * 0.183) * rolling,
+            mix(-0.494, -0.352 + 0.53 * Math.sin(angel.arm), back),
+          )
+        } else if (downed)
           hand.set(
             (0.287 + 0.217 * fall) * d,
             0.105 - 0.025 * fall,
@@ -955,7 +983,7 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
           const drop = smooth(toss, 0, 148)
           hand.lerp(new V(0.33 - 0.43 * drop, 1.55 - 0.75 * drop, -0.39 - 0.26 * drop), follow)
         }
-        if (d === 1 && since < 422 && !p.slip) {
+        if (d === 1 && since < 422 && !p.slip && !angel) {
           const recover = p.pushing ? hand.clone() : new V(0.246, 0.665, -0.12)
           const wind = clamp(since / 98, 0, 1),
             punch = T.MathUtils.smoothstep(since, 92, tune.windup)
@@ -995,12 +1023,14 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
           cup.scale.setScalar(smooth(sip, 0, 110) * (1 - smooth(sip, 681, 810)))
         }
         const pole = nock && d === 1 ? new V(0.9, -0.25, 0.93) : new V(0.63 * d, -1, 0.47)
+        if (angel) pole.x *= Math.cos(angel.roll)
         if (draw > 0) pole.z += draw * 0.92
         const elbow = joint(shoulder, hand, pole, 0.275)
         segment(arm, shoulder, elbow, 0.26)
         segment(fore, elbow, hand, 0.259)
         mitt.position.copy(hand)
         mitt.rotation.x = p.pushing || grip ? 0 : -0.54 * step
+        mitt.rotation.y = angel ? d * (Math.PI / 2 + angel.arm) * back : 0
         mitt.scale.x = d
       }
       const solid = cheering || inside || onDeck(at.x, at.z) || onBridge(at.x, at.z)

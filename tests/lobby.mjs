@@ -355,6 +355,8 @@ async function checkLobbyFalls() {
     await red.page.keyboard.up('e')
     assert(!red.p.revive && !blue.p.hp)
     await shot(blue, 'down-in-snow')
+    await blue.page.keyboard.press('e')
+    await agree(crew, (p) => p.s.players[blue.id].activity?.kind === 'angel')
     const [west] = icePatches
     room.pose(0, west.x + 8, west.z)
     await until(() => red.p.x < west.x + 8.1)

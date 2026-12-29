@@ -6,6 +6,7 @@ import { live, type World } from '../game/world.ts'
 import { lastBite, playingRecorder, trapped, type Elf } from '../game/player.ts'
 import { tune } from '../game/rules.ts'
 import { freezing, ice } from '../game/ice.ts'
+import { snowAngel } from '../game/snow-angel.ts'
 import type { Acting } from './rig.ts'
 
 type Mood = Expression | 'Rest'
@@ -117,6 +118,8 @@ function respond(start: number, random: () => number) {
       if (age < ice.plungeTime) return { name: 'Alarm', tip: 0.19, close: age > 190 && age < 495 }
       return { name: 'Worry', tip: 0.092 + 0.032 * Math.sin(age * 0.037), roll: -0.056 }
     }
+    if ((live(s) || s.phase === 'waiting') && snowAngel(p, now))
+      return { name: 'Grin', close: true, tip: -0.09 }
     if (!p.hp || s.phase === 'defeat' || s.drill === 'lost')
       return { name: 'Worry', close: true, tip: -0.179 }
     if (!live(s) && s.phase !== 'waiting') return neutral

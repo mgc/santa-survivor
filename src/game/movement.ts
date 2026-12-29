@@ -6,6 +6,7 @@ import { playingRecorder, trapped, type Control, type Elf } from './player.ts'
 import { wornHat, type Defense, type World } from './world.ts'
 import { hasBench } from './designs.ts'
 import { stepLength, tune } from './rules.ts'
+import { snowAngel } from './snow-angel.ts'
 import { limits, nearby, smallTrees } from './yard.ts'
 import { onDeck } from './terrain.ts'
 import {
@@ -155,6 +156,7 @@ export function walk(
   now = s?.now ?? 0,
 ) {
   p.yaw = u.yaw
+  if (snowAngel(p, now)) return
   if (trapped(p, now) || (p.knock && now < p.knock.at + tune.knockTime)) return
   if (!p.connected || p.on || p.sled || p.horse || carried(s, p.id)) return
   const hole = s && nearbyHole(s, p)

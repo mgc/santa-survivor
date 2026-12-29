@@ -575,7 +575,10 @@ function controls(s: World) {
     '</b><span>' +
     keyHint(label) +
     '</span></div>'
-  const interact = row('E', 'Interact. Hold to revive or free a friend.')
+  const interact = row(
+    'E',
+    'Interact. Hold to revive or free a friend. Tap when downed to make a snow angel.',
+  )
   const settings =
     '<button data-sound>' +
     icon(muted() ? 'muted' : 'audio') +
@@ -639,12 +642,12 @@ function controls(s: World) {
     row('M', 'Map, orders and stock') +
     row('J', 'Toggle the next-step guide') +
     row('N/K', 'Mute all sound with N or just music with K') +
-    row('Y/T', 'Y opens voice. Hold T to talk or tap to mute.') +
     settings +
     '<h3>Day one</h3><p class="small">Make an axe at the Workbench with 2 sticks and 1 stone. Chop oaks for logs or small trees for sticks. Trade 4 sticks for 1 wood. ' +
     'Cook in the cabin. Sleep early in the blue bed.</p></section>' +
     '<section><h3>Together</h3>' +
     row('I', 'Copy the invite link at any time') +
+    row('Y/T', 'Y opens voice. Hold T to talk or tap to mute.') +
     row(numpad ? '1–3' : '1/2/3', 'Stow or equip. A full belt drops your gear on pickup.') +
     row('F', 'Slap in pairs to interrupt wolves and guards') +
     row(

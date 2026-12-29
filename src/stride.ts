@@ -1,9 +1,28 @@
 import { MathUtils } from 'three'
 import { ice } from './game/ice.ts'
+import { angelDuration } from './game/snow-angel.ts'
 import { tune } from './game/rules.ts'
 import type { Elf } from './game/player.ts'
 
 export { stepLength } from './game/rules.ts'
+
+// Angles in the snow plane, measured from the shoulders out and the hips down.
+// The track brush uses the same limits as the wrists and heels.
+export const angelArc = { low: 0.75, high: -1.08, leg: 0.81 }
+
+export function angelPose(age: number) {
+  const remaining = angelDuration - age
+  const back = MathUtils.smoothstep(Math.min(age, remaining), 0, 390)
+  const pressed = MathUtils.smoothstep(age, 380, 940)
+  const sweep = pressed * MathUtils.smoothstep(remaining, 380, 940)
+  return {
+    back,
+    roll: Math.PI * back,
+    arm: MathUtils.lerp(angelArc.low, angelArc.high, sweep),
+    leg: angelArc.leg * sweep,
+    pressed,
+  }
+}
 
 // Kick the heels out, land on the seat, then prop the shoulders up.
 // A late packet can go directly to the resting pose. The push to stand

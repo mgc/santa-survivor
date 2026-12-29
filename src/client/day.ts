@@ -71,6 +71,7 @@ import { slapTarget } from '../game/slap.ts'
 import { elevation } from '../game/terrain.ts'
 import { freezing, ice, iceStepLimit, onIce } from '../game/ice.ts'
 import { slipPose } from '../stride.ts'
+import { canMakeSnowAngel } from '../game/snow-angel.ts'
 import { wornHat, type Sled, type World } from '../game/world.ts'
 import { chest, mill, spawn, tree, wrap } from '../game/yard.ts'
 import { fenLead, places, type Guide } from './guide.ts'
@@ -1224,6 +1225,7 @@ export function dayView(
     else if (waiting)
       alert = (cold ? 'Freezing' : 'Downed') + ' · Waiting for a teammate to reconnect'
     else if (cold) alert = others.length ? 'Freezing · A teammate must pull you out' : 'Freezing'
+    else if (canMakeSnowAngel(p, s)) alert = keyHint('Downed · WASD to crawl · E for a snow angel')
     else alert = `Downed · Use ${keyName('WASD')} to crawl to a friend`
     if (!alert && s.dusk && s.phase === 'working') {
       const count = gatePackSize(s.difficulty, s.dayCrew, rulesFor(s))

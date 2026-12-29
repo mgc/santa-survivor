@@ -2,6 +2,7 @@
 // scenarios, then drive the built client through the real inventory, attack,
 // placement, riding, crafting and party controls.
 import { drawTime } from '../src/game/bow.ts'
+import { angelDuration } from '../src/game/snow-angel.ts'
 import {
   action,
   agree,
@@ -251,6 +252,14 @@ async function combat(d, report, t) {
   assert.equal(b.p.hp, 0)
   await face(b, a.p)
   const origin = b.p
+  await b.page.locator('#warning').filter({ hasText: 'E for a snow angel' }).waitFor()
+  await key(b, 'e')
+  await same(d, (q) => q.s.players[b.id].activity?.kind === 'angel', 'snow angel')
+  const angel = b.p.activity
+  await until(() => b.s.now >= angel.at + angelDuration / 2)
+  await shots(d.crew, 'snow-angel')
+  await until(() => b.s.now >= angel.at + angelDuration)
+  assert(dist(b.p, origin) < 0.05)
   await keys(b, 'w')
   await sleep(873)
   await keys(b)

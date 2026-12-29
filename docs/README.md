@@ -47,7 +47,7 @@ Phones and tablets show the [trailer](https://youtu.be/dSHm_2kt-Ys) without down
 
 To customize your elf, click the pencil beside **You** in the lobby. Pick a look and a display name, then choose **Save elf**. This browser remembers your elf and shares it each time you connect.
 
-**Play in the snow** as soon as you join. Walk with **WASD**, jump with **Space** and slap with **F**. The camera stays on the lineup until the shift starts. You can click in the yard to focus the game safely. A lobby slap costs the other elf **5 HP**. Tap again for another swing every **0.3 seconds**. Fallen elves can crawl and ready up. Everyone starts day one where they are, with full health. On a controller, use the left stick to walk, **RB** to slap and **Y** to ready up while roaming. Use the D-pad and **A** to select lobby buttons.
+**Play in the snow** as soon as you join. Walk with **WASD**, jump with **Space** and slap with **F**. The camera stays on the lineup until the shift starts. You can click in the yard to focus the game safely. A lobby slap costs the other elf **5 HP**. Tap again for another swing every **0.3 seconds**. Fallen elves can crawl, tap **E** (**X** on a controller) to make a snow angel and ready up. Everyone starts day one where they are, with full health. On a controller, use the left stick to walk, **RB** to slap and **Y** to ready up while roaming. Use the D-pad and **A** to select lobby buttons.
 
 The same link works throughout the game. Friends can drop in on a working shift, join a decision in Dream Upgrades, help in the siege or vote for a replay. Use **I** to copy it again. Orders, wildlife and Santa’s strength use the number of elves at dawn. They adapt next morning. At ten occupied or reserved seats a visitor can wait and retry with the same link.
 
@@ -176,7 +176,7 @@ On the separate arrow keys, **←** attacks, **→** snatches, **↑** opens the
 | --- | --- |
 | WASD, Space | Move relative to the camera, jump with your load |
 | Drag, double-click, Esc | The game tries to capture the mouse at the start of play. Double-click in the yard to capture it again. Esc releases it. You can also drag to look around |
-| E | Hold for 0.7 seconds to revive a fallen elf or free a trapped teammate. Tap to gather, unload, take, wrap, deliver, place, heal a friend with Hand Jam or drink |
+| E | Tap to make a snow angel when downed on snow. Hold for 0.7 seconds to revive a fallen elf or free a trapped teammate. Tap to gather, unload, take, wrap, deliver, place, heal a friend with Hand Jam or drink |
 | Tab | Open the nearby station, even with an item ready in the chute. Choose paper at the wrapping table |
 | 1, 2, 3 | Stow, equip or swap a tool or weapon. Picking up an item automatically stows the held tool or leaves it on the ground if the belt is full |
 | X | Close the open menu and resume your previous look mode. In the yard, drop the visible item or whole bundle |
@@ -242,7 +242,7 @@ Snowballs are piled between the cabin and the west fence. Face the pile and pres
 
 An exclamation mark at the aim ring and an amber name tag warn when someone could take friendly fire. The grenade arcs toward the dashed circle and explodes on landing. Lead moving targets and leave room for friends to get clear. Cover can block a shot or bring a blast closer.
 
-From day three, two extra wolves roam at dusk. The chance of a bear at Timber Run doubles to 80% from day four onward. Some hunt in pairs. Watch the animals’ shoulders and jaws to anticipate a bite. A wounded elf leaves blood on the snow. A fallen elf can crawl and a friend can revive them to half health. If everyone falls, the run ends immediately in **Defeat**, even on day one. The camera settles on your fallen crew. Only points earned before this shift count. Defeated animals and guards fall where they die. You can walk over them. Any unharvested bodies disappear at dawn or on replay.
+From day three, two extra wolves roam at dusk. The chance of a bear at Timber Run doubles to 80% from day four onward. Some hunt in pairs. Watch the animals’ shoulders and jaws to anticipate a bite. A wounded elf leaves blood on the snow. A fallen elf can crawl or tap **E** on snow to make a snow angel. The sweep takes two seconds and leaves a print until dawn. A friend can revive them to half health even during the sweep. If everyone falls, the run ends immediately in **Defeat**, even on day one. The camera settles on your fallen crew. Only points earned before this shift count. Defeated animals and guards fall where they die. You can walk over them. Any unharvested bodies disappear at dawn or on replay.
 
 Clear every obligation by the final cutoff to earn **Vacation**. Any remaining shortfall brings a siege. Watch the horns and feet. Dodge the arm sweep, jump as the raised boot comes down, and run out of the marked circle when Santa winds up a flaming lump of coal. A barricade can stop a throw. On Easy, each clean hit from Santa costs 30 HP. On Medium and Hard, one clean hit downs a healthy elf. Keep a rescuer clear of the blow. Drive Santa down to the marked retreat threshold for **Freedom**. Bring friends. A pair needs 60 shotgun hits between them. Each additional elf at dawn adds ten hits on Easy and Medium or fifteen on Hard. Six elves need 100 hits on Easy and Medium or 120 on Hard. A fully drawn arrow does as much damage to Santa as one shotgun hit. Other weapons and defenses count toward the same goal. If everyone falls together in the fight, the crew suffers **Defeat**. All connected players can vote to start over together in the same room.
 
@@ -361,7 +361,7 @@ Run `pnpm build` before these suites. They use Playwright Chromium, Xvfb, xauth 
 | `pnpm test:scenes` | Fixtures for the empty first day, upgraded workshop, endings and replays across crew sizes |
 | `pnpm test:trails` · `pnpm test:rescue` | Fixture routes in both directions, loaded returns, dusk console, wolf and rescue at the chute |
 | `pnpm test:aim` | Both sides of the shotgun spread, a barrel hit, a grenade throw near friends, a clear throw and the cabin wall |
-| `pnpm test:field` | Fixture weapons, defenses, friendly fire, barrel, crawl, revive, sled and stack |
+| `pnpm test:field` | Fixture weapons, defenses, friendly fire, barrel, snow angel, crawl, revive, sled and stack |
 | `pnpm test:yard-items` | Two players test trap damage and sounds, timed rescues, chest labels, a direct snowball hit and a guest crafting and lighting a barrel |
 | `pnpm test:fountain` | Two players unlock, craft and place a chocolate fountain, then take turns drinking across a shared refill |
 | `pnpm test:qol` | Guest healing, wood crafting, pinecones, repeated harvesting, gear markers, blocking, free look and live crew count |
