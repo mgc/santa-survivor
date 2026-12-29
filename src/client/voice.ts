@@ -3,6 +3,7 @@ import { reservationMs } from '../coop/reopen.ts'
 import type { Session } from '../coop/session.ts'
 import type { Elf } from '../game/player.ts'
 import { live, type World } from '../game/world.ts'
+import { openMic, rememberMic } from './microphone.ts'
 import { closeKey, el, txt } from './signs.ts'
 import { voiceDistance, voiceRange } from './spatial.ts'
 import { voiceMix } from './voice-audio.ts'
@@ -11,7 +12,7 @@ import { VoiceMesh } from './voice-mesh.ts'
 
 type Mode = 'listen' | 'push' | 'open'
 
-export function voiceChat() {
+export function voiceChat(toast: (message: string) => void) {
   const button = el<HTMLButtonElement>('#voice')
   const dialog = el<HTMLDialogElement>('#voice-dialog')
   const close = el('#voice-close')
@@ -34,7 +35,10 @@ export function voiceChat() {
   let mic: MediaStreamTrack | undefined
   let transmitting = false
   let error = ''
-  let request: object | undefined
+  let request: AbortController | undefined
+  let quietSince: number | undefined
+  let warned = false
+  let quiet = false
   let expiry: number | undefined
   let renderAt = 0
 
@@ -44,6 +48,7 @@ export function voiceChat() {
     if (!mesh) return 'Reconnecting · Your microphone is off.'
     if (mode === 'listen') return 'Listening · Your microphone is off.'
     if (mic?.enabled && mic.muted) return 'Mic unavailable. Check the device or switch inputs.'
+    if (quiet) return 'No sound detected. Check your microphone selection and mute switch.'
     if (mode === 'push')
       return mic?.enabled ? 'Mic on · Release T to mute.' : 'Mic muted · Hold T to talk.'
     return mic?.enabled ? 'Mic on · Press T to mute.' : 'Mic muted · Press T to talk.'
@@ -90,7 +95,32 @@ export function voiceChat() {
 
   function updateMic() {
     if (mic) mic.enabled = !!mesh && transmitting && !document.hidden
+    if (!mic?.enabled) resetQuiet()
     render()
+  }
+
+  function resetQuiet() {
+    quietSince = undefined
+    quiet = false
+  }
+
+  function checkInput(time: number) {
+    if (
+      !mic?.enabled ||
+      mic.muted ||
+      request ||
+      voiceOutput()?.ctx.state !== 'running' ||
+      (mix?.inputLevel() ?? 0) >= 0.001
+    ) {
+      resetQuiet()
+      return
+    }
+    quietSince ??= time
+    if (time - quietSince < 15000) return
+    quiet = true
+    if (warned) return
+    warned = true
+    if (!dialog.open) toast('No mic sound detected · Press Y to check your input')
   }
 
   function release() {
@@ -119,6 +149,8 @@ export function voiceChat() {
   }
 
   function setMic(next?: MediaStreamTrack) {
+    resetQuiet()
+    warned = false
     if (mic) {
       mic.onended = null
       mic.stop()
@@ -139,9 +171,14 @@ export function voiceChat() {
     }
   }
 
+  function cancelRequest() {
+    request?.abort()
+    request = undefined
+  }
+
   function leave() {
     clearTimeout(expiry)
-    request = undefined
+    cancelRequest()
     mode = undefined
     error = ''
     mesh?.close()
@@ -166,25 +203,15 @@ export function voiceChat() {
     const newMic = next !== 'listen' && (!mic || !!deviceId)
     if (next === 'listen') setMic()
     else if (newMic) {
-      const token = (request = {})
+      const token = (request = new AbortController())
       render()
       try {
-        const stream = await navigator.mediaDevices.getUserMedia({
-          audio: {
-            ...(deviceId ? { deviceId: { exact: deviceId } } : {}),
-            echoCancellation: true,
-            noiseSuppression: true,
-            autoGainControl: true,
-            channelCount: 1,
-          },
-        })
+        const track = await openMic(token.signal, deviceId)
         // A permission prompt can outlive this dialog or even the connection.
         if (request !== token || !dialog.open) {
-          for (const track of stream.getTracks()) track.stop()
+          track.stop()
           return
         }
-        const [track] = stream.getAudioTracks()
-        if (!track || track.readyState === 'ended') throw new DOMException('No live microphone')
         setMic(track)
       } catch (e) {
         if (request !== token) return
@@ -208,6 +235,7 @@ export function voiceChat() {
       updateVolume()
       if (mesh) updateMic()
       else connect()
+      if (deviceId) rememberMic(deviceId)
     } catch {
       leave()
       error = 'Could not start voice. Check your browser’s audio settings.'
@@ -277,7 +305,7 @@ export function voiceChat() {
 
   close.onclick = () => dialog.close()
   dialog.onclose = () => {
-    request = undefined
+    cancelRequest()
     error = ''
   }
   for (const b of modes) b.onclick = () => void choose(b.dataset.voice as Mode)
@@ -310,7 +338,7 @@ export function voiceChat() {
       button.hidden = false
     },
     pause() {
-      request = undefined
+      cancelRequest()
       if (!mesh) return
       mesh.close()
       mesh = undefined
@@ -325,6 +353,7 @@ export function voiceChat() {
     update(people: Elf[], world: World, right: readonly number[], time: number) {
       if (!mix) return
       mix.update(people, world, right, time)
+      checkInput(time)
       button.classList.toggle('speaking', speaking.has(room.sessionId))
       if (dialog.open && !document.hidden && time >= renderAt) {
         showAudio()
