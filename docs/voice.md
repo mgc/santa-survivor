@@ -11,6 +11,10 @@ Join the same invite in two browsers over HTTPS or localhost. Put on headphones 
 
 The voice slider and the **Mute** button beside each name affect just your playback. **N** mutes the game output, including voice. Your microphone has its own control. The green marks on name tags show speech detected on your device. The game never saves microphone audio.
 
+The game remembers a microphone you choose from the dropdown in this browser. When you next turn on your mic, it tries that input first, even if it’s virtual. If it’s missing, the game keeps your preference for when it returns. Automatic selection prefers the system default and skips recognized virtual inputs such as Steam Streaming Microphone, VB-Audio and OBS when another labeled mic is available. Some browsers only reveal device names after you grant permission.
+
+After 15 seconds without a signal from an enabled mic, the game suggests checking the input. It never switches devices mid-call on its own. If you disconnect the mic, you can keep listening. Only the browser’s device identifier is saved locally. Clearing site data resets the preference.
+
 ## If only one player can hear
 
 Start in the lobby to rule out distance and the cabin. Both players should press **Y**. Take turns speaking for a few seconds while holding **T** or using **Open mic**. Check the same direction on both screens.

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { forestCover, forestImpulse, reflectionGain } from '../src/client/forest-acoustics.ts'
+import { preferredMic } from '../src/client/microphone.ts'
 import { stereo, voiceDistance, voiceGain } from '../src/client/spatial.ts'
 import { voiceRates, voiceStats } from '../src/client/voice-stats.ts'
 import { validVoice, type VoiceMessage } from '../src/coop/voice.ts'
@@ -19,6 +20,31 @@ import {
   wrap,
 } from '../src/game/yard.ts'
 import { newWorld } from '../src/game/world.ts'
+
+test('prefer a manual mic, then the system default, then a non-virtual fallback', () => {
+  const input = (deviceId: string, label: string, groupId = deviceId) =>
+    ({ kind: 'audioinput', deviceId, label, groupId }) as const
+  const headset = input('headset', 'USB headset')
+  const builtin = input('default', 'Default - Laptop microphone')
+  const steam = input('steam', 'Steam Streaming Microphone')
+  const camera = { ...headset, kind: 'videoinput' } as const
+  assert.equal(preferredMic([camera]), undefined)
+  assert.equal(preferredMic([camera, headset, builtin]), builtin)
+  assert.equal(preferredMic([camera, headset, steam]), headset)
+  assert.equal(preferredMic([builtin, headset, steam], 'headset'), headset)
+  assert.equal(preferredMic([builtin, headset, steam], 'steam'), steam)
+  assert.equal(preferredMic([steam, headset], 'unplugged'), headset)
+  assert.equal(preferredMic([steam]), steam)
+  for (const label of [
+    'Steam Streaming Microphone',
+    'CABLE Output (VB-Audio Virtual Cable)',
+    'OBS Virtual Microphone',
+  ]) {
+    const alias = input('default', 'Default - ' + label, 'driver')
+    const duplicate = input('communications', 'Communications', 'driver')
+    assert.equal(preferredMic([camera, alias, duplicate, headset]), headset)
+  }
+})
 
 test('voice rates distinguish a stalled direction from counters that are unavailable or stale', () => {
   const before = { at: 10, sent: 85, received: 40 }

@@ -81,7 +81,7 @@ const graphics = {
     selectGraphics(low)
   },
 }
-const voice = voiceChat()
+const voice = voiceChat((message) => toast(message))
 const hud = createHud(camera, press, menuChanged, graphics, voice.speaking)
 const { toast } = hud
 let renderer: T.WebGLRenderer
