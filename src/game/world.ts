@@ -291,7 +291,10 @@ export type World = {
   cannon: Cannon | null
   presents: Record<number, BigPresent>
   // Keep the existing document key. Older orders are all big presents.
-  presentCrafts: Record<string, { at: number; round: number; qty: number; kind?: 'bigPresent' | 'saw' }>
+  presentCrafts: Record<
+    string,
+    { at: number; round: number; qty: number; kind?: 'bigPresent' | 'saw' }
+  >
   saws: Record<number, Saw>
   enemies: Enemy[]
   crowns: Record<number, Crown>

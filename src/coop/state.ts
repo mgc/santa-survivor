@@ -589,18 +589,15 @@ export class Projection {
             : w.cannon
         if (!next?.grips[p.id]) p.iceSteps = 0
       }
-      if (!reset && w.cannon && w.cannon.revision !== s.cannon?.revision)
-        fallWithLoad(s, p, w.cannon.landing)
-      if (!reset)
-        for (const key in w.saws) {
-          const saw = w.saws[key]
-          if (saw.revision !== s.saws[saw.id]?.revision) fallWithLoad(s, p, saw.landing)
-        }
-      if (!reset)
-        for (const key in w.presents) {
-          const box = w.presents[key]
-          if (box.revision !== s.presents[box.id]?.revision) fallWithLoad(s, p, box.landing)
-        }
+      if (!reset) {
+        if (w.cannon && w.cannon.revision !== s.cannon?.revision)
+          fallWithLoad(s, p, w.cannon.landing)
+        for (const group of ['presents', 'saws'] as const)
+          for (const key in w[group]) {
+            const load = w[group][key]
+            if (load.revision !== s[group][load.id]?.revision) fallWithLoad(s, p, load.landing)
+          }
+      }
       const spot = icePose(w, q)
       if (spot && (first || spot.at !== icePose(s, p)?.at)) stopAt(p, spot)
       if (q.knock && p.knock?.id !== q.knock.id)

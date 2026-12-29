@@ -176,7 +176,7 @@ export class MotionStream {
       }
     }
     for (const [id, { round, load }] of this.earlyLoads) {
-      const c = id ? s.saws[id] ?? s.presents[id] : s.cannon
+      const c = id ? (s.saws[id] ?? s.presents[id]) : s.cannon
       if (round !== s.round || (c && load.revision <= c.revision)) {
         if (round === s.round && load.revision === c?.revision) {
           c.motion = load.motion
@@ -262,18 +262,13 @@ export class MotionStream {
         const load = { revision: c.revision, motion: c.motion }
         if (changed('load', load)) m.load = load
       }
-      for (const id in s.presents) {
-        const box = s.presents[id]
-        if (!Object.keys(box.grips).length) continue
-        const load = { id: box.id, revision: box.revision, motion: box.motion }
-        if (changed('present' + id, load)) (m.presents ??= []).push(load)
-      }
-      for (const key in s.saws) {
-        const { id, revision, grips, motion } = s.saws[key]
-        if (!Object.keys(grips).length) continue
-        const saw = { id, revision, motion }
-        if (changed('saw' + key, saw)) (m.saws ??= []).push(saw)
-      }
+      for (const group of ['presents', 'saws'] as const)
+        for (const key in s[group]) {
+          const { id, revision, grips, motion } = s[group][key]
+          if (!Object.keys(grips).length) continue
+          const load = { id, revision, motion }
+          if (changed(group + key, load)) (m[group] ??= []).push(load)
+        }
       if (full) {
         m.time = s.now
         // Only live shifts regenerate health. An older pose should never
@@ -345,7 +340,7 @@ export class MotionStream {
     }
     if (m.id === leader) {
       const receiveLoad = (id: number, load: NonNullable<Motion['load']>) => {
-        const c = id ? s.saws[id] ?? s.presents[id] : s.cannon
+        const c = id ? (s.saws[id] ?? s.presents[id]) : s.cannon
         if (c && load.revision === c.revision) {
           c.motion = load.motion
           seatLoad(s, c)
@@ -360,7 +355,13 @@ export class MotionStream {
     const rig = carried(s, m.id)
     const boxId = rig && 'toys' in rig ? rig.id : undefined
     const sawId = rig && isSaw(rig) ? rig.id : undefined
-    if (game.coordinator && rig && m.pull?.revision === rig.revision && m.pull.present === boxId && m.pull.saw === sawId) {
+    if (
+      game.coordinator &&
+      rig &&
+      m.pull?.revision === rig.revision &&
+      m.pull.present === boxId &&
+      m.pull.saw === sawId
+    ) {
       const pad = game.pads.get(m.id)
       const { x, z } = m.pull
       if (pad && [x, z].every(Number.isFinite)) Object.assign(pad, { x, z, at: s.now })
@@ -375,8 +376,19 @@ export class MotionStream {
       m.pose.trapUntil === p.trap?.until &&
       m.pose.iceAt === icePose(s, p)?.at
     ) {
-      const { driving, knockId, trapUntil, iceAt, slip, iceSteps, support, present, saw, saddle, ...v } =
-        m.pose
+      const {
+        driving,
+        knockId,
+        trapUntil,
+        iceAt,
+        slip,
+        iceSteps,
+        support,
+        present,
+        saw,
+        saddle,
+        ...v
+      } = m.pose
       Object.assign(p, v)
       // A pose can arrive after the reliable knockout, lift or boarding.
       // An ordinary walking pose also clears the last slip on this peer.

@@ -182,7 +182,8 @@ export class Prediction {
     }
     // Item serials are unique across tools and presents. Retire the
     // smoothed pose when a full present disappears under the tree.
-    for (const id of this.loads.keys()) if (id && !s.presents[id] && !s.saws[id]) this.loads.delete(id)
+    for (const id of this.loads.keys())
+      if (id && !s.presents[id] && !s.saws[id]) this.loads.delete(id)
     carry(0, s.cannon)
     for (const key in s.presents) carry(s.presents[key].id, s.presents[key])
     for (const key in s.saws) carry(s.saws[key].id, s.saws[key])

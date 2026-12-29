@@ -205,7 +205,13 @@ export class Follow {
       : 0
     // Only two elves flank a present. Keep the tree above the bow in
     // their forward view, while still lifting over it on a sideways turn.
-    const haul = carrying ? (isSaw(carrying) ? 0.72 : 'toys' in carrying ? 0.23 : 1.31) : Number(!!p.sled)
+    const haul = carrying
+      ? isSaw(carrying)
+        ? 0.72
+        : 'toys' in carrying
+          ? 0.23
+          : 1.31
+      : Number(!!p.sled)
     this.hauling += (haul - this.hauling) * (1 - Math.exp(-dt * 6.64))
     // Keep the wide framing of the sled, but allow a glance up to the horizon.
     this.driving += ((view.active ? 0 : haul) - this.driving) * (1 - Math.exp(-dt * 6.64))

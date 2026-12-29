@@ -1163,16 +1163,19 @@ export function dayView(camera: ChaseCamera, paper: { readonly current: Finish }
         : 'Trapped · Free in ' + (Math.ceil((p.trap!.until - s.now) / 100) / 10).toFixed(1) + 's'
     else if (p.hp) {
       const recent = (c: Load) => c.landing?.crew.includes(p.id) && s.now - c.landing.at < 2450
-      const dropped = Object.values(s.saws).find(recent) ?? Object.values(s.presents).find(recent) ?? s.cannon
+      const dropped =
+        Object.values(s.saws).find(recent) ?? Object.values(s.presents).find(recent) ?? s.cannon
       const drop = dropped?.landing
       if (dropped && drop && recent(dropped) && drop.cause !== 'set') {
         const name = isSaw(dropped) ? 'Saw' : 'toys' in dropped ? 'Present' : 'Cannon'
         if (drop.cause === 'split') alert = name + ' dropped · Too much tension'
         else if (drop.cause === 'ice') alert = name + ' dropped · Slipped on ice'
         else if (isSaw(dropped)) alert = 'Lift both saw handles together within 1 second'
-        else alert = 'toys' in dropped
-          ? 'Lift from opposite sides within 1 second'
-          : '2 or more elves needed to carry the cannon'
+        else
+          alert =
+            'toys' in dropped
+              ? 'Lift from opposite sides within 1 second'
+              : '2 or more elves needed to carry the cannon'
       } else alert = threat(s, p)
     } else if (rescuer) alert = rescuer.name + (cold ? ' is pulling you out' : ' is reviving you')
     else if (waiting)

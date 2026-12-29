@@ -240,10 +240,14 @@ function sawSpots(s: World, qty: number) {
       const m = { x: bench.x + dx * 1.68, z: deck.south + 2.15 + 4.4 * row, yaw: -Math.PI / 2 }
       if ([...existing, ...result].some((q) => dist(m, q) < 1.65)) continue
       const saw = newSaw(0, m)
-      if (!fits(s, saw, m) || !sawSlots.every((slot) => {
-        const spot = station(m, slot)
-        return foothold(s, spot) && !loadInWay(s, spot, tune.radius)
-      })) continue
+      if (
+        !fits(s, saw, m) ||
+        !sawSlots.every((slot) => {
+          const spot = station(m, slot)
+          return foothold(s, spot) && !loadInWay(s, spot, tune.radius)
+        })
+      )
+        continue
       result.push(m)
       if (result.length === qty) return result
     }
