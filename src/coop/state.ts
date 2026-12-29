@@ -134,6 +134,8 @@ export type GameDoc = {
   version: 1
   // Wall time of the last coordinator check-in. Older rooms lack this hint.
   activeAt?: number
+  // Keep existing seat holds on their original wall-clock deadlines across a handoff.
+  reservedUntil?: Record<string, number>
   coordinator: string
   world: Shared
   stock: Counts<World['stock']>
@@ -176,6 +178,7 @@ export function createDoc(game: Shift, id: string, packageUrl?: string): GameDoc
     },
     version: 1,
     coordinator: id,
+    reservedUntil: {},
     world: plain(shared(s)),
     stock: counters(s.stock),
     cuts: [],

@@ -53,6 +53,8 @@ const server = createServer((req, res) => {
 server.listen(0, '127.0.0.1')
 await once(server, 'listening')
 const origin = 'http://127.0.0.1:' + server.address().port
+// Saved invites are available during lookup, before the worker joins.
+const joinedInvite = '#lobby:not([aria-busy]) ~ #room #invite'
 const sync = await relay(0)
 const gpu = process.env.GALLIUM_DRIVER === 'd3d12'
 // A fresh normal profile can check real install eligibility. Incognito cannot.
@@ -238,7 +240,7 @@ try {
       })
     }
     await page.goto(origin + path)
-    await page.locator('#invite').waitFor()
+    await page.locator(joinedInvite).waitFor()
     const stages = await page.evaluate(() => window.workerStages)
     assert.deepEqual(
       stages.map(([stage]) => stage),
@@ -306,7 +308,7 @@ try {
     await page.getByText(/You're offline/).waitFor()
     await context.setOffline(false)
     await page.getByRole('button', { name: 'Try again' }).click()
-    await page.locator('#invite').waitFor()
+    await page.locator(joinedInvite).waitFor()
     assert.equal(page.url(), invite)
     assert.deepEqual(errors, [])
     await page.close()
@@ -352,7 +354,7 @@ try {
   await page.goto(origin)
   await page.locator('#retry').click()
   await page.locator('#retry').click()
-  await page.locator('#invite').waitFor()
+  await page.locator(joinedInvite).waitFor()
   assert.deepEqual(await page.evaluate(() => window.workerStages), [
     'start',
     'stop',

@@ -1,3 +1,38 @@
+/* The controls and letter are usable before the first 3D frame. */
+body:has(#lobby) {
+  background:
+    radial-gradient(circle, #fffa 0.9px, transparent 1.6px) 0 0 / 127px 151px,
+    radial-gradient(circle, #d2ebff88 1px, transparent 2px) 48px 29px / 191px 123px,
+    radial-gradient(circle, #dcffff55 0.65px, transparent 1.5px) 17px 13px / 71px 97px,
+    radial-gradient(ellipse at 50% 115%, #6d9caf, #224856 48%, #071727);
+}
+main:has(#lobby[aria-busy]) #loading {
+  top: 35%;
+  background: none;
+  color: var(--ivory);
+}
+main:has(#lobby[aria-busy]) #loading::before,
+main:has(#lobby[aria-busy]) #loading::after,
+main:has(#lobby[aria-busy][hidden]) #loading {
+  display: none;
+}
+@media (max-width: 1024px), (max-height: 540px) {
+  main:has(#lobby[aria-busy]) #loading {
+    top: 0;
+    width: 100%;
+    padding: 0;
+    clip-path: none;
+    transform: translateX(-50%);
+  }
+  main:has(#lobby[aria-busy]) #loading label {
+    position: absolute;
+    clip-path: inset(50%);
+  }
+  main:has(#lobby[aria-busy]) #load-progress {
+    height: 3px;
+    border-radius: 0;
+  }
+}
 /* The plaques hold their positions while labels follow the local camera. */
 #lobby,
 #play {
@@ -198,6 +233,25 @@
   width: 100%;
   font-size: 1.06rem;
   padding: 0.48em 0.3em;
+}
+@media (prefers-reduced-motion: no-preference) {
+  #lobby[aria-busy] #ready:disabled::before {
+    content: '';
+    display: inline-block;
+    width: 0.75em;
+    height: 0.75em;
+    margin-right: 0.55em;
+    vertical-align: -0.08em;
+    border: 2px solid #fff3;
+    border-top-color: currentColor;
+    border-radius: 50%;
+    animation: joining 1s linear infinite;
+  }
+  @keyframes joining {
+    to {
+      transform: rotate(1turn);
+    }
+  }
 }
 .swatch {
   display: inline-block;

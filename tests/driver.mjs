@@ -165,7 +165,10 @@ export async function driver(
     if (autoplayPolicy)
       await Promise.all([page.waitForRequest('**/sound/*', { timeout: 27000 }), page.goto(link)])
     else await page.goto(link)
-    await page.waitForSelector('#invite:visible, #error:visible', { timeout: 27000 })
+    // The local lobby can share an existing invite before it owns a seat.
+    await page.waitForSelector('#lobby:not([aria-busy]) ~ #room #invite:visible, #error:visible', {
+      timeout: 27000,
+    })
     if (!refused) {
       if (await page.isVisible('#error')) throw Error(await page.textContent('#error'))
       await until(() => a.p?.connected, 5000, 'no snapshots')

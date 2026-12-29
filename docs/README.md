@@ -37,7 +37,9 @@ Phones and tablets show the [trailer](https://youtu.be/dSHm_2kt-Ys) without down
 
 The same link works throughout the game. Friends can drop in on a working shift, join a decision in Dream Upgrades, help in the siege or vote for a replay. Use **I** to copy it again. Orders, wildlife and Santa’s strength use the number of elves at dawn. They adapt next morning. At six occupied or reserved seats a visitor can wait and retry with the same link.
 
-When everyone has left, the first visitor can reopen the lobby with the same link and difficulty. Allow a few seconds to check for other elves. After a recent game the countdown gives your crew about 30 seconds to reconnect before clearing progress. Reload the original tab to reclaim your seat. If the relay can’t find the room, retry or choose **New Room**.
+The lobby opens while the yard loads and the game checks the room. You can open **Controls**, copy an existing invite or choose a difficulty. You can even confirm a solo start and cancel it while you wait. Those choices apply only if you open the lobby yourself. If your crew is already playing, you join their game.
+
+If nobody answers for five seconds and there’s a free seat, a new player can host a recent game and keep it going. Reload the original tab to reclaim your seat and belt. If all six seats are held, wait for one to open or choose **New Room**. Once a deserted game’s reconnect time runs out, the next crew gets a fresh lobby with the same link and difficulty.
 
 Choose **New Room** in the lobby, on the results screen or in **Controls** (**H**) for a separate invite. The other players stay in their room. A successful campaign join becomes your new default. Practice and failed joins leave it unchanged. On a different device, open the full invite once.
 
@@ -204,7 +206,7 @@ Clear every obligation by the final cutoff to earn **Vacation**. Any remaining s
 
 ### If someone loses connection
 
-The WebSocket adapter retries automatically. After roughly five seconds without presence updates, the coordinator releases the absent elf’s carried load and holds their belt and seat for 30 seconds. A same-tab reload can reclaim that seat. If the coordinator leaves, the lowest remaining active seat takes over. Live positions come from the last received updates. In-flight attacks and AI choices can change during handoff. The clock keeps running.
+The WebSocket adapter retries automatically. After roughly five seconds without presence updates, the coordinator releases the absent elf’s carried load and holds their belt and seat for 30 seconds. A same-tab reload can reclaim that seat. If the coordinator leaves, the lowest remaining active seat takes over. If everyone drops, a new visitor with a free seat can take over after five seconds of silence. The original host returns as a player. A handoff keeps the remaining reconnect time and the game clock keeps running. Live positions come from the last received updates. In-flight attacks and AI choices can change during handoff.
 
 After a solo defeat, click **Play again** to restart on day one in the same room at the same difficulty. If a friend joins you on the results screen, you both vote. Multiplayer replays need at least two connected players and everyone’s vote. To switch from a multiplayer game to a solo run, choose **New Room**.
 
@@ -271,11 +273,11 @@ Run `pnpm build` before these suites. They use Playwright Chromium, Xvfb, xauth 
 
 | Command | What it checks |
 | --- | --- |
-| `pnpm test:lobby` | Delay model downloads and room creation. Check the loading bar, lobby audio, invitation, ready cues and transition into day one |
+| `pnpm test:lobby` | Delay model downloads and room creation. Check the early lobby, controls, solo cancellation, difficulty, audio, invites and transition into day one |
 | `pnpm test:browser` | Real invite, opening delivery, contested parcel, audio, orbits and lift |
 | `pnpm test:relay` | Three players start, two join while a loose car lies at the roots. Follow the tagged car through a slap and recovery. Carry two logs directly to the mill and check that all five guides stay on after two deliveries |
 | `pnpm test:day-one` | Join before and after the goal. Check the team celebration, an extra of the wrong type, guidance through dusk and the one-time Workbench marker on day two |
-| `pnpm test:rooms` | Concurrent returns, active game protection, reconnect grace, saved rooms, New Room and practice isolation |
+| `pnpm test:rooms` | Concurrent arrivals, five-second takeovers, repeated host losses, reservation expiry, early lobby choices, saved rooms, New Room and practice isolation |
 | `pnpm test:controls` · `pnpm test:numpad` · `pnpm test:crew` · `pnpm test:graphics` | Pointer and keyboard, clipboard fallback, connection recovery, four and six seats, seventh refusal, invalid invite and software/WebGL fallback |
 | `pnpm test:gamepad` | A simulated standard gamepad in Chromium checks the input selector, menus, movement, co-op, archery, reconnection and practice. |
 | `pnpm test:mouse` | Dismiss station menus with mouse and keyboard, resume mouse look, recover from a denied capture, strike a wolf with an axe, pick and bow, then use clicks to chop and mine |
