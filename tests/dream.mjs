@@ -49,7 +49,13 @@ try {
     const expected = (
       tally.day === 5
         ? []
-        : [...[tally.award, tally.giftBonus].filter(Boolean), tally.made, tally.extra, tally.fancy]
+        : [
+            ...[tally.award, tally.giftBonus].filter(Boolean),
+            tally.made,
+            tally.extra,
+            tally.fancy,
+            ...[tally.bigPresentBonus].filter(Boolean),
+          ]
     )
       .concat(tally.earned)
       .map((n) => '+' + n)
@@ -83,7 +89,13 @@ try {
         const bank = a.page.locator('#tally .scoreline span').filter({ hasText: 'Banked to spend' })
         if (tally.day === 5) assert.equal(await bank.count(), 0)
         else assert.equal(await bank.locator('b').textContent(), String(tally.bank))
-        await fit(a, ['#tally .panel', '#tally .review', '#next-night'])
+        await fit(a, [
+          '#tally .panel',
+          '#tally .review',
+          '#next-night',
+          '#tally .shipment:first-child',
+          '#tally .shipment:last-child',
+        ])
       }),
     )
     await shot(red, prefix)
@@ -149,10 +161,10 @@ try {
   assert.equal(red.s.day, 3)
   await blue.page.setViewportSize({ width: 1440, height: 900 })
 
-  // Make-up, extra and fancy rewards are separate. One delivered fancy
-  // extra qualifies for both bonuses. Outstanding quantities remain visible.
+  // Pack two cars and both advanced toys. The final ribbon car also
+  // qualifies as an extra. Both bonus rows and the debt stay visible.
   t.change((s) => {
-    s.owned.push('ribbon')
+    s.owned.push('ribbon', 'bigPresent')
     s.orders = [
       { day: 2, kind: 'car', qty: 1, done: 0 },
       { day: 3, kind: 'car', qty: 4, done: 0 },
@@ -161,15 +173,17 @@ try {
       { day: 3, kind: 'console', qty: 1, done: 0 },
     ]
     s.made = 8
-    for (let i = 0; i < 6; ++i)
-      assert(stage(s, { kind: 'car', id: ++s.serial, wrap: i < 2 ? 'basic' : 'ribbon' }))
-    for (const kind of ['robot', 'console'])
-      assert(stage(s, { kind, id: ++s.serial, wrap: 'basic' }))
+    const box = ++s.serial
+    for (const kind of ['car', 'car', 'robot', 'console'])
+      assert(stage(s, { kind, id: ++s.serial }, box))
+    for (let i = 0; i < 4; ++i) assert(stage(s, { kind: 'car', id: ++s.serial, wrap: 'ribbon' }))
   })
   await bell('Dream Upgrades')
-  assert.equal(red.s.tally.earned, 16)
+  assert.equal(red.s.tally.earned, 30)
   assert.equal(red.s.tally.giftBonus, 3)
+  assert.equal(red.s.tally.bigPresentBonus, 14)
   await waitFor(red, '#tally .shipment', 'Robots & consoles')
+  await waitFor(red, '#tally .shipment', 'Big present · 3×')
   assert.equal(red.s.tally.makeup, 1)
   await waitFor(red, '[data-missing="bird"]', '2 birds')
   await shot(blue, 'dream-reduced')
@@ -189,7 +203,7 @@ try {
   await bell('Siege')
   await waitFor(red, '[data-missing="robot"]', '1 robot')
   await phase(d.crew, 'siege', tune.lastTally)
-  assert.equal(red.s.score, 20)
+  assert.equal(red.s.score, 34)
   assert.deepEqual(d.errors, [])
   report.network = d.network()
   await save('dream', report)
