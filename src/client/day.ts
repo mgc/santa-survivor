@@ -444,7 +444,7 @@ function sawCue(s: World, saw: Saw, now: number) {
   else cue = s.timber[work.site] ? 'Fell tree · 1/2' : 'Notch tree · 0/2'
   if (work.kind === 'tree' && work.patch.tool === 'saw')
     cue += ' · ' + (s.timber[work.site]?.strokes ?? 0) + '/' + redwoodStrokes
-  return [cue]
+  return [cue, 'Move left and right together']
 }
 
 function carryPrompt(s: World, p: Elf, q: Target, now: number) {

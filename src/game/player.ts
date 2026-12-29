@@ -1,6 +1,7 @@
 import { tune } from './rules.ts'
 import { wornHat, type World } from './world.ts'
 import { neutralAngle } from './bow.ts'
+import type { SawDirection } from './cannon-body.ts'
 import type { Swing } from './duel.ts'
 import { dist, type Vec } from './geometry.ts'
 import { doorstep, entry, indoors } from './interior.ts'
@@ -42,6 +43,7 @@ export type Elf = Vec & {
   activity?:
     | { at: number; kind: 'deliver' | 'work' | 'blocked' }
     | { at: number; kind: 'slap'; victim: string }
+    | { at: number; kind: 'saw'; site: string; direction: SawDirection }
   useAt: number
   useCue: 'handle' | 'wisp' | 'wrap' | 'door' | 'bite' | 'freeze' | 'cook' | null
   swingAt: number
