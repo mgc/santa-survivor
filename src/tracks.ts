@@ -5,6 +5,12 @@ import { blood } from './blood.ts'
 import { elevation, onBridge, onDeck } from './game/terrain.ts'
 import type { HorseMotion } from './game/horse.ts'
 import { ice, onIce } from './game/ice.ts'
+import { snowAngel } from './game/snow-angel.ts'
+import { spawn } from './game/yard.ts'
+import { angelArc, angelPose } from './stride.ts'
+
+const angelSize = 2.24
+
 // One fixed texture covers the valley. Pressure, displaced snow and blood use
 // separate channels with MAX blending so repeated crossings never dig deeper.
 export function tracks(renderer: T.WebGLRenderer, scene: T.Scene, step: (p: Elf) => void) {
@@ -22,21 +28,21 @@ export function tracks(renderer: T.WebGLRenderer, scene: T.Scene, step: (p: Elf)
       blendEquation: T.MaxEquation,
       blendSrc: T.OneFactor,
       blendDst: T.OneFactor,
-      vertexShader: `varying vec2 q; varying float hoof;
+      vertexShader: `varying vec2 q; varying float shape;
   void main(){
     q=position.xy*2.;
-    hoof=instanceMatrix[2][2];
+    shape=instanceMatrix[2][2];
     vec2 p=(instanceMatrix*vec4(position,1.)).xy;
     gl_Position=vec4((p-vec2(0.,-36.))/72.,0.,1.);
   }`,
-      fragmentShader: `varying vec2 q; varying float hoof;
+      fragmentShader: `varying vec2 q; varying float shape;
   void main(){
     float l=length(vec2(q.x*1.2,max(0.,abs(q.y)-.22)*1.38));
     l+=.03*sin(q.x*23.)*cos(q.y*27.);
     float tread=step(.53,fract((q.y+.25*abs(q.x))*6.));
     float heel=(1.-smoothstep(.41,.69,l))*(.85+.15*tread);
     float rim=exp(-26.*(l-.81)*(l-.81))*(.77+.22*sin(20.*q.y));
-    if(hoof>1.5){
+    if(shape>1.5){
       // Round toe, open heel, compacted centre and an outer lip of powder.
       float r=length(vec2(q.x,q.y-.015));
       float openHeel=smoothstep(.18,.48,q.y-abs(q.x)*.84);
@@ -48,9 +54,48 @@ export function tracks(renderer: T.WebGLRenderer, scene: T.Scene, step: (p: Elf)
     }),
     128,
   )
-  brush.frustumCulled = false
-  brush.count = 0
-  pass.add(brush)
+  // Sweeping away the surface reveals clean snow, including over a stain.
+  // Blend only within the silhouette so later footsteps and spills still land.
+  const sweeps = new T.InstancedMesh(
+    brush.geometry,
+    new T.ShaderMaterial({
+      depthTest: false,
+      depthWrite: false,
+      transparent: true,
+      vertexShader: brush.material.vertexShader,
+      fragmentShader: `varying vec2 q; varying float shape;
+  // Distance to a limb swept between two angles, in metres.
+  float fan(vec2 p, float start, float end, float reach){
+    float a=clamp(atan(p.y,p.x),start,end);
+    vec2 axis=vec2(cos(a),sin(a));
+    return length(p-axis*clamp(dot(p,axis),0.,reach));
+  }
+  void main(){
+    float sweep=shape;
+    vec2 p=vec2(abs(q.x),q.y)*${angelSize / 2};
+    vec2 shoulder=p-vec2(.178,-.352);
+    vec2 hip=p.yx-vec2(.021,.105);
+    float arm=mix(${angelArc.low},${angelArc.high},sweep);
+    float wing=fan(shoulder,arm,${angelArc.low},.573)-.108;
+    float skirt=fan(hip,0.,${angelArc.leg}*sweep,.692)-.123;
+    float head=length(p-vec2(0.,-.706))-.195;
+    float coat=length(vec2(p.x,p.y-clamp(p.y,-.412,.02)))-.161;
+    float d=min(min(wing,skirt),min(head,coat));
+    d+=.009*sin(43.*q.x+7.*q.y)*cos(51.*q.y);
+    // Shallow concentric furrows from cuffs and heels, with a powder lip.
+    float radius=wing<skirt ? length(shoulder) : length(hip);
+    float pressure=.91+.075*cos(53.*radius);
+    float hollow=(1.-smoothstep(-.047,.022,d))*pressure;
+    float rim=exp(-535.*(d-.052)*(d-.052));
+    gl_FragColor=vec4(hollow,rim,0.,1.-smoothstep(.05,.119,d));
+  }`,
+    }),
+    spawn.length,
+  )
+  sweeps.renderOrder = 1
+  brush.frustumCulled = sweeps.frustumCulled = false
+  brush.count = sweeps.count = 0
+  pass.add(brush, sweeps)
   const temp = new T.Object3D(),
     N = 200
   const positions = new Float32Array(N * 3),
@@ -73,14 +118,15 @@ export function tracks(renderer: T.WebGLRenderer, scene: T.Scene, step: (p: Elf)
   let next = 0
   const runners = new Map<number, { x: number; z: number }>()
   const landings = new Map<number, number>()
-  function mark(x: number, z: number, a: number, w: number, d: number, hoof = false) {
-    if (brush.count >= 128 || onDeck(x, z)) return
+  const angels = new Map<number, { at: number; pressed: number }>()
+  function mark(x: number, z: number, a: number, w: number, d: number, shape = 1, tool = brush) {
+    if (tool.count >= tool.instanceMatrix.count || onDeck(x, z)) return
     temp.position.set(x, z, 0)
-    // This is a 2D plane. Its unused third scale selects the hoof brush.
-    temp.scale.set(w, d, hoof ? 2 : 1)
+    // The unused third scale carries the boot/hoof selector or sweep progress.
+    temp.scale.set(w, d, shape)
     temp.rotation.z = a
     temp.updateMatrix()
-    brush.setMatrixAt(brush.count++, temp.matrix)
+    tool.setMatrixAt(tool.count++, temp.matrix)
   }
   function scatter(x: number, z: number, vx: number, vz: number, count: number) {
     const ground = elevation(x, z)
@@ -99,6 +145,29 @@ export function tracks(renderer: T.WebGLRenderer, scene: T.Scene, step: (p: Elf)
       life[i] = 0.19 + 0.22 * Math.random()
     }
   }
+  function stampAngel(p: Elf, now: number) {
+    const a = snowAngel(p, now)
+    if (!a || !p.connected) return
+    const last = angels.get(p.i)
+    const depth = last?.at === a.at ? last.pressed : 0
+    if (depth === 1) return
+    // Each stamp contains the entire outward sweep so even a late pose
+    // presses the full shape. Closing the arms never fills it back in.
+    const { pressed, arm, leg } = angelPose(now - a.at)
+    if (pressed <= depth || (pressed < 1 && pressed - depth < 0.05)) return
+    mark(a.x, a.z, a.face, angelSize, angelSize, pressed, sweeps)
+    angels.set(p.i, { at: a.at, pressed })
+    if (now - a.at > 1100) return
+    const c = Math.cos(a.face),
+      s = Math.sin(a.face)
+    const puff = (x: number, z: number) => {
+      scatter(a.x + x * c - z * s, a.z + x * s + z * c, 0, 0, 2)
+    }
+    for (const side of [-1, 1]) {
+      puff(side * (0.178 + 0.615 * Math.cos(arm)), -0.352 + 0.615 * Math.sin(arm))
+      puff(side * (0.105 + 0.71 * Math.sin(leg)), 0.021 + 0.71 * Math.cos(leg))
+    }
+  }
   function stamp(x: number, z: number, a: number, p: Elf, shoes: boolean) {
     if (p.y > 0.11 || p.on || p.slip || (p.sled && !p.pushing)) return
     if (onIce(x, z)) return scatter(x, z, p.vx, p.vz, 4)
@@ -110,8 +179,9 @@ export function tracks(renderer: T.WebGLRenderer, scene: T.Scene, step: (p: Elf)
     spray.reset()
     runners.clear()
     landings.clear()
+    angels.clear()
     life.fill(0)
-    brush.count = 0
+    brush.count = sweeps.count = 0
     if (renderer.getContext().isContextLost()) return
     const c = renderer.getClearColor(new T.Color()),
       a = renderer.getClearAlpha()
@@ -133,7 +203,7 @@ export function tracks(renderer: T.WebGLRenderer, scene: T.Scene, step: (p: Elf)
     },
     prepare() {
       spray.prepare()
-      brush.count = 1
+      brush.count = sweeps.count = 1
       const previous = renderer.getRenderTarget()
       try {
         renderer.setRenderTarget(field)
@@ -147,12 +217,13 @@ export function tracks(renderer: T.WebGLRenderer, scene: T.Scene, step: (p: Elf)
     hoof(x: number, z: number, m: HorseMotion) {
       if (onDeck(x, z) || onBridge(x, z)) return
       if (onIce(x, z)) return scatter(x, z, m.vx, m.vz, 4)
-      mark(x, z, m.yaw, 0.427, 0.49, true)
+      mark(x, z, m.yaw, 0.427, 0.49, 2)
       scatter(x, z, m.vx, m.vz, 6 + Math.round(Math.hypot(m.vx, m.vz) * 1.42))
     },
     update(s: World, now: number, dt: number) {
       const splash = spray.update(s.blood, now)
       for (const p of Object.values(s.players)) {
+        stampAngel(p, now)
         if (!p.slip || landings.get(p.i) === p.slip.at || now < p.slip.at + ice.landing) continue
         landings.set(p.i, p.slip.at)
         if (now - p.slip.at < ice.landing + 160) scatter(p.x, p.z, p.vx, p.vz, 27)
@@ -191,15 +262,16 @@ export function tracks(renderer: T.WebGLRenderer, scene: T.Scene, step: (p: Elf)
         for (let j = k; j < k + 3; j++) positions[j] += vel[j] * dt
       }
       g.attributes.position.needsUpdate = true
-      if (brush.count || splash) {
+      if (brush.count || sweeps.count || splash) {
         const ac = renderer.autoClear
         renderer.autoClear = false
         renderer.setRenderTarget(field)
         if (brush.count) brush.instanceMatrix.needsUpdate = true
+        if (sweeps.count) sweeps.instanceMatrix.needsUpdate = true
         renderer.render(pass, eye)
         renderer.setRenderTarget(null)
         renderer.autoClear = ac
-        brush.count = 0
+        brush.count = sweeps.count = 0
       }
     },
   }

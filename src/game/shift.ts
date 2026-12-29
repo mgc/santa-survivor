@@ -45,6 +45,7 @@ import { edit, commit, refundInvalidChoices } from './designs.ts'
 import { rulesFor } from './tuning.ts'
 import { isDifficulty, type Difficulty } from './difficulty.ts'
 import { walk } from './movement.ts'
+import { canMakeSnowAngel, snowAngel } from './snow-angel.ts'
 import { weapons } from './items.ts'
 import {
   continueFromLobby,
@@ -674,6 +675,14 @@ export class Shift {
       if (s.phase === 'waiting' || s.phase === 'snowflake' || ended(s)) {
         p.ready = !p.ready
         this.checkReady()
+      }
+      return
+    }
+    if (m.key === 'e' && !p.hp) {
+      if (canMakeSnowAngel(p, s) && !snowAngel(p, now)) {
+        if (s.phase === 'waiting') p.roaming = true
+        p.vx = p.vz = 0
+        p.activity = { kind: 'angel', at: now, x: p.x, z: p.z, face: p.face }
       }
       return
     }

@@ -42,6 +42,7 @@ export type Elf = Vec & {
   // Short-lived cues follow player motion and never affect an interaction timer.
   activity?:
     | { at: number; kind: 'deliver' | 'work' | 'blocked' }
+    | { at: number; kind: 'angel'; x: number; z: number; face: number }
     | { at: number; kind: 'slap'; victim: string }
     | { at: number; kind: 'saw'; site: string; direction: SawDirection }
   useAt: number

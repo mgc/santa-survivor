@@ -10,8 +10,9 @@ import { timberById, timberTarget, logRise } from './game/timber.ts'
 import { elevation, onDeck } from './game/terrain.ts'
 import { isAnimalDrop, isPlaceable, isToy } from './game/items.ts'
 import { spawnYaw, type Elf } from './game/player.ts'
+import { angelLinger, snowAngel } from './game/snow-angel.ts'
 import { LobbyFrame } from './lobby.ts'
-import type { World } from './game/world.ts'
+import { live, type World } from './game/world.ts'
 import { clear } from './game/movement.ts'
 import { slipPose } from './stride.ts'
 import { freezing, nearbyHole } from './game/ice.ts'
@@ -73,6 +74,7 @@ export class Follow {
   private passing = 0
   private harvesting = 0
   private placing = 0
+  private angel = 0
   private holdKit = 0
   orbit(yaw: number, pitch: number) {
     const view = this.camera.freeLook
@@ -101,7 +103,7 @@ export class Follow {
     this.counter = this.table = 0
     this.hauling = this.driving = this.crosswise = 0
     this.riding = this.towing = 0
-    this.passing = this.placing = this.holdKit = this.harvesting = 0
+    this.passing = this.placing = this.holdKit = this.harvesting = this.angel = 0
   }
   resize(w: number, h: number) {
     this.camera.aspect = w / h
@@ -116,13 +118,13 @@ export class Follow {
     people: Elf[] = [],
     santa?: Vec,
     state?: World,
-    immediateLobby = false,
+    reducedMotion = false,
   ) {
     const c = this.camera
     let { anchor: a, yaw } = this
     const view = c.freeLook
     if (!view.active && (view.yaw || view.pitch)) {
-      const decay = immediateLobby ? 0 : Math.exp(-dt * 14)
+      const decay = reducedMotion ? 0 : Math.exp(-dt * 14)
       view.yaw *= decay
       view.pitch *= decay
       if (Math.abs(view.yaw) + Math.abs(view.pitch) < 0.001) view.yaw = view.pitch = 0
@@ -178,7 +180,7 @@ export class Follow {
     let pull = 0
     if (state?.phase === 'waiting' && people.length) {
       const line = (this.lobby ??= new LobbyFrame())
-      line.update(people, dt, immediateLobby)
+      line.update(people, dt, reducedMotion)
       const x = line.x.value,
         z = line.z.value
       a.set(x, elevation(x, z), z)
@@ -463,7 +465,12 @@ export class Follow {
       -0.56,
       this.archery,
     )
-    const elevationAngle = this.pitch + view.pitch
+    // Look down over the wings and linger long enough to crawl clear.
+    // Keep the player's own aim and the shared lobby framing intact.
+    const angel = !reducedMotion && state && live(state) && snowAngel(p, state.now, angelLinger)
+    this.angel = MathUtils.damp(this.angel, angel ? 1 : 0, 4.2, dt)
+    const overhead = MathUtils.smoothstep(this.angel, 0, 1)
+    const elevationAngle = MathUtils.lerp(this.pitch + view.pitch, 1.055, overhead)
     const ordinary =
       Math.max(
         elevationAngle,
@@ -484,7 +491,7 @@ export class Follow {
       dz = Math.cos(yaw + arc)
     // Lift with the pullback so the low sun and roofline stay in frame.
     const reach = MathUtils.lerp(
-      this.reach + pull - this.harvesting * 1.29,
+      this.reach + pull - this.harvesting * 1.29 - 2.6 * overhead,
       4.85 - 1.15 * this.tension,
       this.archery,
     )
@@ -576,6 +583,7 @@ export class Follow {
     const tilt = clamp(
       Math.atan2(y - 0.75, away) -
         0.208 +
+        overhead * 0.128 +
         tight * 0.045 +
         Math.min(0.068, extra * 0.012) -
         battle * 0.111 * (1 - tight) +

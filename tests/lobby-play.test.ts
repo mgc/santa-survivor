@@ -114,6 +114,8 @@ test('Each lobby hit costs 5 HP. The twentieth knocks the elf down until both st
   assert(dist(start, b) > 0 && dist(start, b) < 0.5)
   g.step(g.s.now + tune.reviveHold + 1)
   assert(!a.revive && !b.hp)
+  press(1, 'e')
+  assert.equal(b.activity?.kind, 'angel')
   press(0, 'ready')
   for (const s of [g.s, doc.sync()]) {
     assert.equal(s.phase, 'working')

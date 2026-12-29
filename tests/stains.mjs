@@ -20,8 +20,10 @@ import {
   assert,
 } from './driver.mjs'
 import { hurt } from '../src/game/damage.ts'
+import { angelDuration } from '../src/game/snow-angel.ts'
 import { tune } from '../src/game/rules.ts'
 const game = await browserGame({ staged: true })
+const low = process.env.GRAPHICS_LOW === '1'
 const d = await driver(game)
 try {
   const [red, blue] = await d.pair()
@@ -55,7 +57,14 @@ try {
       const r = rgb[i],
         g = rgb[i + 1],
         b = rgb[i + 2]
-      if (r > 57 && g < 73 && b < 93 && r > 1.74 * g && r > 1.39 * b && b > 1.18 * g) count++
+      // Low graphics blends the smaller stain texture with pale snow.
+      // Measure red contrast there, excluding the elf's gold trim.
+      if (
+        low
+          ? r > b + 40 && b >= g
+          : r > 57 && g < 73 && b < 93 && r > 1.74 * g && r > 1.39 * b && b > 1.18 * g
+      )
+        count++
     }
     report.snow[name] = count
     console.log(name, count)
@@ -96,6 +105,20 @@ try {
   await blue.page.waitForSelector('#interrupted', { state: 'hidden', timeout: 10000 })
   blue.forcingLoss = false
   visible(await snow('restored'))
+  // Sweep the same patch. Blue should see fresh snow inside Red's print
+  // after Red moves away, with the splatter outside its wings still there.
+  await pose(red, 0, 8.22)
+  t.change((s, [p]) => hurt(s, p, p.hp, p, false))
+  await agree(d.crew, (a) => !a.s.players[red.id].hp)
+  await key(red, 'e')
+  await agree(d.crew, (a) => a.s.players[red.id].activity?.kind === 'angel')
+  const at = red.p.activity.at
+  await until(() => blue.s.now >= at + angelDuration)
+  t.change((s, [p]) => {
+    p.hp = tune.maxHealth
+  })
+  const swept = await snow('snow-angel')
+  assert(swept > clean + 120 && swept < mark - 300, 'the sweep should uncover fresh snow')
   const blueId = blue.p.id,
     deadline = red.s.deadline
   await key(blue, 'k')

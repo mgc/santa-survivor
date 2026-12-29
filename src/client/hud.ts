@@ -28,6 +28,7 @@ import { starLit } from '../game/orders.ts'
 import { presentCapacity } from '../game/cannon-body.ts'
 import { openingSize } from '../game/planner.ts'
 import type { Elf } from '../game/player.ts'
+import { canMakeSnowAngel } from '../game/snow-angel.ts'
 import { crownFor, ended, live, online, wornHat, type World } from '../game/world.ts'
 import { dayView } from './day.ts'
 import {
@@ -207,7 +208,11 @@ function lobbyView(send: Send, camera: Camera, speaking: ReadonlySet<string>) {
     txt(
       decision,
       !p.hp
-        ? keyHint('WASD to crawl · Full health at the start')
+        ? keyHint(
+            canMakeSnowAngel(p, s)
+              ? 'WASD to crawl · E for a snow angel'
+              : 'WASD to crawl · Full health at the start',
+          )
         : !p.roaming
           ? keyHint('WASD to play in the snow · F to slap')
           : layout === 'Controller'

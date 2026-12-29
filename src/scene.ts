@@ -24,6 +24,8 @@ import { spawn } from './game/yard.ts'
 import { crownFor, live, projectiles, type World } from './game/world.ts'
 import type { Guide } from './client/guide.ts'
 import { freezing, nearbyHole } from './game/ice.ts'
+import { dist } from './game/geometry.ts'
+import { angelLinger, snowAngel } from './game/snow-angel.ts'
 import type { Elf } from './game/player.ts'
 import { elevation } from './game/terrain.ts'
 import { Models } from './models.ts'
@@ -333,10 +335,12 @@ export async function build(
       props.finish()
       m.shadows.render(renderer)
       if (!low) m.mirror.render(renderer, camera)
-      // The fractured rim marks this rescue. Keep the HUD direction
-      // without covering the ice and water in the gold objective glow.
-      const iceRescue = guide?.playerId && freezing(s, guide.playerId)
-      ring(now, live(s) && !iceRescue ? guide : undefined)
+      // Both the fractured rim and the angel mark the rescue spot. Keep
+      // the HUD direction without washing them out in the gold glow.
+      const rescue = guide?.playerId && s.players[guide.playerId]
+      const angel = rescue && snowAngel(rescue, now, angelLinger)
+      const marked = rescue && (freezing(s, rescue.id) || (angel && dist(rescue, angel) < 1.6))
+      ring(now, live(s) && !marked ? guide : undefined)
       return scene
     },
   }

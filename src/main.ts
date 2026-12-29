@@ -720,7 +720,8 @@ function actionDown(code: string, source: 'key' | 'pad') {
   if (hud.key(code, state)) return true
   if (hud.modal || !state || keys.has(code)) return false
   if (state.phase === 'waiting') {
-    if (!/^(Key[WASDFC]|Space)$/.test(code) || !playInSnow()) return false
+    const angel = code === 'KeyE' && !prediction.local.hp
+    if ((!angel && !/^(Key[WASDFC]|Space)$/.test(code)) || !playInSnow()) return false
   } else if (!live(state)) return false
   if (code === 'KeyZ') return startFreeLook(source)
   if (code.startsWith('Shift') && combatNear(state, prediction.local)) {
@@ -955,10 +956,12 @@ function pollController(s: World, dt: number, time: number) {
     // buttons. Return A to jumping as soon as the player moves.
     const moving = pad.move.x || pad.move.y
     const slap = pad.pressed.includes('RB') || pad.pressed.includes('RT')
+    const angel = !prediction.local.hp && pad.pressed.includes('X')
     const main = el('main')
-    if ((moving || slap) && playInSnow()) padMenu.clear()
+    if ((moving || slap || angel) && playInSnow()) padMenu.clear()
     if (prediction.local.roaming) {
       padMove = pad.move
+      if (angel) press({ key: 'e' })
       if (slap) press({ key: 'f' })
       if (pad.pressed.includes('Y')) el('#ready').click()
       if (!padMenu.active(main) && !pad.pressed.some((b) => ['←', '↑', '↓', '→'].includes(b))) {
