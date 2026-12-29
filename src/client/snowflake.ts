@@ -24,8 +24,8 @@ const positions: Record<Design, [number, number]> = {
   basic: [0, 104],
   fancy: [-54, 179],
   ribbon: [54, 179],
-  bag: [-51, 263],
-  bigPresent: [51, 263],
+  bag: [-103, 263],
+  bigPresent: [103, 263],
   wooden: [0, 104],
   mechanical: [-54, 179],
   electronic: [-103, 263],
@@ -61,6 +61,7 @@ function position(family: Family, x: number, r: number) {
   return '--x:' + left.toFixed(2) + '%;left:var(--x);top:' + top.toFixed(2) + '%'
 }
 function filigree() {
+  const innerRib = (side: number) => `L${side * 62} -210L${side * 85} -246`
   let crystals = ''
   for (let i = 0; i < 6; i++) {
     const tip = '<path d="M0 -324L-8 -295L0 -278L8 -295ZM0 -281V-318" />'
@@ -76,7 +77,7 @@ function filigree() {
       return (
         '<g transform="scale(' +
         (m ? -1 : 1) +
-        ' 1)"><path d="M0 -105L54 -179L118 -287M0 -155L62 -210L85 -246" fill="none" stroke-width="2.5"/>' +
+        ` 1)"><path d="M0 -105L54 -179L118 -287M0 -155${innerRib(1)}" fill="none" stroke-width="2.5"/>` +
         twigs +
         '<g transform="translate(54 -179) rotate(27)">' +
         twigs.substring(0, twigs.indexOf('<g transform="translate(0 -128)')) +
@@ -98,8 +99,9 @@ function filigree() {
       const parent = requires.find((id) => designs[id].family === family)
       const [px, py] = parent ? positions[parent] : [0, 0]
       const [x, y] = positions[k]
-      // The short arms share a little more stem before the second fork.
-      const bend = y === 210 ? 'V-155' : family === 'Wrapping' && y === 263 ? 'V-206' : ''
+      // Both outer Wrapping upgrades follow the inner rib from Basic paper.
+      const wrappingTip = k === 'bag' || k === 'bigPresent'
+      const bend = wrappingTip ? 'V-155' + innerRib(Math.sign(x)) : y === 210 ? 'V-155' : ''
       const path = `M${px} ${-py}${bend}L${x} ${-y}`
       return `<path data-line="${k}" transform="rotate(${arms.indexOf(family) * 60})" d="${path}"/>`
     })

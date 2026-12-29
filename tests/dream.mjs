@@ -142,6 +142,18 @@ try {
     await waitFor(a, '[data-node="walk"].unaffordable .pin-state', '4')
     await a.page.locator('[data-node="sled"].locked .i-lock').waitFor()
     await a.page.locator('[data-node="mechanical"].locked .i-lock').waitFor()
+    // Check the permanent snowflake artwork independently of the purchase highlights.
+    for (const id of ['bag', 'bigPresent']) {
+      const aligned = await a.page.locator(`[data-node="${id}"]`).evaluate((node) => {
+        const { x, y, width, height } = node.getBoundingClientRect()
+        const center = new DOMPoint(x + width / 2, y + height / 2)
+        const ribs = document.querySelectorAll('.tendrils path:not([data-line])')
+        return Array.from(ribs).some((path) =>
+          path.isPointInStroke(center.matrixTransform(path.getScreenCTM().inverse())),
+        )
+      })
+      assert(aligned, id + ' is centered on a snowflake branch')
+    }
     assert.equal(await a.page.locator('#rates').count(), 0)
     assert.doesNotMatch(await a.page.innerText('#night-go'), /Anyone can undo|reset ready votes/)
     await waitFor(a, '#night-go', 'Ready for dawn')
