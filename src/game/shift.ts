@@ -1,15 +1,9 @@
 import { duskDuration, defaultDays, isCampaignDays, shiftDuration, type CampaignDays } from './campaign.ts'
 import { indoors } from './interior.ts'
-import { carried, newCannon, seatCrew } from './cannon-body.ts'
-import {
-  letGo,
-  moveLoad,
-  parkPresents,
-  requestCannon,
-  requestPresent,
-  resetLoads,
-  settleLoads,
-} from './cannon.ts'
+import { carried, isSaw, newCannon, seatCrew } from './cannon-body.ts'
+import { requestCannon, requestPresent, settleLoads } from './cannon.ts'
+import { letGo, moveLoad, parkPresents, resetLoads } from './carry.ts'
+import { requestSaw } from './saw.ts'
 import { advanceCannonball } from './cannon-fire.ts'
 import {
   bufferTime,
@@ -37,7 +31,7 @@ import {
   cancel,
   craft,
   delayJobs,
-  settlePresentCrafts,
+  settleLoadCrafts,
   pauseJobs,
   finishJobs,
   fold,
@@ -491,7 +485,7 @@ export class Shift {
       this.sweptAt = now
     }
     if (this.coordinator && (s.phase !== 'working' || now < s.deadline)) {
-      settlePresentCrafts(s)
+      settleLoadCrafts(s)
       settleLoads(s)
     }
     if (this.coordinator) advanceArrows(s, this.arrowTimes)
@@ -706,7 +700,6 @@ export class Shift {
   }
   private action(p: Elf, u: Pad, m: Action): string | undefined {
     const s = this.s
-    const c = carried(s, p.id)
     if (s.horse?.requests[p.id]?.action === 'tame') return
     if (m.key === 'e' && m.horseUse) {
       const q = target(p, s)
@@ -718,14 +711,17 @@ export class Shift {
         return requestHorse(s, p, 'spur', this.coordinator)
       if (m.key === 'push' || m.key === 'ride' || m.key === 'lift') return
     }
-    if (c && 'toys' in c) {
-      if (m.key === 'x' || m.key === 'e')
-        return requestPresent(s, p, c, m.key === 'x' ? 'lower' : 'leave', this.coordinator)
-      return
-    }
-    if (c) {
-      if (m.key === 'x') return requestCannon(s, p, 'lower', this.coordinator)
-      if (m.key === 'e') return requestCannon(s, p, 'leave', this.coordinator)
+    const load = carried(s, p.id)
+    if (load) {
+      if (m.key === 'x' || m.key === 'e') {
+        const action = m.key === 'x' ? 'lower' : 'leave'
+        if ('toys' in load) return requestPresent(s, p, load, action, this.coordinator)
+        return isSaw(load)
+          ? requestSaw(s, load, p, action, this.coordinator)
+          : requestCannon(s, p, action, this.coordinator)
+      }
+      if (isSaw(load) && m.key === 'click' && (m.id === undefined || m.id === load.id))
+        return requestSaw(s, load, p, 'stroke', this.coordinator, m.choice)
       return
     }
     if (s.presentCrafts[p.id] || Object.values(s.presents).some((box) => box.requests[p.id])) return
@@ -870,15 +866,12 @@ export class Shift {
       if (p.drawing) trackCrow(s, p)
     }
     if (waiting) return
-    if (s.cannon) {
-      if (this.coordinator) moveLoad(s, s.cannon, this.pads)
-      seatCrew(s)
+    if (this.coordinator) {
+      if (s.cannon) moveLoad(s, s.cannon, this.pads)
+      for (const id in s.presents) moveLoad(s, s.presents[id], this.pads)
+      for (const id in s.saws) moveLoad(s, s.saws[id], this.pads)
     }
-    for (const k in s.presents) {
-      const box = s.presents[k]
-      if (this.coordinator) moveLoad(s, box, this.pads)
-      seatCrew(s, box)
-    }
+    seatCrew(s)
     if (s.horse) {
       if (this.coordinator) {
         const thrown = moveHorse(s, this.pads, this.hoofprints)

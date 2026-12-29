@@ -14,7 +14,9 @@ import { recovery, melee, combatNear, guarding } from '../game/duel.ts'
 import { squareThreats } from '../game/combat.ts'
 import { gatePackSize } from '../game/difficulty.ts'
 import { flightTime } from '../game/drops.ts'
-import { carried, liftWindow, presentCapacity } from '../game/cannon-body.ts'
+import { carried, isSaw, liftWindow, presentCapacity, type Load, type Saw } from '../game/cannon-body.ts'
+import { sawDelay, sawWindow, sawWork } from '../game/saw.ts'
+import { isRedwood, redwoodStrokes } from '../game/timber.ts'
 import { MathUtils, Vector3 } from 'three'
 import type { ChaseCamera } from '../camera.ts'
 import { crownFlight } from '../crown.ts'
@@ -393,9 +395,51 @@ function directions(
   )
 }
 
+function sawCue(s: World, saw: Saw, p: Elf, now: number) {
+  const age = saw.stroke ? now - saw.stroke.at : Infinity
+  const trunk = saw.stroke && s.timber[saw.stroke.site]
+  if (trunk?.fall && (trunk.strokes ? !trunk.fall.settled : age < 1800))
+    return [
+      trunk.strokes ? 'Timber! · ' + trunk.strokes + '/' + redwoodStrokes : 'Timber!',
+      key('WASD', 'Move clear'),
+    ]
+  const work = sawWork(s, saw)
+  if (!work && trunk?.strokes && trunk.fall?.settled && age < 14500 && s.patches[trunk.fall.site])
+    return [
+      'Redwood · ' + s.patches[trunk.fall.site] + ' wood · Saw or axe',
+      key('WASD', 'Carry to the log'),
+    ]
+  if (!work)
+    return [
+      saw.motion.blocked ? 'Blocked · Turn together' : 'Carrying saw',
+      key('WASD', 'Carry to a tree'),
+    ]
+  const waiting = saw.waiting?.site === work.site ? saw.waiting : undefined
+  const elapsed = waiting ? now - waiting.at : Infinity
+  let cue: string
+  if (age < sawDelay) cue = '<em class="positive">In sync!</em>' + bar(age / sawDelay)
+  else if (waiting && elapsed <= sawWindow)
+    cue = (waiting.by === p.id ? 'Waiting for partner' : 'Tap now!') + bar(1 - elapsed / sawWindow)
+  else if (saw.requests[p.id]?.action === 'stroke') cue = 'Waiting for partner'
+  else if (elapsed < 1400) cue = 'Missed · Try again'
+  else if (work.kind === 'mill') cue = 'Help the mill'
+  else if (work.kind === 'trim') cue = 'Cut sticks'
+  else if (work.kind === 'log')
+    cue = isRedwood(work.patch) ? 'Redwood log · ' + s.patches[work.patch.id] + ' wood' : 'Cut log'
+  else if (work.patch.tool === 'saw') cue = 'Fen redwood'
+  else cue = s.timber[work.site] ? 'Fell tree · 1/2' : 'Notch tree · 0/2'
+  if (work.kind === 'tree' && work.patch.tool === 'saw')
+    cue += ' · ' + (s.timber[work.site]?.strokes ?? 0) + '/' + redwoodStrokes
+  const tap =
+    layout === 'Controller'
+      ? key('C', 'Tap together')
+      : key('Click', 'or') + ' ' + key('C', 'together')
+  return [cue, tap]
+}
+
 function carryPrompt(s: World, p: Elf, q: Target, now: number) {
   const box = q.present?.box
-  const c = box ?? s.cannon!,
+  const c = box ?? q.saw ?? s.cannon!,
     m = c.motion
   const hands = Object.keys(c.grips)
     .filter((id) => s.players[id])
@@ -438,6 +482,10 @@ function carryPrompt(s: World, p: Elf, q: Target, now: number) {
     const risk = Math.max(
       ...hands.map((id) => (m.pulls[id]?.iceSteps ?? 0) / iceStepLimit(s, s.players[id])),
     )
+    if (isSaw(c) && !strain && !risk) {
+      const [cue, action] = sawCue(s, c, p, now)
+      return card(cue, action, key('X', 'Set down'))
+    }
     let cue = 'Carrying'
     if (box)
       cue =
@@ -446,7 +494,7 @@ function carryPrompt(s: World, p: Elf, q: Target, now: number) {
           : 'Set down to pack 4 toys'
     if (risk > 0) cue = s.owned.includes('shoes') ? 'Thin ice!' : 'Slipping!'
     if (m.blocked) cue = 'Blocked'
-    if (strain) cue = box ? 'Pull together!' : 'Ropes straining!'
+    if (strain) cue = box || q.saw ? 'Pull together!' : 'Ropes straining!'
     const arrows = !strain
       ? ''
       : hands
@@ -473,12 +521,18 @@ function carryPrompt(s: World, p: Elf, q: Target, now: number) {
     return card(
       (strain ? '<span class="tugs">' + arrows + '</span>' : '') +
         cue +
-        (box ? '' : ' · ' + hands.length + '/6') +
+        (box ? '' : ' · ' + hands.length + (q.saw ? '/2' : '/6')) +
         (strain ? bar(m.tension) : risk > 0 ? bar(risk) : ''),
       box ? key('WASD', 'Move together') : key('E', 'Let go'),
       key('X', 'Set down'),
     )
   }
+  if (isSaw(c))
+    return card(
+      icon('saw') + ' Two-handled saw',
+      key('E', hands.length ? 'Lift now!' : 'Lift together'),
+      'One elf per handle',
+    )
   const lift =
     q.cannon!.slot >= 0
       ? key('E', hands.length ? 'Grab rope' : 'Lift together')
@@ -548,7 +602,7 @@ function prompt(s: World, p: Elf, q: Target, paper: Finish, now: number, freeLoo
       '</div>'
     )
   }
-  if (q.cannon || q.present) return carryPrompt(s, p, q, now)
+  if (q.cannon || q.present || q.saw) return carryPrompt(s, p, q, now)
   if (q.kind === 'drink') {
     const key = q.blocked ? '' : `<kbd>${keyName('E')}</kbd>`
     const sip = p.drinkAt && p.drinkAt === q.fountain?.fireAt && now - p.drinkAt < 1500
@@ -636,6 +690,16 @@ function prompt(s: World, p: Elf, q: Target, paper: Finish, now: number, freeLoo
       return '<span>Pinecone · ' + n + ' elves<small>' + hint + '</small></span>'
     }
   }
+  if (q.patch?.tool === 'saw')
+    return (
+      '<span>' +
+      q.label +
+      ' · ' +
+      remaining(s, q.patch) +
+      ' wood<small>' +
+      q.blocked +
+      '</small></span>'
+    )
   if (q.patch?.tool && !q.blocked) {
     if (!toolSite(p, q))
       return q.patch.tool === 'axe'
@@ -965,6 +1029,18 @@ export function dayView(camera: ChaseCamera, paper: { readonly current: Finish }
       const d = dist(s.cannon.motion, p)
       if (d > 3.8 && d < 21) tag(s.cannon.motion, 3.02, icon('cannon') + ' Cannon')
     }
+    if (!load && !indoors(p))
+      for (const id in s.saws) {
+        const saw = s.saws[id]
+        if (saw.liftedAt !== null) continue
+        const d = dist(saw.motion, p)
+        if (d > 2.8 && d < 20)
+          tag(
+            saw.motion,
+            1.1,
+            icon('saw') + (Object.keys(saw.grips).length ? ' Lift now!' : ' Two-handled saw'),
+          )
+      }
     const h = s.horse
     if (h && h.tamedAt !== null && !p.horse && !indoors(p)) {
       const d = dist(p, h.motion)
@@ -1086,18 +1162,17 @@ export function dayView(camera: ChaseCamera, paper: { readonly current: Finish }
         ? rescuer.name + ' is freeing you'
         : 'Trapped · Free in ' + (Math.ceil((p.trap!.until - s.now) / 100) / 10).toFixed(1) + 's'
     else if (p.hp) {
-      const box = Object.values(s.presents).find(
-        (b) => b.landing?.crew.includes(p.id) && s.now - b.landing.at < 2450,
-      )
-      const drop = box?.landing ?? s.cannon?.landing
-      if (drop && drop.crew.includes(p.id) && s.now - drop.at < 2450 && drop.cause !== 'set') {
-        const name = box ? 'Present' : 'Cannon'
+      const recent = (c: Load) => c.landing?.crew.includes(p.id) && s.now - c.landing.at < 2450
+      const dropped = Object.values(s.saws).find(recent) ?? Object.values(s.presents).find(recent) ?? s.cannon
+      const drop = dropped?.landing
+      if (dropped && drop && recent(dropped) && drop.cause !== 'set') {
+        const name = isSaw(dropped) ? 'Saw' : 'toys' in dropped ? 'Present' : 'Cannon'
         if (drop.cause === 'split') alert = name + ' dropped · Too much tension'
         else if (drop.cause === 'ice') alert = name + ' dropped · Slipped on ice'
-        else
-          alert = box
-            ? 'Lift from opposite sides within 1 second'
-            : '2 or more elves needed to carry the cannon'
+        else if (isSaw(dropped)) alert = 'Lift both saw handles together within 1 second'
+        else alert = 'toys' in dropped
+          ? 'Lift from opposite sides within 1 second'
+          : '2 or more elves needed to carry the cannon'
       } else alert = threat(s, p)
     } else if (rescuer) alert = rescuer.name + (cold ? ' is pulling you out' : ' is reviving you')
     else if (waiting)
@@ -1244,7 +1319,7 @@ export function dayView(camera: ChaseCamera, paper: { readonly current: Finish }
       const bottom = atFeet.y + innerHeight * 0.117
       const y = bottom < innerHeight * 0.88 ? bottom : above.y - 24
       put(tip, clamp(atFeet.x, innerWidth * 0.23, innerWidth * 0.77), y)
-    } else if (q?.cannon || q?.present) put(tip, innerWidth * 0.5, innerHeight * 0.85)
+    } else if (q?.cannon || q?.present || q?.saw) put(tip, innerWidth * 0.5, innerHeight * 0.85)
     else if (
       (q?.sled && (p.sled || q.kind === 'horse')) ||
       p.horse ||

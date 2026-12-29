@@ -38,14 +38,16 @@ export function solid(b: Obstacle, s?: World) {
   return b.site !== 'bench' || !s || hasBench(s)
 }
 
-export function free(p: Vec, r: number, s?: World) {
+export function free(p: Vec, r: number, s?: World, through?: string) {
   const bounds = indoors(p) ? floor : limits
   return (
     p.x > bounds.left + r &&
     p.x < bounds.right - r &&
     p.z > bounds.north + r &&
     p.z < bounds.south - r &&
-    nearby(p.x, p.z, r).every((b) => !solid(b, s) || gap(p, b) > r) &&
+    nearby(p.x, p.z, r).every(
+      (b) => (through && b.site === through) || !solid(b, s) || gap(p, b) > r,
+    ) &&
     !s?.defenses.some((b) => isBarrier(b) && barrierGap(p, b) <= r)
   )
 }

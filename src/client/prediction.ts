@@ -1,5 +1,5 @@
 import { MathUtils } from 'three'
-import { carried, seatCrew, type Mount } from '../game/cannon-body.ts'
+import { carried, seatCrew, type Load, type Mount } from '../game/cannon-body.ts'
 import { diff, dist } from '../game/geometry.ts'
 import { dodging } from '../game/duel.ts'
 import { driver } from '../game/hauling.ts'
@@ -39,8 +39,7 @@ export class Prediction {
   private world?: World
   private now = 0
   private runnerLag = 0
-  private load?: Mount
-  private boxes = new Map<number, Mount>()
+  private loads = new Map<number, Mount & { revision: number }>()
   private horse?: Mount
   private people: Elf[] = []
   constructor(me: Elf) {
@@ -58,8 +57,7 @@ export class Prediction {
     this.pending.length = 0
     this.remotes.clear()
     this.people = []
-    this.load = undefined
-    this.boxes.clear()
+    this.loads.clear()
     this.horse = undefined
     this.world = undefined
   }
@@ -68,8 +66,8 @@ export class Prediction {
     const fresh = !this.world || this.world.round !== s.round
     this.world = s
     if (fresh) {
-      this.load = this.horse = undefined
-      this.boxes.clear()
+      this.loads.clear()
+      this.horse = undefined
     }
     this.now = s.now
     const others = Object.values(s.players).filter((p) => p.connected && p.id !== me.id)
@@ -117,18 +115,17 @@ export class Prediction {
     if (this.world !== s) return s
     if (this.horse && s.horse)
       s = { ...s, horse: { ...s.horse, motion: { ...s.horse.motion, ...this.horse } } }
-    if (this.load && s.cannon)
-      s = {
-        ...s,
-        cannon: { ...s.cannon, motion: { ...s.cannon.motion, ...this.load } },
+    if (this.loads.size) {
+      const pose = <T extends Load>(c: T, key: number) => {
+        const v = this.loads.get(key)
+        if (!v || v.revision !== c.revision) return c
+        return { ...c, motion: { ...c.motion, x: v.x, z: v.z, yaw: v.yaw } }
       }
-    if (this.boxes.size) {
       const presents = { ...s.presents }
-      for (const [id, pose] of this.boxes) {
-        const b = presents[id]
-        if (b) presents[id] = { ...b, motion: { ...b.motion, ...pose } }
-      }
-      s = { ...s, presents }
+      for (const key in presents) presents[key] = pose(presents[key], presents[key].id)
+      const saws = { ...s.saws }
+      for (const key in saws) saws[key] = pose(saws[key], saws[key].id)
+      s = { ...s, presents, saws, cannon: s.cannon && pose(s.cannon, 0) }
     }
     const id = this.local.sled
     if (!id || !live(s)) return s
@@ -167,29 +164,31 @@ export class Prediction {
     }
     // One interpolated frame drives the bed, rope pivots, boots and camera.
     // Never smooth two ends of a rigid load independently on a sharp turn.
-    const follow = (m: Mount, prev = m) => {
+    const carry = (id: number, c: Load | null) => {
+      if (!c || !Object.keys(c.grips).length) {
+        this.loads.delete(id)
+        return
+      }
+      const m = c.motion
+      const last = this.loads.get(id)
+      const prev = last?.revision === c.revision ? last : m
       const f = dist(m, prev) > 2 ? 1 : walking
-      return {
+      this.loads.set(id, {
+        revision: c.revision,
         x: MathUtils.lerp(prev.x, m.x, f),
         z: MathUtils.lerp(prev.z, m.z, f),
         yaw: prev.yaw + diff(m.yaw, prev.yaw) * f,
-      }
+      })
     }
-    const c = s.cannon
-    this.load = c && Object.keys(c.grips).length ? follow(c.motion, this.load) : undefined
-    for (const id of this.boxes.keys()) if (!s.presents[id]) this.boxes.delete(id)
-    for (const k in s.presents) {
-      const b = s.presents[k]
-      if (Object.keys(b.grips).length) this.boxes.set(b.id, follow(b.motion, this.boxes.get(b.id)))
-      else this.boxes.delete(b.id)
-    }
-    if (this.load || this.boxes.size) {
-      const view = {
-        ...this.drivingView(s),
-        players: Object.fromEntries(this.people.map((p) => [p.id, p])),
-      }
-      if (this.load) seatCrew(view)
-      for (const id of this.boxes.keys()) seatCrew(view, view.presents[id])
+    // Item serials are unique across tools and presents. Retire the
+    // smoothed pose when a full present disappears under the tree.
+    for (const id of this.loads.keys()) if (id && !s.presents[id] && !s.saws[id]) this.loads.delete(id)
+    carry(0, s.cannon)
+    for (const key in s.presents) carry(s.presents[key].id, s.presents[key])
+    for (const key in s.saws) carry(s.saws[key].id, s.saws[key])
+    if (this.loads.size) {
+      const view = this.drivingView(s)
+      seatCrew({ ...view, players: Object.fromEntries(this.people.map((p) => [p.id, p])) })
     }
     if (s.horse) {
       const m = s.horse.motion

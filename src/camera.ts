@@ -1,5 +1,5 @@
 import { indoors, loftScale, loftX, porchDoor } from './game/interior.ts'
-import { carried } from './game/cannon-body.ts'
+import { isSaw, carried } from './game/cannon-body.ts'
 import { saddleDrop } from './game/horse.ts'
 import { hitchedSled } from './game/tow.ts'
 import { draw, bowHeight, maxAngle } from './game/bow.ts'
@@ -147,10 +147,17 @@ export class Follow {
     // over the bed so the handle arc doesn't swing the camera out wide.
     // Keep a failed one-elf heave in the normal side view. The camera
     // only pulls back once the crew actually lifts the timbers.
-    const rig = p.id ? carried(state, p.id) : undefined
-    const load = rig?.liftedAt !== null ? rig : undefined
+    const load = p.id ? carried(state, p.id) : undefined
+    const carrying = load && load.liftedAt !== null ? load : undefined
+    // The blade passes through the trunk. Keep the boom centred on the
+    // cut instead of pushing the camera into the tree with the saw.
+    const cut =
+      carrying && isSaw(carrying) && carrying.stroke?.release
+        ? timberById.get(carrying.stroke.site)
+        : undefined
     const focus =
-      load?.motion ||
+      cut ||
+      carrying?.motion ||
       (p.horse && state?.horse?.motion) ||
       (p.sled && state?.sleds.find((v) => v.id === p.sled)) ||
       p
@@ -198,7 +205,7 @@ export class Follow {
       : 0
     // Only two elves flank a present. Keep the tree above the bow in
     // their forward view, while still lifting over it on a sideways turn.
-    const haul = load ? ('toys' in load ? 0.23 : 1.31) : Number(!!p.sled)
+    const haul = carrying ? (isSaw(carrying) ? 0.72 : 'toys' in carrying ? 0.23 : 1.31) : Number(!!p.sled)
     this.hauling += (haul - this.hauling) * (1 - Math.exp(-dt * 6.64))
     // Keep the wide framing of the sled, but allow a glance up to the horizon.
     this.driving += ((view.active ? 0 : haul) - this.driving) * (1 - Math.exp(-dt * 6.64))
@@ -207,9 +214,20 @@ export class Follow {
     this.riding += (Number(!!p.horse) - this.riding) * (1 - Math.exp(-dt * 7.6))
     // When pulling across the barrel, ease above the iron so the
     // carrier on the far rope stays visible without rotating the view.
-    const across = load
-      ? MathUtils.smoothstep(Math.abs(Math.sin(yaw - load.motion.yaw)), 0.19, 0.79)
+    let across = carrying
+      ? MathUtils.smoothstep(Math.abs(Math.sin(yaw - carrying.motion.yaw)), 0.19, 0.79)
       : 0
+    if (carrying && isSaw(carrying)) {
+      // Look over the workshop eaves in the lane. Once clear, a saw is
+      // low enough to see both elves while keeping the trunk in view.
+      const fromDeck = Math.max(
+        deck.left - a.x,
+        a.x - deck.right,
+        deck.north - a.z,
+        a.z - deck.south,
+      )
+      across *= MathUtils.lerp(1, 0.29, MathUtils.smoothstep(fromDeck, 4, 8))
+    }
     this.crosswise += (across - this.crosswise) * (1 - Math.exp(-dt * 5.4))
     const alongHorse =
       p.horse && state?.horse
@@ -307,6 +325,12 @@ export class Follow {
         for (const b of state.barrels)
           if (!b.carrier && Math.hypot(b.x - p.x, b.z - p.z) < 3 && clear(p, b, undefined, state))
             shoulder(b, 1.84, 3)
+      // Reveal the blade beyond the elf's coat at the near handle.
+      if (state && !p.sled)
+        for (const id in state.saws) {
+          const saw = state.saws[id]
+          if (saw.liftedAt === null) shoulder(saw.motion, 2.04, 3.25)
+        }
       for (const q of people) {
         if (
           q.id === p.id ||
@@ -336,7 +360,7 @@ export class Follow {
       extra < 0.011
     ) {
       // See into the open box past the brim of the packing elf's hat.
-      if (!rig && (!p.hand || isToy(p.hand)))
+      if (!load && (!p.hand || isToy(p.hand)))
         for (const id in state.presents) shoulder(state.presents[id].motion, 2.15, 3.3)
       // Keep the exposed water visible past the hat, even after a rescue.
       const hole = nearbyHole(state, p)
@@ -362,6 +386,17 @@ export class Follow {
     // The pointed cap otherwise hides the wedge at normal axe range.
     // Ease over one shoulder while aiming, then follow the tipping crown.
     let logging = 0
+    // When the redwood tips towards the lens, ease round the stump so
+    // both cutters and the landing stay visible past the falling trunk.
+    if (state && carrying && isSaw(carrying) && carrying.stroke) {
+      const tree = state.timber[carrying.stroke.site]
+      const fall = tree?.fall
+      if (tree?.strokes && fall && state.now < fall.impact + 160) {
+        const turn = diff(fall.yaw + Math.PI, yaw)
+        const side = Math.abs(this.passing) > 0.05 ? Math.sign(this.passing) : turn > 0 ? -1 : 1
+        pass = side * (1 - MathUtils.smoothstep(Math.abs(turn), 0.12, 0.87))
+      }
+    }
     if (state && p.hp && p.hand?.kind === 'axe' && !p.sled && !p.on && !p.y && !pass) {
       // Query standing trees from the local obstacle bin. After the split
       // the player can be many metres from the stump, beside the log.
@@ -460,7 +495,7 @@ export class Follow {
       for (const b of nearby(q.x, q.z)) {
         if (Math.abs(b.x - q.x) > b.w + maxClearance || Math.abs(b.z - q.z) > b.d + maxClearance)
           continue
-        if (b.site && state?.timber[b.site]?.fall) continue
+        if (b.site && (b.site === cut?.id || state?.timber[b.site]?.fall)) continue
         const station = b.site === 'wrap' || b.site === 'chest'
         const ore = b.site?.startsWith('ore')
         if ((b.h < 1.8 && !station && !ore) || b.site === 'post' || b.site?.startsWith('forest'))

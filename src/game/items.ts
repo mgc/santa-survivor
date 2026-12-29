@@ -71,7 +71,7 @@ export const gearNames: Record<Gear | KitchenSupply | Food | 'recorder', string>
   recorder: 'Recorder',
   axe: 'Axe',
   pickaxe: 'Pickaxe',
-  saw: 'Saw',
+  saw: 'Two-handled saw',
   scissors: 'Scissors',
   screwdriver: 'Screwdriver',
   iron: 'Soldering iron',

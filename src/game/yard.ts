@@ -61,7 +61,7 @@ export type Patch = Vec & {
   trunk?: Vec // overhanging branch on an existing spruce
   high?: number // number of supporting elves needed for this bough
   radius?: number
-  tool?: 'axe' | 'pickaxe'
+  tool?: 'axe' | 'pickaxe' | 'saw'
 }
 export const patches: Patch[] = [
   { ...wood, id: 'wood', item: 'wood', starter: true, capacity: 26 },
@@ -114,9 +114,10 @@ add('ice', 12, [
   [42, -53.8],
   [56, -32.8],
 ])
+const oakYield = 16
 add(
   'wood',
-  16,
+  oakYield,
   [
     [-2.9, -30],
     [-23, -39],
@@ -365,7 +366,7 @@ for (const [id, x, z] of [
   ['wood12', 39.3, -78.5],
   ['wood13', 44.9, -82.9],
 ] as const) {
-  patches.push({ id, x, z, item: 'wood', capacity: 16, tool: 'axe' })
+  patches.push({ id, x, z, item: 'wood', capacity: oakYield, tool: 'axe' })
   obstacles.push(circle(x, z, 0.68, 8, id))
 }
 
@@ -484,6 +485,23 @@ for (const tree of birchTrees) {
   smallTrees.set(tree.id, tree)
 }
 export const riverSeed = seed
+
+// Use existing clearings on the ridge above Wisp Fen. Append these after
+// the seeded stands and boughs so older valleys keep their tree IDs.
+export const redwoodMultiplier = 4
+export const redwoods = [
+  { id: 'redwood0', x: 59.75, z: -70.75, heightScale: 1.38 },
+  { id: 'redwood1', x: 47.75, z: -80, heightScale: 1.49 },
+  { id: 'redwood2', x: 55, z: -92.5, heightScale: 1.62 },
+].map((tree) => ({
+  ...tree,
+  item: 'wood' as const,
+  capacity: oakYield * redwoodMultiplier,
+  tool: 'saw' as const,
+  radius: 1.06,
+}))
+patches.push(...redwoods)
+for (const p of redwoods) obstacles.push(circle(p.x, p.z, p.radius, 14 * p.heightScale, p.id))
 
 // One prefiltered array per 8-metre cell. The bounding boxes extend six
 // metres past each cell, so a circle or short ray needs no extra allocation.

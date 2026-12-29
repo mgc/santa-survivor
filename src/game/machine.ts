@@ -1,5 +1,5 @@
 import { presentSpots, spawnPresent } from './big-present.ts'
-import { carried } from './cannon-body.ts'
+import { carried, loadInWay, newSaw, sawSlots, station, type Mount } from './cannon-body.ts'
 import { atCounter, kitchen } from './interior.ts'
 import {
   ingredientIds,
@@ -20,7 +20,8 @@ import {
   type Stock,
   type Finish,
 } from './items.ts'
-import { recipes, benchIds, crafts, meals, type Cost } from './recipes.ts'
+import { benchIds, recipes, crafts, meals, type Cost } from './recipes.ts'
+import { fits, foothold } from './carry.ts'
 import { latestPaper } from './designs.ts'
 import { markUse, type Elf } from './player.ts'
 import type { World } from './world.ts'
@@ -28,7 +29,7 @@ import { tune } from './rules.ts'
 import { above } from './hauling.ts'
 import { aiming, clear } from './movement.ts'
 import { clearLanding, landing, preparePickup, spawnBarrel, takeBarrel } from './drops.ts'
-import { bench, mill, wrap } from './yard.ts'
+import { bench, deck, mill, wrap } from './yard.ts'
 import { dist } from './geometry.ts'
 
 export type Job = { id: number; kind: Product; qty: number; owner?: string }
@@ -229,6 +230,26 @@ export function cancel(s: World, id?: number) {
   s.mill.queue.splice(i, 1)
 }
 
+// Leave the steel outside the porch, clear of the other stations. Check
+// both ends before paying for the batch, including the elves' footing.
+function sawSpots(s: World, qty: number) {
+  const result: Mount[] = []
+  const existing = Object.values(s.saws).map((saw) => saw.motion)
+  for (let row = 0; row < 3; row++) {
+    for (const dx of [0, -1, 1, -2, 2, -3, 3, -4, 4]) {
+      const m = { x: bench.x + dx * 1.68, z: deck.south + 2.15 + 4.4 * row, yaw: -Math.PI / 2 }
+      if ([...existing, ...result].some((q) => dist(m, q) < 1.65)) continue
+      const saw = newSaw(0, m)
+      if (!fits(s, saw, m) || !sawSlots.every((slot) => {
+        const spot = station(m, slot)
+        return foothold(s, spot) && !loadInWay(s, spot, tune.radius)
+      })) continue
+      result.push(m)
+      if (result.length === qty) return result
+    }
+  }
+}
+
 export function craft(
   s: World,
   p: Elf,
@@ -258,17 +279,25 @@ export function craft(
     if (kind !== 'wood' && !s.owned.includes(kind)) return 'Design not learned'
     const { stock, carriers } = stationSupplies(s, 'bench', p)
     if (!covers(stock, crafts[kind], qty)) return 'Need ' + shortage(stock, crafts[kind], qty)
-    if (kind === 'bigPresent') {
-      if (s.phase !== 'working' || s.now >= s.deadline) return 'Collection is closed'
-      const spots = presentSpots(s, qty)
+    if (kind === 'bigPresent' || kind === 'saw') {
+      if (kind === 'bigPresent' && (s.phase !== 'working' || s.now >= s.deadline))
+        return 'Collection is closed'
+      const spots = kind === 'saw' ? sawSpots(s, qty) : presentSpots(s, qty)
       if (!spots) return 'Clear space outside the Workbench'
-      // Allocate ground space and spend the pooled sticks on a single peer.
+      // Both recipes use the same patch of snow. Allocate the space
+      // and spend the ingredients on one peer, even for simultaneous taps.
       if (!coordinator) {
-        s.presentCrafts[p.id] ??= { at: s.now, round: s.round, qty }
+        s.presentCrafts[p.id] ??= { at: s.now, round: s.round, qty, kind }
         return
       }
       spend(s, crafts[kind], carriers, qty)
-      for (const spot of spots) spawnPresent(s, spot)
+      for (const spot of spots) {
+        if (kind === 'bigPresent') spawnPresent(s, spot)
+        else {
+          const saw = newSaw(++s.serial, spot)
+          s.saws[saw.id] = saw
+        }
+      }
       markUse(p, s.now, 'handle')
       return
     }
@@ -294,7 +323,7 @@ export function craft(
   markUse(p, s.now, isFood(kind) ? (cold ? 'freeze' : 'cook') : 'handle')
 }
 
-export function settlePresentCrafts(s: World) {
+export function settleLoadCrafts(s: World) {
   for (const id in s.presentCrafts) {
     const request = s.presentCrafts[id],
       p = s.players[id]
@@ -306,7 +335,7 @@ export function settlePresentCrafts(s: World) {
       !carried(s, id) &&
       atStation(s, p, 'bench')
     )
-      craft(s, p, 'bigPresent', request.qty)
+      craft(s, p, request.kind === 'saw' ? 'saw' : 'bigPresent', request.qty)
   }
 }
 
@@ -394,6 +423,7 @@ export function finishJobs(s: World, through: number) {
       (!p.hand || p.hand.kind === 'scissors') &&
       !p.sled &&
       !p.horse &&
+      !carried(s, p.id) &&
       !p.on &&
       !above(s, p) &&
       dist(p, wrap) <= tune.reach.wrap &&
@@ -425,6 +455,13 @@ export function assist(p: Elf, s: World) {
   )
     return 'Snip faster'
 }
+export function boostMill(s: World, id: number | undefined, gain: number) {
+  const j = s.mill.running
+  if (!j || j.id !== id || (j.lastBoost && s.now - j.lastBoost < tune.clickDelay)) return false
+  j.lastBoost = s.now
+  j.finish = Math.max(s.now, j.finish - gain)
+  return true
+}
 export function boost(s: World, p: Elf, id?: number, coordinator = true) {
   if (!assist(p, s) || (p.boostAt && s.now - p.boostAt < tune.clickDelay)) return
   if (p.hand?.kind === 'scissors') {
@@ -436,12 +473,7 @@ export function boost(s: World, p: Elf, id?: number, coordinator = true) {
       return
     s.fold.lastBoost = s.now
     s.fold.finish = Math.max(s.now, s.fold.finish - 510)
-  } else {
-    const j = s.mill.running
-    if (!j || j.id !== id || (j.lastBoost && s.now - j.lastBoost < tune.clickDelay)) return
-    j.lastBoost = s.now
-    j.finish = Math.max(s.now, j.finish - tune.clickGain)
-  }
+  } else if (!boostMill(s, id, tune.clickGain)) return
   p.boostAt = s.now
   // Guests publish the shortened deadline. A second call to finishJobs
   // could append this serial twice or spend the next batch twice.

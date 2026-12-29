@@ -12,6 +12,7 @@ import { blastPreview, thrownItems } from './blast.ts'
 import { assault } from './coal.ts'
 import { powder } from './powder.ts'
 import { cannonView } from './cannon-view.ts'
+import { sawView } from './saw-view.ts'
 import { horseView } from './horse-view.ts'
 import { hitchedSled } from './game/tow.ts'
 import { visibility } from './visibility.ts'
@@ -77,6 +78,7 @@ export async function build(
   const inFlight = thrownItems(scene, m)
   const powderFX = powder(scene)
   const cannon = cannonView(scene, m, assaultFX.spill)
+  const saws = sawView(scene, m)
   const horse = horseView(scene, m, trail.hoof, fx.hoof)
   const endings = finales(scene, m, [environment.treeLight, assaultFX.spill])
   const loft = cabin(m)
@@ -278,6 +280,7 @@ export async function build(
       // The attack resets the shared light each frame before the cannon
       // can use it for a muzzle flash.
       cannon.update(s, me, now, dt, camera.position)
+      saws.update(s, me, now, dt)
       m.flashEnergy.value.copy(assaultFX.spill.color).multiplyScalar(assaultFX.spill.intensity)
       const danger = boss && Math.hypot(me.x - boss.x, me.z - boss.z) < 12.58
       avatars.forEach((a, i) => {
@@ -319,7 +322,7 @@ export async function build(
             ? s.flashes.findLast((f) => f.spread && f.at === p.fireAt && f.victimId === p.id)?.spread
             : undefined,
           !cinema ? nearbyHole(s, p) : null,
-          !cinema ? (props.grip(p.id) ?? cannon.grip(s, p)) : undefined,
+          !cinema ? (props.grip(p.id) ?? cannon.grip(s, p) ?? saws.grip(p)) : undefined,
         )
         rig.face?.apply(perform[p.i](s, p, actors, now))
         rig.wear(crownFor(s, p), cinema ? Infinity : now)

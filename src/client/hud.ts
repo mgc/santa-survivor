@@ -545,6 +545,11 @@ export function createHud(
           boxes.some((b) => b.toys.some((toy) => toy.id === packed.id))
         )
           toast(itemName(packed) + ' packed in the big present')
+        for (const id in s.saws)
+          if (!previous.saws[id]) {
+            toast('Two-handled saw ready · On the snow in front of the Workbench')
+            break
+          }
         if (crownFor(s, p) && !crownFor(previous, p)) toast('The bear’s crown is yours!')
         if (before?.hp === 0 && p.hp > 0) toast('Revived · Half health')
         if (before && p.jamAt > before.jamAt && p.hp > before.hp)

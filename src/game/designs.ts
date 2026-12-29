@@ -87,7 +87,13 @@ export const designs: Record<Design, Plan> = {
     'Mine one piece of ore per swing at Split Crown. Pick it up with E.',
     'axe',
   ),
-  saw: bench('Tools', 'saw', 3, 'Click or press C to help with wooden toys.', 'axe'),
+  saw: bench(
+    'Tools',
+    'saw',
+    3,
+    'Lift with a friend. Tap C together to cut redwoods above Wisp Fen or speed up wooden toys.',
+    'axe',
+  ),
   scissors: bench(
     'Tools',
     'scissors',

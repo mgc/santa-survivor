@@ -1,6 +1,14 @@
 import { isCampaignDays } from '../game/campaign.ts'
 import { Counter } from '@automerge/automerge'
-import { fallWithCannon, newCannon, resting, seatCrew, type Load } from '../game/cannon-body.ts'
+import {
+  fallWithLoad,
+  isSaw,
+  carried,
+  newCannon,
+  resting,
+  seatCrew,
+  type Load,
+} from '../game/cannon-body.ts'
 import { ingredientIds, type Ingredient } from '../game/items.ts'
 import { continueFromLobby, newElf, pin, stopAt, type Elf } from '../game/player.ts'
 import { icePose, type IceHole } from '../game/ice.ts'
@@ -86,6 +94,7 @@ function shared(s: World) {
     horse,
     cannon,
     presents,
+    saws,
     barrels,
     deadline,
     orders,
@@ -106,6 +115,7 @@ function shared(s: World) {
     ...fields,
     cannon: cannon && parkedLoad(cannon),
     presents: Object.fromEntries(Object.values(presents).map((box) => [box.id, parkedLoad(box)])),
+    saws: Object.fromEntries(Object.values(saws).map((c) => [c.id, parkedLoad(c)])),
     horse: horse && parkedHorse(horse),
     deadline: s.drill ? 0 : deadline,
     orders: lines,
@@ -397,12 +407,14 @@ export class Projection {
         doc.world.cannon = next.cannon
         doc.world.presents = next.presents
         doc.world.presentCrafts = next.presentCrafts
+        doc.world.saws = next.saws
         doc.world.horse = next.horse
       })
       this.previous.arrows = next.arrows
       this.previous.cannon = next.cannon
       this.previous.presents = next.presents
       this.previous.presentCrafts = next.presentCrafts
+      this.previous.saws = next.saws
       this.previous.horse = next.horse
     }
     // A practice retry reuses the branch IDs. Give the new flock its
@@ -568,14 +580,27 @@ export class Projection {
       if ((freshCrew || !prev) && w.trial) positionForPractice(p, w.trial.kind)
       // Poses normally belong to their seat. Apply each shared landing
       // once. A new trap or knockdown takes priority over an old rescue.
-      if (s.cannon?.grips[p.id] && !w.cannon?.grips[p.id]) p.iceSteps = 0
+      const previousLoad = carried(s, p.id)
+      if (previousLoad) {
+        const next = isSaw(previousLoad)
+          ? w.saws?.[previousLoad.id]
+          : 'toys' in previousLoad
+            ? w.presents?.[previousLoad.id]
+            : w.cannon
+        if (!next?.grips[p.id]) p.iceSteps = 0
+      }
       if (!reset && w.cannon && w.cannon.revision !== s.cannon?.revision)
-        fallWithCannon(s, p, w.cannon.landing)
-      for (const box of Object.values(s.presents))
-        if (box.grips[p.id] && !w.presents?.[box.id]?.grips[p.id]) p.iceSteps = 0
-      for (const box of Object.values(w.presents ?? {}))
-        if (!reset && box.revision !== s.presents[box.id]?.revision)
-          fallWithCannon(s, p, box.landing)
+        fallWithLoad(s, p, w.cannon.landing)
+      if (!reset)
+        for (const key in w.saws) {
+          const saw = w.saws[key]
+          if (saw.revision !== s.saws[saw.id]?.revision) fallWithLoad(s, p, saw.landing)
+        }
+      if (!reset)
+        for (const key in w.presents) {
+          const box = w.presents[key]
+          if (box.revision !== s.presents[box.id]?.revision) fallWithLoad(s, p, box.landing)
+        }
       const spot = icePose(w, q)
       if (spot && (first || spot.at !== icePose(s, p)?.at)) stopAt(p, spot)
       if (q.knock && p.knock?.id !== q.knock.id)
@@ -646,6 +671,15 @@ export class Projection {
               : resting(w.cannon.parked),
         }
       : null
+    const saws: World['saws'] = {}
+    for (const id in w.saws) {
+      const saw = w.saws[id],
+        old = s.saws[saw.id]
+      saws[saw.id] = {
+        ...saw,
+        motion: !reset && old?.revision === saw.revision ? old.motion : resting(saw.parked),
+      }
+    }
     const presents: World['presents'] = {}
     for (const box of Object.values(w.presents ?? {})) {
       const prev = s.presents[box.id]
@@ -671,6 +705,7 @@ export class Projection {
       now,
       parked,
       cannon,
+      saws,
       horse,
       presents,
       presentCrafts: w.presentCrafts ?? {},
@@ -703,7 +738,7 @@ export class Projection {
       else excess.add(id)
     }
     s.patches = { ...w.patches, ...counts }
-    // Rooms created before the extra Timber Run trees lack their initial stock.
+    // Older rooms lack initial stock for the extra oaks and Fen redwoods.
     for (const p of patches) if (p.item === 'wood' && p.tool) s.patches[p.id] ??= p.capacity
     this.excessDrops = []
     // An animal, its meat and the finished meal share one serial. The same
@@ -775,7 +810,6 @@ export class Projection {
     syncStacks(s)
     syncBarrels(s)
     seatCrew(s)
-    for (const box of Object.values(presents)) seatCrew(s, box)
     game.resumeCalendar(doc.calendar.frozenAt, doc.calendar.waveAt)
     this.remember(game)
     if (w.cannon === undefined && game.coordinator && !s.drill && s.phase !== 'waiting')
@@ -809,6 +843,7 @@ export class Projection {
     if (!w.presents) this.previous.presents = w.presents
     if (!w.presentCrafts) this.previous.presentCrafts = w.presentCrafts
     if (!w.timber) this.previous.timber = w.timber
+    if (!w.saws) this.previous.saws = w.saws
     if (!w.crowns) this.previous.crowns = w.crowns
     if (!w.axeStrokes) this.previous.axeStrokes = w.axeStrokes
     this.previous.patches = w.patches

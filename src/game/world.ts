@@ -1,7 +1,7 @@
 import { defaultDays, type CampaignDays } from './campaign.ts'
 import type { Arrow } from './bow.ts'
 import type { Horse } from './horse.ts'
-import type { BigPresent, Cannon } from './cannon-body.ts'
+import type { BigPresent, Cannon, Saw } from './cannon-body.ts'
 import type { Spread } from './shotgun.ts'
 import type { AxeStroke, Timber } from './timber.ts'
 import type { Vec } from './geometry.ts'
@@ -290,7 +290,9 @@ export type World = {
   horse: Horse | null
   cannon: Cannon | null
   presents: Record<number, BigPresent>
-  presentCrafts: Record<string, { at: number; round: number; qty: number }>
+  // Keep the existing document key. Older orders are all big presents.
+  presentCrafts: Record<string, { at: number; round: number; qty: number; kind?: 'bigPresent' | 'saw' }>
+  saws: Record<number, Saw>
   enemies: Enemy[]
   crowns: Record<number, Crown>
   corpses: (Corpse | FallenCrow)[]
@@ -347,6 +349,7 @@ export function newWorld(round = 0, difficulty: Difficulty = 'easy', days: Campa
     cannon: null,
     presents: {},
     presentCrafts: {},
+    saws: {},
     enemies: [],
     crowns: {},
     corpses: [],
