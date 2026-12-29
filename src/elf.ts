@@ -10,7 +10,7 @@ import { cocoaMug } from './fountain.ts'
 import type { Handhold } from './cannon-view.ts'
 import { forInstances } from './scene-draw.ts'
 import { bladeTrail } from './blade.ts'
-import { swings, guarding, guardTime, dodgeTime } from './game/duel.ts'
+import { swings, guarding, guardTime, dodgeTime, quickBlade } from './game/duel.ts'
 import { snowballWindup, throwWindup } from './game/damage.ts'
 import { rackDelay, type Spread } from './game/shotgun.ts'
 import * as T from 'three'
@@ -107,7 +107,11 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
     style === 'original' ? null : buildFace(torso, cap.mesh, m.smooth, index, style === 'light')
   const skull = face?.head ?? m.make('Head' + index, torso)
   const head = face?.neck ?? skull
-  const wear = crownMount(m, face?.face ?? head, cap.mesh)
+  const mount = crownMount(m, face?.face ?? head, cap.mesh)
+  let hat = cap.mesh
+  function wear(...args: Parameters<typeof mount>) {
+    hat = mount(...args)
+  }
   const cape = cloth(m.make('Cape' + index, torso, 0, 0, 0, 1, m.wool), false)
   let color = index
   let revision = 0
@@ -179,6 +183,9 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
       return revision
     },
     garments: [cap, cape],
+    get hat() {
+      return hat
+    },
     // Rigid pieces that move with the two deforming garments in the ice.
     reflection: [
       coat,
@@ -368,15 +375,15 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
       // Hold the contact pose only on a confirmed hit, then release the
       // shoulders through the swing. The feet and room keep moving.
       const age = elapsed - (attackPose?.hit ? clamp(elapsed - contact, 0, cfg.stop) : 0)
-      const sword = attackPose?.kind === 'sword'
+      const chopping = attackPose?.carcass !== undefined
       const side = attackPose?.combo === 2 ? -1 : 1
-      const wide = sword || attackPose?.kind === 'cane'
+      const wide = !chopping && (attackPose?.kind === 'sword' || quickBlade(attackPose?.kind))
       const loadUp = smooth(age, -14, contact * 0.56) * (1 - smooth(age, contact * 0.56, contact))
       const drive =
         smooth(age, contact * 0.54, contact) * (1 - smooth(age, contact + 47, cfg.lock + 80))
       const across =
         smooth(age, contact - 36, contact + 78) * (1 - smooth(age, contact + 83, cfg.lock + 80))
-      const weight = (attackPose?.combo === 3 ? 1.18 : 1) * drive
+      const weight = (chopping ? 1.65 : attackPose?.combo === 3 ? 1.18 : 1) * drive
       const attack = attackPose
         ? drive
         : throwing
@@ -695,6 +702,10 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
           load.rotation.x += (wide ? 0.2 : 0.72) * loadUp - 0.59 * across - 0.46 * guard
           load.rotation.y += side * (wide ? 1.02 : 0.32) * (across - loadUp)
           load.rotation.z += side * (wide ? -0.92 : -0.27) * loadUp + 0.62 * guard
+          if (chopping) {
+            load.position.y -= 0.29 * drive
+            load.rotation.x -= 0.71 * drive
+          }
         }
         if (throwable && toss < 0) {
           load.position.lerp(new V(0.51, 1.42, 0.24), pull)

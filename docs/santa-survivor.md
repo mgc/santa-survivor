@@ -102,7 +102,11 @@ Press **W** to reach the red counter under the copper lamp. Press **E** to open 
 | Bearrito | 1 block of bear meat and 1 berry | Carry up to 8 materials for 60 seconds. When strength expires, the first 4 stay in hand and the rest drop nearby. |
 | Hand Jam | 1 wisp and 1 berry | Restore half your maximum health, up to 100. You keep the jam if you’re already at full health. |
 
-Wolves and bears each drop one block of their own meat. The elf who lands the killing blow on a bear wears its crown through the rest of the game, including after revivals and overnight. Pick it up with **E** and carry it to the counter or store it in the shared chest. Pick up a snowball at the pile between the cabin and the west fence. The cook can use meat and snowballs from their hand or belt, a helper’s hand at the counter or the chest shelf. After a hotdog, jump with **Space** and press **E** at the top of the jump to pick a low pinecone.
+Face a fallen wolf or bear and click or press **C** with an axe or sword. One chop yields one block of meat and one bone. Anyone can harvest the carcass. Press **E** to pick up the meat and carry it to the counter or store it in the shared chest. Pick up a snowball at the pile between the cabin and the west fence. The cook can use meat and snowballs from their hand or belt, a helper’s hand at the counter or the chest shelf. After a hotdog, jump with **Space** and press **E** at the top of the jump to pick a low pinecone.
+
+At the Workbench, craft a bone into a **bone knife** from the start of the game. The bench can use bones in your hand or belt, a nearby helper’s hand or the shared chest.
+
+Chopping a wolf also produces a **wolfskin hat**. Press **E** to put it on. Pick up a dead crow the same way to wear a **fancy crow hat**. Finishing a bear earns its crown immediately. Each new hat replaces the previous one, leaves both hands and belt alone and stays on through revivals and overnight.
 
 The kitchen charges a whole batch of up to 20 servings together. The first serving goes into your hand if it is free after payment. Pick up remaining servings from the floor. Food fits in belt slots, the chest and sleds. Drop a serving with **X** or let a teammate take it with **R**. With food equipped, press **E** when the prompt says **Eat**. Different bonuses can run together. For timed bonuses, eating the same food again resets its timer.
 
@@ -304,6 +308,7 @@ Follow the lines from the center of the snowflake. Each node opens the next choi
 | Screwdriver | 6 | Axe and Mechanical toys | 1 wood + 1 ore |
 | Soldering iron | 6 | Saw and Electronic toys | 2 ore + 1 stone |
 | Sled | 2 | Walk faster | 3 wood + 1 stick |
+| Bone knife | Starting | — | 1 bone |
 | Sharpened candy cane | 1 | — | 1 stick + 1 berry |
 | Sword | 12 | Sharpened candy cane and Pickaxe | 1 wood + 1 ore |
 | Bow | 10 | Sharpened candy cane | 2 sticks + 1 wood |
@@ -337,7 +342,7 @@ Read the eyes, shoulders, jaws and raised weapons. Bites, tin guard swings and c
 
 | Threat | When and where | Easy behavior |
 |---|---|---|
-| Three crows | 80% chance each morning on days 2–4 at Timber Run | Approach the roost and the flock rises, caws and dives. Each hit costs 15 health. Cut sharply, jump, dodge, guard or leave the ridge. A bow or shotgun can bring down a perched or flying crow. Fallen birds stay in the snow until dawn. |
+| Three crows | 80% chance each morning on days 2–4 at Timber Run | Approach the roost and the flock rises, caws and dives. Each hit costs 15 health. Cut sharply, jump, dodge, guard or leave the ridge. A bow or shotgun can bring down a perched or flying crow. Pick up a landed bird before dawn to wear it as a hat. |
 | Wolf | Dusk every day, with more hunters for larger crews and two extra from day three, sometimes paired | 92 health. A 36-damage bite can down an elf in three hits. A wounded wolf can follow a miss with a faster bite. |
 | Bear | The ridge encounter has a 40% bear chance, rising to 80% from day four onward. A second hunting area has a bear from day two. | 144 health. Look for the crooked gold paper crown. Bites deal 52 damage and wind up faster at half health. |
 | Tin guard | Siege, including reinforcements | 48 health. A raised arm gives 0.48 seconds’ warning before a 24-damage swing. |
@@ -345,7 +350,7 @@ Read the eyes, shoulders, jaws and raised weapons. Bites, tin guard swings and c
 ### Fighting back
 
 - **Mittens** can finish an enemy. Nine hits kill a fresh wolf. A solo elf has little room for mistakes. Two elves hitting a wolf or guard less than 0.52 seconds apart interrupt it. A slap deals just two damage to a bear.
-- **Axe and pickaxe** double as deliberate melee weapons. The **candy cane** trades damage for speed and knockback. It repeats every 0.42 seconds, faster than mittens at 0.54. The **sword** cleaves and finishes a three-hit combo with a heavier blow. A slightly early tap can queue one follow-up.
+- **Axe and pickaxe** double as deliberate melee weapons. The **candy cane** and **bone knife** trade damage for speed and knockback. Both repeat every 0.42 seconds, faster than mittens at 0.54. The **sword** cleaves and finishes a three-hit combo with a heavier blow. A slightly early tap can queue one follow-up.
 - **Right-click** with a melee weapon near danger to guard for 0.9 seconds. Face a ground attacker. Guard just before contact to parry and open a counterattack. A later impact into an existing guard deals reduced damage. An overhead guard can deflect a crow from any direction.
 - **Shift** dodges along the movement direction or backwards from rest. Dodge and guard require nearby danger and footing on the ground. Watch for the next attack during recovery.
 - **Bow** shots follow the sight and drop with distance. Hold left mouse or **C** to draw, then release to fire. The gold ring marks full power after 1.5 seconds. A short draw is slower and hits more softly. Right-click to lower the bow. Arrows stay in the snow or your target for 30 seconds. The **shotgun** hits a short spread. A **grenade** is single-use, arcs toward the preview and bursts into fire and fragments on landing. Cover matters. Weapons and blasts can wound friends. Watch for the amber warning when aiming through a teammate.
@@ -373,7 +378,7 @@ When all connected elves choose **Play again**, the crew returns to the same roo
 
 ### Combat practice
 
-Practice is a separate solo or shared room. Pick a wolf, bear, guard, crow flock or Santa. Each player chooses an axe, sword, candy cane, mittens, bow, shotgun, grenade or pickaxe. Select encounters with the arrows, gear with **1–8**, start or retry with **Enter** and return to the menu with **R**. Retries keep everyone’s selection.
+Practice is a separate solo or shared room. Pick a wolf, bear, guard, crow flock or Santa. Each player chooses an axe, sword, candy cane, mittens, bow, shotgun, grenade, pickaxe or bone knife. Select encounters with the arrows, gear with **1–9**, start or retry with **Enter** and return to the menu with **R**. Retries keep everyone’s selection.
 
 Defeat the opponent, score three points against the crows or deal 1,080 damage to Santa. Each crow shot down and each dive avoided or deflected counts for one point. The practice boss fights alone and retreats after 20 shotgun hits or 20 full draws. The campaign keeps its full siege.
 

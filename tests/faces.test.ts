@@ -4,6 +4,7 @@ import test from 'node:test'
 import { Vector3, type BufferAttribute } from 'three'
 import { Follow } from '../src/camera.ts'
 import { beforeStep, MotionStream } from '../src/coop/motion.ts'
+import { replica } from './replica.ts'
 import { danger, eyeContact, station } from '../src/faces/attention.ts'
 import { features, sculpt, targets } from '../src/faces/head.ts'
 import { compact } from '../src/faces/light.ts'
@@ -282,13 +283,12 @@ test('Only the finishing player smirks, including chain reactions and a falling 
   const t = crew()
   const { s, a, b } = t
   const spot = { x: 2.51, z: 11.46 }
-  const before = beforeStep(s)
+  const peer = replica(t.game)
   const wolf = spawnEnemy(s, 'wolf', spot)
   strike(s, wolf, 1, b)
   assert.equal(s.corpses.length, 0)
   strike(s, wolf, 999, a)
-  const msg = new MotionStream().frame(t.game, 'a', before)!
-  assert.equal(msg.falls?.at(-1)?.by, a.id)
+  assert.equal(peer.sync().corpses.at(-1)?.by, a.id)
   const render = (p: typeof a) => reactions()(s, p, [a, b], s.now)
   assert.equal(render(a).pose[features.indexOf('Smirk')], 1)
   assert(render(b).pose[features.indexOf('Smirk')] < 0.8)

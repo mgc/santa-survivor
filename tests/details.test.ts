@@ -420,6 +420,63 @@ test('the bear crown flies to each animated head, replaces its cap and resets on
   }
 })
 
+test('every elf switches hats at landing, shares the meshes and resets to the original cap', () => {
+  for (let i = 0; i < names.length; i++) {
+    const p = newElf(i)
+    const rig = elf(new T.Scene(), m, i)
+    const cap = rig.garments[0].mesh
+    let previous = cap
+    for (const [kind, name] of [
+      ['wolfHat', 'WolfskinHat'],
+      ['crowHat', 'FancyCrowHat'],
+      [undefined, 'ElfCrown'],
+      ['wolfHat', 'WolfskinHat'],
+    ] as const) {
+      const award = { kind, x: p.x, z: p.z - 1.6, yaw: 0, by: p.id, at: 3000 }
+      rig.wear(award, award.at + crownFlight() / 2)
+      assert.equal(rig.hat, previous)
+      assert(previous.visible)
+      rig.wear(award, award.at + crownFlight() + 180)
+      assert(!previous.visible && !cap.visible)
+      assert(rig.hat.visible)
+      assert.equal(rig.hat.name, name)
+      assert.equal(rig.root.getObjectsByProperty('name', name).length, 1)
+      if (kind) {
+        const geometry = rig.hat.geometry
+        assert.equal(geometry, m.meshes.get('Trophy-' + kind))
+        assert.equal(geometry.attributes.color.count, geometry.attributes.position.count)
+        geometry.computeBoundingBox()
+        const size = geometry.boundingBox!.getSize(new V())
+        assert(size.x > 0.55 && size.x < 1.35)
+        assert(size.y > 0.4 && size.y < 1.35)
+      }
+      previous = rig.hat
+    }
+    rig.reset()
+    assert.equal(rig.hat, cap)
+    assert(cap.visible && !previous.visible)
+  }
+})
+
+test('picking up another trophy in midair cancels the first flight', () => {
+  const p = newElf(0)
+  const rig = elf(new T.Scene(), m, 0)
+  const cap = rig.hat
+  const start = { x: p.x, z: p.z - 1.6, yaw: 0, by: p.id, at: 3000 }
+  const next = { ...start, kind: 'crowHat' as const, at: start.at + 250 }
+  rig.wear({ ...start, kind: 'wolfHat' }, next.at)
+  const wolf = rig.root.getObjectByName('WolfskinHat')!
+  assert(wolf.visible && cap.visible)
+  rig.wear(next, next.at + 20)
+  assert(!wolf.visible && cap.visible)
+  rig.wear(next, next.at + crownFlight())
+  assert.equal(rig.hat.name, 'FancyCrowHat')
+  assert(!wolf.visible && !cap.visible && rig.hat.visible)
+  rig.reset()
+  assert.equal(rig.hat, cap)
+  assert(cap.visible && !wolf.visible)
+})
+
 test('each sleeper wears either the nightcap or their own crown, including after a replay', () => {
   const loft = cabin(m)
   const world = newWorld()

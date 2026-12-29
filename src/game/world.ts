@@ -16,6 +16,7 @@ import {
   type Toy,
 } from './items.ts'
 import { newMachine, type Machine } from './machine.ts'
+import { tune } from './rules.ts'
 import type { Elf } from './player.ts'
 import type { Design } from './designs.ts'
 import type { Difficulty } from './difficulty.ts'
@@ -127,10 +128,11 @@ export type Corpse = Vec & {
   side: number
   dx: number
   dz: number
+  chop?: Vec & { by: string; round: number; yaw: number; weapon: 'axe' | 'sword' }
 }
-// Each bear awards one crown, even if two killing blows arrive together.
-// Keep the takeoff point for the short flight, independent of corpse cleanup.
-export type Crown = Vec & { by: string; at: number; yaw: number }
+// One award per animal or pickup, including when two elves claim it together.
+// Bear crowns in saved games have no kind. Keep the takeoff point after pickup.
+export type Crown = Vec & { by: string; at: number; yaw: number; kind?: 'wolfHat' | 'crowHat' }
 export type Defense = Vec & {
   id: number
   kind: DefenseKind
@@ -164,8 +166,7 @@ export type Crow = {
   targetId?: string
   hitAt?: number
 }
-// Freeze the final wingbeat at impact. Only the visual fall survives,
-// using the same clock and motion stream as the other fallen animals.
+// Freeze the final wingbeat at impact. The landing is also the pickup spot.
 export type FallenCrow = Vec & {
   by?: string
   kind: 'crow'
@@ -297,7 +298,7 @@ export type World = {
   >
   saws: Record<number, Saw>
   enemies: Enemy[]
-  crowns: Record<number, Crown>
+  crowns: Record<string, Crown>
   corpses: (Corpse | FallenCrow)[]
   crows: Crow[]
   defenses: Defense[]
@@ -374,14 +375,23 @@ export function newWorld(
 export function online(s: World) {
   return Object.values(s.players).filter((p) => p.connected)
 }
+export function recordFall(s: World, body: Corpse | FallenCrow) {
+  // A long siege can fill the history with guards. Retire the oldest
+  // of those before removing wildlife the crew can still harvest.
+  if (s.corpses.length >= tune.maxCorpses) {
+    const guard = s.corpses.findIndex((b) => b.kind === 'minion')
+    s.corpses.splice(Math.max(0, guard), 1)
+  }
+  s.corpses.push(body)
+}
 export function crownFor(s: World, p: Elf) {
-  // Keep wearing the first one if this elf brings down another bear.
-  let first: Crown | undefined
+  // A new trophy replaces whichever hat the elf was wearing.
+  let latest: Crown | undefined
   for (const id in s.crowns) {
     const crown = s.crowns[id]
-    if (crown.by === p.id && (!first || crown.at < first.at)) first = crown
+    if (crown.by === p.id && (!latest || crown.at > latest.at)) latest = crown
   }
-  return first
+  return latest
 }
 export function live(s: World) {
   return (

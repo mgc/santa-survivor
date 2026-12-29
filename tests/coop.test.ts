@@ -6,7 +6,8 @@ import * as A from '@automerge/automerge'
 import { Shift } from '../src/game/shift.ts'
 import { spawnEnemy } from '../src/game/combat.ts'
 import { perched } from '../src/game/crows.ts'
-import { detonate, strike } from '../src/game/damage.ts'
+import { contact, detonate, fire, strike } from '../src/game/damage.ts'
+import { crowFall } from '../src/game/crow-flight.ts'
 import { launch } from '../src/game/bow.ts'
 import { Practice } from '../src/game/practice.ts'
 import { practiceKits } from '../src/game/duel.ts'
@@ -16,7 +17,7 @@ import { use } from '../src/game/interaction.ts'
 import { newElf } from '../src/game/player.ts'
 import { timberSites, timberPose, alongBole } from '../src/game/timber.ts'
 import { bearing } from '../src/game/geometry.ts'
-import { oreVeins, stickTrees, smallTrees, coneSpruce, type Patch } from '../src/game/yard.ts'
+import { bench, oreVeins, stickTrees, smallTrees, coneSpruce, type Patch } from '../src/game/yard.ts'
 import { createDoc, Projection, type GameDoc } from '../src/coop/state.ts'
 import { beforeStep, MotionStream } from '../src/coop/motion.ts'
 
@@ -809,7 +810,7 @@ for (const kind of ['wolf', 'bear'] as const)
     test(
       'one ' +
         kind +
-        ' yields one reward after concurrent ' +
+        ' leaves one harvestable body after concurrent ' +
         (lethal ? 'killing blows' : 'combined damage'),
       () => {
         const host = room()
@@ -831,12 +832,12 @@ for (const kind of ['wolf', 'bear'] as const)
         const late = peer(resolved)
         for (const game of [host, replica, late.replica]) {
           assert(!game.s.enemies.some((e) => e.id === animal.id))
-          const meat = game.s.dropped.filter(
-            (d) => d.item.kind === (kind === 'wolf' ? 'meat' : 'bearMeat'),
-          )
-          assert.equal(meat.length, 1)
-          assert.equal(meat[0].item.id, animal.id)
-          assert.equal(meat[0].from.z, 6)
+          assert.equal(game.s.dropped.length, 0)
+          assert.equal(game.s.corpses.length, 1)
+          assert.equal(game.s.corpses[0].id, animal.id)
+          assert.equal(game.s.corpses[0].kind, kind)
+          assert.equal(game.s.corpses[0].z, 6)
+          assert.deepEqual(game.s.corpses, host.s.corpses)
           assert.deepEqual(game.s.crowns, host.s.crowns)
           assert.equal(Object.keys(game.s.crowns).length, kind === 'wolf' ? 0 : 1)
           if (kind === 'bear') {
@@ -844,17 +845,147 @@ for (const kind of ['wolf', 'bear'] as const)
             assert(lethal ? by === 'red' || by === 'blue' : by === 'blue')
           }
         }
-        assert.equal(resolved.world.dropped.length, 1)
+        assert.equal(resolved.world.dropped.length, 0)
         assert.equal(late.projection.changes(late.replica).length, 0)
       },
     )
   }
 
+test('a second killing blow arriving after a chop cannot restore the animal', () => {
+  const host = room()
+  const { s } = host
+  const red = s.players.red
+  Object.assign(red, { x: 0, z: 7.6, yaw: 0 })
+  red.hand = { kind: 'axe', id: ++s.serial }
+  const wolf = spawnEnemy(s, 'wolf', { x: 0, z: 6 })
+  const base = A.from(createDoc(host, 'red'))
+  const projection = new Projection()
+  projection.remember(host)
+  const guest = peer(base)
+  const other = guest.replica.s
+  const target = other.enemies.find((e) => e.id === wolf.id)!
+  Object.assign(target, { x: wolf.x, z: wolf.z })
+  strike(other, target, target.hp, other.players.blue)
+  const late = commit(A.clone(base), guest.projection, guest.replica)
+
+  strike(s, wolf, wolf.hp, red)
+  const killed = commit(base, projection, host)
+  fire(s, red, 'axe')
+  s.now += 213
+  contact(s, red, 'axe')
+  const merged = A.merge(commit(killed, projection, host), late)
+  projection.read(host, merged, s.now + 1)
+  assert.equal(s.corpses.length, 0)
+  assert.equal(peer(merged).replica.s.corpses.length, 0)
+  const settled = commit(merged, projection, host)
+  assert.deepEqual(A.toJS(settled).world.corpses, {})
+  assert.deepEqual(s.dropped.map((d) => d.item.kind), ['meat', 'bone', 'wolfHat'])
+  assert.equal(projection.changes(host).length, 0)
+})
+
+test('two simultaneous guest chops and a late request yield just one set of wolf drops', () => {
+  const host = room()
+  host.join('green', 101)
+  const { s } = host
+  const wolf = spawnEnemy(s, 'wolf', { x: 0, z: 6 })
+  strike(s, wolf, wolf.hp, s.players.red)
+  s.players.blue.hand = { kind: 'axe', id: ++s.serial }
+  s.players.green.hand = { kind: 'sword', id: ++s.serial }
+  const base = A.from(createDoc(host, 'red'))
+  const red = new Projection()
+  red.remember(host)
+  const chop = (id: string, kind: 'axe' | 'sword') => {
+    const { replica, projection } = peer(base)
+    const p = replica.s.players[id]
+    Object.assign(p, { x: 0, z: 7.7, yaw: 0 })
+    fire(replica.s, p, kind)
+    assert.equal(p.melee?.carcass, wolf.id)
+    replica.s.now += 220
+    contact(replica.s, p, kind, false)
+    assert.equal(replica.s.dropped.length, 0)
+    return commit(A.clone(base), projection, replica)
+  }
+  const merged = A.merge(chop('blue', 'axe'), chop('green', 'sword'))
+  red.read(host, merged, 400)
+  host.advance(401)
+  const done = commit(merged, red, host)
+  const stale = A.merge(done, chop('blue', 'axe'))
+  red.read(host, stale, 501)
+  host.advance(502)
+  const late = peer(commit(stale, red, host))
+  for (const world of [s, late.replica.s]) {
+    assert.equal(world.corpses.length, 0)
+    assert.deepEqual(world.dropped.map((d) => d.item.kind), ['meat', 'bone', 'wolfHat'])
+    assert.equal(world.dropped[0].item.id, wolf.id)
+    assert.equal(new Set(world.dropped.map((d) => d.item.id)).size, 3)
+  }
+  assert.equal(late.projection.changes(late.replica).length, 0)
+})
+
+for (const hat of ['wolfHat', 'crowHat'] as const) {
+  test('only one elf can wear a contested ' + hat + ', including after a late join', () => {
+    const host = room()
+    const { s } = host
+    const spot = { x: 0, z: 6 }
+    if (hat === 'wolfHat')
+      s.dropped.push({ ...spot, from: spot, at: -2000, item: { kind: hat, id: ++s.serial } })
+    else s.corpses.push({ ...crowFall(s, perched(0), spot, -2000), ...spot })
+    const base = A.from(createDoc(host, 'red'))
+    const take = (id: string) => {
+      const { replica, projection } = peer(base)
+      const p = replica.s.players[id]
+      Object.assign(p, { x: 0, z: 7.7, yaw: 0 })
+      use(p, replica.s)
+      assert.equal(Object.values(replica.s.crowns)[0]?.by, id)
+      return commit(A.clone(base), projection, replica)
+    }
+    const merged = A.merge(take('red'), take('blue'))
+    const { replica, projection } = peer(merged)
+    const again = peer(commit(merged, projection, replica))
+    assert.deepEqual(again.replica.s.crowns, replica.s.crowns)
+    const awards = Object.values(again.replica.s.crowns)
+    assert.equal(awards.length, 1)
+    assert.equal(awards[0].kind, hat)
+    assert(!again.replica.s.dropped.length && !again.replica.s.corpses.length)
+  })
+}
+
+test('swapping a full hand for a bone cannot restore a wolfskin picked up by another elf', () => {
+  const host = room()
+  const { s } = host
+  const blue = s.players.blue
+  blue.hand = { kind: 'axe', id: ++s.serial }
+  blue.pack = blue.pack.map(() => ({ kind: 'sword', id: ++s.serial }))
+  const from = { x: 0, z: 6 }
+  const bone = { kind: 'bone', id: ++s.serial } as const
+  const hat = { kind: 'wolfHat', id: ++s.serial } as const
+  s.dropped.push(
+    { x: -1, z: 6, from, at: -2000, item: bone },
+    { x: 1, z: 6, from, at: -2000, item: hat },
+  )
+  const base = A.from(createDoc(host, 'red'))
+  const take = (id: string, x: number) => {
+    const { replica, projection } = peer(base)
+    const p = replica.s.players[id]
+    Object.assign(p, { x, z: 7.5, yaw: 0 })
+    use(p, replica.s)
+    return commit(A.clone(base), projection, replica)
+  }
+  const merged = A.merge(take('red', 1), take('blue', -1))
+  const { replica, projection } = peer(merged)
+  for (const world of [replica.s, peer(commit(merged, projection, replica)).replica.s]) {
+    assert.equal(world.crowns[hat.id].by, 'red')
+    assert.deepEqual(world.players.blue.hand, bone)
+    assert.deepEqual(world.dropped.map((d) => d.item), [blue.hand])
+  }
+})
+
 for (const [kind, meal] of [
   ['meat', 'hotdog'],
   ['bearMeat', 'bearrito'],
+  ['bone', 'boneKnife'],
 ] as const) {
-  test('concurrent cooks sharing one cut keep one ' + meal, () => {
+  test('concurrent crafts sharing one ' + kind + ' keep one ' + meal, () => {
     const host = room()
     const cut = { kind, id: ++host.s.serial }
     host.s.stock.berry = 3
@@ -864,8 +995,9 @@ for (const [kind, meal] of [
       const { replica, projection } = peer(base)
       replica.s.serial = serial
       const p = replica.s.players[id]
-      Object.assign(p, { x: kitchen.x, z: 1 })
-      assert.equal(craft(replica.s, p, meal, 1, 'kitchen'), undefined)
+      const station = kind === 'bone' ? 'bench' : 'kitchen'
+      Object.assign(p, kind === 'bone' ? { x: bench.x, z: bench.z + 1.65 } : { x: kitchen.x, z: 1 })
+      assert.equal(craft(replica.s, p, meal, 1, station), undefined)
       return commit(A.clone(base), projection, replica)
     }
     const doc = A.merge(cook('red', 1500), cook('blue', 2000))

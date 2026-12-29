@@ -44,8 +44,10 @@ import {
   type Target,
 } from '../game/interaction.ts'
 import {
+  animalDrops,
   canStow,
   gearNames,
+  isAnimalDrop,
   isToy,
   itemName,
   papers,
@@ -297,11 +299,13 @@ function directions(
         : 'Hold to draw'
       : site
         ? harvestLabel(site, s)
-        : isToolWeapon(weapon)
-          ? 'Swing ' + weapon
-          : weapon === 'snowball'
-            ? 'Throw snowball'
-            : 'Attack'
+        : q?.kind === 'carcass' && !q.blocked && !swinging
+          ? q.label
+          : isToolWeapon(weapon)
+            ? 'Swing ' + weapon
+            : weapon === 'snowball'
+              ? 'Throw snowball'
+              : 'Attack'
   const hand = gear
     ? line(
         play,
@@ -600,6 +604,17 @@ function prompt(s: World, p: Elf, q: Target, paper: Finish, now: number, freeLoo
     )
   }
   if (q.cannon || q.present || q.saw) return carryPrompt(s, p, q, now)
+  if (q.kind === 'carcass') {
+    const action = q.blocked ? '' : `<kbd>${keyName('Click')}</kbd>`
+    const loot = q.carcass?.kind === 'wolf' ? 'Meat, bone & wolfskin hat' : 'Meat & bone'
+    const detail =
+      q.blocked || (layout === 'Controller' ? '' : `or press ${keyName('C')} · `) + loot
+    return action + '<span>' + q.label + '<small>' + detail + '</small></span>'
+  }
+  if (q.kind === 'crow' || q.drop?.item.kind === 'wolfHat') {
+    const hat = q.kind === 'crow' ? 'Wear as a fancy crow hat' : 'Wear it now'
+    return `<kbd>${keyName('E')}</kbd><span>${q.label}<small>${hat}</small></span>`
+  }
   if (q.kind === 'drink') {
     const key = q.blocked ? '' : `<kbd>${keyName('E')}</kbd>`
     const sip = p.drinkAt && p.drinkAt === q.fountain?.fireAt && now - p.drinkAt < 1500
@@ -1125,16 +1140,25 @@ export function dayView(camera: ChaseCamera, paper: { readonly current: Finish }
       if (tip.hidden && p.z >= 2.5) tag(exitMat, 0.64, 'Yard ↓', 'defense')
     } else if (!s.drill && dist(p, porchDoor) < 14 && p.z > -2.6 && dist(p, porchDoor) > porchReach)
       tag(porchDoor, 3.55, icon('iceCream') + 'Cabin kitchen', 'defense')
-    if (!indoors(p)) {
-      for (const kind of ['meat', 'bearMeat'] as const) {
-        const meat = s.dropped.find(
+    if (!indoors(p) && !s.drill) {
+      for (const kind of animalDrops) {
+        const drop = s.dropped.find(
           (d) => d.item.kind === kind && dist(d, p) < 9 && s.now > d.at + tune.flight,
         )
-        if (!meat || dist(meat, p) <= tune.reach.drop) continue
-        // Leave the crown's path to the winner's head unobstructed.
-        const award = s.crowns[meat.item.id]
-        if (award && s.now < award.at + crownFlight() + 180) continue
-        tag(meat, 0.85, icon(kind) + gearNames[kind], 'defense')
+        if (!drop || dist(drop, p) <= tune.reach.drop) continue
+        tag(drop, 0.85, icon(kind) + gearNames[kind], 'defense')
+      }
+      for (const body of s.corpses) {
+        if (body.kind === 'minion') continue
+        const d = dist(body, p)
+        if (d >= 9) continue
+        if (body.kind === 'crow') {
+          if (s.now >= body.at + body.duration && d > tune.reach.drop)
+            tag(body, 0.85, icon('crowHat') + 'Dead crow', 'defense')
+        } else if (!body.chop && d > 3 && s.now >= body.at + crownFlight() + 180) {
+          const name = body.kind === 'wolf' ? 'Wolf carcass' : 'Bear carcass'
+          tag(body, body.kind === 'wolf' ? 1.18 : 1.72, icon('axe') + name, 'defense')
+        }
       }
     }
     droppedGear(s, p, load, guide)
@@ -1196,7 +1220,11 @@ export function dayView(camera: ChaseCamera, paper: { readonly current: Finish }
     }
   }
   function objective(p: Elf, g: Guide | undefined, q: Target | undefined, measured?: Vec) {
-    banner.hidden = !g?.tip
+    // Let the pickup or chop prompt take precedence over a woodworking
+    // lesson. Keep the waypoint and any teammate in need of rescue.
+    const hunting =
+      q?.kind === 'carcass' || q?.kind === 'crow' || (q?.drop && isAnimalDrop(q.drop.item))
+    banner.hidden = !g?.tip || (!!hunting && !g.playerId)
     marker.hidden = !g
     if (!g) return
     if (!banner.hidden) html(banner, icon(g.icon) + '<span>' + keyHint(g.tip) + '</span>')
@@ -1289,7 +1317,9 @@ export function dayView(camera: ChaseCamera, paper: { readonly current: Finish }
     const px = clamp(pt.x, innerWidth * 0.21, innerWidth * 0.79)
     // Put the prompt below the object. Leave room to see the ribbon on a
     // dropped gift and the point of contact between a tool and its seam.
-    const low = q?.kind === 'drop' || q?.kind === 'gather' || q?.kind === 'trap'
+    const low =
+      q?.kind === 'drop' || q?.kind === 'gather' || q?.kind === 'trap' ||
+      q?.kind === 'crow' || q?.kind === 'carcass'
     const py =
       pt.behind || centre
         ? innerHeight * 0.85
@@ -1389,7 +1419,7 @@ export function dayView(camera: ChaseCamera, paper: { readonly current: Finish }
     reset()
     const shield = guard(s, p, now)
     if (shield) put(shield, innerWidth / 2, innerHeight * 0.42)
-    const q = target(p, s)
+    let q = target(p, s)
     const caught = p.slip || trapped(p, s.now) || freezing(s, p.id)
     const strike = caught || indoors(p) ? undefined : slapTarget(p, s)
     const opponent = strike && 'name' in strike && inLine(s, p) ? undefined : strike
@@ -1409,6 +1439,7 @@ export function dayView(camera: ChaseCamera, paper: { readonly current: Finish }
         ? shotTargets(s, p, weapon)
         : undefined
     const swing = isToolWeapon(held) && p.hp ? hits?.[0] : undefined
+    if (q?.kind === 'carcass' && hits?.length) q = undefined
     const measured = action(s, p, q, now, opponent, swing)
     objective(p, g, q, measured)
     const risk = weapon ? exposed(s, p, weapon, hits) : undefined

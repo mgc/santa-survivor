@@ -14,7 +14,7 @@ import { dist, forward, gap, type Vec } from './geometry.ts'
 import { barrierGap, isBarrier, solid } from './movement.ts'
 import { tune } from './rules.ts'
 import { elevation, limits } from './terrain.ts'
-import type { World } from './world.ts'
+import { recordFall, type World } from './world.ts'
 import { nearby, smallTrees } from './yard.ts'
 
 const speed = 56
@@ -112,8 +112,7 @@ function explode(s: World, shot: Shot, hit: NonNullable<Shot['impact']>) {
   s.crows = s.crows.filter((bird) => {
     const q = crowPosition(bird, hit.at)
     if (Math.hypot(dist(q, hit), q.y + elevation(q.x, q.z) - hit.y) > barrelRadius) return true
-    s.corpses.push({ ...crowFall(s, bird, source, hit.at), by: shot.owner })
-    if (s.corpses.length > tune.maxCorpses) s.corpses.shift()
+    recordFall(s, { ...crowFall(s, bird, source, hit.at), by: shot.owner })
     flash(s, 'crowDown', q, source, { crowId: bird.id, height: q.y, victimId: shot.owner })
     return false
   })

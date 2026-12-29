@@ -5,7 +5,7 @@ import { drawTime } from './game/bow.ts'
 import * as T from 'three'
 import { clamp, dist, type Vec } from './game/geometry.ts'
 import { playingRecorder, type Elf } from './game/player.ts'
-import type { Melee } from './game/duel.ts'
+import { quickBlade, type Melee } from './game/duel.ts'
 import { crownFor, live, projectiles, type World } from './game/world.ts'
 import { crownFlight } from './crown.ts'
 import { mill, chest, tree, wrap } from './game/yard.ts'
@@ -27,7 +27,7 @@ export function effects(s: T.Scene) {
   // part of the wrapping sound. The swing itself plays even on a miss.
   function cut(weapon: Melee, vol: number, pitch: number, side: number) {
     const heavy = weapon === 'axe' || weapon === 'pickaxe'
-    const rate = pitch * (heavy ? 0.84 : weapon === 'cane' ? 1.53 : 1.16)
+    const rate = pitch * (heavy ? 0.84 : quickBlade(weapon) ? 1.53 : 1.16)
     sounds.play('cinder', (heavy ? 0.59 : 0.37) * vol, rate, side, 0, 0.003, 0.14)
     sounds.play('wrap', (heavy ? 0.55 : 0.62) * vol, rate * 0.94, side, 0.008, 0.415, 0.26)
   }
@@ -471,7 +471,7 @@ export function effects(s: T.Scene) {
             burst(p.x + Math.sin(p.aim), y + 1, p.z - Math.cos(p.aim), 17, 0.89)
           }
           if (changed('weapon' + p.i, p.fireAt) && now - p.fireAt < 510) {
-            if (p.hand?.kind === 'sword' || p.hand?.kind === 'cane')
+            if (p.hand?.kind === 'sword' || quickBlade(p.hand?.kind))
               sounds.play('blade', 0.42 * vol, p.hand.kind === 'sword' ? 1 : 1.26)
             if (p.hand?.kind === 'axe')
               sounds.play('axe-swing', 0.09 * vol, 0.78 + Math.random() * 0.08, pan(p))

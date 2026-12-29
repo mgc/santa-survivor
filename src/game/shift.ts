@@ -5,6 +5,7 @@ import { requestCannon, requestPresent, settleLoads } from './cannon.ts'
 import { letGo, moveLoad, parkPresents, resetLoads } from './carry.ts'
 import { requestSaw } from './saw.ts'
 import { advanceCannonball } from './cannon-fire.ts'
+import { settleChops } from './carcasses.ts'
 import {
   bufferTime,
   dodgeDelay,
@@ -67,6 +68,7 @@ import {
   flash,
   hurt,
   readyAt,
+  meleeNear,
   contact,
   isToolWeapon,
   shotTargets,
@@ -485,6 +487,7 @@ export class Shift {
       this.sweptAt = now
     }
     if (this.coordinator && (s.phase !== 'working' || now < s.deadline)) {
+      settleChops(s)
       settleLoadCrafts(s)
       settleLoads(s)
     }
@@ -531,7 +534,7 @@ export class Shift {
         }
         if (left <= 0) {
           u.pending = undefined
-          contact(s, p, m.kind)
+          contact(s, p, m.kind, this.coordinator)
         }
       }
       const next = u.queued
@@ -552,7 +555,7 @@ export class Shift {
           p.hp &&
           p.hand?.id === next.item &&
           melee(p.hand.kind) &&
-          combatNear(s, p) &&
+          meleeNear(s, { ...p, yaw: next.yaw }, p.hand.kind) &&
           !p.impactAt &&
           !dodging(p, now) &&
           !guarding(p, now)
@@ -813,7 +816,7 @@ export class Shift {
         }
         if (k) {
           const at = readyAt(p, k)
-          if (melee(k) && combatNear(s, p) && s.now < at && at - s.now <= bufferTime) {
+          if (melee(k) && s.now < at && at - s.now <= bufferTime && meleeNear(s, p, k)) {
             u.queued ??= { item: p.hand!.id, at, yaw: p.yaw }
             return
           }

@@ -77,6 +77,7 @@ try {
     axe: 16,
     sword: 18,
     cane: 8,
+    boneKnife: 8,
     mittens: 2,
     bow: 48,
     shotgun: 54,
