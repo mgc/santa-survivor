@@ -6,7 +6,7 @@
 
 | Guide | What to look up |
 |---|---|
-| [Game specification](santa-survivor.md) | The five shifts, station rules, recipes, orders, upgrades, combat, endings and controls |
+| [Game specification](santa-survivor.md) | Both calendars, station rules, recipes, orders, upgrades, combat, endings and controls |
 | [Character lab](characters.md) | [Elf viewer](../evidence/characters/index.html), [waiting room](../evidence/characters/lobby-6.jpg), game reactions, workflow research and [profiling](../characters/README.md#performance) |
 | [Implementation specification](santa-survivor-implementation.md) | Browser simulation, Automerge synchronization, rendering, testing and publishing |
 | [Simulation and balance](simulation.md) | Tuning values, campaign measurements, travel times and the limits of automated playtests |
@@ -16,9 +16,16 @@
 
 ## Campaign
 
-Up to ten elves share one workshop on December 20–24. Make the toys on the board, wrap them, then put them under the fir before the bell. Miss a line and it comes back tomorrow. On Christmas Eve, either the crew goes on vacation or Santa comes to collect.
+Up to ten elves share one workshop in the run-up to Christmas. Make the toys on the board, wrap them, then put them under the fir before the bell. Miss a line and it comes back tomorrow. On Christmas Eve, either the crew goes on vacation or Santa comes to collect.
 
-Allow about **33 minutes** for five shifts with two minutes between each pair of days, plus any siege. Each shift has four minutes of daylight and a final minute of dusk. In **Dream Upgrades**, a five-second countdown starts when only one teammate is still choosing. Daylight keeps running while you browse a station or map.
+Choose a campaign next to **Team difficulty** in the lobby. Dusk is part of the shift.
+
+| Campaign | Dates | Shift | Dusk | Scheduled play | With two minutes per upgrade vote |
+|---|---|---|---|---|---|
+| Quick Game | Dec 20–24 | 5 min | Last 60 s | 25 min | About 34 min |
+| 12 Days | Dec 13–24 | 4 min | Last 30 s | 48 min | About 72 min |
+
+Clearing the square and a possible siege take extra time. In **Dream Upgrades**, a five-second countdown starts when only one teammate is still choosing. Daylight keeps running while you browse a station or map.
 
 [Play on santa.horse](https://santa.horse/) · [Combat practice](https://santa.horse/?practice) · [Screenshots and test baselines](../evidence/README.md)
 
@@ -32,7 +39,7 @@ Phones and tablets show the [trailer](https://youtu.be/dSHm_2kt-Ys) without down
 
 1. Open [santa.horse](https://santa.horse/) to create a room or return to your last campaign on this site. If a friend sent you an invite, open that link to join their room.
 2. Click **Invite** or press **I** and send friends the entire link, including the `#` and room ID. If the browser blocks clipboard access, copy the selected address manually.
-3. Choose a team difficulty. Everyone sees the same setting and keeps their ready mark when it changes. Easy is the default for each new game.
+3. Choose the team difficulty, then adjust the campaign if you like. Easy selects Quick Game. Medium and Hard select 12 Days. Everyone sees both settings and keeps their ready mark when either changes. New games start on Easy.
 4. If you’re on your own, click **Start** and then **Continue**. Friends can join later. With two to ten elves, click **Ready up**. The last player clicks **Ready & start**.
 
 **Your elf** opens on your first visit to the lobby. Pick a look and a display name, then choose **Save elf**. Use the pencil beside **You** to edit later. This browser remembers your elf and shares it each time you connect.
@@ -41,9 +48,9 @@ Phones and tablets show the [trailer](https://youtu.be/dSHm_2kt-Ys) without down
 
 The same link works throughout the game. Friends can drop in on a working shift, join a decision in Dream Upgrades, help in the siege or vote for a replay. Use **I** to copy it again. Orders, wildlife and Santa’s strength use the number of elves at dawn. They adapt next morning. At ten occupied or reserved seats a visitor can wait and retry with the same link.
 
-The lobby opens while the yard loads and the game checks the room. You can open **Controls**, copy an existing invite or choose a difficulty. You can even confirm a solo start and cancel it while you wait. Those choices apply only if you open the lobby yourself. If your crew is already playing, you join their game.
+The lobby opens while the yard loads and the game checks the room. You can open **Controls**, copy an existing invite or choose a difficulty and campaign. You can even confirm a solo start and cancel it while you wait. Those choices apply only if you open the lobby yourself. If your crew is already playing, you join their game.
 
-If nobody answers for five seconds and there’s a free seat, a new player can host a recent game and keep it going. Reload the original tab to reclaim your seat and belt. If all ten seats are held, wait for one to open or choose **New Room**. Once a deserted game’s reconnect time runs out, the next crew gets a fresh lobby with the same link and difficulty.
+If nobody answers for five seconds and there’s a free seat, a new player can host a recent game and keep it going. Reload the original tab to reclaim your seat and belt. If all ten seats are held, wait for one to open or choose **New Room**. Once a deserted game’s reconnect time runs out, the next crew gets a fresh lobby with the same link, difficulty and campaign length.
 
 Choose **New Room** in the lobby, on the results screen or in **Controls** (**H**) for a separate invite. The other players stay in their room. A successful campaign join becomes your new default. Practice and failed joins leave it unchanged. On a different device, open the full invite once.
 
@@ -91,7 +98,7 @@ Co-op crews also owe **one train and one pine bird** on day one. For two elves, 
 
 Goal increases round up. The planner checks whether the crew can make the order with its remaining time and supplies. Hard also leaves less time for mistakes. A wolf can down a healthy elf with two bites on Hard.
 
-On Medium and Hard, listen for a howl at dusk and watch the east gate. Medium sends one wolf. **Hard** sends one wolf per three elves at dawn, rounded up, then an equally large pack through the north gate with 30 seconds left. Four elves face two wolves at each gate, a second apart. Leave someone in the square to defend the tree while a courier brings back wisps.
+On Medium and Hard, listen for a howl at dusk and watch the east gate. Medium sends one wolf. **Hard** sends one wolf per three elves at dawn, rounded up, then an equally large pack through the north gate halfway through dusk. That leaves 30 seconds in Quick Game or 15 seconds in 12 Days. Four elves face two wolves at each gate, a second apart. Leave someone in the square to defend the tree while a courier brings back wisps.
 
 ## The first parcel
 
@@ -103,14 +110,16 @@ On Medium and Hard, listen for a howl at dusk and watch the east gate. Medium se
 * At night, the point values pop up above the opened presents. Each new toy earns one point at the chute. Delivering a robot adds one point and delivering a console adds two. Extras and fancy or ribbon deliveries earn a point each, even when they also qualify for a toy bonus. Day one adds one even if empty. In **Dream Upgrades**, click a node on the snowflake to see its effect, price and dependencies. Spend the shared bank and undo tonight’s purchases in reverse dependency order. Your **Ready** vote stays on when someone changes an upgrade. Dawn starts as soon as everyone is ready. When just one teammate is still choosing, a five-second countdown starts. A solo player can take as long as they need.
 * Each upgrade has a fixed price. Undo returns the full amount to the shared bank.
 * Follow each snowflake line from the center out. Start with **Walk faster** for four points, then spend two more to unlock the **Sled**. Craft it with three wood and one stick. For advanced toys, unlock **Pickaxe**, then **Mechanical toys**, then **Electronic toys**.
-* Follow the **Kitchen** pin on the map and press **E** at the wreath door. Walk toward the counter with **W** and press **E**. Use **Tab** at the counter if your hands are full. Press **E** on the rug or beside the door to leave. On days 1–4, press **E** beside the blue bed to finish the day early once the square is clear. On day 5 you can still cook until the bell. The cabin closes during Santa’s siege.
+* Follow the **Kitchen** pin on the map and press **E** at the wreath door. Walk toward the counter with **W** and press **E**. Use **Tab** at the counter if your hands are full. Press **E** on the rug or beside the door to leave. Before Christmas Eve, press **E** beside the blue bed to finish the day early once the square is clear. On Christmas Eve you can still cook until the bell. The cabin closes during Santa’s siege.
 * Hold a snack and press **E** when the prompt says **Eat**. A berry and an icicle make a **berry popsicle** that lets you **move 60% faster for 30 seconds**. A pinecone, four berries and a snowball make an **ice cream cone** for **double toy making and wrapping speed for 30 seconds**.
 * Cook one block of **wolf meat** into a **hotdog** for 60 seconds of high jumps. Press **Space** near a low pinecone branch, then **E** near the top of the jump to pick one on your own.
 * Land the finishing blow on a bear to [wear its crown for the rest of the game](../evidence/bear-crown.mp4). Take the **bear meat** to the kitchen or store it in the chest. Combine one block with one berry to make a **Bearrito**. It lets you carry **eight materials** for 60 seconds. When strength wears off, anything over four lands beside you.
 * Mix one wisp and one berry for **Hand Jam**. Face an injured elf nearby and press **E** when you see their name to heal them. Turn away to eat it yourself. Each serving restores up to **50 HP**. You keep the jam at full health. Hold **E** to revive a downed elf first.
 * The **Workbench** is open from the start. Bring two sticks and one stone to make an **axe**, or turn **four sticks into one wood**. The bench uses your bundle first, then nearby elves’ bundles, then chest stock. You need enough for the whole batch. If your hands are free after crafting, you take the first item. Any other items land beside the bench.
 * Save two logs and one berry for the **train**. For the **pine bird**, carry two sticks and a pinecone to the mill. Have a friend lift you with **Q** so you can pick the cone with **E**, or shoot one down. Day three calls for another pine bird.
-* Starting on day three, each toy family still locked adds two basic deliveries to the morning plan. For a pair on Easy on day three, the starting targets are ten with neither design, eight with one, or six with both. Review the next target while voting. Old debts, available supplies and time can change the final list.
+* Starting on day three, each locked toy family adds two basic deliveries in Quick Game or one in 12 Days. For a pair on Easy in Quick Game on day three, the starting targets are ten with neither design, eight with one, or six with both. Review the next target while voting. Old debts, available supplies and time can change the final list.
+* In **12 Days**, head to Wisp Fen before dusk, then bring wisps home for future console orders. A crowded backlog can give you a morning to catch up on earlier orders.
+* On **12 Days Hard**, the oaks can run out. Save sticks from smaller trees to craft wood at the Workbench. Four sticks make one wood. Or buy the two-handled saw design, spend one wood and two stones at the bench, then carry the saw together to a redwood above Wisp Fen. Each of the three trees yields 64 wood.
 
 ## Controls
 
@@ -224,9 +233,9 @@ Snowballs are piled between the cabin and the west fence. Face the pile and pres
 
 An exclamation mark at the aim ring and an amber name tag warn when someone could take friendly fire. The grenade arcs toward the dashed circle and explodes on landing. Lead moving targets and leave room for friends to get clear. Cover can block a shot or bring a blast closer.
 
-From day three, two extra wolves roam at dusk. The chance of a bear at Timber Run doubles to 80% on days four and five. Some hunt in pairs. Watch the animals’ shoulders and jaws to anticipate a bite. A wounded elf leaves blood on the snow. A fallen elf can crawl and a friend can revive them to half health. If everyone falls, the run ends immediately in **Defeat**, even on day one. The camera settles on your fallen crew. Only points earned before this shift count. Defeated animals and guards fall where they die. You can walk over them until the next dawn or replay.
+From day three, two extra wolves roam at dusk. The chance of a bear at Timber Run doubles to 80% from day four onward. Some hunt in pairs. Watch the animals’ shoulders and jaws to anticipate a bite. A wounded elf leaves blood on the snow. A fallen elf can crawl and a friend can revive them to half health. If everyone falls, the run ends immediately in **Defeat**, even on day one. The camera settles on your fallen crew. Only points earned before this shift count. Defeated animals and guards fall where they die. You can walk over them until the next dawn or replay.
 
-Clear every obligation by the final cutoff to earn **Vacation**. Any remaining shortfall brings a siege. Watch the horns and feet. Dodge the arm sweep, jump as the raised boot comes down, and run out of the marked circle when Santa winds up a flaming lump of coal. A barricade can stop a throw. On Easy, each clean hit from Santa costs 30 HP. On Medium and Hard, one clean hit downs a healthy elf. Keep a rescuer clear of the blow. Drive Santa down to the marked retreat threshold for **Freedom**. Bring friends. A pair needs 60 shotgun hits between them, and each extra elf at dawn adds just ten hits. Six elves can drive him back with 100 hits in total. A fully drawn arrow does as much damage to Santa as one shotgun hit. Other weapons and defenses count toward the same goal. If everyone falls together in the fight, the crew suffers **Defeat**. All connected players can vote to start over together in the same room.
+Clear every obligation by the final cutoff to earn **Vacation**. Any remaining shortfall brings a siege. Watch the horns and feet. Dodge the arm sweep, jump as the raised boot comes down, and run out of the marked circle when Santa winds up a flaming lump of coal. A barricade can stop a throw. On Easy, each clean hit from Santa costs 30 HP. On Medium and Hard, one clean hit downs a healthy elf. Keep a rescuer clear of the blow. Drive Santa down to the marked retreat threshold for **Freedom**. Bring friends. A pair needs 60 shotgun hits between them. Each additional elf at dawn adds ten hits on Easy and Medium or fifteen on Hard. Six elves need 100 hits on Easy and Medium or 120 on Hard. A fully drawn arrow does as much damage to Santa as one shotgun hit. Other weapons and defenses count toward the same goal. If everyone falls together in the fight, the crew suffers **Defeat**. All connected players can vote to start over together in the same room.
 
 ### If someone loses connection
 
@@ -291,7 +300,7 @@ Run `pnpm test` for the game rules and Automerge merge tests. Install Chromium w
 
 Run `pnpm profile:worker` to [measure local snapshot and garbage collection costs](worker.md) in Chromium. The profiler builds its own test bundle.
 
-For a longer live check, `pnpm test:open-house` plays five full shifts with a changing crew. It takes about 34 minutes. These multiplayer reports default to `.work/`. The seeded balance simulation (`pnpm test:balance`) and asset validation (`pnpm validate`) also run independently of the site.
+For a longer live check, `pnpm test:open-house` plays five full shifts with a changing crew. It takes about 34 minutes. These multiplayer reports default to `.work/`. The [seeded balance simulations](campaign-balance.md) (`pnpm test:balance` and `pnpm test:balance:12`) and asset validation (`pnpm validate`) also run independently of the site.
 
 With the built game running via `pnpm start`, `pnpm test:release` rebuilds from a separate copy using the frozen lockfile and the local pnpm cache. It compares every served file with both builds, including the optional graphics check if present. Use the same `PORT` for both commands if you override 4210. Run `pnpm test:static` to check the downloadable archive at the site root and under a nested path.
 
@@ -301,6 +310,7 @@ Run `pnpm build` before these suites. They use Playwright Chromium, Xvfb, xauth 
 
 | Command | What it checks |
 | --- | --- |
+| `pnpm test:calendar` | Choose either campaign in two browsers and check the dates, 30-second dusk, eleven upgrade votes, Vacation, replay and a full lobby with a controlled clock |
 | `pnpm test:lobby` | Delay model downloads and room creation. Check the early lobby, controls, solo cancellation, difficulty, audio, invites, playing in the snow and movement into day one |
 | `pnpm test:elf-editor` | Check private drafts, saving, blocked storage, duplicate outfits and automatic profile sharing across rooms |
 | `pnpm test:browser` | Real invite, opening delivery, contested parcel, audio, orbits and lift |
@@ -468,6 +478,6 @@ Use the art for framing, color and scale. The [game specification](santa-survivo
 | Scene | Approved artwork | In the game |
 |---|---|---|
 | [Waiting room](santa-survivor.md#starting-and-joining) | [Santa’s letter](waiting-room/08-stomped.png) | [Lobby with difficulty selection](waiting-room/14-lobby.png). Keep the letter clear of the roster and leave the workshop visible. |
-| [Five mornings](santa-survivor.md#five-mornings) | [Christmas ribbon](day-start/04-ribbon.png) | [First morning](day-start/in-game/dec-20.png). The ribbon unfurls between the orders and clock, then fades to make room for guidance. |
+| [Morning ribbons](santa-survivor.md#morning-ribbons) | [Christmas ribbon](day-start/04-ribbon.png) | [First morning](day-start/in-game/dec-20.png). The ribbon unfurls between the orders and clock, then fades to make room for guidance. |
 
 Compare these studies with the [gameplay screenshots](../evidence/README.md).
