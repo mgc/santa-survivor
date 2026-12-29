@@ -81,17 +81,17 @@ A room link contains its document ID. Anyone with the ID and relay access can mo
 
 ## Choose a difficulty
 
-| Level | Opening cars for two | Daily base goal | Extra enemies at dusk and at the start of the siege | Enemy speed | Enemy damage |
-| --- | ---: | --- | ---: | ---: | ---: |
-| Easy | 3 | Standard | 0 | Standard | Standard |
-| Medium | 5 | +25%, at least two more | 2 | +14% | +30% |
-| Hard | 6 | +50%, at least three more | 4 | +28% | +60% |
+| Level | Opening cars for two | Daily base goal | Extra dusk hunters | Minions at siege start | Enemy speed | Enemy damage |
+| --- | ---: | --- | ---: | ---: | ---: | ---: |
+| Easy | 3 | Standard | 0 | 2 | Standard | Standard |
+| Medium | 5 | +25%, at least two more | 2 | 4 | +14% | +30% |
+| Hard | 6 | +50%, at least three more | 4–10 | 6 | +28% | +60% |
 
-Every crew also owes **one train and one pine bird** on day one. For two elves, that makes five toys on Easy, seven on Medium and eight on Hard.
+Co-op crews also owe **one train and one pine bird** on day one. For two elves, that makes five toys on Easy, seven on Medium and eight on Hard. A solo elf gets the same total in cars and trains so the order can be filled without a lift.
 
 Goal increases round up. The planner checks whether the crew can make the order with its remaining time and supplies. Hard also leaves less time for mistakes. A wolf can down a healthy elf with two bites on Hard.
 
-On Medium and Hard, listen for a howl at dusk. A wolf approaches the workshop from the east gate. On Hard, another arrives at the north gate with 30 seconds left. Defend the gates together while a courier brings back wisps.
+On Medium and Hard, listen for a howl at dusk and watch the east gate. Medium sends one wolf. **Hard** sends one wolf per three elves at dawn, rounded up, then an equally large pack through the north gate with 30 seconds left. Four elves face two wolves at each gate, a second apart. Leave someone in the square to defend the tree while a courier brings back wisps.
 
 ## The first parcel
 
@@ -100,7 +100,7 @@ On Medium and Hard, listen for a howl at dusk. A wolf approaches the workshop fr
 * Use **E** as soon as the toy starts coming out of the mill. A held tool moves to the belt or drops beside you if all three slots are full. Carry it right to the wrapping table. Use **Tab** to choose paper, even before you bring a toy. With a toy in hand the choice starts wrapping immediately. When you unlock new paper, **E** uses it automatically for everyone. Each elf can choose a different finish with **Tab** until the next paper upgrade. Watch and listen for the paper folding around the toy. Stay for the parcel, take it to the big fir and press **E** when the preview shows the right order. Only a staged parcel counts.
 * Check **M** before the bell. A match fills today's line first, then the oldest matching debt. Anything else is extra. When the crew fills the first order, a ribbon congratulates everyone. Keep making gifts for extra points or gather supplies for tomorrow. The starter piles disappear after day one. Supplies in the shared chest stay put.
 * **Clear the square.** The bell closes deliveries. If enemies are still inside the courtyard fences, defeat them or draw them through a gate. Follow the marker to the nearest one. Keep at least one elf standing until the square is safe to earn this shift’s points.
-* At night, inspect the shipment. Each new toy earns one point at the chute. Delivering a robot adds one point and delivering a console adds two. Extras and fancy or ribbon deliveries earn a point each, even when they also qualify for a toy bonus. Day one adds one even if empty. In **Dream Upgrades**, click a node on the snowflake to see its effect, price and dependencies. Spend the shared bank and undo tonight’s purchases in reverse dependency order. Your **Ready** vote stays on when someone changes an upgrade. Dawn starts as soon as everyone is ready. When just one teammate is still choosing, a five-second countdown starts. A solo player can take as long as they need.
+* At night, the point values pop up above the opened presents. Each new toy earns one point at the chute. Delivering a robot adds one point and delivering a console adds two. Extras and fancy or ribbon deliveries earn a point each, even when they also qualify for a toy bonus. Day one adds one even if empty. In **Dream Upgrades**, click a node on the snowflake to see its effect, price and dependencies. Spend the shared bank and undo tonight’s purchases in reverse dependency order. Your **Ready** vote stays on when someone changes an upgrade. Dawn starts as soon as everyone is ready. When just one teammate is still choosing, a five-second countdown starts. A solo player can take as long as they need.
 * Each upgrade has a fixed price. Undo returns the full amount to the shared bank.
 * Follow each snowflake line from the center out. Start with **Walk faster** for four points, then spend two more to unlock the **Sled**. Craft it with three wood and one stick. For advanced toys, unlock **Pickaxe**, then **Mechanical toys**, then **Electronic toys**.
 * Follow the **Kitchen** pin on the map and press **E** at the wreath door. Walk toward the counter with **W** and press **E**. Use **Tab** at the counter if your hands are full. Press **E** on the rug or beside the door to leave. On days 1–4, press **E** beside the blue bed to finish the day early once the square is clear. On day 5 you can still cook until the bell. The cabin closes during Santa’s siege.
@@ -182,7 +182,7 @@ Watch for two blue patches of ice in the yard, one in the southwest corner and o
 
 The lobby plays quiet music over forest sounds. If your browser pauses audio, click **Enable sound** or press a key. A bell marks a new arrival and a higher note marks a ready vote. Listen for the wolf pack at dusk. Music enters briefly at dawn, rises as the bell approaches, softens during Dream Upgrades and swells with Santa’s attacks. Most of a shift leaves room for the wind, falling snow, bird calls and workshop sounds. See the [field recordings and music credits](../THIRD_PARTY.md).
 
-The count by **Invite** includes everyone connected, even elves inside the cabin. To find a dropped tool or weapon, turn toward it. Gold labels show what it is and how far away it landed. Follow the edge arrows until you can see the gear, then press **E** to pick it up.
+The count by **Invite** includes everyone connected, even elves inside the cabin. To find a dropped tool or weapon, turn toward it. Gold labels show its name and distance. Follow the edge arrows, then press **E** to pick it up. A two-handled saw needs a partner on the other handle.
 
 Pick up the **recorder** by the blue bed with **E**. Hold the left mouse button to play. You walk 40% slower and draw enemies within 90 metres toward you. Release to stop. The first time anyone plays outdoors, listen for a howl from the Wisp Fen trail. That wolf keeps hunting the musician even after the tune stops.
 
@@ -323,7 +323,7 @@ Run `pnpm build` before these suites. They use Playwright Chromium, Xvfb, xauth 
 | `pnpm test:graphics-low` | Turn off GPU acceleration in Chromium and record frame intervals in a solo room and Santa practice |
 | `pnpm test:context` | Force a WebGL interruption in one of two browsers, restore the view, then try reloading and recovering a dropped load |
 | `pnpm test:wipeout` | Two players fill part of the Medium order, face a wolf on the real clock, lose before the first bell and replay |
-| `pnpm test:hard` | Five shifts from a two-player Hard lobby using the normal controls and clock |
+| `pnpm test:hard` | Use the normal controls and clock to share gathering, fill orders and defend both gates through all five shifts in a two-player Hard lobby |
 | `NIGHT_MS=120000 pnpm test:campaign` | Five normal shifts in two browsers. Visit the northern clearing in spare time, vote together, reach Vacation and replay |
 | `NIGHT_MS=120000 pnpm test:recovery` | Empty day one, hand-crafted axe, five makeups, voting refresh, withheld robot and full unarmed siege |
 | `NIGHT_MS=120000 pnpm test:catchup` | Set aside a ribbon robot and a wisp. Use both on Christmas Eve and settle the old debt |
