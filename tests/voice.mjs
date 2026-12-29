@@ -225,7 +225,7 @@ try {
   // Red's sender while keeping its local input and Blue's sender live.
   await a.evaluate(() => window.calls.at(-1).getSenders()[0].replaceTrack(null))
   await a.locator('.voice-link').filter({ hasText: 'No mic track' }).waitFor()
-  // This part of the test is outdoors. Allow the 1.5 s impulse and the
+  // This part of the test is outdoors. Allow the 0.6 s impulse and the
   // analyser window to drain, then check a full fake-mic pulse interval.
   await quiet(b, 1750)
   await sound(a)
@@ -353,15 +353,22 @@ try {
     b.waitForFunction((active) => !!window.calls[0]?.getSenders()[0]?.track === active, active)
   await sending(true)
   await sound(a)
-  await a.waitForFunction(() => window.sampleVoice().send > 0.1)
+  await a.waitForFunction(() => window.sampleVoice().send > 0.03)
   const clearing = await a.evaluate(() => window.sampleVoice())
-  assert(clearing.gain > 0.98 && clearing.send < 0.16)
+  assert(clearing.gain > 0.98 && clearing.send < 0.07)
   await a.waitForFunction(() => window.mixer('forest')?.at(-2) === 1)
   staged.room.pose(0, -6.5, -28)
   staged.room.pose(1, -6.5, -38)
   await a.waitForFunction(() => {
     const { gain, send, reflected, cutoff } = window.sampleVoice()
-    return gain > 0.7 && gain < 0.78 && send > 0.5 && reflected > 0.0002 && cutoff > 18000
+    return (
+      gain > 0.7 &&
+      gain < 0.78 &&
+      send > 0.32 &&
+      send < 0.42 &&
+      reflected > 0.0002 &&
+      cutoff > 18000
+    )
   })
   await shot(red, 'forest')
   // Stand directly in front of the workbench and call from the map pins.
@@ -374,7 +381,9 @@ try {
     await move(mark)
     await a.waitForFunction((x) => {
       const { gain, peak, pan, cutoff } = window.sampleVoice()
-      return gain > 0.1 && gain < 0.2 && peak > 0.001 && pan * x > 0 && cutoff > 2500 && cutoff < 6000
+      return (
+        gain > 0.1 && gain < 0.2 && peak > 0.001 && pan * x > 0 && cutoff > 2500 && cutoff < 6000
+      )
     }, mark.x)
     await sending(true)
     if (mark === fen) {
