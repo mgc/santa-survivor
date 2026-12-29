@@ -607,7 +607,7 @@ function controls() {
       'Click/C',
       numpad
         ? 'Attack or speed up work. Hold to chop or mine. C also works. Watch for friendly fire.'
-        : 'Aim with the camera. Tap to attack or help. Hold to chop or mine. With a bow, hold to draw and release to fire. Right-click cancels. Watch for friendly fire.',
+        : 'Click or press C to attack or help. Hold to chop or mine. With a bow, hold to draw and release to fire. Right-click cancels. Watch for friendly fire.',
     ) +
     '<h3>After dusk</h3><p class="small">Shifts last ' +
     tune.duration / 60000 +
