@@ -9,13 +9,13 @@ Join the same invite in two browsers over HTTPS or localhost. Put on headphones 
 | Open mic | The mic starts live. Tap T or use **Mute mic** to toggle it. A hidden tab silences the mic until you return. |
 | Leave voice | Close all voice connections and release the microphone. Stay in the game. |
 
-**Elf voice** starts off. Switch it on before joining or during a call to raise your outgoing voice by five semitones at your usual speaking pace. Your browser processes the microphone once and shares the result with the crew. The meter still shows the actual input. The setting follows microphone changes and resets when you leave voice or reload. If the effect fails during a call, the game switches to Listen only.
+**Elf voice** starts on. It raises your outgoing voice by five semitones at your usual speaking pace. You can switch it off or on before joining or during a call. This browser remembers your choice across microphone changes, calls and reloads. Your browser processes the microphone once and shares the result with the crew. The meter still shows the actual input. If the effect fails during a call, the game switches to Listen only.
 
 The voice slider and the **Mute** button beside each name affect just your playback. **N** mutes the game output, including voice. Your microphone has its own control. The green marks on name tags show speech detected on your device. The game never saves microphone audio.
 
 The game remembers a microphone you choose from the dropdown in this browser. When you next turn on your mic, it tries that input first, even if it’s virtual. If it’s missing, the game keeps your preference for when it returns. Automatic selection prefers the system default and skips recognized virtual inputs such as Steam Streaming Microphone, VB-Audio and OBS when another labeled mic is available. Some browsers only reveal device names after you grant permission.
 
-After 15 seconds without a signal from an enabled mic, the game suggests checking the input. It never switches devices mid-call on its own. If you disconnect the mic, you can keep listening. Only the browser’s device identifier is saved locally. Clearing site data resets the preference.
+After 15 seconds without a signal from an enabled mic, the game suggests checking the input. It never switches devices mid-call on its own. If you disconnect the mic, you can keep listening. Clearing site data resets the saved microphone and Elf voice preferences.
 
 ## If only one player can hear
 

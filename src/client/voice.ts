@@ -13,6 +13,15 @@ import { VoiceMesh } from './voice-mesh.ts'
 
 type Mode = 'listen' | 'push' | 'open'
 
+const elfPreference = 'santa-survivor:elf-voice'
+function savedElfVoice() {
+  try {
+    return localStorage.getItem(elfPreference) !== 'false'
+  } catch {
+    return true
+  }
+}
+
 export function voiceChat(toast: (message: string) => void) {
   const button = el<HTMLButtonElement>('#voice')
   const dialog = el<HTMLDialogElement>('#voice-dialog')
@@ -35,7 +44,7 @@ export function voiceChat(toast: (message: string) => void) {
   let mesh: VoiceMesh | undefined
   let mix: ReturnType<typeof voiceMix> | undefined
   let mic: MediaStreamTrack | undefined
-  let pitched = false
+  let pitched = savedElfVoice()
   let preparing = false
   let effect: ReturnType<typeof elfMicrophone> | undefined
   let snapshot: World | undefined
@@ -194,37 +203,44 @@ export function voiceChat(toast: (message: string) => void) {
   function elfFailed() {
     // A broken effect must never silently send the unprocessed voice.
     cancelRequest()
-    pitched = false
     if (mic) {
       mode = 'listen'
       setMic()
     }
-    error = 'Elf voice unavailable.' + (mode === 'listen' ? ' Listening only.' : '')
+    error = 'Elf voice unavailable. Turn it off to use your normal voice.'
     if (!dialog.open) toast(error)
     render()
+  }
+
+  async function preparePitch(token: AbortController) {
+    try {
+      const output = voiceOutput()
+      if (!output) throw new Error('No audio context')
+      await prepareElfVoice(output.ctx)
+      return request === token
+    } catch {
+      if (request === token) elfFailed()
+      return false
+    }
   }
 
   elf.onclick = async () => {
     if (request) return
     error = ''
-    if (!pitched) {
+    pitched = !pitched
+    try {
+      localStorage.setItem(elfPreference, String(pitched))
+    } catch {
+      // Keep the choice for this tab when browser storage is unavailable.
+    }
+    if (pitched && mic) {
       const token = (request = new AbortController())
       preparing = true
       updateMic()
-      try {
-        const output = voiceOutput()
-        if (!output) throw new Error('No audio context')
-        await prepareElfVoice(output.ctx)
-      } catch {
-        if (request !== token) return
-        elfFailed()
-        return
-      }
-      if (request !== token) return
+      if (!(await preparePitch(token))) return
       request = undefined
       preparing = false
     }
-    pitched = !pitched
     try {
       routeMic()
       updateMic()
@@ -246,7 +262,6 @@ export function voiceChat(toast: (message: string) => void) {
     error = ''
     mesh?.close()
     mesh = undefined
-    pitched = false
     snapshot = undefined
     setMic()
     mix?.close()
@@ -271,6 +286,8 @@ export function voiceChat(toast: (message: string) => void) {
       const token = (request = new AbortController())
       render()
       try {
+        if (pitched && !(await preparePitch(token))) return
+        if (!dialog.open) return
         const track = await openMic(token.signal, deviceId)
         // A permission prompt can outlive this dialog or even the connection.
         if (request !== token || !dialog.open) {

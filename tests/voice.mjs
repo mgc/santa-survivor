@@ -107,7 +107,12 @@ try {
   assert.deepEqual(await a.evaluate(() => [window.mics.length, window.calls.length]), [0, 0])
   await shot(red, 'lobby')
   await a.click('#voice')
+  assert.equal(await a.getAttribute('#voice-elf', 'aria-checked'), 'true')
+  await shot(red, 'default')
+  // Changing the effect alone must never request mic access.
+  await a.click('#voice-elf')
   assert.equal(await a.getAttribute('#voice-elf', 'aria-checked'), 'false')
+  assert.equal(await a.evaluate(() => window.mics.length), 0)
   await shot(red, 'off')
   await a.evaluate(() => {
     const media = navigator.mediaDevices
@@ -129,8 +134,7 @@ try {
     window.failNextCall = true
   })
   await b.keyboard.press('y')
-  // Selecting the effect alone must never request mic access.
-  await b.click('#voice-elf')
+  // Blue's first call uses the default effect without touching the switch.
   await b.waitForSelector('#voice-elf[aria-checked=true]')
   assert.equal(await b.evaluate(() => window.mics.length), 0)
   await b.click('[data-voice=push]')
@@ -306,7 +310,7 @@ try {
   await quiet(b, 1750)
   assert.equal(await b.evaluate(() => window.calls.length), 1)
   await a.click('#voice-leave')
-  assert.equal(await a.getAttribute('#voice-elf', 'aria-checked'), 'false')
+  assert.equal(await a.getAttribute('#voice-elf', 'aria-checked'), 'true')
   await b.waitForFunction(() => window.calls.every((c) => c.connectionState === 'closed'))
   await a.click('[data-voice=push]')
   await a.waitForSelector('#voice-input')
@@ -331,6 +335,7 @@ try {
   await b.click('[data-voice-menu]')
   await b.click('#voice-leave')
   assert.equal(await b.evaluate(() => window.mics[0].readyState), 'ended')
+  assert.equal(await b.getAttribute('#voice-elf', 'aria-checked'), 'false')
   // Closing the dialog must invalidate a still-pending permission prompt.
   await b.evaluate(() => {
     const media = navigator.mediaDevices
@@ -345,8 +350,19 @@ try {
   await b.keyboard.press('Escape')
   await b.evaluate(() => window.grantLate())
   await b.waitForFunction(() => window.mics[1]?.readyState === 'ended')
+  // Both switch positions persist, but a reload never joins voice.
+  for (const value of ['false', 'true']) {
+    if (value === 'true') await b.click('#voice-elf')
+    assert.equal(await b.evaluate(() => localStorage.getItem('santa-survivor:elf-voice')), value)
+    await b.reload()
+    await b.waitForSelector('#play:visible', { timeout: 27000 })
+    await b.keyboard.press('y')
+    await b.waitForSelector('#voice-dialog[open]')
+    assert.equal(await b.getAttribute('#voice-elf', 'aria-checked'), value)
+    assert.deepEqual(await b.evaluate(() => [window.mics.length, window.calls.length]), [0, 0])
+  }
   assert.deepEqual(d.errors, [])
-  console.log('Mic replacement, reconnect, rejoining and permission cancellation OK.')
+  console.log('Mic replacement, reconnect, permission cancellation and saved Elf voice choices OK.')
 } catch (e) {
   for (const a of d.crew) {
     console.log(
