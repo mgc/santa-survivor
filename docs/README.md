@@ -196,7 +196,7 @@ The camera rises when you carry a defense, sled kit or barrel. Turn to aim the p
 
 A damaged barricade or turret shows its remaining health nearby. Traps catch enemies and elves, including the elf who set the trap. Stepping on one costs 40 health and pins you for 10 seconds. A teammate can free you early by standing nearby and holding **E** for 0.7 seconds. Jump over the jaws or walk around them. A sprung trap resets after 12 seconds.
 
-**CHOCOLATE RAIN!** Unlock **Chocolate fountain** for 4 points after Barricade on the Defenses branch. Bring 4 pinecones and 4 icicles to the Workbench, carry the kit into the yard and place it with **E**. When the chocolate is flowing, face the fountain and tap **E** to restore full health. Each fountain takes 60 seconds to refill for the whole crew. An elf at full health leaves the drink ready.
+**CHOCOLATE RAIN!** Unlock **Chocolate fountain** for 4 points after Barricade on the Defenses branch. Bring 8 sticks, 4 pinecones and 4 icicles to the Workbench, carry the kit into the yard and place it with **E**. When the chocolate is flowing, face the fountain and tap **E** to restore full health. Each fountain takes 60 seconds to refill for the whole crew. An elf at full health leaves the drink ready.
 
 Snowballs are piled between the cabin and the west fence. Face the pile and press **E** to take one. Aim as you would with the bow, then click or press **C** to throw. Snowballs fly fast, burst into powder on impact and deal 1 damage on a direct hit. You can keep coming back for more.
 

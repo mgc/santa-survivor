@@ -279,7 +279,7 @@ Follow the lines from the center of the snowflake. Each node opens the next choi
 | Barricade | 1 | — | 1 wood + 1 stick |
 | Trap | 4 | Barricade | 2 sticks + 1 stone |
 | Turret | 26 | Barricade and Pickaxe | 2 wood + 2 ore |
-| Chocolate fountain | 4 | Barricade | 4 pinecones + 4 icicles |
+| Chocolate fountain | 4 | Barricade | 8 sticks + 4 pinecones + 4 icicles |
 
 ### Spending together
 

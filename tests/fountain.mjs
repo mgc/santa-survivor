@@ -20,6 +20,7 @@ import { tune } from '../src/game/rules.ts'
 const game = await browserGame({ staged: true })
 const d = await driver(game, { audio: true })
 const room = game.room
+const recipe = '8 sticks + 4 pinecones + 4 icicles'
 const both = (check, why) => agree(d.crew, check, 7000, why)
 const prompt = (a, text) => a.page.locator('#prompt').filter({ hasText: text }).waitFor()
 const splashes = (a) =>
@@ -45,7 +46,7 @@ try {
   await page.locator('[data-node=fountain].locked').waitFor()
   await buy(red, 'barricade')
   await page.click('[data-node=fountain]')
-  await page.locator('#plan').filter({ hasText: '4 pinecones + 4 icicles' }).waitFor()
+  await page.locator('#plan').filter({ hasText: recipe }).waitFor()
   await fit(red, ['#plan', '[data-buy=fountain]', '[data-node=fountain]'])
   await page.mouse.move(4, 4)
   await shot(red, 'unlock')
@@ -63,17 +64,28 @@ try {
   await position(red, bench.x, bench.z + 1.8)
   await key(red, 'Tab')
   const craft = page.locator('[data-craft=fountain]')
-  await craft.waitFor()
-  assert(await craft.isDisabled())
+  const entry = page.locator('article').filter({ has: craft, hasText: recipe })
   room.change((s) => {
     s.stock.ice = s.stock.cone = 4
+    s.stock.stick = 7
+  })
+  await entry
+    .locator('.negative')
+    .filter({ hasText: /^Need 1 stick$/ })
+    .waitFor()
+  assert(await craft.isDisabled())
+  room.change((s) => {
+    s.stock.stick = 8
   })
   await page.locator('[data-craft=fountain]:enabled').waitFor()
   await shot(red, 'recipe')
   await craft.click()
   await both(
     (a) =>
-      a.s.players[red.id].hand?.kind === 'fountain' && a.s.stock.ice === 0 && a.s.stock.cone === 0,
+      a.s.players[red.id].hand?.kind === 'fountain' &&
+      a.s.stock.stick === 0 &&
+      a.s.stock.ice === 0 &&
+      a.s.stock.cone === 0,
     'paid kit',
   )
   const id = red.p.hand.id

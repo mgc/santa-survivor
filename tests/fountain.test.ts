@@ -18,7 +18,7 @@ function build(t: Trial, x = 0) {
   return s.defenses.at(-1)!
 }
 
-test('a Workbench kit costs four pinecones and four icicles and only E turns it on', () => {
+test('a kit costs eight sticks, four pinecones and four icicles and only E turns it on', () => {
   const t = new Trial()
   const { a, s } = t
   const order = { choice: 'fountain' }
@@ -28,15 +28,19 @@ test('a Workbench kit costs four pinecones and four icicles and only E turns it 
   t.next('barricade', 'fountain')
   assert.equal(s.bank, 0)
   t.settings('a', 'bench')
+  s.stock.stick = 7
   s.stock.cone = 3
   s.stock.ice = 3
-  assert.match(t.send('a', 'craft', order)!, /1 pinecone.*1 icicle/)
-  assert.equal(s.stock.cone + s.stock.ice, 6)
+  assert.equal(t.send('a', 'craft', order), 'Need 1 stick + 1 pinecone + 1 icicle')
   a.hand = { id: ++s.serial, kind: 'bundle', items: ['cone', 'ice'] }
+  assert.equal(t.send('a', 'craft', order), 'Need 1 stick')
+  assert.deepEqual([s.stock.stick, s.stock.cone, s.stock.ice], [7, 3, 3])
+  assert.deepEqual(a.hand.items, ['cone', 'ice'])
+  s.stock.stick++
   t.ok('a', 'craft', order)
   const kit = t.a.hand!
   assert.equal(kit.kind, 'fountain')
-  assert.equal(s.stock.cone + s.stock.ice, 0)
+  assert.equal(s.stock.stick + s.stock.cone + s.stock.ice, 0)
   assert.equal(canStow(kit), false)
   assert.match(t.send('a', 'equip', { qty: 1 })!, /belt/)
   t.by('a', { x: 0, z: 9 }, 0, 0)
@@ -60,13 +64,13 @@ test('a pair can gather the entire recipe and deploy the kit from an empty secon
   const { t, s } = expedition
   s.made = 4
   t.next('barricade', 'fountain')
-  assert.equal(s.stock.cone + s.stock.ice, 0)
+  assert.equal(s.stock.stick + s.stock.cone + s.stock.ice, 0)
   expedition.run(expedition.pine('a', 'b', 4, 0))
-  expedition.run(expedition.gather('a', 'ice', 4))
-  assert.deepEqual([s.stock.cone, s.stock.ice], [4, 4])
+  expedition.run(expedition.gather('a', 'ice', 4), expedition.gather('b', 'stick', 8))
+  assert.deepEqual([s.stock.stick, s.stock.cone, s.stock.ice], [8, 4, 4])
   expedition.run(expedition.build('a', 'fountain'))
   const kit = t.a.hand!.id
-  assert.equal(s.stock.cone + s.stock.ice, 0)
+  assert.equal(s.stock.stick + s.stock.cone + s.stock.ice, 0)
   expedition.run(expedition.go('a', { x: 0, z: 9 }, { x: 0, z: 7 }))
   t.ok('a', 'e', {}, 0)
   assert.equal(s.defenses[0].id, kit)
