@@ -20,6 +20,32 @@ const game = await browserGame({ staged: true })
 const d = await driver(game)
 const waitFor = (a, selector, text) =>
   a.page.locator(selector).filter({ hasText: text }).waitFor({ state: 'visible' })
+
+// Each lid opens onto one accessible value. The caption stays beneath the
+// box, including on a narrow screen where one label may wrap to two lines.
+async function checkPresents(page, expected) {
+  const gifts = page.locator('#tally .shipment')
+  assert.equal(await gifts.locator('.icon').count(), 0)
+  assert.deepEqual(await gifts.locator('.surprise [data-count]').allTextContents(), expected)
+  const aligned = await gifts.evaluateAll((list) =>
+    list.every((row) => {
+      const number = row.querySelector('[data-count]')
+      const value = number.getBoundingClientRect()
+      const mouth = row.querySelector('.shine').getBoundingClientRect()
+      const caption = row.querySelector('p').getBoundingClientRect()
+      return (
+        number.getAttribute('aria-label') === number.textContent &&
+        !number.closest('[aria-hidden=true]') &&
+        getComputedStyle(number).opacity === '1' &&
+        value.bottom < mouth.top &&
+        caption.top > mouth.bottom &&
+        Math.abs(value.x + value.width / 2 - (mouth.x + mouth.width / 2)) < mouth.width / 5
+      )
+    }),
+  )
+  assert(aligned, 'points above the open presents and category names below')
+}
+
 try {
   const [red, blue] = await d.pair()
   const t = game.room
@@ -63,7 +89,8 @@ try {
     assert.equal(await blue.page.locator('#tally .letter').isVisible(), false)
     assert.equal(
       await blue.page
-        .locator('#tally .earned')
+        .locator('#tally .scoreline span')
+        .first()
         .evaluate((e) => getComputedStyle(e, '::after').display),
       'none',
     )
@@ -82,6 +109,7 @@ try {
       d.crew.map(async (a) => {
         await waitFor(a, '#next-night', next)
         assert.deepEqual(await numbers(a), expected)
+        await checkPresents(a.page, tally.day === 5 ? expected : expected.slice(0, -1))
         assert.equal(
           await a.page.locator('#tally .scoreline b').last().textContent(),
           String(tally.score),
@@ -187,6 +215,11 @@ try {
   assert.equal(red.s.tally.makeup, 1)
   await waitFor(red, '[data-missing="bird"]', '2 birds')
   await shot(blue, 'dream-reduced')
+  await blue.page.setViewportSize({ width: 360, height: 740 })
+  await checkPresents(blue.page, ['+3', '+8', '+1', '+4', '+14'])
+  await fit(blue, ['#tally .panel', '#tally .shipment:last-child', '#next-night'])
+  await shot(blue, 'dream-narrow')
+  await blue.page.setViewportSize({ width: 1440, height: 900 })
   await phase(d.crew, 'snowflake', tune.tally)
   await Promise.all(d.crew.map((a) => a.page.click('[data-ready]')))
   await phase(d.crew, 'working')
@@ -201,6 +234,8 @@ try {
     s.made = 3
   })
   await bell('Siege')
+  await waitFor(red, '#tally .shipment', 'Earned this shift')
+  assert.equal(await red.page.locator('#tally .scoreline b').count(), 1)
   await waitFor(red, '[data-missing="robot"]', '1 robot')
   await phase(d.crew, 'siege', tune.lastTally)
   assert.equal(red.s.score, 34)

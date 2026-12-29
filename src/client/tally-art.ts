@@ -1,4 +1,3 @@
-import { icon, type Icon } from './icons.ts'
 import { tallyCues } from './tally-timing.ts'
 
 // Painted corners of the shipment ledger. Both sprigs share the cut of
@@ -40,11 +39,9 @@ export const letter = `<svg class="letter" aria-hidden="true" viewBox="0 0 164 6
   <use href="#stamp-star" transform="translate(126 48) scale(.31)"/>
 </svg>`
 
-// Separate the hinge, glowing mouth and token so the lid can overshoot
-// while the star rises from inside the paper, clear of the front panel.
-export function gift(id: Icon, paper: string) {
-  return `<div class="surprise" aria-hidden="true">
-    <svg viewBox="0 0 110 110" fill="url(#enamel-${paper})" stroke-linejoin="round">
+// Keep the decorative box separate from its accessible point value.
+export function gift(paper: string) {
+  return `<svg aria-hidden="true" viewBox="0 0 110 110" fill="url(#enamel-${paper})" stroke-linejoin="round">
       <ellipse cx="55" cy="104" rx="45" ry="5" fill="#020b17" opacity=".6"/>
       <path d="M22 66L29 58H81L88 66L85 104H25Z" stroke="#101929" stroke-width="2.6"/>
       <path d="M25 66L31 60H79L85 66Z" fill="#49292a"/>
@@ -67,9 +64,7 @@ export function gift(id: Icon, paper: string) {
         <path d="M52 51L42 63L40 58L33 59L45 49M58 51L68 63L70 58L77 59L65 49" fill="url(#enamel-gold)"/>
         <circle cx="55" cy="50" r="7" fill="url(#enamel-gold)"/>
       </g>
-    </svg>
-    <span>${icon(id)}</span>
-  </div>`
+    </svg>`
 }
 
 // A small transparent strip behind the prizes. Compute from absolute room

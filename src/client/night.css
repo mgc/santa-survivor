@@ -847,40 +847,37 @@
 }
 #tally .groups {
   position: relative;
-  margin-bottom: 0.64rem;
+  align-items: flex-start;
+  margin-bottom: 0.85rem;
 }
 .shipment {
   display: flex;
   align-items: center;
   flex-direction: column;
   flex: 1 1 0;
+  min-width: 0;
   gap: 0.17rem;
 }
 .shipment p {
   font: 600 max(0.78rem, 12px)/1.3 var(--sans);
   color: var(--ice);
-}
-.shipment b {
-  color: var(--gold);
-  font-size: 1.58rem;
-  line-height: 1.1;
-  font-variant-numeric: tabular-nums;
-  animation: pop 0.32s ease-out calc(var(--cue) + var(--age) + 110ms) both;
+  text-wrap: balance;
 }
 .surprise {
   position: relative;
-  width: 5.28rem;
-  height: 5.28rem;
+  width: min(84%, 5.8rem);
+  aspect-ratio: 1;
+  container-type: inline-size;
   transform-origin: 50% 90%;
   --build: 150ms;
   animation: rattle var(--build) ease-in-out calc(var(--cue) + var(--age) - var(--build)) both;
 }
 #tally.eve .surprise {
   width: 8rem;
-  height: 8rem;
   --build: 600ms;
 }
 .surprise > svg {
+  display: block;
   width: 100%;
   height: 100%;
   overflow: visible;
@@ -892,24 +889,32 @@
 .surprise .shine {
   animation: reveal-light 0.12s ease-out calc(var(--cue) + var(--age)) both;
 }
-.surprise span {
+.surprise b {
   position: absolute;
-  top: 9%;
-  left: 30%;
-  width: 42%;
-  height: 45%;
-  animation: pop 0.38s ease-out calc(var(--cue) + var(--age) + 75ms) both;
+  inset: 7% 0 auto 6%;
+  display: grid;
+  place-items: center;
+  height: 40%;
+  color: #ffe295;
+  font:
+    bold 33cqw/1 Georgia,
+    serif;
+  font-variant-numeric: tabular-nums;
+  text-shadow:
+    0 0.055em 0.07em #08111e,
+    0 0 0.11em #071623,
+    0 0 0.5em #ffae39a3;
+  animation: prize-points 0.44s ease-out calc(var(--cue) + var(--age) + 110ms) both;
 }
-.surprise span::before {
+.surprise.wide b {
+  font-size: 27cqw;
+}
+.surprise b::before {
   content: '';
   position: absolute;
-  inset: -62%;
-  background: radial-gradient(ellipse, #fffab88a 0, #ffd9762a 42%, transparent 70%);
+  inset: -40% 0;
+  background: radial-gradient(ellipse, #fffab859, #ffd97617 50%, transparent 72%);
   z-index: -1;
-}
-.surprise .icon {
-  width: 100%;
-  height: 100%;
 }
 #tally .reveal {
   animation: reveal 0.26s ease-out calc(var(--cue) + var(--age)) both;
@@ -963,14 +968,14 @@
     transform: translate(9px, 6px) rotate(-105deg);
   }
 }
-@keyframes pop {
+@keyframes prize-points {
   0% {
     opacity: 0;
-    transform: translateY(0.82em) scale(0.35);
+    transform: translateY(80%) scale(0.3);
   }
-  58% {
+  55% {
     opacity: 1;
-    transform: translateY(-0.08em) scale(1.12);
+    transform: translateY(-16%) scale(1.12);
   }
   100% {
     opacity: 1;
@@ -1021,10 +1026,10 @@
   line-height: 2.2rem;
   animation: reveal-light var(--roll) ease-out calc(var(--cue) + var(--age)) both;
 }
-#tally .earned {
+#tally .scoreline :is(.earned, span:only-child) {
   color: var(--ivory);
 }
-#tally .earned b {
+#tally .scoreline :is(.earned, span:only-child) b {
   font-size: 2.18rem;
   color: #ffe19b;
   text-shadow:
@@ -1140,7 +1145,12 @@
     padding-inline: 0.8rem;
   }
   .shipment p {
-    min-height: 2.6em;
+    font-size: clamp(10px, 2.9vw, 12px);
+  }
+  #tally .scoreline {
+    align-items: flex-end;
+    justify-content: space-around;
+    text-wrap: balance;
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -1224,9 +1234,6 @@
   #again,
   #votes {
     align-self: center;
-  }
-  .shipment {
-    min-width: 4rem;
   }
   .scoreline,
   .postal {
