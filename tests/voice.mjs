@@ -14,6 +14,7 @@ const options = {
       window.mics = []
       window.calls = []
       window.heard = new Set()
+      window.statsQueries = 0
       window.RTCPeerConnection = class extends RTCPeerConnection {
         constructor(config) {
           if (window.failNextCall) {
@@ -22,6 +23,10 @@ const options = {
           }
           super(config)
           window.calls.push(this)
+        }
+        getStats(...args) {
+          window.statsQueries++
+          return super.getStats(...args)
         }
       }
       navigator.mediaDevices.getUserMedia = async (opts) => {
@@ -86,9 +91,9 @@ const connected = (page) =>
     timeout: 18000,
   })
 const sound = (page) => page.waitForFunction(() => window.sampleVoice?.().peak > 0.002)
-const quiet = async (page) => {
-  await sleep(550)
-  for (let i = 0; i < 10; i++) {
+const quiet = async (page, settle = 550) => {
+  await sleep(settle)
+  for (let i = 0; i < 15; i++) {
     assert((await page.evaluate(() => window.sampleVoice().peak)) < 0.001)
     await sleep(75)
   }
@@ -114,6 +119,7 @@ try {
   assert.equal(await a.isVisible('#voice-settings'), false)
   await a.click('[data-voice=listen]')
   await a.waitForSelector('#voice-settings')
+  assert.equal(await a.isVisible('#voice-input'), false)
   assert.deepEqual(await a.evaluate(() => [window.mics.length, window.calls.length]), [0, 0])
   const caller = red.id < blue.id ? a : b
   await caller.evaluate(() => {
@@ -130,10 +136,35 @@ try {
     ['stun:stun.cloudflare.com:3478'],
   )
   await a.locator('#voice-crew small').filter({ hasText: 'Connected' }).waitFor()
+  assert.equal(await b.innerText('#voice-db'), 'Muted')
+  assert.equal(
+    await b.textContent('#voice-device option:checked'),
+    await b.evaluate(() => window.mics[0].label),
+  )
+  await b.locator('.voice-link').filter({ hasText: 'Send muted' }).waitFor()
+  await b.keyboard.down('t')
+  await b.waitForFunction(() => Number(document.querySelector('#voice-level').ariaValueNow) > -40)
+  await b
+    .locator('.voice-link')
+    .filter({ hasText: /Send [1-9]\d* pkt\/s/ })
+    .waitFor()
+  await a
+    .locator('.voice-link')
+    .filter({ hasText: /Receive [1-9]\d* pkt\/s/ })
+    .waitFor()
+  await b.waitForFunction(() => Number(document.querySelector('#voice-level').ariaValueNow) > -40)
+  await shot(blue, 'mic')
+  await b.keyboard.up('t')
+  assert.equal(await b.innerText('#voice-db'), 'Muted')
+  await quiet(a)
   const saved = await game.room.repo.find(new URL(a.url()).hash.slice(1))
-  assert.doesNotMatch(JSON.stringify(saved.doc()), /"voice"|candidate:|a=fingerprint:/)
+  assert.doesNotMatch(
+    JSON.stringify(saved.doc()),
+    /"voice"|candidate:|a=fingerprint:|Fake Default Audio/,
+  )
   await shot(red, 'listen')
   await b.keyboard.press('x')
+  const polls = await b.evaluate(() => window.statsQueries)
   await b.keyboard.down('t')
   await sound(a)
   assert.equal(await a.evaluate(() => window.sampleVoice().reflected), 0)
@@ -141,6 +172,7 @@ try {
   await shot(red, 'talk')
   await b.keyboard.up('t')
   await quiet(a)
+  assert.equal(await b.evaluate(() => window.statsQueries), polls)
   await b.keyboard.down('t')
   await sound(a)
   await b.evaluate(() => dispatchEvent(new Event('blur')))
@@ -152,12 +184,23 @@ try {
   await sound(a)
   await a.click('#voice-crew button')
   await quiet(a)
+  await a.locator('#voice-crew small').filter({ hasText: 'Audio in · Muted' }).waitFor()
+  await shot(red, 'muted')
   await a.click('#voice-crew button')
   await sound(a)
   await a.locator('#voice-volume').press('Home')
   await quiet(a)
+  assert.match(await a.innerText('#voice-status'), /volume is zero/)
   await a.locator('#voice-volume').press('End')
   await sound(a)
+  await a.keyboard.press('y')
+  await a.keyboard.press('n')
+  await a.keyboard.press('y')
+  await a.locator('#voice-status').filter({ hasText: 'Sound is off' }).waitFor()
+  await a.locator('#voice-crew small').filter({ hasText: 'Audio in · Muted' }).waitFor()
+  await a.keyboard.press('y')
+  await a.keyboard.press('n')
+  await a.keyboard.press('y')
   await b.keyboard.press('t')
   await quiet(a)
   await b.click('#voice-mute')
@@ -176,9 +219,52 @@ try {
   await a.keyboard.press('y')
   await a.click('[data-voice=open]')
   await sound(b)
+  // The same WebRTC connection can work in just one direction. Remove
+  // Red's sender while keeping its local input and Blue's sender live.
+  await a.evaluate(() => window.calls.at(-1).getSenders()[0].replaceTrack(null))
+  await a.locator('.voice-link').filter({ hasText: 'No mic track' }).waitFor()
+  // This part of the test is outdoors. Allow the 1.5 s impulse and the
+  // analyser window to drain, then check a full fake-mic pulse interval.
+  await quiet(b, 1750)
+  await sound(a)
+  await a.evaluate(() => window.calls.at(-1).getSenders()[0].replaceTrack(window.mics[0]))
+  await sound(b)
+  // Chromium's fake capture device exposes multiple working inputs. Changing
+  // devices must not unmute a muted player or renegotiate the connection.
+  await a.keyboard.press('t')
+  const device = a.locator('#voice-device')
+  await a.waitForFunction(() => !document.querySelector('#voice-device').disabled)
+  await a.evaluate(() => {
+    const media = navigator.mediaDevices
+    const allow = media.getUserMedia
+    media.getUserMedia = async () => {
+      media.getUserMedia = allow
+      throw new DOMException('Gone', 'NotFoundError')
+    }
+  })
+  await device.selectOption({ index: 1 })
+  await a.locator('#voice-status').filter({ hasText: 'previous microphone' }).waitFor()
+  assert.equal(await a.evaluate(() => window.mics[0].readyState), 'live')
+  assert.equal(
+    await device.inputValue(),
+    await a.evaluate(() => window.mics[0].getSettings().deviceId),
+  )
+  const [selected] = await device.selectOption({ index: 1 })
+  await a.waitForFunction(() => window.mics[0].readyState === 'ended')
+  assert.equal(await device.inputValue(), selected)
+  assert.equal(await a.evaluate(() => window.mics[1].enabled), false)
+  await quiet(b, 1750)
+  await a.keyboard.press('t')
+  await sound(b)
+  await a.setViewportSize({ width: 320, height: 640 })
+  await fit(red, ['#voice-device', '#voice-level', '.voice-link', '#voice-leave'])
+  await shot(red, 'mic-narrow')
+  await a.setViewportSize({ width: 1280, height: 720 })
   await a.click('[data-voice=listen]')
-  assert.equal(await a.evaluate(() => window.mics[0].readyState), 'ended')
-  await quiet(b)
+  assert(await a.evaluate(() => window.mics.every((m) => m.readyState === 'ended')))
+  assert.equal(await a.locator('#voice-device option').count(), 0)
+  await a.waitForFunction(() => !window.calls.at(-1).getSenders()[0].track)
+  await quiet(b, 1750)
   assert.equal(await b.evaluate(() => window.calls.length), 1)
   await a.click('#voice-leave')
   await b.waitForFunction(() => window.calls.every((c) => c.connectionState === 'closed'))
@@ -289,6 +375,7 @@ try {
   }
   await a.keyboard.press('y')
   await a.locator('#voice-crew small').filter({ hasText: 'Out of range' }).waitFor()
+  assert.match(await a.innerText('.voice-link'), /m away · Audio paused/)
   await a.keyboard.press('y')
   staged.room.pose(1, bench.x + 2, bench.z + 1.6)
   await sending(true)
@@ -296,6 +383,9 @@ try {
   staged.room.pose(0, bedside.x, bedside.z)
   await sending(false)
   await quiet(a)
+  await a.keyboard.press('y')
+  await a.locator('.voice-link').filter({ hasText: 'Cabin door' }).waitFor()
+  await a.keyboard.press('y')
   staged.room.pose(1, bedside.x + 2, bedside.z)
   await sending(true)
   await sound(a)
@@ -345,7 +435,24 @@ if (process.env.VOICE_FULL === '1') {
         )
       }),
     )
+    await host.page.waitForFunction(
+      () => {
+        const rows = [...document.querySelectorAll('.voice-link')]
+        return (
+          rows.length === 9 &&
+          rows.every((row) => /Send \d+ pkt\/s · Receive \d+ pkt\/s/.test(row.textContent))
+        )
+      },
+      null,
+      { timeout: 12000 },
+    )
     await shot(host, 'full-crew')
+    await fit(host, ['#voice-dialog', '#voice-input', '#voice-crew', '#voice-leave'])
+    assert(
+      await host.page
+        .locator('#voice-dialog')
+        .evaluate((d) => d.scrollHeight <= d.clientHeight + 1),
+    )
     assert.deepEqual(full.errors, [])
     console.log('All 10 seats received audio from all 9 other players.')
   } finally {

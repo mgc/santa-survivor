@@ -234,7 +234,26 @@
         </div>
         <p id="voice-status" class="small" role="status"></p>
         <div id="voice-settings" hidden>
-          <label class="small">Voice volume <input id="voice-volume" type="range" value="85" /></label>
+          <div id="voice-input" class="small" hidden>
+            <label>Microphone <select id="voice-device" aria-label="Microphone"></select></label>
+            <div class="voice-reading">
+              Input level
+              <span
+                id="voice-level"
+                role="meter"
+                title="Speak with your mic on. If the bar stays empty, check your input and headset mute switch."
+                aria-label="Microphone input level"
+                aria-valuemin="-60"
+                aria-valuemax="0"
+                aria-valuenow="-60"
+              ></span>
+              <span id="voice-db"></span>
+            </div>
+          </div>
+          <label class="small">
+            Voice volume <input id="voice-volume" type="range" value="85" />
+            <span id="voice-percent" aria-hidden="true">85%</span>
+          </label>
           <div id="voice-crew"></div>
           <footer>
             <button id="voice-mute">Mute mic</button>
@@ -289,7 +308,7 @@
         </p>
         <h3>Recent changes:</h3>
         <ul>
-          <li>Optional proximity voice chat. Press Y to listen or talk with nearby elves.</li>
+          <li>Optional proximity voice chat. Press Y to pick a mic, check its level or listen to nearby elves.</li>
           <li>Co-op for up to 10 players, with customizable elf names, appearances and outfits.</li>
           <li>A new 12 Days campaign with four-minute shifts alongside the five-day Quick Game.</li>
           <li>Larger orders and wolf attacks at the gates on Medium and Hard. The courtyard must be clear before the day ends.</li>
