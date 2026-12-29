@@ -18,8 +18,8 @@ const crews = [2, 3, 4, 5, 6]
 const variants = Object.keys(plans) as Strategy[]
 const totalCost = treeCost()
 
-const runCampaigns = (difficulty: Difficulty) =>
-  crews.flatMap((crew) =>
+const runCampaigns = (difficulty: Difficulty, sizes = crews) =>
+  sizes.flatMap((crew) =>
     variants.map((strategy, index) => {
       const seed = 43 + (crew - 2) * 127 + index
       const run = new Expedition(crew, seed, strategy, difficulty).campaign()
@@ -58,6 +58,9 @@ const challenges = (['medium', 'hard'] as const).map((difficulty) => ({
   unprepared: testSieges(difficulty),
   orders: stressOrders(100, difficulty),
 }))
+// The matched comparison stops at six. The larger Hard crews must
+// survive three or four wolves per gate and still fill their orders.
+const largeCrews = runCampaigns('hard', [7, 8, 9, 10])
 const recovery = crews.flatMap((crew) =>
   [false, true].map((axe) => {
     const e = new Expedition(crew, 3, 'balanced')
@@ -203,6 +206,7 @@ const report = {
   },
   totalCost,
   challenges,
+  largeCrews,
   summary,
   orders,
   finalVotes,
