@@ -153,6 +153,19 @@ try {
   await both((a) => a.s.players[guest.id].hand?.kind === 'sword', 'find and collect weapon')
   console.log('Only landed gear ahead in the same area gets labels, arrows and range.')
 
+  room.pose(0, -1.5, 11, Math.PI / 2)
+  room.pose(1, 0, 13.4)
+  room.change((s, [red, blue]) => {
+    s.dropped = []
+    red.hand = { id: ++s.serial, kind: 'cane' }
+    red.face = Math.PI / 2
+    blue.hand = null
+  })
+  await look(guest, 0)
+  await both((a) => a.s.players[host.id].hand?.kind === 'cane', 'candy cane in hand')
+  await sleep(700)
+  await shot(guest, 'candy-cane')
+
   await guest.ctx.close()
   await until(() => !host.s.players[guest.id]?.connected)
   await host.page.locator('#elf-count').filter({ hasText: '1 elf' }).waitFor()
