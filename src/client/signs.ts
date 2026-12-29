@@ -24,7 +24,7 @@ export const colors = [
   '#62d7ff',
   '#58566c',
 ]
-export const swatch = (p: Elf) => '<span class="swatch" style="--elf:' + colors[p.i] + '"></span>'
+export const swatch = (p: Elf) => '<span class="swatch" style="--elf:' + colors[p.profile?.color ?? p.i] + '"></span>'
 export const count = (n: number, one: string, more = one + 's') => n + ' ' + (n === 1 ? one : more)
 export const points = (n: number) => count(n, 'point')
 export function closeKey(button: HTMLElement) {

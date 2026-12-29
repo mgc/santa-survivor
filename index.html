@@ -162,6 +162,28 @@
         <button class="gold">Reload this tab</button>
       </div>
     </section>
+    <dialog id="elf-editor" aria-labelledby="elf-title">
+      <form novalidate>
+        <button id="elf-close" type="button" aria-label="Close without saving" title="Cancel">×</button>
+        <h2 id="elf-title">Your elf</h2>
+        <label class="elf-name">
+          <span>Display name</span>
+          <input id="elf-name" autocomplete="off" spellcheck="false" aria-describedby="elf-error" />
+        </label>
+        <small id="elf-error" role="alert" hidden></small>
+        <div class="elf-choice">
+          <div id="elf-left"></div>
+          <button type="button" id="elf-zoom" aria-label="Zoom in">
+            <canvas id="elf-portrait"></canvas>
+          </button>
+          <div id="elf-right"></div>
+        </div>
+        <footer>
+          <button type="button" id="elf-shuffle">Shuffle</button>
+          <button type="submit" id="elf-save" class="gold" autofocus>Save elf</button>
+        </footer>
+      </form>
+    </dialog>
     <dialog id="solo" aria-labelledby="solo-title" aria-describedby="solo-question" closedby="any">
       <div class="plaque panel">
         <h2 id="solo-title">Elves need to work together!</h2>
@@ -208,6 +230,7 @@
         <h3>Recent changes:</h3>
         <ul>
           <li>Up to ten elves can play together. Meet Pink, Lime, Sky and Onyx.</li>
+          <li>Give your elf a name, try on outfits and change your look in the lobby.</li>
           <li>Look for “You” above your hat. Your elf turns in place as the first shift starts.</li>
           <li>The camera pulls back as your crew appears in a puff of elf magic.</li>
           <li>There’s more room on Timber Run and around the Christmas tree. On Christmas Eve, stay up until the bell. The cabin closes during Santa’s siege.</li>

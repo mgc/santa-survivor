@@ -18,6 +18,7 @@ import { tune } from './game/rules.ts'
 import { spawn } from './game/yard.ts'
 import { createHud, el } from './client/hud.ts'
 import { LobbyPreview } from './client/lobby.ts'
+import { elfEditor } from './client/elf-editor.ts'
 import { inputCode, layout, movement } from './client/keys.ts'
 import { controller, padBindings, withDown, type PadFrame } from './client/gamepad.ts'
 import { PadMenu } from './client/gamepad-menu.ts'
@@ -416,7 +417,18 @@ function updateHorseNaming(s: World, id: string) {
   menuChanged()
 }
 
-const dialogs = [inviteDialog, solo, about, horseNaming]
+const editor = elfEditor((profile, stored) => {
+  room?.send('profile', profile)
+  if (!stored) toast('Storage is blocked. Your elf is saved for this visit.')
+})
+el('#roster').onclick = (event) => {
+  if (!(event.target instanceof Element && event.target.closest('#edit-elf'))) return
+  if (room && state?.phase === 'waiting' && !preview && !openDialog()) {
+    editor.show(state.players[room.sessionId], art.models)
+    menuChanged()
+  }
+}
+const dialogs = [inviteDialog, solo, about, horseNaming, editor.dialog]
 function openDialog() {
   return dialogs.find((dialog) => dialog.open)
 }
@@ -485,7 +497,7 @@ addEventListener('keydown', (e) => {
   )
     return
   const dialog = openDialog()
-  if (dialog === horseNaming) return
+  if (dialog === horseNaming || dialog === editor.dialog) return
   // The screen behind Controls may still be visible until the next frame.
   // Start keyboard navigation at the selector, even during that transition.
   if (!dialog && e.code === 'Tab' && hud.modal) {
@@ -782,6 +794,7 @@ function snapshot(s: World) {
   )
     stopRecorder()
   if (about.open && s.phase !== 'waiting') about.close()
+  if (editor.dialog.open && s.phase !== 'waiting') editor.dialog.close()
   if (solo.open && (s.phase !== 'waiting' || online(s).length > 1)) solo.close()
   if (s.round !== round) {
     if (s.phase === 'tally' && s.bedtime && prev?.phase === 'working') crossThreshold(true)
@@ -920,6 +933,11 @@ function frame(time: number) {
   // The preview is a camera reference only. Reveal the actual seat first.
   const active = art.update(view, people, now, dt, camera, hud.guide, !!preview)
   if (active) art.render(active, camera)
+  if (s.phase === 'waiting' && !preview && !s.drill) {
+    if (!openDialog() && !hud.modal && !local.ready && editor.show(local, art.models, true))
+      menuChanged()
+    editor.draw(time, dt)
+  }
   // Reveal the yard behind the controls after its first complete frame.
   if (canvas.hidden) {
     canvas.hidden = false

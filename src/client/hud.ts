@@ -72,8 +72,7 @@ function lobbyView(send: Send, camera: Camera) {
       total = crew.length
     const alone = total < 2
     const pending = preview && !preview.canStart ? preview.check : undefined
-    // The portrait is local until admission. Don't claim a particular
-    // seat or show a day-one order while joining an existing game.
+    // Only identify a player once their actual seat is known.
     you.hidden = !!preview || alone
     if (!you.hidden) {
       const { x, z } = spawn[p.i]
@@ -159,13 +158,17 @@ function lobbyView(send: Send, camera: Camera) {
             (list.length === 1 ? ' first' : '') +
             '">' +
             swatch(q) +
-            '<p><strong>' +
+            '<p title="' + q.name + '"><strong>' +
             q.name +
-            (p.id === q.id ? ' · You' : '') +
             '</strong><small>' +
+            (p.id === q.id ? 'You · ' : '') +
             (!q.connected ? 'Reconnecting…' : q.ready ? 'Ready' : 'Not ready') +
             '</small></p>' +
-            (q.ready ? icon('tick') : '') +
+            (q.ready && p.id !== q.id ? icon('tick') : '') +
+            (p.id === q.id
+              ? '<button id="edit-elf" aria-label="Edit your elf" title="Edit your elf">' +
+                icon('pencil') + '<span>Edit</span></button>'
+              : '') +
             '</div>',
         )
         .join(''),

@@ -1,4 +1,5 @@
 import { Clay, paint, shapes } from './geometry.ts'
+import { defaults, type Look } from '../game/profile.ts'
 
 const { PI, sin, cos, sqrt, max } = Math
 const tau = 2 * PI
@@ -16,9 +17,23 @@ const seats = [
   ['b86744', '87352e', 'ebcda6', '60302b', -1, 0.93],
 ] as const
 
-export function skinColor(seat: number) {
-  return paint(seats[seat][0])
-}
+const tones = [
+  ...seats.map(([skin, rose]) => [skin, rose]),
+  ['794733', '662522'],
+  ['54302a', '451c22'],
+  ['a6e59a', '58a569'],
+  ['50964f', '2e623c'],
+]
+const dyes = [
+  ...seats.map(([, , hair, brow]) => [hair, brow]),
+  ['b8bfca', '555569'],
+  ['fff4df', '857776'],
+  ['dd4874', '77224d'],
+  ['b77adb', '552b76'],
+  ['288da1', '163550'],
+]
+export const skinColor = (skin: number) => paint(tones[skin][0])
+export const hairColor = (dye: number) => paint(dyes[dye][0])
 
 // Vary the resting proportions and which side leads the smirk.
 const quirks = [
@@ -66,8 +81,28 @@ function front(x: number, y: number, round: number) {
   return depth(y) * sqrt(max(0, 1 - t * t)) + profile(y)
 }
 
-function skull(c: Clay, seat: number) {
-  const [skin, rose, , , , round] = seats[seat]
+// Keep the original cast's proportions until a trait is changed. The same
+// surface drives the cheeks, eyes, brows and mouth in every expression.
+function proportions(look: Look) {
+  const { base, face, ears } = look
+  const [reach, rise, opening, thickness, span, side, mid] = quirks[base]
+  return {
+    round: seats[base][5] + (face === 1 ? 0.1 : face === 2 ? -0.08 : 0),
+    reach: reach * (ears === 1 ? 0.64 : ears === 2 ? 1.25 : ears === 3 ? 0.81 : 1),
+    rise: rise + (ears === 3 ? 0.42 : ears === 1 ? -0.16 : 0),
+    opening: opening * (face === 3 ? 1.3 : 1),
+    thickness: thickness * (face === 4 ? 1.75 : 1),
+    span,
+    side,
+    mid,
+    skin: tones[look.skin][0],
+    rose: tones[look.skin][1],
+    brow: dyes[look.dye][1],
+  }
+}
+type Face = ReturnType<typeof proportions>
+
+function skull(c: Clay, { skin, rose, round }: Face) {
   c.grid(
     40,
     23,
@@ -99,10 +134,29 @@ function skull(c: Clay, seat: number) {
   c.oval([0, -0.86, -0.06], [0.38, 0.5, 0.43], paint(skin, 0.72), 14, 8)
 }
 
-function hair(c: Clay, seat: number) {
-  const [, , base, , part] = seats[seat]
+function hair(c: Clay, look: Look) {
+  const seat = look.base
+  const part = seats[seat][4]
+  const base = dyes[look.dye][0]
   // A few large locks at the nape and a tuft under the low brim.
   c.oval([0, 0.058, -0.257], [0.9, 0.82, 0.789], paint(base, 0.72), 26, 14)
+  if (look.hair === 4) return
+  if (look.hair === 2) {
+    for (let i = 0; i <= 10; i++) {
+      const a = (i * PI) / 10
+      for (const y of [-0.43, -0.09, 0.24])
+        c.oval(
+          [cos(a) * 0.88, y + 0.05 * cos(7 * a), 0.27 - sin(a) * 1.26],
+          [0.25, 0.237, 0.24],
+          paint(base, 0.89 + 0.19 * sin(5 * a + y)),
+          10,
+          7,
+        )
+    }
+    for (let i = -2; i <= 2; i++)
+      c.oval([i * 0.293, 0.38, 0.77 - i * i * 0.052], [0.213, 0.16, 0.148], base)
+    return
+  }
   for (let i = 0; i < 9; i++) {
     const a = (i * PI) / 8
     c.strand(
@@ -137,7 +191,20 @@ function hair(c: Clay, seat: number) {
       7,
       12,
     )
-    if (seat % 2) {
+    if (look.hair === 3) {
+      c.oval([s * 0.877, -0.436, 0.19], [0.154, 0.144, 0.17], 'f4ac36')
+      for (let i = -1; i <= 1; i++)
+        c.strand(
+          [
+            [s * 0.9, -0.445, 0.19, 0.123],
+            [s * (1.085 + 0.082 * i), -0.758, 0.231 + i * 0.16, 0.203],
+            [s * (1.135 + 0.125 * i), -1.059, 0.428 + i * 0.157, 0.171],
+            [s * (1.368 + 0.1 * i), -1.216 + 0.104 * i, 0.473, 0.017],
+          ],
+          paint(base, 1 + 0.12 * i),
+        )
+    }
+    if (look.hair === 1) {
       for (let i = 0; i < 7; i++) {
         const f = i / 7,
           w = 0.179 - f * 0.076
@@ -166,19 +233,22 @@ function hair(c: Clay, seat: number) {
   }
 }
 
-function frames(c: Clay, seat: number) {
-  if (seat % 3 !== 2) return
-  const metal = seat === 2 ? '9e4819' : '263044'
+function frames(c: Clay, glasses: number) {
+  if (!glasses) return
+  const metal = ['', '9e4819', '263044', 'c01b33', '11604f'][glasses]
+  const square = glasses >= 3
+  const lens = (v: number) => (square ? Math.sign(v) * sqrt(Math.abs(v)) : v)
+  const wire = square ? 0.039 : 0.027
   for (const s of [-1, 1]) {
     c.grid(
       36,
       6,
       (u, v) => {
-        const x = 0.372 + (0.315 + 0.027 * cos(tau * v)) * cos(tau * u)
+        const x = 0.372 + (0.315 + wire * cos(tau * v)) * lens(cos(tau * u))
         return [
           x * s,
-          -0.063 + (0.301 + 0.027 * cos(tau * v)) * sin(tau * u),
-          1.021 + 0.027 * sin(tau * v) - 0.202 * x,
+          -0.063 + ((square ? 0.231 : 0.301) + wire * cos(tau * v)) * lens(sin(tau * u)),
+          1.021 + wire * sin(tau * v) - 0.202 * x,
         ]
       },
       (u, v) => paint(metal, 1.09 + 0.64 * cos(tau * (u + v))),
@@ -207,9 +277,63 @@ function frames(c: Clay, seat: number) {
   )
 }
 
-function ears(c: Clay, seat: number, s: number, p: Pose) {
-  const [skin, rose] = seats[seat]
-  const [reach, rise, , , , side] = quirks[seat]
+function details(c: Clay, look: Look, { round, rose, skin }: Face) {
+  const dye = dyes[look.dye][0]
+  for (const s of [-1, 1]) {
+    if (look.detail === 1 || look.detail === 2) {
+      const freckles = look.detail === 1
+      const spots = freckles
+        ? [
+            [0.287, -0.287],
+            [0.389, -0.24],
+            [0.465, -0.305],
+            [0.35, -0.347],
+          ]
+        : [[0.38, -0.31]]
+      for (const [x, y] of spots)
+        c.grid(
+          12,
+          3,
+          (u, v) => {
+            const a = x + v * cos(tau * u) * (freckles ? 0.031 : 0.166)
+            const b = y + v * sin(tau * u) * (freckles ? 0.031 : 0.082)
+            return [s * a, b, front(a, b, round) + 0.012]
+          },
+          freckles ? paint(skin, 0.32) : paint(skin).lerp(paint(rose), 0.67),
+          { wrap: true, reverse: s > 0 },
+        )
+    }
+    if (look.detail >= 3)
+      c.strand(
+        [
+          [0, -0.32, 0.849, 0.046],
+          [s * 0.15, -0.34, 0.879, 0.093],
+          [s * 0.324, -0.409, 0.819, 0.069],
+          [s * 0.456, -0.354, 0.787, 0.008],
+        ],
+        dye,
+        11,
+        9,
+      )
+    if (look.detail === 4) {
+      for (let i = 0; i < 4; i++) {
+        const f = i / 3
+        c.strand(
+          [
+            [s * (0.39 + 0.218 * f), -0.485 + 0.211 * f, 0.451, 0.12],
+            [s * (0.107 + 0.36 * f), -0.781 + 0.191 * f, 0.576, 0.186],
+            [s * (0.03 + 0.257 * f), -1.254 + 0.32 * f, 0.758, 0.018],
+          ],
+          paint(dye, 1 - i * 0.067),
+          9,
+          8,
+        )
+      }
+    }
+  }
+}
+
+function ears(c: Clay, { skin, rose, reach, rise, side }: Face, s: number, p: Pose) {
   const tilt =
     rise +
     0.058 * p.Smirk * s * side +
@@ -243,10 +367,9 @@ function ears(c: Clay, seat: number, s: number, p: Pose) {
   )
 }
 
-function eye(c: Clay, seat: number, s: number, p: Pose) {
-  const [, , , brow, , round] = seats[seat]
+function eye(c: Clay, face: Face, s: number, p: Pose) {
+  const { brow, round, opening, thickness, side, mid } = face
   const { Grin: g, Alarm: a, Focus: f, Doubt: q, Worry: w } = p
-  const [, , opening, thickness, , side, mid] = quirks[seat]
   const closed = p.Blink + (side === s ? p.Wink : 0)
   const m = p.Smirk + (side !== s ? p.Wink : 0)
   const base = -0.018
@@ -317,10 +440,8 @@ function eye(c: Clay, seat: number, s: number, p: Pose) {
 }
 
 // One stroke bends for a grin and opens to a small O for alarm.
-function mouth(c: Clay, seat: number, p: Pose) {
-  const round = seats[seat][5]
+function mouth(c: Clay, { round, span, side }: Face, p: Pose) {
   const { Smirk: m, Grin: g, Alarm: a, Focus: f, Doubt: q, Worry: w } = p
-  const [, , , , span, side] = quirks[seat]
   const width =
     (0.217 + 0.058 * m + 0.117 * g - 0.147 * a - 0.037 * f - 0.026 * q - 0.049 * w) * span
   const bend = 0.023 + 0.033 * m + 0.09 * g - 0.023 * a - 0.023 * f - 0.056 * q - 0.094 * w
@@ -344,21 +465,24 @@ function mouth(c: Clay, seat: number, p: Pose) {
   )
 }
 
-export function sculpt(seat: number, light = false) {
+export function sculpt(subject: number | Look, light = false, shades = false) {
+  const look = typeof subject === 'number' ? defaults[subject] : subject
+  const shape = proportions(look)
   const clay = new Clay(light)
-  skull(clay, seat)
-  hair(clay, seat)
-  frames(clay, seat)
+  skull(clay, shape)
+  hair(clay, look)
+  if (!shades) frames(clay, look.glasses)
+  details(clay, look, shape)
   function animate(eyes: boolean) {
     return shapes(
       (values, morph) => {
         const c = new Clay(light, morph)
         const pose = Object.fromEntries(targets.map((name) => [name, values[name] ?? 0])) as Pose
         for (const s of [-1, 1]) {
-          if (eyes) eye(c, seat, s, pose)
-          else ears(c, seat, s, pose)
+          if (eyes) eye(c, shape, s, pose)
+          else ears(c, shape, s, pose)
         }
-        if (!eyes) mouth(c, seat, pose)
+        if (!eyes) mouth(c, shape, pose)
         return c.mesh()
       },
       eyes ? targets : features,

@@ -25,6 +25,7 @@ import { onIce, type IceHole } from './game/ice.ts'
 import { snowHeight } from './snow.ts'
 import { canStow, isToy, type Item } from './game/items.ts'
 import { lastBite, playingRecorder, type Elf } from './game/player.ts'
+import { defaults } from './game/profile.ts'
 import { bootPose, slipPose, stepLength } from './stride.ts'
 const V = T.Vector3
 const leaps = [0, 0.457, 0.731, 0.27, 0.68, 1.09, 0.16, 0.85, 0.35, 0.58]
@@ -107,6 +108,18 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
   const head = face?.neck ?? skull
   const wear = crownMount(m, face?.face ?? head, cap.mesh)
   const cape = cloth(m.make('Cape' + index, torso, 0, 0, 0, 1, m.wool), false)
+  let color = index
+  let revision = 0
+  function dress(p: Elf) {
+    const look = p.profile ?? defaults[p.i]
+    if (face?.dress(look)) revision++
+    if (look.color === color) return
+    color = look.color
+    coat.geometry = m.geometry('Coat' + color)
+    cap.mesh.geometry = m.geometry(face ? fittedCap(m, color) : 'Cap' + color)
+    cape.mesh.geometry = m.geometry('Cape' + color)
+    revision++
+  }
   const shade = contact(root, 1.44, 1.02, 0.79)
   const sides = [-1, 1].map((side) => {
     const boot = m.make('Boot', root)
@@ -160,6 +173,9 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
   }
   return {
     root,
+    get revision() {
+      return revision
+    },
     garments: [cap, cape],
     // Rigid pieces that move with the two deforming garments in the ice.
     reflection: [
@@ -198,6 +214,7 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
       hole?: IceHole | null,
       grip?: Handhold,
     ) {
+      dress(p)
       const inside = indoors(p)
       const scale = inside ? cabinElfScale : 1
       root.scale.setScalar(scale)

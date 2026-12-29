@@ -2,6 +2,7 @@ import type { World } from '../game/world.ts'
 import type { RoomCheck } from './reopen.ts'
 import { packageUrl } from '../client/host.ts'
 import { readSnapshot } from './snapshot.ts'
+import { savedElf } from '../client/wardrobe.ts'
 
 type Events = {
   waiting: (check: RoomCheck) => void
@@ -80,6 +81,7 @@ export class Session {
         id,
         url,
         practice,
+        profile: savedElf(),
         packageUrl,
         preset,
         preparing: !!this.prepared,

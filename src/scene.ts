@@ -136,6 +136,7 @@ export async function build(
   await Promise.all([...programs, environment.shapeSnow(progress)])
   return {
     avatars,
+    models: m,
     setLow,
     render,
     // Some drivers defer pipeline setup until the first actual draw, even

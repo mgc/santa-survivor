@@ -3,8 +3,35 @@ import { crownFor, online, type Crown, type World } from './game/world.ts'
 import * as T from 'three'
 import { crownMount } from './crown.ts'
 import { center, forward } from './faces/geometry.ts'
-import { skinColor } from './faces/head.ts'
+import { features, sculpt, skinColor, targets } from './faces/head.ts'
+import { compact } from './faces/light.ts'
+import { defaults, sameFace, type Look } from './game/profile.ts'
 import { random, type Models } from './models.ts'
+
+// Freeze the same blink and reclined pose as the baked DreamHead meshes
+// (art/sleepers.mjs and art/cabin.py) for a player-designed face.
+function sleepingHead(look: Look) {
+  const { geometry, apply } = compact(sculpt(look, true))
+  apply(
+    features.map(() => 0),
+    targets.map((key) => Number(key === 'Blink')),
+  )
+  geometry.translate(0, -center, forward).scale(-1.18, 1.18, -1.18)
+  const position = geometry.attributes.position
+  const light = new T.BufferAttribute(new Uint8Array(position.count * 4), 4, true)
+  for (let i = 0; i < position.count; i++) {
+    const x = position.getX(i),
+      y = position.getY(i),
+      z = position.getZ(i)
+    // Tuck long hair onto the pillow and shade the side against the bed.
+    if (Math.abs(x) > 0.162 && y < -0.162 && z > 0)
+      position.setZ(i, z - Math.min(0.23, 0.92 * (-y - 0.162)))
+    const exposed = T.MathUtils.smoothstep(z, -0.18, 0.16)
+    light.setXYZ(i, 0.4 + 0.53 * exposed, exposed, 0.6)
+  }
+  geometry.setAttribute('_surface', light)
+  return geometry.rotateZ(-0.143).rotateX(-0.19).rotateY(0.075).translate(-0.015, 1.461, 0.269)
+}
 
 const wool = [
   0xb6293b, 0x30538b, 0x29704b, 0xcf7a23, 0x8853b3, 0x258e91, 0xdb327c, 0x86b526, 0x209ed9,
@@ -203,8 +230,7 @@ function winter(scene: T.Object3D, age: { value: number }, m: Models) {
   )
   for (let i = 0; i < 16; i++) {
     const z = i < 2 ? -4.7 : i < 7 ? -9 : -14.5
-    const x =
-      i < 2 ? (i === 0 ? -2.57 : 2.49) : i < 7 ? (i - 4) * 1.85 + 0.58 : (i - 11.5) * 1.83
+    const x = i < 2 ? (i === 0 ? -2.57 : 2.49) : i < 7 ? (i - 4) * 1.85 + 0.58 : (i - 11.5) * 1.83
     const h = i < 2 ? (i === 0 ? 2.72 : 2.48) : 1.53 + 0.86 * rnd()
     const k = (h + 1.53) / 7.75
     trees.setMatrixAt(
@@ -361,9 +387,7 @@ function fires(scene: T.Object3D, age: { value: number }, stove: T.Group, kitche
   // The flame sits behind the grate. Its halo faces the camera and the
   // reflected light in the room follows the same point on the door.
   const firebox = door.getWorldPosition(new T.Vector3())
-  for (const [x, y, z] of kitchen
-    ? [firebox.toArray()]
-    : [lantern.toArray(), firebox.toArray()]) {
+  for (const [x, y, z] of kitchen ? [firebox.toArray()] : [lantern.toArray(), firebox.toArray()]) {
     light(
       x,
       y,
@@ -601,17 +625,23 @@ export function cabin(m: Models) {
     const wear = crownMount(m, face, cap)
     bed.add(new T.Mesh(m.geometry('DreamOak'), wood), quilt, head, cap, rest)
     scene.add(bed)
-    let previousSeat = -1
-    return (seat: number, crown?: Crown) => {
+    let previous: Look | undefined
+    let custom: T.BufferGeometry | undefined
+    return (look: Look, crown?: Crown) => {
       // Follow the breathing motion in surfaceVertex.
       const lift = 0.009 * Math.sin(1.57 * age.value + side * 1.8)
       rest.position.set(-0.015, 1.461 + lift, 0.269)
       wear(crown)
-      if (seat === previousSeat) return
-      previousSeat = seat
-      head.geometry = m.geometry('DreamHead' + seat)
-      linen.uniforms.cloth.value.setHex(wool[seat])
-      linen.uniforms.skin.value = skinColor(seat)
+      const same = previous && sameFace(previous, look)
+      if (same && previous?.color === look.color) return
+      if (!same) {
+        custom?.dispose()
+        custom = sameFace(look, defaults[look.base]) ? undefined : sleepingHead(look)
+        head.geometry = custom ?? m.geometry('DreamHead' + look.base)
+      }
+      linen.uniforms.cloth.value.setHex(wool[look.color])
+      linen.uniforms.skin.value.copy(skinColor(look.skin))
+      previous = look
     }
   })
   camera.rotation.x = 0.014
@@ -619,8 +649,11 @@ export function cabin(m: Models) {
   function update(seconds: number, world: World, aspect: number) {
     age.value = seconds
     const [left, right] = online(world).sort((a, b) => a.i - b.i)
-    beds[0](left?.i ?? 0, left && crownFor(world, left))
-    beds[1](right?.i ?? (left?.i === 1 ? 0 : 1), right && crownFor(world, right))
+    beds[0](left?.profile ?? defaults[left?.i ?? 0], left && crownFor(world, left))
+    beds[1](
+      right?.profile ?? defaults[right?.i ?? (left?.i === 1 ? 0 : 1)],
+      right && crownFor(world, right),
+    )
     camera.position.set(0, 1.655, 8.64 - 0.28 * Math.exp(-seconds * 3))
     if (aspect !== previous) {
       previous = aspect

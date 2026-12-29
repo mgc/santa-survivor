@@ -2,6 +2,7 @@ import * as T from 'three'
 import { chin, center, forward } from './geometry.ts'
 import { sculpt } from './head.ts'
 import { compact } from './light.ts'
+import { defaults, sameFace, type Look } from '../game/profile.ts'
 import type { Model, Models } from '../models.ts'
 
 export type FaceStyle = 'original' | 'light' | 'portrait'
@@ -56,8 +57,9 @@ export function buildFace(
   face.add(cap)
   cap.scale.set(1.026, 1, 1.023)
   cap.position.set(0, center + 0.083 - brim, -forward * 0.72)
+  let look: Look = defaults[seat]
   const parts = light ? template(seat) : sculpt(seat)
-  const lite = light ? compact(parts) : null
+  let lite = light ? compact(parts) : null
   function add(name: string, geometry: T.BufferGeometry) {
     const mesh = new T.Mesh(geometry, material)
     mesh.castShadow = mesh.receiveShadow = true
@@ -72,6 +74,29 @@ export function buildFace(
     neck,
     face,
     head,
+    // Keep the rig, cap, animation and stencil attached. Only the
+    // per-instance geometry changes when a player edits their elf.
+    dress(next: Look, sunglasses = false) {
+      if (sameFace(look, next)) return false
+      // The editor can keep changing its draft between draws.
+      look = { ...next }
+      const shapes =
+        light && sameFace(look, defaults[look.base])
+          ? template(look.base)
+          : sculpt(look, light, sunglasses)
+      head.geometry.dispose()
+      if (light) {
+        lite = compact(shapes)
+        head.geometry = lite.geometry
+      } else {
+        head.geometry = shapes.head
+        lips!.geometry.dispose()
+        eyelids!.geometry.dispose()
+        lips!.geometry = shapes.moving
+        eyelids!.geometry = shapes.eyes
+      }
+      return true
+    },
     apply({ pose, eyes, pitch, yaw, roll }: Acting) {
       neck.rotation.set(pitch, yaw, roll, 'YXZ')
       if (lite) return lite.apply(pose, eyes)

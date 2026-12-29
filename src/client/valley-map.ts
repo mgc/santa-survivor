@@ -212,7 +212,7 @@ export function movePins(root: HTMLElement, s: World, p: Elf, pinned?: Destinati
   for (const q of online(s)) {
     const [x, y] = xy(indoors(q) ? porchDoor : q)
     const pin = root.querySelector<HTMLElement>('[data-map-elf="' + q.i + '"]')!
-    pin.style.cssText = at(x, y) + ';--elf:' + colors[q.i] + ';--heading:' + q.yaw + 'rad'
+    pin.style.cssText = at(x, y) + ';--elf:' + colors[q.profile?.color ?? q.i] + ';--heading:' + q.yaw + 'rad'
   }
   // Preview a destination before committing. The stock buttons are also
   // waypoints, so the party can inspect the nearest source of a material.

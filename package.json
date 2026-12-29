@@ -72,6 +72,7 @@
     "test:numpad": "bash scripts/browser.sh numpad",
     "test:gamepad": "bash scripts/browser.sh gamepad",
     "test:day-one": "bash scripts/browser.sh day-one",
+    "test:elf-editor": "bash scripts/browser.sh elf-editor",
     "test:lobby": "bash scripts/browser.sh lobby",
     "test:hud": "bash scripts/browser.sh hud",
     "test:dream": "bash scripts/browser.sh dream",

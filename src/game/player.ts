@@ -5,24 +5,15 @@ import { dist, type Vec } from './geometry.ts'
 import { doorstep, entry, indoors } from './interior.ts'
 import { isToy, type GearItem, type Item } from './items.ts'
 import { laterSpawn, spawn } from './yard.ts'
+import { names, type Profile } from './profile.ts'
 
-export const names = [
-  'Red',
-  'Blue',
-  'Green',
-  'Gold',
-  'Violet',
-  'Teal',
-  'Pink',
-  'Lime',
-  'Sky',
-  'Onyx',
-] as const
+export { names }
 
 export type Elf = Vec & {
   id: string
   i: number
   name: string
+  profile?: Profile
   connected: boolean
   ready: boolean
   ack: number
