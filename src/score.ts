@@ -1,5 +1,5 @@
 import type { World } from './game/world.ts'
-import { tune } from './game/rules.ts'
+import { duskDuration } from './game/campaign.ts'
 import { clamp } from './game/geometry.ts'
 
 // The room clock locates the passage, even when a player unlocks audio
@@ -30,10 +30,10 @@ export function scoreAt(s: World, now: number): Passage | undefined {
     case 'working': {
       const left = (s.deadline - now) / 1000
       if (s.dusk) {
-        const twilight = tune.duskStart / 1000 - left
+        const twilight = duskDuration(s.days) / 1000 - left
         // Let the opening notes decay into the forest. After 10.5 seconds
         // of wildlife, re-enter just before the stronger pulse at 36 s.
-        if (twilight >= 0 && twilight < 18.5)
+        if (s.days === 5 && twilight >= 0 && twilight < 18.5)
           return { name: 'blue-hour', seconds: twilight, level: 0.43 }
         if (left <= 31 && left > 0) {
           const elapsed = 31 - left
@@ -79,11 +79,11 @@ export function upcoming(s: World): Cue | undefined {
     case 'snowflake':
       return 'daybreak'
     case 'working':
-      if (!s.dusk && s.deadline - s.now < tune.duskStart + 16_000) return 'blue-hour'
-      if (s.dusk && s.day < 5) return 'dreams'
+      if (!s.dusk && s.deadline - s.now < duskDuration(s.days) + 16_000) return 'blue-hour'
+      if (s.dusk && s.day < s.days) return 'dreams'
       break
     case 'tally':
-      return s.day < 5 ? 'dreams' : s.tally?.missing.length ? 'last-stand' : 'victory'
+      return s.day < s.days ? 'dreams' : s.tally?.missing.length ? 'last-stand' : 'victory'
     case 'siege':
       // There is no deadline in the siege. Keep the short victory
       // fanfare handy, even if the fight runs longer than seven minutes.

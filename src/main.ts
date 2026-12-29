@@ -265,6 +265,7 @@ type Press = Omit<Action, 'round' | 'seq' | 'yaw'>
 function press(action: Press) {
   if (preview) {
     if (action.key === 'difficulty') preview.choose(action.choice)
+    if (action.key === 'campaign') preview.chooseDays(action.qty)
     if (action.key === 'solo' && preview.canStart) preview.solo = true
     return
   }
@@ -1063,6 +1064,7 @@ async function connect(session = new Session()) {
     // different visitor who won the election while we were loading.
     if (local && session.openedLobby && s.phase === 'waiting') {
       if (local.choice) press({ key: 'difficulty', choice: local.choice })
+      if (local.days) press({ key: 'campaign', qty: local.days })
       if (local.solo && online(s).length === 1) press({ key: 'solo' })
     }
   })

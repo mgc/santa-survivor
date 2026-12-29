@@ -1,3 +1,4 @@
+import { december, shiftDuration } from '../game/campaign.ts'
 import { graphicsButtons, type GraphicsControl } from '../graphics.ts'
 import { keyHint, keyName, layout, layouts, setLayout } from './keys.ts'
 import { controller } from './gamepad.ts'
@@ -115,7 +116,7 @@ function orderBook(s: World, p: Elf) {
           icon(o.kind) +
           '<span>' +
           products[o.kind].name +
-          (o.day < s.day ? ' · Dec ' + (19 + o.day) : '') +
+          (o.day < s.day ? ' · Dec ' + december(s, o.day) : '') +
           '<small>' +
           stockText(recipes[o.kind].inputs) +
           '</small></span>' +
@@ -131,9 +132,9 @@ function orderBook(s: World, p: Elf) {
   const jobs = productIds.flatMap((k) => (n[k] ? [n[k] + ' × ' + products[k].name] : []))
   return (
     '<div class="order-book"><h3>Today <small>Dec ' +
-    (s.day + 19) +
+    december(s) +
     '</small></h3>' +
-    lines(today) +
+    (lines(today) || '<p class="small">Finish the outstanding orders.</p>') +
     '<h3>Make up <small>' +
     makeups +
     ' repaid today</small></h3>' +
@@ -153,7 +154,9 @@ function orderBook(s: World, p: Elf) {
     wispNeed(s) +
     ' needed · ' +
     s.stock.wisp +
-    ' in stock<br>Console · Requires a wisp · Wisp Fen at dusk</p></div>'
+    ' in stock<br>' +
+    (s.days === 12 ? 'Save wisps at dusk for future console orders.' : 'Console · Requires a wisp · Wisp Fen at dusk') +
+    '</p></div>'
   )
 }
 function siegeBook(s: World) {
@@ -507,7 +510,7 @@ function wrapping(s: World, p: Elf, paper: Finish) {
   )
 }
 
-function controls() {
+function controls(s: World) {
   const numpad = layout === 'Numpad'
   const row = (keys: string, label: string) =>
     '<div class="binding"><b>' +
@@ -614,9 +617,9 @@ function controls() {
         : 'Aim with the camera. Click or press C to attack, harvest or help. With a bow, hold to draw and release to fire. Right-click cancels. Watch for friendly fire.',
     ) +
     '<h3>After dusk</h3><p class="small">Shifts last ' +
-    tune.duration / 60000 +
+    shiftDuration(s.days) / 60000 +
     ' minutes. With ' +
-    duskTime +
+    duskTime(s) +
     ' left, wisps appear at Wisp Fen. Snowshoes prevent slips. Slipping on the pond or creek opens a hole until dawn. Hold ' +
     keyName('E') +
     ' for ' +
@@ -763,7 +766,7 @@ export function menus(
     txt(
       el('#station-time'),
       s.phase === 'working'
-        ? 'Dec ' + (s.day + 19) + ' · ' + clock(s.deadline - now)
+        ? 'Dec ' + december(s) + ' · ' + clock(s.deadline - now)
         : s.phase === 'siege'
           ? 'Christmas Eve'
           : '',
@@ -788,7 +791,7 @@ export function menus(
     if (page === 'orders') txt(el('#modal h2 span'), siege ? 'Defend the workshop' : titles.orders)
     const copy =
       page === 'help'
-        ? controls()
+        ? controls(s)
         : page === 'orders'
           ? (siege ? siegeBook(s) : orderBook(s, p)) +
             '<section class="map-page">' +

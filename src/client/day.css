@@ -143,13 +143,13 @@ main:has(#lobby[aria-busy][hidden]) #loading {
     padding-inline: 0.74rem;
   }
 }
-@media (min-width: 591px) and (max-height: 600px) {
+@media (min-width: 591px) and (max-height: 800px) {
   #lobby .panel:has(#roster > :nth-child(7)) {
-    gap: 0.35rem;
+    gap: 0.32rem;
     padding-block: 0.75rem;
   }
   #roster:has(> :nth-child(7)) .seat {
-    padding-block: 0.32em;
+    padding-block: 0.28em;
   }
 }
 #status {
@@ -212,35 +212,51 @@ main:has(#lobby[aria-busy][hidden]) #loading {
 .seat.first .icon {
   margin-left: 0;
 }
-#difficulty {
+:is(#campaign, #difficulty) {
   width: 100%;
   display: grid;
   gap: 0.41rem;
   margin: 0.17rem 0 0.06rem;
 }
-#difficulty-label {
+:is(#campaign-label, #difficulty-label) {
   display: flex;
   align-items: center;
   gap: 0.69rem;
   color: var(--gold);
   font-size: 0.88rem;
 }
-#difficulty-label::before,
-#difficulty-label::after {
+:is(#campaign-label, #difficulty-label)::before,
+:is(#campaign-label, #difficulty-label)::after {
   content: '';
   flex: 1;
   height: 1px;
   background: linear-gradient(90deg, transparent, #d8b980a6);
 }
-#difficulty-label::after {
+:is(#campaign-label, #difficulty-label)::after {
   transform: scaleX(-1);
+}
+#campaign div {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.3rem;
+}
+#campaign button {
+  flex-direction: column;
+  line-height: 1;
+}
+#campaign small {
+  font: 500 max(0.65rem, 11px)/1.1 var(--sans);
+}
+#campaign .icon {
+  vertical-align: -0.09em;
+  margin-right: 0.22em;
 }
 #difficulty div {
   display: grid;
   grid-template-columns: 1fr 1.15fr 1fr;
   gap: 0.3rem;
 }
-#difficulty button {
+:is(#campaign, #difficulty) button {
   display: flex;
   gap: 0.26em;
   justify-content: center;
@@ -250,7 +266,7 @@ main:has(#lobby[aria-busy][hidden]) #loading {
   border-color: #91b4b891;
   color: var(--soft);
 }
-#difficulty button[aria-pressed='true'] {
+:is(#campaign, #difficulty) button[aria-pressed='true'] {
   background: linear-gradient(#287370, #134546);
   color: #d4fff0;
   border-color: var(--mint);
@@ -258,12 +274,12 @@ main:has(#lobby[aria-busy][hidden]) #loading {
     inset 0 0 0.4rem #7efac82b,
     0 0 0.51rem #7efac81c;
 }
-#difficulty .icon {
+:is(#campaign, #difficulty) .icon {
   color: var(--mint);
   width: 0.88em;
   height: 0.88em;
 }
-#difficulty [aria-pressed='false'] .icon {
+:is(#campaign, #difficulty) [aria-pressed='false'] .icon {
   display: none;
 }
 #difficulty-detail {

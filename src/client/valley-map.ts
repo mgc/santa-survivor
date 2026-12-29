@@ -244,7 +244,7 @@ export function movePins(root: HTMLElement, s: World, p: Elf, pinned?: Destinati
       target.icon === 'wisp' &&
       target.label === places.fen.label
     )
-      caption += ' · Dusk at ' + duskTime
+      caption += ' · Dusk at ' + duskTime(s)
   }
   txt(root.querySelector('.map-note span')!, caption)
 }

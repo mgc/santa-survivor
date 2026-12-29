@@ -1,3 +1,4 @@
+import type { CampaignDays } from '../game/campaign.ts'
 import type { Difficulty } from '../game/difficulty.ts'
 import { spawn } from '../game/yard.ts'
 import type { GameDoc } from './state.ts'
@@ -12,6 +13,7 @@ const electionMs = 2_000
 export type RoomCheck = {
   mode: 'lobby' | 'resume' | 'full' | 'joining' | 'checking'
   day: number
+  days: CampaignDays
   difficulty: Difficulty
   seconds: number
 }

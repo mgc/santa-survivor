@@ -1,3 +1,4 @@
+import { duskDuration } from '../game/campaign.ts'
 import { presentRing } from '../game/big-present.ts'
 import { capacity } from '../game/player.ts'
 import { carried, presentCapacity } from '../game/cannon-body.ts'
@@ -81,10 +82,10 @@ export type Destination = keyof typeof places | keyof typeof branches | Ingredie
 // A day-one arrival gets the same help as a founding member of the crew.
 export const learning = (s: World) => s.phase === 'working' && s.day === 1
 
-// Allow time to run to the fen before the one-minute dusk. Wisps from
+// Allow time to run to the fen before dusk. Wisps from
 // earlier days still count even when they haven't reached the chest.
 export function fenLead(s: World, missing?: number) {
-  const seconds = Math.ceil((s.deadline - tune.duskStart - s.now) / 1000)
+  const seconds = Math.ceil((s.deadline - duskDuration(s.days) - s.now) / 1000)
   if (s.phase !== 'working' || s.dusk || seconds < 1 || seconds > 28) return 0
   let need = missing ?? wispMissing(s)
   if (need <= 0) return 0
@@ -135,7 +136,7 @@ export function destination(
   if (indoors(p)) p = { ...p, ...porchDoor }
   if (where === 'kitchen' && s.phase === 'siege')
     return { ...places.kitchen, tip: 'The cabin is closed during the siege.' }
-  if (where === 'kitchen' && s.day === 5)
+  if (where === 'kitchen' && s.day === s.days)
     return { ...places.kitchen, tip: 'Cook treats here. The bed is off limits on Christmas Eve.' }
   if (
     where === 'bench' &&
@@ -212,7 +213,7 @@ export function destination(
   if (k === 'wisp' && !result)
     return {
       ...places.fen,
-      tip: s.dusk ? 'No wisps left at the fen.' : 'Wisps appear at dusk · ' + duskTime + ' left.',
+      tip: s.dusk ? 'No wisps left at the fen.' : 'Wisps appear at dusk · ' + duskTime(s) + ' left.',
     }
   return result
 }

@@ -242,7 +242,7 @@ function christmasEve(s: World, saving: number) {
       icon(id) +
       designs[id].name +
       '<b>' +
-      (id === toy ? '−' + saving + ' toys · ' : '') +
+      (id === toy ? '−' + saving + (saving === 1 ? ' toy · ' : ' toys · ') : '') +
       points(designs[id].price) +
       '</b></button>'
     )
@@ -260,13 +260,13 @@ function tomorrow(s: World, crew: number) {
   const mechanical = known(s, 'mechanical')
   const electronic = known(s, 'electronic')
   const goal = (robots: boolean, consoles: boolean) =>
-    orderGoal(day, crew, robots, consoles, s.difficulty)
+    orderGoal(day, crew, robots, consoles, s.difficulty, s.days)
   const base = goal(false, false)
   const target = goal(mechanical, electronic)
   const remaining = s.orders.reduce((n, o) => n + o.qty - o.done, 0)
   const heading =
     '<h3>' +
-    (day === 5 ? 'Christmas Eve' : 'Tomorrow’s order') +
+    (day === s.days ? 'Christmas Eve' : 'Tomorrow’s order') +
     '</h3>' +
     '<div id="tomorrow">Up to ' +
     (target < base ? '<s aria-hidden="true">' + base + '</s> ' : '') +
@@ -278,7 +278,7 @@ function tomorrow(s: World, crew: number) {
 
   const minimum = goal(true, true)
   const each = base - goal(true, false)
-  if (day === 5) return heading + christmasEve(s, each)
+  if (day === s.days) return heading + christmasEve(s, each)
 
   function recipe(id: 'mechanical' | 'electronic') {
     const applied = known(s, id)
@@ -287,15 +287,14 @@ function tomorrow(s: World, crew: number) {
       (applied ? ' applied' : '') +
       '" data-select="' +
       id +
-      (applied ? '" aria-label="' + designs[id].name + ' applied, ' + each + ' fewer toys' : '') +
+      (applied ? '" aria-label="' + designs[id].name + ' applied, ' + count(each,'fewer toy') : '') +
       '">' +
       icon(id) +
       designs[id].name +
       '<b>' +
       (applied ? icon('tick') : '') +
       '−' +
-      each +
-      ' toys</b></button>'
+      count(each,'toy') + '</b></button>'
     )
   }
   const hint = !known(s, 'pickaxe')
@@ -460,7 +459,7 @@ export function snowflake(send: Send) {
     if (drawn !== s.round) {
       host.innerHTML = frame(s)
       drawn = s.round
-      const picks = s.day === 4 ? lastNightPicks(s) : undefined
+      const picks = s.day === s.days - 1 ? lastNightPicks(s) : undefined
       selected =
         s.day === 1
           ? mobilityPick(s)

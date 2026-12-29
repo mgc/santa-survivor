@@ -120,7 +120,7 @@ export class Flock {
   dawn(day: number, s?: World): Crow[] {
     this.wakeAt = this.lastSeen = this.nextDive = this.lastPeck = this.bird = this.pass = 0
     this.tracking = ''
-    if (day < 2 || day > 4) return []
+    if (day < 2 || day >= (s?.days ?? 5)) return []
     // Independent SplitMix32 stream. Advance exactly once per eligible
     // morning, even if no elf ever visits the ridge. No order or dusk rolls.
     this.seed = (this.seed + 0x9e3779b9) >>> 0

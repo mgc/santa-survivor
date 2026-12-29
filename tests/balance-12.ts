@@ -1,0 +1,109 @@
+import assert from 'node:assert/strict'
+import { mkdir, writeFile } from 'node:fs/promises'
+import { join } from 'node:path'
+import { duskDuration, shiftDuration } from '../src/game/campaign.ts'
+import { difficulties, type Difficulty } from '../src/game/difficulty.ts'
+import { orderGoal } from '../src/game/planner.ts'
+import { crafts, recipes } from '../src/game/recipes.ts'
+import { patches, smallTrees } from '../src/game/yard.ts'
+import { Expedition, plans, seconds, type Strategy } from './expedition.ts'
+import { stressOrders } from './forecast.ts'
+import { fight } from './scripted-fight.ts'
+import { Trial } from './simulation.ts'
+
+const crews = Array.from({ length: 9 }, (_, i) => i + 2)
+const strategies = Object.keys(plans) as Strategy[]
+const daySeconds = seconds(shiftDuration(12))
+const duskSeconds = seconds(duskDuration(12))
+const timber = patches.filter((p) => !p.starter && p.item === 'wood')
+const baseWood = timber.reduce((sum, p) => sum + p.capacity, 0)
+const smallTreeSticks = [...smallTrees.values()].reduce((sum, p) => sum + p.capacity, 0)
+const sticksPerWood = 4
+const redwoodYield = 64
+
+// Capacity sensitivity only. No sticks, redwoods or free stock are injected
+// into the input-driven campaigns. Day one's opening piles are separate.
+function woodPressure(difficulty: Difficulty, crew: number) {
+  let wanted = 0
+  for (let day = 2; day <= 12; day++) {
+    const wooden = orderGoal(day, crew, false, false, difficulty, 12)
+    // Assume every wooden slot except the recurring pine bird costs two wood.
+    wanted += (wooden - Number(day % 3 === 0)) * recipes.car.inputs.wood!
+  }
+  const gap = Math.max(0, wanted - baseWood)
+  const scenarios = [0, 1, 2, 3, 4].map((redwoods) => {
+    const logs = baseWood + redwoods * redwoodYield - (redwoods ? crafts.saw.wood! : 0)
+    const sticksNeeded = Math.max(0, wanted - logs) * sticksPerWood
+    return { redwoods, logs, sticksNeeded, surplus: Math.max(0, logs - wanted) }
+  })
+  assert(scenarios[0].sticksNeeded <= smallTreeSticks)
+  return { crew, wanted, gap, scenarios }
+}
+
+function run(difficulty: Difficulty, crew: number, strategy: Strategy, index: number) {
+  const seed = 43 + (crew - 2) * 127 + index
+  const e = new Expedition(crew, seed, strategy, difficulty, 12)
+  const campaign = e.campaign()
+  const { s } = e
+  assert.deepEqual(e.errors, [])
+  assert(s.phase === 'vacation' || s.phase === 'defeat')
+  assert.equal(campaign.days.length, s.phase === 'vacation' ? 12 : s.day - 1)
+  if (s.phase === 'defeat') assert(Object.values(s.players).every((p) => !p.hp))
+  for (const d of campaign.days) {
+    assert(d.finalParcel <= daySeconds)
+    assert(d.wispsRequired <= d.startStock.wisp)
+    assert.equal(d.outstanding, Number(strategy === 'debt' && d.day === 1))
+  }
+  const harvested = timber.reduce((sum, p) => sum + p.capacity - s.patches[p.id], 0)
+  const birds = s.orders.filter((o) => o.kind === 'bird').map((o) => o.qty)
+  return {
+    ...campaign,
+    harvested,
+    mostBirds: Math.max(0, ...birds),
+    lostDay: s.phase === 'defeat' ? s.day : undefined,
+    stillOwed: s.orders.reduce((sum, o) => sum + o.qty - o.done, 0),
+  }
+}
+
+function review(difficulty: Difficulty) {
+  const campaigns = crews.flatMap((crew) =>
+    strategies.map((plan, i) => run(difficulty, crew, plan, i)),
+  )
+  const completed = campaigns.flatMap((c) => c.days)
+  const delivery = completed.map((d) => d.finalParcel).sort((a, b) => a - b)
+  const summary = {
+    difficulty,
+    campaigns: campaigns.length,
+    vacations: campaigns.filter((c) => c.outcome === 'vacation').length,
+    shifts: completed.length,
+    median: delivery[Math.floor(delivery.length / 2)],
+    p95: delivery[Math.ceil(delivery.length * 0.95) - 1],
+    inDusk: delivery.filter((t) => t >= daySeconds - duskSeconds).length,
+    lastTen: delivery.filter((t) => t >= daySeconds - 10).length,
+    mostWood: Math.max(...campaigns.map((c) => c.harvested)),
+    mostBirds: Math.max(...campaigns.map((c) => c.mostBirds)),
+  }
+  console.log(summary)
+  const sieges = [2, 4, 6, 10].map((crew) => {
+    const t = new Trial(crew, 72566, difficulty, 12)
+    t.siege()
+    const result = fight(t)
+    assert(['freedom', 'defeat'].includes(result.outcome))
+    return { crew, ...result }
+  })
+  const orders = stressOrders(100, difficulty, 12)
+  const pressure = crews.map((crew) => woodPressure(difficulty, crew))
+  return { summary, campaigns, orders, pressure, sieges }
+}
+
+const report = {
+  daySeconds,
+  duskSeconds,
+  wood: { baseWood, smallTreeSticks, sticksPerWood, redwoodYield },
+  results: difficulties.map(review),
+}
+const directory = process.env.EVIDENCE_DIR || '.work/evidence'
+await mkdir(directory, { recursive: true })
+const destination = join(directory, 'balance-12.json')
+await writeFile(destination, JSON.stringify(report, null, 2) + '\n')
+console.log('Saved', destination)

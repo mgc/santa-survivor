@@ -1,0 +1,181 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { LobbyPreview } from '../src/client/lobby.ts'
+import { createDoc, Projection } from '../src/coop/state.ts'
+import { december, duskDuration, shiftDuration } from '../src/game/campaign.ts'
+import { difficulties } from '../src/game/difficulty.ts'
+import { target } from '../src/game/interaction.ts'
+import { bed } from '../src/game/interior.ts'
+import { demand, progress, stage, starLit } from '../src/game/orders.ts'
+import { budget, offer, openingSize } from '../src/game/planner.ts'
+import { Shift } from '../src/game/shift.ts'
+import { tune } from '../src/game/rules.ts'
+import { patches } from '../src/game/yard.ts'
+import { scoreAt, upcoming } from '../src/score.ts'
+import { replica } from './replica.ts'
+import { Trial } from './simulation.ts'
+
+test('the loading lobby retains a manual length until an existing campaign takes over', () => {
+  const preview = new LobbyPreview()
+  assert.equal(preview.world.days, 5)
+  preview.choose('hard')
+  assert.equal(preview.world.days, 12)
+  preview.chooseDays(5)
+  preview.update({ mode: 'lobby', seconds: 3, difficulty: 'easy', day: 1, days: 12 })
+  assert.equal(preview.world.days, 5)
+  preview.update({ mode: 'resume', seconds: 3, difficulty: 'medium', day: 8, days: 12 })
+  preview.chooseDays(5)
+  assert.equal(preview.world.days, 12)
+  assert.equal(preview.days, undefined)
+  assert.equal(preview.choice, undefined)
+})
+
+test('shared length follows difficulty, permits either override and locks at dawn', () => {
+  const game = new Shift(43)
+  game.join('a')
+  game.join('b')
+  const peers = replica(game)
+  let seq = 0
+  const send = (key: 'difficulty' | 'campaign' | 'ready', choice?: string, qty?: number) =>
+    game.press('b', { key, choice, qty, yaw: 0, seq: ++seq, round: game.s.round }, game.s.now)
+  game.press('a', { key: 'ready', yaw: 0, seq: 1, round: 0 }, 0)
+  assert.equal(game.s.days, 5)
+  send('campaign', undefined, 12)
+  assert.equal(peers.sync().days, 12)
+  send('campaign', undefined, 0)
+  send('campaign', undefined, 6)
+  send('campaign', undefined, 5.5)
+  send('campaign', '5')
+  assert.equal(game.s.days, 12)
+  send('difficulty', 'medium')
+  assert.equal(game.s.days, 12)
+  send('difficulty', 'easy')
+  assert.equal(peers.sync().days, 5)
+  send('difficulty', 'hard')
+  assert.equal(peers.sync().days, 12)
+  send('campaign', undefined, 5)
+  assert(peers.sync().players.a.ready)
+  send('ready')
+  send('campaign', undefined, 12)
+  assert.equal(peers.sync().phase, 'working')
+  const late = peers.join()
+  assert.equal(late.days, 5)
+  assert.equal(late.difficulty, 'hard')
+  assert.equal(late.deadline - late.started, 300_000)
+})
+
+test('old Hard saves without a calendar remain Quick Games on a fresh read', () => {
+  const t = new Trial(2, 53, 'hard', 5)
+  const doc = createDoc(t.game, 'a')
+  Reflect.deleteProperty(doc.world, 'days')
+  const reader = new Shift()
+  reader.s.days = 12
+  new Projection().read(reader, doc, t.s.now, true)
+  assert.equal(reader.s.days, 5)
+  assert.equal(december(reader.s), 20)
+})
+
+for (const days of [5, 12] as const) {
+  test(days + ' shifts reach Vacation on December 24 with the correct clock and dusk', () => {
+    const t = new Trial(2, 628, 'easy', days)
+    const { s } = t
+    const peers = replica(t.game)
+    for (let day = 1; day <= days; day++) {
+      assert.equal(s.day, day)
+      assert.equal(december(s), 24 - days + day)
+      assert.equal(s.phase, 'working')
+      assert.equal(s.deadline - s.started, days === 12 ? 240_000 : 300_000)
+      assert.equal(s.dusk, false)
+      assert(s.orders.some((o) => o.day === day))
+      assert(budget(s, []).ok)
+      const dusk = s.started + (days === 12 ? 210_000 : 240_000)
+      t.game.advance(dusk - 1)
+      assert(!s.dusk && !s.enemies.length)
+      assert.equal(upcoming(s), 'blue-hour')
+      t.game.advance(dusk)
+      assert(s.dusk && s.enemies.length > 0)
+      assert.equal(scoreAt(s, s.now)?.name, 'blue-hour')
+      assert.equal(s.deadline - s.now, duskDuration(days))
+      assert(patches.some((p) => p.item === 'wisp' && s.patches[p.id]))
+      for (const o of s.orders) {
+        while (o.done < o.qty) assert(stage(s, { id: ++s.serial, kind: o.kind, wrap: 'basic' }))
+      }
+      assert(starLit(s))
+      t.bell()
+      assert.equal(s.deadline - s.started, day === days ? tune.lastTally : tune.tally)
+      assert.equal(upcoming(s), day === days ? 'victory' : 'dreams')
+      assert.equal(peers.sync().days, days)
+      if (day === 6) assert.equal(peers.join().day, 6)
+      t.reveal()
+      if (day < days) {
+        assert.equal(s.phase, 'snowflake')
+        t.unanimous()
+      }
+    }
+    assert.equal(s.phase, 'vacation')
+    assert.equal(december(s), 24)
+    t.unanimous()
+    assert.equal(t.s.phase, 'waiting')
+    assert.equal(t.s.days, 5)
+    assert.equal(t.s.difficulty, 'easy')
+  })
+}
+
+test('a full ledger can get a catch-up shift without new debt and still light the star', () => {
+  const { s } = new Trial(2, 43, 'easy', 12)
+  s.day = 5
+  s.orders = [{ day: 1, kind: 'car', qty: 40, done: 0 }]
+  assert.deepEqual(
+    offer(s, () => 0.5),
+    [],
+  )
+  assert.equal(december(s, 1), 13)
+  assert.equal(progress(s), 0)
+  for (let i = 0; i < 40; i++) assert(stage(s, { kind: 'car', id: ++s.serial, wrap: 'basic' }))
+  assert.equal(progress(s), 1)
+})
+
+test('the bed works on day five, but the last bell counts all debt and starts a siege', () => {
+  const t = new Trial(2, 43, 'medium', 12)
+  const { s } = t
+  for (let i = 1; i < 5; i++) t.next()
+  t.by('a', bed, 0, 0.66)
+  assert.equal(target(t.a, s)?.kind, 'bed')
+  t.ok('a', 'e')
+  assert(s.bedtime)
+  t.advance(1)
+  t.reveal()
+  t.unanimous()
+  while (s.day < 12) t.next()
+  t.by('a', bed, 0, 0.66)
+  assert.notEqual(target(t.a, s)?.kind, 'bed')
+  for (const o of s.orders) if (o.day === 12) o.done = o.qty
+  assert(!starLit(s))
+  t.bell()
+  assert.equal(upcoming(s), 'last-stand')
+  t.reveal()
+  assert.equal(s.phase, 'siege')
+  assert(s.enemies.some((e) => e.kind === 'santa'))
+})
+
+test('12 Days opens with the lobby count and only asks for consoles backed by stock', () => {
+  for (const difficulty of difficulties)
+    for (let n = 2; n <= 10; n++) {
+      const { s } = new Trial(n, 555, difficulty, 12)
+      assert.equal(
+        s.orders.reduce((a, o) => a + o.qty, 0),
+        openingSize(n, difficulty, 12),
+      )
+      assert(budget(s, []).ok)
+      s.orders = []
+      s.owned.push('pickaxe', 'mechanical', 'electronic')
+      s.day = 8
+      s.patches.wood = s.patches.berry = 0
+      assert.equal(demand(offer(s, () => 0.45)).console, 0)
+      s.stock.wisp = 1
+      const order = offer(s, () => 0.45)
+      assert.equal(demand(order).console, 1)
+      assert(budget(s, order).ok)
+      assert.equal(s.deadline - s.started, shiftDuration(s.days))
+    }
+})

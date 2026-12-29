@@ -1,3 +1,4 @@
+import { defaultDays, type CampaignDays } from './campaign.ts'
 import type { Arrow } from './bow.ts'
 import type { Horse } from './horse.ts'
 import type { BigPresent, Cannon } from './cannon-body.ts'
@@ -241,6 +242,7 @@ export type World = {
   players: Record<string, Elf>
   defeated?: Elf[]
   difficulty: Difficulty
+  days: CampaignDays
   round: number
   phase: Phase
   now: number
@@ -291,11 +293,12 @@ export type World = {
   retreat: number
 }
 
-export function newWorld(round = 0, difficulty: Difficulty = 'easy'): World {
+export function newWorld(round = 0, difficulty: Difficulty = 'easy', days: CampaignDays = defaultDays(difficulty)): World {
   return {
     round,
     players: {},
     difficulty,
+    days,
     phase: 'waiting',
     now: 0,
     started: 0,

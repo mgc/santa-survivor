@@ -1,3 +1,4 @@
+import { duskDuration, december } from '../game/campaign.ts'
 import { keyName, layout } from './keys.ts'
 import type { Elf, Action } from '../game/player.ts'
 import { type World, type Order, online } from '../game/world.ts'
@@ -35,7 +36,7 @@ export function clock(ms: number) {
   const n = Math.ceil(Math.max(ms, 0) / 1000)
   return String(Math.floor(n / 60)).padStart(2, '0') + ':' + String(n % 60).padStart(2, '0')
 }
-export const duskTime = clock(tune.duskStart)
+export const duskTime = (s: World) => clock(duskDuration(s.days))
 export const popsicleBonus = '+' + Math.round(tune.popsicleGain * 100) + '%'
 export const foodEffect = {
   popsicle: `${popsicleBonus} speed · ${tune.popsicleMs / 1000} seconds`,
@@ -123,7 +124,7 @@ export function preview(s: World, t: Toy): string {
     ? 'Extra +1'
     : line.day === s.day
       ? 'Today'
-      : 'Make up · Dec ' + (line.day + 19)
+      : 'Make up · Dec ' + december(s, line.day)
   const left =
     !line && due
       ? ' · Still need ' +

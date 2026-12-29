@@ -532,7 +532,7 @@ function nearbyTarget(
   const inside = indoors(p)
   const door = doorTarget(p, s)
   const sleep: Target | undefined =
-    s.phase === 'working' && s.day < 5 && atBed(p) && !p.y && !p.vy
+    s.phase === 'working' && s.day < s.days && atBed(p) && !p.y && !p.vy
       ? { kind: 'bed', pos: bed, label: 'Go to bed' }
       : undefined
   if (p.hand && isFood(p.hand.kind)) {

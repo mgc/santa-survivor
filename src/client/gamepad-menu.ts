@@ -12,6 +12,16 @@ function directionOf({ held, move }: PadFrame) {
 // Prefer a neighbour in the same row/column. The bumpers also give every
 // enabled button a predictable place in a linear traversal.
 function neighbour(buttons: HTMLButtonElement[], from: HTMLButtonElement, dx: number, dy: number) {
+  // The two campaign buttons straddle the middle difficulty. Keep a
+  // vertical press in the next row instead of skipping to the elf editor.
+  if (dy < 0 && from.dataset.difficulty) {
+    const selected = buttons.find(b => b.dataset.days && b.ariaPressed === 'true')
+    if (selected) return selected
+  }
+  if (dy > 0 && from.dataset.days) {
+    const selected = buttons.find(b => b.dataset.difficulty && b.ariaPressed === 'true')
+    if (selected) return selected
+  }
   const origin = from.getBoundingClientRect()
   let best = from,
     distance = Infinity

@@ -279,7 +279,7 @@ async function checkSnow() {
     await page.keyboard.up('d')
     await until(() => !guest.p.vx && !guest.p.vz)
     await host.page.click('[data-difficulty=hard]')
-    await agree(d.crew, (p) => p.s.difficulty === 'hard' && p.s.players[guest.id].ready)
+    await agree(d.crew, (p) => p.s.difficulty === 'hard' && p.s.days === 12 && p.s.players[guest.id].ready)
     const before = { ...guest.p }
     // Release a lobby click after Start while the host keeps moving.
     await page.mouse.move(610, 345)
@@ -447,6 +447,9 @@ try {
     await page.setViewportSize(size)
     await page.click('[data-difficulty=hard]')
     await page.waitForSelector('[data-difficulty=hard][aria-pressed=true]')
+    await page.waitForSelector('[data-days="12"][aria-pressed=true]')
+    await page.click('[data-days="5"]')
+    await page.waitForSelector('[data-days="5"][aria-pressed=true]')
     await shot(red, 'loading-models')
     models.resolve()
     await page.locator('#yard').waitFor({ timeout: 20000 })
@@ -471,7 +474,7 @@ try {
     await page.keyboard.press('h')
     await page.locator('#modal').waitFor({ state: 'hidden' })
     await opening
-    await until(() => red.s?.difficulty === 'hard')
+    await until(() => red.s?.difficulty === 'hard' && red.s.days === 5)
     assert.equal(red.s.phase, 'waiting')
     assert.equal(await page.locator('progress').evaluate((bar) => bar.position), 1)
     assert(await meter.isHidden())

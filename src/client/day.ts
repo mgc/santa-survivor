@@ -1,3 +1,4 @@
+import { duskDuration, december } from '../game/campaign.ts'
 import {
   cabinElfScale,
   indoors,
@@ -118,7 +119,7 @@ function ledger(s: World, p: Elf) {
     (today.length > 1 ? ' condensed' : '') +
     '">' +
     (some ? '<span class="caption">Today</span>' : '') +
-    lines +
+    (lines || '<span>Catch up on orders</span>') +
     '</div>' +
     (some
       ? '<div class="extra"><em>Make up</em> ' +
@@ -140,7 +141,7 @@ function ledger(s: World, p: Elf) {
         (lead
           ? '<br><em>' + fen + ' · Dusk in ' + lead + 's</em>'
           : wisp > s.stock.wisp
-            ? '<br>Wisp Fen at dusk' + (s.dusk ? '' : ' · ' + duskTime + ' left')
+            ? '<br>Wisp Fen at dusk' + (s.dusk ? '' : ' · ' + duskTime(s) + ' left')
             : '') +
         '</div>'
       : '')
@@ -322,7 +323,7 @@ function directions(
         )
       : ''
   // A station, pickup or revive owns the main prompt. Keep a valid strike
-  // in view there too, including with gear carried over from day five.
+  // in view there too, including with gear carried over from Christmas Eve.
   const siege = s.phase === 'siege'
   const opening = siege && time < 10_000
   const combat = line(
@@ -1036,8 +1037,7 @@ export function dayView(camera: Camera, paper: { readonly current: Finish }) {
       !alert &&
       s.dusk &&
       s.phase === 'working' &&
-      s.now - s.started > tune.duration - tune.duskStart &&
-      s.now - s.started < tune.duration - tune.duskStart + 6000
+      s.deadline - s.now > duskDuration(s.days) - 6000
     )
       alert = 'Dusk · Wisps are out!'
     warning.hidden = !alert
@@ -1196,7 +1196,7 @@ export function dayView(camera: Camera, paper: { readonly current: Finish }) {
           '<b id="time">' +
           clock(remain) +
           '</b></div><small>Dec ' +
-          (s.day + 19) +
+          december(s) +
           ' · ' +
           (s.dusk ? 'Dusk' : weather[s.weather]) +
           '</small>',

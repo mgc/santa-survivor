@@ -9,10 +9,10 @@ import { tallyCues as cue } from './tally-timing.ts'
 
 const delay = (ms: number) => 'style="--cue:' + ms + 'ms"'
 const roll = 250
-function countdown(day: number) {
-  return day === 5
+function countdown(left: number) {
+  return left === 0
     ? 'Christmas Eve · 0 days remaining'
-    : 5 - day + ' ' + (day === 4 ? 'day' : 'days') + ' until Christmas Eve'
+    : left + ' ' + (left === 1 ? 'day' : 'days') + ' until Christmas Eve'
 }
 function opinion(t: Tally) {
   if (t.today < t.target) return '“A short shipment! Bring me the rest tomorrow.”'
@@ -25,20 +25,20 @@ function opinion(t: Tally) {
 // Expose the settled figure to assistive technology through the entire roll.
 const number = (n: number, at: number) =>
   `<b role="img" aria-label="+${n}" data-count="${n}" data-at="${at}">+${n}</b>`
-function total(t: Tally, final = false) {
-  const earned = final ? '<b>+' + t.earned + '</b>' : number(t.earned, cue.total - roll)
-  const bank = t.day < 5 ? '<span>Banked to spend<b>' + t.bank + '</b></span>' : ''
+function total(t: Tally, stage: 'night' | 'eve' | 'final') {
+  const earned = stage === 'final' ? '<b>+' + t.earned + '</b>' : number(t.earned, cue.total - roll)
+  const bank = stage === 'night' ? '<span>Banked to spend<b>' + t.bank + '</b></span>' : ''
   return `<div class="scoreline" ${delay(cue.total - roll)}>
     ${bank}<span class="earned">Earned this shift${earned}</span>
     <span>Run score<b>${t.score}</b></span>
   </div>`
 }
 type Parcel = { id: Icon; label: string; points: number; at: number; paper: string }
-function boxes(t: Tally) {
+function boxes(t: Tally, last: boolean) {
   // The last shipment reveals the outcome. A siege defers the detailed
   // breakdown to the final score, without awarding its points a second time.
   const rows: Parcel[] = []
-  if (t.day === 5) {
+  if (last) {
     const missed = t.missing.length > 0
     rows.push({
       id: missed ? 'threat' : 'sun',
@@ -92,8 +92,8 @@ function outstanding(t: Tally) {
     )
   return '<div class="missing"><small>Still owed</small>' + lines.join('') + '</div>'
 }
-function reveal(t: Tally, rows: Parcel[]) {
-  const last = t.day === 5
+function reveal(t: Tally, rows: Parcel[], left: number) {
+  const last = left === 0
   const groups = rows
     .map(
       ({ id, label, paper, points, at }) =>
@@ -106,7 +106,7 @@ function reveal(t: Tally, rows: Parcel[]) {
   const post = last
     ? ''
     : `<div class="postal reveal" ${delay(130)}>
-      <span>Today <b>${t.today} / ${t.target}</b></span>
+      ${t.target ? '<span>Today <b>' + t.today + ' / ' + t.target + '</b></span>' : '<span>Catch-up day</span>'}
       <span>Make up <b>${t.makeup}</b></span>
       <span>Extra <b>${t.extra}</b></span>
     </div>`
@@ -115,18 +115,18 @@ function reveal(t: Tally, rows: Parcel[]) {
       ? '<h2>Santa is coming.</h2>' +
         outstanding(t) +
         '<small>Defend the workshop. Strike Santa until he retreats.</small>'
-      : '<h2>All five orders filled!</h2><p>“Well done, elves. You’ve earned your holiday.” <cite>— Santa</cite></p>'
+      : '<h2>' + (t.day === 5 ? 'All five orders filled!' : 'Every order filled!') + '</h2><p>“Well done, elves. You’ve earned your holiday.” <cite>— Santa</cite></p>'
     : '<p>' + opinion(t) + ' <cite>— Santa</cite></p>' + outstanding(t)
   return `<div class="plaque panel">
     ${sprig}${sprig}
-    <header><div class="eyebrow etching">${countdown(t.day)}</div>
+    <header><div class="eyebrow etching">${countdown(left)}</div>
       <h1 id="tally-heading">Day ${t.day} complete</h1>
     </header>
     ${post}
     <div class="prizes">
       <canvas class="spell" aria-hidden="true"></canvas>
       <div class="groups">${groups}</div>
-      ${total(t)}
+      ${total(t, last ? 'eve' : 'night')}
     </div>
     ${letter}
     <div class="review reveal" ${delay(cue.santa)}>${message}</div>
@@ -155,10 +155,7 @@ function final(t: Tally, ending: keyof typeof letters) {
     '</h1><p>' +
     story +
     '</p>' +
-    '<div class="last-score"><span>Day five · Today ' +
-    t.today +
-    '/' +
-    t.target +
+    '<div class="last-score"><span>Day ' + (t.day === 5 ? 'five' : 'twelve') + (t.target ? ' · Today ' + t.today + '/' + t.target : ' · Catch-up day') +
     ' · Make up ' +
     t.makeup +
     '</span>' +
@@ -170,7 +167,7 @@ function final(t: Tally, ending: keyof typeof letters) {
     t.fancy +
     (t.bigPresentBonus ? ' · Big present +' + t.bigPresentBonus : '') +
     '</span></div>' +
-    total(t, true)
+    total(t, 'final')
   )
 }
 
@@ -188,14 +185,15 @@ export function tally(send: Send) {
     const age = Math.max(0, now - s.started),
       t = s.tally
     if (s.phase === 'tally' && t) {
+      const left = s.days - t.day
       if (round !== s.round) {
         round = s.round
-        night.className = t.day === 5 ? (t.missing.length ? 'eve scarlet' : 'eve') : ''
+        night.className = !left ? (t.missing.length ? 'eve scarlet' : 'eve') : ''
         night.style.setProperty('--age', -age + 'ms')
         night.style.setProperty('--santa', cue.santa + 'ms')
         night.style.setProperty('--roll', roll + 'ms')
-        const rows = boxes(t)
-        night.innerHTML = reveal(t, rows)
+        const rows = boxes(t, !left)
+        night.innerHTML = reveal(t, rows, left)
         next = el('#next-night')
         rolling = Array.from(night.querySelectorAll<HTMLElement>('[data-count]'), (token) => ({
           token,
@@ -216,7 +214,7 @@ export function tally(send: Send) {
       }
       if (age >= cue.total || reduced.matches) rolling.length = 0
       const nextName =
-        t.day === 5 ? (t.missing.length ? 'Siege' : 'Vacation') : t.bank ? 'Dream Upgrades' : 'Dawn'
+        !left ? (t.missing.length ? 'Siege' : 'Vacation') : t.bank ? 'Dream Upgrades' : 'Dawn'
       txt(next, nextName + ' · ' + Math.max(0, Math.ceil((s.deadline - now) / 1000)) + 's')
     } else if (s.phase === 'vacation' || s.phase === 'freedom' || s.phase === 'defeat') {
       const delay = !t ? 2600 : s.phase === 'defeat' ? 6000 : 4000

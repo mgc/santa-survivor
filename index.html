@@ -42,7 +42,7 @@
         <aside id="santa-letter" aria-label="A letter from Santa">
           <p>Dear elves,</p>
           <p>
-            You have five shifts to fill my orders. Work together to make the toys, wrap them and
+            You have <span id="shift-count">five</span> shifts to fill my orders. Work together to make the toys, wrap them and
             get them under the tree by Christmas Eve.
           </p>
           <p>If I’m one gift short,<br />prepare to get stomped.</p>
@@ -51,6 +51,10 @@
           <h1 id="status"></h1>
           <p id="join-hint" role="status"></p>
           <div id="roster"></div>
+          <div id="campaign" role="group" aria-labelledby="campaign-label">
+            <span id="campaign-label">Campaign</span>
+            <div></div>
+          </div>
           <div
             id="difficulty"
             role="group"
@@ -236,6 +240,7 @@
           <li>Play in the snow while you wait. Walk, jump or slap before you ready up.</li>
           <li>The camera pulls back as your crew appears in a puff of elf magic.</li>
           <li>There’s more room on Timber Run and around the Christmas tree. On Christmas Eve, stay up until the bell. The cabin closes during Santa’s siege.</li>
+          <li>Play a five-day Quick Game or try 12 Days with four-minute shifts.</li>
           <li>Pick a difficulty while the yard loads. A new elf can keep a recent game going if the host disconnects.</li>
           <li>Watch the trailer or extended gameplay on a phone or tablet.</li>
           <li>From day 3, tame the horse with a berry in Holly Hollow and give it a name. Two elves can ride.</li>
@@ -270,7 +275,7 @@
             allowfullscreen
           ></iframe>
         </div>
-        <p>Make and wrap every toy in five days. Miss one? Fight Santa on Christmas Eve.</p>
+        <p>Make and wrap every toy in five or twelve days. Miss one? Fight Santa on Christmas Eve.</p>
         <p class="desktop">Open this link on a computer to play.</p>
         <footer>
           <a href="https://youtu.be/EZyBy_Z9c8E">Extended gameplay on YouTube</a>

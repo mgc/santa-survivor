@@ -5,6 +5,7 @@ import type { Difficulty } from '../src/game/difficulty.ts'
 import { newWorld } from '../src/game/world.ts'
 import type { Design } from '../src/game/designs.ts'
 import { tune } from '../src/game/rules.ts'
+import { duskDuration, shiftDuration, type CampaignDays } from '../src/game/campaign.ts'
 import { Expedition, seconds } from './expedition.ts'
 
 const builds: Design[][] = [
@@ -64,33 +65,39 @@ export function finalDesigns(crew: number) {
 
 // Deliberately keep all prior obligations open. This independently stresses
 // the aggregate headroom guard, rather than assuming every day went well.
-export function stressOrders(seeds = 100, difficulty: Difficulty = 'easy') {
+export function stressOrders(seeds = 100, difficulty: Difficulty = 'easy', calendar: CampaignDays = 5) {
+  const [first, last] = calendar === 5 ? [2,6] : [1,10]
   let days = 0,
+    catchUpDays = 0,
     peakDusk = 0,
     mostDue = 0,
     offersWithDebt = 0
   const distinct = new Set<string>()
   for (let seed = 1; seed <= seeds; seed++)
-    for (let crew = 2; crew <= 6; crew++)
+    for (let crew = first; crew <= last; crew++)
       for (const build of builds) {
         let n = seed * 51
         const random = () => (n = (Math.imul(n, 1664525) + 1013904223) >>> 0) / 4294967296
-        const s = newWorld(0, difficulty)
+        const s = newWorld(0, difficulty, calendar)
         s.owned.push(...build)
         stockYard(s, crew)
-        for (let day = 1; day <= 5; day++) {
+        for (let day = 1; day <= calendar; day++) {
           s.day = day
           if (day > 1) s.patches.wood = s.patches.berry = 0
           const proposed = offer(s, random, crew)
           const plan = budget(s, proposed, crew)
           const message = () => JSON.stringify({ seed, crew, day, build, proposed, plan })
-          assert(proposed.length > 0 && plan.ok, message())
-          if (day === 3)
+          if (!proposed.length) {
+            assert(calendar === 12 && s.orders.length > 0, message())
+            catchUpDays++
+          }
+          assert(plan.ok, message())
+          if (calendar === 5 && day === 3)
             assert(
               proposed.some((o) => o.kind === 'bird'),
               message(),
             )
-          assert(plan.totalMs <= tune.duration && plan.duskMs <= tune.duskStart, message())
+          assert(plan.totalMs <= shiftDuration(calendar) && plan.duskMs <= duskDuration(calendar), message())
           if (!build.includes('electronic')) assert(!proposed.some((o) => o.kind === 'console'))
           if (!build.includes('mechanical')) assert(!proposed.some((o) => o.kind === 'robot'))
           assert.equal(s.dropped.length, 0, 'No emergency materials for normal offers')
@@ -111,6 +118,7 @@ export function stressOrders(seeds = 100, difficulty: Difficulty = 'easy') {
     builds: builds.length,
     days,
     offersWithDebt,
+    catchUpDays,
     distinct: distinct.size,
     mostDue,
     peakDuskSeconds: Number((peakDusk / 1000).toFixed(2)),

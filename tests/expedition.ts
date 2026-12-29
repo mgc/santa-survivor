@@ -1,3 +1,4 @@
+import { duskDuration, type CampaignDays } from '../src/game/campaign.ts'
 import assert from 'node:assert/strict'
 import { Trial, type Choice } from './simulation.ts'
 import { bearing, dist, forward, type Vec } from '../src/game/geometry.ts'
@@ -32,7 +33,7 @@ import {
 } from '../src/game/items.ts'
 import { crafts, recipes } from '../src/game/recipes.ts'
 import { match, unmade, wispNeed } from '../src/game/orders.ts'
-import { target } from '../src/game/interaction.ts'
+import { target, toolSite } from '../src/game/interaction.ts'
 import { dodgeDelay, dodging, mittenDelay } from '../src/game/duel.ts'
 import { attackSpec } from '../src/game/combat.ts'
 import { slapTarget } from '../src/game/slap.ts'
@@ -77,6 +78,10 @@ const throughGate = [
   ...[...routes.east].reverse().slice(1, [...routes.east].reverse().indexOf(fen) + 1),
 ]
 const stand = (v: Vec, d = 1.75) => ({ x: v.x, z: v.z + d })
+// A real wipe is a campaign result. Navigation or interaction failures
+// must still fail the simulation, even on Hard.
+class CrewDefeated extends Error {}
+
 export class Expedition {
   t: Trial
   private gathering = new Set<string>()
@@ -98,9 +103,9 @@ export class Expedition {
   get s() {
     return this.t.s
   }
-  constructor(crew: number, seed: number, strategy: Strategy, difficulty: Difficulty = 'easy') {
-    this.t = new Trial(crew, seed, difficulty)
-    this.lead = difficulty === 'easy' ? 0 : 24_000
+  constructor(crew: number, seed: number, strategy: Strategy, difficulty: Difficulty = 'easy', days: CampaignDays = 5) {
+    this.t = new Trial(crew, seed, difficulty, days)
+    this.lead = difficulty === 'easy' && days === 5 ? 0 : 24_000
     this.seed = seed
     this.strategy = strategy
   }
@@ -157,7 +162,7 @@ export class Expedition {
       if (s.dusk && s.enemies.some((e) => dist(e, this.t.a) < 10)) this.hostile++
       this.tick()
     }
-    if (running.length) this.errors.push('Bell interrupted work on day ' + s.day)
+    if (running.length && s.phase !== 'defeat') this.errors.push('Bell interrupted work on day ' + s.day)
   }
   *wait(n = 1): Script {
     for (let i = 0; i < n; i++) yield
@@ -211,6 +216,14 @@ export class Expedition {
       // Give another logger time to finish a fall across our route.
       for (const { fall } of Object.values(this.s.timber)) {
         if (!fall || fall.settled || dist(p, footprint(fall, p)) > 2.8) continue
+        // A tree can start to fall when the other logger is already
+        // underneath it. Step perpendicular to the trunk before waiting.
+        const side = forward(fall.yaw + Math.PI / 2)
+        const sign = (p.x - fall.rest.x) * side.x + (p.z - fall.rest.z) * side.z < 0 ? -1 : 1
+        while (!fall.settled && dist(p, footprint(fall, p)) < 1.7) {
+          this.input(id, sign * side.x, sign * side.z, p.yaw)
+          yield
+        }
         this.input(id, 0, 0, p.yaw)
         while (!fall.settled) yield
       }
@@ -259,6 +272,11 @@ export class Expedition {
       // Collect wisps from the bank, with room to stop before the ice.
       .filter((q) => site.item !== 'wisp' || dist(q, pond) >= pond.r + 0.85)
       .filter((q) => free(q, 0.48, this.s) && clear(q, site, site.id, this.s))
+      .filter((q) => {
+        if (!this.s.timber[site.id]?.fall) return true
+        const facing = { ...p, ...q, yaw: bearing(q, site) }
+        return toolSite(facing, target(facing, this.s)) === site.id
+      })
       .sort((a, b) => dist(a, p) - dist(b, p))
     assert(spots.length, site.id + ' has no reachable pickup')
     return spots[0]
@@ -310,6 +328,14 @@ export class Expedition {
         const before = this.s.patches[site.id]
         const point = timberTarget(this.s, site, p)!
         if (tree?.fall && dist(p, point) > tune.reach.patch) yield* this.go(id, point, point, 1.48)
+        // A small tree can hide the end of a log. Check the same prompt
+        // as the player and step to the exposed side before swinging.
+        const pointAt = timberTarget(this.s, site, p)!
+        const facing = { ...p, yaw: bearing(p, pointAt) }
+        if (tree?.fall && toolSite(facing, target(facing, this.s)) !== site.id) {
+          const spot = this.approach(id, pointAt)
+          yield* this.go(id, spot, pointAt, 0.21)
+        }
         yield* this.press(id, 'click', { choice: site.id }, timberTarget(this.s, site, p))
         assert.equal(this.s.patches[site.id], before - 1, site.id + ' swing')
       }
@@ -452,7 +478,7 @@ export class Expedition {
       s = this.s
     yield* this.station(id, chest)
     // High-volume, Medium and Hard routes pre-position before the first glow.
-    while (s.now < s.deadline - tune.duskStart - this.lead) yield
+    while (s.now < s.deadline - duskDuration(s.days) - this.lead) yield
     const begin = s.now
     yield* this.route(id, throughGate)
     while (!s.dusk) yield
@@ -473,12 +499,26 @@ export class Expedition {
     const back = [...throughGate].reverse()
     if (s.enemies.some((e) => dist(e, fen) < 10)) back.shift()
     yield* this.route(id, back)
+    // A lone pair has no third elf to cover the mill. Circle through
+    // the south yard to keep the wolves on the courier instead.
+    if (s.difficulty === 'hard' && this.t.ids.length === 2 && s.days === 5)
+      yield* this.go(id, { x: -5, z: 8 })
     yield* this.unload(id)
     this.fenTrip = seconds(s.now - begin)
-    this.wispTime = seconds(s.now - (s.deadline - tune.duskStart))
+    this.wispTime = seconds(s.now - (s.deadline - duskDuration(s.days)))
     // Run parallel lanes across the yard. They are close enough for a
     // paired slap, but far enough apart to keep a bite from catching both.
     const maker = this.t.b
+    // After banking supplies, run away from the workshop until safe or
+    // the bell sounds. Stay to help if another elf still needs cover.
+    if (s.difficulty === 'hard' && (this.t.ids.length === 2 || s.days === 12)) {
+      for (const step of this.route(id, [{ x: -10, z: 7 }, { x: -22, z: 10 }, {x: 0,z: 24}])) {
+        if (!p.hp || s.deadline - s.now < 200) break
+        yield step
+      }
+      return
+    }
+    if (s.days === 12 || (s.difficulty === 'hard' && s.orders.every((o) => o.done === o.qty))) return
     const end = s.now + (this.lead ? 21_000 : 9500)
     while (s.now < end) {
       const danger = s.enemies.some((e) => dist(e, maker) < 20)
@@ -515,14 +555,15 @@ export class Expedition {
     const extra = this.t.ids[2]
     const tasks: Generator<void, unknown, void>[] = []
     const partner = this.t.ids[3]
+    const splitLoad = (wood: number, ore: number) =>
+      s.days === 12 ? wood >= 12 && wood + ore > 16 : wood > 20 && wood + ore > 28
     const picker = this.t.ids[5]
     // If the fourth elf needs a first axe, craft it before allocating the
     // bird's sticks so the two recipes never claim the same two pieces.
     if (
       partner &&
       logging &&
-      stock.wood - s.stock.wood > 20 &&
-      stock.wood - s.stock.wood + Math.max(0, stock.ore - s.stock.ore) > 28
+      splitLoad(stock.wood - s.stock.wood, Math.max(0, stock.ore - s.stock.ore))
     )
       yield* this.tool(partner, 'axe')
     // Reserve every trip before the first queued job can use its inputs.
@@ -537,12 +578,12 @@ export class Expedition {
         tasks.push(this.pine(this.t.ids[4], picker, stock.cone, bring))
       } else stock.stick = yield* this.pine('a', extra, stock.cone, stock.stick)
     }
-    const optional = this.strategy === 'bankWisps' && s.day >= 2 && s.day < 5 ? 3 : 0
+    const optional = this.strategy === 'bankWisps' && s.day >= 2 && s.day < s.days && (s.days === 5 || s.stock.wisp < 2) ? 3 : 0
     const wisps = Math.max(stock.wisp, optional)
     if (extra) {
       // Split long logging trips between opposite trail ends. Leave enough
       // daylight for the miner to return before the evening pack arrives.
-      if (partner && stock.wood > 20 && stock.wood + stock.ore > 28 && logging) {
+      if (partner && splitLoad(stock.wood, stock.ore) && logging) {
         const amount = Math.floor(stock.wood / 8) * 4
         stock.wood -= amount
         tasks.push(this.gather(partner, 'wood', amount, true, true))
@@ -600,7 +641,7 @@ export class Expedition {
     if (!this.first) this.first = time
     this.dueAt = time
     if (toy.kind === 'console' && s.dusk)
-      this.duskDelivery = seconds(s.now - (s.deadline - tune.duskStart))
+      this.duskDelivery = seconds(s.now - (s.deadline - duskDuration(s.days)))
   }
   *production(jobs: Plan, surplus?: 'store' | 'deliver'): Script {
     const { b } = this.t,
@@ -651,6 +692,8 @@ export class Expedition {
   }
   day(priorities = plans[this.strategy]) {
     const { s } = this
+    // At higher speeds prioritize mobility before sending the first courier.
+    if (s.difficulty === 'hard') priorities = ['walk', 'shoes', ...priorities]
     assert.equal(s.phase, 'working')
     this.first =
       this.madeAt =
@@ -676,6 +719,7 @@ export class Expedition {
     this.prepare(jobs)
     this.run(this.supplies(jobs), this.production(jobs))
     this.waitForBell()
+    if ((s.phase as Phase) === 'defeat') throw new CrewDefeated('Crew down on day ' + day)
     const tally = s.tally!
     assert(tally, 'Expected tally, got ' + s.phase)
     const outstanding = tally.missing.reduce((n, o) => n + o.qty - o.done, 0)
@@ -723,7 +767,12 @@ export class Expedition {
     }
   }
   campaign() {
-    const days = Array.from({ length: 5 }, () => this.day())
+    const days: ReturnType<Expedition['day']>[] = []
+    try {
+      while (days.length < this.s.days) days.push(this.day())
+    } catch (error) {
+      if (!(error instanceof CrewDefeated)) throw error
+    }
     return {
       crew: this.t.ids.length,
       seed: this.seed,
