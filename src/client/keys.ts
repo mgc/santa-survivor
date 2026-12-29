@@ -103,10 +103,12 @@ for (const [physical, action] of [...keypad, ...shortcuts]) {
   labels.set(name, physical.startsWith('Numpad') ? 'Num ' + symbol : symbol)
 }
 labels.set('WASD', 'Num 5/1/2/3')
+labels.set('A/D', 'Num 1/3')
 labels.set('1–3', 'Num 7–9')
 
 const buttons = new Map([
   ['WASD', 'Left stick'],
+  ['A/D', 'D-pad ←/→'],
   ['W', 'LS ↑'],
   ['A', 'LS ←'],
   ['S', 'LS ↓'],
@@ -132,10 +134,10 @@ export const beltNumber = (slot: number) =>
 export function keyHint(text: string) {
   if (layout === 'Controller')
     return text.replace(
-      /\b(Click or press C|Click|a click|WASD|Shift|Space|Tab|RMB|[CEXFQRGVJMI])\b/g,
+      /\b(Click or press C|Click|a click|WASD|A\/D|Shift|Space|Tab|RMB|[CEXFQRGVJMI])\b/g,
       (name) => (name.includes('click') || name.startsWith('Click') ? keyName('C') : keyName(name)),
     )
   return layout === 'Numpad'
-    ? text.replace(/\b(WASD|Shift|Space|Tab|[CEXFQRGVJM])\b/g, keyName)
+    ? text.replace(/\b(WASD|A\/D|Shift|Space|Tab|[CEXFQRGVJM])\b/g, keyName)
     : text
 }

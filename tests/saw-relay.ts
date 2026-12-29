@@ -2,7 +2,7 @@
 // the real peer protocol twice, as in the cannon relay test.
 import assert from 'node:assert/strict'
 import { setTimeout as delay } from 'node:timers/promises'
-import { newSaw, sawSlots, station } from '../src/game/cannon-body.ts'
+import { newSaw, sawSlots, station, type SawDirection } from '../src/game/cannon-body.ts'
 import { dist } from '../src/game/geometry.ts'
 import { sawDelay, sawWindow, sawWork } from '../src/game/saw.ts'
 import { timberSites } from '../src/game/timber.ts'
@@ -29,6 +29,10 @@ try {
   const host = crew.find((p) => p.peer.game.coordinator)!
   const carriers = crew.filter((p) => p !== host)
   const pairs = [carriers.slice(0, 2), carriers.slice(2)]
+  // These offsets fall below the world's clock correction threshold.
+  // Without calibration, the 250 ms stagger below would appear late.
+  pairs[0][1].clockSkew = 145
+  pairs[1][0].clockSkew = -120
   const trees = timberSites.slice(0, 2)
   const ids: number[] = []
   room.change((s) => {
@@ -69,17 +73,20 @@ try {
   }
   await all((p) => ids.every((id) => Math.abs(p.s.saws[id].motion.vz) < 0.005))
   console.log('✓ Both guest pairs lift and steer their own saw to a different oak.')
-  const tap = (i: number, j: number) =>
-    pairs[i][j].send('click', { id: ids[i], choice: trees[i].id })
+  const tap = (i: number, j: number, key: SawDirection = 'sawLeft') =>
+    pairs[i][j].send(key, { id: ids[i], choice: trees[i].id })
   tap(0, 0)
   tap(1, 1)
   await all((p) => ids.every((id) => !!p.s.saws[id].waiting))
   await delay(sawWindow + 60)
+  tap(0, 1)
+  tap(1, 0)
+  await all((p) => ids.every((id, i) => p.s.saws[id].waiting?.by === pairs[i][1 - i].id))
+  await delay(sawWindow + 60)
   assert.ok(trees.every((tree) => !room.s.timber[tree.id]))
-  for (const i of [0, 1]) {
-    tap(i, 0)
-    tap(i, 1)
-  }
+  for (const i of [0, 1]) tap(i, 0)
+  await delay(250)
+  for (const i of [0, 1]) tap(i, 1)
   await all((p) =>
     trees.every(
       (tree, i) =>
@@ -88,15 +95,15 @@ try {
         p.s.dropped.filter((d) => d.source === tree.id).length === 1,
     ),
   )
-  console.log('✓ A press on another saw cannot help. Each matched pair produces exactly one log.')
+  console.log('✓ Each pair cuts once despite clock skew. A press on another saw cannot help.')
   crew.splice(crew.indexOf(host), 1)
   await room.disconnect(host.id)
   await all(
     (p) => !p.s.players[host.id]?.connected && p.s.now > p.s.saws[ids[0]].stroke!.at + sawDelay,
   )
   for (const i of [0, 1]) {
-    tap(i, 0)
-    tap(i, 1)
+    tap(i, 0, 'sawRight')
+    tap(i, 1, 'sawRight')
   }
   await all((p) => trees.every((tree) => !!p.s.timber[tree.id]?.fall))
   const leaving = carriers.find((p) => !p.peer.game.coordinator)!

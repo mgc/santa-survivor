@@ -18,7 +18,7 @@ import {
   until,
 } from './driver.mjs'
 import { toolSite } from '../src/game/interaction.ts'
-import { sawDelay, sawWork } from '../src/game/saw.ts'
+import { sawDelay, sawWindow, sawWork } from '../src/game/saw.ts'
 import { timberTarget } from '../src/game/timber.ts'
 import { redwoods } from '../src/game/yard.ts'
 
@@ -65,17 +65,32 @@ try {
   await together((a) =>
     a.page.locator('#prompt').filter({ hasText: '0/10' }).waitFor({ timeout: 2000 }),
   )
-  await key(blue, 'c')
+  const prompts = () => together((a) => a.page.locator('#prompt').innerText())
+  const initial = await prompts()
+  for (const line of initial) assert.equal(line, 'Fen redwood · 0/10\nX Set down')
+  await key(blue, 'a')
   await both((a) => saw(a).waiting?.by === blue.id, 'lone press')
+  assert.deepEqual(await prompts(), initial)
+  await sleep(sawWindow + 60)
+  assert.deepEqual(await prompts(), initial)
+  await key(red, 'a')
+  await both((a) => saw(a).waiting?.by === red.id, 'late partner')
   await sleep(600)
   assert(crew.every((a) => !trunk(a)))
   await shot(red, 'miss')
   const heading = red.p.yaw
   for (let n = 1; n <= 10; n++) {
-    const mouse = red.page.mouse
-    const click = n === 1 ? mouse.click(720, 405) : mouse.down().then(() => mouse.up())
-    await Promise.all([click, key(blue, 'c')])
-    await both((a) => trunk(a)?.strokes === n, 'matched stroke ' + n)
+    const left = n % 2 === 1
+    if (n === 1) {
+      await key(red, 'a')
+      await sleep(180)
+      await key(blue, 'a')
+    } else await together((a) => key(a, left ? 'a' : 'd'))
+    await both(
+      (a) =>
+        trunk(a)?.strokes === n && saw(a).stroke?.direction === (left ? 'sawLeft' : 'sawRight'),
+      'matched stroke ' + n,
+    )
     if (n === 10) break
     await both((a) => !trunk(a).fall && a.s.patches[tree.id] === 64, 'uncut wood')
     await both(
@@ -83,7 +98,16 @@ try {
       'depth ' + n,
     )
     await sleep(sawDelay + 120)
-    assert(Math.abs(red.p.yaw - heading) < 0.01, 'saw click kept both elves in view')
+    assert(Math.abs(red.p.yaw - heading) < 0.01, 'side tap kept both elves in view')
+    if (n === 1) {
+      const afterCut = await prompts()
+      await together((a) => key(a, 'a'))
+      await sleep(350)
+      await Promise.all([key(red, 'a'), key(blue, 'd')])
+      await sleep(350)
+      assert(crew.every((a) => trunk(a).strokes === 1))
+      assert.deepEqual(await prompts(), afterCut)
+    }
     if ([1, 2, 5, 6, 9].includes(n)) await shots(crew, 'stroke-' + n)
   }
   await both((a) => trunk(a).fall && a.s.patches[tree.id] === 60, 'trunk breaks')
@@ -100,7 +124,7 @@ try {
   await look(blue, -1.15, 28)
   await sleep(600)
   await shot(blue, 'log')
-  await together((a) => key(a, 'c'))
+  await together((a) => key(a, 'a'))
   await both(
     (a) =>
       a.s.patches[tree.id] === 56 && a.s.dropped.filter((p) => p.source === tree.id).length === 8,

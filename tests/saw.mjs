@@ -17,7 +17,7 @@ import {
   until,
 } from './driver.mjs'
 import { sawSlots, station } from '../src/game/cannon-body.ts'
-import { sawWork } from '../src/game/saw.ts'
+import { sawWindow, sawWork } from '../src/game/saw.ts'
 import { bench } from '../src/game/yard.ts'
 
 const game = await browserGame()
@@ -84,20 +84,33 @@ try {
   await sleep(600)
   await shots(crew, 'tree')
   await together((a) => a.page.locator('#prompt').filter({ hasText: 'Notch tree' }).waitFor())
-  await key(blue, 'c')
+  // Neither the old attack controls nor one partner's timing can prime a cut.
+  await Promise.all([red.page.mouse.click(640, 360), key(blue, 'c')])
+  await sleep(400)
+  assert(crew.every((a) => !saw(a).waiting && !saw(a).stroke))
+  const prompts = () => together((a) => a.page.locator('#prompt').innerText())
+  const readyToCut = await prompts()
+  await key(blue, 'a')
   await both((c) => c.waiting?.by === blue.p.id, 'guest stroke')
-  await sleep(540)
-  await red.page.locator('#prompt').filter({ hasText: 'Missed' }).waitFor()
+  assert.deepEqual(await prompts(), readyToCut)
+  await sleep(sawWindow + 60)
+  assert.deepEqual(await prompts(), readyToCut)
   await shot(red, 'miss')
   assert(!red.s.timber.wood0)
-  // The first mouse tap after looking around should cut, even without pointer lock.
-  await Promise.all([red.page.mouse.click(640, 360), key(blue, 'c')])
-  await both((c, a) => c.stroke?.count === 1 && a.s.patches.wood0 === 15, 'notch')
+  await together((a) => key(a, 'd'))
+  await both(
+    (c, a) =>
+      c.stroke?.direction === 'sawRight' && c.stroke.count === 1 && a.s.patches.wood0 === 15,
+    'notch',
+  )
   await shots(crew, 'notch')
   await sleep(760)
   await together((a) => a.page.locator('#prompt').filter({ hasText: 'Fell tree' }).waitFor())
-  await together((a) => key(a, 'c'))
-  await both((c, a) => c.stroke?.count === 2 && a.s.timber.wood0?.fall, 'fell')
+  await together((a) => key(a, 'a'))
+  await both(
+    (c, a) => c.stroke?.direction === 'sawLeft' && c.stroke.count === 2 && a.s.timber.wood0?.fall,
+    'fell',
+  )
   await sleep(1220)
   await shots(crew, 'fall')
   await both((c, a) => a.s.timber.wood0?.fall?.settled, 'settled log')

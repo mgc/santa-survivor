@@ -10,7 +10,7 @@ import {
   station,
   type Saw,
 } from './game/cannon-body.ts'
-import { pullingSide, sawDelay, sawTarget, sawWindow, sawWork } from './game/saw.ts'
+import { pullingSide, sawDelay, sawTarget, sawWork } from './game/saw.ts'
 import type { Elf } from './game/player.ts'
 import { elevation } from './game/terrain.ts'
 import { cutHeight, logRise } from './game/timber.ts'
@@ -161,7 +161,7 @@ export function sawView(scene: T.Scene, models: Models) {
     if (stroke && rig.last !== stroke.at) {
       rig.last = stroke.at
       rig.from = rig.pull
-      rig.to = pullingSide(stroke.count)
+      rig.to = pullingSide(stroke.direction)
     }
     const age = (now - rig.last) / sawDelay
     if (!stroke || (age >= 0.8 && stroke.site !== work?.site)) rig.to = 0
@@ -216,13 +216,8 @@ export function sawView(scene: T.Scene, models: Models) {
         const rig = (pool[i++] ??= build(scene, models, (geometry ??= sawGeometry())))
         pose(s, saw, rig, now, dt)
         for (const { hint, slot } of rig.ends) {
-          const near = target && target.saw === saw && target.slot === slot && !target.blocked
-          const pressed =
-            saw.waiting &&
-            saw.grips[saw.waiting.by]?.slot === slot &&
-            now - saw.waiting.at <= sawWindow
-          hint.visible = !!(near || pressed)
-          hint.material.opacity = pressed ? 0.94 : 0.5 + 0.19 * Math.sin(now * 0.008)
+          hint.visible = !!target && target.saw === saw && target.slot === slot && !target.blocked
+          hint.material.opacity = 0.5 + 0.19 * Math.sin(now * 0.008)
         }
       }
       while (i < pool.length) pool[i++].root.visible = false
