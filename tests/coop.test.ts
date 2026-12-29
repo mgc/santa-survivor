@@ -279,7 +279,9 @@ test('only coordinator settles the day, then the peer receives new clock, roster
   projection.read(replica, doc, g.s.now)
   assert.equal(replica.s.day, 2)
   assert.deepEqual(replica.s.orders, g.s.orders)
-  assert.equal(replica.s.players.blue.z, newElf(1).z)
+  assert.equal(replica.s.players.blue.z, newElf(1, 'blue', 2).z)
+  assert.equal(replica.s.players.blue.x, g.s.players.blue.x)
+  assert.equal(replica.s.players.blue.z, g.s.players.blue.z)
   assert.equal(replica.s.deadline, g.s.deadline)
 })
 

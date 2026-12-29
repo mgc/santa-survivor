@@ -26,8 +26,12 @@ test('each missing toy family adds only basics from day three, including Christm
     [6, 9, 9, 10, 13],
     [7, 10, 10, 12, 15],
     [8, 11, 11, 13, 16],
+    [8, 11, 12, 14, 16],
+    [9, 12, 13, 16, 16],
+    [9, 13, 14, 16, 16],
+    [10, 13, 15, 16, 16],
   ]
-  for (let crew = 2; crew <= 6; crew++)
+  for (let crew = 2; crew <= 10; crew++)
     for (let day = 1; day <= 5; day++)
       for (const mechanical of [false, true])
         for (const electronic of [false, true]) {
@@ -55,11 +59,17 @@ test('each missing toy family adds only basics from day three, including Christm
                 : 0
             assert.equal(due.robot, robots)
             assert.equal(due.console, consoles)
-            assert.equal(due.car + due.train + due.bird, count - robots - consoles)
+            const basics = due.car + due.train + due.bird
+            const target = count - robots - consoles
+            // A single mill can run out of time on the largest orders.
+            if (crew > 6 && basics < target) {
+              const extraCar = { day, kind: 'car' as const, qty: 1, done: 0 }
+              assert.deepEqual(budget(s, [...proposal, extraCar], crew).problems, ['Shift window'])
+            } else assert.equal(basics, target)
             // Extra basic parcels should not advance the random stream used
             // by the rest of the game, even on a full-volume day five.
             const advanced = Number(robots > 0) + Number(consoles > 0)
-            const rolled = day === 2 ? [4, 5, 6, 7, 8][crew - 2] : base
+            const rolled = day === 2 ? base - (crew === 2 ? 2 : 3) : base
             assert.equal(draws, day === 1 ? 0 : rolled - robots - consoles - 1 + advanced)
           }
         }

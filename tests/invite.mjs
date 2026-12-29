@@ -177,7 +177,9 @@ try {
 
   const gold = await join('working', second.id)
   const teal = await join('working')
-  await until(() => Object.keys(blue.s.players).length === 6)
+  const lastFour = []
+  for (let i = 6; i < 10; i++) lastFour.push(await join('working'))
+  await until(() => Object.keys(blue.s.players).length === 10)
   assert.equal(await copy(blue), link)
   await blue.page.getByText('Room full', { exact: false }).waitFor()
   const before = structuredClone(progress(t.s))
@@ -185,7 +187,7 @@ try {
   await blue.page.waitForSelector('#play:visible', { timeout: 27000 })
   assert.equal(blue.p.id, original)
   assert.deepEqual(progress(blue.s), before)
-  const extra = await d.open(link, 6, 1024, 576, true)
+  const extra = await d.open(link, 10, 1024, 576, true)
   assert.match(await extra.page.innerText('#error'), /Room full/)
   assert.match(await extra.page.innerText('#error'), /30 seconds/)
   await shot(extra, 'full')
@@ -207,7 +209,7 @@ try {
   assert.match(await extra.page.innerText('#error'), /Room full/)
   assert.deepEqual(await claims(), firstClaim)
   await until(() => !t.s.players[siblingId], 10000, 'seat did not expire')
-  assert.equal(Object.keys(t.s.players).length, 5, 'a failed attempt took the open seat')
+  assert.equal(Object.keys(t.s.players).length, 9, 'a failed attempt took the open seat')
   assert(Date.now() - heldAt >= 29000)
   await extra.page.click('#retry')
   await extra.page.waitForSelector('#play:visible', { timeout: 27000 })
@@ -217,7 +219,7 @@ try {
   assert.equal(extra.p.i, sibling.i)
   assert.deepEqual(progress(t.s), before)
   arrived(extra.p, 'retry')
-  report.capacity = { six: true, heldSeat: true, sameTabRetry: true, reconnectAtSix: true }
+  report.capacity = { ten: true, heldSeat: true, sameTabRetry: true, reconnectAtTen: true }
   console.log('A held seat stayed reserved. Retry admitted a new player after expiry')
 
   // Hash navigation must not keep the previous room behind a stale link.
@@ -242,7 +244,7 @@ try {
   assert.equal(blue.p.id, original)
   assert.deepEqual(progress(blue.s), before)
   assert.equal(await copy(blue), link)
-  await Promise.all([leave(visitor), leave(teal), leave(gold)])
+  await Promise.all([leave(visitor), leave(teal), leave(gold), ...lastFour.map(leave)])
   await extra.ctx.close()
   await until(() => !t.s.players[extra.id]?.connected)
   console.log('Following the same link restored the original seat and progress')

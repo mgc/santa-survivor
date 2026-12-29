@@ -10,13 +10,13 @@ import { elevation } from '../src/game/terrain.ts'
 import { cabin, tree, wrap } from '../src/game/yard.ts'
 
 // Camera framing is checked in projection, including both ends of the orbit.
-test('All six hats and the base elf fit when the carrier tilts the view up', () => {
-  const players = Array.from({ length: 6 }, (_, i) => newElf(i))
+test('All ten hats and the base elf fit when the carrier tilts the view up', () => {
+  const players = Array.from({ length: 10 }, (_, i) => newElf(i))
   const root = players[0]
   root.x = 2.62
   root.z = 10.04
   root.yaw = 0
-  for (let i = 1; i < 6; i++) players[i].on = players[i - 1].id
+  for (let i = 1; i < players.length; i++) players[i].on = players[i - 1].id
   for (const [w, h] of [
     [1280, 720],
     [1440, 900],
@@ -27,7 +27,7 @@ test('All six hats and the base elf fit when the carrier tilts the view up', () 
     for (const pitch of [-0.18, 0.166, 0.66]) {
       rig.pitch = pitch
       for (let i = 0; i < 120; i++) rig.update(root, 1 / 60, players)
-      for (const y of [0, 5 * 1.76 + 2]) {
+      for (const y of [0, 9 * 1.76 + 2]) {
         const q = new T.Vector3(root.x, elevation(root.x, root.z) + y, root.z).project(rig.camera)
         assert(q.y < 0.97 && q.y > -0.97, 'outside frame at ' + [w, h, y, pitch, q.y])
       }
@@ -133,6 +133,47 @@ test('Defeat frames the fallen crew above the replay vote, including on a late a
         assert(
           Math.abs(q.x) < 0.85 && Math.abs(q.z) < 1 && q.y < 0.82 && q.y > -0.44,
           'fallen elf at ' + [x, z, time],
+        )
+      }
+    }
+  }
+})
+
+test('A full crew stays on the gate for Freedom and in frame after a defeat nearby', async () => {
+  const models = await loadModels()
+  const { finales } = await import('../src/endings.ts')
+  for (const name of ['Breach', 'Broken', 'Wheel', 'KitPick', 'CampLight', 'CampWick'])
+    models.meshes.set(name, new T.BoxGeometry())
+  const scene = new T.Scene()
+  const stage = finales(scene, models)
+  const beam = scene.getObjectByName('Breach')!
+  const camera = new Follow().camera
+  camera.aspect = 16 / 9
+  const s = newWorld()
+  const crew = Array.from({ length: 10 }, (_, i) => newElf(i, String(i), 5))
+  s.phase = 'freedom'
+  for (const count of [6, 7, 8, 9, 10, 2]) {
+    const { actors } = stage(s, crew.slice(0, count), 0, camera)
+    assert.equal(actors.length, count)
+    for (const p of actors) {
+      // The flat snow on the gate beam is 7.324 m wide in art/kit.py.
+      assert(Math.abs(p.x - beam.position.x) + 0.3 < 3.662 * beam.scale.x)
+      const q = new T.Vector3(p.x, 1.6, p.z).project(camera)
+      assert(Math.abs(q.x) < 0.92)
+    }
+  }
+  s.phase = 'defeat'
+  s.defeated = crew
+  for (const me of crew) {
+    s.round++
+    for (const t of [0, 3.5, 7]) {
+      const { actors } = stage(s, [me], t, camera)
+      assert.equal(actors[0].id, me.id)
+      for (const p of actors) {
+        const q = new T.Vector3(p.x, elevation(p.x, p.z) + 0.36, p.z).project(camera)
+        assert(
+          Math.abs(q.x) < 0.93 && q.y > -0.44 && q.y < 0.93,
+          [me.name, p.name, t, q.x, q.y].join(' '),
         )
       }
     }
@@ -380,12 +421,12 @@ test('The cap clears an approaching wolf before the bite without changing aim', 
   assert(Math.abs(px(elf)) < 1)
 })
 
-test('opening sightlines leave the fir clear of the clock for all six seats', () => {
+test('opening sightlines leave the fir clear of the clock for all ten seats', () => {
   for (const [w, h] of [
     [1280, 720],
     [1440, 900],
   ]) {
-    for (let i = 0; i < 6; i++) {
+    for (let i = 0; i < 10; i++) {
       const p = newElf(i)
       const rig = new Follow()
       rig.resize(w, h)

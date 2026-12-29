@@ -19,13 +19,13 @@ test('Automerge races and seat recovery', () => {
   for (const subject of [/one owner/, /refund/, /delivery/, /reconnect/, /dive/])
     assert(races.checks.some((check) => subject.test(check)))
   const seats = json('seats')
-  assert.equal(seats.crew, 6)
-  assert.equal(seats.readyAtDawn, 5)
+  assert([6, 10].includes(seats.crew))
+  assert.equal(seats.readyAtDawn, seats.crew - 1)
   assert.match(seats.fixture, /Automerge/)
   assert.equal(seats.duringReservation, 'full')
-  assert.equal(seats.replacement, 'Teal')
+  assert.equal(seats.replacement, seats.crew === 10 ? 'Onyx' : 'Teal')
   assert(seats.reservationMs >= 29_000 && seats.reservationMs < 40_000)
-  assert.equal(seats.outage.rejoined, 6)
+  assert.equal(seats.outage.rejoined, seats.crew)
   assert(seats.outage.unchangedDeadline)
   assert.equal(seats.made, 1)
   assert(seats.sameDeadline)
@@ -103,7 +103,9 @@ test('the original link survives five live shifts and the departure of its creat
     assert.equal(event.perched, live ? dawn.perched : 0)
   }
   assert.equal(rows('creator leaves').length, 1)
-  assert.equal(rows('seventh refused').length, 1)
+  // Older recordings were made when rooms held six elves.
+  const capacity = Math.max(...r.events.map((e) => e.here))
+  assert.equal(rows(capacity === 10 ? 'eleventh refused' : 'seventh refused').length, 1)
   assert.deepEqual(
     rows('reinforcements').map((e) => [e.morning, e.here, e.hp]),
     [[2, 4, 3836]],

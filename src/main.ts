@@ -791,8 +791,7 @@ function snapshot(s: World) {
     keys.clear()
     resetPad()
     coast = false
-    if (joiningLobby) follow.joinLobby(prediction.local)
-    else {
+    if (!joiningLobby) {
       drag = false
       releaseMouse()
       const startingShift =
@@ -870,16 +869,16 @@ function frame(time: number) {
   }
   const people = lifts.update(prediction.advance(control(), dt), dt, now)
   const local = (people[0] = anticipation.show(people[0], now))
-  const focus = s.phase === 'waiting' ? follow.lobbyFocus(local, dt, reducedMotion.matches) : local
   if (local.hand?.kind === 'bow') local.angle = bowAngle()
   const view = prediction.drivingView(s)
   if (!ended(s))
     follow.update(
-      focus,
+      local,
       dt,
       people,
       s.phase === 'siege' ? s.enemies.find((e) => e.kind === 'santa') : undefined,
       view,
+      reducedMotion.matches,
     )
   if (!reducedMotion.matches && live(s)) {
     if (local.knock?.cause === 'fall' && now - local.knock.at < 530) {
@@ -918,10 +917,8 @@ function frame(time: number) {
   hud.update(s, local, people.slice(1), now, time, preview)
   updateHorseNaming(s, local.id)
   if (s.drill) drill(s, local, now)
-  // The preview is a camera reference only. Let the first puff bloom
-  // near the middle of the screen, clear of the letter and roster.
-  const emptyLobby = !!preview || (focus !== local && dist(focus, local) > 0.65)
-  const active = art.update(view, people, now, dt, camera, hud.guide, emptyLobby)
+  // The preview is a camera reference only. Reveal the actual seat first.
+  const active = art.update(view, people, now, dt, camera, hud.guide, !!preview)
   if (active) art.render(active, camera)
   // Reveal the yard behind the controls after its first complete frame.
   if (canvas.hidden) {

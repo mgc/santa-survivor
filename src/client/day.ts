@@ -41,7 +41,7 @@ import {
 } from '../game/items.ts'
 import { contributing, emerging, hopper, millStock, shortage } from '../game/machine.ts'
 import { wispNeed } from '../game/orders.ts'
-import { capacity, trapped, type Elf } from '../game/player.ts'
+import { capacity, spawnYaw, trapped, type Elf } from '../game/player.ts'
 import { recipes } from '../game/recipes.ts'
 import { tune } from '../game/rules.ts'
 import { slapTarget } from '../game/slap.ts'
@@ -214,6 +214,19 @@ function sledControls(s: World, p: Elf, sled: Sled) {
 const sledCount = (v: Sled) =>
   'Sled · ' + cargoSize(v) + ' / ' + tune.sledCapacity + (v.gliding ? ' · Gliding' : '')
 
+// The team starts within reach of each other. Keep the movement lesson
+// until the player takes a step or turns to face a companion.
+function inLine(s: World, p: Elf) {
+  const at = spawn[p.i]
+  return (
+    s.day === 1 &&
+    !s.made &&
+    !p.hand &&
+    dist(p, at) < 0.1 &&
+    Math.abs(diff(p.yaw, spawnYaw(at))) < 0.4
+  )
+}
+
 function directions(
   s: World,
   p: Elf,
@@ -280,6 +293,7 @@ function directions(
   const heldUp = p.on ? key('Q', 'Climb down') : stacked ? key('Q', 'Lower') : ''
   const lift =
     standing &&
+    !inLine(s, p) &&
     !h &&
     closestElf(
       s,
@@ -1167,7 +1181,8 @@ export function dayView(camera: Camera, paper: { readonly current: Finish }) {
     reset()
     const q = target(p, s)
     const caught = p.slip || trapped(p, s.now) || freezing(s, p.id)
-    const opponent = caught || indoors(p) ? undefined : slapTarget(p, s)
+    const strike = caught || indoors(p) ? undefined : slapTarget(p, s)
+    const opponent = strike && 'name' in strike && inLine(s, p) ? undefined : strike
     const held = caught || indoors(p) ? undefined : p.hand?.kind
     const weapon = isToolWeapon(held) ? held : weapons.find((k) => k === held)
     cursor.hidden = indoors(p) || attached(s.cannon, p.id) || (!!p.horse && !weapon)

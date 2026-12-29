@@ -28,7 +28,7 @@ export function checkRoom(doc: GameDoc, id: string, now: number) {
   const stale = doc.activeAt !== undefined && now - doc.activeAt >= reservationMs + checkInMs
   if (trial || (players[id]?.connected && !stale)) return
   const roster = Object.values(players)
-  // A returning elf already has a place. When all six seats are taken a
+  // A returning elf already has a place. When all seats are taken a
   // visitor needs one of the existing reservations to expire first.
   const seatAt =
     players[id] || roster.length < spawn.length

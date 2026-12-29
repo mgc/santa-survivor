@@ -123,8 +123,8 @@ export class Practice {
 }
 export function positionForPractice(p: Elf, kind: (typeof trials)[number]) {
   const ridge = kind === 'crows'
-  p.x = (ridge ? timber.x + 1 : 0) + [0, 2, -2, 4, -4, 1][p.i]
-  p.z = (ridge ? timber.z + 1 : 8) + (p.i === 5 ? 2 : 0)
+  p.x = (ridge ? timber.x + 1 : 0) + [0, 2, -2, 4, -4, 1, -1, 3, -3, 5][p.i]
+  p.z = (ridge ? timber.z + 1 : 8) + (p.i >= 5 ? 2 : 0)
   resolve(p)
   p.yaw = p.face = ridge ? 0 : bearing(p, { x: 0, z: 0 })
 }

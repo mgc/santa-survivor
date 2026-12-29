@@ -4,9 +4,20 @@ import type { Swing } from './duel.ts'
 import { dist, type Vec } from './geometry.ts'
 import { doorstep, entry, indoors } from './interior.ts'
 import { isToy, type GearItem, type Item } from './items.ts'
-import { spawn } from './yard.ts'
+import { laterSpawn, spawn } from './yard.ts'
 
-export const names = ['Red', 'Blue', 'Green', 'Gold', 'Violet', 'Teal'] as const
+export const names = [
+  'Red',
+  'Blue',
+  'Green',
+  'Gold',
+  'Violet',
+  'Teal',
+  'Pink',
+  'Lime',
+  'Sky',
+  'Onyx',
+] as const
 
 export type Elf = Vec & {
   id: string
@@ -205,12 +216,19 @@ export type Action = {
   id?: number
 }
 
-export function newElf(i: number, id = String(i)): Elf {
-  // Center the open bay and keep the gold star clear of the clock.
-  const focus = 2.91 + 0.224 * (spawn[i].x - spawn[0].x)
-  const yaw = Math.atan2(focus - spawn[i].x, spawn[i].z + 6)
+export function spawnYaw(at: Vec, day = 1) {
+  // The right wing of the line is closer to the fir. Aim slightly
+  // further right there so its gold star stays clear of the clock.
+  const dx = at.x - spawn[0].x
+  const focus = 2.91 + (day === 1 && dx > 0 ? 0.6 : 0.224) * dx
+  return Math.atan2(focus - at.x, at.z + 6)
+}
+
+export function newElf(i: number, id = String(i), day = 1): Elf {
+  const at = day > 1 ? laterSpawn[i] : spawn[i]
+  const yaw = spawnYaw(at, day)
   return {
-    ...spawn[i],
+    ...at,
     id,
     i,
     name: names[i],

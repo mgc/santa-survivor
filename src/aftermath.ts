@@ -30,7 +30,11 @@ function restingFace(p: Elf) {
 
 function frame(s: World, fallen: Elf[]) {
   const lead = fallen[0]
-  const close = fallen.filter((p) => dist(p, lead) < 9.25)
+  // A full crew can span just over eleven metres at the siege gate.
+  // Include the far wing when the crew is still together.
+  const close = fallen.every((p) => dist(p, lead) < 12)
+    ? fallen
+    : fallen.filter((p) => dist(p, lead) < 9.25)
   const middle = (a: number[]) => (Math.min(...a) + Math.max(...a)) * 0.5
   const props: Obstacle[] = obstacles.filter((b) => gap(lead, b) < 21)
   function block(p: Vec, w: number, h: number) {

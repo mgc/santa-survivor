@@ -355,7 +355,9 @@ export function effects(s: T.Scene) {
               (now - grip.at < 560 || strain || Math.hypot(p.vx, p.vz) > 0.12)
             ) {
               const take = breaths[Math.floor(Math.random() * breaths.length)]
-              const pitch = [0.91, 1.08, 0.83, 1.18, 1, 0.87][p.i] * (0.95 + Math.random() * 0.12)
+              const pitch =
+                [0.91, 1.08, 0.83, 1.18, 1, 0.87, 1.13, 0.96, 1.04, 0.8][p.i] *
+                (0.95 + Math.random() * 0.12)
               const local = p.id === me.id
               const level = local ? 0.46 : 0.38 / Math.sqrt(Object.keys(load.grips).length)
               sounds.play('elf-haul', vol * (level + 0.09 * strain), pitch, pan(p), 0, take, 0.45)
@@ -595,7 +597,9 @@ export function effects(s: T.Scene) {
             sounds.play(
               voice,
               (f.kind === 'sweep' ? 0.56 : 0.63) * vol,
-              voice === 'elf-wilhelm' ? 1 : [0.94, 1.03, 0.86, 0.98, 1.07, 1.12][seat],
+              voice === 'elf-wilhelm'
+                ? 1
+                : [0.94, 1.03, 0.86, 0.98, 1.07, 1.12, 1.16, 0.91, 1.01, 0.82][seat],
               side,
               0.065,
             )

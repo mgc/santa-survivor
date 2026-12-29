@@ -30,14 +30,27 @@ export const mill = { x: 7.3 + workshopOffset, z: -6.6 },
   snowPile = { x: -20.35, z: -5.85 },
   berry = { x: 10, z: 10 },
   cabin = { x: -13.4 + cabinOffset, z: -7.8 }
-export const spawn = [
+// Keep the wider formation for later mornings and the siege. Starting
+// shoulder to shoulder there puts the whole crew in reach of one swipe.
+export const laterSpawn = [
   { x: 2.51, z: 16.46 },
   { x: -0.35, z: 15.46 },
   { x: 4.95, z: 15.46 },
   { x: -3.04, z: 16.09 },
   { x: 7.37, z: 16.1 },
   { x: 1.54, z: 18.48 },
+  { x: -1.24, z: 18.64 },
+  { x: 4.02, z: 18.64 },
+  { x: -3.88, z: 18.32 },
+  { x: 6.54, z: 18.32 },
 ] as const
+
+// The lobby and opening shift share these footprints. Grow the line from
+// the middle out, leaving an open lane towards the workshop for every elf.
+export const spawn = laterSpawn.map((_, i) => {
+  const slot = Math.ceil(i / 2)
+  return { x: laterSpawn[0].x + (i % 2 ? slot : -slot), z: laterSpawn[0].z - slot * 0.47 }
+})
 
 export type Patch = Vec & {
   id: string

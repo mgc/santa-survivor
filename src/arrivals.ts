@@ -9,7 +9,7 @@ import { billboards } from './plume.ts'
 import { random } from './random.ts'
 
 // Soft mint clouds and four-point gold stars share a single draw, even
-// when a guest discovers all five companions in the first room snapshot.
+// when a guest discovers the whole crew in the first room snapshot.
 const material = () =>
   new T.ShaderMaterial({
     uniforms: { clouds: { value: turbulence } },
@@ -94,8 +94,8 @@ export function arrivalMagic(scene: T.Scene) {
         // A shift already underway must not replay the whole crew's entry.
         const arrive = waiting || (started && !indoors(p))
         seat.age = arrive ? -delay : Infinity
-        // Give the player a moment to recognise their own costume in
-        // the center before the rest of the crew appears around them.
+        // Give the player a moment to recognise their own costume
+        // before the rest of the crew appears alongside them.
         if (waiting) delay += p === actors[0] ? 0.28 : 0.09
         // Fix the puff to the snow at arrival. In the portrait it blooms
         // just in front of the costume, even as the lens pulls back.

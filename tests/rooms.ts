@@ -314,9 +314,9 @@ describe('returning to one room', { concurrency: true, timeout: 100_000 }, () =>
     await until(() => crew.every((p) => p.s.players.red.connected))
   })
 
-  test('six reserved seats keep a deserted campaign intact until the real hold elapses', async (t) => {
+  test('ten reserved seats keep a deserted campaign intact until the real hold elapses', async (t) => {
     const r = await room(t)
-    const seed = recentCampaign(6)
+    const seed = recentCampaign(10)
     const handle = await r.repo.create(seed)
     let status: RoomCheck | undefined
     const visitor = r.join('first', handle.documentId, (type, data) => {
@@ -326,7 +326,7 @@ describe('returning to one room', { concurrency: true, timeout: 100_000 }, () =>
     await delay(6100)
     assert.equal(handle.doc()?.coordinator, 'red')
     assert.equal(handle.doc()?.world.score, 47)
-    assert.equal(Object.keys(handle.doc()!.world.players).length, 6)
+    assert.equal(Object.keys(handle.doc()!.world.players).length, 10)
     const p = await visitor
     const elapsed = Date.now() - seed.activeAt
     assert(elapsed >= 35_000 && elapsed < 40_000, 'Protection window ' + elapsed)
@@ -338,7 +338,7 @@ describe('returning to one room', { concurrency: true, timeout: 100_000 }, () =>
 
   test('an earlier reservation can expire in a full room without resetting everyone else', async (t) => {
     const r = await room(t)
-    const seed = recentCampaign(6)
+    const seed = recentCampaign(10)
     const untilSeat = Date.now() + 8000
     seed.world.players['seat-3'].connected = false
     seed.reservedUntil = { 'seat-3': untilSeat }
@@ -350,7 +350,7 @@ describe('returning to one room', { concurrency: true, timeout: 100_000 }, () =>
     assert.equal(guest.s.deadline, seed.world.deadline)
     assert.equal(guest.s.players['seat-3'], undefined)
     await until(() => handle.doc()?.coordinator === 'guest')
-    assert.equal(Object.keys(handle.doc()!.reservedUntil!).length, 5)
+    assert.equal(Object.keys(handle.doc()!.reservedUntil!).length, 9)
     assert.equal(handle.doc()!.reservedUntil!.red, seed.activeAt + 35_000)
   })
 

@@ -13,7 +13,7 @@ import { blast, fire, ignite, strike } from '../src/game/damage.ts'
 import { bearing, diff, dist } from '../src/game/geometry.ts'
 import { newElf } from '../src/game/player.ts'
 import { elevation } from '../src/game/terrain.ts'
-import { mill, tree, wrap } from '../src/game/yard.ts'
+import { mill, spawn, tree, wrap } from '../src/game/yard.ts'
 import { lobbyPortrait } from '../src/lobby.ts'
 import { Trial } from './simulation.ts'
 
@@ -32,9 +32,9 @@ function crew() {
 test('Waiting elves face the initial lens, keep each face distinct and leave all spawns intact', () => {
   const { s } = crew()
   s.phase = 'waiting'
-  for (let n = 1; n <= 6; n++)
-    for (let seat = 0; seat < 6; seat++) {
-      const people = Array.from({ length: n }, (_, i) => newElf((seat + i) % 6))
+  for (let n = 1; n <= spawn.length; n++)
+    for (let seat = 0; seat < spawn.length; seat++) {
+      const people = Array.from({ length: n }, (_, i) => newElf((seat + i) % spawn.length))
       const me = people[0]
       const original = structuredClone(people)
       const follow = new Follow()
@@ -42,7 +42,7 @@ test('Waiting elves face the initial lens, keep each face distinct and leave all
       follow.resize(1280, 720)
       follow.update(me, 1 / 60, people, undefined, s)
       const c = follow.camera
-      const group = lobbyPortrait(people, c.position)
+      const group = lobbyPortrait(people, c.lobbyEye)
       assert.equal(group[0].i, seat)
       assert.equal(dist(group[0], me), 0)
       assert.equal(follow.reach, 7.02)
@@ -50,14 +50,13 @@ test('Waiting elves face the initial lens, keep each face distinct and leave all
       const faces = []
       for (const p of group) {
         assert(Math.abs(diff(bearing(p, c.position), p.face)) < 0.001)
-        assert(dist(group[0], c.position) <= dist(p, c.position) + 0.01)
+        assert.equal(dist(p, spawn[p.i]), 0)
         const head = new Vector3(p.x, elevation(p.x, p.z) + 1.43, p.z)
         const radius = (0.242 * c.projectionMatrix.elements[0]) / head.distanceTo(c.position)
         const x = head.project(c).x
         faces.push({ x, radius })
-        assert(dist(p, me) < 3.3)
+        assert(Math.abs(x) < 0.45)
       }
-      assert(Math.abs(faces[0].x) < 0.04)
       faces.sort((a, b) => a.x - b.x)
       for (let i = 1; i < n; i++) {
         const a = faces[i - 1],
@@ -66,7 +65,7 @@ test('Waiting elves face the initial lens, keep each face distinct and leave all
       }
       follow.yaw += 0.51
       follow.update(me, 1 / 60, people, undefined, s)
-      const turned = lobbyPortrait(people, c.position)
+      const turned = lobbyPortrait(people, c.lobbyEye)
       for (const [i, p] of turned.entries()) {
         assert.equal(dist(p, group[i]), 0)
         assert(Math.abs(diff(p.face, group[i].face)) < 0.001)
@@ -78,7 +77,7 @@ test('Waiting elves face the initial lens, keep each face distinct and leave all
 test('Join and leave ease the original camera back and up, then return it to the solo view', () => {
   const { s } = crew()
   s.phase = 'waiting'
-  const players = Array.from({ length: 6 }, (_, i) => newElf(i))
+  const players = spawn.map((_, i) => newElf(i))
   const me = players[0]
   const setup = () => {
     const view = new Follow()
@@ -95,7 +94,7 @@ test('Join and leave ease the original camera back and up, then return it to the
     at(1)
     assert.deepEqual(c.matrixWorld, solo.camera.matrixWorld)
     let count = 1
-    for (const n of [2, 3, 4, 5, 6, 5, 4, 3, 2, 1]) {
+    for (const n of [2, 3, 4, 5, 6, 7, 8, 9, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1]) {
       const expected = setup()
       expected.update(me, 1 / hz, players.slice(0, n), undefined, s)
       const goal = expected.camera.position
@@ -331,7 +330,7 @@ test('Only the finishing player smirks, including chain reactions and a falling 
 })
 
 test('Every elf looks with both eyes, closes both for a blink and only one for a wink', () => {
-  for (let seat = 0; seat < 6; seat++) {
+  for (let seat = 0; seat < spawn.length; seat++) {
     for (const light of [true, false]) {
       const { eyes } = sculpt(seat, light)
       const rest = eyes.attributes.position

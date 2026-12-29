@@ -326,9 +326,9 @@ export async function openPeer(
   function tick() {
     if (dropped) return
     const t = Math.max(game.s.now, now())
-    // Monotonic numeric IDs in a disjoint block per elf per millisecond.
+    // Reserve 16 disjoint blocks of 512 IDs per millisecond, one block per seat.
     const slot = game.s.players[id]?.i ?? 0
-    game.s.serial = Math.max(game.s.serial, (t - 1577836800000) * 4096 + slot * 512)
+    game.s.serial = Math.max(game.s.serial, (t - 1577836800000) * 8192 + slot * 512)
     const before = beforeStep(game.s)
     membership(t)
     if (reopen) return

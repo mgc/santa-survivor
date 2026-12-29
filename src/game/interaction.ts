@@ -41,6 +41,7 @@ import {
   patches,
   tree,
   snowPile,
+  spawn,
   nearby,
   stickTrees,
   type Patch,
@@ -195,7 +196,7 @@ function harvestBlock(s: World, p: Elf, patch: Patch) {
     // A high jump substitutes for one support at the lowest pinecones.
     // The taller branches still require the right number of teammates.
     let level = 0
-    for (let q = p; q.on && level < 6; q = s.players[q.on]) level++
+    for (let q = p; q.on && level < spawn.length; q = s.players[q.on]) level++
     if (!level && patch.item === 'cone' && patch.high === 1 && s.now < p.jumpUntil) {
       if (p.y < tune.liftHeight) return 'Jump to reach this'
       level = 1

@@ -1,4 +1,4 @@
-// Six live Automerge replicas. Only the scenario and first bell use a fixture.
+// Ten live Automerge replicas. Only the scenario and first bell use a fixture.
 // Absence, the 30-second hold and re-admission run on the real clock.
 import { fixtures, type Player } from './fixture.ts'
 import assert from 'node:assert/strict'
@@ -19,21 +19,20 @@ async function agree(ok: (q: Player) => boolean, ms = 9000) {
 }
 
 try {
-  for (let i = 0; i < 6; ++i) members.push(await room.join())
+  for (let i = 0; i < 10; ++i) members.push(await room.join())
   const [red] = members
-  await agree((q) => Object.keys(q.s.players).length === 6)
+  await agree((q) => Object.keys(q.s.players).length === 10)
   for (const q of members) q.send('ready')
   await agree((q) => q.s.phase === 'working')
-  const teal = members[5]
-  const seat = teal.id
-  room.pose(5, 3, 7)
+  const seat = members[9].id
+  room.pose(9, 3, 7)
   room.pose(0, mill.x, mill.z + 1.8, mill)
   const parcel = { kind: 'car', wrap: 'ribbon', id: ++room.s.serial } as const
   const belt = { kind: 'cane', id: ++room.s.serial } as const
   room.change((s, crew) => {
     s.stock.wood = 2
-    crew[5].hand = parcel
-    crew[5].pack[0] = belt
+    crew[9].hand = parcel
+    crew[9].pack[0] = belt
   })
   red.send('queue', { choice: 'car', qty: 1, yaw: 0 })
   await agree((q) => !!q.s.mill.running && q.s.players[seat].hand?.id === parcel.id)
@@ -47,7 +46,7 @@ try {
   assert.deepEqual(red.s.players[seat].pack[0], belt)
   assert.equal(red.s.players[seat].hand, null)
   const full = assert.rejects(room.join(), /Room full/)
-  console.log('Six occupied seats. The visible load dropped, the belt stayed and the reserve held.')
+  console.log('Ten occupied seats. The visible load dropped, the belt stayed and the reserve held.')
   // Close this day early by changing only the deadline. A large time jump
   // would immediately complete the paid job we want to take through dawn.
   room.change((s) => {
@@ -65,7 +64,7 @@ try {
   assert.equal(red.s.mill.running!.id, job)
   assert.equal(red.s.orders[0].done, 0)
   assert.equal(red.s.score, 1)
-  console.log('Five votes started the next day with the same paid job and carried debt.')
+  console.log('Nine votes started the next day with the same paid job and carried debt.')
   await agree((q) => q.s.mill.output[0]?.id === job, 20000)
   assert.equal(red.s.players[seat].connected, false)
   assert.equal(red.s.dropped.length, 1)
@@ -79,9 +78,9 @@ try {
   await full
   const replacement = await room.join()
   members.push(replacement)
-  await agree((q) => Object.keys(q.s.players).length === 6 && !!q.s.players[replacement.id])
+  await agree((q) => Object.keys(q.s.players).length === 10 && !!q.s.players[replacement.id])
   assert.notEqual(replacement.id, seat)
-  assert.equal(replacement.p.i, 5)
+  assert.equal(replacement.p.i, 9)
   assert(replacement.p.pack.every((item) => !item))
   await delay(tune.flight + 50)
   for (const peer of [replacement, red]) {
@@ -97,13 +96,13 @@ try {
   assert.deepEqual(red.s.orders, replacement.s.orders)
   assert.equal(red.s.mill.output.length, 1)
   // If everyone goes away the relay retains the document but no simulation
-  // runs. Reopen all six sessions from the saved document in parallel.
+  // runs. Reopen all ten sessions from the saved document in parallel.
   const before = red.s
   const ids = members.splice(0).map((q) => q.id)
   await Promise.all(ids.map(room.disconnect))
   await delay(4300)
   members.push(...(await Promise.all(ids.map((id) => room.join(id)))))
-  await agree((q) => Object.values(q.s.players).filter((p) => p.connected).length === 6)
+  await agree((q) => Object.values(q.s.players).filter((p) => p.connected).length === 10)
   for (const [i, q] of members.entries()) {
     assert.equal(q.id, ids[i])
     assert.equal(q.p.i, i)
@@ -120,13 +119,13 @@ try {
     )
     assert.deepEqual(q.s.dropped, [])
   }
-  console.log('Six seats, jobs and recovered items survived the outage.')
+  console.log('Ten seats, jobs and recovered items survived the outage.')
   const result = {
     outage: { rejoined: members.length, unchangedDeadline: true },
-    fixture: 'Six Automerge peers, isolated first bell, real reservation timer',
+    fixture: 'Ten Automerge peers, isolated first bell, real reservation timer',
     reservationMs: duration,
     duringReservation: 'full',
-    readyAtDawn: 5,
+    readyAtDawn: 9,
     paidJob: job,
     made: red.s.made,
     dropped: [parcel, belt],

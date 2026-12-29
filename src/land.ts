@@ -466,8 +466,8 @@ export function landscape(scene: T.Scene, m: Models, atlas: ReturnType<typeof sp
   // Frame the yard from below the crew's boots, including the pan
   // through the two outer starting positions.
   for (const [x, z, side] of [
-    [-1.74, 18.34, -1],
-    [6.82, 18.21, 1],
+    [-6.24, 19.9, -1],
+    [10.4, 19.82, 1],
   ]) {
     put('HollySprig', x + 0.223 * side, -0.025, z + 0.116, side < 0 ? 1.13 : 0.72, side * 0.43)
     put(

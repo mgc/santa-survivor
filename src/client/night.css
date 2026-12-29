@@ -700,6 +700,9 @@
   }
 }
 @media (max-width: 1000px) {
+  #sleepers:has(.vote:nth-child(10)) {
+    gap: 0.2em;
+  }
   #key {
     width: 31vw;
   }

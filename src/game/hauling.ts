@@ -4,6 +4,7 @@ import { leaveHorse } from './horse.ts'
 import { near, free, clear, resolve, speed } from './movement.ts'
 import { trapped, type Control, type Elf } from './player.ts'
 import { tune } from './rules.ts'
+import { spawn } from './yard.ts'
 import { elevation } from './terrain.ts'
 import { accelerate, ice, onIce } from './ice.ts'
 import type { Barrel, World, Sled } from './world.ts'
@@ -70,7 +71,7 @@ function stepDown(s: World, q: Elf, support: Elf) {
 export function lower(s: World, p: Elf) {
   let q = above(s, p),
     i = 0
-  while (q && i < 6) {
+  while (q && i < spawn.length) {
     stepDown(s, q, p)
     i++
     q = above(s, q)
@@ -118,7 +119,7 @@ export function syncStacks(s: World) {
     if (!p.on) continue
     let root = p,
       n = 0
-    while (root.on && n < 6) {
+    while (root.on && n < players.length) {
       root = s.players[root.on]
       n++
     }
