@@ -1,0 +1,73 @@
+import { clearLanding, flightTime, landing, limitBundle } from './drops.ts'
+import { bearing, dist, type Vec } from './geometry.ts'
+import { isHat, type Hat } from './items.ts'
+import { clear } from './movement.ts'
+import type { Elf } from './player.ts'
+import { tune } from './rules.ts'
+import { crownFor, type Corpse, type Crown, type World } from './world.ts'
+
+// The first landing is close enough to pick up without turning away from
+// the bench. Spread additional hats around the elf when making a batch.
+export function dropHat(s: World, p: Elf, item: { kind: Hat; id: number }, from?: Vec) {
+  s.dropped.push({
+    ...landing(p, p, s, (q) => clearLanding(s, q, 0.35), [0.85, 1.14, 1.75, 2.2, 0.32]),
+    ...(from ? { from } : { from: { x: p.x, z: p.z }, height: 0.65 + p.y }),
+    at: s.now,
+    item,
+  })
+}
+
+// The crown leaves the bear's head at impact, before any final knockback.
+export function awardCrown(s: World, body: Corpse) {
+  const { id, by, at, yaw, x, z, dx, dz } = body
+  if (by && s.players[by] && !s.crowns[id]) wear(s, id, { by, at, x: x - dx, z: z - dz, yaw })
+}
+
+// Bear kills and loose hats share one slot. Keep the ordinary elf cap as
+// the default. Only the previous trophy falls off when another replaces it.
+function wear(s: World, id: number, award: Crown) {
+  const p = s.players[award.by]
+  const old = crownFor(s, p)
+  if (old) {
+    for (const key in s.crowns) {
+      const previous = s.crowns[key]
+      if (previous.by !== p.id) continue
+      delete s.crowns[key]
+      // Older rooms kept a history. Only drop what the elf was wearing.
+      if (previous !== old) continue
+      // The bear's own serial follows its meat. Give the crown an independent
+      // serial the first time it becomes a pickup. Preserve it on future swaps.
+      const serial = old.kind && Number.isSafeInteger(Number(key)) ? Number(key) : ++s.serial
+      dropHat(s, p, { kind: old.kind ?? 'bearCrown', id: serial })
+    }
+  }
+  s.crowns[id] = award
+  limitBundle(s, p)
+}
+
+// Resolve both halves of a swap in the same coordinator tick. A second elf
+// reaching for the same hat keeps their own, even after a delayed request.
+export function settleHat(s: World, p: Elf) {
+  const request = p.tryOn
+  p.tryOn = null
+  if (!request || request.round !== s.round || !p.connected || !p.hp) return
+  const i = s.dropped.findIndex((d) => d.item.id === request.id && d.at === request.droppedAt)
+  const drop = s.dropped[i]
+  if (
+    !drop ||
+    !isHat(drop.item.kind) ||
+    s.now < drop.at + flightTime(drop) ||
+    dist(request, drop) > tune.reach.drop ||
+    !clear(request, drop, undefined, s)
+  )
+    return
+  s.dropped.splice(i, 1)
+  wear(s, drop.item.id, {
+    by: p.id,
+    at: s.now,
+    kind: drop.item.kind,
+    x: drop.x,
+    z: drop.z,
+    yaw: bearing(request, drop),
+  })
+}

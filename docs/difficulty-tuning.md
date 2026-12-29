@@ -4,7 +4,9 @@ Walk up to the Workbench during a game, press **E** or **Tab**, and select **Tun
 
 ![Upgrade pricing in the Workshop tab with a proposed 140% cost beside the live 100% price, Snowflake branches and yard supplies](difficulty-tuning/upgrade-pricing.png)
 
-In **Workshop**, adjust **Upgrade costs** to preview the price of each Snowflake branch. The dashed lines mark live prices. Select a branch to see the cost of each design.
+In **Workshop**, adjust **Upgrade costs** to preview prices in Dream Upgrades. The dashed lines mark live prices. Select a branch to see the cost of each design.
+
+At 140%, **Bone knife** on Weapons goes from 2 to 3 points and **Millinery** on Mobility goes from 4 to 6. The materials you need to craft a knife or hat stay the same.
 
 ## Try a change
 
@@ -31,7 +33,7 @@ The editing count shows who has the window open. Hover over it to see their pres
 
 ## Reading the forecast
 
-The chart shows one example season starting from a fresh valley. Its colored stacks show the orders that fit after the planner checks time, tools, supplies and earlier debt. The dashed lines show how the corresponding live totals differ. The price chart breaks out the six Snowflake branches. Select one to see individual prices and hover over an upgrade to see when the crew bought it.
+The chart shows one example season starting from a fresh valley. Its colored stacks show the orders that fit after the planner checks time, tools, supplies and earlier debt. The dashed lines show how the corresponding live totals differ. In the price chart, hover over a purchased upgrade to see which night the crew bought it.
 
 The supply graph compares use, including tools, against starting patches and daily wisp spawns. Extra trees are shown separately. Starter piles expire after day one. If the valley runs out, the planner can leave emergency bundles along the trail for a final basic order. The chart reports these separately and the simulation counts seasons that needed them. Distances, tools, dusk windows and lifting requirements can limit how much of the supply a crew can use.
 

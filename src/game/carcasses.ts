@@ -95,7 +95,7 @@ function harvest(s: World, index: number, body: Corpse, chop: Chop) {
       ...landing({ aim }, body, s, open),
       at,
       from,
-      item: { kind: 'wolfHat', id: ++s.serial },
+      item: { kind: 'wolfHead', id: ++s.serial },
     })
   s.flashes.push({
     ...from,

@@ -8,6 +8,8 @@ import { duskDuration } from '../src/game/campaign.ts'
 import { Battle, northRaid, spawnEnemy, wildlife } from '../src/game/combat.ts'
 import {
   buyBlock,
+  designIds,
+  designs,
   edit,
   priceFor,
   refundInvalidChoices,
@@ -298,8 +300,8 @@ test('Snowflake scales each paid price and preserves the original refund through
   t.reveal()
   const s = t.s
   assert.equal(s.phase, 'snowflake')
-  assert.equal(treeCost(), 208)
-  assert.equal(treeCost(150), 316)
+  assert.equal(treeCost(), 214)
+  assert.equal(treeCost(150), 325)
   assert.equal(upgradePrice('axe', 300), 0)
   assert.equal(upgradePrice('cane', 10), 1)
   const saved = createDoc(t.game, 'a')
@@ -327,6 +329,54 @@ test('Snowflake scales each paid price and preserves the original refund through
   assert.equal(edit(restored, restored.players.b, 'walk', true), undefined)
   assert.equal(restored.bank, before)
   assert.equal(priceFor(restored, 'walk'), 2)
+})
+
+test('every preset scales the complete Dream tree and refunds each purchase at its paid price', () => {
+  for (const difficulty of ['easy', 'medium', 'hard'] as const)
+    for (const days of [5, 12] as const) {
+      const id = `${difficulty}-${days}` as const
+      const t = new Trial(2, 72566, difficulty, days)
+      t.bell()
+      t.reveal()
+      const s = t.s
+      const saved = createDoc(t.game, 'a')
+      editTuning(saved, set('upgradeCostPercent', 150, id))
+      s.tuning = readTuning(saved)
+      assert.equal(priceFor(s, 'boneKnife'), 2)
+      assert.equal(priceFor(s, 'millinery'), 4)
+      editTuning(saved, publish)
+      s.tuning = readTuning(saved)
+      assert.equal(priceFor(s, 'boneKnife'), 3)
+      assert.equal(priceFor(s, 'millinery'), 6)
+      assert.equal(priceFor(s, 'barrel'), 36)
+      s.bank = treeCost(150)
+      const paid = designIds.filter((k) => designs[k].price)
+      const bought: typeof paid = []
+      // Let the current prerequisite graph determine a valid purchase order.
+      while (bought.length < paid.length) {
+        const choice = paid.find((k) => !buyBlock(s, k))
+        assert(choice, 'All designs should be affordable at the scaled total')
+        const before = s.bank
+        t.ok('a', 'buy', { choice })
+        const price = Math.round(1.5 * designs[choice].price)
+        assert.equal(s.chosenPrices[choice], price, choice)
+        assert.equal(before - s.bank, price, choice)
+        bought.push(choice)
+      }
+      assert.equal(s.bank, 0)
+      editTuning(saved, set('upgradeCostPercent', 50, id))
+      editTuning(saved, publish)
+      s.tuning = readTuning(saved)
+      let refunded = 0
+      for (const choice of bought.reverse()) {
+        t.ok('b', 'undo', { choice })
+        refunded += Math.round(1.5 * designs[choice].price)
+        assert.equal(s.bank, refunded, choice)
+        assert.equal(priceFor(s, choice), Math.round(0.5 * designs[choice].price), choice)
+      }
+      assert.equal(s.bank, treeCost(150))
+      assert.deepEqual(s.chosenPrices, {})
+    }
 })
 
 const crew: Scenario = {

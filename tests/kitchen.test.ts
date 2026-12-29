@@ -441,7 +441,7 @@ test('chopping a fallen wolf yields one block, recoverable from the ground and c
   t.advance(swings.axe.contact)
   assert.deepEqual(
     s.dropped.map((d) => d.item.kind),
-    ['meat', 'bone', 'wolfHat'],
+    ['meat', 'bone', 'wolfHead'],
   )
   const drop = s.dropped[0]
   assert.equal(drop.item.kind, 'meat')
@@ -467,8 +467,8 @@ test('chopping a fallen wolf yields one block, recoverable from the ground and c
   assert.equal(b.hand, null)
   assert.equal(b.jumpUntil, s.now + 60_000)
   assert.equal(b.strongUntil, 0)
-  assert.equal(capacity(b, s.now), 4)
-  assert.equal(capacity(a, s.now), 4)
+  assert.equal(capacity(b, s), 4)
+  assert.equal(capacity(a, s), 4)
   assert.equal(b.quickUntil, 0)
 })
 
@@ -519,8 +519,8 @@ test('one bear crowns the finisher and yields one shared cut for a berry Bearrit
   assert.deepEqual(a.hand, { kind: 'bearrito', id: bear.id })
   t.ok('a', 'e')
   assert.equal(a.strongUntil, s.now + 60_000)
-  assert.equal(capacity(a, s.now), 8)
-  assert.equal(capacity(b, s.now), 4)
+  assert.equal(capacity(a, s), 8)
+  assert.equal(capacity(b, s), 5)
   assert.equal(a.jumpUntil, 0)
   assert.equal(crownFor(s, b), award)
 })
@@ -650,7 +650,7 @@ test('a Bearrito lets one elf harvest eight materials, then leaves every excess 
   t.advance(expires - s.now - 1)
   assert.equal(stack.items.length, 8)
   t.advance(1)
-  assert.equal(capacity(a, s.now), 4)
+  assert.equal(capacity(a, s), 4)
   assert.deepEqual(stack.items, Array(4).fill('berry'))
   assert.equal(s.dropped.length, 1)
   const d = s.dropped[0]
@@ -716,7 +716,7 @@ test('a real snowball from the pile, four berries and a pinecone make one ice cr
   t.ok('a', 'e')
   assert.equal(a.quickUntil, s.now + 30_000)
   assert.equal(a.strongUntil, 0)
-  assert.equal(capacity(a, s.now), 4)
+  assert.equal(capacity(a, s), 4)
   assert.equal(b.quickUntil, 0)
 })
 

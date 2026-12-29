@@ -8,7 +8,16 @@ import { dist } from '../game/geometry.ts'
 import { timber } from '../game/terrain.ts'
 import { tune } from '../game/rules.ts'
 import { rulesFor } from '../game/tuning.ts'
-import { fancy, products, type Toy } from '../game/items.ts'
+import {
+  fancy,
+  gearNames,
+  products,
+  type BenchMaterial,
+  type Hat,
+  type Toy,
+} from '../game/items.ts'
+import { designs } from '../game/designs.ts'
+import { benchDesign } from '../game/recipes.ts'
 import { match } from '../game/orders.ts'
 import { icon } from './icons.ts'
 
@@ -43,6 +52,26 @@ export function wispHint(s: World) {
   return 'Requires ' + (n === 1 ? 'a wisp' : count(n, 'wisp')) + ' · Wisp Fen at dusk'
 }
 export const popsicleBonus = '+' + Math.round(tune.popsicleGain * 100) + '%'
+export const hatBonus: Record<Hat, string> = {
+  bearCrown: `+${tune.crownCapacity} carry capacity`,
+  wolfHat: `+${tune.wolfWalkGain * 100}% walk speed`,
+  crowHat: `+${tune.crowShotGain * 100}% shot damage`,
+}
+// The pickup prompt, waypoint and toast use the same recipe and unlock.
+export function huntingTip(s: World, material: BenchMaterial) {
+  const result = material === 'bone' ? 'boneKnife' : material === 'wolfHead' ? 'wolfHat' : 'crowHat'
+  const design = benchDesign(result)!
+  if (s.owned.includes(design))
+    return { ready: true, tip: 'Craft a ' + gearNames[result].toLowerCase() + ' at the Workbench.' }
+  const name = designs[design].name
+  return {
+    ready: false,
+    tip:
+      s.day < s.days
+        ? 'Save it in the chest. Dream of ' + name + ' tonight.'
+        : 'Requires ' + name + ' in Dream Upgrades.',
+  }
+}
 export const foodEffect = {
   popsicle: `${popsicleBonus} speed · ${tune.popsicleMs / 1000} seconds`,
   iceCream: `2× toy making and wrapping · ${tune.iceCreamMs / 1000} seconds`,

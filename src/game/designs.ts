@@ -4,10 +4,13 @@ import type { World } from './world.ts'
 import { rulesFor } from './tuning.ts'
 import { tune } from './rules.ts'
 
-export type Family = 'Wrapping' | 'Toys' | 'Tools' | 'Weapons' | 'Defenses' | 'Mobility'
+// The Dream tree and the tuning chart show the same branches in the same order.
+export const designFamilies = ['Wrapping', 'Toys', 'Tools', 'Weapons', 'Defenses', 'Mobility'] as const
+export type Family = (typeof designFamilies)[number]
 export type Design =
   | Finish
-  | Exclude<Gear, 'boneKnife'>
+  | Gear
+  | 'millinery'
   | 'bigPresent'
   | 'barrel'
   | 'wooden'
@@ -112,7 +115,21 @@ export const designs: Record<Design, Plan> = {
   ),
   iron: bench('Tools', 'iron', 6, 'Click or press C to solder a console.', 'saw', 'electronic'),
   cane: bench('Weapons', 'cane', 1, 'Quick melee hits and strong knockback.'),
-  sword: bench('Weapons', 'sword', 12, 'Cleave a group of nearby attackers.', 'cane', 'pickaxe'),
+  boneKnife: bench(
+    'Weapons',
+    'boneKnife',
+    2,
+    'Carve a bone into a knife. Same quick hits and knockback as the sharpened candy cane.',
+    'cane',
+  ),
+  sword: bench(
+    'Weapons',
+    'sword',
+    12,
+    'Cleave a group of nearby attackers.',
+    'boneKnife',
+    'pickaxe',
+  ),
   bow: bench(
     'Weapons',
     'bow',
@@ -120,16 +137,15 @@ export const designs: Record<Design, Plan> = {
     'Hold to draw. Release at the gold ring for full power.',
     'cane',
   ),
-  shotgun: bench('Weapons', 'shotgun', 24, 'A powerful short-range spread.', 'sword'),
-  grenade: bench('Weapons', 'grenade', 9, 'Throw once. Blasts hurt friends too.', 'bow', 'pickaxe'),
-  barrel: {
-    family: 'Weapons',
-    name: 'Explosive barrel',
-    price: 24,
-    effect: `E sets it down. Hit it to light the ${tune.barrelFuse / 1000} s fuse. Blasts ore and foes.`,
-    requires: ['cane', 'pickaxe'],
-    station: 'bench',
-  },
+  shotgun: bench('Weapons', 'shotgun', 24, 'A powerful short-range spread.', 'bow', 'pickaxe'),
+  grenade: bench(
+    'Weapons',
+    'grenade',
+    9,
+    'Throw once. Blasts hurt friends too.',
+    'cane',
+    'pickaxe',
+  ),
   barricade: bench('Defenses', 'barricade', 1, 'Block a lane until attackers break through.'),
   trap: bench(
     'Defenses',
@@ -138,6 +154,14 @@ export const designs: Record<Design, Plan> = {
     'Pin elves for 10 s or until rescued. Stun foes. Resets after 12 s.',
     'barricade',
   ),
+  barrel: {
+    family: 'Defenses',
+    name: 'Explosive barrel',
+    price: 24,
+    effect: `E sets it down. Hit it to light the ${tune.barrelFuse / 1000} s fuse. Blasts ore and foes.`,
+    requires: ['trap', 'pickaxe'],
+    station: 'bench',
+  },
   turret: bench(
     'Defenses',
     'turret',
@@ -178,6 +202,14 @@ export const designs: Record<Design, Plan> = {
       tune.snowGain * 100 +
       '% speed on snow. Grip solid ice. Twice as many steps on thin ice.',
     requires: ['walk'],
+  },
+  millinery: {
+    family: 'Mobility',
+    name: 'Millinery',
+    price: 4,
+    effect: `Make a wolfskin hat from a wolf head for +${tune.wolfWalkGain * 100}% walking speed, or a fancy crow hat from a crow body for +${tune.crowShotGain * 100}% bow and shotgun damage.`,
+    requires: ['walk'],
+    station: 'bench',
   },
 }
 export const designIds = Object.keys(designs) as Design[]

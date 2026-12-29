@@ -17,11 +17,22 @@ import {
 import { canChop, chopTimber } from './felling.ts'
 import { squareThreats } from './combat.ts'
 import { canButcher, carcassTarget } from './carcasses.ts'
+import { settleHat } from './headwear.ts'
+import { crowRoosts } from './crow-flight.ts'
 import { pullOut } from './ice-rescue.ts'
 import { freezing, occupiedHole } from './ice.ts'
 import { isRedwood, timberTarget, timberById } from './timber.ts'
 import { bearing, dist, type Vec } from './geometry.ts'
-import { canStow, gearNames, isAnimalDrop, isFood, isToy, itemName, ingredients } from './items.ts'
+import {
+  canStow,
+  gearNames,
+  isAnimalDrop,
+  isFood,
+  isHat,
+  isToy,
+  itemName,
+  ingredients,
+} from './items.ts'
 import { above, cargoSize, nearestSled } from './hauling.ts'
 import { horseTarget, requestHorse } from './horse.ts'
 import { attached, carried, isSaw, presentCapacity, type Saw } from './cannon-body.ts'
@@ -237,7 +248,7 @@ function harvestBlock(s: World, p: Elf, patch: Patch) {
   }
   if (patch.tool === 'saw') return 'Two elves with a two-handled saw required'
   if (p.hand?.kind === 'bundle') {
-    if (p.hand.items.length >= capacity(p, s.now)) return 'Hands full · unload at chest or sled'
+    if (p.hand.items.length >= capacity(p, s)) return 'Hands full · unload at chest or sled'
     if (patch.tool) return 'Unload your bundle before equipping the ' + patch.tool
   }
   if (patch.tool && p.hand?.kind !== patch.tool) return 'Equip the ' + patch.tool
@@ -604,7 +615,7 @@ function nearbyTarget(
     }
   }
   const available = !p.hand || canStow(p.hand)
-  const room = p.hand?.kind === 'bundle' ? capacity(p, s.now) - p.hand.items.length : 0
+  const room = p.hand?.kind === 'bundle' ? capacity(p, s) - p.hand.items.length : 0
   // The cabin has a fixed camera. Pick the closest accessible item even
   // when a teammate drops it behind the cook at the counter.
   const reachable = (c: Vec) =>
@@ -619,14 +630,14 @@ function nearbyTarget(
   // A crew standing on the two handles can lift again even when the
   // last stroke scattered loose wood all around the saw.
   const onHandle = grip && !grip.blocked && dist(p, grip.spot) < 0.6
-  if (!p.on && !s.drill && !onHandle) {
+  if (available && !p.on && !s.drill && !onHandle) {
     let crow: FallenCrow | undefined
     for (const c of s.corpses) {
       if (c.kind !== 'crow' || s.now < c.at + c.duration || !reachable(c)) continue
       if (!crow || scoreDrop(c) < scoreDrop(crow)) crow = c
     }
-    if (crow && (!available || !drops.length || scoreDrop(crow) < scoreDrop(drops[0])))
-      return { kind: 'crow', pos: crow, crow, label: 'Pick up dead crow' }
+    if (crow && (!drops.length || scoreDrop(crow) < scoreDrop(drops[0])))
+      return { kind: 'crow', pos: crow, crow, label: 'Pick up crow body' }
   }
   const carcass = inside ? undefined : carcassTarget(s, p)
   const chop: Target | undefined = carcass && {
@@ -647,9 +658,7 @@ function nearbyTarget(
       : available
         ? drops[0]
         : drops.find(
-            (d) =>
-              d.item.kind === 'wolfHat' ||
-              (d.item.kind === 'bundle' && d.item.items.length <= room),
+            (d) => isHat(d.item.kind) || (d.item.kind === 'bundle' && d.item.items.length <= room),
           )
     if (drop) {
       const name =
@@ -886,15 +895,10 @@ export function use(
   switch (q.kind) {
     case 'crow': {
       const bird = q.crow!
-      // Roost IDs repeat each morning. One award per bird per day.
-      s.crowns['crow:' + s.day + ':' + bird.id] = {
-        kind: 'crowHat',
-        by: p.id,
-        at: s.now,
-        x: bird.x,
-        z: bird.z,
-        yaw: p.aim,
-      }
+      if (!preparePickup(s, p)) return full
+      // One serial per roost per day, even if two peers pick it up at once.
+      // Generated gear uses positive serials. Roost IDs start at zero.
+      p.hand = { kind: 'crowBody', id: -(s.day * crowRoosts.length + bird.id + 1) }
       s.corpses.splice(s.corpses.indexOf(bird), 1)
       p.useCue = 'handle'
       break
@@ -929,16 +933,13 @@ export function use(
     }
     case 'drop': {
       const drop = q.drop!
-      if (drop.item.kind === 'wolfHat') {
-        s.crowns[drop.item.id] = {
-          kind: 'wolfHat',
-          by: p.id,
-          at: s.now,
-          x: drop.x,
-          z: drop.z,
-          yaw: p.aim,
-        }
-      } else if (p.hand?.kind === 'bundle' && drop.item.kind === 'bundle') {
+      if (isHat(drop.item.kind)) {
+        p.tryOn = { id: drop.item.id, round: s.round, droppedAt: drop.at, x: p.x, z: p.z }
+        p.useCue = 'handle'
+        if (coordinator) settleHat(s, p)
+        break
+      }
+      if (p.hand?.kind === 'bundle' && drop.item.kind === 'bundle') {
         p.hand.items.push(...drop.item.items)
       } else {
         if (!preparePickup(s, p)) return full

@@ -1,6 +1,7 @@
 import { keyHint } from './keys.ts'
 import {
   buyBlock,
+  designFamilies as arms,
   designIds,
   designs,
   known,
@@ -9,17 +10,15 @@ import {
   type Design,
   type Family,
 } from '../game/designs.ts'
-import { stockText } from '../game/items.ts'
 import type { Elf } from '../game/player.ts'
 import { rulesFor } from '../game/tuning.ts'
 import { orderGoal } from '../game/planner.ts'
-import { benchIds, crafts } from '../game/recipes.ts'
+import { benchIds, benchCost } from '../game/recipes.ts'
 import type { World } from '../game/world.ts'
 import { tune } from '../game/rules.ts'
 import { icon } from './icons.ts'
 import { count, el, html, points, txt, votes, wispHint, type Send } from './signs.ts'
 
-const arms: Family[] = ['Wrapping', 'Toys', 'Tools', 'Weapons', 'Defenses', 'Mobility']
 // Coordinates along each arm, before rotating the whole branch into place.
 const positions: Record<Design, [number, number]> = {
   basic: [0, 104],
@@ -39,17 +38,19 @@ const positions: Record<Design, [number, number]> = {
   screwdriver: [0, 263],
   iron: [103, 263],
   cane: [0, 104],
-  sword: [-54, 179],
+  boneKnife: [-54, 179],
   bow: [54, 179],
-  shotgun: [-103, 263],
-  barrel: [0, 263],
-  grenade: [103, 263],
+  sword: [-103, 263],
+  grenade: [0, 263],
+  shotgun: [103, 263],
   barricade: [0, 104],
-  trap: [-62, 210],
+  trap: [-54, 179],
+  barrel: [-103, 263],
   turret: [62, 210],
   fountain: [0, 263],
   walk: [0, 104],
   sled: [-62, 210],
+  millinery: [0, 263],
   shoes: [62, 210],
 }
 function position(family: Family, x: number, r: number) {
@@ -346,9 +347,7 @@ function preview(s: World, k: Design) {
       '</span>'
     : ''
   const recipe = benchIds.find((g) => g === k)
-  const cost = recipe
-    ? '<span class="unit-cost">' + stockText(crafts[recipe]) + ' per unit</span>'
-    : ''
+  const cost = recipe ? '<span class="unit-cost">' + benchCost(recipe) + ' per unit</span>' : ''
   const needs = d.requires
     .filter((id) => !s.owned.includes(id))
     .map(

@@ -49,6 +49,8 @@ import {
   canStow,
   gearNames,
   isAnimalDrop,
+  isBenchMaterial,
+  isHat,
   isToy,
   itemName,
   papers,
@@ -69,7 +71,7 @@ import { slapTarget } from '../game/slap.ts'
 import { elevation } from '../game/terrain.ts'
 import { freezing, ice, iceStepLimit, onIce } from '../game/ice.ts'
 import { slipPose } from '../stride.ts'
-import type { Sled, World } from '../game/world.ts'
+import { wornHat, type Sled, type World } from '../game/world.ts'
 import { chest, mill, spawn, tree, wrap } from '../game/yard.ts'
 import { fenLead, places, type Guide } from './guide.ts'
 import { labelLayout } from './label-layout.ts'
@@ -81,6 +83,8 @@ import {
   duskTime,
   popsicleBonus,
   foodEffect,
+  hatBonus,
+  huntingTip,
   el,
   hostile,
   html,
@@ -167,19 +171,20 @@ function ledger(s: World, p: Elf) {
       : '')
   )
 }
-function inventory(p: Elf, now: number) {
+function inventory(s: World, p: Elf, now: number) {
   function effect(k: Food, end: number, label: string) {
     return end > now
       ? `<div class="plaque swift ${k}" title="${foodEffect[k]}">${icon(k)} ${label} · ${Math.ceil((end - now) / 1000)}s</div>`
       : ''
   }
+  const hat = wornHat(s, p)
   const h = p.hand
   const hand = h
     ? '<div id="held" class="plaque hand">' +
       icon(itemIcon(h)) +
       '<span class="label">' +
       itemName(h) +
-      (h.kind === 'bundle' ? ' · ' + h.items.length + '/' + capacity(p, now) : '') +
+      (h.kind === 'bundle' ? ' · ' + h.items.length + '/' + capacity(p, s, now) : '') +
       '</span>' +
       (p.slip ? '' : key('X', 'Drop')) +
       '</div>'
@@ -203,9 +208,12 @@ function inventory(p: Elf, now: number) {
     icon('heart') +
     Math.ceil(p.hp) +
     '</div>' +
+    (hat
+      ? `<div class="plaque swift ${hat}" title="${gearNames[hat]}">${icon(hat)} ${hatBonus[hat]}</div>`
+      : '') +
     effect('popsicle', p.swiftUntil, popsicleBonus) +
     effect('hotdog', p.jumpUntil, 'High jump') +
-    effect('bearrito', p.strongUntil, 'Carry ' + tune.strongCapacity) +
+    effect('bearrito', p.strongUntil, 'Carry ' + capacity(p, s, now)) +
     effect('iceCream', p.quickUntil, 'Toys & wrap 2×') +
     hand +
     '<div id="slots" class="plaque pack">' +
@@ -607,14 +615,20 @@ function prompt(s: World, p: Elf, q: Target, paper: Finish, now: number, freeLoo
   if (q.cannon || q.present || q.saw) return carryPrompt(s, p, q, now)
   if (q.kind === 'carcass') {
     const action = q.blocked ? '' : `<kbd>${keyName('Click')}</kbd>`
-    const loot = q.carcass?.kind === 'wolf' ? 'Meat, bone & wolfskin hat' : 'Meat & bone'
+    const loot = q.carcass?.kind === 'wolf' ? 'Meat, bone & wolf head' : 'Meat & bone'
     const detail =
       q.blocked || (layout === 'Controller' ? '' : `or press ${keyName('C')} · `) + loot
     return action + '<span>' + q.label + '<small>' + detail + '</small></span>'
   }
-  if (q.kind === 'crow' || q.drop?.item.kind === 'wolfHat') {
-    const hat = q.kind === 'crow' ? 'Wear as a fancy crow hat' : 'Wear it now'
-    return `<kbd>${keyName('E')}</kbd><span>${q.label}<small>${hat}</small></span>`
+  const pickupKind = q.kind === 'crow' ? 'crowBody' : q.drop?.item.kind
+  if (pickupKind && isHat(pickupKind)) {
+    const old = wornHat(s, p)
+    const swap = old ? ' · Drops ' + gearNames[old] : ''
+    return `<kbd>${keyName('E')}</kbd><span>Wear ${gearNames[pickupKind]}<small>${hatBonus[pickupKind]}${swap}</small></span>`
+  }
+  if (isBenchMaterial(pickupKind) && !canStow(t)) {
+    const { tip } = huntingTip(s, pickupKind)
+    return `<kbd>${keyName('E')}</kbd><span>${q.label}<small>${tip}</small></span>`
   }
   if (q.kind === 'drink') {
     const key = q.blocked ? '' : `<kbd>${keyName('E')}</kbd>`
@@ -767,6 +781,7 @@ function prompt(s: World, p: Elf, q: Target, paper: Finish, now: number, freeLoo
     canStow(t) &&
     (q.kind === 'gather' ||
       q.kind === 'recorder' ||
+      q.kind === 'crow' ||
       q.kind === 'drop' ||
       q.kind === 'snowball' ||
       q.kind === 'trap' ||
@@ -1155,7 +1170,7 @@ export function dayView(camera: ChaseCamera, paper: { readonly current: Finish }
         if (d >= 9) continue
         if (body.kind === 'crow') {
           if (s.now >= body.at + body.duration && d > tune.reach.drop)
-            tag(body, 0.85, icon('crowHat') + 'Dead crow', 'defense')
+            tag(body, 0.85, icon('crowBody') + gearNames.crowBody, 'defense')
         } else if (!body.chop && d > 3 && s.now >= body.at + crownFlight() + 180) {
           const name = body.kind === 'wolf' ? 'Wolf carcass' : 'Bear carcass'
           tag(body, body.kind === 'wolf' ? 1.18 : 1.72, icon('axe') + name, 'defense')
@@ -1445,7 +1460,7 @@ export function dayView(camera: ChaseCamera, paper: { readonly current: Finish }
     objective(p, g, q, measured)
     const risk = weapon ? exposed(s, p, weapon, hits) : undefined
     labels(s, p, others, risk, marker.hidden ? undefined : g)
-    html(belt, inventory(p, now))
+    html(belt, inventory(s, p, now))
     const exposedNames = risk?.size
       ? [...risk].map((id) => (id === p.id ? 'You' : s.players[id].name))
       : []

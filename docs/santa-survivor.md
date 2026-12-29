@@ -99,14 +99,20 @@ Press **W** to reach the red counter under the copper lamp. Press **E** to open 
 | Berry popsicle | 1 berry and 1 icicle | Move 60% faster for 30 seconds. |
 | Ice cream cone | 1 pinecone, 4 berries and 1 snowball | Make toys and wrap presents twice as fast for 30 seconds. This includes your jobs already underway. Any work left when the timer runs out continues at normal speed. |
 | Hotdog | 1 block of wolf meat | Jump high enough to pick low pinecones alone for 60 seconds. |
-| Bearrito | 1 block of bear meat and 1 berry | Carry up to 8 materials for 60 seconds. When strength expires, the first 4 stay in hand and the rest drop nearby. |
+| Bearrito | 1 block of bear meat and 1 berry | Carry 8 materials for 60 seconds, or 9 with the bear crown. Excess materials drop beside you when either bonus ends. |
 | Hand Jam | 1 wisp and 1 berry | Restore half your maximum health, up to 100. You keep the jam if you’re already at full health. |
 
 Face a fallen wolf or bear and click or press **C** with an axe or sword. One chop yields one block of meat and one bone. Anyone can harvest the carcass. Press **E** to pick up the meat and carry it to the counter or store it in the shared chest. Pick up a snowball at the pile between the cabin and the west fence. The cook can use meat and snowballs from their hand or belt, a helper’s hand at the counter or the chest shelf. After a hotdog, jump with **Space** and press **E** at the top of the jump to pick a low pinecone.
 
-At the Workbench, craft a bone into a **bone knife** from the start of the game. The bench can use bones in your hand or belt, a nearby helper’s hand or the shared chest.
+In Dream Upgrades, unlock **Bone knife** after Sharpened candy cane or **Millinery** after Walk faster. The Workbench uses parts from your hand or belt, a nearby helper’s hand or the shared chest. A bone makes a knife with the same swing and knockback as the cane.
 
-Chopping a wolf also produces a **wolfskin hat**. Press **E** to put it on. Pick up a dead crow the same way to wear a **fancy crow hat**. Finishing a bear earns its crown immediately. Each new hat replaces the previous one, leaves both hands and belt alone and stays on through revivals and overnight.
+Chopping a wolf also yields a **wolf head**. Press **E** on a fallen crow to collect its **crow body**. Each part makes one hat under Millinery at the Workbench. Press **E** to wear the finished hat beside the bench. Equipping a new trophy leaves the previous one on the ground for another elf. The starting cap is your default. Hats survive revivals and stay on overnight.
+
+| Hat | How to obtain it | While worn |
+|---|---|---|
+| Wolfskin hat | Craft from 1 wolf head | +15% walking speed |
+| Fancy crow hat | Craft from 1 crow body | +25% bow and shotgun damage against enemies |
+| Bear crown | Finish a bear or pick up a dropped crown | Carry 1 extra material |
 
 The kitchen charges a whole batch of up to 20 servings together. The first serving goes into your hand if it is free after payment. Pick up remaining servings from the floor. Food fits in belt slots, the chest and sleds. Drop a serving with **X** or let a teammate take it with **R**. With food equipped, press **E** when the prompt says **Eat**. Different bonuses can run together. For timed bonuses, eating the same food again resets its timer.
 
@@ -114,7 +120,7 @@ The kitchen charges a whole batch of up to 20 servings together. The first servi
 
 | Station | What it consumes | What the player gets |
 |---|---|---|
-| Workbench | Materials for the entire selected batch, paid immediately | Wood bundles, tools, weapons, defense kits or sleds. One goes to a free hand. The rest land beside the bench. |
+| Workbench | Materials for the entire selected batch, paid immediately | Wood bundles, tools, weapons, hats, defense kits or sleds. The first ordinary item goes to a free hand. Hats and extras land beside the bench. |
 | Magic Mill | One toy’s ingredients each time a cycle starts | A loose toy at the chute. Somebody must carry it to the table. |
 | Wrapping table | One loose toy and the chosen unlimited finish | The same toy, wrapped and ready to carry to the fir. |
 
@@ -232,7 +238,7 @@ The [compact valley](design/map-ideas/README.md) forms a loop. Take the west gat
 
 | Find | How to collect |
 |---|---|
-| Fallen logs, sticks, stones, berries and icicles | Tap **E** at a patch or pick up loose bundles. Carry four mixed ingredients, or eight for a minute after eating a Bearrito. Supplies near the gate are sparse. |
+| Fallen logs, sticks, stones, berries and icicles | Tap **E** at a patch or pick up loose bundles. Carry four mixed ingredients, or eight for a minute after eating a Bearrito. The bear crown adds one to either limit. Supplies near the gate are sparse. |
 | Wood | Equip an axe to mark the nearest productive oak. Four grow east of Timber Run. Aim at a tall bare trunk and click or press **C**. The first chop drops a log and leaves a notch. The second fells the tree. Chop the fallen trunk for the other fifteen logs. |
 | Sticks from trees | The first chop drops a stick. The second fells the tree. Chop the fallen trunk for three more sticks. The delivery fir and pinecone trees stay upright and give four sticks each. |
 | Ore | Equip a pickaxe to mark the nearest seam. Look for copper crowns along the Split Crown route. Each vein has 18 pieces. A hit drops one piece. A nearby barrel blast drops everything left in the vein in a loose pile. |
@@ -308,13 +314,14 @@ Follow the lines from the center of the snowflake. Each node opens the next choi
 | Screwdriver | 6 | Axe and Mechanical toys | 1 wood + 1 ore |
 | Soldering iron | 6 | Saw and Electronic toys | 2 ore + 1 stone |
 | Sled | 2 | Walk faster | 3 wood + 1 stick |
-| Bone knife | Starting | — | 1 bone |
+| Millinery | 4 | Walk faster | 1 wolf head or 1 crow body, depending on the hat |
 | Sharpened candy cane | 1 | — | 1 stick + 1 berry |
-| Sword | 12 | Sharpened candy cane and Pickaxe | 1 wood + 1 ore |
+| Bone knife | 2 | Sharpened candy cane | 1 bone |
+| Sword | 12 | Bone knife and Pickaxe | 1 wood + 1 ore |
 | Bow | 10 | Sharpened candy cane | 2 sticks + 1 wood |
-| Shotgun | 24 | Sword | 2 wood + 3 ore |
-| Grenade | 9 | Bow and Pickaxe | 1 icicle + 1 ore |
-| Explosive barrel | 24 | Sharpened candy cane and Pickaxe | 8 sticks + 2 ore |
+| Shotgun | 24 | Bow and Pickaxe | 2 wood + 3 ore |
+| Grenade | 9 | Sharpened candy cane and Pickaxe | 1 icicle + 1 ore |
+| Explosive barrel | 24 | Trap and Pickaxe | 8 sticks + 2 ore |
 | Barricade | 1 | — | 1 wood + 1 stick |
 | Trap | 4 | Barricade | 2 sticks + 1 stone |
 | Turret | 26 | Barricade and Pickaxe | 2 wood + 2 ore |
@@ -354,7 +361,7 @@ Read the eyes, shoulders, jaws and raised weapons. Bites, tin guard swings and c
 - **Right-click** with a melee weapon near danger to guard for 0.9 seconds. Face a ground attacker. Guard just before contact to parry and open a counterattack. A later impact into an existing guard deals reduced damage. An overhead guard can deflect a crow from any direction.
 - **Shift** dodges along the movement direction or backwards from rest. Dodge and guard require nearby danger and footing on the ground. Watch for the next attack during recovery.
 - **Bow** shots follow the sight and drop with distance. Hold left mouse or **C** to draw, then release to fire. The gold ring marks full power after 1.5 seconds. A short draw is slower and hits more softly. Right-click to lower the bow. Arrows stay in the snow or your target for 30 seconds. The **shotgun** hits a short spread. A **grenade** is single-use, arcs toward the preview and bursts into fire and fragments on landing. Cover matters. Weapons and blasts can wound friends. Watch for the amber warning when aiming through a teammate.
-- **Barrels** start in two pairs, one in the yard and one at Split Crown. Unlock Explosive barrel under Weapons to make more at the Workbench. Carry and reposition an unlit barrel with **E**. A hit, shot, enemy strike or nearby explosion lights a 2.2-second fuse. A moving sled ramming a barrel detonates it immediately. Keep this a discovery in play.
+- **Barrels** start in two pairs, one in the yard and one at Split Crown. Unlock Explosive barrel after Trap on the Defenses branch to make more at the Workbench. Carry and reposition an unlit barrel with **E**. A hit, shot, enemy strike or nearby explosion lights a 2.2-second fuse. A moving sled ramming a barrel detonates it immediately. Keep this a discovery in play.
 
 ## Christmas Eve
 

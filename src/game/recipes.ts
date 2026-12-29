@@ -1,5 +1,9 @@
 import {
+  craftedHats,
   gearIds,
+  materialText,
+  stockText,
+  type BenchMaterial,
   type Food,
   type KitchenSupply,
   type Product,
@@ -33,10 +37,10 @@ export const meals: Record<Food, FoodRecipe> = {
 }
 // Raw wood uses the same batch and supply rules as equipment, but is
 // always available and stays a material rather than a belt item.
-export const benchIds = [...gearIds, 'barrel', 'bigPresent', 'wood'] as const
+export const benchIds = [...gearIds, ...craftedHats, 'barrel', 'bigPresent', 'wood'] as const
 export type BenchItem = (typeof benchIds)[number]
-// Bones keep their individual serials on the shelf, like cuts of meat.
-export const crafts: Record<BenchItem, Cost & { bone?: number }> = {
+// Each hunting material has its own serial on the shelf, like a cut of meat.
+export const crafts: Record<BenchItem, Cost & { extra?: BenchMaterial }> = {
   wood: { stick: 4 },
   bigPresent: { stick: 8 },
   axe: { stick: 2, stone: 1 },
@@ -52,9 +56,21 @@ export const crafts: Record<BenchItem, Cost & { bone?: number }> = {
   fountain: { stick: 8, cone: 4, ice: 4 },
   barrel: { ore: 2, stick: 8 },
   cane: { stick: 1, berry: 1 },
-  boneKnife: { bone: 1 },
+  boneKnife: { extra: 'bone' },
+  wolfHat: { extra: 'wolfHead' },
+  crowHat: { extra: 'crowBody' },
   sword: { wood: 1, ore: 1 },
   bow: { stick: 2, wood: 1 },
   shotgun: { wood: 2, ore: 3 },
   grenade: { ice: 1, ore: 1 },
+}
+
+export function benchDesign(kind: BenchItem): Design | undefined {
+  if (kind === 'wood') return
+  return kind === 'wolfHat' || kind === 'crowHat' ? 'millinery' : kind
+}
+
+export function benchCost(kind: BenchItem) {
+  const cost = crafts[kind]
+  return cost.extra ? materialText(cost.extra, 1) : stockText(cost)
 }

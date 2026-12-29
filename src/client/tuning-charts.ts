@@ -1,4 +1,11 @@
-import { designs, designIds, treeCost, upgradePrice, type Family } from '../game/designs.ts'
+import {
+  designs,
+  designFamilies as branches,
+  designIds,
+  treeCost,
+  upgradePrice,
+  type Family,
+} from '../game/designs.ts'
 import type { Result } from '../game/forecast-worker.ts'
 import { creature } from '../game/combat.ts'
 import { crowDamage } from '../game/crows.ts'
@@ -164,7 +171,6 @@ function toys(chart: Chart) {
     </section><div class="t-plates">${costPlate(chart)}${supplyPlate(chart)}</div>`
 }
 
-const branches: Family[] = ['Wrapping', 'Toys', 'Tools', 'Weapons', 'Defenses', 'Mobility']
 function upgrades(chart: Chart) {
   const { preview, rules, live, branch } = chart
   const costs = (r: Rules) => treeCost(r.upgradeCostPercent)
@@ -200,7 +206,7 @@ function upgrades(chart: Chart) {
         const name = designs[id].name
         const night = preview.shifts.find((d) => d.upgrades.includes(id))?.day
         const price = upgradePrice(id, rules.upgradeCostPercent)
-        const label = `${name} · ${price} points${night ? ' · Chosen night ' + night : ''}`
+        const label = `${name} · ${price} ${price === 1 ? 'point' : 'points'}${night ? ' · Chosen night ' + night : ''}`
         return `<span title="${label}" aria-label="${label}">${icon(id)} ${price}${night ? ' ✓' : ''}</span>`
       })
       .join('')}</div></section>

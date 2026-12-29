@@ -7,6 +7,7 @@ import { controller } from './gamepad.ts'
 import { designs } from '../game/designs.ts'
 import { stationAt, type Station } from '../game/interaction.ts'
 import {
+  benchMaterials,
   canStow,
   foods,
   gearNames,
@@ -39,7 +40,7 @@ import {
 import { match, unmade, wispNeed } from '../game/orders.ts'
 import type { Elf } from '../game/player.ts'
 import { freezing } from '../game/ice.ts'
-import { recipes, benchIds, crafts, meals } from '../game/recipes.ts'
+import { recipes, benchIds, benchCost, benchDesign, crafts, meals } from '../game/recipes.ts'
 import { tune } from '../game/rules.ts'
 import { live, type World } from '../game/world.ts'
 import { clamp } from '../game/geometry.ts'
@@ -56,6 +57,7 @@ import {
   html,
   preview,
   foodEffect,
+  hatBonus,
   swatch,
   threat,
   txt,
@@ -346,21 +348,28 @@ function kitchen(pool: ReturnType<typeof kitchenSupplies>, n: number) {
       <p class="small">Cook from your hand or belt, nearby elves’ hands and the chest. Extras land at your feet.</p>
       <h3>Take one for the road</h3>
       <p class="small">Eat with ${keyName('E')}, stow with ${keyName('1–3')} or drop with ${keyName('X')}. Eat the same food again to reset its timer.</p>
-      <p class="small">When strength runs out, any materials over four land beside you.</p></section>`
+      <p class="small">When strength runs out, any materials over your carrying limit land beside you.</p></section>`
 }
 
-// The bone itself is the only requirement. There is no Snowflake purchase.
 const benchPlans = {
   ...designs,
   wood: { name: 'Wood', family: 'Materials', effect: 'Make one piece of wood for toys or gear.' },
-  boneKnife: { family: 'Weapons', name: gearNames.boneKnife, effect: designs.cane.effect },
+  wolfHat: {
+    family: 'Millinery',
+    name: gearNames.wolfHat,
+    effect: hatBonus.wolfHat + ' while worn.',
+  },
+  crowHat: {
+    family: 'Millinery',
+    name: gearNames.crowHat,
+    effect: hatBonus.crowHat + ' with a bow or shotgun.',
+  },
 }
 function bench(s: World, pool: ReturnType<typeof benchSupplies>, n: number, family: string) {
-  const owned = benchIds.filter(
-    (k) =>
-      k === 'wood' ||
-      k === 'boneKnife' || (s.owned.includes(k) && (k !== 'bigPresent' || s.phase === 'working')),
-  )
+  const owned = benchIds.filter((k) => {
+    const design = benchDesign(k)
+    return (!design || s.owned.includes(design)) && (k !== 'bigPresent' || s.phase === 'working')
+  })
   const families = ['All', ...new Set(owned.map((k) => benchPlans[k].family))]
   const tabs =
     owned.length > 4
@@ -388,6 +397,7 @@ function bench(s: World, pool: ReturnType<typeof benchSupplies>, n: number, fami
       .filter((k) => family === 'All' || benchPlans[k].family === family)
       .map((k) => {
         const d = benchPlans[k]
+        const extra = crafts[k].extra
         const need = benchShortage(pool, k, n)
         const shortageText = need ? 'Need ' + need : ''
         return (
@@ -398,7 +408,8 @@ function bench(s: World, pool: ReturnType<typeof benchSupplies>, n: number, fami
           ' <small>' +
           d.family +
           '</small></h4><p>' +
-          (crafts[k].bone ? icon('bone') + ' ' + crafts[k].bone + ' bone' : stockText(crafts[k])) +
+          (extra ? icon(extra) + ' ' : '') +
+          benchCost(k) +
           ' each</p><p>' +
           keyHint(d.effect) +
           '</p>' +
@@ -416,8 +427,18 @@ function bench(s: World, pool: ReturnType<typeof benchSupplies>, n: number, fami
     '</section><section class="sidebar">' +
     (s.trial ? '' : '<button type="button" data-tune>Tune Difficulty</button>') +
     '<h3>Crafting</h3><p class="small">The bench uses your bundle first, then nearby elves’ bundles, then the chest.</p>' +
-    `<div class="line">${icon('bone')} Bones <b>${pool.bones.length}</b></div>
-    <p class="small">Chop a fallen wolf or bear with an axe or sword. Use bones from your hand, belt, nearby elves’ hands or the chest.</p>` +
+    benchMaterials
+      .map(
+        (k) => `<div class="line">${icon(k)} ${gearNames[k]} <b>${pool.extras[k].length}</b></div>`,
+      )
+      .join('') +
+    '<p class="small">Chop a fallen wolf or bear with an axe or sword. Pick up fallen crows. Use parts from your hand, belt, nearby elves’ hands or the chest.</p>' +
+    (s.owned.includes('millinery')
+      ? `<p class="positive">Press ${keyName('E')} to wear a hat beside the bench. Your previous hat drops for a friend.</p>`
+      : '<p class="small">Dream of Millinery after Walk faster to make hats.</p>') +
+    (s.owned.includes('boneKnife')
+      ? ''
+      : '<p class="small">Dream of Bone knife after Sharpened candy cane.</p>') +
     `<p class="small">With free hands you take the first piece of gear. Pick up the rest beside the bench with ${keyName('E')}.</p>` +
     (owned.includes('bigPresent')
       ? `<h3>Big present</h3><p class="small">Find the red box on the snow outside the bench. Pack with ${keyName('E')}, unpack with ${keyName('R')}. Press ${keyName('E')} together on opposite sides to lift.</p>`

@@ -125,7 +125,15 @@ try {
   assert.equal(await active(r, '#t-upgradeCostPercent').inputValue(), '150')
   await fill(r, 'car_wood', 3)
   await count(r, 6)
-  await active(r, '.t-plot-title').filter({ hasText: '316' }).waitFor()
+  await active(r, '.t-plot-title').filter({ hasText: '325' }).waitFor()
+  for (const [family, label] of [
+    ['Weapons', 'Bone knife · 3 points'],
+    ['Defenses', 'Explosive barrel · 36 points'],
+    ['Mobility', 'Millinery · 6 points'],
+  ]) {
+    await active(r, '.t-column').filter({ hasText: family }).click()
+    await active(r, `.t-upgrades [aria-label="${label}"]`).waitFor()
+  }
   await active(r, '.t-column[data-branch="3"]').click()
   await shot(red, 'cost')
   await active(r, '.t-controls').evaluate((el) => (el.scrollTop = 0))
@@ -222,22 +230,45 @@ try {
   await r.click('#tuner [data-publish]')
   await both((a) => rulesFor(a.s).upgradeCostPercent === 150, 'Scaled upgrade prices')
   t.change((s) => {
-    s.bank = 15
+    s.bank = 16
   })
-  await both((a) => a.s.bank === 15, 'Seed the vote')
+  await both((a) => a.s.bank === 16, 'Seed the vote')
   t.advance(t.s.deadline - t.s.now)
   await phase(d.crew, 'tally')
   t.advance(t.s.deadline - t.s.now)
   await phase(d.crew, 'snowflake')
-  await b.locator('[data-buy=walk][data-price="6"]').click()
-  await both((a) => a.s.chosenPrices.walk === 6 && a.s.bank === 10, 'Paid scaled price')
+  const purchases = [
+    ['walk', 6, 2],
+    ['millinery', 6, 2],
+    ['cane', 2, 1],
+    ['boneKnife', 3, 1],
+  ]
+  let bank = 17 // The crew earned one point at the first bell.
+  for (const [key, price] of purchases) {
+    await b.click(`[data-node=${key}]`)
+    await b.click(`[data-buy=${key}][data-price="${price}"]`)
+    bank -= price
+    await both(
+      (a) => a.s.chosenPrices[key] === price && a.s.bank === bank,
+      'Scaled purchase ' + key,
+    )
+  }
+  assert.equal(bank, 0)
   await fill(r, 'upgradeCostPercent', 50)
   await count(r, 1)
   await r.click('#tuner [data-publish]')
   await both((a) => rulesFor(a.s).upgradeCostPercent === 50, 'New scaled price')
-  await b.locator('[data-undo=walk]').filter({ hasText: '6 points' }).click()
-  await both((a) => a.s.bank === 16 && !a.s.chosen.walk, 'Refund the price actually paid')
-  await b.locator('[data-buy=walk][data-price="2"]').waitFor()
+  for (const [key, paid, price] of purchases.reverse()) {
+    await b.click(`[data-node=${key}]`)
+    await b
+      .locator(`#snowflake [data-undo=${key}]`)
+      .filter({ hasText: paid + ' points' })
+      .click()
+    bank += paid
+    await both((a) => a.s.bank === bank && !a.s.chosen[key], 'Original refund ' + key)
+    await b.locator(`[data-buy=${key}][data-price="${price}"]`).waitFor()
+  }
+  assert.equal(bank, 17)
   await shot(blue, 'upgrade-vote')
   assert.deepEqual(d.errors, [])
   console.log('Two peers shared drafts, simulated, reviewed and published across calendars.')
@@ -280,6 +311,9 @@ async function liveRoom() {
       'draft not visible',
     )
     assert.equal(rulesFor(red.s).goalPercent, 0)
+    await count(r, 2)
+    await count(b, 2)
+    await active(b, '.t-plot-title').filter({ hasText: '301' }).waitFor()
     await shot(red, 'live-easy')
     await shot(blue, 'live-workshop')
     await r.click('#tuner [data-simulate]')

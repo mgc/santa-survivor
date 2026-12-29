@@ -5,7 +5,7 @@ import type { Elf } from './player.ts'
 import { elevation } from './terrain.ts'
 import { logRise } from './timber.ts'
 import { saddleDrop } from './horse.ts'
-import type { World, Barrel, Enemy, Crow } from './world.ts'
+import { wornHat, type World, type Barrel, type Enemy, type Crow } from './world.ts'
 import { coneTargets, nearby, smallTrees, type ConeTarget } from './yard.ts'
 
 export const drawTime = 1500
@@ -30,6 +30,8 @@ export type Arrow = {
   yaw: number
   angle: number
   power: number
+  // The shooter's headwear can change while an arrow is in flight.
+  crowBoost?: true
   impact?: Point & {
     at: number
     angle: number
@@ -56,7 +58,9 @@ export function bowAim(p: Elf, now: number) {
   }
 }
 export function launch(s: World, p: Elf, now: number): Arrow {
-  return sight(s, p, now).arrow
+  const { arrow } = sight(s, p, now)
+  if (wornHat(s, p) === 'crowHat') arrow.crowBoost = true
+  return arrow
 }
 
 // Keep the release aligned with the actual shot until the next arrow appears.
