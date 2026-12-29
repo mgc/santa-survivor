@@ -152,6 +152,20 @@ Run `pnpm test:workshop` for shared stations, `pnpm test:wipeout` for early defe
 
 The [combat playtest](wolf-combat.md) covers the follow-up timing, coordinated attacks, defense windows, five practice encounters and campaign balance checks. Use `pnpm wolf` to play and `pnpm test:balance` to repeat the controlled-clock campaigns and sieges.
 
+### Difficulty and gate attacks
+
+The balance suite repeats six five-day plans at each crew size from two to six. The same 30 seeds run on each difficulty. These are averages per campaign across the whole crew. Mitten presses count attacks attempted, including misses.
+
+| Difficulty | Toys made | Mitten presses | Campaigns reaching Vacation |
+| --- | ---: | ---: | ---: |
+| Easy | 50.0 | 21.5 | 30/30 |
+| Medium | 63.2 | 73.5 | 30/30 |
+| Hard | 73.1 | 192.9 | 30/30 |
+
+On Hard, elves between jobs protect the courier, dodge marked bites, revive fallen teammates and recover dropped parcels.
+
+In a separate comparison, crews on all three difficulties waited until work was finished to regroup. They could still dodge and slap during deliveries. All 30 Easy and 30 Medium crews reached Vacation. On Hard, 18 crews were wiped out and nine reached Vacation. Three runs stopped on an interrupted handoff and are inconclusive. Human win rates are unknown.
+
 ### Day two balance
 
 These measurements used the game at `49d6ccf` with and without the Day 2 increase, before the tree-felling changes.
