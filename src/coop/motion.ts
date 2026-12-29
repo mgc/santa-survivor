@@ -43,6 +43,9 @@ function pose(p: Elf, s: World, sled?: Sled) {
     boostAt,
   } = p
   return {
+    // A reloaded tab can reuse a roaming seat. Explicitly return that elf
+    // to the lineup on peers that still have its previous pose.
+    ...(s.phase === 'waiting' && { roaming: !!p.roaming }),
     // Every peer derives the passengers from the same runner transform.
     ...((p.sled && !p.pushing) || p.horse || load
       ? {}
@@ -264,7 +267,10 @@ export class MotionStream {
       }
       if (full) {
         m.time = s.now
-        m.health = Object.fromEntries(Object.values(s.players).map((q) => [q.id, q.hp]))
+        // Only live shifts regenerate health. An older pose should never
+        // heal damage already received through the lobby document.
+        if (s.phase !== 'waiting')
+          m.health = Object.fromEntries(Object.values(s.players).map((q) => [q.id, q.hp]))
       }
       for (const e of s.enemies) {
         const v = enemyPose(e)

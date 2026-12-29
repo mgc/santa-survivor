@@ -3,9 +3,34 @@ import { center } from './faces/geometry.ts'
 import { buildFace, fittedCap } from './faces/rig.ts'
 import { crownMount } from './crown.ts'
 import { crownFor, type World } from './game/world.ts'
-import { features, targets } from './faces/head.ts'
+import { features, skinColor, targets } from './faces/head.ts'
 import { contact, Models, random } from './models.ts'
 import { names, type Elf } from './game/player.ts'
+import { defaults, type Look } from './game/profile.ts'
+
+// Shore models bake bare arms, legs and neck into the shirt and chair.
+// Match craft.py's gamma and glTF's byte rounding. Never recolor a shared
+// mesh in place, since two elves can choose the same outfit.
+function beachwear(mesh: T.Mesh, source: T.BufferGeometry, look: Look, previous?: Look) {
+  if (previous && previous.color !== previous.skin) mesh.geometry.dispose()
+  mesh.geometry = source
+  if (look.color === look.skin) return
+  const [r, g, b] = skinColor(look.color)
+    .convertLinearToSRGB()
+    .toArray()
+    .map((c) => c ** 2.2)
+  const skin = skinColor(look.skin)
+  mesh.geometry = source.clone()
+  const color = mesh.geometry.attributes.color
+  for (let j = 0; j < color.count; j++) {
+    if (
+      Math.abs(color.getX(j) - r) < 0.002 &&
+      Math.abs(color.getY(j) - g) < 0.002 &&
+      Math.abs(color.getZ(j) - b) < 0.002
+    )
+      color.setXYZ(j, skin.r, skin.g, skin.b)
+  }
+}
 
 export function lens(camera: T.PerspectiveCamera, fov: number) {
   const target = T.MathUtils.radToDeg(
@@ -190,19 +215,24 @@ export function holiday(m: Models, expressive = true) {
     const chair = m.make('Lounge' + i, s)
     const upper = new T.Group()
     chair.add(upper)
-    m.make('Shirt' + i, upper)
+    const shirt = m.make('Shirt' + i, upper)
     const cap = m.make(expressive ? fittedCap(m, i) : 'Cap' + i, upper)
     const round = i % 3 === 2
+    let poseGuest: ((look: Look) => void) | undefined
     if (expressive) {
       const guest = buildFace(upper, cap, m.smooth, i)
       const pose = features.map((k) => (k === 'Grin' ? 0.68 : k === 'Smirk' ? 0.32 : 0))
-      guest.apply({
+      const smile = {
         pose,
         eyes: targets.map((_, j) => pose[j] ?? 0),
         pitch: 0.035,
         yaw: 0,
         roll: 0,
-      })
+      }
+      guest.apply(smile)
+      poseGuest = (look) => {
+        if (guest.dress(look, true)) guest.apply(smile)
+      }
       m.make(
         round ? 'Tint' : 'Shades',
         guest.face,
@@ -216,18 +246,34 @@ export function holiday(m: Models, expressive = true) {
       cap.scale.set(1.082, 1, 1.121)
       m.make(round ? 'Tint' : 'Shades', upper)
     }
-    if (i % 3 === 2) m.make('Punch', chair, -0.408, 0.758, -0.276).rotation.y = Math.PI
+    const punch = m.make('Punch', chair, -0.408, 0.758, -0.276)
+    punch.rotation.y = Math.PI
+    punch.visible = round
     contact(chair, 1.85, 2.04, 0.796).position.y = 0.009
     contact(chair, 1.12, 0.946, 0.778).position.set(0, 0.006, -0.31)
-    for (const side of [-1, 1]) {
+    const feet = [-1, 1].map((side) => {
       contact(chair, 0.32, 0.32, 0.84).position.set(0.341 * side, 0.011, -0.48)
-      contact(chair, 0.381, 0.49, 0.87).position.set(
-        side * (i % 3 ? 0.117 : 0.173),
-        0.01,
-        i % 2 ? -0.728 : -0.652,
+      return contact(chair, 0.381, 0.49, 0.87)
+    })
+    let previous: Look | undefined
+    function dress(look: Look) {
+      poseGuest?.(look)
+      const { color } = look
+      if (previous?.color === color && previous.skin === look.skin) return
+      cap.geometry = m.geometry(expressive ? fittedCap(m, color) : 'Cap' + color)
+      beachwear(chair, m.geometry('Lounge' + color), look, previous)
+      beachwear(shirt, m.geometry('Shirt' + color), look, previous)
+      punch.visible = color % 3 === 2
+      feet.forEach((foot, side) =>
+        foot.position.set(
+          (side ? 1 : -1) * (color % 3 ? 0.117 : 0.173),
+          0.01,
+          color % 2 ? -0.728 : -0.652,
+        ),
       )
+      previous = look
     }
-    return { chair, upper, wear: crownMount(m, cap.parent!, cap) }
+    return { chair, upper, dress, wear: crownMount(m, cap.parent!, cap) }
   })
   const pivot = new T.Vector3()
   return (world: World, people: Elf[], t: number, camera: T.PerspectiveCamera) => {
@@ -281,7 +327,9 @@ export function holiday(m: Models, expressive = true) {
       .slice()
       .sort((a, b) => a.i - b.i)
       .forEach((p, j) => {
-        const { chair, upper, wear } = guests[p.i]
+        const { chair, upper, dress, wear } = guests[p.i]
+        const look = p.profile ?? defaults[p.i]
+        dress(look)
         wear(crownFor(world, p))
         chair.visible = true
         chair.position.set(

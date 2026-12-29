@@ -453,7 +453,7 @@ function carryPrompt(s: World, p: Elf, q: Target, now: number) {
               '<b class="pull' +
               (p.id === id ? ' self' : '') +
               '" style="--elf:' +
-              colors[elf.i] +
+              colors[elf.profile?.color ?? elf.i] +
               ';--turn:' +
               turn +
               'deg" title="' +

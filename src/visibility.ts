@@ -61,6 +61,7 @@ export function visibility(m: Models, { root, garments }: ReturnType<typeof elf>
   })
   let showing = false
   return (active: boolean) => {
+    if (active) for (const { part, outline } of copies) outline.geometry = part.geometry
     if (active === showing) return
     showing = active
     for (const group of groups) group.renderOrder = active ? 4 : 0

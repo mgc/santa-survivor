@@ -1,7 +1,7 @@
 import { Counter } from '@automerge/automerge'
 import { fallWithCannon, newCannon, resting, seatCrew, type Load } from '../game/cannon-body.ts'
 import { ingredientIds, type Ingredient } from '../game/items.ts'
-import { newElf, pin, stopAt, type Elf } from '../game/player.ts'
+import { continueFromLobby, newElf, pin, stopAt, type Elf } from '../game/player.ts'
 import { icePose, type IceHole } from '../game/ice.ts'
 import type { Enemy, World } from '../game/world.ts'
 import type { Shift } from '../game/shift.ts'
@@ -495,6 +495,8 @@ export class Projection {
         w.phase === 'working' ||
         w.phase === 'clearing' ||
         w.phase === 'siege')
+    const startingShift =
+      reset && !first && s.phase === 'waiting' && w.phase === 'working' && w.day === 1
     const storedHoles = w.iceHoles
     if (!storedHoles) {
       w.iceHoles = {}
@@ -519,8 +521,12 @@ export class Projection {
       q.drink ??= null
       const prev = s.players[q.id],
         p = (!freshCrew && prev) || newElf(q.i, q.id, w.day)
+      if (startingShift) continueFromLobby(p, prev)
+      // Preserve local regeneration during play. In the lobby distinct
+      // attacks can have the same contact time and still lower HP twice.
       if (
         !freshCrew &&
+        w.phase !== 'waiting' &&
         prev &&
         prev.hitAt === q.hitAt &&
         prev.healAt === q.healAt &&
@@ -736,8 +742,9 @@ export class Projection {
     if (s.phase === 'defeat' && !s.defeated) s.defeated = structuredClone(Object.values(players))
     for (const p of Object.values(players)) {
       if (p.on && !players[p.on]) p.on = ''
-      if ((!p.connected || reset) && game.pads.has(p.id)) game.pads.delete(p.id)
-      if (p.connected && !game.pads.has(p.id)) game.attach(p.id)
+      if (!p.connected) game.pads.delete(p.id)
+      else if (reset || !game.pads.has(p.id))
+        game.attach(p.id, startingShift ? game.pads.get(p.id) : undefined)
     }
     for (const id of game.pads.keys()) if (!players[id]) game.pads.delete(id)
     for (const b of barrels) if (b.carrier && !players[b.carrier]) delete b.carrier

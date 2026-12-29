@@ -251,7 +251,8 @@ export function walk(
   }
   const pace = Math.hypot(p.vx, p.vz)
   p.iceSteps += Math.min(pace * dt, Math.hypot(p.x - x, p.z - z)) / stepLength(pace)
-  if (p.iceSteps >= limit && !dodging(p, now)) startSlip(p, now, !hole)
+  if (p.iceSteps >= limit && !dodging(p, now))
+    startSlip(p, now, !hole && s?.phase !== 'waiting')
 }
 
 function disk(a: Vec, dx: number, dz: number, b: Vec, r: number) {

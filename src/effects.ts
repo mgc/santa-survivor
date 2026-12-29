@@ -169,7 +169,8 @@ export function effects(s: T.Scene) {
     update(state: World, people: Elf[], now: number, dt: number, camera: T.Camera) {
       me = people[0]
       const playing = live(state),
-        outside = (playing && !indoors(me)) || state.phase === 'waiting',
+        waiting = state.phase === 'waiting',
+        outside = (playing && !indoors(me)) || waiting,
         vacation = state.phase === 'vacation'
       const close = (v: Vec) => (indoors(me!) !== indoors(v) ? 0 : 1 / (1 + 0.135 * dist(me!, v)))
       const right = camera.matrixWorld.elements
@@ -220,7 +221,7 @@ export function effects(s: T.Scene) {
       sounds.ambience('surf', vacation ? 0.21 : 0)
       sounds.ambience(
         'sled',
-        playing ? Math.min(0.21, Math.max(slide, scrape) * 0.038) : 0,
+        playing || waiting ? Math.min(0.21, Math.max(slide, scrape) * 0.038) : 0,
         scrape > slide ? 1.32 + scrape * 0.05 : 0.74 + slide * 0.04,
       )
       const job = state.phase === 'working' ? state.mill.running : null
@@ -265,7 +266,7 @@ export function effects(s: T.Scene) {
       }
       if (state.phase === 'snowflake' && changed('knowledge', 1 + Object.keys(state.chosen).length))
         sounds.play('wisp', 0.22, 1.49)
-      if (state.phase === 'waiting') {
+      if (waiting) {
         // A quiet bell for an arrival, a higher note for a ready mark.
         // The last vote goes straight to the morning cowbells.
         const seats = people.length
@@ -299,6 +300,42 @@ export function effects(s: T.Scene) {
           const gain = levels[sound] * (0.83 + 0.46 * open)
           sounds.play(sound, gain, 0.888 + Math.random() * 0.158, side)
           nextRustle = now + 17200 + Math.random() * (winter ? 23100 : 40800)
+        }
+      }
+      if (playing || waiting) {
+        for (const p of people) {
+          const vol = close(p)
+          const hp = health.get(p.i) ?? 100
+          health.set(p.i, p.hp)
+          // Only the first weighted step on weak ice. A slide, jump or
+          // recovery on the same sheet does not count as another entry.
+          const foot = 'creak' + p.i
+          if (!weakIce(p.x, p.z)) events.delete(foot)
+          else if (p.iceSteps && changed(foot, 1) && now >= nextCreak && dist(me, p) < 25) {
+            const hear = 1 - T.MathUtils.smoothstep(dist(me, p), 10, 25)
+            sounds.play('ice-creak', 0.35 * vol * hear, 1.04 + p.i * 0.028, pan(p), 0, 0, 1.17)
+            nextCreak = now + 750
+          }
+          // Use the confirmed fall time so replaying a predicted step
+          // cannot trigger the landing twice.
+          const slip = state.players[p.id]?.slip
+          if (
+            slip &&
+            (!slip.water || nearbyHole(state, slip.water)) &&
+            now - slip.at < ice.landing &&
+            changed('slip' + p.i, slip.at)
+          ) {
+            rustle(0.18 * vol, pan(p), 1.29)
+            const delay = (ice.landing - (now - slip.at)) / 1000
+            sounds.play('wallop', 0.31 * vol, 1.24, pan(p), delay, 0, 0.33)
+          }
+          if (changed('hit' + p.i, p.hitAt) && now - p.hitAt < 510) {
+            // A mitten or snatch can knock cargo loose without dealing damage.
+            if (waiting || p.hp >= hp) {
+              sounds.play('slap', 0.72 * vol, 1, pan(p))
+              burst(p.x, elevation(p.x, p.z) + p.y + 1.39, p.z, 34, 1.96)
+            }
+          }
         }
       }
       if (playing) {
@@ -387,37 +424,6 @@ export function effects(s: T.Scene) {
             now - p.drawing.at >= drawTime
           )
             sounds.play('clack', 0.19 * vol, 1.58, pan(p), 0, 0, 0.15)
-          const hp = health.get(p.i) ?? 100
-          health.set(p.i, p.hp)
-          // Only the first weighted step on weak ice. A slide, jump or
-          // recovery on the same sheet does not count as another entry.
-          const foot = 'creak' + p.i
-          if (!weakIce(p.x, p.z)) events.delete(foot)
-          else if (p.iceSteps && changed(foot, 1) && now >= nextCreak && dist(me, p) < 25) {
-            const hear = 1 - T.MathUtils.smoothstep(dist(me, p), 10, 25)
-            sounds.play('ice-creak', 0.35 * vol * hear, 1.04 + p.i * 0.028, pan(p), 0, 0, 1.17)
-            nextCreak = now + 750
-          }
-          // Use the confirmed fall time so replaying a predicted step
-          // cannot trigger the landing twice.
-          const slip = state.players[p.id]?.slip
-          if (
-            slip &&
-            (!slip.water || nearbyHole(state, slip.water)) &&
-            now - slip.at < ice.landing &&
-            changed('slip' + p.i, slip.at)
-          ) {
-            rustle(0.18 * vol, pan(p), 1.29)
-            const delay = (ice.landing - (now - slip.at)) / 1000
-            sounds.play('wallop', 0.31 * vol, 1.24, pan(p), delay, 0, 0.33)
-          }
-          if (changed('hit' + p.i, p.hitAt) && now - p.hitAt < 510) {
-            // A mitten or snatch can knock cargo loose without dealing damage.
-            if (p.hp >= hp) {
-              sounds.play('slap', 0.72 * vol, 1, pan(p))
-              burst(p.x, y + 1.39, p.z, 34, 1.96)
-            }
-          }
           if (changed('drink' + p.i, p.drinkAt) && now - p.drinkAt < 550) {
             const sip = Math.max(0, 200 - (now - p.drinkAt)) / 1000
             sounds.play('ice-break', 0.19 * vol, 1.53, pan(p), sip, 0.21, 0.28)

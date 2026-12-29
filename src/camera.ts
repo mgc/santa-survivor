@@ -20,7 +20,6 @@ import { freezing, nearbyHole } from './game/ice.ts'
 export class ChaseCamera extends PerspectiveCamera {
   readonly wall = new Plane(new Vector3(0, 1, 0), this.far)
   hideCabin = false
-  readonly lobbyEye = { x: 0, z: 0 }
   // Only the rendered view and its bearings use this offset. Steering,
   // placement and the poses sent to teammates keep their original yaw.
   readonly freeLook = { active: false, yaw: 0, pitch: 0 }
@@ -61,7 +60,6 @@ export class Follow {
   reach = 7.02
   private archery = 0
   private tension = 0
-  private homeYaw = 0
   private lobby?: LobbyFrame
   private approach?: { offset: Vector3; turn: number; pull: number; age: number }
   private counter = 0
@@ -83,23 +81,18 @@ export class Follow {
     Object.assign(this.camera.freeLook, { active: false, yaw: 0, pitch: 0 })
     const start = new Vector3(p.x, elevation(p.x, p.z) + (p.y ?? 0), p.z)
     this.approach = undefined
+    this.yaw = p.yaw ?? 0
+    this.pitch = defaultPitch
     if (startingShift && this.lobby) {
       // Take the exact last frame, even if the crew was still gathering.
-      // Input uses the final heading immediately and keeps any manual look.
       this.approach = {
         offset: this.anchor.clone().sub(start),
-        turn: diff(lobbyYaw, p.yaw ?? 0),
+        turn: diff(lobbyYaw, this.yaw),
         pull: this.lobby.pull.value,
         age: 0,
       }
-      this.yaw = diff(this.yaw - this.homeYaw + (p.yaw ?? 0), 0)
-    } else {
-      this.yaw = p.yaw ?? 0
-      this.pitch = defaultPitch
-      this.boom = 1
-    }
+    } else this.boom = 1
     this.anchor.copy(start)
-    this.homeYaw = p.yaw ?? 0
     this.lobby = undefined
     this.reach = 7.02
     this.archery = this.tension = 0
@@ -133,7 +126,6 @@ export class Follow {
       if (Math.abs(view.yaw) + Math.abs(view.pitch) < 0.001) view.yaw = view.pitch = 0
     }
     yaw += view.yaw
-    const elevationAngle = this.pitch + view.pitch
     if (indoors(p)) {
       // Frame the whole room in landscape. For a tall screen, follow the
       // elf along the counter instead of looking above and below the set.
@@ -176,7 +168,10 @@ export class Follow {
         z = line.z.value
       a.set(x, elevation(x, z), z)
       pull = line.pull.value
-      yaw = yaw - this.homeYaw + lobbyYaw
+      // Only the size of the lineup changes the view. Keep movement
+      // aligned with the same fixed camera for every seat.
+      yaw = this.yaw = lobbyYaw
+      this.pitch = defaultPitch
     } else if (this.approach) {
       // Dolly towards the moving chase camera, so a player can run or
       // steer immediately without cutting the turn short.
@@ -242,7 +237,7 @@ export class Follow {
     const distance = Math.hypot(mx, mz)
     const alignment = (mz * Math.cos(yaw) - mx * Math.sin(yaw)) / Math.max(0.01, distance)
     const close =
-      extra > 0.012 || this.holdKit || p.y || mz < 0
+      this.lobby || extra > 0.012 || this.holdKit || p.y || mz < 0
         ? 0
         : MathUtils.smoothstep(alignment, 0.55, 0.99) *
           (1 - MathUtils.smoothstep(distance, 2, 4.15))
@@ -270,6 +265,7 @@ export class Follow {
     // carrier and the parcel stay visible past the point of the hat.
     let pass = 0
     const still =
+      !this.lobby &&
       !santa &&
       !this.holdKit &&
       !p.hand &&
@@ -393,6 +389,7 @@ export class Follow {
       -0.56,
       this.archery,
     )
+    const elevationAngle = this.pitch + view.pitch
     const ordinary =
       Math.max(
         elevationAngle,
@@ -488,10 +485,6 @@ export class Follow {
       this.hauling * 0.475 +
       tight * (1.02 - 0.824 * this.table)
     c.position.set(a.x + dx * away, a.y + y, a.z + dz * away)
-    if (this.lobby) {
-      c.lobbyEye.x = a.x - Math.sin(lobbyYaw) * away
-      c.lobbyEye.z = a.z + Math.cos(lobbyYaw) * away
-    }
     c.cutaway(a, dx, dz, away, r * this.boom, (b - this.boom) * r > 0.001 || battle > 0.32)
     // Match the near-wall clip at the projecting lanterns and eaves.
     // This lets the lens pass their brackets without swinging the elf

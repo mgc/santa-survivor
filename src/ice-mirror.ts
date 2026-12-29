@@ -152,9 +152,7 @@ export function onMirror(eye: T.Vector3, feet: T.Vector3) {
 // Just positions, colour and one joint index for the mirror. Use the
 // fourth byte of the colour for the joint. No lighting, morph targets
 // or duplicated texture data are needed in the reflected silhouette.
-function reflectedElf(avatar: ReturnType<typeof elf>, pass: T.Scene) {
-  const { root, garments } = avatar
-  const parts = [...garments.map((g) => g.mesh), ...avatar.reflection]
+function reflectedGeometry(parts: T.Mesh[]) {
   const vertices = parts.reduce((sum, p) => sum + p.geometry.attributes.position.count, 0)
   const xyz = new T.BufferAttribute(new Float32Array(3 * vertices), 3)
   const dye = new T.BufferAttribute(new Uint8Array(4 * vertices), 4)
@@ -187,8 +185,15 @@ function reflectedElf(avatar: ReturnType<typeof elf>, pass: T.Scene) {
   geometry.setIndex(new T.BufferAttribute(index, 1))
   geometry.setAttribute('position', xyz)
   geometry.setAttribute('dye', dye)
+  return geometry
+}
+
+function reflectedElf(avatar: ReturnType<typeof elf>, pass: T.Scene) {
+  const { root, garments } = avatar
+  const parts = [...garments.map((g) => g.mesh), ...avatar.reflection]
+  let revision = avatar.revision
   const mesh = new T.Mesh(
-    geometry,
+    reflectedGeometry(parts),
     new T.ShaderMaterial({
       side: T.DoubleSide,
       uniforms: {
@@ -220,7 +225,13 @@ function reflectedElf(avatar: ReturnType<typeof elf>, pass: T.Scene) {
   pass.add(mesh)
   return (eye: T.Vector3) => {
     mesh.visible = root.visible && onMirror(eye, root.position)
-    if (mesh.visible) root.updateMatrixWorld()
+    if (!mesh.visible) return
+    if (revision !== avatar.revision) {
+      mesh.geometry.dispose()
+      mesh.geometry = reflectedGeometry(parts)
+      revision = avatar.revision
+    }
+    root.updateMatrixWorld()
   }
 }
 

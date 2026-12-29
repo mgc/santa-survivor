@@ -49,6 +49,7 @@ import { isDifficulty, type Difficulty } from './difficulty.ts'
 import { walk } from './movement.ts'
 import { weapons } from './items.ts'
 import {
+  continueFromLobby,
   newElf,
   keys,
   playRecorder,
@@ -83,9 +84,10 @@ import { patches, spawn } from './yard.ts'
 type Pad = Input & {
   at: number
   latest: number
-  queued?: { item: number; at: number; yaw: number } | { slap: number; at: number }
+  queued?: { item: number; at: number; yaw: number } | { slap: number | string | null; at: number }
   pending?: number
   victim?: number | string
+  lobbyHitAt?: number
 }
 function pad(round: number, yaw = 0): Pad {
   return { round, seq: 0, x: 0, z: 0, yaw, at: 0, latest: 0 }
@@ -101,9 +103,20 @@ export class Shift {
   // additionally runs the calendar, jobs, fuses, empty sleds and creatures.
   localSeat?: string
   coordinator = true
-  attach(id: string) {
+  attach(id: string, held?: Pad) {
     const p = this.s.players[id]
-    if (p) this.pads.set(id, pad(this.s.round, p.yaw))
+    if (!p) return
+    // Reattaching a seat must not replay the previous session's last hit.
+    if (this.s.phase === 'waiting') delete p.activity
+    const next = pad(this.s.round, p.yaw)
+    // Keep steering until the first input of day one arrives. Retain its
+    // original expiry and discard queued actions and sequence numbers.
+    if (held && this.s.now - held.at <= tune.inputTimeout) {
+      next.x = held.x
+      next.z = held.z
+      next.at = held.at
+    }
+    this.pads.set(id, next)
   }
   resumeCalendar(frozenAt: number, waveAt: number) {
     this.frozenAt = frozenAt
@@ -147,7 +160,7 @@ export class Shift {
     p.connected = true
     p.ready = false
     p.ack = 0
-    this.pads.set(id, pad(s.round, p.yaw))
+    this.attach(id)
     if (s.phase === 'snowflake') this.checkReady()
     return p
   }
@@ -255,8 +268,14 @@ export class Shift {
     this.resumeCalendar(0, 0)
   }
   private startGame(crewSize: number) {
-    this.resetCampaign(crewSize, this.s.difficulty)
+    const lobby = this.s
+    const held = new Map(this.pads)
+    this.resetCampaign(crewSize, lobby.difficulty)
     this.morning(true)
+    for (const p of Object.values(this.s.players)) {
+      continueFromLobby(p, lobby.players[p.id])
+      if (p.connected) this.attach(p.id, held.get(p.id))
+    }
   }
 
   private stand() {
@@ -429,6 +448,39 @@ export class Shift {
       this.checkReady()
       return
     }
+    if (s.phase === 'waiting') {
+      // Each attacker checks contact. Only the coordinator applies damage,
+      // once per hit even when the same pose is broadcast again.
+      for (const [id, u] of this.pads) {
+        const p = s.players[id]
+        if (!this.localSeat || this.localSeat === id) {
+          if (p.impactAt && now >= p.impactAt) impact(p, u.victim, s)
+          const next = u.queued
+          if (next && 'slap' in next && now >= next.at) {
+            u.queued = undefined
+            if (
+              this.slapEnabled &&
+              p.hp &&
+              !p.slip &&
+              !p.impactAt &&
+              now - next.at <= tune.inputTimeout
+            )
+              u.victim = swing(p, s, next.slap)
+          }
+        }
+        const hit = p.activity
+        if (hit?.kind !== 'slap' || hit.at <= (u.lobbyHitAt ?? 0)) continue
+        u.lobbyHitAt = hit.at
+        const friend = s.players[hit.victim]
+        if (this.coordinator && p.hp && friend && friend !== p) {
+          // Give the document and the fast motion packet the same contact
+          // time. The arriving health update must not replay the reaction.
+          const at = Math.max(friend.hitAt, hit.at)
+          if (hurt(s, friend, tune.lobbySlapDamage, p, false)) friend.hitAt = at
+        }
+      }
+      return
+    }
     if (!live(s)) return
     if (this.coordinator && s.horse && (s.phase !== 'working' || now < s.deadline)) settleHorse(s)
     if (this.coordinator && s.cannon) {
@@ -544,7 +596,7 @@ export class Shift {
     const u = this.accept(id, m)
     if (
       !u ||
-      !live(this.s) ||
+      (!live(this.s) && this.s.phase !== 'waiting') ||
       !Number.isFinite(now) ||
       now < this.s.now ||
       (now >= this.s.deadline && this.s.phase === 'working') ||
@@ -553,6 +605,7 @@ export class Shift {
     )
       return
     const p = this.s.players[id]
+    if (this.s.phase === 'waiting') p.roaming = true
     // A keyup can arrive in the tick that completes the hold. Credit time
     // already held, but never bridge a gap in the input stream.
     if (
@@ -610,11 +663,16 @@ export class Shift {
       }
       return
     }
+    if (s.phase === 'waiting') {
+      if (m.key === 'unqueue') u.queued = undefined
+      if (m.key !== 'f' && m.key !== 'jump') return
+      p.roaming = true
+    }
     if (m.key === 'buy' || m.key === 'undo') return edit(s, p, m.choice, m.key === 'undo', m.price)
     if (m.key !== 'click' || m.choice !== undefined || (u.queued && 'slap' in u.queued))
       u.queued = undefined
     if (
-      !live(s) ||
+      (!live(s) && s.phase !== 'waiting') ||
       !p.hp ||
       (p.knock && now < p.knock.at + tune.knockTime) ||
       trapped(p, now) ||
@@ -708,10 +766,12 @@ export class Shift {
         return
       case 'f': {
         if (!this.slapEnabled) return
-        const at = p.swingAt + mittenDelay
-        if (p.swingAt && s.now < at && at - s.now <= bufferTime) {
+        const lobby = s.phase === 'waiting'
+        const at = p.swingAt + (lobby ? tune.lobbySlapCooldown : mittenDelay)
+        const buffer = lobby ? tune.lobbySlapBuffer : bufferTime
+        if (p.swingAt && s.now < at && at - s.now <= buffer) {
           const q = slapTarget(p, s, at)
-          if (q && 'kind' in q) u.queued = { slap: q.id, at }
+          if (lobby || (q && 'kind' in q)) u.queued = { slap: q?.id ?? null, at }
           return
         }
         u.victim = swing(p, s)
@@ -776,11 +836,13 @@ export class Shift {
     this.advance(now)
     if (this.localSeat && this.s.phase !== 'snowflake') this.checkReady()
     const s = this.s
-    if (!live(s)) return
+    const waiting = s.phase === 'waiting'
+    if (!live(s) && !waiting) return
     const players = online(s)
     for (const [id, u] of this.pads) {
       if (this.localSeat && this.localSeat !== id) continue
       const p = s.players[id]
+      if (waiting && !p.roaming) continue
       p.ack = u.seq
       if (now - u.at > tune.inputTimeout) {
         u.x = u.z = 0
@@ -788,12 +850,14 @@ export class Shift {
       }
       const wasUp = !p.slip
       walk(p, u, 1 / tune.hz, players, s)
+      if (waiting) continue
       if (wasUp && p.slip) {
         u.pending = u.queued = undefined
         lower(s, p)
       }
       if (p.drawing) trackCrow(s, p)
     }
+    if (waiting) return
     if (s.cannon) {
       if (this.coordinator) moveLoad(s, s.cannon, this.pads)
       seatCrew(s)
