@@ -29,7 +29,7 @@ import { angle, clamp, diff } from './geometry.ts'
 import { settleDrink, stationAt, target, updateRevive, use } from './interaction.ts'
 import { above, board, lift, lower, moveSleds, release, syncStacks } from './hauling.ts'
 import { moveHorse, newHorse, requestHorse, resetHorse, seatHorse, settleHorse } from './horse.ts'
-import { limitBundle } from './drops.ts'
+import { limitBundle, spawnBarrel } from './drops.ts'
 import {
   boost,
   cancel,
@@ -316,7 +316,7 @@ export class Shift {
         { x: -49.5, z: -79.5 },
         { x: -42.75, z: -73.5 },
       ])
-        s.barrels.push({ ...pos, id: ++s.serial, explosive: true })
+        spawnBarrel(s, pos)
     }
     s.dusk = false
     s.blood = []

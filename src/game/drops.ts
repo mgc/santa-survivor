@@ -168,6 +168,12 @@ function onSaddle(p: Elf, item: Item) {
   return offset({ x: p.x, z: p.z, yaw: p.face }, anchor.x, -anchor.z)
 }
 
+export function spawnBarrel(s: World, { x, z }: Vec) {
+  const barrel: Barrel = { x, z, id: ++s.serial, explosive: true }
+  s.barrels.push(barrel)
+  return barrel
+}
+
 // A held barrel is still a target. Keep its hit position at the carrier's
 // mittens, pulled in at solid cover. Never create a second loose item.
 export function syncBarrels(s: World) {

@@ -1,4 +1,5 @@
 import { replica } from './replica.ts'
+import { threat } from '../src/client/signs.ts'
 import { beforeStep, MotionStream } from '../src/coop/motion.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -19,8 +20,107 @@ import { craftedWeapons } from '../src/game/items.ts'
 import { clear, free } from '../src/game/movement.ts'
 import { tune } from '../src/game/rules.ts'
 import { slapTarget } from '../src/game/slap.ts'
-import { east, oreRadius, oreVeins } from '../src/game/yard.ts'
+import { bench, east, oreRadius, oreVeins } from '../src/game/yard.ts'
 import { Trial } from './simulation.ts'
+
+test('unlocking barrels costs 24 points, then two ore and eight sticks per barrel', () => {
+  const t = new Trial()
+  const { s, a, b } = t
+  t.by('a', bench)
+  s.stock.ore = 2
+  s.stock.stick = 8
+  assert.match(t.send('a', 'craft', { choice: 'barrel' })!, /not learned/)
+  s.bank = 26 // plus the first night's star, less three for the two prerequisites
+  t.next('pickaxe', 'cane', 'barrel')
+  assert.equal(s.bank, 0)
+  t.by('a', bench)
+  t.by('b', bench, 1.1)
+  b.hand = { kind: 'bundle', items: Array(4).fill('stick'), id: ++s.serial }
+  s.stock.stick = 12
+  s.stock.ore = 3
+  const order = { choice: 'barrel', qty: 2 }
+  assert.equal(t.send('a', 'craft', order), 'Need 1 ore')
+  assert.equal(b.hand.items.length, 4)
+  assert.equal(s.stock.stick, 12)
+  assert.equal(s.stock.ore, 3)
+  s.stock.ore++
+  t.ok('a', 'craft', order)
+  assert.equal(s.stock.stick + s.stock.ore, 0)
+  assert.equal(b.hand, null)
+  const [held, extra] = s.barrels.slice(4)
+  assert.deepEqual(a.hand, { kind: 'barrel', id: held.id })
+  assert.equal(held.carrier, a.id)
+  assert.equal(s.dropped.length, 0)
+  assert.equal(s.barrels.length, 6)
+  assert.notEqual(extra.id, held.id)
+  assert(!extra.carrier && extra.explosive && !extra.explodeAt)
+  assert(dist(extra, a) <= tune.reach.drop)
+  t.by('b', extra, 0, 0.7)
+  t.ok('b', 'e')
+  assert.deepEqual(b.hand, { kind: 'barrel', id: extra.id })
+  assert.equal(extra.carrier, b.id)
+})
+
+test('with full hands even a maximum batch puts distinct barrels on clear ground', () => {
+  const t = new Trial()
+  const { s, a } = t
+  t.by('a', bench)
+  s.owned.push('barrel')
+  s.stock.stick = tune.queue * 8
+  s.stock.ore = tune.queue * 2
+  a.hand = { kind: 'axe', id: ++s.serial }
+  t.ok('a', 'craft', { choice: 'barrel', qty: tune.queue })
+  assert.equal(a.hand.kind, 'axe')
+  assert.equal(s.barrels.length, 4 + tune.queue)
+  assert.equal(new Set(s.barrels.map((b) => b.id)).size, s.barrels.length)
+  for (const b of s.barrels.slice(4)) {
+    assert(!b.carrier && !b.explodeAt && free(b, 0.44, s))
+    assert(s.barrels.every((other) => other === b || dist(b, other) >= 0.94))
+  }
+})
+
+test('the bench builds an ordinary barrel that stays unlit until hit, even across a rejoin', () => {
+  const t = new Trial(3)
+  const { s, a, b } = t
+  t.by('a', bench)
+  s.owned.push('barrel')
+  s.stock.stick = 8
+  s.stock.ore = 2
+  const { sync, join } = replica(t.game)
+  t.ok('a', 'craft', { choice: 'barrel' })
+  const barrel = s.barrels.at(-1)!
+  assert.equal(sync().barrels.at(-1)?.carrier, a.id)
+  assert.deepEqual(join().players.a.hand, { kind: 'barrel', id: barrel.id })
+  t.by('a', { x: 0, z: 8 })
+  const pos = placement(a, s)!
+  assert(!pos.blocked)
+  assert.equal(target(a, s)?.label, 'Set down barrel')
+  t.ok('a', 'e')
+  t.advance(tune.barrelFuse + 1)
+  assert.equal(a.hand, null)
+  assert.deepEqual(barrel, { id: barrel.id, x: pos.x, z: pos.z, explosive: true })
+  assert.deepEqual(sync().barrels.at(-1), barrel)
+  assert.deepEqual(join().barrels.at(-1), barrel)
+  t.by('b', barrel)
+  t.ok('b', 'e')
+  assert.equal(b.hand?.id, barrel.id)
+  t.ok('b', 'x')
+  t.by('a', barrel)
+  t.by('b', barrel, 2, 0)
+  t.ok('a', 'f')
+  t.advance(tune.windup)
+  const due = s.now + tune.barrelFuse
+  assert.equal(barrel.explodeAt, due)
+  assert.equal(barrel.ignitedBy, a.id)
+  assert.match(threat(s, b), /Barrel in 2.2 s/)
+  assert.deepEqual(sync().barrels.at(-1), barrel)
+  const boss = spawnEnemy(s, 'santa', { x: barrel.x, z: barrel.z - 2 })
+  t.game.advance(due)
+  assert.equal(boss.maxHp - boss.hp, 120)
+  assert.equal(b.knock?.id, barrel.id)
+  assert.equal(sync().barrels.length, 4)
+  assert.deepEqual(join().barrels, s.barrels)
+})
 
 test('tool clicks light one fuse at melee distance, never from afar or through a wall', () => {
   for (const tool of ['axe', 'pickaxe'] as const) {

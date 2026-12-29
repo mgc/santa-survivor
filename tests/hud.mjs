@@ -591,9 +591,13 @@ try {
   await shot('price')
   await click('[data-undo="trap"]')
   await text('#team-points', '39 team points')
-  mark(
-    'A late design keeps its listed cost and refunds the exact points',
-  )
+  await buy('barrel')
+  await text('#plan', '8 sticks + 2 ore per unit')
+  await text('#team-points', '15 team points')
+  await shot('barrel')
+  await click('[data-undo="barrel"]')
+  await text('#team-points', '39 team points')
+  mark('A late design keeps its listed cost and refunds the exact points')
   await click('[data-node="pickaxe"]')
   await text('#plan', 'Undo first')
   await page.mouse.move(4, 4)

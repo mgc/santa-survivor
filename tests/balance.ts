@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { difficultyRules, type Difficulty } from '../src/game/difficulty.ts'
-import { treeCost } from '../src/game/designs.ts'
+import { designs, treeCost } from '../src/game/designs.ts'
 import { tune } from '../src/game/rules.ts'
 import { Expedition, plans, type Strategy } from './expedition.ts'
 import { stressOrders, duskTest, finalDesigns } from './forecast.ts'
@@ -87,13 +87,18 @@ const dusk = [0, 3, 4].flatMap((stored) =>
 const hauls = [haulTrial(false), haulTrial(true)]
 const farming = farmingReview()
 assert.equal(farming.former.cost, 99)
-assert.equal(farming.current.cost, 184)
+assert.equal(farming.current.cost, 208)
 assert.equal(farming.current.cost, totalCost)
 assert(farming.current.stress.every((run) => !run.locked))
 assert(farming.former.runs.some((run) => run.surplus === 4 && !run.locked))
+// The old high-output route still earns the pre-barrel budget.
 assert(
   farming.current.runs.some(
-    (run) => Array.isArray(run.surplus) && run.surplus[1] === 11 && run.locked === 0,
+    (run) =>
+      Array.isArray(run.surplus) &&
+      run.surplus[1] === 11 &&
+      run.score === totalCost - designs.barrel.price &&
+      run.locked === 1,
   ),
 )
 assert(
@@ -189,7 +194,7 @@ const report = {
     unprepared:
       'Four zero-output nights and a final shortfall. No purchases or defenses. Every three ticks the crew can move, slap, dodge, jump or revive. Tells count warnings for each of Santa’s attacks, including any interrupted before impact.',
     farming:
-      'Identical scripts at the original and current fixed prices. Days 1–4 add 4 or 6 cars per day. Store shelves them, Basic and Ribbon deliver them, and Mixed prioritizes both advanced families. StoreBoth shelves equal batches of cars and trains, 6/10/10/12 toys or 6/10/12/14 in the larger paired run. High-output Ribbon adds 7/11/7/7 extra cars. Stress uses 7/16/12/9 for two, 7/11/10/10 for four and 7/11/8/6 for six. Day five uses shelf stock before making any more toys. Spending stops at the fourth vote. Fen departures can begin 24 seconds before dusk.',
+      'Identical scripts at the original and current fixed prices. Days 1–4 add 4 or 6 cars per day. Store shelves them, Basic and Ribbon deliver them, and Mixed prioritizes both advanced families. StoreBoth shelves equal batches of cars and trains, 6/10/10/12 toys or 6/10/12/14 in the larger paired run. High-output Ribbon adds 7/11/7/7 extra cars. Stress uses 17/17/11/10 for two on seed 300, 12/11/12/12 for four and 7/11/11/11 for six. Day five uses shelf stock before making any more toys. Spending stops at the fourth vote. Fen departures can begin 24 seconds before dusk.',
     advancedRecovery:
       'Earn both advanced toy families through ordinary inputs, with or without 3 wisps stored at dusk on day two. Skip days three and four. In reduceToPair runs, four seats leave a six-player crew before the fourth bell. Compare the same ledger at its original crew size and its actual size at dawn. The smaller team can lose the planner’s safety margin. It must still finish at least 15 seconds early. Planner times use milliseconds. Time left uses seconds. Fen departures can begin 24 seconds before dusk.',
     pace: 'Isolated fifth shift with the exact materials already stocked. One courier queues, walks, folds basic paper, stages at the tree and returns. Five possible assist patterns. Four strokes per job, steady strokes on consoles, steady on every job, a different helper each job and every helper simultaneously, all compared against no strokes. One click per eight ticks per active helper. Times from start in seconds.',

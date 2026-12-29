@@ -215,6 +215,11 @@ const designs: Record<Design, string> = {
     ink('M9 16Q16 18 23 16M11 11Q16 12 21 11', ivory, 1.45) +
     ink('M3 16Q4 7 10 8M29 16Q28 7 22 8', wood, 2.3) +
     path('M16 8L12 4C10 1 14 -1 16 2C19 -1 22 2 20 4Z', red, dark, 1.1),
+  barrel:
+    path('M7 5Q16 2 25 5Q30 16 25 27Q16 30 7 27Q2 16 7 5Z', red) +
+    path('M7 5Q16 0 25 5Q16 10 7 5Z', wood) +
+    ink('M6 9Q16 13 26 9M5 16Q16 20 27 16M6 24Q16 28 26 24', iron, 2.6) +
+    ink('M16 5Q14 1 21 1', gold, 1.7),
   walk: boot,
   shoes: disc(11, 21, 9, blue) + boot + ink('M5 10L20 20M18 10L6 20', ivory, 2),
   sled:
@@ -382,11 +387,6 @@ const images = {
     path('M22 5L27 3L31 14L26 16Z', gold) +
     path('M3 19H26L29 27H2Z', red) +
     ink('M8 21V26M22 21V26M13 23H17M15 21V25', ivory),
-  barrel:
-    path('M7 5Q16 2 25 5Q30 16 25 27Q16 30 7 27Q2 16 7 5Z', red) +
-    path('M7 5Q16 0 25 5Q16 10 7 5Z', wood) +
-    ink('M6 9Q16 13 26 9M5 16Q16 20 27 16M6 24Q16 28 26 24', iron, 2.6) +
-    ink('M16 5Q14 1 21 1', gold, 1.7),
   arrow: path('M16 2L29 29L16 22L3 29Z', gold),
   pencil:
     path('M4 21L21 4Q24 1 28 5T28 11L11 28L2 30Z', gold) +

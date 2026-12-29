@@ -198,6 +198,8 @@ The first rider steers with the mouse and **A/D**. Hold **W** to accelerate to 1
 
 The camera rises when you carry a defense, sled kit or barrel. Turn to aim the preview, then press **E** to place it. A blocked placement keeps the item. There are two barrels in the yard and two at Split Crown. Approach an unlit one on foot and use **E** to move it. **X** drops it at your feet. When a fuse lights, get outside the ring or behind cover. The blast knocks down even a full-health elf.
 
+Unlock **Explosive barrel** on the Weapons branch for 24 points after Sharpened candy cane and Pickaxe. Craft the same barrels found in the yard for **2 ore and 8 sticks** each at the Workbench. Set one down with **E**. Hit it with **F** or a weapon to start its 2.2-second fuse. A blast can also break open nearby ore veins.
+
 A damaged barricade or turret shows its remaining health nearby. Traps catch enemies and elves, including the elf who set the trap. Stepping on one costs 40 health and pins you for 10 seconds. A teammate can free you early by standing nearby and holding **E** for 0.7 seconds. Jump over the jaws or walk around them. A sprung trap resets after 12 seconds.
 
 **CHOCOLATE RAIN!** Unlock **Chocolate fountain** for 4 points after Barricade on the Defenses branch. Bring 8 sticks, 4 pinecones and 4 icicles to the Workbench, carry the kit into the yard and place it with **E**. When the chocolate is flowing, face the fountain and tap **E** to restore full health. Each fountain takes 60 seconds to refill for the whole crew. An elf at full health leaves the drink ready.
@@ -314,7 +316,7 @@ Run `pnpm build` before these suites. They use Playwright Chromium, Xvfb, xauth 
 | `pnpm test:trails` · `pnpm test:rescue` | Fixture routes in both directions, loaded returns, dusk console, wolf and rescue at the chute |
 | `pnpm test:aim` | Both sides of the shotgun spread, a barrel hit, a grenade throw near friends, a clear throw and the cabin wall |
 | `pnpm test:field` | Fixture weapons, defenses, friendly fire, barrel, crawl, revive, sled and stack |
-| `pnpm test:yard-items` | Two players test trap damage and sounds, timed rescues, chest labels and a direct snowball hit |
+| `pnpm test:yard-items` | Two players test trap damage and sounds, timed rescues, chest labels, a direct snowball hit and a guest crafting and lighting a barrel |
 | `pnpm test:fountain` | Two players unlock, craft and place a chocolate fountain, then take turns drinking across a shared refill |
 | `pnpm test:trees` | Both elves see all ten harvestable oaks. Compare the lane and trail signs, then cut four loads to leave a stump |
 | `pnpm test:relocate` · `pnpm test:nightfall` | Both carriers move the same Split Crown barrel, test a chain reaction, preview the next order, see a hunting pair, watch enemies fall and check a late arrival and the next dawn |

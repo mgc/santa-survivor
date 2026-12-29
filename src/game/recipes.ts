@@ -1,7 +1,6 @@
 import {
   gearIds,
   type Food,
-  type Gear,
   type KitchenSupply,
   type Product,
   type Stock,
@@ -32,8 +31,8 @@ export const meals: Record<Food, FoodRecipe> = {
   bearrito: { cost: { berry: 1 }, extra: 'bearMeat' },
   handJam: { cost: { wisp: 1, berry: 1 } },
 }
-export const benchIds = [...gearIds, 'bigPresent'] as const
-export const crafts: Record<Gear | 'bigPresent', Cost> = {
+export const benchIds = [...gearIds, 'barrel', 'bigPresent'] as const
+export const crafts: Record<(typeof benchIds)[number], Cost> = {
   bigPresent: { stick: 8 },
   axe: { stick: 2, stone: 1 },
   pickaxe: { stick: 1, stone: 2 },
@@ -46,6 +45,7 @@ export const crafts: Record<Gear | 'bigPresent', Cost> = {
   trap: { stick: 2, stone: 1 },
   turret: { wood: 2, ore: 2 },
   fountain: { stick: 8, cone: 4, ice: 4 },
+  barrel: { ore: 2, stick: 8 },
   cane: { stick: 1, berry: 1 },
   sword: { wood: 1, ore: 1 },
   bow: { stick: 2, wood: 1 },
