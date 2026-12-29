@@ -11,6 +11,7 @@ import { launch, draw, flight, arrowSpeed, trace, maxFlight, releasedArrow } fro
 import { beltNumber, freeLookTarget, keyHint, keyName, layout } from './keys.ts'
 import { recovery, melee, combatNear, guarding } from '../game/duel.ts'
 import { squareThreats } from '../game/combat.ts'
+import { gatePackSize } from '../game/difficulty.ts'
 import { flightTime } from '../game/drops.ts'
 import { carried, liftWindow, presentCapacity } from '../game/cannon-body.ts'
 import { MathUtils, Vector3 } from 'three'
@@ -1086,16 +1087,13 @@ export function dayView(camera: ChaseCamera, paper: { readonly current: Finish }
       alert = (cold ? 'Freezing' : 'Downed') + ' · Waiting for a teammate to reconnect'
     else if (cold) alert = others.length ? 'Freezing · A teammate must pull you out' : 'Freezing'
     else alert = `Downed · Use ${keyName('WASD')} to crawl to a friend`
-    if (
-      !alert &&
-      s.dusk &&
-      s.phase === 'working' &&
-      s.now - s.started > tune.duration - tune.duskStart &&
-      s.now - s.started < tune.duration - tune.duskStart + 6000
-    )
-      alert = s.difficulty === 'easy' ? 'Dusk · Wisps are out!' : 'Dusk · Wolf at the east gate!'
-    if (!alert && s.phase === 'working' && s.northWolfAt && s.now - s.northWolfAt < 5000)
-      alert = 'Wolf at the north gate!'
+    if (!alert && s.dusk && s.phase === 'working') {
+      const count = gatePackSize(s.difficulty, s.dayCrew)
+      const pack = count > 1 ? count + ' wolves' : 'Wolf'
+      if (s.deadline - s.now > tune.duskStart - 6000)
+        alert = count ? 'Dusk · ' + pack + ' at the east gate!' : 'Dusk · Wisps are out!'
+      else if (s.northWolfAt && s.now - s.northWolfAt < 5000) alert = pack + ' at the north gate!'
+    }
     warning.hidden = !alert
     if (alert) {
       txt(warning, alert)

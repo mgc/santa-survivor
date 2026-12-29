@@ -20,7 +20,7 @@ import { budget, goalSize, offer, orderGoal, stockYard } from '../src/game/plann
 import { tune } from '../src/game/rules.ts'
 import { Shift } from '../src/game/shift.ts'
 import { newWorld } from '../src/game/world.ts'
-import { bench, mill, patches, timber } from '../src/game/yard.ts'
+import { bench, inSquare, mill, patches, timber } from '../src/game/yard.ts'
 import { Trial } from './simulation.ts'
 
 test('changing difficulty preserves every ready mark in the shared waiting room', () => {
@@ -285,18 +285,64 @@ test('dusk leaves Easy quiet but sends staggered wolves through the gates to a w
   }
 })
 
+test('Hard sends one hunter per three dawn seats through each gate, in staggered waves', () => {
+  for (let crew = 2; crew <= 10; crew++) {
+    const t = new Trial(crew, 17, 'hard')
+    const { s } = t
+    const count = Math.ceil(crew / 3)
+    if (crew < 10) t.game.join('late', s.now)
+    if (crew > 2) t.game.disconnect('a', s.now)
+    assert.equal(s.dayCrew, crew)
+    for (const [elapsed, delay] of [
+      [0, 3000],
+      [30_000, 2000],
+    ]) {
+      t.advance(s.deadline - tune.duskStart + elapsed - s.now)
+      const wave = s.enemies.filter((e) => e.raider && e.readyAt > s.now)
+      assert.equal(wave.length, count)
+      for (const [index, foe] of wave.entries()) {
+        assert.equal(foe.kind, 'wolf')
+        assert(!inSquare(foe))
+        assert(free(foe, bodyRadius(foe.kind), s))
+        assert.equal(foe.readyAt, s.now + delay + index * 1000)
+      }
+      assert.equal(s.flashes.filter((f) => f.kind === 'wolfHowl').length, 1)
+    }
+  }
+})
+
+test('the gate pack pursues elves at the far end of the square without rousing distant wildlife', () => {
+  const t = new Trial(6, 17, 'hard')
+  const { s } = t
+  t.advance(tune.duration - tune.duskStart)
+  const wolves = s.enemies.filter((e) => e.raider)
+  assert.equal(wolves.length, 2)
+  const remote = s.enemies.find((e) => e.z < -60)!
+  const start = { ...remote }
+  for (const id of t.ids) t.by(id, { x: -3, z: 16 }, 0, 0)
+  assert(wolves.every((e) => dist(e, t.a) > 25))
+  t.step(6 * tune.hz)
+  assert(wolves.every(inSquare))
+  assert.equal(dist(start, remote), 0)
+})
+
 test('a fresh Hard coordinator cannot repeat the north gate attack', () => {
-  const t = new Trial(2, 17, 'hard')
+  const t = new Trial(6, 17, 'hard')
   t.advance(tune.duration - 31_000)
   const peers = replica(t.game)
-  assert.equal(t.s.enemies.length, 5)
+  assert.equal(t.s.enemies.filter((e) => e.raider).length, 2)
   t.advance(1000)
   assert.equal(peers.sync().northWolfAt, t.s.now)
   const next = new Shift(83)
   next.s = peers.join()
   next.advance(t.s.now + 10)
   assert.equal(next.s.northWolfAt, t.s.now)
-  assert.equal(next.s.enemies.length, 6)
+  assert.equal(next.s.enemies.filter((e) => e.raider).length, 4)
+  assert.deepEqual(squareThreats(next.s), [])
+  assert.deepEqual(
+    next.s.enemies.map((e) => e.readyAt),
+    t.s.enemies.map((e) => e.readyAt),
+  )
 })
 
 test('each enemy gains speed and damage, including the shorter wolf bite', () => {

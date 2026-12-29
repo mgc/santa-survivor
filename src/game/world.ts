@@ -95,6 +95,7 @@ export type EnemyKind = 'wolf' | 'bear' | 'minion' | 'santa'
 export type Enemy = Vec & {
   id: number
   kind: EnemyKind
+  raider?: boolean
   slide?: Velocity | null
   shove?: Velocity
   hp: number

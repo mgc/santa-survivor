@@ -129,6 +129,9 @@ type Shared = ReturnType<typeof shared>
 type LegacyHole = Omit<IceHole, 'openedAt'> & { exit?: Elf['iceExit'] }
 type Counts<T> = { [K in keyof T]: Counter }
 type Creature = Pick<Enemy, 'id' | 'kind' | 'maxHp'> & {
+  // Initial approach only. Until the first motion packet arrives, a new
+  // coordinator must not mistake every forest animal for a yard threat.
+  spawn?: Pick<Enemy, 'x' | 'z' | 'readyAt' | 'raider'>
   damage: Counter
   felled?: boolean
   // The last hit from each source breaks ties when merged damage kills a bear.
@@ -161,6 +164,7 @@ function creature(e: Enemy): Creature {
     id: e.id,
     kind: e.kind,
     maxHp: e.maxHp,
+    spawn: { x: e.x, z: e.z, readyAt: e.readyAt, ...(e.raider && { raider: true }) },
     damage: new Counter(e.maxHp - e.hp),
     ...(e.kind === 'bear' && { hits: {} }),
   }
@@ -557,7 +561,7 @@ export class Projection {
     }
     const enemies: Enemy[] = []
     if (reset) this.jointKills.clear()
-    for (const { id, kind, maxHp, damage, felled, hits } of Object.values(doc.enemies)) {
+    for (const { id, kind, maxHp, damage, felled, hits, spawn } of Object.values(doc.enemies)) {
       const hp = Math.max(kind === 'santa' ? w.retreat : 0, maxHp - damage.value)
       const prev = s.enemies.find((e) => e.id === id)
       if (!hp) {
@@ -584,6 +588,7 @@ export class Projection {
         readyAt: 0,
         stunUntil: 0,
         attackPos: { x: 0, z: 0 },
+        ...spawn,
         ...prev,
         id,
         kind,

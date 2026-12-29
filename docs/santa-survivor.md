@@ -37,13 +37,13 @@ Any elf can choose the shared difficulty in the lobby. Everyone keeps their read
 
 A disconnected elf leaves their load behind during play. Their seat and belt are held for 30 seconds after the loss is detected. They can return in the same tab. If the seat expires, the gear drops and a new elf can join. Absent elves do not vote. If the whole crew disconnects, a visitor can host the same game after five seconds of silence while the other elves still have time to return. This requires a free seat. A returning host rejoins as a player.
 
-| Difficulty | Opening cars for two | Increase to base goal | Extra enemies at dusk and at siege start | Enemy speed | Enemy damage |
+| Difficulty | Opening cars for two | Increase to base goal | Extra enemies at dusk / siege start | Enemy speed | Enemy damage |
 |---|---:|---|---:|---:|---:|
 | Easy, default | 3 | None | 0 | Standard | Standard |
 | Medium | 5 | 25%, rounded up, at least 2 extra | 2 | +14% | +30% |
-| Hard | 6 | 50%, rounded up, at least 3 extra | 4 | +28% | +60% |
+| Hard | 6 | 50%, rounded up, at least 3 extra | 4–10 / 4 | +28% | +60% |
 
-Medium adds a hunter on the trail and a wolf at the east gate when dusk starts. Hard adds a bear on the western trail and sends a second wolf to the north gate with 30 seconds left. A howl and a warning announce each gate attack. The crew can meet it outside the fence, set traps, or regroup by the workshop.
+Medium adds a hunter on the trail and a wolf at the east gate when dusk starts. Hard adds a bear on the western trail and a second attack from the north gate with 30 seconds left. Each Hard attack sends one wolf per three elves at dawn, rounded up. A howl and a warning announce the gate and pack size. The wolves start moving a second apart and can spot elves across the square. The crew can meet it outside the fence, set traps, or regroup by the workshop.
 
 ### Five mornings
 

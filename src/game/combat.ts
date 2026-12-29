@@ -9,7 +9,7 @@ import { Pursuit } from './navigation.ts'
 import { accelerate, ice, onIce, type Velocity } from './ice.ts'
 import { hearsRecorder, pin, recorderLure, trapped, type Elf } from './player.ts'
 import { tune } from './rules.ts'
-import { difficultyRules, enemyDamage } from './difficulty.ts'
+import { difficultyRules, enemyDamage, gatePackSize } from './difficulty.ts'
 import { deck, east, inSquare, lane, spawn, west } from './yard.ts'
 import { online, type World, type Enemy, type EnemyKind, type Defense } from './world.ts'
 
@@ -124,6 +124,18 @@ export const fenWolves = [
   { x: 63, z: -36 },
 ] as const
 
+function attackGate(s: World, gate: 'east' | 'north') {
+  const size = gatePackSize(s.difficulty, crewSize(s))
+  for (let i = 0; i < size; i++) {
+    // File in from the trail, giving the crew a chance to parry each bite.
+    const pos =
+      gate === 'east' ? { x: east.x + 2 + 2 * i, z: east.z } : { x: lane.x, z: -17 - 2 * i }
+    const wolf = spawnEnemy(s, 'wolf', pos, (gate === 'east' ? 3000 : 2000) + i * 1000)
+    wolf.raider = true
+    if (i === 0) flash(s, 'wolfHowl', wolf)
+  }
+}
+
 export function wildlife(s: World, roll: () => number) {
   const nearStones = roll() < 0.5
   spawnEnemy(s, 'wolf', fenWolves[nearStones ? 0 : 1], 3800)
@@ -141,10 +153,7 @@ export function wildlife(s: World, roll: () => number) {
   // Put the workshop in reach, even if nobody goes to the forest.
   // Start outside the fence and stagger the approaches so elves can
   // react to the dusk warning, set a trap or regroup between attacks.
-  if (extraEnemies >= 2) {
-    const wolf = spawnEnemy(s, 'wolf', { x: east.x + 2, z: east.z }, 3000)
-    flash(s, 'wolfHowl', wolf)
-  }
+  attackGate(s, 'east')
   if (extraEnemies >= 3) spawnEnemy(s, 'bear', { x: -36, z: -31 })
   if (s.day < 3) return
 
@@ -159,13 +168,11 @@ export function wildlife(s: World, roll: () => number) {
   else spawnEnemy(s, 'wolf', nearStones ? { x: 46, z: -42 } : { x: 59, z: -40 }, 4530)
 }
 
-// On Hard the last hunter enters halfway through dusk. Keep the arrival
-// on the shared clock so a host handoff cannot send a second wolf.
-export function northHunter(s: World) {
-  if (s.northWolfAt || difficultyRules[s.difficulty].extraEnemies < 4) return
+// The second attack uses the shared clock so a host handoff cannot repeat it.
+export function northRaid(s: World) {
+  if (s.northWolfAt || s.difficulty !== 'hard') return
   s.northWolfAt = s.now
-  const wolf = spawnEnemy(s, 'wolf', { x: lane.x, z: -17 }, 2000)
-  flash(s, 'wolfHowl', wolf)
+  attackGate(s, 'north')
 }
 
 // Leave room for the trailing glove to swing past the porch as Santa turns.
@@ -518,7 +525,9 @@ export class Battle {
         door ?? musician ?? elves.filter((q) => q.hp > 0).sort((a, b) => dist(a, e) - dist(b, e))[0]
       if (!target) continue
       const d = dist(e, target)
-      if (!musician && !siege && d > 25) {
+      // Gate wolves can see the whole courtyard, including the far side
+      // of the workshop. Wild hunters still need someone on their trail.
+      if (!musician && !siege && d > 25 && !(e.raider && inSquare(target))) {
         moveEnemy(s, e)
         continue
       }

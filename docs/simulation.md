@@ -26,13 +26,13 @@ The [balance baseline](../evidence/balance.json) includes the per-day weather, o
 
 Everyone sees the same selector in the lobby. It defaults to Easy. Changing difficulty keeps every ready vote. Play again restores Easy. The room accepts difficulty changes only in the lobby. [Difficulty values](../src/game/difficulty.ts) are shared between the selector, encounters and order planner.
 
-| Setting | Extra base orders | Dusk hunters and opening minions added | Pursuit speed | Attack damage | Wolf bite | Crow strike |
+| Setting | Extra base orders | Extra dusk hunters / opening minions | Pursuit speed | Attack damage | Wolf bite | Crow strike |
 | --- | --- | ---: | ---: | ---: | ---: | ---: |
 | Easy | None | 0 | ×1 | ×1 | 36 | 15 |
 | Medium | 25%, rounded up, minimum two | 2 | ×1.14 | ×1.30 | 47 | 20 |
-| Hard | 50%, rounded up, minimum three | 4 | ×1.28 | ×1.60 | 58 | 24 |
+| Hard | 50%, rounded up, minimum three | 4–10 / 4 | ×1.28 | ×1.60 | 58 | 24 |
 
-On Medium and Hard a wolf approaches from 2 m outside the east gate three seconds after dusk. Hard also adds a bear on the western route. With 30 seconds left, another wolf arrives outside the north gate and starts moving two seconds later. Gate arrivals use the room clock, trigger a directional howl and leave the original attack windups and parry windows intact. A higher setting also raises the reinforcement cap and damage to defenses. Difficulty leaves the three-bird roost size and the 80% roll unchanged. The figures below describe Easy unless a setting is named.
+On Medium and Hard a wolf approaches from 2 m outside the east gate three seconds after dusk. Hard also adds a bear on the western route. With 30 seconds left, a wolf arrives outside the north gate and starts moving two seconds later. Hard sends one wolf per three dawn seats (rounded up) to each gate. Each additional wolf starts a second later and 2 m farther back. These packs can spot elves across the courtyard. Gate arrivals use the room clock, trigger a directional howl and leave the original attack windups and parry windows intact. A higher setting also raises the reinforcement cap and damage to defenses. Difficulty leaves the three-bird roost size and the 80% roll unchanged. The figures below describe Easy unless a setting is named.
 
 ### Work and scoring
 

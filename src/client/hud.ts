@@ -8,7 +8,7 @@ import { elevation } from '../game/terrain.ts'
 import { spawn } from '../game/yard.ts'
 import { musicMuted, muted, needsAudioGesture, toggleMusic, toggleSound } from '../audio.ts'
 import { designs, type Design } from '../game/designs.ts'
-import { difficulties, difficultyRules } from '../game/difficulty.ts'
+import { difficulties, difficultyRules, gatePackSize } from '../game/difficulty.ts'
 import { dist } from '../game/geometry.ts'
 import { stationAt, target } from '../game/interaction.ts'
 import { fancy, isToy, itemName, papers, products } from '../game/items.ts'
@@ -87,6 +87,7 @@ function lobbyView(send: Send, camera: Camera) {
     roster.hidden = !!preview
     details.hidden = !!pending
     const rule = difficultyRules[s.difficulty]
+    const wolves = gatePackSize(s.difficulty, total)
     const order = openingSize(Math.max(total, 2), s.difficulty)
     for (const button of buttons) {
       button.disabled = !!pending
@@ -101,8 +102,9 @@ function lobbyView(send: Send, camera: Camera) {
         ' toys · ' +
         (s.difficulty === 'easy'
           ? 'Standard enemies<br>Recommended for new crews'
-          : rule.extraEnemies +
-            ' extra enemies' +
+          : (s.difficulty === 'hard'
+              ? wolves + (wolves === 1 ? ' wolf' : ' wolves') + ' per gate'
+              : 'Wolf at east gate') +
             '<br>Enemies move ' +
             rule.speedPercent +
             '% faster and hit ' +

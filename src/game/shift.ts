@@ -59,7 +59,7 @@ import {
 } from './player.ts'
 import { tune } from './rules.ts'
 import { impact, slapTarget, swing } from './slap.ts'
-import { arrive, Battle, cancelAttacks, northHunter, squareThreats, wildlife } from './combat.ts'
+import { arrive, Battle, cancelAttacks, northRaid, squareThreats, wildlife } from './combat.ts'
 import { Flock } from './crows.ts'
 import {
   detonate,
@@ -455,7 +455,7 @@ export class Shift {
         if (s.phase !== 'working') return
       }
       if (!s.dusk && s.deadline - now <= tune.duskStart) this.dusk()
-      if (s.deadline - now <= tune.duskStart / 2) northHunter(s)
+      if (s.deadline - now <= tune.duskStart / 2) northRaid(s)
     }
     for (const p of online(s)) {
       if (this.coordinator && p.drink) settleDrink(s, p)
