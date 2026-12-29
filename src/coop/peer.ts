@@ -1,4 +1,4 @@
-import { Repo, Presence, isValidDocumentId } from '@automerge/automerge-repo'
+import { Repo, Presence, isValidDocumentId, peerStateKey } from '@automerge/automerge-repo'
 import { MemoryStorageAdapter, SubductionBackend } from '@automerge/automerge-repo-subduction'
 import { WebSocketNetworkAdapter } from '@automerge/automerge-repo-subduction-network-websocket'
 import { Shift } from '../game/shift.ts'
@@ -13,6 +13,7 @@ import { names, readProfile, type Profile } from '../game/profile.ts'
 import { editTuning, hasTuningMaps, prepareTuning, type TuningEdit } from './tuning.ts'
 import { createDoc, type GameDoc, Projection } from './state.ts'
 import { beforeStep, MotionStream, type Motion } from './motion.ts'
+import { validVoice, type VoiceMessage, type VoiceSignal } from './voice.ts'
 import { checkInMs, checkRoom, heldUntil, reservationMs, type RoomCheck } from './reopen.ts'
 
 export type Join = {
@@ -28,6 +29,7 @@ export type Join = {
 export type Command =
   | { type: 'tune'; data: TuningEdit }
   | { type: 'tuningView'; data: TuningView | null }
+  | { type: 'voice'; data: VoiceSignal }
   | { type: 'profile'; data: Profile }
   | { type: 'input'; data: Input }
   | { type: 'press'; data: Action }
@@ -208,8 +210,24 @@ export async function openPeer(
       pending = []
     }
   })
-  handle.on('ephemeral-message', ({ message }) => {
-    const m = message as Motion | SawTime
+  let voice = ''
+  function signal(data: VoiceSignal) {
+    handle.broadcast({ type: 'voice', id, ...data })
+  }
+  handle.on('ephemeral-message', (event) => {
+    const m = event.message as Motion | SawTime | VoiceMessage
+    if (m?.type === 'voice') {
+      if (dropped || !joined || !validVoice(m, voice) || m.id === id) return
+      const peer = presence.getPeerStates().value[peerStateKey(event)]
+      if (
+        peer?.value.id === m.id &&
+        Date.now() - peer.lastSeenAt < timeout &&
+        game.s.players[id]?.connected &&
+        game.s.players[m.id]?.connected
+      )
+        send('voice', m)
+      return
+    }
     if (m?.type === 'sawTime') {
       if (m.to !== id || m.id !== leader || sawClock?.leader !== leader || m.sent !== sawClock.sent)
         return
@@ -296,6 +314,7 @@ export async function openPeer(
     }
     if (clock() - lastHello > 2000) {
       presence.broadcast(loading ? 'loadingId' : 'id', id)
+      if (voice && game.s.players[id]?.connected) signal({ kind: 'hello', session: voice })
       lastHello = clock()
     }
     const peers = Object.values(presence.getPeerStates().value).filter(
@@ -384,6 +403,7 @@ export async function openPeer(
     if (status !== 'connected' && !dropped) {
       reopen = undefined
       commands.length = 0
+      voice = ''
       dropped = true
       if (joined) send('drop')
       else fail('Connection lost while joining')
@@ -544,6 +564,14 @@ export async function openPeer(
         const edit = message.data
         if (joined && game.s.players[id]?.connected && !game.s.trial)
           void handle.change((doc) => editTuning(doc, edit)).catch(fail)
+        return
+      }
+      if (message.type === 'voice') {
+        const data = message.data
+        if (data.kind === 'hello') voice = data.session
+        if (voice !== data.session) return
+        if (data.kind === 'bye') voice = ''
+        if (joined && game.s.players[id]?.connected) signal(data)
         return
       }
       // Stamp each edge on this peer's game clock, before the 30 Hz

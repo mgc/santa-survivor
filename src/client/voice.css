@@ -1,0 +1,167 @@
+#voice {
+  white-space: nowrap;
+}
+#voice.mic-live,
+#room:has(.mic-live) ~ #modal [data-voice-menu] {
+  color: var(--mint);
+  border-color: currentColor;
+  background: #165341;
+}
+#voice.mic-live svg {
+  stroke: currentColor;
+}
+#voice.mic-live .mic-slash,
+#room:has(.mic-live) ~ #modal [data-voice-menu] span:first-child,
+#room:not(:has(.mic-live)) ~ #modal [data-voice-menu] span:last-of-type {
+  display: none;
+}
+#voice.speaking {
+  box-shadow: 0 0 0.5em #a7fbe2ba;
+}
+.speaking .swatch {
+  position: relative;
+  border-color: var(--mint);
+  box-shadow: 0 0 0.35em var(--mint);
+}
+.speaking .swatch::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: 85%;
+  height: 82%;
+  background:
+    linear-gradient(white 0 0) left center / 20% 50%,
+    linear-gradient(white 0 0) center / 20% 100%,
+    linear-gradient(white 0 0) right center / 20% 65%;
+  background-repeat: no-repeat;
+  filter: drop-shadow(0 1px 1px #102831);
+}
+#voice-dialog {
+  width: min(29rem, 95vw);
+  max-height: 94dvh;
+  padding: 0;
+  border: none;
+  background: transparent;
+}
+#voice-dialog::backdrop {
+  background: #04132399;
+}
+#voice-dialog .panel {
+  align-items: stretch;
+  text-align: left;
+}
+#voice-dialog header,
+#voice-dialog footer,
+#voice-dialog label,
+#voice-crew > div {
+  display: flex;
+  gap: 0.55rem;
+  align-items: center;
+  justify-content: space-between;
+}
+#voice-dialog header {
+  border-bottom: 1px solid #f2cd8555;
+  padding-bottom: 0.6rem;
+}
+#voice-title {
+  color: var(--gold);
+  font-size: 1.45rem;
+}
+#voice-dialog button {
+  float: none;
+  padding-block: 0.48em;
+  font-weight: 600;
+}
+#voice-modes {
+  display: grid;
+  grid-template-columns: 1fr 1.26fr 1fr;
+  gap: 0.42rem;
+}
+#voice-modes button {
+  padding-inline: 0.25em;
+}
+#voice-status:not(.negative) {
+  color: var(--mint);
+}
+#voice-settings {
+  display: grid;
+  gap: 0.7rem;
+}
+#voice-volume {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  accent-color: var(--mint);
+}
+#voice-crew {
+  max-height: 31dvh;
+  overflow-y: auto;
+  display: grid;
+  gap: 0.24rem;
+}
+#voice-crew:empty {
+  display: none;
+}
+#voice-crew > div {
+  background: #0a1f2b99;
+  border-radius: 0.3rem;
+  padding: 0.32rem 0.5rem;
+}
+#voice-crew strong {
+  text-overflow: ellipsis;
+  overflow: hidden;
+  white-space: nowrap;
+}
+#voice-crew small {
+  margin-left: auto;
+  font-size: max(11px, 0.7rem);
+}
+#voice-crew button {
+  min-width: 5em;
+}
+#voice-leave {
+  color: var(--ember);
+  margin-left: auto;
+}
+.voice-privacy {
+  border-top: 1px solid #f2cd8555;
+  padding-top: 0.65rem;
+  font-size: max(11px, 0.69rem);
+}
+@media (max-width: 850px) {
+  #voice kbd,
+  #lobby:not([hidden]) ~ #room #enable-sound span {
+    display: none;
+  }
+}
+@media (max-width: 690px) {
+  #voice span,
+  #lobby:not([hidden]) ~ #room #new-room span {
+    display: none;
+  }
+}
+@media (max-width: 390px) {
+  #lobby:not([hidden]) ~ #room {
+    gap: 0.18rem;
+  }
+  #lobby:not([hidden]) ~ #room button {
+    min-width: 2.1rem;
+    padding-inline: 0.32rem;
+  }
+  #voice-dialog .panel {
+    padding: 1rem;
+  }
+}
+@media (max-width: 430px) {
+  #lobby:not([hidden]) ~ #room #invite span {
+    display: none;
+  }
+  #lobby:not([hidden]) .wordmark {
+    padding-inline: 0.6rem 0.3rem;
+    gap: 0.15em;
+  }
+  #lobby:not([hidden]) .wordmark small {
+    letter-spacing: 0.09em;
+  }
+}

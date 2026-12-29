@@ -585,7 +585,7 @@ function controls(s: World) {
   const settings =
     '<button data-sound>' +
     icon(muted() ? 'muted' : 'audio') +
-    (muted() ? ' Turn sound on' : ' Mute all') +
+    (muted() ? ' Turn sound on' : ' Mute sound') +
     '</button> <button data-music>' +
     (musicMuted() ? 'Enable music' : 'Mute music') +
     '</button> <button data-fullscreen aria-keyshortcuts="L"' +
@@ -646,8 +646,8 @@ function controls(s: World) {
     row('X', 'Close a menu or drop what you’re holding') +
     row('M', 'Map, orders and stock') +
     row('J', 'Toggle the next-step guide') +
-    row('N', 'Toggle all sound') +
-    row('K', 'Toggle music') +
+    row('N/K', 'Mute all sound with N or just music with K') +
+    row('Y/T', 'Y opens voice. Hold T to talk or tap to mute.') +
     settings +
     '<h3>Day one</h3><p class="small">Make an axe at the Workbench with 2 sticks and 1 stone. Chop oaks for logs or small trees for sticks. Trade 4 sticks for 1 wood. ' +
     `Cook in the cabin. Eat with ${keyName('E')}. Sleep early in the blue bed.</p></section>` +
@@ -767,6 +767,10 @@ export function menus(
     }
     if ('invite' in d) {
       el('#invite').click()
+      return
+    }
+    if ('voiceMenu' in d) {
+      el('#voice').click()
       return
     }
     if ('newRoom' in d) {
@@ -903,6 +907,9 @@ export function menus(
         team +
         '</div><div>' +
         (page === 'help' && !s.drill ? '<button data-new-room>New Room</button>' : '') +
+        (el('#voice').hidden
+          ? ''
+          : '<button data-voice-menu aria-keyshortcuts="Y"><span>Voice</span><span>Mic on</span> <kbd>Y</kbd></button>') +
         '<button data-invite>Invite <kbd>I</kbd></button>' +
         (page !== 'orders' && !s.drill && live(s)
           ? '<button data-open="orders">Map & ' +

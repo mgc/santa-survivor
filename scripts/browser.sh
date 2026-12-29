@@ -16,7 +16,7 @@ case "$suite" in
   tuning|calendar|kitchen|lobby|elf-editor|mouse|numpad|day-one|details|mill-sound|workshop|folding|aftermath|hud|dream|sky|wolves|practice|crows|woodcutters|nightfall|felling|trees|relocate|feedback|yard-items|stains|powder|ice|fen|invite|rooms|krampus) runner=tests/$suite.mjs ;;
   latency) runner=tests/latency.mjs ;;
   big-present|carcasses|cannon|fountain|saw|redwoods|fen-sightlines) runner=tests/$suite.mjs ;;
-  recorder) runner=tests/recorder.mjs ;;
+  voice|recorder) runner=tests/$suite.mjs ;;
   horse|tow|quality|clearing) runner=tests/$suite.mjs ;;
   gamepad) runner=tests/gamepad.mjs ;;
 esac

@@ -906,7 +906,11 @@ function machine(s: World, p: Elf, now: number, atTable: boolean, q?: Target) {
 
 const markedGear = new Set<string>([...tools, ...weapons])
 
-export function dayView(camera: ChaseCamera, paper: { readonly current: Finish }) {
+export function dayView(
+  camera: ChaseCamera,
+  paper: { readonly current: Finish },
+  speaking: ReadonlySet<string>,
+) {
   const order = el('#order'),
     timer = el('#clock'),
     belt = el('#belt'),
@@ -965,6 +969,7 @@ export function dayView(camera: ChaseCamera, paper: { readonly current: Finish }
     return !node.hidden
   }
   function teammate(p: Elf, q: Elf, stacked: boolean, cls: string, s: World) {
+    if (speaking.has(q.id)) cls += ' speaking'
     const now = s.now
     const d = dist(p, q)
     const cold = freezing(s, q.id)

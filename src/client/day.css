@@ -449,6 +449,11 @@ main:has(#lobby[aria-busy][hidden]) #loading {
 #lobby:not([hidden]) ~ #room #low-graphics {
   position: absolute;
 }
+@media (min-width: 591px) {
+  #lobby:has(~ #room #low-graphics:not([hidden])) .panel {
+    max-height: calc(100% - 6.4rem);
+  }
+}
 @media (max-width: 1140px) {
   #room:not(.dream) #low-graphics {
     position: absolute;

@@ -1,10 +1,12 @@
 import type { World } from '../game/world.ts'
 import type { RoomCheck } from './reopen.ts'
+import type { VoiceMessage } from './voice.ts'
 import { packageUrl } from '../client/host.ts'
 import { readSnapshot } from './snapshot.ts'
 import { savedElf } from '../client/wardrobe.ts'
 
 type Events = {
+  voice: (message: VoiceMessage) => void
   waiting: (check: RoomCheck) => void
   snap: (s: World) => void
   blocked: (reason: string) => void
@@ -66,7 +68,8 @@ export class Session {
         } else if (type === 'snap') {
           previous = readSnapshot(data, previous)
           this.handlers.snap?.(previous)
-        } else if (type === 'blocked') this.handlers.blocked?.(data)
+        } else if (type === 'voice') this.handlers.voice?.(data)
+        else if (type === 'blocked') this.handlers.blocked?.(data)
         else if (type === 'drop') this.handlers.drop?.()
         else if (type === 'reconnect') this.handlers.reconnect?.()
       }
