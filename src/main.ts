@@ -795,7 +795,9 @@ function snapshot(s: World) {
     else {
       drag = false
       releaseMouse()
-      follow.reset(me)
+      const startingShift =
+        prev?.phase === 'waiting' && !!prev.players[me.id] && s.phase === 'working'
+      follow.reset(me, startingShift)
       follow.resize(innerWidth, innerHeight)
     }
     anticipation = new Anticipation()
@@ -867,13 +869,13 @@ function frame(time: number) {
     }
   }
   const people = lifts.update(prediction.advance(control(), dt), dt, now)
-  if (s.phase === 'waiting') people[0] = follow.lobbySeat(people[0], dt, reducedMotion.matches)
   const local = (people[0] = anticipation.show(people[0], now))
+  const focus = s.phase === 'waiting' ? follow.lobbyFocus(local, dt, reducedMotion.matches) : local
   if (local.hand?.kind === 'bow') local.angle = bowAngle()
   const view = prediction.drivingView(s)
   if (!ended(s))
     follow.update(
-      people[0],
+      focus,
       dt,
       people,
       s.phase === 'siege' ? s.enemies.find((e) => e.kind === 'santa') : undefined,
@@ -916,7 +918,10 @@ function frame(time: number) {
   hud.update(s, local, people.slice(1), now, time, preview)
   updateHorseNaming(s, local.id)
   if (s.drill) drill(s, local, now)
-  const active = art.update(view, people, now, dt, camera, hud.guide)
+  // The preview is a camera reference only. Let the first puff bloom
+  // near the middle of the screen, clear of the letter and roster.
+  const emptyLobby = !!preview || (focus !== local && dist(focus, local) > 0.65)
+  const active = art.update(view, people, now, dt, camera, hud.guide, emptyLobby)
   if (active) art.render(active, camera)
   // Reveal the yard behind the controls after its first complete frame.
   if (canvas.hidden) {

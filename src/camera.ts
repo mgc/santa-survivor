@@ -67,14 +67,21 @@ export class Follow {
   private logging = 0
   private placing = 0
   private holdKit = 0
-  reset(p: Vec & Partial<Elf>) {
+  reset(p: Vec & Partial<Elf>, startingShift = false) {
     this.anchor.set(p.x, elevation(p.x, p.z) + (p.y ?? 0), p.z)
-    this.yaw = p.yaw ?? 0
-    this.pitch = defaultPitch
-    this.boom = 1
+    // Keep a player's chosen angle once the camera has reached their
+    // seat. A quick start during the approach still needs the spawn view.
+    if (!startingShift || this.entrance) {
+      this.yaw = p.yaw ?? 0
+      this.pitch = defaultPitch
+      this.boom = 1
+    }
     this.reach = 7.02
     this.archery = this.tension = 0
-    this.gathering = undefined
+    // Start the shift with the same framing as the last lobby frame.
+    // The normal chase camera can follow movement immediately.
+    if (!startingShift) this.pull = 0
+    this.gathering = startingShift ? this.pull : undefined
     this.entrance = undefined
     this.counter = this.table = 0
     this.hauling = this.crosswise = 0
@@ -88,13 +95,14 @@ export class Follow {
     )
     this.camera.updateProjectionMatrix()
   }
-  // The preview stands in the first seat. Carry the lens and the drawn
-  // portrait together to the assigned seat, including any turn by the player.
+  // If the empty yard was already on screen, ease the camera over to
+  // the player's spawn. Otherwise open there on the very first frame.
   joinLobby({ x, z, face }: Elf) {
-    this.entrance = { x, z, face, age: 0, progress: 0 }
+    const age = this.gathering === undefined ? Infinity : 0
+    this.entrance = { x, z, face, age, progress: 0 }
     this.gathering = this.pull = 0
   }
-  lobbySeat(me: Elf, dt: number, reducedMotion: boolean) {
+  lobbyFocus(me: Elf, dt: number, reducedMotion: boolean) {
     if (reducedMotion) this.gathering = undefined
     const from = this.entrance
     if (!from) return me
@@ -105,13 +113,12 @@ export class Follow {
     from.progress = t
     const x = MathUtils.lerp(from.x, me.x, t)
     const z = MathUtils.lerp(from.z, me.z, t)
-    // The ordinary chase spring would let the elf slide ahead of the lens.
     this.anchor.set(x, elevation(x, z) + me.y, z)
     if (t === 1) {
       this.entrance = undefined
       return me
     }
-    return { ...me, x, z, face: from.face + turn * t }
+    return { ...me, x, z }
   }
   // Ease both ends of a join or departure. One elf gets the original view.
   private lobbyPull(count: number, dt: number) {
@@ -120,7 +127,7 @@ export class Follow {
     if (this.gathering === undefined) this.gathering = this.pull = target
     // Integrate both stages together. Stepping the second from the end of
     // the first makes the first frame lurch twice as far at low frame rates.
-    const step = dt * 6.7
+    const step = dt * 4.5
     const decay = Math.exp(-step)
     const offset = this.gathering - target
     this.pull = target + (this.pull - target + step * offset) * decay
@@ -373,7 +380,8 @@ export class Follow {
     const dx = -Math.sin(yaw + arc),
       dz = Math.cos(yaw + arc)
     // Lift with the pullback so the low sun and roofline stay in frame.
-    const pull = state?.phase === 'waiting' ? this.lobbyPull(people.length, dt) : 0
+    const waiting = state?.phase === 'waiting'
+    const pull = waiting || this.pull > 0 ? this.lobbyPull(waiting ? people.length : 1, dt) : 0
     const reach = MathUtils.lerp(
       this.reach + pull - this.logging * 1.29,
       4.85 - 1.15 * this.tension,

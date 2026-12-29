@@ -92,12 +92,16 @@ export function arrivalMagic(scene: T.Scene) {
       if (seat.id !== p.id) {
         seat.id = p.id
         // A shift already underway must not replay the whole crew's entry.
-        const arrive = waiting ? p !== actors[0] || p.i !== 0 : started && !indoors(p)
+        const arrive = waiting || (started && !indoors(p))
         seat.age = arrive ? -delay : Infinity
-        if (arrive && waiting) delay += 0.09
-        seat.x = p.x
+        // Give the player a moment to recognise their own costume in
+        // the center before the rest of the crew appears around them.
+        if (waiting) delay += p === actors[0] ? 0.28 : 0.09
+        // Fix the puff to the snow at arrival. In the portrait it blooms
+        // just in front of the costume, even as the lens pulls back.
+        seat.x = p.x + (waiting ? 0.45 * Math.sin(p.face) : 0)
         seat.y = elevation(p.x, p.z) + p.y
-        seat.z = p.z
+        seat.z = p.z - (waiting ? 0.45 * Math.cos(p.face) : 0)
       }
       if (reducedMotion) seat.age = Infinity
       if (seat.age >= lifetime) continue
@@ -105,11 +109,6 @@ export function arrivalMagic(scene: T.Scene) {
       seat.age += dt
       if (seat.age < revealAt) revealing = true
       if (seat.age <= 0) continue
-      // In the portrait the puff travels with the camera. In play the elf
-      // can immediately run out of it, leaving the magic at their feet.
-      const x = waiting ? p.x + 0.45 * Math.sin(p.face) : seat.x
-      const y = waiting ? elevation(p.x, p.z) : seat.y
-      const z = waiting ? p.z - 0.45 * Math.cos(p.face) : seat.z
       for (const [i, bit] of particles.entries()) {
         const t = seat.age / bit.life
         if (t >= 1) continue
@@ -122,9 +121,9 @@ export function arrivalMagic(scene: T.Scene) {
         const alpha = smooth(t, 0, 0.13) * (1 - smooth(t, star ? 0.54 : 0.24, 1))
         origins.setXYZW(
           n,
-          x + radius * Math.cos(arc),
-          y + bit.height + lift,
-          z + radius * Math.sin(arc),
+          seat.x + radius * Math.cos(arc),
+          seat.y + bit.height + lift,
+          seat.z + radius * Math.sin(arc),
           bit.size * bloom * pulse,
         )
         colors.setXYZW(n++, bit.seed, t, alpha * (star ? 1 : waiting ? 0.94 : 0.5), Number(star))
@@ -133,9 +132,6 @@ export function arrivalMagic(scene: T.Scene) {
     started = true
     if (n || mesh.visible) show(n)
     if (!waiting || !revealing) return actors
-    // Swap the red preview for the assigned costume inside the cloud.
-    // Draw the other portraits as their individual puffs reach full size.
-    if (seats[actors[0].i].age < revealAt) return [{ ...actors[0], i: 0 }]
     return actors.filter((p) => seats[p.i].age >= revealAt)
   }
   return { reset, update }

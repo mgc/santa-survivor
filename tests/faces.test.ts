@@ -119,10 +119,20 @@ test('Join and leave ease the original camera back and up, then return it to the
       count = n
     }
     assert.deepEqual(c.matrixWorld, solo.camera.matrixWorld)
-    // The round may start halfway through a pullback.
+    // The round may start halfway through a pullback. Keep the same
+    // first frame, then ease back to the ordinary chase distance.
     for (let i = 0; i < hz / 3; i++) at(6)
     assert(c.position.y > solo.camera.position.y)
-    follow.update(me, 1 / hz, players, undefined, { ...s, phase: 'working' })
+    const last = c.matrixWorld.clone()
+    follow.reset(me, true)
+    const playing = { ...s, phase: 'working' as const }
+    follow.update(me, 0, players, undefined, playing)
+    assert.deepEqual(c.matrixWorld, last)
+    for (let i = 0; i < hz * 3; i++) {
+      const before = c.position.distanceTo(solo.camera.position)
+      follow.update(me, 1 / hz, players, undefined, playing)
+      assert(c.position.distanceTo(solo.camera.position) <= before)
+    }
     assert.deepEqual(c.matrixWorld, solo.camera.matrixWorld)
   }
 })

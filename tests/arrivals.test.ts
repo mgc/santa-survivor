@@ -17,7 +17,7 @@ function lens(me: Elf) {
   return view
 }
 
-test('Every assigned seat starts at the preview lens and keeps the local face centered through the pan', () => {
+test('Only the camera travels over the snow, and each player stays at their own starting position', () => {
   const s = newWorld()
   const preview = newElf(0, 'preview')
   for (const hz of [30, 60, 120])
@@ -31,24 +31,40 @@ test('Every assigned seat starts at the preview lens and keeps the local face ce
       const start = camera.matrixWorld.clone()
       const goal = lens(me)
       goal.update(me, 1 / hz, crew, undefined, s)
+      const places: string[] = []
+      const footprints = new Map<string, { x: number; z: number }>()
       view.joinLobby(preview)
-      for (let frame = 0; frame <= hz * 2.5; frame++) {
+      for (let frame = 0; frame <= hz * 3; frame++) {
         const dt = frame ? 1 / hz : 0
         const before = camera.position.clone()
-        const pose = view.lobbySeat(me, dt, false)
-        view.update(pose, dt, [pose, ...crew.slice(1)], undefined, s)
+        const focus = view.lobbyFocus(me, dt, false)
+        view.update(focus, dt, crew, undefined, s)
+        const actors = lobbyPortrait(crew, camera.position, places)
+        assert.equal(actors[0].i, seat)
+        assert.equal(dist(actors[0], me), 0)
+        for (const { id, x, z } of actors) {
+          if (!frame) footprints.set(id, { x, z })
+          else assert.deepEqual({ x, z }, footprints.get(id))
+        }
         if (!frame) assert.deepEqual(camera.matrixWorld, start)
         if (frame === 1) assert(before.distanceTo(camera.position) < 0.1)
         assert(before.distanceTo(camera.position) < 18 / hz)
-        const face = new Vector3(pose.x, elevation(pose.x, pose.z) + 1.43, pose.z).project(camera)
-        assert(Math.abs(face.x) < 0.04)
         if (frame === hz / 2 && seat) {
-          assert(dist(pose, me) > 0.1)
-          assert(dist(pose, preview) > 0.1)
+          assert(dist(focus, me) > 0.1)
+          assert(dist(focus, preview) > 0.1)
+        }
+        if (frame >= hz) {
+          const face = new Vector3(me.x, elevation(me.x, me.z) + 1.43, me.z).project(camera)
+          assert(Math.abs(face.x) < 0.04)
         }
       }
       assert(camera.position.distanceTo(goal.camera.position) < 1e-8)
       assert(Math.abs(diff(view.yaw, me.yaw)) < 1e-8)
+      const last = camera.position.clone()
+      view.reset(me, true)
+      view.update(me, 0, crew, undefined, { ...s, phase: 'working' })
+      assert(last.distanceTo(camera.position) < 1e-8)
+      assert.equal(dist(view.anchor, me), 0)
       assert.deepEqual(crew, original)
     }
 })
@@ -59,12 +75,13 @@ test('A join interrupted by departures follows the same camera path at 15, 30, 6
   const crew = spawn.map((_, i) => newElf((i + 3) % spawn.length))
   function sample(hz: number) {
     const view = lens(preview)
+    view.update(preview, 1 / hz, [preview], undefined, s)
     view.joinLobby(preview)
     const points: Vector3[] = []
     for (const count of [6, 3, 4, 5, 2, 1]) {
       const team = crew.slice(0, count)
       for (let i = 0; i < hz / 5; i++) {
-        const me = view.lobbySeat(crew[0], 1 / hz, false)
+        const me = view.lobbyFocus(crew[0], 1 / hz, false)
         view.update(me, 1 / hz, team, undefined, s)
       }
       points.push(view.camera.position.clone())
@@ -76,7 +93,7 @@ test('A join interrupted by departures follows the same camera path at 15, 30, 6
     for (const [i, point] of sample(hz).entries()) assert(point.distanceTo(reference[i]) < 1e-8)
 })
 
-test('Admission before the first draw still eases out, accepts dragging and cancels cleanly on ready', () => {
+test('Admission before the first draw opens at the right seat and carries a drag through Ready', () => {
   const preview = newElf(0),
     me = newElf(3)
   const crew = [me, preview, newElf(1)]
@@ -85,25 +102,36 @@ test('Admission before the first draw still eases out, accepts dragging and canc
   view.pitch = 0.43
   view.yaw += 0.26
   view.joinLobby(preview)
-  const first = view.lobbySeat(me, 0, false)
+  const first = view.lobbyFocus(me, 0, false)
+  assert.equal(first, me)
   view.update(first, 0, crew, undefined, s)
-  assert(Math.abs(dist(view.camera.position, preview) - view.reach * Math.cos(view.pitch)) < 1e-8)
+  assert(Math.abs(dist(view.camera.position, me) - view.reach * Math.cos(view.pitch)) < 1e-8)
   for (let i = 0; i < 60; i++) {
     if (i === 16) view.yaw -= 0.12
-    view.lobbySeat(me, 1 / 60, false)
+    view.update(view.lobbyFocus(me, 1 / 60, false), 1 / 60, crew, undefined, s)
   }
   assert.equal(view.pitch, 0.43)
   assert(Math.abs(diff(view.yaw, me.yaw + 0.14)) < 1e-8)
+  const framed = view.camera.matrixWorld.clone()
+  view.reset(me, true)
+  view.update(me, 0, crew, undefined, { ...s, phase: 'working' })
+  assert.deepEqual(view.camera.matrixWorld, framed)
+  assert.equal(view.lobbyFocus(me, 0, false), me)
+  assert.equal(dist(view.anchor, me), 0)
+  view.reset(preview)
+  view.update(preview, 0, [preview], undefined, s)
   view.joinLobby(preview)
-  view.lobbySeat(me, 0.04, false)
-  view.reset(me)
-  assert.equal(view.lobbySeat(me, 0, false), me)
+  assert.notEqual(view.lobbyFocus(me, 0.04, false), me)
+  view.reset(me, true)
+  assert.equal(view.lobbyFocus(me, 0, false), me)
+  assert.equal(view.yaw, me.yaw)
+  assert.equal(dist(view.anchor, me), 0)
   const direct = lens(me)
   direct.update(me, 0, crew, undefined, s)
   view.reset(preview)
+  view.update(preview, 0, [preview], undefined, s)
   view.joinLobby(preview)
-  assert.equal(view.lobbySeat(me, 0, true), me)
-  view.update(me, 0, crew, undefined, s)
+  view.update(view.lobbyFocus(me, 0, true), 0, crew, undefined, s)
   assert(view.camera.position.distanceTo(direct.camera.position) < 1e-8)
 })
 
@@ -131,20 +159,58 @@ function stage() {
   const magic = arrivalMagic(scene)
   const cloud = scene.children[0] as Mesh<InstancedBufferGeometry>
   const s = newWorld()
+  const places: string[] = []
   function draw(people: Elf[], dt: number, reduce = false) {
     s.players = Object.fromEntries(people.map((p) => [p.id, p]))
-    const cast = s.phase === 'waiting' ? lobbyPortrait(people, { x: 2, z: 23 }) : people
+    const cast = s.phase === 'waiting' ? lobbyPortrait(people, { x: 2, z: 23 }, places) : people
     return magic.update(s, cast, dt, reduce)
   }
   return { s, draw, cloud, magic }
 }
+
+test('From a guest seat, Red can leave and reappear without moving or hiding the crew', () => {
+  const { draw, cloud } = stage()
+  const red = newElf(0)
+  const others = [newElf(2), newElf(1)]
+  const crew = [...others, red]
+  const full = draw(crew, 2)
+  assert.equal(dist(full[0], others[0]), 0)
+  const remaining = full.filter((p) => p.id !== red.id)
+  assert.deepEqual(draw(others, 0.02), remaining)
+  assert(!cloud.visible)
+  assert.deepEqual(draw(crew, 0.02), remaining)
+  assert(cloud.visible)
+  assert.deepEqual(draw(crew, 0.2), full)
+  const newcomer = newElf(0, 'visitor')
+  assert.deepEqual(draw([...others, newcomer], 0.04), remaining)
+  assert.deepEqual(
+    draw([...others, newcomer], 0.2),
+    full.map((p) => (p.i === 0 ? { ...p, id: newcomer.id } : p)),
+  )
+})
+
+test('A room without Red keeps its first elf in place when Red joins later', () => {
+  const { draw, cloud } = stage()
+  const blue = newElf(1)
+  const red = newElf(0)
+  assert.deepEqual(draw([blue], 0), [])
+  const [first] = draw([blue], 2)
+  assert.equal(first.i, blue.i)
+  assert.equal(dist(first, blue), 0)
+  assert.deepEqual(draw([blue, red], 0.02), [first])
+  assert(cloud.visible)
+  const [existing, arrival] = draw([blue, red], 0.2)
+  assert.deepEqual(existing, first)
+  assert.equal(arrival.i, red.i)
+  assert(dist(arrival, existing) > 1)
+})
 
 test('Only a new or returning companion gets a puff at their portrait, independent of room time', () => {
   const { s, draw, cloud } = stage()
   const host = newElf(0),
     guest = newElf(1)
   const crew = [host, guest]
-  draw([host], 0.05)
+  draw([host], 2)
   assert(!cloud.visible)
   assert.equal(draw(crew, 0.05).length, 1)
   assert(cloud.visible)
@@ -173,13 +239,13 @@ test('A full crew appears in sequence with no duplicate costumes, and reduced mo
   for (let i = 0; i < 100; i++) {
     const actors = draw(crew, 0.02)
     const seats = actors.map((p) => p.i)
-    if (!i) assert.deepEqual(seats, [0])
-    if (i > 8) assert.equal(seats[0], 5)
+    if (!i) assert.deepEqual(seats, [])
+    if (seats.length) assert.equal(seats[0], crew[0].i)
     assert.equal(seats.length, new Set(seats).size)
     assert(cloud.geometry.instanceCount <= cloud.geometry.getAttribute('origin').count)
     sizes.add(seats.length)
   }
-  assert.deepEqual([...sizes], [1, 2, 3, 4, 5, 6])
+  assert.deepEqual([...sizes], [0, 1, 2, 3, 4, 5, 6])
   assert(!cloud.visible)
   assert.deepEqual(crew, original)
   magic.reset()
