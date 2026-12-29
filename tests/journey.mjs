@@ -22,12 +22,14 @@ import {
   menu,
 } from './driver.mjs'
 import { logPatch, timberTarget } from '../src/game/timber.ts'
-import { free, clear } from '../src/game/movement.ts'
+import { free, clear, crossesBox } from '../src/game/movement.ts'
 import { pathTo } from '../src/game/navigation.ts'
 import { forward } from '../src/game/geometry.ts'
-import { patches, mill, chest, bench, tree, wrap } from '../src/game/yard.ts'
+import { patches, creekBanks, mill, chest, bench, tree, wrap } from '../src/game/yard.ts'
 
 const letters = ['w', 'wd', 'd', 'ds', 's', 'sa', 'a', 'aw']
+// The shortcut to Holly Hollow crosses breakable ice. Take the bridge.
+const crossesCreek = (a, b, r) => creekBanks.some((o) => crossesBox(a, b, o, r))
 export async function walkTo(a, goal, tol = 0.37, turn = true) {
   const begin = Date.now()
   let path = [],
@@ -36,7 +38,7 @@ export async function walkTo(a, goal, tol = 0.37, turn = true) {
     updated = 0,
     stuck = 0
   const timeout = begin + Math.max(14000, dist(a.p, goal) * 780 + 6000)
-  const freeLine = (v, r) => clear(a.p, v, undefined, a.s, undefined, r)
+  const freeLine = (v, r) => !crossesCreek(a.p, v, r) && clear(a.p, v, undefined, a.s, undefined, r)
   try {
     while (dist(a.p, goal) > tol) {
       if (!a.p.hp) throw Error(a.p.name + ' down on the trail')
@@ -66,7 +68,7 @@ export async function walkTo(a, goal, tol = 0.37, turn = true) {
         lastMove = Date.now()
       }
       if (!path.length) {
-        path = freeLine(goal, 0.429) ? [goal] : [...pathTo(a.p, goal, 0.582), goal]
+        path = freeLine(goal, 0.429) ? [goal] : [...pathTo(a.p, goal, 0.582, crossesCreek), goal]
         updated = 0
       }
       if (Date.now() > updated) {
@@ -97,8 +99,10 @@ export async function walkTo(a, goal, tol = 0.37, turn = true) {
 
 export async function arrive(a, kind) {
   const pos = { mill, wrap, bench, chest, tree }[kind]
-  for (const dx of [0, 0.65, -0.65]) {
-    await walkTo(a, { x: pos.x + dx, z: pos.z + (kind === 'tree' ? 2.31 : 1.89) }, 0.344, false)
+  // Wolf drops can cover the usual position in front of the chute.
+  for (const dx of [0, 0.65, -0.65, 1.95, -1.95]) {
+    const dz = kind === 'tree' ? 2.31 : Math.abs(dx) > 1 ? 0.86 : 1.89
+    await walkTo(a, { x: pos.x + dx, z: pos.z + dz }, 0.344, false)
     await face(a, pos)
     if (target(a.p, a.s)?.kind === kind) return
   }
@@ -165,11 +169,7 @@ export async function cutLoad(a, site, n, onGround) {
   if (aim()) await face(a, aim())
 }
 
-export async function collect(a, site, n = site.tool ? tune.capacity : 1) {
-  // On a return trip, approach a section that survives the next cuts.
-  // Walking up to the very tip can strand the player as it shortens.
-  const fall = a.s.timber[site.id]?.fall
-  if (fall?.settled) site = logPatch(site, fall, Math.max(1, a.s.patches[site.id] - n), a.p)
+function pickupSpots(a, site, fall) {
   const spots = Array.from({ length: 20 }, (_, i) => {
     const v = forward((i * Math.PI) / 10)
     return { x: site.x + 1.723 * v.x, z: site.z + 1.723 * v.z }
@@ -184,16 +184,32 @@ export async function collect(a, site, n = site.tool ? tune.capacity : 1) {
       .sort((l, r) => dist(a.p, l) - dist(a.p, r))
     spots.unshift(...beside)
   }
-  let ok = false
+  return spots.slice(0, 6)
+}
+
+export async function collect(a, site, n = site.tool ? tune.capacity : 1) {
+  // Aim for a section that survives the next cuts. If the end fell
+  // through a neighbouring tree, try the base or middle of the log.
+  const fall = a.s.timber[site.id]?.fall
+  let sections = [site]
+  if (fall?.settled) {
+    const end = logPatch(site, fall, Math.max(1, a.s.patches[site.id] - n), a.p)
+    const base = { ...site, x: fall.rest.x, z: fall.rest.z }
+    sections = [end, base, { ...site, x: (base.x + end.x) / 2, z: (base.z + end.z) / 2 }]
+  }
   const previous = a.p.hand?.items?.length ?? 0
-  for (const spot of spots.slice(0, 6)) {
-    await walkTo(a, spot, 0.36)
-    await face(a, timberTarget(a.s, site, a.p) ?? site)
-    const pick = target(a.p, a.s)
-    if (pick?.patch?.id === site.id && !pick.blocked) {
-      ok = true
-      break
+  let ok = false
+  for (const section of sections) {
+    for (const spot of pickupSpots(a, section, fall)) {
+      await walkTo(a, spot, 0.36)
+      await face(a, timberTarget(a.s, site, a.p) ?? site)
+      const pick = target(a.p, a.s)
+      if (pick?.patch?.id === site.id && !pick.blocked) {
+        ok = true
+        break
+      }
     }
+    if (ok) break
   }
   assert(ok, 'no pickup at ' + site.id + ' · ' + JSON.stringify(target(a.p, a.s)))
   if (site.tool) return cutLoad(a, site, n)
