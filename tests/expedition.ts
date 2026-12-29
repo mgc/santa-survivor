@@ -309,6 +309,14 @@ export class Expedition {
       .filter((q) => free(q, 0.48, this.s) && clear(q, site, site.id, this.s))
       .sort((a, b) => dist(a, p) - dist(b, p))
     assert(spots.length, site.id + ' has no reachable pickup')
+    // After a gate fight the nearest approach to a pile can offer wolf
+    // meat. Circle round until E selects the resource we came for.
+    if (!site.tool && !site.high) {
+      const pickup = spots.find(
+        (q) => target({ ...p, ...q, yaw: bearing(q, site) }, this.s)?.patch?.id === site.id,
+      )
+      if (pickup) return pickup
+    }
     return spots[0]
   }
   *patch(id: string, site: Patch): Script {
@@ -705,6 +713,12 @@ export class Expedition {
       }
       this.guards.delete('b')
       if (dist(b, mill) > tune.reach.mill) yield* this.station('b', mill)
+      // A wolf can fall in front of the chute. Step to the other side
+      // of it for the toy instead of taking the meat.
+      for (const dx of [-1.95, 1.95]) {
+        if (!target({ ...b, yaw: bearing(b, mill) }, s)?.drop) break
+        yield* this.go('b', { x: mill.x + dx, z: mill.z + 0.86 }, mill)
+      }
       if (!this.madeAt) this.madeAt = seconds(s.now - s.started)
       yield* this.press('b', 'e', {}, mill)
       const toy = b.hand
