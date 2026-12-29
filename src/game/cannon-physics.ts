@@ -1,4 +1,4 @@
-import { type Cannon, offset, ropeAlong, ropeSide } from './cannon-body.ts'
+import { type CarryRig, offset, ropeAlong, ropeSide } from './cannon-body.ts'
 import { angle, clamp, diff, dist } from './geometry.ts'
 import { onIce } from './ice.ts'
 import { walkingMultiplier } from './movement.ts'
@@ -23,7 +23,7 @@ export type Steering = Pick<Control, 'x' | 'z'> & { at: number }
 // spring pulls their boots back and the bed forward with the same force.
 // Integrate in the snow plane. When the base pivots, carry its stations
 // with it so merely turning a corner never winds up the ropes.
-export function pullRopes(c: Cannon, pads: Map<string, Steering>, s: World) {
+export function pullRopes(c: CarryRig, pads: Map<string, Steering>, s: World) {
   const m = c.motion
   const crew = Object.entries(c.grips).map(([id, { slot }]) => {
     const pull = (m.pulls[id] ??= { x: 0, z: 0, vx: m.vx, vz: m.vz })

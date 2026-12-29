@@ -344,7 +344,9 @@ const benchPlans = {
   wood: { name: 'Wood', family: 'Materials', effect: 'Make one piece of wood for toys or gear.' },
 }
 function bench(s: World, stock: Stock, n: number, family: string) {
-  const owned = benchIds.filter((k) => k === 'wood' || s.owned.includes(k))
+  const owned = benchIds.filter(
+    (k) => k === 'wood' || (s.owned.includes(k) && (k !== 'bigPresent' || s.phase === 'working')),
+  )
   const families = ['All', ...new Set(owned.map((k) => benchPlans[k].family))]
   const tabs =
     owned.length > 4
@@ -398,7 +400,10 @@ function bench(s: World, stock: Stock, n: number, family: string) {
       })
       .join('') +
     '</section><section class="sidebar"><h3>Crafting</h3><p class="small">The bench uses your bundle first, then nearby elves’ bundles, then the chest.</p>' +
-    `<p class="small">If your hands are free after crafting, you take the first item. Pick up the rest beside the bench with ${keyName('E')}.</p>` +
+    `<p class="small">With free hands you take the first piece of gear. Pick up the rest beside the bench with ${keyName('E')}.</p>` +
+    (owned.includes('bigPresent')
+      ? `<h3>Big present</h3><p class="small">Find the red box on the snow outside the bench. Pack with ${keyName('E')}, unpack with ${keyName('R')}. Press ${keyName('E')} together on opposite sides to lift.</p>`
+      : '') +
     '<h3>Tools & weapons</h3><p class="small">Press ' +
     (layout === 'Controller'
       ? 'D-pad ←, ↑ or →'
@@ -511,6 +516,9 @@ function wrapping(s: World, p: Elf, paper: Finish) {
     papers[paper] +
     '</span></h3>' +
     `<p class="small">New paper is selected automatically. Press <kbd>${keyName('E')}</kbd> to wrap. Use <kbd>${keyName('Tab')}</kbd> to change your choice until the next paper upgrade.</p>` +
+    (s.owned.includes('bigPresent')
+      ? `<h3>Big present · 3×</h3><p class="small">Craft a box at the Workbench for 8 sticks. Pack 4 loose toys with ${keyName('E')} and carry it to the fir with a friend.</p>`
+      : '') +
     `<h3>Faster folds</h3><p class="small">Carry scissors in your belt. Aim at the table, then ${layout === 'Controller' ? 'press' : 'click or press'} ${keyName('C')} for each snip. Stay close to collect the parcel.</p><h3>Finish the trip</h3><p class="small">Carry your parcel to the fir. Press ${keyName('E')} to deliver it before the bell.</p></section>`
   )
 }
@@ -566,7 +574,7 @@ function controls() {
       row('Shift', 'Dodge as you move or hop back from rest') +
       row('F', 'Slap together to interrupt an enemy') +
       row('Q', 'Press the left stick to lift, lower or climb down') +
-      row('R', 'Press the right stick to snatch from a carrier') +
+      row('R', 'Press the right stick to snatch or unpack a big present') +
       row('G', 'Push or release a sled. Use E for cargo.') +
       row('V', 'Ride or dismount. Centre the left stick to glide downhill. Pull back to brake.') +
       row('E', 'Grab a side rope or fire from behind. Carry to turn.') +
@@ -605,7 +613,7 @@ function controls() {
       'RMB',
       'Face a foe to block. Tap before impact to parry. With a sled or trap, hold RMB or Z for free look.',
     ) +
-    row('R', 'Snatch from a carrier') +
+    row('R', 'Snatch from a carrier or unpack a big present') +
     row('Q', 'Lift or lower. The top elf picks pinecones with E.') +
     row('E', 'Grab a side rope or fire from behind. Carry to turn.') +
     (numpad

@@ -1,5 +1,5 @@
 import { MathUtils } from 'three'
-import { attached, seatCrew, type Mount } from '../game/cannon-body.ts'
+import { carried, seatCrew, type Mount } from '../game/cannon-body.ts'
 import { diff, dist } from '../game/geometry.ts'
 import { dodging } from '../game/duel.ts'
 import { driver } from '../game/hauling.ts'
@@ -40,6 +40,7 @@ export class Prediction {
   private now = 0
   private runnerLag = 0
   private load?: Mount
+  private boxes = new Map<number, Mount>()
   private horse?: Mount
   private people: Elf[] = []
   constructor(me: Elf) {
@@ -47,7 +48,7 @@ export class Prediction {
   }
 
   sent(input: Input) {
-    if (this.local.sled || this.local.horse || attached(this.world?.cannon, this.local.id)) return
+    if (this.local.sled || this.local.horse || carried(this.world, this.local.id)) return
     this.pending.push(input)
     if (this.pending.length > 18) this.pending.shift()
   }
@@ -58,6 +59,7 @@ export class Prediction {
     this.remotes.clear()
     this.people = []
     this.load = undefined
+    this.boxes.clear()
     this.horse = undefined
     this.world = undefined
   }
@@ -65,7 +67,10 @@ export class Prediction {
   reconcile(me: Elf, s: World) {
     const fresh = !this.world || this.world.round !== s.round
     this.world = s
-    if (fresh) this.load = this.horse = undefined
+    if (fresh) {
+      this.load = this.horse = undefined
+      this.boxes.clear()
+    }
     this.now = s.now
     const others = Object.values(s.players).filter((p) => p.connected && p.id !== me.id)
     for (const id of this.remotes.keys()) if (!s.players[id]?.connected) this.remotes.delete(id)
@@ -80,7 +85,7 @@ export class Prediction {
       this.runnerLag =
         fresh || changedSupport(local, me) ? tick : Math.min(2 * tick, this.runnerLag + tick)
     }
-    if (me.sled || me.horse || me.on || attached(s.cannon, me.id)) {
+    if (me.sled || me.horse || me.on || carried(s, me.id)) {
       // Receive inventory and seating immediately. Move with the carrier
       // at render frequency below, so a fast descent never catches up in jumps.
       smooth(local, me, fresh ? 1 : 0)
@@ -113,7 +118,18 @@ export class Prediction {
     if (this.horse && s.horse)
       s = { ...s, horse: { ...s.horse, motion: { ...s.horse.motion, ...this.horse } } }
     if (this.load && s.cannon)
-      s = { ...s, cannon: { ...s.cannon, motion: { ...s.cannon.motion, ...this.load } } }
+      s = {
+        ...s,
+        cannon: { ...s.cannon, motion: { ...s.cannon.motion, ...this.load } },
+      }
+    if (this.boxes.size) {
+      const presents = { ...s.presents }
+      for (const [id, pose] of this.boxes) {
+        const b = presents[id]
+        if (b) presents[id] = { ...b, motion: { ...b.motion, ...pose } }
+      }
+      s = { ...s, presents }
+    }
     const id = this.local.sled
     if (!id || !live(s)) return s
     const v = s.sleds.find((q) => q.id === id)
@@ -137,7 +153,7 @@ export class Prediction {
     this.runnerLag = Math.max(0, this.runnerLag - dt)
     const walking = 1 - Math.exp(-dt * 19)
     const riding = 1 - Math.exp(-dt * 26) // Same rate as the runners in goods.ts.
-    if (local.sled || local.horse || local.on || attached(s.cannon, local.id)) {
+    if (local.sled || local.horse || local.on || carried(s, local.id)) {
       smooth(local, s.players[local.id], local.sled ? riding : walking)
     }
     if (live(s)) {
@@ -151,19 +167,30 @@ export class Prediction {
     }
     // One interpolated frame drives the bed, rope pivots, boots and camera.
     // Never smooth two ends of a rigid load independently on a sharp turn.
-    const c = s.cannon
-    if (c && Object.keys(c.grips).length) {
-      const m = c.motion
-      const prev = this.load ?? m
+    const follow = (m: Mount, prev = m) => {
       const f = dist(m, prev) > 2 ? 1 : walking
-      this.load = {
+      return {
         x: MathUtils.lerp(prev.x, m.x, f),
         z: MathUtils.lerp(prev.z, m.z, f),
         yaw: prev.yaw + diff(m.yaw, prev.yaw) * f,
       }
-      const view = this.drivingView(s)
-      seatCrew({ ...view, players: Object.fromEntries(this.people.map((p) => [p.id, p])) })
-    } else this.load = undefined
+    }
+    const c = s.cannon
+    this.load = c && Object.keys(c.grips).length ? follow(c.motion, this.load) : undefined
+    for (const id of this.boxes.keys()) if (!s.presents[id]) this.boxes.delete(id)
+    for (const k in s.presents) {
+      const b = s.presents[k]
+      if (Object.keys(b.grips).length) this.boxes.set(b.id, follow(b.motion, this.boxes.get(b.id)))
+      else this.boxes.delete(b.id)
+    }
+    if (this.load || this.boxes.size) {
+      const view = {
+        ...this.drivingView(s),
+        players: Object.fromEntries(this.people.map((p) => [p.id, p])),
+      }
+      if (this.load) seatCrew(view)
+      for (const id of this.boxes.keys()) seatCrew(view, view.presents[id])
+    }
     if (s.horse) {
       const m = s.horse.motion
       const prev = this.horse ?? m

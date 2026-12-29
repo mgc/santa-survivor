@@ -1,5 +1,6 @@
+import { presentRing } from '../game/big-present.ts'
 import { capacity } from '../game/player.ts'
-import { attached } from '../game/cannon-body.ts'
+import { carried, presentCapacity } from '../game/cannon-body.ts'
 import { indoors, porchDoor } from '../game/interior.ts'
 import { timberTarget } from '../game/timber.ts'
 import { keyName } from './keys.ts'
@@ -49,6 +50,7 @@ export type Guide = Vec & {
   playerId?: string
   tool?: 'axe' | 'pickaxe'
   high?: number
+  radius?: number
 }
 const mark = (pos: Vec, icon: Icon, label: string, tip = ''): Guide => ({
   x: pos.x,
@@ -451,7 +453,14 @@ export function guidance(
     if (site) return site
   }
   if (dismissed || p.hand?.kind === 'barrel') return
-  if (attached(s.cannon, p.id) && !pinned) return
+  const load = carried(s, p.id)
+  if (load && 'toys' in load && load.toys.length === presentCapacity && load.liftedAt !== null)
+    return {
+      ...places.tree,
+      radius: presentRing,
+      tip: 'Carry the big present under the tree for 3× points.',
+    }
+  if (load && !pinned) return
   const available = !p.hand || canStow(p.hand)
   const ready = s.mill.output.at(0)
   const arriving = !ready && emerging(s)
@@ -480,10 +489,27 @@ export function guidance(
   if (!learning(s) && !requested) return
   // Do not ask an armed elf to stow their axe while a wolf is biting.
   if (fighting) return
-  if (isToy(p.hand))
-    return p.hand.wrap
-      ? { ...places.tree, tip: 'Put the present under the tree.' }
-      : { ...places.wrap, tip: 'Take the toy to the wrapping table.' }
+  if (isToy(p.hand) && p.hand.wrap)
+    return { ...places.tree, tip: 'Put the present under the tree.' }
+  if (!p.hand || isToy(p.hand)) {
+    const box = Object.values(s.presents)
+      .filter((b) =>
+        p.hand
+          ? b.toys.length < presentCapacity && !Object.keys(b.grips).length
+          : b.toys.length === presentCapacity && b.liftedAt === null,
+      )
+      .sort((a, b) => dist(a.motion, p) - dist(b.motion, p))[0]
+    if (box)
+      return mark(
+        box.motion,
+        'bigPresent',
+        'Big present · ' + box.toys.length + '/' + presentCapacity,
+        p.hand
+          ? 'Pack the toy in the big present with E.'
+          : 'Lift together with E on opposite sides.',
+      )
+  }
+  if (isToy(p.hand)) return { ...places.wrap, tip: 'Take the toy to the wrapping table.' }
   if (s.fold?.owner === p.id && !s.fold.toy.wrap) return
   if (s.fold?.toy.wrap && available) return { ...places.wrap, tip: 'Take the wrapped parcel.' }
   if (p.hand?.kind === 'bundle' && (ready || arriving))

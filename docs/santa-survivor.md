@@ -177,9 +177,17 @@ Treat the preview as an upper bound on new work. Available ingredients, already 
 
 ### The courtyard tree
 
-Only a **wrapped parcel deliberately delivered with E before the bell** counts. Show the match before accepting it. A loose toy stays in hand with a reminder to wrap it. Dropping a parcel under the tree leaves it on the snow. The fir’s branches stay in place as elves approach.
+For a single gift, press **E** with a wrapped parcel before the bell. The prompt shows which order it will fill. A loose toy stays in hand with a reminder to wrap it. Dropping a parcel under the tree leaves it on the snow. The fir’s branches stay in place as elves approach.
 
 Lights climb the fir with progress. On days 1–4 the star lights for today’s target, even if older work remains. On Christmas Eve it waits for every obligation. The star leaves the clock, dangers and ability to work unchanged.
+
+### Big presents
+
+Unlock **Big present** for **6 points** on the Wrapping branch. At the Workbench spend **8 sticks** to make one. Look for the open red box on the snow outside. Bring a loose toy and press **E** to pack it. With empty hands, **R** takes the last toy back out. The lid closes when all four toys are inside.
+
+Two empty-handed elves stand at opposite handles and press **E** within a second of each other. Both are needed even with a strength boost. Pull together and steer as you would with the cannon. Either elf can press **E** or **X** to put the box down. You can move a partly filled box, and unfinished boxes keep their location and contents overnight.
+
+Carry a full box most of the way inside the fir’s delivery circle before the bell. The box drops automatically onto the snow just outside the ring of smaller presents. All four toys count immediately, one per matching slot. Their points triple when the square is clear at collection. Four wooden toys are worth **12 points** in total, or **15** if one is an extra. A packed robot is worth **6** and a console **9** before extra credit. The bell sets down any undelivered boxes so both carriers can fight.
 
 ### Matching and catch-up
 
@@ -242,6 +250,7 @@ The bell freezes the result before the first box opens. The shipment reveal sepa
 | Deliver a game console | +2 on the day delivered |
 | Deliver an extra wrapped gift | +1 on the day delivered |
 | Deliver a gift in Fancy paper or Ribbon | +1 on the day delivered |
+| Deliver a full big present | Two more copies of each packed toy’s production point, robot or console bonus and any extra point, even for toys made earlier |
 
 A ribbon-wrapped extra console earns four delivery points. This includes two for the console, one for the ribbon and one for the extra. A stored toy earns its production point once. Wrapping, carrying, normal order credit and Workbench gear add no base points. Four toys made on day two, one extra delivered and two quality finishes earn **4 + 1 + 2 = 7**. The team adds seven to both its run score and spendable bank. Only the bank changes when spending.
 
@@ -262,12 +271,14 @@ Follow the lines from the center of the snowflake. Each node opens the next choi
 | Branch | Design and point price | Requirement and effect |
 |---|---|---|
 | Wrapping | Fancy paper 4 · Ribbon 5 · Gift bag 3 | Each branches from Basic paper. See [fold times and bonuses](#wrapping-paper-station). |
+| Wrapping | Big present 6 | Branches from Basic paper. [Pack four loose toys and carry together](#big-presents). |
 | Toys | Mechanical toys 3 · Electronic toys 4 | Mechanical toys require Wooden toys and Pickaxe. Learn robots before consoles. |
 | Toys | Swift mill 16 · Long chute 12 | Swift mill follows Wooden toys and shortens cycles. Long chute follows Swift mill and adds three output spaces. |
 | Mobility | Walk faster 4 · Snow shoes 13 | +20% base speed for all elves. Snow shoes require Walk faster, add another 30% of base speed on snow and prevent slipping on ice. |
 
 | Workbench design | Base points | Requires | Per unit |
 |---|---:|---|---|
+| Big present | 6 | Basic paper | 8 sticks |
 | Axe | Starting | — | 2 sticks + 1 stone |
 | Wood | Starting | — | 4 sticks |
 | Pickaxe | 2 | Axe | 1 stick + 2 stones |

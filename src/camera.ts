@@ -1,5 +1,5 @@
 import { indoors, loftScale, loftX, porchDoor } from './game/interior.ts'
-import { attached } from './game/cannon-body.ts'
+import { carried } from './game/cannon-body.ts'
 import { saddleDrop } from './game/horse.ts'
 import { draw, bowHeight, maxAngle } from './game/bow.ts'
 import { MathUtils, PerspectiveCamera, Plane, Vector3 } from 'three'
@@ -153,12 +153,10 @@ export class Follow {
     // over the bed so the handle arc doesn't swing the camera out wide.
     // Keep a failed one-elf heave in the normal side view. The camera
     // only pulls back once the crew actually lifts the timbers.
-    const cannon =
-      p.id && state?.cannon && state.cannon.liftedAt !== null && attached(state.cannon, p.id)
-        ? state.cannon
-        : null
+    const rig = p.id ? carried(state, p.id) : undefined
+    const load = rig?.liftedAt !== null ? rig : undefined
     const focus =
-      cannon?.motion ||
+      load?.motion ||
       (p.horse && state?.horse?.motion) ||
       (p.sled && state?.sleds.find((v) => v.id === p.sled)) ||
       p
@@ -195,7 +193,9 @@ export class Follow {
     const battle = santa
       ? 1 - MathUtils.smoothstep(Math.hypot(p.x - santa.x, p.z - santa.z), 4.6, 15.2)
       : 0
-    const haul = cannon ? 1.31 : Number(!!p.sled)
+    // Only two elves flank a present. Keep the tree above the bow in
+    // their forward view, while still lifting over it on a sideways turn.
+    const haul = load ? ('toys' in load ? 0.23 : 1.31) : Number(!!p.sled)
     this.hauling += (haul - this.hauling) * (1 - Math.exp(-dt * 6.64))
     // Keep the wide framing of the sled, but allow a glance up to the horizon.
     this.driving += ((view.active ? 0 : haul) - this.driving) * (1 - Math.exp(-dt * 6.64))
@@ -204,8 +204,8 @@ export class Follow {
     this.riding += (Number(!!p.horse) - this.riding) * (1 - Math.exp(-dt * 7.6))
     // When pulling across the barrel, ease above the iron so the
     // carrier on the far rope stays visible without rotating the view.
-    const across = cannon
-      ? MathUtils.smoothstep(Math.abs(Math.sin(yaw - cannon.motion.yaw)), 0.19, 0.79)
+    const across = load
+      ? MathUtils.smoothstep(Math.abs(Math.sin(yaw - load.motion.yaw)), 0.19, 0.79)
       : 0
     this.crosswise += (across - this.crosswise) * (1 - Math.exp(-dt * 5.4))
     const alongHorse =
@@ -325,6 +325,9 @@ export class Follow {
       !this.holdKit &&
       extra < 0.011
     ) {
+      // See into the open box past the brim of the packing elf's hat.
+      if (!rig && (!p.hand || isToy(p.hand)))
+        for (const id in state.presents) shoulder(state.presents[id].motion, 2.15, 3.3)
       // Keep the exposed water visible past the hat, even after a rescue.
       const hole = nearbyHole(state, p)
       if (hole) shoulder(hole, 2.1, 4)

@@ -8,10 +8,10 @@ import {
   type Design,
   type Family,
 } from '../game/designs.ts'
-import { gearIds, stockText, type Gear } from '../game/items.ts'
+import { stockText } from '../game/items.ts'
 import type { Elf } from '../game/player.ts'
 import { orderGoal } from '../game/planner.ts'
-import { crafts } from '../game/recipes.ts'
+import { benchIds, crafts } from '../game/recipes.ts'
 import type { World } from '../game/world.ts'
 import { tune } from '../game/rules.ts'
 import { icon } from './icons.ts'
@@ -23,7 +23,8 @@ const positions: Record<Design, [number, number]> = {
   basic: [0, 104],
   fancy: [-54, 179],
   ribbon: [54, 179],
-  bag: [0, 260],
+  bag: [-51, 263],
+  bigPresent: [51, 263],
   wooden: [0, 104],
   mechanical: [-54, 179],
   electronic: [-103, 263],
@@ -94,7 +95,7 @@ function filigree() {
       const [px, py] = parent ? positions[parent] : [0, 0]
       const [x, y] = positions[k]
       // The short arms share a little more stem before the second fork.
-      const bend = y === 210 ? 'V-155' : ''
+      const bend = y === 210 ? 'V-155' : family === 'Wrapping' && y === 263 ? 'V-206' : ''
       const path = `M${px} ${-py}${bend}L${x} ${-y}`
       return `<path data-line="${k}" transform="rotate(${arms.indexOf(family) * 60})" d="${path}"/>`
     })
@@ -337,8 +338,9 @@ function preview(s: World, k: Design) {
       install +
       '</span>'
     : ''
-  const cost = gearIds.some((g) => g === k)
-    ? '<span class="unit-cost">' + stockText(crafts[k as Gear]) + ' per unit</span>'
+  const recipe = benchIds.find((g) => g === k)
+  const cost = recipe
+    ? '<span class="unit-cost">' + stockText(crafts[recipe]) + ' per unit</span>'
     : ''
   const needs = d.requires
     .filter((id) => !s.owned.includes(id))

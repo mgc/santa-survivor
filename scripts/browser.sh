@@ -15,6 +15,7 @@ case "$suite" in
   hollowNorth|hollowSouth) runner=tests/fen.mjs ;;
   kitchen|lobby|mouse|numpad|day-one|details|mill-sound|workshop|folding|aftermath|hud|dream|sky|wolves|practice|crows|woodcutters|nightfall|felling|trees|relocate|feedback|yard-items|stains|powder|ice|fen|invite|rooms|krampus) runner=tests/$suite.mjs ;;
   latency) runner=tests/latency.mjs ;;
+  big-present) runner=tests/big-present.mjs ;;
   cannon) runner=tests/cannon.mjs ;;
   fountain) runner=tests/fountain.mjs ;;
   recorder) runner=tests/recorder.mjs ;;

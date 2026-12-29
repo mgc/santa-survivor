@@ -1,3 +1,4 @@
+import { carried } from './game/cannon-body.ts'
 import { indoors } from './game/interior.ts'
 import { drawTime } from './game/bow.ts'
 import * as T from 'three'
@@ -344,7 +345,7 @@ export function effects(s: T.Scene) {
         for (const p of people) {
           const vol = close(p),
             y = elevation(p.x, p.z) + p.y
-          const load = state.cannon
+          const load = carried(state, p.id)
           const grip = load?.grips[p.id]
           if (load && grip && dist(p, me) < 18) {
             const strain = load.motion.tension

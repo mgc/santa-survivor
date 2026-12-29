@@ -12,7 +12,7 @@ import { beltNumber, freeLookTarget, keyHint, keyName, layout } from './keys.ts'
 import { recovery, melee, combatNear, guarding } from '../game/duel.ts'
 import { squareThreats } from '../game/combat.ts'
 import { flightTime } from '../game/drops.ts'
-import { attached, liftWindow } from '../game/cannon-body.ts'
+import { carried, liftWindow, presentCapacity } from '../game/cannon-body.ts'
 import { MathUtils, Vector3 } from 'three'
 import type { ChaseCamera } from '../camera.ts'
 import { crownFlight } from '../crown.ts'
@@ -246,7 +246,7 @@ function directions(
   q?: Target,
   swinging = false,
 ) {
-  if (p.horse || p.slip || trapped(p, s.now) || freezing(s, p.id) || attached(s.cannon, p.id))
+  if (p.horse || p.slip || trapped(p, s.now) || freezing(s, p.id) || carried(s, p.id))
     return line(key('M', 'Map'), key('H', 'Help'), muted ? icon('muted') : '')
   const station = stationAt(p, s)
   const play =
@@ -386,14 +386,18 @@ function directions(
   )
 }
 
-function cannonPrompt(s: World, p: Elf, q: Target, now: number) {
-  const c = s.cannon!,
+function carryPrompt(s: World, p: Elf, q: Target, now: number) {
+  const box = q.present?.box
+  const c = box ?? s.cannon!,
     m = c.motion
   const hands = Object.keys(c.grips)
     .filter((id) => s.players[id])
     .sort((a, b) => s.players[a].i - s.players[b].i)
   const mine = c.grips[p.id]
-  const reload = c.readyAt > now ? 'Reloading · ' + Math.ceil((c.readyAt - now) / 1000) + 's' : ''
+  const reload =
+    'readyAt' in c && c.readyAt > now
+      ? 'Reloading · ' + Math.ceil((c.readyAt - now) / 1000) + 's'
+      : ''
   const card = (heading: string, ...options: string[]) =>
     '<div class="sled-controls gun-controls"><strong>' +
     heading +
@@ -403,6 +407,19 @@ function cannonPrompt(s: World, p: Elf, q: Target, now: number) {
       .map((option) => '<span>' + option + '</span>')
       .join('') +
     '</div>'
+  if (box && !mine) {
+    const count = box.toys.length
+    const content = 'Big present · ' + count + '/' + presentCapacity
+    if (q.blocked)
+      return card(content, q.blocked, !p.hand && !hands.length && count ? key('R', 'Unpack') : '')
+    if (p.hand) return card(content, key('E', q.label), '4 toys earn 3×')
+    if (hands.length)
+      return card(
+        'Lift now!' + bar(1 - (now - Object.values(c.grips)[0].at) / liftWindow),
+        key('E', 'Join'),
+      )
+    return card(content, key('E', 'Lift together'), count ? key('R', 'Unpack') : 'Bring loose toys')
+  }
   if (q.blocked) return card(q.blocked)
   if (mine && c.liftedAt === null)
     return card(
@@ -414,15 +431,15 @@ function cannonPrompt(s: World, p: Elf, q: Target, now: number) {
     const risk = Math.max(
       ...hands.map((id) => (m.pulls[id]?.iceSteps ?? 0) / iceStepLimit(s, s.players[id])),
     )
-    const cue = strain
-      ? 'Ropes straining!'
-      : m.blocked
-        ? 'Blocked'
-        : risk > 0
-          ? s.owned.includes('shoes')
-            ? 'Thin ice!'
-            : 'Slipping!'
-          : 'Carrying'
+    let cue = 'Carrying'
+    if (box)
+      cue =
+        box.toys.length === presentCapacity
+          ? 'Big present · 4 toys · 3×'
+          : 'Set down to pack 4 toys'
+    if (risk > 0) cue = s.owned.includes('shoes') ? 'Thin ice!' : 'Slipping!'
+    if (m.blocked) cue = 'Blocked'
+    if (strain) cue = box ? 'Pull together!' : 'Ropes straining!'
     const arrows = !strain
       ? ''
       : hands
@@ -449,11 +466,9 @@ function cannonPrompt(s: World, p: Elf, q: Target, now: number) {
     return card(
       (strain ? '<span class="tugs">' + arrows + '</span>' : '') +
         cue +
-        ' · ' +
-        hands.length +
-        '/6' +
+        (box ? '' : ' · ' + hands.length + '/6') +
         (strain ? bar(m.tension) : risk > 0 ? bar(risk) : ''),
-      key('E', 'Let go'),
+      box ? key('WASD', 'Move together') : key('E', 'Let go'),
       key('X', 'Set down'),
     )
   }
@@ -524,7 +539,7 @@ function prompt(s: World, p: Elf, q: Target, paper: Finish, now: number, freeLoo
       '</div>'
     )
   }
-  if (q.cannon) return cannonPrompt(s, p, q, now)
+  if (q.cannon || q.present) return carryPrompt(s, p, q, now)
   if (q.kind === 'drink') {
     const key = q.blocked ? '' : `<kbd>${keyName('E')}</kbd>`
     const sip = p.drinkAt && p.drinkAt === q.fountain?.fireAt && now - p.drinkAt < 1500
@@ -902,10 +917,11 @@ export function dayView(camera: ChaseCamera, paper: { readonly current: Finish }
         reserve({ x: top.x, y: top.y + h / 2, w: h * 0.56, h })
       }
     }
+    const load = carried(s, p.id)
     for (const q of others) {
       // The active revive or crawl marker already names and points to this elf.
       if (!q.connected || q.id === guide?.playerId) continue
-      if (s.cannon?.grips[p.id] && s.cannon.grips[q.id]) continue
+      if (load?.grips[q.id]) continue
       if (q.horse && p.horse) continue
       teammate(
         p,
@@ -915,7 +931,19 @@ export function dayView(camera: ChaseCamera, paper: { readonly current: Finish }
         s,
       )
     }
-    if (s.cannon && !attached(s.cannon, p.id) && !indoors(p)) {
+    if (s.phase === 'working' && !indoors(p))
+      for (const box of Object.values(s.presents)) {
+        const d = dist(box.motion, p)
+        const count = box.toys.length
+        if (guide?.icon === 'bigPresent' && dist(guide, box.motion) < 0.01) continue
+        if (!box.grips[p.id] && d > 2.55 && d < 20)
+          tag(
+            box.motion,
+            count === presentCapacity ? 2.57 : 1.98,
+            icon('bigPresent') + ' Big present · ' + count + '/' + presentCapacity,
+          )
+      }
+    if (s.cannon && !load && !indoors(p)) {
       const d = dist(s.cannon.motion, p)
       if (d > 3.8 && d < 21) tag(s.cannon.motion, 3.02, icon('cannon') + ' Cannon')
     }
@@ -1040,15 +1068,19 @@ export function dayView(camera: ChaseCamera, paper: { readonly current: Finish }
         ? rescuer.name + ' is freeing you'
         : 'Trapped · Free in ' + (Math.ceil((p.trap!.until - s.now) / 100) / 10).toFixed(1) + 's'
     else if (p.hp) {
-      const drop = s.cannon?.landing
-      if (drop && drop.crew.includes(p.id) && s.now - drop.at < 2450 && drop.cause !== 'set')
-        alert =
-          drop.cause === 'split'
-            ? 'Cannon dropped · Too much tension'
-            : drop.cause === 'ice'
-              ? 'Cannon dropped · Slipped on ice'
-              : '2 or more elves needed to carry the cannon'
-      else alert = threat(s, p)
+      const box = Object.values(s.presents).find(
+        (b) => b.landing?.crew.includes(p.id) && s.now - b.landing.at < 2450,
+      )
+      const drop = box?.landing ?? s.cannon?.landing
+      if (drop && drop.crew.includes(p.id) && s.now - drop.at < 2450 && drop.cause !== 'set') {
+        const name = box ? 'Present' : 'Cannon'
+        if (drop.cause === 'split') alert = name + ' dropped · Too much tension'
+        else if (drop.cause === 'ice') alert = name + ' dropped · Slipped on ice'
+        else
+          alert = box
+            ? 'Lift from opposite sides within 1 second'
+            : '2 or more elves needed to carry the cannon'
+      } else alert = threat(s, p)
     } else if (rescuer) alert = rescuer.name + (cold ? ' is pulling you out' : ' is reviving you')
     else if (waiting)
       alert = (cold ? 'Freezing' : 'Downed') + ' · Waiting for a teammate to reconnect'
@@ -1197,7 +1229,7 @@ export function dayView(camera: ChaseCamera, paper: { readonly current: Finish }
       const bottom = atFeet.y + innerHeight * 0.117
       const y = bottom < innerHeight * 0.88 ? bottom : above.y - 24
       put(tip, clamp(atFeet.x, innerWidth * 0.23, innerWidth * 0.77), y)
-    } else if (q?.cannon) put(tip, innerWidth * 0.5, innerHeight * 0.85)
+    } else if (q?.cannon || q?.present) put(tip, innerWidth * 0.5, innerHeight * 0.85)
     else if ((p.sled && q?.sled) || p.horse || (q?.kind === 'place' && camera.freeLook.active))
       put(tip, innerWidth * 0.5, innerHeight * 0.89)
     else put(tip, pt.behind ? innerWidth * 0.5 : px, py)
@@ -1269,7 +1301,7 @@ export function dayView(camera: ChaseCamera, paper: { readonly current: Finish }
     const held = caught || indoors(p) ? undefined : p.hand?.kind
     const weapon = isToolWeapon(held) ? held : weapons.find((k) => k === held)
     cursor.hidden =
-      camera.freeLook.active || indoors(p) || attached(s.cannon, p.id) || (!!p.horse && !weapon)
+      camera.freeLook.active || indoors(p) || !!carried(s, p.id) || (!!p.horse && !weapon)
     const released = weapon === 'bow' ? releasedArrow(s, p, now) : undefined
     const flying = released?.impact ? undefined : released
     const arrow = weapon === 'bow' ? (flying ?? launch(s, p, now)) : undefined

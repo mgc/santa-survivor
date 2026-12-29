@@ -315,7 +315,7 @@ export async function build(
             ? s.flashes.findLast((f) => f.spread && f.at === p.fireAt && f.victimId === p.id)?.spread
             : undefined,
           !cinema ? nearbyHole(s, p) : null,
-          !cinema ? cannon.grip(s, p) : undefined,
+          !cinema ? (props.grip(p.id) ?? cannon.grip(s, p)) : undefined,
         )
         rig.face?.apply(perform[p.i](s, p, actors, now))
         rig.wear(crownFor(s, p), cinema ? Infinity : now)

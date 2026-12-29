@@ -10,11 +10,16 @@ import {
   resting,
   seatCrew,
   station,
-  type Cannon,
+  carried,
+  loadInWay,
+  presentCapacity,
+  type Load,
+  type BigPresent,
   type Drop,
   type Mount,
   type Order,
 } from './cannon-body.ts'
+import { deliverPresent, packToy, presentSlot } from './big-present.ts'
 import { fireCannon } from './cannon-fire.ts'
 import { pullRopes, type Steering } from './cannon-physics.ts'
 import { diff, dist, type Vec } from './geometry.ts'
@@ -30,6 +35,7 @@ const canStand = (s: World, p: Elf) =>
   p?.connected &&
   p.hp > 0 &&
   !p.sled &&
+  !p.horse &&
   !p.on &&
   !p.slip &&
   !p.y &&
@@ -44,6 +50,7 @@ export function cannonTarget(s: World, p: Elf) {
   if (!c) return
   const m = c.motion
   if (attached(c, p.id)) return { slot: c.grips[p.id].slot, fire: false }
+  if (carried(s, p.id)) return
   if (dist(p, m) > 4 || !canStand(s, p) || cannonGap(p, m) > 1.94 || !clear(p, m, undefined, s))
     return
   let slot = -1,
@@ -75,7 +82,7 @@ function releaseFeet(s: World, id: string) {
   const p = s.players[id]
   if (p) p.vx = p.vz = p.iceSteps = 0
 }
-function park(s: World, c: Cannon, drop: Drop) {
+function park(s: World, c: Load, drop: Drop) {
   const { x, z, yaw } = c.motion
   c.parked = { x, z, yaw }
   const crew = Object.keys(c.grips)
@@ -93,58 +100,89 @@ function park(s: World, c: Cannon, drop: Drop) {
   c.revision++
 }
 
-export function resetCannon(s: World) {
-  const c = s.cannon
-  if (!c) return
-  if (Object.keys(c.grips).length) park(s, c, { cause: 'set' })
-  c.landing = c.shot = null
-  c.slipped = false
-  c.requests = {}
+export function resetLoads(s: World) {
+  function reset(c: Load) {
+    if (Object.keys(c.grips).length) park(s, c, { cause: 'set' })
+    c.landing = null
+    c.slipped = false
+    c.requests = {}
+  }
+  if (s.cannon) {
+    reset(s.cannon)
+    s.cannon.shot = null
+  }
+  for (const k in s.presents) reset(s.presents[k])
+  s.presentCrafts = {}
 }
 
 export function letGo(s: World, id: string) {
-  const c = s.cannon
-  if (!c || !attached(c, id)) return
+  const c = carried(s, id)
+  if (!c) return
   const rest = Object.keys(c.grips).filter((key) => key !== id)
-  if (!rest.length || (rest.length === 1 && !(s.players[rest[0]]?.strongUntil > s.now)))
+  if (
+    'toys' in c ||
+    !rest.length ||
+    (rest.length === 1 && !(s.players[rest[0]]?.strongUntil > s.now))
+  )
     return park(s, c, { cause: c.liftedAt === null ? 'light' : 'set' })
   delete c.grips[id]
   delete c.motion.pulls[id]
   releaseFeet(s, id)
 }
 
-function apply(s: World, c: Cannon, p: Elf, order: Order) {
+function apply(s: World, c: Load, p: Elf, order: Order) {
   if (!p?.connected || order.round !== s.round || Math.abs(s.now - order.at) > 1900) return
   const { action } = order
   const id = p.id
-  if (action === 'leave') return letGo(s, id)
+  if (action === 'leave') {
+    if (attached(c, id)) letGo(s, id)
+    return
+  }
   if (action === 'lower') {
     if (attached(c, id)) park(s, c, { cause: 'set' })
     return
   }
-  const q = cannonTarget(s, p)
-  if (!q || p.hand || !canStand(s, p)) return
-  const grips = Object.values(c.grips)
-  if (action === 'fire') {
-    if (q.fire && s.now >= c.readyAt) fireCannon(s, c, id)
-    return
+  if (!canStand(s, p) || carried(s, id)) return
+  let slot: number | undefined
+  if ('toys' in c) {
+    slot = presentSlot(s, p, c)
+    if (slot === undefined) return
+    if (action === 'pack' || action === 'unpack') return packToy(s, p, c, order)
+  } else {
+    const q = cannonTarget(s, p)
+    if (!q || p.hand) return
+    if (action === 'fire') {
+      if (q.fire && s.now >= c.readyAt) fireCannon(s, c, id)
+      return
+    }
+    slot = q.slot
   }
+  if (p.hand) return
+  const grips = Object.values(c.grips)
   // A simultaneous grab can claim our first choice. Re-evaluate nearby
   // free handles, never teleport a player to the opposite side.
-  if (action !== 'grab' || c.grips[id] || q.slot < 0) return
+  if (action !== 'grab' || c.grips[id] || slot < 0) return
   if (grips.length && c.liftedAt === null && Math.abs(order.at - grips[0].at) > liftWindow)
     park(s, c, { cause: 'light' })
   if (!Object.keys(c.grips).length) c.revision++
-  c.grips[id] = { slot: q.slot, at: Math.min(s.now, order.at) }
-  if (c.liftedAt === null && (Object.keys(c.grips).length >= 2 || p.strongUntil > s.now))
+  c.grips[id] = { slot, at: Math.min(s.now, order.at) }
+  if (
+    c.liftedAt === null &&
+    (Object.keys(c.grips).length >= 2 || ('shot' in c && p.strongUntil > s.now))
+  )
     c.liftedAt = s.now
   c.landing = null
-  seatCrew(s)
+  seatCrew(s, c)
 }
 
 // Guests write only their own request. No per-frame changes or competing
 // assignments to the same rope, shot or recharge clock enter Automerge.
-export function requestCannon(s: World, p: Elf, action: Order['action'], coordinator: boolean) {
+export function requestCannon(
+  s: World,
+  p: Elf,
+  action: 'grab' | 'leave' | 'lower' | 'fire',
+  coordinator: boolean,
+) {
   const c = s.cannon
   const q = cannonTarget(s, p)
   if (!c || !q) return
@@ -160,9 +198,35 @@ export function requestCannon(s: World, p: Elf, action: Order['action'], coordin
   else c.requests[p.id] = order
 }
 
-export function settleCannon(s: World) {
-  const c = s.cannon
-  if (!c) return
+export function requestPresent(
+  s: World,
+  p: Elf,
+  box: BigPresent,
+  action: 'grab' | 'leave' | 'lower' | 'pack' | 'unpack',
+  coordinator: boolean,
+) {
+  if (box.requests[p.id]) return
+  const slot = presentSlot(s, p, box)
+  if (slot === undefined) return
+  if (action === 'grab' && slot < 0) return 'Move to the other side'
+  if (action === 'pack' && box.toys.length >= presentCapacity) return 'Big present full'
+  const toy = action === 'pack' ? p.hand?.id : action === 'unpack' ? box.toys.at(-1)?.id : undefined
+  const order = {
+    id: ++s.serial,
+    round: s.round,
+    at: s.now,
+    action,
+    ...(toy !== undefined && { toy }),
+  }
+  if (coordinator) apply(s, box, p, order)
+  else box.requests[p.id] = order
+}
+
+export function settleLoads(s: World) {
+  if (s.cannon) settleLoad(s, s.cannon)
+  for (const k in s.presents) settleLoad(s, s.presents[k])
+}
+function settleLoad(s: World, c: Load) {
   for (const [id, order] of Object.entries(c.requests).sort(
     ([, a], [, b]) => a.at - b.at || a.id - b.id,
   )) {
@@ -177,7 +241,7 @@ export function settleCannon(s: World) {
   if (ids.length !== 1) return
   const id = ids[0]
   if (c.liftedAt !== null) {
-    if (s.players[id].strongUntil <= s.now) park(s, c, { cause: 'heavy' })
+    if ('toys' in c || s.players[id].strongUntil <= s.now) park(s, c, { cause: 'heavy' })
   } else if (s.now - c.grips[id].at > liftWindow + 130) {
     // The extra four ticks cover a guest press still in transit. The
     // two press timestamps themselves must still be within one second.
@@ -194,10 +258,13 @@ function foothold(s: World, foot: Vec) {
 
 // Sweep three overlapping circles under the timbers plus the bodies of
 // the actual carriers. There is room to turn a full crew at the east gate.
-function fits(s: World, c: Cannon, m: Mount) {
-  for (const ahead of [-0.98, 0, 0.98]) {
+function footprint(c: Load) {
+  return 'toys' in c ? [0] : [-0.98, 0, 0.98]
+}
+function fits(s: World, c: Load, m: Mount) {
+  for (const ahead of footprint(c)) {
     const q = offset(m, 0, ahead)
-    if (!free(q, halfWidth, s)) return false
+    if (!free(q, halfWidth, s) || loadInWay(s, q, halfWidth, c)) return false
     for (const hole of Object.values(s.iceHoles)) {
       // A slip can open a hole under the edge of a timber. Let the
       // crew pull it back out, but never drive further over the rim.
@@ -208,7 +275,11 @@ function fits(s: World, c: Cannon, m: Mount) {
   }
   for (const id in c.grips) {
     const slot = c.grips[id].slot
-    if (!foothold(s, station(m, slot)) || !foothold(s, station(m, slot, c.motion.pulls[id])))
+    if (
+      loadInWay(s, station(m, slot), tune.radius, c) ||
+      !foothold(s, station(m, slot)) ||
+      !foothold(s, station(m, slot, c.motion.pulls[id]))
+    )
       return false
   }
   return true
@@ -217,7 +288,7 @@ function fits(s: World, c: Cannon, m: Mount) {
 // Remove only the part of the step that went into an obstacle. In
 // particular a boot catching a round fence post can slide around it
 // even when both the X and Z components separately would be blocked.
-function slideAlong(s: World, c: Cannon, next: Mount) {
+function slideAlong(s: World, c: Load, next: Mount) {
   const slid = { ...next }
   function nudge(at: Vec, r: number) {
     const q = { ...at }
@@ -225,7 +296,7 @@ function slideAlong(s: World, c: Cannon, next: Mount) {
     slid.x += q.x - at.x
     slid.z += q.z - at.z
   }
-  for (const ahead of [-0.98, 0, 0.98]) nudge(offset(slid, 0, ahead), halfWidth)
+  for (const ahead of footprint(c)) nudge(offset(slid, 0, ahead), halfWidth)
   for (const id in c.grips) {
     const slot = c.grips[id].slot
     nudge(station(slid, slot), tune.radius)
@@ -234,18 +305,18 @@ function slideAlong(s: World, c: Cannon, next: Mount) {
   return slid
 }
 
-export function moveCannon(s: World, pads: Map<string, Steering>) {
-  const c = s.cannon
-  if (!c || c.liftedAt === null) return
+export function moveLoad(s: World, c: Load, pads: Map<string, Steering>) {
+  if (c.liftedAt === null) return
   const m = c.motion
   pullRopes(c, pads, s)
   if (m.tension >= 1) return park(s, c, { cause: 'split' })
   const before = { x: m.x, z: m.z, yaw: m.yaw }
   advance(s, c)
   footing(s, c, before)
+  if ('toys' in c && deliverPresent(s, c)) park(s, c, { cause: 'set' })
 }
 
-function advance(s: World, c: Cannon) {
+function advance(s: World, c: Load) {
   const m = c.motion
   // If a boot hits a tree before the bed does, take the slack out at
   // that station. Keeping the resting footprint clear lets us back out.
@@ -291,7 +362,7 @@ function advance(s: World, c: Cannon) {
 
 // Count the ground each occupied handle covers while its elf's boots
 // are on ice. Stretching a rope against a stationary load costs no steps.
-function footing(s: World, c: Cannon, before: Mount) {
+function footing(s: World, c: Load, before: Mount) {
   const m = c.motion
   let onSheet = onIce(m.x, m.z)
   for (const id in c.grips) {
