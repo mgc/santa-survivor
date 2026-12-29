@@ -7,6 +7,7 @@ import { practiceKits } from '../game/duel.ts'
 import { Practice } from '../game/practice.ts'
 import { builtIn, presets, type TuningView } from '../game/tuning.ts'
 import { tune } from '../game/rules.ts'
+import { live } from '../game/world.ts'
 import { spawn } from '../game/yard.ts'
 import type { Action, Input } from '../game/player.ts'
 import { names, readProfile, type Profile } from '../game/profile.ts'
@@ -463,7 +464,7 @@ export async function openPeer(
       stream.refresh()
     }
     for (const m of commands.splice(0)) {
-      if (m.type === 'profile' && game.s.phase === 'waiting') {
+      if (m.type === 'profile' && (game.s.phase === 'waiting' || live(game.s))) {
         const next = readProfile(m.data)
         if (next) presence.broadcast('profile', (profile = next))
       }

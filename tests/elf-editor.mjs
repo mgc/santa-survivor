@@ -1,6 +1,7 @@
 // Exercise the actual browser worker, local storage and two independent peers.
 import { browserGame } from './browser-game.mjs'
-import { agree, assert, driver, phase, sleep, until } from './driver.mjs'
+import { agree, assert, driver, phase, sleep, station, until } from './driver.mjs'
+import { bench } from '../src/game/yard.ts'
 import { defaults, styles } from '../src/game/profile.ts'
 
 const key = 'santa-survivor:elf'
@@ -125,13 +126,33 @@ try {
   await page.click('#ready')
   await phase(d.crew, 'working')
   assert.deepEqual(blue.s.players[red.id].profile, expected)
+
+  // Keep the current craft selected while editing during a shift.
+  await page.bringToFront()
+  await station(red, 'bench', bench.x - 0.81, bench.z + 1.68)
+  await page.locator('#prompt').filter({ hasText: 'Workbench' }).waitFor()
+  await page.keyboard.press('Tab')
+  await page.click('[data-quantity="1"]')
+  await page.locator('#quantity').filter({ hasText: '2' }).waitFor()
+  await page.click('#modal header [data-character]')
+  await editor.waitFor()
+  assert.equal(await name.inputValue(), expected.name)
+  await click('Next hair style')
+  await page.click('#elf-save')
+  await page.waitForSelector('#modal header [data-tune]:visible')
+  assert.equal(await page.innerText('#quantity'), '2')
+  const revised = { ...expected, hair: 2 }
+  assert.deepEqual(await stored(), revised)
+  await agree(d.crew, (a) => a.s.players[red.id].profile?.hair === revised.hair)
+  assert.deepEqual(blue.s.players[red.id].profile, revised)
+
   const fresh = await d.open(invite, 2)
   assert(!(await fresh.page.isVisible('#elf-editor')))
-  await until(() => fresh.s.players[red.id]?.profile?.name === expected.name)
-  assert.deepEqual(fresh.s.players[red.id].profile, expected)
+  await until(() => fresh.s.players[red.id]?.profile?.hair === revised.hair)
+  assert.deepEqual(fresh.s.players[red.id].profile, revised)
   assert.deepEqual(d.errors, [])
   console.log(
-    'Private drafts, saved looks, blocked storage, duplicate colors, new rooms and mid-shift joins passed',
+    'Private drafts, saved looks, blocked storage, duplicate colors, new rooms, workbench edits and mid-shift joins passed',
   )
 } finally {
   await d.browser.close()

@@ -530,20 +530,27 @@ const editor = elfEditor((profile, stored) => {
   room?.send('profile', profile)
   if (!stored) toast('Storage is blocked. Your elf is saved for this visit.')
 })
+function editElf() {
+  if (!room || !state || preview || openDialog()) return
+  editor.show(state.players[room.sessionId], art.models)
+  menuChanged()
+}
 el('#roster').onclick = (event) => {
-  if (!(event.target instanceof Element && event.target.closest('#edit-elf'))) return
-  if (room && state?.phase === 'waiting' && !preview && !openDialog()) {
-    editor.show(state.players[room.sessionId], art.models)
-    menuChanged()
-  }
+  if (
+    event.target instanceof Element &&
+    event.target.closest('#edit-elf') &&
+    state?.phase === 'waiting'
+  )
+    editElf()
 }
 const tuner = difficultyTuner(
   (edit) => room?.send('tune', edit),
   (view) => room?.send('tuningView', view),
 )
 el('#modal').addEventListener('click', (event) => {
-  if (!(event.target instanceof Element) || !event.target.closest('[data-tune]')) return
-  if (room && state && !openDialog()) {
+  if (!(event.target instanceof Element)) return
+  if (event.target.closest('[data-character]') && state && live(state)) editElf()
+  if (event.target.closest('[data-tune]') && room && state && !openDialog()) {
     tuner.show(state, room.sessionId)
     menuChanged()
   }
@@ -1027,7 +1034,7 @@ function snapshot(s: World) {
   )
     stopRecorder()
   if (about.open && s.phase !== 'waiting') about.close()
-  if (editor.dialog.open && s.phase !== 'waiting') editor.dialog.close()
+  if (editor.dialog.open && s.round !== round) editor.dialog.close()
   if (solo.open && (s.phase !== 'waiting' || online(s).length > 1)) solo.close()
   if (s.round !== round) {
     if (s.phase === 'tally' && s.bedtime && prev?.phase === 'working') crossThreshold(true)
@@ -1179,7 +1186,8 @@ function frame(time: number) {
   // The preview is a camera reference only. Reveal the actual seat first.
   const active = art.update(view, people, now, dt, camera, hud.guide, !!preview)
   if (active) art.render(active, camera)
-  if (s.phase === 'waiting' && !preview && !s.drill) editor.draw(time, dt)
+  if (editor.dialog.open && s.phase !== 'waiting' && !hud.modal) editor.dialog.close()
+  editor.draw(time, dt)
   // Reveal the yard behind the controls after its first complete frame.
   if (canvas.hidden) {
     canvas.hidden = false

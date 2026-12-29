@@ -51,6 +51,17 @@
   gap: 0.46rem;
   padding-block: 0.8rem;
 }
+#modal .bench-actions {
+  display: flex;
+  gap: 0.45rem;
+  margin-left: 0.6rem;
+}
+#modal .bench-actions button {
+  color: var(--gold);
+  background: linear-gradient(#245561, #123746);
+  font: 600 max(13px, 0.82rem)/1.4 var(--sans);
+}
+#modal header:has(.bench-actions),
 #modal header:has(.control-layout) {
   flex-wrap: wrap;
 }
@@ -604,6 +615,14 @@
   }
 }
 @media (max-width: 610px) {
+  #modal .bench-actions {
+    order: 1;
+    width: 100%;
+    margin: 0;
+  }
+  #modal .bench-actions button {
+    flex: 1;
+  }
   #modal .stock-label {
     display: none;
   }

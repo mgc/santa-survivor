@@ -425,34 +425,28 @@ function bench(s: World, pool: ReturnType<typeof benchSupplies>, n: number, fami
       })
       .join('') +
     '</section><section class="sidebar">' +
-    (s.trial ? '' : '<button type="button" data-tune>Tune Difficulty</button>') +
-    '<h3>Crafting</h3><p class="small">The bench uses your bundle first, then nearby elves’ bundles, then the chest.</p>' +
+    '<h3>Crafting</h3><p class="small">Your bundle → nearby elves’ bundles → chest</p>' +
     benchMaterials
       .map(
         (k) => `<div class="line">${icon(k)} ${gearNames[k]} <b>${pool.extras[k].length}</b></div>`,
       )
       .join('') +
-    '<p class="small">Chop a fallen wolf or bear with an axe or sword. Pick up fallen crows. Use parts from your hand, belt, nearby elves’ hands or the chest.</p>' +
+    '<p class="small">Chop fallen wolves or bears with an axe or sword. Pick up fallen crows.</p>' +
+    '<h3>Gear</h3>' +
+    `<p class="small">Use ${keyName('1–3')} to stow or swap gear. Pick up extras with ${keyName('E')}.</p>` +
     (s.owned.includes('millinery')
-      ? `<p class="positive">Press ${keyName('E')} to wear a hat beside the bench. Your previous hat drops for a friend.</p>`
-      : '<p class="small">Dream of Millinery after Walk faster to make hats.</p>') +
-    (s.owned.includes('boneKnife')
-      ? ''
-      : '<p class="small">Dream of Bone knife after Sharpened candy cane.</p>') +
-    `<p class="small">With free hands you take the first piece of gear. Pick up the rest beside the bench with ${keyName('E')}.</p>` +
+      ? `<p class="small">${keyName('E')} swaps hats beside the bench.</p>`
+      : '') +
+    (owned.includes('barricade') || owned.includes('sled')
+      ? `<h3>Defenses & sleds</h3><p class="small">Aim on open snow and press ${keyName('E')} to place.</p>`
+      : '') +
     (owned.includes('bigPresent')
-      ? `<h3>Big present</h3><p class="small">Find the red box on the snow outside the bench. Pack with ${keyName('E')}, unpack with ${keyName('R')}. Press ${keyName('E')} together on opposite sides to lift.</p>`
+      ? `<h3>Big present</h3><p class="small">Pack with ${keyName('E')}, unpack with ${keyName('R')}. Lift together from opposite sides.</p>`
       : '') +
     (owned.includes('saw')
-      ? `<p class="positive">Saws land in front of the bench. Press ${keyName('E')} together at opposite handles. Alternate ${keyName('A/D')} in sync. Try the redwoods above Wisp Fen for 4× the wood.</p>`
+      ? '<h3>Two-handled saw</h3><p class="small">Redwoods above Wisp Fen yield 4× the wood.</p>'
       : '') +
-    '<h3>Tools & weapons</h3><p class="small">Press ' +
-    (layout === 'Controller'
-      ? 'D-pad ←, ↑ or →'
-      : layout === 'Numpad'
-        ? 'Num 7, 8 or 9'
-        : '1, 2 or 3') +
-    ` to stow or swap. Your equipment stays in your belt through a slap.</p><h3>Defenses & sleds</h3><p class="small">Carry to open snow. Turn to aim, then press ${keyName('E')} to place. Dropping a kit leaves it inactive.</p></section>`
+    '</section>'
   )
 }
 function chest(s: World, p: Elf) {
@@ -581,7 +575,7 @@ function controls(s: World) {
     '</b><span>' +
     keyHint(label) +
     '</span></div>'
-  const sawControls = row('E', 'Lift a saw. Both stop and alternate A/D in sync.')
+  const interact = row('E', 'Interact. Hold to revive or free a friend.')
   const settings =
     '<button data-sound>' +
     icon(muted() ? 'muted' : 'audio') +
@@ -601,7 +595,7 @@ function controls(s: World) {
       row('WASD', 'Move relative to your view') +
       row('Right stick', 'Look around, aim and steer') +
       row('Space', 'Jump with your load') +
-      row('E', 'Use, enter or eat. Hold to revive or free a friend.') +
+      interact +
       row('Tab', 'Open a station or choose wrapping paper') +
       row('X', 'Drop your load or close a menu') +
       row('1–3', 'D-pad left, up or right to stow or equip gear') +
@@ -623,10 +617,8 @@ function controls(s: World) {
       row('F', 'Slap together to interrupt an enemy') +
       row('Q', 'Press the left stick to lift, lower or climb down') +
       row('R', 'Press the right stick to snatch or unpack a big present') +
-      row('G', 'Push or release a sled. E loads cargo or hitches it to a horse.') +
+      row('G', 'Push or release a sled') +
       row('V', 'Ride or dismount. Centre the left stick to glide downhill. Pull back to brake.') +
-      row('E', 'Grab a side rope or fire from behind. Carry to turn.') +
-      sawControls +
       row('I', 'Copy the invite link') +
       '<h3>Menus</h3><p class="small">Use the D-pad or left stick to move, <kbd>A</kbd> to select and <kbd>B</kbd> to go back. Use <kbd>LB</kbd> and <kbd>RB</kbd> to step through every button.</p>' +
       '<p class="small">For a combination like <kbd>↓ + X</kbd>, hold D-pad down and press the face button.</p></section>'
@@ -641,7 +633,7 @@ function controls(s: World) {
         row('Click/Esc', 'Double-click to capture. Esc releases the mouse.')) +
     row('Space', 'Jump with your load') +
     row('Shift', 'Dodge as you move, or hop back from rest') +
-    row('E', 'Use, enter or eat. Hold to revive or free a friend.') +
+    interact +
     row('Tab', 'Open a station or change your wrapping paper') +
     row('X', 'Close a menu or drop what you’re holding') +
     row('M', 'Map, orders and stock') +
@@ -650,7 +642,7 @@ function controls(s: World) {
     row('Y/T', 'Y opens voice. Hold T to talk or tap to mute.') +
     settings +
     '<h3>Day one</h3><p class="small">Make an axe at the Workbench with 2 sticks and 1 stone. Chop oaks for logs or small trees for sticks. Trade 4 sticks for 1 wood. ' +
-    `Cook in the cabin. Eat with ${keyName('E')}. Sleep early in the blue bed.</p></section>` +
+    'Cook in the cabin. Sleep early in the blue bed.</p></section>' +
     '<section><h3>Together</h3>' +
     row('I', 'Copy the invite link at any time') +
     row(numpad ? '1–3' : '1/2/3', 'Stow or equip. A full belt drops your gear on pickup.') +
@@ -660,18 +652,16 @@ function controls(s: World) {
       'Face a foe to block. Tap before impact to parry. With a sled or trap, hold RMB or Z for free look.',
     ) +
     row('R', 'Snatch from a carrier or unpack a big present') +
-    row('Q', 'Lift or lower. The top elf picks pinecones with E.') +
-    row('E', 'Grab a side rope or fire from behind. Carry to turn.') +
-    sawControls +
+    row('Q', 'Lift a friend, lower them or climb down') +
     (numpad
-      ? row('G', 'Push/release sled. E to load or hitch to a horse.') +
+      ? row('G', 'Push or release a sled') +
         row(
           'V',
           'Ride or dismount. Steer with the mouse. Release Num 5 downhill to glide. Num 2 brakes.',
         )
       : row(
           'G/V',
-          'Push or ride a sled. Repeat to leave. E loads cargo or hitches it to a horse. Mouse steers. Release W downhill to glide. S brakes.',
+          'Push or ride a sled. Repeat to leave. Mouse steers. Release W downhill to glide. S brakes.',
         )) +
     row(
       'Click/C',
@@ -683,11 +673,7 @@ function controls(s: World) {
     shiftLength(s) +
     '. With ' +
     duskTime(s) +
-    ' left, wisps appear at Wisp Fen. Thin ice breaks after 3 steps, or 6 with snowshoes. Hold ' +
-    keyName('E') +
-    ' for ' +
-    tune.reviveHold / 1000 +
-    ' seconds to revive or free a friend. Clear the square at the bell. If everyone falls, the game ends.</p></section>'
+    ' left, wisps appear at Wisp Fen. Thin ice breaks after 3 steps, or 6 with snowshoes. Clear the square at the bell. If everyone falls, the game ends.</p></section>'
   )
 }
 
@@ -729,7 +715,9 @@ export function menus(
       '</span></h2>' +
       (next === 'help'
         ? `<label class="control-layout">Input <select name="controls">${layouts.map((name) => `<option>${name}</option>`).join('')}</select></label>${graphicsButtons(graphics.low)}`
-        : '') +
+        : next === 'bench'
+          ? '<div class="bench-actions"><button type="button" data-character>Character</button><button type="button" data-tune hidden>Difficulty</button></div>'
+          : '') +
       '<div id="menu-health" hidden></div><div id="station-time"></div><button data-close aria-label="Close">Close <kbd></kbd></button></header><div class="stock"></div><div class="menu-body"></div><footer></footer></article>'
     closeKey(el('#modal [data-close]'))
     const selector = host.querySelector('select')
@@ -751,8 +739,8 @@ export function menus(
     const btn = (e.target as Element).closest('button')
     if (!btn || btn.disabled) return
     const d = btn.dataset
-    // The native tuner is layered over the Workbench.
-    if ('tune' in d) return
+    // Keep the Workbench open beneath its native dialogs.
+    if ('character' in d || 'tune' in d) return
     if (d.graphics) {
       graphics.choose(d.graphics === 'low')
       return
@@ -822,6 +810,7 @@ export function menus(
     }
     if (now - last < 160) return
     last = now
+    if (page === 'bench') el('#modal [data-tune]').hidden = !!s.trial
     const health = el('#menu-health')
     health.hidden = !live(s) || (s.phase !== 'siege' && !s.dusk && p.hp === 100)
     if (!health.hidden) {
