@@ -139,6 +139,47 @@ test('Defeat frames the fallen crew above the replay vote, including on a late a
   }
 })
 
+test('A full crew stays on the gate for Freedom and in frame after a defeat nearby', async () => {
+  const models = await loadModels()
+  const { finales } = await import('../src/endings.ts')
+  for (const name of ['Breach', 'Broken', 'Wheel', 'KitPick', 'CampLight', 'CampWick'])
+    models.meshes.set(name, new T.BoxGeometry())
+  const scene = new T.Scene()
+  const stage = finales(scene, models)
+  const beam = scene.getObjectByName('Breach')!
+  const camera = new Follow().camera
+  camera.aspect = 16 / 9
+  const s = newWorld()
+  const crew = Array.from({ length: 10 }, (_, i) => newElf(i, String(i), 5))
+  s.phase = 'freedom'
+  for (const count of [6, 7, 8, 9, 10, 2]) {
+    const { actors } = stage(s, crew.slice(0, count), 0, camera)
+    assert.equal(actors.length, count)
+    for (const p of actors) {
+      // The flat snow on the gate beam is 7.324 m wide in art/kit.py.
+      assert(Math.abs(p.x - beam.position.x) + 0.3 < 3.662 * beam.scale.x)
+      const q = new T.Vector3(p.x, 1.6, p.z).project(camera)
+      assert(Math.abs(q.x) < 0.92)
+    }
+  }
+  s.phase = 'defeat'
+  s.defeated = crew
+  for (const me of crew) {
+    s.round++
+    for (const t of [0, 3.5, 7]) {
+      const { actors } = stage(s, [me], t, camera)
+      assert.equal(actors[0].id, me.id)
+      for (const p of actors) {
+        const q = new T.Vector3(p.x, elevation(p.x, p.z) + 0.36, p.z).project(camera)
+        assert(
+          Math.abs(q.x) < 0.93 && q.y > -0.44 && q.y < 0.93,
+          [me.name, p.name, t, q.x, q.y].join(' '),
+        )
+      }
+    }
+  }
+})
+
 test('A miniature in hand deploys at full scale, cargo leaves the stack intact', async () => {
   const models = await loadModels()
   const { goods } = await import('../src/goods.ts')

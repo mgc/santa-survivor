@@ -123,7 +123,7 @@ export class Shift {
     if (!p) {
       const i = spawn.findIndex((_, j) => !Object.values(s.players).some((q) => q.i === j))
       if (i < 0) throw new Error('No free elf slot')
-      p = s.players[id] = newElf(i, id)
+      p = s.players[id] = newElf(i, id, s.day)
     }
     p.connected = true
     p.ready = false
@@ -240,7 +240,7 @@ export class Shift {
       p.strongUntil = 0
       limitBundle(s, p)
       const { hand, pack, connected } = p
-      Object.assign(p, newElf(p.i, p.id), { hand, pack, connected })
+      Object.assign(p, newElf(p.i, p.id, s.day), { hand, pack, connected })
       if (p.connected) this.pads.set(p.id, pad(s.round, p.yaw))
     }
     for (const sled of s.sleds) {

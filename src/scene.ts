@@ -53,7 +53,6 @@ export async function build(
   renderer.localClippingEnabled = true
   const fx = effects(scene)
   const arrivals = arrivalMagic(scene)
-  const places: string[] = []
   const trail = tracks(renderer, scene, fx.step)
   const environment = createEnvironment(scene, m, renderer, trail.texture)
   m.flush(scene)
@@ -183,7 +182,6 @@ export async function build(
       }
       fx.reset(dawn)
       arrivals.reset()
-      places.length = 0
       assaultFX.reset()
       powderFX.reset()
     },
@@ -248,7 +246,7 @@ export async function build(
         ? []
         : arrivals.update(
             s,
-            waiting ? lobbyPortrait(people, camera.position, places) : cast,
+            waiting ? lobbyPortrait(people, camera.lobbyEye) : cast,
             dt,
             reducedMotion.matches,
           )

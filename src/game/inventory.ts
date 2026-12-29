@@ -7,7 +7,7 @@ import { clear, free, posts } from './movement.ts'
 import { markUse, pickupCue, type Elf } from './player.ts'
 import { tune } from './rules.ts'
 import { deck, elevation } from './terrain.ts'
-import { patches, spawn, tree } from './yard.ts'
+import { laterSpawn, patches, spawn, tree } from './yard.ts'
 import { online, type World } from './world.ts'
 import { start } from './machine.ts'
 import { preparePickup, putBarrel, syncBarrels } from './drops.ts'
@@ -101,7 +101,11 @@ export function placement(p: Elf, s: World): Placement | undefined {
     blocked = 'Blocked · find open snow'
   else if (
     parts.some(
-      (v) => overlapsDeck(v, r) || dist(v, tree) < 3.4 || spawn.some((q) => dist(v, q) < 1),
+      (v) =>
+        overlapsDeck(v, r) ||
+        dist(v, tree) < 3.4 ||
+        laterSpawn.some((q) => dist(v, q) < 1) ||
+        (s.day === 1 && spawn.some((q) => dist(v, q) < 1)),
     )
   )
     blocked = 'Keep the workshop, fir and starting area clear'

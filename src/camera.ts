@@ -4,11 +4,12 @@ import { saddleDrop } from './game/horse.ts'
 import { draw, bowHeight, maxAngle } from './game/bow.ts'
 import { MathUtils, PerspectiveCamera, Plane, Vector3 } from 'three'
 import { clamp, diff, gap, type Vec } from './game/geometry.ts'
-import { cabin, deck, mill, nearby, wrap } from './game/yard.ts'
+import { cabin, deck, mill, nearby, spawn, wrap } from './game/yard.ts'
 import { timberById, timberTarget, logRise } from './game/timber.ts'
 import { elevation, onDeck } from './game/terrain.ts'
 import { isDefense, isToy } from './game/items.ts'
-import type { Elf } from './game/player.ts'
+import { spawnYaw, type Elf } from './game/player.ts'
+import { LobbyFrame } from './lobby.ts'
 import type { World } from './game/world.ts'
 import { clear } from './game/movement.ts'
 import { slipPose } from './stride.ts'
@@ -19,6 +20,7 @@ import { freezing, nearbyHole } from './game/ice.ts'
 export class ChaseCamera extends PerspectiveCamera {
   readonly wall = new Plane(new Vector3(0, 1, 0), this.far)
   hideCabin = false
+  readonly lobbyEye = { x: 0, z: 0 }
 
   cutaway(a: Vec, dx: number, dz: number, away: number, clearance: number, active: boolean) {
     this.hideCabin = false
@@ -43,6 +45,7 @@ export class ChaseCamera extends PerspectiveCamera {
 }
 
 export const defaultPitch = 0.166
+const lobbyYaw = spawnYaw(spawn[0])
 const millPadding = 0.41
 const feather = 0.777
 const maxClearance = millPadding + feather
@@ -55,9 +58,9 @@ export class Follow {
   reach = 7.02
   private archery = 0
   private tension = 0
-  private gathering?: number
-  private pull = 0
-  private entrance?: { x: number; z: number; face: number; age: number; progress: number }
+  private homeYaw = 0
+  private lobby?: LobbyFrame
+  private approach?: { offset: Vector3; turn: number; pull: number; age: number }
   private counter = 0
   private table = 0
   private hauling = 0
@@ -68,21 +71,28 @@ export class Follow {
   private placing = 0
   private holdKit = 0
   reset(p: Vec & Partial<Elf>, startingShift = false) {
-    this.anchor.set(p.x, elevation(p.x, p.z) + (p.y ?? 0), p.z)
-    // Keep a player's chosen angle once the camera has reached their
-    // seat. A quick start during the approach still needs the spawn view.
-    if (!startingShift || this.entrance) {
+    const start = new Vector3(p.x, elevation(p.x, p.z) + (p.y ?? 0), p.z)
+    this.approach = undefined
+    if (startingShift && this.lobby) {
+      // Take the exact last frame, even if the crew was still gathering.
+      // Input uses the final heading immediately and keeps any manual look.
+      this.approach = {
+        offset: this.anchor.clone().sub(start),
+        turn: diff(lobbyYaw, p.yaw ?? 0),
+        pull: this.lobby.pull.value,
+        age: 0,
+      }
+      this.yaw = diff(this.yaw - this.homeYaw + (p.yaw ?? 0), 0)
+    } else {
       this.yaw = p.yaw ?? 0
       this.pitch = defaultPitch
       this.boom = 1
     }
+    this.anchor.copy(start)
+    this.homeYaw = p.yaw ?? 0
+    this.lobby = undefined
     this.reach = 7.02
     this.archery = this.tension = 0
-    // Start the shift with the same framing as the last lobby frame.
-    // The normal chase camera can follow movement immediately.
-    if (!startingShift) this.pull = 0
-    this.gathering = startingShift ? this.pull : undefined
-    this.entrance = undefined
     this.counter = this.table = 0
     this.hauling = this.crosswise = 0
     this.riding = 0
@@ -95,51 +105,16 @@ export class Follow {
     )
     this.camera.updateProjectionMatrix()
   }
-  // If the empty yard was already on screen, ease the camera over to
-  // the player's spawn. Otherwise open there on the very first frame.
-  joinLobby({ x, z, face }: Elf) {
-    const age = this.gathering === undefined ? Infinity : 0
-    this.entrance = { x, z, face, age, progress: 0 }
-    this.gathering = this.pull = 0
-  }
-  lobbyFocus(me: Elf, dt: number, reducedMotion: boolean) {
-    if (reducedMotion) this.gathering = undefined
-    const from = this.entrance
-    if (!from) return me
-    from.age += dt
-    // Give the far seats a longer pan to keep the same feel across the yard.
-    const duration = Math.max(0.93, Math.hypot(me.x - from.x, me.z - from.z) * 0.18)
-    const t = reducedMotion ? 1 : MathUtils.smootherstep(from.age, 0, duration)
-    const turn = diff(me.face, from.face)
-    this.yaw = diff(this.yaw + turn * (t - from.progress), 0)
-    from.progress = t
-    const x = MathUtils.lerp(from.x, me.x, t)
-    const z = MathUtils.lerp(from.z, me.z, t)
-    this.anchor.set(x, elevation(x, z) + me.y, z)
-    if (t === 1) {
-      this.entrance = undefined
-      return me
-    }
-    return { ...me, x, z }
-  }
-  // Ease both ends of a join or departure. One elf gets the original view.
-  private lobbyPull(count: number, dt: number) {
-    const guests = Math.max(0, count - 1)
-    const target = guests * (0.25 + 0.046 * guests)
-    if (this.gathering === undefined) this.gathering = this.pull = target
-    // Integrate both stages together. Stepping the second from the end of
-    // the first makes the first frame lurch twice as far at low frame rates.
-    const step = dt * 4.5
-    const decay = Math.exp(-step)
-    const offset = this.gathering - target
-    this.pull = target + (this.pull - target + step * offset) * decay
-    this.gathering = target + offset * decay
-    if (Math.abs(target - this.pull) + Math.abs(target - this.gathering) < 0.0001)
-      this.gathering = this.pull = target
-    return this.pull
-  }
-  update(p: Vec & Partial<Elf>, dt: number, people: Elf[] = [], santa?: Vec, state?: World) {
-    const { anchor: a, camera: c, yaw } = this
+  update(
+    p: Vec & Partial<Elf>,
+    dt: number,
+    people: Elf[] = [],
+    santa?: Vec,
+    state?: World,
+    immediateLobby = false,
+  ) {
+    const c = this.camera
+    let { anchor: a, yaw } = this
     if (indoors(p)) {
       // Frame the whole room in landscape. For a tall screen, follow the
       // elf along the counter instead of looking above and below the set.
@@ -176,6 +151,26 @@ export class Follow {
       state && p.id && freezing(state, p.id) ? 1 : p.slip && state ? slipPose(p, state.now).down : 0
     const height = elevation(focus.x, focus.z) + support + (p.y ?? 0) - 0.39 * seated
     a.y += (height - a.y) * (1 - Math.exp(-dt * 13))
+    let pull = 0
+    if (state?.phase === 'waiting' && people.length) {
+      const line = (this.lobby ??= new LobbyFrame())
+      line.update(people, dt, immediateLobby)
+      const x = line.x.value,
+        z = line.z.value
+      a.set(x, elevation(x, z), z)
+      pull = line.pull.value
+      yaw = yaw - this.homeYaw + lobbyYaw
+    } else if (this.approach) {
+      // Dolly towards the moving chase camera, so a player can run or
+      // steer immediately without cutting the turn short.
+      const from = this.approach
+      from.age += dt
+      const weight = 1 - MathUtils.smootherstep(from.age, 0, 0.92 + 0.05 * from.pull)
+      a = a.clone().addScaledVector(from.offset, weight)
+      yaw += from.turn * weight
+      pull = from.pull * weight
+      if (!weight) this.approach = undefined
+    }
     // Give the much taller boss headroom. Blend into the wide view
     // before the first wind-up, leaving the torch rings and feet in view.
     const battle = santa
@@ -382,8 +377,6 @@ export class Follow {
     const dx = -Math.sin(yaw + arc),
       dz = Math.cos(yaw + arc)
     // Lift with the pullback so the low sun and roofline stay in frame.
-    const waiting = state?.phase === 'waiting'
-    const pull = waiting || this.pull > 0 ? this.lobbyPull(waiting ? people.length : 1, dt) : 0
     const reach = MathUtils.lerp(
       this.reach + pull - this.logging * 1.29,
       4.85 - 1.15 * this.tension,
@@ -461,6 +454,10 @@ export class Follow {
       this.hauling * 0.475 +
       tight * (1.02 - 0.824 * this.table)
     c.position.set(a.x + dx * away, a.y + y, a.z + dz * away)
+    if (this.lobby) {
+      c.lobbyEye.x = a.x - Math.sin(lobbyYaw) * away
+      c.lobbyEye.z = a.z + Math.cos(lobbyYaw) * away
+    }
     c.cutaway(a, dx, dz, away, r * this.boom, (b - this.boom) * r > 0.001 || battle > 0.32)
     // Match the near-wall clip at the projecting lanterns and eaves.
     // This lets the lens pass their brackets without swinging the elf

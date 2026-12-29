@@ -469,7 +469,7 @@ export class Projection {
     const players: World['players'] = {}
     for (const q of Object.values(w.players)) {
       const prev = s.players[q.id],
-        p = (!dawn && prev) || newElf(q.i, q.id)
+        p = (!dawn && prev) || newElf(q.i, q.id, w.day)
       if (
         !dawn &&
         prev &&

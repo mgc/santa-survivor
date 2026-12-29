@@ -8,12 +8,12 @@ const game = await browserGame()
 const models = Promise.withResolvers()
 const match = Promise.withResolvers()
 
-// Sample just the center hat and coat in the two-player view. The snow
-// in an unassigned lobby should contain neither costume.
-async function centerCostume(png) {
+// Sample the hat and coat under the local marker, then at the center
+// of the chase camera. An unassigned lobby should contain neither costume.
+async function costume(png, x = 0.5) {
   const rgb = await sharp(png)
     .resize(1280, 720)
-    .extract({ left: 590, top: 390, width: 100, height: 178 })
+    .extract({ left: Math.round(1280 * x) - 29, top: 380, width: 58, height: 194 })
     .removeAlpha()
     .raw()
     .toBuffer()
@@ -110,15 +110,33 @@ async function checkLobby() {
     await Promise.all([bell(red, 2), bell(blue, 1)])
     // Wait for the clouds to clear before comparing both views.
     await blue.page.waitForTimeout(1750)
-    assert.equal(await centerCostume(await shot(blue, 'ready')), blue.p.name)
-    assert.equal(await centerCostume(await shot(red, 'host-ready')), red.p.name)
+    const places = []
+    for (const elf of [red, blue]) {
+      const x = await elf.page.locator('#lobby-you:visible').evaluate((tag) => {
+        const box = tag.getBoundingClientRect()
+        return (box.left + box.width / 2) / innerWidth
+      })
+      places.push(x)
+      const png = await shot(elf, elf === red ? 'host-ready' : 'ready')
+      assert.equal(await costume(png, x), elf.p.name)
+    }
+    assert(places[0] < 0.5 && places[1] > 0.5)
+    const boots = d.crew.map(({ p }) => [p.x, p.z])
     await page.click('#info')
     await page.waitForSelector('#about[open]')
     await blue.page.click('#ready')
     await phase(d.crew, 'working')
     await page.locator('#about').waitFor({ state: 'hidden' })
     await page.locator('#info').waitFor({ state: 'hidden' })
-    assert.equal(await centerCostume(await shot(blue, 'working')), blue.p.name)
+    await blue.page.waitForTimeout(1200)
+    assert.deepEqual(d.crew.map(({ p }) => [p.x, p.z]), boots)
+    for (const elf of [red, blue]) {
+      assert(await elf.page.locator('#lobby-you').isHidden())
+      assert.match(await elf.page.innerText('#context'), /WASD/)
+      assert(await elf.page.locator('#prompt').isHidden())
+      const png = await shot(elf, elf === red ? 'host-working' : 'working')
+      assert.equal(await costume(png), elf.p.name)
+    }
     for (const a of d.crew) {
       await a.page.waitForFunction(
         () => window.playing('daybreak')?.level > 0.15 && window.playing('dreams').level < 0.001,
@@ -182,6 +200,14 @@ async function checkFullLobby() {
     await page.getByRole('button', { name: 'Ready & start' }).waitFor()
     await fit(guest, ['#roster', '#ready'])
     await shot(guest, 'ten-ready')
+    // The outermost elf's marker must clear the roster even at 4:3.
+    await page.setViewportSize({ width: 800, height: 600 })
+    await page.waitForFunction(() => {
+      const tag = document.querySelector('#lobby-you').getBoundingClientRect()
+      const panel = document.querySelector('#lobby .panel').getBoundingClientRect()
+      return tag.left > innerWidth / 2 && tag.right < panel.left
+    })
+    await fit(guest, ['#roster', '#ready', '#lobby-you'])
     await page.click('#ready')
     await phase(d.crew, 'working')
     assert.equal(guest.s.dayCrew, 10)
@@ -245,7 +271,7 @@ try {
     await page.getByRole('button', { name: 'Start', exact: true }).waitFor()
     // Hold the worker until the initial canvas fade has finished.
     await page.waitForTimeout(650)
-    assert.equal(await centerCostume(await shot(red, 'connecting')), null)
+    assert.equal(await costume(await shot(red, 'connecting')), null)
     await page.keyboard.press('h')
     await page.waitForSelector('#modal:visible')
     match.resolve()

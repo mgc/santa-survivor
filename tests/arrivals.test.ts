@@ -17,53 +17,55 @@ function lens(me: Elf) {
   return view
 }
 
-test('Only the camera travels over the snow, and each player stays at their own starting position', () => {
+test('Every viewer sees the same footprints, right through the turn into play', () => {
   const s = newWorld()
+  const playing = { ...s, phase: 'working' as const }
   const preview = newElf(0, 'preview')
+  const seats = spawn.map((_, i) => newElf(i))
+  const common = lens(preview)
+  common.update(preview, 0, seats, undefined, s)
   for (const hz of [30, 60, 120])
-    for (const [seat] of spawn.entries()) {
-      const crew = spawn.map((_, i) => newElf((seat + i) % spawn.length))
-      const [me] = crew
+    for (const me of seats) {
+      const crew = [me, ...seats.filter((p) => p !== me)]
       const original = structuredClone(crew)
       const view = lens(preview)
       view.update(preview, 1 / hz, [preview], undefined, s)
       const camera = view.camera
       const start = camera.matrixWorld.clone()
-      const goal = lens(me)
-      goal.update(me, 1 / hz, crew, undefined, s)
-      const places: string[] = []
-      const footprints = new Map<string, { x: number; z: number }>()
-      view.joinLobby(preview)
       for (let frame = 0; frame <= hz * 4; frame++) {
-        const dt = frame ? 1 / hz : 0
         const before = camera.position.clone()
-        const focus = view.lobbyFocus(me, dt, false)
-        view.update(focus, dt, crew, undefined, s)
-        const actors = lobbyPortrait(crew, camera.position, places)
-        assert.equal(actors[0].i, seat)
-        assert.equal(dist(actors[0], me), 0)
-        for (const { id, x, z } of actors) {
-          if (!frame) footprints.set(id, { x, z })
-          else assert.deepEqual({ x, z }, footprints.get(id))
-        }
+        view.update(me, frame ? 1 / hz : 0, crew, undefined, s)
+        const actors = lobbyPortrait(crew, camera.lobbyEye)
+        assert.equal(actors[0].id, me.id)
+        for (const actor of actors) assert.equal(dist(actor, seats[actor.i]), 0)
         if (!frame) assert.deepEqual(camera.matrixWorld, start)
         if (frame === 1) assert(before.distanceTo(camera.position) < 0.1)
         assert(before.distanceTo(camera.position) < 18 / hz)
-        if (frame === hz / 2 && seat) {
-          assert(dist(focus, me) > 0.1)
-          assert(dist(focus, preview) > 0.1)
-        }
-        if (frame >= hz) {
-          const face = new Vector3(me.x, elevation(me.x, me.z) + 1.43, me.z).project(camera)
-          assert(Math.abs(face.x) < 0.04)
+      }
+      assert.deepEqual(camera.matrixWorld, common.camera.matrixWorld)
+      const goal = lens(me)
+      goal.update(me, 0, crew, undefined, playing)
+      view.reset(me, true)
+      view.update(me, 0, crew, undefined, playing)
+      assert(camera.position.distanceTo(common.camera.position) < 1e-8)
+      assert(camera.quaternion.angleTo(common.camera.quaternion) < 1e-6)
+      for (let i = 1; i <= hz * 2; i++) {
+        const before = camera.position.clone()
+        view.update(me, 1 / hz, crew, undefined, playing)
+        assert(before.distanceTo(camera.position) < 18 / hz)
+        assert(
+          camera.position.distanceTo(goal.camera.position) <=
+            before.distanceTo(goal.camera.position) + 1e-9,
+        )
+        const face = new Vector3(me.x, elevation(me.x, me.z) + 1.43, me.z).project(camera)
+        assert(Math.abs(face.x) < 0.45)
+        if (i === hz / 2) {
+          assert(camera.position.distanceTo(common.camera.position) > 0.1)
+          assert(camera.position.distanceTo(goal.camera.position) > 0.1)
         }
       }
       assert(camera.position.distanceTo(goal.camera.position) < 1e-8)
       assert(Math.abs(diff(view.yaw, me.yaw)) < 1e-8)
-      const last = camera.position.clone()
-      view.reset(me, true)
-      view.update(me, 0, crew, undefined, { ...s, phase: 'working' })
-      assert(last.distanceTo(camera.position) < 1e-8)
       assert.equal(dist(view.anchor, me), 0)
       assert.deepEqual(crew, original)
     }
@@ -76,13 +78,11 @@ test('A join interrupted by departures follows the same camera path at 15, 30, 6
   function sample(hz: number) {
     const view = lens(preview)
     view.update(preview, 1 / hz, [preview], undefined, s)
-    view.joinLobby(preview)
     const points: Vector3[] = []
     for (const count of [10, 3, 4, 8, 2, 1]) {
       const team = crew.slice(0, count)
       for (let i = 0; i < hz / 5; i++) {
-        const me = view.lobbyFocus(crew[0], 1 / hz, false)
-        view.update(me, 1 / hz, team, undefined, s)
+        view.update(crew[0], 1 / hz, team, undefined, s)
       }
       points.push(view.camera.position.clone())
     }
@@ -93,53 +93,56 @@ test('A join interrupted by departures follows the same camera path at 15, 30, 6
     for (const [i, point] of sample(hz).entries()) assert(point.distanceTo(reference[i]) < 1e-8)
 })
 
-test('Admission before the first draw opens at the right seat and carries a drag through Ready', () => {
-  const preview = newElf(0),
-    me = newElf(3)
-  const crew = [me, preview, newElf(1)]
+test('Ready mid-join keeps the last view, carries a drag and follows immediate movement', () => {
+  const preview = newElf(0, 'preview')
+  const me = newElf(9)
+  const crew = [me, newElf(0), newElf(8)]
   const s = newWorld()
   const view = lens(preview)
   view.pitch = 0.43
   view.yaw += 0.26
-  view.joinLobby(preview)
-  const first = view.lobbyFocus(me, 0, false)
-  assert.equal(first, me)
-  view.update(first, 0, crew, undefined, s)
-  assert(Math.abs(dist(view.camera.position, me) - view.reach * Math.cos(view.pitch)) < 1e-8)
-  for (let i = 0; i < 60; i++) {
+  view.update(preview, 0, [preview], undefined, s)
+  for (let i = 0; i < 20; i++) {
     if (i === 16) view.yaw -= 0.12
-    view.update(view.lobbyFocus(me, 1 / 60, false), 1 / 60, crew, undefined, s)
+    view.update(me, 1 / 60, crew, undefined, s)
   }
+  const start = view.camera.clone()
+  view.reset(me, true)
+  s.phase = 'working'
+  view.update(me, 0, crew, undefined, s)
   assert.equal(view.pitch, 0.43)
   assert(Math.abs(diff(view.yaw, me.yaw + 0.14)) < 1e-8)
-  const framed = view.camera.matrixWorld.clone()
-  view.reset(me, true)
-  view.update(me, 0, crew, undefined, { ...s, phase: 'working' })
-  assert.deepEqual(view.camera.matrixWorld, framed)
-  assert.equal(view.lobbyFocus(me, 0, false), me)
-  assert.equal(dist(view.anchor, me), 0)
-  view.reset(preview)
-  view.update(preview, 0, [preview], undefined, s)
-  view.joinLobby(preview)
-  assert.notEqual(view.lobbyFocus(me, 0.04, false), me)
-  view.reset(me, true)
-  assert.equal(view.lobbyFocus(me, 0, false), me)
-  assert.equal(view.yaw, me.yaw)
-  assert.equal(dist(view.anchor, me), 0)
+  assert(view.camera.position.distanceTo(start.position) < 1e-8)
+  assert(view.camera.quaternion.angleTo(start.quaternion) < 1e-6)
+  const direct = lens(me)
+  direct.pitch = view.pitch
+  direct.yaw = view.yaw
+  for (let i = 0; i < 90; i++) {
+    me.z -= 0.08
+    view.update(me, 1 / 60, crew, undefined, s)
+    direct.update(me, 1 / 60, crew, undefined, s)
+    assert.equal(view.anchor.z, direct.anchor.z)
+  }
+  assert.deepEqual(view.camera.matrixWorld, direct.camera.matrixWorld)
+})
+
+test('A crew already present at first draw opens in the same frame as an instant join', () => {
+  const preview = newElf(0, 'preview')
+  const me = newElf(3)
+  const crew = [me, newElf(0), newElf(1)]
+  const s = newWorld()
   const direct = lens(me)
   direct.update(me, 0, crew, undefined, s)
-  view.reset(preview)
+  const view = lens(preview)
   view.update(preview, 0, [preview], undefined, s)
-  view.joinLobby(preview)
-  view.update(view.lobbyFocus(me, 0, true), 0, crew, undefined, s)
-  assert(view.camera.position.distanceTo(direct.camera.position) < 1e-8)
+  view.update(me, 0, crew, undefined, s, true)
+  assert.deepEqual(view.camera.matrixWorld, direct.camera.matrixWorld)
 })
 
 test('A lower-numbered seat can drop, return or change owners without shifting the rest of the line', () => {
   const people = spawn.map((_, i) => newElf(i))
-  const places: string[] = []
   const eye = { x: 2, z: 23 }
-  const draw = (crew: Elf[]) => lobbyPortrait(crew, eye, places)
+  const draw = (crew: Elf[]) => lobbyPortrait(crew, eye)
   const initial = draw(people)
   const remaining = people.filter((p) => p.i !== 1)
   assert.deepEqual(
@@ -159,10 +162,9 @@ function stage() {
   const magic = arrivalMagic(scene)
   const cloud = scene.children[0] as Mesh<InstancedBufferGeometry>
   const s = newWorld()
-  const places: string[] = []
   function draw(people: Elf[], dt: number, reduce = false) {
     s.players = Object.fromEntries(people.map((p) => [p.id, p]))
-    const cast = s.phase === 'waiting' ? lobbyPortrait(people, { x: 2, z: 23 }, places) : people
+    const cast = s.phase === 'waiting' ? lobbyPortrait(people, { x: 2, z: 23 }) : people
     return magic.update(s, cast, dt, reduce)
   }
   return { s, draw, cloud, magic }
@@ -216,7 +218,7 @@ test('Only a new or returning companion gets a puff at their portrait, independe
   assert(cloud.visible)
   const origin = cloud.geometry.getAttribute('origin')
   const x = origin.getX(0)
-  assert(x > host.x && x - guest.x > 3)
+  assert(x > host.x && Math.abs(x - guest.x) < 0.5)
   s.now += 600000
   assert.equal(draw(structuredClone(crew), 0.05).length, 1)
   s.now = 0

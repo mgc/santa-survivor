@@ -94,8 +94,8 @@ export function arrivalMagic(scene: T.Scene) {
         // A shift already underway must not replay the whole crew's entry.
         const arrive = waiting || (started && !indoors(p))
         seat.age = arrive ? -delay : Infinity
-        // Give the player a moment to recognise their own costume in
-        // the center before the rest of the crew appears around them.
+        // Give the player a moment to recognise their own costume
+        // before the rest of the crew appears alongside them.
         if (waiting) delay += p === actors[0] ? 0.28 : 0.09
         // Fix the puff to the snow at arrival. In the portrait it blooms
         // just in front of the costume, even as the lens pulls back.

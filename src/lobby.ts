@@ -1,33 +1,58 @@
-import { bearing, dist, type Vec } from './game/geometry.ts'
+import { bearing, type Vec } from './game/geometry.ts'
 import type { Elf } from './game/player.ts'
+import { spawn } from './game/yard.ts'
 
-// Use the ordinary view from this player's spawn. Only the drawn elves
-// move. New arrivals fill the next gap without shifting the local player.
-export function lobbyPortrait(people: Elf[], eye: Vec, places: string[] = []) {
-  const [me, ...others] = people
-  // Keep a gap when somebody drops. Re-sorting the whole line on a
-  // reconnect would teleport the remaining elves from side to side.
-  for (const [i, id] of places.entries()) if (!others.some((p) => p.id === id)) places[i] = ''
-  for (const p of others.sort((a, b) => a.i - b.i)) {
-    if (places.includes(p.id)) continue
-    const gap = places.indexOf('')
-    places[gap < 0 ? places.length : gap] = p.id
-  }
-  // Keep facing the initial viewpoint when someone drags to look around.
-  const sin = Math.sin(me.face),
-    cos = Math.cos(me.face)
-  const radius = dist(me, eye)
-  const lens = { x: me.x - radius * sin, z: me.z + radius * cos }
-  return [me, ...others].map((p) => {
-    const i = p === me ? 0 : places.indexOf(p.id) + 1
-    const slot = i % 2 ? (i + 1) / 2 : -i / 2
-    const across = slot * 0.99
-    const back = Math.abs(slot) * 0.47
-    const at = {
-      x: me.x + across * cos + back * sin,
-      z: me.z + across * sin - back * cos,
-    }
-    const face = bearing(at, lens)
+// A seat has the same footprint in every view. Only the facing direction
+// changes for the portrait. Dragging the camera doesn't spin the crew.
+export function lobbyPortrait(people: Elf[], eye: Vec) {
+  const [me, ...guests] = people
+  guests.sort((a, b) => a.i - b.i)
+  return [me, ...guests].map((p) => {
+    const at = spawn[p.i]
+    const face = bearing(at, eye)
     return { ...p, ...at, face, aim: face }
   })
+}
+
+// Ease the center and distance together, even when a second guest joins
+// halfway through the move. Integrate both stages for a consistent path at
+// different frame rates.
+class Glide {
+  value = 0
+  private guide?: number
+
+  update(goal: number, step: number, decay: number) {
+    if (this.guide === undefined || !decay) this.guide = this.value = goal
+    const offset = this.guide - goal
+    this.value = goal + (this.value - goal + step * offset) * decay
+    this.guide = goal + offset * decay
+    if (Math.abs(goal - this.value) + Math.abs(goal - this.guide) < 0.0001)
+      this.guide = this.value = goal
+  }
+}
+
+export class LobbyFrame {
+  x = new Glide()
+  z = new Glide()
+  pull = new Glide()
+
+  update(people: Elf[], dt: number, immediate: boolean) {
+    // A held or vacated seat can leave a gap. Frame the occupied span
+    // instead of counting bodies or closing up the line.
+    let left = Infinity,
+      right = -Infinity,
+      front = -Infinity
+    for (const p of people) {
+      const { x, z } = spawn[p.i]
+      left = Math.min(left, x)
+      right = Math.max(right, x)
+      front = Math.max(front, z)
+    }
+    const width = right - left
+    const step = dt * 4.5
+    const decay = immediate ? 0 : Math.exp(-step)
+    this.x.update((left + right) / 2, step, decay)
+    this.z.update(front, step, decay)
+    this.pull.update(width * (0.25 + 0.046 * width), step, decay)
+  }
 }

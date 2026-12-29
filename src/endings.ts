@@ -16,7 +16,7 @@ export function finales(scene: T.Scene, m: Models) {
   const victory = new T.Group()
   scene.add(victory)
   victory.visible = false
-  m.make('Breach', victory, -6.22, 0, 2.416)
+  const beam = m.make('Breach', victory, -6.22, 0, 2.416)
   const planks = [-1, 0, 1].map((d, i) => {
     const b = m.make('Broken', victory, -6.13 + d * 2.54, 0.009, 3.321 + 0.239 * Math.cos(d * 2))
     b.rotation.set(0.39, d * 0.329, [-0.104, 0.068, -0.082][i])
@@ -55,6 +55,9 @@ export function finales(scene: T.Scene, m: Models) {
     let actors = people
     if (victory.visible) {
       const size = people.length
+      // The fallen gate seats three per side. Extend the timber under
+      // each extra column, leaving the central gap for Santa's retreat.
+      beam.scale.x = 1 + Math.max(0, Math.ceil(size / 2) - 3) * 0.32
       const progress = 1 - Math.exp(-t * 0.12)
       const runner = clamp(t / 10, 0, 1)
       cinema = {

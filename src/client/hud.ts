@@ -2,7 +2,9 @@ import type { GraphicsControl } from '../graphics.ts'
 import { indoors } from '../game/interior.ts'
 import { reservationSeconds } from '../coop/reopen.ts'
 import { keyHint, keyName } from './keys.ts'
-import type { Camera } from 'three'
+import { Vector3, type Camera } from 'three'
+import { elevation } from '../game/terrain.ts'
+import { spawn } from '../game/yard.ts'
 import { musicMuted, muted, needsAudioGesture, toggleMusic, toggleSound } from '../audio.ts'
 import { designs, type Design } from '../game/designs.ts'
 import { difficulties, difficultyRules } from '../game/difficulty.ts'
@@ -44,7 +46,9 @@ const morningMs = 10_000
 const guidanceMs = 4000
 const praiseMs = 5500
 
-function lobbyView(send: Send) {
+function lobbyView(send: Send, camera: Camera) {
+  const you = el('#lobby-you')
+  const hat = new Vector3()
   const status = el('#status'),
     roster = el('#roster'),
     decision = el('#decision'),
@@ -70,6 +74,14 @@ function lobbyView(send: Send) {
     const pending = preview && !preview.canStart ? preview.check : undefined
     // The portrait is local until admission. Don't claim a particular
     // seat or show a day-one order while joining an existing game.
+    you.hidden = !!preview || alone
+    if (!you.hidden) {
+      const { x, z } = spawn[p.i]
+      hat.set(x, elevation(x, z) + 2.22, z).project(camera)
+      you.hidden = Math.abs(hat.z) > 1
+      you.style.left = (1 + hat.x) * 50 + '%'
+      you.style.top = (1 - hat.y) * 50 + '%'
+    }
     roster.hidden = !!preview
     details.hidden = !!pending
     const rule = difficultyRules[s.difficulty]
@@ -189,7 +201,7 @@ export function createHud(
     ending = el('#outcome')
   const paper = paperPreference(),
     day = dayView(camera, paper),
-    waiting = lobbyView(send),
+    waiting = lobbyView(send, camera),
     flake = snowflake(send),
     review = tally(send)
   let state: World | undefined, local: Elf | undefined, guide: Guide | undefined

@@ -133,7 +133,8 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
   let breath: ReturnType<typeof coldBreath> | undefined
   let lastSeat: Elf['horse'] = null
   let board: { from: T.Vector3; at: number; duration: number; side: number } | undefined
-  let facingLens = false
+  let portraitYaw: number | undefined
+  let pivotAge = 0
   let run = 0,
     playing = 0,
     glide = 0,
@@ -151,8 +152,9 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
     for (const { shoe } of sides) shoe.visible = false
     // A visible lobby elf starts the morning facing the player. Let
     // the rig turn in place instead of cutting straight to its cape.
-    if (!root.visible) facingLens = false
-    if (!facingLens) yaw = 0
+    if (!root.visible) portraitYaw = undefined
+    if (portraitYaw === undefined) yaw = 0
+    pivotAge = 0
     root.visible = false
     run = playing = glide = phase = turn = lag = raising = lastRelease = 0
   }
@@ -410,10 +412,12 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
                 : p.face
       // Face the lens on the first frame. Angle the floppy tips back to
       // clear the next elf's eyes in a closely spaced group.
-      if (portrait) yaw = target
-      cap.mesh.rotation.y = portrait
-        ? mix(cap.mesh.rotation.y, people.length > 1 ? 0.38 + (index % 3) * 0.05 : 0, ease(dt, 9))
-        : 0
+      if (portrait) yaw = portraitYaw = target
+      cap.mesh.rotation.y = mix(
+        cap.mesh.rotation.y,
+        portrait && people.length > 1 ? 0.38 + (index % 3) * 0.05 : 0,
+        ease(dt, 9),
+      )
       const toward = wet
         ? bearing(
             p,
@@ -423,12 +427,17 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
       // A stationary player turns out from the bed to play into the room.
       const perform = playingNow && inside && pace < 0.18
       const error = diff(perform ? -2.19 : p.slip ? p.face : toward, yaw)
-      if (facingLens && !portrait && !pace && !item) {
-        const step = 10 * dt
-        yaw += clamp(error, -step, step)
-        facingLens = Math.abs(error) > step
+      let pivot = 0
+      const idle = freeToBend && !pace && !item && !p.on && !p.swingAt && !p.useAt
+      if (portraitYaw !== undefined && !portrait && idle) {
+        // Turn in two steps as the camera comes in. Walking takes over
+        // immediately, even before the second boot reaches the snow.
+        pivotAge += dt
+        pivot = smooth(pivotAge, 0, 0.76)
+        yaw = portraitYaw + diff(toward, portraitYaw) * pivot
+        if (pivot === 1) portraitYaw = undefined
       } else {
-        facingLens = portrait
+        if (!portrait) portraitYaw = undefined
         // The passenger can still turn to shoot. Only the pusher stays
         // square to the rail and keeps one hand on it during a slap.
         if (grip || p.horse) yaw = p.face
@@ -714,6 +723,11 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
           (shoes ? 0.135 : 0.112) + air * 0.279,
           sole + 0.073 * air + d * 0.14 * glide,
         )
+        if (pivot) {
+          const lift = Math.sin(Math.PI * clamp(2 * pivot - Number(d > 0), 0, 1))
+          ankle.y += 0.083 * lift
+          ankle.z -= 0.069 * lift
+        }
         ankle.z += d * (0.16 * drive + 0.08 * guard)
         ankle.x += d * (0.055 * loadUp + 0.09 * guard)
         if ((sighted || placing || drive || evade || guard || grip) && run > 0.01) {

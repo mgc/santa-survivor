@@ -42,7 +42,7 @@ test('Waiting elves face the initial lens, keep each face distinct and leave all
       follow.resize(1280, 720)
       follow.update(me, 1 / 60, people, undefined, s)
       const c = follow.camera
-      const group = lobbyPortrait(people, c.position)
+      const group = lobbyPortrait(people, c.lobbyEye)
       assert.equal(group[0].i, seat)
       assert.equal(dist(group[0], me), 0)
       assert.equal(follow.reach, 7.02)
@@ -50,14 +50,13 @@ test('Waiting elves face the initial lens, keep each face distinct and leave all
       const faces = []
       for (const p of group) {
         assert(Math.abs(diff(bearing(p, c.position), p.face)) < 0.001)
-        assert(dist(group[0], c.position) <= dist(p, c.position) + 0.01)
+        assert.equal(dist(p, spawn[p.i]), 0)
         const head = new Vector3(p.x, elevation(p.x, p.z) + 1.43, p.z)
         const radius = (0.242 * c.projectionMatrix.elements[0]) / head.distanceTo(c.position)
         const x = head.project(c).x
         faces.push({ x, radius })
-        assert(dist(p, me) < 5.5)
+        assert(Math.abs(x) < 0.45)
       }
-      assert(Math.abs(faces[0].x) < 0.04)
       faces.sort((a, b) => a.x - b.x)
       for (let i = 1; i < n; i++) {
         const a = faces[i - 1],
@@ -66,7 +65,7 @@ test('Waiting elves face the initial lens, keep each face distinct and leave all
       }
       follow.yaw += 0.51
       follow.update(me, 1 / 60, people, undefined, s)
-      const turned = lobbyPortrait(people, c.position)
+      const turned = lobbyPortrait(people, c.lobbyEye)
       for (const [i, p] of turned.entries()) {
         assert.equal(dist(p, group[i]), 0)
         assert(Math.abs(diff(p.face, group[i].face)) < 0.001)
