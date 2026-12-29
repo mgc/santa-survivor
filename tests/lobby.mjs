@@ -228,6 +228,7 @@ async function checkSnow() {
     await focusYard()
     assert(!guest.p.roaming && !guest.p.swingAt)
     assert.equal(host.p.hp, other.hp)
+    await Promise.all(d.crew.map(listen))
     await page.keyboard.press('f')
     await agree(d.crew, (p) => p.s.players[host.id].hp === other.hp - 5)
     assert(!guest.p.ready && !host.p.ready)
@@ -236,6 +237,16 @@ async function checkSnow() {
     await host.page.locator('#lobby-you').filter({ hasText: '95 HP' }).waitFor()
     assert(await page.isVisible('#lobby-you'))
     assert.equal(guest.input.yaw, other.yaw)
+    // A quick pair of follow-ups should register once each on both screens.
+    for (const hp of [90, 85]) {
+      await until(() => guest.s.now - guest.p.swingAt >= 235)
+      await page.keyboard.press('f')
+      await agree(d.crew, (p) => p.s.players[host.id].hp === hp)
+    }
+    for (const p of d.crew)
+      await p.page.waitForFunction(
+        () => window.readCues().filter((e) => e.name === 'slap').length >= 3,
+      )
     await page.keyboard.down('w')
     await until(() => dist(start, guest.p) > 2)
     await page.keyboard.press('Space')
@@ -250,13 +261,18 @@ async function checkSnow() {
     assert(await page.isVisible('#santa-letter'))
     await shot(guest, 'playing-in-snow')
     const swing = guest.p.swingAt
-    await until(() => guest.s.now - swing >= tune.cooldown)
+    await until(() => guest.s.now - swing >= tune.lobbySlapCooldown)
     await page.click('#ready')
     await agree(d.crew, (p) => p.s.players[guest.id].ready)
     const ready = { ...guest.p }
     await focusYard()
     assert.equal(guest.input.yaw, ready.yaw)
     assert.equal(guest.p.swingAt, swing)
+    for (const p of d.crew)
+      assert.equal(
+        await p.page.evaluate(() => window.readCues().filter((e) => e.name === 'slap').length),
+        3,
+      )
     assert(guest.p.ready)
     await page.keyboard.down('d')
     await until(() => dist(guest.p, ready) > 1)

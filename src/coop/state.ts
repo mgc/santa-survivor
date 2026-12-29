@@ -474,8 +474,11 @@ export class Projection {
       const prev = s.players[q.id],
         p = (!freshCrew && prev) || newElf(q.i, q.id, w.day)
       if (startingShift) continueFromLobby(p, prev)
+      // Preserve local regeneration during play. In the lobby distinct
+      // attacks can have the same contact time and still lower HP twice.
       if (
         !freshCrew &&
+        w.phase !== 'waiting' &&
         prev &&
         prev.hitAt === q.hitAt &&
         prev.healAt === q.healAt &&

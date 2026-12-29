@@ -11,7 +11,7 @@ import { Shift } from '../src/game/shift.ts'
 import { tune } from '../src/game/rules.ts'
 import { pond } from '../src/game/terrain.ts'
 import { mill, spawn } from '../src/game/yard.ts'
-import { lobbyPortrait } from '../src/lobby.ts'
+import { LobbySlaps, lobbyPortrait } from '../src/lobby.ts'
 import { replica } from './replica.ts'
 
 function lobby(count = 2) {
@@ -86,16 +86,16 @@ test('Each lobby hit costs 5 HP. The twentieth knocks the elf down until both st
   for (let i = 1; i <= 20; i++) {
     press(0, 'f')
     const swing = a.swingAt
-    assert.equal(a.impactAt, swing + tune.windup)
-    g.step(swing + tune.windup - 1)
+    assert.equal(a.impactAt, swing + tune.lobbySlapWindup)
+    g.step(swing + tune.lobbySlapWindup - 1)
     assert.equal(b.hp, 105 - 5 * i)
-    g.step(swing + tune.windup)
+    g.step(swing + tune.lobbySlapWindup)
     assert.equal(b.hitAt, g.s.now)
     assert.equal(b.hp, 100 - 5 * i)
     assert.equal(g.s.flashes.filter((f) => f.kind === 'down').length, Number(i === 20))
     press(0, 'f')
     assert.equal(a.swingAt, swing)
-    g.step(swing + tune.cooldown)
+    g.step(swing + tune.lobbySlapCooldown)
     const mirror = doc.sync().players[b.id]
     assert.equal(mirror.hp, b.hp)
     assert.equal(mirror.hitAt, b.hitAt)
@@ -125,6 +125,133 @@ test('Each lobby hit costs 5 HP. The twentieth knocks the elf down until both st
   }
 })
 
+test('Lobby mittens land at 100 ms and take one early tap for the next 300 ms beat', () => {
+  const {
+    g,
+    people: [a, b],
+    press,
+  } = lobby()
+  const t = g.s.now
+  press(0, 'f')
+  g.step(t + 99)
+  assert.equal(b.hp, 100)
+  g.step(t + 100)
+  assert.equal(b.hp, 95)
+  g.step(t + 199)
+  press(0, 'f')
+  g.step(t + 300)
+  assert.equal(a.swingAt, t, 'a tap during recovery must not schedule a late surprise')
+  press(0, 'f')
+  g.step(t + 400)
+  assert.equal(b.hp, 90)
+  g.step(t + 500)
+  press(0, 'f')
+  g.step(t + 599)
+  press(0, 'f')
+  assert.equal(a.swingAt, t + 300)
+  g.step(t + 600)
+  assert.equal(a.swingAt, t + 600)
+  g.step(t + 700)
+  assert.equal(b.hp, 85)
+  g.step(t + 900)
+  assert.equal(a.swingAt, t + 600, 'no second queued attack')
+  press(0, 'f')
+  g.step(t + 1100)
+  press(0, 'f')
+  press(0, 'unqueue')
+  g.step(t + 1200)
+  assert.equal(a.swingAt, t + 900, 'opening a menu cancels a buffered tap')
+})
+
+test('A buffered slap expires when the tab stalls, the attacker falls or the shift starts', () => {
+  for (const interruption of ['stall', 'fall', 'start']) {
+    const { g, press } = lobby()
+    const t = g.s.now
+    press(0, 'f')
+    g.step(t + 220)
+    press(0, 'f')
+    assert.equal(g.s.players[1].hp, 95)
+    if (interruption === 'start') {
+      press(0, 'ready')
+      press(1, 'ready')
+      assert.equal(g.s.phase, 'working')
+    } else if (interruption === 'fall') g.s.players[0].hp = 0
+    const due = t + tune.lobbySlapCooldown
+    g.step(interruption === 'stall' ? due + tune.inputTimeout + 1 : due)
+    g.step(g.s.now + tune.windup)
+    assert.equal(g.s.players[0].swingAt, interruption === 'start' ? 0 : t, interruption)
+    assert.equal(g.s.players[1].hp, interruption === 'start' ? 100 : 95, interruption)
+  }
+})
+
+test('A queued lobby swipe cannot hit a replacement, even when swinging at empty air', () => {
+  const {
+    g,
+    people: [a, b, c],
+    press,
+  } = lobby(3)
+  const t = g.s.now
+  c.x += 8
+  press(0, 'f')
+  g.step(t + 100)
+  assert.equal(b.hp, 95)
+  g.step(t + 220)
+  press(0, 'f')
+  b.x += 8
+  c.x -= 8
+  g.step(t + 300)
+  assert.equal(a.swingAt, t + 300)
+  assert.equal(a.impactAt, 0)
+  c.x += 8
+  g.step(t + 520)
+  press(0, 'f')
+  c.x -= 8
+  g.step(t + 600)
+  assert.equal(a.swingAt, t + 600)
+  assert.equal(a.impactAt, 0)
+  g.step(t + 700)
+  assert.equal(c.hp, 100)
+  assert.equal(b.hp, 95)
+})
+
+test('A checked contact drives both poses before HP arrives, then the document confirms it once', () => {
+  const { g, people, press } = lobby()
+  const [attacker, victim] = people
+  g.coordinator = false
+  const t = g.s.now
+  const timing = new LobbySlaps()
+  const draw = (at: number, view = timing) => {
+    const actors = lobbyPortrait(people, { x: 2, z: 24 })
+    view.update(actors, at)
+    return actors
+  }
+  press(0, 'f')
+  const before = draw(t + 85)
+  assert.equal(before[0].swingAt, t + 85)
+  assert.equal(before[1].hitAt, 0)
+  g.step(t + 100)
+  const contact = draw(t + 205)
+  assert.equal(contact[1].hitAt, t + 205)
+  assert.equal(contact[1].hitAt - contact[0].swingAt, tune.lobbySlapWindup)
+  assert.equal(victim.hp, 100)
+  assert.equal(victim.hitAt, 0)
+  assert.equal(attacker.swingAt, t)
+  // A second spectator gets the windup and the hit in one packet.
+  const late = draw(t + 235, new LobbySlaps())
+  assert.equal(late[1].hitAt - late[0].swingAt, tune.lobbySlapWindup)
+  // The attacker disconnects. No second flinch, and no transfer of a
+  // reaction to a new elf occupying the victim's seat.
+  delete attacker.activity
+  assert.equal(draw(t + 260)[1].hitAt, contact[1].hitAt)
+  victim.hp = 95
+  victim.hitAt = t + 100
+  assert.equal(draw(t + 342)[1].hitAt, contact[1].hitAt)
+  const replacement = [newElf(victim.i, 'visitor')]
+  timing.update(replacement, t + 365)
+  assert.equal(replacement[0].hitAt, 0)
+  assert.equal(draw(t + 720, new LobbySlaps())[1].hitAt, 0)
+})
+
 test('Two guest contacts on one tick add up and refreshed poses cannot repeat either hit', () => {
   const {
     g,
@@ -138,7 +265,7 @@ test('Two guest contacts on one tick add up and refreshed poses cannot repeat ei
   const doc = replica(host)
   const before = beforeStep(g.s)
   for (const attacker of [b, c]) press(attacker.i, 'f')
-  g.step(g.s.now + tune.windup)
+  g.step(g.s.now + tune.lobbySlapWindup)
   assert.equal(a.hp, tune.maxHealth)
   const stream = new MotionStream()
   const packets = [b, c].map((p) => {
@@ -146,8 +273,13 @@ test('Two guest contacts on one tick add up and refreshed poses cannot repeat ei
     assert.deepEqual(m.pose?.activity, { kind: 'slap', victim: a.id, at: g.s.now })
     return m
   })
-  for (const packet of packets) stream.receive(host, packet, a.id)
-  host.step(g.s.now)
+  // Contacts made together can arrive on separate host ticks. The same
+  // contact timestamp must not hide the second health change on a replica.
+  stream.receive(host, packets[0], a.id)
+  host.step(g.s.now + 75)
+  assert.equal(doc.sync().players[a.id].hp, 95)
+  stream.receive(host, packets[1], a.id)
+  host.step(g.s.now + 110)
   assert.equal(host.s.players[a.id].hp, 90)
   assert.equal(doc.sync().players[a.id].hp, 90)
   for (const packet of packets) stream.receive(host, { ...packet, tick: packet.tick + 1 }, a.id)
@@ -198,7 +330,7 @@ test('A missed slap stays a miss. Leaving, returning and canceling Ready leave t
   press(1, 'ready')
   press(0, 'f')
   g.disconnect(b.id, g.s.now)
-  g.step(g.s.now + tune.windup)
+  g.step(g.s.now + tune.lobbySlapWindup)
   assert(!a.activity)
   assert.equal(a.impactAt, 0)
   g.join(b.id)

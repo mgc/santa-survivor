@@ -65,7 +65,7 @@ import { patches, spawn } from './yard.ts'
 type Pad = Input & {
   at: number
   latest: number
-  queued?: { item: number; at: number; yaw: number } | { slap: number; at: number }
+  queued?: { item: number; at: number; yaw: number } | { slap: number | string | null; at: number }
   pending?: number
   victim?: number | string
   lobbyHitAt?: number
@@ -406,14 +406,31 @@ export class Shift {
       // once per hit even when the same pose is broadcast again.
       for (const [id, u] of this.pads) {
         const p = s.players[id]
-        if ((!this.localSeat || this.localSeat === id) && p.impactAt && now >= p.impactAt)
-          impact(p, u.victim, s)
+        if (!this.localSeat || this.localSeat === id) {
+          if (p.impactAt && now >= p.impactAt) impact(p, u.victim, s)
+          const next = u.queued
+          if (next && 'slap' in next && now >= next.at) {
+            u.queued = undefined
+            if (
+              this.slapEnabled &&
+              p.hp &&
+              !p.slip &&
+              !p.impactAt &&
+              now - next.at <= tune.inputTimeout
+            )
+              u.victim = swing(p, s, next.slap)
+          }
+        }
         const hit = p.activity
         if (hit?.kind !== 'slap' || hit.at <= (u.lobbyHitAt ?? 0)) continue
         u.lobbyHitAt = hit.at
         const friend = s.players[hit.victim]
-        if (this.coordinator && p.hp && friend && friend !== p)
-          hurt(s, friend, tune.lobbySlapDamage, p, false)
+        if (this.coordinator && p.hp && friend && friend !== p) {
+          // Give the document and the fast motion packet the same contact
+          // time. The arriving health update must not replay the reaction.
+          const at = Math.max(friend.hitAt, hit.at)
+          if (hurt(s, friend, tune.lobbySlapDamage, p, false)) friend.hitAt = at
+        }
       }
       return
     }
@@ -595,6 +612,7 @@ export class Shift {
       return
     }
     if (s.phase === 'waiting') {
+      if (m.key === 'unqueue') u.queued = undefined
       if (m.key !== 'f' && m.key !== 'jump') return
       p.roaming = true
     }
@@ -690,10 +708,12 @@ export class Shift {
         return
       case 'f': {
         if (!this.slapEnabled) return
-        const at = p.swingAt + mittenDelay
-        if (p.swingAt && s.now < at && at - s.now <= bufferTime) {
+        const lobby = s.phase === 'waiting'
+        const at = p.swingAt + (lobby ? tune.lobbySlapCooldown : mittenDelay)
+        const buffer = lobby ? tune.lobbySlapBuffer : bufferTime
+        if (p.swingAt && s.now < at && at - s.now <= buffer) {
           const q = slapTarget(p, s, at)
-          if (q && 'kind' in q) u.queued = { slap: q.id, at }
+          if (lobby || (q && 'kind' in q)) u.queued = { slap: q?.id ?? null, at }
           return
         }
         u.victim = swing(p, s)

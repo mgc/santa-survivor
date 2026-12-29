@@ -12,11 +12,13 @@ export { landing } from './inventory.ts'
 type Victim = Elf | Enemy | Barrel
 const reach = (q: Victim) => tune.slapRange + ('kind' in q ? bodyRadius(q.kind) : 0)
 export function canSlap(p: Elf, q: Victim, now: number, s?: World) {
+  const delay =
+    s?.phase === 'waiting' ? tune.lobbySlapCooldown : 'kind' in q ? mittenDelay : tune.cooldown
   return (
     tune.slap &&
     p.hp > 0 &&
     !p.slip &&
-    (!p.swingAt || now - p.swingAt >= ('kind' in q ? mittenDelay : tune.cooldown)) &&
+    (!p.swingAt || now - p.swingAt >= delay) &&
     (!('hp' in q) || q.hp > 0) &&
     (!('explosive' in q) || (q.explodeAt === undefined && q.carrier !== p.id)) &&
     (!('y' in q) || Math.abs(q.y - p.y) < 1.9) &&
@@ -33,19 +35,23 @@ export function slapTarget(p: Elf, s: World, now = s.now) {
     .filter((q) => canSlap(p, q, now, s))
     .sort((a, b) => score(a) - score(b))[0] as Victim | undefined
 }
-export function swing(p: Elf, s: World, expected?: number) {
+export function swing(p: Elf, s: World, expected?: number | string | null) {
+  const lobby = s.phase === 'waiting'
+  if (lobby && p.swingAt && s.now - p.swingAt < tune.lobbySlapCooldown) return
   const q = slapTarget(p, s)
-  // Let an elf try out the mitten even before their first friend arrives.
-  if (!q && s.phase === 'waiting' && (!p.swingAt || s.now - p.swingAt >= tune.cooldown)) {
-    p.swingAt = s.now
-    p.face = p.aim = p.yaw
+  // A queued tap follows the original target. In the lobby a miss still
+  // swings the mitten, even if the player is alone.
+  if (!q || (expected !== undefined && q.id !== expected)) {
+    if (lobby) {
+      p.swingAt = s.now
+      p.face = p.aim = p.yaw
+    }
     return
   }
-  if (!q || (expected !== undefined && q.id !== expected)) return
   p.swingAt = s.now
   p.aim = bearing(p, q)
   p.face = p.aim
-  p.impactAt = s.now + tune.windup
+  p.impactAt = s.now + (lobby ? tune.lobbySlapWindup : tune.windup)
   return q.id
 }
 
@@ -84,6 +90,7 @@ export function impact(p: Elf, id: string | number | undefined, s: World) {
     // Pass confirmed lobby contacts to the coordinator on the attacker's
     // motion stream so simultaneous hits add up on one health bar.
     if (s.phase === 'waiting') {
+      if (!q.hp) return
       p.activity = { kind: 'slap', at: s.now, victim: q.id }
       return
     }

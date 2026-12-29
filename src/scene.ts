@@ -3,7 +3,7 @@ import { arrows } from './archery.ts'
 import { launch, releasedArrow } from './game/bow.ts'
 import { logRise } from './game/timber.ts'
 import { reactions } from './faces/reactions.ts'
-import { lobbyPortrait } from './lobby.ts'
+import { LobbySlaps, lobbyPortrait } from './lobby.ts'
 import { arrivalMagic } from './arrivals.ts'
 import type { FaceStyle } from './faces/rig.ts'
 import type { ChaseCamera } from './camera.ts'
@@ -53,6 +53,7 @@ export async function build(
   renderer.localClippingEnabled = true
   const fx = effects(scene)
   const arrivals = arrivalMagic(scene)
+  let lobbySlaps = new LobbySlaps()
   const trail = tracks(renderer, scene, fx.step)
   const environment = createEnvironment(scene, m, renderer, trail.texture)
   m.flush(scene)
@@ -184,6 +185,7 @@ export async function build(
       }
       fx.reset(dawn)
       arrivals.reset()
+      lobbySlaps = new LobbySlaps()
       assaultFX.reset()
       powderFX.reset()
     },
@@ -233,7 +235,10 @@ export async function build(
         return null
       }
       const waiting = s.phase === 'waiting'
-      if (waiting && !emptyLobby) people = lobbyPortrait(people, camera.position)
+      if (waiting && !emptyLobby) {
+        people = lobbyPortrait(people, camera.position)
+        lobbySlaps.update(people, now)
+      }
       fx.update(s, people, now, dt, camera)
       powderFX.update(s, now, camera)
       // Render the loft through its own lens. Leave the chase camera and

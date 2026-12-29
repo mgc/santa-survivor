@@ -128,9 +128,13 @@ function respond(start: number, random: () => number) {
     }
     if (p.iceSteps > 1.35) return { name: 'Worry', tip: -0.23 }
     if (s.phase === 'waiting') {
-      if (p.hp < tune.maxHealth && recent(p.hitAt, now, 345))
+      if (
+        recent(p.hitAt, now, 245) &&
+        (p.hp < tune.maxHealth ||
+          people.some((q) => q.activity?.kind === 'slap' && q.activity.victim === p.id))
+      )
         return { name: 'Alarm', tip: -0.16, roll: 0.21 }
-      if (p.roaming && recent(p.swingAt, now, 390)) return { name: 'Grin', tip: 0.062 }
+      if (p.roaming && recent(p.swingAt, now, 245)) return { name: 'Grin', tip: 0.062 }
       return waiting(now)
     }
     if (now >= refresh) {

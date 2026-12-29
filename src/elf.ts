@@ -305,11 +305,18 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
       const pace = riding || sliding || p.on || cheering || p.slip ? 0 : Math.hypot(p.vx, p.vz)
       const speed = Math.min(1, pace / tune.speed)
       run = mix(run, speed, ease(dt, 16))
-      const since = now - p.swingAt,
+      // Play the same mitten arc faster in the lobby. Its point of full
+      // extension still coincides with the contact checked by the worker.
+      const since = (now - p.swingAt) * (p.roaming ? tune.windup / tune.lobbySlapWindup : 1),
         hs = now - p.hitAt,
         used = now - p.useAt
       const swing = since < 480 ? Math.sin(Math.PI * clamp(since / 480, 0, 1)) : 0
-      const hit = !wet && hs < 390 ? Math.sin((Math.PI * hs) / 390) : 0
+      const hit =
+        wet || hs < 0 || hs >= 390
+          ? 0
+          : portrait || p.roaming
+            ? (0.55 + 0.45 * smooth(hs, 0, 36)) * (1 - smooth(hs, 36, 245))
+            : Math.sin((Math.PI * hs) / 390)
       const reach = used < 395 ? Math.sin((Math.PI * used) / 395) : 0
       const fired = now - p.fireAt
       const cycle = fired - rackDelay
