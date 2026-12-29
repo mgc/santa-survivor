@@ -160,7 +160,7 @@ On the separate arrow keys, **←** attacks, **→** snatches, **↑** opens the
 | Right-click, Shift | Guard with a melee weapon or dodge when enemies are close. An overhead guard can turn aside a crow from any direction |
 | Q | Lift a standing friend, set the stack down or climb down. Build a stack of up to ten |
 | G, V | G takes or releases the handles with empty hands. V takes or leaves one of two seats. The pusher steers, or the first rider if the handles are free. Press W and steer with the mouse. Release W downhill to glide. A and D adjust your line. S brakes, then reverses. E loads or takes cargo and unloads at the chest |
-| Left click or C | Chop or mine, swing at a foe in reach, use a weapon, help the current mill job with a matching tool or snip at the table. Your first click also captures the mouse |
+| Left click or C | Hold to keep chopping or mining the same target. Tap to swing at a foe, use a weapon, help the mill or snip at the table. Your first click also captures the mouse |
 | M, J | View map, stock and orders, pin a destination, toggle or clear guidance |
 | I | Copy the current room invite at any point |
 | H | Open help, fullscreen and audio settings |
@@ -176,7 +176,7 @@ The lobby plays quiet music over forest sounds. If your browser pauses audio, cl
 
 Pick up the **recorder** by the blue bed with **E**. Hold the left mouse button to play. You walk 40% slower and draw enemies within 90 metres toward you. Release to stop. The first time anyone plays outdoors, listen for a howl from the Wisp Fen trail. That wolf keeps hunting the musician even after the tune stops.
 
-Head west for Holly Hollow and the Split Crown mine, or pass the cabin for the two uphill shortcuts. Timber Run is on the ridge. Four big oaks grow in the clearings east of it. Look for a big oak with a tall, bare trunk to chop with an axe. Equipping an axe points you to the nearest oak that still has logs. A pickaxe points to the nearest ore vein. Press **J** to clear the marker. Click or press **C** to swing your tool.
+Head west for Holly Hollow and the Split Crown mine, or pass the cabin for the two uphill shortcuts. Timber Run is on the ridge. Four big oaks grow in the clearings east of it. Look for a big oak with a tall, bare trunk to chop with an axe. Equipping an axe points you to the nearest oak that still has logs. A pickaxe points to the nearest ore vein. Press **J** to clear the marker. Hold **left mouse**, **C** or the controller’s **right trigger** to repeat swings at that tree, fallen log or vein. Release to stop.
 
 The first chop cuts a notch and drops one piece. The second fells the tree. Once it lands, chop the fallen trunk for the rest. An oak yields sixteen logs in total. A smaller tree yields four sticks. The Christmas tree and trees supporting pinecone branches give sticks and stay standing. Look for three copper plates rising out of the dark rock. Each pickaxe strike releases one of the vein’s 18 pieces. A barrel blast that reaches the vein knocks all the remaining ore into a pile nearby. Anyone can press **E** to pick up a landed piece. The first pickup stows your tool. You can carry four pieces at once, or eight for a minute after eating a Bearrito.
 

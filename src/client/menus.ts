@@ -543,7 +543,10 @@ function controls() {
       '<p class="small">Button names follow the Xbox layout. The keyboard and mouse still work.</p>' +
       settings +
       '</section><section><h3>Combat & teamwork</h3>' +
-      row('C', 'Attack, chop, mine or help. With a bow, hold to draw and release to shoot.') +
+      row(
+        'C',
+        'Attack or help. Hold to keep chopping or mining. Hold and release to shoot a bow.',
+      ) +
       row('RMB', 'Guard, tap to parry or cancel a bow shot') +
       row('Shift', 'Dodge as you move or hop back from rest') +
       row('F', 'Slap together to interrupt an enemy') +
@@ -603,8 +606,8 @@ function controls() {
     row(
       'Click/C',
       numpad
-        ? 'Attack, chop, mine or speed up work. C also works. Watch for friendly fire.'
-        : 'Aim with the camera. Click or press C to attack, harvest or help. With a bow, hold to draw and release to fire. Right-click cancels. Watch for friendly fire.',
+        ? 'Attack or speed up work. Hold to chop or mine. C also works. Watch for friendly fire.'
+        : 'Aim with the camera. Tap to attack or help. Hold to chop or mine. With a bow, hold to draw and release to fire. Right-click cancels. Watch for friendly fire.',
     ) +
     '<h3>After dusk</h3><p class="small">Shifts last ' +
     tune.duration / 60000 +

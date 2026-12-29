@@ -1,7 +1,7 @@
 import { indoors, yardYaw } from './game/interior.ts'
 import { neutralAngle, minAngle, maxAngle } from './game/bow.ts'
 import { Anticipation, practice } from './client/duel.ts'
-import { combatNear, practiceKits, trials } from './game/duel.ts'
+import { combatNear, guarding, practiceKits, trials } from './game/duel.ts'
 import * as T from 'three'
 import { Session } from './coop/session.ts'
 import { reservationSeconds } from './coop/reopen.ts'
@@ -13,7 +13,7 @@ import { driver } from './game/hauling.ts'
 import { target, toolSite } from './game/interaction.ts'
 import { canStow } from './game/items.ts'
 import { live, ended, online, type World } from './game/world.ts'
-import type { Action } from './game/player.ts'
+import { trapped, type Action, type Elf } from './game/player.ts'
 import { tune } from './game/rules.ts'
 import { spawn } from './game/yard.ts'
 import { createHud, el } from './client/hud.ts'
@@ -190,6 +190,11 @@ const down = (code: string) => Number(keys.has('Key' + code))
 type Source = 'mouse' | 'key' | 'pad'
 let drawingWith: Source | undefined
 let playingWith: { source: Source; id: number } | undefined
+let chopping:
+  { source: Source; item: number; site: string; next: number; pending: boolean } | undefined
+function stopChopping(source: Source) {
+  if (chopping?.source === source) chopping = undefined
+}
 function stopRecorder(source?: Source) {
   if (!playingWith || (source && playingWith.source !== source)) return
   if (!source && playingWith.source === 'mouse') drag = false
@@ -241,6 +246,7 @@ function send() {
 }
 function clear() {
   coast = false
+  chopping = undefined
   stopRecorder()
   lower()
   drag = false
@@ -271,6 +277,52 @@ function press(action: Press) {
     yaw: follow.yaw,
   })
 }
+function aimedSite(s: World, p: Elf) {
+  const tool = p.hand?.kind
+  if (!isToolWeapon(tool)) return
+  const aim = { ...p, yaw: follow.yaw }
+  const site = toolSite(aim, target(aim, s))
+  if (site && !shotTargets(s, aim, tool).length) return site
+}
+function startChopping(s: World, p: Elf, source: Source, pending = false) {
+  const site = aimedSite(s, p)
+  if (!site) return false
+  // With a free mouse, allow a drag to begin without swinging the tool.
+  const next = s.now + (pending ? 240 : tune.chopDelay)
+  chopping = { source, site, item: p.hand!.id, next, pending }
+  if (!pending) press({ key: 'click', choice: site })
+  return true
+}
+function repeatChop(s: World, p: Elf) {
+  const hold = chopping
+  if (!hold) return
+  if (
+    !live(s) ||
+    !aiming() ||
+    hold.item !== p.hand?.id ||
+    !p.hp ||
+    p.slip ||
+    p.sled ||
+    p.impactAt ||
+    indoors(p) ||
+    trapped(p, s.now) ||
+    guarding(p, s.now) ||
+    (hold.pending && (!drag || moved >= 4))
+  ) {
+    chopping = undefined
+    return
+  }
+  if (s.now < hold.next || s.now < p.chopAt + tune.chopDelay) return
+  // Repeat only this site. A foe or another tree moving
+  // into focus must never turn a held swing into an unrelated action.
+  if (aimedSite(s, p) !== hold.site) {
+    chopping = undefined
+    return
+  }
+  press({ key: 'click', choice: hold.site })
+  hold.pending = false
+  hold.next = s.now + tune.chopDelay
+}
 function stroke(source: Source = 'mouse') {
   if (!room || !state || !live(state) || hud.modal || openDialog()) return
   const p = state.players[room.sessionId]
@@ -294,11 +346,7 @@ function stroke(source: Source = 'mouse') {
   if (isToolWeapon(p.hand?.kind)) {
     // Name the exact site. A missed attack stays a swing even if the
     // wolf has moved off a tree by the next room tick.
-    const aim = { ...p, yaw: follow.yaw }
-    const at = target(aim, state)
-    const choice = toolSite(aim, at)
-    if (choice && !shotTargets(state, aim, p.hand.kind).length)
-      return press({ key: 'click', choice })
+    if (startChopping(state, p, source)) return
     return press({ key: 'click' })
   }
   const id = p.hand?.kind === 'scissors' ? state.fold?.toy.id : state.mill.running?.id
@@ -587,7 +635,10 @@ function actionDown(code: string, source: 'key' | 'pad') {
 addEventListener('keyup', (e) => {
   const code = inputCode(e.code, hud.modal ? undefined : state?.drill)
   if (code === 'KeyC' && drawingWith === 'key') loose()
-  if (code === 'KeyC') stopRecorder('key')
+  if (code === 'KeyC') {
+    stopRecorder('key')
+    stopChopping('key')
+  }
   if (keys.delete(code) && /^Key[WASDE]$/.test(code)) {
     if (code === 'KeyW')
       coast = !down('S') && !!state?.sleds.some((v) => driver(v) === prediction.local.id)
@@ -640,6 +691,9 @@ canvas.onpointerdown = (e) => {
     dragX = e.clientX
     dragY = e.clientY
     moved = 0
+    const p = room && state?.players[room.sessionId]
+    if (state && live(state) && p && isToolWeapon(p.hand?.kind))
+      startChopping(state, p, 'mouse', true)
     canvas.setPointerCapture(e.pointerId)
   }
 }
@@ -678,12 +732,14 @@ canvas.onpointerup = (e) => {
     drag = false
     return
   }
+  const swung = chopping?.source === 'mouse' && !chopping.pending
   const tap = !holdingBow() && drag && moved < 4 && !e.ctrlKey && !e.altKey && !e.metaKey
   drag = false
   if (tap && !document.pointerLockElement && aiming() && room && state && live(state)) {
     // A short first click uses a held tool or weapon in the view direction,
     // just like C. It works even in a browser that refuses pointer lock.
     if (
+      !swung &&
       e.timeStamp - dragStarted < 500 &&
       (state.drill || canStow(state.players[room.sessionId].hand))
     )
@@ -691,11 +747,15 @@ canvas.onpointerup = (e) => {
     mouseLook = true
     syncMouse()
   }
+  stopChopping('mouse')
 }
 canvas.onpointercancel = clear
 // Releasing left while another button stays down emits no pointerup.
 addEventListener('mouseup', (e) => {
-  if (e.button === 0) stopRecorder('mouse')
+  if (e.button === 0) {
+    stopRecorder('mouse')
+    stopChopping('mouse')
+  }
 })
 
 function pollController(s: World, dt: number, time: number) {
@@ -704,6 +764,7 @@ function pollController(s: World, dt: number, time: number) {
     resetPad()
     coast = false
     if (drawingWith === 'pad') lower()
+    stopChopping('pad')
     stopRecorder('pad')
     send()
     if (!pad) toast('Controller disconnected · Press the H key for controls')
@@ -764,7 +825,10 @@ function playWithPad(s: World, pad: PadFrame, dt: number) {
     if (hud.modal) return
   }
   if (pad.released.includes('RT') && drawingWith === 'pad') loose()
-  if (pad.released.includes('RT')) stopRecorder('pad')
+  if (pad.released.includes('RT')) {
+    stopRecorder('pad')
+    stopChopping('pad')
+  }
 }
 
 function snapshot(s: World) {
@@ -786,6 +850,7 @@ function snapshot(s: World) {
   if (s.round !== round) {
     if (s.phase === 'tally' && s.bedtime && prev?.phase === 'working') crossThreshold(true)
     const joiningLobby = prev?.phase === 'waiting' && s.phase === 'waiting'
+    chopping = undefined
     drawingWith = undefined
     round = s.round
     keys.clear()
@@ -827,6 +892,7 @@ function snapshot(s: World) {
       turnToLoad = diff(c.motion.yaw, follow.yaw)
   } else turnToLoad = 0
   prediction.reconcile(me, s)
+  repeatChop(s, me)
 }
 
 function frame(time: number) {

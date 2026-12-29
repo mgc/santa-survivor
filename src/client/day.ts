@@ -606,7 +606,7 @@ function prompt(s: World, p: Elf, q: Target, paper: Finish, now: number) {
       q.label +
       '<small>' +
       remaining(s, q.patch) +
-      ` left · Pick up each piece with ${keyName('E')}</small></span>`
+      ` left · Hold to repeat · ${keyName('E')} to pick up</small></span>`
     )
   }
   if (q.blocked && q.patch?.tool && t?.kind === 'bundle')
@@ -666,12 +666,18 @@ function prompt(s: World, p: Elf, q: Target, paper: Finish, now: number) {
       '<small>' +
       (q.cut
         ? s.timber[q.cut.id]
-          ? keyHint('Click to ') +
+          ? 'Hold ' +
+            keyName('Click') +
+            ' to ' +
             harvestLabel(q.cut, s).toLowerCase() +
             ' · ' +
             remaining(s, q.cut) +
             ' left · '
-          : keyHint('Click to keep ') + (q.cut.tool === 'axe' ? 'chopping' : 'mining') + ' · '
+          : 'Hold ' +
+            keyName('Click') +
+            ' to keep ' +
+            (q.cut.tool === 'axe' ? 'chopping' : 'mining') +
+            ' · '
         : q.patch
           ? remaining(s, q.patch) + ' left · '
           : '') +

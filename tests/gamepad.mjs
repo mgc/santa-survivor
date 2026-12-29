@@ -1,6 +1,6 @@
 import { browserGame } from './browser-game.mjs'
 import { assert, driver, shot, until, phase } from './driver.mjs'
-import { wood, mill, chest } from '../src/game/yard.ts'
+import { wood, mill, chest, oreVeins } from '../src/game/yard.ts'
 import { drawTime } from '../src/game/bow.ts'
 
 // Only replace the device boundary. Exercise the built client, its animation
@@ -227,6 +227,22 @@ async function campaign() {
     await tap(13, 2)
     await until(() => !red.p.sled)
     console.log('✓ Lift, snatch, blur during rescue, revive, ride and push with a second peer')
+    const ore = oreVeins[0]
+    const angleToOre = red.p.yaw
+    t.pose(0, ore.x - 1.9 * Math.sin(angleToOre), ore.z + 1.9 * Math.cos(angleToOre), angleToOre)
+    t.change((s, [p]) => {
+      p.hand = { id: ++s.serial, kind: 'pickaxe' }
+    })
+    await text('#prompt', 'Hold to repeat')
+    await sample({ buttons: [7] })
+    await until(() => red.s.patches[ore.id] === ore.capacity - 2)
+    await sample()
+    await until(() => red.s.now - red.p.chopAt > 900)
+    assert.equal(red.s.patches[ore.id], ore.capacity - 2)
+    t.change((s, [p]) => {
+      p.hand = null
+    })
+    console.log('✓ Holding RT repeats mining and releasing stops it')
     t.pose(0, mill.x, mill.z + 1.8)
     t.change((s) => {
       s.stock.wood = 4

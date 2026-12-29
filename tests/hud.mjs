@@ -661,7 +661,7 @@ try {
   await text('#lesson', 'Chop wood')
   await text('#prompt', 'Chop wood')
   await text('#prompt kbd', 'Click')
-  await text('#prompt small', timber.capacity + ' left · Pick up each piece with E')
+  await text('#prompt small', timber.capacity + ' left · Hold to repeat · E to pick up')
   await key('c')
   await text('#prompt', 'Pick up log')
   await text('#held', 'Axe')

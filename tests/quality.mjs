@@ -4,7 +4,8 @@ import { browserGame } from './browser-game.mjs'
 import { agree, assert, driver, key, look, ready, shot, sleep, until } from './driver.mjs'
 import { bowHeight, drawTime, neutralAngle } from '../src/game/bow.ts'
 import { elevation } from '../src/game/terrain.ts'
-import { coneTargets } from '../src/game/yard.ts'
+import { coneTargets, oreVeins, patches } from '../src/game/yard.ts'
+import { tune } from '../src/game/rules.ts'
 
 const game = await browserGame({ staged: true })
 const d = await driver(game)
@@ -77,6 +78,46 @@ try {
     'collect fallen cone',
   )
   console.log('A guest hit and collected pinecones with bow and shotgun.')
+
+  const faceSite = async (site) => {
+    const yaw = guest.p.yaw
+    room.pose(1, site.x - 1.9 * Math.sin(yaw), site.z + 1.9 * Math.cos(yaw), yaw)
+    await hold(site.tool)
+    await shown('#prompt', 'Hold to repeat')
+  }
+  const ore = oreVeins[0]
+  await faceSite(ore)
+  const mined = (n) => (a) => a.s.patches[ore.id] === ore.capacity - n
+  await page.keyboard.down('c')
+  await both(mined(3), 'three strikes from one press')
+  await page.keyboard.up('c')
+  await sleep(tune.chopDelay + 300)
+  assert(d.crew.every(mined(3)), 'releasing C stops mining')
+  await shown('#prompt', 'Hold Click to keep mining')
+  await shot(guest, 'keep-mining')
+  await page.mouse.move(600, 360)
+  await page.mouse.down()
+  await both(mined(5), 'two strikes with the mouse free')
+  await page.mouse.up()
+  await page.waitForFunction(() => document.pointerLockElement)
+  await sleep(tune.chopDelay + 300)
+  assert(d.crew.every(mined(5)), 'mouse release stops mining')
+  await page.mouse.down()
+  await both(mined(6), 'another strike with mouse captured')
+  await until(() => guest.s.now - guest.p.useAt >= tune.pickDelay)
+  await key(guest, 'e')
+  await both((a) => a.s.players[guest.id].hand?.kind === 'bundle', 'stow pickaxe')
+  await sleep(tune.chopDelay + 300)
+  await page.mouse.up()
+  assert(d.crew.every(mined(6)), 'changing equipment cancels the hold')
+
+  const oak = patches.find((q) => q.tool === 'axe')
+  await faceSite(oak)
+  await page.mouse.down()
+  await both((a) => a.s.timber[oak.id]?.fall, 'one hold notches and fells the tree')
+  await page.mouse.up()
+  assert.equal(guest.s.patches[oak.id], oak.capacity - 1)
+  console.log('Held key, free mouse and captured mouse repeat only until release or stow.')
 
   assert.deepEqual(d.errors, [])
 } catch (error) {
