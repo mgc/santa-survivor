@@ -355,6 +355,7 @@ function doorTarget(p: Elf, s: World): Target | undefined {
   if (s.drill || p.on || p.sled || p.y || p.vy) return
   if (onExitMat(p))
     return { kind: 'door', pos: p.z < 4.02 ? sideDoor : exitMat, label: 'Return to yard' }
+  if (s.phase === 'siege') return
   if (
     Math.abs(p.x - porchDoor.x) < 1.75 &&
     p.z > -2.6 &&
@@ -444,7 +445,7 @@ function nearbyTarget(
   const inside = indoors(p)
   const door = doorTarget(p, s)
   const sleep: Target | undefined =
-    s.phase === 'working' && atBed(p) && !p.y && !p.vy
+    s.phase === 'working' && s.day < 5 && atBed(p) && !p.y && !p.vy
       ? { kind: 'bed', pos: bed, label: 'Go to bed' }
       : undefined
   if (p.hand && isFood(p.hand.kind)) {

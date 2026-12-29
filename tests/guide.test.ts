@@ -31,6 +31,17 @@ function morning() {
   return { s, p, next }
 }
 
+test('the kitchen waypoint explains the Christmas Eve and siege restrictions', () => {
+  const { s, p } = morning()
+  const tip = () => destination('kitchen', s, p)!.tip
+  assert.match(tip(), /rest in the blue bed/)
+  s.day = 5
+  assert.match(tip(), /Cook treats/)
+  assert.doesNotMatch(tip(), /rest in the blue bed/)
+  s.phase = 'siege'
+  assert.match(tip(), /cabin is closed/)
+})
+
 test('During daylight the guide skips a console waiting on dusk, including one already queued', () => {
   const { s, next } = morning()
   assert.match(next()!.tip, /Queue a car/)

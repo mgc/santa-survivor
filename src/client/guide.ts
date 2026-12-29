@@ -130,6 +130,10 @@ export function destination(
   preferTool = false,
 ): Guide | undefined {
   if (indoors(p)) p = { ...p, ...porchDoor }
+  if (where === 'kitchen' && s.phase === 'siege')
+    return { ...places.kitchen, tip: 'The cabin is closed during the siege.' }
+  if (where === 'kitchen' && s.day === 5)
+    return { ...places.kitchen, tip: 'Cook treats here. The bed is off limits on Christmas Eve.' }
   if (
     where === 'bench' &&
     s.day === 2 &&

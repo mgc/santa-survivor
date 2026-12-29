@@ -77,7 +77,7 @@ The sleeping cabin stands to the left of the sled lane. The open-front workshop 
 
 ### Cabin kitchen
 
-Press **W** to reach the red counter under the copper lamp. Press **E** to open the kitchen, or **Tab** if a pickup or snack has priority. Press **E** on the rug or at the side door to leave. At the blue bed, **E** ends the working day for everyone. The usual scorecard, upgrade vote and dawn follow. Unfinished jobs pause as they would at the bell.
+Press **W** to reach the red counter under the copper lamp. Press **E** to open the kitchen, or **Tab** if a pickup or snack has priority. Press **E** on the rug or at the side door to leave. On days 1–4, **E** at the blue bed ends the working day for everyone. The usual scorecard, upgrade vote and dawn follow. Unfinished jobs pause as they would at the bell. On Christmas Eve, the kitchen stays open until the bell, but the crew can’t go to bed early. The cabin closes during Santa’s siege.
 
 | Food | Ingredients for one | Effect for the elf who eats it |
 |---|---|---|

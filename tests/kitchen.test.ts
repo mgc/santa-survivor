@@ -722,17 +722,41 @@ test('the blue bed settles the day once, pauses paid jobs, and wakes the crew wi
   assert.equal(s.mill.output.length, 1)
 })
 
-test('going to bed on the fifth night still leads to the final showdown with unmet orders', () => {
+test('the kitchen stays open on day five but the bed cannot skip Christmas Eve', () => {
   const t = new Trial()
-  t.s.day = 5
+  const { s, a } = t
+  s.day = 5
+  approach(t, a)
+  move(t, a, 0, -1)
+  assert.equal(target(a, s)?.menu, 'kitchen')
   t.by('a', bed, 0, 0.66)
+  const deadline = s.deadline
+  assert.notEqual(target(a, s)?.kind, 'bed')
   t.ok('a', 'e')
-  assert(t.s.bedtime)
-  assert.equal(t.s.deadline - t.s.started, tune.lastTally)
+  assert(!s.bedtime)
+  assert.equal(s.phase, 'working')
+  assert.equal(s.deadline, deadline)
+  assert(indoors(a))
+
+  t.bell()
+  assert.equal(s.deadline - s.started, tune.lastTally)
   t.reveal()
-  assert.equal(t.s.phase, 'siege')
-  assert(!t.s.bedtime)
-  assert(!indoors(t.a))
-  t.by('a', bed, 0, 0.66)
-  assert.notEqual(target(t.a, t.s)?.kind, 'bed')
+  assert.equal(s.phase, 'siege')
+  assert(!indoors(s.players.a))
+})
+
+test('the cabin entrance closes for the whole crew during Santa’s siege', () => {
+  const t = new Trial()
+  t.siege()
+  for (const p of [t.a, t.b]) {
+    Object.assign(p, doorstep, { face: 0, yaw: 0 })
+    assert.notEqual(target(p, t.s)?.kind, 'door')
+    t.ok(p.id, 'e')
+    assert(!indoors(p))
+  }
+  // Leave a way out for an elf still indoors during a phase change.
+  t.by('b', exitMat, 0, 0)
+  assert.equal(target(t.b, t.s)?.label, 'Return to yard')
+  t.ok('b', 'e')
+  assert(!indoors(t.b))
 })
