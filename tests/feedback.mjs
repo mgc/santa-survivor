@@ -458,7 +458,11 @@ try {
     )
     assert.equal(clips('stomp').length, 2, 'one jump and one knockdown')
     const firstMorning = clips('daybreak')[0].at
-    assert.equal(clips('dreams').filter((e) => e.at > firstMorning).length, 1)
+    // The same track plays during Dream Upgrades and the lobby after Play again.
+    const dreams = clips('dreams').filter((e) => e.at > firstMorning)
+    assert.equal(dreams.length, 2)
+    assert(dreams[0].at < siege)
+    assert(dreams[1].at > clips('victory')[0].at && dreams[1].at < clips('last-stand')[1].at)
     for (const name of ['bear-bite', 'victory', 'loss']) assert.equal(clips(name).length, 1, name)
     for (const name of ['forest', 'gust', 'dreams', 'last-stand'])
       assert(clips(name).every((e) => e.loop && e.channels === 2))

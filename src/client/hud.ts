@@ -4,7 +4,7 @@ import { reservationSeconds } from '../coop/reopen.ts'
 import { keyHint, keyName, layout } from './keys.ts'
 import { Vector3, type Camera } from 'three'
 import { elevation } from '../game/terrain.ts'
-import { spawn } from '../game/yard.ts'
+import { tune } from '../game/rules.ts'
 import { musicMuted, muted, needsAudioGesture, toggleMusic, toggleSound } from '../audio.ts'
 import { designs, type Design } from '../game/designs.ts'
 import { difficulties, difficultyRules } from '../game/difficulty.ts'
@@ -79,12 +79,14 @@ function lobbyView(send: Send, camera: Camera) {
     const alone = total < 2
     const pending = preview && !preview.canStart ? preview.check : undefined
     // Only identify a player once their actual seat is known.
-    you.hidden = !!preview || alone || !!p.roaming
-    el('#santa-letter').hidden = !!p.roaming
+    const healthy = p.hp === tune.maxHealth
+    you.hidden = !!preview || (alone && healthy)
     if (!you.hidden) {
-      const { x, z } = spawn[p.i]
-      hat.set(x, elevation(x, z) + 2.22, z).project(camera)
-      you.hidden = Math.abs(hat.z) > 1
+      const { x, y, z } = p
+      hat.set(x, elevation(x, z) + y + (p.hp ? 2.22 : 1.33), z).project(camera)
+      you.hidden = Math.abs(hat.z) > 1 || Math.abs(hat.x) > 1 || Math.abs(hat.y) > 1
+      const health = p.hp ? p.hp + ' HP' : 'Down'
+      txt(you, healthy ? 'You' : 'You' + (total > 6 ? '\n' : ' · ') + health)
       you.style.left = (1 + hat.x) * 50 + '%'
       you.style.top = (1 - hat.y) * 50 + '%'
     }
@@ -139,13 +141,13 @@ function lobbyView(send: Send, camera: Camera) {
     const vote = alone ? 'start' : p.ready ? 'cancel' : 'ready up'
     txt(
       decision,
-      !p.roaming
-        ? keyHint('WASD to play in the snow · F to slap')
-        : layout === 'Controller'
-          ? 'A to jump · RB to slap · Y to ' + vote
-          : document.pointerLockElement
-            ? 'Enter to ' + vote + ' · Esc for cursor'
-            : keyHint('Drag to look · Space to jump · F to slap'),
+      !p.hp
+        ? keyHint('WASD to crawl · Full health at the start')
+        : !p.roaming
+          ? keyHint('WASD to play in the snow · F to slap')
+          : layout === 'Controller'
+            ? 'A to jump · RB to slap · Y to ' + vote
+            : keyHint('Drag to orbit · Space to jump · F to slap'),
     )
     let action = alone
       ? 'Start'

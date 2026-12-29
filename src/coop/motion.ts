@@ -239,7 +239,10 @@ export class MotionStream {
       }
       if (full) {
         m.time = s.now
-        m.health = Object.fromEntries(Object.values(s.players).map((q) => [q.id, q.hp]))
+        // Only live shifts regenerate health. An older pose should never
+        // heal damage already received through the lobby document.
+        if (s.phase !== 'waiting')
+          m.health = Object.fromEntries(Object.values(s.players).map((q) => [q.id, q.hp]))
       }
       for (const e of s.enemies) {
         const v = enemyPose(e)

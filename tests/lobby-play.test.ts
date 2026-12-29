@@ -5,10 +5,12 @@ import { Prediction } from '../src/client/prediction.ts'
 import { beforeStep, MotionStream } from '../src/coop/motion.ts'
 import { createDoc, Projection } from '../src/coop/state.ts'
 import { dist } from '../src/game/geometry.ts'
+import { ice } from '../src/game/ice.ts'
 import { newElf, type Action } from '../src/game/player.ts'
 import { Shift } from '../src/game/shift.ts'
 import { tune } from '../src/game/rules.ts'
-import { spawn } from '../src/game/yard.ts'
+import { pond } from '../src/game/terrain.ts'
+import { mill, spawn } from '../src/game/yard.ts'
 import { lobbyPortrait } from '../src/lobby.ts'
 import { replica } from './replica.ts'
 
@@ -72,36 +74,118 @@ test('An unready elf can walk, jump and swing alone. The clock and workshop wait
   assert.equal(g.s.players[0].roaming, undefined)
 })
 
-test('A mitten hit is a shared pose. It affects neither the victim nor the game document', () => {
+test('Each lobby hit costs 5 HP. The twentieth knocks the elf down until both start at full health', () => {
   const {
     g,
     people: [a, b],
     press,
+    move,
   } = lobby()
   const doc = replica(g)
-  const viewer = new Shift()
-  new Projection().read(viewer, createDoc(g, a.id), g.s.now, true)
+  press(1, 'ready')
+  for (let i = 1; i <= 20; i++) {
+    press(0, 'f')
+    const swing = a.swingAt
+    assert.equal(a.impactAt, swing + tune.windup)
+    g.step(swing + tune.windup - 1)
+    assert.equal(b.hp, 105 - 5 * i)
+    g.step(swing + tune.windup)
+    assert.equal(b.hitAt, g.s.now)
+    assert.equal(b.hp, 100 - 5 * i)
+    assert.equal(g.s.flashes.filter((f) => f.kind === 'down').length, Number(i === 20))
+    press(0, 'f')
+    assert.equal(a.swingAt, swing)
+    g.step(swing + tune.cooldown)
+    const mirror = doc.sync().players[b.id]
+    assert.equal(mirror.hp, b.hp)
+    assert.equal(mirror.hitAt, b.hitAt)
+    assert(mirror.ready)
+  }
+  assert.equal(doc.join().players[b.id].hp, 0)
+  assert.equal(g.s.phase, 'waiting')
+  press(0, 'e')
+  assert(!a.revive)
+  press(1, 'f')
+  press(1, 'jump')
+  assert.equal(b.swingAt, 0)
+  assert.equal(b.vy, 0)
+  const start = { ...b }
+  move(1, 0, 1, 14)
+  assert(dist(start, b) > 0 && dist(start, b) < 0.5)
+  g.step(g.s.now + tune.reviveHold + 1)
+  assert(!a.revive && !b.hp)
+  press(0, 'ready')
+  for (const s of [g.s, doc.sync()]) {
+    assert.equal(s.phase, 'working')
+    for (const p of Object.values(s.players)) {
+      assert.equal(p.hp, tune.maxHealth)
+      assert(!p.revive && !p.hitAt && !p.swingAt && !p.activity)
+    }
+    assert.equal(s.flashes.length, 0)
+  }
+})
+
+test('Two guest contacts on one tick add up and refreshed poses cannot repeat either hit', () => {
+  const {
+    g,
+    people: [a, b, c],
+    press,
+  } = lobby(3)
+  const host = new Shift()
+  host.localSeat = a.id
+  new Projection().read(host, createDoc(g, a.id), g.s.now, true)
+  g.coordinator = false
+  const doc = replica(host)
   const before = beforeStep(g.s)
+  for (const attacker of [b, c]) press(attacker.i, 'f')
+  g.step(g.s.now + tune.windup)
+  assert.equal(a.hp, tune.maxHealth)
   const stream = new MotionStream()
-  const original = structuredClone(b)
-  press(0, 'f')
-  const swing = a.swingAt
-  assert.equal(a.impactAt, swing + tune.windup)
-  g.step(swing + tune.windup - 1)
-  assert(!a.activity)
-  g.step(swing + tune.windup)
-  assert.deepEqual(b, original)
-  const packet = stream.frame(g, a.id, before)!
-  stream.receive(viewer, packet, a.id)
-  const actors = lobbyPortrait(Object.values(viewer.s.players), { x: 2, z: 25 })
-  assert.equal(actors[1].hitAt, g.s.now)
-  assert.equal(viewer.s.players[b.id].hitAt, 0)
-  assert(actors[0].roaming && !actors[1].roaming)
-  press(0, 'f')
-  assert.equal(a.swingAt, swing)
-  doc.sync()
-  assert.equal(doc.commits, 0)
-  assert.deepEqual(doc.join().players[b.id], original)
+  const packets = [b, c].map((p) => {
+    const m = stream.frame(g, p.id, before)!
+    assert.deepEqual(m.pose?.activity, { kind: 'slap', victim: a.id, at: g.s.now })
+    return m
+  })
+  for (const packet of packets) stream.receive(host, packet, a.id)
+  host.step(g.s.now)
+  assert.equal(host.s.players[a.id].hp, 90)
+  assert.equal(doc.sync().players[a.id].hp, 90)
+  for (const packet of packets) stream.receive(host, { ...packet, tick: packet.tick + 1 }, a.id)
+  host.step(g.s.now + 200)
+  assert.equal(host.s.players[a.id].hp, 90)
+  // A seat reattachment clears the old attack along with its input state.
+  host.disconnect(b.id, host.s.now)
+  host.join(b.id, host.s.now)
+  host.step(host.s.now + 50)
+  assert.equal(host.s.players[a.id].hp, 90)
+  const actors = lobbyPortrait(Object.values(host.s.players), { x: 2, z: 25 })
+  assert(!actors[0].roaming && actors[1].roaming && actors[2].roaming)
+  assert.equal(actors[0].hitAt, g.s.now)
+  for (const p of [a, b, c])
+    host.press(p.id, { key: 'ready', seq: 1, round: host.s.round, yaw: 0 }, host.s.now)
+  assert.equal(host.s.phase, 'working')
+  for (const packet of packets) stream.receive(host, { ...packet, tick: packet.tick + 2 }, a.id)
+  host.step(host.s.now + 35)
+  assert.equal(host.s.players[a.id].hp, tune.maxHealth)
+})
+
+test('A lobby slip on thin ice lands on the surface and clears at the first shift', () => {
+  const {
+    g,
+    people: [p],
+    move,
+    press,
+  } = lobby(1)
+  Object.assign(p, { x: pond.x, z: pond.z + 2, vx: 5, iceSteps: ice.steps - 0.01 })
+  move(0, 1, 0, 1)
+  assert(p.slip && !p.slip.water)
+  move(0, 0, 0, tune.hz)
+  assert(p.slip && p.hp === tune.maxHealth)
+  assert.deepEqual(g.s.iceHoles, {})
+  press(0, 'solo')
+  assert.equal(g.s.phase, 'working')
+  assert(!g.s.players[p.id].slip)
+  assert.equal(g.s.players[p.id].hp, tune.maxHealth)
 })
 
 test('A missed slap stays a miss. Leaving, returning and canceling Ready leave the shift paused', () => {
@@ -224,7 +308,7 @@ test('Holding a direction across Ready keeps full speed for host and guest witho
   }
 })
 
-test('Only the driver leaves the group lens, smoothly, even in the tenth seat', () => {
+test('The camera frames the original lineup until the shift starts, even from a moving tenth seat', () => {
   for (const index of [0, 1, 9]) {
     const { g, people } = lobby(10)
     const me = people[index]
@@ -232,24 +316,48 @@ test('Only the driver leaves the group lens, smoothly, even in the tenth seat', 
     const camera = new Follow()
     camera.reset(me)
     camera.resize(1280, 720)
-    const advance = (dt = 1 / 60) => camera.update(me, dt, people, undefined, g.s)
+    const advance = () => camera.update(me, 1 / 60, people, undefined, g.s)
     advance()
-    const start = camera.camera.position.clone()
+    const start = camera.camera.matrixWorld.clone()
     guest.roaming = true
     guest.x += 12
     guest.z -= 6
-    advance()
-    assert(start.distanceTo(camera.camera.position) < 0.0001)
     me.roaming = true
-    advance()
-    assert(start.distanceTo(camera.camera.position) < 0.02)
-    const chase = new Follow()
-    chase.reset(me)
-    chase.resize(1280, 720)
-    for (let i = 0; i < 132; i++) {
-      me.z -= 0.045
+    for (let i = 0; i < 120; i++) {
+      me.z -= 0.06
+      me.y = Math.sin(i / 10) ** 2
       advance()
-      chase.update(me, 1 / 60, people)
+      assert.deepEqual(camera.camera.matrixWorld, start)
+    }
+    // Even the automatic over-the-shoulder view at the mill must wait.
+    Object.assign(me, { x: mill.x, z: mill.z + 2, y: 0 })
+    for (let i = 0; i < 30; i++) advance()
+    assert.deepEqual(camera.camera.matrixWorld, start)
+    camera.yaw += 0.52
+    camera.pitch += 0.08
+    advance()
+    const turned = camera.camera.matrixWorld.clone()
+    assert.notDeepEqual(turned, start)
+    me.x += 4
+    me.z += 9
+    advance()
+    assert.deepEqual(camera.camera.matrixWorld, turned)
+    const heading = camera.yaw
+    camera.reset(me, true)
+    assert.equal(camera.yaw, heading)
+    const playing = { ...g.s, phase: 'working' as const }
+    camera.update(me, 0, people, undefined, playing)
+    assert(
+      camera.camera.matrixWorld.elements.every((v, i) => Math.abs(v - turned.elements[i]) < 1e-10),
+    )
+    const chase = new Follow()
+    chase.reset({ ...me, yaw: heading })
+    chase.pitch = camera.pitch
+    chase.resize(1280, 720)
+    for (let i = 0; i < 160; i++) {
+      me.z -= 0.025
+      camera.update(me, 1 / 60, people, undefined, playing)
+      chase.update(me, 1 / 60, people, undefined, playing)
     }
     assert(camera.camera.position.distanceTo(chase.camera.position) < 0.001)
   }

@@ -2,7 +2,21 @@ import { browserGame } from './browser-game.mjs'
 import sharp from 'sharp'
 // Hold real requests at two points during boot, then listen to the actual
 // Web Audio outputs under both Chromium autoplay policies.
-import { agree, assert, dist, driver, fit, key, phase, shot, until } from './driver.mjs'
+import {
+  agree,
+  assert,
+  dist,
+  driver,
+  fit,
+  key,
+  phase,
+  shot,
+  sleep,
+  tune,
+  until,
+} from './driver.mjs'
+import { icePatches } from '../src/game/ice.ts'
+import { bearing } from '../src/game/geometry.ts'
 
 const game = await browserGame()
 const models = Promise.withResolvers()
@@ -129,7 +143,10 @@ async function checkLobby() {
     await page.locator('#about').waitFor({ state: 'hidden' })
     await page.locator('#info').waitFor({ state: 'hidden' })
     await blue.page.waitForTimeout(1200)
-    assert.deepEqual(d.crew.map(({ p }) => [p.x, p.z]), boots)
+    assert.deepEqual(
+      d.crew.map(({ p }) => [p.x, p.z]),
+      boots,
+    )
     for (const elf of [red, blue]) {
       assert(await elf.page.locator('#lobby-you').isHidden())
       assert.match(await elf.page.innerText('#context'), /WASD/)
@@ -185,25 +202,26 @@ async function checkSolo() {
   }
 }
 async function checkSnow() {
-  const d = await driver(game)
+  const d = await driver(game, { audio: true })
   try {
     const [host, guest] = await d.pair()
     const { page } = guest
     const start = { ...guest.p }
     const other = { ...host.p }
     await page.waitForSelector('#lobby-you:visible')
-    await page.keyboard.press('f')
-    await agree(d.crew, (p) => p.s.players[guest.id].activity?.victim === host.id)
-    assert(!guest.p.ready && !host.p.ready)
-    assert(!host.p.roaming)
-    assert.equal(host.p.hitAt, 0)
-    assert.equal(host.p.hp, other.hp)
-    assert(await host.page.isVisible('#lobby-you'))
-    assert(await page.isHidden('#lobby-you'))
+    // Orbit and inspect the crew without making the elf leave the lineup.
     await page.mouse.move(490, 391)
     await page.mouse.down()
     await page.mouse.move(548, 358, { steps: 5 })
     await page.mouse.up()
+    assert(!guest.p.roaming && !guest.p.swingAt)
+    await page.keyboard.press('f')
+    await agree(d.crew, (p) => p.s.players[host.id].hp === other.hp - 5)
+    assert(!guest.p.ready && !host.p.ready)
+    assert(!host.p.roaming)
+    assert(host.p.hitAt > 0)
+    await host.page.locator('#lobby-you').filter({ hasText: '95 HP' }).waitFor()
+    assert(await page.isVisible('#lobby-you'))
     await until(() => Math.abs(start.yaw - guest.p.yaw) > 0.1)
     await page.keyboard.down('w')
     await until(() => dist(start, guest.p) > 2)
@@ -215,13 +233,16 @@ async function checkSnow() {
     assert.equal(dist(other, host.p), 0)
     assert.equal(host.s.phase, 'waiting')
     assert.equal(host.s.deadline, 0)
+    await page.waitForFunction(() => window.readCues().some((e) => e.name === 'step'))
+    assert(await page.isVisible('#santa-letter'))
     await shot(guest, 'playing-in-snow')
+    const swing = guest.p.swingAt
+    await until(() => guest.s.now - swing >= tune.cooldown)
     await page.mouse.click(530, 347)
-    await page.waitForFunction(() => !!document.pointerLockElement)
-    await page.keyboard.press('Enter')
+    await until(() => guest.p.swingAt > swing)
+    assert(!(await page.evaluate(() => !!document.pointerLockElement)))
+    await page.click('#ready')
     await agree(d.crew, (p) => p.s.players[guest.id].ready)
-    await page.keyboard.press('Escape')
-    await page.waitForFunction(() => !document.pointerLockElement)
     const ready = { ...guest.p }
     await page.keyboard.down('d')
     await until(() => dist(guest.p, ready) > 1)
@@ -235,6 +256,9 @@ async function checkSnow() {
     await until(() => dist(other, host.p) > 1)
     await host.page.click('#ready')
     await phase(d.crew, 'working')
+    for (const p of d.crew) {
+      assert(Object.values(p.s.players).every((q) => q.hp === tune.maxHealth && !q.hitAt))
+    }
     const crossing = { ...host.p }
     await until(() => dist(crossing, host.p) > 1.5)
     await host.page.keyboard.up('s')
@@ -242,9 +266,73 @@ async function checkSnow() {
     assert.equal(guest.p.yaw, before.yaw)
     assert(!guest.p.roaming && !guest.p.activity && !guest.p.swingAt)
     assert.deepEqual(d.errors, [])
-    console.log('✓ Snow play before Ready. The guest stops and the host runs straight into day one.')
+    console.log(
+      '✓ Snow play before Ready. The guest stops and the host runs straight into day one.',
+    )
   } finally {
     await d.browser.close()
+  }
+}
+async function checkLobbyFalls() {
+  // Stage one last hit and a short run-up to the pond. All input, damage,
+  // movement and sound playback go through the normal two-player paths.
+  const staged = await browserGame({ staged: true })
+  const d = await driver(staged, { audio: true })
+  const { room, crew } = d
+  try {
+    const [red, blue] = await d.pair()
+    await d.invite(blue)
+    await Promise.all(crew.map(listen))
+    room.change((s, [, victim]) => {
+      victim.hp = tune.lobbySlapDamage
+      victim.hitAt = s.now - 1000
+    })
+    await agree(crew, (p) => p.s.players[blue.id].hp === tune.lobbySlapDamage)
+    await red.page.keyboard.press('f')
+    await agree(crew, (p) => p.s.players[blue.id].hp === 0)
+    await blue.page.locator('#lobby-you').filter({ hasText: 'Down' }).waitFor()
+    await red.page.keyboard.down('e')
+    await sleep(tune.reviveHold + 250)
+    await red.page.keyboard.up('e')
+    assert(!red.p.revive && !blue.p.hp)
+    await shot(blue, 'down-in-snow')
+    const [west] = icePatches
+    room.pose(0, west.x + 8, west.z)
+    await until(() => red.p.x < west.x + 8.1)
+    await red.page.keyboard.down('a')
+    await until(() => red.p.iceSteps > 1, 3500, 'walk onto the ice')
+    await red.page.keyboard.up('a')
+    await red.page.waitForFunction(() => window.playing('sled')?.level > 0.01, null, {
+      timeout: 2000,
+    })
+    await agree(crew, (p) => p.s.players[red.id].slip && !p.s.players[red.id].vx)
+    for (const { page, s } of crew) {
+      const cues = await page.evaluate(() =>
+        window
+          .readCues()
+          .filter((e) => e.state === 'running')
+          .map((e) => e.name),
+      )
+      assert(cues.includes('step'))
+      assert.equal(cues.filter((n) => n === 'wallop').length, 1)
+      assert.equal(cues.filter((n) => n.startsWith('elf-')).length, 1)
+      assert.equal(s.phase, 'waiting')
+      assert(await page.isVisible('#santa-letter'))
+    }
+    await blue.page.click('#ready')
+    await agree(crew, (p) => p.s.players[blue.id].ready)
+    await red.page.click('#ready')
+    await phase(crew, 'working')
+    for (const p of crew) {
+      assert(Object.values(p.s.players).every((q) => q.hp === tune.maxHealth && !q.slip))
+    }
+    assert.deepEqual(d.errors, [])
+    console.log(
+      '✓ Both hear the knockout, steps and ice landing. No lobby revive. Both start healthy.',
+    )
+  } finally {
+    await d.browser.close()
+    await staged.close()
   }
 }
 async function checkFullLobby() {
@@ -263,8 +351,11 @@ async function checkFullLobby() {
     await page.getByRole('button', { name: 'Ready & start' }).waitFor()
     await fit(guest, ['#roster', '#ready'])
     await shot(guest, 'ten-ready')
-    // The outermost elf's marker must clear the roster even at 4:3.
+    // Even the outermost elf's damaged marker must clear the roster at 4:3.
     await page.setViewportSize({ width: 800, height: 600 })
+    const neighbor = friends.find((q) => q.p.i === 7)
+    neighbor.send('f', { yaw: bearing(neighbor.p, guest.p) })
+    await page.locator('#lobby-you').filter({ hasText: '95 HP' }).waitFor()
     await page.waitForFunction(() => {
       const tag = document.querySelector('#lobby-you').getBoundingClientRect()
       const panel = document.querySelector('#lobby .panel').getBoundingClientRect()
@@ -289,6 +380,7 @@ try {
   await checkSolo()
   await checkLobby()
   await checkSnow()
+  await checkLobbyFalls()
   await checkFullLobby()
   const d = await driver(game, {
     audio: true,

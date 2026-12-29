@@ -75,14 +75,15 @@ export class Follow {
     this.approach = undefined
     if (startingShift && this.lobby) {
       // Take the exact last frame, even if the crew was still gathering.
-      // Input uses the final heading immediately and keeps any manual look.
+      // A roaming elf already steers with the player's chosen heading.
+      const heading = p.roaming ? this.homeYaw : (p.yaw ?? 0)
       this.approach = {
         offset: this.anchor.clone().sub(start),
-        turn: diff(lobbyYaw, p.yaw ?? 0),
+        turn: diff(lobbyYaw, heading),
         pull: this.lobby.pull.value,
         age: 0,
       }
-      this.yaw = diff(this.yaw - this.homeYaw + (p.yaw ?? 0), 0)
+      if (!p.roaming) this.yaw = diff(this.yaw - this.homeYaw + heading, 0)
     } else {
       this.yaw = p.yaw ?? 0
       this.pitch = defaultPitch
@@ -114,10 +115,6 @@ export class Follow {
     immediateLobby = false,
   ) {
     const c = this.camera
-    // Reuse the opening dolly on the local player's first move. The other
-    // clients stay on their own group camera until they take control.
-    if (this.lobby && state?.phase === 'waiting' && p.roaming)
-      this.reset({ ...p, yaw: this.homeYaw }, true)
     let { anchor: a, yaw } = this
     if (indoors(p)) {
       // Frame the whole room in landscape. For a tall screen, follow the
@@ -156,7 +153,7 @@ export class Follow {
     const height = elevation(focus.x, focus.z) + support + (p.y ?? 0) - 0.39 * seated
     a.y += (height - a.y) * (1 - Math.exp(-dt * 13))
     let pull = 0
-    if (state?.phase === 'waiting' && !p.roaming && people.length) {
+    if (state?.phase === 'waiting' && people.length) {
       const line = (this.lobby ??= new LobbyFrame())
       line.update(people, dt, immediateLobby)
       const x = line.x.value,
@@ -225,7 +222,7 @@ export class Follow {
     const distance = Math.hypot(mx, mz)
     const alignment = (mz * Math.cos(yaw) - mx * Math.sin(yaw)) / Math.max(0.01, distance)
     const close =
-      extra > 0.012 || this.holdKit || p.y || mz < 0
+      this.lobby || extra > 0.012 || this.holdKit || p.y || mz < 0
         ? 0
         : MathUtils.smoothstep(alignment, 0.55, 0.99) *
           (1 - MathUtils.smoothstep(distance, 2, 4.15))
@@ -253,6 +250,7 @@ export class Follow {
     // carrier and the parcel stay visible past the point of the hat.
     let pass = 0
     const still =
+      !this.lobby &&
       !santa &&
       !this.holdKit &&
       !p.hand &&

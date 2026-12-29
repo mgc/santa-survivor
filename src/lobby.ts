@@ -7,18 +7,12 @@ import { spawn } from './game/yard.ts'
 export function lobbyPortrait(people: Elf[], eye: Vec) {
   const [me, ...guests] = people
   guests.sort((a, b) => a.i - b.i)
-  const cast = [me, ...guests].map((p) => {
-    if (p.roaming) return { ...p }
+  return [me, ...guests].map((p) => {
+    if (p.roaming) return p
     const at = spawn[p.i]
     const face = bearing(at, eye)
     return { ...p, ...at, face, aim: face }
   })
-  for (const { activity } of cast) {
-    if (activity?.kind !== 'slap') continue
-    const friend = cast.find((p) => p.id === activity.victim)
-    if (friend) friend.hitAt = Math.max(friend.hitAt, activity.at)
-  }
-  return cast
 }
 
 // Ease the center and distance together, even when a second guest joins

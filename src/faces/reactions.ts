@@ -4,6 +4,7 @@ import { clamp } from '../game/geometry.ts'
 import { guarding, dodging } from '../game/duel.ts'
 import { live, type World } from '../game/world.ts'
 import { lastBite, playingRecorder, trapped, type Elf } from '../game/player.ts'
+import { tune } from '../game/rules.ts'
 import { freezing, ice } from '../game/ice.ts'
 import type { Acting } from './rig.ts'
 
@@ -110,15 +111,6 @@ function respond(start: number, random: () => number) {
   let work: ReturnType<typeof station>
   let kill = 0
   return (s: World, p: Elf, people: Elf[], now: number): Cue => {
-    if (s.phase === 'waiting') {
-      if (
-        recent(p.hitAt, now, 345) &&
-        people.some((q) => q.activity?.kind === 'slap' && q.activity.victim === p.id)
-      )
-        return { name: 'Alarm', tip: -0.16, roll: 0.21 }
-      if (p.roaming && recent(p.swingAt, now, 390)) return { name: 'Grin', tip: 0.062 }
-      return waiting(now)
-    }
     if (s.phase === 'freedom' || s.drill === 'won') return { name: 'Grin', tip: 0.115, roll: 0.063 }
     if ((live(s) || s.phase === 'defeat') && freezing(s, p.id)) {
       const age = now - p.hitAt
@@ -127,7 +119,7 @@ function respond(start: number, random: () => number) {
     }
     if (!p.hp || s.phase === 'defeat' || s.drill === 'lost')
       return { name: 'Worry', close: true, tip: -0.179 }
-    if (!live(s)) return neutral
+    if (!live(s) && s.phase !== 'waiting') return neutral
     if (p.slip) {
       const age = now - p.slip.at
       if (p.slip.riseAt) return { name: 'Focus', tip: -0.2 }
@@ -135,6 +127,12 @@ function respond(start: number, random: () => number) {
       return { name: 'Doubt', roll: 0.18, tip: -0.23 }
     }
     if (p.iceSteps > 1.35) return { name: 'Worry', tip: -0.23 }
+    if (s.phase === 'waiting') {
+      if (p.hp < tune.maxHealth && recent(p.hitAt, now, 345))
+        return { name: 'Alarm', tip: -0.16, roll: 0.21 }
+      if (p.roaming && recent(p.swingAt, now, 390)) return { name: 'Grin', tip: 0.062 }
+      return waiting(now)
+    }
     if (now >= refresh) {
       refresh = now + 89 + ((p.i * 13) % 24)
       threat = danger(s, p, now)

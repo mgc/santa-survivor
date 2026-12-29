@@ -53,6 +53,7 @@ export const tune = {
   knockTime: 460,
   inputTimeout: 430,
   slap: true as boolean,
+  lobbySlapDamage: 5,
   slapRange: 1.85,
   windup: 167,
   cooldown: 1200,

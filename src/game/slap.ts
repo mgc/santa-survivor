@@ -81,8 +81,8 @@ export function impact(p: Elf, id: string | number | undefined, s: World) {
     flash(s, 'glance', q, p, { victimId: p.id })
   } else if ('hp' in q) {
     if (!q.connected || Math.abs(q.y - p.y) >= 1.9) return
-    // Carry the reaction on the attacker's motion stream. A playful hit
-    // never writes to the other player's seat or the saved game.
+    // Pass confirmed lobby contacts to the coordinator on the attacker's
+    // motion stream so simultaneous hits add up on one health bar.
     if (s.phase === 'waiting') {
       p.activity = { kind: 'slap', at: s.now, victim: q.id }
       return
