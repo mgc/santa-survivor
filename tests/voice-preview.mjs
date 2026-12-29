@@ -69,8 +69,48 @@ try {
   assert(await stopped())
   await page.selectOption('#pin', 'Split Crown')
   assert(await page.isDisabled('#play'))
+
+  // Feed the same calibration tone to both passes. Measure the audio just
+  // before the distance filter so the test covers the actual worklet.
+  await page.goto(pathToFileURL('.work/Elf-voice.html').href)
+  assert.equal(await page.inputValue('#reference'), 'elf')
+  assert.equal(await page.isChecked('#workNoise'), false)
+  await page.evaluate(() => {
+    AudioContext.prototype.decodeAudioData = async function () {
+      const clip = this.createBuffer(1, this.sampleRate, this.sampleRate)
+      const data = clip.getChannelData(0)
+      for (let i = 0; i < data.length; i++)
+        data[i] = 0.25 * Math.sin((2 * Math.PI * 210 * i) / this.sampleRate)
+      return clip
+    }
+    const connect = AudioNode.prototype.connect
+    AudioNode.prototype.connect = function (target, ...args) {
+      if (target instanceof BiquadFilterNode) {
+        const meter = this.context.createAnalyser()
+        meter.fftSize = 8192
+        meter.smoothingTimeConstant = 0
+        connect.call(this, meter)
+        const bins = new Float32Array(meter.frequencyBinCount)
+        window.pitch = () => {
+          meter.getFloatFrequencyData(bins)
+          const peak = Math.max(...bins)
+          return peak < -45 ? 0 : (bins.indexOf(peak) * this.context.sampleRate) / meter.fftSize
+        }
+      }
+      return connect.call(this, target, ...args)
+    }
+  })
+  await page.click('#compare')
+  await status(/^A · Normal voice$/)
+  await page.waitForFunction(() => Math.abs(window.pitch() - 210) < 5)
+  await status(/^B · Elf voice$/)
+  await page.waitForFunction(() => Math.abs(window.pitch() - 210 * 2 ** (5 / 12)) < 5)
+  await page.click('#play')
+  assert.equal(await page.evaluate(() => window.inputs.length), 0)
   assert.deepEqual(errors, [])
-  console.log('Offline comparison, explicit recording, cancellation and late mic cleanup passed.')
+  console.log(
+    'Offline comparisons, elf pitch, explicit recording, cancellation and mic cleanup passed.',
+  )
 } finally {
   await browser.close()
 }

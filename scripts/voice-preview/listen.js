@@ -11,9 +11,10 @@ import { bench, fen, holly, pond, split, timber } from '../../src/game/yard.ts'
 import { newWorld } from '../../src/game/world.ts'
 import { random } from '../../src/random.ts'
 import { gameOutput } from '../../src/audio.ts'
+import { elfPitch, prepareElfVoice } from '../../src/client/elf-voice.ts'
 import { loadWorkshop, playWorkshop } from './workbench.js'
 import { recordCall } from './record.js'
-import { referenceMix } from './reference.js'
+import { previousForest, referenceMix } from './reference.js'
 const el = (id) => document.getElementById(id)
 const distance = el('distance'),
   bearing = el('bearing')
@@ -68,6 +69,7 @@ let mode = 'forest',
   send,
   reverb,
   reflections,
+  pitch,
   source,
   timer,
   pass = '',
@@ -78,8 +80,11 @@ const environments = {
   dry: 'Panning and distance only. Listen for the centre of the voice.',
   yard: 'Snow softens the ground reflection. The surrounding trees are farther away.',
   workshop: 'You’re facing north at the workbench. Try the same call with and without the mill.',
-  forest: 'Listen for echoes between trunks and the soft tail after the call ends.',
+  forest: 'Listen for the short, soft reflections just after the call ends.',
 }
+const compareElf = () => reference.value === 'elf'
+const extendedEcho = () => pass === 'A' && !compareElf()
+const playLabel = () => (compareElf() ? 'Play elf' : 'Play')
 // Expand the inner rings so the two elves are easy to place at close range.
 const radius = (metres) => 185 * Math.sqrt(metres / voiceRange)
 function update() {
@@ -91,8 +96,9 @@ function update() {
   const dry = mode === 'dry'
   const rate = ctx?.sampleRate ?? 48000
   const cover = mode === 'yard' ? 0 : mode === 'workshop' ? workshop : 1
-  const prior =
-    pass === 'A' ? referenceMix(reference.value, metres, blocked, pin.value, cover, rate) : null
+  const prior = extendedEcho()
+    ? referenceMix(reference.value, metres, blocked, pin.value, cover, rate)
+    : null
   const volume = prior?.gain ?? voiceGain(metres)
   const cutoff = dry ? rate / 2 : (prior?.cutoff ?? voiceCutoff(metres, blocked, rate))
   const r = radius(metres),
@@ -126,16 +132,18 @@ function update() {
   el('description').textContent = environments[mode]
   for (const id of Object.keys(environments)) el(id).setAttribute('aria-pressed', id === mode)
   el('woods').style.opacity = { forest: 1, yard: 0.3, dry: 0, workshop: 0.62 }[mode]
-  const label = reference.selectedOptions[0].textContent
+  const [first, second] = compareElf()
+    ? ['Normal voice', 'Elf voice']
+    : reference.value === 'snow'
+      ? ['Long echoes', 'Soft snow']
+      : [reference.selectedOptions[0].textContent, 'New mix']
   if (capture) return
   if (!volume) el('status').textContent = 'Silent at ' + voiceRange + ' m and beyond. Move closer.'
-  else if (!source) el('status').textContent = 'A · ' + label + '   →   B · New mix'
+  else if (!source) el('status').textContent = 'A · ' + first + '   →   B · ' + second
   else
-    el('status').textContent = prior
-      ? 'A · ' + label
-      : pass === 'B'
-        ? 'B · New mix'
-        : 'Playing · New mix'
+    el('status').textContent =
+      pass === 'A' ? 'A · ' + first : (pass === 'B' ? 'B · ' : 'Playing · ') + second
+  el('play').textContent = source ? 'Stop' : playLabel()
   busyState(busy)
   if (!ctx) return
   const smooth = (param, value) =>
@@ -169,18 +177,25 @@ function init() {
   }
   return ctx.resume()
 }
-function stop() {
-  clearTimeout(timer)
+function endPass() {
   stopNoise?.()
   stopNoise = null
+  if (pitch) {
+    pitch.port.postMessage('stop')
+    pitch.disconnect()
+    pitch = null
+  }
   if (source) {
     source.stop()
     source.disconnect()
     source = null
     send.disconnect()
-    reverb.disconnect()
+    reverb?.disconnect()
   }
-  el('play').textContent = 'Play'
+}
+function stop() {
+  clearTimeout(timer)
+  endPass()
   pass = ''
   update()
 }
@@ -203,21 +218,28 @@ async function play(compare = false) {
   busyState(true)
   try {
     await init()
+    if (compareElf()) await prepareElfVoice(ctx)
     if (noise.checked) layers ??= await loadWorkshop()
     pass = compare ? 'A' : ''
     update()
     current ??= await ctx.decodeAudioData(
       Uint8Array.from(atob('@AUDIO@'), (c) => c.charCodeAt(0)).buffer,
     )
-    // A stopped call must not leave a tail behind the next comparison.
-    reverb = forestReverb(ctx)
-    send.connect(reverb).connect(reflections)
     const playPass = () => {
+      // Each pass gets its own impulse so no tail leaks into the other take.
+      reverb = forestReverb(ctx, extendedEcho() ? previousForest : undefined)
+      send.connect(reverb).connect(reflections)
       source = ctx.createBufferSource()
       source.buffer = current
       const duration = Math.min(current.duration, 8)
       const trim = ctx.createGain()
-      source.connect(trim).connect(gain)
+      source.connect(trim)
+      if (compareElf() && pass !== 'A') {
+        pitch = elfPitch(ctx)
+        trim.connect(pitch)
+      }
+      const voice = pitch ?? trim
+      voice.connect(gain)
       const start = ctx.currentTime + (noise.checked ? 0.55 : 0.14)
       if (noise.checked) {
         const position = () => ({
@@ -227,26 +249,24 @@ async function play(compare = false) {
         stopNoise = playWorkshop(
           layers,
           output,
-          trim,
+          voice,
           start - 0.5,
           duration + 1.35,
-          pass === 'A' ? null : position,
+          extendedEcho() && reference.value !== 'snow' ? null : position,
         )
       }
       trim.gain.setValueAtTime(1, start + Math.max(0, duration - 0.025))
       trim.gain.linearRampToValueAtTime(0, start + duration)
       update()
-      el('play').textContent = 'Stop'
       source.start(start, 0, duration)
       timer = setTimeout(
         () => {
           if (pass !== 'A') return stop()
-          stopNoise?.()
-          source.disconnect()
+          endPass()
           pass = 'B'
           playPass()
         },
-        (start - ctx.currentTime + duration) * 1000 + (pass === 'A' ? 990 : 1280),
+        (start - ctx.currentTime + duration) * 1000 + (compareElf() && !noise.checked ? 420 : 1000),
       )
     }
     playPass()
@@ -346,10 +366,10 @@ pin.onchange = () => {
     bearing.value = mark.angle
     mode = 'workshop'
   }
-  if (pin.value === 'near') {
+  if (pin.value === 'near' || pin.value === 'close') {
     blocked = 0
-    distance.value = 16
-    bearing.value = 38
+    distance.value = pin.value === 'close' ? 6 : 16
+    bearing.value = pin.value === 'close' ? 0 : 38
     mode = 'forest'
   }
   update()
@@ -379,5 +399,13 @@ field.onpointerdown = (e) => {
 field.onpointermove = (e) => {
   if (field.hasPointerCapture(e.pointerId)) point(e)
 }
-pin.value = 'Wisp Fen'
+if (document.body.hasAttribute('data-elf')) {
+  document.title = 'Elf voice · Santa Survivor'
+  document.querySelector('h1').textContent = 'Try your elf voice'
+  el('intro').textContent =
+    'Compare the normal call with Elf voice, five semitones higher. Record a line to hear your own voice both ways.'
+  reference.value = 'elf'
+  noise.checked = false
+  pin.value = 'close'
+} else pin.value = 'Wisp Fen'
 pin.onchange()

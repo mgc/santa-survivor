@@ -36,11 +36,13 @@ While the panel is open, the game checks [WebRTC statistics](https://developer.m
 
 ## Listen offline
 
-Run `pnpm preview:voice` and open `.work/Voices-in-the-snow.html`. It starts with the caller at Wisp Fen and the listener at the workbench. **Compare A / B** plays the previous forest preview followed by the new mix. Both passes start the same wind and mill recordings at the same point. The preview leaves out the score and one-shot game sounds. **Compare with** also offers the original voice release. **Play** uses the new mix.
+Run `pnpm preview:voice` for two self-contained listening presets. Open `.work/Elf-voice.html` and choose **Compare A / B** to hear the same call at its original pitch, then with Elf voice. Both passes use the in-game mix at 6 m. **Play elf** plays just the second version.
+
+Open `.work/Voices-in-the-snow.html` to hear the caller at Wisp Fen from the workbench. **Compare A / B** plays the previous forest preview followed by the new mix. Both passes start the same wind and mill recordings at the same point. The preview leaves out the score and one-shot game sounds. In either file, choose **Forest echoes** under **Compare** to isolate the change in reflections.
 
 Drag the red elf to move the caller. Choosing a landmark under **Call from** sets the distance, direction and obstruction from the workbench in a fresh world. The illustrated trees are decorative. Try **Clear**, **Trees** and **Ridge** to hear different degrees of muffling, or **Dry** for distance and direction alone.
 
-The default clip is the game's elf whoop. **Use a clip** plays up to eight seconds of your own audio locally. Only **Record 3 s** opens the microphone. Call out “Help!” once, then compare. Recording ends automatically after three seconds. Cancelling or hiding the tab discards an unfinished take. The recording stays in memory until replaced or the page closes. The preview works offline and never joins a game.
+The sample call “Help! I’m stuck in Wisp Fen!” was made with OpenAI Sound for the preview. **Use a clip** plays up to eight seconds of your own audio locally. Only **Record 3 s** opens the microphone. Call out “Help!” once, then compare. Recording ends automatically after three seconds. Cancelling or hiding the tab discards an unfinished take. The recording stays in memory until replaced or the page closes. The preview works offline and never joins a game.
 
 ## What carries across the valley
 
