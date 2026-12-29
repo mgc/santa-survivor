@@ -1,9 +1,10 @@
 import * as T from 'three'
-import { mix, random } from './models.ts'
+import { random } from './random.ts'
 
 // Bake a small seamless bank of billowy noise once. A second sample at a
 // different scale supplies detail to the edges without tracing a volume.
 function cloudMap() {
+  const mix = T.MathUtils.lerp
   const size = 256
   const randomValue = random(9248)
   const field = new Float32Array(size * size)

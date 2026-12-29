@@ -4,6 +4,7 @@ import { launch, releasedArrow } from './game/bow.ts'
 import { logRise } from './game/timber.ts'
 import { reactions } from './faces/reactions.ts'
 import { lobbyPortrait } from './lobby.ts'
+import { arrivalMagic } from './arrivals.ts'
 import type { FaceStyle } from './faces/rig.ts'
 import type { ChaseCamera } from './camera.ts'
 import { clear } from './game/movement.ts'
@@ -51,6 +52,8 @@ export async function build(
 ) {
   renderer.localClippingEnabled = true
   const fx = effects(scene)
+  const arrivals = arrivalMagic(scene)
+  const places: string[] = []
   const trail = tracks(renderer, scene, fx.step)
   const environment = createEnvironment(scene, m, renderer, trail.texture)
   m.flush(scene)
@@ -179,6 +182,8 @@ export async function build(
         environment.reset()
       }
       fx.reset(dawn)
+      arrivals.reset()
+      places.length = 0
       assaultFX.reset()
       powderFX.reset()
     },
@@ -189,6 +194,7 @@ export async function build(
       const inside = indoors(people[0]) && (live(s) || s.phase === 'tally')
       const parent = inside ? loft.occupants : scene
       if (avatars[0].root.parent !== parent) {
+        arrivals.reset()
         avatars.forEach((a, i) => {
           outlines[i](false)
           parent.add(a.root)
@@ -230,7 +236,12 @@ export async function build(
       if (s.phase === 'vacation') return vacation(s, people, age, camera)
       const { cinema, actors: cast } = endings(s, people, age, camera)
       const waiting = s.phase === 'waiting'
-      const actors = waiting ? lobbyPortrait(people, camera.position) : cast
+      const actors = arrivals.update(
+        s,
+        waiting ? lobbyPortrait(people, camera.position, places) : cast,
+        dt,
+        reducedMotion.matches,
+      )
       const me = waiting || s.phase === 'defeat' ? actors[0] : people[0]
       if (cinema) m.eyeTarget.value.set(0, 0, -4.11)
       else

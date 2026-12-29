@@ -36,14 +36,6 @@ void main(){
 }`
 
 export function plumeLayer(parent: T.Group, clock: { value: number }, capacity: number) {
-  const quad = new T.PlaneGeometry(2, 2)
-  const geo = new T.InstancedBufferGeometry()
-  geo.setIndex(quad.index)
-  geo.setAttribute('position', quad.attributes.position)
-  const origins = new T.InstancedBufferAttribute(new Float32Array(capacity * 4), 4)
-  const colors = new T.InstancedBufferAttribute(new Float32Array(capacity * 4), 4)
-  geo.setAttribute('origin', origins)
-  geo.setAttribute('tint', colors)
   const material = new T.ShaderMaterial({
     uniforms: { clock, clouds: { value: turbulence } },
     transparent: true,
@@ -66,6 +58,18 @@ export function plumeLayer(parent: T.Group, clock: { value: number }, capacity: 
       }`,
     fragmentShader: plume,
   })
+  return billboards(parent, capacity, material)
+}
+
+export function billboards(parent: T.Object3D, capacity: number, material: T.ShaderMaterial) {
+  const quad = new T.PlaneGeometry(2, 2)
+  const geo = new T.InstancedBufferGeometry()
+  geo.setIndex(quad.index)
+  geo.setAttribute('position', quad.attributes.position)
+  const origins = new T.InstancedBufferAttribute(new Float32Array(capacity * 4), 4)
+  const colors = new T.InstancedBufferAttribute(new Float32Array(capacity * 4), 4)
+  geo.setAttribute('origin', origins)
+  geo.setAttribute('tint', colors)
   const mesh = new T.Mesh(geo, material)
   mesh.frustumCulled = false
   mesh.renderOrder = 6

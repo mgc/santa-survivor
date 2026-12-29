@@ -785,21 +785,25 @@ function snapshot(s: World) {
   if (solo.open && (s.phase !== 'waiting' || online(s).length > 1)) solo.close()
   if (s.round !== round) {
     if (s.phase === 'tally' && s.bedtime && prev?.phase === 'working') crossThreshold(true)
+    const joiningLobby = prev?.phase === 'waiting' && s.phase === 'waiting'
     drawingWith = undefined
     round = s.round
     keys.clear()
     resetPad()
     coast = false
-    drag = false
-    releaseMouse()
-    follow.reset(me)
-    follow.resize(innerWidth, innerHeight)
+    if (joiningLobby) follow.joinLobby(prediction.local)
+    else {
+      drag = false
+      releaseMouse()
+      follow.reset(me)
+      follow.resize(innerWidth, innerHeight)
+    }
     anticipation = new Anticipation()
     prediction = new Prediction(me)
     lifts = new Lifts()
     art?.reset(!prev || s.phase === 'working')
     // Leave Controls open when the local lobby becomes the shared lobby.
-    if (prev?.phase !== 'waiting' || s.phase !== 'waiting') hud.reset(received)
+    if (!joiningLobby) hud.reset(received)
   }
   if (s.drill && s.drill !== 'live' && prev?.drill === 'live') releaseMouse()
   if (live(s) && indoors(prediction.local) !== indoors(me)) {
@@ -863,6 +867,7 @@ function frame(time: number) {
     }
   }
   const people = lifts.update(prediction.advance(control(), dt), dt, now)
+  if (s.phase === 'waiting') people[0] = follow.lobbySeat(people[0], dt, reducedMotion.matches)
   const local = (people[0] = anticipation.show(people[0], now))
   if (local.hand?.kind === 'bow') local.angle = bowAngle()
   const view = prediction.drivingView(s)
