@@ -8,7 +8,10 @@ import { attackSpec, coalFlight, lungeReach, spawnEnemy } from '../src/game/comb
 import { strike } from '../src/game/damage.ts'
 import { snowHeight } from '../src/snow.ts'
 import { dist } from '../src/game/geometry.ts'
-import { elevation } from '../src/game/terrain.ts'
+import { deck, elevation, lane } from '../src/game/terrain.ts'
+import { cabin } from '../src/game/yard.ts'
+import { tune } from '../src/game/rules.ts'
+import { Trial } from './simulation.ts'
 import { newElf } from '../src/game/player.ts'
 import { type EnemyKind, newWorld } from '../src/game/world.ts'
 import { threat } from '../src/client/signs.ts'
@@ -284,6 +287,37 @@ test('Walking plants at least one complete boot every frame without dragging the
   assert(longest >= 22, 'each stance should carry a full half-stride')
 })
 
+test('Santa clears both walls on the walk into the square before pursuing either side', () => {
+  for (const x of [-14, 18]) {
+    const t = new Trial()
+    t.siege()
+    const boss = t.s.enemies.find((e) => e.kind === 'santa')!
+    t.s.enemies = [boss]
+    t.by('a', { x, z: 8 }, 0, 0)
+    t.by('b', { x, z: 17 }, 0, 0)
+    const scene = new T.Scene()
+    const draw = visitor(scene, models)
+    const gloves = scene.getObjectsByProperty('name', 'YuleGlove')
+    assert.equal(gloves.length, 2)
+    const bounds = new T.Box3()
+    for (let i = 0; i < 12 * tune.hz && boss.z < 2; i++) {
+      t.step()
+      models.shadows.begin(boss.x, boss.z)
+      draw(t.s, t.s.now, 1 / tune.hz, t.a)
+      scene.updateMatrixWorld()
+      for (const glove of gloves) {
+        bounds.setFromObject(glove, true)
+        if (bounds.max.z < deck.north || bounds.min.z > deck.south) continue
+        // Allow a brush with window trim, but no hand inside a building.
+        assert(bounds.min.x > cabin.x + 4, 'hand through cabin wall')
+        assert(bounds.max.x < deck.left, 'hand across workshop deck')
+      }
+    }
+    assert(boss.z >= 2)
+    assert((boss.x - lane.x) * Math.sign(x - lane.x) > 0.5)
+  }
+})
+
 test('The charging coal touches the claw and meets the same release point on a late client', () => {
   const release = 11320
   for (const yaw of [-2.85, -0.17, 0.5, 1.61]) {
@@ -481,7 +515,6 @@ test('fallen bodies settle on the snow, stay still, and match the view of a late
 })
 
 test('Fallen guards keep the last pose, reflections and slope in a bounded set of draws', async () => {
-  const { tune } = await import('../src/game/rules.ts')
   const scene = new T.Scene()
   const render = visitor(scene, models)
   const me = newElf(0)

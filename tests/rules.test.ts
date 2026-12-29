@@ -6,7 +6,7 @@ import { clear, free } from '../src/game/movement.ts'
 import { landing } from '../src/game/slap.ts'
 import { target } from '../src/game/interaction.ts'
 import { tune } from '../src/game/rules.ts'
-import { tree, mill, wrap, wood, chest, obstacles } from '../src/game/yard.ts'
+import { tree, mill, wrap, wood, chest, obstacles, porch } from '../src/game/yard.ts'
 import { recipes } from '../src/game/recipes.ts'
 import { starLit } from '../src/game/orders.ts'
 import type { Action, Elf } from '../src/game/player.ts'
@@ -256,7 +256,7 @@ test('slaps respect windup, cooldown and occlusion; every visible load is recove
   t.advance(tune.windup)
   assert.equal(s.dropped.length, 0)
   t.advance(tune.cooldown)
-  const post = { x: -3.08, z: -3.72 }
+  const post = porch[0]
   t.by('a', post, 0, 0.77)
   t.by('b', post, 0, -0.77)
   assert(!clear(a, b))

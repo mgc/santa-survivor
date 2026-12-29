@@ -1,9 +1,16 @@
+import { workshopOffset } from './outpost.ts'
 import { indoors } from './interior.ts'
 import { clamp, type Vec } from './geometry.ts'
 
 // One heightfield shared by the renderer, camera, movement and runners.
 // North is -Z. The crown and spruce arch both sit on the high ridge.
-export const deck = { left: -3.5, right: 15.5, north: -11.5, south: -3.25, h: 0.15 }
+export const deck = {
+  left: -3.5 + workshopOffset,
+  right: 15.5 + workshopOffset,
+  north: -11.5,
+  south: -3.25,
+  h: 0.15,
+}
 export const pond = { x: 55, z: -48, r: 5.85, h: 3.29 }
 export const bridge = { x: -37, z: -10, w: 5, d: 2.7, h: 0.67 }
 // The water mesh extends under the banks. Only the exposed channel

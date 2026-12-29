@@ -1,3 +1,4 @@
+import { cabinOffset } from './outpost.ts'
 import type { Vec } from './geometry.ts'
 
 // The loft is a separate walkable island outside the valley. Positions travel
@@ -8,7 +9,7 @@ export const loftScale = 0.69
 export const indoors = (p: Vec) => Math.abs(p.x - loftX) < 10 && Math.abs(p.z) < 12
 // Scale around each elf's boots. The camera and walking coordinates stay fixed.
 export const cabinElfScale = 1.5
-export const porchDoor = { x: -11.91, z: -3.9 }
+export const porchDoor = { x: -11.91 + cabinOffset, z: -3.9 }
 export const porchReach = 3.28
 // Face the open snow lane toward the workshop. Straight away from
 // the stairs puts the camera against the wall and the elf on the ice.

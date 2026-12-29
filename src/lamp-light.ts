@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { cabinOffset, workshopOffset } from './game/outpost.ts'
 import { flags } from './game/yard.ts'
 import { elevation } from './game/terrain.ts'
 
@@ -45,13 +46,13 @@ export const trailShader = /* glsl */ `
 // stationary lights once, in yard coordinates. Dynamic parts, cloth and
 // wood can all sample it without loops over the fixtures in their shaders.
 const fixtures = [
-  ...[-1.426, 1.989, 6.197, 10.46, 13.41].map((x) => [x, 3.493, -4.231, 1.207]),
-  [2.1, 2.7, -7.92, 1.33],
-  [12.83, 2.7, -7.92, 1.33],
-  [-13.29, 2.22, -3.53, 1.541],
-  [-10.54, 2.22, -3.53, 1.541],
-  [-15.176, 1.86, -3.83, 0.82],
-  [13.47, 5.75, -2.48, 0.552],
+  ...[-1.426, 1.989, 6.197, 10.46, 13.41].map((x) => [x + workshopOffset, 3.493, -4.231, 1.207]),
+  [2.1 + workshopOffset, 2.7, -7.92, 1.33],
+  [12.83 + workshopOffset, 2.7, -7.92, 1.33],
+  [-13.29 + cabinOffset, 2.22, -3.53, 1.541],
+  [-10.54 + cabinOffset, 2.22, -3.53, 1.541],
+  [-15.176 + cabinOffset, 1.86, -3.83, 0.82],
+  [13.47 + workshopOffset, 5.75, -2.48, 0.552],
 ]
 const width = 128,
   height = 32,
@@ -134,6 +135,7 @@ export function yardLamps() {
       ])
     }
   }
+  for (const bulb of bulbs) bulb[0] += bulb[5] === 0 ? cabinOffset : workshopOffset
   return bulbs
 }
 

@@ -1,6 +1,7 @@
 import * as T from 'three'
 
-export const treeScale = 0.865
+// Fit the end of the porch while keeping the star below the opening clock.
+export const treeScale = 0.82
 
 // Share the exact bulb order and positions with the Blender light bake.
 export function garland() {

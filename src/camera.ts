@@ -1,4 +1,4 @@
-import { indoors, loftScale, loftX } from './game/interior.ts'
+import { indoors, loftScale, loftX, porchDoor } from './game/interior.ts'
 import { attached } from './game/cannon-body.ts'
 import { saddleDrop } from './game/horse.ts'
 import { draw, bowHeight, maxAngle } from './game/bow.ts'
@@ -425,7 +425,10 @@ export class Follow {
     // Match the near-wall clip at the projecting lanterns and eaves.
     // This lets the lens pass their brackets without swinging the elf
     // into a steep overhead view while looking up from the porch.
-    const porch = Math.max(Math.abs(c.position.x + 11.91) - 1.49, Math.abs(c.position.z + 3.55))
+    const porch = Math.max(
+      Math.abs(c.position.x - porchDoor.x) - 1.49,
+      Math.abs(c.position.z + 3.55),
+    )
     const near = 0.055 + 1.112 * Math.max(tight, 1 - MathUtils.smoothstep(porch, 0.77, 1.7))
     if (c.near !== near) {
       c.near = near

@@ -2,6 +2,7 @@ import * as T from 'three'
 import { tune } from './game/rules.ts'
 import type { World } from './game/world.ts'
 import type { Elf } from './game/player.ts'
+import { cabin, deck } from './game/yard.ts'
 import { elevation } from './game/terrain.ts'
 import sunSettings from '../art/sun.json' with { type: 'json' }
 import { glow, mix, random, sunLayer, type Models } from './models.ts'
@@ -182,8 +183,8 @@ function snowflakes(scene: T.Scene, renderer: T.WebGLRenderer, m: Models) {
         vec3 world=p+cameraPosition;
         vec3 eye=mat3(viewMatrix)*p;
         float d=length(p);
-        bool inside=world.x>-3.5 && world.x<15.5 && world.z<-3.2 && world.z>-11.5 && world.y<5.;
-        inside=inside||(abs(world.x+13.4)<4. && abs(world.z+7.8)<3.73 && world.y<5.);
+        bool inside=world.x>${deck.left} && world.x<${deck.right} && world.z<-3.2 && world.z>-11.5 && world.y<5.;
+        inside=inside||(abs(world.x-(${cabin.x}))<4. && abs(world.z+7.8)<3.73 && world.y<5.);
         if(d>16.9 || inside || eye.z>-.1){
           gl_Position=vec4(2.,2.,2.,1.);
           gl_PointSize=1.;

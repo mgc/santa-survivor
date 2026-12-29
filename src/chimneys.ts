@@ -1,4 +1,6 @@
 import * as T from 'three'
+import { cabinOffset } from './game/outpost.ts'
+import { mill } from './game/yard.ts'
 import { turbulence } from './noise.ts'
 
 // The cabin stove and the engine flue share a single batch. Rise fastest
@@ -51,7 +53,7 @@ export function chimneys(scene: T.Scene, daylight: { value: number }) {
         float sway=float(n)*2.562+a*5.;
         float orbit=a*(.067+.353*a);
         float wind=(3.28+4.44*gust)*a*a;
-        vec3 origin=mill?vec3(7.3,8.79,-9.24):vec3(-14.13,7.99,-7.878);
+        vec3 origin=mill?vec3(${mill.x},8.79,-9.24):vec3(${-14.13 + cabinOffset},7.99,-7.878);
         float height=(1.23*a-.23*a*a)*(mill?4.67:5.69);
         vec3 p=origin+vec3(wind+orbit*sin(sway),height,.2*wind+orbit*cos(sway));
         vec4 mvPosition=modelViewMatrix*vec4(p,1.);

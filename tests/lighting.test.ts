@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
+import { workshopOffset } from '../src/game/outpost.ts'
 import { winterShadows } from '../src/air.ts'
 import { groveDetail, needleDepth, timberDetail, treeDepth } from '../src/scenery-lod.ts'
 import { compilePass, forInstances, prepareDraws, shadowSize } from '../src/scene-draw.ts'
@@ -157,8 +158,10 @@ test('the warm light volume follows the porch lamps and leaves the mill chute un
   assert(data instanceof Uint8Array)
   assert.equal(data.byteLength, 768 * 1024)
   assert.equal(data.length, 4 * width * height * depth)
-  const sample = (z: number, x = 84, y = 12) => {
-    // At x = 6.15, y = 3.45 the lantern is between z cells 29 and 30.
+  // Project the porch lantern and mill chute into the 30 cm light cells.
+  const column = (x: number) => Math.floor((x + workshopOffset + 19.2) / 0.3)
+  const sample = (z: number, x = column(6.197), y = 12) => {
+    // At y = 3.45 the lantern is between z cells 29 and 30.
     // The blue channel packs the mean direction along z.
     const start = 4 * ((z * height + y) * width + x)
     return { direction: data[start + 2] / 127.5 - 1, energy: 5 * (data[start + 3] / 255) ** 2 }
@@ -169,7 +172,7 @@ test('the warm light volume follows the porch lamps and leaves the mill chute un
   assert(sample(29).energy > sample(32).energy)
   assert(sample(32).energy > 4 * sample(depth - 1).energy)
   // No amber source at the bottom of the mill, only spill from the porch.
-  assert(sample(21, 88, 4).energy < 0.5)
+  assert(sample(21, column(7.3), 4).energy < 0.5)
   for (let i = 0; i < data.length; i += 4) {
     const d2 = (data[i] - 127.5) ** 2 + (data[i + 1] - 127.5) ** 2 + (data[i + 2] - 127.5) ** 2
     assert(

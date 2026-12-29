@@ -19,6 +19,7 @@ import { icePatches, onIce } from '../src/game/ice.ts'
 import { bridge, creek, onBridge, pond } from '../src/game/terrain.ts'
 import { target } from '../src/game/interaction.ts'
 import { free, speed } from '../src/game/movement.ts'
+import { workshopOffset } from '../src/game/outpost.ts'
 import { holly, patches } from '../src/game/yard.ts'
 import { Trial } from './simulation.ts'
 
@@ -29,7 +30,8 @@ function hollow() {
   return { t, h: t.s.horse! }
 }
 
-function pair(start = { x: 0, z: 24, yaw: 0 }) {
+// Keep the gallop aimed down the same aisle between the chest and bench.
+function pair(start = { x: workshopOffset, z: 24, yaw: 0 }) {
   const { t, h } = hollow()
   t.by('a', holly)
   t.a.hand = { kind: 'bundle', id: ++t.s.serial, items: ['berry'] }

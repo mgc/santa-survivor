@@ -54,17 +54,17 @@ function trailBoards(s: T.Scene, m: Models, post: T.Material, hidden: { value: T
     uv: number[] = [],
     indices: number[] = []
   const directions = [
-    [1, 0, Math.PI],
-    [2, 1, 0],
-    [3, 3, Math.PI - 0.23],
-    [3, 2, 0.242, 1],
-    [4, 0, Math.PI + 0.639],
-    [5, 3, Math.PI * 0.68],
-    [6, 4, -0.529],
-    [7, 3, Math.PI],
-    [7, 2, 0.136, 1],
-    [8, 1, 0.072],
-    [10, 4, -0.573],
+    [0, 0, Math.PI],
+    [1, 1, 0],
+    [2, 3, Math.PI - 0.23],
+    [2, 2, 0.242, 1],
+    [3, 0, Math.PI + 0.639],
+    [4, 3, Math.PI * 0.68],
+    [5, 4, -0.529],
+    [6, 3, Math.PI],
+    [6, 2, 0.136, 1],
+    [7, 1, 0.072],
+    [9, 4, -0.573],
   ]
   for (const [i, name, yaw, lower] of directions) {
     const [x, z] = flags[i],

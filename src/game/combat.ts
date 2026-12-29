@@ -9,7 +9,7 @@ import { accelerate, ice, onIce, type Velocity } from './ice.ts'
 import { hearsRecorder, pin, recorderLure, trapped, type Elf } from './player.ts'
 import { tune } from './rules.ts'
 import { difficultyRules, enemyDamage } from './difficulty.ts'
-import { east, west } from './yard.ts'
+import { deck, east, lane, west } from './yard.ts'
 import { online, type World, type Enemy, type EnemyKind, type Defense } from './world.ts'
 
 // Compress the attack sequence and its animation together, leaving the
@@ -137,9 +137,13 @@ export function wildlife(s: World, roll: () => number) {
   else if (route < 5 / 6) spawnEnemy(s, 'wolf', { x: -49, z: -21 }, 2430)
   else spawnEnemy(s, 'wolf', nearStones ? { x: 46, z: -42 } : { x: 59, z: -40 }, 4530)
 }
+
+// Leave room for the trailing glove to swing past the porch as Santa turns.
+const squareEntrance = { x: lane.x, z: 1 }
+
 export function arrive(s: World) {
   s.enemies = []
-  const boss = spawnEnemy(s, 'santa', { x: -6.5, z: -18.6 }, 2600)
+  const boss = spawnEnemy(s, 'santa', { x: lane.x, z: -18.6 }, 2600)
   s.retreat = Math.ceil(boss.maxHp * 0.16)
   spawnEnemy(s, 'minion', east, 1550)
   spawnEnemy(s, 'minion', west, 1950)
@@ -370,11 +374,15 @@ export class Battle {
   private sinceCoal = 0
   private nextCoal = 0
 
+  private opening(s: World) {
+    return s.now - s.started < 20_000 && !this.melee
+  }
+
   private windup(s: World, e: Enemy, elves: Elf[], goal: Vec, close: boolean) {
     if (e.kind === 'santa') {
       // Give the opening charge time to reach the yard. Later, pressure a
       // retreating party and the archers beyond the close fight.
-      const opening = s.now - s.started < 20_000 && !this.melee
+      const opening = this.opening(s)
       // Give a nearby runner one last chance to draw a sweep. Staying in
       // the narrow gap just outside its reach cannot stop throws forever.
       const pursuit = s.now - Math.max(e.readyAt, s.started + 20_000)
@@ -510,7 +518,18 @@ export class Battle {
         moveEnemy(s, e)
         continue
       }
-      e.yaw = bearing(e, next ?? this.pursuit.next(e, target, r, s.now))
+      // The pathfinder clears Santa's boots, but his arms swing much wider.
+      // Finish the opening walk down Timber Run before turning across the square.
+      const entering =
+        siege &&
+        e.kind === 'santa' &&
+        this.opening(s) &&
+        !musician &&
+        Math.abs(e.x - lane.x) < 1 &&
+        target.z >= deck.south &&
+        e.z < Math.min(squareEntrance.z, target.z)
+      const destination = entering ? squareEntrance : target
+      e.yaw = bearing(e, next ?? this.pursuit.next(e, destination, r, s.now))
       const dir = forward(e.yaw)
       const pace = cfg.speed * (1 + speedPercent / 100)
       moveEnemy(s, e, { vx: dir.x * pace, vz: dir.z * pace })

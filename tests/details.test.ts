@@ -11,6 +11,9 @@ import { crownFlight } from '../src/crown.ts'
 import { snowballWindup } from '../src/game/damage.ts'
 import { pond, tileTrails, trailDistance } from '../src/game/terrain.ts'
 import { newWorld, type Sled } from '../src/game/world.ts'
+import { deck, east, fences, porch, tree } from '../src/game/yard.ts'
+import { papers, type Finish } from '../src/game/items.ts'
+import { tune } from '../src/game/rules.ts'
 import { newCannon } from '../src/game/cannon-body.ts'
 import { fireCannon } from '../src/game/cannon-fire.ts'
 import { stepLength } from '../src/stride.ts'
@@ -104,6 +107,76 @@ test('the workshop uses solid oak until a cutaway crosses the deck', async () =>
     }
   } finally {
     m.wall.copy(plane)
+  }
+})
+
+test('the snowball stack and the fir clear the outer sides of the outpost', async () => {
+  const { factory } = await import('../src/factory.ts')
+  const { yule } = await import('../src/yule.ts')
+  const { snowballPile } = await import('../src/snowballs.ts')
+  const scene = new T.Scene()
+  factory(scene, m)
+  yule(scene, m)
+  const pile = snowballPile(scene)
+  scene.updateMatrixWorld()
+  const balls = pile.children.find((o) => o instanceof T.InstancedMesh)!
+  const wall = new T.Box3().setFromObject(scene.getObjectByName('SleepingCabin')!)
+  assert(new T.Box3().setFromObject(balls).max.x < wall.min.x)
+
+  // The fir's bounding box includes the empty space between the branches.
+  // Check each triangle against the end post in the fir's local coordinates.
+  const fir = scene.getObjectByName('Yule')
+  assert(fir instanceof T.Mesh)
+  const { x, z, w, d, h } = porch.at(-1)!
+  const post = new T.Box3(new V(x - w, 0, z - d), new V(x + w, h, z + d))
+    .expandByScalar(0.03) // room for the wind to move the needles
+    .applyMatrix4(fir.matrixWorld.clone().invert())
+  const { attributes, index } = fir.geometry
+  const face = new T.Triangle()
+  for (let i = 0; i < index.count; i += 3) {
+    face.setFromAttributeAndIndices(
+      attributes.position,
+      index.getX(i),
+      index.getX(i + 1),
+      index.getX(i + 2),
+    )
+    assert(!post.intersectsTriangle(face), 'branch inside workshop post')
+  }
+})
+
+test('a full stack of presents leaves a walking path on both sides of the tree', (t) => {
+  const scene = new T.Scene()
+  const stock = goods(scene, m)
+  const s = newWorld()
+  const me = newElf(0)
+  const fence = fences.find((f) => f.x > tree.x && f.z < tree.z)!
+  // Only the printed gift tags need a canvas.
+  Reflect.set(globalThis, 'document', {
+    createElement: () => ({ getContext: () => ({ fillText() {} }) }),
+  })
+  t.after(() => {
+    Reflect.deleteProperty(globalThis, 'document')
+  })
+
+  // Each wrapping style can occupy any of the 45 visible slots.
+  for (const wrap of Object.keys(papers) as Finish[]) {
+    s.parked = Array.from({ length: 45 }, () => ({
+      id: ++s.serial,
+      kind: 'car',
+      wrap,
+      forDay: 5,
+    }))
+    m.shadows.begin(tree.x, tree.z)
+    stock.begin()
+    stock.update(s, me, s.now, 1 / 60, () => {})
+    stock.finish()
+    const gifts = scene.getObjectsByProperty('name', 'car' + wrap)
+    assert.equal(gifts.length, 45)
+    const bounds = new T.Box3()
+    for (const gift of gifts) bounds.expandByObject(gift, true)
+    assert(bounds.min.x - deck.right > 2 * tune.radius, wrap + ' beside the workshop')
+    assert(fence.x - fence.w - bounds.max.x > 2 * tune.radius, wrap + ' beside the fence')
+    assert(bounds.max.z + tune.radius < east.z, wrap + ' in front of the east gate')
   }
 })
 

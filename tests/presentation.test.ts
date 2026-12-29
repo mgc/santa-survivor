@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import * as T from 'three'
+import { treeScale } from '../src/tree-wire.ts'
 import { Follow } from '../src/camera.ts'
 import { newElf } from '../src/game/player.ts'
 import { newWorld } from '../src/game/world.ts'
 import type { Bundle, DefenseKind, GearItem } from '../src/game/items.ts'
 import { elevation } from '../src/game/terrain.ts'
-import { tree, wrap } from '../src/game/yard.ts'
+import { cabin, tree, wrap } from '../src/game/yard.ts'
 
 // Camera framing is checked in projection, including both ends of the orbit.
 test('All six hats and the base elf fit when the carrier tilts the view up', () => {
@@ -402,13 +403,13 @@ test('opening sightlines leave the fir clear of the clock for all six seats', ()
       assert(feet.y / h > 0.77 && feet.y / h < 0.82)
       assert(body > 0.21 && body < 0.27)
       // Highest tip, center and outer points of the star at its unlit scale.
-      const star = point(tree.x, 8.84 * 0.865, tree.z)
-      const tip = point(tree.x, (8.84 + 0.855) * 0.865, tree.z)
-      const edge = point(tree.x + 0.855 * 0.865, 8.84 * 0.865, tree.z)
+      const star = point(tree.x, 8.84 * treeScale, tree.z)
+      const tip = point(tree.x, (8.84 + 0.855) * treeScale, tree.z)
+      const edge = point(tree.x + 0.855 * treeScale, 8.84 * treeScale, tree.z)
       assert(tip.y > 0 && edge.x < w)
       assert(edge.x < w - 140 || tip.y > 0.115 * h, 'star touches clock for ' + p.name)
       assert(star.x > w * 0.75)
-      assert(point(-13.4, 2, -3.8).x > 0)
+      assert(point(cabin.x, 2, -3.8).x > 0)
     }
   }
 })

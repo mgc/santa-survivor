@@ -6,6 +6,7 @@ import { Models, glow } from './models.ts'
 import { millTank } from './mill-tank.ts'
 import type { ChaseCamera } from './camera.ts'
 import { chest, bench, wrap, deck, mill, porch } from './game/yard.ts'
+import { cabinOffset, workshopOffset } from './game/outpost.ts'
 import { hasBench } from './game/designs.ts'
 import type { World } from './game/world.ts'
 import { clamp, dist, type Vec } from './game/geometry.ts'
@@ -33,7 +34,8 @@ function oak(m: Models, occupied: { value: number }) {
         '#include <begin_vertex>',
         `
       #include <begin_vertex>
-      timber=(modelMatrix*vec4(position,1.)).xyz;
+      // Keep the board seams, plinths and reflection probe in authored deck coordinates.
+      timber=(modelMatrix*vec4(position,1.)).xyz-vec3(${workshopOffset},0.,0.);
     `,
       )
     shader.fragmentShader =
@@ -54,7 +56,7 @@ function oak(m: Models, occupied: { value: number }) {
        float warm=1.-drift;
        float timberPaint=smoothstep(.011,.21,diffuseColor.r-diffuseColor.b);
        float x=p.x;
-       vec4 lamp=lampAt(p);
+       vec4 lamp=lampAt(p+vec3(${workshopOffset},0.,0.));
        float facing=dot(lamp.xyz,normal);
        float light=lamp.w*(.86+.573*facing+.42*(1.-daylight));
        vec2 surface=vec2(brush.x+.53*brush.z,brush.y+.421*brush.z);
@@ -129,22 +131,23 @@ function hearth(s: T.Scene, m: Models) {
   const lit = m.lit.clone(),
     lightGlass = m.canopy(lit, 'roof')
   for (const mat of [wood, openings, lit, lightGlass]) mat.clippingPlanes = [m.wall]
-  const cabin = m.make('SleepingCabin', s, 0, 0, 0, 1, cabinWood)
+  const cabin = m.make('SleepingCabin', s, cabinOffset, 0, 0, 1, cabinWood)
   m.make('CabinLights', cabin, 0, 0, 0, 1, m.lit)
-  m.make('Floorboards', s, 0, 0, 0, 1, cabinWood).renderOrder = 2
+  const workshop = m.make('Deck', s, workshopOffset, 0, 0, 1, wood)
+  workshop.renderOrder = 2
+  m.make('Floorboards', workshop, 0, 0, 0, 1, cabinWood).renderOrder = 2
   const posts = porch.map((p, i) => ({
     p,
-    mesh: m.make('PorchPost' + i, s, 0, 0, 0, 1, cabinWood),
+    mesh: m.make('PorchPost' + i, workshop, 0, 0, 0, 1, cabinWood),
   }))
-  m.make('Deck', s, 0, 0, 0, 1, wood).renderOrder = 2
-  m.make('DeckLights', s, 0, 0, 0, 1, lit).castShadow = false
-  const eaves = m.make('Eaves', s, 0, 0, 0, 1, openings)
+  m.make('DeckLights', workshop, 0, 0, 0, 1, lit).castShadow = false
+  const eaves = m.make('Eaves', workshop, 0, 0, 0, 1, openings)
   const corners = [deck.left, deck.right].flatMap((x) =>
     [deck.north, deck.south].map((z) => ({ x, z })),
   )
-  const glass = m.make('LanternGlass', s, 0, 0, 0, 1, lightGlass)
-  const festive = m.make('Garland', s, 0, 0, 0, 1, openings)
-  const bulbs = m.make('GarlandLights', s, 0, 0, 0, 1, lightGlass)
+  const glass = m.make('LanternGlass', workshop, 0, 0, 0, 1, lightGlass)
+  const festive = m.make('Garland', workshop, 0, 0, 0, 1, openings)
+  const bulbs = m.make('GarlandLights', workshop, 0, 0, 0, 1, lightGlass)
   glass.castShadow = bulbs.castShadow = false
   const halos = lampHalos(s, m.wall, m.daylight, m.fixtures)
   const smoke = chimneys(s, m.daylight)

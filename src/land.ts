@@ -1,5 +1,6 @@
 import { forestModels, forestStage, stemLayout } from './timber-view.ts'
 import { dist, type Vec } from './game/geometry.ts'
+import { cabinOffset } from './game/outpost.ts'
 import { guideposts } from './guideposts.ts'
 import { batchStock } from './stock.ts'
 import { fixedInstances } from './scenery-view.ts'
@@ -486,8 +487,8 @@ export function landscape(scene: T.Scene, m: Models, atlas: ReturnType<typeof sp
   // Sparse foliage tidies up the feet of rocks and posts, leaving the
   // workshop apron and lane open for passing sleds.
   for (const [x, z] of [
-    [-17.621, -3.84],
-    [-16.682, -3.14],
+    [-17.621 + cabinOffset, -3.84],
+    [-16.682 + cabinOffset, -3.14],
     [-19.789, 7.69],
     [-21.49, 3.7],
     [21.2, 7.761],
@@ -499,6 +500,7 @@ export function landscape(scene: T.Scene, m: Models, atlas: ReturnType<typeof sp
     [15.68, 18.643],
     [-21.749, 17.239],
     [22.514, 16.488],
+    [-9.78 + cabinOffset, -3.62],
     ...flags,
     ...forest.filter((_, i) => i % 6 === 0).map((v) => [v.x, v.z]),
   ]) {

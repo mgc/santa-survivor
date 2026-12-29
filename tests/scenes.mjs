@@ -1,6 +1,7 @@
 // Isolated scenarios in a test-only room serving the regular distribution.
 // Fixture changes are confined to this process. No hooks in the built client.
 import { drawTime } from '../src/game/bow.ts'
+import { cabinOffset, workshopOffset } from '../src/game/outpost.ts'
 import {
   replay,
   action,
@@ -104,7 +105,7 @@ export async function preview(d, report, t) {
     [7.32, -3.45, 0.01],
     [12.4, -5, 0],
   ].entries()) {
-    t.pose(0, x, z, yaw)
+    t.pose(0, x + workshopOffset, z, yaw)
     await look(red, yaw)
     await settle(820)
     await shot(red, 'close' + i)
@@ -651,20 +652,20 @@ export async function corners(d, report, t) {
     s.sleds = []
   })
   const locations = [
-    ['deck-wall', -4.02, -8.92, -1.69],
-    ['cabin-side', -8.98, -8.66, 1.39],
-    ['interior', -2.36, -9.65, 1.62],
-    ['cabin-corner', -8.98, -3.73, 2.39],
-    ['gate-post', -3.88, -4.32, -0.841],
-    ['cabin-window', -15.37, -3.63, 3.08],
-    ['wall-inside', -1.68, -10.2, Math.PI],
-    ['wall-outside', -1.1, -12.15, 0],
-    ['chute-back', 7.28, -5.38, Math.PI],
-    ['mill-west', 4.92, -8.63, -1.59],
-    ['chest-back', -1.72, -5, Math.PI],
-    ['wrap-side', 14.95, -6.8, 1.56],
-    ['fir-back', 16.57, -0.44, -0.88],
-    ['middle-post', 4.71, -2.93, 3.12],
+    ['deck-wall', -4.02 + workshopOffset, -8.92, -1.69],
+    ['cabin-side', -8.98 + cabinOffset, -8.66, 1.39],
+    ['interior', -2.36 + workshopOffset, -9.65, 1.62],
+    ['cabin-corner', -8.98 + cabinOffset, -3.73, 2.39],
+    ['gate-post', -3.88 + workshopOffset, -4.32, -0.841],
+    ['cabin-window', -15.37 + cabinOffset, -3.63, 3.08],
+    ['wall-inside', -1.68 + workshopOffset, -10.2, Math.PI],
+    ['wall-outside', -1.1 + workshopOffset, -12.15, 0],
+    ['chute-back', 7.28 + workshopOffset, -5.38, Math.PI],
+    ['mill-west', 4.92 + workshopOffset, -8.63, -1.59],
+    ['chest-back', -1.72 + workshopOffset, -5, Math.PI],
+    ['wrap-side', 14.95 + workshopOffset, -6.8, 1.56],
+    ['fir-back', tree.x - 1.43, tree.z + 1.56, -0.88],
+    ['middle-post', 4.71 + workshopOffset, -2.93, 3.12],
     ['west-arch', -5.78, -5.95, -1.079],
     ['cabin-lane', -7.83, -5.8, 0.95],
   ]

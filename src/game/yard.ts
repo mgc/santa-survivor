@@ -1,3 +1,4 @@
+import { cabinOffset, workshopOffset } from './outpost.ts'
 import { indoors } from './interior.ts'
 import { gap, type Vec, type Obstacle } from './geometry.ts'
 import type { Ingredient } from './items.ts'
@@ -19,15 +20,16 @@ export {
 } from './terrain.ts'
 
 // The mill position is its chute. Equipment is ordered from lane to fir.
-export const mill = { x: 7.3, z: -6.6 },
-  chest = { x: -1.7, z: -6.2 },
-  bench = { x: 2.6, z: -7.2 },
-  wrap = { x: 12.5, z: -7.2 },
-  tree = { x: 18, z: -2 },
+export const mill = { x: 7.3 + workshopOffset, z: -6.6 },
+  chest = { x: -1.7 + workshopOffset, z: -6.2 },
+  bench = { x: 2.6 + workshopOffset, z: -7.2 },
+  wrap = { x: 12.5 + workshopOffset, z: -7.2 },
+  // Leave room for a full stack of presents between the porch and east gate.
+  tree = { x: 19.6, z: -2.1 },
   wood = { x: -9, z: 9.5 },
   snowPile = { x: -20.35, z: -5.85 },
   berry = { x: 10, z: 10 },
-  cabin = { x: -13.4, z: -7.8 }
+  cabin = { x: -13.4 + cabinOffset, z: -7.8 }
 export const spawn = [
   { x: 2.51, z: 16.46 },
   { x: -0.35, z: 15.46 },
@@ -167,7 +169,6 @@ export const fences = [
   box(9.75, -14.25, 13.25, 0.12, 1.3),
 ]
 export const flags = [
-  [-9.78, -3.1, 0],
   [-22.85, -3.26, 0],
   [22.9, 4.15, Math.PI],
   [-9.48, -26.2, 0],
@@ -197,14 +198,16 @@ export const runes = [
   [55, -58.4, 2.32, 0.06],
   [59.4, -56.5, 1.77, -0.45],
 ] as const
-export const porch = [-3.08, 4.73, 15.08].map((x) => box(x, -3.72, 0.29, 0.29, 4.45, 'post'))
+export const porch = [-3.08, 4.73, 15.08].map((x) =>
+  box(x + workshopOffset, -3.72, 0.29, 0.29, 4.45, 'post'),
+)
 export const obstacles: Obstacle[] = [
   ...fences,
   box(cabin.x, cabin.z, 4, 3.73, 7.4, 'cabin'),
-  box(-11.9, -3.37, 1.45, 0.84, 0.89, 'cabin'),
-  box(6, -11.27, 9.5, 0.23, 5.4),
-  box(-3.29, -9.63, 0.21, 1.65, 4.6),
-  box(15.29, -9.63, 0.21, 1.65, 4.6),
+  box(-11.9 + cabinOffset, -3.37, 1.45, 0.84, 0.89, 'cabin'),
+  box(6 + workshopOffset, -11.27, 9.5, 0.23, 5.4),
+  box(-3.29 + workshopOffset, -9.63, 0.21, 1.65, 4.6),
+  box(15.29 + workshopOffset, -9.63, 0.21, 1.65, 4.6),
   box(chest.x, chest.z, 1.025, 0.66, 1.36, 'chest'),
   box(bench.x, bench.z, 1.8, 0.87, 1.37, 'bench'),
   box(mill.x, mill.z - 1.92, 1.86, 1.21, 3.87, 'mill'),

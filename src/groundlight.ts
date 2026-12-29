@@ -1,7 +1,8 @@
 import * as T from 'three'
 import { compilePass } from './scene-draw.ts'
 import type { Models } from './models.ts'
-import { arch, birches, crane, forest, orchard, patches, runes, tree } from './game/yard.ts'
+import { cabinOffset, workshopOffset } from './game/outpost.ts'
+import { arch, birches, crane, forest, orchard, patches, porch, runes, tree } from './game/yard.ts'
 import { lampReach, trailLamps } from './lamp-light.ts'
 
 // Red stores contact shadow and green stores lantern irradiance. Stationary feet, needles,
@@ -63,8 +64,8 @@ export function groundLight() {
       if (d < 0.41) continue
       const width = 0.713 + 0.229 * d
       const y = (d - 3.49) / 2.72
-      for (let u = Math.floor(53 * k); u < 59 * k; u++) {
-        const x = ((u + 0.5) / k - 56.83 + d * 0.134) / width
+      for (let u = Math.floor((53 + cabinOffset) * k); u < (59 + cabinOffset) * k; u++) {
+        const x = ((u + 0.5) / k - cabinOffset - 56.83 + d * 0.134) / width
         const arch = 1 - 0.78 * Math.abs(x) ** 1.42
         const edge = Math.min(1 - Math.abs(x), 1 + y, arch - y)
         if (edge < -0.1) continue
@@ -112,16 +113,17 @@ export function groundLight() {
       else if (!p.tool && !p.high && p.item !== 'wisp') ink(p.x, p.z, 1.162, 0.972, 0.772)
     }
     for (const p of trailLamps) ink(p.x, p.z, 5.4, 5.4, 0.92, 0, true)
-    for (const x of [-13.286, -10.539]) ink(x, -3.48, 6.26, 7.12, 1.04, 0, true)
-    for (const x of [-1.426, 1.989, 6.197, 10.463, 13.413]) ink(x, -3.94, 7.1, 9.9, 0.97, 0, true)
-    ink(-15.17, -3.89, 4.8, 4.6, 0.62, 0, true)
+    for (const x of [-13.286, -10.539]) ink(x + cabinOffset, -3.48, 6.26, 7.12, 1.04, 0, true)
+    for (const x of [-1.426, 1.989, 6.197, 10.463, 13.413])
+      ink(x + workshopOffset, -3.94, 7.1, 9.9, 0.97, 0, true)
+    ink(-15.17 + cabinOffset, -3.89, 4.8, 4.6, 0.62, 0, true)
     windowLight()
     ink(tree.x, tree.z, 6.2, 6.2, 0.51, 0, true)
     // The eaves occlude a broad band of skylight even outside the
     // buildings' footprints. Smaller contacts tie posts to the drift.
-    for (const x of [-3.08, 4.73, 15.08]) ink(x, -3.72, 1.79, 1.65, 0.82)
-    for (let x = -3.3; x < 15.6; x += 0.78) ink(x, -3.95, 3.31, 3.14, 0.28)
-    for (let x = -17.4; x < -9.4; x += 0.78) ink(x, -4.52, 3.6, 3.4, 0.46)
+    for (const { x, z } of porch) ink(x, z, 1.79, 1.65, 0.82)
+    for (let x = -3.3; x < 15.6; x += 0.78) ink(x + workshopOffset, -3.95, 3.31, 3.14, 0.28)
+    for (let x = -17.4; x < -9.4; x += 0.78) ink(x + cabinOffset, -4.52, 3.6, 3.4, 0.46)
     texture.needsUpdate = true
   }
   return { texture, paint }
