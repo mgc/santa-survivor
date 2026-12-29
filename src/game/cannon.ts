@@ -100,19 +100,24 @@ function park(s: World, c: Load, drop: Drop) {
   c.revision++
 }
 
+function resetLoad(s: World, c: Load) {
+  if (Object.keys(c.grips).length) park(s, c, { cause: 'set' })
+  c.landing = null
+  c.slipped = false
+  c.requests = {}
+}
+
+export function parkPresents(s: World) {
+  for (const k in s.presents) resetLoad(s, s.presents[k])
+  s.presentCrafts = {}
+}
+
 export function resetLoads(s: World) {
-  function reset(c: Load) {
-    if (Object.keys(c.grips).length) park(s, c, { cause: 'set' })
-    c.landing = null
-    c.slipped = false
-    c.requests = {}
-  }
   if (s.cannon) {
-    reset(s.cannon)
+    resetLoad(s, s.cannon)
     s.cannon.shot = null
   }
-  for (const k in s.presents) reset(s.presents[k])
-  s.presentCrafts = {}
+  parkPresents(s)
 }
 
 export function letGo(s: World, id: string) {

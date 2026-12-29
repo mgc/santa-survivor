@@ -207,9 +207,9 @@ export function folding(scene: T.Scene, show: Show) {
     waiting = f?.toy.id
     if (f && s.phase === 'working' && !f.toy.wrap) until = f.finish + 339
     if (!f && now >= until) return
-    const clock = s.phase === 'working' ? now : s.started
+    const clock = s.phase === 'working' ? now : s.phase === 'clearing' ? s.deadline : s.started
     const t = !f || f.toy.wrap ? 1 : clamp(1 - (f.finish - clock) / f.duration, 0, 1)
-    const burst = 1 + (now - until) / 656
+    const burst = 1 + (clock - until) / 656
     bench.visible = true
     paper.mesh.visible = satin.mesh.visible = false
     shadow.visible = !!f

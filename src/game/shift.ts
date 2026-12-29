@@ -3,6 +3,7 @@ import { carried, newCannon, seatCrew } from './cannon-body.ts'
 import {
   letGo,
   moveLoad,
+  parkPresents,
   requestCannon,
   requestPresent,
   resetLoads,
@@ -341,7 +342,7 @@ export class Shift {
     pauseJobs(s, Math.min(s.now, s.deadline))
     if (blocked) {
       // Park undelivered presents and free both carriers to fight.
-      resetLoads(s)
+      parkPresents(s)
       // Keep the same round, active attacks, player poses and projectiles.
       // The bell still cuts off work, even if the fight takes a long time.
       s.phase = 'clearing'

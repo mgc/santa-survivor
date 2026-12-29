@@ -435,6 +435,24 @@ test('one swept, arcing round hits a group, spares elves, interrupts and knocks 
   assert.equal(santa.hp, santa.maxHp / 2)
 })
 
+test('a cannonball already in flight can clear the square after the bell', () => {
+  const { c, s, g, shoot } = scene(2, range)
+  s.now = s.deadline - 30
+  s.dusk = true
+  const bear = spawnEnemy(s, 'bear', { x: -6.5, z: 0 })
+  shoot(0)
+  const shot = c.shot!
+  g.advance(s.deadline)
+  assert.equal(s.phase, 'clearing')
+  assert.equal(c.shot, shot)
+  assert.ok(!shot.impact)
+  g.advance(s.now + 500)
+  assert.ok(shot.impact)
+  assert.equal(bear.hp, 0)
+  assert.equal(s.phase, 'tally')
+  assert.equal(s.score, 1)
+})
+
 test('a low diving crow is caught mid-flight and a bird outside the blast survives', () => {
   const { c, s, g, shoot } = scene(2, range)
   s.crows = [

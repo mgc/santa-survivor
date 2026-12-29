@@ -319,7 +319,9 @@ export class Follow {
     // The mouse still controls yaw and the sweep keeps its original aim.
     if (
       state &&
-      (state.phase === 'working' || (state.phase === 'siege' && battle < 0.15)) &&
+      (state.phase === 'working' ||
+        state.phase === 'clearing' ||
+        (state.phase === 'siege' && battle < 0.15)) &&
       p.hp &&
       !p.y &&
       !this.holdKit &&
