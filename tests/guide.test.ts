@@ -60,6 +60,16 @@ test('the Redwoods pin follows the log and moves on when a tree is spent', () =>
   assert.equal(point(), undefined)
 })
 
+test('a held bone points to the workbench without replacing an explicit destination', () => {
+  const { s, p, next } = morning()
+  p.hand = { kind: 'bone', id: ++s.serial }
+  assert.equal(next()?.label, 'Workbench')
+  assert.equal(guidance(s, p, [], 'chest')?.label, 'Shared chest')
+  assert.equal(guidance(s, p, []), undefined)
+  s.day = 1
+  assert.match(guidance(s, p, [])!.tip, /bone knife/)
+})
+
 test('the kitchen waypoint explains the Christmas Eve and siege restrictions', () => {
   const { s, p } = morning()
   const tip = () => destination('kitchen', s, p)!.tip

@@ -1,0 +1,213 @@
+import * as T from 'three'
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import type { Models } from './models.ts'
+
+const ivory = 0xffedc5,
+  cream = 0xfff8de,
+  gold = 0xffbd42,
+  ribbon = 0xc62039
+
+// Bake the animal parts and the new trim into one shared, painted mesh per
+// item. A loose wolfskin and the one worn by an elf use the same geometry.
+function painted(g: T.BufferGeometry, tint: number) {
+  const c = new T.Color(tint)
+  const colors = new T.BufferAttribute(new Float32Array(g.attributes.position.count * 3), 3)
+  for (let i = 0; i < colors.count; i++) colors.setXYZ(i, c.r, c.g, c.b)
+  g.deleteAttribute('uv')
+  return g.setAttribute('color', colors)
+}
+function turned(tint: number, ...profile: [number, number][]) {
+  return painted(
+    new T.LatheGeometry(
+      profile.map(([r, y]) => new T.Vector2(r, y)),
+      24,
+    ),
+    tint,
+  )
+}
+function oval(tint: number, x: number, y: number, z: number) {
+  return painted(new T.SphereGeometry(1, 12, 8).scale(x, y, z), tint)
+}
+function part(m: Models, name: string, side = 1) {
+  const source = m.geometry(name)
+  const g = new T.BufferGeometry()
+  // Expand the packed normals and vertex colours before joining them
+  // with the turned pieces. Leave the living animal's buffers untouched.
+  for (const name of ['position', 'normal', 'color']) {
+    const src = source.getAttribute(name)
+    const dst = new T.BufferAttribute(new Float32Array(src.count * 3), 3)
+    for (let i = 0; i < src.count; i++) dst.setXYZ(i, src.getX(i), src.getY(i), src.getZ(i))
+    g.setAttribute(name, dst)
+  }
+  const faces = source.index!.clone()
+  if (side < 0) {
+    g.scale(-1, 1, 1)
+    for (let i = 0; i < faces.count; i += 3) {
+      const a = faces.getX(i)
+      faces.setX(i, faces.getX(i + 1))
+      faces.setX(i + 1, a)
+    }
+  }
+  return g.setIndex(faces)
+}
+
+function knuckle(end: number) {
+  return [-1, 1].map((side) =>
+    oval(ivory, 0.093, 0.121, 0.103)
+      .rotateZ(side * Math.sign(end) * 0.39)
+      .translate(side * 0.067, end, 0),
+  )
+}
+
+function bone() {
+  const shaft = turned(
+    ivory,
+    [0, -0.33],
+    [0.112, -0.3],
+    [0.068, -0.17],
+    [0.056, 0.02],
+    [0.075, 0.25],
+    [0.112, 0.38],
+    [0, 0.41],
+  )
+  return mergeGeometries([shaft, ...knuckle(-0.32), ...knuckle(0.41)])
+}
+
+function knife() {
+  const pieces = [
+    ...knuckle(-0.247),
+    turned(0x5b2930, [0.088, -0.24], [0.068, -0.09], [0.066, 0.21]),
+    turned(gold, [0.09, -0.19], [0.092, -0.155], [0.075, -0.143]),
+    turned(gold, [0.067, 0.147], [0.128, 0.175], [0.137, 0.213], [0.104, 0.23], [0, 0.23]).scale(
+      0.73,
+      1,
+      1.35,
+    ),
+  ]
+  // Red bindings, then a long honed edge curling away from the grip.
+  for (let i = 0; i < 6; i++) {
+    const wrap = new T.CylinderGeometry(0.074, 0.078, 0.041, 12).rotateZ(0.31)
+    pieces.push(painted(wrap.translate(0, -0.117 + 0.049 * i, 0), ribbon))
+  }
+  const blade = turned(
+    ivory,
+    [0.089, 0.202],
+    [0.136, 0.269],
+    [0.117, 0.421],
+    [0.088, 0.613],
+    [0.057, 0.748],
+    [0, 0.902],
+  )
+  const { position, color } = blade.attributes
+  const edge = new T.Color(cream),
+    ridge = new T.Color(0xd2975b)
+  for (let i = 0; i < position.count; i++) {
+    const x = position.getX(i),
+      z = position.getZ(i),
+      t = (position.getY(i) - 0.2) / 0.7
+    position.setX(i, 0.43 * x * (z > 0 ? 1 : 0.65))
+    position.setZ(i, z - 0.14 * t ** 3)
+    const dye = z < -0.024 ? edge : z > 0.058 ? ridge : undefined
+    if (dye) color.setXYZ(i, dye.r, dye.g, dye.b)
+  }
+  blade.computeVertexNormals()
+  return mergeGeometries([...pieces, blade])
+}
+
+function wolfHat(m: Models) {
+  // Leave the lower jaw off. The pale fangs hang either side of the
+  // forehead, with the silver-tipped brush trailing over the cape.
+  const parts = [
+    oval(0x475271, 0.308, 0.21, 0.303).translate(0, 0.078, 0.005),
+    part(m, 'WolfMask'),
+    part(m, 'WolfEyes'),
+    ...[-1, 1].map((side) => part(m, 'WolfEar', side).translate(side * 0.196, 0.219, 0.002)),
+  ]
+  for (const g of parts.slice(1)) g.scale(0.93, 0.81, 0.79).rotateX(0.12).translate(0, 0.135, -0.07)
+  parts.push(
+    part(m, 'WolfBrush')
+      .scale(0.7, 0.66, 0.65)
+      .rotateX(0.95)
+      .rotateZ(-0.23)
+      .translate(0, 0.125, 0.207),
+  )
+  for (const side of [-1, 1]) {
+    // Layer silver-tipped locks over the ear flaps.
+    for (let i = 0; i < 3; i++) {
+      parts.push(
+        turned(
+          i === 1 ? 0x899bb7 : 0xbecbe3,
+          [0, -0.22 + 0.026 * i],
+          [0.072, -0.06],
+          [0.08, 0.055],
+          [0, 0.155],
+        )
+          .rotateX(-0.34)
+          .rotateZ(0.09 * side)
+          .translate(side * (0.246 + 0.008 * i), 0.013, -0.065 + i * 0.084),
+      )
+    }
+  }
+  return mergeGeometries(parts)
+}
+
+function crowHat(m: Models) {
+  // An upswept velvet brim with two gold welts and a garnet hatband.
+  const brim = turned(
+    0x222744,
+    [0.211, 0.011],
+    [0.39, 0],
+    [0.416, 0.022],
+    [0.39, 0.046],
+    [0.281, 0.054],
+    [0.247, 0.196],
+    [0.216, 0.212],
+    [0, 0.214],
+  )
+  const rim = turned(gold, [0.407, 0.013], [0.42, 0.022], [0.408, 0.035])
+  for (const g of [brim, rim]) {
+    const pos = g.attributes.position
+    for (let i = 0; i < pos.count; i++) pos.setY(i, pos.getY(i) + 0.07 * (pos.getX(i) / 0.42) ** 4)
+    g.computeVertexNormals()
+  }
+  const parts = [
+    brim,
+    rim,
+    turned(ribbon, [0.283, 0.054], [0.283, 0.084], [0.264, 0.15]),
+    turned(gold, [0.269, 0.139], [0.265, 0.156], [0.25, 0.157]),
+    oval(gold, 0.067, 0.068, 0.027).translate(0, 0.104, -0.274),
+    oval(0x1fc9bd, 0.041, 0.043, 0.021).translate(0, 0.105, -0.293),
+  ]
+  // Pose the bird with a turned head and raised, swept-back primaries.
+  const bird = [part(m, 'CrowBody'), part(m, 'CrowTail').rotateX(-0.18).translate(0, -0.063, 0.214)]
+  const head = [
+    part(m, 'CrowHead'),
+    part(m, 'CrowEyes'),
+    part(m, 'CrowJaw').translate(0, -0.063, -0.13),
+  ]
+  for (const g of head) bird.push(g.rotateY(0.55).translate(0, 0.218, -0.195))
+  for (const s of [-1, 1]) {
+    const arm = part(m, 'CrowWing', s)
+    const fan = part(m, 'CrowFan', s)
+      .scale(0.64, 1, 0.75)
+      .rotateY(-0.4 * s)
+      .translate(s * 0.302, 0.019, 0.018)
+    for (const g of [arm, fan])
+      bird.push(
+        g
+          .rotateX(-0.43)
+          .rotateY(-0.92 * s)
+          .rotateZ(s * 0.47)
+          .translate(s * 0.144, 0.077, -0.107),
+      )
+  }
+  for (const g of bird) parts.push(g.scale(0.7, 0.7, 0.7).translate(0, 0.31, 0))
+  return mergeGeometries(parts)
+}
+
+const shapes = { wolfHat, crowHat, bone, boneKnife: knife }
+export function trophy(m: Models, parent: T.Object3D, kind: keyof typeof shapes) {
+  const key = 'Trophy-' + kind
+  if (!m.meshes.has(key)) m.meshes.set(key, shapes[kind](m))
+  return m.make(key, parent)
+}

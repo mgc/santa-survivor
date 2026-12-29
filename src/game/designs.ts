@@ -6,7 +6,7 @@ import { tune } from './rules.ts'
 export type Family = 'Wrapping' | 'Toys' | 'Tools' | 'Weapons' | 'Defenses' | 'Mobility'
 export type Design =
   | Finish
-  | Gear
+  | Exclude<Gear, 'boneKnife'>
   | 'bigPresent'
   | 'barrel'
   | 'wooden'

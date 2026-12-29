@@ -1,6 +1,7 @@
 import { bedside, cabinElfScale, indoors } from './game/interior.ts'
 import { presentView } from './present-view.ts'
 import { recorderGeometry } from './recorder.ts'
+import { trophy } from './trophy-art.ts'
 import { fountainArt } from './fountain.ts'
 import * as T from 'three'
 import { clamp, dist, diff, type Vec } from './game/geometry.ts'
@@ -28,7 +29,17 @@ import { contact, glow, Models, mix, radial } from './models.ts'
 
 const toys = { car: 'Roadster', robot: 'Robot', console: 'Console', bird: 'Bird', train: 'Train' }
 const gifts = { basic: 'Package', fancy: 'Gala', ribbon: 'BowGift', bag: 'Bag' }
-const kits: Record<Exclude<Gear, 'fountain'>, string> = {
+// Height of the mesh pivot when the loose item rests on the snow.
+const dropHeight: Partial<Record<Item['kind'], number>> = {
+  wolfHat: 0.25,
+  bone: 0.163,
+  bearMeat: 0.29,
+  bearrito: 0.226,
+  meat: 0.245,
+  iceCream: 0.178,
+  hotdog: 0.178,
+}
+const kits: Record<Exclude<Gear, 'fountain' | 'boneKnife'>, string> = {
   axe: 'KitAxe',
   pickaxe: 'KitPick',
   saw: 'KitSaw',
@@ -141,7 +152,9 @@ export function goods(scene: T.Scene, m: Models, eye?: Vec) {
       const mesh = new T.Mesh(recorder, m.painted)
       mesh.castShadow = mesh.receiveShadow = true
       g.add(mesh)
-    } else if (item.kind === 'fountain') fountain().kit(g)
+    } else if (item.kind === 'bone' || item.kind === 'boneKnife' || item.kind === 'wolfHat')
+      trophy(m, g, item.kind)
+    else if (item.kind === 'fountain') fountain().kit(g)
     else if (item.kind === 'barrel') m.make('Powder', g)
     else if (item.kind === 'popsicle') m.make('BerryPop', g)
     else if (item.kind === 'iceCream') m.make('IceCream', g)
@@ -270,21 +283,11 @@ export function goods(scene: T.Scene, m: Models, eye?: Vec) {
         gear = canStow(drop.item)
       const copper = drop.source?.startsWith('ore')
       const base =
-        drop.item.kind === 'bearMeat'
-          ? 0.29
-          : drop.item.kind === 'bearrito'
-            ? 0.226
-            : drop.item.kind === 'meat'
-              ? 0.245
-              : drop.item.kind === 'iceCream' || drop.item.kind === 'hotdog'
-                ? 0.178
-                : drop.item.kind === 'bundle'
-                  ? copper
-                    ? 0.1
-                    : 0.16
-                  : gear
-                    ? 0.132
-                    : 0.017
+        drop.item.kind === 'bundle'
+          ? copper
+            ? 0.1
+            : 0.16
+          : (dropHeight[drop.item.kind] ?? (gear ? 0.132 : 0.017))
       // Keep a dropped item the same size as it was in the elf's hand.
       const inside = indoors(drop)
       const scale = inside ? cabinElfScale : 1
@@ -294,8 +297,16 @@ export function goods(scene: T.Scene, m: Models, eye?: Vec) {
           scale * (base + (1 - f) * (drop.thrown ? 0.19 : 1.17)) +
           Math.sin(f * Math.PI) * 0.724 +
           (drop.height ?? 0) * (1 - f * f)
-      const size = drop.source ? 1.35 : isGear(drop.item) && !gear ? 0.423 : 1
-      const yaw = drop.source ? ((drop.item.id * 2.4) % Math.PI) + (1 - f) * 2.1 : 0.787 * f
+      const size = drop.source
+        ? 1.35
+        : isDefense(drop.item) || drop.item.kind === 'sled'
+          ? 0.423
+          : 1
+      const yaw = drop.source
+        ? ((drop.item.id * 2.4) % Math.PI) + (1 - f) * 2.1
+        : drop.item.kind === 'wolfHat'
+          ? 2.67 * f
+          : 0.787 * f
       const obj = show(drop.item, parent, x, y, z, size * scale, yaw)
       // Settle overlapping nuggets onto the pieces still beneath them.
       // Only the landing positions are shared. Taking a lower piece lets

@@ -16,11 +16,12 @@ import {
 } from './interior.ts'
 import { canChop, chopTimber } from './felling.ts'
 import { squareThreats } from './combat.ts'
+import { canButcher, carcassTarget } from './carcasses.ts'
 import { pullOut } from './ice-rescue.ts'
 import { freezing, occupiedHole } from './ice.ts'
 import { isRedwood, timberTarget, timberById } from './timber.ts'
 import { bearing, dist, type Vec } from './geometry.ts'
-import { canStow, gearNames, isFood, isToy, itemName, ingredients } from './items.ts'
+import { canStow, gearNames, isAnimalDrop, isFood, isToy, itemName, ingredients } from './items.ts'
 import { above, cargoSize, nearestSled } from './hauling.ts'
 import { horseTarget, requestHorse } from './horse.ts'
 import { attached, carried, isSaw, presentCapacity, type Saw } from './cannon-body.ts'
@@ -39,8 +40,10 @@ import {
   live,
   online,
   type Barrel,
+  type Corpse,
   type Defense,
   type Drop,
+  type FallenCrow,
   type World,
   type Sled,
 } from './world.ts'
@@ -76,6 +79,8 @@ export type Target = {
     | 'snowball'
     | 'tree'
     | 'drop'
+    | 'carcass'
+    | 'crow'
     | 'gather'
     | 'mill'
     | 'bench'
@@ -98,6 +103,8 @@ export type Target = {
   // A tool can still strike the site while E picks up the last piece.
   cut?: Patch
   drop?: Drop
+  carcass?: Corpse
+  crow?: FallenCrow
   barrel?: Barrel
   fountain?: Defense
   trap?: Defense
@@ -111,7 +118,7 @@ const full = 'Empty your hands first'
 const aimScore = (p: Elf, v: Vec) => dist(p, v) - 0.9 * Math.cos(bearing(p, v) - p.yaw)
 // Looking down the line of a new drop should win over the bundle
 // directly under the elf, whose bearing is effectively arbitrary.
-const dropScore = (p: Elf, v: Drop) => (dist(p, v) < tune.radius ? 0.66 : aimScore(p, v))
+const dropScore = (p: Elf, v: Vec) => (dist(p, v) < tune.radius ? 0.66 : aimScore(p, v))
 
 export function stationAt(p: Elf, s: World) {
   if (carried(s, p.id)) return
@@ -600,29 +607,50 @@ function nearbyTarget(
   const room = p.hand?.kind === 'bundle' ? capacity(p, s.now) - p.hand.items.length : 0
   // The cabin has a fixed camera. Pick the closest accessible item even
   // when a teammate drops it behind the cook at the counter.
+  const reachable = (c: Vec) =>
+    inside
+      ? dist(p, c) <= tune.reach.drop && clear(p, c, undefined, s)
+      : near(p, c, tune.reach.drop, undefined, s)
+  const scoreDrop = (c: Vec) => (inside ? dist(p, c) : dropScore(p, c))
   const drops = s.dropped
-    .filter((c) => {
-      if (s.now < c.at + flightTime(c)) return false
-      return inside
-        ? dist(p, c) <= tune.reach.drop && clear(p, c, undefined, s)
-        : near(p, c, tune.reach.drop, undefined, s)
-    })
-    .sort((a, b) => (inside ? dist(p, a) - dist(p, b) : dropScore(p, a) - dropScore(p, b)))
-  const cut = inside ? undefined : aimedSite(s, p)
+    .filter((c) => s.now >= c.at + flightTime(c) && reachable(c))
+    .sort((a, b) => scoreDrop(a) - scoreDrop(b))
   const grip = !inside && sawTarget(s, p)
   // A crew standing on the two handles can lift again even when the
   // last stroke scattered loose wood all around the saw.
   const onHandle = grip && !grip.blocked && dist(p, grip.spot) < 0.6
+  if (!p.on && !s.drill && !onHandle) {
+    let crow: FallenCrow | undefined
+    for (const c of s.corpses) {
+      if (c.kind !== 'crow' || s.now < c.at + c.duration || !reachable(c)) continue
+      if (!crow || scoreDrop(c) < scoreDrop(crow)) crow = c
+    }
+    if (crow && (!available || !drops.length || scoreDrop(crow) < scoreDrop(drops[0])))
+      return { kind: 'crow', pos: crow, crow, label: 'Pick up dead crow' }
+  }
+  const carcass = inside ? undefined : carcassTarget(s, p)
+  const chop: Target | undefined = carcass && {
+    kind: 'carcass',
+    pos: carcass,
+    carcass,
+    label: 'Chop ' + carcass.kind + ' carcass',
+    blocked: canButcher(p.hand?.kind) ? undefined : 'Equip an axe or sword',
+  }
+  const cut = inside || (chop && !chop.blocked) ? undefined : aimedSite(s, p)
   if (drops.length && !p.on && !onHandle) {
     // A bundle set down beside a trunk must not displace the axe prompt.
     // Fallen logs can cross other trees. E still collects loose pieces
     // while C cuts the trunk under the crosshair.
     const drop = cut
-      ? (drops.find((d) => d.source === cut.id) ??
+      ? (drops.find((d) => d.source === cut.id || isAnimalDrop(d.item)) ??
         drops.find((d) => cut.tool === 'axe' && d.source && timberById.has(d.source)))
       : available
         ? drops[0]
-        : drops.find((d) => d.item.kind === 'bundle' && d.item.items.length <= room)
+        : drops.find(
+            (d) =>
+              d.item.kind === 'wolfHat' ||
+              (d.item.kind === 'bundle' && d.item.items.length <= room),
+          )
     if (drop) {
       const name =
         drop.source && drop.item.kind === 'bundle'
@@ -663,6 +691,7 @@ function nearbyTarget(
       cannon,
     }
   if (cut) return { kind: 'gather', pos: cut, label: harvestLabel(cut, s), patch: cut }
+  if (chop && !chop.blocked) return chop
   if (available && !p.on && !p.y) {
     // Stand clear of the jaws. A trap can be reached from where it was
     // placed, but can't be re-armed early by picking it up during reset.
@@ -754,6 +783,7 @@ function nearbyTarget(
   const pos = placement(p, s)
   if (pos && p.hand)
     return { kind: 'place', pos, label: 'Place ' + itemName(p.hand), blocked: pos.blocked }
+  if (chop && (!best || best.blocked)) return chop
   if (best) return best
   const drop = drops[0]
   if (drop && !p.on)
@@ -825,7 +855,7 @@ export function use(
   if (p.useAt && s.now - p.useAt < tune.pickDelay) return
   // E must never start a swing, even if a teammate just took the last
   // drop. Leave the next click or pickup available immediately.
-  if (site === undefined && q.patch?.tool) return
+  if (q.kind === 'carcass' || (site === undefined && q.patch?.tool)) return
   markUse(p, s.now, null)
   if (p.hand?.kind === 'handJam' && (q.kind === 'heal' || q.kind === 'eat')) {
     const recipient = q.elf ?? p
@@ -854,6 +884,21 @@ export function use(
   p.aim = bearing(p, q.pos)
   p.face = p.aim
   switch (q.kind) {
+    case 'crow': {
+      const bird = q.crow!
+      // Roost IDs repeat each morning. One award per bird per day.
+      s.crowns['crow:' + s.day + ':' + bird.id] = {
+        kind: 'crowHat',
+        by: p.id,
+        at: s.now,
+        x: bird.x,
+        z: bird.z,
+        yaw: p.aim,
+      }
+      s.corpses.splice(s.corpses.indexOf(bird), 1)
+      p.useCue = 'handle'
+      break
+    }
     case 'drink':
       p.drink = { id: q.fountain!.id, at: s.now, round: s.round }
       if (coordinator) settleDrink(s, p)
@@ -884,14 +929,23 @@ export function use(
     }
     case 'drop': {
       const drop = q.drop!
-      if (p.hand?.kind === 'bundle' && drop.item.kind === 'bundle') {
+      if (drop.item.kind === 'wolfHat') {
+        s.crowns[drop.item.id] = {
+          kind: 'wolfHat',
+          by: p.id,
+          at: s.now,
+          x: drop.x,
+          z: drop.z,
+          yaw: p.aim,
+        }
+      } else if (p.hand?.kind === 'bundle' && drop.item.kind === 'bundle') {
         p.hand.items.push(...drop.item.items)
       } else {
         if (!preparePickup(s, p)) return full
         p.hand = drop.item
       }
       s.dropped.splice(s.dropped.indexOf(drop), 1)
-      p.useCue = pickupCue(p.hand)
+      p.useCue = pickupCue(drop.item)
       break
     }
     case 'tree':

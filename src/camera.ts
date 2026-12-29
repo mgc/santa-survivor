@@ -8,7 +8,7 @@ import { clamp, diff, gap, type Vec } from './game/geometry.ts'
 import { cabin, deck, mill, nearby, spawn, wrap } from './game/yard.ts'
 import { timberById, timberTarget, logRise } from './game/timber.ts'
 import { elevation, onDeck } from './game/terrain.ts'
-import { isPlaceable, isToy } from './game/items.ts'
+import { isAnimalDrop, isPlaceable, isToy } from './game/items.ts'
 import { spawnYaw, type Elf } from './game/player.ts'
 import { LobbyFrame } from './lobby.ts'
 import type { World } from './game/world.ts'
@@ -71,7 +71,7 @@ export class Follow {
   private towing = 0
   private crosswise = 0
   private passing = 0
-  private logging = 0
+  private harvesting = 0
   private placing = 0
   private holdKit = 0
   orbit(yaw: number, pitch: number) {
@@ -101,7 +101,7 @@ export class Follow {
     this.counter = this.table = 0
     this.hauling = this.driving = this.crosswise = 0
     this.riding = this.towing = 0
-    this.passing = this.placing = this.holdKit = this.logging = 0
+    this.passing = this.placing = this.holdKit = this.harvesting = 0
   }
   resize(w: number, h: number) {
     this.camera.aspect = w / h
@@ -258,9 +258,6 @@ export class Follow {
     // Stay under the roof at the workbench. Kits deploy out on the snow.
     if (kit && !p.sled && !p.horse && !p.on && !onDeck(p.x, p.z)) this.holdKit = 0.39
     else this.holdKit = p.hand || p.sled || p.on || !p.hp ? 0 : Math.max(0, this.holdKit - dt)
-    const placing = this.holdKit > 0 && !view.active ? 1 : 0
-    this.placing += (placing - this.placing) * (1 - Math.exp(-dt * (placing ? 6.81 : 5.34)))
-    if (this.placing < 0.0001) this.placing = 0
     // At the short chute a front-on view hides the toy behind the cap.
     // Ease into a shoulder shot below the eaves, looking back towards
     // the interaction point. The input and the crosshair still aim there.
@@ -355,6 +352,7 @@ export class Follow {
     // At melee distance a pointed cap can hide a bite or raised arm.
     // Ease out to the same shoulder as a handoff before the first hit.
     // The mouse still controls yaw and the sweep keeps its original aim.
+    let harvesting = 0
     if (
       state &&
       (state.phase === 'working' ||
@@ -388,10 +386,33 @@ export class Follow {
         )
           shoulder(q, 2.4, 4.5)
       }
+      // Follow a fallen animal down to the snow and keep the pickups
+      // visible past the elf's hat and the weapon in the right hand.
+      if (!state.drill && !pass) {
+        for (const body of state.corpses)
+          if (
+            body.kind !== 'minion' &&
+            (body.kind !== 'crow' || state.now >= body.at + body.duration) &&
+            Math.hypot(body.x - p.x, body.z - p.z) < 4 &&
+            clear(p, body, undefined, state)
+          )
+            shoulder(body, 2.45, 4)
+        for (const d of state.dropped)
+          if (
+            Math.hypot(d.x - p.x, d.z - p.z) < 3.25 &&
+            isAnimalDrop(d.item) &&
+            clear(p, d, undefined, state)
+          )
+            shoulder(d, 1.95, 3.25)
+        harvesting = Math.abs(pass)
+      }
     }
+    // A pickup on the snow needs a little of the downward view used for traps.
+    const placing = view.active ? 0 : this.holdKit > 0 ? 1 : harvesting * 0.53
+    this.placing += (placing - this.placing) * (1 - Math.exp(-dt * (placing ? 6.81 : 5.34)))
+    if (this.placing < 0.0001) this.placing = 0
     // The pointed cap otherwise hides the wedge at normal axe range.
     // Ease over one shoulder while aiming, then follow the tipping crown.
-    let logging = 0
     // When the redwood tips towards the lens, ease round the stump so
     // both cutters and the landing stay visible past the falling trunk.
     if (state && carrying && isSaw(carrying) && carrying.stroke) {
@@ -418,9 +439,9 @@ export class Follow {
         const target = timberTarget(state, site, p, yaw, 3.54)
         if (target || state.now < fall.impact) shoulder(target ?? site, 2.28, 3.54)
       }
-      logging = Math.abs(pass)
+      harvesting = Math.abs(pass)
     }
-    this.logging += (logging - this.logging) * (1 - Math.exp(-dt * 5.12))
+    this.harvesting += (harvesting - this.harvesting) * (1 - Math.exp(-dt * 5.12))
     const closeFight = !!state?.enemies.some(
       (q) => q.kind !== 'santa' && q.hp && Math.hypot(q.x - p.x, q.z - p.z) < 5,
     )
@@ -438,7 +459,7 @@ export class Follow {
     const arc = MathUtils.lerp(
       -0.867 * this.table -
         0.607 * this.counter +
-        side * (closeFight ? 0.76 : 0.636 + 0.28 * this.logging),
+        side * (closeFight ? 0.76 : 0.636 + 0.28 * this.harvesting),
       -0.56,
       this.archery,
     )
@@ -463,7 +484,7 @@ export class Follow {
       dz = Math.cos(yaw + arc)
     // Lift with the pullback so the low sun and roofline stay in frame.
     const reach = MathUtils.lerp(
-      this.reach + pull - this.logging * 1.29,
+      this.reach + pull - this.harvesting * 1.29,
       4.85 - 1.15 * this.tension,
       this.archery,
     )

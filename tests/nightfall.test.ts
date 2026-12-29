@@ -55,22 +55,24 @@ test('the same dead pack stays out of targeting and persists through the vote un
   const a = spawnEnemy(s, 'wolf', { x: -2, z: 6 })
   const b = spawnEnemy(s, 'bear', { x: 0, z: 6 })
   const c = spawnEnemy(s, 'wolf', { x: 2, z: 6 })
-  const stream = new MotionStream(),
-    incoming = new MotionStream()
-  const remote = new Trial()
+  const stream = new MotionStream()
+  const remote = replica(t.game)
   const start = beforeStep(s)
   strike(s, c, 150, at, 2)
   blast(s, at)
   strike(s, b, 500, at)
   t.step()
   const diff = stream.frame(t.game, 'a', start)!
+  assert.equal(diff.falls, undefined)
+  const view = remote.sync()
   assert.deepEqual(
-    diff.falls?.map((q) => q.id),
-    [c.id, a.id, b.id],
+    view.corpses.map((q) => q.id),
+    [a.id, b.id, c.id],
   )
-  incoming.receive(remote.game, structuredClone(diff), 'a')
-  const view = remote.s
-  assert.deepEqual(view.corpses, s.corpses)
+  assert.deepEqual(
+    view.corpses,
+    s.corpses.toSorted((a, b) => a.id - b.id),
+  )
   assert.deepEqual(s.enemies, [])
   assert.deepEqual(shotTargets(s, t.a, 'shotgun'), [])
   assert(free(a, bodyRadius('wolf'), s))
@@ -80,14 +82,16 @@ test('the same dead pack stays out of targeting and persists through the vote un
   const before = structuredClone(view.corpses)
   t.game.join('c', s.now)
   t.ids.push('c')
-  assert.deepEqual(replica(t.game).join().corpses, [])
+  assert.deepEqual(remote.join().corpses, before)
   t.bell()
   t.reveal()
   assert.equal(s.phase, 'snowflake')
-  assert.deepEqual(s.corpses, before)
+  assert.deepEqual(remote.sync().corpses, before)
   t.unanimous()
   assert.equal(s.day, 2)
   assert.deepEqual(s.corpses, [])
+  assert.deepEqual(remote.sync().corpses, [])
+  assert.deepEqual(remote.join().corpses, [])
 })
 
 test('the final night retains wildlife in the siege and records guards but never a retreating Santa', () => {
@@ -112,6 +116,26 @@ test('the final night retains wildlife in the siege and records guards but never
   assert.deepEqual(t.s.corpses, [])
 })
 
+test('harvesting during a siege does not resend guards or restore a delayed wolf fall', () => {
+  const t = new Trial()
+  t.siege()
+  const { s } = t
+  const out = new MotionStream()
+  const guard = spawnEnemy(s, 'minion', { x: 1, z: 0 })
+  const wolf = spawnEnemy(s, 'wolf', { x: 4, z: 6 })
+  strike(s, guard, guard.hp, t.a)
+  strike(s, wolf, wolf.hp, t.a)
+  const before = beforeStep(s)
+  const spent = s.corpses.pop()!
+  const packet = out.frame(t.game, 'a', before)!
+  assert.equal(packet.falls, undefined)
+  new MotionStream().receive(t.game, { ...packet, falls: [spent] }, 'a')
+  assert.deepEqual(
+    s.corpses.map((v) => v.kind),
+    ['minion'],
+  )
+})
+
 test('an exceptionally long siege keeps a bounded list and only transmits each new fall', () => {
   const t = new Trial()
   t.siege()
@@ -121,6 +145,9 @@ test('an exceptionally long siege keeps a bounded list and only transmits each n
   const remote = new Trial()
   remote.siege()
   const view = remote.s
+  const wolf = spawnEnemy(s, 'wolf', { x: 4, z: 6 })
+  strike(s, wolf, wolf.hp, t.a)
+  view.corpses = structuredClone(s.corpses)
   for (let index = 0; index < tune.maxCorpses + 16; index++) {
     const before = beforeStep(s)
     const guard = spawnEnemy(s, 'minion', { x: 1, z: 0 })
@@ -132,5 +159,6 @@ test('an exceptionally long siege keeps a bounded list and only transmits each n
     incoming.receive(remote.game, structuredClone(patch), 'a')
   }
   assert.equal(view.corpses.length, tune.maxCorpses)
+  assert.equal(view.corpses[0].id, wolf.id)
   assert.deepEqual(view.corpses, s.corpses)
 })

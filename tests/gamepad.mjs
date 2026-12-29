@@ -3,6 +3,10 @@ import { assert, driver, shot, until, phase } from './driver.mjs'
 import { wood, mill, chest, oreVeins } from '../src/game/yard.ts'
 import { drawTime } from '../src/game/bow.ts'
 import { guardTime } from '../src/game/duel.ts'
+import { spawnEnemy } from '../src/game/combat.ts'
+import { strike } from '../src/game/damage.ts'
+import { forward } from '../src/game/geometry.ts'
+import { crownFor } from '../src/game/world.ts'
 
 // Only replace the device boundary. Exercise the built client, its animation
 // loop and the actual commands and snapshots on the other side of the worker.
@@ -349,6 +353,25 @@ async function campaign() {
     await text('.pad-status', 'Controller connected')
     await tap(1)
     await hidden('#modal')
+    const aim = forward(red.p.yaw)
+    t.pose(0, 4, 8, red.p.yaw)
+    t.change((s, [p]) => {
+      p.hand = { id: ++s.serial, kind: 'axe' }
+      const wolf = spawnEnemy(s, 'wolf', { x: p.x + 1.7 * aim.x, z: p.z + 1.7 * aim.z })
+      strike(s, wolf, wolf.hp, p)
+    })
+    await text('#prompt', 'Chop wolf carcass')
+    await text('#prompt kbd', 'RT')
+    await tap(7)
+    const hat = () => red.s.dropped.find((d) => d.item.kind === 'wolfHat')
+    await until(hat, 3500, 'RT harvests wolf')
+    t.pose(0, hat().x - aim.x, hat().z - aim.z, red.p.yaw)
+    await text('#prompt', 'Pick up Wolfskin hat')
+    await text('#prompt kbd', 'X')
+    await tap(2)
+    await until(() => crownFor(red.s, red.p)?.kind === 'wolfHat')
+    assert.equal(red.p.hand.kind, 'axe')
+    console.log('✓ RT chops the wolf and X equips its hat')
     t.advance(t.s.deadline - t.s.now)
     await phase(d.crew, 'tally')
     t.advance(t.s.deadline - t.s.now)
@@ -397,9 +420,15 @@ async function practice() {
     await tap(1)
     await page.waitForSelector('.duel-menu .gold[data-pad-focus]')
     await tap(4)
+    await page.waitForSelector('[data-kit=boneKnife][data-pad-focus]')
+    await tap(4)
     await page.waitForSelector('[data-kit=pickaxe][data-pad-focus]')
     await tap(0)
     await until(() => red.p.hand?.kind === 'pickaxe')
+    await tap(5)
+    await page.waitForSelector('[data-kit=boneKnife][data-pad-focus]')
+    await tap(0)
+    await until(() => red.p.hand?.kind === 'boneKnife')
     await tap(5)
     await page.waitForSelector('.duel-menu .gold[data-pad-focus]')
     await shot(red, 'practice')

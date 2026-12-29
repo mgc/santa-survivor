@@ -105,8 +105,10 @@ On Medium and Hard, listen for a howl at dusk and watch the east gate. Medium se
 * Follow each snowflake line from the center out. Start with **Walk faster** for four points, then spend two more to unlock the **Sled**. Craft it with three wood and one stick. For advanced toys, unlock **Pickaxe**, then **Mechanical toys**, then **Electronic toys**.
 * Follow the **Kitchen** pin on the map and press **E** at the wreath door. Walk toward the counter with **W** and press **E**. Use **Tab** at the counter if your hands are full. Press **E** on the rug or beside the door to leave. On days 1–4, press **E** beside the blue bed to finish the day early once the square is clear. On day 5 you can still cook until the bell. The cabin closes during Santa’s siege.
 * Hold a snack and press **E** when the prompt says **Eat**. A berry and an icicle make a **berry popsicle** that lets you **move 60% faster for 30 seconds**. A pinecone, four berries and a snowball make an **ice cream cone** for **double toy making and wrapping speed for 30 seconds**.
+* Face a fallen wolf or bear with an **axe** or **sword**. Click or press **C** once to chop the carcass, then **E** to pick up each item. Both yield one block of meat and one **bone**. At the Workbench, craft one bone into a **bone knife**. It fights just like the sharpened candy cane and needs no upgrade.
+* A wolf also leaves a **wolfskin hat**. Press **E** on the hat to wear it, or on a dead crow to wear a **fancy crow hat**. The elf who finishes a bear still [gets its crown](../evidence/bear-crown.mp4) immediately. Each hat replaces the last and stays on through dawn.
 * Cook one block of **wolf meat** into a **hotdog** for 60 seconds of high jumps. Press **Space** near a low pinecone branch, then **E** near the top of the jump to pick one on your own.
-* Land the finishing blow on a bear to [wear its crown for the rest of the game](../evidence/bear-crown.mp4). Take the **bear meat** to the kitchen or store it in the chest. Combine one block with one berry to make a **Bearrito**. It lets you carry **eight materials** for 60 seconds. When strength wears off, anything over four lands beside you.
+* Take the **bear meat** to the kitchen or store it in the chest. Combine one block with one berry to make a **Bearrito**. It lets you carry **eight materials** for 60 seconds. When strength wears off, anything over four lands beside you.
 * Mix one wisp and one berry for **Hand Jam**. Face an injured elf nearby and press **E** when you see their name to heal them. Turn away to eat it yourself. Each serving restores up to **50 HP**. You keep the jam at full health. Hold **E** to revive a downed elf first.
 * The **Workbench** is open from the start. Bring two sticks and one stone to make an **axe**, or turn **four sticks into one wood**. The bench uses your bundle first, then nearby elves’ bundles, then chest stock. You need enough for the whole batch. If your hands are free after crafting, you take the first item. Any other items land beside the bench.
 * Save two logs and one berry for the **train**. For the **pine bird**, carry two sticks and a pinecone to the mill. Have a friend lift you with **Q** so you can pick the cone with **E**, or shoot one down. Day three calls for another pine bird.
@@ -151,7 +153,7 @@ You can leave Num Lock on or off. Use the mouse as usual and the physical keypad
 | +, − | Slap, lift or lower a friend |
 | /, * | Push or ride a sled, repeat to leave |
 
-On the separate arrow keys, **←** attacks, **→** snatches, **↑** opens the map and **↓** toggles guidance. **C**, **M** and **J** also work. In combat practice, choose a weapon with **Num 1–8** and start with **Num Enter**. Movement and combat keys take over during the fight.
+On the separate arrow keys, **←** attacks, **→** snatches, **↑** opens the map and **↓** toggles guidance. **C**, **M** and **J** also work. In combat practice, choose a weapon with **Num 1–9** and start with **Num Enter**. Movement and combat keys take over during the fight.
 
 ### Standard keyboard and mouse
 
@@ -224,7 +226,7 @@ Snowballs are piled between the cabin and the west fence. Face the pile and pres
 
 An exclamation mark at the aim ring and an amber name tag warn when someone could take friendly fire. The grenade arcs toward the dashed circle and explodes on landing. Lead moving targets and leave room for friends to get clear. Cover can block a shot or bring a blast closer.
 
-From day three, two extra wolves roam at dusk. The chance of a bear at Timber Run doubles to 80% on days four and five. Some hunt in pairs. Watch the animals’ shoulders and jaws to anticipate a bite. A wounded elf leaves blood on the snow. A fallen elf can crawl and a friend can revive them to half health. If everyone falls, the run ends immediately in **Defeat**, even on day one. The camera settles on your fallen crew. Only points earned before this shift count. Defeated animals and guards fall where they die. You can walk over them until the next dawn or replay.
+From day three, two extra wolves roam at dusk. The chance of a bear at Timber Run doubles to 80% on days four and five. Some hunt in pairs. Watch the animals’ shoulders and jaws to anticipate a bite. A wounded elf leaves blood on the snow. A fallen elf can crawl and a friend can revive them to half health. If everyone falls, the run ends immediately in **Defeat**, even on day one. The camera settles on your fallen crew. Only points earned before this shift count. Defeated animals and guards fall where they die. You can walk over them. Any unharvested bodies disappear at dawn or on replay.
 
 Clear every obligation by the final cutoff to earn **Vacation**. Any remaining shortfall brings a siege. Watch the horns and feet. Dodge the arm sweep, jump as the raised boot comes down, and run out of the marked circle when Santa winds up a flaming lump of coal. A barricade can stop a throw. On Easy, each clean hit from Santa costs 30 HP. On Medium and Hard, one clean hit downs a healthy elf. Keep a rescuer clear of the blow. Drive Santa down to the marked retreat threshold for **Freedom**. Bring friends. A pair needs 60 shotgun hits between them, and each extra elf at dawn adds just ten hits. Six elves can drive him back with 100 hits in total. A fully drawn arrow does as much damage to Santa as one shotgun hit. Other weapons and defenses count toward the same goal. If everyone falls together in the fight, the crew suffers **Defeat**. All connected players can vote to start over together in the same room.
 
@@ -238,7 +240,7 @@ The design favors immediate local actions. Simultaneous hits and stock changes a
 
 ## Combat practice
 
-Open [combat practice on santa.horse](https://santa.horse/?practice). Play solo or press **I** to invite a friend. Click a tab or use **← / →** to choose the shared encounter. Choose your gear by clicking a button or pressing **1** Axe, **2** Sword, **3** Candy cane, **4** Mittens, **5** Bow, **6** Shotgun, **7** Grenade or **8** Pickaxe. **Enter** starts or retries the fight. **R** returns everyone to the menu, keeping each player's selection. A spent grenade leaves you in mittens until you retry.
+Open [combat practice on santa.horse](https://santa.horse/?practice). Play solo or press **I** to invite a friend. Click a tab or use **← / →** to choose the shared encounter. Choose your gear by clicking a button or pressing **1** Axe, **2** Sword, **3** Candy cane, **4** Mittens, **5** Bow, **6** Shotgun, **7** Grenade, **8** Pickaxe or **9** Bone knife. **Enter** starts or retries the fight. **R** returns everyone to the menu, keeping each player's selection. A spent grenade leaves you in mittens until you retry.
 
 | Encounter | What to watch for |
 | --- | --- |
@@ -248,7 +250,7 @@ Open [combat practice on santa.horse](https://santa.horse/?practice). Play solo 
 | Crows | Score three points at Timber Run. Shoot a crow with a bow or shotgun, or avoid a dive by dodging, jumping, turning or guarding. |
 | Santa | Deal 1,080 damage with 20 shotgun hits, 20 fully drawn arrows or a mix of attacks. Evade or parry his sweep, jump the stomp and run out of the coal mark. Practice isolates the boss. The campaign keeps the full siege and reinforcements. |
 
-Move with **WASD** and aim with the mouse. **Click** or press **C** to attack. Tap **F** to slap. A slightly early tap queues one follow-up against the same enemy. Mittens repeat every 540 ms and the candy cane every 420 ms. Damage sticks when you retreat. Slaps from two different players less than 520 ms apart interrupt wolves and tin guards. Spread out so you don't hit a friend. Hold **E** for 0.7 seconds beside a fallen teammate to revive them.
+Move with **WASD** and aim with the mouse. **Click** or press **C** to attack. Tap **F** to slap. A slightly early tap queues one follow-up against the same enemy. Mittens repeat every 540 ms. The candy cane and bone knife repeat every 420 ms. Damage sticks when you retreat. Slaps from two different players less than 520 ms apart interrupt wolves and tin guards. Spread out so you don't hit a friend. Hold **E** for 0.7 seconds beside a fallen teammate to revive them.
 
 Tap **Shift** to dodge along your movement direction or backward from rest. Face an attacker and **right-click** with an axe, pickaxe, sword or candy cane to block for 900 ms. The shield shows how much time is left. Block just before contact to parry, then strike while the target is exposed for bonus damage. See the [combat playtest notes](wolf-combat.md) for the timing and balance checks.
 
@@ -277,6 +279,8 @@ Run `pnpm preview:saw` for a [two-elf saw playtest](http://127.0.0.1:4278/). Inv
 Run `pnpm preview:redwoods` for the [Fen redwoods playtest](http://127.0.0.1:4280/). Invite a teammate before readying up. Both elves start at the handles of a crafted saw. Lift together and walk forward to the nearest redwood. Stop and alternate **A** and **D** together for ten strokes. After it lands, press **X** to set down the saw and **1** to equip the axe in your belt.
 
 Run `pnpm preview:horse` for a [Holly Hollow playtest](http://127.0.0.1:4268/). Choose **Start** and **Continue** for solo play, or use **Invite** before starting. The horse waits beside a parked sled on day 3. The first elf starts with a berry and the other elves get four logs each. Press **E** to tame the horse, then walk to the gap and press **E** to hitch. The regular campaign still starts on day 1.
+
+Run `pnpm preview:carcasses` for a [hunting playtest](http://127.0.0.1:4282/#carcasses). You start facing a fallen wolf with an axe in hand and a sword in slot 1. There’s a bear to the left, a dead crow to the right and a Workbench on the porch ahead. Open the shortcut again for a fresh room.
 
 Run `pnpm preview:kitchen` for a [kitchen playtest](http://127.0.0.1:4272/#kitchen). Start at the wreath door with empty hands. The chest has supplies for all five recipes, including wisps, pinecones, snowballs and both kinds of meat. Each visit to the shortcut creates a new room. Use [the lobby](http://127.0.0.1:4272/) to start with normal supplies. This preview uses the same Automerge relay as the main game. Forward just the website port and share the **Invite** link from inside the game.
 
@@ -344,7 +348,8 @@ Run `pnpm build` before these suites. They use Playwright Chromium, Xvfb, xauth 
 | `pnpm test:relocate` · `pnpm test:nightfall` | Both carriers move the same Split Crown barrel, test a chain reaction, preview the next order, see a hunting pair, watch enemies fall and check a late arrival and the next dawn |
 | `pnpm test:open-house` | Live Automerge peers reuse one link for five real shifts, including creator departure, late arrivals, an ending and replay |
 | `pnpm test:invite` | The same invite across six screens, a late vote, siege, replay, full-room retry and a real seat timeout |
-| `pnpm test:practice` | All eight kits, weapon impacts, grenade retries and two players switching encounters in the practice room |
+| `pnpm test:practice` | All nine kits, weapon impacts, grenade retries and two players switching encounters in the practice room |
+| `pnpm test:carcasses` | One elf hunts while the other harvests a wolf, equips both hats in turn, crafts a bone knife and uses it in combat. |
 | `pnpm test:krampus` | Two angles on a sweep, a jump over the stomp and a coal impact. The feedback test tries the dodge |
 | `pnpm test:feedback` · `pnpm test:stains` | Two views of the combat, barrel and sound cues, plus snow stains through graphics recovery, reconnect and dawn |
 | `pnpm test:powder` | Simultaneous fuses and explosions at full size on six clients. Add `BARREL_PAIR=1` to measure two on the same GPU |

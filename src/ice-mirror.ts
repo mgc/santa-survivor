@@ -199,6 +199,7 @@ function reflectedElf(avatar: ReturnType<typeof elf>, pass: T.Scene) {
       uniforms: {
         joints: { value: parts.map((p) => p.matrixWorld) },
         poses: { value: garments.map((g) => g.pose) },
+        clothCap: { value: true },
       },
       vertexShader:
         projection +
@@ -206,12 +207,13 @@ function reflectedElf(avatar: ReturnType<typeof elf>, pass: T.Scene) {
         `
       uniform mat4 joints[${parts.length}];
       uniform vec4 poses[2];
+      uniform bool clothCap;
       attribute vec4 dye;
       varying vec3 pigment;
       void main(){
         int j=int(dye.w);
         vec3 p=position;
-        if(j<2)p=drape(p,poses[j],j==0);
+        if(j==1||(j==0&&clothCap))p=drape(p,poses[j],j==0);
         gl_Position=mirror((joints[j]*vec4(p,1.)).xyz);
         pigment=dye.rgb/255.;
       }`,
@@ -226,7 +228,10 @@ function reflectedElf(avatar: ReturnType<typeof elf>, pass: T.Scene) {
   return (eye: T.Vector3) => {
     mesh.visible = root.visible && onMirror(eye, root.position)
     if (!mesh.visible) return
-    if (revision !== avatar.revision) {
+    if (revision !== avatar.revision || parts[0] !== avatar.hat) {
+      parts[0] = avatar.hat
+      mesh.material.uniforms.joints.value[0] = avatar.hat.matrixWorld
+      mesh.material.uniforms.clothCap.value = avatar.hat === garments[0].mesh
       mesh.geometry.dispose()
       mesh.geometry = reflectedGeometry(parts)
       revision = avatar.revision

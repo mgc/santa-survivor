@@ -520,6 +520,8 @@ export function guidance(
   if (!learning(s) && !requested) return
   // Do not ask an armed elf to stow their axe while a wolf is biting.
   if (fighting) return
+  if (p.hand?.kind === 'bone')
+    return { ...places.bench, tip: 'Craft a bone knife at the Workbench.' }
   if (isToy(p.hand) && p.hand.wrap)
     return { ...places.tree, tip: 'Put the present under the tree.' }
   if (!p.hand || isToy(p.hand)) {
