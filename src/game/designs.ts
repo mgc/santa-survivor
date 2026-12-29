@@ -91,7 +91,7 @@ export const designs: Record<Design, Plan> = {
     'Tools',
     'saw',
     3,
-    'Lift with a friend. Tap C together to cut redwoods above Wisp Fen or speed up wooden toys.',
+    'Lift with a friend. Alternate A/D together to cut redwoods or speed up wooden toys.',
     'axe',
   ),
   scissors: bench(
