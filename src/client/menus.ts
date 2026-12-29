@@ -601,20 +601,17 @@ function controls(s: World) {
     row('Shift', 'Dodge as you move, or hop back from rest') +
     row('E', 'Use, enter or eat. Hold to revive or free a friend.') +
     row('Tab', 'Open a station or change your wrapping paper') +
+    row('X', 'Close a menu or drop what you’re holding') +
     row('M', 'Map, orders and stock') +
     row('J', 'Toggle the next-step guide') +
     row('N', 'Toggle all sound') +
     row('K', 'Toggle music') +
     settings +
-    '<h3>Day one</h3><p class="small">Make an axe at the Workbench with 2 sticks and 1 stone. Chop oaks for logs or small trees for sticks. Turn 4 sticks into 1 wood at the bench. ' +
-    `Cook at the cabin. Eat with ${keyName('E')} or use the blue bed to end the day early.</p></section>` +
+    '<h3>Day one</h3><p class="small">Make an axe at the Workbench with 2 sticks and 1 stone. Chop oaks for logs or small trees for sticks. Trade 4 sticks for 1 wood. ' +
+    `Cook in the cabin. Eat with ${keyName('E')}. Sleep early in the blue bed.</p></section>` +
     '<section><h3>Together</h3>' +
     row('I', 'Copy the invite link at any time') +
-    row('X', 'Close a menu or drop what you’re holding') +
-    row(
-      numpad ? '1–3' : '1/2/3',
-      'Stow or equip gear. Picking up an item stows your gear or drops it if your belt is full.',
-    ) +
+    row(numpad ? '1–3' : '1/2/3', 'Stow or equip. A full belt drops your gear on pickup.') +
     row('F', 'Slap in pairs to interrupt wolves and guards') +
     row(
       'RMB',
@@ -644,11 +641,11 @@ function controls(s: World) {
     shiftDuration(s.days) / 60000 +
     ' minutes. With ' +
     duskTime(s) +
-    ' left, wisps appear at Wisp Fen. Pond and creek ice breaks after three steps, or six with snowshoes. Hold ' +
+    ' left, wisps appear at Wisp Fen. Thin ice breaks after 3 steps, or 6 with snowshoes. Hold ' +
     keyName('E') +
     ' for ' +
     tune.reviveHold / 1000 +
-    ' seconds to revive a friend or free them from a 10-second trap. If everyone falls, the game ends.</p></section>'
+    ' seconds to revive or free a friend. Clear the square at the bell. If everyone falls, the game ends.</p></section>'
   )
 }
 
