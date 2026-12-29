@@ -1106,7 +1106,7 @@ main:has(#lobby[aria-busy][hidden]) #loading {
   background: #ffe884;
   box-shadow: 0 0 8px 2px #ffbd41;
 }
-#dot.aim.archery.tracking {
+#dot.aim.tracking:not(.risk) {
   outline: 2px solid #7bffcb;
   outline-offset: 0.62rem;
   box-shadow: 0 0 0 0.83rem #10253680;

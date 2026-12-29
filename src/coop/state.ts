@@ -7,7 +7,7 @@ import type { Enemy, World } from '../game/world.ts'
 import type { Shift } from '../game/shift.ts'
 import { match, toysOutsideMill } from '../game/orders.ts'
 import { strike } from '../game/damage.ts'
-import { patches, stickTrees } from '../game/yard.ts'
+import { coneTargets, patches, stickTrees } from '../game/yard.ts'
 import { syncBarrels } from '../game/drops.ts'
 import { dismount, seatRiders, syncStacks } from '../game/hauling.ts'
 import { atRest, newHorse, seatHorse, type Horse } from '../game/horse.ts'
@@ -143,7 +143,8 @@ export type GameDoc = {
   coordinator: string
   world: Shared
   stock: Counts<World['stock']>
-  cuts?: { source: string; id: number; available: number }[]
+  // A hand-picked pinecone goes straight into a bundle and has no loose ID.
+  cuts?: { source: string; id?: number; available: number }[]
   enemies: Record<string, Creature>
   owners: Record<string, string>
   placed: Record<string, { x: number; z: number; yaw: number }>
@@ -299,6 +300,7 @@ export class Projection {
   private excessDrops: number[] = []
   private excessOutput: number[] = []
   private stock!: World['stock']
+  private remaining!: World['patches']
   private health!: Map<number, number>
   private jointKills = new Map<number, Enemy>()
   private owners!: Record<string, string>
@@ -306,6 +308,9 @@ export class Projection {
   remember(game: Shift, world = plain(shared(game.s)), encoded = '') {
     this.encoded = encoded
     this.previous = world
+    // Keep the resolved supply separate from the raw document counts
+    // that may still need to be repaired after two simultaneous shots.
+    this.remaining = world.patches
     this.stock = { ...game.s.stock }
     this.health = new Map(game.s.enemies.map((e) => [e.id, e.hp]))
     this.owners = holders(game.s)
@@ -398,14 +403,28 @@ export class Projection {
       })
       this.previous.crowns = next.crowns
     } else {
+      const picked = new Map<string, number>()
+      for (const { id } of coneTargets) {
+        const used = this.remaining[id] - next.patches[id]
+        if (used > 0) picked.set(id, used)
+      }
       for (const { source, item } of next.dropped) {
-        if (!source || this.previous.patches[source] === next.patches[source]) continue
+        if (!source || this.remaining[source] === next.patches[source]) continue
         if (this.previous.dropped.some((d) => d.item.id === item.id)) continue
-        const available = this.previous.patches[source] ?? stickTrees.get(source)!.capacity
+        const available = this.remaining[source] ?? stickTrees.get(source)!.capacity
+        if (picked.has(source)) picked.set(source, picked.get(source)! - 1)
         edits.push((doc) => {
           if (!doc.cuts) doc.cuts = []
           doc.cuts.push({ source, id: item.id, available })
         })
+      }
+      for (const [source, count] of picked) {
+        const available = this.remaining[source]
+        if (count > 0)
+          edits.push((doc) => {
+            if (!doc.cuts) doc.cuts = []
+            for (let i = 0; i < count; i++) doc.cuts.push({ source, available })
+          })
       }
     }
     // Remove contested final pieces before applying edits indexed against
@@ -589,9 +608,16 @@ export class Projection {
     // struck twice, every peer keeps the same drop, including late joiners.
     const counts: World['patches'] = {}
     const excess = new Set<number>()
-    for (const { source, id, available } of doc.cuts ?? []) {
-      const left = counts[source] ?? available
-      if (left > 0) counts[source] = left - 1
+    // A last cone already picked into a bundle takes precedence over a
+    // concurrent shot. All other loose pieces retain causal list order.
+    const cuts = doc.cuts ?? []
+    for (const { source, id, available } of cuts) {
+      counts[source] ??= available
+      if (id === undefined && counts[source] > 0) counts[source]--
+    }
+    for (const { source, id } of cuts) {
+      if (id === undefined) continue
+      if (counts[source] > 0) counts[source]--
       else excess.add(id)
     }
     s.patches = { ...w.patches, ...counts }

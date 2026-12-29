@@ -315,7 +315,7 @@ export function createHud(
     if (ribbon.classList.contains('opening') && ribbonLeft <= morningMs - guidanceMs) {
       ribbon.classList.remove('opening')
       if (s.day === 3 && s.orders.some((o) => o.kind === 'bird' && o.done < o.qty))
-        toast('Pinecones · Lift with Q or jump after a hotdog. Pick with E.')
+        toast('Pinecones · Lift with Q, jump after a hotdog or shoot them down.')
     }
   }
   function reset(time: number) {

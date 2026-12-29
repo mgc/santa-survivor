@@ -1,10 +1,11 @@
-import { flight, launch, trace, embedTime, maxFlight, type CrowTarget } from './bow.ts'
+import { flight, launch, trace, embedTime, maxFlight, type ShotTarget } from './bow.ts'
 import { crowFall, crowPosition } from './crow-flight.ts'
 import { shotgun, spread } from './shotgun.ts'
 import { melee, recovery, swings, windup, combatNear, type Melee } from './duel.ts'
 import { bearing, clamp, dist, forward, type Vec } from './geometry.ts'
 import { release } from './hauling.ts'
-import { blastOre } from './drops.ts'
+import { blastOre, shakeCone } from './drops.ts'
+import { coneTargets } from './yard.ts'
 import { landing, releaseHand, putBarrel } from './inventory.ts'
 import { clear, resolve } from './movement.ts'
 import { tune } from './rules.ts'
@@ -463,13 +464,16 @@ export function shotTargets(s: World, p: Elf, k: AttackItem) {
   const cfg = weaponStats[k]
   const ranged = k === 'shotgun'
   const friends = isToolWeapon(k) ? [] : online(s).filter((q) => q.id !== p.id)
-  const candidates: (Enemy | Elf | Barrel | CrowTarget)[] = [...s.enemies, ...friends, ...s.barrels]
-  // The shotgun spread follows a bird's height. Arrows use the 3D trace above.
-  if (ranged)
+  const candidates: ShotTarget[] = [...s.enemies, ...friends, ...s.barrels]
+  // The shotgun follows the height of birds and boughs. Each branch
+  // contributes one contact, regardless of the number of pellets.
+  if (ranged) {
+    for (const q of coneTargets) if (s.patches[q.id]) candidates.push(q)
     for (const c of s.crows) {
       const { x, y, z } = crowPosition(c, s.now)
       candidates.push({ id: c.id, crow: c, x, z, height: y })
     }
+  }
   const targets = candidates
     .filter((q) => {
       const r = 'kind' in q ? bodyRadius(q.kind) : 0.4
@@ -539,6 +543,8 @@ export function fire(s: World, p: Elf, k: AttackItem) {
   for (const q of targets) {
     if ('kind' in q) {
       strike(s, q, cfg.damage, p, push)
+    } else if ('cone' in q) {
+      shakeCone(s, q, p)
     } else if ('crow' in q) {
       s.crows = s.crows.filter((c) => c.id !== q.id)
       s.corpses.push({ ...crowFall(s, q.crow, p), by: p.id })
@@ -631,6 +637,9 @@ export function advanceArrows(s: World, times: Map<number, number>) {
       const base = q.kind === 'santa' ? weaponStats.shotgun.damage : weaponStats.bow.damage
       strike(s, q, Math.round(base * strength), source, a.power < 0.35 ? 0 : 1.85 * a.power ** 2)
       damage = hp - q.hp
+    } else if (q && 'cone' in q) {
+      shakeCone(s, q, source)
+      delete s.arrows[a.id]
     } else if (q && 'crow' in q) {
       s.crows = s.crows.filter((c) => c.id !== q.id)
       s.corpses.push({ ...crowFall(s, q.crow, source, at), by: a.owner })

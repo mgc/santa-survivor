@@ -2,6 +2,7 @@ import { cabinOffset, workshopOffset } from './outpost.ts'
 import { indoors } from './interior.ts'
 import { gap, type Vec, type Obstacle } from './geometry.ts'
 import type { Ingredient } from './items.ts'
+import { tune } from './rules.ts'
 import { bridge, pond, trailDistance, limits } from './terrain.ts'
 export {
   deck,
@@ -408,6 +409,20 @@ patches.push({
   x: coneSpruce.x + 1.86,
   z: coneSpruce.z - 2.08,
 })
+
+// The model hangs a cluster about half a metre across on either side
+// of the bough. Both ranged weapons aim at its centre above the terrain.
+export const boughHeight = (high: number) => high * tune.liftHeight + 1.314
+export const coneTargets = patches
+  .filter((p) => p.item === 'cone' && p.high)
+  .map((cone) => ({
+    x: cone.x,
+    z: cone.z,
+    id: cone.id,
+    height: boughHeight(cone.high!) + 0.25,
+    cone,
+  }))
+export type ConeTarget = (typeof coneTargets)[number]
 
 // Keep the actual trunk sizes and rotations in the valley layout. A worker
 // needs the same length as the standing mesh without loading any artwork.

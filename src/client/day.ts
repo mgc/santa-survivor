@@ -571,6 +571,12 @@ function prompt(s: World, p: Elf, q: Target, paper: Finish, now: number) {
     )
   }
   if (q.patch?.high && !p.on && q.blocked) {
+    if (t?.kind === 'bow' || t?.kind === 'shotgun')
+      return (
+        '<span>Pinecones<small>' +
+        (t.kind === 'bow' ? 'Aim up at the cluster and release' : 'Face the cluster and shoot') +
+        '</small></span>'
+      )
     const n = q.patch.high + 1
     if (n === 2 && p.jumpUntil > s.now) {
       if (p.y < tune.liftHeight)
@@ -1235,9 +1241,11 @@ export function dayView(camera: Camera, paper: { readonly current: Finish }) {
       : ''
     html(help, caution + directions(s, p, elapsed, muted, guiding, opponent, weapon, q, !!swing))
     cursor.classList.toggle('archery', !!arrow)
+    const cone = hits?.find((q) => 'cone' in q)
     cursor.classList.toggle(
       'tracking',
-      !!(impact?.target && 'crow' in impact.target && p.drawing?.crow === impact.target.id),
+      !!cone ||
+        !!(impact?.target && 'crow' in impact.target && p.drawing?.crow === impact.target.id),
     )
     if (arrow) {
       const power = flying?.power ?? draw(p, now)
@@ -1260,6 +1268,11 @@ export function dayView(camera: Camera, paper: { readonly current: Finish }) {
         (f) => f.kind === 'arrowHit' && f.victimId === p.id && f.damage && now - f.at < 480,
       )
       cursor.dataset.damage = strike ? '−' + strike.damage : ''
+    } else if (cone) {
+      const pt = project(cone, cone.height)
+      cursor.style.left = pt.x + 'px'
+      cursor.style.top = pt.y + 'px'
+      cursor.dataset.damage = ''
     } else {
       cursor.style.left = cursor.style.top = ''
       cursor.dataset.damage = ''

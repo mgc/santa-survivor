@@ -19,6 +19,7 @@ case "$suite" in
   fountain) runner=tests/fountain.mjs ;;
   recorder) runner=tests/recorder.mjs ;;
   horse) runner=tests/horse.mjs ;;
+  quality) runner=tests/quality.mjs ;;
   gamepad) runner=tests/gamepad.mjs ;;
 esac
 export EVIDENCE_DIR="${EVIDENCE_DIR:-.work/evidence/$suite}"

@@ -104,6 +104,9 @@ function stackSize(s: World, p: Elf) {
   return count
 }
 function boughTip(s: World, p: Elf, size: number, need: number, crew: number) {
+  if (p.hand?.kind === 'bow')
+    return 'Aim at the pinecones and release. Pick up each fallen cone with E.'
+  if (p.hand?.kind === 'shotgun') return 'Shoot the pinecones at close range. Pick them up with E.'
   const jumping = size === 1 && need === 2 && p.jumpUntil > s.now
   if (!jumping && crew < need)
     return need === 2
@@ -149,6 +152,7 @@ export function destination(
   const label = title[0].toUpperCase() + title.slice(1)
   const size = k === 'cone' ? stackSize(s, p) : 1
   const crew = k === 'cone' ? online(s).length : 0
+  const shoot = p.hand?.kind === 'bow' || p.hand?.kind === 'shotgun'
   let best = Infinity,
     result: Guide | undefined
   for (const source of patches) {
@@ -156,7 +160,7 @@ export function destination(
     if (!site || site.item !== k || !s.patches[site.id] || (branch && site.id !== branch)) continue
     const inconvenient = preferTool ? !site.tool : site.tool && site.tool !== p.hand?.kind
     const n = (site.high ?? 0) + 1
-    const heightPenalty = site.high ? (n > crew ? 2000 : 0) + 200 * Math.abs(size - n) : 0
+    const heightPenalty = site.high && !shoot ? (n > crew ? 2000 : 0) + 200 * Math.abs(size - n) : 0
     const score = dist(p, site) + (inconvenient ? 60 : 0) + heightPenalty
     if (score < best) {
       const need = site.high
@@ -170,11 +174,13 @@ export function destination(
           k,
           branch
             ? branches[branch]
-            : site.high === 1 && size === 1 && p.jumpUntil > s.now
-              ? 'Pinecone · High jump'
-              : site.high
-                ? label + ' · ' + n + ' elves'
-                : label,
+            : site.high && shoot
+              ? 'Pinecones · Shoot down'
+              : site.high === 1 && size === 1 && p.jumpUntil > s.now
+                ? 'Pinecone · High jump'
+                : site.high
+                  ? label + ' · ' + n + ' elves'
+                  : label,
           need,
         ),
         tool: site.tool,

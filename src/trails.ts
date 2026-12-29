@@ -1,7 +1,6 @@
 import * as T from 'three'
 import { forestStage, timberModels } from './timber-view.ts'
 import { timberTarget } from './game/timber.ts'
-import { tune } from './game/rules.ts'
 import { carvedStone, waterLight } from './water-light.ts'
 import { brokenIce } from './broken-ice.ts'
 import { batchStock } from './stock.ts'
@@ -13,6 +12,7 @@ import { alpine } from './alpine.ts'
 import { creek, creekRocks, elevation, trailDistance, routes, limits } from './game/terrain.ts'
 import {
   arch,
+  boughHeight,
   birches,
   birchTrees,
   stands,
@@ -1033,7 +1033,7 @@ export function resources(scene: T.Scene, m: Models) {
           : p.item === 'ice'
             ? 'GroundIce'
             : 'Cones'
-    const bough = p.high ? p.high * tune.liftHeight + 1.314 : 0
+    const bough = p.high ? boughHeight(p.high) : 0
     const ground = p.high ? y + bough : snowHeight(p.x, p.z) - (p.item === 'stone' ? 0.004 : 0.026)
     if (p.trunk) {
       const yaw = Math.atan2(p.x - p.trunk.x, p.z - p.trunk.z)
