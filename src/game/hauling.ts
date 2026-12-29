@@ -1,5 +1,5 @@
 import { angle, bearing, clamp, diff, dist, forward, type Vec } from './geometry.ts'
-import { attached } from './cannon-body.ts'
+import { loadFor } from './cannon-body.ts'
 import { leaveHorse } from './horse.ts'
 import { near, free, clear, resolve, speed } from './movement.ts'
 import { trapped, type Control, type Elf } from './player.ts'
@@ -100,7 +100,7 @@ export function lift(s: World, p: Elf) {
     p,
     (e) =>
       !e.sled &&
-      !attached(s.cannon, e.id) &&
+      !loadFor(s, e.id) &&
       e.hp > 0 &&
       !e.on &&
       !e.slip &&

@@ -1,5 +1,5 @@
 import { MathUtils } from 'three'
-import { attached, seatCrew, type Mount } from '../game/cannon-body.ts'
+import { loadFor, seatCrew, type Load, type Mount } from '../game/cannon-body.ts'
 import { diff, dist } from '../game/geometry.ts'
 import { dodging } from '../game/duel.ts'
 import { driver } from '../game/hauling.ts'
@@ -39,7 +39,7 @@ export class Prediction {
   private world?: World
   private now = 0
   private runnerLag = 0
-  private load?: Mount
+  private loads = new Map<number, Mount & { revision: number }>()
   private horse?: Mount
   private people: Elf[] = []
   constructor(me: Elf) {
@@ -47,7 +47,7 @@ export class Prediction {
   }
 
   sent(input: Input) {
-    if (this.local.sled || this.local.horse || attached(this.world?.cannon, this.local.id)) return
+    if (this.local.sled || this.local.horse || loadFor(this.world, this.local.id)) return
     this.pending.push(input)
     if (this.pending.length > 18) this.pending.shift()
   }
@@ -57,7 +57,7 @@ export class Prediction {
     this.pending.length = 0
     this.remotes.clear()
     this.people = []
-    this.load = undefined
+    this.loads.clear()
     this.horse = undefined
     this.world = undefined
   }
@@ -65,7 +65,10 @@ export class Prediction {
   reconcile(me: Elf, s: World) {
     const fresh = !this.world || this.world.round !== s.round
     this.world = s
-    if (fresh) this.load = this.horse = undefined
+    if (fresh) {
+      this.loads.clear()
+      this.horse = undefined
+    }
     this.now = s.now
     const others = Object.values(s.players).filter((p) => p.connected && p.id !== me.id)
     for (const id of this.remotes.keys()) if (!s.players[id]?.connected) this.remotes.delete(id)
@@ -80,7 +83,7 @@ export class Prediction {
       this.runnerLag =
         fresh || changedSupport(local, me) ? tick : Math.min(2 * tick, this.runnerLag + tick)
     }
-    if (me.sled || me.horse || me.on || attached(s.cannon, me.id)) {
+    if (me.sled || me.horse || me.on || loadFor(s, me.id)) {
       // Receive inventory and seating immediately. Move with the carrier
       // at render frequency below, so a fast descent never catches up in jumps.
       smooth(local, me, fresh ? 1 : 0)
@@ -112,8 +115,16 @@ export class Prediction {
     if (this.world !== s) return s
     if (this.horse && s.horse)
       s = { ...s, horse: { ...s.horse, motion: { ...s.horse.motion, ...this.horse } } }
-    if (this.load && s.cannon)
-      s = { ...s, cannon: { ...s.cannon, motion: { ...s.cannon.motion, ...this.load } } }
+    if (this.loads.size) {
+      const pose = <T extends Load>(c: T, key: number) => {
+        const v = this.loads.get(key)
+        if (!v || v.revision !== c.revision) return c
+        return { ...c, motion: { ...c.motion, x: v.x, z: v.z, yaw: v.yaw } }
+      }
+      const saws = { ...s.saws }
+      for (const key in saws) saws[key] = pose(saws[key], saws[key].id)
+      s = { ...s, saws, cannon: s.cannon && pose(s.cannon, 0) }
+    }
     const id = this.local.sled
     if (!id || !live(s)) return s
     const v = s.sleds.find((q) => q.id === id)
@@ -137,7 +148,7 @@ export class Prediction {
     this.runnerLag = Math.max(0, this.runnerLag - dt)
     const walking = 1 - Math.exp(-dt * 19)
     const riding = 1 - Math.exp(-dt * 26) // Same rate as the runners in goods.ts.
-    if (local.sled || local.horse || local.on || attached(s.cannon, local.id)) {
+    if (local.sled || local.horse || local.on || loadFor(s, local.id)) {
       smooth(local, s.players[local.id], local.sled ? riding : walking)
     }
     if (live(s)) {
@@ -151,19 +162,28 @@ export class Prediction {
     }
     // One interpolated frame drives the bed, rope pivots, boots and camera.
     // Never smooth two ends of a rigid load independently on a sharp turn.
-    const c = s.cannon
-    if (c && Object.keys(c.grips).length) {
+    const carry = (id: number, c: Load | null) => {
+      if (!c || !Object.keys(c.grips).length) {
+        this.loads.delete(id)
+        return
+      }
       const m = c.motion
-      const prev = this.load ?? m
+      const last = this.loads.get(id)
+      const prev = last?.revision === c.revision ? last : m
       const f = dist(m, prev) > 2 ? 1 : walking
-      this.load = {
+      this.loads.set(id, {
+        revision: c.revision,
         x: MathUtils.lerp(prev.x, m.x, f),
         z: MathUtils.lerp(prev.z, m.z, f),
         yaw: prev.yaw + diff(m.yaw, prev.yaw) * f,
-      }
+      })
+    }
+    carry(0, s.cannon)
+    for (const key in s.saws) carry(s.saws[key].id, s.saws[key])
+    if (this.loads.size) {
       const view = this.drivingView(s)
       seatCrew({ ...view, players: Object.fromEntries(this.people.map((p) => [p.id, p])) })
-    } else this.load = undefined
+    }
     if (s.horse) {
       const m = s.horse.motion
       const prev = this.horse ?? m

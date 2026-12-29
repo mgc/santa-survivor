@@ -17,13 +17,14 @@ import {
 import { canChop, chopTimber } from './felling.ts'
 import { pullOut } from './ice-rescue.ts'
 import { freezing, occupiedHole } from './ice.ts'
-import { timberTarget, timberById } from './timber.ts'
+import { isRedwood, timberTarget, timberById } from './timber.ts'
 import { bearing, dist, type Vec } from './geometry.ts'
 import { canStow, gearNames, isFood, isToy, itemName, ingredients } from './items.ts'
 import { above, cargoSize, nearestSled } from './hauling.ts'
 import { horseTarget, requestHorse } from './horse.ts'
-import { attached } from './cannon-body.ts'
+import { attached, carriedSaw, loadFor, type Saw } from './cannon-body.ts'
 import { cannonTarget, requestCannon } from './cannon.ts'
+import { requestSaw, sawTarget } from './saw.ts'
 import { hasBench } from './designs.ts'
 import { aiming, clear, near, free } from './movement.ts'
 import { hurry, collectFold, emerging, fold, takeToy } from './machine.ts'
@@ -72,6 +73,7 @@ export type Target = {
     | 'place'
     | 'barrel'
     | 'cannon'
+    | 'saw'
     | 'horse'
   action?: 'tame' | 'ride' | 'dismount'
   pos: Vec
@@ -84,6 +86,7 @@ export type Target = {
   drop?: Drop
   barrel?: Barrel
   cannon?: ReturnType<typeof cannonTarget>
+  saw?: Saw
   sled?: Sled
   elf?: Elf
 }
@@ -94,7 +97,7 @@ const aimScore = (p: Elf, v: Vec) => dist(p, v) - 0.9 * Math.cos(bearing(p, v) -
 const dropScore = (p: Elf, v: Drop) => (dist(p, v) < tune.radius ? 0.66 : aimScore(p, v))
 
 export function stationAt(p: Elf, s: World) {
-  if (attached(s.cannon, p.id)) return
+  if (loadFor(s, p.id)) return
   if (!live(s) || !p.hp || p.slip || trapped(p, s.now) || p.sled || p.horse || p.on || above(s, p))
     return
   if (indoors(p)) return atCounter(p) ? 'kitchen' : undefined
@@ -142,6 +145,7 @@ function atStation(p: Elf, s: World, k: Station): Target {
 
 export function harvestLabel(a: Patch, s?: World) {
   const timber = s?.timber[a.id]
+  if (isRedwood(a)) return timber?.fall ? 'Chop redwood log' : 'Fen redwood'
   if (timber) return timber.fall ? 'Chop fallen log' : 'Fell tree'
   if (a.tool && a.item === 'stick') return 'Chop sticks'
   if (a.tool) return a.tool === 'axe' ? 'Chop wood' : 'Mine ore'
@@ -207,6 +211,7 @@ function harvestBlock(s: World, p: Elf, patch: Patch) {
         ? 'Lift a friend to reach this'
         : 'Stack ' + (patch.high + 1) + ' elves to reach this'
   }
+  if (patch.tool === 'saw') return 'Two elves with a two-handled saw required'
   if (p.hand?.kind === 'bundle') {
     if (p.hand.items.length >= capacity(p, s.now)) return 'Hands full · unload at chest or sled'
     if (patch.tool) return 'Unload your bundle before equipping the ' + patch.tool
@@ -397,6 +402,8 @@ export function target(p: Elf, s: World): Target | undefined {
     return
   if (p.knock && s.now < p.knock.at + tune.knockTime) return
   if (p.horse) return horseTarget(s, p)
+  const saw = carriedSaw(s, p.id)
+  if (saw) return { kind: 'saw', label: 'Release saw', pos: saw.motion, saw }
   const cannon = cannonTarget(s, p)
   if (cannon && attached(s.cannon, p.id)) {
     return { kind: 'cannon', label: 'Release', pos: s.cannon!.motion, cannon }
@@ -473,7 +480,11 @@ function nearbyTarget(
     })
     .sort((a, b) => (inside ? dist(p, a) - dist(p, b) : dropScore(p, a) - dropScore(p, b)))
   const cut = inside ? undefined : aimedSite(s, p)
-  if (drops.length && !p.on) {
+  const grip = !inside && sawTarget(s, p)
+  // A crew standing on the two handles can lift again even when the
+  // last stroke scattered loose wood all around the saw.
+  const onHandle = grip && !grip.blocked && dist(p, grip.spot) < 0.6
+  if (drops.length && !p.on && !onHandle) {
     // A bundle set down beside a trunk must not displace the axe prompt.
     // Fallen logs can cross other trees. E still collects loose pieces
     // while C cuts the trunk under the crosshair.
@@ -507,6 +518,14 @@ function nearbyTarget(
   )
     return { kind: 'recorder', pos: bedside, label: 'Pick up Recorder' }
   if (sleep) return sleep
+  if (grip && (!grip.blocked || (!cut && !stationAt(p, s) && !v)))
+    return {
+      kind: 'saw',
+      label: 'Lift two-handled saw',
+      pos: grip.spot,
+      saw: grip.saw,
+      blocked: grip.blocked,
+    }
   if (cannon && !p.hand)
     return {
       kind: 'cannon',
@@ -591,6 +610,7 @@ export function toolSite(p: Elf, q?: Target) {
   const patch = q?.cut ?? q?.patch
   if (
     patch?.tool &&
+    patch.tool !== 'saw' &&
     !q?.blocked &&
     patch.tool === p.hand?.kind &&
     Math.cos(bearing(p, patch) - p.yaw) >= Math.cos(tune.toolArc)
@@ -607,6 +627,7 @@ export function use(p: Elf, s: World, site?: string, paper?: string, coordinator
   }
   if (!q || q.blocked || q.menu) return q?.blocked
   if (q.kind === 'horse' && q.action) return requestHorse(s, p, q.action, coordinator)
+  if (q.saw) return requestSaw(s, q.saw, p, attached(q.saw, p.id) ? 'leave' : 'grab', coordinator)
   if (q.kind === 'cannon')
     return requestCannon(
       s,

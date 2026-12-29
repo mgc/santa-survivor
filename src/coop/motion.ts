@@ -1,5 +1,5 @@
 import { driver, seatRiders } from '../game/hauling.ts'
-import { attached, seatCrew, type CannonMotion } from '../game/cannon-body.ts'
+import { isSaw, loadFor, seatLoad, type LoadMotion } from '../game/cannon-body.ts'
 import { seatHorse, type HorseMotion } from '../game/horse.ts'
 import { icePose } from '../game/ice.ts'
 import { trapped, type Elf } from '../game/player.ts'
@@ -15,6 +15,7 @@ function runner({ id, x, z, vx, vz, yaw, turnRate, gliding }: Sled) {
 type Runner = ReturnType<typeof runner>
 function pose(p: Elf, s: World, sled?: Sled) {
   const now = s.now
+  const load = loadFor(s, p.id)
   const {
     x,
     y,
@@ -43,7 +44,7 @@ function pose(p: Elf, s: World, sled?: Sled) {
   } = p
   return {
     // Every peer derives the passengers from the same runner transform.
-    ...((p.sled && !p.pushing) || p.horse || attached(s.cannon, p.id)
+    ...((p.sled && !p.pushing) || p.horse || load
       ? {}
       : {
           x: cm(x),
@@ -55,13 +56,14 @@ function pose(p: Elf, s: World, sled?: Sled) {
           face,
         }),
     knockId: p.knock?.id,
-    support: attached(s.cannon, p.id) ? s.cannon!.revision : undefined,
+    support: load?.revision,
+    saw: load && isSaw(load) ? load.id : undefined,
     saddle: p.horse ? s.horse?.revision : undefined,
     iceAt: icePose(s, p)?.at,
     trapUntil: p.trap?.until,
     revive: p.revive,
     slip: p.slip ?? undefined,
-    iceSteps: p.iceSteps && !attached(s.cannon, p.id) ? cm(p.iceSteps) : undefined,
+    iceSteps: p.iceSteps && !load ? cm(p.iceSteps) : undefined,
     yaw,
     aim,
     melee,
@@ -106,8 +108,9 @@ export type Motion = {
   tick: number
   time?: number
   pose?: ReturnType<typeof pose>
-  pull?: { revision: number; x: number; z: number }
-  load?: { revision: number; motion: CannonMotion }
+  pull?: { revision: number; x: number; z: number; saw?: number }
+  load?: { revision: number; motion: LoadMotion }
+  saws?: { id: number; revision: number; motion: LoadMotion }[]
   reins?: { revision: number; x: number; z: number; yaw: number }
   horse?: { revision: number; motion: HorseMotion }
   enemies?: ReturnType<typeof enemyPose>[]
@@ -133,7 +136,7 @@ export class MotionStream {
   // A pose can race the Automerge change that introduces its entity.
   private early = new Map<number, ReturnType<typeof enemyPose>>()
   private earlyDrivers = new Map<string, { round: number; expires: number; pose: Runner }>()
-  private earlyLoad?: { round: number; load: NonNullable<Motion['load']> }
+  private earlyLoads = new Map<number, { round: number; load: NonNullable<Motion['load']> }>()
   private nextPull = 0
   private nextReins = 0
   private earlyHorse?: { round: number; horse: NonNullable<Motion['horse']> }
@@ -155,14 +158,14 @@ export class MotionStream {
         this.earlyHorse = undefined
       }
     }
-    if (this.earlyLoad) {
-      const { round, load } = this.earlyLoad
-      if (round !== s.round || !s.cannon || load.revision <= s.cannon.revision) {
-        if (round === s.round && load.revision === s.cannon?.revision) {
-          s.cannon.motion = load.motion
-          seatCrew(s)
+    for (const [id, { round, load }] of this.earlyLoads) {
+      const c = id ? s.saws[id] : s.cannon
+      if (round !== s.round || (c && load.revision <= c.revision)) {
+        if (round === s.round && load.revision === c?.revision) {
+          c.motion = load.motion
+          seatLoad(s, c)
         }
-        this.earlyLoad = undefined
+        this.earlyLoads.delete(id)
       }
     }
     for (const [id, { round, expires, pose }] of this.earlyDrivers) {
@@ -220,9 +223,15 @@ export class MotionStream {
       }
     }
     const c = s.cannon
-    if (c && !game.coordinator && attached(c, id)) {
+    const carried = loadFor(s, id)
+    if (carried && !game.coordinator) {
       const pad = game.pads.get(id)!
-      const pull = { revision: c.revision, x: pad.x, z: pad.z }
+      const pull = {
+        revision: carried.revision,
+        x: pad.x,
+        z: pad.z,
+        ...(isSaw(carried) && { saw: carried.id }),
+      }
       // Refresh held controls before the input timeout, including a lost stop.
       if (changed('pull', pull) || s.now >= this.nextPull) {
         m.pull = pull
@@ -233,6 +242,12 @@ export class MotionStream {
       if (c && Object.keys(c.grips).length) {
         const load = { revision: c.revision, motion: c.motion }
         if (changed('load', load)) m.load = load
+      }
+      for (const key in s.saws) {
+        const { id, revision, grips, motion } = s.saws[key]
+        if (!Object.keys(grips).length) continue
+        const saw = { id, revision, motion }
+        if (changed('saw' + key, saw)) (m.saws ??= []).push(saw)
       }
       if (full) {
         m.time = s.now
@@ -302,27 +317,37 @@ export class MotionStream {
       if (pad && [x, z, yaw].every(Number.isFinite) && Math.hypot(x, z) <= 1.415)
         Object.assign(pad, { x, z, yaw, at: s.now })
     }
-    const c = s.cannon
-    if (m.id === leader && m.load && c) {
-      if (m.load.revision === c.revision) {
-        c.motion = m.load.motion
-        seatCrew(s)
-      } else if (m.load.revision > c.revision) this.earlyLoad = { round: s.round, load: m.load }
+    if (m.id === leader) {
+      const receiveLoad = (id: number, load: NonNullable<Motion['load']>) => {
+        const c = id ? s.saws[id] : s.cannon
+        if (c && load.revision === c.revision) {
+          c.motion = load.motion
+          seatLoad(s, c)
+          this.earlyLoads.delete(id)
+        } else if (!c || load.revision > c.revision)
+          this.earlyLoads.set(id, { round: s.round, load })
+      }
+      if (m.load) receiveLoad(0, m.load)
+      for (const saw of m.saws ?? []) receiveLoad(saw.id, saw)
     }
-    if (game.coordinator && c && m.pull?.revision === c.revision && attached(c, m.id)) {
+    const c = loadFor(s, m.id)
+    const sawId = c && isSaw(c) ? c.id : undefined
+    if (game.coordinator && c && m.pull?.revision === c.revision && m.pull.saw === sawId) {
       const pad = game.pads.get(m.id)
       const { x, z } = m.pull
       if (pad && [x, z].every(Number.isFinite)) Object.assign(pad, { x, z, at: s.now })
     }
     if (
       m.pose &&
-      m.pose.support === (attached(c, m.id) ? c!.revision : undefined) &&
+      m.pose.support === c?.revision &&
+      m.pose.saw === sawId &&
       m.pose.saddle === (p.horse ? h?.revision : undefined) &&
       m.pose.knockId === p.knock?.id &&
       m.pose.trapUntil === p.trap?.until &&
       m.pose.iceAt === icePose(s, p)?.at
     ) {
-      const { driving, knockId, trapUntil, iceAt, slip, iceSteps, support, saddle, ...v } = m.pose
+      const { driving, knockId, trapUntil, iceAt, slip, iceSteps, support, saw, saddle, ...v } =
+        m.pose
       Object.assign(p, v)
       // A pose can arrive after the reliable knockout, lift or boarding.
       // An ordinary walking pose also clears the last slip on this peer.

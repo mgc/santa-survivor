@@ -1,6 +1,7 @@
 import { indoors } from './game/interior.ts'
 import { drawTime } from './game/bow.ts'
 import * as T from 'three'
+import { loadFor } from './game/cannon-body.ts'
 import { clamp, dist, type Vec } from './game/geometry.ts'
 import { playingRecorder, type Elf } from './game/player.ts'
 import type { Melee } from './game/duel.ts'
@@ -342,7 +343,7 @@ export function effects(s: T.Scene) {
         for (const p of people) {
           const vol = close(p),
             y = elevation(p.x, p.z) + p.y
-          const load = state.cannon
+          const load = loadFor(state, p.id)
           const grip = load?.grips[p.id]
           if (load && grip && dist(p, me) < 18) {
             const strain = load.motion.tension

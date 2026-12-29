@@ -14,7 +14,7 @@ export type Shot = {
   pitch: number
   impact?: Vec & { y: number; at: number }
 }
-export type CannonMotion = Mount & {
+export type LoadMotion = Mount & {
   vx: number
   vz: number
   spin: number
@@ -33,7 +33,7 @@ export type Order = {
   at: number
   action: 'grab' | 'leave' | 'lower' | 'fire'
 }
-export type Cannon = {
+type Body = {
   parked: Mount
   // Each time the support changes, ignore poses from the previous rig.
   revision: number
@@ -41,11 +41,27 @@ export type Cannon = {
   liftedAt: number | null
   landing: ({ at: number; crew: string[] } & Drop) | null
   slipped: boolean
+  motion: LoadMotion // ephemeral, omitted from the document
+}
+export type Cannon = Body & {
   requests: Record<string, Order>
   readyAt: number
   shot: Shot | null
-  motion: CannonMotion // ephemeral, omitted from the document
 }
+export type SawOrder = Omit<Order, 'action'> & {
+  action: 'grab' | 'leave' | 'lower' | 'stroke'
+  revision: number
+  site?: string
+}
+export type Saw = Body & {
+  id: number
+  requests: Record<string, SawOrder>
+  waiting: { by: string; site: string; at: number } | null
+  // While embedded in a redwood, lowering withdraws to the nearer edge.
+  stroke: { site: string; at: number; count: number; release?: Mount } | null
+}
+export type Load = Cannon | Saw
+export const isSaw = (c: Load): c is Saw => 'id' in c
 export const cannonSite: Mount = { x: 42, z: -50.5, yaw: 2.47 }
 export const liftWindow = 1000
 export const reloadMs = 60_000
@@ -55,7 +71,7 @@ export const muzzleLength = 2.02
 export const boreHeight = 1.69
 export const borePitch = 0.042
 export const ropeSpacing = 1.22
-export const resting = (at: Mount): CannonMotion => ({
+export const resting = (at: Mount): LoadMotion => ({
   ...at,
   vx: 0,
   vz: 0,
@@ -64,7 +80,7 @@ export const resting = (at: Mount): CannonMotion => ({
   blocked: false,
   pulls: {},
 })
-export function newCannon(parked: Mount = cannonSite): Cannon {
+function newBody(parked: Mount): Body {
   return {
     parked: { ...parked },
     revision: 0,
@@ -72,14 +88,23 @@ export function newCannon(parked: Mount = cannonSite): Cannon {
     liftedAt: null,
     landing: null,
     slipped: false,
-    requests: {},
-    readyAt: 0,
-    shot: null,
     motion: resting(parked),
   }
 }
-export function attached(c: Cannon | null | undefined, id: string) {
+export function newCannon(parked: Mount = cannonSite): Cannon {
+  return { ...newBody(parked), requests: {}, readyAt: 0, shot: null }
+}
+export function newSaw(id: number, parked: Mount): Saw {
+  return { ...newBody(parked), id, requests: {}, waiting: null, stroke: null }
+}
+export function attached(c: Load | null | undefined, id: string) {
   return !!c?.grips[id]
+}
+export function carriedSaw(s: World, id: string) {
+  for (const k in s.saws) if (attached(s.saws[k], id)) return s.saws[k]
+}
+export function loadFor(s: World | undefined, id: string) {
+  if (s) return s.cannon?.grips[id] ? s.cannon : carriedSaw(s, id)
 }
 export function offset(m: Mount, across: number, ahead: number) {
   const f = forward(m.yaw)
@@ -87,6 +112,8 @@ export function offset(m: Mount, across: number, ahead: number) {
 }
 export const ropeSide = (slot: number) => (slot < 3 ? -1 : 1)
 export const ropeAlong = (slot: number) => (1 - (slot % 3)) * ropeSpacing
+// A crosscut saw uses just the two facing middle stations on the rig.
+export const sawSlots = [1, 4] as const
 export const breech = (m: Mount) => offset(m, 0, -halfLength - 0.54)
 export function station(m: Mount, slot: number, pull?: Vec) {
   const side = ropeSide(slot)
@@ -147,12 +174,15 @@ export function outsideCannon(p: Vec, m: Mount, radius: number) {
 }
 
 export function seatCrew(s: World) {
-  const c = s.cannon
-  if (!c) return
+  if (s.cannon) seatLoad(s, s.cannon)
+  for (const id in s.saws) seatLoad(s, s.saws[id])
+}
+export function seatLoad(s: World, c: Load) {
   const m = c.motion
   const place = (id: string, slot: number) => {
     const p = s.players[id]
-    if (!p?.connected || !p.hp || p.sled || p.on || (p.trap && p.trap.until > s.now)) return
+    if (!p?.connected || !p.hp || p.sled || p.horse || p.on || (p.trap && p.trap.until > s.now))
+      return
     const pull = m.pulls[id]
     const at = station(m, slot, pull)
     p.x = at.x
@@ -169,14 +199,14 @@ export function seatCrew(s: World) {
 
 // Every seat starts the same fall at the last supported positions, even
 // if the final moving frame was lost. Recovery belongs to each seat.
-export function fallWithCannon(s: World, p: Elf, drop: Cannon['landing']) {
+export function fallWithLoad(s: World, p: Elf, drop: Body['landing']) {
   if (drop?.cause !== 'ice' || !drop.feet[p.id]) return
   Object.assign(p, drop.feet[p.id], { vx: drop.vx, vz: drop.vz })
   startSlip(p, drop.at, p.id === drop.first && !nearbyHole(s, p))
 }
 
 export const liftHeight = 0.32
-export function liftAmount(c: Cannon, now: number) {
+export function liftAmount(c: Load, now: number) {
   const up = c.liftedAt
   const first = Object.values(c.grips)[0]
   if (up !== null) {

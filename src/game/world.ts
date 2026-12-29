@@ -1,6 +1,6 @@
 import type { Arrow } from './bow.ts'
 import type { Horse } from './horse.ts'
-import type { Cannon } from './cannon-body.ts'
+import type { Cannon, Saw } from './cannon-body.ts'
 import type { Spread } from './shotgun.ts'
 import type { AxeStroke, Timber } from './timber.ts'
 import type { Vec } from './geometry.ts'
@@ -274,6 +274,7 @@ export type World = {
   sleds: Sled[]
   horse: Horse | null
   cannon: Cannon | null
+  saws: Record<number, Saw>
   enemies: Enemy[]
   crowns: Record<number, Crown>
   corpses: (Corpse | FallenCrow)[]
@@ -326,6 +327,7 @@ export function newWorld(round = 0, difficulty: Difficulty = 'easy'): World {
     sleds: [],
     horse: null,
     cannon: null,
+    saws: {},
     enemies: [],
     crowns: {},
     corpses: [],

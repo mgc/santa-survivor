@@ -18,7 +18,12 @@ import { glow, random, type Models } from './models.ts'
 import { plumeLayer } from './plume.ts'
 import { forInstances } from './scene-draw.ts'
 
-export type Handhold = { loop: T.Object3D; side: number; effort: number }
+export type Handhold = {
+  loop: T.Object3D
+  side: number
+  effort: number
+  saw?: { pull: number; stance: number }
+}
 
 // One emitter per room. Stay at the ignition point even if someone picks
 // the cannon back up while the powder smoke is still rolling out.

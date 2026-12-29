@@ -10,7 +10,9 @@ import {
 import { launch, draw, flight, arrowSpeed, trace, maxFlight, releasedArrow } from '../game/bow.ts'
 import { beltNumber, keyHint, keyName, layout } from './keys.ts'
 import { recovery, melee, combatNear } from '../game/duel.ts'
-import { attached, liftWindow } from '../game/cannon-body.ts'
+import { attached, isSaw, liftWindow, loadFor, type Saw } from '../game/cannon-body.ts'
+import { sawDelay, sawWindow, sawWork } from '../game/saw.ts'
+import { isRedwood, redwoodStrokes } from '../game/timber.ts'
 import { MathUtils, Vector3, type Camera } from 'three'
 import { crownFlight } from '../crown.ts'
 import { exposed } from './aim.ts'
@@ -238,7 +240,7 @@ function directions(
   q?: Target,
   swinging = false,
 ) {
-  if (p.horse || p.slip || trapped(p, s.now) || freezing(s, p.id) || attached(s.cannon, p.id))
+  if (p.horse || p.slip || trapped(p, s.now) || freezing(s, p.id) || loadFor(s, p.id))
     return line(key('M', 'Map'), key('H', 'Help'), muted ? icon('muted') : '')
   const station = stationAt(p, s)
   const play =
@@ -378,14 +380,55 @@ function directions(
   )
 }
 
-function cannonPrompt(s: World, p: Elf, q: Target, now: number) {
-  const c = s.cannon!,
+function sawCue(s: World, saw: Saw, p: Elf, now: number) {
+  const age = saw.stroke ? now - saw.stroke.at : Infinity
+  const trunk = saw.stroke && s.timber[saw.stroke.site]
+  if (trunk?.fall && (trunk.strokes ? !trunk.fall.settled : age < 1800))
+    return [
+      trunk.strokes ? 'Timber! · ' + trunk.strokes + '/' + redwoodStrokes : 'Timber!',
+      key('WASD', 'Move clear'),
+    ]
+  const work = sawWork(s, saw)
+  if (!work && trunk?.strokes && trunk.fall?.settled && age < 14500 && s.patches[trunk.fall.site])
+    return [
+      'Redwood · ' + s.patches[trunk.fall.site] + ' wood · Saw or axe',
+      key('WASD', 'Carry to the log'),
+    ]
+  if (!work)
+    return [
+      saw.motion.blocked ? 'Blocked · Turn together' : 'Carrying saw',
+      key('WASD', 'Carry to a tree'),
+    ]
+  const waiting = saw.waiting?.site === work.site ? saw.waiting : undefined
+  const elapsed = waiting ? now - waiting.at : Infinity
+  let cue: string
+  if (age < sawDelay) cue = '<em class="positive">In sync!</em>' + bar(age / sawDelay)
+  else if (waiting && elapsed <= sawWindow)
+    cue = (waiting.by === p.id ? 'Waiting for partner' : 'Tap now!') + bar(1 - elapsed / sawWindow)
+  else if (saw.requests[p.id]?.action === 'stroke') cue = 'Waiting for partner'
+  else if (elapsed < 1400) cue = 'Missed · Try again'
+  else if (work.kind === 'mill') cue = 'Help the mill'
+  else if (work.kind === 'trim') cue = 'Cut sticks'
+  else if (work.kind === 'log')
+    cue = isRedwood(work.patch) ? 'Redwood log · ' + s.patches[work.patch.id] + ' wood' : 'Cut log'
+  else if (work.patch.tool === 'saw') cue = 'Fen redwood'
+  else cue = s.timber[work.site] ? 'Fell tree · 1/2' : 'Notch tree · 0/2'
+  if (work.kind === 'tree' && work.patch.tool === 'saw')
+    cue += ' · ' + (s.timber[work.site]?.strokes ?? 0) + '/' + redwoodStrokes
+  const tap =
+    layout === 'Controller'
+      ? key('C', 'Tap together')
+      : key('Click', 'or') + ' ' + key('C', 'together')
+  return [cue, tap]
+}
+
+function carryPrompt(s: World, p: Elf, q: Target, now: number) {
+  const c = q.saw ?? s.cannon!,
     m = c.motion
   const hands = Object.keys(c.grips)
     .filter((id) => s.players[id])
     .sort((a, b) => s.players[a].i - s.players[b].i)
   const mine = c.grips[p.id]
-  const reload = c.readyAt > now ? 'Reloading · ' + Math.ceil((c.readyAt - now) / 1000) + 's' : ''
   const card = (heading: string, ...options: string[]) =>
     '<div class="sled-controls gun-controls"><strong>' +
     heading +
@@ -404,8 +447,14 @@ function cannonPrompt(s: World, p: Elf, q: Target, now: number) {
   if (mine) {
     const strain = m.tension > 0.035
     const risk = Math.max(...hands.map((id) => m.pulls[id]?.iceSteps ?? 0)) / ice.steps
+    if (isSaw(c) && !strain && !risk) {
+      const [cue, action] = sawCue(s, c, p, now)
+      return card(cue, action, key('X', 'Set down'))
+    }
     const cue = strain
-      ? 'Ropes straining!'
+      ? q.saw
+        ? 'Pull together!'
+        : 'Ropes straining!'
       : m.blocked
         ? 'Blocked'
         : risk > 0
@@ -439,12 +488,19 @@ function cannonPrompt(s: World, p: Elf, q: Target, now: number) {
         cue +
         ' · ' +
         hands.length +
-        '/6' +
+        (q.saw ? '/2' : '/6') +
         (strain ? bar(m.tension) : risk > 0 ? bar(risk) : ''),
       key('E', 'Let go'),
       key('X', 'Set down'),
     )
   }
+  if (isSaw(c))
+    return card(
+      icon('saw') + ' Two-handled saw',
+      key('E', hands.length ? 'Lift now!' : 'Lift together'),
+      'One elf per handle',
+    )
+  const reload = c.readyAt > now ? 'Reloading · ' + Math.ceil((c.readyAt - now) / 1000) + 's' : ''
   const lift =
     q.cannon!.slot >= 0
       ? key('E', hands.length ? 'Grab rope' : 'Lift together')
@@ -512,7 +568,7 @@ function prompt(s: World, p: Elf, q: Target, paper: Finish, now: number) {
       '</div>'
     )
   }
-  if (q.cannon) return cannonPrompt(s, p, q, now)
+  if (q.cannon || q.saw) return carryPrompt(s, p, q, now)
   if (q.kind === 'recorder' && !t)
     return `<kbd>${keyName('E')}</kbd><span>${q.label}<small>Play to lure nearby enemies</small></span>`
   if (q.kind === 'eat' && !q.blocked && t && isFood(t.kind))
@@ -570,6 +626,16 @@ function prompt(s: World, p: Elf, q: Target, paper: Finish, now: number) {
       return '<span>Pinecone · ' + n + ' elves<small>' + hint + '</small></span>'
     }
   }
+  if (q.patch?.tool === 'saw')
+    return (
+      '<span>' +
+      q.label +
+      ' · ' +
+      remaining(s, q.patch) +
+      ' wood<small>' +
+      q.blocked +
+      '</small></span>'
+    )
   if (q.patch?.tool && !q.blocked) {
     if (!toolSite(p, q))
       return q.patch.tool === 'axe'
@@ -839,10 +905,11 @@ export function dayView(camera: Camera, paper: { readonly current: Finish }) {
         reserve({ x: top.x, y: top.y + h / 2, w: h * 0.56, h })
       }
     }
+    const load = loadFor(s, p.id)
     for (const q of others) {
       // The active revive or crawl marker already names and points to this elf.
       if (!q.connected || q.id === guide?.playerId) continue
-      if (s.cannon?.grips[p.id] && s.cannon.grips[q.id]) continue
+      if (load?.grips[q.id]) continue
       if (q.horse && p.horse) continue
       teammate(
         p,
@@ -856,6 +923,18 @@ export function dayView(camera: Camera, paper: { readonly current: Finish }) {
       const d = dist(s.cannon.motion, p)
       if (d > 3.8 && d < 21) tag(s.cannon.motion, 3.02, icon('cannon') + ' Cannon')
     }
+    if (!load && !indoors(p))
+      for (const id in s.saws) {
+        const saw = s.saws[id]
+        if (saw.liftedAt !== null) continue
+        const d = dist(saw.motion, p)
+        if (d > 2.8 && d < 20)
+          tag(
+            saw.motion,
+            1.1,
+            icon('saw') + (Object.keys(saw.grips).length ? ' Lift now!' : ' Two-handled saw'),
+          )
+      }
     const h = s.horse
     if (h && h.tamedAt !== null && !p.horse && !indoors(p)) {
       const d = dist(p, h.motion)
@@ -975,14 +1054,20 @@ export function dayView(camera: Camera, paper: { readonly current: Finish }) {
         ? rescuer.name + ' is freeing you'
         : 'Trapped · Free in ' + (Math.ceil((p.trap!.until - s.now) / 100) / 10).toFixed(1) + 's'
     else if (p.hp) {
-      const drop = s.cannon?.landing
+      const saw = Object.values(s.saws).find(
+        (c) => c.landing?.crew.includes(p.id) && s.now - c.landing.at < 2450,
+      )
+      const drop = saw?.landing ?? s.cannon?.landing
+      const name = saw ? 'Saw' : 'Cannon'
       if (drop && drop.crew.includes(p.id) && s.now - drop.at < 2450 && drop.cause !== 'set')
         alert =
           drop.cause === 'split'
-            ? 'Cannon dropped · Too much tension'
+            ? name + ' dropped · Too much tension'
             : drop.cause === 'ice'
-              ? 'Cannon dropped · Slipped on ice'
-              : '2 or more elves needed to carry the cannon'
+              ? name + ' dropped · Slipped on ice'
+              : saw
+                ? 'Lift both saw handles together within 1 second'
+                : '2 or more elves needed to carry the cannon'
       else alert = threat(s, p)
     } else if (rescuer) alert = rescuer.name + (cold ? ' is pulling you out' : ' is reviving you')
     else if (waiting)
@@ -1125,7 +1210,7 @@ export function dayView(camera: Camera, paper: { readonly current: Finish }) {
       const bottom = atFeet.y + innerHeight * 0.117
       const y = bottom < innerHeight * 0.88 ? bottom : above.y - 24
       put(tip, clamp(atFeet.x, innerWidth * 0.23, innerWidth * 0.77), y)
-    } else if (q?.cannon) put(tip, innerWidth * 0.5, innerHeight * 0.85)
+    } else if (q?.cannon || q?.saw) put(tip, innerWidth * 0.5, innerHeight * 0.85)
     else if ((p.sled && q?.sled) || p.horse) put(tip, innerWidth * 0.5, innerHeight * 0.89)
     else put(tip, pt.behind ? innerWidth * 0.5 : px, py)
     return stats ? station : undefined
@@ -1185,7 +1270,7 @@ export function dayView(camera: Camera, paper: { readonly current: Finish }) {
     const opponent = strike && 'name' in strike && inLine(s, p) ? undefined : strike
     const held = caught || indoors(p) ? undefined : p.hand?.kind
     const weapon = isToolWeapon(held) ? held : weapons.find((k) => k === held)
-    cursor.hidden = indoors(p) || attached(s.cannon, p.id) || (!!p.horse && !weapon)
+    cursor.hidden = indoors(p) || !!loadFor(s, p.id) || (!!p.horse && !weapon)
     const released = weapon === 'bow' ? releasedArrow(s, p, now) : undefined
     const flying = released?.impact ? undefined : released
     const arrow = weapon === 'bow' ? (flying ?? launch(s, p, now)) : undefined

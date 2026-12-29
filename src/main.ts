@@ -10,6 +10,8 @@ import './client/install.ts'
 import { clamp, diff, dist } from './game/geometry.ts'
 import { isToolWeapon, shotTargets } from './game/damage.ts'
 import { driver } from './game/hauling.ts'
+import { carriedSaw, loadFor } from './game/cannon-body.ts'
+import { sawWork } from './game/saw.ts'
 import { target, toolSite } from './game/interaction.ts'
 import { canStow } from './game/items.ts'
 import { live, ended, online, type World } from './game/world.ts'
@@ -288,6 +290,12 @@ function stroke(source: Source = 'mouse') {
       drawingWith = source
       press({ key: 'draw' })
     }
+    return
+  }
+  const saw = carriedSaw(state, p.id)
+  if (saw) {
+    const work = sawWork(state, saw)
+    if (work) press({ key: 'click', id: saw.id, choice: work.site })
     return
   }
   if (state.drill && !p.hand) return press({ key: 'f' })
@@ -645,6 +653,8 @@ canvas.onpointerdown = (e) => {
 }
 canvas.onpointermove = (e) => {
   if (!aiming() || (!drag && document.pointerLockElement !== canvas)) return
+  // Pointer lock can deliver a queued move from before the click.
+  if (e.timeStamp < dragStarted) return
   // Absolute pointer coordinates stay on the canvas through a captured
   // drag, even when a window switch resets the OS relative-mouse origin.
   const locked = document.pointerLockElement === canvas
@@ -685,7 +695,9 @@ canvas.onpointerup = (e) => {
     // just like C. It works even in a browser that refuses pointer lock.
     if (
       e.timeStamp - dragStarted < 500 &&
-      (state.drill || canStow(state.players[room.sessionId].hand))
+      (state.drill ||
+        canStow(state.players[room.sessionId].hand) ||
+        carriedSaw(state, room.sessionId))
     )
       stroke()
     mouseLook = true
@@ -819,12 +831,11 @@ function snapshot(s: World) {
   }
   // Opposite handles are usually approached from opposite directions. Give
   // the crew a common "forward" just once, then leave everyone's look free.
-  const c = s.cannon
+  const c = loadFor(s, me.id)
   if (me.horse && s.horse) {
     if (!prev?.players[me.id]?.horse) turnToLoad = diff(s.horse.motion.yaw, follow.yaw)
-  } else if (c?.grips[me.id] && c.liftedAt !== null) {
-    if (!prev?.cannon?.grips[me.id] || prev.cannon.liftedAt === null)
-      turnToLoad = diff(c.motion.yaw, follow.yaw)
+  } else if (c && c.liftedAt !== null) {
+    if (loadFor(prev, me.id)?.liftedAt !== c.liftedAt) turnToLoad = diff(c.motion.yaw, follow.yaw)
   } else turnToLoad = 0
   prediction.reconcile(me, s)
 }

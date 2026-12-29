@@ -471,8 +471,14 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
           : 0
       phase = (phase + advance) % (Math.PI * 2)
       const wobble = brace * Math.sin(phase + index)
+      // Both mittens follow the same rigid saw. Rock from the front boot
+      // to the heel as the handle comes in, reaching low on the return.
+      const draw = grip?.saw?.pull ?? 0
+      const stance = grip?.saw?.stance ?? 0
+      const rock = grip?.saw ? 0.07 + 0.14 * stance + 0.105 * draw : 0
       const bob =
         (grip ? -0.054 - grip.effort * 0.085 + 0.013 * Math.sin(time * 8.2 + index) : 0) +
+        0.055 * Math.min(0, draw) +
         (cheering ? 0.026 * Math.sin(5.83 * time + index) : 0) +
         run * (0.018 + 0.045 * Math.cos(2 * phase)) +
         0.009 * Math.sin(time * 3.1)
@@ -488,7 +494,7 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
           : riding
             ? -0.081
             : grip
-              ? 0.172 - 0.29 * grip.effort + 0.04 * Math.cos(phase)
+              ? 0.172 - 0.29 * grip.effort + 0.04 * Math.cos(phase) - 0.32 * draw
               : p.pushing
                 ? 0.235 + 0.116 * run + 0.07 * glide
                 : 0.195 * run +
@@ -536,7 +542,7 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
         .set(
           0,
           hips + bob - 0.095 * lunge - 0.084 * weight - 0.22 * evade - 0.05 * guard,
-          -0.218 * lunge - 0.16 * drive - 0.27 * tug - 0.19 * grab,
+          -0.218 * lunge - 0.16 * drive - 0.27 * tug - 0.19 * grab + rock,
         )
         .sub(new V(0, 0.72, 0).applyQuaternion(torso.quaternion))
       if (!face)
@@ -736,6 +742,8 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
           ankle.x -= ankle.z * Math.sin(angle)
           ankle.z *= Math.cos(angle)
         }
+        ankle.x += d * 0.048 * stance
+        ankle.z += (0.185 + d * 0.19) * stance
         if (downed)
           ankle.set(
             ((shoes ? 0.177 : 0.119) + 0.068 * fall) * d,
@@ -818,7 +826,8 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
             -0.494 - 0.172 * step + 0.142 * fall * d,
           )
         else if (grip) {
-          hand.set(0, -0.304, -grip.side * d * 0.146)
+          if (grip.saw) hand.set(grip.side * 0.044, d * 0.108, -grip.side * d * 0.054)
+          else hand.set(0, -0.304, -grip.side * d * 0.146)
           root.worldToLocal(grip.loop.localToWorld(hand))
           hand.z += 0.021
         } else if (p.pushing && runner) {
@@ -925,6 +934,7 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
             hand.lerp(new V(0.193 * d, ground - at.y + 0.45, -0.45 * dist(p, helper)), grab)
         }
         const pole = nock && d === 1 ? new V(0.9, -0.25, 0.93) : new V(0.63 * d, -1, 0.47)
+        if (draw > 0) pole.z += draw * 0.92
         const elbow = joint(shoulder, hand, pole, 0.275)
         segment(arm, shoulder, elbow, 0.26)
         segment(fore, elbow, hand, 0.259)

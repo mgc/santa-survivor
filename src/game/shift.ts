@@ -1,6 +1,8 @@
 import { indoors } from './interior.ts'
-import { attached, newCannon, seatCrew } from './cannon-body.ts'
-import { letGo, moveCannon, requestCannon, resetCannon, settleCannon } from './cannon.ts'
+import { isSaw, loadFor, newCannon, seatCrew } from './cannon-body.ts'
+import { requestCannon, settleCannon } from './cannon.ts'
+import { letGo, moveLoad, resetLoad } from './carry.ts'
+import { requestSaw, settleSaw } from './saw.ts'
 import { advanceCannonball } from './cannon-fire.ts'
 import {
   bufferTime,
@@ -172,7 +174,11 @@ export class Shift {
     s.grenades.length = 0
     s.snowballs.length = 0
     s.arrows = {}
-    resetCannon(s)
+    if (s.cannon) {
+      resetLoad(s, s.cannon)
+      s.cannon.shot = null
+    }
+    for (const id in s.saws) resetLoad(s, s.saws[id])
     resetHorse(s)
     this.arrowTimes.clear()
     s.phase = name
@@ -389,6 +395,8 @@ export class Shift {
       this.sweptAt = now
       if (s.phase !== 'working' || now < s.deadline) settleCannon(s)
     }
+    if (this.coordinator && (s.phase !== 'working' || now < s.deadline))
+      for (const id in s.saws) settleSaw(s, s.saws[id])
     if (this.coordinator) advanceArrows(s, this.arrowTimes)
     if (this.coordinator) this.felling.advance(s, s.phase === 'working' && now >= s.deadline)
     if (this.coordinator && (s.barrels.length || s.grenades.length)) detonateDue(s)
@@ -588,7 +596,6 @@ export class Shift {
   }
   private action(p: Elf, u: Pad, m: Action): string | undefined {
     const s = this.s
-    const c = s.cannon
     if (s.horse?.requests[p.id]?.action === 'tame') return
     if (p.horse) {
       if (m.key === 'e') return requestHorse(s, p, 'dismount', this.coordinator)
@@ -596,9 +603,16 @@ export class Shift {
         return requestHorse(s, p, 'spur', this.coordinator)
       if (m.key === 'push' || m.key === 'ride' || m.key === 'lift') return
     }
-    if (c && attached(c, p.id)) {
-      if (m.key === 'x') return requestCannon(s, p, 'lower', this.coordinator)
-      if (m.key === 'e') return requestCannon(s, p, 'leave', this.coordinator)
+    const load = loadFor(s, p.id)
+    if (load) {
+      if (m.key === 'x' || m.key === 'e') {
+        const action = m.key === 'x' ? 'lower' : 'leave'
+        return isSaw(load)
+          ? requestSaw(s, load, p, action, this.coordinator)
+          : requestCannon(s, p, action, this.coordinator)
+      }
+      if (isSaw(load) && m.key === 'click' && (m.id === undefined || m.id === load.id))
+        return requestSaw(s, load, p, 'stroke', this.coordinator, m.choice)
       return
     }
     if (indoors(p) && !['e', 'x', 'equip', 'snatch', 'craft', 'jump'].includes(m.key)) return
@@ -732,10 +746,11 @@ export class Shift {
       }
       if (p.drawing) trackCrow(s, p)
     }
-    if (s.cannon) {
-      if (this.coordinator) moveCannon(s, this.pads)
-      seatCrew(s)
+    if (this.coordinator) {
+      if (s.cannon) moveLoad(s, s.cannon, this.pads)
+      for (const id in s.saws) moveLoad(s, s.saws[id], this.pads)
     }
+    seatCrew(s)
     if (s.horse) {
       if (this.coordinator) {
         const thrown = moveHorse(s, this.pads)
@@ -761,6 +776,7 @@ export class Shift {
     this.flock.update(s)
     this.battle.update(s, !!this.localSeat)
     if (s.cannon) settleCannon(s)
+    for (const id in s.saws) settleSaw(s, s.saws[id])
     if (s.flashes.length > tune.maxFlashes) s.flashes = s.flashes.slice(-tune.maxFlashes)
     this.outcome()
   }

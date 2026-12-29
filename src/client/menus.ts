@@ -384,6 +384,9 @@ function bench(s: World, stock: Stock, n: number, family: string) {
       .join('') +
     '</section><section class="sidebar"><h3>Crafting</h3><p class="small">The bench uses your bundle first, then nearby elves’ bundles, then the chest.</p>' +
     `<p class="small">If your hands are free after crafting, you take the first item. Pick up the rest beside the bench with ${keyName('E')}.</p>` +
+    (s.owned.includes('saw')
+      ? `<p class="positive">Saws land in front of the bench. Press ${keyName('E')} together at opposite handles. Try the redwoods above Wisp Fen for 4× the wood.</p>`
+      : '') +
     '<h3>Tools & weapons</h3><p class="small">Press ' +
     (layout === 'Controller'
       ? 'D-pad ←, ↑ or →'
@@ -552,6 +555,7 @@ function controls() {
       row('G', 'Push or release a sled. Use E for cargo.') +
       row('V', 'Ride or dismount. Centre the left stick to glide downhill. Pull back to brake.') +
       row('E', 'Grab a side rope or fire from behind. Carry to turn.') +
+      row('E', 'Lift a saw together. Tap ' + keyName('C') + ' in sync at a tree.') +
       row('I', 'Copy the invite link') +
       '<h3>Menus</h3><p class="small">Use the D-pad or left stick to move, <kbd>A</kbd> to select and <kbd>B</kbd> to go back. Use <kbd>LB</kbd> and <kbd>RB</kbd> to step through every button.</p>' +
       '<p class="small">For a combination like <kbd>↓ + X</kbd>, hold D-pad down and press the face button.</p></section>'
@@ -590,6 +594,7 @@ function controls() {
     row('R', 'Snatch from a carrier') +
     row('Q', 'Lift or lower. The top elf picks pinecones with E.') +
     row('E', 'Grab a side rope or fire from behind. Carry to turn.') +
+    row('E', 'Lift a saw together. Tap ' + keyName('C') + ' in sync at a tree.') +
     (numpad
       ? row('G', 'Push or release a sled. Use E for cargo.') +
         row(

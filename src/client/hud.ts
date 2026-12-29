@@ -450,6 +450,11 @@ export function createHud(
       }
       if (live(s) && s.round === previous.round) {
         const before = previous.players[p.id]
+        for (const id in s.saws)
+          if (!previous.saws[id]) {
+            toast('Two-handled saw ready · On the snow in front of the Workbench')
+            break
+          }
         if (crownFor(s, p) && !crownFor(previous, p)) toast('The bear’s crown is yours!')
         if (before?.hp === 0 && p.hp > 0) toast('Revived · Half health')
         if (

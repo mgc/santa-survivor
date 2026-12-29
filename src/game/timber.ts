@@ -1,22 +1,38 @@
 import { clamp, dist, forward, type Vec } from './geometry.ts'
 import { tune } from './rules.ts'
-import { elevation } from './terrain.ts'
-import { patches, smallTrees, stands, type Patch } from './yard.ts'
+import { elevation, limits } from './terrain.ts'
+import { patches, redwoods, redwoodMultiplier, smallTrees, stands, type Patch } from './yard.ts'
 import type { World } from './world.ts'
 
 // Metres, Y up. Match the bole in landmarks.py at the 1.13 world scale.
 // Lightweight needles extend farther than the dangerous, load-bearing wood.
 export const cutHeight = 0.6
 export const boleLength = 13.36
+export const oakRadius = 0.707
 export const timberSites = patches.filter((p) => p.item === 'wood' && p.tool === 'axe')
-export const timberById = new Map(timberSites.map((p) => [p.id, p]))
+export const timberById = new Map([...timberSites, ...redwoods].map((p) => [p.id, p]))
 for (const [id, site] of smallTrees) timberById.set(id, site)
 
 // In art/landmarks.py each stem ends just below the soft leader. Use the
 // stem itself for contacts, scaled exactly like its standing instance.
 export const ringsPerStick = 5
-const large = { length: boleLength, radius: 0.707, taper: 0.047, unitsPerCut: 1 }
+export const redwoodStrokes = 10
+// Signed distance from the centre to the blade, positive on the entry side.
+export const redwoodDepth = (radius: number, strokes: number) =>
+  radius * (1 - (2 * strokes) / redwoodStrokes)
+// A log accepts an axe. Its original tree still determines the yield.
+export const isRedwood = (site: Patch) => timberById.get(site.id)?.tool === 'saw'
+export const blocksPerCut = (site: Patch) => (isRedwood(site) ? redwoodMultiplier : 1)
+const large = { length: boleLength, radius: oakRadius, taper: 0.047, unitsPerCut: 1 }
 const sizes = new Map<string, typeof large>()
+for (const p of redwoods) {
+  sizes.set(p.id, {
+    length: boleLength * p.heightScale,
+    radius: p.radius,
+    taper: (large.taper * p.radius) / (large.radius * p.heightScale),
+    unitsPerCut: 1 / redwoodMultiplier,
+  })
+}
 for (const id of smallTrees.keys()) {
   const { model, width, height } = stands.get(id)!
   const spruce = model === 'BlueSpruce',
@@ -49,7 +65,7 @@ export type Fall = {
   hits: string[]
   settled: boolean
 }
-export type Timber = { notch: number; at: number; fall?: Fall }
+export type Timber = { notch: number; at: number; strokes?: number; fall?: Fall }
 export type AxeStroke = Vec & {
   id: number
   round: number
@@ -81,7 +97,8 @@ function trajectory(site: Patch, yaw: number): Path {
   if (cached) return cached
   const dir = forward(yaw)
   const root = elevation(site.x, site.z)
-  const terrain = new Float64Array(241)
+  const size = trunkSize(site.id)
+  const terrain = new Float64Array(Math.max(241, Math.ceil((size.length + 10) * 8)))
   for (let i = 0; i < terrain.length; i++) {
     const d = (i - 40) * 0.125
     terrain[i] = elevation(site.x + d * dir.x, site.z + d * dir.z) - root
@@ -92,7 +109,6 @@ function trajectory(site: Patch, yaw: number): Path {
     return terrain[k] + (t - k) * (terrain[k + 1] - terrain[k])
   }
   const frames: Bole[] = []
-  const size = trunkSize(site.id)
   const L = size.length,
     half = L / 2,
     radius = size.radius,
@@ -207,7 +223,7 @@ function trajectory(site: Patch, yaw: number): Path {
   // When a small crown folds into the snow, the narrow tip carries little
   // weight. Balance the remaining tapered stem about its centre of mass
   // (integrate r² over the length) so a ridge cannot lever the butt up.
-  const wood = logLength(site.capacity - 1, size)
+  const wood = logLength(site.capacity - blocksPerCut(site), size)
   const tipRadius = boleRadius(wood, size)
   const center =
     size === large
@@ -251,10 +267,26 @@ function trajectory(site: Patch, yaw: number): Path {
   return path
 }
 
-// The exposed wedge is the hinge direction. The second cutter can
-// stand anywhere in reach without changing the first cutter's bearing.
+// A crosscut leaves no directional wedge. Prefer the entry side, allowing
+// room for the butt to slide downhill before the crown comes to rest.
+// Near an edge, tip sideways or directly away between the two handles.
+function redwoodFall(site: Patch, entry: number) {
+  const reach = trunkSize(site.id).length + 5
+  for (let i = 0; i <= 15; i++) {
+    for (const sign of [-1, 1]) {
+      const yaw = entry + (sign * i * Math.PI) / 36
+      const x = site.x + reach * Math.sin(yaw),
+        z = site.z - reach * Math.cos(yaw)
+      if (x < limits.right && x > limits.left && z > limits.north && z < limits.south) return yaw
+    }
+  }
+  return entry + Math.PI
+}
+
+// For an axe the exposed wedge is the hinge direction. The second cutter
+// can stand anywhere in reach without changing the first cutter's bearing.
 export function fell(site: Patch, tree: Timber, id: number, now: number): Fall {
-  const yaw = tree.notch
+  const yaw = site.tool === 'saw' ? redwoodFall(site, tree.notch) : tree.notch
   const { frames, touch, contact } = trajectory(site, yaw)
   const at = now + timberLead
   return {
@@ -312,7 +344,7 @@ export function logPatch(site: Patch, fall: Fall, left: number, p: Vec, yaw?: nu
   }
   u = clamp(u, 0, length)
   const at = alongBole(rest, fall.yaw, u)
-  return { ...site, x: at.x, z: at.z, radius: boleRadius(u, size) }
+  return { ...site, tool: 'axe', x: at.x, z: at.z, radius: boleRadius(u, size) }
 }
 
 // The snow and wet boughs give way, but put boots on top of the solid

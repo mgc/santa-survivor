@@ -1,4 +1,4 @@
-import { attached, offset, outsideCannon, type Mount } from './cannon-body.ts'
+import { loadFor, offset, outsideCannon, type Mount } from './cannon-body.ts'
 import { clearLanding, spillRider } from './drops.ts'
 import { angle, bearing, clamp, diff, dist, forward, type Vec } from './geometry.ts'
 import { accelerate, ice, nearbyHole, onIce, type Velocity } from './ice.ts'
@@ -185,7 +185,7 @@ export function horseTarget(s: World, p: Elf) {
     p.vy ||
     p.revive ||
     p.slip ||
-    attached(s.cannon, p.id) ||
+    loadFor(s, p.id) ||
     !p.hp ||
     !p.connected ||
     trapped(p, s.now) ||

@@ -139,8 +139,22 @@ const designs: Record<Design, string> = {
     path('M28 12Q27 21 18 20L20 23Q31 21 30 17Z', ivory),
   pickaxe: handle + path('M2 4Q16 -3 26 8Q30 13 30 26Q25 15 18 12L15 10L12 10L13 6Z', iron),
   saw:
-    path('M3 26L21 5L28 11L21 15L22 18L16 18L16 22L11 22L10 26L5 26Z', iron) +
-    path('M16 5L23 1L31 8L26 17L22 14L24 11L21 8L19 9Z', wood),
+    '<g transform="rotate(-24 16 16)">' +
+    path('M3 11Q16 9 29 11V17L26 21L24 18L21 22L19 19L16 23L13 19L11 22L8 18L6 21L3 17Z', iron) +
+    ink('M6 13Q16 12 26 13', ivory, 1.3) +
+    [4, 28]
+      .map(
+        (x) =>
+          '<g transform="translate(' +
+          x +
+          ')">' +
+          path('M-2 5H2L1.7 18H-1.7Z', red) +
+          disc(0, 6, 2.4, gold) +
+          disc(0, 16, 2.1, gold) +
+          '</g>',
+      )
+      .join('') +
+    '</g>',
   scissors:
     ink('M12 21L28 2M20 21L4 2', iron, 4) +
     disc(8, 24, 5, gold) +

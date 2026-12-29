@@ -4,6 +4,8 @@ import {
   boleRadius,
   cutHeight,
   logLength,
+  oakRadius,
+  redwoodDepth,
   ringsPerStick,
   timberPose,
   trunkSize,
@@ -14,7 +16,7 @@ import { dist, type Vec } from './game/geometry.ts'
 import { elevation } from './game/terrain.ts'
 import { smallTrees, stands, type Patch, type Stand } from './game/yard.ts'
 import { Models, sunLayer } from './models.ts'
-import { treeMaterial } from './scenery-lod.ts'
+import { needleBounds, timberDetail, treeMaterial } from './scenery-lod.ts'
 
 // Retain the packed, painted vertices. Only the index list changes. Upper
 // boughs and the simplified shadow come directly from the standing pine.
@@ -42,17 +44,128 @@ function section(source: T.BufferGeometry, low: number, high: number, maxSpan = 
   return mesh
 }
 
+// Keep the hand-painted snow and needle sprays. The Fen trees have a
+// straighter, narrower crown over a much wider, cinnamon-coloured bole.
+function redwoodModel(source: T.BufferGeometry, crown = false) {
+  const g = new T.BufferGeometry()
+  for (const [key, data] of Object.entries(source.attributes)) g.setAttribute(key, data)
+  g.setIndex(source.index)
+  if (crown) {
+    const pos = source.getAttribute('position').clone()
+    for (let i = 0; i < pos.count; i++) {
+      const y = pos.getY(i)
+      // Let the roots flare out below the blade, leaving the handles clear.
+      const width =
+        y < 4
+          ? 0.9 + 0.1 * T.MathUtils.smoothstep(y, 0, 1.8)
+          : 0.74 + 0.26 * T.MathUtils.smoothstep(y, 5, 12)
+      const height = y > 0 ? y * (0.38 + 0.62 * T.MathUtils.smoothstep(y, 0.65, 1.52)) : y
+      pos.setXYZ(i, pos.getX(i) * width, height, pos.getZ(i) * width)
+    }
+    g.setAttribute('position', pos)
+  }
+  const paint = source.getAttribute('color')?.clone()
+  if (paint) {
+    for (let i = 0; i < paint.count; i++) {
+      const r = paint.getX(i),
+        green = paint.getY(i),
+        b = paint.getZ(i)
+      if (r > 1.25 * green && r > 1.25 * b && r < 0.44)
+        paint.setXYZ(i, r * 1.44, green * 0.76, b * 0.75)
+    }
+    g.setAttribute('color', paint)
+  }
+  needleBounds(g)
+  return g
+}
+
+// Keep one unbroken trunk all the way to the falling frame. After the first
+// paired pull, colour only bark the blade has crossed. Project the saw plane
+// onto the painted model's local coordinates, including its fluted roots.
+function sawCut(m: Models, mesh: T.Mesh, radius: number) {
+  const uncut = mesh.material
+  const scored = treeMaterial(m.painted, undefined, timberDetail, m)
+  const plane = new T.Vector4()
+  const compile = scored.onBeforeCompile
+  const key = scored.customProgramCacheKey()
+  scored.customProgramCacheKey = () => key + '-redwood'
+  scored.onBeforeCompile = (shader, renderer) => {
+    compile(shader, renderer)
+    shader.uniforms.sawPlane = { value: plane }
+    shader.fragmentShader =
+      'uniform vec4 sawPlane;\n' +
+      shader.fragmentShader.replace(
+        '#include <alphatest_fragment>',
+        `
+      #include <alphatest_fragment>
+      float lip = abs(brush.y * sawPlane.w - ${cutHeight.toFixed(3)});
+      if (lip < .069 && dot(brush.xz, sawPlane.xy) >= sawPlane.z) {
+        vec3 wood = mix(vec3(.036, .008, .004), vec3(.95, .46, .12), smoothstep(.028, .05, lip));
+        diffuseColor.rgb = mix(wood, diffuseColor.rgb, smoothstep(.052, .069, lip));
+      }
+      `,
+      )
+  }
+  return (tree?: Timber) => {
+    mesh.material = tree?.strokes ? scored : uncut
+    if (!tree?.strokes) return
+    const a = tree.notch + mesh.rotation.y
+    const depth = redwoodDepth(radius, tree.strokes)
+    plane.set(Math.sin(a) * mesh.scale.x, -Math.cos(a) * mesh.scale.z, depth, mesh.scale.y)
+  }
+}
+
 export function timberModels(scene: T.Scene, m: Models) {
   const pine = treeMaterial(m.canopy(m.painted), undefined, undefined, m)
-  const boughs = section(m.geometry('MarkedPine'), 4.3, Infinity)
-  const shadow = section(m.geometry('MarkedPineShadow'), 4.3, Infinity)
-  const bole = m.geometry('TimberBole')
-  const lengths = new Map<number, T.BufferGeometry>()
-  return (p: Patch, angle: number) => {
+  function models(redwood: boolean) {
+    const model = (name: string, crown = false) =>
+      redwood ? redwoodModel(m.geometry(name), crown) : m.geometry(name)
+    const tree = model('MarkedPine', true)
+    const caster = model('MarkedPineShadow', true)
+    return {
+      tree,
+      caster,
+      stump: model('CutStump'),
+      bole: model('TimberBole'),
+      boughs: section(tree, 4.3, Infinity),
+      shadow: section(caster, 4.3, Infinity),
+      lengths: new Map<number, T.BufferGeometry>(),
+    }
+  }
+  const oak = models(false),
+    redwood = models(true)
+  return (p: Patch, mesh: T.Mesh, far: T.Mesh, shade: T.Mesh, spent: T.Mesh) => {
+    const angle = mesh.rotation.y
+    const giant = p.tool === 'saw'
+    const {
+      tree: standing,
+      caster: silhouette,
+      stump,
+      bole,
+      boughs,
+      shadow,
+      lengths,
+    } = giant ? redwood : oak
+    const size = trunkSize(p.id)
+    const wide = size.radius / oakRadius,
+      tall = size.length / boleLength
+    const groove = giant ? sawCut(m, mesh, size.radius) : undefined
+    if (giant) {
+      mesh.geometry = far.geometry = standing
+      mesh.name = 'FenRedwood'
+      far.name = 'FenRedwoodMid'
+      shade.geometry = silhouette
+      spent.geometry = stump
+      mesh.scale.set(1.13 * wide, 1.13 * tall, 1.13 * wide)
+      far.scale.copy(mesh.scale)
+      spent.scale.set(1.24 * wide, 1.14, 1.24 * wide)
+    }
     const ground = elevation(p.x, p.z)
     const notch = m.make('TimberNotch', scene, p.x, ground, p.z)
     const fibres = m.make('TimberBreak', scene, p.x, ground + cutHeight, p.z)
+    fibres.scale.set(wide, 1, wide)
     const pivot = new T.Group()
+    pivot.scale.set(wide, tall, wide)
     scene.add(pivot)
     const trunk = m.make('TimberBole', pivot)
     const cap = m.make('TimberCap', pivot)
@@ -61,7 +174,7 @@ export function timberModels(scene: T.Scene, m: Models) {
     pivot.add(branches)
     const crown = new T.Mesh(boughs, pine)
     crown.name = 'FallingCrown'
-    crown.position.y = -branches.position.y - cutHeight
+    crown.position.y = -branches.position.y - cutHeight / tall
     crown.scale.setScalar(1.13)
     crown.receiveShadow = true
     branches.add(crown)
@@ -72,7 +185,9 @@ export function timberModels(scene: T.Scene, m: Models) {
     return (tree: Timber | undefined, remaining: number, range: number, now: number) => {
       const fall = tree?.fall
       const split = !!fall && (fall.settled || now >= fall.at)
-      const bitten = !split && !!tree && now >= tree.at && range < 38
+      const cutting = !split && !!tree && now >= tree.at && range < 38
+      groove?.(cutting ? tree : undefined)
+      const bitten = cutting && !giant
       notch.visible = bitten
       fibres.visible = split && range < 45
       pivot.visible = bitten || (split && !!remaining && range < (fall.settled ? 76 : 152))
@@ -93,7 +208,8 @@ export function timberModels(scene: T.Scene, m: Models) {
       pivot.position.set(pose.x, pose.y, pose.z)
       pivot.rotation.set(-pose.tilt, -fall.yaw, 0, 'YXZ')
       const since = fall.settled ? Infinity : now - fall.impact
-      const length = since < 150 ? boleLength : logLength(remaining)
+      const wood = logLength(remaining * size.unitsPerCut)
+      const length = since < 150 ? boleLength : wood
       if (length !== boleLength && !lengths.has(length))
         lengths.set(length, section(bole, -Infinity, length + 0.002))
       trunk.visible = true
@@ -106,7 +222,7 @@ export function timberModels(scene: T.Scene, m: Models) {
       // Lower branches sink through the snow. Leave a broken fan above
       // the surface until the woodcutter works past the first living whorl.
       const smooth = T.MathUtils.smoothstep
-      const foliage = smooth(logLength(remaining), 5.8, 10.2)
+      const foliage = smooth(wood, 5.8, 10.2)
       branches.visible = foliage > 0 && range < 57
       if (branches.visible) {
         const brush = smooth(since, -190, 38)
@@ -116,7 +232,7 @@ export function timberModels(scene: T.Scene, m: Models) {
         const strain = smooth(pose.tilt, 0, 1.5) * (1 - brush)
         branches.rotation.x = 0.065 * strain + 0.077 * bounce
         crown.rotation.y = angle + fall.yaw
-        const shorten = (logLength(remaining) - 5.9) / 8.46
+        const shorten = (wood - 5.9) / 8.46
         branches.scale.set(
           (1 + 0.09 * brush - 0.39 * breakUp) * foliage,
           1 - breakUp * (1 - shorten),
