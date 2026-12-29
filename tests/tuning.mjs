@@ -87,6 +87,13 @@ try {
     }),
   )
   await active(r, '[data-online]').filter({ hasText: '2 editing' }).waitFor()
+  assert.equal(
+    await r
+      .locator('#tuner')
+      .evaluate((dialog) => getComputedStyle(dialog, '::backdrop').backdropFilter),
+    'none',
+    'Keep the live yard free of full-screen backdrop filters while tuning difficulty',
+  )
   await b.focus('#tuner #t-target1')
   await active(r, '[data-setting=target1] .t-editor').filter({ hasText: 'Blue' }).waitFor()
   await check(red, 'orders')
