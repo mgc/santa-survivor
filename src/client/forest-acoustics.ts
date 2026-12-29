@@ -16,10 +16,14 @@ export function forestImpulse(rate: number, ear: 0 | 1) {
   // A few resolvable trunk reflections, arriving at the two ears at
   // slightly different times, then increasingly diffuse scattering.
   for (const [ms, side, level] of [
-    [17, -1, 0.24], [29, 1, -0.2], [43, 1, 0.16], [68, -1, 0.12], [97, 1, -0.08],
+    [17, -1, 0.24],
+    [29, 1, -0.2],
+    [43, 1, 0.16],
+    [68, -1, 0.12],
+    [97, 1, -0.08],
   ]) {
     const near = ear === 0 ? -side : side
-    samples[Math.round((ms - near * 0.28) * rate / 1000)] = level * (1 + near * 0.3)
+    samples[Math.round(((ms - near * 0.28) * rate) / 1000)] = level * (1 + near * 0.3)
   }
 
   // Short wavelets concentrate the long decay in the 1 kHz octave. Scale
@@ -28,14 +32,15 @@ export function forestImpulse(rate: number, ear: 0 | 1) {
   const pulse = new Float32Array(Math.round(rate * 0.004))
   for (let i = 0; i < pulse.length; i++) {
     const t = i / rate - 0.002
-    pulse[i] = Math.cos(2 * Math.PI * 1000 * t) * Math.exp(-0.5 * (t / width) ** 2)
-      * 2 / (rate * width * Math.sqrt(2 * Math.PI))
+    pulse[i] =
+      (Math.cos(2 * Math.PI * 1000 * t) * Math.exp(-0.5 * (t / width) ** 2) * 2) /
+      (rate * width * Math.sqrt(2 * Math.PI))
   }
   for (let t = 0.03; t < 1.49; t += (0.5 + roll()) / 2800) {
     const at = Math.round(t * rate)
     // -60 dB after 1.45 s in the mid band, much sooner elsewhere.
-    samples[at] += (roll() - 0.5) * 0.1 * 10 ** (-3 * t / 0.42)
-    const mid = (roll() - 0.5) * 0.2 * 10 ** (-3 * t / 1.45)
+    samples[at] += (roll() - 0.5) * 0.1 * 10 ** ((-3 * t) / 0.42)
+    const mid = (roll() - 0.5) * 0.2 * 10 ** ((-3 * t) / 1.45)
     for (let i = 0; i < pulse.length; i++) samples[at + i] += mid * pulse[i]
   }
   return samples
@@ -60,8 +65,7 @@ export function reflectionGain(metres: number, cover: number) {
 // One convolver for the whole crew. No impulse asset or per-speaker FFT.
 export function forestReverb(ctx: BaseAudioContext) {
   const impulse = ctx.createBuffer(2, Math.round(1.5 * ctx.sampleRate), ctx.sampleRate)
-  for (const ear of [0, 1] as const)
-    impulse.copyToChannel(forestImpulse(ctx.sampleRate, ear), ear)
+  for (const ear of [0, 1] as const) impulse.copyToChannel(forestImpulse(ctx.sampleRate, ear), ear)
   const node = ctx.createConvolver()
   node.normalize = false
   node.buffer = impulse

@@ -906,7 +906,11 @@ function machine(s: World, p: Elf, now: number, atTable: boolean, q?: Target) {
 
 const markedGear = new Set<string>([...tools, ...weapons])
 
-export function dayView(camera: ChaseCamera, paper: { readonly current: Finish }, speaking: ReadonlySet<string>) {
+export function dayView(
+  camera: ChaseCamera,
+  paper: { readonly current: Finish },
+  speaking: ReadonlySet<string>,
+) {
   const order = el('#order'),
     timer = el('#clock'),
     belt = el('#belt'),

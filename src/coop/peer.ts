@@ -1,5 +1,4 @@
 import { Repo, Presence, isValidDocumentId, peerStateKey } from '@automerge/automerge-repo'
-import { validVoice, type VoiceMessage, type VoiceSignal } from './voice.ts'
 import { MemoryStorageAdapter, SubductionBackend } from '@automerge/automerge-repo-subduction'
 import { WebSocketNetworkAdapter } from '@automerge/automerge-repo-subduction-network-websocket'
 import { Shift } from '../game/shift.ts'
@@ -14,6 +13,7 @@ import { names, readProfile, type Profile } from '../game/profile.ts'
 import { editTuning, hasTuningMaps, prepareTuning, type TuningEdit } from './tuning.ts'
 import { createDoc, type GameDoc, Projection } from './state.ts'
 import { beforeStep, MotionStream, type Motion } from './motion.ts'
+import { validVoice, type VoiceMessage, type VoiceSignal } from './voice.ts'
 import { checkInMs, checkRoom, heldUntil, reservationMs, type RoomCheck } from './reopen.ts'
 
 export type Join = {
@@ -220,9 +220,12 @@ export async function openPeer(
       if (dropped || !joined || !validVoice(m, voice) || m.id === id) return
       const peer = presence.getPeerStates().value[peerStateKey(event)]
       if (
-        peer?.value.id === m.id && Date.now() - peer.lastSeenAt < timeout &&
-        game.s.players[id]?.connected && game.s.players[m.id]?.connected
-      ) send('voice', m)
+        peer?.value.id === m.id &&
+        Date.now() - peer.lastSeenAt < timeout &&
+        game.s.players[id]?.connected &&
+        game.s.players[m.id]?.connected
+      )
+        send('voice', m)
       return
     }
     if (m?.type === 'sawTime') {
@@ -568,7 +571,7 @@ export async function openPeer(
         if (data.kind === 'hello') voice = data.session
         if (voice !== data.session) return
         if (data.kind === 'bye') voice = ''
-        signal(data)
+        if (joined && game.s.players[id]?.connected) signal(data)
         return
       }
       // Stamp each edge on this peer's game clock, before the 30 Hz

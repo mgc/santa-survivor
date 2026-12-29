@@ -1,6 +1,6 @@
 import type { VoiceMessage, VoiceSignal } from '../coop/voice.ts'
 import { live, type World } from '../game/world.ts'
-import { voiceGain } from './spatial.ts'
+import { voiceDistance, voiceRange } from './spatial.ts'
 
 type Call = {
   pc: RTCPeerConnection
@@ -43,18 +43,18 @@ export class VoiceMesh {
   // across the boundary so walking back into range doesn't need another call.
   publish(world: World, mic?: MediaStreamTrack) {
     const me = world.players[this.id]
+    const spatial = live(world)
     for (const [id, link] of this.links) {
       const other = world.players[id]
       if (!other?.connected || !me?.connected) {
         this.remove(id)
         continue
       }
-      const track = mic && (!live(world) || voiceGain(me, other) > 0) ? mic : null
+      const track = mic && (!spatial || voiceDistance(me, other) < voiceRange) ? mic : null
       if (link.track === track) continue
       link.track = track
       const call = link.call
-      if (call?.sender)
-        void call.sender.replaceTrack(track).catch(() => this.drop(link, call))
+      if (call?.sender) void call.sender.replaceTrack(track).catch(() => this.drop(link, call))
     }
   }
 
@@ -66,7 +66,7 @@ export class VoiceMesh {
     return 'Connecting'
   }
 
-  remove(id: string) {
+  private remove(id: string) {
     const link = this.links.get(id)
     if (link?.call) this.drop(link, link.call)
     this.links.delete(id)
@@ -119,7 +119,6 @@ export class VoiceMesh {
       link.seen = performance.now()
       return
     }
-    if (!('attempt' in m)) return
     if (m.kind === 'offer') {
       if (!caller && m.attempt > link.attempt) this.start(m.id, link, m.attempt, m.value)
       return
@@ -138,17 +137,28 @@ export class VoiceMesh {
     if (link.call) this.drop(link, link.call)
     link.attempt = attempt
     link.retry = performance.now() + Math.min(60000, 10000 * attempt)
-    const pc = new RTCPeerConnection({ iceServers: [{ urls: 'stun:stun.cloudflare.com:3478' }] })
+    let pc: RTCPeerConnection
+    try {
+      pc = new RTCPeerConnection({ iceServers: [{ urls: 'stun:stun.cloudflare.com:3478' }] })
+    } catch {
+      // Some browsers expose the API but disallow opening a connection.
+      // Leave this pair on the normal retry schedule. Other calls can continue.
+      return
+    }
     const call: Call = { pc, early: [] }
     link.call = call
     const send = (kind: 'offer' | 'answer' | 'ice', value: string) => {
-      if (link.call === call) this.send({ session: this.session, to: link.session, kind, attempt, value })
+      if (link.call === call)
+        this.send({ session: this.session, to: link.session, kind, attempt, value })
     }
     pc.onicecandidate = ({ candidate }) => {
       if (candidate?.candidate) send('ice', candidate.candidate)
     }
     pc.ontrack = ({ track }) => {
-      if (link.call === call && track.kind === 'audio') call.detach = this.play(id, track)
+      if (link.call === call && track.kind === 'audio') {
+        call.detach?.()
+        call.detach = this.play(id, track)
+      }
     }
     pc.onconnectionstatechange = () => {
       if (pc.connectionState === 'failed') this.drop(link, call)

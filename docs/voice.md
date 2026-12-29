@@ -1,0 +1,60 @@
+# Proximity voice
+
+Join the same invite in two browsers over HTTPS or localhost. Put on headphones and press **Y** or click **Voice**. Each player chooses whether to join. Reloading starts with voice off.
+
+| Mode | What happens |
+| --- | --- |
+| Listen only | Hear the crew without requesting a microphone. Switching here stops any active microphone. |
+| Hold T to talk | The mic starts muted. Release T, move focus away from the game or hide the tab to stop talking. |
+| Open mic | The mic starts live. Tap T or use **Mute mic** to toggle it. A hidden tab silences the mic until you return. |
+| Leave voice | Close all voice connections and release the microphone. Stay in the game. |
+
+The voice slider and the **Mute** button beside each name affect just your playback. **N** mutes the game output, including voice. Your microphone has its own control. The green marks on name tags show speech detected on your device. The game never saves microphone audio.
+
+## Listen offline
+
+Run `pnpm preview:voice` and open `.work/Voices-in-the-snow.html`. The file works on its own. Choose a landmark under **Call from** to hear it from the workbench, or drag the red elf to set distance and direction. **Compare A / B** plays the same sound dry and then with the selected environment. The default clip is the game's existing elf whoop. **Use a clip** plays up to eight seconds of your own audio locally. The preview never opens your mic.
+
+## What carries across the valley
+
+The lobby and the breaks between shifts have a single centred conversation. During play, turn the camera toward a friend to centre their voice. The cabin is a separate space. A pair of players on opposite sides of its door cannot hear each other.
+
+The game measures straight-line distance in metres, including terrain height. Voices are full volume through 3 m, about 4 dB down at 10 m and fade completely over the last 4 m before the 70 m limit. The [distance curve](../src/client/spatial.ts) is the same in both directions. With the listener at the workbench, the [map landmarks](../src/game/terrain.ts) give these direct levels before the volume control, stereo panning and reflections.
+
+| Caller | Distance | Level relative to nearby speech |
+| --- | ---: | ---: |
+| Holly Hollow | 53.5 m | −22 dB |
+| Wisp Fen | 61.4 m | −24 dB |
+| Centre of the Fen pond | 66.0 m | −25 dB |
+| Timber Run summit | 73.7 m | Silent |
+| Split Crown | 86.0 m | Silent |
+
+Both clients check the boundary. The sender detaches the microphone track for an out-of-range peer. The receiver also fades the sound using the interpolated positions visible on screen. The call stays connected, so walking back into range resumes audio without another handshake.
+
+## Snow and trees
+
+Two measurements informed the [generated stereo impulse response](../src/client/forest-acoustics.ts).
+
+- [Experimental measurements of acoustical properties of snow](https://www.sciencedirect.com/science/article/abs/pii/S0003682X1500208X) found that the snow samples absorbed more energy above 1 kHz than below it. The model gives the ground a weak, low-pass reflection. The direct voice retains the consonants that make speech easy to follow.
+- [Shelley, Murphy and Chadwick’s recordings in snow-covered Koli National Park](https://eprints.whiterose.ac.uk/id/eprint/78001/1/56.dafx2013_submission_26.pdf) show a directional first arrival, high speech clarity and scattered reflections. The 1 kHz octave took an estimated 1.3–1.7 seconds to decay by 60 dB. The model uses a few distinct trunk reflections followed by a quiet diffuse tail. The midrange decays over 1.45 seconds and the broadband component over 0.42 seconds.
+
+These values approximate one snowy forest. The reflection timings, blend, and hearing distance are gameplay choices. The [mixer](../src/client/voice-audio.ts) shares one stereo convolver across incoming voices. It checks standing trees within 20 m of the listener four times a second. Felling trees reduces the reflections. Distant voices have proportionally more reflected sound. Distance and mute apply before that split. The lobby and cabin skip the outdoor effect.
+
+## Connections and privacy
+
+The game uses the existing [Automerge peer](../src/coop/peer.ts) for ephemeral discovery, offers, answers and ICE candidates. These broadcasts stay out of the campaign document. Each opt-in has a fresh session ID, and a worker checks the sending peer against recent seat presence. The [WebRTC mesh](../src/client/voice-mesh.ts) opens one bidirectional audio connection per pair. With ten people in voice each browser maintains nine connections, and can upload nine copies of its microphone audio. The room has no central voice host.
+
+The only configured ICE service is [Cloudflare STUN](https://developers.cloudflare.com/realtime/turn/) at `stun:stun.cloudflare.com:3478`. [Cloudflare lists STUN as free](https://developers.cloudflare.com/realtime/turn/faq/). Audio travels directly between browsers. No voice service account, API key, paid media server or TURN relay is required. The game still needs its usual web hosting and Automerge sync service. The default public sync service is experimental.
+
+**Share invites with people you trust.** Signaling is broadcast to the room, including the connection information that can [reveal IP addresses](https://www.w3.org/TR/webrtc/#revealing-ip-addresses). A modified client could report a different position. Treat range as a gameplay rule and use **Leave voice** before speaking privately.
+
+A dropped game connection disables the mic and closes every call. A reconnect within the 30-second seat reservation rejoins voice with a new session. Some NATs and firewalls prevent direct connections. **No route · Retrying** means that pair could not establish a path. Other pairs and the game can continue. If this is common, add TURN with short-lived credentials.
+
+For another open-source proximity voice project, see [BetterCrewLink](https://github.com/OhMyGuus/BetterCrewLink). This game uses browser WebRTC APIs directly.
+
+## Check a build
+
+1. Run `pnpm test` to check the distance curve, map landmarks, forest response and signaling validation.
+2. Run `pnpm build` then `pnpm test:voice`. The browser suite uses fake microphone hardware, real WebRTC audio and a private Automerge relay. It tests permission failure, push-to-talk, mute, reconnection, playback in both directions, the map landmarks, cabin separation and cleanup.
+3. On a machine that can render ten copies of the game, run `GRAPHICS_LOW=1 VOICE_FULL=1 pnpm test:voice` to also check decoded audio on all 90 paths.
+4. For an Internet check, use the same HTTPS invite on two different networks. [Microphone access requires a secure context](https://developer.mozilla.org/en-US/docs/Web/API/MediaDevices/getUserMedia). Check both directions in the lobby, then try the locations above. A same-machine test cannot establish how often real networks will need TURN.

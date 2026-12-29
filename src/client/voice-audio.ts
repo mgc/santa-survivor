@@ -1,10 +1,9 @@
-import { dist } from '../game/geometry.ts'
 import { indoors } from '../game/interior.ts'
 import type { Elf } from '../game/player.ts'
 import { live, type World } from '../game/world.ts'
 import { muted } from '../audio.ts'
 import { forestCover, forestReverb, reflectionGain } from './forest-acoustics.ts'
-import { stereo, voiceGain } from './spatial.ts'
+import { stereo, voiceDistance, voiceGain } from './spatial.ts'
 
 // Sample locally. Neither microphone levels nor speaking flags go over sync.
 function meter(source: AudioNode) {
@@ -114,13 +113,18 @@ export function voiceMix(
       }
       for (const [id, lane] of sources) {
         const other = people.find((p) => p.id === id)
-        const gain = !other?.connected || silenced.has(id) ? 0 : spatial ? voiceGain(me, other) : 1
+        const metres = spatial && other ? voiceDistance(me, other) : 0
+        const gain = !other?.connected || silenced.has(id) ? 0 : voiceGain(metres)
         const pan = gain && spatial && other ? stereo(me, other, right) : 0
-        const wet = gain && woods && other ? reflectionGain(dist(me, other), cover) : 0
-        if (Math.abs(lane.send.value - wet) > 0.001) lane.send.setTargetAtTime(wet, ctx.currentTime, 0.06)
-        if (Math.abs(lane.gain.value - gain) > 0.001) lane.gain.setTargetAtTime(gain, ctx.currentTime, 0.04)
-        if (Math.abs(lane.pan.value - pan) > 0.01) lane.pan.setTargetAtTime(pan, ctx.currentTime, 0.04)
-        if (sample && gain && bus.gain.value > 0.001 && !muted() && lane.talking(time)) speaking.add(id)
+        const wet = gain && woods ? reflectionGain(metres, cover) : 0
+        if (Math.abs(lane.send.value - wet) > 0.001)
+          lane.send.setTargetAtTime(wet, ctx.currentTime, 0.06)
+        if (Math.abs(lane.gain.value - gain) > 0.001)
+          lane.gain.setTargetAtTime(gain, ctx.currentTime, 0.04)
+        if (Math.abs(lane.pan.value - pan) > 0.01)
+          lane.pan.setTargetAtTime(pan, ctx.currentTime, 0.04)
+        if (sample && gain && bus.gain.value > 0.001 && !muted() && lane.talking(time))
+          speaking.add(id)
       }
     },
     close() {

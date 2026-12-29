@@ -907,8 +907,9 @@ export function menus(
         team +
         '</div><div>' +
         (page === 'help' && !s.drill ? '<button data-new-room>New Room</button>' : '') +
-        (el('#voice').hidden ? '' :
-          '<button data-voice-menu aria-keyshortcuts="Y"><span>Voice</span><span>Mic on</span> <kbd>Y</kbd></button>') +
+        (el('#voice').hidden
+          ? ''
+          : '<button data-voice-menu aria-keyshortcuts="Y"><span>Voice</span><span>Mic on</span> <kbd>Y</kbd></button>') +
         '<button data-invite>Invite <kbd>I</kbd></button>' +
         (page !== 'orders' && !s.drill && live(s)
           ? '<button data-open="orders">Map & ' +

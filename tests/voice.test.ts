@@ -1,25 +1,47 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { forestCover, forestImpulse, reflectionGain } from '../src/client/forest-acoustics.ts'
-import { stereo, voiceGain } from '../src/client/spatial.ts'
+import { stereo, voiceDistance, voiceGain } from '../src/client/spatial.ts'
 import { validVoice, type VoiceMessage } from '../src/coop/voice.ts'
 import { bedside } from '../src/game/interior.ts'
 import { timberById } from '../src/game/timber.ts'
-import { spawn } from '../src/game/yard.ts'
+import {
+  bench,
+  chest,
+  fen,
+  holly,
+  mill,
+  pond,
+  spawn,
+  split,
+  timber,
+  wrap,
+} from '../src/game/yard.ts'
 import { newWorld } from '../src/game/world.ts'
 
 test('voice has a close conversation zone, a smooth fade and a hard limit', () => {
-  const here = { x: 0, z: 0 }
-  const gain = (x: number) => voiceGain(here, { x, z: 0 })
-  assert.equal(gain(0), 1)
-  assert.equal(gain(3), 1)
-  assert.equal(gain(-11.5), 0.5)
-  for (let x = 4; x <= 20; x++) assert(gain(x) < gain(x - 1))
-  assert.equal(gain(20), 0)
-  assert.equal(gain(200), 0)
+  assert.equal(voiceGain(0), 1)
+  assert.equal(voiceGain(3), 1)
+  assert(Math.abs(voiceGain(10) - 0.63) < 0.01)
+  for (let x = 4; x <= 70; x++) assert(voiceGain(x) < voiceGain(x - 1))
+  assert.equal(voiceGain(70), 0)
+  assert.equal(voiceGain(200), 0)
   // No sound through the boundary even for positions only centimetres apart.
-  assert.equal(voiceGain({ x: 150, z: 0 }, { x: 150.01, z: 0 }), 0)
-  assert.equal(voiceGain(bedside, { ...bedside, x: bedside.x + 1 }), 1)
+  assert.equal(voiceGain(voiceDistance({ x: 150, z: 0 }, { x: 150.01, z: 0 })), 0)
+  assert.equal(voiceGain(voiceDistance(bedside, { ...bedside, x: bedside.x + 1 })), 1)
+})
+
+test('workshop hears faint voices from Wisp Fen and Holly Hollow but none from the ridge', () => {
+  for (const station of [chest, bench, mill, wrap]) {
+    for (const landmark of [fen, holly]) {
+      const gain = voiceGain(voiceDistance(station, landmark))
+      assert(gain > 0.05 && gain < 0.1)
+      assert.equal(voiceGain(voiceDistance(landmark, station)), gain)
+    }
+    for (const peak of [timber, split]) assert.equal(voiceGain(voiceDistance(station, peak)), 0)
+  }
+  const water = voiceGain(voiceDistance(bench, pond))
+  assert(water > 0.045 && water < 0.07)
 })
 
 test('panning follows the camera with a soft centre for passing players', () => {
@@ -72,16 +94,22 @@ test('snowy forest has sparse early echoes and a quiet, decorrelated midrange ta
 
 test('only the active voice session accepts directed, audio-only negotiations', () => {
   const to = crypto.randomUUID()
-  const hello = {type: 'voice', id: 'blue', session: crypto.randomUUID(), kind: 'hello'} as const
-  const offer: VoiceMessage = {...hello, to, kind:'offer', attempt:1, value:'v=0\r\nm=audio 9 UDP/TLS/RTP/SAVPF 111\r\n'}
+  const hello = { type: 'voice', id: 'blue', session: crypto.randomUUID(), kind: 'hello' } as const
+  const offer: VoiceMessage = {
+    ...hello,
+    to,
+    kind: 'offer',
+    attempt: 1,
+    value: 'v=0\r\nm=audio 9 UDP/TLS/RTP/SAVPF 111\r\n',
+  }
   assert(validVoice(hello, to))
   assert(!validVoice(hello, ''))
   assert(validVoice(offer, to))
   assert(!validVoice(offer, crypto.randomUUID()))
-  assert(!validVoice({...offer, session: 'old'}, to))
-  assert(!validVoice({...offer, value: offer.value + 'm=video 9\r\n'}, to))
-  assert(!validVoice({...offer, value: offer.value + 'a'.repeat(16384)}, to))
-  assert(!validVoice({...offer, attempt: 0}, to))
-  assert(!validVoice({...offer, kind: 'ice'}, to))
-  assert(validVoice({...offer, kind: 'ice', value: 'candidate:1 1 udp ...'}, to))
+  assert(!validVoice({ ...offer, session: 'old' }, to))
+  assert(!validVoice({ ...offer, value: offer.value + 'm=video 9\r\n' }, to))
+  assert(!validVoice({ ...offer, value: offer.value + 'a'.repeat(16384) }, to))
+  assert(!validVoice({ ...offer, attempt: 0 }, to))
+  assert(!validVoice({ ...offer, kind: 'ice' }, to))
+  assert(validVoice({ ...offer, kind: 'ice', value: 'candidate:1 1 udp ...' }, to))
 })

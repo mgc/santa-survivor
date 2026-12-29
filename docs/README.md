@@ -13,6 +13,7 @@
 | [Graphics lab](graphics.md) | [Interactive comparison](../evidence/graphics/index.html), rendering techniques and 18-route timing results |
 | [Combat playtest](wolf-combat.md) | Guard and dodge timing, weapon comparisons and encounter checks |
 | [Wisp Fen cannon](cannon.md) | How to lift, steer and fire it, plus the rules for sharing one load across the room |
+| [Proximity voice](voice.md) | Microphone controls, hearing range, snowy forest acoustics and direct connections |
 
 ## Campaign
 
@@ -190,7 +191,8 @@ On the separate arrow keys, **←** attacks, **→** snatches, **↑** opens the
 | H | Open help, fullscreen and audio settings |
 | L | Toggle fullscreen in the lobby, campaign or practice. You can also click **Fullscreen** in Controls. |
 | P | Show or hide the FPS counter in the lobby, campaign or practice |
-| N, K | Toggle all audio with N or only the score with K. Each browser remembers its own settings |
+| Y, T | Open [Voice](voice.md) with Y. Listen only, hold T to talk or choose Open mic and tap T to mute |
+| N, K | Toggle sound output with N or only the score with K. The mic has its own mute. Each browser remembers its sound settings |
 
 Watch for two blue patches of ice in the yard, one in the southwest corner and one by the workshop. **Snow shoes** give you traction on ice. Without them, your elf slips and slides on their seat after about three steps. **Hold a movement key to get up** and take a few more steps. You keep your health and whatever you’re carrying. Aim a sled before you reach the ice, since it coasts a long way. Enemies can skid past you, too.
 
@@ -322,6 +324,7 @@ Run `pnpm build` before these suites. They use Playwright Chromium, Xvfb, xauth 
 
 | Command | What it checks |
 | --- | --- |
+| `pnpm test:voice` | Two browsers exchange audio through WebRTC. Check microphone permission, mute, reconnect, distance, the cabin and forest reflections |
 | `pnpm test:tuning` | Edit shared difficulty presets, simulate a season, verify Dream prices and refunds and join a room with a pending draft |
 | `pnpm test:calendar` | Choose either campaign in two browsers and check the dates, 30-second dusk, eleven upgrade votes, Vacation, replay and a full lobby with a controlled clock |
 | `pnpm test:lobby` | Delay model downloads and room creation. Check the early lobby, controls, solo cancellation, difficulty, audio, invites, playing in the snow and movement into day one |

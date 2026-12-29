@@ -1,6 +1,7 @@
 import { browserGame } from './browser-game.mjs'
-import { assert, driver, fit, ready, shot, sleep } from './driver.mjs'
+import { agree, assert, dist, driver, fit, ready, shot, sleep } from './driver.mjs'
 import { bedside } from '../src/game/interior.ts'
+import { bench, fen, holly, pond, split, timber } from '../src/game/yard.ts'
 
 // Observe the real game, Automerge workers and RTCPeerConnections. Only the
 // microphone hardware is fake. Never request the developer's actual input.
@@ -8,12 +9,17 @@ const options = {
   fakeMicrophone: true,
   async prepareContext(ctx) {
     await ctx.grantPermissions(['clipboard-read', 'clipboard-write', 'microphone'])
-    await ctx.addInitScript(() => {
+    await ctx.addInitScript((full) => {
       const request = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices)
       window.mics = []
       window.calls = []
+      window.heard = new Set()
       window.RTCPeerConnection = class extends RTCPeerConnection {
         constructor(config) {
+          if (window.failNextCall) {
+            window.failNextCall = false
+            throw new DOMException('WebRTC temporarily unavailable', 'NotSupportedError')
+          }
           super(config)
           window.calls.push(this)
         }
@@ -45,27 +51,40 @@ const options = {
               return Math.max(...data)
             }
           }
+          if (full) {
+            const track = stream.getAudioTracks()[0]
+            const signal = peak(node)
+            const watch = setInterval(() => {
+              if (signal() > 0.001) window.heard.add(track.id)
+              if (window.heard.has(track.id) || track.readyState === 'ended') clearInterval(watch)
+            }, 80)
+          }
           queueMicrotask(() => {
-            const gain = next.get(node).find(n => n instanceof GainNode)
-            const pan = next.get(gain).find(n => n instanceof StereoPannerNode)
-            const send = next.get(gain).find(n => n instanceof GainNode)
+            const gain = next.get(node).find((n) => n instanceof GainNode)
+            const pan = next.get(gain).find((n) => n instanceof StereoPannerNode)
+            const send = next.get(gain).find((n) => n instanceof GainNode)
             const mix = peak(next.get(pan)[0])
             const wet = peak(next.get(next.get(send)[0])[0])
             window.sampleVoice = () => ({
-              gain: gain.gain.value, pan: pan.pan.value, send: send.gain.value,
-              peak: mix(), reflected: wet(),
+              gain: gain.gain.value,
+              pan: pan.pan.value,
+              send: send.gain.value,
+              peak: mix(),
+              reflected: wet(),
             })
           })
         }
         return node
       }
-    })
+    }, process.env.VOICE_FULL === '1')
   },
 }
 const game = await browserGame()
 const d = await driver(game, options)
-const connected = (page) => page.waitForFunction(() =>
-  window.calls.at(-1)?.connectionState === 'connected', null, {timeout: 18000})
+const connected = (page) =>
+  page.waitForFunction(() => window.calls.at(-1)?.connectionState === 'connected', null, {
+    timeout: 18000,
+  })
 const sound = (page) => page.waitForFunction(() => window.sampleVoice?.().peak > 0.002)
 const quiet = async (page) => {
   await sleep(550)
@@ -76,8 +95,9 @@ const quiet = async (page) => {
 }
 try {
   const [red, blue] = await d.pair()
-  const a = red.page, b = blue.page
-  assert.deepEqual(await a.evaluate(() => [window.mics.length, window.calls.length]), [0,0])
+  const a = red.page,
+    b = blue.page
+  assert.deepEqual(await a.evaluate(() => [window.mics.length, window.calls.length]), [0, 0])
   await shot(red, 'lobby')
   await a.click('#voice')
   await shot(red, 'off')
@@ -90,18 +110,28 @@ try {
     }
   })
   await a.click('[data-voice=open]')
-  await a.locator('#voice-status').filter({hasText: 'Microphone blocked'}).waitFor()
+  await a.locator('#voice-status').filter({ hasText: 'Microphone blocked' }).waitFor()
   assert.equal(await a.isVisible('#voice-settings'), false)
   await a.click('[data-voice=listen]')
   await a.waitForSelector('#voice-settings')
-  assert.deepEqual(await a.evaluate(() => [window.mics.length, window.calls.length]), [0,0])
+  assert.deepEqual(await a.evaluate(() => [window.mics.length, window.calls.length]), [0, 0])
+  const caller = red.id < blue.id ? a : b
+  await caller.evaluate(() => {
+    window.failNextCall = true
+  })
   await b.keyboard.press('y')
   await b.click('[data-voice=push]')
+  await caller.locator('#voice-crew small').filter({ hasText: 'Retrying' }).waitFor()
   await Promise.all([connected(a), connected(b)])
   assert.equal(await b.evaluate(() => window.mics[0].enabled), false)
   assert.equal(await a.evaluate(() => window.mics.length), 0)
-  assert.deepEqual(await b.evaluate(() => window.calls[0].getConfiguration().iceServers.flatMap(s=>s.urls)), ['stun:stun.cloudflare.com:3478'])
-  await a.locator('#voice-crew small').filter({hasText:'Connected'}).waitFor()
+  assert.deepEqual(
+    await b.evaluate(() => window.calls[0].getConfiguration().iceServers.flatMap((s) => s.urls)),
+    ['stun:stun.cloudflare.com:3478'],
+  )
+  await a.locator('#voice-crew small').filter({ hasText: 'Connected' }).waitFor()
+  const saved = await game.room.repo.find(new URL(a.url()).hash.slice(1))
+  assert.doesNotMatch(JSON.stringify(saved.doc()), /"voice"|candidate:|a=fingerprint:/)
   await shot(red, 'listen')
   await b.keyboard.press('x')
   await b.keyboard.down('t')
@@ -151,37 +181,57 @@ try {
   await quiet(b)
   assert.equal(await b.evaluate(() => window.calls.length), 1)
   await a.click('#voice-leave')
-  await b.waitForFunction(() => window.calls.every(c => c.connectionState === 'closed'))
+  await b.waitForFunction(() => window.calls.every((c) => c.connectionState === 'closed'))
   await a.click('[data-voice=listen]')
   await b.waitForFunction(() => window.calls.length === 2)
   await Promise.all([connected(a), connected(b)])
   await sound(a)
-  await b.keyboard.press('y')
+  // The network adapter reconnects a dropped seat. Voice must tear down
+  // the previous call and join again without another microphone prompt.
+  game.room.sockets[1].terminate()
+  await b.waitForFunction(() => window.calls[1].connectionState === 'closed')
+  await b.waitForFunction(() => window.calls.length >= 3, null, { timeout: 18000 })
+  await Promise.all([connected(a), connected(b)])
+  await sound(a)
+  assert.equal(await b.evaluate(() => window.mics.length), 1)
+  await b.keyboard.press('h')
+  await b.locator('[data-voice-menu]').getByText('Mic on').waitFor()
+  await b.click('[data-voice-menu]')
   await b.click('#voice-leave')
   assert.equal(await b.evaluate(() => window.mics[0].readyState), 'ended')
   // Closing the dialog must invalidate a still-pending permission prompt.
   await b.evaluate(() => {
     const media = navigator.mediaDevices
     const allow = media.getUserMedia
-    media.getUserMedia = (opts) => new Promise(resolve => {
-      window.grantLate = () => resolve(allow(opts))
-    })
+    media.getUserMedia = (opts) =>
+      new Promise((resolve) => {
+        window.grantLate = () => resolve(allow(opts))
+      })
   })
   await b.click('[data-voice=open]')
   await b.keyboard.press('Escape')
   await b.evaluate(() => window.grantLate())
   await b.waitForFunction(() => window.mics[1]?.readyState === 'ended')
   assert.deepEqual(d.errors, [])
-  console.log('Mic replacement, audio both ways, leaving and rejoining with the same seat OK.')
+  console.log('Mic replacement, reconnect, rejoining and permission cancellation OK.')
 } catch (e) {
   for (const a of d.crew) {
-    console.log(await a.page.evaluate(() => ({
-      hidden: document.hidden, mics: window.mics.map(m => [m.enabled, m.readyState]),
-      status:document.querySelector('#voice-status')?.textContent,
-      calls:window.calls.map(c=>[c.signalingState,c.connectionState,c.iceConnectionState]),
-      audio:window.sampleVoice?.(),
-    })).catch(()=>{}))
-    await shot(a,'failed-'+a.i).catch(()=>{})
+    console.log(
+      await a.page
+        .evaluate(() => ({
+          hidden: document.hidden,
+          mics: window.mics.map((m) => [m.enabled, m.readyState]),
+          status: document.querySelector('#voice-status')?.textContent,
+          calls: window.calls.map((c) => [
+            c.signalingState,
+            c.connectionState,
+            c.iceConnectionState,
+          ]),
+          audio: window.sampleVoice?.(),
+        }))
+        .catch(() => {}),
+    )
+    await shot(a, 'failed-' + a.i).catch(() => {})
   }
   throw e
 } finally {
@@ -194,17 +244,18 @@ const staged = await browserGame({ staged: true })
 const scene = await driver(staged, options)
 try {
   const [red, blue] = await scene.pair()
-  const a = red.page, b = blue.page
+  const a = red.page,
+    b = blue.page
   await ready(scene.crew)
-  for (const page of [a,b]) {
+  for (const page of [a, b]) {
     await page.keyboard.press('y')
     await page.click(page === a ? '[data-voice=listen]' : '[data-voice=open]')
     await page.waitForSelector('#voice-settings')
     await page.keyboard.press('y')
   }
   await Promise.all([connected(a), connected(b)])
-  const sending = active => b.waitForFunction(active =>
-    !!window.calls[0]?.getSenders()[0]?.track === active, active)
+  const sending = (active) =>
+    b.waitForFunction((active) => !!window.calls[0]?.getSenders()[0]?.track === active, active)
   await sending(true)
   await sound(a)
   await a.waitForFunction(() => window.sampleVoice().send > 0.02)
@@ -213,14 +264,33 @@ try {
   staged.room.pose(0, -6.5, -28)
   staged.room.pose(1, -6.5, -38)
   await a.waitForFunction(() => {
-    const {gain,send,reflected} = window.sampleVoice()
+    const { gain, send, reflected } = window.sampleVoice()
     return gain > 0.58 && gain < 0.68 && send > 0.17 && reflected > 0.0002
   })
   await shot(red, 'forest')
-  staged.room.pose(1, -6.5, -51)
-  await sending(false)
-  await quiet(a)
-  staged.room.pose(1, -6.5, -30)
+  // Stand directly in front of the workbench and call from the map pins.
+  staged.room.pose(0, bench.x, bench.z + 1.6)
+  const move = async (mark) => {
+    staged.room.pose(1, mark.x, mark.z)
+    await agree(scene.crew, (p) => dist(p.s.players[blue.id], mark) < 1.5)
+  }
+  for (const mark of [holly, fen, pond]) {
+    await move(mark)
+    await a.waitForFunction((x) => {
+      const { gain, peak, pan } = window.sampleVoice()
+      return gain > 0.03 && gain < 0.1 && peak > 0.001 && pan * x > 0
+    }, mark.x)
+    await sending(true)
+  }
+  for (const peak of [timber, split]) {
+    await move(peak)
+    await sending(false)
+    await quiet(a)
+  }
+  await a.keyboard.press('y')
+  await a.locator('#voice-crew small').filter({ hasText: 'Out of range' }).waitFor()
+  await a.keyboard.press('y')
+  staged.room.pose(1, bench.x + 2, bench.z + 1.6)
   await sending(true)
   await sound(a)
   staged.room.pose(0, bedside.x, bedside.z)
@@ -229,11 +299,57 @@ try {
   staged.room.pose(1, bedside.x + 2, bedside.z)
   await sending(true)
   await sound(a)
-  await a.waitForFunction(() => window.sampleVoice().send < 0.001 && window.sampleVoice().reflected < 0.00001)
+  await a.waitForFunction(
+    () => window.sampleVoice().send < 0.001 && window.sampleVoice().reflected < 0.00001,
+  )
   assert.equal(await b.evaluate(() => window.calls.length), 1)
   assert.deepEqual(scene.errors, [])
-  console.log('Clear yard, forest reflections, range cutoff, cabin separation and return to range OK.')
+  console.log(
+    'Clear yard, forest reflections, range cutoff, cabin separation and return to range OK.',
+  )
 } finally {
   await scene.browser.close()
   await staged.close()
+}
+
+// Optional stress check. Ten rendered clients can exceed the memory budget
+// of smaller test machines. Check each decoded track before the mixed bus.
+if (process.env.VOICE_FULL === '1') {
+  const room = await browserGame()
+  const full = await driver(room, options)
+  try {
+    const host = await full.open(room.url, 0, 820, 580)
+    const link = await full.invite(host)
+    for (let seat = 1; seat < 10; seat += 3) {
+      await Promise.all([0, 1, 2].map((i) => full.open(link, seat + i, 560, 420)))
+    }
+    await agree(
+      full.crew,
+      (a) => Object.values(a.s.players).filter((p) => p.connected).length === 10,
+      15000,
+    )
+    await Promise.all(
+      full.crew.map(async ({ page }) => {
+        await page.keyboard.press('y')
+        await page.click('[data-voice=open]', { timeout: 18000 })
+        await page.waitForFunction(
+          () => {
+            const active = window.calls.filter((c) => c.connectionState === 'connected')
+            return (
+              active.length === 9 &&
+              active.every((c) => window.heard.has(c.getReceivers()[0].track.id))
+            )
+          },
+          null,
+          { timeout: 45000 },
+        )
+      }),
+    )
+    await shot(host, 'full-crew')
+    assert.deepEqual(full.errors, [])
+    console.log('All 10 seats received audio from all 9 other players.')
+  } finally {
+    await full.browser.close()
+    await room.close()
+  }
 }

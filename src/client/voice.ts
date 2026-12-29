@@ -2,8 +2,9 @@ import { muted, voiceOutput } from '../audio.ts'
 import { reservationMs } from '../coop/reopen.ts'
 import type { Session } from '../coop/session.ts'
 import type { Elf } from '../game/player.ts'
-import type { World } from '../game/world.ts'
+import { live, type World } from '../game/world.ts'
 import { closeKey, el, txt } from './signs.ts'
+import { voiceDistance, voiceRange } from './spatial.ts'
 import { voiceMix } from './voice-audio.ts'
 import { VoiceMesh } from './voice-mesh.ts'
 
@@ -32,14 +33,26 @@ export function voiceChat() {
   let expiry: number | undefined
   let renderAt = 0
 
+  function hint() {
+    if (request) return 'Waiting for microphone access…'
+    if (!mode) return 'Voice is off. Choose a mode to join.'
+    if (mode === 'listen') return 'Listening · Your microphone is off.'
+    if (mode === 'push')
+      return mic?.enabled ? 'Mic on · Release T to mute.' : 'Mic muted · Hold T to talk.'
+    return mic?.enabled ? 'Mic on · Press T to mute.' : 'Mic muted · Press T to talk.'
+  }
+
   function render() {
-    const live = !!mic?.enabled
-    const label = !mode ? 'Voice' : mode === 'listen' ? 'Listening' : live ? 'Mic on' : mode === 'push' ? 'Hold T' : 'Muted'
+    const enabled = !!mic?.enabled
+    let label = 'Voice'
+    if (mode === 'listen') label = 'Listening'
+    else if (enabled) label = 'Mic on'
+    else if (mode) label = mode === 'push' ? 'Hold T' : 'Muted'
     txt(button.querySelector('span')!, label)
     button.title = 'Proximity voice (Y) · ' + label
     button.setAttribute('aria-label', 'Proximity voice · ' + label)
     button.classList.toggle('chosen', !!mode)
-    button.classList.toggle('mic-live', live)
+    button.classList.toggle('mic-live', enabled)
     if (!dialog.open) return
     for (const b of modes) {
       b.disabled = !!request
@@ -49,12 +62,8 @@ export function voiceChat() {
     settings.hidden = !mode
     mute.hidden = mode !== 'open'
     txt(mute, transmitting ? 'Mute mic (T)' : 'Unmute mic (T)')
-    const hint = !mode ? 'Voice is off. Choose a mode to join.' :
-      mode === 'listen' ? 'Listening · Your microphone is off.' :
-      mode === 'push' ? (live ? 'Mic on · Release T to mute.' : 'Mic off · Hold T to talk.') :
-      live ? 'Mic on · Press T to mute.' : 'Mic muted · Press T to talk.'
-    txt(status, error || (request ? 'Waiting for microphone access…' :
-      hint + (mode && muted() ? ' Sound is off. Press N in the game to listen.' : '')))
+    const sound = mode && muted() ? ' Sound is off. Press N in the game to listen.' : ''
+    txt(status, error || hint() + sound)
     status.classList.toggle('negative', !!error)
   }
 
@@ -88,14 +97,18 @@ export function voiceChat() {
 
   function stopMic() {
     transmitting = false
-    mic?.stop()
+    if (mic) {
+      mic.onended = null
+      mic.stop()
+    }
     mic = undefined
     mix?.microphone(null)
   }
 
   function leave() {
     clearTimeout(expiry)
-    request = mode = undefined
+    request = undefined
+    mode = undefined
     error = ''
     mesh?.close()
     mesh = undefined
@@ -108,20 +121,26 @@ export function voiceChat() {
   }
 
   async function choose(next: Mode) {
-    if (request || mode === next) return
+    if (request) return
+    error = ''
+    if (mode === next) return render()
     const output = voiceOutput()
     if (!output || !window.RTCPeerConnection || !window.isSecureContext) {
       error = 'Voice needs a browser with WebRTC and audio on HTTPS or localhost.'
       return render()
     }
-    error = ''
     if (next === 'listen') stopMic()
     else if (!mic) {
       const token = (request = {})
       render()
       try {
         const stream = await navigator.mediaDevices.getUserMedia({
-          audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 },
+          audio: {
+            echoCancellation: true,
+            noiseSuppression: true,
+            autoGainControl: true,
+            channelCount: 1,
+          },
         })
         // A permission prompt can outlive this dialog or even the connection.
         if (request !== token || !dialog.open) {
@@ -138,24 +157,31 @@ export function voiceChat() {
         }
       } catch (e) {
         if (request !== token) return
-        error = e instanceof DOMException && e.name === 'NotAllowedError'
-          ? 'Microphone blocked. Allow it in your browser or choose Listen only.'
-          : 'No microphone available. Check your input or choose Listen only.'
+        error =
+          e instanceof DOMException && e.name === 'NotAllowedError'
+            ? 'Microphone blocked. Allow it in your browser or choose Listen only.'
+            : 'No microphone available. Check your input or choose Listen only.'
       } finally {
         if (request === token) request = undefined
       }
       if (!mic) return render()
     }
-    mix ??= voiceMix(output.ctx, output.master, speaking, silenced)
-    mode = next
-    transmitting = mode === 'open'
-    updateVolume()
-    mix.microphone(mic ?? null)
-    connect()
-    updateMic()
+    try {
+      mix ??= voiceMix(output.ctx, output.master, speaking, silenced)
+      if (mic && mode !== 'push' && mode !== 'open') mix.microphone(mic)
+      mode = next
+      transmitting = mode === 'open'
+      updateVolume()
+      if (mesh) updateMic()
+      else connect()
+    } catch {
+      leave()
+      error = 'Could not start voice. Check your browser’s audio settings.'
+      render()
+    }
   }
 
-  function roster(people: Elf[]) {
+  function roster(people: Elf[], spatial: boolean) {
     if (!mesh) return
     for (const row of Array.from(crew.children)) {
       if (!people.some((p) => p.id === (row as HTMLElement).dataset.id)) row.remove()
@@ -175,10 +201,15 @@ export function voiceChat() {
         row = item
       }
       const quiet = silenced.has(p.id)
-      const state = mesh.status(p.id)
+      let state: string = mesh.status(p.id)
+      if (state === 'Connected' && spatial && voiceDistance(people[0], p) >= voiceRange)
+        state = 'Out of range'
       const toggle = row.querySelector('button')!
       txt(row.querySelector('strong')!, p.name)
-      txt(row.querySelector('small')!, speaking.has(p.id) ? 'Speaking' : state === 'Retrying' ? 'No route · Retrying' : state)
+      txt(
+        row.querySelector('small')!,
+        speaking.has(p.id) ? 'Speaking' : state === 'Retrying' ? 'No route · Retrying' : state,
+      )
       row.classList.toggle('positive', speaking.has(p.id))
       txt(toggle, quiet ? 'Unmute' : 'Mute')
       toggle.setAttribute('aria-label', toggle.textContent + ' ' + p.name)
@@ -203,7 +234,12 @@ export function voiceChat() {
   addEventListener('pagehide', leave)
 
   return {
-    dialog, button, speaking, leave, talk, release,
+    dialog,
+    button,
+    speaking,
+    leave,
+    talk,
+    release,
     open() {
       closeKey(close)
       dialog.showModal()
@@ -233,7 +269,7 @@ export function voiceChat() {
       mix.update(people, world, right, time)
       button.classList.toggle('speaking', speaking.has(room.sessionId))
       if (dialog.open && time >= renderAt) {
-        roster(people)
+        roster(people, live(world))
         renderAt = time + 180
       }
     },
