@@ -32,7 +32,7 @@ Phones and tablets show the [trailer](https://youtu.be/dSHm_2kt-Ys) without down
 
 1. Open [santa.horse](https://santa.horse/) to create a room or return to your last campaign on this site. If a friend sent you an invite, open that link to join their room.
 2. Click **Invite** or press **I** and send friends the entire link, including the `#` and room ID. If the browser blocks clipboard access, copy the selected address manually.
-3. Choose a team difficulty. Everyone sees the same setting, and changing it clears ready marks. Easy is the default. A replay keeps your selection.
+3. Choose a team difficulty. Everyone sees the same setting and keeps their ready mark when it changes. Easy is the default. A replay keeps your selection.
 4. If you’re on your own, click **Start** and then **Continue**. Friends can join later. With two to ten elves, click **Ready up**. The last player clicks **Ready & start**.
 
 The same link works throughout the game. Friends can drop in on a working shift, join a decision in Dream Upgrades, help in the siege or vote for a replay. Use **I** to copy it again. Orders, wildlife and Santa’s strength use the number of elves at dawn. They adapt next morning. At ten occupied or reserved seats a visitor can wait and retry with the same link.

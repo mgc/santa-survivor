@@ -537,7 +537,6 @@ export class Shift {
     if (m.key === 'difficulty') {
       if (s.phase !== 'waiting' || !isDifficulty(m.choice) || m.choice === s.difficulty) return
       s.difficulty = m.choice
-      for (const q of Object.values(s.players)) q.ready = false
       return
     }
     if (m.key === 'solo') {

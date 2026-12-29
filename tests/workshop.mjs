@@ -10,7 +10,6 @@ import {
   key,
   look,
   phase,
-  ready,
   save,
   shot,
   sleep,
@@ -67,14 +66,15 @@ try {
   await red.page.click('#ready')
   await until(() => red.p.ready)
   await blue.page.click('[data-difficulty="medium"]')
-  await both((a) => a.s.difficulty === 'medium' && !a.s.players[red.p.id].ready, 'vote reset')
+  await both((a) => a.s.difficulty === 'medium' && a.s.players[red.p.id].ready, 'Red stays ready')
   await red.page.click('[data-difficulty="hard"]')
-  await both((a) => a.s.difficulty === 'hard', 'Hard')
+  await both((a) => a.s.difficulty === 'hard' && a.s.players[red.p.id].ready, 'Hard')
   await shot(red, 'hard')
-  await ready(d.crew)
+  await blue.page.getByRole('button', { name: 'Ready & start' }).click()
+  await phase(d.crew, 'working')
   await both((a) => a.s.orders[0].qty === 5 && a.s.owned.includes('axe'), 'hard opening')
   note(
-    'Both screens show the chosen difficulty. A change clears readiness, and Hard opens with five cars.',
+    'Both screens keep Red ready through difficulty changes, and Hard opens with five cars.',
   )
   await Promise.all(
     d.crew.map((a) => a.page.waitForFunction(() => window.mixer('forest')?.[0] > 0.04)),

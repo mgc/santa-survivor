@@ -16,7 +16,7 @@ import { newWorld } from '../src/game/world.ts'
 import { bench, mill, patches, timber } from '../src/game/yard.ts'
 import { Trial } from './simulation.ts'
 
-test('the shared waiting room resets votes only after a valid, different difficulty', () => {
+test('changing difficulty preserves every ready mark in the shared waiting room', () => {
   const game = new Shift(628)
   const { s } = game
   const a = game.join('a')
@@ -38,15 +38,21 @@ test('the shared waiting room resets votes only after a valid, different difficu
   const { sync } = replica(game)
   set('b', 7, 'medium')
   assert.equal(s.difficulty, 'medium')
-  assert(Object.values(s.players).every((p) => !p.ready))
+  assert(a.ready && s.players.c.ready && !b.ready)
   const client = sync()
   assert.equal(client.difficulty, 'medium')
-  assert(Object.values(client.players).every((p) => !p.ready))
+  assert(client.players.a.ready && client.players.c.ready && !client.players.b.ready)
+  // Keep one undecided elf in the lobby while b is disconnected.
+  const d = game.join('d')
   game.disconnect('b', s.now)
   set('b', 8, 'hard')
   assert.equal(s.difficulty, 'medium')
   set('c', 8, 'hard')
   assert.equal(s.difficulty, 'hard')
+  assert(a.ready && s.players.c.ready && !d.ready)
+  game.press('d', { key: 'ready', round: s.round, seq: 1, yaw: 0 }, s.now)
+  assert.equal(game.s.phase, 'working')
+  assert.equal(game.s.difficulty, 'hard')
 })
 
 test('difficulty is fixed at ready, even across a replay, reconnect and late arrival', () => {

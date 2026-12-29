@@ -129,14 +129,7 @@ function lobbyView(send: Send, camera: Camera) {
     }
     txt(status, title)
     txt(el('#join-hint'), hint)
-    decision.hidden = alone && !n
-    if (!decision.hidden)
-      txt(
-        decision,
-        n
-          ? 'Changing difficulty clears everyone’s ready mark.'
-          : 'Start when everyone here is ready. Friends can join later.',
-      )
+    decision.hidden = alone
     let action = alone
       ? 'Start'
       : p.ready
