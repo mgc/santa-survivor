@@ -30,7 +30,7 @@ import { hurry, collectFold, emerging, fold, takeToy } from './machine.ts'
 import { harvestDrop, preparePickup } from './drops.ts'
 import { takeBarrel, store, deposit, place, placement, flightTime } from './inventory.ts'
 import { stage } from './orders.ts'
-import { capacity, markUse, pickupCue, trapped, type Elf } from './player.ts'
+import { capacity, markUse, pickupCue, trapped, type Action, type Elf } from './player.ts'
 import { tune } from './rules.ts'
 import {
   live,
@@ -67,6 +67,7 @@ export type Target = {
     | 'recorder'
     | 'eat'
     | 'drink'
+    | 'heal'
     | 'kitchen'
     | 'revive'
     | 'snowball'
@@ -309,6 +310,26 @@ function cargo(s: World, p: Elf, v: Sled) {
   }
 }
 
+function jamTarget(p: Elf, s: World) {
+  // In the cabin the camera is fixed, so use the elf's facing instead.
+  const yaw = indoors(p) ? p.face : p.yaw
+  let best: Elf | undefined
+  let score = Infinity
+  for (const q of online(s)) {
+    if (q.id === p.id || !q.hp || q.hp >= tune.maxHealth || Math.abs(p.y - q.y) >= 1.9) continue
+    const d = dist(p, q)
+    const dot = Math.cos(bearing(p, q) - yaw)
+    if (d > tune.reach.elf || dot < 0.89 || !clear(p, q, undefined, s)) continue
+    // Prefer the elf under the aim ring, then the nearer of two in line.
+    const n = 1 - dot + d * 0.02
+    if (n < score) {
+      best = q
+      score = n
+    }
+  }
+  return best
+}
+
 function canRescue(p: Elf, q: Elf, s: World) {
   return (
     !p.on &&
@@ -468,6 +489,10 @@ export function target(p: Elf, s: World): Target | undefined {
     return { kind: 'revive', pos: friend, elf: friend, label }
   }
   if (above(s, p)) return
+  if (p.hand?.kind === 'handJam') {
+    const patient = jamTarget(p, s)
+    if (patient) return { kind: 'heal', pos: patient, elf: patient, label: 'Heal ' + patient.name }
+  }
   const horse = horseTarget(s, p)
   const other = nearbyTarget(p, s, cannon)
   if (!horse) return other
@@ -666,8 +691,14 @@ export function toolSite(p: Elf, q?: Target) {
   )
     return patch.id
 }
-export function use(p: Elf, s: World, site?: string, paper?: string, coordinator = true) {
+export function use(
+  p: Elf,
+  s: World,
+  action?: Pick<Action, 'key' | 'id' | 'choice'>,
+  coordinator = true,
+) {
   let q = target(p, s)
+  const site = action?.key === 'click' ? action.choice : undefined
   // A tool click names the patch shown when it was pressed. A late click
   // must never act on a station, a wounded elf or a different patch.
   if (site !== undefined) {
@@ -675,6 +706,12 @@ export function use(p: Elf, s: World, site?: string, paper?: string, coordinator
     if (q?.cut) q = { kind: 'gather', patch: q.cut, pos: q.cut, label: harvestLabel(q.cut, s) }
   }
   if (!q || q.blocked || q.menu) return q?.blocked
+  // A named handoff must not turn into a bite or go to a different elf
+  // if someone moves, heals, or goes down before the worker sees E.
+  if (action?.key === 'e' && action.id !== undefined) {
+    const recipient = q.kind === 'heal' ? q.elf : q.kind === 'eat' ? p : undefined
+    if (action.id !== p.hand?.id || !recipient || action.choice !== recipient.id) return
+  }
   if (q.kind === 'horse' && q.action) return requestHorse(s, p, q.action, coordinator)
   if (q.kind === 'cannon')
     return requestCannon(
@@ -694,14 +731,20 @@ export function use(p: Elf, s: World, site?: string, paper?: string, coordinator
   // drop. Leave the next click or pickup available immediately.
   if (site === undefined && q.patch?.tool) return
   markUse(p, s.now, null)
+  if (p.hand?.kind === 'handJam' && (q.kind === 'heal' || q.kind === 'eat')) {
+    const recipient = q.elf ?? p
+    recipient.hp = Math.min(tune.maxHealth, recipient.hp + tune.maxHealth * tune.handJamHeal)
+    recipient.jamAt = s.now
+    p.hand = null
+    p.aim = p.face = recipient === p ? p.face : bearing(p, recipient)
+    p.useCue = recipient === p ? 'bite' : 'wisp'
+    return
+  }
   if (q.kind === 'eat' && p.hand && isFood(p.hand.kind)) {
     if (p.hand.kind === 'iceCream') hurry(s, p)
     else if (p.hand.kind === 'hotdog') p.jumpUntil = s.now + tune.hotdogMs
     else if (p.hand.kind === 'bearrito') p.strongUntil = s.now + tune.bearritoMs
-    else if (p.hand.kind === 'handJam') {
-      p.hp = Math.min(tune.maxHealth, p.hp + tune.maxHealth * tune.handJamHeal)
-      p.jamAt = s.now
-    } else p.swiftUntil = s.now + tune.popsicleMs
+    else p.swiftUntil = s.now + tune.popsicleMs
     p.hand = null
     p.aim = p.face
     p.useCue = 'bite'
@@ -761,7 +804,7 @@ export function use(p: Elf, s: World, site?: string, paper?: string, coordinator
     case 'chest':
       return store(s, p)
     case 'wrap':
-      if (!s.fold) return fold(s, p, paper)
+      if (!s.fold) return fold(s, p, action?.choice)
       p.useCue = 'wrap'
       return collectFold(s, p)
     case 'sled':

@@ -636,7 +636,7 @@ export class Shift {
       }
       case 'e': {
         const wasInside = indoors(p)
-        const reason = use(p, s, undefined, m.choice, this.coordinator)
+        const reason = use(p, s, m, this.coordinator)
         if (indoors(p) !== wasInside) {
           this.startHunt(p)
           u.x = u.z = 0
@@ -678,7 +678,7 @@ export class Shift {
         const k = isToolWeapon(item) ? item : weapons.find((w) => w === item)
         if (m.choice !== undefined) {
           if (!isToolWeapon(item) || shotTargets(s, p, item).length) return
-          return use(p, s, m.choice, undefined, this.coordinator)
+          return use(p, s, m, this.coordinator)
         }
         if (k) {
           const at = readyAt(p, k)

@@ -42,7 +42,7 @@ export const foodEffect = {
   iceCream: `2× toy making and wrapping · ${tune.iceCreamMs / 1000} seconds`,
   hotdog: `Jump to reach low pinecones · ${tune.hotdogMs / 1000} seconds`,
   bearrito: `Carry ${tune.strongCapacity} materials · ${tune.bearritoMs / 1000} seconds`,
-  handJam: `Restore ${tune.handJamHeal * 100}% health`,
+  handJam: `Restore ${tune.handJamHeal * 100}% health to yourself or a friend you face`,
 }
 export const hostile = { wolf: 'Wolf', bear: 'Bear', minion: 'Minion', santa: 'Santa' }
 

@@ -527,6 +527,12 @@ function prompt(s: World, p: Elf, q: Target, paper: Finish, now: number) {
   }
   if (q.kind === 'recorder' && !t)
     return `<kbd>${keyName('E')}</kbd><span>${q.label}<small>Play to lure nearby enemies</small></span>`
+  if (q.kind === 'heal' && q.elf) {
+    const gain = Math.ceil(Math.min(tune.maxHealth - q.elf.hp, tune.maxHealth * tune.handJamHeal))
+    return `<kbd>${keyName('E')}</kbd><span>${escapeText(q.label)}<small>Hand Jam · +${gain} HP</small></span>`
+  }
+  if (q.kind === 'eat' && q.blocked && t?.kind === 'handJam')
+    return '<span>Health full<small>Face an injured elf to share Hand Jam</small></span>'
   if (q.kind === 'eat' && !q.blocked && t && isFood(t.kind))
     return `<kbd>${keyName('E')}</kbd><span>${q.label}<small>${foodEffect[t.kind]}</small></span>`
   if (q.kind === 'bed')

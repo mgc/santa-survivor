@@ -403,6 +403,10 @@ export function createHud(
     if (code === 'KeyE') {
       const at = target(p, s)
       if (at?.kind === 'revive') return false
+      if (p.hand?.kind === 'handJam' && (at?.kind === 'eat' || at?.kind === 'heal')) {
+        send({ key: 'e', id: p.hand.id, choice: at.elf?.id ?? p.id })
+        return true
+      }
       if (at?.menu && !at.blocked) {
         station.open(at.menu)
         return true
@@ -452,6 +456,8 @@ export function createHud(
         const before = previous.players[p.id]
         if (crownFor(s, p) && !crownFor(previous, p)) toast('The bear’s crown is yours!')
         if (before?.hp === 0 && p.hp > 0) toast('Revived · Half health')
+        if (before && p.jamAt > before.jamAt && p.hp > before.hp)
+          toast('Hand Jam · ' + Math.ceil(p.hp) + ' HP')
         if (
           s.phase === 'working' &&
           !learning(s) &&
