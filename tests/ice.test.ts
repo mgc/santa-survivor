@@ -427,9 +427,7 @@ test('a sharp turn and a release keep entry momentum on ice, with normal grip on
   assert(!t.a.slip)
 })
 
-test('snowshoes brake and turn normally on every ice sheet and never slip or break the ice', () => {
-  const t = new Trial()
-  t.s.owned.push('walk', 'shoes')
+test('snowshoes brake and turn normally on every ice sheet and grip solid ice', () => {
   for (const sheet of [
     west,
     east,
@@ -437,6 +435,8 @@ test('snowshoes brake and turn normally on every ice sheet and never slip or bre
     { ...creek, z: creek.z - 6 },
     { ...creek, z: creek.z + 6 },
   ]) {
+    const t = new Trial()
+    t.s.owned.push('walk', 'shoes')
     const p = t.by('a', sheet, -2.3, 0)
     assert(onIce(p.x, p.z))
     assert.equal(speed(p, t.s), tune.speed * (1 + tune.walkGain))
@@ -446,14 +446,39 @@ test('snowshoes brake and turn normally on every ice sheet and never slip or bre
     assert(p.vx < -2)
     travel(t, 0, 4)
     assert.equal(p.vx, 0)
-    assert.equal(p.iceSteps, 0)
+    if (weakIce(p.x, p.z)) assert(p.iceSteps > ice.steps && p.iceSteps < ice.snowshoeSteps)
+    else assert.equal(p.iceSteps, 0)
     assert.equal(p.slip, null)
     assert.deepEqual(t.s.iceHoles, {})
   }
+  const t = new Trial()
+  t.s.owned.push('shoes')
   t.s.iceHoles.fen = { ...pond, openedAt: t.s.now, at: t.s.now, victim: '' }
   t.by('a', pond, 0, 0)
   t.step()
   assert(freezing(t.s, 'a'), 'open water is still dangerous')
+})
+
+test('snowshoes double grounded strides before a plunge on each intact sheet', () => {
+  for (const start of [pond, { x: creek.x, z: creek.z - 8 }, { x: creek.x, z: creek.z + 8 }]) {
+    const sheet = weakIce(start.x, start.z)!
+    for (const shoes of [false, true]) {
+      const t = new Trial()
+      if (shoes) t.s.owned.push('shoes')
+      const p = t.by('a', start, -3.25, 0)
+      p.vx = tune.speed
+      const x = p.x
+      for (let i = 0; i < 45 && !p.slip; i++) travel(t, 1)
+      const steps = (p.x - x) / stepLength(tune.speed)
+      const expected = shoes ? 6 : 3
+      assert(steps >= expected && steps < expected + 0.2, sheet + ' ' + steps)
+      assert(p.slip?.water)
+      assert.deepEqual(t.s.iceHoles, {})
+      t.step(5)
+      assert.equal(t.s.iceHoles[sheet]?.victim, 'a')
+      assert.equal(p.hp, 0)
+    }
+  }
 })
 
 test('three grounded strides trigger a harmless slide, even after letting go of the keys', () => {

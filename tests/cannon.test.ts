@@ -348,7 +348,7 @@ test('a crew on thin ice opens just one hole and can recover the load', () => {
   assert.ok(dist(c.motion, c.parked) > 1)
 })
 
-test('snow shoes prevent slips on solid and weak ice, with the walking bonus still active', () => {
+test('snowshoes keep carriers upright on solid ice but only delay breaking thin ice', () => {
   for (const start of [rim, fen]) {
     const { s, c, p, walk, lift } = scene(2, start)
     s.owned.push('walk', 'shoes')
@@ -357,8 +357,14 @@ test('snow shoes prevent slips on solid and weak ice, with the walking bonus sti
     assert.ok(c.liftedAt !== null && dist(c.motion, start) > 3.25)
     assert.equal(c.landing, null)
     assert.deepEqual(s.iceHoles, {})
-    assert.ok(p.every((q) => !q.slip && !q.iceSteps && q.hp))
-    if (start === fen) assert.ok(Math.abs(c.motion.vz + 0.66) < 0.001)
+    assert.ok(p.every((q) => !q.slip && q.hp))
+    if (start === fen) {
+      assert.ok(Math.abs(c.motion.vz + 0.66) < 0.001)
+      assert.ok(p.some((q) => q.iceSteps > ice.steps && q.iceSteps < ice.snowshoeSteps))
+      walk(45, start.yaw)
+      assert.equal(s.cannon?.landing?.cause, 'ice')
+      assert.ok(s.iceHoles.fen?.victim)
+    } else assert.ok(p.every((q) => !q.iceSteps))
   }
 })
 

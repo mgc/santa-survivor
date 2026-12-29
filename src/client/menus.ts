@@ -610,7 +610,7 @@ function controls() {
     tune.duration / 60000 +
     ' minutes. With ' +
     duskTime +
-    ' left, wisps appear at Wisp Fen. Snowshoes prevent slips. Slipping on the pond or creek opens a hole until dawn. Hold ' +
+    ' left, wisps appear at Wisp Fen. Pond and creek ice breaks after three steps, or six with snowshoes. Hold ' +
     keyName('E') +
     ' for ' +
     tune.reviveHold / 1000 +

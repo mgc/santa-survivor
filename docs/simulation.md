@@ -88,7 +88,7 @@ Every candidate is checked alongside all earlier shortfalls. The planner deducts
 
 As a last resort after exhausting regular options, the planner requests one car. A loose windfall near the central fork can supply missing hand-gathered materials, including the two logs for that car. It still requires a trip, keeps harvested patches empty and never provides cones, ore or wisps. The planner estimates a viable route at the start of a day. It cannot undo subsequent resource choices, prevent abandonment of supplies or erase earlier shortfalls after a crew consumes the last required resource.
 
-An empty-handed elf runs at 5.6 m/s on the flat. The walking upgrade adds 20% of that base speed. Snowshoes add another 30% of the base on snow and appear on the team’s boots. They restore normal acceleration and braking on ice and prevent slipping. Open holes remain dangerous.
+An empty-handed elf runs at 5.6 m/s on the flat. The walking upgrade adds 20% of that base speed. Snowshoes add another 30% of the base on snow and appear on the team’s boots. They restore normal acceleration and braking on ice and prevent slipping on solid ice. Intact pond and creek ice breaks after six grounded strides in snowshoes. Open holes remain dangerous.
 
 The [two icy patches](../src/game/ice.ts) share their contours with the snow mesh. The Wisp Fen pond and Holly Hollow creek have the same slippery footing on level ice above the submerged terrain. Nearby players hear a creak on the first step onto either body of water. The bridge deck stays safe and its stone rails stop a slide from either side.
 

@@ -47,7 +47,7 @@ import { recipes } from '../game/recipes.ts'
 import { tune } from '../game/rules.ts'
 import { slapTarget } from '../game/slap.ts'
 import { elevation } from '../game/terrain.ts'
-import { freezing, ice, onIce } from '../game/ice.ts'
+import { freezing, ice, iceStepLimit, onIce } from '../game/ice.ts'
 import { slipPose } from '../stride.ts'
 import type { Sled, World } from '../game/world.ts'
 import { chest, mill, spawn, tree, wrap } from '../game/yard.ts'
@@ -404,13 +404,17 @@ function cannonPrompt(s: World, p: Elf, q: Target, now: number) {
     )
   if (mine) {
     const strain = m.tension > 0.035
-    const risk = Math.max(...hands.map((id) => m.pulls[id]?.iceSteps ?? 0)) / ice.steps
+    const risk = Math.max(
+      ...hands.map((id) => (m.pulls[id]?.iceSteps ?? 0) / iceStepLimit(s, s.players[id])),
+    )
     const cue = strain
       ? 'Ropes straining!'
       : m.blocked
         ? 'Blocked'
         : risk > 0
-          ? 'Slipping!'
+          ? s.owned.includes('shoes')
+            ? 'Thin ice!'
+            : 'Slipping!'
           : 'Carrying'
     const arrows = !strain
       ? ''

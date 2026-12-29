@@ -19,7 +19,7 @@ import { fireCannon } from './cannon-fire.ts'
 import { pullRopes, type Steering } from './cannon-physics.ts'
 import { diff, dist, type Vec } from './geometry.ts'
 import { flash } from './damage.ts'
-import { ice, onIce } from './ice.ts'
+import { ice, iceStepLimit, onIce } from './ice.ts'
 import { clear, free, resolve } from './movement.ts'
 import { trapped, type Elf } from './player.ts'
 import { stepLength, tune } from './rules.ts'
@@ -293,7 +293,6 @@ function advance(s: World, c: Cannon) {
 // are on ice. Stretching a rope against a stationary load costs no steps.
 function footing(s: World, c: Cannon, before: Mount) {
   const m = c.motion
-  const protectedFeet = s.owned.includes('shoes')
   let onSheet = onIce(m.x, m.z)
   for (const id in c.grips) {
     const slot = c.grips[id].slot
@@ -302,13 +301,14 @@ function footing(s: World, c: Cannon, before: Mount) {
     const foot = station(m, slot, pull)
     const icy = onIce(foot.x, foot.z)
     onSheet ||= icy
-    if (!icy || c.slipped || protectedFeet || !onIce(p.x, p.z)) {
+    const limit = icy && !c.slipped && onIce(p.x, p.z) ? iceStepLimit(s, foot) : Infinity
+    if (limit === Infinity) {
       pull.iceSteps = 0
       continue
     }
     const d = dist(station(before, slot), station(m, slot))
     pull.iceSteps = (pull.iceSteps ?? 0) + d / stepLength(d / dt)
-    if (pull.iceSteps < ice.steps) continue
+    if (pull.iceSteps < limit) continue
     const feet: Record<string, Vec> = {}
     for (const elf in c.grips) feet[elf] = station(m, c.grips[elf].slot, m.pulls[elf])
     // Let the crew skid a little without flinging helpers past the ropes.
