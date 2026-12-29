@@ -448,8 +448,22 @@ export async function replay(d, report) {
   await agree(others, (q) => q.p.ready, 3500, 'replay pending')
   assert.equal(a.s.phase, ended)
   await a.page.click('#again')
-  await phase(crew, 'working')
-  await Promise.all(crew.map((q) => q.page.waitForSelector('#outcome', { state: 'hidden' })))
+  await phase(crew, 'waiting')
+  for (const q of crew) {
+    await q.page.waitForSelector('#outcome', { state: 'hidden' })
+    await q.page.waitForSelector('#lobby [data-difficulty=easy][aria-pressed=true]')
+    assert.equal(q.page.url(), before)
+    assert.equal(q.s.difficulty, 'easy')
+    assert.equal(q.s.deadline, 0)
+    assert.equal(q.s.orders.length, 0)
+    assert(Object.values(q.s.players).every((p) => !p.ready))
+  }
+  await shot(a, 'lobby-after-' + ended)
+  if (difficulty !== 'easy') {
+    await a.page.click('[data-difficulty=' + difficulty + ']')
+    await agree(crew, (q) => q.s.difficulty === difficulty)
+  }
+  await ready(crew)
   for (const q of crew) {
     const s = q.s
     assert.equal(q.page.url(), before)

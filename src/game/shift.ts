@@ -26,7 +26,7 @@ import { limitBundle } from './drops.ts'
 import { boost, cancel, craft, pauseJobs, finishJobs, fold, queue, start } from './machine.ts'
 import { syncBarrels, drop, equip, recover, releaseHand, snatch, store, take } from './inventory.ts'
 import { edit, commit, refundInvalidChoices } from './designs.ts'
-import { isDifficulty } from './difficulty.ts'
+import { isDifficulty, type Difficulty } from './difficulty.ts'
 import { walk } from './movement.ts'
 import { weapons } from './items.ts'
 import {
@@ -58,7 +58,7 @@ import {
 } from './damage.ts'
 import { offer, stockYard } from './planner.ts'
 import { settle, wispMissing } from './orders.ts'
-import { canReplaySolo, live, ended, newWorld, online, type Phase, type World } from './world.ts'
+import { live, ended, newWorld, online, type Phase, type World } from './world.ts'
 import { patches, spawn } from './yard.ts'
 
 type Pad = Input & {
@@ -214,19 +214,27 @@ export class Shift {
       this.morning()
       return
     }
-    if (s.phase !== 'waiting' && !ended(s)) return
-    if (crew.length < 2 && !canReplaySolo(s, crew)) return
-    if (crew.every((p) => p.ready)) this.startGame(crew.length)
+    if (s.phase === 'waiting') {
+      if (crew.length >= 2 && crew.every((p) => p.ready)) this.startGame(crew.length)
+    } else if (ended(s) && crew.length && crew.every((p) => p.ready)) {
+      // Play again votes only return the crew to a fresh lobby. A new
+      // round keeps delayed votes from starting the next shift.
+      this.resetCampaign(crew.length)
+      this.phase('waiting')
+    }
   }
-  private startGame(crewSize: number) {
+  private resetCampaign(crewSize: number, difficulty?: Difficulty) {
     const s = this.s
-    const fresh = (this.s = newWorld(s.round, s.difficulty))
+    const fresh = (this.s = newWorld(s.round, difficulty))
     if (this.localSeat) fresh.serial = s.serial
     fresh.now = s.now
     for (const [id, p] of Object.entries(s.players))
       fresh.players[id] = { ...newElf(p.i, id), connected: p.connected }
     stockYard(fresh, crewSize)
-    this.frozenAt = 0
+    this.resumeCalendar(0, 0)
+  }
+  private startGame(crewSize: number) {
+    this.resetCampaign(crewSize, this.s.difficulty)
     this.morning(true)
   }
 

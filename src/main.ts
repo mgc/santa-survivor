@@ -802,7 +802,7 @@ function snapshot(s: World) {
     anticipation = new Anticipation()
     prediction = new Prediction(me)
     lifts = new Lifts()
-    art?.reset(!prev || s.phase === 'working')
+    art?.reset(!prev || s.phase === 'working' || (s.phase === 'waiting' && !joiningLobby))
     // Leave Controls open when the local lobby becomes the shared lobby.
     if (!joiningLobby) hud.reset(received)
   }

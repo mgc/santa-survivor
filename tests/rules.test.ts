@@ -37,7 +37,7 @@ test('only an explicit solo start opens a shift for one connected elf', () => {
   assert.equal(g.s.dayCrew, 1)
 })
 
-test('one Play again vote after a solo defeat starts a fresh day one at the same difficulty', () => {
+test('Play again after a solo defeat returns to the lobby and waits for an explicit start', () => {
   const t = new Trial(1, 142, 'hard')
   t.ok('a', 'solo')
   t.next()
@@ -46,26 +46,57 @@ test('one Play again vote after a solo defeat starts a fresh day one at the same
   assert.equal(t.s.phase, 'defeat')
   const round = t.s.round
   t.ok('a', 'ready')
-  assert.equal(t.s.phase, 'working')
+  assert.equal(t.s.phase, 'waiting')
   assert(t.s.round > round)
   assert.equal(t.s.day, 1)
-  assert.equal(t.s.dayCrew, 1)
-  assert.equal(t.s.difficulty, 'hard')
+  assert.equal(t.s.dayCrew, 0)
+  assert.equal(t.s.difficulty, 'easy')
   assert.equal(t.s.score, 0)
   assert.equal(t.a.hp, tune.maxHealth)
   assert(!t.a.ready && !t.s.defeated)
+  t.ok('a', 'difficulty', { choice: 'medium' })
+  t.advance(tune.duration)
+  assert.equal(t.s.phase, 'waiting')
+  t.ok('a', 'solo')
+  assert.equal(t.s.phase, 'working')
+  assert.equal(t.s.dayCrew, 1)
+  assert.equal(t.s.difficulty, 'medium')
 })
 
-test('a co-op defeat still needs a teammate even if one leaves the results screen', () => {
+for (const ending of ['vacation', 'freedom']) {
+  test(`a solo winner can return to the lobby after ${ending}, even after reconnecting`, () => {
+    const t = new Trial(1, 142, 'hard')
+    t.ok('a', 'solo')
+    t.s.day = 5
+    if (ending === 'vacation') for (const order of t.s.orders) order.done = order.qty
+    t.next()
+    if (ending === 'freedom') {
+      t.s.enemies.find((e) => e.kind === 'santa')!.hp = t.s.retreat
+      t.step()
+    }
+    assert.equal(t.s.phase, ending)
+    t.game.disconnect('a', t.s.now)
+    assert.equal(t.s.phase, ending)
+    t.game.join('a')
+    t.ok('a', 'ready')
+    assert.equal(t.s.phase, 'waiting')
+    assert.equal(t.s.difficulty, 'easy')
+    assert(!t.a.ready)
+  })
+}
+
+test('a lone voter can return to the lobby and welcome a disconnected teammate back', () => {
   const t = new Trial()
   t.a.hp = t.b.hp = 0
   t.step()
   t.game.disconnect('b', t.s.now)
   t.ok('a', 'ready')
-  assert.equal(t.s.phase, 'defeat')
-  assert(t.a.ready)
+  assert.equal(t.s.phase, 'waiting')
+  assert(!t.a.ready && !t.b.connected)
   t.game.join('b')
   t.ok('b', 'ready')
+  assert.equal(t.s.phase, 'waiting')
+  t.ok('a', 'ready')
   assert.equal(t.s.phase, 'working')
   assert.equal(t.s.dayCrew, 2)
 })

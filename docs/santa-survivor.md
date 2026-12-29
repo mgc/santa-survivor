@@ -333,7 +333,7 @@ Santa alternates a **sweep** and **stomp** up close and throws **flaming coal** 
 
 Santa retreats at about 16% health. A pair needs 60 shotgun hits between them. Each extra elf at dawn adds ten hits to the total. Six elves need 100 hits, about 17 each. A fully drawn arrow does as much damage to Santa as one shotgun hit. Defense damage counts. Keep a rescuer out of the attack.
 
-After a solo defeat, a lone player can choose **Play again** to restart immediately. Other replays require at least two connected elves and a unanimous vote. The same room and difficulty carry over into a fresh campaign.
+When all connected elves choose **Play again**, the crew returns to the same room’s lobby. A lone elf can return with one click. Difficulty resets to Easy and all ready marks clear. Choose a difficulty and start a fresh campaign from the lobby.
 
 ### Combat practice
 

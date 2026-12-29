@@ -396,6 +396,8 @@ test('incapacitated and restored seats can vote at night and after a wipe, but n
   t.step()
   assert.equal(s.phase, 'defeat')
   t.unanimous()
+  assert.equal(t.s.phase, 'waiting')
+  t.unanimous()
   assert.equal(t.s.phase, 'working')
   assert.equal(t.a.hp + t.b.hp, 200)
 })

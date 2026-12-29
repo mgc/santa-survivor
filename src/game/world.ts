@@ -358,13 +358,3 @@ export function live(s: World) {
 export function ended(s: World) {
   return s.phase === 'vacation' || s.phase === 'freedom' || s.phase === 'defeat'
 }
-
-// A teammate leaving the results screen doesn't turn a group loss into a solo one.
-export function canReplaySolo(s: World, crew: Elf[]) {
-  return (
-    s.phase === 'defeat' &&
-    crew.length === 1 &&
-    s.defeated?.length === 1 &&
-    s.defeated[0].id === crew[0].id
-  )
-}

@@ -147,6 +147,8 @@ try {
   await wait(7200)
   await arrive()
   vote()
+  await agree((s) => s.phase === 'waiting' && !Object.values(s.players).some((p) => p.ready))
+  vote()
   await agree((s) => s.day === 1 && s.phase === 'working' && s.dayCrew === 5 && s.score === 0)
   log('replay')
   assert(seconds() >= (5 * tune.duration) / 1000 + 4 * 120)
