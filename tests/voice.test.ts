@@ -1,8 +1,15 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { forestCover, forestImpulse, reflectionGain } from '../src/client/forest-acoustics.ts'
+import {
+  forestCover,
+  forestImpulse,
+  reflectionGain,
+  voiceCutoff,
+  voiceObstruction,
+} from '../src/client/forest-acoustics.ts'
 import { preferredMic } from '../src/client/microphone.ts'
 import { stereo, voiceDistance, voiceGain } from '../src/client/spatial.ts'
+import { backgroundDip } from '../src/client/voice-background.ts'
 import { voiceRates, voiceStats } from '../src/client/voice-stats.ts'
 import { validVoice, type VoiceMessage } from '../src/coop/voice.ts'
 import { bedside } from '../src/game/interior.ts'
@@ -87,7 +94,8 @@ test('only the selected route supplies ping and a failed stats read clears old d
 test('voice has a close conversation zone, a smooth fade and a hard limit', () => {
   assert.equal(voiceGain(0), 1)
   assert.equal(voiceGain(3), 1)
-  assert(Math.abs(voiceGain(10) - 0.63) < 0.01)
+  assert(Math.abs(voiceGain(10) - 0.74) < 0.01)
+  assert(Math.abs(voiceGain(20) - 0.43) < 0.01)
   for (let x = 4; x <= 70; x++) assert(voiceGain(x) < voiceGain(x - 1))
   assert.equal(voiceGain(70), 0)
   assert.equal(voiceGain(200), 0)
@@ -96,17 +104,35 @@ test('voice has a close conversation zone, a smooth fade and a hard limit', () =
   assert.equal(voiceGain(voiceDistance(bedside, { ...bedside, x: bedside.x + 1 })), 1)
 })
 
-test('workshop hears faint voices from Wisp Fen and Holly Hollow but none from the ridge', () => {
-  for (const station of [chest, bench, mill, wrap]) {
+test('valley calls carry across the workshop without crossing either summit', () => {
+  const world = newWorld()
+  for (const station of [chest, bench, { ...bench, z: bench.z + 1.6 }, mill, wrap]) {
     for (const landmark of [fen, holly]) {
-      const gain = voiceGain(voiceDistance(station, landmark))
-      assert(gain > 0.05 && gain < 0.1)
+      const metres = voiceDistance(station, landmark)
+      const gain = voiceGain(metres)
+      assert(gain > 0.14 && gain < 0.2)
+      const obstruction = voiceObstruction(station, landmark, world)
+      assert(voiceCutoff(metres, obstruction, 48000) > 2500)
       assert.equal(voiceGain(voiceDistance(landmark, station)), gain)
     }
     for (const peak of [timber, split]) assert.equal(voiceGain(voiceDistance(station, peak)), 0)
   }
   const water = voiceGain(voiceDistance(bench, pond))
-  assert(water > 0.045 && water < 0.07)
+  assert(water > 0.13 && water < 0.15)
+})
+
+test('only audible, strong, distant calls make room in the background mix', () => {
+  const d = voiceDistance(bench, fen)
+  const playback = 0.85 * voiceGain(d)
+  assert.equal(backgroundDip(10, 0.5, 0.85), 0)
+  assert.equal(backgroundDip(d, 0.01, playback), 0)
+  assert.equal(backgroundDip(d, 0.1, 0), 0)
+  assert.equal(backgroundDip(70, 0.1, voiceGain(70)), 0)
+  assert(backgroundDip(69, 0.1, voiceGain(69)) < 0.15)
+  const call = backgroundDip(d, 0.1, playback)
+  assert(call >= 0.55 && call <= 0.6)
+  assert(backgroundDip(d, 0.025, playback) < call)
+  assert(backgroundDip(40, 0.1, voiceGain(40)) < call)
 })
 
 test('panning follows the camera with a soft centre for passing players', () => {
@@ -128,10 +154,41 @@ test('reflection level follows distance and trees still standing around the list
   assert.equal(forestCover(trail, world), 0)
   assert(reflectionGain(10, cover) > reflectionGain(10, 0))
   assert(reflectionGain(10, cover) > reflectionGain(1, cover))
-  assert(reflectionGain(20, cover) < 0.25)
+  assert(reflectionGain(10, cover) > 0.5)
+  assert(reflectionGain(20, cover) < 0.65)
 })
 
-test('snowy forest has sparse early echoes and a quiet, decorrelated midrange tail', () => {
+test('terrain screens voices in both directions and cutting a tree opens the path', () => {
+  const world = newWorld()
+  const tree = timberById.get('wood0')!
+  const left = { x: tree.x - 4, z: tree.z }
+  const right = { x: tree.x + 4, z: tree.z }
+  assert.equal(voiceObstruction(left, left, world), 0)
+  const trunk = voiceObstruction(left, right, world)
+  assert(trunk > 0.5 && trunk < 0.7)
+  assert.equal(trunk, voiceObstruction(right, left, world))
+  world.patches[tree.id] = 0
+  assert.equal(voiceObstruction(left, right, world), 0)
+  for (const id of timberById.keys()) world.patches[id] = 0
+  const north = { x: -55, z: -95 },
+    south = { x: -55, z: -65 }
+  assert.equal(voiceObstruction(north, south, world), 1)
+  assert.equal(voiceObstruction(south, north, world), 1)
+  assert.equal(voiceObstruction(bench, holly, world), 0)
+})
+
+test('open air preserves nearby speech and progressively softens distant voices', () => {
+  for (const rate of [44100, 48000]) {
+    assert.equal(voiceCutoff(10, 0, rate), rate / 2)
+    assert(voiceCutoff(30, 0, rate) > voiceCutoff(50, 0, rate))
+    assert(voiceCutoff(50, 0, rate) > voiceCutoff(65, 0, rate))
+    assert(voiceCutoff(10, 0.6, rate) < 4000)
+    assert(voiceCutoff(10, 0.6, rate) > voiceCutoff(60, 0.6, rate))
+    assert(voiceCutoff(10, 1, rate) < 1200 && voiceCutoff(10, 1, rate) > 1000)
+  }
+})
+
+test('snowy forest has sparse early echoes and an audible, decorrelated midrange tail', () => {
   for (const rate of [44100, 48000]) {
     const left = forestImpulse(rate, 0)
     const right = forestImpulse(rate, 1)
@@ -151,7 +208,8 @@ test('snowy forest has sparse early echoes and a quiet, decorrelated midrange ta
       const rt60 = (0.6 * 60) / (10 * Math.log10(ratio))
       assert(rt60 > 1.25 && rt60 < 1.75)
       const late = energy(channel, channel, 0.05, 1.5)
-      assert(late * reflectionGain(10, 1) ** 2 < 0.01)
+      const reflected = late * reflectionGain(10, 1) ** 2
+      assert(reflected > 0.012 && reflected < 0.025)
       assert(Math.abs(energy(left, right, 0.05, 1.5)) < late * 0.2)
     }
   }
@@ -159,7 +217,12 @@ test('snowy forest has sparse early echoes and a quiet, decorrelated midrange ta
 
 test('only the active voice session accepts directed, audio-only negotiations', () => {
   const to = crypto.randomUUID()
-  const hello = { type: 'voice', id: 'blue', session: crypto.randomUUID(), kind: 'hello' } as const
+  const hello = {
+    type: 'voice',
+    id: 'blue',
+    session: crypto.randomUUID(),
+    kind: 'hello',
+  } as const
   const offer: VoiceMessage = {
     ...hello,
     to,

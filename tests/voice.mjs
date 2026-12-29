@@ -66,12 +66,14 @@ const options = {
           }
           queueMicrotask(() => {
             const gain = next.get(node).find((n) => n instanceof GainNode)
-            const pan = next.get(gain).find((n) => n instanceof StereoPannerNode)
-            const send = next.get(gain).find((n) => n instanceof GainNode)
+            const filter = next.get(gain).find((n) => n instanceof BiquadFilterNode)
+            const pan = next.get(filter).find((n) => n instanceof StereoPannerNode)
+            const send = next.get(filter).find((n) => n instanceof GainNode)
             const mix = peak(next.get(pan)[0])
             const wet = peak(next.get(next.get(send)[0])[0])
             window.sampleVoice = () => ({
               gain: gain.gain.value,
+              cutoff: filter.frequency.value,
               pan: pan.pan.value,
               send: send.gain.value,
               peak: mix(),
@@ -334,7 +336,7 @@ try {
 
 // Position the two real peers on either side of range and room boundaries.
 const staged = await browserGame({ staged: true })
-const scene = await driver(staged, options)
+const scene = await driver(staged, { ...options, audio: true })
 try {
   const [red, blue] = await scene.pair()
   const a = red.page,
@@ -351,14 +353,15 @@ try {
     b.waitForFunction((active) => !!window.calls[0]?.getSenders()[0]?.track === active, active)
   await sending(true)
   await sound(a)
-  await a.waitForFunction(() => window.sampleVoice().send > 0.02)
+  await a.waitForFunction(() => window.sampleVoice().send > 0.1)
   const clearing = await a.evaluate(() => window.sampleVoice())
-  assert(clearing.gain > 0.98 && clearing.send < 0.05)
+  assert(clearing.gain > 0.98 && clearing.send < 0.16)
+  await a.waitForFunction(() => window.mixer('forest')?.at(-2) === 1)
   staged.room.pose(0, -6.5, -28)
   staged.room.pose(1, -6.5, -38)
   await a.waitForFunction(() => {
-    const { gain, send, reflected } = window.sampleVoice()
-    return gain > 0.58 && gain < 0.68 && send > 0.17 && reflected > 0.0002
+    const { gain, send, reflected, cutoff } = window.sampleVoice()
+    return gain > 0.7 && gain < 0.78 && send > 0.5 && reflected > 0.0002 && cutoff > 18000
   })
   await shot(red, 'forest')
   // Stand directly in front of the workbench and call from the map pins.
@@ -370,15 +373,28 @@ try {
   for (const mark of [holly, fen, pond]) {
     await move(mark)
     await a.waitForFunction((x) => {
-      const { gain, peak, pan } = window.sampleVoice()
-      return gain > 0.03 && gain < 0.1 && peak > 0.001 && pan * x > 0
+      const { gain, peak, pan, cutoff } = window.sampleVoice()
+      return gain > 0.1 && gain < 0.2 && peak > 0.001 && pan * x > 0 && cutoff > 2500 && cutoff < 6000
     }, mark.x)
     await sending(true)
+    if (mark === fen) {
+      // Only the listener should hear the background ease back. Even an
+      // active remote microphone must stop affecting it when muted here.
+      await a.waitForFunction(() => window.mixer('forest').at(-2) < 0.8)
+      assert.equal(await b.evaluate(() => window.mixer('forest').at(-2)), 1)
+      await a.keyboard.press('y')
+      await a.click('#voice-crew button')
+      await a.waitForFunction(() => window.mixer('forest').at(-2) > 0.99)
+      await a.click('#voice-crew button')
+      await a.waitForFunction(() => window.mixer('forest').at(-2) < 0.8)
+      await a.keyboard.press('y')
+    }
   }
   for (const peak of [timber, split]) {
     await move(peak)
     await sending(false)
     await quiet(a)
+    assert((await a.evaluate(() => window.mixer('forest').at(-2))) > 0.98)
   }
   await a.keyboard.press('y')
   await a.locator('#voice-crew small').filter({ hasText: 'Out of range' }).waitFor()
@@ -397,7 +413,10 @@ try {
   await sending(true)
   await sound(a)
   await a.waitForFunction(
-    () => window.sampleVoice().send < 0.001 && window.sampleVoice().reflected < 0.00001,
+    () =>
+      window.sampleVoice().send < 0.001 &&
+      window.sampleVoice().reflected < 0.00001 &&
+      window.sampleVoice().cutoff > 18000,
   )
   assert.equal(await b.evaluate(() => window.calls.length), 1)
   assert.deepEqual(scene.errors, [])

@@ -1,5 +1,5 @@
-// Produce one offline HTML file. Reuse the shipped elf sound and the actual
-// spatial audio code without starting the game, a sync connection or a mic.
+// Produce one offline HTML file with the game's call, workbench ambience
+// and spatial audio. No requests to the game server or sync service.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -24,6 +24,10 @@ const html = page
   .replaceAll('@ICON@', 'data:image/png;base64,' + icon)
   .replace('/* VOICE_SCRIPT */', () => bundle.output[0].code)
   .replace('@AUDIO@', clip)
+  .replace('@FOREST@', readFileSync('public/sound/forest.mp3').toString('base64'))
+  .replace('@GUST@', readFileSync('public/sound/gust.mp3').toString('base64'))
+  .replace('@CLOCKWORK@', readFileSync('public/sound/clockwork.wav').toString('base64'))
+  .replace('@FLYWHEEL@', readFileSync('public/sound/flywheel.wav').toString('base64'))
 const output = resolve('.work/Voices-in-the-snow.html')
 mkdirSync('.work', { recursive: true })
 writeFileSync(output, html)

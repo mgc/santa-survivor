@@ -21,8 +21,10 @@ export function voiceDistance(me: Vec, source: Vec) {
 }
 
 export function voiceGain(metres: number) {
-  // Full volume to 3 m, about -4 dB at 10 m, -23 dB at the Fen.
-  // Fade out the last four metres so crossing the boundary stays quiet.
+  // Leave conversations alone through 25 m. Ease the rolloff across the
+  // valley so a call from the Fen reaches the bench about 16 dB down.
+  const far = clamp((metres - 25) / 35, 0, 1)
+  const scale = 14 + 5 * far * far * (3 - 2 * far)
   const fade = clamp((voiceRange - metres) / 4, 0, 1)
-  return (fade * fade * (3 - 2 * fade)) / (1 + (Math.max(0, metres - 3) / 10) ** 1.5)
+  return (fade * fade * (3 - 2 * fade)) / (1 + (Math.max(0, metres - 3) / scale) ** 1.5)
 }
