@@ -14,19 +14,20 @@ import {
   stockText,
   supplyQuantity,
   type Bundle,
+  type Item,
   type Product,
   type Toy,
   type Stock,
   type Finish,
 } from './items.ts'
-import { benchIds, recipes, crafts, meals, type Cost } from './recipes.ts'
+import { recipes, benchIds, crafts, meals, type Cost } from './recipes.ts'
 import { latestPaper } from './designs.ts'
 import { markUse, type Elf } from './player.ts'
 import type { World } from './world.ts'
 import { tune } from './rules.ts'
 import { above } from './hauling.ts'
 import { aiming, clear } from './movement.ts'
-import { landing, preparePickup } from './drops.ts'
+import { clearLanding, landing, preparePickup, spawnBarrel, takeBarrel } from './drops.ts'
 import { bench, mill, wrap } from './yard.ts'
 import { dist } from './geometry.ts'
 
@@ -254,7 +255,7 @@ export function craft(
       spendExtras(s, p, serials)
     }
   } else {
-    if (!s.owned.includes(kind)) return 'Design not learned'
+    if (kind !== 'wood' && !s.owned.includes(kind)) return 'Design not learned'
     const { stock, carriers } = stationSupplies(s, 'bench', p)
     if (!covers(stock, crafts[kind], qty)) return 'Need ' + shortage(stock, crafts[kind], qty)
     if (kind === 'bigPresent') {
@@ -274,7 +275,17 @@ export function craft(
     spend(s, crafts[kind], carriers, qty)
   }
   for (let i = 0; i < qty; i++) {
-    const item = { id: serials[i] ?? ++s.serial, kind }
+    // A barrel is always a live world object, including while in hand.
+    if (kind === 'barrel') {
+      const pos = p.hand
+        ? landing(p, p, s, (q) => clearLanding(s, q, 0.47), [1.14, 2, 2.9, 3.8, 4.7])
+        : p
+      const barrel = spawnBarrel(s, pos)
+      if (!p.hand) takeBarrel(s, p, barrel)
+      continue
+    }
+    const id = serials[i] ?? ++s.serial
+    const item: Item = kind === 'wood' ? { id, kind: 'bundle', items: [kind] } : { id, kind }
     if (p.hand)
       s.dropped.push({ ...landing(p, p, s), from: { ...stations[station] }, at: s.now, item })
     else p.hand = item
@@ -319,6 +330,7 @@ function retime(job: Timer, at: number, until: number) {
 
 export function hurry(s: World, p: Elf) {
   p.quickUntil = s.now + tune.iceCreamMs
+  if (s.phase !== 'working') return
   if (s.mill.running?.owner === p.id) retime(s.mill.running, s.now, p.quickUntil)
   if (s.fold?.owner === p.id && !s.fold.toy.wrap) retime(s.fold, s.now, p.quickUntil)
 }
@@ -326,6 +338,11 @@ export function hurry(s: World, p: Elf) {
 export function pauseJobs(s: World, at: number) {
   if (s.mill.running?.fastUntil) retime(s.mill.running, at, 0)
   if (s.fold?.fastUntil && !s.fold.toy.wrap) retime(s.fold, at, 0)
+}
+
+export function delayJobs(s: World, pause: number) {
+  if (s.mill.running) s.mill.running.finish += pause
+  if (s.fold && !s.fold.toy.wrap) s.fold.finish += pause
 }
 
 export function foldTime(choice: Finish) {

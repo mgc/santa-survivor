@@ -1,7 +1,7 @@
 import { indoors, yardYaw } from './game/interior.ts'
 import { neutralAngle, minAngle, maxAngle } from './game/bow.ts'
 import { Anticipation, practice } from './client/duel.ts'
-import { combatNear, practiceKits, trials } from './game/duel.ts'
+import { combatNear, guarding, practiceKits, trials } from './game/duel.ts'
 import { carried } from './game/cannon-body.ts'
 import * as T from 'three'
 import { Session } from './coop/session.ts'
@@ -11,16 +11,16 @@ import './client/install.ts'
 import { clamp, diff, dist } from './game/geometry.ts'
 import { isToolWeapon, shotTargets } from './game/damage.ts'
 import { driver } from './game/hauling.ts'
-import { target, toolSite } from './game/interaction.ts'
+import { horsePress, target, toolSite } from './game/interaction.ts'
 import { canStow } from './game/items.ts'
 import { live, ended, online, type World } from './game/world.ts'
-import type { Action } from './game/player.ts'
+import { trapped, type Action, type Elf } from './game/player.ts'
 import { tune } from './game/rules.ts'
 import { spawn } from './game/yard.ts'
 import { createHud, el } from './client/hud.ts'
 import { LobbyPreview } from './client/lobby.ts'
 import { elfEditor } from './client/elf-editor.ts'
-import { inputCode, layout, movement } from './client/keys.ts'
+import { freeLookTarget, inputCode, layout, movement } from './client/keys.ts'
 import { controller, padBindings, withDown, type PadFrame } from './client/gamepad.ts'
 import { PadMenu } from './client/gamepad-menu.ts'
 import { closeKey } from './client/signs.ts'
@@ -190,8 +190,27 @@ let drag = false,
 const down = (code: string) => Number(keys.has('Key' + code))
 
 type Source = 'mouse' | 'key' | 'pad'
+let lookingWith: { source: Source; target: number } | undefined
+function startFreeLook(source: Source) {
+  if (!state || !live(state) || !aiming()) return false
+  const target = freeLookTarget(prediction.local)
+  if (target === undefined) return false
+  lookingWith ??= { source, target }
+  camera.freeLook.active = true
+  return true
+}
+function stopFreeLook(source?: Source) {
+  if (source && lookingWith?.source !== source) return
+  lookingWith = undefined
+  camera.freeLook.active = false
+}
 let drawingWith: Source | undefined
 let playingWith: { source: Source; id: number } | undefined
+let chopping:
+  { source: Source; item: number; site: string; next: number; pending: boolean } | undefined
+function stopChopping(source: Source) {
+  if (chopping?.source === source) chopping = undefined
+}
 function stopRecorder(source?: Source) {
   if (!playingWith || (source && playingWith.source !== source)) return
   if (!source && playingWith.source === 'mouse') drag = false
@@ -254,6 +273,8 @@ function send() {
 }
 function clear() {
   coast = false
+  stopFreeLook()
+  chopping = undefined
   stopRecorder()
   lower()
   drag = false
@@ -279,11 +300,58 @@ function press(action: Press) {
     )
   room.send('press', {
     ...action,
+    ...(action.key === 'e' && horsePress(state, room.sessionId, follow.yaw)),
     ...(holdingBow() ? { angle: bowAngle() } : {}),
     round,
     seq: ++seq,
     yaw: follow.yaw,
   })
+}
+function aimedSite(s: World, p: Elf) {
+  const tool = p.hand?.kind
+  if (!isToolWeapon(tool)) return
+  const aim = { ...p, yaw: follow.yaw }
+  const site = toolSite(aim, target(aim, s))
+  if (site && !shotTargets(s, aim, tool).length) return site
+}
+function startChopping(s: World, p: Elf, source: Source, pending = false) {
+  const site = aimedSite(s, p)
+  if (!site) return false
+  // With a free mouse, allow a drag to begin without swinging the tool.
+  const next = s.now + (pending ? 240 : tune.chopDelay)
+  chopping = { source, site, item: p.hand!.id, next, pending }
+  if (!pending) press({ key: 'click', choice: site })
+  return true
+}
+function repeatChop(s: World, p: Elf) {
+  const hold = chopping
+  if (!hold) return
+  if (
+    !live(s) ||
+    !aiming() ||
+    hold.item !== p.hand?.id ||
+    !p.hp ||
+    p.slip ||
+    p.sled ||
+    p.impactAt ||
+    indoors(p) ||
+    trapped(p, s.now) ||
+    guarding(p, s.now) ||
+    (hold.pending && (!drag || moved >= 4))
+  ) {
+    chopping = undefined
+    return
+  }
+  if (s.now < hold.next || s.now < p.chopAt + tune.chopDelay) return
+  // Repeat only this site. A foe or another tree moving
+  // into focus must never turn a held swing into an unrelated action.
+  if (aimedSite(s, p) !== hold.site) {
+    chopping = undefined
+    return
+  }
+  press({ key: 'click', choice: hold.site })
+  hold.pending = false
+  hold.next = s.now + tune.chopDelay
 }
 function stroke(source: Source = 'mouse') {
   if (!room || !state || !live(state) || hud.modal || openDialog()) return
@@ -308,11 +376,7 @@ function stroke(source: Source = 'mouse') {
   if (isToolWeapon(p.hand?.kind)) {
     // Name the exact site. A missed attack stays a swing even if the
     // wolf has moved off a tree by the next room tick.
-    const aim = { ...p, yaw: follow.yaw }
-    const at = target(aim, state)
-    const choice = toolSite(aim, at)
-    if (choice && !shotTargets(state, aim, p.hand.kind).length)
-      return press({ key: 'click', choice })
+    if (startChopping(state, p, source)) return
     return press({ key: 'click' })
   }
   const id = p.hand?.kind === 'scissors' ? state.fold?.toy.id : state.mill.running?.id
@@ -322,10 +386,11 @@ function stroke(source: Source = 'mouse') {
 // Pointer lock changes asynchronously. An elf who captured the mouse keeps
 // that preference through a menu, including switches between menu pages.
 // An explicit Escape or a browser-initiated unlock cancels the preference.
-let mouseLook = false,
+let mouseLook: boolean | 'auto' = false,
   requesting = false,
-  releasing = false
-const freeMouse = 'Mouse free · Drag to look or click to recapture'
+  releasing = false,
+  lockedAt = 0
+const freeMouse = 'Mouse free · Drag to look or double-click to recapture'
 function lockDenied() {
   if (!requesting) return
   requesting = false
@@ -346,6 +411,13 @@ function syncMouse() {
     return
   }
   if (held) return
+  // The crew may have taken longer to ready up than the browser allows
+  // after a click. In that case wait for a movement key in the game.
+  if (
+    mouseLook === 'auto' &&
+    (navigator.userActivation?.isActive === false || document.hidden || !document.hasFocus())
+  )
+    return
   if (document.hidden || !document.hasFocus()) {
     mouseLook = false
     return
@@ -374,7 +446,7 @@ function menuChanged() {
   syncMouse()
 }
 document.addEventListener('pointerlockerror', lockDenied)
-document.addEventListener('pointerlockchange', () => {
+document.addEventListener('pointerlockchange', (e) => {
   if (document.pointerLockElement !== canvas) {
     // An explicit release already stopped the old controls. A new movement
     // key can arrive before the browser delivers this notification.
@@ -382,7 +454,11 @@ document.addEventListener('pointerlockchange', () => {
       mouseLook = false
       clear()
     }
-  } else if (el('#note').textContent === freeMouse) el('#note').hidden = true
+  } else {
+    lockedAt = e.timeStamp
+    if (mouseLook === 'auto') mouseLook = true
+    if (el('#note').textContent === freeMouse) el('#note').hidden = true
+  }
   requesting = releasing = drag = false
   syncMouse()
 })
@@ -565,6 +641,7 @@ addEventListener('keydown', (e) => {
     releaseMouse()
     return
   }
+  if (mouseLook === 'auto' && !drag && /^Key[WASD]$/.test(code)) syncMouse()
   if (state?.drill && !hud.modal) {
     if (state.trial && state.drill !== 'live' && (code === 'ArrowLeft' || code === 'ArrowRight')) {
       e.preventDefault()
@@ -598,6 +675,7 @@ function actionDown(code: string, source: 'key' | 'pad') {
   if (state.phase === 'waiting') {
     if (!/^(Key[WASDFC]|Space)$/.test(code) || !playInSnow()) return false
   } else if (!live(state)) return false
+  if (code === 'KeyZ') return startFreeLook(source)
   if (code.startsWith('Shift') && combatNear(state, prediction.local)) {
     send()
     press({ key: 'dodge' })
@@ -620,8 +698,12 @@ function actionDown(code: string, source: 'key' | 'pad') {
 }
 addEventListener('keyup', (e) => {
   const code = inputCode(e.code, hud.modal ? undefined : state?.drill)
+  if (code === 'KeyZ') stopFreeLook('key')
   if (code === 'KeyC' && drawingWith === 'key') loose()
-  if (code === 'KeyC') stopRecorder('key')
+  if (code === 'KeyC') {
+    stopRecorder('key')
+    stopChopping('key')
+  }
   if (keys.delete(code) && /^Key[WASDE]$/.test(code)) {
     if (code === 'KeyW')
       coast = !down('S') && !!state?.sleds.some((v) => driver(v) === prediction.local.id)
@@ -650,6 +732,12 @@ function aiming() {
 canvas.oncontextmenu = (e) => {
   if (aiming()) e.preventDefault()
 }
+canvas.ondblclick = (e) => {
+  if (e.button || e.ctrlKey || e.altKey || e.metaKey || !state || !live(state) || !aiming()) return
+  e.preventDefault()
+  mouseLook = true
+  syncMouse()
+}
 // Pointer events report only the first pressed button. A right click
 // while the left button draws the bow still emits a mouse event.
 canvas.onmousedown = (e) => {
@@ -659,7 +747,19 @@ canvas.onmousedown = (e) => {
   }
 }
 canvas.onpointerdown = (e) => {
+  // A second click can arrive after the browser has started locking
+  // the pointer but before pointerlockchange updates the document.
+  if (requesting || releasing) return
   if (e.button === 2 && drawingWith) return
+  if (e.button === 2 && startFreeLook('mouse')) {
+    e.preventDefault()
+    if (!document.pointerLockElement) {
+      dragX = e.clientX
+      dragY = e.clientY
+      canvas.setPointerCapture(e.pointerId)
+    }
+    return
+  }
   if (e.button === 2 && aiming() && state && combatNear(state, prediction.local)) {
     e.preventDefault()
     press({ key: 'guard' })
@@ -667,7 +767,7 @@ canvas.onpointerdown = (e) => {
   }
   if (!e.isPrimary || e.button !== 0 || e.ctrlKey || e.altKey || e.metaKey || !aiming()) return
   if (document.pointerLockElement === canvas) {
-    if (!releasing) stroke()
+    stroke()
   } else {
     if (holdingBow() || (room && state?.players[room.sessionId]?.hand?.kind === 'recorder'))
       stroke()
@@ -676,23 +776,35 @@ canvas.onpointerdown = (e) => {
     dragX = e.clientX
     dragY = e.clientY
     moved = 0
+    const p = room && state?.players[room.sessionId]
+    if (state && live(state) && p && isToolWeapon(p.hand?.kind))
+      startChopping(state, p, 'mouse', true)
     canvas.setPointerCapture(e.pointerId)
   }
 }
 canvas.onpointermove = (e) => {
-  if (!aiming() || (!drag && document.pointerLockElement !== canvas)) return
+  if (
+    !aiming() ||
+    (!drag && lookingWith?.source !== 'mouse' && document.pointerLockElement !== canvas)
+  )
+    return
   // Absolute pointer coordinates stay on the canvas through a captured
   // drag, even when a window switch resets the OS relative-mouse origin.
   const locked = document.pointerLockElement === canvas
+  // Some browsers deliver a queued cursor warp after locking. It was
+  // generated before capture and must not turn the elf on the first frame.
+  if (locked && (requesting || e.timeStamp <= lockedAt)) return
   const dx = locked ? e.movementX : e.clientX - dragX
   const dy = locked ? e.movementY : e.clientY - dragY
   dragX = e.clientX
   dragY = e.clientY
   moved += Math.abs(dx) + Math.abs(dy)
+  if (!locked && moved >= 4 && mouseLook === 'auto') mouseLook = false
   look(dx * 0.004, dy * 0.003)
 }
 function look(yaw: number, pitch: number) {
   if (indoors(prediction.local)) return
+  if (lookingWith) return follow.orbit(yaw, pitch)
   follow.yaw = diff(follow.yaw + yaw, 0)
   const bow = holdingBow()
   const level = defaultPitch + neutralAngle
@@ -703,6 +815,7 @@ function look(yaw: number, pitch: number) {
   )
 }
 canvas.onpointerup = (e) => {
+  if (e.button === 2) stopFreeLook('mouse')
   if (!e.isPrimary || e.button !== 0) return
   if (drawingWith === 'mouse' || playingWith?.source === 'mouse') {
     if (drawingWith === 'mouse') loose()
@@ -714,12 +827,14 @@ canvas.onpointerup = (e) => {
     drag = false
     return
   }
+  const swung = chopping?.source === 'mouse' && !chopping.pending
   const tap = !holdingBow() && drag && moved < 4 && !e.ctrlKey && !e.altKey && !e.metaKey
   drag = false
   if (tap && !document.pointerLockElement && aiming() && room && state) {
     // A short first click uses a held tool or weapon in the view direction,
     // just like C. It works even in a browser that refuses pointer lock.
     if (
+      !swung &&
       e.timeStamp - dragStarted < 500 &&
       (state.drill || canStow(state.players[room.sessionId].hand))
     )
@@ -727,11 +842,16 @@ canvas.onpointerup = (e) => {
     mouseLook = true
     syncMouse()
   }
+  stopChopping('mouse')
 }
 canvas.onpointercancel = clear
 // Releasing left while another button stays down emits no pointerup.
 addEventListener('mouseup', (e) => {
-  if (e.button === 0) stopRecorder('mouse')
+  if (e.button === 2) stopFreeLook('mouse')
+  if (e.button === 0) {
+    stopRecorder('mouse')
+    stopChopping('mouse')
+  }
 })
 
 function pollController(s: World, dt: number, time: number) {
@@ -740,6 +860,8 @@ function pollController(s: World, dt: number, time: number) {
     resetPad()
     coast = false
     if (drawingWith === 'pad') lower()
+    stopFreeLook('pad')
+    stopChopping('pad')
     stopRecorder('pad')
     send()
     if (!pad) toast('Controller disconnected · Press the H key for controls')
@@ -795,6 +917,8 @@ function pollController(s: World, dt: number, time: number) {
 }
 
 function playWithPad(s: World, pad: PadFrame, dt: number) {
+  if (pad.released.includes('LT')) stopFreeLook('pad')
+  if (pad.pressed.includes('LT') && !drawingWith) startFreeLook('pad')
   if (pad.move.y || down('W') || down('S')) coast = false
   else if (padMove.y < 0) coast = s.sleds.some((v) => driver(v) === prediction.local.id)
   padMove = pad.move
@@ -812,13 +936,16 @@ function playWithPad(s: World, pad: PadFrame, dt: number) {
     }
     if (code === 'Guard') {
       if (drawingWith) lower()
-      else if (combatNear(s, prediction.local)) press({ key: 'guard' })
+      else if (!lookingWith && combatNear(s, prediction.local)) press({ key: 'guard' })
     } else actionDown(code, 'pad')
     // A station may have opened. Never apply another edge to the new screen.
     if (hud.modal) return
   }
   if (pad.released.includes('RT') && drawingWith === 'pad') loose()
-  if (pad.released.includes('RT')) stopRecorder('pad')
+  if (pad.released.includes('RT')) {
+    stopRecorder('pad')
+    stopChopping('pad')
+  }
 }
 
 function snapshot(s: World) {
@@ -830,6 +957,8 @@ function snapshot(s: World) {
   if (s.phase !== prev?.phase) rate.reset()
   if (coast && !s.sleds.some((v) => v.gliding && driver(v) === me.id)) coast = false
   state = s
+  if (lookingWith && (!live(s) || s.round !== round || freeLookTarget(me) !== lookingWith.target))
+    stopFreeLook()
   if (
     playingWith &&
     (s.round !== round || !me.hp || me.slip || me.pushing || me.hand?.id !== playingWith.id)
@@ -841,6 +970,7 @@ function snapshot(s: World) {
   if (s.round !== round) {
     if (s.phase === 'tally' && s.bedtime && prev?.phase === 'working') crossThreshold(true)
     const joiningLobby = prev?.phase === 'waiting' && s.phase === 'waiting'
+    chopping = undefined
     const startingShift =
       prev?.phase === 'waiting' && !!prev.players[me.id] && s.phase === 'working'
     const keepPlaying = startingShift && prediction.local.roaming
@@ -853,7 +983,7 @@ function snapshot(s: World) {
     } else padMenu.clear()
     if (!joiningLobby) {
       drag = false
-      releaseMouse()
+      if (s.phase === 'waiting') releaseMouse()
       follow.reset(keepPlaying ? prediction.local : me, startingShift)
       follow.resize(innerWidth, innerHeight)
     }
@@ -866,7 +996,13 @@ function snapshot(s: World) {
     // Leave Controls open when the local lobby becomes the shared lobby.
     if (!joiningLobby) hud.reset(received)
   }
-  if (s.drill && s.drill !== 'live' && prev?.drill === 'live') releaseMouse()
+  // A fresh shift, a late join or a practice retry can start on a vote
+  // from another tab. Only a focused keyboard player should get capture.
+  if (live(s) && (!prev || !live(prev) || s.round !== prev.round)) {
+    if (layout !== 'Controller' && (!prev || prev.phase === 'waiting' || s.drill || mouseLook))
+      mouseLook = 'auto'
+    syncMouse()
+  } else if (prev && live(prev) && !live(s)) syncMouse()
   if (live(s) && indoors(prediction.local) !== indoors(me)) {
     crossThreshold()
     follow.reset({ ...me, yaw: indoors(me) ? 0 : yardYaw })
@@ -886,6 +1022,7 @@ function snapshot(s: World) {
     if (carried(prev, me.id)?.liftedAt !== c.liftedAt) turnToLoad = diff(c.motion.yaw, follow.yaw)
   } else turnToLoad = 0
   prediction.reconcile(me, s)
+  repeatChop(s, me)
 }
 
 function frame(time: number) {

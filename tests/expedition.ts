@@ -4,7 +4,7 @@ import { Trial, type Choice } from './simulation.ts'
 import { bearing, dist, forward, type Vec } from '../src/game/geometry.ts'
 import { clear, crossesBox, free } from '../src/game/movement.ts'
 import { footprint, logPatch, timberTarget } from '../src/game/timber.ts'
-import { pathTo } from '../src/game/navigation.ts'
+import { pathTo, Pursuit } from '../src/game/navigation.ts'
 import { designIds, buyBlock, type Design } from '../src/game/designs.ts'
 import {
   chest,
@@ -14,6 +14,7 @@ import {
   wrap,
   tree,
   patches,
+  inSquare,
   routes,
   east,
   fen,
@@ -35,6 +36,7 @@ import { crafts, recipes } from '../src/game/recipes.ts'
 import { match, unmade, wispNeed } from '../src/game/orders.ts'
 import { target, toolSite } from '../src/game/interaction.ts'
 import { dodgeDelay, dodging, mittenDelay } from '../src/game/duel.ts'
+import { evade } from './scripted-fight.ts'
 import { attackSpec } from '../src/game/combat.ts'
 import { slapTarget } from '../src/game/slap.ts'
 import { budget } from '../src/game/planner.ts'
@@ -105,12 +107,15 @@ export class Expedition {
   }
   constructor(crew: number, seed: number, strategy: Strategy, difficulty: Difficulty = 'easy', days: CampaignDays = 5) {
     this.t = new Trial(crew, seed, difficulty, days)
-    this.lead = difficulty === 'easy' && days === 5 ? 0 : 24_000
+    // A dedicated courier can wait at the fen for the glow. Pairs on
+    // Easy also exercise the shorter route starting at the first glow.
+    this.lead = days === 5 && difficulty === 'easy' && crew === 2 ? 0 : 24_000
     this.seed = seed
     this.strategy = strategy
   }
   tick() {
     const s = this.s
+    if (this.guards.size && (s.difficulty !== 'easy' || s.phase === 'clearing')) this.patrolYard()
     // Cutting a full load exposes the logger to several low passes.
     // Jump when a crow commits to the dive, even before dusk.
     for (const c of s.crows) {
@@ -167,12 +172,53 @@ export class Expedition {
   *wait(n = 1): Script {
     for (let i = 0; i < n; i++) yield
   }
+  // On Hard, anyone between jobs can screen the courier and the
+  // workshop. Dodge telegraphed strikes and help a fallen teammate
+  // once the pack has been dealt with.
+  private guards = new Set<string>()
+  private routes = new Pursuit()
+  private patrol = 0
+
+  private patrolYard() {
+    const s = this.s
+    if (this.patrol++ % 2 !== 0) return
+    const threats = s.enemies.filter((e) => e.hp && inSquare(e))
+    for (const id of this.guards) {
+      const p = s.players[id]
+      if (!p.hp) continue
+      const threat = threats
+        .filter((e) => e.attackAt > s.now && dist(p, e.attackPos) < attackSpec(e).radius + 0.55)
+        .sort((a, b) => a.attackAt - b.attackAt)[0]
+      if (threat) {
+        const to = evade(p, s, threat, threat, 1.68)
+        const dir = forward(bearing(p, to))
+        this.input(id, dir.x, dir.z, bearing(p, threat))
+        continue
+      }
+      const enemy = threats.sort((a, b) => dist(a, p) - dist(b, p))[0]
+      const friend = Object.values(s.players).find((q) => !q.hp && dist(q, p) < 12)
+      if (friend && !enemy && !p.impactAt && dist(p, friend) < 1.62) {
+        const yaw = bearing(p, friend)
+        if (!p.revive && target(p, s)?.kind === 'revive') this.t.send(id, 'e', {}, yaw)
+        this.input(id, 0, 0, yaw)
+        continue
+      }
+      const goal = enemy ?? friend ?? { x: 5 + Math.floor(p.i / 2), z: 1 + (p.i % 2) }
+      const dir = forward(bearing(p, this.routes.next(p, goal, tune.radius, s.now)))
+      const move = dist(p, goal) > (enemy ? 1.35 : 0.25)
+      this.input(p.id, move ? dir.x : 0, move ? dir.z : 0, bearing(p, goal))
+    }
+  }
   waitForBell() {
     const s = this.s
-    // The pack can still knock everyone down after a final delivery.
-    // Let that close the day once, without advancing through the tally.
-    while (s.phase === 'working' && s.now + 1000 / tune.hz < s.deadline) this.tick()
-    if (s.phase === 'working') this.t.bell()
+    // Keep defending through the bell if anything is still in the yard.
+    this.guards = new Set(this.t.ids)
+    while (s.phase === 'working' || s.phase === 'clearing') {
+      assert(s.now < s.deadline + 120_000, 'The crew could not clear the yard')
+      if (s.phase === 'working' && s.now + 1000 / tune.hz >= s.deadline) this.t.bell()
+      else this.tick()
+    }
+    this.guards.clear()
   }
   input(id: string, x: number, z: number, yaw: number) {
     this.t.game.input(
@@ -205,6 +251,8 @@ export class Expedition {
   }
 
   *go(id: string, to: Vec, look: Vec = to, tolerance = 0.27, r = 0.36): Script {
+    // Head out on a job. Do not let an idle guard order override it.
+    this.guards.delete(id)
     const p = this.s.players[id]
     const direct = (q: Vec) =>
       !crossesCreek(p, q, r) && clear(p, q, undefined, this.s, undefined, r)
@@ -370,7 +418,7 @@ export class Expedition {
       )
       assert(sites.length, 'Ran out of ' + k + ' day ' + this.s.day)
       const cost = (q: Patch) =>
-        (farEnd ? -dist(chest, q) : dist(p, q)) + (preferTool && !q.tool ? 110 : 0)
+        dist(p, q) + (farEnd && q.x < 10 ? 80 : 0) + (preferTool && !q.tool ? 110 : 0)
       sites.sort((a, b) => cost(a) - cost(b))
       // Two loggers approaching the last stand should not race for the
       // same four logs. Wait for a partner to finish cutting if necessary.
@@ -400,6 +448,7 @@ export class Expedition {
       n -= p.hand.items.length
       yield* this.unload(id)
     }
+    if (this.s.difficulty === 'hard') this.guards.add(id)
     return requested - n
   }
   // A pine bird needs a real lift. Walk out together, then separate at
@@ -477,6 +526,7 @@ export class Expedition {
     const p = this.s.players[id],
       s = this.s
     yield* this.station(id, chest)
+    this.guards.delete(id)
     // High-volume, Medium and Hard routes pre-position before the first glow.
     while (s.now < s.deadline - duskDuration(s.days) - this.lead) yield
     const begin = s.now
@@ -488,8 +538,7 @@ export class Expedition {
         .sort((a, b) => dist(a, p) - dist(b, p))[0]
       assert(q, 'Missing wild wisp')
       // Cut back via the south bank when changing sides of the fen.
-      if (Math.abs(p.x - pond.x) > 1 && (p.x - pond.x) * (q.x - pond.x) < 0)
-        yield* this.go(id, fen)
+      if (Math.abs(p.x - pond.x) > 1 && (p.x - pond.x) * (q.x - pond.x) < 0) yield* this.go(id, fen)
       yield* this.patch(id, q)
       yield* this.press(id, 'e', {}, q)
       assert(p.hand?.kind === 'bundle' && p.hand.items.length === j + 1)
@@ -499,26 +548,17 @@ export class Expedition {
     const back = [...throughGate].reverse()
     if (s.enemies.some((e) => dist(e, fen) < 10)) back.shift()
     yield* this.route(id, back)
-    // A lone pair has no third elf to cover the mill. Circle through
-    // the south yard to keep the wolves on the courier instead.
-    if (s.difficulty === 'hard' && this.t.ids.length === 2 && s.days === 5)
-      yield* this.go(id, { x: -5, z: 8 })
     yield* this.unload(id)
     this.fenTrip = seconds(s.now - begin)
     this.wispTime = seconds(s.now - (s.deadline - duskDuration(s.days)))
+    if (s.difficulty === 'hard') {
+      this.guards.add(id)
+      return
+    }
     // Run parallel lanes across the yard. They are close enough for a
     // paired slap, but far enough apart to keep a bite from catching both.
     const maker = this.t.b
-    // After banking supplies, run away from the workshop until safe or
-    // the bell sounds. Stay to help if another elf still needs cover.
-    if (s.difficulty === 'hard' && (this.t.ids.length === 2 || s.days === 12)) {
-      for (const step of this.route(id, [{ x: -10, z: 7 }, { x: -22, z: 10 }, {x: 0,z: 24}])) {
-        if (!p.hp || s.deadline - s.now < 200) break
-        yield step
-      }
-      return
-    }
-    if (s.days === 12 || (s.difficulty === 'hard' && s.orders.every((o) => o.done === o.qty))) return
+    if (s.days === 12) return
     const end = s.now + (this.lead ? 21_000 : 9500)
     while (s.now < end) {
       const danger = s.enemies.some((e) => dist(e, maker) < 20)
@@ -554,11 +594,14 @@ export class Expedition {
     const logging = s.day > 1
     const extra = this.t.ids[2]
     const tasks: Generator<void, unknown, void>[] = []
-    const partner = this.t.ids[3]
+    // The third elf can split a large timber-only run when nobody
+    // needs to mine or head out to the fen.
+    const partner =
+      this.t.ids[3] ?? (!stock.ore && !stock.wisp && stock.wood > 34 ? extra : undefined)
     const splitLoad = (wood: number, ore: number) =>
       s.days === 12 ? wood >= 12 && wood + ore > 16 : wood > 20 && wood + ore > 28
     const picker = this.t.ids[5]
-    // If the fourth elf needs a first axe, craft it before allocating the
+    // Craft any second axe before allocating the
     // bird's sticks so the two recipes never claim the same two pieces.
     if (
       partner &&
@@ -587,6 +630,10 @@ export class Expedition {
         const amount = Math.floor(stock.wood / 8) * 4
         stock.wood -= amount
         tasks.push(this.gather(partner, 'wood', amount, true, true))
+        if (partner === extra) {
+          yield* this.together(this.haul(stock, logging), ...tasks)
+          return
+        }
       }
       const fruit = stock.berry
       stock.berry = 0
@@ -634,8 +681,20 @@ export class Expedition {
       if (b.hp) yield* this.press('b', 'e', {}, wrap)
     }
     assert.equal(b.hand, toy)
-    yield* this.station('b', tree)
-    yield* this.press('b', 'e', {}, tree)
+    // A downed runner drops the parcel. After a revive, fetch that
+    // same serial and check that it actually reached the tree.
+    while (!s.parked.some((parcel) => parcel.id === toy.id)) {
+      while (!b.hp) yield
+      if (!b.hand) {
+        const drop = s.dropped.find((d) => d.item.id === toy.id)
+        assert(drop)
+        yield* this.go('b', drop, drop, 0.5)
+        yield* this.press('b', 'e', {}, drop)
+        assert.equal(b.hand, toy)
+      }
+      yield* this.station('b', tree)
+      if (b.hp) yield* this.press('b', 'e', {}, tree)
+    }
     assert.equal(b.hand, null)
     const time = seconds(s.now - s.started)
     if (!this.first) this.first = time
@@ -659,11 +718,20 @@ export class Expedition {
           room -= qty
         }
       while (!s.mill.output.length || !b.hp) {
+        if (s.difficulty === 'hard') {
+          if (s.now > s.deadline - duskDuration(s.days) - 5000) this.guards.add('b')
+          yield
+          continue
+        }
         // Lead the pack past the chest where the courier can join us.
         if (b.hp && s.dusk && s.enemies.some((e) => dist(e, b) < 6))
           yield* this.go('b', { x: b.x < 2 ? 11 : -2, z: -1.9 }, mill, 0.5)
         else yield
       }
+      if (this.guards.has('b')) {
+        while (!b.hp || s.enemies.some((e) => e.hp && dist(e, b) < 5)) yield
+      }
+      this.guards.delete('b')
       if (dist(b, mill) > tune.reach.mill) yield* this.station('b', mill)
       if (!this.madeAt) this.madeAt = seconds(s.now - s.started)
       yield* this.press('b', 'e', {}, mill)
@@ -678,6 +746,7 @@ export class Expedition {
       } else yield* this.deliver(toy)
       if (i < count - 1) yield* this.station('b', mill)
     }
+    if (s.difficulty === 'hard') this.guards.add('b')
   }
   prepare(jobs: Plan) {
     const s = this.s
@@ -693,7 +762,7 @@ export class Expedition {
   day(priorities = plans[this.strategy]) {
     const { s } = this
     // At higher speeds prioritize mobility before sending the first courier.
-    if (s.difficulty === 'hard') priorities = ['walk', 'shoes', ...priorities]
+    if (s.days === 12 && s.difficulty === 'hard') priorities = ['walk', 'shoes', ...priorities]
     assert.equal(s.phase, 'working')
     this.first =
       this.madeAt =
@@ -717,6 +786,7 @@ export class Expedition {
     const jobs = unmade(s)
     if (this.strategy === 'debt' && day === 1) jobs.car--
     this.prepare(jobs)
+    this.guards = new Set(s.difficulty === 'hard' ? this.t.ids : [])
     this.run(this.supplies(jobs), this.production(jobs))
     this.waitForBell()
     if ((s.phase as Phase) === 'defeat') throw new CrewDefeated('Crew down on day ' + day)

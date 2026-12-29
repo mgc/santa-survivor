@@ -4,6 +4,7 @@ import { spawnEnemy } from '../src/game/combat.ts'
 import { hurt, strike } from '../src/game/damage.ts'
 import { cycle, foldTime, kitchenSupplies } from '../src/game/machine.ts'
 import { Trial } from './simulation.ts'
+import { replica } from './replica.ts'
 import { bearing, dist, forward } from '../src/game/geometry.ts'
 import {
   indoors,
@@ -173,6 +174,85 @@ test('Hand Jam costs one wisp and one berry, heals half a bar and grants no invu
   assert.equal(a.hp, 100)
   assert.equal(a.hand, null)
 })
+test('E gives Hand Jam to the injured elf in the sights, including across a room sync', () => {
+  const t = new Trial(3)
+  const { a, b, s } = t
+  t.by('a', { x: 0, z: 10 }, 0, 0)
+  t.by('b', a, 0, -1.94).hp = 25
+  t.by('c', a, 0.48, -1.1).hp = 79
+  a.hand = { id: ++s.serial, kind: 'handJam' }
+  const peer = replica(t.game)
+  a.yaw = 0
+  assert.equal(target(a, s)?.label, 'Heal Blue')
+  t.ok('a', 'e', { id: a.hand.id, choice: b.id })
+  for (const view of [s, peer.sync(), peer.join()]) {
+    assert.equal(view.players.a.hand, null)
+    assert.equal(view.players.a.hp, 100)
+    assert.equal(view.players.a.jamAt, 0)
+    assert.equal(view.players.b.hp, 75)
+    assert.equal(view.players.b.jamAt, s.now)
+    assert.equal(view.players.c.hp, 79)
+  }
+  assert(hurt(s, b, 5))
+  a.hand = { id: ++s.serial, kind: 'handJam' }
+  t.ok('a', 'e', {}, bearing(a, s.players.c))
+  assert.equal(s.players.c.hp, 100)
+  assert.equal(b.hp, 70)
+})
+
+test('a stale jam target, obstruction, or rescue never wastes a serving', () => {
+  const t = new Trial()
+  const { a, b, s } = t
+  t.by('a', { x: 0, z: 10 }, 0, 0)
+  t.by('b', a, 0, -1.75).hp = 20
+  a.hp = 40
+  a.yaw = 0
+  const jam = { id: ++s.serial, kind: 'handJam' as const }
+  a.hand = jam
+  const request = { id: jam.id, choice: b.id }
+  assert.equal(target(a, s)?.elf, b)
+  t.ok('a', 'e', request, Math.PI)
+  assert.equal(target(a, s)?.kind, 'eat')
+  t.by('b', a, 0, -2.8)
+  t.ok('a', 'e', request, 0)
+  t.by('b', a, 0, -1.75)
+  s.defenses.push({
+    id: ++s.serial,
+    kind: 'barricade',
+    x: a.x,
+    z: a.z - 1,
+    yaw: 0,
+    hp: 180,
+    fireAt: 0,
+    hitAt: 0,
+  })
+  t.ok('a', 'e', request)
+  s.defenses.length = 0
+  b.hp = 100
+  t.ok('a', 'e', request)
+  b.hp = 0
+  assert.equal(target(a, s)?.kind, 'revive')
+  t.holdE(a.id)
+  assert.equal(b.hp, 50)
+  assert.equal(a.hp, 40)
+  assert.equal(a.hand, jam)
+  t.ok('a', 'e', { id: jam.id, choice: a.id }, Math.PI)
+  assert.equal(a.hp, 90)
+  assert.equal(a.hand, null)
+})
+
+test('with the fixed cabin camera the jam follows the last walking direction', () => {
+  const t = new Trial()
+  const { a, b, s } = t
+  t.by('a', kitchen)
+  t.by('b', a, 1.2, 0).hp = 35
+  a.hand = { id: ++s.serial, kind: 'handJam' }
+  a.face = Math.PI / 2
+  assert.equal(target(a, s)?.elf, b)
+  t.ok('a', 'e')
+  assert.equal(b.hp, 85)
+})
+
 test('a popsicle increases walking speed by 60% for 30 seconds, refreshing instead of stacking', () => {
   const t = new Trial()
   const { a, b, s } = t

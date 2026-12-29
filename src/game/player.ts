@@ -202,8 +202,10 @@ export const keys = [
   'cancel',
   'wrap',
 ] as const
+export type HorseUse = 'tame' | 'ride' | 'dismount' | 'hitch' | 'unhitch'
 export type Action = {
   key: (typeof keys)[number]
+  horseUse?: HorseUse
   round: number
   seq: number
   yaw: number

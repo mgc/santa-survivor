@@ -1,7 +1,14 @@
 import { replica } from './replica.ts'
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { attackSpec, Battle, creature, spawnEnemy, wildlife } from '../src/game/combat.ts'
+import {
+  attackSpec,
+  Battle,
+  creature,
+  spawnEnemy,
+  squareThreats,
+  wildlife,
+} from '../src/game/combat.ts'
 import { crowDiveMs, crowPose } from '../src/game/crows.ts'
 import { bodyRadius } from '../src/game/damage.ts'
 import { hasBench, designs } from '../src/game/designs.ts'
@@ -13,7 +20,7 @@ import { budget, goalSize, offer, orderGoal, stockYard } from '../src/game/plann
 import { tune } from '../src/game/rules.ts'
 import { Shift } from '../src/game/shift.ts'
 import { newWorld } from '../src/game/world.ts'
-import { bench, mill, patches, timber } from '../src/game/yard.ts'
+import { bench, inSquare, mill, patches, timber } from '../src/game/yard.ts'
 import { Trial } from './simulation.ts'
 
 test('changing difficulty preserves every ready mark in the shared waiting room', () => {
@@ -109,14 +116,14 @@ test('the shared workbench is solid on day one and teaches the axe for free, wit
 })
 
 test('difficulty scales the opening cars and every crew also owes one train and one bird', () => {
-  for (let crew = 2; crew <= 6; crew++) {
+  for (let crew = 2; crew <= 10; crew++) {
     for (let day = 1; day <= 5; day++) {
       const [easy, medium, hard] = difficulties.map((d) => goalSize(day, crew, d))
       assert(easy < medium && medium < hard)
       const fixed = day === 1 ? 2 : day === 2 ? Math.min(crew, 3) : 0
       const base = easy - fixed
-      assert.equal(medium, easy + Math.ceil(base / 8))
-      assert.equal(hard, easy + Math.max(2, Math.ceil(base / 4)))
+      assert.equal(medium, easy + Math.max(2, Math.ceil(base / 4)))
+      assert.equal(hard, easy + Math.max(3, Math.ceil(base / 2)))
       for (const d of difficulties)
         assert.equal(
           orderGoal(day, crew, false, false, d),
@@ -133,6 +140,7 @@ test('difficulty scales the opening cars and every crew also owes one train and 
       const plan = budget(s, [])
       assert(plan.ok)
       assert.equal(plan.materials.wood, s.patches.wood)
+      assert(s.patches.wood <= patches.find((q) => q.id === 'wood')!.capacity)
       assert.equal(plan.materials.berry, 1)
       assert.equal(plan.materials.stick, 2)
       assert.equal(plan.lifts, 1)
@@ -142,12 +150,12 @@ test('difficulty scales the opening cars and every crew also owes one train and 
 
 test('day two previews and orders add two toys for pairs and three for larger crews', () => {
   const targets = [
-    [4, 5, 6],
-    [6, 7, 8],
-    [8, 9, 10],
-    [9, 10, 11],
-    [10, 11, 12],
-    [11, 12, 13],
+    [4, 6, 7],
+    [6, 8, 9],
+    [8, 10, 11],
+    [9, 11, 12],
+    [10, 12, 14],
+    [11, 13, 15],
   ]
   for (const [index, levels] of targets.entries()) {
     const crew = index + 1
@@ -225,7 +233,8 @@ test('late bears are twice as likely, extra hunters and siege guards scale per m
         wildlife(s, () => (++rolls, (n + 0.5) / 20))
         if (s.enemies[1].kind === 'bear') bears++
         assert.equal(rolls, day < 3 ? 3 : 4)
-        assert.equal(s.enemies.length, (day === 1 ? 2 : day === 2 ? 3 : 6) + index)
+        const baseline = day === 1 ? 2 : day === 2 ? 3 : 6
+        assert.equal(s.enemies.length, baseline + [0, 2, 3][index])
         for (const e of s.enemies) assert(free(e, bodyRadius(e.kind), s))
       }
       assert.equal(bears, day < 4 ? 8 : 16)
@@ -233,17 +242,115 @@ test('late bears are twice as likely, extra hunters and siege guards scale per m
     const t = new Trial(2, 123, d)
     t.siege()
     const minions = t.s.enemies.filter((e) => e.kind === 'minion')
-    assert.equal(minions.length, 2 + index)
+    assert.equal(minions.length, 2 + 2 * index)
     for (const e of minions) assert(free(e, bodyRadius(e.kind), t.s))
   }
+})
+
+test('dusk leaves Easy quiet but sends staggered wolves through the gates to a working pair', () => {
+  for (const [index, difficulty] of difficulties.entries()) {
+    const t = new Trial(2, 17, difficulty)
+    const { s } = t
+    t.by('a', mill, -0.7)
+    t.by('b', mill, 0.7)
+    t.advance(tune.duration - tune.duskStart)
+    assert(s.dusk)
+    assert.deepEqual(squareThreats(s), [])
+    t.step(2 * tune.hz)
+    assert.deepEqual(squareThreats(s), [])
+    for (let i = 0; i < index; i++) {
+      if (i === 1) {
+        assert(!s.northWolfAt)
+        t.advance(s.deadline - s.now - tune.duskStart / 2)
+        assert.equal(s.northWolfAt, s.now)
+        assert.equal(s.enemies.length, 5) // We already killed the first hunter.
+        assert.deepEqual(squareThreats(s), [])
+      }
+      // Let each hunter navigate from outside the fence to the chute.
+      for (let n = 0; n < 15 * tune.hz && !s.enemies.some((e) => e.attackAt); n++) t.step()
+      const wolf = s.enemies.find((e) => e.attackAt)!
+      assert.equal(wolf?.kind, 'wolf')
+      assert.deepEqual(squareThreats(s), [wolf])
+      assert(dist(mill, wolf) < 4)
+      assert(wolf.attackAt > s.now)
+      wolf.hp = 0
+      t.step()
+    }
+    while (s.now + 100 < s.deadline) t.step()
+    assert.deepEqual(squareThreats(s), [])
+    assert.equal(s.enemies.length, 2 + index)
+    assert.equal(t.a.hp + t.b.hp, 200)
+    t.next()
+    assert.equal(s.northWolfAt, 0)
+  }
+})
+
+test('Hard sends one hunter per three dawn seats through each gate, in staggered waves', () => {
+  for (let crew = 2; crew <= 10; crew++) {
+    const t = new Trial(crew, 17, 'hard')
+    const { s } = t
+    const count = Math.ceil(crew / 3)
+    if (crew < 10) t.game.join('late', s.now)
+    if (crew > 2) t.game.disconnect('a', s.now)
+    assert.equal(s.dayCrew, crew)
+    for (const [elapsed, delay] of [
+      [0, 3000],
+      [30_000, 2000],
+    ]) {
+      t.advance(s.deadline - tune.duskStart + elapsed - s.now)
+      const wave = s.enemies.filter((e) => e.raider && e.readyAt > s.now)
+      assert.equal(wave.length, count)
+      for (const [index, foe] of wave.entries()) {
+        assert.equal(foe.kind, 'wolf')
+        assert(!inSquare(foe))
+        assert(free(foe, bodyRadius(foe.kind), s))
+        assert.equal(foe.readyAt, s.now + delay + index * 1000)
+      }
+      assert.equal(s.flashes.filter((f) => f.kind === 'wolfHowl').length, 1)
+    }
+  }
+})
+
+test('the gate pack pursues elves at the far end of the square without rousing distant wildlife', () => {
+  const t = new Trial(6, 17, 'hard')
+  const { s } = t
+  t.advance(tune.duration - tune.duskStart)
+  const wolves = s.enemies.filter((e) => e.raider)
+  assert.equal(wolves.length, 2)
+  const remote = s.enemies.find((e) => e.z < -60)!
+  const start = { ...remote }
+  for (const id of t.ids) t.by(id, { x: -3, z: 16 }, 0, 0)
+  assert(wolves.every((e) => dist(e, t.a) > 25))
+  t.step(6 * tune.hz)
+  assert(wolves.every(inSquare))
+  assert.equal(dist(start, remote), 0)
+})
+
+test('a fresh Hard coordinator cannot repeat the north gate attack', () => {
+  const t = new Trial(6, 17, 'hard')
+  t.advance(tune.duration - 31_000)
+  const peers = replica(t.game)
+  assert.equal(t.s.enemies.filter((e) => e.raider).length, 2)
+  t.advance(1000)
+  assert.equal(peers.sync().northWolfAt, t.s.now)
+  const next = new Shift(83)
+  next.s = peers.join()
+  next.advance(t.s.now + 10)
+  assert.equal(next.s.northWolfAt, t.s.now)
+  assert.equal(next.s.enemies.filter((e) => e.raider).length, 4)
+  assert.deepEqual(squareThreats(next.s), [])
+  assert.deepEqual(
+    next.s.enemies.map((e) => e.readyAt),
+    t.s.enemies.map((e) => e.readyAt),
+  )
 })
 
 test('each enemy gains speed and damage, including the shorter wolf bite', () => {
   const here = { x: 0, z: 6 }
   for (const [index, d] of difficulties.entries()) {
     const { speedPercent, damagePercent } = difficultyRules[d]
-    assert.equal(speedPercent, 8 * index)
-    assert.equal(damagePercent, 20 * index)
+    assert.equal(speedPercent, 14 * index)
+    assert.equal(damagePercent, 30 * index)
     for (const kind of ['wolf', 'bear', 'minion', 'santa'] as const) {
       const t = new Trial(2, 123, d)
       const { s, a } = t
@@ -345,7 +452,7 @@ test('Hard wolves close on a runner, punish standing still in two bites, and can
     if (dodge) {
       assert(wolf.readyAt > s.now && dist(wolf.attackPos, a) > creature.wolf.radius)
       assert.equal(a.hp, 100)
-    } else assert.deepEqual(bites, [50, 0])
+    } else assert.deepEqual(bites, [42, 0])
   }
 })
 

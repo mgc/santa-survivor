@@ -1,5 +1,6 @@
 import { campaignDays, december, shiftDuration } from '../game/campaign.ts'
 import type { GraphicsControl } from '../graphics.ts'
+import type { ChaseCamera } from '../camera.ts'
 import { indoors } from '../game/interior.ts'
 import { reservationSeconds } from '../coop/reopen.ts'
 import { keyHint, keyName, layout } from './keys.ts'
@@ -8,10 +9,10 @@ import { elevation } from '../game/terrain.ts'
 import { tune } from '../game/rules.ts'
 import { musicMuted, muted, needsAudioGesture, toggleMusic, toggleSound } from '../audio.ts'
 import { designs, type Design } from '../game/designs.ts'
-import { difficulties, difficultyRules } from '../game/difficulty.ts'
+import { difficulties, difficultyRules, gatePackSize } from '../game/difficulty.ts'
 import { dist } from '../game/geometry.ts'
 import { stationAt, target } from '../game/interaction.ts'
-import { isToy, itemName, papers } from '../game/items.ts'
+import { fancy, isToy, itemName, papers, products } from '../game/items.ts'
 import { starLit } from '../game/orders.ts'
 import { presentCapacity } from '../game/cannon-body.ts'
 import { openingSize } from '../game/planner.ts'
@@ -116,6 +117,7 @@ function lobbyView(send: Send, camera: Camera) {
     roster.hidden = !!preview
     details.hidden = !!pending
     const rule = difficultyRules[s.difficulty]
+    const wolves = gatePackSize(s.difficulty, total)
     const order = openingSize(Math.max(total, 2), s.difficulty, s.days)
     txt(dates, 'December ' + december(s, 1) + ' – 24')
     txt(shifts, s.days === 5 ? 'five' : 'twelve')
@@ -137,8 +139,9 @@ function lobbyView(send: Send, camera: Camera) {
         ' toys · ' +
         (s.difficulty === 'easy'
           ? 'Standard enemies<br>Recommended for new crews'
-          : rule.extraEnemies +
-            (rule.extraEnemies === 1 ? ' extra enemy' : ' extra enemies') +
+          : (s.difficulty === 'hard'
+              ? wolves + (wolves === 1 ? ' wolf' : ' wolves') + ' per gate'
+              : 'Wolf at east gate') +
             '<br>Enemies move ' +
             rule.speedPercent +
             '% faster and hit ' +
@@ -229,7 +232,7 @@ function lobbyView(send: Send, camera: Camera) {
 }
 
 export function createHud(
-  camera: Camera,
+  camera: ChaseCamera,
   send: Send,
   menuChanged: () => void,
   graphics: GraphicsControl,
@@ -237,6 +240,7 @@ export function createHud(
   installIcons()
   const lobby = el('#lobby'),
     room = el('#room'),
+    elfCount = el('#elf-count'),
     newRoom = el('#new-room'),
     controls = el('#controls'),
     enableSound = el('#enable-sound'),
@@ -370,7 +374,7 @@ export function createHud(
     if (ribbon.classList.contains('opening') && ribbonLeft <= morningMs - guidanceMs) {
       ribbon.classList.remove('opening')
       if (s.day === 3 && s.orders.some((o) => o.kind === 'bird' && o.done < o.qty))
-        toast('Pinecones · Lift with Q or jump after a hotdog. Pick with E.')
+        toast('Pinecones · Lift with Q, jump after a hotdog or shoot them down.')
     }
   }
   function reset(time: number) {
@@ -452,12 +456,20 @@ export function createHud(
     }
     if (code === 'Tab') {
       const k = stationAt(p, s)
-      station.open(k && !(s.phase === 'siege' && (k === 'mill' || k === 'wrap')) ? k : 'orders')
+      station.open(k && !(s.phase !== 'working' && (k === 'mill' || k === 'wrap')) ? k : 'orders')
       return true
     }
     if (code === 'KeyE') {
       const at = target(p, s)
       if (at?.kind === 'revive') return false
+      if (at?.trap) {
+        send({ key: 'e', id: at.trap.id, choice: 'trap' })
+        return true
+      }
+      if (p.hand?.kind === 'handJam' && (at?.kind === 'eat' || at?.kind === 'heal')) {
+        send({ key: 'e', id: p.hand.id, choice: at.elf?.id ?? p.id })
+        return true
+      }
       if (at?.menu && !at.blocked) {
         station.open(at.menu)
         return true
@@ -471,7 +483,14 @@ export function createHud(
     return false
   }
   function changes(s: World, p: Elf) {
-    if (s.drill || !live(s) || (p.hand?.kind !== 'axe' && p.hand?.kind !== 'pickaxe')) {
+    if (s.phase === 'clearing') {
+      trackTool = false
+      if (previous?.phase !== 'clearing') {
+        ribbon.hidden = true
+        pinned = undefined
+        requested = true
+      }
+    } else if (s.drill || !live(s) || (p.hand?.kind !== 'axe' && p.hand?.kind !== 'pickaxe')) {
       trackTool = false
     } else if (!previous || !live(previous) || p.hand.id !== previous.players[p.id]?.hand?.id) {
       trackTool = true
@@ -528,6 +547,8 @@ export function createHud(
           toast(itemName(packed) + ' packed in the big present')
         if (crownFor(s, p) && !crownFor(previous, p)) toast('The bear’s crown is yours!')
         if (before?.hp === 0 && p.hp > 0) toast('Revived · Half health')
+        if (before && p.jamAt > before.jamAt && p.hp > before.hp)
+          toast('Hand Jam · ' + Math.ceil(p.hp) + ' HP')
         if (
           s.phase === 'working' &&
           !learning(s) &&
@@ -566,13 +587,16 @@ export function createHud(
           const done = today.reduce((n, o) => n + o.done, 0),
             total = today.reduce((n, o) => n + o.qty, 0)
           const gift = s.parked.at(-1)
-          toast(
-            !gift?.forDay
-              ? 'Extra delivered · +1 at the bell'
+          if (gift) {
+            const bonus =
+              products[gift.kind].deliveryBonus + Number(!gift.forDay) + Number(fancy(gift))
+            const message = !gift.forDay
+              ? 'Extra delivered'
               : gift.forDay !== s.day
                 ? 'Make up delivered · Dec ' + december(s, gift.forDay)
-                : done + ' of ' + total + ' delivered',
-          )
+                : done + ' of ' + total + ' delivered'
+            toast(message + (bonus ? ' · +' + bonus + ' at the bell' : ''))
+          }
         }
       }
     }
@@ -609,6 +633,11 @@ export function createHud(
     room.hidden = !!station.active
     room.classList.toggle('working', s.phase === 'working')
     room.classList.toggle('dream', s.phase === 'snowflake')
+    elfCount.hidden = !live(s)
+    if (!elfCount.hidden) {
+      const n = online(s).length
+      txt(elfCount, n === 1 ? '1 elf' : n + ' elves')
+    }
     txt(el('#invite kbd'), live(s) ? keyName('I') : 'I')
     controls.hidden = s.phase !== 'waiting'
     newRoom.hidden = s.phase !== 'waiting' && !ended(s)

@@ -10,6 +10,8 @@ import { bearing } from '../src/game/geometry.ts'
 import { tune } from '../src/game/rules.ts'
 import { mill, wrap, bench, tree, chest, patches, wood } from '../src/game/yard.ts'
 import { Trial } from './simulation.ts'
+import { preview } from '../src/client/signs.ts'
+import { replica } from './replica.ts'
 
 function deliver(t: Trial, kind: Product = 'car', paper: Finish = 'basic') {
   const p = t.by('a', tree)
@@ -111,6 +113,50 @@ test('station authority rejects distant use, missing designs, invalid quantities
   assert.match(t.send('b', 'craft', { choice: 'barricade' })!, /1 wood/)
   assert.equal(s.stock.stick, 1)
   assert.match(t.send('a', 'cancel', { id: s.mill.running!.id })!, /waiting/)
+  assert.equal(s.stock.wood, 0)
+})
+
+test('the starting bench turns four sticks into one wood per unit and shares real bundles', () => {
+  const t = new Trial()
+  const { a, b, s } = t
+  const two = { choice: 'wood', qty: 2 }
+  assert.match(t.send('a', 'craft', two)!, /closer/)
+  t.by('a', bench)
+  t.by('b', bench, 0.9)
+  a.hand = { id: ++s.serial, kind: 'bundle', items: ['stick', 'stick', 'stick'] }
+  b.hand = { id: ++s.serial, kind: 'bundle', items: ['stick', 'berry', 'stick'] }
+  s.stock.stick = 2
+  assert.match(t.send('a', 'craft', two)!, /Need 1 stick/)
+  assert.equal(a.hand.items.length, 3)
+  assert.equal(b.hand.items.length, 3)
+  assert.equal(s.stock.stick, 2)
+  assert.equal(s.dropped.length, 0)
+  s.stock.stick++
+  const peers = replica(t.game)
+  t.ok('a', 'craft', two)
+  for (const view of [s, peers.sync(), peers.join()]) {
+    const hand = view.players.a.hand
+    assert(hand?.kind === 'bundle')
+    assert.deepEqual(hand.items, ['wood'])
+    const helper = view.players.b.hand
+    assert(helper?.kind === 'bundle')
+    assert.deepEqual(helper.items, ['berry'])
+    assert.equal(view.stock.stick, 0)
+    assert.equal(view.stock.wood, 0)
+    assert.equal(view.dropped.length, 1)
+    const drop = view.dropped[0].item
+    assert(drop.kind === 'bundle')
+    assert.deepEqual(drop.items, ['wood'])
+    assert.notEqual(hand.id, drop.id)
+  }
+  t.advance(1000)
+  t.ok('a', 'e')
+  t.by('a', chest)
+  t.ok('a', 'e')
+  assert.equal(s.stock.wood, 2)
+  t.by('a', mill)
+  t.ok('a', 'queue', { choice: 'car' })
+  assert.equal(s.mill.running?.kind, 'car')
   assert.equal(s.stock.wood, 0)
 })
 
@@ -433,6 +479,7 @@ test('today, oldest matching debt, extras and quality points stay separate and n
     makeup: 2,
     extra: 2,
     fancy: 1,
+    giftBonus: 0,
     award: 0,
     earned: 10,
     bank: 10,
@@ -443,6 +490,50 @@ test('today, oldest matching debt, extras and quality points stay separate and n
   t.unanimous()
   assert(s.orders.filter((o) => o.day === 4).every((o) => o.done === 0))
   assert.equal(s.parked.length, 0)
+})
+
+test('robot and console bonuses stack with extra and fancy points on delivery only', () => {
+  const t = new Trial(),
+    { s } = t
+  s.day = 4
+  s.orders = [
+    { day: 3, kind: 'robot', qty: 1, done: 0 },
+    { day: 4, kind: 'console', qty: 1, done: 0 },
+  ]
+  s.made = 4
+  s.shelf.push({ id: ++s.serial, kind: 'console', wrap: 'fancy' })
+  const robot: Toy = { id: ++s.serial, kind: 'robot', wrap: 'bag' }
+  assert.match(preview(s, robot), /Make up.*Robot \+1/)
+  deliver(t, 'robot', 'bag')
+  deliver(t, 'console', 'ribbon')
+  assert.match(
+    preview(s, { ...robot, kind: 'console', wrap: 'fancy' }),
+    /Extra \+1 · Console \+2 · Fancy \+1/,
+  )
+  deliver(t, 'console', 'fancy')
+  assert.equal(s.score, 0)
+  t.bell()
+  assert.equal(s.tally?.giftBonus, 5)
+  assert.equal(s.tally?.fancy, 2)
+  assert.equal(s.tally?.extra, 1)
+  assert.equal(s.tally?.earned, 12)
+  assert.equal(s.score, 12)
+  assert.equal(s.bank, 12)
+  t.reveal()
+  t.unanimous()
+  s.orders = [{ day: 5, kind: 'console', qty: 1, done: 0 }]
+  t.by('a', chest)
+  t.ok('a', 'take', { id: s.shelf[0].id })
+  t.by('a', tree)
+  t.ok('a', 'e')
+  t.bell()
+  assert.equal(s.tally?.made, 0)
+  assert.equal(s.tally?.giftBonus, 2)
+  assert.equal(s.tally?.earned, 3)
+  t.reveal()
+  assert.equal(s.phase, 'vacation')
+  assert.equal(s.score, 15)
+  assert.equal(s.bank, 15)
 })
 
 test('a shelf parcel earns its production point once and its delivery bonuses on the later day', () => {
@@ -553,6 +644,8 @@ test('snowflake branches require their inner node and can be undone only from th
     ['barricade', 'turret', 'pickaxe'],
     ['cane', 'sword', 'pickaxe'],
     ['cane', 'bow'],
+    ['cane', 'barrel', 'pickaxe'],
+    ['pickaxe', 'barrel', 'cane'],
     ['sword', 'shotgun', 'cane', 'pickaxe'],
     ['bow', 'grenade', 'cane', 'pickaxe'],
     ['pickaxe', 'scissors'],
@@ -771,7 +864,7 @@ test('all upgrades cost their listed price regardless of purchase order or refun
     { s } = t
   t.bell()
   t.reveal()
-  assert.equal(treeCost(), 184)
+  assert.equal(treeCost(), 208)
   s.bank = treeCost()
   const sequence: Design[] = [
     'pickaxe',

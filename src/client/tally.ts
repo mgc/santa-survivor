@@ -3,7 +3,7 @@ import { productIds, products } from '../game/items.ts'
 import { demand } from '../game/orders.ts'
 import { online, type Tally, type World } from '../game/world.ts'
 import { el, html, txt, votes, type Send } from './signs.ts'
-import { icon, type Icon } from './icons.ts'
+import { icon } from './icons.ts'
 import { gift, letter, spell, sprig } from './tally-art.ts'
 import { tallyCues as cue } from './tally-timing.ts'
 
@@ -28,12 +28,13 @@ const number = (n: number, at: number) =>
 function total(t: Tally, stage: 'night' | 'eve' | 'final') {
   const earned = stage === 'final' ? '<b>+' + t.earned + '</b>' : number(t.earned, cue.total - roll)
   const bank = stage === 'night' ? '<span>Banked to spend<b>' + t.bank + '</b></span>' : ''
+  // On Christmas Eve the single parcel already shows the shift total.
+  const shift = stage !== 'eve' ? '<span class="earned">Earned this shift' + earned + '</span>' : ''
   return `<div class="scoreline" ${delay(cue.total - roll)}>
-    ${bank}<span class="earned">Earned this shift${earned}</span>
-    <span>Run score<b>${t.score}</b></span>
+    ${bank}${shift}<span>Run score<b>${t.score}</b></span>
   </div>`
 }
-type Parcel = { id: Icon; label: string; points: number; at: number; paper: string }
+type Parcel = { label: string; points: number; at: number; paper: string }
 function boxes(t: Tally, last: boolean) {
   // The last shipment reveals the outcome. A siege defers the detailed
   // breakdown to the final score, without awarding its points a second time.
@@ -41,8 +42,7 @@ function boxes(t: Tally, last: boolean) {
   if (last) {
     const missed = t.missing.length > 0
     rows.push({
-      id: missed ? 'threat' : 'sun',
-      label: '',
+      label: 'Earned this shift',
       points: t.earned,
       at: cue.fancy,
       paper: missed ? 'ruby' : 'mint',
@@ -50,20 +50,25 @@ function boxes(t: Tally, last: boolean) {
   } else {
     if (t.award)
       rows.push({
-        id: 'sun',
         label: 'First day · Team point',
         points: t.award,
         at: cue.award,
         paper: 'fir',
       })
+    if (t.giftBonus)
+      rows.push({
+        label: 'Robots &amp; consoles',
+        points: t.giftBonus,
+        at: cue.award,
+        paper: 'fir',
+      })
     rows.push(
-      { id: 'mill', label: 'Toys made', points: t.made, at: cue.made, paper: 'blue' },
-      { id: 'parcel', label: 'Extras delivered', points: t.extra, at: cue.extra, paper: 'ruby' },
-      { id: 'ribbon', label: 'Fancy delivered', points: t.fancy, at: cue.fancy, paper: 'mint' },
+      { label: 'Toys made', points: t.made, at: cue.made, paper: 'blue' },
+      { label: 'Extras delivered', points: t.extra, at: cue.extra, paper: 'ruby' },
+      { label: 'Fancy delivered', points: t.fancy, at: cue.fancy, paper: 'mint' },
     )
     if (t.bigPresentBonus)
       rows.push({
-        id: 'bigPresent',
         label: 'Big present · 3×',
         points: t.bigPresentBonus,
         at: cue.fancy,
@@ -96,10 +101,13 @@ function reveal(t: Tally, rows: Parcel[], left: number) {
   const last = left === 0
   const groups = rows
     .map(
-      ({ id, label, paper, points, at }) =>
+      ({ label, paper, points, at }) =>
         `<div class="shipment" ${delay(at)}>
-      ${gift(id, paper)}
-      ${label ? '<p>' + label + '</p>' + number(points, at + 110) : ''}
+      <div class="surprise${points >= 100 ? ' wide' : ''}">
+        ${gift(paper)}
+        ${number(points, at + 110)}
+      </div>
+      <p>${label}</p>
     </div>`,
     )
     .join('')
@@ -142,7 +150,7 @@ const letters = {
 // score and show what the crew delivered without inventing a nightly award.
 function fallen(s: World) {
   return `<div class="eyebrow etching">Day ${s.day} · Final score</div>
-    <h1>Defeat</h1><p>The whole crew fell before the bell.</p>
+    <h1>Defeat</h1><p>${s.started >= s.deadline ? 'The crew fell defending the square.' : 'The whole crew fell before the bell.'}</p>
     <div class="last-score">This shift · Made ${s.made} · Delivered ${s.parked.length}</div>
     <div class="scoreline"><span>Days complete<b>${s.day - 1}</b></span>
       <span>Run score<b>${s.score}</b></span></div>`
@@ -165,6 +173,7 @@ function final(t: Tally, ending: keyof typeof letters) {
     t.extra +
     ' · Fancy +' +
     t.fancy +
+    (t.giftBonus ? ' · Robots &amp; consoles +' + t.giftBonus : '') +
     (t.bigPresentBonus ? ' · Big present +' + t.bigPresentBonus : '') +
     '</span></div>' +
     total(t, 'final')

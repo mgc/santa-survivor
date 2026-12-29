@@ -8,13 +8,32 @@ import { capacity, type Elf } from './player.ts'
 import { logRise } from './timber.ts'
 import { tune } from './rules.ts'
 import type { Barrel, Drop, World } from './world.ts'
-import { oreRadius, oreVeins, type Patch } from './yard.ts'
+import { oreRadius, oreVeins, type ConeTarget, type Patch } from './yard.ts'
 
 // The room records one extraction per unique loose item, even when a whole
 // vein breaks in a single tick. Keep the source after the rock is spent.
 function loosePiece(s: World, patch: Patch, from: Vec) {
   const item = { kind: 'bundle' as const, id: ++s.serial, items: [patch.item] }
   return { from, item, at: s.now, source: patch.id }
+}
+
+// Drop a single cone under the bough. Leave space between repeated
+// shots, but keep the whole pile within pickup range of the branch.
+export function shakeCone(s: World, q: ConeTarget, from: Vec) {
+  if (!s.patches[q.id]) return
+  s.patches[q.id]--
+  const spot = landing(
+    { aim: bearing(from, q) },
+    q,
+    s,
+    (p) => clearLanding(s, p, 0.32),
+    [0.57, 1.05, 1.48],
+  )
+  s.dropped.push({
+    ...loosePiece(s, q.cone, { x: q.x, z: q.z }),
+    ...spot,
+    height: q.height,
+  })
 }
 
 // Scatter the first few pieces on both sides of the strike, in easy
@@ -136,6 +155,7 @@ export function landing(
 // stack adds the time needed to fall from the carrier's release height.
 // Use exactly the same landing instant for rendering and pickup eligibility.
 export function flightTime(d: Drop) {
+  if (d.source && d.height) return Math.ceil(1000 * Math.sqrt((2 * d.height) / tune.gravity))
   return d.height
     ? Math.ceil(Math.hypot(tune.flight, 1000 * Math.sqrt((2 * d.height) / tune.gravity)))
     : tune.flight
@@ -166,6 +186,12 @@ export function saddleLoad(item: Item, rear: boolean) {
 function onSaddle(p: Elf, item: Item) {
   const anchor = saddleLoad(item, p.horse === 'rear')
   return offset({ x: p.x, z: p.z, yaw: p.face }, anchor.x, -anchor.z)
+}
+
+export function spawnBarrel(s: World, { x, z }: Vec) {
+  const barrel: Barrel = { x, z, id: ++s.serial, explosive: true }
+  s.barrels.push(barrel)
+  return barrel
 }
 
 // A held barrel is still a target. Keep its hit position at the carrier's

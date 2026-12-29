@@ -41,11 +41,13 @@ Any elf can choose the shared difficulty in the lobby. Everyone keeps their read
 
 A disconnected elf leaves their load behind during play. Their seat and belt are held for 30 seconds after the loss is detected. They can return in the same tab. If the seat expires, the gear drops and a new elf can join. Absent elves do not vote. If the whole crew disconnects, a visitor can host the same game after five seconds of silence while the other elves still have time to return. This requires a free seat. A returning host rejoins as a player.
 
-| Difficulty | Opening cars for two | Increase to base goal | Extra enemies at dusk and at siege start | Enemy speed | Enemy damage |
+| Difficulty | Opening cars for two | Increase to base goal | Extra enemies at dusk / siege start | Enemy speed | Enemy damage |
 |---|---:|---|---:|---:|---:|
 | Easy, default | 3 | None | 0 | Standard | Standard |
-| Medium | 4 | 12.5%, rounded up | 1 | +8% | +20% |
-| Hard | 5 | 25%, rounded up, at least 2 extra | 2 | +16% | +40% |
+| Medium | 5 | 25%, rounded up, at least 2 extra | 2 | +14% | +30% |
+| Hard | 6 | 50%, rounded up, at least 3 extra | 4–10 / 4 | +28% | +60% |
+
+Medium adds a hunter on the trail and a wolf at the east gate when dusk starts. Hard adds a bear on the western trail and a second attack from the north gate with 30 seconds left. Each Hard attack sends one wolf per three elves at dawn, rounded up. A howl and a warning announce the gate and pack size. The wolves start moving a second apart and can spot elves across the square. The crew can meet it outside the fence, set traps, or regroup by the workshop.
 
 ### Five mornings
 
@@ -59,7 +61,7 @@ A ten-second ribbon welcomes the crew each morning. The clock runs during the ri
 | Dec 23 | Finish the gifts or prepare to fight. | Greater bear risk. Tonight is the last chance to buy designs. |
 | Dec 24 | Santa’s coming. Watch out! | Finish today’s list and all outstanding work or face Santa with whatever the crew can muster. |
 
-Every shift has **four minutes of daylight and one minute of playable dusk**. Wisps and predators arrive with 1:00 left. The bell ends production and delivery. The tally lasts eight seconds on days 1–4 and 6.5 seconds on day five. Ordinary nights are safe, even after a miss.
+Every shift has **four minutes of daylight and one minute of playable dusk**. Wisps and predators arrive with 1:00 left. The bell ends production and delivery. The crew must clear the square before tally. The tally lasts eight seconds on days 1–4 and 6.5 seconds on day five. Ordinary nights are safe, even after a miss.
 
 ## First gift
 
@@ -81,7 +83,7 @@ The sleeping cabin stands to the left of the sled lane. The open-front workshop 
 
 ### Cabin kitchen
 
-Press **W** to reach the red counter under the copper lamp. Press **E** to open the kitchen, or **Tab** if a pickup or snack has priority. Press **E** on the rug or at the side door to leave. On days 1–4, **E** at the blue bed ends the working day for everyone. The usual scorecard, upgrade vote and dawn follow. Unfinished jobs pause as they would at the bell. On Christmas Eve, the kitchen stays open until the bell, but the crew can’t go to bed early. The cabin closes during Santa’s siege.
+Press **W** to reach the red counter under the copper lamp. Press **E** to open the kitchen, or **Tab** if a pickup or snack has priority. Press **E** on the rug or at the side door to leave. On days 1–4, **E** at the blue bed ends the working day for everyone once the square is clear. The usual scorecard, upgrade vote and dawn follow. Unfinished jobs pause as they would at the bell. On Christmas Eve, the kitchen stays open until the bell, but the crew can’t go to bed early. The cabin closes during Santa’s siege.
 
 | Food | Ingredients for one | Effect for the elf who eats it |
 |---|---|---|
@@ -99,7 +101,7 @@ The kitchen charges a whole batch of up to 20 servings together. The first servi
 
 | Station | What it consumes | What the player gets |
 |---|---|---|
-| Workbench | Materials for the entire selected batch, paid immediately | Physical tools, weapons, defense kits or sleds. One goes to a free hand. The rest land beside the bench. |
+| Workbench | Materials for the entire selected batch, paid immediately | Wood bundles, tools, weapons, defense kits or sleds. One goes to a free hand. The rest land beside the bench. |
 | Magic Mill | One toy’s ingredients each time a cycle starts | A loose toy at the chute. Somebody must carry it to the table. |
 | Wrapping table | One loose toy and the chosen unlimited finish | The same toy, wrapped and ready to carry to the fir. |
 
@@ -171,7 +173,7 @@ Defenses can help against wildlife as well as Santa. They stay where placed and 
 
 Each line asks for a specific toy and count. The crew sees the new list at dawn, alongside all unfinished lines. Larger crews get larger targets, with less work per elf. On day one, crew size and difficulty set the car count. Multiplayer crews also owe one train and one pine bird.
 
-Day two adds two presents for a pair and three for crews of three to ten after difficulty scaling. Solo targets on day two are four on Easy, five on Medium and six on Hard. For a pair on Easy, the five daily targets are **5, 6, 6, 7 and 9** with both toy families unlocked by day three.
+Day two adds two presents for a pair and three for crews of three to ten after difficulty scaling. Solo targets on day two are four on Easy, six on Medium and seven on Hard. For a pair on Easy, the five daily targets are **5, 6, 6, 7 and 9** with both toy families unlocked by day three.
 
 From day three, each of **Mechanical toys** and **Electronic toys** still locked adds **two basic toys** to the plan. A pair on Easy therefore starts day three with a target of ten with neither, eight with one, or six with both. Each unlock also introduces its own recipe to the possible orders. Day three gives the first slot to a pine bird so the crew has a reason to climb onto one another’s shoulders.
 
@@ -189,7 +191,7 @@ Unlock **Big present** for **6 points** on the Wrapping branch. At the Workbench
 
 Two empty-handed elves stand at opposite handles and press **E** within a second of each other. Both are needed even with a strength boost. Pull together and steer as you would with the cannon. Either elf can press **E** or **X** to put the box down. You can move a partly filled box, and unfinished boxes keep their location and contents overnight.
 
-Carry a full box most of the way inside the fir’s delivery circle before the bell. The box drops automatically onto the snow just outside the ring of smaller presents. All four toys count immediately, one per matching slot. Their points triple at the bell. Four regular toys are worth **12 points** in total, or **15** if one is an extra.
+Carry a full box most of the way inside the fir’s delivery circle before the bell. The box drops automatically onto the snow just outside the ring of smaller presents. All four toys count immediately, one per matching slot. Their points triple when the square is clear at collection. Four wooden toys are worth **12 points** in total, or **15** if one is an extra. A packed robot is worth **6** and a console **9** before extra credit. The bell sets down any undelivered boxes so both carriers can fight.
 
 ### Matching and catch-up
 
@@ -230,13 +232,15 @@ Swing again to keep cutting or mining. **E** picks up a landed piece. Anyone can
 
 With empty hands, take the last load off away from the workshop or unload straight into the chest nearby. Gear that cannot fit on the shelf stays aboard. Raw materials still unload.
 
+**Horse and sled.** From day three, offer a berry to the horse at Holly Hollow with **E**. Push a sled behind the tame horse and press **E** at the handles or beside the gap to hitch. The front horse rider steers. Both seats on the sled stay available for passengers. The horse waits with the load when the riders get off. Press **E** on foot beside the ropes to unhitch.
+
 ### Dusk is playable
 
 At one minute remaining, the fen lights up and predators enter the valley. **M** shows the map, supplies and orders. When a wisp is missing the guide can send a courier out before dusk. Collected wisps can be saved. Unpicked lights disappear at the bell. Even with a lit star the crew can risk an encounter for another haul.
 
 ### Overnight reset
 
-At the bell the crew dismounts, predators and crows leave, and unfinished mill cycles and folds pause. Work finishing exactly at the cutoff waits. On the next workday, paid jobs resume with the time they had left. Waiting batches, output, parcels, carried goods, belts, loose items, sled cargo, remaining barrels, defenses, stock, upgrades and outstanding orders persist.
+The bell pauses unfinished mill cycles and folds. If enemies are inside the courtyard fences, the game shows how many remain. Defeat them or lead them outside the gates. The guide locates the nearest threat. Combat, rescues, equipment and fuses remain active. A team wipe forfeits the shift. When the square is safe, the crew dismounts, wildlife leaves and Santa counts the shipment. Work finishing exactly at the cutoff waits. On the next workday, paid jobs resume with the time they had left. Waiting batches, output, parcels, carried goods, belts, loose items, sled cargo, remaining barrels, defenses, stock, upgrades and outstanding orders persist.
 
 Elves regroup at full health. Fresh snow clears prints, runner marks, stains and fallen enemies. Later mornings can be clear, foggy, snowy or stormy. Ordinary nights impose no additional losses for missed work.
 
@@ -248,11 +252,13 @@ The bell freezes the result before the first box opens. The shipment reveal sepa
 |---|---:|
 | Complete day one, even with no output | +1 once |
 | Finish a new toy, including a pickup during emergence | +1 on the day made |
+| Deliver a mechanical robot | +1 on the day delivered |
+| Deliver a game console | +2 on the day delivered |
 | Deliver an extra wrapped gift | +1 on the day delivered |
 | Deliver a gift in Fancy paper or Ribbon | +1 on the day delivered |
-| Deliver a full big present | +2 per toy and +2 more per extra, even for toys made earlier |
+| Deliver a full big present | Two more copies of each packed toy’s production point, robot or console bonus and any extra point, even for toys made earlier |
 
-A fancy extra earns both bonuses. A stored toy earns its production point once. Wrapping, carrying, normal order credit and Workbench gear add no base points. Four toys made on day two, one extra delivered and two quality finishes earn **4 + 1 + 2 = 7**. The team adds seven to both its run score and spendable bank. Only the bank changes when spending.
+A ribbon-wrapped extra console earns four delivery points. This includes two for the console, one for the ribbon and one for the extra. A stored toy earns its production point once. Wrapping, carrying, normal order credit and Workbench gear add no base points. Four toys made on day two, one extra delivered and two quality finishes earn **4 + 1 + 2 = 7**. The team adds seven to both its run score and spendable bank. Only the bank changes when spending.
 
 After tally on nights 1–4 a positive balance opens **Dream Upgrades**. An empty bank skips directly to morning. Night one always opens after a completed shift. Night four is the last opportunity to spend. Day five still earns points. A wipe during a shift ends it before tally and leaves only previously settled points in the score.
 
@@ -280,6 +286,7 @@ Follow the lines from the center of the snowflake. Each node opens the next choi
 |---|---:|---|---|
 | Big present | 6 | Basic paper | 8 sticks |
 | Axe | Starting | — | 2 sticks + 1 stone |
+| Wood | Starting | — | 4 sticks |
 | Pickaxe | 2 | Axe | 1 stick + 2 stones |
 | Saw | 3 | Axe | 1 wood + 2 stones |
 | Scissors | 4 | Pickaxe | 1 stick + 1 ore |
@@ -291,6 +298,7 @@ Follow the lines from the center of the snowflake. Each node opens the next choi
 | Bow | 10 | Sharpened candy cane | 2 sticks + 1 wood |
 | Shotgun | 24 | Sword | 2 wood + 3 ore |
 | Grenade | 9 | Bow and Pickaxe | 1 icicle + 1 ore |
+| Explosive barrel | 24 | Sharpened candy cane and Pickaxe | 8 sticks + 2 ore |
 | Barricade | 1 | — | 1 wood + 1 stick |
 | Trap | 4 | Barricade | 2 sticks + 1 stone |
 | Turret | 26 | Barricade and Pickaxe | 2 wood + 2 ore |
@@ -327,14 +335,14 @@ Read the eyes, shoulders, jaws and raised weapons. Bites, tin guard swings and c
 
 - **Mittens** can finish an enemy. Nine hits kill a fresh wolf. A solo elf has little room for mistakes. Two elves hitting a wolf or guard less than 0.52 seconds apart interrupt it. A slap deals just two damage to a bear.
 - **Axe and pickaxe** double as deliberate melee weapons. The **candy cane** trades damage for speed and knockback. It repeats every 0.42 seconds, faster than mittens at 0.54. The **sword** cleaves and finishes a three-hit combo with a heavier blow. A slightly early tap can queue one follow-up.
-- **Right-click** with a melee weapon near danger to guard for 0.6 seconds. Face a ground attacker. Guard just before contact to parry and open a counterattack. A later impact into an existing guard deals reduced damage. An overhead guard can deflect a crow from any direction.
+- **Right-click** with a melee weapon near danger to guard for 0.9 seconds. Face a ground attacker. Guard just before contact to parry and open a counterattack. A later impact into an existing guard deals reduced damage. An overhead guard can deflect a crow from any direction.
 - **Shift** dodges along the movement direction or backwards from rest. Dodge and guard require nearby danger and footing on the ground. Watch for the next attack during recovery.
 - **Bow** shots follow the sight and drop with distance. Hold left mouse or **C** to draw, then release to fire. The gold ring marks full power after 1.5 seconds. A short draw is slower and hits more softly. Right-click to lower the bow. Arrows stay in the snow or your target for 30 seconds. The **shotgun** hits a short spread. A **grenade** is single-use, arcs toward the preview and bursts into fire and fragments on landing. Cover matters. Weapons and blasts can wound friends. Watch for the amber warning when aiming through a teammate.
-- **Barrels** start in two pairs, one in the yard and one at Split Crown. Carry and reposition an unlit barrel with **E**. A hit, shot, enemy strike or nearby explosion lights a 2.2-second fuse. A moving sled ramming a barrel detonates it immediately. Keep this a discovery in play.
+- **Barrels** start in two pairs, one in the yard and one at Split Crown. Unlock Explosive barrel under Weapons to make more at the Workbench. Carry and reposition an unlit barrel with **E**. A hit, shot, enemy strike or nearby explosion lights a 2.2-second fuse. A moving sled ramming a barrel detonates it immediately. Keep this a discovery in play.
 
 ## Christmas Eve
 
-The fifth bell closes delivery and settles the score once. **Every outstanding line across all five days** decides what happens next. There is no fifth purchase screen.
+The fifth bell closes delivery. Once the square is safe, the crew settles the score. **Every outstanding line across all five days** decides what happens next. There is no fifth purchase screen.
 
 | Ending | Trigger | Last shot |
 |---|---|---|
@@ -371,6 +379,7 @@ Open **Controls** with **H** and use the **Input** dropdown to choose **WASD**, 
 | Swap a belt slot with the hand | 1, 2, 3 | Num 7, 8, 9 |
 | Slap, lift or lower, snatch | F, Q, R | Num +, Num −, Right arrow |
 | Push or release sled, ride or dismount | G, V | Num /, Num * |
+| Hitch or unhitch the sled at the horse | E | Num 6 |
 | Grab or release a cannon rope, fire from behind | E | Num 6 |
 | Set the cannon down for everyone | X | Decimal |
 | Use a tool, attack or help at a station | Left click or C | Same or Left arrow |
@@ -383,7 +392,7 @@ Open **Controls** with **H** and use the **Input** dropdown to choose **WASD**, 
 
 **Low** shortens the view and reduces effects while keeping the HUD at full resolution. The game selects it automatically on software WebGL or after sustained slow frames on the welcome screen. Click **🥔 Low Graphics Mode** by Invite to open Controls. You can switch back there or in the acceleration warning. Only your own view changes.
 
-Click to capture the mouse or drag to look around. **X** closes a menu and resumes the previous look mode. **Esc** releases browser capture. Pin a destination on the map to follow a specific trail or resource.
+Press **L** for fullscreen. The game tries to capture the mouse when play starts. Double-click to capture it again or drag to look around. **X** closes a menu and resumes the previous look mode. **Esc** releases browser capture. Pin a destination on the map to follow a specific trail or resource.
 
 ## Playtest checks
 

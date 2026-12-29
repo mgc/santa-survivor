@@ -160,8 +160,10 @@ test('the bed works on day five, but the last bell counts all debt and starts a 
 
 test('12 Days opens with the lobby count and only asks for consoles backed by stock', () => {
   for (const difficulty of difficulties)
-    for (let n = 2; n <= 10; n++) {
-      const { s } = new Trial(n, 555, difficulty, 12)
+    for (let n = 1; n <= 10; n++) {
+      const t = new Trial(n, 555, difficulty, 12)
+      if (n === 1) t.ok('a','solo')
+      const { s } = t
       assert.equal(
         s.orders.reduce((a, o) => a + o.qty, 0),
         openingSize(n, difficulty, 12),

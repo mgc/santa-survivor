@@ -340,12 +340,21 @@ export async function use(a, n = 1) {
     await sleep(181)
   }
 }
+// Drag gestures use absolute positions. Release any automatic capture
+// before testing this input path so a drag cannot fire a weapon.
+export async function freeMouse(a) {
+  if (await a.page.evaluate(() => !!document.pointerLockElement)) {
+    await key(a, 'Escape')
+    await a.page.waitForFunction(() => !document.pointerLockElement)
+  }
+}
 export async function look(a, yaw, dy = 0) {
   const mouse = a.page.mouse
   const { width, height } = a.page.viewportSize()
   for (let j = 0; j < 3; j++) {
     const dx = Math.round(diff(yaw, a.p.yaw) / 0.004)
     if (Math.abs(dx) + Math.abs(dy) < 5) return
+    if (!j) await freeMouse(a)
     await mouse.move(width / 2 - dx / 2, height * 0.48 - dy / 2)
     await mouse.down()
     await mouse.move(width / 2 + dx / 2, height * 0.48 + dy / 2, {

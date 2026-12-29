@@ -1,6 +1,7 @@
 // The local preview swaps in this subclass only in its worker bundle.
 // Keep the real peer, crew votes, pickups and controls for invite testing.
 import { Shift as Campaign } from '../src/game/shift.ts'
+import { offset } from '../src/game/cannon-body.ts'
 import { newHorse } from '../src/game/horse.ts'
 import { holly } from '../src/game/terrain.ts'
 import { bearing } from '../src/game/geometry.ts'
@@ -33,7 +34,18 @@ export class Shift extends Campaign {
       s.weather = 'sun'
       s.enemies = []
       s.horse = newHorse(now)
-      s.horse.motion.until = now + 14000
+      // Allow time to invite a passenger. Taming restores the normal grazing timer.
+      s.horse.motion.until = s.deadline
+      s.sleds.push({
+        ...offset(s.horse.parked, 0, -3.55),
+        yaw: s.horse.parked.yaw,
+        id: ++s.serial,
+        cargo: [],
+        riders: [],
+        pusher: '',
+        vx: 0,
+        vz: 0,
+      })
       for (const p of Object.values(s.players)) this.supply(p)
     }
     if (s.day !== 3 || this.positioned === s.round || !this.localSeat) return

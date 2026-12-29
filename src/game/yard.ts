@@ -2,6 +2,7 @@ import { cabinOffset, workshopOffset } from './outpost.ts'
 import { indoors } from './interior.ts'
 import { gap, type Vec, type Obstacle } from './geometry.ts'
 import type { Ingredient } from './items.ts'
+import { tune } from './rules.ts'
 import { bridge, pond, trailDistance, limits } from './terrain.ts'
 export {
   deck,
@@ -63,7 +64,7 @@ export type Patch = Vec & {
   tool?: 'axe' | 'pickaxe'
 }
 export const patches: Patch[] = [
-  { ...wood, id: 'wood', item: 'wood', starter: true, capacity: 24 },
+  { ...wood, id: 'wood', item: 'wood', starter: true, capacity: 26 },
   { ...berry, id: 'berry', item: 'berry', starter: true, capacity: 16 },
   { x: -9.8, z: -20, id: 'fallen0', item: 'wood', capacity: 4 },
   { x: -52.7, z: -18.2, id: 'fallen2', item: 'wood', capacity: 8 },
@@ -172,14 +173,19 @@ const box = (x: number, z: number, w: number, d: number, h: number, site?: strin
   h,
   site,
 })
+// The line between the two gateposts is part of the courtyard boundary.
+const side = 23, north = -14.25, south = 26.8
+export function inSquare({ x, z }: Vec) {
+  return Math.abs(x) <= side && z >= north && z <= south
+}
 export const fences = [
-  box(0, 26.8, 23, 0.12, 1.3),
-  box(-23, 15.2, 0.12, 11.6, 1.3),
-  box(23, 15.4, 0.12, 11.4, 1.3),
-  box(-23, -8.7, 0.12, 5.55, 1.3),
-  box(23, -8.45, 0.12, 5.8, 1.3),
-  box(-16.25, -14.25, 6.75, 0.12, 1.3),
-  box(9.75, -14.25, 13.25, 0.12, 1.3),
+  box(0, south, side, 0.12, 1.3),
+  box(-side, 15.2, 0.12, 11.6, 1.3),
+  box(side, 15.4, 0.12, 11.4, 1.3),
+  box(-side, -8.7, 0.12, 5.55, 1.3),
+  box(side, -8.45, 0.12, 5.8, 1.3),
+  box(-16.25, north, 6.75, 0.12, 1.3),
+  box(9.75, north, 13.25, 0.12, 1.3),
 ]
 export const flags = [
   [-22.85, -3.26, 0],
@@ -408,6 +414,20 @@ patches.push({
   x: coneSpruce.x + 1.86,
   z: coneSpruce.z - 2.08,
 })
+
+// The model hangs a cluster about half a metre across on either side
+// of the bough. Both ranged weapons aim at its centre above the terrain.
+export const boughHeight = (high: number) => high * tune.liftHeight + 1.314
+export const coneTargets = patches
+  .filter((p) => p.item === 'cone' && p.high)
+  .map((cone) => ({
+    x: cone.x,
+    z: cone.z,
+    id: cone.id,
+    height: boughHeight(cone.high!) + 0.25,
+    cone,
+  }))
+export type ConeTarget = (typeof coneTargets)[number]
 
 // Keep the actual trunk sizes and rotations in the valley layout. A worker
 // needs the same length as the standing mesh without loading any artwork.

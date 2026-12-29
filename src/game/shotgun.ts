@@ -3,9 +3,9 @@ import { clear } from './movement.ts'
 import { elevation } from './terrain.ts'
 import { logRise } from './timber.ts'
 import { saddleDrop } from './horse.ts'
-import type { CrowTarget, Point } from './bow.ts'
+import type { ShotTarget, Point } from './bow.ts'
 import type { Elf } from './player.ts'
-import type { Barrel, Enemy, World } from './world.ts'
+import type { World } from './world.ts'
 
 export const shotgun = { range: 8.6, damage: 54, cooldown: 1640, arc: 0.46 }
 export const rackDelay = 440
@@ -14,10 +14,10 @@ export type Spread = { muzzle: Point; yaw: number; angle: number; hits: Point[] 
 
 // Capture contacts before knockback or a falling crow moves them. The room
 // resolves the whole cone once. Each client fills in the spray from its ID.
-export function spread(s: World, p: Elf, targets: (Enemy | Elf | Barrel | CrowTarget)[]): Spread {
+export function spread(s: World, p: Elf, targets: ShotTarget[]): Spread {
   const hits = targets.map((q) => {
     const h =
-      'crow' in q
+      'height' in q
         ? q.height
         : 'kind' in q
           ? q.kind === 'wolf'

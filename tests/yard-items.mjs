@@ -13,7 +13,7 @@ import {
   until,
 } from './driver.mjs'
 import { spawnEnemy } from '../src/game/combat.ts'
-import { chest, snowPile } from '../src/game/yard.ts'
+import { bench, chest, snowPile } from '../src/game/yard.ts'
 
 const game = await browserGame({ staged: true })
 const d = await driver(game, { audio: true })
@@ -40,6 +40,17 @@ try {
   await look(blue, 0)
   await key(blue, 'e')
   await both((a) => a.s.defenses.length === 1, 'trap placed')
+  const serial = blue.s.defenses[0].id
+  await blue.page.locator('#prompt').filter({ hasText: 'Pick up trap' }).waitFor()
+  await sleep(160)
+  await key(blue, 'e')
+  await both(
+    (a) => !a.s.defenses.length && a.s.players[blue.id].hand?.id === serial,
+    'trap recovered',
+  )
+  await sleep(160)
+  await key(blue, 'e')
+  await both((a) => a.s.defenses[0]?.id === serial, 'same trap placed again')
   await keys(blue, 'w')
   await both((a) => a.s.players[blue.p.id].hp === 60 && a.s.blood.length === 1, 'guest caught')
   await blue.page.locator('#warning').filter({ hasText: 'Trapped' }).waitFor({ timeout: 2000 })
@@ -205,6 +216,66 @@ try {
     assert(!(await cues(a)).includes('powder'))
   }
   console.log('Both peers saw one damage and one puff from a 16-metre throw using bow aim.')
+
+  // A guest crafts the same live barrel that a player can find in the yard.
+  t.pose(1, bench.x, bench.z + 1.8)
+  t.change((s) => {
+    s.owned.push('pickaxe', 'cane', 'barricade', 'fountain', 'barrel')
+    s.stock.ore = 2
+    s.stock.stick = 8
+  })
+  await look(blue, 0)
+  await prompt.filter({ hasText: 'Workbench' }).waitFor()
+  await key(blue, 'e')
+  await menu.locator('[data-family="Weapons"]').click()
+  await menu.locator('[data-family="Weapons"].chosen').waitFor()
+  const recipe = menu.locator('[data-craft="barrel"]')
+  await recipe.waitFor()
+  assert.equal(await menu.locator('[data-craft="fountain"]').count(), 0)
+  assert.match(await menu.innerText(), /8 sticks \+ 2 ore/)
+  await shot(blue, 'barrel-recipe')
+  await recipe.click()
+  await both((a) => {
+    const hand = a.s.players[blue.p.id].hand
+    return (
+      hand?.kind === 'barrel' &&
+      a.s.barrels.some((b) => b.id === hand.id && b.carrier === blue.p.id && !b.explodeAt)
+    )
+  }, 'guest carrying a new barrel')
+  const idBarrel = blue.p.hand.id
+  if (await menu.isVisible()) await key(blue, 'Tab')
+  t.pose(0, 2, 5.7)
+  t.pose(1, 0, 8)
+  await prompt.filter({ hasText: 'Set down barrel' }).waitFor()
+  await sleep(500)
+  await shot(blue, 'barrel-placement')
+  await key(blue, 'e')
+  await both(
+    (a) => a.s.barrels.some((b) => b.id === idBarrel && !b.carrier && !b.explodeAt),
+    'unlit barrel on the snow',
+  )
+  t.pose(1, 0, 7.1)
+  await prompt.filter({ hasText: 'Pick up barrel' }).waitFor()
+  const beforeBlast = blue.p.hp
+  await key(blue, 'f')
+  await both(
+    (a) => a.s.barrels.some((b) => b.id === idBarrel && b.explodeAt),
+    'barrel lit by a slap',
+  )
+  await keys(blue, 's')
+  await red.page.locator('#warning').filter({ hasText: 'Barrel in' }).waitFor()
+  await shot(blue, 'barrel-fuse')
+  await until(() => blue.p.z > 12)
+  await keys(blue)
+  await both(
+    (a) =>
+      a.s.players[red.p.id].knock?.id === idBarrel && !a.s.barrels.some((b) => b.id === idBarrel),
+    'one barrel blast',
+  )
+  await shot(blue, 'barrel-blast')
+  assert(blue.p.hp >= beforeBlast)
+  assert.equal(red.p.hp, 0)
+  console.log('Guest crafted, set down and slapped a barrel. Both clients saw the fuse and blast.')
   assert.deepEqual(d.errors, [])
 } finally {
   await d.browser.close()

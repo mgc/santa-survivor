@@ -7,6 +7,7 @@ import { timberTarget } from '../game/timber.ts'
 import { keyName } from './keys.ts'
 import { dist, type Vec } from '../game/geometry.ts'
 import { isToolWeapon } from '../game/damage.ts'
+import { squareThreats } from '../game/combat.ts'
 import { above } from '../game/hauling.ts'
 import {
   canStow,
@@ -41,7 +42,7 @@ import {
 } from '../game/yard.ts'
 import { online, type World } from '../game/world.ts'
 import type { Icon } from './icons.ts'
-import { duskTime } from './signs.ts'
+import { duskTime, hostile } from './signs.ts'
 
 export type Guide = Vec & {
   icon: Icon
@@ -107,6 +108,9 @@ function stackSize(s: World, p: Elf) {
   return count
 }
 function boughTip(s: World, p: Elf, size: number, need: number, crew: number) {
+  if (p.hand?.kind === 'bow')
+    return 'Aim at the pinecones and release. Pick up each fallen cone with E.'
+  if (p.hand?.kind === 'shotgun') return 'Shoot the pinecones at close range. Pick them up with E.'
   const jumping = size === 1 && need === 2 && p.jumpUntil > s.now
   if (!jumping && crew < need)
     return need === 2
@@ -136,6 +140,8 @@ export function destination(
   if (indoors(p)) p = { ...p, ...porchDoor }
   if (where === 'kitchen' && s.phase === 'siege')
     return { ...places.kitchen, tip: 'The cabin is closed during the siege.' }
+  if (where === 'kitchen' && s.phase === 'clearing')
+    return { ...places.kitchen, tip: 'Cook treats here. The shift has ended.' }
   if (where === 'kitchen' && s.day === s.days)
     return { ...places.kitchen, tip: 'Cook treats here. The bed is off limits on Christmas Eve.' }
   if (
@@ -152,6 +158,7 @@ export function destination(
   const label = title[0].toUpperCase() + title.slice(1)
   const size = k === 'cone' ? stackSize(s, p) : 1
   const crew = k === 'cone' ? online(s).length : 0
+  const shoot = p.hand?.kind === 'bow' || p.hand?.kind === 'shotgun'
   let best = Infinity,
     result: Guide | undefined
   for (const source of patches) {
@@ -159,7 +166,7 @@ export function destination(
     if (!site || site.item !== k || !s.patches[site.id] || (branch && site.id !== branch)) continue
     const inconvenient = preferTool ? !site.tool : site.tool && site.tool !== p.hand?.kind
     const n = (site.high ?? 0) + 1
-    const heightPenalty = site.high ? (n > crew ? 2000 : 0) + 200 * Math.abs(size - n) : 0
+    const heightPenalty = site.high && !shoot ? (n > crew ? 2000 : 0) + 200 * Math.abs(size - n) : 0
     const score = dist(p, site) + (inconvenient ? 60 : 0) + heightPenalty
     if (score < best) {
       const need = site.high
@@ -173,11 +180,13 @@ export function destination(
           k,
           branch
             ? branches[branch]
-            : site.high === 1 && size === 1 && p.jumpUntil > s.now
-              ? 'Pinecone · High jump'
-              : site.high
-                ? label + ' · ' + n + ' elves'
-                : label,
+            : site.high && shoot
+              ? 'Pinecones · Shoot down'
+              : site.high === 1 && size === 1 && p.jumpUntil > s.now
+                ? 'Pinecone · High jump'
+                : site.high
+                  ? label + ' · ' + n + ' elves'
+                  : label,
           need,
         ),
         tool: site.tool,
@@ -391,7 +400,7 @@ function toolDestination(s: World, p: Elf): Guide | undefined {
             : s.timber[site.id]
               ? 'Click to fell the tree.'
               : 'Chop wood at a tall tree. Smaller trees give sticks.'
-          : 'Click to mine ore. Pick up each piece with E.',
+          : 'Hold ' + keyName('C') + ' to mine ore. Pick up each piece with E.',
       ),
       tool,
     }
@@ -428,7 +437,19 @@ export function guidance(
       : 'Revive ' + fallen.name
     return { ...mark(fallen, 'heart', label), playerId: fallen.id }
   }
-  if (trackTool) {
+  if (s.phase === 'clearing' && !pinned) {
+    if (!requested) return
+    const nearest = squareThreats(s).sort((a, b) => dist(p, a) - dist(p, b))[0]
+    // At melee distance leave the crosshair and attack telegraphs clear.
+    if (nearest && dist(p, nearest) > 5) return mark(nearest, 'threat', hostile[nearest.kind])
+    return
+  }
+  // Leave room for the attack and block prompts when a harvesting tool
+  // doubles as a weapon. The resource guide returns after the fight.
+  const fighting =
+    (isToolWeapon(p.hand?.kind) || weapons.some((k) => p.hand?.kind === k)) &&
+    s.enemies.some((e) => e.hp && dist(p, e) < 5)
+  if (trackTool && !fighting) {
     const site = toolDestination(s, p)
     if (site) return site
   }
@@ -468,11 +489,7 @@ export function guidance(
   if (s.phase !== 'working') return
   if (!learning(s) && !requested) return
   // Do not ask an armed elf to stow their axe while a wolf is biting.
-  if (
-    (isToolWeapon(p.hand?.kind) || weapons.some((k) => p.hand?.kind === k)) &&
-    s.enemies.some((e) => e.hp && dist(p, e) < 5)
-  )
-    return
+  if (fighting) return
   if (isToy(p.hand) && p.hand.wrap)
     return { ...places.tree, tip: 'Put the present under the tree.' }
   if (!p.hand || isToy(p.hand)) {

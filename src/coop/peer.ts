@@ -2,6 +2,7 @@ import { Repo, Presence, isValidDocumentId } from '@automerge/automerge-repo'
 import { MemoryStorageAdapter, SubductionBackend } from '@automerge/automerge-repo-subduction'
 import { WebSocketNetworkAdapter } from '@automerge/automerge-repo-subduction-network-websocket'
 import { Shift } from '../game/shift.ts'
+import { horsePress } from '../game/interaction.ts'
 import { practiceKits } from '../game/duel.ts'
 import { Practice } from '../game/practice.ts'
 import { tune } from '../game/rules.ts'
@@ -473,7 +474,12 @@ export async function openPeer(
     },
     roomId: handle.documentId,
     command(message: Command) {
-      if (!dropped) commands.push(message)
+      if (dropped) return
+      if (message.type === 'press' && message.data.key === 'e' && !message.data.horseUse) {
+        const action = horsePress(game.s, id, message.data.yaw)
+        if (action) message = { type: 'press', data: { ...message.data, ...action } }
+      }
+      commands.push(message)
     },
     async close() {
       clearTimeout(loop)

@@ -35,7 +35,7 @@ import {
 import { match, unmade, wispNeed } from '../game/orders.ts'
 import type { Elf } from '../game/player.ts'
 import { freezing } from '../game/ice.ts'
-import { benchIds, recipes, crafts, meals } from '../game/recipes.ts'
+import { recipes, benchIds, crafts, meals } from '../game/recipes.ts'
 import { tune } from '../game/rules.ts'
 import { live, type World } from '../game/world.ts'
 import { clamp } from '../game/geometry.ts'
@@ -103,6 +103,11 @@ function supplies(stock: Stock) {
   )
 }
 function orderBook(s: World, p: Elf) {
+  if (s.phase === 'clearing')
+    return `<div class="order-book"><h3>Clear the square</h3>
+      <p class="small">Defeat the enemies inside the fences or draw them out through the gates. The crew loses if everyone falls.</p>
+      <h3>Help each other</h3><p class="small">Hold ${keyName('E')} beside a fallen elf to revive them. Make weapons and defenses at the Workbench.</p>
+      <h3>Deliveries closed</h3><p class="small">The mill and wrapping table are paused. Once the square is safe, the crew earns points for the shipment at the bell.</p></div>`
   const due = s.orders.filter((o) => o.day < s.day && o.done < o.qty)
   const n = unmade(s)
   const today = s.orders.filter((o) => o.day === s.day)
@@ -141,7 +146,12 @@ function orderBook(s: World, p: Elf) {
     (due.length ? lines(due) : '<p class="small">No outstanding work.</p>') +
     '<h3>Extra <small>' +
     count(extra, 'delivery', 'deliveries') +
-    '</small></h3><p class="small">+1 for each extra and +1 for each fancy parcel at the bell.</p>' +
+    '</small></h3><p class="small">Delivery bonuses stack. Each extra or fancy finish adds +1. ' +
+    'Robots add +' +
+    products.robot.deliveryBonus +
+    ' and consoles +' +
+    products.console.deliveryBonus +
+    '.</p>' +
     (isToy(p.hand)
       ? '<div class="tag-preview">' + icon(itemIcon(p.hand)) + preview(s, p.hand) + '</div>'
       : '') +
@@ -201,7 +211,9 @@ function mill(s: World, stock: Stock, n: number, p: Elf) {
         stockText(r.inputs) +
         ' each · ' +
         Math.ceil(workTime(cycle(s, k), s.now, p.quickUntil) / 100) / 10 +
-        's</p>' +
+        's' +
+        (products[k].deliveryBonus ? ' · +' + products[k].deliveryBonus + ' on delivery' : '') +
+        '</p>' +
         '<p class="hasten">' +
         icon(r.tool) +
         ' ' +
@@ -330,11 +342,15 @@ function kitchen(pool: ReturnType<typeof kitchenSupplies>, n: number) {
       <p class="small">When strength runs out, any materials over four land beside you.</p></section>`
 }
 
+const benchPlans = {
+  ...designs,
+  wood: { name: 'Wood', family: 'Materials', effect: 'Make one piece of wood for toys or gear.' },
+}
 function bench(s: World, stock: Stock, n: number, family: string) {
   const owned = benchIds.filter(
-    (k) => s.owned.includes(k) && (k !== 'bigPresent' || s.phase === 'working'),
+    (k) => k === 'wood' || (s.owned.includes(k) && (k !== 'bigPresent' || s.phase === 'working')),
   )
-  const families = ['All', ...new Set(owned.map((k) => designs[k].family))]
+  const families = ['All', ...new Set(owned.map((k) => benchPlans[k].family))]
   const tabs =
     owned.length > 4
       ? '<nav>' +
@@ -358,9 +374,9 @@ function bench(s: World, stock: Stock, n: number, family: string) {
     tabs +
     '</div>' +
     owned
-      .filter((k) => family === 'All' || designs[k].family === family)
+      .filter((k) => family === 'All' || benchPlans[k].family === family)
       .map((k) => {
-        const d = designs[k]
+        const d = benchPlans[k]
         const need = shortage(stock, crafts[k], n)
         const shortageText = need ? 'Need ' + need : ''
         return (
@@ -443,7 +459,7 @@ function chest(s: World, p: Elf) {
         ? '<p class="small">Taking an item stows your gear in your belt.</p>'
         : '<p class="negative">Belt full · Taking an item drops your held gear.</p>'
       : '') +
-    (s.phase === 'siege'
+    (s.phase !== 'working'
       ? '<h3>Last stand</h3><p class="small">Collection has closed. Store spare gifts to free your hands. The Workbench can still make weapons and defenses from stock.</p>'
       : `<h3>Shared supplies</h3><p class="small">The mill, Workbench and kitchen can use chest stock and nearby bundles.</p><h3>Chute → Wrap → Tree</h3><p class="small">Use ${keyName('E')} at each stop. Only parcels delivered to the fir before the bell count.</p>`) +
     '</section>'
@@ -553,13 +569,16 @@ function controls(s: World) {
       '<p class="small">Button names follow the Xbox layout. The keyboard and mouse still work.</p>' +
       settings +
       '</section><section><h3>Combat & teamwork</h3>' +
-      row('C', 'Attack, chop, mine or help. With a bow, hold to draw and release to shoot.') +
-      row('RMB', 'Guard, tap to parry or cancel a bow shot') +
+      row(
+        'C',
+        'Attack or help. Hold to keep chopping or mining. Hold and release to shoot a bow.',
+      ) +
+      row('RMB', 'Block, parry or cancel a bow shot. Hold for free look with a sled or trap.') +
       row('Shift', 'Dodge as you move or hop back from rest') +
       row('F', 'Slap together to interrupt an enemy') +
       row('Q', 'Press the left stick to lift, lower or climb down') +
       row('R', 'Press the right stick to snatch or unpack a big present') +
-      row('G', 'Push or release a sled. Use E for cargo.') +
+      row('G', 'Push or release a sled. E loads cargo or hitches it to a horse.') +
       row('V', 'Ride or dismount. Centre the left stick to glide downhill. Pull back to brake.') +
       row('E', 'Grab a side rope or fire from behind. Carry to turn.') +
       row('I', 'Copy the invite link') +
@@ -570,10 +589,10 @@ function controls(s: World) {
     '<section><h3>In the yard</h3>' +
     (numpad
       ? '<div class="binding"><b class="move-pad"><kbd>5</kbd><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd></b><span>5 forward · 1 left · 2 back · 3 right<br>Works with Num Lock on or off.</span></div>' +
-        row('Drag', 'Look around. Click to capture, Esc to release.')
+        row('Drag', 'Look around. Double-click to capture, Esc to release.')
       : row('WASD', 'Run at ' + tune.speed + ' m/s relative to your view') +
         row('Drag', 'Look around with a free mouse') +
-        row('Click/Esc', 'Capture or release the mouse')) +
+        row('Click/Esc', 'Double-click to capture. Esc releases the mouse.')) +
     row('Space', 'Jump with your load') +
     row('Shift', 'Dodge as you move, or hop back from rest') +
     row('E', 'Use, enter or eat. Hold to revive or free a friend.') +
@@ -583,7 +602,7 @@ function controls(s: World) {
     row('N', 'Toggle all sound') +
     row('K', 'Toggle music') +
     settings +
-    '<h3>Day one</h3><p class="small">Make an axe at the Workbench with 2 sticks and 1 stone. Chop oaks for logs or small trees for sticks. ' +
+    '<h3>Day one</h3><p class="small">Make an axe at the Workbench with 2 sticks and 1 stone. Chop oaks for logs or small trees for sticks. Turn 4 sticks into 1 wood at the bench. ' +
     `Cook at the cabin. Eat with ${keyName('E')} or use the blue bed to end the day early.</p></section>` +
     '<section><h3>Together</h3>' +
     row('I', 'Copy the invite link at any time') +
@@ -595,32 +614,32 @@ function controls(s: World) {
     row('F', 'Slap in pairs to interrupt wolves and guards') +
     row(
       'RMB',
-      'Guard with a melee weapon. Face the attack and tap just before it lands to parry.',
+      'Face a foe to block. Tap before impact to parry. With a sled or trap, hold RMB or Z for free look.',
     ) +
     row('R', 'Snatch from a carrier or unpack a big present') +
     row('Q', 'Lift or lower. The top elf picks pinecones with E.') +
     row('E', 'Grab a side rope or fire from behind. Carry to turn.') +
     (numpad
-      ? row('G', 'Push or release a sled. Use E for cargo.') +
+      ? row('G', 'Push/release sled. E to load or hitch to a horse.') +
         row(
           'V',
           'Ride or dismount. Steer with the mouse. Release Num 5 downhill to glide. Num 2 brakes.',
         )
       : row(
           'G/V',
-          'Push or ride a sled. Repeat to leave. E for cargo. Steer with the mouse. Release W downhill to glide. S brakes.',
+          'Push or ride a sled. Repeat to leave. E loads cargo or hitches it to a horse. Mouse steers. Release W downhill to glide. S brakes.',
         )) +
     row(
       'Click/C',
       numpad
-        ? 'Attack, chop, mine or speed up work. C also works. Watch for friendly fire.'
-        : 'Aim with the camera. Click or press C to attack, harvest or help. With a bow, hold to draw and release to fire. Right-click cancels. Watch for friendly fire.',
+        ? 'Attack or speed up work. Hold to chop or mine. C also works. Watch for friendly fire.'
+        : 'Click or press C to attack or help. Hold to chop or mine. With a bow, hold to draw and release to fire. Right-click cancels. Watch for friendly fire.',
     ) +
     '<h3>After dusk</h3><p class="small">Shifts last ' +
     shiftDuration(s.days) / 60000 +
     ' minutes. With ' +
     duskTime(s) +
-    ' left, wisps appear at Wisp Fen. Snowshoes prevent slips. Slipping on the pond or creek opens a hole until dawn. Hold ' +
+    ' left, wisps appear at Wisp Fen. Pond and creek ice breaks after three steps, or six with snowshoes. Hold ' +
     keyName('E') +
     ' for ' +
     tune.reviveHold / 1000 +
@@ -746,7 +765,8 @@ export function menus(
   function update(s: World, p: Elf, now: number, paper: Finish, where?: Destination) {
     if (!page) return
     const book = page === 'orders' || page === 'help'
-    if (!book && (!live(s) || stationAt(p, s) !== page)) {
+    const closed = s.phase !== 'working' && (page === 'mill' || page === 'wrap')
+    if (closed || (!book && (!live(s) || stationAt(p, s) !== page))) {
       close()
       return
     }
@@ -767,9 +787,11 @@ export function menus(
       el('#station-time'),
       s.phase === 'working'
         ? 'Dec ' + december(s) + ' · ' + clock(s.deadline - now)
-        : s.phase === 'siege'
-          ? 'Christmas Eve'
-          : '',
+        : s.phase === 'clearing'
+          ? 'Clear the square'
+          : s.phase === 'siege'
+            ? 'Christmas Eve'
+            : '',
     )
     const pantry = page === 'kitchen' ? kitchenSupplies(s, p) : undefined
     const pooled =
@@ -788,7 +810,11 @@ export function menus(
     )
     const body = el('#modal .menu-body')
     const siege = s.phase === 'siege'
-    if (page === 'orders') txt(el('#modal h2 span'), siege ? 'Defend the workshop' : titles.orders)
+    if (page === 'orders')
+      txt(
+        el('#modal h2 span'),
+        siege ? 'Defend the workshop' : s.phase === 'clearing' ? 'Map & stock' : titles.orders,
+      )
     const copy =
       page === 'help'
         ? controls(s)
@@ -834,7 +860,7 @@ export function menus(
         '<button data-invite>Invite <kbd>I</kbd></button>' +
         (page !== 'orders' && !s.drill && live(s)
           ? '<button data-open="orders">Map & ' +
-            (siege ? 'stock' : 'orders') +
+            (s.phase === 'working' ? 'orders' : 'stock') +
             ` <kbd>${keyName('M')}</kbd></button>`
           : '') +
         (page !== 'help'

@@ -259,6 +259,8 @@ try {
       await page.locator('#error a').evaluate((link) => link.href),
       new URL('index.html?new', origin + path).href,
     )
+    // A new browser profile sees the first-visit elf editor over the lobby.
+    if (await page.locator('#elf-editor').isVisible()) await page.locator('#elf-close').click()
     await page.locator('#invite').click()
     await page.waitForFunction(() => window.copied === location.href)
     await page.keyboard.press('Enter')

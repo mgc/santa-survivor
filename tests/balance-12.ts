@@ -18,7 +18,7 @@ const duskSeconds = seconds(duskDuration(12))
 const timber = patches.filter((p) => !p.starter && p.item === 'wood')
 const baseWood = timber.reduce((sum, p) => sum + p.capacity, 0)
 const smallTreeSticks = [...smallTrees.values()].reduce((sum, p) => sum + p.capacity, 0)
-const sticksPerWood = 4
+const sticksPerWood = crafts.wood.stick!
 const redwoodYield = 64
 
 // Capacity sensitivity only. No sticks, redwoods or free stock are injected

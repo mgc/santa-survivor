@@ -4,6 +4,7 @@ import { Follow } from '../src/camera.ts'
 import { movement } from '../src/client/keys.ts'
 import { diff, dist, forward, type Vec } from '../src/game/geometry.ts'
 import { cargoSize } from '../src/game/hauling.ts'
+import { placement } from '../src/game/inventory.ts'
 import { icePatches, onIce } from '../src/game/ice.ts'
 import { free } from '../src/game/movement.ts'
 import { tune } from '../src/game/rules.ts'
@@ -199,4 +200,48 @@ test('the camera aims along W over the sled even while the pusher swings around 
   camera.update(t.a, 1 / 60, [t.a], undefined, t.s)
   assert(Math.abs(camera.anchor.x - (timber.x + k * (v.x - timber.x))) < 1e-6)
   assert(Math.abs(diff(-camera.camera.rotation.y, camera.yaw)) < 1e-6)
+})
+
+test('free look leaves the kit aimed, lifts the view and returns to the same preview', () => {
+  for (const kind of ['trap', 'sled'] as const) {
+    const { a, s } = new Trial()
+    Object.assign(a, { x: 0, z: 9, yaw: 0, hand: { id: ++s.serial, kind } })
+    const f = new Follow()
+    f.reset(a)
+    const settle = () => {
+      for (let i = 0; i < 120; i++) f.update(a, 1 / 60, [a], undefined, s)
+    }
+    settle()
+    const position = f.camera.position.clone()
+    const preview = placement(a, s)
+    const pitch = f.pitch
+    assert(preview && !preview.blocked)
+    f.camera.freeLook.active = true
+    f.orbit(Math.PI / 2, -0.13)
+    settle()
+    assert.equal(f.yaw, 0)
+    assert.equal(f.pitch, pitch)
+    assert(Math.abs(f.camera.rotation.y + Math.PI / 2) < 0.001)
+    assert(f.camera.position.y < position.y - 2)
+    assert.deepEqual(placement(a, s), preview)
+    f.camera.freeLook.active = false
+    settle()
+    assert(f.camera.position.distanceTo(position) < 0.01)
+  }
+})
+
+test('the pusher can look behind without steering the sled around', () => {
+  const { t, v, step } = rig('push')
+  const f = new Follow()
+  f.reset(t.a)
+  f.camera.freeLook.active = true
+  f.orbit(Math.PI, 0)
+  for (let i = 0; i < 15; i++) {
+    step(1, 0, f.yaw)
+    f.update(t.a, 1 / 60, [t.a], undefined, t.s)
+  }
+  assert(Math.cos(f.camera.rotation.y) < -0.99)
+  assert(v.vz < 0 && Math.abs(v.vx) < 0.001)
+  f.reset(t.a)
+  assert.deepEqual(f.camera.freeLook, { active: false, yaw: 0, pitch: 0 })
 })

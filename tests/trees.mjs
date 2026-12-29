@@ -110,7 +110,7 @@ try {
     await prompt.getByText('Chop wood').waitFor({ state: 'visible' })
     assert.equal(
       await prompt.locator('small').textContent(),
-      site.capacity + ' left · Pick up each piece with E',
+      site.capacity + ' left · Hold to repeat · E to pick up',
     )
     sites.push({ id: site.id, label: q.label, left: red.s.patches[site.id] })
   }

@@ -93,7 +93,7 @@ test('each Santa attack still downs a healthy elf on Medium and Hard', () => {
       const { t, a, b, s, boss } = warning(kind, undefined, difficulty)
       t.game.step(boss.attackAt)
       assert.equal(kind === 'coal' ? b.hp : a.hp, 0)
-      assert.equal(s.blood.at(-1)?.[6], difficulty === 'medium' ? 120 : 140)
+      assert.equal(s.blood.at(-1)?.[6], difficulty === 'medium' ? 130 : 160)
     }
   }
 })

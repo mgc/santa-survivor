@@ -655,6 +655,9 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
           -0.244 - 0.101 * Math.sin(phase) * run + 0.26 * stroke,
           'YXZ',
         )
+        // Carry the sharpened end forward. As the swing takes over,
+        // follow its normal arc so the point leads through contact.
+        if (item.kind === 'cane') load.rotation.x -= 0.88 * (1 - attack)
         if (playing > 0.001) {
           // Anchor the beak to the mouth through the whole walking stride.
           const tilt = new T.Euler(0.78 + 0.042 * Math.sin(9 * time), Math.PI, 0)

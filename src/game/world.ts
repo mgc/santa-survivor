@@ -42,7 +42,15 @@ export function projectiles(s: World): (Grenade | Snowball)[] {
 }
 
 export type Phase =
-  'waiting' | 'working' | 'tally' | 'snowflake' | 'siege' | 'vacation' | 'freedom' | 'defeat'
+  | 'waiting'
+  | 'working'
+  | 'clearing'
+  | 'tally'
+  | 'snowflake'
+  | 'siege'
+  | 'vacation'
+  | 'freedom'
+  | 'defeat'
 export type Weather = 'sun' | 'snow' | 'storm' | 'fog'
 export type Order = { day: number; kind: Product; qty: number; done: number }
 export type Delivery = Toy & { forDay: number; present?: number; stageIndex?: number } // 0 = extra
@@ -54,6 +62,7 @@ export type Tally = {
   makeup: number
   extra: number
   fancy: number
+  giftBonus: number
   bigPresentBonus?: number
   award: number
   earned: number
@@ -82,11 +91,13 @@ export type Sled = Vec & {
   vz: number
   riders: string[]
   pusher: string
+  hitched?: true
 }
 export type EnemyKind = 'wolf' | 'bear' | 'minion' | 'santa'
 export type Enemy = Vec & {
   id: number
   kind: EnemyKind
+  raider?: boolean
   slide?: Velocity | null
   shove?: Velocity
   hp: number
@@ -252,6 +263,7 @@ export type World = {
   dayCrew: number
   weather: Weather
   dusk: boolean
+  northWolfAt: number
   iceHoles: IceHoles
   serial: number
   patches: Record<string, number>
@@ -307,6 +319,7 @@ export function newWorld(round = 0, difficulty: Difficulty = 'easy', days: Campa
     dayCrew: 0,
     weather: 'sun',
     dusk: false,
+    northWolfAt: 0,
     iceHoles: {},
     serial: 0,
     patches: {},
@@ -361,7 +374,10 @@ export function crownFor(s: World, p: Elf) {
   return first
 }
 export function live(s: World) {
-  return (s.phase === 'working' || s.phase === 'siege') && (!s.drill || s.drill === 'live')
+  return (
+    (s.phase === 'working' || s.phase === 'clearing' || s.phase === 'siege') &&
+    (!s.drill || s.drill === 'live')
+  )
 }
 export function ended(s: World) {
   return s.phase === 'vacation' || s.phase === 'freedom' || s.phase === 'defeat'

@@ -13,6 +13,7 @@ import { assault } from './coal.ts'
 import { powder } from './powder.ts'
 import { cannonView } from './cannon-view.ts'
 import { horseView } from './horse-view.ts'
+import { hitchedSled } from './game/tow.ts'
 import { visibility } from './visibility.ts'
 import { crows } from './crows.ts'
 import { guardRanks } from './guard-ranks.ts'
@@ -285,7 +286,8 @@ export async function build(
       })
       props.begin()
       props.update(s, me, now, dt, fx.delivered)
-      horse.update(s, now, dt, camera)
+      const hitched = hitchedSled(s)
+      horse.update(s, now, dt, camera, hitched && props.runner(hitched.id))
       const throws = projectiles(s)
       for (const p of actors) {
         if (!cinema && indoors(p)) continue

@@ -155,6 +155,7 @@ const oldCosts: Partial<Record<Design, number>> = {
   trap: 3,
   turret: 10,
   fountain: 0, // No fountain in the former 99-point tree.
+  barrel: 0, // The original tree had no barrel purchase.
   shoes: 6,
 }
 
@@ -190,15 +191,13 @@ function sample() {
       )
     }
   }
-  // Cover all 184 points by night four. The pair needs one more ribbon
-  // parcel and the six-elf crew needs two to afford Big present.
-  const stress = [2, 4, 6].map((crew) =>
-    farm(
-      crew,
-      'ribbon',
-      crew === 2 ? [7, 16, 12, 9] : crew === 4 ? [7, 11, 10, 10] : [7, 11, 8, 6],
-    ),
-  )
+  // Earn the full 208 points before the last vote. Use the paired route
+  // from seed 300 to fit the longer logging trips into days three and four.
+  const stress = [
+    farm(2, 'ribbon', [17, 17, 11, 10], 300),
+    farm(4, 'ribbon', [12, 11, 12, 12]),
+    farm(6, 'ribbon', [7, 11, 11, 11]),
+  ]
   for (const run of stress) {
     assert.equal(
       run.owedAfterFour,

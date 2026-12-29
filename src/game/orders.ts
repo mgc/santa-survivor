@@ -1,4 +1,4 @@
-import { fancy, productIds, isToy, type Product, type Toy } from './items.ts'
+import { fancy, productIds, products, isToy, type Product, type Toy } from './items.ts'
 import type { Order, Tally, World } from './world.ts'
 
 // Each act of staging chooses exactly one line. No staging action can pay
@@ -75,15 +75,19 @@ export function wispMissing(s: World) {
 export function settle(s: World) {
   const today = s.orders.filter((o) => o.day === s.day)
   const extra = s.parked.filter((t) => !t.forDay).length
-  const bonus = s.parked.filter(fancy).length
+  const wrapped = s.parked.filter(fancy).length
+  // A stored toy earns its production point now and its delivery bonuses
+  // only on the shift when its tag reaches the tree.
   const award = Number(s.day === 1)
-  // The original production point may already have settled on an earlier day.
-  // Add two more copies of each packed toy's value, including its extra point.
-  const bigPresentBonus = s.parked.reduce(
-    (total, t) => total + (t.present ? 2 * (1 + Number(!t.forDay)) : 0),
-    0,
-  )
-  const earned = s.made + award + extra + bonus + bigPresentBonus
+  let giftBonus = 0
+  let bigPresentBonus = 0
+  for (const toy of s.parked) {
+    const bonus = products[toy.kind].deliveryBonus
+    giftBonus += bonus
+    // A big present adds two more copies of each packed toy's value.
+    if (toy.present) bigPresentBonus += 2 * (1 + bonus + Number(!toy.forDay))
+  }
+  const earned = s.made + award + extra + wrapped + giftBonus + bigPresentBonus
   s.score += earned
   s.bank += earned
   const tally: Tally = {
@@ -93,7 +97,8 @@ export function settle(s: World) {
     target: today.reduce((n, o) => n + o.qty, 0),
     makeup: s.parked.filter((t) => t.forDay && t.forDay !== s.day).length,
     extra,
-    fancy: bonus,
+    fancy: wrapped,
+    giftBonus,
     ...(bigPresentBonus && { bigPresentBonus }),
     award,
     earned,

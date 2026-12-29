@@ -61,8 +61,8 @@ const longLimits = [8, 8, 8, 9, 8, 9, 10, 9, 10, 11, 10, 12]
 function baseGoal(day: number, crew: number, difficulty: Difficulty, days: CampaignDays) {
   const limit = days === 12 ? longLimits[day - 1] : 16
   const base = Math.min(limit, Math.round(targets[days][day - 1] * (Math.max(2, crew) / 2) ** 0.58))
-  const { goalPercent } = difficultyRules[difficulty]
-  return base + Math.max(difficulty === 'hard' ? 2 : 0, Math.ceil((base * goalPercent) / 100))
+  const { goalPercent, minExtraToys } = difficultyRules[difficulty]
+  return base + Math.max(minExtraToys, Math.ceil((base * goalPercent) / 100))
 }
 export function openingSize(crew: number, difficulty: Difficulty = 'easy', days: CampaignDays = 5) {
   return baseGoal(1, crew, difficulty, days) + openingExtras.length
@@ -93,7 +93,7 @@ export function orderGoal(
 export function stockYard(s: World, crew: number) {
   for (const p of patches) s.patches[p.id] = p.item === 'wisp' ? 0 : p.capacity
   const cars = baseGoal(1, crew, s.difficulty, s.days)
-  s.patches.wood = 2 * cars + 2
+  s.patches.wood = 2 * cars + (s.days === 12 && crew === 1 ? 4 : 2)
   s.patches.berry = cars
 }
 
@@ -244,7 +244,8 @@ export function budget(world: World, proposed: Order[], crew = online(world).len
   const first = goods(s).length || s.mill.running || !loads.length ? 0 : Math.min(...loads)
   // Quick Game leaves space for one more basic order per remaining day.
   // On the long calendar reserve less and allow a shift devoted to arrears.
-  const reserve = (s.days - s.day) * (s.days === 5 ? 24_000 : proposed.length ? 5_000 : 0)
+  const remaining = s.days - s.day
+  const reserve = s.days === 5 ? remaining * 24_000 : proposed.length ? Math.min(40_000, remaining * 5000) : 0
   const assembly = first + millMs + handling
   const work = (gatheringMs + count * handling + 8_000) / Math.max(1, crew)
   // Leave room for a slow first batch, sorting mixed supplies, and evading
@@ -313,7 +314,11 @@ export function offer(s: World, roll: () => number, crew = online(s).length): Or
   const { day, owned } = s
   const count = baseGoal(day, crew, s.difficulty, s.days)
   if (day === 1) {
-    const first = [line(day, 'car', count), ...openingExtras.map((kind) => line(day, kind, 1))]
+    // A solo elf cannot reach a branch at the opening bell. Keep the
+    // advertised toy count and replace the pine bird with a car.
+    const first = s.days === 12 && crew === 1
+      ? [line(day, 'car', count + 1), line(day, 'train', 1)]
+      : [line(day, 'car', count), ...openingExtras.map((kind) => line(day, kind, 1))]
     if (budget(s, first, crew).ok) return first
   }
   const logging = owned.includes('axe')

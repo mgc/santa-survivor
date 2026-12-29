@@ -6,7 +6,7 @@ import { start } from './parcel.mjs'
 
 export async function wipeout(d, report) {
   const [red, blue] = d.crew
-  assert.equal(red.s.orders[0].qty, 4)
+  assert.equal(red.s.orders[0].qty, 5)
   const { started, deadline } = red.s
   await start(d, report)
   await walkTo(red, { x: -8, z: -37 })
@@ -15,7 +15,7 @@ export async function wipeout(d, report) {
   await shot(blue, 'patrol')
   console.log('The pair has reached the trail, waiting for dusk.')
   await agree(d.crew, (a) => a.s.dusk, tune.duration, 'dusk')
-  assert.equal(red.s.enemies.length, 3)
+  assert.equal(red.s.enemies.length, 4)
   const bites = (report.bites = [])
   const last = [100, 100]
   let rescuable = false
@@ -42,7 +42,7 @@ export async function wipeout(d, report) {
   for (const a of d.crew) {
     assert.deepEqual(
       bites.filter((q) => q.name === a.p.name).map((q) => q.hp),
-      [57, 14, 0],
+      [53, 6, 0],
     )
     assert.equal(a.s.day, 1)
     assert.equal(a.s.tally, null)

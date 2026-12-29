@@ -1,6 +1,14 @@
 import { tune } from '../game/rules.ts'
+import { indoors } from '../game/interior.ts'
+import type { Elf } from '../game/player.ts'
 import type { World } from '../game/world.ts'
 import { padBindings, withDown } from './gamepad.ts'
+
+export function freeLookTarget(p: Elf) {
+  if (!p.hp || p.slip || p.horse || indoors(p)) return
+  if (p.sled && p.hand?.kind !== 'bow') return p.sled
+  if (p.hand?.kind === 'sled' || p.hand?.kind === 'trap') return p.hand.id
+}
 
 // Give A/D a finer angle with W or S on a sled. Normalize before
 // sending so the worker's per-axis clamp never changes the trim angle.

@@ -17,7 +17,8 @@ function mark(name) {
 }
 try {
   const [red, blue] = await d.pair()
-  await ready([red, blue])
+  await red.page.bringToFront()
+  await ready([blue, red])
   const t = game.room
   const r = red.page
   await r.bringToFront()
@@ -49,6 +50,14 @@ try {
     await held(capture)
   }
 
+  await held(true)
+  await key('Escape')
+  await held(false)
+  await key('w')
+  await sleep(140)
+  await held(false)
+  mark('Starting play captures the mouse. Escape keeps it free even after movement.')
+
   t.pose(0, mill.x, mill.z + 1.8)
   t.change((s) => {
     s.stock.wood = 4
@@ -59,7 +68,7 @@ try {
   await closed(false)
   await sleep(130)
   assert.equal(await r.evaluate(() => !!document.pointerLockElement), false)
-  await r.mouse.click(636, 344)
+  await r.mouse.dblclick(636, 344)
   await held(true)
   t.change((s, crew) => {
     crew[0].hand = { kind: 'saw', id: ++s.serial }

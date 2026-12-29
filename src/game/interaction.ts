@@ -15,6 +15,7 @@ import {
   kitchen,
 } from './interior.ts'
 import { canChop, chopTimber } from './felling.ts'
+import { squareThreats } from './combat.ts'
 import { pullOut } from './ice-rescue.ts'
 import { freezing, occupiedHole } from './ice.ts'
 import { timberTarget, timberById } from './timber.ts'
@@ -31,7 +32,7 @@ import { hurry, collectFold, emerging, fold, takeToy } from './machine.ts'
 import { harvestDrop, preparePickup } from './drops.ts'
 import { takeBarrel, store, deposit, place, placement, flightTime } from './inventory.ts'
 import { stage } from './orders.ts'
-import { capacity, markUse, pickupCue, trapped, type Elf } from './player.ts'
+import { capacity, markUse, pickupCue, trapped, type Action, type Elf, type HorseUse } from './player.ts'
 import { tune } from './rules.ts'
 import {
   live,
@@ -68,6 +69,7 @@ export type Target = {
     | 'recorder'
     | 'eat'
     | 'drink'
+    | 'heal'
     | 'kitchen'
     | 'revive'
     | 'snowball'
@@ -80,11 +82,12 @@ export type Target = {
     | 'chest'
     | 'sled'
     | 'place'
+    | 'trap'
     | 'barrel'
     | 'present'
     | 'cannon'
     | 'horse'
-  action?: 'tame' | 'ride' | 'dismount'
+  action?: HorseUse
   pos: Vec
   label: string
   menu?: Station
@@ -95,6 +98,7 @@ export type Target = {
   drop?: Drop
   barrel?: Barrel
   fountain?: Defense
+  trap?: Defense
   present?: ReturnType<typeof presentTarget>
   cannon?: ReturnType<typeof cannonTarget>
   sled?: Sled
@@ -120,7 +124,7 @@ function atStation(p: Elf, s: World, k: Station): Target {
   const pos = stations[k]
   if (k === 'kitchen') return { kind: k, pos, label: 'Kitchen', menu: k }
   if (k === 'mill') {
-    if (s.phase === 'siege') return { kind: k, pos, label: 'Mill', blocked: 'The mill is closed' }
+    if (s.phase !== 'working') return { kind: k, pos, label: 'Mill', blocked: 'The mill is closed' }
     const toy = s.mill.output[0] ?? emerging(s)
     if (toy && (!p.hand || canStow(p.hand))) return { kind: k, pos, label: 'Take ' + itemName(toy) }
     return { kind: k, pos, label: 'Magic Mill', menu: k }
@@ -137,7 +141,7 @@ function atStation(p: Elf, s: World, k: Station): Target {
   }
   const f = s.fold
   const blocked =
-    s.phase === 'siege'
+    s.phase !== 'working'
       ? 'Wrapping is closed'
       : f
         ? !f.toy.wrap
@@ -282,7 +286,9 @@ function sledTarget(s: World, p: Elf, v: Sled): Target {
       ? 'V · Dismount'
       : p.y
         ? 'Stand on the ground'
-        : [!v.pusher && 'G · Push', v.riders.length < 2 && 'V · Ride'].filter(Boolean).join('   ')
+        : [!v.pusher && !v.hitched && 'G · Push', v.riders.length < 2 && 'V · Ride']
+            .filter(Boolean)
+            .join('   ')
   return { ...q, label: 'Sled', blocked: controls || 'Sled in use' }
 }
 function cargo(s: World, p: Elf, v: Sled) {
@@ -310,6 +316,26 @@ function cargo(s: World, p: Elf, v: Sled) {
     p.hand = v.cargo.pop() ?? null
     p.useCue = pickupCue(p.hand)
   }
+}
+
+function jamTarget(p: Elf, s: World) {
+  // In the cabin the camera is fixed, so use the elf's facing instead.
+  const yaw = indoors(p) ? p.face : p.yaw
+  let best: Elf | undefined
+  let score = Infinity
+  for (const q of online(s)) {
+    if (q.id === p.id || !q.hp || q.hp >= tune.maxHealth || Math.abs(p.y - q.y) >= 1.9) continue
+    const d = dist(p, q)
+    const dot = Math.cos(bearing(p, q) - yaw)
+    if (d > tune.reach.elf || dot < 0.89 || !clear(p, q, undefined, s)) continue
+    // Prefer the elf under the aim ring, then the nearer of two in line.
+    const n = 1 - dot + d * 0.02
+    if (n < score) {
+      best = q
+      score = n
+    }
+  }
+  return best
 }
 
 function canRescue(p: Elf, q: Elf, s: World) {
@@ -409,7 +435,7 @@ export function settleDrink(s: World, p: Elf) {
     !canInteract(p, s) ||
     p.hp >= tune.maxHealth ||
     above(s, p) ||
-    attached(s.cannon, p.id)
+    carried(s, p.id)
   )
     return
   const fountain = s.defenses.find((v) => v.id === request.id)
@@ -449,6 +475,14 @@ function crossThreshold(p: Elf, s: World) {
   p.useCue = 'door'
 }
 
+// E toggles the hitch and also mounts a newly tamed horse. Remember the
+// displayed action before a teammate can change it in the next worker tick.
+export function horsePress(s: World, id: string, yaw: number) {
+  if (!s.horse || !s.players[id]) return
+  const q = target({ ...s.players[id], yaw }, s)
+  if (q?.action) return { horseUse: q.action, id: q.sled?.id }
+}
+
 // Preview and action share one selector. The worker checks again against
 // its latest hands, inventory and phase when the player acts.
 export function target(p: Elf, s: World): Target | undefined {
@@ -479,7 +513,12 @@ export function target(p: Elf, s: World): Target | undefined {
     return { kind: 'revive', pos: friend, elf: friend, label }
   }
   if (above(s, p)) return
+  if (p.hand?.kind === 'handJam') {
+    const patient = jamTarget(p, s)
+    if (patient) return { kind: 'heal', pos: patient, elf: patient, label: 'Heal ' + patient.name }
+  }
   const horse = horseTarget(s, p)
+  if (horse?.action === 'hitch' || horse?.action === 'unhitch') return horse
   let other = nearbyTarget(p, s, cannon)
   const present = presentTarget(s, p)
   if (present) {
@@ -533,7 +572,12 @@ function nearbyTarget(
   const door = doorTarget(p, s)
   const sleep: Target | undefined =
     s.phase === 'working' && s.day < s.days && atBed(p) && !p.y && !p.vy
-      ? { kind: 'bed', pos: bed, label: 'Go to bed' }
+      ? {
+          kind: 'bed',
+          pos: bed,
+          label: 'Go to bed',
+          blocked: squareThreats(s).length ? 'Clear the square first' : undefined,
+        }
       : undefined
   if (p.hand && isFood(p.hand.kind)) {
     if (door || sleep) return door ?? sleep
@@ -602,6 +646,18 @@ function nearbyTarget(
     }
   if (cut) return { kind: 'gather', pos: cut, label: harvestLabel(cut, s), patch: cut }
   if (available && !p.on && !p.y) {
+    // Stand clear of the jaws. A trap can be reached from where it was
+    // placed, but can't be re-armed early by picking it up during reset.
+    const trap = s.defenses
+      .filter(
+        (b) =>
+          b.kind === 'trap' &&
+          b.hp > 0 &&
+          (!b.fireAt || s.now - b.fireAt >= tune.trapReset) &&
+          aiming(p, b, tune.reach.patch, 0.53, undefined, s),
+      )
+      .sort((a, b) => aimScore(p, a) - aimScore(p, b))[0]
+    if (trap) return { kind: 'trap', pos: trap, trap, label: 'Pick up trap' }
     const barrel = s.barrels
       .filter(
         (b) => !b.carrier && b.explodeAt === undefined && near(p, b, tune.reach.drop, undefined, s),
@@ -628,7 +684,7 @@ function nearbyTarget(
         pos: tree,
         label: 'Deliver ' + (p.hand ? itemName(p.hand) : 'parcel'),
         blocked:
-          s.phase === 'siege'
+          s.phase !== 'working'
             ? 'Collection is closed'
             : !p.hand
               ? 'Bring a wrapped parcel'
@@ -698,8 +754,14 @@ export function toolSite(p: Elf, q?: Target) {
   )
     return patch.id
 }
-export function use(p: Elf, s: World, site?: string, paper?: string, coordinator = true) {
+export function use(
+  p: Elf,
+  s: World,
+  action?: Pick<Action, 'key' | 'id' | 'choice'>,
+  coordinator = true,
+) {
   let q = target(p, s)
+  const site = action?.key === 'click' ? action.choice : undefined
   // A tool click names the patch shown when it was pressed. A late click
   // must never act on a station, a wounded elf or a different patch.
   if (site !== undefined) {
@@ -707,7 +769,18 @@ export function use(p: Elf, s: World, site?: string, paper?: string, coordinator
     if (q?.cut) q = { kind: 'gather', patch: q.cut, pos: q.cut, label: harvestLabel(q.cut, s) }
   }
   if (!q || q.blocked || q.menu) return q?.blocked
-  if (q.kind === 'horse' && q.action) return requestHorse(s, p, q.action, coordinator)
+  // A named handoff must not turn into a bite or go to a different elf
+  // if someone moves, heals, or goes down before the worker sees E.
+  // An ID alone can refer to the mill job at the chute.
+  if (action?.key === 'e' && action.id !== undefined && action.choice !== undefined) {
+    if (action.choice === 'trap') {
+      if (q.trap?.id !== action.id) return
+    } else {
+      const recipient = q.kind === 'heal' ? q.elf : q.kind === 'eat' ? p : undefined
+      if (action.id !== p.hand?.id || !recipient || action.choice !== recipient.id) return
+    }
+  }
+  if (q.kind === 'horse' && q.action) return requestHorse(s, p, q.action, coordinator, q.sled?.id)
   if (q.present)
     return requestPresent(
       s,
@@ -734,14 +807,20 @@ export function use(p: Elf, s: World, site?: string, paper?: string, coordinator
   // drop. Leave the next click or pickup available immediately.
   if (site === undefined && q.patch?.tool) return
   markUse(p, s.now, null)
+  if (p.hand?.kind === 'handJam' && (q.kind === 'heal' || q.kind === 'eat')) {
+    const recipient = q.elf ?? p
+    recipient.hp = Math.min(tune.maxHealth, recipient.hp + tune.maxHealth * tune.handJamHeal)
+    recipient.jamAt = s.now
+    p.hand = null
+    p.aim = p.face = recipient === p ? p.face : bearing(p, recipient)
+    p.useCue = recipient === p ? 'bite' : 'wisp'
+    return
+  }
   if (q.kind === 'eat' && p.hand && isFood(p.hand.kind)) {
     if (p.hand.kind === 'iceCream') hurry(s, p)
     else if (p.hand.kind === 'hotdog') p.jumpUntil = s.now + tune.hotdogMs
     else if (p.hand.kind === 'bearrito') p.strongUntil = s.now + tune.bearritoMs
-    else if (p.hand.kind === 'handJam') {
-      p.hp = Math.min(tune.maxHealth, p.hp + tune.maxHealth * tune.handJamHeal)
-      p.jamAt = s.now
-    } else p.swiftUntil = s.now + tune.popsicleMs
+    else p.swiftUntil = s.now + tune.popsicleMs
     p.hand = null
     p.aim = p.face
     p.useCue = 'bite'
@@ -774,6 +853,15 @@ export function use(p: Elf, s: World, site?: string, paper?: string, coordinator
       takeBarrel(s, p, q.barrel!)
       p.useCue = 'handle'
       break
+    case 'trap': {
+      const trap = q.trap!
+      if (!preparePickup(s, p)) return full
+      s.defenses.splice(s.defenses.indexOf(trap), 1)
+      p.hand = { id: trap.id, kind: 'trap' }
+      if (trap.hp < tune.defenseHP.trap) p.hand.trapHP = trap.hp
+      p.useCue = 'handle'
+      break
+    }
     case 'drop': {
       const drop = q.drop!
       if (p.hand?.kind === 'bundle' && drop.item.kind === 'bundle') {
@@ -801,7 +889,7 @@ export function use(p: Elf, s: World, site?: string, paper?: string, coordinator
     case 'chest':
       return store(s, p)
     case 'wrap':
-      if (!s.fold) return fold(s, p, paper)
+      if (!s.fold) return fold(s, p, action?.choice)
       p.useCue = 'wrap'
       return collectFold(s, p)
     case 'sled':

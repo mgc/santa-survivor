@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { destination, fenLead, guidance, learning } from '../src/client/guide.ts'
+import { spawnEnemy } from '../src/game/combat.ts'
 import { emergenceMs, queue } from '../src/game/machine.ts'
 import { stockYard } from '../src/game/planner.ts'
 import { newElf } from '../src/game/player.ts'
@@ -305,6 +306,18 @@ test('Through the last second of the first day new arrivals can make extras and 
   s.phase = 'tally'
   assert.equal(learning(s), false)
   assert.equal(guidance(s, p, [late]), undefined)
+})
+
+test('an approaching wolf clears automatic tool guidance until the fight ends', () => {
+  const { s, p } = morning()
+  p.hand = { id: ++s.serial, kind: 'axe' }
+  const locate = () => guidance(s, p, [], undefined, false, true, true)
+  assert.equal(locate()?.icon, 'wood')
+  const wolf = spawnEnemy(s, 'wolf', { x: p.x, z: p.z - 2 })
+  assert.equal(locate(), undefined)
+  assert.equal(guidance(s, p, [], 'chest')?.label, 'Shared chest')
+  wolf.hp = 0
+  assert.equal(locate()?.icon, 'wood')
 })
 
 test('the axe guide tracks a nearby notched stick tree until the last cut', () => {
