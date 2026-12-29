@@ -336,7 +336,7 @@ try {
 
 // Position the two real peers on either side of range and room boundaries.
 const staged = await browserGame({ staged: true })
-const scene = await driver(staged, options)
+const scene = await driver(staged, { ...options, audio: true })
 try {
   const [red, blue] = await scene.pair()
   const a = red.page,
@@ -356,6 +356,7 @@ try {
   await a.waitForFunction(() => window.sampleVoice().send > 0.1)
   const clearing = await a.evaluate(() => window.sampleVoice())
   assert(clearing.gain > 0.98 && clearing.send < 0.16)
+  await a.waitForFunction(() => window.mixer('forest')?.at(-2) === 1)
   staged.room.pose(0, -6.5, -28)
   staged.room.pose(1, -6.5, -38)
   await a.waitForFunction(() => {
@@ -373,14 +374,27 @@ try {
     await move(mark)
     await a.waitForFunction((x) => {
       const { gain, peak, pan, cutoff } = window.sampleVoice()
-      return gain > 0.03 && gain < 0.1 && peak > 0.001 && pan * x > 0 && cutoff < 6000
+      return gain > 0.1 && gain < 0.2 && peak > 0.001 && pan * x > 0 && cutoff > 2500 && cutoff < 6000
     }, mark.x)
     await sending(true)
+    if (mark === fen) {
+      // Only the listener should hear the background ease back. Even an
+      // active remote microphone must stop affecting it when muted here.
+      await a.waitForFunction(() => window.mixer('forest').at(-2) < 0.8)
+      assert.equal(await b.evaluate(() => window.mixer('forest').at(-2)), 1)
+      await a.keyboard.press('y')
+      await a.click('#voice-crew button')
+      await a.waitForFunction(() => window.mixer('forest').at(-2) > 0.99)
+      await a.click('#voice-crew button')
+      await a.waitForFunction(() => window.mixer('forest').at(-2) < 0.8)
+      await a.keyboard.press('y')
+    }
   }
   for (const peak of [timber, split]) {
     await move(peak)
     await sending(false)
     await quiet(a)
+    assert((await a.evaluate(() => window.mixer('forest').at(-2))) > 0.98)
   }
   await a.keyboard.press('y')
   await a.locator('#voice-crew small').filter({ hasText: 'Out of range' }).waitFor()

@@ -21,10 +21,10 @@ export function voiceDistance(me: Vec, source: Vec) {
 }
 
 export function voiceGain(metres: number) {
-  // Give nearby conversation more reach, then rejoin the original curve
-  // before the Hollow. Keep the soft fade over the last four metres.
-  const near = clamp((50 - metres) / 25, 0, 1)
-  const scale = 10 + 4 * near * near * (3 - 2 * near)
+  // Leave conversations alone through 25 m. Ease the rolloff across the
+  // valley so a call from the Fen reaches the bench about 16 dB down.
+  const far = clamp((metres - 25) / 35, 0, 1)
+  const scale = 14 + 5 * far * far * (3 - 2 * far)
   const fade = clamp((voiceRange - metres) / 4, 0, 1)
   return (fade * fade * (3 - 2 * fade)) / (1 + (Math.max(0, metres - 3) / scale) ** 1.5)
 }

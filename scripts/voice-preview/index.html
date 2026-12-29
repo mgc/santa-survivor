@@ -35,7 +35,7 @@
       }
       main {
         width: min(960px, 93vw);
-        padding-block: 28px;
+        padding-block: 20px;
       }
       header,
       .row,
@@ -49,7 +49,7 @@
         gap: 12px;
       }
       header {
-        margin-bottom: 25px;
+        margin-bottom: 15px;
       }
       header img {
         width: 42px;
@@ -103,7 +103,7 @@
         border-radius: 18px;
         overflow: hidden;
         box-shadow: 0 15px 50px #03101e55;
-        margin: 22px 0 17px;
+        margin: 18px 0 15px;
       }
       .map {
         display: grid;
@@ -142,10 +142,10 @@
       }
       .controls {
         min-width: 0;
-        padding: clamp(20px, 3vw, 34px);
+        padding: clamp(19px, 2.5vw, 28px);
         display: flex;
         flex-direction: column;
-        gap: 14px;
+        gap: 12px;
         background: #102c3ed1;
       }
       button,
@@ -187,7 +187,7 @@
         font-size: 13px;
         letter-spacing: 0;
       }
-      #pin {
+      select {
         min-width: 0;
         max-width: 72%;
         cursor: pointer;
@@ -253,10 +253,9 @@
       }
       .source {
         border-block: 1px solid var(--line);
-        padding: 14px 0;
-      }
-      .source > div {
-        min-width: 0;
+        padding: 12px 0;
+        flex-wrap: wrap;
+        gap: 8px;
       }
       #name {
         display: block;
@@ -268,6 +267,38 @@
         position: relative;
         flex: none;
         padding: 7px 11px;
+        font-size: 13px;
+      }
+      #record {
+        padding: 7px 10px;
+        font-size: 13px;
+      }
+      #record.active {
+        border-color: var(--gold);
+        color: var(--gold);
+      }
+      .backdrop {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        font-size: 14px;
+        cursor: pointer;
+        margin-top: 16px;
+        color: var(--mint);
+      }
+      .backdrop input {
+        accent-color: var(--mint);
+        width: 17px;
+        height: 17px;
+      }
+      .source > div {
+        min-width: 0;
+        flex: 1 0 110px;
+        max-width: 100%;
+      }
+      #reference {
+        padding-block: 6px;
         font-size: 13px;
       }
       .file input {
@@ -324,6 +355,20 @@
         }
       }
       @media (max-width: 380px) {
+        .source > div {
+          flex-basis: 100%;
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 8px;
+        }
+        .source small {
+          flex-shrink: 0;
+        }
+        .source .file,
+        #record {
+          flex: 1;
+        }
         nav button {
           font-size: 12px;
           padding-inline: 2px;
@@ -332,7 +377,7 @@
           font-size: 13px;
           padding-inline: 4px;
         }
-        #pin {
+        select {
           font-size: 13px;
           max-width: 66%;
         }
@@ -352,9 +397,7 @@
         <div class="upper">Proximity voice</div>
       </header>
       <h1>Voices in the snow</h1>
-      <p>
-        With headphones on, compare the original and new mixes. Try the same call behind a ridge.
-      </p>
+      <p>Listen from the workbench. Compare the same call from Wisp Fen over the running mill.</p>
       <div class="lab">
         <section class="map" aria-label="Listening position">
           <svg
@@ -412,6 +455,9 @@
             </g>
           </svg>
           <p>Drag the red elf or pick a landmark.</p>
+          <label class="backdrop"
+            ><input type="checkbox" id="workNoise" checked /> Wind and running mill</label
+          >
         </section>
         <section class="controls" aria-label="Voice mix">
           <div class="above">
@@ -427,7 +473,7 @@
             <label for="pin">Call from</label
             ><select id="pin">
               <option value="">Free position</option>
-              <option value="near" selected>Nearby · 16 m</option>
+              <option value="near">Nearby · 16 m</option>
             </select>
           </div>
           <div>
@@ -452,22 +498,28 @@
             </nav>
           </div>
           <div class="source">
-            <div>
-              <strong id="name">Elf whoop</strong><small>Audio stays on your device.</small>
-            </div>
+            <div><strong id="name">Elf whoop</strong><small>Local audio only</small></div>
             <label class="file">Use a clip<input type="file" id="file" accept="audio/*" /></label>
+            <button id="record">Record 3 s</button>
+          </div>
+          <div class="row">
+            <label for="reference">Compare with</label>
+            <select id="reference">
+              <option value="previous">Previous preview</option>
+              <option value="live">Original release</option>
+            </select>
           </div>
           <div class="bottom">
             <div class="buttons">
               <button id="play">Play</button><button id="compare">Compare A / B</button>
             </div>
-            <p role="status" id="status">A · Original mix &nbsp; → &nbsp; B · New mix</p>
+            <p role="status" id="status">A · Previous preview &nbsp; → &nbsp; B · New mix</p>
           </div>
         </section>
       </div>
       <p class="foot">
-        Uses the game’s Web Audio effect and its original OpenAI Sound elf whoop. Audio files play
-        locally for up to eight seconds. The forest model draws on
+        Only Record opens your microphone. Your three-second call stays in this tab. Files play for
+        up to eight seconds. The game’s elf whoop is by OpenAI Sound. The forest model draws on
         <a
           href="https://eprints.whiterose.ac.uk/id/eprint/78001/"
           target="_blank"

@@ -10,10 +10,18 @@ import { voiceDistance, voiceGain, stereo, voiceRange } from '../../src/client/s
 import { bench, fen, holly, pond, split, timber } from '../../src/game/yard.ts'
 import { newWorld } from '../../src/game/world.ts'
 import { random } from '../../src/random.ts'
+import { gameOutput } from '../../src/audio.ts'
+import { loadWorkshop, playWorkshop } from './workbench.js'
+import { recordCall } from './record.js'
+import { referenceMix } from './reference.js'
 const el = (id) => document.getElementById(id)
 const distance = el('distance'),
   bearing = el('bearing')
 const pin = el('pin')
+const reference = el('reference')
+const noise = el('workNoise')
+const record = el('record')
+const voiceVolume = 0.85
 const world = newWorld()
 const landmarks = Object.entries({
   'Holly Hollow': holly,
@@ -28,15 +36,7 @@ const landmarks = Object.entries({
   angle: (Math.atan2(p.x - bench.x, bench.z - p.z) * 180) / Math.PI,
 }))
 const workshop = forestCover(bench, world)
-const paths = { clear: 0, trees: 0.8, ridge: 1 }
-// Reference settings from the first voice release, for A/B playback only.
-function originalGain(metres) {
-  if (metres >= 50) return voiceGain(metres)
-  return 1 / (1 + (Math.max(0, metres - 3) / 10) ** 1.5)
-}
-function originalSend(metres, cover) {
-  return (0.055 + 0.16 * Math.min(metres / 12, 1)) * (0.5 + 0.5 * cover)
-}
+const paths = { clear: 0, trees: 0.65, ridge: 1 }
 for (const { name, d } of landmarks) pin.add(new Option(name + ' · ' + d.toFixed(1) + ' m', name))
 const roll = random(1569)
 for (let i = 0; i < 118; i++) {
@@ -58,6 +58,10 @@ for (let i = 0; i < 118; i++) {
 }
 let mode = 'forest',
   ctx,
+  output,
+  layers,
+  stopNoise,
+  capture,
   gain,
   filter,
   pan,
@@ -73,8 +77,7 @@ let mode = 'forest',
 const environments = {
   dry: 'Panning and distance only. Listen for the centre of the voice.',
   yard: 'Snow softens the ground reflection. The surrounding trees are farther away.',
-  workshop:
-    'Listen at the workbench facing north. The Fen and Hollow carry across the valley. The high ridge is silent.',
+  workshop: 'You’re facing north at the workbench. Try the same call with and without the mill.',
   forest: 'Listen for echoes between trunks and the soft tail after the call ends.',
 }
 // Expand the inner rings so the two elves are easy to place at close range.
@@ -85,11 +88,13 @@ function update() {
     theta = (angle * Math.PI) / 180
   const me = { x: 0, z: 0 },
     remote = { x: metres * Math.sin(theta), z: -metres * Math.cos(theta) }
-  const original = pass === 'A'
-  const volume = original ? originalGain(metres) : voiceGain(metres)
   const dry = mode === 'dry'
   const rate = ctx?.sampleRate ?? 48000
-  const cutoff = dry || original ? rate / 2 : voiceCutoff(metres, blocked, rate)
+  const cover = mode === 'yard' ? 0 : mode === 'workshop' ? workshop : 1
+  const prior =
+    pass === 'A' ? referenceMix(reference.value, metres, blocked, pin.value, cover, rate) : null
+  const volume = prior?.gain ?? voiceGain(metres)
+  const cutoff = dry ? rate / 2 : (prior?.cutoff ?? voiceCutoff(metres, blocked, rate))
   const r = radius(metres),
     x = r * Math.sin(theta),
     y = -r * Math.cos(theta)
@@ -121,11 +126,13 @@ function update() {
   el('description').textContent = environments[mode]
   for (const id of Object.keys(environments)) el(id).setAttribute('aria-pressed', id === mode)
   el('woods').style.opacity = { forest: 1, yard: 0.3, dry: 0, workshop: 0.62 }[mode]
+  const label = reference.selectedOptions[0].textContent
+  if (capture) return
   if (!volume) el('status').textContent = 'Silent at ' + voiceRange + ' m and beyond. Move closer.'
-  else if (!source) el('status').textContent = 'A · Original mix   →   B · New mix'
+  else if (!source) el('status').textContent = 'A · ' + label + '   →   B · New mix'
   else
-    el('status').textContent = original
-      ? 'A · Original mix'
+    el('status').textContent = prior
+      ? 'A · ' + label
       : pass === 'B'
         ? 'B · New mix'
         : 'Playing · New mix'
@@ -139,15 +146,15 @@ function update() {
   smooth(filter.frequency, cutoff)
   smooth(pan.pan, stereo(me, remote, [1, 0, 0]))
   smooth(reflections.gain, dry || !volume || !source ? 0 : 1)
-  const cover = mode === 'yard' ? 0 : mode === 'workshop' ? workshop : 1
-  smooth(send.gain, dry ? 0 : (original ? originalSend : reflectionGain)(metres, cover))
+  smooth(send.gain, dry ? 0 : (prior?.send ?? reflectionGain(metres, cover)))
 }
 function init() {
   if (!ctx) {
     ctx = new AudioContext()
+    output = gameOutput(ctx)
     const bus = ctx.createGain()
-    bus.gain.value = 0.7
-    bus.connect(ctx.destination)
+    bus.gain.value = voiceVolume
+    bus.connect(output)
     gain = ctx.createGain()
     gain.channelCountMode = 'explicit'
     gain.channelCount = 1
@@ -164,6 +171,8 @@ function init() {
 }
 function stop() {
   clearTimeout(timer)
+  stopNoise?.()
+  stopNoise = null
   if (source) {
     source.stop()
     source.disconnect()
@@ -181,6 +190,8 @@ function busyState(value) {
   el('play').disabled = busy || (!source && out)
   el('compare').disabled = busy || out
   el('file').disabled = busy
+  reference.disabled = noise.disabled = busy
+  record.disabled = busy && !capture
 }
 async function play(compare = false) {
   if (busy) return
@@ -192,6 +203,7 @@ async function play(compare = false) {
   busyState(true)
   try {
     await init()
+    if (noise.checked) layers ??= await loadWorkshop()
     pass = compare ? 'A' : ''
     update()
     current ??= await ctx.decodeAudioData(
@@ -206,7 +218,21 @@ async function play(compare = false) {
       const duration = Math.min(current.duration, 8)
       const trim = ctx.createGain()
       source.connect(trim).connect(gain)
-      const start = ctx.currentTime + 0.14
+      const start = ctx.currentTime + (noise.checked ? 0.55 : 0.14)
+      if (noise.checked) {
+        const position = () => ({
+          metres: +distance.value,
+          playback: gain.gain.value * voiceVolume,
+        })
+        stopNoise = playWorkshop(
+          layers,
+          output,
+          trim,
+          start - 0.5,
+          duration + 1.35,
+          pass === 'A' ? null : position,
+        )
+      }
       trim.gain.setValueAtTime(1, start + Math.max(0, duration - 0.025))
       trim.gain.linearRampToValueAtTime(0, start + duration)
       update()
@@ -215,11 +241,12 @@ async function play(compare = false) {
       timer = setTimeout(
         () => {
           if (pass !== 'A') return stop()
+          stopNoise?.()
           source.disconnect()
           pass = 'B'
           playPass()
         },
-        duration * 1000 + (pass === 'A' ? 900 : 1350),
+        (start - ctx.currentTime + duration) * 1000 + (pass === 'A' ? 990 : 1280),
       )
     }
     playPass()
@@ -231,6 +258,7 @@ async function play(compare = false) {
   }
 }
 el('play').onclick = () => play()
+reference.onchange = noise.onchange = stop
 el('compare').onclick = () => {
   stop()
   play(true)
@@ -249,6 +277,50 @@ el('file').onchange = async (event) => {
     el('status').textContent = 'Choose a decodable audio clip such as WAV or MP3.'
   } finally {
     busyState(false)
+    event.target.value = ''
+  }
+}
+record.hidden = !navigator.mediaDevices?.getUserMedia || !window.MediaRecorder
+function cancelRecording() {
+  if (!capture) return
+  capture.abort()
+  capture = null
+  record.textContent = 'Record 3 s'
+  record.classList.remove('active')
+  busyState(false)
+  update()
+}
+addEventListener('pagehide', cancelRecording)
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) cancelRecording()
+})
+record.onclick = async () => {
+  if (capture) return cancelRecording()
+  stop()
+  const request = new AbortController()
+  capture = request
+  busyState(true)
+  record.textContent = 'Cancel'
+  record.classList.add('active')
+  el('status').textContent = 'Waiting for microphone permission…'
+  try {
+    await init()
+    const bytes = await recordCall(request.signal, () => {
+      el('status').textContent = 'Recording for 3 seconds · Call out now!'
+    })
+    const clip = await ctx.decodeAudioData(bytes)
+    if (capture !== request) return
+    cancelRecording()
+    if (!clip.getChannelData(0).some((v) => Math.abs(v) > 0.003)) {
+      el('status').textContent = 'No voice detected. Check the microphone and try again.'
+      return
+    }
+    current = clip
+    el('name').textContent = 'Your call'
+  } catch {
+    if (capture !== request) return
+    cancelRecording()
+    el('status').textContent = 'Could not record. Check mic access or choose a clip.'
   }
 }
 for (const [id, value] of Object.entries(paths))
@@ -307,4 +379,5 @@ field.onpointerdown = (e) => {
 field.onpointermove = (e) => {
   if (field.hasPointerCapture(e.pointerId)) point(e)
 }
-update()
+pin.value = 'Wisp Fen'
+pin.onchange()

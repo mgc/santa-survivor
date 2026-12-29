@@ -228,7 +228,7 @@ export function voiceChat(toast: (message: string) => void) {
       if (error || !mic) return render()
     }
     try {
-      mix ??= voiceMix(output.ctx, output.master, speaking, silenced)
+      mix ??= voiceMix(output, speaking, silenced)
       if (mic && newMic) mix.microphone(mic)
       mode = next
       if (!deviceId) transmitting = mode === 'open'

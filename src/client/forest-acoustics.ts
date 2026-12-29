@@ -81,6 +81,10 @@ export function voiceObstruction(a: Vec, b: Vec, world: World) {
     blocked = Math.max(blocked, (0.6 - clearance) / 1.2)
     if (blocked >= 1) return 1
   }
+  // Several trunks leave gaps for speech. Only a solid rise in the
+  // terrain should take away the entire upper range of a call.
+  if (blocked >= 0.65) return blocked
+  let trees = 0
   for (const tree of timberById.values()) {
     const x = tree.x - a.x,
       z = tree.z - a.z
@@ -92,10 +96,10 @@ export function voiceObstruction(a: Vec, b: Vec, world: World) {
     if (offset2 >= width * width || world.patches[tree.id] === 0 || world.timber[tree.id]?.fall)
       continue
     if (height(t) > elevation(tree.x, tree.z) + cutHeight + size.length) continue
-    blocked += 0.6 * (1 - offset2 / (width * width))
-    if (blocked >= 1) return 1
+    trees += 0.6 * (1 - offset2 / (width * width))
+    if (trees >= 0.65) return 0.65
   }
-  return blocked
+  return Math.max(blocked, trees)
 }
 
 // Lose high frequencies in the distance. Intervening trees and terrain
@@ -103,7 +107,10 @@ export function voiceObstruction(a: Vec, b: Vec, world: World) {
 export function voiceCutoff(metres: number, blocked: number, rate: number) {
   const far = clamp((metres - 20) / 44, 0, 1)
   const haze = 0.6 * far * far * (3 - 2 * far)
-  return Math.min(rate / 2, 24000 * 2 ** (-4.45 * (blocked + haze * (1 - blocked))))
+  // Don't count the same lost consonants twice on long wooded paths.
+  const main = Math.max(haze, blocked)
+  const loss = main + 0.3 * Math.min(haze, blocked) * (1 - main)
+  return Math.min(rate / 2, 24000 * 2 ** (-4.45 * loss))
 }
 
 export function voiceFilter(ctx: BaseAudioContext) {

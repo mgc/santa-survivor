@@ -11,14 +11,18 @@ import {
   voiceObstruction,
 } from './forest-acoustics.ts'
 import { stereo, voiceDistance, voiceGain, voiceRange } from './spatial.ts'
+import { backgroundDip, duckBackground } from './voice-background.ts'
 
-// Sample locally. Neither microphone levels nor speaking flags go over sync.
-function meter(source: AudioNode) {
+// Resolve the onset of short calls without waiting for a whole syllable.
+// Neither microphone levels nor speaking flags go over sync.
+export const meterInterval = 16
+export function voiceMeter(source: AudioNode) {
   const node = source.context.createAnalyser()
-  node.fftSize = 4096
+  node.fftSize = source.context.sampleRate > 48000 ? 4096 : 2048
   source.connect(node)
   const samples = new Float32Array(node.fftSize)
   let until = 0
+  let last = 0
   return {
     level: 0,
     talking: false,
@@ -34,14 +38,14 @@ function meter(source: AudioNode) {
       const rms = Math.sqrt(power / samples.length)
       if (rms > 0.01) until = now + 220
       this.talking = now < until
-      this.level = Math.max(rms, this.level * 0.62)
+      this.level = Math.max(rms, this.level * Math.exp((last - now) / 145))
+      last = now
     },
   }
 }
 
 export function voiceMix(
-  ctx: AudioContext,
-  master: GainNode,
+  { ctx, master, background }: { ctx: AudioContext; master: GainNode; background: GainNode },
   speaking: Set<string>,
   silenced: Set<string>,
 ) {
@@ -53,7 +57,7 @@ export function voiceMix(
   reverb.connect(reflections).connect(bus)
   const sources = new Map<string, ReturnType<typeof listen>>()
   let mic: MediaStreamAudioSourceNode | undefined
-  let localMeter: ReturnType<typeof meter> | undefined
+  let localMeter: ReturnType<typeof voiceMeter> | undefined
   let sampleAt = 0
   let cover = 0
   let coverAt = 0
@@ -84,7 +88,7 @@ export function voiceMix(
       send: send.gain,
       frequency: filter.frequency,
       traceAt: 0,
-      meter: meter(source),
+      meter: voiceMeter(source),
       close() {
         source.disconnect()
         gain.disconnect()
@@ -110,7 +114,7 @@ export function voiceMix(
     microphone(track: MediaStreamTrack | null) {
       mic?.disconnect()
       mic = track ? ctx.createMediaStreamSource(new MediaStream([track])) : undefined
-      localMeter = mic && meter(mic)
+      localMeter = mic && voiceMeter(mic)
     },
     play(id: string, track: MediaStreamTrack) {
       const lane = listen(track)
@@ -136,12 +140,13 @@ export function voiceMix(
       }
       const sample = time >= sampleAt
       if (sample) {
-        sampleAt = time + 70
+        sampleAt = time + meterInterval
         speaking.clear()
         const track = mic?.mediaStream.getAudioTracks()[0]
         localMeter?.sample(time, !!track?.enabled && !track.muted && ctx.state === 'running')
         if (localMeter?.talking) speaking.add(me.id)
       }
+      let dip = 0
       for (const [id, lane] of sources) {
         const other = people.find((p) => p.id === id)
         const metres = spatial && other ? voiceDistance(me, other) : 0
@@ -173,11 +178,17 @@ export function voiceMix(
           // A muted player may still be sending good audio. Measure before
           // our playback controls, but keep the in-world icon tied to audibility.
           lane.meter.sample(time, inRange && ctx.state === 'running')
-          if (gain && bus.gain.value > 0.001 && !muted() && lane.meter.talking) speaking.add(id)
+          if (gain && bus.gain.value > 0.001 && !muted() && lane.meter.talking) {
+            speaking.add(id)
+            // Multiple callers share one dip. Never attenuate another voice.
+            dip = Math.max(dip, backgroundDip(metres, lane.meter.level, gain * bus.gain.value))
+          }
         }
       }
+      if (dip) duckBackground(background, dip)
     },
     close() {
+      duckBackground(background, 0)
       mic?.disconnect()
       reverb.disconnect()
       reflections.disconnect()

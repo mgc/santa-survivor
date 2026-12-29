@@ -9,6 +9,7 @@ import {
 } from '../src/client/forest-acoustics.ts'
 import { preferredMic } from '../src/client/microphone.ts'
 import { stereo, voiceDistance, voiceGain } from '../src/client/spatial.ts'
+import { backgroundDip } from '../src/client/voice-background.ts'
 import { voiceRates, voiceStats } from '../src/client/voice-stats.ts'
 import { validVoice, type VoiceMessage } from '../src/coop/voice.ts'
 import { bedside } from '../src/game/interior.ts'
@@ -103,17 +104,35 @@ test('voice has a close conversation zone, a smooth fade and a hard limit', () =
   assert.equal(voiceGain(voiceDistance(bedside, { ...bedside, x: bedside.x + 1 })), 1)
 })
 
-test('workshop hears faint voices from Wisp Fen and Holly Hollow but none from the ridge', () => {
-  for (const station of [chest, bench, mill, wrap]) {
+test('valley calls carry across the workshop without crossing either summit', () => {
+  const world = newWorld()
+  for (const station of [chest, bench, { ...bench, z: bench.z + 1.6 }, mill, wrap]) {
     for (const landmark of [fen, holly]) {
-      const gain = voiceGain(voiceDistance(station, landmark))
-      assert(gain > 0.05 && gain < 0.1)
+      const metres = voiceDistance(station, landmark)
+      const gain = voiceGain(metres)
+      assert(gain > 0.14 && gain < 0.2)
+      const obstruction = voiceObstruction(station, landmark, world)
+      assert(voiceCutoff(metres, obstruction, 48000) > 2500)
       assert.equal(voiceGain(voiceDistance(landmark, station)), gain)
     }
     for (const peak of [timber, split]) assert.equal(voiceGain(voiceDistance(station, peak)), 0)
   }
   const water = voiceGain(voiceDistance(bench, pond))
-  assert(water > 0.045 && water < 0.07)
+  assert(water > 0.13 && water < 0.15)
+})
+
+test('only audible, strong, distant calls make room in the background mix', () => {
+  const d = voiceDistance(bench, fen)
+  const playback = 0.85 * voiceGain(d)
+  assert.equal(backgroundDip(10, 0.5, 0.85), 0)
+  assert.equal(backgroundDip(d, 0.01, playback), 0)
+  assert.equal(backgroundDip(d, 0.1, 0), 0)
+  assert.equal(backgroundDip(70, 0.1, voiceGain(70)), 0)
+  assert(backgroundDip(69, 0.1, voiceGain(69)) < 0.15)
+  const call = backgroundDip(d, 0.1, playback)
+  assert(call >= 0.55 && call <= 0.6)
+  assert(backgroundDip(d, 0.025, playback) < call)
+  assert(backgroundDip(40, 0.1, voiceGain(40)) < call)
 })
 
 test('panning follows the camera with a soft centre for passing players', () => {

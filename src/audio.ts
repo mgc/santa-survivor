@@ -93,11 +93,12 @@ let silent = preference('quiet'),
   noMusic = preference('no-music')
 export const muted = () => silent
 export const musicMuted = () => noMusic
-let master: GainNode | undefined, orchestra: GainNode | undefined
+let master: GainNode | undefined, orchestra: GainNode | undefined, background: GainNode | undefined
 // Voice uses the same output mute and limiter as effects. The microphone
 // itself is sent straight to WebRTC, never to our own speakers.
 export function voiceOutput() {
-  if (master && master.context instanceof AudioContext) return { ctx: master.context, master }
+  if (master && background && master.context instanceof AudioContext)
+    return { ctx: master.context, master, background }
 }
 export const needsAudioGesture = () => !silent && master?.context.state === 'suspended'
 export function toggleSound() {
@@ -110,6 +111,18 @@ export function toggleMusic() {
   remember('no-music', noMusic)
   if (orchestra)
     orchestra.gain.setTargetAtTime(noMusic ? 0 : 1, orchestra.context.currentTime, 0.047)
+}
+
+// The listening preview uses the same headroom and limiter as the game.
+export function gameOutput(ctx: BaseAudioContext) {
+  const output = ctx.createGain()
+  output.gain.value = 0.85
+  const limiter = ctx.createDynamicsCompressor()
+  limiter.threshold.value = -10
+  limiter.knee.value = 14
+  limiter.ratio.value = 5
+  output.connect(limiter).connect(ctx.destination)
+  return output
 }
 
 export function audio() {
@@ -165,16 +178,12 @@ export function audio() {
       // Decode into a fixed sample rate, independent of the speaker's
       // native clock, without a second real-time output.
       decoder = new OfflineAudioContext(2, 1, 24000)
-      master = ctx.createGain()
-      master.gain.value = silent ? 0 : 0.85
+      master = gameOutput(ctx)
+      if (silent) master.gain.value = 0
       orchestra = ctx.createGain()
       orchestra.gain.value = noMusic ? 0 : 1
-      orchestra.connect(master)
-      const limiter = ctx.createDynamicsCompressor()
-      limiter.threshold.value = -10
-      limiter.knee.value = 14
-      limiter.ratio.value = 5
-      master.connect(limiter).connect(ctx.destination)
+      background = ctx.createGain()
+      orchestra.connect(background).connect(master)
     }
   }
   function unlock() {
@@ -293,10 +302,13 @@ export function audio() {
       source.loop = true
       vol.gain.value = 0
       const pan = direction === undefined ? undefined : ctx.createStereoPanner()
+      // Only sustained scenery, machinery and the score yield to calls.
+      // Keep moving sleds, the recorder and one-shot warnings independent.
+      const output = name === 'sled' || name === 'recorder' ? master! : background!
       if (pan) {
         pan.pan.value = direction!
-        source.connect(vol).connect(pan).connect(master!)
-      } else source.connect(vol).connect(master!)
+        source.connect(vol).connect(pan).connect(output)
+      } else source.connect(vol).connect(output)
       source.start(0, name === 'gust' ? Math.random() * clip.duration : 0)
       lane = { source, vol, pan, gain: 0, pitch: 1 }
       loops.set(name, lane)
