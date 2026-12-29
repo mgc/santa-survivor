@@ -310,7 +310,11 @@ export type World = {
   retreat: number
 }
 
-export function newWorld(round = 0, difficulty: Difficulty = 'easy', days: CampaignDays = defaultDays(difficulty)): World {
+export function newWorld(
+  round = 0,
+  difficulty: Difficulty = 'easy',
+  days: CampaignDays = defaultDays(difficulty),
+): World {
   return {
     round,
     players: {},

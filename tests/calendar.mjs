@@ -63,6 +63,7 @@ try {
     if (day === 6 || day === 12)
       await see('#shift-ribbon', day === 6 ? '7 days until Christmas!' : 'CHRISTMAS EVE')
     if (day === 6) await shot(red, 'sixth-dawn')
+    if (day === 10) await see('#shift-ribbon', 'Save sticks. Four make one wood at the Workbench.')
     if (day === 1 || day === 12) {
       t.advance(t.s.deadline - t.s.now - 36_000)
       await everyone((a) => a.s.deadline - a.s.now < 37_000 && !a.s.dusk)

@@ -15,11 +15,11 @@ function neighbour(buttons: HTMLButtonElement[], from: HTMLButtonElement, dx: nu
   // The two campaign buttons straddle the middle difficulty. Keep a
   // vertical press in the next row instead of skipping to the elf editor.
   if (dy < 0 && from.dataset.difficulty) {
-    const selected = buttons.find(b => b.dataset.days && b.ariaPressed === 'true')
+    const selected = buttons.find((b) => b.dataset.days && b.ariaPressed === 'true')
     if (selected) return selected
   }
   if (dy > 0 && from.dataset.days) {
-    const selected = buttons.find(b => b.dataset.difficulty && b.ariaPressed === 'true')
+    const selected = buttons.find((b) => b.dataset.difficulty && b.ariaPressed === 'true')
     if (selected) return selected
   }
   const origin = from.getBoundingClientRect()

@@ -629,7 +629,9 @@ export function createHud(
           ? 'Catch up on unfinished orders.'
           : left === 1
             ? 'Finish the gifts or prepare to fight.'
-            : mornings[s.day - 1]
+            : left === 2 && canRequireExtraWood(s)
+              ? 'Save sticks. Four make one wood at the Workbench.'
+              : mornings[s.day - 1]
       announce(title, message, morningMs)
       // A single destination on the second morning. Reaching the bench,
       // choosing another pin or pressing J clears it like a map waypoint.

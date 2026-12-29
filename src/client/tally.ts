@@ -123,7 +123,9 @@ function reveal(t: Tally, rows: Parcel[], left: number) {
       ? '<h2>Santa is coming.</h2>' +
         outstanding(t) +
         '<small>Defend the workshop. Strike Santa until he retreats.</small>'
-      : '<h2>' + (t.day === 5 ? 'All five orders filled!' : 'Every order filled!') + '</h2><p>“Well done, elves. You’ve earned your holiday.” <cite>— Santa</cite></p>'
+      : '<h2>' +
+        (t.day === 5 ? 'All five orders filled!' : 'Every order filled!') +
+        '</h2><p>“Well done, elves. You’ve earned your holiday.” <cite>— Santa</cite></p>'
     : '<p>' + opinion(t) + ' <cite>— Santa</cite></p>' + outstanding(t)
   return `<div class="plaque panel">
     ${sprig}${sprig}
@@ -163,7 +165,9 @@ function final(t: Tally, ending: keyof typeof letters) {
     '</h1><p>' +
     story +
     '</p>' +
-    '<div class="last-score"><span>Day ' + (t.day === 5 ? 'five' : 'twelve') + (t.target ? ' · Today ' + t.today + '/' + t.target : ' · Catch-up day') +
+    '<div class="last-score"><span>Day ' +
+    (t.day === 5 ? 'five' : 'twelve') +
+    (t.target ? ' · Today ' + t.today + '/' + t.target : ' · Catch-up day') +
     ' · Make up ' +
     t.makeup +
     '</span>' +
