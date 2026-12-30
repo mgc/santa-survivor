@@ -1430,11 +1430,11 @@ export function dayView(
           icon(s.dusk ? 'moon' : 'sun') +
           '<b id="time">' +
           clock(remain) +
-          '</b></div><small>Dec ' +
+          '</b><small>Dec ' +
           december(s) +
           ' · ' +
           (s.dusk ? 'Dusk' : weather[s.weather]) +
-          '</small>',
+          '</small></div>',
       )
       timer.classList.toggle('urgent', remain < 20000)
     } else if (s.phase === 'clearing') {
