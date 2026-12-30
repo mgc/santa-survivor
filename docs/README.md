@@ -217,7 +217,7 @@ On ordinary trees, the first chop cuts a notch and drops one piece. The second f
 
 All pinecones grow on branches. Pin a two-elf branch on the map at Holly Hollow, either uphill bend or Timber Run. Face another elf with empty hands and press **Q** for a lift. To pick alone, wear a crow hat or eat a hotdog, jump with **Space** and press **E** near the top of the jump. Stack three elves to reach the higher red bow at Timber Run or either of the two bows uphill behind the standing stones at Wisp Fen. Pick from the top with **E**. Climb down for supplies on the ground.
 
-**Icicles** hang from white birches in Holly Hollow and rock ledges on the climb to Split Crown. Pick the low ones with **E**. For a high cluster, stand to one side, lift a friend with **Q** and let the rider pick. Each trip directly underneath carries a 30% chance of a collapse. The ice knocks the walker down and scatters across the snow. Hold **E** beside the fallen elf to revive them.
+**Icicles** hang from white birches in Holly Hollow and rock ledges on the climb to Split Crown. Pick the low ones with **E**. For a high cluster, stand to one side, lift a friend with **Q** and let the rider pick. Each trip directly underneath carries a 60% chance of a collapse. The ice knocks the walker down and scatters across the snow. Hold **E** beside the fallen elf to revive them.
 
 You can also **shoot down pinecones and icicles** at any height. Aim a bow at the cluster or face it at close range with a shotgun. Look for a mint ring. Each hit knocks one piece loose. Press **E** to pick it up after it lands.
 

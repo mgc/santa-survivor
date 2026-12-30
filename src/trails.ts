@@ -732,8 +732,9 @@ export function landmarks(scene: T.Scene, m: Models, shade: T.Texture, tracks: T
           true,
           slate,
         )
-        if (j === nz - 1 && i % 3 === 0 && high - low > 2.61)
-          m.place('IceFringe', x, high - 0.181, z + (d / nz) * 1.133, 0.92 + r() * 0.318)
+        // Keep the old fringe's scale draw so the seeded cliffs and trail
+        // details stay in place. Only harvestable ledges carry icicles.
+        if (j === nz - 1 && i % 3 === 0 && high - low > 2.61) r()
         let dx = ((i === 0 ? -1 : i === nx - 1 ? 1 : 0) * w) / nx
         let dz = ((j === 0 ? -1 : j === nz - 1 ? 1 : 0) * d) / nz
         if (dx || dz) {

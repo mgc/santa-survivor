@@ -13,7 +13,7 @@ import { swings, windup } from '../src/game/duel.ts'
 import { pond, tileTrails, trailDistance } from '../src/game/terrain.ts'
 import { newWorld, type Sled } from '../src/game/world.ts'
 import { deck, east, fences, porch, redwoods, tree } from '../src/game/yard.ts'
-import { papers, type Finish } from '../src/game/items.ts'
+import { papers, type Bundle, type Finish } from '../src/game/items.ts'
 import { tune } from '../src/game/rules.ts'
 import { newCannon, newSaw, sawSlots, seatLoad } from '../src/game/cannon-body.ts'
 import { requestSaw, sawDelay } from '../src/game/saw.ts'
@@ -34,6 +34,7 @@ const { Models, sunLayer } = await import('../src/models.ts').finally(() =>
 const { elf, crewLimbs } = await import('../src/elf.ts')
 const { cabin } = await import('../src/cabin.ts')
 const { goods } = await import('../src/goods.ts')
+const { snowHeight } = await import('../src/snow.ts')
 const { millTank } = await import('../src/mill-tank.ts')
 const V = T.Vector3
 const m = new Models()
@@ -724,6 +725,66 @@ test('a downhill pusher plants both boots without footsteps, then walks again on
   p.vz = 6
   for (let i = 60; i < 120; i++) frame(i)
   assert(prints >= 4 && prints <= 7)
+})
+
+test('icicles share the hanging mesh and shader in hand, on the snow and on a sled', () => {
+  const scene = new T.Scene()
+  const props = goods(scene, m)
+  const load = new T.Group()
+  const s = newWorld()
+  const p = newElf(0)
+  const bundle: Bundle = { id: ++s.serial, kind: 'bundle', items: [] }
+  const shards = (root: T.Object3D) => {
+    const ice = root.getObjectsByProperty('name', 'Icicle')
+    assert.equal(ice.length, bundle.items.length)
+    for (const piece of ice) {
+      assert(piece instanceof T.Mesh)
+      assert.strictEqual(piece.geometry, m.geometry('Icicle'))
+      assert.strictEqual(piece.material, m.icicle)
+    }
+    return ice
+  }
+  for (let i = 1; i <= 4; i++) {
+    bundle.items.push('ice')
+    props.inHand(bundle, load)
+    for (const piece of shards(load)) {
+      const bounds = new T.Box3().setFromObject(piece, true)
+      assert(bounds.min.z < -0.4 && bounds.max.z > 0, 'tip extends past the mittens')
+    }
+  }
+  const held = new T.Box3().setFromObject(load, true)
+  const spot = { x: 1, z: 12 }
+  s.dropped.push({ ...spot, item: bundle, from: spot, at: 0 })
+  props.floorItems(s, 1000, p)
+  scene.updateMatrixWorld()
+  const onSnow = new T.Box3()
+  for (const shard of shards(scene)) onSnow.expandByObject(shard, true)
+  assert(Math.abs(onSnow.min.y - snowHeight(spot.x, spot.z)) < 0.025)
+  s.dropped = []
+  const sled: Sled = {
+    ...spot,
+    id: ++s.serial,
+    yaw: 0,
+    vx: 0,
+    vz: 0,
+    riders: [],
+    pusher: '',
+    cargo: [bundle],
+  }
+  s.sleds.push(sled)
+  s.phase = 'working'
+  props.update(s, p, 1000, 1 / 60, () => {})
+  scene.updateMatrixWorld()
+  assert.equal(load.children.length, 0)
+  for (const piece of shards(props.runner(sled.id)!)) {
+    const size = new T.Box3().setFromObject(piece, true).getSize(new V())
+    assert(size.x < 0.332 && size.y < 0.206 && size.z < 0.32, 'fits one cargo cell')
+  }
+  sled.cargo = []
+  props.inHand(bundle, load)
+  load.updateMatrixWorld()
+  shards(load)
+  assert(new T.Box3().setFromObject(load, true).equals(held))
 })
 
 test('Ore fills the bed in a mound, and both mittens follow the rail during turns', () => {

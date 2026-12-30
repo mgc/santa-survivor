@@ -555,7 +555,6 @@ const detailRange: Record<string, number> = {
   Rowan: 50,
   FlagFir: 99,
   CliffRibs: 51,
-  IceFringe: 54,
   HollySprig: 29,
   Shale: 72,
   FrostBank: 45,
