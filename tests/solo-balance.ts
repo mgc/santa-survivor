@@ -79,6 +79,9 @@ export function soloRun(seed: number, difficulty: Difficulty, earlyBed: boolean)
       // A solo elf can no longer sleep through every dusk. Bank a full
       // pond's minimum spawn to limit the number of trips past the wolves.
       e.run(e.wisps('a', 3))
+      // Reach the open patrol lane before fighting the pack alone.
+      // Against the chest there is no room to dodge a second wolf.
+      if (difficulty === 'hard') e.run(e.go('a', { x: 5, z: 1 }))
     } else if (earlyBed && day < s.days && s.deadline - s.now > 13_000) {
       e.run(e.go('a', doorstep, porchDoor))
       e.run(e.press('a', 'e', {}, porchDoor))

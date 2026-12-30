@@ -609,12 +609,15 @@ export class Expedition {
   *wisps(id: string, count: number): Script {
     const p = this.s.players[id],
       s = this.s
-    yield* this.station(id, chest)
+    // A solo elf has just delivered the last parcel beside the east gate.
+    // Doubling back to the chest first can cost the whole return trip.
+    const solo = s.dayCrew === 1
+    if (!solo) yield* this.station(id, chest)
     this.guards.delete(id)
     // High-volume, Medium and Hard routes pre-position before the first glow.
     while (s.now < s.deadline - duskDuration(s.days) - this.lead) yield
     const begin = s.now
-    yield* this.route(id, throughGate)
+    yield* this.route(id, solo ? throughGate.slice(1) : throughGate)
     while (!s.dusk) yield
     // Follow the moving light, hopping before a full stride on thin ice.
     // Head for the trail as soon as the last light is in hand.
