@@ -70,6 +70,10 @@ export function trailMetres(q: Vec) {
   }
   return total
 }
+// Empty outbound, fully loaded return, bend and deposit allowance.
+export function loadTime(metres: number, pace: number, qty: number) {
+  return (metres / pace + metres / (0.868 * pace) + 4 + 0.3 * qty) * 1000
+}
 const sources = patches
   // Standing redwoods require two elves and a physical saw. Account
   // for them separately when planning the long Hard campaign.
@@ -82,19 +86,23 @@ const grove = redwoods.map((p) => ({ p, m: trailMetres(p) })).sort((a, b) => a.m
 const saplings = [...smallTrees.values()]
   .map((p) => ({ p, m: trailMetres(p) }))
   .sort((a, b) => a.m - b.m)
-const openingExtras = ['train', 'bird'] as const
 
-function baseGoal(day: number, crew: number, rules: Rules, change = 0) {
+function baseGoal(day: number, crew: number, rules: Rules, days: CampaignDays, change = 0) {
   const { goalPercent, minExtraToys, crewExponent, pairCap, trioCap } = rules
   const limit = rules[`limit${day}`]
   const base = Math.min(
     limit,
     Math.round(rules[`target${day}`] * (Math.max(2, crew) / 2) ** (crewExponent / 100)),
   )
+  // A solo elf has to make every trip as well as run the mill.
+  // Reserve space for each of the reachable wooden toy designs.
+  if (day === 1) {
+    const opening = crew === 1 ? Math.ceil(base / 2) + 1 : Math.max(3, base)
+    return opening + minExtraToys
+  }
   const goal = base + Math.max(minExtraToys, Math.ceil((base * goalPercent) / 100))
   // Once starter piles expire, smaller crews spend most of a shift hauling.
-  const cap = (crew <= 2 ? pairCap : crew === 3 ? trioCap : 0) || Infinity
-  if (day === 1) return goal
+  const cap = (day === days ? 0 : crew <= 2 ? pairCap : crew === 3 ? trioCap : 0) || Infinity
   const target = Math.min(goal, cap)
   return day <= 3 ? target : Math.max(1, Math.min(cap, target + change))
 }
@@ -104,7 +112,7 @@ export function openingSize(
   days: CampaignDays = 5,
   rules: Rules = builtIn[preset(difficulty, days)],
 ) {
-  return baseGoal(1, crew, rules) + openingExtras.length
+  return baseGoal(1, crew, rules, days)
 }
 export function goalSize(
   day: number,
@@ -115,7 +123,7 @@ export function goalSize(
   change = 0,
 ) {
   if (day === 1) return openingSize(crew, difficulty, days, rules)
-  const count = baseGoal(day, crew, rules, change)
+  const count = baseGoal(day, crew, rules, days, change)
   // Add the same number across difficulties, after rounding the base goal.
   if (day === 2 && crew >= 2) return count + (crew === 2 ? rules.secondPair : rules.secondTeam)
   return Math.max(count, requiredToys(day, days).length)
@@ -149,12 +157,19 @@ export function orderGoal(
   return count + missing * rules.lockedExtra
 }
 export function stockYard(s: World, crew: number) {
-  for (const p of patches) s.patches[p.id] = p.item === 'wisp' ? 0 : p.capacity
-  const cars = baseGoal(1, crew, rulesFor(s))
+  // One pack at each loose timber or twig site for solo, up to two
+  // for a crew. Even turning every loose stick into wood leaves work
+  // for a woodcutter. Trees and tool materials at the gate stay intact.
+  const loose = Math.min(2 * tune.capacity, ((crew + 1) * tune.capacity) / 2)
+  for (const p of patches) {
+    const byHand = !p.tool && (p.item === 'wood' || p.item === 'stick')
+    s.patches[p.id] = p.item === 'wisp' ? 0 : byHand ? Math.min(loose, p.capacity) : p.capacity
+  }
+  // Teach the first delivery in the yard, then send the crew out for
+  // axe ingredients, timber and berries. A pair can start both designs.
   const train = recipeFor(s, 'train').inputs
-  s.patches.wood =
-    recipeFor(s, 'car').inputs.wood! * (cars + Number(s.days === 12 && crew === 1)) + train.wood!
-  s.patches.berry = Math.max(cars, train.berry!)
+  s.patches.wood = recipeFor(s, 'car').inputs.wood! + (crew > 1 ? train.wood! : 0)
+  s.patches.berry = train.berry!
 }
 
 function available(p: Patch, s: World) {
@@ -261,13 +276,16 @@ export function budget(
   const count = Object.values(demand(lines)).reduce((a, b) => a + b, 0)
   const materials = emptyStock()
   const problems: string[] = []
+  const eve = s.day === s.days
   let millMs = Math.max(0, (s.mill.running?.finish ?? 0) - s.now)
+  let swiftMs = millMs
   let wispCycle = 0
   for (const k of productIds) {
     if (!jobs[k]) continue
     if (!s.owned.includes(recipes[k].requires)) problems.push('Locked ' + k)
     const duration = cycle(s, k)
     millMs += duration * jobs[k]
+    if (eve) swiftMs += cycle(s, k, true) * jobs[k]
     const { inputs } = recipeFor(s, k)
     if (inputs.wisp) wispCycle = Math.max(wispCycle, duration)
     for (const a of ingredientIds) materials[a] += jobs[k] * (inputs[a] ?? 0)
@@ -342,8 +360,7 @@ export function budget(
       if (n) take?.patches.set(p, n)
       while (n > 0) {
         const qty = Math.min(tune.capacity, n)
-        // Empty outbound, fully loaded return, bend and deposit allowance.
-        const travel = (m / pace + m / (0.868 * pace) + 4 + 0.3 * qty) * 1000
+        const travel = loadTime(m, pace, qty)
         // Each trip for pinecones ties up two elves until they climb
         // down. Count both, including time to align shoulders and pick.
         if (p.high) {
@@ -404,8 +421,8 @@ export function budget(
   // Allow 2.9 s for interactions and about 27 m for the full
   // mill–table–tree circuit including turning to approach each target.
   const paper = s.owned.includes('bag') ? 'bag' : 'basic'
-  const handling =
-    2900 + 4900 / (s.owned.includes('walk') ? 1 + tune.walkGain : 1) + foldTime(paper)
+  const circuit = 2900 + 4900 / (s.owned.includes('walk') ? 1 + tune.walkGain : 1)
+  const handling = circuit + foldTime(paper)
   // The final courier need not return from the tree to the mill.
   const lastParcel =
     2000 + 3200 / (s.owned.includes('walk') ? 1 + tune.walkGain : 1) + foldTime(paper)
@@ -421,13 +438,24 @@ export function budget(
     s.days === 12 && !proposed.length
       ? 0
       : Math.min(rules.reserveCap || Infinity, remaining * rules.reserveSeconds) * 1000
-  const assembly = first + millMs + handling
-  const work = (gatheringMs + count * handling + 8_000) / Math.max(1, crew)
+  const labor = (perToy: number) => (gatheringMs + count * perToy + 8_000) / Math.max(1, crew)
+  const laborMs = labor(handling)
   // Leave room for a slow first batch, sorting mixed supplies, and evading
   // wildlife. The robot and console lines share one mill, not parallel lanes.
   const margin = rules.marginSeconds * 1000
-  const totalMs = Math.max(assembly, work, ...loads) + margin
-  if (totalMs + reserve > shiftDuration(s.days, rules)) problems.push('Shift window')
+  const workMs = Math.max(first + millMs + handling, laborMs, ...loads)
+  const totalMs = workMs + margin
+  // Opening work can spill into tomorrow. Keep every material, access
+  // and dusk check. Christmas Eve can ask for advance stock or tool help.
+  const window = shiftDuration(s.days, rules)
+  // Price the final rush against one workshop standard. Buying a faster
+  // mill or bag shouldn't turn the saved time into more orders. Actual
+  // timers, dusk access and the time left on a paid job still apply.
+  const express = circuit + foldTime('bag')
+  const orderMs = eve ? Math.max(first + swiftMs + express, labor(express), ...loads) : workMs
+  if (eve) {
+    if (orderMs > (window * rules.finalPace) / 100) problems.push('Shift window')
+  } else if (s.day !== 1 && totalMs + reserve > window) problems.push('Shift window')
   return {
     ok: !problems.length,
     problems,
@@ -442,7 +470,10 @@ export function budget(
     millMs,
     duskMs,
     gatheringMs,
+    laborMs,
+    orderMs,
     totalMs,
+    workMs,
   }
 }
 
@@ -507,14 +538,17 @@ export function offer(
 ): Order[] {
   const { day, owned } = s
   const rules = rulesFor(s)
-  const count = baseGoal(day, crew, rules)
+  const count = baseGoal(day, crew, rules, s.days)
   if (day === 1) {
-    // A solo elf cannot reach a branch at the opening bell. Keep the
-    // advertised toy count and replace the pine bird with a car.
-    const first =
-      s.days === 12 && crew === 1
-        ? [line(day, 'car', count + 1), line(day, 'train', 1)]
-        : [line(day, 'car', count), ...openingExtras.map((kind) => line(day, kind, 1))]
+    // One lift can fill a pack with pinecones. Solo has no partner.
+    // Split the timber jobs so the berry trail matters from the start.
+    const birds = crew === 1 ? 0 : Math.min(crew, tune.capacity, count - 2)
+    const timberToys = count - birds
+    const first = [
+      line(day, 'car', Math.ceil(timberToys / 2)),
+      line(day, 'train', Math.floor(timberToys / 2)),
+    ]
+    if (birds) first.push(line(day, 'bird', birds))
     if (budget(s, first, crew).ok) return first
   }
   const logging = owned.includes('axe')

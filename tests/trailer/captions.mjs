@@ -130,23 +130,32 @@ const cues = (collision) => [
 // The two edits share sounds but visit the workshop and the upgrade screen
 // in a different order. Keep cues relative to their cuts, including the
 // pause in the score for the first footfall on the ice.
-function crossing(scenes, approach) {
+function crossing(scenes, approach, songs) {
   const full = scenes.has('stroke1')
   const single = scenes.has('load12')
+  const skiPass = scenes.has('pass')
+  // Archived edits have a different score over the same camera angles.
+  const playing = (cue, scene) => {
+    const time = scenes.get(scene)
+    return songs.some(
+      ({ name, at, duration }) => name === cue && at <= time && time < at + duration,
+    )
+  }
+  const reprise = playing('daybreak', 'carve')
+  const siege = playing('last-stand', 'debt')
   const saw = full ? Math.min(3.11, scenes.get('hinge') - scenes.get('stroke1') - 0.28) : 0
   const common = full ? extended : snowstorm
   const track = [
     ...common.filter(([id]) =>
       [
-        'push',
-        'fold',
+        ...(skiPass ? [] : ['fold']),
+        ...(skiPass || reprise ? [] : ['push', 'select']),
         ...(single ? [] : ['gift']),
-        'select',
         'stove',
         'hotdog',
         'build',
         'kitBlue',
-        'debt',
+        ...(siege ? [] : ['debt']),
         ...(approach ? [] : ['santa', 'looseAgain']),
         'title',
         'pick',
@@ -154,31 +163,41 @@ function crossing(scenes, approach) {
         'shotgun',
       ].includes(id),
     ),
+    ...(siege ? [['debt', 0.04, 2.59, 'Urgent strings rise over running footsteps']] : []),
     // On the longer approach Santa only enters turret range on the second volley.
     ...(approach
       ? [
-          ['santa', 0.01, 1.64, 'Urgent strings swell'],
+          ['santa', 0.01, 1.64, siege ? 'Bows creak as the horns fade' : 'Urgent strings swell'],
           ['santa', 1.81, 1.55, 'Bowstrings twang, arrows thud'],
           ['looseAgain', 1.55, 1.18, 'Turrets fire and two more arrows strike'],
         ]
       : []),
     ['list', 0.36, 1.71, 'Playful woodwinds'],
-    ['list', 2.24, 1.16, 'Boots crunch in the snow'],
+    ['list', skiPass ? 2.18 : 2.24, skiPass ? 0.98 : 1.16, 'Boots crunch in the snow'],
     ['axe', 0.12, 1.28, 'Axes strike wood'],
-    ['crash', 0.1, 2.24, 'Wood creaks, then the tree crashes down'],
-    ['buck', 0.1, 1.48, 'Rhythmic chopping'],
+    ['crash', 0.1, skiPass ? 2.1 : 2.24, 'Wood creaks, then the tree crashes down'],
+    ['buck', 0.1, skiPass ? 1.39 : 1.48, 'Rhythmic chopping'],
     ['gather', 0.1, 1.09, 'Wood knocks together'],
     ['stroke1', 0.17, saw, 'Saw rasps back and forth'],
     ['hinge', 0.11, 1.56, 'The trunk splits'],
     ['impact', 1.21, 1.23, 'A crash and a yell'],
     ['angel', 0.62, 1.42, 'Snow rustles'],
     ['help', scenes.has('angel') ? 0.58 : 1.08, 1.18, 'A bright chime'],
-    ['lift', 0.09, 1.51, 'Strings pick up speed'],
+    ['lift', 0.09, 1.51, reprise ? 'Bells and plucked notes' : 'Strings pick up speed'],
     ['basket', 0.32, 1.72, 'Crunching footsteps'],
     ['load12', 0.04, 1.07, 'Logs clatter onto the sled'],
     ['haul', 0.75, 1.27, 'Logs clatter onto the sled'],
     ['gate6', 0.04, 1.44, 'Wind rushes past'],
+    ['deep', 0.05, 1.6, 'Footsteps crunch in the storm'],
     ['pick0', 0.12, 1.57, 'Pickaxes strike stone'],
+    ...(reprise
+      ? [
+          ['push', 0.25, 2.83, 'Lively brass over scraping sled runners'],
+          ['carve', 0.04, 2.32, 'Skis hiss under playful woodwinds'],
+          ['select', 0.11, 1.75, 'Woodwinds hold a long note'],
+          ['select', 1.99, 1.46, 'A high chime sounds'],
+        ]
+      : [['carve', 0.04, 2.32, 'Ski poles tap, then skis hiss over snow']]),
     ['cross', 0.14, 2.12, 'Hooves drum across the bridge'],
     ['reins', 0.17, 2.19, 'Hoofbeats and rattling runners'],
     ['grip', 0.19, 1.36, 'Wood creaks under the weight'],
@@ -187,7 +206,17 @@ function crossing(scenes, approach) {
       ? [
           ['grip', 1.87, 1.55, 'Footsteps crunch together'],
           ['creak', 3.47, 1.38, 'Footsteps on ice'],
-          ['gift', 1.51, 1.09, 'A bright chime'],
+          ['gift', skiPass ? 1.21 : 1.51, 1.09, 'A bright chime'],
+        ]
+      : []),
+    ...(skiPass
+      ? [
+          ['push', 0.17, 2.69, 'Sled runners scrape over snow'],
+          ['fold', 0.13, 2.54, 'Wrapping paper rustles'],
+          ['select', 0.11, 1.48, 'Low strings pulse'],
+          ['select', 1.68, 1.37, 'A high chime sounds'],
+          ['pass', 0.03, 1.22, 'Boots crunch in deep snow'],
+          ['pass', 1.29, 1.48, 'Skis swish past'],
         ]
       : []),
     ['creak', 0.22, 2.53, 'The ice creaks under slow footsteps'],
@@ -195,13 +224,19 @@ function crossing(scenes, approach) {
     ['frost', 1.32, 1.44, 'A bright chime'],
     ['shoot', 1.42, 1.89, 'Bowstring twangs and a fuse hisses'],
     ['shoot', 3.81, 1.28, 'A blast scatters rocks'],
-    ['chute', 0.23, 2.25, 'Mill whirs and clatters'],
+    ['chute', 0.23, skiPass ? 1.85 : 2.25, 'Mill whirs and clatters'],
     ['last', 0.23, 1.09, 'A box snaps shut'],
+    ...(playing('daybreak', 'caw') ? [['load', 0.93, 1.82, 'Playful woodwinds return']] : []),
     ['under', 1.27, 1.14, 'A chime rings out'],
     ['dive', 1.35, 1.52, 'A rush of wings, then a smack'],
     ['recipe', 1.4, 1.31, 'Crafting chime'],
     ['hop', 0.32, 1.19, 'A soft pop'],
-    ['sprint', 0.06, 1.97, 'Running footsteps in gusting wind'],
+    [
+      'sprint',
+      0.06,
+      1.97,
+      reprise ? 'Low strings pulse under running feet' : 'Running footsteps in gusting wind',
+    ],
     ['slip', 0.01, 0.89, 'Boots skid on ice'],
     ['bite', 0.06, 0.96, 'Wolf snarls'],
     ['spark', 0.4, 1.57, 'Fuse crackles, bowstring twangs'],
@@ -215,7 +250,7 @@ function crossing(scenes, approach) {
 function stamp(seconds) {
   return new Date(Math.round(seconds * 1000)).toISOString().slice(11, 23)
 }
-export function trailerCaptions(cuts) {
+export function trailerCaptions(cuts, songs = []) {
   const short = cuts.some((cut) => cut.take === 'loading')
   const scenes = new Map(
     cuts.map((cut) => [short ? (cut.plate ?? cut.anchor) : sceneId(cut), cut.time]),
@@ -224,6 +259,7 @@ export function trailerCaptions(cuts) {
     ? crossing(
         scenes,
         cuts.some((cut) => Number.isFinite(cut.events?.lantern)),
+        songs,
       )
     : scenes.has('shotgun')
       ? extended

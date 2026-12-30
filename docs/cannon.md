@@ -4,7 +4,9 @@
 
 One wheel-less carronade sits uphill of the pond on the west side of the eastern trail, near the bend toward Timber Run. Keep its final position at the bell, through the night, and into the siege. Start a new campaign with it back at the fen. Three hemp loops along each red oak side are distinct handholds. The forward rim, iron ring over the breech and white winter star come from concept B.
 
-A free-handed elf presses E beside a loop and sees that side tip up. A second elf at any other free loop has one second to join. Otherwise the timber settles back with a thud and a two-elf hint. Once up, anyone can join in stride. E releases one grip. X sets the load down for everyone. A lost grip releases the rest if they cannot support the weight.
+A solo elf can fire the cannon where it stands. Eating a **Bearrito** also lets one elf lift it alone and move it at 0.2 metres per second until the 60-second boost runs out.
+
+For a team lift, a free-handed elf presses E beside a loop and sees that side tip up. A second elf at any other free loop has one second to join. Otherwise the timber settles back with a thud and a two-elf hint. Once up, anyone can join in stride. E releases one grip. X sets the load down for everyone. A lost grip releases the rest if they cannot support the weight.
 
 The camera pulls up to show the group and turns toward the muzzle once on pickup. It rises a little further when looking across the iron so you can see your partner. From then on, only movement pulls the load. Turn toward the target by carrying the cannon in that direction. Lower it to preserve the current heading.
 
@@ -52,7 +54,7 @@ Move to get up, then lift together again. The team gets one spill per crossing. 
 
 With empty hands at the back of a grounded cannon, press **E** to fire along the barrel. At either side **E** always operates a rope. The cooldown starts at ignition and lasts 60 seconds. Carrying does not reset it.
 
-Sweep the fast, shallow ballistic path from the muzzle between ticks, including after a stall. Reuse the powder barrel blast with more lingering smoke. Include crows in creature hits and preserve normal kill attribution, meat and crowns. Knock Santa back along the shot, interrupt his attack, and deal half his maximum HP subject to the usual retreat threshold. Spare elves. Respect reduced motion for camera kick.
+Sweep the fast, shallow ballistic path from the muzzle between ticks, including after a stall. Reuse the powder barrel blast with more lingering smoke. Include crows in creature hits and preserve normal kill attribution, meat and crowns. Knock Santa back along the shot, interrupt his attack, and deal 20% of maximum HP on Easy, 12% on Medium or 4% on Hard, rounded up and subject to the usual retreat threshold. Spare elves. Respect reduced motion for camera kick.
 
 ## Room ownership
 

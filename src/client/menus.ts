@@ -1,4 +1,4 @@
-import { recipeFor, rulesFor } from '../game/tuning.ts'
+import { recipeFor, rulesFor, santaHit } from '../game/tuning.ts'
 import { enemyDamage } from '../game/difficulty.ts'
 import { december, shiftDuration } from '../game/campaign.ts'
 import { graphicsButtons, type GraphicsControl } from '../graphics.ts'
@@ -188,7 +188,7 @@ function orderBook(s: World, p: Elf) {
 }
 function siegeBook(s: World) {
   const rules = rulesFor(s)
-  const damage = enemyDamage(s.difficulty, rules.santaDamage, rules)
+  const damage = enemyDamage(s.difficulty, santaHit(rules, s.dayCrew), rules)
   const warning =
     damage < tune.maxHealth
       ? `Each clean hit from Santa costs ${damage} HP.`

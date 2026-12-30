@@ -202,7 +202,7 @@ try {
   send(crew[0])
   await text('#status', '1 of 6')
   await click('[data-difficulty="hard"]')
-  await text('#difficulty-detail', openingSize(6, 'hard') + ' toys')
+  await text('#difficulty-detail', openingSize(6, 'hard', 12) + ' toys')
   await text('#difficulty-detail', '2 wolves per gate')
   await text('#difficulty-detail', '28% faster and hit 60% harder')
   await text('#note', /^Team difficulty · Hard$/)
@@ -216,7 +216,7 @@ try {
   await shot('difficulty')
   send(crew[0], 'difficulty', 'medium')
   await visible('[data-difficulty="medium"][aria-pressed="true"]')
-  await text('#difficulty-detail', openingSize(6, 'medium') + ' toys')
+  await text('#difficulty-detail', openingSize(6, 'medium', 12) + ' toys')
   await text('#difficulty-detail', 'Wolf at east gate')
   await text('#difficulty-detail', '14% faster and hit 30% harder')
   await click('[data-difficulty="easy"]')
@@ -426,25 +426,26 @@ try {
   await text('#note', 'delivered')
   await text('#lesson', 'Gather 2 wood')
   mark('Guide follows a loose drop and recovery and redirects loose toys at the roots')
-  // The second reminder starts with supplies again. Two people carry one
-  // piece each straight to the mill and collect before the cycle ends.
+  // After a car, guide both carriers through the first train. Each
+  // brings one log to the mill and the second elf adds the starter berry.
   t.change((s, [a, b]) => {
     a.hand = { id: ++s.serial, kind: 'bundle', items: ['wood'] }
-    b.hand = { id: ++s.serial, kind: 'bundle', items: ['wood'] }
+    b.hand = { id: ++s.serial, kind: 'bundle', items: ['wood', 'berry'] }
   })
   await text('#lesson', 'Gather 1 wood')
   t.pose(0, mill.x, mill.z + 1.7)
   t.pose(1, mill.x + 1, mill.z + 1.7)
-  await text('#lesson', 'Queue a car here')
+  await text('#lesson', 'Queue a train here')
   await text('#prompt', 'use your bundle')
   await key('e')
   await text('.stock-label', 'Chest + hands')
   await text('[data-pin="wood"] b', '2')
+  await text('[data-pin="berry"] b', '1')
   assert.equal(t.s.stock.wood, 0)
-  assert.doesNotMatch(await page.innerText('.entry:has([data-queue="car"])'), /Batch needs/)
+  assert.doesNotMatch(await page.innerText('.entry:has([data-queue="train"])'), /Batch needs/)
   await shot('mill-hands')
-  await click('[data-queue="car"]')
-  await until(() => t.s.mill.running?.kind === 'car')
+  await click('[data-queue="train"]')
+  await until(() => t.s.mill.running?.kind === 'train')
   const secondJob = t.s.mill.running
   const carriers = t.crew.slice(0, 2).map((p) => p.id)
   await until(() =>
@@ -460,7 +461,7 @@ try {
   await text('#held', 'Axe')
   t.advance(secondJob.finish - t.s.now - emergenceMs + 25)
   await text('#guide', 'Wood')
-  await text('#prompt', 'Take Wooden car')
+  await text('#prompt', 'Take Train')
   await key('e')
   await until(() => t.crew[0].hand?.id === secondJob.id)
   assert.equal(t.crew[0].pack[0]?.kind, 'axe')
@@ -484,7 +485,7 @@ try {
   // Let the follow camera settle after moving the fixture from table to tree.
   await wait(560)
   await shot('second-delivery')
-  mark('Two bundles feed the mill, an emerging toy stows the axe and the guide stays on')
+  mark('Two bundles supply the train, an emerging toy stows the axe and the guide stays on')
   // No upgrade required to use the day-one workbench. With a tool in
   // hand, even the first product lands on the ground, away from the shelf.
   t.pose(0, bench.x, bench.z + 2)

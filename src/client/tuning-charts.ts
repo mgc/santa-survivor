@@ -16,6 +16,7 @@ import { shotgun } from '../game/shotgun.ts'
 import {
   reinforcements,
   santaStats,
+  santaHit,
   toyFields,
   type Preset,
   type Rules,
@@ -173,20 +174,21 @@ function toys(chart: Chart) {
 
 function upgrades(chart: Chart) {
   const { preview, rules, live, branch } = chart
-  const costs = (r: Rules) => treeCost(r.upgradeCostPercent)
+  const { crew } = chart.scenario
+  const costs = (r: Rules) => treeCost(r.upgradeCostPercent, crew)
   const byBranch = (name: Family) =>
     designIds.filter((k) => designs[k].family === name && designs[k].price)
   const data: Bar[] = branches.map((name) => {
     const ids = byBranch(name)
-    const total = sum(ids.map((k) => upgradePrice(k, rules.upgradeCostPercent)))
+    const total = sum(ids.map((k) => upgradePrice(k, rules.upgradeCostPercent, crew)))
     const paid = sum(
       ids
         .filter((k) => preview.shifts.some((d) => d.upgrades.includes(k)))
-        .map((k) => upgradePrice(k, rules.upgradeCostPercent)),
+        .map((k) => upgradePrice(k, rules.upgradeCostPercent, crew)),
     )
     return {
       label: name,
-      live: sum(ids.map((k) => upgradePrice(k, live.upgradeCostPercent))),
+      live: sum(ids.map((k) => upgradePrice(k, live.upgradeCostPercent, crew))),
       hint: `${name} · ${paid} of ${total} points spent`,
       values: [
         ['car', paid],
@@ -205,7 +207,7 @@ function upgrades(chart: Chart) {
       .map((id) => {
         const name = designs[id].name
         const night = preview.shifts.find((d) => d.upgrades.includes(id))?.day
-        const price = upgradePrice(id, rules.upgradeCostPercent)
+        const price = upgradePrice(id, rules.upgradeCostPercent, crew)
         const label = `${name} · ${price} ${price === 1 ? 'point' : 'points'}${night ? ' · Chosen night ' + night : ''}`
         return `<span title="${label}" aria-label="${label}">${icon(id)} ${price}${night ? ' ✓' : ''}</span>`
       })
@@ -244,12 +246,16 @@ function wildlife(chart: Chart) {
            ['Bear', creature.bear.damage],
            ['Crow', crowDamage],
            ['Minion', creature.minion.damage],
-           ['Santa', rules.santaDamage],
+           ['Santa', santaHit(rules, scenario.crew)],
          ] as const
        )
          .map(([k, n]) => {
            const hit = enemyDamage(scenario.difficulty, n, rules)
-           const old = enemyDamage(scenario.difficulty, k === 'Santa' ? live.santaDamage : n, live)
+           const old = enemyDamage(
+             scenario.difficulty,
+             k === 'Santa' ? santaHit(live, scenario.crew) : n,
+             live,
+           )
            return `<div class="t-stock"><span>${k}</span>${meter(hit, 100, old, hit >= 100 ? 't-over' : '')}<b>${hit} HP</b></div>`
          })
          .join('')}
@@ -289,10 +295,10 @@ function santa(chart: Chart) {
     ['Retreat threshold', fmt(hp.retreat) + ' HP'],
     ['Damage needed', fmt(hp.maxHp - hp.retreat) + ' HP'],
     ['Close shotgun hits', hits],
-    ['Damage per hit', enemyDamage(difficulty, rules.santaDamage, rules) + ' HP'],
+    ['Damage per hit', enemyDamage(difficulty, santaHit(rules, crew), rules) + ' HP'],
   ]
   const waves = [
-    ['At arrival', 2 + rules.extraEnemies],
+    ['At arrival', crew === 1 ? 1 + Math.ceil(rules.extraEnemies / 2) : 2 + rules.extraEnemies],
     ['Reinforcement cap', wave.cap],
     ['First check', '14s'],
     ['Next checks', (wave.interval / 1000).toFixed(1) + 's'],
@@ -358,7 +364,7 @@ export function simulation(
       .map((k) => {
         const a = live.purchases[k],
           b = draft.purchases[k]
-        const cost = (r: Rules) => String(upgradePrice(k, r.upgradeCostPercent))
+        const cost = (r: Rules) => String(upgradePrice(k, r.upgradeCostPercent, scenario.crew))
         return `<div class="t-purchase" data-purchase="${k}">
         <span>${icon(k)} ${designs[k].name}</span>
         <span>${compared(cost(liveRules), cost(rules))}</span>

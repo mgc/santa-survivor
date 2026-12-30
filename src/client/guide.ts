@@ -320,6 +320,13 @@ function nextJob(s: World, p: Elf) {
   const pending = s.orders.filter(
     (o) => needed[o.kind] && o.done < o.qty && s.owned.includes(recipes[o.kind].requires),
   )
+  // With no queue to follow, introduce trains before asking for a run
+  // of identical cars. Count the output and the job already in the mill.
+  if (s.day === 1 && !s.mill.queue.length && needed.car && needed.train) {
+    const cars = pending.find((o) => o.kind === 'car')
+    const trains = pending.find((o) => o.kind === 'train')
+    if (cars && trains && cars.qty - needed.car > trains.qty - needed.train) return 'train'
+  }
   const first =
     s.mill.queue[0]?.kind ?? pending.find((o) => o.day === s.day)?.kind ?? pending[0]?.kind
   if (!first || s.dusk || !recipeFor(s, first).inputs.wisp) return first
@@ -354,10 +361,20 @@ function supply(s: World, p: Elf, kind: Product | 'axe' | 'pickaxe'): Guide {
       return { ...places.mill, tip: 'Stay here to supply the next toy, or unload at the chest.' }
     return { ...places.mill, tip: 'Queue ' + goal + ' here. The mill can use your bundle.' }
   }
-  // Use the yard pile on day one. Once it runs out, show the crew how
-  // to chop an oak and gather the loose logs.
+  // Finishing the starter pile shouldn't send an elf carrying the
+  // first car's wood straight past the chest to make an axe.
+  const openingCut = s.day === 1 && !s.patches.wood
+  if (
+    openingCut &&
+    lacking === 'wood' &&
+    p.hand?.kind === 'bundle' &&
+    p.hand.items.includes('wood')
+  )
+    return { ...places.chest, tip: 'Put your bundle in the shared chest.' }
   const timberRun =
-    lacking === 'wood' && s.owned.includes('axe') && (s.day === 2 || p.hand?.kind === 'axe')
+    lacking === 'wood' &&
+    s.owned.includes('axe') &&
+    (openingCut || s.day === 2 || p.hand?.kind === 'axe')
   const first = lacking ? destination(lacking, s, p, timberRun) : undefined
   // The woodpile does not replenish. Teach the physical tool step too:
   // find an existing tool, or gather what it takes to craft one.

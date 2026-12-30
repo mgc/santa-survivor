@@ -69,8 +69,8 @@ export type Patch = Vec & {
   tool?: 'axe' | 'pickaxe' | 'saw'
 }
 export const patches: Patch[] = [
-  { ...wood, id: 'wood', item: 'wood', starter: true, capacity: 26 },
-  { ...berry, id: 'berry', item: 'berry', starter: true, capacity: 16 },
+  { ...wood, id: 'wood', item: 'wood', starter: true, capacity: 60 },
+  { ...berry, id: 'berry', item: 'berry', starter: true, capacity: 30 },
   { x: -9.8, z: -20, id: 'fallen0', item: 'wood', capacity: 4 },
   { x: -52.7, z: -18.2, id: 'fallen2', item: 'wood', capacity: 8 },
 ]

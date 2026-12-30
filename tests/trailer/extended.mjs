@@ -69,6 +69,33 @@ export function sequence(cut) {
     crop: [1248, 702, 652, 254],
     gain: 4,
   })
+
+  // Keep the trench in view until both miners reach the vein. Cut closer
+  // on the first swing, then stay behind Blue all the way down Split Crown.
+  cut(
+    'stormpick',
+    'deep',
+    -0.8,
+    1.75,
+    'In a snowstorm, Red and Blue push through a drift in boots with their pickaxes',
+    {
+      crop: [1344, 756, 246, 234],
+      gain: 6,
+    },
+  )
+  cut('stormpick', 'pick0', -0.07, 1.92, 'Trade four blows and knock copper loose in the storm', {
+    crop: [1088, 612, 358, 354],
+    gain: 3,
+  })
+  cut(
+    'skiturn',
+    'carve',
+    -2.41,
+    2.43,
+    'Ski from Split Crown. Red jumps and lands, then Blue carves gently to the right',
+    { crop: [1504, 846, 326, 234], gain: 1.5 },
+  )
+
   cut('latebow', 'select', -0.91, 4.2, 'Night 9 · Spend ten team points to unlock the bow', {
     gain: 5,
   })
@@ -84,7 +111,7 @@ export function sequence(cut) {
     crop: [1408, 792, 62, 76],
     gain: 4,
   })
-  cut('workshop', 'gift', -3.43, 5.23, 'Both elves deliver their parcels under the tree', {
+  cut('workshop', 'gift', -3.64, 5.23, 'Both elves deliver their parcels under the tree', {
     gain: 3,
   })
   cut('box', 'last', -0.45, 1.42, 'A fourth robot goes in and the lid snaps shut', {
@@ -166,20 +193,30 @@ export function sequence(cut) {
 }
 
 export function score(start, total) {
-  const lift = start('lift')
+  const downhill = start('push')
   const ice = start('creak')
   const thaw = ice + 1.77
-  const home = start('chute')
-  const flock = start('caw')
-  const quiet = start('sky')
-  const boss = start('looseBlue')
+  // Put the first woodwind flourish on the cut to Split Crown. Leave
+  // the fuse and the blast to the players' own sounds.
+  const skis = start('carve') - 5.65
+  const aim = start('shoot')
+  const workshop = start('chute') - 0.37
+  // Bring Daybreak back as they carry the big box. Its first flourish
+  // follows the diving crows and the second phrase still lands on the hat.
+  const reprise = start('recipe') - 10.52
+  const wolf = start('sprint')
+  const yard = start('sky')
   const end = start('sky', 1)
   return [
-    ['daybreak', 0, 0.78, lift + 1.2, 0.21, 1.72, 15.4],
-    ['blue-hour', lift - 0.58, 23.31, ice - lift + 0.69, 1.18, 1.24, 0],
-    ['dreams', thaw, 45.7 - (home - thaw), home - thaw + 0.58, 1.15, 1.2, 13.2],
-    ['victory', home - 0.37, 0.24, flock - home + 0.68, 0.45, 1.3, -5.2],
-    ['blue-hour', flock - 0.63, 64.56 - (quiet - flock), quiet - flock + 0.74, 0.88, 0.68, 0],
-    ...finale(boss, end, total),
+    ['daybreak', 0, 0.78, downhill - 0.1, 0.21, 1.07, 15.4],
+    ['victory', downhill - 0.19, 3.42, ice - downhill + 0.06, 0.18, 0.68, -6.2],
+    ['dreams', thaw, 34.25, skis - thaw + 0.43, 0.87, 1.05, 12.5],
+    ['daybreak', skis, 0.78, aim - skis + 0.58, 0.28, 0.71, 16.5],
+    ['victory', workshop, 0.24, reprise - workshop + 0.69, 0.45, 0.79, -5.2],
+    ['daybreak', reprise, 0.67, wolf - reprise - 0.14, 0.2, 0.84, 15.4],
+    ['blue-hour', wolf - 0.1, 50.47, yard - wolf + 0.22, 0.1, 0.68, 0],
+    // The first attack in Last Stand is at 0.47 s. Land it on the yard
+    // cut as Blue Hour fades, then stay with the siege through both volleys.
+    ...finale({ start: yard - 0.16, offset: 0.31, rise: 0.15 }, end, total),
   ]
 }

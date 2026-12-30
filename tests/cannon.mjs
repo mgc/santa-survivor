@@ -410,7 +410,7 @@ try {
   await shots(crew, 'impact')
   await agree(crew, (a) => boss(a).hp < hp, 2000, 'Santa damaged')
   report.santa.after = boss(red).hp
-  assert.equal(report.santa.after, hp - Math.ceil(hp / 2))
+  assert.equal(report.santa.after, hp - Math.ceil(hp * 0.2))
   assert.equal(report.santa.guards, 2)
   assert.ok(crew.every((a) => a.s.enemies.every((e) => e.kind !== 'minion' || !e.hp)))
   const round = red.s.cannon.shot
@@ -439,7 +439,7 @@ try {
   assert.deepEqual(d.errors, [])
   await save('cannon', report)
   await d.finishVideo()
-  console.log('✓ Muzzle, hit, smoke, half-health Santa, 60s reload and crew sounds', report.santa)
+  console.log('✓ Muzzle, hit, smoke, Santa hit, 60s reload and crew sounds', report.santa)
 } catch (error) {
   console.error(error)
   await d.debug().catch(() => {})

@@ -77,8 +77,8 @@ export function shortage(stock: Stock, cost: Cost, qty = 1) {
 function covers(stock: Stock, cost: Cost, qty = 1) {
   return ingredientIds.every((k) => stock[k] >= (cost[k] ?? 0) * qty)
 }
-export function cycle(s: World, kind: Product) {
-  return recipeFor(s, kind).duration * (s.owned.includes('swiftMill') ? 0.75 : 1)
+export function cycle(s: World, kind: Product, swift = s.owned.includes('swiftMill')) {
+  return recipeFor(s, kind).duration * (swift ? 0.75 : 1)
 }
 export function hopper(s: World) {
   return tune.hopper * (s.owned.includes('bigChute') ? 2 : 1)

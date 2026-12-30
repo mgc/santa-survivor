@@ -125,6 +125,24 @@ try {
     }
     const preview = await red.page.innerText('#tomorrow')
     assert(!/NaN|undefined/.test(preview))
+    if (day === 11) {
+      // Both advanced designs are owned. The crew can still invest in
+      // the mill or prepare to fight, and either player can reconsider.
+      const mill = '#planning [data-select="swiftMill"]'
+      await see(mill, 'Swift mill')
+      await see('#planning [data-select="cane"]', 'candy cane')
+      assert.doesNotMatch(await red.page.innerText(mill), /−/)
+      const bank = red.s.bank
+      await red.page.click(mill)
+      await red.page.click('[data-buy="swiftMill"]')
+      await everyone((a) => a.s.chosen.swiftMill)
+      await see('#planning [data-select="bag"]', 'Gift bag')
+      assert.equal(await blue.page.innerText('#tomorrow'), preview)
+      await blue.page.click('[data-node="swiftMill"]')
+      await blue.page.click('[data-undo="swiftMill"]')
+      await everyone((a) => !a.s.chosen.swiftMill && a.s.bank === bank)
+      await see(mill, 'Swift mill')
+    }
     await Promise.all(d.crew.map((a) => a.page.click('[data-ready]')))
   }
   await phase(d.crew, 'vacation')

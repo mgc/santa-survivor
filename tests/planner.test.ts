@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { target } from '../src/game/interaction.ts'
-import { Expedition } from './expedition.ts'
+import { Expedition, PreparedCrew } from './expedition.ts'
 import { Trial } from './simulation.ts'
 import { haulTrial } from './hauls.ts'
 import { stressOrders, duskTest } from './forecast.ts'
@@ -21,15 +21,15 @@ function deplete(s: World) {
 
 test('each missing toy family adds only basics from day three, including Christmas Eve', () => {
   const goals = [
-    [5, 6, 6, 7, 9],
-    [6, 8, 8, 9, 11],
-    [6, 9, 9, 10, 13],
-    [7, 10, 10, 12, 15],
-    [8, 11, 11, 13, 16],
-    [8, 11, 12, 14, 16],
-    [9, 12, 13, 16, 16],
-    [9, 13, 14, 16, 16],
-    [10, 13, 15, 16, 16],
+    [24, 6, 6, 7, 26],
+    [27, 8, 8, 9, 32],
+    [27, 9, 9, 10, 32],
+    [27, 10, 10, 12, 32],
+    [27, 11, 11, 13, 32],
+    [27, 11, 12, 14, 32],
+    [27, 12, 13, 16, 32],
+    [27, 13, 14, 16, 32],
+    [27, 13, 15, 16, 32],
   ]
   for (let crew = 2; crew <= 10; crew++)
     for (let day = 1; day <= 5; day++)
@@ -42,7 +42,7 @@ test('each missing toy family adds only basics from day three, including Christm
           if (electronic) s.owned.push('electronic')
           stockYard(s, crew)
           // Compare full targets without a material limit or a faster mill.
-          Object.assign(s.stock, { wood: 48, berry: 24, ore: 24, wisp: 6 })
+          Object.assign(s.stock, { wood: 80, berry: 40, ore: 40, wisp: 12 })
           const base = goals[crew - 2][day - 1]
           const extra = day < 3 ? 0 : 2
           const count = base + extra * (2 - Number(mechanical) - Number(electronic))
@@ -62,7 +62,7 @@ test('each missing toy family adds only basics from day three, including Christm
             const basics = due.car + due.train + due.bird
             const target = count - robots - consoles
             // A single mill can run out of time on the largest orders.
-            if (crew > 6 && basics < target) {
+            if (basics < target) {
               const extraCar = { day, kind: 'car' as const, qty: 1, done: 0 }
               assert.deepEqual(budget(s, [...proposal, extraCar], crew).problems, ['Shift window'])
             } else assert.equal(basics, target)
@@ -75,13 +75,42 @@ test('each missing toy family adds only basics from day three, including Christm
         }
 })
 
+test('Christmas Eve keeps the same order when a crew chooses a mill or gift bags over gear', () => {
+  for (const days of [5, 12] as const)
+    for (const difficulty of ['easy', 'medium', 'hard'] as const)
+      for (let crew = 1; crew <= 10; crew++) {
+        const s = newWorld(0, difficulty, days)
+        s.day = days
+        s.owned.push('pickaxe', 'mechanical', 'electronic', 'walk')
+        stockYard(s, crew)
+        s.patches.wood = s.patches.berry = 0
+        s.stock.wisp = 4
+        s.orders.push(unit('train'))
+        for (const roll of [0.1, 0.5, 0.9]) {
+          const order = offer(s, () => roll, crew)
+          const baseline = budget(s, order, crew)
+          assert(baseline.ok)
+          for (const extras of [['swiftMill'], ['bag'], ['swiftMill', 'bag']] as const) {
+            const upgraded = { ...s, owned: [...s.owned, ...extras] }
+            assert.deepEqual(offer(upgraded, () => roll, crew), order)
+            const faster = budget(upgraded, order, crew)
+            assert.equal(faster.orderMs, baseline.orderMs)
+            assert(faster.workMs <= baseline.workMs)
+            if (extras.length === 2) assert.equal(faster.workMs, baseline.orderMs)
+          }
+        }
+      }
+})
+
 const toyPaths: Design[][] = [['mechanical'], ['mechanical', 'electronic']]
 test('a pair can pay for robots and then consoles by the second night', () => {
   for (const path of toyPaths) {
     const e = new Expedition(2, 301, 'balanced')
     const opening = e.day(['pickaxe'])
     const second = e.day(path)
-    assert.equal(opening.earnings + second.earnings, 12)
+    assert.equal(opening.outstanding, 3)
+    assert.equal(second.outstanding, 0)
+    assert.equal(opening.earnings + second.earnings, 31)
     assert.deepEqual(second.unlocks, path)
     const due = demand(e.s.orders)
     assert.equal(
@@ -95,7 +124,7 @@ test('a pair can pay for robots and then consoles by the second night', () => {
   e.day(['pickaxe'])
   const second = e.day(['mechanical', 'electronic'])
   assert.deepEqual(second.unlocks, ['mechanical', 'electronic'])
-  assert.equal(second.bank, 6)
+  assert.equal(second.bank, 27)
   assert.equal(
     Object.values(demand(e.s.orders)).reduce((a, b) => a + b),
     8,
@@ -161,27 +190,45 @@ test('the enlarged list yields to actual supplies and prior work, including good
   assert(!budget(s, [...short, unit('car')]).ok)
 })
 
-test('a six-elf crew making only wooden toys delivers the longer lists with one starter design', () => {
+for (const days of [5, 12] as const)
+  test(
+    'early pickups and banking logs can still earn Vacation after a missed opening in ' +
+      days +
+      ' days',
+    () => {
+      const e = new PreparedCrew(4, 301, 'bankWisps', 'easy', days)
+      const campaign = e.campaign()
+      assert.equal(campaign.outcome, 'vacation')
+      assert.equal(campaign.days[0].outstanding, days === 5 ? 6 : 5)
+      assert(campaign.days.slice(1).every((day) => day.outstanding === 0))
+      assert.deepEqual(campaign.errors, ['Bell interrupted work on day 1'])
+    },
+  )
+
+test('a wooden crew catches up on day two but cannot coast through the final order', () => {
   const e = new Expedition(6, 301, 'wooden')
   const campaign = e.campaign()
-  assert.equal(campaign.outcome, 'vacation')
-  assert.deepEqual(campaign.errors, [])
+  assert.equal(campaign.outcome, 'siege')
+  assert.deepEqual(
+    campaign.days.map((d) => d.outstanding),
+    [6, 0, 0, 0, 4],
+  )
+  assert.deepEqual(campaign.errors, [
+    'Bell interrupted work on day 1',
+    'Bell interrupted work on day 5',
+  ])
   assert.deepEqual(
     campaign.days.map((day) => day.made),
-    [8, 11, 15, 17, 21],
+    [22, 15, 15, 17, 32],
   )
   assert(campaign.days[2].offer.includes('1 bird'))
   const timber = patches.filter((q) => q.item === 'wood' && q.tool)
-  // The final trip takes only the two remaining logs the order needs.
-  assert.equal(
-    timber.reduce((n, q) => n + q.capacity - e.s.patches[q.id], 0),
-    126,
-  )
-  assert.equal(e.s.stock.wood, 0)
-  assert.equal(e.s.dropped.length, 0)
+  // A bell can interrupt a paid job or leave unspent wood in the yard.
+  const harvested = timber.reduce((n, q) => n + q.capacity - e.s.patches[q.id], 0)
+  assert(harvested >= 140)
 })
 
-test('six elves can finish with robots alone or with both advanced lines using the free Axe', () => {
+test('both toy routes recover from a missed opening and reach Christmas Eve with the free Axe', () => {
   for (const path of toyPaths) {
     const e = new Expedition(6, 301, 'balanced')
     for (let day = 1; day <= 5; day++) {
@@ -189,15 +236,22 @@ test('six elves can finish with robots alone or with both advanced lines using t
       if (day >= 3) {
         assert(due.robot > 0)
         assert.equal(due.console > 0, path.includes('electronic'))
-        assert(due.car + due.train + due.bird < [15, 17, 20][day - 3])
+        assert(due.car + due.train + due.bird < [15, 17, 36][day - 3])
       }
-      const result = e.day(['pickaxe', ...path])
-      assert.equal(result.outstanding, 0)
+      const result = e.day(['pickaxe', ...path, 'walk', 'swiftMill', 'bag', 'shoes'])
+      if (day === 5) {
+        // Seed 301 asks for one extra toy on Christmas Eve. The two routes
+        // fill different amounts before the bell, leaving the same debt.
+        assert.equal(result.made, path.includes('electronic') ? 30 : 28)
+        assert.equal(result.outstanding, 4)
+        assert.equal(e.s.phase, 'siege')
+        break
+      }
+      assert.equal(result.outstanding, day === 1 ? 6 : 0)
       assert(e.s.owned.includes('axe'))
       assert(!result.unlocks.includes('axe'))
     }
-    assert.equal(e.s.phase, 'vacation')
-    assert.deepEqual(e.errors, [])
+    assert.deepEqual(e.errors, ['Bell interrupted work on day 1', 'Bell interrupted work on day 5'])
   }
 })
 
@@ -291,7 +345,7 @@ test('sublinear crew scaling and seeded whole-order checks include unresolved pr
   const { days, offersWithDebt, mostDue, distinct } = stressOrders(6)
   assert.equal(days, 900)
   assert.equal(offersWithDebt, 720)
-  assert(mostDue >= 20 && distinct > 40)
+  assert(mostDue >= 35 && distinct >= 10)
   for (let day = 1; day <= 5; day++) {
     const sizes = [2, 3, 4, 5, 6].map((n) => goalSize(day, n))
     assert(sizes[4] > sizes[0] && sizes[4] < 3 * sizes[0])

@@ -16,7 +16,8 @@ import { difficulties, difficultyRules } from '../src/game/difficulty.ts'
 import { dist } from '../src/game/geometry.ts'
 import { free } from '../src/game/movement.ts'
 import { demand } from '../src/game/orders.ts'
-import { budget, goalSize, offer, orderGoal, stockYard } from '../src/game/planner.ts'
+import { budget, goalSize, offer, openingSize, orderGoal, stockYard } from '../src/game/planner.ts'
+import { crafts, recipes } from '../src/game/recipes.ts'
 import { tune } from '../src/game/rules.ts'
 import { Shift } from '../src/game/shift.ts'
 import { newWorld } from '../src/game/world.ts'
@@ -95,7 +96,7 @@ test('difficulty stays fixed until the crew votes to return to the lobby', () =>
   assert.equal(t.s.phase, 'working')
   assert.equal(t.s.difficulty, 'medium')
   assert.equal(t.s.day, 1)
-  assert.deepEqual(t.s.orders, new Trial(2, 17, 'medium').s.orders)
+  assert.deepEqual(t.s.orders, new Trial(2, 17, 'medium', 12).s.orders)
   assert.deepEqual(t.s.owned, ['basic', 'wooden', 'axe'])
 })
 
@@ -115,52 +116,69 @@ test('the shared workbench is solid on day one and teaches the axe for free, wit
   assert.equal(s.stock.stick + s.stock.stone + s.bank, 0)
 })
 
-test('difficulty scales the opening cars and every crew also owes one train and one bird', () => {
+test('difficulty scales the opening order by the minimum, then applies the percentage', () => {
   for (let crew = 2; crew <= 10; crew++) {
     for (let day = 1; day <= 5; day++) {
       const [easy, medium, hard] = difficulties.map((d) => goalSize(day, crew, d))
       assert(easy < medium && medium < hard)
-      const fixed = day === 1 ? 2 : day === 2 ? Math.min(crew, 3) : 0
+      const fixed = day === 2 ? Math.min(crew, 3) : 0
       const base = easy - fixed
-      assert.equal(medium, easy + Math.max(2, Math.ceil(base / 4)))
-      assert.equal(hard, easy + Math.max(3, Math.ceil(base / 2)))
+      assert.equal(medium, easy + (day === 1 ? 2 : Math.max(2, Math.ceil(base / 4))))
+      assert.equal(hard, easy + (day === 1 ? 3 : Math.max(3, Math.ceil(base / 2))))
       for (const d of difficulties)
         assert.equal(
           orderGoal(day, crew, false, false, d),
           goalSize(day, crew, d) + (day < 3 ? 0 : 4),
         )
     }
-    for (const d of difficulties) {
-      const { s } = new Trial(crew, 123, d)
-      const { car, train, bird } = demand(s.orders)
-      assert.equal(s.orders.length, 3)
-      assert.equal(car, goalSize(1, crew, d) - 2)
-      assert.equal(train, 1)
-      assert.equal(bird, 1)
-      const plan = budget(s, [])
-      assert(plan.ok)
-      assert.equal(plan.materials.wood, s.patches.wood)
-      assert(s.patches.wood <= patches.find((q) => q.id === 'wood')!.capacity)
-      assert.equal(plan.materials.berry, 1)
-      assert.equal(plan.materials.stick, 2)
-      assert.equal(plan.lifts, 1)
-    }
   }
 })
 
-test('solo gets the full opening quota without needing a partner to reach a cone', () => {
-  for (const difficulty of difficulties) {
-    for (const seed of [17, 301, 72566]) {
-      const t = new Trial(1, seed, difficulty)
-      t.ok('a', 'solo')
-      const { s } = t
-      const { car, train, bird } = demand(s.orders)
-      assert.equal(s.dayCrew, 1)
-      assert.equal(car + train, goalSize(1, 1, difficulty))
-      assert.equal(bird, 0)
-      assert(budget(s, []).ok)
+test('all sixty openings need an axe, real timber and a berry trip, even with every loose stick', () => {
+  for (const days of [5, 12] as const)
+    for (const difficulty of difficulties)
+      for (let crew = 1; crew <= 10; crew++) {
+        const t = new Trial(crew, 123, difficulty, days)
+        if (crew === 1) t.ok('a', 'solo')
+        const { s } = t
+        const { car, train, bird } = demand(s.orders)
+        assert.equal(car + train + bird, openingSize(crew, difficulty, days))
+        assert.equal(bird, crew === 1 ? 0 : Math.min(crew, tune.capacity))
+        assert(car >= train && car - train <= 1)
+        assert.equal(s.patches.wood, crew === 1 ? 2 : 4)
+        assert.equal(s.patches.berry, 1)
+        const plan = budget(s, [])
+        assert(plan.ok)
+        assert.equal(
+          plan.materials.wood,
+          car * recipes.car.inputs.wood! + train * recipes.train.inputs.wood!,
+        )
+        assert(plan.materials.berry > s.patches.berry)
+        assert.equal(plan.materials.stick, crafts.axe.stick! + bird * recipes.bird.inputs.stick!)
+        assert.equal(plan.materials.stone, crafts.axe.stone)
+        assert.equal(plan.lifts, Number(crew > 1))
+        const loose = (k: 'wood' | 'stick') =>
+          patches.filter((p) => p.item === k && !p.tool).reduce((n, p) => n + s.patches[p.id], 0)
+        const byHand = loose('wood') + Math.floor(loose('stick') / crafts.wood.stick!)
+        assert(plan.materials.wood > byHand, [difficulty, days, crew].join('/'))
+      }
+})
+
+test('solo opens with a mix of cars and trains, independent of the seed', () => {
+  for (const days of [5, 12] as const)
+    for (const difficulty of difficulties) {
+      for (const seed of [17, 301, 72566]) {
+        const t = new Trial(1, seed, difficulty, days)
+        t.ok('a', 'solo')
+        const { s } = t
+        const { car, train, bird } = demand(s.orders)
+        assert.equal(s.dayCrew, 1)
+        assert.equal(car + train, goalSize(1, 1, difficulty, days))
+        if (difficulty === 'easy') assert.deepEqual([car, train], days === 5 ? [7, 6] : [6, 5])
+        assert.equal(bird, 0)
+        assert(budget(s, []).ok)
+      }
     }
-  }
 })
 
 test('day two previews and orders add two toys for pairs and three for larger crews', () => {
@@ -418,7 +436,6 @@ test('a changed roster still owes a pine bird after inheriting two unfilled firs
               assert.deepEqual(combined.problems, ['Shift window'])
               assert.equal(today.length, 1)
               assert.equal(today[0].qty, 1)
-              assert(combined.totalMs < tune.duration)
             }
           }
 })

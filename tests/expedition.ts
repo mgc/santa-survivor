@@ -38,7 +38,7 @@ import {
 } from '../src/game/items.ts'
 import { crafts, recipes } from '../src/game/recipes.ts'
 import { flightTime } from '../src/game/drops.ts'
-import { foldTime } from '../src/game/machine.ts'
+import { emerging, foldTime } from '../src/game/machine.ts'
 import { match, unmade, wispNeed } from '../src/game/orders.ts'
 import { remaining, target, toolSite } from '../src/game/interaction.ts'
 import { dodgeDelay, dodging, mittenDelay } from '../src/game/duel.ts'
@@ -403,7 +403,14 @@ export class Expedition {
     const p = this.s.players[id]
     if (site.tool) {
       for (let i = 0; i < units; i++) {
-        while (this.s.now - p.chopAt < tune.chopDelay) yield
+        // Finish dodging before aiming. A hit can leave the logger down
+        // or move the cut point by several metres during a wolf attack.
+        while (
+          p.hp &&
+          (this.s.now - p.chopAt < tune.chopDelay || dodging(p, this.s.now) || p.impactAt)
+        )
+          yield
+        if (!p.hp || p.hand?.kind !== site.tool) return
         const tree = this.s.timber[site.id]
         if (tree && !tree.fall) {
           // Work from the side of the hinge, beside the first piece.
@@ -414,19 +421,27 @@ export class Expedition {
             .filter((q) => free(q, 0.42, this.s) && clear(q, site, site.id, this.s))
             .sort((a, b) => dist(a, piece) - dist(b, piece))[0]
           assert(spot)
+          // A wolf in the path of a swing blocks a named timber strike.
+          // Step back into place after a dodge and retry the same notch.
           yield* this.go(id, spot, site, 0.22)
-          yield* this.press(id, 'click', { choice: site.id }, site)
+          while (!tree.fall) {
+            if (!p.hp || p.hand?.kind !== site.tool) return
+            if (dist(p, spot) > 0.6) yield* this.go(id, spot, site, 0.22)
+            yield* this.press(id, 'click', { choice: site.id }, site)
+          }
+          if (!p.hp) return
           const fall = this.s.timber[site.id].fall!
-          assert(fall)
           while (!fall.settled) yield
           if (dist(p, fall.rest) > tune.reach.patch - 0.15) yield* this.patch(id, site)
         }
+        if (!p.hp || p.hand?.kind !== site.tool) return
         const before = remaining(this.s, site)
         const point = timberTarget(this.s, site, p)!
         // Dodging a bite can carry a miner out of reach between swings.
         if (dist(p, point) > tune.reach.patch) yield* this.go(id, point, point, 1.48)
         // A small tree can hide the end of a log. Check the same prompt
         // as the player and step to the exposed side before swinging.
+        if (!p.hp || p.hand?.kind !== site.tool) return
         const pointAt = timberTarget(this.s, site, p)!
         const facing = { ...p, yaw: bearing(p, pointAt) }
         if (tree?.fall && toolSite(facing, target(facing, this.s)) !== site.id) {
@@ -434,6 +449,7 @@ export class Expedition {
           yield* this.go(id, spot, pointAt, 0.21)
         }
         yield* this.press(id, 'click', { choice: site.id }, timberTarget(this.s, site, p))
+        if (!p.hp) return
         assert.equal(this.s.patches[site.id], before - 1, site.id + ' swing')
       }
       while (this.s.now - p.chopAt < tune.flight) yield
@@ -522,9 +538,17 @@ export class Expedition {
         }
       }
       yield* this.patch(id, q)
+      // A rescue on the trail can leave the miner alive but empty-handed.
+      if (!p.hp || (q.tool && p.hand?.kind !== q.tool)) {
+        this.gathering.delete(q.id)
+        return requested - n
+      }
       const units = Math.min(n, tune.capacity, remaining(this.s, q))
       yield* this.takeLoad(id, q, units)
       this.gathering.delete(q.id)
+      // A downed hauler drops their load. Let the others keep working
+      // and count only the bundles that actually reached the chest.
+      if (!p.hp) return requested - n
       if (p.hand?.kind !== 'bundle')
         throw Error(
           'Expected bundle near ' + q.id + ' but got ' + JSON.stringify([p, target(p, this.s)]),
@@ -604,10 +628,13 @@ export class Expedition {
     }
   }
   *build(id: string, k: Gear): Script {
-    for (const i of ingredientIds) {
-      const missing = (crafts[k][i] ?? 0) - this.s.stock[i]
-      if (missing > 0)
-        yield* this.gather(id, i, missing, i === 'wood' && this.s.owned.includes('axe'))
+    // A queued bird can take the second woodcutter's sticks as soon as
+    // they reach the chest. Recheck the whole recipe after each haul.
+    while (true) {
+      const i = ingredientIds.find((i) => (crafts[k][i] ?? 0) > this.s.stock[i])
+      if (!i) break
+      const missing = crafts[k][i]! - this.s.stock[i]
+      yield* this.gather(id, i, missing, i === 'wood' && this.s.owned.includes('axe'))
     }
     yield* this.station(id, bench)
     yield* this.press(id, 'craft', { choice: k }, bench)
@@ -743,7 +770,6 @@ export class Expedition {
     for (const k of productIds)
       for (const a of ingredientIds) stock[a] += jobs[k] * (recipes[k].inputs[a] ?? 0)
     const s = this.s
-    const logging = s.day > 1
     const extra = this.t.ids[2]
     const tasks: Generator<void, unknown, void>[] = []
     // The third elf can split a large timber-only run when nobody
@@ -755,11 +781,7 @@ export class Expedition {
       s.days === 12 ? wood >= 12 && wood + ore > 16 : wood > 20 && wood + ore > 28
     const picker = this.t.ids[5]
     // Craft a second axe before allocating sticks to birds and radios.
-    if (
-      partner &&
-      logging &&
-      splitLoad(stock.wood - s.stock.wood, Math.max(0, stock.ore - s.stock.ore))
-    )
+    if (partner && splitLoad(stock.wood - s.stock.wood, Math.max(0, stock.ore - s.stock.ore)))
       yield* this.tool(partner, 'axe')
     // Reserve every trip before the first queued job can use its inputs.
     for (const item of ingredientIds) stock[item] = Math.max(0, stock[item] - s.stock[item])
@@ -792,15 +814,15 @@ export class Expedition {
     if (extra) {
       // Split long logging trips between opposite trail ends. Leave enough
       // daylight for the miner to return before the evening pack arrives.
-      if (partner && splitLoad(stock.wood, stock.ore) && logging) {
+      if (partner && splitLoad(stock.wood, stock.ore)) {
         // A partial load still costs a round trip through the snow. Count
         // mining trips for every recipe when sharing the logging runs.
         const trips = Math.ceil(stock.wood / tune.capacity) + Math.ceil(stock.ore / tune.capacity)
         const amount = Math.min(stock.wood, Math.floor(trips / 2) * tune.capacity)
         stock.wood -= amount
-        tasks.push(this.gather(partner, 'wood', amount, true, true))
+        tasks.push(this.gather(partner, 'wood', amount, true, s.day > 1))
         if (partner === extra) {
-          yield* this.together(this.haul(stock, logging), ...tasks)
+          yield* this.together(this.haul(stock), ...tasks)
           if (wisps) yield* this.wisps(extra, wisps)
           return
         }
@@ -811,13 +833,9 @@ export class Expedition {
       // brings back ore. Both jobs can finish well before the wisp trip.
       const sticks = jobs.walkieTalkie ? stock.stick : 0
       stock.stick -= sticks
-      yield* this.together(
-        this.haul(stock, logging),
-        this.assist(extra, fruit, sticks, wisps),
-        ...tasks,
-      )
+      yield* this.together(this.haul(stock), this.assist(extra, fruit, sticks, wisps), ...tasks)
     } else {
-      yield* this.haul(stock, logging)
+      yield* this.haul(stock)
       if (wisps) yield* this.wisps('a', wisps)
     }
   }
@@ -826,10 +844,10 @@ export class Expedition {
     if (sticks) yield* this.gather(id, 'stick', sticks)
     if (wisps) yield* this.wisps(id, wisps)
   }
-  *haul(need: Stock, logging: boolean): Script {
+  *haul(need: Stock): Script {
     // A car batch keeps the mill busy during a first berry or ore run.
-    if (logging && need.wood > 8 && (need.berry || need.ore)) {
-      yield* this.gather('a', 'wood', 8, true)
+    if (need.wood > 8 && (need.berry || need.ore)) {
+      yield* this.gather('a', 'wood', 8, this.s.day > 1)
       need.wood -= 8
       for (const item of ['berry', 'ore'] as const) {
         if (!need[item]) continue
@@ -844,7 +862,7 @@ export class Expedition {
     for (const item of ingredientIds) {
       const count = need[item]
       if (item === 'wisp' || item === 'cone' || !count) continue
-      yield* this.gather('a', item, count, item === 'wood' && logging)
+      yield* this.gather('a', item, count, item === 'wood' && this.s.day > 1)
     }
   }
   *useMat(mat: Vec): Script {
@@ -911,6 +929,9 @@ export class Expedition {
     if (recipes[toy.kind].inputs.wisp && s.dusk)
       this.duskDelivery = seconds(s.now - (s.deadline - duskDuration(s.days)))
   }
+  protected canCollect() {
+    return this.s.mill.output.length > 0
+  }
   *production(jobs: Plan, surplus?: 'store' | 'deliver'): Script {
     const { b } = this.t,
       s = this.s
@@ -926,7 +947,7 @@ export class Expedition {
           pending[k] -= qty
           room -= qty
         }
-      while (!s.mill.output.length || !b.hp) {
+      while (!this.canCollect() || !b.hp) {
         if (s.difficulty === 'hard') {
           if (s.now > s.deadline - duskDuration(s.days) - 5000) this.guards.add('b')
           yield
@@ -950,9 +971,22 @@ export class Expedition {
         yield* this.go('b', { x: mill.x + dx, z: mill.z + 0.86 }, mill)
       }
       if (!this.madeAt) this.madeAt = seconds(s.now - s.started)
+      const serial = (s.mill.output[0] ?? emerging(s))!.id
+      while (!b.hp) yield
       yield* this.press('b', 'e', {}, mill)
+      // A bite during pickup can drop the toy or leave it in the chute.
+      // After a revive find that exact parcel before starting a new job.
+      if (!b.hp) {
+        while (!b.hp) yield
+        const drop = s.dropped.find((d) => d.item.id === serial)
+        if (drop) yield* this.recover(drop.item)
+        else if (!b.hand) {
+          yield* this.station('b', mill)
+          yield* this.press('b', 'e', {}, mill)
+        }
+      }
       const toy = b.hand
-      assert(isToy(toy))
+      assert(isToy(toy) && toy.id === serial)
       const extra = !match(s, toy.kind)
       if (extra && !surplus) throw Error('Unexpected extra')
       if (extra && surplus === 'store') {
@@ -967,6 +1001,12 @@ export class Expedition {
   // Even a parcel knocked loose before the bell counts against unmade.
   *finishOvernight(): Script {
     const { s, b } = this.t
+    // Cancel only unstarted units before rebuilding the queue from debt.
+    // Otherwise an old job can consume sticks earmarked for the first axe.
+    if (s.mill.queue.length) {
+      yield* this.station('b', mill)
+      while (s.mill.queue.length) yield* this.press('b', 'cancel', { id: s.mill.queue[0].id }, mill)
+    }
     if (isToy(b.hand)) yield* this.deliver(b.hand)
     if (s.fold) yield* this.deliver(s.fold.toy)
     if (s.tying) yield* this.deliver(s.tying.toy)
@@ -985,13 +1025,11 @@ export class Expedition {
   }
   prepare(jobs: Plan) {
     const s = this.s
-    if (
-      s.fold ||
-      s.tying ||
-      (s.days === 12 && s.orders.some((o) => o.day < s.day && o.done < o.qty))
-    )
+    if (s.fold || s.tying || s.orders.some((o) => o.day < s.day && o.done < o.qty)) {
       this.run(this.finishOvernight())
-    if (s.day > 1) this.run(this.tool('a', 'axe'))
+      Object.assign(jobs, unmade(s, workForToday(s)))
+    }
+    this.run(this.tool('a', 'axe'))
     if (s.owned.includes('shoes') && !this.t.a.footwear) this.run(this.snowshoes())
     if (s.owned.includes('pickaxe') && (jobs.robot || jobs.console || jobs.walkieTalkie))
       this.run(this.tool('a', 'pickaxe'))
@@ -1094,10 +1132,10 @@ export class Expedition {
       remainingDesigns: before - picked.length,
     }
   }
-  campaign() {
+  campaign(shifts: number = this.s.days) {
     const days: ReturnType<Expedition['day']>[] = []
     try {
-      while (days.length < this.s.days) days.push(this.day())
+      while (days.length < shifts) days.push(this.day())
     } catch (error) {
       if (!(error instanceof CrewDefeated)) throw error
     }
@@ -1112,5 +1150,19 @@ export class Expedition {
       spent: this.spent,
       errors: this.errors,
     }
+  }
+}
+
+// A second pilot collects at the start of emergence and invests spare
+// daylight in two extra loads of logs before the final shift.
+export class PreparedCrew extends Expedition {
+  protected canCollect() {
+    return super.canCollect() || !!emerging(this.s)
+  }
+  waitForBell() {
+    const { s } = this
+    if (s.day >= 2 && s.day < s.days && s.deadline - s.now > 74_000)
+      this.run(this.gather('a', 'wood', 8, true))
+    super.waitForBell()
   }
 }

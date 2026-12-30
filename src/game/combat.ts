@@ -2,14 +2,24 @@ import { doorstep, entry, indoors } from './interior.ts'
 import { crowPosition } from './crow-flight.ts'
 import { defense } from './duel.ts'
 import { bearing, dist, forward, type Vec } from './geometry.ts'
-import { bodyRadius, clearShot, cutElf, hurt, strike, flash, ignite, vulnerable } from './damage.ts'
+import {
+  bodyRadius,
+  clearShot,
+  cutElf,
+  hurt,
+  strike,
+  flash,
+  ignite,
+  santaPracticeGoal,
+  vulnerable,
+} from './damage.ts'
 import { dismount } from './hauling.ts'
 import { barrierGap, clear, crossesBarrier, free, isBarrier, resolve } from './movement.ts'
 import { Pursuit } from './navigation.ts'
 import { accelerate, ice, onIce, type Velocity } from './ice.ts'
 import { hearsRecorder, pin, recorderLure, trapped, type Elf } from './player.ts'
 import { tune } from './rules.ts'
-import { reinforcements, rulesFor, santaStats } from './tuning.ts'
+import { reinforcements, rulesFor, santaHit, santaStats } from './tuning.ts'
 import { enemyDamage, gatePackSize } from './difficulty.ts'
 import { deck, east, inSquare, lane, spawn, west } from './yard.ts'
 import { online, type World, type Enemy, type EnemyKind, type Defense } from './world.ts'
@@ -83,7 +93,10 @@ export function spawnEnemy(s: World, kind: EnemyKind, pos: Vec, delay = 1700) {
     spot.x = pos.x + f.x * r
     spot.z = pos.z + f.z * r
   }
-  const maxHp = kind === 'santa' ? santaStats(rulesFor(s), crewSize(s)).maxHp : creature[kind].hp
+  const maxHp =
+    kind === 'santa'
+      ? Math.max(s.drill ? santaPracticeGoal : 0, santaStats(rulesFor(s), crewSize(s)).maxHp)
+      : creature[kind].hp
   const e: Enemy = {
     ...spot,
     id: ++s.serial,
@@ -179,12 +192,14 @@ export function arrive(s: World) {
   spawnEnemy(s, 'santa', { x: lane.x, z: -18.6 }, 2600)
   s.retreat = santaStats(rulesFor(s), crewSize(s)).retreat
   spawnEnemy(s, 'minion', east, 1550)
-  spawnEnemy(s, 'minion', west, 1950)
+  // A lone elf cannot revive. Send one guard from each pair.
+  const solo = crewSize(s) === 1
+  if (!solo) spawnEnemy(s, 'minion', west, 1950)
   const { extraEnemies } = rulesFor(s)
   if (extraEnemies >= 1) spawnEnemy(s, 'minion', { x: -10.6, z: -19.8 }, 3500)
-  if (extraEnemies >= 2) spawnEnemy(s, 'minion', { x: -2.1, z: -20.4 }, 4300)
+  if (!solo && extraEnemies >= 2) spawnEnemy(s, 'minion', { x: -2.1, z: -20.4 }, 4300)
   if (extraEnemies >= 3) spawnEnemy(s, 'minion', { x: east.x + 3, z: east.z }, 6800)
-  if (extraEnemies >= 4) spawnEnemy(s, 'minion', { x: west.x - 3, z: west.z }, 7900)
+  if (!solo && extraEnemies >= 4) spawnEnemy(s, 'minion', { x: west.x - 3, z: west.z }, 7900)
 }
 
 function spring(s: World, v: Defense, elves: Elf[]) {
@@ -242,7 +257,7 @@ function defend(s: World, elves: Elf[]) {
       .sort((a, b) => dist(a, v) - dist(b, v))[0]
     if (!q) continue
     v.fireAt = s.now
-    strike(s, q, 12, v, 0, true)
+    strike(s, q, tune.turretDamage, v, 0, true)
     flash(s, 'turret', q, v)
   }
 }
@@ -299,7 +314,7 @@ function hit(s: World, e: Enemy) {
   const rules = rulesFor(s)
   const damage = enemyDamage(
     s.difficulty,
-    e.kind === 'santa' ? rules.santaDamage : cfg.damage,
+    e.kind === 'santa' ? santaHit(rules, crewSize(s)) : cfg.damage,
     rules,
   )
   let playerHit = false
@@ -479,7 +494,7 @@ export class Battle {
       // standing crew still gets the usual breathing space for rescues.
       const crew = Math.min(crewSize(s), elves.length)
       const count = s.enemies.filter((e) => e.kind === 'minion').length
-      const wave = reinforcements(rules, crew)
+      const wave = reinforcements(rules, crew, crewSize(s))
       if (count < wave.cap) {
         const at = Math.floor((s.now - s.started) / 1000) % 3 === 0 ? west : east
         spawnEnemy(s, 'minion', at)

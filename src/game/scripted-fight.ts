@@ -71,7 +71,7 @@ export function evade(p: Elf, s: World, threat: Enemy, target: Enemy, spacing = 
 // Clocked control script for pacing, not a human estimate. Each actor sees
 // the same strike telegraphs as the HUD. They prioritize revives and nearby
 // minions, spread around Santa, jump his stomp and leave the other marks.
-export function fight(t: FightControls, limit = 750, hold = 0) {
+export function fight(t: FightControls, limit = 750, hold = 0, nextInput = () => 3) {
   const { s } = t
   let revives = 0,
     damageTaken = 0,
@@ -84,6 +84,7 @@ export function fight(t: FightControls, limit = 750, hold = 0) {
   const santa = s.enemies.find((e) => e.kind === 'santa')!
   const shots = new Set<number>()
   const sprung = new Set<string>()
+  let next = Math.ceil((hold * tune.hz) / 3) * 3
   for (let step = 0; step < limit * tune.hz && s.phase === 'siege'; step++) {
     const players = online(s)
     const hp = players.map((p) => p.hp)
@@ -91,7 +92,8 @@ export function fight(t: FightControls, limit = 750, hold = 0) {
       tells[santa.attack ?? 'swing']++
       lastTell = santa.attackAt
     }
-    if (step % 3 === 0 && step >= hold * tune.hz) {
+    if (step >= next) {
+      next += nextInput()
       for (const p of players) {
         // Leave room for an in-progress slap to land, then press Space
         // about a third of a second before the boot hits the snow.
