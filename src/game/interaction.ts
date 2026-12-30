@@ -1,3 +1,4 @@
+import { credit } from './stats.ts'
 import { wispAt } from './wisps.ts'
 import {
   indoors,
@@ -326,6 +327,7 @@ function harvest(s: World, p: Elf, patch: Patch, coordinator: boolean) {
   if (!p.hand) p.hand = { kind: 'bundle', id: ++s.serial, items: [] }
   if (p.hand.kind !== 'bundle') return full
   p.hand.items.push(patch.item)
+  credit(s, p.id, 'resources')
   p.useCue = pickupCue(p.hand)
   s.patches[patch.id]--
 }
@@ -438,6 +440,7 @@ export function updateRevive(p: Elf, s: World) {
   }
   if (s.now - hold.at < tune.reviveHold) return
   p.revive = null
+  credit(s, p.id, 'rescues')
   markUse(p, s.now, null)
   if (hold.trapUntil !== undefined) {
     friend.trap = null
@@ -991,12 +994,17 @@ export function use(
         if (!preparePickup(s, p)) return full
         p.hand = drop.item
       }
+      // Only loose pieces from a patch still have a source. A bundle
+      // dropped, handed off or knocked loose cannot be gathered again.
+      if (drop.source && drop.item.kind === 'bundle')
+        credit(s, p.id, 'resources', drop.item.items.length)
       s.dropped.splice(s.dropped.indexOf(drop), 1)
       p.useCue = pickupCue(drop.item)
       break
     }
     case 'tree':
       if (isToy(p.hand) && stage(s, p.hand)) {
+        credit(s, p.id, 'presents')
         p.activity = { at: s.now, kind: 'deliver' }
         p.hand = null
       }

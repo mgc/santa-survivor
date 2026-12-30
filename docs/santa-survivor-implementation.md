@@ -96,6 +96,12 @@ Morning preserves hands and packs while restoring players at spawn. Extend unfin
 - [orders.ts](../src/game/orders.ts) shares `match` between preview and staging. During play, replication stores progress before today’s staged gifts plus a map of gifts keyed by toy ID. On read, sort those gifts by ID and apply each match once. `settle` captures a tally, adds earned points to score and bank, then collection clears the staged list.
 - [designs.ts](../src/game/designs.ts) holds prerequisites and fixed prices. `owned` and `chosen` separate committed designs from tonight’s choices. A stale quote can be rejected, dependent purchases block undo and edits preserve votes and the active countdown. Commit order sets the newest paper default.
 
+### Campaign results
+
+[Stats](../src/game/stats.ts) follow each participating seat ID across dawn and the siege. The [projection](../src/coop/state.ts) stores six additive counters per elf so a delayed arrow and a local melee hit can both count. Every peer observes sled paths from runner positions. Only the coordinator saves a new longest ride on dismount or at the end of play. Resetting the campaign replaces the stats map, isolating any late edits.
+
+On victory, [HighScore](../src/client/high-score.ts) reads `santa-survivor:high-score` from local storage and retains the previous value for the same win in session storage. [Session](../src/coop/session.ts) sends that value to the worker. [Presence](../src/coop/peer.ts) shares it for this round only. [Results](../src/client/results.ts) can start the celebration when a lower record arrives, even after the table is visible. A ready vote never repeats it.
+
 ## Workshop and inventory
 
 ### From a button to an item

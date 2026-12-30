@@ -1166,75 +1166,7 @@
     animation: none;
   }
 }
-#outcome {
-  pointer-events: none;
-  display: grid;
-  align-items: end;
-  justify-items: center;
-  padding: 0 0 3vh;
-  background: linear-gradient(transparent 40%, #020d19a9);
-  animation: reveal 0.77s ease-out both;
-}
-#outcome .panel {
-  pointer-events: auto;
-  display: grid;
-  grid-template-columns: 1fr auto;
-  gap: 0.55rem 1.3rem;
-  padding: 0.92rem 1.52rem;
-  max-width: 93vw;
-}
-#closing-score {
-  display: flex;
-  align-items: center;
-  gap: 0.19rem;
-  flex-direction: column;
-  grid-row: 1/3;
-}
-#closing-score h1 {
-  font-size: 1.96rem;
-  line-height: 1.16;
-}
-#closing-score p {
-  font-size: 1rem;
-  line-height: 1.2;
-  margin-bottom: 0.2rem;
-}
-#closing-score .scoreline {
-  margin-top: 0.23rem;
-  font-size: 0.72rem;
-}
-#closing-score .scoreline span {
-  display: flex;
-  align-items: center;
-  gap: 0.5em;
-}
-#closing-score .scoreline b {
-  font-size: 1.1rem;
-}
-.last-score {
-  font: 500 max(12px, 0.7rem)/1.32 var(--sans);
-  color: var(--soft);
-}
-.last-score span {
-  display: block;
-}
-#again {
-  align-self: end;
-}
-#votes {
-  align-self: start;
-  justify-content: center;
-}
 @media (max-width: 740px) {
-  #outcome .panel {
-    display: flex;
-    flex-direction: column;
-    gap: 0.4rem;
-  }
-  #again,
-  #votes {
-    align-self: center;
-  }
   .scoreline,
   .postal {
     gap: 0.8rem;

@@ -871,6 +871,8 @@ for (const kind of ['wolf', 'bear'] as const)
           assert.equal(game.s.corpses[0].id, animal.id)
           assert.equal(game.s.corpses[0].kind, kind)
           assert.equal(game.s.corpses[0].z, 6)
+          assert.equal(game.s.stats.red.damage, damage)
+          assert.equal(game.s.stats.blue.damage, damage)
           assert.deepEqual(game.s.corpses, host.s.corpses)
           assert.deepEqual(game.s.crowns, host.s.crowns)
           assert.equal(Object.keys(game.s.crowns).length, kind === 'wolf' ? 0 : 1)
@@ -1274,4 +1276,41 @@ test('Hand Jam healing reaches the host and late joiners without streaming regen
   assert.equal(red.changes(host).length, 0)
   red.read(host, healed, replica.s.now + 13000)
   assert.equal(host.s.players.blue.hp, 74)
+})
+
+test('a guest melee hit and their concurrent arrow merge into one stat, even for late arrivals', () => {
+  const host = room()
+  const animal = spawnEnemy(host.s, 'bear', { x: 2, z: 8 })
+  const base = A.from(createDoc(host, 'red'))
+  const red = new Projection()
+  red.remember(host)
+  const { replica, projection: blue } = peer(base)
+  const arrow = { x: 2, z: 7, owner: 'blue' }
+  strike(host.s, animal, 30, arrow)
+  strike(replica.s, replica.s.enemies[0], 12, replica.s.players.blue)
+  const merged = A.merge(commit(base, red, host), commit(A.clone(base), blue, replica))
+  red.read(host, merged, 145)
+  blue.read(replica, merged, 145)
+  for (const game of [host, replica, peer(merged).replica]) {
+    assert.equal(game.s.stats.blue.damage, 42)
+    assert.equal(game.s.stats.red.damage, 0)
+  }
+  assert.deepEqual(red.changes(host), [])
+  assert.deepEqual(blue.changes(replica), [])
+})
+
+test('a room saved without stats accepts new contributions and never persists personal records', () => {
+  const previous = createDoc(room(), 'red')
+  delete previous.stats
+  const doc = A.from(previous)
+  const { projection, replica } = peer(doc)
+  const { s } = replica
+  s.players.blue.previousBest = 888
+  s.stats.blue.resources++
+  const next = commit(doc, projection, replica)
+  const copy = peer(next)
+  assert.equal(copy.replica.s.stats.blue.resources, 1)
+  assert.equal(copy.replica.s.players.blue.previousBest, undefined)
+  assert.equal(copy.replica.s.stats.red.resources, 0)
+  assert.equal(copy.projection.changes(copy.replica).length, 0)
 })

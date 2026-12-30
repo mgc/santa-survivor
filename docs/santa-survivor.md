@@ -398,6 +398,22 @@ During a campaign, any elf can open **Controls** with **H**, choose **Restart Ga
 
 After an ending, all connected elves must choose **Play again** to return to the same room’s lobby. A lone elf can return with one click. Both options reset the lobby to Easy Quick Game and clear all ready marks. Choose a difficulty and start a fresh campaign from the lobby.
 
+### Crew stats
+
+Let the ending play, then read down the column under each elf’s portrait. The totals cover the whole campaign, including the last shift of an early defeat. The highest positive value in each row earns a gold star, including every tied leader.
+
+| Stat | What counts |
+|---|---|
+| Presents delivered | Each toy taken to the tree. Both carriers get credit for all four toys in a big present. |
+| Wood cut | Pieces of wood released by successful cuts. Both saw partners get credit. |
+| Resources gathered | Fresh materials added to a bundle by hand or picked up after harvesting. Dropping a bundle and picking it up again adds nothing. |
+| Damage inflicted | Enemy health taken by an elf’s hits, shots and explosions. Friendly fire and automatic defenses earn no credit. |
+| Longest sled ride | The longest continuous trip in metres while seated, including trips behind a horse. Pushing the sled earns no distance. |
+| Near deaths | Each time an elf goes down to zero health, including a fall through the ice. |
+| Rescues | Successful revives, ice rescues and trap releases for teammates. |
+
+A victory compares the team’s final run score with each participating browser’s previous best. If anyone beats their record, everyone sees **New High Score!** The first positive win counts. Each browser keeps its own highest winning score across both calendars, difficulties and rooms. **Play again** clears the crew stats and keeps those records.
+
 ### Combat practice
 
 Practice is a separate solo or shared room. Pick a wolf, bear, guard, crow flock or Santa. Each player chooses an axe, sword, candy cane, mittens, bow, shotgun, grenade, pickaxe or bone knife. Select encounters with the arrows, gear with **1–9**, start or retry with **Enter** and return to the menu with **R**. Retries keep everyone’s selection.

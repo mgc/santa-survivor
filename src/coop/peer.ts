@@ -7,7 +7,7 @@ import { practiceKits } from '../game/duel.ts'
 import { Practice } from '../game/practice.ts'
 import { builtIn, presets, type TuningView } from '../game/tuning.ts'
 import { tune } from '../game/rules.ts'
-import { live } from '../game/world.ts'
+import { live, victory } from '../game/world.ts'
 import { spawn } from '../game/yard.ts'
 import type { Action, Input } from '../game/player.ts'
 import { names, readProfile, type Profile } from '../game/profile.ts'
@@ -28,7 +28,9 @@ export type Join = {
   packageUrl?: string
   preset?: { kit: 'bow' | 'shotgun'; foe: 'bear' | 'crows' }
 }
+type Best = { round: number; score: number }
 export type Command =
+  | { type: 'best'; data: Best }
   | { type: 'tune'; data: TuningEdit }
   | { type: 'tuningView'; data: TuningView | null }
   | { type: 'voice'; data: VoiceSignal }
@@ -111,12 +113,13 @@ export async function openPeer(
     checking?: boolean
     profile?: Profile
     tuningView?: TuningView | null
+    best?: Best | null
   }
   const presence = new Presence<Visitor>({ handle })
   // Presence sends a snapshot to new arrivals and accepts a single-channel
   // update on Save. A wardrobe change never edits the campaign or seat.
   const checked = new WeakMap<object, Profile | undefined>()
-  function dress({ id, profile, tuningView }: Visitor) {
+  function dress({ id, profile, tuningView, best }: Visitor) {
     if (!Object.hasOwn(game.s.players, id)) return
     const p = game.s.players[id]
     if (profile && typeof profile === 'object' && !checked.has(profile))
@@ -125,6 +128,14 @@ export async function openPeer(
     if (look) p.profile = look
     else if (p.profile) delete p.profile
     p.name = look?.name ?? names[p.i]
+    if (
+      best?.round === game.s.round &&
+      victory(game.s) &&
+      Number.isSafeInteger(best.score) &&
+      best.score >= 0
+    )
+      p.previousBest = best.score
+    else delete p.previousBest
     if (
       tuningView &&
       presets.includes(tuningView.preset) &&
@@ -429,6 +440,8 @@ export async function openPeer(
       presence.broadcast('id', id)
       presence.broadcast('pose1', true)
       if (profile) presence.broadcast('profile', profile)
+      const best = presence.getLocalState().best
+      if (best) presence.broadcast('best', best)
       if (presence.getLocalState().tuningView) presence.broadcast('tuningView', null)
       if (joined) send('reconnect')
     }
@@ -540,6 +553,8 @@ export async function openPeer(
     if (packet) handle.broadcast(compactPoses ? packMotion(packet) : packet)
     // Starting a shift replaces the player objects. Apply looks to the new
     // seats before their very first frame, independent of player order.
+    // Victory records travel with presence, never in the saved campaign.
+    if (presence.getLocalState().best && !victory(game.s)) presence.broadcast('best', null)
     dress(presence.getLocalState())
     for (const { value } of Object.values(presence.getPeerStates().value))
       if (value.id && value.id !== id) dress(value)
@@ -569,6 +584,11 @@ export async function openPeer(
     roomId: handle.documentId,
     command(message: Command) {
       if (dropped) return
+      if (message.type === 'best') {
+        if (joined && victory(game.s) && game.s.stats[id] && message.data.round === game.s.round)
+          presence.broadcast('best', message.data)
+        return
+      }
       if (message.type === 'tuningView') {
         if (joined && !game.s.trial) presence.broadcast('tuningView', message.data)
         return

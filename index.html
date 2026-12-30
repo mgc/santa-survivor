@@ -172,11 +172,15 @@
       <div id="fps" hidden></div>
       <section id="tally" aria-labelledby="tally-heading" hidden></section>
       <section id="snowflake" aria-label="Dream Upgrades" hidden></section>
-      <section id="outcome" hidden>
+      <div id="ending-caption" role="status" hidden></div>
+      <section id="outcome" aria-labelledby="result-heading" hidden>
         <div class="plaque panel">
           <div id="closing-score"></div>
-          <button id="again" class="gold">Play again</button>
-          <div id="votes"></div>
+          <div id="crew-scores" tabindex="0" role="region" aria-label="Crew stats"></div>
+          <footer>
+            <div id="votes"></div>
+            <button id="again" class="gold">Play again</button>
+          </footer>
         </div>
       </section>
       <div id="announcements">
@@ -359,6 +363,7 @@
         </p>
         <h3>Recent changes:</h3>
         <ul>
+          <li>Compare seven stats for every elf after a run. Beat anyone’s personal best on a win and the whole crew celebrates.</li>
           <li>The game now draws volleys of arrows in groups and skips sled ropes outside your view.</li>
           <li>Moving around with friends now uses less bandwidth, especially in a full ten-elf crew.</li>
           <li>Pick icicles from birches in Holly Hollow and ledges on the climb to Split Crown. Lift a friend or shoot down the high ones. Walking underneath can bring the whole cluster down.</li>

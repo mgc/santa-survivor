@@ -1,3 +1,4 @@
+import { credit } from './stats.ts'
 import { mittenDamage, mittenDelay } from './duel.ts'
 import { bearing, dist } from './geometry.ts'
 import { clear, near } from './movement.ts'
@@ -83,6 +84,7 @@ export function impact(p: Elf, id: string | number | undefined, s: World, coordi
     if (q.kind === 'santa' || q.kind === 'bear' || q.hp <= damage)
       return strike(s, q, damage, p, 0, false, { kind: 'glance' }, coordinator)
     q.hp -= damage
+    credit(s, p.id, 'damage', damage)
     q.mitten = { at: s.now, by: p.id }
     flash(s, 'glance', q, p, { victimId: p.id })
   } else if ('hp' in q) {

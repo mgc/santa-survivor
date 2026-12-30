@@ -83,7 +83,9 @@ const graphics = {
   },
 }
 const voice = voiceChat((message) => toast(message))
-const hud = createHud(camera, press, menuChanged, graphics, voice.speaking)
+const hud = createHud(camera, press, menuChanged, graphics, voice.speaking, (profile) =>
+  editor.still(profile, art.models),
+)
 const { toast } = hud
 let renderer: T.WebGLRenderer
 let check: ReturnType<typeof frameCheck> | undefined

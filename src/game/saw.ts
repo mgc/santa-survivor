@@ -142,7 +142,7 @@ function crosscut(s: World, c: Saw, tree: Patch, id: number, stroke: NonNullable
   // The chips fly off the end being pulled, at the intersection of
   // the blade and the bark. Each pull changes sides.
   const edge = Math.sqrt(radius ** 2 - depth ** 2) * pullingSide(stroke.direction)
-  strikeTimber(s, tree, entry, id, offset(at(depth), edge, 0))
+  strikeTimber(s, tree, entry, id, Object.keys(c.grips), offset(at(depth), edge, 0))
   c.parked = next
   c.motion = resting(next)
   c.stroke = { ...stroke, count }
@@ -200,7 +200,7 @@ function apply(s: World, c: Saw, p: Elf, order: SawOrder) {
     if (!boostMill(s, work.job, 2 * tune.clickGain)) return
   } else if (work.kind === 'tree' && work.patch.tool === 'saw') {
     return crosscut(s, c, work.patch, order.id, stroke)
-  } else strikeTimber(s, work.patch, c.motion, order.id)
+  } else strikeTimber(s, work.patch, c.motion, order.id, Object.keys(c.grips))
   c.stroke = stroke
 }
 

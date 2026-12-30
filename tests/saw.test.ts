@@ -383,6 +383,7 @@ test('three Fen redwoods take ten paired strokes, then yield four oak harvests e
     assert.ok(fall && !fall.settled)
     assert.ok(fits(s, saw, saw.motion))
     assert.equal(remote.sync().patches[id], 60)
+    assert.deepEqual([s.stats.a.wood, s.stats.b.wood, s.stats.c.wood], [4, 4, 0])
     assert.equal(timberTarget(s, tree, helper), undefined)
     t.advance(fall.end - s.now)
     assert.deepEqual(fall.hits, [])
@@ -401,6 +402,7 @@ test('three Fen redwoods take ten paired strokes, then yield four oak harvests e
     chopTimber(s, helper, site, false)
     t.step()
     assert.equal(remote.sync().patches[id], 52)
+    assert.equal(remote.join().stats.c.wood, 8)
     const buck = setUp(t, { x: log.x + 1.38, z: log.z, yaw: -Math.PI / 2 })
     lift(t, buck)
     for (let left = 52; left > 0; left -= 4) {

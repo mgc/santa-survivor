@@ -1,3 +1,4 @@
+import { credit } from './stats.ts'
 import { landing, releaseHand } from './drops.ts'
 import { clamp, dist, type Vec } from './geometry.ts'
 import { release } from './hauling.ts'
@@ -62,6 +63,7 @@ function plunge(s: World, elf: Elf, hole: IceHole) {
   elf.iceExit = null
   // Loose items bounce onto the surrounding ice. This is a cold plunge,
   // with no weapon impact, blood spray or knockback.
+  credit(s, elf.id, 'nearDeaths')
   elf.hp = 0
   elf.hitAt = s.now
   elf.trap = elf.knock = null

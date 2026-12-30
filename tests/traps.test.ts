@@ -131,6 +131,8 @@ test('a teammate can free a caught elf early without healing them or resetting t
   assert.equal(a.healAt, 0)
   assert.equal(copy.sync().players.a.trap, null)
   assert.equal(copy.join().players.a.trap, null)
+  assert.equal(copy.join().stats.b.rescues, 1)
+  assert.equal(s.stats.a.nearDeaths, 0)
   assert.equal(trap.fireAt, at)
   assert(s.now < at + 2000)
   t.ok('a', 'jump')

@@ -337,6 +337,7 @@ test('the box triples robot, console and extra points when the yard is finally s
   const late = replica(t.game).join()
   assert.deepEqual(late.parked, s.parked)
   assert.equal(late.delivered, 4)
+  assert.deepEqual([late.stats.a.presents, late.stats.b.presents], [4, 4])
   wolf.hp = 0
   t.step(1)
   assert.equal(s.tally?.makeup, 1)

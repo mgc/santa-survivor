@@ -18,6 +18,7 @@ export type Elf = Vec & {
   name: string
   profile?: Profile
   tuningView?: TuningView
+  previousBest?: number
   // Leaves the lineup on first input. Shared with poses only, never a vote.
   roaming?: boolean
   connected: boolean

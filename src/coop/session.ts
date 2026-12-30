@@ -3,6 +3,7 @@ import type { RoomCheck } from './reopen.ts'
 import type { VoiceMessage } from './voice.ts'
 import { packageUrl } from '../client/host.ts'
 import { readSnapshot } from './snapshot.ts'
+import { HighScore } from '../client/high-score.ts'
 import { savedElf } from '../client/wardrobe.ts'
 
 type Events = {
@@ -34,6 +35,7 @@ export class Session {
     }
   }).catch((reason: unknown) => (reason instanceof Error ? reason : new Error(String(reason))))
   private handlers: Partial<Events> = {}
+  private highScore = new HighScore()
   on<K extends keyof Events>(key: K, listener: Events[K]) {
     this.handlers[key] = listener
   }
@@ -67,6 +69,8 @@ export class Session {
           resolve(this)
         } else if (type === 'snap') {
           previous = readSnapshot(data, previous)
+          const best = this.highScore.finish(previous, this.roomId, this.sessionId)
+          if (best) this.send('best', best)
           this.handlers.snap?.(previous)
         } else if (type === 'voice') this.handlers.voice?.(data)
         else if (type === 'blocked') this.handlers.blocked?.(data)

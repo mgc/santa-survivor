@@ -1,7 +1,7 @@
 import type { World } from '../game/world.ts'
 
 type History = 'blood' | 'corpses' | 'flashes'
-type Cached = History | 'patches' | 'timber'
+type Cached = History | 'patches' | 'timber' | 'stats'
 type Frame = Omit<World, Cached> & Partial<Pick<World, Cached>> & { reuseTuning?: true }
 
 // These event records are immutable after emission. The lists themselves
@@ -19,6 +19,7 @@ export class Snapshots {
   private tuning?: World['tuning']
   private patches = ''
   private timber = ''
+  private stats = ''
 
   encode(s: World): Frame {
     const frame: Frame = { ...s }
@@ -37,6 +38,9 @@ export class Snapshots {
     const timber = JSON.stringify(s.timber)
     if (this.round === s.round && timber === this.timber) frame.timber = undefined
     this.timber = timber
+    const stats = JSON.stringify(s.stats)
+    if (this.round === s.round && stats === this.stats) frame.stats = undefined
+    this.stats = stats
     for (const key of ['blood', 'corpses', 'flashes'] as const) {
       const previous = this.previous[key]
       if (this.round === s.round && previous && unchanged(s[key], previous)) {
@@ -59,6 +63,7 @@ export function readSnapshot(frame: Frame, previous?: World): World {
   }
   frame.patches ??= previous!.patches
   frame.timber ??= previous!.timber
+  frame.stats ??= previous!.stats
   frame.blood ??= previous!.blood
   frame.corpses ??= previous!.corpses
   frame.flashes ??= previous!.flashes

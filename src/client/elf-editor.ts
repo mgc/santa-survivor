@@ -102,8 +102,14 @@ export function elfEditor(saved: (profile: Profile, stored: boolean) => void) {
     dialog.close()
     saved(profile, saveElf(profile))
   }
+  function studio(models: Models) {
+    return (portrait ??= elfPortrait(el('#elf-portrait'), models))
+  }
   return {
     dialog,
+    still(profile: Profile, models: Models) {
+      return studio(models).still(profile)
+    },
     show(player: Elf, models: Models) {
       draft = { ...(player.profile ?? savedElf() ?? defaults[player.i]) }
       automatic = draft.name === names[draft.color]
@@ -112,8 +118,7 @@ export function elfEditor(saved: (profile: Profile, stored: boolean) => void) {
       error.hidden = true
       update()
       dialog.showModal()
-      portrait ??= elfPortrait(el('#elf-portrait'), models)
-      portrait.reset()
+      studio(models).reset()
     },
     draw(time: number, dt: number) {
       if (dialog.open) portrait?.draw(draft, time, dt)

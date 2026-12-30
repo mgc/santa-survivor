@@ -1,3 +1,4 @@
+import { credit } from './stats.ts'
 import { knockDown } from './damage.ts'
 import { harvestDrop, shakeCluster } from './drops.ts'
 import { bearing, clamp, dist, forward, type Vec } from './geometry.ts'
@@ -82,12 +83,19 @@ function apply(s: World, stroke: AxeStroke) {
   if ((tree?.fall?.id ?? 0) !== stroke.log) return
   const patch = timberTarget(s, site, stroke, stroke.aim)
   if (!patch || !canChop({ ...p, x: stroke.x, z: stroke.z, yaw: stroke.aim }, patch, s)) return
-  strikeTimber(s, patch, stroke, stroke.id)
+  strikeTimber(s, patch, stroke, stroke.id, [stroke.by])
 }
 
 // The cut belongs to the tree. A pair can lower the saw or change
 // partners without losing the work already done on a redwood.
-export function strikeTimber(s: World, patch: Patch, stroke: Vec, id: number, edge?: Vec) {
+export function strikeTimber(
+  s: World,
+  patch: Patch,
+  stroke: Vec,
+  id: number,
+  cutters: string[],
+  edge?: Vec,
+) {
   const site = timberById.get(patch.id) ?? patch
   const tree = s.timber[site.id]
   const aim = bearing(stroke, patch),
@@ -122,6 +130,7 @@ export function strikeTimber(s: World, patch: Patch, stroke: Vec, id: number, ed
   // Only touched stick trees have a count in the document.
   const available = s.patches[site.id] ?? site.capacity
   const pieces = Math.min(available, blocksPerCut(site))
+  if (site.item === 'wood') for (const id of cutters) credit(s, id, 'wood', pieces)
   const left = available - pieces
   s.patches[site.id] = left
   for (let i = 0; i < pieces; i++) harvestDrop(s, { x: stroke.x, z: stroke.z, aim }, patch)

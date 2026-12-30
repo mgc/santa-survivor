@@ -71,6 +71,8 @@ test('the first piece and notch survive a change of cutter, and falling wood can
   assert.equal(s.dropped.length, 0)
   assert.equal(t.a.hand?.kind, 'bundle')
   t.by('a', site, 0, 3.6)
+  assert.equal(s.stats.a.wood, 1)
+  assert.equal(s.stats.a.resources, 1)
   t.by('b', site, -1.65, 0)
   t.b.hand = { kind: 'axe', id: ++s.serial }
   t.ok('b', 'click', click)
@@ -93,6 +95,8 @@ test('the first piece and notch survive a change of cutter, and falling wood can
   t.ok('b', 'click', click)
   assert.equal(s.patches[site.id], 14)
   assert.equal(s.dropped.length, 1)
+  assert.equal(s.stats.b.wood, 1)
+  assert.equal(s.stats.b.resources, 0)
   assert(dist(s.dropped[0], t.b) < tune.reach.drop)
   assert.equal(s.dropped[0].source, site.id)
   assert(logRise(s, alongBole(f.rest, f.yaw, 1)) > 1)

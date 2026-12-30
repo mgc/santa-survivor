@@ -1,8 +1,7 @@
-import type { Elf } from '../game/player.ts'
 import { productIds } from '../game/items.ts'
 import { demand } from '../game/orders.ts'
-import { online, type Tally, type World } from '../game/world.ts'
-import { el, html, toyCount, txt, votes, type Send } from './signs.ts'
+import type { Tally, World } from '../game/world.ts'
+import { el, toyCount, txt } from './signs.ts'
 import { icon } from './icons.ts'
 import { gift, letter, spell, sprig } from './tally-art.ts'
 import { tallyCues as cue } from './tally-timing.ts'
@@ -25,8 +24,8 @@ function opinion(t: Tally) {
 // Expose the settled figure to assistive technology through the entire roll.
 const number = (n: number, at: number) =>
   `<b role="img" aria-label="+${n}" data-count="${n}" data-at="${at}">+${n}</b>`
-function total(t: Tally, stage: 'night' | 'eve' | 'final') {
-  const earned = stage === 'final' ? '<b>+' + t.earned + '</b>' : number(t.earned, cue.total - roll)
+function total(t: Tally, stage: 'night' | 'eve') {
+  const earned = number(t.earned, cue.total - roll)
   const bank = stage === 'night' ? '<span>Banked to spend<b>' + t.bank + '</b></span>' : ''
   // On Christmas Eve the single parcel already shows the shift total.
   const shift = stage !== 'eve' ? '<span class="earned">Earned this shift' + earned + '</span>' : ''
@@ -133,58 +132,14 @@ function reveal(t: Tally, rows: Parcel[], left: number) {
     <div id="next-night" class="etching reveal" ${delay(cue.santa + 100)}></div>
   </div>`
 }
-const letters = {
-  vacation: ['Vacation', '“Every order is filled. You’ve earned a holiday.”'],
-  freedom: ['Freedom', 'Santa fled up Timber Run. The workshop is yours.'],
-  defeat: ['Defeat', 'Santa’s reign of terror continues.'],
-}
-// Wiping out during a shift never settles its order. Keep the actual run
-// score and show what the crew delivered without inventing a nightly award.
-function fallen(s: World) {
-  return `<div class="eyebrow etching">Day ${s.day} · Final score</div>
-    <h1>Defeat</h1><p>${s.started >= s.deadline ? 'The crew fell defending the square.' : 'The whole crew fell before the bell.'}</p>
-    <div class="last-score">This shift · Made ${s.made} · Delivered ${s.parked.length}</div>
-    <div class="scoreline"><span>Days complete<b>${s.day - 1}</b></span>
-      <span>Run score<b>${s.score}</b></span></div>`
-}
-function final(t: Tally, ending: keyof typeof letters) {
-  const [name, story] = letters[ending]
-  return (
-    '<div class="eyebrow etching">Christmas Eve · Final tally</div><h1>' +
-    name +
-    '</h1><p>' +
-    story +
-    '</p>' +
-    '<div class="last-score"><span>Day ' +
-    (t.day === 5 ? 'five' : 'twelve') +
-    (t.target ? ' · Today ' + t.today + '/' + t.target : ' · Catch-up day') +
-    ' · Make up ' +
-    t.makeup +
-    '</span>' +
-    '<span>Made +' +
-    t.made +
-    ' · Extras +' +
-    t.extra +
-    ' · Fancy +' +
-    t.fancy +
-    (t.giftBonus ? ' · Robots &amp; electronics +' + t.giftBonus : '') +
-    (t.bigPresentBonus ? ' · Big present +' + t.bigPresentBonus : '') +
-    '</span></div>' +
-    total(t, 'final')
-  )
-}
-
-export function tally(send: Send) {
-  const night = el('#tally'),
-    finish = el('#outcome')
-  const again = el('#again')
+export function tally() {
+  const night = el('#tally')
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)')
   let round = -1,
     rolling: { token: HTMLElement; at: number; value: number }[] = [],
     cast: ReturnType<typeof spell>,
     next: HTMLElement
-  again.onclick = () => send({ key: 'ready' })
-  function update(s: World, p: Elf, now: number) {
+  function update(s: World, now: number) {
     const age = Math.max(0, now - s.started),
       t = s.tally
     if (s.phase === 'tally' && t) {
@@ -219,18 +174,6 @@ export function tally(send: Send) {
       const nextName =
         !left ? (t.missing.length ? 'Siege' : 'Vacation') : t.bank ? 'Dream Upgrades' : 'Dawn'
       txt(next, nextName + ' · ' + Math.max(0, Math.ceil((s.deadline - now) / 1000)) + 's')
-    } else if (s.phase === 'vacation' || s.phase === 'freedom' || s.phase === 'defeat') {
-      const delay = !t ? 2600 : s.phase === 'defeat' ? 6000 : 4000
-      finish.hidden = age < delay
-      if (finish.hidden) return
-      if (round !== s.round) {
-        round = s.round
-        finish.className = s.phase
-        html(el('#closing-score'), t ? final(t, s.phase) : fallen(s))
-      }
-      txt(again, p.ready ? 'Ready · Cancel' : 'Play again')
-      again.className = p.ready ? 'chosen' : 'gold'
-      html(el('#votes'), online(s).length > 1 ? votes(s) : '')
     }
   }
   return update

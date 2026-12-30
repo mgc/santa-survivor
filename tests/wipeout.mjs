@@ -48,6 +48,11 @@ export async function wipeout(d, report) {
     assert.equal(a.s.tally, null)
     assert.equal(a.s.score + a.s.bank, 0)
     assert.equal(a.s.delivered, 1)
+    assert.equal(a.s.stats[red.id].resources, 4)
+    assert.equal(a.s.stats[blue.id].resources, 3)
+    assert.equal(a.s.stats[blue.id].presents, 1)
+    assert.equal(a.s.stats[red.id].presents, 0)
+    assert.equal(a.s.stats[a.id].nearDeaths, 1)
     assert(a.s.started < deadline)
     assert.equal(a.s.defeated.length, 2)
     assert(a.s.defeated.every((p) => p.hp === 0))
@@ -57,6 +62,11 @@ export async function wipeout(d, report) {
   await shot(red, 'fallen')
   await Promise.all(d.crew.map((a) => a.page.waitForSelector('#again:visible')))
   await sleep(550)
+  for (const { page } of d.crew) {
+    assert.equal(await page.innerText('[data-stat="resources"] .leader'), '4')
+    assert.equal(await page.innerText('[data-stat="presents"] .leader'), '1')
+    assert.equal(await page.locator('[data-stat="nearDeaths"] .leader').count(), 2)
+  }
   await shots(d.crew, 'defeat')
   await replay(d, report)
   console.log('Both clients started a fresh Medium game.')

@@ -13,7 +13,7 @@ case "$suite" in
   forest) runner=tests/forest-benchmark.mjs; EVIDENCE_DIR=${EVIDENCE_DIR:-.work/forest}; shift ;;
   advanced) suite=trails ;;
   hollowNorth|hollowSouth) runner=tests/fen.mjs ;;
-  tuning|calendar|kitchen|lobby|elf-editor|mouse|numpad|day-one|details|mill-sound|workshop|folding|aftermath|hud|dream|sky|wolves|practice|crows|woodcutters|nightfall|felling|trees|relocate|feedback|yard-items|stains|powder|ice|fen|invite|rooms|krampus) runner=tests/$suite.mjs ;;
+  tuning|calendar|kitchen|lobby|elf-editor|mouse|numpad|day-one|details|mill-sound|workshop|folding|aftermath|results|hud|dream|sky|wolves|practice|crows|woodcutters|nightfall|felling|trees|relocate|feedback|yard-items|stains|powder|ice|fen|invite|rooms|krampus) runner=tests/$suite.mjs ;;
   latency) runner=tests/latency.mjs ;;
   big-present|carcasses|cannon|fountain|saw|redwoods|fen-sightlines) runner=tests/$suite.mjs ;;
   voice|recorder|hrtf) runner=tests/$suite.mjs ;;

@@ -54,6 +54,8 @@ import type { LobbyPreview } from './lobby.ts'
 import { paperPreference } from './paper.ts'
 import { el, hatBonus, html, huntingTip, swatch, txt, type Send } from './signs.ts'
 import { snowflake } from './snowflake.ts'
+import { results } from './results.ts'
+import type { Profile } from '../game/profile.ts'
 import { tally } from './tally.ts'
 export { el } from './signs.ts'
 
@@ -284,6 +286,7 @@ export function createHud(
   menuChanged: () => void,
   graphics: GraphicsControl,
   speaking: ReadonlySet<string>,
+  portrait: (look: Profile) => string,
 ) {
   installIcons()
   const lobby = el('#lobby'),
@@ -298,12 +301,14 @@ export function createHud(
     note = el('#note')
   const cabin = el('#snowflake'),
     shipment = el('#tally'),
-    ending = el('#outcome')
+    ending = el('#outcome'),
+    caption = el('#ending-caption')
   const paper = paperPreference(),
     day = dayView(camera, paper, speaking),
     waiting = lobbyView(send, camera, speaking),
     flake = snowflake(send),
-    review = tally(send)
+    review = tally(),
+    finale = results(send, portrait)
   let state: World | undefined, local: Elf | undefined, guide: Guide | undefined
   let trackTool = false
   let requested = false,
@@ -437,7 +442,7 @@ export function createHud(
     trackTool = requested = dismissed = false
     const dawn = state?.phase === 'snowflake'
     state = local = undefined
-    lobby.hidden = play.hidden = shipment.hidden = ending.hidden = note.hidden = true
+    lobby.hidden = play.hidden = shipment.hidden = caption.hidden = ending.hidden = note.hidden = true
     cabin.hidden = !dawn
     cabin.inert = dawn
     cabin.classList.toggle('waking', dawn)
@@ -727,6 +732,7 @@ export function createHud(
     state = s
     local = p
     if (!preview && s !== previous) {
+      finale.remember(s)
       paper.update(s, p.id)
       changes(s, p)
     }
@@ -783,7 +789,8 @@ export function createHud(
       return
     }
     shipment.hidden = s.phase !== 'tally'
-    review(s, p, now)
+    if (ended(s)) finale.update(s, p, now)
+    else review(s, now)
   }
   return {
     toast,

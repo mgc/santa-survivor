@@ -78,7 +78,46 @@ export function elfPortrait(canvas: HTMLCanvasElement, models: Models) {
     close = !close
     label()
   }
+  function draw(
+    profile: Profile,
+    time: number,
+    dt: number,
+    width: number,
+    height: number,
+    scale: number,
+    angle: number,
+    fadeOut: boolean,
+  ) {
+    if (width !== canvas.width || height !== canvas.height) {
+      render.setSize(width, height, false)
+      camera.aspect = width / height
+      camera.updateProjectionMatrix()
+    }
+    const t = time * 0.001
+    player.profile = profile
+    rig.update(player, time + 10000, dt, crew)
+    rig.root.position.set(0, 0, 0)
+    rig.root.rotation.y = Math.PI + angle + 0.095 * Math.sin(t * 0.86)
+    eyes[targets.indexOf('Blink')] = Math.max(0, 1 - Math.abs((t % 4.1) - 3.6) * 9)
+    rig.face!.apply({
+      pose,
+      eyes,
+      pitch: 0.025,
+      yaw: 0.049 * Math.sin(t),
+      roll: 0.028 * Math.cos(t),
+    })
+    const y = 0.97 + scale * 0.44
+    camera.position.set(0, 1.39 + scale * 0.14, 4.04 - scale * 1.65)
+    camera.lookAt(0, y, 0)
+    fade.visible = fadeOut
+    render.render(scene, camera)
+  }
   return {
+    // Reuse the editor's one rig and context for the entire results table.
+    still(profile: Profile) {
+      draw(profile, 700, 1 / 30, 224, 224, 0.83, -0.12, true)
+      return canvas.toDataURL()
+    },
     reset() {
       close = false
       zoom = spin = turn = 0
@@ -89,31 +128,9 @@ export function elfPortrait(canvas: HTMLCanvasElement, models: Models) {
       const width = Math.round(canvas.clientWidth * ratio)
       const height = Math.round(canvas.clientHeight * ratio)
       if (!height || !width) return
-      if (width !== canvas.width || height !== canvas.height) {
-        render.setSize(width, height, false)
-        camera.aspect = width / height
-        camera.updateProjectionMatrix()
-      }
-      const t = time * 0.001
       zoom += (Number(close) - zoom) * (1 - Math.exp(-dt * 12))
       turn += (spin - turn) * (1 - Math.exp(-dt * 20))
-      player.profile = profile
-      rig.update(player, time + 10000, dt, crew)
-      rig.root.position.set(0, 0, 0)
-      rig.root.rotation.y = Math.PI + turn + 0.095 * Math.sin(t * 0.86)
-      eyes[targets.indexOf('Blink')] = Math.max(0, 1 - Math.abs((t % 4.1) - 3.6) * 9)
-      rig.face!.apply({
-        pose,
-        eyes,
-        pitch: 0.025,
-        yaw: 0.049 * Math.sin(t),
-        roll: 0.028 * Math.cos(t),
-      })
-      const y = 0.97 + zoom * 0.44
-      camera.position.set(0, 1.39 + zoom * 0.14, 4.04 - zoom * 1.65)
-      camera.lookAt(0, y, 0)
-      fade.visible = close
-      render.render(scene, camera)
+      draw(profile, time, dt, width, height, zoom, turn, close)
     },
   }
 }

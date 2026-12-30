@@ -1,0 +1,238 @@
+import { defaults } from '../src/game/profile.ts'
+import { browserGame } from './browser-game.mjs'
+import { agree, assert, driver, fit, phase, ready, shot, sleep } from './driver.mjs'
+
+const game = await browserGame({ staged: true })
+const t = game.room
+const key = 'santa-survivor:high-score'
+const d = await driver(game, {
+  prepareContext: (ctx, i) =>
+    ctx.addInitScript(
+      ({ key, score, elf }) => {
+        if (!localStorage.getItem(key)) localStorage.setItem(key, score)
+        if (elf) localStorage.setItem('santa-survivor:elf', JSON.stringify(elf))
+      },
+      {
+        key,
+        score: i ? '42' : '250',
+        elf: i ? { ...defaults[5], name: 'Hazel', glasses: 1, hair: 2 } : null,
+      },
+    ),
+})
+
+const stats = [
+  [12, 4, 31, 140, 18.5, 1, 3],
+  [8, 26, 39, 140, 42.8, 2, 0],
+  [9, 6, 39, 346, 24, 1, 2],
+  [6, 16, 25, 170, 42.8, 3, 1],
+]
+async function win(score, siege = false) {
+  t.change((s, crew) => {
+    s.day = s.days
+    s.score = score - 7
+    s.made = 7
+    s.orders = [{ day: s.days, kind: 'train', qty: 7, done: siege ? 6 : 7 }]
+    for (const [i, p] of crew.entries()) {
+      const [presents, wood, resources, damage, ride, nearDeaths, rescues] = stats[i % stats.length]
+      Object.assign(s.stats[p.id], { presents, wood, resources, damage, ride, nearDeaths, rescues })
+    }
+  })
+  t.advance(t.s.deadline - t.s.now + 10)
+  await phase(d.crew, 'tally')
+  t.advance(t.s.deadline - t.s.now + 10)
+  if (siege) {
+    await phase(d.crew, 'siege')
+    t.change((s) => {
+      s.enemies.find((e) => e.kind === 'santa').hp = s.retreat
+    })
+    t.advance(60)
+  }
+  await phase(d.crew, siege ? 'freedom' : 'vacation')
+  await Promise.all(d.crew.map((a) => a.page.waitForSelector('#ending-caption:visible')))
+  t.advance(1150)
+  await sleep(170)
+  for (const a of d.crew) {
+    assert.equal(await a.page.innerText('#ending-caption strong'), siege ? 'Freedom' : 'Vacation')
+    assert.equal(await a.page.isVisible('#crew-scores'), false)
+    assert.equal(await a.page.isVisible('#again'), false)
+  }
+  if (t.crew.length === 4) await shot(d.crew[0], 'ending')
+  t.advance(950)
+  await Promise.all(d.crew.map((a) => a.page.waitForSelector('#again:visible')))
+  await sleep(590)
+  for (const a of d.crew) {
+    assert.equal(a.s.score, score)
+    await fit(a, ['#closing-score', '#crew-scores', '#again'])
+    assert(
+      await a.page
+        .locator('#crew-scores')
+        .evaluate((el) => el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight),
+      'All seven rows and every player should fit the test viewport',
+    )
+  }
+}
+
+async function replay(others = []) {
+  for (const guest of others) guest.send('ready')
+  await Promise.all(d.crew.map((a) => a.page.click('#again')))
+  await phase([...d.crew, ...others], 'waiting')
+  await agree(d.crew, (a) => !Object.keys(a.s.stats).length)
+  for (const guest of others) guest.send('ready')
+  await agree(others, (g) => g.p.ready)
+  await ready(d.crew)
+  for (const a of d.crew) {
+    assert(Object.values(a.s.stats).every((row) => !row.presents && !row.damage && !row.ride))
+    assert(Object.values(a.s.players).every((p) => p.previousBest === undefined))
+  }
+}
+
+try {
+  const [red, blue] = await d.pair()
+  const read = (a) => a.page.evaluate((key) => localStorage.getItem(key), key)
+  await ready(d.crew)
+  await blue.page.emulateMedia({ reducedMotion: 'reduce' })
+  // Hold the first frame so the colour and marker checks don't depend on GPU speed.
+  const paused = await red.page.addStyleTag({
+    content: '#crew-scores * { animation-play-state: paused !important }',
+  })
+  // The guest alone earns a personal best. Even the higher-scoring host
+  // should celebrate, but must never replace their own record with 107.
+  await win(107)
+  await agree(
+    d.crew,
+    (a) => a.s.players[red.id].previousBest === 250 && a.s.players[blue.id].previousBest === 42,
+  )
+  for (const a of d.crew) {
+    await a.page.waitForSelector('#record strong')
+    assert.equal(await a.page.innerText('#record strong'), 'New High Score!')
+    await a.page
+      .locator('.record-credit')
+      .filter({ hasText: 'Hazel beat their best of 42!' })
+      .waitFor()
+    assert.equal(await read(a), a === red ? '250' : '107')
+    assert.equal(await a.page.innerText('#closing-score .personal strong'), await read(a))
+    assert.equal(await a.page.locator('#outcome .sprig').count(), 0)
+    assert.equal(await a.page.innerText('#crew-scores thead th:first-child'), 'Crew stats')
+    assert.deepEqual(await a.page.locator('#crew-scores thead span').allTextContents(), [
+      'Red',
+      'Hazel',
+    ])
+    assert.deepEqual(await a.page.locator('#crew-scores tbody th').allTextContents(), [
+      'Presents delivered',
+      'Wood cut',
+      'Resources gathered',
+      'Damage inflicted',
+      'Longest sled ride',
+      'Near deaths',
+      'Rescues',
+    ])
+    assert.equal(await a.page.locator('td.leader').count(), 8)
+    assert.equal(await a.page.locator('[data-stat="damage"] .leader').count(), 2)
+    assert.equal(await a.page.innerText('[data-stat="ride"] .leader'), '42.8 m')
+    const motion = await a.page
+      .locator('#record strong')
+      .evaluate((e) => getComputedStyle(e).animationName)
+    assert.equal(motion, a === red ? 'unfurl' : 'none')
+  }
+  const awards = (a) =>
+    a.page.locator('td.leader').evaluateAll((cells) =>
+      cells.map((cell) => {
+        const star = cell.querySelector('.i-star')
+        const style = getComputedStyle(cell)
+        return {
+          white: style.color === getComputedStyle(document.querySelector('td:not(.leader)')).color,
+          visible: getComputedStyle(star).opacity === '1',
+          delay: parseFloat(style.animationDelay),
+          starDelay: parseFloat(getComputedStyle(star).animationDelay),
+        }
+      }),
+    )
+  const initial = await awards(red)
+  for (const [i, cell] of initial.entries()) {
+    assert(cell.white && !cell.visible)
+    assert.equal(cell.delay, cell.starDelay)
+    // Both elves tied for damage. Every other award follows the previous row.
+    if (i === 4) assert.equal(cell.delay, initial[i - 1].delay)
+    else assert(cell.delay > (initial[i - 1]?.delay ?? 0))
+  }
+  const reduced = await awards(blue)
+  assert(reduced.every((cell) => !cell.white && cell.visible && !cell.delay))
+  await paused.evaluate((el) => el.remove())
+  await red.page.locator('#crew-scores').evaluate(async (el) => {
+    await Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished))
+  })
+  assert((await awards(red)).every((cell) => !cell.white && cell.visible))
+  await shot(red, 'record')
+  await red.page.click('#again')
+  await blue.page.locator('#votes').filter({ hasText: '1 / 2 ready' }).waitFor()
+  await red.page.click('#again')
+  await agree(d.crew, (a) => !a.s.players[red.id].ready)
+
+  await replay()
+  await win(107, true)
+  await agree(
+    d.crew,
+    (a) => a.s.players[red.id].previousBest === 250 && a.s.players[blue.id].previousBest === 107,
+  )
+  for (const a of d.crew) assert.equal(await a.page.locator('#record strong').count(), 0)
+  await sleep(550)
+  await shot(red, 'tied-record')
+
+  await replay()
+  const extras = [await t.join(), await t.join()]
+  await agree(d.crew, (a) => Object.keys(a.s.stats).length === 4)
+  await win(105)
+  // Silence is different from a previous best of zero. The winning
+  // comparison can arrive after both players have read the full board.
+  await phase(extras, 'vacation')
+  const round = t.s.round
+  extras[0].peer.command({ type: 'best', data: { round: round - 1, score: 0 } })
+  extras[1].peer.command({ type: 'best', data: { round, score: 105 } })
+  await agree(d.crew, (a) => a.s.players[extras[1].id].previousBest === 105)
+  for (const a of d.crew) {
+    assert.equal(a.s.players[extras[0].id].previousBest, undefined)
+    assert.equal(await a.page.locator('#record strong').count(), 0)
+  }
+  extras[0].peer.command({ type: 'best', data: { round, score: 93 } })
+  for (const a of d.crew) {
+    await a.page
+      .locator('.record-credit')
+      .filter({ hasText: 'Green beat their best of 93!' })
+      .waitFor()
+    assert.equal(await read(a), a === red ? '250' : '107')
+  }
+  await blue.page.setViewportSize({ width: 800, height: 600 })
+  await sleep(1600)
+  await shot(red, 'four-elves')
+  await shot(blue, 'compact')
+  await replay(extras)
+  for (let i = 4; i < 10; i++) await t.join()
+  await agree(d.crew, (a) => Object.keys(a.s.stats).length === 10)
+  await win(311)
+  await sleep(1600)
+  assert.equal(await red.page.locator('#crew-scores img').count(), 10)
+  assert.equal(await red.page.locator('tbody td').count(), 70)
+  await shot(red, 'ten-elves')
+  await shot(blue, 'ten-compact')
+  await blue.page.setViewportSize({ width: 640, height: 360 })
+  await fit(blue, ['#closing-score', '#crew-scores', '#again'])
+  await blue.page.locator('#crew-scores').evaluate((el) => {
+    el.scrollLeft = el.scrollWidth
+    el.scrollTop = el.scrollHeight
+  })
+  const [board, name, rescue] = await fit(blue, [
+    '#crew-scores',
+    '#crew-scores thead th:last-child span',
+    '[data-stat="rescues"] td:last-child',
+    '[data-stat="rescues"] th',
+  ])
+  assert(name.top >= board.top - 1 && name.top + name.height < rescue.top)
+  await shot(blue, 'small')
+  assert.equal(await read(red), '311')
+  assert.equal(await read(blue), '311')
+  assert.deepEqual(d.errors, [])
+  console.log('Victory records, ties, seven rows, custom portraits, replay and ten seats agreed.')
+} finally {
+  await d.browser.close()
+  await game.close()
+}

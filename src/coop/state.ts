@@ -16,6 +16,7 @@ import { continueFromLobby, newElf, pin, stopAt, type Elf } from '../game/player
 import { icePose, type IceHole } from '../game/ice.ts'
 import type { Corpse, Enemy, World } from '../game/world.ts'
 import { awardCrown } from '../game/headwear.ts'
+import { emptyStats, totals, type Stats, type Total } from '../game/stats.ts'
 import type { Shift } from '../game/shift.ts'
 import { match, toysOutsideMill } from '../game/orders.ts'
 import { strike } from '../game/damage.ts'
@@ -93,6 +94,7 @@ function shared(s: World) {
     now,
     serial,
     players,
+    stats,
     defeated,
     enemies,
     corpses,
@@ -157,6 +159,7 @@ function shared(s: World) {
 type Shared = ReturnType<typeof shared>
 type LegacyHole = Omit<IceHole, 'openedAt'> & { exit?: Elf['iceExit'] }
 type Counts<T> = { [K in keyof T]: Counter }
+type StatCounters = Pick<Stats, 'i' | 'ride'> & Record<Total, Counter>
 type Creature = Pick<Enemy, 'id' | 'kind' | 'maxHp'> & {
   // Initial approach only. Until the first motion packet arrives, a new
   // coordinator must not mistake every forest animal for a yard threat.
@@ -178,6 +181,9 @@ export type GameDoc = TuningDoc & {
   coordinator: string
   world: Shared
   stock: Counts<World['stock']>
+  // A shot may land on the coordinator while its owner swings locally.
+  // Counters merge both contributions even when they have the same author.
+  stats?: Record<string, StatCounters>
   // A hand-picked cone or icicle goes straight into a bundle and has no loose ID.
   cuts?: { source: string; id?: number; available: number }[]
   harvested?: Record<string, boolean>
@@ -205,6 +211,28 @@ function counters(stock: World['stock']) {
     Counter
   >
 }
+function statCounters(row: Stats) {
+  const counts = { i: row.i, ride: row.ride } as StatCounters
+  for (const key of totals) counts[key] = new Counter(row[key])
+  return counts
+}
+
+function readStats(doc: GameDoc, world: Shared) {
+  const stats: World['stats'] = {}
+  if (doc.stats) {
+    for (const [id, stored] of Object.entries(doc.stats)) {
+      const row = emptyStats(stored.i)
+      for (const key of totals) row[key] = stored[key].value
+      row.ride = stored.ride
+      stats[id] = row
+    }
+  } else if (world.phase !== 'waiting' && !world.trial) {
+    // Rooms saved before results have no history for earlier shifts.
+    for (const p of Object.values(world.players)) stats[p.id] = emptyStats(p.i)
+  }
+  return stats
+}
+
 function holders(s: World) {
   const owners: Record<string, string> = {}
   for (const p of Object.values(s.players))
@@ -216,6 +244,7 @@ function campaignState(game: Shift) {
   return {
     world: plain(shared(s)),
     stock: counters(s.stock),
+    stats: Object.fromEntries(Object.entries(s.stats).map(([id, row]) => [id, statCounters(row)])),
     cuts: [],
     harvested: {},
     calendar: game.calendar(),
@@ -364,6 +393,7 @@ export class Projection {
   private excessDrops: number[] = []
   private excessOutput: number[] = []
   private stock!: World['stock']
+  private stats!: World['stats']
   private remaining!: World['patches']
   private health!: Map<number, number>
   private pendingKills = new Map<number, Enemy | Corpse>()
@@ -376,6 +406,7 @@ export class Projection {
     // that may still need to be repaired after two simultaneous shots.
     this.remaining = world.patches
     this.stock = { ...game.s.stock }
+    this.stats = plain(game.s.stats)
     this.health = new Map(game.s.enemies.map((e) => [e.id, e.hp]))
     this.owners = holders(game.s)
     this.calendar = game.calendar()
@@ -549,6 +580,25 @@ export class Projection {
     for (const k of ingredientIds) {
       const delta = s.stock[k] - this.stock[k]
       if (delta) edits.push((doc) => doc.stock[k].increment(delta))
+    }
+    for (const [id, row] of Object.entries(s.stats)) {
+      const old = this.stats[id]
+      if (!old) {
+        const counts = statCounters(row)
+        edits.push((doc) => {
+          doc.stats ??= {}
+          doc.stats[id] = counts
+        })
+        continue
+      }
+      for (const key of totals) {
+        const delta = row[key] - old[key]
+        if (delta) edits.push((doc) => doc.stats![id][key].increment(delta))
+      }
+      if (old.ride < row.ride)
+        edits.push((doc) => {
+          doc.stats![id].ride = row.ride
+        })
     }
     if (fresh)
       edits.push((doc) => {
@@ -796,6 +846,7 @@ export class Projection {
       .sort((a, b) => a.at - b.at || a.id - b.id)
     Object.assign(s, w, {
       players,
+      stats: readStats(doc, w),
       restartRound: w.restartRound,
       corpses: [
         ...bodies,
@@ -916,6 +967,7 @@ export class Projection {
     seatCrew(s)
     game.resumeCalendar(doc.calendar.frozenAt, doc.calendar.waveAt)
     this.remember(game)
+    if (!doc.stats) this.stats = {}
     if (w.cannon === undefined && game.coordinator && !s.drill && s.phase !== 'waiting')
       s.cannon = newCannon()
     if (

@@ -255,6 +255,12 @@ From day three, two extra wolves roam at dusk. The chance of a bear at Timber Ru
 
 Clear every obligation by the final cutoff to earn **Vacation**. Any remaining shortfall brings a siege. Watch the horns and feet. Dodge the arm sweep, jump as the raised boot comes down, and run out of the marked circle when Santa winds up a flaming lump of coal. A barricade can stop a throw. On Easy, each clean hit from Santa costs 30 HP. On Medium and Hard, one clean hit downs a healthy elf. Keep a rescuer clear of the blow. Drive Santa down to the marked retreat threshold for **Freedom**. Bring friends. A pair needs 60 shotgun hits between them. Each additional elf at dawn adds ten hits on Easy and Medium or fifteen on Hard. Six elves need 100 hits on Easy and Medium or 120 on Hard. A fully drawn arrow does as much damage to Santa as one shotgun hit. Other weapons and defenses count toward the same goal. If everyone falls together in the fight, the crew suffers **Defeat**. All connected players can vote to start over together in the same room.
 
+### Crew stats
+
+After the ending, compare all seven stats under each elf’s portrait. The highest values light up in gold and earn a star, one row at a time. Ties share the star, and all-zero rows stay plain. Hover over a row label for the [counting rules](santa-survivor.md#crew-stats).
+
+On **Vacation** or **Freedom**, this browser remembers your highest winning run score across rooms and campaigns. Each player shares their previous best with the crew at victory. If the team beats even one of those records, everyone sees **New High Score!** A tie keeps the old record.
+
 ### If someone loses connection
 
 The WebSocket adapter retries automatically. After roughly five seconds without presence updates, the coordinator releases the absent elf’s carried load and holds their belt and seat for 30 seconds. A same-tab reload can reclaim that seat. If the coordinator leaves, the lowest remaining active seat takes over. If everyone drops, a new visitor with a free seat can take over after five seconds of silence. The original host returns as a player. A handoff keeps the remaining reconnect time and the game clock keeps running. Live positions come from the last received updates. In-flight attacks and AI choices can change during handoff.
@@ -338,6 +344,7 @@ Run `pnpm build` before these suites. They use Playwright Chromium, Xvfb, xauth 
 | `pnpm test:hrtf` | Compare HRTF and stereo in ten Low graphics clients with simulated open mics, 90 incoming voice paths and a running mill |
 | `pnpm test:voice` | Three browsers check WebRTC audio, microphone permission, mute, reconnect, distance, the cabin, snow damping, tree reflections and Walkie Talkies |
 | `pnpm test:tuning` | Edit shared difficulty presets, simulate a season, verify Dream prices and refunds and join a room with a pending draft |
+| `pnpm test:results` | Compare two browsers’ personal bests on both victories, check shared leaders, replay and the ten-elf layout |
 | `pnpm test:calendar` | Choose either campaign in two browsers and check the dates, 30-second dusk, eleven upgrade votes, Vacation, replay and a full lobby with a controlled clock |
 | `pnpm test:lobby` | Delay model downloads and room creation. Check the early lobby, controls, solo cancellation, difficulty, audio, invites, playing in the snow and movement into day one |
 | `pnpm test:elf-editor` | Check private drafts, saving, blocked storage, duplicate outfits and automatic profile sharing across rooms |

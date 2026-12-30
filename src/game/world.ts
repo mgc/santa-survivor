@@ -18,6 +18,7 @@ import {
 } from './items.ts'
 import { newMachine, type Machine } from './machine.ts'
 import { tune } from './rules.ts'
+import type { Stats } from './stats.ts'
 import type { Elf } from './player.ts'
 import type { Design } from './designs.ts'
 import type { Tuning } from './tuning.ts'
@@ -258,6 +259,7 @@ export type World = {
   }
   drill?: 'ready' | 'live' | 'won' | 'lost'
   players: Record<string, Elf>
+  stats: Record<string, Stats>
   defeated?: Elf[]
   difficulty: Difficulty
   days: CampaignDays
@@ -332,6 +334,7 @@ export function newWorld(
   return {
     round,
     players: {},
+    stats: {},
     difficulty,
     days,
     phase: 'waiting',
@@ -418,8 +421,11 @@ export function live(s: World) {
     (!s.drill || s.drill === 'live')
   )
 }
+export function victory(s: World) {
+  return s.phase === 'vacation' || s.phase === 'freedom'
+}
 export function ended(s: World) {
-  return s.phase === 'vacation' || s.phase === 'freedom' || s.phase === 'defeat'
+  return victory(s) || s.phase === 'defeat'
 }
 export function canRestart(s: World) {
   return !s.drill && s.phase !== 'waiting' && !ended(s)

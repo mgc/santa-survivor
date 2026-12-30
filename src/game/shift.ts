@@ -83,6 +83,7 @@ import {
 } from './damage.ts'
 import { offer, stockYard } from './planner.ts'
 import { settle, wispMissing } from './orders.ts'
+import { register, SledRides } from './stats.ts'
 import { canRestart, live, ended, newWorld, online, type Phase, type World } from './world.ts'
 import { patches, spawn } from './yard.ts'
 
@@ -140,6 +141,7 @@ export class Shift {
   private arrowTimes = new Map<number, number>()
   private sweptAt = 0
   private felling = new Felling()
+  private rides = new SledRides()
   private flock: Flock
 
   constructor(seed = Math.floor(Math.random() * 4294967296)) {
@@ -167,6 +169,7 @@ export class Shift {
     p.ready = false
     p.ack = 0
     this.attach(id)
+    if (canRestart(s)) register(s, p)
     if (s.phase === 'snowflake') this.checkReady()
     return p
   }
@@ -187,7 +190,10 @@ export class Shift {
     p.melee = null
     p.impactAt = 0
     if (!ended(s)) releaseHand(s, p)
-    if (live(s)) release(s, p)
+    if (live(s)) {
+      release(s, p)
+      this.rides.sample(s, this.coordinator)
+    }
     this.checkReady()
     this.outcome()
   }
@@ -208,6 +214,7 @@ export class Shift {
 
   private phase(name: Phase, deadline = 0) {
     const s = this.s
+    if (live(s)) this.rides.sample(s, this.coordinator, true)
     if (s.phase === 'siege' || name === 'defeat') cancelAttacks(s)
     // A projectile still in flight at the bell cannot hit a fresh spawn.
     s.grenades.length = 0
@@ -291,6 +298,7 @@ export class Shift {
     this.resetCampaign(crewSize, lobby.difficulty, lobby.days)
     this.morning(true)
     for (const p of Object.values(this.s.players)) {
+      if (p.connected) register(this.s, p)
       continueFromLobby(p, lobby.players[p.id])
       if (p.connected) this.attach(p.id, held.get(p.id))
     }
@@ -843,8 +851,11 @@ export class Shift {
       case 'lift':
         return lift(s, p)
       case 'ride':
-      case 'push':
-        return board(s, p, m.key === 'push')
+      case 'push': {
+        const reason = board(s, p, m.key === 'push')
+        this.rides.sample(s, this.coordinator)
+        return reason
+      }
       case 'snatch': {
         const box = !p.hand && target(p, s)?.present?.box
         if (box && box.toys.length && !Object.keys(box.grips).length)
@@ -945,6 +956,7 @@ export class Shift {
     syncStacks(s)
     if (this.coordinator && !s.mill.running && s.mill.queue.length) start(s)
     const impacts = moveSleds(s, this.pads, this.localSeat, this.coordinator)
+    this.rides.sample(s, this.coordinator)
     syncBarrels(s)
     if (impacts) {
       // Resolve all riders at their actual impact positions before damage.

@@ -1,3 +1,4 @@
+import { credit } from './stats.ts'
 import {
   carried,
   loadInWay,
@@ -143,7 +144,10 @@ export function deliverPresent(s: World, box: BigPresent) {
   )
     return false
   for (const toy of box.toys) stage(s, toy, box.id)
-  for (const id in box.grips) s.players[id].activity = { at: s.now, kind: 'deliver' }
+  for (const id in box.grips) {
+    credit(s, id, 'presents', box.toys.length)
+    s.players[id].activity = { at: s.now, kind: 'deliver' }
+  }
   delete s.presents[box.id]
   return true
 }

@@ -1,3 +1,4 @@
+import { credit } from './stats.ts'
 import { flight, launch, trace, embedTime, maxFlight, type ShotTarget } from './bow.ts'
 import { crowFall, crowPosition } from './crow-flight.ts'
 import { canButcher, carcassTarget, chopCarcass } from './carcasses.ts'
@@ -119,6 +120,7 @@ export function hurt(s: World, p: Elf, damage: number, from: Vec = p, spray = tr
   p.hp = Math.max(0, p.hp - damage)
   p.hitAt = s.now
   if (!p.hp) {
+    credit(s, p.id, 'nearDeaths')
     flash(s, 'down', p, from, { victimId: p.id })
     p.trap = null
     p.revive = null
@@ -215,6 +217,9 @@ export function strike(
   const { x, z } = e
   e.hitAt = s.now
   const by = automatic ? undefined : attacker(from)
+  // The coordinator may reconstruct the fall of an already removed
+  // animal after merging two hits. Both hits were credited at impact.
+  if (by && s.enemies.includes(e)) credit(s, by, 'damage', hp - e.hp)
   if (e.kind === 'bear') e.hitBy = by
   const wolfDeath = e.kind === 'wolf' && !e.hp
   if (wolfDeath || cue?.kind !== 'snow')

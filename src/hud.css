@@ -4,6 +4,7 @@
 @import './client/ribbon.css';
 @import './client/menus.css';
 @import './client/night.css';
+@import './client/results.css';
 
 * {
   box-sizing: border-box;
