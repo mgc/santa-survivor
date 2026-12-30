@@ -621,12 +621,12 @@ export class Expedition {
     assert(slot >= 0)
     yield* this.press(id, 'equip', { qty: slot + 1 })
   }
-  *snowshoes(): Script {
+  *snowshoes(wearers = 4): Script {
     const { s } = this
     if (!s.owned.includes('shoes')) return
     // Equip the loggers, maker and courier. Each pair costs sticks, a
     // trip to the bench and a pickup, including on the solo route.
-    const crew = this.t.ids.slice(0, 4).filter((id) => !s.players[id].footwear)
+    const crew = this.t.ids.slice(0, wearers).filter((id) => !s.players[id].footwear)
     const trips = []
     let missing = crew.length * crafts.shoes.stick! - s.stock.stick
     for (const id of crew) {
