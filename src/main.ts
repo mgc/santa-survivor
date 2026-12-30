@@ -1426,10 +1426,10 @@ async function prepareYard(models: ReturnType<typeof loadModels>) {
   art.prepare(camera)
   if (!graphics.low) renderer.render(scene, camera)
   progress.value = 92
-  if (preview) {
-    if (!graphics.low) await finishWarmup(renderer)
-    art.reset(true)
-  }
+  // Practice has no lobby preview. Its first visible frame can still
+  // block on the queued loading draws, so wait behind the loading bar.
+  if (!graphics.low) await finishWarmup(renderer)
+  if (preview) art.reset(true)
   yardReady = true
 }
 boot().catch((error) => {

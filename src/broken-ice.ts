@@ -61,6 +61,7 @@ export function brokenIce(
   water: T.ShaderMaterial,
   opening: T.Vector4,
   height: number,
+  warmup?: T.Group,
 ) {
   const group = new T.Group()
   const rim = fracture()
@@ -72,6 +73,9 @@ export function brokenIce(
     new T.MeshStandardMaterial({ color: 0xc3efff, flatShading: true, roughness: 0.27 }),
     38,
   )
+  // One opening covers every sheet. The spray needs the instanced
+  // program even on Low, where the scene skips compileAsync.
+  warmup?.add(rim.clone(), new T.InstancedMesh(chunks.geometry, chunks.material, 1))
   const piece = new T.Object3D()
   // Include the highest splash, even if a peer first sees settled chips.
   chunks.boundingSphere = new T.Sphere(new T.Vector3(), 2.25)

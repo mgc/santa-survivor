@@ -14,6 +14,7 @@ import {
 import { carvedStone } from '../src/water-light.ts'
 import { lampLight, lampHalos, lampReach, trailLamps, trailLight } from '../src/lamp-light.ts'
 import { iceMirror, onMirror, reflectionGap } from '../src/ice-mirror.ts'
+import { brokenIce } from '../src/broken-ice.ts'
 import { trailShadow } from '../src/groundlight.ts'
 import { iceEdge, icePatches } from '../src/game/ice.ts'
 import type { Models } from '../src/models.ts'
@@ -425,6 +426,37 @@ test('software renderers can prepare the beach without parallel shader compilati
   assert.equal(bound, null)
   assert.equal(await ready, scene)
   assert(compiled)
+})
+
+test('loading covers the first fracture and instanced spray without opening the ice', () => {
+  const scene = new T.Scene()
+  const samples = new T.Group()
+  const water = new T.ShaderMaterial()
+  const opening = new T.Vector4()
+  const update = brokenIce(scene, water, opening, 3, samples)
+  const visible = (root: T.Object3D) => {
+    const meshes: T.Mesh[] = []
+    root.traverseVisible((o) => {
+      if (o instanceof T.Mesh && o.material !== water) meshes.push(o)
+    })
+    return meshes
+  }
+  const warm = visible(samples)
+  assert.equal(warm.length, 2)
+  assert.equal(visible(scene).length, 0)
+  assert.equal(opening.z, 0)
+
+  update({ x: 55, z: -48, openedAt: 1000, at: 1000, victim: 'a' }, 1120, 0.5)
+  const splash = visible(scene)
+  assert.equal(splash.length, 2)
+  assert(opening.z > 0)
+  for (const mesh of splash) {
+    const sample = warm.find((o) => o.material === mesh.material)
+    assert(sample && sample !== mesh)
+    assert.equal(sample.geometry, mesh.geometry)
+    assert.equal(sample instanceof T.InstancedMesh, mesh instanceof T.InstancedMesh)
+    if (sample instanceof T.InstancedMesh) assert.equal(sample.count, 1)
+  }
 })
 
 test('a failed beach warmup restores the active render target and scissor', () => {

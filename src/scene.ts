@@ -129,6 +129,9 @@ export async function build(
     if (low) low.render(world, eye)
     else renderer.render(world, eye)
   }
+  for (const mesh of m.warmup.children) mesh.frustumCulled = false
+  m.warmup.visible = false
+  scene.add(m.warmup)
   // The tile attributes and materials are ready. Submit their programs before
   // computing the snow heights so the driver and the CPU can work in parallel.
   const programs = startLow
@@ -156,27 +159,27 @@ export async function build(
       // Allocate it only after the main scene has finished compiling.
       void portraits.prepare()
       environment.prepare()
-      if (low) {
-        low.prepare()
-        trail.reset()
-        return
-      }
-      trail.prepare()
-      powderFX.prepare(camera)
-      assaultFX.prepare(camera)
       const sample = avatars[0].root
       const visible = sample.visible
       try {
+        m.warmup.visible = true
+        if (low) return low.prepare()
+        trail.prepare()
+        powderFX.prepare(camera)
+        assaultFX.prepare(camera)
         // compileAsync links hidden materials too, but the first stencil draw
         // can still stall when Santa closes in. One elf covers every seat.
         sample.visible = true
         outlines[0](true)
         drawPixel(renderer, scene, camera)
       } finally {
-        outlines[0](false)
-        sample.visible = visible
-        powderFX.reset()
-        assaultFX.reset()
+        m.warmup.visible = false
+        if (!low) {
+          outlines[0](false)
+          sample.visible = visible
+          powderFX.reset()
+          assaultFX.reset()
+        }
         trail.reset()
       }
     },
