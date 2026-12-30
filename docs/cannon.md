@@ -52,7 +52,7 @@ Move to get up, then lift together again. The team gets one spill per crossing. 
 
 With empty hands at the back of a grounded cannon, press **E** to fire along the barrel. At either side **E** always operates a rope. The cooldown starts at ignition and lasts 60 seconds. Carrying does not reset it.
 
-Sweep the fast, shallow ballistic path from the muzzle between ticks, including after a stall. Reuse the powder barrel blast with more lingering smoke. Include crows in creature hits and preserve normal kill attribution, meat and crowns. Knock Santa back along the shot, interrupt his attack, and deal half his maximum HP subject to the usual retreat threshold. Spare elves. Respect reduced motion for camera kick.
+Sweep the fast, shallow ballistic path from the muzzle between ticks, including after a stall. Reuse the powder barrel blast with more lingering smoke. Include crows in creature hits and preserve normal kill attribution, meat and crowns. Knock Santa back along the shot, interrupt his attack, and deal 20% of maximum HP on Easy, 12% on Medium or 4% on Hard, rounded up and subject to the usual retreat threshold. Spare elves. Respect reduced motion for camera kick.
 
 ## Room ownership
 

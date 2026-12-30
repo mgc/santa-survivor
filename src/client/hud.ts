@@ -141,7 +141,7 @@ function lobbyView(send: Send, camera: Camera, speaking: ReadonlySet<string>) {
     details.hidden = !!pending
     const rule = rulesFor(s)
     const wolves = gatePackSize(s.difficulty, total, rule)
-    const order = openingSize(Math.max(total, 2), s.difficulty, s.days, rule)
+    const order = openingSize(Math.max(total, 1), s.difficulty, s.days, rule)
     txt(dates, 'December ' + december(s, 1) + ' – 24')
     txt(shifts, s.days === 5 ? 'five' : 'twelve')
     for (const button of modes) {

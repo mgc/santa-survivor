@@ -145,6 +145,7 @@ test('two editors merge by field, publish every preset together, and retain conc
 
 test('live changes reach host and guest but keep the current orders, clock and paid job intact', () => {
   const t = new Trial()
+  for (const o of t.s.orders) o.done = o.qty
   t.s.stock.wood = 9
   queue(t.s, 'car')
   const orders = structuredClone(t.s.orders),
@@ -343,9 +344,8 @@ test('every preset scales the complete Dream tree and refunds each purchase at i
       const saved = createDoc(t.game, 'a')
       editTuning(saved, set('upgradeCostPercent', 150, id))
       s.tuning = readTuning(saved)
-      assert.equal(priceFor(s, 'boneKnife'), 2)
-      assert.equal(priceFor(s, 'millinery'), 4)
-      assert.equal(priceFor(s, 'shoes'), 18)
+      for (const k of ['boneKnife', 'millinery', 'shoes'] as const)
+        assert.equal(priceFor(s, k), upgradePrice(k, builtIn[id].upgradeCostPercent))
       editTuning(saved, publish)
       s.tuning = readTuning(saved)
       assert.equal(priceFor(s, 'boneKnife'), 3)
@@ -391,8 +391,17 @@ const crew: Scenario = {
   pace: 'steady',
   timber: 'saw',
 }
+// Isolate resource exhaustion and locked lines from the opening and final rushes.
+const relaxed = {
+  ...builtIn['hard-12'],
+  target1: 3,
+  limit1: 8,
+  target12: 7,
+  limit12: 10,
+  upgradeCostPercent: 100,
+}
 test('isolated forecasts spend finite timber and can compare redwoods with four-stick conversions', () => {
-  const rules = builtIn['hard-12']
+  const rules = relaxed
   const saw = forecast(crew, rules)
   assert.deepEqual(forecast(crew, rules), saw)
   const sticks = forecast({ ...crew, timber: 'sticks' }, rules)
@@ -421,7 +430,7 @@ test('isolated forecasts spend finite timber and can compare redwoods with four-
 })
 
 test('the 12-day forecast can clear the ledger with both designs or carry just the consoles', () => {
-  const rules = builtIn['hard-12']
+  const rules = relaxed
   const mechanical = forecast({ ...crew, strategy: 'mechanical' }, rules)
   assert.equal(mechanical.used.wisp, 0)
   assert(mechanical.used.ore > 0)
@@ -436,7 +445,7 @@ test('the 12-day forecast can clear the ledger with both designs or carry just t
 
 test('the forecast accounts for emergency bundles after exhausting base wood and saplings', () => {
   const scenario = { ...crew, crew: 10, timber: 'sticks' as const }
-  const rules = { ...builtIn['hard-12'], car_wood: 8, train_wood: 8, bird_cone: 8 }
+  const rules = { ...relaxed, car_wood: 8, train_wood: 8, bird_cone: 8 }
   const sticks = forecast(scenario, rules)
   assert(sticks.windfall.stick > 0)
   assert.equal(sticks.used.stick, sticks.supply.stick + sticks.extraSticks + sticks.windfall.stick)
@@ -448,7 +457,7 @@ test('the forecast accounts for emergency bundles after exhausting base wood and
 
 test('the forecast changes purchases, order mix and carryover with proposed prices and pace', () => {
   const s = { ...crew, strategy: 'advanced' as const }
-  const rules = builtIn['hard-12']
+  const rules = relaxed
   const base = forecast(s, rules)
   const expensive = forecast(s, { ...rules, upgradeCostPercent: 300 })
   assert(base.shifts[0].upgrades.includes('electronic'))
@@ -472,7 +481,13 @@ test('the forecast changes purchases, order mix and carryover with proposed pric
 test('the scripted siege actually fights with the proposed health and retreat threshold', () => {
   const result = forecastFight(
     { ...crew, crew: 2 },
-    { ...builtIn['hard-12'], santaPair: 350, retreatPercent: 40 },
+    {
+      ...builtIn['hard-12'],
+      santaPair: 350,
+      retreatPercent: 40,
+      waveSeconds: 25,
+      waveExponent: 64,
+    },
   )
   assert.equal(result.initial, 350)
   assert.equal(result.retreat, 140)

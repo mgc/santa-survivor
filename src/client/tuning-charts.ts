@@ -16,6 +16,7 @@ import { shotgun } from '../game/shotgun.ts'
 import {
   reinforcements,
   santaStats,
+  santaHit,
   toyFields,
   type Preset,
   type Rules,
@@ -244,12 +245,16 @@ function wildlife(chart: Chart) {
            ['Bear', creature.bear.damage],
            ['Crow', crowDamage],
            ['Minion', creature.minion.damage],
-           ['Santa', rules.santaDamage],
+           ['Santa', santaHit(rules, scenario.crew)],
          ] as const
        )
          .map(([k, n]) => {
            const hit = enemyDamage(scenario.difficulty, n, rules)
-           const old = enemyDamage(scenario.difficulty, k === 'Santa' ? live.santaDamage : n, live)
+           const old = enemyDamage(
+             scenario.difficulty,
+             k === 'Santa' ? santaHit(live, scenario.crew) : n,
+             live,
+           )
            return `<div class="t-stock"><span>${k}</span>${meter(hit, 100, old, hit >= 100 ? 't-over' : '')}<b>${hit} HP</b></div>`
          })
          .join('')}
@@ -289,10 +294,10 @@ function santa(chart: Chart) {
     ['Retreat threshold', fmt(hp.retreat) + ' HP'],
     ['Damage needed', fmt(hp.maxHp - hp.retreat) + ' HP'],
     ['Close shotgun hits', hits],
-    ['Damage per hit', enemyDamage(difficulty, rules.santaDamage, rules) + ' HP'],
+    ['Damage per hit', enemyDamage(difficulty, santaHit(rules, crew), rules) + ' HP'],
   ]
   const waves = [
-    ['At arrival', 2 + rules.extraEnemies],
+    ['At arrival', crew === 1 ? 1 + Math.ceil(rules.extraEnemies / 2) : 2 + rules.extraEnemies],
     ['Reinforcement cap', wave.cap],
     ['First check', '14s'],
     ['Next checks', (wave.interval / 1000).toFixed(1) + 's'],

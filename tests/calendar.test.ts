@@ -322,6 +322,7 @@ test('required toys use existing slots, including with zero shares and tiny cust
   Object.assign(s.stock, { ore: 24, wood: 24, berry: 12, stick: 12, cone: 6 })
   const rules: Rules = {
     ...builtIn['easy-12'],
+    target12: 10,
     robotLow: 0,
     robotHigh: 0,
     consoleLow: 0,

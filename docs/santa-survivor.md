@@ -50,11 +50,11 @@ Any elf can choose the shared difficulty and calendar in the lobby. Everyone kee
 
 A disconnected elf leaves their load behind during play. Their seat and belt are held for 30 seconds after the loss is detected. They can return in the same tab. If the seat expires, the gear drops and a new elf can join. Absent elves do not vote. If the whole crew disconnects, a visitor can host the same game after five seconds of silence while the other elves still have time to return. This requires a free seat. A returning host rejoins as a player.
 
-| Difficulty | Opening cars for two | Increase to base goal | Extra enemies at dusk / siege start | Enemy speed | Enemy damage |
+| Difficulty | Opening cars for two, Quick / 12 Days | Increase after day one | Extra enemies at dusk / siege start | Enemy speed | Enemy damage |
 |---|---:|---|---:|---:|---:|
-| Easy, default | 3 | None | 0 | Standard | Standard |
-| Medium | 5 | 25%, rounded up, at least 2 extra | 2 | +14% | +30% |
-| Hard | 6 | 50%, rounded up, at least 3 extra | 4–10 / 4 | +28% | +60% |
+| Easy, default | 24 / 19 | None | 0 | Standard | Standard |
+| Medium | 26 / 21 | 25%, rounded up, at least 2 extra | 2 | +14% | +30% |
+| Hard | 27 / 22 | 50%, rounded up, at least 3 extra | 4–10 / 4 | +28% | +60% |
 
 Medium adds a hunter on the trail and a wolf at the east gate when dusk starts. Hard adds a bear on the western trail and a second attack from the north gate halfway through dusk, with 30 seconds left in Quick Game or 15 seconds left in 12 Days. Each Hard attack sends one wolf per three elves at dawn, rounded up. A howl and a warning announce the gate and pack size. The wolves start moving a second apart and can spot elves across the square. The crew can meet it outside the fence, set traps, or regroup by the workshop.
 
@@ -76,13 +76,13 @@ Wisps and predators arrive at the start of dusk. Dusk is included in the shift t
 
 ## First gift
 
-For two elves on Easy, Santa wants three wooden cars, one train and one pine bird. Start with a car.
+Two elves on Easy Quick Game owe 24 wooden cars, one train and one pine bird. Start with a car and keep the mill working. Expect unfinished gifts to carry into day two.
 
 1. Pick up two pieces of wood in the yard with **E**. Unload at the shared chest or bring the bundle straight to the Magic Mill.
 2. Use **Tab** at the mill, select Wooden car and queue it. The wheels turn and mint-green lights swirl in the tank. Go for more wood or help with the right tool.
-3. As soon as the car emerges, press **E** to take it. The order still reads **0/3**.
+3. As soon as the car emerges, press **E** to take it. The order still reads **0/24**.
 4. At the wrapping table press **E**. Paper folds around the car. Stay nearby to receive the parcel, or leave it for a friend to collect.
-5. Carry the parcel to the fir. Check the preview and press **E**. Everyone sees **1/3**.
+5. Carry the parcel to the fir. Check the preview and press **E**. Everyone sees **1/24**.
 
 The guide follows the actual toy, carrier or recoverable drop. If another elf takes over, the first elf can get back to gathering. Guidance stays on by default for **all of day one**, including for late joiners. **J** hides or restores it. Once the first order is complete, the ribbon congratulates the team and suggests extra gifts or gathering for tomorrow. The shift continues to the bell.
 
@@ -202,15 +202,15 @@ Defenses can help against wildlife as well as Santa. They stay where placed and 
 
 ### Morning orders
 
-Each line asks for a specific toy and count. The crew sees the new list at dawn, alongside all unfinished lines. Larger crews get larger targets, with less work per elf. On day one, crew size and difficulty set the car count. Multiplayer crews also owe one train and one pine bird. A solo elf gets the same total in cars and trains.
+Each line asks for a specific toy and count. The crew sees the new list at dawn, alongside all unfinished lines. Larger crews get larger targets, with less work per elf. On day one, crew size and difficulty set the car count. Multiplayer crews also owe one train and one pine bird. Solo starts with a shorter list of cars and one train. On Easy that means 23 gifts in Quick Game or 19 in 12 Days.
 
-Day two adds two presents for a pair and three for crews of three to ten after difficulty scaling. Solo targets on day two are four on Easy, six on Medium and seven on Hard. For a pair on Easy in Quick Game, the five daily targets are **5, 6, 6, 7 and 9** with both toy families unlocked by day three.
+Day two adds two presents for a pair and three for crews of three to ten after difficulty scaling. Solo targets on day two are four on Easy, six on Medium and seven on Hard. For a pair on Easy in Quick Game, the five daily targets are **26, 6, 6, 7 and 26** with both toy families unlocked by day three.
 
 From day three, each of **Mechanical toys** and **Electronic toys** still locked adds **two basic toys** in Quick Game or **one** in 12 Days. A pair on Easy in Quick Game therefore starts day three with a target of ten with neither, eight with one, or six with both. Each unlock also introduces its own recipe to the possible orders. Day three gives the first slot to a pine bird so the crew has a reason to climb onto one another’s shoulders.
 
 In **12 Days**, Santa requires at least one new robot each morning from day 6 and one new console each morning from day 9. These toys count toward the preview total. They arrive even if the crew skipped a design, has no wisps or has a full backlog. Buy Pickaxe and Mechanical toys by night 5, then Electronic toys by night 8. Bring wisps home at dusk on day 8. Missed toys keep their original dates and can be delivered after the crew unlocks the designs.
 
-Treat the preview as an upper bound on new work. Available ingredients, already made toys, tools, outstanding orders and travel time can reduce the remaining slots or change the mix. Quick Game allows up to one missing wisp to fetch at dusk. In 12 Days, extra consoles and Walkie Talkies need banked wisps or existing toys. Every third shift prioritizes a pine bird when there’s room.
+Treat the preview as an upper bound on new work. The first shift can run over even at a steady pace. The middle shifts leave time to catch up. Save supplies and unlock faster production before the final rush. Available ingredients, already made toys, tools, outstanding orders and travel time can reduce the remaining slots or change the mix. Quick Game allows up to one missing wisp to fetch at dusk. In 12 Days, extra consoles and Walkie Talkies need banked wisps or existing toys. Every third shift prioritizes a pine bird when there’s room.
 
 On 12 Days Hard, the order can require wood beyond the oaks and fallen logs. Bank sticks from small trees and turn four into one wood at the Workbench. A pair with a crafted saw can instead fell a redwood above Wisp Fen for 64 wood. Bring an axe to cut the fallen log. The last fallback for a completely exhausted valley is a car order with any missing basic supplies left loose on the trail. Previous debt still stands.
 
@@ -242,11 +242,11 @@ Yesterday the team owed one car. Today Santa asks for three. Four cars and a fan
 
 Allow about three minutes to bring it back to camp with two elves, or two minutes with **Walk faster** and **Snowshoes**. On solid ice, three steps by a carrier without Snowshoes can bring everyone down. On intact thin ice, each carrier risks breaking through with every step. Get up and lift together again to finish crossing.
 
-Carry the cannon toward your target to turn the barrel. Use **E** to release your rope or **X** to set it down for everyone. It stays where you leave it through the night. Stand behind the grounded cannon and press **E** to fire. The blast kills nearby creatures and knocks back Santa for half of his maximum health. The cannon takes a minute to reload.
+Carry the cannon toward your target to turn the barrel. Use **E** to release your rope or **X** to set it down for everyone. It stays where you leave it through the night. Stand behind the grounded cannon and press **E** to fire. The blast kills nearby creatures and knocks back Santa. It takes 20% of his maximum HP on Easy, 12% on Medium or 4% on Hard. The cannon takes a minute to reload.
 
 ### The yard runs out
 
-A pair on Easy starts with eight logs and three berries. That covers the three cars and one train. A solo elf needs ten logs for five toys. Quick Game supplies eight in the yard, so gather two more on the trail. In 12 Days all ten are in the starter pile. Any of these starter supplies still in the yard disappear at the first bell. Gathered goods survive. Later harvest sites are finite and keep their depletion overnight.
+A pair on Easy starts with 50 logs and 24 berries in Quick Game or 40 logs and 19 berries in 12 Days. The starter pile covers the cars and train. Any of these starter supplies still in the yard disappear at the first bell. Gathered goods survive. Later harvest sites are finite and keep their depletion overnight.
 
 The [compact valley](design/map-ideas/README.md) forms a loop. Take the west gate through Holly Hollow to Split Crown, cross the ridge to Timber Run, descend past Wisp Fen and return through the east gate. Shortcuts from the ridge meet above the cabin. Red trail cloth marks the way home.
 
@@ -369,7 +369,7 @@ At top speed on skis, a sled or a horse, hitting another elf knocks them down un
 
 Any elf can propose a purchase or undo anyone’s choice **from tonight**. A proposal spends the displayed price and can satisfy a prerequisite immediately. Undo dependents first. Undo refunds the exact price. Starting designs and previous nights are permanent for this run.
 
-The tables show base prices. The [Workshop setting for upgrade costs](difficulty-tuning.md#what-changes-when) scales each paid design, rounded to the nearest point with a minimum of one. Changing it leaves earlier purchases and refunds at the original price.
+The tables show Quick Game prices. In 12 Days, prices are 120% of base on Easy, 130% on Medium and 140% on Hard. The [Workshop setting for upgrade costs](difficulty-tuning.md#what-changes-when) scales each paid design, rounded to the nearest point with a minimum of one. Changing it leaves earlier purchases and refunds at the original price.
 
 Edits preserve ready votes. Dawn begins immediately when every connected elf is ready. If one elf in a multiplayer crew is still deciding, the room counts down five seconds. Further edits keep that deadline. The countdown stops if two or more elves are unready or the crew drops to a single unready elf. At dawn, choices lock in and unused points carry over. Recipes appear at existing stations. Physical equipment still needs to be crafted.
 
@@ -416,9 +416,9 @@ The final bell closes delivery. Once the square is safe, the crew settles the sc
 
 After a short final tally, the crew regroups at full health. The chest, Workbench, equipment, sleds and placed defenses remain useful. Toy production, wrapping and delivery are closed. Horned, Krampus-like Santa advances with tin guards. Reinforcements keep coming. Waiting him out cannot win.
 
-Santa alternates a **sweep** and **stomp** up close and throws **flaming coal** at range. On Easy, each clean hit costs 30 HP. On Medium and Hard, one clean hit downs a healthy elf. Turn aside or dodge the sweep. Jump clear of the ground shock when the boot falls. Escape the marked coal blast or put solid cover in its path. A stationary shoulder stack or sled seat cannot clear the stomp.
+Santa alternates a **sweep** and **stomp** up close and throws **flaming coal** at range. On Easy, each clean hit costs 30 HP. Solo Medium hits for 52 HP. A clean hit downs a healthy elf in Medium co-op and on Hard. Turn aside or dodge the sweep. Jump clear of the ground shock when the boot falls. Escape the marked coal blast or put solid cover in its path. A stationary shoulder stack or sled seat cannot clear the stomp.
 
-Santa retreats at about 16% health. A pair needs 60 shotgun hits between them. Each elf above two at the final dawn adds ten hits on Easy and Medium or fifteen on Hard. Six elves need 100 hits on Easy and Medium or 120 on Hard. A fully drawn arrow does as much damage to Santa as one shotgun hit. Defense damage counts. Keep a rescuer out of the attack.
+Santa retreats at about 16% health. A pair needs 78 close shotgun hits on Easy, 119 on Medium or 374 on Hard to drive him off without other damage. Each extra elf at the last dawn adds 900, 1,250 or 12,000 HP respectively. A fully drawn arrow does as much damage to Santa as one shotgun hit. An elf must land the final blow. Keep a rescuer out of the attack.
 
 During a campaign, any elf can open **Controls** with **H**, choose **Restart Game** and confirm **Yes** to end the run for everyone. Everyone keeps their seat and invite. **No** or **Esc** cancels the restart.
 
@@ -487,7 +487,7 @@ Press **L** for fullscreen. The game tries to capture the mouse when play starts
 | Try this with friends | Expected result |
 |---|---|
 | Make a car, drop it, have another elf wrap it and slap the carrier at the roots. | A single wrapped parcel is recoverable. Only deliberate delivery moves the order. |
-| With two elves on Easy, complete day one with no toys, then repeat with three cars, a train and a pine bird delivered in basic paper. | The first crew earns one point and owes five toys. The second earns six, enough for Walk faster and then Sled. Both already know Axe. |
+| With two elves on Easy Quick Game, end day one empty-handed. Repeat with three cars, a train and a pine bird delivered in basic paper. | The first crew earns one point and owes 26 toys. The second earns six, enough for Walk faster and then Sled, and owes 21 cars. Both already know Axe. |
 | Leave a fancy gift on the shelf overnight, then deliver it as an extra. | Production scores on the first day. Extra and quality score on the second. |
 | Leave a mill cycle and a fold unfinished at the bell. | Both resume in the morning without another charge. Neither gift counted as delivered. |
 | Make up an earlier miss on Christmas Eve. Repeat with the same score and one missing car. | The clear list earns Vacation. The outstanding car starts the siege. |

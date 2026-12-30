@@ -230,7 +230,7 @@ test('12 Days keeps crows from the same roost distinct on the shelf and through 
   const t = new Trial(2, 72566, 'easy', 12)
   const { s, a } = t
   const ids = []
-  s.bank = 14
+  s.bank = 17
   while (s.day < s.days) {
     if (s.day === 11) t.next('walk', 'skis', 'millinery')
     else t.next()

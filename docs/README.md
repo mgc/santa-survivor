@@ -9,7 +9,7 @@
 | [Game specification](santa-survivor.md) | Both calendars, station rules, recipes, orders, upgrades, combat, endings and controls |
 | [Character lab](characters.md) | [Elf viewer](../evidence/characters/index.html), [waiting room](../evidence/characters/lobby-6.jpg), game reactions, workflow research and [profiling](../characters/README.md#performance) |
 | [Implementation specification](santa-survivor-implementation.md) | Browser simulation, Automerge synchronization, rendering, testing and publishing |
-| [Simulation and balance](simulation.md) | Tuning values, campaign measurements, travel times and the limits of automated playtests |
+| [Balance playtest](balance-playtest.md) | Outcomes for one to ten elves, both calendars, opening pressure and Hard resource checks |
 | [Difficulty tuning](difficulty-tuning.md) | Edit the six shared presets, compare forecasts and publish changes from the Workbench |
 | [Graphics lab](graphics.md) | [Interactive comparison](../evidence/graphics/index.html), rendering techniques and 18-route timing results |
 | [Combat playtest](wolf-combat.md) | Guard and dodge timing, weapon comparisons and encounter checks |
@@ -28,7 +28,7 @@ Choose a campaign next to **Team difficulty** in the lobby. Dusk is part of the 
 | Quick Game | Dec 20–24 | 5 min | Last 60 s | 25 min | About 34 min |
 | 12 Days | Dec 13–24 | 4 min | Last 30 s | 48 min | About 72 min |
 
-See the [campaign balance report](campaign-balance.md) for the Hard changes, resource costs and simulated results.
+See the [campaign balance report](balance-playtest.md) for the Hard changes, resource costs and simulated results.
 
 Clearing the square and a possible siege take extra time. In **Dream Upgrades**, a five-second countdown starts when only one teammate is still choosing. Daylight keeps running while you browse a station or map.
 
@@ -99,15 +99,15 @@ On `santa.horse`, open **Controls** during play and turn off **Share game statis
 
 The numbers in this guide use the built-in settings. During a campaign, open **Workbench → Difficulty** to [edit and simulate the six presets together](difficulty-tuning.md). **Update Game** applies every pending change in the room.
 
-| Level | Opening cars for two | Daily base goal | Extra dusk hunters | Minions at siege start | Enemy speed | Enemy damage |
+| Level | Opening cars for two, Quick / 12 Days | Goal increase after day one | Extra dusk hunters | Minions at siege start | Enemy speed | Enemy damage |
 | --- | ---: | --- | ---: | ---: | ---: | ---: |
-| Easy | 3 | Standard | 0 | 2 | Standard | Standard |
-| Medium | 5 | +25%, at least two more | 2 | 4 | +14% | +30% |
-| Hard | 6 | +50%, at least three more | 4–10 | 6 | +28% | +60% |
+| Easy | 24 / 19 | Standard | 0 | 2 | Standard | Standard |
+| Medium | 26 / 21 | +25%, at least two more | 2 | 4 | +14% | +30% |
+| Hard | 27 / 22 | +50%, at least three more | 4–10 | 6 | +28% | +60% |
 
-Co-op crews also owe **one train and one pine bird** on day one. For two elves, that makes five toys on Easy, seven on Medium and eight on Hard.
+Co-op crews also owe **one train and one pine bird**. Solo gets a smaller opening order of cars and one train, and half as many guards when Santa arrives. The starter piles cover the wood and berries. Bring in what you can before nightfall. Leftover orders carry forward, and unused starter piles disappear.
 
-**Playing solo?** You get the same total in cars and trains. In Quick Game, collect two more logs beyond the starter pile to finish the order. In 12 Days, the extra logs are already in the yard.
+Use the middle days to catch up and prepare for Christmas Eve. Quick Game uses the base Dream Upgrade prices below. On 12 Days, designs cost 120% of base on Easy, 130% on Medium and 140% on Hard, rounded per design.
 
 Goal increases round up. The planner checks whether the crew can make the order with its remaining time and supplies. Hard also leaves less time for mistakes. A wolf can down a healthy elf with two bites on Hard.
 
@@ -271,7 +271,7 @@ An exclamation mark at the aim ring and an amber name tag warn when someone coul
 
 From day three, two extra wolves roam at dusk. The chance of a bear at Timber Run doubles to 80% from day four onward. Some hunt in pairs. Watch the animals’ shoulders and jaws to anticipate a bite. A wounded elf leaves blood on the snow. A fallen elf can crawl or tap **E** on snow to make a snow angel. The sweep takes two seconds and leaves a print until dawn. A friend can revive them to half health even during the sweep. If everyone falls, the run ends immediately in **Defeat**, even on day one. The camera settles on your fallen crew. Only points earned before this shift count. Defeated animals and guards fall where they die. You can walk over them. Any unharvested bodies disappear at dawn or on replay.
 
-Clear every obligation by the final cutoff to earn **Vacation**. Any remaining shortfall brings a siege. Watch the horns and feet. Dodge the arm sweep, jump as the raised boot comes down, and run out of the marked circle when Santa winds up a flaming lump of coal. A barricade can stop a throw. On Easy, each clean hit from Santa costs 30 HP. On Medium and Hard, one clean hit downs a healthy elf. Keep a rescuer clear of the blow. Drive Santa down to the marked retreat threshold for **Freedom**. Bring friends. A pair needs 60 shotgun hits between them. Each additional elf at dawn adds ten hits on Easy and Medium or fifteen on Hard. Six elves need 100 hits on Easy and Medium or 120 on Hard. A fully drawn arrow does as much damage to Santa as one shotgun hit. Other weapons and defenses count toward the same goal. If everyone falls together in the fight, the crew suffers **Defeat**. All connected players can vote to start over together in the same room.
+Clear every obligation by the final cutoff to earn **Vacation**. Any remaining shortfall brings a siege. Watch the horns and feet. Dodge the arm sweep, jump as the raised boot comes down, and run out of the marked circle when Santa winds up a flaming lump of coal. A barricade can stop a throw. On Easy, each clean hit costs 30 HP. Solo Medium hits for 52 HP. A clean hit downs a healthy elf in Medium co-op and on Hard. Keep a rescuer clear of the blow. Drive Santa down to the marked retreat threshold for **Freedom**. Bring friends. A pair needs 78 close shotgun hits on Easy, 119 on Medium or 374 on Hard to drive him off without other damage. Each extra elf at the last dawn adds 900, 1,250 or 12,000 HP respectively. A fully drawn arrow does as much damage to Santa as one shotgun hit. An elf must land the final blow. If everyone falls together in the fight, the crew suffers **Defeat**. All connected players can vote to start over together in the same room.
 
 ### Crew stats
 
@@ -354,7 +354,7 @@ See the [ten-player playthrough profile](playthrough-performance.md) for traffic
 
 Run `pnpm profile:worker` to [measure local snapshot and garbage collection costs](worker.md) in Chromium. The profiler builds its own test bundle.
 
-For a longer live check, `pnpm test:open-house` plays five full shifts with a changing crew. It takes about 34 minutes. These multiplayer reports default to `.work/`. The [seeded balance simulations](campaign-balance.md) (`pnpm test:balance`, `pnpm test:balance:12` and `pnpm test:balance:gates`) and asset validation (`pnpm validate`) also run independently of the site.
+For a longer live check, `pnpm test:open-house` plays five full shifts with a changing crew. It takes about 34 minutes. These multiplayer reports default to `.work/`. The [seeded balance simulations](balance-playtest.md) (`pnpm test:balance`, `pnpm test:balance:12` and `pnpm test:balance:gates`) and asset validation (`pnpm validate`) also run independently of the site.
 
 With the built game running via `pnpm start`, `pnpm test:release` rebuilds from a separate copy using the frozen lockfile and the local pnpm cache. It compares every served file with both builds, including the optional graphics check if present. Use the same `PORT` for both commands if you override 4210. Run `pnpm test:static` to check the downloadable archive at the site root and under a nested path.
 

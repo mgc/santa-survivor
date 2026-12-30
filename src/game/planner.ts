@@ -83,17 +83,20 @@ const saplings = [...smallTrees.values()]
   .sort((a, b) => a.m - b.m)
 const openingExtras = ['train', 'bird'] as const
 
-function baseGoal(day: number, crew: number, rules: Rules) {
+function baseGoal(day: number, crew: number, rules: Rules, days: CampaignDays) {
   const { goalPercent, minExtraToys, crewExponent, pairCap, trioCap } = rules
   const limit = rules[`limit${day}`]
   const base = Math.min(
     limit,
     Math.round(rules[`target${day}`] * (Math.max(2, crew) / 2) ** (crewExponent / 100)),
   )
+  // The opening has one unassisted mill, even in a ten-elf room.
+  // A solo elf must alternate hauling and wrapping without a partner.
+  if (day === 1) return (crew === 1 ? Math.ceil(base * 0.85) : base) + minExtraToys
   const goal = base + Math.max(minExtraToys, Math.ceil((base * goalPercent) / 100))
   // Once starter piles expire, smaller crews spend most of a shift hauling.
   const cap = crew <= 2 ? pairCap : crew === 3 ? trioCap : 0
-  return day > 1 && cap ? Math.min(goal, cap) : goal
+  return day === days ? goal : cap ? Math.min(goal, cap) : goal
 }
 export function openingSize(
   crew: number,
@@ -101,7 +104,7 @@ export function openingSize(
   days: CampaignDays = 5,
   rules: Rules = builtIn[preset(difficulty, days)],
 ) {
-  return baseGoal(1, crew, rules) + openingExtras.length
+  return baseGoal(1, crew, rules, days) + openingExtras.length
 }
 export function goalSize(
   day: number,
@@ -111,7 +114,7 @@ export function goalSize(
   rules: Rules = builtIn[preset(difficulty, days)],
 ) {
   if (day === 1) return openingSize(crew, difficulty, days, rules)
-  const count = baseGoal(day, crew, rules)
+  const count = baseGoal(day, crew, rules, days)
   // Add the same number across difficulties, after rounding the base goal.
   if (day === 2 && crew >= 2) return count + (crew === 2 ? rules.secondPair : rules.secondTeam)
   return Math.max(count, requiredToys(day, days).length)
@@ -134,10 +137,9 @@ export function orderGoal(
 }
 export function stockYard(s: World, crew: number) {
   for (const p of patches) s.patches[p.id] = p.item === 'wisp' ? 0 : p.capacity
-  const cars = baseGoal(1, crew, rulesFor(s))
+  const cars = baseGoal(1, crew, rulesFor(s), s.days)
   const train = recipeFor(s, 'train').inputs
-  s.patches.wood =
-    recipeFor(s, 'car').inputs.wood! * (cars + Number(s.days === 12 && crew === 1)) + train.wood!
+  s.patches.wood = recipeFor(s, 'car').inputs.wood! * (cars + Number(crew === 1)) + train.wood!
   s.patches.berry = Math.max(cars, train.berry!)
 }
 
@@ -410,8 +412,14 @@ export function budget(
   // Leave room for a slow first batch, sorting mixed supplies, and evading
   // wildlife. The robot and console lines share one mill, not parallel lanes.
   const margin = rules.marginSeconds * 1000
-  const totalMs = Math.max(assembly, work, ...loads) + margin
-  if (totalMs + reserve > shiftDuration(s.days, rules)) problems.push('Shift window')
+  const workMs = Math.max(assembly, work, ...loads)
+  const totalMs = workMs + margin
+  // Opening work can spill into tomorrow. Keep every material, access
+  // and dusk check. Christmas Eve can ask for advance stock or tool help.
+  const window = shiftDuration(s.days, rules)
+  if (s.day === s.days) {
+    if (workMs > (window * rules.finalPace) / 100) problems.push('Shift window')
+  } else if (s.day !== 1 && totalMs + reserve > window) problems.push('Shift window')
   return {
     ok: !problems.length,
     problems,
@@ -427,6 +435,7 @@ export function budget(
     duskMs,
     gatheringMs,
     totalMs,
+    workMs,
   }
 }
 
@@ -486,12 +495,12 @@ function woodAllowance(s: World, crew: number) {
 export function offer(s: World, roll: () => number, crew = online(s).length): Order[] {
   const { day, owned } = s
   const rules = rulesFor(s)
-  const count = baseGoal(day, crew, rules)
+  const count = baseGoal(day, crew, rules, s.days)
   if (day === 1) {
     // A solo elf cannot reach a branch at the opening bell. Keep the
     // advertised toy count and replace the pine bird with a car.
     const first =
-      s.days === 12 && crew === 1
+      crew === 1
         ? [line(day, 'car', count + 1), line(day, 'train', 1)]
         : [line(day, 'car', count), ...openingExtras.map((kind) => line(day, kind, 1))]
     if (budget(s, first, crew).ok) return first

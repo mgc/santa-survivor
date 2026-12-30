@@ -10,6 +10,7 @@ import { demand, settle, stage } from './orders.ts'
 import { budget, offer, orderGoal, stockYard, workForToday, type Collection } from './planner.ts'
 import { newElf } from './player.ts'
 import { crafts } from './recipes.ts'
+import { emergenceMs } from './machine.ts'
 import { tune } from './rules.ts'
 import { fell } from './timber.ts'
 import { preset, recipeFor, type Rules } from './tuning.ts'
@@ -44,6 +45,8 @@ export type ForecastDay = {
   wolves: number
   crows: number
   upgrades: Design[]
+  footwear: number
+  bankedWisps: number
 }
 
 export type Forecast = {
@@ -164,7 +167,7 @@ function spend(s: World, plan: ReturnType<typeof budget>, take: Collection, used
 
 // A partial shift carries unfinished orders and their unspent inputs
 // into tomorrow. Skip work that lacks a wisp, even with spare mill time.
-function fit(s: World, due: Order[], limit: number, availableWisps: number) {
+function fit(s: World, due: Order[], limit: number, availableWisps: number, early: number) {
   const lines: Order[] = []
   for (const o of due) {
     const cost = recipeFor(s, o.kind).inputs.wisp ?? 0
@@ -181,7 +184,8 @@ function fit(s: World, due: Order[], limit: number, availableWisps: number) {
     return { lines, take, plan }
   }
   const fits = ({ plan }: ReturnType<typeof collect>) =>
-    plan.millMs <= s.deadline && !ingredientIds.some((k) => plan.shortages[k])
+    plan.millMs - early * sum(Object.values(plan.jobs)) <= s.deadline &&
+    !ingredientIds.some((k) => plan.shortages[k])
   const full = collect()
   if (fits(full)) return full
   // Starter piles expire, even for unfinished orders. When yesterday's
@@ -253,13 +257,18 @@ export function forecast(scenario: Scenario, rules: Rules, seed = 73, sample = f
     const bears = s.enemies.filter((e) => e.kind === 'bear').length
     const wolves = s.enemies.length - bears - raiders
     const speed = sample ? team * (0.87 + 0.26 * effort()) : factor / 1.07
-    const work = estimate.totalMs - rules.marginSeconds * 1000
+    // A courier can collect an emerging toy before it rolls out. Even
+    // fast crews need a first load of materials and one final tree trip.
+    const early = pace === 'fast' ? emergenceMs : 0
+    // A pair makes the opening lift together before starting the mill.
+    const setup = s.day === 1 && crew === 2 && estimate.lifts ? 36_000 : 14_000
+    const millFloor = estimate.millMs - early * availableJobs + (availableJobs ? setup : 0)
     // A parcel delivered in daylight can't be delayed by a dusk wolf.
     // A missing wisp, conversely, cannot arrive before the fen lights up.
     const dusk = s.deadline - rules.duskSeconds * 1000
     const finish = Math.max(
-      estimate.millMs,
-      work * speed,
+      millFloor,
+      estimate.workMs * speed,
       estimate.wisp ? dusk + estimate.duskMs * speed : 0,
     )
     const workMs =
@@ -272,7 +281,7 @@ export function forecast(scenario: Scenario, rules: Rules, seed = 73, sample = f
       availableJobs,
       Math.floor((availableJobs * s.deadline) / Math.max(1, workMs)),
     )
-    const { lines, plan, take } = fit(s, workOrders, limit, availableWisps)
+    const { lines, plan, take } = fit(s, workOrders, limit, availableWisps, early)
     spend(s, plan, take, used)
     s.made = 0
     for (const o of lines)
@@ -316,6 +325,8 @@ export function forecast(scenario: Scenario, rules: Rules, seed = 73, sample = f
       wolves,
       crows: s.crows.length,
       upgrades,
+      bankedWisps: s.stock.wisp,
+      footwear: Object.values(s.players).filter((p) => p.footwear).length,
     })
   }
   return {

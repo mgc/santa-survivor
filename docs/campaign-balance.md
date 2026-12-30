@@ -1,5 +1,7 @@
 # Quick Game and 12 Days
 
+> **Earlier baseline**. See the [current balance playtest](balance-playtest.md) for the six presets, commands and results. The measurements and scripts below describe the build before the opening and siege changes.
+
 Both calendars end on Christmas Eve. Select difficulty first, then override the length if you like. Easy defaults to Quick Game. Medium and Hard default to 12 Days. Everyone shares the settings and keeps their ready mark. Dawn locks the choices. Rooms saved before the selector keep five shifts.
 
 | Calendar | Dates | Daylight + dusk | Full shifts | Upgrade nights |

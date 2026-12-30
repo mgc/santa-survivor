@@ -66,6 +66,7 @@ test('three exact cars earn four points for any crew, and a fourth earns one in 
     for (const fourth of ['none', 'shelf', 'deliver']) {
       const t = new Trial(),
         { s } = t
+      s.orders[0].qty = 3
       // Late joiners keep the original opening order. Their number is used at the next dawn.
       for (const id of 'cdef'.slice(0, crew - 2)) t.game.join(id, s.now)
       const count = fourth === 'none' ? 3 : 4
@@ -678,15 +679,15 @@ test('forced day-one award, shared buy/refund, and a hand-crafted axe after an e
 })
 
 test('night one needs 22 points for Snow shoes with Walk faster and 24 to add Sled', () => {
-  for (const [crew, extras, payout] of [
-    [2, 8, 22],
-    [4, 8, 23],
-    [2, 9, 24],
+  for (const [crew, payout] of [
+    [2, 22],
+    [4, 23],
+    [2, 24],
   ]) {
     const t = new Trial(crew)
     const { s } = t
-    for (const o of s.orders) for (let i = 0; i < o.qty; i++) deliver(t, o.kind)
-    for (let i = 0; i < extras; i++) deliver(t)
+    // The opening pays one point even with work left for tomorrow.
+    for (let i = 1; i < payout; i++) deliver(t)
     s.made = s.parked.length
     t.bell()
     t.reveal()

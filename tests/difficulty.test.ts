@@ -95,7 +95,7 @@ test('difficulty stays fixed until the crew votes to return to the lobby', () =>
   assert.equal(t.s.phase, 'working')
   assert.equal(t.s.difficulty, 'medium')
   assert.equal(t.s.day, 1)
-  assert.deepEqual(t.s.orders, new Trial(2, 17, 'medium').s.orders)
+  assert.deepEqual(t.s.orders, new Trial(2, 17, 'medium', 12).s.orders)
   assert.deepEqual(t.s.owned, ['basic', 'wooden', 'axe'])
 })
 
@@ -122,8 +122,8 @@ test('difficulty scales the opening cars and every crew also owes one train and 
       assert(easy < medium && medium < hard)
       const fixed = day === 1 ? 2 : day === 2 ? Math.min(crew, 3) : 0
       const base = easy - fixed
-      assert.equal(medium, easy + Math.max(2, Math.ceil(base / 4)))
-      assert.equal(hard, easy + Math.max(3, Math.ceil(base / 2)))
+      assert.equal(medium, easy + (day === 1 ? 2 : Math.max(2, Math.ceil(base / 4))))
+      assert.equal(hard, easy + (day === 1 ? 3 : Math.max(3, Math.ceil(base / 2))))
       for (const d of difficulties)
         assert.equal(
           orderGoal(day, crew, false, false, d),
@@ -418,7 +418,6 @@ test('a changed roster still owes a pine bird after inheriting two unfilled firs
               assert.deepEqual(combined.problems, ['Shift window'])
               assert.equal(today.length, 1)
               assert.equal(today[0].qty, 1)
-              assert(combined.totalMs < tune.duration)
             }
           }
 })

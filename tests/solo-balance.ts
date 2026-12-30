@@ -14,7 +14,7 @@ const total = (counts: Record<string, number>) => Object.values(counts).reduce((
 
 // No helper to run the chute. Queue the order, gather one load
 // while it runs, then wrap and stage any completed toys before leaving.
-function* work(e: Expedition) {
+export function* soloWork(e: Expedition) {
   const { s, a } = e.t
   if (s.day > 1) yield* e.tool('a', 'axe')
   yield* e.snowshoes()
@@ -30,16 +30,23 @@ function* work(e: Expedition) {
     stick: Math.max(0, materials.stick - s.stock.stick),
   }
   yield* e.station('a', mill)
-  for (const k of ['console', 'robot', 'walkieTalkie', 'car', 'train'] as const)
-    if (jobs[k]) yield* e.press('a', 'queue', { choice: k, qty: jobs[k] }, mill)
   while (total(demand(s.orders))) {
+    if (total(jobs) && !s.mill.queue.length) {
+      yield* e.station('a', mill)
+      let room: number = tune.queue
+      for (const k of ['console', 'robot', 'walkieTalkie', 'car', 'train'] as const) {
+        const qty = Math.min(room, jobs[k])
+        if (!qty) continue
+        yield* e.press('a', 'queue', { choice: k, qty }, mill)
+        jobs[k] -= qty
+        room -= qty
+      }
+    }
     if (!s.mill.output.length && total(need)) {
       // Bring at least one load of wood before collecting train berries.
       const berry =
         need.berry &&
-        (!need.wood ||
-          s.stock.wood >= 2 ||
-          (need.wood < materials.wood && !s.stock.berry && jobs.train))
+        (!need.wood || s.stock.wood >= 2 || (need.wood < materials.wood && !s.stock.berry))
       const k = berry ? 'berry' : need.wood ? 'wood' : need.ore ? 'ore' : 'stick'
       const n = Math.min(tune.capacity, need[k])
       yield* e.gather('a', k, n, k === 'wood' && s.day > 1)
@@ -73,7 +80,7 @@ export function soloRun(seed: number, difficulty: Difficulty, earlyBed: boolean)
   for (let day = 1; day <= 12; day++) {
     assert.equal(s.phase, 'working')
     const due = total(demand(s.orders))
-    e.run(work(e))
+    e.run(soloWork(e))
     assert.equal(total(demand(s.orders)), 0)
     const finalParcel = seconds(s.now - s.started)
     if (day >= 8 && day < s.days && !s.stock.wisp) {

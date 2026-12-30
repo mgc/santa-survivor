@@ -33,6 +33,10 @@ The editing count shows who has the window open. Hover over it to see their pres
 | Wildlife and wisps | New spawns use the updated settings. Current enemies stay in place. Speed and damage apply to ongoing combat. |
 | Santa | Health and retreat update together, preserving damage already dealt. The next reinforcement check uses the new cap and schedules the following check at the new interval. |
 
+Day one uses the minimum extra count and a smaller solo target. The time reserve and small crew caps apply on the middle shifts. **Christmas Eve pace** is the maximum estimated work as a percentage of shift time. Above 100%, crews may need advance stock, early pickups or faster production. This setting leaves the clock and ingredient checks intact.
+
+Solo Santa uses separate health, damage and reinforcement settings. A single surviving teammate keeps the co-op rules. The [playtest report](balance-playtest.md) covers the six built-in presets.
+
 ## Reading the forecast
 
 The chart shows one example season starting from a fresh valley. Its colored stacks show the orders for each day. In 12 Days, Santa reserves one robot per day from day 6 and one console per day from day 9, even at 0% share or with the designs locked. Time, tools, supplies and earlier debt limit the remaining slots. The dashed lines show how the corresponding live totals differ. In the price chart, hover over a purchased upgrade to see which night the crew bought it.

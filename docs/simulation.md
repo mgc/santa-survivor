@@ -2,18 +2,7 @@
 
 [Shift](../src/game/shift.ts) is the room's clock and authority. The files under [src/game](../src/game) are TypeScript and have no renderer, browser or transport dependency. Calling `new Shift(seed)` gives a repeatable sequence of orders, weather and encounters. An ordinary room chooses its own seed. Snapshots contain today's list and the previous ledger. They omit the seed and future offers.
 
-## Run the checks
-
-From the project directory, with Node 24 and the locked dependencies installed, run the following.
-
-```sh
-pnpm test
-pnpm test:balance
-pnpm test:balance:12
-pnpm test:balance:gates
-```
-
-For both calendars, see the [campaign balance report](campaign-balance.md). It includes the Hard health comparison, paired redwood runs and delayed-start tests.
+> **Earlier baseline**. See the [current balance playtest](balance-playtest.md) for the six presets, commands and results. The measurements and scripts below describe the build before the opening and siege changes.
 
 The [balance baseline](../evidence/balance.json) includes the per-day weather, opening stock, gifts owed, production, queue waits, purchases, dusk trips and times for each seed. These are scripted simulations. See [Test a build](README.md#test-a-build) for independent browser and multiplayer checks.
 
@@ -208,7 +197,7 @@ Santa moves at 2.72 m/s and alternates sweep and stomp at close range. Recovery 
 
 [Movement](../src/game/movement.ts), [hauling](../src/game/hauling.ts), [interactions](../src/game/interaction.ts), [damage](../src/game/damage.ts) and [enemy behavior](../src/game/combat.ts) contain the corresponding rules.
 
-## Current playtest
+## Previous playtest
 
 Run `pnpm test:workshop` for shared stations, `pnpm test:wipeout` for early defeat and `pnpm test:balance` for orders across all three difficulties.
 

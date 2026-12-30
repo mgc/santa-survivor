@@ -107,7 +107,7 @@ try {
   await all(ribbonFits)
   assert.equal(room.s.difficulty, 'easy')
   assert.deepEqual(room.s.orders, [
-    { kind: 'car', day: 1, qty: 3, done: 0 },
+    { kind: 'car', day: 1, qty: 24, done: 0 },
     { kind: 'train', day: 1, qty: 1, done: 0 },
     { kind: 'bird', day: 1, qty: 1, done: 0 },
   ])
@@ -122,21 +122,22 @@ try {
   await shared((a) => a.s.delivered === 2 && a.s.orders[0].done === 2, 'two cars')
   await all(guide)
   const green = await d.open(link, 2)
-  await shared((a) => a.s.dayCrew === 2 && a.s.orders[0].qty === 3, 'same quota after arrival')
+  await shared((a) => a.s.dayCrew === 2 && a.s.orders[0].qty === 24, 'same quota after arrival')
   await all(async (a) => {
     await guide(a)
-    await text(a, '#count', '2 / 3')
+    await text(a, '#count', '2 / 24')
     await hidden(a, '#note')
   })
   await shot(green, 'reminders')
-  note('Two deliveries leave the guide on for both original elves and a third joining at 2 of 5.')
+  note('Two deliveries leave the guide on for both original elves and a third joining at 2 of 26.')
 
   // The second train is extra and cannot replace the last car.
   room.change((s) => {
+    for (let i = 2; i < 23; i++) assert(stage(s, gift(s, 'car')))
     for (const kind of ['train', 'bird', 'train']) assert(stage(s, gift(s, kind)))
   })
   await shared(
-    (a) => a.s.delivered === 5 && a.s.orders[0].done === 2 && a.s.parked.at(-1).forDay === 0,
+    (a) => a.s.delivered === 26 && a.s.orders[0].done === 23 && a.s.parked.at(-1).forDay === 0,
     'train credited as extra',
   )
   await all(async (a) => {
@@ -166,8 +167,8 @@ try {
   }
   await key(blue, 'm')
   await text(blue, '#modal', 'Today')
-  report.lastCar = await treeDelivery('Today · 3 / 3', 1)
-  await shared((a) => a.s.orders.every((o) => o.done === o.qty) && a.s.delivered === 6, 'fulfilled order')
+  report.lastCar = await treeDelivery('Today · 24 / 24', 1)
+  await shared((a) => a.s.orders.every((o) => o.done === o.qty) && a.s.delivered === 27, 'fulfilled order')
   await Promise.all([celebrate(red), celebrate(green)])
   assert(await blue.page.isVisible('#modal'))
   assert.deepEqual(await ribbons(blue), [])
@@ -179,7 +180,7 @@ try {
   )
 
   const gold = await d.open(link, 3)
-  await shared((a) => a.s.orders[0].done === 3 && a.s.dayCrew === 2, 'late invite after quota')
+  await shared((a) => a.s.orders[0].done === 24 && a.s.dayCrew === 2, 'late invite after quota')
   await all(guide)
   assert.deepEqual(await ribbons(gold), [])
   await hidden(gold, '#note')
@@ -189,7 +190,7 @@ try {
   )
 
   report.extraCar = await treeDelivery('Extra +1', 0)
-  await shared((a) => a.s.delivered === 7 && a.s.orders[0].done === 3, 'extra car')
+  await shared((a) => a.s.delivered === 28 && a.s.orders[0].done === 24, 'extra car')
   await all(guide)
   await key(red, 'j')
   await guide(red, false)
@@ -223,7 +224,7 @@ try {
   )
   room.advance(room.s.deadline - room.s.now + 50)
   await phase(crew, 'tally', 15000)
-  assert.equal(red.s.tally.today, 5)
+  assert.equal(red.s.tally.today, 26)
   assert.equal(red.s.tally.extra, 2)
   room.advance(tune.tally + 50)
   await phase(crew, 'snowflake', 15000)

@@ -132,7 +132,7 @@ test('four loose serials stay in the order planner, can be unpacked, and never o
   const { t, s, box } = start()
   fill(t, box)
   const ids = box.toys.map((o) => o.id)
-  assert.equal(unmade(s).car, 0)
+  assert.equal(unmade(s).car, s.orders[0].qty - ids.length)
   assert.equal(s.delivered, 0)
   assert.deepEqual(
     goods(s).map((o) => o.id),

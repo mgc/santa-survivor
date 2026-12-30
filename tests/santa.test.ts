@@ -87,7 +87,33 @@ test('on Easy, a full-health elf survives three clean hits and falls on the four
   assert.equal(s.phase, 'defeat')
 })
 
-test('each Santa attack still downs a healthy elf on Medium and Hard', () => {
+test('solo guards, wave timing and clean hits follow the final dawn on both calendars', () => {
+  for (const days of [5, 12] as const)
+    for (const [difficulty, guards, interval, hp] of [
+      ['easy', 1, 32_000, 70],
+      ['medium', 2, 42_000, 48],
+      ['hard', 3, 9_000, 0],
+    ] as const) {
+      const t = new Trial(1, 301, difficulty, days)
+      t.ok('a', 'solo')
+      t.siege()
+      const { s, a } = t
+      assert.equal(s.enemies.filter((e) => e.kind === 'minion').length, guards)
+      const battle = new Battle()
+      battle.update(s)
+      assert.equal(battle.waveAt - s.now, interval)
+      const boss = s.enemies.find((e) => e.kind === 'santa')!
+      s.enemies = [boss]
+      Object.assign(boss, { x: 0, z: 8, readyAt: s.now })
+      t.by('a', boss, 0, -2)
+      t.step()
+      assert.equal(boss.attack, 'swing')
+      t.game.step(boss.attackAt)
+      assert.equal(a.hp, hp)
+    }
+})
+
+test('each Santa attack downs a healthy co-op elf on Medium and Hard', () => {
   for (const kind of ['swing', 'stomp', 'coal'] as const) {
     for (const difficulty of ['medium', 'hard'] as const) {
       const { t, a, b, s, boss } = warning(kind, undefined, difficulty)
@@ -418,11 +444,11 @@ test('late arrivals never inflate dusk wildlife, siege health or minion reinforc
   const battle = new Battle()
   for (let i = 0; i < 6; i++) {
     battle.update(late.s)
-    assert.equal(battle.waveAt - late.s.now, Math.round(25_000 / 2 ** 0.64))
+    assert.equal(battle.waveAt - late.s.now, Math.round(14_000 / 2 ** 0.91))
     late.game.advance(battle.waveAt)
   }
   assert.equal(late.s.enemies.filter((e) => e.kind === 'minion').length, 4)
   for (const p of Object.values(late.s.players)) if (p.id !== 'a') p.hp = 0
   battle.update(late.s)
-  assert.equal(battle.waveAt - late.s.now, 25_000, 'one remaining rescuer has more time')
+  assert.equal(battle.waveAt - late.s.now, 14_000, 'one remaining rescuer has more time')
 })
