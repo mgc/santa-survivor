@@ -1,4 +1,5 @@
 import { spawnEnemy } from '../src/game/combat.ts'
+import { Shift } from '../src/game/shift.ts'
 
 // Five seconds per route, measured against the same 60 Hz walk in both builds.
 // Keep these opt-in so the original forest and visibility studies stay comparable.
@@ -45,7 +46,7 @@ export function winterRoutes(route) {
       pose.dodgeYaw = Math.PI / 2
     }
   }
-  return {
+  const routes = {
     'winter-yard': walk(2.51, 16.46, 3),
     'winter-forest': walk(-10.44, -26.4, 1.2, -1.24, 'storm'),
     'winter-storm': walk(2.51, 16.46, 3, 0, 'storm'),
@@ -55,4 +56,68 @@ export function winterRoutes(route) {
     'winter-fen': walk(55.5, -38.7, 3.9),
     'winter-wolf': wolf,
   }
+  // Run the cold transition by itself. The existing fight replay accepts
+  // a partial world snapshot for each 30 Hz simulation step.
+  const onset = walk(2.51, 16.46, 3)
+  const weather = Array.from({ length: 180 }, (_, i) => {
+    const now = onset.s.now + (i * 1000) / 30
+    const fraction = Math.max(0, (i - 50) / 133)
+    const started = now - fraction * 300000
+    return { now, started, deadline: started + 300000, weather: i < 50 ? 'sun' : 'storm' }
+  })
+  return { ...routes, 'winter-onset': { ...onset, fight: weather } }
+}
+
+// Six separate cuts, then a close pack encounter. Simulate the actual
+// movement, attacks and recoveries before profiling the rendering cost.
+export function winterCrew() {
+  const game = new Shift(8127)
+  const start = 1734999236000
+  const ids = ['me', 'friend', 'green', 'gold', 'violet', 'teal']
+  for (const id of ids) game.join(id, start)
+  for (const id of ids) game.press(id, { round: 0, key: 'ready', seq: 1, yaw: 0 }, start)
+  const s = game.s
+  Object.assign(s, {
+    day: 3,
+    weather: 'storm',
+    lastStormDay: 2,
+    started: start - 214500,
+    deadline: start + 85500,
+    enemies: [],
+    crows: [],
+  })
+  const lanes = [
+    [13.55, -45],
+    [11.8, -46.1],
+    [15, -46.5],
+    [8.55, -46.9],
+    [16.42, -46.22],
+    [21.3, -46.5],
+  ]
+  for (const [i, id] of ids.entries()) {
+    const [x, z] = lanes[i]
+    const hand = { id: ++s.serial, kind: i % 2 ? 'axe' : 'sword' }
+    Object.assign(s.players[id], { x, z, face: 0, yaw: 0, aim: 0, hand })
+  }
+  for (const x of [10.2, 14.6, 17.2]) spawnEnemy(s, 'wolf', { x, z: -57.7 }, 1070)
+  const initial = structuredClone(s)
+  initial.round = 725
+  let seq = 1
+  const fight = Array.from({ length: 180 }, (_, i) => {
+    const now = start + (i * 1000) / 30
+    for (const [j, id] of ids.entries()) {
+      const round = s.round
+      game.input(id, { seq: ++seq, round, x: 0, z: -1, yaw: 0 }, now)
+      if (i === 75 + j * 4 || i === 103 + j * 3) {
+        const key = i < 100 ? 'guard' : 'dodge'
+        game.press(id, { seq: ++seq, round, key, yaw: 0 }, now)
+      }
+    }
+    game.step(now)
+    const { players, enemies, flashes, blood } = s
+    const frame = structuredClone({ now, players, enemies, flashes, blood })
+    frame.players.me.ack = 100000
+    return frame
+  })
+  return { s: initial, poses: Array(300), fight }
 }

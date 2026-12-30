@@ -10,7 +10,7 @@ import { setupDuel, encounter } from '../lab/encounter.js'
 import { Shift } from '../src/game/shift.ts'
 import { fell, timberById, timberLead } from '../src/game/timber.ts'
 import { studies, auditGraphics, pairedRuns } from './graphics-lab.mjs'
-import { winterRoutes } from './winter-routes.mjs'
+import { winterCrew, winterRoutes } from './winter-routes.mjs'
 import { routes } from '../src/game/terrain.ts'
 import { isSoftwareRenderer } from '../src/graphics.ts'
 
@@ -137,17 +137,19 @@ export function replay() {
         ...window.draws,
       }
     }
-    // Count links during a fight without instrumenting every draw call.
+    // Count links in scripted snapshots without instrumenting every draw call.
     let links = 0
+    let warmLinks = 0
+    const link = gl.linkProgram
     if (fight) {
-      const link = gl.linkProgram.bind(gl)
       gl.linkProgram = (program) => {
         links++
-        link(program)
+        link.call(gl, program)
       }
     }
     let previous
     for (let i = -60; i < poses.length; i++) {
+      if (i === 0) warmLinks = links
       const stamp = await new Promise(
         slot === undefined ? raf : (fn) => parent.nextFrame(slot, fn),
       )
@@ -180,6 +182,7 @@ export function replay() {
       previous = stamp
       if (ext) collect()
     }
+    if (fight) gl.linkProgram = link
     // Uncapped animation callbacks can fire many times before the GPU has
     // finished the last query. Drain outside the timed interval in wall time.
     gl.flush()
@@ -198,7 +201,7 @@ export function replay() {
       gpu,
       cpu,
       intervals,
-      ...(fight ? { postLoadLinks: links } : {}),
+      ...(fight ? { postLoadLinks: links, sampleLinks: links - warmLinks } : {}),
       // For optional correlation with a separate local telemetry log.
       lastCallback: performance.timeOrigin + previous,
     }
@@ -321,6 +324,7 @@ const allCases =
       }
 if (selected?.some((name) => name.startsWith('winter-')))
   Object.assign(allCases, winterRoutes(route))
+if (selected?.includes('winter-crew')) allCases['winter-crew'] = winterCrew()
 // Software WebGL has no reliable GPU timer. Keep this run separate from
 // hardware measurements and report presentation intervals on Low.
 const software = process.env.GRAPHICS_SOFTWARE === '1'
@@ -418,7 +422,7 @@ if (import.meta.main) {
     })
     if (pngs) {
       await page.route(
-        /\/(paint|horizon|needles|relief|ripples|workshop|banks)\.webp$/,
+        /\/(paint|horizon|needles|bark|relief|ripples|workshop|banks)\.webp$/,
         (route) => {
           const file = new URL(route.request().url()).pathname.slice(1).replace(/\.webp$/, '.png')
           return route.fulfill({ path: join(pngs, file), contentType: 'image/png' })
@@ -502,6 +506,7 @@ if (import.meta.main) {
           slow: sample.intervals.filter((ms) => ms > 25).length,
           cpu: q(sample.cpu, 0.5),
           frame95: q(sample.intervals, 0.95),
+          ...(data.fight ? { links: sample.sampleLinks, peakCpu: Math.max(...sample.cpu) } : {}),
         })
         report[key] = sample
       }
