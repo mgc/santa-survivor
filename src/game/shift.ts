@@ -330,6 +330,7 @@ export class Shift {
   private morning(first = false) {
     const s = this.s
     if (!first) {
+      if (s.weather === 'storm') s.lastStormDay = s.day
       s.day++
       delayJobs(s, s.now - this.frozenAt)
       s.weather = (['sun', 'fog', 'snow', 'storm'] as const)[Math.floor(this.random() * 4)]

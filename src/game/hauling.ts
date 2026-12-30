@@ -6,6 +6,7 @@ import { trapped, type Control, type Elf } from './player.ts'
 import { tune } from './rules.ts'
 import { spawn } from './yard.ts'
 import { elevation } from './terrain.ts'
+import { freshPowder } from './snowpack.ts'
 import { approachHorse, runnerRadius as radius } from './tow.ts'
 import { accelerate, ice, onIce } from './ice.ts'
 import type { Barrel, World, Sled } from './world.ts'
@@ -197,12 +198,12 @@ function behind(v: Vec, yaw: number) {
   return { x: v.x - f.x * handle, z: v.z - f.z * handle }
 }
 
-function steer(s: World, v: Sled, target: number, load: number) {
+function steer(s: World, v: Sled, target: number, load: number, powder: number) {
   const error = diff(target, v.yaw)
   const speed = Math.hypot(v.vx, v.vz)
   // Track small mouse corrections closely. Big key steps take a few
   // ticks to develop, with a wider turning circle at downhill speeds.
-  const limit = (3.8 - 0.7 * load) * clamp(1.35 - speed * 0.05, 0.68, 1)
+  const limit = (3.8 - 0.7 * load) * clamp(1.35 - speed * 0.05, 0.68, 1) * (1 + 0.23 * powder)
   const desired = limit * Math.tanh((error * (12 - 2 * load)) / limit)
   const rate = v.turnRate ?? 0
   v.turnRate = rate + (desired - rate) * (1 - Math.exp(-36 * dt))
@@ -250,7 +251,8 @@ function drive(s: World, v: Sled, pusher: Elf | undefined, control: Control | un
   const target = coast
     ? angle(look.x + tune.sledTrim * control.x, look.z + tune.sledTrim * control.z)
     : angle(sign * control.x, sign * control.z)
-  steer(s, v, target, load)
+  const powder = slippery ? 0 : freshPowder(s, v)
+  steer(s, v, target, load, powder)
   const dir = forward(v.yaw)
   const back = elevation(v.x - dir.x, v.z - dir.z)
   const front = elevation(v.x + dir.x, v.z + dir.z)
@@ -272,16 +274,21 @@ function drive(s: World, v: Sled, pusher: Elf | undefined, control: Control | un
     v.gliding = Math.hypot(v.vx, v.vz) > 0.4
     return
   }
-  const pace = coast ? roll * slide : throttle * (powered + (roll - powered) * slide)
+  // Fresh powder carries the runners across the banks. Keep the slope
+  // calculation on the firm bed so ripples can't launch a parked sled.
+  const pace =
+    (coast ? roll * slide : throttle * (powered + (roll - powered) * slide)) *
+    (1 + (0.28 - 0.12 * slide) * powder)
   const alignment = clamp(1.4 * Math.cos(target - v.yaw), 0, 1)
-  const response = (7.8 - 2 * load) * dt
+  const response = (7.8 - 2 * load) * (1 + 0.22 * powder) * dt
   const gain = pusher ? 1 + (response - 1) * slide : response
   const change = (pace * alignment - sign * along) * gain
   // Carry speed over brief flats, but give an intentional reverse or
   // a tight turn the full braking force.
   const rolling = v.gliding && sign * along > 0 && alignment === 1
   const next =
-    sign * along + clamp(change, -(rolling ? 7 : tune.brake) * dt, tune.acceleration * dt)
+    sign * along +
+    clamp(change, -(rolling ? 7 : tune.brake) * dt, tune.acceleration * (1 + 0.24 * powder) * dt)
   const braking = v.gliding && next < -0.4
   const carry = rolling && (coast || next > powered + 0.05)
   v.gliding = braking || (next > 0.4 && (slide === 1 || carry))

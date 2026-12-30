@@ -199,7 +199,7 @@ export const designs: Record<Design, Plan> = {
     'Mobility',
     'sled',
     2,
-    'Haul 16 items and two riders. Hitch behind a tame horse with E.',
+    'Haul 16 items and two riders. Faster in fresh snow. Hitch to a tame horse with E.',
     'walk',
   ),
   shoes: {
@@ -209,7 +209,7 @@ export const designs: Record<Design, Plan> = {
     effect:
       '+' +
       tune.snowGain * 100 +
-      '% speed on snow. Grip solid ice. Halve the chance of breaking thin ice.',
+      '% speed on snow. Float over drifts. Grip solid ice. Halve the chance of breaking thin ice.',
     requires: ['walk'],
   },
   millinery: {

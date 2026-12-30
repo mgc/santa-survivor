@@ -849,6 +849,7 @@ export class Projection {
       stats: readStats(doc, w),
       runId: w.runId,
       startCrew: w.startCrew,
+      lastStormDay: w.lastStormDay,
       restartRound: w.restartRound,
       corpses: [
         ...bodies,
