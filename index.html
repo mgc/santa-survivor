@@ -7,16 +7,21 @@
     <meta name="theme-color" content="#102831" />
     <title>Santa Survivor</title>
     <meta name="description" content="Make and wrap every gift by Christmas Eve or prepare to face Santa. Co-op friendslop for up to 10 players." />
-    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta property="og:type" content="video.other" />
     <meta property="og:title" content="Santa Survivor" />
     <meta property="og:description" content="Make and wrap every gift by Christmas Eve or prepare to face Santa. Co-op friendslop for up to 10 players." />
     <meta property="og:url" content="https://santa.horse/" />
+    <meta property="og:video" content="https://santa.horse/santa-survivor-trailer.mp4" />
+    <meta property="og:video:secure_url" content="https://santa.horse/santa-survivor-trailer.mp4" />
+    <meta property="og:video:type" content="video/mp4" />
+    <meta property="og:video:width" content="1280" />
+    <meta property="og:video:height" content="720" />
     <meta property="og:image" content="https://santa.horse/face-santa.jpg" />
     <meta property="og:image:type" content="image/jpeg" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <meta property="og:image:alt" content="Two elves aim their bows at a towering, horned Santa outside the snowy workshop." />
-    <meta name="twitter:card" content="summary_large_image" />
     <link rel="icon" type="image/png" sizes="16x16" href="/smirk-16.png" />
     <link rel="icon" type="image/png" sizes="32x32" href="/smirk-32.png" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
@@ -363,6 +368,7 @@
         </p>
         <h3>Recent changes:</h3>
         <ul>
+          <li>Open an invite on a phone or tablet to watch the new trailer. You can also play it directly in chats that support video previews.</li>
           <li>Day one mixes cars and trains. Teams also get pine birds. The starter pile only goes so far. Grab 2 sticks and 1 stone, craft an axe and head into the woods.</li>
           <li>Snowshoes now cost 3–5 points in Quick Game and 4–7 in 12 Days. Craft each pair with 3 sticks at the Workbench.</li>
           <li>On the last night, spend your points on faster production or gear up to fight Santa. Swift mill and Gift bag save time without adding toys to the final rush.</li>
@@ -416,22 +422,16 @@
         <h1>Santa Survivor</h1>
         <p class="players">Co-op 2-10 players</p>
         <div class="trailer">
+          <video
+            aria-label="Santa Survivor gameplay trailer"
+            src="/santa-survivor-trailer.mp4"
+            poster="/face-santa.jpg"
+            preload="none"
+            playsinline
+          ></video>
           <button type="button" aria-label="Play trailer">
-            <img
-              src="https://i.ytimg.com/vi_webp/o1plw1Wq4n4/sddefault.webp"
-              fetchpriority="high"
-              alt=""
-            />
             <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M11 7v18l15-9Z" /></svg>
           </button>
-          <iframe
-            id="trailer-player"
-            title="Santa Survivor gameplay trailer"
-            src="https://www.youtube-nocookie.com/embed/o1plw1Wq4n4?playsinline=1&amp;enablejsapi=1"
-            referrerpolicy="strict-origin-when-cross-origin"
-            allow="autoplay; encrypted-media; picture-in-picture; web-share"
-            allowfullscreen
-          ></iframe>
         </div>
         <p>Work together to make the toys on the list. Miss one and you’ll face Santa.</p>
         <p class="desktop">Open this link on a computer to play.</p>
@@ -450,62 +450,24 @@
         matchMedia('(pointer: coarse) and (hover: none)').matches
       ) {
         const mobile = document.getElementById('mobile').content
-        const frame = mobile.querySelector('iframe')
+        const video = mobile.querySelector('video')
         const button = mobile.querySelector('button')
-        frame.src += '&origin=' + encodeURIComponent(location.origin)
         document.body.replaceChildren(mobile)
         document.body.hidden = false
 
-        // The tap and YouTube's ready event can arrive in either order.
-        let player
-        let retryMuted = false
-        let useNative = false
-        function play() {
-          if (!button.disabled || !button.isConnected || (!player && !useNative)) return
-          button.remove()
-          if (!player) {
-            frame.src += '&autoplay=1'
-            return
-          }
-          retryMuted = true
-          player.playVideo()
-        }
-        // Fall back to the regular embed if the API is blocked or never responds.
-        function fallback() {
-          useNative = true
-          play()
-        }
-        button.onclick = () => {
+        button.onclick = async () => {
           button.disabled = true
           button.setAttribute('aria-label', 'Loading trailer')
-          play()
-          if (button.isConnected) setTimeout(fallback, 45000)
+          try {
+            if (video.error) video.load()
+            await video.play()
+            video.controls = true
+            button.remove()
+          } catch {
+            button.disabled = false
+            button.setAttribute('aria-label', 'Retry trailer')
+          }
         }
-        window.onYouTubeIframeAPIReady = () => {
-          new YT.Player(frame, {
-            events: {
-              onReady(event) {
-                player = event.target
-                play()
-              },
-              onError: fallback,
-              onAutoplayBlocked() {
-                // A slow load can outlast the browser's permission to start with sound.
-                if (!retryMuted) return
-                retryMuted = false
-                player.mute()
-                player.playVideo()
-              },
-              onStateChange(event) {
-                if (event.data === YT.PlayerState.PLAYING) retryMuted = false
-              },
-            },
-          })
-        }
-        const api = document.createElement('script')
-        api.src = 'https://www.youtube.com/iframe_api'
-        api.onerror = fallback
-        document.head.append(api)
       }
     </script>
     <script type="module" src="/src/start.ts"></script>

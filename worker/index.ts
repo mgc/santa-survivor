@@ -3,8 +3,10 @@ import { createRemoteJWKSet, jwtVerify } from 'jose'
 import { collect, isPacket } from './collect.ts'
 import { dashboard } from './dashboard.ts'
 import { filters, report } from './report.ts'
+import { trailerResponse } from './trailer.ts'
 
 export type Env = {
+  ASSETS: { fetch(request: Request): Promise<Response> }
   ANALYTICS: D1Database
   EVENTS_LIMIT: RateLimit
   ANALYTICS_TEAM?: string
@@ -71,12 +73,14 @@ async function ingest(request: Request, url: URL, env: Env, now: number) {
   return empty(204)
 }
 
-// Matching assets are served directly by Cloudflare. Only missing paths reach here.
+// Cloudflare serves all matching assets directly except the trailer.
 export default {
   async fetch(request: Request, env: Env) {
     const url = new URL(request.url)
     const now = Math.floor(Date.now() / 1000)
     try {
+      if (url.pathname === '/santa-survivor-trailer.mp4')
+        return await trailerResponse(request, await env.ASSETS.fetch(request))
       if (url.pathname === '/api/events') return await ingest(request, url, env, now)
       if (
         url.origin !== site ||
