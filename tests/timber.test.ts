@@ -282,7 +282,7 @@ test('small landings keep the snow crunch and use one quieter, shorter thump', a
     const tree = { at: s.now, notch: 0 }
     const f = fell(p, tree, ++s.serial, s.now)
     s.timber[p.id] = { ...tree, fall: f }
-    for (const now of [f.at, f.impact - 360, f.impact, f.impact + 50]) play(s, f.rest, now, () => 0)
+    for (const now of [f.at, f.impact - 360, f.impact, f.impact + 50]) play(s, f.rest, now)
     for (const clip of ['strain', 'rush', 'crash', 'snow']) {
       assert.equal(events.filter((e) => e.name === 'timber-' + clip).length, 1)
     }

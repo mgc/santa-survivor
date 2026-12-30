@@ -59,7 +59,7 @@ export function squelch(ctx: BaseAudioContext) {
 }
 
 // A small mono speaker with a narrow passband, a lift for consonants and
-// heavy saturation. This path bypasses the valley filter and reflections.
+// heavy saturation. This path bypasses the outdoor snow and terrain filters.
 export function radioSpeaker(
   source: AudioNode,
   output: AudioNode,

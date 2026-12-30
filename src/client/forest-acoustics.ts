@@ -1,78 +1,19 @@
-import { clamp, type Vec } from '../game/geometry.ts'
+import type { Vec } from '../game/geometry.ts'
 import type { World } from '../game/world.ts'
 import { elevation } from '../game/terrain.ts'
 import { cutHeight, timberById, trunkSize } from '../game/timber.ts'
-import { random } from '../random.ts'
 
-// Keep some stereo width close to the direct voice, then damp the returns
-// quickly enough that a second syllable doesn't compete with the first.
-const snow = { duration: 0.6, mid: 0.52, broadband: 0.2, cutoff: 3400, scatter: 40 }
-export function forestImpulse(rate: number, ear: 0 | 1, room = snow) {
-  const samples = new Float32Array(Math.round(room.duration * rate))
-  const roll = random(925 + ear)
-  // Weak, high-frequency-absorbing ground reflection through porous snow.
-  const start = Math.round(0.002 * rate)
-  const loss = Math.exp((-2 * Math.PI * 1000) / rate)
-  for (let i = 0; i < start; i++) samples[start + i] = 0.18 * (1 - loss) * loss ** i
+export const treeLimit = 0.65
 
-  // Trunks to the left and right. Soften the distinct later arrivals.
-  for (const [ms, side, level] of [
-    [17, -1, 0.24],
-    [29, 1, -0.2],
-    [43, 1, 0.16],
-    [68, -1, 0.12],
-    [97, 1, -0.08],
-  ]) {
-    const near = ear === 0 ? -side : side
-    samples[Math.round(((ms - near * 0.28) * rate) / 1000)] =
-      (level * (1 + near * 0.3)) / (1 + (ms / room.scatter) ** 4)
-  }
-
-  // Short wavelets concentrate the diffuse decay in the 1 kHz octave. Scale
-  // the pulse by sample period so the colour holds across device rates.
-  const width = 0.00045
-  const pulse = new Float32Array(Math.round(rate * 0.004))
-  for (let i = 0; i < pulse.length; i++) {
-    const t = i / rate - 0.002
-    pulse[i] =
-      (Math.cos(2 * Math.PI * 1000 * t) * Math.exp(-0.5 * (t / width) ** 2) * 2) /
-      (rate * width * Math.sqrt(2 * Math.PI))
-  }
-  for (let t = 0.03; t < room.duration - 0.01; t += (0.5 + roll()) / 2800) {
-    const at = Math.round(t * rate)
-    samples[at] += (roll() - 0.5) * 0.1 * 10 ** ((-3 * t) / room.broadband)
-    const mid = (roll() - 0.5) * 0.2 * 10 ** ((-3 * t) / room.mid)
-    for (let i = 0; i < pulse.length; i++) samples[at + i] += mid * pulse[i]
-  }
-  // Roll off highs in the impulse itself. Direct speech keeps its clarity.
-  const decay = Math.exp((-2 * Math.PI * room.cutoff) / rate)
-  for (let i = 1; i < samples.length; i++) samples[i] += decay * (samples[i - 1] - samples[i])
-  return samples
-}
-
-export function forestCover(me: Vec, world: World) {
-  let trees = 0
-  for (const tree of timberById.values()) {
-    const d2 = (tree.x - me.x) ** 2 + (tree.z - me.z) ** 2
-    if (d2 < 400 && world.patches[tree.id] !== 0 && !world.timber[tree.id]?.fall)
-      trees += 1 - d2 / 400
-  }
-  return clamp(trees / 12, 0, 1)
-}
-
-// As the direct sound recedes the reflections become relatively stronger.
-// This send is downstream of distance attenuation and individual mute.
-export function reflectionGain(metres: number, cover: number) {
-  return (0.16 + 0.25 * clamp(metres / 12, 0, 1)) * (0.24 + 0.76 * cover)
-}
-
+// Keep the trunk contribution separate. A rise in the ground can have the
+// same cutoff as a stand of trees, but only trunks produce reflections.
 // Trace between the elves at head height. A grazing path should change
 // gradually, including when the camera rotates independently of the listener.
 export function voiceObstruction(a: Vec, b: Vec, world: World) {
   const dx = b.x - a.x,
     dz = b.z - a.z
   const length2 = dx * dx + dz * dz
-  if (length2 < 1) return 0
+  if (length2 < 1) return { blocked: 0, trees: 0 }
   const start = elevation(a.x, a.z) + 1.35
   const end = elevation(b.x, b.z) + 1.35
   const height = (t: number) => start + (end - start) * t
@@ -82,11 +23,11 @@ export function voiceObstruction(a: Vec, b: Vec, world: World) {
     const t = i / steps
     const clearance = height(t) - elevation(a.x + t * dx, a.z + t * dz)
     blocked = Math.max(blocked, (0.6 - clearance) / 1.2)
-    if (blocked >= 1) return 1
+    if (blocked >= 1) return { blocked: 1, trees: 0 }
   }
   // Several trunks leave gaps for speech. Only a solid rise in the
   // terrain should take away the entire upper range of a call.
-  if (blocked >= 0.65) return blocked
+  if (blocked >= treeLimit) return { blocked, trees: 0 }
   let trees = 0
   for (const tree of timberById.values()) {
     const x = tree.x - a.x,
@@ -100,37 +41,99 @@ export function voiceObstruction(a: Vec, b: Vec, world: World) {
       continue
     if (height(t) > elevation(tree.x, tree.z) + cutHeight + size.length) continue
     trees += 0.6 * (1 - offset2 / (width * width))
-    if (trees >= 0.65) return 0.65
+    if (trees >= treeLimit) return { blocked: treeLimit, trees: 1 }
   }
-  return Math.max(blocked, trees)
+  return { blocked: Math.max(blocked, trees), trees: trees / treeLimit }
 }
 
-// Lose high frequencies in the distance. Intervening trees and terrain
-// bring the cutoff down sooner, leaving the low end of speech audible.
+// Keep close conversation clear. Most of the change happens in the first
+// 20 m, so the snow is audible even across the workshop yard.
+function snowAmount(metres: number) {
+  return 1 - Math.exp(-Math.max(0, metres - 3) / 8)
+}
+
+// Exaggerate the broad loss around 100–500 Hz measured above snow.
+// See docs/voice.md for the measurements and the in-game tuning.
+export function snowGainDb(metres: number) {
+  return metres <= 3 ? 0 : -16 * snowAmount(metres)
+}
+
+// Soften the top end with the existing terrain filter as the voice loses body.
 export function voiceCutoff(metres: number, blocked: number, rate: number) {
-  const far = clamp((metres - 20) / 44, 0, 1)
-  const haze = 0.6 * far * far * (3 - 2 * far)
+  return terrainCutoff(0.65 * snowAmount(metres), blocked, rate)
+}
+
+export function terrainCutoff(haze: number, blocked: number, rate: number) {
   // Don't count the same lost consonants twice on long wooded paths.
   const main = Math.max(haze, blocked)
   const loss = main + 0.3 * Math.min(haze, blocked) * (1 - main)
   return Math.min(rate / 2, 24000 * 2 ** (-4.45 * loss))
 }
 
-export function voiceFilter(ctx: BaseAudioContext) {
-  const filter = ctx.createBiquadFilter()
-  filter.type = 'lowpass'
-  filter.Q.value = -3
-  filter.frequency.value = ctx.sampleRate / 2
-  return filter
+// Two early arrivals in the first 100 ms, coloured by the 1 kHz band
+// prominent in the Koli recordings. No feedback or long decay. Both
+// reflections use the already muffled voice and the same spatial panner.
+function treeReflections(terrain: BiquadFilterNode, pan: PannerNode) {
+  const ctx = terrain.context
+  const band = ctx.createBiquadFilter()
+  band.type = 'bandpass'
+  band.frequency.value = 1000
+  band.Q.value = 1
+  const early = ctx.createDelay(0.1)
+  const late = ctx.createDelay(0.1)
+  early.delayTime.value = 0.029
+  late.delayTime.value = 0.068
+  const half = ctx.createGain()
+  half.gain.value = 0.5
+  const mix = ctx.createGain()
+  mix.gain.value = 0
+  terrain.connect(band)
+  band.connect(early).connect(mix)
+  band.connect(late).connect(half).connect(mix)
+  mix.connect(pan)
+  return {
+    level: mix.gain,
+    close() {
+      terrain.disconnect(band)
+      mix.disconnect()
+    },
+  }
 }
 
-// One convolver for the whole crew. No impulse asset or per-speaker FFT.
-export function forestReverb(ctx: BaseAudioContext, room = snow) {
-  const impulse = ctx.createBuffer(2, Math.round(room.duration * ctx.sampleRate), ctx.sampleRate)
-  for (const ear of [0, 1] as const)
-    impulse.copyToChannel(forestImpulse(ctx.sampleRate, ear, room), ear)
-  const node = ctx.createConvolver()
-  node.normalize = false
-  node.buffer = impulse
-  return node
+export function voiceFilters(pan: PannerNode) {
+  const ctx = pan.context
+  const snow = ctx.createBiquadFilter()
+  snow.type = 'peaking'
+  snow.frequency.value = 300
+  snow.Q.value = 0.55
+  snow.gain.value = 0
+  const terrain = ctx.createBiquadFilter()
+  terrain.type = 'lowpass'
+  terrain.Q.value = -3
+  terrain.frequency.value = ctx.sampleRate / 2
+  snow.connect(terrain).connect(pan)
+  let echo: ReturnType<typeof treeReflections> | undefined
+  return {
+    snow,
+    terrain,
+    reflect(trees: number, smooth = false) {
+      if (trees) echo ??= treeReflections(terrain, pan)
+      if (!echo) return
+      // Fade on movement, then release the delays at the next trace.
+      // Mute, radio and indoor transitions discard queued audio immediately.
+      if (!trees && (!smooth || echo.level.value < 0.0001)) {
+        echo.close()
+        echo = undefined
+      } else if (smooth) {
+        echo.level.setTargetAtTime(0.1 * trees, ctx.currentTime, trees ? 0.035 : 0.015)
+      } else {
+        echo.level.setValueAtTime(0.1 * trees, ctx.currentTime)
+      }
+    },
+    close() {
+      echo?.close()
+      snow.disconnect()
+      terrain.disconnect()
+    },
+  }
 }

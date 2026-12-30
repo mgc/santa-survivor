@@ -34,16 +34,27 @@ const options = {
         window.mics.push(stream.getAudioTracks()[0])
         return stream
       }
-      // Meter the incoming voice alone, including its reflected sound.
+      // Follow the filtered voice and any tree reflections to the same panner.
       const connect = AudioNode.prototype.connect
       const next = new WeakMap()
       const bursts = new WeakMap()
       AudioNode.prototype.connect = function (other, ...args) {
         if (!next.has(this)) next.set(this, [])
         next.get(this).push(other)
-        if (this instanceof AudioBufferSourceNode && other instanceof StereoPannerNode)
+        if (this instanceof AudioBufferSourceNode && other instanceof PannerNode)
           bursts.set(other, this.buffer)
         return connect.call(this, other, ...args)
+      }
+      const disconnect = AudioNode.prototype.disconnect
+      AudioNode.prototype.disconnect = function (...args) {
+        const result = disconnect.apply(this, args)
+        if (!args.length) next.delete(this)
+        else if (args[0] instanceof AudioNode && next.has(this))
+          next.set(
+            this,
+            next.get(this).filter((node) => node !== args[0]),
+          )
+        return result
       }
       const source = AudioContext.prototype.createMediaStreamSource
       AudioContext.prototype.createMediaStreamSource = function (stream) {
@@ -69,11 +80,30 @@ const options = {
           }
           queueMicrotask(() => {
             const gain = next.get(node).find((n) => n instanceof GainNode)
-            const filter = next.get(gain).find((n) => n instanceof BiquadFilterNode)
-            const pan = next.get(filter).find((n) => n instanceof StereoPannerNode)
-            const send = next.get(filter).find((n) => n instanceof GainNode)
+            const [snow] = next.get(gain)
+            const [filter] = next.get(snow)
+            const pan = next.get(filter).find((n) => n instanceof PannerNode)
             const mix = peak(next.get(pan)[0])
-            const wet = peak(next.get(next.get(send)[0])[0])
+            const direct = [gain, snow, pan].every((n) => next.get(n).length === 1)
+            if (!direct || snow.type !== 'peaking' || filter.type !== 'lowpass')
+              throw Error('Expected a filtered voice path through one panner')
+            const reflection = () => {
+              const band = next.get(filter)?.find((n) => n.type === 'bandpass')
+              if (!band) return 0
+              const [early, late] = next.get(band)
+              const [sum] = next.get(early)
+              const [half] = next.get(late)
+              if (
+                band.frequency.value !== 1000 ||
+                Math.abs(early.delayTime.value - 0.029) > 0.0001 ||
+                Math.abs(late.delayTime.value - 0.068) > 0.0001 ||
+                half.gain.value !== 0.5 ||
+                next.get(half)[0] !== sum ||
+                next.get(sum)[0] !== pan
+              )
+                throw Error('Expected two quiet tree reflections through the voice panner')
+              return sum.gain.value
+            }
             window.squelch = () => {
               const clip = bursts.get(pan)
               const samples = clip.getChannelData(0)
@@ -103,10 +133,13 @@ const options = {
             window.sampleVoice = () => ({
               gain: gain.gain.value,
               cutoff: filter.frequency.value,
-              pan: pan.pan.value,
-              send: send.gain.value,
+              pan: pan.positionX.value,
+              depth: pan.positionZ.value,
+              model: pan.panningModel,
+              rolloff: pan.rolloffFactor,
+              snow: snow.gain.value,
+              reflection: reflection(),
               peak: mix(),
-              reflected: wet(),
             })
           })
         }
@@ -217,7 +250,7 @@ try {
   const polls = await b.evaluate(() => window.statsQueries)
   await b.keyboard.down('t')
   await sound(a)
-  assert.equal(await a.evaluate(() => window.sampleVoice().reflected), 0)
+  assert.equal(await a.evaluate(() => window.sampleVoice().snow), 0)
   await a.waitForSelector('#voice-crew .positive')
   await shot(red, 'talk')
   await b.keyboard.up('t')
@@ -269,6 +302,20 @@ try {
   await ready(d.crew)
   await sound(a)
   await a.waitForFunction(() => Math.abs(window.sampleVoice().pan) > 0.1)
+  const voice = await a.evaluate(() => window.sampleVoice())
+  assert.equal(voice.model, 'HRTF')
+  assert.equal(voice.rolloff, 0)
+  assert(voice.depth < 0)
+  await a.keyboard.press('h')
+  await a.waitForSelector('[data-hrtf][aria-checked=true]')
+  await shot(red, 'hrtf-controls')
+  for (const model of ['equalpower', 'HRTF']) {
+    await a.click('[data-hrtf]')
+    await a.waitForFunction((model) => window.sampleVoice().model === model, model)
+    await sound(a)
+    assert.equal(await b.evaluate(() => window.sampleVoice().model), 'HRTF')
+  }
+  await a.keyboard.press('h')
   await shot(red, 'yard')
   console.log('Open mic, individual mute, two-way connection and shift transition OK.')
   await a.keyboard.press('y')
@@ -381,19 +428,27 @@ try {
   await b.keyboard.press('Escape')
   await b.evaluate(() => window.grantLate())
   await b.waitForFunction(() => window.mics[1]?.readyState === 'ended')
-  // Both switch positions persist, but a reload never joins voice.
+  // Both switches persist, but a reload never joins voice.
   for (const value of ['false', 'true']) {
     if (value === 'true') await b.click('#voice-elf')
     assert.equal(await b.evaluate(() => localStorage.getItem('santa-survivor:elf-voice')), value)
+    if (await b.isVisible('#voice-dialog')) await b.keyboard.press('Escape')
+    if (!(await b.isVisible('[data-hrtf]'))) await b.keyboard.press('h')
+    await b.click('[data-hrtf]')
     await b.reload()
     await b.waitForSelector('#play:visible', { timeout: 27000 })
+    await b.keyboard.press('h')
+    await b.waitForSelector('[data-hrtf][aria-checked=' + value + ']')
+    await b.keyboard.press('h')
     await b.keyboard.press('y')
     await b.waitForSelector('#voice-dialog[open]')
     assert.equal(await b.getAttribute('#voice-elf', 'aria-checked'), value)
     assert.deepEqual(await b.evaluate(() => [window.mics.length, window.calls.length]), [0, 0])
   }
   assert.deepEqual(d.errors, [])
-  console.log('Mic replacement, reconnect, permission cancellation and saved Elf voice choices OK.')
+  console.log(
+    'Mic replacement, reconnect, permission cancellation and saved Elf voice and HRTF choices OK.',
+  )
 } catch (e) {
   for (const a of d.crew) {
     console.log(
@@ -438,22 +493,16 @@ try {
     b.waitForFunction((active) => !!window.calls[0]?.getSenders()[0]?.track === active, active)
   await sending(true)
   await sound(a)
-  await a.waitForFunction(() => window.sampleVoice().send > 0.03)
+  await a.waitForFunction(() => window.sampleVoice().gain > 0.98)
   const clearing = await a.evaluate(() => window.sampleVoice())
-  assert(clearing.gain > 0.98 && clearing.send < 0.07)
+  assert.equal(clearing.snow, 0)
+  assert.equal(clearing.reflection, 0)
   await a.waitForFunction(() => window.mixer('forest')?.at(-2) === 1)
   staged.room.pose(0, -6.5, -28)
   staged.room.pose(1, -6.5, -38)
   await a.waitForFunction(() => {
-    const { gain, send, reflected, cutoff } = window.sampleVoice()
-    return (
-      gain > 0.7 &&
-      gain < 0.78 &&
-      send > 0.32 &&
-      send < 0.42 &&
-      reflected > 0.0002 &&
-      cutoff > 18000
-    )
+    const { gain, snow, cutoff } = window.sampleVoice()
+    return gain > 0.7 && gain < 0.78 && snow < -9 && snow > -10 && cutoff > 7000 && cutoff < 8000
   })
   await shot(red, 'forest')
   // Stand directly in front of the workbench and call from the map pins.
@@ -465,12 +514,25 @@ try {
   for (const mark of [holly, fen, pond]) {
     await move(mark)
     await a.waitForFunction((x) => {
-      const { gain, peak, pan, cutoff } = window.sampleVoice()
+      const { gain, peak, pan, cutoff, snow } = window.sampleVoice()
       return (
-        gain > 0.1 && gain < 0.2 && peak > 0.001 && pan * x > 0 && cutoff > 2500 && cutoff < 6000
+        gain > 0.1 &&
+        gain < 0.2 &&
+        peak > 0.001 &&
+        pan * x > 0 &&
+        snow < -15.8 &&
+        cutoff > 2500 &&
+        cutoff < 3400
       )
     }, mark.x)
     await sending(true)
+    // Holly Hollow is clear. Standing trunks cross both paths to Wisp Fen.
+    if (mark === holly) assert.equal(await a.evaluate(() => window.sampleVoice().reflection), 0)
+    else
+      await a.waitForFunction(() => {
+        const { reflection } = window.sampleVoice()
+        return reflection > 0.095 && reflection < 0.101
+      })
     if (mark === fen) {
       // Only the listener should hear the background ease back. Even an
       // active remote microphone must stop affecting it when muted here.
@@ -480,6 +542,7 @@ try {
       await a.keyboard.press('y')
       await a.click('#voice-crew button')
       await a.waitForFunction(() => window.mixer('forest').at(-2) > 0.99)
+      assert.equal(await a.evaluate(() => window.sampleVoice().reflection), 0)
       await a.click('#voice-crew button')
       await a.waitForFunction(() => window.mixer('forest').at(-2) < 0.95)
       await a.keyboard.press('y')
@@ -489,6 +552,7 @@ try {
     await move(peak)
     await sending(false)
     await quiet(a)
+    assert.equal(await a.evaluate(() => window.sampleVoice().reflection), 0)
     assert((await a.evaluate(() => window.mixer('forest').at(-2))) > 0.98)
   }
   await a.keyboard.press('y')
@@ -508,13 +572,11 @@ try {
   await sending(true)
   await sound(a)
   await a.waitForFunction(
-    () =>
-      window.sampleVoice().send < 0.001 &&
-      window.sampleVoice().reflected < 0.00001 &&
-      window.sampleVoice().cutoff > 18000,
+    () => Math.abs(window.sampleVoice().snow) < 0.001 && window.sampleVoice().cutoff > 18000,
   )
+  assert.equal(await a.evaluate(() => window.sampleVoice().reflection), 0)
   console.log(
-    'Clear yard, forest reflections, range cutoff, cabin separation and return to range OK.',
+    'Nearby speech, snow damping, tree reflections, range cutoff and cabin separation OK.',
   )
 
   // Build the pair in the real mill and pick up one on each peer.
@@ -559,14 +621,20 @@ try {
   assert.notEqual(receiver, transmitter)
   assert.equal(red.s.stock.ore + red.s.stock.stick + red.s.stock.wisp, 0)
   // Listen only stays private. Even at arm's length we should hear one
-  // filtered voice, with no second copy through the forest reflections.
+  // filtered voice, with no second copy through the outdoor filters.
   await a.keyboard.press('t')
   assert.equal(await a.evaluate(() => window.mics.length), 0)
   await b.keyboard.down('t')
   await a.waitForFunction(() => {
     const dry = window.sampleVoice()
-    return window.sampleRadio?.()?.gain > 0.99 && dry.gain < 0.001 && dry.send < 0.001
+    return (
+      window.sampleRadio?.()?.gain > 0.99 &&
+      dry.gain < 0.001 &&
+      dry.reflection === 0 &&
+      Math.abs(dry.snow) < 0.001
+    )
   })
+  assert.equal(await a.evaluate(() => window.sampleVoice().model), 'equalpower')
   const opening = await a.evaluate(() => window.squelch())
   assert(opening.duration < 0.11 && opening.rms > 0.06 && opening.peak < 0.5)
   // A mid-call swap should keep the same transmitter and receiver.
@@ -624,13 +692,16 @@ try {
   const drop = red.s.dropped.find((d) => d.item.id === receiver)
   await sleep(500)
   await sound(a)
+  // It lands at our own feet. Check its direction once we're 1.4 m away.
   room.pose(0, bedside.x, bedside.z)
   await sending(false)
   await a.waitForFunction(() => window.sampleRadio().gain < 0.001)
   await quiet(a)
   room.pose(0, drop.x, drop.z + 1.4)
   await sending(true)
-  await a.waitForFunction(() => window.sampleRadio().gain > 0.99)
+  await a.waitForFunction(
+    () => window.sampleRadio().gain > 0.99 && window.sampleVoice().model === 'HRTF',
+  )
   await sound(a)
   await b.keyboard.up('t')
   await sending(false)

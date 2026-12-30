@@ -1,20 +1,24 @@
 import {
-  forestCover,
-  forestReverb,
-  reflectionGain,
+  snowGainDb,
+  treeLimit,
   voiceCutoff,
-  voiceFilter,
+  voiceFilters,
   voiceObstruction,
 } from '../../src/client/forest-acoustics.ts'
-import { voiceDistance, voiceGain, stereo, voiceRange } from '../../src/client/spatial.ts'
+import {
+  voiceDistance,
+  voiceGain,
+  pan as soundPoint,
+  voiceRange,
+} from '../../src/client/spatial.ts'
 import { bench, fen, holly, pond, split, timber } from '../../src/game/yard.ts'
 import { newWorld } from '../../src/game/world.ts'
 import { random } from '../../src/random.ts'
-import { gameOutput } from '../../src/audio.ts'
+import { gameOutput, positionSound, spatialPanner } from '../../src/audio.ts'
 import { elfPitch, prepareElfVoice } from '../../src/client/elf-voice.ts'
 import { loadWorkshop, playWorkshop } from './workbench.js'
 import { recordCall } from './record.js'
-import { previousForest, referenceMix } from './reference.js'
+import { referenceMix } from './reference.js'
 const el = (id) => document.getElementById(id)
 const distance = el('distance'),
   bearing = el('bearing')
@@ -32,12 +36,16 @@ const landmarks = Object.entries({
   'Split Crown': split,
 }).map(([name, p]) => ({
   name,
-  blocked: voiceObstruction(bench, p, world),
+  point: p,
+  path: voiceObstruction(bench, p, world),
   d: voiceDistance(bench, p),
   angle: (Math.atan2(p.x - bench.x, bench.z - p.z) * 180) / Math.PI,
 }))
-const workshop = forestCover(bench, world)
-const paths = { clear: 0, trees: 0.65, ridge: 1 }
+const paths = {
+  clear: { blocked: 0, trees: 0 },
+  trees: { blocked: treeLimit, trees: 1 },
+  ridge: { blocked: 1, trees: 0 },
+}
 for (const { name, d } of landmarks) pin.add(new Option(name + ' · ' + d.toFixed(1) + ' m', name))
 const roll = random(1569)
 for (let i = 0; i < 118; i++) {
@@ -57,33 +65,28 @@ for (let i = 0; i < 118; i++) {
       ')"/>',
   )
 }
-let mode = 'forest',
+let mode = 'outdoors',
   ctx,
   output,
   layers,
   stopNoise,
   capture,
   gain,
-  filter,
+  filters,
   pan,
-  send,
-  reverb,
-  reflections,
   pitch,
   source,
   timer,
   pass = '',
-  blocked = 0,
+  path = paths.clear,
   current,
   busy = false
-const environments = {
-  dry: 'Panning and distance only. Listen for the centre of the voice.',
-  yard: 'Snow softens the ground reflection. The surrounding trees are farther away.',
-  workshop: 'You’re facing north at the workbench. Try the same call with and without the mill.',
-  forest: 'Listen for the short, soft reflections just after the call ends.',
-}
+const environments = ['dry', 'outdoors']
 const compareElf = () => reference.value === 'elf'
-const extendedEcho = () => pass === 'A' && !compareElf()
+const compareEcho = () => reference.value === 'echo'
+const compareSnow = () => ['snow', 'gentle'].includes(reference.value)
+const historic = () => pass === 'A' && ['previous', 'live'].includes(reference.value)
+const useHrtf = () => !historic() && !(pass === 'A' && reference.value === 'hrtf')
 const playLabel = () => (compareElf() ? 'Play elf' : 'Play')
 // Expand the inner rings so the two elves are easy to place at close range.
 const radius = (metres) => 185 * Math.sqrt(metres / voiceRange)
@@ -91,14 +94,19 @@ function update() {
   const metres = +distance.value,
     angle = +bearing.value,
     theta = (angle * Math.PI) / 180
-  const me = { x: 0, z: 0 },
-    remote = { x: metres * Math.sin(theta), z: -metres * Math.cos(theta) }
+  const mark = landmarks.find((m) => m.name === pin.value)
+  const remote = mark?.point ?? {
+    x: bench.x + metres * Math.sin(theta),
+    z: bench.z - metres * Math.cos(theta),
+  }
   const dry = mode === 'dry'
+  const { blocked, trees } = path
   const rate = ctx?.sampleRate ?? 48000
-  const cover = mode === 'yard' ? 0 : mode === 'workshop' ? workshop : 1
-  const prior = extendedEcho()
-    ? referenceMix(reference.value, metres, blocked, pin.value, cover, rate)
-    : null
+  const prior =
+    historic() || (pass === 'A' && compareSnow())
+      ? referenceMix(reference.value, metres, blocked, pin.value, rate)
+      : null
+  const snow = dry ? 0 : (prior?.snow ?? snowGainDb(metres))
   const volume = prior?.gain ?? voiceGain(metres)
   const cutoff = dry ? rate / 2 : (prior?.cutoff ?? voiceCutoff(metres, blocked, rate))
   const r = radius(metres),
@@ -106,21 +114,21 @@ function update() {
     y = -r * Math.cos(theta)
   el('speaker').setAttribute('transform', 'translate(' + x + ',' + y + ')')
   el('speaker').classList.toggle('far', !volume)
-  el('listener').textContent = mode === 'workshop' ? 'Workbench' : 'You'
+  el('listener').textContent = mark ? 'Workbench' : 'You'
   el('line').setAttribute('d', 'M 0 0 L ' + x + ' ' + y)
   el('obstacle').setAttribute('transform', 'translate(' + x / 2 + ',' + y / 2 + ')')
   el('obstacle').setAttribute('visibility', !dry && blocked && r > 75 ? 'visible' : 'hidden')
-  el('trunks').style.display = blocked < 1 ? '' : 'none'
-  el('hill').style.display = blocked === 1 ? '' : 'none'
+  el('trunks').style.display = trees ? '' : 'none'
+  el('hill').style.display = trees ? 'none' : ''
   for (const [id, value] of Object.entries(paths)) {
     el(id).disabled = dry
-    el(id).setAttribute('aria-pressed', !dry && value === blocked)
+    el(id).setAttribute('aria-pressed', !dry && value.blocked === blocked && value.trees === trees)
   }
-  const automatic = !Object.values(paths).includes(blocked)
+  const automatic = !!mark
   el('pathLabel').textContent = !volume
     ? ''
     : cutoff === rate / 2
-      ? 'Unfiltered'
+      ? 'Clear path'
       : (automatic ? 'Map · ' : '') + (cutoff / 1000).toFixed(1) + ' kHz low-pass'
   el('distanceLabel').textContent = metres.toFixed(1) + ' m'
   el('bearingLabel').textContent =
@@ -129,14 +137,31 @@ function update() {
       : Math.abs(Math.round(angle)) + '° ' + (angle < 0 ? 'left' : 'right')
   el('level').textContent =
     volume < 0.0001 ? 'Out of range' : Math.round(20 * Math.log10(volume)) + ' dB'
-  el('description').textContent = environments[mode]
-  for (const id of Object.keys(environments)) el(id).setAttribute('aria-pressed', id === mode)
-  el('woods').style.opacity = { forest: 1, yard: 0.3, dry: 0, workshop: 0.62 }[mode]
+  el('description').textContent = dry
+    ? 'Distance and direction only. Choose Outdoors to hear snow and terrain.'
+    : compareEcho()
+      ? trees
+        ? 'Listen for a faint return just after each syllable. Both passes use the same snow and terrain filters.'
+        : 'Choose Trees to compare reflections. Clear paths and ridges alone produce none.'
+      : metres <= 3
+        ? 'Snow leaves speech unchanged within 3 m. Move the caller farther away to hear the effect.'
+        : 'Snow damping at 300 Hz · ' +
+          snow.toFixed(1) +
+          ' dB. Listen for softer vowels and a muted S sound.'
+  for (const id of environments) el(id).setAttribute('aria-pressed', id === mode)
+  el('woods').style.opacity = dry ? 0 : 0.62
   const [first, second] = compareElf()
     ? ['Normal voice', 'Elf voice']
-    : reference.value === 'snow'
-      ? ['Long echoes', 'Soft snow']
-      : [reference.selectedOptions[0].textContent, 'New mix']
+    : reference.value === 'hrtf'
+      ? ['Stereo', 'HRTF']
+      : compareEcho()
+        ? ['No reflections', 'Tree reflections']
+        : compareSnow()
+          ? [
+              reference.value === 'gentle' ? 'Gentle snow' : 'No snow damping',
+              'Strong snow damping',
+            ]
+          : [reference.selectedOptions[0].textContent, 'New mix']
   if (capture) return
   if (!volume) el('status').textContent = 'Silent at ' + voiceRange + ' m and beyond. Move closer.'
   else if (!source) el('status').textContent = 'A · ' + first + '   →   B · ' + second
@@ -151,10 +176,11 @@ function update() {
       ? param.setTargetAtTime(value, ctx.currentTime, 0.04)
       : param.setValueAtTime(value, ctx.currentTime)
   smooth(gain.gain, volume)
-  smooth(filter.frequency, cutoff)
-  smooth(pan.pan, stereo(me, remote, [1, 0, 0]))
-  smooth(reflections.gain, dry || !volume || !source ? 0 : 1)
-  smooth(send.gain, dry ? 0 : (prior?.send ?? reflectionGain(metres, cover)))
+  smooth(filters.snow.gain, snow)
+  smooth(filters.terrain.frequency, cutoff)
+  const reflect = !dry && volume && !historic() && !(compareEcho() && pass === 'A')
+  filters.reflect(reflect ? trees : 0, !!source)
+  positionSound(pan, bench, soundPoint(remote), [1, 0, 0], source ? 0.04 : 0, useHrtf())
 }
 function init() {
   if (!ctx) {
@@ -166,14 +192,10 @@ function init() {
     gain = ctx.createGain()
     gain.channelCountMode = 'explicit'
     gain.channelCount = 1
-    send = ctx.createGain()
-    send.gain.value = 0
-    pan = ctx.createStereoPanner()
-    filter = voiceFilter(ctx)
-    gain.connect(filter).connect(pan).connect(bus)
-    reflections = ctx.createGain()
-    filter.connect(send)
-    reflections.connect(bus)
+    pan = spatialPanner(ctx)
+    filters = voiceFilters(pan)
+    gain.connect(filters.snow)
+    pan.connect(bus)
   }
   return ctx.resume()
 }
@@ -189,8 +211,6 @@ function endPass() {
     source.stop()
     source.disconnect()
     source = null
-    send.disconnect()
-    reverb?.disconnect()
   }
 }
 function stop() {
@@ -203,7 +223,11 @@ function busyState(value) {
   busy = value
   const out = +distance.value >= voiceRange
   el('play').disabled = busy || (!source && out)
-  el('compare').disabled = busy || out
+  el('compare').disabled =
+    busy ||
+    out ||
+    (compareEcho() && (mode === 'dry' || !path.trees)) ||
+    (compareSnow() && (mode === 'dry' || +distance.value <= 3))
   el('file').disabled = busy
   reference.disabled = noise.disabled = busy
   record.disabled = busy && !capture
@@ -226,9 +250,6 @@ async function play(compare = false) {
       Uint8Array.from(atob('@AUDIO@'), (c) => c.charCodeAt(0)).buffer,
     )
     const playPass = () => {
-      // Each pass gets its own impulse so no tail leaks into the other take.
-      reverb = forestReverb(ctx, extendedEcho() ? previousForest : undefined)
-      send.connect(reverb).connect(reflections)
       source = ctx.createBufferSource()
       source.buffer = current
       const duration = Math.min(current.duration, 8)
@@ -252,7 +273,8 @@ async function play(compare = false) {
           voice,
           start - 0.5,
           duration + 1.35,
-          extendedEcho() && reference.value !== 'snow' ? null : position,
+          historic() ? null : position,
+          useHrtf(),
         )
       }
       trim.gain.setValueAtTime(1, start + Math.max(0, duration - 0.025))
@@ -345,14 +367,13 @@ record.onclick = async () => {
 }
 for (const [id, value] of Object.entries(paths))
   el(id).onclick = () => {
-    blocked = value
+    path = value
     pin.value = ''
     update()
   }
-for (const id of Object.keys(environments))
+for (const id of environments)
   el(id).onclick = () => {
     stop()
-    if (mode === 'workshop' && id !== mode) freePosition()
     mode = id
     update()
   }
@@ -361,21 +382,21 @@ pin.onchange = () => {
   if (!pin.value) freePosition()
   const mark = landmarks.find((m) => m.name === pin.value)
   if (mark) {
-    blocked = mark.blocked
+    path = mark.path
     distance.value = mark.d
     bearing.value = mark.angle
-    mode = 'workshop'
+    mode = 'outdoors'
   }
-  if (pin.value === 'near' || pin.value === 'close') {
-    blocked = 0
-    distance.value = pin.value === 'close' ? 6 : 16
-    bearing.value = pin.value === 'close' ? 0 : 38
-    mode = 'forest'
+  if (['near', 'close', 'snowfield', 'woodland'].includes(pin.value)) {
+    path = pin.value === 'woodland' ? paths.trees : paths.clear
+    distance.value = { close: 6, near: 16, snowfield: 40, woodland: 40 }[pin.value]
+    bearing.value = pin.value === 'near' ? 38 : 0
+    mode = 'outdoors'
   }
   update()
 }
 function freePosition() {
-  if (!Object.values(paths).includes(blocked)) blocked = 0
+  if (!Object.values(paths).includes(path)) path = paths.clear
   pin.value = ''
 }
 distance.oninput = bearing.oninput = () => {
@@ -407,5 +428,5 @@ if (document.body.hasAttribute('data-elf')) {
   reference.value = 'elf'
   noise.checked = false
   pin.value = 'close'
-} else pin.value = 'Wisp Fen'
+} else pin.value = 'woodland'
 pin.onchange()

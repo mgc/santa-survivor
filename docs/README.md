@@ -134,6 +134,8 @@ On Medium and Hard, listen for a howl at dusk and watch the east gate. Medium se
 
 Open **Controls** in the lobby or press **H**. Choose **WASD**, **Numpad** or **Controller** from the **Input** dropdown. Your browser remembers the choice. If you previously enabled the left-handed keypad, it starts on **Numpad**.
 
+**3D audio (HRTF)** starts on. With headphones you can hear other elves, footsteps and machinery around you as you turn the camera. Switch it off in **Controls** for left/right stereo. Your browser remembers the setting, and you can change it during a call.
+
 Use **Graphics → Low** in Controls to reduce rendering work without leaving your room. The HUD and menus stay sharp as the 3D view adjusts its resolution. Choose **High** to restore the full view. The browser remembers a manual Low setting until you select High. Press **P** to check the frame rate.
 
 ### Controller
@@ -329,7 +331,8 @@ Run `pnpm build` before these suites. They use Playwright Chromium, Xvfb, xauth 
 
 | Command | What it checks |
 | --- | --- |
-| `pnpm test:voice` | Three browsers check WebRTC audio, microphone permission, mute, reconnect, distance, the cabin, forest reflections and Walkie Talkies |
+| `pnpm test:hrtf` | Compare HRTF and stereo in ten Low graphics clients with simulated open mics, 90 incoming voice paths and a running mill |
+| `pnpm test:voice` | Three browsers check WebRTC audio, microphone permission, mute, reconnect, distance, the cabin, snow damping, tree reflections and Walkie Talkies |
 | `pnpm test:tuning` | Edit shared difficulty presets, simulate a season, verify Dream prices and refunds and join a room with a pending draft |
 | `pnpm test:calendar` | Choose either campaign in two browsers and check the dates, 30-second dusk, eleven upgrade votes, Vacation, replay and a full lobby with a controlled clock |
 | `pnpm test:lobby` | Delay model downloads and room creation. Check the early lobby, controls, solo cancellation, difficulty, audio, invites, playing in the snow and movement into day one |

@@ -9,6 +9,8 @@ Join the same invite in two browsers over HTTPS or localhost. Put on headphones 
 | Open mic | The mic starts live. Tap T or use **Mute mic** to toggle it. With a Walkie Talkie in hand or on your belt, T is reserved for radio calls. A hidden tab silences the mic until you return. |
 | Leave voice | Close all voice connections and release the microphone. Stay in the game. |
 
+**3D audio (HRTF)** starts on. Press **H** to switch between headphone spatial audio and left/right stereo under **Controls**. The switch affects nearby voices and positional effects on your device, including radios lying on the snow. Lobby chat and your own radio stay centred. The setting persists across reloads and has no effect on the microphone you send to others.
+
 **Elf voice** starts on. It raises your outgoing voice by five semitones at your usual speaking pace. You can switch it off or on before joining or during a call. This browser remembers your choice across microphone changes, calls and reloads. Your browser processes the microphone once and shares the result with the crew. The meter still shows the actual input. If the effect fails during a call, the game switches to Listen only.
 
 The voice slider and the **Mute** button beside each name affect just your playback. **N** mutes the game output, including voice. Your microphone has its own control. The green marks on name tags show speech detected on your device. The game never saves microphone audio.
@@ -48,17 +50,21 @@ While the panel is open, the game checks [WebRTC statistics](https://developer.m
 
 Run `pnpm preview:voice` for two self-contained listening presets. Open `.work/Elf-voice.html` and choose **Compare A / B** to hear the same call at its original pitch, then with Elf voice. Both passes use the in-game mix at 6 m. **Play elf** plays just the second version.
 
-Open `.work/Voices-in-the-snow.html` to hear the caller at Wisp Fen from the workbench. **Compare A / B** plays the previous forest preview followed by the new mix. Both passes start the same wind and mill recordings at the same point. The preview leaves out the score and one-shot game sounds. In either file, choose **Forest echoes** under **Compare** to isolate the change in reflections.
+Open `.work/Voices-in-the-snow.html` to hear a call through 40 m of snowy woods. **Compare A / B** plays it first without tree reflections and then with them. Both calls use the same strong snow damping, terrain muffling and HRTF. The **Tree reflections** comparison needs a path through standing trees. Choose **Through trees** or **Wisp Fen** to try it.
 
-Drag the red elf to move the caller. Choosing a landmark under **Call from** sets the distance, direction and obstruction from the workbench in a fresh world. The illustrated trees are decorative. Try **Clear**, **Trees** and **Ridge** to hear different degrees of muffling, or **Dry** for distance and direction alone.
+To isolate snow damping, select **Open snow** and choose **Gentle vs strong** or **Off vs strong**. The level readout shows the distance gain before filtering. To try the call from Wisp Fen with workshop noise, choose **Wisp Fen** and turn on **Wind and running mill**.
+
+For a headphone comparison, select **3D audio (HRTF)** under **Compare**. Choose **Nearby**, drag the red elf behind you and press **Compare A / B**. The first pass uses stereo and the second uses HRTF. Both passes use the same distance, snow damping and obstruction.
+
+Drag the red elf to move the caller. Choosing a landmark under **Call from** sets the distance, direction and obstruction from the workbench in a fresh world. The background trees are decorative. The symbol on the line between the elves shows what obstructs the call. Try **Clear**, **Trees** and **Ridge** to hear different degrees of muffling, or **Dry** for distance and direction alone.
 
 The sample call “Help! I’m stuck in Wisp Fen!” was made with OpenAI Sound for the preview. **Use a clip** plays up to eight seconds of your own audio locally. Only **Record 3 s** opens the microphone. Call out “Help!” once, then compare. Recording ends automatically after three seconds. Cancelling or hiding the tab discards an unfinished take. The recording stays in memory until replaced or the page closes. The preview works offline and never joins a game.
 
 ## What carries across the valley
 
-The lobby and the breaks between shifts have a single centred conversation. During play, turn the camera toward a friend to centre their voice. Only a Walkie Talkie call can cross the cabin door.
+The lobby and the breaks between shifts have a single centred conversation. During play, turn the camera toward a friend to centre their voice. The listener stays at your elf. HRTF uses the camera’s horizontal orientation and the difference in terrain height to position the direct voice. The browser panner adds no distance loss of its own. Only a Walkie Talkie call can cross the cabin door.
 
-The game measures straight-line distance in metres, including terrain height. Voices are full volume through 3 m, about 2.6 dB down at 10 m and 7.4 dB down at 20 m. They fade completely over the last 4 m before the 70 m limit. The [distance curve](../src/client/spatial.ts) is the same in both directions. With the listener at the workbench, the [map landmarks](../src/game/terrain.ts) give these direct levels before filtering, the volume control, stereo panning and reflections.
+The game measures straight-line distance in metres, including terrain height. Voices are full volume through 3 m, about 2.6 dB down at 10 m and 7.4 dB down at 20 m. They fade completely over the last 4 m before the 70 m limit. The [distance curve](../src/client/spatial.ts) is the same in both directions. With the listener at the workbench, the [map landmarks](../src/game/terrain.ts) give these direct levels before filtering, the volume control and spatial audio.
 
 | Caller | Distance | Level relative to nearby speech |
 | --- | ---: | ---: |
@@ -70,7 +76,7 @@ The game measures straight-line distance in metres, including terrain height. Vo
 
 Both clients check the boundary. The sender detaches the microphone track for an out-of-range peer unless a radio call reaches them. The receiver also checks the interpolated positions visible on screen. The call stays connected, so walking back into range resumes audio without another handshake.
 
-Radio key presses send the toy’s serial in the ephemeral voice greeting. The worker repeats the current state every two seconds for late arrivals. Both peers check that the caller still carries that same unwrapped set. Radio audio uses the existing track, bypassing outdoor distance loss and echoes. The receiver narrows the voice to 685–2420 Hz, boosts the midrange and saturates loud syllables.
+Radio key presses send the toy’s serial in the ephemeral voice greeting. The worker repeats the current state every two seconds for late arrivals. Both peers check that the caller still carries that same unwrapped set. Radio audio uses the existing track, bypassing outdoor distance loss, snow damping and terrain muffling. The receiver narrows the voice to 685–2420 Hz, boosts the midrange and saturates loud syllables.
 
 The game synthesizes the squelch locally. [ReadeOnly’s toy radio](https://freesound.org/people/ReadeOnly/sounds/47646/) and [JovianSounds’ sign-off](https://freesound.org/people/JovianSounds/sounds/524205/) were listening references for the bursts and abrupt cutoff.
 
@@ -78,14 +84,23 @@ Beyond 30 m, a strong incoming voice briefly lowers the listener's music, wind a
 
 ## Snow and trees
 
-Two measurements informed the [generated stereo impulse response](../src/client/forest-acoustics.ts).
+The [voice mixer](../src/client/voice-audio.ts) sends outdoor speech through distance gain, snow damping and terrain muffling, then positions it with HRTF or stereo. When standing trees cross the path, two quiet reflections join the filtered voice before it reaches the same panner. Lobby chat, the cabin and Walkie Talkies skip the outdoor filters. Elf voice changes the pitch before transmission, so the listener hears the same outdoor effects with either pitch.
 
-- [Experimental measurements of acoustical properties of snow](https://www.sciencedirect.com/science/article/abs/pii/S0003682X1500208X) found that the snow samples absorbed more energy above 1 kHz than below it. The model gives the ground a weak, low-pass reflection. The direct voice retains the consonants that make speech easy to follow.
-- [Shelley, Murphy and Chadwick’s recordings in snow-covered Koli National Park](https://eprints.whiterose.ac.uk/id/eprint/78001/1/56.dafx2013_submission_26.pdf) show a directional first arrival, high speech clarity and scattered reflections. The 1 kHz octave took an estimated 1.3–1.7 seconds to decay by 60 dB. For the game we deliberately shorten that decay to 0.52 seconds in the midrange and 0.2 seconds for the broadband scatter. The early returns from nearby trees give a sense of direction. Later echoes fade quickly so that syllables stay distinct. A 3.4 kHz filter softens the reflections without filtering the direct voice.
+We model [fresh, porous snow](https://www.jstage.jst.go.jp/article/jasj/10/1/10_KJ00003053222/_article/-char/en). A hard frozen surface has less of this effect. [Field measurements by Iwase, Sakuma and Yoshihisa](https://www.researchgate.net/publication/238094422_Measurements_and_simulations_on_sound_propagation_above_snow_field) show a broad loss around 100–500 Hz over snow at 40 m with the source and microphone at head height. The game exaggerates the effect and softens high frequencies so the difference is easy to hear across the yard.
 
-These values approximate one snowy forest. The reflection timings, blend, and hearing distance are gameplay choices. The [mixer](../src/client/voice-audio.ts) shares one stereo convolver across incoming voices. It checks standing trees within 20 m of the listener four times a second. Felling trees reduces the reflections. Distant voices have proportionally more reflected sound. At the same distance a clearing gets about a quarter of the reflected level of a dense stand of trees.
+The [snow filter](../src/client/forest-acoustics.ts) leaves nearby conversation unchanged through 3 m. Beyond that it deepens a broad dip centred at 300 Hz (Q 0.55) and lowers the cutoff of the existing terrain filter. The values below are game settings for an unobstructed path. The cut applies at the centre of the dip. The distance gain and 70 m hearing limit stay the same.
 
-Outdoors, each audible voice gets a low-pass filter before panning and reflections. High frequencies gradually soften beyond 20 m. Eight times a second the game checks the path between the elves at head height. The cutoff stays above 2.6 kHz through trees, keeping more consonants audible. A solid ridge can lower it to about 1.1 kHz. The cutoff changes smoothly as the elves move. Rotating the camera only affects panning. The lobby and cabin skip the outdoor effect.
+| Distance | Cut at 300 Hz | Low-pass cutoff |
+| --- | ---: | ---: |
+| 10 m | 9.3 dB | 7.5 kHz |
+| 20 m | 14.1 dB | 4.1 kHz |
+| 40 m | 15.8 dB | 3.3 kHz |
+
+Eight times a second the game checks the path between the elves at head height and smoothly adjusts both filters. Trees can lower the cutoff to about 2.6 kHz and a solid ridge to about 1.1 kHz. Rotating the camera only changes the direction of the sound.
+
+[Shelley, Murphy and Chadwick’s measurements in the snowy forest at Koli National Park](https://eprints.whiterose.ac.uk/id/eprint/78001/1/56.dafx2013_submission_26.pdf) show scattered reflections in the first 100 ms after the direct sound and a concentration of reverberant energy around 1 kHz. The game uses two short delays, 29 ms and 68 ms, with a 1 kHz band-pass filter. At full tree obstruction their peak gains are 10% and 5% of the filtered voice. These timings and levels are listening choices. There is no feedback or long reverb tail.
+
+The same head-height trace controls the strength of the reflections. Grazing a trunk gives a weaker return. Felling it removes its contribution. Open snow and ridges alone produce no reflections. Muting a caller, going out of range or switching to the cabin or radio discards queued reflections.
 
 ## Connections and privacy
 
@@ -99,10 +114,16 @@ A dropped game connection disables the mic and closes every call. A reconnect wi
 
 For another open-source proximity voice project, see [BetterCrewLink](https://github.com/OhMyGuus/BetterCrewLink). This game uses browser WebRTC APIs directly.
 
+## Ten-player audio benchmark
+
+After `pnpm build`, run `pnpm test:hrtf` on a machine that can render ten clients. The [benchmark](../tests/hrtf.mjs) places ten players beside a running mill using the local test relay. Each sends simulated microphone audio over nine WebRTC connections. It samples every incoming voice and both mill loops after panning, then switches all ten players through Controls. Four eight-second windows run in the order HRTF, stereo, stereo, HRTF. Run `pnpm test:hrtf --trees` to move the players into the woods within earshot of the mill. The report counts the incoming paths with reflections in each window.
+
+See `.work/evidence/hrtf/hrtf.json` for per-client frame rates, browser-reported audio underruns when available, and on Linux the average renderer audio thread CPU milliseconds per client per second. Divide milliseconds by ten to express CPU as a percentage of one core. All ten windows share the same hardware. The frame rates describe this stress test and will vary with other work on the machine.
+
 ## Check a build
 
-1. Run `pnpm test` to check the distance curve, map landmarks, forest response and signaling validation.
-2. Run `pnpm build` then `pnpm test:voice`. The browser suite uses simulated microphones, real WebRTC audio and a private Automerge relay. It tests permission failure, push-to-talk, mute, reconnection, two-way playback, distance and cabin separation. Three players test radio crafting, belt swaps during calls, squelch, nearby reception, wrapping and delivery.
+1. Run `pnpm test` to check the distance curve, map landmarks, snow damping and signaling validation.
+2. Run `pnpm build` then `pnpm test:voice`. The browser suite uses simulated microphones, real WebRTC audio and a private Automerge relay. It tests permission failure, push-to-talk, mute, reconnection, two-way playback, distance, snow damping, tree reflections and cabin separation. Three players test radio crafting, belt swaps during calls, squelch, nearby reception, wrapping and delivery.
 3. On a machine that can render ten copies of the game, run `GRAPHICS_LOW=1 VOICE_FULL=1 pnpm test:voice` to also check decoded audio on all 90 paths.
 4. Run `node tests/voice-preview.mjs` to check the offline A/B comparison, three-second mic capture, cancellation and delayed permission handling with a simulated microphone.
 5. For an Internet check, use the same HTTPS invite on two different networks. [Microphone access requires a secure context](https://developer.mozilla.org/en-US/docs/Web/API/MediaDevices/getUserMedia). Check both directions in the lobby, then try the locations above. A same-machine test cannot establish how often real networks will need TURN.

@@ -1,31 +1,14 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import {
-  forestCover,
-  forestImpulse,
-  reflectionGain,
-  voiceCutoff,
-  voiceObstruction,
-} from '../src/client/forest-acoustics.ts'
+import { snowGainDb, voiceCutoff, voiceObstruction } from '../src/client/forest-acoustics.ts'
 import { preferredMic } from '../src/client/microphone.ts'
-import { stereo, voiceDistance, voiceGain } from '../src/client/spatial.ts'
+import { pan, soundPosition, stereo, voiceDistance, voiceGain } from '../src/client/spatial.ts'
 import { backgroundDip } from '../src/client/voice-background.ts'
 import { voiceRates, voiceStats } from '../src/client/voice-stats.ts'
 import { validVoice, type VoiceMessage } from '../src/coop/voice.ts'
 import { bedside } from '../src/game/interior.ts'
-import { timberById } from '../src/game/timber.ts'
-import {
-  bench,
-  chest,
-  fen,
-  holly,
-  mill,
-  pond,
-  spawn,
-  split,
-  timber,
-  wrap,
-} from '../src/game/yard.ts'
+import { fell, timberById, trunkSize } from '../src/game/timber.ts'
+import { bench, chest, fen, holly, mill, pond, split, timber, wrap } from '../src/game/yard.ts'
 import { newWorld } from '../src/game/world.ts'
 
 test('prefer a manual mic, then the system default, then a non-virtual fallback', () => {
@@ -111,8 +94,8 @@ test('valley calls carry across the workshop without crossing either summit', ()
       const metres = voiceDistance(station, landmark)
       const gain = voiceGain(metres)
       assert(gain > 0.14 && gain < 0.2)
-      const obstruction = voiceObstruction(station, landmark, world)
-      assert(voiceCutoff(metres, obstruction, 48000) > 2500)
+      const { blocked } = voiceObstruction(station, landmark, world)
+      assert(voiceCutoff(metres, blocked, 48000) > 2500)
       assert.equal(voiceGain(voiceDistance(landmark, station)), gain)
     }
     for (const peak of [timber, split]) assert.equal(voiceGain(voiceDistance(station, peak)), 0)
@@ -146,18 +129,37 @@ test('panning follows the camera with a soft centre for passing players', () => 
   assert(stereo(here, { x: 0.01, z: 0 }, [1, 0, 0]) < 0.01)
 })
 
-test('reflection level follows distance and trees still standing around the listener', () => {
-  const world = newWorld()
-  const trail = { x: -6.5, z: -28 }
-  const cover = forestCover(trail, world)
-  assert(cover > forestCover(spawn[0], world))
-  for (const id of timberById.keys()) world.patches[id] = 0
-  assert.equal(forestCover(trail, world), 0)
-  assert(reflectionGain(10, cover) > reflectionGain(10, 0))
-  assert(reflectionGain(10, cover) > reflectionGain(1, cover))
-  assert(reflectionGain(10, cover) > 0.32)
-  assert(reflectionGain(20, cover) < 0.42)
-  assert(reflectionGain(20, 0) < 0.1)
+test('HRTF distinguishes front from back, follows the camera and includes terrain rise', () => {
+  const me = { x: 0, z: 0 },
+    right = [1, 0, 0]
+  const ahead = pan({ x: 3, z: -4 }),
+    behind = pan({ x: 3, z: 4 })
+  const front = soundPosition(me, ahead, right, true)
+  const rear = soundPosition(me, behind, right, true)
+  assert.equal(front.model, 'HRTF')
+  assert.equal(front.x, rear.x)
+  assert(front.z < 0 && rear.z > 0)
+  const turned = soundPosition(me, ahead, [-1, 0, 0], true)
+  assert.equal(turned.x, -front.x)
+  assert.equal(turned.z, -front.z)
+  assert(soundPosition(me, pan(timber), right, true).y > 0)
+  const fallback = soundPosition(me, ahead, right, false)
+  assert.equal(fallback.model, 'equalpower')
+  assert.deepEqual(fallback, soundPosition(me, behind, right, false))
+  assert(Math.abs((Math.asin(fallback.x) * 2) / Math.PI - stereo(me, ahead.at, right)) < 1e-10)
+  const center = soundPosition(me, undefined, right, true)
+  assert.deepEqual(center, { model: 'equalpower', x: 0, y: 0, z: -1 })
+  assert.deepEqual(soundPosition(me, pan(me), right, true), center)
+})
+
+test('snow leaves close chat clear and strongly damps calls across the yard', () => {
+  assert.equal(snowGainDb(0), 0)
+  assert.equal(snowGainDb(3), 0)
+  assert(snowGainDb(10) < -9 && snowGainDb(10) > -9.5)
+  assert(snowGainDb(20) < -14 && snowGainDb(20) > -14.5)
+  for (let d = 4; d <= 70; d++) assert(snowGainDb(d) < snowGainDb(d - 1))
+  assert(snowGainDb(40) < -15.8)
+  assert(snowGainDb(70) >= -16)
 })
 
 test('terrain screens voices in both directions and cutting a tree opens the path', () => {
@@ -165,55 +167,40 @@ test('terrain screens voices in both directions and cutting a tree opens the pat
   const tree = timberById.get('wood0')!
   const left = { x: tree.x - 4, z: tree.z }
   const right = { x: tree.x + 4, z: tree.z }
-  assert.equal(voiceObstruction(left, left, world), 0)
+  const clear = { blocked: 0, trees: 0 }
+  assert.deepEqual(voiceObstruction(left, left, world), clear)
   const trunk = voiceObstruction(left, right, world)
-  assert(trunk > 0.5 && trunk < 0.7)
-  assert.equal(trunk, voiceObstruction(right, left, world))
+  assert(trunk.blocked > 0.5 && trunk.blocked < 0.7)
+  assert(trunk.trees > 0.9 && trunk.trees <= 1)
+  assert.deepEqual(trunk, voiceObstruction(right, left, world))
+  const z = tree.z + trunkSize(tree.id).radius + 0.2
+  const grazing = voiceObstruction({ ...left, z }, { ...right, z }, world)
+  assert(grazing.trees > 0 && grazing.trees < trunk.trees)
+  const cut = { at: world.now, notch: 0 }
+  world.timber[tree.id] = { ...cut, fall: fell(tree, cut, ++world.serial, world.now) }
+  assert.deepEqual(voiceObstruction(left, right, world), clear)
+  delete world.timber[tree.id]
   world.patches[tree.id] = 0
-  assert.equal(voiceObstruction(left, right, world), 0)
+  assert.deepEqual(voiceObstruction(left, right, world), clear)
   for (const id of timberById.keys()) world.patches[id] = 0
   const north = { x: -55, z: -95 },
     south = { x: -55, z: -65 }
-  assert.equal(voiceObstruction(north, south, world), 1)
-  assert.equal(voiceObstruction(south, north, world), 1)
-  assert.equal(voiceObstruction(bench, holly, world), 0)
+  assert.deepEqual(voiceObstruction(north, south, world), { blocked: 1, trees: 0 })
+  assert.deepEqual(voiceObstruction(south, north, world), { blocked: 1, trees: 0 })
+  assert.deepEqual(voiceObstruction(bench, holly, world), clear)
 })
 
 test('open air preserves nearby speech and progressively softens distant voices', () => {
   for (const rate of [44100, 48000]) {
-    assert.equal(voiceCutoff(10, 0, rate), rate / 2)
+    assert.equal(voiceCutoff(3, 0, rate), rate / 2)
+    assert(voiceCutoff(10, 0, rate) > 7000 && voiceCutoff(10, 0, rate) < 8000)
+    assert(voiceCutoff(40, 0, rate) > 3200 && voiceCutoff(40, 0, rate) < 3400)
+    assert(voiceCutoff(40, 0.65, rate) < voiceCutoff(40, 0, rate))
     assert(voiceCutoff(30, 0, rate) > voiceCutoff(50, 0, rate))
     assert(voiceCutoff(50, 0, rate) > voiceCutoff(65, 0, rate))
     assert(voiceCutoff(10, 0.6, rate) < 4000)
     assert(voiceCutoff(10, 0.6, rate) > voiceCutoff(60, 0.6, rate))
     assert(voiceCutoff(10, 1, rate) < 1200 && voiceCutoff(10, 1, rate) > 1000)
-  }
-})
-
-test('snow retains stereo width but softens late echoes before the next syllable', () => {
-  for (const rate of [44100, 48000]) {
-    const left = forestImpulse(rate, 0)
-    const right = forestImpulse(rate, 1)
-    assert.deepEqual(left, forestImpulse(rate, 0))
-    const energy = (a: Float32Array, b: Float32Array, start: number, end: number) => {
-      let sum = 0
-      for (let i = Math.round(start * rate); i < end * rate; i++) sum += a[i] * b[i]
-      return sum
-    }
-    for (const channel of [left, right]) {
-      assert.equal(channel.length, rate * 0.6)
-      assert.equal(energy(channel, channel, 0, 0.001), 0)
-      const ground = energy(channel, channel, 0.001, 0.01)
-      assert(ground > 0 && ground < energy(channel, channel, 0.01, 0.03))
-      // Compare equal 100 ms windows 240 ms apart after the discrete echoes.
-      const ratio = energy(channel, channel, 0.1, 0.2) / energy(channel, channel, 0.34, 0.44)
-      const rt60 = (0.24 * 60) / (10 * Math.log10(ratio))
-      assert(rt60 > 0.45 && rt60 < 0.6)
-      const late = energy(channel, channel, 0.05, 0.6)
-      const reflected = late * reflectionGain(10, 1) ** 2
-      assert(reflected > 0.0002 && reflected < 0.0006)
-      assert(Math.abs(energy(left, right, 0.05, 0.6)) < late * 0.2)
-    }
   }
 })
 

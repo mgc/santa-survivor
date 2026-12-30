@@ -18,6 +18,41 @@ try {
   })
   await page.addInitScript(() => {
     window.inputs = []
+    window.filters = []
+    const treeBands = new Set()
+    const connect = AudioNode.prototype.connect
+    const disconnect = AudioNode.prototype.disconnect
+    AudioNode.prototype.connect = function (to, ...args) {
+      if (this.type === 'lowpass' && to.type === 'bandpass') treeBands.add(to)
+      return connect.call(this, to, ...args)
+    }
+    AudioNode.prototype.disconnect = function (...args) {
+      treeBands.delete(args[0])
+      return disconnect.apply(this, args)
+    }
+    window.treeBands = () => Array.from(treeBands, (band) => band.frequency.value)
+    const makeFilter = AudioContext.prototype.createBiquadFilter
+    AudioContext.prototype.createBiquadFilter = function () {
+      const node = makeFilter.call(this)
+      window.filters.push(node)
+      return node
+    }
+    window.snowResponse = () => {
+      const snow = window.filters.find((node) => node.type === 'peaking')
+      const hz = Float32Array.of(150, 300, 500, 3000)
+      const magnitude = new Float32Array(hz.length)
+      snow.getFrequencyResponse(hz, magnitude, new Float32Array(hz.length))
+      return Array.from(magnitude, (g) => 20 * Math.log10(g))
+    }
+    AudioContext.prototype.createConvolver = () => {
+      throw Error('Tree reflections should not require a convolver')
+    }
+    const panner = AudioContext.prototype.createPanner
+    AudioContext.prototype.createPanner = function () {
+      const node = panner.call(this)
+      window.voicePanner ??= node
+      return node
+    }
     const open = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices)
     navigator.mediaDevices.getUserMedia = async (constraints) => {
       const stream = await open(constraints)
@@ -26,15 +61,74 @@ try {
     }
   })
   await page.goto(pathToFileURL('.work/Voices-in-the-snow.html').href)
-  assert.equal(await page.inputValue('#pin'), 'Wisp Fen')
-  assert(await page.isChecked('#workNoise'))
+  assert.equal(await page.inputValue('#pin'), 'woodland')
+  assert.equal(await page.inputValue('#reference'), 'echo')
+  assert.equal(await page.isChecked('#workNoise'), false)
   await page.click('#compare')
   const status = (text) => page.locator('#status').filter({ hasText: text }).waitFor()
-  await status(/^A · Previous preview$/)
+  await status(/^A · No reflections$/)
+  const treeMix = () =>
+    page.evaluate(() => ({
+      snow: window.snowResponse()[1],
+      cutoff: document.querySelector('#pathLabel').textContent,
+      spatial: window.voicePanner.panningModel,
+    }))
+  const before = await treeMix()
+  assert(before.snow < -15.8 && before.cutoff === '2.6 kHz low-pass' && before.spatial === 'HRTF')
+  assert.deepEqual(await page.evaluate(() => window.treeBands()), [])
+  await status(/^B · Tree reflections$/)
+  assert.deepEqual(await treeMix(), before)
+  assert.deepEqual(await page.evaluate(() => window.treeBands()), [1000])
+  await page.click('#play')
+  for (const path of ['clear', 'ridge']) {
+    await page.click('#' + path)
+    assert(await page.isDisabled('#compare'))
+    assert.deepEqual(await page.evaluate(() => window.treeBands()), [])
+    await page.click('#trees')
+    assert(await page.isEnabled('#compare'))
+    assert.deepEqual(await page.evaluate(() => window.treeBands()), [1000])
+  }
+  await page.selectOption('#pin', 'snowfield')
+  await page.selectOption('#reference', 'gentle')
+  await page.click('#compare')
+  await status(/^A · Gentle snow$/)
+  const level = await page.textContent('#level')
+  assert.equal(await page.textContent('#pathLabel'), '10.8 kHz low-pass')
+  assert.equal(await page.evaluate(() => window.voicePanner.panningModel), 'HRTF')
+  assert(Math.abs((await page.evaluate(() => window.snowResponse()))[1] + 4.5) < 0.05)
+  await status(/^B · Strong snow damping$/)
+  await page.waitForFunction(() => window.snowResponse()[1] < -15.8)
+  const [low, center, mid, high] = await page.evaluate(() => window.snowResponse())
+  assert(low < -8 && mid < -10 && center > -16 && high > -1)
+  assert.equal(await page.textContent('#level'), level)
+  assert.equal(await page.textContent('#pathLabel'), '3.3 kHz low-pass')
+  assert.equal(await page.evaluate(() => window.voicePanner.panningModel), 'HRTF')
+  await page.click('#play')
+  await page.selectOption('#reference', 'snow')
+  await page.click('#compare')
+  await status(/^A · No snow damping$/)
+  assert((await page.evaluate(() => window.snowResponse())).every((db) => Math.abs(db) < 0.01))
+  assert.equal(await page.textContent('#pathLabel'), '10.8 kHz low-pass')
+  await page.click('#play')
+  await page.click('#dry')
+  assert(await page.isDisabled('#compare'))
+  await page.selectOption('#pin', 'Wisp Fen')
+  await page.check('#workNoise')
+  await page.selectOption('#reference', 'previous')
+  await page.click('#compare')
+  await status(/^A · Earlier distance mix$/)
   assert.equal(await page.textContent('#level'), '-24 dB')
   await status(/^B · New mix$/)
   assert.equal(await page.textContent('#level'), '-16 dB')
   assert.equal(await page.evaluate(() => window.inputs.length), 0)
+  await page.click('#play')
+
+  await page.selectOption('#reference', 'hrtf')
+  await page.click('#compare')
+  await status(/^A · Stereo$/)
+  assert.equal(await page.evaluate(() => window.voicePanner.panningModel), 'equalpower')
+  await status(/^B · HRTF$/)
+  assert.equal(await page.evaluate(() => window.voicePanner.panningModel), 'HRTF')
   await page.click('#play')
 
   // Only Record should request capture. Stopping mid-call must keep the

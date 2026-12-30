@@ -1,16 +1,9 @@
 import { indoors } from '../game/interior.ts'
 import type { Elf } from '../game/player.ts'
 import { live, type World } from '../game/world.ts'
-import { muted } from '../audio.ts'
-import {
-  forestCover,
-  forestReverb,
-  reflectionGain,
-  voiceCutoff,
-  voiceFilter,
-  voiceObstruction,
-} from './forest-acoustics.ts'
-import { stereo, voiceDistance, voiceGain, voiceRange } from './spatial.ts'
+import { muted, positionSound, spatialPanner } from '../audio.ts'
+import { snowGainDb, voiceCutoff, voiceFilters, voiceObstruction } from './forest-acoustics.ts'
+import { pan, voiceDistance, voiceGain, voiceRange } from './spatial.ts'
 import { radioReceiver } from './radio.ts'
 import { radioSpeaker, squelch } from './radio-audio.ts'
 import { backgroundDip, duckBackground } from './voice-background.ts'
@@ -53,18 +46,11 @@ export function voiceMix(
 ) {
   const bus = ctx.createGain()
   bus.connect(master)
-  const reverb = forestReverb(ctx)
-  const reflections = ctx.createGain()
-  reflections.gain.value = 0
-  reverb.connect(reflections).connect(bus)
   const sources = new Map<string, ReturnType<typeof listen>>()
   let staticNoise: ReturnType<typeof squelch> | undefined
   let mic: MediaStreamAudioSourceNode | undefined
   let localMeter: ReturnType<typeof voiceMeter> | undefined
   let sampleAt = 0
-  let cover = 0
-  let coverAt = 0
-  let outside = false
 
   function listen(track: MediaStreamTrack) {
     // Keep a muted playback element alive for Chromium's remote audio path.
@@ -78,19 +64,15 @@ export function voiceMix(
     gain.gain.value = 0
     gain.channelCount = 1
     gain.channelCountMode = 'explicit'
-    const send = ctx.createGain()
-    send.gain.value = 0
-    const pan = ctx.createStereoPanner()
-    const filter = voiceFilter(ctx)
-    source.connect(gain).connect(filter)
-    filter.connect(send).connect(reverb)
-    filter.connect(pan).connect(bus)
+    const pan = spatialPanner(ctx)
+    const filters = voiceFilters(pan)
+    source.connect(gain).connect(filters.snow)
+    pan.connect(bus)
     let speaker: ReturnType<typeof radioSpeaker> | undefined
     return {
       gain: gain.gain,
-      pan: pan.pan,
-      send: send.gain,
-      frequency: filter.frequency,
+      pan,
+      filters,
       traceAt: 0,
       meter: voiceMeter(source),
       viaRadio: false,
@@ -103,8 +85,7 @@ export function voiceMix(
         speaker?.close()
         source.disconnect()
         gain.disconnect()
-        filter.disconnect()
-        send.disconnect()
+        filters.close()
         pan.disconnect()
         audio.pause()
         audio.srcObject = null
@@ -150,16 +131,7 @@ export function voiceMix(
     ) {
       const me = people[0]
       const spatial = live(world)
-      const woods = spatial && !indoors(me)
-      if (outside !== woods) {
-        outside = woods
-        coverAt = 0
-        reflections.gain.setTargetAtTime(woods ? 1 : 0, ctx.currentTime, 0.015)
-      }
-      if (woods && time >= coverAt && sources.size) {
-        cover = forestCover(me, world)
-        coverAt = time + 250
-      }
+      const outdoors = spatial && !indoors(me)
       const sample = time >= sampleAt
       if (sample) {
         sampleAt = time + meterInterval
@@ -182,12 +154,13 @@ export function voiceMix(
         const playback = !inRange || silent ? 0 : receiver ? 1 : voiceGain(metres)
         const gain = receiver ? 0 : playback
         const point = receiver ?? other
-        const pan = playback && spatial && point ? stereo(me, point, right) : 0
-        const wet = gain && woods ? reflectionGain(metres, cover) : 0
-        if (gain && woods && other) {
+        positionSound(lane.pan, me, playback && spatial && point ? pan(point) : undefined, right)
+        if (gain && outdoors && other) {
           if (time >= lane.traceAt) {
-            const blocked = voiceObstruction(me, other, world)
-            lane.frequency.setTargetAtTime(
+            const { blocked, trees } = voiceObstruction(me, other, world)
+            lane.filters.reflect(trees, true)
+            lane.filters.snow.gain.setTargetAtTime(snowGainDb(metres), ctx.currentTime, 0.07)
+            lane.filters.terrain.frequency.setTargetAtTime(
               voiceCutoff(metres, blocked, ctx.sampleRate),
               ctx.currentTime,
               0.07,
@@ -195,15 +168,13 @@ export function voiceMix(
             lane.traceAt = time + 125
           }
         } else if (lane.traceAt) {
-          lane.frequency.setTargetAtTime(ctx.sampleRate / 2, ctx.currentTime, 0.02)
+          lane.filters.reflect(0)
+          lane.filters.snow.gain.setTargetAtTime(0, ctx.currentTime, 0.02)
+          lane.filters.terrain.frequency.setTargetAtTime(ctx.sampleRate / 2, ctx.currentTime, 0.02)
           lane.traceAt = 0
         }
-        if (Math.abs(lane.send.value - wet) > 0.001)
-          lane.send.setTargetAtTime(wet, ctx.currentTime, 0.06)
         if (Math.abs(lane.gain.value - gain) > 0.001)
           lane.gain.setTargetAtTime(gain, ctx.currentTime, receiver ? 0.006 : 0.04)
-        if (Math.abs(lane.pan.value - pan) > 0.01)
-          lane.pan.setTargetAtTime(pan, ctx.currentTime, 0.04)
         if (sample) {
           // A muted player may still be sending good audio. Measure before
           // our playback controls, but keep the in-world icon tied to audibility.
@@ -220,8 +191,6 @@ export function voiceMix(
     close() {
       duckBackground(background, 0)
       mic?.disconnect()
-      reverb.disconnect()
-      reflections.disconnect()
       bus.disconnect()
       speaking.clear()
     },

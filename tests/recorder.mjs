@@ -88,10 +88,14 @@ try {
   await both((p) => !p.playingRecorder)
   await Promise.all(
     d.crew.map((a) =>
-      a.page.waitForFunction(() => {
-        const howl = window.playing('howl')
-        return howl?.rms > 0.003 && Math.abs(howl.pan) > 0.12
-      }, null, { timeout: 3000 }),
+      a.page.waitForFunction(
+        () => {
+          const howl = window.playing('howl')
+          return howl?.model === 'HRTF' && howl.rms > 0.003 && Math.abs(howl.pan) > 0.12
+        },
+        null,
+        { timeout: 3000 },
+      ),
     ),
   )
   await page.mouse.click(640, 360)
