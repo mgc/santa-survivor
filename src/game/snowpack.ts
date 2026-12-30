@@ -166,8 +166,8 @@ export function actorRise(s: World, p: Elf | Enemy | Barrel, cover = snowCover(s
 export function wading(depth: number) {
   return smooth(0.24, 1.22, depth)
 }
-export function walkingDrag(s: World, p: Vec, now = s.now) {
-  return 1 - 0.61 * wading(snowDepth(p.x, p.z, snowCover(s, now)))
+export function walkingDrag(s: World, p: Vec, now = s.now, packed = 0) {
+  return 1 - 0.61 * wading(snowDepth(p.x, p.z, Math.max(0, snowCover(s, now) - packed)))
 }
 
 export function freshPowder(s: World, p: Vec) {

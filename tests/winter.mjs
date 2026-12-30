@@ -1,5 +1,5 @@
-// One High and one Low viewport observe the same two traversals. Read a
-// small strip from each track atlas after the walk, outside the game loop.
+// Two independent simulations share the same ridge through motion packets.
+// Read a strip from each track atlas, then send the other player up the cut.
 import { browserGame } from './browser-game.mjs'
 import {
   agree,
@@ -8,8 +8,11 @@ import {
   freeMouse,
   keys,
   look,
+  phase,
   ready,
+  route,
   save,
+  shot,
   shots,
   sleep,
   tune,
@@ -19,12 +22,21 @@ import { snowCover, squall, support } from '../src/game/snowpack.ts'
 
 function inspectAtlas(low) {
   if (low) localStorage.setItem('santa-survivor:low-graphics', 'yes')
-  const size = low ? 1024 : 4096
+  let seen = 0
+  window.addEventListener(
+    'webglcontextlost',
+    () => {
+      seen = 0
+      delete window.section
+    },
+    true,
+  )
   const api = WebGL2RenderingContext.prototype
   const viewport = api.viewport
   api.viewport = function (x, y, w, h) {
     viewport.call(this, x, y, w, h)
-    if (w !== size || h !== size || this.canvas.id !== 'yard') return
+    if (w !== h || w === seen || (w !== 1024 && w !== 4096) || this.canvas.id !== 'yard') return
+    const size = w
     const field = this.getParameter(this.DRAW_FRAMEBUFFER_BINDING)
     if (!field) return
     const attachment = (slot) =>
@@ -38,11 +50,11 @@ function inspectAtlas(low) {
       attachment(this.DEPTH_ATTACHMENT) !== this.NONE
     )
       return
-    window.section = (lane) => {
+    window.section = (lane, z = -49.5) => {
       const left = Math.floor(((lane + 71) * size) / 144)
       const width = Math.ceil((2 * size) / 144)
       const rows = Math.ceil((3 * size) / 144)
-      const bottom = Math.floor(((108 - 49.5) * size) / 144)
+      const bottom = Math.floor(((108 + z) * size) / 144)
       const pixels = new Uint8Array(width * rows * 4)
       const previous = this.getParameter(this.READ_FRAMEBUFFER_BINDING)
       this.bindFramebuffer(this.READ_FRAMEBUFFER, field)
@@ -64,8 +76,62 @@ function inspectAtlas(low) {
         }
       return { size, peak, lip, untouched, min: Math.min(...cuts), rows }
     }
-    api.viewport = viewport
+    seen = size
   }
+}
+
+async function followTrail(runner, witness, room, report) {
+  report.restored = []
+  if (process.env.GRAPHICS_LOW !== '1') {
+    // Exercise the same winter coat through cached and newly compiled
+    // programs. Wait for real frames after resizing before querying GL.
+    const { page } = witness
+    await page.bringToFront()
+    await freeMouse(witness)
+    await page.locator('#low-graphics').click()
+    for (const quality of ['high', 'low', 'high', 'low']) {
+      await page.locator('#modal [data-graphics=' + quality + ']').click()
+      await page.waitForFunction((high) => {
+        const canvas = document.querySelector('#yard')
+        return (canvas.width === Math.floor(innerWidth * Math.min(devicePixelRatio, 1.35))) === high
+      }, quality === 'high')
+      const error = await page.evaluate(async () => {
+        for (let i = 0; i < 4; i++) await new Promise(requestAnimationFrame)
+        return document.querySelector('#yard').getContext('webgl2').getError()
+      })
+      assert.equal(error, 0, 'coat and shadow samplers after restoring ' + quality)
+      const restored = await page.evaluate(() => window.section(13.5))
+      assert.equal(restored.size, quality === 'high' ? 4096 : 1024)
+      assert(restored.min > 198, 'the other player’s trench survives a quality change')
+      report.restored.push(restored)
+    }
+    await page.keyboard.press('h')
+  }
+  // Move the leader off the lane. Only positions on the receiving peer
+  // drive this traversal. The fixture never copies the pressure field.
+  room.pose(runner.i, 11.5, -52, runner.p.yaw)
+  room.pose(witness.i, 13.5, -44, witness.p.yaw)
+  await until(() => Math.abs(witness.p.x - 13.5) < 0.1 && Math.abs(witness.p.z + 44) < 0.1)
+  await look(witness, 0)
+  await keys(witness, 'w')
+  await until(() => witness.p.z < -48.6)
+  const packed = -witness.p.vz
+  await until(() => witness.p.z < -51.6)
+  const beyond = -witness.p.vz
+  await keys(witness)
+  await until(() => Math.abs(witness.p.vz) < 0.1)
+  await keys(witness, 's')
+  await until(() => witness.p.z > -49)
+  const returning = witness.p.vz
+  await keys(witness)
+  report.trail = { packed, beyond, returning }
+  console.log('following another player', report.trail)
+  assert(packed > tune.speed * 0.95 && returning > tune.speed * 0.95)
+  assert(beyond < tune.speed * 0.55, 'the leader stopped short of the far bank')
+  await until(() => Math.abs(witness.p.vz) < 0.1)
+  room.pose(witness.i, 9, -47.5, witness.p.yaw)
+  await until(() => Math.abs(witness.p.x - 9) < 0.1)
+  await look(witness, 1.28)
 }
 
 const game = await browserGame({ staged: true })
@@ -138,27 +204,7 @@ try {
       assert(sample.lip > 60 && sample.untouched > 0, 'raised rim and undisturbed snow beside it')
       if (!shoes) assert(sample.min > 198, 'continuous trench along the entire boot lane')
     }
-  }
-  if (process.env.GRAPHICS_LOW !== '1') {
-    // Exercise the same winter coat through cached and newly compiled
-    // programs. Wait for real frames after resizing before querying GL.
-    const { page } = witness
-    await page.bringToFront()
-    await freeMouse(witness)
-    await page.locator('#low-graphics').click()
-    for (const quality of ['high', 'low', 'high']) {
-      await page.locator('#modal [data-graphics=' + quality + ']').click()
-      await page.waitForFunction((high) => {
-        const canvas = document.querySelector('#yard')
-        return (canvas.width === Math.floor(innerWidth * Math.min(devicePixelRatio, 1.35))) === high
-      }, quality === 'high')
-      const error = await page.evaluate(async () => {
-        for (let i = 0; i < 4; i++) await new Promise(requestAnimationFrame)
-        return document.querySelector('#yard').getContext('webgl2').getError()
-      })
-      assert.equal(error, 0, 'coat and shadow samplers after restoring ' + quality)
-    }
-    await page.keyboard.press('h')
+    if (!shoes) await followTrail(runner, witness, room, report)
   }
   await save('winter', report)
   assert.deepEqual(d.errors, [])
@@ -166,3 +212,76 @@ try {
   await d.browser.close()
   await game.close()
 }
+
+// A real browser worker joins the coordinator's invite. Keep accepting
+// motion with the graphics context lost, then recover the cut and walk it.
+async function restoredTrail() {
+  const game = await browserGame()
+  const d = await driver(game, {
+    prepareContext: (ctx) => ctx.addInitScript(inspectAtlas, process.env.GRAPHICS_LOW === '1'),
+  })
+  const { room } = d
+  let input
+  try {
+    const host = await room.join()
+    const guest = await d.open(game.url + '#' + room.roomId, 1, 1440, 900)
+    const { page } = guest
+    host.send('ready')
+    await page.click('#ready')
+    await phase([guest], 'working')
+    await page.locator('#shift-ribbon').waitFor({ state: 'hidden', timeout: 15000 })
+    room.change((s) => Object.assign(s, { day: 3, weather: 'sun', lastStormDay: 2 }))
+    await until(() => snowCover(guest.s) === 1)
+    // Walk from spawn through the east gate to the bank along the fence.
+    await look(guest, 0)
+    await route(guest, [3.5, 1.6], [25.96, 1.6], [25.96, 10.44], [24.65, 10.44, 0.18])
+    await look(guest, Math.PI)
+    const lane = guest.p.x
+    room.pose(host.p.i, lane, 12, Math.PI)
+    await until(() => Math.abs(guest.s.players[host.id].z - 12) < 0.1)
+    guest.forcingLoss = true
+    await page.evaluate(() => {
+      window.loss = document
+        .querySelector('#yard')
+        .getContext('webgl2')
+        .getExtension('WEBGL_lose_context')
+      window.loss.loseContext()
+    })
+    await page.locator('#interrupted').waitFor()
+    const drive = (z) =>
+      host.peer.command({
+        type: 'input',
+        data: { round: room.s.round, seq: ++host.seq, x: 0, z, yaw: Math.PI },
+      })
+    input = setInterval(() => drive(1), 45)
+    await until(() => host.p.z >= 16.5)
+    const first = host.p.vz
+    await until(() => host.p.z >= 18.6)
+    clearInterval(input)
+    drive(0)
+    await until(() => guest.s.players[host.id].z >= 18.55)
+    room.pose(host.p.i, 28.25, 18.7)
+    await until(() => guest.s.players[host.id].x > 27)
+    await page.evaluate(() => window.loss.restoreContext())
+    await page.locator('#interrupted').waitFor({ state: 'hidden', timeout: 17000 })
+    guest.forcingLoss = false
+    await page.waitForFunction((x) => window.section?.(x, 14).min > 198, lane)
+    const cut = await page.evaluate((x) => window.section(x, 14), lane)
+    await shot(guest, 'restored-trail')
+    await keys(guest, 'w')
+    await until(() => guest.p.z > 16.35)
+    const packed = guest.p.vz
+    await until(() => guest.p.z > 19.92)
+    const beyond = guest.p.vz
+    await keys(guest)
+    await save('restored-trail', { first, packed, beyond, cut })
+    console.log('after graphics recovery', { first, packed, beyond, cut })
+    assert(first < 2.5 && packed > 5.4 && beyond < 3.5)
+    assert.deepEqual(d.errors, [])
+  } finally {
+    clearInterval(input)
+    await d.browser.close()
+    await game.close()
+  }
+}
+await restoredTrail()

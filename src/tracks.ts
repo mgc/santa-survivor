@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { type Elf } from './game/player.ts'
 import { type World } from './game/world.ts'
+import type { PathHistory } from './client/path-history.ts'
 import { blood } from './blood.ts'
 import { snowWake } from './snow-wake.ts'
 import { snowCover, snowDepth, support } from './game/snowpack.ts'
@@ -268,9 +269,9 @@ export function tracks(
       mark(x, z, m.yaw, 0.427, 0.49, 2)
       scatter(x, z, m.vx, m.vz, 6 + Math.round(Math.hypot(m.vx, m.vz) * 1.42))
     },
-    update(s: World, now: number, dt: number, people = Object.values(s.players)) {
+    update(s: World, now: number, dt: number, people = Object.values(s.players), paths?: PathHistory) {
       pack.value = snowCover(s, now)
-      wake.update(s, people, now, dt)
+      wake.update(s, people, now, dt, paths)
       const splash = spray.update(s.blood, now)
       for (const p of people) {
         if (s.phase !== 'defeat') stampAngel(p, now)

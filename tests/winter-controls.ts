@@ -1,9 +1,11 @@
 import { Session as GameSession } from '../src/coop/session.ts'
 import { keyName, layout } from '../src/client/keys.ts'
+import type { World } from '../src/game/world.ts'
 
 const views = {
   storm: ['Storm', 'Snow builds to a blizzard over 35 seconds.'],
   drifts: ['Drifts', 'Walk straight into the drifts in ordinary boots.'],
+  trail: ['Trail', 'Watch the green elf cut a path. Wait until they step aside.'],
   snowshoes: ['Snowshoes', 'Cross the same drifts in snowshoes.'],
   sled: ['Sled', 'Push the sled up the same ridge.'],
   forest: ['Forest', 'Look up into the branches as the gusts pass.'],
@@ -43,6 +45,8 @@ function controls(session: GameSession) {
       else link.removeAttribute('aria-current')
     })
     hint.textContent = views[name][1]
+    const meter = document.getElementById('winter-speed')!
+    meter.hidden = !['drifts', 'trail', 'snowshoes', 'sled'].includes(name)
     const look = document.pointerLockElement ? 'Mouse' : 'Drag'
     const keys =
       name === 'wolf'
@@ -59,11 +63,18 @@ function controls(session: GameSession) {
               ['S', 'Brake'],
               ['G', 'Release'],
             ]
-          : [
-              ['WASD', 'Move'],
-              ['Space', 'Jump'],
-              [look, 'Look'],
-            ]
+          : name === 'trail'
+            ? [
+                ['W', 'Follow'],
+                ['A', 'Fresh snow'],
+                ['D', 'Back to track'],
+                [look, 'Look'],
+              ]
+            : [
+                ['WASD', 'Move'],
+                ['Space', 'Jump'],
+                [look, 'Look'],
+              ]
     if (layout !== 'Controller') {
       if (document.pointerLockElement) keys.push(['Esc', 'Free mouse'])
       keys.push(['[ ]', 'Scenes'])
@@ -121,6 +132,30 @@ function controls(session: GameSession) {
 
 // This build-only alias keeps direct links, Back and Forward on the same session.
 export class Session extends GameSession {
+  // Read the speed from the simulation, even while the camera is catching up.
+  override on: GameSession['on'] = (key, handler) => {
+    if (key !== 'snap') return super.on(key, handler)
+    const meter = document.getElementById('winter-speed')!
+    const hint = document.querySelector<HTMLElement>('#winter strong')!
+    const snapshot = handler as (s: World) => void
+    super.on('snap', (s) => {
+      snapshot(s)
+      const p = s.players[this.sessionId]
+      if (!p || meter.hidden) return
+      const guide = s.players['trail-guide']
+      if (guide && this.roomId === 'trail') {
+        const tip =
+          Math.hypot(guide.vx, guide.vz) < 0.05
+            ? 'Follow the track for speed. Step left to try fresh snow.'
+            : views.trail[1]
+        if (hint.textContent !== tip) hint.textContent = tip
+      }
+      const v = s.sleds.find((v) => v.id === p.sled) ?? p
+      const text = Math.hypot(v.vx, v.vz).toFixed(2) + ' m/s'
+      if (meter.textContent !== text) meter.textContent = text
+    })
+  }
+
   override async open(room: string, id: string) {
     const session = await super.open(view(room), id)
     controls(session)

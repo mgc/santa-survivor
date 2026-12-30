@@ -13,6 +13,7 @@ import {
   until,
 } from './driver.mjs'
 import { bench } from '../src/game/yard.ts'
+import { treeCost } from '../src/game/designs.ts'
 import { rulesFor, draftFor } from '../src/game/tuning.ts'
 
 const game = await browserGame({ staged: true })
@@ -132,7 +133,7 @@ try {
   assert.equal(await active(r, '#t-upgradeCostPercent').inputValue(), '150')
   await fill(r, 'car_wood', 3)
   await count(r, 6)
-  await active(r, '.t-plot-title').filter({ hasText: '325' }).waitFor()
+  await active(r, '.t-plot-title').filter({ hasText: String(treeCost(150)) }).waitFor()
   for (const [family, label] of [
     ['Weapons', 'Bone knife · 3 points'],
     ['Defenses', 'Explosive barrel · 36 points'],
@@ -332,7 +333,7 @@ async function liveRoom() {
     assert.equal(rulesFor(red.s).goalPercent, 0)
     await count(r, 2)
     await count(b, 2)
-    await active(b, '.t-plot-title').filter({ hasText: '301' }).waitFor()
+    await active(b, '.t-plot-title').filter({ hasText: String(treeCost(140)) }).waitFor()
     await shot(red, 'live-easy')
     await shot(blue, 'live-workshop')
     await r.click('#tuner [data-simulate]')

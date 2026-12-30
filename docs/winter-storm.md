@@ -1,13 +1,14 @@
 # A winter storm in Santa Survivor
 
-To try the changes locally, run `pnpm preview:winter` and open [the winter preview](http://127.0.0.1:4277/#storm). The preview uses a private solo shift. The normal game uses the same rendering and movement code on its regular weather calendar.
+To try the changes locally, run `pnpm preview:winter` and open [the winter preview](http://127.0.0.1:4277/#storm). The preview runs a private shift with a second elf in the Trail scene. The normal game uses the same rendering and movement code on its regular weather calendar.
 
-**WASD** moves the elf. Drag to look around. Use **[** and **]** to change scenes, **R** to restart the current scene and **U** to hide or restore the controls. High shows the close tree detail, blowing powder and wolf coat.
+**WASD** moves the elf. Drag to look around. Use **[** and **]** to change scenes, **R** to restart the current scene and **U** to hide or restore the controls. Drifts, Trail, Snowshoes and Sled show your current speed in metres per second. High shows the close tree detail, blowing powder and wolf coat.
 
 | Scene | What to try |
 | --- | --- |
 | [Storm](http://127.0.0.1:4277/#storm) | Face the workshop for 35 seconds. The preview accelerates the weather clock, then holds the strongest gusts. |
 | [Drifts](http://127.0.0.1:4277/#drifts) | Hold **W** up the ridge, stop, then look back. Watch the sides of the trench just after the elf passes. Walk back over the same line. |
+| [Trail](http://127.0.0.1:4277/#trail) | Give the green elf six seconds to step aside, then hold **W** to follow. Press **R** and sidestep left with **A** before moving forward to try untouched snow. |
 | [Snowshoes](http://127.0.0.1:4277/#snowshoes) | Repeat the climb. Look for individual basket prints and the higher stance over the crest. |
 | [Sled](http://127.0.0.1:4277/#sled) | Hold **W**, steer around the tree ahead, then look back for the two narrow runner tracks. **G** releases the handles. |
 | [Forest](http://127.0.0.1:4277/#forest) | Look up through a nearby crown. Watch how the sprigs flutter against the slower snow loads. |
@@ -25,7 +26,7 @@ The visual reference was the [continuous trough left by a character wading throu
 - A 337 × 337 field stores depths in centimetres. Simulation, prediction and rendering interpolate the same four samples. The worker computes only cells it needs. The renderer fills [a texture](../src/snow-layer.ts) alongside the terrain, with slopes for lighting and a bed height for [windblown snow](../src/spindrift.ts).
 - [Swept shapes](../src/snow-wake.ts) join successive poses, even between snapshots. The existing track texture holds prints, raised lips, stains and pressure. Maximum blending prevents repeated footfalls from digging through the bed. Later snow can fill old cuts.
 - In fresh banks, a rolling crest forms ahead of the elf. The walls slide inward in two delayed steps as clumps tumble down the face. The cape picks up powder along the hem. A small [CPU copy of the broad cuts](../src/packed-snow.ts) lets props settle and reduces the spray on a second pass without reading pixels back from the GPU.
-- Marks are local to each viewer. A new connection, a fresh day or a graphics quality change clears the history. Players agree on undisturbed depth, speed and hit tests even when one viewer missed a trail. Walking an old trench gives less spray and the same movement cost.
+- [Boot and sled tracks](../src/game/snow-paths.ts) are shared while the crew plays. Each peer sweeps the positions it already receives into a grid with seven cells per metre. This adds no network traffic. A new shift starts fresh, and a late arrival sees only new tracks. A [bounded history](../src/client/path-history.ts) lets the display catch up after time in the cabin or a change of graphics quality. Small details such as spray stay local.
 - A fallen elf leaves a hollow from head to heels. The camera checks the view over the rim, and the hollow forms again when a viewer rejoins. The [gold objective and rescue rings](../src/snow-layer.ts) follow the actual banks and the floors of the cuts. The snow also raises aim points, pellet strikes and the flight path of a diving crow.
 
 ## Traversal
@@ -35,6 +36,8 @@ The visual reference was the [continuous trough left by a character wading throu
 | Boots | 87.5% | The elf lifts the knees and leans into drifts. Bare walking speed eases from 5.6 to 2.18 m/s in the deepest snow. |
 | Snowshoes | 16% | The elf stays near the surface and retains the snowshoe speed bonus. |
 | Runners | 13% | Fresh powder adds up to 28% to powered speed on level ground and 16% to downhill gliding. Steering and response improve as well. |
+
+On the deep ridge, the first elf walks at 2.18 m/s. Another elf can follow at 5.60 m/s until the trench ends, and either can take the fast route back. Following a sled gives a smaller benefit. Later snowfall fills both tracks. Run `pnpm test:winter` after building to [check two connected players](../tests/winter.mjs) or `pnpm test:winter-trail` to [compare the preview routes](../tests/winter-trail.mjs).
 
 The changes are experimental. In a 2.8 second uphill run from the same ridge, ordinary boots covered 6.4 m, snowshoes 19.9 m and a pushed sled 17.0 m. The sled benefits from grade, load and snow condition. Ice retains its own handling. The preview grants snowshoes alone. In a campaign the Walk upgrade can also contribute to speed.
 
@@ -120,12 +123,15 @@ pnpm build
 pnpm test
 pnpm test:winter
 GRAPHICS_LOW=1 pnpm test:winter
+pnpm test:winter-trail
 pnpm test:trees
 pnpm test:wolves
 pnpm test:graphics-low
 ```
 
 [The two-player test](../tests/winter.mjs) reads thin strips of the High and Low track textures after each traversal. Both clients measured 223/255 pressure across the full boot trench and 41/255 at the deepest snowshoe prints. It also checks the raised edge and untouched snow beside the cut. Readback stays outside the performance samples.
+
+The second player switches quality four times before following the first elf up the ridge. In a separate run, a browser worker joins by invite and walks to the east fence. The test temporarily disables WebGL while the first elf cuts a trail. When the graphics recover, the test checks both the visible trench and the change of pace at its far end. [Simulation checks](../tests/snow-paths.test.ts) also drop two out of every five movement updates and verify that jumping, large position corrections and disconnected players leave gaps.
 
 The same [eight fixed routes](../tests/winter-routes.mjs) run against production builds. Use a hardware WebGL 2 browser with GPU timer queries. For a paired run set `GRAPHICS_PAIR` to an earlier build directory, then repeat with `GRAPHICS_SWAP=1`. Add `GRAPHICS_LOW=1` for Low. Run the separate SwiftShader check without pairing.
 

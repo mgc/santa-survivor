@@ -89,7 +89,8 @@ test('a shotgun can hit multiple birds in its spread and a shot cancels a commit
   assert.equal(s.flashes.filter((f) => f.kind === 'crowDown').length, 2)
   t.by('a', timber, 1, 0)
   waitFor(t, () => !!dive(t)?.mark)
-  const at = crowPose(dive(t)!, s.now)
+  // The locked dive follows the growing snow layer on storm mornings.
+  const at = crowPose(dive(t)!, s.now, s)
   assert(dist(at, crowRoosts[2]) > 4)
   assert.deepEqual(shotTargets(s, { ...a, yaw: bearing(a, at) }, 'axe'), [])
   t.ok('a', 'click', {}, bearing(a, at), 0)

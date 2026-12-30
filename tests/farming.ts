@@ -38,12 +38,15 @@ export class Farming extends Expedition {
     // also use Fancy paper to earn a second point while the mill is idle.
     if (method === 'ribbon') wish.push('ribbon', 'bag', 'fancy')
     wish.push('walk', 'shoes', 'swiftMill', 'bigChute')
-    // Keep designated simple builds on wood and their chosen paper until
-    // the last vote, then try to buy every remaining affordable design.
-    const late: Design[] = ['mechanical', 'electronic', 'ribbon', 'bag', 'fancy', 'bigPresent']
-    wish.push(
-      ...designIds.filter((k) => (s.day === 4 && method !== 'storeBoth') || !late.includes(k)),
-    )
+    // Save spare first-night points for Snow shoes and Swift mill.
+    if (s.day > 1) {
+      // Keep simple builds on wood and their chosen paper until the last
+      // vote, then try to buy every remaining affordable design.
+      const late: Design[] = ['mechanical', 'electronic', 'ribbon', 'bag', 'fancy', 'bigPresent']
+      wish.push(
+        ...designIds.filter((k) => (s.day === 4 && method !== 'storeBoth') || !late.includes(k)),
+      )
+    }
     const chosen: Design[] = []
     for (let i = 0; i < 2; i++)
       for (const k of wish) {
@@ -202,12 +205,13 @@ function sample() {
       )
     }
   }
-  // Earn all 214 points before the last vote. The pair collects two extra
-  // cones on day three's shared lift for birds instead of another log trip.
+  // Fund the full 219-point tree before the last vote. The pair collects
+  // two extra cones on day three's shared lift for birds instead of another
+  // log trip. Larger crews deliver two more cars to cover the snowshoe price.
   const stress = [
     farm(2, 'ribbon', [17, 17, 13, 10], 300, 2),
-    farm(4, 'ribbon', [12, 12, 13, 12]),
-    farm(6, 'ribbon', [7, 12, 12, 11]),
+    farm(4, 'ribbon', [13, 13, 13, 12]),
+    farm(6, 'ribbon', [8, 12, 13, 11]),
   ]
   for (const run of stress) {
     assert.equal(

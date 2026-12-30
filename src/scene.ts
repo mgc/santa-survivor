@@ -1,4 +1,5 @@
 import { resultPortraits } from './client/elf-portrait.ts'
+import type { PathHistory } from './client/path-history.ts'
 import { indoors } from './game/interior.ts'
 import { arrows } from './archery.ts'
 import { launch, releasedArrow } from './game/bow.ts'
@@ -222,6 +223,7 @@ export async function build(
       camera: ChaseCamera,
       guide?: Guide,
       emptyLobby = false,
+      paths?: PathHistory,
     ) {
       const age = Math.max(0, now - s.started) / 1000
       if (s.phase === 'tally' && s.day === s.days && s.tally?.missing.length === 0)
@@ -352,20 +354,21 @@ export async function build(
           !cinema ? nearbyHole(s, p) : null,
           !cinema ? (props.grip(p.id) ?? cannon.grip(s, p) ?? saws.grip(p)) : undefined,
           !cinema ? s : undefined,
+          paths,
         )
         rig.face?.apply(perform[p.i](s, p, actors, now))
         rig.wear(crownFor(s, p), cinema ? Infinity : now)
         if (item && item.kind !== 'bow') props.inHand(item, rig.load)
       }
-      // A reconnect or a quality switch starts with a clean atlas.
-      // Rebuild the hollows under the fallen cast even without a spill.
+      // A quality switch starts with a clean atlas. Replay the crew's
+      // cuts and rebuild the hollows under the fallen cast.
       if (
         live(s) ||
         s.phase === 'defeat' ||
         (waiting && people.some((p) => p.roaming)) ||
         s.blood.length
       )
-        trail.update(s, now, dt, actors)
+        trail.update(s, now, dt, actors, paths)
       props.finish()
       m.shadows.render(renderer)
       if (!low) m.mirror.render(renderer, camera)

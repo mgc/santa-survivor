@@ -27,6 +27,7 @@ import { bridge, elevation, onBridge, onDeck, pond } from './game/terrain.ts'
 import { onIce, type IceHole } from './game/ice.ts'
 import { snowHeight } from './snow.ts'
 import { elfSupport, snowDepth, wading } from './game/snowpack.ts'
+import type { SnowPaths } from './game/snow-paths.ts'
 import { isHandheldGear, isPlaceable, isToy, type Item } from './game/items.ts'
 import { lastBite, playingRecorder, type Elf } from './game/player.ts'
 import { snowAngel } from './game/snow-angel.ts'
@@ -235,6 +236,7 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
       hole?: IceHole | null,
       grip?: Handhold,
       combat?: Pick<World, 'flashes' | 'crows'>,
+      paths?: SnowPaths,
     ) {
       dress(p)
       const inside = indoors(p)
@@ -349,7 +351,9 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
       const roll = mobile ? dodgePose(p, now) : undefined
       // A deep stride lifts the trailing knee clear and rolls the weight
       // across the planted boot. Keep both free hands above the bank.
-      const wade = mobile && !roll && !shoes && !logLift ? wading(depth) * smooth(run, 0, 0.42) : 0
+      const pressure = mobile && !shoes && depth ? paths?.ahead(p, { x: p.vx, z: p.vz }) ?? 0 : 0
+      const loose = pressure ? depth * Math.max(0, 1 - pressure / cover) : depth
+      const wade = mobile && !roll && !shoes && !logLift ? wading(loose) * smooth(run, 0, 0.42) : 0
       const cargoRoll = !!roll && !!item && !isHandheldGear(item)
       const block =
         mobile && !roll && item?.id === p.hand?.id ? guardPose(p, now, combat) : undefined

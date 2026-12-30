@@ -1083,7 +1083,8 @@ function snapshot(s: World) {
       follow.resize(innerWidth, innerHeight)
     }
     anticipation = new Anticipation()
-    prediction = new Prediction(me)
+    // A new round resets inputs and poses. The snow lasts until dawn.
+    prediction = new Prediction(me, prediction?.paths)
     lifts = new Lifts()
     art?.reset(
       !prev || (s.phase === 'working' && !startingShift) || (s.phase === 'waiting' && !joiningLobby),
@@ -1210,7 +1211,7 @@ function frame(time: number) {
   updateHorseNaming(s, local.id)
   if (s.drill) drill(s, local, now)
   // The preview is a camera reference only. Reveal the actual seat first.
-  const active = art.update(view, people, now, dt, camera, hud.guide, !!preview)
+  const active = art.update(view, people, now, dt, camera, hud.guide, !!preview, prediction.paths)
   if (active) art.render(active, camera)
   if (editor.dialog.open && s.phase !== 'waiting' && !hud.modal) editor.dialog.close()
   editor.draw(time, dt)

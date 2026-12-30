@@ -22,10 +22,12 @@ class Outpost extends Farming {
       yield* this.gather('a', 'stick', 5)
       yield* this.gather('a', 'stone', 2)
     }
-    // Cut ahead for tomorrow. Bank a whole nearby oak on the second
-    // day, then three loads a day as trips get longer.
-    if (this.s.day >= 2 && this.s.day <= 4)
-      yield* this.gather('a', 'wood', this.s.day === 2 ? 16 : 12, true)
+    // Use the first afternoon to cut a nearby oak. Bring full loads
+    // back before dusk while the trees are close, then ease off as the
+    // trips get longer. Both crews still start the last day with 12 wood.
+    if (this.s.day === 1) yield* this.tool('a', 'axe')
+    const reserve = [16, 28, 20, 12][this.s.day - 1]
+    if (reserve) yield* this.gather('a', 'wood', reserve, true)
   }
   purchase() {
     const chosen: Design[] = []

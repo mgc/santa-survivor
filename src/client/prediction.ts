@@ -5,6 +5,7 @@ import { dodging } from '../game/duel.ts'
 import { driver } from '../game/hauling.ts'
 import { seatHorse } from '../game/horse.ts'
 import { walk } from '../game/movement.ts'
+import { PathHistory } from './path-history.ts'
 import { playRecorder, type Control, type Elf, type Input } from '../game/player.ts'
 import { tune } from '../game/rules.ts'
 import { live, type World } from '../game/world.ts'
@@ -35,6 +36,7 @@ function smooth(p: Elf, next: Elf, weight: number) {
 // remote pose per connected player, keyed by session ID.
 export class Prediction {
   readonly local: Elf
+  readonly paths: PathHistory
   readonly remotes = new Map<string, Elf>()
   private pending: Input[] = []
   private world?: World
@@ -43,8 +45,9 @@ export class Prediction {
   private loads = new Map<number, Mount & { revision: number }>()
   private horse?: Mount
   private people: Elf[] = []
-  constructor(me: Elf) {
+  constructor(me: Elf, paths = new PathHistory()) {
     this.local = { ...me }
+    this.paths = paths
   }
 
   sent(input: Input) {
@@ -65,6 +68,9 @@ export class Prediction {
 
   reconcile(me: Elf, s: World) {
     const fresh = !this.world || this.world.round !== s.round
+    // Only accepted poses break trail. Replaying inputs or drawing the
+    // predicted elf ahead of the worker must never compact fresh snow.
+    this.paths.sample(s)
     this.world = s
     if (fresh) {
       this.loads.clear()
@@ -96,7 +102,7 @@ export class Prediction {
     if ((live(s) || (s.phase === 'waiting' && me.roaming)) && !dodging(me, s.now))
       for (const u of this.pending) {
         playRecorder(corrected, u.recorder, s.now)
-        walk(corrected, u, 1 / tune.hz, others, s)
+        walk(corrected, u, 1 / tune.hz, others, s, s.now, this.paths)
       }
     const blend = fresh || dist(local, corrected) > 1 || changedSupport(local, me) ? 1 : 0.28
     Object.assign(local, me, {
@@ -157,7 +163,7 @@ export class Prediction {
     }
     if (live(s) || (s.phase === 'waiting' && local.roaming)) {
       playRecorder(local, control.recorder, this.now)
-      walk(local, control, dt, this.people.slice(1), s, this.now)
+      walk(local, control, dt, this.people.slice(1), s, this.now, this.paths)
     }
     local.yaw = control.yaw
     for (const [id, remote] of this.remotes) {

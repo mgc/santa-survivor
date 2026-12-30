@@ -290,7 +290,7 @@ The fen lights up and predators enter the valley with one minute remaining in Qu
 
 The bell pauses unfinished mill cycles and folds. If enemies are inside the courtyard fences, the game shows how many remain. Defeat them or lead them outside the gates. The guide locates the nearest threat. Combat, rescues, equipment and fuses remain active. A team wipe forfeits the shift. When the square is safe, the crew dismounts, wildlife leaves and Santa counts the shipment. Work finishing exactly at the cutoff waits. On the next workday, paid jobs resume with the time they had left. Waiting batches, output, parcels, carried goods, belts, loose items, sled cargo, remaining barrels, defenses, stock, upgrades and outstanding orders persist.
 
-Elves regroup at full health. Fresh snow clears prints, runner marks, stains and fallen enemies. Later mornings can be clear, foggy, snowy or stormy. Ordinary nights impose no additional losses for missed work.
+Elves regroup at full health. Fresh snow clears prints, runner marks, stains and fallen enemies. Day one starts clear. Both calendars have a **90% chance of a snowstorm on day two**. Clear skies, fog and light snow split the remaining 10% evenly. From day three, all four weather types are equally likely. Ordinary nights impose no additional losses for missed work.
 
 ## Nightly scoring
 
@@ -317,6 +317,10 @@ After tally on every night before Christmas Eve, a positive balance opens **Drea
 
 The left panel shows tomorrow’s maximum new order and any unfinished toys separately. On night one it recommends **Walk faster**, then **Sled**. Later nights show how toy designs reduce the next goal. On the final upgrade night, the crew sees an affordable weapon or defense and a toy unlock where available, with a reminder to finish the list or prepare to fight.
 
+On the first night, **Walk faster** and **Sled** cost 6 points together. **Walk faster** and **Snow shoes** cost 22. With 22 or 23 points you can choose either route. At 24 you can unlock all three. The sled still needs three wood and one stick at the Workbench.
+
+For example, an Easy pair earns 6 points for making and delivering the opening order. Each extra car made and delivered earns another 2. Eight extras bring the bank to 22, and the ninth brings it to 24.
+
 ### Unlock inventory
 
 The crew starts with **Wooden toys, Basic paper and Axe**. A design gives the team permission to craft any number of physical units, each paid for separately.
@@ -329,7 +333,7 @@ Follow the lines from the center of the snowflake. Each node opens the next choi
 | Wrapping | Big present 6 | Branches from Basic paper. [Pack four loose toys and carry together](#big-presents). |
 | Toys | Mechanical toys 3 · Electronic toys 4 | Mechanical toys require Wooden toys and Pickaxe. Learn robots before consoles and Walkie Talkies. |
 | Toys | Swift mill 16 · Long chute 12 | Swift mill follows Wooden toys and shortens cycles. Long chute follows Swift mill and adds three output spaces. |
-| Mobility | Walk faster 4 · Snow shoes 13 | +20% base speed for all elves. Snow shoes require Walk faster, add another 30% of base speed on snow and prevent slipping on ice. |
+| Mobility | Walk faster 4 · Snow shoes 18 | Walk faster raises base speed by 20% for all elves. Snow shoes require Walk faster, add another 30% of base speed on snow, keep elves above deep drifts and prevent slipping on solid ice. |
 
 | Workbench design | Base points | Requires | Per unit |
 |---|---:|---|---|

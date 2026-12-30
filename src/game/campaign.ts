@@ -34,6 +34,15 @@ export function duskDuration(days: CampaignDays, s?: Tuned & { shiftDuskMs?: num
   return (s ? rulesFor(s, days) : builtIn[preset('easy', days)]).duskSeconds * 1000
 }
 
+// The opening morning is sunny. Keep a single draw at each following
+// dawn so the storm chance doesn't shift later order or wildlife rolls.
+export function weatherAtDawn(day: number, roll: number) {
+  if (day === 1) return 'sun'
+  const nonStorm = day === 2 ? 0.1 : 0.75
+  if (roll >= nonStorm) return 'storm'
+  return (['sun', 'fog', 'snow'] as const)[Math.floor((3 * roll) / nonStorm)]
+}
+
 // Both calendars end on December 24. Order lines keep their original shift number.
 export function december(s: { days: CampaignDays; day: number }, day = s.day) {
   return 24 - s.days + day

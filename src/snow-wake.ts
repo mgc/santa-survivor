@@ -1,6 +1,8 @@
 import * as T from 'three'
 import type { Elf } from './game/player.ts'
 import type { World } from './game/world.ts'
+import type { PathHistory } from './client/path-history.ts'
+import type { TrailStamp } from './game/snow-paths.ts'
 import { dodging } from './game/duel.ts'
 import { snowAngel } from './game/snow-angel.ts'
 import { snowDepth, support } from './game/snowpack.ts'
@@ -53,7 +55,7 @@ function plough(pass: T.Scene) {
           gl_FragColor=vec4(0.,max(0.,mark.w)*rolled*(.71+.19*lumps+.099*crumb),0.,cut*mark.z);
         }`,
     }),
-    96,
+    512,
   )
   brush.frustumCulled = false
   brush.count = 0
@@ -264,6 +266,8 @@ export function snowWake(scene: T.Scene, pass: T.Scene, pack: PackedSnow) {
   const settling = Array.from({ length: 64 }, () => ({ pose: new T.Matrix4(), at: 0 }))
   let queued = 0
   let cover = 0
+  let history: PathHistory | undefined
+  let cursor = 0
   function stamp(
     x: number,
     z: number,
@@ -280,6 +284,15 @@ export function snowWake(scene: T.Scene, pass: T.Scene, pack: PackedSnow) {
     temp.rotation.z = Math.atan2(dx, -dz)
     temp.updateMatrix()
     brush.setMatrixAt(brush.count++, temp.matrix)
+  }
+  // Stamp the exact route as well as the animated stroke. This fills in
+  // bends skipped between display frames, without repeating the spray.
+  const imprint: TrailStamp = (x, z, dx, dz, cover, sled) => {
+    const depth = snowDepth(x - 0.5 * dx, z - 0.5 * dz, cover)
+    // The sled lightly flattens the strip between the two deeper runner grooves.
+    const width = sled ? 1.85 : 1.17 + 0.664 * depth
+    const cut = sled ? 0.075 : 1 - support.boots
+    stamp(x, z, dx, dz, width, cover * cut, Math.min(1, depth * 2.7) * Math.sqrt(cut))
   }
   function sweep(
     id: string,
@@ -379,6 +392,8 @@ export function snowWake(scene: T.Scene, pass: T.Scene, pack: PackedSnow) {
   }
   function reset() {
     brush.count = 0
+    history = undefined
+    cursor = 0
     last.clear()
     queued = 0
     for (const wall of settling) wall.at = 0
@@ -390,7 +405,7 @@ export function snowWake(scene: T.Scene, pass: T.Scene, pack: PackedSnow) {
     brush,
     prepare: bits.prepare,
     reset,
-    update(s: World, people: Elf[], now: number, dt: number) {
+    update(s: World, people: Elf[], now: number, dt: number, paths?: PathHistory) {
       const next = pack.value
       if (!next) {
         if (cover) reset()
@@ -444,9 +459,20 @@ export function snowWake(scene: T.Scene, pass: T.Scene, pack: PackedSnow) {
         wall.at = again ? wall.at + 121 : 0
       }
       bits.draw(dt)
+      if (paths) {
+        if (history !== paths) {
+          history = paths
+          cursor = 0
+        }
+        cursor = paths.replay(cursor, brush.instanceMatrix.count - brush.count, imprint)
+      }
       // Enemies are assigned new ids as each wave arrives.
       if (last.size > 48) for (const [key, p] of last) if (now - p.at > 270) last.delete(key)
-      if (brush.count) brush.instanceMatrix.needsUpdate = true
+      if (brush.count) {
+        brush.instanceMatrix.clearUpdateRanges()
+        brush.instanceMatrix.addUpdateRange(0, brush.count * 16)
+        brush.instanceMatrix.needsUpdate = true
+      }
     },
   }
 }

@@ -34,6 +34,15 @@ const toolbar = `
     align-items: flex-start; padding: .78em 1.12em;
   }
   #winter strong { font: bold 1.15em/1.15 Georgia, serif; color: var(--gold) }
+  #winter .tip {
+    display: flex; width: 100%; flex-wrap: wrap; align-items: center;
+    gap: .4em 1em; text-align: left;
+  }
+  #winter-speed {
+    margin-left: auto; min-width: 5.4em; padding: .12em .5em; border-radius: .3em;
+    background: #a3e0ed22; color: var(--ivory); font-variant-numeric: tabular-nums;
+    white-space: nowrap; text-align: center;
+  }
   #winter small { font-size: .95em; color: var(--ice); flex-wrap: wrap; gap: 1em }
   #winter small span { display: inline-flex; align-items: center; gap: .45em }
 </style>
@@ -44,7 +53,10 @@ const toolbar = `
     <button id="winter-hide" aria-keyshortcuts="U" title="Press U again to show controls"><kbd>U</kbd> Hide</button>
   </header>
   <footer class="plaque">
-    <strong aria-live="polite"></strong>
+    <div class="tip">
+      <strong aria-live="polite"></strong>
+      <span id="winter-speed" aria-label="Your speed" hidden></span>
+    </div>
     <small></small>
   </footer>
 </section>`

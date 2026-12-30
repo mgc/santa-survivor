@@ -205,7 +205,7 @@ export const designs: Record<Design, Plan> = {
   shoes: {
     family: 'Mobility',
     name: 'Snow shoes',
-    price: 13,
+    price: 18,
     effect:
       '+' +
       tune.snowGain * 100 +
