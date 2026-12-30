@@ -1,6 +1,6 @@
 import * as T from 'three'
 import type { Model, Models } from './models.ts'
-import { groom, movingCoat, type HairRoot } from './hair-cards.ts'
+import { coatFade, coatRange, groom, movingCoat, type HairRoot } from './hair-cards.ts'
 
 // The cob's winter coat lies close. Let the cream blaze follow the nose,
 // keeping the fringe above the eyes and the cheek straps in the clear.
@@ -87,6 +87,7 @@ function horseGroom(parts: Model[]) {
 // carved volume, its shadow and the strands growing on it.
 const motion = /* glsl */ `
   uniform vec4 hairMotion;
+  uniform float hairFade;
   void flowHair(inout vec3 p, inout vec3 tangentHair, float code) {
     if (code<2. || code>=194.) return;
     float t=(mod(code,64.)-2.)/60.;
@@ -111,6 +112,7 @@ const motion = /* glsl */ `
                  .034*sin(7.*time-5.*t)+run*(.165+.102*sin(stride-4.5*t)),
                  .052*sin(6.*time-4.9*t)+.081*run);
     }
+    drift*=hairFade;
     float weight=t*t;
     p+=weight*drift;
     tangentHair=normalize(tangentHair+drift*t*(code<128.?1.82:1.12));
@@ -120,19 +122,22 @@ const motion = /* glsl */ `
 export const horseDepth = 'horse-locks-depth'
 
 export function horseHair(m: Models, parent: T.Group, parts: Model[]) {
-  const uniform = { value: new T.Vector4() }
+  const uniforms = { hairMotion: { value: new T.Vector4() }, hairFade: { value: 1 } }
+  const torso = parts[0]
+  // Three sorts opaque draws by material id. Draw the solid locks first
+  // so depth testing can reject the strands hidden behind them.
+  const mat = m.finished.clone()
   const data = horseGroom(parts)
   const { mesh } = movingCoat(m, parent, parts, data, {
     name: 'HorseHair',
     height: 1.44,
     radius: 3.44,
-    motion: { shader: motion, uniform },
+    motion: { shader: motion, uniforms },
   })
   const locks = parts.filter((p) => ['HorseHead', 'HorseNeck', 'HorseTail'].includes(p.name))
-  const mat = m.finished.clone()
   const depth = new T.MeshDepthMaterial({ colorWrite: false })
   function move(s: T.WebGLProgramParametersWithUniforms) {
-    s.uniforms.hairMotion = uniform
+    Object.assign(s.uniforms, uniforms)
     s.uniforms.breeze = m.breeze
     s.vertexShader =
       'uniform vec2 breeze;\n' +
@@ -174,6 +179,24 @@ export function horseHair(m: Models, parent: T.Group, parts: Model[]) {
     turn: number,
     camera: T.Camera,
   ) => {
+    const pos = parent.position
+    const d2 =
+      (pos.x - camera.position.x) ** 2 +
+      (pos.z - camera.position.z) ** 2 +
+      (pos.y + 1.44 - camera.position.y) ** 2
+    const show = !m.low && d2 < coatRange ** 2
+    if (mesh.visible !== show) {
+      mesh.visible = show
+      fresh = true
+      for (const part of locks) {
+        part.material = show ? mat : m.finished
+        part.customDepthMaterial = show ? depth : torso.customDepthMaterial
+      }
+    }
+    if (!show) return
+    // Settle the carved locks with the strands so the material change
+    // at the outer edge of the coat cannot snap the mane or the tail.
+    uniforms.hairFade.value = coatFade(Math.sqrt(d2))
     const wind = m.breeze.value
     const yaw = parent.rotation.y
     const target = T.MathUtils.smoothstep(gait, 0.5, 13)
@@ -181,19 +204,6 @@ export function horseHair(m: Models, parent: T.Group, parts: Model[]) {
     const k = fresh ? 1 : 1 - Math.exp(-dt * 6)
     drag += (target - drag) * k
     cross += (side - cross) * k
-    uniform.value.set(drag, graze, cross, cycle)
-    const pos = parent.position
-    const d2 =
-      (pos.x - camera.position.x) ** 2 +
-      (pos.z - camera.position.z) ** 2 +
-      (pos.y + 1.44 - camera.position.y) ** 2
-    const show = !m.low && d2 < 225
-    if (mesh.visible !== show) {
-      mesh.visible = show
-      for (const part of locks) {
-        part.material = show ? mat : m.finished
-        part.customDepthMaterial = show ? depth : undefined
-      }
-    }
+    uniforms.hairMotion.value.set(drag, graze, cross, cycle)
   }
 }

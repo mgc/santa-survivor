@@ -55,6 +55,7 @@ function reins(body: T.Group, head: T.Object3D) {
   const straps = [-1, 1].map((side) => {
     const geometry = new T.PlaneGeometry(1, 1, 1, 14)
     const strap = new T.Mesh(geometry, mat)
+    strap.name = 'HorseRein'
     strap.frustumCulled = false
     body.add(strap)
     return { side, vertices: geometry.getAttribute('position'), geometry }
@@ -155,6 +156,7 @@ export function horseView(
     gait = 0,
     lastRound = -1
   return {
+    root,
     body,
     update(s: World, now: number, dt: number, camera: T.Camera, sled?: T.Group) {
       const h = s.horse

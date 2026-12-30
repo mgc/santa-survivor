@@ -102,6 +102,25 @@ export async function build(
     pose()
     patrol.pose()
   })
+  // These animals are hidden during loading. Borrow their buffers for
+  // the High loading pixel, including the mane's moving shadow, without
+  // changing the live poses or culling rules during a context restore.
+  const animals = new T.Group()
+  const warmed = new Set<T.BufferGeometry>()
+  function warmPart(part?: T.Object3D) {
+    if (!(part instanceof T.Mesh) || warmed.has(part.geometry)) return
+    warmed.add(part.geometry)
+    const sample = new T.Mesh(part.geometry, part.material)
+    sample.frustumCulled = false
+    sample.receiveShadow = part.receiveShadow
+    sample.castShadow = part.castShadow
+    sample.customDepthMaterial = part.customDepthMaterial
+    animals.add(sample)
+  }
+  warmPart(scene.getObjectByName('WolfFur'))
+  horse.root.traverse((part) => {
+    if (part.name.startsWith('Horse')) warmPart(part)
+  })
   const simplify = async () => {
     const { lowGraphics } = await import('./low-graphics.ts')
     return lowGraphics(renderer, scene, camera, m, environment)
@@ -170,7 +189,6 @@ export async function build(
       const { root: sample, ribbon } = avatars[0]
       const visible = sample.visible
       const sweeping = ribbon.visible
-      let coat: T.Mesh | undefined
       try {
         m.warmup.visible = true
         // Low skips the full compile. Draw one elf with the blade trail
@@ -180,23 +198,14 @@ export async function build(
           low.prepare()
           return
         }
-        // The pooled wolf is hidden, so linking alone leaves the first
-        // upload and pipeline creation until a pack gets close. Borrow
-        // the shared buffers for this pixel without posing the live rig.
-        const fur = scene.getObjectByName('WolfFur')
-        if (fur instanceof T.Mesh) {
-          coat = new T.Mesh(fur.geometry, fur.material)
-          coat.frustumCulled = false
-          coat.receiveShadow = true
-          scene.add(coat)
-        }
+        scene.add(animals)
         powderFX.prepare(camera)
         assaultFX.prepare(camera)
         outlines[0](true)
         drawPixel(renderer, scene, camera)
       } finally {
         m.warmup.visible = false
-        coat?.removeFromParent()
+        animals.removeFromParent()
         outlines[0](false)
         sample.visible = visible
         ribbon.visible = sweeping

@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { horseDepth } from './horse-hair.ts'
 import { mantleDepth } from './mantle.ts'
 import { reedDepthKey } from './reeds.ts'
 import { needleShadowProgram, treeShadowProgram, windShadowProgram } from './scenery-lod.ts'
@@ -104,8 +105,8 @@ export function prepareDraws(scene: T.Scene, pose: () => void) {
     if (o.customDepthMaterial) {
       const caster = o.customDepthMaterial
       caster.colorWrite = false
-      // compile walks color materials. The boss and the trees may
-      // both be outside the initial shadow camera. Request one example
+      // compile walks color materials. Animated casters can be
+      // outside the initial shadow camera. Request one example
       // of each deformation, matching Three's depth state.
       const key = caster.customProgramCacheKey()
       if (!prepared.has(key) && key === reedDepthKey) {
@@ -113,14 +114,15 @@ export function prepareDraws(scene: T.Scene, pose: () => void) {
         caster.side = T.DoubleSide
         samples.add(new T.InstancedMesh(o.geometry, caster, 1))
       }
+      const solid = key === mantleDepth || key === horseDepth
       if (
         !prepared.has(key) &&
         !(o instanceof T.InstancedMesh) &&
-        [treeShadowProgram, windShadowProgram, needleShadowProgram, mantleDepth].includes(key)
+        (solid || [treeShadowProgram, windShadowProgram, needleShadowProgram].includes(key))
       ) {
         prepared.add(key)
         caster.side = T.DoubleSide
-        caster.alphaTest = key === mantleDepth ? 0 : 0.5
+        caster.alphaTest = solid ? 0 : 0.5
         samples.add(new T.Mesh(o.geometry, caster))
       }
       return

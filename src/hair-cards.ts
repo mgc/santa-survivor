@@ -95,7 +95,8 @@ export function groom(
         b = faces.getX(i + 1),
         d = faces.getX(i + 2)
       face.setFromAttributeAndIndices(position, a, b, d)
-      const count = Math.floor(density(part, face, a, b, d) * face.getArea() + rand())
+      const rate = density(part, face, a, b, d)
+      const count = Math.floor((rate ? rate * face.getArea() : 0) + rand())
       if (!count) continue
       shade.setFromAttributeAndIndices(normal, a, b, d)
       pigment.setFromAttributeAndIndices(color, a, b, d)
@@ -153,6 +154,7 @@ export function groom(
 }
 
 let atlas: T.DataTexture | undefined
+const minCoverage = 0.08
 const fields = /* glsl */ `
   centroid varying vec2 lockUV;
   flat varying vec3 fiber;
@@ -175,8 +177,11 @@ type Style = {
   mask?: number
   torso?: number
   rigid?: boolean
-  motion?: { shader: string; uniform: T.IUniform }
+  motion?: { shader: string; uniforms: Record<string, T.IUniform> }
 }
+
+export const coatRange = 15
+export const coatFade = (d: number) => 1 - T.MathUtils.smoothstep(d, 10, coatRange)
 
 export function coat(m: Models, data: ReturnType<typeof groom>, joints: T.Matrix4[], style: Style) {
   const { mask = -1, torso = -1, rigid = false, motion } = style
@@ -200,7 +205,7 @@ export function coat(m: Models, data: ReturnType<typeof groom>, joints: T.Matrix
     s.uniforms.coat = { value: (atlas ??= strands()) }
     s.uniforms.breeze = m.breeze
     s.uniforms.joint = { value: joints }
-    if (motion) s.uniforms.hairMotion = motion.uniform
+    if (motion) Object.assign(s.uniforms, motion.uniforms)
     if (rigid) s.uniforms.density = { value: dense }
     else {
       s.uniforms.pose = { value: pose }
@@ -279,7 +284,7 @@ export function coat(m: Models, data: ReturnType<typeof groom>, joints: T.Matrix
         #include <color_fragment>
         vec2 sampleHair=texture2D(coat,lockUV.xy).rg;
         float hair=sampleHair.r*coverage*smoothstep(.008,.26,lockUV.y);
-        if(hair<${msaa ? '.08' : '.41'})discard;
+        if(hair<${msaa ? minCoverage : 0.41})discard;
         diffuseColor.a*=hair;
         float tone=sampleHair.g/max(.02,sampleHair.r);
         diffuseColor.rgb*=(.26+1.37*tone)*(.76+.68*lockUV.y);
@@ -313,10 +318,13 @@ export function coat(m: Models, data: ReturnType<typeof groom>, joints: T.Matrix
     // A moving band at the end of the list fades each tuft completely
     // before dropping it from the draw. Thin the pack first, then the outline.
     const near = 1 - T.MathUtils.smoothstep(d, 3, 9)
-    const fade = 1 - T.MathUtils.smoothstep(d, 10, 15)
+    const fade = coatFade(d)
     pose.z = dense * (0.47 + 0.7 * near) * fade
     pose.w = fade / (0.17 * dense)
-    g.instanceCount = Math.min(dense, Math.ceil(pose.z))
+    // Even a fully opaque texel is discarded below minCoverage. Skip
+    // that end of the fading band before sending any vertices to the GPU.
+    const last = Math.floor(pose.z - minCoverage / pose.w)
+    g.instanceCount = T.MathUtils.clamp(last + 1, 0, dense)
   }
   return { g, mat, detail, pose }
 }
@@ -347,7 +355,9 @@ export function movingCoat(
     bounds.center.y += style.height
     const dx = bounds.center.x - m.sceneryEye.x,
       dz = bounds.center.z - m.sceneryEye.y
-    return (indoors(parent.position) || dx * dx + dz * dz < 15 * 15) && f.intersectsSphere(bounds)
+    return (
+      (indoors(parent.position) || dx * dx + dz * dz < coatRange ** 2) && f.intersectsSphere(bounds)
+    )
   }
   mesh.onBeforeRender = (_, __, camera) => detail(bounds.center.distanceTo(camera.position))
   parent.add(mesh)

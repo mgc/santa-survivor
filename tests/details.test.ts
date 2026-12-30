@@ -4,11 +4,13 @@ import test from 'node:test'
 import * as T from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
+import type { Model } from '../src/models.ts'
 import { traces } from '../src/traces.ts'
 import { snowLayer } from '../src/snow-layer.ts'
 import { visibility } from '../src/visibility.ts'
 import { queue, finishJobs, takeToy, emergenceMs } from '../src/game/machine.ts'
 import { newElf, names } from '../src/game/player.ts'
+import { gallop, newHorse } from '../src/game/horse.ts'
 import { crownFlight } from '../src/crown.ts'
 import { snowballWindup } from '../src/game/damage.ts'
 import { swings, windup } from '../src/game/duel.ts'
@@ -36,12 +38,15 @@ const { Models, sunLayer } = await import('../src/models.ts').finally(() =>
 const { elf, crewLimbs } = await import('../src/elf.ts')
 const { cabin } = await import('../src/cabin.ts')
 const { goods } = await import('../src/goods.ts')
+const { horseView } = await import('../src/horse-view.ts')
+const { prepareDraws } = await import('../src/scene-draw.ts')
 const { snowHeight } = await import('../src/snow.ts')
 const { doorSwingMs, millTank } = await import('../src/mill-tank.ts')
 const V = T.Vector3
 const m = new Models()
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
-for (const name of ['cast', 'kit', 'mill', 'grove', 'outpost', 'cabin', 'beasts', 'landmarks']) {
+const assets = ['cast', 'kit', 'mill', 'grove', 'outpost', 'cabin', 'beasts', 'landmarks', 'horse']
+for (const name of assets) {
   const bytes = await readFile(new URL('../public/models/' + name + '.glb', import.meta.url))
   const { scene } = await loader.parseAsync(new Uint8Array(bytes).buffer, '')
   m.register(scene)
@@ -783,6 +788,125 @@ test('Boot landings stamp snow before and after stepping over a log', () => {
   assert.equal(prints.length, 2)
   walk(2)
   assert.deepEqual(prints, [1, -1, -1, 1])
+})
+
+test('the packed horse tail tapers to a single tip', () => {
+  const weights = m.geometry('HorseTail').getAttribute('_surface')
+  let tips = 0
+  for (let i = 0; i < weights.count; i++) {
+    const code = Math.round(weights.getW(i) * 255)
+    assert(code >= 130 && code <= 190)
+    if (code === 190) tips++
+  }
+  assert.equal(tips, 1)
+})
+
+function horseRig() {
+  const scene = new T.Scene()
+  const rig = horseView(
+    scene,
+    m,
+    () => {},
+    () => {},
+  )
+  const casters = prepareDraws(scene, () => {})
+  const part = (name: string) => rig.root.getObjectByName(name) as Model
+  const hair = part('HorseHair')
+  const tail = part('HorseTail')
+  const renderer = {
+    getContext: () => ({ getContextAttributes: () => ({ antialias: true }) }),
+  } as unknown as T.WebGLRenderer
+  const uniforms = (material: T.Material) => {
+    const { vertexShader, fragmentShader } = T.ShaderLib.lambert
+    const shader = {
+      vertexShader,
+      fragmentShader,
+      uniforms: {},
+    } as T.WebGLProgramParametersWithUniforms
+    material.onBeforeCompile(shader, renderer)
+    return shader.uniforms
+  }
+  return { rig, part, hair, tail, uniforms, casters, coat: uniforms(hair.material) }
+}
+
+test('one horse coat follows every joint and shares the motion of the locks and shadow', () => {
+  const { rig, part, hair, tail, uniforms, casters, coat } = horseRig()
+  assert.equal(rig.root.getObjectsByProperty('name', 'HorseHair').length, 1)
+  assert(hair.geometry instanceof T.InstancedBufferGeometry)
+  assert(hair.receiveShadow && !hair.castShadow)
+  const depth = tail.customDepthMaterial!
+  const samples = casters.children.filter((o) => o instanceof T.Mesh && o.material === depth)
+  assert.equal(samples.length, 1)
+  assert.equal(depth.alphaTest, 0)
+  for (const lock of [tail, part('HorseHead'), part('HorseNeck')]) {
+    assert.strictEqual(lock.material, tail.material)
+    assert.strictEqual(lock.customDepthMaterial, depth)
+  }
+  for (const material of [tail.material, depth]) {
+    const u = uniforms(material)
+    assert.strictEqual(u.hairMotion, coat.hairMotion)
+    assert.strictEqual(u.hairFade, coat.hairFade)
+    assert.strictEqual(u.breeze, m.breeze)
+  }
+  const roots = hair.geometry.getAttribute('root')
+  const joints = new Set<number>()
+  let brush = 0
+  for (let i = 0; i < roots.count; i++) {
+    const id = roots.getW(i)
+    const joint = Math.floor(id)
+    assert(coat.joint.value[joint] instanceof T.Matrix4)
+    joints.add(joint)
+    if (coat.joint.value[joint] !== tail.matrixWorld) continue
+    const t = (id - joint) * 256
+    assert(t >= 130 && t <= 190)
+    brush++
+  }
+  assert.equal(joints.size, 14)
+  assert(brush > 0 && roots.count < 20000)
+})
+
+test('the horse streams its mane at a gallop and settles it before switching to plain shading', () => {
+  const { rig, part, hair, tail, coat } = horseRig()
+  const depth = tail.customDepthMaterial
+  const camera = new T.PerspectiveCamera()
+  const s = newWorld()
+  const h = (s.horse = newHorse(1000))
+  s.phase = 'working'
+  Object.assign(h.motion, { x: 0, z: 8, yaw: 0 })
+  const frame = (distance: number) => {
+    camera.position.set(0, 1.44, 8 + distance)
+    m.shadows.begin(0, 8)
+    rig.update(s, 2000, 1 / 60, camera)
+  }
+  frame(3)
+  assert(hair.visible)
+  assert.equal(coat.hairMotion.value.y, 1)
+  Object.assign(h.motion, { mode: 'ride', vz: -gallop })
+  s.round++
+  frame(9)
+  assert.equal(coat.hairMotion.value.x, 1)
+  assert.equal(coat.hairMotion.value.y, 0)
+  assert.equal(coat.hairFade.value, 1)
+  frame(13)
+  assert(coat.hairFade.value > 0 && coat.hairFade.value < 1)
+  frame(14.99)
+  assert(coat.hairFade.value < 0.001)
+  frame(16)
+  assert(!hair.visible)
+  assert.strictEqual(tail.material, m.finished)
+  assert.strictEqual(tail.customDepthMaterial, part('HorseBody').customDepthMaterial)
+  m.low = true
+  try {
+    frame(3)
+    assert(!hair.visible)
+    assert.strictEqual(tail.material, m.finished)
+  } finally {
+    m.low = false
+  }
+  frame(3)
+  assert(hair.visible)
+  assert.strictEqual(tail.customDepthMaterial, depth)
+  assert.equal(coat.hairFade.value, 1)
 })
 
 test('hidden tow ropes wait for the first camera that needs their latest shape', () => {

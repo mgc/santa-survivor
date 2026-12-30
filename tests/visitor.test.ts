@@ -241,6 +241,9 @@ test('nearby wolves share the groom, keep separate joints and shed work at a dis
   assert.equal(close, roots.count)
   assert(close > 5000 && close < 20000)
   assert(close > mid && mid > edge && edge > 0)
+  // Even the first card falls below the fragment cutoff before the
+  // whole animal reaches the outer culling radius.
+  assert.equal(countAt(14), 0)
   assert.equal(countAt(16), 0)
   models.low = true
   try {
