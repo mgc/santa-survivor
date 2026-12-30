@@ -93,6 +93,7 @@
     "test:hud": "bash scripts/browser.sh hud",
     "test:dream": "bash scripts/browser.sh dream",
     "test:sky": "bash scripts/browser.sh sky",
+    "test:winter": "bash scripts/browser.sh winter",
     "test:wolves": "bash scripts/browser.sh wolves",
     "test:practice": "bash scripts/browser.sh practice",
     "preview:bow": "node scripts/bow-preview.mjs",

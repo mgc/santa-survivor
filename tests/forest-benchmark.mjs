@@ -10,6 +10,7 @@ import { setupDuel, encounter } from '../lab/encounter.js'
 import { Shift } from '../src/game/shift.ts'
 import { fell, timberById, timberLead } from '../src/game/timber.ts'
 import { studies, auditGraphics, pairedRuns } from './graphics-lab.mjs'
+import { winterRoutes } from './winter-routes.mjs'
 import { routes } from '../src/game/terrain.ts'
 import { isSoftwareRenderer } from '../src/graphics.ts'
 
@@ -318,6 +319,8 @@ const allCases =
         ascent: route(routes.timber.slice().reverse(), 0, false, 104),
         descent: route([...routes.timber, ...routes.lane.slice(1)], Math.PI, true, 103),
       }
+if (selected?.some((name) => name.startsWith('winter-')))
+  Object.assign(allCases, winterRoutes(route))
 const frameOnly = process.env.GRAPHICS_FRAME_ONLY === '1'
 if (frameOnly) assert(!capture && !process.env.GRAPHICS_PAIR)
 if (visibility || selected?.includes('duel')) {
@@ -375,7 +378,14 @@ if (import.meta.main) {
       (uncapped && height === 720) ||
       (height === 2160 && !pair && !smoke && !pngs),
   )
-  const viewport = smoke ? { width: 960, height: 540 } : { width: (height * 16) / 9, height }
+  // Cap the viewport at Low's starting resolution. The automatic scaler
+  // then holds both clients at the same size throughout a matched replay.
+  const low = process.env.GRAPHICS_LOW === '1'
+  const viewport = low
+    ? { width: 480, height: 270 }
+    : smoke
+      ? { width: 960, height: 540 }
+      : { width: (height * 16) / 9, height }
   const server = await preview({ build: { outDir }, preview: { host: '127.0.0.1', port: 0 } })
   let browser
   try {
@@ -410,6 +420,8 @@ if (import.meta.main) {
         },
       )
     }
+    if (low)
+      await page.addInitScript(() => localStorage.setItem('santa-survivor:low-graphics', 'yes'))
     if (capture) await page.addInitScript(auditGraphics, buffers)
     await page.addInitScript(replay)
     if (pair) {
