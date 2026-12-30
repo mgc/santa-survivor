@@ -5,8 +5,15 @@ The worker sends a local update every 33.3 ms. In a six-player siege, comparing 
 ## What changed
 
 * [Projection](../src/coop/state.ts) already serialized the durable fields to JSON each tick. It now compares that string with the previous one **before** parsing it. On an exact match, it can reuse the detached copy and skip walking the world to generate edits. It still checks stock, damage, ownership and the calendar. Reading a remote document invalidates the comparison.
-* The [snapshot encoder](../src/coop/snapshot.ts) sends a full frame on the first tick and at each round change. In between, it checks resource counts by value and three event lists by length and row identity. The rows are immutable after emission. The lists can change in place, including at capacity. A change sends the entire affected list, including an empty list on expiry.
+* The [snapshot encoder](../src/coop/snapshot.ts) sends a full frame on the first tick and at each round change. In between, it compares resource counts, timber and crew stats by value. It checks blood, corpses and flashes by list length and row identity. The rows are immutable after emission. A change sends the entire affected list, including an empty list on expiry.
+* Tuning can be absent in a fresh world. Only `reuseTuning: true` tells the page to keep the previous settings. Without that flag, an omitted tuning field clears old overrides.
 * [Session](../src/coop/session.ts) consumes each message on the ordered worker port and restores omitted fields before calling the renderer. This keeps the forest’s resource map stable between harvests so [spruces](../src/land.ts) and [birches](../src/trails.ts) can reuse their instance data. The renderer must treat those shared fields as read-only. Future changes that discard messages must first reconstruct the snapshot or arrange a full refresh.
+
+## Network traffic and profiling
+
+The local page receives a snapshot every tick. Other players receive [motion messages](santa-survivor-implementation.md#what-crosses-the-network) when a pose changes or a refresh is due. The compact `pose1` format applies only to that network traffic.
+
+The [production worker](../src/coop/worker.ts) sets Subduction logging to `error` to avoid retaining a User Timing span for every received packet. Development builds keep the default diagnostics. The local snapshot measurements below exclude relay traffic.
 
 ## Results
 

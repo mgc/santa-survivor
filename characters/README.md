@@ -4,19 +4,20 @@
 
 In the studio, **B** always shows the simplified elf. Set **A** to **Original** for the first static face or **Previous** for the animated face from `848fbb5`. Try **Rest**, **Focus** and **Alarm** with the camera fixed. The old and new animated heads follow the same clock. **Save GLB** exports B.
 
-The local game uses the lighter version of all six faces. From the root of this worktree run `pnpm dev`, then open [the yard](http://127.0.0.1:4210/). Open the room’s invite link in a second browser profile to try eye contact. Stand one or two elf heights apart and turn to look back at the other elf. A fixed stare gets a short greeting and then a pause. A threat or a job can interrupt it.
+The game uses the lighter face rig for [ten default profiles](../src/game/profile.ts) and custom elves. The offline studio and the measurements below cover the original six. From the repository root run `pnpm dev`, then open [the yard](http://127.0.0.1:4210/). Open the room’s invite link in a second browser profile to try eye contact. Stand one or two elf heights apart and turn to look back at the other elf. A fixed stare gets a short greeting and then a pause. A threat or a job can interrupt it.
 
 [Watch the room fill and empty](../evidence/characters/waiting.mp4) · [One player](../evidence/characters/lobby-1.jpg) · [Two players](../evidence/characters/lobby-2.jpg) · [Six players](../evidence/characters/lobby-6.jpg) · [Original framing](../evidence/characters/lobby-before.jpg)
 
 ## How it works
 
-- [Sculpt](../src/faces/head.ts) and [geometry](../src/faces/geometry.ts) generate the six heads in the original costume palette. Repeat the same vertex order for every shape. The ear and mouth mesh has six poses. The eye mesh adds Blink, Wink, Left and Right. Closing a lid replaces the open eye while the mouth can finish its grin.
+- [Sculpt](../src/faces/head.ts) and [geometry](../src/faces/geometry.ts) build the head from the selected profile. Repeat the same vertex order for every shape. The ear and mouth mesh has six poses. The eye mesh adds Blink, Wink, Left and Right. Closing a lid replaces the open eye while the mouth can finish its grin.
+- The [elf editor](../src/client/elf-editor.ts) opens from the lobby pencil or **Workbench → Character**. Edits stay private until **Save elf**. The [wardrobe](../src/client/wardrobe.ts) stores the profile under `santa-survivor:elf` in local storage or keeps it in memory if storage is blocked. Peers share profiles through presence. Keep saved trait indices stable when adding choices.
 - The [rig](../src/faces/rig.ts) pivots the head and cap together just below the jaw. The brim is fitted once per color. Existing body IK, walking, cape, mittens, attack timing, lighting, outline and shadow passes still run. The [vacation scene](../src/holiday.ts) uses a smiling pose with its own sunglasses.
 - The [compact mesh](../src/faces/light.ts) puts the eyes first, the other moving features next, then the static hair and skull. The simplified head has 511 moving vertices per elf, down from 1,147. A position and normal update costs at most 12,264 bytes per elf, or 7,056 for just the eyes. A held expression needs no new upload. Previous edits survive temporary culling.
 - [Attention](../src/faces/attention.ts) checks distance, facing, obstacles and terrain approximately ten times per second. Another player has to be within 3.85 metres, in front and looking back within about 21 degrees horizontally. Camera yaw is available to peers. Vertical mouse pitch is private, so the height difference between players serves as a check.
 - The [reaction mixer](../src/faces/reactions.ts) blends the eyes, neck and face at frame rate. A seat change, a new round or a large clock discontinuity resets the history. Blinks and lobby gestures run locally on independent clocks and may differ between browsers. No face weights travel over the network.
 - Successful deliveries and machine results travel briefly with [existing poses](../src/coop/motion.ts). [Damage](../src/game/damage.ts) records the attacker on the fall, including arrows, grenades, ignited barrels and crows. Each client can play the right celebration. The match clock and simulation randomness stay separate from facial animation.
-- The [waiting formation](../src/lobby.ts) lays out copies of the actors in a shallow arc. The solo [camera](../src/camera.ts) keeps the original view of the workshop and sunrise. It eases back and up with each arrival, reaching about 2.37 m back, 0.92 m higher and a 1.65° pan towards the cabin at six. That extra angle keeps the elf on the left clear of the letter. Departures reverse the motion. The local elf stays at the original spawn and dragging the view leaves the group in place.
+- The [lobby camera](../src/lobby.ts) frames the occupied spawn positions, including gaps between seats. Idle elves face the lens. Roaming elves can move away without pulling the camera along. The [camera](../src/camera.ts) moves behind the local elf when the shift starts.
 
 ## Ways to review the art
 
@@ -61,7 +62,7 @@ Read the [per-scene medians, p95s and run-to-run variation](../evidence/characte
 
 ### Geometry memory
 
-The game retains about **4.30 MiB** of additional typed arrays for all six elves. The shape templates take 2,387,688 bytes, fitted cap positions take 146,640 bytes and the six live heads take 988,872 bytes. The vacation poses have their own 988,872 bytes. The [accounting script](results.mjs) sums indices, attributes and shape deltas. It excludes object overhead, temporary allocations, browser caches and GPU memory.
+In the six-elf benchmark, the game retained about **4.30 MiB** of additional typed arrays. The shape templates take 2,387,688 bytes, fitted cap positions take 146,640 bytes and the six live heads take 988,872 bytes. The vacation poses have their own 988,872 bytes. The [accounting script](results.mjs) sums indices, attributes and shape deltas. It excludes object overhead, temporary allocations, browser caches and GPU memory.
 
 ### Launch cost
 

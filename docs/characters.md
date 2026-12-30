@@ -24,6 +24,8 @@ All six heads were built locally. No project files went to a generation service,
 
 ## In the game
 
+The game has [ten default profiles](../src/game/profile.ts). The six-elf images below show the earlier cast. To check a custom face in play, use the lobby pencil or **Workbench → Character**, then **Save elf**. Compare the [sleeping face](design/frost-on-glass.md#the-3d-room) during Dream Upgrades and the [portrait](../src/client/elf-portrait.ts) in the results table.
+
 ![Six elves face the camera between Santa’s letter and the roster](../evidence/characters/lobby-6.jpg)
 
 The [solo view](../evidence/characters/lobby-1.jpg) keeps the original cabin, sun and workshop in frame. The camera moves back a little as [a friend joins](../evidence/characters/lobby-2.jpg), then higher and farther back as more elves arrive. Compare [the original six-player view](../evidence/characters/lobby-before.jpg) or [watch the camera move](../evidence/characters/waiting.mp4). The elves face the initial camera and gather in a shallow arc around your spawn. You can walk, jump and slap while the camera stays on the lineup. When the shift starts, the camera eases behind your elf wherever you ended up and you can look around.
@@ -120,7 +122,7 @@ Use a new original elf, a plain background, orthographic front and side views, e
 1. Reject a poor silhouette or an unusable export immediately. Rotate through front, profile and back. Check hands fused to hips, the shadow under the brim, hidden eye whites painted onto the skin and the reverse of the ears.
 2. Test the file in isolation with `node characters/inspect.mjs candidate.glb`. Inspect actual morph names, joints, textures and clips. If a face is promised, make one eye close, point the gaze sideways, then blink during a grin. Preserve vertex order once facial targets exist.
 3. Use [GLTFLoader](https://threejs.org/docs/pages/GLTFLoader.html) and a per-character [AnimationMixer](https://threejs.org/docs/pages/AnimationMixer.html) for imported skeletons. Our [model registry](../src/models.ts) extracts geometries and reapplies game materials. It will lose an imported hierarchy if used as the entire integration. Keep a separate skinned root, normalize sole height and facing to local −Z, let movement own world translation, and solve hands and feet after sampling the clip.
-4. Run with the car, push the sled, turn, dodge, cheer and fall. Compare all six seats in sun, shadow and dusk. Check cloth, combat outlines and shadow depth too. Use the same input and freeze at contact.
+4. Run with the car, push the sled, turn, dodge, cheer and fall. Compare all ten seats in sun, shadow and dusk. Check cloth, combat outlines and shadow depth too. Use the same input and freeze at contact.
 5. **Buy no batch until one character wins a blind comparison** at both lobby and gameplay size, keeps its hands on the prop, survives the rear view, and comes with usable rights. If it wins only in a still image, keep the local head and spend the effort on acting.
 
 [Implementation, measurements and reproduction](../characters/README.md)

@@ -41,7 +41,7 @@ The swing sound starts as the weapon moves. Contact adds a short crack and a tea
 
 ## Verification
 
-`pnpm test:practice` checks the eight weapons against a bear with keyboard and mouse controls. It also checks that a player who spends a grenade gets it back on retry and that two players can keep a bow and shotgun through a change of opponent.
+`pnpm test:practice` checks all nine kits, including mittens and the bone knife, against a bear with keyboard and mouse controls. It also checks that a player who spends a grenade gets it back on retry and that two players can keep a bow and shotgun through a change of opponent.
 
 In two browser windows the team interrupted a guard at 26 HP, escaped three alternating dives and kept their separate kits through a loss and retry. In a solo browser run, two sweep parries and two jumps over stomps provided four axe counters and cleared the Santa trial. The player also had to run clear of coal.
 

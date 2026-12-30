@@ -1,6 +1,6 @@
 # Tuning a workshop together
 
-Walk up to the Workbench during a game, press **E** or **Tab**, and select **Tune Difficulty**. Anyone in the room can edit and publish. The game clock keeps running.
+Walk up to the Workbench during a campaign, press **E** or **Tab**, and select **Difficulty** to open **Tune Difficulty**. Anyone in the room can edit and publish. The game clock keeps running.
 
 ![Upgrade pricing in the Workshop tab with a proposed 140% cost beside the live 100% price, Snowflake branches and yard supplies](difficulty-tuning/upgrade-pricing.png)
 
@@ -27,7 +27,7 @@ The editing count shows who has the window open. Hover over it to see their pres
 | Orders, shift and dusk length | The next dawn uses the new values. Today's clock, issued orders and outstanding deliveries stay intact. Day 1 piles are set when a campaign starts. |
 | Toy recipes and mill timing | The next job to start uses the new numbers. A paid job keeps its ingredients and finish time. |
 | Upgrade costs | New Snowflake purchases use the percentage in Workshop. Each paid design rounds to the nearest point with a minimum of one. Free designs stay free. Undo refunds the price paid, even after a price change. |
-| Extra timber | The planner may count redwoods or four sticks per wood when preparing orders. Players can always use either route. |
+| Redwoods & stick crafting | The planner may count redwoods or four sticks per wood when preparing orders. Players can always use either route. |
 | Wildlife and wisps | New spawns use the updated settings. Current enemies stay in place. Speed and damage apply to ongoing combat. |
 | Santa | Health and retreat update together, preserving damage already dealt. The next reinforcement check uses the new cap and schedules the following check at the new interval. |
 

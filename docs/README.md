@@ -10,6 +10,7 @@
 | [Character lab](characters.md) | [Elf viewer](../evidence/characters/index.html), [waiting room](../evidence/characters/lobby-6.jpg), game reactions, workflow research and [profiling](../characters/README.md#performance) |
 | [Implementation specification](santa-survivor-implementation.md) | Browser simulation, Automerge synchronization, rendering, testing and publishing |
 | [Simulation and balance](simulation.md) | Tuning values, campaign measurements, travel times and the limits of automated playtests |
+| [Difficulty tuning](difficulty-tuning.md) | Edit the six shared presets, compare forecasts and publish changes from the Workbench |
 | [Graphics lab](graphics.md) | [Interactive comparison](../evidence/graphics/index.html), rendering techniques and 18-route timing results |
 | [Combat playtest](wolf-combat.md) | Guard and dodge timing, weapon comparisons and encounter checks |
 | [Wisp Fen cannon](cannon.md) | How to lift, steer and fire it, plus the rules for sharing one load across the room |
@@ -45,7 +46,7 @@ Phones and tablets show the [trailer](https://youtu.be/o1plw1Wq4n4) without down
 3. Choose the team difficulty, then adjust the campaign if you like. Easy selects Quick Game. Medium and Hard select 12 Days. Everyone sees both settings and keeps their ready mark when either changes. New games start on Easy.
 4. If you’re on your own, click **Start** and then **Continue**. Friends can join later. With two to ten elves, click **Ready up**. The last player clicks **Ready & start**.
 
-To customize your elf, click the pencil beside **You** in the lobby. Pick a look and a display name, then choose **Save elf**. This browser remembers your elf and shares it each time you connect.
+To customize your elf, click the pencil beside **You** in the lobby. During a shift, press **Tab** at the Workbench and choose **Character** to open the same editor. Pick a look and a display name, then choose **Save elf**. This browser remembers your elf and shares it each time you connect.
 
 **Play in the snow** as soon as you join. Walk with **WASD**, jump with **Space** and slap with **F**. The camera stays on the lineup until the shift starts. You can click in the yard to focus the game safely. A lobby slap costs the other elf **5 HP**. Tap again for another swing every **0.3 seconds**. Fallen elves can crawl, tap **E** (**X** on a controller) to make a snow angel and ready up. Everyone starts day one where they are, with full health. On a controller, use the left stick to walk, **RB** to slap and **Y** to ready up while roaming. Use the D-pad and **A** to select lobby buttons.
 
@@ -93,7 +94,7 @@ A room link contains its document ID. Anyone with the ID and relay access can mo
 
 ## Choose a difficulty
 
-These are the built-in values. During a game, open **Workbench → Tune Difficulty** to [edit and simulate the six presets together](difficulty-tuning.md). **Update Game** applies every pending change in the room.
+The numbers in this guide use the built-in settings. During a campaign, open **Workbench → Difficulty** to [edit and simulate the six presets together](difficulty-tuning.md). **Update Game** applies every pending change in the room.
 
 | Level | Opening cars for two | Daily base goal | Extra dusk hunters | Minions at siege start | Enemy speed | Enemy damage |
 | --- | ---: | --- | ---: | ---: | ---: | ---: |
@@ -101,7 +102,9 @@ These are the built-in values. During a game, open **Workbench → Tune Difficul
 | Medium | 5 | +25%, at least two more | 2 | 4 | +14% | +30% |
 | Hard | 6 | +50%, at least three more | 4–10 | 6 | +28% | +60% |
 
-Co-op crews also owe **one train and one pine bird** on day one. For two elves, that makes five toys on Easy, seven on Medium and eight on Hard. A solo elf gets the same total in cars and trains so the order can be filled without a lift.
+Co-op crews also owe **one train and one pine bird** on day one. For two elves, that makes five toys on Easy, seven on Medium and eight on Hard.
+
+**Playing solo?** You get the same total in cars and trains. In Quick Game, collect two more logs beyond the starter pile to finish the order. In 12 Days, the extra logs are already in the yard.
 
 Goal increases round up. The planner checks whether the crew can make the order with its remaining time and supplies. Hard also leaves less time for mistakes. A wolf can down a healthy elf with two bites on Hard.
 
@@ -114,8 +117,8 @@ On Medium and Hard, listen for a howl at dusk and watch the east gate. Medium se
 * Use **E** as soon as the toy starts coming out of the mill. A held tool moves to the belt or drops beside you if all three slots are full. Carry it right to the wrapping table. Use **Tab** to choose paper, even before you bring a toy. With a toy in hand the choice starts wrapping immediately. When you unlock new paper, **E** uses it automatically for everyone. Each elf can choose a different finish with **Tab** until the next paper upgrade. Watch and listen for the paper folding around the toy. After unlocking **Ribbon bows**, press **E** to take the parcel from the red mat. Deliver it now or turn right and use **E** to put it on the green mat. When the bow is tied, use **E** to pick it up. Take the parcel to the big fir and press **E** when the preview shows the right order. Only a staged parcel counts.
 * Check **M** before the bell. A match fills today's line first, then the oldest matching debt. Anything else is extra. When the crew fills the first order, a ribbon congratulates everyone. Keep making gifts for extra points or gather supplies for tomorrow. The starter piles disappear after day one. Supplies in the shared chest stay put.
 * **Clear the square.** The bell closes deliveries. If enemies are still inside the courtyard fences, defeat them or draw them through a gate. Follow the marker to the nearest one. Keep at least one elf standing until the square is safe to earn this shift’s points.
-* At night, the point values pop up above the opened presents. Each new toy earns one point at the chute. Delivering a robot adds one point and delivering a console or Walkie Talkie adds two. Extras, Fancy paper and bows each earn one more point on delivery. These bonuses stack. Day one adds one even if empty. In **Dream Upgrades**, click a node on the snowflake to see its effect, price and dependencies. Spend the shared bank and undo tonight’s purchases in reverse dependency order. Your **Ready** vote stays on when someone changes an upgrade. Dawn starts as soon as everyone is ready. When just one teammate is still choosing, a five-second countdown starts. A solo player can take as long as they need.
-* Each upgrade has a fixed price. Undo returns the full amount to the shared bank.
+* At night, the point values pop up above the opened presents. Each new toy earns one point at the chute. Delivering a robot adds one point and delivering a console or Walkie Talkie adds two. Extras, Fancy paper and bows each earn one more point on delivery. These bonuses stack. Day one adds one even if empty. In **Dream Upgrades**, click a node on the snowflake to see its effect, price and dependencies. Spend the shared bank and undo tonight’s purchases in reverse dependency order. Each undo refunds the price paid. Your **Ready** vote stays on when someone changes an upgrade. Dawn starts as soon as everyone is ready. When just one teammate is still choosing, a five-second countdown starts. A solo player can take as long as they need.
+* **Big present** lets two elves skip wrapping. Spend 6 points on the Wrapping branch and 8 sticks at the Workbench. Pack four loose toys with **E**, then [lift the box together](santa-survivor.md#big-presents) and carry it into the fir’s circle. Each toy counts once toward orders and earns triple points. Walk around the box until collection.
 * Follow each snowflake line from the center out. Start with **Walk faster** for four points, then spend two more to unlock the **Sled**. Craft it with three wood and one stick. For advanced toys, unlock **Pickaxe**, then **Mechanical toys**, then **Electronic toys**.
 * **Walkie Talkies** cost **4 ore, 4 sticks and 1 wisp each** at the Magic Mill once you learn Electronic toys. Join [Voice](voice.md#walkie-talkies) with **Y**. With an unwrapped set in hand or on your belt, **hold T** to reach everyone carrying or within 5 m of another set. Leave one at the workshop for the crew. Santa can order two or more from day 4 in Quick Game or day 7 in 12 Days.
 * Follow the **Kitchen** pin on the map and press **E** at the wreath door. Walk toward the counter with **W** and press **E**. Use **Tab** at the counter if your hands are full. Press **E** on the rug or beside the door to leave. Before Christmas Eve, press **E** beside the blue bed to finish the day early once the square is clear. On Christmas Eve you can still cook until the bell. The cabin closes during Santa’s siege.
@@ -187,7 +190,7 @@ On the separate arrow keys, **←** attacks, **→** snatches, **↑** opens the
 | X | Close the open menu and resume your previous look mode. In the yard, drop the visible item or whole bundle |
 | F, R | Slap or fight at close range, snatch from a carrier |
 | Right-click, Shift | Guard with a melee weapon or dodge when enemies are close. An overhead guard can turn aside a crow from any direction |
-| Hold right mouse or Z | Free look while holding a sled or trap, pushing a sled or riding. On a controller, hold LT and turn the right stick. Placement and steering stay fixed as you look around. Release to return |
+| Hold right mouse or Z | Free look while holding a sled or trap kit, pushing a sled or riding a sled without a bow in hand. On a controller, hold LT and turn the right stick. Placement and steering stay fixed as you look around. Release to return |
 | Q | Lift a standing friend, set the stack down or climb down. Build a stack of up to ten |
 | G, V | G takes or releases the handles with empty hands. V takes or leaves one of two seats. The pusher steers, or the first rider if the handles are free. Press W and steer with the mouse. Release W downhill to glide. A and D adjust your line. S brakes, then reverses. E loads or takes cargo and unloads at the chest |
 | Left click or C | Hold to keep chopping or mining the same target. Tap to swing at a foe, use a weapon, help the mill or snip at the table. Your first click also captures the mouse |
@@ -209,7 +212,7 @@ The lobby plays quiet music over forest sounds. If your browser pauses audio, cl
 
 The count by **Invite** includes everyone connected, even elves inside the cabin. To find a dropped tool or weapon, turn toward it. Gold labels show its name and distance. Follow the edge arrows, then press **E** to pick it up. A two-handled saw needs a partner on the other handle.
 
-Pick up the **recorder** by the blue bed with **E**. Hold the left mouse button to play. You walk 40% slower and draw enemies within 90 metres toward you. Release to stop. The first time anyone plays outdoors, listen for a howl from the Wisp Fen trail. That wolf keeps hunting the musician even after the tune stops.
+Pick up the **recorder** by the blue bed with **E**. Hold the left mouse button or **C** to play. You walk 40% slower immediately. After one second, enemies within 90 metres follow you, even into the cabin. Release to stop luring them. The first outdoor note of the campaign calls a wolf from the Wisp Fen trail. Even a quick tap starts that hunt, and the wolf keeps following you after you stop.
 
 Head west for Holly Hollow and the Split Crown mine, or pass the cabin for the two uphill shortcuts. Timber Run is on the ridge. Four big oaks grow in the clearings east of it. Look for a big oak with a tall, bare trunk to chop with an axe. Equipping an axe points you to the nearest oak or fallen redwood that still has wood. A pickaxe points to the nearest ore vein. Press **J** to clear the marker. Hold **left mouse**, **C** or the controller’s **right trigger** to repeat swings at that tree, fallen log or vein. Release to stop.
 
@@ -283,7 +286,7 @@ Open [combat practice on santa.horse](https://santa.horse/?practice). Play solo 
 
 Move with **WASD** and aim with the mouse. **Click** or press **C** to attack. Tap **F** to slap. A slightly early tap queues one follow-up against the same enemy. Mittens repeat every 540 ms. The candy cane and bone knife repeat every 420 ms. Damage sticks when you retreat. Slaps from two different players less than 520 ms apart interrupt wolves and tin guards. Spread out so you don't hit a friend. Hold **E** for 0.7 seconds beside a fallen teammate to revive them.
 
-Tap **Shift** to dodge along your movement direction or backward from rest. Face an attacker and **right-click** with an axe, pickaxe, sword or candy cane to block for 900 ms. The shield shows how much time is left. Block just before contact to parry, then strike while the target is exposed for bonus damage. See the [combat playtest notes](wolf-combat.md) for the timing and balance checks.
+Tap **Shift** to dodge along your movement direction or backward from rest. Face an attacker and **right-click** with an axe, pickaxe, sword, candy cane or bone knife to block for 900 ms. The shield shows how much time is left. Block just before contact to parry, then strike while the target is exposed for bonus damage. See the [combat playtest notes](wolf-combat.md) for the timing and balance checks.
 
 ### Local practice and weapon previews
 
@@ -298,7 +301,7 @@ The [bow demo](../evidence/bow/bow-demo.mp4) compares a quick shot with a full d
 ## Code map
 
 * [Game rules](../src/game/) run directly in TypeScript without a browser, socket or renderer. [Rules](../src/game/rules.ts), [recipes](../src/game/recipes.ts) and [designs](../src/game/designs.ts) hold timings, inputs, prices and the dependency graph. [Planner](../src/game/planner.ts) budgets combined lines, debts, inventory, travel and production at dawn. [Simulation notes](simulation.md) explain the defaults, exceptions and measured limits.
-* Each [Web Worker](../src/coop/worker.ts) runs a [peer](../src/coop/peer.ts) that advances its own elf at 30 Hz. The pusher’s worker moves the sled and seats both riders. The first rider’s worker takes over when the handles are free. One elected peer runs wildlife, world timers, the mill, explosives and unoccupied sleds. [Prediction](../src/client/prediction.ts) smooths remote players and bridges local worker ticks.
+* Each [Web Worker](../src/coop/worker.ts) runs a [peer](../src/coop/peer.ts) that advances its own elf at 30 Hz. The pusher’s worker moves an unhitched sled. The first rider’s worker takes over when the pusher lets go. The coordinator runs the horse and [hitched sled](../src/game/tow.ts) together, along with wildlife, world timers, the mill, explosives and free sleds. [Prediction](../src/client/prediction.ts) smooths remote players and bridges local worker ticks.
 * The [Automerge document](../src/coop/state.ts) stores shared game data. Local edits are applied immediately and synchronized through Subduction. [Motion](../src/coop/motion.ts) broadcasts changed poses and short-lived effects. Complete poses refresh every 1.5 seconds and on joins. Player and enemy coordinates stay out of document history.
 * Follow one action from [keyboard or pointer](../src/main.ts) through [target selection](../src/game/interaction.ts) to [delivery](../src/game/orders.ts). Both views receive the same tagged parcel and matching line. [Day HUD](../src/client/day.ts), [guide](../src/client/guide.ts), [tally](../src/client/tally.ts) and [scene](../src/scene.ts) read the local simulation state.
 * [Terrain](../src/game/terrain.ts) and [yard](../src/game/yard.ts) establish the paths, elevation, resources and collisions used by elves, sleds and scenery. [Camera](../src/camera.ts), [rigs](../src/elf.ts), [mill](../src/factory.ts) and [endings](../src/endings.ts) animate the crew and equipment in WebGL 2.
@@ -318,6 +321,8 @@ Run `pnpm preview:carcasses` for two local shortcuts. Each link creates a fresh 
 
 Run `pnpm preview:wisps` for a [Wisp Fen playtest](http://127.0.0.1:4286/#fen). Start on the bank at dusk with five lights and an intact pond. Use **I** to invite a rescuer. Reopen the #fen link for fresh ice.
 
+Run `pnpm preview:recorder` to try the [bedside pickup](http://127.0.0.1:4274/#music) or [lure wildlife into the cabin](http://127.0.0.1:4274/#recorder). Start outdoors with the recorder to test the [first note](http://127.0.0.1:4274/#hunt) or [play to a wolf already at the Fen](http://127.0.0.1:4274/#fen).
+
 Run `pnpm preview:kitchen` for a [kitchen playtest](http://127.0.0.1:4272/#kitchen). Start at the wreath door with empty hands. The chest has supplies for all five recipes, including wisps, pinecones, snowballs and both kinds of meat. Each visit to the shortcut creates a new room. Use [the lobby](http://127.0.0.1:4272/) to start with normal supplies. This preview uses the same Automerge relay as the main game. Forward just the website port and share the **Invite** link from inside the game.
 
 Run `pnpm preview:sled` for a private [Timber Run](http://127.0.0.1:4264/#push) with sixteen logs. Switch between pushing and riding, or choose **Empty sled** to compare them on the flat. Click to capture the mouse or drag to look. Press **R** to restart the run. The [steering demo](../evidence/sled/steering.mp4) shows the same course.
@@ -327,6 +332,7 @@ Run `pnpm test` for the game rules and Automerge merge tests. Install Chromium w
 * `pnpm test:race` exercises duplicate input, contested pickups, simultaneous spending, stale quotes, refunds, late arrivals, reconnects and rescue.
 * `pnpm test:seats` fills all ten seats, waits for a real 30-second reservation to expire and checks that players can reclaim their seats after a disconnect.
 * `pnpm test:stream` runs two six-player campaigns. It checks every local render snapshot, compares shared state after each document change and loads a fresh replica at every phase.
+* `node tests/pose-relay.ts` checks compact movement messages, fallback when an older tab joins and recovery after it leaves.
 * `node tests/coop.mjs` runs the built workers in Chromium. It covers movement, late joins, coordinator departure, six seats, simultaneous hits, practice reset, shared sled rides and steering handoffs.
 
 Run `pnpm profile:worker` to [measure local snapshot and garbage collection costs](worker.md) in Chromium. The profiler builds its own test bundle.
@@ -362,6 +368,7 @@ Run `pnpm build` before these suites. They use Playwright Chromium, Xvfb, xauth 
 | `pnpm test:hollow` | Repeat both rescues north and south of the bridge, swap player roles and check the stone rails |
 | `pnpm test:kitchen` | Two browsers gather ingredients, share the kitchen, store wolf meat, try each food bonus and use the blue bed to close the day |
 | `pnpm test:workshop` | Two browsers share difficulty, compete for an emerging toy, hear the paper folding, swap tools with a full belt and chop a small tree for sticks |
+| `pnpm test:big-present` | Two elves unlock, craft, pack and deliver one box. Check its size, position and triple score on both screens |
 | `pnpm test:folding` · `pnpm test:aftermath` | Wrapping from both sides, scissors, teammate pickup, defeats on different terrain, late joins and replay |
 | `pnpm test:mill-sound` | Listen from two locations, help a running job and verify the machine falls silent. Uses FFmpeg and ffprobe to index the recording and check its streams |
 | `pnpm test:latency` | Two browsers with 32–48 ms of delay each way. Check remote turns, a local stop during a 1.4 s stall and agreement after traffic resumes |
@@ -410,7 +417,7 @@ The full campaign scripts use the browser workers and a private relay. In the fo
 
 ### Test results and recordings
 
-Browser checks save screenshots and reports under `.work/evidence/<suite>/`. This directory is ignored by Git. To keep multiple runs, give each one its own directory, for example `EVIDENCE_DIR=.work/second/yard pnpm test:browser`. The [reference results](../evidence/README.md) explain which files to compare and how to update them. Run `pnpm verify:evidence` to validate the checked-in baselines and documentation links offline.
+Browser checks save screenshots and reports under `.work/evidence/<suite>/`. This directory is ignored by Git. To keep multiple runs, give each one its own directory, for example `EVIDENCE_DIR=.work/second/yard pnpm test:browser`. The [reference results](../evidence/README.md) explain which files to compare and how to update them. Run `pnpm verify:evidence` to check the saved results and documentation links offline. The [graphics guide](graphics.md#reproducing-the-comparison) identifies the recorded model versions and gives a separate link check.
 
 Build the game first. For recording and editing, install FFmpeg and ffprobe with libx264 and AAC support. Each row starts with a new capture and writes its finished files to `.work/evidence/review/`.
 
