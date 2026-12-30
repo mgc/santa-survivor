@@ -1,5 +1,7 @@
 # Gameplay references and test baselines
 
+[Winter performance](winter/index.html) compares the original game, the winter effects and the optimized build. Open it locally to inspect individual frames on High and software Low. See the [raw timings](winter/samples.zip) and the [routes and reproduction steps](../docs/winter-storm.md#profiling).
+
 [Graphics lab comparison](graphics/index.html) · [Rendering notes and measurements](../docs/graphics.md) · [Replay data](graphics/samples.zip)
 
 Open `graphics/index.html` locally to use the slider and frame plots. Keep the directory together. The captures and timings compare two historical production builds.

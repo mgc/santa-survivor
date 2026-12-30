@@ -227,7 +227,7 @@ These are storage estimates for individual resources. The two shadow rows are al
 
 The packaged [model checks](../evidence/graphics/models.txt), [asset hashes](../evidence/graphics/assets.sha256), [rebuild log](../evidence/graphics/reproducibility.txt) and [release manifest](../evidence/graphics/release.json) describe a recorded build. All 91 asset hashes match `85bf99c`. The cabin, cast, kit, landmarks, mill and shore models have changed since then.
 
-`pnpm verify:evidence` checks the saved measurements and documentation links offline. It also compares the current assets with those hashes, so a model change can fail that check even when the links pass. To run only the link check, use `node --test --test-name-pattern="local documentation links" tests/evidence.mjs`. For the full checks, install dependencies and Playwright Chromium and run the following from the repository root.
+`pnpm verify:evidence` checks the saved measurements and documentation links offline. It checks each archive against its own production and diagnostic builds, then compares the current assets with the [winter rebuild](winter-storm.md#reproduce-the-checks). To run only the link check, use `node --test --test-name-pattern="local documentation links" tests/evidence.mjs`. For the full checks, install dependencies and Playwright Chromium and run the following from the repository root.
 
 ```sh
 pnpm verify:evidence

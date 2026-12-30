@@ -183,32 +183,47 @@ test('reference screenshots decode at playable resolutions', async () => {
   }
 })
 
-test('the graphics assets match both independently rebuilt releases', () => {
-  const current = (name) => readFileSync(join('evidence/graphics', name), 'utf8')
-  const release = JSON.parse(current('release.json'))
+// The earlier gallery and the winter study each have their own archived
+// production and diagnostic builds. Only the latter uses today's public art.
+function releaseAssets(study) {
+  const read = (name) => readFileSync(join(root, study, name), 'utf8')
+  const release = JSON.parse(read('release.json'))
   const delivered = new Map(release.manifest.map((f) => [f.path, f.sha256]))
   assert(release.check)
   assert.equal(delivered.size, release.files)
-  const hashes = current('assets.sha256').trim().split('\n')
-  const names = new Set()
+  const hashes = read('assets.sha256').trim().split('\n')
+  const assets = new Map()
   for (const line of hashes) {
     const [hash, name] = line.split('  ')
-    names.add(name)
-    assert.equal(createHash('sha256').update(readFileSync(name)).digest('hex'), hash, name)
+    assets.set(name, hash)
     const path = name.slice('public/'.length)
     assert.equal(delivered.get(path), hash, path)
     assert.equal(delivered.get('check/' + path), hash, path)
   }
-  assert.equal(names.size, 91)
+  assert.equal(assets.size, hashes.length)
+  assert.equal(read('models.txt').match(/0 errors 0 warnings/g)?.length, 10)
+  return assets
+}
+
+test('the graphics archives match both releases and the winter assets match the public files', () => {
+  const historical = releaseAssets('graphics')
+  const winter = releaseAssets('winter')
+  assert.equal(historical.size, 91)
+  assert.equal(winter.size, 92)
+  assert.deepEqual(new Set(winter.keys()), new Set([...historical.keys(), 'public/bark.webp']))
+  for (const [name, hash] of winter)
+    assert.equal(createHash('sha256').update(readFileSync(name)).digest('hex'), hash, name)
   const assets = globSync([
     'public/models/*.glb',
     'public/sound/*',
-    ...['paint', 'horizon', 'workshop', 'relief', 'ripples', 'needles', 'banks'].map(
+    ...['paint', 'horizon', 'workshop', 'relief', 'ripples', 'needles', 'banks', 'bark'].map(
       (name) => 'public/' + name + '.webp',
     ),
   ])
-  assert.deepEqual(new Set(assets.map((name) => name.replaceAll('\\', '/'))), names)
-  assert.equal(current('models.txt').match(/0 errors 0 warnings/g)?.length, 10)
+  assert.deepEqual(
+    new Set(assets.map((name) => name.replaceAll('\\', '/'))),
+    new Set(winter.keys()),
+  )
 })
 
 test('the 14 comparisons use aligned 1080p and 4K captures and the reported draw counts', async () => {
@@ -321,6 +336,79 @@ test('the 14 comparisons use aligned 1080p and 4K captures and the reported draw
         ),
       )
     }
+  }
+})
+
+test('the winter viewer matches the measured frames and paired differences', () => {
+  const html = readFileSync(join(root, 'winter', 'index.html'), 'utf8')
+  const block = html.match(/<script type="application\/json" id="winter-frames">([^<]+)<\/script>/)
+  assert(block)
+  const scenes = JSON.parse(block[1])
+  const runs = unzipSync(readFileSync(join(root, 'winter', 'samples.zip')))
+  const sample = (name) => JSON.parse(new TextDecoder().decode(runs[name + '.json']))
+  const pairs = [sample('optimization-1'), sample('optimization-2')]
+  const original = sample('original')
+  const hardware = sample('high')
+  const swiftShader = sample('software')
+  const earlier = sample('software-before')
+  for (const name of ['crew-high', 'crew-low', 'crew-software', 'onset-high', 'onset-low']) {
+    const route = name.split('-')[0]
+    const data = sample(name)['winter-' + route]
+    const high = name.endsWith('high')
+    assert.deepEqual([data.width, data.height], high ? [1920, 1080] : [480, 270])
+    assert.equal(data.gpu.length, name.endsWith('software') ? 0 : 300)
+    assert.equal(data.cpu.length, 300)
+    assert.equal(data.intervals.length, 300)
+    assert.equal(data.sampleLinks, 0)
+  }
+  for (const build of ['before', 'after']) {
+    const first = []
+    for (let i = 1; i <= 6; i++) {
+      const run = sample('startup/' + build + '-' + i)
+      assert(run.first >= run.snapshot && run.snapshot >= run.prepared)
+      assert.equal(run.intervals.length, 300)
+      first.push(run.first)
+    }
+    first.sort((a, b) => a - b)
+    const seconds = ((first[2] + first[3]) / 2000).toFixed(2)
+    assert(html.replace(/\s+/g, ' ').includes(seconds + ' seconds in '), build + ' startup time')
+  }
+  assert.deepEqual(
+    pairs.map((run) => run.swapped),
+    [false, true],
+  )
+  const fps = (run) => 300000 / run.intervals.reduce((sum, value) => sum + value, 0)
+  const rounded = (ms) => Number(ms.toFixed(6))
+  assert.deepEqual(
+    scenes.map((s) => s.key),
+    ['yard', 'forest', 'storm', 'drift', 'shoes', 'sled', 'fen', 'wolf'],
+  )
+  for (const { key, high, software } of scenes) {
+    const id = 'winter-' + key
+    for (const [series, data, metric] of [
+      [high, hardware[id], 'gpu'],
+      [software, swiftShader[id], 'intervals'],
+    ]) {
+      assert.equal(data.cpu.length, 300)
+      assert.equal(data.intervals.length, 300)
+      assert.equal(data[metric].length, 300)
+      assert(data[metric].every((ms) => Number.isFinite(ms) && ms > 0))
+      assert.deepEqual(series.cpu, data.cpu.map(rounded))
+      assert.deepEqual(series.values, data[metric].map(rounded))
+      assert.equal(series.fps, rounded(fps(data)))
+    }
+    assert.equal(software.earlier, rounded(fps(earlier[id])))
+    function medianChange(comparisons) {
+      const times = comparisons.flatMap(({ routes }) => {
+        const { before, after } = routes[id]
+        assert.equal(before.length, 300)
+        assert.equal(after.length, 300)
+        return after.map((ms, i) => ms - before[i])
+      })
+      return rounded(times.sort((a, b) => a - b)[times.length / 2 - 1])
+    }
+    assert.equal(high.delta, medianChange(pairs))
+    assert.equal(high.baseline, medianChange([original]))
   }
 })
 

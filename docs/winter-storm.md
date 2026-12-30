@@ -26,6 +26,7 @@ The visual reference was the [continuous trough left by a character wading throu
 - [Swept shapes](../src/snow-wake.ts) join successive poses, even between snapshots. The existing track texture holds prints, raised lips, stains and pressure. Maximum blending prevents repeated footfalls from digging through the bed. Later snow can fill old cuts.
 - In fresh banks, a rolling crest forms ahead of the elf. The walls slide inward in two delayed steps as clumps tumble down the face. The cape picks up powder along the hem. A small [CPU copy of the broad cuts](../src/packed-snow.ts) lets props settle and reduces the spray on a second pass without reading pixels back from the GPU.
 - Marks are local to each viewer. A new connection, a fresh day or a graphics quality change clears the history. Players agree on undisturbed depth, speed and hit tests even when one viewer missed a trail. Walking an old trench gives less spray and the same movement cost.
+- A fallen elf leaves a hollow from head to heels. The camera checks the view over the rim, and the hollow forms again when a viewer rejoins. The [gold objective and rescue rings](../src/snow-layer.ts) follow the actual banks and the floors of the cuts. The snow also raises aim points, pellet strikes and the flight path of a diving crow.
 
 ## Traversal
 
@@ -42,34 +43,58 @@ The changes are experimental. In a 2.8 second uphill run from the same ridge, or
 - [The forest notes](forest.md#close-trees-in-a-snowstorm) cover the [SpeedTree wind reference](https://docs.unity.com/en-us/speedtree-modeler/10/wind-games), authored branch pivots, root anchors, new bark and needle maps and matching shadow motion. The assets and wind shaders are built in this repository.
 - [Wisp Fen reeds](../src/reeds.ts) sample one 64 × 64 two-channel field. Each moving elf pushes a small group of cells sideways and ahead. Only excited cells integrate a damped spring, and the texture uploads only when the encoded displacement changes. Height weights pin the bases, the bend shortens the vertical projection, and the shadow pass follows the stalk. The design draws on [Crytek’s vertex animation](https://developer.nvidia.com/gpugems/gpugems3/part-iii-rendering/chapter-16-vegetation-procedural-animation-and-shading-crysis) and [Siegen’s work on interactive grass](https://www.cg.informatik.uni-siegen.de/en/grass-dynamics).
 - [The wolf coat](wolf-fur.md) uses tapered locks attached to the moving joints. The [shells and fins research](https://people.csail.mit.edu/ericchan/bib/pdf/p227-lengyel.pdf) informed the focus on silhouette. One extra draw per close wolf on High adds the mane, cheek, tail and shoulder hairs. The geometry simplifies at 6 m and fades out by 15 m.
-- [The roll and guard](../src/defense.ts) follow the room clock. The elf tucks, turns once along the dodge direction, plants the feet and recovers. A block draws the weapon up with both hands. On contact the arms recoil and sparks break off at the guard. The camera stays upright.
+- [The roll and guard](../src/defense.ts) follow the room clock. The elf tucks, turns once along the dodge direction, plants the feet and recovers. Teammates on the elf’s shoulders hop together over the turn. A block draws the weapon up with both hands. On contact the arms recoil and sparks break off at the guard. The camera stays upright.
 
 ## Profiling
 
+Open [Winter performance](../evidence/winter/index.html) locally to inspect any of the 300 sampled frames on each route. Select a row to change scene or switch between High and software Low.
+
+The [raw timings](../evidence/winter/samples.zip) include both orders of the optimization comparison, the original game comparison, the standalone replays and all twelve startup runs. Run `pnpm verify:evidence` to check the plots and paired differences against the recorded samples.
+
 High refines a moving 3 × 3 group of 4.5 m terrain blocks. Spacing is 7.14 cm near the elf. Moving by one block reuses six of the nine buffers. Stitched edges meet the 21.4 cm base surface. Low refines a 3 × 3 group of 9 m blocks to 21.4 cm and leaves the rest coarse. [The mesh tests](../tests/snow-grid.test.ts) check triangle area, shared edges, tile crossings, buffer reuse and switching quality.
 
-Heavy fog lets the renderer skip distant spruce batches once they fade out. A hidden draw warms the blade ribbon and loose snow, including on Low. The large shader batch starts before terrain generation so the CPU can work while the driver links the programs.
+Heavy fog lets the renderer skip distant spruce batches once they fade out. The renderer submits the shader programs together before terrain generation. The CPU builds the terrain while the driver links the programs. A hidden draw prepares the blade ribbon and loose snow on both quality settings. On High it also draws a single wolf coat into a tiny target to prepare the shared buffers.
+
+The [Low mesh pass](../src/low-graphics.ts) simplifies wood and snow separately from the flat needle sprays. Simplifying them together had left just two solid triangles in one fir. Low now retains whole sprays, skips fine bark and snow relief on evergreens and keeps 3D trunks on the five spruces with collectible cones. The hanging branches use the same shader as the firs. This removed a repeatable 100 ms pause on SwiftShader when a bough first came into view behind the wolves. The [live graphics test](../tests/winter.mjs) also switches quality twice during a shift to check that the elf’s coat and lamp textures stay bound after the switch.
 
 ### High at 1920 × 1080
 
-Chromium ran WebGL 2 through ANGLE and D3D12 on an RTX 4080 with 4× MSAA. Each route used 60 warm-up frames and 300 sampled frames with a fixed game clock. At a 60 Hz refresh rate, the 2,400 measured frame intervals ranged up to 16.8 ms. The combined CPU submission times were 1.50 ms at the median and 2.20 ms at the 95th percentile. GPU time was 3.04 ms at the median and 5.24 ms at the 95th percentile. Hardware, browser and resolution all affect these results.
+Chromium ran WebGL 2 through ANGLE and D3D12 on an RTX 4080 with 4× MSAA. Each route used 60 warm-up frames and 300 sampled frames with a fixed game clock. At a 60 Hz refresh rate, the 2,400 measured frame intervals ranged up to 16.8 ms. The combined CPU submission times were 1.50 ms at the median and 2.10 ms at the 95th percentile. GPU time was 3.12 ms at the median and 5.63 ms at the 95th percentile. All eight routes averaged 60.0 FPS. Hardware, browser and resolution all affect these results.
 
-The first two columns use the standalone build. The last two use GPU timer queries on alternating frames with matched camera poses. Each difference is the median of individual paired differences. Negative values are savings. The optimization comparison pools two runs with the browser frames swapped, against the full effects before the performance pass (`d01fdfb`). The original comparison uses one paired run against `8c8fdad`. The graphics build was `155a11e`. The later fix for the defeat screen does not enter these routes.
+The first two columns use the standalone build at `232ef76`. The last two use GPU timer queries on alternating frames with matched camera poses. Each difference is the median of individual paired differences. Negative values are savings. The optimization comparison pools two runs with the browser frames swapped, against the full effects before the performance pass (`d01fdfb`). The original comparison uses one paired run against `8c8fdad`. The original game has no accumulated snow on the ridge.
 
 | Route | GPU median, ms | GPU p95, ms | Change from optimization, ms | Change from original, ms |
 | --- | ---: | ---: | ---: | ---: |
-| Clear workshop | 2.47 | 5.52 | −0.04 | +0.29 |
-| Forest in gusts | 3.11 | 3.60 | −0.59 | +0.54 |
-| Workshop in heavy snow | 2.74 | 3.45 | −1.34 | +0.22 |
-| Deep drifts | 3.14 | 4.13 | −0.94 | +0.64 |
-| Snowshoes | 3.32 | 5.52 | −1.14 | +0.65 |
-| Sled | 4.29 | 5.36 | −0.73 | +0.46 |
-| Wisp Fen | 2.24 | 4.71 | +0.05 | −0.35 |
-| Wolves and guard | 2.95 | 3.32 | +0.16 | +0.28 |
+| Clear workshop | 3.07 | 5.68 | +0.02 | +0.08 |
+| Forest in gusts | 5.00 | 5.66 | −0.27 | +1.06 |
+| Workshop in heavy snow | 3.15 | 5.90 | −1.20 | +0.02 |
+| Deep drifts | 2.95 | 3.85 | −0.53 | +0.65 |
+| Snowshoes | 1.65 | 5.22 | −1.03 | +0.80 |
+| Sled | 2.43 | 4.35 | −1.17 | +0.50 |
+| Wisp Fen | 3.90 | 4.93 | +0.01 | +0.01 |
+| Wolves and guard | 4.85 | 5.71 | 0.00 | +0.05 |
 
-On the moving sled route the largest CPU frame in those pairs fell from 6.7 to 2.7 ms. The largest Low CPU frame during the wolf and guard route fell from 25.6 to 2.6 ms. Low still showed mixed GPU costs at the small viewport. The variation between runs is substantial, especially when the GPU changes clock speed. Treat hundredths of a millisecond as indicative.
+In heavy snow, 572 of 600 matched frames used less GPU time after optimization. The longest CPU submission fell from 6.6 to 2.6 ms on the sled route, from 6.4 to 2.4 ms on snowshoes and from 6.4 to 2.5 ms while wading. In an earlier Low comparison at `155a11e`, preparing the guard effects reduced the longest CPU submission on the wolf route from 25.6 to 2.6 ms. GPU costs varied between runs, especially when the GPU changed clock speed. Differences of a few hundredths of a millisecond are within that variation.
 
-Cold startup is separate. Six fresh practice launches per build showed a median of 5.32 seconds to the first animation callback after revealing the yard. Overlapping the shader queue with terrain generation brought that to 5.10 seconds. An earlier six-run baseline on the original game took 4.61 seconds. The first few callbacks can still pause for roughly half a second as the driver finishes queued work.
+In a separate six-player test with two rendered views and four additional peers, the main 1440 × 900 view averaged 60 FPS on the working shift and 57.6 FPS in the staged siege. Each measurement lasted ten seconds. The siege averaged eight active enemies and 54 fallen enemies in the simulation.
+
+The [six-elf stress replay](../tests/winter-routes.mjs) drives six players up a snowy ridge during a second storm. They cut six paths and encounter three wolves. The simulation runs before the timed replay, which measures one browser rendering all six elves. Preparing the first visible coat during loading removed a 33 ms hitch when the pack arrived. The gold trim on the guard and rescue prompts also uses simpler rounded borders to reduce the cost of drawing it for the first time.
+
+| Six-elf replay | Mean FPS | GPU median | GPU p95 | Longest CPU submission |
+| --- | ---: | ---: | ---: | ---: |
+| High, 1920 × 1080 | 60.0 | 2.48 ms | 3.31 ms | 4.9 ms |
+| Low, 480 × 270 | 60.0 | 0.71 ms | 1.85 ms | 3.8 ms |
+| Low, SwiftShader at 480 × 270 | 31.5 | Unavailable | Unavailable | 6.4 ms |
+
+Neither hardware run missed a 60 Hz interval. All three runs completed the measured fight without linking a new shader program.
+
+### Startup and storm onset
+
+Six fresh practice launches per build took a median of 4.69 seconds in the original game and 5.11 seconds in the winter build from navigation to the first animation callback after revealing the yard. The extra loading time includes preparing effects before the player moves. In the first 300 callbacks the longest pause was typically 550 ms in the original game and 508 ms in winter. These pauses happen just after the scene appears while the driver finishes queued work.
+
+With six Chromium views on the same GPU, the fifth and sixth views could each spend 61 seconds polling shader status at 75% loaded. [A single fence](../src/canvas.ts) gives the driver up to 2.5 seconds to catch up before the first hidden draw. The six-view [barrel test](../tests/powder.mjs) then passed three times within its original timeouts. In the last run, two views stayed at 1440 × 900 and four automatically switched to Low at 303 × 189. Each view averaged 27.0 to 27.3 FPS on the first explosion and 28.3 to 28.5 FPS on replay. The longest frame intervals were 217 ms on the first run and 133 ms on replay.
+
+A separate run starts clear and accelerates the weather clock. Preparing the simpler flake material during loading lowered CPU work on the first snow frame from 13.3 to 1.5 ms on Low. Allocating the detail buffers at 4% cover and filling them at 8% lowered the first draw of the patch from 8.2 to 6.3 ms on High and 5.6 to 3.7 ms on Low. These are single-frame observations on the same GPU. The 300-frame transition averaged 60.0 FPS on High and 59.6 on Low. Low missed two refresh intervals later in the storm, at frames 185 and 186.
 
 ### Low on software WebGL
 
@@ -77,21 +102,24 @@ SwiftShader used a fixed 480 × 270 viewport, the Low starting budget. These are
 
 | Route | Before optimization | After optimization |
 | --- | ---: | ---: |
-| Clear workshop | 40.1 | 40.1 |
-| Forest in gusts | 28.7 | 31.5 |
-| Workshop in heavy snow | 30.0 | 35.1 |
-| Deep drifts | 37.1 | 42.5 |
-| Snowshoes | 38.1 | 43.9 |
-| Sled | 42.1 | 47.1 |
-| Wisp Fen | 48.8 | 48.7 |
-| Wolves and guard | 39.2 | 39.0 |
+| Clear workshop | 40.1 | 42.7 |
+| Forest in gusts | 28.7 | 31.7 |
+| Workshop in heavy snow | 30.0 | 37.0 |
+| Deep drifts | 37.1 | 42.1 |
+| Snowshoes | 38.2 | 43.6 |
+| Sled | 42.2 | 46.8 |
+| Wisp Fen | 48.9 | 51.7 |
+| Wolves and guard | 39.3 | 42.3 |
 
 ### Reproduce the checks
+
+The [art rebuild](../evidence/winter/reproducibility.txt) reproduced 87 assets and matched five supplied PCM recordings. The [model checks](../evidence/winter/models.txt) found no warnings or errors across ten models. All 92 [asset hashes](../evidence/winter/assets.sha256) match the production and diagnostic builds of `232ef76`. A separate offline install and rebuild matched [all 246 files](../evidence/winter/release.json) on disk and over HTTP.
 
 ```sh
 pnpm build
 pnpm test
 pnpm test:winter
+GRAPHICS_LOW=1 pnpm test:winter
 pnpm test:trees
 pnpm test:wolves
 pnpm test:graphics-low
@@ -104,5 +132,14 @@ The same [eight fixed routes](../tests/winter-routes.mjs) run against production
 ```sh
 export EVIDENCE_DIR=.work/winter/profile
 pnpm profile:winter dist-game winter
+GRAPHICS_PAIR=path/to/earlier-build pnpm profile:winter dist-game pair
+GRAPHICS_PAIR=path/to/earlier-build GRAPHICS_SWAP=1 pnpm profile:winter dist-game reverse
 GRAPHICS_SOFTWARE=1 pnpm profile:winter dist-game winter-software
+GRAPHICS_ONLY=winter-onset pnpm test:forest dist-game onset
+GRAPHICS_ONLY=winter-onset GRAPHICS_LOW=1 pnpm test:forest dist-game onset-low
+GRAPHICS_ONLY=winter-crew pnpm test:forest dist-game winter-crew
+GRAPHICS_ONLY=winter-crew GRAPHICS_LOW=1 pnpm test:forest dist-game winter-crew-low
+GRAPHICS_ONLY=winter-crew GRAPHICS_SOFTWARE=1 pnpm test:forest dist-game winter-crew-software
 ```
+
+For startup, run `bash scripts/browser.sh graphics-start <original-build> dist-game` with the earlier build directory as the first argument. This opens six fresh browser profiles per build in alternating order. It records asset readiness, the first playable frame callback and the next 300 presentation intervals for each launch.
