@@ -251,7 +251,7 @@ export async function context(d, report) {
   await ready(d.crew)
   const id = red.p.id,
     deadline = red.s.deadline
-  await starter(red, wood, 3)
+  await starter(red, wood, 2)
   const bundle = red.p.hand
   assert(bundle)
   await red.page.bringToFront()
@@ -265,13 +265,13 @@ export async function context(d, report) {
   await key(red, 'x')
   await key(red, 'e')
   await shot(red, 'interrupted')
-  await starter(blue, berry, 2)
+  await starter(blue, berry, 1)
   assert.equal(red.p.x, stopped)
   await keys(red)
   await agree(
     d.crew,
     (a) =>
-      a.s.players[id].hand?.id === bundle.id && a.s.players[blue.p.id].hand?.items.length === 2,
+      a.s.players[id].hand?.id === bundle.id && a.s.players[blue.p.id].hand?.items.length === 1,
   )
   await red.page.evaluate(() => window.loss.restoreContext())
   await red.page.waitForSelector('#interrupted', { state: 'hidden', timeout: 10000 })
@@ -281,7 +281,7 @@ export async function context(d, report) {
   assert.deepEqual(red.p.hand, bundle)
   assert.equal(red.s.deadline, deadline)
   await store(red)
-  await agree(d.crew, (a) => a.s.stock.wood === 3)
+  await agree(d.crew, (a) => a.s.stock.wood === 2)
   // The reload button uses the same invite and tab session. A fast
   // reload can retain the load. After presence expiry it drops once.
   await starter(red, wood, 2)
@@ -310,7 +310,7 @@ export async function context(d, report) {
   await agree(d.crew, (a) => a.s.players[id].hand?.id === tag.id && a.s.dropped.length === 0)
   assert.deepEqual(red.p.hand, tag)
   await store(red)
-  await agree(d.crew, (a) => a.s.stock.wood === 5 && a.s.deadline === deadline)
+  await agree(d.crew, (a) => a.s.stock.wood === 4 && a.s.deadline === deadline)
   report.sameSeat =
     report.sameDeadline =
     report.noDuplicate =

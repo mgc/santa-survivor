@@ -6,7 +6,13 @@ Walk up to the Workbench during a campaign, press **E** or **Tab**, and select *
 
 In **Workshop**, adjust **Upgrade costs** to preview prices in Dream Upgrades. The dashed lines mark live prices. Select a branch to see the cost of each design.
 
-All six presets start at 100%. **Walk faster** costs 4 points and opens **Sled** at 2 points and **Snow shoes** at 18. The [first-night examples](simulation.md#first-night-mobility) show which combinations fit the bank. The percentage applies separately to each design.
+Quick Game starts at 100%. In 12 Days the defaults are 120% on Easy, 130% on Medium and 140% on Hard. The percentage applies separately to each design. Snowshoes use the dawn crew size before rounding. Changing the preview crew updates the price, branch totals and simulated purchases. Each elf still needs three sticks per pair.
+
+| Snowshoes unlock | Quick Game, all levels | Easy 12 Days | Medium 12 Days | Hard 12 Days |
+| --- | ---: | ---: | ---: | ---: |
+| Solo | 3 | 4 | 4 | 4 |
+| 2–4 elves | 4 | 5 | 5 | 6 |
+| 5–10 elves | 5 | 6 | 7 | 7 |
 
 At 140%, **Bone knife** on Weapons goes from 2 to 3 points and **Millinery** on Mobility goes from 4 to 6. The materials you need to craft a knife or hat stay the same.
 
@@ -33,7 +39,9 @@ The editing count shows who has the window open. Hover over it to see their pres
 | Wildlife and wisps | New spawns use the updated settings. Current enemies stay in place. Speed and damage apply to ongoing combat. |
 | Santa | Health and retreat update together, preserving damage already dealt. The next reinforcement check uses the new cap and schedules the following check at the new interval. |
 
-Day one uses the minimum extra count and a smaller solo target. The time reserve and small crew caps apply on the middle shifts. **Christmas Eve pace** is the maximum estimated work as a percentage of shift time. Above 100%, crews may need advance stock, early pickups or faster production. This setting leaves the clock and ingredient checks intact.
+Day one uses the scaled target as the total before the minimum increase. Solo takes half the pair target, rounded up, plus one. Keep at least two slots for solo and three for co-op. Co-op assigns one slot per elf to pine birds, up to four, and reserves at least one car and one train. The other slots split evenly between cars and trains. The yard supplies the ingredients for one car in solo or a car and a train in co-op, with one train’s worth of berries in either case. Changing the target alone does not enlarge the piles.
+
+The time reserve and small crew caps apply on the middle shifts. **Christmas Eve pace** limits the estimated work as a percentage of shift time, using Swift mill and Gift bag as the reference for new jobs. This keeps the final vote from adding work just because the crew bought a faster mill or quicker wrapping. The actual forecast uses the crew’s purchases. Existing jobs keep their remaining time. The ingredient and dusk checks still apply. Above 100%, crews may need advance stock, early pickups or help at the mill.
 
 Solo Santa uses separate health, damage and reinforcement settings. A single surviving teammate keeps the co-op rules. The [playtest report](balance-playtest.md) covers the six built-in presets.
 

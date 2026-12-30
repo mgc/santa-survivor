@@ -16,9 +16,11 @@ const total = (counts: Record<string, number>) => Object.values(counts).reduce((
 // while it runs, then wrap and stage any completed toys before leaving.
 export function* soloWork(e: Expedition) {
   const { s, a } = e.t
-  if (s.day > 1) yield* e.tool('a', 'axe')
+  yield* e.tool('a', 'axe')
   yield* e.snowshoes()
   const jobs = unmade(s)
+  // Unpaid jobs stay in the queue if we leave the mill to explore.
+  for (const job of s.mill.queue) jobs[job.kind] = Math.max(0, jobs[job.kind] - job.qty)
   assert.equal(jobs.bird, 0)
   if (jobs.robot || jobs.console || jobs.walkieTalkie) yield* e.tool('a', 'pickaxe')
   const { materials } = budget(s, [])
@@ -48,6 +50,12 @@ export function* soloWork(e: Expedition) {
         need.berry &&
         (!need.wood || s.stock.wood >= 2 || (need.wood < materials.wood && !s.stock.berry))
       const k = berry ? 'berry' : need.wood ? 'wood' : need.ore ? 'ore' : 'stick'
+      // Do not start a new logging run into the dusk pack with no
+      // partner to rescue us. Get clear of the chest and guard the yard.
+      if (s.day === 1 && s.dusk && s.difficulty !== 'easy' && k === 'wood') {
+        yield* e.go('a', { x: 5, z: 1 })
+        return
+      }
       const n = Math.min(tune.capacity, need[k])
       yield* e.gather('a', k, n, k === 'wood' && s.day > 1)
       need[k] -= n

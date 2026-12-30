@@ -70,6 +70,8 @@ test('three exact cars earn four points for any crew, and a fourth earns one in 
       // Late joiners keep the original opening order. Their number is used at the next dawn.
       for (const id of 'cdef'.slice(0, crew - 2)) t.game.join(id, s.now)
       const count = fourth === 'none' ? 3 : 4
+      // Stage the timber for this scoring test before both elves load up.
+      s.patches.wood = count * 2
       for (const id of ['a', 'b']) {
         t.by(id, wood)
         for (let i = 0; i < count; i++) t.ok(id, 'e')
@@ -678,27 +680,27 @@ test('forced day-one award, shared buy/refund, and a hand-crafted axe after an e
   assert.equal(s.tally, null)
 })
 
-test('night one needs 22 points for Snow shoes with Walk faster and 24 to add Sled', () => {
+test('a pair can unlock Walk faster and Snowshoes for eight points and add Sled for two', () => {
   for (const [crew, payout] of [
-    [2, 22],
-    [4, 23],
-    [2, 24],
+    [2, 8],
+    [4, 9],
+    [2, 10],
   ]) {
     const t = new Trial(crew)
     const { s } = t
     // The opening pays one point even with work left for tomorrow.
-    for (let i = 1; i < payout; i++) deliver(t)
+    for (let i = 1; i < payout; i++) deliver(t, s.orders.find((o) => o.done < o.qty)!.kind)
     s.made = s.parked.length
     t.bell()
     t.reveal()
     assert.equal(s.bank, payout)
     t.ok('a', 'buy', { choice: 'walk' })
     t.ok('b', 'buy', { choice: 'sled' })
-    if (payout < 24) {
+    if (payout < 10) {
       assert.match(t.send('a', 'buy', { choice: 'shoes' })!, /more point/)
       t.ok('b', 'undo', { choice: 'sled' })
       t.ok('a', 'buy', { choice: 'shoes' })
-      assert.equal(s.bank, payout - 22)
+      assert.equal(s.bank, payout - 8)
       assert.match(t.send('b', 'buy', { choice: 'sled' })!, /more point/)
     } else {
       t.ok('a', 'buy', { choice: 'shoes' })
@@ -707,7 +709,7 @@ test('night one needs 22 points for Snow shoes with Walk faster and 24 to add Sl
     t.unanimous()
     assert.equal(s.day, 2)
     assert(s.owned.includes('shoes'))
-    assert.equal(s.owned.includes('sled'), payout === 24)
+    assert.equal(s.owned.includes('sled'), payout === 10)
   }
 })
 
@@ -879,6 +881,36 @@ test('a withdrawn vote cancels the countdown and solo planning never times out',
   assert.equal(t.s.dayCrew, 1)
 })
 
+test('the last vote can buy a faster mill or a defense kit and both endings stay open', () => {
+  const kit = ['cane', 'bow', 'barricade', 'fountain'] as const
+  for (const mill of [true, false])
+    for (const clear of [true, false]) {
+      const t = new Trial(1, 73)
+      t.ok('a', 'solo')
+      const { s } = t
+      // Stage the Easy solo workshop budget before the last bell and
+      // compare the full cycle time for its eleven Christmas Eve presents.
+      for (let day = 1; day <= 3; day++) t.next()
+      for (const o of s.orders) o.done = o.qty
+      s.owned.push('pickaxe', 'mechanical', 'electronic', 'walk')
+      s.bank = 18
+      if (mill) t.next('swiftMill')
+      else t.next(...kit)
+      assert.equal(s.bank, 2)
+      assert.equal(s.day, 5)
+      const queue = 6 * cycle(s, 'car') + 4 * cycle(s, 'robot') + cycle(s, 'console')
+      assert.equal(queue, mill ? 99_750 : 133_000)
+      // Use this room's actual orders for the ending, independent of the
+      // forecast's rolls. Only the very last gift differs.
+      for (const o of s.orders) o.done = o.qty
+      const last = s.orders.find((o) => o.day === 5)!
+      last.done--
+      if (clear) deliver(t, last.kind)
+      t.next()
+      assert.equal(s.phase, clear ? 'vacation' : 'siege')
+    }
+})
+
 test('a recovered miss still earns Vacation; one short at any score launches the siege with no fifth vote', () => {
   for (const clear of [true, false]) {
     const t = new Trial(),
@@ -944,7 +976,7 @@ test('all upgrades cost their listed price regardless of purchase order or refun
     { s } = t
   t.bell()
   t.reveal()
-  assert.equal(treeCost(), 225)
+  assert.equal(treeCost(), 211)
   s.bank = treeCost()
   const sequence: Design[] = [
     'pickaxe',

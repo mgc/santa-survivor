@@ -21,15 +21,15 @@ function deplete(s: World) {
 
 test('each missing toy family adds only basics from day three, including Christmas Eve', () => {
   const goals = [
-    [26, 6, 6, 7, 26],
-    [28, 8, 8, 9, 32],
-    [28, 9, 9, 10, 32],
-    [28, 10, 10, 12, 32],
-    [28, 11, 11, 13, 32],
-    [28, 11, 12, 14, 32],
-    [28, 12, 13, 16, 32],
-    [28, 13, 14, 16, 32],
-    [28, 13, 15, 16, 32],
+    [24, 6, 6, 7, 26],
+    [27, 8, 8, 9, 32],
+    [27, 9, 9, 10, 32],
+    [27, 10, 10, 12, 32],
+    [27, 11, 11, 13, 32],
+    [27, 11, 12, 14, 32],
+    [27, 12, 13, 16, 32],
+    [27, 13, 14, 16, 32],
+    [27, 13, 15, 16, 32],
   ]
   for (let crew = 2; crew <= 10; crew++)
     for (let day = 1; day <= 5; day++)
@@ -75,15 +75,42 @@ test('each missing toy family adds only basics from day three, including Christm
         }
 })
 
+test('Christmas Eve keeps the same order when a crew chooses a mill or gift bags over gear', () => {
+  for (const days of [5, 12] as const)
+    for (const difficulty of ['easy', 'medium', 'hard'] as const)
+      for (let crew = 1; crew <= 10; crew++) {
+        const s = newWorld(0, difficulty, days)
+        s.day = days
+        s.owned.push('pickaxe', 'mechanical', 'electronic', 'walk')
+        stockYard(s, crew)
+        s.patches.wood = s.patches.berry = 0
+        s.stock.wisp = 4
+        s.orders.push(unit('train'))
+        for (const roll of [0.1, 0.5, 0.9]) {
+          const order = offer(s, () => roll, crew)
+          const baseline = budget(s, order, crew)
+          assert(baseline.ok)
+          for (const extras of [['swiftMill'], ['bag'], ['swiftMill', 'bag']] as const) {
+            const upgraded = { ...s, owned: [...s.owned, ...extras] }
+            assert.deepEqual(offer(upgraded, () => roll, crew), order)
+            const faster = budget(upgraded, order, crew)
+            assert.equal(faster.orderMs, baseline.orderMs)
+            assert(faster.workMs <= baseline.workMs)
+            if (extras.length === 2) assert.equal(faster.workMs, baseline.orderMs)
+          }
+        }
+      }
+})
+
 const toyPaths: Design[][] = [['mechanical'], ['mechanical', 'electronic']]
 test('a pair can pay for robots and then consoles by the second night', () => {
   for (const path of toyPaths) {
     const e = new Expedition(2, 301, 'balanced')
     const opening = e.day(['pickaxe'])
     const second = e.day(path)
-    assert.equal(opening.outstanding, 2)
+    assert.equal(opening.outstanding, 3)
     assert.equal(second.outstanding, 0)
-    assert.equal(opening.earnings + second.earnings, 33)
+    assert.equal(opening.earnings + second.earnings, 31)
     assert.deepEqual(second.unlocks, path)
     const due = demand(e.s.orders)
     assert.equal(
@@ -97,7 +124,7 @@ test('a pair can pay for robots and then consoles by the second night', () => {
   e.day(['pickaxe'])
   const second = e.day(['mechanical', 'electronic'])
   assert.deepEqual(second.unlocks, ['mechanical', 'electronic'])
-  assert.equal(second.bank, 28)
+  assert.equal(second.bank, 27)
   assert.equal(
     Object.values(demand(e.s.orders)).reduce((a, b) => a + b),
     8,
@@ -172,7 +199,7 @@ for (const days of [5, 12] as const)
       const e = new PreparedCrew(4, 301, 'bankWisps', 'easy', days)
       const campaign = e.campaign()
       assert.equal(campaign.outcome, 'vacation')
-      assert.equal(campaign.days[0].outstanding, 2)
+      assert.equal(campaign.days[0].outstanding, days === 5 ? 6 : 5)
       assert(campaign.days.slice(1).every((day) => day.outstanding === 0))
       assert.deepEqual(campaign.errors, ['Bell interrupted work on day 1'])
     },
@@ -184,7 +211,7 @@ test('a wooden crew catches up on day two but cannot coast through the final ord
   assert.equal(campaign.outcome, 'siege')
   assert.deepEqual(
     campaign.days.map((d) => d.outstanding),
-    [2, 0, 0, 0, 4],
+    [6, 0, 0, 0, 4],
   )
   assert.deepEqual(campaign.errors, [
     'Bell interrupted work on day 1',
@@ -192,7 +219,7 @@ test('a wooden crew catches up on day two but cannot coast through the final ord
   ])
   assert.deepEqual(
     campaign.days.map((day) => day.made),
-    [26, 13, 15, 17, 33],
+    [22, 15, 15, 17, 32],
   )
   assert(campaign.days[2].offer.includes('1 bird'))
   const timber = patches.filter((q) => q.item === 'wood' && q.tool)
@@ -213,11 +240,11 @@ test('both toy routes recover from a missed opening and reach Christmas Eve with
       }
       const result = e.day(['pickaxe', ...path, 'walk', 'swiftMill', 'bag', 'shoes'])
       if (day === 5) {
-        assert.equal(result.outstanding, path.includes('electronic') ? 5 : 4)
+        assert.equal(result.outstanding, path.includes('electronic') ? 3 : 4)
         assert.equal(e.s.phase, 'siege')
         break
       }
-      assert.equal(result.outstanding, day === 1 ? 2 : 0)
+      assert.equal(result.outstanding, day === 1 ? 6 : 0)
       assert(e.s.owned.includes('axe'))
       assert(!result.unlocks.includes('axe'))
     }

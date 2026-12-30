@@ -10,6 +10,7 @@ import { bed } from '../src/game/interior.ts'
 import { demand, progress, stage, starLit } from '../src/game/orders.ts'
 import { budget, offer, openingSize, orderGoal, workForToday } from '../src/game/planner.ts'
 import { queue } from '../src/game/machine.ts'
+import { crafts } from '../src/game/recipes.ts'
 import { builtIn, type Rules } from '../src/game/tuning.ts'
 import { Shift } from '../src/game/shift.ts'
 import { tune } from '../src/game/rules.ts'
@@ -384,7 +385,9 @@ test('only long Hard can require crafted wood, and sticks for birds are separate
   const plan = budget(s, workForToday(s, order))
   assert(plan.ok)
   assert.equal(plan.craftWood, 6)
-  assert.equal(plan.materials.stick, demand(order).bird * 2 + 4 * plan.craftWood)
+  // This order exhausts loose sticks. Saplings require a separate axe.
+  assert.equal(plan.materials.stone, crafts.axe.stone)
+  assert.equal(plan.materials.stick, demand(order).bird * 2 + 4 * plan.craftWood + crafts.axe.stick!)
   assert.equal(plan.redwoodWood, 0)
   assert.equal(s.dropped.length, 0)
   assert.equal(s.stock.wood, 0)
@@ -437,15 +440,20 @@ test('stocked sticks need no axe, but a sapling cannot supply its own axe', () =
 
 test('a learned saw alone or a lone elf cannot claim standing redwoods', () => {
   const s = outOfWood()
+  const before = offer(s, () => 0.7)
   s.owned.push('saw')
   const car = [{ kind: 'car' as const, day: 12, qty: 1, done: 0 }]
   assert.equal(budget(s, car).redwoodWood, 0)
   const withoutSaw = offer(s, () => 0.7)
+  assert.deepEqual(withoutSaw, before)
+  assert.equal(budget(s, workForToday(s, withoutSaw)).craftWood, 6)
   s.saws[1] = newSaw(1, { x: 0, z: 1, yaw: 0 })
   assert.equal(budget(s, car, 1).redwoodWood, 0)
+  // Compare the same jobs. A crafted saw can also fit an extra train.
+  assert.equal(budget(s, workForToday(s, withoutSaw)).redwoodWood, 6)
   const withSaw = offer(s, () => 0.7)
-  assert.deepEqual(withSaw, withoutSaw)
-  assert.equal(budget(s, workForToday(s, withSaw)).redwoodWood, 6)
+  assert.equal(demand(withSaw).train, demand(withoutSaw).train + 1)
+  assert.equal(budget(s, workForToday(s, withSaw)).redwoodWood, 8)
   const cut = budget(s, car, 2)
   assert(cut.ok)
   assert.equal(cut.redwoodWood, 2)

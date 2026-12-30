@@ -149,7 +149,7 @@ test('a private crew starts with all connected votes and refuses an eleventh elf
   assert.equal(g.s.deadline, 123 + 300_000)
   const pair = new Trial()
   assert.equal(pair.s.phase, 'working')
-  assert.equal(pair.s.orders[0].qty, 24)
+  assert.equal(pair.s.orders[0].qty, 11)
 })
 
 test('every working date gives four full minutes of daylight, one minute of dusk and one bell', () => {
@@ -184,7 +184,7 @@ test('a complete first toy uses two shared loads, wrapping, drop recovery and on
   t.by('b', wood, 0.48)
   t.ok('a', 'e')
   t.ok('b', 'e')
-  assert.equal(s.patches.wood, 48)
+  assert.equal(s.patches.wood, 2)
   for (const id of t.ids) {
     t.by(id, chest)
     t.ok(id, 'e')
@@ -256,7 +256,7 @@ test('Space hops with the item wherever E has a target, without using it', () =>
   t.step(6)
   assert(a.y > 0)
   assert.equal(a.hand, null)
-  assert.equal(s.patches.wood, 50)
+  assert.equal(s.patches.wood, 4)
   t.step(30)
   assert.equal(a.y, 0)
   a.hand = { kind: 'car', id: 21 }
@@ -438,6 +438,8 @@ test('stale, malformed, oversized and repeated packets cannot move twice or bypa
   t.advance(500)
   t.step(2)
   assert.equal(a.vx, 0)
+  // Leave one spare log so the fifth pickup tests capacity, not an empty pile.
+  s.patches.wood = tune.capacity + 1
   t.by('a', wood)
   const key = { round: s.round, seq: 4, key: 'e', yaw: 0 } as const
   for (const attack of [
@@ -457,11 +459,11 @@ test('stale, malformed, oversized and repeated packets cannot move twice or bypa
   game.press('a', key, s.now)
   game.press('a', { ...key, seq: 5 }, s.now + 30)
   game.press('a', key, s.now + 160)
-  assert.equal(s.patches.wood, 49)
+  assert.equal(s.patches.wood, tune.capacity)
   t.sequence = 6
   for (let n = 1; n < tune.capacity; n++) t.ok('a', 'e')
   assert.match(t.send('a', 'e', {}, 0, 150)!, /full/)
-  assert.equal(s.patches.wood, 46)
+  assert.equal(s.patches.wood, 1)
   assert.deepEqual(hand(a), {
     kind: 'bundle',
     items: ['wood', 'wood', 'wood', 'wood'],

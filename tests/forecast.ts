@@ -126,7 +126,7 @@ export function stressOrders(
             (!plan.ok ||
               day === 1 ||
               (day === calendar
-                ? plan.workMs <= (shiftDuration(calendar) * rulesFor(s).finalPace) / 100
+                ? plan.orderMs <= (shiftDuration(calendar) * rulesFor(s).finalPace) / 100
                 : plan.totalMs <= shiftDuration(calendar))) &&
               plan.duskMs <= duskDuration(calendar),
             message(),

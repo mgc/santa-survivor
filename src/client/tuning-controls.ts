@@ -72,7 +72,7 @@ const groups = {
     [
       'Order size',
       ['goalPercent', 'minExtraToys', 'crewExponent'],
-      'Day 1 uses only the minimum increase and a smaller solo order. Later shifts use the larger of the percentage or minimum increase.',
+      'Day 1 adds the minimum to the crew target. Solo starts at half the pair target rounded up, plus one. Later shifts use the larger of the percentage or minimum increase.',
     ],
     [
       'Shift clock',
@@ -92,7 +92,7 @@ const groups = {
     [
       'Planner time budget',
       ['marginSeconds', 'reserveSeconds', 'reserveCap', 'finalPace'],
-      'Reserve time on middle days only. Christmas Eve uses the selected pace. Above 100% assumes faster work or mill help.',
+      'Reserve time on middle days only. Christmas Eve assumes Swift mill and Gift bag when sizing the order.',
     ],
   ],
   mix: [

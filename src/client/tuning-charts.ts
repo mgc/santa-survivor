@@ -174,20 +174,21 @@ function toys(chart: Chart) {
 
 function upgrades(chart: Chart) {
   const { preview, rules, live, branch } = chart
-  const costs = (r: Rules) => treeCost(r.upgradeCostPercent)
+  const { crew } = chart.scenario
+  const costs = (r: Rules) => treeCost(r.upgradeCostPercent, crew)
   const byBranch = (name: Family) =>
     designIds.filter((k) => designs[k].family === name && designs[k].price)
   const data: Bar[] = branches.map((name) => {
     const ids = byBranch(name)
-    const total = sum(ids.map((k) => upgradePrice(k, rules.upgradeCostPercent)))
+    const total = sum(ids.map((k) => upgradePrice(k, rules.upgradeCostPercent, crew)))
     const paid = sum(
       ids
         .filter((k) => preview.shifts.some((d) => d.upgrades.includes(k)))
-        .map((k) => upgradePrice(k, rules.upgradeCostPercent)),
+        .map((k) => upgradePrice(k, rules.upgradeCostPercent, crew)),
     )
     return {
       label: name,
-      live: sum(ids.map((k) => upgradePrice(k, live.upgradeCostPercent))),
+      live: sum(ids.map((k) => upgradePrice(k, live.upgradeCostPercent, crew))),
       hint: `${name} · ${paid} of ${total} points spent`,
       values: [
         ['car', paid],
@@ -206,7 +207,7 @@ function upgrades(chart: Chart) {
       .map((id) => {
         const name = designs[id].name
         const night = preview.shifts.find((d) => d.upgrades.includes(id))?.day
-        const price = upgradePrice(id, rules.upgradeCostPercent)
+        const price = upgradePrice(id, rules.upgradeCostPercent, crew)
         const label = `${name} · ${price} ${price === 1 ? 'point' : 'points'}${night ? ' · Chosen night ' + night : ''}`
         return `<span title="${label}" aria-label="${label}">${icon(id)} ${price}${night ? ' ✓' : ''}</span>`
       })
@@ -363,7 +364,7 @@ export function simulation(
       .map((k) => {
         const a = live.purchases[k],
           b = draft.purchases[k]
-        const cost = (r: Rules) => String(upgradePrice(k, r.upgradeCostPercent))
+        const cost = (r: Rules) => String(upgradePrice(k, r.upgradeCostPercent, scenario.crew))
         return `<div class="t-purchase" data-purchase="${k}">
         <span>${icon(k)} ${designs[k].name}</span>
         <span>${compared(cost(liveRules), cost(rules))}</span>

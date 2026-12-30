@@ -16,8 +16,8 @@ const targets = {
   12: [19, 4, 5, 6, 5, 6, 6, 5, 6, 7, 6, 21],
 }
 const limits = {
-  5: [26, 16, 16, 16, 32],
-  12: [20, 7, 7, 8, 7, 8, 9, 8, 9, 10, 9, 32],
+  5: [27, 16, 16, 16, 32],
+  12: [21, 7, 7, 8, 7, 8, 9, 8, 9, 10, 9, 32],
 }
 
 export const toyFields = {
@@ -78,7 +78,7 @@ function base(difficulty: Difficulty, days: CampaignDays) {
     shiftSeconds: long ? 240 : tune.duration / 1000,
     duskSeconds: long ? 30 : tune.duskStart / 1000,
     upgradeCostPercent: long ? { easy: 120, medium: 130, hard: 140 }[difficulty] : 100,
-    finalPace: { easy: long ? 102 : 110, medium: 112, hard: 135 }[difficulty],
+    finalPace: { easy: long ? 102 : 110, medium: 113, hard: 135 }[difficulty],
     crewExponent: 58,
     pairCap: long ? 10 : 0,
     trioCap: long ? 13 : 0,

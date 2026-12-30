@@ -45,10 +45,10 @@ export async function start(d, report) {
   const [red, blue] = d.crew
   const both = (test, ms, why) => agree(d.crew, test, ms, why)
   await shot(red, 'day-one')
-  await Promise.all([starter(red, wood, 4), starter(blue, berry, 3)])
+  await Promise.all([starter(red, wood, 4), starter(blue, berry, 1)])
   console.log('gathered wood and berries')
   await Promise.all([unload(red, chest.x - 0.43), unload(blue, chest.x + 0.63)])
-  await both((a) => a.s.stock.wood === 4 && a.s.stock.berry === 3, 2000, 'unload both views')
+  await both((a) => a.s.stock.wood === 4 && a.s.stock.berry === 1, 2000, 'unload both views')
   console.log('pooled')
   await Promise.all([route(red, [0.5, -1.86], [mill.x, -1.95]), go(blue, 1.3, 0.7)])
   await station(red, 'mill')

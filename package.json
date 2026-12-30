@@ -72,6 +72,8 @@
     "test:balance:opening": "node tests/opening.ts",
     "test:balance:armed": "node tests/armed.ts",
     "test:balance:skilled": "node tests/skilled.ts",
+    "test:balance:plans": "node tests/crew-plans.ts",
+    "test:balance:report": "node tests/season.ts report",
     "test:balance:12": "node tests/season.ts 12",
     "test:balance:gates": "node tests/gate-balance.ts",
     "test:relay": "bash scripts/browser.sh relay",

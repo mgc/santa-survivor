@@ -4,7 +4,9 @@
 
 One wheel-less carronade sits uphill of the pond on the west side of the eastern trail, near the bend toward Timber Run. Keep its final position at the bell, through the night, and into the siege. Start a new campaign with it back at the fen. Three hemp loops along each red oak side are distinct handholds. The forward rim, iron ring over the breech and white winter star come from concept B.
 
-A free-handed elf presses E beside a loop and sees that side tip up. A second elf at any other free loop has one second to join. Otherwise the timber settles back with a thud and a two-elf hint. Once up, anyone can join in stride. E releases one grip. X sets the load down for everyone. A lost grip releases the rest if they cannot support the weight.
+A solo elf can fire the cannon where it stands. Eating a **Bearrito** also lets one elf lift it alone and move it at 0.2 metres per second until the 60-second boost runs out.
+
+For a team lift, a free-handed elf presses E beside a loop and sees that side tip up. A second elf at any other free loop has one second to join. Otherwise the timber settles back with a thud and a two-elf hint. Once up, anyone can join in stride. E releases one grip. X sets the load down for everyone. A lost grip releases the rest if they cannot support the weight.
 
 The camera pulls up to show the group and turns toward the muzzle once on pickup. It rises a little further when looking across the iron so you can see your partner. From then on, only movement pulls the load. Turn toward the target by carrying the cannon in that direction. Lower it to preserve the current heading.
 

@@ -10,11 +10,12 @@ import { forecast } from '../src/game/forecast.ts'
 import { emptyStock, ingredientIds, productIds, type Stock } from '../src/game/items.ts'
 import { workTime } from '../src/game/machine.ts'
 import { settle, stage } from '../src/game/orders.ts'
+import { stockYard } from '../src/game/planner.ts'
 import { crafts, meals, recipes, type Cost } from '../src/game/recipes.ts'
 import { tune } from '../src/game/rules.ts'
 import { builtIn, preset, reinforcements } from '../src/game/tuning.ts'
 import { newWorld } from '../src/game/world.ts'
-import { patches } from '../src/game/yard.ts'
+import { patches, smallTrees } from '../src/game/yard.ts'
 import { Trial } from './simulation.ts'
 
 function add(total: Stock, cost: Cost, copies = 1) {
@@ -22,10 +23,12 @@ function add(total: Stock, cost: Cost, copies = 1) {
 }
 
 function valley(crew: number) {
+  const s = newWorld()
+  stockYard(s, crew)
   const supply = emptyStock()
   for (const p of patches) {
     if (p.starter || p.tool === 'saw' || (p.high && (p.high > 1 || crew === 1))) continue
-    supply[p.item] += p.capacity
+    supply[p.item] += s.patches[p.id]
   }
   return supply
 }
@@ -54,12 +57,29 @@ for (const days of campaignDays)
       const paid = { ...f.used }
       add(paid, last.materials, -1)
       // Only the wood and berries actually spent on day one survive expiry.
-      for (const k of ['wood', 'berry'] as const) available[k] += f.shifts[0].materials[k]
+      for (const k of ['wood', 'berry'] as const)
+        available[k] = Math.min(f.supply[k], available[k] + f.shifts[0].materials[k])
       const final = emptyStock()
       for (const k of productIds) add(final, recipes[k].inputs, last.toys[k])
       const cycles = productIds.reduce((sum, k) => sum + recipes[k].duration * last.toys[k], 0)
       assert.equal(last.millMs, cycles * 0.75)
       add(paid, final)
+      // A long Hard crew can use the same axe on saplings. Charge four
+      // sticks per missing log and count only the trees needed. The
+      // starting axe must be affordable before any tree can be touched.
+      assert(f.shifts[0].materials.stone >= crafts.axe.stone!)
+      if (days === 12) {
+        const logs = Math.max(0, paid.wood - available.wood)
+        add(paid, crafts.wood, logs)
+        paid.wood -= logs
+        let trees = 0
+        for (const p of smallTrees.values()) {
+          if (paid.stick <= available.stick) break
+          available.stick += p.capacity
+          trees++
+        }
+        assert(logs <= 8 && trees <= 10)
+      }
       assert(final.wisp <= eve.bankedWisps + Number(days === 5))
       available.wisp = f.supply.wisp
 
@@ -98,34 +118,39 @@ for (const days of campaignDays)
       s.owned.push(design)
     }
     for (s.day = 1; s.day < days; s.day++) {
-      const qty = days === 5 ? (s.day === 1 ? 16 : 12) : s.day === 1 ? 12 : 6
-      s.orders = [{ kind: 'car', day: s.day, qty, done: 0 }]
+      const qty = s.day === 1 ? 8 : days === 12 ? 6 : s.day === 2 ? 14 : 13
+      const trains = s.day === 1 ? 4 : 0
+      s.orders = [{ kind: 'car', day: s.day, qty: qty - trains, done: 0 }]
+      if (trains) s.orders.push({ kind: 'train', day: s.day, qty: trains, done: 0 })
       s.parked = []
       s.made = qty
       for (let i = 0; i < qty; i++)
         assert(
           stage(s, {
             id: ++s.serial,
-            kind: 'car',
-            wrap: s.day === 1 ? 'basic' : 'bag',
+            kind: i < trains ? 'train' : 'car',
+            wrap: s.day <= 2 ? 'basic' : 'bag',
             ...(s.day > 1 && { bow: true }),
           }),
         )
       settle(s)
-      if (s.day === 1) {
-        buy('ribbon')
+      if (s.day === 1) buy('ribbon')
+      if (s.day === 2) {
         buy('bag')
+        buy('walk')
       }
-      if (s.day === 2) buy('walk')
-      add(materials, recipes.car.inputs, qty)
+      add(materials, recipes.car.inputs, qty - trains)
+      add(materials, recipes.train.inputs, trains)
     }
     for (const d of kit) buy(d)
     for (const k of ['axe', 'pickaxe', 'bow', 'fountain'] as const) add(materials, crafts[k])
     for (const k of ['shotgun', 'barricade', 'turret', 'grenade', 'grenade'] as const)
       add(materials, crafts[k], 10)
     add(materials, meals.handJam.cost, 10)
-    // A bow can knock down the four fountain cones even for solo.
-    const supply = valley(2)
+    // Even the smallest starting piles can fund ten kits in total.
+    // The shared bow lets a solo elf shoot down the four fountain cones.
+    const supply = valley(1)
+    supply.cone = valley(2).cone
     supply.wisp = days * 3
     for (const k of ingredientIds) assert(materials[k] <= supply[k], k)
   })

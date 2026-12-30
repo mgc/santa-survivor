@@ -205,7 +205,7 @@ export const designs: Record<Design, Plan> = {
   shoes: bench(
     'Mobility',
     'shoes',
-    18,
+    4,
     `Pick up with E. +${tune.snowGain * 100}% speed on snow. Float over drifts, grip solid ice and halve the risk of breaking thin ice.`,
     'walk',
   ),
@@ -232,8 +232,11 @@ export function hasBench(s: World) {
 export function known(s: World, d: Design) {
   return s.owned.includes(d) || Object.hasOwn(s.chosen, d)
 }
-export function upgradePrice(d: Design, percent: number) {
-  const base = designs[d].price
+export function upgradePrice(d: Design, percent: number, crew = 2) {
+  // A shared pattern, then three sticks per wearer. Use the dawn roster
+  // so reconnecting or joining during the vote cannot change the quote.
+  const size = d !== 'shoes' ? 0 : crew === 1 ? -1 : crew >= 5 ? 1 : 0
+  const base = designs[d].price + size
   return base ? Math.max(1, Math.round((base * percent) / 100)) : 0
 }
 
@@ -241,11 +244,11 @@ export function priceFor(s: World, d: Design) {
   // A late price change can affect new purchases, never the refund for
   // a design already chosen. Legacy votes always paid the base price.
   if (s.chosen[d]) return s.chosenPrices[d] ?? designs[d].price
-  return upgradePrice(d, rulesFor(s).upgradeCostPercent)
+  return upgradePrice(d, rulesFor(s).upgradeCostPercent, s.dayCrew)
 }
 
-export function treeCost(percent = 100) {
-  return designIds.reduce((sum, id) => sum + upgradePrice(id, percent), 0)
+export function treeCost(percent = 100, crew = 2) {
+  return designIds.reduce((sum, id) => sum + upgradePrice(id, percent, crew), 0)
 }
 export function buyBlock(s: World, d: Design) {
   if (s.owned.includes(d)) return 'Already owned'

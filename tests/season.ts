@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict'
-import { mkdir, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { isMainThread, parentPort, Worker, workerData } from 'node:worker_threads'
 import { campaignDays, type CampaignDays } from '../src/game/campaign.ts'
 import { difficulties, type Difficulty } from '../src/game/difficulty.ts'
-import { forecast, type Scenario } from '../src/game/forecast.ts'
+import { forecast, upgradePlan, type Scenario } from '../src/game/forecast.ts'
+import { productIds } from '../src/game/items.ts'
 import { fight } from '../src/game/scripted-fight.ts'
 import { builtIn, preset } from '../src/game/tuning.ts'
 import { Trial } from './simulation.ts'
@@ -13,7 +14,10 @@ const samples = Number(process.env.SAMPLES ?? 108)
 const offset = Number(process.env.OFFSET ?? 0)
 assert(Number.isSafeInteger(samples) && samples > 0)
 assert(Number.isSafeInteger(offset) && offset >= 0)
-const calendars = campaignDays.filter((d) => !process.argv[2] || String(d) === process.argv[2])
+const report = process.argv[2] === 'report'
+const calendars = campaignDays.filter(
+  (d) => report || !process.argv[2] || String(d) === process.argv[2],
+)
 assert(calendars.length, 'Pass 5, 12 or no calendar to run both')
 const modes = difficulties.filter((d) => !process.env.DIFFICULTY || d === process.env.DIFFICULTY)
 assert(modes.length, 'Unknown difficulty')
@@ -57,22 +61,60 @@ function season(crew: number, difficulty: Difficulty, days: CampaignDays, i: num
   const result = fight(t, 2700, 0, () => cadence + Math.floor(3 * roll()) - 1)
   return { ...production, cadence, ...result }
 }
-function summarize(key: string, crew: number, rows: ReturnType<typeof season>[]) {
+type Season = ReturnType<typeof season>
+
+// Reprice the final vote with the same history and random draws. Set aside
+// points from the first mill or bag choice onward. A pilot could put them
+// into defenses instead. Only compare deliveries here, never award a fight.
+function compareVotes(rows: Season[]) {
+  let compared = 0,
+    changedMix = 0,
+    onlyWith = 0,
+    onlyWithout = 0
+  for (const row of rows) {
+    const rules = builtIn[preset(row.difficulty, row.days)]
+    const run = forecast(row, rules, row.seed, true)
+    const last = run.shifts.at(-1)!
+    assert.equal(run.shifts[0].outstanding, row.opening)
+    assert.equal(last.outstanding, row.outstanding)
+    assert.equal(row.outcome === 'vacation', !last.outstanding)
+    assert.equal(run.score, row.score)
+    assert.deepEqual(
+      run.shifts.flatMap((d) => d.upgrades),
+      row.upgrades,
+    )
+    const choice = run.shifts.at(-2)!.upgrades.find((k) => k === 'swiftMill' || k === 'bag')
+    if (!choice) continue
+    const plan = upgradePlan(row, rules)
+    const other = forecast(row, rules, row.seed, true, plan.slice(0, plan.indexOf(choice)))
+    assert.deepEqual(other.shifts.slice(0, -2), run.shifts.slice(0, -2))
+    const alt = other.shifts.at(-1)!
+    assert.deepEqual(alt.carry, last.carry)
+    compared++
+    if (productIds.some((k) => alt.toys[k] !== last.toys[k])) changedMix++
+    if (!last.outstanding && alt.outstanding) onlyWith++
+    if (last.outstanding && !alt.outstanding) onlyWithout++
+  }
+  return { compared, changedMix, onlyWith, onlyWithout }
+}
+
+function summarize(key: string, crew: number, rows: Season[]) {
   const count = (outcome: string) => rows.filter((row) => row.outcome === outcome).length
   const vacation = count('vacation'),
     freedom = count('freedom'),
     defeat = count('defeat'),
     unresolved = count('siege')
-  assert.equal(vacation + freedom + defeat + unresolved, samples)
+  assert.equal(vacation + freedom + defeat + unresolved, rows.length)
   return {
     key,
     crew,
-    samples,
+    samples: rows.length,
     dayOne: rows.filter((row) => !row.opening).length,
     vacation,
     freedom,
     defeat,
     unresolved,
+    ...(report && compareVotes(rows)),
   }
 }
 
@@ -99,17 +141,45 @@ if (isMainThread) {
   assert.equal(summary.length, modes.length * calendars.length * 10)
   summary.sort((a, b) => a.key.localeCompare(b.key) || a.crew - b.crew)
   console.table(summary)
+  if (report) {
+    const csv = [
+      'Difficulty,Days,Players,Seasons,Day one clear,Vacation,Beat Santa,Defeat,Still fighting at 45 min,Final votes compared,Mix changed,Vacation only with purchase,Vacation only without purchase',
+      ...summary.map((r) =>
+        [
+          ...r.key.split('-'),
+          r.crew,
+          r.samples,
+          r.dayOne,
+          r.vacation,
+          r.freedom,
+          r.defeat,
+          r.unresolved,
+          r.compared,
+          r.changedMix,
+          r.onlyWith,
+          r.onlyWithout,
+        ].join(','),
+      ),
+    ]
+    await writeFile(join(directory, 'outcomes.csv'), csv.join('\r\n') + '\r\n')
+  }
   const filename = ['summary', ...modes, ...calendars].join('-') + '.json'
   await writeFile(join(directory, filename), JSON.stringify(summary, null, 2) + '\n')
 } else {
   const crew = Number(workerData)
   for (const difficulty of modes)
     for (const days of calendars) {
-      const rows = Array.from({ length: samples }, (_, i) =>
-        season(crew, difficulty, days, offset + i),
-      )
       const key = preset(difficulty, days)
-      await writeFile(join(directory, key + '-' + crew + '.json'), JSON.stringify(rows) + '\n')
+      const file = join(directory, key + '-' + crew + '.json')
+      const rows: Season[] = report
+        ? JSON.parse(await readFile(file, 'utf8'))
+        : Array.from({ length: samples }, (_, i) => season(crew, difficulty, days, offset + i))
+      assert(
+        rows.length &&
+          rows.every((r) => r.crew === crew && r.days === days && r.difficulty === difficulty),
+      )
+      assert.equal(new Set(rows.map((r) => r.seed)).size, rows.length)
+      if (!report) await writeFile(file, JSON.stringify(rows) + '\n')
       parentPort!.postMessage(summarize(key, crew, rows))
     }
 }
