@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { duskDuration } from './game/campaign.ts'
+import { squall } from './game/snowpack.ts'
 import type { World } from './game/world.ts'
 import type { Elf } from './game/player.ts'
 import { cabin, deck } from './game/yard.ts'
@@ -136,7 +137,7 @@ const skyShader = `
 // Particle diameter scales with the drawing buffer. The projected fall
 // velocity gives each flake a short, camera-relative exposure streak.
 function snowflakes(scene: T.Scene, renderer: T.WebGLRenderer, m: Models) {
-  const n = 4800,
+  const n = 14200,
     rng = random(371)
   const seeds = new Float32Array(n * 3)
   for (let i = 0; i < seeds.length; i++) seeds[i] = rng()
@@ -148,6 +149,7 @@ function snowflakes(scene: T.Scene, renderer: T.WebGLRenderer, m: Models) {
       uniforms: {
         time: { value: 0 },
         gust: { value: 0 },
+        travel: { value: 0 },
         resolution: { value: 1 },
         daylight: m.daylight,
         lamps: m.lamps,
@@ -164,7 +166,7 @@ function snowflakes(scene: T.Scene, renderer: T.WebGLRenderer, m: Models) {
         lampShader +
         trailShader +
         `
-      uniform float time,gust,resolution,daylight;
+      uniform float time,gust,travel,resolution,daylight;
       uniform vec3 flashPosition,flashEnergy;
       uniform highp sampler2DShadow sunMap;
       uniform mat4 sunView;
@@ -175,8 +177,9 @@ function snowflakes(scene: T.Scene, renderer: T.WebGLRenderer, m: Models) {
         vec3 s=position;
         float weight=.6+.4*position.y;
         float a=2.*time+position.z*50., b=.82*time+position.x*87.;
-        vec2 velocity=vec2(.03+.132*gust,-.083-.066*gust)*weight;
-        s.xy+=time*velocity;
+        vec3 calm=vec3(.03,-.083,.005), wind=vec3(.157,-.051,.025);
+        vec3 velocity=(calm+wind*gust)*weight;
+        s+=(time*calm+travel*wind)*weight;
         s.x+=.02*sin(a);
         s.z+=.025*cos(b);
         vec3 p=(fract(s-cameraPosition/area)-.5)*area;
@@ -192,16 +195,19 @@ function snowflakes(scene: T.Scene, renderer: T.WebGLRenderer, m: Models) {
         }
         gl_Position=projectionMatrix*vec4(eye,1.);
         // The velocity includes the derivative of the lateral flutter.
-        vec3 motion=mat3(viewMatrix)*(area*vec3(velocity.x+.04*cos(a),velocity.y,-.0205*sin(b)));
+        vec3 motion=mat3(viewMatrix)*(area*(velocity+vec3(.04*cos(a),0.,-.0205*sin(b))));
         vec2 flow=(motion.xy-motion.z*eye.xy/eye.z)*vec2(1.,-1.);
         float flake=fract(position.x*137.6+position.z*41.7);
         float blur=1.-smoothstep(.7,3.,d);
-        float diameter=.022+.038*flake*flake+.018*blur;
-        float exposure=length(flow)*.009;
+        float diameter=.022+.038*flake*flake+.018*blur+.011*gust;
+        float exposure=length(flow)*(.009+.0025*gust);
         float scale=diameter+exposure;
         streak=vec3(normalize(flow+vec2(.0001,0.)),.5*exposure/scale);
         gl_PointSize=resolution*clamp(scale*1080./d,1.4,28.);
         float alpha=smoothstep(.67,2.32,d)*(1.-smoothstep(11.,17.,d));
+        #ifdef LIGHT_SNOW
+        tint=vec4(mix(vec3(.62,.71,.89),vec3(.98,1.,1.),daylight),alpha*.84);
+        #else
         vec3 coord=(sunView*vec4(world,1.)).xyz;
         float sunlight=texture(sunMap,coord);
         vec3 sky=mix(vec3(.49,.636,.904),vec3(.887,.944,1.),daylight);
@@ -219,6 +225,7 @@ function snowflakes(scene: T.Scene, renderer: T.WebGLRenderer, m: Models) {
         float falloff=max(0.,1.-dd/64.);
         color+=flashEnergy*(falloff*falloff/(5.3+dd));
         tint=vec4(color,alpha*(.514+.376*flake)*(1.-.56*blur));
+        #endif
       }`,
       fragmentShader: `
       varying vec4 tint;
@@ -232,15 +239,36 @@ function snowflakes(scene: T.Scene, renderer: T.WebGLRenderer, m: Models) {
     }),
   )
   veil.frustumCulled = false
-  // The Low warm-up has no sun shadow texture for the snow sampler.
+  // Low draws a sparser flurry through the same points, without lamps or
+  // shadow texture. A disabled shadow pass has no depth image to sample.
+  const lit = veil.material
+  const simple = new T.ShaderMaterial({
+    defines: { LIGHT_SNOW: 1 },
+    uniforms: lit.uniforms,
+    vertexShader: lit.vertexShader,
+    fragmentShader: lit.fragmentShader,
+    transparent: true,
+    depthWrite: false,
+  })
   veil.visible = false
   scene.add(veil)
-  return (time: number, storm: boolean, active: boolean) => {
+  let previous = 0
+  return (time: number, intensity: number, active: boolean) => {
+    // Integrate the changing wind speed. Multiplying the absolute room
+    // clock by the current gust would fling the whole field between frames.
+    const dt = T.MathUtils.clamp(time - previous, 0, 0.25)
+    previous = time
+    const gust = intensity * (0.91 + 0.13 * Math.sin(time * 1.21) + 0.055 * Math.sin(time * 2.64))
+    const uniforms = lit.uniforms
+    uniforms.travel.value += gust * dt
     veil.visible = active
-    g.setDrawRange(0, storm ? n : 1780)
-    veil.material.uniforms.time.value = time
-    veil.material.uniforms.gust.value = Number(storm)
-    veil.material.uniforms.resolution.value = renderer.domElement.height / 1080
+    if (!active) return
+    veil.material = m.low ? simple : lit
+    const count = m.low ? 680 + 2950 * intensity : 1780 + (n - 1780) * intensity
+    g.setDrawRange(0, Math.round(count))
+    uniforms.time.value = time
+    uniforms.gust.value = gust
+    uniforms.resolution.value = renderer.domElement.height / 1080
   }
 }
 export function lighting(s: T.Scene, renderer: T.WebGLRenderer, m: Models) {
@@ -339,7 +367,8 @@ export function lighting(s: T.Scene, renderer: T.WebGLRenderer, m: Models) {
     const storm = world.weather === 'storm',
       fog = world.weather === 'fog',
       snow = world.weather === 'snow'
-    const cloud = storm ? 0.89 : fog ? 0.76 : snow ? 0.28 : 0
+    const intensity = squall(world, now)
+    const cloud = storm ? 0.36 + 0.61 * intensity : fog ? 0.76 : snow ? 0.28 : 0
     const dusk = 4 * n * (1 - n)
     halo.position.copy(camera.position).addScaledVector(horizon, 34)
     ember.position.copy(camera.position).addScaledVector(horizon, 50)
@@ -380,8 +409,12 @@ export function lighting(s: T.Scene, renderer: T.WebGLRenderer, m: Models) {
       .copy(colors[8])
       .lerp(colors[10], cloud * 0.83)
       .lerp(colors[9], n)
-    mist.density = storm ? 0.032 : fog ? 0.028 : snow ? 0.016 : 0.0113
-    flakes(t, storm, !m.low && (storm || snow || world.phase === 'siege'))
+    mist.density = storm ? 0.017 + 0.034 * intensity : fog ? 0.028 : snow ? 0.016 : 0.0113
+    if (s.fog instanceof T.Fog) {
+      s.fog.near = 21 - 13 * intensity
+      s.fog.far = 40 - 12 * intensity
+    }
+    flakes(t, intensity, storm || (!m.low && (snow || world.phase === 'siege')))
     return n
   }
 }

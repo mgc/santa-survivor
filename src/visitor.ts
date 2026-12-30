@@ -7,6 +7,7 @@ import { clamp, diff, dist, type Vec } from './game/geometry.ts'
 import { elevation, onBridge, onDeck } from './game/terrain.ts'
 import { tune } from './game/rules.ts'
 import { snowHeight } from './snow.ts'
+import { snowDepth, support } from './game/snowpack.ts'
 import { attackSpec, lungeReach } from './game/combat.ts'
 import type { guardRanks } from './guard-ranks.ts'
 import { fixedInstances } from './scenery-view.ts'
@@ -288,8 +289,8 @@ function wolf(m: Models, parent: T.Group) {
       const pz = parent.position.z + c * z - s * x
       const ground =
         Math.abs(px - m.shadows.center.x) + Math.abs(pz - m.shadows.center.y) < 30
-          ? snowHeight(px, pz)
-          : elevation(px, pz)
+          ? snowHeight(px, pz, m.powder.value * support.paws)
+          : elevation(px, pz) + snowDepth(px, pz, m.powder.value * support.paws)
       const grade = clamp(ground - parent.position.y, -0.32, 0.32)
       const height =
         0.071 + grade * (1 - collapse) + air + (end < 0 ? 0.09 * lunge : 0) + 0.163 * collapse
@@ -320,7 +321,13 @@ function wolf(m: Models, parent: T.Group) {
 
 // A sweep only hits the part of its mark that the claw can reach. Cast
 // rays from the mark to the nearer edge of those two overlapping discs.
-function sweepRing(ring: T.RingGeometry, boss: Enemy, ground: number, progress: number) {
+function sweepRing(
+  ring: T.RingGeometry,
+  boss: Enemy,
+  ground: number,
+  progress: number,
+  cover: number,
+) {
   const { x, z } = boss.attackPos
   const dx = boss.x - x,
     dz = boss.z - z
@@ -337,7 +344,7 @@ function sweepRing(ring: T.RingGeometry, boss: Enemy, ground: number, progress: 
     const r = progress * clamp(edge, 0, spec.radius)
     const px = u * r,
       pz = v * r
-    const height = Math.max(elevation(x + px, z + pz), snowHeight(x + px, z + pz)) - ground
+    const height = Math.max(elevation(x + px, z + pz), snowHeight(x + px, z + pz, cover)) - ground
     points.setXYZ(i, px * innerRadius, -pz * innerRadius, height)
     points.setXYZ(i + n + 1, px, -pz, height)
   }
@@ -376,6 +383,7 @@ export function visitor(
     return { target, circle, timer }
   }
   function rig(kind: EnemyKind, template = false) {
+    const footing = kind === 'bear' || kind === 'santa' ? support.horse : support.paws
     const root = new T.Group()
     const shade = contact(
       root,
@@ -422,7 +430,8 @@ export function visitor(
       }
       id = e.id
       lastSeen = now
-      const h = elevation(e.x, e.z)
+      const cover = cinema || indoors(e) ? 0 : m.powder.value
+      const h = elevation(e.x, e.z) + snowDepth(e.x, e.z, cover * footing)
       const stunned = e.stunUntil > now
       const attacking = !!e.attackAt && e.attackAt > now
       const swinging = attacking && (!boss || e.attack === 'swing')
@@ -444,8 +453,8 @@ export function visitor(
           z = e.attackPos.z
         const ground = elevation(x, z)
         target.position.set(x, ground + 0.103, z)
-        if (newStrike) sweepRing(circle.geometry, e, ground, 1)
-        sweepRing(timer.geometry, e, ground, 0.13 + 0.87 * wind)
+        if (newStrike) sweepRing(circle.geometry, e, ground, 1, cover)
+        sweepRing(timer.geometry, e, ground, 0.13 + 0.87 * wind, cover)
       }
       root.position.x = mix(root.position.x, e.x, f)
       root.position.z = mix(root.position.z, e.z, f)
@@ -511,10 +520,11 @@ export function visitor(
       // Late joiners reconstruct this same resting pose from the room clock.
       const c = Math.cos(yaw) * 0.5,
         s = Math.sin(yaw) * 0.5
-      const pitch = Math.atan(snowHeight(x + s, z - c) - snowHeight(x - s, z + c))
-      const tilt = Math.atan(snowHeight(x + c, z + s) - snowHeight(x - c, z - s))
+      const cover = m.powder.value * footing
+      const pitch = Math.atan(snowHeight(x + s, z - c, cover) - snowHeight(x - s, z + c, cover))
+      const tilt = Math.atan(snowHeight(x + c, z + s, cover) - snowHeight(x - c, z - s, cover))
       shade.visible = onDeck(x, z) || onBridge(x, z)
-      root.position.set(x, mix(elevation(x, z), snowHeight(x, z), lean), z)
+      root.position.set(x, mix(elevation(x, z), snowHeight(x, z), lean) + snowDepth(x, z, cover), z)
       root.rotation.set(lean * pitch, -yaw, lean * tilt, 'YXZ')
       const stagger = Math.sin(Math.PI * clamp(age / 247, 0, 1))
       const speed = run * (1 - smooth(age, 0, 172))
@@ -712,7 +722,7 @@ export function visitor(
         const x = mix(start.x, end.x, k),
           z = mix(start.z, end.z, k)
         const y = mix(1.04, v.height ?? 1.04, k) + Math.sin(Math.PI * k) * 0.21
-        vertices.set([x, elevation(x, z) + y, z], n++ * 3)
+        vertices.set([x, elevation(x, z) + snowDepth(x, z, m.powder.value) + y, z], n++ * 3)
       }
       point(f)
       point(1)

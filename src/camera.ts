@@ -8,6 +8,7 @@ import { clamp, diff, gap, type Vec } from './game/geometry.ts'
 import { bowMat, cabin, deck, mill, nearby, paperMat, spawn, wrap } from './game/yard.ts'
 import { timberById, timberTarget, logRise } from './game/timber.ts'
 import { elevation, onDeck } from './game/terrain.ts'
+import { elfSupport, snowCover, snowDepth } from './game/snowpack.ts'
 import { isAnimalDrop, isPlaceable, isToy } from './game/items.ts'
 import { spawnYaw, type Elf } from './game/player.ts'
 import { angelLinger, snowAngel } from './game/snow-angel.ts'
@@ -63,7 +64,12 @@ export class Follow {
   private archery = 0
   private tension = 0
   private lobby?: LobbyFrame
-  private approach?: { offset: Vector3; turn: number; pull: number; age: number }
+  private approach?: {
+    offset: Vector3
+    turn: number
+    pull: number
+    age: number
+  }
   private counter = 0
   private table = 0
   private hauling = 0
@@ -175,7 +181,14 @@ export class Follow {
     // Follow part of the drop so the heels and cape stay above the prompt.
     const seated =
       state && p.id && freezing(state, p.id) ? 1 : p.slip && state ? slipPose(p, state.now).down : 0
-    const height = elevation(focus.x, focus.z) + support + (p.y ?? 0) - 0.39 * seated
+    const cover = state ? snowCover(state) : 0
+    const depth = snowDepth(focus.x, focus.z, cover)
+    const float = depth ? elfSupport(!!state?.owned.includes('shoes'), !!p.sled, !!p.horse) : 0
+    // Look over the lip even when an elf is waist deep. Leave the aiming
+    // camera at shoulder height, and don't raise the world obstacles.
+    const rise = depth * Math.max(float, 0.36 * (1 - this.archery))
+    const height =
+      elevation(focus.x, focus.z) + Math.max(support, rise) + (p.y ?? 0) - 0.39 * seated
     a.y += (height - 0.93 * this.towing - a.y) * (1 - Math.exp(-dt * 13))
     let pull = 0
     if (state?.phase === 'waiting' && people.length) {
@@ -522,7 +535,8 @@ export class Follow {
       const q = { x: a.x + r * dx * f, z: a.z + r * dz * f }
       const h = a.y + 1.06 + (1.27 + lift) * f
       const surface = elevation(q.x, q.z)
-      if (h < surface + 0.21) {
+      const bank = cover ? snowDepth(q.x, q.z, cover) * MathUtils.smoothstep(r * f, 0.42, 1.42) : 0
+      if (h < surface + bank + 0.21) {
         outside = Math.min(outside, limit)
         room = Math.min(room, limit)
         break

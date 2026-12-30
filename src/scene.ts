@@ -30,6 +30,7 @@ import { dist } from './game/geometry.ts'
 import { angelLinger, snowAngel } from './game/snow-angel.ts'
 import type { Elf } from './game/player.ts'
 import { elevation } from './game/terrain.ts'
+import { elfSupport, snowCover, snowDepth } from './game/snowpack.ts'
 import { Models } from './models.ts'
 import { createEnvironment } from './environment.ts'
 import { effects } from './effects.ts'
@@ -265,10 +266,13 @@ export async function build(
       // first elf appears through the cloud.
       const me = s.phase === 'defeat' ? actors[0] : people[0]
       if (cinema) m.eyeTarget.value.set(0, 0, -4.11)
-      else
+      else {
+        const float = elfSupport(s.owned.includes('shoes'), !!me.sled, !!me.horse)
+        const rise = snowDepth(me.x, me.z, snowCover(s, now)) * float
         m.eyeTarget.value
-          .set(me.x, elevation(me.x, me.z) + me.y + 1, me.z)
+          .set(me.x, elevation(me.x, me.z) + rise + me.y + 1, me.z)
           .applyMatrix4(camera.matrixWorldInverse)
+      }
       if (cinema) {
         m.wall.normal.set(0, 1, 0)
         m.wall.constant = camera.far
@@ -336,7 +340,7 @@ export async function build(
         if (item && item.kind !== 'bow') props.inHand(item, rig.load)
       }
       if (live(s) || (waiting && people.some((p) => p.roaming)) || s.blood.length)
-        trail.update(s, now, dt)
+        trail.update(s, now, dt, actors)
       props.finish()
       m.shadows.render(renderer)
       if (!low) m.mirror.render(renderer, camera)
@@ -345,7 +349,7 @@ export async function build(
       const rescue = guide?.playerId && s.players[guide.playerId]
       const angel = rescue && snowAngel(rescue, now, angelLinger)
       const marked = rescue && (freezing(s, rescue.id) || (angel && dist(rescue, angel) < 1.6))
-      ring(now, live(s) && !marked ? guide : undefined)
+      ring(now, live(s) && !marked ? guide : undefined, m.powder.value)
       return scene
     },
   }

@@ -2,6 +2,8 @@ import * as T from 'three'
 import { type Elf } from './game/player.ts'
 import { type World } from './game/world.ts'
 import { blood } from './blood.ts'
+import { snowWake } from './snow-wake.ts'
+import { snowCover, snowDepth } from './game/snowpack.ts'
 import { elevation, onBridge, onDeck } from './game/terrain.ts'
 import type { HorseMotion } from './game/horse.ts'
 import { ice, onIce } from './game/ice.ts'
@@ -18,6 +20,7 @@ export function tracks(renderer: T.WebGLRenderer, scene: T.Scene, step: (p: Elf)
   const pass = new T.Scene(),
     eye = new T.Camera()
   const spray = blood(scene, pass)
+  const wake = snowWake(scene, pass)
   const brush = new T.InstancedMesh(
     new T.PlaneGeometry(1, 1),
     new T.ShaderMaterial({
@@ -49,7 +52,7 @@ export function tracks(renderer: T.WebGLRenderer, scene: T.Scene, step: (p: Elf)
       heel=(.49+.51*smoothstep(.22,.46,r))*(1.-smoothstep(.59,.77,r))*(1.-openHeel);
       rim=exp(-66.*(r-.83)*(r-.83))*.93*(1.-openHeel);
     }
-    gl_FragColor=vec4(heel,rim,0.,1.);
+    gl_FragColor=vec4(heel,rim,0.,0.);
   }`,
     }),
     128,
@@ -62,6 +65,12 @@ export function tracks(renderer: T.WebGLRenderer, scene: T.Scene, step: (p: Elf)
       depthTest: false,
       depthWrite: false,
       transparent: true,
+      // The sweep clears blood and treads but must preserve the deep cut.
+      blending: T.CustomBlending,
+      blendSrc: T.SrcAlphaFactor,
+      blendDst: T.OneMinusSrcAlphaFactor,
+      blendSrcAlpha: T.ZeroFactor,
+      blendDstAlpha: T.OneFactor,
       vertexShader: brush.material.vertexShader,
       fragmentShader: `varying vec2 q; varying float shape;
   // Distance to a limb swept between two angles, in metres.
@@ -116,6 +125,7 @@ export function tracks(renderer: T.WebGLRenderer, scene: T.Scene, step: (p: Elf)
   powder.frustumCulled = false
   scene.add(powder)
   let next = 0
+  let cover = 0
   const runners = new Map<number, { x: number; z: number }>()
   const landings = new Map<number, number>()
   const angels = new Map<number, { at: number; pressed: number }>()
@@ -129,7 +139,7 @@ export function tracks(renderer: T.WebGLRenderer, scene: T.Scene, step: (p: Elf)
     tool.setMatrixAt(tool.count++, temp.matrix)
   }
   function scatter(x: number, z: number, vx: number, vz: number, count: number) {
-    const ground = elevation(x, z)
+    const ground = elevation(x, z) + snowDepth(x, z, cover)
     for (let n = 0; n < count; n++) {
       const i = next++ % N,
         j = i * 3
@@ -176,6 +186,8 @@ export function tracks(renderer: T.WebGLRenderer, scene: T.Scene, step: (p: Elf)
     if (!onDeck(x, z)) scatter(x, z, p.vx, p.vz, 12)
   }
   function reset() {
+    wake.reset()
+    cover = 0
     spray.reset()
     runners.clear()
     landings.clear()
@@ -203,7 +215,7 @@ export function tracks(renderer: T.WebGLRenderer, scene: T.Scene, step: (p: Elf)
     },
     prepare() {
       spray.prepare()
-      brush.count = sweeps.count = 1
+      brush.count = sweeps.count = wake.brush.count = 1
       const previous = renderer.getRenderTarget()
       try {
         renderer.setRenderTarget(field)
@@ -220,9 +232,11 @@ export function tracks(renderer: T.WebGLRenderer, scene: T.Scene, step: (p: Elf)
       mark(x, z, m.yaw, 0.427, 0.49, 2)
       scatter(x, z, m.vx, m.vz, 6 + Math.round(Math.hypot(m.vx, m.vz) * 1.42))
     },
-    update(s: World, now: number, dt: number) {
+    update(s: World, now: number, dt: number, people = Object.values(s.players)) {
+      cover = snowCover(s, now)
+      wake.update(s, people, now, dt)
       const splash = spray.update(s.blood, now)
-      for (const p of Object.values(s.players)) {
+      for (const p of people) {
         stampAngel(p, now)
         if (!p.slip || landings.get(p.i) === p.slip.at || now < p.slip.at + ice.landing) continue
         landings.set(p.i, p.slip.at)
@@ -262,7 +276,7 @@ export function tracks(renderer: T.WebGLRenderer, scene: T.Scene, step: (p: Elf)
         for (let j = k; j < k + 3; j++) positions[j] += vel[j] * dt
       }
       g.attributes.position.needsUpdate = true
-      if (brush.count || sweeps.count || splash) {
+      if (brush.count || sweeps.count || wake.brush.count || splash) {
         const ac = renderer.autoClear
         renderer.autoClear = false
         renderer.setRenderTarget(field)
@@ -271,7 +285,7 @@ export function tracks(renderer: T.WebGLRenderer, scene: T.Scene, step: (p: Elf)
         renderer.render(pass, eye)
         renderer.setRenderTarget(null)
         renderer.autoClear = ac
-        brush.count = sweeps.count = 0
+        brush.count = sweeps.count = wake.brush.count = 0
       }
     },
   }

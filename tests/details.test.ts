@@ -5,6 +5,7 @@ import * as T from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import { traces } from '../src/traces.ts'
+import { snowLayer } from '../src/snow-layer.ts'
 import { visibility } from '../src/visibility.ts'
 import { queue, finishJobs, takeToy, emergenceMs } from '../src/game/machine.ts'
 import { newElf, names } from '../src/game/player.ts'
@@ -1342,17 +1343,19 @@ test('the two chimney outlets use one static batch and follow their own cutaways
   const positions = plume.geometry.getAttribute('position')
   assert(positions instanceof T.BufferAttribute)
   const version = positions.version
-  draw(3, false, 1, true, false)
+  draw(3, 0, 1, true, false)
   const uniforms = plume.material.uniforms
   assert.deepEqual(uniforms.outlets.value.toArray(), [1, 0])
   assert.equal(uniforms.gust.value, 0)
   assert.strictEqual(uniforms.daylight, m.daylight)
-  draw(7, true, 0.62, false, true)
+  draw(5, 0.47, 0.9, true, true)
+  assert.equal(uniforms.gust.value, 0.47)
+  draw(7, 1, 0.62, false, true)
   assert.deepEqual(uniforms.outlets.value.toArray(), [0, 0.62])
   assert.equal(uniforms.gust.value, 1)
   assert.equal(uniforms.time.value, 7)
   assert.equal(positions.version, version)
-  draw(10, false, 1, false, false)
+  draw(10, 0, 1, false, false)
   assert.equal(plume.visible, false)
 })
 
@@ -1487,6 +1490,7 @@ test('Low reduces the shipped meshes without crossing live suit joints and resto
   models.needles.anisotropy = 2
   const mode = await lowGraphics(renderer, scene, camera, models, {
     maps: {
+      layer: snowLayer(),
       tracks: new T.Texture(),
       shade: new T.Texture(),
       frost: new T.CanvasTexture(canvas as unknown as HTMLCanvasElement),

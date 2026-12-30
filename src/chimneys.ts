@@ -97,9 +97,9 @@ export function chimneys(scene: T.Scene, daylight: { value: number }) {
   )
   plume.frustumCulled = false
   scene.add(plume)
-  return (seconds: number, storm: boolean, level: number, cabin: boolean, mill: boolean) => {
+  return (seconds: number, storm: number, level: number, cabin: boolean, mill: boolean) => {
     time.value = seconds
-    gust.value = Number(storm)
+    gust.value = storm
     outlets.set(Number(cabin), level * Number(mill))
     plume.visible = cabin || mill
   }

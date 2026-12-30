@@ -1,5 +1,8 @@
 import * as T from 'three'
 import { nearIce } from './game/ice.ts'
+import { maxDepth } from './game/snowpack.ts'
+import type { Vec } from './game/geometry.ts'
+import { detailGrid } from './snow-detail.ts'
 
 // The horizon bake covers 8 × 8 squares of 18 metres. One strip has
 // 673 × 85 vertices, small enough for a shared pair of 16-bit index buffers.
@@ -72,7 +75,7 @@ export function snowGrid(scene: T.Scene, surface: T.Material, icy: T.Material) {
       mesh.frustumCulled = false // Test each square before joining runs.
       mesh.visible = false
       scene.add(mesh)
-      return { mesh, x, z, column, bounds: new T.Box3() }
+      return { mesh, base: g, x, z, column, bounds: new T.Box3() }
     })
     return { row, tiles, position, normal, color, margin }
   })
@@ -97,7 +100,7 @@ export function snowGrid(scene: T.Scene, surface: T.Material, icy: T.Material) {
       for (const { bounds } of tiles) {
         // Shader relief ranges from a sunken print to the powder at its lip.
         bounds.min.y -= 0.088
-        bounds.max.y += 0.039
+        bounds.max.y += maxDepth + 0.24
         strip.union(bounds)
       }
       // The draw range can grow beyond its first tile. Give Three a
@@ -115,8 +118,8 @@ export function snowGrid(scene: T.Scene, surface: T.Material, icy: T.Material) {
     simple = !!materials
     if (simple) coarse ??= topology(coarseStep)
     for (const { tiles } of rows) {
-      for (const { mesh } of tiles) {
-        mesh.material = mesh.geometry.hasAttribute('margin')
+      for (const { mesh, base } of tiles) {
+        mesh.material = base.hasAttribute('margin')
           ? (materials?.ice ?? icy)
           : (materials?.snow ?? surface)
       }
@@ -125,20 +128,36 @@ export function snowGrid(scene: T.Scene, surface: T.Material, icy: T.Material) {
 
   const frustum = new T.Frustum()
   const projection = new T.Matrix4()
-  function update(camera: T.Camera) {
+  let details: ReturnType<typeof detailGrid> | undefined
+  function update(camera: T.Camera, cover = 0, focus: Vec = camera.position) {
+    if (!simple && cover > 0.08) details ??= detailGrid(dense, stride)
+    details?.begin()
     frustum.setFromProjectionMatrix(
       projection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse),
     )
     for (const { tiles } of rows) {
       let run: T.Mesh | undefined
-      for (const { mesh, x, z, column, bounds } of tiles) {
+      for (const { mesh, base, x, z, column, bounds } of tiles) {
         mesh.visible = false
+        mesh.geometry = base
         const distance = (x - camera.position.x) ** 2 + (z - camera.position.z) ** 2
         if (distance >= 153 ** 2 || !frustum.intersectsBox(bounds)) {
           run = undefined
           continue
         }
-        const index = simple ? coarse! : distance < 27 ** 2 ? high : low
+        if (
+          details &&
+          !simple &&
+          cover > 0.08 &&
+          Math.abs(x - focus.x) < 16 &&
+          Math.abs(z - focus.z) < 16
+        ) {
+          mesh.geometry = details.select(base, column)
+          mesh.visible = true
+          run = undefined
+          continue
+        }
+        const index = simple && !cover ? coarse! : distance < (simple ? 19 : 27) ** 2 ? high : low
         const length = index.count / across
         if (run && run.material === mesh.material && run.geometry.index === index) {
           run.geometry.drawRange.count += length
@@ -150,6 +169,7 @@ export function snowGrid(scene: T.Scene, surface: T.Material, icy: T.Material) {
         }
       }
     }
+    details?.finish()
   }
   return { rows, finish, update, setLow }
 }

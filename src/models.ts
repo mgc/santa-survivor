@@ -59,6 +59,7 @@ export class Models {
   banks = new T.Texture()
   needles = new T.Texture()
   readonly breeze = { value: new T.Vector2() }
+  readonly powder = { value: 0 }
   workshop = new T.Texture()
   daylight = { value: 1 }
   readonly lamps = { value: 1 }

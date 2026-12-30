@@ -26,6 +26,7 @@ import type { TableJob, World } from './game/world.ts'
 import { bridge, elevation, onBridge, onDeck, pond } from './game/terrain.ts'
 import { onIce, type IceHole } from './game/ice.ts'
 import { snowHeight } from './snow.ts'
+import { elfSupport, snowDepth, wading } from './game/snowpack.ts'
 import { isHandheldGear, isPlaceable, isToy, type Item } from './game/items.ts'
 import { lastBite, playingRecorder, type Elf } from './game/player.ts'
 import { snowAngel } from './game/snow-angel.ts'
@@ -271,7 +272,10 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
         else at.set(0, 0, 1.775)
         runner.localToWorld(at)
       }
-      const ground = elevation(at.x, at.z) + logLift
+      const cover = inside || cheering || portrait ? 0 : m.powder.value
+      const depth = snowDepth(at.x, at.z, cover)
+      const float = elfSupport(shoes, !!p.sled, !!p.horse)
+      const ground = elevation(at.x, at.z) + Math.max(logLift, depth * float)
       // Animate the climb from this client's last drawn position. Finish
       // on the moving saddle, including the short slide into a free front seat.
       if (p.horse !== lastSeat) {
@@ -335,6 +339,9 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
       const mobile =
         !downed && !wet && !cheering && !p.slip && !riding && !p.sled && !grip && !p.on && !jumping
       const roll = mobile ? dodgePose(p, now) : undefined
+      // A deep stride lifts the trailing knee clear and rolls the weight
+      // across the planted boot. Keep both free hands above the bank.
+      const wade = mobile && !roll && !shoes && !logLift ? wading(depth) * smooth(run, 0, 0.42) : 0
       const cargoRoll = !!roll && !!item && !isHandheldGear(item)
       const block =
         mobile && !roll && item?.id === p.hand?.id ? guardPose(p, now, combat) : undefined
@@ -508,7 +515,7 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
         const c = Math.cos(yaw),
           s = Math.sin(yaw)
         const height = (x: number, z: number) =>
-          snowHeight(at.x + x * c - z * s, at.z + x * s + z * c)
+          snowHeight(at.x + x * c - z * s, at.z + x * s + z * c, cover * float)
         const tilt = Math.atan((height(0, -0.81) - height(0, 0.67)) / 1.48)
         const roll = Math.atan((height(0.35, 0) - height(-0.35, 0)) / 0.7)
         const weight = collapse ? 1 : back
@@ -519,7 +526,7 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
       else root.rotation.set(0, -yaw, 0, 'YXZ')
       const dodgeAngle = p.dodgeYaw - yaw
       // Measure the distance in the rig's local units to keep planted boots still.
-      const length = stepLength(pace / scale)
+      const length = stepLength(pace / scale) * (1 - 0.185 * wade)
       const advance =
         !tuck && pace > 0.05 && travelled < 1.51
           ? Math.min(Math.PI * 0.91, (travelled * Math.PI) / (length * scale))
@@ -536,6 +543,7 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
         0.055 * Math.min(0, draw) +
         (cheering ? 0.026 * Math.sin(5.83 * time + index) : 0) +
         run * (0.018 + 0.045 * Math.cos(2 * phase)) +
+        wade * (0.027 + 0.024 * Math.cos(2 * phase - 0.46)) +
         0.009 * Math.sin(time * 3.1)
       const lunge = swing * T.MathUtils.smoothstep(since, 66, 150)
       const bank = roll ? Math.sin(dodgeAngle) * fold : 0
@@ -550,6 +558,7 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
               : p.pushing
                 ? 0.235 + 0.116 * run + 0.07 * glide
                 : 0.195 * run +
+                  wade * (0.133 + 0.038 * Math.sin(2 * phase)) +
                   0.31 * weight -
                   0.16 * loadUp +
                   0.22 * follow -
@@ -565,7 +574,7 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
                   0.22 * recoil
       torso.rotation.set(
         cheering ? 0.106 + spring * 0.106 : -lean * (1 - seated) + tilt + 0.14 * brace,
-        0.11 * run * Math.sin(phase) +
+        (0.11 * run + 0.139 * wade) * Math.sin(phase) +
           0.14 * guard +
           0.136 * snap -
           0.38 * impact -
@@ -580,6 +589,7 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
         'YXZ',
       )
       if (archery) torso.rotation.y -= 0.54
+      torso.rotation.z += wade * 0.072 * Math.cos(phase)
       if (p.horse && sighted) torso.rotation.y -= clamp(diff(p.yaw, yaw), -1.35, 1.35)
       torso.rotation.x -= 0.28 * tug
       // The neck animation still has its own pivot for gaze and expression.
@@ -863,7 +873,11 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
         shoe.visible = shoes
         const stride = phase + (d === 1 ? Math.PI : 0)
         const step = Math.cos(stride) * run
-        const { z: sole, air, landed } = bootPose(stride, advance, length, run)
+        const {
+          z: sole,
+          air,
+          landed,
+        } = bootPose(stride, advance, length, Math.min(1, run + 0.51 * wade))
         const hip = body(d * 0.104, 0.699, 0.018)
         const ankle = new V(
           d * ((shoes ? 0.172 : 0.108) + 0.023 * run + 0.056 * glide),
@@ -942,7 +956,8 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
             z = at.z + scale * (ankle.x * Math.sin(yaw) + ankle.z * Math.cos(yaw))
           const hard = inside || onDeck(x, z) || onBridge(x, z) || onIce(x, z)
           const sink = hard || shoes ? 0 : 0.036
-          if (logLift === 0) ankle.y += clamp(snowHeight(x, z) - sink - ground, -0.13, 0.145)
+          if (logLift === 0)
+            ankle.y += clamp(snowHeight(x, z, cover * float) - sink - ground, -0.13, 0.145)
           if (!inside)
             m.shadows.cast(
               x + 0.055 * Math.sin(yaw),
@@ -990,9 +1005,9 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
           boot.rotation.set(-1.03 - 0.54 * back, -d * (0.087 + angel.leg), -angel.roll, 'YZX')
         const shoulder = body(d * 0.178, 1.072, 0)
         const hand = new V(
-          0.264 * d + turn * 0.03,
-          0.646 + bob + 0.078 * run + 0.149 * step * step,
-          0.375 * step - 0.076,
+          (0.264 + 0.145 * wade) * d + turn * 0.03,
+          0.646 + bob + 0.078 * run + 0.149 * step * step + wade * (0.396 - 0.118 * step),
+          0.375 * step - 0.076 + wade * (0.194 * step - 0.184),
         )
         if (angel) {
           // Tuck the arms in for the turn, then trace a fan with each mitten.

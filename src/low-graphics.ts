@@ -1,4 +1,5 @@
 import { lightFen } from './marshfire.ts'
+import { layerShader } from './snow-layer.ts'
 import * as T from 'three'
 import { MeshoptSimplifier } from 'meshoptimizer/simplifier'
 import type { Models } from './models.ts'
@@ -88,8 +89,12 @@ function snowMaterial(m: Models, maps: ReturnType<typeof createEnvironment>['map
     s.uniforms.contactAtlas = { value: m.shadows.texture }
     s.uniforms.snowCenter = { value: m.shadows.center }
     s.uniforms.frost = { value: maps.frost }
+    s.uniforms.snowPack = { value: maps.layer.map }
+    s.uniforms.cover = maps.layer.cover
     const varying = 'varying vec2 place; ' + (ice ? 'varying float iceEdge;' : '')
     s.vertexShader =
+      layerShader +
+      'uniform sampler2D prints;' +
       varying +
       (ice ? 'attribute float margin;' : '') +
       '\n' +
@@ -97,12 +102,15 @@ function snowMaterial(m: Models, maps: ReturnType<typeof createEnvironment>['map
         '#include <begin_vertex>',
         `#include <begin_vertex>
        place = (position.xz + vec2(0.,36.))/144.+.5;
+       transformed.y += displace(place, texture2D(prints,place));
        ${ice ? 'iceEdge=margin;' : ''}`,
       )
     s.fragmentShader =
       varying +
       `
       uniform sampler2D paint, shade, prints, contactAtlas, frost;
+      varying vec3 fresh;
+      uniform float cover;
       uniform vec2 snowCenter;
       uniform float lamps;
       ` +
@@ -112,7 +120,8 @@ function snowMaterial(m: Models, maps: ReturnType<typeof createEnvironment>['map
         #include <color_fragment>
         vec2 p = place*144.;
         vec3 grain = texture2D(paint,p*.212).rgb-.5;
-        vec3 boot = texture2D(prints,place).rgb;
+        vec4 boot = texture2D(prints,place);
+        diffuseColor.rgb *= 1.-vec3(.49,.38,.23)*min(1.,fresh.x*boot.a);
         diffuseColor.rgb *= vec3(.91,.95,1.)*(.96+.4*grain.r-.41*boot.r+.106*boot.g);
         ${
           ice
@@ -128,6 +137,7 @@ function snowMaterial(m: Models, maps: ReturnType<typeof createEnvironment>['map
         }
         diffuseColor.rgb = mix(diffuseColor.rgb,vec3(.43,.01,.016),boot.b);
         vec2 ground = texture2D(shade,place).rg;
+        ground.r *= 1.-.9*smoothstep(.11,.73,fresh.x*max(0.,cover-boot.a));
         vec2 uv = (p-vec2(72.,108.)-snowCenter)/${2 * m.shadows.half}.+.5;
         float moving = texture2D(contactAtlas,uv).r;
         diffuseColor.rgb *= (1.-moving)*(1.-ground.r*vec3(.968,.919,.791));

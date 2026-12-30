@@ -2,6 +2,7 @@ import type { ChaseCamera } from './camera.ts'
 import type * as T from 'three'
 import type { Elf } from './game/player.ts'
 import type { World } from './game/world.ts'
+import { snowCover, squall } from './game/snowpack.ts'
 import { progress, starLit } from './game/orders.ts'
 import type { Models } from './models.ts'
 import { groundLight } from './groundlight.ts'
@@ -52,10 +53,15 @@ export function createEnvironment(
       m.daylight.value = 1 - illumination(s, me, now, camera)
       m.breeze.value.set(
         (now * 0.00053) % (2 * Math.PI),
-        s.weather === 'storm' ? 0.041 : s.weather === 'snow' ? 0.025 : 0.014,
+        s.weather === 'storm'
+          ? 0.025 + 0.016 * squall(s, now)
+          : s.weather === 'snow'
+            ? 0.025
+            : 0.014,
       )
       m.sceneryEye.set(camera.position.x, camera.position.z)
-      ground.update(camera)
+      m.powder.value = snowCover(s, now)
+      ground.update(camera, m.powder.value, me)
       scenery(camera, me, now, s)
       supplies(s, me, now, camera.position)
       valley(now, me, camera.position, s)
