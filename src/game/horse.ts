@@ -174,7 +174,7 @@ export function leaveHorse(s: World, p: Elf) {
   h.riders = h.riders.filter((id) => id !== p.id)
   checkpoint(h)
   if (h.riders.length) seatHorse(s)
-  else wait(h, s.now)
+  else if (h.motion.mode !== 'bounce') wait(h, s.now)
 }
 
 export function horseTarget(s: World, p: Elf) {
@@ -312,16 +312,18 @@ export function settleHorse(s: World) {
   seatHorse(s)
 }
 
-function crash(s: World, h: Horse) {
+function crash(s: World, h: Horse, rammedBarrel: boolean) {
   const m = h.motion
-  const thrown = h.riders
-  for (const id of thrown) jumpOff(s, s.players[id], m, true)
-  h.riders = []
   m.mode = 'bounce'
   m.until = s.now + 430
   m.turnRate = 0
   m.vx *= -0.47
   m.vz *= -0.47
+  // The blast knocks riders out of their seats and deals all the damage.
+  if (rammedBarrel) return
+  const thrown = h.riders
+  for (const id of thrown) jumpOff(s, s.players[id], m, true)
+  h.riders = []
   return thrown
 }
 
@@ -331,6 +333,9 @@ function move(s: World, h: Horse, impacts?: Impacts) {
   const m = h.motion
   const next = { x: m.x + m.vx * dt, z: m.z + m.vz * dt, yaw: m.yaw }
   const speed = Math.hypot(m.vx, m.vz)
+  const fast = h.riders.length > 0 && speed >= fullGallop
+  const crashSpeed = speed * 0.62
+  let rammedBarrel = false
   let impact = 0
   for (const ahead of [0.78, 0, -0.68]) {
     const q = offset(next, 0, ahead)
@@ -343,10 +348,20 @@ function move(s: World, h: Horse, impacts?: Impacts) {
         const f = forward(bearing(body, at))
         at.x = body.x + f.x * r
         at.z = body.z + f.z * r
+        return -(f.x * m.vx + f.z * m.vz)
       }
+      return 0
     }
     for (const v of s.sleds) repel(v, radius + 0.8)
-    for (const b of s.barrels) if (!b.carrier) repel(b, radius + 0.44)
+    // Solid barrels stop the horse short of the swept path used by skis and sleds.
+    for (const b of s.barrels) {
+      if (b.carrier) continue
+      const hit = repel(b, radius + 0.44)
+      if (fast && hit > crashSpeed && impacts && clear(at, b, undefined, s)) {
+        impacts.barrels.add(b)
+        rammedBarrel = true
+      }
+    }
     const hole = nearbyHole(s, at)
     if (hole) repel(hole, radius + ice.holeRadius)
     const dx = at.x - q.x
@@ -362,11 +377,11 @@ function move(s: World, h: Horse, impacts?: Impacts) {
   }
   const vx = (next.x - m.x) / dt
   const vz = (next.z - m.z) / dt
-  if (h.riders.length && speed >= fullGallop)
+  if (fast)
     impacts?.sweep(s, offset(m, 0, 0.78), offset(next, 0, 0.78), radius, h.riders, true, false)
   m.x = next.x
   m.z = next.z
-  if (h.riders.length && speed >= fullGallop && impact > speed * 0.62) return crash(s, h)
+  if (fast && (rammedBarrel || impact > crashSpeed)) return crash(s, h, rammedBarrel)
   const ratio = Math.min(1, speed / (Math.hypot(vx, vz) || 1))
   m.vx = vx * ratio
   m.vz = vz * ratio
@@ -521,16 +536,18 @@ export function moveHorse(s: World, pads: Map<string, Control & { at: number }>,
   const sled = hitchedSled(s)
   const from = sled && { x: m.x, z: m.z, yaw: m.yaw }
   if (!sled) path.length = 0
-  if (h.riders.length) drive(m, s.now, pads.get(h.riders[0]), sled)
-  else if (m.mode === 'bounce') {
+  if (m.mode === 'bounce') {
     if (s.now >= m.until) {
       checkpoint(h)
-      wait(h, s.now)
+      // A rider protected by a recent revive can stay in the saddle.
+      if (h.riders.length) m.mode = 'ride'
+      else wait(h, s.now)
     } else {
       m.vx *= 0.91
       m.vz *= 0.91
     }
-  } else roam(s, h, !!sled)
+  } else if (h.riders.length) drive(m, s.now, pads.get(h.riders[0]), sled)
+  else roam(s, h, !!sled)
   const thrown = h.motion === m && (m.vx || m.vz || m.turnRate) ? move(s, h, impacts) : undefined
   if (sled && from) pullSled(s, sled, from, h.motion, path)
   // A snag can correct the horse's position on the impact tick.

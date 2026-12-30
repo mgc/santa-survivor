@@ -7,6 +7,7 @@ import { spawnEnemy } from '../src/game/combat.ts'
 import { bearing, dist } from '../src/game/geometry.ts'
 import {
   atRest,
+  fullGallop,
   gallop,
   moveHorse,
   requestHorse,
@@ -20,7 +21,9 @@ import { bridge, creek, onBridge, pond } from '../src/game/terrain.ts'
 import { target } from '../src/game/interaction.ts'
 import { free, speed } from '../src/game/movement.ts'
 import { workshopOffset } from '../src/game/outpost.ts'
+import { tune } from '../src/game/rules.ts'
 import { holly, patches } from '../src/game/yard.ts'
+import { replica } from './replica.ts'
 import { Trial } from './simulation.ts'
 
 function hollow() {
@@ -351,16 +354,85 @@ test('changing riders preserves a slide and the horse grazes where it finally st
   assert.equal(dist(h.motion, h.parked), 0)
 })
 
-test('sliding into an obstacle at full speed damages riders once even with the reins released', () => {
+test('at full gallop a direct hit detonates unlit or burning powder and downs both riders once', () => {
+  for (const lit of [false, true]) {
+    const { t, h } = pair()
+    const { s, a, b } = t
+    const barrel = s.barrels[0]
+    // Only a centimetre of travel remains before the chest hits the barrel.
+    Object.assign(barrel, { x: h.motion.x, z: h.motion.z - 1.77 })
+    if (lit) barrel.explodeAt = s.now + tune.barrelFuse
+    h.motion.vz = -fullGallop
+    a.hp = 25
+    const load = b.hand
+    const { sync, join } = replica(t.game)
+    move(t, 1, tune.fullSpeed)
+    for (const world of [s, sync(), join()]) {
+      assert(!world.barrels.some((q) => q.id === barrel.id))
+      assert.deepEqual(world.horse!.riders, [])
+      for (const p of [world.players.a, world.players.b]) {
+        assert.equal(p.hp, 0)
+        assert.equal(p.horse, null)
+        assert.equal(p.knock?.id, barrel.id)
+        assert.equal(p.knock?.from.y, saddleHeight)
+      }
+      assert(dist(world.players.a, world.players.b) > 1.2)
+      assert.deepEqual(
+        world.dropped.map((d) => d.item),
+        [load],
+      )
+    }
+    const flashes = s.flashes.filter((f) => f.barrelId === barrel.id)
+    assert.deepEqual(
+      flashes.map((f) => f.kind),
+      ['blast'],
+    )
+    assert.equal(flashes[0].at, s.now)
+    t.advance(tune.barrelFuse)
+    assert.equal(s.blood.length, 2)
+  }
+})
+
+test('a recently revived passenger survives the blast and takes the reins after the bounce', () => {
+  const { t, h } = pair()
+  Object.assign(t.s.barrels[0], { x: h.motion.x, z: h.motion.z - 2 })
+  t.b.healAt = t.s.now
+  h.motion.vz = -gallop
+  move(t, 1)
+  assert.equal(t.a.hp, 0)
+  assert.equal(t.b.hp, 100)
+  assert.deepEqual(h.riders, ['b'])
+  assert.equal(t.b.horse, 'front')
+  assert.equal(h.motion.mode, 'bounce')
+  move(t, 30, 1, 0, 0, 'b')
+  assert.equal(h.motion.mode, 'ride')
+  assert(h.motion.vz < 0)
+})
+
+test('a head-on bump just below full gallop leaves both riders and the barrel intact', () => {
+  const { t, h } = pair()
+  const barrel = t.s.barrels[0]
+  Object.assign(barrel, { x: h.motion.x, z: h.motion.z - 2 })
+  h.motion.vz = -(fullGallop - 0.01)
+  move(t, 2, -h.motion.vz / gallop)
+  assert(t.s.barrels.includes(barrel) && !barrel.explodeAt)
+  assert.deepEqual(h.riders, ['a', 'b'])
+  assert.deepEqual([t.a.hp, t.b.hp], [100, 100])
+  assert.ok(Math.abs(h.motion.vz) < 0.01)
+})
+
+test('sliding into a barrel at full speed blasts both riders even with the reins released', () => {
   const { t, h } = pair({ x: pond.x - 3, z: pond.z, yaw: Math.PI / 2 })
   h.motion.vx = gallop
-  t.s.barrels.push({ id: ++t.s.serial, x: pond.x + 2, z: pond.z, explosive: true })
+  const id = ++t.s.serial
+  t.s.barrels.push({ id, x: pond.x + 2, z: pond.z, explosive: true })
   t.step(9)
   assert.equal(h.motion.mode, 'bounce')
   assert.ok(h.motion.vx < 0)
   t.step(45)
   assert.deepEqual(h.riders, [])
-  assert.deepEqual([t.a.hp, t.b.hp], [65, 65])
+  assert.deepEqual([t.a.hp, t.b.hp], [0, 0])
+  assert.deepEqual([t.a.knock?.id, t.b.knock?.id], [id, id])
   assert.equal(t.s.dropped.length, 1)
 })
 
@@ -434,8 +506,10 @@ test('full impacts count at any point in a tick, a glancing brush with a barrel 
     assert.deepEqual(h.riders, [])
   }
   start(24)
-  t.s.barrels.push({ id: ++t.s.serial, x: 0.949, z: 20, explosive: true })
-  for (let j = 0; j < 16; j++) moveHorse(t.s, controls)
+  const barrel = t.s.barrels[0]
+  Object.assign(barrel, { x: 0.949, z: 20 })
+  move(t, 16)
+  assert(t.s.barrels.includes(barrel) && !barrel.explodeAt)
   assert.deepEqual(h.riders, ['a', 'b'])
   assert.ok(h.motion.x < 0 && h.motion.z < 18)
 })

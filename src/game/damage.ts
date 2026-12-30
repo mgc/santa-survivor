@@ -446,7 +446,9 @@ export function blast(s: World, at: Vec | Barrel, damage = 120) {
   const hit = online(s).filter((p) => p.hp && inBlast(s, at, p, radius))
   if ('explosive' in at) {
     blastOre(s, at, radius)
-    for (const p of hit.sort((a, b) => b.y - a.y)) {
+    // Unseat the passenger first so they don't move into the driver's seat mid-blast.
+    hit.sort((a, b) => b.y - a.y || Number(b.horse === 'rear') - Number(a.horse === 'rear'))
+    for (const p of hit) {
       const dir = forward(impactAngle(at, p))
       knockDown(s, p, at.id, { x: 2 * dir.x, z: 2 * dir.z }, at)
     }
