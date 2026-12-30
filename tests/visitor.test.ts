@@ -229,9 +229,15 @@ test('nearby wolves share the groom, keep separate joints and shed work at a dis
     a.onBeforeRender(renderer, scene, camera, a.geometry, a.material, new T.Group())
     return a.geometry.instanceCount
   }
-  const close = countAt(2),
-    mid = countAt(8),
-    edge = countAt(13)
+  const close = countAt(2)
+  assert.equal(a.geometry.drawRange.count, 12)
+  assert.equal(ua.bend.value, 1)
+  countAt(5)
+  assert(ua.bend.value > 0 && ua.bend.value < 1)
+  const mid = countAt(8)
+  assert.equal(a.geometry.drawRange.count, 6)
+  assert.equal(ua.bend.value, 0)
+  const edge = countAt(13)
   assert.equal(close, roots.count)
   assert(close > 5000 && close < 20000)
   assert(close > mid && mid > edge && edge > 0)

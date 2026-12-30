@@ -48,6 +48,11 @@ function strands() {
   return map
 }
 
+// The blunt ends of the carved haunch locks need their own coat.
+function haunch(z: number, nz: number) {
+  return z > 0.26 && z < 0.36 && nz < -0.7
+}
+
 // Combing follows the original tuft shapes in art/beasts.py. Coordinates
 // are in the owning joint's frame, +Z from the bridge of the nose to the tail.
 function comb(name: string, p: T.Vector3, n: T.Vector3, color: T.Vector3, flow: T.Vector3) {
@@ -55,6 +60,11 @@ function comb(name: string, p: T.Vector3, n: T.Vector3, color: T.Vector3, flow: 
   const side = Math.sign(x)
   const ax = Math.abs(x)
   if (name === 'WolfTorso') {
+    if (haunch(z, n.z)) {
+      n.set(0.52 * side, 0.19, -0.7).normalize()
+      flow.set(1.08 * side, -0.05, 0.87)
+      return 0.163
+    }
     // Discard inward-facing surfaces of the overlapping shoulder locks.
     if (
       x * n.x + (y - 0.11) * n.y < -0.035 ||
@@ -65,16 +75,27 @@ function comb(name: string, p: T.Vector3, n: T.Vector3, color: T.Vector3, flow: 
       flow.set(0.29 * side, -1, 0.31)
       return 0.143
     }
-    flow.set(0.19 * side, 0.96 * (y - 0.33), 1)
-    return z < -0.24 || y > 0.31 ? 0.174 : 0.148
+    flow.set((z > 0.16 && z < 0.34 ? 0.56 : 0.23) * side, 0.88 * (y - 0.33), 1)
+    return z > 0.45 ? 0.142 : 0.175
   }
   if (name === 'WolfBrush') {
     if ((x - 0.065 * z) * n.x + (y + 0.35 * z) * n.y < -0.015) return 0
     flow.set(0.18 + 0.36 * side, -0.65 + 0.38 * z, 1)
     return 0.172
   }
-  // Leave nose leather, sockets, lips, teeth, tongue and claws clean.
-  if (color.z < (name === 'WolfEar' ? 0.012 : 0.041) || color.x > color.z) return 0
+  // Keep the dark fur on the outer rim of the eye, clear of the pupil.
+  if (name === 'WolfMask' && ax > 0.211 && z < -0.18 && y > 0 && color.z < 0.03) {
+    flow.set(side, 2.4 * y - 0.16, 0.51)
+    return 0.047
+  }
+  // The warm ear lining only has wisps at its base. Leave nose leather,
+  // lips, teeth, tongue and claws clean.
+  if (name === 'WolfEar') {
+    if (color.x > color.z && y > 0.117) return 0
+    flow.set(0.32, 1, 0.45)
+    return color.x > color.z ? 0.039 : 0.062
+  }
+  if (color.z < 0.041 || color.x > color.z) return 0
   if (name === 'WolfMask') {
     if (z < -0.595 || (z < -0.25 && y < -0.096)) return 0
     if (x * n.x + (y - 0.045) * n.y < -0.029) return 0
@@ -82,31 +103,41 @@ function comb(name: string, p: T.Vector3, n: T.Vector3, color: T.Vector3, flow: 
       flow.set(0.86 * side, 2.12 * y - 0.26, 0.87)
       return 0.133
     }
-    if (y < 0.126 && z < -0.27) {
+    if (y < 0.097 && z < -0.27) {
       if (color.z < 0.156 && y < -0.03) return 0
       if (ax > 0.087 && y > 0.005 && z > -0.36) return 0
-      flow.set(x * 3, 0.33, 1)
-      return 0.054
+      flow.set(x * 3, 0.215, 1)
+      return z < -0.4 ? 0.054 : 0.039
     }
-    flow.set(3.25 * x, 0.5, 1)
-    return 0.075
-  }
-  if (name === 'WolfEar') {
-    flow.set(0.32, 1, 0.45)
-    return 0.061
+    flow.set(4.4 * x, 0.51, 0.85)
+    return 0.084
   }
   if (name === 'WolfJaw') {
-    if (y > -0.102 || n.y > 0.01 || z < -0.432) return 0
-    flow.set(0.16 * side, -0.56, 1)
-    return 0.044
+    if (y > (z < -0.418 ? -0.101 : -0.072) || n.y > 0.15) return 0
+    if (n.z < -0.72) {
+      flow.set(0.4 * side, -0.75, 0.21)
+      return 0.028
+    }
+    flow.set(0.14 * side, -0.24, 1)
+    return z < -0.29 ? 0.043 : 0.059
   }
   if (name === 'WolfPaw') {
-    if (y < 0.002) return 0
-    flow.set(0.3 * side, -0.35, -1)
-    return 0.054
+    if (y < -0.018) return 0
+    flow.set(0.3 * side, -0.48, -1)
+    return 0.059
   }
   flow.set(0.09 * side, -1, 0.21 + z)
-  return name === 'WolfThigh' ? 0.096 : 0.054
+  return name === 'WolfThigh' ? 0.101 : 0.072
+}
+
+// Short hair needs more roots per square metre to cover the skin.
+const densities: Record<string, number> = {
+  WolfTorso: 412,
+  WolfBrush: 420,
+  WolfMask: 1700,
+  WolfEar: 1790,
+  WolfPaw: 1120,
+  WolfJaw: 3960,
 }
 
 // Sample the indexed coat once on load. Each card occupies four short GPU
@@ -135,18 +166,14 @@ function groom(parts: Model[]) {
   for (const [joint, { name, geometry }] of parts.entries()) {
     const { position, normal, color } = geometry.attributes
     const faces = geometry.index!
-    const density =
-      name === 'WolfTorso' || name === 'WolfBrush'
-        ? 402
-        : name === 'WolfMask' || name === 'WolfEar'
-          ? 1710
-          : 586
+    const density = densities[name] ?? 635
     for (let i = 0; i < faces.count; i += 3) {
       const a = faces.getX(i),
         b = faces.getX(i + 1),
         d = faces.getX(i + 2)
       face.setFromAttributeAndIndices(position, a, b, d)
-      const count = Math.floor(density * face.getArea() + rand())
+      const cap = name === 'WolfTorso' && haunch(face.a.z, normal.getZ(a))
+      const count = Math.floor((cap ? 2100 : density) * face.getArea() + rand())
       if (!count) continue
       shade.setFromAttributeAndIndices(normal, a, b, d)
       pigment.setFromAttributeAndIndices(color, a, b, d)
@@ -194,7 +221,11 @@ function groom(parts: Model[]) {
       [-0.5, 0, 0, 0.5, 0, 0, -0.5, 0.5, 0, 0.5, 0.5, 0, -0.5, 1, 0, 0.5, 1, 0],
       3,
     ),
-    index: new T.Uint16BufferAttribute([0, 1, 2, 2, 1, 3, 2, 3, 4, 4, 3, 5], 1),
+    // Bent strip followed by the flat version using just the four corners.
+    index: new T.Uint16BufferAttribute(
+      [0, 1, 2, 2, 1, 3, 2, 3, 4, 4, 3, 5, 0, 1, 4, 4, 1, 5],
+      1,
+    ),
     root: pack(roots, new Float32Array(roots.length), false),
     tuft: pack(directions, new Int16Array(directions.length)),
     coatNormal: pack(normals, new Int8Array(normals.length)),
@@ -215,6 +246,7 @@ export function wolfFur(m: Models, parent: T.Group, parts: Model[]) {
   cache.set(m, data)
   const g = new T.InstancedBufferGeometry()
   g.setIndex(data.index)
+  g.setDrawRange(0, 12)
   g.setAttribute('position', data.position)
   g.setAttribute('root', data.root)
   g.setAttribute('tuft', data.tuft)
@@ -223,7 +255,10 @@ export function wolfFur(m: Models, parent: T.Group, parts: Model[]) {
   const dense = data.root.count
   g.instanceCount = dense
   const joints = parts.map((p) => p.matrixWorld)
+  const torso = parts.findIndex((p) => p.name === 'WolfTorso')
+  const mask = parts.findIndex((p) => p.name === 'WolfMask')
   const pose = new T.Vector4()
+  const bend = { value: 1 }
   const mat = m.smooth.clone()
   mat.alphaToCoverage = true
   mat.customProgramCacheKey = () => 'wolf-fur'
@@ -233,6 +268,7 @@ export function wolfFur(m: Models, parent: T.Group, parts: Model[]) {
     s.uniforms.breeze = m.breeze
     s.uniforms.joint = { value: joints }
     s.uniforms.pose = { value: pose }
+    s.uniforms.bend = bend
     const msaa = r.getContext().getContextAttributes()?.antialias
     s.vertexShader =
       fields +
@@ -240,39 +276,41 @@ export function wolfFur(m: Models, parent: T.Group, parts: Model[]) {
       attribute vec4 root, tuft;
       uniform mat4 joint[${parts.length}];
       uniform vec4 pose;
+      uniform float bend;
       uniform vec2 breeze;
     ` +
       s.vertexShader
         .replace(
           '#include <beginnormal_vertex>',
           /* glsl */ `
-        mat4 bindPose = joint[int(root.w)];
-        vec3 objectNormal = normalize(mat3(bindPose)*normal);
+        mat4 bone = joint[int(root.w)];
+        vec3 objectNormal = normalize(mat3(bone)*normal);
       `,
         )
         .replace(
           '#include <begin_vertex>',
           /* glsl */ `
         float t = position.y;
+        // The fourth color channel carries twist.
         float roll = 2.*color.a-1.;
         vColor.a = 1.;
         float len = .25*tuft.w;
-        vec3 stem = (bindPose*vec4(root.xyz,1.)).xyz;
-        vec3 comb = mat3(bindPose)*tuft.xyz;
+        vec3 stem = (bone*vec4(root.xyz,1.)).xyz;
+        vec3 comb = mat3(bone)*tuft.xyz;
         vec3 side = cross(objectNormal,comb);
         vec3 spread = normalize(side+.23*roll*objectNormal);
-        float mane = root.w==0. ? smoothstep(.03,.51,root.y) : 0.;
+        float mane = root.w==${torso}. ? smoothstep(.03,.51,root.y) : 0.;
         float lift = .33 + .11*roll + mane*.28*pose.x - .33*dot(comb,objectNormal);
-        float wave = sin(7.*breeze.x+3.4*stem.x+4.1*stem.z);
+        float wave = sin(7.*breeze.x-3.4*stem.x-.54*stem.z);
         vec3 wind = vec3(1.,.08,.16)*breeze.y*(2.25+wave);
         wind.y += pose.y*.093;
         vec3 transformed = stem + len * (
            spread * ((.71+.15*t)*position.x) + comb * t +
-           objectNormal * (t*(lift+.18*(1.-t))-.026) +
-           t*t*wind*tuft.w);
+           objectNormal * (t*(lift+.18*bend*(1.-t))-.026) +
+           t*mix(1.,t,bend)*wind*tuft.w);
         fiber = normalize(mat3(viewMatrix)*(comb+lift*objectNormal));
         lockUV = vec2((float(gl_InstanceID%4)+position.x+.5)*.25,t);
-        maskHair = root.w==2. ? 1. : 0.;
+        maskHair = root.w==${mask}. ? 1. : 0.;
         coverage = clamp((pose.z-float(gl_InstanceID))*pose.w,0.,1.);
       `,
         )
@@ -282,8 +320,10 @@ export function wolfFur(m: Models, parent: T.Group, parts: Model[]) {
         #include <fog_vertex>
         // The roots facing away are buried. Keep a generous allowance
         // for the wispy edge and the moving crest.
-        if (dot(cameraPosition-stem,objectNormal) < -.65*length(cameraPosition-stem))
-          gl_Position = vec4(2., 2., 2., 1.);
+        vec3 view = cameraPosition-stem;
+        float facing = dot(view,objectNormal)*inversesqrt(.00001+dot(view,view));
+        coverage *= smoothstep(-.72,-.49,facing);
+        if (coverage < .06) gl_Position = vec4(2., 2., 2., 1.);
       `,
         )
     s.fragmentShader =
@@ -341,6 +381,10 @@ export function wolfFur(m: Models, parent: T.Group, parts: Model[]) {
   }
   mesh.onBeforeRender = (_, __, camera) => {
     const d = bounds.center.distanceTo(camera.position)
+    // Ease the centre pair onto the straight edge before dropping them.
+    bend.value = 1 - T.MathUtils.smoothstep(d, 3, 6)
+    if (bend.value > 0) g.setDrawRange(0, 12)
+    else g.setDrawRange(12, 6)
     // A moving band at the end of the list fades each tuft completely
     // before dropping it from the draw. Thin the pack first, then the outline.
     const near = 1 - T.MathUtils.smoothstep(d, 3, 9)
