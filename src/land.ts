@@ -13,6 +13,7 @@ import {
   sceneryTravel as travel,
   solidFirst,
   spruceRanges,
+  spruceReach,
   spruceFar,
   spruceNear,
   branchDepth,
@@ -278,7 +279,8 @@ export function woodland(scene: T.Scene, m: Models, atlas: ReturnType<typeof spr
   const last = new T.Vector3(Infinity, 0, 0),
     orientation = new T.Quaternion()
   const previousSun = new T.Vector3(Infinity, 0, 0)
-  let width = 0,
+  let reach = 0,
+    width = 0,
     height = 0
   // Include both representations throughout the transition and allow for
   // camera travel between list rebuilds. Never demote a tree to fit a batch.
@@ -287,8 +289,10 @@ export function woodland(scene: T.Scene, m: Models, atlas: ReturnType<typeof spr
     updateTrees(s, camera.position, now)
     const from = camera.position
     const lens = camera.projectionMatrix.elements
+    const range = spruceReach(scene.fog instanceof T.FogExp2 ? scene.fog.density : 0)
     if (
       !changed &&
+      range === reach &&
       from.distanceToSquared(last) < travel ** 2 &&
       m.sun.target.position.distanceToSquared(previousSun) < travel ** 2 &&
       camera.quaternion.angleTo(orientation) < turn &&
@@ -297,6 +301,7 @@ export function woodland(scene: T.Scene, m: Models, atlas: ReturnType<typeof spr
     )
       return
     previousSun.copy(m.sun.target.position)
+    reach = range
     last.copy(from)
     orientation.copy(camera.quaternion)
     width = lens[0]
@@ -354,7 +359,7 @@ export function woodland(scene: T.Scene, m: Models, atlas: ReturnType<typeof spr
       const dx = f.x - x,
         dz = f.z - z,
         d = dx * dx + dz * dz
-      if (d > f.midEnd) continue
+      if (d > f.midEnd || d > reach * reach) continue
       // Trees behind us can still throw shadows into view.
       if (d < f.nearEnd && view.casts(f.bounds)) shadeTrees.add(f.matrix)
       if (!view.sees(f.bounds)) continue

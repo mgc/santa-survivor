@@ -33,14 +33,22 @@ export const groveDetail: Band = [36, 44]
 // The camera can move this far before the CPU refreshes instance lists.
 export const sceneryTravel = 0.72
 const stagger = 0.05
+const fogEnd = 2.18
+const slack = sceneryTravel + 0.12
 export const nearest = ([start]: Band) => start / (1 + stagger)
 export const furthest = ([, end]: Band) => end / (1 - stagger)
+
+// The shader already hides these trees entirely. Round outwards to whole
+// metres so a strengthening squall doesn't rebuild every list every frame.
+export function spruceReach(density: number) {
+  const end = density > 0 ? Math.min(spruceFar[1], fogEnd / density) : spruceFar[1]
+  return Math.ceil(Math.max(spruceNear[1], end) / (1 - stagger) + slack)
+}
 
 // Match the shader's per-tree stagger, with a few extra centimetres for
 // differences in float precision and the GPU sine approximation.
 export function spruceRanges(x: number, z: number) {
   const scale = 1 + stagger * Math.sin(2.37 * x + 3.71 * z)
-  const slack = sceneryTravel + 0.12
   // Both meshes have the same silhouette. Only the near shader runs
   // during the detail fade. The middle copy starts at the exact cut.
   const cut = spruceNear[1] / scale
@@ -195,7 +203,7 @@ export function treeMaterial(
         // Match the hills' radial haze at long range. The last trees dissolve
         // at 137–193 m in sun, closer in snow and whiteouts.
         vFogDepth = mix(vFogDepth, length(mvPosition.xyz), smoothstep(18., 57., treeD));
-        distanceMask.xy *= 1. - smoothstep(1.55, 2.18, fogDensity * treeD);
+        distanceMask.xy *= 1. - smoothstep(1.55, ${fogEnd}, fogDensity * treeD);
       #endif
       if (distanceMask.x >= distanceMask.y) gl_Position = vec4(2., 2., 2., 1.);
     `,
