@@ -22,7 +22,7 @@ export function forInstances<M extends T.Material>(base: M) {
 // with its real target bound and restore the canvas before yielding.
 export function compilePass(
   renderer: T.WebGLRenderer,
-  target: T.WebGLRenderTarget,
+  target: T.WebGLRenderTarget | null,
   objects: T.Object3D,
   camera: T.Camera,
   lights?: T.Scene,
@@ -38,6 +38,29 @@ export function compilePass(
   } finally {
     if (lights) lights.fog = fog
     renderer.setRenderTarget(saved)
+  }
+}
+
+// Some drivers defer pipeline setup until the first actual draw. Render
+// a single pixel before the regular frame overwrites the same output.
+export function drawPixel(
+  renderer: T.WebGLRenderer,
+  world: T.Scene,
+  camera: T.Camera,
+  target: T.WebGLRenderTarget | null = null,
+) {
+  const saved = renderer.getRenderTarget()
+  const previous = renderer.getScissor(new T.Vector4())
+  const scissor = renderer.getScissorTest()
+  try {
+    renderer.setRenderTarget(target)
+    renderer.setScissor(0, 0, 1, 1)
+    renderer.setScissorTest(true)
+    renderer.render(world, camera)
+  } finally {
+    renderer.setRenderTarget(saved)
+    renderer.setScissor(previous)
+    renderer.setScissorTest(scissor)
   }
 }
 

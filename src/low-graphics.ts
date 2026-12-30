@@ -173,6 +173,7 @@ export async function lowGraphics(
   )
   return {
     dispose: () => frame.dispose(),
+    frame,
     // Low skips the full shader warm-up. Draw the lane on one pixel so
     // its trees and gate are ready even if the fight faces the other way.
     prepare() {

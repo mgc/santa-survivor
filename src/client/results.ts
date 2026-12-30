@@ -84,7 +84,7 @@ function table(crew: Column[], me: string) {
   const headings = crew.map(
     ({ id, profile }) =>
       `<th scope="col" style="--elf:${colors[profile.color]}" ${id === me ? 'aria-current="true"' : ''}>
-      <img alt=""><span title="${profile.name}">${profile.name}</span>
+      <canvas aria-hidden="true"></canvas><span title="${profile.name}">${profile.name}</span>
     </th>`,
   )
   let award = 0
@@ -107,22 +107,37 @@ function table(crew: Column[], me: string) {
   </table>`
 }
 
-export function results(send: Send, portrait: (look: Profile) => string) {
+export function results(send: Send, portrait: (look: Profile) => Promise<ImageBitmap>) {
   const finish = el('#outcome'),
     scores = el('#crew-scores'),
     caption = el('#ending-caption'),
     again = el('#again')
   const looks = new Map<string, Profile>()
   const records = new Map<string, number>()
-  const portraits = new Map<string, string>()
+  const portraits = new Map<string, Promise<ImageBitmap | null>>()
+  const pending: { canvas: HTMLCanvasElement; look: Profile }[] = []
+  let failed = false
   function picture(look: Profile) {
     const key = JSON.stringify(look)
     let image = portraits.get(key)
     if (!image) {
-      image = portrait(look)
+      // Context loss can interrupt a read. Don't retry it every snapshot
+      // or prevent the rest of the portraits and replay vote from working.
+      image = portrait(look).catch(() => {
+        failed = true
+        return null
+      })
       portraits.set(key, image)
     }
     return image
+  }
+  function paint(canvas: HTMLCanvasElement, look: Profile) {
+    void picture(look).then((image) => {
+      if (!image || !canvas.isConnected) return
+      canvas.width = image.width
+      canvas.height = image.height
+      canvas.getContext('2d')?.drawImage(image, 0, 0)
+    })
   }
   let firstFrame: number | undefined
   let round = -1,
@@ -138,7 +153,13 @@ export function results(send: Send, portrait: (look: Profile) => string) {
     remember(s: World) {
       if (s.phase === 'waiting') {
         looks.clear()
-        portraits.clear()
+        // Reuse the same crew on replay, but don't accumulate old outfits.
+        if (failed || portraits.size > defaults.length) {
+          for (const image of portraits.values()) void image.then((bitmap) => bitmap?.close())
+          portraits.clear()
+          failed = false
+        }
+        pending.length = 0
         previous = undefined
         return
       }
@@ -151,9 +172,8 @@ export function results(send: Send, portrait: (look: Profile) => string) {
         if (victory(s) && s.stats[p.id] && p.previousBest !== undefined)
           records.set(p.id, p.previousBest)
       }
-      // Prepare one portrait per snapshot behind the Christmas Eve tally.
-      // The first WebGL readback can take noticeably longer than the rest.
-      if (s.phase === 'tally' && s.day === s.days) {
+      // Leave the first frame of the nightly tally to its own layout.
+      if (s.phase === 'tally' && s.day === s.days && s.now - s.started > 200) {
         for (const [id, row] of Object.entries(s.stats)) {
           const profile = looks.get(id) ?? defaults[row.i]
           if (!portraits.has(JSON.stringify(profile))) {
@@ -170,16 +190,23 @@ export function results(send: Send, portrait: (look: Profile) => string) {
         // Joining an already finished game goes straight to the results.
         firstFrame = now - s.started >= endingMs ? s.started : undefined
         round = s.round
+        pending.length = 0
         shown = ''
         celebrating = false
         finish.className = s.phase
         el('#closing-score').innerHTML = summary(s, caption)
       } else firstFrame ??= now
       const age = now - (firstFrame ?? now)
-      finish.hidden = age < endingMs
-      caption.hidden = age >= endingMs + 450
-      caption.classList.toggle('leaving', !finish.hidden)
-      if (age < 500 || previous === s) return
+      const holding = age < endingMs
+      const faded = age >= endingMs + 450
+      if (finish.hidden !== holding) finish.hidden = holding
+      if (caption.hidden !== faded) caption.hidden = faded
+      caption.classList.toggle('leaving', !holding)
+      // A wipeout has no preceding tally. Never draw the entire crew in a
+      // single frame, even when a late join skips the ending altogether.
+      const next = pending.shift()
+      if (next) paint(next.canvas, next.look)
+      if (age < 160 || previous === s) return
       previous = s
       const crew = Object.entries(s.stats)
         .map(([id, stats]) => ({ id, stats, profile: looks.get(id) ?? defaults[stats.i] }))
@@ -194,8 +221,11 @@ export function results(send: Send, portrait: (look: Profile) => string) {
         finish.style.setProperty('--elves', String(crew.length))
         finish.classList.toggle('crowded', crew.length >= 7)
         scores.innerHTML = table(crew, p.id)
-        scores.querySelectorAll('img').forEach((image, i) => {
-          image.src = picture(crew[i].profile)
+        pending.length = 0
+        scores.querySelectorAll('canvas').forEach((canvas, i) => {
+          const look = crew[i].profile
+          if (portraits.has(JSON.stringify(look))) paint(canvas, look)
+          else pending.push({ canvas, look })
         })
       }
       if (victory(s)) {
@@ -220,7 +250,8 @@ export function results(send: Send, portrait: (look: Profile) => string) {
         }
       }
       txt(again, p.ready ? 'Ready · Cancel' : 'Play again')
-      again.className = p.ready ? 'chosen' : 'gold'
+      const style = p.ready ? 'chosen' : 'gold'
+      if (again.className !== style) again.className = style
       html(el('#votes'), online(s).length > 1 ? votes(s) : '')
     },
   }

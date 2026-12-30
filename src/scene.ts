@@ -1,3 +1,4 @@
+import { resultPortraits } from './client/elf-portrait.ts'
 import { indoors } from './game/interior.ts'
 import { arrows } from './archery.ts'
 import { launch, releasedArrow } from './game/bow.ts'
@@ -35,7 +36,7 @@ import { effects } from './effects.ts'
 import { tracks } from './tracks.ts'
 import { goods, marker } from './goods.ts'
 import { crewLimbs, elf } from './elf.ts'
-import { compilePass, prepareDraws } from './scene-draw.ts'
+import { compilePass, drawPixel, prepareDraws } from './scene-draw.ts'
 import { cabin } from './cabin.ts'
 import { holiday } from './holiday.ts'
 import { finales } from './endings.ts'
@@ -88,6 +89,7 @@ export async function build(
   let intruders: ReturnType<typeof visitor> | undefined
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)')
   const vacation = holiday(m, style !== 'original')
+  const portraits = resultPortraits(renderer, m)
   const casters = prepareDraws(scene, () => {
     pose()
     patrol.pose()
@@ -143,12 +145,16 @@ export async function build(
   await Promise.all([...programs, environment.shapeSnow(progress)])
   return {
     avatars,
+    portraits,
     models: m,
     setLow,
     render,
     // Some drivers defer pipeline setup until the first actual draw, even
     // after compileAsync. Pay that cost during loading on one hidden pixel.
     prepare(camera: T.Camera) {
+      // Creating the multisample target can wait on pending WebGL commands.
+      // Allocate it only after the main scene has finished compiling.
+      void portraits.prepare()
       environment.prepare()
       if (low) {
         low.prepare()
@@ -158,23 +164,17 @@ export async function build(
       trail.prepare()
       powderFX.prepare(camera)
       assaultFX.prepare(camera)
-      const previous = renderer.getScissor(new T.Vector4())
-      const scissor = renderer.getScissorTest()
       const sample = avatars[0].root
       const visible = sample.visible
       try {
-        renderer.setScissor(0, 0, 1, 1)
-        renderer.setScissorTest(true)
         // compileAsync links hidden materials too, but the first stencil draw
         // can still stall when Santa closes in. One elf covers every seat.
         sample.visible = true
         outlines[0](true)
-        renderer.render(scene, camera)
+        drawPixel(renderer, scene, camera)
       } finally {
         outlines[0](false)
         sample.visible = visible
-        renderer.setScissor(previous)
-        renderer.setScissorTest(scissor)
         powderFX.reset()
         assaultFX.reset()
         trail.reset()
@@ -205,6 +205,8 @@ export async function build(
       emptyLobby = false,
     ) {
       const age = Math.max(0, now - s.started) / 1000
+      if (s.phase === 'tally' && s.day === s.days && s.tally?.missing.length === 0)
+        vacation.prepare(s.round, people, age, renderer, low?.frame ?? null)
       // Share the live rigs and item serials with the kitchen. Its lens
       // sees only this room, with individual limbs in place of yard batches.
       const inside = indoors(people[0]) && (live(s) || s.phase === 'tally')
@@ -254,7 +256,7 @@ export async function build(
         render(loft.scene, loft.camera)
         return null
       }
-      if (s.phase === 'vacation') return vacation(s, people, age, camera)
+      if (s.phase === 'vacation') return vacation.update(s, people, age, camera)
       const { cinema, actors: cast } = endings(s, people, age, camera)
       const actors = emptyLobby
         ? []

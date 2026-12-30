@@ -239,7 +239,7 @@
   padding-bottom: 0;
   border-bottom: 0.13rem solid #d8b678;
 }
-#crew-scores img {
+#crew-scores canvas {
   display: block;
   margin: auto;
   max-width: 100%;
@@ -386,7 +386,7 @@
   #crew-scores {
     --portrait-height: 3.7rem;
   }
-  #crew-scores img {
+  #crew-scores canvas {
     height: var(--portrait-height);
   }
   /* Let the portraits scroll away but keep the names over their columns. */

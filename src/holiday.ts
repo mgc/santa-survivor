@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { compilePass, drawPixel } from './scene-draw.ts'
 import { center } from './faces/geometry.ts'
 import { buildFace, fittedCap } from './faces/rig.ts'
 import { crownMount } from './crown.ts'
@@ -276,7 +277,7 @@ export function holiday(m: Models, expressive = true) {
     return { chair, upper, dress, wear: crownMount(m, cap.parent!, cap) }
   })
   const pivot = new T.Vector3()
-  return (world: World, people: Elf[], t: number, camera: T.PerspectiveCamera) => {
+  function update(world: World, people: Elf[], t: number, camera: T.PerspectiveCamera) {
     m.daylight.value = 1
     m.lamps.value = 0 // This scene shares the elves, far from the workshop.
     const n = people.length
@@ -348,4 +349,58 @@ export function holiday(m: Models, expressive = true) {
       })
     return s
   }
+
+  // The final tally lasts 6.5 seconds. Link the beach shaders against the
+  // actual output (Low uses a linear buffer), then fit one guest per frame.
+  let preparedRound = -1,
+    guest = 0,
+    pass = 0
+  let output: T.WebGLRenderTarget | null | undefined
+  const eye = new T.PerspectiveCamera(45, 1.75, 0.055, 100)
+  eye.position.set(0, 1.6, 10)
+  const clothing: T.Material[] = [m.painted, m.smooth, m.finished]
+  function prepare(
+    round: number,
+    people: Elf[],
+    age: number,
+    renderer: T.WebGLRenderer,
+    target: T.WebGLRenderTarget | null,
+  ) {
+    if (age < 0.6) return
+    if (preparedRound !== round) {
+      preparedRound = round
+      guest = 0
+    }
+    if (output !== target) {
+      output = target
+      pass = 0
+      void compilePass(renderer, target, s, eye)
+      return
+    }
+    if (age > 1.05 && guest < people.length) {
+      const p = people[guest++]
+      guests[p.i].dress(p.profile ?? defaults[p.i])
+      return
+    }
+    // A first draw of every material at once stalls even after linking.
+    // Space the shore, each costume material and the contact shadows over
+    // the quiet part after the last tally animation. Reuse on replay.
+    const shadows = clothing.length + 1
+    if (pass > shadows || age < 3.25 + 0.4 * pass) return
+    const hidden = new Set<T.Material>()
+    s.traverse((o) => {
+      if (!(o instanceof T.Mesh)) return
+      const mat = o.material
+      const batch = mat.transparent ? shadows : 1 + clothing.indexOf(mat)
+      if (mat.visible && batch !== pass) hidden.add(mat)
+    })
+    try {
+      for (const mat of hidden) mat.visible = false
+      drawPixel(renderer, s, eye, target)
+      pass++
+    } finally {
+      for (const mat of hidden) mat.visible = true
+    }
+  }
+  return { prepare, update }
 }

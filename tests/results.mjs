@@ -210,7 +210,20 @@ try {
   await agree(d.crew, (a) => Object.keys(a.s.stats).length === 10)
   await win(311)
   await sleep(1600)
-  assert.equal(await red.page.locator('#crew-scores img').count(), 10)
+  // A blank canvas has the same CSS dimensions as a completed portrait.
+  // Check for real pixels, a transparent margin and distinct outfits.
+  for (const a of d.crew) {
+    const faces = await a.page.locator('#crew-scores canvas').evaluateAll((canvases) =>
+      canvases.map((c) => {
+        const { data } = c.getContext('2d').getImageData(0, 0, c.width, c.height)
+        if (data[3] || !data.some((value, i) => i % 4 === 3 && value === 255)) return null
+        return data.reduce((sum, value) => sum + value, 0)
+      }),
+    )
+    assert.equal(faces.length, 10)
+    assert(!faces.includes(null))
+    assert(new Set(faces).size > 1)
+  }
   assert.equal(await red.page.locator('tbody td').count(), 70)
   await shot(red, 'ten-elves')
   await shot(blue, 'ten-compact')
