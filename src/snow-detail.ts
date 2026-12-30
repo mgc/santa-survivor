@@ -90,6 +90,7 @@ export function detailGrid(
     const mesh = new T.Mesh(geometry, rows[0].tiles[0].mesh.material)
     mesh.renderOrder = 3
     mesh.receiveShadow = true
+    mesh.visible = false
     scene.add(mesh)
     const box = new T.Box3()
     geometry.boundingSphere = new T.Sphere()

@@ -151,6 +151,40 @@ test('Low joins uniformly sampled tiles and restores both ice and fine snow on t
   assert.deepEqual(visible(), high)
 })
 
+test('flurries prepare the detail buffers before cutting into the visible snow', () => {
+  const scene = new T.Scene()
+  const grid = snowGrid(scene, powder, ice)
+  for (const { tiles } of grid.rows)
+    for (const { x, z, bounds } of tiles) {
+      bounds.min.set(x - side / 2, -1, z - side / 2)
+      bounds.max.set(x + side / 2, 3, z + side / 2)
+    }
+  const camera = new T.PerspectiveCamera(57, 16 / 9, 0.055, 295)
+  camera.position.set(0, 4, 18)
+  camera.rotation.x = -0.3
+  camera.updateMatrixWorld()
+  const visible = () =>
+    grid.rows.flatMap(({ tiles }) =>
+      tiles
+        .filter(({ mesh }) => mesh.visible)
+        .map(({ mesh }) => [mesh.geometry.index!.id, { ...mesh.geometry.drawRange }]),
+    )
+  grid.update(camera)
+  const base = visible()
+  const count = scene.children.length
+  grid.update(camera, 0.05)
+  const blocks = scene.children.slice(count)
+  assert.equal(blocks.length, 9)
+  assert(blocks.every((b) => !b.visible))
+  assert.deepEqual(visible(), base)
+  grid.update(camera, 0.09)
+  assert(blocks.every((b) => b.visible))
+  assert.notDeepEqual(visible(), base)
+  grid.update(camera, 0)
+  assert(blocks.every((b) => !b.visible))
+  assert.deepEqual(visible(), base)
+})
+
 test('the moving 7 cm patch mates with the base across tiles and reuses six blocks per step', () => {
   const camera = new T.OrthographicCamera(-80, 80, 80, -80, 0.01, 90)
   camera.position.set(0, 45, -36)

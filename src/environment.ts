@@ -35,7 +35,10 @@ export function createEnvironment(
   contact.paint(m)
   let fraction = 0
   return {
-    prepare: () => atlas.prepare(renderer),
+    prepare() {
+      atlas.prepare(renderer)
+      illumination.prepare()
+    },
     maps: ground.maps,
     treeLight: tree.light,
     setLow(materials?: Parameters<typeof ground.setLow>[0]) {
@@ -54,7 +57,7 @@ export function createEnvironment(
       const me = people[0]
       if (!me) return
       fraction += (progress(s) - fraction) * (1 - Math.exp(-5.6 * dt))
-      m.daylight.value = 1 - illumination(s, me, now, camera)
+      m.daylight.value = 1 - illumination.update(s, me, now, camera)
       const intensity = squall(s, now)
       m.breeze.value.set(
         (now * 0.00053) % (2 * Math.PI),

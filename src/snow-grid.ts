@@ -144,8 +144,10 @@ export function snowGrid(scene: T.Scene, surface: T.Material, icy: T.Material) {
   let details: ReturnType<typeof detailGrid> | undefined
   let lowDetails: ReturnType<typeof detailGrid> | undefined
   function update(camera: T.Camera, cover = 0, focus: Vec = camera.position) {
+    // Allocate and stitch the layouts during the first flurries. Filling
+    // and uploading the nine visible blocks can then wait for deeper snow.
     const close = cover > 0.08
-    if (close) {
+    if (cover > 0.04) {
       if (simple) lowDetails ??= detailGrid(scene, rows, coarse!, dense, side, coarseStep)
       else details ??= detailGrid(scene, rows, high, dense, side)
     }

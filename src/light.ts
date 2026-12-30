@@ -357,7 +357,7 @@ export function lighting(s: T.Scene, renderer: T.WebGLRenderer, m: Models) {
   const azimuth = new T.Vector3().fromArray(sunSettings.direction).normalize()
   const u = new T.Vector3(0, 1, 0).cross(azimuth).normalize(),
     v = new T.Vector3().crossVectors(azimuth, u)
-  return (world: World, me: Elf, now: number, camera: T.Camera) => {
+  function update(world: World, me: Elf, now: number, camera: T.Camera) {
     const t = (now * 0.001) % 10000
     // A team wipe can happen while the sun is still high. Hold the light
     // at the moment they fell, even while the replay vote is open.
@@ -425,5 +425,13 @@ export function lighting(s: T.Scene, renderer: T.WebGLRenderer, m: Models) {
     }
     flakes(t, intensity, storm || (!m.low && (snow || world.phase === 'siege')))
     return n
+  }
+  return {
+    update,
+    prepare() {
+      // Low skips the High program batch. Include its unlit flakes in
+      // the one-pixel warm-up, before the first storm starts.
+      if (m.low) flakes(0, 0, true)
+    },
   }
 }
