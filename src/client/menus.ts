@@ -46,6 +46,7 @@ import { tune } from '../game/rules.ts'
 import { canRestart, live, type World } from '../game/world.ts'
 import { clamp } from '../game/geometry.ts'
 import { hrtfEnabled, musicMuted, muted, toggleHrtf, toggleMusic, toggleSound } from '../audio.ts'
+import { analytics, toggleAnalytics } from './analytics.ts'
 import type { Destination } from './guide.ts'
 import { icon, itemIcon, type Icon } from './icons.ts'
 import {
@@ -611,7 +612,6 @@ function controls(s: World) {
     'E',
     'Interact. Hold to revive or free a friend. Tap when downed to make a snow angel.',
   )
-  const stats = el<HTMLInputElement>('#analytics-enabled')
   const settings =
     '<button data-sound>' +
     icon(muted() ? 'muted' : 'audio') +
@@ -628,11 +628,11 @@ function controls(s: World) {
     ' <kbd>L</kbd></button> <button data-fps aria-keyshortcuts="P">' +
     (el('#fps').hidden ? 'Show FPS' : 'Hide FPS') +
     ' <kbd>P</kbd></button>' +
-    (el('#analytics-setting').hidden
+    (!toggleAnalytics
       ? ''
       : ` <button data-analytics role="switch" aria-label="Share game statistics"
-          aria-checked="${stats.checked}" title="Share milestones, errors, country and a random browser ID">
-          Share game statistics · ${stats.checked ? 'On' : 'Off'}</button>`)
+          aria-checked="${!!analytics}" title="Share milestones, errors, country and a random browser ID">
+          Share game statistics · ${analytics ? 'On' : 'Off'}</button>`)
   if (layout === 'Controller')
     return (
       '<section><h3>In the yard</h3>' +
@@ -798,7 +798,7 @@ export function menus(
       return
     }
     if ('analytics' in d) {
-      el('#analytics-enabled').click()
+      toggleAnalytics?.()
       last = -Infinity
       return
     }

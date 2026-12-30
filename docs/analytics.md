@@ -11,7 +11,17 @@ The production desktop game on `https://santa.horse` posts small batches to `/ap
 
 ## First production deployment
 
-1. Create a [Cloudflare Access self-hosted application](https://developers.cloudflare.com/cloudflare-one/access-controls/applications/http-apps/self-hosted-public-app/) with public hostname `santa.horse` and path `/admin/analytics`. Limit the Allow policy to the people who should see the report. Leave the game and `/api/events` public.
+1. In **Zero Trust → Access controls → Applications**, select **Create new application → Self-hosted and private → Add public hostname**. Configure [Cloudflare Access for just the dashboard path](https://developers.cloudflare.com/workers/configuration/cloudflare-access/#protect-a-specific-hostname-custom-domain-or-path).
+
+   | Field | Value |
+   | --- | --- |
+   | Subdomain | Leave blank |
+   | Domain | `santa.horse` |
+   | Path | `admin/analytics` |
+   | Allow policy | Include only the email addresses of dashboard viewers |
+
+   Check that the [application](https://developers.cloudflare.com/cloudflare-one/access-controls/applications/http-apps/self-hosted-public-app/) has one destination, `santa.horse/admin/analytics`. A [blank path or wildcard](https://developers.cloudflare.com/cloudflare-one/access-controls/policies/app-paths/) would cover the entire site. Keep Worker-wide protection off. With no broader Access policy, the game and `/api/events` stay public without overrides.
+
 2. Set two Worker variables on `santa-survivor` through the Cloudflare dashboard. Set `ANALYTICS_TEAM` to just the team name in `https://TEAM.cloudflareaccess.com`. Set `ANALYTICS_AUD` to the application’s audience tag. Wrangler preserves these settings with `keep_vars`. Use server-side variables only. The [Worker](../worker/index.ts) checks the [Access application token](https://developers.cloudflare.com/cloudflare-one/access-controls/applications/http-apps/authorization-cookie/validating-json/) on every report request. A missing configuration, invalid token or alternate hostname produces a 404.
 3. With D1 edit access to the account in [wrangler.jsonc](../wrangler.jsonc), create `santa-survivor-analytics` using `pnpm exec wrangler d1 create santa-survivor-analytics --no-update-config`, or select the existing database. Put its UUID in `database_id` on the existing `ANALYTICS` binding. Confirm the rate limiter namespace is unused by other limiters in this account. Apply the [migration](../migrations/0001_milestones.sql) before sending game traffic.
 
@@ -38,6 +48,6 @@ For an optional SQL backup, use `pnpm exec wrangler d1 export ANALYTICS --remote
 
 ## Privacy and limits
 
-Open **About** in the lobby or **Controls** during play to switch **Share game statistics** off. This removes the browser ID from local storage, discards queued events and stops future reports. Existing summaries remain. Global Privacy Control, unavailable local storage, automated browsers, iframes and other origins disable collection.
+Open **Controls** during play to switch **Share game statistics** off. This removes the browser ID from local storage, discards queued events and stops future reports. Existing summaries remain. Global Privacy Control, unavailable local storage, automated browsers, iframes and other origins disable collection.
 
 [Milestones](../src/client/analytics.ts) update one D1 summary per browser and game. [The collector](../worker/collect.ts) stores the country code from Cloudflare, or `XX` if unavailable. The edge limiter uses the connecting IP as a temporary rate-limit key. D1 gets no IPs, invite URLs, room or seat IDs, display names, voice, raw exceptions or action logs. Browser IDs never enter the shared game document. The public endpoint validates and rate-limits requests, but clients can misreport their own activity. Use these statistics for game design.

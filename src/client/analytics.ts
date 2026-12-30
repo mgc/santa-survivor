@@ -112,6 +112,7 @@ export class Milestones {
 }
 
 export let analytics: Milestones | undefined
+export let toggleAnalytics: (() => void) | undefined
 const preference = 'santa-survivor:analytics'
 const disabled = 'off'
 
@@ -124,7 +125,6 @@ export function startAnalytics() {
     ('globalPrivacyControl' in navigator && navigator.globalPrivacyControl)
   )
     return
-  const setting = document.querySelector<HTMLInputElement>('#analytics-enabled')!
   const visit = crypto.randomUUID()
   const entry = document.querySelector<HTMLScriptElement>('script[type="module"][src]')?.src
   const build = /-([\w-]{8})\.js$/.exec(entry ?? import.meta.url)?.[1] ?? 'unknown'
@@ -152,38 +152,23 @@ export function startAnalytics() {
     else if (!timer) timer = window.setTimeout(flush, 350)
   }
 
-  function configure() {
+  function configure(enabled?: boolean) {
     queue.length = 0
     analytics = undefined
     try {
       let id = localStorage.getItem(preference)
-      setting.checked = id !== disabled
-      if (setting.checked) {
-        if (!id || !uuid.test(id)) {
-          id = crypto.randomUUID()
-          localStorage.setItem(preference, id)
-        }
-        analytics = new Milestones(id, enqueue)
+      if (enabled !== undefined || !id || (id !== disabled && !uuid.test(id))) {
+        id = enabled === false ? disabled : crypto.randomUUID()
+        localStorage.setItem(preference, id)
       }
-      document.getElementById('analytics-setting')!.hidden = false
+      if (id !== disabled) analytics = new Milestones(id, enqueue)
+      toggleAnalytics = () => configure(!analytics)
     } catch {
       // No persistent storage, no tracking.
-      setting.checked = false
+      toggleAnalytics = undefined
     }
   }
   configure()
-  setting.onchange = () => {
-    if (!setting.checked) {
-      analytics = undefined
-      queue.length = 0
-    }
-    try {
-      localStorage.setItem(preference, setting.checked ? crypto.randomUUID() : disabled)
-      configure()
-    } catch {
-      setting.checked = false
-    }
-  }
   addEventListener('storage', (e) => {
     if (e.key === preference) configure()
   })

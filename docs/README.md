@@ -92,7 +92,7 @@ For a [static deployment](#deploy-to-a-static-host-or-cdn), use a secure WebSock
 
 A room link contains its document ID. Anyone with the ID and relay access can modify shared state. Use it with trusted players. The browser keeps the last room ID in local storage and each tab keeps its own seat ID in session storage. Peers exchange the document and live updates through the relay.
 
-On `santa.horse`, **Share game statistics** in **About** or **Controls** lets you opt out of [milestone analytics](analytics.md). The game uses a random browser ID to count returning players. Other hosts can serve the static archive without the analytics Worker.
+On `santa.horse`, open **Controls** during play and turn off **Share game statistics** to opt out of [milestone analytics](analytics.md). The game uses a random browser ID to count returning players. Other hosts can serve the static archive without the analytics Worker.
 
 ## Choose a difficulty
 
