@@ -140,7 +140,7 @@ For example, queue a console while the team has ore but no wisp. A car queued be
 
 ### How many steps per present?
 
-Every recipe follows **mill → carry → wrap → carry → deliver**. All costs below are per toy. There is no refining step. Only the console needs a wisp.
+Every recipe follows **mill → carry → wrap → carry → deliver**. All costs below are per toy. There is no refining step. Both electronic toys need one wisp each.
 
 | Toy | Design | Materials | Base cycle | Tool to assist |
 |---|---|---|---:|---|
@@ -149,10 +149,13 @@ Every recipe follows **mill → carry → wrap → carry → deliver**. All cost
 | Pine bird | Wooden toys | 2 sticks + 1 pinecone | 12 s | Saw |
 | Mechanical robot | Mechanical toys | 1 wood + 1 ore | 15 s | Screwdriver |
 | Game console | Electronic toys | 2 ore + 1 wisp | 7 s | Soldering iron |
+| Walkie Talkie | Electronic toys | 4 ore + 4 sticks + 1 wisp | 7 s | Soldering iron |
+
+Join [voice](voice.md#walkie-talkies) with **Y** and hold **T** to broadcast with an unwrapped **Walkie Talkie**. Press **1**, **2** or **3** to stow it on your belt and keep talking while you work. An elf can listen by carrying a set or standing within 5 m of one. Santa sometimes requests sets of two to four from day 4 in Quick Game or day 7 in 12 Days.
 
 ### Click to help the mill
 
-The mill works unattended. The aurora swirls above the chute even when the mill is idle. It spins faster as a toy takes shape. Mint-green sparks swirl for wooden toys, blue and violet spirals turn for robots, and electric cyan pulses sweep through the glass for consoles. The tank flashes gold when a toy is ready. The chimney stays lit while a toy is waiting.
+The mill works unattended. The aurora swirls above the chute even when the mill is idle. It spins faster as a toy takes shape. Mint-green sparks swirl for wooden toys, blue and violet spirals turn for robots, and electric cyan pulses sweep through the glass for electronic toys. The tank flashes gold when a toy is ready. The chimney stays lit while a toy is waiting.
 
 **Swift mill** shortens new cycles by 25%. The wheels turn faster, the aurora spins three times as fast and a gold star orbits inside the tank.
 
@@ -201,7 +204,7 @@ From day three, each of **Mechanical toys** and **Electronic toys** still locked
 
 In **12 Days**, Santa requires at least one new robot each morning from day 6 and one new console each morning from day 9. These toys count toward the preview total. They arrive even if the crew skipped a design, has no wisps or has a full backlog. Buy Pickaxe and Mechanical toys by night 5, then Electronic toys by night 8. Bring wisps home at dusk on day 8. Missed toys keep their original dates and can be delivered after the crew unlocks the designs.
 
-Treat the preview as an upper bound on new work. Available ingredients, already made toys, tools, outstanding orders and travel time can reduce the remaining slots or change the mix. Quick Game allows up to one missing wisp to fetch at dusk. In 12 Days, extra consoles need banked wisps or existing toys. Every third shift prioritizes a pine bird when there’s room.
+Treat the preview as an upper bound on new work. Available ingredients, already made toys, tools, outstanding orders and travel time can reduce the remaining slots or change the mix. Quick Game allows up to one missing wisp to fetch at dusk. In 12 Days, extra consoles and Walkie Talkies need banked wisps or existing toys. Every third shift prioritizes a pine bird when there’s room.
 
 On 12 Days Hard, the order can require wood beyond the oaks and fallen logs. Bank sticks from small trees and turn four into one wood at the Workbench. A pair with a crafted saw can instead fell a redwood above Wisp Fen for 64 wood. Bring an axe to cut the fallen log. The last fallback for a completely exhausted valley is a car order with any missing basic supplies left loose on the trail. Previous debt still stands.
 
@@ -217,7 +220,7 @@ Unlock **Big present** for **6 points** on the Wrapping branch. At the Workbench
 
 Two empty-handed elves stand at opposite handles and press **E** within a second of each other. Both are needed even with a strength boost. Pull together and steer as you would with the cannon. Either elf can press **E** or **X** to put the box down. You can move a partly filled box, and unfinished boxes keep their location and contents overnight.
 
-Carry a full box most of the way inside the fir’s delivery circle before the bell. The box drops automatically onto the snow just outside the ring of smaller presents. All four toys count immediately, one per matching slot. Their points triple when the square is clear at collection. Four wooden toys are worth **12 points** in total, or **15** if one is an extra. A packed robot is worth **6** and a console **9** before extra credit. The bell sets down any undelivered boxes so both carriers can fight.
+Carry a full box most of the way inside the fir’s delivery circle before the bell. The box drops automatically onto the snow just outside the ring of smaller presents. All four toys count immediately, one per matching slot. Their points triple when the square is clear at collection. Four wooden toys are worth **12 points** in total, or **15** if one is an extra. A packed robot is worth **6** and a console or Walkie Talkie **9** before extra credit. The bell sets down any undelivered boxes so both carriers can fight.
 
 ### Matching and catch-up
 
@@ -279,11 +282,11 @@ The bell freezes the result before the first box opens. The shipment reveal sepa
 | Complete day one, even with no output | +1 once |
 | Finish a new toy, including a pickup during emergence | +1 on the day made |
 | Deliver a mechanical robot | +1 on the day delivered |
-| Deliver a game console | +2 on the day delivered |
+| Deliver a game console or Walkie Talkie | +2 on the day delivered |
 | Deliver an extra wrapped gift | +1 on the day delivered |
 | Deliver a gift in Fancy paper | +1 on the day delivered |
 | Deliver a gift with a bow | +1 on the day delivered, including on Fancy paper |
-| Deliver a full big present | Two more copies of each packed toy’s production point, robot or console bonus and any extra point, even for toys made earlier |
+| Deliver a full big present | Two more copies of each packed toy’s production point, robot or electronic toy bonus and any extra point, even for toys made earlier |
 
 An extra console in Basic paper with a bow earns four delivery points. That includes two for the console, one for the bow and one for the extra. Using Fancy paper brings the total to five. A stored toy earns its production point once. Wrapping, carrying, normal order credit and Workbench gear add no base points. Four toys made on day two, one extra delivered and two quality finishes earn **4 + 1 + 2 = 7**. The team adds seven to both its run score and spendable bank. Only the bank changes when spending.
 
@@ -305,7 +308,7 @@ Follow the lines from the center of the snowflake. Each node opens the next choi
 |---|---|---|
 | Wrapping | Fancy paper 4 · Ribbon bows 5 · Gift bag 3 | Each branches from Basic paper. See [fold times and bonuses](#wrapping-paper-station). |
 | Wrapping | Big present 6 | Branches from Basic paper. [Pack four loose toys and carry together](#big-presents). |
-| Toys | Mechanical toys 3 · Electronic toys 4 | Mechanical toys require Wooden toys and Pickaxe. Learn robots before consoles. |
+| Toys | Mechanical toys 3 · Electronic toys 4 | Mechanical toys require Wooden toys and Pickaxe. Learn robots before consoles and Walkie Talkies. |
 | Toys | Swift mill 16 · Long chute 12 | Swift mill follows Wooden toys and shortens cycles. Long chute follows Swift mill and adds three output spaces. |
 | Mobility | Walk faster 4 · Snow shoes 13 | +20% base speed for all elves. Snow shoes require Walk faster, add another 30% of base speed on snow and prevent slipping on ice. |
 
@@ -343,7 +346,7 @@ Edits preserve ready votes. Dawn begins immediately when every connected elf is 
 
 ## Elves and damage
 
-Each elf has 100 health, one visible load and three belt slots for tools or weapons. **R** snatches a nearby held item. **F** slaps it loose as one intact load without damaging a friend. Belt contents stay put. A successful pickup automatically makes room for a held tool or weapon. Dropping, snatching and recovering preserve quantities and wrapping.
+Each elf has 100 health, one visible load and three belt slots for gear, food or unwrapped Walkie Talkies. **R** snatches a nearby held item. **F** slaps it loose as one intact load without damaging a friend. Belt contents stay put. A successful pickup stows a held tool, weapon or radio, or drops it if the belt is full. Dropping, snatching and recovering preserve quantities and wrapping.
 
 An injured elf leaves blood on the snow. After 12 seconds without a hit or revive, a standing elf recovers two health per second. At zero health the elf cries out, drops the load, releases the sled or stack and can only crawl. A friend in reach presses **E** to revive them at 50 health with two seconds of protection. Rescue takes priority over nearby work.
 

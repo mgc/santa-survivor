@@ -497,6 +497,9 @@
 #tuner .t-console {
   --bar: #9463a4;
 }
+#tuner .t-walkieTalkie {
+  --bar: #168986;
+}
 #tuner .t-over {
   --bar: #bb452b;
 }
@@ -649,7 +652,7 @@
   align-items: center;
 }
 #tuner .t-cost {
-  grid-template-columns: 7.3em 5.3em auto 2.5em;
+  grid-template-columns: 9.6em 7em auto 2.5em;
   font-size: 0.97em;
   font-weight: 550;
   text-align: left;
@@ -657,7 +660,7 @@
   flex: 1;
   min-height: 2.1em;
 }
-#tuner .t-cost span:first-child .icon {
+#tuner .t-cost > span:first-child .icon {
   width: 1.85em;
   height: 1.85em;
   margin-right: 0.22em;
@@ -665,6 +668,7 @@
 #tuner .t-cost > span:nth-child(2) {
   display: flex;
   gap: 0.4em;
+  white-space: nowrap;
 }
 #tuner .t-cost span:nth-child(2) .icon {
   margin-left: 0.12em;
@@ -1005,7 +1009,7 @@
     gap: 0.35em;
   }
   #tuner .t-cost {
-    grid-template-columns: 6.9em 5.1em auto 2em;
+    grid-template-columns: 9.6em 6.8em auto 2em;
     gap: 0.28em;
   }
   #tuner .t-pending {

@@ -233,6 +233,9 @@ test('only the active voice session accepts directed, audio-only negotiations', 
     value: 'v=0\r\nm=audio 9 UDP/TLS/RTP/SAVPF 111\r\n',
   }
   assert(validVoice(hello, to))
+  assert(validVoice({ ...hello, radio: 123 }, to))
+  for (const radio of [0, -3, 0.5, Infinity, Number.MAX_SAFE_INTEGER + 1])
+    assert(!validVoice({ ...hello, radio }, to))
   assert(!validVoice(hello, ''))
   assert(validVoice(offer, to))
   assert(!validVoice(offer, crypto.randomUUID()))

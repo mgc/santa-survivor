@@ -1,8 +1,8 @@
 import type { Elf } from '../game/player.ts'
-import { productIds, products } from '../game/items.ts'
+import { productIds } from '../game/items.ts'
 import { demand } from '../game/orders.ts'
 import { online, type Tally, type World } from '../game/world.ts'
-import { el, html, txt, votes, type Send } from './signs.ts'
+import { el, html, toyCount, txt, votes, type Send } from './signs.ts'
 import { icon } from './icons.ts'
 import { gift, letter, spell, sprig } from './tally-art.ts'
 import { tallyCues as cue } from './tally-timing.ts'
@@ -57,7 +57,7 @@ function boxes(t: Tally, last: boolean) {
       })
     if (t.giftBonus)
       rows.push({
-        label: 'Robots &amp; consoles',
+        label: 'Robots &amp; electronics',
         points: t.giftBonus,
         at: cue.award,
         paper: 'fir',
@@ -80,21 +80,11 @@ function boxes(t: Tally, last: boolean) {
 function outstanding(t: Tally) {
   if (!t.missing.length) return '<small>Nothing outstanding</small>'
   // Combine debt across dates, never across designs. The order book keeps
-  // the dated lines, and the same five icons carry into the next workday.
+  // the dated lines, and the same icons carry into the next workday.
   const totals = demand(t.missing)
   const lines = productIds
     .filter((k) => totals[k])
-    .map(
-      (k) =>
-        '<span data-missing="' +
-        k +
-        '">' +
-        icon(k) +
-        totals[k] +
-        ' ' +
-        (totals[k] === 1 ? k : products[k].order.toLowerCase()) +
-        '</span>',
-    )
+    .map((k) => `<span data-missing="${k}">${icon(k)}${toyCount(k, totals[k])}</span>`)
   return '<div class="missing"><small>Still owed</small>' + lines.join('') + '</div>'
 }
 function reveal(t: Tally, rows: Parcel[], left: number) {
@@ -177,7 +167,7 @@ function final(t: Tally, ending: keyof typeof letters) {
     t.extra +
     ' · Fancy +' +
     t.fancy +
-    (t.giftBonus ? ' · Robots &amp; consoles +' + t.giftBonus : '') +
+    (t.giftBonus ? ' · Robots &amp; electronics +' + t.giftBonus : '') +
     (t.bigPresentBonus ? ' · Big present +' + t.bigPresentBonus : '') +
     '</span></div>' +
     total(t, 'final')

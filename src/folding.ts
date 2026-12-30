@@ -249,9 +249,10 @@ export function folding(scene: T.Scene, show: Show, m: Models) {
     const yaw = lift * Math.sin(2 * pi * t) * 0.347 + 0.413 * reveal
     const finished = t >= 0.703
     const item = finished ? { ...f.toy, wrap: f.wrap } : f.toy
+    const tall = item.kind === 'robot' || item.kind === 'walkieTalkie'
     const scale = finished
       ? 0.57 + 0.43 * ease(t, 0.701, 0.789) + 0.27 * reveal
-      : 1 + (item.kind === 'robot' ? -0.059 : 0.105) * lift - 0.674 * ease(t, 0.216, 0.617)
+      : 1 + (tall ? -0.059 : 0.105) * lift - 0.674 * ease(t, 0.216, 0.617)
     const toyLift = finished ? 0 : 0.079 * lift + 0.036 * Math.sin(t * 13) * lift
     show(item, bench, 0, h + toyLift, 0, scale, yaw)
     if (t >= 0.786) return

@@ -1,5 +1,6 @@
 import type { VoiceMessage, VoiceSignal } from '../coop/voice.ts'
 import { live, type World } from '../game/world.ts'
+import { radioReceiver } from './radio.ts'
 import { voiceDistance, voiceRange } from './spatial.ts'
 import { voiceStats } from './voice-stats.ts'
 
@@ -16,6 +17,7 @@ type Link = {
   attempt: number
   retry: number
   track: MediaStreamTrack | null
+  viaRadio?: boolean
   call?: Call
 }
 
@@ -28,6 +30,8 @@ export class VoiceMesh {
   private readonly send: (signal: VoiceSignal) => void
   private readonly play: (id: string, track: MediaStreamTrack) => () => void
   private readonly timer: number
+  private radio?: number
+  readonly radios = new Map<string, number>()
 
   constructor(
     id: string,
@@ -38,21 +42,31 @@ export class VoiceMesh {
     this.send = send
     this.play = play
     this.timer = window.setInterval(() => this.check(), 1000)
-    send({ kind: 'hello', session: this.session })
+    this.hello()
+  }
+
+  private hello() {
+    this.send({ kind: 'hello', session: this.session, ...(this.radio && { radio: this.radio }) })
   }
 
   // Gate at the sender as well as fading at the listener. Keep ICE connected
   // across the boundary so walking back into range doesn't need another call.
-  publish(world: World, mic?: MediaStreamTrack) {
+  publish(world: World, mic?: MediaStreamTrack, radio?: number) {
     const me = world.players[this.id]
     const spatial = live(world)
+    if (radio !== this.radio) {
+      this.radio = radio
+      this.hello()
+    }
     for (const [id, link] of this.links) {
       const other = world.players[id]
       if (!other?.connected || !me?.connected) {
         this.remove(id)
         continue
       }
-      const track = mic && (!spatial || voiceDistance(me, other) < voiceRange) ? mic : null
+      link.viaRadio = !!radioReceiver(world, me, other, radio)
+      const track =
+        mic && (!spatial || link.viaRadio || voiceDistance(me, other) < voiceRange) ? mic : null
       if (link.track === track) continue
       link.track = track
       const call = link.call
@@ -69,16 +83,22 @@ export class VoiceMesh {
   }
 
   traffic(id: string, time: number) {
-    const call = this.links.get(id)?.call
-    if (call?.pc.connectionState !== 'connected') return
+    const link = this.links.get(id)
+    const call = link?.call
+    if (!link || call?.pc.connectionState !== 'connected') return
     call.stats ??= voiceStats(call.pc)
-    return { ...call.stats(time), attached: call.sender?.track?.readyState === 'live' }
+    return {
+      ...call.stats(time),
+      attached: call.sender?.track?.readyState === 'live',
+      viaRadio: link.viaRadio,
+    }
   }
 
   private remove(id: string) {
     const link = this.links.get(id)
     if (link?.call) this.drop(link, link.call)
     this.links.delete(id)
+    this.radios.delete(id)
   }
 
   close() {
@@ -122,10 +142,12 @@ export class VoiceMesh {
       link = { session: m.session, seen: performance.now(), attempt: 0, retry: 0, track: null }
       this.links.set(m.id, link)
       if (caller) this.start(m.id, link, 1)
-      else if (m.kind === 'hello') this.send({ kind: 'hello', session: this.session })
+      else if (m.kind === 'hello') this.hello()
     }
     if (m.kind === 'hello') {
       link.seen = performance.now()
+      if (m.radio) this.radios.set(m.id, m.radio)
+      else this.radios.delete(m.id)
       return
     }
     if (m.kind === 'offer') {

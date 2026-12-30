@@ -6,8 +6,8 @@ import { fountainArt } from './fountain.ts'
 import * as T from 'three'
 import { clamp, dist, diff, type Vec } from './game/geometry.ts'
 import {
-  canStow,
   hasBow,
+  isHandheldGear,
   isBenchMaterial,
   isDefense,
   isToy,
@@ -29,7 +29,14 @@ import { chest, mill, tree, wrap } from './game/yard.ts'
 import { tune } from './game/rules.ts'
 import { contact, glow, Models, mix, radial } from './models.ts'
 
-const toys = { car: 'Roadster', robot: 'Robot', console: 'Console', bird: 'Bird', train: 'Train' }
+const toys = {
+  car: 'Roadster',
+  robot: 'Robot',
+  console: 'Console',
+  walkieTalkie: 'WalkieTalkie',
+  bird: 'Bird',
+  train: 'Train',
+}
 const gifts = { basic: 'Package', fancy: 'Gala', ribbon: 'BowGift', bag: 'Bag' }
 // Height of the mesh pivot when the loose item rests on the snow.
 const dropHeight: Partial<Record<Item['kind'], number>> = {
@@ -246,7 +253,7 @@ export function goods(scene: T.Scene, m: Models, eye?: Vec) {
       item,
       parent,
       0,
-      miniature ? -0.14 : canStow(item) || item.kind === 'bundle' ? 0 : 0.019,
+      miniature ? -0.14 : isHandheldGear(item) || item.kind === 'bundle' ? 0 : 0.019,
       0,
       size,
     )
@@ -293,7 +300,10 @@ export function goods(scene: T.Scene, m: Models, eye?: Vec) {
       const x = mix(drop.from.x, drop.x, drift),
         z = mix(drop.from.z, drop.z, drift)
       const h = snowHeight(x, z),
-        gear = canStow(drop.item) && drop.item.kind !== 'wolfHead' && drop.item.kind !== 'crowBody'
+        gear =
+          isHandheldGear(drop.item) &&
+          drop.item.kind !== 'wolfHead' &&
+          drop.item.kind !== 'crowBody'
       const copper = drop.source?.startsWith('ore')
       const base =
         drop.item.kind === 'bundle'
@@ -359,7 +369,7 @@ export function goods(scene: T.Scene, m: Models, eye?: Vec) {
   // head) inside a cell. This pose is discarded when the serial leaves
   // the bed, so the next pickup still uses the full-sized grip origin.
   function fitCargo(o: T.Group, item: Item) {
-    const angle = canStow(item) && item.kind !== 'handJam' ? Math.PI * 0.5 : 0
+    const angle = isHandheldGear(item) && item.kind !== 'handJam' ? Math.PI * 0.5 : 0
     if (!o.userData.fit) {
       const box = new T.Box3(),
         turn = new T.Matrix4().makeRotationZ(angle)

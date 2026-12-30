@@ -674,7 +674,7 @@ export class Projection {
         p.iceSteps = 0
       }
       if (p.hand && (packed.has(p.hand.id) || doc.owners[p.hand.id] !== p.id)) p.hand = null
-      p.pack = p.pack.map((v) => (v && doc.owners[v.id] === p.id ? v : null))
+      p.pack = p.pack.map((v) => (v && !packed.has(v.id) && doc.owners[v.id] === p.id ? v : null))
       players[q.id] = p
     }
     const enemies: Enemy[] = []
@@ -918,8 +918,10 @@ export class Projection {
     if (w.tying && !s.tying) this.previous.tying = w.tying
     if (packed.size) {
       this.previous.shelf = w.shelf
-      for (const q of Object.values(w.players))
+      for (const q of Object.values(w.players)) {
         if (q.hand && packed.has(q.hand.id)) this.previous.players[q.id].hand = q.hand
+        if (q.pack.some((v) => v && packed.has(v.id))) this.previous.players[q.id].pack = q.pack
+      }
       for (const id of packed) if (doc.owners[id]) this.owners[id] = doc.owners[id]
     }
     // Create missing maps before diffing individual cuts in an older room.

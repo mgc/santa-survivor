@@ -23,6 +23,7 @@ export const toyFields = {
   bird: ['stick', 'cone'],
   robot: ['wood', 'ore'],
   console: ['ore', 'wisp'],
+  walkieTalkie: ['ore', 'stick', 'wisp'],
 } as const satisfies Record<Product, readonly Ingredient[]>
 
 type DayKey = `${'target' | 'limit'}${number}`

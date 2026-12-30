@@ -101,7 +101,7 @@ const groups = {
     [
       'Game consoles',
       ['consoleLow', 'consoleHigh'],
-      'The planner checks ore and dusk travel. Banked wisps make larger console orders possible.',
+      'Save wisps for electronic toys. Later orders can include pairs of Walkie Talkies.',
     ],
     [
       'Wooden toys',

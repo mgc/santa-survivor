@@ -8,8 +8,8 @@ import { Expedition, seconds } from './expedition.ts'
 
 // Controlled workshop comparison. Keep the walk from the chute to the table
 // and tree, and vary only the order size, tool use and number of helpers.
-const paired = { car: 3, train: 3, robot: 3, console: 2, bird: 0 }
-const full = { car: 5, train: 5, robot: 6, console: 4, bird: 0 }
+const paired = { car: 3, train: 3, robot: 3, console: 2, bird: 0, walkieTalkie: 0 }
+const full = { car: 5, train: 5, robot: 6, console: 4, bird: 0, walkieTalkie: 0 }
 type Pace = 'automatic' | 'four' | 'consoles' | 'steady' | 'rotate' | 'together'
 function batch(crew: 2 | 6, jobs: Record<Product, number>, pace: Pace) {
   const e = new Expedition(crew, 221, 'balanced')

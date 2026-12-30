@@ -163,7 +163,7 @@ function orderBook(s: World, p: Elf) {
     '</small></h3><p class="small">Delivery bonuses stack. Extras, Fancy paper and bows each add +1. ' +
     'Robots add +' +
     products.robot.deliveryBonus +
-    ' and consoles +' +
+    ' and electronic toys +' +
     products.console.deliveryBonus +
     '.</p>' +
     (isToy(p.hand)
@@ -180,8 +180,8 @@ function orderBook(s: World, p: Elf) {
     s.stock.wisp +
     ' in stock<br>' +
     (s.days === 12 && s.day < s.days
-      ? 'Save wisps at dusk for future console orders.'
-      : 'Console · ' + wispHint(s)) +
+      ? 'Save wisps at dusk for future electronic toys.'
+      : 'Gather wisps at Wisp Fen at dusk.') +
     '</p></div>'
   )
 }
@@ -245,8 +245,11 @@ function mill(s: World, stock: Stock, n: number, p: Elf) {
         ' ' +
         designs[r.tool].name +
         ' speeds this up.</p>' +
-        (k === 'console'
-          ? '<p class="positive">' + icon('wisp') + ' ' + wispHint(s) + '</p>'
+        (k === 'walkieTalkie'
+          ? '<p class="positive">Join voice with Y. Hold T to broadcast from your hand or belt.</p>'
+          : '') +
+        (r.inputs.wisp
+          ? '<p class="positive">' + icon('wisp') + ' ' + wispHint(r.inputs.wisp) + '</p>'
           : k === 'bird'
             ? '<p class="positive">' +
               icon('cone') +
@@ -676,7 +679,11 @@ function controls(s: World) {
     'Cook in the cabin. Sleep early in the blue bed.</p></section>' +
     '<section><h3>Together</h3>' +
     row('I', 'Copy the invite link at any time') +
-    row('Y/T', 'Y opens voice. Hold T to talk or tap to mute.') +
+    row(
+      'Y/T',
+      'Y opens voice. Hold T to talk or tap to mute.' +
+        (s.owned.includes('electronic') ? ' With a Walkie Talkie, hold T to broadcast.' : ''),
+    ) +
     row(numpad ? '1–3' : '1/2/3', 'Stow or equip. A full belt drops your gear on pickup.') +
     row('F', 'Slap in pairs to interrupt wolves and guards') +
     row(

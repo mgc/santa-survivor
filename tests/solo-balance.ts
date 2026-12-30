@@ -19,16 +19,17 @@ function* work(e: Expedition) {
   if (s.day > 1) yield* e.tool('a', 'axe')
   const jobs = unmade(s)
   assert.equal(jobs.bird, 0)
-  if (jobs.robot || jobs.console) yield* e.tool('a', 'pickaxe')
+  if (jobs.robot || jobs.console || jobs.walkieTalkie) yield* e.tool('a', 'pickaxe')
   const { materials } = budget(s, [])
   assert(s.stock.wisp >= materials.wisp)
   const need = {
     wood: Math.max(0, materials.wood - s.stock.wood),
     berry: Math.max(0, materials.berry - s.stock.berry),
     ore: Math.max(0, materials.ore - s.stock.ore),
+    stick: Math.max(0, materials.stick - s.stock.stick),
   }
   yield* e.station('a', mill)
-  for (const k of ['console', 'robot', 'car', 'train'] as const)
+  for (const k of ['console', 'robot', 'walkieTalkie', 'car', 'train'] as const)
     if (jobs[k]) yield* e.press('a', 'queue', { choice: k, qty: jobs[k] }, mill)
   while (total(demand(s.orders))) {
     if (!s.mill.output.length && total(need)) {
@@ -38,7 +39,7 @@ function* work(e: Expedition) {
         (!need.wood ||
           s.stock.wood >= 2 ||
           (need.wood < materials.wood && !s.stock.berry && jobs.train))
-      const k = berry ? 'berry' : need.wood ? 'wood' : 'ore'
+      const k = berry ? 'berry' : need.wood ? 'wood' : need.ore ? 'ore' : 'stick'
       const n = Math.min(tune.capacity, need[k])
       yield* e.gather('a', k, n, k === 'wood' && s.day > 1)
       need[k] -= n

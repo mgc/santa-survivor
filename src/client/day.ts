@@ -10,6 +10,7 @@ import {
 } from '../game/interior.ts'
 import { launch, draw, flight, arrowSpeed, trace, maxFlight, releasedArrow } from '../game/bow.ts'
 import { beltNumber, freeLookTarget, keyHint, keyName, layout } from './keys.ts'
+import { carriedRadio } from './radio.ts'
 import { recovery, melee, combatNear, guarding } from '../game/duel.ts'
 import { squareThreats } from '../game/combat.ts'
 import { recipeFor, rulesFor } from '../game/tuning.ts'
@@ -162,7 +163,8 @@ function ledger(s: World, p: Elf) {
     (lead ||
     wisp ||
     s.stock.wisp ||
-    (s.now - s.started < 15000 && s.orders.some((o) => o.kind === 'console' && o.done < o.qty))
+    (s.now - s.started < 15000 &&
+      s.orders.some((o) => o.done < o.qty && recipeFor(s, o.kind).inputs.wisp))
       ? '<div class="extra">' +
         icon('wisp') +
         supplies +
@@ -281,6 +283,7 @@ function directions(
   if (p.horse || p.slip || trapped(p, s.now) || freezing(s, p.id) || carried(s, p.id))
     return line(key('M', 'Map'), key('H', 'Help'), muted ? icon('muted') : '')
   const station = stationAt(p, s)
+  const radio = carriedRadio(p) ? line('Hold ' + key('T', 'to broadcast'), key('Y', 'Voice')) : ''
   const play =
     p.hand?.kind === 'recorder'
       ? key(
@@ -289,7 +292,7 @@ function directions(
         )
       : ''
   if (indoors(p))
-    return line(
+    return radio + line(
       play,
       key('W', 'Kitchen'),
       s.phase === 'working' ? key('A', 'Bed') : '',
@@ -391,7 +394,7 @@ function directions(
         )
       : ''
   return (
-    (p.hp ? vehicle + friends + hand + combat : '') +
+    (p.hp ? vehicle + friends + hand + radio + combat : '') +
     (s.phase === 'working' &&
     (time < 10_000 || (s.day === 1 && !s.made && dist(p, spawn[p.i]) < 1.2)) &&
     p.hp &&

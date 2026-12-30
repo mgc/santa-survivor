@@ -25,7 +25,7 @@ export {
 export function equip(p: Elf, qty = 0) {
   if (p.pushing) return 'Release the sled first'
   if (!Number.isInteger(qty) || qty < 1 || qty > p.pack.length) return 'Choose a pack slot'
-  if (p.hand && !canStow(p.hand)) return 'Only gear and food fit in a belt slot'
+  if (p.hand && !canStow(p.hand)) return 'Only gear, food and unwrapped radios fit in a belt slot'
   const old = p.pack[qty - 1]
   p.pack[qty - 1] = p.hand
   p.hand = old

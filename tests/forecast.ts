@@ -122,6 +122,10 @@ export function stressOrders(
               plan.duskMs <= duskDuration(calendar),
             message(),
           )
+          if (!build.includes('electronic')) assert.equal(due.walkieTalkie, 0)
+          for (const line of proposed)
+            if (line.kind === 'walkieTalkie')
+              assert(line.qty >= 2 && day >= (calendar === 5 ? 4 : 7), message())
           assert.equal(s.dropped.length, 0, 'No emergency materials for normal offers')
           distinct.add(JSON.stringify(proposed))
           if (s.orders.length) offersWithDebt++

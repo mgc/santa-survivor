@@ -439,17 +439,20 @@ export class Expedition {
   // The crafted bundle still needs a separate trip to the chest.
   *makeWood(id: string, count: number): Script {
     yield* this.tool(id, 'axe')
+    const sticksNeeded = () => {
+      const jobs = unmade(this.s)
+      return (
+        crafts.wood.stick! +
+        jobs.bird * recipes.bird.inputs.stick! +
+        jobs.walkieTalkie * recipes.walkieTalkie.inputs.stick!
+      )
+    }
     for (let n = 0; n < count; n++) {
       while (true) {
-        const reserved = unmade(this.s).bird * recipes.bird.inputs.stick!
-        if (this.s.stock.stick < crafts.wood.stick! + reserved)
+        if (this.s.stock.stick < sticksNeeded())
           yield* this.gather(id, 'stick', crafts.wood.stick!, true)
         yield* this.station(id, bench)
-        if (
-          this.s.stock.stick >=
-          crafts.wood.stick! + unmade(this.s).bird * recipes.bird.inputs.stick!
-        )
-          break
+        if (this.s.stock.stick >= sticksNeeded()) break
       }
       yield* this.press(id, 'craft', { choice: 'wood' }, bench)
       this.craftedWood++
@@ -679,8 +682,7 @@ export class Expedition {
     const splitLoad = (wood: number, ore: number) =>
       s.days === 12 ? wood >= 12 && wood + ore > 16 : wood > 20 && wood + ore > 28
     const picker = this.t.ids[5]
-    // Craft any second axe before allocating the
-    // bird's sticks so the two recipes never claim the same two pieces.
+    // Craft a second axe before allocating sticks to birds and radios.
     if (
       partner &&
       logging &&
@@ -713,13 +715,16 @@ export class Expedition {
       s.day >= consoleDay - 1 &&
       s.day < s.days &&
       s.owned.includes('electronic') &&
-      s.stock.wisp <= jobs.console
+      s.stock.wisp <= wispNeed(s)
     const wisps = Math.max(stock.wisp, optional, Number(save))
     if (extra) {
       // Split long logging trips between opposite trail ends. Leave enough
       // daylight for the miner to return before the evening pack arrives.
       if (partner && splitLoad(stock.wood, stock.ore) && logging) {
-        const amount = Math.floor(stock.wood / 8) * 4
+        // Each radio adds a full mining trip. Shift some of the miner's
+        // logging trips to their partner so they can return before dusk.
+        const ore = Math.min(stock.ore, jobs.walkieTalkie * recipes.walkieTalkie.inputs.ore!)
+        const amount = Math.min(stock.wood, Math.floor((stock.wood + ore) / 8) * 4)
         stock.wood -= amount
         tasks.push(this.gather(partner, 'wood', amount, true, true))
         if (partner === extra) {
@@ -730,14 +735,23 @@ export class Expedition {
       }
       const fruit = stock.berry
       stock.berry = 0
-      yield* this.together(this.haul(stock, logging), this.assist(extra, fruit, wisps), ...tasks)
+      // Collect the radios' sticks on the berry route while the miner
+      // brings back ore. Both jobs can finish well before the wisp trip.
+      const sticks = jobs.walkieTalkie ? stock.stick : 0
+      stock.stick -= sticks
+      yield* this.together(
+        this.haul(stock, logging),
+        this.assist(extra, fruit, sticks, wisps),
+        ...tasks,
+      )
     } else {
       yield* this.haul(stock, logging)
       if (wisps) yield* this.wisps('a', wisps)
     }
   }
-  *assist(id: string, fruit: number, wisps: number): Script {
+  *assist(id: string, fruit: number, sticks: number, wisps: number): Script {
     if (fruit) yield* this.gather(id, 'berry', fruit)
+    if (sticks) yield* this.gather(id, 'stick', sticks)
     if (wisps) yield* this.wisps(id, wisps)
   }
   *haul(need: Stock, logging: boolean): Script {
@@ -818,7 +832,7 @@ export class Expedition {
     const time = seconds(s.now - s.started)
     if (!this.first) this.first = time
     this.dueAt = time
-    if (toy.kind === 'console' && s.dusk)
+    if (recipes[toy.kind].inputs.wisp && s.dusk)
       this.duskDelivery = seconds(s.now - (s.deadline - duskDuration(s.days)))
   }
   *production(jobs: Plan, surplus?: 'store' | 'deliver'): Script {
@@ -829,7 +843,7 @@ export class Expedition {
     const pending = { ...jobs }
     for (let i = 0; i < count; i++) {
       let room = tune.queue - s.mill.queue.reduce((n, q) => n + q.qty, 0)
-      for (const k of ['console', 'robot', 'car', 'train', 'bird'] as const)
+      for (const k of ['console', 'robot', 'walkieTalkie', 'car', 'train', 'bird'] as const)
         if (pending[k] && room > 0) {
           const qty = Math.min(room, pending[k])
           yield* this.press('b', 'queue', { choice: k, qty }, mill)
@@ -901,7 +915,7 @@ export class Expedition {
     )
       this.run(this.finishOvernight())
     if (s.day > 1) this.run(this.tool('a', 'axe'))
-    if (s.owned.includes('pickaxe') && (jobs.robot || jobs.console))
+    if (s.owned.includes('pickaxe') && (jobs.robot || jobs.console || jobs.walkieTalkie))
       this.run(this.tool('a', 'pickaxe'))
     const cones = jobs.bird - s.stock.cone
     if (cones > 0 && !this.t.ids[2]) {

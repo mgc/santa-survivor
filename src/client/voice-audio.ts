@@ -11,6 +11,8 @@ import {
   voiceObstruction,
 } from './forest-acoustics.ts'
 import { stereo, voiceDistance, voiceGain, voiceRange } from './spatial.ts'
+import { radioReceiver } from './radio.ts'
+import { radioSpeaker, squelch } from './radio-audio.ts'
 import { backgroundDip, duckBackground } from './voice-background.ts'
 
 // Resolve the onset of short calls without waiting for a whole syllable.
@@ -56,6 +58,7 @@ export function voiceMix(
   reflections.gain.value = 0
   reverb.connect(reflections).connect(bus)
   const sources = new Map<string, ReturnType<typeof listen>>()
+  let staticNoise: ReturnType<typeof squelch> | undefined
   let mic: MediaStreamAudioSourceNode | undefined
   let localMeter: ReturnType<typeof voiceMeter> | undefined
   let sampleAt = 0
@@ -82,6 +85,7 @@ export function voiceMix(
     source.connect(gain).connect(filter)
     filter.connect(send).connect(reverb)
     filter.connect(pan).connect(bus)
+    let speaker: ReturnType<typeof radioSpeaker> | undefined
     return {
       gain: gain.gain,
       pan: pan.pan,
@@ -89,7 +93,14 @@ export function voiceMix(
       frequency: filter.frequency,
       traceAt: 0,
       meter: voiceMeter(source),
+      viaRadio: false,
+      radio(active: boolean, muted: boolean) {
+        this.viaRadio = active
+        if (active && !muted) speaker ??= radioSpeaker(source, pan, (staticNoise ??= squelch(ctx)))
+        speaker?.tune(active, muted)
+      },
       close() {
+        speaker?.close()
         source.disconnect()
         gain.disconnect()
         filter.disconnect()
@@ -107,6 +118,9 @@ export function voiceMix(
     },
     receiving(id: string) {
       return sources.get(id)?.meter.talking ?? false
+    },
+    viaRadio(id: string) {
+      return sources.get(id)?.viaRadio ?? false
     },
     volume(value: number) {
       bus.gain.setTargetAtTime(value, ctx.currentTime, 0.02)
@@ -127,7 +141,13 @@ export function voiceMix(
         speaking.delete(id)
       }
     },
-    update(people: Elf[], world: World, right: readonly number[], time: number) {
+    update(
+      people: Elf[],
+      world: World,
+      right: readonly number[],
+      time: number,
+      radios?: ReadonlyMap<string, number>,
+    ) {
       const me = people[0]
       const spatial = live(world)
       const woods = spatial && !indoors(me)
@@ -152,9 +172,17 @@ export function voiceMix(
       for (const [id, lane] of sources) {
         const other = people.find((p) => p.id === id)
         const metres = spatial && other ? voiceDistance(me, other) : 0
-        const inRange = !!other?.connected && metres < voiceRange
-        const gain = !inRange || silenced.has(id) ? 0 : voiceGain(metres)
-        const pan = gain && spatial && other ? stereo(me, other, right) : 0
+        const keyed = radios?.get(id)
+        const receiver = radioReceiver(world, other, me, keyed, people)
+        const inRange = !!other?.connected && (metres < voiceRange || !!receiver)
+        const silent = silenced.has(id)
+        // Only a key release should hiss. Walking away from a receiver
+        // while someone is talking must go quiet, even at the cabin door.
+        lane.radio(!!receiver, silent || (!!keyed && !receiver))
+        const playback = !inRange || silent ? 0 : receiver ? 1 : voiceGain(metres)
+        const gain = receiver ? 0 : playback
+        const point = receiver ?? other
+        const pan = playback && spatial && point ? stereo(me, point, right) : 0
         const wet = gain && woods ? reflectionGain(metres, cover) : 0
         if (gain && woods && other) {
           if (time >= lane.traceAt) {
@@ -173,17 +201,17 @@ export function voiceMix(
         if (Math.abs(lane.send.value - wet) > 0.001)
           lane.send.setTargetAtTime(wet, ctx.currentTime, 0.06)
         if (Math.abs(lane.gain.value - gain) > 0.001)
-          lane.gain.setTargetAtTime(gain, ctx.currentTime, 0.04)
+          lane.gain.setTargetAtTime(gain, ctx.currentTime, receiver ? 0.006 : 0.04)
         if (Math.abs(lane.pan.value - pan) > 0.01)
           lane.pan.setTargetAtTime(pan, ctx.currentTime, 0.04)
         if (sample) {
           // A muted player may still be sending good audio. Measure before
           // our playback controls, but keep the in-world icon tied to audibility.
           lane.meter.sample(time, inRange && ctx.state === 'running')
-          if (gain && bus.gain.value > 0.001 && !muted() && lane.meter.talking) {
+          if (playback && bus.gain.value > 0.001 && !muted() && lane.meter.talking) {
             speaking.add(id)
             // Multiple callers share one dip. Never attenuate another voice.
-            dip = Math.max(dip, backgroundDip(metres, lane.meter.level, gain * bus.gain.value))
+            dip = Math.max(dip, backgroundDip(metres, lane.meter.level, playback * bus.gain.value))
           }
         }
       }

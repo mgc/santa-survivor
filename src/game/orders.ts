@@ -50,13 +50,20 @@ export function toysOutsideMill(s: World) {
     ...Object.values(s.presents).flatMap((box) => box.toys),
     s.fold?.toy,
     s.tying?.toy,
-    ...Object.values(s.players).map((p) => p.hand),
+    ...Object.values(s.players).flatMap((p) => [p.hand, ...p.pack]),
     ...s.dropped.map((d) => d.item),
     ...s.sleds.flatMap((k) => k.cargo),
   ].filter(isToy)
 }
 export function demand(lines: Order[]) {
-  const n: Record<Product, number> = { car: 0, train: 0, bird: 0, robot: 0, console: 0 }
+  const n: Record<Product, number> = {
+    car: 0,
+    train: 0,
+    bird: 0,
+    robot: 0,
+    console: 0,
+    walkieTalkie: 0,
+  }
   for (const o of lines) n[o.kind] += o.qty - o.done
   return n
 }
@@ -68,7 +75,8 @@ export function unmade(s: World, lines = s.orders) {
   return n
 }
 export function wispNeed(s: World) {
-  return unmade(s).console * recipeFor(s, 'console').inputs.wisp!
+  const jobs = unmade(s)
+  return productIds.reduce((n, k) => n + jobs[k] * (recipeFor(s, k).inputs.wisp ?? 0), 0)
 }
 export function wispMissing(s: World) {
   return Math.max(0, wispNeed(s) - s.stock.wisp)

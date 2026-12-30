@@ -246,11 +246,14 @@ export function budget(
   const materials = emptyStock()
   const problems: string[] = []
   let millMs = Math.max(0, (s.mill.running?.finish ?? 0) - s.now)
+  let wispCycle = 0
   for (const k of productIds) {
     if (!jobs[k]) continue
     if (!s.owned.includes(recipes[k].requires)) problems.push('Locked ' + k)
-    millMs += cycle(s, k) * jobs[k]
+    const duration = cycle(s, k)
+    millMs += duration * jobs[k]
     const { inputs } = recipeFor(s, k)
+    if (inputs.wisp) wispCycle = Math.max(wispCycle, duration)
     for (const a of ingredientIds) materials[a] += jobs[k] * (inputs[a] ?? 0)
   }
   const carried: (Item | null)[] = [
@@ -389,7 +392,7 @@ export function budget(
   // The final courier need not return from the tree to the mill.
   const lastParcel =
     2000 + 3200 / (s.owned.includes('walk') ? 1 + tune.walkGain : 1) + foldTime(paper)
-  const duskMs = wisp ? returnMs + cycle(s, 'console') * wisp + lastParcel : 0
+  const duskMs = wisp ? returnMs + wispCycle * wisp + lastParcel : 0
   if (duskMs > duskDuration(s.days, s)) problems.push('Dusk window')
   const gatheringMs =
     loads.reduce((a, b) => a + b, 0) + tools * 6_000 + craftWood * 4_000 + (wisp ? returnMs : 0)
@@ -496,14 +499,12 @@ export function offer(s: World, roll: () => number, crew = online(s).length): Or
   const high = owned.includes('pickaxe') && owned.includes('electronic') && day >= 3
   const mechanical = owned.includes('pickaxe') && owned.includes('mechanical') && day >= 3
   const wishlist: Product[] = []
-  const share = (n: number, a: number, b: number) => {
-    const percent = roll() < 0.5 ? a : b
-    return percent ? Math.max(1, Math.floor(n * (percent / 100))) : 0
-  }
-  const robots = mechanical ? share(count, rules.robotLow, rules.robotHigh) : 0
-  const advanced = high
-    ? share(count + Number(day === s.days), rules.consoleLow, rules.consoleHigh)
-    : 0
+  const share = (n: number, percent: number) =>
+    percent ? Math.max(1, Math.floor(n * (percent / 100))) : 0
+  const robots = mechanical ? share(count, roll() < 0.5 ? rules.robotLow : rules.robotHigh) : 0
+  const electronicRoll = high ? roll() : 0
+  const consoles = electronicRoll < 0.5 ? rules.consoleLow : rules.consoleHigh
+  const advanced = high ? share(count + Number(day === s.days), consoles) : 0
   if (advanced) wishlist.push('console')
   if (robots) wishlist.push('robot')
   const easy: Product = logging ? (roll() < rules.carChance / 100 ? 'car' : 'train') : 'bird'
@@ -572,10 +573,35 @@ export function offer(s: World, roll: () => number, crew = online(s).length): Or
       break
     }
   }
+  // Use the middle third of the electronics roll, equally likely with
+  // either console share. Don't reroll weather or grow the day's target.
+  // Reuse the wisps budgeted for optional consoles before replacing basics.
+  // Required toys are already reserved in planning and stay out of the mix.
+  if (high && day >= (s.days === 12 ? 7 : 4) && Math.abs(electronicRoll - 0.5) < 1 / 6) {
+    // Each radio takes a whole pack of ore. Ask for more than a pair
+    // only when ore is already banked. Leave one elf to run the mill.
+    const banked = Math.floor(s.stock.ore / recipeFor(s, 'walkieTalkie').inputs.ore!)
+    const maxRadios = Math.min(4, 2 + banked)
+    const gatherers = Math.max(1, crew - 1)
+    const mix = accepted.slice()
+    let radios: Order[] | undefined
+    for (let qty = 1; qty <= maxRadios; qty++) {
+      let slot = mix.lastIndexOf('console')
+      if (slot < 0) slot = mix.findLastIndex((k) => k === 'car' || k === 'train')
+      if (slot < 0) break
+      mix[slot] = 'walkieTalkie'
+      if (qty < 2) continue
+      const plan = budget(planning, groups(day, mix), crew)
+      if (plan.ok && plan.gatheringMs <= gatherers * shiftDuration(s.days, rules))
+        radios = groups(day, [...required, ...mix])
+    }
+    if (radios) return radios
+  }
   if (accepted.length || !slots) return groups(day, [...required, ...accepted])
   // Try every learned recipe before invoking the trail fallback. A team
   // may have manufactured and stored an otherwise impossible order.
   for (const k of productIds) {
+    if (k === 'walkieTalkie') continue // Never request a single radio as a fallback.
     const test = [line(day, k, 1)]
     if (owned.includes(recipes[k].requires) && budget(planning, test, crew).ok)
       return groups(day, [...required, k])

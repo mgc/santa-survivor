@@ -516,12 +516,15 @@ test('two teams can haul independently even with equal revisions and early motio
   assert.equal(carried(s, 'a'), box)
 })
 
-test('a concurrent snatch cannot leave a packed serial in another hand', () => {
+test('a concurrent snatch cannot leave a packed serial in another hand', () => packedSnatch(false))
+test('a concurrent snatch cannot leave a packed radio in another belt', () => packedSnatch(true))
+
+function packedSnatch(stow: boolean) {
   const { t, s, box } = start()
   t.by('a', box.motion, 0, 1.65)
   t.by('b', t.a, 0, 1.3)
   const id = ++s.serial
-  t.a.hand = { kind: 'train', id }
+  t.a.hand = { kind: stow ? 'walkieTalkie' : 'train', id }
   const base = A.from(createDoc(t.game, 'a'))
   const owner = new Projection()
   owner.remember(t.game)
@@ -537,6 +540,15 @@ test('a concurrent snatch cannot leave a packed serial in another hand', () => {
   )
   assert.equal(snatch, undefined)
   assert.equal(guest.s.players.b.hand?.id, id)
+  if (stow) {
+    const belt = guest.press(
+      'b',
+      { key: 'equip', round: s.round, seq: 2, qty: 2, yaw: t.b.yaw },
+      s.now + 320,
+    )
+    assert.equal(belt, undefined)
+    assert.equal(guest.s.players.b.pack[1]?.id, id)
+  }
   const take = local.changes(guest)
   const stolen = A.change(A.clone(base), (d) => take.forEach((edit) => edit(d)))
   t.ok('a', 'e')
@@ -550,9 +562,11 @@ test('a concurrent snatch cannot leave a packed serial in another hand', () => {
     [id],
   )
   assert.equal(t.b.hand, null)
+  assert.equal(t.b.pack[1], null)
   const repair = owner.changes(t.game)
   const saved = A.change(merged, (d) => repair.forEach((edit) => edit(d)))
   assert.equal(saved.world.players.b.hand, null)
+  assert.equal(saved.world.players.b.pack[1], null)
   assert.equal(saved.owners[id], undefined)
   const late = new Shift()
   new Projection().read(late, saved, s.now, true)
@@ -561,7 +575,8 @@ test('a concurrent snatch cannot leave a packed serial in another hand', () => {
     [id],
   )
   assert.equal(late.s.players.b.hand, null)
+  assert.equal(late.s.players.b.pack[1], null)
   t.ok('a', 'snatch')
   assert.equal(t.a.hand?.id, id)
   assert.equal(goods(s).length, 1)
-})
+}

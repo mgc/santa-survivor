@@ -87,7 +87,7 @@ export const designs: Record<Design, Plan> = {
   electronic: toy(
     'Electronic toys',
     4,
-    'Make consoles with ore and wisps.',
+    'Make consoles and Walkie Talkies.',
     'mechanical',
   ),
   swiftMill: toy('Swift mill', 16, 'Shorten new production cycles by 25%.', 'wooden'),
@@ -122,7 +122,7 @@ export const designs: Record<Design, Plan> = {
     'axe',
     'mechanical',
   ),
-  iron: bench('Tools', 'iron', 6, 'Click or press C to solder a console.', 'saw', 'electronic'),
+  iron: bench('Tools', 'iron', 6, 'Click or press C to solder electronic toys.', 'saw', 'electronic'),
   cane: bench('Weapons', 'cane', 1, 'Quick melee hits and strong knockback.'),
   boneKnife: bench(
     'Weapons',

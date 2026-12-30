@@ -103,7 +103,7 @@ for (const days of [5, 12] as const) {
       for (const o of s.orders)
         while (o.done < o.qty) {
           s.made++
-          if (o.kind === 'console') s.stock.wisp--
+          if (o.kind === 'console' || o.kind === 'walkieTalkie') s.stock.wisp--
           assert(stage(s, { id: ++s.serial, kind: o.kind, wrap: 'basic' }))
         }
       if (days === 12 && day >= 8) s.stock.wisp++
@@ -341,7 +341,14 @@ test('required toys use existing slots, including with zero shares and tiny cust
   const tiny = { ...rules, target12: 1 }
   s.tuning.active['easy-12'] = tiny
   assert.equal(orderGoal(12, 2, true, true, 'easy', 12, tiny), 2)
-  assert.deepEqual(demand(offer(s, () => 0)), { car: 0, train: 0, bird: 0, robot: 1, console: 1 })
+  assert.deepEqual(demand(offer(s, () => 0)), {
+    car: 0,
+    train: 0,
+    bird: 0,
+    robot: 1,
+    console: 1,
+    walkieTalkie: 0,
+  })
 })
 
 test('12 Days on Hard sends the two gate packs at 30 and 15 seconds left', () => {
