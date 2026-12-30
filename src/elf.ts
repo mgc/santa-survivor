@@ -633,13 +633,17 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
       const action = Math.max(stroke, attack)
       const armSide = index === 1 && !tool ? -1 : 1
       const cargo = p.horse && item && !sighted ? saddleLoad(item, rear) : undefined
+      const singleIce =
+        item?.kind === 'bundle' && item.items.length === 1 && item.items[0] === 'ice'
       const span =
         item?.kind === 'barrel'
           ? 0.365
           : isToy(item)
             ? 0.238
             : item?.kind === 'bundle'
-              ? 0.181
+              ? singleIce
+                ? 0.14
+                : 0.181
               : 0.27
       if (eating) {
         const hotdog = last === p.jumpUntil - tune.hotdogMs

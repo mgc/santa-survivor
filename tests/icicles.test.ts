@@ -99,11 +99,11 @@ test('a pair can pick from the side and the guide accounts for height and ranged
   }
 })
 
-test('only stocked high icicles get a single 30% roll per pass, including across handover', () => {
+test('only stocked high icicles get a single 60% roll per pass, including across handover', () => {
   const t = new Trial()
   const q = highIcicles[0]
   let rolls = 0
-  const check = () => walkUnderIce(t.s, [t.a], () => (++rolls === 1 ? 0.3 : 0.29999))
+  const check = () => walkUnderIce(t.s, [t.a], () => (++rolls === 1 ? 0.6 : 0.59999))
   for (const site of sites.filter((p) => !p.high)) {
     t.by('a', site, 0, 0)
     check()

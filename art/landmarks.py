@@ -847,7 +847,8 @@ basalt(M,[
 M.build("Shale")
 
 # Strips of harder slate crop out from the main wall. The fluted
-# cut surfaces and hanging lips collect sloping snow and small icefalls.
+# cut surfaces and hanging lips collect sloping snow. Only the three
+# harvestable ledges have hanging ice, placed separately in trails.ts.
 M=Clay()
 for i in range(5):
     x=-.744+i*.373
@@ -869,26 +870,13 @@ for i in range(5):
             (x+.046,height+.051,z-.006,k*.862,.363)],0,
            lambda t,a:shade(snow,.473+.579*t),7,ref=(1,0,0))
     if i%2:
-        for j in range(3):
-            u=x-.114+j*.113
-            v=z+.294
-            h=rand(.083,.396)
-            M.tube([(u,height+.003,v,.079),(u,height-.052,v+.028,.061),
-                    (u+.019,height-h,v+.043,.003)],0,
-                   lambda t,a:mix("4a809f","9bcded",t),5,smooth=False)
+        # Skip the three old icefall heights without rerolling the slate.
+        random.getrandbits(3 * 2 * 32)
 M.build("CliffRibs")
 
-
-
-M=Clay()
-for i in range(9):
-    x=rand(-.691,.703)
-    y=rand(.762,1.782)
-    z=rand(-.139,-.008)
-    M.tube([(x,.015,z,.105),(x,-.214,z,.112),(x+.028,-y,z-.074,.008)],0,
-           lambda t,a:shade("75badb",.741+rand(.0,.386)+t*.416),6,smooth=False)
-    M.ball((x,.016,z),(.316,.122,.313),snow,6,3)
-M.build("IceFringe")
+# Preserve the random draws for the former cliff fringe (placement and
+# vertex tint) so the remaining landmarks keep their original shapes.
+random.getrandbits(9 * (3 + 3 * 6) * 2 * 32)
 
 copper_crown()
 # Reserve the old vein's random stream so rebuilding the crown never
@@ -1019,9 +1007,9 @@ M.build("Cones")
 # Keep the old ground clusters' random draws out of the following scenery.
 random.getrandbits(7 * (2 + 12) * 2 * 32)
 
-# Use the six-sided profile of IceFringe and the blue gradient from
-# CliffRibs. A flared root freezes into the support. The long, uneven
-# facets taper to one point, with the pivot at the break.
+# A single six-sided shard for branches, ledges and carried bundles.
+# A flared root freezes into the support. The long, uneven facets
+# taper to one point, with the pivot at the break.
 M=Clay()
 M.tube([(0,.067,0,.076),(-.004,-.018,0,.119),(.004,-.112,.004,.104),
         (.002,-.218,.003,.099),(.014,-.413,-.002,.073),

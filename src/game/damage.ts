@@ -142,7 +142,7 @@ export function walkUnderIce(s: World, players: Elf[], roll: () => number) {
     }
     if (p.underIcicle?.id === cluster.id) continue
     p.underIcicle = { id: cluster.id }
-    if (p.on || p.horse || p.sled || p.y || !vulnerable(p, s.now) || roll() >= 0.3) continue
+    if (p.on || p.horse || p.sled || p.y || !vulnerable(p, s.now) || roll() >= 0.6) continue
     // The leading tip reaches head height about one stride after the snap.
     // The rest of the cluster continues down to the snow.
     const hitAt = s.now + 180

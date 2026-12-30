@@ -184,7 +184,7 @@ g.ball((0,.085,.076),(.045,.042,.025),ruby,9,5)
 g.build('GiftBow')
 
 # Little bundles of gathered raw materials.
-for name in ['Stick','Stone','Pinecone','Iceshard','Copper','Lanternbug','Holly']:
+for name in ['Stick','Stone','Pinecone','Copper','Lanternbug','Holly']:
     g=Clay()
     if name=='Stick':
         for z in [-.04,.039]:
@@ -204,9 +204,6 @@ for name in ['Stick','Stone','Pinecone','Iceshard','Copper','Lanternbug','Holly'
                 a=tau*(i+.5*j)/7
                 r=.041+.037*sin(pi*j/4)
                 g.ball((r*cos(a),.038*j,r*sin(a)),(.031,.043,.032),shade(oak,rand(.81,1.35)),6,4)
-    if name=='Iceshard':
-        for i in [-1,0,1]:
-            g.tube([(.052*i,-.064,0,.04),(.061*i,.057,0,.053),(.132*i,.205+.119*(not i),0,.005)],0,lambda t,a:mix('419ac9',snow,t),6,smooth=False)
     if name=='Lanternbug':
         g.ball((0,.04,0),.105,'8cfff4')
         for s in [-1,1]:

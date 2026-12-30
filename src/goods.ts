@@ -70,14 +70,13 @@ const kits: Record<Exclude<Gear, 'fountain' | 'boneKnife'>, string> = {
   turret: 'TurretBase',
   barricade: 'Palisade',
 }
-const materials: Record<Exclude<Ingredient, 'wisp'>, string> = {
+const materials: Record<Exclude<Ingredient, 'wisp' | 'ice'>, string> = {
   wood: 'Log',
   stone: 'Stone',
   berry: 'Holly',
   stick: 'Stick',
   cone: 'Pinecone',
   ore: 'Copper',
-  ice: 'Iceshard',
 }
 
 // XYZ scales and pivot height for each Blender mesh in a loose load.
@@ -88,8 +87,12 @@ const packing: Record<Ingredient, [number, number, number, number]> = {
   stick: [0.536, 1.18, 1.73, 0.031],
   cone: [1.42, 1.07, 1.47, 0.054],
   ore: [1, 0.82, 1.19, 0.1],
-  ice: [1, 0.783, 1.39, 0.051],
+  ice: [0.7, 0.276, 0.7, 0.083],
   wisp: [0.894, 1, 1.24, 0.063],
+}
+
+function iceBundle(item: Item) {
+  return item.kind === 'bundle' && item.items.every((k) => k === 'ice')
 }
 
 function tag(text: string) {
@@ -199,19 +202,34 @@ export function goods(scene: T.Scene, m: Models, eye?: Vec) {
       if (item.kind === 'turret') m.make('TurretGun', g, 0, 0.69)
     } else {
       const n = item.items.length
+      // Nest the narrow ice roots together. Mixed loads still need the
+      // full spacing for logs, berries and other materials.
+      const ice = iceBundle(item)
+      const spacing = ice ? 0.078 : 0.132
       item.items.forEach((k, i) => {
-        const t = n % 2 && i === n - 1 ? 0 : i % 2 === 1 ? 0.132 : -0.132
+        const t = n % 2 && i === n - 1 ? 0 : i % 2 === 1 ? spacing : -spacing
+        const y = Math.floor(i / 2) * (ice ? 0.16 : 0.22)
         if (k === 'wisp') {
           const spark = wisps.make(item.id + i)
-          spark.position.set(t, Math.floor(i / 2) * 0.22, 0)
+          spark.position.set(t, y, 0)
           g.add(spark)
+          return
+        }
+        if (k === 'ice') {
+          // The pivot is the break at the thick end. Cradle that end
+          // between the mittens with the point clear of the elf.
+          const length = 0.86 - (i % 3) * 0.08
+          const base = y - 0.046 - (ice && i && !t ? 0.024 : 0)
+          const shard = m.make('Icicle', g, t, base, 0.22, length, m.icicle)
+          shard.rotation.set(Math.PI / 2 + 0.32, -Math.sign(t) * 0.16, 0, 'YXZ')
+          shard.rotateY(i * 2.4)
           return
         }
         const obj = m.make(
           materials[k],
           g,
           t,
-          Math.floor(i / 2) * 0.22,
+          y,
           0,
           k === 'wood' ? 0.632 : 1,
           k === 'ore' ? m.copper : m.painted,
@@ -354,11 +372,14 @@ export function goods(scene: T.Scene, m: Models, eye?: Vec) {
           drop.item.kind !== 'wolfHead' &&
           drop.item.kind !== 'crowBody'
       const copper = drop.source?.startsWith('ore')
+      const ice = iceBundle(drop.item)
       const base =
         drop.item.kind === 'bundle'
-          ? copper
-            ? 0.1
-            : 0.16
+          ? ice
+            ? 0.052
+            : copper
+              ? 0.1
+              : 0.16
           : (dropHeight[drop.item.kind] ?? (gear ? 0.132 : 0.017))
       // Keep a dropped item the same size as it was in the elf's hand.
       const inside = indoors(drop)
@@ -380,6 +401,8 @@ export function goods(scene: T.Scene, m: Models, eye?: Vec) {
           ? 2.67 * f
           : 0.787 * f
       const obj = show(drop.item, parent, x, y, z, size * scale, yaw)
+      // Lower the tips onto the snow as a carried bundle lands.
+      if (ice) obj.rotation.set(-0.42 * f, yaw, 0, 'YXZ')
       // Settle overlapping nuggets onto the pieces still beneath them.
       // Only the landing positions are shared. Taking a lower piece lets
       // the ones it supported drop back down without a second room edit.
@@ -493,6 +516,12 @@ export function goods(scene: T.Scene, m: Models, eye?: Vec) {
           const [sx, sy, sz, height] = packing[kind]
           mesh.scale.set(sx, sy, sz)
           mesh.position.set(x, y + height, z)
+          if (kind === 'ice') {
+            // Lay the point flat inside a single cell on the bed.
+            mesh.position.z += 0.13
+            mesh.rotation.set(Math.PI / 2 - 0.21, 0, 0)
+            continue
+          }
           mesh.rotation.y =
             kind === 'stick'
               ? Math.PI * 0.5
