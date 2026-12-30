@@ -111,7 +111,8 @@ for (const [name, width, height] of [
   ['paint', 512, 512],
   ['relief', 512, 512],
   ['ripples', 256, 256],
-  ['needles', 512, 384],
+  ['bark', 512, 512],
+  ['needles', 1024, 768],
   ['horizon', 673, 673],
   ['workshop', 128, 192],
   ['banks', 512, 384],
@@ -124,7 +125,7 @@ for (const [name, width, height] of [
     channels.every((c) => c.max - c.min > 64),
     name + ' is missing data',
   )
-  if (name === 'relief' || name === 'ripples') {
+  if (name === 'relief' || name === 'ripples' || name === 'bark') {
     for (const c of channels.slice(0, 2)) {
       assert(
         Math.abs(c.mean - 127.5) < 2 && c.stdev > 8,

@@ -5,7 +5,8 @@
 import sharp from 'sharp'
 
 const width = 256,
-  height = 384
+  height = 384,
+  detail = 2
 export const shoots = {
   dense: {
     pairs: 7,
@@ -102,6 +103,20 @@ export async function needleSpray(settings) {
       const ice = up > 0 && random() < frost * (0.48 + t)
       const depth = z + up * 2 + span(-0.17, 0.17)
       stem(a, b, ex, ey, width, 0.09, angle, ice ? 0.86 : tone, depth)
+      // A narrow, lit bevel follows one shoulder of the blade. It
+      // shares coverage with the needle, so mipmaps retain its colour.
+      const side = (width * 0.38) / Math.max(0.1, Math.hypot(ex - a, ey - b))
+      stem(
+        a + (ey - b) * side,
+        b - (ex - a) * side,
+        ex,
+        ey,
+        width * 0.39,
+        0.035,
+        angle + 0.18,
+        ice ? 0.92 : tone + 0.044,
+        depth + 0.007,
+      )
       if (ice)
         stem(
           a * 0.22 + ex * 0.78,
@@ -168,20 +183,25 @@ export async function needleSpray(settings) {
     '</g></svg>'
   return sharp(Buffer.from(svg), { density: 288 })
     .removeAlpha()
-    .resize(width, height)
+    .resize(width * detail, height * detail)
     .raw()
     .toBuffer()
 }
 
 export async function paintNeedles(path) {
   const [a, b] = await Promise.all(Object.values(shoots).map(needleSpray))
-  const stride = width * 3
-  const pixels = Buffer.alloc(stride * height * 2)
-  for (let y = 0; y < height; y++) {
+  const stride = width * detail * 3
+  const pixels = Buffer.alloc(stride * height * detail * 2)
+  for (let y = 0; y < height * detail; y++) {
     a.copy(pixels, 2 * y * stride, y * stride, (y + 1) * stride)
     b.copy(pixels, (2 * y + 1) * stride, y * stride, (y + 1) * stride)
   }
-  await sharp(pixels, { raw: { width: width * 2, height, channels: 3 } })
+  // Keep full precision in the coverage channel used for alpha tests.
+  // Rounding illumination and tint to six bits makes the lossless map
+  // smaller, even on the tiny bevels along each blade.
+  for (let i = 0; i < pixels.length; i += 3)
+    for (const c of [i + 1, i + 2]) pixels[c] = Math.min(pixels[i], 4 * Math.round(pixels[c] / 4))
+  await sharp(pixels, { raw: { width: width * detail * 2, height: height * detail, channels: 3 } })
     .webp({ lossless: true, effort: 6 })
     .toFile(path)
 }
