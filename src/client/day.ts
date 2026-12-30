@@ -10,6 +10,7 @@ import {
 } from '../game/interior.ts'
 import { launch, draw, flight, arrowSpeed, trace, maxFlight, releasedArrow } from '../game/bow.ts'
 import { beltNumber, freeLookTarget, keyHint, keyName, layout } from './keys.ts'
+import { carriedRadio } from './radio.ts'
 import { recovery, melee, combatNear, guarding } from '../game/duel.ts'
 import { squareThreats } from '../game/combat.ts'
 import { recipeFor, rulesFor } from '../game/tuning.ts'
@@ -52,7 +53,6 @@ import {
   isBenchMaterial,
   isHat,
   isToy,
-  isUnwrappedRadio,
   itemName,
   papers,
   isFood,
@@ -155,7 +155,8 @@ function ledger(s: World, p: Elf) {
       : '') +
     (wisp ||
     s.stock.wisp ||
-    (s.now - s.started < 15000 && s.orders.some((o) => o.kind === 'console' && o.done < o.qty))
+    (s.now - s.started < 15000 &&
+      s.orders.some((o) => o.done < o.qty && recipeFor(s, o.kind).inputs.wisp))
       ? '<div class="extra">' +
         icon('wisp') +
         '<em>Wisps</em> ' +
@@ -278,9 +279,7 @@ function directions(
   if (p.horse || p.slip || trapped(p, s.now) || freezing(s, p.id) || carried(s, p.id))
     return line(key('M', 'Map'), key('H', 'Help'), muted ? icon('muted') : '')
   const station = stationAt(p, s)
-  const radio = isUnwrappedRadio(p.hand)
-    ? line('Hold ' + key('T', 'to broadcast'), key('Y', 'Voice'))
-    : ''
+  const radio = carriedRadio(p) ? line('Hold ' + key('T', 'to broadcast'), key('Y', 'Voice')) : ''
   const play =
     p.hand?.kind === 'recorder'
       ? key(
@@ -331,7 +330,7 @@ function directions(
       )
     : !h && !p.pushing && !stacked && p.pack.some(Boolean)
       ? line(key('1–3', 'Equip'))
-      : radio
+      : ''
   const heldUp = p.on ? key('Q', 'Climb down') : stacked ? key('Q', 'Lower') : ''
   const lift =
     standing &&
@@ -391,7 +390,7 @@ function directions(
         )
       : ''
   return (
-    (p.hp ? vehicle + friends + hand + combat : '') +
+    (p.hp ? vehicle + friends + hand + radio + combat : '') +
     (s.phase === 'working' &&
     (time < 10_000 || (s.day === 1 && !s.made && dist(p, spawn[p.i]) < 1.2)) &&
     p.hp &&

@@ -5,7 +5,7 @@ import type { SawDirection } from './cannon-body.ts'
 import type { Swing } from './duel.ts'
 import { dist, type Vec } from './geometry.ts'
 import { doorstep, entry, indoors } from './interior.ts'
-import { isToy, type GearItem, type Item } from './items.ts'
+import { isToy, type BeltItem, type Item } from './items.ts'
 import { laterSpawn, spawn } from './yard.ts'
 import type { TuningView } from './tuning.ts'
 import { names, type Profile } from './profile.ts'
@@ -30,7 +30,7 @@ export type Elf = Vec & {
   yaw: number
   face: number
   hand: Item | null
-  pack: (GearItem | null)[]
+  pack: (BeltItem | null)[]
   hp: number
   on: string // id of lower elf, '' if on own feet
   sled: number // id of sled riding/pushing, 0 otherwise

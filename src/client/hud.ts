@@ -52,7 +52,7 @@ const mornings = [
   'Make as many presents as you can!',
   'Missed gifts stay on Santa’s list.',
   'Watch each other’s backs at dusk.',
-  'Save wisps at dusk for future consoles.',
+  'Save wisps at dusk for electronic toys.',
   'Make extra gifts for more upgrade points.',
   'Lift a friend to reach the pinecones.',
   'Bring home a sled full of supplies.',

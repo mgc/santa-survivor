@@ -17,7 +17,7 @@ import { benchIds, benchCost } from '../game/recipes.ts'
 import type { World } from '../game/world.ts'
 import { tune } from '../game/rules.ts'
 import { icon } from './icons.ts'
-import { count, el, html, points, txt, votes, wispHint, type Send } from './signs.ts'
+import { count, el, html, points, txt, votes, type Send } from './signs.ts'
 
 // Coordinates along each arm, before rotating the whole branch into place.
 const positions: Record<Design, [number, number]> = {
@@ -325,7 +325,7 @@ function preview(s: World, k: Design) {
     owned = s.owned.includes(k)
   const quoted = priceFor(s, k)
   let effect = d.effect
-  if (k === 'electronic') effect += ' Console · ' + wispHint(s) + '.'
+  if (k === 'electronic') effect += ' Both need wisps from Wisp Fen at dusk.'
   if ((k === 'mechanical' || k === 'electronic') && rulesFor(s).lockedExtra)
     effect += ' Fewer basic orders from day 3.'
   const blocked = purchase ? undoBlock(s, k) : buyBlock(s, k)

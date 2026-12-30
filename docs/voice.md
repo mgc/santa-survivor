@@ -6,7 +6,7 @@ Join the same invite in two browsers over HTTPS or localhost. Put on headphones 
 | --- | --- |
 | Listen only | Hear the crew without requesting a microphone. Switching here stops any active microphone. |
 | Hold T to talk | The mic starts muted. Release T, move focus away from the game or hide the tab to stop talking. |
-| Open mic | The mic starts live. Tap T or use **Mute mic** to toggle it. With a Walkie Talkie in hand, T is reserved for radio calls. A hidden tab silences the mic until you return. |
+| Open mic | The mic starts live. Tap T or use **Mute mic** to toggle it. With a Walkie Talkie in hand or on your belt, T is reserved for radio calls. A hidden tab silences the mic until you return. |
 | Leave voice | Close all voice connections and release the microphone. Stay in the game. |
 
 **Elf voice** starts on. It raises your outgoing voice by five semitones at your usual speaking pace. You can switch it off or on before joining or during a call. This browser remembers your choice across microphone changes, calls and reloads. Your browser processes the microphone once and shares the result with the crew. The meter still shows the actual input. If the effect fails during a call, the game switches to Listen only.
@@ -19,13 +19,13 @@ After 15 seconds without a signal from an enabled mic, the game suggests checkin
 
 ## Walkie Talkies
 
-Learn **Electronic toys** and queue two **Walkie Talkies** at the Magic Mill. Each takes **4 ore and 4 sticks**. Join voice with **Y**. Choose **Listen only** to receive calls without a microphone.
+Learn **Electronic toys** and queue two **Walkie Talkies** at the Magic Mill. Each takes **4 ore, 4 sticks and 1 wisp**. Join voice with **Y**. Choose **Listen only** to receive calls without a microphone.
 
-With an unwrapped set in hand, **hold T** to broadcast. The Voice button reads **On air**. Release T to return to your previous mic setting. Open mic alone never broadcasts. Dropping, losing or wrapping the transmitting radio ends the call.
+Carry an unwrapped set in your hand or press **1**, **2** or **3** to stow it on your belt. **Hold T** to broadcast, even while using a tool. The Voice button reads **On air**. Release T to return to your previous mic setting. Open mic alone never broadcasts. Dropping, losing or wrapping the transmitting radio ends the call.
 
-The other set can be anywhere, even inside the cabin. Carry it for centred sound or stand within **5 m** of a set held by another elf, lying on the snow, on a sled or waiting in the chute. A nearby set plays from its position. Several sets together play the call just once. Sets stored in the chest, packed or wrapped as gifts are silent.
+The other set can be anywhere, even inside the cabin. Carry it for centred sound or stand within **5 m** of a set in another elf’s hand or belt, on the snow, on a sled or in the chute. A nearby set plays from its position. Several sets together play the call just once. Radios in the chest, wrapped as gifts or packed in a big present are silent.
 
-The receiver filters the voice and adds a short burst of static at the start and end of a call. Volume, personal mutes and Elf voice still work. The voice panel shows **Radio in** or **Radio out** during a transmission.
+The receiver adds a short crackle when a call starts and a longer burst of static when it ends. Volume, personal mutes and Elf voice still work. The voice panel shows **Radio in** or **Radio out** during a transmission.
 
 ## If only one player can hear
 
@@ -70,7 +70,9 @@ The game measures straight-line distance in metres, including terrain height. Vo
 
 Both clients check the boundary. The sender detaches the microphone track for an out-of-range peer unless a radio call reaches them. The receiver also checks the interpolated positions visible on screen. The call stays connected, so walking back into range resumes audio without another handshake.
 
-Radio key presses send the held toy's serial in the ephemeral voice greeting. The worker repeats the current state every two seconds for late arrivals. Both peers check that the caller still holds that same unwrapped set. Radio audio uses the existing track, bypassing outdoor distance loss and echoes. The receiver filters the signal, boosts consonants and adds gentle saturation.
+Radio key presses send the toy’s serial in the ephemeral voice greeting. The worker repeats the current state every two seconds for late arrivals. Both peers check that the caller still carries that same unwrapped set. Radio audio uses the existing track, bypassing outdoor distance loss and echoes. The receiver narrows the voice to 685–2420 Hz, boosts the midrange and saturates loud syllables.
+
+The game synthesizes the squelch locally. [ReadeOnly’s toy radio](https://freesound.org/people/ReadeOnly/sounds/47646/) and [JovianSounds’ sign-off](https://freesound.org/people/JovianSounds/sounds/524205/) were listening references for the bursts and abrupt cutoff.
 
 Beyond 30 m, a strong incoming voice briefly lowers the listener's music, wind and workshop loops. The maximum reduction is 1.5 dB from 50 m onward. Multiple voices share a single reduction. Warnings, footsteps and other voices stay at their own levels. The game measures loudness locally and never needs to recognize words. Muted and out-of-range calls cannot trigger the effect.
 
@@ -100,7 +102,7 @@ For another open-source proximity voice project, see [BetterCrewLink](https://gi
 ## Check a build
 
 1. Run `pnpm test` to check the distance curve, map landmarks, forest response and signaling validation.
-2. Run `pnpm build` then `pnpm test:voice`. The browser suite uses simulated microphones, real WebRTC audio and a private Automerge relay. It tests permission failure, push-to-talk, mute, reconnection, two-way playback, distance and cabin separation. Three players test a call from the Magic Mill through pickup, broadcast, wrapping and delivery.
+2. Run `pnpm build` then `pnpm test:voice`. The browser suite uses simulated microphones, real WebRTC audio and a private Automerge relay. It tests permission failure, push-to-talk, mute, reconnection, two-way playback, distance and cabin separation. Three players test radio crafting, belt swaps during calls, squelch, nearby reception, wrapping and delivery.
 3. On a machine that can render ten copies of the game, run `GRAPHICS_LOW=1 VOICE_FULL=1 pnpm test:voice` to also check decoded audio on all 90 paths.
 4. Run `node tests/voice-preview.mjs` to check the offline A/B comparison, three-second mic capture, cancellation and delayed permission handling with a simulated microphone.
 5. For an Internet check, use the same HTTPS invite on two different networks. [Microphone access requires a secure context](https://developer.mozilla.org/en-US/docs/Web/API/MediaDevices/getUserMedia). Check both directions in the lobby, then try the locations above. A same-machine test cannot establish how often real networks will need TURN.

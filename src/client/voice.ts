@@ -5,7 +5,7 @@ import type { Elf } from '../game/player.ts'
 import { live, type World } from '../game/world.ts'
 import { elfMicrophone, prepareElfVoice } from './elf-voice.ts'
 import { openMic, rememberMic } from './microphone.ts'
-import { heldRadio } from './radio.ts'
+import { carriedRadio } from './radio.ts'
 import { closeKey, el, txt } from './signs.ts'
 import { voiceDistance, voiceRange } from './spatial.ts'
 import { voiceMix } from './voice-audio.ts'
@@ -465,11 +465,12 @@ export function voiceChat(toast: (message: string) => void) {
     },
     resume: connect,
     snapshot(world: World) {
-      const held = room && live(world) ? heldRadio(world.players[room.sessionId]) : undefined
-      const changed = radio !== held || snapshot?.round !== world.round
+      const carried =
+        room && live(world) ? carriedRadio(world.players[room.sessionId], keyed) : undefined
+      const changed = radio !== carried || snapshot?.round !== world.round
       snapshot = world
       if (changed) {
-        radio = held
+        radio = carried
         if (keyed) return release()
         render()
       }

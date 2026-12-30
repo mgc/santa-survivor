@@ -213,11 +213,14 @@ export function budget(
   const materials = emptyStock()
   const problems: string[] = []
   let millMs = Math.max(0, (s.mill.running?.finish ?? 0) - s.now)
+  let wispCycle = 0
   for (const k of productIds) {
     if (!jobs[k]) continue
     if (!s.owned.includes(recipes[k].requires)) problems.push('Locked ' + k)
-    millMs += cycle(s, k) * jobs[k]
+    const duration = cycle(s, k)
+    millMs += duration * jobs[k]
     const { inputs } = recipeFor(s, k)
+    if (inputs.wisp) wispCycle = Math.max(wispCycle, duration)
     for (const a of ingredientIds) materials[a] += jobs[k] * (inputs[a] ?? 0)
   }
   const carried: (Item | null)[] = [
@@ -356,7 +359,7 @@ export function budget(
   // The final courier need not return from the tree to the mill.
   const lastParcel =
     2000 + 3200 / (s.owned.includes('walk') ? 1 + tune.walkGain : 1) + foldTime(paper)
-  const duskMs = wisp ? returnMs + cycle(s, 'console') * wisp + lastParcel : 0
+  const duskMs = wisp ? returnMs + wispCycle * wisp + lastParcel : 0
   if (duskMs > duskDuration(s.days, s)) problems.push('Dusk window')
   const gatheringMs =
     loads.reduce((a, b) => a + b, 0) + tools * 6_000 + craftWood * 4_000 + (wisp ? returnMs : 0)
@@ -530,19 +533,26 @@ export function offer(s: World, roll: () => number, crew = online(s).length): Or
   }
   // Use the middle third of the electronics roll, equally likely with
   // either console share. Don't reroll weather or grow the day's target.
-  // Swap only basic slots, and budget the entire set before asking for it.
+  // Reuse the wisps already budgeted for consoles before replacing basics.
   if (high && day >= (s.days === 12 ? 7 : 4) && Math.abs(electronicRoll - 0.5) < 1 / 6) {
     // Each radio takes a whole pack of ore. Ask for more than a pair
     // only when ore is already banked. Leave one elf to run the mill.
     const banked = Math.floor(s.stock.ore / recipeFor(s, 'walkieTalkie').inputs.ore!)
     const maxRadios = Math.min(4, 2 + banked)
     const gatherers = Math.max(1, crew - 1)
-    for (let qty = Math.min(accepted.length, maxRadios); qty >= 2; qty--) {
-      if (!accepted.slice(-qty).every((k) => k === 'car' || k === 'train')) continue
-      const proposal = groups(day, accepted.slice().fill('walkieTalkie', -qty))
+    const mix = accepted.slice()
+    let radios: Order[] | undefined
+    for (let qty = 1; qty <= maxRadios; qty++) {
+      let slot = mix.lastIndexOf('console')
+      if (slot < 0) slot = mix.findLastIndex((k) => k === 'car' || k === 'train')
+      if (slot < 0) break
+      mix[slot] = 'walkieTalkie'
+      if (qty < 2) continue
+      const proposal = groups(day, mix)
       const plan = budget(s, proposal, crew)
-      if (plan.ok && plan.gatheringMs <= gatherers * shiftDuration(s.days, rules)) return proposal
+      if (plan.ok && plan.gatheringMs <= gatherers * shiftDuration(s.days, rules)) radios = proposal
     }
+    if (radios) return radios
   }
   if (accepted.length) return groups(day, accepted)
   // Try every learned recipe before invoking the trail fallback. A team

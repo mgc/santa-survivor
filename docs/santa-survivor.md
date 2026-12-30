@@ -140,7 +140,7 @@ For example, queue a console while the team has ore but no wisp. A car queued be
 
 ### How many steps per present?
 
-Every recipe follows **mill → carry → wrap → carry → deliver**. All costs below are per toy. There is no refining step. Only the console needs a wisp.
+Every recipe follows **mill → carry → wrap → carry → deliver**. All costs below are per toy. There is no refining step. Both electronic toys need one wisp each.
 
 | Toy | Design | Materials | Base cycle | Tool to assist |
 |---|---|---|---:|---|
@@ -149,9 +149,9 @@ Every recipe follows **mill → carry → wrap → carry → deliver**. All cost
 | Pine bird | Wooden toys | 2 sticks + 1 pinecone | 12 s | Saw |
 | Mechanical robot | Mechanical toys | 1 wood + 1 ore | 15 s | Screwdriver |
 | Game console | Electronic toys | 2 ore + 1 wisp | 7 s | Soldering iron |
-| Walkie Talkie | Electronic toys | 4 ore + 4 sticks | 7 s | Soldering iron |
+| Walkie Talkie | Electronic toys | 4 ore + 4 sticks + 1 wisp | 7 s | Soldering iron |
 
-Before wrapping a **Walkie Talkie**, join [voice](voice.md#walkie-talkies) with **Y** and hold **T** to call the other sets. An elf can listen by carrying a set or standing within 5 m of one. Santa sometimes requests sets of two to four from day 4 in Quick Game or day 7 in 12 Days.
+Join [voice](voice.md#walkie-talkies) with **Y** and hold **T** to broadcast with an unwrapped **Walkie Talkie**. Press **1**, **2** or **3** to stow it on your belt and keep talking while you work. An elf can listen by carrying a set or standing within 5 m of one. Santa sometimes requests sets of two to four from day 4 in Quick Game or day 7 in 12 Days.
 
 ### Click to help the mill
 
@@ -199,7 +199,7 @@ Day two adds two presents for a pair and three for crews of three to ten after d
 
 From day three, each of **Mechanical toys** and **Electronic toys** still locked adds **two basic toys** in Quick Game or **one** in 12 Days. A pair on Easy in Quick Game therefore starts day three with a target of ten with neither, eight with one, or six with both. Each unlock also introduces its own recipe to the possible orders. Day three gives the first slot to a pine bird so the crew has a reason to climb onto one another’s shoulders.
 
-Treat the preview as an upper bound on new work. Available ingredients, already made toys, tools, outstanding orders and travel time can reduce the count or change the mix. Quick Game allows up to one missing wisp to fetch at dusk. In 12 Days, bank wisps ahead of time to get new console orders. Every third shift prioritizes a pine bird, and a full backlog can leave a shift for catch-up.
+Treat the preview as an upper bound on new work. Available ingredients, already made toys, tools, outstanding orders and travel time can reduce the count or change the mix. Quick Game allows up to one missing wisp to fetch at dusk. In 12 Days, bank wisps ahead of time to get orders for electronic toys. Every third shift prioritizes a pine bird, and a full backlog can leave a shift for catch-up.
 
 On 12 Days Hard, the order can require wood beyond the oaks and fallen logs. Bank sticks from small trees and turn four into one wood at the Workbench. A pair with a crafted saw can instead fell a redwood above Wisp Fen for 64 wood. Bring an axe to cut the fallen log. The last fallback for a completely exhausted valley is a car order with any missing basic supplies left loose on the trail. Previous debt still stands.
 
@@ -340,7 +340,7 @@ Edits preserve ready votes. Dawn begins immediately when every connected elf is 
 
 ## Elves and damage
 
-Each elf has 100 health, one visible load and three belt slots for tools or weapons. **R** snatches a nearby held item. **F** slaps it loose as one intact load without damaging a friend. Belt contents stay put. A successful pickup automatically makes room for a held tool or weapon. Dropping, snatching and recovering preserve quantities and wrapping.
+Each elf has 100 health, one visible load and three belt slots for gear, food or unwrapped Walkie Talkies. **R** snatches a nearby held item. **F** slaps it loose as one intact load without damaging a friend. Belt contents stay put. A successful pickup stows a held tool, weapon or radio, or drops it if the belt is full. Dropping, snatching and recovering preserve quantities and wrapping.
 
 An injured elf leaves blood on the snow. After 12 seconds without a hit or revive, a standing elf recovers two health per second. At zero health the elf cries out, drops the load, releases the sled or stack and can only crawl. A friend in reach presses **E** to revive them at 50 health with two seconds of protection. Rescue takes priority over nearby work.
 

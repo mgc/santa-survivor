@@ -24,7 +24,7 @@ import type { Fold } from './game/world.ts'
 import { bridge, elevation, onBridge, onDeck, pond } from './game/terrain.ts'
 import { onIce, type IceHole } from './game/ice.ts'
 import { snowHeight } from './snow.ts'
-import { canStow, isPlaceable, isToy, type Item } from './game/items.ts'
+import { isHandheldGear, isPlaceable, isToy, type Item } from './game/items.ts'
 import { lastBite, playingRecorder, type Elf } from './game/player.ts'
 import { defaults } from './game/profile.ts'
 import { bootPose, slipPose, stepLength } from './stride.ts'
@@ -602,7 +602,7 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
       const jiggle = item?.kind === 'handJam' ? 0.095 * run * Math.sin(2 * phase - 0.8) : 0
       load.scale.set(1 - jiggle / 2, 1 + jiggle, 1 - jiggle / 2)
       const carrying = !!item
-      const tool = canStow(item)
+      const tool = isHandheldGear(item)
       // Only animate the accepted drink. A weapon stays in the other
       // hand, and a new action can interrupt the gesture immediately.
       const sip = now - p.drinkAt

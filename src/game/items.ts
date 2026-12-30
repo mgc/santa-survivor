@@ -136,8 +136,10 @@ export const gearNames: Record<
   sled: 'Sled',
 }
 export type Toy = { id: number; kind: Product; wrap?: Finish }
+type UnwrappedRadio = Toy & { kind: 'walkieTalkie'; wrap?: undefined }
 // A recovered trap carries its blast damage through storage and re-placement.
 export type GearItem = { id: number; kind: keyof typeof gearNames; trapHP?: number }
+export type BeltItem = GearItem | UnwrappedRadio
 export type Bundle = { id: number; kind: 'bundle'; items: Ingredient[] }
 // The hand holds a reference to the live barrel. Its position and fuse
 // stay in the room's list of barrels throughout the carry.
@@ -146,9 +148,7 @@ export type Item = Bundle | Toy | GearItem | { kind: 'barrel'; id: number }
 export function isToy(item?: Item | null): item is Toy {
   return !!item && Object.hasOwn(products, item.kind)
 }
-export function isUnwrappedRadio(
-  item?: Item | null,
-): item is Toy & { kind: 'walkieTalkie'; wrap?: undefined } {
+export function isUnwrappedRadio(item?: Item | null): item is UnwrappedRadio {
   return item?.kind === 'walkieTalkie' && !item.wrap
 }
 export function isGear(item?: Item | null): item is GearItem {
@@ -160,8 +160,12 @@ export function isDefense(item?: Item | null): item is GearItem & { kind: Defens
 export function isPlaceable(item?: Item | null) {
   return item?.kind === 'sled' || item?.kind === 'barrel' || isDefense(item)
 }
-export function canStow(item?: Item | null): item is GearItem {
+export function isHandheldGear(item?: Item | null): item is GearItem {
   return isGear(item) && !isHat(item.kind) && !isPlaceable(item)
+}
+// A radio keeps its toy tag and upright model even when it can go on the belt.
+export function canStow(item?: Item | null): item is BeltItem {
+  return isHandheldGear(item) || isUnwrappedRadio(item)
 }
 export function fancy(t: Toy) {
   return t.wrap === 'fancy' || t.wrap === 'ribbon'

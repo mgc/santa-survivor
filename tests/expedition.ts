@@ -788,7 +788,7 @@ export class Expedition {
     const time = seconds(s.now - s.started)
     if (!this.first) this.first = time
     this.dueAt = time
-    if (toy.kind === 'console' && s.dusk)
+    if (recipes[toy.kind].inputs.wisp && s.dusk)
       this.duskDelivery = seconds(s.now - (s.deadline - duskDuration(s.days)))
   }
   *production(jobs: Plan, surplus?: 'store' | 'deliver'): Script {

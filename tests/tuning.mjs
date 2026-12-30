@@ -143,6 +143,18 @@ try {
   }
   await active(r, '.t-column[data-branch="3"]').click()
   await shot(red, 'cost')
+  const radio = active(r, '.t-cost[data-jump="walkieTalkie_seconds"]')
+  await radio.evaluate((el) => el.scrollIntoView({ block: 'center' }))
+  assert.equal(await radio.locator('[title=wisps]').innerText(), '1')
+  assert.equal(await active(r, '#t-walkieTalkie_wisp').inputValue(), '1')
+  assert(
+    await radio.evaluate((el) =>
+      [...el.children].every(
+        (c) => c.scrollWidth <= c.clientWidth + 1 && c.clientHeight <= el.clientHeight,
+      ),
+    ),
+  )
+  await shot(red, 'radio-cost')
   await active(r, '.t-controls').evaluate((el) => (el.scrollTop = 0))
   await r.click('#tuner [data-simulate]')
   const upgrades = active(r, '[data-purchase=electronic]')

@@ -51,7 +51,7 @@ These are paired unarmed siege simulations with seed 72566, the same Hard minion
 
 * [Order planning](../src/game/planner.ts) starts with daily targets of 3, 4, 5, 6, 5, 6, 6, 5, 6, 7, 6 and 7. The lighter mornings ease pressure on one shared mill. Quick Game keeps 3, 4, 6, 7 and 9. Crew size and difficulty scale the targets, then supply, travel time and outstanding work constrain the actual offers.
 * After the opening day, the long calendar limits the scaled base to ten toys for one or two elves and thirteen for three, before the day-two and locked-family additions. From day three each locked advanced toy family adds one basic toy in 12 Days and two in Quick Game. Every third long shift prioritizes a pine bird for multiplayer crews.
-* In 12 Days the planner uses wisps already on hand for console orders. Quick Game can require one fresh wisp. A large backlog can use an entire morning in 12 Days, with no new orders until the crew catches up.
+* In 12 Days the planner uses wisps already on hand for electronic toy orders. Quick Game can require one fresh wisp. A large backlog can use an entire morning in 12 Days, with no new orders until the crew catches up.
 * Only 12 Days on Hard can plan around alternate wood sources. An unused saw gives the crew another way to cover a shortfall. Buying it alone never increases the allowance for wood-heavy orders.
 
 ## Wood and the two-handled saw

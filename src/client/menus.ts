@@ -172,7 +172,9 @@ function orderBook(s: World, p: Elf) {
     ' needed · ' +
     s.stock.wisp +
     ' in stock<br>' +
-    (s.days === 12 ? 'Save wisps at dusk for future console orders.' : 'Console · ' + wispHint(s)) +
+    (s.days === 12
+      ? 'Save wisps at dusk for future electronic toys.'
+      : 'Gather wisps at Wisp Fen at dusk.') +
     '</p></div>'
   )
 }
@@ -229,10 +231,10 @@ function mill(s: World, stock: Stock, n: number, p: Elf) {
         designs[r.tool].name +
         ' speeds this up.</p>' +
         (k === 'walkieTalkie'
-          ? '<p class="positive">Before wrapping, join voice with Y and hold T to broadcast.</p>'
+          ? '<p class="positive">Join voice with Y. Hold T to broadcast from your hand or belt.</p>'
           : '') +
-        (k === 'console'
-          ? '<p class="positive">' + icon('wisp') + ' ' + wispHint(s) + '</p>'
+        (r.inputs.wisp
+          ? '<p class="positive">' + icon('wisp') + ' ' + wispHint(r.inputs.wisp) + '</p>'
           : k === 'bird'
             ? '<p class="positive">' +
               icon('cone') +

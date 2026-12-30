@@ -11,7 +11,7 @@ import { budget, offer, orderGoal, stockYard, type Collection } from './planner.
 import { crafts } from './recipes.ts'
 import { tune } from './rules.ts'
 import { fell } from './timber.ts'
-import { preset, type Rules } from './tuning.ts'
+import { preset, recipeFor, type Rules } from './tuning.ts'
 import { newWorld, type Order, type World } from './world.ts'
 import { bench, patches, redwoods, smallTrees } from './yard.ts'
 
@@ -160,14 +160,15 @@ function spend(s: World, plan: ReturnType<typeof budget>, take: Collection, used
 
 // A partial shift carries unfinished orders and their unspent inputs
 // into tomorrow. Skip work that lacks a wisp, even with spare mill time.
-function fit(s: World, due: Order[], limit: number, maxConsoles: number) {
+function fit(s: World, due: Order[], limit: number, availableWisps: number) {
   const lines: Order[] = []
   for (const o of due) {
-    const qty = Math.min(o.qty - o.done, limit, o.kind === 'console' ? maxConsoles : Infinity)
+    const cost = recipeFor(s, o.kind).inputs.wisp ?? 0
+    const qty = Math.min(o.qty - o.done, limit, cost ? Math.floor(availableWisps / cost) : Infinity)
     if (qty <= 0) continue
     lines.push({ ...o, done: 0, qty })
     limit -= qty
-    if (o.kind === 'console') maxConsoles -= qty
+    availableWisps -= qty * cost
   }
   const empty = { ...s, orders: [] }
   function collect() {
@@ -259,11 +260,9 @@ export function forecast(scenario: Scenario, rules: Rules, seed = 73, sample = f
     const available = Math.min(wisps, Math.max(estimate.wisp + 1, crew, rules.minWisps))
     supply.wisp += available
     const canReturn = estimate.duskMs * speed <= rules.duskSeconds * 1000
-    const maxConsoles = Math.floor(
-      (s.stock.wisp + (canReturn ? available : 0)) / rules.console_wisp,
-    )
+    const availableWisps = s.stock.wisp + (canReturn ? available : 0)
     const limit = Math.min(remaining, Math.floor((remaining * s.deadline) / Math.max(1, workMs)))
-    const { lines, plan, take } = fit(s, s.orders, limit, maxConsoles)
+    const { lines, plan, take } = fit(s, s.orders, limit, availableWisps)
     spend(s, plan, take, used)
     s.made = 0
     for (const o of lines)
@@ -274,7 +273,7 @@ export function forecast(scenario: Scenario, rules: Rules, seed = 73, sample = f
     settle(s)
     s.parked = []
     // A spare courier can pre-position at the fen before dusk. Bank at
-    // most one bundle, including any wisps spent on today's consoles.
+    // most one bundle, including any wisps spent on today's toys.
     if (
       strategy === 'advanced' &&
       crew >= 2 &&

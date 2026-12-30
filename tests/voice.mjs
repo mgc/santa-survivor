@@ -37,9 +37,12 @@ const options = {
       // Meter the incoming voice alone, including its reflected sound.
       const connect = AudioNode.prototype.connect
       const next = new WeakMap()
+      const bursts = new WeakMap()
       AudioNode.prototype.connect = function (other, ...args) {
         if (!next.has(this)) next.set(this, [])
         next.get(this).push(other)
+        if (this instanceof AudioBufferSourceNode && other instanceof StereoPannerNode)
+          bursts.set(other, this.buffer)
         return connect.call(this, other, ...args)
       }
       const source = AudioContext.prototype.createMediaStreamSource
@@ -71,6 +74,15 @@ const options = {
             const send = next.get(filter).find((n) => n instanceof GainNode)
             const mix = peak(next.get(pan)[0])
             const wet = peak(next.get(next.get(send)[0])[0])
+            window.squelch = () => {
+              const clip = bursts.get(pan)
+              const samples = clip.getChannelData(0)
+              return {
+                duration: clip.duration,
+                rms: Math.sqrt(samples.reduce((n, x) => n + x * x, 0) / samples.length),
+                peak: samples.reduce((n, x) => Math.max(n, Math.abs(x)), 0),
+              }
+            }
             // The radio uses a second mono path to this same panner.
             window.sampleRadio = () => {
               const gate = next.get(node).find((n) => n !== gain && n instanceof GainNode)
@@ -82,6 +94,9 @@ const options = {
               return {
                 gain: gate.gain.value,
                 band: [high.frequency.value, low.frequency.value],
+                presence: presence.gain.value,
+                // Response to a 1/16 amplitude input on a [-1, 1] curve.
+                drive: drive.curve[Math.round(((drive.curve.length - 1) * 17) / 32)],
                 shaped: drive instanceof WaveShaperNode && next.get(low).includes(pan),
               }
             }
@@ -520,9 +535,12 @@ try {
     s.owned.push('pickaxe', 'mechanical', 'electronic')
     s.orders = [{ day: s.day, kind: 'walkieTalkie', qty: 2, done: 0 }]
     s.stock.ore = s.stock.stick = 8
+    s.stock.wisp = 2
+    s.players[blue.id].pack[1] = { kind: 'axe', id: ++s.serial }
     s.enemies = []
   })
   await radio.waitFor()
+  assert.match(await radio.locator('..').innerText(), /4 sticks \+ 4 ore \+ 1 wisp each/)
   await a.click('[data-quantity="1"]')
   await radio.filter({ hasText: 'Queue ×2' }).waitFor()
   await shot(red, 'radio-recipe')
@@ -539,7 +557,7 @@ try {
   const receiver = red.p.hand.id
   const transmitter = blue.p.hand.id
   assert.notEqual(receiver, transmitter)
-  assert.equal(red.s.stock.ore + red.s.stock.stick, 0)
+  assert.equal(red.s.stock.ore + red.s.stock.stick + red.s.stock.wisp, 0)
   // Listen only stays private. Even at arm's length we should hear one
   // filtered voice, with no second copy through the forest reflections.
   await a.keyboard.press('t')
@@ -549,10 +567,29 @@ try {
     const dry = window.sampleVoice()
     return window.sampleRadio?.()?.gain > 0.99 && dry.gain < 0.001 && dry.send < 0.001
   })
+  const opening = await a.evaluate(() => window.squelch())
+  assert(opening.duration < 0.11 && opening.rms > 0.06 && opening.peak < 0.5)
+  // A mid-call swap should keep the same transmitter and receiver.
+  await b.keyboard.press('2')
+  await a.keyboard.press('1')
+  await agree(
+    scene.crew,
+    ({ s }) =>
+      s.players[red.id].pack[0]?.id === receiver &&
+      s.players[blue.id].pack[1]?.id === transmitter &&
+      s.players[blue.id].hand?.kind === 'axe',
+  )
+  await b.locator('#slots span[title="Walkie Talkie"] svg').waitFor()
+  await b.locator('#context').filter({ hasText: 'to broadcast' }).waitFor()
+  await b.waitForSelector('#voice.broadcasting')
+  assert((await a.evaluate(() => window.sampleRadio().gain)) > 0.99)
   await b.keyboard.up('t')
   await a.waitForFunction(
     () => window.sampleRadio().gain < 0.001 && window.sampleVoice().gain > 0.99,
   )
+  const closing = await a.evaluate(() => window.squelch())
+  assert(closing.duration > 2 * opening.duration && closing.duration < 0.3)
+  assert(closing.rms > opening.rms && closing.peak < 0.5)
   await sound(a)
   room.pose(0, bench.x, bench.z + 1.6)
   await move(split)
@@ -567,7 +604,8 @@ try {
   await sound(a)
   const signal = await a.evaluate(() => window.sampleRadio())
   assert(signal.shaped)
-  assert.deepEqual(signal.band, [315, 3600])
+  assert.deepEqual(signal.band, [685, 2420])
+  assert(signal.presence >= 8 && signal.drive > 0.16)
   assert((await a.evaluate(() => window.sampleVoice().gain)) < 0.001)
   await shot(blue, 'radio-on-air')
   await a.keyboard.press('y')
@@ -579,6 +617,8 @@ try {
   await a.keyboard.press('y')
   await sound(a)
   // Set the receiver on the snow. Walk away from it without releasing T.
+  await a.keyboard.press('1')
+  await agree(scene.crew, (p) => p.s.players[red.id].hand?.id === receiver)
   await a.keyboard.press('x')
   await agree(scene.crew, (p) => p.s.dropped.some((d) => d.item.id === receiver))
   const drop = red.s.dropped.find((d) => d.item.id === receiver)
@@ -617,6 +657,8 @@ try {
   await look(red, 0)
   await a.keyboard.press('e')
   await agree(scene.crew, (p) => p.s.players[red.id].hand?.id === receiver)
+  await a.keyboard.press('3')
+  await agree(scene.crew, (p) => p.s.players[red.id].pack[2]?.id === receiver)
   const green = await scene.open(a.url(), 2, 820, 580)
   const c = green.page
   await c.waitForSelector('#play:visible')
@@ -644,6 +686,9 @@ try {
   await quiet(c)
   await sound(a)
   // In push mode, losing the transmitter mid-press must cut the mic.
+  await b.keyboard.press('2')
+  await agree(scene.crew, (p) => p.s.players[blue.id].hand?.id === transmitter)
+  await b.waitForSelector('#voice.broadcasting')
   await b.keyboard.press('x')
   await sending(false)
   assert.equal(await b.evaluate(() => window.mics[0].enabled), false)
@@ -663,6 +708,7 @@ try {
   await b.keyboard.down('t')
   await sending(true)
   await sound(a)
+  await a.keyboard.press('3')
   await a.locator('#prompt').filter({ hasText: 'Wrap' }).waitFor()
   await a.keyboard.press('e')
   await agree(scene.crew, (p) => p.s.fold?.toy.id === receiver)
@@ -678,7 +724,7 @@ try {
   await agree(scene.crew, (p) => p.s.orders[0].done === 1)
   assert.equal(red.s.parked[0].id, receiver)
   assert.deepEqual(scene.errors, [])
-  console.log('Walkie Talkies, open mic, push, mute, dropped sets, bystanders and delivery OK.')
+  console.log('Walkie Talkies, belt swaps, squelch, push, mute, bystanders and delivery OK.')
 } catch (e) {
   await scene.debug()
   throw e

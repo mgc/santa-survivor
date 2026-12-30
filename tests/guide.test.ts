@@ -106,6 +106,21 @@ test('During daylight the guide skips a console waiting on dusk, including one a
   assert.match(next()!.tip, /Gather 1 wisp/)
 })
 
+test('The guide finds radio sticks, uses daylight while waiting on wisps and finds a belt radio', () => {
+  const { s, p, next } = morning()
+  s.orders.unshift({ kind: 'walkieTalkie', day: s.day, qty: 2, done: 0 })
+  s.stock.ore = 4
+  assert.equal(queue(s, 'walkieTalkie'), undefined)
+  assert.equal(next()?.icon, 'stick')
+  s.stock.stick = 4
+  assert.match(next()!.tip, /Queue a car/)
+  s.now = s.deadline - tune.duskStart - 20000
+  assert.equal(next()?.label, 'Wisp Fen')
+  p.pack[1] = { id: ++s.serial, kind: 'walkieTalkie' }
+  assert.equal(next()?.label, 'Wrapping table')
+  assert.match(next()!.tip, /2 to equip the Walkie Talkie/)
+})
+
 test('The guide uses a saved wisp or retrieves a dropped one without waiting for dusk', () => {
   const { s, p, next } = morning()
   s.stock.wisp = 1

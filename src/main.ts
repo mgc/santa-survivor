@@ -14,7 +14,7 @@ import { isToolWeapon, shotTargets } from './game/damage.ts'
 import { driver } from './game/hauling.ts'
 import { horsePress, target, toolSite } from './game/interaction.ts'
 import { sawWork } from './game/saw.ts'
-import { canStow } from './game/items.ts'
+import { isHandheldGear } from './game/items.ts'
 import { live, ended, online, type World } from './game/world.ts'
 import { trapped, type Action, type Elf } from './game/player.ts'
 import { tune } from './game/rules.ts'
@@ -897,7 +897,7 @@ canvas.onpointerup = (e) => {
     if (
       !swung &&
       e.timeStamp - dragStarted < 500 &&
-      (state.drill || canStow(state.players[room.sessionId].hand))
+      (state.drill || isHandheldGear(state.players[room.sessionId].hand))
     )
       stroke()
     mouseLook = true

@@ -7,7 +7,6 @@ import { inBlast } from '../game/damage.ts'
 import { dist } from '../game/geometry.ts'
 import { timber } from '../game/terrain.ts'
 import { tune } from '../game/rules.ts'
-import { rulesFor } from '../game/tuning.ts'
 import {
   fancy,
   gearNames,
@@ -47,8 +46,7 @@ export function clock(ms: number) {
   return String(Math.floor(n / 60)).padStart(2, '0') + ':' + String(n % 60).padStart(2, '0')
 }
 export const duskTime = (s: World) => clock(duskDuration(s.days, s))
-export function wispHint(s: World) {
-  const n = rulesFor(s).console_wisp
+export function wispHint(n: number) {
   return 'Requires ' + (n === 1 ? 'a wisp' : count(n, 'wisp')) + ' · Wisp Fen at dusk'
 }
 export const popsicleBonus = '+' + Math.round(tune.popsicleGain * 100) + '%'

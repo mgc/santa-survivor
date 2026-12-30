@@ -306,22 +306,24 @@ export function destination(
   return result
 }
 
-// A waiting console may be the first entry in both the order and the
-// queue. Once its ore is ready, use daylight for work the mill can start.
+// If an electronic toy only lacks wisps, use daylight for work the mill
+// can start before dusk. Keep looking for any missing ore or sticks first.
 function nextJob(s: World, p: Elf) {
   const needed = unmade(s)
   const pending = s.orders.filter((o) => needed[o.kind] && o.done < o.qty)
   const first =
     s.mill.queue[0]?.kind ?? pending.find((o) => o.day === s.day)?.kind ?? pending[0]?.kind
-  if (first !== 'console' || s.dusk) return first
-  const need = missing(millStock(s), recipeFor(s, 'console').inputs)
-  if (!need.wisp || need.ore) return first
+  if (!first || s.dusk || !recipeFor(s, first).inputs.wisp) return first
+  const stock = millStock(s)
+  const need = missing(stock, recipeFor(s, first).inputs)
+  if (!need.wisp || ingredientIds.some((k) => k !== 'wisp' && need[k])) return first
   if (p.hand?.kind === 'bundle' && p.hand.items.includes('wisp')) return first
   if (s.dropped.some(({ item }) => item.kind === 'bundle' && item.items.includes('wisp')))
     return first
-  const other = pending.filter((o) => o.kind !== 'console')
+  const daylight = (k: Product) => (recipeFor(s, k).inputs.wisp ?? 0) <= stock.wisp
+  const other = pending.filter((o) => daylight(o.kind))
   return (
-    s.mill.queue.find((j) => j.kind !== 'console' && needed[j.kind])?.kind ??
+    s.mill.queue.find((j) => needed[j.kind] && daylight(j.kind))?.kind ??
     other.find((o) => o.day === s.day)?.kind ??
     other[0]?.kind ??
     first
@@ -605,6 +607,12 @@ export function guidance(
     const due = (item: Item) => isToy(item) && match(s, item.kind)
     const where = s.dropped.find((d) => due(d.item))
     if (!where && !ready && !arriving) {
+      const slot = p.pack.findIndex((item) => item && due(item))
+      if (slot >= 0)
+        return {
+          ...places.wrap,
+          tip: 'Press ' + keyName(String(slot + 1)) + ' to equip the Walkie Talkie for wrapping.',
+        }
       if (s.shelf.some(due))
         return { ...places.chest, tip: 'Open the chest with Tab to take the gift.' }
       for (const sled of s.sleds) {

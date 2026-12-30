@@ -58,7 +58,7 @@ export function voiceMix(
   reflections.gain.value = 0
   reverb.connect(reflections).connect(bus)
   const sources = new Map<string, ReturnType<typeof listen>>()
-  let staticNoise: AudioBuffer | undefined
+  let staticNoise: ReturnType<typeof squelch> | undefined
   let mic: MediaStreamAudioSourceNode | undefined
   let localMeter: ReturnType<typeof voiceMeter> | undefined
   let sampleAt = 0

@@ -1,20 +1,22 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { heldRadio, radioRange, radioReceiver } from '../src/client/radio.ts'
+import { carriedRadio, radioRange, radioReceiver } from '../src/client/radio.ts'
 import { names, preview } from '../src/client/signs.ts'
 import { voiceDistance, voiceRange } from '../src/client/spatial.ts'
 import { bedside } from '../src/game/interior.ts'
-import { itemName, type Toy } from '../src/game/items.ts'
-import { demand, unmade, wispNeed } from '../src/game/orders.ts'
+import { canStow, isToy, itemName, type Toy } from '../src/game/items.ts'
+import { demand, goods, unmade, wispNeed } from '../src/game/orders.ts'
 import { budget, offer, stockYard } from '../src/game/planner.ts'
 import { recipes } from '../src/game/recipes.ts'
+import { builtIn } from '../src/game/tuning.ts'
 import { newWorld } from '../src/game/world.ts'
 import { bench, mill, split, tree, wrap } from '../src/game/yard.ts'
+import { replica } from './replica.ts'
 import { Trial } from './simulation.ts'
 
 const kind = 'walkieTalkie'
 
-test('Electronic toys opens the 4 ore, 4 stick mill recipe and each radio keeps its tag through delivery', () => {
+test('each Walkie Talkie spends 4 ore, 4 sticks and 1 wisp and keeps its tag through delivery', () => {
   const t = new Trial()
   const { s, a } = t
   t.by('a', mill)
@@ -23,7 +25,8 @@ test('Electronic toys opens the 4 ore, 4 stick mill recipe and each radio keeps 
   s.owned.push('electronic')
   s.orders = [{ day: s.day, kind, done: 0, qty: 2 }]
   assert.equal(names(s.orders), '2 walkie talkies')
-  assert.equal(wispNeed(s), 0)
+  assert.equal(wispNeed(s), 2)
+  assert.deepEqual(recipes[kind].inputs, { ore: 4, stick: 4, wisp: 1 })
   assert.equal(recipes[kind].tool, 'iron')
   Object.assign(s.stock, { ore: 8, stick: 3 })
   t.ok('a', 'queue', { choice: kind, qty: 2 })
@@ -31,17 +34,26 @@ test('Electronic toys opens the 4 ore, 4 stick mill recipe and each radio keeps 
   assert.equal(s.stock.ore, 8)
   s.stock.stick++
   t.step()
+  assert.equal(s.mill.running, null)
+  assert.equal(s.stock.stick, 4)
+  assert.equal(s.stock.ore, 8)
+  s.stock.wisp++
+  t.step()
   assert.equal(s.stock.ore, 4)
   assert.equal(s.stock.stick, 0)
+  assert.equal(s.stock.wisp, 0)
+  assert.equal(wispNeed(s), 1)
   assert.equal(unmade(s)[kind], 1)
   t.advance(recipes[kind].duration)
   assert.equal(s.mill.running, null)
+  s.stock.wisp++
   const helper = t.by('b', mill, 1)
   helper.hand = { id: ++s.serial, kind: 'bundle', items: ['stick', 'stick', 'stick', 'stick'] }
   t.step()
   assert.equal(helper.hand, null)
   t.advance(recipes[kind].duration)
-  assert.equal(s.stock.ore + s.stock.stick, 0)
+  assert.equal(s.stock.ore + s.stock.stick + s.stock.wisp, 0)
+  assert.equal(wispNeed(s), 0)
   assert.equal(s.mill.output.length, 2)
   assert.equal(unmade(s)[kind], 0)
   const ids = s.mill.output.map((toy) => toy.id)
@@ -49,15 +61,26 @@ test('Electronic toys opens the 4 ore, 4 stick mill recipe and each radio keeps 
   for (const id of ids) {
     t.by('a', mill)
     t.ok('a', 'e')
-    assert.equal(heldRadio(a), id)
+    assert.equal(carriedRadio(a), id)
     assert.equal(itemName(a.hand!), 'Walkie Talkie')
+    t.ok('a', 'equip', { qty: 3 })
+    assert.equal(a.hand, null)
+    assert.equal(a.pack[2]?.id, id)
+    assert(isToy(a.pack[2]))
+    assert.equal(carriedRadio(a), id)
+    assert.equal(unmade(s)[kind], 0)
+    assert.equal(wispNeed(s), 0)
+    t.ok('a', 'equip', { qty: 3 })
     t.by('a', wrap)
     t.ok('a', 'e')
-    assert.equal(heldRadio(a), undefined)
+    assert.equal(carriedRadio(a), undefined)
     t.game.advance(s.fold!.finish)
-    const toy = a.hand as Toy
+    const toy = t.a.hand
+    assert(isToy(toy))
     assert.deepEqual(toy, { id, kind, wrap: 'basic' })
-    assert.equal(heldRadio(a), undefined)
+    assert.equal(carriedRadio(a), undefined)
+    assert.equal(canStow(toy), false)
+    assert.match(t.send('a', 'equip', { qty: 3 })!, /belt slot/)
     assert.match(preview(s, toy), /Walkie Talkie \+2/)
     t.by('a', tree)
     t.ok('a', 'e')
@@ -72,7 +95,84 @@ test('Electronic toys opens the 4 ore, 4 stick mill recipe and each radio keeps 
   assert.equal(s.tally?.extra, 0)
 })
 
-test('Santa sometimes swaps basic slots for a feasible set of radios late in either calendar', () => {
+test('radio and console jobs share wisps and account for custom costs and dusk cycles', () => {
+  const { s } = new Trial()
+  s.owned.push('pickaxe', 'mechanical', 'electronic')
+  s.orders = [
+    { day: 1, kind, qty: 2, done: 0 },
+    { day: 1, kind: 'console', qty: 2, done: 1 },
+  ]
+  Object.assign(s.stock, { ore: 10, stick: 8, wisp: 2 })
+  assert.equal(wispNeed(s), 3)
+  const before = budget(s, [])
+  assert.equal(before.wisp, 1)
+  assert(before.ok)
+  const rules = { ...builtIn['easy-5'], walkieTalkie_wisp: 2, walkieTalkie_seconds: 24 }
+  s.tuning = { active: { 'easy-5': rules }, proposed: {} }
+  assert.equal(wispNeed(s), 5)
+  assert.equal(budget(s, []).wisp, 3)
+  s.stock.wisp = 4
+  assert.equal(budget(s, []).duskMs, before.duskMs + 17_000)
+  assert(budget(s, []).problems.includes('Dusk window'))
+})
+
+test('a second pickup stows a radio like an axe, or drops it if the belt is full', () => {
+  const t = new Trial()
+  const { s, a } = t
+  t.by('a', mill)
+  const radio = { kind, id: ++s.serial } as const
+  const axe = { kind: 'axe', id: ++s.serial } as const
+  a.hand = radio
+  a.pack[1] = axe
+  s.mill.output.push({ kind: 'train', id: ++s.serial })
+  t.ok('a', 'e')
+  assert.equal(a.hand?.kind, 'train')
+  assert.equal(a.pack[0]?.id, radio.id)
+  assert.equal(carriedRadio(a), radio.id)
+  assert.match(t.send('a', 'equip', { qty: 1 })!, /belt slot/)
+  t.ok('a', 'x')
+  t.ok('a', 'equip', { qty: 1 })
+  t.ok('a', 'equip', { qty: 2 })
+  assert.deepEqual(a.hand, axe)
+  assert.deepEqual(a.pack[1], radio)
+  t.ok('a', 'equip', { qty: 2 })
+  a.pack[0] = { kind: 'pickaxe', id: ++s.serial }
+  a.pack[2] = { kind: 'scissors', id: ++s.serial }
+  s.mill.output.push({ kind: 'car', id: ++s.serial })
+  t.ok('a', 'e')
+  assert.equal(carriedRadio(a), undefined)
+  assert.equal(s.dropped.filter((d) => d.item.id === radio.id).length, 1)
+  assert.equal(goods(s).filter((toy) => toy.id === radio.id).length, 1)
+})
+
+test('belt radios keep a live serial through swaps and reach nearby listeners on a fresh peer', () => {
+  const t = new Trial(3)
+  const { s, a, b } = t
+  t.by('a', split)
+  t.by('b', bench)
+  t.by('c', bench, 1)
+  const id = ++s.serial
+  a.hand = { id, kind }
+  a.pack[2] = { id: ++s.serial, kind }
+  b.hand = { id: ++s.serial, kind }
+  const view = replica(t.game)
+  t.ok('a', 'equip', { qty: 3 })
+  t.ok('b', 'equip', { qty: 1 })
+  assert.equal(carriedRadio(a), a.hand?.id)
+  assert.equal(carriedRadio(a, id), id)
+  for (const world of [s, view.sync(), view.join()]) {
+    const { a, b, c } = world.players
+    assert.equal(radioReceiver(world, a, b, id), b)
+    assert.equal(radioReceiver(world, a, c, id), b)
+    assert.equal(goods(world).length, 3)
+  }
+  t.ok('a', 'equip', { qty: 3 })
+  t.ok('a', 'x')
+  assert(carriedRadio(a))
+  assert.equal(radioReceiver(s, a, b, id), undefined)
+})
+
+test('Santa sometimes asks for a feasible set of radios late in either calendar', () => {
   for (const days of [5, 12] as const) {
     for (const crew of [2, 6, 10]) {
       const s = newWorld(0, 'easy', days)
@@ -80,11 +180,16 @@ test('Santa sometimes swaps basic slots for a feasible set of radios late in eit
       s.patches.wood = s.patches.berry = 0
       s.owned.push('pickaxe', 'mechanical')
       s.day = days
+      s.stock.ore = 2
+      s.stock.wisp = 2
       const draw = (roll: number) => offer(s, () => roll, crew)
       assert.equal(demand(draw(0.5))[kind], 0)
       s.owned.push('electronic')
       const first = days === 5 ? 4 : 7
       for (s.day = 1; s.day < first; s.day++) assert.equal(demand(draw(0.5))[kind], 0)
+      s.stock.wisp = days === 5 ? 0 : 1
+      assert.equal(demand(draw(0.5))[kind], 0)
+      s.stock.wisp++
       const basic = draw(0.9)
       const mixed = draw(0.5)
       const amount = demand(mixed)[kind]
@@ -97,6 +202,7 @@ test('Santa sometimes swaps basic slots for a feasible set of radios late in eit
       )
       assert(budget(s, mixed, crew).ok)
       if (days === 5 && crew === 6) {
+        s.stock.wisp = 4
         s.stock.ore = 4
         assert.equal(demand(draw(0.5))[kind], 3)
         s.stock.ore = 8

@@ -49,7 +49,7 @@ export function toysOutsideMill(s: World) {
     ...s.shelf,
     ...Object.values(s.presents).flatMap((box) => box.toys),
     s.fold?.toy,
-    ...Object.values(s.players).map((p) => p.hand),
+    ...Object.values(s.players).flatMap((p) => [p.hand, ...p.pack]),
     ...s.dropped.map((d) => d.item),
     ...s.sleds.flatMap((k) => k.cargo),
   ].filter(isToy)
@@ -74,7 +74,8 @@ export function unmade(s: World, lines = s.orders) {
   return n
 }
 export function wispNeed(s: World) {
-  return unmade(s).console * recipeFor(s, 'console').inputs.wisp!
+  const jobs = unmade(s)
+  return productIds.reduce((n, k) => n + jobs[k] * (recipeFor(s, k).inputs.wisp ?? 0), 0)
 }
 export function wispMissing(s: World) {
   return Math.max(0, wispNeed(s) - s.stock.wisp)

@@ -805,7 +805,7 @@ function millView() {
   s.phase = 'working'
   s.deadline = 100000
   s.owned.push('mechanical', 'electronic')
-  Object.assign(s.stock, { wood: 10, berry: 1, cone: 1, stick: 6, ore: 8, wisp: 1 })
+  Object.assign(s.stock, { wood: 10, berry: 1, cone: 1, stick: 6, ore: 8, wisp: 2 })
   const base = m.make('MagicMill', new T.Scene())
   const update = millTank(base, m, m.painted)
   const frame = () => update(s, s.now, 1 / 60, 1)
@@ -832,7 +832,8 @@ test('The mill follows the active recipe, including all three wooden toys, and p
     walkieTalkie: 3,
   })) {
     assert.equal(queue(s, kind), undefined)
-    const job = s.mill.running!
+    const job = s.mill.running
+    assert(job, kind + ' should be running')
     s.now += job.duration / 2
     frame()
     assert.equal(uniforms.recipe.value, effect, kind)

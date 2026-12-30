@@ -26,7 +26,7 @@ export const recipes: Record<Product, Recipe> = {
   },
   console: { inputs: { ore: 2, wisp: 1 }, duration: 7_000, tool: 'iron', requires: 'electronic' },
   walkieTalkie: {
-    inputs: { ore: 4, stick: 4 },
+    inputs: { ore: 4, stick: 4, wisp: 1 },
     duration: 7_000,
     tool: 'iron',
     requires: 'electronic',
