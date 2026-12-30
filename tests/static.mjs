@@ -124,7 +124,7 @@ try {
         `,
       })
     })
-    const embed = page.waitForRequest('https://www.youtube-nocookie.com/embed/dSHm_2kt-Ys*')
+    const embed = page.waitForRequest('https://www.youtube-nocookie.com/embed/o1plw1Wq4n4*')
     await page.goto(origin + path, { waitUntil: 'commit' })
     const preview = page.getByRole('button', { name: 'Play trailer' })
     await preview.waitFor()
@@ -142,9 +142,9 @@ try {
     await preview.locator('img').evaluate((image) => image.decode())
     assert.equal(
       await page.getByRole('link', { name: 'Extended gameplay on YouTube' }).getAttribute('href'),
-      'https://youtu.be/EZyBy_Z9c8E',
+      'https://youtu.be/Gs3ArkmP12M',
     )
-    assert.ok(requests.some((url) => url.includes('i.ytimg.com/vi_webp/dSHm_2kt-Ys/')))
+    assert.ok(requests.some((url) => url.includes('i.ytimg.com/vi_webp/o1plw1Wq4n4/')))
     const copy = page.getByText(/Make and wrap every toy/)
     const before = await copy.boundingBox()
     assert.ok(before && before.height > 0)

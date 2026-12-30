@@ -1,6 +1,6 @@
 # Santa Survivor
 
-[![Watch extended Santa Survivor gameplay on YouTube](evidence/gameplay.webp)](https://youtu.be/EZyBy_Z9c8E)
+[![Watch extended Santa Survivor gameplay on YouTube](evidence/gameplay.webp)](https://youtu.be/Gs3ArkmP12M)
 
 Make and wrap every gift by Christmas Eve or prepare to face Santa. Co-op friend slop for up to 10 players.
 Choose a five-day Quick Game or a twelve-day campaign to fill Santa’s toy orders by Christmas Eve. Gather supplies in the forest, build and wrap toys, and get them under the tree before the bell rings.
@@ -9,7 +9,7 @@ Choose a five-day Quick Game or a twelve-day campaign to fill Santa’s toy orde
 
 [Play Santa Survivor](https://santa.horse/)
 
-[Watch extended gameplay](https://youtu.be/EZyBy_Z9c8E) 
+[Watch extended gameplay](https://youtu.be/Gs3ArkmP12M)
 
 [Read the guide to playing, building, and hosting the game](docs/README.md)
 
