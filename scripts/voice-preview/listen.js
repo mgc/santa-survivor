@@ -6,6 +6,7 @@ import {
   voiceObstruction,
 } from '../../src/client/forest-acoustics.ts'
 import {
+  voiceConditions,
   voiceDistance,
   voiceGain,
   pan as soundPoint,
@@ -28,6 +29,13 @@ const noise = el('workNoise')
 const record = el('record')
 const voiceVolume = 0.85
 const world = newWorld()
+// Use the game's shift clock and snowpack for both listening presets.
+const shift = { ...world, phase: 'working', day: 2, started: 0, now: 75, deadline: 100 }
+const clearDay = voiceConditions(shift, bench)
+const weather = {
+  storm: voiceConditions({ ...shift, weather: 'storm' }, bench),
+  drifts: voiceConditions({ ...shift, day: 3, lastStormDay: 2 }, bench),
+}
 const landmarks = Object.entries({
   'Holly Hollow': holly,
   'Wisp Fen': fen,
@@ -82,8 +90,20 @@ let mode = 'outdoors',
   current,
   busy = false
 const environments = ['dry', 'outdoors']
+const comparisons = {
+  elf: ['Normal voice', 'Elf voice'],
+  hrtf: ['Stereo', 'HRTF'],
+  echo: ['No reflections', 'Tree reflections'],
+  storm: ['Clear day', 'Full storm'],
+  drifts: ['Clear day', 'Deep drifts'],
+  gentle: ['Gentle snow', 'Strong snow damping'],
+  snow: ['No snow damping', 'Strong snow damping'],
+}
 const compareElf = () => reference.value === 'elf'
 const compareEcho = () => reference.value === 'echo'
+const compareWeather = () => weather[reference.value]
+const listeningWeather = () =>
+  mode === 'dry' || pass === 'A' ? clearDay : (compareWeather() ?? clearDay)
 const compareSnow = () => ['snow', 'gentle'].includes(reference.value)
 const historic = () => pass === 'A' && ['previous', 'live'].includes(reference.value)
 const useHrtf = () => !historic() && !(pass === 'A' && reference.value === 'hrtf')
@@ -106,9 +126,11 @@ function update() {
     historic() || (pass === 'A' && compareSnow())
       ? referenceMix(reference.value, metres, blocked, pin.value, rate)
       : null
-  const snow = dry ? 0 : (prior?.snow ?? snowGainDb(metres))
-  const volume = prior?.gain ?? voiceGain(metres)
-  const cutoff = dry ? rate / 2 : (prior?.cutoff ?? voiceCutoff(metres, blocked, rate))
+  const air = listeningWeather()
+  const snow = dry ? 0 : (prior?.snow ?? snowGainDb(metres, air.snow))
+  const volume = prior?.gain ?? voiceGain(metres, air)
+  const cutoff = dry ? rate / 2 : (prior?.cutoff ?? voiceCutoff(metres, blocked, rate, air.snow))
+  el('stormRing').setAttribute('stroke', air.storm ? '#f5ce84' : 'inherit')
   const r = radius(metres),
     x = r * Math.sin(theta),
     y = -r * Math.cos(theta)
@@ -150,20 +172,14 @@ function update() {
           ' dB. Listen for softer vowels and a muted S sound.'
   for (const id of environments) el(id).setAttribute('aria-pressed', id === mode)
   el('woods').style.opacity = dry ? 0 : 0.62
-  const [first, second] = compareElf()
-    ? ['Normal voice', 'Elf voice']
-    : reference.value === 'hrtf'
-      ? ['Stereo', 'HRTF']
-      : compareEcho()
-        ? ['No reflections', 'Tree reflections']
-        : compareSnow()
-          ? [
-              reference.value === 'gentle' ? 'Gentle snow' : 'No snow damping',
-              'Strong snow damping',
-            ]
-          : [reference.selectedOptions[0].textContent, 'New mix']
+  const [first, second] = comparisons[reference.value] ?? [
+    reference.selectedOptions[0].textContent,
+    'New mix',
+  ]
   if (capture) return
-  if (!volume) el('status').textContent = 'Silent at ' + voiceRange + ' m and beyond. Move closer.'
+  if (!volume)
+    el('status').textContent =
+      (pass === 'B' ? 'B · ' + second + ' · ' : '') + 'Silent at ' + air.range + ' m and beyond.'
   else if (!source) el('status').textContent = 'A · ' + first + '   →   B · ' + second
   else
     el('status').textContent =
@@ -222,12 +238,13 @@ function stop() {
 function busyState(value) {
   busy = value
   const out = +distance.value >= voiceRange
-  el('play').disabled = busy || (!source && out)
+  const limit = mode === 'dry' ? voiceRange : (compareWeather()?.range ?? voiceRange)
+  el('play').disabled = busy || (!source && +distance.value >= limit)
   el('compare').disabled =
     busy ||
     out ||
     (compareEcho() && (mode === 'dry' || !path.trees)) ||
-    (compareSnow() && (mode === 'dry' || +distance.value <= 3))
+    ((compareSnow() || compareWeather()) && (mode === 'dry' || +distance.value <= 3))
   el('file').disabled = busy
   reference.disabled = noise.disabled = busy
   record.disabled = busy && !capture
@@ -275,6 +292,7 @@ async function play(compare = false) {
           duration + 1.35,
           historic() ? null : position,
           useHrtf(),
+          listeningWeather(),
         )
       }
       trim.gain.setValueAtTime(1, start + Math.max(0, duration - 0.025))
@@ -286,6 +304,8 @@ async function play(compare = false) {
           if (pass !== 'A') return stop()
           endPass()
           pass = 'B'
+          // Settle the new mix before the clip starts, including complete silence.
+          update()
           playPass()
         },
         (start - ctx.currentTime + duration) * 1000 + (compareElf() && !noise.checked ? 420 : 1000),
@@ -428,5 +448,11 @@ if (document.body.hasAttribute('data-elf')) {
   reference.value = 'elf'
   noise.checked = false
   pin.value = 'close'
+} else if (document.body.hasAttribute('data-storm')) {
+  document.querySelector('h1').textContent = 'Calling through a snowstorm'
+  el('intro').textContent =
+    'Compare a clear day with a full storm at 16 m. Try 32 m for a faint call, Wisp Fen for the cutoff or Clear vs deep drifts for the next morning.'
+  reference.value = 'storm'
+  pin.value = 'near'
 } else pin.value = 'woodland'
 pin.onchange()

@@ -26,9 +26,12 @@ export function squall(s: World, now = s.now) {
 // Overnight powder settles over several mornings. A second storm tops up
 // what remains, keeping the deepest pockets below the elf's face.
 const settled = [0, 1, 0.85, 0.54, 0.24]
+export function settledSnow(s: World) {
+  return s.lastStormDay ? (settled[s.day - s.lastStormDay] ?? 0) : 0
+}
+
 export function snowCover(s: World, now = s.now) {
-  const last = s.lastStormDay
-  const left = last ? (settled[s.day - last] ?? 0) : 0
+  const left = settledSnow(s)
   if (s.weather !== 'storm') return left
   const day = throughDay(s, now)
   return left + (1 - left) * (0.18 * day + 0.82 * smooth(0.07, 0.94, day))

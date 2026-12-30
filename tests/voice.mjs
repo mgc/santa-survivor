@@ -559,9 +559,72 @@ try {
   await a.locator('#voice-crew small').filter({ hasText: 'Out of range' }).waitFor()
   assert.match(await a.innerText('.voice-link'), /m away · Audio paused/)
   await a.keyboard.press('y')
-  staged.room.pose(1, bench.x + 2, bench.z + 1.6)
+  // The same Fen call must go silent as the storm closes in, even though
+  // neither player moves. The connection stays up across the boundary.
+  const room = staged.room
+  await move(fen)
   await sending(true)
   await sound(a)
+  room.change((s) => {
+    s.day = 2
+    s.weather = 'storm'
+    s.started = s.now - 210000
+    s.deadline = s.now + 90000
+  })
+  await sending(false)
+  await quiet(a)
+  assert.equal(await a.evaluate(() => window.sampleVoice().reflection), 0)
+  assert((await a.evaluate(() => window.mixer('forest').at(-2))) > 0.98)
+  await a.keyboard.press('y')
+  await a.locator('#voice-crew small').filter({ hasText: 'Out of range' }).waitFor()
+  await a.locator('#voice-range').filter({ hasText: '35 m' }).waitFor()
+  await shot(red, 'storm-fen')
+  await a.keyboard.press('y')
+
+  // Unobstructed, level line across the yard. Check decoded speech right
+  // through the last visible silhouette and into the two-metre fade.
+  room.pose(0, -19, 13)
+  const across = (metres) => move({ x: -19 + metres, z: 13 })
+  await across(32)
+  await sending(true)
+  await a.waitForFunction(() => {
+    const { gain, snow, cutoff, peak } = window.sampleVoice()
+    return gain > 0.16 && gain < 0.18 && snow < -18 && cutoff < 2800 && peak > 0.001
+  })
+  await a.waitForFunction(() => window.mixer('forest').at(-2) < 0.95)
+  await across(34)
+  await a.waitForFunction(() => {
+    const { gain, peak } = window.sampleVoice()
+    return gain > 0.07 && gain < 0.09 && peak > 0.001
+  })
+  await across(35)
+  await sending(false)
+  await quiet(a)
+  assert((await a.evaluate(() => window.mixer('forest').at(-2))) > 0.98)
+  await across(10)
+  await sending(true)
+  await a.waitForFunction(() => {
+    const { gain, snow, cutoff } = window.sampleVoice()
+    return gain > 0.61 && gain < 0.65 && snow < -12 && cutoff < 5400 && cutoff > 4500
+  })
+  room.change((s) => {
+    s.day = 3
+    s.weather = 'sun'
+    s.lastStormDay = 2
+    s.started = s.now
+    s.deadline = s.now + 300000
+  })
+  await a.waitForFunction(() => {
+    const { gain, snow, cutoff, peak } = window.sampleVoice()
+    return gain > 0.73 && snow < -21 && cutoff < 2500 && peak > 0.001
+  })
+  await across(2)
+  await a.waitForFunction(
+    () => window.sampleVoice().gain > 0.99 && window.sampleVoice().snow > -0.1,
+  )
+  await sound(a)
+  assert.equal(await b.evaluate(() => window.calls.length), 1)
+  console.log('Full storm, faint speech at 32–34 m, silence at 35 m and deep drifts OK.')
   staged.room.pose(0, bedside.x, bedside.z)
   await sending(false)
   await quiet(a)
@@ -580,7 +643,6 @@ try {
   )
 
   // Build the pair in the real mill and pick up one on each peer.
-  const room = staged.room
   room.pose(0, mill.x - 0.68, mill.z + 1.65)
   room.pose(1, mill.x + 0.68, mill.z + 1.65)
   await agree(scene.crew, (p) => dist(p.p, mill) < 2)

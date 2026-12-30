@@ -48,19 +48,20 @@ export function voiceObstruction(a: Vec, b: Vec, world: World) {
 
 // Keep close conversation clear. Most of the change happens in the first
 // 20 m, so the snow is audible even across the workshop yard.
-function snowAmount(metres: number) {
-  return 1 - Math.exp(-Math.max(0, metres - 3) / 8)
+function snowAmount(metres: number, snow: number) {
+  // Deep drifts bring the muffling twice as close without touching the first 3 m.
+  return 1 - Math.exp((-Math.max(0, metres - 3) * (1 + snow)) / 8)
 }
 
 // Exaggerate the broad loss around 100–500 Hz measured above snow.
 // See docs/voice.md for the measurements and the in-game tuning.
-export function snowGainDb(metres: number) {
-  return metres <= 3 ? 0 : -16 * snowAmount(metres)
+export function snowGainDb(metres: number, snow = 0) {
+  return metres <= 3 ? 0 : -(16 + 10 * snow) * snowAmount(metres, snow)
 }
 
 // Soften the top end with the existing terrain filter as the voice loses body.
-export function voiceCutoff(metres: number, blocked: number, rate: number) {
-  return terrainCutoff(0.65 * snowAmount(metres), blocked, rate)
+export function voiceCutoff(metres: number, blocked: number, rate: number, snow = 0) {
+  return terrainCutoff((0.65 + 0.25 * snow) * snowAmount(metres, snow), blocked, rate)
 }
 
 export function terrainCutoff(haze: number, blocked: number, rate: number) {
