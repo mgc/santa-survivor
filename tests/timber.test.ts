@@ -8,14 +8,17 @@ import { grovePivot } from '../src/tree-wind.ts'
 import { target, toolSite } from '../src/game/interaction.ts'
 import {
   alongBole,
+  boleRadius,
   fell,
+  ringsPerStick,
   timberSites,
   trunkSize,
   logLength,
   timberLead,
 } from '../src/game/timber.ts'
 import { forward } from '../src/game/geometry.ts'
-import { coneSpruce, forest, patches, smallTrees, stands } from '../src/game/yard.ts'
+import { birchTrees, coneSpruce, forest, patches, smallTrees, stands } from '../src/game/yard.ts'
+import { snowDepth } from '../src/game/snowpack.ts'
 import { elevation } from '../src/game/terrain.ts'
 import { tune } from '../src/game/rules.ts'
 import { sceneryTravel, solidFirst, spruceNear } from '../src/scenery-lod.ts'
@@ -84,6 +87,43 @@ test('every icicle meets the shipped branch or rock and vanishes as its stock is
     t.s.patches[site.id] = 0
     render(t.s, p, t.s.now)
     assert(!batch.visible)
+  }
+})
+
+test('both split birch stems rest partly in a drift as their logs shorten', async () => {
+  const { forestModels } = await import('../src/timber-view.ts')
+  const site = birchTrees[3]
+  const notch = { notch: 1.42, at: 0 }
+  const fall = fell(site, notch, 4, 1000)
+  const pose = { ...fall.rest }
+  const view = forestModels(models)(site)
+  const stems = view.group.getObjectsByProperty('name', 'TimberBole')
+  assert.equal(stems.length, 2)
+  function sample(cover: number, left: number) {
+    models.powder.value = cover
+    view.update({ ...notch, fall }, left, fall.end, 8)
+    view.group.updateMatrixWorld(true)
+    const mid = logLength(left * ringsPerStick) / 2
+    return stems.map((stem) => {
+      const { x, y, z } = new T.Vector3(0, mid, 0).applyMatrix4(stem.matrixWorld)
+      if (cover) {
+        const surface = elevation(x, z) + snowDepth(x, z, cover)
+        assert(Math.abs(y - surface) < boleRadius(mid) * stem.scale.x)
+      }
+      return [x, y, z]
+    })
+  }
+  try {
+    const clear = sample(0, 3)
+    for (const left of [3, 2, 1]) {
+      const positions = sample(0.9, left)
+      assert.deepEqual(sample(0.9, left), positions)
+    }
+    assert.deepEqual(sample(0, 3), clear)
+    assert.deepEqual(fall.rest, pose)
+  } finally {
+    models.powder.value = 0
+    view.remove()
   }
 })
 
