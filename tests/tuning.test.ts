@@ -403,11 +403,30 @@ test('isolated forecasts spend finite timber and can compare redwoods with four-
     crafted * 4 + 2 + sticks.shifts.reduce((n, d) => n + d.toys.bird * 2, 0),
   )
   for (const f of [saw, sticks]) {
-    assert.equal(f.shifts.at(-1)?.outstanding, 0)
     assert.equal(f.shifts.length, 12)
-    assert(f.shifts.every((d) => !d.toys.robot && !d.toys.console))
+    // The wooden-only crew can deliver the basics, but every locked toy rolls over.
+    assert.equal(f.used.ore + f.used.wisp, 0)
+    for (const d of f.shifts) {
+      assert.equal(d.toys.robot, Number(d.day >= 6))
+      assert.equal(d.toys.console, Number(d.day >= 9))
+      assert.equal(d.outstanding, Math.max(0, d.day - 5) + Math.max(0, d.day - 8))
+    }
     assert(f.shifts.every((d) => d.raiders === 4))
   }
+})
+
+test('the 12-day forecast can clear the ledger with both designs or carry just the consoles', () => {
+  const rules = builtIn['hard-12']
+  const mechanical = forecast({ ...crew, strategy: 'mechanical' }, rules)
+  assert.equal(mechanical.used.wisp, 0)
+  assert(mechanical.used.ore > 0)
+  for (const d of mechanical.shifts) {
+    assert.equal(d.toys.console, Number(d.day >= 9))
+    assert.equal(d.outstanding, Math.max(0, d.day - 8))
+  }
+  const advanced = forecast({ ...crew, strategy: 'advanced' }, rules)
+  assert(advanced.used.wisp >= 4)
+  assert.equal(advanced.shifts.at(-1)?.outstanding, 0)
 })
 
 test('the forecast accounts for emergency bundles after exhausting base wood and saplings', () => {

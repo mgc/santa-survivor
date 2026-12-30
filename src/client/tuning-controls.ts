@@ -1,3 +1,4 @@
+import { consoleDay, robotDay } from '../game/campaign.ts'
 import { ingredients, productIds, products } from '../game/items.ts'
 import {
   bounds,
@@ -270,7 +271,14 @@ export function controls(section: Section, day: number, days: number) {
   return (
     daily +
     groups[section]
-      .map(([name, keys, hint]) => group(name, keys.map((k) => field(k)).join(''), hint))
+      .map(([name, keys, hint]) => {
+        let text: string = hint
+        if (days === 12 && keys[0] === 'robotLow')
+          text = `A or B sets the share for unlocked robots. From day ${robotDay}, Santa requires at least one robot daily, even at 0%.`
+        if (days === 12 && keys[0] === 'consoleLow')
+          text = `From day ${consoleDay}, Santa requires at least one console daily, even at 0%. Bank wisps at dusk.`
+        return group(name, keys.map((k) => field(k)).join(''), text)
+      })
       .join('')
   )
 }

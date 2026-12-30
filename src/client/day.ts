@@ -139,8 +139,12 @@ function ledger(s: World, p: Elf) {
   const some = here || debt.length || extras || makeup
   const short = names(debt).replace(/(\d) /g, '$1&nbsp;')
   const wisp = wispNeed(s)
-  const lead = p.hp && fenLead(s, wisp - s.stock.wisp)
+  const lead = p.hp && fenLead(s)
   const fen = lead && dist(p, places.fen) < 15 ? 'Wisp Fen' : 'Head to Wisp Fen'
+  const supplies =
+    lead && wisp <= s.stock.wisp
+      ? 'Save wisps for tomorrow'
+      : `<em>Wisps</em> ${wisp} needed · ${s.stock.wisp} in stock`
   return (
     '<div class="plaque' +
     (today.length > 1 ? ' condensed' : '') +
@@ -155,16 +159,13 @@ function ledger(s: World, p: Elf) {
         extras +
         '</div>'
       : '') +
-    (wisp ||
+    (lead ||
+    wisp ||
     s.stock.wisp ||
     (s.now - s.started < 15000 && s.orders.some((o) => o.kind === 'console' && o.done < o.qty))
       ? '<div class="extra">' +
         icon('wisp') +
-        '<em>Wisps</em> ' +
-        wisp +
-        ' needed · ' +
-        s.stock.wisp +
-        ' in stock' +
+        supplies +
         (lead
           ? '<br><em>' + fen + ' · Dusk in ' + lead + 's</em>'
           : wisp > s.stock.wisp

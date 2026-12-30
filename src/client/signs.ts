@@ -1,4 +1,4 @@
-import { duskDuration, december } from '../game/campaign.ts'
+import { consoleDay, duskDuration, december, robotDay } from '../game/campaign.ts'
 import { keyName, layout } from './keys.ts'
 import type { Elf, Action } from '../game/player.ts'
 import { type World, type Order, online } from '../game/world.ts'
@@ -47,6 +47,9 @@ export function clock(ms: number) {
   return String(Math.floor(n / 60)).padStart(2, '0') + ':' + String(n % 60).padStart(2, '0')
 }
 export const duskTime = (s: World) => clock(duskDuration(s.days, s))
+export const toySchedule =
+  `At least 1 robot daily from day ${robotDay}.<br>` +
+  `At least 1 console daily from day ${consoleDay}.`
 export function wispHint(s: World) {
   const n = rulesFor(s).console_wisp
   return 'Requires ' + (n === 1 ? 'a wisp' : count(n, 'wisp')) + ' · Wisp Fen at dusk'

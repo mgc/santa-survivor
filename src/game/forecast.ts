@@ -1,4 +1,4 @@
-import type { CampaignDays } from './campaign.ts'
+import { consoleDay, type CampaignDays } from './campaign.ts'
 import { newSaw } from './cannon-body.ts'
 import { creature, northRaid, wildlife } from './combat.ts'
 import { Flock } from './crows.ts'
@@ -7,7 +7,7 @@ import { buyBlock, priceFor, type Design } from './designs.ts'
 import { enemyDamage, type Difficulty } from './difficulty.ts'
 import { emptyStock, ingredientIds, type Stock } from './items.ts'
 import { demand, settle, stage } from './orders.ts'
-import { budget, offer, orderGoal, stockYard, type Collection } from './planner.ts'
+import { budget, offer, orderGoal, stockYard, workForToday, type Collection } from './planner.ts'
 import { crafts } from './recipes.ts'
 import { tune } from './rules.ts'
 import { fell } from './timber.ts'
@@ -236,7 +236,9 @@ export function forecast(scenario: Scenario, rules: Rules, seed = 73, sample = f
     const toys = demand(next)
     s.orders.push(...next)
     const remaining = sum(Object.values(demand(s.orders)))
-    const estimate = budget(s, [], crew)
+    const workOrders = workForToday(s)
+    const availableJobs = sum(Object.values(demand(workOrders)))
+    const estimate = budget({ ...s, orders: workOrders }, [], crew)
     s.enemies = []
     s.northWolfAt = 0
     wildlife(s, roll)
@@ -262,8 +264,11 @@ export function forecast(scenario: Scenario, rules: Rules, seed = 73, sample = f
     const maxConsoles = Math.floor(
       (s.stock.wisp + (canReturn ? available : 0)) / rules.console_wisp,
     )
-    const limit = Math.min(remaining, Math.floor((remaining * s.deadline) / Math.max(1, workMs)))
-    const { lines, plan, take } = fit(s, s.orders, limit, maxConsoles)
+    const limit = Math.min(
+      availableJobs,
+      Math.floor((availableJobs * s.deadline) / Math.max(1, workMs)),
+    )
+    const { lines, plan, take } = fit(s, workOrders, limit, maxConsoles)
     spend(s, plan, take, used)
     s.made = 0
     for (const o of lines)
@@ -273,17 +278,19 @@ export function forecast(scenario: Scenario, rules: Rules, seed = 73, sample = f
       }
     settle(s)
     s.parked = []
-    // A spare courier can pre-position at the fen before dusk. Bank at
-    // most one bundle, including any wisps spent on today's consoles.
+    // A solo elf also needs to bank wisps before consoles become mandatory.
+    // Allow one trip after work, with time to reach the fen before dusk.
     if (
       strategy === 'advanced' &&
-      crew >= 2 &&
+      (crew >= 2 || (days === 12 && s.day >= consoleDay - 1)) &&
       s.day >= 2 &&
       s.day < days &&
       s.stock.wisp < tune.capacity
     ) {
       const spare = Math.max(0, Math.min(tune.capacity, available) - plan.wisp)
-      if (!sample || workMs + 35000 / crew <= s.deadline) s.stock.wisp += spare
+      const canBank =
+        crew === 1 ? workMs + 24_000 <= dusk : !sample || workMs + 35_000 / crew <= s.deadline
+      if (canBank) s.stock.wisp += spare
     }
     for (const p of patches) if (p.starter) s.patches[p.id] = 0
     const upgrades = s.day < days ? upgrade(s, scenario, rules, used) : []

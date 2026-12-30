@@ -1,4 +1,4 @@
-import { canRequireExtraWood, duskDuration } from '../game/campaign.ts'
+import { canRequireExtraWood, consoleDay, duskDuration } from '../game/campaign.ts'
 import { presentRing } from '../game/big-present.ts'
 import { capacity, hasHighJump } from '../game/player.ts'
 import { carried, presentCapacity } from '../game/cannon-body.ts'
@@ -28,7 +28,7 @@ import { match, starLit, unmade, wispMissing } from '../game/orders.ts'
 import type { Elf } from '../game/player.ts'
 import { freezing } from '../game/ice.ts'
 import { recipeFor } from '../game/tuning.ts'
-import { crafts } from '../game/recipes.ts'
+import { crafts, recipes } from '../game/recipes.ts'
 import { tune } from '../game/rules.ts'
 import {
   bench,
@@ -92,10 +92,14 @@ export const learning = (s: World) => s.phase === 'working' && s.day === 1
 
 // Allow time to run to the fen before dusk. Wisps from
 // earlier days still count even when they haven't reached the chest.
-export function fenLead(s: World, missing?: number) {
+export function fenLead(s: World) {
   const seconds = Math.ceil((s.deadline - duskDuration(s.days, s) - s.now) / 1000)
   if (s.phase !== 'working' || s.dusk || seconds < 1 || seconds > 28) return 0
-  let need = missing ?? wispMissing(s)
+  // Include tomorrow's guaranteed console in the reminder only. A spare
+  // console already in the chute covers it just as a banked wisp would.
+  const save = s.days === 12 && s.day >= consoleDay - 1 && s.day < s.days
+  const tomorrow = { day: s.day + 1, kind: 'console' as const, qty: 1, done: 0 }
+  let need = wispMissing(save ? { ...s, orders: [...s.orders, tomorrow] } : s)
   if (need <= 0) return 0
   function count(item: Item | null) {
     if (item?.kind === 'bundle') for (const k of item.items) if (k === 'wisp') need--
@@ -312,7 +316,9 @@ export function destination(
 // queue. Once its ore is ready, use daylight for work the mill can start.
 function nextJob(s: World, p: Elf) {
   const needed = unmade(s)
-  const pending = s.orders.filter((o) => needed[o.kind] && o.done < o.qty)
+  const pending = s.orders.filter(
+    (o) => needed[o.kind] && o.done < o.qty && s.owned.includes(recipes[o.kind].requires),
+  )
   const first =
     s.mill.queue[0]?.kind ?? pending.find((o) => o.day === s.day)?.kind ?? pending[0]?.kind
   if (first !== 'console' || s.dusk) return first

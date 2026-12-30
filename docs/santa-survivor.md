@@ -68,7 +68,7 @@ A ten-second ribbon welcomes the crew each morning. The clock runs during the ri
 | Dec 23 | Finish the gifts or prepare to fight. | Greater bear risk. Tonight is the last chance to buy designs. |
 | Dec 24 | Santa’s coming. Watch out! | Finish today’s list and all outstanding work or face Santa with whatever the crew can muster. |
 
-In 12 Days, the first three lessons arrive on December 13–15. The next seven mornings cover wisp banking, extra gifts, pinecones, hauling, cooking and outstanding orders. On Hard the tenth morning reminds the crew to save sticks for wood. Both calendars use the same final two warnings. A shift without new orders asks the crew to catch up.
+In 12 Days, the first three lessons arrive on December 13–15. Days five and eight warn the crew about tomorrow’s required toys. On Hard the tenth morning reminds the crew to save sticks for wood. Both calendars use the same final two warnings. A shift without new orders asks the crew to catch up.
 
 Wisps and predators arrive at the start of dusk. Dusk is included in the shift time. The bell ends production and delivery. The crew must clear the square before tally. Tallies last eight seconds until Christmas Eve, then 6.5 seconds. Ordinary nights are safe, even after a miss.
 
@@ -199,7 +199,9 @@ Day two adds two presents for a pair and three for crews of three to ten after d
 
 From day three, each of **Mechanical toys** and **Electronic toys** still locked adds **two basic toys** in Quick Game or **one** in 12 Days. A pair on Easy in Quick Game therefore starts day three with a target of ten with neither, eight with one, or six with both. Each unlock also introduces its own recipe to the possible orders. Day three gives the first slot to a pine bird so the crew has a reason to climb onto one another’s shoulders.
 
-Treat the preview as an upper bound on new work. Available ingredients, already made toys, tools, outstanding orders and travel time can reduce the count or change the mix. Quick Game allows up to one missing wisp to fetch at dusk. In 12 Days, bank wisps ahead of time to get new console orders. Every third shift prioritizes a pine bird, and a full backlog can leave a shift for catch-up.
+In **12 Days**, Santa requires at least one new robot each morning from day 6 and one new console each morning from day 9. These toys count toward the preview total. They arrive even if the crew skipped a design, has no wisps or has a full backlog. Buy Pickaxe and Mechanical toys by night 5, then Electronic toys by night 8. Bring wisps home at dusk on day 8. Missed toys keep their original dates and can be delivered after the crew unlocks the designs.
+
+Treat the preview as an upper bound on new work. Available ingredients, already made toys, tools, outstanding orders and travel time can reduce the remaining slots or change the mix. Quick Game allows up to one missing wisp to fetch at dusk. In 12 Days, extra consoles need banked wisps or existing toys. Every third shift prioritizes a pine bird when there’s room.
 
 On 12 Days Hard, the order can require wood beyond the oaks and fallen logs. Bank sticks from small trees and turn four into one wood at the Workbench. A pair with a crafted saw can instead fell a redwood above Wisp Fen for 64 wood. Bring an axe to cut the fallen log. The last fallback for a completely exhausted valley is a car order with any missing basic supplies left loose on the trail. Previous debt still stands.
 
@@ -260,7 +262,7 @@ With empty hands, take the last load off away from the workshop or unload straig
 
 ### Dusk is playable
 
-The fen lights up and predators enter the valley with one minute remaining in Quick Game or 30 seconds in 12 Days. **M** shows the map, supplies and orders. When a wisp is missing the guide can send a courier out before dusk. Collected wisps can be saved. Unpicked lights disappear at the bell. Even with a lit star the crew can risk an encounter for another haul.
+The fen lights up and predators enter the valley with one minute remaining in Quick Game or 30 seconds in 12 Days. **M** shows the map, supplies and orders. When wisps are missing, the guide points to Wisp Fen 28 seconds before dusk. On days 8–11 it also checks whether the crew can cover tomorrow’s required console. Collected wisps can be saved. Unpicked lights disappear at the bell. Even with a lit star the crew can risk an encounter for another haul.
 
 ### Overnight reset
 

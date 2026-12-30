@@ -1,4 +1,5 @@
 import { keyHint } from './keys.ts'
+import { consoleDay, robotDay } from '../game/campaign.ts'
 import {
   buyBlock,
   designFamilies as arms,
@@ -17,7 +18,7 @@ import { benchIds, benchCost } from '../game/recipes.ts'
 import type { World } from '../game/world.ts'
 import { tune } from '../game/rules.ts'
 import { icon } from './icons.ts'
-import { count, el, html, points, txt, votes, wispHint, type Send } from './signs.ts'
+import { count, el, html, points, toySchedule, txt, votes, wispHint, type Send } from './signs.ts'
 
 // Coordinates along each arm, before rotating the whole branch into place.
 const positions: Record<Design, [number, number]> = {
@@ -262,6 +263,13 @@ function christmasEve(s: World, saving: number) {
   )
 }
 
+function nextToyDesign(s: World) {
+  if (s.days !== 12 || s.day + 1 < robotDay) return
+  if (!known(s, 'pickaxe')) return 'pickaxe'
+  if (!known(s, 'mechanical')) return 'mechanical'
+  if (s.day + 1 >= consoleDay && !known(s, 'electronic')) return 'electronic'
+}
+
 function tomorrow(s: World, crew: number) {
   const day = s.day + 1
   const mechanical = known(s, 'mechanical')
@@ -271,6 +279,7 @@ function tomorrow(s: World, crew: number) {
   const base = goal(false, false)
   const target = goal(mechanical, electronic)
   const remaining = s.orders.reduce((n, o) => n + o.qty - o.done, 0)
+  const schedule = s.days === 12 && day >= 3 ? `<small>${toySchedule}</small>` : ''
   const heading =
     '<h3>' +
     (day === s.days ? 'Christmas Eve' : 'Tomorrow’s order') +
@@ -280,13 +289,15 @@ function tomorrow(s: World, crew: number) {
     '<strong>' +
     target +
     '</strong> new toys</div>' +
-    (remaining ? '<small>Plus ' + count(remaining, 'unfinished toy') + '</small>' : '')
+    (remaining ? '<small>Plus ' + count(remaining, 'unfinished toy') + '</small>' : '') +
+    schedule
   if (day === 2) return heading + sledTip(s)
 
   const minimum = goal(true, true)
   const each = base - goal(true, false)
   if (day === s.days) return heading + christmasEve(s, each)
-  if (!each) return heading + '<p>Toy designs add variety. Your order size stays the same.</p>'
+  if (!each && s.days === 5)
+    return heading + '<p>Toy designs add variety. Your order size stays the same.</p>'
 
   function recipe(id: 'mechanical' | 'electronic') {
     const applied = known(s, id)
@@ -295,14 +306,16 @@ function tomorrow(s: World, crew: number) {
       (applied ? ' applied' : '') +
       '" data-select="' +
       id +
-      (applied ? '" aria-label="' + designs[id].name + ' applied, ' + count(each,'fewer toy') : '') +
+      (applied && each
+        ? '" aria-label="' + designs[id].name + ' applied, ' + count(each, 'fewer toy')
+        : '') +
       '">' +
       icon(id) +
       designs[id].name +
       '<b>' +
       (applied ? icon('tick') : '') +
-      '−' +
-      count(each,'toy') + '</b></button>'
+      (each ? '−' + count(each, 'toy') : '') +
+      '</b></button>'
     )
   }
   const hint = !known(s, 'pickaxe')
@@ -310,10 +323,13 @@ function tomorrow(s: World, crew: number) {
     : !mechanical
       ? '<small>Unlock Mechanical toys first.</small>'
       : ''
+  let label = target === minimum ? 'Order reduced' : 'Unlock to reduce the order'
+  if (!each) label = 'Toy designs'
+  if (nextToyDesign(s)) label = 'Unlock for tomorrow'
   return (
     heading +
     '<div class="eyebrow">' +
-    (target === minimum ? 'Order reduced' : 'Unlock to reduce the order') +
+    label +
     '</div>' +
     recipe('mechanical') +
     recipe('electronic') +
@@ -472,7 +488,11 @@ export function snowflake(send: Send) {
       selected =
         s.day === 1
           ? mobilityPick(s)
-          : (picks?.gear ?? picks?.toy ?? designIds.find((k) => !buyBlock(s, k)) ?? 'sled')
+          : (nextToyDesign(s) ??
+            picks?.gear ??
+            picks?.toy ??
+            designIds.find((k) => !buyBlock(s, k)) ??
+            'sled')
       lastState = lastVotes = ''
     }
     const crew = Object.values(s.players)

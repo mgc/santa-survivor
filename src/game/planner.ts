@@ -1,4 +1,10 @@
-import { canRequireExtraWood, duskDuration, shiftDuration, type CampaignDays } from './campaign.ts'
+import {
+  canRequireExtraWood,
+  duskDuration,
+  requiredToys,
+  shiftDuration,
+  type CampaignDays,
+} from './campaign.ts'
 // Dawn planning is deliberately separate from both presentation and the
 // network snapshot. Never send a list of future offers or a random seed.
 import { dist, forward, type Vec } from './geometry.ts'
@@ -108,12 +114,11 @@ export function goalSize(
   const count = baseGoal(day, crew, rules)
   // Add the same number across difficulties, after rounding the base goal.
   if (day === 2 && crew >= 2) return count + (crew === 2 ? rules.secondPair : rules.secondTeam)
-  return count
+  return Math.max(count, requiredToys(day, days).length)
 }
 // The public target can be shown before a vote, without revealing rolls.
 // Unlocking either family saves basic deliveries on every remaining morning.
-// The final offer still has to fit alongside debt, with the tools and stock
-// the crew actually has at dawn.
+// Optional slots still have to fit alongside debt and the required toys.
 export function orderGoal(
   day: number,
   crew: number,
@@ -192,6 +197,34 @@ function atMillArrival(s: World): World {
   start(copy, running.finish)
   return copy.mill.running ? atMillArrival(copy) : s
 }
+
+// Leave locked jobs and consoles awaiting wisps on the ledger, but don't
+// let them disqualify the work the crew can do to earn points today.
+// Finished and paid toys can still be delivered without their ingredients.
+export function workForToday(world: World, orders = world.orders): Order[] {
+  if (!requiredToys(world.day, world.days).length) return orders
+  const s = atMillArrival(world)
+  const jobs = unmade(s, orders)
+  const banked = Math.floor(s.stock.wisp / rulesFor(s).console_wisp)
+  const blockedRobots = s.owned.includes('mechanical') ? 0 : jobs.robot
+  const blockedConsoles = s.owned.includes('electronic')
+    ? Math.max(0, jobs.console - banked)
+    : jobs.console
+  if (!blockedRobots && !blockedConsoles) return orders
+  const available = demand(orders)
+  available.robot -= blockedRobots
+  available.console -= blockedConsoles
+  // Follow the tree's delivery order when only part of the debt is covered.
+  const priority = (o: Order) => (o.day === s.day ? 0 : o.day)
+  const lines = [...orders].sort((a, b) => priority(a) - priority(b))
+  return lines.flatMap((o) => {
+    if (o.kind !== 'robot' && o.kind !== 'console') return [o]
+    const qty = Math.min(o.qty - o.done, available[o.kind])
+    available[o.kind] -= qty
+    return qty ? [{ ...o, qty: o.done + qty }] : []
+  })
+}
+
 // Forecasts can use the very same route choices to debit an isolated
 // valley. The live planner only prices routes and never collects them.
 export type Collection = {
@@ -496,15 +529,24 @@ export function offer(s: World, roll: () => number, crew = online(s).length): Or
     wishlist.pop()
     wishlist.unshift('bird')
   }
-  // Add only complete, jointly feasible lines. A blocked wisp or timber line
-  // can give way to a bird made with hand-gathered supplies after a miss.
-  const wood = woodAllowance(s, crew)
+  // Reserve one slot per required family, counting any already rolled.
+  // Only the remaining slots can be replaced or dropped by the budget.
+  const required = requiredToys(day, s.days)
+  for (const kind of required) {
+    const i = wishlist.indexOf(kind)
+    if (i >= 0) wishlist.splice(i, 1)
+  }
+  const slots = requested - required.length
+  const planning = required.length
+    ? { ...s, orders: workForToday(s, [...s.orders, ...groups(day, required)]) }
+    : s
+  const wood = woodAllowance(planning, crew)
   const accepted: Product[] = []
-  for (const aim of wishlist) {
+  for (const aim of wishlist.slice(0, slots)) {
     const choices = new Set<Product>([aim, logging ? 'car' : 'bird', logging ? 'bird' : 'car'])
     for (const k of choices) {
       const proposed = groups(day, [...accepted, k])
-      const plan = budget(s, proposed, crew)
+      const plan = budget(planning, proposed, crew)
       if (!plan.ok) {
         // A large crew can leave two elves a backlog that no longer fits
         // this morning. They may catch up later. Preserve the single bird
@@ -523,24 +565,24 @@ export function offer(s: World, roll: () => number, crew = online(s).length): Or
       if (
         (k === 'car' || k === 'train') &&
         plan.materials.wood > wood &&
-        budget(s, groups(day, [...accepted, 'bird']), crew).ok
+        budget(planning, groups(day, [...accepted, 'bird']), crew).ok
       ) {
         accepted.push('bird')
       } else accepted.push(k)
       break
     }
   }
-  if (accepted.length) return groups(day, accepted)
+  if (accepted.length || !slots) return groups(day, [...required, ...accepted])
   // Try every learned recipe before invoking the trail fallback. A team
   // may have manufactured and stored an otherwise impossible order.
   for (const k of productIds) {
     const test = [line(day, k, 1)]
-    if (owned.includes(recipes[k].requires) && budget(s, test, crew).ok) return test
+    if (owned.includes(recipes[k].requires) && budget(planning, test, crew).ok)
+      return groups(day, [...required, k])
   }
-  // Avoid piling a mandatory extra car on an already full ledger. The
-  // original dated lines stay open, including on Christmas Eve.
-  if (s.days === 12 && s.orders.some((o) => o.done < o.qty)) return []
-  return windfall(s, crew)
+  // A full ledger can still get a catch-up shift. Only the minimum is new.
+  if (s.days === 12 && planning.orders.some((o) => o.done < o.qty)) return groups(day, required)
+  return [...groups(day, required), ...windfall(s, crew)]
 }
 
 // A crew can turn an entire valley of supplies into optional gear and gifts.
@@ -550,7 +592,7 @@ export function offer(s: World, roll: () => number, crew = online(s).length): Or
 function windfall(s: World, crew: number): Order[] {
   // Two fallen logs can make a car. Cones are never loose trail supplies.
   const fallback = [line(s.day, 'car', 1)]
-  const { shortages } = budget(s, fallback, crew)
+  const { shortages } = budget({ ...s, orders: workForToday(s) }, fallback, crew)
   const items = ingredientIds
     .filter((k) => k !== 'ore' && k !== 'wisp' && k !== 'cone')
     .flatMap((k) => Array.from({ length: shortages[k] }, () => k))

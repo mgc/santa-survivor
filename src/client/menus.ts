@@ -53,6 +53,7 @@ import {
   closeKey,
   count,
   duskTime,
+  toySchedule,
   wispHint,
   el,
   html,
@@ -132,6 +133,10 @@ function orderBook(s: World, p: Elf) {
           (o.day < s.day ? ' · Dec ' + december(s, o.day) : '') +
           '<small>' +
           stockText(recipeFor(s, o.kind).inputs) +
+          (o.done < o.qty && n[o.kind] && !s.owned.includes(recipes[o.kind].requires)
+            ? (s.day === s.days ? ' · Missing ' : ' · Unlock ') +
+              designs[recipes[o.kind].requires].name
+            : '') +
           '</small></span>' +
           '<b class="' +
           (o.done === o.qty ? 'positive' : '') +
@@ -148,6 +153,7 @@ function orderBook(s: World, p: Elf) {
     december(s) +
     '</small></h3>' +
     (lines(today) || '<p class="small">Finish the outstanding orders.</p>') +
+    (s.days === 12 ? `<p class="small">${toySchedule}</p>` : '') +
     '<h3>Make up <small>' +
     makeups +
     ' repaid today</small></h3>' +
@@ -173,7 +179,9 @@ function orderBook(s: World, p: Elf) {
     ' needed · ' +
     s.stock.wisp +
     ' in stock<br>' +
-    (s.days === 12 ? 'Save wisps at dusk for future console orders.' : 'Console · ' + wispHint(s)) +
+    (s.days === 12 && s.day < s.days
+      ? 'Save wisps at dusk for future console orders.'
+      : 'Console · ' + wispHint(s)) +
     '</p></div>'
   )
 }
@@ -202,10 +210,18 @@ function mill(s: World, stock: Stock, n: number, p: Elf) {
   const need = unmade(s)
   const total = m.queue.reduce((a, b) => a + b.qty, 0)
   const list = productIds
-    .filter((k) => s.owned.includes(recipes[k].requires))
+    .filter((k) => need[k] || s.owned.includes(recipes[k].requires))
     .sort((a, b) => Number(!!need[b]) - Number(!!need[a]))
     .map((k) => {
       const r = recipeFor(s, k)
+      if (!s.owned.includes(r.requires)) {
+        const hint =
+          s.day === s.days
+            ? 'No upgrades left. Prepare to fight Santa.'
+            : `Unlock ${designs[r.requires].name} in Dream Upgrades.`
+        return `<article class="entry">${icon(k)}<div><h4>${products[k].name} <small>Locked</small></h4>
+          <p>${hint}</p></div></article>`
+      }
       const queued = m.queue.reduce((sum, j) => sum + (j.kind === k ? j.qty : 0), 0)
       const remaining = Math.max(0, need[k] - queued)
       const next = remaining ? remaining + ' to queue' : match(s, k) ? 'Covered' : 'Extra'
