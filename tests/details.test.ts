@@ -1474,6 +1474,7 @@ test('every elf and held item grow 50% in the cabin and return to yard size on e
 test('Low reduces the shipped meshes without crossing live suit joints and restores High', async () => {
   const { visitor } = await import('../src/visitor.ts')
   const { lowGraphics } = await import('../src/low-graphics.ts')
+  const { solidFirst } = await import('../src/scenery-lod.ts')
   const scene = new T.Scene()
   const mist = new T.FogExp2(0xddeeff)
   scene.fog = mist
@@ -1485,6 +1486,16 @@ test('Low reduces the shipped meshes without crossing live suit joints and resto
   const original = suit.geometry.index!
   const panel = suit.geometry.getAttribute('panel')
   const indices = new Map(Array.from(models.meshes, ([k, g]) => [k, g.index]))
+  const firs = ['FlagFir', 'Yule', 'BlueSpruce', 'MarkedPine', 'ArchSprays'].map((name) => {
+    const source = models.geometry(name)
+    const geometry = ['FlagFir', 'Yule', 'BlueSpruce'].includes(name) ? solidFirst(source) : source
+    if (geometry !== source) {
+      const mesh = new T.Mesh(geometry)
+      mesh.name = name === 'BlueSpruce' ? 'ConeSpruce' : name
+      scene.add(mesh)
+    }
+    return { name, geometry, full: geometry.index! }
+  })
   const renderer = { shadowMap: { enabled: true } } as T.WebGLRenderer
   const camera = new T.PerspectiveCamera(54, 16 / 9, 0.055, 295)
   models.needles.anisotropy = 2
@@ -1503,8 +1514,24 @@ test('Low reduces the shipped meshes without crossing live suit joints and resto
     assert(camera.far < 60)
     assert.strictEqual(scene.fog!.color, mist.color)
     assert.strictEqual(models.geometry('BlueSpruce').index, indices.get('BlueSpruce'))
-    for (const support of ['BirchPair', 'IceLedge'])
+    for (const support of ['BirchPair', 'IceLedge', 'FlagFir', 'ConeBough'])
       assert.strictEqual(models.geometry(support).index, indices.get(support))
+    for (const { name, geometry, full } of firs) {
+      const low = geometry.index!
+      const uv = geometry.getAttribute('uv')
+      assert(low.count < full.count / 2, name)
+      const start = low.array.findIndex((id) => uv.getX(id) > 0)
+      assert(start > full.count * 0.05, name + ' keeps its trunk and snow')
+      assert.equal((low.count - start) % 6, 0, name)
+      for (let i = start; i < low.count; i += 6) {
+        const card = low.array.subarray(i, i + 6)
+        assert.equal(new Set(card).size, 4, name + ' keeps whole needle cards')
+        assert(
+          card.every((id) => uv.getX(id) > 0),
+          name,
+        )
+      }
+    }
     assert.equal(models.needles.anisotropy, 2)
     assert(models.geometry('Eaves').index!.count < indices.get('Eaves')!.count / 5)
     const reduced = suit.geometry.index!
@@ -1527,5 +1554,6 @@ test('Low reduces the shipped meshes without crossing live suit joints and resto
   assert.equal(camera.far, 295)
   assert.strictEqual(scene.fog, mist)
   assert.strictEqual(suit.geometry.index, original)
+  for (const { geometry, full } of firs) assert.strictEqual(geometry.index, full)
   for (const [key, index] of indices) assert.strictEqual(models.geometry(key).index, index)
 })

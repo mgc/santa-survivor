@@ -5,6 +5,71 @@ import { MeshoptSimplifier } from 'meshoptimizer/simplifier'
 import type { Models } from './models.ts'
 import type { createEnvironment } from './environment.ts'
 
+function simplify(source: Uint32Array, positions: Float32Array, ratio: number) {
+  const target = Math.min(source.length, 3 * Math.max(36, Math.round((source.length * ratio) / 3)))
+  return MeshoptSimplifier.simplify(source, positions, 3, target, 0.075, [
+    'Permissive',
+    'Prune',
+    'Sparse',
+  ])[0]
+}
+
+function reducedIndices(geometry: T.BufferGeometry, name: string, positions: Float32Array) {
+  const input = geometry.index!.array
+  const source = Uint32Array.from(input)
+  // Each needle spray is a separate quad. Simplifying those with the trunk
+  // can consume the entire budget before the first snow ledge. Reduce the
+  // solids alone, then add back whole sprays from the original index.
+  const uv = geometry.getAttribute('uv')
+  if (uv && (name === 'Yule' || geometry.hasAttribute('_wind'))) {
+    let solid = 0
+    for (let i = 0; i < input.length; i += 3) {
+      if (uv.getX(input[i]) > 0) continue
+      for (let j = 0; j < 3; j++) source[solid++] = input[i + j]
+    }
+    const core = simplify(source.subarray(0, solid), positions, name === 'Yule' ? 0.095 : 0.11)
+    source.set(core)
+    let written = core.length
+    // A falling crown can be cut through a quad. Keep all its tips.
+    const stride = name === 'FallingCrown' ? 1 : name === 'Yule' ? 5 : 3
+    let triangle = 0
+    for (let i = 0; i < input.length; i += 3) {
+      if (uv.getX(input[i]) <= 0) continue
+      if (triangle++ % (2 * stride) < 2)
+        for (let j = 0; j < 3; j++) source[written++] = input[i + j]
+    }
+    return source.subarray(0, written)
+  }
+  // Keep the overlapping scales on the small clusters hanging from the bow.
+  if (name === 'Cones') return simplify(source, positions, 0.33)
+  // Retain more of the features seen close up. At the default fraction
+  // the cabin roof develops gaps and adjoining deck boards lose edges.
+  const ratio = /^(Cape|FittedCap|Head|YuleSuit|Deck|Floorboards|MagicMill|VeinRock)/.test(name)
+    ? 0.14
+    : name === 'SleepingCabin'
+      ? 0.11
+      : 0.065
+  // Santa's sleeves and gloves have matching local coordinates but
+  // different joints. Collapsing across these seams stretches triangles
+  // from one hand to the other. Reduce each contiguous panel separately.
+  const panel = geometry.getAttribute('panel')
+  let written = 0
+  for (let first = 0; first < source.length;) {
+    let end = source.length
+    if (panel) {
+      const joint = panel.getX(source[first])
+      end = first + 3
+      while (end < source.length && panel.getX(source[end]) === joint) end += 3
+    }
+    const piece = source.subarray(first, end)
+    const faces = simplify(piece, positions, ratio)
+    source.set(faces, written)
+    written += faces.length
+    first = end
+  }
+  return source.subarray(0, written)
+}
+
 // This module (including the simplifier) is loaded only on the first request
 // for Low. Keep the original vertices, paint, rigging and bounds. Swap just
 // the triangle lists so a live room can return to High without a scene rebuild.
@@ -16,7 +81,9 @@ function reducedFaces(m: Models, scene: T.Scene) {
   scene.traverse((item) => {
     if (
       item instanceof T.Mesh &&
-      ['FlagFir', 'Yule', 'FallingCrown', 'YuleSuit'].includes(item.name)
+      ['FlagFir', 'Yule', 'FallingCrown', 'FenRedwood', 'ConeSpruce', 'YuleSuit'].includes(
+        item.name,
+      )
     )
       shapes.set(item.geometry, item.name)
   })
@@ -27,44 +94,15 @@ function reducedFaces(m: Models, scene: T.Scene) {
     // The atlas and lazy timber sections need the original topology even
     // after a context restore or an axe strike while playing on Low.
     if (['BlueSpruce', 'TimberBole', 'TimberNotch', 'BirchPair'].includes(name)) continue
-    if (name === 'FlagFir' && geometry === m.geometry(name)) continue
+    if ((name === 'FlagFir' || name === 'Yule') && geometry === m.geometry(name)) continue
     const positions = geometry.getAttribute('position').array
     if (!(positions instanceof Float32Array)) continue
     // Preserve the chisel rims on copper and the thin snow lip where the
     // icicles attach. Removing the lip leaves the shards floating on Low.
     if (name === 'CopperVein' || name === 'IceLedge') continue
-    // Retain more of the features seen close up. At the default fraction
-    // the cabin roof develops gaps and adjoining deck boards lose edges.
-    const ratio = /^(Cape|FittedCap|Head|YuleSuit|Deck|Floorboards|MagicMill|VeinRock)/.test(name)
-      ? 0.14
-      : name === 'SleepingCabin'
-        ? 0.11
-        : 0.065
-    const source = Uint32Array.from(full.array)
-    // Santa's sleeves and gloves have matching local coordinates but
-    // different joints. Collapsing across these seams stretches triangles
-    // from one hand to the other. Reduce each contiguous panel separately.
-    const panel = geometry.getAttribute('panel')
-    let written = 0
-    for (let first = 0; first < source.length;) {
-      let end = source.length
-      if (panel) {
-        const joint = panel.getX(source[first])
-        end = first + 3
-        while (end < source.length && panel.getX(source[end]) === joint) end += 3
-      }
-      const piece = source.subarray(first, end)
-      const count = Math.min(piece.length, 3 * Math.max(36, Math.round((piece.length * ratio) / 3)))
-      const [faces] = MeshoptSimplifier.simplify(piece, positions, 3, count, 0.075, [
-        'Permissive',
-        'Prune',
-        'Sparse',
-      ])
-      source.set(faces, written)
-      written += faces.length
-      first = end
-    }
-    const faces = source.subarray(0, written)
+    // Keep the narrow ties that attach the two hanging cones to the bow.
+    if (name === 'ConeBough') continue
+    const faces = reducedIndices(geometry, name, positions)
     if (!faces.length || faces.length >= full.count) continue
     const reduced =
       full.array instanceof Uint16Array

@@ -148,7 +148,7 @@ export function treeMaterial(
   base: T.MeshLambertMaterial,
   enter?: Band,
   exit?: Band,
-  foliage?: Pick<Models, 'needles' | 'breeze' | 'relief' | 'bark' | 'powder'>,
+  foliage?: Pick<Models, 'needles' | 'breeze' | 'relief' | 'bark' | 'powder' | 'low'>,
   tied = false,
 ) {
   // Both near batches use the same vertex buffer. Fade fine shading and
@@ -210,7 +210,9 @@ export function treeMaterial(
         )
     s.fragmentShader = coverage(s.fragmentShader, msaa)
     if (foliage) {
-      if (closeDetail) {
+      // On Low the bark and snow relief are smaller than a pixel for most
+      // branches. Keep wind, painted needles and the same coverage cuts.
+      if (closeDetail && !foliage.low) {
         // Give high-frequency detail a longer approach than the CPU
         // batching window. Finish before either program changes hands.
         const first = (closeDetail[0] * 0.625).toFixed(1)
@@ -230,7 +232,8 @@ export function treeMaterial(
             'directionalLightShadow.shadowIntensity*treeDetail,',
           )
       } else {
-        s.fragmentShader = `const float treeDetail = ${enter ? '0.' : '1.'};\n` + s.fragmentShader
+        s.fragmentShader =
+          `const float treeDetail = ${enter || foliage.low ? '0.' : '1.'};\n` + s.fragmentShader
       }
       s.uniforms.needles = { value: foliage.needles }
       s.uniforms.treeGrain = { value: foliage.relief }

@@ -6,6 +6,7 @@ import { grovePadding } from './tree-wind.ts'
 import { carvedStone, waterLight } from './water-light.ts'
 import { brokenIce } from './broken-ice.ts'
 import { batchStock } from './stock.ts'
+import { trailSpruce } from './land.ts'
 import type { World } from './game/world.ts'
 import type { Elf } from './game/player.ts'
 import { snowHeight } from './snow.ts'
@@ -948,7 +949,9 @@ export function resources(scene: T.Scene, m: Models) {
   const pineParts = timberModels(scene, m)
   const pine = treeMaterial(m.canopy(m.painted), undefined, timberDetail, m)
   const timberFar = treeMaterial(m.painted, timberDetail, undefined, m)
-  const cones = treeMaterial(m.painted, undefined, undefined, m)
+  // Use the fir's cutaway and the same untinted instanced program. A
+  // separate version can stall software rasterizers when it enters view.
+  const cones = treeMaterial(trailSpruce(m), undefined, undefined, m)
   needleBounds(m.geometry('ConeBough'))
   const timberShadow = branchDepth(m, timberDetail)
   const rock = granite(m)
@@ -1020,7 +1023,7 @@ export function resources(scene: T.Scene, m: Models) {
         p.trunk.z,
         [1, 1, dist(p, p.trunk) / 3.6],
         yaw,
-        0xffffff,
+        null,
         true,
         cones,
       )

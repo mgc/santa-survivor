@@ -451,12 +451,14 @@ export class Models {
     z: number,
     size: number | number[] = 1,
     yaw = 0,
-    color: T.ColorRepresentation = 0xffffff,
+    color: T.ColorRepresentation | null = 0xffffff,
     shadow = true,
     mat: T.Material = this.painted,
     tilt = 0,
   ) {
-    const key = name + ':' + mat.id + ':' + shadow
+    // Untinted instances can share a shader with a batch that has no
+    // instanceColor attribute. Keep their layout separate from tinted ones.
+    const key = name + ':' + mat.id + ':' + shadow + (color === null ? ':plain' : '')
     const b = this.batches.get(key) ?? {
       mat,
       shadow,
@@ -467,7 +469,7 @@ export class Models {
       typeof size === 'number' ? new T.Vector3().setScalar(size) : new T.Vector3(...size)
     const q = new T.Quaternion().setFromEuler(new T.Euler(0, yaw, tilt, 'YXZ'))
     b.matrices.push(new T.Matrix4().compose(new T.Vector3(x, y, z), q, scale))
-    b.colors.push(new T.Color(color))
+    if (color !== null) b.colors.push(new T.Color(color))
     this.batches.set(key, b)
   }
   flush(scene: T.Scene) {
@@ -486,7 +488,7 @@ export class Models {
       if (name === 'ConeBough') mesh.customDepthMaterial = branchDepth(this)
       b.matrices.forEach((m, i) => {
         mesh.setMatrixAt(i, m)
-        mesh.setColorAt(i, b.colors[i])
+        if (b.colors.length) mesh.setColorAt(i, b.colors[i])
       })
       mesh.castShadow = b.shadow
       mesh.receiveShadow = b.shadow || b.mat === this.painted
@@ -518,7 +520,7 @@ export class Models {
       }
       mesh.frustumCulled = false
       mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
-      mesh.instanceColor!.setUsage(T.DynamicDrawUsage)
+      mesh.instanceColor?.setUsage(T.DynamicDrawUsage)
       if (!mesh.geometry.boundingSphere) mesh.geometry.computeBoundingSphere()
       const bounds = b.matrices.map((m) =>
         mesh.geometry.boundingSphere!.clone().applyMatrix4(m),

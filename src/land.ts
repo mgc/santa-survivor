@@ -40,7 +40,7 @@ import type { World } from './game/world.ts'
 // Fade the whole foreground spruce as the boom passes underneath it.
 // Clipping only the tips leaves a sharp ring in the low branches when
 // the player looks uphill or cuts across the back of the fen.
-function trailSpruce(m: Models) {
+export function trailSpruce(m: Models) {
   const mat = m.canopy(m.painted)
   const apply = mat.onBeforeCompile.bind(mat)
   mat.customProgramCacheKey = () => 'trail-spruce'
@@ -218,6 +218,19 @@ export function woodland(scene: T.Scene, m: Models, atlas: ReturnType<typeof spr
   signShade.layers.set(sunLayer)
   signShade.customDepthMaterial = branchDepth(m)
   scene.add(signs, signShade)
+  // A camera-facing card can leave a pinecone bough hanging in midair
+  // when viewed from one side. Keep real trunks on those five trees even
+  // on Low, using the saplings' material and a reduced BlueSpruce crown.
+  const supports = new Set(
+    patches.flatMap((p) => (p.item === 'cone' && p.trunk ? [p.trunk.id] : [])),
+  )
+  const anchors = new T.InstancedMesh(full, sprigs, supports.size)
+  anchors.name = 'ConeSpruce'
+  anchors.visible = anchors.frustumCulled = false
+  anchors.receiveShadow = true
+  anchors.instanceMatrix.setUsage(T.DynamicDrawUsage)
+  scene.add(anchors)
+  const trunks = fixedInstances(anchors)
   for (let i = 0; i < 4050; i++) {
     const x = 352 * r() - 176,
       z = 336 * r() - 201
@@ -315,9 +328,14 @@ export function woodland(scene: T.Scene, m: Models, atlas: ReturnType<typeof spr
       for (const f of trees) {
         if (f.id && (felled.has(f.id) || moving.has(f.id))) continue
         if (m.low && !view.sees(f.bounds)) continue
+        if (m.low && f.id && supports.has(f.id)) {
+          trunks.add(f.matrix)
+          continue
+        }
         far.setMatrixAt(far.count, f.matrix)
         far.setColorAt(far.count++, f.tint)
       }
+      trunks.finish()
       far.instanceMatrix.needsUpdate = far.instanceColor!.needsUpdate = true
       changed = false
     }
