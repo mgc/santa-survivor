@@ -146,7 +146,7 @@ try {
     )
     assert.ok(requests.some((url) => url.includes('i.ytimg.com/vi_webp/o1plw1Wq4n4/')))
     const copy = page.getByText(
-      'Work together to make and wrap every toy on the list. Miss one and you’ll face Santa on Christmas Eve.',
+      'Work together to make every toy on the list. Miss one and you’ll face Santa on Christmas Eve.',
       { exact: true },
     )
     const before = await copy.boundingBox()
