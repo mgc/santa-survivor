@@ -71,7 +71,7 @@ import { recipes } from '../game/recipes.ts'
 import { tune } from '../game/rules.ts'
 import { slapTarget } from '../game/slap.ts'
 import { elevation } from '../game/terrain.ts'
-import { freezing, ice, iceStepLimit, onIce } from '../game/ice.ts'
+import { freezing, ice, intactIce, onIce } from '../game/ice.ts'
 import { slipPose } from '../stride.ts'
 import { canMakeSnowAngel } from '../game/snow-angel.ts'
 import { wornHat, type Sled, type World } from '../game/world.ts'
@@ -492,9 +492,8 @@ function carryPrompt(s: World, p: Elf, q: Target, now: number) {
     )
   if (mine) {
     const strain = m.tension > 0.035
-    const risk = Math.max(
-      ...hands.map((id) => (m.pulls[id]?.iceSteps ?? 0) / iceStepLimit(s, s.players[id])),
-    )
+    const risk = Math.max(...hands.map((id) => m.pulls[id]?.iceSteps ?? 0)) / ice.steps
+    const thin = hands.some((id) => m.pulls[id]?.iceSteps && intactIce(s, s.players[id]))
     if (isSaw(c) && !strain && !risk) {
       const [cue, ...actions] = sawCue(s, c, now)
       return card(cue, ...actions, key('X', 'Set down'))
@@ -505,7 +504,7 @@ function carryPrompt(s: World, p: Elf, q: Target, now: number) {
         box.toys.length === presentCapacity
           ? 'Big present · 4 toys · 3×'
           : 'Set down to pack 4 toys'
-    if (risk > 0) cue = s.owned.includes('shoes') ? 'Thin ice!' : 'Slipping!'
+    if (risk > 0) cue = thin ? 'Thin ice!' : 'Slipping!'
     if (m.blocked) cue = 'Blocked'
     if (strain) cue = box || q.saw ? 'Pull together!' : 'Ropes straining!'
     const arrows = !strain
@@ -535,7 +534,7 @@ function carryPrompt(s: World, p: Elf, q: Target, now: number) {
       (strain ? '<span class="tugs">' + arrows + '</span>' : '') +
         cue +
         (box ? '' : ' · ' + hands.length + (q.saw ? '/2' : '/6')) +
-        (strain ? bar(m.tension) : risk > 0 ? bar(risk) : ''),
+        (strain ? bar(m.tension) : risk > 0 && !thin ? bar(risk) : ''),
       box ? key('WASD', 'Move together') : key('E', 'Let go'),
       key('X', 'Set down'),
     )

@@ -4,6 +4,7 @@ import { capacity, hasHighJump } from '../game/player.ts'
 import { carried, presentCapacity } from '../game/cannon-body.ts'
 import { indoors, porchDoor } from '../game/interior.ts'
 import { timberTarget } from '../game/timber.ts'
+import { wispAt } from '../game/wisps.ts'
 import { keyName } from './keys.ts'
 import { dist, type Vec } from '../game/geometry.ts'
 import { isToolWeapon } from '../game/damage.ts'
@@ -191,15 +192,9 @@ export function destination(
   let best = Infinity,
     result: Guide | undefined
   for (const source of patches) {
-    const site = timberTarget(s, source, p)
-    if (
-      !site ||
-      site.tool === 'saw' ||
-      site.item !== k ||
-      !s.patches[site.id] ||
-      (branch && site.id !== branch)
-    )
-      continue
+    if (source.item !== k || !s.patches[source.id] || (branch && source.id !== branch)) continue
+    const site = k === 'wisp' ? wispAt(s, source) : timberTarget(s, source, p)
+    if (!site || site.tool === 'saw') continue
     const inconvenient = preferTool ? !site.tool : site.tool && site.tool !== p.hand?.kind
     const n = (site.high ?? 0) + 1
     const heightPenalty = site.high && !shoot ? (n > crew ? 2000 : 0) + 200 * Math.abs(size - n) : 0

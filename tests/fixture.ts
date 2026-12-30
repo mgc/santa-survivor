@@ -138,7 +138,7 @@ export async function fixtures(seed = 628, audience?: string) {
       if (!(game instanceof Scene)) throw Error('Expected a staged campaign')
       game.beforeStep = () => this.change(edit)
     },
-    pose(i: number, x: number, z: number, face: Vec | number = 0) {
+    pose(i: number, x: number, z: number, face: Vec | number = 0, iceSeed?: number) {
       const id = this.crew[i].id
       const yaw = typeof face === 'number' ? face : bearing({ x, z }, face)
       // Each peer owns its pose, so place the actor on its own simulation too.
@@ -146,6 +146,7 @@ export async function fixtures(seed = 628, audience?: string) {
         const p = peer.game.s.players[id]
         if (!p) continue
         Object.assign(p, { x, z, yaw, face: yaw, vx: 0, vz: 0 })
+        if (iceSeed !== undefined) p.iceSeed = iceSeed
         const pad = peer.game.pads.get(id)
         if (pad) Object.assign(pad, { x: 0, z: 0, yaw })
       }

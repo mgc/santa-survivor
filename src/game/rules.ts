@@ -77,6 +77,7 @@ export const tune = {
   tieBow: 2_400,
   reach: {
     patch: 2.4,
+    wisp: 0.9,
     chest: 2.6,
     bench: 2.6,
     kitchen: 2.65,

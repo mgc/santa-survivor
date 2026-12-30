@@ -27,7 +27,7 @@ import {
 import {
   arrive,
   buy,
-  collect,
+  gatherWisps,
   equip,
   gather,
   pickCones,
@@ -41,7 +41,7 @@ import { designs, buyBlock } from '../src/game/designs.ts'
 import { demand } from '../src/game/orders.ts'
 import { ingredients, emptyStock } from '../src/game/items.ts'
 import { recipes, crafts } from '../src/game/recipes.ts'
-import { east, fen, inSquare, mill, patches } from '../src/game/yard.ts'
+import { east, fen, inSquare, mill } from '../src/game/yard.ts'
 import { replay } from './driver.mjs'
 import { shotTargets, weaponStats } from '../src/game/damage.ts'
 import { dodgeDelay, guardDelay, guarding, mittenDelay } from '../src/game/duel.ts'
@@ -285,16 +285,7 @@ export async function trip(a, n, record) {
   await walkTo(a, fen)
   record.arrival = asClock(a.s)
   await waitDay(a, () => a.s.dusk)
-  for (let j = 0; j < n; j++) {
-    const choices = patches.filter((q) => q.item === 'wisp' && a.s.patches[q.id])
-    choices.sort((p, q) => dist(a.p, p) - dist(a.p, q))
-    const q = choices[0]
-    if (j === 0) {
-      await face(a, q)
-      await shot(a, 'fen-' + a.s.day)
-    }
-    await collect(a, q)
-  }
+  await gatherWisps(a, n, 'fen-' + a.s.day)
   assert.equal(a.p.hand.items.length, n)
   record.gathered = asClock(a.s)
   await shot(a, 'wisps-' + a.s.day)

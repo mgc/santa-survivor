@@ -1,5 +1,6 @@
 // Two independent workers walk onto the pond or the creek from the bank.
-// Only the starting positions are staged. The crossing uses real keys.
+// Starting positions and ice rolls are seeded. The crossing uses real keys.
+import { iceSeeds } from './ice-seeds.ts'
 import { browserGame } from './browser-game.mjs'
 import {
   agree,
@@ -36,7 +37,7 @@ async function place(a, dx, dz, yaw, pitch) {
   const x = origin.x + side * dx,
     z = origin.z + side * dz
   if (side < 0) yaw -= Math.PI
-  room.pose(a.i, x, z, yaw)
+  room.pose(a.i, x, z, yaw, iceSeeds.third)
   await until(() => dist(a.p, { x, z }) < 0.12)
   await sleep(200)
   await look(a, yaw, pitch)
@@ -58,7 +59,7 @@ try {
   await shots(crew, 'bank')
   await sleep(640)
   await keys(victim, 'w')
-  await until(() => victim.p.iceSteps > 1)
+  await until(() => victim.p.slip || freezing(victim.s, victim.id))
   await keys(victim)
   await agree(
     crew,

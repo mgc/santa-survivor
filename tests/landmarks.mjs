@@ -24,7 +24,7 @@ export async function harvest(d, report, t) {
   const [red, blue, green] = d.crew
   const crew = d.crew
   report.setup =
-    'Three browsers. Isolated starting poses, late unlocks, tools and sled. Set a near-shore wisp and approaching wolf at dusk. Normal controls for the interactions.'
+    'Three browsers. Isolated starting poses, late unlocks, tools and sled. Stage a wisp over the ice and an approaching wolf at dusk. Normal controls for the interactions.'
   report.patches = []
   const place = async (a, x, z, dir, view = dir) => {
     const point = { x, z }
@@ -127,7 +127,7 @@ export async function harvest(d, report, t) {
   await agree(crew, (a) => !a.s.players[green.p.id].on)
   await drop(red)
   await Promise.all([
-    place(red, 54.1, -39.8, patch('wisp0'), -0.069),
+    place(red, 55, -45.27, patch('wisp0'), -0.069),
     place(blue, 60, -39, patch('wisp0'), -0.71),
   ])
   t.advance(t.s.deadline - t.s.now - tune.duskStart + 16500)

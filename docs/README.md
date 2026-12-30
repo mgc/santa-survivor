@@ -196,7 +196,9 @@ On the separate arrow keys, **←** attacks, **→** snatches, **↑** opens the
 
 Watch for two blue patches of ice in the yard, one in the southwest corner and one by the workshop. **Snow shoes** give you traction on ice. Without them, your elf slips and slides on their seat after about three steps. **Hold a movement key to get up** and take a few more steps. You keep your health and whatever you’re carrying. Aim a sled before you reach the ice, since it coasts a long way. Enemies can skid past you, too.
 
-**Listen for creaking at Wisp Fen and Holly Hollow.** The pond and each side of the creek by the bridge can break once a day. You have about three steps on thin ice, or six with snowshoes. The first elf to slip on each sheet falls through, drops what they’re holding and freezes in place. Get close and **hold E** to pull them out with half health. The cracks and the hole stay until dawn. Anyone who steps or slides into the opening needs another rescue. Steer around it, jump clear or take the bridge.
+At dusk, blue wisps drift over the ice at Wisp Fen, sometimes near the middle. Even the closest one takes a few steps to reach. Bring a partner who can pull you out.
+
+**Listen for creaking at Wisp Fen and Holly Hollow.** The pond and each side of the creek by the bridge can break once a day. Each running step on intact ice has a **20%** chance of breaking it. Tap the movement keys or tilt the left stick gently. Moving slowly cuts the risk to **5%** per step. Snow shoes halve those odds to **10%** and **2.5%**. Release movement to brake. An elf who breaks through drops what they’re holding and freezes in place. Get close and **hold E** to pull them out with half health. The cracks and the hole stay until dawn. Anyone who steps or slides into the opening needs another rescue. Steer around it, jump clear or take the bridge.
 
 The lobby plays quiet music over forest sounds. If your browser pauses audio, click **Enable sound** or press a key. A bell marks a new arrival and a higher note marks a ready vote. Listen for the wolf pack at dusk. Music enters briefly at dawn, rises as the bell approaches, softens during Dream Upgrades and swells with Santa’s attacks. Most of a shift leaves room for the wind, falling snow, bird calls and workshop sounds. See the [field recordings and music credits](../THIRD_PARTY.md).
 
@@ -300,6 +302,8 @@ Run `pnpm preview:carcasses` for two local shortcuts. Each link creates a fresh 
 
 * [Hunt and craft](http://127.0.0.1:4282/#carcasses) starts with Bone knife and Millinery unlocked. Face the wolf with your axe, or equip the sword in slot 1. There’s a bear and a loose crown to the left, a fallen crow to the right and a Workbench on the porch ahead.
 * [Try Dream Upgrades](http://127.0.0.1:4282/#millinery) starts at the vote with points for every design. A bone, a wolf head and a crow body are on the chest shelf for the morning.
+
+Run `pnpm preview:wisps` for a [Wisp Fen playtest](http://127.0.0.1:4286/#fen). Start on the bank at dusk with five lights and an intact pond. Use **I** to invite a rescuer. Reopen the #fen link for fresh ice.
 
 Run `pnpm preview:kitchen` for a [kitchen playtest](http://127.0.0.1:4272/#kitchen). Start at the wreath door with empty hands. The chest has supplies for all five recipes, including wisps, pinecones, snowballs and both kinds of meat. Each visit to the shortcut creates a new room. Use [the lobby](http://127.0.0.1:4272/) to start with normal supplies. This preview uses the same Automerge relay as the main game. Forward just the website port and share the **Invite** link from inside the game.
 

@@ -105,6 +105,7 @@ export class Prediction {
       vz: corrected.vz,
       slip: corrected.slip,
       iceSteps: corrected.iceSteps,
+      iceSeed: corrected.iceSeed,
     })
   }
 

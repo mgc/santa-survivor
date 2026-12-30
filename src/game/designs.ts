@@ -209,7 +209,7 @@ export const designs: Record<Design, Plan> = {
     effect:
       '+' +
       tune.snowGain * 100 +
-      '% speed on snow. Grip solid ice. Twice as many steps on thin ice.',
+      '% speed on snow. Grip solid ice. Halve the chance of breaking thin ice.',
     requires: ['walk'],
   },
   millinery: {

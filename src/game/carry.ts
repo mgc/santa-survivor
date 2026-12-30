@@ -17,7 +17,7 @@ import { deliverPresent } from './big-present.ts'
 import { pullRopes, type Steering } from './cannon-physics.ts'
 import { diff, dist, type Vec } from './geometry.ts'
 import { flash } from './damage.ts'
-import { ice, iceStepLimit, onIce } from './ice.ts'
+import { ice, onIce, stepOnIce } from './ice.ts'
 import { free, resolve } from './movement.ts'
 import { trapped, type Elf } from './player.ts'
 import { stepLength, tune } from './rules.ts'
@@ -255,14 +255,13 @@ function footing(s: World, c: Load, before: Mount) {
     const foot = station(m, slot, pull)
     const icy = onIce(foot.x, foot.z)
     onSheet ||= icy
-    const limit = icy && !c.slipped && onIce(p.x, p.z) ? iceStepLimit(s, foot) : Infinity
-    if (limit === Infinity) {
+    if (!icy || c.slipped || !onIce(p.x, p.z)) {
       pull.iceSteps = 0
       continue
     }
     const d = dist(station(before, slot), station(m, slot))
-    pull.iceSteps = (pull.iceSteps ?? 0) + d / stepLength(d / dt)
-    if (pull.iceSteps < limit) continue
+    const pace = d / dt
+    if (!stepOnIce(s, foot, pull, d / stepLength(pace), pace, p.i, c.grips[id].at)) continue
     const feet: Record<string, Vec> = {}
     for (const elf in c.grips) feet[elf] = station(m, c.grips[elf].slot, m.pulls[elf])
     // Let the crew skid a little without flinging helpers past the ropes.

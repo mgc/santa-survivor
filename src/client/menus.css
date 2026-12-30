@@ -508,8 +508,8 @@
   pointer-events: none;
 }
 .map-wisp {
-  background: var(--mint);
-  box-shadow: 0 0 0.36rem #68fde1;
+  background: #57caff;
+  box-shadow: 0 0 0.36rem #168aff;
 }
 .map-target {
   width: 1.34rem;

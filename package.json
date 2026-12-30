@@ -14,6 +14,7 @@
     "build:static": "tsc --noEmit && node scripts/static.mjs",
     "build:patchwork": "tsc --noEmit && node scripts/patchwork.mjs",
     "deploy:worker": "pnpm build:static && wrangler deploy",
+    "preview:wisps": "node scripts/wisp-preview.mjs",
     "preview:kitchen": "node scripts/kitchen-preview.mjs",
     "preview:carcasses": "node scripts/carcasses-preview.mjs",
     "preview:recorder": "node scripts/recorder-preview.mjs",

@@ -1,3 +1,4 @@
+import { lightFen } from './marshfire.ts'
 import * as T from 'three'
 import { MeshoptSimplifier } from 'meshoptimizer/simplifier'
 import type { Models } from './models.ts'
@@ -79,6 +80,7 @@ function snowMaterial(m: Models, maps: ReturnType<typeof createEnvironment>['map
   const surface = new T.MeshLambertMaterial({ vertexColors: true })
   surface.customProgramCacheKey = () => (ice ? 'low-ice' : 'low-snow')
   surface.onBeforeCompile = (s) => {
+    lightFen(s, m.marsh)
     s.uniforms.paint = { value: m.paint }
     s.uniforms.shade = { value: maps.shade }
     s.uniforms.prints = { value: maps.tracks }

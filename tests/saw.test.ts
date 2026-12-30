@@ -1,3 +1,4 @@
+import { iceSeeds } from './ice-seeds.ts'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { MotionStream } from '../src/coop/motion.ts'
@@ -559,12 +560,14 @@ test('snowshoes give a saw crew extra strides before the pond breaks under one h
   t.s.owned.push('shoes')
   const saw = setUp(t, { x: pond.x, z: pond.z + 4, yaw: 0 })
   lift(t, saw)
+  t.step()
+  for (const pull of Object.values(saw.motion.pulls)) pull.iceSeed = iceSeeds.protected
   let mostSteps = 0
   for (let i = 0; i < 120 && saw.liftedAt !== null; i++) {
     walk(t, 1, 0)
     mostSteps = Math.max(mostSteps, t.a.iceSteps, t.b.iceSteps)
   }
-  assert.ok(mostSteps > ice.steps && mostSteps < ice.snowshoeSteps)
+  assert.ok(mostSteps > ice.steps && mostSteps < 6)
   assert.equal(saw.landing?.cause, 'ice')
   assert.equal([t.a, t.b].filter((p) => p.slip?.water).length, 1)
   assert.deepEqual(saw.grips, {})

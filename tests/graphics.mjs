@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { chromium } from 'playwright'
 import { browserGame } from './browser-game.mjs'
+import { freeMouse } from './driver.mjs'
 import { mkdir, writeFile } from 'node:fs/promises'
 
 const game = await browserGame()
@@ -124,6 +125,8 @@ try {
   await page.click('#solo-continue')
   await page.waitForSelector('#play')
   await resolution(page, true)
+  // Starting a solo shift can capture the cursor for camera movement.
+  await freeMouse({ page })
   await indicator.click()
   await controls.locator('[data-graphics=low][aria-pressed=true]').waitFor()
   await page.keyboard.press('h')

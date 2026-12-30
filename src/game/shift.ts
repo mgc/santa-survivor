@@ -1,3 +1,4 @@
+import { wispSites } from './wisps.ts'
 import { duskDuration, defaultDays, isCampaignDays, shiftDuration, type CampaignDays } from './campaign.ts'
 import { indoors } from './interior.ts'
 import { carried, isSaw, newCannon, seatCrew } from './cannon-body.ts'
@@ -351,8 +352,8 @@ export class Shift {
     const s = this.s
     s.dusk = true
     const n = Math.max(wispMissing(s) + 1, s.dayCrew, rulesFor(s).minWisps)
-    const wisps = patches
-      .filter((p) => p.item === 'wisp')
+    // Favor the approach from the trail but leave room for a deeper light.
+    const wisps = wispSites
       .map((p) => ({ p, rank: p.z + this.random() * 9 }))
       .sort((a, b) => b.rank - a.rank)
     for (const { p } of wisps.slice(0, n)) s.patches[p.id] = 1
