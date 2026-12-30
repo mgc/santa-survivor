@@ -7,6 +7,7 @@ import { progress, starLit } from './game/orders.ts'
 import type { Models } from './models.ts'
 import { groundLight } from './groundlight.ts'
 import { snow } from './snow.ts'
+import { spindrift } from './spindrift.ts'
 import { lighting } from './light.ts'
 import { landscape, pickups } from './land.ts'
 import { yule } from './yule.ts'
@@ -23,6 +24,7 @@ export function createEnvironment(
   const illumination = lighting(scene, renderer, m)
   const contact = groundLight()
   const ground = snow(scene, trackTexture, m, contact.texture, m.shadows, m.mirror)
+  const blowing = spindrift(scene, m, ground.maps.layer)
   const atlas = spruceAtlas(m)
   const scenery = landscape(scene, m, atlas)
   const supplies = resources(scene, m)
@@ -46,24 +48,24 @@ export function createEnvironment(
     reset() {
       fraction = 0
       m.reeds.clear()
+      ground.maps.layer.roll.value.set(0, 0, 0, 0)
     },
     update(s: World, people: Elf[], now: number, dt: number, camera: ChaseCamera) {
       const me = people[0]
       if (!me) return
       fraction += (progress(s) - fraction) * (1 - Math.exp(-5.6 * dt))
       m.daylight.value = 1 - illumination(s, me, now, camera)
+      const intensity = squall(s, now)
       m.breeze.value.set(
         (now * 0.00053) % (2 * Math.PI),
-        s.weather === 'storm'
-          ? 0.025 + 0.016 * squall(s, now)
-          : s.weather === 'snow'
-            ? 0.025
-            : 0.014,
+        s.weather === 'storm' ? 0.025 + 0.016 * intensity : s.weather === 'snow' ? 0.025 : 0.014,
       )
       m.sceneryEye.set(camera.position.x, camera.position.z)
       m.powder.value = snowCover(s, now)
       m.reeds.update(people, dt)
+      ground.maps.layer.advance(me, dt, !m.low && !!m.powder.value && !s.owned.includes('shoes'))
       ground.update(camera, m.powder.value, me)
+      blowing(now, dt, intensity)
       scenery(camera, me, now, s)
       supplies(s, me, now, camera.position)
       valley(now, me, camera.position, s)

@@ -91,6 +91,7 @@ function snowMaterial(m: Models, maps: ReturnType<typeof createEnvironment>['map
     s.uniforms.frost = { value: maps.frost }
     s.uniforms.snowPack = { value: maps.layer.map }
     s.uniforms.cover = maps.layer.cover
+    s.uniforms.roll = maps.layer.roll
     const varying = 'varying vec2 place; ' + (ice ? 'varying float iceEdge;' : '')
     s.vertexShader =
       layerShader +
@@ -137,7 +138,7 @@ function snowMaterial(m: Models, maps: ReturnType<typeof createEnvironment>['map
         }
         diffuseColor.rgb = mix(diffuseColor.rgb,vec3(.43,.01,.016),boot.b);
         vec2 ground = texture2D(shade,place).rg;
-        ground.r *= 1.-.9*smoothstep(.11,.73,fresh.x*max(0.,cover-boot.a));
+        ground.r *= 1.-.9*smoothstep(.028,.336,fresh.x*max(0.,cover-boot.a));
         vec2 uv = (p-vec2(72.,108.)-snowCenter)/${2 * m.shadows.half}.+.5;
         float moving = texture2D(contactAtlas,uv).r;
         diffuseColor.rgb *= (1.-moving)*(1.-ground.r*vec3(.968,.919,.791));

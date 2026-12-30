@@ -115,7 +115,9 @@ const skyShader = `
   vec3 sunset=vec3(.638,.192,.041)*twilight*exp(-h*2.59)*(.152+.848*exp(-light*1.826));
   c+=sunset*(1.-weather);
   cloudTint+=sunset*(1.35+rim)*(.733-.493*weather);
+  float squall=smoothstep(.753,.98,weather);
   c=mix(c,cloudTint,cloudCover*(.765-.27*night+.158*weather));
+  c=mix(c,mix(mist,vec3(.19,.253,.392)*(1.-night*.83),.68*slope+.17*edge),.86*squall);
   // In dense fog the cloud bases disappear into the same haze as
   // the foothills, leaving the higher part of the sky readable.
   float haze=smoothstep(.089,.832,weather)*(1.-smoothstep(.251,.635,h));
@@ -137,7 +139,7 @@ const skyShader = `
 // Particle diameter scales with the drawing buffer. The projected fall
 // velocity gives each flake a short, camera-relative exposure streak.
 function snowflakes(scene: T.Scene, renderer: T.WebGLRenderer, m: Models) {
-  const n = 14200,
+  const n = 20500,
     rng = random(371)
   const seeds = new Float32Array(n * 3)
   for (let i = 0; i < seeds.length; i++) seeds[i] = rng()
@@ -175,13 +177,18 @@ function snowflakes(scene: T.Scene, renderer: T.WebGLRenderer, m: Models) {
       void main(){
         vec3 area=vec3(34.,18.,34.);
         vec3 s=position;
-        float weight=.6+.4*position.y;
+        float weight=.47+.63*position.y;
         float a=2.*time+position.z*50., b=.82*time+position.x*87.;
         vec3 calm=vec3(.03,-.083,.005), wind=vec3(.157,-.051,.025);
         vec3 velocity=(calm+wind*gust)*weight;
         s+=(time*calm+travel*wind)*weight;
-        s.x+=.02*sin(a);
-        s.z+=.025*cos(b);
+        // Split into tumbling clumps and fast airborne powder, each with
+        // a different crosswind. Flutter changes direction continuously.
+        float eddy=2.81*time+position.y*57.;
+        float curl=sin(eddy)*.024;
+        s.x+=.02*sin(a)+curl;
+        s.y+=.023*cos(eddy);
+        s.z+=.025*cos(b)+.032*sin(eddy*.68);
         vec3 p=(fract(s-cameraPosition/area)-.5)*area;
         vec3 world=p+cameraPosition;
         vec3 eye=mat3(viewMatrix)*p;
@@ -195,12 +202,13 @@ function snowflakes(scene: T.Scene, renderer: T.WebGLRenderer, m: Models) {
         }
         gl_Position=projectionMatrix*vec4(eye,1.);
         // The velocity includes the derivative of the lateral flutter.
-        vec3 motion=mat3(viewMatrix)*(area*(velocity+vec3(.04*cos(a),0.,-.0205*sin(b))));
+        vec3 motion=mat3(viewMatrix)*(area*(velocity+
+          vec3(.04*cos(a)+.06744*cos(eddy),-.06463*sin(eddy),.06115*cos(.68*eddy)-.0205*sin(b))));
         vec2 flow=(motion.xy-motion.z*eye.xy/eye.z)*vec2(1.,-1.);
         float flake=fract(position.x*137.6+position.z*41.7);
         float blur=1.-smoothstep(.7,3.,d);
-        float diameter=.022+.038*flake*flake+.018*blur+.011*gust;
-        float exposure=length(flow)*(.009+.0025*gust);
+        float diameter=.017+.054*flake*flake+.019*blur+.005*gust;
+        float exposure=length(flow)*(.004+.006*fract(position.y*121.2));
         float scale=diameter+exposure;
         streak=vec3(normalize(flow+vec2(.0001,0.)),.5*exposure/scale);
         gl_PointSize=resolution*clamp(scale*1080./d,1.4,28.);
@@ -398,16 +406,17 @@ export function lighting(s: T.Scene, renderer: T.WebGLRenderer, m: Models) {
       .lerp(colors[1], n)
       .lerp(colors[2], dusk * 0.67)
       .lerp(colors[11], cloud * 0.3)
-    sun.intensity = mix(5.88, 1.86, n) * (1 - cloud * 0.54)
+    sun.intensity = mix(5.88, 1.86, n) * (1 - cloud * 0.54 - intensity * 0.245)
     hemi.color
       .copy(colors[3])
       .lerp(colors[4], n)
       .lerp(colors[12], cloud * 0.39)
     hemi.groundColor.copy(colors[6]).lerp(colors[7], n)
-    hemi.intensity = mix(1.89, 1.19, n) * (1 + 0.18 * cloud)
+    hemi.intensity = mix(1.89, 1.19, n) * (1 + 0.18 * cloud + 0.056 * intensity)
     mist.color
       .copy(colors[8])
       .lerp(colors[10], cloud * 0.83)
+      .lerp(colors[3], intensity * 0.61)
       .lerp(colors[9], n)
     mist.density = storm ? 0.017 + 0.034 * intensity : fog ? 0.028 : snow ? 0.016 : 0.0113
     if (s.fog instanceof T.Fog) {

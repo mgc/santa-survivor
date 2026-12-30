@@ -6,7 +6,7 @@ import type { Models, Model } from './models.ts'
 // in a close fight. Mark the visible parts of the elf in stencil first.
 // A single, subdued frost silhouette remains on genuinely occluded pixels.
 // It never reveals hostiles or other players on the far side of cover.
-export function visibility(m: Models, { root, garments }: ReturnType<typeof elf>) {
+export function visibility(m: Models, { root, garments, coat }: ReturnType<typeof elf>) {
   const marked = (original: T.Material) => {
     const mat = original.clone()
     mat.onBeforeCompile = original.onBeforeCompile
@@ -17,10 +17,9 @@ export function visibility(m: Models, { root, garments }: ReturnType<typeof elf>
     return mat
   }
   const stencils = new Map(
-    [m.painted, m.smooth, m.finished, m.wool, ...garments.map((g) => g.mesh.material)].map((mat) => [
-      mat,
-      marked(mat),
-    ]),
+    [m.painted, m.smooth, m.finished, coat.material, ...garments.map((g) => g.mesh.material)].map(
+      (mat) => [mat, marked(mat)],
+    ),
   )
   const frost = new T.ShaderMaterial({
     vertexShader: `

@@ -1,5 +1,43 @@
 import * as T from 'three'
-import type { Model } from './models.ts'
+import type { Model, Models } from './models.ts'
+
+// Share the cut of the coat, cap and cape across the normal and stencil
+// draws. Local rest coordinates keep the caught powder attached to each
+// embroidered fold until it shakes off. No extra overlay meshes.
+export function winterWool(m: Models) {
+  const wool = m.wool.clone()
+  const frost = new T.Vector2()
+  wool.customProgramCacheKey = () => m.wool.customProgramCacheKey() + '-winter'
+  wool.onBeforeCompile = (s, renderer) => {
+    m.wool.onBeforeCompile(s, renderer)
+    // The portrait studio and Low use plain wool without a paint map
+    // or the matching rest-position varying.
+    if (!s.uniforms.paint) return
+    s.uniforms.frostLine = { value: frost }
+    s.fragmentShader =
+      'uniform vec2 frostLine;\n' +
+      s.fragmentShader.replace(
+        '#include <color_fragment>',
+        `
+        #include <color_fragment>
+        if (frostLine.x + frostLine.y > .012) {
+          vec2 rest = vec2(brush.x+.511*brush.z, brush.y-.64*brush.z);
+          vec3 grain = texture2D(paint,mat2(1.54,-1.15,1.15,1.54)*rest).rgb-.5;
+          float clump = texture2D(paint, rest*.49).g-.5;
+          float loose = dot(grain,vec3(.87,.76,.61))+.61*clump;
+          float hem = 1.-smoothstep(.0,.42,brush.y-.526*frostLine.x);
+          float edge = smoothstep(.01,.27,frostLine.x);
+          float hood = smoothstep(1.58,1.88,brush.y)*frostLine.y;
+          float snow = smoothstep(.052,.339,loose-.045);
+          float flecks = smoothstep(.0,.247,loose+.337*hem-.27);
+          float coverage = .76*edge*hem*flecks+.72*hood*snow;
+          diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.72,.834,1.)*(.94+.69*grain.r),coverage);
+        }
+      `,
+      )
+  }
+  return { wool, frost }
+}
 
 // Follow the same warp as the silhouette without a second set of pose
 // equations. Two short tangents span the local surface. Their cross

@@ -2,7 +2,7 @@ import { cabinElfScale, indoors } from './game/interior.ts'
 import { longbow } from './archery.ts'
 import type { Arrow } from './game/bow.ts'
 import { buildFace, fittedCap, type FaceStyle } from './faces/rig.ts'
-import { cloth } from './cloth.ts'
+import { cloth, winterWool } from './cloth.ts'
 import { trailShadow } from './groundlight.ts'
 import { crownMount } from './crown.ts'
 import { coldBreath } from './frost.ts'
@@ -108,9 +108,10 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
   root.add(athlete)
   athlete.add(torso)
   torso.add(collar)
-  const coat = m.make('Coat' + index, torso, 0, 0, 0, 1, m.wool)
+  const { wool, frost: dusting } = winterWool(m)
+  const coat = m.make('Coat' + index, torso, 0, 0, 0, 1, wool)
   const capName = style === 'original' ? 'Cap' + index : fittedCap(m, index)
-  const cap = cloth(m.make(capName, collar, 0, 0, 0, 1, m.wool), true)
+  const cap = cloth(m.make(capName, collar, 0, 0, 0, 1, wool), true)
   const face =
     style === 'original' ? null : buildFace(collar, cap.mesh, m.smooth, index, style === 'light')
   const skull = face?.head ?? m.make('Head' + index, collar)
@@ -120,7 +121,7 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
   function wear(...args: Parameters<typeof mount>) {
     hat = mount(...args)
   }
-  const cape = cloth(m.make('Cape' + index, torso, 0, 0, 0, 1, m.wool), false)
+  const cape = cloth(m.make('Cape' + index, torso, 0, 0, 0, 1, wool), false)
   let color = index
   let revision = 0
   function dress(p: Elf) {
@@ -174,6 +175,7 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
   root.visible = false
   function reset() {
     wear()
+    dusting.set(0, 0)
     lastSeat = null
     board = undefined
     for (const { shoe } of sides) shoe.visible = false
@@ -191,6 +193,7 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
       return revision
     },
     garments: [cap, cape],
+    coat,
     get hat() {
       return hat
     },
@@ -659,16 +662,38 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
       const gust = cheering
         ? 0.44 + 0.24 * Math.cos(time * 2.47 + index) + spring * 0.39
         : Math.max(run, glide, canter)
+      // The prevailing wind travels down the same axis as the airborne
+      // powder. Let the cape stream across the back as the elf turns.
+      const squall = inside || cheering || portrait ? 0 : smooth(m.breeze.value.y, 0.025, 0.041)
+      const wind =
+        squall *
+        (1 - tuck) *
+        (0.57 + 0.21 * Math.sin(1.21 * time) + 0.18 * Math.sin(3.86 * time + index))
+      const acrossWind = wind * (Math.cos(yaw) + 0.16 * Math.sin(yaw))
+      const tailWind = wind * (-Math.sin(yaw) + 0.16 * Math.cos(yaw))
+      // The leading shoulder gathers snow on a roll. The hem sheds clumps
+      // much faster at a run than when standing in the trench.
+      const caught = !riding && !p.on ? depth * (1 - float) * Math.max(wade, tuck, 0.68 * glide) : 0
+      const shake = Math.max(0, dusting.x - dt * (0.128 + 0.71 * run + 0.37 * Math.abs(turn)))
+      dusting.x = Math.max(shake, mix(dusting.x, caught, ease(dt, 11)))
+      dusting.y = mix(
+        dusting.y,
+        Math.max(squall, 0.81 * tuck * cover),
+        ease(dt, 1.31 + 1.4 * run + 7 * tuck),
+      )
+      if (inside || cheering || portrait) dusting.set(0, 0)
       cap.pose.set(
-        lag * (1 - tuck) + 2.62 * tuck + wobble + 0.67 * snap - 0.58 * impact,
-        gust * (1 - tuck) + 0.5 * kick,
+        lag * (1 - tuck) + 2.62 * tuck + wobble + 0.67 * snap - 0.58 * impact + 0.47 * acrossWind,
+        gust * (1 - tuck) + 0.5 * kick + wind * 0.34,
         time,
         fall + seated + 2.22 * tuck,
       )
       const billow = p.horse === 'front' ? 0.48 : riding ? 0.947 : gust
       cape.pose.set(
-        cheering ? -0.514 + lag : (lag - 0.5 * bank) * (1 - tuck) + 0.78 * snap - 0.68 * deflect,
-        billow * (1 - tuck) + 0.54 * snap + 0.36 * impact,
+        cheering
+          ? -0.514 + lag
+          : (lag - 0.5 * bank) * (1 - tuck) + 0.78 * snap - 0.68 * deflect + 0.84 * acrossWind,
+        billow * (1 - tuck) + 0.54 * snap + 0.36 * impact + 0.38 * wind + 0.26 * tailWind,
         time,
         fall + back + 0.92 * tuck,
       )

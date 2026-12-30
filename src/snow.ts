@@ -119,6 +119,7 @@ export function snow(
   surface.onBeforeCompile = (s) => {
     s.uniforms.snowPack = { value: layer.map }
     s.uniforms.cover = layer.cover
+    s.uniforms.roll = layer.roll
     s.uniforms.prints = { value: tracks }
     s.uniforms.paint = { value: models.paint }
     s.uniforms.daylight = models.daylight
@@ -154,7 +155,7 @@ export function snow(
       float trench(vec2 uv) {
         vec4 p=texture2D(prints,uv);
         float bank=p.g*(1.-p.r)*(1.-smoothstep(.02,.35,p.a));
-        return relief(p)+fresh.x*(.127*max(0.,cover-p.a)*bank-min(cover,p.a));
+        return relief(p)+fresh.x*(.082*max(0.,cover-p.a)*bank-min(cover,p.a));
       }
       uniform sampler2D paint,shade,contactAtlas;
       uniform vec2 snowCenter;
@@ -201,7 +202,7 @@ export function snow(
        totalEmissiveRadiance+=vec3(.041,.00015,.00064)*stain;
        vec2 atlasUV=(p-vec2(72.,108.)-snowCenter)/${2 * moving.half}.+.5;
        float movingShade=texture2D(contactAtlas,atlasUV).r;
-       float contact=(1.-pow(1.-.963*shadeLevel,1.92))*(1.-.9*smoothstep(.11,.73,powder));
+       float contact=(1.-pow(1.-.963*shadeLevel,1.92))*(1.-.9*smoothstep(.028,.336,powder));
        diffuseColor.rgb*=1.-contact*vec3(.968,.919,.791);
        diffuseColor.rgb*=1.-movingShade*vec3(.972,.934,.825);`,
         )
@@ -324,10 +325,14 @@ export function snow(
           for (let i = 0; i <= dense; i++) {
             const x = Math.fround(cx + offset[i])
             const k = column * dense + j * stride + i
-            if (!(i % 2 || j % 2))
-              driftSample((column * dense + i) / 2, (row * dense + j) / 2, paths)
             const { h, red, green, blue, edge } = drifts(x, z, paths)
             const y = onDeck(x, z) ? -0.054 : onBridge(x, z) ? bridge.h - 1.59 : h
+            if (!(i % 2 || j % 2)) {
+              const u = (column * dense + i) / 2,
+                v = (row * dense + j) / 2
+              driftSample(u, v, paths)
+              layer.bed(u, v, y)
+            }
             bottom = Math.min(bottom, y)
             top = Math.max(top, y)
             position.setXYZ(k, x, y, z)
