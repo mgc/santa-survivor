@@ -139,13 +139,26 @@ export function longbow(load: T.Group) {
 export function arrowMount(body: T.Object3D, head?: T.Object3D) {
   function bind(part: T.Object3D) {
     part.updateWorldMatrix(true, false)
-    return { part, inverse: part.matrixWorld.clone().invert() }
+    return { part, inverse: part.matrixWorld.clone().invert(), transform: new T.Matrix4() }
   }
   return { body: bind(body), head: head && bind(head) }
 }
 
 export function arrows(scene: T.Scene, shadows?: Models['shadows']) {
-  const pool: T.Mesh[] = []
+  // Embedded shafts can accumulate for 30 seconds. Grow in batches without
+  // limiting the number of arrows. Keep the bow's non-instanced paint separate.
+  const capacity = 96
+  const material = paint.clone()
+  function batch() {
+    const mesh = new T.InstancedMesh(shaft, material, capacity)
+    mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
+    mesh.count = 0
+    mesh.visible = false
+    scene.add(mesh)
+    return mesh
+  }
+  const batches = [batch()]
+  const updated = new Set<T.Matrix4>()
   const trails = new T.BufferGeometry()
   const ends = new T.BufferAttribute(new Float32Array(6 * 96), 3)
   trails.setAttribute('position', ends)
@@ -160,15 +173,17 @@ export function arrows(scene: T.Scene, shadows?: Models['shadows']) {
   )
   streaks.frustumCulled = false
   scene.add(streaks)
-  const position = new T.Vector3(),
-    direction = new T.Vector3(),
-    transform = new T.Matrix4()
+  const pose = new T.Object3D()
+  const position = pose.position
+  const direction = new T.Vector3()
   return (
     s: World,
     now: number,
     actors: Map<number, ReturnType<typeof arrowMount>>,
     birds: { root: T.Object3D; inverse: T.Quaternion }[],
   ) => {
+    updated.clear()
+    for (const mesh of batches) mesh.count = 0
     let count = 0,
       vertices = 0
     for (const a of Object.values(s.arrows)) {
@@ -181,9 +196,13 @@ export function arrows(scene: T.Scene, shadows?: Models['shadows']) {
       if (hit?.enemy !== undefined) {
         const mount = actors.get(hit.enemy)
         if (!mount) continue
-        const { part, inverse } = (hit.head && mount.head) || mount.body
-        part.updateWorldMatrix(true, false)
-        transform.multiplyMatrices(part.matrixWorld, inverse)
+        const { part, inverse, transform } = (hit.head && mount.head) || mount.body
+        // All shafts in a given body or head follow the same pose this frame.
+        if (!updated.has(transform)) {
+          part.updateWorldMatrix(true, false)
+          transform.multiplyMatrices(part.matrixWorld, inverse)
+          updated.add(transform)
+        }
         position.applyAxisAngle(up, hit.yaw!).applyMatrix4(transform)
         direction.applyAxisAngle(up, hit.yaw!).transformDirection(transform)
       } else if (hit?.crow !== undefined) {
@@ -206,13 +225,6 @@ export function arrows(scene: T.Scene, shadows?: Models['shadows']) {
           a.yaw,
         )
       }
-      if (!pool[count]) {
-        const mesh = new T.Mesh(shaft, paint)
-        pool.push(mesh)
-        scene.add(mesh)
-      }
-      const mesh = pool[count++]
-      mesh.visible = true
       if (hit) {
         position.addScaledVector(direction, 0.095 + a.power * 0.095)
         const age = now - hit.at
@@ -225,13 +237,23 @@ export function arrows(scene: T.Scene, shadows?: Models['shadows']) {
         ends.setXYZ(vertices++, at.x, at.y, at.z)
         ends.setXYZ(vertices++, tail.x, tail.y, tail.z)
       }
-      mesh.position.copy(position)
-      mesh.quaternion.setFromUnitVectors(back, direction.negate())
-      mesh.scale.setScalar(hit ? Math.min(1, (embedTime - now + hit.at) / 350) : 1)
+      pose.quaternion.setFromUnitVectors(back, direction.negate())
+      pose.scale.setScalar(hit ? Math.min(1, (embedTime - now + hit.at) / 350) : 1)
+      pose.updateMatrix()
+      const i = Math.floor(count++ / capacity)
+      const mesh = (batches[i] ??= batch())
+      mesh.setMatrixAt(mesh.count++, pose.matrix)
     }
     streaks.visible = vertices > 0
     trails.setDrawRange(0, vertices)
     if (vertices) ends.needsUpdate = true
-    for (let i = count; i < pool.length; i++) pool[i].visible = false
+    for (const mesh of batches) {
+      mesh.visible = mesh.count > 0
+      if (!mesh.visible) continue
+      mesh.instanceMatrix.clearUpdateRanges()
+      mesh.instanceMatrix.addUpdateRange(0, mesh.count * 16)
+      mesh.instanceMatrix.needsUpdate = true
+      mesh.computeBoundingSphere()
+    }
   }
 }

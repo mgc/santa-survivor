@@ -4,6 +4,7 @@ import test from 'node:test'
 import * as T from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
+import { traces } from '../src/traces.ts'
 import { visibility } from '../src/visibility.ts'
 import { queue, finishJobs, takeToy, emergenceMs } from '../src/game/machine.ts'
 import { newElf, names } from '../src/game/player.ts'
@@ -674,6 +675,47 @@ test('Boot landings stamp snow before and after stepping over a log', () => {
   assert.equal(prints.length, 2)
   walk(2)
   assert.deepEqual(prints, [1, -1, -1, 1])
+})
+
+test('hidden tow ropes wait for the first camera that needs their latest shape', () => {
+  const body = new T.Group()
+  const sled = new T.Group()
+  const hitch = traces(body, m)
+  const harness = body.getObjectByName('Sled harness')!
+  const ropes = harness.children.filter(
+    (o): o is T.Mesh => o instanceof T.Mesh && o.geometry.type === 'BufferGeometry',
+  )
+  assert.equal(ropes.length, 2)
+  const eye = new T.PerspectiveCamera(60, 1.6, 0.1, 30)
+  eye.position.set(0, 2, 8)
+  eye.lookAt(0, 0, 0)
+  eye.updateMatrixWorld()
+  const view = new T.Frustum().setFromProjectionMatrix(
+    new T.Matrix4().multiplyMatrices(eye.projectionMatrix, eye.matrixWorldInverse),
+  )
+  let version = 0
+  const vertex = new V()
+  for (const [frame, x] of [70, 0, -70, -70, 0].entries()) {
+    const visible = x === 0
+    body.position.x = x
+    sled.position.set(x + frame * 0.32, 0.3, 3.4)
+    sled.rotation.y = 0.24 * frame
+    hitch(sled, 1200 + frame * 40, 12)
+    body.updateMatrixWorld()
+    if (visible) version++
+    for (const rope of ropes) {
+      const pos = rope.geometry.attributes.position as T.BufferAttribute
+      assert.equal(rope.intersectsFrustum(view), visible)
+      assert.equal(rope.intersectsFrustum(view), visible)
+      assert.equal(pos.version, version)
+      if (!visible) continue
+      const bounds = rope.geometry.boundingSphere!
+      for (let i = 0; i < pos.count; i++)
+        assert(bounds.containsPoint(vertex.fromBufferAttribute(pos, i)))
+    }
+  }
+  hitch(undefined, 1500, 0)
+  assert.equal(harness.visible, false)
 })
 
 test('a downhill pusher plants both boots without footsteps, then walks again on the flat', () => {

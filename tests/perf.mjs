@@ -5,6 +5,7 @@ import {
   assert,
   agree,
   go,
+  key,
   gpu,
   keys,
   look,
@@ -157,6 +158,9 @@ export async function measure(d, report, room) {
     }
     march()
     timer = setInterval(march, 68)
+    // Looking in Red's window can take pointer lock from Blue, clearing
+    // held movement keys after the driver has pressed them.
+    await key(b, 'Escape')
     await Promise.all([look(a, -0.09), go(b, -0.4, 10)])
     await look(b, 0)
     await a.page.bringToFront()

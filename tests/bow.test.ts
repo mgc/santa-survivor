@@ -335,16 +335,61 @@ test('an embedded shaft follows the head when a bear moves, turns and rears', ()
   body.position.set(foe.x, 0, foe.z)
   body.rotation.y = -foe.yaw
   show(t.s, t.s.now, mounts, [])
-  const shaft = scene.children.find((o) => o instanceof T.Mesh)!
-  const local = head.worldToLocal(shaft.position.clone())
+  const shafts = scene.children.find((o) => o instanceof T.InstancedMesh)!
+  function tip() {
+    assert.equal(shafts.count, 1)
+    const matrix = new T.Matrix4()
+    shafts.getMatrixAt(0, matrix)
+    return new T.Vector3().setFromMatrixPosition(matrix)
+  }
+  const local = head.worldToLocal(tip())
   body.rotation.y += 1.8
   head.rotation.x = 0.6
   head.position.y += 0.18
   body.position.add(new T.Vector3(4, 2, -1))
   show(t.s, t.s.now + 500, mounts, [])
-  assert(head.localToWorld(local).distanceTo(shaft.position) < 1e-6)
+  assert(head.localToWorld(local).distanceTo(tip()) < 1e-6)
   show(t.s, t.s.now + embedTime, mounts, [])
-  assert.equal(shaft.visible, false)
+  assert.equal(shafts.visible, false)
+})
+
+test('a volley grows beyond one batch and reuses it after the shafts fade', () => {
+  const { s, a } = yard()
+  const scene = new T.Scene()
+  const show = arrows(scene)
+  const first = launch(s, a, s.now)
+  const groups = () => scene.children.filter((o) => o instanceof T.InstancedMesh)
+  const capacity = groups()[0].instanceMatrix.count
+  const count = capacity + 3
+  for (let i = 1; i <= count; i++) {
+    s.arrows[i] = {
+      ...first,
+      id: i,
+      impact: { x: i * 0.1, y: 3, z: 0, at: s.now, angle: 0 },
+    }
+  }
+  const matrix = new T.Matrix4()
+  show(s, s.now + embedTime - 175, new Map(), [])
+  const [full, spare] = groups()
+  assert.deepEqual(
+    groups().map((v) => v.count),
+    [capacity, 3],
+  )
+  spare.getMatrixAt(2, matrix)
+  const last = new T.Vector3().setFromMatrixPosition(matrix)
+  assert(Math.abs(last.x - 0.1 * count) < 1e-6)
+  assert(Math.abs(new T.Vector3().setFromMatrixScale(matrix).z - 0.5) < 1e-6)
+  assert(spare.boundingSphere!.containsPoint(last))
+  // Expire every shaft except one new flying arrow far from the previous batch.
+  const fresh = { ...first, at: s.now + embedTime, from: { x: -40, y: 3, z: 1 } }
+  s.arrows[1] = fresh
+  show(s, fresh.at, new Map(), [])
+  assert.equal(full.count, 1)
+  assert.equal(spare.visible, false)
+  assert.equal(spare.count, 0)
+  assert(full.boundingSphere!.containsPoint(new T.Vector3(-40, 3, 1)))
+  assert(!full.boundingSphere!.containsPoint(last))
+  assert.equal(groups()[0], full)
 })
 
 test('walls block arrows at point blank and shots can clear a low barricade', () => {

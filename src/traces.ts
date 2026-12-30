@@ -4,6 +4,7 @@ import type { Models } from './models.ts'
 const V = T.Vector3
 const steps = 64
 const sides = 9
+const bindingRadius = 0.052
 const tau = Math.PI * 2
 
 // The three strands share one tube. Twist the ridges and their shading
@@ -19,7 +20,7 @@ function rope(models: Models) {
     for (let j = 0; j < sides; j++) {
       const theta = (j * tau) / sides
       const twist = Math.cos(theta * 3 - i * 1.33)
-      const radius = end < 5 ? 0.052 : 0.039 + twist * 0.005
+      const radius = end < 5 ? bindingRadius : 0.039 + twist * 0.005
       ring.push({ x: radius * Math.cos(theta), y: radius * Math.sin(theta) })
       const paint = end === 1 || end === 4 ? 0xffc65c : end < 5 ? 0x8b2d1e : 0xf0be76
       const color = new T.Color(paint).multiplyScalar(end < 5 ? 1 : 0.76 + 0.24 * twist)
@@ -34,7 +35,6 @@ function rope(models: Models) {
   geo.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
   geo.setIndex(index)
   const mesh = new T.Mesh(geo, models.painted)
-  mesh.frustumCulled = false
   mesh.receiveShadow = true
   const path = new T.CubicBezierCurve3()
   const points = Array.from({ length: steps + 1 }, () => new V())
@@ -63,7 +63,27 @@ function rope(models: Models) {
     pos.needsUpdate = true
     geo.computeVertexNormals()
   }
-  return { mesh, path, bend }
+  // The curve lies inside the sphere of its four control points. Allow
+  // for the thickest binding too. Even a parked horse breathes, so defer
+  // the vertex work until a camera needs this pose, before buffer upload.
+  const controls = [path.v0, path.v1, path.v2, path.v3]
+  const bounds = new T.Sphere()
+  geo.boundingSphere = bounds
+  let dirty = false
+  mesh.intersectsFrustum = (frustum) => {
+    if (!frustum.intersectsObject(mesh)) return false
+    if (dirty) {
+      bend()
+      dirty = false
+    }
+    return true
+  }
+  function prepare() {
+    bounds.setFromPoints(controls)
+    bounds.radius += bindingRadius
+    dirty = true
+  }
+  return { mesh, path, prepare }
 }
 
 // Work in the animated saddle's frame. The front rail follows the sled's
@@ -87,7 +107,7 @@ export function traces(body: T.Group, models: Models) {
   return (sled: T.Group | undefined, now: number, speed: number) => {
     group.visible = !!sled
     if (!sled) return
-    for (const { path, rail, side, bend } of pair) {
+    for (const { path, rail, side, prepare } of pair) {
       const { v0: start, v1: hip, v2: low, v3: end } = path
       end.set(side * 0.55, 0.62, -1.045)
       body.worldToLocal(sled.localToWorld(end))
@@ -102,7 +122,7 @@ export function traces(body: T.Group, models: Models) {
       low.lerpVectors(start, end, 0.75)
       low.x += side * 0.055
       low.y -= sag
-      bend()
+      prepare()
     }
   }
 }
