@@ -34,6 +34,7 @@ const labels = {
   secondPair: ['Day 2 · pair bonus'],
   secondTeam: ['Day 2 · larger crew bonus'],
   lockedExtra: ['Extra per locked family'],
+  orderVariation: ['Day 4 onward · ± toys'],
   marginSeconds: ['Safety margin', 's'],
   reserveSeconds: ['Per future day', 's'],
   reserveCap: ['Reserve cap', 's'],
@@ -53,7 +54,8 @@ const labels = {
   crewPerWolf: ['Elves per wolf'],
   earlyBear: ['Days 1–3', '%'],
   lateBear: ['Day 4 onward', '%'],
-  crowChance: ['Crow chance', '%'],
+  crowChance: ['Timber Run', '%'],
+  benchCrowChance: ['Workbench', '%'],
   santaSolo: ['Solo health', 'HP'],
   santaPair: ['Pair health', 'HP'],
   santaPerElf: ['Per extra elf', 'HP'],
@@ -83,8 +85,8 @@ const groups = {
     ],
     [
       'Extra deliveries',
-      ['secondPair', 'secondTeam', 'lockedExtra'],
-      'From day 3, each locked toy family adds extra basics.',
+      ['secondPair', 'secondTeam', 'lockedExtra', 'orderVariation'],
+      'From day 3, each locked toy family adds extra basics. From day 4, the target can go up or down by the selected number of toys.',
     ],
     [
       'Planner time budget',
@@ -125,7 +127,11 @@ const groups = {
       ['earlyBear', 'lateBear'],
       'Chance of a bear instead of a wolf at the northern trail.',
     ],
-    ['Ridge flock', ['crowChance'], 'Crows can appear between the first and last shifts.'],
+    [
+      'Crow chance',
+      ['crowChance', 'benchCrowChance'],
+      'The ridge flock can appear between the first and last shifts. Workbench raids start on day 4 in Quick Game or day 9 in 12 Days.',
+    ],
   ],
   santa: [
     [

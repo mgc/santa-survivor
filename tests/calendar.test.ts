@@ -230,7 +230,7 @@ test('12 Days requires robots from day six and consoles from day nine even witho
         assert(due.car + due.train + due.bird > 0)
         assert(orders.every((o) => o.day === day && !o.done))
         const total = Object.values(due).reduce((a, b) => a + b)
-        assert(total <= orderGoal(day, crew, false, false, difficulty, 12))
+        assert(total <= orderGoal(day, crew, false, false, difficulty, 12, undefined, 1))
       }
       assert.deepEqual(s.owned, ['basic', 'wooden', 'axe'])
       assert.equal(s.stock.ore + s.stock.wisp, 0)
@@ -335,7 +335,7 @@ test('required toys use existing slots, including with zero shares and tiny cust
     assert.equal(due.console, Number(day >= 9))
     assert.equal(
       Object.values(due).reduce((a, b) => a + b),
-      rules[`target${day}`],
+      rules[`target${day}`] - 1,
     )
   }
   const tiny = { ...rules, target12: 1 }

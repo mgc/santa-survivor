@@ -863,6 +863,7 @@ export class Projection {
       runId: w.runId,
       startCrew: w.startCrew,
       stormTiming: w.stormTiming,
+      benchRaid: w.benchRaid ?? false,
       lastStormDay: w.lastStormDay,
       stormAtDefeat: w.stormAtDefeat,
       restartRound: w.restartRound,

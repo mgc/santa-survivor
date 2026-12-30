@@ -3,6 +3,7 @@ import { keyName, layout } from './keys.ts'
 import type { Elf, Action } from '../game/player.ts'
 import { type World, type Order, online } from '../game/world.ts'
 import { attackSpec, coalImpact, lungeReach } from '../game/combat.ts'
+import { benchCrowId } from '../game/crow-flight.ts'
 import { inBlast } from '../game/damage.ts'
 import { dist } from '../game/geometry.ts'
 import { timber } from '../game/terrain.ts'
@@ -125,12 +126,14 @@ export function threat(s: World, p: Elf) {
   }
   // A non-directional flock alarm also works with sound muted. Leave the
   // location and exact timing of the next pass to the birds' movement.
-  if (
-    !text &&
-    s.crows.some((c) => c.mode !== 'perch' && c.mode !== 'return') &&
-    dist(p, timber) < 15
-  )
-    return 'Angry crows'
+  if (!text) {
+    for (const c of s.crows) {
+      if (c.mode === 'perch' || c.mode === 'return') continue
+      if (c.id === benchCrowId) {
+        if (c.orbit && dist(p, c.orbit) < 8) return 'Crow at the Workbench!'
+      } else if (dist(p, c.orbit ?? timber) < 15) return 'Angry crows'
+    }
+  }
   return text
 }
 

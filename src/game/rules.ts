@@ -13,7 +13,7 @@ export const tune = {
   handJamHeal: 0.5,
   fountainReset: 60_000,
   fountainRadius: 0.86,
-  crashDamage: 0.35, // fraction of full health lost in a crash
+  crashDamage: 0.35, // fraction of full health lost on skis or on Easy
   crashSpeed: 13, // hard stops on skis or a sled
   fullSpeed: 0.93, // fraction of each ride's top speed needed to run someone down
   strongCapacity: 8,

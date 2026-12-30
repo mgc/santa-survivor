@@ -381,7 +381,12 @@ function move(s: World, h: Horse, impacts?: Impacts) {
     impacts?.sweep(s, offset(m, 0, 0.78), offset(next, 0, 0.78), radius, h.riders, true, false)
   m.x = next.x
   m.z = next.z
-  if (fast && (rammedBarrel || impact > crashSpeed)) return crash(s, h, rammedBarrel)
+  if (fast && (rammedBarrel || impact > crashSpeed)) {
+    // The runners finish this tick's tow before we eject their passengers.
+    const sled = hitchedSled(s)
+    if (s.difficulty !== 'easy' && sled?.riders.length) impacts?.crashes.push(sled)
+    return crash(s, h, rammedBarrel)
+  }
   const ratio = Math.min(1, speed / (Math.hypot(vx, vz) || 1))
   m.vx = vx * ratio
   m.vz = vz * ratio

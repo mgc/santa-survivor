@@ -88,6 +88,7 @@ import {
   fire,
   flash,
   hurt,
+  hurtRider,
   settleIcicle,
   walkUnderIce,
   readyAt,
@@ -96,7 +97,7 @@ import {
   isToolWeapon,
   shotTargets,
 } from './damage.ts'
-import { offer, stockYard } from './planner.ts'
+import { offer, orderChange, orderRolls, stockYard } from './planner.ts'
 import { settle, wispMissing } from './orders.ts'
 import { register, SledRides } from './stats.ts'
 import { canRestart, live, ended, newWorld, online, type Phase, type World } from './world.ts'
@@ -151,6 +152,7 @@ export class Shift {
   s: World = newWorld()
   pads = new Map<string, Pad>()
   private seed: number
+  private orderRoll: () => number
   private frozenAt = 0
   private battle = new Battle()
   private arrowTimes = new Map<number, number>()
@@ -162,6 +164,7 @@ export class Shift {
 
   constructor(seed = Math.floor(Math.random() * 4294967296)) {
     this.seed = seed >>> 0
+    this.orderRoll = orderRolls(this.seed)
     this.flock = new Flock(this.seed)
     stockYard(this.s, 2)
   }
@@ -385,7 +388,8 @@ export class Shift {
     this.stand()
     recover(s)
     start(s)
-    s.orders.push(...offer(s, this.random))
+    const change = orderChange(s.day, rules, this.orderRoll)
+    s.orders.push(...offer(s, this.random, s.dayCrew, change))
   }
   private dusk() {
     const s = this.s
@@ -425,6 +429,7 @@ export class Shift {
     for (const p of Object.values(s.players)) release(s, p)
     s.enemies = []
     s.crows = []
+    s.benchRaid = false
     settle(s)
     s.parked = []
     // Fuses kept burning while the workshop was closed. Only mill and
@@ -997,8 +1002,7 @@ export class Shift {
         const thrown = moveHorse(s, this.pads, this.hoofprints, impacts)
         if (thrown) {
           // Both riders and their cargo must be clear before a knockout releases gear.
-          const damage = tune.maxHealth * tune.crashDamage
-          for (const id of thrown) hurt(s, s.players[id], damage, s.horse.motion, false)
+          for (const id of thrown) hurtRider(s, s.players[id], s.horse.motion, 'horse')
         }
       } else seatHorse(s)
     }

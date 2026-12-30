@@ -1,3 +1,4 @@
+import { splitMix } from '../random.ts'
 import {
   canRequireExtraWood,
   duskDuration,
@@ -83,7 +84,7 @@ const saplings = [...smallTrees.values()]
   .sort((a, b) => a.m - b.m)
 const openingExtras = ['train', 'bird'] as const
 
-function baseGoal(day: number, crew: number, rules: Rules) {
+function baseGoal(day: number, crew: number, rules: Rules, change = 0) {
   const { goalPercent, minExtraToys, crewExponent, pairCap, trioCap } = rules
   const limit = rules[`limit${day}`]
   const base = Math.min(
@@ -92,8 +93,10 @@ function baseGoal(day: number, crew: number, rules: Rules) {
   )
   const goal = base + Math.max(minExtraToys, Math.ceil((base * goalPercent) / 100))
   // Once starter piles expire, smaller crews spend most of a shift hauling.
-  const cap = crew <= 2 ? pairCap : crew === 3 ? trioCap : 0
-  return day > 1 && cap ? Math.min(goal, cap) : goal
+  const cap = (crew <= 2 ? pairCap : crew === 3 ? trioCap : 0) || Infinity
+  if (day === 1) return goal
+  const target = Math.min(goal, cap)
+  return day <= 3 ? target : Math.max(1, Math.min(cap, target + change))
 }
 export function openingSize(
   crew: number,
@@ -109,13 +112,25 @@ export function goalSize(
   difficulty: Difficulty = 'easy',
   days: CampaignDays = 5,
   rules: Rules = builtIn[preset(difficulty, days)],
+  change = 0,
 ) {
   if (day === 1) return openingSize(crew, difficulty, days, rules)
-  const count = baseGoal(day, crew, rules)
+  const count = baseGoal(day, crew, rules, change)
   // Add the same number across difficulties, after rounding the base goal.
   if (day === 2 && crew >= 2) return count + (crew === 2 ? rules.secondPair : rules.secondTeam)
   return Math.max(count, requiredToys(day, days).length)
 }
+// Draw quantity separately so the toy mix, weather and wildlife keep their rolls.
+export function orderRolls(seed: number) {
+  return splitMix(seed ^ 0x243f6a88)
+}
+
+export function orderChange(day: number, rules: Rules, roll: () => number) {
+  if (day <= 3) return 0
+  const n = rules.orderVariation
+  return Math.floor(roll() * (2 * n + 1)) - n
+}
+
 // The public target can be shown before a vote, without revealing rolls.
 // Unlocking either family saves basic deliveries on every remaining morning.
 // Optional slots still have to fit alongside debt and the required toys.
@@ -127,9 +142,10 @@ export function orderGoal(
   difficulty: Difficulty = 'easy',
   days: CampaignDays = 5,
   rules: Rules = builtIn[preset(difficulty, days)],
+  change = 0,
 ) {
   const missing = day < 3 ? 0 : Number(!mechanical) + Number(!electronic)
-  const count = goalSize(day, crew, difficulty, days, rules)
+  const count = goalSize(day, crew, difficulty, days, rules, change)
   return count + missing * rules.lockedExtra
 }
 export function stockYard(s: World, crew: number) {
@@ -483,7 +499,12 @@ function woodAllowance(s: World, crew: number) {
   return owed + (remaining === 1 ? available : logs * Math.ceil(available / (logs * remaining)))
 }
 
-export function offer(s: World, roll: () => number, crew = online(s).length): Order[] {
+export function offer(
+  s: World,
+  roll: () => number,
+  crew = online(s).length,
+  change = orderChange(s.day, rulesFor(s), roll),
+): Order[] {
   const { day, owned } = s
   const rules = rulesFor(s)
   const count = baseGoal(day, crew, rules)
@@ -518,7 +539,7 @@ export function offer(s: World, roll: () => number, crew = online(s).length): Or
     wishlist.push(logging && roll() < rules.varietyChance / 100 ? second : easy)
   // Keep the original advanced mix and number of random draws. Extra
   // basics never inflate the wisp trip or reroll weather and wildlife.
-  let requested = orderGoal(day, crew, mechanical, high, s.difficulty, s.days, rules)
+  let requested = orderGoal(day, crew, mechanical, high, s.difficulty, s.days, rules, change)
   // Repeat the opening car/train mix without advancing the weather and wildlife rolls.
   if (day === 2) wishlist.push(...wishlist.slice(0, requested - count))
   if (day >= 3 && !logging && requested > count)

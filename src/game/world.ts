@@ -335,6 +335,7 @@ export type World = {
   crowns: Record<string, Crown>
   corpses: (Corpse | FallenCrow)[]
   crows: Crow[]
+  benchRaid: boolean
   defenses: Defense[]
   barrels: Barrel[]
   arrows: Record<number, Arrow>
@@ -399,6 +400,7 @@ export function newWorld(
     crowns: {},
     corpses: [],
     crows: [],
+    benchRaid: false,
     defenses: [],
     barrels: [],
     arrows: {},

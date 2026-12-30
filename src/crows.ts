@@ -2,6 +2,7 @@ import * as T from 'three'
 import { cutHeight, timberPose } from './game/timber.ts'
 import { indoors } from './game/interior.ts'
 import {
+  benchCrowId,
   crowHome,
   crowPosition,
   crowPose,
@@ -53,7 +54,7 @@ function wingbeat(c: Crow, now: number) {
   if (c.mode === 'rise') {
     beat = c.start + 100
     weight = 1 - smooth(now - c.start, 220, 855)
-  } else if (c.mode === 'dive' && c.hitAt !== undefined) {
+  } else if (c.hitAt !== undefined) {
     beat = c.hitAt + 80
     weight = smooth(now - c.hitAt, -810, -407) * (1 - smooth(now - c.hitAt, 225, 821))
   }
@@ -77,7 +78,7 @@ function downdraft(scene: T.Scene) {
   scene.add(mist)
   return (s: World, c?: Crow, at = 0) => {
     mist.visible = false
-    if (c?.mode !== 'dive' || c.hitAt === undefined) return
+    if (c?.hitAt === undefined) return
     const f = (at - c.hitAt - 42) / 423
     if (f <= 0 || f >= 1) return
     const q = crowPose(c, c.hitAt, s)
@@ -138,7 +139,7 @@ function bird(scene: T.Scene, m: Models, paint: T.Material) {
       const flying =
         c.mode === 'rise'
           ? smooth(elapsed, 0, 148)
-          : c.mode === 'return'
+          : c.mode === 'return' && c.id !== benchCrowId
             ? smooth(c.end - now, 0, 307)
             : p.airborne
               ? 1
@@ -148,7 +149,7 @@ function bird(scene: T.Scene, m: Models, paint: T.Material) {
       const fold = 1 - air
       const beat = wingbeat(c, now)
       const close = 1 - smooth(dist(p, crowHome(c)), 0.14, 0.88)
-      const strike = c.mode === 'dive' && c.hitAt !== undefined ? now - c.hitAt : -2000
+      const strike = c.hitAt === undefined ? -2000 : now - c.hitAt
       const swoop = smooth(strike, -1160, -820) * (1 - smooth(strike, 64, 411))
       const glide = smooth(strike, -826, -501) * (1 - smooth(strike, -194, 16)) * relax
       // Draw in the wing tips when the bird stops tracking the runner.
@@ -256,6 +257,8 @@ export function crows(scene: T.Scene, m: Models) {
   const axis = new T.Vector3(),
     rotation = new T.Quaternion()
   const flock = crowRoosts.map(() => bird(scene, m, paint))
+  // Only build the visitor's rig if it or its fallen body comes into view.
+  const model = (id: number) => (flock[id] ??= bird(scene, m, paint))
   const mist = downdraft(scene)
   return (s: World, now: number, me: Vec, cinema = false, parent: T.Object3D = scene) => {
     if (!indoors(me)) for (const update of perches) update(s, now)
@@ -264,15 +267,16 @@ export function crows(scene: T.Scene, m: Models) {
     if (cinema) return flock
     for (const body of s.corpses)
       if (body.kind === 'crow' && dist(me, body) < 62) {
-        const b = flock[body.id]
+        const b = model(body.id)
         if (b.root.parent !== parent) parent.add(b.root)
         b.pose(s, body.flight, now, body)
       }
     for (const c of s.crows) {
       if (dist(me, crowPosition(c, now)) > 62) continue
-      if (flock[c.id].root.parent !== parent) parent.add(flock[c.id].root)
-      flock[c.id].pose(s, c, now)
-      if (c.mode === 'dive') mist(s, c, now)
+      const b = model(c.id)
+      if (b.root.parent !== parent) parent.add(b.root)
+      b.pose(s, c, now)
+      if (c.hitAt !== undefined) mist(s, c, now)
     }
     return flock
   }

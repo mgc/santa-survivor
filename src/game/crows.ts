@@ -1,4 +1,6 @@
+import { splitMix } from '../random.ts'
 import {
+  benchCrowId,
   climbMs,
   crowDiveMs,
   crowHome,
@@ -13,9 +15,11 @@ import { flash, hurt } from './damage.ts'
 import { rulesFor } from './tuning.ts'
 import { enemyDamage } from './difficulty.ts'
 import { dist, type Vec } from './geometry.ts'
-import { clear, free } from './movement.ts'
+import { clear, free, near } from './movement.ts'
 import { hearsRecorder, recorderLure, type Elf } from './player.ts'
+import { tune } from './rules.ts'
 import { timber } from './terrain.ts'
+import { bench } from './yard.ts'
 import { online, type Crow, type World } from './world.ts'
 
 export { crowDiveMs, crowPose, crowRoosts } from './crow-flight.ts'
@@ -104,8 +108,51 @@ function peck(s: World, c: Crow, nearby: Elf[]) {
   }
 }
 
+// One visitor makes a single pass. Its target, commitment and departure
+// travel with the leg so a new coordinator can't restart the attack.
+function workbench(s: World, crew: Elf[], speed: number, bird?: Crow): Crow | undefined {
+  const now = s.now
+  if (!bird) {
+    if (!s.benchRaid || s.phase !== 'working') return
+    const target = crew.find(
+      (p) => p.hp && !p.on && !p.horse && !p.sled && near(p, bench, tune.reach.bench, 'bench', s),
+    )
+    if (!target) return
+    s.benchRaid = false
+    const leg: Crow = {
+      id: benchCrowId,
+      mode: 'circle',
+      start: now,
+      epoch: now,
+      hitAt: now + 3000 / speed,
+      end: now + 6000 / speed,
+      speed,
+      orbit: { ...bench, player: target.id },
+      aim: { x: target.x, z: target.z },
+    }
+    return openFlight(leg, s) ? leg : undefined
+  }
+  if (now >= bird.end) return
+  if (bird.mode === 'return') return bird
+  const hit = bird.hitAt!
+  if (now >= hit) {
+    if (now - hit < 180) peck(s, bird, crew)
+    return { ...bird, mode: 'return', start: hit }
+  }
+  if (bird.mode === 'circle' && now >= hit - crowDiveMs / bird.speed!) {
+    flash(s, 'caw', crowPosition(bird, now), undefined, { crowId: bird.id })
+    bird = { ...bird, mode: 'dive', start: now }
+  }
+  if (!bird.lockedAt && now >= hit - commitMs && hit - now > 280) {
+    const runner = crew.find((p) => p.id === bird.orbit!.player && p.hp && dist(p, bench) < 4)
+    return (runner && commit(bird, runner, s)) || { ...bird, lockedAt: now }
+  }
+  return bird
+}
+
 export class Flock {
-  private seed: number
+  private ridgeRoll: () => number
+  private benchRoll: () => number
   private wakeAt = 0
   private lastSeen = 0
   private nextDive = 0
@@ -115,37 +162,50 @@ export class Flock {
   private pass = 0
 
   constructor(seed: number) {
-    this.seed = seed >>> 0
+    this.ridgeRoll = splitMix(seed)
+    this.benchRoll = splitMix(seed ^ 0x85a308d3)
   }
 
   dawn(day: number, s?: World): Crow[] {
     this.wakeAt = this.lastSeen = this.nextDive = this.lastPeck = this.bird = this.pass = 0
     this.tracking = ''
+    if (s)
+      s.benchRaid =
+        !s.drill &&
+        day >= (s.days === 5 ? 4 : 9) &&
+        day <= s.days &&
+        this.benchRoll() < rulesFor(s).benchCrowChance / 100
     if (day < 2 || day >= (s?.days ?? 5)) return []
-    // Independent SplitMix32 stream. Advance exactly once per eligible
-    // morning, even if no elf ever visits the ridge. No order or dusk rolls.
-    this.seed = (this.seed + 0x9e3779b9) >>> 0
-    let n = this.seed
-    n = Math.imul(n ^ (n >>> 16), 0x21f0aaad)
-    n = Math.imul(n ^ (n >>> 15), 0x735a2d97)
-    const roll = ((n ^ (n >>> 15)) >>> 0) / 0x100000000
     // Keep existing flock days and leave the bottom 20% of rolls quiet.
-    return roll >= (100 - (s ? rulesFor(s).crowChance : 80)) / 100
+    return this.ridgeRoll() >= (100 - (s ? rulesFor(s).crowChance : 80)) / 100
       ? crowRoosts.map((_, i) => home(i, s))
       : []
   }
 
   update(s: World) {
     if (
-      !s.crows.length ||
+      (!s.crows.length && !s.benchRaid) ||
       (s.phase !== 'clearing' && (s.phase !== 'working' || s.now >= s.deadline))
     )
       return
-    const now = s.now
     // Accelerate the entire flight path, including the orbit, while keeping
     // the last committed 460 ms of each dive available for a dodge.
     const speed = 1 + rulesFor(s).speedPercent / 100
     const crew = online(s)
+    // Only the three ridge birds share a dive rotation and a recorder lure.
+    // The independent visitor always occupies the last slot while in flight.
+    const birds = s.crows
+    const last = birds.at(-1)
+    const visitor = last?.id === benchCrowId ? last : undefined
+    const next = workbench(s, crew, speed, visitor)
+    const ridge = visitor ? birds.slice(0, -1) : birds
+    s.crows = ridge
+    if (ridge.length) this.fly(s, crew, speed)
+    if (next) s.crows = next === visitor && s.crows === ridge ? birds : [...s.crows, next]
+  }
+
+  private fly(s: World, crew: Elf[], speed: number) {
+    const now = s.now
     const player = recorderLure(crew, now)
     // The flock takes off together as soon as one bird hears the instrument.
     const musician =

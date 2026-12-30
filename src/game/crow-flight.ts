@@ -4,7 +4,7 @@ import { doorstep, entry, indoors } from './interior.ts'
 import { tune } from './rules.ts'
 import { elfSupport, snowCover, snowDepth } from './snowpack.ts'
 import { elevation } from './terrain.ts'
-import { forest } from './yard.ts'
+import { bench, forest } from './yard.ts'
 import { cutHeight } from './timber.ts'
 import type { Crow, FallenCrow, World } from './world.ts'
 
@@ -14,6 +14,11 @@ export const crowRoosts = [
   { x: 13.4, z: -84.69, y: 4.32, yaw: -2.93 },
   { x: 20.53, z: -83.65, y: 3.71, yaw: -2.44 },
 ] as const
+// The visiting crow has its own slot, even when all three ridge birds are alive.
+export const benchCrowId = crowRoosts.length
+export const crowSlots = benchCrowId + 1
+const lane = bench.x - 1.65
+const approach = { x: lane - 8, z: 30, y: 9, yaw: 0 }
 // Each painted roost starts inside one of these three spruces (grove.py).
 export const roostTrees = [forest[123], forest[195], forest[47]]
 const stumps = roostTrees.map(({ x, z }, i) => ({
@@ -28,6 +33,7 @@ export function roostCut(s: World, i: number, now = s.now) {
   return s.patches[id] === 0 || (!!fall && (fall.settled || now >= fall.at))
 }
 export function crowHome(c: Crow) {
+  if (c.id === benchCrowId) return approach
   return c.stump ? stumps[c.id] : crowRoosts[c.id]
 }
 export const crowDiveMs = 1200
@@ -42,7 +48,32 @@ function smooth(t: number) {
 }
 const turn = (c: Crow, at: number) => ((at - c.epoch) * (c.speed ?? 1)) / turnMs + 7 / 12 - c.id / 3
 
+// Cross the south fence, fly between the porch posts and bank along the
+// counter at contact. Leave through the same gap, climbing back over the yard.
+function benchPass(c: Crow, at: number) {
+  const hit = c.hitAt!
+  const t = clamp((at - hit) / (c.end - hit), -1, 1)
+  const radius = Math.hypot(t, 0.1)
+  const away = (radius - 0.1) / (Math.hypot(1, 0.1) - 0.1)
+  const lock = c.lockedAt === undefined ? 0 : smooth((at - c.lockedAt) / (hit - c.lockedAt))
+  const aim = c.aim!
+  const mark = c.mark ?? aim
+  const x = mix(aim.x, mark.x, lock)
+  const z = mix(aim.z, mark.z, lock)
+  // Drop below counter height only on the final approach. Fly parallel to
+  // the nearest edge so the table also shelters elves on the opposite side.
+  const side = Math.abs(aim.z - bench.z) < 1.25
+  const turn = smooth((away - 0.025) / 0.085)
+  const tangent = (t / radius) * (1 - turn)
+  return {
+    x: mix(x, lane, turn) + (side ? 0 : tangent) + 8 * t ** 3,
+    z: mix(z, approach.z, away * turn) + (side ? tangent : 0),
+    y: mix(1.18 + smooth(away / 0.036), approach.y, away),
+  }
+}
+
 export function crowPosition(c: Crow, at: number, s?: World) {
+  if (c.id === benchCrowId) return benchPass(c, at)
   const home = crowHome(c)
   if (c.mode === 'perch') return home
   const angle = turn(c, at) * 2 * Math.PI
@@ -114,7 +145,8 @@ export function crowPose(c: Crow, at: number, s?: World) {
       : c.end > c.start
         ? clamp((at - c.start) / (c.end - c.start), 0, 1)
         : 0
-  const flying = c.mode === 'rise' ? progress : c.mode === 'return' ? 1 - progress : 1
+  const flying =
+    c.mode === 'rise' ? progress : c.mode === 'return' && c.id !== benchCrowId ? 1 - progress : 1
   if (c.mode === 'perch' || !flying)
     return { ...home, pitch: 0, bank: 0, airborne: false, progress }
   const a = crowPosition(c, at - 18, s),

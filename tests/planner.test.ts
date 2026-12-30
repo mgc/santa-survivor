@@ -49,7 +49,7 @@ test('each missing toy family adds only basics from day three, including Christm
           assert.equal(orderGoal(day, crew, mechanical, electronic), count)
           for (const roll of [0, 0.99]) {
             let draws = 0
-            const proposal = offer(s, () => (draws++, roll), crew)
+            const proposal = offer(s, () => (draws++, roll), crew, 0)
             assert(budget(s, proposal, crew).ok)
             const due = demand(proposal)
             const robots = mechanical && day >= 3 ? Math.floor(base * (roll ? 0.35 : 0.25)) : 0
@@ -168,14 +168,14 @@ test('a six-elf crew making only wooden toys delivers the longer lists with one 
   assert.deepEqual(campaign.errors, [])
   assert.deepEqual(
     campaign.days.map((day) => day.made),
-    [8, 11, 15, 17, 20],
+    [8, 11, 15, 17, 21],
   )
   assert(campaign.days[2].offer.includes('1 bird'))
   const timber = patches.filter((q) => q.item === 'wood' && q.tool)
   // The final trip takes only the two remaining logs the order needs.
   assert.equal(
     timber.reduce((n, q) => n + q.capacity - e.s.patches[q.id], 0),
-    124,
+    126,
   )
   assert.equal(e.s.stock.wood, 0)
   assert.equal(e.s.dropped.length, 0)

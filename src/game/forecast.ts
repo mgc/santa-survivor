@@ -7,7 +7,16 @@ import { buyBlock, priceFor, type Design } from './designs.ts'
 import { enemyDamage, type Difficulty } from './difficulty.ts'
 import { emptyStock, ingredientIds, type Stock } from './items.ts'
 import { demand, settle, stage } from './orders.ts'
-import { budget, offer, orderGoal, stockYard, workForToday, type Collection } from './planner.ts'
+import {
+  budget,
+  offer,
+  orderChange,
+  orderGoal,
+  orderRolls,
+  stockYard,
+  workForToday,
+  type Collection,
+} from './planner.ts'
 import { newElf } from './player.ts'
 import { crafts } from './recipes.ts'
 import { tune } from './rules.ts'
@@ -132,6 +141,7 @@ function guardTime(s: World, rules: Rules, loads: number, atDusk: boolean, roll:
       ms += (fight + 1800 + recovery) * (1 + rules.speedPercent / 100)
     }
   if (loads && s.crows.length && roll() < 0.45) ms += s.crows.length * 1500
+  if (s.benchRaid) ms += 1500
   return ms / s.dayCrew
 }
 
@@ -219,6 +229,7 @@ export function forecast(scenario: Scenario, rules: Rules, seed = 73, sample = f
     if (p.tool !== 'saw' && (!p.high || (p.high === 1 && crew >= 2)))
       supply[p.item] += s.patches[p.id]
   const flock = new Flock(seed)
+  const orderRoll = orderRolls(seed)
   const shifts: ForecastDay[] = []
   const roll = random(seed)
   const effort = random(seed ^ 0x7629b5ec)
@@ -226,6 +237,7 @@ export function forecast(scenario: Scenario, rules: Rules, seed = 73, sample = f
   const team = factor * (0.91 + 0.18 * effort())
   for (s.day = 1; s.day <= days; s.day++) {
     s.crows = flock.dawn(s.day, s)
+    const change = orderChange(s.day, rules, orderRoll)
     const target = orderGoal(
       s.day,
       crew,
@@ -234,9 +246,10 @@ export function forecast(scenario: Scenario, rules: Rules, seed = 73, sample = f
       difficulty,
       days,
       rules,
+      change,
     )
     const before = s.dropped.length
-    const next = offer(s, roll, crew)
+    const next = offer(s, roll, crew, change)
     for (const { item } of s.dropped.slice(before))
       if (item.kind === 'bundle') for (const k of item.items) windfall[k]++
     const toys = demand(next)
@@ -314,7 +327,7 @@ export function forecast(scenario: Scenario, rules: Rules, seed = 73, sample = f
       raiders,
       bears,
       wolves,
-      crows: s.crows.length,
+      crows: s.crows.length + Number(s.benchRaid),
       upgrades,
     })
   }

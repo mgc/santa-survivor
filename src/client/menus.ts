@@ -866,10 +866,11 @@ export function menus(
     last = now
     if (page === 'bench') el('#modal [data-tune]').hidden = !!s.trial
     const health = el('#menu-health')
-    health.hidden = !live(s) || (s.phase !== 'siege' && !s.dusk && p.hp === 100)
+    const danger = p.hp && threat(s, p)
+    health.hidden = !live(s) || (s.phase !== 'siege' && !s.dusk && p.hp === 100 && !danger)
     if (!health.hidden) {
       const alert = p.hp
-        ? threat(s, p)
+        ? danger
         : freezing(s, p.id)
           ? 'Freezing · Waiting for rescue'
           : keyHint('Downed · X to crawl')

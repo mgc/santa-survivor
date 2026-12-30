@@ -182,6 +182,11 @@ function knockLanding(s: World, p: Elf, push: Vec) {
   return to
 }
 
+export function hurtRider(s: World, p: Elf, from: Vec, ride: 'skis' | 'sled' | 'horse') {
+  const knockOut = ride !== 'skis' && s.difficulty !== 'easy'
+  hurt(s, p, knockOut ? p.hp : tune.maxHealth * tune.crashDamage, from, false)
+}
+
 function throwOff(s: World, p: Elf, to: Vec, ride: 'skis' | 'sled') {
   const from = { x: p.x, y: p.y, z: p.z }
   lower(s, p)
@@ -191,7 +196,7 @@ function throwOff(s: World, p: Elf, to: Vec, ride: 'skis' | 'sled') {
   stopAt(p, to)
   if (ride === 'skis') loseSkis(s, p, from)
   p.knock = { id: ++s.serial, at: s.now, from, to, cause: 'fall', ride }
-  hurt(s, p, tune.maxHealth * tune.crashDamage, from, false)
+  hurtRider(s, p, from, ride)
 }
 
 // The worker commits a crash once. Prediction only stops at the obstacle.
