@@ -7,7 +7,7 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import { crowPose, crowRoosts, crowDiveMs } from '../src/game/crows.ts'
 import { fell } from '../src/game/timber.ts'
 import { Flock } from '../src/game/crows.ts'
-import { crowFall, roostTrees } from '../src/game/crow-flight.ts'
+import { crowFall, restingHeight, roostTrees } from '../src/game/crow-flight.ts'
 import { elevation, timber } from '../src/game/terrain.ts'
 import { forest } from '../src/game/yard.ts'
 import { newWorld, type Crow, type World } from '../src/game/world.ts'
@@ -221,4 +221,36 @@ test('A swoop follows the shared flight path, opens wings and jaw, and lifts sno
   assert(!mist[0].visible)
   frame([], hitAt + 700)
   assert(birds.every((b) => !b.visible))
+})
+
+test('a low pass, downdraft and grounded bird stay visible above a deep drift', () => {
+  const { scene, birds, frame } = inspect()
+  const s = newWorld()
+  s.day = 2
+  s.lastStormDay = 1
+  s.now = 10000
+  const aim = { x: 14.5, z: -50 }
+  const c: Crow = {
+    ...resting[0],
+    mode: 'dive',
+    orbit: { ...aim, player: 'a' },
+    aim,
+    hitAt: s.now,
+    start: s.now - crowDiveMs,
+    end: s.now + 1010,
+  }
+  const bird = birds[c.id]
+  frame([c], s.now, [], s)
+  const start = bird.position.clone()
+  const bank = snowHeight(aim.x, aim.z, 1)
+  assert(start.y > bank + restingHeight)
+  frame([c], s.now + 80, [], s)
+  const mist = scene.children.find((o) => o instanceof T.Points)!
+  assert(mist.visible && mist.position.y > bank)
+  const fall = crowFall(s, c, timber)
+  frame([], s.now, [fall], s)
+  assert(bird.position.equals(start))
+  frame([], s.now + 2000, [fall], s)
+  const landing = snowHeight(fall.x, fall.z, 1)
+  assert(Math.abs(bird.position.y - landing - restingHeight) < 1e-6)
 })

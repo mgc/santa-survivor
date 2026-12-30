@@ -87,7 +87,7 @@ function collision(s: World, q: Vec & { y: number }, at: number) {
     if (dist(q, b) < 0.5 + ballRadius && height - actorRise(s, b, cover) < 1.2 + ballRadius + (b.carrier ? 0.6 : 0))
       return true
   for (const c of s.crows) {
-    const bird = crowPosition(c, at)
+    const bird = crowPosition(c, at, s)
     if (dist(q, bird) < 0.87 && Math.abs(q.y - elevation(bird.x, bird.z) - bird.y) < 0.83)
       return true
   }
@@ -113,7 +113,7 @@ function explode(s: World, shot: Shot, hit: NonNullable<Shot['impact']>) {
     e.shove = { vx: dir.x * 24, vz: dir.z * 24 }
   }
   s.crows = s.crows.filter((bird) => {
-    const q = crowPosition(bird, hit.at)
+    const q = crowPosition(bird, hit.at, s)
     if (Math.hypot(dist(q, hit), q.y + elevation(q.x, q.z) - hit.y) > barrelRadius) return true
     recordFall(s, { ...crowFall(s, bird, source, hit.at), by: shot.owner })
     flash(s, 'crowDown', q, source, { crowId: bird.id, height: q.y, victimId: shot.owner })

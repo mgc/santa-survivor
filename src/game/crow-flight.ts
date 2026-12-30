@@ -2,6 +2,7 @@ import { bearing, clamp, diff, dist, forward, type Vec } from './geometry.ts'
 import { clear } from './movement.ts'
 import { doorstep, entry, indoors } from './interior.ts'
 import { tune } from './rules.ts'
+import { elfSupport, snowCover, snowDepth } from './snowpack.ts'
 import { elevation } from './terrain.ts'
 import { forest } from './yard.ts'
 import { cutHeight } from './timber.ts'
@@ -41,7 +42,7 @@ function smooth(t: number) {
 }
 const turn = (c: Crow, at: number) => ((at - c.epoch) * (c.speed ?? 1)) / turnMs + 7 / 12 - c.id / 3
 
-export function crowPosition(c: Crow, at: number) {
+export function crowPosition(c: Crow, at: number, s?: World) {
   const home = crowHome(c)
   if (c.mode === 'perch') return home
   const angle = turn(c, at) * 2 * Math.PI
@@ -79,11 +80,14 @@ export function crowPosition(c: Crow, at: number) {
     }
     const tx = c.mark ? mix(c.aim.x, c.mark.x, lock) : c.aim.x
     const tz = c.mark ? mix(c.aim.z, c.mark.z, lock) : c.aim.z
-    return {
-      x: mix(x, tx, w) + lead * Math.sin(yaw),
-      z: mix(z, tz, w) - lead * Math.cos(yaw),
-      y: mix(y, 1.18, w),
-    }
+    const px = mix(x, tx, w) + lead * Math.sin(yaw)
+    const pz = mix(z, tz, w) - lead * Math.cos(yaw)
+    // Use the snow at the locked time even for a predicted intercept.
+    // Aim at the braced elf, keeping the claws clear of an intervening crest.
+    const cover = s && !inside ? snowCover(s, c.hitAt) : 0
+    const rise = cover && s ? snowDepth(tx, tz, cover * elfSupport(s.owned.includes('shoes'))) : 0
+    const low = mix(y, 1.18 + rise, w)
+    return { x: px, z: pz, y: Math.max(low, snowDepth(px, pz, cover) + 0.34) }
   }
   // Launch south through the gap between the logging trees. Only bank
   // into the orbit once the wings are clear of the tips of the boughs.
@@ -100,9 +104,9 @@ export function crowPosition(c: Crow, at: number) {
 
 // Shared between the authoritative hit test and renderer. A client seeing a
 // dive for the first time mid-flight can evaluate it at its interpolated time.
-export function crowPose(c: Crow, at: number) {
+export function crowPose(c: Crow, at: number, s?: World) {
   const home = crowHome(c)
-  const p = crowPosition(c, at)
+  const p = crowPosition(c, at, s)
   const progress =
     c.mode === 'circle'
       ? turn(c, at) - Math.floor(turn(c, at))
@@ -112,8 +116,8 @@ export function crowPose(c: Crow, at: number) {
   const flying = c.mode === 'rise' ? progress : c.mode === 'return' ? 1 - progress : 1
   if (c.mode === 'perch' || !flying)
     return { ...home, pitch: 0, bank: 0, airborne: false, progress }
-  const a = crowPosition(c, at - 18),
-    b = crowPosition(c, at + 18)
+  const a = crowPosition(c, at - 18, s),
+    b = crowPosition(c, at + 18, s)
   const fade = smooth(flying / 0.22)
   const yaw = home.yaw + diff(bearing(a, b), home.yaw) * fade
   const rise = b.y + elevation(b.x, b.z) - a.y - elevation(a.x, a.z)
@@ -126,8 +130,9 @@ export function crowPose(c: Crow, at: number) {
 export const restingHeight = 0.26
 
 export function crowFall(s: World, c: Crow, from: Vec, at = s.now): FallenCrow {
-  const p = crowPosition(c, at)
-  const prev = crowPosition(c, at - 40)
+  const p = crowPosition(c, at, s)
+  const prev = crowPosition(c, at - 40, s)
+  const cover = snowCover(s, at)
   const push = forward(bearing(from, p))
   // Keep some flight momentum under the drag of the wings. Settle short
   // of tree trunks and use the snow at the landing point on a slope.
@@ -140,7 +145,8 @@ export function crowFall(s: World, c: Crow, from: Vec, at = s.now): FallenCrow {
     z = p.z,
     duration = 0
   for (let i = 0; i < 3; i++) {
-    const drop = Math.max(0, start - elevation(x, z) - restingHeight)
+    const ground = elevation(x, z) + snowDepth(x, z, cover)
+    const drop = Math.max(0, start - ground - restingHeight)
     duration = (vy + Math.sqrt(vy * vy + 2 * tune.gravity * drop)) / tune.gravity
     x = p.x + vx * duration
     z = p.z + vz * duration

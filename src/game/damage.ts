@@ -506,7 +506,7 @@ export function shotTargets(s: World, p: Elf, k: AttackItem) {
   if (ranged) {
     for (const q of hangingTargets) if (s.patches[q.id]) candidates.push(q)
     for (const c of s.crows) {
-      const { x, y, z } = crowPosition(c, s.now)
+      const { x, y, z } = crowPosition(c, s.now, s)
       candidates.push({ id: c.id, crow: c, x, z, height: y })
     }
   }

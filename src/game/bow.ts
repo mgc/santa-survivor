@@ -77,7 +77,7 @@ export function trackCrow(s: World, p: Elf) {
   }
 }
 
-function elfBase(s: World, p: Elf, cover: number) {
+export function elfBase(s: World, p: Elf, cover: number) {
   const log = p.horse || p.sled ? 0 : logRise(s, p)
   return p.y + Math.max(log, actorRise(s, p, cover)) - (p.horse ? saddleDrop : 0)
 }
@@ -107,7 +107,7 @@ function sight(s: World, p: Elf, now: number): { arrow: Arrow; crow?: number } {
   let closest = 1
   let result: { arrow: Arrow; crow?: number } = { arrow: free }
   for (const c of s.crows) {
-    const q = crowPosition(c, now)
+    const q = crowPosition(c, now, s)
     const dx = q.x - free.from.x,
       dz = q.z - free.from.z
     const dy = q.y + elevation(q.x, q.z) - y
@@ -125,7 +125,7 @@ function sight(s: World, p: Elf, now: number): { arrow: Arrow; crow?: number } {
     const miss = Math.hypot(across, vertical) / (0.4 + (held ? 0.29 : 0.115) * range)
     if (miss >= closest) continue
 
-    const lead = intercept(c, p, free, travel)
+    const lead = intercept(s, c, p, free, travel)
     if (!lead) continue
     const aimed = shot(lead.yaw, lead.angle)
     // Only promise a hit if the path is clear all the way to this bird.
@@ -140,10 +140,10 @@ function sight(s: World, p: Elf, now: number): { arrow: Arrow; crow?: number } {
 
 // Iterate to the time the arrow tip meets the moving body. The shoulder
 // offset is perpendicular to the shot, and the tip starts past the grip.
-function intercept(c: Crow, p: Vec, a: Arrow, t: number) {
+function intercept(s: World, c: Crow, p: Vec, a: Arrow, t: number) {
   const speed = arrowSpeed(a)
   for (let i = 0; i < 6 && t <= 1.5; i++) {
-    const at = crowPosition(c, a.at + t * 1000)
+    const at = crowPosition(c, a.at + t * 1000, s)
     const d = Math.max(bowOffset, dist(p, at))
     const horizontal = Math.sqrt(d * d - bowOffset ** 2)
     const rise = at.y + elevation(at.x, at.z) - a.from.y + (gravity * t * t) / 2
@@ -254,7 +254,7 @@ export function trace(s: World, a: Arrow, start: number, end: number) {
     // arrow crosses it. A slow frame must not freeze a bird at tick end.
     if (h < 8)
       for (const c of s.crows) {
-        const { x, y, z } = crowPosition(c, a.at + Math.max(0, ms))
+        const { x, y, z } = crowPosition(c, a.at + Math.max(0, ms), s)
         if ((pt.x - x) ** 2 + (pt.z - z) ** 2 > 0.36 ** 2) continue
         if (Math.abs(pt.y - elevation(x, z) - y) <= 0.32)
           return { q: { id: c.id, crow: c, x, z, height: y }, head: false }

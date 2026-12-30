@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import * as T from 'three'
 import { Trial } from './simulation.ts'
-import { launch, trace, bowHeight } from '../src/game/bow.ts'
+import { launch, trace, bowHeight, trackCrow } from '../src/game/bow.ts'
 import { coalFlight, spawnEnemy } from '../src/game/combat.ts'
 import {
   advanceArrows,
@@ -14,6 +14,9 @@ import {
 import { bedding, muzzleLength, newCannon, newSaw, sawSlots } from '../src/game/cannon-body.ts'
 import { advanceCannonball, ballRadius, fireCannon } from '../src/game/cannon-fire.ts'
 import { spawnPresent } from '../src/game/big-present.ts'
+import { crowPosition } from '../src/game/crow-flight.ts'
+import { bearing, dist } from '../src/game/geometry.ts'
+import { pellets, spread } from '../src/game/shotgun.ts'
 import { snowDepth, support } from '../src/game/snowpack.ts'
 import { elevation } from '../src/game/terrain.ts'
 import { snowHeight } from '../src/snow.ts'
@@ -98,6 +101,62 @@ test('snowballs clear a drift to reach the raised chest and arrows embed relativ
       near(arrow.impact!.y, local)
     }
   }
+})
+
+test('a shell leaves the supported gun and pellets land on the drift or the raised wolf', () => {
+  const { s, a } = hill()
+  const wolf = spawnEnemy(s, 'wolf', peak)
+  const shot = spread(s, a, [wolf])
+  const lip = elevation(a.x, a.z) + snowDepth(a.x, a.z, support.shoes) + 1.1
+  near(shot.muzzle.y, lip + 1.29 * Math.sin(shot.angle))
+  near(shot.hits[0].y, elevation(peak.x, peak.z) + snowDepth(peak.x, peak.z, support.paws) + 0.84)
+  const paths = pellets(s, a, shot, 73)
+  assert(paths.some(({ to }) => to === shot.hits[0]))
+  assert(paths.some(({ to, stopped }) => stopped && Math.abs(to.y - surface(to.x, to.z)) < 1e-6))
+  // A delayed effects packet should see the snow at firing time.
+  s.weather = 'storm'
+  delete s.lastStormDay
+  const at = (s.started + s.deadline) / 2
+  s.now = at
+  const fresh = pellets(s, a, shot, 73)
+  s.now += 500
+  assert.deepEqual(pellets(s, a, shot, 73, at), fresh)
+  assert.notDeepEqual(pellets(s, a, shot, 73), fresh)
+})
+
+test('the bow and shotgun agree with the dive above a snowshoed elf', () => {
+  const { s, a } = hill()
+  const hitAt = s.now + 94
+  s.crows.push({
+    id: 1,
+    mode: 'dive',
+    orbit: { ...peak, player: a.id },
+    epoch: s.now,
+    hitAt,
+    start: hitAt - 1200,
+    end: hitAt + 1010,
+    aim: peak,
+    mark: peak,
+    lockedAt: hitAt - 460,
+  })
+  const c = s.crows[0]
+  const q = crowPosition(c, s.now, s)
+  const chest = elevation(a.x, a.z) + snowDepth(a.x, a.z, support.shoes) + bowHeight
+  a.hand = { kind: 'bow', id: ++s.serial }
+  a.drawing = { item: a.hand.id, at: s.now - 1600 }
+  a.angle = Math.atan2(elevation(q.x, q.z) + q.y - chest, dist(a, q))
+  a.yaw = bearing(a, q)
+  trackCrow(s, a)
+  assert.equal(a.drawing?.crow, c.id)
+  const { target, ms } = trace(s, launch(s, a, s.now), 0, 350)!
+  assert(target && 'crow' in target && target.crow === c)
+  near(target.height, crowPosition(c, s.now + ms, s).y)
+  s.now = hitAt
+  a.drawing = null
+  a.hand = { kind: 'shotgun', id: ++s.serial }
+  fire(s, a, 'shotgun')
+  const pellet = s.flashes.find((f) => f.spread)!.spread!.hits[0]
+  near(pellet.y, elevation(peak.x, peak.z) + 1.18 + snowDepth(peak.x, peak.z, support.shoes))
 })
 
 test('a low arrow and a cannonball stop at the top of the drift', () => {

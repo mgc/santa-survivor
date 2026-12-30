@@ -1,9 +1,9 @@
 import { clamp, dist, forward, type Vec } from './geometry.ts'
 import { clear } from './movement.ts'
 import { elevation } from './terrain.ts'
-import { logRise } from './timber.ts'
+import { actorRise, snowCover, snowDepth } from './snowpack.ts'
 import { saddleDrop } from './horse.ts'
-import type { ShotTarget, Point } from './bow.ts'
+import { elfBase, type ShotTarget, type Point } from './bow.ts'
 import type { Elf } from './player.ts'
 import type { World } from './world.ts'
 
@@ -15,6 +15,7 @@ export type Spread = { muzzle: Point; yaw: number; angle: number; hits: Point[] 
 // Capture contacts before knockback or a falling crow moves them. The room
 // resolves the whole cone once. Each client fills in the spray from its ID.
 export function spread(s: World, p: Elf, targets: ShotTarget[]): Spread {
+  const cover = snowCover(s)
   const hits = targets.map((q) => {
     const h =
       'height' in q
@@ -26,9 +27,11 @@ export function spread(s: World, p: Elf, targets: ShotTarget[]): Spread {
           : 'explosive' in q
             ? 0.65
             : q.y + 1.04 - (q.horse ? saddleDrop : 0)
-    return { x: q.x, y: elevation(q.x, q.z) + h, z: q.z }
+    // Flying birds and hanging targets already have an absolute offset.
+    const rise = 'height' in q ? 0 : actorRise(s, q, cover)
+    return { x: q.x, y: elevation(q.x, q.z) + h + rise, z: q.z }
   })
-  const y = elevation(p.x, p.z) + p.y + (p.horse ? -saddleDrop : p.sled ? 0 : logRise(s, p)) + 1.1
+  const y = elevation(p.x, p.z) + elfBase(s, p, cover) + 1.1
   const first = hits[0]
   const angle = first ? Math.atan2(first.y - y, dist(p, first)) : 0
   const f = forward(p.yaw)
@@ -46,7 +49,7 @@ export function spread(s: World, p: Elf, targets: ShotTarget[]): Spread {
 
 // A miss can still throw up snow or strike cover partway through the
 // cone. Clip each path independently so the others can pass an edge.
-function stop(s: World, a: Point, b: Point) {
+function stop(s: World, a: Point, b: Point, cover: number) {
   let lo = 0,
     hi = 1
   const at = (t: number) => ({
@@ -64,13 +67,14 @@ function stop(s: World, a: Point, b: Point) {
   const steps = Math.ceil(dist(a, b) * hi * 3)
   for (let i = 1; i <= steps; i++) {
     const q = at((hi * i) / steps)
-    const ground = elevation(q.x, q.z)
+    const ground = elevation(q.x, q.z) + snowDepth(q.x, q.z, cover)
     if (q.y <= ground) return { ...q, y: ground }
   }
   return hi < 1 ? at(lo) : undefined
 }
 
-export function pellets(s: World, from: Vec, shot: Spread, seed: number) {
+export function pellets(s: World, from: Vec, shot: Spread, seed: number, at = s.now) {
+  const cover = snowCover(s, at)
   const { muzzle, yaw, angle, hits } = shot
   const f = forward(yaw)
   const count = Math.max(pelletCount, hits.length)
@@ -89,7 +93,7 @@ export function pellets(s: World, from: Vec, shot: Spread, seed: number) {
       y: muzzle.y + (pitch + Math.sin(theta) * r * 0.68) * ahead,
       z: muzzle.z + (f.z + side * f.x) * ahead,
     }
-    const impact = stop(s, muzzle, end)
+    const impact = stop(s, muzzle, end, cover)
     return { to: impact ?? end, stopped: !!impact, speed: 43 + 8 * Math.sin(theta * 5) }
   })
 }
