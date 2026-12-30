@@ -42,9 +42,11 @@ Under full opposition the ropes start warning at about 0.27 seconds. Releasing a
 
 ## Crossing ice
 
-Watch for **Slipping!** when even one elf steps onto ice. Each carrier counts the distance their handle travels while their boots are on ice. Pausing stops the meter. Stepping back onto snow clears it. At three strides, about 1.8 metres for a pair, one elf slips and the whole crew falls. The cannon lands where they lost their grip. On thin ice, the first elf can still break through and need a rescue.
+Each carrier counts the distance their handle travels while their boots are on ice. On solid ice, watch the **Slipping!** meter. Pausing stops it and stepping back onto snow clears it. At three strides, about 1.8 metres for a pair, one elf slips and the whole crew falls. The cannon lands where they lost their grip.
 
-Move to get up, then lift together again. The team gets one spill per crossing. The next crossing starts after the base and all the carriers are back on dry ground. **Snow shoes** prevent slips on solid ice and give carriers six strides on thin ice before it breaks. Their extra 30% speed applies on snow. The 20% from **Walk faster** also applies on ice.
+On intact thin ice, each carrier has a 5% chance of breaking through per stride at up to 2 m/s, or 20% above that speed. A break brings the whole crew down and one elf needs a rescue.
+
+Move to get up, then lift together again. The team gets one spill per crossing. The next crossing starts after the base and all the carriers are back on dry ground. **Snow shoes** prevent slips on solid ice and halve the risk of breaking thin ice. Their extra 30% speed applies on snow. The 20% from **Walk faster** also applies on ice.
 
 ## Firing
 

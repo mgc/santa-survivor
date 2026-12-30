@@ -1,3 +1,4 @@
+import { wispSites } from './wisps.ts'
 import { cabinOffset, workshopOffset } from './outpost.ts'
 import { indoors } from './interior.ts'
 import { gap, type Vec, type Obstacle } from './geometry.ts'
@@ -150,16 +151,7 @@ add(
   'pickaxe',
 )
 export const oreVeins = patches.filter((p) => p.item === 'ore')
-for (let i = 0; i < 10; i++) {
-  const a = (i * Math.PI) / 5
-  patches.push({
-    x: pond.x + 6.9 * Math.sin(a),
-    z: pond.z + 6.9 * Math.cos(a),
-    id: 'wisp' + i,
-    item: 'wisp',
-    capacity: 1,
-  })
-}
+patches.push(...wispSites)
 const circle = (x: number, z: number, r: number, h: number, site?: string): Obstacle => ({
   x,
   z,

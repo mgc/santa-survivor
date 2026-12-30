@@ -1,3 +1,4 @@
+import { marshfire, reflectedFire } from './marshfire.ts'
 import * as T from 'three'
 import { forestStage, timberModels } from './timber-view.ts'
 import { timberTarget } from './game/timber.ts'
@@ -25,7 +26,6 @@ import {
   patches,
   pond,
   runes,
-  type Patch,
 } from './game/yard.ts'
 import { Models, glow, radial, random, sunLayer } from './models.ts'
 import {
@@ -66,6 +66,7 @@ function current(
     fog: true,
     uniforms: {
       ...T.UniformsUtils.clone(T.UniformsLib.fog),
+      ...m.marsh,
       night: { value: 0 },
       rune: { value: stones.map((s) => s.plane) },
       time: { value: 0 },
@@ -103,6 +104,7 @@ function current(
       uniform vec4 fenOpening, northOpening, southOpening;
       uniform vec2 creek;
       ${waterLight}
+      ${reflectedFire}
       void main(){
         vec2 w=here.xz;
         vec4 opening=w.x>0.?fenOpening:(w.y<creek.y?northOpening:southOpening);
@@ -160,6 +162,7 @@ function current(
           lake+=vec3(.067,.115,.191)*smoothstep(2.232,3.79,streak)*foam;
         }
         else if(!under) lake*=1.-.47*smoothstep(5.02,6.229,length(w-fen));
+        if(w.x>0.) lake+=marshReflection(here,e);
         if(under) {
           // Exposed water lies below the chipped edge. Keep the reflected
           // runes or bridge arch, with a darker bed and short ripples.
@@ -484,7 +487,7 @@ function trailside(m: Models, slate: T.Material) {
     }
   }
   // Low spurs and dark gaps of open water interrupt the frozen rim.
-  // The reeds root inside the pond, clear of the wisps on either bank.
+  // The reeds fringe the ice, leaving the centre clear for wandering wisps.
   for (const [u, v, size] of [
     [-5.673, -5.437, 1.115],
     [-4.416, -6.38, 1.029],
@@ -884,92 +887,8 @@ export function landmarks(scene: T.Scene, m: Models, shade: T.Texture, tracks: T
   }
 }
 
-// Each wisp has a curved tapering tail and its own short orbit. Its halo is
-// independent of fog, so it stays legible during the heaviest storm.
-function wisp(scene: T.Scene, patch: Patch, index: number) {
-  const o = new T.Group()
-  o.position.set(patch.x, elevation(patch.x, patch.z), patch.z)
-  const heat = glow(o, 0, 1, 0, 2.49, 0x36ffd6, 0.779)
-  const fire = glow(o, 0, 1, 0, 1.077, 0xffca66, 0.945)
-  heat.material.fog = fire.material.fog = false
-  const core = new T.Mesh(
-    new T.SphereGeometry(0.083, 10, 7),
-    new T.MeshBasicMaterial({ color: 0xfff8b4, fog: false }),
-  )
-  o.add(core)
-  const geometry = new T.BufferGeometry()
-  const strands = 3,
-    steps = 29
-  const points = new T.Float32BufferAttribute(new Float32Array(2 * steps * strands * 3), 3)
-  points.setUsage(T.DynamicDrawUsage)
-  const colours: number[] = [],
-    indices: number[] = []
-  for (let line = 0; line < strands; line++)
-    for (let i = 0; i < steps; i++) {
-      const k = 1 - i / (steps - 1)
-      for (let j = 0; j < 2; j++)
-        colours.push(
-          0.147 + 0.91 * k ** 7,
-          0.73 + 0.267 * k,
-          0.57 - 0.374 * k ** 5,
-          k ** 0.54 * (line === 0 ? 0.624 : 0.857),
-        )
-      const j = (line * steps + i) * 2
-      if (i > 0) indices.push(j - 2, j - 1, j, j, j - 1, j + 1)
-    }
-  geometry.setIndex(indices)
-  geometry.setAttribute('position', points)
-  geometry.setAttribute('color', new T.Float32BufferAttribute(colours, 4))
-  const wake = new T.Mesh(
-    geometry,
-    new T.MeshBasicMaterial({
-      side: T.DoubleSide,
-      blending: T.AdditiveBlending,
-      depthWrite: false,
-      transparent: true,
-      vertexColors: true,
-      fog: false,
-    }),
-  )
-  wake.frustumCulled = false
-  o.add(wake)
-  scene.add(o)
-  return (s: World, me: Elf, now: number) => {
-    o.visible = s.phase === 'working' && s.dusk && s.patches[patch.id] > 0 && dist(me, patch) < 58
-    if (!o.visible) return
-    const t = ((now * 0.0027) % 2000) + index * 2.33
-    const x = 0.23 * Math.sin(t),
-      y = 1.033 + 0.171 * Math.sin(t * 1.29),
-      z = 0.202 * Math.cos(t * 0.914)
-    heat.position.set(x, y, z)
-    fire.position.copy(heat.position)
-    core.position.copy(heat.position)
-    core.scale.set(0.88, 1.68, 0.88)
-    core.rotation.z = -0.479 - 0.242 * Math.cos(t)
-    const yaw = me.yaw
-    const cos = Math.cos(yaw),
-      sin = Math.sin(yaw)
-    for (let line = 0; line < strands; line++)
-      for (let i = 0; i < steps; i++) {
-        const f = i / (steps - 1),
-          u = 2 * (line * steps + i)
-        const arc = Math.sin(f * Math.PI)
-        const spread =
-          (line === 0 ? 0 : line === 1 ? -1 : 1) *
-          (0.081 + 0.068 * Math.cos(t * 0.73 + f * 4.3)) *
-          arc
-        const wave = t * 0.9 + f * 7.084
-        const len = 0.947 * f + 0.216 * arc * Math.sin(wave) + spread
-        const h = y + f * 0.971 + 0.166 * arc * Math.cos(wave) + spread
-        const q = (line === 0 ? 0.071 : 0.019) * (0.63 + 0.51 * arc) * (1 - 0.7 * f)
-        points.setXYZ(u, x + (len + q) * cos, h - q, z + (len + q) * sin)
-        points.setXYZ(u + 1, x + (len - q) * cos, h + q, z + (len - q) * sin)
-      }
-    points.needsUpdate = true
-  }
-}
 export function resources(scene: T.Scene, m: Models) {
-  const wisps = patches.filter((p) => p.item === 'wisp').map((p, i) => wisp(scene, p, i))
+  const wisps = marshfire(scene, m.marsh)
   needleBounds(m.geometry('MarkedPine'))
   const pineParts = timberModels(scene, m)
   const pine = treeMaterial(m.canopy(m.painted), undefined, timberDetail, m)
@@ -1086,7 +1005,7 @@ export function resources(scene: T.Scene, m: Models) {
   gems.frustumCulled = false
   scene.add(gems)
   return (s: World, me: Elf, now: number, eye: Vec = me) => {
-    for (const f of wisps) f(s, me, now)
+    wisps(s, me, now, eye)
     let n = 0
     for (const { p, mesh, spent, height, crown, timber } of views) {
       const d = dist(me, p)

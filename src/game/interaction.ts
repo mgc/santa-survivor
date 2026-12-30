@@ -1,3 +1,4 @@
+import { wispAt } from './wisps.ts'
 import {
   indoors,
   porchDoor,
@@ -792,8 +793,10 @@ function nearbyTarget(
   let best: Target | undefined,
     score = Infinity
   for (const site of patches) {
-    const a = timberTarget(s, site, p, p.yaw)
-    if (!a || !s.patches[a.id] || !near(p, a, tune.reach.patch, a.id, s)) continue
+    if (!s.patches[site.id]) continue
+    const wisp = site.item === 'wisp'
+    const a = wisp ? wispAt(s, site) : timberTarget(s, site, p, p.yaw)
+    if (!a || !near(p, a, wisp ? tune.reach.wisp : tune.reach.patch, a.id, s)) continue
     const blocked = harvestBlock(s, p, a),
       n = aimScore(p, a) + (blocked ? 1.6 + (a.high ?? 0) * 0.1 : 0)
     if (n >= score) continue

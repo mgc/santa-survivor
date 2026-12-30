@@ -5,7 +5,7 @@ import { beforeStep, MotionStream } from '../src/coop/motion.ts'
 import { spawnEnemy } from '../src/game/combat.ts'
 import { hurt } from '../src/game/damage.ts'
 import { dist, type Vec } from '../src/game/geometry.ts'
-import { freezing, ice, icePatches, onIce, onPond, weakIce } from '../src/game/ice.ts'
+import { freezing, ice, icePatches, onIce, onPond, stepOnIce, weakIce } from '../src/game/ice.ts'
 import { target } from '../src/game/interaction.ts'
 import { free, speed } from '../src/game/movement.ts'
 import { stepLength, tune } from '../src/game/rules.ts'
@@ -22,6 +22,7 @@ import { cabin, spawn, wood } from '../src/game/yard.ts'
 import type { Sled } from '../src/game/world.ts'
 import { snowHeight } from '../src/snow.ts'
 import { replica } from './replica.ts'
+import { iceSeeds } from './ice-seeds.ts'
 import { Trial } from './simulation.ts'
 
 const [west, east] = icePatches
@@ -96,12 +97,22 @@ test('the two halves of the Hollow creek are level below a safe bridge with soli
   assert.deepEqual(t.s.iceHoles, {})
 })
 
+function breakNextStep(t: Trial, p: Trial['a']) {
+  p.iceSeed = iceSeeds.first
+  p.iceSteps = 0.99
+  t.game.input(
+    p.id,
+    { x: Math.sign(p.vx), z: Math.sign(p.vz), yaw: p.yaw, round: t.s.round, seq: ++t.sequence },
+    t.s.now,
+  )
+}
+
 test('the fen and both banks break independently, including for a crew joining mid-rescue', () => {
   const t = new Trial(6)
   const peer = replica(t.game)
   for (const p of [t.by('a', pond, 0, 2), t.by('b', creek, 0, -9), t.by('c', creek, 0, 9)]) {
-    p.iceSteps = ice.steps - 0.01
     p.vx = 5
+    breakNextStep(t, p)
   }
   t.step(7)
   const { fen, hollowNorth: north, hollowSouth: south } = t.s.iceHoles
@@ -142,8 +153,8 @@ test('a break beside the bridge or a snow cap leaves a reachable opening on the 
   for (const [dx, dz] of [[0, 3.25], [0, -3.25], [3.27, -12.93], [-3.27, 12.93], ...creekRocks]) {
     const t = new Trial()
     const p = t.by('a', creek, dx, dz)
-    p.iceSteps = ice.steps - 0.01
     p.vz = -Math.sign(dz) * 5
+    breakNextStep(t, p)
     t.step(7)
     const hole = t.s.iceHoles[dz < 0 ? 'hollowNorth' : 'hollowSouth']
     assert(hole && freezing(t.s, 'a'))
@@ -161,6 +172,7 @@ test('a break beside the bridge or a snow cap leaves a reachable opening on the 
 
 function plunge(t: Trial) {
   const p = t.by('a', pond, 0, 8)
+  p.iceSeed = iceSeeds.third
   for (let i = 0; i < 60 && p.hp; i++) travel(t, 0, 1, -1)
   assert(t.s.iceHoles.fen && freezing(t.s, 'a') && !p.hp)
   assert(onPond(p.x, p.z))
@@ -278,8 +290,8 @@ test('simultaneous slips open only one hole, and disconnecting does not free the
   const t = new Trial()
   for (const id of ['b', 'a']) {
     const p = t.by(id, pond, id === 'a' ? 1 : -1, 2)
-    p.iceSteps = 2.98
     p.vz = -5
+    breakNextStep(t, p)
   }
   t.step(8)
   assert(freezing(t.s, 'a') && t.b.slip && t.b.hp === 100)
@@ -306,7 +318,7 @@ test('a slightly earlier guest slip wins even when the host sees their own fall 
   ] as const) {
     const p = t.by(id, pond, x, 2)
     p.vz = -5
-    p.iceSteps = ice.steps - 0.01
+    breakNextStep(t, p)
   }
   const before = beforeStep(guest.s)
   guest.step(3)
@@ -323,8 +335,8 @@ test('a slightly earlier guest slip wins even when the host sees their own fall 
 test('a slip that coasts over the bank breaks the ice within reach of dry snow', () => {
   const t = new Trial()
   const p = t.by('a', pond, 0, pond.r - 0.24)
-  p.iceSteps = ice.steps - 0.01
   p.vz = 5
+  breakNextStep(t, p)
   t.step(2)
   assert(p.slip?.water && !onPond(p.x, p.z))
   t.step(5)
@@ -438,6 +450,7 @@ test('snowshoes brake and turn normally on every ice sheet and grip solid ice', 
     const t = new Trial()
     t.s.owned.push('walk', 'shoes')
     const p = t.by('a', sheet, -2.3, 0)
+    p.iceSeed = iceSeeds.safe
     assert(onIce(p.x, p.z))
     assert.equal(speed(p, t.s), tune.speed * (1 + tune.walkGain))
     travel(t, 1, 19)
@@ -446,7 +459,7 @@ test('snowshoes brake and turn normally on every ice sheet and grip solid ice', 
     assert(p.vx < -2)
     travel(t, 0, 4)
     assert.equal(p.vx, 0)
-    if (weakIce(p.x, p.z)) assert(p.iceSteps > ice.steps && p.iceSteps < ice.snowshoeSteps)
+    if (weakIce(p.x, p.z)) assert(p.iceSteps > ice.steps)
     else assert.equal(p.iceSteps, 0)
     assert.equal(p.slip, null)
     assert.deepEqual(t.s.iceHoles, {})
@@ -459,13 +472,14 @@ test('snowshoes brake and turn normally on every ice sheet and grip solid ice', 
   assert(freezing(t.s, 'a'), 'open water is still dangerous')
 })
 
-test('snowshoes double grounded strides before a plunge on each intact sheet', () => {
+test('snowshoes survive a 14% roll but break through on an 8% roll on every intact sheet', () => {
   for (const start of [pond, { x: creek.x, z: creek.z - 8 }, { x: creek.x, z: creek.z + 8 }]) {
     const sheet = weakIce(start.x, start.z)!
     for (const shoes of [false, true]) {
       const t = new Trial()
       if (shoes) t.s.owned.push('shoes')
       const p = t.by('a', start, -3.25, 0)
+      p.iceSeed = iceSeeds.protected
       p.vx = tune.speed
       const x = p.x
       for (let i = 0; i < 45 && !p.slip; i++) travel(t, 1)
@@ -479,6 +493,96 @@ test('snowshoes double grounded strides before a plunge on each intact sheet', (
       assert.equal(p.hp, 0)
     }
   }
+})
+
+test('each stride risks 20% running or 5% walking slowly, halved by snowshoes', () => {
+  const t = new Trial()
+  const sample = (pace: number) => {
+    const feet = { iceSteps: 0, iceSeed: 123456 }
+    let breaks = 0
+    for (let i = 0; i < 100_000; i++) {
+      if (stepOnIce(t.s, pond, feet, 1, pace, 0)) breaks++
+    }
+    return breaks / 100_000
+  }
+  assert(Math.abs(sample(tune.speed) - 0.2) < 0.004)
+  assert(Math.abs(sample(ice.carefulSpeed) - 0.05) < 0.002)
+  t.s.owned.push('shoes')
+  assert(Math.abs(sample(tune.speed) - 0.1) < 0.004)
+  assert(Math.abs(sample(1.6) - 0.025) < 0.002)
+})
+
+test('actual walking speed at the footfall sets the risk, including a slow diagonal', () => {
+  for (const shoes of [false, true]) {
+    const t = new Trial()
+    if (shoes) t.s.owned.push('shoes')
+    const p = t.by('a', pond, -3, -3)
+    p.iceSeed = iceSeeds.careful
+    for (let i = 0; i < 100 && !p.slip; i++) travel(t, 0.2, 1, 0.2)
+    // The fifth roll is 4.2%, the sixth 1.7%. Both would fail at running pace.
+    const stride = stepLength(Math.SQRT2 * 0.2 * tune.speed)
+    const steps = Math.hypot(p.x - pond.x + 3, p.z - pond.z + 3) / stride
+    const expected = shoes ? 6 : 5
+    assert(steps >= expected && steps < expected + 0.2, String(steps))
+    assert(p.slip?.water)
+  }
+})
+
+test('short taps from the bank keep partial strides and use the actual speed at each step', () => {
+  const t = new Trial()
+  const p = t.by('a', pond, 0, 7.25)
+  p.iceSeed = iceSeeds.protected
+  let rolls = 0
+  for (let tick = 0; tick < 150 && rolls < 3; tick++) {
+    // The keyboard only sends full movement or none. Approach in two short
+    // bursts, then keep tapping on the ice with time to brake between taps.
+    const down = tick < 26 ? tick % 13 < 8 : (tick - 26) % 14 < 10
+    travel(t, 0, 1, down ? -1 : 0)
+    if (p.iceSteps < rolls + 1) continue
+    assert(down && Math.abs(p.vz) <= ice.carefulSpeed)
+    rolls++
+  }
+  // The same 14% third roll breaks the ice at running speed.
+  assert.equal(rolls, 3)
+  assert(p.iceSteps >= 3 && !p.slip && !t.s.iceHoles.fen)
+})
+
+test('switching to slow input just before a fast footfall still counts as running', () => {
+  const t = new Trial()
+  const p = t.by('a', pond, -3, 0)
+  p.iceSeed = iceSeeds.protected
+  p.vx = tune.speed
+  travel(t, 1, 16)
+  assert(!p.slip && p.iceSteps > 2.85)
+  travel(t, 0.2)
+  assert(p.vx > ice.carefulSpeed)
+  assert(t.a.slip?.water)
+})
+
+test('releasing movement after one step brakes on thin ice without spending another roll', () => {
+  const t = new Trial()
+  const p = t.by('a', pond, 0, 8)
+  p.iceSeed = iceSeeds.third
+  for (let i = 0; i < 60 && p.iceSteps < 1 && !p.slip; i++) travel(t, 0, 1, -1)
+  const { z, iceSeed, iceSteps } = p
+  assert(iceSteps >= 1 && iceSteps < 1.2)
+  travel(t, 0, 120)
+  assert(p.vz === 0 && p.z < z && z - p.z < stepLength(tune.speed))
+  assert.equal(p.iceSeed, iceSeed)
+  assert.equal(p.iceSteps, iceSteps)
+  assert(!t.s.iceHoles.fen && p.hp)
+  travel(t, 0, 50, -1)
+  assert(freezing(t.s, 'a'))
+})
+
+test('an intact pond can be crossed in boots without a forced third-stride slip', () => {
+  const t = new Trial()
+  const p = t.by('a', pond, -3.8, 4.35)
+  p.vx = tune.speed
+  p.iceSeed = iceSeeds.safe
+  travel(t, 1, 56)
+  assert(p.x > pond.x + 4.2 && !onPond(p.x, p.z))
+  assert(!p.slip && p.hp === 100 && !t.s.iceHoles.fen)
 })
 
 test('three grounded strides trigger a harmless slide, even after letting go of the keys', () => {
@@ -708,6 +812,27 @@ test('pursuers skid through a reversal and a cooldown without a knockdown or a s
     t.step(150)
     assert(e.x < at && !e.slide, kind + ' resumed pursuit on snow')
   }
+})
+
+test('replaying pending steps predicts the same thin ice roll without spending it twice', () => {
+  const t = new Trial()
+  const p = t.by('a', pond, -2, 0)
+  p.iceSeed = iceSeeds.third
+  p.vx = tune.speed
+  travel(t, 1, 16)
+  const seed = p.iceSeed
+  const input = { x: 1, z: 0, yaw: Math.PI / 2, round: t.s.round, seq: ++t.sequence }
+  const view = new Prediction(p)
+  view.sent(input)
+  for (let i = 0; i < 3; i++) {
+    view.reconcile(p, t.s)
+    assert(view.local.slip?.water)
+    assert(!p.slip && p.iceSeed === seed)
+  }
+  t.game.input('a', input, t.s.now)
+  t.step()
+  assert.equal(view.local.iceSeed, p.iceSeed)
+  assert.deepEqual(view.local.slip?.water, t.a.slip?.water)
 })
 
 test('prediction and the other peer see the slip, recovery and return to walking', () => {

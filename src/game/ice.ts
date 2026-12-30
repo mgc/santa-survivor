@@ -74,7 +74,9 @@ export function icePose(s: { iceHoles: IceHoles }, p: Pick<Elf, 'id' | 'iceExit'
 
 export const ice = {
   steps: 3,
-  snowshoeSteps: 6,
+  breakChance: 0.2,
+  carefulChance: 0.05,
+  carefulSpeed: 2, // m/s at footfall
   holeRadius: 0.77,
   fractureTime: 120,
   plungeTime: 790,
@@ -85,6 +87,9 @@ export const ice = {
   // from rest, but reversing a full-speed slide takes much longer.
   grip: 4.8,
   drag: 0.85,
+  // On fragile ice the elf can dig in both heels. From normal running
+  // speed the remaining glide is shorter than one stride.
+  thinBrake: 18,
   coatDrag: 5.8,
   sledGrip: 4.1,
   // A seated driver enters at 2.5 m/s and should clear either patch.
@@ -94,12 +99,38 @@ export const ice = {
   enemyDrag: 1.45,
 }
 
-// Snowshoes grip solid ice, but even a wide footprint can break an intact
-// sheet. Once it's broken, only the existing opening is dangerous in shoes.
-export function iceStepLimit(s: World | undefined, p: Vec) {
-  if (!s?.owned.includes('shoes')) return ice.steps
+export function intactIce(s: World, p: Vec) {
   const sheet = weakIce(p.x, p.z)
-  return sheet && !s.iceHoles[sheet] ? ice.snowshoeSteps : Infinity
+  return s.phase !== 'waiting' && !!sheet && !s.iceHoles[sheet]
+}
+
+// Each elf owns a separate sequence of rolls. A carried load keeps its
+// rolls on the handles, which move together on the coordinator. Replaying
+// movement in the client never advances the simulation's random state.
+export type Footing = { iceSteps?: number; iceSeed?: number | null }
+export function stepOnIce(
+  s: World | undefined,
+  at: Vec,
+  feet: Footing,
+  strides: number,
+  pace: number,
+  seat: number,
+  start = s?.started ?? 0,
+) {
+  const before = feet.iceSteps ?? 0
+  const shoes = s?.owned.includes('shoes')
+  if (!s || !intactIce(s, at)) {
+    feet.iceSteps = shoes ? 0 : before + strides
+    return feet.iceSteps >= ice.steps ? 'slip' : undefined
+  }
+  feet.iceSteps = before + strides
+  const risk = pace <= ice.carefulSpeed ? ice.carefulChance : ice.breakChance
+  const chance = shoes ? risk / 2 : risk
+  for (let n = Math.floor(before) + 1; n <= feet.iceSteps; n++) {
+    const seed = feet.iceSeed ?? (start ^ Math.imul(seat + 1, 0x9e3779b9))
+    feet.iceSeed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
+    if (feet.iceSeed / 4294967296 < chance) return 'break'
+  }
 }
 
 export function inOpening(p: Elf, hole: IceHole) {

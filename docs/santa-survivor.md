@@ -234,7 +234,7 @@ Yesterday the team owed one car. Today Santa asks for three. Four cars and a fan
 
 **[Cannon](cannon.md)**. Pin Wisp Fen on the map and look just uphill from the pond. Two elves with empty hands press **E** at separate ropes within a second of each other. Up to four others can join while moving. Every elf can pull. You can drag a resting partner and steer by pulling at an angle. Walk together for speed. If the ropes start to strain, ease off before you lose your grip.
 
-Allow about three minutes to bring it back to camp with two elves, or two minutes with **Walk faster** and **Snow shoes**. Without Snow shoes, three steps on ice by a single carrier can bring everyone down. Get up and lift together again to finish crossing.
+Allow about three minutes to bring it back to camp with two elves, or two minutes with **Walk faster** and **Snow shoes**. On solid ice, three steps by a carrier without Snow shoes can bring everyone down. On intact thin ice, each carrier risks breaking through with every step. Get up and lift together again to finish crossing.
 
 Carry the cannon toward your target to turn the barrel. Use **E** to release your rope or **X** to set it down for everyone. It stays where you leave it through the night. Stand behind the grounded cannon and press **E** to fire. The blast kills nearby creatures and knocks back Santa for half of his maximum health. The cannon takes a minute to reload.
 
@@ -251,7 +251,9 @@ The [compact valley](design/map-ideas/README.md) forms a loop. Take the west gat
 | Sticks from trees | The first chop drops a stick. The second fells the tree. Chop the fallen trunk for three more sticks. The delivery fir and pinecone trees stay upright and give four sticks each. |
 | Ore | Equip a pickaxe to mark the nearest seam. Look for copper crowns along the Split Crown route. Each vein has 18 pieces. A hit drops one piece. A nearby barrel blast drops everything left in the vein in a loose pile. |
 | Pinecones | All grow above ground. Lift a friend with **Q** and let the top elf pick with **E**. Follow two-elf markers at Holly Hollow, the uphill trails or Timber Run. Stack three elves to reach the upper branch at Timber Run and the two branches above Wisp Fen. |
-| Wisps | At dusk, gather at the glowing pond in Wisp Fen. Carry them home or save them for a later console. |
+| Wisps | At dusk, follow the drifting blue lights onto the ice in Wisp Fen. Carry them home or save them for a later console. |
+
+**Thin ice.** Even the closest wisp is out of reach from shore. Each running step on intact ice has a 20% chance of breaking it. Slow down with short taps or a gentle stick tilt to reduce that to 5%. Snow shoes halve both chances. A partner can hold **E** nearby to pull you out.
 
 Swing again to keep cutting or mining. **E** picks up a landed piece. Anyone can collect while the woodcutter keeps swinging. Picking up a resource with a tool equipped stows the tool in a free belt slot or drops it nearby if the belt is full.
 

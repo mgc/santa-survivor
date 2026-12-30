@@ -1,3 +1,4 @@
+import { iceSeeds } from './ice-seeds.ts'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { Shift } from '../src/game/shift.ts'
@@ -334,6 +335,8 @@ const fen = { x: 55, z: -48, yaw: 0 }
 test('a crew on thin ice opens just one hole and can recover the load', () => {
   const { c, s, p, walk, lift, press } = scene(6, fen)
   lift()
+  walk(1, null)
+  for (const pull of Object.values(c.motion.pulls)) pull.iceSeed = iceSeeds.third
   walk(30, 0)
   assert.equal(c.landing?.cause, 'ice')
   assert.equal(p.filter((q) => q.slip?.water).length, 1)
@@ -348,11 +351,13 @@ test('a crew on thin ice opens just one hole and can recover the load', () => {
   assert.ok(dist(c.motion, c.parked) > 1)
 })
 
-test('snowshoes keep carriers upright on solid ice but only delay breaking thin ice', () => {
+test('snowshoes protect carriers on solid ice and reduce the risk on thin ice', () => {
   for (const start of [rim, fen]) {
     const { s, c, p, walk, lift } = scene(2, start)
     s.owned.push('walk', 'shoes')
     lift()
+    walk(1, null)
+    for (const pull of Object.values(c.motion.pulls)) pull.iceSeed = iceSeeds.careful
     walk(155, start.yaw)
     assert.ok(c.liftedAt !== null && dist(c.motion, start) > 3.25)
     assert.equal(c.landing, null)
@@ -360,7 +365,7 @@ test('snowshoes keep carriers upright on solid ice but only delay breaking thin 
     assert.ok(p.every((q) => !q.slip && q.hp))
     if (start === fen) {
       assert.ok(Math.abs(c.motion.vz + 0.66) < 0.001)
-      assert.ok(p.some((q) => q.iceSteps > ice.steps && q.iceSteps < ice.snowshoeSteps))
+      assert.ok(p.some((q) => q.iceSteps > ice.steps && q.iceSteps < 6))
       walk(45, start.yaw)
       assert.equal(s.cannon?.landing?.cause, 'ice')
       assert.ok(s.iceHoles.fen?.victim)

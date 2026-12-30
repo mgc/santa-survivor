@@ -1,5 +1,5 @@
 import { clamp, dist, forward, type Vec } from './geometry.ts'
-import { nearbyHole, startSlip, type Velocity } from './ice.ts'
+import { nearbyHole, startSlip, type Footing, type Velocity } from './ice.ts'
 import type { Toy } from './items.ts'
 import type { Elf } from './player.ts'
 import { elevation } from './terrain.ts'
@@ -24,7 +24,7 @@ export type LoadMotion = Mount & {
   blocked: boolean
   // Elastic displacement from the handle station and the elf's velocity
   // in the snow plane, excluding rigid rotation with the bed.
-  pulls: Record<string, Vec & Velocity & { iceSteps?: number }>
+  pulls: Record<string, Vec & Velocity & Footing>
 }
 export type Drop =
   | { cause: 'light' | 'heavy' | 'split' | 'set' }

@@ -12,11 +12,12 @@ import { onDeck } from './terrain.ts'
 import {
   accelerate,
   ice,
-  iceStepLimit,
   inOpening,
+  intactIce,
   nearbyHole,
   onIce,
   startSlip,
+  stepOnIce,
   type Velocity,
 } from './ice.ts'
 
@@ -171,15 +172,20 @@ export function walk(
   const len = Math.hypot(u.x, u.z)
   const groundedOnIce = !!p.hp && !p.y && !p.vy && onIce(p.x, p.z)
   const slippery = groundedOnIce && !s?.owned.includes('shoes')
+  const thin = groundedOnIce && s && intactIce(s, p)
+  const bracing = thin && !dodging(p, now) && (!len || u.x * p.vx + u.z * p.vz < 0)
   const fallen = slide(p, len > 0.08, slippery, dt, now)
-  if (!fallen) {
+  if (!fallen && bracing && slippery) {
+    accelerate(p, 0, 0, ice.thinBrake, dt)
+  } else if (!fallen) {
     if (len > 0.08) p.face = angle(u.x, u.z)
     const m = p.melee
     const planted = s && locked(p, now)
     const k =
       (speed(p, s, now) / Math.max(1, len)) * (planted ? 0.21 : s && guarding(p, now) ? 0.44 : 1)
     const step = planted && m && Math.abs(now - m.at - swings[m.kind].contact + 35) < 64 ? 1.85 : 0
-    const grip = slippery ? ice.grip : tune.acceleration
+    const slowing = thin && len * k <= ice.carefulSpeed && Math.hypot(p.vx, p.vz) > ice.carefulSpeed
+    const grip = !slippery ? tune.acceleration : slowing ? ice.thinBrake : ice.grip
     const brake = slippery ? ice.drag : tune.brake
     accelerate(
       p,
@@ -247,17 +253,18 @@ export function walk(
     p.vx = p.vz = 0
     return
   }
-  // Count actual grounded strides, including a coast after releasing
-  // the keys. Riding, bracing on the handles and jumping are safe.
-  const limit = groundedOnIce && !fallen && onIce(p.x, p.z) ? iceStepLimit(s, p) : Infinity
-  if (limit === Infinity) {
+  // Keep partial strides across a pause. A glide with heels planted
+  // doesn't add footfalls on thin ice. Solid ice still counts coasting.
+  if (!groundedOnIce || fallen || !onIce(p.x, p.z)) {
     p.iceSteps = 0
     return
   }
+  if (bracing) return
   const pace = Math.hypot(p.vx, p.vz)
-  p.iceSteps += Math.min(pace * dt, Math.hypot(p.x - x, p.z - z)) / stepLength(pace)
-  if (p.iceSteps >= limit && !dodging(p, now))
-    startSlip(p, now, !hole && s?.phase !== 'waiting')
+  const strides = Math.min(pace * dt, Math.hypot(p.x - x, p.z - z)) / stepLength(pace)
+  const fall = stepOnIce(s, p, p, strides, pace, p.i)
+  if (fall === 'break' || (fall === 'slip' && !dodging(p, now)))
+    startSlip(p, now, fall === 'break')
 }
 
 function disk(a: Vec, dx: number, dz: number, b: Vec, r: number) {

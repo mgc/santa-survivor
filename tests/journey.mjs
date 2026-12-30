@@ -25,7 +25,9 @@ import { logPatch, timberTarget } from '../src/game/timber.ts'
 import { free, clear, crossesBox } from '../src/game/movement.ts'
 import { pathTo } from '../src/game/navigation.ts'
 import { forward } from '../src/game/geometry.ts'
-import { patches, creekBanks, mill, chest, bench, tree, wrap } from '../src/game/yard.ts'
+import { onPond } from '../src/game/ice.ts'
+import { wispAt, wispSites } from '../src/game/wisps.ts'
+import { fen, patches, creekBanks, mill, chest, bench, tree, wrap } from '../src/game/yard.ts'
 
 const letters = ['w', 'wd', 'd', 'ds', 's', 'sa', 'a', 'aw']
 // The shortcut to Holly Hollow crosses breakable ice. Take the bridge.
@@ -95,6 +97,45 @@ export async function walkTo(a, goal, tol = 0.37, turn = true) {
     await keys(a)
   }
   await sleep(175)
+}
+
+// Keep steering while gathering. The lights drift, and the bank is outside
+// pickup range. Hop between lights and keep moving until back on snow.
+export async function gatherWisps(a, count, photo) {
+  const end = Date.now() + 18000
+  const closest = () =>
+    wispSites
+      .filter((v) => a.s.patches[v.id])
+      .map((v) => wispAt(a.s, v))
+      .sort((p, q) => dist(a.p, p) - dist(a.p, q))[0]
+  await face(a, closest())
+  if (photo) await shot(a, photo)
+  let lastJump = 0, lastPick = 0
+  try {
+    while (true) {
+      const p = a.p
+      const done = p.hand?.items?.length === count
+      const icy = onPond(p.x, p.z)
+      if (done && !icy) return
+      assert(p.hp && Date.now() < end, p.name + ' stranded at the fen')
+      const q = done ? fen : closest()
+      assert(q, 'Missing wild wisp')
+      const dir = Math.round((diff(bearing(p, q), p.yaw) * 4) / Math.PI)
+      await keys(a, letters[(dir + 8) % 8])
+      if (icy && !p.y && !p.vy && a.s.now - lastJump > 150) {
+        await key(a, 'Space')
+        lastJump = a.s.now
+      }
+      const pick = !done && target(p, a.s)
+      if (pick?.patch?.item === 'wisp' && !pick.blocked && a.s.now - lastPick > tune.pickDelay) {
+        await key(a, 'e')
+        lastPick = a.s.now
+      }
+      await sleep(24)
+    }
+  } finally {
+    await keys(a)
+  }
 }
 
 export async function arrive(a, kind) {

@@ -416,8 +416,12 @@ const images = {
     path('M10 5L20 4L16 18L2 25L4 10Z', gold) +
     ink('M16 18L27 13M17 19L21 26'),
   wisp:
-    path('M25 1Q34 14 16 19Q11 22 14 29Q-3 22 9 13Q14 8 14 5Q18 9 16 12Q25 9 25 1Z', mint) +
-    disc(11, 22, 5, ivory, 'none'),
+    disc(16, 16, 9, blue) +
+    disc(16, 16, 5, '#dcffff', 'none') +
+    disc(6, 6, 2.3, '#7bdbff', 'none') +
+    disc(27, 9, 1.8, ivory, 'none') +
+    disc(24, 26, 2.4, '#7bdbff', 'none') +
+    disc(5, 23, 1.5, ivory, 'none'),
   chest:
     path('M3 11Q5 3 15 5Q28 2 29 10V27H3Z', wood) +
     ink('M3 14H29M8 7V26M23 7V26', gold, 2.3) +

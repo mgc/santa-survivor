@@ -1,3 +1,4 @@
+import { marshLights, lightFen } from './marshfire.ts'
 import { lampLight, lampShader, trailLight, trailShader } from './lamp-light.ts'
 import { fixedInstances, SceneryView } from './scenery-view.ts'
 import { forInstances } from './scene-draw.ts'
@@ -23,6 +24,7 @@ export type Model = T.Mesh<T.BufferGeometry, T.Material>
 export class Models {
   low = false
   readonly shadows = movingShadows()
+  readonly marsh = marshLights()
   meshes = new Map<string, T.BufferGeometry>()
   private sunFaces = new Map<string, T.BufferAttribute>()
   painted = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide })
@@ -244,6 +246,7 @@ export class Models {
         )
       winterAir(s)
       winterShadows(s)
+      lightFen(s, this.marsh)
     }
     this.painted.onBeforeCompile = (s, renderer) => {
       this.smooth.onBeforeCompile(s, renderer)

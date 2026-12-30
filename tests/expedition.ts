@@ -18,7 +18,6 @@ import {
   patches,
   smallTrees,
   inSquare,
-  routes,
   east,
   fen,
   pond,
@@ -46,6 +45,7 @@ import { attackSpec } from '../src/game/combat.ts'
 import { slapTarget } from '../src/game/slap.ts'
 import { budget, workForToday } from '../src/game/planner.ts'
 import type { Difficulty } from '../src/game/difficulty.ts'
+import { wispAt, wispSites } from '../src/game/wisps.ts'
 import { tune } from '../src/game/rules.ts'
 import type { Action } from '../src/game/player.ts'
 import type { Phase } from '../src/game/world.ts'
@@ -82,7 +82,9 @@ export const seconds = (ms: number) => Number((ms / 1000).toFixed(2))
 const throughGate = [
   { x: 2, z: 1.55 },
   east,
-  ...[...routes.east].reverse().slice(1, [...routes.east].reverse().indexOf(fen) + 1),
+  { x: 31, z: -12 },
+  { x: 39, z: -24 },
+  fen,
 ]
 const stand = (v: Vec, d = 1.75) => ({ x: v.x, z: v.z + d })
 // A real wipe is a campaign result. Navigation or interaction failures
@@ -138,7 +140,8 @@ export class Expedition {
     }
     if (s.dusk)
       for (const p of Object.values(s.players)) {
-        if (!p.hp || p.impactAt || dodging(p, s.now)) continue
+        // A dodge on thin ice can lock out the jump on the next stride.
+        if (!p.hp || p.impactAt || dodging(p, s.now) || dist(p, pond) <= pond.r) continue
         // Save a tap for the bite. A slap started in the last quarter
         // second would keep our hands busy right through the dodge.
         if (!p.dodgeAt || s.now - p.dodgeAt >= dodgeDelay) {
@@ -260,6 +263,9 @@ export class Expedition {
       throw Error(
         [id, key, JSON.stringify(args), block, 'near', p.x, p.z, 'on', this.s.day].join(' '),
       )
+    // A parcel is delivered on the E press. If the bell falls during the
+    // usual pause, let deliver() check the parked serial before the shift ends.
+    if (face === tree && this.s.deadline - this.s.now <= 5000 / tune.hz) return
     yield* this.wait(5)
   }
 
@@ -336,8 +342,6 @@ export class Expedition {
       const dir = forward((i * Math.PI) / 8)
       return { x: site.x + dir.x * 1.68, z: site.z + dir.z * 1.68 }
     })
-      // Collect wisps from the bank, with room to stop before the ice.
-      .filter((q) => site.item !== 'wisp' || dist(q, pond) >= pond.r + 0.85)
       .filter((q) => free(q, 0.48, this.s) && clear(q, site, site.id, this.s))
       .filter((q) => {
         if (!this.s.timber[site.id]?.fall) return true
@@ -612,22 +616,42 @@ export class Expedition {
     const begin = s.now
     yield* this.route(id, throughGate)
     while (!s.dusk) yield
-    for (let j = 0; j < count; j++) {
-      const q = patches
-        .filter((v) => v.item === 'wisp' && s.patches[v.id])
-        .sort((a, b) => dist(a, p) - dist(b, p))[0]
+    // Follow the moving light, hopping before a full stride on thin ice.
+    // Head for the trail as soon as the last light is in hand.
+    const back = throughGate.slice(0, -1).reverse()
+    let picked = 0
+    while (picked < count || dist(p, pond) <= pond.r) {
+      assert(p.hp, 'Courier down at Wisp Fen')
+      const q =
+        picked === count
+          ? back[0]
+          : wispSites
+              .filter((v) => s.patches[v.id])
+              .map((v) => wispAt(s, v))
+              .sort((a, b) => dist(a, p) - dist(b, p))[0]
       assert(q, 'Missing wild wisp')
-      // Cut back via the south bank when changing sides of the fen.
-      if (Math.abs(p.x - pond.x) > 1 && (p.x - pond.x) * (q.x - pond.x) < 0) yield* this.go(id, fen)
-      yield* this.patch(id, q)
-      yield* this.press(id, 'e', {}, q)
-      assert(p.hand?.kind === 'bundle' && p.hand.items.length === j + 1)
-      this.wispPickup++
+      const d = dist(p, q) || 1
+      const yaw = bearing(p, q)
+      if (p.iceSteps >= 0.6) this.t.send(id, 'jump', {}, yaw)
+      this.input(id, (q.x - p.x) / d, (q.z - p.z) / d, yaw)
+      const aim = picked < count ? target({ ...p, yaw }, s) : undefined
+      if (aim?.patch?.item === 'wisp' && !aim.blocked) {
+        this.t.ok(id, 'e', {}, yaw, 0)
+        picked++
+        assert(p.hand?.kind === 'bundle' && p.hand.items.length === picked)
+        this.wispPickup++
+      }
+      yield
     }
-    // Don't stop by the reeds if a predator is closing on the bank.
-    const back = [...throughGate].reverse()
-    if (s.enemies.some((e) => dist(e, fen) < 10)) back.shift()
-    yield* this.route(id, back)
+    for (const waypoint of back) {
+      for (const tick of this.go(id, waypoint, waypoint, 0.65)) {
+        // Don't stop at the gate and push into a wolf standing on the marker.
+        // The next leg can find a path from either side of it.
+        if (dist(p, waypoint) < 1.6 && s.enemies.some((e) => e.hp && dist(e, waypoint) < 1.1))
+          break
+        yield tick
+      }
+    }
     yield* this.unload(id)
     this.fenTrip = seconds(s.now - begin)
     this.wispTime = seconds(s.now - (s.deadline - duskDuration(s.days)))

@@ -627,7 +627,7 @@ function controls(s: World) {
   if (layout === 'Controller')
     return (
       '<section><h3>In the yard</h3>' +
-      row('WASD', 'Move relative to your view') +
+      row('WASD', 'Move relative to your view. Tilt gently to walk slowly.') +
       row('Right stick', 'Look around, aim and steer') +
       row('Space', 'Jump with your load') +
       interact +
@@ -712,7 +712,7 @@ function controls(s: World) {
     shiftLength(s) +
     '. With ' +
     duskTime(s) +
-    ' left, wisps appear at Wisp Fen. Thin ice breaks after 3 steps, or 6 with snowshoes. Clear the square at the bell. If everyone falls, the game ends.</p></section>'
+    ' left, wisps appear at Wisp Fen. Each step on thin ice has a 20% chance of breaking it. Moving slowly cuts that to 5%. Snow shoes halve both risks. Clear the square at the bell. If everyone falls, the game ends.</p></section>'
   )
 }
 

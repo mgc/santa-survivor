@@ -1,6 +1,7 @@
+import { wispAt, wispSites } from '../game/wisps.ts'
 import { indoors, porchDoor } from '../game/interior.ts'
 import { keyName } from './keys.ts'
-import { forest, routes, west, east, type Patch, patches } from '../game/yard.ts'
+import { forest, routes, west, east, patches } from '../game/yard.ts'
 import { dist, type Vec } from '../game/geometry.ts'
 import { freezing, icePatches } from '../game/ice.ts'
 import { hasHighJump, type Elf } from '../game/player.ts'
@@ -136,10 +137,6 @@ function woodcut() {
   )
 }
 let backdrop = ''
-function wisp(k: Patch) {
-  const [x, y] = xy(k)
-  return '<span class="map-wisp" style="' + at(x, y) + '" title="Wisp"></span>'
-}
 export function mapView(s: World, p: Elf, where?: Destination) {
   if (!backdrop) backdrop = woodcut()
   const crew = online(s)
@@ -160,9 +157,9 @@ export function mapView(s: World, p: Elf, where?: Destination) {
     .join('')
   const wisps =
     s.dusk && s.phase === 'working'
-      ? patches
-          .filter((k) => k.item === 'wisp' && s.patches[k.id])
-          .map(wisp)
+      ? wispSites
+          .filter((k) => s.patches[k.id])
+          .map((k) => `<span class="map-wisp" data-wisp="${k.id}" title="Wisp"></span>`)
           .join('')
       : ''
   // Mark the four boughs in reach of a lift or a high jump. Stacks of three can
@@ -215,6 +212,14 @@ export function movePins(root: HTMLElement, s: World, p: Elf, pinned?: Destinati
     const [x, y] = xy(indoors(q) ? porchDoor : q)
     const pin = root.querySelector<HTMLElement>('[data-map-elf="' + q.i + '"]')!
     pin.style.cssText = at(x, y) + ';--elf:' + colors[q.profile?.color ?? q.i] + ';--heading:' + q.yaw + 'rad'
+  }
+  if (s.dusk && s.phase === 'working') {
+    for (const site of wispSites) {
+      if (!s.patches[site.id]) continue
+      const pin = root.querySelector<HTMLElement>('[data-wisp="' + site.id + '"]')!
+      const [x, y] = xy(wispAt(s, site))
+      pin.style.cssText = at(x, y)
+    }
   }
   // Preview a destination before committing. The stock buttons are also
   // waypoints, so the party can inspect the nearest source of a material.

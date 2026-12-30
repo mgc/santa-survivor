@@ -28,9 +28,9 @@ const rival = (a, kind) => a.s.enemies.find((e) => e.kind === kind)
 
 async function fen(d, t) {
   const [red] = d.crew
-  dusk(t, 105)
+  dusk(t, 32)
   t.s.patches.wisp0 = 1
-  await places(d, t, [54.1, -39.8, patch('wisp0')], [58.54, -38.95, -1.035])
+  await places(d, t, [55, -45.27, patch('wisp0')], [58.54, -38.95, -1.035])
   spawnEnemy(t.s, 'wolf', { x: 46.6, z: -45.55 }, 2250)
   return async (mark, log) => {
     const wolf = () => rival(red, 'wolf')
@@ -43,6 +43,7 @@ async function fen(d, t) {
     await sleep(470)
     mark('flee')
     await keys(red, 's')
+    await key(red, 'Space')
     await sleep(1140)
     await keys(red)
     await sleep(900)

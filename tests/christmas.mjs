@@ -23,7 +23,7 @@ import {
   until,
 } from './driver.mjs'
 import { creature } from '../src/game/combat.ts'
-import { arrive, collect, make, stow, store, walkTo } from './journey.mjs'
+import { arrive, collect, gatherWisps, make, stow, store, walkTo } from './journey.mjs'
 import { east, fen, mill, patches } from '../src/game/yard.ts'
 import { placement } from '../src/game/inventory.ts'
 import { stage, starLit } from '../src/game/orders.ts'
@@ -91,12 +91,7 @@ async function wisp(a, record, prefix, count) {
   await walkTo(a, east)
   await walkTo(a, fen)
   await until(() => a.s.dusk, 35000, 'first glow')
-  for (let i = 0; i < count; i++) {
-    const q = patches
-      .filter((q) => q.item === 'wisp' && a.s.patches[q.id])
-      .sort((p, q) => dist(a.p, p) - dist(a.p, q))[0]
-    await collect(a, q)
-  }
+  await gatherWisps(a, count)
   record.fen = left(a)
   assert.deepEqual(a.p.hand.items, Array(count).fill('wisp'))
   const wolf = a.s.enemies

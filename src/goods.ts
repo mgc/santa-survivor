@@ -1,3 +1,4 @@
+import { carriedWisp } from './marshfire.ts'
 import { bedside, cabinElfScale, indoors } from './game/interior.ts'
 import { presentView } from './present-view.ts'
 import { recorderGeometry } from './recorder.ts'
@@ -69,7 +70,7 @@ const kits: Record<Exclude<Gear, 'fountain' | 'boneKnife'>, string> = {
   turret: 'TurretBase',
   barricade: 'Palisade',
 }
-const materials: Record<Ingredient, string> = {
+const materials: Record<Exclude<Ingredient, 'wisp'>, string> = {
   wood: 'Log',
   stone: 'Stone',
   berry: 'Holly',
@@ -77,7 +78,6 @@ const materials: Record<Ingredient, string> = {
   cone: 'Pinecone',
   ore: 'Copper',
   ice: 'Iceshard',
-  wisp: 'Lanternbug',
 }
 
 // XYZ scales and pivot height for each Blender mesh in a loose load.
@@ -113,6 +113,7 @@ function tag(text: string) {
 export function goods(scene: T.Scene, m: Models, eye?: Vec) {
   const presents = presentView(scene, m)
   const recorder = recorderGeometry()
+  const wisps = carriedWisp()
   let cocoa: ReturnType<typeof fountainArt> | undefined
   const fountain = () => (cocoa ??= fountainArt(m))
   const pile = snowballPile(scene)
@@ -200,6 +201,12 @@ export function goods(scene: T.Scene, m: Models, eye?: Vec) {
       const n = item.items.length
       item.items.forEach((k, i) => {
         const t = n % 2 && i === n - 1 ? 0 : i % 2 === 1 ? 0.132 : -0.132
+        if (k === 'wisp') {
+          const spark = wisps.make(item.id + i)
+          spark.position.set(t, Math.floor(i / 2) * 0.22, 0)
+          g.add(spark)
+          return
+        }
         const obj = m.make(
           materials[k],
           g,
@@ -207,7 +214,7 @@ export function goods(scene: T.Scene, m: Models, eye?: Vec) {
           Math.floor(i / 2) * 0.22,
           0,
           k === 'wood' ? 0.632 : 1,
-          k === 'wisp' ? m.lit : k === 'ore' ? m.copper : m.painted,
+          k === 'ore' ? m.copper : m.painted,
         )
         obj.rotation.y = k === 'stick' ? 1.3 : 0.063 * i
       })
@@ -276,6 +283,7 @@ export function goods(scene: T.Scene, m: Models, eye?: Vec) {
     paper.update(s, now, s.tying ? views.get(s.tying.toy.id) : undefined)
   }
   function snow(s: World, now: number, me: Elf, parent: T.Object3D = scene) {
+    wisps.time.value = (now - s.started) / 1000
     if (s.bedsideRecorder && indoors(me)) {
       const id = s.bedsideRecorder
       const { x, z } = bedside
