@@ -1,9 +1,9 @@
 import * as T from 'three'
-import { compilePass } from '../scene-draw.ts'
+import { compilePass, drawPixel } from '../scene-draw.ts'
 import { elf } from '../elf.ts'
 import { features, targets } from '../faces/head.ts'
 import { newElf } from '../game/player.ts'
-import type { Profile } from '../game/profile.ts'
+import { defaults, type Profile } from '../game/profile.ts'
 import { Models } from '../models.ts'
 
 // A separate portrait rig shares the loaded meshes. Trying on a hat cannot
@@ -87,16 +87,24 @@ export function resultPortraits(renderer: T.WebGLRenderer, models: Models) {
   const { scene, camera, poseElf } = studio(models, 'light')
   const size = 224
   const target = new T.WebGLRenderTarget(size, size, { samples: 4, colorSpace: T.SRGBColorSpace })
+  const pose = (profile: Profile) => poseElf(profile, 700, 1 / 30, 0.83, -0.12, true)
   renderer.domElement.addEventListener('webglcontextlost', () => target.dispose())
   return {
-    prepare: () => compilePass(renderer, target, scene, camera),
+    prepare() {
+      compilePass(renderer, target, scene, camera)
+      if (renderer.getContext().isContextLost()) return
+      // Drivers can defer work until the first draw on this multisample
+      // target. Exercise the same clothes, face and fade without a readback.
+      pose(defaults[0])
+      drawPixel(renderer, scene, camera, target)
+    },
     async still(profile: Profile) {
       const saved = renderer.getRenderTarget()
       const alpha = renderer.getClearAlpha()
       const bytes = new Uint8Array(size * size * 4)
       let ready
       try {
-        poseElf(profile, 700, 1 / 30, 0.83, -0.12, true)
+        pose(profile)
         renderer.setClearAlpha(0)
         renderer.setRenderTarget(target)
         renderer.render(scene, camera)

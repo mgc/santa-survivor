@@ -193,7 +193,7 @@ function current(
   stream.rotation.x = -Math.PI * 0.5
   stream.position.set(creek.x, creek.h, creek.z)
   scene.add(pool, stream)
-  const fen = brokenIce(scene, water, fenOpening, pond.h)
+  const fen = brokenIce(scene, water, fenOpening, pond.h, m.warmup)
   const north = brokenIce(scene, water, northOpening, creek.h)
   const south = brokenIce(scene, water, southOpening, creek.h)
   // Cold air pools under the trees behind the standing stones. Each
@@ -632,7 +632,19 @@ export function landmarks(scene: T.Scene, m: Models, shade: T.Texture, tracks: T
     return { p, near, far }
   })
   batchStock(scene, grove, m.view)
-  landmark(m.make('HollowBridge', scene, bridge.x, bridge.h, bridge.z, 1, bridgeSnow(m, tracks)))
+  const crossing = m.make(
+    'HollowBridge',
+    scene,
+    bridge.x,
+    bridge.h,
+    bridge.z,
+    1,
+    bridgeSnow(m, tracks),
+  )
+  landmark(crossing)
+  // The defeat camera can bring the distant snowy bridge into view for
+  // the first time when pulling away from the fen.
+  m.warmup.add(new T.Mesh(crossing.geometry, crossing.material))
   const waterline = creek.h
   for (const [dx, dz, w, h] of creekRocks) {
     m.place(

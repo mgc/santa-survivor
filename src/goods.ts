@@ -121,6 +121,9 @@ export function goods(scene: T.Scene, m: Models, eye?: Vec) {
   const presents = presentView(scene, m)
   const recorder = recorderGeometry()
   const wisps = carriedWisp()
+  // Picking up a wisp just before a slip switches from the pond's
+  // lights to a separate program shared by hands and dropped items.
+  m.warmup.add(wisps.make(0))
   let cocoa: ReturnType<typeof fountainArt> | undefined
   const fountain = () => (cocoa ??= fountainArt(m))
   const pile = snowballPile(scene)

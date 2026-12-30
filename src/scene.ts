@@ -131,6 +131,9 @@ export async function build(
     if (low) low.render(world, eye)
     else renderer.render(world, eye)
   }
+  for (const mesh of m.warmup.children) mesh.frustumCulled = false
+  m.warmup.visible = false
+  scene.add(m.warmup)
   // Submit the programs together. With several views sharing ANGLE,
   // compileAsync's per-material status queries can stall for over a minute.
   // Poll one bounded fence while the CPU builds the terrain. The hidden
@@ -155,7 +158,7 @@ export async function build(
     prepare(camera: T.Camera) {
       // Creating the multisample target can wait on pending WebGL commands.
       // Allocate it only after the main scene has finished compiling.
-      void portraits.prepare()
+      portraits.prepare()
       environment.prepare()
       trail.prepare()
       const { root: sample, ribbon } = avatars[0]
@@ -163,6 +166,7 @@ export async function build(
       const sweeping = ribbon.visible
       let coat: T.Mesh | undefined
       try {
+        m.warmup.visible = true
         // Low skips the full compile. Draw one elf with the blade trail
         // to keep the first block and the first stride free of shader links.
         sample.visible = ribbon.visible = true
@@ -185,6 +189,7 @@ export async function build(
         outlines[0](true)
         drawPixel(renderer, scene, camera)
       } finally {
+        m.warmup.visible = false
         coat?.removeFromParent()
         outlines[0](false)
         sample.visible = visible

@@ -224,6 +224,9 @@ function bird(scene: T.Scene, m: Models, paint: T.Material) {
 export function crows(scene: T.Scene, m: Models) {
   const paint = plumage(m)
   const bark = m.canopy(m.painted)
+  // The chase camera dips with a falling elf. Even on Low a high
+  // branch can enter the top of the view as the ice breaks.
+  m.warmup.add(new T.Mesh(m.geometry('CrowRoost0'), bark))
   const perches = crowRoosts.map((p, i) => {
     // Branches are part of the tree, even on days without a flock.
     const perch = m.make('CrowRoost' + i, scene, p.x, elevation(p.x, p.z) + p.y, p.z, 1, bark)

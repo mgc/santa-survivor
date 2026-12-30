@@ -29,6 +29,9 @@ export class Models {
   low = false
   readonly shadows = movingShadows()
   readonly marsh = marshLights()
+  // Meshes for the loading pixel. Share the live geometry and material
+  // without moving props or changing culling during a context restore.
+  readonly warmup = new T.Group()
   meshes = new Map<string, T.BufferGeometry>()
   private sunFaces = new Map<string, T.BufferAttribute>()
   painted = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide })
