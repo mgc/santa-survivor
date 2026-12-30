@@ -329,6 +329,7 @@ export async function build(
             : undefined,
           !cinema ? nearbyHole(s, p) : null,
           !cinema ? (props.grip(p.id) ?? cannon.grip(s, p) ?? saws.grip(p)) : undefined,
+          !cinema ? s : undefined,
         )
         rig.face?.apply(perform[p.i](s, p, actors, now))
         rig.wear(crownFor(s, p), cinema ? Infinity : now)

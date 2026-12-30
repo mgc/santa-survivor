@@ -90,7 +90,14 @@ export function longbow(load: T.Group) {
   const nock = new T.Vector3(),
     tip = new T.Vector3()
   bow.visible = false
-  return (p: Elf, now: number, yaw: number, active: boolean, shot?: ReturnType<typeof bowAim>) => {
+  return (
+    p: Elf,
+    now: number,
+    yaw: number,
+    active: boolean,
+    shot?: ReturnType<typeof bowAim>,
+    rolling = false,
+  ) => {
     bow.visible = active
     if (!active) return
     const aim = shot ?? bowAim(p, now)
@@ -115,7 +122,7 @@ export function longbow(load: T.Group) {
     )
     const bend = 0.31 * power + 0.06 * kick * Math.sin(age < 320 ? age * 0.095 : 0)
     nock.set(0, 0, nockDistance(power) + 0.085 * kick * Math.cos(age < 320 ? age * 0.083 : 0))
-    arrow.visible = age >= followThrough
+    arrow.visible = age >= followThrough && !rolling
     arrow.position.copy(nock)
     arrow.position.z -= shaftLength
     for (const { wood, string, side } of limbs) {

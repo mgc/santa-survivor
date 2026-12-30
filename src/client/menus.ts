@@ -657,7 +657,7 @@ function controls(s: World) {
         'Attack or help. Hold to keep chopping or mining. Hold and release to shoot a bow.',
       ) +
       row('RMB', 'Block, parry or cancel a bow shot. Hold for free look with a sled or trap.') +
-      row('Shift', 'Dodge as you move or hop back from rest') +
+      row('Shift', 'Dodge roll as you move, or backward from rest') +
       row('F', 'Slap together to interrupt an enemy') +
       row('Q', 'Press the left stick to lift, lower or climb down') +
       row('R', 'Press the right stick to snatch or unpack a big present') +
@@ -676,7 +676,7 @@ function controls(s: World) {
         row('Drag', 'Look around with a free mouse') +
         row('Click/Esc', 'Double-click to capture. Esc releases the mouse.')) +
     row('Space', 'Jump with your load') +
-    row('Shift', 'Dodge as you move, or hop back from rest') +
+    row('Shift', 'Dodge roll as you move, or backward from rest') +
     interact +
     row('Tab', 'Open a station or change your wrapping paper') +
     row('X', 'Close a menu or drop what you’re holding') +
