@@ -531,19 +531,16 @@ main:has(#lobby[aria-busy][hidden]) #loading {
   position: absolute;
   right: var(--inset);
   top: var(--inset);
-  display: flex;
-  flex-direction: column;
-  align-items: end;
-  gap: 0.18rem;
 }
 #clock .plaque {
+  display: grid;
+  grid-template-columns: 1.28em 3em auto;
+  gap: 0.33em;
+  padding: 0.4em 0.7em;
   font-size: 1.36rem;
   font-variant-numeric: tabular-nums;
-  padding: 0.23em 0.59em;
-  gap: 0.33em;
-}
-#clock .plaque .icon {
-  margin-left: -0.04em;
+  text-align: center;
+  white-space: nowrap;
 }
 #clock.urgent .plaque {
   color: #ffb072;
@@ -559,12 +556,29 @@ main:has(#lobby[aria-busy][hidden]) #loading {
   }
 }
 #clock small {
-  color: #fff;
-  font: 600 max(12px, 0.69rem)/1.26 var(--sans);
-  background: #091d31c4;
-  padding: 0.12em 0.5em 0.19em;
-  border-radius: 0.25em;
+  width: 8.2em;
+  border-left: 1px solid #f2cd8570;
+  padding-left: 0.8em;
+  color: var(--ivory);
+  font: 600 max(12px, 0.72rem)/1.5 var(--sans);
   letter-spacing: 0.01em;
+}
+@media (max-width: 1140px) {
+  #clock .plaque {
+    grid-template-columns: 1.28em 3em;
+    padding: 0.3em 1.1em;
+    row-gap: 0.06em;
+  }
+  #clock small {
+    grid-column: 1 / -1;
+    justify-self: center;
+    border: 0;
+    padding: 0;
+    line-height: 1.25;
+  }
+  #room.working {
+    top: calc(var(--inset) + 4.35rem);
+  }
 }
 #dot {
   position: absolute;
@@ -1158,9 +1172,6 @@ main:has(#lobby[aria-busy][hidden]) #loading {
   }
   #boss {
     min-width: 22rem;
-  }
-  #room.working {
-    top: calc(var(--inset) + 4rem);
   }
 }
 @media (max-width: 590px) {

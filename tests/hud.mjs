@@ -229,8 +229,13 @@ try {
   await text('#shift-ribbon', '5 days until Christmas!')
   const openedAt = await page.evaluate(() => performance.now())
   await hidden('#lesson')
+  const clock = page.locator('#clock .plaque')
+  await text('#clock .plaque small', 'Dec 20')
+  const initialTime = await clock.locator('#time').innerText()
+  const clockFrame = await clock.boundingBox()
   await sizes(async () => {
     await unobstructed('#shift-ribbon,#clock,#order')
+    await unobstructed('#clock,#room')
   })
   await text('#lesson', 'wood')
   await visible('#shift-ribbon')
@@ -238,6 +243,8 @@ try {
   await page.locator('#shift-ribbon').waitFor({ state: 'hidden', timeout: 12_000 })
   const ribbonMs = (await page.evaluate(() => performance.now())) - openedAt
   assert(ribbonMs >= 9000 && ribbonMs <= 11_000, `Morning ribbon lasted ${ribbonMs} ms`)
+  assert.notEqual(await clock.locator('#time').innerText(), initialTime)
+  assert.deepEqual(await clock.boundingBox(), clockFrame, 'Clock frame moved as time ticked down')
   await hidden('#santa-letter')
   await fit('#clock,#lesson,#order,#belt,#context')
   await shot('opening')
