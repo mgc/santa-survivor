@@ -20,7 +20,19 @@ for y, r, h, c in [
     (3.13, 1.105, 0.135, brass),
     (3.25, 0.9, 0.16, bronze),
 ]:
-    if c == brass:
+    if c in (iron, wood):
+        # Leave a pocket in the front of the drum, deep enough for the
+        # clockwork and a whole toy behind the closed doors.
+        rings = []
+        for height, radius in [(y - h / 2, r * .97), (y + h / 2, r)]:
+            ring = [M.pt((radius * sin(j*pi/12), height, g + radius * cos(j*pi/12)), c)
+                    for j in range(2, 23)]
+            ring.extend(M.pt((x, height, -1.47), c) for x in (-.53, .53))
+            rings.append(ring)
+        M.join(*rings)
+        M.face(rings[0][::-1], False)
+        M.face(rings[1], False)
+    elif c == brass:
         # Rolled lips and a recessed turned band. Adjacent rings give the
         # reflection a continuous curve as the camera passes the engine.
         M.tube([(0,y+dy,g,r+dr) for dy,dr in [
@@ -55,26 +67,16 @@ M.box((0, 1.395, -1.06), (2.72, 0.17, 0.94), oak)
 M.box((0, 1.44, -1.06), (2.74, 0.035, 0.955), brass)
 M.tube([(0,0,g),(0,.185,g)],1.17,wood,24)
 M.tube([(0,.14,g),(0,.19,g)],1.18,bronze,24)
-# Recess the toy outlet into the cabinet. Carry the conveyor a couple of
-# slats inside so the opening has depth when viewed from either side.
-M.box((0, 0.816, -0.995), (1.38, 1.07, 0.43), iron)
-M.box((0, 0.85, -0.769), (1.04, 0.77, 0.04), coal)
-M.box((0, 1.28, -0.641), (1.25, 0.139, 0.312), bronze)
-M.box((0, 0.412, -0.641), (1.23, 0.188, 0.312), iron)
-for i in [1, 2]:
-    M.box((0, 0.52 + i * 0.029, -0.46 - i * 0.12), (1.01, 0.1, 0.12),
-          shade(oak, 0.68 - 0.23 * i), 0.01, rot(0.24, "X"))
+# The conveyor levels out just inside the cabinet.
+M.box((0, .92, -1.454), (1.09, .86, .055), bark)
+M.box((0, 1.316, -.956), (1.34, .046, .942), bronze, .008)
+M.box((0, .412, -.956), (1.34, .188, .942), iron)
+for i in range(8):
+    M.box((0, .535, -.58 - i * .12), (1.05, .1, .12), oak, .009)
 for s in [-1, 1]:
-    M.box((s * 0.583, 0.826, -0.645), (0.17, 0.87, 0.32), bronze)
-    M.beam((s * 0.615, 0.774, -0.481), (s * 0.615, 1.22, -0.48), 0.135, 0.131, brass)
-    M.beam((s * 0.615, 1.22, -0.48), (0, 1.53, -0.48), 0.136, 0.133, brass)
+    M.box((s * .591, .846, -.956), (.158, .912, .942), bronze)
     M.beam((s * 0.603, 0.66, -0.53), (s * 0.603, 0.37, 0.56), 0.135, 0.21, bronze)
     M.box((s * 0.605, 0.205, 0.439), (0.163, 0.415, 0.169), wood)
-    # Copper fasteners and a recessed red fillet on the chute arch.
-    for x,y in [(.615,.84),(.615,1.201),(.164,1.447)]:
-        M.tube([(s*x,y,-.422,.038),(s*x,y,-.399,.042),
-                (s*x,y,-.388,.031)],0,bronze,6,smooth=False)
-    M.beam((s*.529,1.263,-.414),(s*.231,1.414,-.414),.027,.009,lacquer,.003)
     for dz in [-.29,-.07,.15,.37]:
         M.ball((s*.605,.71-.269*(dz+.29),dz),(.026,.02,.026),brass,6,3)
 for i in range(9):
@@ -85,9 +87,38 @@ for i in range(9):
         0.01,
         rot(0.24, "X"),
     )
-M.torus((0, 1.592, -0.59), 0.233, 0.043, brass)
-M.tube([(0, 1.596, -0.683), (0, 1.596, -0.567)], 0.218, lacquer, 24)
-snowflake(M,0,1.596,-.561,.163,ivory,.011)
+
+# One plain enamel panel, mirrored at the opposite hinge in the game.
+door = Clay()
+green = "107451"
+finish[green] = (.38, 0.)
+door.box((.25, 0, 0), (.488, .692, .052), green, .011)
+door.box((.25, 0, .026), (.416, .618, .012), brass, .003)
+door.box((.25, 0, .035), (.396, .598, .019), shade(green, .78), .006)
+for y in [-.224, .224]:
+    door.tube([(0, y-.053, .022), (0, y+.053, .022)], .024, brass, 10)
+    door.box((.054, y, .048), (.116, .036, .014), bronze, .005)
+    door.ball((.098, y, .057), .013, brass, 8, 4)
+door.tube([(.412, 0, .04), (.412, 0, .071)], .017, bronze, 8)
+door.ball((.412, 0, .081), .034, brass, 12, 6)
+door.build("MillDoor")
+
+# The two wheels have the same tooth pitch and turn on their own axles.
+for name, teeth in [("MillGear", 15), ("MillPinion", 10)]:
+    gear = Clay()
+    radius = .0172 * teeth
+    gear.torus((0, 0, 0), radius - .039, .015, brass, teeth*2, 6)
+    for i in range(teeth):
+        a = tau*i/teeth
+        gear.box(((radius-.004)*cos(a), (radius-.004)*sin(a), 0), (.044, .042, .036),
+                 brass, .004, rot(a, "Z"))
+    for i in range(5):
+        a = tau*i/5
+        gear.beam((0, 0, 0), ((radius-.03)*cos(a), (radius-.03)*sin(a), 0),
+                  .029, .032, bronze, .004)
+    gear.tube([(0, 0, -.065), (0, 0, .035)], .055, bronze, 12)
+    gear.tube([(0, 0, .035), (0, 0, .047)], .026, brass, 8)
+    gear.build(name)
 
 
 def flywheel():

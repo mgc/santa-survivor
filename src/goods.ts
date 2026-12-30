@@ -18,7 +18,8 @@ import {
   type Gear,
   type Item,
 } from './game/items.ts'
-import { emergenceMs, emerging } from './game/machine.ts'
+import { emergenceMs } from './game/machine.ts'
+import { doorSwingMs } from './mill-tank.ts'
 import { addBow, folding } from './folding.ts'
 import { live, type Drop, type World, type Sled } from './game/world.ts'
 import type { Elf } from './game/player.ts'
@@ -288,11 +289,19 @@ export function goods(scene: T.Scene, m: Models, eye?: Vec) {
   }
   const paper = folding(scene, show, m)
   function outputs(s: World, now: number) {
-    const job = s.mill.running
-    if (job && emerging(s)) {
-      const f = clamp(1 - (job.finish - now) / emergenceMs, 0, 1)
-      const x = s.mill.output.length ? mill.x - 1.71 : mill.x
-      show(job, scene, x, 0.72 - 0.236 * f, mill.z - 0.426 + 0.799 * f, 0.93)
+    const job = s.phase === 'working' ? s.mill.running : null
+    if (job && now >= job.finish - emergenceMs - doorSwingMs) {
+      // Stage the toy behind the swinging panels before it can be picked up.
+      // If the chute is occupied, stop behind the first toy until shelving.
+      const elapsed = now - (job.finish - emergenceMs)
+      const f = clamp(elapsed / emergenceMs, 0, 1)
+      const end = s.mill.output.length ? -0.15 : 0.373
+      const z = elapsed < 0 ? mix(-0.98, -0.72, 1 + elapsed / doorSwingMs) : mix(-0.72, end, f)
+      const y = mix(0.735, 0.484, clamp((z + 0.5) / 0.873, 0, 1))
+      // The radio antenna needs a little more headroom inside the cabinet.
+      const size = job.kind === 'walkieTalkie' ? 0.78 : 0.93
+      const scale = mix(size, 0.986, T.MathUtils.smoothstep(z, -0.27, 0.373))
+      show(job, scene, mill.x, y, mill.z + z, scale)
     }
     for (const [i, t] of s.mill.output.entries()) {
       if (!i) show(t, scene, mill.x, 0.484, mill.z + 0.373, 0.986)

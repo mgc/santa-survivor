@@ -13,7 +13,7 @@ import { snowballWindup } from '../src/game/damage.ts'
 import { swings, windup } from '../src/game/duel.ts'
 import { pond, tileTrails, trailDistance } from '../src/game/terrain.ts'
 import { newWorld, type Sled } from '../src/game/world.ts'
-import { deck, east, fences, porch, redwoods, tree } from '../src/game/yard.ts'
+import { deck, east, fences, mill, porch, redwoods, tree } from '../src/game/yard.ts'
 import { papers, type Bundle, type Finish } from '../src/game/items.ts'
 import { tune } from '../src/game/rules.ts'
 import { newCannon, newSaw, sawSlots, seatLoad } from '../src/game/cannon-body.ts'
@@ -36,7 +36,7 @@ const { elf, crewLimbs } = await import('../src/elf.ts')
 const { cabin } = await import('../src/cabin.ts')
 const { goods } = await import('../src/goods.ts')
 const { snowHeight } = await import('../src/snow.ts')
-const { millTank } = await import('../src/mill-tank.ts')
+const { doorSwingMs, millTank } = await import('../src/mill-tank.ts')
 const V = T.Vector3
 const m = new Models()
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
@@ -103,7 +103,7 @@ test('the workshop uses solid oak until a cutaway crosses the deck', async () =>
       if (cutting) m.wall.set(new V(0, 0, -1), me.z)
       else m.wall.copy(plane)
       update(world, 416, 1 / 60, camera, me)
-      for (const name of ['Deck', 'ToolRack', 'MagicMill', 'Wheel', 'LongChute'])
+      for (const name of ['Deck', 'ToolRack', 'MagicMill', 'MillDoor', 'Wheel', 'LongChute'])
         assert.strictEqual(material(name), cutting ? clipped : oak)
       assert.strictEqual(material('SleepingCabin'), oak)
       assert.strictEqual(material('TeamChest'), oak)
@@ -925,6 +925,53 @@ function millView() {
   assert(tank instanceof T.Mesh && tank.material instanceof T.ShaderMaterial)
   return { s, frame, base, uniforms: tank.material.uniforms }
 }
+
+test('Both doors clear every toy and close after pickup or automatic delivery', () => {
+  const { s, frame, base } = millView()
+  const scene = new T.Scene()
+  scene.add(base)
+  base.position.set(mill.x, deck.h, mill.z)
+  const props = goods(scene, m)
+  const elf = newElf(0)
+  const doors = base.getObjectsByProperty('name', 'MillDoor')
+  assert.equal(doors.length, 2)
+  const [left, right] = doors
+  const at = (now: number) => {
+    s.now = now
+    frame()
+    props.begin()
+    props.update(s, elf, now, 1 / 60, () => {})
+    props.finish()
+    assert.equal(right.rotation.y, -left.rotation.y)
+    return right.rotation.y
+  }
+  for (const kind of ['car', 'train', 'bird', 'robot', 'console', 'walkieTalkie']) {
+    assert.equal(queue(s, kind), undefined)
+    const { finish } = s.mill.running!
+    const start = finish - emergenceMs
+    assert.equal(at(start - doorSwingMs), 0)
+    const halfway = at(start - doorSwingMs / 2)
+    assert(halfway > 0 && halfway < Math.PI / 2)
+    for (const f of [0, 0.25, 0.5, 0.75, 0.99]) {
+      assert.equal(at(start + f * emergenceMs), Math.PI / 2)
+      const toy = new T.Box3().setFromObject(scene.getObjectByName(kind)!, true)
+      for (const door of doors)
+        assert(!toy.intersectsBox(new T.Box3().setFromObject(door, true)), kind)
+      if (toy.min.z < mill.z - 0.485) assert(toy.max.y < deck.h + 1.293, kind)
+    }
+    s.now = finish
+    finishJobs(s, finish)
+    assert.equal(at(finish), Math.PI / 2)
+    assert.equal(at(finish + doorSwingMs), 0)
+    s.mill.output.shift()
+  }
+  queue(s, 'car', 2)
+  assert.equal(at(s.mill.running!.finish - emergenceMs), Math.PI / 2)
+  takeToy(s, elf)
+  assert(s.mill.running && elf.hand?.kind === 'car')
+  assert.equal(at(s.now), Math.PI / 2)
+  assert.equal(at(s.now + doorSwingMs), 0)
+})
 
 test('The mill follows the active recipe, including all three wooden toys, and pauses at night', () => {
   for (const name of ['MillSaw', 'ArmSocket', 'ArmLink', 'ArmWrist', 'ArmPlunger', 'ArmClaw'])
