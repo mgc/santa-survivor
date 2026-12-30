@@ -1,6 +1,12 @@
+import { setSubductionLogLevel } from '@automerge/subduction'
 import { openPeer, type Join, type Command } from './peer.ts'
 import type { World } from '../game/world.ts'
 import { Snapshots } from './snapshot.ts'
+
+// Subduction's default warning level leaves a User Timing span for
+// every received packet in this worker. Keep errors in production and
+// the full diagnostics in development.
+if (import.meta.env.PROD) setSubductionLogLevel('error')
 
 const snapshots = new Snapshots()
 function send(type: string, data?: unknown) {
