@@ -129,10 +129,16 @@ export function snowGrid(scene: T.Scene, surface: T.Material, icy: T.Material) {
   const frustum = new T.Frustum()
   const projection = new T.Matrix4()
   let details: ReturnType<typeof detailGrid> | undefined
+  let lowDetails: ReturnType<typeof detailGrid> | undefined
   function update(camera: T.Camera, cover = 0, focus: Vec = camera.position) {
-    const close = !simple && cover > 0.08
-    if (close) details ??= detailGrid(scene, rows, high, dense, side)
-    details?.update(focus, close)
+    const close = cover > 0.08
+    if (close) {
+      if (simple) lowDetails ??= detailGrid(scene, rows, coarse!, dense, side, coarseStep)
+      else details ??= detailGrid(scene, rows, high, dense, side)
+    }
+    details?.update(focus, close && !simple)
+    lowDetails?.update(focus, close && simple)
+    const patch = simple ? lowDetails : details
     frustum.setFromProjectionMatrix(
       projection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse),
     )
@@ -147,7 +153,7 @@ export function snowGrid(scene: T.Scene, surface: T.Material, icy: T.Material) {
           run = undefined
           continue
         }
-        const hole = details?.mask(tile)
+        const hole = patch?.mask(tile)
         if (hole) {
           base.setIndex(hole.index)
           base.setDrawRange(0, hole.length)
@@ -155,7 +161,7 @@ export function snowGrid(scene: T.Scene, surface: T.Material, icy: T.Material) {
           run = undefined
           continue
         }
-        const index = simple && !cover ? coarse! : distance < (simple ? 19 : 27) ** 2 ? high : low
+        const index = simple ? coarse! : distance < 27 ** 2 ? high : low
         const length = index.count / across
         if (run && run.material === mesh.material && run.geometry.index === index) {
           run.geometry.drawRange.count += length

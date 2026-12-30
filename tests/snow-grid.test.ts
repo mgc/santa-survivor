@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import * as T from 'three'
-import { dense, side, snowGrid, stride } from '../src/snow-grid.ts'
+import { coarseStep, dense, side, snowGrid, stride } from '../src/snow-grid.ts'
 import { nearIce } from '../src/game/ice.ts'
 
 const powder = new T.MeshLambertMaterial()
@@ -171,7 +171,7 @@ test('the moving 7 cm patch mates with the base across tiles and reuses six bloc
             .version,
       )
 
-  function check(x: number, z: number) {
+  function check(x: number, z: number, skip = 1) {
     grid.update(camera, 1, { x, z })
     const edges = new Set<number>()
     // Encode the regular 21 cm grid and each third into exact integers.
@@ -207,7 +207,7 @@ test('the moving 7 cm patch mates with the base across tiles and reuses six bloc
       }
     }
     assert.equal(area, 2 * width * width)
-    assert.equal(edges.size, 4 * (stride - 1))
+    assert.equal(edges.size, (4 * (stride - 1)) / skip)
     assert.equal(blocks().length, 9)
   }
   check(-0.02, 0.01)
@@ -219,8 +219,9 @@ test('the moving 7 cm patch mates with the base across tiles and reuses six bloc
   check(-69.8, -99)
   check(69.9, 26.5)
   grid.setLow({ snow: powder, ice })
-  grid.update(camera, 1)
-  assert.deepEqual(blocks(), [])
+  check(0, -35.9, coarseStep)
+  check(63, 25, coarseStep)
+  check(-52, -71, coarseStep)
   grid.setLow()
   check(13.5, -50.5)
   grid.update(camera, 0)
