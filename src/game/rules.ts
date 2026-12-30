@@ -31,7 +31,7 @@ export const tune = {
   duration: 300_000,
   duskStart: 60_000, // time left when wisps and wildlife arrive
   bedtimeMs: 1_040,
-  tally: 8_000,
+  tally: 5_000, // The scoring chime starts at 1.95s and rings for about 3s.
   lastTally: 6_500,
   dawnCountdown: 5_000,
   capacity: 4,

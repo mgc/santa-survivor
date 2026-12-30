@@ -132,11 +132,12 @@ try {
   }
   // The Axe is already available. A missed shift still earns one point.
   await bell('Dream Upgrades')
+  const firstOrder = red.s.tally.target
   await phase(d.crew, 'snowflake', tune.tally)
   for (const a of d.crew) {
     await waitFor(a, '.night-head h1', 'Dream Upgrades')
     await waitFor(a, '#tomorrow', 'Up to 6 new toys')
-    await waitFor(a, '#planning', 'Plus 5 unfinished toys')
+    await waitFor(a, '#planning', `Plus ${firstOrder} unfinished toys`)
     await waitFor(a, '#planning [data-select="walk"]', '4 points')
     await waitFor(a, '#planning', 'Sled for 2 points')
     await waitFor(a, '[data-node="walk"].unaffordable .pin-state', '4')

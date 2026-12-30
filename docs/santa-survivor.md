@@ -72,7 +72,7 @@ A ten-second ribbon welcomes the crew each morning. The clock runs during the ri
 
 In 12 Days, the first three lessons arrive on December 13–15. Days five and eight warn the crew about tomorrow’s required toys. On Hard the tenth morning reminds the crew to save sticks for wood. Both calendars use the same final two warnings. A shift without new orders asks the crew to catch up.
 
-Wisps and predators arrive at the start of dusk. Dusk is included in the shift time. The bell ends production and delivery. The crew must clear the square before tally. Tallies last eight seconds until Christmas Eve, then 6.5 seconds. Ordinary nights are safe, even after a miss.
+Wisps and predators arrive at the start of dusk. Dusk is included in the shift time. The bell ends production and delivery. The crew must clear the square before tally. Tallies last five seconds until Christmas Eve, then 6.5 seconds. Ordinary nights are safe, even after a miss.
 
 ## First gift
 

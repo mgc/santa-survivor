@@ -13,7 +13,6 @@ import { queue } from '../src/game/machine.ts'
 import { crafts } from '../src/game/recipes.ts'
 import { builtIn, type Rules } from '../src/game/tuning.ts'
 import { Shift } from '../src/game/shift.ts'
-import { tune } from '../src/game/rules.ts'
 import { patches, redwoods, smallTrees } from '../src/game/yard.ts'
 import { scoreAt, upcoming } from '../src/score.ts'
 import { replica } from './replica.ts'
@@ -110,7 +109,7 @@ for (const days of [5, 12] as const) {
       if (days === 12 && day >= 8) s.stock.wisp++
       assert(starLit(s))
       t.bell()
-      assert.equal(s.deadline - s.started, day === days ? tune.lastTally : tune.tally)
+      assert.equal(s.deadline - s.started, day === days ? 6_500 : 5_000)
       assert.equal(upcoming(s), day === days ? 'victory' : 'dreams')
       assert.equal(peers.sync().days, days)
       if (day === 6) assert.equal(peers.join().day, 6)
