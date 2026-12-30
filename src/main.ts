@@ -15,7 +15,7 @@ import { driver } from './game/hauling.ts'
 import { horsePress, target, toolSite } from './game/interaction.ts'
 import { sawWork } from './game/saw.ts'
 import { isHandheldGear } from './game/items.ts'
-import { live, ended, online, type World } from './game/world.ts'
+import { canRestart, live, ended, online, type World } from './game/world.ts'
 import { trapped, type Action, type Elf } from './game/player.ts'
 import { tune } from './game/rules.ts'
 import { spawn } from './game/yard.ts'
@@ -56,6 +56,7 @@ const canvas = el<HTMLCanvasElement>('#yard'),
   progress = el<HTMLProgressElement>('#load-progress'),
   inviteDialog = el<HTMLDialogElement>('#invite-dialog'),
   solo = el<HTMLDialogElement>('#solo'),
+  restart = el<HTMLDialogElement>('#restart-game'),
   about = el<HTMLDialogElement>('#about'),
   invite = el<HTMLButtonElement>('#invite'),
   retry = el<HTMLButtonElement>('#retry'),
@@ -549,13 +550,26 @@ const tuner = difficultyTuner(
 )
 el('#modal').addEventListener('click', (event) => {
   if (!(event.target instanceof Element)) return
+  if (event.target.closest('[data-restart]') && state && canRestart(state) && !openDialog()) {
+    restart.showModal()
+    menuChanged()
+  }
   if (event.target.closest('[data-character]') && state && live(state)) editElf()
   if (event.target.closest('[data-tune]') && room && state && !openDialog()) {
     tuner.show(state, room.sessionId)
     menuChanged()
   }
 })
-const dialogs = [inviteDialog, solo, about, horseNaming, editor.dialog, tuner.dialog, voice.dialog]
+const dialogs = [
+  inviteDialog,
+  solo,
+  restart,
+  about,
+  horseNaming,
+  editor.dialog,
+  tuner.dialog,
+  voice.dialog,
+]
 function openDialog() {
   return dialogs.find((dialog) => dialog.open)
 }
@@ -582,6 +596,9 @@ el('#solo-continue').onclick = () => {
 el('#solo-invite').onclick = () => {
   solo.close()
   invite.click()
+}
+el('#restart-yes').onclick = () => {
+  if (restart.open) press({ key: 'restart' })
 }
 el('#new-room').onclick = () => {
   if (!interactive() || !state || openDialog()) return
@@ -1038,6 +1055,7 @@ function snapshot(s: World) {
     stopRecorder()
   if (about.open && s.phase !== 'waiting') about.close()
   if (editor.dialog.open && s.round !== round) editor.dialog.close()
+  if (restart.open && s.round !== round) restart.close()
   if (solo.open && (s.phase !== 'waiting' || online(s).length > 1)) solo.close()
   if (s.round !== round) {
     if (s.phase === 'tally' && s.bedtime && prev?.phase === 'working') crossThreshold(true)

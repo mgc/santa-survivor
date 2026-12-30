@@ -43,7 +43,7 @@ import type { Elf } from '../game/player.ts'
 import { freezing } from '../game/ice.ts'
 import { recipes, benchIds, benchCost, benchDesign, crafts, meals } from '../game/recipes.ts'
 import { tune } from '../game/rules.ts'
-import { live, type World } from '../game/world.ts'
+import { canRestart, live, type World } from '../game/world.ts'
 import { clamp } from '../game/geometry.ts'
 import { hrtfEnabled, musicMuted, muted, toggleHrtf, toggleMusic, toggleSound } from '../audio.ts'
 import type { Destination } from './guide.ts'
@@ -781,8 +781,8 @@ export function menus(
     const btn = (e.target as Element).closest('button')
     if (!btn || btn.disabled) return
     const d = btn.dataset
-    // Keep the Workbench open beneath its native dialogs.
-    if ('character' in d || 'tune' in d) return
+    // Keep the menu open beneath its native dialogs.
+    if ('character' in d || 'tune' in d || 'restart' in d) return
     if (d.graphics) {
       graphics.choose(d.graphics === 'low')
       return
@@ -938,7 +938,12 @@ export function menus(
       '<div>' +
         team +
         '</div><div>' +
-        (page === 'help' && !s.drill ? '<button data-new-room>New Room</button>' : '') +
+        (page === 'help' && canRestart(s)
+          ? '<button data-restart aria-haspopup="dialog" aria-controls="restart-game">Restart Game</button>'
+          : '') +
+        (page === 'help' && !s.drill
+          ? '<button data-new-room title="Start a separate room with a new invite">New Room</button>'
+          : '') +
         (el('#voice').hidden
           ? ''
           : '<button data-voice-menu aria-keyshortcuts="Y"><span>Voice</span><span>Mic on</span> <kbd>Y</kbd></button>') +

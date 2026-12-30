@@ -38,6 +38,30 @@ test('only an explicit solo start opens a shift for one connected elf', () => {
   assert.equal(g.s.dayCrew, 1)
 })
 
+test('Restart Game returns a solo campaign to a fresh lobby and rejects stale requests', () => {
+  const t = new Trial(1, 142, 'hard', 12)
+  t.ok('a', 'solo')
+  t.next()
+  t.a.hand = { kind: 'axe', id: ++t.s.serial }
+  t.s.score = 42
+  const { round } = t.s
+  t.ok('a', 'restart')
+  assert.equal(t.s.phase, 'waiting')
+  assert.equal(t.s.round, round + 1)
+  assert.equal(t.s.day, 1)
+  assert.equal(t.s.score, 0)
+  assert.equal(t.a.hand, null)
+  assert.equal(t.s.orders.length, 0)
+  assert(!t.a.ready)
+  t.ok('a', 'restart')
+  assert.equal(t.s.round, round + 1)
+  t.ok('a', 'solo')
+  t.game.press('a', { key: 'restart', round, seq: ++t.sequence, yaw: 0 }, t.s.now)
+  assert.equal(t.s.phase, 'working')
+  assert.equal(t.s.day, 1)
+  assert(t.s.orders.length)
+})
+
 test('Play again after a solo defeat returns to the lobby and waits for an explicit start', () => {
   const t = new Trial(1, 142, 'hard')
   t.ok('a', 'solo')
@@ -46,6 +70,8 @@ test('Play again after a solo defeat returns to the lobby and waits for an expli
   t.step()
   assert.equal(t.s.phase, 'defeat')
   const round = t.s.round
+  t.ok('a', 'restart')
+  assert.equal(t.s.phase, 'defeat')
   t.ok('a', 'ready')
   assert.equal(t.s.phase, 'waiting')
   assert(t.s.round > round)

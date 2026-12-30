@@ -72,6 +72,7 @@ test('one delayed hit deals one damage to a single foe without blood or splash d
     const t = armed()
     const { s, a } = t
     const foe = spawnEnemy(s, kind, { x: 0, z: 6 })
+    const ready = foe.readyAt
     const behind = spawnEnemy(s, 'minion', { x: 0, z: 4 })
     const remote = replica(t.game)
     t.ok('a', 'click')
@@ -83,6 +84,14 @@ test('one delayed hit deals one damage to a single foe without blood or splash d
     assert.equal(foe.hp, foe.maxHp)
     t.game.advance(g.landAt + 1)
     assert.equal(foe.hp, foe.maxHp - 1)
+    assert.equal(foe.readyAt, ready, 'a hit never shortens an existing recovery')
+    if (kind === 'bear' || kind === 'wolf') {
+      assert(foe.z < 6)
+      if (kind === 'bear') assert.equal(foe.hitBy, a.id)
+    } else {
+      assert.equal(foe.z, 6)
+      assert.equal(foe.stunUntil, 0)
+    }
     assert.equal(behind.hp, behind.maxHp)
     assert.equal(a.hp, 100)
     assert.equal(s.blood.length, 0)
@@ -94,6 +103,30 @@ test('one delayed hit deals one damage to a single foe without blood or splash d
     const copy = remote.sync()
     assert.equal(copy.enemies.find((e) => e.id === foe.id)?.hp, foe.hp)
     assert.equal(copy.snowballs.length, 0)
+  }
+})
+
+test('a snowball knocks a wolf or bear away from the throw and interrupts its bite', () => {
+  for (const kind of ['wolf', 'bear'] as const) {
+    const t = armed()
+    const { s, a } = t
+    const foe = spawnEnemy(s, kind, { x: a.x, z: a.z - 1.5 }, 0)
+    t.step()
+    const bite = foe.attackAt
+    const before = dist(a, foe)
+    assert(bite > s.now)
+    t.ok('a', 'click', {}, 0, 0)
+    const ball = s.snowballs[0]
+    t.game.advance(ball.releaseAt)
+    assert.equal(foe.attackAt, bite)
+    t.game.advance(ball.landAt)
+    assert(s.now < bite)
+    assert(dist(a, foe) > before + 0.6)
+    assert.equal(foe.attackAt, 0)
+    assert(foe.stunUntil > s.now && foe.readyAt > s.now)
+    t.game.step(bite)
+    assert.equal(a.hp, 100)
+    assert(!s.flashes.some((f) => f.kind === 'wolfBite' || f.kind === 'bearBite'))
   }
 })
 

@@ -242,7 +242,7 @@ export function strike(
     if (e.kind !== 'bear' || push >= 1.5) {
       e.stunUntil = Math.max(e.stunUntil, s.now + 270)
       e.attackAt = 0
-      e.readyAt = s.now + 600
+      e.readyAt = Math.max(e.readyAt, s.now + 600)
     }
   }
   if (!e.hp && e.kind !== 'santa') {
@@ -320,7 +320,11 @@ function snowContact(s: World, g: Snowball, previous: number) {
         hit(e, bodyRadius(e.kind), e.kind === 'santa' ? 3.7 : e.kind === 'wolf' ? 1.1 : 1.75),
     )
     if (foe) {
-      strike(s, foe, weaponStats.snowball.damage, g, 0, false, { kind: 'snow' })
+      // The ball's endpoint is beyond the victim. Push from the throwing hand.
+      const source = { ...g.from, owner: g.owner }
+      const push = foe.kind === 'wolf' || foe.kind === 'bear' ? 1.6 : 0
+      if (push) foe.slide = null
+      strike(s, foe, weaponStats.snowball.damage, source, push, false, { kind: 'snow' })
       return pos
     }
     if (

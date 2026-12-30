@@ -289,7 +289,32 @@
         <p class="small voice-privacy">Play with friends you trust. Direct connections can reveal your IP address to the room. Other players can change their reported position.</p>
       </div>
     </dialog>
-    <dialog id="solo" aria-labelledby="solo-title" aria-describedby="solo-question" closedby="any">
+    <dialog
+      id="restart-game"
+      class="confirmation"
+      aria-labelledby="restart-title"
+      aria-describedby="restart-question restart-effect"
+      closedby="any"
+    >
+      <form method="dialog" class="plaque panel">
+        <h2 id="restart-title">Restart Game</h2>
+        <p id="restart-question">Are you sure you want to end this game and start a new one?</p>
+        <p id="restart-effect" class="small">
+          Everyone will return to this lobby and lose their progress. The invite stays the same.
+        </p>
+        <div>
+          <button autofocus>No</button>
+          <button id="restart-yes" class="gold">Yes</button>
+        </div>
+      </form>
+    </dialog>
+    <dialog
+      id="solo"
+      class="confirmation"
+      aria-labelledby="solo-title"
+      aria-describedby="solo-question"
+      closedby="any"
+    >
       <div class="plaque panel">
         <h2 id="solo-title">Elves need to work together!</h2>
         <p id="solo-question">Are you sure you want to start on your own?</p>
@@ -342,6 +367,8 @@
           <li>In 12 Days, Santa wants at least one robot every day from day 6 and one console every day from day 9. Watch for reminders and unlock the designs in Dream Upgrades. Missed toys stay on the list.</li>
           <li>Unlock Ribbon bows, pick up your wrapped gift and set it on the green mat to the right. A bow adds one point on delivery, even on Fancy paper.</li>
           <li>Downed on snow? Tap E to make a snow angel. Crawl away to see the print you left behind.</li>
+          <li>Press H and choose Restart Game to bring everyone back to the same lobby with the same invite.</li>
+          <li>Snowballs knock wolves and bears back and interrupt their attacks.</li>
           <li>Elf voice starts on and raises your pitch for the crew. Press Y to change it. This browser remembers your choice.</li>
           <li>Voices soften over snow and echo faintly through trees. Distant calls lower the mill and music only slightly.</li>
           <li>Smoother elf editing and difficulty tuning in Firefox.</li>

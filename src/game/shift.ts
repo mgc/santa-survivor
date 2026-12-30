@@ -83,7 +83,7 @@ import {
 } from './damage.ts'
 import { offer, stockYard } from './planner.ts'
 import { settle, wispMissing } from './orders.ts'
-import { live, ended, newWorld, online, type Phase, type World } from './world.ts'
+import { canRestart, live, ended, newWorld, online, type Phase, type World } from './world.ts'
 import { patches, spawn } from './yard.ts'
 
 type Pad = Input & {
@@ -222,6 +222,7 @@ export class Shift {
     s.started = s.now
     s.deadline = deadline
     s.round++
+    delete s.restartRound
     for (const p of Object.values(s.players)) {
       p.ready = false
       p.drawing = null
@@ -243,6 +244,16 @@ export class Shift {
     if (!this.coordinator) return
     const s = this.s,
       crew = online(s)
+    // A confirmed restart needs one player. Play again after the result
+    // still needs every connected vote. Both keep the room and its seats.
+    if (
+      (s.restartRound === s.round && canRestart(s)) ||
+      (ended(s) && crew.length && crew.every((p) => p.ready))
+    ) {
+      this.resetCampaign(crew.length)
+      this.phase('waiting')
+      return
+    }
     if (s.phase === 'snowflake') {
       refundInvalidChoices(s)
       const waiting = crew.filter((p) => !p.ready).length
@@ -261,11 +272,6 @@ export class Shift {
     }
     if (s.phase === 'waiting') {
       if (crew.length >= 2 && crew.every((p) => p.ready)) this.startGame(crew.length)
-    } else if (ended(s) && crew.length && crew.every((p) => p.ready)) {
-      // Play again votes only return the crew to a fresh lobby. A new
-      // round keeps delayed votes from starting the next shift.
-      this.resetCampaign(crew.length)
-      this.phase('waiting')
     }
   }
   private resetCampaign(crewSize: number, difficulty?: Difficulty, days?: CampaignDays) {
@@ -680,6 +686,14 @@ export class Shift {
     }
     if (m.key === 'solo') {
       if (this.coordinator && s.phase === 'waiting' && online(s).length === 1) this.startGame(1)
+      return
+    }
+    if (m.key === 'restart') {
+      if (!canRestart(s)) return
+      // Guests publish the current round. Only the coordinator resets the
+      // campaign, so late or simultaneous requests cannot reset a new game.
+      s.restartRound = s.round
+      this.checkReady()
       return
     }
     if (m.key === 'ready') {

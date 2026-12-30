@@ -211,17 +211,9 @@ function holders(s: World) {
     for (const item of [p.hand, ...p.pack]) if (item) owners[item.id] = p.id
   return owners
 }
-export function createDoc(game: Shift, id: string, packageUrl?: string): GameDoc {
+function campaignState(game: Shift) {
   const s = game.s
   return {
-    '@patchwork': {
-      type: 'santa-survivor',
-      ...(packageUrl && { suggestedImportUrl: packageUrl }),
-    },
-    version: 1,
-    ...initialTuning(s.tuning),
-    coordinator: id,
-    reservedUntil: {},
     world: plain(shared(s)),
     stock: counters(s.stock),
     cuts: [],
@@ -230,6 +222,19 @@ export function createDoc(game: Shift, id: string, packageUrl?: string): GameDoc
     placed: Object.fromEntries(s.sleds.map(({ id, x, z, yaw }) => [id, { x, z, yaw }])),
     enemies: Object.fromEntries(s.enemies.map((e) => [e.id, creature(e)])),
     owners: holders(s),
+  }
+}
+export function createDoc(game: Shift, id: string, packageUrl?: string): GameDoc {
+  return {
+    '@patchwork': {
+      type: 'santa-survivor',
+      ...(packageUrl && { suggestedImportUrl: packageUrl }),
+    },
+    version: 1,
+    ...initialTuning(game.s.tuning),
+    coordinator: id,
+    reservedUntil: {},
+    ...campaignState(game),
   }
 }
 
@@ -392,6 +397,15 @@ export class Projection {
         })
       }
     if (game.coordinator || s.round !== this.previous.round) this.pendingKills.clear()
+    if (s.phase === 'waiting' && s.round !== this.previous.round) {
+      // Replace the campaign together so in-flight pickups, stock changes
+      // and restart requests stay on the old objects. Keep room metadata.
+      const fresh = campaignState(game)
+      this.excessDrops = []
+      this.excessOutput = []
+      this.remember(game, fresh.world)
+      return [(doc) => Object.assign(doc, fresh)]
+    }
     const draft = shared(s)
     const fresh = draft.round !== this.previous.round
     for (const p of Object.values(draft.players)) {
@@ -438,7 +452,7 @@ export class Projection {
     if (fresh) {
       // Dawn reuses the three crow IDs. Give the new day its own map so
       // a late hit cannot put yesterday's bird back on the snow.
-      if (next.phase === 'working' || next.phase === 'waiting') {
+      if (next.phase === 'working') {
         edits.push((doc) => {
           doc.world.corpses = next.corpses
           doc.harvested = {}
@@ -485,7 +499,7 @@ export class Projection {
         })
     // Each extraction creates a uniquely numbered loose piece. Keep its ID
     // after pickup so two first cuts can't overwrite the same sparse count.
-    if (fresh && (next.phase === 'waiting' || (next.phase === 'working' && next.day === 1))) {
+    if (fresh && next.phase === 'working' && next.day === 1) {
       edits.push((doc) => {
         doc.cuts = []
         // A last hit in the old game cannot crown a player on replay.
@@ -782,6 +796,7 @@ export class Projection {
       .sort((a, b) => a.at - b.at || a.id - b.id)
     Object.assign(s, w, {
       players,
+      restartRound: w.restartRound,
       corpses: [
         ...bodies,
         ...(freshCrew ? [] : s.corpses.filter((body) => w.drill || body.kind === 'minion')),

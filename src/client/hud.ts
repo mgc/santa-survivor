@@ -37,7 +37,7 @@ import { presentCapacity } from '../game/cannon-body.ts'
 import { openingSize } from '../game/planner.ts'
 import type { Elf } from '../game/player.ts'
 import { canMakeSnowAngel } from '../game/snow-angel.ts'
-import { crownFor, ended, live, online, wornHat, type World } from '../game/world.ts'
+import { canRestart, crownFor, ended, live, online, wornHat, type World } from '../game/world.ts'
 import { dayView } from './day.ts'
 import {
   branches,
@@ -477,7 +477,7 @@ export function createHud(
       else return false
       return true
     }
-    if (code === 'KeyH' && (s.drill || live(s) || s.phase === 'waiting')) {
+    if (code === 'KeyH' && (s.drill || !ended(s))) {
       station.open('help')
       return true
     }
@@ -547,6 +547,7 @@ export function createHud(
       pinned = undefined
     }
     if (previous) {
+      if (s.phase === 'waiting' && canRestart(previous)) toast('Game restarted')
       if (
         previous.phase === 'waiting' &&
         s.phase === 'waiting' &&

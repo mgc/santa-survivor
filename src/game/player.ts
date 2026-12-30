@@ -189,6 +189,7 @@ export type Input = Control & { round: number; seq: number; useHeld?: boolean }
 export const keys = [
   'ready',
   'solo',
+  'restart',
   'difficulty',
   'campaign',
   'buy',

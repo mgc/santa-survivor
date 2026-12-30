@@ -55,6 +55,8 @@ The lobby opens while the yard loads and the game checks the room. You can open 
 
 If nobody answers for five seconds and there’s a free seat, a new player can host a recent game and keep it going. Reload the original tab to reclaim your seat and belt. If all ten seats are held, wait for one to open or choose **New Room**. Once a deserted game’s reconnect time runs out, the next crew gets a fresh lobby with the same link, difficulty and campaign length.
 
+To start over during a campaign, press **H** for **Controls** and choose **Restart Game**. Any player can select **Yes** to end the game for everyone. The crew returns to the same lobby with the same invite and seats. Choose the settings and ready up for day one. **No** or **Esc** keeps the game going.
+
 Choose **New Room** in the lobby, on the results screen or in **Controls** (**H**) for a separate invite. The other players stay in their room. A successful campaign join becomes your new default. Practice and failed joins leave it unchanged. On a different device, open the full invite once.
 
 **Returning from `workers.dev`?** Your browser remembers rooms separately on each site. To open an existing room on `santa.horse`, replace just the hostname in your invite. Keep the `#` and room ID. To reclaim your seat during a game, reload the original tab.
@@ -245,7 +247,7 @@ A damaged barricade or turret shows its remaining health nearby. Traps catch ene
 
 **CHOCOLATE RAIN!** Unlock **Chocolate fountain** for 4 points after Barricade on the Defenses branch. Bring 8 sticks, 4 pinecones and 4 icicles to the Workbench, carry the kit into the yard and place it with **E**. When the chocolate is flowing, face the fountain and tap **E** to restore full health. Each fountain takes 60 seconds to refill for the whole crew. An elf at full health leaves the drink ready.
 
-Snowballs are piled between the cabin and the west fence. Face the pile and press **E** to take one. Aim as you would with the bow, then click or press **C** to throw. Snowballs fly fast, burst into powder on impact and deal 1 damage on a direct hit. You can keep coming back for more.
+Snowballs are piled between the cabin and the west fence. Face the pile and press **E** to take one. Aim as you would with the bow, then click or press **C** to throw. Snowballs fly fast, burst into powder on impact and deal 1 damage on a direct hit. A hit knocks a wolf or bear back and interrupts its attack. You can keep coming back for more.
 
 An exclamation mark at the aim ring and an amber name tag warn when someone could take friendly fire. The grenade arcs toward the dashed circle and explodes on landing. Lead moving targets and leave room for friends to get clear. Cover can block a shot or bring a blast closer.
 

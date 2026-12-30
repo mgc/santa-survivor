@@ -265,6 +265,7 @@ export type World = {
   // Pin the dusk window when the shift starts, even if the preset changes.
   shiftDuskMs?: number
   round: number
+  restartRound?: number
   phase: Phase
   now: number
   started: number
@@ -419,4 +420,7 @@ export function live(s: World) {
 }
 export function ended(s: World) {
   return s.phase === 'vacation' || s.phase === 'freedom' || s.phase === 'defeat'
+}
+export function canRestart(s: World) {
+  return !s.drill && s.phase !== 'waiting' && !ended(s)
 }

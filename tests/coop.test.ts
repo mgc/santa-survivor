@@ -44,6 +44,40 @@ function commit(doc: A.Doc<GameDoc>, projection: Projection, game: Shift) {
   })
 }
 
+test('one guest can restart for the crew and late edits stay in the old campaign', () => {
+  const host = room()
+  const round = host.s.round
+  const red = new Projection()
+  red.remember(host)
+  const start = A.from(createDoc(host, 'red'))
+  const { replica, projection: blue } = peer(start)
+  replica.press('blue', { key: 'restart', round, seq: 2, yaw: 0 }, 102)
+  assert.equal(replica.s.phase, 'working')
+  const request = commit(A.clone(start), blue, replica)
+  red.read(host, request, 103)
+  host.step(104)
+  assert.equal(host.s.phase, 'waiting')
+  const lobby = commit(request, red, host)
+
+  const late = peer(start)
+  late.replica.s.stock.wood += 10
+  late.replica.s.players.blue.hand = { kind: 'bow', id: ++late.replica.s.serial }
+  late.replica.press('blue', { key: 'restart', round, seq: 3, yaw: 0 }, 105)
+  const merged = A.merge(lobby, commit(start, late.projection, late.replica))
+  blue.read(replica, merged, 106)
+  assert.equal(replica.s.phase, 'waiting')
+  assert.equal(replica.s.round, round + 1)
+  assert.equal(replica.s.restartRound, undefined)
+  assert.deepEqual(replica.s.stock, host.s.stock)
+  for (const id of ['red', 'blue']) {
+    const p = replica.s.players[id]
+    assert(p.connected && !p.ready)
+    assert.equal(p.i, host.s.players[id].i)
+    assert.equal(p.hand, null)
+  }
+  assert.equal(merged.coordinator, 'red')
+})
+
 test('two peers retrieving the same trap converge on one owner during another defense hit', () => {
   const host = room()
   const s = host.s

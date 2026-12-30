@@ -401,7 +401,7 @@ dialog small {
   font: 0.76rem system-ui;
 }
 #horse-naming,
-#solo,
+.confirmation,
 #about {
   width: min(30rem, 94vw);
   background: transparent;
@@ -409,11 +409,11 @@ dialog small {
   padding: 0;
   user-select: text;
 }
-#solo::backdrop,
+.confirmation::backdrop,
 #about::backdrop {
   background: #04132399;
 }
-#solo {
+.confirmation {
   width: min(24rem, 94vw);
   text-wrap: balance;
 }
@@ -430,17 +430,17 @@ dialog small {
   border-radius: 0.25rem;
 }
 #horse-label,
-#solo h2 {
+.confirmation h2 {
   color: var(--gold);
   font-size: 1.32rem;
 }
-#solo .panel > div {
+.confirmation .panel > div {
   display: flex;
   gap: 0.7rem;
   margin-top: 0.3rem;
 }
 #horse-naming button,
-#solo button {
+.confirmation button {
   min-width: 7em;
   font-size: 1rem;
 }

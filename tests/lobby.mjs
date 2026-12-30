@@ -194,6 +194,46 @@ async function checkLobby() {
     console.log(
       '✓ Both elves hear the ready mark and transition to morning without restarting the forest.',
     )
+    const { round, deadline } = red.s
+    const seats = d.crew.map((elf) => [elf.id, elf.p.i])
+    await key(blue, 'h')
+    const restart = blue.page.getByRole('button', { name: 'Restart Game' })
+    const prompt = blue.page.getByRole('dialog', { name: 'Restart Game' })
+    await restart.waitFor()
+    await fit(blue, ['[data-restart]', '[data-new-room]'])
+    await shot(blue, 'restart-controls')
+    await restart.click()
+    await prompt.getByText('Are you sure you want to end this game and start a new one?').waitFor()
+    const no = prompt.getByRole('button', { name: 'No', exact: true })
+    assert(await no.evaluate((button) => button === document.activeElement))
+    await shot(blue, 'restart-prompt')
+    await no.click()
+    await prompt.waitFor({ state: 'hidden' })
+    await restart.click()
+    await key(blue, 'Escape')
+    await prompt.waitFor({ state: 'hidden' })
+    for (const elf of d.crew) {
+      assert.equal(elf.s.round, round)
+      assert.equal(elf.s.deadline, deadline)
+    }
+    await restart.click()
+    await prompt.getByRole('button', { name: 'Yes' }).click()
+    await phase(d.crew, 'waiting')
+    await page.getByText('Game restarted', { exact: true }).waitFor()
+    for (const elf of d.crew) {
+      await elf.page.getByRole('button', { name: 'Ready up' }).waitFor()
+      assert.equal(elf.page.url(), link)
+      assert.equal(elf.s.round, round + 1)
+      assert(!elf.p.ready)
+    }
+    assert.deepEqual(d.crew.map((elf) => [elf.id, elf.p.i]), seats)
+    await page.click('#ready')
+    await blue.page.click('#ready')
+    await phase(d.crew, 'working')
+    assert.equal(blue.s.day, 1)
+    assert.equal(red.s.dayCrew, 2)
+    assert.deepEqual(d.errors, [])
+    console.log('✓ A guest can cancel or restart for both elves, keeping their seats and invite.')
   } finally {
     await d.browser.close()
   }
@@ -220,8 +260,15 @@ async function checkSolo() {
     await page.waitForSelector('#play:visible')
     await page.waitForFunction(() => document.pointerLockElement === document.querySelector('#yard'))
     assert.equal(red.s.dayCrew, 1)
+    await key(red, 'h')
+    await page.getByRole('button', { name: 'Restart Game' }).click()
+    await fit(red, ['#restart-game', '#restart-yes'])
+    await page.keyboard.press('Tab')
+    await page.keyboard.press('Enter')
+    await phase(d.crew, 'waiting')
+    await start.waitFor()
     assert.deepEqual(d.errors, [])
-    console.log('✓ A lone elf can dismiss the prompt or continue into day one.')
+    console.log('✓ A lone elf can start day one, then return to the lobby with Restart Game.')
   } finally {
     await d.browser.close()
   }

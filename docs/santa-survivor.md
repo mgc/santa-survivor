@@ -368,6 +368,7 @@ Read the eyes, shoulders, jaws and raised weapons. Bites, tin guard swings and c
 
 ### Fighting back
 
+- **Snowballs** deal 1 damage on a direct hit. Throw one at a wolf or bear to knock it back and cancel its bite. Pick up another at the pile west of the cabin.
 - **Mittens** can finish an enemy. Nine hits kill a fresh wolf. A solo elf has little room for mistakes. Two elves hitting a wolf or guard less than 0.52 seconds apart interrupt it. A slap deals just two damage to a bear.
 - **Axe and pickaxe** double as deliberate melee weapons. The **candy cane** and **bone knife** trade damage for speed and knockback. Both repeat every 0.42 seconds, faster than mittens at 0.54. The **sword** cleaves and finishes a three-hit combo with a heavier blow. A slightly early tap can queue one follow-up.
 - **Right-click** with a melee weapon near danger to guard for 0.9 seconds. Face a ground attacker. Guard just before contact to parry and open a counterattack. A later impact into an existing guard deals reduced damage. An overhead guard can deflect a crow from any direction.
@@ -393,7 +394,9 @@ Santa alternates a **sweep** and **stomp** up close and throws **flaming coal** 
 
 Santa retreats at about 16% health. A pair needs 60 shotgun hits between them. Each elf above two at the final dawn adds ten hits on Easy and Medium or fifteen on Hard. Six elves need 100 hits on Easy and Medium or 120 on Hard. A fully drawn arrow does as much damage to Santa as one shotgun hit. Defense damage counts. Keep a rescuer out of the attack.
 
-When all connected elves choose **Play again**, the crew returns to the same room’s lobby. A lone elf can return with one click. Difficulty resets to Easy and all ready marks clear. Choose a difficulty and start a fresh campaign from the lobby.
+During a campaign, any elf can open **Controls** with **H**, choose **Restart Game** and confirm **Yes** to end the run for everyone. Everyone keeps their seat and invite. **No** or **Esc** cancels the restart.
+
+After an ending, all connected elves must choose **Play again** to return to the same room’s lobby. A lone elf can return with one click. Both options reset the lobby to Easy Quick Game and clear all ready marks. Choose a difficulty and start a fresh campaign from the lobby.
 
 ### Combat practice
 
