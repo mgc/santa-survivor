@@ -36,7 +36,6 @@ export const productIds = Object.keys(products) as Product[]
 export const papers = {
   basic: 'Basic paper',
   fancy: 'Fancy paper',
-  ribbon: 'Ribbon',
   bag: 'Gift bag',
 } as const
 export type Finish = keyof typeof papers
@@ -131,7 +130,9 @@ export const gearNames: Record<
   fountain: 'Chocolate fountain',
   sled: 'Sled',
 }
-export type Toy = { id: number; kind: Product; wrap?: Finish }
+// Old rooms can still contain green ribbon parcels. New bows decorate
+// the original paper, so a parcel keeps its colour and its paper bonus.
+export type Toy = { id: number; kind: Product; wrap?: Finish | 'ribbon'; bow?: true }
 // A recovered trap carries its blast damage through storage and re-placement.
 export type GearItem = { id: number; kind: keyof typeof gearNames; trapHP?: number }
 export type Bundle = { id: number; kind: 'bundle'; items: Ingredient[] }
@@ -154,12 +155,23 @@ export function isPlaceable(item?: Item | null) {
 export function canStow(item?: Item | null): item is GearItem {
   return isGear(item) && !isHat(item.kind) && !isPlaceable(item)
 }
+export function hasBow(t: Toy) {
+  return t.bow === true || t.wrap === 'ribbon'
+}
+export function qualityBonus(t: Toy) {
+  return Number(t.wrap === 'fancy') + Number(hasBow(t))
+}
 export function fancy(t: Toy) {
-  return t.wrap === 'fancy' || t.wrap === 'ribbon'
+  return qualityBonus(t) > 0
 }
 export function itemName(item: Item) {
   if (item.kind === 'barrel') return 'Barrel'
-  if (isToy(item)) return products[item.kind].name + (item.wrap ? ' · ' + papers[item.wrap] : '')
+  if (isToy(item)) {
+    const name = products[item.kind].name
+    if (!item.wrap) return name
+    if (item.wrap === 'ribbon') return name + ' · Ribbon'
+    return name + ' · ' + papers[item.wrap] + (item.bow ? ' + bow' : '')
+  }
   if (isGear(item)) return gearNames[item.kind]
   const stock = emptyStock()
   for (const k of item.items) stock[k]++

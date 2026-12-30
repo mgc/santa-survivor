@@ -350,7 +350,7 @@ export function budget(
   if (wisp > 1) problems.push('More than one missing wisp')
   // Allow 2.9 s for interactions and about 27 m for the full
   // mill–table–tree circuit including turning to approach each target.
-  const paper = s.owned.includes('bag') ? 'bag' : s.owned.includes('ribbon') ? 'ribbon' : 'basic'
+  const paper = s.owned.includes('bag') ? 'bag' : 'basic'
   const handling =
     2900 + 4900 / (s.owned.includes('walk') ? 1 + tune.walkGain : 1) + foldTime(paper)
   // The final courier need not return from the tree to the mill.

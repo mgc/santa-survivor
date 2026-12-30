@@ -282,8 +282,8 @@ try {
   // One shared table, two independent finishes. Choose with empty hands
   // before a trip, change an active choice and switch back to basic.
   const paper = { Red: [], Blue: [] }
-  t.pose(0, wrap.x - 0.56, wrap.z + 1.85)
-  t.pose(1, wrap.x + 0.56, wrap.z + 1.85)
+  t.pose(0, wrap.x - 1.02, wrap.z + 1.85)
+  t.pose(1, wrap.x + 0.1, wrap.z + 1.85)
   t.change((s, [a]) => {
     s.owned.push('ribbon', 'fancy')
     a.hand = null
@@ -310,18 +310,22 @@ try {
         t.s.fold.wrap === finish,
     )
     t.advance(t.s.fold.duration + 60)
+    await until(() => seat.s.fold?.toy.wrap === finish)
+    await seat.page.keyboard.press('e')
     await until(() => seat.p.hand?.id === id && seat.p.hand.wrap === finish)
     paper[seat.p.name].push(seat.p.hand.wrap)
   }
   await text('#prompt', 'Bring a loose toy')
   await open()
   await shown('[data-wrap="fancy"][aria-pressed="true"]')
-  await r.click('[data-wrap="ribbon"]')
+  assert.equal(await r.locator('[data-wrap="ribbon"]').count(), 0)
+  await text('#modal', 'Bow station')
+  await r.click('[data-wrap="basic"]')
   await closed()
   assert.equal(t.s.fold, null)
-  const first = await bring(red, 'ribbon')
+  const first = await bring(red, 'basic')
   await open()
-  await shown('[data-wrap="ribbon"][aria-pressed="true"]')
+  await shown('[data-wrap="basic"][aria-pressed="true"]')
   await shot(red, 'paper-choice')
   const count = red.presses
   await r.keyboard.down('x')
@@ -330,11 +334,11 @@ try {
   await closed()
   assert.equal(red.presses, count)
   assert.equal(red.p.hand.id, first)
-  await text('#prompt', 'Ribbon')
+  await text('#prompt', 'Basic paper')
   await shot(red, 'paper-ready')
   await key('e')
-  await collect(red, first, 'ribbon')
-  const second = await bring(red, 'ribbon')
+  await collect(red, first, 'basic')
+  const second = await bring(red, 'basic')
   await open()
   await r.click('[data-wrap="fancy"]')
   await closed()
@@ -366,7 +370,7 @@ try {
   await shot(red, 'new-paper')
   await key('e')
   await collect(red, next, 'bag')
-  assert.deepEqual(paper, { Red: ['ribbon', 'fancy', 'fancy', 'basic', 'bag'], Blue: ['basic'] })
+  assert.deepEqual(paper, { Red: ['basic', 'fancy', 'fancy', 'basic', 'bag'], Blue: ['basic'] })
   mark('Both players switch automatically when new wrapping paper unlocks.')
   mark('Each elf remembers a personal finish. X keeps the toy and E repeats the chosen paper.')
   assert.deepEqual(d.errors, [])

@@ -24,7 +24,7 @@ import { Felling } from './felling.ts'
 import { breakIce } from './ice-rescue.ts'
 import { ice, occupiedHole } from './ice.ts'
 import { angle, clamp, diff, type Vec } from './geometry.ts'
-import { settleDrink, stationAt, target, updateRevive, use } from './interaction.ts'
+import { facingBows, settleDrink, stationAt, target, updateRevive, use } from './interaction.ts'
 import { above, board, lift, lower, moveSleds, release, syncStacks } from './hauling.ts'
 import { moveHorse, newHorse, requestHorse, resetHorse, seatHorse, settleHorse } from './horse.ts'
 import { limitBundle, spawnBarrel } from './drops.ts'
@@ -34,6 +34,7 @@ import {
   craft,
   delayJobs,
   settleLoadCrafts,
+  settleBow,
   pauseJobs,
   finishJobs,
   fold,
@@ -177,6 +178,7 @@ export class Shift {
     p.connected = p.ready = false
     p.drink = null
     p.tryOn = null
+    p.bowRequest = null
     if (this.coordinator) letGo(s, id)
     p.revive = null
     p.melee = null
@@ -225,6 +227,7 @@ export class Shift {
       p.revive = null
       p.drink = null
       p.tryOn = null
+      p.bowRequest = null
       p.slip = null
       p.iceSteps = 0
       p.ack = 0
@@ -522,6 +525,7 @@ export class Shift {
     for (const p of online(s)) {
       if (this.coordinator && p.drink) settleDrink(s, p)
       if (this.coordinator && p.tryOn) settleHat(s, p)
+      if (this.coordinator && p.bowRequest) settleBow(s, p)
       if (this.localSeat && this.localSeat !== p.id) continue
       limitBundle(s, p)
       const u = this.pads.get(p.id)
@@ -749,7 +753,12 @@ export class Shift {
         return requestSaw(s, load, p, m.key, this.coordinator, m.choice, m.sawAt)
       return
     }
-    if (s.presentCrafts[p.id] || Object.values(s.presents).some((box) => box.requests[p.id])) return
+    if (
+      p.bowRequest ||
+      s.presentCrafts[p.id] ||
+      Object.values(s.presents).some((box) => box.requests[p.id])
+    )
+      return
     if (indoors(p) && !['e', 'x', 'equip', 'snatch', 'craft', 'jump'].includes(m.key)) return
     switch (m.key) {
       case 'draw':
@@ -860,7 +869,8 @@ export class Shift {
       if (m.key === 'queue') return work(queue(s, m.choice, m.qty, p))
       if (m.key === 'cancel') return work(cancel(s, m.id))
     }
-    if (station === 'wrap' && m.key === 'wrap') return work(fold(s, p, m.choice))
+    if (station === 'wrap' && m.key === 'wrap')
+      return work(facingBows(p, s) ? 'Face the paper mat on the left' : fold(s, p, m.choice))
     return 'Move closer and face the station'
   }
 

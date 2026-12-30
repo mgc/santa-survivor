@@ -78,7 +78,7 @@ export async function mill(d, a, jobs, log) {
     await guardChute(a, log)
     const id = await take(a)
     await arrive(a, 'wrap')
-    await paper(a, a.s.day > 1 ? 'ribbon' : 'basic')
+    await paper(a, 'basic', a.s.owned.includes('ribbon'))
     if (!i) await shot(a, 'parcel-' + log.day)
     await arrive(a, 'tree')
     const time = await deliver(a)

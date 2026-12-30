@@ -6,6 +6,7 @@ import {
   ingredientIds,
   emptyStock,
   products,
+  hasBow,
   isToy,
   isBenchMaterial,
   isHat,
@@ -38,7 +39,7 @@ import {
 import { fits, foothold } from './carry.ts'
 import { latestPaper } from './designs.ts'
 import { markUse, type Elf } from './player.ts'
-import type { World } from './world.ts'
+import type { TableJob, World } from './world.ts'
 import { tune } from './rules.ts'
 import { above } from './hauling.ts'
 import { aiming, clear } from './movement.ts'
@@ -110,8 +111,8 @@ export function takeToy(s: World, p: Elf, coordinator = true) {
 const stations = { mill, bench, kitchen }
 type SupplyStation = keyof typeof stations
 
-function atStation(s: World, p: Elf, station: SupplyStation) {
-  const pos = stations[station]
+function atStation(s: World, p: Elf, station: SupplyStation | 'wrap') {
+  const pos = station === 'wrap' ? wrap : stations[station]
   return (
     p.connected &&
     p.hp > 0 &&
@@ -410,20 +411,30 @@ export function hurry(s: World, p: Elf) {
   if (s.phase !== 'working') return
   if (s.mill.running?.owner === p.id) retime(s.mill.running, s.now, p.quickUntil)
   if (s.fold?.owner === p.id && !s.fold.toy.wrap) retime(s.fold, s.now, p.quickUntil)
+  if (s.tying?.owner === p.id && !hasBow(s.tying.toy)) retime(s.tying, s.now, p.quickUntil)
 }
 
 export function pauseJobs(s: World, at: number) {
   if (s.mill.running?.fastUntil) retime(s.mill.running, at, 0)
   if (s.fold?.fastUntil && !s.fold.toy.wrap) retime(s.fold, at, 0)
+  if (s.tying?.fastUntil && !hasBow(s.tying.toy)) retime(s.tying, at, 0)
 }
 
 export function delayJobs(s: World, pause: number) {
   if (s.mill.running) s.mill.running.finish += pause
   if (s.fold && !s.fold.toy.wrap) s.fold.finish += pause
+  if (s.tying && !hasBow(s.tying.toy)) s.tying.finish += pause
 }
 
 export function foldTime(choice: Finish) {
-  return choice === 'bag' ? 750 : choice === 'ribbon' ? 2400 : choice === 'fancy' ? 4000 : tune.fold
+  return choice === 'bag' ? 750 : choice === 'fancy' ? 4000 : tune.fold
+}
+
+function tableJob(s: World, p: Elf, toy: Toy, work: number): TableJob {
+  const duration = workTime(work, s.now, p.quickUntil)
+  const job: TableJob = { toy, owner: p.id, duration, finish: s.now + duration }
+  if (p.quickUntil > s.now) job.fastUntil = p.quickUntil
+  return job
 }
 
 export function fold(s: World, p: Elf, choice: string = latestPaper(s)) {
@@ -431,10 +442,8 @@ export function fold(s: World, p: Elf, choice: string = latestPaper(s)) {
   if (s.fold) return 'Wrapping table occupied'
   if (!Object.hasOwn(papers, choice) || !s.owned.includes(choice as Finish))
     return 'Choose an unlocked finish'
-  const wrap = choice as Finish,
-    duration = workTime(foldTime(wrap), s.now, p.quickUntil)
-  s.fold = { toy: p.hand, wrap, owner: p.id, duration, finish: s.now + duration }
-  if (p.quickUntil > s.now) s.fold.fastUntil = p.quickUntil
+  const wrap = choice as Finish
+  s.fold = { ...tableJob(s, p, p.hand, foldTime(wrap)), wrap }
   const slot = p.pack.findIndex((x) => x?.kind === 'scissors')
   p.hand = p.pack[slot] ?? null
   if (slot >= 0) {
@@ -452,6 +461,37 @@ export function collectFold(s: World, p: Elf) {
   s.fold = null
 }
 
+// Two guests can offer different gifts to the same mat on the same tick.
+// Only the coordinator transfers the named serial, in either direction.
+export function settleBow(s: World, p: Elf) {
+  const request = p.bowRequest
+  p.bowRequest = null
+  if (
+    !request ||
+    request.round !== s.round ||
+    Math.abs(s.now - request.at) > 1900 ||
+    s.phase !== 'working' ||
+    s.now >= s.deadline ||
+    !s.owned.includes('ribbon') ||
+    carried(s, p.id) ||
+    !atStation(s, p, 'wrap')
+  )
+    return
+  if (request.take) {
+    const gift = s.tying?.toy
+    if (!gift || gift.id !== request.id || !hasBow(gift) || !preparePickup(s, p)) return
+    p.hand = gift
+    s.tying = null
+    markUse(p, s.now, 'wrap')
+  } else {
+    const gift = p.hand
+    if (s.tying || !isToy(gift) || gift.id !== request.id || !gift.wrap || hasBow(gift)) return
+    s.tying = tableJob(s, p, gift, tune.tieBow)
+    p.hand = null
+    markUse(p, s.now, 'handle')
+  }
+}
+
 // Called before each action and fixed step. If a clock jump crosses the bell,
 // settle only completions strictly before it. The paid job itself is frozen.
 export function finishJobs(s: World, through: number) {
@@ -461,11 +501,15 @@ export function finishJobs(s: World, through: number) {
     m.output.push(complete(s))
     start(s, finish)
   }
+  // The finished parcel stays on the bow mat until an elf takes it.
+  const job = s.tying
+  if (job && !job.toy.bow && job.finish <= through && job.finish < s.deadline) job.toy.bow = true
   const f = s.fold
   if (f && !f.toy.wrap && f.finish <= through && f.finish < s.deadline) {
     f.toy.wrap = f.wrap
     const p = s.players[f.owner]
     if (
+      !s.owned.includes('ribbon') &&
       p?.connected &&
       p.hp > 0 &&
       (!p.hand || p.hand.kind === 'scissors') &&

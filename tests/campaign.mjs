@@ -165,7 +165,7 @@ async function assembly(d, n, day) {
     const id = await take(red)
     const kind = red.p.hand.kind
     await arrive(red, 'wrap')
-    await paper(red, red.s.owned.includes('ribbon') ? 'ribbon' : 'basic')
+    await paper(red, 'basic', red.s.owned.includes('ribbon'))
     if (!j || kind === 'console') await shot(red, 'present-' + day.day + '-' + kind)
     // In the two debt runs Red sets one finished, wrapped robot aside.
     // Only the physical delivery earns credit, even on the final day.
@@ -431,7 +431,7 @@ export async function work(d, day, recovery) {
     assert.equal(line.kind, 'robot')
     assert.equal(line.day, 4)
     assert.equal(line.qty - line.done, 1)
-    assert(red.s.shelf.some((t) => t.kind === 'robot' && t.wrap === 'ribbon'))
+    assert(red.s.shelf.some((t) => t.kind === 'robot' && t.bow))
   } else assert.equal(outstanding.length, 0)
   day.filled = asClock(red.s)
   console.log('last delivery day', day.day, 'at', day.filled)

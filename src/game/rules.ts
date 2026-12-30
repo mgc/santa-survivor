@@ -74,6 +74,7 @@ export const tune = {
   clickDelay: 220,
   clickGain: 320,
   fold: 3_200,
+  tieBow: 2_400,
   reach: {
     patch: 2.4,
     chest: 2.6,

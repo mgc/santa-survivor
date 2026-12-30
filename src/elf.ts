@@ -19,8 +19,8 @@ import { bearing, clamp, diff, dist } from './game/geometry.ts'
 import { gallop, saddleDrop, saddleHeight, seatOffset } from './game/horse.ts'
 import { saddleLoad } from './game/drops.ts'
 import { tune } from './game/rules.ts'
-import { wrap } from './game/yard.ts'
-import type { Fold } from './game/world.ts'
+import { bowMat, paperMat, wrap } from './game/yard.ts'
+import type { TableJob } from './game/world.ts'
 import { bridge, elevation, onBridge, onDeck, pond } from './game/terrain.ts'
 import { onIce, type IceHole } from './game/ice.ts'
 import { snowHeight } from './snow.ts'
@@ -215,7 +215,7 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
       shoes = false,
       runner?: T.Group,
       defeatAge?: number,
-      fold?: Fold,
+      work?: TableJob,
       releaseAt?: number,
       portrait = false,
       logLift = 0,
@@ -404,19 +404,19 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
       const throwable = item?.kind === 'grenade' || item?.kind === 'snowball'
       const sighted = item?.kind === 'bow' || item?.kind === 'shotgun' || throwable
       const placing = isPlaceable(item)
-      // Flick the paper up, wind in the two ribbons and open the
-      // mittens for the catch. Walking or turning away releases the pose.
+      // Wind the ribbons in over the right mat, fold paper over the left.
+      // Walking or turning away releases the pose.
+      const mat = work?.toy.wrap ? bowMat : paperMat
       const weaving =
-        fold &&
-        !fold.toy.wrap &&
+        work &&
         !item &&
         !downed &&
         !p.sled &&
         !p.y &&
         !raising &&
         dist(p, wrap) <= tune.reach.wrap &&
-        Math.abs(diff(p.yaw, bearing(p, wrap))) < 0.946
-          ? clamp(1 - (fold.finish - now) / fold.duration, 0, 1)
+        Math.abs(diff(p.yaw, bearing(p, mat))) < 0.946
+          ? clamp(1 - (work.finish - now) / work.duration, 0, 1)
           : 0
       const flourish =
         T.MathUtils.smoothstep(weaving, 0, 0.17) *
@@ -437,7 +437,7 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
         fired < 370
           ? p.aim
           : flourish > 0.1
-            ? bearing(p, wrap)
+            ? bearing(p, mat)
             : (sighted || placing) && !riding && !cheering
               ? p.yaw
               : runner && !p.horse
@@ -920,7 +920,9 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
         } else if (flourish > 0) {
           const sweep = weaving * Math.PI * 3.62
           const lift = 1.161 + 0.169 * Math.sin(sweep + d * 0.96)
-          const width = 0.322 + 0.149 * Math.cos(sweep)
+          const pull =
+            mat === bowMat ? Math.sin(Math.PI * T.MathUtils.smoothstep(weaving, 0.54, 0.93)) : 0
+          const width = 0.322 + 0.149 * Math.cos(sweep) + 0.148 * pull
           hand.lerp(new V(width * d, lift, -0.343 - 0.076 * Math.sin(sweep)), flourish)
         } else if (raising && !carrying && !cheering && !riding) {
           hand.lerp(new V(0.13 * d, 1.743, -0.015), arms)

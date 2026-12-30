@@ -7,6 +7,7 @@ import * as T from 'three'
 import { clamp, dist, diff, type Vec } from './game/geometry.ts'
 import {
   canStow,
+  hasBow,
   isBenchMaterial,
   isDefense,
   isToy,
@@ -17,7 +18,7 @@ import {
   type Item,
 } from './game/items.ts'
 import { emergenceMs, emerging } from './game/machine.ts'
-import { folding } from './folding.ts'
+import { addBow, folding } from './folding.ts'
 import { live, type World, type Sled } from './game/world.ts'
 import type { Elf } from './game/player.ts'
 import { flightTime, placement } from './game/inventory.ts'
@@ -178,6 +179,7 @@ export function goods(scene: T.Scene, m: Models, eye?: Vec) {
     else if (isToy(item)) {
       m.make(item.wrap ? gifts[item.wrap] : toys[item.kind], g)
       if (item.wrap) {
+        if (hasBow(item)) addBow(m, g, item.wrap === 'bag')
         if (!tags.has(item.kind)) tags.set(item.kind, tag(products[item.kind].name))
         const label = new T.Mesh(labelGeo, tags.get(item.kind))
         label.position.set(0.178, item.wrap === 'bag' ? 0.564 : 0.384, 0.305)
@@ -214,7 +216,7 @@ export function goods(scene: T.Scene, m: Models, eye?: Vec) {
     yaw = 0,
   ) {
     const key = isToy(item)
-      ? item.kind + (item.wrap ?? '')
+      ? item.kind + (item.wrap ?? '') + (item.bow ? '-bow' : '')
       : isGear(item) || item.kind === 'barrel'
         ? item.kind
         : item.items.join('/')
@@ -252,7 +254,7 @@ export function goods(scene: T.Scene, m: Models, eye?: Vec) {
       o.rotation.y = Math.PI
     if (isToy(item) && item.wrap) paper.receive(item, o, parent)
   }
-  const paper = folding(scene, show)
+  const paper = folding(scene, show, m)
   function outputs(s: World, now: number) {
     const job = s.mill.running
     if (job && emerging(s)) {
@@ -264,7 +266,7 @@ export function goods(scene: T.Scene, m: Models, eye?: Vec) {
       if (!i) show(t, scene, mill.x, 0.484, mill.z + 0.373, 0.986)
       else show(t, scene, mill.x - 1.71, 0.575 + 0.571 * (i - 1), mill.z - 0.445, 0.65)
     }
-    paper.update(s, now)
+    paper.update(s, now, s.tying ? views.get(s.tying.toy.id) : undefined)
   }
   function snow(s: World, now: number, me: Elf, parent: T.Object3D = scene) {
     if (s.bedsideRecorder && indoors(me)) {

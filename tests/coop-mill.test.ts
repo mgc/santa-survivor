@@ -4,7 +4,7 @@ import * as A from '@automerge/automerge'
 import { createDoc, Projection, type GameDoc } from '../src/coop/state.ts'
 import { Shift } from '../src/game/shift.ts'
 import { queue } from '../src/game/machine.ts'
-import { mill, wrap, tree } from '../src/game/yard.ts'
+import { bowMat, mill, wrap, tree } from '../src/game/yard.ts'
 import { target } from '../src/game/interaction.ts'
 
 function room(saw: boolean, qty = 1) {
@@ -130,6 +130,54 @@ test('a guest saw click advances the coordinator timer', () => {
   blue.merge(red.commit(), finish - 150)
   assert.deepEqual(blue.s.mill.output, [{ id, kind: 'car' }])
   assert.equal(blue.s.made, 1)
+})
+
+test('simultaneous bow placements and pickups transfer only the winning gift', () => {
+  const spot = { x: bowMat.x, z: bowMat.z + 1.68 }
+  const base = A.change(room(false), (d) => {
+    d.world.owned.push('ribbon')
+    for (const [seat, id] of [
+      ['red', 84],
+      ['blue', 85],
+    ] as const) {
+      d.world.players[seat].hand = { kind: 'car', id, wrap: 'basic' }
+      d.owners[id] = seat
+    }
+  })
+  const red = peer(base, 'red', 400)
+  const blue = peer(base, 'blue', 400)
+  Object.assign(red.p, spot)
+  Object.assign(red.s.players.blue, spot)
+  Object.assign(blue.p, spot)
+  blue.press('e', 600)
+  red.press('e', 600)
+  red.commit()
+  red.merge(blue.commit(), 650)
+  red.game.advance(680)
+  assert.equal(red.s.tying?.toy.id, 84)
+  assert.equal(red.s.players.blue.hand?.id, 85)
+  assert.equal(red.s.players.blue.bowRequest, null)
+  red.s.shelf.push(red.s.players.blue.hand!)
+  red.s.players.blue.hand = null
+  red.game.advance(red.s.tying!.finish)
+  const ready = red.commit()
+  blue.merge(ready, 3100)
+  assert(blue.s.tying?.toy.bow)
+  assert.equal(blue.p.hand, null)
+  blue.press('e', 3200)
+  red.press('e', 3200)
+  red.commit()
+  red.merge(blue.commit(), 3250)
+  red.game.advance(3300)
+  const result = red.commit()
+  blue.merge(result, 3320)
+  for (const { s } of [red, blue, peer(result, 'blue', 3400)]) {
+    assert.equal(s.tying, null)
+    assert.deepEqual(s.players.red.hand, { kind: 'car', id: 84, wrap: 'basic', bow: true })
+    assert.equal(s.players.blue.hand, null)
+    assert.equal(s.players.blue.bowRequest, null)
+    assert.deepEqual(s.shelf, [{ kind: 'car', id: 85, wrap: 'basic' }])
+  }
 })
 
 test('a saved room discards duplicate chute entries and a delivered parcel on the table', () => {

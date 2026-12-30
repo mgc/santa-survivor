@@ -41,6 +41,7 @@ import {
   refillSeconds,
   remaining,
   stationAt,
+  facingBows,
   assist,
   type Target,
 } from '../game/interaction.ts'
@@ -48,6 +49,7 @@ import {
   animalDrops,
   canStow,
   gearNames,
+  hasBow,
   isAnimalDrop,
   isBenchMaterial,
   isHat,
@@ -73,7 +75,7 @@ import { freezing, ice, iceStepLimit, onIce } from '../game/ice.ts'
 import { slipPose } from '../stride.ts'
 import { canMakeSnowAngel } from '../game/snow-angel.ts'
 import { wornHat, type Sled, type World } from '../game/world.ts'
-import { chest, mill, spawn, tree, wrap } from '../game/yard.ts'
+import { bowMat, chest, mill, paperMat, spawn, tree, wrap } from '../game/yard.ts'
 import { fenLead, places, type Guide } from './guide.ts'
 import { labelLayout } from './label-layout.ts'
 import { guardView } from './guard.ts'
@@ -755,16 +757,30 @@ function prompt(s: World, p: Elf, q: Target, paper: Finish, now: number, freeLoo
         '<kbd>' + keyName(String(slot + 1)) + '</kbd><span>Equip the ' + q.patch.tool + '</span>'
       )
   }
+  if (q.kind === 'tie' && !s.tying && !q.blocked)
+    return `<kbd>${keyName('E')}</kbd><span>Tie a bow · +1<small>Optional · or deliver now</small></span>`
+  if (q.kind === 'tie' && s.tying && !q.blocked && !t)
+    return `<kbd>${keyName('E')}</kbd><span>${q.label}<small>Take it to the fir</small></span>`
+  if (q.kind === 'wrap' && s.phase === 'working' && s.fold?.owner === p.id && !s.fold.toy.wrap)
+    return s.owned.includes('ribbon')
+      ? '<span>Pick up the parcel when ready</span>'
+      : '<span>Stay nearby to collect the parcel</span>'
+  if ((q.kind === 'wrap' || q.kind === 'tie') && s.phase === 'working' && isToy(t) && t.wrap) {
+    if (s.owned.includes('ribbon') && !hasBow(t))
+      return s.tying
+        ? '<span>Bow station busy<small>Wait or deliver now</small></span>'
+        : '<span>Ready to deliver<small>Or turn right to add a bow · +1</small></span>'
+    return '<span>Ready to deliver<small>' + preview(s, t) + '</small></span>'
+  }
   if (
     q.kind === 'wrap' &&
-    s.phase === 'working' &&
-    s.fold &&
-    !s.fold.toy.wrap &&
-    s.fold.owner === p.id
+    s.fold?.toy.wrap &&
+    !q.blocked &&
+    !t &&
+    !s.tying &&
+    s.owned.includes('ribbon')
   )
-    return '<span>Stay nearby to collect the parcel</span>'
-  if (q.kind === 'wrap' && s.phase === 'working' && !s.fold && isToy(t) && t.wrap)
-    return '<span>Ready to deliver<small>' + preview(s, t) + '</small></span>'
+    return `<kbd>${keyName('E')}</kbd><span>Take parcel<small>Deliver or add a bow on the right</small></span>`
   if (q.kind === 'wrap' && !s.fold && !q.blocked)
     return (
       `<kbd>${keyName('E')}</kbd><span>Wrap<small data-paper="` +
@@ -788,7 +804,8 @@ function prompt(s: World, p: Elf, q: Target, paper: Finish, now: number, freeLoo
       q.kind === 'trap' ||
       q.kind === 'barrel' ||
       q.kind === 'mill' ||
-      q.kind === 'wrap')
+      q.kind === 'wrap' ||
+      q.kind === 'tie')
   if (pickup) {
     const preferred =
       q.kind === 'wrap' && s.fold?.owner === p.id && t.kind === 'scissors' ? s.fold.slot : undefined
@@ -853,20 +870,23 @@ function prompt(s: World, p: Elf, q: Target, paper: Finish, now: number, freeLoo
     '</span>'
   )
 }
-function machine(s: World, p: Elf, now: number, atTable: boolean, q?: Target) {
+function machine(s: World, p: Elf, now: number, station: Vec, q?: Target) {
   const m = s.mill
   const r = m.running
-  const f = s.fold
+  const tying = station === bowMat
+  const f = tying ? s.tying : s.fold
   const boost = assist(p, s)
   const owner = s.players[f?.owner ?? '']
-  if (atTable && f) {
-    return f.toy.wrap
-      ? '<strong>Parcel ready</strong>'
-      : '<strong>Folding · ' +
+  if (station !== mill && f) {
+    return (tying ? hasBow(f.toy) : f.toy.wrap)
+      ? tying
+        ? '<strong>Bow ready · +1</strong>'
+        : '<strong>Parcel ready</strong>'
+      : (tying ? '<strong>Tying bow · ' : '<strong>Folding · ') +
           Math.ceil(Math.max(0, f.finish - now) / 1000) +
           's</strong>' +
           bar(1 - (f.finish - now) / f.duration) +
-          (boost && p.hand?.kind === 'scissors'
+          (!tying && boost && p.hand?.kind === 'scissors'
             ? `<small class="punch">${layout === 'Controller' ? '' : 'Click or '}${keyName('C')} · ` +
               boost +
               '</small>'
@@ -1301,15 +1321,17 @@ export function dayView(
     // Working side by side, the nearer meter must not cover another
     // station’s marker or steal the tool user's progress display.
     const atTable =
-      !!s.fold &&
+      !!(s.fold || s.tying) &&
       dist(p, wrap) < 5.6 &&
-      (q?.kind === 'wrap' || (q?.kind !== 'mill' && dist(p, wrap) < dist(p, mill)))
-    const station = atTable ? wrap : mill
+      (q?.kind === 'wrap' ||
+        q?.kind === 'tie' ||
+        (q?.kind !== 'mill' && dist(p, wrap) < dist(p, mill)))
+    const station = !atTable ? mill : s.tying && (!s.fold || facingBows(p, s)) ? bowMat : paperMat
     const visible =
       s.phase === 'working' &&
       dist(p, station) < 6.8 &&
       Math.abs(diff(bearing(p, station), p.yaw)) < 1.68
-    const stats = visible ? machine(s, p, now, atTable, q) : ''
+    const stats = visible ? machine(s, p, now, station, q) : ''
     meter.hidden = !stats
     if (stats) {
       html(meter, stats)

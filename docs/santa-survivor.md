@@ -160,16 +160,19 @@ Aim at a running job with the matching tool in hand. Each click or **C** stroke 
 
 ### Wrapping paper station
 
-The wrapping table handles one toy at a time. **E** starts the fold with the elf’s current finish. **Tab** lets an elf pick a finish in advance. Choosing with a loose toy and a free table starts that fold immediately. A manual choice stays with that elf across gifts and reconnects. When the crew unlocks a new finish, everyone switches to the last finish unlocked. They can choose again.
+The red mat wraps one toy at a time. **E** starts the fold with the elf’s current paper. **Tab** lets an elf pick paper in advance. Choosing with a loose toy and a free mat starts that fold immediately. A manual choice stays with that elf across gifts and reconnects. When the crew unlocks new paper, everyone switches to the last paper unlocked. They can choose again.
 
 | Finish | Fold time | Bonus when delivered |
 |---|---:|---:|
 | Basic paper | 3.2 s | 0 |
 | Fancy paper | 4 s | +1 |
-| Ribbon | 2.4 s | +1 |
 | Gift bag | 0.75 s | 0 |
 
-Paper swirls and rustles for the duration of the fold. Starting a fold draws scissors from the elf’s belt if available. If the elf who started the fold stays within reach with empty hands or scissors, they receive the parcel automatically and put the scissors away. Otherwise the parcel waits on the table. Anyone can take it with **E**. Clear the table before starting another fold.
+Starting a fold draws scissors from the elf’s belt if available. Before the crew unlocks bows, the elf who started the fold receives the parcel automatically if nearby with empty hands or scissors. Otherwise anyone can take it with **E**.
+
+The **Ribbon bows** upgrade adds a green mat to the right. Once unlocked, press **E** to take a gift from the red mat. Deliver it straight to the fir or turn right and press **E** to put it on the green mat. The ribbon takes **2.4 seconds** to tie. Press **E** to take the finished gift and carry it to the fir. Any elf can collect from either mat, and both mats can run at once.
+
+A bow makes any wrapped gift fancy and adds **+1** on delivery. A bow on Fancy paper earns **+2** in total for wrapping. A gift can have only one bow.
 
 Keep the toy’s identity and finish through handoffs, storage, drops, slaps and recovery. Once a toy leaves the mill or table, nobody can pick it up there again.
 
@@ -276,10 +279,11 @@ The bell freezes the result before the first box opens. The shipment reveal sepa
 | Deliver a mechanical robot | +1 on the day delivered |
 | Deliver a game console | +2 on the day delivered |
 | Deliver an extra wrapped gift | +1 on the day delivered |
-| Deliver a gift in Fancy paper or Ribbon | +1 on the day delivered |
+| Deliver a gift in Fancy paper | +1 on the day delivered |
+| Deliver a gift with a bow | +1 on the day delivered, including on Fancy paper |
 | Deliver a full big present | Two more copies of each packed toy’s production point, robot or console bonus and any extra point, even for toys made earlier |
 
-A ribbon-wrapped extra console earns four delivery points. This includes two for the console, one for the ribbon and one for the extra. A stored toy earns its production point once. Wrapping, carrying, normal order credit and Workbench gear add no base points. Four toys made on day two, one extra delivered and two quality finishes earn **4 + 1 + 2 = 7**. The team adds seven to both its run score and spendable bank. Only the bank changes when spending.
+An extra console in Basic paper with a bow earns four delivery points. That includes two for the console, one for the bow and one for the extra. Using Fancy paper brings the total to five. A stored toy earns its production point once. Wrapping, carrying, normal order credit and Workbench gear add no base points. Four toys made on day two, one extra delivered and two quality finishes earn **4 + 1 + 2 = 7**. The team adds seven to both its run score and spendable bank. Only the bank changes when spending.
 
 After tally on every night before Christmas Eve, a positive balance opens **Dream Upgrades**. An empty bank skips directly to morning. Night one always opens after a completed shift. The night of December 23 is the last opportunity to spend. Christmas Eve still earns points. A wipe during a shift ends it before tally and leaves only previously settled points in the score.
 
@@ -297,7 +301,7 @@ Follow the lines from the center of the snowflake. Each node opens the next choi
 
 | Branch | Design and point price | Requirement and effect |
 |---|---|---|
-| Wrapping | Fancy paper 4 · Ribbon 5 · Gift bag 3 | Each branches from Basic paper. See [fold times and bonuses](#wrapping-paper-station). |
+| Wrapping | Fancy paper 4 · Ribbon bows 5 · Gift bag 3 | Each branches from Basic paper. See [fold times and bonuses](#wrapping-paper-station). |
 | Wrapping | Big present 6 | Branches from Basic paper. [Pack four loose toys and carry together](#big-presents). |
 | Toys | Mechanical toys 3 · Electronic toys 4 | Mechanical toys require Wooden toys and Pickaxe. Learn robots before consoles. |
 | Toys | Swift mill 16 · Long chute 12 | Swift mill follows Wooden toys and shortens cycles. Long chute follows Swift mill and adds three output spaces. |

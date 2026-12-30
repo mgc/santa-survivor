@@ -25,6 +25,9 @@ export const mill = { x: 7.3 + workshopOffset, z: -6.6 },
   chest = { x: -1.7 + workshopOffset, z: -6.2 },
   bench = { x: 2.6 + workshopOffset, z: -7.2 },
   wrap = { x: 12.5 + workshopOffset, z: -7.2 },
+  // The two cloths on the same table in art/mill.py.
+  paperMat = { x: wrap.x - 0.357, z: wrap.z + 0.23 },
+  bowMat = { x: wrap.x + 0.894, z: wrap.z + 0.23 },
   // Leave room for a full stack of presents between the porch and east gate.
   tree = { x: 19.6, z: -2.1 },
   wood = { x: -9, z: 9.5 },

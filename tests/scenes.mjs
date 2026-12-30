@@ -339,7 +339,7 @@ export async function rescue(d, report, t) {
   assert((stats.defended || 0) + (stats.wisps.defended || 0) >= 3)
   assert(d.crew.every((a) => a.p.hp > 0 && a.s.parked.length === 2))
   assert.equal(new Set(stats.parcels.map((t) => t.id)).size, 2)
-  assert(stats.parcels.every((t) => t.kind === 'console' && t.wrap === 'ribbon' && t.forDay === 4))
+  assert(stats.parcels.every((t) => t.kind === 'console' && t.bow && t.forDay === 4))
   console.log('rescued, last console at', stats.filled)
 }
 
@@ -552,7 +552,7 @@ export async function tableau(d, report, t) {
   await stow(green)
   await take(green)
   await arrive(green, 'wrap')
-  await paper(green, 'ribbon')
+  await paper(green, 'basic', true)
   await shot(green, 'console-wrapped')
   report.tableau = { clients: d.crew.length, loaded: 16, boostMs: boost, first }
   const parcel = green.p.hand
@@ -576,7 +576,7 @@ export async function tableau(d, report, t) {
   assert.deepEqual(blue.p.hand, parcel)
   await arrive(blue, 'tree')
   await deliver(blue)
-  await agree(d.crew, (a) => a.s.parked.some((t) => t.id === parcel.id && t.wrap === 'ribbon'))
+  await agree(d.crew, (a) => a.s.parked.some((t) => t.id === parcel.id && t.bow))
   report.tableau.recovered = parcel
   console.log('four-player last console, dropped, recovered, delivered')
 }

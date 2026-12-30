@@ -8,7 +8,7 @@ import { playingRecorder, type Elf } from './game/player.ts'
 import { quickBlade, type Melee } from './game/duel.ts'
 import { crownFor, live, projectiles, type World } from './game/world.ts'
 import { crownFlight } from './crown.ts'
-import { mill, chest, tree, wrap } from './game/yard.ts'
+import { mill, chest, tree, wrap, bowMat } from './game/yard.ts'
 import { attackSpec, coalFlight, santaTempo } from './game/combat.ts'
 import { timberEffects } from './timber-effects.ts'
 import { rackDelay } from './game/shotgun.ts'
@@ -244,8 +244,17 @@ export function effects(s: T.Scene) {
         pitch,
         pan(wrap),
       )
-      if (fold && progress >= 0.76 && changed('bow', fold.toy.id))
+      if (fold && progress >= 0.76 && changed('seal', fold.toy.id))
         sounds.play('glitter', 0.23 * nearTable, 1.27, pan(wrap))
+      const tying = state.phase === 'working' && !state.tying?.toy.bow ? state.tying : null
+      if (tying) {
+        const gain = close(bowMat) * (1 - T.MathUtils.smoothstep(dist(me, bowMat), 4, 19))
+        const t = 1 - (tying.finish - now) / tying.duration
+        if (t >= 0.14 && changed('tie', tying.toy.id))
+          sounds.play('wrap', 0.35 * gain, 1.32, pan(bowMat))
+        if (t >= 0.71 && changed('bow', tying.toy.id))
+          sounds.play('glitter', 0.41 * gain, 1.53, pan(bowMat))
+      }
       // Ready can be the gesture that starts decoding audio. Retry only during
       // the opening beat, and latch the cue once the source actually starts.
       if (

@@ -9,7 +9,7 @@ import { timber } from '../game/terrain.ts'
 import { tune } from '../game/rules.ts'
 import { rulesFor } from '../game/tuning.ts'
 import {
-  fancy,
+  qualityBonus,
   gearNames,
   products,
   type BenchMaterial,
@@ -169,7 +169,8 @@ export function preview(s: World, t: Toy): string {
   const credit = line ? ' · ' + (line.done + 1) + ' / ' + line.qty : ''
   const bonus = products[t.kind].deliveryBonus
   const gift = bonus ? ' · ' + (t.kind === 'robot' ? 'Robot' : 'Console') + ' +' + bonus : ''
-  return matchType + credit + gift + (fancy(t) ? ' · Fancy +1' : '') + left
+  const quality = qualityBonus(t)
+  return matchType + credit + gift + (quality ? ' · Fancy +' + quality : '') + left
 }
 export function votes(s: World) {
   const crew = online(s)

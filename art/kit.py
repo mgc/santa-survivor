@@ -96,10 +96,10 @@ for i,c in enumerate([blue,ruby,green,honey]):
     g.ball((-.07+.039*cos(a),.441,.046+.039*sin(a)),.014,c,7,4)
 g.build('Console')
 
-# Gift tags are carried on gold string and labelled by the game.
-for name,body,lid,band in [
-      ('Package','ce2924','f13824','ffb638'),('Gala','1959aa','227ed2','ffe08a'),
-      ('BowGift','0f6c58','1f9571','f42f27'),('Bag','b7793e','963f29','ce171d')]:
+# Paper and tags stay on the parcel when a bow is added at the second mat.
+for name,body,lid in [
+      ('Package','ce2924','f13824'),('Gala','1959aa','227ed2'),
+      ('BowGift','0f6c58','1f9571'),('Bag','b7793e','963f29')]:
     g=Clay()
     bag=name=='Bag'
     w=.577 if bag else .645
@@ -107,30 +107,53 @@ for name,body,lid,band in [
     d=.33 if bag else .493
     g.box((0,h*.5,0),(w,h,d),body,.011)
     g.box((0,h*.946,0),(w+.031,.113,d+.036),lid,.012)
-    for s in [-1,1]:
-        if bag:
+    if bag:
+        for s in [-1,1]:
             g.tube([(-.131,h,.092*s),(-.095,h+.124,.092*s),(0,h+.151,.092*s),(.095,h+.124,.092*s),(.131,h,.092*s)],.014,brass,7,curve=3)
-        else:
-            g.box((s*w*.5,h*.5,0),(.051,h+.075,.095),band,.006)
-            g.box((0,h*.5,s*d*.5),(.105,h+.075,.052),band,.006)
-            g.box((0,h*.53,0),(w+.04,.069,d+.037),band,.004)
-            for k in [-1,1]:
-                if name=='Package': continue
+    elif name!='Package':
+        # Printed snowflakes and a narrow foil edge distinguish Fancy paper
+        # from plain red paper, even before a gift earns its satin bow.
+        g.box((0,.406,0),(w+.035,.014,d+.04),honey,.004)
+        for s in [-1,1]:
+            for x,y,r in [(-.19,.266,.086),(.18,.134,.066),(0,.174,.04)]:
                 for j in range(3):
                     a=j*pi/3
-                    cx=k*.194
-                    cy=h*.67
-                    g.beam((cx+.053*cos(a),cy+.053*sin(a),s*(d*.5+.005)),(cx-.053*cos(a),cy-.053*sin(a),s*(d*.5+.005)),.011,.009,linen)
-    if not bag:
-        g.box((0,h+.031,0),(w+.034,.026,.094),band)
-        g.box((0,h+.04,0),(.103,.026,d+.034),band)
-        for s in [-1,1]:
-            g.tube([(0,h+.074,0),(.123*s,h+.167,.016*s),(.216*s,h+.178,.033*s),(.215*s,h+.112,.019*s),(.077*s,h+.062,.01*s),(0,h+.079,0)],.025,band,7,curve=3)
-        g.ball((0,h+.092,0),(.059,.044,.056),ivory)
+                    dx,dy=r*cos(a),r*sin(a)
+                    g.beam((x+dx,y+dy,s*.249),(x-dx,y-dy,s*.249),.014,.008,linen)
+            for k in [-1,1]:
+                g.box((s*.19,.502,k*.14),(.068,.004,.068),linen,.001,rot(pi/4,'Y'))
     g.tube([(0,h+.033,.064),(.106,h+.077,.24),(.155,h-.049,.292)],.008,tan,6,curve=2)
     g.box((.169,h-.086,.291),(.182,.119,.021),linen,.013,rot(.15,"Z"))
     g.ball((.112,h-.071,.311),.017,red,7,5)
     g.build(name)
+
+# Two crossing lengths of satin. Match the lid and the little step at its lip.
+satin='ffae19'
+g=Clay()
+for s in [-1,1]:
+    for x,z,w,d in [(.324,0,.009,.092),(0,.249,.092,.009)]:
+        g.box((s*x,.198,s*z),(w,.395,d),satin,.003)
+        g.box((s*(x+.017 if x else 0),.447,s*(z+.017 if z else 0)),(w,.123,d),satin,.003)
+g.box((0,.504,0),(.682,.012,.092),satin,.004)
+g.box((0,.508,0),(.092,.012,.537),honey,.004)
+g.build('GiftSash')
+
+# A folded loop pinches to a narrow neck at each end. The knot is the
+# animation pivot, so the loops can spring open on the tying mat.
+g=Clay()
+def silk(t,a):
+    return mix(satin,'fff3a1',.24+.68*abs(cos(a))**6+.08*sin(t*tau))
+for s in [-1,1]:
+    g.tube([(.018*s,.045,0,.035,.013),(.126*s,.139,-.02,.071,.016),
+            (.235*s,.175,-.026,.089,.015),(.284*s,.121,0,.095,.014),
+            (.226*s,.055,.017,.081,.016),(.099*s,.035,.016,.059,.015),
+            (.018*s,.049,0,.031,.016)],0,silk,10,ref=(0,0,1),curve=3)
+    g.tube([(.012*s,.043,.008,.035,.012),(.083*s,.031,.093,.055,.013),
+            (.134*s,.039,.159,.056,.014),(.211*s,.023,.222,.06,.011)],
+           0,silk,10,ref=(1,0,0),curve=3)
+g.box((0,.079,.008),(.125,.13,.148),honey,.044,rot(.12,'Z'))
+g.ball((0,.085,.076),(.045,.042,.025),ruby,9,5)
+g.build('GiftBow')
 
 # Little bundles of gathered raw materials.
 for name in ['Stick','Stone','Pinecone','Iceshard','Copper','Lanternbug','Holly']:
