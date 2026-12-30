@@ -273,6 +273,9 @@ export function mixedDebt(crew: number, saved: boolean, seed = 301, reduceToPair
   const before = budget(s, [])
   const originalCrew = budget(s, [], crew)
   const stock = { ...s.stock }
+  // Only one shift remains to pay off three days of orders. Outfit the
+  // main hauler and the courier, leaving the other sticks for the mill.
+  if (s.owned.includes('shoes')) e.run(e.snowshoes(2))
   const finale = e.produce('mixed', 0)
   return {
     crew,
