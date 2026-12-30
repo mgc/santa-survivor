@@ -85,23 +85,27 @@ export function inviteError(error: unknown) {
   if (error instanceof Error) {
     if (/Room full/.test(error.message))
       return {
+        problem: 'full' as const,
         title: 'Room full · Ten elf seats taken',
         hint: `Disconnected elves keep their seats for ${reservationSeconds} seconds. Retry this invite when a seat opens.`,
         retry: 'Retry invite',
       }
     if (/Invalid invite/i.test(error.message))
       return {
+        problem: 'invite' as const,
         title: 'This invite is invalid',
         hint: 'Ask your friend to send the full invite link.',
       }
     if (/Join timed out|unavailable/i.test(error.message))
       return {
+        problem: 'join' as const,
         title: 'This room is unavailable',
         hint: 'Try again or open the invite from your crew.',
         retry: 'Retry',
       }
   }
   return {
+    problem: 'join' as const,
     title: 'Unable to reach the workshop',
     hint: 'Check your connection and try again in this tab.',
     retry: 'Retry',

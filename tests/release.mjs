@@ -29,6 +29,8 @@ try {
     'art/sun.json',
     'public',
     'src',
+    'worker',
+    'migrations',
     'tests',
     'scripts',
     'tsconfig.json',

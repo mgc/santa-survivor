@@ -5,6 +5,20 @@
   "compatibility_date": "2026-12-17",
   "workers_dev": true,
   "keep_vars": true,
+  "main": "worker/index.ts",
+  "d1_databases": [
+    {
+      "binding": "ANALYTICS",
+      "database_name": "santa-survivor-analytics"
+    }
+  ],
+  "ratelimits": [
+    {
+      "name": "EVENTS_LIMIT",
+      "namespace_id": "17328",
+      "simple": { "limit": 120, "period": 60 }
+    }
+  ],
   "assets": {
     "directory": "./dist"
   }

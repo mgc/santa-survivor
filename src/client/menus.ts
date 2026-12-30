@@ -611,6 +611,7 @@ function controls(s: World) {
     'E',
     'Interact. Hold to revive or free a friend. Tap when downed to make a snow angel.',
   )
+  const stats = el<HTMLInputElement>('#analytics-enabled')
   const settings =
     '<button data-sound>' +
     icon(muted() ? 'muted' : 'audio') +
@@ -626,7 +627,12 @@ function controls(s: World) {
     (document.fullscreenElement ? 'Exit fullscreen' : 'Fullscreen') +
     ' <kbd>L</kbd></button> <button data-fps aria-keyshortcuts="P">' +
     (el('#fps').hidden ? 'Show FPS' : 'Hide FPS') +
-    ' <kbd>P</kbd></button>'
+    ' <kbd>P</kbd></button>' +
+    (el('#analytics-setting').hidden
+      ? ''
+      : ` <button data-analytics role="switch" aria-label="Share game statistics"
+          aria-checked="${stats.checked}" title="Share milestones, errors, country and a random browser ID">
+          Share game statistics · ${stats.checked ? 'On' : 'Off'}</button>`)
   if (layout === 'Controller')
     return (
       '<section><h3>In the yard</h3>' +
@@ -789,6 +795,11 @@ export function menus(
     }
     if ('fps' in d) {
       toggleFps()
+      return
+    }
+    if ('analytics' in d) {
+      el('#analytics-enabled').click()
+      last = -Infinity
       return
     }
     if ('fullscreen' in d) {
