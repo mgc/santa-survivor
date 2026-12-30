@@ -4,6 +4,7 @@ import test from 'node:test'
 import * as T from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
+import { grovePivot } from '../src/tree-wind.ts'
 import { target, toolSite } from '../src/game/interaction.ts'
 import {
   alongBole,
@@ -68,6 +69,12 @@ test('every icicle meets the shipped branch or rock and vanishes as its stock is
       root.y -= 0.1
       const surface = up.intersectObject(support)[0]
       assert(surface && surface.distance < 0.1, site.id)
+      if (site.trunk) {
+        const { a, b, c } = surface.face!
+        const points = support.geometry.getAttribute('position')
+        for (const vertex of [a, b, c])
+          assert(points.getY(vertex) <= grovePivot, site.id + ' attached to a moving fork')
+      }
       assert(new T.Box3().setFromObject(shard).min.y < surface.point.y - 0.15)
     }
     const p = t.by('a', site, 1.7, 0)

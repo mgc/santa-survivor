@@ -2,7 +2,7 @@ import * as T from 'three'
 import { woodland } from '../src/land.ts'
 import { Models } from '../src/models.ts'
 import { spruceAtlas } from '../src/spruce-atlas.ts'
-import { sceneryTravel } from '../src/scenery-lod.ts'
+import { groveDepth, groveMaterial, sceneryTravel } from '../src/scenery-lod.ts'
 
 // Keep one tree at a fixed on-screen size. A bright, even light and white
 // fog against black make holes in the silhouette measurable at any distance.
@@ -174,11 +174,49 @@ export async function probe(antialias: boolean) {
   camera.layers.mask = shade.layers.mask
   scene.add(shade)
   wind.push(sway(shade, 0))
+  // The birches are instanced and the orchard tree stands alone.
+  // Inspect the ice-bearing band (1.5–4 m) and the topmost bare twigs
+  // in both the normal pass and the sun pass.
+  scene.clear()
+  scene.add(light)
+  camera.layers.set(0)
+  // All four metres of the apple tree's broad arms must stay in frame.
+  camera.left = -4.25
+  camera.right = 4.25
+  camera.updateProjectionMatrix()
+  const forks = []
+  const grove = groveMaterial(models.canopy(models.painted), models)
+  const groveShadow = groveDepth(models)
+  groveShadow.depthPacking = T.BasicDepthPacking
+  for (const name of ['BirchPair', 'HollyTree']) {
+    const geometry = models.geometry(name)
+    const tree =
+      name === 'BirchPair' ? new T.InstancedMesh(geometry, grove, 1) : new T.Mesh(geometry, grove)
+    scene.add(tree)
+    let bow = 0
+    for (const pass of [null, groveShadow]) {
+      scene.overrideMaterial = pass
+      models.breeze.value.set(0.67, 0)
+      coverage(9)
+      const still = centre(138, 177)
+      const support = centre(48, 103)
+      models.breeze.value.set(0.67, 0.041)
+      coverage(9)
+      const crown = centre(138, 177) - still
+      const ice = Math.abs(centre(48, 103) - support)
+      const result = { name, shadow: !!pass, crown, ice }
+      if (!(crown > 1 && ice < 0.05)) throw Error('Unstable grove ' + JSON.stringify(result))
+      if (pass && Math.abs(crown - bow) > 1) throw Error(name + ' shadow lost the moving branches')
+      bow = crown
+      forks.push(result)
+    }
+    scene.remove(tree)
+  }
   checkGround(renderer, models)
   if (gl.getError()) throw Error('WebGL error during scenery test')
   const samples = gl.getParameter(gl.SAMPLES)
   renderer.dispose()
-  return { samples, transitions, wind, frost }
+  return { samples, transitions, wind, frost, forks }
 }
 
 // The orthographic view keeps each silhouette fixed. Advance just the chase
