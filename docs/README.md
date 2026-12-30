@@ -207,6 +207,8 @@ On the separate arrow keys, **←** attacks, **→** snatches, **↑** opens the
 
 Day two has a **90% chance of a snowstorm** on either calendar. After a [snowstorm](winter-storm.md), look for drifts behind trees and off the marked trails. In boots you’ll slow down and push a trench through the deepest patches. **Follow another elf’s tracks** to keep your speed, or take the same path home. Fresh snowfall gradually fills the trench. **Snow shoes** keep you near the surface at full speed. A **sled** turns more easily in fresh snow and picks up speed downhill.
 
+[Proximity voice](voice.md#what-carries-across-the-valley) fades from a 70 m range to **35 m in a full storm**. Press **Y** to check the range. Drifts muffle distant calls for several days after the storm. Stay within **3 m** for clear speech or use a **Walkie Talkie** to reach the workshop from Wisp Fen.
+
 Watch for two blue patches of ice in the yard, one in the southwest corner and one by the workshop. **Snow shoes** give you traction on ice. Without them, your elf slips and slides on their seat after about three steps. **Hold a movement key to get up** and take a few more steps. You keep your health and whatever you’re carrying. Aim a sled before you reach the ice, since it coasts a long way. Enemies can skid past you, too.
 
 At dusk, blue wisps drift over the ice at Wisp Fen, sometimes near the middle. Even the closest one takes a few steps to reach. Bring a partner who can pull you out.

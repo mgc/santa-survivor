@@ -1,9 +1,8 @@
-import { indoors } from '../game/interior.ts'
 import type { Elf } from '../game/player.ts'
-import { live, type World } from '../game/world.ts'
+import type { World } from '../game/world.ts'
 import { muted, positionSound, spatialPanner } from '../audio.ts'
 import { snowGainDb, voiceCutoff, voiceFilters, voiceObstruction } from './forest-acoustics.ts'
-import { pan, voiceDistance, voiceGain, voiceRange } from './spatial.ts'
+import { pan, voiceDistance, voiceGain, type VoiceConditions } from './spatial.ts'
 import { radioReceiver } from './radio.ts'
 import { radioSpeaker, squelch } from './radio-audio.ts'
 import { backgroundDip, duckBackground } from './voice-background.ts'
@@ -127,11 +126,11 @@ export function voiceMix(
       world: World,
       right: readonly number[],
       time: number,
+      conditions: VoiceConditions,
       radios?: ReadonlyMap<string, number>,
     ) {
       const me = people[0]
-      const spatial = live(world)
-      const outdoors = spatial && !indoors(me)
+      const { spatial, outdoors, range, snow } = conditions
       const sample = time >= sampleAt
       if (sample) {
         sampleAt = time + meterInterval
@@ -146,12 +145,12 @@ export function voiceMix(
         const metres = spatial && other ? voiceDistance(me, other) : 0
         const keyed = radios?.get(id)
         const receiver = radioReceiver(world, other, me, keyed, people)
-        const inRange = !!other?.connected && (metres < voiceRange || !!receiver)
+        const inRange = !!other?.connected && (metres < range || !!receiver)
         const silent = silenced.has(id)
         // Only a key release should hiss. Walking away from a receiver
         // while someone is talking must go quiet, even at the cabin door.
         lane.radio(!!receiver, silent || (!!keyed && !receiver))
-        const playback = !inRange || silent ? 0 : receiver ? 1 : voiceGain(metres)
+        const playback = !inRange || silent ? 0 : receiver ? 1 : voiceGain(metres, conditions)
         const gain = receiver ? 0 : playback
         const point = receiver ?? other
         positionSound(lane.pan, me, playback && spatial && point ? pan(point) : undefined, right)
@@ -159,9 +158,9 @@ export function voiceMix(
           if (time >= lane.traceAt) {
             const { blocked, trees } = voiceObstruction(me, other, world)
             lane.filters.reflect(trees, true)
-            lane.filters.snow.gain.setTargetAtTime(snowGainDb(metres), ctx.currentTime, 0.07)
+            lane.filters.snow.gain.setTargetAtTime(snowGainDb(metres, snow), ctx.currentTime, 0.07)
             lane.filters.terrain.frequency.setTargetAtTime(
-              voiceCutoff(metres, blocked, ctx.sampleRate),
+              voiceCutoff(metres, blocked, ctx.sampleRate, snow),
               ctx.currentTime,
               0.07,
             )
@@ -182,7 +181,10 @@ export function voiceMix(
           if (playback && bus.gain.value > 0.001 && !muted() && lane.meter.talking) {
             speaking.add(id)
             // Multiple callers share one dip. Never attenuate another voice.
-            dip = Math.max(dip, backgroundDip(metres, lane.meter.level, playback * bus.gain.value))
+            dip = Math.max(
+              dip,
+              backgroundDip(metres, lane.meter.level, playback * bus.gain.value, range),
+            )
           }
         }
       }

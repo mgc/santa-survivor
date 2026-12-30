@@ -5,7 +5,7 @@ import { positionSound, spatialPanner } from '../../src/audio.ts'
 import { bench, mill } from '../../src/game/yard.ts'
 import { dist } from '../../src/game/geometry.ts'
 
-// A clear workday at the bench, facing north, with the standard mill turning
+// Listen at the bench, facing north, with the standard mill turning
 // at its unboosted speed. Restart the same four recordings for both passes.
 export async function loadWorkshop() {
   const decoder = new OfflineAudioContext(2, 1, 24000)
@@ -15,18 +15,18 @@ export async function loadWorkshop() {
   const side = pan(mill, 0.82)
   return Promise.all(
     [
-      ['@FOREST@', 0.117 * 0.85, 1],
-      ['@GUST@', 0.032 * 0.82, 1],
+      ['@FOREST@', 0.117 * 0.85, 1, undefined, 0.08 * 0.85],
+      ['@GUST@', 0.032 * 0.82, 1, undefined, 0.166 * 0.82],
       ['@CLOCKWORK@', level * 0.47, 0.935, side],
       ['@FLYWHEEL@', level * 0.316, 0.935 * 1.12, side],
-    ].map(async ([encoded, gain, speed, pan]) => {
+    ].map(async ([encoded, gain, speed, pan, stormGain = gain]) => {
       const bytes = Uint8Array.from(atob(encoded), (c) => c.charCodeAt(0))
-      return { buffer: await decoder.decodeAudioData(bytes.buffer), gain, speed, pan }
+      return { buffer: await decoder.decodeAudioData(bytes.buffer), gain, speed, pan, stormGain }
     }),
   )
 }
 
-export function playWorkshop(layers, output, voice, start, duration, position, hrtf) {
+export function playWorkshop(layers, output, voice, start, duration, position, hrtf, air) {
   const ctx = output.context
   const background = ctx.createGain()
   const fade = ctx.createGain()
@@ -35,13 +35,13 @@ export function playWorkshop(layers, output, voice, start, duration, position, h
   fade.gain.linearRampToValueAtTime(1, start + 0.12)
   fade.gain.setValueAtTime(1, start + duration - 0.25)
   fade.gain.linearRampToValueAtTime(0, start + duration)
-  const sources = layers.map(({ buffer, gain, speed, pan }) => {
+  const sources = layers.map(({ buffer, gain, speed, pan, stormGain }) => {
     const source = ctx.createBufferSource()
     source.buffer = buffer
     source.playbackRate.value = speed
     source.loop = true
     const volume = ctx.createGain()
-    volume.gain.value = gain
+    volume.gain.value = air.storm ? stormGain : gain
     source.connect(volume)
     if (pan == null) volume.connect(background)
     else {
@@ -60,7 +60,7 @@ export function playWorkshop(layers, output, voice, start, duration, position, h
       meter.sample(performance.now(), true)
       if (!meter.talking) return
       const { metres, playback } = position()
-      const dip = backgroundDip(metres, meter.level, playback)
+      const dip = backgroundDip(metres, meter.level, playback, air.range)
       if (dip) duckBackground(background, dip)
     }, meterInterval)
   }

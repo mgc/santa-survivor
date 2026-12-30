@@ -1,7 +1,7 @@
 import type { VoiceMessage, VoiceSignal } from '../coop/voice.ts'
-import { live, type World } from '../game/world.ts'
+import type { World } from '../game/world.ts'
 import { radioReceiver } from './radio.ts'
-import { voiceDistance, voiceRange } from './spatial.ts'
+import { voiceConditions, voiceDistance } from './spatial.ts'
 import { voiceStats } from './voice-stats.ts'
 
 type Call = {
@@ -53,7 +53,7 @@ export class VoiceMesh {
   // across the boundary so walking back into range doesn't need another call.
   publish(world: World, mic?: MediaStreamTrack, radio?: number) {
     const me = world.players[this.id]
-    const spatial = live(world)
+    const { spatial, range } = voiceConditions(world, me)
     if (radio !== this.radio) {
       this.radio = radio
       this.hello()
@@ -66,7 +66,7 @@ export class VoiceMesh {
       }
       link.viaRadio = !!radioReceiver(world, me, other, radio)
       const track =
-        mic && (!spatial || link.viaRadio || voiceDistance(me, other) < voiceRange) ? mic : null
+        mic && (!spatial || link.viaRadio || voiceDistance(me, other) < range) ? mic : null
       if (link.track === track) continue
       link.track = track
       const call = link.call

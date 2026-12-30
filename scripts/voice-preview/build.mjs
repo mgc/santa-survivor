@@ -1,4 +1,4 @@
-// Both listening presets are self-contained. No game server or sync service.
+// The listening presets are self-contained. No game server or sync service.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -28,8 +28,12 @@ const html = page
   .replace('@CLOCKWORK@', readFileSync('public/sound/clockwork.wav').toString('base64'))
   .replace('@FLYWHEEL@', readFileSync('public/sound/flywheel.wav').toString('base64'))
 mkdirSync('.work', { recursive: true })
-for (const name of ['Voices-in-the-snow', 'Elf-voice']) {
+for (const [name, preset] of [
+  ['Voices-in-the-snow', ''],
+  ['Elf-voice', 'elf'],
+  ['Storm-voice', 'storm'],
+]) {
   const output = resolve('.work/' + name + '.html')
-  writeFileSync(output, name === 'Elf-voice' ? html.replace('<body>', '<body data-elf>') : html)
+  writeFileSync(output, preset ? html.replace('<body>', '<body data-' + preset + '>') : html)
   console.log('Open the headphone comparison at', pathToFileURL(output).href)
 }

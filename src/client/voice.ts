@@ -7,7 +7,7 @@ import { elfMicrophone, prepareElfVoice } from './elf-voice.ts'
 import { openMic, rememberMic } from './microphone.ts'
 import { carriedRadio } from './radio.ts'
 import { closeKey, el, txt } from './signs.ts'
-import { voiceDistance, voiceRange } from './spatial.ts'
+import { voiceConditions, voiceDistance, type VoiceConditions } from './spatial.ts'
 import { voiceMix } from './voice-audio.ts'
 import { voiceInput } from './voice-input.ts'
 import { VoiceMesh } from './voice-mesh.ts'
@@ -36,6 +36,7 @@ export function voiceChat(toast: (message: string) => void) {
     if (mic && mode) void choose(mode, id)
   })
   const crew = el('#voice-crew')
+  const reach = el('#voice-range')
   const mute = el('#voice-mute')
   const elf = el<HTMLButtonElement>('#voice-elf')
   const speaking = new Set<string>()
@@ -350,7 +351,7 @@ export function voiceChat(toast: (message: string) => void) {
     }
   }
 
-  function roster(people: Elf[], spatial: boolean, time: number) {
+  function roster(people: Elf[], { spatial, range }: VoiceConditions, time: number) {
     if (!mesh) return
     for (const row of Array.from(crew.children)) {
       if (!people.some((p) => p.id === (row as HTMLElement).dataset.id)) row.remove()
@@ -379,7 +380,7 @@ export function voiceChat(toast: (message: string) => void) {
       if (traffic) {
         const parts = []
         const radioIn = mix?.viaRadio(p.id)
-        if (metres >= voiceRange && !radioIn && !traffic.viaRadio) {
+        if (metres >= range && !radioIn && !traffic.viaRadio) {
           state = 'Out of range'
           parts.push(isFinite(metres) ? Math.round(metres) + ' m away' : 'Cabin door between you')
           parts.push('Audio paused')
@@ -477,13 +478,25 @@ export function voiceChat(toast: (message: string) => void) {
       publish()
     },
     update(people: Elf[], world: World, right: readonly number[], time: number) {
-      if (!mix) return
-      mix.update(people, world, right, time, mesh?.radios)
-      checkInput(time)
-      button.classList.toggle('speaking', speaking.has(room.sessionId))
+      if (!mix && !dialog.open) return
+      const conditions = voiceConditions(world, people[0])
+      if (mix) {
+        mix.update(people, world, right, time, conditions, mesh?.radios)
+        checkInput(time)
+        button.classList.toggle('speaking', speaking.has(room.sessionId))
+      }
       if (dialog.open && !document.hidden && time >= renderAt) {
+        const { storm, range, snow } = conditions
+        txt(
+          reach,
+          storm
+            ? `Voices carry ${Math.round(range)} m in the storm.`
+            : snow
+              ? 'Snowdrifts muffle distant voices.'
+              : `Voices carry up to ${range} m.`,
+        )
         showAudio()
-        roster(people, live(world), time)
+        roster(people, conditions, time)
         renderAt = time + 180
       }
     },

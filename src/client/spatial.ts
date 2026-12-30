@@ -1,6 +1,8 @@
 import { clamp, dist, type Vec } from '../game/geometry.ts'
 import { indoors } from '../game/interior.ts'
+import { settledSnow, snowCover, squall } from '../game/snowpack.ts'
 import { elevation } from '../game/terrain.ts'
+import { live, type World } from '../game/world.ts'
 
 // Listen at the elf's boots, with left/right relative to the camera. Blend
 // toward centre at arm's length so a passing elf doesn't jump between ears.
@@ -52,11 +54,25 @@ export function voiceDistance(me: Vec, source: Vec) {
   return Math.hypot(source.x - me.x, source.z - me.z, rise)
 }
 
-export function voiceGain(metres: number) {
-  // Leave conversations alone through 25 m. Ease the rolloff across the
-  // valley so a call from the Fen reaches the bench about 16 dB down.
+// Both peers use the shared shift clock, independent of graphics quality.
+// Blowing snow shortens the range. Once the sky clears, distant voices
+// carry again, but settled drifts muffle them more than falling snow.
+export function voiceConditions(world: World, me: Vec | undefined) {
+  const spatial = live(world)
+  const outdoors = spatial && !!me && !indoors(me)
+  const storm = outdoors ? squall(world) : 0
+  const range = voiceRange + (35 - voiceRange) * storm
+  const snow = outdoors ? 0.4 * snowCover(world) + 0.6 * settledSnow(world) : 0
+  return { spatial, outdoors, storm, range, snow }
+}
+export type VoiceConditions = ReturnType<typeof voiceConditions>
+
+export function voiceGain(metres: number, { storm, range } = { storm: 0, range: voiceRange }) {
+  // Blend back to the early 10 m rolloff scale in a squall. Keep a faint
+  // call at the edge of visibility before fading over the last 2 m.
   const far = clamp((metres - 25) / 35, 0, 1)
-  const scale = 14 + 5 * far * far * (3 - 2 * far)
-  const fade = clamp((voiceRange - metres) / 4, 0, 1)
+  const clear = 14 + 5 * far * far * (3 - 2 * far)
+  const scale = clear + (10 - clear) * storm
+  const fade = clamp((range - metres) / (4 - 2 * storm), 0, 1)
   return (fade * fade * (3 - 2 * fade)) / (1 + (Math.max(0, metres - 3) / scale) ** 1.5)
 }
