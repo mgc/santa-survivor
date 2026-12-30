@@ -243,7 +243,8 @@ async function ride(d, t, reverse = false) {
     log.peak = 0
     for (const [j, to] of pts.entries()) {
       // W starts a glide. Follow the bends with the mouse as in the full haul test.
-      await guide(blue, to, j === pts.length - 1 ? 0.49 : 0.99, log)
+      const bend = j === 5 || j === 6
+      await guide(blue, to, j === pts.length - 1 ? 0.49 : bend ? 1.23 : 0.99, log)
       mark('gate' + j)
       const v = follow()
       log.path.push({
@@ -256,6 +257,11 @@ async function ride(d, t, reverse = false) {
       if (j === 4) {
         await turns
         returnPan = reverse ? pan(red, 344, 0, 2420) : pan(red, -136, 28, 2030)
+        // A loaded sled now reaches over 20 m/s on this grade. Tap the
+        // brake before the S-bend and start both turns a little earlier.
+        await keys(blue, 's')
+        await until(() => Math.hypot(follow().vx, follow().vz) < 8, 1000, 'brake before bend')
+        await keys(blue)
       }
     }
     await returnPan

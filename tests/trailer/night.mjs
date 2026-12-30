@@ -157,7 +157,7 @@ async function fire(d, t) {
   const keg = t.s.barrels.find((b) => b.x > 0)
   // Continue east from the ice. Dodge the bite so the wolf lights the
   // powder, then sprint to the far side of the warning ring.
-  await places(d, t, [21.16, 7.5, -Math.PI / 2], [12.7, 11.9, 1.535, 3])
+  await places(d, t, [21.16, 7.5, -Math.PI / 2], [12.7, 11.9, 1.496, 3])
   weapon(t.s, t.crew[1], 'bow')
   const quarry = spawnEnemy(t.s, 'wolf', { x: 19, z: 7.5 }, 1610)
   return async (mark, log) => {

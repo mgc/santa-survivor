@@ -13,6 +13,7 @@ import {
   until,
 } from '../driver.mjs'
 import { both, grown, pan, places, runner, weapon } from './stage.mjs'
+import { approachVein, blizzard } from './winter.mjs'
 import { iceSeeds } from '../ice-seeds.ts'
 import { freezing } from '../../src/game/ice.ts'
 import { pond } from '../../src/game/terrain.ts'
@@ -137,18 +138,25 @@ async function marshfire(d, t, returning = false) {
   }
 }
 
-async function quarry(d, t) {
+async function quarry(d, t, storm = false) {
   const [red, blue] = d.crew
-  const deposit = oreVeins[5]
+  const deposit = oreVeins[storm ? 4 : 5]
   const { x, z } = deposit
   t.change((s, [r, b]) => {
-    grown(s)
+    if (storm) {
+      blizzard(s)
+      r.footwear = b.footwear = null
+    } else grown(s)
     weapon(s, r, 'pickaxe')
     weapon(s, b, 'pickaxe')
   })
-  await places(d, t, [x - 0.99, z + 1.36, deposit, -22], [x + 1.46, z + 0.84, deposit, -61])
+  // Blue looks across Red's path so the cut shows the height of the bank.
+  if (storm)
+    await places(d, t, [-54.8, -66.1, 1.27, 10], [-50.47, -61.55, 0.646 - Math.PI / 4, -24])
+  else await places(d, t, [x - 0.99, z + 1.36, deposit, -22], [x + 1.46, z + 0.84, deposit, -61])
   return async (mark, log) => {
     await sleep(754)
+    if (storm) await approachVein(d, deposit, mark, log)
     const count = (a) => a.s.dropped.filter((o) => o.source === deposit.id).length
     const hits = []
     for (const a of [red, blue, red, blue]) {
@@ -160,7 +168,7 @@ async function quarry(d, t) {
       hits.push(a.p.name)
       await sleep(379)
     }
-    log.mine = { hits, count: count(red) }
+    log.mine = { hits, count: count(red), weather: red.s.weather }
     await sleep(730)
   }
 }
@@ -282,7 +290,9 @@ async function hoist(d, t) {
   }
   const hold = station(m, 0),
     dest = station(m, 3)
-  const enter = offset({ ...dest, yaw: m.yaw }, 11.9, 0.68)
+  // Yellow runs in boots. Start closer so the fourth grip and the crew's
+  // first steps still fit the cut at the current travel speed.
+  const enter = offset({ ...dest, yaw: m.yaw }, 9.85, 0.68)
   const yaw = bearing(enter, dest)
   t.pose(green.p.i, hold.x, hold.z, m.yaw)
   t.pose(gold.p.i, enter.x, enter.z, yaw)
@@ -318,7 +328,7 @@ async function hoist(d, t) {
       clearInterval(run)
       steer(gold, yaw, 0)
     }
-    await sleep(360)
+    await sleep(240)
     gold.send('e')
     await both(d, (a) => Object.keys(a.s.cannon.grips).length === 4, 1800, 'fourth rope')
     mark('fourth')
@@ -580,7 +590,8 @@ async function bigGift(d, t) {
     mark('giant')
     await until(() => box()?.motion.x > 11, 9500, 'towards fir')
     mark('load')
-    await until(() => !box(), 10500, 'at tree')
+    // Two elves in boots take about eleven seconds to carry the last six metres.
+    await until(() => !box(), 14000, 'at tree')
     mark('under')
     await together(d.crew, (a) => keys(a))
     log.box.parked = red.s.parked.length
@@ -595,6 +606,7 @@ export const valley = {
   glow: { seat: 1, setup: marshfire },
   icebank: { setup: marshfire },
   quarry: { setup: quarry },
+  stormpick: { seat: 1, setup: (d, t) => quarry(d, t, true) },
   bridge: { seat: 1, setup: caravan },
   tow: { seat: 1, setup: woodRun },
   chasecam: { setup: woodRun },

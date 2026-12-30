@@ -75,6 +75,10 @@ function cut(take, anchor, offset, duration, label, { plate, gain = 0, crop, toB
   cuts.push(info)
 }
 sequence(cut)
+// A retake from a newer build can otherwise sit beside months-old footage.
+// An entirely untagged set can still be used to reproduce an archived cut.
+const clients = new Set(Object.values(inputs).map(({ view }) => view.client ?? 'untagged'))
+assert.equal(clients.size, 1, 'Mixed game builds in trailer takes: ' + [...clients].join(', '))
 const seconds = fx(total / fps)
 if (extended) assert(total > 60 * fps && total <= 150 * fps)
 else assert.equal(total, 60 * fps, 'The edit must run exactly one minute')
@@ -391,6 +395,6 @@ if (final) {
     accents,
     takes,
   }
-  await writeFile(join(out, name + '.vtt'), trailerCaptions(cuts))
+  await writeFile(join(out, name + '.vtt'), trailerCaptions(cuts, songs))
   await writeFile(join(out, name + '.json'), JSON.stringify(data, null, 2) + '\n')
 }

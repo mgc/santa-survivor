@@ -24,7 +24,7 @@ assert(
 )
 const film = JSON.parse(readFileSync(path + '.json', 'utf8'))
 const data = readFileSync(movie)
-assert.equal(readFileSync(path + '.vtt', 'utf8'), trailerCaptions(film.cuts))
+assert.equal(readFileSync(path + '.vtt', 'utf8'), trailerCaptions(film.cuts, film.songs))
 assert.equal(createHash('sha256').update(data).digest('hex'), film.sha256)
 assert(data.indexOf('moov') > 0 && data.indexOf('moov') < data.indexOf('mdat'), 'fast start')
 
@@ -64,6 +64,8 @@ if (film.cuts.some((cut) => cut.take === 'loading')) {
   }
   // Check what the players did on the selected takes, including the
   // far end of the run where a collision can throw off a rider or logs.
+  const clients = new Set(film.takes.map(({ view }) => view?.client))
+  assert.equal(clients.size, 1, 'All cameras must use the same game build')
   const logs = Object.fromEntries(film.takes.map(({ name, log }) => [name, log]))
   const single = Boolean(logs.parcel)
   const crossing = Boolean(logs.glow || logs.homeward)
@@ -310,6 +312,30 @@ function checkExtended(logs, events) {
   }
 }
 
+function checkDescent(ski) {
+  // Keep takeoff, landing and the right turn in the same camera shot.
+  const shots = film.cuts.filter((q) => q.take === 'skiturn')
+  assert.equal(shots.length, 1)
+  const { events, seat } = shots[0]
+  assert.equal(seat, 1)
+  orderCheck(events)('glide', 'jump', 'apex', 'land', 'edge', 'runout', 'carve')
+  assert(events.carve - events.edge > 0.5, 'Hold through the turn')
+  assert(ski.start < 3 && ski.gear === 'skis' && ski.boost)
+  assert(ski.speed >= 15 && ski.height > 2 && ski.travel > 15)
+  assert(ski.clean && ski.upright && ski.land >= 15 && ski.exit > 8 && ski.partner > 8)
+  // Check the whole arc. A rapid pivot could still finish at the right bearing.
+  const path = ski.turnPath
+  const [elapsed, heading] = path.at(-1)
+  assert(path.length >= 12 && elapsed >= 500 && heading - path[0][1] > 0.36)
+  for (let i = 1; i < path.length; i++) {
+    const [ms, yaw, speed] = path[i]
+    const [prev, before] = path[i - 1]
+    const dt = ms - prev
+    assert(dt > 0 && dt < 110 && speed > 12, 'Continuous ski glide')
+    assert(yaw >= before && yaw - before <= 0.0015 * dt, 'Smooth right turn')
+  }
+}
+
 // Check the selected intervals as well as the original performances.
 // Some cameras run through events we deliberately omit from the edit.
 function checkCrossing(logs, events) {
@@ -317,6 +343,39 @@ function checkCrossing(logs, events) {
   assert.deepEqual([lift.count, lift.other, lift.travel], [3, 'Gold', 0])
   assert(lift.ran > 8 && lift.approach > 1)
   const inOrder = orderCheck(events)
+  if (logs.snowpass) {
+    const { storm, boots, depth, pace, gear, gap, glide } = logs.snowpass.powder
+    assert(!extended && storm === 1 && boots && depth >= 1.37)
+    assert(gear === 'skis' && gap < 4 && pace > 0 && glide > 2.5 * pace)
+    const shot = film.cuts.find((q) => q.take === 'snowpass')
+    assert(shot.events.pass - shot.time > 1 && shot.time + shot.length - shot.events.pass > 0.6)
+    if (film.takes[0].view?.client) {
+      // The split marker is Blue's input. The visible swing follows it.
+      const [axe, fall] = film.cuts.filter((q) => q.take === 'timber')
+      assert(axe.time + axe.length - axe.events.split >= 0.5, 'Hold through Blue’s axe strike')
+      assert(Math.abs(axe.videoSeek + axe.length - fall.videoSeek) < 0.1, 'Match the fall')
+    }
+    inOrder('ready', 'drift', 'pass', 'ahead', 'startle')
+  }
+  if (logs.stormpick || logs.skiturn) {
+    assert(extended && logs.stormpick && logs.skiturn, 'Incomplete Split Crown sequence')
+    const { hike, mine } = logs.stormpick
+    assert(hike.storm === 1 && hike.boots && hike.picks && hike.drift >= 1.37)
+    assert(mine.weather === 'storm' && mine.count >= 4)
+    assert.deepEqual(mine.hits, ['Red', 'Blue', 'Red', 'Blue'])
+    inOrder('serve', 'deep', 'pick0', 'pick1', 'pick2', 'pick3', 'glide', 'carve', 'select')
+    checkDescent(logs.skiturn.ski)
+    // The original, untagged Split Crown cut used the lullaby here.
+    if (film.takes[0].view?.client) {
+      const run = film.cuts.find((q) => q.take === 'skiturn')
+      const chase = film.cuts.find((q) => q.take === 'wolf')
+      const theme = film.songs.find((q) => q.at <= run.time && q.at + q.duration > run.time)
+      assert.equal(theme?.name, 'daybreak')
+      assert(theme.at + theme.duration >= run.time + run.length)
+      const danger = film.songs.find((q) => q.name === 'blue-hour')
+      assert(Math.abs(danger.at - chase.time) < 0.15 && danger.at + danger.duration > events.blast)
+    }
+  }
   const current = Boolean(logs.homeward || logs.revive)
   if (current) {
     assert(extended ? logs.revive : logs.parcel && logs.homeward)

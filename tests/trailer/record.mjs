@@ -9,9 +9,10 @@ import { afternoon } from './work.mjs'
 import { night } from './night.mjs'
 import { expedition } from './expedition.mjs'
 import { valley } from './valley.mjs'
+import { winter } from './winter.mjs'
 import assert from 'node:assert/strict'
 
-const reel = { ...afternoon, ...night, ...expedition, ...valley }
+const reel = { ...afternoon, ...night, ...expedition, ...valley, ...winter }
 const names = process.argv.slice(2)
 const extended = names[0] === '--extended'
 if (extended) names.shift()

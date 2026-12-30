@@ -104,8 +104,20 @@ export async function camera(game, people, seat = 0) {
     await ready(d.crew)
     const viewer = d.crew[seat]
     const { page } = viewer
+    // While the other clients connect, the lobby can switch the viewer to
+    // Low. Restore High through the game's own controls before checking it.
+    const warning = page.locator('#graphics-warning')
+    if (await warning.isVisible()) {
+      await warning.locator('[data-graphics=high]').click()
+      await warning.locator('.dismiss').click()
+    }
     const view = await gpu(viewer)
     assert.deepEqual([view.width, view.height], size)
+    // Vite fingerprints the entry module and its imports. Keep the actual
+    // module served to this camera with the take, even in a dirty checkout.
+    view.client = await page.locator('script[type="module"][src]').getAttribute('src')
+    assert(view.client, 'Missing game client entry point')
+    assert(await page.locator('#low-graphics').evaluate((el) => el.hidden), 'Record on High')
     await page.waitForFunction(() => typeof window.takeMix === 'function')
     // Each input recipient may get window focus during play. Park the
     // other windows on the right, completely clear of the recorded view.
