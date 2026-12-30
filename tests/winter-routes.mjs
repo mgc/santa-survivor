@@ -1,4 +1,5 @@
 import { spawnEnemy } from '../src/game/combat.ts'
+import { atRest, newHorse, seatHorse } from '../src/game/horse.ts'
 import { Shift } from '../src/game/shift.ts'
 
 // Five seconds per route, measured against the same 60 Hz walk in both builds.
@@ -69,7 +70,36 @@ export function winterRoutes(route) {
     const started = now - fraction * 300000
     return { now, started, deadline: started + 300000, weather: i < 50 ? 'sun' : 'storm' }
   })
-  return { ...routes, 'winter-onset': { ...onset, fight: weather } }
+  // Cross the coat cutoff on foot, then ride the same snowy lane as
+  // the sled. Feed both the rider and horse at 30 Hz during the replay.
+  function horseRoute(ridden) {
+    const { s, poses } = ridden ? walk(-6.5, 1, 63, 0, 'ride') : walk(0, 20, 10.5)
+    const horse = (s.horse = newHorse(s.now))
+    if (ridden) {
+      horse.tamedAt = s.now - 10000
+      horse.tamer = 'me'
+      horse.riders.push('me')
+      Object.assign(horse.motion, poses[0], { mode: 'ride', yaw: 0 })
+      seatHorse(s)
+    } else horse.motion = atRest({ x: 0, z: 8, yaw: Math.PI / 2 }, s.now)
+    const initial = structuredClone(s)
+    const fight = Array.from({ length: 180 }, (_, i) => {
+      const now = s.now + (i * 1000) / 30
+      const pose = poses[Math.max(0, 2 * i - 60)]
+      if (ridden) {
+        Object.assign(horse.motion, pose)
+        seatHorse(s)
+      } else Object.assign(s.players.me, pose)
+      return structuredClone({ now, horse, players: s.players })
+    })
+    return { s: initial, poses, fight }
+  }
+  return {
+    ...routes,
+    'winter-onset': { ...onset, fight: weather },
+    'winter-graze': horseRoute(false),
+    'winter-horse': horseRoute(true),
+  }
 }
 
 // Six separate cuts, then a close pack encounter. Simulate the actual
