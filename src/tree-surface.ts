@@ -58,6 +58,7 @@ export const treeSurface = /* glsl */ `
 // Birch peels around the trunk. Turn the bark's fissures on their
 // side to pick out short horizontal pores in the silvery outer skin.
 const birchSkin = /* glsl */ `
+  uniform bool silverBark;
   vec3 birchMarks(vec3 p,float detail,inout vec3 color) {
     vec2 across=vec2(p.y*1.72,(p.x-.63*p.z)*.58);
     vec3 scale=texture2D(treeBark,across).rgb-.5;
@@ -76,23 +77,24 @@ export function woodMaterial(
   silver = false,
 ) {
   const mat = base.clone()
-  mat.customProgramCacheKey = () => base.customProgramCacheKey() + (silver ? '-birch' : '-wood')
+  mat.customProgramCacheKey = () => base.customProgramCacheKey() + '-wood'
   mat.onBeforeCompile = (s, renderer) => {
     base.onBeforeCompile(s, renderer)
     s.uniforms.treeBark = { value: m.bark }
     s.uniforms.freshPowder = m.powder
+    s.uniforms.silverBark = { value: silver }
     s.fragmentShader =
       treeSurface +
-      (silver ? birchSkin : '') +
+      birchSkin +
       s.fragmentShader.replace(
         '#include <normal_fragment_maps>',
         `
         #include <normal_fragment_maps>
         float detail=1.-smoothstep(10.,20.,length(vViewPosition));
-        bool pale=${silver ? 'vColor.r>.29 && vColor.r>vColor.b && vColor.g>.66*vColor.r' : 'false'};
+        bool pale=silverBark && vColor.r>.29 && vColor.r>vColor.b && vColor.g>.66*vColor.r;
         if (detail>0. && (pale || barkPaint(vColor.rgb))) {
           vec3 pigment=diffuseColor.rgb;
-          vec3 slope=${silver ? 'pale ? birchMarks(brush,detail,pigment) : ' : ''}barkPlates(brush,0.,detail,pigment);
+          vec3 slope=pale ? birchMarks(brush,detail,pigment) : barkPlates(brush,0.,detail,pigment);
           diffuseColor.rgb=mix(diffuseColor.rgb,pigment,detail);
           normal=treeNormal(normal,brush,-vViewPosition,slope);
           diffuseColor.rgb=dustBark(diffuseColor.rgb,normal,detail);

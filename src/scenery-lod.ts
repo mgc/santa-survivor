@@ -11,6 +11,10 @@ export const shootPaint = /* glsl */ `
     float wood=1.-smoothstep(.17,.348,tone.y);
     float ice=smoothstep(.709,.92,tone.y);
     vec3 blade=base*vec3(1.38,1.51,1.147)+vec3(.005,.009,.014);
+    // The wax on a spruce needle reflects a little neutral light.
+    // Keep the new bevels from turning cyan under the blue skylight.
+    float wax=dot(blade,vec3(.24,.64,.12));
+    blade=mix(blade,vec3(wax),.16);
     blade=mix(blade,vec3(.119,.054,.024),wood);
     blade+=ice*vec3(.25,.37,.481);
     return blade*(.18+2.26*tone.x*tone.x);
@@ -325,14 +329,17 @@ export const windShadowProgram = 'wind-shadow'
 export const needleShadowProgram = 'needle-shadow'
 
 export function groveMaterial(base: T.MeshLambertMaterial, m: Models, standing = true) {
-  const mat = treeMaterial(
-    woodMaterial(m, base, true),
-    undefined,
-    standing ? groveDetail : undefined,
-  )
+  const mat = treeMaterial(woodMaterial(m, base, true), undefined, groveDetail)
   const compile = mat.onBeforeCompile
   mat.onBeforeCompile = (s, renderer) => {
     compile(s, renderer)
+    // A falling crown has no distant copy to take over. Switch just
+    // the coverage at the cut, reusing the orchard's warmed program.
+    const handoff = fade(groveDetail)
+    s.uniforms.groveStanding = { value: standing }
+    s.vertexShader =
+      'uniform bool groveStanding;\n' +
+      s.vertexShader.replace(handoff, '(groveStanding ? ' + handoff + ' : 1.)')
     bendGrove(s, m.breeze)
   }
   return mat

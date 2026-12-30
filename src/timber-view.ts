@@ -475,7 +475,7 @@ export function forestModels(m: Models) {
     }
     function remove() {
       group.removeFromParent()
-      if (!birch) material.dispose()
+      material.dispose()
     }
     return { group, update, remove }
   }

@@ -210,6 +210,16 @@ export async function probe(antialias: boolean) {
       bow = crown
       forks.push(result)
     }
+    if (name === 'HollyTree') {
+      // The standing and moving versions must share a program. Only the
+      // standing one should disappear at the handoff to the distant mesh.
+      scene.overrideMaterial = null
+      const programs = renderer.info.programs?.length
+      if (coverage(49) < 0.999) throw Error('Orchard missed its distant handoff')
+      tree.material = groveMaterial(models.canopy(models.painted), models, false)
+      if (coverage(49) > 0.99) throw Error('Falling branches faded at the orchard handoff')
+      if (renderer.info.programs?.length !== programs) throw Error('Cold shader on the first cut')
+    }
     scene.remove(tree)
   }
   checkGround(renderer, models)
