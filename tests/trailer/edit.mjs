@@ -3,15 +3,20 @@ import { execFileSync } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
 import { mkdir, rename, writeFile } from 'node:fs/promises'
 import { createHash } from 'node:crypto'
-import { join } from 'node:path'
-import { sequence, score } from './plan.mjs'
+import { basename, join } from 'node:path'
+import * as minute from './plan.mjs'
+import * as feature from './extended.mjs'
 import { plates } from './plates.mjs'
 import { trailerCaptions } from './captions.mjs'
 
-const raw = process.env.TAKE_DIR || '.work/trailer'
+const extended = process.argv.includes('--extended')
+const { sequence, score } = extended ? feature : minute
+const raw = process.env.TAKE_DIR || (extended ? '.work/extended/takes' : '.work/trailer')
 const scratch = join(raw, 'cut')
-const out = process.env.EVIDENCE_DIR || '.work/evidence/review'
-const name = 'santa-survivor-trailer'
+const out =
+  process.env.EVIDENCE_DIR ||
+  (extended ? '.work/evidence/review/extended' : '.work/evidence/review')
+const name = extended ? 'santa-survivor-extended' : 'santa-survivor-trailer'
 const final = process.env.CUT_ONLY !== '1'
 const fps = 60
 const fx = (n) => +n.toFixed(5)
@@ -22,7 +27,7 @@ const run = (args) =>
 const cuts = []
 const inputs = {}
 let total = 0
-function cut(take, anchor, offset, duration, label, { plate, gain = 0, crop } = {}) {
+function cut(take, anchor, offset, duration, label, { plate, gain = 0, crop, toBlack } = {}) {
   const source = (inputs[take] ??= JSON.parse(readFileSync(join(raw, take + '.json'))))
   const { start, at, through, marks, view, seat } = source
   assert(source.success && !source.errors.length && source.name === take, take)
@@ -63,6 +68,7 @@ function cut(take, anchor, offset, duration, label, { plate, gain = 0, crop } = 
     gain,
     plate,
     crop,
+    toBlack,
   }
   total += frames
   console.log('Edit', cuts.length, info.time, label)
@@ -70,7 +76,8 @@ function cut(take, anchor, offset, duration, label, { plate, gain = 0, crop } = 
 }
 sequence(cut)
 const seconds = fx(total / fps)
-assert.equal(total, 60 * fps, 'The edit must run exactly one minute')
+if (extended) assert(total > 60 * fps && total <= 150 * fps)
+else assert.equal(total, 60 * fps, 'The edit must run exactly one minute')
 const start = (anchor, i = 0) => cuts.filter((q) => q.anchor === anchor)[i].time
 const music = score(start, seconds)
 // Keep one gust running across the three cuts on the ice. Let it trail
@@ -89,15 +96,19 @@ function accent(anchor, event, name, offset, db) {
   assert(Number.isFinite(cut.events[event]), 'Missing contact for ' + event)
   return { name, at: fx(cut.events[event] + offset), db }
 }
+const loading = extended ? 'haul' : 'load12'
 const accents = [
-  accent('haul', 'load12', 'clack', -0.05, 1),
-  accent('haul', 'load16', 'clack', -0.05, 2),
-  accent('gift', 'blueGift', 'chime', -0.27, -3),
+  accent(loading, 'load12', 'clack', -0.05, 1),
+  accent(loading, 'load16', 'clack', -0.05, 2),
+  accent('creak', 'creak', 'ice-creak', 0, -3),
+  ...(extended ? [accent('gift', 'blueGift', 'chime', -0.27, -3)] : []),
   accent('gift', 'gift', 'chime', -0.3, 2),
 ]
 await mkdir(out, { recursive: true })
 await mkdir(scratch, { recursive: true })
-await plates(scratch)
+// Optional full-frame still replaces the animated crest for this export.
+const card = process.env.TRAILER_CARD
+await plates(scratch, extended, card)
 const list = []
 const anchorTail = (take) => (['morning', 'downhill', 'powder'].includes(take) ? 0.12 : 0.03)
 const hd = ['-colorspace', 'bt709', '-color_trc', 'bt709', '-color_primaries', 'bt709']
@@ -105,7 +116,7 @@ const hd = ['-colorspace', 'bt709', '-color_trc', 'bt709', '-color_primaries', '
 // Conform every cut to a constant frame rate, preserving real elapsed
 // time. A 60 Hz frame holds exactly 800 stereo samples at 48 kHz.
 for (const [i, info] of cuts.entries()) {
-  const { take, videoSeek, soundSeek, plate, frames, length, gain, crop } = info
+  const { take, videoSeek, soundSeek, plate, frames, length, gain, crop, toBlack } = info
   const args = [
     '-ss',
     String(videoSeek),
@@ -124,6 +135,14 @@ for (const [i, info] of cuts.entries()) {
     ...(crop ? [`crop=${crop.join(':')},scale=1920:1080:flags=lanczos`] : []),
     ...(i === 0 ? ['fade=t=in:d=0.26'] : []),
   ]
+  if (toBlack) {
+    assert.equal(cuts[i + 1]?.plate, 'title')
+    const fade = Math.round(toBlack.fade * fps)
+    const black = Math.round(toBlack.hold * fps)
+    const start = frames - fade - black
+    assert(start > 0 && info.events.hitLast < info.time + start / fps, 'Fade after the last hit')
+    changes.push(`fade=out:start_frame=${start}:nb_frames=${fade}`)
+  }
   const graph = ['[0:v]' + changes.join(',') + '[game]']
   let video = 'game'
   if (plate) {
@@ -133,7 +152,7 @@ for (const [i, info] of cuts.entries()) {
     // Clear the lower third in time to see the second release.
     const hide = plate === 'santa' ? 1.23 : 0.66
     const effect = lockup
-      ? 'fade=in:d=0.21:alpha=1'
+      ? 'null'
       : `fade=in:st=0.1:d=0.37:alpha=1,fade=out:st=${fx(length - hide)}:d=0.48:alpha=1`
     const motion = lockup ? '0' : "'26*pow(max(0,1-t/0.55),3)'"
     graph.push(
@@ -141,7 +160,7 @@ for (const [i, info] of cuts.entries()) {
       `[game][text]overlay=0:${motion}:shortest=1[page]`,
     )
     video = 'page'
-    if (lockup) {
+    if (lockup && !card) {
       const shine = [
         [960, 232, 0.2],
         [546, 385, 0.73],
@@ -149,6 +168,8 @@ for (const [i, info] of cuts.entries()) {
         [1532, 694, 1.91],
         [952, 791, 2.74],
       ]
+      // Carry the animation through the longer hold on the two title stars.
+      if (extended) shine.push([476, 438, 3.65], [1444, 438, 4.1])
       image('gleam')
       graph.push(
         `[3:v]format=rgba,split=${shine.length}` + shine.map((_, i) => `[light${i}]`).join(''),
@@ -163,9 +184,12 @@ for (const [i, info] of cuts.entries()) {
     }
   }
   graph.push(`[${video}]format=yuv420p[v]`)
-  const tail = i === cuts.length - 1 ? 0.89 : anchorTail(take)
+  const tail = toBlack?.fade ?? (lockup ? 0.89 : anchorTail(take))
+  const audioEnd = length - (toBlack?.hold ?? 0)
+  // Keep only the title fanfare over the still snowfield.
+  const volume = lockup && card ? '0' : gain + 'dB'
   graph.push(
-    `[1:a]aresample=48000:async=1:first_pts=0,apad=whole_dur=${length},atrim=end_sample=${frames * 800},asetpts=PTS-STARTPTS,volume=${gain}dB,afade=in:d=0.036,afade=out:st=${fx(length - tail)}:d=${tail}[a]`,
+    `[1:a]aresample=48000:async=1:first_pts=0,apad=whole_dur=${length},atrim=end_sample=${frames * 800},asetpts=PTS-STARTPTS,volume=${volume},afade=in:d=0.036,afade=out:st=${fx(audioEnd - tail)}:d=${tail}[a]`,
   )
   const key = createHash('sha256').update(JSON.stringify([info, graph, inputs[take].start]))
   if (plate) key.update(readFileSync(join(scratch, plate + '.png')))
@@ -293,7 +317,9 @@ run([
   '-t',
   String(seconds),
   '-metadata',
-  'title=Santa Survivor | Gameplay Trailer',
+  extended
+    ? 'title=Santa Survivor | Extended Gameplay Trailer'
+    : 'title=Santa Survivor | Gameplay Trailer',
   '-metadata',
   'comment=Recorded from the game with original in-game music.',
   '-movflags',
@@ -305,9 +331,14 @@ const probe = JSON.parse(
 )
 const [v, a] = probe.streams
 const length = Number(probe.format.duration)
-assert(Math.abs(length - seconds) < 0.055 && length <= 60)
+assert(Math.abs(length - seconds) < 0.055 && length <= (extended ? 150 : 60))
 assert(v.codec_name === 'h264' && a.codec_name === 'aac' && a.channels === 2)
 console.log('Exported', video, length, 'seconds', v.nb_frames, 'frames', probe.format.size, 'bytes')
+if (!final)
+  await writeFile(
+    join(scratch, 'draft.json'),
+    JSON.stringify({ fps, seconds, frames: total, cuts, music, wind, accents }, null, 2),
+  )
 if (final) {
   assert(v.width === 1920 && v.height === 1080 && v.avg_frame_rate === fps + '/1')
   assert(+v.nb_frames === total && v.pix_fmt === 'yuv420p')
@@ -323,8 +354,9 @@ if (final) {
     '2',
     poster,
   ])
-  const source =
-    'Real-time multiplayer gameplay on the built client. The test fixture sets the positions, equipment, weather and time of day. Players use the game controls. The HUD is hidden except for the Night 4 upgrade screen. The edit adds title cards, the original score, wind and four game sound effects over live audio.'
+  const source = extended
+    ? 'Multiplayer gameplay recorded on the built game client. The test fixture sets up equipment, initial positions, weather and time. Players use normal controls. The edit retains the kitchen, crafting and upgrade menus, with game audio, sound effects, original score and title cards.'
+    : 'Real-time multiplayer gameplay on the built client. The test fixture sets the positions, equipment, weather and time of day. Players use the game controls. The HUD is hidden except for the Night 4 upgrade screen. The edit adds title cards, the original score, wind and four game sound effects over live audio.'
   const takes = Object.values(inputs).map(
     ({ name, seat, view, displayFps, p95, log, network, errors }) => ({
       name,
@@ -345,6 +377,7 @@ if (final) {
   }))
   const data = {
     source,
+    still: card ? basename(card) : undefined,
     fps,
     seconds,
     frames: total,

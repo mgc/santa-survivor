@@ -7,10 +7,10 @@ export const patch = (id) => patches.find((q) => q.id === id)
 export const both = (d, fn, timeout, why) => agree(d.crew, fn, timeout, why)
 export async function places(d, t, ...locations) {
   await Promise.all(
-    locations.map(async ([x, z, dir = 0, dy = 0], i) => {
+    locations.map(async ([x, z, dir = 0, dy = 0, iceSeed], i) => {
       const a = d.crew[i]
       const yaw = typeof dir === 'number' ? dir : bearing({ x, z }, dir)
-      t.pose(a.i, x, z, yaw)
+      t.pose(a.i, x, z, yaw, iceSeed)
       await until(() => dist(a.p, { x, z }) < 0.13, 2300, 'pose ' + a.i)
       await sleep(230)
       await look(a, yaw, dy)

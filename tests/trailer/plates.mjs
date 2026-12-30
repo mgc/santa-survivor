@@ -54,8 +54,8 @@ function titlePlate() {
       ${heading('SANTA', 520, 209, 25, 'snow')}
       ${heading('SURVIVOR', 730, 212, 4, 'metal')}
       ${banner}
-      ${line('CO-OP FOR 2–10 PLAYERS', 873, 35, 8)}
-      ${line('https://santa.horse', 956, 62, 1)}
+      ${line('CO-OP FRIENDSLOP FOR 2-10', 873, 34, 5)}
+      ${line('https://santa.horse', 956, 66, 1)}
       ${pair(star(476, 437, 29) + star(424, 439, 9) + star(384, 432, 4))}
     `)
 }
@@ -68,20 +68,27 @@ function subtitle(text, day) {
       <text font-family="C059,DejaVu Serif" x="960" y="987" font-size="77" text-anchor="middle" font-weight="bold" fill="#fff5de">${text}</text>
     `)
 }
-export async function plates(folder) {
+export async function plates(folder, extended = false, card) {
   const entries = {
-    title: titlePlate(),
+    title: card || titlePlate(),
     gleam: Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="240" height="240"><defs>
         <radialGradient id="light"><stop stop-color="#fffef4" /><stop offset=".28" stop-color="#ffdeb0" stop-opacity=".43"/><stop offset="1" stop-color="#ffbe32" stop-opacity="0"/></radialGradient>
         </defs><circle cx="120" cy="120" r="116" fill="url(#light)"/><g transform="rotate(16 120 120)">${star(120, 120, 81)}</g>
         <g transform="rotate(61 120 120)">${star(120, 120, 41)}</g></svg>`),
-    list: subtitle('Five days to fill his list.', 'DECEMBER 20'),
+    list: extended
+      ? subtitle('Twelve days to fill his list.', 'DECEMBER 13')
+      : subtitle('12 days to fill his list.', 'DECEMBER 13'),
     debt: subtitle('Miss a single gift…', 'DECEMBER 24'),
     santa: subtitle('He collects in person.', 'CHRISTMAS EVE'),
   }
   for (const [name, svg] of Object.entries(entries)) {
     const plate = sharp(svg)
-    if (name === 'title') {
+    if (name === 'title' && card) {
+      const { width, height } = await plate.metadata()
+      const { isOpaque } = await plate.stats()
+      if (width !== W || height !== H || !isOpaque)
+        throw new Error('TRAILER_CARD must be an opaque 1920 × 1080 image')
+    } else if (name === 'title') {
       const crest = readFileSync(new URL('./crest.webp', import.meta.url))
       plate.composite([{ input: crest, left: (W - 680) / 2, top: 77 }])
     }

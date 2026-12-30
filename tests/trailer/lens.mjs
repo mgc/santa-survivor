@@ -89,11 +89,12 @@ export async function camera(game, people, seat = 0) {
     async prepareContext(ctx, i) {
       await ctx.addInitScript(() => localStorage.setItem('no-music', 'yes'))
       if (i === seat) await ctx.addInitScript(recordMix, 256000)
+      else await ctx.addInitScript(() => localStorage.setItem('santa-survivor:low-graphics', 'yes'))
     },
   })
   try {
     let link = game.url
-    // Only the opening uses three players and small turns. A 180-degree
+    // Keep the off-camera peers light for three-elf scenes. A 180-degree
     // turn in the two-player takes needs 786 pixels of mouse travel.
     const guestSize = people > 2 && seat === 0 ? [504, 284] : [816, 384]
     for (let i = 0; i < people; i++) {

@@ -1,5 +1,7 @@
+import { existsSync, readFileSync } from 'node:fs'
 import {
   assert,
+  folder,
   dist,
   go,
   key,
@@ -12,6 +14,9 @@ import {
   until,
   use,
 } from '../driver.mjs'
+import { fell } from '../../src/game/timber.ts'
+import { fork } from '../../src/game/terrain.ts'
+import { flags } from '../../src/game/yard.ts'
 import { drawTime } from '../../src/game/bow.ts'
 import { danger } from '../../src/faces/attention.ts'
 import { spawnEnemy } from '../../src/game/combat.ts'
@@ -89,6 +94,32 @@ async function chase(d, t) {
     await sleep(1130)
     await Promise.all([keys(red), keys(blue)])
     await sleep(430)
+  }
+}
+
+// Pick up the chase at the edge of the ice, where the wolf can plant
+// its feet. Red starts to run just as the jaws close, in profile.
+async function bite(d, t) {
+  const [red, blue] = d.crew
+  dusk(t, 37)
+  t.s.weather = 'storm'
+  t.s.owned = t.s.owned.filter((k) => !['shoes', 'walk'].includes(k))
+  await places(d, t, [17.02, 7.42, -0.17, -64], [17.85, 3.21, -Math.PI / 4, -32])
+  const attacker = spawnEnemy(t.s, 'wolf', { x: 14.18, z: 7.44 }, 1760)
+  return async (mark, log) => {
+    const wolf = () => red.s.enemies.find((q) => q.id === attacker.id)
+    await until(() => wolf()?.attackAt, 4200, 'windup')
+    mark('snap')
+    await keys(blue, 'sd')
+    await until(() => wolf().attackAt - red.s.now <= 145, 1700, 'nip')
+    await keys(red, 'd')
+    await both(d, (a) => a.s.players[red.id].hp < 100, 1400, 'contact')
+    mark('bite')
+    log.bite = { gap: dist(red.p, wolf()), hp: red.p.hp, weather: red.s.weather }
+    await sleep(415)
+    mark('away')
+    await Promise.all(d.crew.map((a) => keys(a)))
+    await sleep(300)
   }
 }
 
@@ -229,16 +260,82 @@ async function approach(d, t) {
     await sleep(1550)
   }
 }
+// Carry the actual placements from the builders' final camera through the
+// wide shot and both shoulders. Standalone retakes can start from the marks.
+function restoreGate(t) {
+  const built = ['rampart', 'gate'].map((name) => folder + name + '.json').find(existsSync)
+  const layout = built
+    ? JSON.parse(readFileSync(built, 'utf8')).log.gate.built
+    : ['turret', 'barricade'].flatMap((kind) =>
+        [-7.95, -5.04].map((x) => ({ kind, x, z: kind === 'turret' ? -15.4 : -12.73, yaw: 0 })),
+      )
+  assert.deepEqual(
+    layout.map((v) => v.kind),
+    ['turret', 'turret', 'barricade', 'barricade'],
+  )
+  t.change((s) => {
+    // The elves have harvested the tree beside the fork by Christmas Eve.
+    // Carry the stump through the wide shot and both archer views.
+    const pine = patch('wood0')
+    const notch = { notch: 1, at: 0 }
+    const fall = fell(pine, notch, ++s.serial, 0)
+    fall.settled = true
+    s.timber[pine.id] = { ...notch, fall }
+    s.patches[pine.id] = 0
+    for (const { x, z, kind, yaw } of layout)
+      s.defenses.push({
+        x,
+        z,
+        kind,
+        yaw,
+        id: ++s.serial,
+        hp: tune.defenseHP[kind],
+        fireAt: 0,
+        hitAt: 0,
+      })
+  })
+}
+const placement = (s) => s.defenses.map(({ kind, x, z, yaw }) => ({ kind, x, z, yaw }))
+
 // Two full draws with overlapping releases. Let the arrows fly from
 // the bow grips and verify that both players actually hit the boss.
-async function volley(d, t) {
+async function volley(d, t, defended = false) {
   const { red, blue, boss } = await finalNight(d, t)
   const front = { x: -6.5, z: 6.25 }
-  await places(d, t, [front.x, front.z, -0.024, -98], [-3.55, 7.3, -0.194, -71])
+  if (defended) {
+    restoreGate(t)
+    t.change((s) => {
+      s.weather = 'storm'
+      // Follow the bend down Timber Run. Leave the lantern on his right
+      // and enough road for both volleys before he reaches the fork.
+      const santa = s.enemies.find((e) => e.kind === 'santa')
+      Object.assign(santa, { x: -2.4, z: -45.6 })
+    })
+    await places(d, t, [-8.68, -9.24, 0.18, -110], [-6.56, -9.84, 0.094, -110])
+  } else {
+    await places(d, t, [front.x, front.z, -0.024, -98], [-3.55, 7.3, -0.194, -71])
+  }
   for (const p of t.crew.slice(0, 2)) weapon(t.s, p, 'bow')
   await both(d, (a) => a.s.players[blue.id].hand?.kind === 'bow')
   return async (mark, log) => {
-    await until(() => dist(boss(), front) < 22.85, 9000, 'Santa in bow range')
+    const noteGate = (tag) => {
+      if (!defended) return
+      const { x, z, attack } = boss()
+      log.approach.push({
+        tag,
+        x,
+        z,
+        attack,
+        defenses: red.s.defenses.map(({ kind, hp }) => ({ kind, hp })),
+      })
+    }
+    if (defended) {
+      log.gate = placement(red.s)
+      log.approach = []
+      noteGate('start')
+      // Match the charge to the same point on the siege clock in both views.
+      await until(() => red.s.now - red.s.started >= 3140, 4500, 'Santa on Timber Run')
+    } else await until(() => dist(boss(), front) < 22.85, 9000, 'Santa in bow range')
     const arrows = () => Object.values(red.s.arrows).filter((a) => a.impact?.enemy === boss().id)
     async function loose(a, delay, tag) {
       await sleep(delay)
@@ -254,15 +351,28 @@ async function volley(d, t) {
         tag + ' missed Santa',
       )
       mark('hit' + tag)
+      noteGate(tag)
     }
-    await Promise.all([loose(red, 0, 'Red'), loose(blue, 540, 'Blue')])
-    await sleep(420)
+    await Promise.all([loose(red, 0, 'Red'), loose(blue, defended ? 460 : 540, 'Blue')])
+    // Lift Red’s aim between draws as Santa closes in on the square.
+    await Promise.all([sleep(420), defended ? null : look(red, -0.024, -52)])
     // Track Santa as he closes the distance for the second volley.
     const second = async () => {
-      await look(blue, -0.355, -18)
-      await loose(blue, 250, 'Last')
+      if (!defended) await look(blue, -0.355, -18)
+      await loose(blue, defended ? 155 : 250, 'Last')
     }
     await Promise.all([loose(red, 0, 'Again'), second()])
+    if (defended) {
+      // Locate the fork by its actual lantern, with room for a full stride.
+      const [x, z] = flags.find(([x, z]) => dist({ x, z }, fork) < 4)
+      await until(() => boss().z >= z - 1.75, 1300, 'Santa nearing the lantern')
+      mark('lantern')
+      noteGate('lantern')
+      log.post = { x, z }
+      // The turrets come into range on the second pair of hits.
+      log.guns = red.s.defenses.filter((v) => v.kind === 'turret' && v.fireAt).length
+      assert.equal(log.guns, 2)
+    }
     log.arrows = arrows().map((q) => ({
       archer: red.s.players[q.owner].name,
       power: q.power,
@@ -271,7 +381,8 @@ async function volley(d, t) {
     }))
     assert.equal(log.arrows.length, 4)
     log.damage = boss().maxHp - boss().hp
-    await sleep(865)
+    // Leave the impact and the next stride on camera for the music change.
+    await sleep(1765)
   }
 }
 
@@ -309,13 +420,15 @@ async function portrait(d, t) {
   }
 }
 
-async function aurora(d, t) {
+async function aurora(d, t, defended = false) {
   dusk(t, 25)
   t.s.weather = 'snow'
+  if (defended) restoreGate(t)
   const [red, blue] = d.crew
   t.s.owned = t.s.owned.filter((id) => !['walk', 'shoes'].includes(id))
   await places(d, t, [-7.05, 25.98, 0.04, -27], [-3.45, 26.26, -0.01])
   return async (mark, log) => {
+    if (defended) log.gate = placement(red.s)
     await sleep(350)
     mark('sky')
     const rise = pan(red, -18, -106, 9200)
@@ -340,11 +453,15 @@ export const night = {
   fen: { seat: 1, setup: fen },
   wolf: { setup: chase },
   skid: { seat: 1, setup: chase },
+  bite: { setup: bite },
   bear: { setup: bear },
   rescue: { seat: 1, setup: bear },
   powder: { seat: 1, setup: fire },
   arrival: { setup: approach },
   arrows: { setup: volley },
+  volleywall: { setup: (d, t) => volley(d, t, true) },
+  wallreverse: { seat: 1, setup: (d, t) => volley(d, t, true) },
+  wallsky: { setup: (d, t) => aurora(d, t, true) },
   archers: { seat: 1, setup: volley },
   fireball: { seat: 1, setup: approach },
   horns: { setup: portrait },
