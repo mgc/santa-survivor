@@ -4,7 +4,13 @@ import * as T from 'three'
 import { workshopOffset } from '../src/game/outpost.ts'
 import { winterShadows } from '../src/air.ts'
 import { groveDetail, needleDepth, timberDetail, treeDepth } from '../src/scenery-lod.ts'
-import { compilePass, forInstances, prepareDraws, shadowSize } from '../src/scene-draw.ts'
+import {
+  compilePass,
+  drawPixel,
+  forInstances,
+  prepareDraws,
+  shadowSize,
+} from '../src/scene-draw.ts'
 import { carvedStone } from '../src/water-light.ts'
 import { lampLight, lampHalos, lampReach, trailLamps, trailLight } from '../src/lamp-light.ts'
 import { iceMirror, onMirror, reflectionGap } from '../src/ice-mirror.ts'
@@ -376,6 +382,7 @@ test('shadow warmup uses the offscreen cache key and restores the fog and target
   assert.equal(samples.children.length, 3)
   assert.equal(programs.size, 3)
   const renderer = {
+    extensions: { has: () => true },
     getRenderTarget: () => bound,
     setRenderTarget: (value: T.WebGLRenderTarget) => (bound = value),
     compileAsync(objects: T.Object3D, eye: T.Camera, lights: T.Scene) {
@@ -390,4 +397,60 @@ test('shadow warmup uses the offscreen cache key and restores the fog and target
   assert.throws(() => compilePass(renderer, target, samples, camera, scene), /test failure/)
   assert.strictEqual(bound, base)
   assert.strictEqual(scene.fog, fog)
+})
+
+test('software renderers can prepare the beach without parallel shader compilation', async () => {
+  const scene = new T.Scene()
+  const camera = new T.Camera()
+  const target = new T.WebGLRenderTarget(4, 4)
+  let bound: T.WebGLRenderTarget | null = null
+  let compiled = false
+  const renderer = {
+    extensions: {
+      has(name: string) {
+        assert.equal(name, 'KHR_parallel_shader_compile')
+        return false
+      },
+    },
+    getRenderTarget: () => bound,
+    setRenderTarget: (next: T.WebGLRenderTarget | null) => (bound = next),
+    compile(objects: T.Object3D, eye: T.Camera) {
+      assert.equal(bound, target)
+      assert.equal(objects, scene)
+      assert.equal(eye, camera)
+      compiled = true
+    },
+  } as unknown as T.WebGLRenderer
+  const ready = compilePass(renderer, target, scene, camera)
+  assert.equal(bound, null)
+  assert.equal(await ready, scene)
+  assert(compiled)
+})
+
+test('a failed beach warmup restores the active render target and scissor', () => {
+  const base = new T.WebGLRenderTarget(8, 8)
+  const scissor = new T.Vector4(2, 3, 4, 5)
+  let bound: T.WebGLRenderTarget | null = base
+  let enabled = false
+  const renderer = {
+    getRenderTarget: () => bound,
+    setRenderTarget: (next: T.WebGLRenderTarget | null) => (bound = next),
+    getScissor: (v: T.Vector4) => v.copy(scissor),
+    setScissor(x: T.Vector4 | number, y: number, w: number, h: number) {
+      if (typeof x === 'number') scissor.set(x, y, w, h)
+      else scissor.copy(x)
+    },
+    getScissorTest: () => enabled,
+    setScissorTest: (next: boolean) => (enabled = next),
+    render() {
+      assert.equal(bound, null)
+      assert.deepEqual(scissor.toArray(), [0, 0, 1, 1])
+      assert(enabled)
+      throw new Error('test failure during warmup')
+    },
+  } as unknown as T.WebGLRenderer
+  assert.throws(() => drawPixel(renderer, new T.Scene(), new T.Camera()), /test failure/)
+  assert.equal(bound, base)
+  assert.deepEqual(scissor.toArray(), [2, 3, 4, 5])
+  assert(!enabled)
 })

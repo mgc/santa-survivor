@@ -71,7 +71,10 @@ try {
     for (const { page } of d.crew) {
       assert.equal(await page.locator('[data-stat="nearDeaths"] .leader').count(), 2)
       assert.equal(await page.locator('#record strong').count(), 0)
-      assert.equal(await page.evaluate(() => localStorage.getItem('santa-survivor:high-score')), null)
+      assert.equal(
+        await page.evaluate(() => localStorage.getItem('santa-survivor:high-score')),
+        null,
+      )
     }
     if (!siege) {
       assert(!scorecard.includes('Day five'))
@@ -90,7 +93,12 @@ try {
       await green.page.waitForSelector('#again:visible')
       assert.equal(green.s.defeated.length, 2)
       assert.equal(green.p.hp, 100)
-      assert.equal(await green.page.locator('#crew-scores img').count(), 2)
+      // A late arrival sees the vote immediately. Allow the two pictures
+      // to finish on separate frames even with no remaining caption time.
+      await green.page.waitForFunction(() => {
+        const pictures = [...document.querySelectorAll('#crew-scores canvas')]
+        return pictures.length === 2 && pictures.every((c) => c.width === c.height)
+      })
       // Replicas can enumerate the player map in different orders.
       const seats = (crew) => crew.map((p) => [p.i, p.id]).sort(([a], [b]) => a - b)
       assert.deepEqual(seats(green.s.defeated), seats(defeated))

@@ -286,7 +286,7 @@ export function createHud(
   menuChanged: () => void,
   graphics: GraphicsControl,
   speaking: ReadonlySet<string>,
-  portrait: (look: Profile) => string,
+  portrait: (look: Profile) => Promise<ImageBitmap>,
 ) {
   installIcons()
   const lobby = el('#lobby'),
