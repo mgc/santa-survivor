@@ -2,6 +2,7 @@ import { marshfire, reflectedFire } from './marshfire.ts'
 import * as T from 'three'
 import { forestStage, timberModels } from './timber-view.ts'
 import { timberTarget } from './game/timber.ts'
+import { grovePadding } from './tree-wind.ts'
 import { carvedStone, waterLight } from './water-light.ts'
 import { brokenIce } from './broken-ice.ts'
 import { batchStock } from './stock.ts'
@@ -34,9 +35,10 @@ import {
   nearest,
   needleBounds,
   branchDepth,
+  groveDepth,
   groveDetail,
+  groveMaterial,
   timberDetail,
-  treeDepth,
   treeMaterial,
 } from './scenery-lod.ts'
 
@@ -604,9 +606,11 @@ export function landmarks(scene: T.Scene, m: Models, shade: T.Texture, tracks: T
   function landmark(mesh: T.Mesh, x = mesh.position.x, z = mesh.position.z) {
     silhouettes.push({ mesh, x, z, full: mesh.geometry, far: m.geometry(mesh.name + 'Far') })
   }
-  const close = treeMaterial(branch, undefined, groveDetail)
+  needleBounds(m.geometry('HollyTree'), grovePadding)
+  needleBounds(m.geometry('BirchPair'), grovePadding)
+  const close = groveMaterial(branch, m)
   const distant = treeMaterial(m.painted, groveDetail)
-  const shadow = treeDepth(m.sceneryEye, groveDetail)
+  const shadow = groveDepth(m)
   const holly = add('HollyTree', orchard.x, orchard.z, 1, 0, close)
   const hollyFar = add('HollyTreeFar', orchard.x, orchard.z, 1, 0, distant)
   holly.customDepthMaterial = shadow
@@ -614,7 +618,7 @@ export function landmarks(scene: T.Scene, m: Models, shade: T.Texture, tracks: T
   // The grove spans both sides of the bridge. Filter each tree in the
   // two colour batches and in the sun, just like the stationary supplies.
   const grove = new T.Group()
-  const birchDepth = treeDepth(m.sceneryEye, groveDetail)
+  const birchDepth = groveDepth(m)
   const trees = birches.map(([x, z], i) => {
     const p = birchTrees[i]
     const { width, angle } = stands.get(p.id)!

@@ -55,25 +55,44 @@ export const treeSurface = /* glsl */ `
   }
 `
 
-// Keep the same material on the bark either side of an axe notch.
+// Birch peels around the trunk. Turn the bark's fissures on their
+// side to pick out short horizontal pores in the silvery outer skin.
+const birchSkin = /* glsl */ `
+  vec3 birchMarks(vec3 p,float detail,inout vec3 color) {
+    vec2 across=vec2(p.y*1.72,(p.x-.63*p.z)*.58);
+    vec3 scale=texture2D(treeBark,across).rgb-.5;
+    vec3 fine=texture2D(treeBark,vec2(p.y*3.17,(p.z+.72*p.x)*1.21)).rgb-.5;
+    float pore=smoothstep(.234,.459,-scale.b-.67*fine.b);
+    color*=1.+.37*scale.b+.23*fine.b-.62*pore;
+    return detail*vec3(.42*scale.g+.29*fine.g,1.17*scale.r+.82*fine.r,.4*fine.g-.26*scale.g);
+  }
+`
+
+// Keep the same relief on the bark either side of an axe notch.
 // The rings, splinters and bright sapwood keep their original paint.
-export function cutWood(m: Pick<Models, 'painted' | 'bark' | 'powder'>) {
-  const mat = m.painted.clone()
-  mat.customProgramCacheKey = () => 'cut-wood'
+export function woodMaterial(
+  m: Pick<Models, 'painted' | 'bark' | 'powder'>,
+  base = m.painted,
+  silver = false,
+) {
+  const mat = base.clone()
+  mat.customProgramCacheKey = () => base.customProgramCacheKey() + (silver ? '-birch' : '-wood')
   mat.onBeforeCompile = (s, renderer) => {
-    m.painted.onBeforeCompile(s, renderer)
+    base.onBeforeCompile(s, renderer)
     s.uniforms.treeBark = { value: m.bark }
     s.uniforms.freshPowder = m.powder
     s.fragmentShader =
       treeSurface +
+      (silver ? birchSkin : '') +
       s.fragmentShader.replace(
         '#include <normal_fragment_maps>',
         `
         #include <normal_fragment_maps>
         float detail=1.-smoothstep(10.,20.,length(vViewPosition));
-        if (detail>0. && barkPaint(vColor.rgb)) {
+        bool pale=${silver ? 'vColor.r>.29 && vColor.r>vColor.b && vColor.g>.66*vColor.r' : 'false'};
+        if (detail>0. && (pale || barkPaint(vColor.rgb))) {
           vec3 pigment=diffuseColor.rgb;
-          vec3 slope=barkPlates(brush,0.,detail,pigment);
+          vec3 slope=${silver ? 'pale ? birchMarks(brush,detail,pigment) : ' : ''}barkPlates(brush,0.,detail,pigment);
           diffuseColor.rgb=mix(diffuseColor.rgb,pigment,detail);
           normal=treeNormal(normal,brush,-vViewPosition,slope);
           diffuseColor.rgb=dustBark(diffuseColor.rgb,normal,detail);

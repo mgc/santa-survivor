@@ -4,7 +4,7 @@ import { cabinOffset } from './game/outpost.ts'
 import { guideposts } from './guideposts.ts'
 import { batchStock } from './stock.ts'
 import { fixedInstances } from './scenery-view.ts'
-import { cutWood } from './tree-surface.ts'
+import { woodMaterial } from './tree-surface.ts'
 import * as T from 'three'
 import { Models, random, sunLayer } from './models.ts'
 import { alpine } from './alpine.ts'
@@ -133,7 +133,7 @@ export function woodland(scene: T.Scene, m: Models, atlas: ReturnType<typeof spr
   const felled = new Set<string>()
   const stumps = new T.InstancedMesh(
     m.geometry('CutStump'),
-    cutWood(m),
+    woodMaterial(m),
     smallTrees.size + birchTrees.length,
   )
   stumps.name = 'ForestStumps'

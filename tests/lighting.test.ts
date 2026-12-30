@@ -5,10 +5,10 @@ import { workshopOffset } from '../src/game/outpost.ts'
 import { winterShadows } from '../src/air.ts'
 import {
   branchDepth,
+  groveDepth,
   groveDetail,
   needleDepth,
   timberDetail,
-  treeDepth,
 } from '../src/scenery-lod.ts'
 import {
   compilePass,
@@ -361,7 +361,7 @@ test('shadow warmup uses the offscreen cache key and restores the fog and target
   const foliage = { sceneryEye: eye, breeze: { value: new T.Vector2() }, needles: new T.Texture() }
   for (const band of [groveDetail, timberDetail]) {
     const tree = new T.Mesh(new T.BoxGeometry(), new T.MeshLambertMaterial())
-    tree.customDepthMaterial = treeDepth(eye, band)
+    tree.customDepthMaterial = groveDepth(foliage, band)
     const spruce = new T.Mesh(tree.geometry, tree.material)
     spruce.customDepthMaterial = branchDepth(foliage, band)
     scene.add(tree, spruce)

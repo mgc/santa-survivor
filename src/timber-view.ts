@@ -16,8 +16,16 @@ import { dist, type Vec } from './game/geometry.ts'
 import { elevation } from './game/terrain.ts'
 import { smallTrees, stands, type Patch, type Stand } from './game/yard.ts'
 import { Models, sunLayer } from './models.ts'
-import { branchDepth, needleBounds, timberDetail, treeMaterial } from './scenery-lod.ts'
-import { cutWood } from './tree-surface.ts'
+import {
+  branchDepth,
+  groveDepth,
+  groveMaterial,
+  needleBounds,
+  timberDetail,
+  treeMaterial,
+} from './scenery-lod.ts'
+import { woodMaterial } from './tree-surface.ts'
+import { grovePadding } from './tree-wind.ts'
 
 // Retain the packed, painted vertices. Only the index list changes. Upper
 // boughs and the simplified shadow come directly from the standing pine.
@@ -120,7 +128,7 @@ function sawCut(m: Models, mesh: T.Mesh, radius: number) {
 export function timberModels(scene: T.Scene, m: Models) {
   const pine = treeMaterial(m.canopy(m.painted), undefined, undefined, m)
   const depth = branchDepth(m)
-  const bark = cutWood(m)
+  const bark = woodMaterial(m)
   function models(redwood: boolean) {
     const model = (name: string, crown = false) =>
       redwood ? redwoodModel(m.geometry(name), crown) : m.geometry(name)
@@ -280,7 +288,9 @@ export function stemLayout(id: string) {
 export function forestModels(m: Models) {
   const canopy = m.canopy(m.painted)
   const depth = branchDepth(m)
-  const wood = cutWood(m)
+  const wood = woodMaterial(m)
+  const silverWood = woodMaterial(m, m.painted, true)
+  const silverDepth = groveDepth(m, [295, 300])
   const smooth = T.MathUtils.smoothstep
   const bole = m.geometry('TimberBole')
   const base = section(m.geometry('TimberNotch'), -Infinity, cutHeight + 0.952)
@@ -299,7 +309,8 @@ export function forestModels(m: Models) {
       const birch = model === 'BirchPair'
       const low = model === 'BlueSpruce' ? 1.17 : birch ? 0.95 : 0.89
       pair = { full: section(m.geometry(model), low, Infinity, 3) }
-      if (!birch) pair.shadow = section(m.geometry(model + 'Shadow'), low, Infinity, 3)
+      if (birch) needleBounds(pair.full, grovePadding)
+      else pair.shadow = section(m.geometry(model + 'Shadow'), low, Infinity, 3)
       crowns.set(model, pair)
     }
     return pair
@@ -336,7 +347,9 @@ export function forestModels(m: Models) {
     const lengthScale = size.length / boleLength
     const ground = elevation(p.x, p.z)
     const { full, shadow } = foliage(model)
-    const material = birch ? canopy : treeMaterial(canopy, undefined, undefined, m)
+    const material = birch
+      ? groveMaterial(canopy, m, false)
+      : treeMaterial(canopy, undefined, undefined, m)
     material.color.setScalar(tint)
     const crown = new T.Mesh(full, material)
     crown.name = 'FallingCrown'
@@ -353,6 +366,7 @@ export function forestModels(m: Models) {
     crown.scale.set(width, height, width)
     crown.receiveShadow = true
     crown.castShadow = birch
+    if (birch) crown.customDepthMaterial = silverDepth
     brush.add(crown)
     if (shadow) {
       const caster = new T.Mesh(shadow, material)
@@ -362,7 +376,7 @@ export function forestModels(m: Models) {
       crown.add(caster)
     }
     const mesh = (geometry: T.BufferGeometry, parent: T.Object3D, name: string) => {
-      const part = new T.Mesh(geometry, birch ? m.painted : wood)
+      const part = new T.Mesh(geometry, birch ? silverWood : wood)
       part.name = name
       part.castShadow = part.receiveShadow = true
       parent.add(part)

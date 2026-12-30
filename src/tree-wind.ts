@@ -24,6 +24,51 @@ export const gust = /* glsl */ `
 // shared bend, .19 m of limb motion and .032 m of spray flutter.
 export const windPadding = 0.43
 
+// The uppermost icicle cluster is fused to a low fork of the birch.
+// Keep the entire supporting face still, including its upper vertices.
+export const grovePivot = 4.45
+// The three orthogonal components of the bare crown are bounded by
+// .198 m of downwind bow, .044 m across the wind and .054 m of lift.
+export const grovePadding = 0.22
+
+// Project a single world wind into each planting's local axes. A tree
+// leaves its instance batch on the first cut. Ease the movement out
+// as its model matrix tips from upright to horizontal.
+const localWind = /* glsl */ `
+  #ifdef USE_INSTANCING
+    mat4 trunk=instanceMatrix;
+    float upright=1.;
+  #else
+    mat4 trunk=modelMatrix;
+    float upright=smoothstep(.12,.95,trunk[1].y*inversesqrt(.0001+dot(trunk[1].xyz,trunk[1].xyz)));
+  #endif
+  vec2 axis=normalize(trunk[0].xz+vec2(.00001,0.));
+  vec2 wind=vec2(dot(axis,downwind),dot(axis,vec2(downwind.y,-downwind.x)));
+  float lag=dot(trunk[3].xz,downwind)*.17;
+`
+
+// The bare trees have continuous, narrow forks. A smooth height and
+// position field bends connected twigs, fruit and snow crust together.
+// Leave the full-detail silhouette at rest before its distance fade.
+export function bendGrove(shader: T.WebGLProgramParametersWithUniforms, breeze: Models['breeze']) {
+  shader.uniforms.breeze = breeze
+  shader.vertexShader =
+    gust +
+    shader.vertexShader.replace(
+      '#include <morphtarget_vertex>',
+      `
+      #include <morphtarget_vertex>
+      if (position.y>${grovePivot} && treeD<35.) {
+        ${localWind}
+        float weight=smoothstep(${grovePivot},6.78,position.y)*upright*force();
+        weight*=1.-smoothstep(22.,35.,treeD);
+        float shake=sin(6.*breeze.x-lag-dot(position.xz,vec2(1.27,.72)));
+        vec2 bow=wind*leader(pressure(lag),lag)+vec2(-wind.y,wind.x)*(.044*shake);
+        transformed+=weight*vec3(bow.x,.054*shake,bow.y);
+      }`,
+    )
+}
+
 export function bendTree(
   shader: T.WebGLProgramParametersWithUniforms,
   breeze: Models['breeze'],
@@ -39,17 +84,7 @@ export function bendTree(
       `
       #include <morphtarget_vertex>
       if (treeD<42.) {
-        #ifdef USE_INSTANCING
-          mat4 trunk=instanceMatrix;
-          float upright=1.;
-        #else
-          mat4 trunk=modelMatrix;
-          // Ease the wind out as a felled tree settles on the ground.
-          float upright=smoothstep(.12,.95,trunk[1].y*inversesqrt(.0001+dot(trunk[1].xyz,trunk[1].xyz)));
-        #endif
-        vec2 axis=normalize(trunk[0].xz+vec2(.00001,0.));
-        vec2 wind=vec2(dot(axis,downwind),dot(axis,vec2(downwind.y,-downwind.x)));
-        float lag=dot(trunk[3].xz,downwind)*.17;
+        ${localWind}
         float load=pressure(lag);
         ${
           tied
