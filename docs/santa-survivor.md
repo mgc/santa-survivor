@@ -53,10 +53,10 @@ A disconnected elf leaves their load behind during play. Their seat and belt are
 | Difficulty | Day-one gifts for two, Quick / 12 Days | Increase after day one | Extra enemies at dusk / siege start | Enemy speed | Enemy damage |
 |---|---:|---|---:|---:|---:|
 | Easy, default | 24 / 19 | None | 0 | Standard | Standard |
-| Medium | 26 / 21 | 25%, rounded up, at least 2 extra | 2 | +14% | +30% |
-| Hard | 27 / 22 | 50%, rounded up, at least 3 extra | 4–10 / 4 | +28% | +60% |
+| Medium | 26 / 21 | 25%, rounded up, at least 2 extra | 1–2 / 2 | +14% | +30% |
+| Hard | 27 / 22 | 50%, rounded up, at least 3 extra | 2 or 4–10 / 4 | +28% | +60% |
 
-Medium adds a hunter on the trail and a wolf at the east gate when dusk starts. Hard adds a bear on the western trail and a second attack from the north gate halfway through dusk, with 30 seconds left in Quick Game or 15 seconds left in 12 Days. Each Hard attack sends one wolf per three elves at dawn, rounded up. A howl and a warning announce the gate and pack size. The wolves start moving a second apart and can spot elves across the square. The crew can meet it outside the fence, set traps, or regroup by the workshop.
+Medium adds a hunter on the trail and Hard also adds a bear on the western trail. At dusk, a gate raid has a 60% chance on Medium or 80% on Hard. The crew hears one wolf at the east gate on a Medium raid. A Hard raid starts in the east and brings a second pack from the north halfway through dusk, with 30 seconds left in Quick Game or 15 seconds left in 12 Days. Each Hard attack sends one wolf per three elves at dawn, rounded up. A howl and a warning announce the gate and pack size. The wolves start moving a second apart and can spot elves across the square. The crew can meet it outside the fence, set traps, or regroup by the workshop.
 
 ### Morning ribbons
 
@@ -210,7 +210,9 @@ Each line asks for a specific toy and count. The crew sees the new list at dawn,
 | Medium | 8 cars, 7 trains | 7 cars, 6 trains |
 | Hard | 8 cars, 8 trains | 7 cars, 7 trains |
 
-Day two adds two presents for a pair and three for crews of three to ten after difficulty scaling. Solo targets on day two are four on Easy, six on Medium and seven on Hard. For a pair on Easy in Quick Game, the five daily targets are **24, 6, 6, 7 and 26** with both toy families unlocked by day three.
+Day two adds two presents for a pair and three for crews of three to ten after difficulty scaling. Solo targets on day two are four on Easy, six on Medium and seven on Hard. For a pair on Easy in Quick Game, the five base targets are **24, 6, 6, 7 and 26** with both toy families unlocked by day three.
+
+From day four, each target can shift by one present either way with equal chances for −1, 0 and +1. Dream Upgrades shows the possible range. The planner still checks materials, time and debt before issuing the order.
 
 From day three, each of **Mechanical toys** and **Electronic toys** still locked adds **two basic toys** in Quick Game or **one** in 12 Days. A pair on Easy in Quick Game therefore starts day three with a target of ten with neither, eight with one, or six with both. Each unlock also introduces its own recipe to the possible orders. Day three gives the first slot to a pine bird so the crew has a reason to climb onto one another’s shoulders.
 
@@ -280,11 +282,11 @@ Each matched stroke counts as one axe chop on ordinary trees. Only the saw can f
 
 **Shoulders.** Start a lift standing with free hands. The bottom elf moves and can jump. The top elf needs the right stack height for the branch. A single elf can jump to reach a two-elf branch while wearing a crow hat or after eating a hotdog. **Q** lowers a stack or lets a passenger climb down. A slap breaks the stack above the victim.
 
-**Sled.** Craft and place it like a kit. Load up to 16 units with **E**. Every ingredient in a bundle counts. Two riders fit in separate seats in addition to the cargo and pusher. **G** takes or releases the handles with empty hands. **V** boards or dismounts. The pusher steers, then the first rider takes over when the pusher lets go. Start with **W** and steer with the mouse. Use **A/D** for corrections. Downhill the pusher plants both boots and glides as fast as the riders. Release **W** to coast and keep steering. **S** brakes, then backs up. Push for speed on level ground and uphill. Steep runs give the sled time to build up to 26 m/s. A hard crash ejects the riders and pusher, costs each 35 HP and leaves strapped cargo aboard. Loaded sleds turn more slowly. Show the available actions together when targeting the sled and keep the prompts steady in motion.
+**Sled.** Craft and place it like a kit. Load up to 16 units with **E**. Every ingredient in a bundle counts. Two riders fit in separate seats in addition to the cargo and pusher. **G** takes or releases the handles with empty hands. **V** boards or dismounts. The pusher steers, then the first rider takes over when the pusher lets go. Start with **W** and steer with the mouse. Use **A/D** for corrections. Downhill the pusher plants both boots and glides as fast as the riders. Release **W** to coast and keep steering. **S** brakes, then backs up. Push for speed on level ground and uphill. Steep runs give the sled time to build up to 26 m/s. A hard crash ejects the riders and pusher and leaves strapped cargo aboard. Each loses 35 HP on Easy or needs a rescue on Medium and Hard. Loaded sleds turn more slowly. Show the available actions together when targeting the sled and keep the prompts steady in motion.
 
 With empty hands, take the last load off away from the workshop or unload straight into the chest nearby. Gear that cannot fit on the shelf stays aboard. Raw materials still unload.
 
-**Horse.** From day three, offer a berry to the horse at Holly Hollow with **E**. The tamer chooses the shared name. Press **E** to mount or dismount. The first rider steers and the passenger can carry cargo. Brake before ice or obstacles. A head-on crash at full gallop throws both riders, drops their loads and costs each 35 HP.
+**Horse.** From day three, offer a berry to the horse at Holly Hollow with **E**. The tamer chooses the shared name. Press **E** to mount or dismount. The first rider steers and the passenger can carry cargo. Brake before ice or obstacles. A head-on crash at full gallop throws both riders and drops their loads. Easy costs each rider 35 HP. On Medium and Hard, both horse riders and any passengers on a hitched sled go down and need rescuing.
 
 **Towing.** Push a sled behind the tame horse and press **E** at the handles or beside the gap to hitch. The front horse rider steers. Both seats on the sled stay available for passengers. The horse waits with the load when the riders get off. Press **E** on foot beside the ropes to unhitch.
 
@@ -394,6 +396,7 @@ Read the eyes, shoulders, jaws and raised weapons. Bites, tin guard swings and c
 | Threat | When and where | Easy behavior |
 |---|---|---|
 | Three crows | 80% chance at Timber Run on days 2–4 in Quick Game or 2–11 in 12 Days | Approach the roost and the flock rises, caws and dives. Each hit costs 15 health. Cut sharply, jump, dodge, guard or leave the ridge. A bow or shotgun can bring down a perched or flying crow. Take a fallen crow to the Workbench to craft a hat with Millinery. |
+| Workbench crows | 25% chance each morning from day 4 in Quick Game or day 9 in 12 Days, until the first attack | Three crows take turns diving at elves within six metres of the Workbench. They leave when everyone nearby is down or has fled. Killing the flock also ends the encounter for the rest of the game. |
 | Wolf | Dusk every day, with more hunters for larger crews and two extra from day three, sometimes paired | 92 health. A 36-damage bite can down an elf in three hits. A wounded wolf can follow a miss with a faster bite. |
 | Bear | The ridge encounter has a 40% bear chance, rising to 80% from day four onward. A second hunting area has a bear from day two. | 144 health. Look for the crooked gold paper crown. Bites deal 52 damage and wind up faster at half health. |
 | Tin guard | Siege, including reinforcements | 48 health. A raised arm gives 0.48 seconds’ warning before a 24-damage swing. |

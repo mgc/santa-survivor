@@ -3,8 +3,10 @@
 import { browserGame } from './browser-game.mjs'
 import { agree, assert, driver, fit, phase, shot, until } from './driver.mjs'
 import { stage } from '../src/game/orders.ts'
+import { orderGoal } from '../src/game/planner.ts'
+import { bench } from '../src/game/yard.ts'
 
-const game = await browserGame({ staged: true })
+const game = await browserGame({ staged: true, seed: 628 })
 const d = await driver(game)
 const t = game.room
 const everyone = (test) => agree(d.crew, test, 12000, String(test))
@@ -76,6 +78,25 @@ try {
       await Promise.all(d.crew.map((a) => a.page.keyboard.press('x')))
     }
     if (day === 10) await see('#shift-ribbon', 'Save sticks. Four make one wood at the Workbench.')
+    if (day === 12) {
+      // Seed 628 brings the Workbench flock on the last morning. Both
+      // clients see repeated hits while Blue browses the crafting menu.
+      await everyone((a) => a.s.benchRaid === 'pending' && !a.s.crows.length)
+      t.pose(red.i, bench.x - 1, bench.z + 7.5, bench)
+      t.pose(blue.i, bench.x, bench.z + 1.65, bench)
+      await everyone((a) => a.s.benchRaid === 'spent' && a.s.crows.length === 3)
+      await blue.page.locator('#prompt').filter({ hasText: 'Workbench' }).waitFor()
+      await blue.page.keyboard.press('Tab')
+      await blue.page.locator('#modal [data-tune]').waitFor()
+      await everyone((a) => a.s.players[blue.id].hp === 76)
+      await shot(red, 'workbench-crows')
+      await everyone((a) => a.s.players[blue.id].hp === 52)
+      assert.doesNotMatch(await blue.page.innerText('#menu-health'), /crow/i)
+      await blue.page.keyboard.press('x')
+      t.pose(blue.i, bench.x, bench.z + 8, bench)
+      await everyone((a) => !a.s.crows.length && a.s.benchRaid === 'spent')
+      assert.equal(blue.p.hp, 52)
+    }
     if (day === 8) {
       t.advance(t.s.deadline - t.s.now - 57_000)
       await see('#order', 'Save wisps for tomorrow')
@@ -87,6 +108,9 @@ try {
       t.advance(t.s.deadline - t.s.now - 29_900)
       await see('#clock', 'Dusk')
       await everyone((a) => a.s.dusk && a.s.enemies.length > 0)
+      const raid = day === 1
+      await everyone((a) => a.s.gateWolves === Number(raid))
+      await see('#warning', raid ? 'Wolf at the east gate!' : 'Wisps are out!')
     }
     t.change((s) => {
       for (const o of s.orders) {
@@ -123,8 +147,14 @@ try {
         await everyone((a) => a.s.chosen[id])
       }
     }
+    const target = (change) => orderGoal(day + 1, 2, day >= 6, day >= 9, 'hard', 12, undefined, change)
+    const range = day < 3 ? String(target(0)) : target(-1) + '–' + target(1)
+    await see('#tomorrow strong', range)
     const preview = await red.page.innerText('#tomorrow')
     assert(!/NaN|undefined/.test(preview))
+    assert.match(preview, day < 3 ? /Up to/ : /Target/)
+    assert.equal(await red.page.innerText('#tomorrow strong'), range)
+    assert.equal(await blue.page.innerText('#tomorrow strong'), range)
     if (day === 11) {
       // Both advanced designs are owned. The crew can still invest in
       // the mill or prepare to fight, and either player can reconsider.

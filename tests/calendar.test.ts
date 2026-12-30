@@ -354,7 +354,7 @@ test('required toys use existing slots, including with zero shares and tiny cust
 })
 
 test('12 Days on Hard sends the two gate packs at 30 and 15 seconds left', () => {
-  const t = new Trial(7, 19, 'hard', 12)
+  const t = new Trial(7, 17, 'hard', 12)
   const { s } = t
   const peers = replica(t.game)
   const raiders = () => s.enemies.filter((e) => e.raider).length

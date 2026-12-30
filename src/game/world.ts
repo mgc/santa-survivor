@@ -164,13 +164,13 @@ export type Barrel = Vec & {
   carrier?: string
   ignitedBy?: string
 }
-// A crow's position is a function of this leg and the room clock. Each
-// ID stays paired with its branch even when the flock loses a bird.
+// A crow's position is a function of this leg and the room clock. IDs stay
+// with their roost or Workbench approach, even when a flock loses a bird.
 export type Crow = {
   id: number
   stump?: boolean
   mode: 'perch' | 'rise' | 'circle' | 'dive' | 'return'
-  orbit?: Vec & { player: string }
+  orbit?: Vec & { player?: string }
   transit?: { from: Vec & { y: number }; viaDoor: number }
   epoch: number
   speed?: number
@@ -295,6 +295,8 @@ export type World = {
   // Fraction of the shift completed when a working crew was wiped out.
   stormAtDefeat?: number
   dusk: boolean
+  // One dusk roll covers both gates. Zero means a quiet courtyard.
+  gateWolves: number
   northWolfAt: number
   iceHoles: IceHoles
   serial: number
@@ -335,7 +337,9 @@ export type World = {
   crowns: Record<string, Crown>
   corpses: (Corpse | FallenCrow)[]
   crows: Crow[]
-  benchRaid: boolean
+  // A pending visit expires at the bell. A launched flock spends the
+  // campaign's one encounter, even if the crew flees immediately.
+  benchRaid: 'quiet' | 'pending' | 'spent'
   defenses: Defense[]
   barrels: Barrel[]
   arrows: Record<number, Arrow>
@@ -366,6 +370,7 @@ export function newWorld(
     weather: 'sun',
     dusk: false,
     northWolfAt: 0,
+    gateWolves: 0,
     iceHoles: {},
     serial: 0,
     patches: {},
@@ -400,7 +405,7 @@ export function newWorld(
     crowns: {},
     corpses: [],
     crows: [],
-    benchRaid: false,
+    benchRaid: 'quiet',
     defenses: [],
     barrels: [],
     arrows: {},

@@ -152,6 +152,7 @@ export const ranges = {
   speedPercent: [-50, 100],
   damagePercent: [-75, 200],
   gateWaves: [0, 2],
+  gateChance: [0, 100],
   crewPerWolf: [0, 10],
   earlyBear: [0, 100],
   lateBear: [0, 100],

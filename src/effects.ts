@@ -438,7 +438,7 @@ export function effects(s: T.Scene) {
         // Follow a close pass even if the elf ducks out of the way. Test
         // against the live clock so leaving the ridge cancels distant foley.
         for (const c of state.crows) {
-          if (!c.mark || !c.hitAt) continue
+          if (c.mode !== 'dive' || !c.mark || !c.hitAt) continue
           if (c.lockedAt && now < c.hitAt && changed('tuck' + c.id, c.lockedAt)) {
             const near = 1 - T.MathUtils.smoothstep(dist(me, c.mark), 2, 13)
             sounds.play('wings', 0.32 * near, 1.36, pan(c.mark))
@@ -719,13 +719,13 @@ export function effects(s: T.Scene) {
             break
           }
           case 'caw': {
-            // Each bird has its own voice, including the Workbench visitor.
+            // Each flock has three voices. Calls fade with distance.
             const bird = f.crowId ?? 0
             const level = (1 - T.MathUtils.smoothstep(dist(me, f), 8, 28)) * vol
-            const rate = [1.08, 0.92, 0.975, 1.04][bird] * jitter
+            const rate = [1.08, 0.92, 0.975][bird % 3] * jitter
             const crow = state.crows.find((c) => c.id === bird)
             if (crow?.mode === 'rise') sounds.play('wings', 0.32 * level, rate, side)
-            if (crow) sounds.play(bird === 1 ? 'caw-rough' : 'caw', 0.54 * level, rate, side)
+            if (crow) sounds.play(bird % 3 === 1 ? 'caw-rough' : 'caw', 0.54 * level, rate, side)
             break
           }
           case 'crowDown':

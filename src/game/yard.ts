@@ -212,6 +212,7 @@ export const runes = [
 export const porch = [-3.08, 4.73, 15.08].map((x) =>
   box(x + workshopOffset, -3.72, 0.29, 0.29, 4.45, 'post'),
 )
+export const worktop = box(bench.x, bench.z, 1.8, 0.87, 1.37, 'bench')
 export const obstacles: Obstacle[] = [
   ...fences,
   box(cabin.x, cabin.z, 4, 3.73, 7.4, 'cabin'),
@@ -220,7 +221,7 @@ export const obstacles: Obstacle[] = [
   box(-3.29 + workshopOffset, -9.63, 0.21, 1.65, 4.6),
   box(15.29 + workshopOffset, -9.63, 0.21, 1.65, 4.6),
   box(chest.x, chest.z, 1.025, 0.66, 1.36, 'chest'),
-  box(bench.x, bench.z, 1.8, 0.87, 1.37, 'bench'),
+  worktop,
   box(mill.x, mill.z - 1.92, 1.86, 1.21, 3.87, 'mill'),
   box(mill.x, mill.z - 0.11, 0.73, 0.74, 0.98, 'mill'),
   box(wrap.x, wrap.z, 1.86, 0.92, 1.42, 'wrap'),

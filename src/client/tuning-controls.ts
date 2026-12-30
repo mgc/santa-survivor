@@ -52,6 +52,7 @@ const labels = {
   speedPercent: ['Enemy speed', '%'],
   damagePercent: ['Enemy damage', '%'],
   gateWaves: ['Gate attacks'],
+  gateChance: ['Raid chance', '%'],
   crewPerWolf: ['Elves per wolf'],
   earlyBear: ['Days 1–3', '%'],
   lateBear: ['Day 4 onward', '%'],
@@ -122,8 +123,8 @@ const groups = {
     ],
     [
       'Gate wolves',
-      ['gateWaves', 'crewPerWolf'],
-      'Wolves attack the east gate at dusk and the north gate halfway through dusk. Set elves per wolf to 0 for one wolf per gate.',
+      ['gateWaves', 'gateChance', 'crewPerWolf'],
+      'One roll each dusk covers both gates. On raid days, wolves arrive from the east first, then the north if enabled. Set elves per wolf to 0 for one per gate.',
     ],
     [
       'Bear chance',
@@ -133,7 +134,7 @@ const groups = {
     [
       'Crow chance',
       ['crowChance', 'benchCrowChance'],
-      'The ridge flock can appear between the first and last shifts. Workbench raids start on day 4 in Quick Game or day 9 in 12 Days.',
+      'The ridge flock can appear between the first and last shifts. The Workbench chance rolls daily from day 4 in Quick Game or day 9 in 12 Days, until one attack starts.',
     ],
   ],
   santa: [

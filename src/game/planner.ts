@@ -102,7 +102,8 @@ function baseGoal(day: number, crew: number, rules: Rules, days: CampaignDays, c
   }
   const goal = base + Math.max(minExtraToys, Math.ceil((base * goalPercent) / 100))
   // Once starter piles expire, smaller crews spend most of a shift hauling.
-  const cap = (day === days ? 0 : crew <= 2 ? pairCap : crew === 3 ? trioCap : 0) || Infinity
+  const crewCap = crew <= 2 ? pairCap : crew === 3 ? trioCap : 0
+  const cap = day === days || !crewCap ? Infinity : crewCap
   const target = Math.min(goal, cap)
   return day <= 3 ? target : Math.max(1, Math.min(cap, target + change))
 }

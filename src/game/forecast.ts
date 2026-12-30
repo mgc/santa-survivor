@@ -1,7 +1,8 @@
 import { consoleDay, type CampaignDays } from './campaign.ts'
 import { newSaw } from './cannon-body.ts'
-import { creature, northRaid, wildlife } from './combat.ts'
+import { creature, gateRolls, northRaid, wildlife } from './combat.ts'
 import { Flock } from './crows.ts'
+import { benchEntries } from './crow-flight.ts'
 import { weaponStats } from './damage.ts'
 import { buyBlock, priceFor, type Design } from './designs.ts'
 import { enemyDamage, type Difficulty } from './difficulty.ts'
@@ -162,7 +163,7 @@ function guardTime(s: World, rules: Rules, loads: number, atDusk: boolean, roll:
       ms += (fight + 1800 + recovery) * (1 + rules.speedPercent / 100)
     }
   if (loads && s.crows.length && roll() < 0.45) ms += s.crows.length * 1500
-  if (s.benchRaid) ms += 1500
+  if (s.benchRaid === 'pending') ms += benchEntries.length * 1500
   return ms / s.dayCrew
 }
 
@@ -258,6 +259,7 @@ export function forecast(
       supply[p.item] += s.patches[p.id]
   const flock = new Flock(seed)
   const orderRoll = orderRolls(seed)
+  const gateRoll = gateRolls(seed)
   const shifts: ForecastDay[] = []
   const roll = random(seed)
   const effort = random(seed ^ 0x7629b5ec)
@@ -290,7 +292,7 @@ export function forecast(
     const estimate = budget({ ...s, orders: workOrders }, [], crew)
     s.enemies = []
     s.northWolfAt = 0
-    wildlife(s, roll)
+    wildlife(s, roll, gateRoll)
     northRaid(s)
     const raiders = s.enemies.filter((e) => e.raider).length
     const bears = s.enemies.filter((e) => e.kind === 'bear').length
@@ -367,11 +369,12 @@ export function forecast(
       raiders,
       bears,
       wolves,
-      crows: s.crows.length + Number(s.benchRaid),
+      crows: s.crows.length + (s.benchRaid === 'pending' ? benchEntries.length : 0),
       upgrades,
       bankedWisps: s.stock.wisp,
       footwear: Object.values(s.players).filter((p) => p.footwear).length,
     })
+    if (s.benchRaid === 'pending') s.benchRaid = 'spent'
   }
   return {
     shifts,

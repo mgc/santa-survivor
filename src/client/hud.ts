@@ -141,6 +141,7 @@ function lobbyView(send: Send, camera: Camera, speaking: ReadonlySet<string>) {
     details.hidden = !!pending
     const rule = rulesFor(s)
     const wolves = gatePackSize(s.difficulty, total, rule)
+    const odds = wolves && rule.gateChance < 100 ? ' (' + rule.gateChance + '%)' : ''
     const order = openingSize(Math.max(total, 1), s.difficulty, s.days, rule)
     txt(dates, 'December ' + december(s, 1) + ' – 24')
     txt(shifts, s.days === 5 ? 'five' : 'twelve')
@@ -185,6 +186,7 @@ function lobbyView(send: Send, camera: Camera, speaking: ReadonlySet<string>) {
                 : wolves === 1
                   ? 'Wolf at east gate'
                   : wolves + ' wolves at east gate') +
+            odds +
             '<br>Enemies move ' +
             Math.abs(rule.speedPercent) +
             (rule.speedPercent < 0 ? '% slower and hit ' : '% faster and hit ') +

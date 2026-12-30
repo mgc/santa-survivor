@@ -486,7 +486,7 @@ export class Projection {
     // Replace the whole collection each round so a shot sent concurrently
     // with a reset stays on the old map, even if it was empty here.
     if (fresh) {
-      // Dawn reuses the three crow IDs. Give the new day its own map so
+      // Dawn reuses crow IDs. Give the new day its own map so
       // a late hit cannot put yesterday's bird back on the snow.
       if (next.phase === 'working') {
         edits.push((doc) => {
@@ -863,7 +863,8 @@ export class Projection {
       runId: w.runId,
       startCrew: w.startCrew,
       stormTiming: w.stormTiming,
-      benchRaid: w.benchRaid ?? false,
+      benchRaid: w.benchRaid ?? 'quiet',
+      gateWolves: w.gateWolves ?? 0,
       lastStormDay: w.lastStormDay,
       stormAtDefeat: w.stormAtDefeat,
       restartRound: w.restartRound,
