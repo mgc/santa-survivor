@@ -72,7 +72,7 @@ export async function build(
   const outlines = avatars.map((a) => visibility(m, a))
   const pose = crewLimbs(scene, m, avatars)
   const props = goods(scene, m, camera.position),
-    ring = marker(scene)
+    ring = marker(scene, environment.maps.layer.beacon.value, m.powder)
   const hand = new T.Vector3()
   const patrol = guardRanks(scene, m)
   const enemies = visitor(scene, m, hand, patrol)
@@ -357,7 +357,7 @@ export async function build(
       const rescue = guide?.playerId && s.players[guide.playerId]
       const angel = rescue && snowAngel(rescue, now, angelLinger)
       const marked = rescue && (freezing(s, rescue.id) || (angel && dist(rescue, angel) < 1.6))
-      ring(now, live(s) && !marked ? guide : undefined, m.powder.value)
+      ring(now, live(s) && !marked ? guide : undefined)
       return scene
     },
   }

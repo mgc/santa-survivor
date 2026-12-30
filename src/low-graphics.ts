@@ -1,5 +1,5 @@
 import { lightFen } from './marshfire.ts'
-import { layerShader } from './snow-layer.ts'
+import { layerShader, lightBeacon } from './snow-layer.ts'
 import * as T from 'three'
 import { MeshoptSimplifier } from 'meshoptimizer/simplifier'
 import type { Models } from './models.ts'
@@ -82,6 +82,7 @@ function snowMaterial(m: Models, maps: ReturnType<typeof createEnvironment>['map
   surface.customProgramCacheKey = () => (ice ? 'low-ice' : 'low-snow')
   surface.onBeforeCompile = (s) => {
     lightFen(s, m.marsh)
+    lightBeacon(s, maps.layer)
     s.uniforms.paint = { value: m.paint }
     s.uniforms.shade = { value: maps.shade }
     s.uniforms.prints = { value: maps.tracks }

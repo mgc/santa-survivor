@@ -1,7 +1,7 @@
 import { lightFen } from './marshfire.ts'
 import { indoors } from './game/interior.ts'
 import { driftSample, snowDepth } from './game/snowpack.ts'
-import { layerShader, snowLayer } from './snow-layer.ts'
+import { layerShader, lightBeacon, snowLayer } from './snow-layer.ts'
 import { winterAir, winterShadows } from './air.ts'
 import type { Models } from './models.ts'
 import * as T from 'three'
@@ -261,6 +261,7 @@ export function snow(
     winterAir(s)
     winterShadows(s)
     lightFen(s, models.marsh)
+    lightBeacon(s, layer)
   }
   // Only the tiles touching a puddle need the extra sampler and varying.
   const icy = surface.clone()

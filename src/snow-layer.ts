@@ -16,6 +16,7 @@ export function snowLayer() {
     cover,
     map,
     roll,
+    beacon: { value: new T.Vector4(0, 0, 0, 0) },
     advance(p: Elf, dt: number, active: boolean) {
       const v = roll.value
       if (!active || p.sled || p.horse || p.on || p.y > 0.3 || !p.hp) {
@@ -43,6 +44,36 @@ export function snowLayer() {
       map.needsUpdate = true
     },
   }
+}
+
+// Light the actual surface, including the walls and the bottom of a cut.
+// The guide supplies a centre, inverse radius and brightness. Its edge
+// covers about one pixel at distance, including on the smaller Low target.
+export function lightBeacon(
+  shader: T.WebGLProgramParametersWithUniforms,
+  layer: ReturnType<typeof snowLayer>,
+) {
+  shader.uniforms.beacon = layer.beacon
+  shader.fragmentShader =
+    'uniform vec4 beacon;\n' +
+    shader.fragmentShader.replace(
+      '#include <opaque_fragment>',
+      `
+      if(beacon.z>0.){
+        vec2 offset=(place*144.-vec2(72.,108.)-beacon.xy)*beacon.z;
+        float radius=length(offset);
+        float aa=clamp(.57*fwidth(radius),.002,.11);
+        if(radius<1.9){
+          float d=abs(radius-1.01);
+          float edge=1.-smoothstep(.023-aa,.023+aa,d);
+          float glow=1.-smoothstep(.0,.76,d);
+          outgoingLight+=vec3(.69,.29,.037)*beacon.w*(.093+.47*glow)*
+            (1.-smoothstep(1.36,1.9,radius));
+          outgoingLight=mix(outgoingLight,vec3(1.91,.55,.026),edge*beacon.w);
+        }
+      }
+      #include <opaque_fragment>`,
+    )
 }
 
 // Old footprints press the layer that was there at the time of contact.

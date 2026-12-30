@@ -25,7 +25,9 @@ import { live, type Drop, type World, type Sled } from './game/world.ts'
 import type { Elf } from './game/player.ts'
 import { flightTime, placement } from './game/inventory.ts'
 import { elevation, onBridge, onDeck } from './game/terrain.ts'
+import { weakIce } from './game/ice.ts'
 import { snowHeight } from './snow.ts'
+import type { PackedSnow } from './packed-snow.ts'
 import { snowDepth, support } from './game/snowpack.ts'
 import { snowball, snowballPile } from './snowballs.ts'
 import { chest, mill, tree, wrap } from './game/yard.ts'
@@ -753,14 +755,15 @@ export function goods(scene: T.Scene, m: Models, eye?: Vec) {
 
 // In-world twin of the HUD compass. The snow ring follows the current
 // carrier's actual objective and also works on a dropped parcel.
-export function marker(scene: T.Scene) {
+export function marker(scene: T.Scene, beacon: T.Vector4, pack: PackedSnow) {
   const group = new T.Group()
   scene.add(group)
+  // Both the ring and the glow face up. Use the contact shadow's
+  // single-sided program so the first rescue doesn't compile a back pass.
   const mat = new T.MeshBasicMaterial({
     map: radial(['#fff1ae44', '#ffcc4866', '#ffc23bb5', '#ffcb3457', '#ffac2000']),
     transparent: true,
     depthWrite: false,
-    side: T.DoubleSide,
     blending: T.AdditiveBlending,
   })
   const halo = new T.Mesh(new T.PlaneGeometry(3.8, 3.8), mat)
@@ -772,11 +775,13 @@ export function marker(scene: T.Scene) {
   group.add(ring)
   const points = Array.from({ length: 7 }, () => glow(group, 0, 0, 0, 0.27, 0xffd439, 1))
   group.visible = false
-  return (now: number, dest?: Vec & { radius?: number }, cover = 0) => {
+  return (now: number, dest?: Vec & { radius?: number }) => {
+    beacon.z = 0
     group.visible = !!dest
     if (!dest) return
     const { x, z } = dest
-    group.position.set(x, elevation(x, z) + snowDepth(x, z, cover) + 0.074, z)
+    const ground = elevation(x, z) + 0.074
+    group.position.set(x, ground, z)
     const phase = now * 0.004
     const pulse = 0.5 + 0.5 * Math.sin(phase)
     mat.opacity = 0.69 + pulse * 0.3
@@ -784,10 +789,21 @@ export function marker(scene: T.Scene) {
     const r = dist(tree, dest) < 0.005 ? 2.45 : dist(wrap, dest) < 0.005 ? 1.78 : 1.19
     const size = dest.radius ?? r * (1 + 0.074 * pulse)
     group.scale.set(size, 1, size)
+    // A horizontal quad would float over a fallen elf or disappear
+    // uphill. Let the snow shade the ring itself wherever drifts form.
+    const drape =
+      pack.value > 0 && !onDeck(x, z) && !onBridge(x, z) && !weakIce(x, z) && !indoors(dest)
+    ring.visible = halo.visible = !drape
+    if (drape) beacon.set(x, z, 1 / size, mat.opacity)
     points.forEach((p, i) => {
       const a = i * 2.228 + phase * 0.29
       const f = (phase * 0.21 + i * 0.147) % 1
       p.position.set(Math.cos(a) * 0.9, f * 1.53, Math.sin(a) * 0.9)
+      if (drape) {
+        const u = x + size * p.position.x,
+          v = z + size * p.position.z
+        p.position.y += snowHeight(u, v, pack.remaining(u, v)) + 0.074 - ground
+      }
       p.material.opacity = Math.sin(f * Math.PI) * 1.47
     })
   }

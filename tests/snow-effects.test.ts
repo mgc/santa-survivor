@@ -18,7 +18,8 @@ import { crowPosition } from '../src/game/crow-flight.ts'
 import { bearing, dist } from '../src/game/geometry.ts'
 import { pellets, spread } from '../src/game/shotgun.ts'
 import { snowDepth, support } from '../src/game/snowpack.ts'
-import { elevation } from '../src/game/terrain.ts'
+import { bridge, creek, deck, elevation, pond } from '../src/game/terrain.ts'
+import { PackedSnow } from '../src/packed-snow.ts'
 import { snowHeight } from '../src/snow.ts'
 
 // Only the shared glow needs a canvas. The tests inspect placement transforms
@@ -37,6 +38,7 @@ const { coalRelease } = await import('../src/visitor.ts')
 const { sawView } = await import('../src/saw-view.ts')
 const { cannonView } = await import('../src/cannon-view.ts')
 const { presentView } = await import('../src/present-view.ts')
+const { marker } = await import('../src/goods.ts')
 
 // An open hill with a 1.32 m drift. Both slope and depth change along a shot.
 const peak = { x: 14.5, z: -50, yaw: 0 }
@@ -53,6 +55,54 @@ function hill() {
   Object.assign(a, peak, { z: peak.z + 4 })
   return { s, a }
 }
+
+test('the rescue glow follows the hollow but stays above the bridge, deck and ice', () => {
+  const scene = new T.Scene()
+  const beacon = new T.Vector4()
+  const pack = new PackedSnow()
+  function makeMarker() {
+    Reflect.set(globalThis, 'document', { createElement: () => canvas })
+    try {
+      return marker(scene, beacon, pack)
+    } finally {
+      Reflect.deleteProperty(globalThis, 'document')
+    }
+  }
+  const show = makeMarker()
+  const group = scene.children[0]
+  const [halo, ring] = group.children
+  const signal = { ...peak, radius: 1.4 }
+  show(0, signal)
+  assert(halo.visible && ring.visible)
+  assert.equal(beacon.z, 0)
+
+  pack.value = 1
+  show(0, signal)
+  assert(!halo.visible && !ring.visible)
+  assert.equal(beacon.x, peak.x)
+  assert.equal(beacon.y, peak.z)
+  near(beacon.z, 1 / signal.radius)
+  const point = group.children[2]
+  const original = point.position.y
+  pack.press(peak.x + 0.9 * signal.radius, peak.z, 0, 0, 1, 0.89)
+  show(0, signal)
+  assert(point.position.y < original - 0.5)
+  for (const p of [
+    pond,
+    bridge,
+    { x: creek.x, z: creek.z - 5 },
+    { x: deck.left + 1, z: deck.north + 2 },
+  ]) {
+    show(0, p)
+    assert(halo.visible && ring.visible)
+    assert.equal(beacon.z, 0)
+    near(group.position.y, elevation(p.x, p.z) + 0.074)
+  }
+  show(0, peak)
+  show(1)
+  assert(!group.visible)
+  assert.equal(beacon.z, 0)
+})
 
 test('grenade dashes, centre and flight end agree on the snowy slope', () => {
   const { a, s } = hill()
