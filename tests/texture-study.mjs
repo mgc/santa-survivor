@@ -15,7 +15,16 @@ const options = {
   uastc: ['--encode', 'uastc', '--uastc_quality', '3', '--zcmp', '18'],
 }
 const rgba = (buffer) => sharp(buffer).toColourspace('srgb').ensureAlpha().raw().toBuffer()
-for (const key of ['paint', 'relief', 'ripples', 'needles', 'workshop', 'banks', 'horizon']) {
+for (const key of [
+  'paint',
+  'relief',
+  'ripples',
+  'needles',
+  'bark',
+  'workshop',
+  'banks',
+  'horizon',
+]) {
   const webp = await readFile('public/' + key + '.webp')
   const source = join(root, key + '.png')
   const channels = key === 'horizon' ? 1 : 3

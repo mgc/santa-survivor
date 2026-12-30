@@ -284,7 +284,7 @@ try {
       /\/worker-.*\.js$/,
       /\.wasm$/,
       /\/models\/.*\.glb$/,
-      ...['paint', 'ripples', 'banks', 'workshop', 'horizon', 'needles', 'relief'].map(
+      ...['paint', 'ripples', 'banks', 'workshop', 'horizon', 'needles', 'relief', 'bark'].map(
         (name) => new RegExp('/' + name + '\\.webp$'),
       ),
       /\/sound\//,
