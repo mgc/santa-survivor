@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import * as T from 'three'
 import { Trial } from './simulation.ts'
 import { replica } from './replica.ts'
 import { maxDepth, driftSize, snowCover, snowDepth, squall, support } from '../src/game/snowpack.ts'
@@ -10,6 +11,7 @@ import { speed } from '../src/game/movement.ts'
 import { board, moveSleds } from '../src/game/hauling.ts'
 import { snowLayer } from '../src/snow-layer.ts'
 import { PackedSnow } from '../src/packed-snow.ts'
+import { snowWake } from '../src/snow-wake.ts'
 import type { Sled } from '../src/game/world.ts'
 
 const ridge = { x: 13.5, z: -50.5 }
@@ -175,4 +177,37 @@ test('a cut holds its floor, catches later snow and clears with the track atlas'
   close(pack.remaining(1, 0.48), left + 0.3)
   pack.clear()
   close(pack.remaining(1, 0.48), 1)
+})
+
+test('only thick, fresh banks slump after a stride, then stop drawing and clear at dawn', () => {
+  const { s, a } = new Trial(1)
+  const pack = new PackedSnow()
+  const wake = snowWake(new T.Scene(), new T.Scene(), pack)
+  const pose = new T.Matrix4()
+  const stamp = (at: number) => {
+    wake.brush.count = 0
+    wake.update(s, [a], s.now + at, 1 / 60)
+    return Array.from({ length: wake.brush.count }, (_, i) => {
+      wake.brush.getMatrixAt(i, pose)
+      return pose.elements[14]
+    })
+  }
+  for (const depth of [0.1, 1]) {
+    wake.reset()
+    Object.assign(a, ridge)
+    pack.value = depth
+    assert(stamp(0)[0] > 0)
+    a.z -= 0.21
+    assert(stamp(70)[0] > 0)
+    const base = pack.remaining(a.x, a.z)
+    const late = Array.from({ length: 40 }, (_, i) => stamp(85 + i * 15)).flat()
+    assert.equal(late.length, depth === 1 ? 2 : 0)
+    assert(late.every((v) => v < 0))
+    close(pack.remaining(a.x, a.z), base)
+    a.z -= 0.3
+    stamp(690)
+    wake.reset()
+    assert(stamp(780).every((v) => v > 0))
+    assert.deepEqual(stamp(932), [])
+  }
 })

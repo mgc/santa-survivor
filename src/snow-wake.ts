@@ -42,9 +42,13 @@ function plough(pass: T.Scene) {
           float lumps=sin(7.9*mark.x+3.1*mark.y)*sin(9.2*mark.y-5.3*mark.x);
           float crumb=sin(17.2*mark.x-10.5*mark.y)*sin(16.7*mark.y+8.4*mark.x);
           r+=.043*lumps+.018*crumb;
+          // A second pass over the same footprint removes unsupported
+          // pieces of the upper wall. The packed floor stays in place.
+          float slip=max(0.,-mark.w)*smoothstep(.26,.72,r);
+          r-=slip*(.104+.043*lumps+.032*crumb);
           float cut=1.-smoothstep(.213,.796,r);
           float rolled=1.-smoothstep(.0,.197,abs(r-.742));
-          gl_FragColor=vec4(0.,mark.w*rolled*(.71+.19*lumps+.099*crumb),0.,cut*mark.z);
+          gl_FragColor=vec4(0.,max(0.,mark.w)*rolled*(.71+.19*lumps+.099*crumb),0.,cut*mark.z);
         }`,
     }),
     96,
@@ -115,7 +119,7 @@ function powderCloud(scene: T.Scene) {
 // Chunks split to either side of a moving body. Some roll back from the
 // lip a moment later. They fall to the compacted floor under gravity,
 // rather than hanging at a fixed height as the elf crosses a slope.
-function slough(scene: T.Scene) {
+function slough(scene: T.Scene, pack: PackedSnow) {
   const mist = powderCloud(scene)
   const crumb = new T.IcosahedronGeometry(1, 1)
   const vertex = crumb.getAttribute('position')
@@ -128,11 +132,12 @@ function slough(scene: T.Scene) {
   }
   const clods = new T.InstancedMesh(
     crumb,
-    new T.MeshLambertMaterial({ color: 0xc9daff, emissive: 0x3f4673 }),
+    new T.MeshLambertMaterial({ color: 0xbacdf8, emissive: 0x202344 }),
     chunkCount,
   )
   clods.instanceMatrix.setUsage(T.DynamicDrawUsage)
   clods.frustumCulled = false
+  clods.receiveShadow = true
   clods.count = 0
   scene.add(clods)
   const pose = new T.Object3D()
@@ -149,6 +154,7 @@ function slough(scene: T.Scene) {
     size: 0,
     age: 0,
     spin: 0,
+    landed: false,
   }))
   return {
     kick(
@@ -179,7 +185,8 @@ function slough(scene: T.Scene) {
         q.vy = spill ? 0.18 + rng() * 0.51 : 0.79 + 1.89 * rng()
         q.spin = rng() * 16 - 8
         q.size = (0.006 + rng() ** 3 * 0.036) * (0.63 + 0.52 * depth)
-        q.age = spill ? -0.12 * rng() : 0
+        q.age = spill ? -0.076 - 0.204 * rng() : 0
+        q.landed = false
       }
     },
     reset() {
@@ -199,6 +206,18 @@ function slough(scene: T.Scene) {
         q.x += q.vx * dt
         q.y += q.vy * dt
         q.z += q.vz * dt
+        // The far runner or a recent boot may have cut through this
+        // spot since takeoff. Check the ground again on first contact.
+        if (!q.landed && q.vy < 0 && q.y < q.base + 0.22) {
+          q.base = elevation(q.x, q.z) + snowDepth(q.x, q.z, pack.remaining(q.x, q.z))
+          if (q.y < q.base + q.size) {
+            q.landed = true
+            q.vy *= -0.22
+            q.vx *= 0.54
+            q.vz *= 0.54
+            q.spin *= 1.42
+          }
+        }
         if (q.y < q.base - 0.08 || q.age > 0.72) {
           q.size = 0
           continue
@@ -222,9 +241,13 @@ function slough(scene: T.Scene) {
 
 export function snowWake(scene: T.Scene, pass: T.Scene, pack: PackedSnow) {
   const brush = plough(pass)
-  const bits = slough(scene)
+  const bits = slough(scene, pack)
   const temp = new T.Object3D()
   const last = new Map<string, Sweep>()
+  // Each entry is a short section of unsupported wall. Keep the queue
+  // bounded even if the whole crew is rolling through deep snow at once.
+  const settling = Array.from({ length: 64 }, () => ({ pose: new T.Matrix4(), at: 0 }))
+  let queued = 0
   let cover = 0
   function sweep(id: string, p: Vec, width: number, floor: number, now: number, jump = 0) {
     // Never interpolate across teleports, respawns or a newly mounted seat.
@@ -255,12 +278,14 @@ export function snowWake(scene: T.Scene, pass: T.Scene, pack: PackedSnow) {
       return
     }
     const speed = clamp((d * 1000) / Math.max(1, now - current.at), 0, 12)
+    let loose = false
     if (d > 0.001 && depth > 0.12) {
       // Probe the snow in front of the cut. Already packed snow sends
       // only a few crystals up when we walk back down the same trench.
       const probe = (width * 0.41) / d
       const pressed = pack.pressure(p.x + dx * probe, p.z + dz * probe)
       const fresh = Math.max(0.028, 1 - pressed / pressure)
+      loose = fresh * depth * cut > 0.46 && (current.stride % 0.17) + d >= 0.17
       current.carry += d * (11 + 43 * cut) * Math.min(1, depth * 1.45) * fresh
       const count = Math.floor(current.carry)
       if (count) {
@@ -284,10 +309,17 @@ export function snowWake(scene: T.Scene, pass: T.Scene, pack: PackedSnow) {
     temp.rotation.z = Math.atan2(dx, -dz)
     temp.updateMatrix()
     brush.setMatrixAt(brush.count++, temp.matrix)
+    if (loose) {
+      const wall = settling[queued++ % settling.length]
+      wall.pose.copy(temp.matrix)
+      wall.at = now + 156 + 74 * Math.sin(12.91 * p.x + 8.22 * p.z)
+    }
   }
   function reset() {
     brush.count = 0
     last.clear()
+    queued = 0
+    for (const wall of settling) wall.at = 0
     pack.clear()
     bits.reset()
     cover = 0
@@ -324,6 +356,20 @@ export function snowWake(scene: T.Scene, pass: T.Scene, pack: PackedSnow) {
             z = v.z + side * Math.sin(v.yaw)
           sweep('sled' + v.id + (side < 0 ? 'L' : 'R'), { x, z }, 0.62, support.runners, now)
         }
+      }
+      // Two small slides, irregularly spaced along the trench. Submit
+      // with the ordinary tracks so these need no extra framebuffer.
+      for (let i = 0; i < Math.min(queued, settling.length); i++) {
+        const wall = settling[i]
+        if (!wall.at || now < wall.at) continue
+        if (now - wall.at > 480 || brush.count === brush.instanceMatrix.count) {
+          wall.at = 0
+          continue
+        }
+        const again = wall.pose.elements[14] > 0 && now - wall.at < 110
+        wall.pose.elements[14] = again ? -0.58 : -1
+        brush.setMatrixAt(brush.count++, wall.pose)
+        wall.at = again ? wall.at + 121 : 0
       }
       bits.draw(dt)
       // Enemies are assigned new ids as each wave arrives.
