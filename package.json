@@ -20,6 +20,7 @@
     "preview:recorder": "node scripts/recorder-preview.mjs",
     "preview:voice": "node scripts/voice-preview/build.mjs",
     "preview:sled": "node scripts/sled-preview.mjs",
+    "preview:winter": "node scripts/winter-preview.mjs",
     "preview:saw": "node scripts/saw-preview.mjs",
     "preview:redwoods": "node scripts/saw-preview.mjs --redwoods",
     "preview:horse": "node scripts/horse-preview.mjs",
