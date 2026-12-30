@@ -44,6 +44,7 @@ import { remaining, target, toolSite } from '../src/game/interaction.ts'
 import { dodgeDelay, dodging, mittenDelay } from '../src/game/duel.ts'
 import { evade } from './scripted-fight.ts'
 import { attackSpec } from '../src/game/combat.ts'
+import { isToolWeapon, shotTargets } from '../src/game/damage.ts'
 import { slapTarget } from '../src/game/slap.ts'
 import { budget, workForToday } from '../src/game/planner.ts'
 import type { Difficulty } from '../src/game/difficulty.ts'
@@ -402,7 +403,7 @@ export class Expedition {
   *takeLoad(id: string, site: Patch, units: number): Script {
     const p = this.s.players[id]
     if (site.tool) {
-      for (let i = 0; i < units; i++) {
+      for (let cut = 0; cut < units; ) {
         // Finish dodging before aiming. A hit can leave the logger down
         // or move the cut point by several metres during a wolf attack.
         while (
@@ -448,9 +449,18 @@ export class Expedition {
           const spot = this.approach(id, pointAt)
           yield* this.go(id, spot, pointAt, 0.21)
         }
-        yield* this.press(id, 'click', { choice: site.id }, timberTarget(this.s, site, p))
+        // A wolf can cross the swing even when the log is still highlighted.
+        // Keep defending and re-aim after it moves or the logger dodges.
+        const strike = timberTarget(this.s, site, p)!
+        const aim = { ...p, yaw: bearing(p, strike) }
+        if (isToolWeapon(site.tool) && shotTargets(this.s, aim, site.tool).some((q) => 'hp' in q)) {
+          yield
+          continue
+        }
+        yield* this.press(id, 'click', { choice: site.id }, strike)
         if (!p.hp) return
         assert.equal(this.s.patches[site.id], before - 1, site.id + ' swing')
+        cut++
       }
       while (this.s.now - p.chopAt < tune.flight) yield
     }
