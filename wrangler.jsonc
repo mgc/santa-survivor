@@ -9,7 +9,8 @@
   "d1_databases": [
     {
       "binding": "ANALYTICS",
-      "database_name": "santa-survivor-analytics"
+      "database_name": "santa-survivor-analytics",
+      "database_id": "525b7469-a3d1-45e1-9615-ac22cd8d1d05"
     }
   ],
   "ratelimits": [

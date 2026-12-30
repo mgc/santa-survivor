@@ -9,7 +9,11 @@ The production desktop game on `https://santa.horse` posts small batches to `/ap
 - `pnpm test:coop` covers game IDs and starting team size across coordinator changes, late joins and practice resets.
 - `pnpm run deploy:worker --dry-run` builds both parts without publishing.
 
-## First production deployment
+## Production configuration
+
+The `santa-survivor` Worker serves the game and dashboard. Its `ANALYTICS` binding in [wrangler.jsonc](../wrangler.jsonc) points to the existing `santa-survivor-analytics` database. For a routine deployment, [check for pending migrations](#deploy-an-update) and leave the Access application and database in place.
+
+### Access settings
 
 1. In **Zero Trust → Access controls → Applications**, select **Create new application → Self-hosted and private → Add public hostname**. Configure [Cloudflare Access for just the dashboard path](https://developers.cloudflare.com/workers/configuration/cloudflare-access/#protect-a-specific-hostname-custom-domain-or-path).
 
@@ -23,15 +27,19 @@ The production desktop game on `https://santa.horse` posts small batches to `/ap
    Check that the [application](https://developers.cloudflare.com/cloudflare-one/access-controls/applications/http-apps/self-hosted-public-app/) has one destination, `santa.horse/admin/analytics`. A [blank path or wildcard](https://developers.cloudflare.com/cloudflare-one/access-controls/policies/app-paths/) would cover the entire site. Keep Worker-wide protection off. With no broader Access policy, the game and `/api/events` stay public without overrides.
 
 2. Set two Worker variables on `santa-survivor` through the Cloudflare dashboard. Set `ANALYTICS_TEAM` to just the team name in `https://TEAM.cloudflareaccess.com`. Set `ANALYTICS_AUD` to the application’s audience tag. Wrangler preserves these settings with `keep_vars`. Use server-side variables only. The [Worker](../worker/index.ts) checks the [Access application token](https://developers.cloudflare.com/cloudflare-one/access-controls/applications/http-apps/authorization-cookie/validating-json/) on every report request. A missing configuration, invalid token or alternate hostname produces a 404.
-3. With D1 edit access to the account in [wrangler.jsonc](../wrangler.jsonc), create `santa-survivor-analytics` using `pnpm exec wrangler d1 create santa-survivor-analytics --no-update-config`, or select the existing database. Put its UUID in `database_id` on the existing `ANALYTICS` binding. Confirm the rate limiter namespace is unused by other limiters in this account. Apply the [migration](../migrations/0001_milestones.sql) before sending game traffic.
+
+### Deploy an update
+
+Use Wrangler with Workers Scripts and D1 write access. Check for pending migrations and review any changes before applying them. If the database is already current, skip the apply command.
 
 ```sh
+pnpm exec wrangler d1 migrations list ANALYTICS --remote
 pnpm exec wrangler d1 migrations apply ANALYTICS --remote
 pnpm run deploy:worker --dry-run
 pnpm run deploy:worker
 ```
 
-4. In a signed-out browser confirm that the dashboard requires Access and that the game loads normally. Start a game and check for a 204 response to `POST /api/events`. Sign in with an allowed account to check the report. The dashboard returns no raw identifiers and sets `private, no-store`.
+In a signed-out browser confirm that the dashboard requires Access and that the game loads normally. Start a game and check for a 204 response to `POST /api/events`. Sign in with an allowed account to check the report. The dashboard returns no raw identifiers and sets `private, no-store`.
 
 For an optional SQL backup, use `pnpm exec wrangler d1 export ANALYTICS --remote --output /path/to/private-backup.sql`. Keep exports private and outside published folders and Git. The [D1 pricing page](https://developers.cloudflare.com/d1/platform/pricing/) describes read, write and storage quotas. There is no scheduled aggregation or automatic expiry. Failed or throttled requests can leave gaps. Gameplay never waits for analytics.
 

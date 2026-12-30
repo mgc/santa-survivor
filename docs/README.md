@@ -487,7 +487,7 @@ Pushwork prints the package’s `automerge:` URL. Add it to your Patchwork packa
 
 Cloudflare hosts [Santa Survivor](https://santa.horse/) as static files on Workers. The game runs in each browser, and the Automerge relay synchronizes rooms.
 
-Before the first deployment, [configure D1 and protect the dashboard with Cloudflare Access](analytics.md#first-production-deployment). Run `pnpm run deploy:worker` from the repository root to rebuild and publish the current working tree, including uncommitted changes. Wrangler uploads `dist/` and bundles the [analytics Worker](../worker/index.ts). No Git push is needed. [`wrangler.jsonc`](../wrangler.jsonc) specifies the account and the `santa-survivor` Worker. The custom domain is managed separately from this file.
+[Check for pending D1 migrations](analytics.md#deploy-an-update) before deploying. Run `pnpm run deploy:worker` from the repository root to rebuild and publish the current working tree, including uncommitted changes. Wrangler uploads `dist/` and bundles the [analytics Worker](../worker/index.ts). No Git push is needed. [`wrangler.jsonc`](../wrangler.jsonc) specifies the account, the `santa-survivor` Worker and the analytics database. The custom domain is managed separately from this file.
 
 - To check the build and Wrangler configuration without publishing, run `pnpm run deploy:worker --dry-run`.
 - On a new machine or after logging out, run `pnpm exec wrangler login --device --scopes account:read user:read workers_scripts:write d1:write` and authorize in Cloudflare. Run `pnpm exec wrangler deployments list` to check access.
