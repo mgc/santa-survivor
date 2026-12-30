@@ -5,10 +5,13 @@ import { MathUtils } from 'three'
 import type { ChaseCamera } from './camera.ts'
 import { dist, gap, type Obstacle, type Vec } from './game/geometry.ts'
 import type { Elf } from './game/player.ts'
+import { elfSupport, snowCover } from './game/snowpack.ts'
 import { elevation, onDeck } from './game/terrain.ts'
 import type { World } from './game/world.ts'
 import { nearby, obstacles } from './game/yard.ts'
 import { lens } from './holiday.ts'
+import { bodyPrint } from './packed-snow.ts'
+import { snowHeight } from './snow.ts'
 
 // A hat sticks out farther than the walking collision radius. Let the
 // elf slump along the wall if the face or brim would go through it.
@@ -30,6 +33,17 @@ function restingFace(p: Elf) {
 
 function frame(s: World, fallen: Elf[]) {
   const lead = fallen[0]
+  const cover = snowCover(s)
+  const floor = cover * elfSupport(s.owned.includes('shoes'))
+  const beds = new Map(
+    fallen.map((p) => [
+      p,
+      {
+        y: cover ? snowHeight(p.x, p.z, floor) : elevation(p.x, p.z),
+        cut: cover ? bodyPrint(p, p.face, cover) : undefined,
+      },
+    ]),
+  )
   // A full crew can span just over eleven metres at the siege gate.
   // Include the far wing when the crew is still together.
   const close = fallen.every((p) => dist(p, lead) < 12)
@@ -52,12 +66,25 @@ function frame(s: World, fallen: Elf[]) {
   // Test sightlines to shoulders, not just clearance at the eye. Prefer a
   // low three-quarter view. A steep one is useful in a thicket or a corner.
   function obscured(eye: Vec, height: number, p: Elf) {
-    const base = elevation(p.x, p.z)
+    const { y: base, cut } = beds.get(p)!
     for (let i = 1; i <= 16; i++) {
       const f = i / 16
       const q = { x: p.x + (eye.x - p.x) * f, z: p.z + (eye.z - p.z) * f }
-      const y = MathUtils.lerp(base + 0.294, height, f) - elevation(q.x, q.z)
+      const h = MathUtils.lerp(base + 0.294, height, f)
+      const y = h - elevation(q.x, q.z)
       if (y < 0.18 || (y > 4.33 && onDeck(q.x, q.z))) return true
+      if (cut) {
+        // Follow the guaranteed body impression up to the rim. Assume
+        // untouched snow beyond it, even if this viewer has older tracks.
+        const { dx, dz, width } = cut
+        const u = cut.x - q.x,
+          v = cut.z - q.z
+        const t = MathUtils.clamp((u * dx + v * dz) / (dx * dx + dz * dz), 0, 1)
+        const r = (2 * Math.hypot(u - t * dx, v - t * dz)) / width
+        // Allow for the largest irregularity in the plough shader.
+        const wall = MathUtils.smoothstep(r + 0.061, 0.213, 0.796)
+        if (h < snowHeight(q.x, q.z, MathUtils.lerp(floor, cover, wall)) + 0.18) return true
+      }
       for (const b of props) if (y < b.h + 0.18 && gap(q, b) < 0.252) return true
     }
     return false
@@ -66,7 +93,7 @@ function frame(s: World, fallen: Elf[]) {
   function choose(crew: Elf[]) {
     const x = middle(crew.map((p) => p.x)),
       z = middle(crew.map((p) => p.z))
-    const y = middle(crew.map((p) => elevation(p.x, p.z)))
+    const y = middle(crew.map((p) => beds.get(p)!.y))
     let best = { cost: Infinity, x, y, z, dx: 0, dz: 1, range: 4, pitch: 0.43 }
     for (const pitch of [0.447, 0.731, 1.12]) {
       for (let i = 0; i < 24; i++) {
@@ -77,7 +104,7 @@ function frame(s: World, fallen: Elf[]) {
         for (const p of crew) {
           const across = Math.abs((p.x - x) * dz - (p.z - z) * dx)
           const deep = (p.x - x) * dx + (p.z - z) * dz
-          const high = elevation(p.x, p.z) - y
+          const high = beds.get(p)!.y - y
           const offset = Math.abs(high * Math.cos(pitch) - deep * Math.sin(pitch))
           range = Math.max(
             range,

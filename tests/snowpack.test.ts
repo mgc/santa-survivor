@@ -201,6 +201,67 @@ test('a cut holds its floor, catches later snow and clears with the track atlas'
   close(pack.remaining(1, 0.48), 1)
 })
 
+test('a clean atlas reconstructs the whole fallen pose without a spill or a connected seat', () => {
+  const { s, a } = new Trial()
+  s.phase = 'defeat'
+  Object.assign(a, { x: 14.5, z: -50, hp: 0, connected: false })
+  assert.equal(s.blood.length, 0)
+  const pack = new PackedSnow()
+  pack.value = 1
+  const scene = new T.Scene()
+  const wake = snowWake(scene, new T.Scene(), pack)
+  for (const shoes of [false, true]) {
+    if (shoes) s.owned.push('shoes')
+    wake.reset()
+    const floor = shoes ? support.shoes : support.boots
+    for (const [i, face] of [0, Math.PI / 2, -0.77].entries()) {
+      a.face = face
+      wake.brush.count = 0
+      wake.update(s, [a], s.now + 100 * i, 0.1)
+      assert.equal(wake.brush.count, 1)
+      const stamp = new T.Matrix4()
+      wake.brush.getMatrixAt(0, stamp)
+      const m = stamp.elements
+      close(m[10], 1 - floor)
+      const width = Math.hypot(m[0], m[1])
+      const length = Math.hypot(m[4], m[5])
+      for (const d of [-0.67, 0, 0.76, 0.91]) {
+        const x = a.x + Math.sin(face) * d
+        const z = a.z - Math.cos(face) * d
+        // Resolve the capsule exactly as the GPU brush does. Include
+        // the maximum wall noise even on the outer edge of the hat.
+        const q = new T.Vector3(x, z, 0).applyMatrix4(stamp.clone().invert())
+        const edge = Math.max(0, Math.abs(q.y) * length - (length - width) / 2)
+        assert((2 * Math.hypot(q.x * width, edge)) / width + 0.061 < 0.213)
+        assert(Math.abs(pack.remaining(x, z) - floor) < 0.005)
+      }
+    }
+    wake.brush.count = 0
+    wake.update(s, [a], s.now + 230, 0.03)
+    assert.equal(wake.brush.count, 0)
+    assert(!scene.children.some((mesh) => mesh.visible), 'no spray from turning in place')
+  }
+})
+
+test('the angel opens a hollow under each mitten and closing the arms leaves it packed', () => {
+  const { s, a } = new Trial()
+  Object.assign(a, { x: 14.5, z: -50, hp: 0, face: 0 })
+  a.activity = { kind: 'angel', x: a.x, z: a.z, at: s.now, face: Math.PI / 2 }
+  const pack = new PackedSnow()
+  pack.value = 1
+  const wake = snowWake(new T.Scene(), new T.Scene(), pack)
+  const arms = () => [-0.74, 0.74].map((dz) => pack.remaining(a.x + 0.35, a.z + dz))
+  wake.update(s, [a], s.now + 200, 1 / 60)
+  assert(arms().every((v) => v > 0.45))
+  wake.brush.count = 0
+  wake.update(s, [a], s.now + 1000, 1 / 60)
+  assert.equal(wake.brush.count, 3)
+  const open = arms()
+  assert(open.every((v) => v < 0.19))
+  wake.update(s, [a], s.now + 1910, 1 / 60)
+  assert.deepEqual(arms(), open)
+})
+
 test('only thick, fresh banks slump after a stride, then stop drawing and clear at dawn', () => {
   const { s, a } = new Trial(1)
   const pack = new PackedSnow()

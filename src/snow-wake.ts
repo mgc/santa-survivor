@@ -2,8 +2,10 @@ import * as T from 'three'
 import type { Elf } from './game/player.ts'
 import type { World } from './game/world.ts'
 import { dodging } from './game/duel.ts'
+import { snowAngel } from './game/snow-angel.ts'
 import { snowDepth, support } from './game/snowpack.ts'
-import type { PackedSnow } from './packed-snow.ts'
+import { bodyPrint, type PackedSnow } from './packed-snow.ts'
+import { angelPose } from './stride.ts'
 import { elevation } from './game/terrain.ts'
 import { random } from './random.ts'
 import { clamp, type Vec } from './game/geometry.ts'
@@ -60,7 +62,15 @@ function plough(pass: T.Scene) {
   return brush
 }
 
-type Sweep = Vec & { at: number; carry: number; pressure: number; width: number; stride: number }
+type Prone = { face: number; wings: number }
+type Sweep = Vec & {
+  at: number
+  carry: number
+  pressure: number
+  width: number
+  stride: number
+  prone?: Prone
+}
 const chunkCount = 196
 
 // A handful of transparent billboards travel with the larger fragments.
@@ -254,7 +264,32 @@ export function snowWake(scene: T.Scene, pass: T.Scene, pack: PackedSnow) {
   const settling = Array.from({ length: 64 }, () => ({ pose: new T.Matrix4(), at: 0 }))
   let queued = 0
   let cover = 0
-  function sweep(id: string, p: Vec, width: number, floor: number, now: number, jump = 0) {
+  function stamp(
+    x: number,
+    z: number,
+    dx: number,
+    dz: number,
+    width: number,
+    pressure: number,
+    bank: number,
+  ) {
+    pack.press(x, z, dx, dz, width * 0.35, pressure)
+    // Unused matrix lanes carry the pressure and the height of the bank.
+    temp.position.set(x - 0.5 * dx, z - 0.5 * dz, bank)
+    temp.scale.set(width, Math.hypot(dx, dz) + width, pressure)
+    temp.rotation.z = Math.atan2(dx, -dz)
+    temp.updateMatrix()
+    brush.setMatrixAt(brush.count++, temp.matrix)
+  }
+  function sweep(
+    id: string,
+    p: Vec,
+    width: number,
+    floor: number,
+    now: number,
+    jump = 0,
+    prone?: Prone,
+  ) {
     // Never interpolate across teleports, respawns or a newly mounted seat.
     const before = last.get(id)
     const close =
@@ -265,7 +300,9 @@ export function snowWake(scene: T.Scene, pass: T.Scene, pack: PackedSnow) {
     const dx = close ? p.x - before.x : 0
     const dz = close ? p.z - before.z : 0
     const d = Math.hypot(dx, dz)
-    const depth = snowDepth(p.x, p.z, cover)
+    const body = prone && bodyPrint(p, prone.face, cover)
+    const depth = body?.depth ?? snowDepth(p.x, p.z, cover)
+    if (body) width = body.width
     const cut = 1 - floor - jump / (depth || 1)
     if (depth < 0.01 || cut <= 0 || brush.count === brush.instanceMatrix.count) {
       if (before) last.delete(id)
@@ -277,7 +314,9 @@ export function snowWake(scene: T.Scene, pass: T.Scene, pack: PackedSnow) {
       close &&
       d < 0.002 &&
       current.pressure >= pressure - 0.005 &&
-      width - current.width < 0.025
+      width - current.width < 0.025 &&
+      prone?.face === current.prone?.face &&
+      (prone?.wings ?? 0) <= (current.prone?.wings ?? 0)
     ) {
       current.at = now
       return
@@ -303,17 +342,35 @@ export function snowWake(scene: T.Scene, pass: T.Scene, pack: PackedSnow) {
     current.at = now
     current.pressure = pressure
     current.width = width
+    current.prone = prone
     current.stride += d
-    if (floor === support.boots) width *= 1 + 0.056 * Math.sin(current.stride * 8.16)
     if (!before) last.set(id, current)
-    pack.press(p.x, p.z, dx, dz, width * 0.35, pressure)
-    // Unused matrix lanes carry the pressure and the height of the bank.
     const bank = Math.min(1, depth * 2.7) * Math.sqrt(cut)
-    temp.position.set(p.x - 0.5 * dx, p.z - 0.5 * dz, bank)
-    temp.scale.set(width, d + width, pressure)
-    temp.rotation.z = Math.atan2(dx, -dz)
-    temp.updateMatrix()
-    brush.setMatrixAt(brush.count++, temp.matrix)
+    if (body && prone) {
+      // Keep the head-to-heel span separate from travel so turning in
+      // place opens a new cut without throwing a stride's worth of powder.
+      const { x, z, dx, dz } = body
+      if (prone.wings && brush.count + 2 < brush.instanceMatrix.count) {
+        // Widen the floor beneath the moving mittens and heels. The
+        // separate angel brush still paints the precise cuff and hem.
+        for (const side of [-1, 1]) {
+          const offset = side * prone.wings * 0.33
+          stamp(
+            x - 0.117 * dx - offset * dz,
+            z - 0.117 * dz + offset * dx,
+            0.78 * dx,
+            0.78 * dz,
+            width * 0.81,
+            pressure,
+            bank * 0.55,
+          )
+        }
+      }
+      stamp(x, z, dx, dz, width, pressure, bank)
+    } else {
+      if (floor === support.boots) width *= 1 + 0.056 * Math.sin(current.stride * 8.16)
+      stamp(p.x, p.z, dx, dz, width, pressure, bank)
+    }
     if (loose) {
       const wall = settling[queued++ % settling.length]
       wall.pose.copy(temp.matrix)
@@ -342,13 +399,22 @@ export function snowWake(scene: T.Scene, pass: T.Scene, pack: PackedSnow) {
       cover = next
       const shoes = s.owned.includes('shoes')
       for (const p of people) {
-        if (!p.connected || p.horse || p.on || (p.sled && !p.pushing)) continue
+        if (!p.connected && s.phase !== 'defeat') continue
+        if (p.horse || p.on || (p.sled && !p.pushing)) continue
         const roll = dodging(p, now)
         const wide = roll || !p.hp
         if (shoes && !wide && !p.pushing) continue
         const floor = p.pushing ? support.runners : shoes ? support.shoes : support.boots
         const width = 1.17 + 0.664 * snowDepth(p.x, p.z, cover)
-        sweep('elf' + p.i, p, wide ? width + 0.52 : p.pushing ? 1.14 : width, floor, now, p.y)
+        let prone: Prone | undefined
+        if (!p.hp && p.y <= 0.025) {
+          const a = s.phase !== 'defeat' ? snowAngel(p, now) : undefined
+          prone = {
+            face: a?.face ?? p.face,
+            wings: a ? Math.floor(angelPose(now - a.at).pressed * 12) / 12 : 0,
+          }
+        }
+        sweep('elf' + p.i, p, wide ? width + 0.52 : p.pushing ? 1.14 : width, floor, now, p.y, prone)
       }
       for (const e of s.enemies) {
         if (!e.hp) continue

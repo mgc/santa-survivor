@@ -1,3 +1,22 @@
+import { forward, type Vec } from './game/geometry.ts'
+import { snowDepth } from './game/snowpack.ts'
+
+// Head and heels follow the same line as the fallen rig's slope samples.
+// The defeat camera can reconstruct this cut even after a reconnect.
+export function bodyPrint(p: Vec, face: number, cover: number) {
+  const axis = forward(face)
+  const x = p.x + 0.81 * axis.x
+  const z = p.z + 0.81 * axis.z
+  const dx = 1.48 * axis.x
+  const dz = 1.48 * axis.z
+  const depth = Math.max(
+    snowDepth(p.x, p.z, cover),
+    snowDepth(x, z, cover),
+    snowDepth(x - dx, z - dz, cover),
+  )
+  return { x, z, dx, dz, depth, width: 1.69 + 0.664 * depth }
+}
+
 // A small CPU copy of the large, continuous furrows. This lets loose
 // objects settle into an existing trail and powder kick up only on fresh
 // ground without reading back the GPU's 4096² track atlas. The cosmetic

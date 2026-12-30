@@ -273,7 +273,7 @@ export function tracks(
       wake.update(s, people, now, dt)
       const splash = spray.update(s.blood, now)
       for (const p of people) {
-        stampAngel(p, now)
+        if (s.phase !== 'defeat') stampAngel(p, now)
         if (!p.slip || landings.get(p.i) === p.slip.at || now < p.slip.at + ice.landing) continue
         landings.set(p.i, p.slip.at)
         if (now - p.slip.at < ice.landing + 160) scatter(p.x, p.z, p.vx, p.vz, 27)

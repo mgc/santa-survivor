@@ -342,7 +342,14 @@ export async function build(
         rig.wear(crownFor(s, p), cinema ? Infinity : now)
         if (item && item.kind !== 'bow') props.inHand(item, rig.load)
       }
-      if (live(s) || (waiting && people.some((p) => p.roaming)) || s.blood.length)
+      // A reconnect or a quality switch starts with a clean atlas.
+      // Rebuild the hollows under the fallen cast even without a spill.
+      if (
+        live(s) ||
+        s.phase === 'defeat' ||
+        (waiting && people.some((p) => p.roaming)) ||
+        s.blood.length
+      )
         trail.update(s, now, dt, actors)
       props.finish()
       m.shadows.render(renderer)

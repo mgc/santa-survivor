@@ -8,6 +8,10 @@ import { newWorld } from '../src/game/world.ts'
 import type { Bundle, DefenseKind, GearItem } from '../src/game/items.ts'
 import { elevation } from '../src/game/terrain.ts'
 import { cabin, tree, wrap } from '../src/game/yard.ts'
+import { elfSupport } from '../src/game/snowpack.ts'
+import { snowHeight } from '../src/snow.ts'
+import { PackedSnow } from '../src/packed-snow.ts'
+import { snowWake } from '../src/snow-wake.ts'
 
 // Camera framing is checked in projection, including both ends of the orbit.
 test('All ten hats and the base elf fit when the carrier tilts the view up', () => {
@@ -134,6 +138,40 @@ test('Defeat frames the fallen crew above the replay vote, including on a late a
           Math.abs(q.x) < 0.85 && Math.abs(q.z) < 1 && q.y < 0.82 && q.y > -0.44,
           'fallen elf at ' + [x, z, time],
         )
+      }
+    }
+  }
+})
+
+test('The defeat camera frames boots and snowshoes above the lip of a full drift', async () => {
+  await loadModels()
+  const { aftermath } = await import('../src/aftermath.ts')
+  const s = newWorld()
+  s.phase = 'defeat'
+  s.day = 2
+  s.lastStormDay = 1
+  s.weather = 'sun'
+  const p = Object.assign(newElf(0), { x: 14.5, z: -50, hp: 0, face: 0 })
+  s.defeated = [p]
+  for (const shoes of [false, true]) {
+    if (shoes) s.owned.push('shoes')
+    const pack = new PackedSnow()
+    pack.value = 1
+    const wake = snowWake(new T.Scene(), new T.Scene(), pack)
+    const shot = aftermath()
+    const camera = new Follow().camera
+    camera.aspect = 16 / 9
+    const y = snowHeight(p.x, p.z, elfSupport(shoes))
+    const shoulders = new T.Vector3(p.x, y + 0.294, p.z)
+    for (const time of [0, 1.75, 3.5]) {
+      const cast = shot(s, p, time, camera)
+      if (!time) wake.update(s, cast, s.now, 1 / 60)
+      const q = shoulders.clone().project(camera)
+      assert(Math.abs(q.x) < 0.1 && Math.abs(q.y) < 0.29)
+      for (let i = 1; i <= 48; i++) {
+        const v = shoulders.clone().lerp(camera.position, i / 48)
+        const h = snowHeight(v.x, v.z, pack.remaining(v.x, v.z))
+        assert(v.y > h + 0.1, 'drift blocks shoulder at ' + [shoes, time, i])
       }
     }
   }
