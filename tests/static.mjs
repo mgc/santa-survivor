@@ -22,6 +22,8 @@ for (const size of ['192x192', '512x512'])
   assert(manifest.icons.some((icon) => icon.sizes === size && (icon.purpose ?? 'any') === 'any'))
 for (const { src, sizes } of [
   ...manifest.icons,
+  { src: 'smirk-16.png', sizes: '16x16' },
+  { src: 'smirk-32.png', sizes: '32x32' },
   { src: 'apple-touch-icon.png', sizes: '180x180' },
 ]) {
   const { width, height, format } = await sharp(files[src]).metadata()
@@ -40,6 +42,7 @@ const types = {
   '.mp3': 'audio/mpeg',
   '.wav': 'audio/wav',
   '.png': 'image/png',
+  '.jpg': 'image/jpeg',
   '.svg': 'image/svg+xml',
   '.webp': 'image/webp',
 }
@@ -125,6 +128,17 @@ try {
     await page.goto(origin + path, { waitUntil: 'commit' })
     const preview = page.getByRole('button', { name: 'Play trailer' })
     await preview.waitFor()
+    assert.equal(await page.title(), 'Santa Survivor')
+    assert.equal(await page.locator('link[rel=icon]').count(), 2)
+    const meta = (key) => page.locator('meta[property="og:' + key + '"]').getAttribute('content')
+    assert.equal(await meta('title'), manifest.name)
+    assert.equal(await meta('description'), manifest.description)
+    const image = new URL(await meta('image'))
+    assert.equal(image.protocol, 'https:')
+    const art = await sharp(files[image.pathname.slice(1)]).metadata()
+    assert.equal('image/' + art.format, await meta('image:type'))
+    assert.equal(String(art.width), await meta('image:width'))
+    assert.equal(String(art.height), await meta('image:height'))
     await preview.locator('img').evaluate((image) => image.decode())
     assert.equal(
       await page.getByRole('link', { name: 'Extended gameplay on YouTube' }).getAttribute('href'),

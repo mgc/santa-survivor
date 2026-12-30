@@ -1,7 +1,7 @@
 {
   "name": "Santa Survivor",
   "short_name": "Santa Survivor",
-  "description": "Work together to make Christmas toys in five shifts or face Santa in the snow.",
+  "description": "Make and wrap every gift by Christmas Eve or prepare to face Santa. Co-op friend slop for up to 10 players.",
   "start_url": "./",
   "scope": "./",
   "display": "fullscreen",

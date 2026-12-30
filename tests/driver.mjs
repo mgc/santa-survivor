@@ -133,7 +133,7 @@ export async function driver(
       if (
         a.followingInvite &&
         r.failure().errorText === 'net::ERR_ABORTED' &&
-        r.url() === new URL('car.svg', url).href
+        ['smirk-16.png', 'smirk-32.png'].some((name) => r.url() === new URL(name, url).href)
       )
         return
       if (!a.offline && !page.isClosed() && !refused) fault(r.failure().errorText + ' ' + r.url())

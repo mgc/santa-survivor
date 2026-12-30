@@ -236,8 +236,10 @@ try {
     }
     await blue.page.waitForSelector(selector, { timeout: 27000 })
   }
-  const icon = await blue.page.request.get(new URL('car.svg', game.url).href)
-  assert(icon.ok() && icon.headers()['content-type'].includes('image/svg+xml'))
+  for (const size of [16, 32]) {
+    const icon = await blue.page.request.get(new URL('smirk-' + size + '.png', game.url).href)
+    assert(icon.ok() && icon.headers()['content-type'].includes('image/png'))
+  }
   await follow('bad/room', '#error:visible')
   assert.match(await blue.page.innerText('#error'), /invalid/)
   await follow(id, '#play:visible')
