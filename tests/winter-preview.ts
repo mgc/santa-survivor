@@ -2,17 +2,85 @@
 // controls, prediction and renderer still run against a private local shift.
 import type { Command, Join } from '../src/coop/peer.ts'
 import { spawnEnemy } from '../src/game/combat.ts'
-import { board, seatRiders } from '../src/game/hauling.ts'
+import { offset, type Mount } from '../src/game/cannon-body.ts'
+import { board } from '../src/game/hauling.ts'
+import { atRest, newHorse, seatHorse, seatOffset } from '../src/game/horse.ts'
+import { clear, free } from '../src/game/movement.ts'
+import { runnerRadius, setHitch } from '../src/game/tow.ts'
 import { defaults } from '../src/game/profile.ts'
 import { tune } from '../src/game/rules.ts'
 import { Shift } from '../src/game/shift.ts'
-import type { Enemy, Sled } from '../src/game/world.ts'
-import type { Preset } from './winter-controls.ts'
+import type { Enemy, Sled, World } from '../src/game/world.ts'
+import { forecast, startView, type Forecast, type Gear, type Preset } from './winter-settings.ts'
 
 // A continuous bank below Wisp Fen. Leave another deep lane to the left
 // and walk off to the right at the crest so the follower can pass.
 const lane = { x: 49, z: -34, yaw: -Math.PI / 6 }
 const guide = 'trail-guide'
+const ridge = { x: 13.5, z: -44, yaw: 0 }
+const yard = { x: 0, z: 9.5, yaw: 0 }
+const starts: Record<Preset, typeof lane> = {
+  storm: yard,
+  timber: { x: 11, z: -69.5, yaw: Math.atan2(1, 2.5) },
+  drifts: ridge,
+  trail: lane,
+  forest: { x: -10.44, z: -26.4, yaw: -1.24 },
+  fen: { x: 55.5, z: -38.7, yaw: 0 },
+  wolf: yard,
+}
+
+// Keep the elf on the same patch of snow, including when mounted. Try the
+// closest clear heading if a tree would occupy the runners or the saddle.
+function outfit(s: World, id: string, gear: Gear) {
+  const p = s.players[id]
+  if (gear.shoes) s.owned.push('shoes')
+  if (!gear.horse && !gear.sled) return true
+  for (const turn of [0, 1, -1, 2, -2, 3, -3, 4, -4, 6, -6, 8]) {
+    const yaw = p.yaw + (turn * Math.PI) / 8
+    const spot = { x: p.x, z: p.z, yaw }
+    const saddle = { ...offset(spot, 0, -seatOffset(false)), yaw }
+    if (gear.horse && [0, 0.78, -0.68].some((d) => !free(offset(saddle, 0, d), 0.54, s))) continue
+    const bed = gear.horse ? offset(saddle, 0, -3.5) : offset(spot, 0, 1.45)
+    if (
+      gear.sled &&
+      (!free(bed, runnerRadius, s) || !clear(spot, bed, undefined, s, undefined, 0.37))
+    )
+      continue
+    if (gear.horse) {
+      const h = (s.horse = newHorse(s.now))
+      h.parked = saddle
+      h.motion = atRest(saddle, s.now)
+      h.motion.mode = 'ride'
+      h.motion.until = 0
+      h.name = 'Holly'
+      h.tamedAt = s.now
+      h.tamer = id
+      h.riders.push(id)
+      seatHorse(s)
+    }
+    if (gear.sled) {
+      const sled: Sled = {
+        ...bed,
+        yaw,
+        id: ++s.serial,
+        vx: 0,
+        vz: 0,
+        riders: [],
+        pusher: '',
+        cargo: [],
+      }
+      s.sleds.push(sled)
+      if (gear.horse) setHitch(s, p, sled, true)
+      else if (board(s, p, true)) {
+        s.sleds.pop()
+        continue
+      }
+    }
+    p.yaw = p.aim = yaw
+    return true
+  }
+  return false
+}
 
 function lead(game: Shift) {
   const p = game.s.players[guide]
@@ -59,12 +127,12 @@ export function openPeer(
   send: (type: string, data: unknown) => void,
 ) {
   let game: Shift
-  let preset = room as Preset
+  let { scene: preset, calendar, gear } = startView(room)
   let start = 0
   let waiting: Enemy | undefined
   let walking: ReturnType<typeof lead> | undefined
 
-  function reset(now: number) {
+  function reset(now: number, here?: Mount) {
     const round = (game?.s.round ?? 0) + 1
     start = now
     waiting = undefined
@@ -79,26 +147,19 @@ export function openPeer(
     const s = game.s
     s.round = round
     s.serial += 100 * round
-    s.day = 3
+    const compare = preset === 'drifts' || preset === 'timber'
+    const today = compare ? forecast(calendar) : undefined
+    if (compare) s.days = 12
+    s.day = compare ? calendar.day : 3
     s.shiftDuskMs = 0
     s.crows = []
-    s.weather = preset === 'storm' || preset === 'forest' ? 'storm' : 'sun'
-    s.orders = [{ kind: 'car', qty: 8, done: 0, day: 3 }]
+    s.weather = preset === 'storm' || preset === 'forest' || today?.storm ? 'storm' : 'sun'
+    s.orders = [{ kind: 'car', qty: 8, done: 0, day: s.day }]
 
-    const ridge = preset === 'drifts' || preset === 'snowshoes' || preset === 'sled'
-    if (ridge || preset === 'trail') s.lastStormDay = 2
-    if (preset === 'snowshoes') s.owned.push('shoes')
+    if (today?.last) s.lastStormDay = today.last
+    if (preset === 'trail') s.lastStormDay = 2
     const p = s.players[id]
-    const spot =
-      preset === 'trail'
-        ? lane
-        : ridge
-          ? { x: 13.5, z: -44, yaw: 0 }
-          : preset === 'fen'
-            ? { x: 55.5, z: -38.7, yaw: 0 }
-            : preset === 'forest'
-              ? { x: -10.44, z: -26.4, yaw: -1.24 }
-              : { x: 0, z: 9.5, yaw: 0 }
+    const spot = here ?? starts[preset]
     Object.assign(p, spot, { face: spot.yaw, aim: spot.yaw })
     if (preset === 'trail') {
       // Leave the end of the crossing open beyond the trail lamp.
@@ -110,21 +171,9 @@ export function openPeer(
       // Leave time to inspect the fur and find the controls before the fight.
       waiting = spawnEnemy(s, 'wolf', { x: -0.6, z: 6.6 })
     }
-    if (preset === 'sled') {
-      const sled: Sled = {
-        ...spot,
-        id: ++s.serial,
-        vx: 0,
-        vz: 0,
-        riders: [],
-        pusher: '',
-        cargo: [],
-      }
-      s.sleds.push(sled)
-      p.z += 1.45
-      const blocked = board(s, p, true)
-      if (blocked) throw Error(blocked)
-      seatRiders(s, sled)
+    if (compare && !outfit(s, id, gear)) {
+      gear = { ...gear, horse: false, sled: false }
+      send('blocked', 'Move to a clearing for the horse or sled')
     }
     game.attach(id)
   }
@@ -138,10 +187,10 @@ export function openPeer(
       const s = game.s
       const duration = preset === 'forest' ? 308000 : tune.duration
       const elapsed =
-        preset === 'storm'
-          ? Math.round(duration * 0.62 * Math.min(1, (now - start) / 35000))
-          : preset === 'forest'
-            ? 250000
+        preset === 'forest'
+          ? 250000
+          : s.weather === 'storm'
+            ? Math.round(duration * 0.62 * Math.min(1, (now - start) / 35000))
             : Math.round(duration * 0.19)
       s.started = now - elapsed
       s.deadline = s.started + duration
@@ -153,12 +202,26 @@ export function openPeer(
     due = Math.max(due + 1000 / tune.hz, performance.now())
     timer = setTimeout(tick, due - performance.now())
   }
-  send('join', { sessionId: id, roomId: room, practice: true })
+  send('join', { sessionId: id, roomId: preset, practice: true })
   let due = performance.now()
   let timer = setTimeout(tick, 0)
   return {
-    command(m: Command | { type: 'winter'; data: Preset }) {
+    command(
+      m:
+        | Command
+        | { type: 'winter'; data: Preset }
+        | { type: 'morning'; data: Forecast }
+        | { type: 'gear'; data: Gear },
+    ) {
       const now = Date.now()
+      if (m.type === 'morning' || m.type === 'gear') {
+        // Start each comparison on untracked snow at the current position.
+        if (preset !== 'drifts' && preset !== 'timber') return
+        if (m.type === 'morning') calendar = m.data
+        else gear = m.data
+        const p = game?.s.players[id]
+        return reset(now, p && { x: p.x, z: p.z, yaw: p.yaw })
+      }
       if (m.type === 'winter') {
         preset = m.data
         return reset(now)

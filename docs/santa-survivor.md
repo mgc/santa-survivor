@@ -290,7 +290,7 @@ The fen lights up and predators enter the valley with one minute remaining in Qu
 
 The bell pauses unfinished mill cycles and folds. If enemies are inside the courtyard fences, the game shows how many remain. Defeat them or lead them outside the gates. The guide locates the nearest threat. Combat, rescues, equipment and fuses remain active. A team wipe forfeits the shift. When the square is safe, the crew dismounts, wildlife leaves and Santa counts the shipment. Work finishing exactly at the cutoff waits. On the next workday, paid jobs resume with the time they had left. Waiting batches, output, parcels, carried goods, belts, loose items, sled cargo, remaining barrels, defenses, stock, upgrades and outstanding orders persist.
 
-Elves regroup at full health. Fresh snow clears prints, runner marks, stains and fallen enemies. Day one starts clear. Both calendars have a **90% chance of a snowstorm on day two**. Clear skies, fog and light snow split the remaining 10% evenly. From day three, all four weather types are equally likely. Ordinary nights impose no additional losses for missed work.
+Elves regroup at full health. Fresh snow clears prints, runner marks, stains and fallen enemies. Day one starts clear. On both calendars the chance of a snowstorm is **40% on day two and 80% on day three**. Clear skies, fog and light snow split the rest evenly. From day four, all four weather types are equally likely. A blizzard builds gradually unless it also stormed yesterday, in which case it starts at full strength. Ordinary nights impose no additional losses for missed work.
 
 ## Nightly scoring
 

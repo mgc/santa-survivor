@@ -25,7 +25,7 @@ const toolbar = `
     color: var(--ivory); white-space: nowrap;
   }
   #winter a:hover { color: var(--gold); background: #c7e6ef19 }
-  #winter a[aria-current] {
+  #winter a[aria-current], #winter button[aria-pressed=true] {
     color: var(--ink); background: var(--gold); text-shadow: none; filter: none;
   }
   #winter button { padding: .32em .65em; font-size: .92em }
@@ -45,6 +45,43 @@ const toolbar = `
   }
   #winter small { font-size: .95em; color: var(--ice); flex-wrap: wrap; gap: 1em }
   #winter small span { display: inline-flex; align-items: center; gap: .45em }
+  #winter footer:has(#winter-days:not([hidden])) { width: min(29em, 43vw) }
+  #winter-days:not([hidden]), #winter-gear:not([hidden]), #winter-weather:not([hidden]) {
+    display: grid; grid-template-columns: repeat(12, 1fr); gap: .2em; width: 100%; pointer-events: auto;
+    border-top: 1px solid #a3e0ed38; padding-top: .5em;
+  }
+  #winter-gear:not([hidden]) { grid-template-columns: 1fr 1.6fr 1fr 1fr; gap: .36em; border: 0; padding: 0 }
+  #winter-weather:not([hidden]) { grid-template-columns: 1fr 1fr; gap: .36em; border: 0; padding: 0 }
+  #winter-days button, #winter-gear button, #winter-weather button {
+    background: #a3e0ed14; padding: .37em 0; font-variant-numeric: tabular-nums;
+  }
+  #winter-days button:not([aria-pressed=true]) { border-color: #aed7e84a }
+  #winter-weather button::before { content: ''; display: block; width: .44em; height: .44em; border-radius: 50%; border: 1px solid currentColor }
+  #winter-weather button[aria-pressed=true]::before { background: currentColor }
+  #winter-gear button { font-size: 1em }
+  #winter-depth { margin-left: auto; font-variant-numeric: tabular-nums; color: var(--gold) }
+  #winter-depth:not([hidden]) + #winter-speed { margin-left: 0 }
+  #winter footer:has(#winter-days:not([hidden])) small { gap: .75em; justify-content: flex-start }
+  #winter [hidden] { display: none }
+  @media (max-width: 1199px) {
+    #winter footer:has(#winter-days:not([hidden])) { font-size: clamp(12px, 1.32vw, 16px); width: 45vw }
+  }
+  @media (max-width: 820px) {
+    #winter footer:has(#winter-days:not([hidden])) { width: min(29em, 43vw); padding: .7em .85em }
+    #winter header { font-size: 12px; padding: .45em }
+    #winter footer:has(#winter-days:not([hidden])) small { display: none }
+  }
+  @media (max-width: 720px) and (orientation: landscape) {
+    #winter-days:not([hidden]) { grid-template-columns: repeat(6, 1fr) }
+    #winter footer:has(#winter-days:not([hidden])) { gap: .32em; font-size: 11px }
+    #winter .tip { gap: .25em .5em }
+    #winter strong { width: 100%; text-align: center }
+    #winter-depth { margin-left: .5em }
+    #winter-depth:not([hidden]) + #winter-speed { margin-left: auto }
+  }
+  @media (max-width: 820px) and (orientation: portrait) {
+    #winter footer:has(#winter-days:not([hidden])) { width: 29em }
+  }
 </style>
 <section id="winter" aria-label="Winter preview">
   <header class="plaque">
@@ -55,8 +92,12 @@ const toolbar = `
   <footer class="plaque">
     <div class="tip">
       <strong aria-live="polite"></strong>
+      <span id="winter-depth" aria-label="Fresh snow at your position" hidden></span>
       <span id="winter-speed" aria-label="Your speed" hidden></span>
     </div>
+    <div id="winter-days" role="group" aria-label="Day of the shift" hidden></div>
+    <div id="winter-weather" role="group" aria-label="Storm forecast" hidden></div>
+    <div id="winter-gear" role="group" aria-label="Travel gear" hidden></div>
     <small></small>
   </footer>
 </section>`

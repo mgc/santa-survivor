@@ -20,7 +20,7 @@ function deliver(t: Trial, kind: Product = 'car', paper: Toy['wrap'] = 'basic') 
   t.ok('a', 'e')
 }
 
-test('day two gives storms 90% of the roll and splits the rest evenly', () => {
+test('storms take 40% of day two and 80% of day three, splitting the rest evenly', () => {
   // Sample the middle of every 1/60 bucket without depending on a lucky seed.
   const counts = (day: number) => {
     const n = { sun: 0, fog: 0, snow: 0, storm: 0 }
@@ -28,18 +28,27 @@ test('day two gives storms 90% of the roll and splits the rest evenly', () => {
     return n
   }
   assert.deepEqual(counts(1), { sun: 60, fog: 0, snow: 0, storm: 0 })
-  assert.deepEqual(counts(2), { sun: 2, fog: 2, snow: 2, storm: 54 })
-  assert.equal(weatherAtDawn(2, 0.1 - Number.EPSILON), 'snow')
-  assert.equal(weatherAtDawn(2, 0.1), 'storm')
-  for (let day = 3; day <= 12; day++)
+  assert.deepEqual(counts(2), { sun: 12, fog: 12, snow: 12, storm: 24 })
+  assert.deepEqual(counts(3), { sun: 4, fog: 4, snow: 4, storm: 48 })
+  for (const [day, threshold] of [
+    [2, 0.6],
+    [3, 0.2],
+    [4, 0.75],
+  ]) {
+    assert.equal(weatherAtDawn(day, threshold - Number.EPSILON), 'snow')
+    assert.equal(weatherAtDawn(day, threshold), 'storm')
+  }
+  for (let day = 4; day <= 12; day++)
     assert.deepEqual(counts(day), { sun: 15, fog: 15, snow: 15, storm: 15 })
 })
 
-test('both calendars keep the opening sun and the next seeded roll after day two', () => {
+test('both calendars can roll either storm independently and keep the opening sun', () => {
   for (const days of campaignDays) {
     for (const [seed, second, third] of [
-      [1, 'storm', 'sun'],
-      [1973, 'sun', 'fog'],
+      [1, 'fog', 'sun'],
+      [1973, 'sun', 'storm'],
+      [1002, 'storm', 'snow'],
+      [1000, 'storm', 'storm'],
     ] as const) {
       const t = new Trial(2, seed, 'easy', days)
       assert.equal(t.s.weather, 'sun')

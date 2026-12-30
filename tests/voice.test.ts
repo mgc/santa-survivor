@@ -154,13 +154,14 @@ test('a growing squall shuts out the Fen but leaves a faint call at the edge of 
   assert.equal(voiceConditions(world, bench).snow, 0)
 })
 
-test('deep drifts muffle speech more than snowfall, then settle over four mornings', () => {
+test('deep drifts muffle speech for two full mornings, then settle at dawn', () => {
   const world = newWorld()
   world.phase = 'working'
   world.weather = 'storm'
   world.day = 2
   world.now = world.deadline = 100000
   const storm = voiceConditions(world, bench)
+  assert.equal(storm.snow, 0.4)
   world.lastStormDay = world.day
   world.weather = 'sun'
   let previous = 0
@@ -174,7 +175,8 @@ test('deep drifts muffle speech more than snowfall, then settle over four mornin
       assert(snowGainDb(10, snow) < snowGainDb(10, storm.snow))
       assert(voiceCutoff(10, 0, 48000, snow) < voiceCutoff(10, 0, 48000, storm.snow))
     }
-    if (day === 3) {
+    if (day <= 4) {
+      assert.equal(snow, 1)
       assert(snowGainDb(10, snow) < -21)
       assert(voiceCutoff(10, 0, 48000, snow) < 2500)
     } else {
@@ -184,8 +186,16 @@ test('deep drifts muffle speech more than snowfall, then settle over four mornin
     previous = snow
   }
   assert.equal(previous, 0)
-  // A second storm starts over the existing drifts without clearing them.
-  world.day = 4
+  // A consecutive storm starts with peak wind and full drifts.
+  world.day = 3
+  world.weather = 'storm'
+  world.now = world.started
+  const repeat = voiceConditions(world, bench)
+  assert.equal(repeat.range, 35)
+  assert.equal(repeat.snow, 1)
+  // A later storm builds up over the partially settled layer.
+  world.day = 5
+  world.weather = 'sun'
   const morning = voiceConditions(world, bench)
   world.weather = 'storm'
   world.now = world.started

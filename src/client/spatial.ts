@@ -1,6 +1,6 @@
 import { clamp, dist, type Vec } from '../game/geometry.ts'
 import { indoors } from '../game/interior.ts'
-import { settledSnow, snowCover, squall } from '../game/snowpack.ts'
+import { settledSnow, squall, stormProgress } from '../game/snowpack.ts'
 import { elevation } from '../game/terrain.ts'
 import { live, type World } from '../game/world.ts'
 
@@ -62,7 +62,10 @@ export function voiceConditions(world: World, me: Vec | undefined) {
   const outdoors = spatial && !!me && !indoors(me)
   const storm = outdoors ? squall(world) : 0
   const range = voiceRange + (35 - voiceRange) * storm
-  const snow = outdoors ? 0.4 * snowCover(world) + 0.6 * settledSnow(world) : 0
+  // Keep the storm's acoustic effect at 40% of the overnight deposit,
+  // independent of the height of the visual layer at the bell.
+  const settled = outdoors ? settledSnow(world) : 0
+  const snow = outdoors ? settled + 0.4 * (1 - settled) * stormProgress(world) : 0
   return { spatial, outdoors, storm, range, snow }
 }
 export type VoiceConditions = ReturnType<typeof voiceConditions>

@@ -111,9 +111,10 @@ export function snowGrid(scene: T.Scene, surface: T.Material, icy: T.Material) {
       }
       const strip = new T.Box3()
       for (const { bounds } of tiles) {
-        // Shader relief ranges from a sunken print to the powder at its lip.
+        // The moving crest and the lip can add another 24% of the local
+        // depth, plus 4 cm of print relief. Include both at tile edges.
         bounds.min.y -= 0.088
-        bounds.max.y += maxDepth + 0.24
+        bounds.max.y += maxDepth * 1.25 + 0.04
         strip.union(bounds)
       }
       // The draw range can grow beyond its first tile. Give Three a

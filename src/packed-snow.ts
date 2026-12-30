@@ -2,6 +2,10 @@ import { SnowPressure } from './game/snow-pressure.ts'
 import { forward, type Vec } from './game/geometry.ts'
 import { snowDepth } from './game/snowpack.ts'
 
+// The front wall starts at the boots. At half pressure it's 25 cm from
+// the centre of the rig, and from 40 cm on the snow is still unbroken.
+export const bootFront = 0.5
+
 // Head and heels follow the same line as the fallen rig's slope samples.
 // The defeat camera can reconstruct this cut even after a reconnect.
 export function bodyPrint(p: Vec, face: number, cover: number) {

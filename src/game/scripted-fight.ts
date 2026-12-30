@@ -7,6 +7,7 @@ import { attackSpec, lungeReach } from './combat.ts'
 import { weaponStats } from './damage.ts'
 import { weapons } from './items.ts'
 import { clear } from './movement.ts'
+import { walkingDrag } from './snowpack.ts'
 import { slapTarget } from './slap.ts'
 import { online, type Enemy, type World } from './world.ts'
 import type { Action } from './player.ts'
@@ -45,7 +46,9 @@ export function evade(p: Vec, s: World, threat: Enemy, target: Enemy, spacing = 
       : bearing(threat.attackPos, p)
   let best = -Infinity,
     goal = p
-  const reach = Math.min(4.35, Math.max(1, (threat.attackAt - s.now) * 0.0051))
+  // Plan a reachable sidestep even when there is no packed path out.
+  const pace = s.owned.includes('shoes') ? 1 : walkingDrag(s, p)
+  const reach = Math.min(4.35, Math.max(1, (threat.attackAt - s.now) * 0.0051 * pace))
   for (let i = 0; i < 12; i++) {
     const f = forward(heading + (Math.PI * i) / 6)
     const end = { x: p.x + reach * f.x, z: p.z + reach * f.z }

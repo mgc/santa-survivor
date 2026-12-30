@@ -205,7 +205,9 @@ On the separate arrow keys, **←** attacks, **→** snatches, **↑** opens the
 | Y, T | Open [Voice](voice.md) with Y. Hold T to broadcast with a Walkie Talkie. Otherwise hold T to talk or tap T to mute an open mic |
 | N, K | Toggle sound output with N or only the score with K. The mic has its own mute. Each browser remembers its sound settings |
 
-Day two has a **90% chance of a snowstorm** on either calendar. After a [snowstorm](winter-storm.md), look for drifts behind trees and off the marked trails. In boots you’ll slow down and push a trench through the deepest patches. **Follow another elf’s tracks** to keep your speed, or take the same path home. Fresh snowfall gradually fills the trench. **Snow shoes** keep you near the surface at full speed. A **sled** turns more easily in fresh snow and picks up speed downhill.
+On either calendar the chance of a snowstorm is **40% on Day 2 and 80% on Day 3**. Two storms in a row mean a full blizzard at dawn. The next morning, drifts cover the marked trails and can reach the elf’s face in the woods. The snow [starts settling at dawn](winter-storm.md#weather-and-ground) three days after the last storm. That’s Day 5 after a Day 2 storm alone, or Day 6 if it also storms on Day 3.
+
+In boots you’ll slow down and push a trench through the deepest patches. **Follow another elf’s tracks** to keep your speed, or take the same path home. Fresh snowfall gradually fills the trench. **Snow shoes** keep you near the surface at full speed. A **sled** turns more easily in fresh snow and picks up speed downhill.
 
 [Proximity voice](voice.md#what-carries-across-the-valley) fades from a 70 m range to **35 m in a full storm**. Press **Y** to check the range. Drifts muffle distant calls for several days after the storm. Stay within **3 m** for clear speech or use a **Walkie Talkie** to reach the workshop from Wisp Fen.
 

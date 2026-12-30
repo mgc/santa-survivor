@@ -8,7 +8,9 @@ import { clamp, diff, gap, type Vec } from './game/geometry.ts'
 import { bowMat, cabin, deck, mill, nearby, paperMat, spawn, wrap } from './game/yard.ts'
 import { timberById, timberTarget, logRise } from './game/timber.ts'
 import { elevation, onDeck } from './game/terrain.ts'
-import { elfSupport, snowCover, snowDepth } from './game/snowpack.ts'
+import { elfSupport, snowCover, snowDepth, support as snowSupport } from './game/snowpack.ts'
+import { snowHeight } from './snow.ts'
+import { center as faceCenter } from './faces/geometry.ts'
 import { isAnimalDrop, isPlaceable, isToy } from './game/items.ts'
 import { spawnYaw, type Elf } from './game/player.ts'
 import { angelLinger, snowAngel } from './game/snow-angel.ts'
@@ -50,6 +52,7 @@ export class ChaseCamera extends PerspectiveCamera {
 }
 
 export const defaultPitch = 0.166
+const rimSamples = [0.82, 1.27, 1.72, 2.47]
 const lobbyYaw = spawnYaw(spawn[0])
 const millPadding = 0.41
 const feather = 0.777
@@ -81,6 +84,7 @@ export class Follow {
   private harvesting = 0
   private placing = 0
   private angel = 0
+  private bankPitch = -0.38
   private holdKit = 0
   orbit(yaw: number, pitch: number) {
     const view = this.camera.freeLook
@@ -105,6 +109,7 @@ export class Follow {
     this.anchor.copy(start)
     this.lobby = undefined
     this.reach = 7.02
+    this.bankPitch = -0.38
     this.archery = this.tension = 0
     this.counter = this.table = 0
     this.hauling = this.driving = this.crosswise = 0
@@ -184,11 +189,11 @@ export class Follow {
     const cover = state ? snowCover(state) : 0
     const depth = snowDepth(focus.x, focus.z, cover)
     const float = depth ? elfSupport(!!state?.owned.includes('shoes'), !!p.sled, !!p.horse) : 0
-    // Look over the lip even when an elf is waist deep. Leave the aiming
+    // Look over the lip even when an elf is face deep. Leave the aiming
     // camera at shoulder height, and don't raise the world obstacles.
     const rise = depth * Math.max(float, 0.36 * (1 - this.archery))
-    const height =
-      elevation(focus.x, focus.z) + Math.max(support, rise) + (p.y ?? 0) - 0.39 * seated
+    const bed = elevation(focus.x, focus.z) + (p.y ?? 0) - 0.39 * seated
+    const height = bed + Math.max(support, rise)
     a.y += (height - 0.93 * this.towing - a.y) * (1 - Math.exp(-dt * 13))
     let pull = 0
     if (state?.phase === 'waiting' && people.length) {
@@ -488,9 +493,28 @@ export class Follow {
     this.angel = MathUtils.damp(this.angel, angel ? 1 : 0, 4.2, dt)
     const overhead = MathUtils.smoothstep(this.angel, 0, 1)
     const elevationAngle = MathUtils.lerp(this.pitch + view.pitch, 1.055, overhead)
+    const dx = -Math.sin(yaw + arc),
+      dz = Math.cos(yaw + arc)
+    // A drift beside a trunk can sit on another 40 cm of windblown snow.
+    // Sight over the rim of the boot trench before the normal boom sweep.
+    // Ease back down once past the mound, without changing bow aim.
+    let rim = -0.38
+    if (depth > 0.75 && float === snowSupport.boots && p.hp && !p.on && !bow) {
+      const face = bed + Math.max(support, depth * float) + faceCenter
+      let slope = -1
+      for (const d of rimSamples) {
+        const top = snowHeight(focus.x + d * dx, focus.z + d * dz, cover)
+        slope = Math.max(slope, (top + 0.22 - face) / d)
+      }
+      // The camera arm already starts higher than the face.
+      const offset = (a.y + 2.46 - face) / this.reach
+      rim = clamp(Math.atan(slope) - offset, -0.38, 0.74)
+    }
+    this.bankPitch = MathUtils.damp(this.bankPitch, rim, rim > this.bankPitch ? 15 : 6, dt)
     const ordinary =
       Math.max(
         elevationAngle,
+        this.bankPitch,
         0.11 * Math.min(1, layers * 0.4) - 0.38 * Math.max(0, 1 - layers * 0.4),
         -0.38 + 0.562 * battle,
       ) +
@@ -504,8 +528,6 @@ export class Follow {
       Math.max(-0.42, this.pitch),
       this.archery,
     )
-    const dx = -Math.sin(yaw + arc),
-      dz = Math.cos(yaw + arc)
     // Lift with the pullback so the low sun and roofline stay in frame.
     const reach = MathUtils.lerp(
       this.reach + pull - this.harvesting * 1.29 - 2.6 * overhead,

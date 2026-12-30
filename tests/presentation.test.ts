@@ -3,12 +3,13 @@ import test from 'node:test'
 import * as T from 'three'
 import { treeScale } from '../src/tree-wire.ts'
 import { Follow } from '../src/camera.ts'
+import { center as faceCenter } from '../src/faces/geometry.ts'
 import { newElf } from '../src/game/player.ts'
 import { newWorld } from '../src/game/world.ts'
 import type { Bundle, DefenseKind, GearItem } from '../src/game/items.ts'
 import { elevation } from '../src/game/terrain.ts'
 import { cabin, tree, wrap } from '../src/game/yard.ts'
-import { elfSupport } from '../src/game/snowpack.ts'
+import { elfSupport, snowDepth } from '../src/game/snowpack.ts'
 import { snowHeight } from '../src/snow.ts'
 import { PackedSnow } from '../src/packed-snow.ts'
 import { snowWake } from '../src/snow-wake.ts'
@@ -35,6 +36,35 @@ test('All ten hats and the base elf fit when the carrier tilts the view up', () 
         const q = new T.Vector3(root.x, elevation(root.x, root.z) + y, root.z).project(rig.camera)
         assert(q.y < 0.97 && q.y > -0.97, 'outside frame at ' + [w, h, y, pitch, q.y])
       }
+    }
+  }
+})
+
+test('the follow camera sees the elf over windblown banks at the feet of trees', () => {
+  const s = newWorld()
+  Object.assign(s, { phase: 'working', day: 3, lastStormDay: 2, weather: 'sun' })
+  const p = newElf(0)
+  s.players[p.id] = p
+  const rig = new Follow()
+  rig.resize(1280, 720)
+  // Some of the highest drifts sit on top of a pre-existing mound around
+  // a trunk. Check the line to the face against the combined surface.
+  for (const [x, z, yaw] of [
+    [-42.35, 20.6, 0],
+    [48.85, 7.6, Math.PI],
+    [-25.25, -73, Math.PI / 2],
+  ]) {
+    Object.assign(p, { x, z, yaw })
+    rig.reset(p)
+    for (let i = 0; i < 60; i++) rig.update(p, 1 / 60, [p], undefined, s)
+    const eye = rig.camera.position
+    const face = elevation(x, z) + snowDepth(x, z, elfSupport(false)) + faceCenter
+    const span = Math.hypot(eye.x - x, eye.z - z)
+    assert(span > 3)
+    for (let d = 0.82; d < span; d += 0.1) {
+      const t = d / span
+      const bank = snowHeight(x + (eye.x - x) * t, z + (eye.z - z) * t, 1)
+      assert(face + (eye.y - face) * t > bank, 'hidden face at ' + [x, z, d])
     }
   }
 })

@@ -40,7 +40,7 @@ const { cannonView } = await import('../src/cannon-view.ts')
 const { presentView } = await import('../src/present-view.ts')
 const { marker } = await import('../src/goods.ts')
 
-// An open hill with a 1.32 m drift. Both slope and depth change along a shot.
+// An open hill with a face-high drift. Both slope and depth change along a shot.
 const peak = { x: 14.5, z: -50, yaw: 0 }
 const surface = (x: number, z: number) => elevation(x, z) + snowDepth(x, z, 1)
 function near(a: number, b: number, epsilon = 0.00001) {

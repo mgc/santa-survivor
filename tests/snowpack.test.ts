@@ -3,7 +3,16 @@ import test from 'node:test'
 import * as T from 'three'
 import { Trial } from './simulation.ts'
 import { replica } from './replica.ts'
-import { maxDepth, driftSize, snowCover, snowDepth, squall, support } from '../src/game/snowpack.ts'
+import { center as faceCenter } from '../src/faces/geometry.ts'
+import {
+  maxDepth,
+  maxTrailDepth,
+  driftSize,
+  snowCover,
+  snowDepth,
+  squall,
+  support,
+} from '../src/game/snowpack.ts'
 import { tune } from '../src/game/rules.ts'
 import { cabin, patches, tree } from '../src/game/yard.ts'
 import { bridge, deck, pond, routes } from '../src/game/terrain.ts'
@@ -11,10 +20,12 @@ import { speed } from '../src/game/movement.ts'
 import { board, moveSleds } from '../src/game/hauling.ts'
 import { snowLayer } from '../src/snow-layer.ts'
 import { PackedSnow } from '../src/packed-snow.ts'
+import { PathHistory } from '../src/client/path-history.ts'
 import { snowWake } from '../src/snow-wake.ts'
 import type { Sled } from '../src/game/world.ts'
 
 const ridge = { x: 13.5, z: -50.5 }
+const trail = { x: 11, z: -69.5 } // Halfway along the bend above Timber Run
 const close = (a: number, b: number) => assert(Math.abs(a - b) < 1e-6, a + ' should match ' + b)
 
 test('the squall peaks before the pack finishes accumulating, even with a custom clock', () => {
@@ -34,13 +45,41 @@ test('the squall peaks before the pack finishes accumulating, even with a custom
   close(snowCover(s, at(0)), 0)
   assert(squall(s, at(0.44)) > 0.7 && snowCover(s, at(0.44)) < 0.5)
   assert(squall(s, at(0.72)) === 1 && snowCover(s, at(0.72)) < 0.9)
-  close(snowCover(s, at(1)), 1)
+  close(snowCover(s, at(1)) * maxDepth, 1.32)
   s.phase = 'clearing'
   assert.equal(squall(s), 1)
-  assert.equal(snowCover(s), 1)
+  close(snowCover(s) * maxDepth, 1.32)
   s.weather = 'snow'
   assert.equal(snowCover(s), 0)
   assert.equal(squall(s), 0)
+})
+
+test('consecutive storms stay at peak wind and snowfall from the first frame on every seat', () => {
+  for (const days of [5, 12] as const) {
+    const t = new Trial(2, 1000, 'easy', days)
+    const r = replica(t.game)
+    t.next()
+    assert.equal(t.s.weather, 'storm')
+    close(squall(t.s, t.s.started), 0)
+    close(snowCover(t.s, t.s.started), 0)
+    r.sync()
+    t.next()
+    for (const s of [t.s, r.sync(), r.join()]) {
+      assert.equal(s.weather, 'storm')
+      assert.equal(s.lastStormDay, 2)
+      for (const at of [s.started - 1, s.started, s.started + 1000, s.deadline]) {
+        close(squall(s, at), 1)
+        close(snowCover(s, at), 1)
+      }
+    }
+    // One intervening calm day breaks the streak even with full drifts.
+    t.s.weather = 'sun'
+    close(squall(t.s), 0)
+    t.next()
+    t.s.weather = 'storm'
+    close(squall(t.s, t.s.started), 0)
+    close(snowCover(t.s, t.s.started), 1)
+  }
 })
 
 test('a wipeout freezes the storm at the fall for the crew and a fresh reader', () => {
@@ -65,38 +104,59 @@ test('a wipeout freezes the storm at the fall for the crew and a fresh reader', 
   assert.equal(r.sync().stormAtDefeat, undefined)
 })
 
-test('a storm survives dawn on existing and late seats, settles and tops up without a discontinuity', () => {
-  const t = new Trial()
+test('the Day 2 storm buries trails for two full shifts, then settles only at dawn on every seat', () => {
+  const t = new Trial(2, 72566, 'easy', 12)
   const r = replica(t.game)
+  t.next()
   t.s.weather = 'storm'
   r.sync()
-  t.next()
-  for (const s of [t.s, r.sync(), r.join()]) {
-    assert.equal(s.day, 2)
-    assert.equal(s.lastStormDay, 1)
-    close(snowCover(s), 1)
+  close(snowDepth(ridge.x, ridge.z, snowCover(t.s, t.s.deadline)), 1.32)
+  for (const [i, left] of [1, 1, 0.54, 0.24, 0].entries()) {
+    t.next()
+    t.s.weather = i % 2 ? 'snow' : 'sun'
+    for (const s of [t.s, r.sync(), r.join()]) {
+      assert.equal(s.day, i + 3)
+      assert.equal(s.lastStormDay, 2)
+      for (const at of [s.started, (s.started + s.deadline) / 2, s.deadline]) {
+        close(snowDepth(trail.x, trail.z, snowCover(s, at)), 1.32 * left)
+        close(snowDepth(ridge.x, ridge.z, snowCover(s, at)), 1.62 * left)
+      }
+    }
   }
-  t.s.weather = 'sun'
-  for (let i = 3; i <= 6; i++) {
-    const prior = snowCover(t.s)
-    t.s.day = i
-    assert(snowCover(t.s) < prior)
-  }
-  close(snowCover(t.s), 0)
-  t.s.day = 4
-  const left = snowCover(t.s)
-  t.s.weather = 'storm'
-  close(snowCover(t.s, t.s.started), left)
-  close(snowCover(t.s, t.s.deadline), 1)
   delete t.s.lastStormDay
   assert.equal(r.sync().lastStormDay, undefined)
 })
 
-test('the field peaks at three quarters of a standing elf and spares trails and hard surfaces', () => {
+test('a second storm starts at the remaining depth and resets the two mornings of full snow', () => {
+  const t = new Trial(2, 72566, 'easy', 12)
+  const { s } = t
+  s.day = 5
+  s.lastStormDay = 2
+  s.weather = 'storm'
+  close(snowCover(s, s.started), 0.54)
+  close(squall(s, s.started), 0)
+  assert(snowCover(s, s.deadline) > 0.54 && snowCover(s, s.deadline) < 1)
+  t.next()
+  assert.equal(s.lastStormDay, 5)
+  close(snowCover(s), 1)
+  s.weather = 'storm'
+  close(snowCover(s, s.started), 1)
+  close(squall(s, s.started), 1)
+  close(snowCover(s, s.deadline), 1)
+  t.next()
+  assert.equal(s.lastStormDay, 6)
+  for (const left of [1, 1, 0.54]) {
+    s.weather = 'sun'
+    close(snowCover(s), left)
+    t.next()
+  }
+})
+
+test('the tallest crests reach the face above compressed boots and spare work sites and hard surfaces', () => {
   const d = (p: { x: number; z: number }) => snowDepth(p.x, p.z, 1)
-  close(maxDepth, 0.75 * tune.liftHeight)
+  assert(Math.abs(maxDepth * (1 - support.boots) - faceCenter) < 0.005)
   close(d({ x: 28.5, z: -54 }), maxDepth)
-  assert(d(ridge) >= 1.25)
+  close(d(ridge), maxDepth)
   for (const p of [
     pond,
     bridge,
@@ -106,10 +166,40 @@ test('the field peaks at three quarters of a standing elf and spares trails and 
     { x: 73, z: -56 },
   ])
     close(d(p), 0)
-  for (const p of Object.values(routes).flat()) assert(d(p) < 0.162)
   for (const p of patches)
     if (!p.high && ['stick', 'stone', 'cone'].includes(p.item)) close(d(p), 0)
   close(snowDepth(ridge.x, ridge.z, 0.375), d(ridge) * 0.375)
+})
+
+test('banks cross the marked routes at up to the former maximum depth', () => {
+  close(maxTrailDepth, 0.75 * tune.liftHeight)
+  close(snowDepth(trail.x, trail.z, 1), maxTrailDepth)
+  for (const [name, route] of Object.entries(routes)) {
+    let covered = 0,
+      samples = 0,
+      peak = 0
+    for (let i = 1; i < route.length; i++) {
+      const a = route[i - 1],
+        b = route[i]
+      const dx = b.x - a.x,
+        dz = b.z - a.z
+      const length = Math.hypot(dx, dz)
+      for (let at = 0; at < length; at += 0.25)
+        for (const offset of [-0.9, 0, 0.9]) {
+          const x = a.x + (dx * at - dz * offset) / length
+          const z = a.z + (dz * at + dx * offset) / length
+          const d = snowDepth(x, z, 1)
+          peak = Math.max(peak, d)
+          if (d > 0.24) covered++
+          samples++
+        }
+    }
+    assert(peak <= maxTrailDepth + 1e-6, name)
+    // The last few metres of the lane are inside the workshop yard.
+    if (name === 'lane') continue
+    assert(covered > 0.8 * samples, name)
+    close(peak, maxTrailDepth)
+  }
 })
 
 test('the centimetre texture and CPU movement agree between samples, including seams', () => {
@@ -199,6 +289,45 @@ test('a cut holds its floor, catches later snow and clears with the track atlas'
   close(pack.remaining(1, 0.48), left + 0.3)
   pack.clear()
   close(pack.remaining(1, 0.48), 1)
+})
+
+test('a boot stroke clears the shoulders but only opens the next step as the elf takes it', () => {
+  const { s, a } = new Trial(1)
+  Object.assign(s, { phase: 'working', day: 3, lastStormDay: 2, weather: 'sun' })
+  const pack = new PackedSnow()
+  const wake = snowWake(new T.Scene(), new T.Scene(), pack)
+  for (const face of [0, Math.PI / 2, -0.77, Math.PI]) {
+    const paths = new PathHistory()
+    const x = Math.sin(face),
+      z = -Math.cos(face)
+    Object.assign(a, ridge, { face })
+    wake.reset()
+    pack.value = 1
+    const stroke = (d: number) => {
+      a.x += x * d
+      a.z += z * d
+      s.now += 50
+      paths.sample(s)
+      wake.brush.count = 0
+      wake.update(s, [a], s.now, 0.05, paths)
+    }
+    function check() {
+      assert(pack.pressure(a.x, a.z) > 0.86)
+      assert(pack.pressure(a.x + z * 0.5, a.z - x * 0.5) > 0.4)
+      close(pack.pressure(a.x + x * 0.55, a.z + z * 0.55), 0)
+    }
+    stroke(0)
+    check()
+    stroke(0.21)
+    stroke(0.24)
+    // A predicted position can be a few centimetres ahead at the stop.
+    stroke(-0.025)
+    check()
+    wake.reset()
+    pack.value = 1
+    wake.update(s, [], s.now, 1 / 60, paths)
+    check()
+  }
 })
 
 test('a clean atlas reconstructs the whole fallen pose without a spill or a connected seat', () => {

@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { driftSample, driftSize } from './game/snowpack.ts'
 import type { Elf } from './game/player.ts'
+import { bootFront } from './packed-snow.ts'
 
 // RGB holds the potential depth in centimetres and the two *negative*
 // slopes. Vertex fetches also work on Low, where the landscape has fewer
@@ -98,13 +99,22 @@ export const layerShader = `
     vec2 d=uv*144.-vec2(72.,108.)-roll.xy;
     float extra=0.;
     if(dot(d,d)<1.43 && rise>.1){
-      float r=length(d), width=.59+.33*fresh.x*cover;
-      vec2 axis=d/max(.001,r);
-      float ahead=max(0.,dot(axis,roll.zw)+.22*length(roll.zw));
+      float width=.59+.33*fresh.x*cover;
+      float pace=length(roll.zw);
+      vec2 dir=roll.zw/max(.001,pace);
+      // Match the compressed front of the boot cut. Most of the displaced
+      // snow curls around the arms, with a lower lip at the chest.
+      float stretch=width/${bootFront}-1.;
+      vec2 wall=d+dir*max(0.,dot(d,dir))*stretch;
+      float r=length(wall);
+      vec2 axis=wall/max(.001,r);
+      float along=dot(axis,dir);
+      float ahead=pace*max(0.,along+.22)*(1.-.77*smoothstep(.55,1.,along));
       float t=(r/width-.786)*3.26;
       float belt=max(0.,1.-t*t);
       extra=rise*.13*ahead*belt*belt;
-      fresh.yz+=axis*(1.695*ahead*belt*t*fresh.x/width);
+      vec2 slope=axis+dir*max(0.,along)*stretch;
+      fresh.yz+=slope*(1.695*ahead*belt*t*fresh.x/width);
     }
     return rise*(1.+.082*ridge(print))+extra;
   }

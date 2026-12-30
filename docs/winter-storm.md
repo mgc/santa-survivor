@@ -2,30 +2,45 @@
 
 To try the changes locally, run `pnpm preview:winter` and open [the winter preview](http://127.0.0.1:4277/#storm). The preview runs a private shift with a second elf in the Trail scene. The normal game uses the same rendering and movement code on its regular weather calendar.
 
-**WASD** moves the elf. Drag to look around. Use **[** and **]** to change scenes, **R** to restart the current scene and **U** to hide or restore the controls. Drifts, Trail, Snowshoes and Sled show your current speed in metres per second. High shows the close tree detail, blowing powder and wolf coat.
+**WASD** moves the elf. Drag to look around. Use **[** and **]** to change scenes, **R** to replay and **U** to hide or restore the controls. Press **Esc** to free the mouse.
+
+In [Drifts](http://127.0.0.1:4277/#drifts) and [Timber Run](http://127.0.0.1:4277/#timber), select a day from 1 to 12. Toggle the Day 2 and Day 3 storms independently. The preview fixes the weather so you can repeat a run. [Open both storms](http://127.0.0.1:4277/#blizzard) to start Day 3 at full strength, then turn off the Day 2 storm to see the slower buildup.
+
+Toggle **Snowshoes**, **Sled** and **Horse** with the buttons or **Shift+1**, **Shift+2** and **Shift+3**. Selecting both vehicles hitches the sled to the horse. **Boots** or **B** clears the gear. Changing the day, forecast or equipment restores untracked snow at your position. Replay returns to the start with your selections. The readouts show the depth before compression and your current speed.
 
 | Scene | What to try |
 | --- | --- |
 | [Storm](http://127.0.0.1:4277/#storm) | Face the workshop for 35 seconds. The preview accelerates the weather clock, then holds the strongest gusts. |
+| [Timber Run](http://127.0.0.1:4277/#timber) | Stand under the arch. Switch from Day 4 to Day 5 to see how much of the lantern post and your cape comes back into view. |
 | [Drifts](http://127.0.0.1:4277/#drifts) | Hold **W** up the ridge, stop, then look back. Watch the sides of the trench just after the elf passes. Walk back over the same line. |
 | [Trail](http://127.0.0.1:4277/#trail) | Give the green elf six seconds to step aside, then hold **W** to follow. Press **R** and sidestep left with **A** before moving forward to try untouched snow. |
 | [Snowshoes](http://127.0.0.1:4277/#snowshoes) | Repeat the climb. Look for individual basket prints and the higher stance over the crest. |
 | [Sled](http://127.0.0.1:4277/#sled) | Hold **W**, steer around the tree ahead, then look back for the two narrow runner tracks. **G** releases the handles. |
+| [Horse](http://127.0.0.1:4277/#horse) | Ride up the ridge. Press **Space** to spur and **E** to dismount. Add the sled to try towing. |
 | [Forest](http://127.0.0.1:4277/#forest) | Look up through a nearby crown. Watch how the sprigs flutter against the slower snow loads. |
 | [Fen](http://127.0.0.1:4277/#fen) | Walk straight through the clump at the ice edge. Turn to see the last stalks spring back. |
 | [Wolf](http://127.0.0.1:4277/#wolf) | Inspect the coat before moving. Hold the right mouse button to brace, then try the timing just before the bite. Press **Shift** while moving for a directional roll. |
 
 ## Weather and ground
 
-A [shared storm clock](../src/game/snowpack.ts) follows the duration of the actual work shift. Flurries become a full squall at 62% of the day. The wind pushes flakes, loose powder, branches, capes and chimney smoke in the same general direction. Accumulation continues to the bell. When the crew falls early, the defeat view keeps the wind and depth at that moment.
+Both campaigns start clear. The storm chance is 40% on Day 2, 80% on Day 3 and 25% thereafter. Each dawn rolls independently. If it stormed yesterday, another storm starts at full strength. Otherwise flurries become a full squall at 62% of the day. The [shared storm clock](../src/game/snowpack.ts) follows the duration of the actual shift. The wind pushes flakes, loose powder, branches, capes and chimney smoke in the same general direction. Accumulation continues to the bell. When the crew falls early, the defeat view keeps the wind and depth at that moment.
 
-The first four mornings after a storm retain 100%, 85%, 54% and 24% of the new layer. A second storm fills the remaining space. Westerly wind lays down ridges and sheltered pockets behind trunks. The deepest reach 1.32 m, three quarters of the 1.76 m standing height. Marked routes stay shallow. Ice, water, the bridge, cabin and workshop deck remain usable.
+After a storm on bare ground, the tallest banks grow from 1.32 m at the bell to 1.62 m the next morning. Boots compress the bottom of the trench to about 20 cm. That leaves the surrounding bank 1.42 m above the soles, level with the elf’s face. Windblown ridges cross the marked trails, where they reach up to 1.32 m. The yard approaches, gathering spots, ice, water, bridge, cabin and workshop deck stay accessible.
+
+The snow holds for two full days. It first settles at dawn three days after the storm, then recedes each morning. Another storm builds on the remaining snow and restarts the count. The table shows the maximum extra depth after a Day 2 storm with no further storms.
+
+| Morning | Marked trail | Off trail |
+| --- | ---: | ---: |
+| Days 3 and 4 | 1.32 m | 1.62 m |
+| Day 5 | 0.71 m | 0.87 m |
+| Day 6 | 0.32 m | 0.39 m |
+| Day 7 | 0 m | 0 m |
 
 The visual reference was the [continuous trough left by a character wading through deep snow in Red Dead Redemption 2](https://gamingbolt.com/red-dead-redemption-2-tech-analysis-animations-physics-post-processing-effects-weather-systems-and-more). [Rockstar’s GDC terrain analysis](https://media.gdcvault.com/GDC%2B2021/making_horses_gdc2021.pdf#page=43) describes detecting depth for movement. The surface here is an original WebGL implementation. [Paolo Surricchio’s account of deforming snow in God of War Ragnarök](https://80.lv/articles/santa-monica-s-senior-programmer-on-how-god-of-war-ragnar-k-s-snow-system-was-made) informed the use of a firm bed under a deformable layer and extra geometry near contact.
 
 - A 337 × 337 field stores depths in centimetres. Simulation, prediction and rendering interpolate the same four samples. The worker computes only cells it needs. The renderer fills [a texture](../src/snow-layer.ts) alongside the terrain, with slopes for lighting and a bed height for [windblown snow](../src/spindrift.ts).
 - [Swept shapes](../src/snow-wake.ts) join successive poses, even between snapshots. The existing track texture holds prints, raised lips, stains and pressure. Maximum blending prevents repeated footfalls from digging through the bed. Later snow can fill old cuts.
-- In fresh banks, a rolling crest forms ahead of the elf. The walls slide inward in two delayed steps as clumps tumble down the face. The cape picks up powder along the hem. A small [CPU copy of the broad cuts](../src/packed-snow.ts) lets props settle and reduces the spray on a second pass without reading pixels back from the GPU.
+- In fresh banks, a short, elliptical stroke keeps the snow against the elf. The front wall reaches half depth about 25 cm ahead, even as the shoulders of the trench widen in deeper snow. A low crest curves around the arms. The walls slide inward in two delayed steps as clumps tumble down the face. The cape picks up powder along the hem. A small [CPU copy of the broad cuts](../src/packed-snow.ts) lets props settle and reduces the spray on a second pass without reading pixels back from the GPU.
 - [Boot and sled tracks](../src/game/snow-paths.ts) are shared while the crew plays. Each peer sweeps the positions it already receives into a grid with seven cells per metre. This adds no network traffic. A new shift starts fresh, and a late arrival sees only new tracks. A [bounded history](../src/client/path-history.ts) lets the display catch up after time in the cabin or a change of graphics quality. Small details such as spray stay local.
 - A fallen elf leaves a hollow from head to heels. The camera checks the view over the rim, and the hollow forms again when a viewer rejoins. The [gold objective and rescue rings](../src/snow-layer.ts) follow the actual banks and the floors of the cuts. The snow also raises aim points, pellet strikes and the flight path of a diving crow.
 

@@ -6,7 +6,7 @@ import type { TrailStamp } from './game/snow-paths.ts'
 import { dodging } from './game/duel.ts'
 import { snowAngel } from './game/snow-angel.ts'
 import { snowDepth, support } from './game/snowpack.ts'
-import { bodyPrint, type PackedSnow } from './packed-snow.ts'
+import { bodyPrint, bootFront, type PackedSnow } from './packed-snow.ts'
 import { angelPose } from './stride.ts'
 import { elevation } from './game/terrain.ts'
 import { random } from './random.ts'
@@ -28,20 +28,21 @@ function plough(pass: T.Scene) {
       blendSrc: T.OneFactor,
       blendDst: T.OneFactor,
       vertexShader: `
-        varying vec4 shape;
+        varying vec3 shape;
         varying vec4 mark;
         void main(){
           vec2 p=(instanceMatrix*vec4(position,1.)).xy;
           float w=length(instanceMatrix[0].xy), d=length(instanceMatrix[1].xy);
-          shape=vec4(position.xy*vec2(w,d),.5*(d-w),2./w);
+          float span=w-instanceMatrix[2][0];
+          shape=vec3(2.*position.x,2.*position.y*d/span,d/span-1.);
           mark=vec4(p,instanceMatrix[2][2],instanceMatrix[3][2]);
           gl_Position=vec4((p-vec2(0.,-36.))/72.,0.,1.);
         }`,
       fragmentShader: `
-        varying vec4 shape;
+        varying vec3 shape;
         varying vec4 mark;
         void main(){
-          float r=length(vec2(shape.x,max(0.,abs(shape.y)-shape.z)))*shape.w;
+          float r=length(vec2(shape.x,max(0.,abs(shape.y)-shape.z)));
           if(r>1.)discard;
           float lumps=sin(7.9*mark.x+3.1*mark.y)*sin(9.2*mark.y-5.3*mark.x);
           float crumb=sin(17.2*mark.x-10.5*mark.y)*sin(16.7*mark.y+8.4*mark.x);
@@ -276,13 +277,20 @@ export function snowWake(scene: T.Scene, pass: T.Scene, pack: PackedSnow) {
     width: number,
     pressure: number,
     bank: number,
+    bootFacing?: number,
   ) {
-    pack.press(x, z, dx, dz, width * 0.35, pressure)
-    // Unused matrix lanes carry the pressure and the height of the bank.
+    // Shorten both ends of a boot stroke. Even a tiny backwards correction
+    // as prediction comes to rest mustn't dig a full-width hole in front.
+    const yaw = dx || dz ? Math.atan2(dx, -dz) : (bootFacing ?? 0)
+    const span = bootFacing === undefined ? width : 2 * bootFront
+    pack.press(x, z, dx, dz, width * 0.35, pressure, span * 0.35, yaw)
+    // The plane's local Z is zero. Its unused column carries the pressure
+    // and the shortening for the two caps, including on later slides.
     temp.position.set(x - 0.5 * dx, z - 0.5 * dz, bank)
-    temp.scale.set(width, Math.hypot(dx, dz) + width, pressure)
-    temp.rotation.z = Math.atan2(dx, -dz)
+    temp.scale.set(width, Math.hypot(dx, dz) + span, pressure)
+    temp.rotation.z = yaw
     temp.updateMatrix()
+    temp.matrix.elements[8] = width - span
     brush.setMatrixAt(brush.count++, temp.matrix)
   }
   // Stamp the exact route as well as the animated stroke. This fills in
@@ -292,7 +300,19 @@ export function snowWake(scene: T.Scene, pass: T.Scene, pack: PackedSnow) {
     // The sled lightly flattens the strip between the two deeper runner grooves.
     const width = sled ? 1.85 : 1.17 + 0.664 * depth
     const cut = sled ? 0.075 : 1 - support.boots
-    stamp(x, z, dx, dz, width, cover * cut, Math.min(1, depth * 2.7) * Math.sqrt(cut))
+    // A stationary snowfall update has no heading. Repress only the
+    // ground underfoot, without opening a new direction in the bank.
+    const span = sled || dx || dz ? width : 2 * bootFront
+    stamp(
+      x,
+      z,
+      dx,
+      dz,
+      span,
+      cover * cut,
+      Math.min(1, depth * 2.7) * Math.sqrt(cut),
+      sled ? undefined : 0,
+    )
   }
   function sweep(
     id: string,
@@ -302,6 +322,7 @@ export function snowWake(scene: T.Scene, pass: T.Scene, pack: PackedSnow) {
     now: number,
     jump = 0,
     prone?: Prone,
+    boots?: number,
   ) {
     // Never interpolate across teleports, respawns or a newly mounted seat.
     const before = last.get(id)
@@ -339,7 +360,7 @@ export function snowWake(scene: T.Scene, pass: T.Scene, pack: PackedSnow) {
     if (d > 0.001 && depth > 0.12) {
       // Probe the snow in front of the cut. Already packed snow sends
       // only a few crystals up when we walk back down the same trench.
-      const probe = (width * 0.41) / d
+      const probe = (boots === undefined ? width * 0.41 : bootFront) / d
       const pressed = pack.pressure(p.x + dx * probe, p.z + dz * probe)
       const fresh = Math.max(0.028, 1 - pressed / pressure)
       loose = fresh * depth * cut > 0.46 && (current.stride % 0.17) + d >= 0.17
@@ -382,7 +403,7 @@ export function snowWake(scene: T.Scene, pass: T.Scene, pack: PackedSnow) {
       stamp(x, z, dx, dz, width, pressure, bank)
     } else {
       if (floor === support.boots) width *= 1 + 0.056 * Math.sin(current.stride * 8.16)
-      stamp(p.x, p.z, dx, dz, width, pressure, bank)
+      stamp(p.x, p.z, dx, dz, width, pressure, bank, boots)
     }
     if (loose) {
       const wall = settling[queued++ % settling.length]
@@ -429,7 +450,17 @@ export function snowWake(scene: T.Scene, pass: T.Scene, pack: PackedSnow) {
             wings: a ? Math.floor(angelPose(now - a.at).pressed * 12) / 12 : 0,
           }
         }
-        sweep('elf' + p.i, p, wide ? width + 0.52 : p.pushing ? 1.14 : width, floor, now, p.y, prone)
+        const boots = !wide && floor === support.boots ? p.face : undefined
+        sweep(
+          'elf' + p.i,
+          p,
+          wide ? width + 0.52 : p.pushing ? 1.14 : width,
+          floor,
+          now,
+          p.y,
+          prone,
+          boots,
+        )
       }
       for (const e of s.enemies) {
         if (!e.hp) continue

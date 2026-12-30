@@ -336,11 +336,23 @@ export function forestModels(m: Models) {
     for (let i = 0; i < surface.length; i++)
       crest = Math.max(crest, surface[i] - centre - (i / 4 - 0.5) * rise)
     local.copy(moving.quaternion).invert()
-    const lift = centre - 0.5 * rise + 0.62 * Math.min(crest, deepest) - root.y
-    stem.position.add(adjust.set(0, lift * weight, 0).applyQuaternion(local))
     const pitch = Math.asin(T.MathUtils.clamp(rise / length, -0.62, 0.62))
     adjust.set(-direction.z, 0, direction.x).normalize().applyQuaternion(local)
     stem.rotateOnWorldAxis(adjust, (pitch - Math.asin(direction.y)) * weight)
+    // Tilting a long log on a steep bank shifts its midpoint sideways.
+    // Check contact there after the tilt so the fitted line cannot bury
+    // the entire stem in a crest or leave it hanging above a hollow.
+    direction
+      .set(0, length / 2, 0)
+      .applyQuaternion(stem.quaternion)
+      .applyQuaternion(moving.quaternion)
+    const x = root.x + direction.x,
+      z = root.z + direction.z
+    const bed = elevation(x, z) + snowDepth(x, z, m.powder.remaining(x, z)) - direction.y
+    const radius = boleRadius(rings / 2) * radial
+    const fit = centre - 0.5 * rise + 0.62 * Math.min(crest, deepest)
+    const lift = T.MathUtils.clamp(fit, bed - 0.65 * radius, bed + 0.75 * radius) - root.y
+    stem.position.add(adjust.set(0, lift * weight, 0).applyQuaternion(local))
   }
   const bole = m.geometry('TimberBole')
   const base = section(m.geometry('TimberNotch'), -Infinity, cutHeight + 0.952)

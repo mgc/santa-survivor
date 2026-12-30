@@ -238,6 +238,31 @@ test('new snowfall buries a path until the crew cuts through again', () => {
   assert(left() < 0.24)
 })
 
+test('a crew can break a fast path through Timber Run each morning as the banks settle', () => {
+  const t = new Trial(2, 72566, 'easy', 12)
+  const { a, b, game, s } = t
+  const spot = { x: 12, z: -77 }
+  Object.assign(s, { weather: 'sun', lastStormDay: 2 })
+  const fresh = []
+  for (s.day = 3; s.day <= 7; s.day++) {
+    s.round++
+    Object.assign(a, spot)
+    Object.assign(b, spot)
+    game.paths.sample(s)
+    const pace = () => speed(b, s, s.now, game.paths.ahead(b, north))
+    assert.equal(game.paths.ahead(b, north), 0)
+    fresh.push(pace())
+    s.now += tick
+    a.z -= 1
+    game.paths.sample(s)
+    assert.equal(pace(), tune.speed)
+  }
+  assert.equal(fresh[0], fresh[1])
+  assert(fresh[0] < 0.4 * tune.speed)
+  assert(fresh[1] < fresh[2] && fresh[2] < fresh[3] && fresh[3] < fresh[4])
+  assert.equal(fresh[4], tune.speed)
+})
+
 test('a display can catch up in small batches and replay the same route after a reset', () => {
   const { s, a } = drift()
   const history = new PathHistory()
