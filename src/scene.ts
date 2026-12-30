@@ -161,6 +161,7 @@ export async function build(
       const { root: sample, ribbon } = avatars[0]
       const visible = sample.visible
       const sweeping = ribbon.visible
+      let coat: T.Mesh | undefined
       try {
         // Low skips the full compile. Draw one elf with the blade trail
         // to keep the first block and the first stride free of shader links.
@@ -169,11 +170,22 @@ export async function build(
           low.prepare()
           return
         }
+        // The pooled wolf is hidden, so linking alone leaves the first
+        // upload and pipeline creation until a pack gets close. Borrow
+        // the shared buffers for this pixel without posing the live rig.
+        const fur = scene.getObjectByName('WolfFur')
+        if (fur instanceof T.Mesh) {
+          coat = new T.Mesh(fur.geometry, fur.material)
+          coat.frustumCulled = false
+          coat.receiveShadow = true
+          scene.add(coat)
+        }
         powderFX.prepare(camera)
         assaultFX.prepare(camera)
         outlines[0](true)
         drawPixel(renderer, scene, camera)
       } finally {
+        coat?.removeFromParent()
         outlines[0](false)
         sample.visible = visible
         ribbon.visible = sweeping

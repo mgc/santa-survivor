@@ -1426,10 +1426,10 @@ async function prepareYard(models: ReturnType<typeof loadModels>) {
   art.prepare(camera)
   if (!graphics.low) renderer.render(scene, camera)
   progress.value = 92
-  if (preview) {
-    if (!graphics.low) await finishWarmup(renderer)
-    art.reset(true)
-  }
+  // Practice skips the lobby. Its first wolf and yard buffers can
+  // otherwise wait synchronously behind the same queue on the first input.
+  if (!graphics.low) await finishWarmup(renderer)
+  if (preview) art.reset(true)
   yardReady = true
 }
 boot().catch((error) => {
