@@ -748,9 +748,7 @@ export class Expedition {
   *deliver(toy: Toy, parcelsLeft = 1): Script {
     const s = this.s,
       b = this.t.b
-    // Use bows to fund upgrades. After the last vote, prioritize getting
-    // every order under the tree, including any debt from earlier shifts.
-    const earnBonus = s.day < s.days && s.owned.includes('ribbon')
+    const earnBonus = s.owned.includes('ribbon')
     if (!toy.wrap && s.fold?.toy !== toy) {
       yield* this.station('b', wrap)
       // Make a double-bonus parcel while the mill waits for supplies.
@@ -771,7 +769,10 @@ export class Expedition {
     // Allow the planner's walk and handling time plus each remaining
     // fold. Skip the optional detour when the order is close to the bell.
     const circuit = 7800 + foldTime(s.owned.includes('bag') ? 'bag' : 'basic')
-    const timeForBow = s.deadline - s.now > (parcelsLeft - 1) * circuit + 3200 + tune.tieBow
+    // Leave a safety margin on the last day when there is no tomorrow
+    // to make up for a dropped gift or a late pickup.
+    const reserve = s.day === s.days ? 15_000 : 0
+    const timeForBow = s.deadline - s.now > (parcelsLeft - 1) * circuit + 3200 + tune.tieBow + reserve
     if (earnBonus && timeForBow && !hasBow(toy) && !s.tying) yield* this.useMat(bowMat)
     if (s.tying?.toy === toy) {
       while (!toy.bow || !b.hp) yield

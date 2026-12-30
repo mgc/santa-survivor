@@ -33,11 +33,10 @@ export class Farming extends Expedition {
     const { s, t } = this
     const mixed = method === 'mixed'
     const wish: Design[] = []
-    if (mixed) wish.push('pickaxe', 'mechanical', 'electronic')
+    if (mixed) wish.push('pickaxe', 'mechanical', 'electronic', 'ribbon')
     // Budget for quick bags when tying bows. The ribbon strategy can
     // also use Fancy paper to earn a second point while the mill is idle.
-    if (mixed || method === 'ribbon') wish.push('ribbon', 'bag')
-    if (method === 'ribbon') wish.push('fancy')
+    if (method === 'ribbon') wish.push('ribbon', 'bag', 'fancy')
     wish.push('walk', 'shoes', 'swiftMill', 'bigChute')
     // Keep designated simple builds on wood and their chosen paper until
     // the last vote, then try to buy every remaining affordable design.
