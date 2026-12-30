@@ -28,17 +28,45 @@ def coat(shadow, light):
     return lambda t, a: shade(mix(shadow, light, t), .96 + .04*cos(5*a+2*t) + .03*sin(11*a-5*t))
 
 
-def lock(g, points, base=straw, bright=flax, ref=(1, 0, 0)):
+class Horse(Clay):
+    def __init__(self):
+        super().__init__()
+        self.hair = {}
+
+    def skin(self, start=0):
+        self.hair.update(dict.fromkeys(range(start, len(self.v)), 1))
+
+
+def lock(g, points, base=straw, bright=flax, tail=False):
     # Broad tapering ribbons, broken up by grooves and pale streaks.
     def hair(t, a):
         col = mix(base, bright, .27 + .52*sin(pi*t*.87))
+        if tail:
+            strand = a + .13*sin(6*t+a)
+            return shade(col, .92 + .13*cos(8*strand) + .08*sin(17*strand + t))
         return shade(col, .95 + .19*cos(a*3 + 1.8*t) + .075*sin(a*5-3*t))
-    g.tube(points, 0, hair, 10, ref=ref, curve=3, tip=True,
-           profile=lambda t, a: 1 + .086*sin(3*a+2*t))
+    start = len(g.v)
+    sides = 56 if tail else 10
+    g.tube(points, 0, hair, sides, ref=(1, 0, 0), curve=3, tip=True,
+           profile=lambda t, a: 1 + .038*cos(8*a+sin(6*t+a)) if tail else 1 + .086*sin(3*a+2*t))
+    # All vertices around each section move together. The last
+    # section is a single point. Keep zero for tack and one for skin.
+    rings = (len(g.v) - start - 1) // sides
+    for i in range(start, len(g.v)):
+        g.hair[i] = 2 + round(60 * ((i - start) // sides) / rings)
 
 
 def build(g, name):
     obj = g.build('Horse' + name)
+    if g.hair:
+        # One six-bit root-to-tip coordinate and two bits for the comb.
+        # art/pack.mjs stores this byte in the spare lane of _surface.
+        section = {'Neck': 0, 'Head': 1, 'Tail': 2, 'Sock': 3}.get(name, 0)
+        weights = np.zeros(len(g.v), dtype=np.float32)
+        for i, w in g.hair.items():
+            weights[i] = (w + (section * 64 if w > 1 else 0)) / 255
+        attr = obj.data.attributes.new(name='_hair', type='FLOAT', domain='POINT')
+        attr.data.foreach_set('value', weights)
     bake(obj, [], samples=20)
 
 
@@ -62,7 +90,7 @@ def surface(z, a, lift=0):
     return ((w + lift)*sin(a), y + (h + lift)*cos(a), z)
 
 
-g = Clay()
+g = Horse()
 prev = None
 for z, y, w, h in sections:
     ring = []
@@ -76,6 +104,7 @@ for z, y, w, h in sections:
         g.face(ring, False)
     prev = ring
 g.face(prev[::-1], False)
+g.skin()
 
 # Quilted spruce wool, ochre selvedge, a hand-sewn winter fir on each flank.
 def pad(u, v, lift=.044):
@@ -136,11 +165,12 @@ for side in [-1, 1]:
 build(g, 'Body')
 
 # Base of the neck at (0,1.49,-.68). The poll rises .94 and reaches .68 forward.
-g = Clay()
+g = Horse()
 g.tube([(0, -.303, .003, .29, .28), (0, -.066, -.067, .382, .431),
         (0, .19, -.174, .355, .382), (0, .433, -.278, .303, .346),
         (0, .728, -.4, .262, .29), (0, .907, -.553, .25, .248),
         (0, .962, -.715, .197, .205)], 0, coat(russet, copper), 22, curve=3)
+g.skin()
 for side in [-1, 1]:
     g.tube([(side*.343, .25, -.083), (side*.396, .119, -.305),
             (side*.308, -.008, -.484), (side*.163, -.089, -.54),
@@ -174,7 +204,7 @@ for j in range(5):
              (.088, .991-.637*t, -.127+.477*t, 0, 0)])
 build(g, 'Neck')
 
-g = Clay()
+g = Horse()
 g.torus((0, -.053, 0), .072, .018, brass, 12, 6, rot(pi/2))
 g.tube([(0, -.097, 0, .037), (0, -.121, 0, .079), (0, -.177, 0, .11),
         (0, -.265, 0, .119), (0, -.298, 0, .153), (0, -.319, 0, .148)],
@@ -185,12 +215,13 @@ g.ball((0, -.338, 0), .042, brass, 10, 6)
 build(g, 'Bell')
 
 # Follow the actual face surface from under the fringe down to the lip.
-g = Clay()
+g = Horse()
 g.tube([(0, .071, .146, .149, .146), (0, .043, .012, .24, .253),
         (0, -.016, -.122, .258, .292), (0, -.09, -.242, .237, .239),
         (0, -.202, -.362, .19, .191), (0, -.325, -.495, .164, .161),
         (0, -.416, -.596, .177, .15), (0, -.494, -.675, .141, .119)],
        0, lambda t, a: shade(mix('b84723', '742821', t), 1-.21*sin(a)), 24, curve=3)
+g.skin()
 g.ball((0, -.485, -.638), (.201, .184, .202), coat('49303a', '754137'), 20, 12)
 g.ball((0, -.575, -.592), (.161, .112, .17), '563336', 15, 9)
 face = BVHTree.FromPolygons(g.v, g.f)
@@ -205,10 +236,14 @@ def blaze(t, u):
     return ((p.x, p.z, -p.y), shade('fff2d3', 1-.125*u*u))
 
 
+first = len(g.v)
 g.grid([[blaze(i/30, u/4) for u in range(-4,5)] for i in range(31)])
+g.skin(first)
 for d in [-1, 1]:
+    first = len(g.v)
     g.ball((d*.096, -.103, -.042), (.16, .207, .239),
            coat(russet, chestnut), 14, 9, rot(-.24, 'X'))
+    g.skin(first)
     # Warm brown iris, dark lid, ivory glint and a raised brow.
     def eye(x,y,z,shape,color):
         g.ball((d*x,y,z), shape, color, 14, 9, rot(.49*d) @ rot(-.19,'X'))
@@ -254,36 +289,35 @@ lock(g, [(.1,.227,-.076,.108,.094),(.044,.353,-.221,.102,.067),
          (-.047,.062,-.458,0,0)])
 build(g,'Head')
 
-g = Clay()
+g = Horse()
 g.tube([(0,0,0,.086,.061),(.048,.138,-.017,.092,.07),
         (.079,.237,-.058,.062,.046),(.078,.309,-.091,0,0)],
        0, coat(chestnut, '71301f'), 11, curve=3, tip=True)
+g.skin()
 g.tube([(.04,.06,-.061,.023,.014),(.049,.149,-.086,.049,.017),
         (.071,.214,-.113,.029,.016),(.076,.274,-.117,0,0)],
        0, '572725', 8, curve=2, tip=True)
 build(g, 'Ear')
 
-g = Clay()
-# Flowing tail. Offset each layer around a common high root.
-for j in range(13):
-    a = j*tau/13
-    x, z = sin(a), cos(a)
-    length = .984+.323*(j%4)/3+.154*max(-z,0)
-    wave = sin(3.1*a)
-    lock(g, [(x*.06, .014, -.037+z*.055, .098, .112),
-             (x*.121, -.063, .141+z*.104, .109, .116),
-             (x*.177, -.22, .323+z*.167, .134, .152),
-             (x*.192-.046, -.452*length, .391+.221*z+.053*wave, .125, .14),
-             (x*.227-.117, -.702*length, .63+.255*z+.074*wave, .124, .118),
-             (x*.227-.06, -.891*length, .741+.216*z+.106*wave, .071, .076),
-             (x*.246+.036, -length, .736+.19*z+.229*wave, 0,0)],
-         'aa5223' if j%3 else straw, 'ffe3a9' if j%2 else 'f5b967')
+g = Horse()
+# A single taper from the dock to a loose, side-swept tip. Cut shallow
+# channels along it so the glints follow the same arc even at a gallop.
+lock(g, [(0, .012, -.079, .105, .113),
+         (0, .012, .092, .141, .133),
+         (.019, -.083, .248, .178, .159),
+         (.041, -.273, .38, .223, .18),
+         (-.009, -.533, .434, .242, .186),
+         (-.073, -.842, .554, .252, .165),
+         (-.088, -1.072, .663, .224, .146),
+         (-.024, -1.229, .724, .17, .113),
+         (.068, -1.324, .721, .091, .064),
+         (.151, -1.386, .661, 0, 0)], 'aa5223', 'ffe3a9', tail=True)
 build(g,'Tail')
 
 # Each upper leg has a full shoulder or thigh and tapers to a knee or
 # hock. Hind hocks face backward, with the stifle set well forward.
 for hind in [False, True]:
-    g = Clay()
+    g = Horse()
     if hind:
         points = [(0,.307,0,.084,.139),(0,.171,.008,.198,.298),
                   (0,-.041,.031,.237,.382),(0,-.261,-.004,.227,.326),
@@ -296,13 +330,15 @@ for hind in [False, True]:
                   (0,-.765,0,.083,.094)]
     g.tube(points, 0, coat(copper, russet), 15, curve=3)
     g.ball((0,-.745,.021 if hind else -.016), (.101,.112,.118), russet, 11, 7)
+    g.skin()
     build(g, 'Haunch' if hind else 'Shoulder')
 
-g = Clay()
+g = Horse()
 g.tube([(0,.038,0,.087),(0,-.094,0,.088),(0,-.206,.006,.077),
         (0,-.34,.016,.082),(0,-.452,.022,.115)], 0, coat(russet, 'a34523'), 12, curve=2)
 g.tube([(0,-.175,.004,.083),(0,-.283,.019,.099),
         (0,-.411,.028,.127),(0,-.496,.01,.136)], 0, coat(milk, 'edc594'), 14, curve=2)
+g.skin()
 for j in range(11):
     a = j*tau/11
     x, z = cos(a), sin(a)
@@ -313,7 +349,7 @@ for j in range(11):
          'd39863', 'fff2d9')
 build(g,'Sock')
 
-g = Clay()
+g = Horse()
 g.tube([(0,.103,.025,.09,.093),(0,.022,.011,.126,.123),
         (0,-.115,-.047,.139,.176),(0,-.141,-.045,.133,.167)],
        0, coat('5a3940','231d2b'), 15)

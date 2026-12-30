@@ -7,6 +7,7 @@ import { live, type World } from './game/world.ts'
 import { contact, glow, mix, type Models, type Model } from './models.ts'
 import { snowHeight } from './snow.ts'
 import { snowDepth, support } from './game/snowpack.ts'
+import { horseHair } from './horse-hair.ts'
 import { traces } from './traces.ts'
 
 const V = T.Vector3
@@ -114,7 +115,7 @@ export function horseView(
   root.visible = false
   const body = new T.Group()
   root.add(body)
-  models.make('HorseBody', body)
+  const torso = models.make('HorseBody', body)
   const neck = models.make('HorseNeck', body, 0, 1.49, -0.68)
   const head = models.make('HorseHead', neck, 0, 0.94, -0.68)
   const bell = models.make('HorseBell', neck, 0, -0.113, -0.556)
@@ -134,6 +135,14 @@ export function horseView(
       phase: 0,
     })),
   )
+  const hair = horseHair(models, root, [
+    torso,
+    neck,
+    head,
+    tail,
+    ...ears,
+    ...legs.flatMap((l) => [l.upper, l.lower]),
+  ])
   const tack = reins(body, head)
   const harness = traces(body, models)
   const love = hearts(root)
@@ -211,6 +220,7 @@ export function horseView(
       tail.rotation.x = -0.22 * moving - 0.273 * galloping - 0.052 * Math.sin(3.4 * t)
       tail.rotation.z = 0.193 * Math.sin(3.36 * t) + 0.088 * Math.cos(cycle) * moving
       tail.rotation.y = 0.13 * Math.sin(1.67 * t)
+      hair(dt, fresh, gait, graze, cycle, m.turnRate, camera)
       love(age, camera)
       if (h.offering && age >= 0 && age < 510) {
         // The berry has already left inventory. Show the brief trip to
