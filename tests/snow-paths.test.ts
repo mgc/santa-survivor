@@ -210,9 +210,12 @@ test('a sled helps followers, boots deepen its track and snowshoes never stack w
   paths.sample(s)
   assert.equal(pace(), tune.speed)
   s.owned.push('walk', 'shoes')
+  assert(pace() > speed(s.players.b, s))
+  s.players.b.footwear = { kind: 'shoes', id: ++s.serial }
   assert.equal(pace(), speed(s.players.b, s))
   paths.sample(s)
-  assert.equal(paths.ahead(pocket, north), 0)
+  // An equipped elf never erases the packed trail for teammates in boots.
+  assert(paths.ahead(pocket, north) > 0)
 })
 
 test('new snowfall buries a path until the crew cuts through again', () => {

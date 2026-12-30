@@ -13,7 +13,10 @@ export function winterRoutes(route) {
     s.enemies = []
     Object.assign(s.players.me, poses[0])
     if (s.sleds.length) Object.assign(s.sleds[0], poses[0])
-    if (mode === 'shoes') s.owned.push('walk', 'shoes')
+    if (mode === 'shoes') {
+      s.owned.push('walk', 'shoes')
+      s.players.me.footwear = { kind: 'shoes', id: ++s.serial }
+    }
     if (mode === 'storm') {
       s.weather = 'storm'
       s.started = s.now - 214500

@@ -433,8 +433,8 @@ export function snowWake(scene: T.Scene, pass: T.Scene, pack: PackedSnow) {
         return
       }
       cover = next
-      const shoes = s.owned.includes('shoes')
       for (const p of people) {
+        const shoes = !!p.footwear
         if (!p.connected && s.phase !== 'defeat') continue
         if (p.horse || p.on || (p.sled && !p.pushing)) continue
         const roll = dodging(p, now)

@@ -17,6 +17,7 @@ const total = (counts: Record<string, number>) => Object.values(counts).reduce((
 function* work(e: Expedition) {
   const { s, a } = e.t
   if (s.day > 1) yield* e.tool('a', 'axe')
+  yield* e.snowshoes()
   const jobs = unmade(s)
   assert.equal(jobs.bird, 0)
   if (jobs.robot || jobs.console || jobs.walkieTalkie) yield* e.tool('a', 'pickaxe')

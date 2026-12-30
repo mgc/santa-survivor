@@ -62,7 +62,7 @@ test('the full marked circuit works both ways, both shortcuts connect, and the s
   for (let x = -23; x < 23; x += 0.11) assert(!free({ x, z: 26.8 }, tune.radius, t.s))
 })
 
-test('powered movement perks apply only after commitment, terrain and bulky loads affect travel', () => {
+test('Walk faster applies at dawn, but only the elf who picks up a crafted pair gets snow speed', () => {
   const t = new Trial(),
     { s, a } = t
   const base = speed(a, s)
@@ -74,6 +74,28 @@ test('powered movement perks apply only after commitment, terrain and bulky load
   assert.equal(speed(a, s), base)
   t.unanimous()
   assert.equal(base, 5.6)
+  const start = { x: a.x, z: a.z }
+  assert.equal(speed(a, s), base * 1.2)
+  assert.equal(speed(t.b, s), base * 1.2)
+  t.by('a', bench)
+  s.stock.stick = 2
+  assert.equal(t.send('a', 'craft', { choice: 'shoes' }), 'Need 1 stick')
+  assert.equal(s.stock.stick, 2)
+  s.stock.stick++
+  t.ok('a', 'craft', { choice: 'shoes' })
+  assert.equal(s.stock.stick, 0)
+  assert.equal(a.footwear, null)
+  assert.equal(a.hand, null)
+  const pair = s.dropped.find((d) => d.item.kind === 'shoes')!
+  assert.deepEqual(pair.from, bench)
+  assert.notEqual(target(a, s)?.drop, pair)
+  t.advance(flightTime(pair))
+  assert.equal(target(a, s)?.drop, pair)
+  t.ok('a', 'e')
+  assert.deepEqual(a.footwear, pair.item)
+  assert(!s.dropped.includes(pair))
+  t.by('a', start, 0, 0)
+  assert.equal(speed(t.b, s), base * 1.2)
   assert(Math.abs(speed(a, s) - base * 1.5) < 0.01)
   t.by('a', bench)
   assert(Math.abs(speed(a, s) - base * 1.2) < 0.01)

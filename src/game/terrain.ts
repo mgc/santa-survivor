@@ -183,6 +183,17 @@ export function surfaceHeight(x: number, z: number, h: number) {
 export function elevation(x: number, z: number) {
   return surfaceHeight(x, z, groundElevation(x, z))
 }
+
+// Sample the firm bed one metre fore and aft along the direction of travel.
+// A cross-slope traverse gets no boost from the bank to either side.
+export function downhill(p: Vec, dir: Vec, gliding: boolean) {
+  const back = elevation(p.x - dir.x, p.z - dir.z)
+  const front = elevation(p.x + dir.x, p.z + dir.z)
+  const slope = (back - front) / 2
+  const slide = gliding && slope > 0.005 ? 1 : smooth(0.005, 0.025, slope)
+  return { slope, slide }
+}
+
 export function groundElevation(x: number, z: number) {
   if (indoors({ x, z })) return 0
   const edge = Math.max(Math.abs(x) - 21, -z - 12, z - 22)

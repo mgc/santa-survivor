@@ -11,7 +11,7 @@ import { elevation, onDeck } from './game/terrain.ts'
 import { elfSupport, snowCover, snowDepth, support as snowSupport } from './game/snowpack.ts'
 import { snowHeight } from './snow.ts'
 import { center as faceCenter } from './faces/geometry.ts'
-import { isAnimalDrop, isPlaceable, isToy } from './game/items.ts'
+import { isPriorityDrop, isPlaceable, isToy } from './game/items.ts'
 import { spawnYaw, type Elf } from './game/player.ts'
 import { angelLinger, snowAngel } from './game/snow-angel.ts'
 import { LobbyFrame } from './lobby.ts'
@@ -188,7 +188,7 @@ export class Follow {
       state && p.id && freezing(state, p.id) ? 1 : p.slip && state ? slipPose(p, state.now).down : 0
     const cover = state ? snowCover(state) : 0
     const depth = snowDepth(focus.x, focus.z, cover)
-    const float = depth ? elfSupport(!!state?.owned.includes('shoes'), !!p.sled, !!p.horse) : 0
+    const float = depth ? elfSupport(!!p.footwear, !!p.sled, !!p.horse) : 0
     // Look over the lip even when an elf is face deep. Leave the aiming
     // camera at shoulder height, and don't raise the world obstacles.
     const rise = depth * Math.max(float, 0.36 * (1 - this.archery))
@@ -424,7 +424,7 @@ export class Follow {
         for (const d of state.dropped)
           if (
             Math.hypot(d.x - p.x, d.z - p.z) < 3.25 &&
-            isAnimalDrop(d.item) &&
+            isPriorityDrop(d.item) &&
             clear(p, d, undefined, state)
           )
             shoulder(d, 1.95, 3.25)

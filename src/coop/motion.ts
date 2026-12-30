@@ -113,6 +113,7 @@ export type Motion = {
   tick: number
   time?: number
   pose?: ReturnType<typeof pose>
+  skiGlide?: true
   pull?: { present?: number; saw?: number; revision: number; x: number; z: number; sent?: number }
   load?: { revision: number; motion: LoadMotion }
   presents?: { id: number; revision: number; motion: LoadMotion }[]
@@ -232,7 +233,11 @@ export class MotionStream {
     }
     const m: Partial<Motion> = {}
     const me = pose(p, s, p.sled ? s.sleds.find((v) => driver(v) === id) : undefined)
-    if (changed('me', me)) m.pose = me
+    if (changed('me', me)) {
+      m.pose = me
+      // Keep the fixed pose1 wire layout and ordinary walking packets unchanged.
+      if (p.skiGlide) m.skiGlide = true
+    }
     const h = s.horse
     if (h && game.coordinator) {
       const sled = hitchedSled(s)
@@ -405,6 +410,7 @@ export class MotionStream {
       // An ordinary walking pose also clears the last slip on this peer.
       const walking = p.hp && !p.on && !p.sled && !p.horse && !trapped(p, s.now)
       p.slip = walking && slip ? slip : null
+      p.skiGlide = !!walking && !!m.skiGlide
       if (support === undefined) p.iceSteps = walking && iceSteps ? iceSteps : 0
       // If boarding is still in flight, keep only that player's latest
       // transform and never carry it past the next full pose refresh.

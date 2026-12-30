@@ -188,9 +188,16 @@ function resetPad() {
   padMove = { x: 0, y: 0 }
   padUse = false
 }
-// Releasing W can let a moving sled run downhill. Braking, losing
-// focus and changing seats all cancel that intent.
+// Releasing forward keeps steering active on skis or a gliding sled.
 let coast = false
+function canCoast(s: World, p: Elf, continuing = false) {
+  if (p.sled) return s.sleds.some((v) => driver(v) === p.id && (!continuing || v.gliding))
+  return (
+    p.footwear?.kind === 'skis' &&
+    !!p.hp && !p.horse && !p.on && !p.slip &&
+    Math.hypot(p.vx, p.vz) > tune.skiGlideMin
+  )
+}
 let drag = false,
   moved = 0,
   dragStarted = 0,
@@ -788,7 +795,7 @@ addEventListener('keyup', (e) => {
   }
   if (keys.delete(code) && /^Key[WASDE]$/.test(code)) {
     if (code === 'KeyW')
-      coast = !down('S') && !!state?.sleds.some((v) => driver(v) === prediction.local.id)
+      coast = !down('S') && !!state && canCoast(state, prediction.local)
     send()
   }
 })
@@ -1006,7 +1013,7 @@ function playWithPad(s: World, pad: PadFrame, dt: number) {
   if (pad.released.includes('LT')) stopFreeLook('pad')
   if (pad.pressed.includes('LT') && !drawingWith) startFreeLook('pad')
   if (pad.move.y || down('W') || down('S')) coast = false
-  else if (padMove.y < 0) coast = s.sleds.some((v) => driver(v) === prediction.local.id)
+  else if (padMove.y < 0) coast = canCoast(s, prediction.local)
   padMove = pad.move
   if (pad.look.x || pad.look.y) look(pad.look.x * 3.6 * dt, pad.look.y * 2.2 * dt)
   if (pad.released.includes('X') && padUse) {
@@ -1048,7 +1055,7 @@ function snapshot(s: World) {
   if (!preview) check?.packet(received, s.now)
   const prev = state
   if (s.phase !== prev?.phase) rate.reset()
-  if (coast && !s.sleds.some((v) => v.gliding && driver(v) === me.id)) coast = false
+  if (coast && !canCoast(s, me, true)) coast = false
   state = s
   tuner.update(s)
   if (lookingWith && (!live(s) || s.round !== round || freeLookTarget(me) !== lookingWith.target))
@@ -1146,7 +1153,7 @@ function frame(time: number) {
   // Sample mouse steering once per display frame while turning. The
   // local worker still applies only the newest input on each physics tick.
   const steering =
-    (prediction.local.sled || prediction.local.horse === 'front') && follow.yaw !== sentYaw
+    (coast || prediction.local.sled || prediction.local.horse === 'front') && follow.yaw !== sentYaw
   if (inControl(s) && (steering || time - sent >= 1000 / tune.hz - 1)) send()
   if (time < fadeUntil) return
   // Keep the /check/ resolution passes fixed. During a shift High has no

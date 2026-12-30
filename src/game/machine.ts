@@ -1,7 +1,7 @@
 import { presentSpots, spawnPresent } from './big-present.ts'
 import { carried, loadInWay, newSaw, sawSlots, station, type Mount } from './cannon-body.ts'
 import { atCounter, kitchen } from './interior.ts'
-import { dropHat } from './headwear.ts'
+import { dropWearable } from './wearables.ts'
 import {
   ingredientIds,
   emptyStock,
@@ -9,7 +9,7 @@ import {
   hasBow,
   isToy,
   isBenchMaterial,
-  isHat,
+  isWearable,
   materialText,
   type BenchMaterial,
   papers,
@@ -359,8 +359,8 @@ export function craft(
       continue
     }
     const id = serials[i] ?? ++s.serial
-    if (isHat(kind)) {
-      dropHat(s, p, { id, kind }, { ...bench })
+    if (isWearable(kind)) {
+      dropWearable(s, p, { id, kind }, { ...bench })
       continue
     }
     const item: Item = kind === 'wood' ? { id, kind: 'bundle', items: [kind] } : { id, kind }

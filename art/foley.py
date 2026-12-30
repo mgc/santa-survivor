@@ -51,6 +51,8 @@ clips = {
     'blade': (.012, .74, 0),
     'axe-swing': (.18, .34, 0),
     'sled': (0, .75, .5),
+    'ski-pole': (.204, .72, 0),
+    'ski-glide': (.63, .76, .68),
     'ice-creak': (.56, .73, 0),
     'ice-break': (.83, .92, 0),
     'ominous': (.02, .79, 0),
@@ -76,6 +78,7 @@ clips = {
 
 # Trim silence so it doesn't count towards the limit on simultaneous voices.
 ends = {
+    'ski-glide': 6.04,
     'axe-swing': .382,
     'horse-crash': 2.18,
     'ice-creak': 2.78,
@@ -107,6 +110,18 @@ def effect(name, start, level, loop):
         sum(mono[i-2:i+3]) + 2 * mono[i] + mono[i+1] + mono[i-1]
         for i in range(2, len(mono) - 2, 2)
     ]
+    if name == 'ski-pole':
+        # Alternate two soft presses into loose snow. Cut the low thump
+        # and fade each tail separately so the pole can lift cleanly.
+        take = rate // 4
+        contacts = []
+        for offset in (0, int((2.84 - start) * rate)):
+            low = 0.
+            for j, sample in enumerate(raw[offset:offset+take]):
+                low += .045 * (sample - low)
+                fade = min(1, j / 100, (take - 1 - j) / 1400)
+                contacts.append((sample - low) * fade)
+        raw = contacts
     if name == 'horse-crash':
         # The impact lands on contact. Crossfade out the pause so the
         # whinny begins as Horse rocks back, about 210 ms later.

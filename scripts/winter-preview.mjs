@@ -6,7 +6,9 @@ const outDir = '.work/winter-preview'
 const buildOnly = process.argv.includes('--build-only')
 const toolbar = `
 <style>
-  #play > :not(#guard, #dot, #danger, #winter), #room, #announcements,
+  body:not(.workbench) #play > :not(#guard, #dot, #danger, #winter, #prompt),
+  body:not(.workbench, .downhill) #prompt,
+  .workbench #play > :not(#prompt, #dot, #belt, #context, #winter), #room, #announcements,
   .scenic #play, .scenic #fps { display: none !important }
   #winter nav, #winter header, #winter footer, #winter button, #winter small {
     display: flex; align-items: center; justify-content: center; gap: .45em;
@@ -50,7 +52,10 @@ const toolbar = `
     display: grid; grid-template-columns: repeat(12, 1fr); gap: .2em; width: 100%; pointer-events: auto;
     border-top: 1px solid #a3e0ed38; padding-top: .5em;
   }
-  #winter-gear:not([hidden]) { grid-template-columns: 1fr 1.6fr 1fr 1fr; gap: .36em; border: 0; padding: 0 }
+  #winter-gear:not([hidden]) { grid-template-columns: 1fr 1.6fr 1fr 1fr 1fr; gap: .36em; border: 0; padding: 0 }
+  #winter-run { font-variant-numeric: tabular-nums; color: var(--ivory) }
+  .downhill #prompt { translate: 0 -3.5rem }
+  .workbench #winter footer { top: calc(var(--inset) + 5rem); bottom: auto }
   #winter-weather:not([hidden]) { grid-template-columns: 1fr 1fr; gap: .36em; border: 0; padding: 0 }
   #winter-days button, #winter-gear button, #winter-weather button {
     background: #a3e0ed14; padding: .37em 0; font-variant-numeric: tabular-nums;
@@ -90,6 +95,7 @@ const toolbar = `
     <button id="winter-hide" aria-keyshortcuts="U" title="Press U again to show controls"><kbd>U</kbd> Hide</button>
   </header>
   <footer class="plaque">
+    <div id="winter-run" hidden></div>
     <div class="tip">
       <strong aria-live="polite"></strong>
       <span id="winter-depth" aria-label="Fresh snow at your position" hidden></span>

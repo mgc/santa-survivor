@@ -51,7 +51,7 @@ function hill() {
   s.day = 2
   s.lastStormDay = 1
   s.weather = 'sun'
-  s.owned.push('shoes')
+  a.footwear = { kind: 'shoes', id: ++s.serial }
   Object.assign(a, peak, { z: peak.z + 4 })
   return { s, a }
 }

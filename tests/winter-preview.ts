@@ -2,16 +2,26 @@
 // controls, prediction and renderer still run against a private local shift.
 import type { Command, Join } from '../src/coop/peer.ts'
 import { spawnEnemy } from '../src/game/combat.ts'
+import { spawnBarrel } from '../src/game/drops.ts'
 import { offset, type Mount } from '../src/game/cannon-body.ts'
-import { board } from '../src/game/hauling.ts'
+import { board, seatRiders } from '../src/game/hauling.ts'
 import { atRest, newHorse, seatHorse, seatOffset } from '../src/game/horse.ts'
 import { clear, free } from '../src/game/movement.ts'
 import { runnerRadius, setHitch } from '../src/game/tow.ts'
 import { defaults } from '../src/game/profile.ts'
 import { tune } from '../src/game/rules.ts'
 import { Shift } from '../src/game/shift.ts'
+import { timber } from '../src/game/terrain.ts'
+import { bench } from '../src/game/yard.ts'
 import type { Enemy, Sled, World } from '../src/game/world.ts'
-import { forecast, startView, type Forecast, type Gear, type Preset } from './winter-settings.ts'
+import {
+  downhill,
+  forecast,
+  startView,
+  type Forecast,
+  type Gear,
+  type Preset,
+} from './winter-settings.ts'
 
 // A continuous bank below Wisp Fen. Leave another deep lane to the left
 // and walk off to the right at the crest so the follower can pass.
@@ -19,8 +29,13 @@ const lane = { x: 49, z: -34, yaw: -Math.PI / 6 }
 const guide = 'trail-guide'
 const ridge = { x: 13.5, z: -44, yaw: 0 }
 const yard = { x: 0, z: 9.5, yaw: 0 }
+const summit = { ...timber, yaw: Math.PI }
 const starts: Record<Preset, typeof lane> = {
   storm: yard,
+  workbench: { x: bench.x, z: bench.z + 1.65, yaw: 0 },
+  skis: summit,
+  sled: summit,
+  horse: summit,
   timber: { x: 11, z: -69.5, yaw: Math.atan2(1, 2.5) },
   drifts: ridge,
   trail: lane,
@@ -33,7 +48,11 @@ const starts: Record<Preset, typeof lane> = {
 // closest clear heading if a tree would occupy the runners or the saddle.
 function outfit(s: World, id: string, gear: Gear) {
   const p = s.players[id]
-  if (gear.shoes) s.owned.push('shoes')
+  if (gear.shoes || gear.skis) {
+    const kind = gear.skis ? 'skis' : 'shoes'
+    s.owned.push(kind)
+    p.footwear = { kind, id: ++s.serial }
+  }
   if (!gear.horse && !gear.sled) return true
   for (const turn of [0, 1, -1, 2, -2, 3, -3, 4, -4, 6, -6, 8]) {
     const yaw = p.yaw + (turn * Math.PI) / 8
@@ -161,6 +180,33 @@ export function openPeer(
     const p = s.players[id]
     const spot = here ?? starts[preset]
     Object.assign(p, spot, { face: spot.yaw, aim: spot.yaw })
+    if (preset === 'workbench') {
+      s.owned.push('walk', 'shoes', 'skis')
+      s.stock.stick = 15
+      s.stock.wood = 6
+      s.lastStormDay = 2
+    }
+    if (downhill(preset)) {
+      s.lastStormDay = 2
+      const friend = game.join('blue', now)
+      Object.assign(friend, { x: timber.x, z: timber.z + 30, face: 0, yaw: 0 })
+      if (preset !== 'horse') spawnBarrel(s, { x: timber.x + 3, z: timber.z + 24 })
+      if (preset === 'skis') s.owned.push('walk')
+      if (preset === 'sled') {
+        const v = { ...summit, id: ++s.serial, vx: 0, vz: 0, riders: [], pusher: '', cargo: [] }
+        s.sleds.push(v)
+        p.z -= 1.45
+        const blocked = board(s, p, false)
+        if (blocked) throw Error(blocked)
+        seatRiders(s, v)
+      } else
+        outfit(s, id, {
+          shoes: false,
+          skis: preset === 'skis',
+          horse: preset === 'horse',
+          sled: false,
+        })
+    }
     if (preset === 'trail') {
       // Leave the end of the crossing open beyond the trail lamp.
       s.cannon = null
@@ -183,7 +229,8 @@ export function openPeer(
   function tick() {
     if (prepared()) {
       const now = Date.now()
-      if (!game || game.s.phase !== 'working') reset(now)
+      const p = game?.s.players[id]
+      if (!game || game.s.phase !== 'working' || (p && !p.hp && now - p.hitAt > 2200)) reset(now)
       const s = game.s
       const duration = preset === 'forest' ? 308000 : tune.duration
       const elapsed =

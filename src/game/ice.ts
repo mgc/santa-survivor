@@ -114,11 +114,11 @@ export function stepOnIce(
   feet: Footing,
   strides: number,
   pace: number,
-  seat: number,
+  elf: Elf,
   start = s?.started ?? 0,
 ) {
   const before = feet.iceSteps ?? 0
-  const shoes = s?.owned.includes('shoes')
+  const shoes = elf.footwear?.kind === 'shoes'
   if (!s || !intactIce(s, at)) {
     feet.iceSteps = shoes ? 0 : before + strides
     return feet.iceSteps >= ice.steps ? 'slip' : undefined
@@ -127,7 +127,7 @@ export function stepOnIce(
   const risk = pace <= ice.carefulSpeed ? ice.carefulChance : ice.breakChance
   const chance = shoes ? risk / 2 : risk
   for (let n = Math.floor(before) + 1; n <= feet.iceSteps; n++) {
-    const seed = feet.iceSeed ?? (start ^ Math.imul(seat + 1, 0x9e3779b9))
+    const seed = feet.iceSeed ?? (start ^ Math.imul(elf.i + 1, 0x9e3779b9))
     feet.iceSeed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
     if (feet.iceSeed / 4294967296 < chance) return 'break'
   }

@@ -240,7 +240,10 @@ test('a dive follows a moving runner, then commits soon enough for a late dodge 
   for (const strategy of ['straight', 'turn', 'jump', 'shoes'] as const) {
     const t = ridge(),
       { s, a } = t
-    if (strategy === 'shoes') s.owned.push('walk', 'shoes')
+    if (strategy === 'shoes') {
+      s.owned.push('walk')
+      a.footwear = { kind: 'shoes', id: ++s.serial }
+    }
     waitFor(t, () => !!dive(t))
     const initial = dive(t)!
     assert.equal(initial.hitAt, s.now + crowDiveMs)

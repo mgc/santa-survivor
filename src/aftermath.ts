@@ -34,12 +34,11 @@ function restingFace(p: Elf) {
 function frame(s: World, fallen: Elf[]) {
   const lead = fallen[0]
   const cover = snowCover(s)
-  const floor = cover * elfSupport(s.owned.includes('shoes'))
   const beds = new Map(
     fallen.map((p) => [
       p,
       {
-        y: cover ? snowHeight(p.x, p.z, floor) : elevation(p.x, p.z),
+        y: cover ? snowHeight(p.x, p.z, cover * elfSupport(!!p.footwear)) : elevation(p.x, p.z),
         cut: cover ? bodyPrint(p, p.face, cover) : undefined,
       },
     ]),
@@ -67,6 +66,7 @@ function frame(s: World, fallen: Elf[]) {
   // low three-quarter view. A steep one is useful in a thicket or a corner.
   function obscured(eye: Vec, height: number, p: Elf) {
     const { y: base, cut } = beds.get(p)!
+    const floor = cover * elfSupport(!!p.footwear)
     for (let i = 1; i <= 16; i++) {
       const f = i / 16
       const q = { x: p.x + (eye.x - p.x) * f, z: p.z + (eye.z - p.z) * f }

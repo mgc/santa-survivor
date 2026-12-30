@@ -1,15 +1,16 @@
 import { angle, bearing, clamp, diff, dist, forward, type Vec } from './geometry.ts'
 import { carried } from './cannon-body.ts'
 import { leaveHorse } from './horse.ts'
-import { near, free, clear, resolve, speed } from './movement.ts'
+import { near, free, clear, fastRun, resolve, speed } from './movement.ts'
 import { trapped, type Control, type Elf } from './player.ts'
 import { tune } from './rules.ts'
 import { spawn } from './yard.ts'
-import { elevation } from './terrain.ts'
+import { downhill } from './terrain.ts'
 import { freshPowder } from './snowpack.ts'
 import { approachHorse, runnerRadius as radius } from './tow.ts'
 import { accelerate, ice, onIce } from './ice.ts'
-import type { Barrel, World, Sled } from './world.ts'
+import { Impacts } from './impacts.ts'
+import type { World, Sled } from './world.ts'
 
 export const above = (s: World, p: Elf) =>
   Object.values(s.players).find((q) => q.connected && q.on === p.id)
@@ -36,7 +37,7 @@ export function dismount(s: World, p: Elf) {
   p.sled = 0
   p.pushing = false
   // Keep the runners' momentum, without the sideways swing of the handles.
-  if (sled && p.hp && p.connected && !s.owned.includes('shoes') && onIce(p.x, p.z)) {
+  if (sled && p.hp && p.connected && p.footwear?.kind !== 'shoes' && onIce(p.x, p.z)) {
     p.vx = sled.vx
     p.vz = sled.vz
   } else p.vx = p.vz = 0
@@ -82,6 +83,7 @@ export function lower(s: World, p: Elf) {
 export function release(s: World, p: Elf) {
   p.iceSteps = 0
   p.slip = null
+  p.skiGlide = false
   lower(s, p)
   if (p.on) stepDown(s, p, s.players[p.on])
   dismount(s, p)
@@ -254,14 +256,11 @@ function drive(s: World, v: Sled, pusher: Elf | undefined, control: Control | un
   const powder = slippery ? 0 : freshPowder(s, v)
   steer(s, v, target, load, powder)
   const dir = forward(v.yaw)
-  const back = elevation(v.x - dir.x, v.z - dir.z)
-  const front = elevation(v.x + dir.x, v.z + dir.z)
-  const slope = (sign * (back - front)) / 2
-  // Ease into a shared downhill speed and acceleration. Once sliding,
-  // hold the glide through shallow dips without chattering at the crest.
-  const t = clamp((slope - 0.005) / 0.02, 0, 1)
-  const slide = v.gliding && slope > 0.005 ? 1 : t * t * (3 - 2 * t)
-  const roll = Math.min(13.5, 6.85 + 26 * slope)
+  const { slope, slide } = downhill(v, { x: sign * dir.x, z: sign * dir.z }, !!v.gliding)
+  // Keep the old pace on gentle grades. Steeper runs have room to
+  // gather speed without sending a loaded sled racing over every bump.
+  const steep = Math.max(0, slope - 0.17)
+  const roll = Math.min(tune.sledTopSpeed, 6.85 + 26 * slope + 145 * steep)
   const powered = pusher
     ? speed(pusher, s) * clamp(1.14 + slope * 1.88, 0.86, 1.14)
     : clamp(2.5 + 12 * slope, 0.75, 2.5)
@@ -282,13 +281,17 @@ function drive(s: World, v: Sled, pusher: Elf | undefined, control: Control | un
   const alignment = clamp(1.4 * Math.cos(target - v.yaw), 0, 1)
   const response = (7.8 - 2 * load) * (1 + 0.22 * powder) * dt
   const gain = pusher ? 1 + (response - 1) * slide : response
-  const change = (pace * alignment - sign * along) * gain
+  const change = (Math.min(tune.sledTopSpeed, pace) * alignment - sign * along) * gain
   // Carry speed over brief flats, but give an intentional reverse or
   // a tight turn the full braking force.
   const rolling = v.gliding && sign * along > 0 && alignment === 1
+  // Keep the initial push responsive. Once the runners take over,
+  // build speed gradually and give a heavy load a longer run-up.
+  const downhillGain = slide * clamp((sign * along - 5) / 4, 0, 1)
+  const acceleration = tune.acceleration * (1 - downhillGain) + (16 - 4 * load) * downhillGain
   const next =
     sign * along +
-    clamp(change, -(rolling ? 7 : tune.brake) * dt, tune.acceleration * (1 + 0.24 * powder) * dt)
+    clamp(change, -(rolling ? 7 : tune.brake) * dt, acceleration * (1 + 0.24 * powder) * dt)
   const braking = v.gliding && next < -0.4
   const carry = rolling && (coast || next > powered + 0.05)
   v.gliding = braking || (next > 0.4 && (slide === 1 || carry))
@@ -300,14 +303,22 @@ function move(s: World, v: Sled, pusher: Elf | undefined, control: Control | und
   const x = v.x,
     z = v.z
   drive(s, v, pusher, control)
-  v.x += v.vx * dt
-  v.z += v.vz * dt
-  resolve(v, radius, s)
+  const speed = Math.hypot(v.vx, v.vz)
+  let crashed = false
+  if (speed >= tune.crashSpeed) crashed = !!fastRun(v, dt, radius, s)
+  else {
+    v.x += v.vx * dt
+    v.z += v.vz * dt
+    resolve(v, radius, s)
+  }
   if (pusher) {
     if (s.horse) approachHorse(s, v, { x, z })
     const at = behind(v, v.yaw)
     const feet = { ...at }
-    resolve(feet, tune.radius, s)
+    // In reverse, the elf on the handles can hit the fence first.
+    const { vx, vz } = v
+    resolve(feet, tune.radius, s, v)
+    if (speed >= tune.crashSpeed && Math.hypot(vx - v.vx, vz - v.vz) > speed * 0.62) crashed = true
     // Slide as one unit when the handles reach a wall first. If both
     // ends are pinned, stay at the last valid centre.
     v.x += feet.x - at.x
@@ -326,6 +337,7 @@ function move(s: World, v: Sled, pusher: Elf | undefined, control: Control | und
   v.vx = (v.x - x) / dt
   v.vz = (v.z - z) / dt
   if (Math.hypot(v.vx, v.vz) < 0.4) v.gliding = false
+  return crashed
 }
 export function seatRiders(s: World, v: Sled) {
   const f = forward(v.yaw)
@@ -345,13 +357,14 @@ export function seatRiders(s: World, v: Sled) {
 export function driver(v: Sled) {
   return v.hitched ? '' : v.pusher || v.riders[0]
 }
+
 export function moveSleds(
   s: World,
   input: Map<string, Control>,
   localSeat?: string,
   coordinator = true,
+  impacts = new Impacts(),
 ) {
-  let impacts: Set<Barrel> | undefined
   for (const v of s.sleds) {
     const owner = driver(v)
     if (localSeat && (owner ? owner !== localSeat : !coordinator)) {
@@ -359,24 +372,12 @@ export function moveSleds(
       continue
     }
     // The horse already advanced a hitched sled on this same tick.
-    if (!v.hitched) move(s, v, s.players[v.pusher], input.get(owner))
+    const crashed = !v.hitched && move(s, v, s.players[v.pusher], input.get(owner))
     seatRiders(s, v)
-    // Sweep the runners between ticks. Require real motion into the
-    // barrel, not an idling pusher, a parked sled or a glancing retreat.
-    const dx = v.vx * dt,
-      dz = v.vz * dt
-    const travel = dx * dx + dz * dz
-    if (!s.barrels.length || travel < (tune.ramSpeed * dt) ** 2) continue
-    const x = v.x - dx,
-      z = v.z - dz
-    for (const b of s.barrels) {
-      if (b.carrier && v.riders.includes(b.carrier)) continue
-      const t = Math.min(1, ((b.x - x) * dx + (b.z - z) * dz) / travel)
-      if (t <= 0) continue
-      const nearest = { x: x + dx * t, z: z + dz * t }
-      if (dist(nearest, b) <= radius + 0.4 && clear(nearest, b, undefined, s))
-        (impacts ??= new Set()).add(b)
-    }
+    const from = { x: v.x - v.vx * dt, z: v.z - v.vz * dt }
+    const crew = v.pusher ? [...v.riders, v.pusher] : v.riders
+    const fast = !v.hitched && Math.hypot(v.vx, v.vz) >= tune.sledTopSpeed * tune.fullSpeed
+    const rammed = impacts.sweep(s, from, v, radius, crew, fast)
+    if (crashed && !rammed && owner) impacts.crashes.push(v)
   }
-  return impacts
 }

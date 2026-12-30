@@ -85,7 +85,8 @@ export function crowPosition(c: Crow, at: number, s?: World) {
     // Use the snow at the locked time even for a predicted intercept.
     // Aim at the braced elf, keeping the claws clear of an intervening crest.
     const cover = s && !inside ? snowCover(s, c.hitAt) : 0
-    const rise = cover && s ? snowDepth(tx, tz, cover * elfSupport(s.owned.includes('shoes'))) : 0
+    const id = c.targetId ?? c.orbit?.player
+    const rise = cover ? snowDepth(tx, tz, cover * elfSupport(!!(id && s?.players[id]?.footwear))) : 0
     const low = mix(y, 1.18 + rise, w)
     return { x: px, z: pz, y: Math.max(low, snowDepth(px, pz, cover) + 0.34) }
   }

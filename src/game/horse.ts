@@ -3,6 +3,7 @@ import { clearLanding, spillRider } from './drops.ts'
 import { angle, bearing, clamp, diff, dist, forward, type Vec } from './geometry.ts'
 import { accelerate, ice, nearbyHole, onIce, type Velocity } from './ice.ts'
 import { clear, free, near, resolve } from './movement.ts'
+import type { Impacts } from './impacts.ts'
 import { markUse, stopAt, trapped, type Control, type Elf, type HorseUse } from './player.ts'
 import { tune } from './rules.ts'
 import { credit } from './stats.ts'
@@ -15,7 +16,7 @@ export function horseName(h: Horse) {
   return h.name ?? 'Horse'
 }
 export const gallop = 14
-export const fullGallop = gallop * 0.93
+export const fullGallop = gallop * tune.fullSpeed
 export const saddleHeight = 1.82
 // Difference between a standing elf's hips and the seated stance.
 // Apply it to the hands as well as the authoritative projectile origins.
@@ -138,7 +139,7 @@ export function resetHorse(s: World) {
   }
 }
 
-function landing(s: World, p: Elf, m: Mount, side: number, crash: boolean) {
+export function riderLanding(s: World, p: Elf, m: Mount, side: number, crash: boolean) {
   // Search along each rider's own side first, especially on a diagonal
   // approach to a fence. Switch sides only in a narrow space.
   for (const d of [side, -side]) {
@@ -158,7 +159,7 @@ function landing(s: World, p: Elf, m: Mount, side: number, crash: boolean) {
 
 function jumpOff(s: World, p: Elf, m: Mount, crash: boolean) {
   const from = { x: p.x, y: p.y, z: p.z }
-  const to = landing(s, p, m, p.horse === 'front' ? 1 : -1, crash)
+  const to = riderLanding(s, p, m, p.horse === 'front' ? 1 : -1, crash)
   if (crash) spillRider(s, p, to)
   p.horse = null
   stopAt(p, to)
@@ -326,7 +327,7 @@ function crash(s: World, h: Horse) {
 
 // Three overlapping discs cover the chest, saddle and haunches. Correct
 // the whole body so a slow brush with a post slides around its edge.
-function move(s: World, h: Horse) {
+function move(s: World, h: Horse, impacts?: Impacts) {
   const m = h.motion
   const next = { x: m.x + m.vx * dt, z: m.z + m.vz * dt, yaw: m.yaw }
   const speed = Math.hypot(m.vx, m.vz)
@@ -361,6 +362,8 @@ function move(s: World, h: Horse) {
   }
   const vx = (next.x - m.x) / dt
   const vz = (next.z - m.z) / dt
+  if (h.riders.length && speed >= fullGallop)
+    impacts?.sweep(s, offset(m, 0, 0.78), offset(next, 0, 0.78), radius, h.riders, true, false)
   m.x = next.x
   m.z = next.z
   if (h.riders.length && speed >= fullGallop && impact > speed * 0.62) return crash(s, h)
@@ -511,7 +514,7 @@ function roam(s: World, h: Horse, hitched: boolean) {
   m.vx = m.vz = m.turnRate = 0
 }
 
-export function moveHorse(s: World, pads: Map<string, Control & { at: number }>, path: Vec[] = []) {
+export function moveHorse(s: World, pads: Map<string, Control & { at: number }>, path: Vec[] = [], impacts?: Impacts) {
   const h = s.horse
   if (!h) return
   const m = h.motion
@@ -528,7 +531,7 @@ export function moveHorse(s: World, pads: Map<string, Control & { at: number }>,
       m.vz *= 0.91
     }
   } else roam(s, h, !!sled)
-  const thrown = h.motion === m && (m.vx || m.vz || m.turnRate) ? move(s, h) : undefined
+  const thrown = h.motion === m && (m.vx || m.vz || m.turnRate) ? move(s, h, impacts) : undefined
   if (sled && from) pullSled(s, sled, from, h.motion, path)
   // A snag can correct the horse's position on the impact tick.
   if (thrown) checkpoint(h)

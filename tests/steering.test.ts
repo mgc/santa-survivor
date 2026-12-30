@@ -81,7 +81,8 @@ test('mouse steering takes the short turn across pi, and reverse keeps both seat
 test('downhill glide follows the mouse with W released and matches riding even with speed upgrades', () => {
   const push = rig('push', timber, Math.PI, true)
   const ride = rig('ride', timber, Math.PI, true)
-  push.t.s.owned.push('walk', 'shoes')
+  push.t.s.owned.push('walk')
+  push.t.a.footwear = { kind: 'shoes', id: ++push.t.s.serial }
   for (let i = 0; i < 33; i++) {
     const yaw = Math.PI + Math.max(0, i - 20) * 0.02
     const look = diff(yaw, 0)
@@ -117,11 +118,25 @@ test('a released sled rolls through the foot of the hill, then stops in the leve
   for (const mode of ['push', 'ride'] as const) {
     const { v, step } = rig(mode, { x: -6.5, z: -22 }, Math.PI)
     for (let i = 0; i < 9; i++) step()
-    assert(v.vz > 10 && v.gliding)
+    assert(v.vz > 9 && v.vz < 10.5 && v.gliding)
     for (let i = 0; i < 3 * tune.hz; i++) step(0, 0, Math.PI, true)
     assert(v.z > -10 && v.z < -6)
     assert.equal(v.vz, 0)
     assert(!v.gliding)
+  }
+})
+
+test('the downhill run builds up to full speed on the long steep section', () => {
+  for (const mode of ['push', 'ride'] as const) {
+    const { v, step, t } = rig(mode, timber, Math.PI)
+    t.s.day = 3
+    t.s.lastStormDay = 2
+    for (let tick = 0; tick < 2 * tune.hz; tick++) {
+      const speed = step(tick < 12 ? 1 : 0, 0, Math.PI, tick >= 12)
+      assert(speed <= tune.sledTopSpeed + 1e-6)
+      if (tick < tune.hz) assert(speed < tune.fullSpeed * tune.sledTopSpeed)
+    }
+    assert(v.gliding && v.vz > tune.sledTopSpeed - 0.1)
   }
 })
 

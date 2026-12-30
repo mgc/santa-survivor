@@ -5,6 +5,7 @@ import { Trial } from './simulation.ts'
 import { replica } from './replica.ts'
 import { center as faceCenter } from '../src/faces/geometry.ts'
 import {
+  actorRise,
   maxDepth,
   maxTrailDepth,
   driftSize,
@@ -219,17 +220,24 @@ test('the centimetre texture and CPU movement agree between samples, including s
     }
 })
 
-test('boots bog down in the pockets, snowshoes stay fast and the deck keeps its grip', () => {
-  const { s, a } = new Trial(1)
+test('boots bog down in drifts while individual snowshoes and skis ride high at the same speed', () => {
+  const { s, a, b } = new Trial()
   s.day = 3
   s.weather = 'sun'
   Object.assign(a, ridge)
   const dry = speed(a, s)
   s.lastStormDay = 2
   assert(speed(a, s) < dry * 0.45)
-  s.owned.push('walk', 'shoes')
+  s.owned.push('walk', 'shoes', 'skis')
+  Object.assign(b, ridge)
+  a.footwear = { kind: 'shoes', id: ++s.serial }
   const powder = speed(a, s)
   assert(powder > dry)
+  assert(speed(b, s) < dry)
+  assert(actorRise(s, b) < actorRise(s, a))
+  b.footwear = { kind: 'skis', id: ++s.serial }
+  close(speed(b, s), powder)
+  close(actorRise(s, b), actorRise(s, a))
   assert(support.shoes > support.boots + 0.6)
   delete s.lastStormDay
   close(speed(a, s), powder)
@@ -237,6 +245,9 @@ test('boots bog down in the pockets, snowshoes stay fast and the deck keeps its 
   const porch = speed(a, s)
   s.lastStormDay = 2
   close(speed(a, s), porch)
+  Object.assign(b, { x: a.x, z: a.z })
+  close(speed(b, s), porch)
+  assert(porch < powder)
 })
 
 test('fresh powder helps a pushed sled accelerate, climb and turn on the same line', () => {
@@ -340,7 +351,7 @@ test('a clean atlas reconstructs the whole fallen pose without a spill or a conn
   const scene = new T.Scene()
   const wake = snowWake(scene, new T.Scene(), pack)
   for (const shoes of [false, true]) {
-    if (shoes) s.owned.push('shoes')
+    if (shoes) a.footwear = { kind: 'shoes', id: ++s.serial }
     wake.reset()
     const floor = shoes ? support.shoes : support.boots
     for (const [i, face] of [0, Math.PI / 2, -0.77].entries()) {

@@ -300,13 +300,14 @@ export function budget(
     take?.tools.push(k)
     tools++
   }
-  // Count the known mobility designs. Most of every trail is snow, but
-  // allow a third of the snowshoe gain for deck crossings and turns.
+  // Estimate the crew's average pace from the pairs actually worn.
+  // Allow a third of the snow gain for deck crossings and turns.
+  const equipped = online(s).filter((p) => p.footwear).length
   const pace =
     tune.speed *
     (1 +
       (s.owned.includes('walk') ? tune.walkGain : 0) +
-      (s.owned.includes('shoes') ? (tune.snowGain * 2) / 3 : 0))
+      (tune.snowGain * 2 * equipped) / (3 * Math.max(1, crew)))
   const loads: number[] = []
   const shortages = emptyStock()
   let wisp = 0,

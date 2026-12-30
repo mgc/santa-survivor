@@ -11,11 +11,11 @@ import {
   seatCrew,
   type Load,
 } from '../game/cannon-body.ts'
-import { ingredientIds, isAnimalDrop, isHat, type Ingredient } from '../game/items.ts'
+import { ingredientIds, isPriorityDrop, isHat, type Ingredient } from '../game/items.ts'
 import { continueFromLobby, newElf, pin, stopAt, type Elf } from '../game/player.ts'
 import { icePose, type IceHole } from '../game/ice.ts'
 import type { Corpse, Enemy, World } from '../game/world.ts'
-import { awardCrown } from '../game/headwear.ts'
+import { awardCrown } from '../game/wearables.ts'
 import { emptyStats, totals, type Stats, type Total } from '../game/stats.ts'
 import type { Shift } from '../game/shift.ts'
 import { match, toysOutsideMill } from '../game/orders.ts'
@@ -35,6 +35,7 @@ function member({
   ready,
   hand,
   pack,
+  footwear,
   hp,
   on,
   sled,
@@ -62,6 +63,7 @@ function member({
     ready,
     hand,
     pack,
+    footwear,
     hp,
     on,
     sled,
@@ -141,12 +143,13 @@ function shared(s: World) {
     delivered: unsettled ? delivered - parked.length : delivered,
     parked: Object.fromEntries(parked.map((t) => [t.id, t])),
     players: Object.fromEntries(Object.entries(players).map(([id, p]) => [id, member(p)])),
-    sleds: sleds.map(({ id, cargo, riders, pusher, unloadedAt, hitched }) => ({
+    sleds: sleds.map(({ id, cargo, riders, pusher, unloadedAt, hitched, crashAt }) => ({
       id,
       cargo,
       riders,
       pusher,
       unloadedAt,
+      ...(crashAt !== undefined && { crashAt }),
       ...(hitched && { hitched }),
     })),
     barrels: barrels.map((b) =>
@@ -237,7 +240,7 @@ function readStats(doc: GameDoc, world: Shared) {
 function holders(s: World) {
   const owners: Record<string, string> = {}
   for (const p of Object.values(s.players))
-    for (const item of [p.hand, ...p.pack]) if (item) owners[item.id] = p.id
+    for (const item of [p.hand, p.footwear, ...p.pack]) if (item) owners[item.id] = p.id
   return owners
 }
 function campaignState(game: Shift) {
@@ -351,7 +354,8 @@ function readSleds(
     let v = sleds.find((q) => q.id === row.id)
     if (!v) {
       const prev = s.sleds.find((q) => q.id === row.id)
-      const parked = (horseMoved && row.hitched) || prev?.hitched !== row.hitched
+      const parked = (horseMoved && row.hitched) || prev?.hitched !== row.hitched ||
+        prev?.crashAt !== row.crashAt
       v = {
         vx: 0,
         vz: 0,
@@ -517,9 +521,9 @@ export class Projection {
     // A fresh reader needs matching endpoints at the last horse checkpoint.
     // Between checkpoints the pair travels together in motion packets.
     const checkpoint = fresh || this.previous.horse?.revision !== next.horse?.revision
-    for (const { id, x, z, yaw, hitched } of s.sleds) {
+    for (const { id, x, z, yaw, hitched, crashAt } of s.sleds) {
       const prev = this.previous.sleds.find((v) => v.id === id)
-      if (!prev || prev.hitched !== hitched || (hitched && checkpoint))
+      if (!prev || prev.hitched !== hitched || prev.crashAt !== crashAt || (hitched && checkpoint))
         edits.push((doc) => {
           doc.placed[id] = { x, z, yaw }
         })
@@ -693,6 +697,7 @@ export class Projection {
       q.drinkAt ??= 0
       q.drink ??= null
       q.tryOn ??= null
+      q.footwear ??= null
       q.bowRequest ??= null
       q.underIcicle ??= null
       const prev = s.players[q.id],
@@ -739,7 +744,7 @@ export class Projection {
       const spot = icePose(w, q)
       if (spot && (first || spot.at !== icePose(s, p)?.at)) stopAt(p, spot)
       if (q.knock && p.knock?.id !== q.knock.id)
-        Object.assign(p, q.knock.to, { vx: 0, vy: 0, vz: 0, y: 0 })
+        Object.assign(p, q.knock.to, { vx: 0, vy: 0, vz: 0, y: 0, skiGlide: false })
       if (q.trap && q.trap.until > now && q.trap.until !== p.trap?.until) pin(p, q.trap)
       Object.assign(p, q)
       p.horse = null
@@ -748,6 +753,7 @@ export class Projection {
         p.iceSteps = 0
       }
       if (p.hand && (packed.has(p.hand.id) || doc.owners[p.hand.id] !== p.id)) p.hand = null
+      if (p.footwear && doc.owners[p.footwear.id] !== p.id) p.footwear = null
       p.pack = p.pack.map((v) => (v && !packed.has(v.id) && doc.owners[v.id] === p.id ? v : null))
       players[q.id] = p
     }
@@ -910,7 +916,7 @@ export class Projection {
     // A cut and its meal, a snowball and its cone, or a bone and its knife
     // share one serial. A worn hat also claims its loose drop's serial.
     const tracked = (d: World['dropped'][number]) =>
-      isAnimalDrop(d.item) ||
+      isPriorityDrop(d.item) ||
       d.item.kind === 'boneKnife' ||
       d.item.kind === 'hotdog' ||
       d.item.kind === 'bearrito' ||

@@ -31,7 +31,10 @@ try {
       s.day = day
       s.score = (day - 1) * 15
       s.made = 2
-      if (name === 'bridge') s.owned.push('shoes')
+      if (name === 'bridge') {
+        s.owned.push('shoes')
+        for (const p of crew) p.footwear = { kind: 'shoes', id: ++s.serial }
+      }
       if (siege) {
         s.phase = 'siege'
         s.deadline = 0

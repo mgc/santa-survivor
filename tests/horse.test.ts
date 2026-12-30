@@ -146,8 +146,9 @@ test('a loaded rear rider cannot steer. Dismounting passes the reins and keeps t
 
 test('two riders with wood outpace Walk Faster and Snowshoes even with a Berry Popsicle', () => {
   const { t, h } = pair()
-  t.s.owned = ['walk', 'shoes']
+  t.s.owned = ['walk']
   const walker = t.by('c', holly)
+  walker.footwear = { kind: 'shoes', id: ++t.s.serial }
   const onFoot = speed(walker, t.s)
   walker.swiftUntil = t.s.now + 30000
   const boosted = speed(walker, t.s)
@@ -321,7 +322,7 @@ test('a rider’s snowshoes leave the horse’s ice braking unchanged and the br
   const banks = [creek.z - 5, creek.z + 5].map((z) => ({ x: creek.x, z }))
   for (const spot of [...icePatches, pond, ...banks, bridge]) {
     const { t, h } = pair({ x: spot.x - 1, z: spot.z, yaw })
-    t.s.owned = ['shoes']
+    for (const p of [t.a, t.b]) p.footwear = { kind: 'shoes', id: ++t.s.serial }
     h.motion.vx = 5
     move(t, 12, -1, 0, yaw)
     if (spot === bridge) assert.ok(h.motion.vx < 0)

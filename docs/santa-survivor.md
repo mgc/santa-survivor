@@ -106,7 +106,7 @@ Press **W** to reach the red counter under the copper lamp. Press **E** to open 
 
 Face a fallen wolf or bear and click or press **C** with an axe or sword. One chop yields one block of meat and one bone. Anyone can harvest the carcass. Press **E** to pick up the meat and carry it to the counter or store it in the shared chest. Pick up a snowball at the pile between the cabin and the west fence. The cook can use meat and snowballs from their hand or belt, a helper’s hand at the counter or the chest shelf. After eating a hotdog or while wearing a crow hat, jump with **Space** and press **E** at the top of the jump to pick a low pinecone.
 
-In Dream Upgrades, unlock **Bone knife** after Sharpened candy cane or **Millinery** after Walk faster. The Workbench uses parts from your hand or belt, a nearby helper’s hand or the shared chest. A bone makes a knife with the same swing and knockback as the cane.
+In Dream Upgrades, unlock **Bone knife** after Sharpened candy cane or **Millinery** after Cross-country skis. The Workbench uses parts from your hand or belt, a nearby helper’s hand or the shared chest. A bone makes a knife with the same swing and knockback as the cane.
 
 Chopping a wolf also yields a **wolf head**. Press **E** on a fallen crow to collect its **crow body**. Each part makes one hat under Millinery at the Workbench. Press **E** to wear the finished hat beside the bench. Equipping a new trophy leaves the previous one on the ground for another elf. The starting cap is your default. Hats survive revivals and stay on overnight.
 
@@ -240,7 +240,7 @@ Yesterday the team owed one car. Today Santa asks for three. Four cars and a fan
 
 **[Cannon](cannon.md)**. Pin Wisp Fen on the map and look just uphill from the pond. Two elves with empty hands press **E** at separate ropes within a second of each other. Up to four others can join while moving. Every elf can pull. You can drag a resting partner and steer by pulling at an angle. Walk together for speed. If the ropes start to strain, ease off before you lose your grip.
 
-Allow about three minutes to bring it back to camp with two elves, or two minutes with **Walk faster** and **Snow shoes**. On solid ice, three steps by a carrier without Snow shoes can bring everyone down. On intact thin ice, each carrier risks breaking through with every step. Get up and lift together again to finish crossing.
+Allow about three minutes to bring it back to camp with two elves, or two minutes with **Walk faster** and **Snowshoes**. On solid ice, three steps by a carrier without Snowshoes can bring everyone down. On intact thin ice, each carrier risks breaking through with every step. Get up and lift together again to finish crossing.
 
 Carry the cannon toward your target to turn the barrel. Use **E** to release your rope or **X** to set it down for everyone. It stays where you leave it through the night. Stand behind the grounded cannon and press **E** to fire. The blast kills nearby creatures and knocks back Santa for half of his maximum health. The cannon takes a minute to reload.
 
@@ -260,7 +260,7 @@ The [compact valley](design/map-ideas/README.md) forms a loop. Take the west gat
 | Pinecones | Shoot one down with a bow or shotgun, or pick by hand. Lift a friend with **Q** and let the top elf pick with **E**. Follow two-elf markers at Holly Hollow, the uphill trails or Timber Run. Stack three elves to reach the upper branch at Timber Run and the two branches above Wisp Fen. |
 | Wisps | At dusk, follow the drifting blue lights onto the ice in Wisp Fen. Carry them home or save them for a later console. |
 
-**Thin ice.** Even the closest wisp is out of reach from shore. Each running step on intact ice has a 20% chance of breaking it. Slow down with short taps or a gentle stick tilt to reduce that to 5%. Snow shoes halve both chances. A partner can hold **E** nearby to pull you out.
+**Thin ice.** Even the closest wisp is out of reach from shore. Each running step on intact ice has a 20% chance of breaking it. Slow down with short taps or a gentle stick tilt to reduce that to 5%. Snowshoes halve both chances. A partner can hold **E** nearby to pull you out.
 
 Hold left mouse or **C** to keep chopping or mining the same target. **E** picks up a landed piece. Anyone can collect while the woodcutter keeps swinging. Picking up a resource with a tool equipped stows the tool in a free belt slot or drops it nearby if the belt is full.
 
@@ -274,7 +274,7 @@ Each matched stroke counts as one axe chop on ordinary trees. Only the saw can f
 
 **Shoulders.** Start a lift standing with free hands. The bottom elf moves and can jump. The top elf needs the right stack height for the branch. A single elf can jump to reach a two-elf branch while wearing a crow hat or after eating a hotdog. **Q** lowers a stack or lets a passenger climb down. A slap breaks the stack above the victim.
 
-**Sled.** Craft and place it like a kit. Load up to 16 units with **E**. Every ingredient in a bundle counts. Two riders fit in separate seats in addition to the cargo and pusher. **G** takes or releases the handles with empty hands. **V** boards or dismounts. The pusher steers, then the first rider takes over when the pusher lets go. Start with **W** and steer with the mouse. Use **A/D** for corrections. Downhill the pusher plants both boots and glides as fast as the riders. Release **W** to coast and keep steering. **S** brakes, then backs up. Push for speed on level ground and uphill. Loaded sleds turn more slowly. Show the available actions together when targeting the sled and keep the prompts steady in motion.
+**Sled.** Craft and place it like a kit. Load up to 16 units with **E**. Every ingredient in a bundle counts. Two riders fit in separate seats in addition to the cargo and pusher. **G** takes or releases the handles with empty hands. **V** boards or dismounts. The pusher steers, then the first rider takes over when the pusher lets go. Start with **W** and steer with the mouse. Use **A/D** for corrections. Downhill the pusher plants both boots and glides as fast as the riders. Release **W** to coast and keep steering. **S** brakes, then backs up. Push for speed on level ground and uphill. Steep runs give the sled time to build up to 26 m/s. A hard crash ejects the riders and pusher, costs each 35 HP and leaves strapped cargo aboard. Loaded sleds turn more slowly. Show the available actions together when targeting the sled and keep the prompts steady in motion.
 
 With empty hands, take the last load off away from the workshop or unload straight into the chest nearby. Gear that cannot fit on the shelf stays aboard. Raw materials still unload.
 
@@ -317,7 +317,7 @@ After tally on every night before Christmas Eve, a positive balance opens **Drea
 
 The left panel shows tomorrow’s maximum new order and any unfinished toys separately. On night one it recommends **Walk faster**, then **Sled**. Later nights show how toy designs reduce the next goal. On the final upgrade night, the crew sees an affordable weapon or defense and a toy unlock where available, with a reminder to finish the list or prepare to fight.
 
-On the first night, **Walk faster** and **Sled** cost 6 points together. **Walk faster** and **Snow shoes** cost 22. With 22 or 23 points you can choose either route. At 24 you can unlock all three. The sled still needs three wood and one stick at the Workbench.
+On the first night, **Walk faster** and **Sled** cost 6 points together. **Walk faster** and **Snowshoes** cost 22. With 22 or 23 points you can choose either route. At 24 you can unlock all three. The sled still needs three wood and one stick at the Workbench.
 
 For example, an Easy pair earns 6 points for making and delivering the opening order. Each extra car made and delivered earns another 2. Eight extras bring the bank to 22, and the ninth brings it to 24.
 
@@ -333,7 +333,11 @@ Follow the lines from the center of the snowflake. Each node opens the next choi
 | Wrapping | Big present 6 | Branches from Basic paper. [Pack four loose toys and carry together](#big-presents). |
 | Toys | Mechanical toys 3 · Electronic toys 4 | Mechanical toys require Wooden toys and Pickaxe. Learn robots before consoles and Walkie Talkies. |
 | Toys | Swift mill 16 · Long chute 12 | Swift mill follows Wooden toys and shortens cycles. Long chute follows Swift mill and adds three output spaces. |
-| Mobility | Walk faster 4 · Snow shoes 18 | Walk faster raises base speed by 20% for all elves. Snow shoes require Walk faster, add another 30% of base speed on snow, keep elves above deep drifts and prevent slipping on solid ice. |
+| Mobility | Walk faster 4 | +20% base speed for all elves. Opens all three Mobility recipes below. |
+
+Press **E** on a finished pair of snowshoes or skis to wear it. Each pair adds 30% of base speed on snow and keeps the wearer above drifts. The old pair drops beside the elf. Snowshoes grip solid ice. On skis, release **W** to glide, steer with the camera or **A/D** and brake with **S**. Steep descents can reach 24 m/s. Press **Space** during a glide to jump with your current momentum. A hard crash costs 35 HP. The skis and the item in your hand fall to the ground. Anyone can pick up the skis.
+
+At top speed on skis, a sled or a horse, hitting another elf knocks them down until a teammate holds **E** to revive them.
 
 | Workbench design | Base points | Requires | Per unit |
 |---|---:|---|---|
@@ -346,7 +350,9 @@ Follow the lines from the center of the snowflake. Each node opens the next choi
 | Screwdriver | 6 | Axe and Mechanical toys | 1 wood + 1 ore |
 | Soldering iron | 6 | Saw and Electronic toys | 2 ore + 1 stone |
 | Sled | 2 | Walk faster | 3 wood + 1 stick |
-| Millinery | 4 | Walk faster | 1 wolf head or 1 crow body, depending on the hat |
+| Snowshoes | 18 | Walk faster | 3 sticks |
+| Cross-country skis | 6 | Walk faster | 2 sticks + 2 wood |
+| Millinery | 4 | Cross-country skis | 1 wolf head or 1 crow body, depending on the hat |
 | Sharpened candy cane | 1 | — | 1 stick + 1 berry |
 | Bone knife | 2 | Sharpened candy cane | 1 bone |
 | Sword | 12 | Bone knife and Pickaxe | 1 wood + 1 ore |
@@ -394,7 +400,7 @@ Read the eyes, shoulders, jaws and raised weapons. Bites, tin guard swings and c
 - **Right-click** with a melee weapon near danger to guard for 0.9 seconds. Face a ground attacker. Guard just before contact to parry and open a counterattack. A later impact into an existing guard deals reduced damage. An overhead guard can deflect a crow from any direction.
 - **Shift** dodges along the movement direction or backwards from rest. Dodge and guard require nearby danger and footing on the ground. Watch for the next attack during recovery.
 - **Bow** shots follow the sight and drop with distance. Hold left mouse or **C** to draw, then release to fire. The gold ring marks full power after 1.5 seconds. A short draw is slower and hits more softly. Right-click to lower the bow. Arrows stay in the snow or your target for 30 seconds. The **shotgun** hits a short spread. A **grenade** is single-use, arcs toward the preview and bursts into fire and fragments on landing. Cover matters. Weapons and blasts can wound friends. Watch for the amber warning when aiming through a teammate.
-- **Barrels** start in two pairs, one in the yard and one at Split Crown. Unlock Explosive barrel after Trap and Pickaxe on the Defenses branch to make more at the Workbench. Carry and reposition an unlit barrel with **E**. A hit, shot, enemy strike or nearby explosion lights a 2.2-second fuse. A moving sled ramming a barrel detonates it immediately. Keep this a discovery in play.
+- **Barrels** start in two pairs, one in the yard and one at Split Crown. Unlock Explosive barrel after Trap and Pickaxe on the Defenses branch to make more at the Workbench. Carry and reposition an unlit barrel with **E**. A hit, shot, enemy strike or nearby explosion lights a 2.2-second fuse. A skier or sled ramming a barrel detonates it immediately. Keep this a discovery in play.
 
 ## Christmas Eve
 

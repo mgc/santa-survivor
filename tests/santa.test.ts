@@ -209,7 +209,8 @@ test('an elf with snowshoes can run clear of a stomp or a fixed coal mark carryi
     const { t, a, b, boss, s } = warning(move)
     const mark = { ...boss.attackPos }
     const p = move === 'stomp' ? a : b
-    s.owned.push('walk', 'shoes')
+    s.owned.push('walk')
+    p.footwear = { kind: 'shoes', id: ++s.serial }
     p.hand = { kind: 'bundle', id: ++s.serial, items: ['wood', 'wood', 'wood', 'wood'] }
     if (move === 'coal') t.by('a', mark, 0, -1.2)
     const at = boss.attackAt

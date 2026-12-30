@@ -55,6 +55,7 @@ try {
   await capture('boots', 611, blue)
   room.change((s) => {
     s.owned.push('walk', 'shoes', 'mechanical', 'electronic', 'bigChute', 'swiftMill', 'sled')
+    for (const p of Object.values(s.players)) p.footwear = { kind: 'shoes', id: ++s.serial }
   })
   await agree(d.crew, (a) => a.s.owned.includes('shoes'))
   await capture('shoes')
@@ -228,6 +229,7 @@ try {
   room.change((s) => {
     s.sleds = []
     s.owned = s.owned.filter((t) => t !== 'shoes')
+    for (const p of Object.values(s.players)) p.footwear = null
   })
   await capture('reset', 524, blue)
   console.log('done', report.views.length)

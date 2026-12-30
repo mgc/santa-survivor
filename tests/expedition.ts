@@ -37,6 +37,7 @@ import {
   type Stock,
 } from '../src/game/items.ts'
 import { crafts, recipes } from '../src/game/recipes.ts'
+import { flightTime } from '../src/game/drops.ts'
 import { foldTime } from '../src/game/machine.ts'
 import { match, unmade, wispNeed } from '../src/game/orders.ts'
 import { remaining, target, toolSite } from '../src/game/interaction.ts'
@@ -620,6 +621,31 @@ export class Expedition {
     assert(slot >= 0)
     yield* this.press(id, 'equip', { qty: slot + 1 })
   }
+  *snowshoes(): Script {
+    const { s } = this
+    if (!s.owned.includes('shoes')) return
+    // Equip the loggers, maker and courier. Each pair costs sticks, a
+    // trip to the bench and a pickup, including on the solo route.
+    const crew = this.t.ids.slice(0, 4).filter((id) => !s.players[id].footwear)
+    const trips = []
+    let missing = crew.length * crafts.shoes.stick! - s.stock.stick
+    for (const id of crew) {
+      if (missing <= 0) break
+      const qty = Math.min(tune.capacity, missing)
+      trips.push(this.gather(id, 'stick', qty))
+      missing -= qty
+    }
+    yield* this.together(...trips)
+    for (const id of crew) {
+      const p = s.players[id]
+      yield* this.station(id, bench)
+      yield* this.press(id, 'craft', { choice: 'shoes' }, bench)
+      const pair = s.dropped.findLast((d) => d.item.kind === 'shoes')!
+      while (s.now < pair.at + flightTime(pair)) yield
+      yield* this.press(id, 'e', {}, pair)
+      assert.deepEqual(p.footwear, pair.item)
+    }
+  }
   *wisps(id: string, count: number): Script {
     const p = this.s.players[id],
       s = this.s
@@ -966,6 +992,7 @@ export class Expedition {
     )
       this.run(this.finishOvernight())
     if (s.day > 1) this.run(this.tool('a', 'axe'))
+    if (s.owned.includes('shoes') && !this.t.a.footwear) this.run(this.snowshoes())
     if (s.owned.includes('pickaxe') && (jobs.robot || jobs.console || jobs.walkieTalkie))
       this.run(this.tool('a', 'pickaxe'))
     const cones = jobs.bird - s.stock.cone

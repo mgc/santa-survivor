@@ -40,6 +40,8 @@ const names = [
   'shotgun',
   'rack',
   'sled',
+  'ski-pole',
+  'ski-glide',
   'ice-creak',
   'ice-break',
   'snarl',
@@ -332,7 +334,7 @@ export function audio() {
   // Reuse one lane per sound. The two parts of the mill turn at
   // different rates so a long queue never repeats as one short loop.
   function ambience(
-    name: 'forest' | 'gust' | 'surf' | 'sled' | 'clockwork' | 'flywheel' | 'paper' | 'recorder',
+    name: 'forest' | 'gust' | 'surf' | 'sled' | 'ski-glide' | 'clockwork' | 'flywheel' | 'paper' | 'recorder',
     gain: number,
     pitch = 1,
     direction?: SoundPoint,
@@ -349,7 +351,7 @@ export function audio() {
       const pan = direction || name === 'recorder' ? spatialPanner(ctx) : undefined
       // Only sustained scenery, machinery and the score yield to calls.
       // Keep moving sleds, the recorder and one-shot warnings independent.
-      const output = name === 'sled' || name === 'recorder' ? master! : background!
+      const output = name === 'sled' || name === 'ski-glide' || name === 'recorder' ? master! : background!
       if (pan) {
         positionSound(pan, listener, direction, right, 0)
         source.connect(vol).connect(pan).connect(output)

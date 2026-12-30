@@ -38,7 +38,7 @@ export class Lifts {
           ...p,
           x: MathUtils.lerp(from.x, to.x, k),
           z: MathUtils.lerp(from.z, to.z, k),
-          y: from.y * (1 - t) + (cause === 'fall' ? 3.88 : 2.3) * t * (1 - t),
+          y: from.y * (1 - t) + (cause === 'fall' || cause === 'ram' ? 3.88 : 2.3) * t * (1 - t),
         }
       }
       const last = this.poses[p.i]

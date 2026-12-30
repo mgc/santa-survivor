@@ -13,6 +13,7 @@ import {
   products,
   type BenchMaterial,
   type Hat,
+  type Footwear,
   type Toy,
 } from '../game/items.ts'
 import { designs } from '../game/designs.ts'
@@ -53,10 +54,12 @@ export function wispHint(n: number) {
   return 'Requires ' + (n === 1 ? 'a wisp' : count(n, 'wisp')) + ' · Wisp Fen at dusk'
 }
 export const popsicleBonus = '+' + Math.round(tune.popsicleGain * 100) + '%'
-export const hatBonus: Record<Hat, string> = {
+export const wearBonus: Record<Hat | Footwear, string> = {
   bearCrown: `+${tune.crownCapacity} carry capacity`,
   wolfHat: `+${tune.wolfWalkGain * 100}% walk speed`,
   crowHat: 'Jump for pinecones',
+  shoes: `+${tune.snowGain * 100}% on snow · Ice grip`,
+  skis: `+${tune.snowGain * 100}% on snow · Glide downhill`,
 }
 // The pickup prompt, waypoint and toast use the same recipe and unlock.
 export function huntingTip(s: World, material: BenchMaterial) {

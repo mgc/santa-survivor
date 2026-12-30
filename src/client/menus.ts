@@ -60,7 +60,7 @@ import {
   html,
   preview,
   foodEffect,
-  hatBonus,
+  wearBonus,
   swatch,
   threat,
   txt,
@@ -378,7 +378,7 @@ const benchPlans = {
   wolfHat: {
     family: 'Millinery',
     name: gearNames.wolfHat,
-    effect: hatBonus.wolfHat + ' while worn.',
+    effect: wearBonus.wolfHat + ' while worn.',
   },
   crowHat: {
     family: 'Millinery',
@@ -455,8 +455,8 @@ function bench(s: World, pool: ReturnType<typeof benchSupplies>, n: number, fami
     '<p class="small">Chop fallen wolves or bears with an axe or sword. Pick up fallen crows.</p>' +
     '<h3>Gear</h3>' +
     `<p class="small">Use ${keyName('1–3')} to stow or swap gear. Pick up extras with ${keyName('E')}.</p>` +
-    (s.owned.includes('millinery')
-      ? `<p class="small">${keyName('E')} swaps hats beside the bench.</p>`
+    (s.owned.includes('millinery') || owned.includes('shoes') || owned.includes('skis')
+      ? `<p class="small">Pick up hats or footwear with ${keyName('E')} to wear them. The old item drops beside you.</p>`
       : '') +
     (owned.includes('barricade') || owned.includes('sled')
       ? `<h3>Defenses & sleds</h3><p class="small">Aim on open snow and press ${keyName('E')} to place.</p>`
@@ -721,7 +721,7 @@ function controls(s: World) {
     shiftLength(s) +
     '. With ' +
     duskTime(s) +
-    ' left, wisps appear at Wisp Fen. Thin ice can break with each step (20%, or 5% at a walk). Snow shoes halve both risks. In drifts, follow an elf’s tracks or wear snow shoes to keep your speed. Sleds gain speed in fresh snow. Clear the square at the bell. If everyone falls, the game ends.</p></section>'
+    ' left, wisps appear at Wisp Fen. Thin ice can break on each step (20% running, 5% walking slowly). Craft footwear at the Workbench and pick it up to wear it. Snowshoes halve both risks. Follow tracks to cross drifts. Skis glide downhill. Pull back to brake. Sleds gain speed in fresh snow. Clear the square at the bell. If everyone falls, the game ends.</p></section>'
   )
 }
 

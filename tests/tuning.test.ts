@@ -300,9 +300,9 @@ test('Snowflake scales each paid price and preserves the original refund through
   t.reveal()
   const s = t.s
   assert.equal(s.phase, 'snowflake')
-  assert.equal(treeCost(), 219)
-  assert.equal(treeCost(140), 308)
-  assert.equal(treeCost(150), 332)
+  assert.equal(treeCost(), 225)
+  assert.equal(treeCost(140), 316)
+  assert.equal(treeCost(150), 341)
   assert.equal(upgradePrice('axe', 300), 0)
   assert.equal(upgradePrice('cane', 10), 1)
   const saved = createDoc(t.game, 'a')
@@ -351,6 +351,7 @@ test('every preset scales the complete Dream tree and refunds each purchase at i
       assert.equal(priceFor(s, 'boneKnife'), 3)
       assert.equal(priceFor(s, 'millinery'), 6)
       assert.equal(priceFor(s, 'shoes'), 27)
+      assert.equal(priceFor(s, 'skis'), 9)
       assert.equal(priceFor(s, 'barrel'), 36)
       s.bank = treeCost(150)
       const paid = designIds.filter((k) => designs[k].price)
@@ -401,9 +402,10 @@ test('isolated forecasts spend finite timber and can compare redwoods with four-
   assert.equal(saw.used.wood - cut, saw.supply.wood)
   assert.equal(sticks.used.wood - crafted, sticks.supply.wood)
   assert.equal(sticks.extraTimber, 0)
+  assert(sticks.shifts.some((d) => d.upgrades.includes('shoes')))
   assert.equal(
     sticks.used.stick,
-    crafted * 4 + 2 + sticks.shifts.reduce((n, d) => n + d.toys.bird * 2, 0),
+    crafted * 4 + 2 + crew.crew * 3 + sticks.shifts.reduce((n, d) => n + d.toys.bird * 2, 0),
   )
   for (const f of [saw, sticks]) {
     assert.equal(f.shifts.length, 12)

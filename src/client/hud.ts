@@ -25,7 +25,7 @@ import {
   qualityBonus,
   gearNames,
   isBenchMaterial,
-  isHat,
+  isWearable,
   isToy,
   itemName,
   papers,
@@ -52,7 +52,7 @@ import { icon, installIcons } from './icons.ts'
 import { menus } from './menus.ts'
 import type { LobbyPreview } from './lobby.ts'
 import { paperPreference } from './paper.ts'
-import { el, hatBonus, html, huntingTip, swatch, txt, type Send } from './signs.ts'
+import { el, wearBonus, html, huntingTip, swatch, txt, type Send } from './signs.ts'
 import { snowflake } from './snowflake.ts'
 import { results } from './results.ts'
 import type { Profile } from '../game/profile.ts'
@@ -618,14 +618,16 @@ export function createHud(
         if (hat && crownFor(s, p)?.at !== crownFor(previous, p)?.at) {
           const label =
             hat === 'bearCrown' ? 'The bear’s crown is yours!' : gearNames[hat] + ' equipped'
-          toast(label + ' · ' + hatBonus[hat])
+          toast(label + ' · ' + wearBonus[hat])
+        } else if (p.footwear && p.footwear.id !== before?.footwear?.id) {
+          toast(gearNames[p.footwear.kind] + ' equipped · ' + wearBonus[p.footwear.kind])
         } else if (p.useAt !== before?.useAt && p.useCue === 'handle') {
           const made = s.dropped.find(
             (d) =>
               d.at === p.useAt &&
               d.from.x === bench.x &&
               d.from.z === bench.z &&
-              isHat(d.item.kind),
+              isWearable(d.item.kind),
           )
           if (made) toast(itemName(made.item) + ' ready · ' + keyName('E') + ' to wear')
         }

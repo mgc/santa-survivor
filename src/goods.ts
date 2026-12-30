@@ -3,6 +3,7 @@ import { bedside, cabinElfScale, indoors } from './game/interior.ts'
 import { presentView } from './present-view.ts'
 import { recorderGeometry } from './recorder.ts'
 import { trophy } from './trophy-art.ts'
+import { skiPart } from './ski-art.ts'
 import { fountainArt } from './fountain.ts'
 import * as T from 'three'
 import { clamp, dist, diff, type Vec } from './game/geometry.ts'
@@ -45,6 +46,8 @@ const toys = {
 const gifts = { basic: 'Package', fancy: 'Gala', ribbon: 'BowGift', bag: 'Bag' }
 // Height of the mesh pivot when the loose item rests on the snow.
 const dropHeight: Partial<Record<Item['kind'], number>> = {
+  shoes: 0.145,
+  skis: 0.119,
   wolfHead: 0.227,
   crowBody: 0.22,
   wolfHat: 0.25,
@@ -176,6 +179,18 @@ export function goods(scene: T.Scene, m: Models, eye?: Vec) {
       const mesh = new T.Mesh(recorder, m.painted)
       mesh.castShadow = mesh.receiveShadow = true
       g.add(mesh)
+    } else if (item.kind === 'shoes' || item.kind === 'skis') {
+      for (const side of [-1, 1]) {
+        if (item.kind === 'shoes') m.make('Snowshoe', g, side * 0.178)
+        else {
+          const ski = skiPart(m, g, 'Ski')
+          ski.scale.setScalar(0.76)
+          ski.position.x = side * 0.116
+          const pole = skiPart(m, g, 'SkiPole')
+          pole.position.set(side * 0.236, -0.043, 0.48)
+          pole.rotation.x = Math.PI / 2
+        }
+      }
     } else if (item.kind === 'bearCrown') m.make('BearCrown', g, 0, 0, 0, 1.155, m.lit)
     else if (
       isBenchMaterial(item.kind) ||

@@ -26,7 +26,12 @@ export type Steering = Pick<Control, 'x' | 'z'> & { at: number }
 // with it so merely turning a corner never winds up the ropes.
 export function pullRopes(c: Load, pads: Map<string, Steering>, s: World) {
   const m = c.motion
+  let paceSum = 0,
+    grip = 0
   const crew = Object.entries(c.grips).map(([id, { slot }]) => {
+    const p = s.players[id]
+    paceSum += walkingMultiplier(s, m, p)
+    if (p.footwear?.kind === 'shoes') grip++
     const pull = (m.pulls[id] ??= { x: 0, z: 0, vx: m.vx, vz: m.vz })
     const u = pads.get(id)
     const size = u && s.now - u.at <= tune.inputTimeout ? Math.hypot(u.x, u.z) : 0
@@ -43,10 +48,10 @@ export function pullRopes(c: Load, pads: Map<string, Steering>, s: World) {
   const n = crew.length
   // Calibrate only the steady, all-in pace. Speed in every other case
   // falls out of net force and drag, including a single elf tugging six.
-  const speedLimit = (isSaw(c) ? sawSpeed : pace[n]) * walkingMultiplier(s, m)
+  const speedLimit = (isSaw(c) ? sawSpeed : pace[n]) * (paceSum / n)
   const drag = n * (thrust / speedLimit - walkingDrag)
   const mass =
-    (isSaw(c) ? 38 : loadMass) * (!s.owned.includes('shoes') && onIce(m.x, m.z) ? 1.8 : 1)
+    (isSaw(c) ? 38 : loadMass) * (onIce(m.x, m.z) ? 1 + 0.8 * (1 - grip / n) : 1)
   const cx = crew.reduce((sum, q) => sum + q.arm.x, 0) / n
   const cz = crew.reduce((sum, q) => sum + q.arm.z, 0) / n
   for (let step = 0; step < substeps; step++) {

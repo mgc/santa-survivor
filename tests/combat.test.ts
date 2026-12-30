@@ -427,7 +427,10 @@ test('a full load draws a bite unless upgraded boots outpace the wolf, which sur
     const start = { x: -14, z: 13 }
     t.by('a', start, 3, 0)
     t.by('b', start, 30, 0)
-    if (upgraded) s.owned.push('walk', 'shoes')
+    if (upgraded) {
+      s.owned.push('walk')
+      a.footwear = { kind: 'shoes', id: ++s.serial }
+    }
     a.hand = { kind: 'bundle', items: ['ore', 'ore', 'ore', 'ore'], id: ++s.serial }
     const wolf = spawnEnemy(s, 'wolf', start, 0)
     let threatened = false

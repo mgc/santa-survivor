@@ -266,7 +266,6 @@ test('missed taps nudge the blade and matched strokes reverse it with four mitte
         null,
         null,
         undefined,
-        false,
         undefined,
         undefined,
         undefined,
@@ -395,7 +394,7 @@ test('Every snow vertex, including both sides of a seam, finds the same nearest 
     }
 })
 
-test('Each unlock puts a pair of snowshoes on the ankle pivots and reset removes them', () => {
+test('Equipped snowshoes follow both ankle pivots and reset removes them', () => {
   for (let i = 0; i < names.length; i++) {
     const p = newElf(i)
     const rig = elf(new T.Scene(), m, i)
@@ -403,7 +402,8 @@ test('Each unlock puts a pair of snowshoes on the ankle pivots and reset removes
     assert.equal(shoes.length, 2)
     const frame = (shod: boolean) => {
       m.shadows.begin(p.x, p.z)
-      rig.update(p, 3000, 1 / 60, [p], null, null, undefined, shod)
+      p.footwear = shod ? { kind: 'shoes', id: 1 } : null
+      rig.update(p, 3000, 1 / 60, [p])
       rig.root.updateMatrixWorld()
     }
     frame(false)
@@ -426,6 +426,52 @@ test('Each unlock puts a pair of snowshoes on the ankle pivots and reset removes
     frame(false)
     assert(shoes.every((q) => !q.visible))
   }
+})
+
+test('ski bindings stay under the boots through a kick and poles stow when carrying an item', () => {
+  const p = newElf(0)
+  const plants: number[] = []
+  const rig = elf(new T.Scene(), m, p.i, 'light', (_, side) => plants.push(side))
+  const stamp = () => {}
+  const skis = rig.root.getObjectsByProperty('name', 'Ski')
+  const poles = rig.root.getObjectsByProperty('name', 'SkiPole')
+  assert.equal(skis.length, 2)
+  assert.equal(poles.length, 2)
+  p.footwear = { kind: 'skis', id: 1 }
+  Object.assign(p, { x: 0, z: 17, vz: -6, face: 0 })
+  let maxHeel = 0
+  for (let i = 0; i < 45; i++) {
+    p.z -= 0.1
+    m.shadows.begin(p.x, p.z)
+    rig.update(p, 3000 + i * 1000 / 60, 1 / 60, [p], null, null, stamp)
+    rig.root.updateMatrixWorld()
+    for (const ski of skis) {
+      const boot = ski.parent!
+      assert(ski.visible && boot.name === 'Boot')
+      const toe = new V(0, -0.1, -0.12)
+      assert(ski.localToWorld(toe.clone()).distanceTo(boot.localToWorld(toe)) < 1e-5)
+      const center = ski.getWorldPosition(new V())
+      const axis = new V(0, 0, 1).transformDirection(ski.matrixWorld)
+      const span = 0.68 / Math.hypot(axis.x, axis.z)
+      const height = (d: number) => snowHeight(center.x + d * axis.x, center.z + d * axis.z)
+      assert(Math.abs(2 * span * axis.y - (height(span) - height(-span))) < 0.001)
+      maxHeel = Math.max(maxHeel, ski.rotation.x)
+    }
+    assert(poles.every((q) => q.visible))
+  }
+  assert(maxHeel > 0.22)
+  assert.deepEqual(plants, [1, -1])
+  p.skiGlide = true
+  for (let i = 0; i < 40; i++) {
+    p.z -= 0.2
+    rig.update(p, 3800 + i * 1000 / 60, 1 / 60, [p], null, null, stamp)
+  }
+  assert.deepEqual(plants, [1, -1])
+  p.hand = { kind: 'axe', id: 2 }
+  rig.update(p, 4500, 1 / 60, [p])
+  assert(skis.every((q) => q.visible) && poles.every((q) => !q.visible))
+  rig.reset()
+  assert([...skis, ...poles].every((q) => !q.visible))
 })
 
 test('the bear crown flies to each animated head, replaces its cap and resets on replay', () => {
@@ -619,7 +665,6 @@ test('an early snowball hit still lets the throwing hand finish its sweep', () =
       age < 0 ? { kind: 'snowball', id: 42 } : null,
       null,
       undefined,
-      false,
       undefined,
       undefined,
       undefined,
@@ -640,12 +685,13 @@ test('slipping kicks up both boots, then the elf plants the snowshoes to stand',
   const rig = elf(new T.Scene(), m, 0, 'original')
   const shoes = rig.root.getObjectsByProperty('name', 'Snowshoe')
   const bounds = (name: string) => new T.Box3().setFromObject(rig.root.getObjectByName(name)!, true)
+  p.footwear = { kind: 'shoes', id: 1 }
   const stamp = () => assert.fail('a seated elf cannot stamp a footprint')
   const at = 8000
   function frame(age: number) {
     p.z -= 0.06
     m.shadows.begin(p.x, p.z)
-    rig.update(p, at + age, 1 / 60, [p], null, null, stamp, true)
+    rig.update(p, at + age, 1 / 60, [p], null, null, stamp)
     rig.root.updateMatrixWorld()
   }
   frame(-1)
@@ -680,7 +726,6 @@ test('the defeat pose keeps a freezing elf at the waterline', () => {
       null,
       null,
       undefined,
-      false,
       undefined,
       defeatAge,
       undefined,
@@ -723,7 +768,6 @@ test('Boot landings stamp snow before and after stepping over a log', () => {
         null,
         null,
         stamp,
-        false,
         undefined,
         undefined,
         undefined,
@@ -812,7 +856,7 @@ test('a downhill pusher plants both boots without footsteps, then walks again on
     m.shadows.begin(sled.x, sled.z)
     props.begin()
     props.update(s, p, now, 1 / 60, () => {})
-    rig.update(p, now, 1 / 60, [p], null, null, () => prints++, false, props.runner(sled.id))
+    rig.update(p, now, 1 / 60, [p], null, null, () => prints++, props.runner(sled.id))
     props.finish()
     scene.updateMatrixWorld()
   }
@@ -914,13 +958,14 @@ test('Ore fills the bed in a mound, and both mittens follow the rail during turn
   s.sleds.push(sled)
   for (let i = 0; i < 4; i++)
     sled.cargo.push({ id: ++s.serial, kind: 'bundle', items: ['ore', 'ore', 'ore', 'ore'] })
+  p.footwear = { kind: 'shoes', id: ++s.serial }
   Object.assign(p, { sled: sled.id, pushing: true, vz: -4 })
   const frame = (now: number) => {
     m.shadows.begin(sled.x, sled.z)
     props.begin()
     props.update(s, p, now, 1 / 60, () => {})
     const root = props.runner(sled.id)!
-    rig.update(p, now, 1 / 60, [p], null, null, undefined, true, root)
+    rig.update(p, now, 1 / 60, [p], null, null, undefined, root)
     props.finish()
     scene.updateMatrixWorld()
     return root
@@ -1259,8 +1304,9 @@ test('instanced boots follow the planted feet and return to the local stencil du
   const crew = players.map((p) => elf(scene, m, p.i))
   const mark = visibility(m, crew[0])
   const collect = crewLimbs(scene, m, crew)
-  for (const p of players)
-    crew[p.i].update(p, 3012, 1 / 60, players, null, null, undefined, p.i === 0)
+  players[0].footwear = { kind: 'shoes', id: 1 }
+  players[1].footwear = { kind: 'skis', id: 2 }
+  for (const p of players) crew[p.i].update(p, 3012, 1 / 60, players)
   const boot = scene.getObjectByName('CrewBoot') as T.InstancedMesh
   const shoes = scene.getObjectByName('CrewSnowshoe') as T.InstancedMesh
   const local = crew[0].root.getObjectByName('Boot') as T.Mesh<T.BufferGeometry, T.Material>
@@ -1269,6 +1315,8 @@ test('instanced boots follow the planted feet and return to the local stencil du
   collect()
   assert.equal(boot.count, 4)
   assert.equal(shoes.count, 2)
+  assert.equal((scene.getObjectByName('CrewSki') as T.InstancedMesh).count, 2)
+  assert.equal((scene.getObjectByName('CrewSkiPole') as T.InstancedMesh).count, 2)
   assert(!local.layers.isEnabled(0))
   boot.getMatrixAt(0, matrix)
   assert.deepEqual(matrix.elements, local.matrixWorld.elements.map(Math.fround))

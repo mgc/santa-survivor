@@ -10,7 +10,7 @@ import { clear } from './movement.ts'
 import { walkingDrag } from './snowpack.ts'
 import { slapTarget } from './slap.ts'
 import { online, type Enemy, type World } from './world.ts'
-import type { Action } from './player.ts'
+import type { Action, Elf } from './player.ts'
 import type { Shift } from './shift.ts'
 
 // Used by both the Workbench and the input-driven balance tests. The
@@ -39,15 +39,15 @@ function clearance(pos: Vec, e: Enemy) {
 
 // Consider the snow an elf can reach before the nearest warning ends.
 // A sidestep can clear two overlapping marks and still be in slap range.
-export function evade(p: Vec, s: World, threat: Enemy, target: Enemy, spacing = 1.8) {
+export function evade(p: Elf, s: World, threat: Enemy, target: Enemy, spacing = 1.8) {
   const heading =
     threat.attack === 'swing' || dist(p, threat.attackPos) < 0.19
       ? bearing(threat, p)
       : bearing(threat.attackPos, p)
   let best = -Infinity,
-    goal = p
+    goal: Vec = p
   // Plan a reachable sidestep even when there is no packed path out.
-  const pace = s.owned.includes('shoes') ? 1 : walkingDrag(s, p)
+  const pace = p.footwear ? 1 : walkingDrag(s, p)
   const reach = Math.min(4.35, Math.max(1, (threat.attackAt - s.now) * 0.0051 * pace))
   for (let i = 0; i < 12; i++) {
     const f = forward(heading + (Math.PI * i) / 6)

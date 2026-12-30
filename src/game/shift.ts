@@ -14,7 +14,7 @@ import { letGo, moveLoad, parkPresents, resetLoads } from './carry.ts'
 import { requestSaw } from './saw.ts'
 import { advanceCannonball } from './cannon-fire.ts'
 import { settleChops } from './carcasses.ts'
-import { settleHat } from './headwear.ts'
+import { dropWearable, loseSkis, settleWearable } from './wearables.ts'
 import {
   bufferTime,
   dodgeDelay,
@@ -56,6 +56,7 @@ import { edit, commit, refundInvalidChoices } from './designs.ts'
 import { rulesFor } from './tuning.ts'
 import { isDifficulty, type Difficulty } from './difficulty.ts'
 import { walk } from './movement.ts'
+import { Impacts } from './impacts.ts'
 import { canMakeSnowAngel, snowAngel } from './snow-angel.ts'
 import { weapons } from './items.ts'
 import {
@@ -79,6 +80,9 @@ import {
   detonateDue,
   advanceSnowballs,
   advanceArrows,
+  crashSkis,
+  crashSled,
+  knockDown,
   fire,
   flash,
   hurt,
@@ -215,6 +219,7 @@ export class Shift {
     // Return the absent elf’s inventory in place, including during a vote.
     releaseHand(s, p)
     for (const item of p.pack) if (item) drop(s, p, item)
+    if (p.footwear) dropWearable(s, p, p.footwear)
     const hole = occupiedHole(s, id)
     if (hole) hole.victim = ''
     delete s.players[id]
@@ -323,8 +328,8 @@ export class Shift {
     for (const p of Object.values(s.players)) {
       p.strongUntil = 0
       limitBundle(s, p)
-      const { hand, pack, connected } = p
-      Object.assign(p, newElf(p.i, p.id, s.day), { hand, pack, connected })
+      const { hand, pack, footwear, connected } = p
+      Object.assign(p, newElf(p.i, p.id, s.day), { hand, pack, footwear, connected })
       if (p.connected) this.pads.set(p.id, pad(s.round, p.yaw))
     }
     for (const sled of s.sleds) {
@@ -559,7 +564,7 @@ export class Shift {
     }
     for (const p of players) {
       if (this.coordinator && p.drink) settleDrink(s, p)
-      if (this.coordinator && p.tryOn) settleHat(s, p)
+      if (this.coordinator && p.tryOn) settleWearable(s, p)
       if (this.coordinator && p.bowRequest) settleBow(s, p)
       if (this.localSeat && this.localSeat !== p.id) continue
       limitBundle(s, p)
@@ -929,6 +934,7 @@ export class Shift {
     if (!live(s) && !waiting) return
     this.paths.begin(s)
     const players = online(s)
+    const impacts = new Impacts()
     for (const [id, u] of this.pads) {
       if (this.localSeat && this.localSeat !== id) continue
       const p = s.players[id]
@@ -939,7 +945,30 @@ export class Shift {
         u.coast = false
       }
       const wasUp = !p.slip
-      walk(p, u, 1 / tune.hz, players, s, now, this.paths)
+      const { x, z } = p
+      const rebound = walk(p, u, 1 / tune.hz, players, s, now, this.paths)
+      const rammed =
+        !waiting &&
+        p.footwear?.kind === 'skis' &&
+        p.hp &&
+        !p.y &&
+        !p.vy &&
+        !p.slip &&
+        impacts.sweep(
+          s,
+          { x, z },
+          p,
+          tune.radius,
+          [id],
+          Math.hypot(p.vx, p.vz) >= tune.skiTopSpeed * tune.fullSpeed,
+        )
+      if (rebound || rammed) {
+        // A powder collision gets its damage and knockback from the blast.
+        if (rammed) loseSkis(s, p, p)
+        else if (rebound) crashSkis(s, p, rebound)
+        u.pending = u.queued = undefined
+        u.coast = false
+      }
       if (waiting) continue
       if (wasUp && p.slip) {
         u.pending = u.queued = undefined
@@ -956,10 +985,10 @@ export class Shift {
     seatCrew(s)
     if (s.horse) {
       if (this.coordinator) {
-        const thrown = moveHorse(s, this.pads, this.hoofprints)
+        const thrown = moveHorse(s, this.pads, this.hoofprints, impacts)
         if (thrown) {
           // Both riders and their cargo must be clear before a knockout releases gear.
-          const damage = tune.maxHealth * tune.horseCrashDamage
+          const damage = tune.maxHealth * tune.crashDamage
           for (const id of thrown) hurt(s, s.players[id], damage, s.horse.motion, false)
         }
       } else seatHorse(s)
@@ -970,15 +999,19 @@ export class Shift {
     }
     syncStacks(s)
     if (this.coordinator && !s.mill.running && s.mill.queue.length) start(s)
-    const impacts = moveSleds(s, this.pads, this.localSeat, this.coordinator)
+    moveSleds(s, this.pads, this.localSeat, this.coordinator, impacts)
     // Record every seat after moving everyone. The order of the crew
     // cannot give one player a head start on a fresh cut.
     this.paths.sample(s)
     this.rides.sample(s, this.coordinator)
     syncBarrels(s)
-    if (impacts) {
-      // Resolve all riders at their actual impact positions before damage.
-      for (const b of impacts) detonate(s, b)
+    if (impacts.crashes.length || impacts.hits.size || impacts.barrels.size) {
+      for (const v of impacts.crashes) crashSled(s, v)
+      for (const [p, push] of impacts.hits) {
+        const from = { x: p.x - push.x, z: p.z - push.z }
+        if (knockDown(s, p, ++s.serial, push, from)) p.knock!.cause = 'ram'
+      }
+      for (const b of impacts.barrels) detonate(s, b)
       this.outcome()
       if (!live(s)) return
     }

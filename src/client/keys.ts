@@ -23,7 +23,7 @@ export function movement(yaw: number, f: number, r: number, sled: boolean, coast
     r = (r * throttle) / length
   }
   const input = { x: f * s + r * c, z: r * s - f * c, yaw }
-  return sled && coast ? { ...input, coast: true } : input
+  return coast ? { ...input, coast: true } : input
 }
 
 // Use physical keys. With Num Lock off the same keys report names such

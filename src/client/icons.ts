@@ -262,6 +262,16 @@ const designs: Record<Design, string> = {
     ink('M6 23L10 27M8 20L13 25', ivory, 1.3) +
     path('M7 17L10 15L19 23L17 26Z', gold),
   shoes: disc(11, 21, 9, blue) + boot + ink('M5 10L20 20M18 10L6 20', ivory, 2),
+  skis: [-1, 1]
+    .map(
+      (side) =>
+        `<g transform="rotate(${side * 33} 16 16)">` +
+        path('M13 31V5Q13 1 16 0Q19 1 19 5V31Z', red) +
+        ink('M14 7L16 5L18 7M14 26H18', ivory, 1.6) +
+        path('M13 13H19V18H13Z', gold) +
+        '</g>',
+    )
+    .join(''),
   sled:
     path('M7 9L27 5L28 15L5 20Z', wood) +
     ink('M9 20V27M24 17V24M3 14L2 20Q2 31 10 28L30 23', gold, 2.4) +

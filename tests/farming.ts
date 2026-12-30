@@ -4,6 +4,7 @@ import { isToy } from '../src/game/items.ts'
 import { demand, match, unmade } from '../src/game/orders.ts'
 import { budget } from '../src/game/planner.ts'
 import { tune } from '../src/game/rules.ts'
+import { crafts } from '../src/game/recipes.ts'
 import { chest } from '../src/game/yard.ts'
 import { Expedition, seconds } from './expedition.ts'
 
@@ -38,7 +39,7 @@ export class Farming extends Expedition {
     // also use Fancy paper to earn a second point while the mill is idle.
     if (method === 'ribbon') wish.push('ribbon', 'bag', 'fancy')
     wish.push('walk', 'shoes', 'swiftMill', 'bigChute')
-    // Save spare first-night points for Snow shoes and Swift mill.
+    // Save spare first-night points for Snowshoes and Swift mill.
     if (s.day > 1) {
       // Keep simple builds on wood and their chosen paper until the last
       // vote, then try to buy every remaining affordable design.
@@ -76,6 +77,16 @@ export class Farming extends Expedition {
     this.prepare(jobs)
     this.run(this.supplies(jobs), this.serve(jobs, stored))
     const manufactureEnd = seconds(s.now - s.started)
+    // Large crews can stock sticks for tomorrow's footwear in the daylight
+    // left after today's orders. Each trip still uses the normal harvest.
+    if (t.ids.length >= 4 && !s.owned.includes('shoes') && s.deadline - s.now > 36_000) {
+      const missing = 4 * crafts.shoes.stick! - s.stock.stick
+      if (missing > 0)
+        this.run(
+          this.gather('c', 'stick', Math.min(2 * tune.capacity, missing)),
+          this.gather('d', 'stick', Math.max(0, missing - 2 * tune.capacity)),
+        )
+    }
     this.waitForBell()
     const tally = s.tally!
     assert(tally)
@@ -154,6 +165,7 @@ export function farm(
 // Price comparison uses the former data only in this controlled-clock process.
 // Every purchase still goes through the same dependency, bank and vote checks.
 const oldCosts: Partial<Record<Design, number>> = {
+  skis: 0,
   boneKnife: 0,
   millinery: 0,
   bigPresent: 0, // Absent from the earlier upgrade tree.
@@ -205,13 +217,12 @@ function sample() {
       )
     }
   }
-  // Fund the full 219-point tree before the last vote. The pair collects
-  // two extra cones on day three's shared lift for birds instead of another
-  // log trip. Larger crews deliver two more cars to cover the snowshoe price.
+  // Buy the entire tree before the last vote. The pair takes one extra
+  // cone on day three's shared lift and makes a bird to save a log trip.
   const stress = [
-    farm(2, 'ribbon', [17, 17, 13, 10], 300, 2),
-    farm(4, 'ribbon', [13, 13, 13, 12]),
-    farm(6, 'ribbon', [8, 12, 13, 11]),
+    farm(2, 'ribbon', [17, 15, 13, 10], 300, 1),
+    farm(4, 'ribbon', [13, 13, 14, 13]),
+    farm(6, 'ribbon', [12, 10, 14, 12]),
   ]
   for (const run of stress) {
     assert.equal(

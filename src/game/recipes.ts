@@ -1,5 +1,6 @@
 import {
   craftedHats,
+  footwear,
   gearIds,
   materialText,
   stockText,
@@ -43,7 +44,7 @@ export const meals: Record<Food, FoodRecipe> = {
 }
 // Raw wood uses the same batch and supply rules as equipment, but is
 // always available and stays a material rather than a belt item.
-export const benchIds = [...gearIds, ...craftedHats, 'barrel', 'bigPresent', 'wood'] as const
+export const benchIds = [...gearIds, ...footwear, ...craftedHats, 'barrel', 'bigPresent', 'wood'] as const
 export type BenchItem = (typeof benchIds)[number]
 // Each hunting material has its own serial on the shelf, like a cut of meat.
 export const crafts: Record<BenchItem, Cost & { extra?: BenchMaterial }> = {
@@ -56,6 +57,8 @@ export const crafts: Record<BenchItem, Cost & { extra?: BenchMaterial }> = {
   screwdriver: { wood: 1, ore: 1 },
   iron: { ore: 2, stone: 1 },
   sled: { wood: 3, stick: 1 },
+  shoes: { stick: 3 },
+  skis: { wood: 2, stick: 2 },
   barricade: { wood: 1, stick: 1 },
   trap: { stick: 2, stone: 1 },
   turret: { wood: 2, ore: 2 },

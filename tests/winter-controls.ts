@@ -3,13 +3,14 @@ import { keyName, layout } from '../src/client/keys.ts'
 import { snowCover, snowDepth } from '../src/game/snowpack.ts'
 import type { World } from '../src/game/world.ts'
 
-import { forecast, names, startView, views, type Preset } from './winter-settings.ts'
+import { downhill, forecast, names, startView, views, type Preset } from './winter-settings.ts'
 
 const options = [
   ['boots', 'Boots', 'B'],
   ['shoes', 'Snowshoes', 'Shift+1'],
   ['sled', 'Sled', 'Shift+2'],
   ['horse', 'Horse', 'Shift+3'],
+  ['skis', 'Skis', 'Shift+4'],
 ] as const
 
 // Install before main registers the production room-switch reload handler.
@@ -73,8 +74,12 @@ function controls(session: GameSession, initial: string) {
       (key === 'boots' ? 'Remove all gear' : 'Toggle ' + name.toLowerCase()) + ' · ' + shortcut
     button.setAttribute('aria-keyshortcuts', shortcut)
     button.onclick = () => {
-      if (key === 'boots') gear = { shoes: false, sled: false, horse: false }
-      else gear[key] = !gear[key]
+      if (key === 'boots') gear = { shoes: false, skis: false, sled: false, horse: false }
+      else {
+        gear[key] = !gear[key]
+        if (key === 'skis') gear.shoes = false
+        if (key === 'shoes') gear.skis = false
+      }
       session.send('gear', gear)
     }
     kit.append(button)
@@ -88,6 +93,9 @@ function controls(session: GameSession, initial: string) {
       else link.removeAttribute('aria-current')
     })
     hint.textContent = views[name][1]
+    document.body.classList.toggle('workbench', name === 'workbench')
+    document.body.classList.toggle('downhill', downhill(name))
+    document.getElementById('winter-run')!.hidden = !downhill(name)
     const meter = document.getElementById('winter-speed')!
     days.hidden = name !== 'timber' && name !== 'drifts'
     kit.hidden = weather.hidden = depth.hidden = days.hidden
@@ -102,45 +110,64 @@ function controls(session: GameSession, initial: string) {
       )
       hint.textContent = buttons[calendar.day - 1].title
       options.forEach(([key], i) => {
-        const active = key === 'boots' ? !gear.shoes && !gear.sled && !gear.horse : gear[key]
+        const active =
+          key === 'boots' ? !gear.shoes && !gear.skis && !gear.sled && !gear.horse : gear[key]
         toggles[i].setAttribute('aria-pressed', String(active))
       })
     }
-    meter.hidden = days.hidden && name !== 'trail'
+    meter.hidden = days.hidden && name !== 'trail' && !downhill(name)
     const look = document.pointerLockElement ? 'Mouse' : 'Drag'
     const keys =
-      !days.hidden && riding
+      name === 'workbench'
         ? [
-            ['WASD', 'Ride'],
-            ['Space', 'Spur'],
-            ['E', 'Dismount'],
+            ['E', 'Workbench or pickup'],
+            ['Tab', 'Workbench'],
           ]
-        : name === 'wolf'
+        : downhill(name)
           ? [
-              ['WASD', 'Move'],
-              ['Shift', 'Roll'],
-              [layout === 'Controller' ? 'RMB' : 'Right click', 'Block'],
-              ['Click', 'Strike'],
+              ['W', name === 'horse' ? 'Gallop' : 'Push'],
+              [look, 'Steer'],
+              ['S', 'Brake'],
+              ['A/D', 'Trim'],
+              ...(name === 'skis'
+                ? [
+                    ['Space', 'Jump'],
+                    ['E', 'Pick up / hold to revive'],
+                  ]
+                : [['E', 'Hold to revive']]),
             ]
-          : !days.hidden && pushing
+          : !days.hidden && riding
             ? [
-                ['W', 'Push'],
-                [look, 'Steer'],
-                ['S', 'Brake'],
-                ['G', 'Release'],
+                ['WASD', 'Ride'],
+                ['Space', 'Spur'],
+                ['E', 'Dismount'],
               ]
-            : name === 'trail'
+            : name === 'wolf'
               ? [
-                  ['W', 'Follow'],
-                  ['A', 'Fresh snow'],
-                  ['D', 'Back to track'],
-                  [look, 'Look'],
-                ]
-              : [
                   ['WASD', 'Move'],
-                  ['Space', 'Jump'],
-                  [look, 'Look'],
+                  ['Shift', 'Roll'],
+                  [layout === 'Controller' ? 'RMB' : 'Right click', 'Block'],
+                  ['Click', 'Strike'],
                 ]
+              : !days.hidden && pushing
+                ? [
+                    ['W', 'Push'],
+                    [look, 'Steer'],
+                    ['S', 'Brake'],
+                    ['G', 'Release'],
+                  ]
+                : name === 'trail'
+                  ? [
+                      ['W', 'Follow'],
+                      ['A', 'Fresh snow'],
+                      ['D', 'Back to track'],
+                      [look, 'Look'],
+                    ]
+                  : [
+                      ['WASD', 'Move'],
+                      ['Space', 'Jump'],
+                      [look, 'Look'],
+                    ]
     if (layout !== 'Controller') {
       if (document.pointerLockElement) keys.push(['Esc', 'Free mouse'])
       if (days.hidden) keys.push(['[ ]', 'Scenes'])
@@ -211,14 +238,42 @@ function controls(session: GameSession, initial: string) {
   )
   // Follow the actual seat, including a manual release or a gallop crash.
   let previous = -1
+  let peak = 0
+  const run = document.getElementById('winter-run')!
   return (s: World) => {
     const p = s.players[session.sessionId]
+    if (p && downhill(scene) && s.players.blue) {
+      if (s.round !== previous) peak = 0
+      previous = s.round
+      peak = Math.max(peak, Math.hypot(p.vx, p.vz))
+      const blue = s.players.blue.hp
+      const line =
+        'Peak ' +
+        peak.toFixed(1) +
+        ' m/s · You ' +
+        p.hp +
+        ' HP · ' +
+        (blue ? 'Blue ' + blue + ' HP' : 'Blue needs a revive')
+      if (run.textContent !== line) run.textContent = line
+    }
     if (days.hidden || !p) return
-    if (previous === s.round && riding === !!p.horse && pushing === p.pushing) return
+    if (
+      previous === s.round &&
+      riding === !!p.horse &&
+      pushing === p.pushing &&
+      gear.shoes === (p.footwear?.kind === 'shoes') &&
+      gear.skis === (p.footwear?.kind === 'skis')
+    )
+      return
     previous = s.round
     riding = !!p.horse
     pushing = p.pushing
-    gear = { shoes: s.owned.includes('shoes'), sled: !!s.sleds.length, horse: !!s.horse }
+    gear = {
+      shoes: p.footwear?.kind === 'shoes',
+      skis: p.footwear?.kind === 'skis',
+      sled: !!s.sleds.length,
+      horse: !!s.horse,
+    }
     show(scene)
   }
 }
