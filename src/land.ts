@@ -14,7 +14,7 @@ import {
   spruceRanges,
   spruceFar,
   spruceNear,
-  treeDepth,
+  branchDepth,
   treeMaterial,
 } from './scenery-lod.ts'
 import {
@@ -214,6 +214,7 @@ export function woodland(scene: T.Scene, m: Models, atlas: ReturnType<typeof spr
   signs.frustumCulled = signShade.frustumCulled = false
   signs.receiveShadow = signShade.castShadow = true
   signShade.layers.set(sunLayer)
+  signShade.customDepthMaterial = branchDepth(m)
   scene.add(signs, signShade)
   for (let i = 0; i < 4050; i++) {
     const x = 352 * r() - 176,
@@ -246,7 +247,7 @@ export function woodland(scene: T.Scene, m: Models, atlas: ReturnType<typeof spr
   shade.name = 'SpruceShadows'
   shade.castShadow = true
   shade.frustumCulled = false
-  shade.customDepthMaterial = treeDepth(m.sceneryEye, [14, spruceNear[1]])
+  shade.customDepthMaterial = branchDepth(m, [14, spruceNear[1]])
   shade.instanceMatrix.setUsage(T.DynamicDrawUsage)
   shade.count = 1
   shade.setMatrixAt(0, trees[0].matrix)

@@ -473,8 +473,9 @@ test('spruces draw solid faces first and preserve every triangle and the origina
   }
 })
 
-test('gusts move only the exposed tips within the padded culling bounds', async () => {
+test('the trunk, boughs and their shadows carry matching wind weights and culling margins', async () => {
   const { needleBounds } = await import('../src/scenery-lod.ts')
+  const { windPadding } = await import('../src/tree-wind.ts')
   for (const name of ['BlueSpruce', 'FlagFir', 'MarkedPine', 'ConeBough', 'ArchSprays', 'Yule']) {
     const g = models.geometry(name)
     const uv = g.getAttribute('uv'),
@@ -491,19 +492,47 @@ test('gusts move only the exposed tips within the padded culling bounds', async 
       assert.equal(part(faces.getX(i + 2)), type, name + ' spans needle tiles')
     }
     assert.equal(types.size, 3, name + ' needs solid wood and both sprays')
+    if (name !== 'Yule') {
+      const signatures = (geometry: T.BufferGeometry) => {
+        const wind = geometry.getAttribute('_wind')
+        const source = geometry.getAttribute('position')
+        assert(wind.normalized && wind.array instanceof Uint8Array && wind.itemSize === 4)
+        assert.equal(wind.count, source.count)
+        const limbs = new Set<string>()
+        let fixed = 0,
+          flexible = 0,
+          swaying = 0
+        for (let i = 0; i < wind.count; i++) {
+          const flex = wind.getZ(i)
+          const trunk = wind.getW(i)
+          if (trunk > 0.9) swaying++
+          if (trunk + flex === 0) fixed++
+          if (flex > 0.38) flexible++
+          if (!flex) continue
+          const x = 2 * wind.getX(i) - 1,
+            z = 2 * wind.getY(i) - 1
+          assert(Math.abs(Math.hypot(x, z) - 1) < 0.006, name + ' axis')
+          limbs.add([x, z, trunk].join(','))
+        }
+        assert(flexible > 1 && limbs.size > 4, name + ' lacks moving limbs')
+        if (name === 'ArchSprays' || name === 'ConeBough') assert.equal(swaying, 0)
+        else assert(fixed && swaying, name + ' needs a rooted trunk and a moving crown')
+        return limbs
+      }
+      assert.deepEqual(signatures(g), signatures(models.geometry(name + 'Shadow')))
+    }
     let tips = 0,
       bases = 0
     const p = new T.Vector3()
     for (let i = 0; i < uv.count; i++) {
+      p.fromBufferAttribute(xyz, i)
+      assert(p.distanceTo(bounds.center) + windPadding <= bounds.radius + 1e-6)
       if (!uv.getX(i)) continue
       if (uv.getY(i) < 0.5) {
         bases++
         continue
       }
       tips++
-      p.fromBufferAttribute(xyz, i)
-      const gust = 0.041 * 1.29 * Math.hypot(0.61, 0.78, 0.16)
-      assert(p.distanceTo(bounds.center) + gust <= bounds.radius)
     }
     assert(tips > 0 && bases > 0 && tips + bases < xyz.count)
     assert.equal(needleBounds(g).radius, once)

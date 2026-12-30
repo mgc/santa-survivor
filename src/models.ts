@@ -6,6 +6,7 @@ import { winterAir, winterShadows } from './air.ts'
 import { finishSurface } from './surface.ts'
 import {
   type Band,
+  branchDepth,
   furthest,
   groundMaterial,
   needleDepth,
@@ -415,7 +416,8 @@ export class Models {
       const caster = new T.Mesh(geometry, mat)
       if (name === 'Yule') {
         geometry.setAttribute('uv', o.geometry.getAttribute('uv'))
-        caster.customDepthMaterial = needleDepth(this.needles)
+        geometry.setAttribute('_tip', o.geometry.getAttribute('_tip'))
+        caster.customDepthMaterial = needleDepth(this)
       }
       caster.layers.set(sunLayer)
       caster.intersectsFrustum = (f) =>
@@ -462,6 +464,7 @@ export class Models {
       const material = band ? groundMaterial(base, band, this) : base
       const mesh = new T.InstancedMesh(this.geometry(name), material, b.matrices.length)
       if (band && b.shadow) mesh.customDepthMaterial = groundMaterial(b.mat, band, this, true)
+      if (name === 'ConeBough') mesh.customDepthMaterial = branchDepth(this)
       b.matrices.forEach((m, i) => {
         mesh.setMatrixAt(i, m)
         mesh.setColorAt(i, b.colors[i])

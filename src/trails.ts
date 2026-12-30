@@ -33,6 +33,7 @@ import {
   furthest,
   nearest,
   needleBounds,
+  branchDepth,
   groveDetail,
   timberDetail,
   treeDepth,
@@ -699,7 +700,10 @@ export function landmarks(scene: T.Scene, m: Models, shade: T.Texture, tracks: T
   needleBounds(m.geometry('ArchSprays'))
   const foliage = m.make('ArchSprays', archway, 0, 0, 0, 1, sprays)
   foliage.castShadow = false
-  m.make('ArchSpraysShadow', archway, 0, 0, 0, 1, gate).layers.set(sunLayer)
+  const archShadow = m.make('ArchSpraysShadow', archway, 0, 0, 0, 1, gate)
+  archShadow.layers.set(sunLayer)
+  archShadow.customDepthMaterial = branchDepth(m)
+  needleBounds(archShadow.geometry)
   const hoist = add('QuarryCrane', crane.x, crane.z, 1, -0.131)
   landmark(hoist)
   m.make('CraneBeacon', hoist, 0, 0, 0, 1, m.lit)
@@ -936,12 +940,13 @@ function hangingIce(m: Models, stock: T.Group, p: Patch, rock: T.Material) {
 export function resources(scene: T.Scene, m: Models) {
   const wisps = marshfire(scene, m.marsh)
   needleBounds(m.geometry('MarkedPine'))
+  needleBounds(m.geometry('MarkedPineShadow'))
   const pineParts = timberModels(scene, m)
   const pine = treeMaterial(m.canopy(m.painted), undefined, timberDetail, m)
   const timberFar = treeMaterial(m.painted, timberDetail, undefined, m)
   const cones = treeMaterial(m.painted, undefined, undefined, m)
   needleBounds(m.geometry('ConeBough'))
-  const timberShadow = treeDepth(m.sceneryEye, timberDetail)
+  const timberShadow = branchDepth(m, timberDetail)
   const rock = granite(m)
   const sites = patches.filter((p) => !p.starter && p.item !== 'berry' && p.item !== 'wisp')
   const stock = new T.Group()

@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { mantleDepth } from './mantle.ts'
-import { needleShadowProgram, treeShadowProgram } from './scenery-lod.ts'
+import { needleShadowProgram, treeShadowProgram, windShadowProgram } from './scenery-lod.ts'
 
 // Above QHD the extra shadow detail becomes visible and the swap
 // chain has more pixels to move. Allocate the sun map once per scene.
@@ -115,7 +115,7 @@ export function prepareDraws(scene: T.Scene, pose: () => void) {
       if (
         !prepared.has(key) &&
         !(o instanceof T.InstancedMesh) &&
-        (key === treeShadowProgram || key === needleShadowProgram || key === mantleDepth)
+        [treeShadowProgram, windShadowProgram, needleShadowProgram, mantleDepth].includes(key)
       ) {
         prepared.add(key)
         caster.side = T.DoubleSide

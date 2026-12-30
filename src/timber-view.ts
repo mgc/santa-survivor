@@ -16,7 +16,7 @@ import { dist, type Vec } from './game/geometry.ts'
 import { elevation } from './game/terrain.ts'
 import { smallTrees, stands, type Patch, type Stand } from './game/yard.ts'
 import { Models, sunLayer } from './models.ts'
-import { needleBounds, timberDetail, treeMaterial } from './scenery-lod.ts'
+import { branchDepth, needleBounds, timberDetail, treeMaterial } from './scenery-lod.ts'
 
 // Retain the packed, painted vertices. Only the index list changes. Upper
 // boughs and the simplified shadow come directly from the standing pine.
@@ -41,6 +41,7 @@ function section(source: T.BufferGeometry, low: number, high: number, maxSpan = 
     faces.push(a, b, c)
   }
   mesh.setIndex(faces)
+  if (mesh.hasAttribute('_wind')) needleBounds(mesh)
   return mesh
 }
 
@@ -117,6 +118,7 @@ function sawCut(m: Models, mesh: T.Mesh, radius: number) {
 
 export function timberModels(scene: T.Scene, m: Models) {
   const pine = treeMaterial(m.canopy(m.painted), undefined, undefined, m)
+  const depth = branchDepth(m)
   function models(redwood: boolean) {
     const model = (name: string, crown = false) =>
       redwood ? redwoodModel(m.geometry(name), crown) : m.geometry(name)
@@ -179,6 +181,7 @@ export function timberModels(scene: T.Scene, m: Models) {
     crown.receiveShadow = true
     branches.add(crown)
     const caster = new T.Mesh(shadow, pine)
+    caster.customDepthMaterial = depth
     caster.layers.set(sunLayer)
     caster.castShadow = true
     crown.add(caster)
@@ -272,6 +275,7 @@ export function stemLayout(id: string) {
 // all sizes of the same tree. Keep the notch at axe height on short firs.
 export function forestModels(m: Models) {
   const canopy = m.canopy(m.painted)
+  const depth = branchDepth(m)
   const smooth = T.MathUtils.smoothstep
   const bole = m.geometry('TimberBole')
   const base = section(m.geometry('TimberNotch'), -Infinity, cutHeight + 0.952)
@@ -347,6 +351,7 @@ export function forestModels(m: Models) {
     brush.add(crown)
     if (shadow) {
       const caster = new T.Mesh(shadow, material)
+      caster.customDepthMaterial = depth
       caster.layers.set(sunLayer)
       caster.castShadow = true
       crown.add(caster)

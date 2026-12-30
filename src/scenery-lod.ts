@@ -1,5 +1,6 @@
 import * as T from 'three'
 import type { Models } from './models.ts'
+import { bendTree, windPadding } from './tree-wind.ts'
 
 // R stores coverage, G and B carry lighting and the type of surface,
 // premultiplied by coverage to keep the background out of the mipmaps.
@@ -97,13 +98,12 @@ function fade([a, b]: Band) {
   return `1. - smoothstep(${a.toFixed(1)}, ${b.toFixed(1)}, treeD)`
 }
 
-// At maximum gust the sum of the two waves moves a tip at most
-// .041 * 1.29 metres along an almost unit vector. Reset before padding
-// because all the instances share one geometry, including after a reset.
+// Reset before padding because all instances share the same geometry,
+// including after a context reset.
 export function needleBounds(geometry: T.BufferGeometry) {
   geometry.computeBoundingSphere()
   const sphere = geometry.boundingSphere!
-  sphere.radius += 0.06
+  sphere.radius += windPadding
   return sphere
 }
 
@@ -136,6 +136,7 @@ export function treeMaterial(
   enter?: Band,
   exit?: Band,
   foliage?: Pick<Models, 'needles' | 'breeze' | 'relief'>,
+  tied = false,
 ) {
   // Both near batches use the same vertex buffer. Fade fine shading and
   // then switch the program on one exact distance, so a needle can never
@@ -147,7 +148,12 @@ export function treeMaterial(
   const mat = base.clone()
   mat.alphaToCoverage = true
   mat.customProgramCacheKey = () =>
-    base.customProgramCacheKey() + '-tree-' + enter + '-' + exit + (foliage ? '-needles' : '')
+    base.customProgramCacheKey() +
+    '-tree-' +
+    enter +
+    '-' +
+    exit +
+    (tied ? '-tied' : foliage ? '-needles' : '')
   mat.onBeforeCompile = (s, renderer) => {
     base.onBeforeCompile(s, renderer)
     const msaa = multisampled(renderer)
@@ -211,35 +217,16 @@ export function treeMaterial(
             'directionalLightShadow.shadowIntensity*treeDetail,',
           )
       } else {
-        s.fragmentShader =
-          `const float treeDetail = ${enter ? '0.' : '1.'};\n` + s.fragmentShader
+        s.fragmentShader = `const float treeDetail = ${enter ? '0.' : '1.'};\n` + s.fragmentShader
       }
       s.uniforms.needles = { value: foliage.needles }
       s.uniforms.treeGrain = { value: foliage.relief }
-      s.uniforms.breeze = foliage.breeze
+      bendTree(s, foliage.breeze, tied)
       // An MSAA edge may cover only one sample. Keep the needle UV
       // inside the triangle when the pixel center lies beyond the tip.
       s.vertexShader =
-        'uniform vec2 breeze; centroid varying vec2 sprig;\n' +
-        s.vertexShader.replace(
-          '#include <morphtarget_vertex>',
-          `
-          #include <morphtarget_vertex>
-          sprig=uv;
-          // The snow rests on the stiff branch. Only the projecting tips
-          // move. World position sets the phase of the travelling gust.
-          if (uv.x>0. && uv.y>.5) {
-            #ifdef USE_INSTANCING
-              vec3 twig=(instanceMatrix*vec4(position,1.)).xyz;
-            #else
-              vec3 twig=(modelMatrix*vec4(position,1.)).xyz;
-            #endif
-            float delay=dot(twig,vec3(.49,.86,.32));
-            float wave=sin(3.*breeze.x-delay)+.29*sin(8.*breeze.x-2.*delay);
-            transformed+=vec3(.61,.78,.16)*(wave*breeze.y*(1.-smoothstep(24.,46.,treeD)));
-          }
-        `,
-        )
+        'centroid varying vec2 sprig;\n' +
+        s.vertexShader.replace('#include <uv_vertex>', '#include <uv_vertex>\nsprig=uv;')
       s.fragmentShader =
         '#define EVERGREEN\n' +
         shootPaint +
@@ -308,18 +295,25 @@ export function treeMaterial(
 }
 
 export const treeShadowProgram = 'tree-shadow'
+export const windShadowProgram = 'wind-shadow'
 export const needleShadowProgram = 'needle-shadow'
 
 // Offline pruning removes hidden triangles from the workshop tree.
 // Test the survivors against the same needle mask as the color pass.
-export function needleDepth(needles: T.Texture) {
+export function needleDepth(m: Pick<Models, 'needles' | 'breeze' | 'sceneryEye'>) {
   const depth = new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking })
   depth.customProgramCacheKey = () => needleShadowProgram
   depth.onBeforeCompile = (s) => {
-    s.uniforms.needles = { value: needles }
+    s.uniforms.needles = { value: m.needles }
+    s.uniforms.sceneryEye = { value: m.sceneryEye }
     s.vertexShader =
-      'varying vec2 shootUV;\n' +
-      s.vertexShader.replace('#include <uv_vertex>', '#include <uv_vertex>\nshootUV=uv;')
+      params +
+      'attribute vec2 _tip; uniform vec2 sceneryEye; varying vec2 shootUV;\n' +
+      s.vertexShader.replace(
+        '#include <uv_vertex>',
+        '#include <uv_vertex>\nshootUV=uv; float treeD=treeDistance(sceneryEye);',
+      )
+    bendTree(s, m.breeze, true, true)
     s.fragmentShader =
       'varying vec2 shootUV; uniform sampler2D needles;\n' +
       s.fragmentShader.replace(
@@ -335,29 +329,38 @@ export function needleDepth(needles: T.Texture) {
 
 // The depth pass sees the sun's camera. Use the actual eye for distance
 // and the shadow-map texels for a fixed pattern as the viewer moves.
-export function treeDepth(eye: T.Vector2, end: Band) {
+export function treeDepth(eye: T.Vector2, end: Band, breeze?: Models['breeze']) {
   const depth = new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking })
-  // One depth program serves every fade band, even for a landmark
-  // first seen far from the workshop. Only the two radii differ.
-  depth.customProgramCacheKey = () => treeShadowProgram
+  // Share each depth program across all fade bands. Only the two
+  // radii differ between the trunk and the other supports.
+  depth.customProgramCacheKey = () => (breeze ? windShadowProgram : treeShadowProgram)
   depth.onBeforeCompile = (s) => {
     s.uniforms.sceneryEye = { value: eye }
     s.uniforms.treeBand = { value: new T.Vector2(...end) }
     s.vertexShader =
       params +
       'uniform vec2 sceneryEye,treeBand;\n' +
-      s.vertexShader.replace(
-        '#include <project_vertex>',
-        `
+      s.vertexShader
+        .replace(
+          '#include <uv_vertex>',
+          '#include <uv_vertex>\nfloat treeD=treeDistance(sceneryEye);',
+        )
+        .replace(
+          '#include <project_vertex>',
+          `
         #include <project_vertex>
-        float treeD = treeDistance(sceneryEye);
         distanceMask.xy = vec2(0., 1. - smoothstep(treeBand.x,treeBand.y,treeD));
         if (distanceMask.y <= 0.) gl_Position = vec4(2., 2., 2., 1.);
       `,
-      )
+        )
+    if (breeze) bendTree(s, breeze, false, true)
     s.fragmentShader = coverage(s.fragmentShader, false)
   }
   return depth
+}
+
+export function branchDepth(m: Pick<Models, 'sceneryEye' | 'breeze'>, end: Band = [295, 300]) {
+  return treeDepth(m.sceneryEye, end, m.breeze)
 }
 
 // A single mesh fades into the snow. Keep the original full-detail radius

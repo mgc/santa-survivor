@@ -3,7 +3,13 @@ import assert from 'node:assert/strict'
 import * as T from 'three'
 import { workshopOffset } from '../src/game/outpost.ts'
 import { winterShadows } from '../src/air.ts'
-import { groveDetail, needleDepth, timberDetail, treeDepth } from '../src/scenery-lod.ts'
+import {
+  branchDepth,
+  groveDetail,
+  needleDepth,
+  timberDetail,
+  treeDepth,
+} from '../src/scenery-lod.ts'
 import {
   compilePass,
   drawPixel,
@@ -352,14 +358,17 @@ test('shadow warmup uses the offscreen cache key and restores the fog and target
   const target = new T.WebGLRenderTarget(4, 4)
   const base = new T.WebGLRenderTarget(2, 2)
   let bound = base
+  const foliage = { sceneryEye: eye, breeze: { value: new T.Vector2() }, needles: new T.Texture() }
   for (const band of [groveDetail, timberDetail]) {
     const tree = new T.Mesh(new T.BoxGeometry(), new T.MeshLambertMaterial())
     tree.customDepthMaterial = treeDepth(eye, band)
-    scene.add(tree)
+    const spruce = new T.Mesh(tree.geometry, tree.material)
+    spruce.customDepthMaterial = branchDepth(foliage, band)
+    scene.add(tree, spruce)
   }
   const mat = new T.MeshLambertMaterial({ side: T.DoubleSide, alphaToCoverage: true })
   const yule = new T.Mesh(new T.BoxGeometry(), mat)
-  yule.customDepthMaterial = needleDepth(new T.Texture())
+  yule.customDepthMaterial = needleDepth(foliage)
   scene.add(yule)
   // The workshop tree has a different alpha mask from the eaves and
   // the gate. Prime the shared program once even when neither is visible.
@@ -379,8 +388,8 @@ test('shadow warmup uses the offscreen cache key and restores the fog and target
     assert(!caster.colorWrite)
     programs.add(caster.customProgramCacheKey())
   }
-  assert.equal(samples.children.length, 3)
-  assert.equal(programs.size, 3)
+  assert.equal(samples.children.length, 4)
+  assert.equal(programs.size, 4)
   const renderer = {
     extensions: { has: () => true },
     getRenderTarget: () => bound,

@@ -34,6 +34,7 @@ def roots(M, x=0, z=0, r=1, steep=False, stump=False):
 # A branch bends under its snow load. The main stem, its two side
 # branches and their fans of needles share the same bent centerline.
 def limb(M, x, y, z, a, r, w, rise, seed):
+    starts = [(layer, len(layer.v)) for layer in (M, M.shadow)]
     rng = random.Random(713 + seed * 17)
     sweep = rng.uniform(-0.167, 0.154)
     lift = rng.uniform(-0.078, 0.176) + (0.144 if seed < 61 else 0.0)
@@ -159,6 +160,18 @@ def limb(M, x, y, z, a, r, w, rise, seed):
         for i in range(sides):
             M.face((prev[i], prev[(i + 1) % sides], end))
 
+    # The branch, its powder, hanging cones and the simplified shadow
+    # all pivot at the same height on the trunk. Project onto its axis
+    # so a wide fan bends with the wood supporting it. Clay stores -Z.
+    for layer, first in starts:
+        if not hasattr(layer, "wind"):
+            layer.wind = {}
+        for index in range(first, len(layer.v)):
+            px, nz, _ = layer.v[index]
+            reach = max(0, (px - x) * s - (nz + z) * c)
+            flex = min(1, (reach / r) ** 1.6 * (r / 2.29) ** .78)
+            layer.wind[index] = (.5 + s * .5, .5 + c * .5, flex, y + rise)
+
 
 def crown(M, scale, first):
     x = z = 0
@@ -199,8 +212,24 @@ def crown(M, scale, first):
 
 def evergreen(M, name):
     sky_light(M)
-    M.shadow.build(name + "Shadow")
-    needle_paint(M, M.build(name).data)
+    for layer in (M, M.shadow):
+        mesh = layer.build(name + ("Shadow" if layer is M.shadow else "")).data
+        if layer is M:
+            needle_paint(M, mesh)
+        # The gate and collectible boughs have fixed supports. On free
+        # trees, interpolate along the same vertical span as the trunk.
+        span = {"BlueSpruce": (1.474, 7.749), "FlagFir": (1.38, 6.546),
+                "MarkedPine": (2.777, 12.362)}.get(name)
+        # Two temporary UV sets become one normalized four-byte _WIND
+        # in pack.mjs. Blender inverts the second component on export.
+        axis = mesh.uv_layers.new(name="Axis")
+        bend = mesh.uv_layers.new(name="Flex")
+        for loop in mesh.loops:
+            i = loop.vertex_index
+            u, v, flex, y = layer.wind.get(i, (.5, .5, 0, layer.v[i][2]))
+            sway = max(0, min(1, (y - span[0]) / (span[1] - span[0]))) if span else 0
+            axis.data[loop.index].uv = (u, 1 - v)
+            bend.data[loop.index].uv = (flex, 1 - sway)
 
 
 M = Clay()
