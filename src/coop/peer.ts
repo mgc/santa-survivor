@@ -14,6 +14,7 @@ import { names, readProfile, type Profile } from '../game/profile.ts'
 import { editTuning, hasTuningMaps, prepareTuning, type TuningEdit } from './tuning.ts'
 import { createDoc, type GameDoc, Projection } from './state.ts'
 import { beforeStep, MotionStream, type Motion } from './motion.ts'
+import { packMotion, readMotion, type WireMotion } from './pose-wire.ts'
 import { validVoice, type VoiceMessage, type VoiceSignal } from './voice.ts'
 import { checkInMs, checkRoom, heldUntil, reservationMs, type RoomCheck } from './reopen.ts'
 
@@ -106,6 +107,7 @@ export async function openPeer(
   type Visitor = {
     id: string
     loadingId?: string
+    pose1?: true
     checking?: boolean
     profile?: Profile
     tuningView?: TuningView | null
@@ -141,6 +143,7 @@ export async function openPeer(
     joined = false,
     dropped = false,
     localWrite = false
+  let compactPoses = false
   let pending: Motion[] = []
   let refreshedAt = 0
   let lastCheckIn = 0
@@ -218,7 +221,7 @@ export async function openPeer(
     handle.broadcast({ type: 'voice', id, ...data })
   }
   handle.on('ephemeral-message', (event) => {
-    const m = event.message as Motion | SawTime | VoiceMessage
+    const m = event.message as WireMotion | SawTime | VoiceMessage
     if (m?.type === 'voice') {
       if (dropped || !joined || !voice || !validVoice(m, voice.session) || m.id === id) return
       const peer = presence.getPeerStates().value[peerStateKey(event)]
@@ -243,6 +246,8 @@ export async function openPeer(
       return
     }
     if (!m || m.type !== 'motion' || m.id === id) return
+    const packet = readMotion(m)
+    if (!packet) return
     if (
       game.coordinator &&
       m.pull?.saw &&
@@ -260,8 +265,8 @@ export async function openPeer(
       }
     }
     if (m.round > game.s.round) {
-      if (pending.length < 60) pending.push(m)
-    } else stream.receive(game, m, leader)
+      if (pending.length < 60) pending.push(packet)
+    } else stream.receive(game, packet, leader)
   })
   presence.on('snapshot', ({ state }) => {
     const seat = state.id || state.loadingId
@@ -272,6 +277,7 @@ export async function openPeer(
   let loading = !prepared()
   presence.start({
     initialState: {
+      pose1: true,
       ...(loading ? { id: '', loadingId: id, checking: true } : { id, checking: !!reopen }),
       ...(profile && { profile }),
     },
@@ -325,6 +331,11 @@ export async function openPeer(
     )
     const seen = new Set([id, ...peers.map((p) => p.value.id).filter(Boolean)])
     const players = game.s.players
+    // One broadcast reaches everyone, including loading visitors. Fall back
+    // to named poses for older builds and seats with missing presence.
+    compactPoses =
+      peers.every(({ value }) => value.pose1 === true) &&
+      Object.values(players).every((p) => !p.connected || seen.has(p.id))
     const wall = clock()
     if (reopen) {
       // Never promote a visitor over a live elf, even if the coordinator has
@@ -416,6 +427,7 @@ export async function openPeer(
       stream.refresh()
       dropped = false
       presence.broadcast('id', id)
+      presence.broadcast('pose1', true)
       if (profile) presence.broadcast('profile', profile)
       if (presence.getLocalState().tuningView) presence.broadcast('tuningView', null)
       if (joined) send('reconnect')
@@ -525,7 +537,7 @@ export async function openPeer(
       if (local - sawClock.sent >= (sawClock.rtt === Infinity ? 600 : 3000))
         packet.pull.sent = sawClock.sent = local
     }
-    if (packet) handle.broadcast(packet)
+    if (packet) handle.broadcast(compactPoses ? packMotion(packet) : packet)
     // Starting a shift replaces the player objects. Apply looks to the new
     // seats before their very first frame, independent of player order.
     dress(presence.getLocalState())

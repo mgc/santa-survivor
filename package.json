@@ -138,7 +138,7 @@
     "test:holiday": "bash scripts/browser.sh holiday",
     "test:recovery": "bash scripts/browser.sh recovery",
     "sync": "node scripts/relay.ts",
-    "test:coop": "pnpm build && pnpm test:race && pnpm test:seats && pnpm test:stream && node tests/coop.mjs"
+    "test:coop": "pnpm build && pnpm test:race && pnpm test:seats && pnpm test:stream && node tests/pose-relay.ts && node tests/coop.mjs"
   },
   "dependencies": {
     "@automerge/automerge": "^3.6.0",
