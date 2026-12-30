@@ -73,6 +73,7 @@ export const tune = {
   cooldown: 1200,
   flight: 430,
   jump: 5.7,
+  skiJump: 6.1,
   highJump: 8.8,
   liftHeight: 1.76,
   gravity: 16,

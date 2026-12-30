@@ -213,7 +213,7 @@ In boots you’ll slow down and push a trench through the deepest patches. **Fol
 
 After **Walk faster**, unlock **Snowshoes** for 18 points or **Cross-country skis** for 6. Each elf needs a pair from the Workbench. Snowshoes cost **3 sticks**. Skis cost **2 sticks and 2 wood**. Press **E** to wear a finished pair. Switching drops your old pair for a teammate and keeps your hat and belt in place.
 
-Snowshoes and skis keep you near the surface and add 30% of base speed on snow. Release **W** on skis to coast. Steer with the camera or **A/D** and press **S** to brake. A glide lasts a few metres on level snow and can reach 24 m/s downhill. Press **Space** to carry your speed through a jump. A **sled** builds up to 26 m/s on steep slopes and turns more easily in fresh snow.
+Snowshoes and skis keep you near the surface and add 30% of base speed on snow. Release **W** on skis to coast. Steer with the camera or **A/D** and press **S** to brake. A glide lasts a few metres on level snow and can reach 24 m/s downhill. On skis, **Space** gives you a slightly higher jump and keeps your forward speed. A **sled** builds up to 26 m/s on steep slopes and turns more easily in fresh snow.
 
 A hard crash on skis, a sled or a horse throws you off, drops the item in your hand and costs **35 HP**. Your skis pop off when you crash on them. Press **E** to put them back on, or leave them for a teammate. If you run into someone at top speed, they need a revive. Hold **E** beside them to help them up.
 

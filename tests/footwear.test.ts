@@ -138,6 +138,29 @@ test('skis need a push, then coast down Timber Run with sled steering, a speed c
   assert.equal(step(30, 0), 0, 'releasing the brake at low speed keeps the skis planted')
 })
 
+test('skis raise a normal jump by about 15% without replacing the crow hat boost', () => {
+  function peak(kind?: 'skis' | 'shoes', hat = false) {
+    const t = new Trial()
+    const { a, s } = t
+    if (kind) a.footwear = { kind, id: ++s.serial }
+    if (hat) s.crowns[++s.serial] = { by: a.id, at: s.now, kind: 'crowHat', yaw: 0, x: a.x, z: a.z }
+    t.ok('a', 'jump')
+    let height = 0
+    for (let i = 0; i < 40; i++) {
+      t.step()
+      height = Math.max(height, a.y)
+    }
+    return height
+  }
+  const boots = peak()
+  const skis = peak('skis')
+  assert.equal(peak('shoes'), boots)
+  assert(skis > boots * 1.12 && skis < boots * 1.18)
+  const boosted = peak('skis', true)
+  assert.equal(boosted, peak(undefined, true))
+  assert(boosted > skis)
+})
+
 test('jumping during a descent preserves takeoff velocity until landing, with or without W', () => {
   for (const held of [false, true]) {
     const t = new Trial()
@@ -154,7 +177,7 @@ test('jumping during a descent preserves takeoff velocity until landing, with or
     assert(a.skiGlide && a.vz > 15)
     const { z, vx, vz } = a
     t.ok('a', 'jump', {}, Math.PI, 0)
-    assert(a.vy > 0)
+    assert.equal(a.vy, tune.skiJump)
     let ticks = 0
     do {
       step(held)

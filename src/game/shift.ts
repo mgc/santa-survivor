@@ -851,8 +851,10 @@ export class Shift {
         releaseHand(s, p)
         return
       case 'jump':
-        if (p.y === 0 && p.vy === 0 && !p.on && !p.sled)
-          p.vy = hasHighJump(p, s) ? tune.highJump : tune.jump
+        if (p.y === 0 && p.vy === 0 && !p.on && !p.sled) {
+          const launch = p.footwear?.kind === 'skis' ? tune.skiJump : tune.jump
+          p.vy = hasHighJump(p, s) ? tune.highJump : launch
+        }
         return
       case 'f': {
         if (!this.slapEnabled) return
