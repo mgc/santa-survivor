@@ -55,6 +55,7 @@ export function winterRoutes(route) {
     'winter-sled': walk(-6.5, 1, 63, 0, 'sled'),
     'winter-fen': walk(55.5, -38.7, 3.9),
     'winter-wolf': wolf,
+    'winter-timber': walk(11, -69.5, 10.9, Math.atan2(1, 2.5), 'boots'),
   }
   // Run the cold transition by itself. The existing fight replay accepts
   // a partial world snapshot for each 30 Hz simulation step.

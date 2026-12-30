@@ -9,9 +9,18 @@ export class SnowPressure {
     this.marks?.fill(0)
   }
 
-  // Sweep a strip into the atlas, rounded at both ends. Quantise
-  // pressure just as in the alpha channel of the render target.
-  press(x: number, z: number, dx: number, dz: number, width: number, pressure: number) {
+  // The visual field can give a boot stroke shorter, elliptical ends.
+  // The movement field uses the ordinary round ends in either direction.
+  press(
+    x: number,
+    z: number,
+    dx: number,
+    dz: number,
+    width: number,
+    pressure: number,
+    cap = width,
+    facing = 0,
+  ) {
     if (pressure < 1 / 255) return false
     const field = (this.marks ??= new Uint8Array(n * n))
     const u = (x + 72) * cells
@@ -20,6 +29,9 @@ export class SnowPressure {
       b = dz * cells
     const length2 = a * a + b * b
     const r = width * cells
+    const squeeze = (width / cap) ** 2 - 1
+    const fx = squeeze ? Math.sin(facing) : 0
+    const fz = squeeze ? -Math.cos(facing) : 0
     const left = Math.max(0, Math.ceil(u - Math.max(0, a) - r))
     const right = Math.min(n - 1, Math.floor(u - Math.min(0, a) + r))
     const top = Math.max(0, Math.ceil(v - Math.max(0, b) - r))
@@ -28,7 +40,11 @@ export class SnowPressure {
     for (let j = top; j <= bottom; j++)
       for (let i = left; i <= right; i++) {
         const t = length2 ? Math.min(1, Math.max(0, ((u - i) * a + (v - j) * b) / length2)) : 0
-        const d = ((u - i - t * a) ** 2 + (v - j - t * b) ** 2) / (r * r)
+        const rx = u - i - t * a
+        const rz = v - j - t * b
+        let square = rx * rx + rz * rz
+        if (squeeze) square += squeeze * (rx * fx + rz * fz) ** 2
+        const d = square / (r * r)
         if (d >= 1) continue
         const k = i + j * n
         const cut = Math.min(1, 1.24 * (1 - d)) * pressure

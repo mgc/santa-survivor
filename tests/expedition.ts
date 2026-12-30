@@ -352,10 +352,13 @@ export class Expedition {
       const dir = forward((i * Math.PI) / 8)
       return { x: site.x + dir.x * 1.68, z: site.z + dir.z * 1.68 }
     })
-      .filter((q) => free(q, 0.48, this.s) && clear(q, site, site.id, this.s))
+      .filter((q) => free(q, 0.48, this.s))
       .filter((q) => {
+        // Stepping around a sapling exposes a different part of a fallen log.
+        const strike = timberTarget(this.s, site, q)
+        if (!strike || !clear(q, strike, site.id, this.s)) return false
         if (!this.s.timber[site.id]?.fall) return true
-        const facing = { ...p, ...q, yaw: bearing(q, site) }
+        const facing = { ...p, ...q, yaw: bearing(q, strike) }
         return toolSite(facing, target(facing, this.s)) === site.id
       })
       .sort((a, b) => {
@@ -419,7 +422,8 @@ export class Expedition {
         }
         const before = remaining(this.s, site)
         const point = timberTarget(this.s, site, p)!
-        if (tree?.fall && dist(p, point) > tune.reach.patch) yield* this.go(id, point, point, 1.48)
+        // Dodging a bite can carry a miner out of reach between swings.
+        if (dist(p, point) > tune.reach.patch) yield* this.go(id, point, point, 1.48)
         // A small tree can hide the end of a log. Check the same prompt
         // as the player and step to the exposed side before swinging.
         const pointAt = timberTarget(this.s, site, p)!
@@ -803,7 +807,10 @@ export class Expedition {
       need.wood -= 8
       for (const item of ['berry', 'ore'] as const) {
         if (!need[item]) continue
-        const units = Math.min(4, need[item])
+        // If the order takes at least three mining trips, make two before
+        // logging again so the mill can keep making robots and consoles.
+        const loads = item === 'ore' && need.ore > 2 * tune.capacity ? 2 : 1
+        const units = Math.min(loads * tune.capacity, need[item])
         const collected = yield* this.gather('a', item, units)
         need[item] = Math.max(0, need[item] - collected)
       }
@@ -868,7 +875,8 @@ export class Expedition {
       while (!b.hp) yield
       if (!b.hand) yield* this.recover(toy)
       yield* this.station('b', tree)
-      if (b.hp) yield* this.press('b', 'e', {}, tree)
+      // The slower crossing can include a fall and a revive en route.
+      if (b.hp && b.hand === toy) yield* this.press('b', 'e', {}, tree)
     }
     assert.equal(b.hand, null)
     const time = seconds(s.now - s.started)
@@ -898,9 +906,10 @@ export class Expedition {
           yield
           continue
         }
-        // Lead the pack past the chest where the courier can join us.
+        // Meet an early courier at the chest. If they left at dusk, kite
+        // in the open yard to avoid getting pinned while waiting for them.
         if (b.hp && s.dusk && s.enemies.some((e) => dist(e, b) < 6))
-          yield* this.go('b', { x: b.x < 2 ? 11 : -2, z: -1.9 }, mill, 0.5)
+          yield* this.go('b', { x: b.x < 2 ? 11 : -2, z: this.lead ? -1.9 : 0 }, mill, 0.5)
         else yield
       }
       if (this.guards.has('b')) {
@@ -967,8 +976,8 @@ export class Expedition {
   }
   day(priorities = plans[this.strategy]) {
     const { s } = this
-    // At higher speeds prioritize mobility before sending the first courier.
-    if (s.days === 12 && s.difficulty === 'hard') priorities = ['walk', 'shoes', ...priorities]
+    // On Hard, save for snowshoes so haulers can get home before the pack.
+    if (s.difficulty === 'hard') priorities = ['walk', 'shoes', ...priorities]
     assert.equal(s.phase, 'working')
     this.first =
       this.madeAt =

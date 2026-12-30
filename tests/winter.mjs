@@ -18,7 +18,7 @@ import {
   tune,
   until,
 } from './driver.mjs'
-import { snowCover, squall, support } from '../src/game/snowpack.ts'
+import { maxDepth, snowCover, squall, support } from '../src/game/snowpack.ts'
 
 function inspectAtlas(low) {
   if (low) localStorage.setItem('santa-survivor:low-graphics', 'yes')
@@ -74,7 +74,24 @@ function inspectAtlas(low) {
           if (offset < 0.23) cuts[j] = Math.max(cuts[j], a)
           if (offset > 0.91 && a === 0) untouched++
         }
-      return { size, peak, lip, untouched, min: Math.min(...cuts), rows }
+      // Callers can centre the strip at a stopped elf and measure the
+      // leading wall along its direction of travel (towards negative Z).
+      const ahead = (threshold) => {
+        const j = cuts.findIndex((cut) => cut >= threshold)
+        if (j < 1) return null
+        // Interpolate across texels as the terrain does, especially on Low.
+        const t = (threshold - cuts[j - 1]) / (cuts[j] - cuts[j - 1])
+        return z + 1.5 - (((bottom + j - 0.5 + t) * 144) / size - 108)
+      }
+      return {
+        size,
+        peak,
+        lip,
+        untouched,
+        min: Math.min(...cuts),
+        rows,
+        ...(cuts[0] === 0 && { edge: ahead(10), half: ahead(112) }),
+      }
     }
     seen = size
   }
@@ -157,7 +174,7 @@ try {
     s.started = s.now - 222000
     s.deadline = s.now + 78000
   })
-  await agree(crew, (a) => squall(a.s) === 1 && snowCover(a.s) > 0.8)
+  await agree(crew, (a) => squall(a.s) === 1 && snowCover(a.s) * maxDepth > 1.1)
   await sleep(450)
   await shots(crew, 'squall')
   room.change((s) => {
@@ -204,7 +221,19 @@ try {
       assert(sample.lip > 60 && sample.untouched > 0, 'raised rim and undisturbed snow beside it')
       if (!shoes) assert(sample.min > 198, 'continuous trench along the entire boot lane')
     }
-    if (!shoes) await followTrail(runner, witness, room, report)
+    if (!shoes) {
+      report.contact = await Promise.all(
+        crew.map((a) =>
+          a.page.evaluate(({ x, z }) => window.section(x, z - 1.5), a.s.players[runner.id]),
+        ),
+      )
+      console.log('contact', report.contact)
+      for (const { half, edge } of report.contact) {
+        assert(half > 0.02 && half < 0.37, 'the wall meets the front of the boots')
+        assert(edge > half && edge < 0.55, 'undisturbed snow immediately beyond the toes')
+      }
+      await followTrail(runner, witness, room, report)
+    }
   }
   await save('winter', report)
   assert.deepEqual(d.errors, [])

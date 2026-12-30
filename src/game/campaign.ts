@@ -38,7 +38,7 @@ export function duskDuration(days: CampaignDays, s?: Tuned & { shiftDuskMs?: num
 // dawn so the storm chance doesn't shift later order or wildlife rolls.
 export function weatherAtDawn(day: number, roll: number) {
   if (day === 1) return 'sun'
-  const nonStorm = day === 2 ? 0.1 : 0.75
+  const nonStorm = day === 2 ? 0.6 : day === 3 ? 0.2 : 0.75
   if (roll >= nonStorm) return 'storm'
   return (['sun', 'fog', 'snow'] as const)[Math.floor((3 * roll) / nonStorm)]
 }

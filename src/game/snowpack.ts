@@ -20,25 +20,39 @@ export function throughDay(s: World, now: number) {
 }
 
 export function squall(s: World, now = s.now) {
-  return s.weather === 'storm' ? smooth(0, 0.62, throughDay(s, now)) : 0
+  if (s.weather !== 'storm') return 0
+  // A storm that lasted through the night is already at full strength.
+  return s.lastStormDay === s.day - 1 ? 1 : smooth(0, 0.62, throughDay(s, now))
 }
 
-// Overnight powder settles over several mornings. A second storm tops up
-// what remains, keeping the deepest pockets below the elf's face.
-const settled = [0, 1, 0.85, 0.54, 0.24]
-export function snowCover(s: World, now = s.now) {
-  const last = s.lastStormDay
-  const left = last ? (settled[s.day - last] ?? 0) : 0
-  if (s.weather !== 'storm') return left
+// The boots stand on the compressed bottom eighth of the bank. That puts
+// the 1.62 m crest 1.418 m above the soles, level with the elf's face.
+export const maxDepth = 1.62
+export const maxTrailDepth = 0.75 * tune.liftHeight
+
+// A fresh storm reaches the old crest at the bell. The rest falls overnight.
+// Hold the new layer for two complete shifts, then settle it only at dawn.
+const atBell = maxTrailDepth / maxDepth
+const settled = [0, 1, 1, 0.54, 0.24]
+export function settledSnow(s: World) {
+  return s.lastStormDay ? (settled[s.day - s.lastStormDay] ?? 0) : 0
+}
+
+// Fraction of this shift's snowfall, independent of the overnight deposit.
+export function stormProgress(s: World, now = s.now) {
+  if (s.weather !== 'storm') return 0
   const day = throughDay(s, now)
-  return left + (1 - left) * (0.18 * day + 0.82 * smooth(0.07, 0.94, day))
+  return 0.18 * day + 0.82 * smooth(0.07, 0.94, day)
 }
 
-// At the tallest crest the snow reaches three quarters of a standing elf.
+export function snowCover(s: World, now = s.now) {
+  const left = settledSnow(s)
+  return left + (1 - left) * atBell * stormProgress(s, now)
+}
+
 // Store centimetres on every other terrain vertex. Both prediction and
 // rendering interpolate the same four samples. A worker pays for just the
 // cells it visits, and the renderer fills the whole map during terrain prep.
-export const maxDepth = 0.75 * tune.liftHeight
 export const driftSize = 337
 const scale = (driftSize - 1) / 144
 const heights = new Uint8Array(driftSize * driftSize).fill(255)
@@ -58,7 +72,7 @@ for (const p of patches) {
       const k = i + j * driftSize
       clearings[k] = Math.min(
         clearings[k],
-        Math.round(limit + (132 - limit) * smooth(0.92, 2.85, d)),
+        Math.round(limit + (100 * maxDepth - limit) * smooth(0.92, 2.85, d)),
       )
     }
 }
@@ -93,19 +107,24 @@ function deposit(x: number, z: number, paths?: ReturnType<typeof tileTrails>) {
     const tail = 1 - smooth(0, 3.4, Math.abs(dx - o.w - 0.95))
     lee = Math.max(lee, shelter * tail)
   }
-  const path = smooth(0.98, 3.14, trailDistance(x, z, paths) + 0.17 * swell)
+  // Run each wind crest across the trail. A lower ceiling over the tread
+  // blends out beyond its shoulders, so there is no ploughed strip at dawn.
+  const trail = trailDistance(x, z, paths) + 0.17 * swell
+  const wild = smooth(1.72, 3.54, trail)
+  const ceiling = maxTrailDepth + (maxDepth - maxTrailDepth) * wild
   const outside = smooth(-2, 3, Math.max(Math.abs(x) - 23, -z - 14, z - 20))
-  const open = 0.33 + 0.67 * outside
+  // Traffic keeps the short stretch inside the workshop yard scoured.
+  const yard = 0.33 * smooth(0.98, 3.14, trail)
+  const open = yard + (1.12 + 0.22 * wild - yard) * outside
   const powder = 0.28 + 0.21 * swell + 0.68 * cap + 0.59 * lee
-  // Keep the workshop approaches usable. Snow also settles on the
-  // maintained trails, where runners pick up speed without a steep pitch.
+  // Keep the workshop approaches usable.
   const work = Math.min(
     Math.hypot(x - tree.x, z - tree.z) - 2.35,
     Math.hypot(x - snowPile.x, z - snowPile.z),
   )
   apron *= smooth(0.19, 2.47, work)
-  const base = 0.115 + 0.034 * Math.cos(0.38 * across + 0.48 * swell)
-  return apron * Math.min(maxDepth, base + open * path * Math.max(0.025, powder))
+  const base = 0.115 + 0.14 * outside + 0.034 * Math.cos(0.38 * across + 0.48 * swell)
+  return apron * Math.min(ceiling, base + open * Math.max(0.025, powder))
 }
 
 export function driftSample(u: number, v: number, paths?: ReturnType<typeof tileTrails>) {

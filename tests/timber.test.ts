@@ -115,10 +115,11 @@ test('both split birch stems rest partly in a drift as their logs shorten', asyn
   }
   try {
     const clear = sample(0, 3)
-    for (const left of [3, 2, 1]) {
-      const positions = sample(0.9, left)
-      assert.deepEqual(sample(0.9, left), positions)
-    }
+    for (const cover of [0.9, 1])
+      for (const left of [3, 2, 1]) {
+        const positions = sample(cover, left)
+        assert.deepEqual(sample(cover, left), positions)
+      }
     assert.deepEqual(sample(0, 3), clear)
     assert.deepEqual(fall.rest, pose)
   } finally {

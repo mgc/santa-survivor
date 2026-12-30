@@ -205,7 +205,9 @@ On the separate arrow keys, **←** attacks, **→** snatches, **↑** opens the
 | Y, T | Open [Voice](voice.md) with Y. Hold T to broadcast with a Walkie Talkie. Otherwise hold T to talk or tap T to mute an open mic |
 | N, K | Toggle sound output with N or only the score with K. The mic has its own mute. Each browser remembers its sound settings |
 
-Day two has a **90% chance of a snowstorm** on either calendar. After a [snowstorm](winter-storm.md), look for drifts behind trees and off the marked trails. In boots you’ll slow down and push a trench through the deepest patches. **Follow another elf’s tracks** to keep your speed, or take the same path home. Fresh snowfall gradually fills the trench. **Snow shoes** keep you near the surface at full speed. A **sled** turns more easily in fresh snow and picks up speed downhill.
+On either calendar the chance of a snowstorm is **40% on Day 2 and 80% on Day 3**. Two storms in a row mean a full blizzard at dawn. The next morning, drifts cover the marked trails and can reach the elf’s face in the woods. The snow [starts settling at dawn](winter-storm.md#weather-and-ground) three days after the last storm. That’s Day 5 after a Day 2 storm alone, or Day 6 if it also storms on Day 3.
+
+In boots you’ll slow down and push a trench through the deepest patches. **Follow another elf’s tracks** to keep your speed, or take the same path home. Fresh snowfall gradually fills the trench. **Snow shoes** keep you near the surface at full speed. A **sled** turns more easily in fresh snow and picks up speed downhill.
 
 Watch for two blue patches of ice in the yard, one in the southwest corner and one by the workshop. **Snow shoes** give you traction on ice. Without them, your elf slips and slides on their seat after about three steps. **Hold a movement key to get up** and take a few more steps. You keep your health and whatever you’re carrying. Aim a sled before you reach the ice, since it coasts a long way. Enemies can skid past you, too.
 
