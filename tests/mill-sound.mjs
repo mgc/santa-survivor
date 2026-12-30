@@ -108,10 +108,12 @@ try {
   assert(near[1].pitch > near[0].pitch * 1.08)
   await measure(blue, 'west', (v, i) => audible(v) && v.pan > 0.35 && v.level < near[i].level * 0.8)
   await position(3.6, 1.8)
+  // The chase camera sits back from Blue. The mill is ahead and to
+  // the left, much closer to centre than it would be from Blue's boots.
   const east = await measure(
     blue,
     'east',
-    (v, i) => audible(v) && v.pan < -0.35 && v.level > near[i].level * 0.75,
+    (v, i) => audible(v) && v.pan < -0.25 && v.pan > -0.34 && v.level > near[i].level * 0.75,
   )
   await look(blue, Math.PI)
   await measure(blue, 'turned', (v) => audible(v) && v.pan > 0.35)

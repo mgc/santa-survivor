@@ -1213,7 +1213,7 @@ function frame(time: number) {
       camera.updateMatrixWorld()
     }
   }
-  voice.update(people, s, camera.matrixWorld.elements, time)
+  voice.update(people, s, camera.matrixWorldInverse, time)
   hud.update(s, local, people.slice(1), now, time, preview)
   updateHorseNaming(s, local.id)
   if (s.drill) drill(s, local, now)

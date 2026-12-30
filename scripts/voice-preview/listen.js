@@ -17,7 +17,7 @@ import { newWorld } from '../../src/game/world.ts'
 import { random } from '../../src/random.ts'
 import { gameOutput, positionSound, spatialPanner } from '../../src/audio.ts'
 import { elfPitch, prepareElfVoice } from '../../src/client/elf-voice.ts'
-import { loadWorkshop, playWorkshop } from './workbench.js'
+import { benchView, loadWorkshop, playWorkshop } from './workbench.js'
 import { recordCall } from './record.js'
 import { referenceMix } from './reference.js'
 const el = (id) => document.getElementById(id)
@@ -196,7 +196,7 @@ function update() {
   smooth(filters.terrain.frequency, cutoff)
   const reflect = !dry && volume && !historic() && !(compareEcho() && pass === 'A')
   filters.reflect(reflect ? trees : 0, !!source)
-  positionSound(pan, bench, soundPoint(remote), [1, 0, 0], source ? 0.04 : 0, useHrtf())
+  positionSound(pan, benchView, soundPoint(remote), source ? 0.04 : 0, useHrtf())
 }
 function init() {
   if (!ctx) {

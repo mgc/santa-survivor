@@ -1,3 +1,4 @@
+import type { Matrix4 } from 'three'
 import { muted, voiceOutput } from '../audio.ts'
 import { reservationMs } from '../coop/reopen.ts'
 import type { Session } from '../coop/session.ts'
@@ -477,11 +478,11 @@ export function voiceChat(toast: (message: string) => void) {
       }
       publish()
     },
-    update(people: Elf[], world: World, right: readonly number[], time: number) {
+    update(people: Elf[], world: World, view: Matrix4, time: number) {
       if (!mix && !dialog.open) return
       const conditions = voiceConditions(world, people[0])
       if (mix) {
-        mix.update(people, world, right, time, conditions, mesh?.radios)
+        mix.update(people, world, view, time, conditions, mesh?.radios)
         checkInput(time)
         button.classList.toggle('speaking', speaking.has(room.sessionId))
       }

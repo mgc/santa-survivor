@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { Matrix4, PerspectiveCamera } from 'three'
 import { snowGainDb, voiceCutoff, voiceObstruction } from '../src/client/forest-acoustics.ts'
 import { preferredMic } from '../src/client/microphone.ts'
 import {
   pan,
   soundPosition,
-  stereo,
   voiceConditions,
   voiceDistance,
   voiceGain,
@@ -223,37 +223,46 @@ test('only audible, strong, distant calls make room in the background mix', () =
   assert(backgroundDip(40, 0.1, voiceGain(40)) < call)
 })
 
-test('panning follows the camera with a soft centre for passing players', () => {
-  const here = { x: 0, z: 0 }
-  const there = { x: 4, z: 0 }
-  assert.equal(stereo(here, there, [1, 0, 0]), 0.73)
-  assert.equal(stereo(here, there, [-1, 0, 0]), -0.73)
-  assert.equal(stereo(here, there, [0, 0, 1]), 0)
-  assert.equal(stereo(here, here, [1, 0, 0]), 0)
-  assert(stereo(here, { x: 0.01, z: 0 }, [1, 0, 0]) < 0.01)
+test('walking the camera past a stationary source changes its direction in both modes', () => {
+  const source = pan({ x: 1, z: 3 })
+  const camera = new PerspectiveCamera()
+  camera.position.set(-2, 0, 7)
+  camera.updateMatrixWorld()
+  const view = camera.matrixWorldInverse
+  // The source is behind an elf at the origin but in front of the camera.
+  assert.deepEqual(soundPosition(view, source, true), { model: 'HRTF', x: 0.6, y: 0, z: -0.8 })
+  const stereo = soundPosition(view, source, false)
+  assert.equal(stereo.model, 'equalpower')
+  assert(Math.abs((Math.asin(stereo.x) * 2) / Math.PI - 0.73 * 0.6) < 1e-10)
+  camera.position.set(4, 0, -1)
+  camera.updateMatrixWorld()
+  assert.deepEqual(soundPosition(view, source, true), { model: 'HRTF', x: -0.6, y: 0, z: 0.8 })
+  assert.equal(soundPosition(view, source, false).x, -stereo.x)
 })
 
-test('HRTF distinguishes front from back, follows the camera and includes terrain rise', () => {
-  const me = { x: 0, z: 0 },
-    right = [1, 0, 0]
-  const ahead = pan({ x: 3, z: -4 }),
-    behind = pan({ x: 3, z: 4 })
-  const front = soundPosition(me, ahead, right, true)
-  const rear = soundPosition(me, behind, right, true)
-  assert.equal(front.model, 'HRTF')
-  assert.equal(front.x, rear.x)
-  assert(front.z < 0 && rear.z > 0)
-  const turned = soundPosition(me, ahead, [-1, 0, 0], true)
-  assert.equal(turned.x, -front.x)
-  assert.equal(turned.z, -front.z)
-  assert(soundPosition(me, pan(timber), right, true).y > 0)
-  const fallback = soundPosition(me, ahead, right, false)
-  assert.equal(fallback.model, 'equalpower')
-  assert.deepEqual(fallback, soundPosition(me, behind, right, false))
-  assert(Math.abs((Math.asin(fallback.x) * 2) / Math.PI - stereo(me, ahead.at, right)) < 1e-10)
-  const center = soundPosition(me, undefined, right, true)
+test('HRTF follows camera height, yaw and pitch and includes terrain and source height', () => {
+  const camera = new PerspectiveCamera()
+  camera.position.set(0, 4, 0)
+  camera.updateMatrixWorld()
+  const view = camera.matrixWorldInverse
+  const source = pan({ x: 4, z: 0 }, 1, 0, 1)
+  assert.deepEqual(soundPosition(view, source, true), { model: 'HRTF', x: 0.8, y: -0.6, z: 0 })
+  assert(soundPosition(view, pan(timber), true).y > 0)
+  camera.lookAt(4, 1, 0)
+  camera.updateMatrixWorld()
+  const front = soundPosition(view, source, true)
+  assert(Math.abs(front.x) < 1e-10 && Math.abs(front.y) < 1e-10 && front.z < -0.999)
+  assert(soundPosition(view, pan(source.at), true).y < 0)
+})
+
+test('centred audio and sources passing through the camera stay stable', () => {
+  const view = new Matrix4().makeTranslation(-1, 0, -3)
+  const center = soundPosition(view, undefined, true)
   assert.deepEqual(center, { model: 'equalpower', x: 0, y: 0, z: -1 })
-  assert.deepEqual(soundPosition(me, pan(me), right, true), center)
+  assert.deepEqual(soundPosition(view, pan({ x: 1, z: 3 }), true), center)
+  assert(Math.abs(soundPosition(view, pan({ x: 1.01, z: 3 }), true).x) < 0.01)
+  const below = soundPosition(new Matrix4().makeTranslation(-1, -3, -3), pan({ x: 1, z: 3 }), true)
+  assert.deepEqual(below, { model: 'HRTF', x: 0, y: -1, z: 0 })
 })
 
 test('snow leaves close chat clear and strongly damps calls across the yard', () => {

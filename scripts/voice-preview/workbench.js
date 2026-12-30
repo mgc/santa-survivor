@@ -1,9 +1,17 @@
+import { Matrix4 } from 'three'
 import { voiceMeter, meterInterval } from '../../src/client/voice-audio.ts'
 import { backgroundDip, duckBackground } from '../../src/client/voice-background.ts'
 import { pan } from '../../src/client/spatial.ts'
 import { positionSound, spatialPanner } from '../../src/audio.ts'
 import { bench, mill } from '../../src/game/yard.ts'
 import { dist } from '../../src/game/geometry.ts'
+import { elevation } from '../../src/game/terrain.ts'
+
+export const benchView = new Matrix4().makeTranslation(
+  -bench.x,
+  -elevation(bench.x, bench.z),
+  -bench.z,
+)
 
 // Listen at the bench, facing north, with the standard mill turning
 // at its unboosted speed. Restart the same four recordings for both passes.
@@ -46,7 +54,7 @@ export function playWorkshop(layers, output, voice, start, duration, position, h
     if (pan == null) volume.connect(background)
     else {
       const panner = spatialPanner(ctx)
-      positionSound(panner, bench, pan, [1, 0, 0], 0, hrtf)
+      positionSound(panner, benchView, pan, 0, hrtf)
       volume.connect(panner).connect(background)
     }
     source.start(start)

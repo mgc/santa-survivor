@@ -76,8 +76,8 @@ try {
   await shot(red, 'hard')
   await blue.page.getByRole('button', { name: 'Ready & start' }).click()
   await phase(d.crew, 'working')
-  await both((a) => a.s.orders[0].qty === 6 && a.s.owned.includes('axe'), 'hard opening')
-  note('Both screens keep Red ready through difficulty changes, and Hard opens with six cars.')
+  await both((a) => a.s.orders[0].qty === 10 && a.s.owned.includes('axe'), 'hard opening')
+  note('Both screens keep Red ready through difficulty changes, and Hard opens with ten cars.')
   await Promise.all(
     d.crew.map((a) => a.page.waitForFunction(() => window.mixer('forest')?.[0] > 0.04)),
   )

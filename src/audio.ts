@@ -1,3 +1,4 @@
+import { Matrix4 } from 'three'
 import { soundPosition, type SoundPoint } from './client/spatial.ts'
 import type { Vec } from './game/geometry.ts'
 import { tune } from './game/rules.ts'
@@ -112,13 +113,12 @@ export function spatialPanner(ctx: BaseAudioContext) {
 }
 export function positionSound(
   node: PannerNode,
-  me: Vec,
+  view: Matrix4,
   point: SoundPoint | undefined,
-  right: readonly number[],
   seconds = 0.04,
   hrtf = hrtfEnabled(),
 ) {
-  const { model, x, y, z } = soundPosition(me, point, right, hrtf)
+  const { model, x, y, z } = soundPosition(view, point, hrtf)
   const now = node.context.currentTime
   const snap = !seconds || model !== node.panningModel
   if (model !== node.panningModel) node.panningModel = model
@@ -172,8 +172,8 @@ export function audio() {
   let previousStep = Math.floor(Math.random() * snowTakes)
   const cache = new Map<Clip, AudioBuffer>()
   const playing = new Set<AudioBufferSourceNode>()
-  let listener: Vec = { x: 0, z: 0 }
-  let right: readonly number[] = [1, 0, 0]
+  let local: Vec | undefined
+  let view = new Matrix4()
   const moving = new Map<AudioBufferSourceNode, { pan: PannerNode; point: SoundPoint }>()
   const scores = new Map<Cue, AudioBuffer>()
   const pending = new Set<Cue>()
@@ -274,10 +274,10 @@ export function audio() {
     src.playbackRate.value = pitch
     vol.gain.value = gain
     src.connect(vol)
-    if (typeof pan !== 'number' && pan.at === listener) pan = 0
+    if (typeof pan !== 'number' && pan.at === local) pan = 0
     if (typeof pan !== 'number') {
       const panner = spatialPanner(ctx)
-      positionSound(panner, listener, pan, right, 0)
+      positionSound(panner, view, pan, 0)
       moving.set(src, { pan: panner, point: pan })
       vol.connect(panner).connect(master!)
     } else if (Math.abs(pan) > 0.02) {
@@ -353,7 +353,7 @@ export function audio() {
       // Keep moving sleds, the recorder and one-shot warnings independent.
       const output = name === 'sled' || name === 'ski-glide' || name === 'recorder' ? master! : background!
       if (pan) {
-        positionSound(pan, listener, direction, right, 0)
+        positionSound(pan, view, direction, 0)
         source.connect(vol).connect(pan).connect(output)
       } else source.connect(vol).connect(output)
       source.start(0, name === 'gust' ? Math.random() * clip.duration : 0)
@@ -361,7 +361,7 @@ export function audio() {
       loops.set(name, lane)
     }
     if (!lane) return
-    if (lane.pan && gain > 0.001) positionSound(lane.pan, listener, direction, right, 0.066)
+    if (lane.pan && gain > 0.001) positionSound(lane.pan, view, direction, 0.066)
     glide(
       lane,
       gain,
@@ -407,7 +407,7 @@ export function audio() {
       }
     }
     wick.vol.gain.setTargetAtTime(level, ctx.currentTime, 0.044)
-    positionSound(wick.pan, listener, direction, right, 0.078)
+    positionSound(wick.pan, view, direction, 0.078)
   }
 
   let current: (Lane & { name: Cue; origin: number; driftSince?: number }) | undefined
@@ -465,10 +465,10 @@ export function audio() {
   }
   return {
     play,
-    updatePans(me: Vec, cameraRight: readonly number[]) {
-      listener = me
-      right = cameraRight
-      for (const { pan, point } of moving.values()) positionSound(pan, me, point, right)
+    updatePans(me: Vec, cameraView: Matrix4) {
+      local = me
+      view = cameraView
+      for (const { pan, point } of moving.values()) positionSound(pan, view, point)
     },
     music,
     fuse,

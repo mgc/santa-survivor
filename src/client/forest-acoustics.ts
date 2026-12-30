@@ -4,18 +4,18 @@ import { elevation } from '../game/terrain.ts'
 import { cutHeight, timberById, trunkSize } from '../game/timber.ts'
 
 export const treeLimit = 0.65
+export const voiceHeight = 1.35
 
 // Keep the trunk contribution separate. A rise in the ground can have the
 // same cutoff as a stand of trees, but only trunks produce reflections.
-// Trace between the elves at head height. A grazing path should change
-// gradually, including when the camera rotates independently of the listener.
+// Trace between the elves at head height so camera motion doesn't change muffling.
 export function voiceObstruction(a: Vec, b: Vec, world: World) {
   const dx = b.x - a.x,
     dz = b.z - a.z
   const length2 = dx * dx + dz * dz
   if (length2 < 1) return { blocked: 0, trees: 0 }
-  const start = elevation(a.x, a.z) + 1.35
-  const end = elevation(b.x, b.z) + 1.35
+  const start = elevation(a.x, a.z) + voiceHeight
+  const end = elevation(b.x, b.z) + voiceHeight
   const height = (t: number) => start + (end - start) * t
   const steps = Math.ceil(Math.sqrt(length2))
   let blocked = 0

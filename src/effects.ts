@@ -192,7 +192,7 @@ export function effects(s: T.Scene) {
         outside = (playing && !indoors(me)) || waiting,
         vacation = state.phase === 'vacation'
       const close = (v: Vec) => (indoors(me!) !== indoors(v) ? 0 : 1 / (1 + 0.135 * dist(me!, v)))
-      sounds.updatePans(me, camera.matrixWorld.elements)
+      sounds.updatePans(me, camera.matrixWorldInverse)
       timber(state, me, now)
       const horse = state.horse
       if (horse && playing && outside) {

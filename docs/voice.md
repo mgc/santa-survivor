@@ -66,9 +66,9 @@ The sample call “Help! I’m stuck in Wisp Fen!” was made with OpenAI Sound 
 
 ## What carries across the valley
 
-The lobby and the breaks between shifts have a single centred conversation. During play, turn the camera toward a friend to centre their voice. The listener stays at your elf. HRTF uses the camera’s horizontal orientation and the difference in terrain height to position the direct voice. The browser panner adds no distance loss of its own. Only a Walkie Talkie call can cross the cabin door.
+The lobby and the breaks between shifts have a single centred conversation. During play, HRTF and stereo position voices and world sounds from the camera’s point of view. A friend between the camera and your elf sounds ahead of you. HRTF also follows camera tilt and height. Voice range, volume and muffling depend on the path between the elves, so moving the camera alone won’t change who can hear you. Your own Walkie Talkie stays centred. Only a Walkie Talkie call can cross the cabin door.
 
-The game measures straight-line distance in metres, including terrain height. On a clear day, voices are full volume through 3 m, about 2.6 dB down at 10 m and 7.4 dB down at 20 m. They fade completely over the last 4 m before the 70 m limit. The [distance curve](../src/client/spatial.ts) is the same in both directions. With the listener at the workbench, the [map landmarks](../src/game/terrain.ts) give these direct levels before filtering, the volume control and spatial audio.
+The game measures straight-line distance in metres, including terrain height. On a clear day, voices are full volume through 3 m, about 2.6 dB down at 10 m and 7.4 dB down at 20 m. They fade completely over the last 4 m before the 70 m limit. The [distance curve](../src/client/spatial.ts) is the same in both directions. With your elf at the workbench, the [map landmarks](../src/game/terrain.ts) give these direct levels before filtering, the volume control and spatial audio.
 
 | Caller | Distance | Level relative to nearby speech |
 | --- | ---: | ---: |
