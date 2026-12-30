@@ -5,6 +5,7 @@ import * as T from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import { dodgePose, guardPose } from '../src/defense.ts'
+import { spawnEnemy } from '../src/game/combat.ts'
 import { flash } from '../src/game/damage.ts'
 import { dodgeTime, guardTime } from '../src/game/duel.ts'
 import { newElf } from '../src/game/player.ts'
@@ -52,7 +53,7 @@ test('guard reacts to its own confirmed impact and a counter interrupts the parr
   assert.equal(guardPose(p, s.now + 130, s), undefined)
 })
 
-test('the whole elf rolls along the committed path and lands upright with the weapon in hand', async () => {
+async function loadModels() {
   const canvas = {
     getContext: () => ({ createRadialGradient: () => ({ addColorStop() {} }), fillRect() {} }),
   }
@@ -60,14 +61,21 @@ test('the whole elf rolls along the committed path and lands upright with the we
   const { Models } = await import('../src/models.ts').finally(() =>
     Reflect.deleteProperty(globalThis, 'document'),
   )
-  const { elf } = await import('../src/elf.ts')
   const m = new Models()
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
-  for (const name of ['cast', 'kit', 'cabin']) {
+  for (const name of ['cast', 'kit', 'cabin', 'beasts']) {
     const bytes = await readFile(new URL('../public/models/' + name + '.glb', import.meta.url))
     const { scene } = await loader.parseAsync(new Uint8Array(bytes).buffer, '')
     m.register(scene)
   }
+  return m
+}
+
+const m = await loadModels()
+const { elf } = await import('../src/elf.ts')
+const { visitor } = await import('../src/visitor.ts')
+
+test('the whole elf rolls along the committed path and lands upright with the weapon in hand', () => {
   const rig = elf(new T.Scene(), m, 0)
   const p = newElf(0)
   Object.assign(p, { x: 0, z: 9.5, yaw: 0.67, face: 0.67, aim: 0.67, dodgeAt: at })
@@ -92,4 +100,55 @@ test('the whole elf rolls along the committed path and lands upright with the we
       assert(mitts.some((mitt) => mitt.position.distanceTo(rig.load.position) < 0.001))
     }
   }
+})
+
+test('a wolf closes its jaws on a raised blade and recoils without moving the hitbox', () => {
+  const s = newWorld()
+  const wolf = spawnEnemy(s, 'wolf', { x: 0, z: 7.77 })
+  const scene = new T.Scene()
+  const update = visitor(scene, m)
+  const rig = elf(scene, m, 0)
+  const p = newElf(0)
+  s.players[p.id] = p
+  p.x = wolf.x
+  p.z = wolf.z + 1.73
+  p.hand = { id: 77, kind: 'axe' }
+  p.guardAt = 9510
+  p.guardItem = p.hand.id
+  p.yaw = p.face = p.aim = 0
+  wolf.attackPos = { x: p.x, z: p.z }
+  wolf.attackAt = 10000
+  const frame = (now: number) => {
+    m.shadows.begin(p.x, p.z)
+    update(s, now, 1 / 60, p)
+    rig.update(p, now, 1 / 60, [p])
+    scene.updateMatrixWorld()
+  }
+  const origin = structuredClone(wolf)
+  frame(9800)
+  const mask = scene.getObjectByName('WolfMask')!
+  const jaw = scene.getObjectByName('WolfJaw')!
+  const gap = (now: number) => {
+    frame(now)
+    return p.z - new T.Box3().setFromObject(mask, true).max.z
+  }
+  const braced = gap(9999)
+  const angle = jaw.rotation.x
+  const grip = rig.load.getWorldPosition(new T.Vector3())
+  assert(braced > 0.36 && Math.abs(p.z - grip.z - braced) < 0.06)
+  const mitts = rig.root.getObjectsByProperty('name', 'Mitten')
+  assert.equal(mitts.length, 2)
+  for (const mitt of mitts) {
+    const local = rig.load.worldToLocal(mitt.getWorldPosition(new T.Vector3()))
+    assert(Math.hypot(local.x, local.z) < 0.01, 'both mittens on shaft')
+  }
+  p.aim = Math.PI
+  assert(gap(9999) < braced - 0.19)
+  assert.equal(jaw.rotation.x, angle)
+  assert.deepEqual(wolf, origin)
+  p.aim = 0
+  wolf.attackAt = 0
+  s.now = 10000
+  flash(s, 'block', p, wolf, { victimId: p.id })
+  assert(gap(10045) > braced + 0.055)
 })

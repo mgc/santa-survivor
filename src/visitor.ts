@@ -14,6 +14,7 @@ import { fixedInstances } from './scenery-view.ts'
 import { contact, glow, Models, mix } from './models.ts'
 import { krampus } from './krampus.ts'
 import { wolfFur } from './wolf-fur.ts'
+import { guardPose } from './defense.ts'
 export { coalRelease } from './krampus.ts'
 
 const smooth = T.MathUtils.smoothstep
@@ -153,6 +154,34 @@ function bear(m: Models, parent: T.Group) {
   }
 }
 
+// The nose projects 1.61 m from the collision centre before a bite.
+// Leave room for the nearest elf in that narrow lane. Shorten only
+// the forward reach against a raised weapon, preserving the jaw timing.
+function wolfStance(s: World, e: Enemy, now: number, rush: number) {
+  const c = Math.cos(e.yaw),
+    sn = Math.sin(e.yaw)
+  let back = 0,
+    brace = 0
+  for (const id in s.players) {
+    const p = s.players[id]
+    if (!p.connected || !p.hp || p.y > 1) continue
+    const dx = p.x - e.x,
+      dz = p.z - e.z
+    const ahead = dx * sn - dz * c
+    if (ahead <= 0 || ahead > 2.38) continue
+    const side = Math.abs(dx * c + dz * sn)
+    if (side > 0.81) continue
+    const weight =
+      smooth(ahead, 0.4, 1) * (1 - smooth(side, 0.21, 0.81)) * (1 - smooth(ahead, 2.05, 2.38))
+    back = Math.max(back, weight * clamp(2.048 - ahead, 0, 0.72))
+    if (!rush || Math.cos(e.yaw - p.aim) >= -0.32) continue
+    const guard = guardPose(p, now, s)
+    if (guard)
+      brace = Math.max(brace, weight * rush * (0.91 * guard.strength + 0.33 * guard.impact))
+  }
+  return { back, brace }
+}
+
 // Drive the gait by metres travelled. The leading and trailing feet land
 // a fraction of a stride apart. Each then travels backwards through the
 // body by exactly the distance the wolf covers while bearing its weight.
@@ -200,6 +229,7 @@ function wolf(m: Models, parent: T.Group) {
     lunge: number,
     stagger: number,
     bite: number,
+    { back, brace }: ReturnType<typeof wolfStance>,
     down = 0,
     sideways = 1,
   ) => {
@@ -212,14 +242,15 @@ function wolf(m: Models, parent: T.Group) {
     roll.position.set(
       -0.185 * sideways * collapse,
       0.781 - 0.311 * collapse + 0.155 * rise - 0.055 * settle,
-      0,
+      back,
     )
     const breath = Math.sin(t * 4.39)
     const beat = Math.cos(phase * 2 - 0.61 * Math.PI) * run
     const pitch = Math.cos(phase - 0.31 * Math.PI) * run
     const crouch = smooth(wind, 0.036, 0.735) * (1 - lunge)
     fur(crouch, beat)
-    const shift = 0.149 * crouch - 0.226 * lunge + 0.109 * stagger
+    const thrust = lunge - brace
+    const shift = 0.149 * crouch - 0.226 * thrust + 0.109 * stagger
     const lift =
       0.781 +
       0.016 * breath -
@@ -234,7 +265,7 @@ function wolf(m: Models, parent: T.Group) {
       0.044 * run * Math.sin(phase),
       0.024 * breath,
     )
-    mask.position.z = -0.916 - 0.061 * lunge + 0.059 * crouch
+    mask.position.z = -0.916 - 0.061 * thrust + 0.059 * crouch
     mask.rotation.set(
       0.058 +
         0.036 * breath +
@@ -284,9 +315,10 @@ function wolf(m: Models, parent: T.Group) {
         (u < stance ? u - stance / 2 : stance * 0.5 * Math.cos(swing * Math.PI))
       const air = 0.231 * Math.sin(swing * Math.PI) ** 2 * run
       const x = side * (0.218 + 0.061 * crouch)
-      const z = end * 0.502 + step + 0.079 * end * crouch - (end < 0 ? 0.284 : 0) * lunge
-      const px = parent.position.x + c * x + s * z
-      const pz = parent.position.z + c * z - s * x
+      const z =
+        end * 0.502 + step + 0.079 * end * crouch - (end < 0 ? 0.284 : 0) * Math.max(0, thrust)
+      const px = parent.position.x + c * x + s * (z + back)
+      const pz = parent.position.z + c * (z + back) - s * x
       const ground =
         Math.abs(px - m.shadows.center.x) + Math.abs(pz - m.shadows.center.y) < 30
           ? snowHeight(px, pz, m.powder.value * support.paws)
@@ -410,9 +442,10 @@ export function visitor(
       id = 0,
       lastSeen = 0,
       settled = false,
+      setback = 0,
       lastStrike = 0
 
-    function animate(e: Enemy, now: number, dt: number, cinema: boolean) {
+    function animate(e: Enemy, now: number, dt: number, cinema: boolean, s: World) {
       const cfg = attackSpec(e)
       const move = dist(root.position, e)
       const snap = id !== e.id || move > 2.74 || now < lastSeen || now - lastSeen > 315
@@ -466,7 +499,22 @@ export function visitor(
       shade.material.opacity = 0.78
       const size =
         kind === 'santa' ? 2.24 : kind === 'minion' ? 0.82 : kind === 'bear' ? 1.51 : 1.04
-      m.shadows.cast(x, z, size, 0.63 + size * 0.82, 0.813, -root.rotation.y)
+      const since = now - lastStrike
+      const rush = animal ? smooth(since, -155, 8) * (1 - smooth(since, 48, 364)) : 0
+      const stance = animal ? wolfStance(s, e, now, rush) : undefined
+      if (stance) {
+        // Ease back out of the crouch as an elf sidesteps a lunge.
+        setback = mix(setback, stance.back, f)
+        stance.back = shade.position.z = setback
+      }
+      m.shadows.cast(
+        x + setback * Math.sin(root.rotation.y),
+        z + setback * Math.cos(root.rotation.y),
+        size,
+        0.63 + size * 0.82,
+        0.813,
+        -root.rotation.y,
+      )
       // On ice the body keeps travelling while the paws or boots brace.
       // Shorten the gait and plant the feet when skidding backwards.
       let stride = 1
@@ -484,7 +532,7 @@ export function visitor(
           : stunned
             ? 0.128 * Math.sin(now * 0.024)
             : 0
-      if (animal) {
+      if (animal && stance) {
         const step = snap || stunned ? 0 : Math.min(move * f, dt * cfg.speed * 1.7) * stride
         phase = (phase + (step * 2 * Math.PI) / strideLength) % (2 * Math.PI)
         run = mix(
@@ -494,10 +542,8 @@ export function visitor(
         )
         // Crouch and snarl, then thrust and close the jaw on the
         // telegraphed strike even if the player dodges it.
-        const since = now - lastStrike
-        const rush = smooth(since, -155, 8) * (1 - smooth(since, 48, 364))
         const bite = smooth(since, -593, -188) * (1 - smooth(since, -58, 39))
-        animal(now * 0.001, phase, run, wind, rush, hit, bite)
+        animal(now * 0.001, phase, run, wind, rush, hit, bite, stance)
         return
       }
       run = mix(
@@ -511,7 +557,7 @@ export function visitor(
     }
     function fall(v: Corpse, age: number, x: number, z: number) {
       if (id === -v.id && settled) return
-      if (id !== v.id && id !== -v.id) run = phase = 0
+      if (id !== v.id && id !== -v.id) run = phase = setback = 0
       id = -v.id
       settled = age >= fallTime
       const { side, yaw } = v
@@ -530,7 +576,10 @@ export function visitor(
       const speed = run * (1 - smooth(age, 0, 172))
       const t = (v.at + age) * 0.001
       if (animal) {
-        animal(t, phase, speed, 0, 0, stagger, 0, age, side)
+        // The fall starts at the last live pose and settles on the shared corpse.
+        const back = setback * (1 - smooth(age, 0, 245))
+        shade.position.z = back
+        animal(t, phase, speed, 0, 0, stagger, 0, { back, brace: 0 }, age, side)
         return
       }
       const bear = v.kind === 'bear'
@@ -700,7 +749,7 @@ export function visitor(
       const e = cinema ? { ...entry, ...cinema, attackAt: 0, hitAt: 0, stunUntil: 0 } : entry
       if (!cinema && indoors(me) !== indoors(e)) continue
       if (!cinema && !indoors(me) && m.hidden(e) && !clear(me, e, undefined, s)) continue
-      show(e).animate(e, now, dt, !!cinema)
+      show(e).animate(e, now, dt, !!cinema, s)
     }
     for (const [id, r] of assigned) {
       if (r.root.visible) {

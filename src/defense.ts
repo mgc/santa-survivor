@@ -130,7 +130,7 @@ export function guardPose(p: Elf, now: number, s?: Pick<World, 'flashes' | 'crow
     snap,
     impact,
     sweep,
-    high: high ? strength : 0,
+    high: high ? strength * (contact ? 1 - smooth(since, 155, 260) : 1) : 0,
     streak: (parry ? since : age) - 84,
     parry,
     since,

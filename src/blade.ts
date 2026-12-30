@@ -101,11 +101,11 @@ function contactSparks(parent: T.Group, load: T.Group) {
     const { kind, since, parry } = guard
     const [y, z] = edge[kind]
     const t = since / 166
-    const size = parry ? 1.25 : 0.86
-    const spread = (0.09 + 0.79 * Math.sqrt(t)) * size
-    const width = (1 - t) * size
+    const size = parry ? 1.44 : 1.09
+    const spread = (0.073 + 0.973 * Math.sqrt(t)) * size
+    const width = (1 - t * t) * size
     rays.position
-      .set(0, Math.min(0.467, y * 0.8), z * 0.54)
+      .set(0, Math.min(0.319, y * 0.69), z * 0.3)
       .applyQuaternion(load.quaternion)
       .add(load.position)
     rays.material.color.setHex(parry ? 0xfff9cd : 0xffbe2c)
@@ -117,7 +117,7 @@ function contactSparks(parent: T.Group, load: T.Group) {
       pose.position.copy(ray).multiplyScalar(spread * length)
       pose.position.y -= 0.163 * t * t
       pose.quaternion.setFromUnitVectors(up, ray)
-      pose.scale.set(0.027, 0.195 * length, 0.027).multiplyScalar(width)
+      pose.scale.set(0.041, 0.218 * length, 0.041).multiplyScalar(width)
       pose.updateMatrix()
       rays.setMatrixAt(i, pose.matrix)
     }
