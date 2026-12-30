@@ -13,13 +13,18 @@ export const tune = {
   handJamHeal: 0.5,
   fountainReset: 60_000,
   fountainRadius: 0.86,
-  horseCrashDamage: 0.35,
+  crashDamage: 0.35, // fraction of full health lost in a crash
+  crashSpeed: 13, // hard stops on skis or a sled
+  fullSpeed: 0.93, // fraction of each ride's top speed needed to run someone down
   strongCapacity: 8,
   crownCapacity: 1,
   wolfWalkGain: 0.15,
   popsicleGain: 0.6,
   walkGain: 0.2,
   snowGain: 0.3,
+  skiGlideMin: 2, // plant the edges at walking pace, even partway down a slope
+  skiTopSpeed: 24,
+  sledTopSpeed: 26,
   acceleration: 43,
   brake: 53,
   radius: 0.34,

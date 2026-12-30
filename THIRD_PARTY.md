@@ -16,13 +16,14 @@ All game clips are local. Five original OpenAI Sound effects come from the suppl
 
 [The recorder](art/recorder.py) synthesizes the chorus of J. Pierpont’s [Jingle Bells, arranged by G. W. Bemis](https://files.hawaii.gov/dags/archives/M93/M93-17-135_o.pdf#page=112) from the 1888 O. Ditson & Co. edition, page 109.
 
-OpenAI Sound supplied the recordings for 52 more effects and six original instrumental cues. The source WAVs live in `art/sound/` and `art/music/`. The cannon crew uses short, staggered breaths from elf-haul, an original eight-second Sound recording.
+OpenAI Sound supplied the recordings for 54 more effects and six original instrumental cues. The source WAVs live in `art/sound/` and `art/music/`. The cannon crew uses short, staggered breaths from elf-haul, an original eight-second Sound recording.
 
 | Use | Additional OpenAI Sound clips in the game |
 | --- | --- |
 | Work, weather and magic | clockwork, flywheel, bell, axe-swing, chop, sled, wisp, wrap, paper, flake, glitter, surf, ice-creak, ice-break |
 | Cabin | door, floor |
 | Horse | horse-crash |
+| Cross-country skis | ski-pole, ski-glide |
 | Wildlife and the crew | growl, snarl, wolf-bite, bear-bite, wolf-fall, wolf-whine, caw, caw-rough, wings, elf-cry, elf-yell, elf-wail, elf-whoop, elf-haul |
 | Timber | timber-split, timber-strain, timber-rush, timber-crash, timber-snow |
 | Combat and Santa | wallop, blade, boom, bow, arrow-hit, shot, shotgun, rack, strike, wick, powder, ominous, cowbells, stomp, pitch, cinder |

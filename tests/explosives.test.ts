@@ -274,6 +274,54 @@ test('ramming live or unlit powder from the handles or seat hits both elves imme
   }
 })
 
+test('skis set off unlit and burning powder on contact, even between high-speed ticks', () => {
+  for (const lit of [false, true]) {
+    const t = new Trial()
+    const { s, a, b } = t
+    const barrel = s.barrels[1]
+    if (lit) barrel.explodeAt = s.now + tune.barrelFuse
+    // Both endpoints of the tick miss the rim. The path between them hits it.
+    t.by('a', barrel, -0.39, 0.71)
+    t.by('b', barrel, 2, 0)
+    const pair = (a.footwear = { kind: 'skis', id: ++s.serial })
+    a.vx = tune.skiTopSpeed
+    t.step()
+    assert(!s.barrels.includes(barrel))
+    assert.equal(a.knock?.id, barrel.id)
+    assert.equal(a.hp, 0)
+    assert.equal(a.skiGlide, false)
+    assert.equal(a.footwear, null)
+    assert.deepEqual(
+      s.dropped.map((d) => d.item),
+      [pair],
+    )
+    assert.equal(b.hp, 0)
+    assert.deepEqual(
+      s.flashes.filter((f) => f.kind === 'blast').map((f) => f.barrelId),
+      [barrel.id],
+    )
+    assert(!s.flashes.some((f) => f.kind === 'fuse'))
+  }
+})
+
+test('skiers can approach slowly, back away or carry powder, and walking in shoes stays safe', () => {
+  for (const mode of ['slow', 'away', 'carry', 'shoes'] as const) {
+    const t = new Trial()
+    const { s, a } = t
+    const barrel = s.barrels[1]
+    t.by('a', barrel, -0.5, 0)
+    a.footwear = { kind: mode === 'shoes' ? 'shoes' : 'skis', id: ++s.serial }
+    if (mode === 'carry') {
+      barrel.carrier = a.id
+      a.hand = { kind: 'barrel', id: barrel.id }
+    }
+    a.vx = mode === 'away' ? -8 : mode === 'slow' ? 1.5 : 8
+    t.step()
+    assert(s.barrels.includes(barrel) && !barrel.explodeAt, mode)
+    assert.equal(a.hp, 100)
+  }
+})
+
 test('standing at the handles, creeping, and riding out of overlap do not trigger powder', () => {
   const { t, s, powder, v, move } = ram(-1.7)
   t.by('a', v, -0.67, 0)

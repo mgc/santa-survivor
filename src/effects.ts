@@ -1,6 +1,7 @@
 import { squall } from './game/snowpack.ts'
 import { duskDuration } from './game/campaign.ts'
 import { carried } from './game/cannon-body.ts'
+import { onSnow } from './game/movement.ts'
 import { indoors } from './game/interior.ts'
 import { drawTime } from './game/bow.ts'
 import * as T from 'three'
@@ -133,6 +134,21 @@ export function effects(s: T.Scene) {
       const vol = me?.i === p.i ? 0.138 : 0.077 / (1 + 0.19 * dist(p, me ?? p))
       sounds.play('step', vol, 0.84 + Math.random() * 0.2, p.i === me?.i ? 0 : pan(p))
     },
+    plant(p: Elf, side: number) {
+      if (!me || !onSnow(p) || dist(me, p) > 22) return
+      const local = me.i === p.i
+      const gain = local ? 0.12 : 0.09 / (1 + 0.19 * dist(me, p))
+      const pitch = 0.96 + 0.09 * Math.random()
+      sounds.play(
+        'ski-pole',
+        gain,
+        pitch,
+        local ? side * 0.19 : pan(p),
+        0,
+        side > 0 ? 0.25 : 0,
+        0.25,
+      )
+    },
     hoof(at: Vec, hind: boolean) {
       if (!me || dist(me, at) > 26) return
       const volume = 1 / (1 + 0.19 * dist(me, at))
@@ -198,8 +214,15 @@ export function effects(s: T.Scene) {
       // Share one loop, following the loudest sled or ice scrape.
       let slide = 0,
         scrape = 0,
+        hiss = 0,
+        skiSpeed = 0,
+        skier: Vec = me,
         runners: Vec = me
       for (const v of state.sleds) {
+        if (v.crashAt && now - v.crashAt < 450 && changed('sledCrash' + v.id, v.crashAt)) {
+          sounds.play('wallop', 0.8 * close(v), 0.81, pan(v))
+          sounds.play('timber-snow', 0.63 * close(v), 1.09, pan(v), 0.17)
+        }
         const speed = Math.hypot(v.vx, v.vz) * close(v)
         if (speed > slide) {
           runners = v
@@ -212,6 +235,34 @@ export function effects(s: T.Scene) {
         if (scrape > slide) runners = hooves
       }
       for (const p of people) {
+        // Feather the runners under a brighter, speed-sensitive powder hiss.
+        // Use one spatial loop for the loudest skier in a group.
+        if (
+          p.footwear?.kind === 'skis' &&
+          p.hp &&
+          !p.y &&
+          !p.slip &&
+          !p.on &&
+          !p.horse &&
+          !p.sled &&
+          !carried(state, p.id) &&
+          onSnow(p)
+        ) {
+          const speed = Math.hypot(p.vx, p.vz)
+          const fast = T.MathUtils.smoothstep(speed, 7, tune.skiTopSpeed)
+          const volume = close(p) * (p.skiGlide ? 1 : 0.56)
+          const level = (0.09 * Math.min(1, speed / 8) + 0.21 * fast) * volume
+          if (level > hiss) {
+            hiss = level
+            skier = p
+            skiSpeed = speed
+          }
+          const rumble = 2.7 * fast * volume
+          if (rumble > slide) {
+            runners = p
+            slide = rumble
+          }
+        }
         if (!(p.iceSteps || p.slip) || !onIce(p.x, p.z)) continue
         const speed = Math.hypot(p.vx, p.vz) * close(p) * 0.61
         if (speed > Math.max(slide, scrape)) {
@@ -233,6 +284,12 @@ export function effects(s: T.Scene) {
       sounds.ambience('forest', outside ? forest * (0.85 + open * 0.49) : 0)
       sounds.ambience('gust', outside ? gust * (0.82 + open * 0.44) : 0)
       sounds.ambience('surf', vacation ? 0.21 : 0)
+      sounds.ambience(
+        'ski-glide',
+        playing && outside ? hiss : 0,
+        0.77 + 0.019 * skiSpeed,
+        pan(skier),
+      )
       sounds.ambience(
         'sled',
         playing || waiting ? Math.min(0.21, Math.max(slide, scrape) * 0.038) : 0,
@@ -331,6 +388,15 @@ export function effects(s: T.Scene) {
           const vol = close(p)
           const hp = health.get(p.i) ?? 100
           health.set(p.i, p.hp)
+          const crash = state.players[p.id]?.knock
+          if (
+            (crash?.ride === 'skis' || crash?.cause === 'ram') &&
+            now - crash.at < 450 &&
+            changed('impact' + p.i, crash.id)
+          ) {
+            sounds.play('wallop', 0.67 * vol, 0.94, pan(p))
+            sounds.play('timber-snow', 0.54 * vol, 1.25, pan(p), 0.19)
+          }
           // Only the first weighted step on weak ice. A slide, jump or
           // recovery on the same sheet does not count as another entry.
           const foot = 'creak' + p.i

@@ -1,4 +1,4 @@
-import { gearNames, papers, type Finish, type Gear } from './items.ts'
+import { gearNames, papers, type Finish, type Footwear, type Gear } from './items.ts'
 import type { Elf } from './player.ts'
 import type { World } from './world.ts'
 import { rulesFor } from './tuning.ts'
@@ -20,7 +20,7 @@ export type Design =
   | 'swiftMill'
   | 'bigChute'
   | 'walk'
-  | 'shoes'
+  | Footwear
 export type Plan = {
   family: Family
   name: string
@@ -31,7 +31,7 @@ export type Plan = {
 }
 const bench = (
   family: Family,
-  k: Gear,
+  k: Gear | Footwear,
   price: number,
   effect: string,
   ...requires: Design[]
@@ -202,22 +202,26 @@ export const designs: Record<Design, Plan> = {
     'Haul 16 items and two riders. Faster in fresh snow. Hitch to a tame horse with E.',
     'walk',
   ),
-  shoes: {
-    family: 'Mobility',
-    name: 'Snow shoes',
-    price: 18,
-    effect:
-      '+' +
-      tune.snowGain * 100 +
-      '% speed on snow. Float over drifts. Grip solid ice. Halve the chance of breaking thin ice.',
-    requires: ['walk'],
-  },
+  shoes: bench(
+    'Mobility',
+    'shoes',
+    18,
+    `Pick up with E. +${tune.snowGain * 100}% speed on snow. Float over drifts, grip solid ice and halve the risk of breaking thin ice.`,
+    'walk',
+  ),
+  skis: bench(
+    'Mobility',
+    'skis',
+    6,
+    `Pick up with E. +${tune.snowGain * 100}% speed on snow. Glide over drifts and downhill. Pull back to brake. Hard crashes cost ${tune.maxHealth * tune.crashDamage} HP.`,
+    'walk',
+  ),
   millinery: {
     family: 'Mobility',
     name: 'Millinery',
     price: 4,
     effect: `Make a wolfskin hat from a wolf head for +${tune.wolfWalkGain * 100}% walking speed. A fancy crow hat made from a crow body lets you jump to pick low pinecones.`,
-    requires: ['walk'],
+    requires: ['skis'],
     station: 'bench',
   },
 }

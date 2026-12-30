@@ -86,10 +86,11 @@ test('the whole elf rolls along the committed path and lands upright with the we
   const up = new T.Vector3(0, 1, 0)
   for (const yaw of [0, Math.PI / 2, Math.PI, -Math.PI / 2]) {
     p.dodgeYaw = yaw
+    p.footwear = yaw > 0 ? { id: 42, kind: 'shoes' } : null
     rig.reset()
     const along = new T.Vector3(Math.sin(yaw), 0, -Math.cos(yaw))
     for (const t of [0, 55, 109, 158, 204, dodgeTime, 420]) {
-      rig.update(p, at + t, 1 / 60, [p], p.hand, null, undefined, yaw > 0)
+      rig.update(p, at + t, 1 / 60, [p])
       rig.root.updateMatrixWorld()
       const axis = up.clone().transformDirection(body.matrixWorld)
       if (t === 55) assert(axis.dot(along) > 0.9)

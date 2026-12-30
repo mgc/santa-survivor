@@ -103,6 +103,8 @@ try {
     g.change((s) => {
       s.cannon = { ...newCannon(m), revision: s.cannon.revision + 1 }
       s.owned = shoes ? ['walk', 'shoes'] : []
+      for (const p of Object.values(s.players))
+        p.footwear = shoes ? { kind: 'shoes', id: ++s.serial } : null
     })
   }
   for (const shoes of [false, true]) {

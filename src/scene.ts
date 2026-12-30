@@ -68,7 +68,7 @@ export async function build(
   const environment = createEnvironment(scene, m, renderer, trail.texture)
   m.flush(scene)
   m.view.filterCasters(scene)
-  const avatars = spawn.map((_, i) => elf(scene, m, i, style))
+  const avatars = spawn.map((_, i) => elf(scene, m, i, style, fx.plant))
   m.mirror.mount(avatars)
   const perform = avatars.map(() => reactions())
   const outlines = avatars.map((a) => visibility(m, a))
@@ -292,7 +292,7 @@ export async function build(
       const me = s.phase === 'defeat' ? actors[0] : people[0]
       if (cinema) m.eyeTarget.value.set(0, 0, -4.11)
       else {
-        const float = elfSupport(s.owned.includes('shoes'), !!me.sled, !!me.horse)
+        const float = elfSupport(!!me.footwear, !!me.sled, !!me.horse)
         const rise = snowDepth(me.x, me.z, snowCover(s, now)) * float
         m.eyeTarget.value
           .set(me.x, elevation(me.x, me.z) + rise + me.y + 1, me.z)
@@ -345,7 +345,6 @@ export async function build(
           item,
           s.phase === 'freedom' ? age : null,
           live(s) || (waiting && p.roaming) ? trail.stamp : undefined,
-          s.owned.includes('shoes'),
           p.horse ? horse.body : p.sled ? props.runner(p.sled) : undefined,
           s.phase === 'defeat' ? age : undefined,
           work?.owner === p.id ? work : undefined,

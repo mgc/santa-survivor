@@ -132,8 +132,11 @@ try {
 
   // Repeat the crossing with snowshoes. Stop in the middle of the
   // same sheet, then run all the way across without sliding or falling.
-  room.change((s) => s.owned.push('shoes'))
-  await agree(crew, (a) => a.s.owned.includes('shoes'))
+  room.change((s) => {
+    s.owned.push('shoes')
+    s.players[red.id].footwear = { kind: 'shoes', id: ++s.serial }
+  })
+  await agree(crew, (a) => a.s.players[red.id].footwear?.kind === 'shoes')
   await place(red, west.x + 6.1, west.z, -Math.PI / 2)
   await keys(red, 'w')
   await until(() => red.p.x < west.x + 0.35, 3500, 'run onto ice in snowshoes')

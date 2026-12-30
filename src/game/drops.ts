@@ -286,7 +286,7 @@ export function clearLanding(s: World, q: Vec, r: number) {
   )
 }
 
-// Throw just the contents of the rider's hands. Reuse the item's serial
+// Throw just the contents of the rider's or skier's hands. Reuse the item's serial
 // (including a barrel's live fuse) so a crash cannot clone the cargo.
 export function spillRider(s: World, p: Elf, to: Vec) {
   const item = p.hand
@@ -302,7 +302,8 @@ export function spillRider(s: World, p: Elf, to: Vec) {
     const b = s.barrels.find((b) => b.id === item.id)
     if (b) putBarrel(s, b, pos)
   } else {
-    s.dropped.push({ ...pos, item, at: s.now, from: onSaddle(p, item), height: p.y, thrown: true })
+    const from = p.horse ? onSaddle(p, item) : { x: p.x, z: p.z }
+    s.dropped.push({ ...pos, item, at: s.now, from, height: p.horse ? p.y : 0.9, thrown: true })
   }
   p.hand = null
 }

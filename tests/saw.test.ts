@@ -559,7 +559,7 @@ test('leaving the tree cancels a pending tap. Opposing pulls drop the saw like t
 
 test('snowshoes give a saw crew extra strides before the pond breaks under one handle', () => {
   const t = new Trial()
-  t.s.owned.push('shoes')
+  for (const p of [t.a, t.b]) p.footwear = { kind: 'shoes', id: ++t.s.serial }
   const saw = setUp(t, { x: pond.x, z: pond.z + 4, yaw: 0 })
   lift(t, saw)
   t.step()

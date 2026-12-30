@@ -54,7 +54,13 @@ export function tracks(
     float heel=(1.-smoothstep(.41,.69,l))*(.85+.15*tread);
     float rim=exp(-26.*(l-.81)*(l-.81))*(.77+.22*sin(20.*q.y));
     float press=0.;
-    if(shape>2.5){
+    if(shape>3.5){
+      // Each ski cuts a continuous groove with a narrow lip on either side.
+      float r=length(vec2(q.x,4.*max(0.,abs(q.y)-.76)));
+      press=1.-smoothstep(.42,.94,r);
+      heel=press*(.61+.23*smoothstep(.13,.28,r));
+      rim=exp(-83.*(r-.86)*(r-.86))*.67;
+    }else if(shape>2.5){
       // Snowshoe frame and diagonal lacing, with a tapered tail.
       vec2 uv=vec2(q.x*(1.07+.53*q.y),q.y);
       float r=length(uv)+.021*cos(23.*uv.x);
@@ -149,7 +155,7 @@ export function tracks(
   const angels = new Map<number, { at: number; pressed: number }>()
   function mark(x: number, z: number, a: number, w: number, d: number, shape = 1, tool = brush) {
     if (tool.count >= tool.instanceMatrix.count || onDeck(x, z)) return
-    temp.position.set(x, z, shape === 3 ? pack.value * (1 - support.shoes) : 0)
+    temp.position.set(x, z, shape >= 3 ? pack.value * (1 - support.shoes) : 0)
     // The unused third scale carries the boot/hoof selector or sweep progress.
     temp.scale.set(w, d, shape)
     temp.rotation.z = a
@@ -202,7 +208,8 @@ export function tracks(
     if (rest) {
       // Standing shoes need two shallow pads as well. Reprint only after
       // a turn, a step or several centimetres of additional snowfall.
-      if (!pack.value || !shoes || onIce(x, z) || onDeck(x, z)) return
+      const skis = p.footwear?.kind === 'skis'
+      if ((!skis && !pack.value) || !shoes || onIce(x, z) || onDeck(x, z) || onBridge(x, z)) return
       const id = 2 * p.i + Number(rest > 0)
       const old = planted.get(id)
       if (
@@ -213,7 +220,8 @@ export function tracks(
       )
         return
       planted.set(id, { x, z, a, pressure: pack.value })
-      mark(x, z, a, 0.51, 0.978, 3)
+      if (skis) mark(x, z, a, 0.258, 1.85, 4)
+      else mark(x, z, a, 0.51, 0.978, 3)
       return
     }
     if (onIce(x, z)) return scatter(x, z, p.vx, p.vz, 4)
@@ -275,6 +283,11 @@ export function tracks(
       const splash = spray.update(s.blood, now)
       for (const p of people) {
         if (s.phase !== 'defeat') stampAngel(p, now)
+        if ((p.knock?.ride || p.knock?.cause === 'ram') && now >= p.knock.at + 330 && now < p.knock.at + 510 &&
+          landings.get(p.i) !== p.knock.at) {
+          landings.set(p.i, p.knock.at)
+          scatter(p.x, p.z, 0, 0, 48)
+        }
         if (!p.slip || landings.get(p.i) === p.slip.at || now < p.slip.at + ice.landing) continue
         landings.set(p.i, p.slip.at)
         if (now - p.slip.at < ice.landing + 160) scatter(p.x, p.z, p.vx, p.vz, 27)

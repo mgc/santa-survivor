@@ -261,7 +261,7 @@ function footing(s: World, c: Load, before: Mount) {
     }
     const d = dist(station(before, slot), station(m, slot))
     const pace = d / dt
-    if (!stepOnIce(s, foot, pull, d / stepLength(pace), pace, p.i, c.grips[id].at)) continue
+    if (!stepOnIce(s, foot, pull, d / stepLength(pace), pace, p, c.grips[id].at)) continue
     const feet: Record<string, Vec> = {}
     for (const elf in c.grips) feet[elf] = station(m, c.grips[elf].slot, m.pulls[elf])
     // Let the crew skid a little without flinging helpers past the ropes.

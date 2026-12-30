@@ -1,12 +1,12 @@
 # A winter storm in Santa Survivor
 
-To try the changes locally, run `pnpm preview:winter` and open [the winter preview](http://127.0.0.1:4277/#storm). The preview runs a private shift with a second elf in the Trail scene. The normal game uses the same rendering and movement code on its regular weather calendar.
+To try the changes locally, run `pnpm preview:winter` and open [the winter preview](http://127.0.0.1:4277/#storm). The preview runs a private shift with a second elf in the Trail and downhill scenes. The normal game uses the same rendering and movement code on its regular weather calendar.
 
 **WASD** moves the elf. Drag to look around. Use **[** and **]** to change scenes, **R** to replay and **U** to hide or restore the controls. Press **Esc** to free the mouse.
 
 In [Drifts](http://127.0.0.1:4277/#drifts) and [Timber Run](http://127.0.0.1:4277/#timber), select a day from 1 to 12. Toggle the Day 2 and Day 3 storms independently. The preview fixes the weather so you can repeat a run. [Open both storms](http://127.0.0.1:4277/#blizzard) to start Day 3 at full strength, then turn off the Day 2 storm to see the slower buildup.
 
-Toggle **Snowshoes**, **Sled** and **Horse** with the buttons or **Shift+1**, **Shift+2** and **Shift+3**. Selecting both vehicles hitches the sled to the horse. **Boots** or **B** clears the gear. Changing the day, forecast or equipment restores untracked snow at your position. Replay returns to the start with your selections. The readouts show the depth before compression and your current speed.
+Toggle **Snowshoes**, **Sled**, **Horse** and **Skis** with the buttons or **Shift+1** through **Shift+4**. Selecting both vehicles hitches the sled to the horse. **Boots** or **B** clears the gear. Changing the day, forecast or equipment restores untracked snow at your position. Replay returns to the start with your selections. The readouts show the depth before compression and your current speed.
 
 | Scene | What to try |
 | --- | --- |
@@ -15,8 +15,10 @@ Toggle **Snowshoes**, **Sled** and **Horse** with the buttons or **Shift+1**, **
 | [Drifts](http://127.0.0.1:4277/#drifts) | Hold **W** up the ridge, stop, then look back. Watch the sides of the trench just after the elf passes. Walk back over the same line. |
 | [Trail](http://127.0.0.1:4277/#trail) | Give the green elf six seconds to step aside, then hold **W** to follow. Press **R** and sidestep left with **A** before moving forward to try untouched snow. |
 | [Snowshoes](http://127.0.0.1:4277/#snowshoes) | Repeat the climb. Look for individual basket prints and the higher stance over the crest. |
-| [Sled](http://127.0.0.1:4277/#sled) | Hold **W**, steer around the tree ahead, then look back for the two narrow runner tracks. **G** releases the handles. |
-| [Horse](http://127.0.0.1:4277/#horse) | Ride up the ridge. Press **Space** to spur and **E** to dismount. Add the sled to try towing. |
+| [Workbench](http://127.0.0.1:4277/#workbench) | Press **E** to craft a pair and **E** again to wear it once it lands. **Tab** reopens the bench when gear is nearby. Swap pairs and look for the old pair on the snow. |
+| [Skis](http://127.0.0.1:4277/#skis) | Push off with **W** at Timber Run, then release to glide downhill. Steer through the drifts with the camera and **A/D**. Jump with **Space** beyond the arch. Press **S** to brake. A tree crash knocks the skis off. Press **E** to recover them. Turn a little left to hit the barrel. |
+| [Sled](http://127.0.0.1:4277/#sled) | Push off with **W**, then release it. The sled builds up to 26 m/s. Steer around Blue or hit them at full speed to test the knockdown. A hard crash throws you off. |
+| [Horse](http://127.0.0.1:4277/#horse) | Hold **W** to gallop down the run. Dismount with **E** and hold **E** beside a downed player to revive them. Use the gear buttons in Timber Run for towing. |
 | [Forest](http://127.0.0.1:4277/#forest) | Look up through a nearby crown. Watch how the sprigs flutter against the slower snow loads. |
 | [Fen](http://127.0.0.1:4277/#fen) | Walk straight through the clump at the ice edge. Turn to see the last stalks spring back. |
 | [Wolf](http://127.0.0.1:4277/#wolf) | Inspect the coat before moving. Hold the right mouse button to brace, then try the timing just before the bite. Press **Shift** while moving for a directional roll. |
@@ -50,7 +52,8 @@ The visual reference was the [continuous trough left by a character wading throu
 | --- | ---: | --- |
 | Boots | 87.5% | The elf lifts the knees and leans into drifts. Bare walking speed eases from 5.6 to 2.18 m/s in the deepest snow. |
 | Snowshoes | 16% | The elf stays near the surface and retains the snowshoe speed bonus. |
-| Runners | 13% | Fresh powder adds up to 28% to powered speed on level ground and 16% to downhill gliding. Steering and response improve as well. |
+| Skis | 16% | Two narrow tracks cross the drifts. Level speed matches snowshoes and the skis glide between strides. |
+| Sled runners | 13% | Fresh powder adds up to 28% to powered speed on level ground and 16% to downhill gliding. Steering and response improve as well. |
 
 On the deep ridge, the first elf walks at 2.18 m/s. Another elf can follow at 5.60 m/s until the trench ends, and either can take the fast route back. Following a sled gives a smaller benefit. Later snowfall fills both tracks. Run `pnpm test:winter` after building to [check two connected players](../tests/winter.mjs) or `pnpm test:winter-trail` to [compare the preview routes](../tests/winter-trail.mjs).
 

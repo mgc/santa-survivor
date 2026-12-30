@@ -66,7 +66,7 @@ export function createEnvironment(
       m.sceneryEye.set(camera.position.x, camera.position.z)
       m.powder.value = snowCover(s, now)
       m.reeds.update(people, dt)
-      ground.maps.layer.advance(me, dt, !m.low && !!m.powder.value && !s.owned.includes('shoes'))
+      ground.maps.layer.advance(me, dt, !m.low && !!m.powder.value && !me.footwear)
       ground.update(camera, m.powder.value, me)
       blowing(now, dt, intensity)
       scenery(camera, me, now, s)

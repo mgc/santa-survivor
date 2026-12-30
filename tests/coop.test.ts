@@ -1132,6 +1132,40 @@ test('when two guests swap for one hat the loser keeps theirs and only the winne
   }
 })
 
+test('two guests racing to swap snowshoes for one pair of skis exchange exactly one pair', () => {
+  const host = room()
+  host.join('green')
+  const { s } = host
+  const red = new Projection()
+  const keys = ['blue', 'green']
+  const old = keys.map((key) => (s.players[key].footwear = { kind: 'shoes', id: ++s.serial }))
+  const spot = { x: 0, z: 6 }
+  const skis = { kind: 'skis', id: ++s.serial } as const
+  s.dropped.push({ ...spot, from: spot, at: -2000, item: skis })
+  const base = A.from(createDoc(host, 'red'))
+  red.remember(host)
+  const requests = keys.map((key) => {
+    const { replica, projection } = peer(base)
+    const p = replica.s.players[key]
+    Object.assign(p, { x: 0, z: 7.7, yaw: 0 })
+    use(p, replica.s, undefined, false)
+    assert.equal(p.tryOn?.id, skis.id)
+    return commit(A.clone(base), projection, replica)
+  })
+  const merged = A.merge(requests[0], requests[1])
+  red.read(host, merged, 200)
+  host.advance(201)
+  const done = commit(merged, red, host)
+  for (const world of [s, peer(done).replica.s]) {
+    const winner = keys.findIndex((key) => world.players[key].footwear?.id === skis.id)
+    assert.notEqual(winner, -1)
+    assert.deepEqual(world.players[keys[winner]].footwear, skis)
+    assert.deepEqual(world.players[keys[1 - winner]].footwear, old[1 - winner])
+    assert.deepEqual(world.dropped.map((d) => d.item), [old[winner]])
+    assert(keys.every((key) => !world.players[key].tryOn))
+  }
+})
+
 test('swapping a full hand for a bone cannot restore a wolfskin picked up by another elf', () => {
   const host = room()
   const { s } = host

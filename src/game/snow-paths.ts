@@ -55,14 +55,14 @@ export class SnowPaths extends SnowPressure {
   sample(s: World, stamp?: TrailStamp) {
     this.begin(s)
     if (!live(s)) return
-    const cover = s.owned.includes('shoes') ? 0 : snowCover(s)
+    const cover = snowCover(s)
     if (!cover) {
       if (this.active || this.last.size) this.clear()
       return
     }
     for (const id in s.players) {
       const p = s.players[id]
-      if (!p.connected || !p.hp || p.on || p.horse || p.sled || p.y > 0.025 || p.vy || p.slip) {
+      if (!p.connected || !p.hp || p.footwear || p.on || p.horse || p.sled || p.y > 0.025 || p.vy || p.slip) {
         this.last.delete(id)
         continue
       }

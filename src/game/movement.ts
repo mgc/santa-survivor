@@ -1,7 +1,17 @@
 import { indoors, floor } from './interior.ts'
 import { carried, outsideLoads } from './cannon-body.ts'
 import { dodging, dodgeTime, guarding, locked, swings } from './duel.ts'
-import { angle, bearing, clamp, dist, gap, type Vec, type Obstacle } from './geometry.ts'
+import {
+  angle,
+  bearing,
+  clamp,
+  diff,
+  dist,
+  forward,
+  gap,
+  type Vec,
+  type Obstacle,
+} from './geometry.ts'
 import { playingRecorder, trapped, type Control, type Elf } from './player.ts'
 import { wornHat, type Defense, type World } from './world.ts'
 import { hasBench } from './designs.ts'
@@ -10,7 +20,7 @@ import { snowAngel } from './snow-angel.ts'
 import { walkingDrag } from './snowpack.ts'
 import type { SnowPaths } from './snow-paths.ts'
 import { limits, nearby, smallTrees } from './yard.ts'
-import { onDeck } from './terrain.ts'
+import { downhill, onBridge, onDeck } from './terrain.ts'
 import {
   accelerate,
   ice,
@@ -111,19 +121,23 @@ export function resolve(p: Vec, r: number = tune.radius, s?: World, sliding?: Ve
   }
 }
 
-// The crew's permanent upgrades apply to walking and hauling alike.
-export function walkingMultiplier(s: World, p: Vec, now = s.now, pushing = false, packed = 0) {
+export function onSnow(p: Vec) {
+  return !indoors(p) && !onDeck(p.x, p.z) && !onBridge(p.x, p.z) && !onIce(p.x, p.z)
+}
+
+// The crew learns Walk faster together. Snow support belongs to the
+// wearer, including at the handles of a sled or a shared load.
+export function walkingMultiplier(s: World, at: Vec, p: Elf, now = s.now, packed = 0) {
   let k = 1
   if (s.owned.includes('walk')) k += tune.walkGain
-  if (s.owned.includes('shoes') && !indoors(p) && !onDeck(p.x, p.z) && !onIce(p.x, p.z))
-    k += tune.snowGain
-  else if (!pushing) k *= walkingDrag(s, p, now, packed)
+  if (p.footwear && onSnow(at)) k += tune.snowGain
+  else if (!p.pushing) k *= walkingDrag(s, at, now, packed)
   return k
 }
 
 export function speed(p: Elf, s?: World, now = s?.now ?? 0, packed = 0) {
   if (!p.hp) return 0.96
-  let k = s ? walkingMultiplier(s, p, now, p.pushing, packed) : 1
+  let k = s ? walkingMultiplier(s, p, p, now, packed) : 1
   if (s && wornHat(s, p) === 'wolfHat') k *= 1 + tune.wolfWalkGain
   if (s && Object.values(s.players).some((q) => q.on === p.id)) k *= 0.8
   if (now < p.swiftUntil) k *= 1 + tune.popsicleGain
@@ -131,6 +145,65 @@ export function speed(p: Elf, s?: World, now = s?.now ?? 0, packed = 0) {
   else if (p.hand?.kind === 'bundle') k *= 1 - 0.033 * Math.min(p.hand.items.length, tune.capacity)
   else if (playingRecorder(p)) k *= tune.recorderWalk
   return tune.speed * k * (p.drawing ? 0.65 : 1)
+}
+
+// A kick reaches the same pace as snowshoes. Between kicks the skis
+// carry momentum, losing speed on the flat and running out sooner uphill.
+function ski(p: Elf, u: Control, len: number, pace: number, dt: number) {
+  const v = Math.hypot(p.vx, p.vz)
+  const coasting = len < 0.08 || u.coast
+  if (coasting && v <= tune.skiGlideMin) {
+    p.vx = p.vz = 0
+    return
+  }
+  const heading = angle(p.vx, p.vz)
+  let dir = coasting ? forward(heading) : { x: u.x / len, z: u.z / len }
+  if (coasting && u.coast) {
+    // After releasing forward, steer with the camera and trim with A/D.
+    const look = forward(u.yaw)
+    const aim = angle(look.x + u.x * tune.sledTrim, look.z + u.z * tune.sledTrim)
+    const turn = (28 / Math.max(8, v)) * dt
+    dir = forward(heading + clamp(diff(aim, heading), -turn, turn))
+  }
+  const { slope, slide } = downhill(p, dir, v > pace)
+  const roll = Math.min(tune.skiTopSpeed, 7.4 + 68 * slope)
+  if (coasting) {
+    const drag = 10.5 + 42 * Math.max(0, -slope)
+    const gravity = clamp((roll - v) * 5, -5, 16)
+    const next = Math.max(0, v + dt * (slide * gravity - (1 - slide) * drag))
+    p.vx = dir.x * next
+    p.vz = dir.z * next
+  } else {
+    // Reversing the push digs in the edges even on a steep descent.
+    const braking = p.vx * dir.x + p.vz * dir.z < -0.6 * v
+    const target = Math.min(1, len) * (pace + slide * Math.max(0, roll - pace))
+    if (braking) accelerate(p, 0, 0, tune.brake, dt)
+    else accelerate(p, dir.x * target, dir.z * target, v < pace ? tune.acceleration : 18, dt)
+  }
+  const next = Math.hypot(p.vx, p.vz)
+  if (next > 0.4) p.face = angle(p.vx, p.vz)
+  p.skiGlide = !!coasting || next > pace + 0.1
+}
+
+// At full speed a single tick can cross an entire fence post. Resolve
+// short segments and use the velocity lost along the contact normal,
+// so a glancing turn can scrape past a tree without throwing the riders.
+export function fastRun(p: Vec & Velocity, dt: number, radius: number, s?: World) {
+  const speed = Math.hypot(p.vx, p.vz)
+  const steps = Math.ceil((speed * dt) / radius)
+  for (let i = 0; i < steps; i++) {
+    const { vx, vz } = p
+    p.x += (vx * dt) / steps
+    p.z += (vz * dt) / steps
+    resolve(p, radius, s, p)
+    const dx = p.vx - vx
+    const dz = p.vz - vz
+    const impact = Math.hypot(dx, dz)
+    if (impact > speed * 0.62) {
+      p.vx = p.vz = 0
+      return { x: dx / impact, z: dz / impact }
+    }
+  }
 }
 
 function slide(p: Elf, moving: boolean, slippery: boolean, dt: number, now: number) {
@@ -161,6 +234,8 @@ export function walk(
   paths?: SnowPaths,
 ) {
   p.yaw = u.yaw
+  const skiJump = p.skiGlide && p.footwear?.kind === 'skis' && p.hp > 0 && (p.y > 0 || !!p.vy)
+  p.skiGlide = false
   if (snowAngel(p, now)) return
   if (trapped(p, now) || (p.knock && now < p.knock.at + tune.knockTime)) return
   if (!p.connected || p.on || p.sled || p.horse || carried(s, p.id)) return
@@ -175,11 +250,28 @@ export function walk(
   }
   const len = Math.hypot(u.x, u.z)
   const groundedOnIce = !!p.hp && !p.y && !p.vy && onIce(p.x, p.z)
-  const slippery = groundedOnIce && !s?.owned.includes('shoes')
+  const slippery = groundedOnIce && p.footwear?.kind !== 'shoes'
+  const skiing =
+    p.footwear?.kind === 'skis' &&
+    p.hp > 0 &&
+    !p.y &&
+    !p.vy &&
+    onSnow(p) &&
+    !p.drawing &&
+    !p.revive &&
+    !locked(p, now) &&
+    !guarding(p, now) &&
+    !dodging(p, now)
   const thin = groundedOnIce && s && intactIce(s, p)
   const bracing = thin && !dodging(p, now) && (!len || u.x * p.vx + u.z * p.vz < 0)
   const fallen = slide(p, len > 0.08, slippery, dt, now)
-  if (!fallen && bracing && slippery) {
+  if (!fallen && skiJump) {
+    // Carry the takeoff velocity through the arc. Steering, grade and
+    // braking require the edges to be back in contact with the snow.
+    p.skiGlide = true
+  } else if (!fallen && skiing) {
+    ski(p, u, len, speed(p, s, now), dt)
+  } else if (!fallen && bracing && slippery) {
     accelerate(p, 0, 0, ice.thinBrake, dt)
   } else if (!fallen) {
     if (len > 0.08) p.face = angle(u.x, u.z)
@@ -187,7 +279,8 @@ export function walk(
     const planted = s && locked(p, now)
     const packed = paths?.ahead(p, u)
     const k =
-      (speed(p, s, now, packed) / Math.max(1, len)) * (planted ? 0.21 : s && guarding(p, now) ? 0.44 : 1)
+      (speed(p, s, now, packed) / Math.max(1, len)) *
+      (planted ? 0.21 : s && guarding(p, now) ? 0.44 : 1)
     const step = planted && m && Math.abs(now - m.at - swings[m.kind].contact + 35) < 64 ? 1.85 : 0
     const slowing = thin && len * k <= ice.carefulSpeed && Math.hypot(p.vx, p.vz) > ice.carefulSpeed
     const grip = !slippery ? tune.acceleration : slowing ? ice.thinBrake : ice.grip
@@ -210,8 +303,16 @@ export function walk(
   }
   const x = p.x,
     z = p.z
-  p.x += p.vx * dt
-  p.z += p.vz * dt
+  if ((skiing || skiJump) && Math.hypot(p.vx, p.vz) >= tune.crashSpeed) {
+    const rebound = fastRun(p, dt, tune.radius, s)
+    if (rebound) {
+      p.skiGlide = false
+      return rebound
+    }
+  } else {
+    p.x += p.vx * dt
+    p.z += p.vz * dt
+  }
   if (p.y || p.vy) {
     p.vy -= tune.gravity * dt
     p.y += p.vy * dt
@@ -249,7 +350,8 @@ export function walk(
       repel(p, p.x - m.x - Math.sin(m.yaw) * ahead, p.z - m.z + Math.cos(m.yaw) * ahead, 0.8)
     }
   }
-  resolve(p, tune.radius, s, slippery ? p : undefined)
+  resolve(p, tune.radius, s, slippery || skiing || skiJump ? p : undefined)
+  if (p.skiGlide && Math.hypot(p.vx, p.vz) <= tune.skiGlideMin) p.skiGlide = false
   // Keep a fast guest slide in the opening until the coordinator sees
   // the contact, even if several movement packets arrive together.
   if (hole && !hole.victim && inOpening(p, hole)) {
@@ -267,9 +369,8 @@ export function walk(
   if (bracing) return
   const pace = Math.hypot(p.vx, p.vz)
   const strides = Math.min(pace * dt, Math.hypot(p.x - x, p.z - z)) / stepLength(pace)
-  const fall = stepOnIce(s, p, p, strides, pace, p.i)
-  if (fall === 'break' || (fall === 'slip' && !dodging(p, now)))
-    startSlip(p, now, fall === 'break')
+  const fall = stepOnIce(s, p, p, strides, pace, p)
+  if (fall === 'break' || (fall === 'slip' && !dodging(p, now))) startSlip(p, now, fall === 'break')
 }
 
 function disk(a: Vec, dx: number, dz: number, b: Vec, r: number) {

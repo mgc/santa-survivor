@@ -194,6 +194,19 @@ test('an oblique split moves while the ropes stretch and takes longer to drop', 
   assert.equal(c.landing?.cause, 'split')
 })
 
+test('mixed footwear contributes only the equipped carriers’ share of the snow bonus', () => {
+  for (const pairs of [0, 1, 2]) {
+    const { s, c, p, lift, walk } = scene(2, range)
+    s.owned.push('walk', 'shoes', 'skis')
+    if (pairs > 0) p[0].footwear = { kind: 'skis', id: ++s.serial }
+    if (pairs > 1) p[1].footwear = { kind: 'shoes', id: ++s.serial }
+    lift()
+    walk(60, 0)
+    const speed = Math.hypot(c.motion.vx, c.motion.vz)
+    assert(Math.abs(speed - 0.55 * (1.2 + 0.15 * pairs)) < 0.01)
+  }
+})
+
 test('each new helper increases the pace and a majority can pull against one elf', () => {
   for (let size = 2; size <= 6; size++) {
     const { c, lift, walk } = scene(size, { ...range, x: -5 })
@@ -271,6 +284,8 @@ for (const [n, upgrades, seconds] of [
     () => {
       const { s, c, walk, lift } = scene(n)
       s.owned.push(...upgrades)
+      if (s.owned.includes('shoes'))
+        for (const elf of Object.values(s.players)) elf.footwear = { kind: 'shoes', id: ++s.serial }
       const start = s.now
       lift()
       // Round the lamp on the pond bank and pass between the camp tree
@@ -354,7 +369,8 @@ test('a crew on thin ice opens just one hole and can recover the load', () => {
 test('snowshoes protect carriers on solid ice and reduce the risk on thin ice', () => {
   for (const start of [rim, fen]) {
     const { s, c, p, walk, lift } = scene(2, start)
-    s.owned.push('walk', 'shoes')
+    s.owned.push('walk')
+    for (const elf of p) elf.footwear = { kind: 'shoes', id: ++s.serial }
     lift()
     walk(1, null)
     for (const pull of Object.values(c.motion.pulls)) pull.iceSeed = iceSeeds.careful

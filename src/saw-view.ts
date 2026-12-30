@@ -196,18 +196,18 @@ export function sawView(scene: T.Scene, models: Models) {
     // snow. Fit the raised blade to the boots, even if the middle of the
     // log is higher than both handles. A parked saw rests on the wood.
     const cover = models.powder.value
-    const shoes = s.owned.includes('shoes')
-    const pad = cover * elfSupport(shoes)
-    function ground(v: Vec, standing = false) {
+    function ground(v: Vec, carrier?: string) {
       const { x, z } = v
       const remaining = models.powder.remaining(x, z)
-      const layer = standing ? (shoes ? Math.min(pad, remaining) : pad) : remaining
+      const shoes = !!(carrier && s.players[carrier]?.footwear)
+      const pad = cover * elfSupport(shoes)
+      const layer = carrier ? (shoes ? Math.min(pad, remaining) : pad) : remaining
       return elevation(x, z) + Math.max(logRise(s, v), snowDepth(x, z, layer))
     }
     function support(slot: number) {
       if (embedded) return elevation(embedded.x, embedded.z)
       const carrier = crew.find(([, grip]) => grip.slot === slot)
-      const boot = carrier && ground(station(m, slot, m.pulls[carrier[0]]), true)
+      const boot = carrier && ground(station(m, slot, m.pulls[carrier[0]]), carrier[0])
       if (boot !== undefined && raised === 1) return boot
       const rest = ground(offset(m, ropeSide(slot) * handleX, 0))
       return T.MathUtils.lerp(rest, boot ?? rest, raised)

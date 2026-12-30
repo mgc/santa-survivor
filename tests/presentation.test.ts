@@ -184,7 +184,7 @@ test('The defeat camera frames boots and snowshoes above the lip of a full drift
   const p = Object.assign(newElf(0), { x: 14.5, z: -50, hp: 0, face: 0 })
   s.defeated = [p]
   for (const shoes of [false, true]) {
-    if (shoes) s.owned.push('shoes')
+    if (shoes) p.footwear = { kind: 'shoes', id: ++s.serial }
     const pack = new PackedSnow()
     pack.value = 1
     const wake = snowWake(new T.Scene(), new T.Scene(), pack)

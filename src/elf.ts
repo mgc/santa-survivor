@@ -5,6 +5,7 @@ import { buildFace, fittedCap, type FaceStyle } from './faces/rig.ts'
 import { cloth, winterWool } from './cloth.ts'
 import { trailShadow } from './groundlight.ts'
 import { crownMount } from './crown.ts'
+import { skiPart } from './ski-art.ts'
 import { coldBreath } from './frost.ts'
 import { cocoaMug } from './fountain.ts'
 import type { Handhold } from './cannon-view.ts'
@@ -38,6 +39,7 @@ const leaps = [0, 0.457, 0.731, 0.27, 0.68, 1.09, 0.16, 0.85, 0.35, 0.58]
 const down = new V(0, -1, 0)
 const up = new V(0, 1, 0)
 const clasp = new V(0, 1.136, 0.14)
+const toe = new V(0, -0.1, -0.12)
 const ease = (dt: number, speed: number) => 1 - Math.exp(-dt * speed)
 
 function segment(mesh: Model, a: T.Vector3, b: T.Vector3, length: number) {
@@ -100,7 +102,13 @@ function frostSteps(root: T.Group) {
   }
 }
 
-export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle = 'light') {
+export function elf(
+  scene: T.Scene,
+  m: Models,
+  index: number,
+  style: FaceStyle = 'light',
+  plantPole?: (p: Elf, side: number) => void,
+) {
   const root = new T.Group(),
     athlete = new T.Group(),
     torso = new T.Group(),
@@ -139,13 +147,17 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
   const sides = [-1, 1].map((side) => {
     const boot = m.make('Boot', athlete)
     const shoe = m.make('Snowshoe', boot)
-    shoe.visible = false
+    const ski = skiPart(m, boot, 'Ski')
+    const skiPole = skiPart(m, athlete, 'SkiPole')
+    shoe.visible = ski.visible = skiPole.visible = false
     return {
       side,
       thigh: m.make('Thigh', athlete),
       shin: m.make('Shin', athlete),
       boot,
       shoe,
+      ski,
+      skiPole,
       arm: m.make('Sleeve', athlete),
       fore: m.make('Forearm', athlete),
       mitt: m.make('Mitten', athlete),
@@ -164,6 +176,7 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
   let board: { from: T.Vector3; at: number; duration: number; side: number } | undefined
   let portraitYaw: number | undefined
   let pivotAge = 0
+  let lastPlant = -Infinity
   let run = 0,
     playing = 0,
     glide = 0,
@@ -179,12 +192,13 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
     dusting.set(0, 0)
     lastSeat = null
     board = undefined
-    for (const { shoe } of sides) shoe.visible = false
+    for (const { shoe, ski, skiPole } of sides) shoe.visible = ski.visible = skiPole.visible = false
     // A visible lobby elf starts the morning facing the player. Let
     // the rig turn in place instead of cutting straight to its cape.
     if (!root.visible) portraitYaw = undefined
     if (portraitYaw === undefined) yaw = 0
     pivotAge = 0
+    lastPlant = -Infinity
     root.visible = false
     run = playing = glide = phase = turn = lag = raising = lastRelease = 0
   }
@@ -224,7 +238,6 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
       item: Item | null = p.hand,
       victoryAge: number | null = null,
       stamp?: (x: number, z: number, yaw: number, p: Elf, shoes: boolean, rest?: number) => void,
-      shoes = false,
       runner?: T.Group,
       defeatAge?: number,
       work?: TableJob,
@@ -240,6 +253,8 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
     ) {
       dress(p)
       const inside = indoors(p)
+      const shoes = !inside && !!p.footwear
+      const skis = shoes && p.footwear?.kind === 'skis'
       const scale = inside ? cabinElfScale : 1
       root.scale.setScalar(scale)
       const cheering = victoryAge !== null
@@ -282,9 +297,10 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
       const cover = inside || cheering || portrait ? 0 : m.powder.value
       const depth = snowDepth(at.x, at.z, cover)
       const float = elfSupport(shoes, !!p.sled, !!p.horse)
-      const sinking = shoes && !p.sled && !p.horse && depth
-        ? snowDepth(at.x, at.z, m.powder.remaining(at.x, at.z))
-        : depth
+      const sinking =
+        shoes && !p.sled && !p.horse && depth
+          ? snowDepth(at.x, at.z, m.powder.remaining(at.x, at.z))
+          : depth
       const ground = elevation(at.x, at.z) + Math.max(logLift, Math.min(sinking, depth * float))
       // Animate the climb from this client's last drawn position. Finish
       // on the moving saddle, including the short slide into a free front seat.
@@ -335,10 +351,11 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
       breath?.(wet ? wetAge : 0)
       // Brace on both boots while the runners pull us downhill. Stop
       // advancing the stride immediately so no more footsteps are emitted.
-      const sliding = p.pushing && runner?.userData.gliding
+      const sliding = (p.pushing && runner?.userData.gliding) || (skis && p.skiGlide)
       glide = mix(glide, sliding ? 1 : 0, ease(dt, 16))
       const pace = riding || sliding || p.on || cheering || p.slip ? 0 : Math.hypot(p.vx, p.vz)
       const speed = Math.min(1, pace / tune.speed)
+      const pushOff = pace > 0.4 && run < 0.075
       run = mix(run, speed, ease(dt, 16))
       // Play the same mitten arc faster in the lobby. Its point of full
       // extension still coincides with the contact checked by the worker.
@@ -349,9 +366,11 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
       const mobile =
         !downed && !wet && !cheering && !p.slip && !riding && !p.sled && !grip && !p.on && !jumping
       const roll = mobile ? dodgePose(p, now) : undefined
+      const falling = p.knock?.ride === 'skis' && now - p.knock.at < tune.knockTime + 280
+      const skiing = skis && mobile && !roll && !falling
       // A deep stride lifts the trailing knee clear and rolls the weight
       // across the planted boot. Keep both free hands above the bank.
-      const pressure = mobile && !shoes && depth ? paths?.ahead(p, { x: p.vx, z: p.vz }) ?? 0 : 0
+      const pressure = mobile && !shoes && depth ? (paths?.ahead(p, { x: p.vx, z: p.vz }) ?? 0) : 0
       const loose = pressure ? depth * Math.max(0, 1 - pressure / cover) : depth
       const wade = mobile && !roll && !shoes && !logLift ? wading(loose) * smooth(run, 0, 0.42) : 0
       const cargoRoll = !!roll && !!item && !isHandheldGear(item)
@@ -538,7 +557,7 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
       else root.rotation.set(0, -yaw, 0, 'YXZ')
       const dodgeAngle = p.dodgeYaw - yaw
       // Measure the distance in the rig's local units to keep planted boots still.
-      const length = stepLength(pace / scale) * (1 - 0.185 * wade)
+      const length = stepLength(pace / scale) * (skiing ? 2.25 : 1 - 0.185 * wade)
       const advance =
         !tuck && pace > 0.05 && travelled < 1.51
           ? Math.min(Math.PI * 0.91, (travelled * Math.PI) / (length * scale))
@@ -554,7 +573,7 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
         (grip ? -0.054 - grip.effort * 0.085 + 0.013 * Math.sin(time * 8.2 + index) : 0) +
         0.055 * Math.min(0, draw) +
         (cheering ? 0.026 * Math.sin(5.83 * time + index) : 0) +
-        run * (0.018 + 0.045 * Math.cos(2 * phase)) +
+        run * (skiing ? -0.025 + 0.02 * Math.cos(2 * phase) : 0.018 + 0.045 * Math.cos(2 * phase)) +
         wade * (0.027 + 0.024 * Math.cos(2 * phase - 0.46)) +
         0.009 * Math.sin(time * 3.1)
       const lunge = swing * T.MathUtils.smoothstep(since, 66, 150)
@@ -570,6 +589,7 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
               : p.pushing
                 ? 0.235 + 0.116 * run + 0.07 * glide
                 : 0.195 * run +
+                  (skiing ? 0.11 * run + 0.49 * glide : 0) +
                   wade * (0.133 + 0.038 * Math.sin(2 * phase)) +
                   0.31 * weight -
                   0.16 * loadUp +
@@ -903,15 +923,39 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
       }
       const braceGrip = block ? raiseGuard(load, block) : 0
       streak(attackPose?.kind, age - contact, now, block)
-      for (const { side: d, thigh, shin, boot, shoe, arm, fore, mitt } of sides) {
-        shoe.visible = shoes
+      for (const { side: d, thigh, shin, boot, shoe, ski, skiPole, arm, fore, mitt } of sides) {
+        shoe.visible = shoes && !skis
+        ski.visible = skiing || (skis && (jumping || !!falling))
+        skiPole.visible =
+          skiing &&
+          !item &&
+          !raising &&
+          !helping &&
+          !weaving &&
+          !drinking &&
+          !brace &&
+          !crouch &&
+          since >= 422 &&
+          used >= 395 &&
+          toss >= 310
         const stride = phase + (d === 1 ? Math.PI : 0)
+        // The leading basket meets the snow at the start of the push.
+        const contact = pushOff
+          ? d === 1
+          : advance && stride >= Math.PI && stride - advance < Math.PI
+        if (skiPole.visible && stamp && contact && now - lastPlant >= 125) {
+          lastPlant = now
+          plantPole?.(p, d)
+        }
         const step = Math.cos(stride) * run
         const {
           z: sole,
           air,
           landed,
-        } = bootPose(stride, advance, length, Math.min(1, run + 0.51 * wade))
+        } = skiing
+          ? { z: -0.306 * step, air: 0, landed: false }
+          : bootPose(stride, advance, length, Math.min(1, run + 0.51 * wade))
+        let skiTilt = 0
         const hip = body(d * 0.104, 0.699, 0.018)
         const ankle = new V(
           d * ((shoes ? 0.172 : 0.108) + 0.023 * run + 0.056 * glide),
@@ -925,7 +969,7 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
         }
         ankle.z += d * 0.16 * drive
         ankle.x += d * 0.055 * loadUp
-        if ((sighted || placing || drive || guard || grip) && run > 0.01) {
+        if (!skiing && (sighted || placing || drive || guard || grip) && run > 0.01) {
           // Align the supporting foot to actual travel when strafing.
           const angle = diff(Math.atan2(p.vx, -p.vz), yaw)
           ankle.x -= ankle.z * Math.sin(angle)
@@ -995,21 +1039,42 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
           const hard = inside || onDeck(x, z) || onBridge(x, z) || onIce(x, z)
           const sink = hard || shoes ? 0 : 0.036
           if (logLift === 0) {
-            const pad = shoes && depth ? Math.min(cover * float, m.powder.remaining(x,z)) : cover * float
-            ankle.y += clamp(snowHeight(x, z, pad) - sink - ground, -0.13, 0.145)
+            const pad =
+              shoes && depth ? Math.min(cover * float, m.powder.remaining(x, z)) : cover * float
+            let floor = snowHeight(x, z, pad)
+            if (skiing) {
+              // Fit the running surface between the tip and tail. The free
+              // heel comes up on the kick while the ski stays on the snow.
+              const dx = 0.68 * Math.sin(yaw),
+                dz = 0.68 * Math.cos(yaw)
+              const tip = snowHeight(x + dx, z - dz, pad)
+              const tail = snowHeight(x - dx, z + dz, pad)
+              skiTilt = Math.atan2(tip - tail, 1.36)
+              floor = Math.max(floor, (tip + tail) * 0.5)
+            }
+            ankle.y += clamp(floor - sink - ground, -0.13, 0.145)
           }
           if (!inside)
             m.shadows.cast(
               x + 0.055 * Math.sin(yaw),
               z - 0.055 * Math.cos(yaw),
-              shoes ? 0.336 : 0.291,
-              shoes ? 0.611 : 0.476,
+              skiing ? 0.19 : shoes ? 0.336 : 0.291,
+              skiing ? 1.07 : shoes ? 0.611 : 0.476,
               0.91 * (1 - air) ** 2,
-              yaw + d * 0.087,
+              skiing ? yaw : yaw + d * 0.087,
             )
-          if (landed && logLift === 0) stamp?.(x, z, yaw + d * 0.087, p, shoes)
+          if (skiing && !logLift) stamp?.(x, z, yaw, p, true, d)
+          else if (landed && logLift === 0) stamp?.(x, z, yaw + d * 0.087, p, shoes)
           else if (shoes && cover && run < 0.08 && !logLift)
             stamp?.(x, z, yaw + d * 0.087, p, true, d)
+        }
+        if (ski.visible && !falling) {
+          // Pivot the free heel about the toe binding, leaving the ski planted.
+          const heel = skiing ? 0.31 * Math.max(0, -step) ** 2 : 0
+          boot.rotation.set(skiTilt - heel, 0, 0)
+          ski.rotation.x = heel
+          ski.position.copy(toe).applyQuaternion(ski.quaternion).negate().add(toe)
+          ankle.sub(ski.position.clone().applyQuaternion(boot.quaternion))
         }
         const knee = joint(
           hip,
@@ -1026,23 +1091,30 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
         segment(thigh, hip, knee, 0.32)
         segment(shin, knee, ankle, 0.306)
         boot.position.copy(ankle)
-        boot.rotation.set(
-          downed
-            ? -1.03 + 0.629 * fall
-            : riding
-              ? 0.252
-              : cheering
-                ? -0.489 * spring
-                : (shoes ? -0.474 : -0.99) * air +
-                  glide * (runner?.rotation.x ?? 0) +
-                  1.04 * seated +
-                  0.32 * kick,
-          -d * 0.087,
-          0.01,
-          'XYZ',
-        )
+        if (!ski.visible || falling)
+          boot.rotation.set(
+            downed
+              ? -1.03 + 0.629 * fall
+              : riding
+                ? 0.252
+                : cheering
+                  ? -0.489 * spring
+                  : (shoes ? -0.474 : -0.99) * air +
+                    glide * (runner?.rotation.x ?? 0) +
+                    1.04 * seated +
+                    0.32 * kick,
+            -d * 0.087,
+            0.01,
+            'XYZ',
+          )
         if (roll) boot.rotation.x = mix(boot.rotation.x, (shoes ? -0.44 : -0.67) * tuck, fold)
         if (block) boot.rotation.y -= d * (0.24 * guard + 0.14 * snap)
+        if (falling) {
+          ski.rotation.x = 0
+          ski.position.set(0, 0, 0)
+          boot.rotation.y = -d * (0.09 + 0.28 * kick)
+          boot.rotation.x = 0.34 * seated + (0.8 + 0.19 * d) * kick
+        }
         if (angel)
           boot.rotation.set(-1.03 - 0.54 * back, -d * (0.087 + angel.leg), -angel.roll, 'YZX')
         const shoulder = body(d * 0.178, 1.072, 0)
@@ -1144,6 +1216,13 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
         else if (reach > 0) hand.lerp(new V(d * 0.117, 0.694, -0.588), reach)
         else if (riding) hand.set(0.221 * d, 0.394, -0.225)
         else if (jumping) hand.set(0.641 * d, 1.038, 0.161)
+        else if (skiPole.visible) {
+          hand.set(
+            0.33 * d,
+            0.966 + bob - 0.135 * step - 0.176 * glide,
+            -0.174 + 0.286 * step - 0.137 * glide,
+          )
+        }
         if (toss < 310 && d < 0) hand.lerp(new V(-0.34, 1.02, -0.49), cock)
         if (toss >= 0 && toss < 310 && d > 0 && !item) {
           const drop = smooth(toss, 0, 148)
@@ -1202,6 +1281,11 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
         segment(arm, shoulder, elbow, 0.26)
         segment(fore, elbow, hand, 0.259)
         mitt.position.copy(hand)
+        if (skiPole.visible) {
+          skiPole.position.copy(hand)
+          skiPole.position.z -= 0.021
+          skiPole.rotation.set(-0.53 - 0.41 * step - 0.53 * glide, 0, 0.097 * d)
+        }
         mitt.rotation.set(
           p.pushing || grip ? 0 : -0.54 * step * (1 - Math.max(fold, guard)),
           angel ? d * (Math.PI / 2 + angel.arm) * back : 0,
@@ -1280,7 +1364,9 @@ export function crewLimbs(scene: T.Scene, models: Models, crew: ReturnType<typeo
     return { batch, pieces, left }
   }
   const batches = [
-    ...['Thigh', 'Shin', 'Boot', 'Snowshoe', 'Sleeve', 'Forearm'].map((name) => group(name)),
+    ...['Thigh', 'Shin', 'Boot', 'Snowshoe', 'Ski', 'SkiPole', 'Sleeve', 'Forearm'].map((name) =>
+      group(name),
+    ),
     group('Mitten', 'Left'),
     group('Mitten', 'Right'),
   ]

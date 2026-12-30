@@ -124,6 +124,7 @@ try {
   g.change((s, elves) => {
     elves[1].strongUntil = s.now + 21000
     s.owned = ['walk', 'shoes']
+    for (const p of elves) p.footwear = { kind: 'shoes', id: ++s.serial }
   })
   give(1, { kind: 'bundle', items: Array(8).fill('wood') })
   await seen((a) => a.s.players[blue.id].hand?.items?.length === 8, 'eight logs')

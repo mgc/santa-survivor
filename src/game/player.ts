@@ -5,7 +5,7 @@ import type { SawDirection } from './cannon-body.ts'
 import type { Swing } from './duel.ts'
 import { dist, type Vec } from './geometry.ts'
 import { doorstep, entry, indoors } from './interior.ts'
-import { isToy, type BeltItem, type Item } from './items.ts'
+import { isToy, type BeltItem, type Footwear, type Item } from './items.ts'
 import { laterSpawn, spawn } from './yard.ts'
 import type { TuningView } from './tuning.ts'
 import { names, type Profile } from './profile.ts'
@@ -32,11 +32,13 @@ export type Elf = Vec & {
   face: number
   hand: Item | null
   pack: (BeltItem | null)[]
+  footwear: { id: number; kind: Footwear } | null
   hp: number
   on: string // id of lower elf, '' if on own feet
   sled: number // id of sled riding/pushing, 0 otherwise
   horse: 'front' | 'rear' | null // derived from the shared seating order
   pushing: boolean
+  skiGlide: boolean
   iceSteps: number
   iceSeed: number | null
   underIcicle: { id: string; hitAt?: number } | null
@@ -59,7 +61,8 @@ export type Elf = Vec & {
     at: number
     from: Vec & { y: number }
     to: Vec
-    cause?: 'fall' | 'dismount'
+    cause?: 'fall' | 'dismount' | 'ram'
+    ride?: 'skis' | 'sled'
   } | null
   impactAt: number
   aim: number
@@ -157,6 +160,7 @@ export function pin(p: Elf, trap: NonNullable<Elf['trap']>) {
 }
 
 export function stopAt(p: Elf, spot: Vec) {
+  p.skiGlide = false
   p.slip = null
   p.iceSteps = 0
   p.revive = null
@@ -271,11 +275,13 @@ export function newElf(i: number, id = String(i), day = 1): Elf {
     face: yaw,
     hand: null,
     pack: [null, null, null],
+    footwear: null,
     hp: tune.maxHealth,
     on: '',
     sled: 0,
     horse: null,
     pushing: false,
+    skiGlide: false,
     iceSteps: 0,
     iceSeed: null,
     underIcicle: null,

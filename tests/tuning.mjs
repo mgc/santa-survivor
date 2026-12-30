@@ -250,20 +250,21 @@ try {
   await r.click('#tuner [data-publish]')
   await both((a) => rulesFor(a.s).upgradeCostPercent === 150, 'Scaled upgrade prices')
   t.change((s) => {
-    s.bank = 16
+    s.bank = 25
   })
-  await both((a) => a.s.bank === 16, 'Seed the vote')
+  await both((a) => a.s.bank === 25, 'Seed the vote')
   t.advance(t.s.deadline - t.s.now)
   await phase(d.crew, 'tally')
   t.advance(t.s.deadline - t.s.now)
   await phase(d.crew, 'snowflake')
   const purchases = [
     ['walk', 6, 2],
+    ['skis', 9, 3],
     ['millinery', 6, 2],
     ['cane', 2, 1],
     ['boneKnife', 3, 1],
   ]
-  let bank = 17 // The crew earned one point at the first bell.
+  let bank = 26 // The crew earned one point at the first bell.
   for (const [key, price] of purchases) {
     await b.click(`[data-node=${key}]`)
     await b.click(`[data-buy=${key}][data-price="${price}"]`)
@@ -288,7 +289,7 @@ try {
     await both((a) => a.s.bank === bank && !a.s.chosen[key], 'Original refund ' + key)
     await b.locator(`[data-buy=${key}][data-price="${price}"]`).waitFor()
   }
-  assert.equal(bank, 17)
+  assert.equal(bank, 26)
   await shot(blue, 'upgrade-vote')
   assert.deepEqual(d.errors, [])
   console.log('Two peers shared drafts, simulated, reviewed and published across calendars.')

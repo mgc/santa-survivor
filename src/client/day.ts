@@ -47,13 +47,14 @@ import {
   type Target,
 } from '../game/interaction.ts'
 import {
-  animalDrops,
+  priorityDrops,
   canStow,
   gearNames,
   hasBow,
-  isAnimalDrop,
+  isPriorityDrop,
   isBenchMaterial,
   isHat,
+  isWearable,
   isToy,
   itemName,
   papers,
@@ -87,7 +88,7 @@ import {
   duskTime,
   popsicleBonus,
   foodEffect,
-  hatBonus,
+  wearBonus,
   huntingTip,
   el,
   hostile,
@@ -184,6 +185,7 @@ function inventory(s: World, p: Elf, now: number) {
       : ''
   }
   const hat = wornHat(s, p)
+  const feet = p.footwear?.kind
   const h = p.hand
   const hand = h
     ? '<div id="held" class="plaque hand">' +
@@ -215,7 +217,10 @@ function inventory(s: World, p: Elf, now: number) {
     Math.ceil(p.hp) +
     '</div>' +
     (hat
-      ? `<div class="plaque swift ${hat}" title="${gearNames[hat]}">${icon(hat)} ${hatBonus[hat]}</div>`
+      ? `<div class="plaque swift ${hat}" title="${gearNames[hat]}">${icon(hat)} ${wearBonus[hat]}</div>`
+      : '') +
+    (feet
+      ? `<div class="plaque swift ${feet}" title="${wearBonus[feet]}">${icon(feet)} ${feet === 'shoes' ? gearNames.shoes : p.skiGlide ? 'Gliding' : 'Skis'}</div>`
       : '') +
     effect('popsicle', p.swiftUntil, popsicleBonus) +
     effect('hotdog', p.jumpUntil, 'High jump') +
@@ -627,10 +632,10 @@ function prompt(s: World, p: Elf, q: Target, paper: Finish, now: number, freeLoo
     return action + '<span>' + q.label + '<small>' + detail + '</small></span>'
   }
   const pickupKind = q.kind === 'crow' ? 'crowBody' : q.drop?.item.kind
-  if (pickupKind && isHat(pickupKind)) {
-    const old = wornHat(s, p)
+  if (pickupKind && isWearable(pickupKind)) {
+    const old = isHat(pickupKind) ? wornHat(s, p) : p.footwear?.kind
     const swap = old ? ' · Drops ' + gearNames[old] : ''
-    return `<kbd>${keyName('E')}</kbd><span>Wear ${gearNames[pickupKind]}<small>${hatBonus[pickupKind]}${swap}</small></span>`
+    return `<kbd>${keyName('E')}</kbd><span>Wear ${gearNames[pickupKind]}<small>${wearBonus[pickupKind]}${swap}</small></span>`
   }
   if (isBenchMaterial(pickupKind) && !canStow(t)) {
     const { tip } = huntingTip(s, pickupKind)
@@ -1189,7 +1194,7 @@ export function dayView(
     } else if (!s.drill && dist(p, porchDoor) < 14 && p.z > -2.6 && dist(p, porchDoor) > porchReach)
       tag(porchDoor, 3.55, icon('iceCream') + 'Cabin kitchen', 'defense')
     if (!indoors(p) && !s.drill) {
-      for (const kind of animalDrops) {
+      for (const kind of priorityDrops) {
         const drop = s.dropped.find(
           (d) => d.item.kind === kind && dist(d, p) < 9 && s.now > d.at + tune.flight,
         )
@@ -1272,7 +1277,7 @@ export function dayView(
     // Let the pickup or chop prompt take precedence over a woodworking
     // lesson. Keep the waypoint and any teammate in need of rescue.
     const hunting =
-      q?.kind === 'carcass' || q?.kind === 'crow' || (q?.drop && isAnimalDrop(q.drop.item))
+      q?.kind === 'carcass' || q?.kind === 'crow' || (q?.drop && isPriorityDrop(q.drop.item))
     banner.hidden = !g?.tip || (!!hunting && !g.playerId)
     marker.hidden = !g
     if (!g) return

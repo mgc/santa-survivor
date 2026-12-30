@@ -172,8 +172,8 @@ test('wolf heads and fallen crows travel to the bench before either hat can be w
   assert.equal(t.send('b', 'craft', { choice: 'crowHat' }), 'Design not learned')
   assert.equal(b.hand, body)
   // Carry the parts through a real Dream vote. Both recipes unlock together.
-  s.bank = 8
-  t.next('walk', 'millinery')
+  s.bank = 14
+  t.next('walk', 'skis', 'millinery')
   assert(!s.owned.includes('shoes'))
   t.by('a', bench)
   t.by('b', bench, 1)
@@ -230,9 +230,9 @@ test('12 Days keeps crows from the same roost distinct on the shelf and through 
   const t = new Trial(2, 72566, 'easy', 12)
   const { s, a } = t
   const ids = []
-  s.bank = 8
+  s.bank = 14
   while (s.day < s.days) {
-    if (s.day === 11) t.next('walk', 'millinery')
+    if (s.day === 11) t.next('walk', 'skis', 'millinery')
     else t.next()
     const bird = s.crows.find((c) => c.id === 0)
     if (!bird) continue

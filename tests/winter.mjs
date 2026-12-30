@@ -191,8 +191,12 @@ try {
   const report = {}
   for (const shoes of [false, true]) {
     const name = shoes ? 'shoes' : 'boots'
-    if (shoes) room.change((s) => s.owned.push('walk', 'shoes'))
-    await agree(crew, (a) => a.s.owned.includes('shoes') === shoes)
+    if (shoes)
+      room.change((s) => {
+        s.owned.push('walk', 'shoes')
+        s.players[runner.id].footwear = { kind: 'shoes', id: ++s.serial }
+      })
+    await agree(crew, (a) => !!a.s.players[runner.id].footwear === shoes)
     const lane = shoes ? 15.5 : 13.5
     room.pose(runner.i, lane, -44, runner.p.yaw)
     await until(() => Math.abs(runner.p.x - lane) < 0.1 && Math.abs(runner.p.z + 44) < 0.1)

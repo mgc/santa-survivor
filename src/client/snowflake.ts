@@ -50,9 +50,10 @@ const positions: Record<Design, [number, number]> = {
   turret: [62, 210],
   fountain: [0, 263],
   walk: [0, 104],
-  sled: [-62, 210],
+  sled: [-74, 229],
+  skis: [0, 183],
   millinery: [0, 263],
-  shoes: [62, 210],
+  shoes: [74, 229],
 }
 function position(family: Family, x: number, r: number) {
   const a = (arms.indexOf(family) * Math.PI) / 3
@@ -102,7 +103,11 @@ function filigree() {
       const [x, y] = positions[k]
       // Both outer Wrapping upgrades follow the inner rib from Basic paper.
       const wrappingTip = k === 'bag' || k === 'bigPresent'
-      const bend = wrappingTip ? 'V-155' + innerRib(Math.sign(x)) : y === 210 ? 'V-155' : ''
+      const bend = wrappingTip
+        ? 'V-155' + innerRib(Math.sign(x))
+        : y === 229
+          ? `V-155L${Math.sign(x) * 62} -210`
+          : y === 210 ? 'V-155' : ''
       const path = `M${px} ${-py}${bend}L${x} ${-y}`
       return `<path data-line="${k}" transform="rotate(${arms.indexOf(family) * 60})" d="${path}"/>`
     })

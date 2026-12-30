@@ -19,7 +19,7 @@ import {
 import { canChop, chopTimber } from './felling.ts'
 import { squareThreats } from './combat.ts'
 import { canButcher, carcassTarget } from './carcasses.ts'
-import { settleHat } from './headwear.ts'
+import { settleWearable } from './wearables.ts'
 import { crowRoosts } from './crow-flight.ts'
 import { pullOut } from './ice-rescue.ts'
 import { freezing, occupiedHole } from './ice.ts'
@@ -29,9 +29,9 @@ import {
   canStow,
   hasBow,
   gearNames,
-  isAnimalDrop,
+  isPriorityDrop,
   isFood,
-  isHat,
+  isWearable,
   isToy,
   itemName,
   ingredients,
@@ -700,12 +700,12 @@ function nearbyTarget(
     // Fallen logs can cross other trees. E still collects loose pieces
     // while C cuts the trunk under the crosshair.
     const drop = cut
-      ? (drops.find((d) => d.source === cut.id || isAnimalDrop(d.item)) ??
+      ? (drops.find((d) => d.source === cut.id || isPriorityDrop(d.item)) ??
         drops.find((d) => cut.tool === 'axe' && d.source && timberById.has(d.source)))
       : available
         ? drops[0]
         : drops.find(
-            (d) => isHat(d.item.kind) || (d.item.kind === 'bundle' && d.item.items.length <= room),
+            (d) => isWearable(d.item.kind) || (d.item.kind === 'bundle' && d.item.items.length <= room),
           )
     if (drop) {
       const name =
@@ -982,10 +982,10 @@ export function use(
     }
     case 'drop': {
       const drop = q.drop!
-      if (isHat(drop.item.kind)) {
+      if (isWearable(drop.item.kind)) {
         p.tryOn = { id: drop.item.id, round: s.round, droppedAt: drop.at, x: p.x, z: p.z }
         p.useCue = 'handle'
-        if (coordinator) settleHat(s, p)
+        if (coordinator) settleWearable(s, p)
         break
       }
       if (p.hand?.kind === 'bundle' && drop.item.kind === 'bundle') {

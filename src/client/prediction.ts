@@ -113,6 +113,7 @@ export class Prediction {
       slip: corrected.slip,
       iceSteps: corrected.iceSteps,
       iceSeed: corrected.iceSeed,
+      skiGlide: corrected.skiGlide,
     })
   }
 

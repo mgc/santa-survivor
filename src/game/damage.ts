@@ -2,12 +2,13 @@ import { credit } from './stats.ts'
 import { flight, launch, trace, embedTime, maxFlight, type ShotTarget } from './bow.ts'
 import { crowFall, crowPosition } from './crow-flight.ts'
 import { canButcher, carcassTarget, chopCarcass } from './carcasses.ts'
-import { awardCrown } from './headwear.ts'
+import { awardCrown, loseSkis } from './wearables.ts'
 import { shotgun, spread } from './shotgun.ts'
 import { melee, quickBlade, recovery, swings, windup, combatNear, type Melee } from './duel.ts'
 import { bearing, clamp, dist, forward, type Vec } from './geometry.ts'
-import { release } from './hauling.ts'
-import { blastOre, shakeCluster } from './drops.ts'
+import { lower, release } from './hauling.ts'
+import { riderLanding } from './horse.ts'
+import { blastOre, shakeCluster, spillRider } from './drops.ts'
 import { hangingTargets, highIcicles } from './yard.ts'
 import { releaseHand, putBarrel } from './inventory.ts'
 import { clear, resolve } from './movement.ts'
@@ -16,7 +17,7 @@ import { actorRise, snowCover, snowDepth } from './snowpack.ts'
 import { elevation } from './terrain.ts'
 import { logRise } from './timber.ts'
 import type { Weapon } from './items.ts'
-import type { Elf } from './player.ts'
+import { stopAt, type Elf } from './player.ts'
 import {
   online,
   recordFall,
@@ -25,6 +26,7 @@ import {
   type Enemy,
   type Flash,
   type Grenade,
+  type Sled,
   type Snowball,
   type World,
 } from './world.ts'
@@ -169,11 +171,7 @@ export function cutElf(s: World, p: Elf, damage: number, from: Vec, weapon?: Mel
   return true
 }
 
-// A falling trunk and a powder blast share the same flight and landing.
-// hurt drops gear and unseats riders before we sweep the path past obstacles.
-export function knockDown(s: World, p: Elf, id: number, push: Vec, source: Vec) {
-  const from = { x: p.x, y: p.y + logRise(s, p), z: p.z }
-  if (!hurt(s, p, p.hp, source)) return false
+function knockLanding(s: World, p: Elf, push: Vec) {
   const to = { x: p.x, z: p.z }
   for (let i = 0; i < 12; i++) {
     const q = { x: to.x + push.x / 12, z: to.z + push.z / 12 }
@@ -181,6 +179,53 @@ export function knockDown(s: World, p: Elf, id: number, push: Vec, source: Vec) 
     if (!clear(to, q, undefined, s)) break
     Object.assign(to, q)
   }
+  return to
+}
+
+function throwOff(s: World, p: Elf, to: Vec, ride: 'skis' | 'sled') {
+  const from = { x: p.x, y: p.y, z: p.z }
+  lower(s, p)
+  spillRider(s, p, to)
+  p.sled = 0
+  p.pushing = false
+  stopAt(p, to)
+  if (ride === 'skis') loseSkis(s, p, from)
+  p.knock = { id: ++s.serial, at: s.now, from, to, cause: 'fall', ride }
+  hurt(s, p, tune.maxHealth * tune.crashDamage, from, false)
+}
+
+// The worker commits a crash once. Prediction only stops at the obstacle.
+export function crashSkis(s: World, p: Elf, rebound: Vec) {
+  const to = knockLanding(s, p, { x: rebound.x * 1.85, z: rebound.z * 1.85 })
+  throwOff(s, p, to, 'skis')
+}
+
+export function crashSled(s: World, v: Sled) {
+  const { riders, pusher } = v
+  v.riders = []
+  v.pusher = ''
+  v.vx = v.vz = v.turnRate = 0
+  v.gliding = false
+  v.crashAt = s.now
+  // Throw the riders off opposite sides and the pusher back from the
+  // handles. Strapped cargo stays aboard even if a rider is knocked out.
+  for (const [i, id] of riders.entries()) {
+    const p = s.players[id]
+    throwOff(s, p, riderLanding(s, p, v, i ? 1 : -1, true), 'sled')
+  }
+  if (pusher) {
+    const p = s.players[pusher]
+    const dir = forward(v.yaw)
+    throwOff(s, p, knockLanding(s, p, { x: -dir.x * 1.85, z: -dir.z * 1.85 }), 'sled')
+  }
+}
+
+// A falling trunk, a high-speed hit and a powder blast share a landing.
+// hurt drops gear and unseats riders before we sweep the path past obstacles.
+export function knockDown(s: World, p: Elf, id: number, push: Vec, source: Vec) {
+  const from = { x: p.x, y: p.y + logRise(s, p), z: p.z }
+  if (!hurt(s, p, p.hp, source)) return false
+  const to = knockLanding(s, p, push)
   p.knock = { id, at: s.now, from, to }
   p.x = to.x
   p.z = to.z

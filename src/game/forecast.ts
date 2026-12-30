@@ -8,6 +8,7 @@ import { enemyDamage, type Difficulty } from './difficulty.ts'
 import { emptyStock, ingredientIds, type Stock } from './items.ts'
 import { demand, settle, stage } from './orders.ts'
 import { budget, offer, orderGoal, stockYard, workForToday, type Collection } from './planner.ts'
+import { newElf } from './player.ts'
 import { crafts } from './recipes.ts'
 import { tune } from './rules.ts'
 import { fell } from './timber.ts'
@@ -83,32 +84,35 @@ function upgrade(s: World, scenario: Scenario, rules: Rules, used: Stock) {
     s.bank -= priceFor(s, k)
     bought.push(k)
   }
-  // Take the saw materials from the valley once. Owning its design
-  // alone cannot make a standing redwood available to the planner.
-  if (s.owned.includes('saw') && !Object.keys(s.saws).length) {
-    const needs = ['wood', 'stone'] as const
+  // Budget for one shared saw and one pair per wearer. Only actual
+  // construction unlocks redwood routes or a faster gathering pace.
+  function pay(kind: 'saw' | 'shoes') {
+    const cost = crafts[kind]
+    const needs = ingredientIds.filter((k) => cost[k])
     const sources = patches.filter((p) => !p.starter && !p.high && p.tool !== 'saw')
-    if (
-      needs.every(
-        (k) =>
-          sum(sources.filter((p) => p.item === k).map((p) => s.patches[p.id])) >= crafts.saw[k]!,
-      )
-    ) {
-      for (const k of needs) {
-        let n = crafts.saw[k]!
-        for (const p of sources) {
-          if (p.item !== k) continue
-          const take = Math.min(n, s.patches[p.id])
-          n -= take
-          s.patches[p.id] -= take
-          used[k] += take
-          if (!n) break
-        }
+    for (const k of needs)
+      if (sum(sources.filter((p) => p.item === k).map((p) => s.patches[p.id])) < cost[k]!)
+        return false
+    for (const k of needs) {
+      let n = cost[k]!
+      for (const p of sources) {
+        if (p.item !== k) continue
+        const take = Math.min(n, s.patches[p.id])
+        n -= take
+        s.patches[p.id] -= take
+        used[k] += take
+        if (!n) break
       }
-      const id = ++s.serial
-      s.saws[id] = newSaw(id, { ...bench, yaw: 0 })
     }
+    return true
   }
+  if (s.owned.includes('saw') && !Object.keys(s.saws).length && pay('saw')) {
+    const id = ++s.serial
+    s.saws[id] = newSaw(id, { ...bench, yaw: 0 })
+  }
+  if (s.owned.includes('shoes'))
+    for (const p of Object.values(s.players))
+      if (!p.footwear && pay('shoes')) p.footwear = { kind: 'shoes', id: ++s.serial }
   return bought
 }
 
@@ -205,6 +209,7 @@ export function forecast(scenario: Scenario, rules: Rules, seed = 73, sample = f
   s.tuning = { active: { [preset(difficulty, days)]: rules }, proposed: {} }
   s.phase = 'working'
   s.dayCrew = crew
+  for (let i = 0; i < crew; i++) s.players[i] = newElf(i)
   s.deadline = rules.shiftSeconds * 1000
   stockYard(s, crew)
   const supply = emptyStock(),

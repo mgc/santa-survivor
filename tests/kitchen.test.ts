@@ -257,7 +257,8 @@ test('with the fixed cabin camera the jam follows the last walking direction', (
 test('a popsicle increases walking speed by 60% for 30 seconds, refreshing instead of stacking', () => {
   const t = new Trial()
   const { a, b, s } = t
-  s.owned.push('walk', 'shoes')
+  s.owned.push('walk')
+  for (const elf of [a, b]) elf.footwear = { kind: 'shoes', id: ++s.serial }
   const base = speed(a, s)
   const eat = () => {
     a.hand = { kind: 'popsicle', id: ++s.serial }

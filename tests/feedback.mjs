@@ -345,6 +345,7 @@ try {
     a.hand = { kind: 'shotgun', id: ++s.serial }
     // Run out of the fixed coal circle with the two movement upgrades.
     s.owned.push('shoes')
+    a.footwear = { kind: 'shoes', id: ++s.serial }
     s.enemies = s.enemies.filter((e) => e.kind === 'santa')
   })
   const boss = () => red.s.enemies.find((e) => e.kind === 'santa')

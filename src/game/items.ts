@@ -65,6 +65,14 @@ export type Hat = (typeof craftedHats)[number] | 'bearCrown'
 export function isHat(kind: string): kind is Hat {
   return kind === 'wolfHat' || kind === 'crowHat' || kind === 'bearCrown'
 }
+export const footwear = ['shoes', 'skis'] as const
+export type Footwear = (typeof footwear)[number]
+export function isFootwear(kind: string): kind is Footwear {
+  return kind === 'shoes' || kind === 'skis'
+}
+export function isWearable(kind: string): kind is Hat | Footwear {
+  return isHat(kind) || isFootwear(kind)
+}
 export function isBenchMaterial(kind?: string): kind is BenchMaterial {
   return benchMaterials.some((k) => kind === k)
 }
@@ -75,15 +83,17 @@ export function materialText(kind: BenchMaterial, qty: number) {
       : gearNames[kind].toLowerCase() + (qty === 1 ? '' : 's')
   return qty + ' ' + noun
 }
-export const animalDrops = [
+// Keep these pickups visible and reachable among other nearby interactions.
+export const priorityDrops = [
+  ...footwear,
   'meat',
   'bearMeat',
   ...benchMaterials,
   ...craftedHats,
   'bearCrown',
 ] as const
-export function isAnimalDrop(item: Item) {
-  return animalDrops.some((kind) => item.kind === kind)
+export function isPriorityDrop(item: Item) {
+  return priorityDrops.some((kind) => item.kind === kind)
 }
 export function supplyQuantity(k: KitchenSupply, n: number) {
   const unit = k === 'snowball' ? 'snowball' : 'block'
@@ -98,7 +108,7 @@ export function supplyQuantity(k: KitchenSupply, n: number) {
 
 // The cabin recorder is stowable gear with no workbench recipe.
 export const gearNames: Record<
-  Gear | KitchenSupply | Food | 'recorder' | BenchMaterial | Hat,
+  Gear | KitchenSupply | Food | 'recorder' | BenchMaterial | Hat | Footwear,
   string
 > = {
   recorder: 'Recorder',
@@ -116,6 +126,8 @@ export const gearNames: Record<
   wolfHat: 'Wolfskin hat',
   crowHat: 'Fancy crow hat',
   bearCrown: 'Bear crown',
+  shoes: 'Snowshoes',
+  skis: 'Cross-country skis',
   sword: 'Sword',
   bow: 'Bow',
   shotgun: 'Shotgun',
@@ -162,7 +174,7 @@ export function isPlaceable(item?: Item | null) {
   return item?.kind === 'sled' || item?.kind === 'barrel' || isDefense(item)
 }
 export function isHandheldGear(item?: Item | null): item is GearItem {
-  return isGear(item) && !isHat(item.kind) && !isPlaceable(item)
+  return isGear(item) && !isWearable(item.kind) && !isPlaceable(item)
 }
 // A radio keeps its toy tag and upright model even when it can go on the belt.
 export function canStow(item?: Item | null): item is BeltItem {

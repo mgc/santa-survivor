@@ -178,7 +178,7 @@ export function actorRise(s: World, p: Elf | Enemy | Barrel, cover = snowCover(s
   const pad =
     'kind' in p
       ? enemySupport(p.kind)
-      : elfSupport(s.owned.includes('shoes'), !!p.sled, !!p.horse)
+      : elfSupport(!!p.footwear, !!p.sled, !!p.horse)
   return snowDepth(p.x, p.z, cover * pad)
 }
 
