@@ -58,6 +58,7 @@ export class Models {
   ripples = new T.Texture()
   banks = new T.Texture()
   needles = new T.Texture()
+  bark = new T.Texture()
   readonly breeze = { value: new T.Vector2() }
   readonly powder = { value: 0 }
   workshop = new T.Texture()
@@ -176,7 +177,7 @@ export class Models {
     const files = ['mill', 'outpost', 'landmarks', 'grove', 'cast', ...extra]
     // One share per model or texture. A server without
     // Content-Length still advances the meter as each mesh finishes decoding.
-    const loaded = new Array<number>(files.length + 7).fill(0)
+    const loaded = new Array<number>(files.length + 8).fill(0)
     function mark(index: number, fraction = 1) {
       loaded[index] = fraction
       progress(loaded.reduce((sum, part) => sum + part, 0) / loaded.length)
@@ -188,13 +189,14 @@ export class Models {
       mark(files.length + index)
       return map
     }
-    const [paint, relief, ripples, needles, workshop, banks, horizon] = await Promise.all([
+    const [paint, relief, ripples, needles, workshop, banks, bark, horizon] = await Promise.all([
       tile('paint', 0),
       tile('relief', 1),
       tile('ripples', 2),
       tile('needles', 3),
       tile('workshop', 4),
       tile('banks', 6),
+      tile('bark', 7),
       new T.ImageLoader().loadAsync(import.meta.env.BASE_URL + 'horizon.webp').then((image) => {
         const data = readHorizon(image)
         mark(files.length + 5)
@@ -219,6 +221,9 @@ export class Models {
     workshop.generateMipmaps = false
     workshop.minFilter = T.LinearFilter
     this.needles = needles
+    this.bark = bark
+    bark.flipY = false
+    bark.anisotropy = 2
     needles.flipY = false
     needles.anisotropy = 2
     needles.wrapS = needles.wrapT = T.ClampToEdgeWrapping
