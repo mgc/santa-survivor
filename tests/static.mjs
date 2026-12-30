@@ -150,12 +150,28 @@ try {
     pending.resolve()
     await page.waitForLoadState('load')
     assert.ok(requests.includes(localVideo))
-    assert.ok(await player.evaluate((el) => el.controls && !el.paused && !el.muted))
+    assert.ok(await player.evaluate((el) => !el.controls && !el.paused && !el.muted))
     assert.equal(await player.evaluate((el) => String(el.videoWidth)), await meta('video:width'))
     assert.equal(await player.evaluate((el) => String(el.videoHeight)), await meta('video:height'))
     assert.equal(await player.evaluate((el) => el.textTracks.length), 0)
     assert.ok(requests.every((url) => url.startsWith(origin + '/')))
-    assert.equal(await page.locator('.trailer button').count(), 0)
+    const reveal = page.getByRole('button', { name: 'Show video controls' })
+    assert.ok(await reveal.isVisible())
+    assert.equal(await reveal.locator('svg').count(), 0)
+    if (device === 'iPhone SE') {
+      await player.evaluate((el) => el.pause())
+    } else if (device === 'iPad Pro 11') {
+      // This plain file server doesn't support seeking with Range requests.
+      await player.evaluate((el) => {
+        el.playbackRate = 8
+      })
+      await page.waitForFunction(() => document.querySelector('video').ended)
+    } else {
+      await reveal.tap()
+      assert.ok(await player.evaluate((el) => !el.paused))
+    }
+    await reveal.waitFor({ state: 'detached' })
+    assert.ok(await player.evaluate((el) => el.controls))
     assert.deepEqual(await copy.boundingBox(), before)
     const bounds = await player.boundingBox()
     assert.ok(bounds.y + bounds.height <= page.viewportSize().height, device)

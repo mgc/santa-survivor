@@ -455,18 +455,33 @@
         document.body.replaceChildren(mobile)
         document.body.hidden = false
 
+        function showControls() {
+          video.controls = true
+          button.remove()
+        }
+
         button.onclick = async () => {
           button.disabled = true
           button.setAttribute('aria-label', 'Loading trailer')
           try {
             if (video.error) video.load()
             await video.play()
-            video.controls = true
-            button.remove()
           } catch {
             button.disabled = false
             button.setAttribute('aria-label', 'Retry trailer')
+            return
           }
+          // Keep the opening shot clear until the viewer asks for controls.
+          button.replaceChildren()
+          button.setAttribute('aria-label', 'Show video controls')
+          button.disabled = false
+          button.onclick = () => {
+            showControls()
+            // Chromium needs focus to make the bar visible on this same tap.
+            video.focus({ preventScroll: true })
+          }
+          video.addEventListener('pause', showControls, { once: true })
+          video.addEventListener('ended', showControls, { once: true })
         }
       }
     </script>
