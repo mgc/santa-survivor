@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { movement } from '../src/client/keys.ts'
+import type { Difficulty } from '../src/game/difficulty.ts'
 import { dist } from '../src/game/geometry.ts'
 import { board, seatRiders } from '../src/game/hauling.ts'
 import { atRest, gallop, newHorse, seatHorse } from '../src/game/horse.ts'
@@ -14,8 +15,8 @@ import { Trial } from './simulation.ts'
 const rides = ['skis', 'horse', 'ride', 'push'] as const
 type Ride = (typeof rides)[number]
 
-function course(mode: Ride) {
-  const t = new Trial(4)
+function course(mode: Ride, difficulty: Difficulty = 'easy') {
+  const t = new Trial(4, undefined, difficulty)
   const { s, a, b } = t
   s.day = 3
   s.lastStormDay = 2
@@ -150,6 +151,50 @@ test('a sled crash throws both riders and the pusher, but keeps the load and its
   t.step(24)
   assert.equal(a.hp, 65)
   assert.equal(s.dropped.length, 1)
+})
+
+test('Medium and Hard crashes down the whole crew on the vehicle until rescued', () => {
+  for (const difficulty of ['medium', 'hard'] as const) {
+    for (const mode of ['horse', 'ride', 'push'] as const) {
+      const { t, s, a, b, step } = course(mode, difficulty)
+      const ids = [a.id, 'd']
+      if (mode === 'push') {
+        t.by('b', s.sleds[0], -1.5, 0)
+        t.ok('b', 'ride')
+        ids.push(b.id)
+      } else t.by('b', timber, 6, 0)
+      const cargo = (s.players.d.hand = { kind: 'bow', id: ++s.serial })
+      const { sync, join } = replica(t.game)
+      for (let i = 0; i < 225 && !a.knock; i++) step()
+      assert.equal(s.phase, 'working')
+      for (const world of [s, sync(), join()]) {
+        for (const id of ids) {
+          const p = world.players[id]
+          assert.equal(p.hp, 0, difficulty + ' ' + mode + ' ' + id)
+          assert(!p.horse && !p.sled && !p.pushing && !p.hand)
+          assert.equal(p.knock?.cause, 'fall')
+        }
+        assert.deepEqual(world.dropped.map((d) => d.item), [cargo])
+        assert.equal(world.players.c.hp, 100)
+      }
+      assert.equal(s.flashes.filter((f) => f.kind === 'down').length, ids.length)
+      t.step(tune.hz)
+      t.by('c', a, 0, -1.2)
+      t.holdE('c')
+      assert.equal(a.hp, 50)
+      assert.equal(a.knock, null)
+      assert.equal(s.players.d.hp, 0)
+    }
+  }
+})
+
+test('ski crashes still cost 35 HP on Medium and Hard', () => {
+  for (const difficulty of ['medium', 'hard'] as const) {
+    const { a, step } = course('skis', difficulty)
+    for (let i = 0; i < 225 && !a.knock; i++) step()
+    assert.equal(a.knock?.ride, 'skis')
+    assert.equal(a.hp, 65)
+  }
 })
 
 test('an elf can jump over the skis and a newly revived elf has normal protection', () => {

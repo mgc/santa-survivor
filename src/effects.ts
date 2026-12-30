@@ -719,14 +719,13 @@ export function effects(s: T.Scene) {
             break
           }
           case 'caw': {
-            // The flock has three voices. A distant listener hears the
-            // calls fade into the forest well before the workshop.
+            // Each flock has three voices. Calls fade with distance.
             const bird = f.crowId ?? 0
             const level = (1 - T.MathUtils.smoothstep(dist(me, f), 8, 28)) * vol
-            const rate = [1.08, 0.92, 0.975][bird] * jitter
+            const rate = [1.08, 0.92, 0.975][bird % 3] * jitter
             const crow = state.crows.find((c) => c.id === bird)
             if (crow?.mode === 'rise') sounds.play('wings', 0.32 * level, rate, side)
-            if (crow) sounds.play(bird === 1 ? 'caw-rough' : 'caw', 0.54 * level, rate, side)
+            if (crow) sounds.play(bird % 3 === 1 ? 'caw-rough' : 'caw', 0.54 * level, rate, side)
             break
           }
           case 'crowDown':

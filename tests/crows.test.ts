@@ -1,8 +1,11 @@
 import { replica } from './replica.ts'
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { threat } from '../src/client/signs.ts'
+import { benchCrow } from '../src/game/crow-flight.ts'
 import {
   Flock,
+  benchRadius,
   crowDamage,
   crowDiveMs,
   crowPose,
@@ -13,7 +16,9 @@ import { bearing, dist } from '../src/game/geometry.ts'
 import { shotTargets } from '../src/game/damage.ts'
 import { free } from '../src/game/movement.ts'
 import { tune } from '../src/game/rules.ts'
-import { timber } from '../src/game/yard.ts'
+import { builtIn } from '../src/game/tuning.ts'
+import { newWorld } from '../src/game/world.ts'
+import { bench, timber } from '../src/game/yard.ts'
 import { Trial } from './simulation.ts'
 
 function ridge() {
@@ -30,6 +35,153 @@ function waitFor(t: Trial, done: () => boolean, seconds = 6) {
 }
 
 const dive = (t: Trial) => t.s.crows.find((c) => c.mode === 'dive')
+const visitors = (t: Trial) => t.s.crows.filter(benchCrow)
+const incoming = (t: Trial) => visitors(t).find((c) => c.mark && c.hitAt! > t.s.now)
+
+function lateShift(day = 5) {
+  // Seed 15 rolls both encounters on day four. Seed 10 rolls the
+  // Workbench on Christmas Eve, when Timber Run is always quiet.
+  const t = new Trial(2, day === 4 ? 15 : 10)
+  while (t.s.day < day) t.next()
+  assert.equal(t.s.benchRaid, 'pending')
+  return t
+}
+
+test('the Workbench has a separate one-in-four chance on late mornings, including Christmas Eve', () => {
+  for (const days of [5, 12] as const) {
+    const s = newWorld(0, 'easy', days)
+    const first = days === 5 ? 4 : 9
+    const visits = Array<number>(days + 1).fill(0)
+    for (let seed = 0; seed < 4096; seed++) {
+      const flock = new Flock(seed)
+      for (let d = 1; d <= days; d++) {
+        flock.dawn(d, s)
+        if (s.benchRaid === 'pending') visits[d]++
+      }
+    }
+    for (let d = 1; d <= days; d++) {
+      if (d < first) assert.equal(visits[d], 0)
+      else assert(Math.abs(visits[d] - 1024) < 120, visits.join(', '))
+    }
+    const id = `easy-${days}` as const
+    for (const chance of [0, 100]) {
+      const rules = { ...builtIn[id], crowChance: 0, benchCrowChance: chance }
+      s.tuning = { active: { [id]: rules }, proposed: {} }
+      const f = new Flock(301)
+      for (let d = 1; d <= days; d++) {
+        assert.deepEqual(f.dawn(d, s), [])
+        assert.equal(s.benchRaid === 'pending', d >= first && chance === 100)
+      }
+    }
+  }
+})
+
+test('both flocks hunt independently until the last standing elf leaves the Workbench', () => {
+  const t = lateShift(4)
+  const { s, a, b } = t
+  const view = replica(t.game)
+  t.by('a', bench, 0, 3)
+  t.step(2 * tune.hz)
+  assert.equal(view.sync().benchRaid, 'pending')
+  assert.equal(visitors(t).length, 0)
+  t.by('a', bench)
+  t.by('b', timber, 1, 0)
+  t.step()
+  assert(!threat(s, a))
+  assert.equal(threat(s, b), 'Angry crows')
+  assert.equal(s.crows.length, 6)
+  assert.equal(view.sync().benchRaid, 'spent')
+  waitFor(t, () => !!incoming(t))
+  assert.equal(incoming(t)?.targetId, a.id)
+  assert(!threat(s, a))
+  assert.deepEqual(view.sync().crows, s.crows)
+  assert.deepEqual(view.join().crows, s.crows)
+  waitFor(t, () => a.hp === 70 && b.hp === 70)
+  t.by('a', bench, 0, benchRadius + 0.1)
+  t.step()
+  assert(visitors(t).every((c) => c.mode === 'return'))
+  // Even an immediate return by the crew cannot start a second raid.
+  t.by('a', bench)
+  waitFor(t, () => !visitors(t).length)
+  t.step(4 * tune.hz)
+  assert.equal(a.hp, 70)
+  assert.equal(s.crows.length, 3)
+  assert.deepEqual(view.sync().crows, s.crows)
+  assert.equal(view.join().benchRaid, 'spent')
+  t.next()
+  t.by('a', bench)
+  t.step(6 * tune.hz)
+  assert.equal(s.benchRaid, 'spent')
+  assert.deepEqual(s.crows, [])
+})
+
+test('the Workbench flock downs both workers, then leaves the area safe for a rescuer', () => {
+  const t = new Trial(3, 10)
+  while (t.s.day < 5) t.next()
+  const { s, a, b } = t
+  t.by('a', bench)
+  t.by('b', bench, 0, -1.65)
+  a.hp = 15
+  b.hp = 30
+  a.hitAt = b.hitAt = s.now
+  waitFor(t, () => !a.hp)
+  assert.equal(b.hp, 30)
+  waitFor(t, () => !b.hp)
+  waitFor(t, () => !s.crows.length)
+  assert.equal(s.phase, 'working')
+  t.by('c', a, 0, 0.75)
+  t.holdE('c')
+  assert(a.hp > 0)
+  t.step(6 * tune.hz)
+  assert.deepEqual(s.crows, [])
+})
+
+test('evading a Workbench pass leaves the next bird free to attack until the flock is killed', () => {
+  const t = lateShift()
+  const { s, a } = t
+  t.by('a', bench)
+  a.hand = { kind: 'axe', id: ++s.serial }
+  for (const action of ['guard', 'dodge'] as const) {
+    waitFor(t, () => !!incoming(t))
+    const c = incoming(t)!
+    t.ok('a', action, {}, Math.PI, c.hitAt! - s.now - 120)
+    t.game.step(c.hitAt! + 1)
+    assert.equal(s.flashes.at(-1)?.kind, action === 'guard' ? 'parry' : 'crowMiss')
+  }
+  a.hand = { kind: 'shotgun', id: ++s.serial }
+  const view = replica(t.game)
+  while (s.crows.length) {
+    waitFor(t, () => !!incoming(t))
+    const count = s.crows.length
+    t.ok('a', 'click', {}, bearing(a, crowPose(incoming(t)!, s.now, s)), 0)
+    assert(s.crows.length < count)
+    assert.deepEqual(view.sync().crows, s.crows)
+  }
+  assert.deepEqual(view.join().crows, [])
+  t.step(6 * tune.hz)
+  assert.equal(a.hp, 100)
+  assert.equal(s.corpses.length, 3)
+  assert.deepEqual(s.crows, [])
+  const body = s.corpses[0]
+  t.by('b', body, 0, 0.5)
+  t.ok('b', 'e')
+  assert.equal(t.b.hand?.kind, 'crowBody')
+})
+
+test('an unused roll can recur, and the bell waits for a hunting flock to leave the square', () => {
+  const t = lateShift(4)
+  t.next()
+  assert.equal(t.s.benchRaid, 'pending')
+  t.advance(t.s.deadline - t.s.now - 1700)
+  t.s.enemies = []
+  t.by('a', bench)
+  waitFor(t, () => t.s.phase === 'clearing')
+  waitFor(t, () => t.a.hp === 70)
+  assert.equal(t.s.phase, 'clearing')
+  t.by('a', bench, 0, 8)
+  waitFor(t, () => t.s.phase === 'tally')
+  assert.deepEqual(t.s.crows, [])
+})
 
 test('an arrow hits the first target in range and cannot pass through an elf or cover to a perch', () => {
   const t = ridge()

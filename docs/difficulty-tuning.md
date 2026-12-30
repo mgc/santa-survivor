@@ -33,10 +33,13 @@ The editing count shows who has the window open. Hover over it to see their pres
 | Setting | Effect |
 | --- | --- |
 | Orders, shift and dusk length | The next dawn uses the new values. Today's clock, issued orders and outstanding deliveries stay intact. Day 1 piles are set when a campaign starts. |
+| Day 4 onward · ± toys | The planner draws a whole number between the negative and positive limits, including zero. The default is ±1. Set it to zero for fixed targets. |
 | Toy recipes and mill timing | The next job to start uses the new numbers. A paid job keeps its ingredients and finish time. |
 | Upgrade costs | New Snowflake purchases use the percentage in Workshop. Each paid design rounds to the nearest point with a minimum of one. Free designs stay free. Undo refunds the price paid, even after a price change. |
 | Redwoods & stick crafting | The planner may count redwoods or four sticks per wood when preparing orders. Players can always use either route. |
 | Wildlife and wisps | New spawns use the updated settings. Current enemies stay in place. Speed and damage apply to ongoing combat. |
+| Gate raids | One roll at dusk covers every enabled gate. Medium defaults to 60% and Hard to 80%. Easy disables both gates. |
+| Workbench crows | The default chance is 25% at dawn starting on day 4 of Quick Game or day 9 of 12 Days. Once the flock arrives, changing the chance cannot trigger another attack that game. |
 | Santa | Health and retreat update together, preserving damage already dealt. The next reinforcement check uses the new cap and schedules the following check at the new interval. |
 
 Day one uses the scaled target as the total before the minimum increase. Solo takes half the pair target, rounded up, plus one. Keep at least two slots for solo and three for co-op. Co-op assigns one slot per elf to pine birds, up to four, and reserves at least one car and one train. The other slots split evenly between cars and trains. The yard supplies the ingredients for one car in solo or a car and a train in co-op, with one train’s worth of berries in either case. Changing the target alone does not enlarge the piles.

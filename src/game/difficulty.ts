@@ -26,9 +26,9 @@ export function enemyDamage(
 }
 
 export const gateRules = {
-  easy: { gateWaves: 0, crewPerWolf: 0 },
-  medium: { gateWaves: 1, crewPerWolf: 0 },
-  hard: { gateWaves: 2, crewPerWolf: 3 },
+  easy: { gateWaves: 0, crewPerWolf: 0, gateChance: 100 },
+  medium: { gateWaves: 1, crewPerWolf: 0, gateChance: 60 },
+  hard: { gateWaves: 2, crewPerWolf: 3, gateChance: 80 },
 } as const
 
 // A full workshop can surround a lone wolf. Scale attacks with the
@@ -36,8 +36,8 @@ export const gateRules = {
 export function gatePackSize(
   difficulty: Difficulty,
   crew: number,
-  rule: { gateWaves: number; crewPerWolf: number } = gateRules[difficulty],
+  rule: { gateWaves: number; crewPerWolf: number; gateChance: number } = gateRules[difficulty],
 ) {
-  if (!rule.gateWaves) return 0
+  if (!rule.gateWaves || !rule.gateChance) return 0
   return rule.crewPerWolf ? Math.max(1, Math.ceil(crew / rule.crewPerWolf)) : 1
 }

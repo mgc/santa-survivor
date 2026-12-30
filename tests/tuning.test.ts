@@ -421,6 +421,25 @@ const crew: Scenario = {
   pace: 'steady',
   timber: 'saw',
 }
+test('forecasts respect disabled variation, the single Workbench encounter and gate odds', () => {
+  const fixed = {
+    ...builtIn['hard-12'],
+    orderVariation: 0,
+    crowChance: 0,
+    benchCrowChance: 0,
+    gateChance: 0,
+  }
+  const varied = { ...fixed, orderVariation: 1, benchCrowChance: 100, gateChance: 100 }
+  const calm = forecast(crew, fixed, 628, false, [])
+  const busy = forecast(crew, varied, 628, false, [])
+  assert(calm.shifts.every((d) => !d.crows && !d.raiders))
+  assert(busy.shifts.every((d) => d.raiders === 4 && d.crows === (d.day === 9 ? 3 : 0)))
+  assert.deepEqual(
+    busy.shifts.map((d, i) => d.target - calm.shifts[i].target),
+    [0, 0, 0, 0, 1, 0, 1, 1, 1, -1, -1, -1],
+  )
+})
+
 // Isolate resource exhaustion and locked lines from the opening and final rushes.
 const relaxed = {
   ...builtIn['hard-12'],
@@ -469,7 +488,9 @@ test('isolated forecasts spend finite timber and can compare redwoods with four-
       assert.equal(d.toys.console, Number(d.day >= 9))
       assert.equal(d.outstanding, Math.max(0, d.day - 5) + Math.max(0, d.day - 8))
     }
-    assert(f.shifts.every((d) => d.raiders === 4))
+    assert(f.shifts.some((d) => d.raiders === 4))
+    assert(f.shifts.some((d) => d.raiders === 0))
+    assert(f.shifts.every((d) => d.raiders === 0 || d.raiders === 4))
   }
 })
 

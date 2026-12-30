@@ -2,6 +2,7 @@ import * as T from 'three'
 import { cutHeight, timberPose } from './game/timber.ts'
 import { indoors } from './game/interior.ts'
 import {
+  benchCrow,
   crowHome,
   crowPosition,
   crowPose,
@@ -138,7 +139,7 @@ function bird(scene: T.Scene, m: Models, paint: T.Material) {
       const flying =
         c.mode === 'rise'
           ? smooth(elapsed, 0, 148)
-          : c.mode === 'return'
+          : c.mode === 'return' && !benchCrow(c)
             ? smooth(c.end - now, 0, 307)
             : p.airborne
               ? 1
@@ -256,6 +257,11 @@ export function crows(scene: T.Scene, m: Models) {
   const axis = new T.Vector3(),
     rotation = new T.Quaternion()
   const flock = crowRoosts.map(() => bird(scene, m, paint))
+  // The Workbench flock only needs models if it comes into view.
+  function model(id: number) {
+    while (id >= flock.length) flock.push(bird(scene, m, paint))
+    return flock[id]
+  }
   const mist = downdraft(scene)
   return (s: World, now: number, me: Vec, cinema = false, parent: T.Object3D = scene) => {
     if (!indoors(me)) for (const update of perches) update(s, now)
@@ -264,14 +270,15 @@ export function crows(scene: T.Scene, m: Models) {
     if (cinema) return flock
     for (const body of s.corpses)
       if (body.kind === 'crow' && dist(me, body) < 62) {
-        const b = flock[body.id]
+        const b = model(body.id)
         if (b.root.parent !== parent) parent.add(b.root)
         b.pose(s, body.flight, now, body)
       }
     for (const c of s.crows) {
       if (dist(me, crowPosition(c, now)) > 62) continue
-      if (flock[c.id].root.parent !== parent) parent.add(flock[c.id].root)
-      flock[c.id].pose(s, c, now)
+      const b = model(c.id)
+      if (b.root.parent !== parent) parent.add(b.root)
+      b.pose(s, c, now)
       if (c.mode === 'dive') mist(s, c, now)
     }
     return flock

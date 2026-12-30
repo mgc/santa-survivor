@@ -207,7 +207,8 @@ test('Santa sometimes asks for a feasible set of radios late in either calendar'
       s.day = days
       s.stock.ore = 2
       s.stock.wisp = 2
-      const draw = (roll: number) => offer(s, () => roll, crew)
+      // Compare recipes at the same target size.
+      const draw = (roll: number) => offer(s, () => roll, crew, 0)
       assert.equal(demand(draw(0.5))[kind], 0)
       s.owned.push('electronic')
       const first = days === 5 ? 4 : 7

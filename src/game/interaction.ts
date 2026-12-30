@@ -20,7 +20,7 @@ import { canChop, chopTimber } from './felling.ts'
 import { squareThreats } from './combat.ts'
 import { canButcher, carcassTarget } from './carcasses.ts'
 import { settleWearable } from './wearables.ts'
-import { crowRoosts } from './crow-flight.ts'
+import { crowSlots } from './crow-flight.ts'
 import { pullOut } from './ice-rescue.ts'
 import { freezing, occupiedHole } from './ice.ts'
 import { isRedwood, timberTarget, timberById } from './timber.ts'
@@ -945,9 +945,8 @@ export function use(
     case 'crow': {
       const bird = q.crow!
       if (!preparePickup(s, p)) return full
-      // One serial per roost per day, even if two peers pick it up at once.
-      // Generated gear uses positive serials. Roost IDs start at zero.
-      p.hand = { kind: 'crowBody', id: -(s.day * crowRoosts.length + bird.id + 1) }
+      // One negative serial per bird per day, even if two peers pick it up at once.
+      p.hand = { kind: 'crowBody', id: -(s.day * crowSlots + bird.id + 1) }
       s.corpses.splice(s.corpses.indexOf(bird), 1)
       p.useCue = 'handle'
       break

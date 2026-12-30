@@ -283,8 +283,14 @@ function tomorrow(s: World, crew: number) {
   const day = s.day + 1
   const mechanical = known(s, 'mechanical')
   const electronic = known(s, 'electronic')
-  const goal = (robots: boolean, consoles: boolean) =>
-    orderGoal(day, crew, robots, consoles, s.difficulty, s.days, rulesFor(s))
+  const rules = rulesFor(s)
+  const goal = (robots: boolean, consoles: boolean, change = 0) =>
+    orderGoal(day, crew, robots, consoles, s.difficulty, s.days, rules, change)
+  const range = (robots: boolean, consoles: boolean) => {
+    const low = goal(robots, consoles, -rules.orderVariation)
+    const high = goal(robots, consoles, rules.orderVariation)
+    return low === high ? String(low) : low + '–' + high
+  }
   const base = goal(false, false)
   const target = goal(mechanical, electronic)
   const remaining = s.orders.reduce((n, o) => n + o.qty - o.done, 0)
@@ -293,10 +299,11 @@ function tomorrow(s: World, crew: number) {
     '<h3>' +
     (day === s.days ? 'Christmas Eve' : 'Tomorrow’s order') +
     '</h3>' +
-    '<div id="tomorrow">Up to ' +
-    (target < base ? '<s aria-hidden="true">' + base + '</s> ' : '') +
+    '<div id="tomorrow">' +
+    (day > 3 && rules.orderVariation ? 'Target ' : 'Up to ') +
+    (target < base ? '<s aria-hidden="true">' + range(false, false) + '</s> ' : '') +
     '<strong>' +
-    target +
+    range(mechanical, electronic) +
     '</strong> new toys</div>' +
     (remaining ? '<small>Plus ' + count(remaining, 'unfinished toy') + '</small>' : '') +
     schedule

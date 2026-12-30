@@ -1,4 +1,7 @@
+import { splitMix } from '../random.ts'
 import {
+  benchCrow,
+  benchEntries,
   climbMs,
   crowDiveMs,
   crowHome,
@@ -13,9 +16,12 @@ import { flash, hurt } from './damage.ts'
 import { rulesFor } from './tuning.ts'
 import { enemyDamage } from './difficulty.ts'
 import { dist, type Vec } from './geometry.ts'
+import { stationAt } from './interaction.ts'
 import { clear, free } from './movement.ts'
 import { hearsRecorder, recorderLure, type Elf } from './player.ts'
-import { timber } from './terrain.ts'
+import { tune } from './rules.ts'
+import { deck, timber } from './terrain.ts'
+import { bench } from './yard.ts'
 import { online, type Crow, type World } from './world.ts'
 
 export { crowDiveMs, crowPose, crowRoosts } from './crow-flight.ts'
@@ -104,107 +110,23 @@ function peck(s: World, c: Crow, nearby: Elf[]) {
   }
 }
 
-export class Flock {
-  private seed: number
-  private wakeAt = 0
-  private lastSeen = 0
-  private nextDive = 0
+// Independent rotations let both flocks hunt at once. A bird that is
+// shot during its dive disappears from the rotation before the next tick.
+class Dives {
+  nextDive = 0
+  tracking = ''
   private lastPeck = 0
-  private tracking = ''
   private bird = 0
   private pass = 0
 
-  constructor(seed: number) {
-    this.seed = seed >>> 0
-  }
-
-  dawn(day: number, s?: World): Crow[] {
-    this.wakeAt = this.lastSeen = this.nextDive = this.lastPeck = this.bird = this.pass = 0
-    this.tracking = ''
-    if (day < 2 || day >= (s?.days ?? 5)) return []
-    // Independent SplitMix32 stream. Advance exactly once per eligible
-    // morning, even if no elf ever visits the ridge. No order or dusk rolls.
-    this.seed = (this.seed + 0x9e3779b9) >>> 0
-    let n = this.seed
-    n = Math.imul(n ^ (n >>> 16), 0x21f0aaad)
-    n = Math.imul(n ^ (n >>> 15), 0x735a2d97)
-    const roll = ((n ^ (n >>> 15)) >>> 0) / 0x100000000
-    // Keep existing flock days and leave the bottom 20% of rolls quiet.
-    return roll >= (100 - (s ? rulesFor(s).crowChance : 80)) / 100
-      ? crowRoosts.map((_, i) => home(i, s))
-      : []
-  }
-
-  update(s: World) {
-    if (
-      !s.crows.length ||
-      (s.phase !== 'clearing' && (s.phase !== 'working' || s.now >= s.deadline))
-    )
-      return
+  update(s: World, birds: Crow[], nearby: Elf[], speed: number) {
     const now = s.now
-    // Accelerate the entire flight path, including the orbit, while keeping
-    // the last committed 460 ms of each dive available for a dodge.
-    const speed = 1 + rulesFor(s).speedPercent / 100
-    const crew = online(s)
-    const player = recorderLure(crew, now)
-    // The flock takes off together as soon as one bird hears the instrument.
-    const musician =
-      player && s.crows.some((c) => hearsRecorder(crowPosition(c, now), player))
-        ? player
-        : undefined
-    const nearby = musician ? [musician] : crew.filter((p) => p.hp > 0 && !p.on && inRange(p))
-    const lead = s.crows[0]
-    // Adjust the orbit between passes. Crossing the threshold or changing
-    // musicians interrupts even a committed dive.
-    const moved = musician && lead.orbit && dist(musician, lead.orbit) > 3.5
-    const retarget = moved && now - lead.start > 850 && !s.crows.some((c) => c.mode === 'dive')
-    if (
-      lead.orbit?.player !== musician?.id ||
-      retarget ||
-      (musician && lead.orbit && indoors(musician) !== indoors(lead.orbit))
-    ) {
-      this.tracking = ''
-      this.wakeAt = now
-      s.crows = s.crows.map((c) => relocate(s, c, musician, speed))
-      this.nextDive = Math.max(...s.crows.map((c) => c.end))
-    }
-    if (s.crows.some((c) => c.transit)) {
-      if (s.crows.some((c) => c.end > now)) return
-      s.crows = s.crows.map(({ transit, ...c }) => c)
-    }
-    // A felled roost becomes a lower landing spot, including on later days.
-    if (
-      s.crows.some(
-        (c) => (c.mode === 'perch' || c.mode === 'return') && !c.stump && roostCut(s, c.id),
-      )
-    ) {
-      s.crows = s.crows.map((c) => (roostCut(s, c.id) ? { ...c, stump: true } : c))
-    }
-    if (!this.wakeAt && s.crows.every((c) => c.mode === 'perch')) {
-      if (!nearby.some((p) => s.crows.some((c) => dist(p, crowHome(c)) <= 10.2))) return
-      this.wakeAt = now
-      this.nextDive = now + 1990 / speed
-    }
-    if (nearby.length) this.lastSeen = now
-    // Copy only on leg changes, never for a wingbeat or a frame of motion.
     const replace = (c: Crow) => {
-      s.crows = s.crows.map((q) => (q.id === c.id ? c : q))
+      birds = birds.map((q) => (q.id === c.id ? c : q))
     }
-    for (const c of s.crows) {
+    for (const c of birds) {
       const { id, epoch, mode, hitAt } = c
-      if (mode === 'perch' && this.wakeAt && now >= this.wakeAt + takeoff[id] / speed) {
-        replace({
-          ...c,
-          mode: 'rise',
-          epoch: this.wakeAt + 1330 / speed,
-          ...(speed > 1 ? { speed } : {}),
-          start: now,
-          end: now + ascent[id] / speed,
-        })
-        flash(s, 'caw', crowHome(c), undefined, { crowId: id })
-      } else if (mode === 'return' && now >= c.end) {
-        replace(home(id, s))
-      } else if (mode === 'dive' || mode === 'rise') {
+      if (mode === 'dive' || mode === 'rise') {
         if (hitAt && now >= hitAt - commitMs && this.tracking) {
           const runner = nearby.find((p) => p.id === this.tracking)
           this.tracking = ''
@@ -229,28 +151,16 @@ export class Flock {
           })
       }
     }
-    if (s.crows.some((c) => c.mode !== 'circle')) return
-    if (!nearby.length) {
-      if (now - this.lastSeen < 600) return
-      this.wakeAt = 0
-      s.crows = s.crows.map((c) => ({
-        ...c,
-        mode: 'return',
-        ...(roostCut(s, c.id) ? { stump: true } : {}),
-        start: now,
-        end: now + (1780 + c.id * 165) / speed,
-      }))
-      return
-    }
-    if (now < this.nextDive) return
+    if (!nearby.length || birds.some((c) => c.mode !== 'circle')) return birds
+    if (now < this.nextDive) return birds
     // One pass at a time. Rotate the bird and intended target,
     // trying other angles when the nearest branches would obstruct a dive.
     this.nextDive = now + 380 / speed
     for (let i = 0; i < nearby.length; i++) {
       const target = nearby[(this.pass + i) % nearby.length]
-      for (let j = 0; j < s.crows.length; j++) {
-        const index = (this.bird + j) % s.crows.length
-        const c = s.crows[index]
+      for (let j = 0; j < birds.length; j++) {
+        const index = (this.bird + j) % birds.length
+        const c = birds[index]
         const hitAt = now + crowDiveMs / speed
         const leg: Crow = {
           ...c,
@@ -264,11 +174,182 @@ export class Flock {
         replace(leg)
         flash(s, 'caw', crowPosition(c, now), undefined, { crowId: c.id })
         this.tracking = target.id
-        this.bird = (index + 1) % s.crows.length
+        this.bird = (index + 1) % birds.length
         this.pass++
         this.nextDive = now + 2310 / speed
-        return
+        return birds
       }
     }
+    return birds
+  }
+}
+
+export const benchRadius = 6
+const inWorkshop = (p: Elf) => p.hp && !p.on && p.z >= deck.north && dist(p, bench) <= benchRadius
+
+export class Flock {
+  private ridgeRoll: () => number
+  private benchRoll: () => number
+  private wakeAt = 0
+  private lastSeen = 0
+  private ridge = new Dives()
+  private workshop = new Dives()
+
+  constructor(seed: number) {
+    this.ridgeRoll = splitMix(seed)
+    this.benchRoll = splitMix(seed ^ 0x85a308d3)
+  }
+
+  dawn(day: number, s?: World): Crow[] {
+    this.wakeAt = this.lastSeen = 0
+    this.ridge = new Dives()
+    this.workshop = new Dives()
+    if (s && s.benchRaid !== 'spent') {
+      const late = day >= (s.days === 5 ? 4 : 9) && day <= s.days
+      s.benchRaid =
+        !s.drill && late && this.benchRoll() < rulesFor(s).benchCrowChance / 100
+          ? 'pending'
+          : 'quiet'
+    }
+    if (day < 2 || day >= (s?.days ?? 5)) return []
+    // Keep existing flock days and leave the bottom 20% of rolls quiet.
+    return this.ridgeRoll() >= (100 - (s ? rulesFor(s).crowChance : 80)) / 100
+      ? crowRoosts.map((_, i) => home(i, s))
+      : []
+  }
+
+  update(s: World) {
+    if (
+      (!s.crows.length && s.benchRaid !== 'pending') ||
+      (s.phase !== 'clearing' && (s.phase !== 'working' || s.now >= s.deadline))
+    )
+      return
+    // Accelerate the entire flight path while keeping the last committed
+    // 460 ms of each dive available for a dodge.
+    const speed = 1 + rulesFor(s).speedPercent / 100
+    const crew = online(s)
+    // Keep the shared list stable between changes of leg. Shooting a bird
+    // removes a row but never changes the order of the surviving IDs.
+    const start = s.crows.findIndex(benchCrow)
+    const ridge = start < 0 ? s.crows : s.crows.slice(0, start)
+    const visitors = start < 0 ? [] : s.crows.slice(start)
+    const trees = ridge.length ? this.timberRun(s, ridge, crew, speed) : ridge
+    const bench = this.workbench(s, visitors, crew, speed)
+    if (trees !== ridge || bench !== visitors) s.crows = bench.length ? [...trees, ...bench] : trees
+  }
+
+  private workbench(s: World, birds: Crow[], crew: Elf[], speed: number): Crow[] {
+    const now = s.now
+    if (!birds.length) {
+      if (s.benchRaid !== 'pending' || s.phase !== 'working') return birds
+      if (!crew.some((p) => dist(p, bench) <= tune.reach.bench && stationAt(p, s) === 'bench'))
+        return birds
+      // Spend the encounter on arrival, not on a morning roll nobody saw.
+      s.benchRaid = 'spent'
+      return benchEntries.map((from, i) => ({
+        id: crowRoosts.length + i,
+        mode: 'circle',
+        speed,
+        start: now,
+        end: now + (1850 + 150 * i) / speed,
+        epoch: now,
+        orbit: { ...bench },
+        transit: { from: { ...from }, viaDoor: 0 },
+      }))
+    }
+    if (birds[0].mode === 'return') return now >= birds[0].end ? [] : birds
+    const nearby = crew.filter(inWorkshop)
+    if (!nearby.length)
+      return birds.map((c) => ({
+        id: c.id,
+        mode: 'return',
+        epoch: c.epoch,
+        speed,
+        start: now,
+        end: now + 2150 / speed,
+        orbit: { ...bench },
+        transit: { from: crowPosition(c, now, s), viaDoor: 0 },
+      }))
+    if (birds[0].transit) {
+      if (birds.some((c) => c.end > now)) return birds
+      birds = birds.map(({ transit, ...c }) => c)
+    }
+    return this.workshop.update(s, birds, nearby, speed)
+  }
+
+  private timberRun(s: World, birds: Crow[], crew: Elf[], speed: number) {
+    const now = s.now
+    const player = recorderLure(crew, now)
+    // The flock takes off together as soon as one bird hears the instrument.
+    const musician =
+      player && birds.some((c) => hearsRecorder(crowPosition(c, now), player))
+        ? player
+        : undefined
+    const nearby = musician ? [musician] : crew.filter((p) => p.hp > 0 && !p.on && inRange(p))
+    const lead = birds[0]
+    // Adjust the orbit between passes. Crossing the threshold or changing
+    // musicians interrupts even a committed dive.
+    const moved = musician && lead.orbit && dist(musician, lead.orbit) > 3.5
+    const retarget = moved && now - lead.start > 850 && !birds.some((c) => c.mode === 'dive')
+    if (
+      lead.orbit?.player !== musician?.id ||
+      retarget ||
+      (musician && lead.orbit && indoors(musician) !== indoors(lead.orbit))
+    ) {
+      this.ridge.tracking = ''
+      this.wakeAt = now
+      birds = birds.map((c) => relocate(s, c, musician, speed))
+      this.ridge.nextDive = Math.max(...birds.map((c) => c.end))
+    }
+    if (birds.some((c) => c.transit)) {
+      if (birds.some((c) => c.end > now)) return birds
+      birds = birds.map(({ transit, ...c }) => c)
+    }
+    // A felled roost becomes a lower landing spot, including on later days.
+    if (
+      birds.some(
+        (c) => (c.mode === 'perch' || c.mode === 'return') && !c.stump && roostCut(s, c.id),
+      )
+    ) {
+      birds = birds.map((c) => (roostCut(s, c.id) ? { ...c, stump: true } : c))
+    }
+    if (!this.wakeAt && birds.every((c) => c.mode === 'perch')) {
+      if (!nearby.some((p) => birds.some((c) => dist(p, crowHome(c)) <= 10.2))) return birds
+      this.wakeAt = now
+      this.ridge.nextDive = now + 1990 / speed
+    }
+    if (nearby.length) this.lastSeen = now
+    // Copy only on leg changes, never for a wingbeat or a frame of motion.
+    const replace = (c: Crow) => {
+      birds = birds.map((q) => (q.id === c.id ? c : q))
+    }
+    for (const c of birds) {
+      const { id, mode } = c
+      if (mode === 'perch' && this.wakeAt && now >= this.wakeAt + takeoff[id] / speed) {
+        replace({
+          ...c,
+          mode: 'rise',
+          epoch: this.wakeAt + 1330 / speed,
+          ...(speed > 1 ? { speed } : {}),
+          start: now,
+          end: now + ascent[id] / speed,
+        })
+        flash(s, 'caw', crowHome(c), undefined, { crowId: id })
+      } else if (mode === 'return' && now >= c.end) {
+        replace(home(id, s))
+      }
+    }
+    birds = this.ridge.update(s, birds, nearby, speed)
+    if (!nearby.length && now - this.lastSeen >= 600 && birds.every((c) => c.mode === 'circle')) {
+      this.wakeAt = 0
+      return birds.map((c): Crow => ({
+        ...c,
+        mode: 'return',
+        ...(roostCut(s, c.id) ? { stump: true } : {}),
+        start: now,
+        end: now + (1780 + c.id * 165) / speed,
+      }))
+    }
+    return birds
   }
 }

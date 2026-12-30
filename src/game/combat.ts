@@ -1,3 +1,4 @@
+import { splitMix } from '../random.ts'
 import { doorstep, entry, indoors } from './interior.ts'
 import { crowPosition } from './crow-flight.ts'
 import { defense } from './duel.ts'
@@ -133,8 +134,7 @@ export const fenWolves = [
 ] as const
 
 function attackGate(s: World, gate: 'east' | 'north') {
-  const size = gatePackSize(s.difficulty, crewSize(s), rulesFor(s))
-  for (let i = 0; i < size; i++) {
+  for (let i = 0; i < s.gateWolves; i++) {
     // File in from the trail, giving the crew a chance to parry each bite.
     const pos =
       gate === 'east' ? { x: east.x + 2 + 2 * i, z: east.z } : { x: lane.x, z: -17 - 2 * i }
@@ -144,7 +144,12 @@ function attackGate(s: World, gate: 'east' | 'north') {
   }
 }
 
-export function wildlife(s: World, roll: () => number) {
+// Keep gate raids independent of the trail animals and tomorrow's weather.
+export function gateRolls(seed: number) {
+  return splitMix(seed ^ 0x13198a2e)
+}
+
+export function wildlife(s: World, roll: () => number, gateRoll = roll) {
   const nearStones = roll() < 0.5
   spawnEnemy(s, 'wolf', fenWolves[nearStones ? 0 : 1], 3800)
   const rules = rulesFor(s)
@@ -159,9 +164,12 @@ export function wildlife(s: World, roll: () => number) {
   if (crewSize(s) >= 5) spawnEnemy(s, 'wolf', { x: 27, z: -60 })
   const { extraEnemies } = rules
   if (extraEnemies >= 1) spawnEnemy(s, 'wolf', { x: -12, z: -38 })
-  // Put the workshop in reach, even if nobody goes to the forest.
-  // Start outside the fence and stagger the approaches so elves can
-  // react to the dusk warning, set a trap or regroup between attacks.
+  // Save the pack size even on a quiet night. A coordinator change or
+  // killing the first wave must never reroll the second gate.
+  s.gateWolves =
+    rules.gateWaves && gateRoll() < rules.gateChance / 100
+      ? gatePackSize(s.difficulty, crewSize(s), rules)
+      : 0
   attackGate(s, 'east')
   if (extraEnemies >= 3) spawnEnemy(s, 'bear', { x: -36, z: -31 })
   if (s.day < 3) return
@@ -179,7 +187,7 @@ export function wildlife(s: World, roll: () => number) {
 
 // The second attack uses the shared clock so a host handoff cannot repeat it.
 export function northRaid(s: World) {
-  if (s.northWolfAt || rulesFor(s).gateWaves < 2) return
+  if (!s.gateWolves || s.northWolfAt || rulesFor(s).gateWaves < 2) return
   s.northWolfAt = s.now
   attackGate(s, 'north')
 }

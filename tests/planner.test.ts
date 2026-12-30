@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { target } from '../src/game/interaction.ts'
 import { Expedition, PreparedCrew } from './expedition.ts'
 import { Trial } from './simulation.ts'
+import { replica } from './replica.ts'
 import { haulTrial } from './hauls.ts'
 import { stressOrders, duskTest } from './forecast.ts'
 import { budget, goalSize, offer, orderGoal, stockYard } from '../src/game/planner.ts'
@@ -18,6 +19,28 @@ const unit = (kind: Product) => ({ day: 2, kind, qty: 1, done: 0 })
 function deplete(s: World) {
   for (const k of Object.keys(s.patches)) s.patches[k] = 0
 }
+
+test('day four can add or remove a present in either calendar without changing the opening', () => {
+  for (const days of [5, 12] as const) {
+    for (const [seed, change] of [[2, -1], [4, 0], [1, 1]]) {
+      const t = new Trial(2, seed, 'easy', days)
+      const { s } = t
+      const count = () => s.orders.filter((o) => o.day === s.day).reduce((n, o) => n + o.qty, 0)
+      const base = () => orderGoal(s.day, 2, false, false, 'easy', days)
+      const peer = replica(t.game)
+      for (let day = 1; day <= 3; day++) {
+        assert.equal(count(), base())
+        for (const o of s.orders) o.done = o.qty
+        t.next()
+      }
+      assert.equal(count(), base() + change)
+      assert.deepEqual(peer.sync().orders, s.orders)
+      t.game.join('late', s.now)
+      assert.deepEqual(peer.join().orders, s.orders)
+      assert.equal(count(), base() + change)
+    }
+  }
+})
 
 test('each missing toy family adds only basics from day three, including Christmas Eve', () => {
   const goals = [
@@ -49,7 +72,7 @@ test('each missing toy family adds only basics from day three, including Christm
           assert.equal(orderGoal(day, crew, mechanical, electronic), count)
           for (const roll of [0, 0.99]) {
             let draws = 0
-            const proposal = offer(s, () => (draws++, roll), crew)
+            const proposal = offer(s, () => (draws++, roll), crew, 0)
             assert(budget(s, proposal, crew).ok)
             const due = demand(proposal)
             const robots = mechanical && day >= 3 ? Math.floor(base * (roll ? 0.35 : 0.25)) : 0
@@ -240,7 +263,10 @@ test('both toy routes recover from a missed opening and reach Christmas Eve with
       }
       const result = e.day(['pickaxe', ...path, 'walk', 'swiftMill', 'bag', 'shoes'])
       if (day === 5) {
-        assert.equal(result.outstanding, path.includes('electronic') ? 3 : 4)
+        // Seed 301 asks for one extra toy on Christmas Eve. The two routes
+        // fill different amounts before the bell, leaving the same debt.
+        assert.equal(result.made, path.includes('electronic') ? 30 : 28)
+        assert.equal(result.outstanding, 4)
         assert.equal(e.s.phase, 'siege')
         break
       }

@@ -228,7 +228,7 @@ function wildlife(chart: Chart) {
     hint: `Day ${d.day} · ${kinds.map((k) => d[k] + ' ' + k).join(' · ')}`,
   }))
   return `<section class="t-plot">
-    <div class="t-plot-title"><h2>Threats by day</h2><span><b>${pack(scenario.crew, rules) * rules.gateWaves}</b> gate wolves / day</span></div>
+    <div class="t-plot-title"><h2>Threats by day</h2><span><b>${pack(scenario.crew, rules) * rules.gateWaves}</b> wolves per raid</span></div>
     ${legend(
       kinds.map(
         (k) =>
@@ -262,7 +262,7 @@ function wildlife(chart: Chart) {
        <p>One full bar is 100 HP. Speed is ${100 + rules.speedPercent}% of base.</p></section>
       <section class="t-plate"><h3>Gate raids<small>Wolves per gate</small></h3>
        ${[2, 4, 6, 8, 10].map((n) => `<div class="t-stock"><span>${n} elves</span>${meter(pack(n, rules), Math.max(pack(10, rules), pack(10, live)), pack(n, live))}<b>${pack(n, rules)}</b></div>`).join('')}
-       <p>${['Quiet at both gates.', 'East gate at dusk.', 'East gate at dusk, north gate halfway through.'][rules.gateWaves]}</p></section>
+       <p>${pack(scenario.crew, rules) ? rules.gateChance + '% chance at dusk. ' + (rules.gateWaves === 2 ? 'East first, north halfway through.' : 'East gate only.') : 'Quiet at both gates.'}</p></section>
     </div>`
 }
 

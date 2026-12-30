@@ -263,7 +263,7 @@ test('late bears are twice as likely, extra hunters and siege guards scale per m
         s.day = day
         s.dayCrew = 2
         let rolls = 0
-        wildlife(s, () => (++rolls, (n + 0.5) / 20))
+        wildlife(s, () => (++rolls, (n + 0.5) / 20), () => 0)
         if (s.enemies[1].kind === 'bear') bears++
         assert.equal(rolls, day < 3 ? 3 : 4)
         const baseline = day === 1 ? 2 : day === 2 ? 3 : 6
@@ -377,6 +377,55 @@ test('a fresh Hard coordinator cannot repeat the north gate attack', () => {
     next.s.enemies.map((e) => e.readyAt),
     t.s.enemies.map((e) => e.readyAt),
   )
+})
+
+test('quiet evenings skip both gates, including after a coordinator change', () => {
+  for (const difficulty of ['medium', 'hard'] as const) {
+    for (const days of [5, 12] as const) {
+      const t = new Trial(5, 17, difficulty, days)
+      const { s } = t
+      const pack = difficulty === 'hard' ? 2 : 1
+      t.advance(s.deadline - s.now - s.shiftDuskMs!)
+      assert.equal(s.gateWolves, pack)
+      assert.equal(s.enemies.filter((e) => e.raider).length, pack)
+      t.next()
+      assert.equal(s.gateWolves, 0)
+      const view = replica(t.game)
+      t.advance(s.deadline - s.now - s.shiftDuskMs!)
+      assert(s.dusk && s.enemies.length)
+      assert.equal(view.sync().gateWolves, 0)
+      const replacement = new Shift(17)
+      replacement.s = view.join()
+      for (const game of [t.game, replacement]) {
+        game.advance(s.deadline - 1)
+        assert.equal(game.s.northWolfAt, 0)
+        assert(!game.s.enemies.some((e) => e.raider))
+        assert(!game.s.flashes.some((f) => f.kind === 'wolfHowl'))
+      }
+    }
+  }
+})
+
+test('one roll gives gate raids a 60% chance on Medium and 80% on Hard', () => {
+  for (const [index, difficulty] of difficulties.entries()) {
+    let attacks = 0
+    for (let n = 0; n < 100; n++) {
+      const s = newWorld(0, difficulty)
+      s.day = 4
+      s.dayCrew = 4
+      let rolls = 0
+      wildlife(s, () => 0.25, () => (++rolls, n / 100))
+      assert.equal(rolls, Number(index > 0))
+      const pack = s.enemies.filter((e) => e.raider)
+      assert.equal(pack.length, s.gateWolves)
+      if (pack.length) {
+        attacks++
+        assert.equal(pack.length, index)
+      }
+      assert.equal(s.enemies.filter((e) => !e.raider).length, 6 + index)
+    }
+    assert.equal(attacks, [0, 60, 80][index])
+  }
 })
 
 test('each enemy gains speed and damage, including the shorter wolf bite', () => {

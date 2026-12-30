@@ -14,8 +14,7 @@ import { beltNumber, freeLookTarget, keyHint, keyName, layout } from './keys.ts'
 import { carriedRadio } from './radio.ts'
 import { recovery, melee, combatNear, guarding } from '../game/duel.ts'
 import { squareThreats } from '../game/combat.ts'
-import { recipeFor, rulesFor } from '../game/tuning.ts'
-import { gatePackSize } from '../game/difficulty.ts'
+import { recipeFor } from '../game/tuning.ts'
 import { flightTime } from '../game/drops.ts'
 import {
   carried,
@@ -1260,7 +1259,7 @@ export function dayView(
     else if (canMakeSnowAngel(p, s)) alert = keyHint('Downed · WASD to crawl · E for a snow angel')
     else alert = `Downed · Use ${keyName('WASD')} to crawl to a friend`
     if (!alert && s.dusk && s.phase === 'working') {
-      const count = gatePackSize(s.difficulty, s.dayCrew, rulesFor(s))
+      const count = s.gateWolves
       const pack = count > 1 ? count + ' wolves' : 'Wolf'
       if (s.deadline - s.now > duskDuration(s.days, s) - 6000)
         alert = count ? 'Dusk · ' + pack + ' at the east gate!' : 'Dusk · Wisps are out!'

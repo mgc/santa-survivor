@@ -102,8 +102,8 @@ The numbers in this guide use the built-in settings. During a campaign, open **W
 | Level | Day-one gifts for two, Quick / 12 Days | Goal increase after day one | Extra dusk hunters | Minions at siege start | Enemy speed | Enemy damage |
 | --- | ---: | --- | ---: | ---: | ---: | ---: |
 | Easy | 24 / 19 | Standard | 0 | 2 | Standard | Standard |
-| Medium | 26 / 21 | +25%, at least two more | 2 | 4 | +14% | +30% |
-| Hard | 27 / 22 | +50%, at least three more | 4–10 | 6 | +28% | +60% |
+| Medium | 26 / 21 | +25%, at least two more | 1 or 2 | 4 | +14% | +30% |
+| Hard | 27 / 22 | +50%, at least three more | 2 or 4–10 | 6 | +28% | +60% |
 
 On **Easy solo**, Quick Game opens with **7 cars and 6 trains**. In 12 Days you owe **6 cars and 5 trains**. A pair in Quick Game owes 11 of each and two pine birds. Co-op crews can lift a teammate to reach the pinecones. Solo faces half as many guards when Santa arrives.
 
@@ -113,7 +113,7 @@ Use the middle days to catch up and prepare for Christmas Eve. See [daily plans 
 
 Goal increases round up. The planner checks whether the crew can make the order with its remaining time and supplies. Hard also leaves less time for mistakes. A wolf can down a healthy elf with two bites on Hard.
 
-On Medium and Hard, listen for a howl at dusk and watch the east gate. Medium sends one wolf. **Hard** sends one wolf per three elves at dawn, rounded up, then an equally large pack through the north gate halfway through dusk. That leaves 30 seconds in Quick Game or 15 seconds in 12 Days. Four elves face two wolves at each gate, a second apart. Leave someone in the square to defend the tree while a courier brings back wisps.
+Each dusk has a **60% chance** of a gate raid on **Medium** and an **80% chance** on **Hard**. Listen for a howl at the east gate. Medium sends one wolf. On Hard, the pack has one wolf per three elves counted at dawn, rounded up. A second pack of the same size arrives through the north gate halfway through dusk. That leaves 30 seconds in Quick Game or 15 seconds in 12 Days. On quiet days both gates stay clear of raiders. Four elves face two wolves at each gate, a second apart. Leave someone in the square to defend the tree while a courier brings back wisps.
 
 ## The first parcel
 
@@ -138,6 +138,7 @@ On Medium and Hard, listen for a howl at dusk and watch the east gate. Medium se
 * The **Workbench** is open from the start. Bring two sticks and one stone to make an **axe**, or turn **four sticks into one wood**. The bench uses your bundle first, then nearby elves’ bundles, then chest stock. You need enough for the whole batch. If your hands are free after crafting, you take the first item. Any other items land beside the bench.
 * Save two logs and one berry for the **train**. For the **pine bird**, carry two sticks and a pinecone to the mill. Have a friend lift you with **Q** so you can pick the cone with **E**, or shoot one down. Day three calls for another pine bird.
 * Starting on day three, each locked toy family adds two basic deliveries in Quick Game or one in 12 Days. For a pair on Easy in Quick Game on day three, the starting targets are ten with neither design, eight with one, or six with both. Review the next target while voting. Old debts, available supplies and time can change the final list.
+* From day four, the target has equal chances of dropping by one present, staying the same or rising by one. Dream Upgrades shows the range. The planner still respects required toys and crew limits.
 * In **12 Days**, Santa requires at least **one robot every day from day 6** and **one console every day from day 9**. Buy Pickaxe and Mechanical toys by the end of night 5, then Electronic toys by the end of night 8. Orders arrive even if the designs are locked. Missed toys stay on the list until you deliver them.
 * On **12 Days Hard**, the oaks can run out. Save sticks from smaller trees to craft wood at the Workbench. Four sticks make one wood. Or buy the two-handled saw design, spend one wood and two stones at the bench, then carry the saw together to a redwood above Wisp Fen. Each of the three trees yields 64 wood.
 
@@ -218,7 +219,7 @@ After **Walk faster**, Quick Game lets you unlock **Snowshoes** for 3 points sol
 
 Snowshoes and skis keep you near the surface and add 30% of base speed on snow. Release **W** on skis to coast. Steer with the camera or **A/D** and press **S** to brake. A glide lasts a few metres on level snow and can reach 24 m/s downhill. On skis, **Space** gives you a slightly higher jump and keeps your forward speed. A **sled** builds up to 26 m/s on steep slopes and turns more easily in fresh snow.
 
-A hard crash on skis, a sled or a horse throws you off, drops the item in your hand and costs **35 HP**. Your skis pop off when you crash on them. Press **E** to put them back on, or leave them for a teammate. If you run into someone at top speed, they need a revive. Hold **E** beside them to help them up.
+A hard crash throws you off and drops the item in your hand. **Skis** cost 35 HP on every difficulty. Press **E** to put them back on. **Horse and sled crashes** cost 35 HP on Easy. On Medium and Hard, everyone aboard goes down, including the sled pusher and passengers in a towed sled. Strapped cargo stays aboard. A teammate hit at top speed also goes down. Hold **E** beside a fallen elf to revive them.
 
 Watch for two blue patches of ice in the yard, one in the southwest corner and one by the workshop. **Snowshoes** give you traction on ice. Without them, your elf slips and slides on their seat after about three steps. **Hold a movement key to get up** and take a few more steps. You keep your health and whatever you’re carrying. Aim a sled before you reach the ice, since it coasts a long way. Enemies can skid past you, too.
 
@@ -250,6 +251,8 @@ Follow red cloth home. Dusk begins with **1:00** left in Quick Game or **0:30** 
 
 On days 2–4 in Quick Game or days 2–11 in 12 Days, each morning has an **80% chance** of three crows roosting in the spruces above Timber Run. One arrow or shotgun hit kills a perched or flying crow for the rest of the day. With the bow, draw and aim near a bird. A green ring shows where the arrow should meet it. Release while the ring is green. The shotgun adjusts for height automatically. Listen for a caw and watch the wings fold. You can dodge, jump, turn sharply or guard. Each swoop can take **15 health** on Easy. There’s no mark on the snow. Head back down the trail to shake them off.
 
+A separate flock can attack the **Workbench once per game**. Each dawn from day four in Quick Game or day nine in 12 Days has a **25% chance** until the attack starts. Approaching the bench brings in three crows. Shoot them down or get everyone more than six metres from the bench. The birds also leave if every nearby elf goes down, so a teammate can come back to help.
+
 Teammate names stay visible across the valley, even when you hide the guide. Arrows at the edge of the screen point toward offscreen teammates to either side or ahead of you. Teammates behind you have no arrows. Beyond 8 metres, the labels also show the distance.
 
 **Ride a horse from day 3.** Find the chestnut horse grazing in the meadow at Holly Hollow. Carry a berry, face the horse and press **E**. Press **Name** to accept the suggested name, or click the text box to enter your own. Press **E** again to ride. Once tame, the horse keeps a horseshoe label and the same direction arrows as teammates, with no map pin.
@@ -258,7 +261,7 @@ The first rider steers with the mouse and **A/D**. Hold **W** to accelerate to 1
 
 **Hitch a sled.** Push it directly behind a tame horse with **G**. When the runners stop, press **E** at the handles or stand beside the gap with empty hands and press **E**. Mount from the side to steer. The sled follows on two ropes and still holds 16 items and two passengers. Use **E** at the cargo bed to load or unload. The horse waits while hitched. To unhitch, stop and press **E** on foot beside the ropes.
 
-**Brake before the ice.** The horse can slide sideways through turns and keep moving after you let go or dismount. Snowshoes only help on foot. At full gallop, a head-on collision makes the horse whinny and bounce back. Each rider falls, drops what they were holding and loses **35% of maximum health** (35 HP). Press **E** to recover the items. A rider with 35 HP or less needs a teammate to revive them. An unhitched horse grazes and wanders near the stopping point after a few seconds alone. Enemies can scare it away.
+**Brake before the ice.** The horse can slide sideways through turns and keep moving after you let go or dismount. Snowshoes only help on foot. At full gallop, a head-on collision makes the horse whinny and bounce back. Riders drop their items. They lose 35 HP on Easy and need rescuing on Medium or Hard. Press **E** to recover dropped items. An unhitched horse grazes and wanders near the stopping point after a few seconds alone. Enemies can scare it away.
 
 The camera rises when you carry a defense, sled kit or barrel. Turn to aim the preview, then press **E** to place it. A blocked placement keeps the item. There are two barrels in the yard and two at Split Crown. Approach an unlit one on foot and use **E** to move it. **X** drops it at your feet. When a fuse lights, get outside the ring or behind cover. The blast knocks down even a full-health elf.
 

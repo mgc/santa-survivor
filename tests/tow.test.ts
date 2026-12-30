@@ -226,6 +226,37 @@ test('two sled passengers and their load follow the horse through a curve withou
   assert.equal(t.b.hand?.kind, 'bundle')
 })
 
+test('a full gallop crash also downs the hitched sled passengers above Easy', () => {
+  for (const difficulty of ['easy', 'medium', 'hard'] as const) {
+    const { t, s, h, v, hitch, mount } = rig()
+    s.difficulty = difficulty
+    const load = { kind: 'axe' as const, id: ++s.serial }
+    v.cargo.push(load)
+    hitch()
+    mount()
+    t.by('b', h.motion, 0, -1.5)
+    t.ok('b', 'e')
+    for (const id of ['c', 'd']) {
+      t.by(id, v, 0, 1.28)
+      t.ok(id, 'ride')
+    }
+    for (let i = 0; i < 150 && h.riders.length; i++) drive(t, 1)
+    assert.deepEqual(h.riders, [])
+    assert(v.hitched)
+    assert.deepEqual(v.cargo, [load])
+    if (difficulty === 'easy') {
+      assert.equal(h.motion.mode, 'bounce')
+      assert.deepEqual(v.riders, ['c', 'd'])
+      assert.deepEqual(t.ids.map((id) => s.players[id].hp), [65, 65, 100, 100])
+    } else {
+      assert.equal(v.crashAt, s.now)
+      assert.deepEqual(v.riders, [])
+      assert(t.ids.every((id) => !s.players[id].hp))
+      assert.equal(s.phase, 'defeat')
+    }
+  }
+})
+
 test('the wider runners can ram a crafted barrel that the horse just cleared', () => {
   const { t, s, v, hitch, mount } = rig()
   s.owned.push('cane', 'pickaxe', 'barrel')
