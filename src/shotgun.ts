@@ -7,7 +7,7 @@ import { plumeLayer } from './plume.ts'
 // even if a remote player's packet took longer than the pellet flight.
 function volley(s: World, f: Flash, shot: Spread, now: number) {
   const origin = new T.Vector3().copy(shot.muzzle)
-  const paths = pellets(s, f.from, shot, f.id).map(({ to, stopped, speed }) => {
+  const paths = pellets(s, f.from, shot, f.id, f.at).map(({ to, stopped, speed }) => {
     const direction = new T.Vector3().copy(to).sub(origin)
     const length = direction.length()
     return { direction: direction.normalize(), length, to, speed, stopped }

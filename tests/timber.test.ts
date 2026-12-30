@@ -4,17 +4,21 @@ import test from 'node:test'
 import * as T from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
+import { grovePivot } from '../src/tree-wind.ts'
 import { target, toolSite } from '../src/game/interaction.ts'
 import {
   alongBole,
+  boleRadius,
   fell,
+  ringsPerStick,
   timberSites,
   trunkSize,
   logLength,
   timberLead,
 } from '../src/game/timber.ts'
 import { forward } from '../src/game/geometry.ts'
-import { coneSpruce, forest, patches, smallTrees, stands } from '../src/game/yard.ts'
+import { birchTrees, coneSpruce, forest, patches, smallTrees, stands } from '../src/game/yard.ts'
+import { snowDepth } from '../src/game/snowpack.ts'
 import { elevation } from '../src/game/terrain.ts'
 import { tune } from '../src/game/rules.ts'
 import { sceneryTravel, solidFirst, spruceNear } from '../src/scenery-lod.ts'
@@ -68,6 +72,12 @@ test('every icicle meets the shipped branch or rock and vanishes as its stock is
       root.y -= 0.1
       const surface = up.intersectObject(support)[0]
       assert(surface && surface.distance < 0.1, site.id)
+      if (site.trunk) {
+        const { a, b, c } = surface.face!
+        const points = support.geometry.getAttribute('position')
+        for (const vertex of [a, b, c])
+          assert(points.getY(vertex) <= grovePivot, site.id + ' attached to a moving fork')
+      }
       assert(new T.Box3().setFromObject(shard).min.y < surface.point.y - 0.15)
     }
     const p = t.by('a', site, 1.7, 0)
@@ -77,6 +87,43 @@ test('every icicle meets the shipped branch or rock and vanishes as its stock is
     t.s.patches[site.id] = 0
     render(t.s, p, t.s.now)
     assert(!batch.visible)
+  }
+})
+
+test('both split birch stems rest partly in a drift as their logs shorten', async () => {
+  const { forestModels } = await import('../src/timber-view.ts')
+  const site = birchTrees[3]
+  const notch = { notch: 1.42, at: 0 }
+  const fall = fell(site, notch, 4, 1000)
+  const pose = { ...fall.rest }
+  const view = forestModels(models)(site)
+  const stems = view.group.getObjectsByProperty('name', 'TimberBole')
+  assert.equal(stems.length, 2)
+  function sample(cover: number, left: number) {
+    models.powder.value = cover
+    view.update({ ...notch, fall }, left, fall.end, 8)
+    view.group.updateMatrixWorld(true)
+    const mid = logLength(left * ringsPerStick) / 2
+    return stems.map((stem) => {
+      const { x, y, z } = new T.Vector3(0, mid, 0).applyMatrix4(stem.matrixWorld)
+      if (cover) {
+        const surface = elevation(x, z) + snowDepth(x, z, cover)
+        assert(Math.abs(y - surface) < boleRadius(mid) * stem.scale.x)
+      }
+      return [x, y, z]
+    })
+  }
+  try {
+    const clear = sample(0, 3)
+    for (const left of [3, 2, 1]) {
+      const positions = sample(0.9, left)
+      assert.deepEqual(sample(0.9, left), positions)
+    }
+    assert.deepEqual(sample(0, 3), clear)
+    assert.deepEqual(fall.rest, pose)
+  } finally {
+    models.powder.value = 0
+    view.remove()
   }
 })
 
@@ -254,9 +301,21 @@ test('spruce batches overlap, keep the horizon resident and drop every copy on h
   assert(!near.visible && !mid.visible && !shadows.visible)
   assert(has(cards, tree) && cards.count < allCards)
   assert.notStrictEqual(cards.material, regular)
+  const anchors = batch('ConeSpruce')
+  assert.strictEqual(anchors.geometry, near.geometry)
+  for (const p of patches) {
+    if (p.item !== 'cone' || !p.trunk) continue
+    const { x, z } = p.trunk
+    camera.position.set(x, elevation(x, z) + 4, z + 9)
+    update(camera, t.s)
+    assert(anchors.visible && has(anchors, p.trunk), p.id)
+    assert(!has(cards, p.trunk))
+  }
+  move(18)
   models.low = false
   update.setLow(false)
   update(camera, t.s)
+  assert(!anchors.visible)
   assert(has(near, tree) && near.visible)
   assert.strictEqual(cards.material, regular)
   assert.equal(cards.count, allCards)
@@ -473,8 +532,9 @@ test('spruces draw solid faces first and preserve every triangle and the origina
   }
 })
 
-test('gusts move only the exposed tips within the padded culling bounds', async () => {
+test('the trunk, boughs and their shadows carry matching wind weights and culling margins', async () => {
   const { needleBounds } = await import('../src/scenery-lod.ts')
+  const { windPadding } = await import('../src/tree-wind.ts')
   for (const name of ['BlueSpruce', 'FlagFir', 'MarkedPine', 'ConeBough', 'ArchSprays', 'Yule']) {
     const g = models.geometry(name)
     const uv = g.getAttribute('uv'),
@@ -491,19 +551,47 @@ test('gusts move only the exposed tips within the padded culling bounds', async 
       assert.equal(part(faces.getX(i + 2)), type, name + ' spans needle tiles')
     }
     assert.equal(types.size, 3, name + ' needs solid wood and both sprays')
+    if (name !== 'Yule') {
+      const signatures = (geometry: T.BufferGeometry) => {
+        const wind = geometry.getAttribute('_wind')
+        const source = geometry.getAttribute('position')
+        assert(wind.normalized && wind.array instanceof Uint8Array && wind.itemSize === 4)
+        assert.equal(wind.count, source.count)
+        const limbs = new Set<string>()
+        let fixed = 0,
+          flexible = 0,
+          swaying = 0
+        for (let i = 0; i < wind.count; i++) {
+          const flex = wind.getZ(i)
+          const trunk = wind.getW(i)
+          if (trunk > 0.9) swaying++
+          if (trunk + flex === 0) fixed++
+          if (flex > 0.38) flexible++
+          if (!flex) continue
+          const x = 2 * wind.getX(i) - 1,
+            z = 2 * wind.getY(i) - 1
+          assert(Math.abs(Math.hypot(x, z) - 1) < 0.006, name + ' axis')
+          limbs.add([x, z, trunk].join(','))
+        }
+        assert(flexible > 1 && limbs.size > 4, name + ' lacks moving limbs')
+        if (name === 'ArchSprays' || name === 'ConeBough') assert.equal(swaying, 0)
+        else assert(fixed && swaying, name + ' needs a rooted trunk and a moving crown')
+        return limbs
+      }
+      assert.deepEqual(signatures(g), signatures(models.geometry(name + 'Shadow')))
+    }
     let tips = 0,
       bases = 0
     const p = new T.Vector3()
     for (let i = 0; i < uv.count; i++) {
+      p.fromBufferAttribute(xyz, i)
+      assert(p.distanceTo(bounds.center) + windPadding <= bounds.radius + 1e-6)
       if (!uv.getX(i)) continue
       if (uv.getY(i) < 0.5) {
         bases++
         continue
       }
       tips++
-      p.fromBufferAttribute(xyz, i)
-      const gust = 0.041 * 1.29 * Math.hypot(0.61, 0.78, 0.16)
-      assert(p.distanceTo(bounds.center) + gust <= bounds.radius)
     }
     assert(tips > 0 && bases > 0 && tips + bases < xyz.count)
     assert.equal(needleBounds(g).radius, once)

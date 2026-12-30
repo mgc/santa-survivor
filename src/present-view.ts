@@ -15,6 +15,7 @@ import {
 } from './game/cannon-body.ts'
 import { presentTarget } from './game/big-present.ts'
 import { clamp, diff } from './game/geometry.ts'
+import { snowCover, snowDepth } from './game/snowpack.ts'
 import { snowHeight } from './snow.ts'
 import { glow, type Models } from './models.ts'
 import type { Handhold } from './cannon-view.ts'
@@ -194,6 +195,7 @@ export function presentView(scene: T.Scene, models: Models) {
         yaw: number,
       ) => void,
     ) {
+      const cover = snowCover(s, now)
       grips.clear()
       for (const b of boxes.values()) b.root.visible = false
       const target = !me.hand && presentTarget(s, me)
@@ -201,7 +203,7 @@ export function presentView(scene: T.Scene, models: Models) {
         const b = view(box.id)
         const { root, lid, handles } = b
         const m = box.motion,
-          bed = bedding(m)
+          bed = bedding(m, cover)
         const lift = liftAmount(box, now) / liftHeight
         const first = Object.values(box.grips)[0]
         const tilt = first && box.liftedAt === null ? ropeSide(first.slot) * lift * 0.29 : 0
@@ -254,7 +256,7 @@ export function presentView(scene: T.Scene, models: Models) {
         const fresh = !boxes.has(id)
         const b = view(id)
         const slot = outerRing[i % outerRing.length]
-        const y = slot.y + 1.51 * Math.floor(i / outerRing.length)
+        const y = slot.y + snowDepth(slot.x, slot.z, cover) + 1.51 * Math.floor(i / outerRing.length)
         const { root, lid } = b
         const p = root.position
         // Slide the carried box into its space as it drops from the elves' hands.

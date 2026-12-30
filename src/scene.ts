@@ -30,6 +30,7 @@ import { dist } from './game/geometry.ts'
 import { angelLinger, snowAngel } from './game/snow-angel.ts'
 import type { Elf } from './game/player.ts'
 import { elevation } from './game/terrain.ts'
+import { elfSupport, snowCover, snowDepth } from './game/snowpack.ts'
 import { Models } from './models.ts'
 import { createEnvironment } from './environment.ts'
 import { effects } from './effects.ts'
@@ -37,6 +38,7 @@ import { tracks } from './tracks.ts'
 import { goods, marker } from './goods.ts'
 import { crewLimbs, elf } from './elf.ts'
 import { compilePass, drawPixel, prepareDraws } from './scene-draw.ts'
+import { finishWarmup } from './canvas.ts'
 import { cabin } from './cabin.ts'
 import { holiday } from './holiday.ts'
 import { finales } from './endings.ts'
@@ -60,7 +62,7 @@ export async function build(
   const fx = effects(scene)
   const arrivals = arrivalMagic(scene)
   let lobbySlaps = new LobbySlaps()
-  const trail = tracks(renderer, scene, fx.step)
+  const trail = tracks(renderer, scene, fx.step, m.powder)
   const environment = createEnvironment(scene, m, renderer, trail.texture)
   m.flush(scene)
   m.view.filterCasters(scene)
@@ -70,7 +72,7 @@ export async function build(
   const outlines = avatars.map((a) => visibility(m, a))
   const pose = crewLimbs(scene, m, avatars)
   const props = goods(scene, m, camera.position),
-    ring = marker(scene)
+    ring = marker(scene, environment.maps.layer.beacon.value, m.powder)
   const hand = new T.Vector3()
   const patrol = guardRanks(scene, m)
   const enemies = visitor(scene, m, hand, patrol)
@@ -129,20 +131,19 @@ export async function build(
     if (low) low.render(world, eye)
     else renderer.render(world, eye)
   }
-  // The tile attributes and materials are ready. Submit their programs before
-  // computing the snow heights so the driver and the CPU can work in parallel.
-  const programs = startLow
-    ? []
-    : [
-        renderer.compileAsync(scene, camera),
-        renderer.compileAsync(loft.scene, loft.camera),
-        renderer.compileAsync(loft.kitchenScene, loft.camera),
-        compilePass(renderer, m.sun.shadow.map as T.WebGLRenderTarget, casters, camera, scene),
-        m.shadows.compile(renderer),
-        m.mirror.compile(renderer),
-      ]
-  renderer.getContext().flush()
-  await Promise.all([...programs, environment.shapeSnow(progress)])
+  // Submit the programs together. With several views sharing ANGLE,
+  // compileAsync's per-material status queries can stall for over a minute.
+  // Poll one bounded fence while the CPU builds the terrain. The hidden
+  // draw in prepare() still resolves any unfinished pipeline on first use.
+  if (!startLow) {
+    renderer.compile(scene, camera)
+    renderer.compile(loft.scene, loft.camera)
+    renderer.compile(loft.kitchenScene, loft.camera)
+    compilePass(renderer, m.sun.shadow.map as T.WebGLRenderTarget, casters, camera, scene)
+    m.shadows.compile(renderer)
+    m.mirror.compile(renderer)
+  }
+  await Promise.all([startLow ? undefined : finishWarmup(renderer), environment.shapeSnow(progress)])
   return {
     avatars,
     portraits,
@@ -150,31 +151,44 @@ export async function build(
     setLow,
     render,
     // Some drivers defer pipeline setup until the first actual draw, even
-    // after compileAsync. Pay that cost during loading on one hidden pixel.
+    // after linking. Pay that cost during loading on one hidden pixel.
     prepare(camera: T.Camera) {
       // Creating the multisample target can wait on pending WebGL commands.
       // Allocate it only after the main scene has finished compiling.
       void portraits.prepare()
       environment.prepare()
-      if (low) {
-        low.prepare()
-        trail.reset()
-        return
-      }
       trail.prepare()
-      powderFX.prepare(camera)
-      assaultFX.prepare(camera)
-      const sample = avatars[0].root
+      const { root: sample, ribbon } = avatars[0]
       const visible = sample.visible
+      const sweeping = ribbon.visible
+      let coat: T.Mesh | undefined
       try {
-        // compileAsync links hidden materials too, but the first stencil draw
-        // can still stall when Santa closes in. One elf covers every seat.
-        sample.visible = true
+        // Low skips the full compile. Draw one elf with the blade trail
+        // to keep the first block and the first stride free of shader links.
+        sample.visible = ribbon.visible = true
+        if (low) {
+          low.prepare()
+          return
+        }
+        // The pooled wolf is hidden, so linking alone leaves the first
+        // upload and pipeline creation until a pack gets close. Borrow
+        // the shared buffers for this pixel without posing the live rig.
+        const fur = scene.getObjectByName('WolfFur')
+        if (fur instanceof T.Mesh) {
+          coat = new T.Mesh(fur.geometry, fur.material)
+          coat.frustumCulled = false
+          coat.receiveShadow = true
+          scene.add(coat)
+        }
+        powderFX.prepare(camera)
+        assaultFX.prepare(camera)
         outlines[0](true)
         drawPixel(renderer, scene, camera)
       } finally {
+        coat?.removeFromParent()
         outlines[0](false)
         sample.visible = visible
+        ribbon.visible = sweeping
         powderFX.reset()
         assaultFX.reset()
         trail.reset()
@@ -265,10 +279,13 @@ export async function build(
       // first elf appears through the cloud.
       const me = s.phase === 'defeat' ? actors[0] : people[0]
       if (cinema) m.eyeTarget.value.set(0, 0, -4.11)
-      else
+      else {
+        const float = elfSupport(s.owned.includes('shoes'), !!me.sled, !!me.horse)
+        const rise = snowDepth(me.x, me.z, snowCover(s, now)) * float
         m.eyeTarget.value
-          .set(me.x, elevation(me.x, me.z) + me.y + 1, me.z)
+          .set(me.x, elevation(me.x, me.z) + rise + me.y + 1, me.z)
           .applyMatrix4(camera.matrixWorldInverse)
+      }
       if (cinema) {
         m.wall.normal.set(0, 1, 0)
         m.wall.constant = camera.far
@@ -329,13 +346,21 @@ export async function build(
             : undefined,
           !cinema ? nearbyHole(s, p) : null,
           !cinema ? (props.grip(p.id) ?? cannon.grip(s, p) ?? saws.grip(p)) : undefined,
+          !cinema ? s : undefined,
         )
         rig.face?.apply(perform[p.i](s, p, actors, now))
         rig.wear(crownFor(s, p), cinema ? Infinity : now)
         if (item && item.kind !== 'bow') props.inHand(item, rig.load)
       }
-      if (live(s) || (waiting && people.some((p) => p.roaming)) || s.blood.length)
-        trail.update(s, now, dt)
+      // A reconnect or a quality switch starts with a clean atlas.
+      // Rebuild the hollows under the fallen cast even without a spill.
+      if (
+        live(s) ||
+        s.phase === 'defeat' ||
+        (waiting && people.some((p) => p.roaming)) ||
+        s.blood.length
+      )
+        trail.update(s, now, dt, actors)
       props.finish()
       m.shadows.render(renderer)
       if (!low) m.mirror.render(renderer, camera)

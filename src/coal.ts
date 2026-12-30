@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { attackSpec, coalFlight, coalImpact, santaTempo } from './game/combat.ts'
 import { clamp, dist, type Vec } from './game/geometry.ts'
+import { actorRise, snowCover, snowDepth } from './game/snowpack.ts'
 import { elevation } from './game/terrain.ts'
 import type { Enemy, World } from './game/world.ts'
 import { glow, mix, random } from './models.ts'
@@ -213,19 +214,28 @@ export function assault(scene: T.Scene) {
     tip = new T.Vector3()
   let at = 0,
     lift = 2
-  function place(kind: 'stomp' | 'coal', q: Vec) {
+  let lastCover = 0
+  function place(kind: 'stomp' | 'coal', q: Vec, cover = 0) {
     const spec = attackSpec({ kind: 'santa', attack: kind })
     radius.value = spec.radius
     duration.value = spec.windup * 0.001
     fire.value = kind === 'coal'
-    if (root.visible && root.position.x === q.x && root.position.z === q.z) return
-    const h = elevation(q.x, q.z)
+    if (
+      root.visible &&
+      root.position.x === q.x &&
+      root.position.z === q.z &&
+      Math.abs(cover - lastCover) < 0.005
+    )
+      return
+    lastCover = cover
+    const h = elevation(q.x, q.z) + snowDepth(q.x, q.z, cover)
     root.position.set(q.x, h, q.z)
     const points = snow.attributes.position
     for (let i = 0; i < points.count; i++) {
       const x = q.x + points.getX(i),
         z = q.z + points.getZ(i)
-      points.setY(i, Math.max(elevation(x, z), snowHeight(x, z)) - h + 0.091)
+      const surface = Math.max(elevation(x, z), snowHeight(x, z)) + snowDepth(x, z, cover)
+      points.setY(i, surface - h + 0.091)
     }
     points.needsUpdate = true
   }
@@ -358,11 +368,12 @@ export function assault(scene: T.Scene) {
     reset,
     update(s: World, now: number, boss: Enemy | undefined, hand: T.Vector3, camera: T.Camera) {
       if (s.phase !== 'siege') return reset()
+      const cover = snowCover(s, now)
       if (boss?.attackAt && (boss.attack === 'coal' || boss.attack === 'stomp')) {
         const throwing = boss.attack === 'coal'
-        const t = Math.min(-0.001, (now - boss.attackAt) * 0.001)
+        const t = Math.min(-0.001, (now - boss.attackAt) / 1000)
         const pos = throwing ? coalImpact(s, boss) : boss.attackPos
-        place(boss.attack, pos)
+        place(boss.attack, pos, cover)
         at = 0
         if (throwing) {
           if (t < -flight) {
@@ -372,7 +383,7 @@ export function assault(scene: T.Scene) {
             aim.copy(coalRelease).applyAxisAngle(up, -boss.yaw)
             aim.x += boss.x - root.position.x
             aim.z += boss.z - root.position.z
-            aim.y += elevation(boss.x, boss.z) - root.position.y
+            aim.y += elevation(boss.x, boss.z) + actorRise(s, boss, cover) - root.position.y
             lift = 1.962 + 0.042 * dist(boss, pos)
           }
         }
@@ -382,7 +393,7 @@ export function assault(scene: T.Scene) {
       // A trap or retreat can cancel a throw. Never play an unconfirmed hit.
       for (const f of s.flashes)
         if ((f.kind === 'coal' || f.kind === 'stomp') && f.at > at) {
-          place(f.kind, f)
+          place(f.kind, f, cover)
           at = f.at
         }
       if (!at || now - at > 1300 / santaTempo) return reset()

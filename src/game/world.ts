@@ -58,7 +58,11 @@ export type Phase =
   | 'defeat'
 export type Weather = 'sun' | 'snow' | 'storm' | 'fog'
 export type Order = { day: number; kind: Product; qty: number; done: number }
-export type Delivery = Toy & { forDay: number; present?: number; stageIndex?: number } // 0 = extra
+export type Delivery = Toy & {
+  forDay: number
+  present?: number
+  stageIndex?: number
+} // 0 = extra
 export type Tally = {
   day: number
   made: number
@@ -134,7 +138,12 @@ export type Corpse = Vec & {
   side: number
   dx: number
   dz: number
-  chop?: Vec & { by: string; round: number; yaw: number; weapon: 'axe' | 'sword' }
+  chop?: Vec & {
+    by: string
+    round: number
+    yaw: number
+    weapon: 'axe' | 'sword'
+  }
 }
 // One award per animal or pickup, including when two elves claim it together.
 // Bear crowns in saved games have no kind. Keep the takeoff point after pickup.
@@ -278,6 +287,10 @@ export type World = {
   day: number
   dayCrew: number
   weather: Weather
+  // Only the last storm crosses dawn. Drift depth is derived from the shared clock.
+  lastStormDay?: number
+  // Fraction of the storm completed when a working crew was wiped out.
+  stormAtDefeat?: number
   dusk: boolean
   northWolfAt: number
   iceHoles: IceHoles

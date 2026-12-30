@@ -24,7 +24,7 @@ main:has(#shift-ribbon:not([hidden])) #order .extra {
   filter: drop-shadow(0 0.22rem 0.19rem #20051b66);
   container-type: inline-size;
   animation:
-    unfurl 0.64s ease-out backwards,
+    ribbon-unfurl 0.64s ease-out backwards,
     ribbon-away 0.36s ease-out calc(var(--duration) - 0.36s) forwards;
   color: #fff4cf;
   text-shadow:
@@ -75,7 +75,7 @@ main:has(#shift-ribbon:not([hidden])) #order .extra {
   right: 6%;
   animation-delay: 0.78s;
 }
-@keyframes unfurl {
+@keyframes ribbon-unfurl {
   0% {
     clip-path: inset(0 48%);
     opacity: 0;

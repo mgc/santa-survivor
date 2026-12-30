@@ -1384,7 +1384,7 @@ async function boot() {
   if (import.meta.env.MODE === 'check') check = frameCheck(renderer, gpu, graphics)
   if (software) warn('software')
   else if (!graphics.low) watchWelcome = true
-  // Reading shader logs on first use forces a GPU round trip, even after compileAsync.
+  // Reading shader logs on first use forces a GPU round trip, even after warm-up.
   // Keep diagnostics in development and the graphics-check build.
   if (import.meta.env.MODE === 'production') renderer.debug.checkShaderErrors = false
   progress.value = 5
@@ -1426,10 +1426,10 @@ async function prepareYard(models: ReturnType<typeof loadModels>) {
   art.prepare(camera)
   if (!graphics.low) renderer.render(scene, camera)
   progress.value = 92
-  if (preview) {
-    if (!graphics.low) await finishWarmup(renderer)
-    art.reset(true)
-  }
+  // Practice skips the lobby. Its first wolf and yard buffers can
+  // otherwise wait synchronously behind the same queue on the first input.
+  if (!graphics.low) await finishWarmup(renderer)
+  if (preview) art.reset(true)
   yardReady = true
 }
 boot().catch((error) => {

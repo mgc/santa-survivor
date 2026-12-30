@@ -6,6 +6,7 @@ import { elevation, onBridge, onDeck } from './game/terrain.ts'
 import { live, type World } from './game/world.ts'
 import { contact, glow, mix, type Models, type Model } from './models.ts'
 import { snowHeight } from './snow.ts'
+import { snowDepth, support } from './game/snowpack.ts'
 import { traces } from './traces.ts'
 
 const V = T.Vector3
@@ -157,16 +158,14 @@ export function horseView(
       lastRound = s.round
       const travel = fresh ? 0 : dist(m, root.position)
       const speed = Math.hypot(m.vx, m.vz)
-      const base = elevation(m.x, m.z)
+      const cover = models.powder.value * support.horse
+      const ground = (x: number, z: number) => elevation(x, z) + snowDepth(x, z, cover)
+      const base = ground(m.x, m.z)
       root.position.set(m.x, base, m.z)
       root.rotation.y = -m.yaw
       const f = forward(m.yaw)
-      const pitch = Math.atan(
-        (elevation(m.x + f.x, m.z + f.z) - elevation(m.x - f.x, m.z - f.z)) / 2,
-      )
-      const bank = Math.atan(
-        (elevation(m.x - f.z, m.z + f.x) - elevation(m.x + f.z, m.z - f.x)) / 2,
-      )
+      const pitch = Math.atan((ground(m.x + f.x, m.z + f.z) - ground(m.x - f.x, m.z - f.z)) / 2)
+      const bank = Math.atan((ground(m.x - f.z, m.z + f.x) - ground(m.x + f.z, m.z - f.x)) / 2)
       const t = now * 0.001
       const age = h.tamedAt === null ? Infinity : now - h.tamedAt
       const nibble = m.mode === 'graze' ? 1 : age < 610 && !h.riders.length ? 0.46 : 0
@@ -220,7 +219,7 @@ export function horseView(
         const u = smooth(age, 0, 510)
         const nose = head.localToWorld(new V(0, -0.615, -0.75))
         berry.visible = true
-        berry.position.set(x, elevation(x, z) + 1.02, z).lerp(nose, u)
+        berry.position.set(x, ground(x, z) + 1.02, z).lerp(nose, u)
         berry.position.y += 0.48 * Math.sin(Math.PI * u)
         berry.scale.setScalar(1.11 * (1 - smooth(u, 0.77, 1)))
       }
@@ -260,7 +259,7 @@ export function horseView(
         const wx = m.x - f.z * x - f.x * z,
           wz = m.z + f.x * x - f.z * z
         const y =
-          snowHeight(wx, wz) -
+          snowHeight(wx, wz, cover) -
           base -
           0.021 +
           air * (0.232 + 0.196 * galloping) +

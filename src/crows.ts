@@ -12,6 +12,7 @@ import {
 } from './game/crow-flight.ts'
 import { diff, dist, type Vec } from './game/geometry.ts'
 import { tune } from './game/rules.ts'
+import { snowCover } from './game/snowpack.ts'
 import { elevation } from './game/terrain.ts'
 import type { Crow, FallenCrow, World } from './game/world.ts'
 import { Models } from './models.ts'
@@ -74,14 +75,14 @@ function downdraft(scene: T.Scene) {
   mist.visible = false
   mist.frustumCulled = false
   scene.add(mist)
-  return (c?: Crow, at = 0) => {
+  return (s: World, c?: Crow, at = 0) => {
     mist.visible = false
     if (c?.mode !== 'dive' || c.hitAt === undefined) return
     const f = (at - c.hitAt - 42) / 423
     if (f <= 0 || f >= 1) return
-    const q = crowPose(c, c.hitAt)
+    const q = crowPose(c, c.hitAt, s)
     mist.visible = true
-    mist.position.set(q.x, snowHeight(q.x, q.z) + 0.06, q.z)
+    mist.position.set(q.x, snowHeight(q.x, q.z, snowCover(s, at)) + 0.06, q.z)
     mist.rotation.y = -q.yaw
     for (let i = 0; i < count; i++) {
       const t = Math.max(0, f - 0.126 * (i % 3))
@@ -122,11 +123,11 @@ function bird(scene: T.Scene, m: Models, paint: T.Material) {
   return {
     root,
     inverse,
-    pose(c: Crow, now: number, fall?: FallenCrow) {
+    pose(s: World, c: Crow, now: number, fall?: FallenCrow) {
       const age = fall ? Math.max(0, now - fall.at) : 0
       // Begin at the exact wing and head pose on the frame of impact.
       if (fall) now = fall.at
-      const p = crowPose(c, now)
+      const p = crowPose(c, now, s)
       root.visible = true
       root.position.set(p.x, elevation(p.x, p.z) + p.y, p.z)
       root.rotation.set(p.pitch, -p.yaw, -p.bank, 'YXZ')
@@ -196,9 +197,9 @@ function bird(scene: T.Scene, m: Models, paint: T.Material) {
       }
       if (fall) {
         const { x, z, duration } = fall
-        const u = Math.min(1, age / duration)
+        const u = duration ? Math.min(1, age / duration) : 1
         const arc = 0.5 * tune.gravity * (duration / 1000) ** 2 * u * (1 - u)
-        const ground = snowHeight(x, z) + restingHeight
+        const ground = snowHeight(x, z, snowCover(s, fall.at + age)) + restingHeight
         const roll = smooth(u, 0, 1)
         const bounce = Math.sin(Math.PI * Math.min(1, Math.max(0, age - duration) / 145))
         root.position.set(
@@ -256,19 +257,19 @@ export function crows(scene: T.Scene, m: Models) {
   return (s: World, now: number, me: Vec, cinema = false, parent: T.Object3D = scene) => {
     if (!indoors(me)) for (const update of perches) update(s, now)
     for (const b of flock) b.root.visible = false
-    mist()
+    mist(s)
     if (cinema) return flock
     for (const body of s.corpses)
       if (body.kind === 'crow' && dist(me, body) < 62) {
         const b = flock[body.id]
         if (b.root.parent !== parent) parent.add(b.root)
-        b.pose(body.flight, now, body)
+        b.pose(s, body.flight, now, body)
       }
     for (const c of s.crows) {
       if (dist(me, crowPosition(c, now)) > 62) continue
       if (flock[c.id].root.parent !== parent) parent.add(flock[c.id].root)
-      flock[c.id].pose(c, now)
-      if (c.mode === 'dive') mist(c, now)
+      flock[c.id].pose(s, c, now)
+      if (c.mode === 'dive') mist(s, c, now)
     }
     return flock
   }

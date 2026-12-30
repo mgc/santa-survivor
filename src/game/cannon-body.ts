@@ -2,6 +2,7 @@ import { clamp, dist, forward, type Vec } from './geometry.ts'
 import { nearbyHole, startSlip, type Footing, type Velocity } from './ice.ts'
 import type { Toy } from './items.ts'
 import type { Elf } from './player.ts'
+import { snowDepth } from './snowpack.ts'
 import { elevation } from './terrain.ts'
 import type { World } from './world.ts'
 import { tree } from './yard.ts'
@@ -166,17 +167,20 @@ export function station(m: Mount, slot: number, pull?: Vec) {
 
 // Fit a plane to the snow under the base. Both the muzzle and the
 // visible barrel follow the slope, including on the descent from the fen.
-export function bedding(m: Mount) {
+export function bedding(m: Mount, cover = 0) {
   const ground = (x: number, z: number) => {
     const p = offset(m, x, z)
-    return elevation(p.x, p.z)
+    return elevation(p.x, p.z) + snowDepth(p.x, p.z, cover)
   }
   const a = ground(0, 1.6),
     b = ground(0, -1.6)
   const l = ground(-0.94, 0),
     r = ground(0.94, 0)
+  const y = (a + b + l + r) / 4
+  // A narrow crest can fall between all four supports. Let the runners
+  // press slightly into it while keeping the rest of the load above it.
   return {
-    y: (a + b + l + r) / 4,
+    y: cover ? Math.max(y, ground(0, 0) - 0.08) : y,
     pitch: Math.atan2(a - b, 3.2),
     roll: Math.atan2(r - l, 1.88),
   }

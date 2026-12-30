@@ -1,8 +1,74 @@
 import { lightFen } from './marshfire.ts'
+import { layerShader, lightBeacon } from './snow-layer.ts'
 import * as T from 'three'
 import { MeshoptSimplifier } from 'meshoptimizer/simplifier'
 import type { Models } from './models.ts'
 import type { createEnvironment } from './environment.ts'
+
+function simplify(source: Uint32Array, positions: Float32Array, ratio: number) {
+  const target = Math.min(source.length, 3 * Math.max(36, Math.round((source.length * ratio) / 3)))
+  return MeshoptSimplifier.simplify(source, positions, 3, target, 0.075, [
+    'Permissive',
+    'Prune',
+    'Sparse',
+  ])[0]
+}
+
+function reducedIndices(geometry: T.BufferGeometry, name: string, positions: Float32Array) {
+  const input = geometry.index!.array
+  const source = Uint32Array.from(input)
+  // Each needle spray is a separate quad. Simplifying those with the trunk
+  // can consume the entire budget before the first snow ledge. Reduce the
+  // solids alone, then add back whole sprays from the original index.
+  const uv = geometry.getAttribute('uv')
+  if (uv && (name === 'Yule' || geometry.hasAttribute('_wind'))) {
+    let solid = 0
+    for (let i = 0; i < input.length; i += 3) {
+      if (uv.getX(input[i]) > 0) continue
+      for (let j = 0; j < 3; j++) source[solid++] = input[i + j]
+    }
+    const core = simplify(source.subarray(0, solid), positions, name === 'Yule' ? 0.095 : 0.11)
+    source.set(core)
+    let written = core.length
+    // A falling crown can be cut through a quad. Keep all its tips.
+    const stride = name === 'FallingCrown' ? 1 : name === 'Yule' ? 5 : 3
+    let triangle = 0
+    for (let i = 0; i < input.length; i += 3) {
+      if (uv.getX(input[i]) <= 0) continue
+      if (triangle++ % (2 * stride) < 2)
+        for (let j = 0; j < 3; j++) source[written++] = input[i + j]
+    }
+    return source.subarray(0, written)
+  }
+  // Keep the overlapping scales on the small clusters hanging from the bow.
+  if (name === 'Cones') return simplify(source, positions, 0.33)
+  // Retain more of the features seen close up. At the default fraction
+  // the cabin roof develops gaps and adjoining deck boards lose edges.
+  const ratio = /^(Cape|FittedCap|Head|YuleSuit|Deck|Floorboards|MagicMill|VeinRock)/.test(name)
+    ? 0.14
+    : name === 'SleepingCabin'
+      ? 0.11
+      : 0.065
+  // Santa's sleeves and gloves have matching local coordinates but
+  // different joints. Collapsing across these seams stretches triangles
+  // from one hand to the other. Reduce each contiguous panel separately.
+  const panel = geometry.getAttribute('panel')
+  let written = 0
+  for (let first = 0; first < source.length;) {
+    let end = source.length
+    if (panel) {
+      const joint = panel.getX(source[first])
+      end = first + 3
+      while (end < source.length && panel.getX(source[end]) === joint) end += 3
+    }
+    const piece = source.subarray(first, end)
+    const faces = simplify(piece, positions, ratio)
+    source.set(faces, written)
+    written += faces.length
+    first = end
+  }
+  return source.subarray(0, written)
+}
 
 // This module (including the simplifier) is loaded only on the first request
 // for Low. Keep the original vertices, paint, rigging and bounds. Swap just
@@ -15,7 +81,9 @@ function reducedFaces(m: Models, scene: T.Scene) {
   scene.traverse((item) => {
     if (
       item instanceof T.Mesh &&
-      ['FlagFir', 'Yule', 'FallingCrown', 'YuleSuit'].includes(item.name)
+      ['FlagFir', 'Yule', 'FallingCrown', 'FenRedwood', 'ConeSpruce', 'YuleSuit'].includes(
+        item.name,
+      )
     )
       shapes.set(item.geometry, item.name)
   })
@@ -26,44 +94,15 @@ function reducedFaces(m: Models, scene: T.Scene) {
     // The atlas and lazy timber sections need the original topology even
     // after a context restore or an axe strike while playing on Low.
     if (['BlueSpruce', 'TimberBole', 'TimberNotch', 'BirchPair'].includes(name)) continue
-    if (name === 'FlagFir' && geometry === m.geometry(name)) continue
+    if ((name === 'FlagFir' || name === 'Yule') && geometry === m.geometry(name)) continue
     const positions = geometry.getAttribute('position').array
     if (!(positions instanceof Float32Array)) continue
     // Preserve the chisel rims on copper and the thin snow lip where the
     // icicles attach. Removing the lip leaves the shards floating on Low.
     if (name === 'CopperVein' || name === 'IceLedge') continue
-    // Retain more of the features seen close up. At the default fraction
-    // the cabin roof develops gaps and adjoining deck boards lose edges.
-    const ratio = /^(Cape|FittedCap|Head|YuleSuit|Deck|Floorboards|MagicMill|VeinRock)/.test(name)
-      ? 0.14
-      : name === 'SleepingCabin'
-        ? 0.11
-        : 0.065
-    const source = Uint32Array.from(full.array)
-    // Santa's sleeves and gloves have matching local coordinates but
-    // different joints. Collapsing across these seams stretches triangles
-    // from one hand to the other. Reduce each contiguous panel separately.
-    const panel = geometry.getAttribute('panel')
-    let written = 0
-    for (let first = 0; first < source.length;) {
-      let end = source.length
-      if (panel) {
-        const joint = panel.getX(source[first])
-        end = first + 3
-        while (end < source.length && panel.getX(source[end]) === joint) end += 3
-      }
-      const piece = source.subarray(first, end)
-      const count = Math.min(piece.length, 3 * Math.max(36, Math.round((piece.length * ratio) / 3)))
-      const [faces] = MeshoptSimplifier.simplify(piece, positions, 3, count, 0.075, [
-        'Permissive',
-        'Prune',
-        'Sparse',
-      ])
-      source.set(faces, written)
-      written += faces.length
-      first = end
-    }
-    const faces = source.subarray(0, written)
+    // Keep the narrow ties that attach the two hanging cones to the bow.
+    if (name === 'ConeBough') continue
+    const faces = reducedIndices(geometry, name, positions)
     if (!faces.length || faces.length >= full.count) continue
     const reduced =
       full.array instanceof Uint16Array
@@ -81,6 +120,7 @@ function snowMaterial(m: Models, maps: ReturnType<typeof createEnvironment>['map
   surface.customProgramCacheKey = () => (ice ? 'low-ice' : 'low-snow')
   surface.onBeforeCompile = (s) => {
     lightFen(s, m.marsh)
+    lightBeacon(s, maps.layer)
     s.uniforms.paint = { value: m.paint }
     s.uniforms.shade = { value: maps.shade }
     s.uniforms.prints = { value: maps.tracks }
@@ -88,8 +128,13 @@ function snowMaterial(m: Models, maps: ReturnType<typeof createEnvironment>['map
     s.uniforms.contactAtlas = { value: m.shadows.texture }
     s.uniforms.snowCenter = { value: m.shadows.center }
     s.uniforms.frost = { value: maps.frost }
+    s.uniforms.snowPack = { value: maps.layer.map }
+    s.uniforms.cover = maps.layer.cover
+    s.uniforms.roll = maps.layer.roll
     const varying = 'varying vec2 place; ' + (ice ? 'varying float iceEdge;' : '')
     s.vertexShader =
+      layerShader +
+      'uniform sampler2D prints;' +
       varying +
       (ice ? 'attribute float margin;' : '') +
       '\n' +
@@ -97,12 +142,15 @@ function snowMaterial(m: Models, maps: ReturnType<typeof createEnvironment>['map
         '#include <begin_vertex>',
         `#include <begin_vertex>
        place = (position.xz + vec2(0.,36.))/144.+.5;
+       transformed.y += displace(place, texture2D(prints,place));
        ${ice ? 'iceEdge=margin;' : ''}`,
       )
     s.fragmentShader =
       varying +
       `
       uniform sampler2D paint, shade, prints, contactAtlas, frost;
+      varying vec3 fresh;
+      uniform float cover;
       uniform vec2 snowCenter;
       uniform float lamps;
       ` +
@@ -112,7 +160,8 @@ function snowMaterial(m: Models, maps: ReturnType<typeof createEnvironment>['map
         #include <color_fragment>
         vec2 p = place*144.;
         vec3 grain = texture2D(paint,p*.212).rgb-.5;
-        vec3 boot = texture2D(prints,place).rgb;
+        vec4 boot = texture2D(prints,place);
+        diffuseColor.rgb *= 1.-vec3(.49,.38,.23)*min(1.,fresh.x*boot.a);
         diffuseColor.rgb *= vec3(.91,.95,1.)*(.96+.4*grain.r-.41*boot.r+.106*boot.g);
         ${
           ice
@@ -128,6 +177,7 @@ function snowMaterial(m: Models, maps: ReturnType<typeof createEnvironment>['map
         }
         diffuseColor.rgb = mix(diffuseColor.rgb,vec3(.43,.01,.016),boot.b);
         vec2 ground = texture2D(shade,place).rg;
+        ground.r *= 1.-.9*smoothstep(.028,.336,fresh.x*max(0.,cover-boot.a));
         vec2 uv = (p-vec2(72.,108.)-snowCenter)/${2 * m.shadows.half}.+.5;
         float moving = texture2D(contactAtlas,uv).r;
         diffuseColor.rgb *= (1.-moving)*(1.-ground.r*vec3(.968,.919,.791));

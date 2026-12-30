@@ -748,10 +748,10 @@ export class Expedition {
       // Split long logging trips between opposite trail ends. Leave enough
       // daylight for the miner to return before the evening pack arrives.
       if (partner && splitLoad(stock.wood, stock.ore) && logging) {
-        // Each radio adds a full mining trip. Shift some of the miner's
-        // logging trips to their partner so they can return before dusk.
-        const ore = Math.min(stock.ore, jobs.walkieTalkie * recipes.walkieTalkie.inputs.ore!)
-        const amount = Math.min(stock.wood, Math.floor((stock.wood + ore) / 8) * 4)
+        // A partial load still costs a round trip through the snow. Count
+        // mining trips for every recipe when sharing the logging runs.
+        const trips = Math.ceil(stock.wood / tune.capacity) + Math.ceil(stock.ore / tune.capacity)
+        const amount = Math.min(stock.wood, Math.floor(trips / 2) * tune.capacity)
         stock.wood -= amount
         tasks.push(this.gather(partner, 'wood', amount, true, true))
         if (partner === extra) {

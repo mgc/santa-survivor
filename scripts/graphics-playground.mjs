@@ -19,7 +19,7 @@ const reference = execFileSync(
   ['rev-parse', '--verify', '--end-of-options', revision + '^{commit}'],
   { encoding: 'utf8' },
 ).trim()
-const maps = ['banks', 'horizon', 'needles', 'paint', 'relief', 'ripples', 'workshop']
+const maps = ['banks', 'bark', 'horizon', 'needles', 'paint', 'relief', 'ripples', 'workshop']
 const textures = maps.map((map) => map + '.webp')
 const assets = execFileSync('git', ['ls-tree', '--name-only', reference, 'public/'], {
   encoding: 'utf8',
@@ -108,7 +108,7 @@ try {
         enforce: 'pre',
         transform(code, id) {
           if (id.endsWith('/src/audio.ts'))
-            return "export const screams = ['silent']; export function audio(){return {play(){},music(){},fuse(){},ambience(){},reset(){}}}"
+            return "export const screams = ['silent']; export function audio(){return {play(){},music(){},fuse(){},ambience(){},updatePans(){},recorder(){},reset(){}}}"
           if (id.endsWith('/src/models.ts')) {
             const root = id.startsWith(tmp.replaceAll('\\', '/')) ? 'original/' : 'lab/'
             return code.replaceAll('import.meta.env.BASE_URL', JSON.stringify(root))

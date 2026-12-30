@@ -10,6 +10,7 @@ import { setupDuel, encounter } from '../lab/encounter.js'
 import { Shift } from '../src/game/shift.ts'
 import { fell, timberById, timberLead } from '../src/game/timber.ts'
 import { studies, auditGraphics, pairedRuns } from './graphics-lab.mjs'
+import { winterCrew, winterRoutes } from './winter-routes.mjs'
 import { routes } from '../src/game/terrain.ts'
 import { isSoftwareRenderer } from '../src/graphics.ts'
 
@@ -136,17 +137,19 @@ export function replay() {
         ...window.draws,
       }
     }
-    // Count links during a fight without instrumenting every draw call.
+    // Count links in scripted snapshots without instrumenting every draw call.
     let links = 0
+    let warmLinks = 0
+    const link = gl.linkProgram
     if (fight) {
-      const link = gl.linkProgram.bind(gl)
       gl.linkProgram = (program) => {
         links++
-        link(program)
+        link.call(gl, program)
       }
     }
     let previous
     for (let i = -60; i < poses.length; i++) {
+      if (i === 0) warmLinks = links
       const stamp = await new Promise(
         slot === undefined ? raf : (fn) => parent.nextFrame(slot, fn),
       )
@@ -179,6 +182,7 @@ export function replay() {
       previous = stamp
       if (ext) collect()
     }
+    if (fight) gl.linkProgram = link
     // Uncapped animation callbacks can fire many times before the GPU has
     // finished the last query. Drain outside the timed interval in wall time.
     gl.flush()
@@ -197,7 +201,7 @@ export function replay() {
       gpu,
       cpu,
       intervals,
-      ...(fight ? { postLoadLinks: links } : {}),
+      ...(fight ? { postLoadLinks: links, sampleLinks: links - warmLinks } : {}),
       // For optional correlation with a separate local telemetry log.
       lastCallback: performance.timeOrigin + previous,
     }
@@ -318,7 +322,13 @@ const allCases =
         ascent: route(routes.timber.slice().reverse(), 0, false, 104),
         descent: route([...routes.timber, ...routes.lane.slice(1)], Math.PI, true, 103),
       }
-const frameOnly = process.env.GRAPHICS_FRAME_ONLY === '1'
+if (selected?.some((name) => name.startsWith('winter-')))
+  Object.assign(allCases, winterRoutes(route))
+if (selected?.includes('winter-crew')) allCases['winter-crew'] = winterCrew()
+// Software WebGL has no reliable GPU timer. Keep this run separate from
+// hardware measurements and report presentation intervals on Low.
+const software = process.env.GRAPHICS_SOFTWARE === '1'
+const frameOnly = software || process.env.GRAPHICS_FRAME_ONLY === '1'
 if (frameOnly) assert(!capture && !process.env.GRAPHICS_PAIR)
 if (visibility || selected?.includes('duel')) {
   // Supply the identical 30 Hz approach, swipe, stomp and throw to
@@ -359,7 +369,7 @@ if (import.meta.main) {
   const [outDir = 'dist-game', label = 'current'] = process.argv.slice(2)
   const pair = process.env.GRAPHICS_PAIR
   const results = process.env.EVIDENCE_DIR ?? '.work/forest'
-  const hardware = process.env.GALLIUM_DRIVER === 'd3d12'
+  const hardware = !software && process.env.GALLIUM_DRIVER === 'd3d12'
   // Optional compatibility captures use the same production entry point.
   // Timing and the full-resolution gallery always use the same Chromium setup.
   const smoke = process.env.GRAPHICS_SMOKE
@@ -375,7 +385,14 @@ if (import.meta.main) {
       (uncapped && height === 720) ||
       (height === 2160 && !pair && !smoke && !pngs),
   )
-  const viewport = smoke ? { width: 960, height: 540 } : { width: (height * 16) / 9, height }
+  // Cap the viewport at Low's starting resolution. The automatic scaler
+  // then holds both clients at the same size throughout a matched replay.
+  const low = software || process.env.GRAPHICS_LOW === '1'
+  const viewport = low
+    ? { width: 480, height: 270 }
+    : smoke
+      ? { width: 960, height: 540 }
+      : { width: (height * 16) / 9, height }
   const server = await preview({ build: { outDir }, preview: { host: '127.0.0.1', port: 0 } })
   let browser
   try {
@@ -392,7 +409,9 @@ if (import.meta.main) {
                 '--disable-software-rasterizer',
                 ...(uncapped ? ['--disable-frame-rate-limit', '--disable-gpu-vsync'] : []),
               ]
-            : [],
+            : software
+              ? ['--disable-gpu', '--enable-unsafe-swiftshader']
+              : [],
         })
     const page = await browser.newPage({ viewport })
     const errors = []
@@ -403,13 +422,15 @@ if (import.meta.main) {
     })
     if (pngs) {
       await page.route(
-        /\/(paint|horizon|needles|relief|ripples|workshop|banks)\.webp$/,
+        /\/(paint|horizon|needles|bark|relief|ripples|workshop|banks)\.webp$/,
         (route) => {
           const file = new URL(route.request().url()).pathname.slice(1).replace(/\.webp$/, '.png')
           return route.fulfill({ path: join(pngs, file), contentType: 'image/png' })
         },
       )
     }
+    if (low)
+      await page.addInitScript(() => localStorage.setItem('santa-survivor:low-graphics', 'yes'))
     if (capture) await page.addInitScript(auditGraphics, buffers)
     await page.addInitScript(replay)
     if (pair) {
@@ -476,14 +497,16 @@ if (import.meta.main) {
         if (!process.env.GRAPHICS_STAMPS) delete sample.lastCallback
         assert.equal(sample.width, viewport.width)
         assert.equal(sample.height, viewport.height)
-        assert(!isSoftwareRenderer(sample.driver), sample.driver)
+        assert.equal(isSoftwareRenderer(sample.driver), software, sample.driver)
         const q = (a, p) => +a.toSorted((a, b) => a - b)[Math.ceil(p * a.length) - 1].toFixed(3)
         console.log(label, key, sample.driver, {
           gpu: frameOnly ? null : q(sample.gpu, 0.5),
           gpu95: frameOnly ? null : q(sample.gpu, 0.95),
+          fps: +(300000 / sample.intervals.reduce((a, b) => a + b, 0)).toFixed(2),
           slow: sample.intervals.filter((ms) => ms > 25).length,
           cpu: q(sample.cpu, 0.5),
           frame95: q(sample.intervals, 0.95),
+          ...(data.fight ? { links: sample.sampleLinks, peakCpu: Math.max(...sample.cpu) } : {}),
         })
         report[key] = sample
       }

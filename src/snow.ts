@@ -1,11 +1,13 @@
 import { lightFen } from './marshfire.ts'
 import { indoors } from './game/interior.ts'
+import { driftSample, snowDepth } from './game/snowpack.ts'
+import { layerShader, lightBeacon, snowLayer } from './snow-layer.ts'
 import { winterAir, winterShadows } from './air.ts'
 import type { Models } from './models.ts'
 import * as T from 'three'
 import type { movingShadows } from './groundlight.ts'
 import { alpine } from './alpine.ts'
-import { gap } from './game/geometry.ts'
+import { gap, type Vec } from './game/geometry.ts'
 import {
   elevation,
   groundElevation,
@@ -92,9 +94,9 @@ function drifts(x: number, z: number, paths?: ReturnType<typeof tileTrails>) {
     blue: light * (1.047 + 0.021 * ridge),
   }
 }
-export function snowHeight(x: number, z: number) {
+export function snowHeight(x: number, z: number, cover = 0) {
   if (indoors({ x, z }) || onDeck(x, z) || onBridge(x, z)) return elevation(x, z)
-  return surfaceHeight(x, z, drifts(x, z).h)
+  return surfaceHeight(x, z, drifts(x, z).h) + snowDepth(x, z, cover)
 }
 
 // A fixed 144-metre square shares its exact UV mapping with tracks.ts.
@@ -107,14 +109,17 @@ export function snow(
   mirror: ReturnType<typeof iceMirror>,
 ) {
   const surface = new T.MeshLambertMaterial({ vertexColors: true })
+  const layer = snowLayer()
   const detail = `
    uniform sampler2D prints;
    varying vec2 place;
-   float relief(vec2 uv){
-     vec2 p=texture2D(prints,uv).rg;
+   float relief(vec4 p){
      return -.088*p.r+.039*p.g*(1.-p.r);
    }`
   surface.onBeforeCompile = (s) => {
+    s.uniforms.snowPack = { value: layer.map }
+    s.uniforms.cover = layer.cover
+    s.uniforms.roll = layer.roll
     s.uniforms.prints = { value: tracks }
     s.uniforms.paint = { value: models.paint }
     s.uniforms.daylight = models.daylight
@@ -123,6 +128,7 @@ export function snow(
     s.uniforms.contactAtlas = { value: moving.texture }
     s.uniforms.snowCenter = { value: moving.center }
     s.vertexShader =
+      layerShader +
       detail +
       '\n' +
       s.vertexShader.replace(
@@ -130,7 +136,8 @@ export function snow(
         `
       #include <begin_vertex>
       place=(position.xz+vec2(0.,36.))/144.+.5;
-      transformed.y+=relief(place);
+      vec4 print=texture2D(prints,place);
+      transformed.y+=relief(print)+displace(place,print);
       #ifdef YARD_ICE
         iceEdge=margin;
       #endif
@@ -143,6 +150,13 @@ export function snow(
         uniform float lamps;
       #endif
       uniform float daylight;
+      uniform float cover;
+      varying vec3 fresh;
+      float trench(vec2 uv) {
+        vec4 p=texture2D(prints,uv);
+        float bank=p.g*(1.-p.r)*(1.-smoothstep(.02,.35,p.a));
+        return relief(p)+fresh.x*(.082*max(0.,cover-p.a)*bank-min(cover,p.a));
+      }
       uniform sampler2D paint,shade,contactAtlas;
       uniform vec2 snowCenter;
       ` +
@@ -165,6 +179,18 @@ export function snow(
        float lip=texture2D(paint,vec2(p.x*.09-p.y*.062,p.y*.22+p.x*.145)+wash.gb*.056).r-.5;
        diffuseColor.rgb*=.992+.231*wash.r+.227*fleck.r+.367*sugar.r+.265*lip-.41*boot.r+.106*boot.g;
        diffuseColor.rgb+=vec3(.283,.105,-.124)*wash.r+vec3(.21,.083,-.056)*lip;
+       // A second projection keeps ice lenses legible on the steep walls
+       // of a cut, where the fine surface grains stretch into long lines.
+       float compression=fresh.x*min(stamp.a,cover);
+       float powder=fresh.x*max(0.,cover-stamp.a);
+       float wall=smoothstep(.0,.14,compression)*smoothstep(.0,.23,powder);
+       if(wall>0.){
+         vec3 crust=texture2D(paint,vec2(p.x+p.y*.64,p.y-p.x*.781+compression*1.69)*.46).rgb-.5;
+         diffuseColor.rgb*=1.+wall*(.57*crust.r+.41*crust.g);
+         sugar=mix(sugar,crust,wall);
+       }
+       diffuseColor.rgb*=1.-vec3(.51,.403,.212)*min(1.,compression);
+       diffuseColor.rgb+=vec3(.135,.083,.051)*powder*(.69+lip+.38*boot.g);
        #ifdef YARD_ICE
          ${glaze}
        #endif
@@ -176,7 +202,7 @@ export function snow(
        totalEmissiveRadiance+=vec3(.041,.00015,.00064)*stain;
        vec2 atlasUV=(p-vec2(72.,108.)-snowCenter)/${2 * moving.half}.+.5;
        float movingShade=texture2D(contactAtlas,atlasUV).r;
-       float contact=1.-pow(1.-.963*shadeLevel,1.92);
+       float contact=(1.-pow(1.-.963*shadeLevel,1.92))*(1.-.9*smoothstep(.028,.336,powder));
        diffuseColor.rgb*=1.-contact*vec3(.968,.919,.791);
        diffuseColor.rgb*=1.-movingShade*vec3(.972,.934,.825);`,
         )
@@ -186,10 +212,9 @@ export function snow(
        #include <normal_fragment_maps>
        vec2 dx=vec2(1./4096.,0.);
        vec2 grad=vec2(0.);
-       // Boot and runner stamps include a wide, solid alpha apron around
-       // the raised lip. Undisturbed snow needs no four-neighbour reads.
-       if(stamp.a>0.) grad=vec2(relief(place-dx)-relief(place+dx),relief(place-dx.yx)-relief(place+dx.yx));
-       grad=grad*11.+vec2(.164*wash.r+lip*.184,.26*wash.b+lip*.36)+.419*fleck+.769*sugar.rg;
+       // Only a touched texel needs the four neighbouring height reads.
+       if(stamp.a+stamp.r+stamp.g>0.) grad=vec2(trench(place-dx)-trench(place+dx),trench(place-dx.yx)-trench(place+dx.yx));
+       grad=grad*11.+fresh.yz*max(0.,cover-stamp.a)+vec2(.164*wash.r+lip*.184,.26*wash.b+lip*.36)+.419*fleck+.769*sugar.rg;
        normal=normalize(normal+mat3(viewMatrix)*vec3(grad.x,0.,grad.y));
        #ifdef YARD_ICE
          ${polish}
@@ -236,6 +261,7 @@ export function snow(
     winterAir(s)
     winterShadows(s)
     lightFen(s, models.marsh)
+    lightBeacon(s, layer)
   }
   // Only the tiles touching a puddle need the extra sampler and varying.
   const icy = surface.clone()
@@ -302,6 +328,12 @@ export function snow(
             const k = column * dense + j * stride + i
             const { h, red, green, blue, edge } = drifts(x, z, paths)
             const y = onDeck(x, z) ? -0.054 : onBridge(x, z) ? bridge.h - 1.59 : h
+            if (!(i % 2 || j % 2)) {
+              const u = (column * dense + i) / 2,
+                v = (row * dense + j) / 2
+              driftSample(u, v, paths)
+              layer.bed(u, v, y)
+            }
             bottom = Math.min(bottom, y)
             top = Math.max(top, y)
             position.setXYZ(k, x, y, z)
@@ -319,13 +351,17 @@ export function snow(
         bounds.max.set(cx + side / 2, top, cz + side / 2)
       }
     }
+    layer.finish()
     grid.finish()
     progress(1)
   }
   return {
     shape,
-    update: grid.update,
-    maps: { shade, tracks, frost },
+    update(camera: T.Camera, cover: number, focus: Vec) {
+      layer.cover.value = cover
+      grid.update(camera, cover, focus)
+    },
+    maps: { shade, tracks, frost, layer },
     setLow(materials?: { snow: T.MeshLambertMaterial; ice: T.MeshLambertMaterial }) {
       grid.setLow(materials)
       // Sample the same outer rings at the spacing of the valley's edge.

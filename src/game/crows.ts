@@ -64,7 +64,7 @@ function commit(c: Crow, p: Elf, s: World) {
 // Move the whole flock's orbit at flight speed. Publish just the endpoints
 // so remote clients can evaluate the same positions and arrow intercepts.
 function relocate(s: World, c: Crow, player: Elf | undefined, speed: number): Crow {
-  const from = crowPosition(c, s.now)
+  const from = crowPosition(c, s.now, s)
   const to = player ?? ridgeOrbit
   const crossing = indoors(from) !== indoors(to)
   const approach = indoors(from) ? entry : doorstep

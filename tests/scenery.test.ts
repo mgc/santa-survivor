@@ -2,7 +2,13 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
 import { fixedInstances, SceneryView } from '../src/scenery-view.ts'
-import { sceneryTravel, spruceNear, spruceFar, spruceRanges } from '../src/scenery-lod.ts'
+import {
+  sceneryTravel,
+  spruceNear,
+  spruceFar,
+  spruceRanges,
+  spruceReach,
+} from '../src/scenery-lod.ts'
 
 function setup() {
   const camera = new T.PerspectiveCamera(55, 1, 0.055, 295)
@@ -151,5 +157,10 @@ test('both tree programs cover the cut during cached travel, without duplicating
     assert(Math.sqrt(ranges.midEnd) > spruceFar[1] / scale + sceneryTravel)
     assert(Math.sqrt(ranges.midStart) < spruceNear[1] / scale - sceneryTravel)
     assert(Math.sqrt(ranges.midStart) > spruceNear[0] / scale)
+    for (const density of [0.0113, 0.028, 0.039, 0.051]) {
+      const edge = Math.min(spruceFar[1], 2.18 / density) / scale
+      assert(spruceReach(density) > edge + sceneryTravel)
+    }
   }
+  assert(spruceReach(0.051) < spruceReach(0) - 15)
 })

@@ -45,6 +45,9 @@ try {
     spruces.push(result)
     console.log('Spruce and ground coverage passed with', result.samples, 'MSAA samples')
     console.table(result.transitions)
+    console.table(result.wind)
+    console.table(result.forks)
+    console.log('Change in ink due to frost', result.frost)
   }
   await page.close()
   const [red, blue] = await d.pair(1408, 792)

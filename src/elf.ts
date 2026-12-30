@@ -2,7 +2,7 @@ import { cabinElfScale, indoors } from './game/interior.ts'
 import { longbow } from './archery.ts'
 import type { Arrow } from './game/bow.ts'
 import { buildFace, fittedCap, type FaceStyle } from './faces/rig.ts'
-import { cloth } from './cloth.ts'
+import { cloth, winterWool } from './cloth.ts'
 import { trailShadow } from './groundlight.ts'
 import { crownMount } from './crown.ts'
 import { coldBreath } from './frost.ts'
@@ -10,7 +10,9 @@ import { cocoaMug } from './fountain.ts'
 import type { Handhold } from './cannon-view.ts'
 import { forInstances } from './scene-draw.ts'
 import { bladeTrail } from './blade.ts'
-import { swings, guarding, guardTime, dodgeTime, quickBlade } from './game/duel.ts'
+import { swings, quickBlade } from './game/duel.ts'
+import { dodgePose, guardPose, raiseGuard, riderHop, rollFrame, rollLoad } from './defense.ts'
+import { chin } from './faces/geometry.ts'
 import { snowballWindup, throwWindup } from './game/damage.ts'
 import { rackDelay, type Spread } from './game/shotgun.ts'
 import * as T from 'three'
@@ -20,10 +22,11 @@ import { gallop, saddleDrop, saddleHeight, seatOffset } from './game/horse.ts'
 import { saddleLoad } from './game/drops.ts'
 import { tune } from './game/rules.ts'
 import { bowMat, paperMat, wrap } from './game/yard.ts'
-import type { TableJob } from './game/world.ts'
+import type { TableJob, World } from './game/world.ts'
 import { bridge, elevation, onBridge, onDeck, pond } from './game/terrain.ts'
 import { onIce, type IceHole } from './game/ice.ts'
 import { snowHeight } from './snow.ts'
+import { elfSupport, snowDepth, wading } from './game/snowpack.ts'
 import { isHandheldGear, isPlaceable, isToy, type Item } from './game/items.ts'
 import { lastBite, playingRecorder, type Elf } from './game/player.ts'
 import { snowAngel } from './game/snow-angel.ts'
@@ -98,22 +101,27 @@ function frostSteps(root: T.Group) {
 
 export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle = 'light') {
   const root = new T.Group(),
-    torso = new T.Group()
+    athlete = new T.Group(),
+    torso = new T.Group(),
+    collar = new T.Group()
   scene.add(root)
-  root.add(torso)
-  const coat = m.make('Coat' + index, torso, 0, 0, 0, 1, m.wool)
+  root.add(athlete)
+  athlete.add(torso)
+  torso.add(collar)
+  const { wool, frost: dusting } = winterWool(m)
+  const coat = m.make('Coat' + index, torso, 0, 0, 0, 1, wool)
   const capName = style === 'original' ? 'Cap' + index : fittedCap(m, index)
-  const cap = cloth(m.make(capName, torso, 0, 0, 0, 1, m.wool), true)
+  const cap = cloth(m.make(capName, collar, 0, 0, 0, 1, wool), true)
   const face =
-    style === 'original' ? null : buildFace(torso, cap.mesh, m.smooth, index, style === 'light')
-  const skull = face?.head ?? m.make('Head' + index, torso)
+    style === 'original' ? null : buildFace(collar, cap.mesh, m.smooth, index, style === 'light')
+  const skull = face?.head ?? m.make('Head' + index, collar)
   const head = face?.neck ?? skull
   const mount = crownMount(m, face?.face ?? head, cap.mesh)
   let hat = cap.mesh
   function wear(...args: Parameters<typeof mount>) {
     hat = mount(...args)
   }
-  const cape = cloth(m.make('Cape' + index, torso, 0, 0, 0, 1, m.wool), false)
+  const cape = cloth(m.make('Cape' + index, torso, 0, 0, 0, 1, wool), false)
   let color = index
   let revision = 0
   function dress(p: Elf) {
@@ -128,28 +136,28 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
   }
   const shade = contact(root, 1.44, 1.02, 0.79)
   const sides = [-1, 1].map((side) => {
-    const boot = m.make('Boot', root)
+    const boot = m.make('Boot', athlete)
     const shoe = m.make('Snowshoe', boot)
     shoe.visible = false
     return {
       side,
-      thigh: m.make('Thigh', root),
-      shin: m.make('Shin', root),
+      thigh: m.make('Thigh', athlete),
+      shin: m.make('Shin', athlete),
       boot,
       shoe,
-      arm: m.make('Sleeve', root),
-      fore: m.make('Forearm', root),
-      mitt: m.make('Mitten', root),
+      arm: m.make('Sleeve', athlete),
+      fore: m.make('Forearm', athlete),
+      mitt: m.make('Mitten', athlete),
     }
   })
   const load = new T.Group()
-  root.add(load)
+  athlete.add(load)
   const bite = m.make('BerryPop', load)
   bite.visible = bite.castShadow = false
   let cup: Model | undefined
   const frost = frostSteps(root)
   const bow = longbow(load)
-  const streak = bladeTrail(root, load)
+  const { streak, ribbon } = bladeTrail(athlete, load)
   let breath: ReturnType<typeof coldBreath> | undefined
   let lastSeat: Elf['horse'] = null
   let board: { from: T.Vector3; at: number; duration: number; side: number } | undefined
@@ -167,6 +175,7 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
   root.visible = false
   function reset() {
     wear()
+    dusting.set(0, 0)
     lastSeat = null
     board = undefined
     for (const { shoe } of sides) shoe.visible = false
@@ -184,6 +193,8 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
       return revision
     },
     garments: [cap, cape],
+    ribbon,
+    coat,
     get hat() {
       return hat
     },
@@ -211,7 +222,7 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
       people: Elf[],
       item: Item | null = p.hand,
       victoryAge: number | null = null,
-      stamp?: (x: number, z: number, yaw: number, p: Elf, shoes: boolean) => void,
+      stamp?: (x: number, z: number, yaw: number, p: Elf, shoes: boolean, rest?: number) => void,
       shoes = false,
       runner?: T.Group,
       defeatAge?: number,
@@ -223,6 +234,7 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
       spray?: Spread,
       hole?: IceHole | null,
       grip?: Handhold,
+      combat?: Pick<World, 'flashes' | 'crows'>,
     ) {
       dress(p)
       const inside = indoors(p)
@@ -250,6 +262,7 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
       const { down: seated, kick, push, brace: balance, tilt } = slipPose(p, now)
       const jumping = !cheering && !p.on && !riding && p.y > 0.025
       const lifting = people.some((q) => q.on === p.id)
+      const stackRise = p.on && !cheering ? riderHop(p, people, now) : 0
       raising = clamp(raising + (lifting ? dt / 0.36 : -dt / 0.225), 0, 1)
       const arms = T.MathUtils.smoothstep(raising, 0, 1)
       const partner = people
@@ -264,7 +277,13 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
         else at.set(0, 0, 1.775)
         runner.localToWorld(at)
       }
-      const ground = elevation(at.x, at.z) + logLift
+      const cover = inside || cheering || portrait ? 0 : m.powder.value
+      const depth = snowDepth(at.x, at.z, cover)
+      const float = elfSupport(shoes, !!p.sled, !!p.horse)
+      const sinking = shoes && !p.sled && !p.horse && depth
+        ? snowDepth(at.x, at.z, m.powder.remaining(at.x, at.z))
+        : depth
+      const ground = elevation(at.x, at.z) + Math.max(logLift, Math.min(sinking, depth * float))
       // Animate the climb from this client's last drawn position. Finish
       // on the moving saddle, including the short slide into a free front seat.
       if (p.horse !== lastSeat) {
@@ -293,7 +312,7 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
       }
       const travelled = Math.hypot(root.position.x - at.x, root.position.z - at.z)
       root.visible = true
-      if (!runner || !riding) at.y = ground + p.y + hop
+      if (!runner || !riding) at.y = ground + p.y + hop + stackRise
       const time = (now * 0.001) % 1000
       // Feet go through the ice first. Sink past the resting waterline,
       // bob back and catch the rim. On rescue, rise onto the nearby ice.
@@ -325,8 +344,30 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
         hs = now - p.hitAt,
         used = now - p.useAt
       const swing = since < 480 ? Math.sin(Math.PI * clamp(since / 480, 0, 1)) : 0
+      const mobile =
+        !downed && !wet && !cheering && !p.slip && !riding && !p.sled && !grip && !p.on && !jumping
+      const roll = mobile ? dodgePose(p, now) : undefined
+      // A deep stride lifts the trailing knee clear and rolls the weight
+      // across the planted boot. Keep both free hands above the bank.
+      const wade = mobile && !roll && !shoes && !logLift ? wading(depth) * smooth(run, 0, 0.42) : 0
+      const cargoRoll = !!roll && !!item && !isHandheldGear(item)
+      const block =
+        mobile && !roll && item?.id === p.hand?.id ? guardPose(p, now, combat) : undefined
+      const guard = block?.strength ?? 0
+      const impact = block?.impact ?? 0
+      const snap = block?.snap ?? 0
+      const deflect = block?.sweep ?? 0
+      const tuck = roll?.tuck ?? 0
+      const fold = roll?.crouch ?? 0
+      const plant = roll?.plant ?? 0
+      // A glancing blow already recoils through the braced pose. Don't
+      // replay the ordinary flinch as the arms lower after a late block.
+      const blockedHit =
+        hs >= 0 &&
+        hs < 390 &&
+        combat?.flashes.some((f) => f.kind === 'block' && f.victimId === p.id && f.at === p.hitAt)
       const hit =
-        wet || hs < 0 || hs >= 390
+        blockedHit || wet || hs < 0 || hs >= 390
           ? 0
           : portrait || p.roaming
             ? (0.55 + 0.45 * smooth(hs, 0, 36)) * (1 - smooth(hs, 36, 245))
@@ -337,12 +378,6 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
       // The two stops in rack.wav land 0.19 and 0.78 s after it starts.
       const pump = smooth(cycle, 0, 190) * (1 - smooth(cycle, 610, 780))
       const attackPose = p.melee && p.melee.item === item?.id && !downed ? p.melee : null
-      const guard =
-        guarding(p, now) && !downed
-          ? Math.min(1, (now - p.guardAt) / 55, (guardTime - now + p.guardAt) / 80)
-          : 0
-      const evade =
-        p.dodgeAt && !downed ? Math.sin(Math.PI * clamp((now - p.dodgeAt) / dodgeTime, 0, 1)) : 0
       const cfg = swings[attackPose?.kind ?? 'axe']
       const elapsed = attackPose ? now - attackPose.at : 10000
       const contact = cfg.contact
@@ -428,7 +463,7 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
       const target =
         helping ||
         guard ||
-        evade ||
+        roll ||
         loadUp ||
         drive ||
         since < 380 ||
@@ -488,7 +523,7 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
         const c = Math.cos(yaw),
           s = Math.sin(yaw)
         const height = (x: number, z: number) =>
-          snowHeight(at.x + x * c - z * s, at.z + x * s + z * c)
+          snowHeight(at.x + x * c - z * s, at.z + x * s + z * c, cover * float)
         const tilt = Math.atan((height(0, -0.81) - height(0, 0.67)) / 1.48)
         const roll = Math.atan((height(0.35, 0) - height(-0.35, 0)) / 0.7)
         const weight = collapse ? 1 : back
@@ -497,10 +532,11 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
       } else if (runner && p.horse)
         root.rotation.set(runner.rotation.x, -yaw, runner.rotation.z, 'YXZ')
       else root.rotation.set(0, -yaw, 0, 'YXZ')
+      const dodgeAngle = p.dodgeYaw - yaw
       // Measure the distance in the rig's local units to keep planted boots still.
-      const length = stepLength(pace / scale)
+      const length = stepLength(pace / scale) * (1 - 0.185 * wade)
       const advance =
-        pace > 0.05 && travelled < 1.51
+        !tuck && pace > 0.05 && travelled < 1.51
           ? Math.min(Math.PI * 0.91, (travelled * Math.PI) / (length * scale))
           : 0
       phase = (phase + advance) % (Math.PI * 2)
@@ -515,12 +551,10 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
         0.055 * Math.min(0, draw) +
         (cheering ? 0.026 * Math.sin(5.83 * time + index) : 0) +
         run * (0.018 + 0.045 * Math.cos(2 * phase)) +
+        wade * (0.027 + 0.024 * Math.cos(2 * phase - 0.46)) +
         0.009 * Math.sin(time * 3.1)
       const lunge = swing * T.MathUtils.smoothstep(since, 66, 150)
-      // Lead with the shoulder in the direction of travel while keeping
-      // the wolf in view, even on a backstep or lateral dodge.
-      const dodgeAngle = p.dodgeYaw - yaw
-      const bank = Math.sin(dodgeAngle) * evade
+      const bank = roll ? Math.sin(dodgeAngle) * fold : 0
       const lean = downed
         ? 1.09 + 0.309 * fall + 0.44 * back
         : p.horse
@@ -532,12 +566,14 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
               : p.pushing
                 ? 0.235 + 0.116 * run + 0.07 * glide
                 : 0.195 * run +
+                  wade * (0.133 + 0.038 * Math.sin(2 * phase)) +
                   0.31 * weight -
                   0.16 * loadUp +
                   0.22 * follow -
                   0.16 * cock +
-                  (0.12 + 0.28 * Math.cos(dodgeAngle)) * evade +
-                  0.09 * guard +
+                  0.079 * guard -
+                  0.314 * impact +
+                  0.17 * deflect +
                   0.48 * crouch +
                   0.256 * reach +
                   0.37 * lunge -
@@ -546,19 +582,45 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
                   0.22 * recoil
       torso.rotation.set(
         cheering ? 0.106 + spring * 0.106 : -lean * (1 - seated) + tilt + 0.14 * brace,
-        0.11 * run * Math.sin(phase) -
+        (0.11 * run + 0.139 * wade) * Math.sin(phase) +
+          0.14 * guard +
+          0.136 * snap -
+          0.38 * impact -
+          0.48 * deflect -
           0.49 * swing -
           0.52 * cock +
           0.44 * follow +
           side * (0.53 * loadUp - 0.36 * drive - 0.34 * across),
         cheering
           ? (index % 2 === 0 ? 0.1 : -0.11) * (0.59 + spring)
-          : -turn * 0.265 + 0.13 * hit - 0.38 * bank + 0.19 * wobble,
+          : -turn * 0.265 + 0.13 * hit - 0.15 * guard - 0.12 * snap + 0.08 * impact + 0.19 * wobble,
         'YXZ',
       )
       if (archery) torso.rotation.y -= 0.54
+      torso.rotation.z += wade * 0.072 * Math.cos(phase)
       if (p.horse && sighted) torso.rotation.y -= clamp(diff(p.yaw, yaw), -1.35, 1.35)
       torso.rotation.x -= 0.28 * tug
+      // The neck animation still has its own pivot for gaze and expression.
+      // Tuck the chin for the roll. Look over the raised arm while blocking.
+      collar.rotation.set(
+        (cargoRoll ? -0.57 : -0.96) * fold - 0.22 * impact + 0.1 * guard,
+        -0.27 * guard + 0.38 * deflect,
+        0.13 * guard,
+      )
+      collar.position.set(0, -chin, 0).applyQuaternion(collar.quaternion)
+      collar.position.y += chin
+      if (roll) {
+        // Roll over the free shoulder with the weapon clear of the face.
+        // Leave room between the chest and knees for a carried parcel.
+        const side = Math.abs(bank)
+        torso.rotation.x = mix(
+          torso.rotation.x,
+          cargoRoll ? -0.54 : -0.71 - 0.42 * tuck + 0.24 * side,
+          fold,
+        )
+        torso.rotation.y = mix(torso.rotation.y, cargoRoll ? 0 : 0.61 - 0.51 * side, fold)
+        torso.rotation.z = mix(torso.rotation.z, 0.035, fold)
+      }
       // Roll around the spine, keeping the head at the same end of the print.
       if (angel) torso.rotateY(angel.roll)
       if (wet) {
@@ -576,9 +638,22 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
           : 0.72 - 0.17 * crouch - 0.092 * glide - 0.44 * seated + 0.06 * kick - 0.084 * push
       torso.position
         .set(
-          0,
-          hips + bob - 0.095 * lunge - 0.084 * weight - 0.22 * evade - 0.05 * guard,
-          -0.218 * lunge - 0.16 * drive - 0.27 * tug - 0.19 * grab + rock,
+          0.036 * guard + 0.043 * impact,
+          mix(
+            hips + bob - 0.095 * lunge - 0.084 * weight,
+            0.468 + 0.069 * tuck - 0.051 * plant,
+            fold,
+          ) -
+            0.163 * guard -
+            0.068 * snap -
+            0.111 * impact,
+          -0.218 * lunge -
+            0.16 * drive -
+            0.27 * tug -
+            0.19 * grab +
+            rock +
+            (cargoRoll ? 0.273 : 0.248) * fold +
+            0.064 * impact,
         )
         .sub(new V(0, 0.72, 0).applyQuaternion(torso.quaternion))
       if (!face)
@@ -589,16 +664,48 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
       const gust = cheering
         ? 0.44 + 0.24 * Math.cos(time * 2.47 + index) + spring * 0.39
         : Math.max(run, glide, canter)
-      cap.pose.set(lag - 0.36 * bank + wobble, gust + 0.5 * kick, time, fall + seated)
+      // The prevailing wind travels down the same axis as the airborne
+      // powder. Let the cape stream across the back as the elf turns.
+      const squall = inside || cheering || portrait ? 0 : smooth(m.breeze.value.y, 0.025, 0.041)
+      const wind =
+        squall *
+        (1 - tuck) *
+        (0.57 + 0.21 * Math.sin(1.21 * time) + 0.18 * Math.sin(3.86 * time + index))
+      const acrossWind = wind * (Math.cos(yaw) + 0.16 * Math.sin(yaw))
+      const tailWind = wind * (-Math.sin(yaw) + 0.16 * Math.cos(yaw))
+      // The leading shoulder gathers snow on a roll. The hem sheds clumps
+      // much faster at a run than when standing in the trench.
+      const caught = !riding && !p.on ? depth * (1 - float) * Math.max(wade, tuck, 0.68 * glide) : 0
+      const shake = Math.max(0, dusting.x - dt * (0.128 + 0.71 * run + 0.37 * Math.abs(turn)))
+      dusting.x = Math.max(shake, mix(dusting.x, caught, ease(dt, 11)))
+      dusting.y = mix(
+        dusting.y,
+        Math.max(squall, 0.81 * tuck * cover),
+        ease(dt, 1.31 + 1.4 * run + 7 * tuck),
+      )
+      if (inside || cheering || portrait) dusting.set(0, 0)
+      cap.pose.set(
+        lag * (1 - tuck) + 2.62 * tuck + wobble + 0.67 * snap - 0.58 * impact + 0.47 * acrossWind,
+        gust * (1 - tuck) + 0.5 * kick + wind * 0.34,
+        time,
+        fall + seated + 2.22 * tuck,
+      )
       const billow = p.horse === 'front' ? 0.48 : riding ? 0.947 : gust
-      cape.pose.set(cheering ? -0.514 + lag : lag - 0.62 * bank, billow, time, fall + back)
+      cape.pose.set(
+        cheering
+          ? -0.514 + lag
+          : (lag - 0.5 * bank) * (1 - tuck) + 0.78 * snap - 0.68 * deflect + 0.84 * acrossWind,
+        billow * (1 - tuck) + 0.54 * snap + 0.36 * impact + 0.38 * wind + 0.26 * tailWind,
+        time,
+        fall + back + 0.92 * tuck,
+      )
       // Pivot the cape at the clasp as the shoulders lean back. Its hem
       // trails along the ice instead of going under the seated elf.
       if (seated || p.slip || cape.mesh.rotation.x) {
         cape.mesh.rotation.x = -tilt - 0.66 * seated - 0.19 * kick
         cape.mesh.position.copy(clasp).applyQuaternion(cape.mesh.quaternion).negate().add(clasp)
       }
-      frost(p, now, yaw, pace)
+      frost(p, now, yaw, tuck ? 0 : pace)
       // The item leaves inventory immediately. Finish the bite locally
       // unless another action already needs the hand.
       const last = lastBite(p)
@@ -707,13 +814,13 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
             -0.404 * Math.cos(lift) + 0.29 * recoil,
           )
         }
-        if (attackPose || guard) {
-          load.position.x += side * (0.14 * loadUp - (wide ? 0.61 : 0.25) * across) - 0.3 * guard
-          load.position.y += (wide ? 0.16 : 0.41) * loadUp - 0.11 * drive + 0.18 * guard
-          load.position.z += 0.42 * loadUp - 0.115 * drive - 0.17 * guard
-          load.rotation.x += (wide ? 0.2 : 0.72) * loadUp - 0.59 * across - 0.46 * guard
+        if (attackPose) {
+          load.position.x += side * (0.14 * loadUp - (wide ? 0.61 : 0.25) * across)
+          load.position.y += (wide ? 0.16 : 0.41) * loadUp - 0.11 * drive
+          load.position.z += 0.42 * loadUp - 0.115 * drive
+          load.rotation.x += (wide ? 0.2 : 0.72) * loadUp - 0.59 * across
           load.rotation.y += side * (wide ? 1.02 : 0.32) * (across - loadUp)
-          load.rotation.z += side * (wide ? -0.92 : -0.27) * loadUp + 0.62 * guard
+          load.rotation.z += side * (wide ? -0.92 : -0.27) * loadUp
           if (chopping) {
             load.position.y -= 0.29 * drive
             load.rotation.x -= 0.71 * drive
@@ -742,7 +849,7 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
           -0.048 + turn * 0.084,
         )
       }
-      const nock = bow(p, now, yaw, archery, bowShot)
+      const nock = bow(p, now, yaw, archery, bowShot, fold > 0.15)
       if (cargo) {
         // Each elf cradles their load outside a different thigh. Leave
         // the space between the riders clear, including on banked turns.
@@ -783,12 +890,24 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
         )
         load.rotation.set(-0.17, -0.25, -0.33)
       }
-      streak(attackPose?.kind, age - contact, now)
+      if (roll) {
+        const axis = rollFrame(athlete, roll, dodgeAngle, torso, collar, shoes, cargoRoll)
+        if (item) rollLoad(load, roll, axis, p, tool, nock)
+      } else {
+        athlete.quaternion.identity()
+        athlete.position.set(0, 0, 0)
+      }
+      const braceGrip = block ? raiseGuard(load, block) : 0
+      streak(attackPose?.kind, age - contact, now, block)
       for (const { side: d, thigh, shin, boot, shoe, arm, fore, mitt } of sides) {
         shoe.visible = shoes
         const stride = phase + (d === 1 ? Math.PI : 0)
         const step = Math.cos(stride) * run
-        const { z: sole, air, landed } = bootPose(stride, advance, length, run)
+        const {
+          z: sole,
+          air,
+          landed,
+        } = bootPose(stride, advance, length, Math.min(1, run + 0.51 * wade))
         const hip = body(d * 0.104, 0.699, 0.018)
         const ankle = new V(
           d * ((shoes ? 0.172 : 0.108) + 0.023 * run + 0.056 * glide),
@@ -800,13 +919,33 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
           ankle.y += 0.083 * lift
           ankle.z -= 0.069 * lift
         }
-        ankle.z += d * (0.16 * drive + 0.08 * guard)
-        ankle.x += d * (0.055 * loadUp + 0.09 * guard)
-        if ((sighted || placing || drive || evade || guard || grip) && run > 0.01) {
+        ankle.z += d * 0.16 * drive
+        ankle.x += d * 0.055 * loadUp
+        if ((sighted || placing || drive || guard || grip) && run > 0.01) {
           // Align the supporting foot to actual travel when strafing.
           const angle = diff(Math.atan2(p.vx, -p.vz), yaw)
           ankle.x -= ankle.z * Math.sin(angle)
           ankle.z *= Math.cos(angle)
+        }
+        if (block) {
+          ankle.x *= 1 - 0.28 * guard
+          ankle.z *= 1 - 0.49 * guard
+          ankle.x += d * (0.176 * guard + 0.037 * snap)
+          ankle.z += d * (0.226 * guard + 0.058 * snap)
+        }
+        if (roll) {
+          ankle.lerp(
+            new V(
+              d * (shoes ? 0.235 : 0.176),
+              (shoes ? 0.135 : 0.112) + ((shoes ? 0.263 : 0.208) + 0.058 * d) * tuck,
+              0.089 + d * 0.119 + 0.084 * tuck,
+            ),
+            fold,
+          )
+        }
+        if (stackRise && !lifting) {
+          ankle.y += (0.49 + 0.14 * d) * stackRise
+          ankle.z += 0.54 * d * stackRise
         }
         ankle.x += d * 0.048 * stance
         ankle.z += (0.185 + d * 0.19) * stance
@@ -846,12 +985,15 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
           ankle.z += 0.17 * push - 0.103 * kick
         } else if (wet) {
           ankle.z += 0.16 * Math.sin(time * 5.4 + d) * wet
-        } else if (!p.on) {
+        } else if (!p.on && !tuck) {
           const x = at.x + scale * (ankle.x * Math.cos(yaw) - ankle.z * Math.sin(yaw)),
             z = at.z + scale * (ankle.x * Math.sin(yaw) + ankle.z * Math.cos(yaw))
           const hard = inside || onDeck(x, z) || onBridge(x, z) || onIce(x, z)
           const sink = hard || shoes ? 0 : 0.036
-          if (logLift === 0) ankle.y += clamp(snowHeight(x, z) - sink - ground, -0.13, 0.145)
+          if (logLift === 0) {
+            const pad = shoes && depth ? Math.min(cover * float, m.powder.remaining(x,z)) : cover * float
+            ankle.y += clamp(snowHeight(x, z, pad) - sink - ground, -0.13, 0.145)
+          }
           if (!inside)
             m.shadows.cast(
               x + 0.055 * Math.sin(yaw),
@@ -862,13 +1004,19 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
               yaw + d * 0.087,
             )
           if (landed && logLift === 0) stamp?.(x, z, yaw + d * 0.087, p, shoes)
+          else if (shoes && cover && run < 0.08 && !logLift)
+            stamp?.(x, z, yaw + d * 0.087, p, true, d)
         }
         const knee = joint(
           hip,
           ankle,
           angel
             ? new V(d * 0.145, -1, -1).applyAxisAngle(new V(0, 0, 1), -angel.roll)
-            : new V(d * (p.horse ? 0.84 : 0.145), downed ? -1 : riding ? 0.21 : seated, -1),
+            : new V(
+                d * (p.horse ? 0.84 : 0.145 + 0.28 * guard + 0.54 * fold),
+                downed ? -1 : riding ? 0.21 : seated + 0.52 * fold,
+                -1,
+              ),
           p.horse ? 0.366 : 0.326,
         )
         segment(thigh, hip, knee, 0.32)
@@ -889,13 +1037,15 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
           0.01,
           'XYZ',
         )
+        if (roll) boot.rotation.x = mix(boot.rotation.x, (shoes ? -0.44 : -0.67) * tuck, fold)
+        if (block) boot.rotation.y -= d * (0.24 * guard + 0.14 * snap)
         if (angel)
           boot.rotation.set(-1.03 - 0.54 * back, -d * (0.087 + angel.leg), -angel.roll, 'YZX')
         const shoulder = body(d * 0.178, 1.072, 0)
         const hand = new V(
-          0.264 * d + turn * 0.03,
-          0.646 + bob + 0.078 * run + 0.149 * step * step,
-          0.375 * step - 0.076,
+          (0.264 + 0.145 * wade) * d + turn * 0.03,
+          0.646 + bob + 0.078 * run + 0.149 * step * step + wade * (0.396 - 0.118 * step),
+          0.375 * step - 0.076 + wade * (0.194 * step - 0.184),
         )
         if (angel) {
           // Tuck the arms in for the turn, then trace a fan with each mitten.
@@ -970,14 +1120,20 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
           } else if (d === 1) hand.copy(load.position)
           else if (item?.kind === 'shotgun')
             hand
-              .set(-0.046, 0.03, -0.48 + 0.23 * pump)
+              .set(-0.046, 0.03, mix(-0.48 + 0.23 * pump, -0.24, fold))
               .applyQuaternion(load.quaternion)
               .add(load.position)
-          else if (guard || loadUp || drive)
-            hand.lerp(new V(-0.08, 1.05 + 0.14 * loadUp, -0.475), Math.max(guard, loadUp, drive))
+          else if (block)
+            hand.lerp(
+              new V(0, braceGrip, 0).applyQuaternion(load.quaternion).add(load.position),
+              guard,
+            )
+          else if (loadUp || drive)
+            hand.lerp(new V(-0.08, 1.05 + 0.14 * loadUp, -0.475), Math.max(loadUp, drive))
           else if (action > 0.01) hand.lerp(new V(0.253, 1.01, -0.638), action)
         } else if (carrying) {
           const target = new V(d * span, 0.018, 0.058)
+          if (cargoRoll) target.multiplyScalar(load.scale.x)
           hand.copy(target.applyQuaternion(load.quaternion).add(load.position))
         } else if (crouch > 0)
           hand.lerp(new V(d * 0.19, 0.42 + 0.11 * helping, -0.32 - 0.27 * helping), crouch)
@@ -989,7 +1145,7 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
           const drop = smooth(toss, 0, 148)
           hand.lerp(new V(0.33 - 0.43 * drop, 1.55 - 0.75 * drop, -0.39 - 0.26 * drop), follow)
         }
-        if (d === 1 && since < 422 && !p.slip && !angel) {
+        if (d === 1 && since < 422 && !p.slip && !angel && !block && !roll) {
           const recover = p.pushing ? hand.clone() : new V(0.246, 0.665, -0.12)
           const wind = clamp(since / 98, 0, 1),
             punch = T.MathUtils.smoothstep(since, 92, tune.windup)
@@ -1005,7 +1161,7 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
           if (seated) hand.lerp(new V(0.417 * d, 0.095, 0.48), seated)
           hand.z -= 0.34 * push
         }
-        if (hit && !p.pushing && !nock && !grip) hand.y += hit * 0.27
+        if (hit && !p.pushing && !nock && !grip && !block && !roll) hand.y += hit * 0.27
         if (tug && hole && (!carrying || (tool && d < 0)))
           hand.lerp(new V(0.193 * d, 0.45, -0.55 * dist(p, hole)), tug)
         if (wet) {
@@ -1028,15 +1184,27 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
           cup.rotation.x = 0.64 * smooth(sip, 209, 389) * (1 - smooth(sip, 486, 662))
           cup.scale.setScalar(smooth(sip, 0, 110) * (1 - smooth(sip, 681, 810)))
         }
+        if (stackRise && !lifting && !item) {
+          hand.x += d * 1.36 * stackRise
+          hand.y += 1.48 * stackRise
+        }
+        if (roll && (!item || (tool && d < 0 && !nock && item.kind !== 'shotgun')))
+          hand.lerp(new V(d * 0.346, 0.51 + 0.064 * d, -0.29), fold)
         const pole = nock && d === 1 ? new V(0.9, -0.25, 0.93) : new V(0.63 * d, -1, 0.47)
+        if (block) pole.x += d * (0.72 * guard + 0.67 * impact)
         if (angel) pole.x *= Math.cos(angel.roll)
         if (draw > 0) pole.z += draw * 0.92
         const elbow = joint(shoulder, hand, pole, 0.275)
         segment(arm, shoulder, elbow, 0.26)
         segment(fore, elbow, hand, 0.259)
         mitt.position.copy(hand)
-        mitt.rotation.x = p.pushing || grip ? 0 : -0.54 * step
-        mitt.rotation.y = angel ? d * (Math.PI / 2 + angel.arm) * back : 0
+        mitt.rotation.set(
+          p.pushing || grip ? 0 : -0.54 * step * (1 - Math.max(fold, guard)),
+          angel ? d * (Math.PI / 2 + angel.arm) * back : 0,
+          0,
+        )
+        if (block) mitt.quaternion.slerp(load.quaternion, guard)
+        if (roll && item && tool && d === 1 && !nock) mitt.quaternion.slerp(load.quaternion, fold)
         mitt.scale.x = d
       }
       const solid = cheering || inside || onDeck(at.x, at.z) || onBridge(at.x, at.z)

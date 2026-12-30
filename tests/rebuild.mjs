@@ -16,6 +16,7 @@ const files = async (root) => {
     'public/relief.webp',
     'public/ripples.webp',
     'public/needles.webp',
+    'public/bark.webp',
     'public/workshop.webp',
     'public/banks.webp',
     'public/horizon.webp',

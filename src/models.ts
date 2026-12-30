@@ -6,12 +6,15 @@ import { winterAir, winterShadows } from './air.ts'
 import { finishSurface } from './surface.ts'
 import {
   type Band,
+  branchDepth,
   furthest,
   groundMaterial,
   needleDepth,
   sceneryTravel,
 } from './scenery-lod.ts'
 import { movingShadows } from './groundlight.ts'
+import { PackedSnow } from './packed-snow.ts'
+import { ReedField, reedMaterial } from './reeds.ts'
 import { iceMirror } from './ice-mirror.ts'
 import { shadeIcicle } from './icicle.ts'
 import type { Vec } from './game/geometry.ts'
@@ -57,7 +60,10 @@ export class Models {
   ripples = new T.Texture()
   banks = new T.Texture()
   needles = new T.Texture()
+  bark = new T.Texture()
   readonly breeze = { value: new T.Vector2() }
+  readonly powder = new PackedSnow()
+  readonly reeds = new ReedField()
   workshop = new T.Texture()
   daylight = { value: 1 }
   readonly lamps = { value: 1 }
@@ -174,7 +180,7 @@ export class Models {
     const files = ['mill', 'outpost', 'landmarks', 'grove', 'cast', ...extra]
     // One share per model or texture. A server without
     // Content-Length still advances the meter as each mesh finishes decoding.
-    const loaded = new Array<number>(files.length + 7).fill(0)
+    const loaded = new Array<number>(files.length + 8).fill(0)
     function mark(index: number, fraction = 1) {
       loaded[index] = fraction
       progress(loaded.reduce((sum, part) => sum + part, 0) / loaded.length)
@@ -186,13 +192,14 @@ export class Models {
       mark(files.length + index)
       return map
     }
-    const [paint, relief, ripples, needles, workshop, banks, horizon] = await Promise.all([
+    const [paint, relief, ripples, needles, workshop, banks, bark, horizon] = await Promise.all([
       tile('paint', 0),
       tile('relief', 1),
       tile('ripples', 2),
       tile('needles', 3),
       tile('workshop', 4),
       tile('banks', 6),
+      tile('bark', 7),
       new T.ImageLoader().loadAsync(import.meta.env.BASE_URL + 'horizon.webp').then((image) => {
         const data = readHorizon(image)
         mark(files.length + 5)
@@ -217,6 +224,9 @@ export class Models {
     workshop.generateMipmaps = false
     workshop.minFilter = T.LinearFilter
     this.needles = needles
+    this.bark = bark
+    bark.flipY = false
+    bark.anisotropy = 2
     needles.flipY = false
     needles.anisotropy = 2
     needles.wrapS = needles.wrapT = T.ClampToEdgeWrapping
@@ -316,12 +326,18 @@ export class Models {
       winterShadows(s)
     }
     this.finished.onBeforeCompile = (shader, renderer) => {
-      if (this.low) return this.smooth.onBeforeCompile(shader, renderer)
-      this.painted.onBeforeCompile(shader, renderer)
-      finishSurface(shader)
+      // Three keeps one uniform table per material, even when it switches
+      // back to a cached program. Keep the High samplers in the Low table
+      // or a restored coat can bind its volume textures to the shadow unit.
       shader.uniforms.lamps = this.lamps
       shader.uniforms.firelight = { value: this.firelight }
       shader.uniforms.trail = { value: this.trail }
+      if (this.low) {
+        shader.uniforms.paint = { value: paint }
+        return this.smooth.onBeforeCompile(shader, renderer)
+      }
+      this.painted.onBeforeCompile(shader, renderer)
+      finishSurface(shader)
       shader.fragmentShader =
         lampShader +
         trailShader +
@@ -361,8 +377,8 @@ export class Models {
     // Bounce snow light onto coats in shadow. The bright embroidery
     // catches more light than the wool, even as the sun goes down.
     this.wool.onBeforeCompile = (shader, renderer) => {
-      if (this.low) return this.smooth.onBeforeCompile(shader, renderer)
       this.finished.onBeforeCompile(shader, renderer)
+      if (this.low) return
       shader.fragmentShader = shader.fragmentShader.replace(
         '#include <opaque_fragment>',
         `
@@ -415,7 +431,8 @@ export class Models {
       const caster = new T.Mesh(geometry, mat)
       if (name === 'Yule') {
         geometry.setAttribute('uv', o.geometry.getAttribute('uv'))
-        caster.customDepthMaterial = needleDepth(this.needles)
+        geometry.setAttribute('_tip', o.geometry.getAttribute('_tip'))
+        caster.customDepthMaterial = needleDepth(this)
       }
       caster.layers.set(sunLayer)
       caster.intersectsFrustum = (f) =>
@@ -434,12 +451,14 @@ export class Models {
     z: number,
     size: number | number[] = 1,
     yaw = 0,
-    color: T.ColorRepresentation = 0xffffff,
+    color: T.ColorRepresentation | null = 0xffffff,
     shadow = true,
     mat: T.Material = this.painted,
     tilt = 0,
   ) {
-    const key = name + ':' + mat.id + ':' + shadow
+    // Untinted instances can share a shader with a batch that has no
+    // instanceColor attribute. Keep their layout separate from tinted ones.
+    const key = name + ':' + mat.id + ':' + shadow + (color === null ? ':plain' : '')
     const b = this.batches.get(key) ?? {
       mat,
       shadow,
@@ -450,7 +469,7 @@ export class Models {
       typeof size === 'number' ? new T.Vector3().setScalar(size) : new T.Vector3(...size)
     const q = new T.Quaternion().setFromEuler(new T.Euler(0, yaw, tilt, 'YXZ'))
     b.matrices.push(new T.Matrix4().compose(new T.Vector3(x, y, z), q, scale))
-    b.colors.push(new T.Color(color))
+    if (color !== null) b.colors.push(new T.Color(color))
     this.batches.set(key, b)
   }
   flush(scene: T.Scene) {
@@ -461,10 +480,15 @@ export class Models {
       const base = b.mat === this.painted ? paint : b.mat
       const material = band ? groundMaterial(base, band, this) : base
       const mesh = new T.InstancedMesh(this.geometry(name), material, b.matrices.length)
+      if (name === 'Reeds') {
+        mesh.material = reedMaterial(this.painted, this.reeds, this.breeze)
+        mesh.customDepthMaterial = reedMaterial(this.painted, this.reeds, this.breeze, true)
+      }
       if (band && b.shadow) mesh.customDepthMaterial = groundMaterial(b.mat, band, this, true)
+      if (name === 'ConeBough') mesh.customDepthMaterial = branchDepth(this)
       b.matrices.forEach((m, i) => {
         mesh.setMatrixAt(i, m)
-        mesh.setColorAt(i, b.colors[i])
+        if (b.colors.length) mesh.setColorAt(i, b.colors[i])
       })
       mesh.castShadow = b.shadow
       mesh.receiveShadow = b.shadow || b.mat === this.painted
@@ -478,7 +502,7 @@ export class Models {
         b.shadow && b.matrices.length > 1
           ? new T.InstancedMesh(
               this.meshes.get(name + 'Shadow') ?? mesh.geometry,
-              material,
+              mesh.material,
               b.matrices.length,
             )
           : null
@@ -496,11 +520,12 @@ export class Models {
       }
       mesh.frustumCulled = false
       mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
-      mesh.instanceColor!.setUsage(T.DynamicDrawUsage)
+      mesh.instanceColor?.setUsage(T.DynamicDrawUsage)
       if (!mesh.geometry.boundingSphere) mesh.geometry.computeBoundingSphere()
       const bounds = b.matrices.map((m) =>
         mesh.geometry.boundingSphere!.clone().applyMatrix4(m),
       )
+      if (name === 'Reeds') for (const sphere of bounds) sphere.radius += 0.85
       const visible = fixedInstances(mesh)
       const shadows = caster && fixedInstances(caster)
       this.scenery.push((view) => {

@@ -12,6 +12,7 @@ import {
 } from './game/cannon-body.ts'
 import { pullingSide, sawDelay, sawTarget, sawWork } from './game/saw.ts'
 import type { Elf } from './game/player.ts'
+import { elfSupport, snowDepth } from './game/snowpack.ts'
 import { elevation } from './game/terrain.ts'
 import { cutHeight, logRise } from './game/timber.ts'
 import type { World } from './game/world.ts'
@@ -194,11 +195,19 @@ export function sawView(scene: T.Scene, models: Models) {
     // A carrier can stand on the log while their partner stands in the
     // snow. Fit the raised blade to the boots, even if the middle of the
     // log is higher than both handles. A parked saw rests on the wood.
-    const ground = (v: Vec) => elevation(v.x, v.z) + logRise(s, v)
+    const cover = models.powder.value
+    const shoes = s.owned.includes('shoes')
+    const pad = cover * elfSupport(shoes)
+    function ground(v: Vec, standing = false) {
+      const { x, z } = v
+      const remaining = models.powder.remaining(x, z)
+      const layer = standing ? (shoes ? Math.min(pad, remaining) : pad) : remaining
+      return elevation(x, z) + Math.max(logRise(s, v), snowDepth(x, z, layer))
+    }
     function support(slot: number) {
       if (embedded) return elevation(embedded.x, embedded.z)
       const carrier = crew.find(([, grip]) => grip.slot === slot)
-      const boot = carrier && ground(station(m, slot, m.pulls[carrier[0]]))
+      const boot = carrier && ground(station(m, slot, m.pulls[carrier[0]]), true)
       if (boot !== undefined && raised === 1) return boot
       const rest = ground(offset(m, ropeSide(slot) * handleX, 0))
       return T.MathUtils.lerp(rest, boot ?? rest, raised)
@@ -209,6 +218,11 @@ export function sawView(scene: T.Scene, models: Models) {
     if (raised < 1 && !embedded) level += Math.max(0, ground(m) - 0.04 - level) * (1 - raised)
     const lift = 0.102 + (0.68 - (0.782 - cutHeight) * rig.cutting) * raised
     const at = offset(m, travel * pull, rig.reach)
+    // Lift a carried blade over the crest between two deep boot tracks.
+    if (cover && raised && !embedded) {
+      const depth = snowDepth(at.x, at.z, models.powder.remaining(at.x, at.z))
+      level = Math.max(level, elevation(at.x, at.z) + depth + 0.06 - lift)
+    }
     root.visible = true
     root.position.set(at.x, level + lift + bob, at.z)
     root.rotation.set(

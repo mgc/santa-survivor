@@ -25,7 +25,10 @@ import { live, type Drop, type World, type Sled } from './game/world.ts'
 import type { Elf } from './game/player.ts'
 import { flightTime, placement } from './game/inventory.ts'
 import { elevation, onBridge, onDeck } from './game/terrain.ts'
+import { weakIce } from './game/ice.ts'
 import { snowHeight } from './snow.ts'
+import type { PackedSnow } from './packed-snow.ts'
+import { snowDepth, support } from './game/snowpack.ts'
 import { snowball, snowballPile } from './snowballs.ts'
 import { chest, mill, tree, wrap } from './game/yard.ts'
 import { tune } from './game/rules.ts'
@@ -320,7 +323,9 @@ export function goods(scene: T.Scene, m: Models, eye?: Vec) {
       const yaw = root.rotation.y + ice.rotation.y
       const dx = 0.5 * size * Math.cos(yaw)
       const dz = -0.5 * size * Math.sin(yaw)
-      const rise = snowHeight(drop.x + dx, drop.z + dz) - snowHeight(drop.x - dx, drop.z - dz)
+      const rise =
+        snowHeight(drop.x + dx, drop.z + dz, m.powder.value) -
+        snowHeight(drop.x - dx, drop.z - dz, m.powder.value)
       const tilt = Math.PI / 2 + Math.atan2(rise - width * 0.095, size)
       const from = new T.Vector3(0, -0.5, 0).applyMatrix4(ice.matrixWorld)
       const ground = snowHeight(drop.x, drop.z)
@@ -329,7 +334,7 @@ export function goods(scene: T.Scene, m: Models, eye?: Vec) {
     })
     const { from, yaw, tilt, ground, size, width } = piece.userData
     const turn = T.MathUtils.smoothstep(f, 0.54, 1)
-    const end = ground + 0.055 * width
+    const end = ground + snowDepth(drop.x, drop.z, m.powder.remaining(drop.x, drop.z)) + 0.055 * width
     let y = mix(from.y, end, f * f)
     if (hitAt) {
       // The central shard hits first. It tips outwards after contact.
@@ -375,7 +380,7 @@ export function goods(scene: T.Scene, m: Models, eye?: Vec) {
       const drift = drop.thrown ? 1 - (1 - f) ** 2 : drop.height && !hanging ? f ** 5 : f
       const x = mix(drop.from.x, drop.x, drift),
         z = mix(drop.from.z, drop.z, drift)
-      const h = snowHeight(x, z),
+      const h = snowHeight(x, z, m.powder.remaining(x, z)),
         gear =
           isHandheldGear(drop.item) &&
           drop.item.kind !== 'wolfHead' &&
@@ -478,12 +483,24 @@ export function goods(scene: T.Scene, m: Models, eye?: Vec) {
     const k = root.userData.new ? 1 - Math.exp(-dt * 26) : 1
     const x = mix(root.position.x, v.x, k),
       z = mix(root.position.z, v.z, k)
-    const h = elevation(x, z),
-      yaw = -root.rotation.y + diff(v.yaw, -root.rotation.y) * k
+    const yaw = -root.rotation.y + diff(v.yaw, -root.rotation.y) * k
     const dx = Math.sin(yaw),
       dz = -Math.cos(yaw)
-    const pitch = Math.atan((elevation(x + dx, z + dz) - elevation(x - dx, z - dz)) * 0.5)
-    const bank = Math.atan((elevation(x - dz, z + dx) - elevation(x + dz, z - dx)) * 0.5)
+    // Long runners bridge the short ripples. Fit a plane through the bow,
+    // stern and both skids to keep the handles steady on a cross-slope.
+    const cover = m.powder.value * support.runners
+    const bow = snowDepth(x + dx, z + dz, cover)
+    const stern = snowDepth(x - dx, z - dz, cover)
+    const right = snowDepth(x - dz, z + dx, cover)
+    const left = snowDepth(x + dz, z - dx, cover)
+    const center = snowDepth(x, z, cover)
+    const h = elevation(x, z) + 0.56 * center + 0.11 * (bow + stern + right + left)
+    const pitch = Math.atan(
+      (elevation(x + dx, z + dz) - elevation(x - dx, z - dz) + bow - stern) * 0.5,
+    )
+    const bank = Math.atan(
+      (elevation(x - dz, z + dx) - elevation(x + dz, z - dx) + right - left) * 0.5,
+    )
     const speed = Math.hypot(v.vx, v.vz)
     root.userData.new = true
     root.position.set(x, h + 0.022, z)
@@ -637,14 +654,14 @@ export function goods(scene: T.Scene, m: Models, eye?: Vec) {
     ghost.color.set(q.blocked ? 0xff4a39 : 0x55ffc3)
     arrow.setColor(ghost.color)
     fan.material.color.copy(ghost.color)
-    preview.position.set(q.x, elevation(q.x, q.z) + 0.04, q.z)
+    preview.position.set(q.x, elevation(q.x, q.z) + snowDepth(q.x, q.z, m.powder.value) + 0.04, q.z)
     preview.rotation.y = -q.yaw
   }
   function defenses(s: World, now: number, viewer: Vec) {
     for (const b of s.barrels) {
       if (b.carrier) continue
       const o = get(b.id, 'ground-barrel', scene, (g) => m.make('Powder', g))
-      o.position.set(b.x, elevation(b.x, b.z), b.z)
+      o.position.set(b.x, elevation(b.x, b.z) + snowDepth(b.x, b.z, m.powder.value), b.z)
       shadow(b.id, b.x, o.position.y, b.z)
     }
     for (const d of s.defenses) {
@@ -653,7 +670,7 @@ export function goods(scene: T.Scene, m: Models, eye?: Vec) {
         else if (d.kind === 'fountain') g.userData.flow = fountain().place(g)
         else part(d, g)
       })
-      o.position.set(d.x, elevation(d.x, d.z), d.z)
+      o.position.set(d.x, elevation(d.x, d.z) + snowDepth(d.x, d.z, m.powder.value), d.z)
       o.rotation.set(0, -d.yaw, 0.073 * Math.sin(Math.PI * clamp((now - d.hitAt) / 220, 0, 1)))
       if (d.hp && d.kind === 'turret') {
         o.children[1].position.z = 0.227 * Math.sin(Math.PI * clamp((now - d.fireAt) / 220, 0, 1))
@@ -738,14 +755,15 @@ export function goods(scene: T.Scene, m: Models, eye?: Vec) {
 
 // In-world twin of the HUD compass. The snow ring follows the current
 // carrier's actual objective and also works on a dropped parcel.
-export function marker(scene: T.Scene) {
+export function marker(scene: T.Scene, beacon: T.Vector4, pack: PackedSnow) {
   const group = new T.Group()
   scene.add(group)
+  // Both the ring and the glow face up. Use the contact shadow's
+  // single-sided program so the first rescue doesn't compile a back pass.
   const mat = new T.MeshBasicMaterial({
     map: radial(['#fff1ae44', '#ffcc4866', '#ffc23bb5', '#ffcb3457', '#ffac2000']),
     transparent: true,
     depthWrite: false,
-    side: T.DoubleSide,
     blending: T.AdditiveBlending,
   })
   const halo = new T.Mesh(new T.PlaneGeometry(3.8, 3.8), mat)
@@ -758,10 +776,12 @@ export function marker(scene: T.Scene) {
   const points = Array.from({ length: 7 }, () => glow(group, 0, 0, 0, 0.27, 0xffd439, 1))
   group.visible = false
   return (now: number, dest?: Vec & { radius?: number }) => {
+    beacon.z = 0
     group.visible = !!dest
     if (!dest) return
     const { x, z } = dest
-    group.position.set(x, elevation(x, z) + 0.074, z)
+    const ground = elevation(x, z) + 0.074
+    group.position.set(x, ground, z)
     const phase = now * 0.004
     const pulse = 0.5 + 0.5 * Math.sin(phase)
     mat.opacity = 0.69 + pulse * 0.3
@@ -769,10 +789,21 @@ export function marker(scene: T.Scene) {
     const r = dist(tree, dest) < 0.005 ? 2.45 : dist(wrap, dest) < 0.005 ? 1.78 : 1.19
     const size = dest.radius ?? r * (1 + 0.074 * pulse)
     group.scale.set(size, 1, size)
+    // A horizontal quad would float over a fallen elf or disappear
+    // uphill. Let the snow shade the ring itself wherever drifts form.
+    const drape =
+      pack.value > 0 && !onDeck(x, z) && !onBridge(x, z) && !weakIce(x, z) && !indoors(dest)
+    ring.visible = halo.visible = !drape
+    if (drape) beacon.set(x, z, 1 / size, mat.opacity)
     points.forEach((p, i) => {
       const a = i * 2.228 + phase * 0.29
       const f = (phase * 0.21 + i * 0.147) % 1
       p.position.set(Math.cos(a) * 0.9, f * 1.53, Math.sin(a) * 0.9)
+      if (drape) {
+        const u = x + size * p.position.x,
+          v = z + size * p.position.z
+        p.position.y += snowHeight(u, v, pack.remaining(u, v)) + 0.074 - ground
+      }
       p.material.opacity = Math.sin(f * Math.PI) * 1.47
     })
   }

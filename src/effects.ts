@@ -1,3 +1,4 @@
+import { squall } from './game/snowpack.ts'
 import { duskDuration } from './game/campaign.ts'
 import { carried } from './game/cannon-body.ts'
 import { indoors } from './game/interior.ts'
@@ -223,7 +224,7 @@ export function effects(s: T.Scene) {
         state.phase === 'siege'
           ? 0.055
           : storm
-            ? 0.156
+            ? 0.064 + 0.102 * squall(state, now)
             : state.dusk
               ? 0.083
               : state.weather === 'snow'

@@ -1,0 +1,18 @@
+beasts.glb 610924 bytes 24 meshes 0 errors 0 warnings
+cabin.glb 2681404 bytes 26 meshes 0 errors 0 warnings
+cast.glb 428148 bytes 48 meshes 0 errors 0 warnings
+grove.glb 1116828 bytes 33 meshes 0 errors 0 warnings
+horse.glb 386620 bytes 10 meshes 0 errors 0 warnings
+kit.glb 735456 bytes 45 meshes 0 errors 0 warnings
+landmarks.glb 2598300 bytes 53 meshes 0 errors 0 warnings
+mill.glb 646140 bytes 16 meshes 0 errors 0 warnings
+outpost.glb 2579000 bytes 16 meshes 0 errors 0 warnings
+shore.glb 745164 bytes 30 meshes 0 errors 0 warnings
+paint.webp 512x512 channels verified
+relief.webp 512x512 channels verified
+ripples.webp 256x256 channels verified
+bark.webp 512x512 channels verified
+needles.webp 1024x768 channels verified
+horizon.webp 673x673 channels verified
+workshop.webp 128x192 channels verified
+banks.webp 512x384 channels verified

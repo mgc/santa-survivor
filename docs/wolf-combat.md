@@ -10,7 +10,9 @@ At the checkpoint, `fire()` in [damage.ts](../src/game/damage.ts) awarded melee 
 
 A right-click guards for 900 ms. An early block reduces damage and displays “Blocked”. An axe, pickaxe, candy cane or bone knife parries in the last 175 ms before contact. A sword gets 230 ms. A parry prevents damage and lets you counter immediately. The guard cooldown is 975 ms from the button press.
 
-Shift starts a 235 ms dodge in the movement direction, or backward from rest. The opening burst peaks near 15 m/s and eases back to running speed. On open ground a tap covers roughly 2.5 m including braking. The first 185 ms protect against bites, guard swings, crow dives and Santa's sweep. A stomp or burning coal can still hit an elf inside its footprint. The dodge cooldown is 1.68 seconds.
+The elf plants both boots and sweeps the weapon up with both hands. A crow dive calls for a higher guard. A block drives the shoulders back and scatters gold sparks. A successful parry throws a larger burst, then the weapon sweeps out of the counterattack's path. The [renderer](../src/defense.ts) reads the room's confirmed impact and gives the next attack priority over that follow-through.
+
+Shift starts a 235 ms dodge roll in the movement direction, or backward from rest. The opening burst peaks near 15 m/s and eases back to running speed. On open ground a tap covers roughly 2.5 m including braking. The first 185 ms protect against bites, guard swings, crow dives and Santa's sweep. A stomp or burning coal can still hit an elf inside its footprint. The dodge cooldown is 1.68 seconds.
 
 ## Mittens
 

@@ -1,5 +1,8 @@
 import * as T from 'three'
 import { nearIce } from './game/ice.ts'
+import { maxDepth } from './game/snowpack.ts'
+import type { Vec } from './game/geometry.ts'
+import { detailGrid } from './snow-detail.ts'
 
 // The horizon bake covers 8 × 8 squares of 18 metres. One strip has
 // 673 × 85 vertices, small enough for a shared pair of 16-bit index buffers.
@@ -14,15 +17,28 @@ export const coarseStep = 6
 // Put all triangles for one square together. Consecutive squares can
 // then share a draw range, even when their neighbours use another LOD.
 function topology(step: number) {
-  const indices: number[] = []
+  // Write directly into the shared buffer. The dense grid alone has
+  // 338,688 indices. A stitched cell fans out to four sides, with one
+  // triangle per dense interval on the perimeter of the tile.
+  const regular = step === 1 || step === coarseStep
+  const n = dense / step
+  const faces = regular ? 2 * n * n : 4 * n * (n + step - 1)
+  const indices = new Uint16Array(across * faces * 3)
+  let offset = 0
+  function triangle(i: number, j: number, k: number) {
+    indices[offset++] = i
+    indices[offset++] = j
+    indices[offset++] = k
+  }
   for (let column = 0; column < across; column++) {
     const index = (x: number, z: number) => z * stride + column * dense + x
     for (let z = 0; z < dense; z += step)
       for (let x = 0; x < dense; x += step) {
-        if (step === 1 || step === coarseStep) {
+        if (regular) {
           const i = index(x, z)
           const j = i + step * stride
-          indices.push(i, j, i + step, j, j + step, i + step)
+          triangle(i, j, i + step)
+          triangle(j, j + step, i + step)
           continue
         }
         // Keep all perimeter vertices, including at a coarse/fine join.
@@ -30,7 +46,7 @@ function topology(step: number) {
         const edge = (dx: number, dz: number, ix: number, iz: number, border: boolean) => {
           const skip = border ? 1 : step
           for (let j = 0; j < step; j += skip)
-            indices.push(
+            triangle(
               mid,
               index(dx + ix * (j + skip), dz + iz * (j + skip)),
               index(dx + ix * j, dz + iz * j),
@@ -42,7 +58,7 @@ function topology(step: number) {
         edge(x, z + step, 0, -1, x === 0)
       }
   }
-  return new T.Uint16BufferAttribute(indices, 1)
+  return new T.BufferAttribute(indices, 1)
 }
 
 export function snowGrid(scene: T.Scene, surface: T.Material, icy: T.Material) {
@@ -72,7 +88,7 @@ export function snowGrid(scene: T.Scene, surface: T.Material, icy: T.Material) {
       mesh.frustumCulled = false // Test each square before joining runs.
       mesh.visible = false
       scene.add(mesh)
-      return { mesh, x, z, column, bounds: new T.Box3() }
+      return { mesh, base: g, x, z, column, bounds: new T.Box3() }
     })
     return { row, tiles, position, normal, color, margin }
   })
@@ -97,7 +113,7 @@ export function snowGrid(scene: T.Scene, surface: T.Material, icy: T.Material) {
       for (const { bounds } of tiles) {
         // Shader relief ranges from a sunken print to the powder at its lip.
         bounds.min.y -= 0.088
-        bounds.max.y += 0.039
+        bounds.max.y += maxDepth + 0.24
         strip.union(bounds)
       }
       // The draw range can grow beyond its first tile. Give Three a
@@ -115,8 +131,8 @@ export function snowGrid(scene: T.Scene, surface: T.Material, icy: T.Material) {
     simple = !!materials
     if (simple) coarse ??= topology(coarseStep)
     for (const { tiles } of rows) {
-      for (const { mesh } of tiles) {
-        mesh.material = mesh.geometry.hasAttribute('margin')
+      for (const { mesh, base } of tiles) {
+        mesh.material = base.hasAttribute('margin')
           ? (materials?.ice ?? icy)
           : (materials?.snow ?? surface)
       }
@@ -125,16 +141,38 @@ export function snowGrid(scene: T.Scene, surface: T.Material, icy: T.Material) {
 
   const frustum = new T.Frustum()
   const projection = new T.Matrix4()
-  function update(camera: T.Camera) {
+  let details: ReturnType<typeof detailGrid> | undefined
+  let lowDetails: ReturnType<typeof detailGrid> | undefined
+  function update(camera: T.Camera, cover = 0, focus: Vec = camera.position) {
+    // Allocate and stitch the layouts during the first flurries. Filling
+    // and uploading the nine visible blocks can then wait for deeper snow.
+    const close = cover > 0.08
+    if (cover > 0.04) {
+      if (simple) lowDetails ??= detailGrid(scene, rows, coarse!, dense, side, coarseStep)
+      else details ??= detailGrid(scene, rows, high, dense, side)
+    }
+    details?.update(focus, close && !simple)
+    lowDetails?.update(focus, close && simple)
+    const patch = simple ? lowDetails : details
     frustum.setFromProjectionMatrix(
       projection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse),
     )
     for (const { tiles } of rows) {
       let run: T.Mesh | undefined
-      for (const { mesh, x, z, column, bounds } of tiles) {
+      for (const tile of tiles) {
+        const { mesh, base, x, z, column, bounds } = tile
         mesh.visible = false
+        mesh.geometry = base
         const distance = (x - camera.position.x) ** 2 + (z - camera.position.z) ** 2
         if (distance >= 153 ** 2 || !frustum.intersectsBox(bounds)) {
+          run = undefined
+          continue
+        }
+        const hole = patch?.mask(tile)
+        if (hole) {
+          base.setIndex(hole.index)
+          base.setDrawRange(0, hole.length)
+          mesh.visible = true
           run = undefined
           continue
         }

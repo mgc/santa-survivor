@@ -2,6 +2,7 @@ import { crowPosition } from './crow-flight.ts'
 import { bearing, clamp, diff, dist, forward, gap, type Vec } from './geometry.ts'
 import { barrierGap, isBarrier, solid } from './movement.ts'
 import type { Elf } from './player.ts'
+import { actorRise, snowCover, snowDepth } from './snowpack.ts'
 import { elevation } from './terrain.ts'
 import { logRise } from './timber.ts'
 import { saddleDrop } from './horse.ts'
@@ -76,10 +77,14 @@ export function trackCrow(s: World, p: Elf) {
   }
 }
 
+export function elfBase(s: World, p: Elf, cover: number) {
+  const log = p.horse || p.sled ? 0 : logRise(s, p)
+  return p.y + Math.max(log, actorRise(s, p, cover)) - (p.horse ? saddleDrop : 0)
+}
+
 function sight(s: World, p: Elf, now: number): { arrow: Arrow; crow?: number } {
   const aim = bowAim(p, now)
-  const y =
-    elevation(p.x, p.z) + p.y + (p.horse ? -saddleDrop : p.sled ? 0 : logRise(s, p)) + bowHeight
+  const y = elevation(p.x, p.z) + elfBase(s, p, snowCover(s, now)) + bowHeight
   function shot(yaw: number, angle: number): Arrow {
     const f = forward(yaw)
     return {
@@ -102,7 +107,7 @@ function sight(s: World, p: Elf, now: number): { arrow: Arrow; crow?: number } {
   let closest = 1
   let result: { arrow: Arrow; crow?: number } = { arrow: free }
   for (const c of s.crows) {
-    const q = crowPosition(c, now)
+    const q = crowPosition(c, now, s)
     const dx = q.x - free.from.x,
       dz = q.z - free.from.z
     const dy = q.y + elevation(q.x, q.z) - y
@@ -120,7 +125,7 @@ function sight(s: World, p: Elf, now: number): { arrow: Arrow; crow?: number } {
     const miss = Math.hypot(across, vertical) / (0.4 + (held ? 0.29 : 0.115) * range)
     if (miss >= closest) continue
 
-    const lead = intercept(c, p, free, travel)
+    const lead = intercept(s, c, p, free, travel)
     if (!lead) continue
     const aimed = shot(lead.yaw, lead.angle)
     // Only promise a hit if the path is clear all the way to this bird.
@@ -135,10 +140,10 @@ function sight(s: World, p: Elf, now: number): { arrow: Arrow; crow?: number } {
 
 // Iterate to the time the arrow tip meets the moving body. The shoulder
 // offset is perpendicular to the shot, and the tip starts past the grip.
-function intercept(c: Crow, p: Vec, a: Arrow, t: number) {
+function intercept(s: World, c: Crow, p: Vec, a: Arrow, t: number) {
   const speed = arrowSpeed(a)
   for (let i = 0; i < 6 && t <= 1.5; i++) {
-    const at = crowPosition(c, a.at + t * 1000)
+    const at = crowPosition(c, a.at + t * 1000, s)
     const d = Math.max(bowOffset, dist(p, at))
     const horizontal = Math.sqrt(d * d - bowOffset ** 2)
     const rise = at.y + elevation(at.x, at.z) - a.from.y + (gravity * t * t) / 2
@@ -170,6 +175,7 @@ export function flight(a: Arrow, ms: number) {
 // Check the path from the archer through the grip too, so standing
 // flush with a wall can't put the arrow on the far side of it.
 export function trace(s: World, a: Arrow, start: number, end: number) {
+  const cover = snowCover(s)
   const bodies: {
     q: ShotTarget
     center: Vec
@@ -179,7 +185,8 @@ export function trace(s: World, a: Arrow, start: number, end: number) {
     head: boolean
   }[] = []
   function body(q: ShotTarget, low: number, high: number, radius: number, offset = 0) {
-    const base = elevation(q.x, q.z)
+    const rise = 'kind' in q || 'explosive' in q ? actorRise(s, q, cover) : 0
+    const base = elevation(q.x, q.z) + rise
     const f = forward('yaw' in q ? q.yaw : 0)
     const center = { x: q.x + f.x * offset, z: q.z + f.z * offset }
     bodies.push({ q, center, bottom: base + low, top: base + high, radius, head: offset !== 0 })
@@ -205,7 +212,7 @@ export function trace(s: World, a: Arrow, start: number, end: number) {
   }
   for (const p of Object.values(s.players)) {
     if (!p.hp || !p.connected || p.id === a.owner) continue
-    const base = p.y + (p.horse ? -saddleDrop : p.sled ? 0 : logRise(s, p))
+    const base = elfBase(s, p, cover)
     body(p, base, base + 1.8, 0.38)
   }
   for (const b of s.barrels) {
@@ -224,7 +231,8 @@ export function trace(s: World, a: Arrow, start: number, end: number) {
   function collision(ms: number) {
     const pt = flight(a, ms)
     const h = pt.y - elevation(pt.x, pt.z)
-    if (h <= 0) return true
+    const depth = snowDepth(pt.x, pt.z, cover)
+    if (h <= depth) return true
     for (const b of nearby(pt.x, pt.z)) {
       if (h > b.h || gap(pt, b) > 0) continue
       if (b.site && (s.timber[b.site]?.fall || (s.patches[b.site] === 0 && smallTrees.has(b.site))))
@@ -232,7 +240,7 @@ export function trace(s: World, a: Arrow, start: number, end: number) {
       if (!solid(b, s)) continue
       return true
     }
-    if (h < 1.7 && s.defenses.some((d) => isBarrier(d) && barrierGap(pt, d) <= 0)) return true
+    if (h < 1.7 + depth && s.defenses.some((d) => isBarrier(d) && barrierGap(pt, d) <= 0)) return true
     for (const body of bodies) {
       const { center, bottom, top, radius } = body
       if (
@@ -246,7 +254,7 @@ export function trace(s: World, a: Arrow, start: number, end: number) {
     // arrow crosses it. A slow frame must not freeze a bird at tick end.
     if (h < 8)
       for (const c of s.crows) {
-        const { x, y, z } = crowPosition(c, a.at + Math.max(0, ms))
+        const { x, y, z } = crowPosition(c, a.at + Math.max(0, ms), s)
         if ((pt.x - x) ** 2 + (pt.z - z) ** 2 > 0.36 ** 2) continue
         if (Math.abs(pt.y - elevation(x, z) - y) <= 0.32)
           return { q: { id: c.id, crow: c, x, z, height: y }, head: false }

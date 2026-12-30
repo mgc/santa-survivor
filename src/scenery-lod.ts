@@ -1,5 +1,7 @@
 import * as T from 'three'
 import type { Models } from './models.ts'
+import { bendGrove, bendTree, windPadding } from './tree-wind.ts'
+import { treeSurface, woodMaterial } from './tree-surface.ts'
 
 // R stores coverage, G and B carry lighting and the type of surface,
 // premultiplied by coverage to keep the background out of the mipmaps.
@@ -9,6 +11,10 @@ export const shootPaint = /* glsl */ `
     float wood=1.-smoothstep(.17,.348,tone.y);
     float ice=smoothstep(.709,.92,tone.y);
     vec3 blade=base*vec3(1.38,1.51,1.147)+vec3(.005,.009,.014);
+    // The wax on a spruce needle reflects a little neutral light.
+    // Keep the new bevels from turning cyan under the blue skylight.
+    float wax=dot(blade,vec3(.24,.64,.12));
+    blade=mix(blade,vec3(wax),.16);
     blade=mix(blade,vec3(.119,.054,.024),wood);
     blade+=ice*vec3(.25,.37,.481);
     return blade*(.18+2.26*tone.x*tone.x);
@@ -27,14 +33,22 @@ export const groveDetail: Band = [36, 44]
 // The camera can move this far before the CPU refreshes instance lists.
 export const sceneryTravel = 0.72
 const stagger = 0.05
+const fogEnd = 2.18
+const slack = sceneryTravel + 0.12
 export const nearest = ([start]: Band) => start / (1 + stagger)
 export const furthest = ([, end]: Band) => end / (1 - stagger)
+
+// The shader already hides these trees entirely. Round outwards to whole
+// metres so a strengthening squall doesn't rebuild every list every frame.
+export function spruceReach(density: number) {
+  const end = density > 0 ? Math.min(spruceFar[1], fogEnd / density) : spruceFar[1]
+  return Math.ceil(Math.max(spruceNear[1], end) / (1 - stagger) + slack)
+}
 
 // Match the shader's per-tree stagger, with a few extra centimetres for
 // differences in float precision and the GPU sine approximation.
 export function spruceRanges(x: number, z: number) {
   const scale = 1 + stagger * Math.sin(2.37 * x + 3.71 * z)
-  const slack = sceneryTravel + 0.12
   // Both meshes have the same silhouette. Only the near shader runs
   // during the detail fade. The middle copy starts at the exact cut.
   const cut = spruceNear[1] / scale
@@ -97,13 +111,12 @@ function fade([a, b]: Band) {
   return `1. - smoothstep(${a.toFixed(1)}, ${b.toFixed(1)}, treeD)`
 }
 
-// At maximum gust the sum of the two waves moves a tip at most
-// .041 * 1.29 metres along an almost unit vector. Reset before padding
-// because all the instances share one geometry, including after a reset.
-export function needleBounds(geometry: T.BufferGeometry) {
+// Reset before padding because all instances share the same geometry,
+// including after a context reset.
+export function needleBounds(geometry: T.BufferGeometry, padding = windPadding) {
   geometry.computeBoundingSphere()
   const sphere = geometry.boundingSphere!
-  sphere.radius += 0.06
+  sphere.radius += padding
   return sphere
 }
 
@@ -135,7 +148,8 @@ export function treeMaterial(
   base: T.MeshLambertMaterial,
   enter?: Band,
   exit?: Band,
-  foliage?: Pick<Models, 'needles' | 'breeze' | 'relief'>,
+  foliage?: Pick<Models, 'needles' | 'breeze' | 'relief' | 'bark' | 'powder' | 'low'>,
+  tied = false,
 ) {
   // Both near batches use the same vertex buffer. Fade fine shading and
   // then switch the program on one exact distance, so a needle can never
@@ -147,7 +161,12 @@ export function treeMaterial(
   const mat = base.clone()
   mat.alphaToCoverage = true
   mat.customProgramCacheKey = () =>
-    base.customProgramCacheKey() + '-tree-' + enter + '-' + exit + (foliage ? '-needles' : '')
+    base.customProgramCacheKey() +
+    '-tree-' +
+    enter +
+    '-' +
+    exit +
+    (tied ? '-tied' : foliage ? '-needles' : '')
   mat.onBeforeCompile = (s, renderer) => {
     base.onBeforeCompile(s, renderer)
     const msaa = multisampled(renderer)
@@ -184,14 +203,16 @@ export function treeMaterial(
         // Match the hills' radial haze at long range. The last trees dissolve
         // at 137–193 m in sun, closer in snow and whiteouts.
         vFogDepth = mix(vFogDepth, length(mvPosition.xyz), smoothstep(18., 57., treeD));
-        distanceMask.xy *= 1. - smoothstep(1.55, 2.18, fogDensity * treeD);
+        distanceMask.xy *= 1. - smoothstep(1.55, ${fogEnd}, fogDensity * treeD);
       #endif
       if (distanceMask.x >= distanceMask.y) gl_Position = vec4(2., 2., 2., 1.);
     `,
         )
     s.fragmentShader = coverage(s.fragmentShader, msaa)
     if (foliage) {
-      if (closeDetail) {
+      // On Low the bark and snow relief are smaller than a pixel for most
+      // branches. Keep wind, painted needles and the same coverage cuts.
+      if (closeDetail && !foliage.low) {
         // Give high-frequency detail a longer approach than the CPU
         // batching window. Finish before either program changes hands.
         const first = (closeDetail[0] * 0.625).toFixed(1)
@@ -212,37 +233,22 @@ export function treeMaterial(
           )
       } else {
         s.fragmentShader =
-          `const float treeDetail = ${enter ? '0.' : '1.'};\n` + s.fragmentShader
+          `const float treeDetail = ${enter || foliage.low ? '0.' : '1.'};\n` + s.fragmentShader
       }
       s.uniforms.needles = { value: foliage.needles }
       s.uniforms.treeGrain = { value: foliage.relief }
-      s.uniforms.breeze = foliage.breeze
+      s.uniforms.treeBark = { value: foliage.bark }
+      s.uniforms.freshPowder = foliage.powder
+      bendTree(s, foliage.breeze, tied)
       // An MSAA edge may cover only one sample. Keep the needle UV
       // inside the triangle when the pixel center lies beyond the tip.
       s.vertexShader =
-        'uniform vec2 breeze; centroid varying vec2 sprig;\n' +
-        s.vertexShader.replace(
-          '#include <morphtarget_vertex>',
-          `
-          #include <morphtarget_vertex>
-          sprig=uv;
-          // The snow rests on the stiff branch. Only the projecting tips
-          // move. World position sets the phase of the travelling gust.
-          if (uv.x>0. && uv.y>.5) {
-            #ifdef USE_INSTANCING
-              vec3 twig=(instanceMatrix*vec4(position,1.)).xyz;
-            #else
-              vec3 twig=(modelMatrix*vec4(position,1.)).xyz;
-            #endif
-            float delay=dot(twig,vec3(.49,.86,.32));
-            float wave=sin(3.*breeze.x-delay)+.29*sin(8.*breeze.x-2.*delay);
-            transformed+=vec3(.61,.78,.16)*(wave*breeze.y*(1.-smoothstep(24.,46.,treeD)));
-          }
-        `,
-        )
+        'centroid varying vec2 sprig;\n' +
+        s.vertexShader.replace('#include <uv_vertex>', '#include <uv_vertex>\nsprig=uv;')
       s.fragmentShader =
         '#define EVERGREEN\n' +
         shootPaint +
+        treeSurface +
         'uniform sampler2D needles,treeGrain; centroid varying vec2 sprig;\n' +
         s.fragmentShader
           .replace(
@@ -253,28 +259,33 @@ export function treeMaterial(
             '#include <color_fragment>',
             `
           #include <color_fragment>
-          float ridge=0.;
+          vec3 slope=vec3(0.);
+          float frost=0.;
+          bool bark=sprig.x==0. && barkPaint(vColor.rgb);
           if(sprig.x>0.){
             vec3 cluster=texture2D(needles,sprig).rgb;
             ${msaa ? 'if(cluster.r<.16)discard;' : 'if(cluster.r < .323) discard;'}
             diffuseColor.a *= smoothstep(.048,.618,cluster.r);
             diffuseColor.rgb = shootPaint(diffuseColor.rgb,cluster);
-            ridge=treeDetail*clamp(2.7*(cluster.g-.56*cluster.r),-.42,.59);
-          } else if(vColor.r>vColor.g*1.22&&vColor.r<vColor.g*5.3&&vColor.r-vColor.b>.022){
-            // Project the timber grain around the trunk and over the roots.
-            // Two axes keep the knots continuous without a polar seam.
-            vec3 wood=brush*vec3(.467,.117,.467);
-            vec3 east=texture2D(treeGrain,wood.xy).rgb-.5;
-            vec3 north=texture2D(treeGrain,wood.zy+.431).rgb-.5;
-            float around=abs(brush.x)/(.04+abs(brush.x)+abs(brush.z));
-            vec3 bark=mix(east,north,around);
-            ridge=(.729+.271*treeDetail)*clamp(1.37*bark.b+.382*bark.r,-.4,.44);
-            diffuseColor.rgb*=1.+ridge*1.18;
+            slope.x=treeDetail*clamp(2.7*(cluster.g-.56*cluster.r),-.42,.59);
+            frost=treeDetail*smoothstep(.69,.94,cluster.b/max(.06,cluster.r));
+          } else if(treeDetail>0.&&bark) {
+            vec3 pigment=diffuseColor.rgb;
+            slope=barkPlates(brush,distanceMask.z,treeDetail,pigment);
+            diffuseColor.rgb=mix(diffuseColor.rgb,pigment,treeDetail);
           } else if(treeDetail>0.&&vColor.b>.094) {
-            vec2 slope=texture2D(treeGrain,(brush.xz+brush.y*vec2(.23,.48))*1.17).rg-.5;
-            vec2 dust=texture2D(paint,vec2(brush.x-.53*brush.z,brush.y-.37*brush.z)*1.41).rg-.5;
-            ridge=treeDetail*(slope.x*.49+slope.y*.38+dust.y);
-            diffuseColor.rgb*=1.+treeDetail*dot(dust,vec2(.261,.198));
+            // Scoured snow along the upper shoulder. The second plane
+            // keeps the hanging underside of a clump from stretching.
+            vec2 lip=brush.xz+brush.y*vec2(.23,.48);
+            vec2 crust=vec2(brush.x-.53*brush.z,brush.y-.37*brush.z);
+            vec2 drape=texture2D(treeGrain,lip*.93).rg-.5;
+            vec2 grain=texture2D(treeGrain,crust*2.73).rg-.5;
+            vec2 dust=texture2D(paint,crust*1.49).rg-.5;
+            vec2 fleck=texture2D(paint,vec2(brush.z-.31*brush.y,brush.x+.44*brush.y)*2.71).rg-.5;
+            slope=treeDetail*(vec3(drape.x,dot(drape,vec2(.23,.48)),drape.y)*.64+
+              vec3(grain,-dot(grain,vec2(.53,.37)))*.45);
+            diffuseColor.rgb*=1.+treeDetail*(dot(dust+fleck,vec2(.23,.17))+.18*drape.y);
+            frost=treeDetail*smoothstep(.142,.44,dust.y+fleck.g);
           }
         `,
           )
@@ -282,9 +293,21 @@ export function treeMaterial(
             '#include <normal_fragment_maps>',
             `
           #include <normal_fragment_maps>
-          if(sprig.x>0.) normal*=faceDirection;
-          vec3 tangent=cross(viewMatrix[1].xyz,normal);
-          normal=normalize(normal+ridge*.29*tangent);
+          if(sprig.x>0.) {
+            normal*=faceDirection;
+            normal=normalize(normal+slope.x*.36*cross(viewMatrix[1].xyz,normal));
+            if(freshPowder*treeDetail>0.) {
+              // Never fill the gaps in a needle spray. Frost binds to
+              // the individual upward-facing blades and exposed ends.
+              float exposure=.71*dot(normal,viewMatrix[1].xyz)+.32*sprig.y+.59*slope.x;
+              float load=freshPowder*treeDetail*smoothstep(.46,1.14,exposure);
+              diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.45,.56,.73),.74*load);
+              frost=max(frost,load);
+            }
+          } else if(treeDetail>0.) {
+            normal=treeNormal(normal,brush,-vViewPosition,slope);
+            if(bark) diffuseColor.rgb=dustBark(diffuseColor.rgb,normal,treeDetail);
+          }
         `,
           )
           .replace(
@@ -293,6 +316,11 @@ export function treeMaterial(
           // Transmitted light catches the tips of the thinnest green
           // shoots. The opaque snow layer above them stays cool.
           #if NUM_DIR_LIGHTS > 0
+            if(frost>0.){
+              vec3 halfRay=normalize(geometryViewDir+directionalLights[0].direction);
+              float glimmer=pow(max(0.,dot(normal,halfRay)),12.);
+              outgoingLight+=daylight*frost*(.045+.45*glimmer)*vec3(.82,.93,1.);
+            }
             if(sprig.x>0.){
               float side=max(0.,-dot(geometryViewDir,directionalLights[0].direction));
               float rim=side*side;
@@ -308,18 +336,42 @@ export function treeMaterial(
 }
 
 export const treeShadowProgram = 'tree-shadow'
+export const windShadowProgram = 'wind-shadow'
 export const needleShadowProgram = 'needle-shadow'
+
+export function groveMaterial(base: T.MeshLambertMaterial, m: Models, standing = true) {
+  const mat = treeMaterial(woodMaterial(m, base, true), undefined, groveDetail)
+  const compile = mat.onBeforeCompile
+  mat.onBeforeCompile = (s, renderer) => {
+    compile(s, renderer)
+    // A falling crown has no distant copy to take over. Switch just
+    // the coverage at the cut, reusing the orchard's warmed program.
+    const handoff = fade(groveDetail)
+    s.uniforms.groveStanding = { value: standing }
+    s.vertexShader =
+      'uniform bool groveStanding;\n' +
+      s.vertexShader.replace(handoff, '(groveStanding ? ' + handoff + ' : 1.)')
+    bendGrove(s, m.breeze)
+  }
+  return mat
+}
 
 // Offline pruning removes hidden triangles from the workshop tree.
 // Test the survivors against the same needle mask as the color pass.
-export function needleDepth(needles: T.Texture) {
+export function needleDepth(m: Pick<Models, 'needles' | 'breeze' | 'sceneryEye'>) {
   const depth = new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking })
   depth.customProgramCacheKey = () => needleShadowProgram
   depth.onBeforeCompile = (s) => {
-    s.uniforms.needles = { value: needles }
+    s.uniforms.needles = { value: m.needles }
+    s.uniforms.sceneryEye = { value: m.sceneryEye }
     s.vertexShader =
-      'varying vec2 shootUV;\n' +
-      s.vertexShader.replace('#include <uv_vertex>', '#include <uv_vertex>\nshootUV=uv;')
+      params +
+      'attribute vec2 _tip; uniform vec2 sceneryEye; varying vec2 shootUV;\n' +
+      s.vertexShader.replace(
+        '#include <uv_vertex>',
+        '#include <uv_vertex>\nshootUV=uv; float treeD=treeDistance(sceneryEye);',
+      )
+    bendTree(s, m.breeze, true, true)
     s.fragmentShader =
       'varying vec2 shootUV; uniform sampler2D needles;\n' +
       s.fragmentShader.replace(
@@ -335,29 +387,43 @@ export function needleDepth(needles: T.Texture) {
 
 // The depth pass sees the sun's camera. Use the actual eye for distance
 // and the shadow-map texels for a fixed pattern as the viewer moves.
-export function treeDepth(eye: T.Vector2, end: Band) {
+function treeDepth(m: Pick<Models, 'sceneryEye' | 'breeze'>, end: Band, evergreen: boolean) {
   const depth = new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking })
-  // One depth program serves every fade band, even for a landmark
-  // first seen far from the workshop. Only the two radii differ.
-  depth.customProgramCacheKey = () => treeShadowProgram
+  // Share each depth program across all fade bands. Only the two
+  // radii differ between the trunk and the other supports.
+  depth.customProgramCacheKey = () => (evergreen ? windShadowProgram : treeShadowProgram)
   depth.onBeforeCompile = (s) => {
-    s.uniforms.sceneryEye = { value: eye }
+    s.uniforms.sceneryEye = { value: m.sceneryEye }
     s.uniforms.treeBand = { value: new T.Vector2(...end) }
     s.vertexShader =
       params +
       'uniform vec2 sceneryEye,treeBand;\n' +
-      s.vertexShader.replace(
-        '#include <project_vertex>',
-        `
+      s.vertexShader
+        .replace(
+          '#include <uv_vertex>',
+          '#include <uv_vertex>\nfloat treeD=treeDistance(sceneryEye);',
+        )
+        .replace(
+          '#include <project_vertex>',
+          `
         #include <project_vertex>
-        float treeD = treeDistance(sceneryEye);
         distanceMask.xy = vec2(0., 1. - smoothstep(treeBand.x,treeBand.y,treeD));
         if (distanceMask.y <= 0.) gl_Position = vec4(2., 2., 2., 1.);
       `,
-      )
+        )
+    if (evergreen) bendTree(s, m.breeze, false, true)
+    else bendGrove(s, m.breeze)
     s.fragmentShader = coverage(s.fragmentShader, false)
   }
   return depth
+}
+
+export function branchDepth(m: Pick<Models, 'sceneryEye' | 'breeze'>, end: Band = [295, 300]) {
+  return treeDepth(m, end, true)
+}
+
+export function groveDepth(m: Pick<Models, 'sceneryEye' | 'breeze'>, end: Band = groveDetail) {
+  return treeDepth(m, end, false)
 }
 
 // A single mesh fades into the snow. Keep the original full-detail radius

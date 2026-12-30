@@ -1,9 +1,16 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
+import { finishWarmup } from '../src/canvas.ts'
 import { workshopOffset } from '../src/game/outpost.ts'
 import { winterShadows } from '../src/air.ts'
-import { groveDetail, needleDepth, timberDetail, treeDepth } from '../src/scenery-lod.ts'
+import {
+  branchDepth,
+  groveDepth,
+  groveDetail,
+  needleDepth,
+  timberDetail,
+} from '../src/scenery-lod.ts'
 import {
   compilePass,
   drawPixel,
@@ -352,14 +359,17 @@ test('shadow warmup uses the offscreen cache key and restores the fog and target
   const target = new T.WebGLRenderTarget(4, 4)
   const base = new T.WebGLRenderTarget(2, 2)
   let bound = base
+  const foliage = { sceneryEye: eye, breeze: { value: new T.Vector2() }, needles: new T.Texture() }
   for (const band of [groveDetail, timberDetail]) {
     const tree = new T.Mesh(new T.BoxGeometry(), new T.MeshLambertMaterial())
-    tree.customDepthMaterial = treeDepth(eye, band)
-    scene.add(tree)
+    tree.customDepthMaterial = groveDepth(foliage, band)
+    const spruce = new T.Mesh(tree.geometry, tree.material)
+    spruce.customDepthMaterial = branchDepth(foliage, band)
+    scene.add(tree, spruce)
   }
   const mat = new T.MeshLambertMaterial({ side: T.DoubleSide, alphaToCoverage: true })
   const yule = new T.Mesh(new T.BoxGeometry(), mat)
-  yule.customDepthMaterial = needleDepth(new T.Texture())
+  yule.customDepthMaterial = needleDepth(foliage)
   scene.add(yule)
   // The workshop tree has a different alpha mask from the eaves and
   // the gate. Prime the shared program once even when neither is visible.
@@ -379,13 +389,13 @@ test('shadow warmup uses the offscreen cache key and restores the fog and target
     assert(!caster.colorWrite)
     programs.add(caster.customProgramCacheKey())
   }
-  assert.equal(samples.children.length, 3)
-  assert.equal(programs.size, 3)
+  assert.equal(samples.children.length, 4)
+  assert.equal(programs.size, 4)
   const renderer = {
     extensions: { has: () => true },
     getRenderTarget: () => bound,
     setRenderTarget: (value: T.WebGLRenderTarget) => (bound = value),
-    compileAsync(objects: T.Object3D, eye: T.Camera, lights: T.Scene) {
+    compile(objects: T.Object3D, eye: T.Camera, lights: T.Scene) {
       assert.strictEqual(objects, samples)
       assert.strictEqual(eye, camera)
       assert.strictEqual(lights, scene)
@@ -399,7 +409,40 @@ test('shadow warmup uses the offscreen cache key and restores the fog and target
   assert.strictEqual(scene.fog, fog)
 })
 
-test('software renderers can prepare the beach without parallel shader compilation', async () => {
+test('a warm-up fence that never signals still lets the yard open', async (t) => {
+  let now = 0
+  t.mock.method(performance, 'now', () => now)
+  const token = {}
+  const calls: string[] = []
+  const gl = {
+    SYNC_GPU_COMMANDS_COMPLETE: 37143,
+    TIMEOUT_EXPIRED: 37147,
+    fenceSync(condition: number, flags: number) {
+      assert.equal(condition, this.SYNC_GPU_COMMANDS_COMPLETE)
+      assert.equal(flags, 0)
+      return token
+    },
+    flush() {
+      calls.push('flush')
+    },
+    clientWaitSync(handle: object, flags: number, timeout: number) {
+      assert.equal(handle, token)
+      assert.equal(flags, 0)
+      assert.equal(timeout, 0)
+      now += 2500
+      calls.push('check')
+      return this.TIMEOUT_EXPIRED
+    },
+    deleteSync(handle: object) {
+      assert.equal(handle, token)
+      calls.push('release')
+    },
+  }
+  await finishWarmup({ getContext: () => gl } as unknown as T.WebGLRenderer)
+  assert.deepEqual(calls, ['flush', 'check', 'release'])
+})
+
+test('software renderers can prepare the beach without parallel shader compilation', () => {
   const scene = new T.Scene()
   const camera = new T.Camera()
   const target = new T.WebGLRenderTarget(4, 4)
@@ -423,7 +466,7 @@ test('software renderers can prepare the beach without parallel shader compilati
   } as unknown as T.WebGLRenderer
   const ready = compilePass(renderer, target, scene, camera)
   assert.equal(bound, null)
-  assert.equal(await ready, scene)
+  assert.equal(ready, scene)
   assert(compiled)
 })
 

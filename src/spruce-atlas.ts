@@ -1,6 +1,7 @@
 import * as T from 'three'
 import type { Models } from './models.ts'
 import { shootPaint, spruceFar, treeMaterial } from './scenery-lod.ts'
+import { gust } from './tree-wind.ts'
 
 // Bake 32 views and normals of the shared spruce in one draw.
 // The left half holds its linear paint and coverage. The right half holds
@@ -104,11 +105,13 @@ function cards(m: Models, atlas: T.Texture, low: boolean) {
   material.onBeforeCompile = (s, r) => {
     apply(s, r)
     s.uniforms.spruceAtlas = { value: atlas }
+    if (low) s.uniforms.breeze = m.breeze
     const varyings = `
       varying vec4 views;
       varying vec4 card;
     `
     s.vertexShader =
+      (low ? gust : '') +
       varyings +
       s.vertexShader.replace(
         '#include <project_vertex>',
@@ -119,6 +122,16 @@ function cards(m: Models, atlas: T.Texture, low: boolean) {
       float radiusScale = length(instanceMatrix[0].xz);
       vec3 world = base + vec3(position.x * axis.x, 0., position.x * axis.y) * radiusScale;
       world.y += position.y * instanceMatrix[1].y;
+      ${
+        low
+          ? `
+      // Low keeps the two-triangle card. Sway the top in world space
+      // and leave the bottom edge pinned in the snow.
+      float lag=dot(base.xz,downwind)*.17;
+      world.xz+=downwind*(uv.y*radiusScale*force()*leader(pressure(lag),lag));
+      `
+          : ''
+      }
       vec4 mvPosition = viewMatrix * vec4(world, 1.);
       gl_Position = projectionMatrix * mvPosition;
       float angle = atan(dot(face, instanceMatrix[0].xz), dot(face, instanceMatrix[2].xz));

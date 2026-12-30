@@ -13,6 +13,7 @@ export const doorSwingMs = 250
 // One curved surface for all recipes. Angle wraps at the front of a Three
 // cylinder, so the currents and particle grids must tile in that direction.
 const fragment = `
+  #include <fog_pars_fragment>
   ${workshopProbe}
   varying vec3 reflection;
   uniform float daylight;
@@ -158,6 +159,7 @@ const fragment = `
     c+=env*vec3(.69,.94,.82)*(.019+.26*pow(1.-edge,3.));
     gl_FragColor=vec4(c*power,1.);
     #include <colorspace_fragment>
+    #include <fog_fragment>
   }`
 
 export function millTank(base: T.Object3D, m: Models, wood: T.Material) {
@@ -185,8 +187,10 @@ export function millTank(base: T.Object3D, m: Models, wood: T.Material) {
     power: { value: 1 },
   }
   const material = new T.ShaderMaterial({
-    uniforms,
+    fog: true,
+    uniforms: { ...uniforms, ...T.UniformsUtils.clone(T.UniformsLib.fog) },
     vertexShader: `
+      #include <fog_pars_vertex>
       varying vec3 reflection;
       varying vec2 uvTank;
       varying float facing;
@@ -194,6 +198,9 @@ export function millTank(base: T.Object3D, m: Models, wood: T.Material) {
       void main(){
         uvTank=uv;
         vec4 q=modelViewMatrix*vec4(position,1.);
+        #ifdef USE_FOG
+          vFogDepth=-q.z;
+        #endif
         vec3 n=normalize(normalMatrix*normal);
         facing=dot(n,normalize(-q.xyz));
         reflection=transpose(mat3(viewMatrix))*reflect(normalize(q.xyz),n);

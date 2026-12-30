@@ -34,6 +34,7 @@ def roots(M, x=0, z=0, r=1, steep=False, stump=False):
 # A branch bends under its snow load. The main stem, its two side
 # branches and their fans of needles share the same bent centerline.
 def limb(M, x, y, z, a, r, w, rise, seed):
+    starts = [(layer, len(layer.v)) for layer in (M, M.shadow)]
     rng = random.Random(713 + seed * 17)
     sweep = rng.uniform(-0.167, 0.154)
     lift = rng.uniform(-0.078, 0.176) + (0.144 if seed < 61 else 0.0)
@@ -132,13 +133,23 @@ def limb(M, x, y, z, a, r, w, rise, seed):
             M.shadow.pt(v, snow)
         for p, q in ((0, 1), (1, 3), (3, 2), (2, 0)):
             M.shadow.face((n + p, n + q, n + 4))
-        # Two slightly off-center rings. The windward side loses
-        # a little of its powder, while the lip hangs into the sprays.
+        # Round the lower, heavy loads at eye level. A shorter third
+        # ring turns the overhang down into the sprays. Higher, shorter
+        # shoots retain a two-ring cap and the same simple sun wedge.
+        low = y < 3.35 and r > 1.24
         sides = 4 if j else 5
+        profiles = [(0.453, 1.075, 0.961), (0.859, 0.782, 1.0)]
+        if low:
+            if j:
+                profiles = [(0.447, 1.087, 1.121), (0.864, 0.874, 0.98)]
+            else:
+                profiles = [(0.373, 1.05, 1.04), (0.726, 1.02, 1.19), (0.934, 0.623, 0.73)]
         v0 = M.pt(stem(0.004, 0.0, 0.099), shade(snow, 0.38))
         prev = None
-        for t, u, k in [(0.453 * extent, 1.075, 0.961), (0.859 * extent, 0.782, 1.0)]:
-            center = stem(t, lean * t, 0.714 * height)
+        for fraction, u, k in profiles:
+            t = fraction * extent
+            lip = 0.54 * fraction**4 if low else 0
+            center = stem(t, lean * t, (0.714 - lip) * height)
             along = (stem(t + 0.01) - stem(t - 0.01)).normalized()
             up = along.cross(V((c, 0.0, -s))).normalized()
             across = up.cross(along)
@@ -155,9 +166,28 @@ def limb(M, x, y, z, a, r, w, rise, seed):
                 for i in range(sides):
                     M.face((v0, ring[(i + 1) % sides], ring[i]))
             prev = ring
-        end = M.pt(stem(extent, lean, 0.043), shade(snow, 0.773))
+        end = M.pt(stem(extent, lean, -0.021 if low else 0.043), shade(snow, 0.773))
         for i in range(sides):
             M.face((prev[i], prev[(i + 1) % sides], end))
+        if low and not j:
+            # A final tuft of needles pushes out of the loaded tip. Give
+            # it a small second shoot out of plane for the side view.
+            for sign in (-1, 1):
+                p = stem(extent * 0.72, lean + sign * 0.04, -0.043)
+                q = stem(extent + 0.111, lean + sign * 0.172, -0.116 + sign * 0.082)
+                sprig(M, p, q, 0.144, sign * 0.819, shade(tint, 1.82), rng)
+
+    # The branch, its powder, hanging cones and the simplified shadow
+    # all pivot at the same height on the trunk. Project onto its axis
+    # so a wide fan bends with the wood supporting it. Clay stores -Z.
+    for layer, first in starts:
+        if not hasattr(layer, "wind"):
+            layer.wind = {}
+        for index in range(first, len(layer.v)):
+            px, nz, _ = layer.v[index]
+            reach = max(0, (px - x) * s - (nz + z) * c)
+            flex = min(1, (reach / r) ** 1.6 * (r / 2.29) ** .78)
+            layer.wind[index] = (.5 + s * .5, .5 + c * .5, flex, y + rise)
 
 
 def crown(M, scale, first):
@@ -199,8 +229,24 @@ def crown(M, scale, first):
 
 def evergreen(M, name):
     sky_light(M)
-    M.shadow.build(name + "Shadow")
-    needle_paint(M, M.build(name).data)
+    for layer in (M, M.shadow):
+        mesh = layer.build(name + ("Shadow" if layer is M.shadow else "")).data
+        if layer is M:
+            needle_paint(M, mesh)
+        # The gate and collectible boughs have fixed supports. On free
+        # trees, interpolate along the same vertical span as the trunk.
+        span = {"BlueSpruce": (1.474, 7.749), "FlagFir": (1.38, 6.546),
+                "MarkedPine": (2.777, 12.362)}.get(name)
+        # Two temporary UV sets become one normalized four-byte _WIND
+        # in pack.mjs. Blender inverts the second component on export.
+        axis = mesh.uv_layers.new(name="Axis")
+        bend = mesh.uv_layers.new(name="Flex")
+        for loop in mesh.loops:
+            i = loop.vertex_index
+            u, v, flex, y = layer.wind.get(i, (.5, .5, 0, layer.v[i][2]))
+            sway = max(0, min(1, (y - span[0]) / (span[1] - span[0]))) if span else 0
+            axis.data[loop.index].uv = (u, 1 - v)
+            bend.data[loop.index].uv = (flex, 1 - sway)
 
 
 M = Clay()

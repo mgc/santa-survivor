@@ -1,5 +1,6 @@
 import * as T from 'three'
 import type { Melee } from './game/duel.ts'
+import type { guardPose } from './defense.ts'
 
 // Endpoints on the blade in the load's local coordinates (art/kit.py).
 // Keep the last few actual poses, so a trail follows even a turning elf.
@@ -33,6 +34,8 @@ export function bladeTrail(root: T.Group, load: T.Group) {
     depthWrite: false,
     side: T.DoubleSide,
   })
+  // A flat additive strip needs no ordering between its two sides.
+  mat.forceSinglePass = true
   const ribbon = new T.Mesh(geometry, mat)
   root.add(ribbon)
   ribbon.frustumCulled = false
@@ -40,7 +43,18 @@ export function bladeTrail(root: T.Group, load: T.Group) {
   const point = new T.Vector3()
   let last = 0,
     samples = 0
-  return (kind: Melee | undefined, age: number, now: number) => {
+  const sparks = contactSparks(root, load)
+  function streak(
+    kind: Melee | undefined,
+    age: number,
+    now: number,
+    guard?: ReturnType<typeof guardPose>,
+  ) {
+    sparks(guard)
+    if (guard) {
+      kind = guard.kind
+      age = guard.streak
+    }
     if (!kind || age < -104 || age > 125) {
       ribbon.visible = false
       samples = 0
@@ -63,7 +77,54 @@ export function bladeTrail(root: T.Group, load: T.Group) {
       geometry.setDrawRange(0, (samples - 1) * 6)
       data.needsUpdate = true
     }
-    mat.opacity = 0.51 * (1 - T.MathUtils.smoothstep(age, 12, 125))
+    mat.opacity = (guard ? 0.143 : 0.51) * (1 - T.MathUtils.smoothstep(age, 12, 125))
     ribbon.visible = samples > 1
+  }
+  return { streak, ribbon }
+}
+
+const reducedMotion = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')
+
+// Short, tapered glints open at the edge on confirmed contact. A parry
+// throws a wider fan than a block. Use the same draw path as frostSteps.
+function contactSparks(parent: T.Group, load: T.Group) {
+  const rays = new T.InstancedMesh(
+    new T.OctahedronGeometry(),
+    new T.MeshBasicMaterial({ color: 0xffc243 }),
+    16,
+  )
+  rays.visible = rays.frustumCulled = false
+  parent.add(rays)
+  const pose = new T.Object3D()
+  const ray = new T.Vector3()
+  const up = new T.Vector3(0, 1, 0)
+  return (guard?: ReturnType<typeof guardPose>) => {
+    rays.visible = false
+    if (!guard || guard.since >= 166 || reducedMotion?.matches) return
+    const { kind, since, parry } = guard
+    const [y, z] = edge[kind]
+    const t = since / 166
+    const size = parry ? 1.44 : 1.09
+    const spread = (0.073 + 0.973 * Math.sqrt(t)) * size
+    const width = (1 - t * t) * size
+    rays.position
+      .set(0, Math.min(0.319, y * 0.69), z * 0.3)
+      .applyQuaternion(load.quaternion)
+      .add(load.position)
+    rays.material.color.setHex(parry ? 0xfff9cd : 0xffbe2c)
+    rays.count = parry ? 16 : 11
+    for (let i = 0; i < rays.count; i++) {
+      const a = i * 2.4
+      const length = 0.64 + 0.36 * Math.sin(2.25 * i)
+      ray.set(Math.cos(a), Math.sin(a), 0.53 * Math.sin(i * 4.13)).normalize()
+      pose.position.copy(ray).multiplyScalar(spread * length)
+      pose.position.y -= 0.163 * t * t
+      pose.quaternion.setFromUnitVectors(up, ray)
+      pose.scale.set(0.041, 0.218 * length, 0.041).multiplyScalar(width)
+      pose.updateMatrix()
+      rays.setMatrixAt(i, pose.matrix)
+    }
+    rays.instanceMatrix.needsUpdate = true
+    rays.visible = true
   }
 }

@@ -1,10 +1,26 @@
 # Forest draw distance and performance
 
+## Close trees in a snowstorm
+
+Stand by the Timber Run lantern and look under a low bough. The wind carries a gust from one crown to the next. Heavy snow caps move with their branches, while the exposed sprays flutter faster. Turn toward the wind to see individual limbs lifting and falling. Fresh powder whitens raised edges of the bark and the sunlit tips of the needles. It recedes with the drifts over the next few days.
+
+The design follows the three scales of motion in [SpeedTree’s games wind guide](https://docs.unity.com/en-us/speedtree-modeler/10/wind-games) and the separation of branch motion from leaf ripple in its [fan controls](https://docs.unity.com/en-us/speedtree-modeler/10/fan-games). The game uses its own Blender models, maps and WebGL shaders. There is no SpeedTree runtime dependency.
+
+- [The tree generator](../art/landmarks.py) records two components of branch direction, flex and attachment height in four bytes per vertex. Each tuft, twig, cone and snow cap shares the pivot of its main limb. The shadow wedges use the same weights.
+- [The vertex shader](../src/tree-wind.ts) bends the trunk above the fixed base. It projects the valley wind onto each branch, adds lift and lateral movement, then ripples the free tips. The storm’s strength controls the amplitude. Wind eases out as a felled tree reaches the ground. The workshop tree flexes at its loose ends so the wires stay in place.
+- The bare apple tree and the silver birches bend above the lower forks. [The icicle test](../tests/timber.test.ts) checks every vertex of each supporting face against this boundary. The upper twigs, fruit and snow move together. A rotated bark projection draws the short, dark pores of the birch trunks.
+- Following [SpeedTree’s wind shader guidance](https://docs.unity.com/en-us/speedtree-runtime-sdk/10/wind-shader-configuration), motion fades between 26 and 42 m, before the distant spruce cards take over. Low graphics uses a cheaper top bend on its foreground cards.
+- The [bark map](../art/bark.mjs) packs two slopes and pigment into 512 × 512 pixels. Applying it in the original coordinates keeps the grain attached as a trunk falls. The [needle map](../art/needles.mjs) adds a lit bevel to each blade and keeps full coverage precision at 1024 × 768. [SpeedTree’s material guide](https://docs.unity.com/en-us/speedtree-modeler/10/materials-and-maps) informed the use of relief and transmission. The broadest eye-level boughs have a third ring of snow and two sprays beneath the lip.
+
+`pnpm test:trees` checks two opposite plantings and the shadow from a fixed camera. It compares crown displacement under a light breeze and a full storm, checks stationary roots and measures branch motion looking straight upwind. It also verifies that the clock wraps smoothly, fresh powder lightens the foliage and distant trees settle before the card transition.
+
+## Draw distance
+
 Walking away from a spruce used to remove it at 127 m from the camera. The ten tall timber trees disappeared at 103 m from the player. Both could stand out against the sky.
 
 [Watch the 22-second comparison](../evidence/forest/distance.mp4). The first two shots cross the old cutoffs in both directions. The next two show changing detail at Timber Run. The last follows the chase camera up the lane.
 
-The renderer keeps a two-triangle impostor ready for each living hillside spruce. An impostor is an upright card showing the tree from the camera’s direction. During loading and on WebGL context restoration, the renderer bakes 16 angles of the middle mesh into one texture. Two neighboring views blend as the camera moves around a trunk. The cards use the tree’s original scale, tint, painted material and live lighting. Their surface normals account for variations in trunk height and spread. The ten timber trees keep their existing middle meshes at long range.
+The renderer keeps a two-triangle impostor ready for each living hillside spruce. An impostor is an upright card showing the tree from the camera’s direction. During loading and on WebGL context restoration, the renderer bakes 32 angles of the middle mesh into one texture. Two neighboring views blend as the camera moves around a trunk. The cards use the tree’s original scale, tint, painted material and live lighting. Their surface normals account for variations in trunk height and spread. The ten timber trees keep their existing middle meshes at long range.
 
 ## Where to look
 
@@ -15,14 +31,14 @@ From the lane, walk toward the Timber Run sign and watch the snow on the high br
 | Transition | Range |
 | --- | ---: |
 | Spruce shadow fades | 14–20 m |
-| Full spruce to middle mesh | 16–20 m |
+| Close spruce detail fades | 10–20 m |
 | Tall timber to middle mesh | 28–34 m |
 | Birch and holly to simpler meshes | 36–44 m |
-| Middle spruce to impostor | 47–59 m |
+| Middle spruce to impostor | 43–59 m |
 
 The shadow pass draws a middle spruce even when the tree is behind the camera. It fades in shadow-map texels. On screen, multisampling smooths the dither. Devices without it split pixels between models, which can show a fine pattern in motion. Beyond the detail bands, the fog density sets the final fade. Clear weather gives about 137–193 m, snow 97–136 m, fog 55–78 m and storms 48–68 m before the per-tree offset. Fog and storms can overlap the last detail transition.
 
-The [atlas](../src/spruce-atlas.ts) replaces 387 triangles per distant spruce with two. It uses one 1280 × 1024 RGBA8 render target, about 6.7 MiB with mipmaps, plus the depth attachment and instance buffers. There is one extra draw at preparation time. The build adds about 2.5 KiB of gzipped JavaScript and no new model or texture downloads. At a steep angle an upright card can look flatter than a mesh.
+The [atlas](../src/spruce-atlas.ts) replaces 4,653 triangles per distant spruce with two. One 1280 × 1920 RGBA8 texture holds the paint and normals, about 12.5 MiB with mipmaps. The renderer prepares the atlas in one draw and releases the temporary depth buffer. At a steep angle an upright card can look flatter than a mesh.
 
 ## Visual checks
 
@@ -46,7 +62,7 @@ For a check on sudden changes, compare the same 192 × 138 pixel region over the
 
 This measures abrupt brightness changes in those shots. It includes camera motion, changes in occlusion and texture compression. All image captures were separate from performance sampling.
 
-## Frame time
+## Frame time in the original draw distance study
 
 Reference revision `399ded2` of `automerge-perf` and the new renderer at `a2eb711` ran on the same RTX 4080 in Playwright Chromium through ANGLE and D3D12. Each pass used the production bundle at 1920 × 1080. The benchmark feeds repeatable snapshots in place of networking. The client still runs prediction, camera motion, HUD, scene updates and rendering. The staged sled run follows the descent route at a fixed speed.
 

@@ -710,6 +710,10 @@
 }
 /* Keep all five recipes in view on a widescreen display. */
 @media (min-aspect-ratio: 5/3) {
+  .help .binding {
+    min-height: 1.52rem;
+    padding-block: 0.06rem;
+  }
   #modal .kitchen .entry {
     padding-block: 0.22rem;
   }

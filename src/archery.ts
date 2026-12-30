@@ -17,6 +17,7 @@ import type { Models } from './models.ts'
 import type { Elf } from './game/player.ts'
 import type { World } from './game/world.ts'
 import { snowHeight } from './snow.ts'
+import { snowCover, snowDepth } from './game/snowpack.ts'
 import { elevation } from './game/terrain.ts'
 
 const up = new T.Vector3(0, 1, 0)
@@ -90,7 +91,14 @@ export function longbow(load: T.Group) {
   const nock = new T.Vector3(),
     tip = new T.Vector3()
   bow.visible = false
-  return (p: Elf, now: number, yaw: number, active: boolean, shot?: ReturnType<typeof bowAim>) => {
+  return (
+    p: Elf,
+    now: number,
+    yaw: number,
+    active: boolean,
+    shot?: ReturnType<typeof bowAim>,
+    rolling = false,
+  ) => {
     bow.visible = active
     if (!active) return
     const aim = shot ?? bowAim(p, now)
@@ -115,7 +123,7 @@ export function longbow(load: T.Group) {
     )
     const bend = 0.31 * power + 0.06 * kick * Math.sin(age < 320 ? age * 0.095 : 0)
     nock.set(0, 0, nockDistance(power) + 0.085 * kick * Math.cos(age < 320 ? age * 0.083 : 0))
-    arrow.visible = age >= followThrough
+    arrow.visible = age >= followThrough && !rolling
     arrow.position.copy(nock)
     arrow.position.z -= shaftLength
     for (const { wood, string, side } of limbs) {
@@ -182,6 +190,7 @@ export function arrows(scene: T.Scene, shadows?: Models['shadows']) {
     actors: Map<number, ReturnType<typeof arrowMount>>,
     birds: { root: T.Object3D; inverse: T.Quaternion }[],
   ) => {
+    const cover = snowCover(s, now)
     updated.clear()
     for (const mesh of batches) mesh.count = 0
     let count = 0,
@@ -210,8 +219,8 @@ export function arrows(scene: T.Scene, shadows?: Models['shadows']) {
         if (!bird?.root.visible) continue
         position.copy(bird.root.position)
         direction.applyQuaternion(bird.inverse).applyQuaternion(bird.root.quaternion)
-      } else if (hit && at.y - elevation(at.x, at.z) < 0.01) {
-        position.y = snowHeight(at.x, at.z)
+      } else if (hit && at.y - elevation(at.x, at.z) < snowDepth(at.x, at.z, cover) + 0.01) {
+        position.y = snowHeight(at.x, at.z, cover)
         // Let the snow receive a soft contact under the buried point
         // and the lower part of the shaft, even on slopes.
         const shade = Math.min(1, (embedTime - now + hit.at) / 350)

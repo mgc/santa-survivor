@@ -7,6 +7,7 @@ import { wornHat, type Defense, type World } from './world.ts'
 import { hasBench } from './designs.ts'
 import { stepLength, tune } from './rules.ts'
 import { snowAngel } from './snow-angel.ts'
+import { walkingDrag } from './snowpack.ts'
 import { limits, nearby, smallTrees } from './yard.ts'
 import { onDeck } from './terrain.ts'
 import {
@@ -110,17 +111,18 @@ export function resolve(p: Vec, r: number = tune.radius, s?: World, sliding?: Ve
 }
 
 // The crew's permanent upgrades apply to walking and hauling alike.
-export function walkingMultiplier(s: World, p: Vec) {
+export function walkingMultiplier(s: World, p: Vec, now = s.now, pushing = false) {
   let k = 1
   if (s.owned.includes('walk')) k += tune.walkGain
   if (s.owned.includes('shoes') && !indoors(p) && !onDeck(p.x, p.z) && !onIce(p.x, p.z))
     k += tune.snowGain
+  else if (!pushing) k *= walkingDrag(s, p, now)
   return k
 }
 
 export function speed(p: Elf, s?: World, now = s?.now ?? 0) {
   if (!p.hp) return 0.96
-  let k = s ? walkingMultiplier(s, p) : 1
+  let k = s ? walkingMultiplier(s, p, now, p.pushing) : 1
   if (s && wornHat(s, p) === 'wolfHat') k *= 1 + tune.wolfWalkGain
   if (s && Object.values(s.players).some((q) => q.on === p.id)) k *= 0.8
   if (now < p.swiftUntil) k *= 1 + tune.popsicleGain

@@ -1,6 +1,7 @@
 // Two seamless local pigment fields. A stretched, warped grain also gives
 // the wood and cloth a brushed surface without using photographic sources.
 import sharp from 'sharp'
+import { paintBark } from './bark.mjs'
 import { paintNeedles } from './needles.mjs'
 let seed = 18
 const random = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
@@ -169,3 +170,4 @@ await sharp(water, { raw: { width: side, height: side, channels: 3 } })
   .toFile('public/ripples.webp')
 
 await paintNeedles('public/needles.webp')
+await paintBark('public/bark.webp', noise, random)

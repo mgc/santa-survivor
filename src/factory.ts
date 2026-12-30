@@ -1,3 +1,4 @@
+import { squall } from './game/snowpack.ts'
 import { chimneys } from './chimneys.ts'
 import { lampShader, lampHalos } from './lamp-light.ts'
 import { finishSurface } from './surface.ts'
@@ -179,7 +180,7 @@ function hearth(s: T.Scene, m: Models) {
       festive.visible = bulbs.visible = eaves.visible && hasBench(world)
       occupied.value = Number(hasBench(world))
       halos(t, level, cabin.visible, eaves.visible, bulbs.visible)
-      smoke(t, world.weather === 'storm', level, cabin.visible, eaves.visible)
+      smoke(t, squall(world), level, cabin.visible, eaves.visible)
     },
   }
 }

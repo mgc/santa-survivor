@@ -1,9 +1,11 @@
 import * as T from 'three'
 import { blastRadius, flightEnd, throwPoint } from './game/damage.ts'
 import { trapped, type Elf } from './game/player.ts'
+import { snowCover, snowDepth } from './game/snowpack.ts'
 import { elevation } from './game/terrain.ts'
 import { live, projectiles, type World } from './game/world.ts'
 import { glow, type Models } from './models.ts'
+import { snowHeight } from './snow.ts'
 import { snowball } from './snowballs.ts'
 
 export function thrownItems(scene: T.Scene, models: Models) {
@@ -31,6 +33,7 @@ export function thrownItems(scene: T.Scene, models: Models) {
   const color = new T.Color()
   return (s: World, now: number) => {
     let n = 0
+    const cover = snowCover(s, now)
     if (live(s))
       for (const g of projectiles(s)) {
         if (now < g.releaseAt) continue
@@ -41,7 +44,7 @@ export function thrownItems(scene: T.Scene, models: Models) {
         ball.visible = 'landAt' in g
         shell.visible = !ball.visible
         const body = ball.visible ? ball : shell
-        throwPoint(g, now, body.position)
+        throwPoint(g, now, body.position, cover)
         body.rotation.set(-age * 13.9 - 0.3, age * 4.1, -0.22 - age * 4.8)
         flame.material.opacity = 0.8 + 0.2 * Math.sin(age * 75)
         const { x, z } = body.position
@@ -51,7 +54,7 @@ export function thrownItems(scene: T.Scene, models: Models) {
           const t = ((i + age * 76) % 18) / 18
           const at = now - t * (ball.visible ? 54 : 276)
           if (at < g.releaseAt) continue
-          throwPoint(g, at, spark.position)
+          throwPoint(g, at, spark.position, cover)
           spark.position.x += 0.16 * t * Math.sin(i * 8.2)
           spark.position.y += t * (0.18 * Math.cos(i * 11) - 0.22 * t)
           spark.scale.setScalar((0.068 + 0.025 * Math.sin(i * 5)) * (1 - t))
@@ -101,21 +104,47 @@ export function blastPreview(scene: T.Scene) {
   diamond.add(dot)
   marks.add(diamond)
   scene.add(marks)
+  let lastCover = -1
   return (s: World, p: Elf) => {
     marks.visible =
       live(s) && p.hp > 0 && !p.slip && !trapped(p, s.now) && p.hand?.kind === 'grenade'
     if (!marks.visible) return
     const end = flightEnd(s, p, 'grenade')
-    diamond.position.set(end.x, elevation(end.x, end.z) + 0.12, end.z)
+    const cover = snowCover(s)
+    if (
+      diamond.position.x === end.x &&
+      diamond.position.z === end.z &&
+      Math.abs(cover - lastCover) < 0.005
+    )
+      return
+    lastCover = cover
+    const surface = (x: number, z: number) => {
+      const base = elevation(x, z)
+      return cover ? Math.max(base, snowHeight(x, z)) + snowDepth(x, z, cover) : base
+    }
+    const level = elevation(end.x, end.z) + snowDepth(end.x, end.z, cover)
+    diamond.position.set(end.x, level + 0.12, end.z)
+    // The centre marker can straddle a steep bank. After the quarter turn
+    // around X, local Z controls world height and local Y points north.
+    for (const marker of [diamond, dot]) {
+      const p = marker.geometry.attributes.position
+      for (let i = 0; i < p.count; i++) {
+        const offset = cover ? surface(end.x + p.getX(i), end.z - p.getY(i)) - level : 0
+        p.setZ(i, offset)
+      }
+      p.needsUpdate = true
+    }
     for (let i = 0; i < count * 2; i++) {
       const angle = ((Math.floor(i / 2) + (i % 2) * 0.61) * 2 * Math.PI) / count
       const dx = Math.sin(angle),
         dz = Math.cos(angle)
       const x = end.x + blastRadius * dx,
         z = end.z + blastRadius * dz
-      const h = elevation(x, z) + 0.115
+      const h = surface(x, z) + 0.115
       points.setXYZ(2 * i, x, h, z)
-      points.setXYZ(2 * i + 1, x - 0.105 * dx, h, z - 0.105 * dz)
+      const ix = x - 0.105 * dx,
+        iz = z - 0.105 * dz
+      points.setXYZ(2 * i + 1, ix, cover ? surface(ix, iz) + 0.115 : h, iz)
     }
     points.needsUpdate = true
   }

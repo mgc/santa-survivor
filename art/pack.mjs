@@ -5,6 +5,24 @@ import { dedup, weld, meshopt } from '@gltf-transform/functions'
 import { MeshoptEncoder, MeshoptDecoder } from 'meshoptimizer'
 import sharp from 'sharp'
 import { mkdir, readFile } from 'node:fs/promises'
+
+// Carry normalized channels through Blender in two UV pairs. Convert
+// before welding so shared positions at a hinge retain their own weights.
+function packPairs(primitive, first, attribute) {
+  const a = 'TEXCOORD_' + first
+  const b = 'TEXCOORD_' + (first + 1)
+  const left = primitive.getAttribute(a)
+  const right = primitive.getAttribute(b)
+  const pairs = new Uint8Array(left.getCount() * 4)
+  for (let i = 0; i < left.getCount(); i++) {
+    const values = [...left.getElement(i, []), ...right.getElement(i, [])]
+    for (let j = 0; j < 4; j++) pairs[4 * i + j] = Math.round(values[j] * 255)
+  }
+  primitive.setAttribute(a, null).setAttribute(b, null)
+  primitive.setAttribute(attribute, left.setType('VEC4').setArray(pairs).setNormalized(true))
+  right.dispose()
+}
+
 await Promise.all([MeshoptDecoder.ready, MeshoptEncoder.ready])
 const io = new NodeIO()
   .registerExtensions([EXTMeshoptCompression, KHRMeshQuantization])
@@ -38,16 +56,14 @@ for (const name of process.argv.slice(2)) {
     const tips = primitive.getAttribute('TEXCOORD_1')
     primitive.setAttribute('TEXCOORD_1', null)
     primitive.setAttribute('_TIP', tips)
-    const left = primitive.getAttribute('TEXCOORD_2')
-    const right = primitive.getAttribute('TEXCOORD_3')
-    const pairs = new Uint8Array(left.getCount() * 4)
-    for (let i = 0; i < left.getCount(); i++) {
-      const values = [...left.getElement(i, []), ...right.getElement(i, [])]
-      for (let j = 0; j < 4; j++) pairs[4 * i + j] = Math.round(values[j] * 255)
+    packPairs(primitive, 2, '_BULBS')
+  }
+  if (name === 'landmarks') {
+    for (const mesh of doc.getRoot().listMeshes()) {
+      // The shadow wedges have no spray UVs.
+      if (/^(BlueSpruce|FlagFir|MarkedPine|ArchSprays|ConeBough)(Shadow)?$/.test(mesh.getName()))
+        packPairs(mesh.listPrimitives()[0], mesh.getName().endsWith('Shadow') ? 0 : 1, '_WIND')
     }
-    primitive.setAttribute('TEXCOORD_2', null).setAttribute('TEXCOORD_3', null)
-    primitive.setAttribute('_BULBS', left.setType('VEC4').setArray(pairs).setNormalized(true))
-    right.dispose()
   }
   await doc.transform(
     dedup(),

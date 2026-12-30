@@ -30,15 +30,7 @@ async function loadVisitors() {
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
   const bytes = await readFile(new URL('../public/models/beasts.glb', import.meta.url))
   const { scene } = await loader.parseAsync(new Uint8Array(bytes).buffer, '')
-  scene.updateMatrixWorld()
-  scene.traverse((mesh) => {
-    if (!(mesh instanceof T.Mesh)) return
-    const points = mesh.geometry.getAttribute('position')
-    const vertices = Array.from({ length: points.count }, (_, i) =>
-      new T.Vector3().fromBufferAttribute(points, i).applyMatrix4(mesh.matrixWorld),
-    )
-    m.meshes.set(mesh.name, new T.BufferGeometry().setFromPoints(vertices))
-  })
+  m.register(scene)
   return m
 }
 
@@ -163,6 +155,110 @@ test('animals and guards telegraph with their bodies without marking the snow', 
     const snap = part.rotation.x
     assert(kind === 'wolf' ? snap - wind > 0.4 : wind - snap > 0.26)
   }
+})
+
+test('nearby wolves share the groom, keep separate joints and shed work at a distance', () => {
+  const { s, boss: wolf, scene, frame } = encounter('wolf')
+  const other = spawnEnemy(s, 'wolf', { x: 3, z: 7 })
+  const camera = new T.PerspectiveCamera(54, 16 / 9, 0.055, 295)
+  const gl = { getContextAttributes: () => ({ antialias: true }) }
+  const renderer = { getContext: () => gl } as unknown as T.WebGLRenderer
+  frame(5000)
+  const coats = scene.getObjectsByProperty('name', 'WolfFur') as T.Mesh<
+    T.InstancedBufferGeometry,
+    T.MeshLambertMaterial
+  >[]
+  assert.equal(coats.length, 2)
+  const [a, b] = coats
+  assert.notStrictEqual(a.geometry, b.geometry)
+  for (const attr of ['root', 'tuft', 'normal', 'color']) {
+    const data = a.geometry.getAttribute(attr)
+    assert(data instanceof T.InstancedBufferAttribute)
+    assert.strictEqual(data, b.geometry.getAttribute(attr))
+    assert.equal(data.itemSize, 4)
+  }
+  const shader = (coat: typeof a) => {
+    const { vertexShader, fragmentShader } = T.ShaderLib.lambert
+    const program = {
+      vertexShader,
+      fragmentShader,
+      uniforms: {},
+    } as T.WebGLProgramParametersWithUniforms
+    coat.material.onBeforeCompile(program, renderer)
+    return program.uniforms
+  }
+  const ua = shader(a),
+    ub = shader(b)
+  assert.strictEqual(ua.coat.value, ub.coat.value)
+  assert.strictEqual(ua.breeze, models.breeze)
+  assert(a.material.alphaToCoverage && !a.material.transparent && a.material.depthWrite)
+  assert(a.receiveShadow && !a.castShadow)
+  assert.notStrictEqual(ua.pose.value, ub.pose.value)
+  assert.strictEqual(ua.joint.value[2], a.parent!.getObjectByName('WolfMask')!.matrixWorld)
+  assert.strictEqual(ub.joint.value[2], b.parent!.getObjectByName('WolfMask')!.matrixWorld)
+  assert.notStrictEqual(ua.joint.value[2], ub.joint.value[2])
+  // Check the whole pose palette, including the mirrored ear and every paw.
+  const roots = a.geometry.getAttribute('root')
+  const n = a.geometry.getAttribute('normal'),
+    comb = a.geometry.getAttribute('tuft')
+  const dir = new T.Vector3(),
+    normal = new T.Vector3()
+  const joints = new Set<number>()
+  for (let i = 0; i < roots.count; i++) {
+    const joint = roots.getW(i)
+    assert(ua.joint.value[joint] instanceof T.Matrix4)
+    joints.add(joint)
+    dir.fromBufferAttribute(comb, i)
+    normal.fromBufferAttribute(n, i)
+    assert(Math.abs(dir.length() - 1) < 0.001 && Math.abs(normal.length() - 1) < 0.02)
+    assert(dir.dot(normal) > -0.021, 'a lock grows into the skin')
+    assert(comb.getW(i) > 0 && comb.getW(i) < 1)
+    if (joint === 2) assert(roots.getZ(i) > -0.596, 'fur on the nose')
+  }
+  assert.equal(joints.size, 18)
+  const countAt = (distance: number) => {
+    camera.position.set(wolf.x, 0.8, wolf.z + distance)
+    camera.lookAt(wolf.x, 0.8, wolf.z)
+    camera.updateMatrixWorld()
+    models.sceneryEye.set(camera.position.x, camera.position.z)
+    const matrix = new T.Matrix4().multiplyMatrices(
+      camera.projectionMatrix,
+      camera.matrixWorldInverse,
+    )
+    if (!a.intersectsFrustum(new T.Frustum().setFromProjectionMatrix(matrix))) return 0
+    a.onBeforeRender(renderer, scene, camera, a.geometry, a.material, new T.Group())
+    return a.geometry.instanceCount
+  }
+  const close = countAt(2)
+  assert.equal(a.geometry.drawRange.count, 12)
+  assert.equal(ua.bend.value, 1)
+  countAt(5)
+  assert(ua.bend.value > 0 && ua.bend.value < 1)
+  const mid = countAt(8)
+  assert.equal(a.geometry.drawRange.count, 6)
+  assert.equal(ua.bend.value, 0)
+  const edge = countAt(13)
+  assert.equal(close, roots.count)
+  assert(close > 5000 && close < 20000)
+  assert(close > mid && mid > edge && edge > 0)
+  assert.equal(countAt(16), 0)
+  models.low = true
+  try {
+    assert.equal(countAt(2), 0)
+  } finally {
+    models.low = false
+  }
+  assert.equal(countAt(2), close)
+  wolf.attackAt = 6000
+  frame(5833)
+  assert(ua.pose.value.x > 0.75 && ub.pose.value.x === 0)
+  const mask = ua.joint.value[2].clone()
+  frame(5990)
+  assert(!ua.joint.value[2].equals(mask), 'fur must follow the lunge')
+  assert.equal(b.parent!.position.x, other.x)
+  s.enemies = []
+  frame(6000)
+  assert(!a.parent!.visible && !b.parent!.visible)
 })
 
 test('the sweep ring and its timer stay inside both the mark and the reach of the claw', () => {
@@ -473,7 +569,10 @@ test('fallen bodies settle on the snow, stay still, and match the view of a late
           let lo = Infinity,
             hi = -Infinity
           scene.traverseVisible((o) => {
-            if (!(o instanceof T.Mesh) || (!o.name && o.material !== models.painted)) return
+            if (!(o instanceof T.Mesh) || (!o.name && o.material !== models.finished)) return
+            // Card vertices describe one tuft in its own frame. Use the
+            // original body vertices for the ground-contact measurement.
+            if (o.geometry instanceof T.InstancedBufferGeometry) return
             const pose = o.matrixWorld.clone()
             if (o instanceof T.InstancedMesh) {
               assert.equal(o.count, 1)
@@ -538,7 +637,7 @@ test('Fallen guards keep the last pose, reflections and slope in a bounded set o
   frame(823)
   const pose: T.Matrix4[] = []
   scene.traverseVisible((node) => {
-    if (node instanceof T.Mesh && node.material === models.painted) {
+    if (node instanceof T.Mesh && node.material === models.finished) {
       assert(!(node instanceof T.InstancedMesh))
       pose.push(node.matrixWorld.clone())
     }
@@ -547,7 +646,7 @@ test('Fallen guards keep the last pose, reflections and slope in a bounded set o
   const batches = () =>
     scene.children.filter(
       (q): q is T.InstancedMesh =>
-        q instanceof T.InstancedMesh && q.material === models.painted && q.visible,
+        q instanceof T.InstancedMesh && q.material === models.finished && q.visible,
     )
   frame(824)
   assert.equal(batches().length, pose.length)

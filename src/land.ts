@@ -4,6 +4,7 @@ import { cabinOffset } from './game/outpost.ts'
 import { guideposts } from './guideposts.ts'
 import { batchStock } from './stock.ts'
 import { fixedInstances } from './scenery-view.ts'
+import { woodMaterial } from './tree-surface.ts'
 import * as T from 'three'
 import { Models, random, sunLayer } from './models.ts'
 import { alpine } from './alpine.ts'
@@ -12,9 +13,10 @@ import {
   sceneryTravel as travel,
   solidFirst,
   spruceRanges,
+  spruceReach,
   spruceFar,
   spruceNear,
-  treeDepth,
+  branchDepth,
   treeMaterial,
 } from './scenery-lod.ts'
 import {
@@ -38,7 +40,7 @@ import type { World } from './game/world.ts'
 // Fade the whole foreground spruce as the boom passes underneath it.
 // Clipping only the tips leaves a sharp ring in the low branches when
 // the player looks uphill or cuts across the back of the fen.
-function trailSpruce(m: Models) {
+export function trailSpruce(m: Models) {
   const mat = m.canopy(m.painted)
   const apply = mat.onBeforeCompile.bind(mat)
   mat.customProgramCacheKey = () => 'trail-spruce'
@@ -132,7 +134,7 @@ export function woodland(scene: T.Scene, m: Models, atlas: ReturnType<typeof spr
   const felled = new Set<string>()
   const stumps = new T.InstancedMesh(
     m.geometry('CutStump'),
-    m.painted,
+    woodMaterial(m),
     smallTrees.size + birchTrees.length,
   )
   stumps.name = 'ForestStumps'
@@ -214,7 +216,21 @@ export function woodland(scene: T.Scene, m: Models, atlas: ReturnType<typeof spr
   signs.frustumCulled = signShade.frustumCulled = false
   signs.receiveShadow = signShade.castShadow = true
   signShade.layers.set(sunLayer)
+  signShade.customDepthMaterial = branchDepth(m)
   scene.add(signs, signShade)
+  // A camera-facing card can leave a pinecone bough hanging in midair
+  // when viewed from one side. Keep real trunks on those five trees even
+  // on Low, using the saplings' material and a reduced BlueSpruce crown.
+  const supports = new Set(
+    patches.flatMap((p) => (p.item === 'cone' && p.trunk ? [p.trunk.id] : [])),
+  )
+  const anchors = new T.InstancedMesh(full, sprigs, supports.size)
+  anchors.name = 'ConeSpruce'
+  anchors.visible = anchors.frustumCulled = false
+  anchors.receiveShadow = true
+  anchors.instanceMatrix.setUsage(T.DynamicDrawUsage)
+  scene.add(anchors)
+  const trunks = fixedInstances(anchors)
   for (let i = 0; i < 4050; i++) {
     const x = 352 * r() - 176,
       z = 336 * r() - 201
@@ -246,7 +262,7 @@ export function woodland(scene: T.Scene, m: Models, atlas: ReturnType<typeof spr
   shade.name = 'SpruceShadows'
   shade.castShadow = true
   shade.frustumCulled = false
-  shade.customDepthMaterial = treeDepth(m.sceneryEye, [14, spruceNear[1]])
+  shade.customDepthMaterial = branchDepth(m, [14, spruceNear[1]])
   shade.instanceMatrix.setUsage(T.DynamicDrawUsage)
   shade.count = 1
   shade.setMatrixAt(0, trees[0].matrix)
@@ -276,7 +292,8 @@ export function woodland(scene: T.Scene, m: Models, atlas: ReturnType<typeof spr
   const last = new T.Vector3(Infinity, 0, 0),
     orientation = new T.Quaternion()
   const previousSun = new T.Vector3(Infinity, 0, 0)
-  let width = 0,
+  let reach = 0,
+    width = 0,
     height = 0
   // Include both representations throughout the transition and allow for
   // camera travel between list rebuilds. Never demote a tree to fit a batch.
@@ -285,8 +302,10 @@ export function woodland(scene: T.Scene, m: Models, atlas: ReturnType<typeof spr
     updateTrees(s, camera.position, now)
     const from = camera.position
     const lens = camera.projectionMatrix.elements
+    const range = spruceReach(scene.fog instanceof T.FogExp2 ? scene.fog.density : 0)
     if (
       !changed &&
+      range === reach &&
       from.distanceToSquared(last) < travel ** 2 &&
       m.sun.target.position.distanceToSquared(previousSun) < travel ** 2 &&
       camera.quaternion.angleTo(orientation) < turn &&
@@ -295,6 +314,7 @@ export function woodland(scene: T.Scene, m: Models, atlas: ReturnType<typeof spr
     )
       return
     previousSun.copy(m.sun.target.position)
+    reach = range
     last.copy(from)
     orientation.copy(camera.quaternion)
     width = lens[0]
@@ -308,9 +328,14 @@ export function woodland(scene: T.Scene, m: Models, atlas: ReturnType<typeof spr
       for (const f of trees) {
         if (f.id && (felled.has(f.id) || moving.has(f.id))) continue
         if (m.low && !view.sees(f.bounds)) continue
+        if (m.low && f.id && supports.has(f.id)) {
+          trunks.add(f.matrix)
+          continue
+        }
         far.setMatrixAt(far.count, f.matrix)
         far.setColorAt(far.count++, f.tint)
       }
+      trunks.finish()
       far.instanceMatrix.needsUpdate = far.instanceColor!.needsUpdate = true
       changed = false
     }
@@ -352,7 +377,7 @@ export function woodland(scene: T.Scene, m: Models, atlas: ReturnType<typeof spr
       const dx = f.x - x,
         dz = f.z - z,
         d = dx * dx + dz * dz
-      if (d > f.midEnd) continue
+      if (d > f.midEnd || d > reach * reach) continue
       // Trees behind us can still throw shadows into view.
       if (d < f.nearEnd && view.casts(f.bounds)) shadeTrees.add(f.matrix)
       if (!view.sees(f.bounds)) continue

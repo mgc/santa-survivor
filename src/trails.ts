@@ -2,9 +2,11 @@ import { marshfire, reflectedFire } from './marshfire.ts'
 import * as T from 'three'
 import { forestStage, timberModels } from './timber-view.ts'
 import { timberTarget } from './game/timber.ts'
+import { grovePadding } from './tree-wind.ts'
 import { carvedStone, waterLight } from './water-light.ts'
 import { brokenIce } from './broken-ice.ts'
 import { batchStock } from './stock.ts'
+import { trailSpruce } from './land.ts'
 import type { World } from './game/world.ts'
 import type { Elf } from './game/player.ts'
 import { snowHeight } from './snow.ts'
@@ -33,9 +35,11 @@ import {
   furthest,
   nearest,
   needleBounds,
+  branchDepth,
+  groveDepth,
   groveDetail,
+  groveMaterial,
   timberDetail,
-  treeDepth,
   treeMaterial,
 } from './scenery-lod.ts'
 
@@ -603,9 +607,11 @@ export function landmarks(scene: T.Scene, m: Models, shade: T.Texture, tracks: T
   function landmark(mesh: T.Mesh, x = mesh.position.x, z = mesh.position.z) {
     silhouettes.push({ mesh, x, z, full: mesh.geometry, far: m.geometry(mesh.name + 'Far') })
   }
-  const close = treeMaterial(branch, undefined, groveDetail)
+  needleBounds(m.geometry('HollyTree'), grovePadding)
+  needleBounds(m.geometry('BirchPair'), grovePadding)
+  const close = groveMaterial(branch, m)
   const distant = treeMaterial(m.painted, groveDetail)
-  const shadow = treeDepth(m.sceneryEye, groveDetail)
+  const shadow = groveDepth(m)
   const holly = add('HollyTree', orchard.x, orchard.z, 1, 0, close)
   const hollyFar = add('HollyTreeFar', orchard.x, orchard.z, 1, 0, distant)
   holly.customDepthMaterial = shadow
@@ -613,7 +619,7 @@ export function landmarks(scene: T.Scene, m: Models, shade: T.Texture, tracks: T
   // The grove spans both sides of the bridge. Filter each tree in the
   // two colour batches and in the sun, just like the stationary supplies.
   const grove = new T.Group()
-  const birchDepth = treeDepth(m.sceneryEye, groveDetail)
+  const birchDepth = groveDepth(m)
   const trees = birches.map(([x, z], i) => {
     const p = birchTrees[i]
     const { width, angle } = stands.get(p.id)!
@@ -699,7 +705,10 @@ export function landmarks(scene: T.Scene, m: Models, shade: T.Texture, tracks: T
   needleBounds(m.geometry('ArchSprays'))
   const foliage = m.make('ArchSprays', archway, 0, 0, 0, 1, sprays)
   foliage.castShadow = false
-  m.make('ArchSpraysShadow', archway, 0, 0, 0, 1, gate).layers.set(sunLayer)
+  const archShadow = m.make('ArchSpraysShadow', archway, 0, 0, 0, 1, gate)
+  archShadow.layers.set(sunLayer)
+  archShadow.customDepthMaterial = branchDepth(m)
+  needleBounds(archShadow.geometry)
   const hoist = add('QuarryCrane', crane.x, crane.z, 1, -0.131)
   landmark(hoist)
   m.make('CraneBeacon', hoist, 0, 0, 0, 1, m.lit)
@@ -936,12 +945,15 @@ function hangingIce(m: Models, stock: T.Group, p: Patch, rock: T.Material) {
 export function resources(scene: T.Scene, m: Models) {
   const wisps = marshfire(scene, m.marsh)
   needleBounds(m.geometry('MarkedPine'))
+  needleBounds(m.geometry('MarkedPineShadow'))
   const pineParts = timberModels(scene, m)
   const pine = treeMaterial(m.canopy(m.painted), undefined, timberDetail, m)
   const timberFar = treeMaterial(m.painted, timberDetail, undefined, m)
-  const cones = treeMaterial(m.painted, undefined, undefined, m)
+  // Use the fir's cutaway and the same untinted instanced program. A
+  // separate version can stall software rasterizers when it enters view.
+  const cones = treeMaterial(trailSpruce(m), undefined, undefined, m)
   needleBounds(m.geometry('ConeBough'))
-  const timberShadow = treeDepth(m.sceneryEye, timberDetail)
+  const timberShadow = branchDepth(m, timberDetail)
   const rock = granite(m)
   const sites = patches.filter((p) => !p.starter && p.item !== 'berry' && p.item !== 'wisp')
   const stock = new T.Group()
@@ -1011,7 +1023,7 @@ export function resources(scene: T.Scene, m: Models) {
         p.trunk.z,
         [1, 1, dist(p, p.trunk) / 3.6],
         yaw,
-        0xffffff,
+        null,
         true,
         cones,
       )

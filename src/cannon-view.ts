@@ -11,6 +11,7 @@ import {
 import { ballAt } from './game/cannon-fire.ts'
 import { cannonTarget } from './game/cannon.ts'
 import { clamp, dist } from './game/geometry.ts'
+import { snowCover } from './game/snowpack.ts'
 import { elevation } from './game/terrain.ts'
 import type { Elf } from './game/player.ts'
 import { live, type World } from './game/world.ts'
@@ -179,7 +180,7 @@ export function cannonView(scene: T.Scene, models: Models, flash: T.PointLight) 
       base.visible = !!c
       if (!c) return
       const m = c.motion
-      const bed = bedding(m)
+      const bed = bedding(m, snowCover(s, now))
       const lift = liftAmount(c, now)
       const grips = Object.entries(c.grips)
       const first = grips[0]?.[1]

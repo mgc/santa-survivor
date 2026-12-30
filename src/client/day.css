@@ -744,7 +744,6 @@ main:has(#lobby[aria-busy][hidden]) #loading {
   background: #092438f5;
   border: 1px solid currentColor;
   border-radius: 0.57em;
-  box-shadow: 0 0.14em 0.6em #05182777;
   overflow: hidden;
   font: 700 max(13px, 0.82rem)/1.25 var(--sans);
 }
@@ -920,15 +919,30 @@ main:has(#lobby[aria-busy][hidden]) #loading {
   padding: 0.4em 0.7em;
   gap: 0.31em;
 }
+/* These two move together when a teammate falls. Nested polygon clips
+   and blurred insets can stall the first rescue for several frames.
+   Keep all three bands of the gilt rim with rounded corners. */
+#guide .plaque,
+#prompt {
+  --corners: none;
+  border-radius: 0.36em;
+}
+#guide .plaque::before,
+#prompt::before {
+  border-radius: calc(0.36em - 0.08rem);
+}
+#guide .plaque::after,
+#prompt::after {
+  border-radius: calc(0.36em - 0.16rem);
+  box-shadow: none;
+}
 #guide .shaft {
-  /* Keep the filtered arrow on a small layer as it swings out to the
-     screen edge. Repainting the rotated shadow can stall the compositor. */
+  /* Move just the outlined arrow as the objective swings off screen. */
   will-change: transform;
   display: block;
   height: 0.9em;
   width: 0.9em;
   transform: rotate(var(--turn));
-  filter: drop-shadow(0 1px 2px #101922bb);
 }
 #guide .shaft .icon {
   width: 1.15em;

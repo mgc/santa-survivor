@@ -178,6 +178,66 @@ test('assisted hops clear the carrier, land to one side and never move the actua
   }
 })
 
+test('a confirmed dodge or guard plants a remote elf without snapping horizontal movement', () => {
+  for (const action of ['dodgeAt', 'guardAt'] as const) {
+    const s = newWorld()
+    s.now = 5000
+    const red = (s.players.a = newElf(0, 'a'))
+    const blue = (s.players.b = newElf(1, 'b'))
+    blue[action] = 1000
+    blue.y = 0.18
+    blue.vy = -4
+    const view = new Prediction(red)
+    receive(view, s)
+    const x = blue.x
+    blue.y = blue.vy = 0
+    blue.x += 0.4
+    receive(view, s)
+    const landing = view.advance(idle, 1 / 60)[1]
+    assert(landing.y > 0.025, 'ordinary landings still interpolate with an old action')
+    const before = landing.x
+    s.now += 32
+    blue[action] = s.now
+    receive(view, s)
+    const planted = view.advance(idle, 1 / 60)[1]
+    assert.equal(planted.y, 0)
+    assert(x < before && before < planted.x && planted.x < blue.x)
+    // A later snapshot can carry another action and a subsequent jump.
+    s.now += 3000
+    blue[action] = s.now - 1000
+    blue.y = 0.4
+    blue.vy = 4
+    receive(view, s)
+    const airborne = view.advance(idle, 1 / 60)[1]
+    assert(airborne.y > 0 && airborne.y < blue.y)
+  }
+})
+
+test('a new ground defense interrupts only the descent from a lift, even in one packet', () => {
+  for (const action of ['dodgeAt', 'guardAt'] as const) {
+    for (const immediate of [true, false]) {
+      const lift = new Lifts()
+      const crew = [newElf(0), newElf(1)]
+      const rider = crew[1]
+      rider[action] = 1000
+      rider.on = crew[0].id
+      rider.y = tune.liftHeight
+      lift.update(crew, 1 / 60, 5000)
+      rider.on = ''
+      rider.y = 0
+      rider.x += 1
+      if (!immediate) {
+        const step = lift.update(crew, 1 / 60, 5020)[1]
+        assert(step.y > 1, 'a previous action must not cancel the step down')
+      }
+      rider[action] = 5040
+      const landed = lift.update(crew, 1 / 60, 5040)[1]
+      assert.equal(landed, rider)
+      assert.equal(lift.update(crew, 1 / 60, 5060)[1], rider)
+    }
+  }
+})
+
 test('pending inputs and a delayed snapshot cannot repeat the dodge burst', () => {
   for (const fps of [30, 60, 120]) {
     const s = newWorld()

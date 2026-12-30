@@ -261,8 +261,8 @@ export async function pairedRuns(page, url, pair, cases, errors, results, label)
     for (const item of result) {
       assert.equal(item.driver, before.driver)
       assert(!isSoftwareRenderer(item.driver))
-      assert.equal(item.width, 1920)
-      assert.equal(item.height, 1080)
+      assert.equal(item.width, page.viewportSize().width)
+      assert.equal(item.height, page.viewportSize().height)
       assert.equal(item.gpu.length, 300)
     }
     const delta = after.gpu.map((v, i) => v - before.gpu[i])

@@ -192,7 +192,7 @@ On the separate arrow keys, **←** attacks, **→** snatches, **↑** opens the
 | 1, 2, 3 | Stow, equip or swap gear, food or an unwrapped Walkie Talkie. Picking up an item stows what you’re holding or drops it if the belt is full |
 | X | Close the open menu and resume your previous look mode. In the yard, drop the visible item or whole bundle |
 | F, R | Slap or fight at close range, snatch from a carrier |
-| Right-click, Shift | Guard with a melee weapon or dodge when enemies are close. An overhead guard can turn aside a crow from any direction |
+| Right-click, Shift | Hold right-click to brace a melee weapon. An overhead guard can turn aside a crow from any direction. When enemies are close, press Shift to roll the way you’re moving or backward from rest |
 | Hold right mouse or Z | Free look while holding a sled or trap kit, pushing a sled or riding a sled without a bow in hand. On a controller, hold LT and turn the right stick. Placement and steering stay fixed as you look around. Release to return |
 | Q | Lift a standing friend, set the stack down or climb down. Build a stack of up to ten |
 | G, V | G takes or releases the handles with empty hands. V takes or leaves one of two seats. The pusher steers, or the first rider if the handles are free. Press W and steer with the mouse. Release W downhill to glide. A and D adjust your line. S brakes, then reverses. E loads or takes cargo and unloads at the chest |
@@ -204,6 +204,8 @@ On the separate arrow keys, **←** attacks, **→** snatches, **↑** opens the
 | P | Show or hide the FPS counter in the lobby, campaign or practice |
 | Y, T | Open [Voice](voice.md) with Y. Hold T to broadcast with a Walkie Talkie. Otherwise hold T to talk or tap T to mute an open mic |
 | N, K | Toggle sound output with N or only the score with K. The mic has its own mute. Each browser remembers its sound settings |
+
+After a [snowstorm](winter-storm.md), look for drifts behind trees and off the marked trails. In boots you’ll slow down and push a trench through the deepest patches. **Snow shoes** keep you near the surface at full speed. A **sled** turns more easily in fresh snow and picks up speed downhill.
 
 Watch for two blue patches of ice in the yard, one in the southwest corner and one by the workshop. **Snow shoes** give you traction on ice. Without them, your elf slips and slides on their seat after about three steps. **Hold a movement key to get up** and take a few more steps. You keep your health and whatever you’re carrying. Aim a sled before you reach the ice, since it coasts a long way. Enemies can skid past you, too.
 

@@ -152,7 +152,13 @@ export function yule(scene: T.Scene, m: Models) {
   pool.position.set(tree.x, 3.33, tree.z + 1.1)
   scene.add(pool)
   const garlandLights = treeBulbs(m, bulbs, pool)
-  const leaves = treeMaterial(m.canopy(garlandLights.boughs, 'bough'), undefined, undefined, m)
+  const leaves = treeMaterial(
+    m.canopy(garlandLights.boughs, 'bough'),
+    undefined,
+    undefined,
+    m,
+    true,
+  )
   const pine = m.make('Yule', root, 0, 0, 0, 1, leaves)
   pine.geometry = solidFirst(pine.geometry)
   root.add(garlandLights.beads, garlandLights.glints)
