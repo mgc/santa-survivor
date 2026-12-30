@@ -54,6 +54,7 @@
     "review:motion": "node tests/motion.mjs",
     "test:perf": "bash scripts/browser.sh perf && bash scripts/browser.sh siege",
     "profile:worker": "node tests/worker-profile.mjs",
+    "profile:winter": "GRAPHICS_ONLY=winter-yard,winter-forest,winter-storm,winter-drift,winter-shoes,winter-sled,winter-fen,winter-wolf bash scripts/browser.sh forest",
     "profile:results": "bash scripts/browser.sh results-profile",
     "profile:playthrough": "bash scripts/browser.sh playthrough",
     "test:forest": "bash scripts/browser.sh forest",

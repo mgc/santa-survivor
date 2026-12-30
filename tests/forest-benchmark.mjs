@@ -321,7 +321,10 @@ const allCases =
       }
 if (selected?.some((name) => name.startsWith('winter-')))
   Object.assign(allCases, winterRoutes(route))
-const frameOnly = process.env.GRAPHICS_FRAME_ONLY === '1'
+// Software WebGL has no reliable GPU timer. Keep this run separate from
+// hardware measurements and report presentation intervals on Low.
+const software = process.env.GRAPHICS_SOFTWARE === '1'
+const frameOnly = software || process.env.GRAPHICS_FRAME_ONLY === '1'
 if (frameOnly) assert(!capture && !process.env.GRAPHICS_PAIR)
 if (visibility || selected?.includes('duel')) {
   // Supply the identical 30 Hz approach, swipe, stomp and throw to
@@ -362,7 +365,7 @@ if (import.meta.main) {
   const [outDir = 'dist-game', label = 'current'] = process.argv.slice(2)
   const pair = process.env.GRAPHICS_PAIR
   const results = process.env.EVIDENCE_DIR ?? '.work/forest'
-  const hardware = process.env.GALLIUM_DRIVER === 'd3d12'
+  const hardware = !software && process.env.GALLIUM_DRIVER === 'd3d12'
   // Optional compatibility captures use the same production entry point.
   // Timing and the full-resolution gallery always use the same Chromium setup.
   const smoke = process.env.GRAPHICS_SMOKE
@@ -380,7 +383,7 @@ if (import.meta.main) {
   )
   // Cap the viewport at Low's starting resolution. The automatic scaler
   // then holds both clients at the same size throughout a matched replay.
-  const low = process.env.GRAPHICS_LOW === '1'
+  const low = software || process.env.GRAPHICS_LOW === '1'
   const viewport = low
     ? { width: 480, height: 270 }
     : smoke
@@ -402,7 +405,9 @@ if (import.meta.main) {
                 '--disable-software-rasterizer',
                 ...(uncapped ? ['--disable-frame-rate-limit', '--disable-gpu-vsync'] : []),
               ]
-            : [],
+            : software
+              ? ['--disable-gpu', '--enable-unsafe-swiftshader']
+              : [],
         })
     const page = await browser.newPage({ viewport })
     const errors = []
@@ -488,11 +493,12 @@ if (import.meta.main) {
         if (!process.env.GRAPHICS_STAMPS) delete sample.lastCallback
         assert.equal(sample.width, viewport.width)
         assert.equal(sample.height, viewport.height)
-        assert(!isSoftwareRenderer(sample.driver), sample.driver)
+        assert.equal(isSoftwareRenderer(sample.driver), software, sample.driver)
         const q = (a, p) => +a.toSorted((a, b) => a - b)[Math.ceil(p * a.length) - 1].toFixed(3)
         console.log(label, key, sample.driver, {
           gpu: frameOnly ? null : q(sample.gpu, 0.5),
           gpu95: frameOnly ? null : q(sample.gpu, 0.95),
+          fps: +(300000 / sample.intervals.reduce((a, b) => a + b, 0)).toFixed(2),
           slow: sample.intervals.filter((ms) => ms > 25).length,
           cpu: q(sample.cpu, 0.5),
           frame95: q(sample.intervals, 0.95),

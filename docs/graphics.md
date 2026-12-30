@@ -1,5 +1,7 @@
 # Graphics lab
 
+[Try the winter experiment](winter-storm.md) for the blizzard, deep snow, wind, reactive reeds, wolf fur and combat poses.
+
 [Open the comparison](../evidence/graphics/index.html) · [Walk around in 3D](#walk-around-in-3d) · [Low mode](#low-graphics-mode) · [Rendering notes](#how-the-light-reaches-a-pixel) · [Measurements](#measurements) · [Reproduce the comparison](#reproducing-the-comparison) · [TODO](#todo)
 
 What can we light ahead of time? The sun always points in the same direction and the workshop stays put. Its roof disappears as the camera passes through it. The elves move, the snow takes footprints and the tree lights up one delivery at a time. The lab uses that split to give metal, wool, ice and needles distinct responses to light while keeping the moving parts responsive.
@@ -52,7 +54,7 @@ Automatic choices expire on reload so enabling acceleration can restore High. Ch
 | Forest | Full trees and distant cards | The existing spruce cards at all distances, with foreground cutaways |
 | Models and terrain | Original index buffers and near snow detail | Fewer triangles from the same vertices, with coarser snow and ice |
 | Lighting | Sun shadows, ice reflections and material detail | Baked lighting, reduced surface shading, small contact shadows and visible ice edges |
-| Effects | Snowfall, delivery tree wires and lights | No falling snow or light strings, with delivery progress lights and attack cues retained |
+| Effects | Lit snowfall, blowing powder, wolf fur, delivery tree wires and lights | Sparser flakes during storms, deep tracks, delivery progress lights and attack cues |
 
 Only Low adjusts its pixel budget while playing. Two seconds below 25 FPS step the resolution down. Six seconds above 48 FPS step it up. The range is equivalent to 256 × 144 through 864 × 486, preserving aspect ratio and leaving the HUD at native resolution. The optional `/check/` page holds the resolution fixed for each measurement and starts again when quality changes.
 
