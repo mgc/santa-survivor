@@ -302,6 +302,8 @@ try {
   await text('#modal', 'Hold to chop or mine')
   await text('#modal', 'Y opens voice. Hold T to talk or tap to mute.')
   await text('#modal', 'RMB or Z for free look')
+  await text('#modal', 'Roll to dodge')
+  await text('#modal', 'Sleds gain speed in fresh snow')
   await text('#modal', 'Interact. Hold to revive or free a friend.')
   await text('#modal', 'Tap when downed to make a snow angel.')
   await text('#modal', 'Clear the square at the bell')

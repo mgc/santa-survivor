@@ -657,7 +657,7 @@ function controls(s: World) {
         'Attack or help. Hold to keep chopping or mining. Hold and release to shoot a bow.',
       ) +
       row('RMB', 'Block, parry or cancel a bow shot. Hold for free look with a sled or trap.') +
-      row('Shift', 'Dodge roll as you move, or backward from rest') +
+      row('Shift', 'Roll to dodge. From rest, you roll back.') +
       row('F', 'Slap together to interrupt an enemy') +
       row('Q', 'Press the left stick to lift, lower or climb down') +
       row('R', 'Press the right stick to snatch or unpack a big present') +
@@ -676,7 +676,7 @@ function controls(s: World) {
         row('Drag', 'Look around with a free mouse') +
         row('Click/Esc', 'Double-click to capture. Esc releases the mouse.')) +
     row('Space', 'Jump with your load') +
-    row('Shift', 'Dodge roll as you move, or backward from rest') +
+    row('Shift', 'Roll to dodge. From rest, you roll back.') +
     interact +
     row('Tab', 'Open a station or change your wrapping paper') +
     row('X', 'Close a menu or drop what you’re holding') +
@@ -721,7 +721,7 @@ function controls(s: World) {
     shiftLength(s) +
     '. With ' +
     duskTime(s) +
-    ' left, wisps appear at Wisp Fen. Each step on thin ice has a 20% chance of breaking it. Moving slowly cuts that to 5%. Snow shoes halve both risks. Clear the square at the bell. If everyone falls, the game ends.</p></section>'
+    ' left, wisps appear at Wisp Fen. The risk of breaking thin ice is 20% per step, or 5% when moving slowly. Snow shoes halve both risks and keep you fast in drifts. Sleds gain speed in fresh snow. Clear the square at the bell. If everyone falls, the game ends.</p></section>'
   )
 }
 
