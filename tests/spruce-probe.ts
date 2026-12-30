@@ -107,11 +107,78 @@ export async function probe(antialias: boolean) {
     }
     transitions.push({ start, end, maxChange, maxDifference })
   }
+  // Read the centre of the crown in pixels at a fixed scale of 22.5 px/m.
+  // The shaded roots must stay planted as the upper branches bend. Compare
+  // two opposite plantings to catch gusts accidentally applied in local axes.
+  function centre(bottom: number, top: number) {
+    let ink = 0
+    let moment = 0
+    for (let y = bottom; y < top; y++)
+      for (let x = 0; x < width; x++) {
+        const sample = 255 - pixels[(y * width + x) * 4 + 1]
+        ink += sample
+        moment += sample * x
+      }
+    if (!ink) throw Error('Missing tree section at row ' + bottom)
+    return moment / ink
+  }
+  function gust(phase: number, strength: number) {
+    models.breeze.value.set(phase, strength)
+    const ink = 1 - coverage(9)
+    return { crown: centre(169, 209), root: centre(17, 29), ink }
+  }
+  function sway(mesh: T.InstancedMesh, angle: number) {
+    mesh.setMatrixAt(0, new T.Matrix4().makeRotationY(angle))
+    mesh.instanceMatrix.needsUpdate = true
+    const still = gust(0, 0)
+    const calm = gust(0.67, 0.014)
+    const peak = gust(0.67, 0.041)
+    const trough = gust(2.25, 0.041)
+    const breeze = calm.crown - still.crown
+    const storm = peak.crown - still.crown
+    const swing = peak.crown - trough.crown
+    const drift = Math.abs(still.root - peak.root)
+    // Look directly upwind. The trunk now bends along the orthographic
+    // viewing axis, leaving only the separate movement of the boughs.
+    const upwind = Math.atan2(1, 0.16)
+    outline(9, upwind, 0.67)
+    const boughs = outline(9, upwind, 2.25).diff
+    const result = { mesh: mesh.name, angle, breeze, storm, swing, drift, boughs }
+    if (!(
+      breeze > 0.1 &&
+      storm > 2 &&
+      storm > breeze * 2 &&
+      swing > 1 &&
+      drift < 0.1 &&
+      boughs > 0.015
+    ))
+      throw Error('Unexpected wind on ' + JSON.stringify(result))
+    return result
+  }
+  const near = scene.getObjectByName('SpruceNear') as T.InstancedMesh
+  const wind = [sway(near, 0), sway(near, Math.PI)]
+  outline(9, 0, 0)
+  if (outline(9, 0, Math.PI * 2).diff > 0.001) throw Error('Tree jumped at wind clock wrap')
+  outline(43, 0, 0)
+  if (outline(43, 0, 2.25).diff > 0.001) throw Error('Distant needles still moving')
+  const bare = gust(0, 0).ink
+  models.powder.value = 1
+  const frost = 1 - gust(0, 0).ink / bare
+  if (!(frost > 0.01)) throw Error('Missing fresh powder on the spruce')
+  models.powder.value = 0
+  const shade = forest.getObjectByName('SpruceShadows') as T.InstancedMesh
+  // Basic depth against white makes the moving shadow silhouette legible.
+  const depth = shade.customDepthMaterial as T.MeshDepthMaterial
+  depth.depthPacking = T.BasicDepthPacking
+  scene.overrideMaterial = depth
+  camera.layers.mask = shade.layers.mask
+  scene.add(shade)
+  wind.push(sway(shade, 0))
   checkGround(renderer, models)
   if (gl.getError()) throw Error('WebGL error during scenery test')
   const samples = gl.getParameter(gl.SAMPLES)
   renderer.dispose()
-  return { samples, transitions }
+  return { samples, transitions, wind, frost }
 }
 
 // The orthographic view keeps each silhouette fixed. Advance just the chase
