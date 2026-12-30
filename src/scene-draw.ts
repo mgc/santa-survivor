@@ -20,7 +20,7 @@ export function forInstances<M extends T.Material>(base: M) {
 }
 
 // Shader keys depend on the output color space. Request the program
-// with its real target bound and restore the canvas before yielding.
+// with its real target bound. The caller can fence an entire batch.
 export function compilePass(
   renderer: T.WebGLRenderer,
   target: T.WebGLRenderTarget | null,
@@ -35,13 +35,8 @@ export function compilePass(
   try {
     if (lights) lights.fog = null
     renderer.setRenderTarget(target)
-    // SwiftShader can submit programs but cannot poll their link status
-    // in parallel. Avoid asking Three for an unsupported extension.
-    if (!renderer.extensions.has('KHR_parallel_shader_compile')) {
-      renderer.compile(objects, camera, lights)
-      return Promise.resolve(objects)
-    }
-    return renderer.compileAsync(objects, camera, lights)
+    renderer.compile(objects, camera, lights)
+    return objects
   } finally {
     if (lights) lights.fog = fog
     renderer.setRenderTarget(saved)
@@ -109,7 +104,7 @@ export function prepareDraws(scene: T.Scene, pose: () => void) {
     if (o.customDepthMaterial) {
       const caster = o.customDepthMaterial
       caster.colorWrite = false
-      // compileAsync walks color materials. The boss and the trees may
+      // compile walks color materials. The boss and the trees may
       // both be outside the initial shadow camera. Request one example
       // of each deformation, matching Three's depth state.
       const key = caster.customProgramCacheKey()

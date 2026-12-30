@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
+import { finishWarmup } from '../src/canvas.ts'
 import { workshopOffset } from '../src/game/outpost.ts'
 import { winterShadows } from '../src/air.ts'
 import {
@@ -394,7 +395,7 @@ test('shadow warmup uses the offscreen cache key and restores the fog and target
     extensions: { has: () => true },
     getRenderTarget: () => bound,
     setRenderTarget: (value: T.WebGLRenderTarget) => (bound = value),
-    compileAsync(objects: T.Object3D, eye: T.Camera, lights: T.Scene) {
+    compile(objects: T.Object3D, eye: T.Camera, lights: T.Scene) {
       assert.strictEqual(objects, samples)
       assert.strictEqual(eye, camera)
       assert.strictEqual(lights, scene)
@@ -408,7 +409,40 @@ test('shadow warmup uses the offscreen cache key and restores the fog and target
   assert.strictEqual(scene.fog, fog)
 })
 
-test('software renderers can prepare the beach without parallel shader compilation', async () => {
+test('a warm-up fence that never signals still lets the yard open', async (t) => {
+  let now = 0
+  t.mock.method(performance, 'now', () => now)
+  const token = {}
+  const calls: string[] = []
+  const gl = {
+    SYNC_GPU_COMMANDS_COMPLETE: 37143,
+    TIMEOUT_EXPIRED: 37147,
+    fenceSync(condition: number, flags: number) {
+      assert.equal(condition, this.SYNC_GPU_COMMANDS_COMPLETE)
+      assert.equal(flags, 0)
+      return token
+    },
+    flush() {
+      calls.push('flush')
+    },
+    clientWaitSync(handle: object, flags: number, timeout: number) {
+      assert.equal(handle, token)
+      assert.equal(flags, 0)
+      assert.equal(timeout, 0)
+      now += 2500
+      calls.push('check')
+      return this.TIMEOUT_EXPIRED
+    },
+    deleteSync(handle: object) {
+      assert.equal(handle, token)
+      calls.push('release')
+    },
+  }
+  await finishWarmup({ getContext: () => gl } as unknown as T.WebGLRenderer)
+  assert.deepEqual(calls, ['flush', 'check', 'release'])
+})
+
+test('software renderers can prepare the beach without parallel shader compilation', () => {
   const scene = new T.Scene()
   const camera = new T.Camera()
   const target = new T.WebGLRenderTarget(4, 4)
@@ -432,7 +466,7 @@ test('software renderers can prepare the beach without parallel shader compilati
   } as unknown as T.WebGLRenderer
   const ready = compilePass(renderer, target, scene, camera)
   assert.equal(bound, null)
-  assert.equal(await ready, scene)
+  assert.equal(ready, scene)
   assert(compiled)
 })
 

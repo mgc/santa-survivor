@@ -1384,7 +1384,7 @@ async function boot() {
   if (import.meta.env.MODE === 'check') check = frameCheck(renderer, gpu, graphics)
   if (software) warn('software')
   else if (!graphics.low) watchWelcome = true
-  // Reading shader logs on first use forces a GPU round trip, even after compileAsync.
+  // Reading shader logs on first use forces a GPU round trip, even after warm-up.
   // Keep diagnostics in development and the graphics-check build.
   if (import.meta.env.MODE === 'production') renderer.debug.checkShaderErrors = false
   progress.value = 5

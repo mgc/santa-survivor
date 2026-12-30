@@ -38,6 +38,7 @@ import { tracks } from './tracks.ts'
 import { goods, marker } from './goods.ts'
 import { crewLimbs, elf } from './elf.ts'
 import { compilePass, drawPixel, prepareDraws } from './scene-draw.ts'
+import { finishWarmup } from './canvas.ts'
 import { cabin } from './cabin.ts'
 import { holiday } from './holiday.ts'
 import { finales } from './endings.ts'
@@ -130,22 +131,19 @@ export async function build(
     if (low) low.render(world, eye)
     else renderer.render(world, eye)
   }
-  // Queue the large yard first. compileAsync polls every material on
-  // submission and again on a timer, which can stall terrain generation
-  // on ANGLE. Wait on the following smaller passes and draw the whole
-  // scene once in prepare() before the first playable frame.
-  const programs = startLow
-    ? []
-    : [
-        renderer.compile(scene, camera),
-        renderer.compileAsync(loft.scene, loft.camera),
-        renderer.compileAsync(loft.kitchenScene, loft.camera),
-        compilePass(renderer, m.sun.shadow.map as T.WebGLRenderTarget, casters, camera, scene),
-        m.shadows.compile(renderer),
-        m.mirror.compile(renderer),
-      ]
-  renderer.getContext().flush()
-  await Promise.all([...programs, environment.shapeSnow(progress)])
+  // Submit the programs together. With several views sharing ANGLE,
+  // compileAsync's per-material status queries can stall for over a minute.
+  // Poll one bounded fence while the CPU builds the terrain. The hidden
+  // draw in prepare() still resolves any unfinished pipeline on first use.
+  if (!startLow) {
+    renderer.compile(scene, camera)
+    renderer.compile(loft.scene, loft.camera)
+    renderer.compile(loft.kitchenScene, loft.camera)
+    compilePass(renderer, m.sun.shadow.map as T.WebGLRenderTarget, casters, camera, scene)
+    m.shadows.compile(renderer)
+    m.mirror.compile(renderer)
+  }
+  await Promise.all([startLow ? undefined : finishWarmup(renderer), environment.shapeSnow(progress)])
   return {
     avatars,
     portraits,
@@ -153,7 +151,7 @@ export async function build(
     setLow,
     render,
     // Some drivers defer pipeline setup until the first actual draw, even
-    // after compileAsync. Pay that cost during loading on one hidden pixel.
+    // after linking. Pay that cost during loading on one hidden pixel.
     prepare(camera: T.Camera) {
       // Creating the multisample target can wait on pending WebGL commands.
       // Allocate it only after the main scene has finished compiling.
