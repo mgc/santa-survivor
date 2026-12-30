@@ -4,7 +4,7 @@ import { indoors } from './interior.ts'
 import { gap, type Vec, type Obstacle } from './geometry.ts'
 import type { Ingredient } from './items.ts'
 import { tune } from './rules.ts'
-import { bridge, pond, trailDistance, limits } from './terrain.ts'
+import { bridge, elevation, pond, trailDistance, limits } from './terrain.ts'
 export {
   deck,
   pond,
@@ -62,8 +62,9 @@ export type Patch = Vec & {
   item: Ingredient
   capacity: number
   starter?: boolean
-  trunk?: Vec // overhanging branch on an existing spruce
-  high?: number // number of supporting elves needed for this bough
+  trunk?: Vec & { id: string } // overhanging branch on an existing tree
+  iceMount?: { height: number; yaw: number }
+  high?: number // number of supporting elves needed to pick by hand
   radius?: number
   tool?: 'axe' | 'pickaxe' | 'saw'
 }
@@ -110,14 +111,9 @@ add('berry', 14, [
 ])
 // The tree's trunk and its curved branch are part of the Holly Hollow landmark.
 patches.push({ x: -49, z: -26.5, item: 'cone', id: 'cone2', high: 1, capacity: 16 })
-add('ice', 12, [
-  [-30, -15.5],
-  [-43, -13.6],
-  [-57, -42.8],
-  [-34, -81.5],
-  [42, -53.8],
-  [56, -32.8],
-])
+// Fill these slots once the supporting birches have their permanent IDs.
+// The renderer uses patch order to orient the timber and copper models.
+const iceIndex = patches.length
 const oakYield = 16
 add(
   'wood',
@@ -268,6 +264,14 @@ function fir(x: number, z: number, size: number) {
 const clearings = [
   ...patches,
   ...[
+    // Preserve the old ice clearings in the seeded forest. Rerolling a
+    // single spruce would shift every subsequent tree and its saved ID.
+    [-30, -15.5],
+    [-43, -13.6],
+    [-57, -42.8],
+    [-34, -81.5],
+    [42, -53.8],
+    [56, -32.8],
     [-2.9, -27],
     [-9.2, -23],
     [-3.9, -20],
@@ -411,20 +415,6 @@ patches.push({
   z: coneSpruce.z - 2.08,
 })
 
-// The model hangs a cluster about half a metre across on either side
-// of the bough. Both ranged weapons aim at its centre above the terrain.
-export const boughHeight = (high: number) => high * tune.liftHeight + 1.314
-export const coneTargets = patches
-  .filter((p) => p.item === 'cone' && p.high)
-  .map((cone) => ({
-    x: cone.x,
-    z: cone.z,
-    id: cone.id,
-    height: boughHeight(cone.high!) + 0.25,
-    cone,
-  }))
-export type ConeTarget = (typeof coneTargets)[number]
-
 // Keep the actual trunk sizes and rotations in the valley layout. A worker
 // needs the same length as the standing mesh without loading any artwork.
 export type Stand = {
@@ -469,7 +459,7 @@ for (const f of forest) {
       tint: 0.819 + roll() * 0.393,
     })
   }
-  // Trimming sticks cannot remove a shoulder-stack pickup or the delivery tree.
+  // Trimming sticks cannot remove a pinecone branch or the delivery tree.
   if (!supports.has(f)) smallTrees.set(f.id, stickTrees.get(f.id)!)
 }
 export const distantTreeSeed = seed
@@ -480,6 +470,64 @@ for (const tree of birchTrees) {
   smallTrees.set(tree.id, tree)
 }
 export const riverSeed = seed
+
+// Midpoints and tangents of the existing lower and upper limbs of the
+// left stem in BirchPair (art/landmarks.py, k = 13 and 19). Apply the
+// same rotation and scale as the tree, including the slope underfoot.
+function birchIce(index: number, high = false) {
+  const trunk = birchTrees[index]
+  const { width, angle } = stands.get(trunk.id)!
+  const [u, v, y, du, dv] = high
+    ? [-1.488, -0.181, 3.843, -0.555, -0.067]
+    : [-0.056, -1.467, 2.489, 0.27, -0.843]
+  const x = trunk.x + width * (u * Math.cos(angle) + v * Math.sin(angle))
+  const z = trunk.z + width * (v * Math.cos(angle) - u * Math.sin(angle))
+  const height = elevation(trunk.x, trunk.z) + (y - 0.04) * width - elevation(x, z)
+  const yaw = angle + Math.atan2(-dv, du)
+  return {
+    trunk,
+    x,
+    z,
+    high: high ? 1 : undefined,
+    iceMount: { height, yaw },
+  }
+}
+
+// Project past the rock collision so there's room to walk underneath.
+function cliffIce(index: number, face: 'east' | 'south', along: number, high = false) {
+  const [x, z, w, d] = cliffs[index]
+  const east = face === 'east'
+  return {
+    x: x + (east ? w + 1.16 : along),
+    z: z + (east ? along : d + 1.16),
+    high: high ? 1 : undefined,
+    iceMount: { height: 2.24 + (high ? tune.liftHeight : 0), yaw: east ? Math.PI / 2 : 0 },
+  }
+}
+patches.splice(
+  iceIndex,
+  0,
+  { ...birchIce(7), id: 'ice0', item: 'ice', capacity: 4 },
+  { ...birchIce(2), id: 'ice1', item: 'ice', capacity: 12 },
+  { ...cliffIce(1, 'south', -1.83), id: 'ice2', item: 'ice', capacity: 12 },
+  { ...cliffIce(3, 'east', -0.36, true), id: 'ice3', item: 'ice', capacity: 12 },
+  { ...cliffIce(7, 'east', 0.52), id: 'ice4', item: 'ice', capacity: 12 },
+  { ...birchIce(3, true), id: 'ice5', item: 'ice', capacity: 12 },
+)
+
+// Both weapons aim at the same point inside the hanging cluster.
+export const boughHeight = (high: number) => high * tune.liftHeight + 1.314
+export const hangingTargets = patches
+  .filter((p) => p.item === 'ice' || p.item === 'cone')
+  .map((patch) => ({
+    x: patch.x,
+    z: patch.z,
+    id: patch.id,
+    height: patch.iceMount ? patch.iceMount.height - 0.46 : boughHeight(patch.high!) + 0.25,
+    patch,
+  }))
+export type HangingTarget = (typeof hangingTargets)[number]
+export const highIcicles = hangingTargets.filter((q) => q.patch.iceMount && q.patch.high)
 
 // Use existing clearings on the ridge above Wisp Fen. Append these after
 // the seeded stands and boughs so older valleys keep their tree IDs.

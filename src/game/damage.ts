@@ -6,8 +6,8 @@ import { shotgun, spread } from './shotgun.ts'
 import { melee, quickBlade, recovery, swings, windup, combatNear, type Melee } from './duel.ts'
 import { bearing, clamp, dist, forward, type Vec } from './geometry.ts'
 import { release } from './hauling.ts'
-import { blastOre, shakeCone } from './drops.ts'
-import { coneTargets } from './yard.ts'
+import { blastOre, shakeCluster } from './drops.ts'
+import { hangingTargets, highIcicles } from './yard.ts'
 import { releaseHand, putBarrel } from './inventory.ts'
 import { clear, resolve } from './movement.ts'
 import { tune } from './rules.ts'
@@ -128,6 +128,35 @@ export function hurt(s: World, p: Elf, damage: number, from: Vec = p, spray = tr
     release(s, p)
   }
   return true
+}
+
+// Only the coordinator rolls, once per pass. Keep a safe entry with the
+// player so a change of coordinator can't roll again under the same ice.
+export function walkUnderIce(s: World, players: Elf[], roll: () => number) {
+  for (const p of players) {
+    if (p.underIcicle?.hitAt) continue
+    const cluster = highIcicles.find((q) => s.patches[q.id] && dist(p, q) <= 0.86)
+    if (!cluster) {
+      p.underIcicle = null
+      continue
+    }
+    if (p.underIcicle?.id === cluster.id) continue
+    p.underIcicle = { id: cluster.id }
+    if (p.on || p.horse || p.sled || p.y || !vulnerable(p, s.now) || roll() >= 0.3) continue
+    // The leading tip reaches head height about one stride after the snap.
+    // The rest of the cluster continues down to the snow.
+    const hitAt = s.now + 180
+    p.underIcicle.hitAt = hitAt
+    flash(s, 'icicle', cluster, p, { height: cluster.height, victimId: p.id })
+    shakeCluster(s, cluster, p, s.patches[cluster.id], hitAt)
+  }
+}
+
+export function settleIcicle(s: World, p: Elf) {
+  const pending = p.underIcicle
+  if (!pending?.hitAt || s.now < pending.hitAt) return
+  p.underIcicle = null
+  hurt(s, p, tune.maxHealth, highIcicles.find((q) => q.id === pending.id))
 }
 
 // A lethal cut already has a full knockdown scream.
@@ -457,10 +486,10 @@ export function shotTargets(s: World, p: Elf, k: AttackItem) {
   const ranged = k === 'shotgun'
   const friends = isToolWeapon(k) ? [] : online(s).filter((q) => q.id !== p.id)
   const candidates: ShotTarget[] = [...s.enemies, ...friends, ...s.barrels]
-  // The shotgun follows the height of birds and boughs. Each branch
+  // The shotgun follows the height of birds and clusters. Each cluster
   // contributes one contact, regardless of the number of pellets.
   if (ranged) {
-    for (const q of coneTargets) if (s.patches[q.id]) candidates.push(q)
+    for (const q of hangingTargets) if (s.patches[q.id]) candidates.push(q)
     for (const c of s.crows) {
       const { x, y, z } = crowPosition(c, s.now)
       candidates.push({ id: c.id, crow: c, x, z, height: y })
@@ -545,8 +574,8 @@ export function fire(s: World, p: Elf, k: AttackItem, coordinator = true) {
   for (const q of targets) {
     if ('kind' in q) {
       strike(s, q, cfg.damage, p, push, false, undefined, coordinator)
-    } else if ('cone' in q) {
-      shakeCone(s, q, p)
+    } else if ('patch' in q) {
+      shakeCluster(s, q, p)
     } else if ('crow' in q) {
       s.crows = s.crows.filter((c) => c.id !== q.id)
       recordFall(s, { ...crowFall(s, q.crow, p), by: p.id })
@@ -653,8 +682,8 @@ export function advanceArrows(s: World, times: Map<number, number>) {
       const shot = Math.round(base * strength)
       strike(s, q, shot, source, a.power < 0.35 ? 0 : 1.85 * a.power ** 2)
       damage = hp - q.hp
-    } else if (q && 'cone' in q) {
-      shakeCone(s, q, source)
+    } else if (q && 'patch' in q) {
+      shakeCluster(s, q, source)
       delete s.arrows[a.id]
     } else if (q && 'crow' in q) {
       s.crows = s.crows.filter((c) => c.id !== q.id)

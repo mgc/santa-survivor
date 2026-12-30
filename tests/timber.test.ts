@@ -14,7 +14,8 @@ import {
   timberLead,
 } from '../src/game/timber.ts'
 import { forward } from '../src/game/geometry.ts'
-import { coneSpruce, forest, patches, smallTrees } from '../src/game/yard.ts'
+import { coneSpruce, forest, patches, smallTrees, stands } from '../src/game/yard.ts'
+import { elevation } from '../src/game/terrain.ts'
 import { tune } from '../src/game/rules.ts'
 import { sceneryTravel, solidFirst, spruceNear } from '../src/scenery-lod.ts'
 import { Trial } from './simulation.ts'
@@ -43,6 +44,41 @@ async function grove() {
   }
 }
 const { models, scene, render } = await grove()
+
+test('every icicle meets the shipped branch or rock and vanishes as its stock is picked', () => {
+  const t = new Trial()
+  const up = new T.Raycaster(new T.Vector3(), new T.Vector3(0, 1, 0), 0, 0.2)
+  for (const site of patches.filter((p) => p.item === 'ice')) {
+    const batch = models.icicleClusters.get(site.id)!
+    assert.equal(batch.children.length, site.capacity)
+    const support = new T.Mesh(
+      models.geometry(site.trunk ? 'BirchPair' : 'IceLedge'),
+      models.painted,
+    )
+    if (site.trunk) {
+      const { x, z, id } = site.trunk
+      const { width, angle } = stands.get(id)!
+      support.position.set(x, elevation(x, z), z)
+      support.rotation.y = angle
+      support.scale.setScalar(width)
+      support.updateMatrixWorld()
+    } else support.matrixWorld.copy(batch.matrixWorld)
+    for (const shard of batch.children) {
+      const root = shard.getWorldPosition(up.ray.origin)
+      root.y -= 0.1
+      const surface = up.intersectObject(support)[0]
+      assert(surface && surface.distance < 0.1, site.id)
+      assert(new T.Box3().setFromObject(shard).min.y < surface.point.y - 0.15)
+    }
+    const p = t.by('a', site, 1.7, 0)
+    t.s.patches[site.id] = 1
+    render(t.s, p, t.s.now)
+    assert.deepEqual(batch.children.filter((o) => o.visible), [batch.children[0]])
+    t.s.patches[site.id] = 0
+    render(t.s, p, t.s.now)
+    assert(!batch.visible)
+  }
+})
 
 test('tall trees overlap in the blend band and survive the former 103 m cutoff until cut', () => {
   const t = new Trial()

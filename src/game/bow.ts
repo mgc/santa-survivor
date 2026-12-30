@@ -6,7 +6,7 @@ import { elevation } from './terrain.ts'
 import { logRise } from './timber.ts'
 import { saddleDrop } from './horse.ts'
 import type { World, Barrel, Enemy, Crow } from './world.ts'
-import { coneTargets, nearby, smallTrees, type ConeTarget } from './yard.ts'
+import { hangingTargets, nearby, smallTrees, type HangingTarget } from './yard.ts'
 
 export const drawTime = 1500
 export const followThrough = 300
@@ -40,7 +40,7 @@ export type Arrow = {
   }
 }
 export type CrowTarget = Vec & { id: number; crow: Crow; height: number }
-export type ShotTarget = Elf | Enemy | Barrel | CrowTarget | ConeTarget
+export type ShotTarget = Elf | Enemy | Barrel | CrowTarget | HangingTarget
 export function draw(p: Pick<Elf, 'drawing'>, now: number) {
   return p.drawing ? clamp((now - p.drawing.at) / drawTime, 0, 1) : 0
 }
@@ -215,10 +215,11 @@ export function trace(s: World, a: Arrow, start: number, end: number) {
   // Gravity changes pitch only. Reject distant boughs off the flight
   // line before testing the swept arrow tip against the hanging cluster.
   const dir = forward(a.yaw)
-  for (const q of coneTargets) {
+  for (const q of hangingTargets) {
     if (!s.patches[q.id]) continue
     const across = (q.x - a.from.x) * dir.z - (q.z - a.from.z) * dir.x
-    if (Math.abs(across) <= 0.59) body(q, q.height - 0.38, q.height + 0.38, 0.59)
+    const radius = q.patch.item === 'ice' ? 0.76 : 0.59
+    if (Math.abs(across) <= radius) body(q, q.height - 0.38, q.height + 0.38, radius)
   }
   function collision(ms: number) {
     const pt = flight(a, ms)

@@ -97,6 +97,17 @@ export const polish = /* glsl */ `
   normal=normalize(mix(normal,mat3(viewMatrix)*vec3(scratches.x,1.,scratches.y),frozen));
 `
 
+// Blue-white ribbons and the low sun's glint skim both polished ice
+// on the ground and the individual facets of hanging or fallen icicles.
+export const iceGlints = /* glsl */ `
+  vec3 iceGlints(vec3 ray, vec3 blue, float fresnel, float relief, float sunlit){
+    float streak=sin(18.*ray.y+8.*ray.x+1.7*relief);
+    float flare=max(0.,dot(ray,normalize(vec3(-.315,.192,-1.))));
+    return blue*(.196+.38*fresnel)*smoothstep(.76,1.,streak)
+      + vec3(1.,.72,.4)*pow(flare,136.)*sunlit*1.43;
+  }
+`
+
 export const iceLight = /* glsl */ `
   if(frozen>0.){
     vec3 reflection=inverseTransformDirection(reflect(-eye,normal),viewMatrix);
@@ -115,12 +126,7 @@ export const iceLight = /* glsl */ `
       outgoingLight*=1.-.19*shadow*clarity;
       outgoingLight+=vec3(1.,.54,.165)*clarity*shadow*light*light*(.087+.057*(1.-daylight));
     }
-    // Blue-white ribbons skim the polished surface. The sun's glint
-    // follows the eye and disappears in cast shadow.
-    float streak=sin(18.*reflection.y+8.*reflection.x+1.7*lip);
-    outgoingLight+=blue*clarity*(.196+.38*fresnel)*smoothstep(.76,1.,streak);
-    float flare=max(0.,dot(reflection,normalize(vec3(-.315,.192,-1.))));
-    outgoingLight+=vec3(1.,.72,.4)*pow(flare,136.)*sunlit*clarity*1.43;
+    outgoingLight+=clarity*iceGlints(reflection,blue,fresnel,lip,sunlit);
     if(reflecting){
       vec2 blur=vec2(1.92,3.14)*scratches+.171*wash.gb;
       vec4 mirror=texture2D(lookingGlass,mirrorUV(groundIce.xz+blur));

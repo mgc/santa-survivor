@@ -26,6 +26,7 @@ import {
   patches,
   pond,
   runes,
+  type Patch,
 } from './game/yard.ts'
 import { Models, glow, radial, random, sunLayer } from './models.ts'
 import {
@@ -887,6 +888,50 @@ export function landmarks(scene: T.Scene, m: Models, shade: T.Texture, tracks: T
   }
 }
 
+// Freeze each root into the sloping underside of the existing birch limb
+// or into the snow lip. Leave a long central shard until the last pickup.
+function hangingIce(m: Models, stock: T.Group, p: Patch, rock: T.Material) {
+  const { height, yaw } = p.iceMount!
+  const y = elevation(p.x, p.z) + height
+  const group = new T.Group()
+  group.position.set(p.x, y, p.z)
+  group.rotation.y = yaw
+  group.updateMatrix()
+  stock.add(group)
+  m.icicleClusters.set(p.id, group)
+
+  // Trace the underside once, before batching. The twig curves up at
+  // the end and the irregular snowcap has a different depth at each tip.
+  const support = new T.Mesh(m.geometry(p.trunk ? 'BirchPair' : 'IceLedge'), m.painted)
+  if (p.trunk) {
+    const { x, z, id } = p.trunk
+    const { width, angle } = stands.get(id)!
+    support.position.set(x, elevation(x, z), z)
+    support.rotation.y = angle
+    support.scale.setScalar(width)
+    support.updateMatrixWorld()
+  } else {
+    m.place('IceLedge', p.x, y, p.z, 1, yaw, 0xffffff, true, rock)
+    support.matrixWorld.copy(group.matrix)
+  }
+  const up = new T.Raycaster(new T.Vector3(), new T.Vector3(0, 1, 0), 0, 1)
+  const r = random(Math.round(100 * p.z))
+  const spacing = p.trunk ? (p.capacity === 4 ? 0.167 : p.high ? 0.058 : 0.075) : 0.144
+  for (let i = 0; i < p.capacity; i++) {
+    const side = i % 2 ? 1 : -1
+    const x = i ? (Math.ceil(i / 2) - 0.35 + 0.45 * r()) * side * spacing : 0
+    const z = (r() - 0.5) * (p.trunk ? 0.062 : 0.21)
+    up.ray.origin.set(x, -0.5, z).applyMatrix4(group.matrix)
+    const hit = up.intersectObject(support, false)[0]
+    const shard = m.make('Icicle', group, x, hit.point.y - y + 0.012, z, 1, m.icicle)
+    const size = i ? 0.22 + 0.76 * r() ** 1.4 : 1.09
+    const width = (0.51 + 0.56 * size) * (p.trunk ? 0.7 : 1)
+    shard.scale.set(width, size, width)
+    shard.rotation.y = r() * Math.PI * 2
+  }
+  return group
+}
+
 export function resources(scene: T.Scene, m: Models) {
   const wisps = marshfire(scene, m.marsh)
   needleBounds(m.geometry('MarkedPine'))
@@ -951,14 +996,9 @@ export function resources(scene: T.Scene, m: Models) {
       mesh.rotation.y = yaw
       return { p, mesh, height: 1.78 }
     }
-    const name =
-      p.item === 'stick'
-        ? 'GroundSticks'
-        : p.item === 'stone'
-          ? 'GroundStones'
-          : p.item === 'ice'
-            ? 'GroundIce'
-            : 'Cones'
+    if (p.iceMount)
+      return { p, mesh: hangingIce(m, stock, p, rock), height: p.iceMount.height - 1.1 }
+    const name = p.item === 'stick' ? 'GroundSticks' : p.item === 'stone' ? 'GroundStones' : 'Cones'
     const bough = p.high ? boughHeight(p.high) : 0
     const ground = p.high ? y + bough : snowHeight(p.x, p.z) - (p.item === 'stone' ? 0.004 : 0.026)
     if (p.trunk) {
@@ -981,7 +1021,7 @@ export function resources(scene: T.Scene, m: Models) {
       const dz = snowHeight(p.x, p.z + 0.38) - snowHeight(p.x, p.z - 0.38)
       mesh.rotation.set(-Math.atan2(dz, 0.76), i * 1.92, Math.atan2(dx, 0.76), 'ZXY')
     }
-    return { p, mesh, height: p.high ? bough + 0.116 : p.item === 'ice' ? 0.924 : 0.682 }
+    return { p, mesh, height: p.high ? bough + 0.116 : 0.682 }
   })
   batchStock(scene, stock, m.view)
   const bushes = patches.filter((p) => p.item === 'berry' && !p.starter)
@@ -1028,9 +1068,9 @@ export function resources(scene: T.Scene, m: Models) {
       } else mesh.visible = !!remaining && d < 38
       if (!mesh.visible) continue
       if (mesh instanceof T.Group) {
-        const logs = Math.ceil((remaining * mesh.children.length) / p.capacity)
+        const visible = Math.ceil((remaining * mesh.children.length) / p.capacity)
         mesh.children.forEach((child, j) => {
-          child.visible = j < logs
+          child.visible = j < visible
         })
       }
       if (d > 24) continue

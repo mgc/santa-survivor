@@ -29,9 +29,9 @@ function reducedFaces(m: Models, scene: T.Scene) {
     if (name === 'FlagFir' && geometry === m.geometry(name)) continue
     const positions = geometry.getAttribute('position').array
     if (!(positions instanceof Float32Array)) continue
-    // Keep the individual chisel faces. Simplification blends their bright
-    // rims straight into the dark patina on this small, flat-shaded mesh.
-    if (name === 'CopperVein') continue
+    // Preserve the chisel rims on copper and the thin snow lip where the
+    // icicles attach. Removing the lip leaves the shards floating on Low.
+    if (name === 'CopperVein' || name === 'IceLedge') continue
     // Retain more of the features seen close up. At the default fraction
     // the cabin roof develops gaps and adjoining deck boards lose edges.
     const ratio = /^(Cape|FittedCap|Head|YuleSuit|Deck|Floorboards|MagicMill|VeinRock)/.test(name)

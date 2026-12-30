@@ -19,7 +19,7 @@ import { awardCrown } from '../game/headwear.ts'
 import type { Shift } from '../game/shift.ts'
 import { match, toysOutsideMill } from '../game/orders.ts'
 import { strike } from '../game/damage.ts'
-import { coneTargets, patches, stickTrees } from '../game/yard.ts'
+import { hangingTargets, patches, stickTrees } from '../game/yard.ts'
 import { syncBarrels } from '../game/drops.ts'
 import { dismount, seatRiders, syncStacks } from '../game/hauling.ts'
 import { atRest, newHorse, seatHorse, type Horse } from '../game/horse.ts'
@@ -41,6 +41,7 @@ function member({
   hitAt,
   healAt,
   iceExit,
+  underIcicle,
   jamAt,
   drinkAt,
   drink,
@@ -67,6 +68,7 @@ function member({
     hitAt,
     healAt,
     iceExit,
+    underIcicle,
     jamAt,
     drinkAt,
     drink,
@@ -176,7 +178,7 @@ export type GameDoc = TuningDoc & {
   coordinator: string
   world: Shared
   stock: Counts<World['stock']>
-  // A hand-picked pinecone goes straight into a bundle and has no loose ID.
+  // A hand-picked cone or icicle goes straight into a bundle and has no loose ID.
   cuts?: { source: string; id?: number; available: number }[]
   harvested?: Record<string, boolean>
   enemies: Record<string, Creature>
@@ -492,7 +494,7 @@ export class Projection {
       this.previous.crowns = next.crowns
     } else {
       const picked = new Map<string, number>()
-      for (const { id } of coneTargets) {
+      for (const { id } of hangingTargets) {
         const used = this.remaining[id] - next.patches[id]
         if (used > 0) picked.set(id, used)
       }
@@ -621,6 +623,7 @@ export class Projection {
       q.drink ??= null
       q.tryOn ??= null
       q.bowRequest ??= null
+      q.underIcicle ??= null
       const prev = s.players[q.id],
         p = (!freshCrew && prev) || newElf(q.i, q.id, w.day)
       if (startingShift) continueFromLobby(p, prev)
@@ -811,8 +814,8 @@ export class Projection {
     // struck twice, every peer keeps the same drop, including late joiners.
     const counts: World['patches'] = {}
     const excess = new Set<number>()
-    // A last cone already picked into a bundle takes precedence over a
-    // concurrent shot. All other loose pieces retain causal list order.
+    // A piece picked into a bundle takes precedence over a concurrent
+    // shot or collapse. All other loose pieces retain causal list order.
     const cuts = doc.cuts ?? []
     for (const { source, id, available } of cuts) {
       counts[source] ??= available

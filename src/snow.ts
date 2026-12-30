@@ -22,7 +22,7 @@ import { creekBanks, nearby } from './game/yard.ts'
 import { coarseStep, dense, side, snowGrid, stride } from './snow-grid.ts'
 import { iceEdge } from './game/ice.ts'
 import { lampShader } from './lamp-light.ts'
-import { frostMap, glaze, polish, iceLight } from './ice-light.ts'
+import { frostMap, glaze, polish, iceGlints, iceLight } from './ice-light.ts'
 import { mirrorUV, type iceMirror } from './ice-mirror.ts'
 
 // Microrelief stays below ankle height in the walking lanes. At the feet of
@@ -252,6 +252,7 @@ export function snow(
       prefix +
       lampShader +
       mirrorUV +
+      iceGlints +
       'uniform bool reflecting; uniform sampler2D frost,lookingGlass;\n' +
       s.fragmentShader
   }

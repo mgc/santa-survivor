@@ -13,6 +13,7 @@ import {
 } from './scenery-lod.ts'
 import { movingShadows } from './groundlight.ts'
 import { iceMirror } from './ice-mirror.ts'
+import { shadeIcicle } from './icicle.ts'
 import type { Vec } from './game/geometry.ts'
 import * as T from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
@@ -30,6 +31,8 @@ export class Models {
   painted = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide })
   smooth = this.painted.clone()
   copper = this.painted.clone()
+  icicle = this.painted.clone()
+  readonly icicleClusters = new Map<string, T.Group>()
   finished = this.painted.clone()
   jam = new T.MeshPhongMaterial({
     vertexColors: true,
@@ -286,6 +289,10 @@ export class Models {
         #include <opaque_fragment>
         `,
       )
+    }
+    this.icicle.onBeforeCompile = (s, renderer) => {
+      this.smooth.onBeforeCompile(s, renderer)
+      shadeIcicle(s, ripples)
     }
     // The glossy skin still catches the window and sky in the cabin's
     // shadow. Both reflections follow the surface as it moves in the hand.

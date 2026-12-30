@@ -111,7 +111,8 @@ export function groundLight() {
     for (const p of patches) {
       if (p.tool === 'saw') ink(p.x, p.z, 2.36, 2.18, 0.958)
       else if (p.item === 'wood') ink(p.x, p.z, 1.573, 1.453, 0.958)
-      else if (!p.tool && !p.high && p.item !== 'wisp') ink(p.x, p.z, 1.162, 0.972, 0.772)
+      else if (!p.tool && !p.high && p.item !== 'wisp' && p.item !== 'ice')
+        ink(p.x, p.z, 1.162, 0.972, 0.772)
     }
     for (const p of trailLamps) ink(p.x, p.z, 5.4, 5.4, 0.92, 0, true)
     for (const x of [-13.286, -10.539]) ink(x + cabinOffset, -3.48, 6.26, 7.12, 1.04, 0, true)

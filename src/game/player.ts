@@ -38,6 +38,7 @@ export type Elf = Vec & {
   pushing: boolean
   iceSteps: number
   iceSeed: number | null
+  underIcicle: { id: string; hitAt?: number } | null
   slip: { at: number; riseAt?: number; water?: Vec } | null
   iceExit: (Vec & { at: number }) | null
   // Short-lived cues follow player motion and never affect an interaction timer.
@@ -275,6 +276,7 @@ export function newElf(i: number, id = String(i), day = 1): Elf {
     pushing: false,
     iceSteps: 0,
     iceSeed: null,
+    underIcicle: null,
     slip: null,
     iceExit: null,
     useAt: 0,

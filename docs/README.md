@@ -217,7 +217,9 @@ On ordinary trees, the first chop cuts a notch and drops one piece. The second f
 
 All pinecones grow on branches. Pin a two-elf branch on the map at Holly Hollow, either uphill bend or Timber Run. Face another elf with empty hands and press **Q** for a lift. To pick alone, wear a crow hat or eat a hotdog, jump with **Space** and press **E** near the top of the jump. Stack three elves to reach the higher red bow at Timber Run or either of the two bows uphill behind the standing stones at Wisp Fen. Pick from the top with **E**. Climb down for supplies on the ground.
 
-You can also **shoot down pinecones** from any height. Aim a bow at the cluster or face it at close range with a shotgun. Look for a mint ring. Each hit knocks one cone off that branch. Press **E** to pick it up after it lands.
+**Icicles** hang from white birches in Holly Hollow and rock ledges on the climb to Split Crown. Pick the low ones with **E**. For a high cluster, stand to one side, lift a friend with **Q** and let the rider pick. Each trip directly underneath carries a 30% chance of a collapse. The ice knocks the walker down and scatters across the snow. Hold **E** beside the fallen elf to revive them.
+
+You can also **shoot down pinecones and icicles** at any height. Aim a bow at the cluster or face it at close range with a shotgun. Look for a mint ring. Each hit knocks one piece loose. Press **E** to pick it up after it lands.
 
 Follow red cloth home. Dusk begins with **1:00** left in Quick Game or **0:30** in 12 Days. Only then can you collect wild wisps at Wisp Fen through the east gate. Leave early for the Fen, gather as dusk falls and bank any spares in the chest. Each console or Walkie Talkie needs one wisp and seven seconds in a standard mill. Quick Game can ask for one fresh wisp. In 12 Days, bank a wisp by the end of day 8 for the first guaranteed console. Watch for pursuing animals even after the star lights.
 

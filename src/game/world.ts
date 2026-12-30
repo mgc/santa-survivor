@@ -30,6 +30,7 @@ export type Drop = Vec & {
   from: Vec
   height?: number
   source?: string
+  shard?: { index: number; hitAt?: number }
   thrown?: boolean
 }
 type Throw = Vec & {
@@ -229,6 +230,7 @@ export type Flash = Vec & {
     | 'crowHit'
     | 'crowMiss'
     | 'crowDown'
+    | 'icicle'
     | 'wood'
     | 'ore'
   from: Vec

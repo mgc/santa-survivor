@@ -1349,6 +1349,8 @@ test('Low reduces the shipped meshes without crossing live suit joints and resto
     assert(camera.far < 60)
     assert.strictEqual(scene.fog!.color, mist.color)
     assert.strictEqual(models.geometry('BlueSpruce').index, indices.get('BlueSpruce'))
+    for (const support of ['BirchPair', 'IceLedge'])
+      assert.strictEqual(models.geometry(support).index, indices.get(support))
     assert.equal(models.needles.anisotropy, 2)
     assert(models.geometry('Eaves').index!.count < indices.get('Eaves')!.count / 5)
     const reduced = suit.geometry.index!

@@ -73,6 +73,8 @@ import {
   fire,
   flash,
   hurt,
+  settleIcicle,
+  walkUnderIce,
   readyAt,
   meleeNear,
   contact,
@@ -508,6 +510,10 @@ export class Shift {
     if (this.coordinator) this.felling.advance(s, s.phase === 'working' && now >= s.deadline)
     if (this.coordinator && (s.barrels.length || s.grenades.length)) detonateDue(s)
     if (this.coordinator && s.snowballs.length) advanceSnowballs(s, previous)
+    const players = online(s)
+    if (this.coordinator) {
+      for (const p of players) if (p.underIcicle?.hitAt) settleIcicle(s, p)
+    }
     if (this.coordinator && s.phase === 'working') {
       // A last-second wipeout takes precedence over the bell, even if
       // the solo plunge is still playing.
@@ -523,7 +529,7 @@ export class Shift {
       if (!s.dusk && s.deadline - now <= duskDuration(s.days, s)) this.dusk()
       if (s.deadline - now <= duskDuration(s.days, s) / 2) northRaid(s)
     }
-    for (const p of online(s)) {
+    for (const p of players) {
       if (this.coordinator && p.drink) settleDrink(s, p)
       if (this.coordinator && p.tryOn) settleHat(s, p)
       if (this.coordinator && p.bowRequest) settleBow(s, p)
@@ -918,7 +924,10 @@ export class Shift {
         }
       } else seatHorse(s)
     }
-    if (this.coordinator) breakIce(s, players)
+    if (this.coordinator) {
+      breakIce(s, players)
+      walkUnderIce(s, players, this.random)
+    }
     syncStacks(s)
     if (this.coordinator && !s.mill.running && s.mill.queue.length) start(s)
     const impacts = moveSleds(s, this.pads, this.localSeat, this.coordinator)

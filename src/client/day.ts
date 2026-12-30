@@ -699,14 +699,15 @@ function prompt(s: World, p: Elf, q: Target, paper: Finish, now: number, freeLoo
     )
   }
   if (q.patch?.high && !p.on && q.blocked) {
+    const icy = q.patch.item === 'ice'
     if (t?.kind === 'bow' || t?.kind === 'shotgun')
       return (
-        '<span>Pinecones<small>' +
+        (icy ? '<span>Icicles<small>' : '<span>Pinecones<small>') +
         (t.kind === 'bow' ? 'Aim up at the cluster and release' : 'Face the cluster and shoot') +
         '</small></span>'
       )
     const n = q.patch.high + 1
-    if (n === 2 && hasHighJump(p, s)) {
+    if (!icy && n === 2 && hasHighJump(p, s)) {
       if (p.y < tune.liftHeight)
         return `<kbd>${keyName('Space')}</kbd><span>Jump for pinecones<small>Press ${keyName('E')} at the top of your jump</small></span>`
     } else {
@@ -715,11 +716,13 @@ function prompt(s: World, p: Elf, q: Target, paper: Finish, now: number, freeLoo
         n === 2
           ? enough
             ? `${keyName('Q')} · Lift a friend · Rider picks with ${keyName('E')}`
-            : 'Jump with a crow hat or hotdog · ' + keyName('I') + ' to invite a friend'
+            : (icy ? 'Shoot one down' : 'Jump with a crow hat or hotdog') +
+              ` · ${keyName('I')} to invite a friend`
           : enough
             ? `${keyName('Q')} · Stack ` + n + ` elves · Top elf picks with ${keyName('E')}`
             : keyName('I') + ' · Invite more friends'
-      return '<span>Pinecone · ' + n + ' elves<small>' + hint + '</small></span>'
+      const name = icy ? 'Icicle' : 'Pinecone'
+      return `<span>${name} · ${n} elves<small>${hint}</small></span>`
     }
   }
   if (q.patch?.tool === 'saw')
@@ -1513,10 +1516,10 @@ export function dayView(
       caution + look + directions(s, p, elapsed, muted, guiding, opponent, weapon, q, !!swing),
     )
     cursor.classList.toggle('archery', !!arrow)
-    const cone = hits?.find((q) => 'cone' in q)
+    const cluster = hits?.find((q) => 'patch' in q)
     cursor.classList.toggle(
       'tracking',
-      !!cone ||
+      !!cluster ||
         !!(impact?.target && 'crow' in impact.target && p.drawing?.crow === impact.target.id),
     )
     if (arrow) {
@@ -1540,8 +1543,8 @@ export function dayView(
         (f) => f.kind === 'arrowHit' && f.victimId === p.id && f.damage && now - f.at < 480,
       )
       cursor.dataset.damage = strike ? '−' + strike.damage : ''
-    } else if (cone) {
-      const pt = project(cone, cone.height)
+    } else if (cluster) {
+      const pt = project(cluster, cluster.height)
       cursor.style.left = pt.x + 'px'
       cursor.style.top = pt.y + 'px'
       cursor.dataset.damage = ''
