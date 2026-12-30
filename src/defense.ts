@@ -1,5 +1,6 @@
 import { Group, MathUtils, Quaternion, Vector3 } from 'three'
 import { dodgeTime, guarding, guardTime, melee } from './game/duel.ts'
+import { tune } from './game/rules.ts'
 import type { Elf } from './game/player.ts'
 import type { World } from './game/world.ts'
 
@@ -23,6 +24,21 @@ export function dodgePose(p: Elf, now: number) {
 }
 
 type Roll = NonNullable<ReturnType<typeof dodgePose>>
+
+// A carrier lets go for the turn and catches the stack as the feet plant.
+// Keep every rider on the same short arc, including halfway into a replay.
+export function riderHop(p: Elf, people: Elf[], now: number) {
+  let base = p
+  for (let n = 0; base.on && n < people.length; n++) {
+    const support = people.find((q) => q.id === base.on)
+    if (!support) return 0
+    base = support
+  }
+  const age = (now - base.dodgeAt) * 0.001
+  const duration = 1.32 * dodgeTime * 0.001
+  if (age <= 0 || age >= duration || !dodgePose(base, now)) return 0
+  return 0.5 * tune.gravity * age * (duration - age)
+}
 
 // Rotate around the axis across the path of travel. The camera, contact
 // shadow and gameplay root stay upright. The tightly folded body turns

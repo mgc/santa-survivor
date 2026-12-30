@@ -11,7 +11,7 @@ import type { Handhold } from './cannon-view.ts'
 import { forInstances } from './scene-draw.ts'
 import { bladeTrail } from './blade.ts'
 import { swings, quickBlade } from './game/duel.ts'
-import { dodgePose, guardPose, raiseGuard, rollFrame, rollLoad } from './defense.ts'
+import { dodgePose, guardPose, raiseGuard, riderHop, rollFrame, rollLoad } from './defense.ts'
 import { chin } from './faces/geometry.ts'
 import { snowballWindup, throwWindup } from './game/damage.ts'
 import { rackDelay, type Spread } from './game/shotgun.ts'
@@ -262,6 +262,7 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
       const { down: seated, kick, push, brace: balance, tilt } = slipPose(p, now)
       const jumping = !cheering && !p.on && !riding && p.y > 0.025
       const lifting = people.some((q) => q.on === p.id)
+      const stackRise = p.on && !cheering ? riderHop(p, people, now) : 0
       raising = clamp(raising + (lifting ? dt / 0.36 : -dt / 0.225), 0, 1)
       const arms = T.MathUtils.smoothstep(raising, 0, 1)
       const partner = people
@@ -311,7 +312,7 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
       }
       const travelled = Math.hypot(root.position.x - at.x, root.position.z - at.z)
       root.visible = true
-      if (!runner || !riding) at.y = ground + p.y + hop
+      if (!runner || !riding) at.y = ground + p.y + hop + stackRise
       const time = (now * 0.001) % 1000
       // Feet go through the ice first. Sink past the resting waterline,
       // bob back and catch the rim. On rescue, rise onto the nearby ice.
@@ -942,6 +943,10 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
             fold,
           )
         }
+        if (stackRise && !lifting) {
+          ankle.y += (0.49 + 0.14 * d) * stackRise
+          ankle.z += 0.54 * d * stackRise
+        }
         ankle.x += d * 0.048 * stance
         ankle.z += (0.185 + d * 0.19) * stance
         if (angel) {
@@ -1178,6 +1183,10 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
           cup.position.copy(hand)
           cup.rotation.x = 0.64 * smooth(sip, 209, 389) * (1 - smooth(sip, 486, 662))
           cup.scale.setScalar(smooth(sip, 0, 110) * (1 - smooth(sip, 681, 810)))
+        }
+        if (stackRise && !lifting && !item) {
+          hand.x += d * 1.36 * stackRise
+          hand.y += 1.48 * stackRise
         }
         if (roll && (!item || (tool && d < 0 && !nock && item.kind !== 'shotgun')))
           hand.lerp(new V(d * 0.346, 0.51 + 0.064 * d, -0.29), fold)

@@ -9,6 +9,7 @@ import { spawnEnemy } from '../src/game/combat.ts'
 import { flash } from '../src/game/damage.ts'
 import { dodgeTime, guardTime } from '../src/game/duel.ts'
 import { newElf } from '../src/game/player.ts'
+import { tune } from '../src/game/rules.ts'
 import { newWorld } from '../src/game/world.ts'
 
 const at = 10000
@@ -99,6 +100,31 @@ test('the whole elf rolls along the committed path and lands upright with the we
       assert(skull.min.y > floor - 0.1)
       assert(mitts.some((mitt) => mitt.position.distanceTo(rig.load.position) < 0.001))
     }
+  }
+})
+
+test('a carrier rolls under the stack and catches both riders together', () => {
+  const scene = new T.Scene()
+  const people = [0, 1, 2].map((i) => {
+    const p = newElf(i)
+    Object.assign(p, { x: 0, z: 9.5, y: i * tune.liftHeight, on: i ? String(i - 1) : '' })
+    return p
+  })
+  people[0].dodgeAt = at
+  const rigs = people.map((p) => elf(scene, m, p.i))
+  const up = new T.Vector3(0, 1, 0)
+  for (const elapsed of [0, 109, 155, 320]) {
+    for (const [i, rig] of rigs.entries())
+      rig.update(people[i], at + elapsed, 1 / 60, people, null, null)
+    scene.updateMatrixWorld()
+    if (elapsed === 109)
+      assert(up.clone().transformDirection(rigs[0].load.parent!.matrixWorld).y < -0.95)
+    const [base, first, second] = rigs.map((r) => r.root.position.y)
+    const height = first - base - tune.liftHeight
+    assert(Math.abs(second - first - tune.liftHeight) < 1e-6)
+    if (elapsed === 109 || elapsed === 155) assert(height > 0.15 && height < 0.2)
+    else assert(Math.abs(height) < 1e-6)
+    assert.equal(people[2].y, 2 * tune.liftHeight)
   }
 })
 
