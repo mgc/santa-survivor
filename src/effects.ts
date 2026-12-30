@@ -14,7 +14,7 @@ import { timberEffects } from './timber-effects.ts'
 import { rackDelay } from './game/shotgun.ts'
 import { shotgunEffects } from './shotgun.ts'
 import { audio, screams } from './audio.ts'
-import { stereo } from './client/spatial.ts'
+import { pan, type SoundPoint } from './client/spatial.ts'
 import { tallyCues } from './client/tally-timing.ts'
 import { elevation } from './game/terrain.ts'
 import { ice, nearbyHole, onIce, sheets, weakIce } from './game/ice.ts'
@@ -26,14 +26,14 @@ export function effects(s: T.Scene) {
   const shotgun = shotgunEffects(s)
   // Use the short crack at the start of the coal recording and the tearing
   // part of the wrapping sound. The swing itself plays even on a miss.
-  function cut(weapon: Melee, vol: number, pitch: number, side: number) {
+  function cut(weapon: Melee, vol: number, pitch: number, side: SoundPoint) {
     const heavy = weapon === 'axe' || weapon === 'pickaxe'
     const rate = pitch * (heavy ? 0.84 : quickBlade(weapon) ? 1.53 : 1.16)
     sounds.play('cinder', (heavy ? 0.59 : 0.37) * vol, rate, side, 0, 0.003, 0.14)
     sounds.play('wrap', (heavy ? 0.55 : 0.62) * vol, rate * 0.94, side, 0.008, 0.415, 0.26)
   }
   // One soft, low flutter, trimmed before the next wingbeat.
-  function rustle(vol: number, side: number, rate = 0.76 + Math.random() * 0.12) {
+  function rustle(vol: number, side: SoundPoint, rate = 0.76 + Math.random() * 0.12) {
     sounds.play('wings', vol, rate, side, 0, 0.113, 0.138)
   }
   const count = 512,
@@ -130,14 +130,14 @@ export function effects(s: T.Scene) {
     },
     step(p: Elf) {
       const vol = me?.i === p.i ? 0.138 : 0.077 / (1 + 0.19 * dist(p, me ?? p))
-      sounds.play('step', vol, 0.84 + Math.random() * 0.2)
+      sounds.play('step', vol, 0.84 + Math.random() * 0.2, p.i === me?.i ? 0 : pan(p))
     },
     hoof(at: Vec, hind: boolean) {
       if (!me || dist(me, at) > 26) return
       const volume = 1 / (1 + 0.19 * dist(me, at))
       const rate = (hind ? 0.69 : 0.79) + Math.random() * 0.059
-      sounds.play('step', 0.116 * volume, rate)
-      sounds.play('clack', 0.115 * volume, rate * 0.77, 0, 0, 0, 0.106)
+      sounds.play('step', 0.116 * volume, rate, pan(at))
+      sounds.play('clack', 0.115 * volume, rate * 0.77, pan(at), 0, 0, 0.106)
     },
     // Boot contacts on the floorboards use the same stride as snow prints.
     floorStep(x: number, z: number, _yaw: number, p: Elf) {
@@ -149,7 +149,7 @@ export function effects(s: T.Scene) {
         'floor',
         gain,
         1.11 + Math.random() * 0.14,
-        clamp((x - me.x) * 0.21, -0.7, 0.7),
+        p.i === me.i ? 0 : pan({ x, z }),
         0,
         lastFloor * 0.45,
         0.45,
@@ -175,10 +175,8 @@ export function effects(s: T.Scene) {
         outside = (playing && !indoors(me)) || waiting,
         vacation = state.phase === 'vacation'
       const close = (v: Vec) => (indoors(me!) !== indoors(v) ? 0 : 1 / (1 + 0.135 * dist(me!, v)))
-      const right = camera.matrixWorld.elements
-      const pan = (v: Vec) => stereo(me!, v, right)
-      sounds.updatePans()
-      timber(state, me, now, pan)
+      sounds.updatePans(me, camera.matrixWorld.elements)
+      timber(state, me, now)
       const horse = state.horse
       if (horse && playing && outside) {
         const pos = horse.motion
@@ -194,18 +192,32 @@ export function effects(s: T.Scene) {
       const elapsed = now - state.started
       sounds.music(state, now)
       const musician = playing && people.find(playingRecorder)
-      sounds.recorder(musician ? close(musician) : 0, musician ? pan(musician) : 0)
+      sounds.recorder(musician ? close(musician) : 0, musician ? pan(musician) : undefined)
       prizes(state, elapsed)
-      const slide = state.sleds.reduce((n, v) => Math.max(n, Math.hypot(v.vx, v.vz) * close(v)), 0)
-      // A thinner, higher scrape than the runners. Share one loop even
-      // when the whole crew slides across a patch together.
-      let scrape = 0
+      // Share one loop, following the loudest sled or ice scrape.
+      let slide = 0,
+        scrape = 0,
+        runners: Vec = me
+      for (const v of state.sleds) {
+        const speed = Math.hypot(v.vx, v.vz) * close(v)
+        if (speed > slide) {
+          runners = v
+          slide = speed
+        }
+      }
       const hooves = horse?.motion
-      if (hooves && onIce(hooves.x, hooves.z))
+      if (hooves && onIce(hooves.x, hooves.z)) {
         scrape = Math.hypot(hooves.vx, hooves.vz) * close(hooves) * 0.46
-      for (const p of people)
-        if ((p.iceSteps || p.slip) && onIce(p.x, p.z))
-          scrape = Math.max(scrape, Math.hypot(p.vx, p.vz) * close(p) * 0.61)
+        if (scrape > slide) runners = hooves
+      }
+      for (const p of people) {
+        if (!(p.iceSteps || p.slip) || !onIce(p.x, p.z)) continue
+        const speed = Math.hypot(p.vx, p.vz) * close(p) * 0.61
+        if (speed > Math.max(slide, scrape)) {
+          runners = p
+          scrape = speed
+        }
+      }
       const forest = state.phase === 'siege' ? 0.025 : state.dusk ? 0.057 : storm ? 0.08 : 0.117
       const gust =
         state.phase === 'siege'
@@ -224,13 +236,14 @@ export function effects(s: T.Scene) {
         'sled',
         playing || waiting ? Math.min(0.21, Math.max(slide, scrape) * 0.038) : 0,
         scrape > slide ? 1.32 + scrape * 0.05 : 0.74 + slide * 0.04,
+        pan(runners),
       )
       const job = state.phase === 'working' ? state.mill.running : null
       const range = dist(me, mill)
       const level = job ? (1 - T.MathUtils.smoothstep(range, 4, 26)) / (1 + range * 0.075) : 0
       const pushed = job?.lastBoost ? clamp(1 - (now - job.lastBoost) / 620, 0, 1) : 0
       const rpm = (state.owned.includes('swiftMill') ? 1.14 : 0.935) + pushed * 0.18
-      const side = pan(mill) * 0.82
+      const side = pan(mill, 0.82)
       sounds.ambience('clockwork', level * 0.47, rpm, side)
       sounds.ambience('flywheel', level * 0.316, rpm * 1.12, side)
       const fold = state.phase === 'working' && !state.fold?.toy.wrap ? state.fold : null
@@ -476,12 +489,13 @@ export function effects(s: T.Scene) {
               p.hand?.kind === 'scissors' ? 'wrap' : p.hand?.kind === 'saw' ? 'chop' : 'strike',
               0.27 * vol,
               1.3 + Math.random() * 0.36,
+              pan(p),
             )
             burst(p.x + Math.sin(p.aim), y + 1, p.z - Math.cos(p.aim), 17, 0.89)
           }
           if (changed('weapon' + p.i, p.fireAt) && now - p.fireAt < 510) {
             if (p.hand?.kind === 'sword' || quickBlade(p.hand?.kind))
-              sounds.play('blade', 0.42 * vol, p.hand.kind === 'sword' ? 1 : 1.26)
+              sounds.play('blade', 0.42 * vol, p.hand.kind === 'sword' ? 1 : 1.26, pan(p))
             if (p.hand?.kind === 'axe')
               sounds.play('axe-swing', 0.09 * vol, 0.78 + Math.random() * 0.08, pan(p))
             if (p.hand?.kind === 'pickaxe') sounds.play('blade', 0.39 * vol, 1.08, pan(p))
@@ -498,7 +512,7 @@ export function effects(s: T.Scene) {
         }
         const running = state.mill.running
         if (running && changed('whirr', now > running.finish - 580 ? running.id : 0))
-          sounds.play('mill', 0.65 / (1 + 0.052 * dist(me, mill)))
+          sounds.play('mill', 0.65 / (1 + 0.052 * dist(me, mill)), 1, pan(mill))
         if (changed('output', state.made)) {
           burst(mill.x, 0.92, mill.z + 0.29, 43, 1.75)
           // Only a toy that lands in the chute gets a mechanical tap.
@@ -607,7 +621,7 @@ export function effects(s: T.Scene) {
             // Keep the lone opening call anchored to the trail as the listener turns.
             const level = 0.67 / (1 + 0.012 * dist(me, f))
             // A first click may also be unlocking audio. Retry until the flash expires.
-            if (!sounds.play('howl', level, 0.94, () => pan(f), 0, 0.93, 3.65)) seen.delete(f.id)
+            if (!sounds.play('howl', level, 0.94, pan(f), 0, 0.93, 3.65)) seen.delete(f.id)
             break
           }
           case 'sweep':
@@ -735,7 +749,7 @@ export function effects(s: T.Scene) {
             sounds.play('wolf-whine', 0.328 * vol, jitter * 0.873, side, 0.093)
             break
           case 'stomp':
-            sounds.play('stomp', 1.06 / (1 + 0.064 * dist(me, f)), 0.91 * jitter, side * 0.62)
+            sounds.play('stomp', 1.06 / (1 + 0.064 * dist(me, f)), 0.91 * jitter, pan(f, 0.62))
             break
           case 'coal':
             sounds.play('boom', 0.52 * vol, 1.32 * jitter, side)
@@ -755,12 +769,12 @@ export function effects(s: T.Scene) {
             const level = 1 / (1 + 0.06 * dist(me, f))
             sounds.play('shotgun', level, 0.67, side)
             sounds.play('boom', level * 0.91, 0.72, side, 0.018)
-            sounds.play('powder', level * 0.67, 0.79, side * 0.54, 0.063)
+            sounds.play('powder', level * 0.67, 0.79, pan(f, 0.54), 0.063)
             burst(f.x, y + (f.height ?? 1.7), f.z, 46, 2.35)
             break
           }
           case 'cannonHit':
-            sounds.play('powder', 1.13 / (1 + 0.038 * dist(me, f)), 0.91, side * 0.66)
+            sounds.play('powder', 1.13 / (1 + 0.038 * dist(me, f)), 0.91, pan(f, 0.66))
             sounds.play('cinder', vol * 0.81, 0.77, side)
             break
           case 'blast':
@@ -769,12 +783,12 @@ export function effects(s: T.Scene) {
                 'powder',
                 1.06 / (1 + 0.064 * dist(me, f)),
                 0.96 + 0.055 * Math.random(),
-                side * 0.53,
+                pan(f, 0.53),
               )
             } else {
-              sounds.play('powder', 0.96 / (1 + 0.064 * dist(me, f)), 1.19 * jitter, side * 0.6)
-              sounds.play('strike', 0.37 * vol, 1.56 * jitter, side - 0.32, 0.09, 0, 0.42)
-              sounds.play('strike', 0.21 * vol, 1.94 * jitter, side + 0.32, 0.24, 0, 0.34)
+              sounds.play('powder', 0.96 / (1 + 0.064 * dist(me, f)), 1.19 * jitter, pan(f, 0.6))
+              sounds.play('strike', 0.37 * vol, 1.56 * jitter, pan(f, 1, -0.32), 0.09, 0, 0.42)
+              sounds.play('strike', 0.21 * vol, 1.94 * jitter, pan(f, 1, 0.32), 0.24, 0, 0.34)
             }
             break
           case 'snow':

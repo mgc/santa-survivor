@@ -1,3 +1,5 @@
+import { soundPosition, type SoundPoint } from './client/spatial.ts'
+import type { Vec } from './game/geometry.ts'
 import { tune } from './game/rules.ts'
 import type { World } from './game/world.ts'
 import { needsSeek, scoreAt, upcoming, type Cue } from './score.ts'
@@ -90,7 +92,43 @@ function remember(key: string, off: boolean) {
   } catch {}
 }
 let silent = preference('quiet'),
-  noMusic = preference('no-music')
+  noMusic = preference('no-music'),
+  noHrtf = preference('santa-survivor:no-hrtf')
+export const hrtfEnabled = () => !noHrtf
+export function toggleHrtf() {
+  noHrtf = !noHrtf
+  remember('santa-survivor:no-hrtf', noHrtf)
+}
+
+// The game already applies distance loss. Keep one panner per source and
+// change the model in place so live calls and loops don't have to restart.
+export function spatialPanner(ctx: BaseAudioContext) {
+  const node = ctx.createPanner()
+  node.rolloffFactor = 0
+  node.positionZ.value = -1
+  return node
+}
+export function positionSound(
+  node: PannerNode,
+  me: Vec,
+  point: SoundPoint | undefined,
+  right: readonly number[],
+  seconds = 0.04,
+  hrtf = hrtfEnabled(),
+) {
+  const { model, x, y, z } = soundPosition(me, point, right, hrtf)
+  const now = node.context.currentTime
+  const snap = !seconds || model !== node.panningModel
+  if (model !== node.panningModel) node.panningModel = model
+  function move(param: AudioParam, value: number) {
+    if (snap) param.setValueAtTime(value, now)
+    else if (Math.abs(param.value - value) > 0.005) param.setTargetAtTime(value, now, seconds)
+  }
+  move(node.positionX, x)
+  move(node.positionY, y)
+  move(node.positionZ, z)
+}
+
 export const muted = () => silent
 export const musicMuted = () => noMusic
 let master: GainNode | undefined, orchestra: GainNode | undefined, background: GainNode | undefined
@@ -126,13 +164,15 @@ export function gameOutput(ctx: BaseAudioContext) {
 }
 
 export function audio() {
-  const loops = new Map<Clip, Lane & { pan?: StereoPannerNode }>()
+  const loops = new Map<Clip, Lane & { pan?: PannerNode }>()
   let ctx: AudioContext | undefined
   let decoder: OfflineAudioContext
   let previousStep = Math.floor(Math.random() * snowTakes)
   const cache = new Map<Clip, AudioBuffer>()
   const playing = new Set<AudioBufferSourceNode>()
-  const moving = new Map<AudioBufferSourceNode, { pan: AudioParam; direction: () => number }>()
+  let listener: Vec = { x: 0, z: 0 }
+  let right: readonly number[] = [1, 0, 0]
+  const moving = new Map<AudioBufferSourceNode, { pan: PannerNode; point: SoundPoint }>()
   const scores = new Map<Cue, AudioBuffer>()
   const pending = new Set<Cue>()
   const retry = new Map<Cue, number>()
@@ -198,7 +238,7 @@ export function audio() {
     name: Clip,
     gain: number,
     pitch = 1,
-    pan: number | (() => number) = 0,
+    pan: number | SoundPoint = 0,
     delay = 0,
     offset = 0,
     excerpt = 0,
@@ -232,10 +272,15 @@ export function audio() {
     src.playbackRate.value = pitch
     vol.gain.value = gain
     src.connect(vol)
-    if (typeof pan === 'function' || Math.abs(pan) > 0.02) {
+    if (typeof pan !== 'number' && pan.at === listener) pan = 0
+    if (typeof pan !== 'number') {
+      const panner = spatialPanner(ctx)
+      positionSound(panner, listener, pan, right, 0)
+      moving.set(src, { pan: panner, point: pan })
+      vol.connect(panner).connect(master!)
+    } else if (Math.abs(pan) > 0.02) {
       const panner = ctx.createStereoPanner()
-      panner.pan.value = typeof pan === 'function' ? pan() : Math.max(-1, Math.min(1, pan))
-      if (typeof pan === 'function') moving.set(src, { pan: panner.pan, direction: pan })
+      panner.pan.value = Math.max(-1, Math.min(1, pan))
       vol.connect(panner).connect(master!)
     } else vol.connect(master!)
     src.onended = () => {
@@ -290,7 +335,7 @@ export function audio() {
     name: 'forest' | 'gust' | 'surf' | 'sled' | 'clockwork' | 'flywheel' | 'paper' | 'recorder',
     gain: number,
     pitch = 1,
-    direction?: number,
+    direction?: SoundPoint,
   ) {
     const clip = cache.get(name)
     if (!ctx || !clip || ctx.state !== 'running') return
@@ -301,12 +346,12 @@ export function audio() {
       source.buffer = clip
       source.loop = true
       vol.gain.value = 0
-      const pan = direction === undefined ? undefined : ctx.createStereoPanner()
+      const pan = direction || name === 'recorder' ? spatialPanner(ctx) : undefined
       // Only sustained scenery, machinery and the score yield to calls.
       // Keep moving sleds, the recorder and one-shot warnings independent.
       const output = name === 'sled' || name === 'recorder' ? master! : background!
       if (pan) {
-        pan.pan.value = direction!
+        positionSound(pan, listener, direction, right, 0)
         source.connect(vol).connect(pan).connect(output)
       } else source.connect(vol).connect(output)
       source.start(0, name === 'gust' ? Math.random() * clip.duration : 0)
@@ -314,13 +359,7 @@ export function audio() {
       loops.set(name, lane)
     }
     if (!lane) return
-    if (
-      lane.pan &&
-      direction !== undefined &&
-      gain > 0.001 &&
-      Math.abs(direction - lane.pan.pan.value) > 0.018
-    )
-      lane.pan.pan.setTargetAtTime(direction, ctx.currentTime, 0.066)
+    if (lane.pan && gain > 0.001) positionSound(lane.pan, listener, direction, right, 0.066)
     glide(
       lane,
       gain,
@@ -332,7 +371,7 @@ export function audio() {
     }
   }
 
-  function recorder(level: number, direction = 0) {
+  function recorder(level: number, direction?: SoundPoint) {
     if (level) return ambience('recorder', 0.31 * level, 1, direction)
     const lane = loops.get('recorder')
     if (!lane) return
@@ -344,11 +383,8 @@ export function audio() {
 
   // The wick follows the authoritative countdown. A player entering
   // halfway through a burning fuse hears its remaining sputter.
-  const wicks = new Map<
-    number,
-    { source: AudioBufferSourceNode; vol: GainNode; pan: StereoPannerNode }
-  >()
-  function fuse(id: number, left: number, level: number, direction: number) {
+  const wicks = new Map<number, { source: AudioBufferSourceNode; vol: GainNode; pan: PannerNode }>()
+  function fuse(id: number, left: number, level: number, direction: SoundPoint) {
     const clip = cache.get('wick')
     if (!ctx || !clip || ctx.state !== 'running') return
     let wick = wicks.get(id)
@@ -357,7 +393,7 @@ export function audio() {
       if (offset >= clip.duration || left <= 0 || level < 0.025) return
       const source = ctx.createBufferSource(),
         vol = ctx.createGain(),
-        pan = ctx.createStereoPanner()
+        pan = spatialPanner(ctx)
       source.buffer = clip
       source.connect(vol).connect(pan).connect(master!)
       vol.gain.value = 0
@@ -369,7 +405,7 @@ export function audio() {
       }
     }
     wick.vol.gain.setTargetAtTime(level, ctx.currentTime, 0.044)
-    wick.pan.pan.setTargetAtTime(direction, ctx.currentTime, 0.078)
+    positionSound(wick.pan, listener, direction, right, 0.078)
   }
 
   let current: (Lane & { name: Cue; origin: number; driftSince?: number }) | undefined
@@ -427,12 +463,10 @@ export function audio() {
   }
   return {
     play,
-    updatePans() {
-      for (const [src, { pan, direction }] of moving) {
-        const side = direction()
-        if (Math.abs(side - pan.value) > 0.01)
-          pan.setTargetAtTime(side, src.context.currentTime, 0.04)
-      }
+    updatePans(me: Vec, cameraRight: readonly number[]) {
+      listener = me
+      right = cameraRight
+      for (const { pan, point } of moving.values()) positionSound(pan, me, point, right)
     },
     music,
     fuse,

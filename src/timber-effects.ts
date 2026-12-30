@@ -5,6 +5,7 @@ import { alongBole, trunkSize, timberById, timberPose, footprint } from './game/
 import { live, type World } from './game/world.ts'
 import { random } from './models.ts'
 import { plumeLayer } from './plume.ts'
+import { pan } from './client/spatial.ts'
 import type { audio } from './audio.ts'
 
 // Two pooled draws cover axe chips, needles, snow clods and a ground-hugging
@@ -52,7 +53,7 @@ export function timberEffects(scene: T.Scene, sounds: Pick<ReturnType<typeof aud
     struck = new Set<number>(),
     rushed = new Set<number>()
   let round = -1
-  return (s: World, p: Vec, now: number, pan: (v: Vec) => number) => {
+  return (s: World, p: Vec, now: number) => {
     if (round !== s.round) {
       round = s.round
       started.clear()
@@ -159,7 +160,7 @@ export function timberEffects(scene: T.Scene, sounds: Pick<ReturnType<typeof aud
               'timber-crash',
               (small ? 0.34 : 1.14) * level,
               small ? 1.31 : 0.915,
-              side * 0.64,
+              pan(contact, 0.64),
               0,
               0,
               small ? 0.68 : 0,

@@ -398,7 +398,7 @@
       </header>
       <h1>Voices in the snow</h1>
       <p id="intro">
-        Listen from the workbench. Compare the same call from Wisp Fen over the running mill.
+        Hear a call through 40 m of snowy woods. Compare strong snow damping with and without tree reflections.
       </p>
       <div class="lab">
         <section class="map" aria-label="Listening position">
@@ -433,9 +433,9 @@
               <circle r="70" stroke-dasharray="3 5" />
               <path d="M0-185V185M-185 0H185" opacity=".48" />
             </g>
-            <text y="-192">70 m</text>
-            <text y="-137">35 m</text>
-            <text y="-76">10 m</text>
+            <text x="-110" y="-158">70 m</text>
+            <text x="-80" y="-113">35 m</text>
+            <text x="-45" y="-65">10 m</text>
             <text x="-217" y="3">L</text>
             <text x="217" y="3">R</text>
             <path id="line" stroke="#f5ce84" stroke-width="1.7" stroke-dasharray="5 4" />
@@ -458,7 +458,7 @@
           </svg>
           <p>Drag the red elf or pick a landmark.</p>
           <label class="backdrop"
-            ><input type="checkbox" id="workNoise" checked /> Wind and running mill</label
+            ><input type="checkbox" id="workNoise" /> Wind and running mill</label
           >
         </section>
         <section class="controls" aria-label="Voice mix">
@@ -467,8 +467,7 @@
             <span class="upper" id="level"></span>
           </div>
           <nav aria-label="Environment">
-            <button id="dry">Dry</button><button id="yard">Clearing</button
-            ><button id="workshop">Workshop</button><button id="forest">Forest</button>
+            <button id="dry">Dry</button><button id="outdoors">Outdoors</button>
           </nav>
           <p id="description"></p>
           <div class="row">
@@ -477,6 +476,8 @@
               <option value="">Free position</option>
               <option value="close">Straight ahead · 6 m</option>
               <option value="near">Nearby · 16 m</option>
+              <option value="snowfield">Open snow · 40 m</option>
+              <option value="woodland">Through trees · 40 m</option>
             </select>
           </div>
           <div>
@@ -509,27 +510,36 @@
             <label for="reference">Compare</label>
             <select id="reference">
               <option value="elf">Elf voice</option>
-              <option value="snow">Forest echoes</option>
-              <option value="previous" selected>Previous preview</option>
-              <option value="live">Original release</option>
+              <option value="hrtf">3D audio (HRTF)</option>
+              <option value="echo" selected>Tree reflections</option>
+              <option value="gentle">Gentle vs strong</option>
+              <option value="snow">Off vs strong</option>
+              <option value="previous">Earlier distance mix</option>
+              <option value="live">Original distance mix</option>
             </select>
           </div>
           <div class="bottom">
             <div class="buttons">
               <button id="play">Play</button><button id="compare">Compare A / B</button>
             </div>
-            <p role="status" id="status">A · Previous preview &nbsp; → &nbsp; B · New mix</p>
+            <p role="status" id="status">A · No reflections &nbsp; → &nbsp; B · Tree reflections</p>
           </div>
         </section>
       </div>
       <p class="foot">
         Only Record opens your microphone. Your three-second call stays in this tab. Files play for
-        up to eight seconds. The sample call is by OpenAI Sound. The forest model draws on
+        up to eight seconds. The sample call is by OpenAI Sound. The snow filter draws on
         <a
-          href="https://eprints.whiterose.ac.uk/id/eprint/78001/"
+          href="https://www.researchgate.net/publication/238094422_Measurements_and_simulations_on_sound_propagation_above_snow_field"
           target="_blank"
           rel="noopener noreferrer"
-          >measurements in Koli National Park</a
+          >field measurements above snow</a
+        >. The reflections draw on
+        <a
+          href="https://eprints.whiterose.ac.uk/id/eprint/78001/1/56.dafx2013_submission_26.pdf"
+          target="_blank"
+          rel="noopener noreferrer"
+          >recordings in Koli National Park</a
         >.
       </p>
     </main>

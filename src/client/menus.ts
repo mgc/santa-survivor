@@ -45,7 +45,7 @@ import { recipes, benchIds, benchCost, benchDesign, crafts, meals } from '../gam
 import { tune } from '../game/rules.ts'
 import { live, type World } from '../game/world.ts'
 import { clamp } from '../game/geometry.ts'
-import { musicMuted, muted, toggleMusic, toggleSound } from '../audio.ts'
+import { hrtfEnabled, musicMuted, muted, toggleHrtf, toggleMusic, toggleSound } from '../audio.ts'
 import type { Destination } from './guide.ts'
 import { icon, itemIcon, type Icon } from './icons.ts'
 import {
@@ -617,6 +617,9 @@ function controls(s: World) {
     (muted() ? ' Turn sound on' : ' Mute sound') +
     '</button> <button data-music>' +
     (musicMuted() ? 'Enable music' : 'Mute music') +
+    '</button> <button data-hrtf role="switch" aria-label="3D audio (HRTF)"' +
+    ` aria-checked="${hrtfEnabled()}" title="Use headphones for directional voices and sound effects">` +
+    (hrtfEnabled() ? '3D audio (HRTF) · On' : '3D audio (HRTF) · Off') +
     '</button> <button data-fullscreen aria-keyshortcuts="L"' +
     (document.fullscreenEnabled ? '' : ' disabled title="Fullscreen unavailable here"') +
     '>' +
@@ -815,8 +818,9 @@ export function menus(
       el('#modal .menu-body').scrollTop = 0
       return
     }
-    if ('sound' in d || 'music' in d) {
+    if ('sound' in d || 'music' in d || 'hrtf' in d) {
       if ('sound' in d) toggleSound()
+      else if ('hrtf' in d) toggleHrtf()
       else toggleMusic()
       last = -Infinity
       return

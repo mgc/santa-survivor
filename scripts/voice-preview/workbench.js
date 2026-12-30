@@ -1,6 +1,7 @@
 import { voiceMeter, meterInterval } from '../../src/client/voice-audio.ts'
 import { backgroundDip, duckBackground } from '../../src/client/voice-background.ts'
-import { stereo } from '../../src/client/spatial.ts'
+import { pan } from '../../src/client/spatial.ts'
+import { positionSound, spatialPanner } from '../../src/audio.ts'
 import { bench, mill } from '../../src/game/yard.ts'
 import { dist } from '../../src/game/geometry.ts'
 
@@ -11,7 +12,7 @@ export async function loadWorkshop() {
   const range = dist(bench, mill)
   const t = (range - 4) / 22
   const level = (1 - t * t * (3 - 2 * t)) / (1 + range * 0.075)
-  const side = stereo(bench, mill, [1, 0, 0]) * 0.82
+  const side = pan(mill, 0.82)
   return Promise.all(
     [
       ['@FOREST@', 0.117 * 0.85, 1],
@@ -25,7 +26,7 @@ export async function loadWorkshop() {
   )
 }
 
-export function playWorkshop(layers, output, voice, start, duration, position) {
+export function playWorkshop(layers, output, voice, start, duration, position, hrtf) {
   const ctx = output.context
   const background = ctx.createGain()
   const fade = ctx.createGain()
@@ -44,8 +45,8 @@ export function playWorkshop(layers, output, voice, start, duration, position) {
     source.connect(volume)
     if (pan == null) volume.connect(background)
     else {
-      const panner = ctx.createStereoPanner()
-      panner.pan.value = pan
+      const panner = spatialPanner(ctx)
+      positionSound(panner, bench, pan, [1, 0, 0], 0, hrtf)
       volume.connect(panner).connect(background)
     }
     source.start(start)

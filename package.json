@@ -73,6 +73,7 @@
     "test:carcasses": "bash scripts/browser.sh carcasses",
     "test:recorder": "bash scripts/browser.sh recorder",
     "test:voice": "bash scripts/browser.sh voice",
+    "test:hrtf": "GRAPHICS_LOW=1 bash scripts/browser.sh hrtf",
     "test:folding": "bash scripts/browser.sh folding",
     "test:aftermath": "bash scripts/browser.sh aftermath",
     "test:wipeout": "bash scripts/browser.sh wipeout",

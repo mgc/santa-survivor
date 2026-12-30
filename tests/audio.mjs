@@ -96,12 +96,14 @@ export function monitorAudio(survey = false) {
     const source = voices.get(name)
     if (!source) return null
     const gain = path.get(source)
-    const output = path.get(gain)?.pan ? path.get(gain) : gain
+    const next = path.get(gain)
+    const output = next instanceof PannerNode || next instanceof StereoPannerNode ? next : gain
     return {
       loop: source.loop,
       level: gain.gain.value,
       pitch: source.playbackRate.value,
-      pan: output.pan?.value,
+      pan: output.positionX?.value ?? output.pan?.value,
+      model: output.panningModel,
       rms: rms(output),
     }
   }
