@@ -1,5 +1,12 @@
 import { wispSites } from './wisps.ts'
-import { duskDuration, defaultDays, isCampaignDays, shiftDuration, type CampaignDays } from './campaign.ts'
+import {
+  duskDuration,
+  defaultDays,
+  isCampaignDays,
+  shiftDuration,
+  weatherAtDawn,
+  type CampaignDays,
+} from './campaign.ts'
 import { indoors } from './interior.ts'
 import { carried, isSaw, newCannon, seatCrew } from './cannon-body.ts'
 import { requestCannon, requestPresent, settleLoads } from './cannon.ts'
@@ -25,6 +32,7 @@ import { Felling } from './felling.ts'
 import { breakIce } from './ice-rescue.ts'
 import { ice, occupiedHole } from './ice.ts'
 import { throughDay } from './snowpack.ts'
+import { SnowPaths } from './snow-paths.ts'
 import { angle, clamp, diff, type Vec } from './geometry.ts'
 import { facingBows, settleDrink, stationAt, target, updateRevive, use } from './interaction.ts'
 import { above, board, lift, lower, moveSleds, release, syncStacks } from './hauling.ts'
@@ -143,6 +151,7 @@ export class Shift {
   private sweptAt = 0
   private felling = new Felling()
   private rides = new SledRides()
+  readonly paths = new SnowPaths()
   private flock: Flock
 
   constructor(seed = Math.floor(Math.random() * 4294967296)) {
@@ -334,7 +343,7 @@ export class Shift {
       if (s.weather === 'storm') s.lastStormDay = s.day
       s.day++
       delayJobs(s, s.now - this.frozenAt)
-      s.weather = (['sun', 'fog', 'snow', 'storm'] as const)[Math.floor(this.random() * 4)]
+      s.weather = weatherAtDawn(s.day, this.random())
     } else {
       s.cannon = newCannon()
       s.bedsideRecorder = ++s.serial
@@ -918,6 +927,7 @@ export class Shift {
     const s = this.s
     const waiting = s.phase === 'waiting'
     if (!live(s) && !waiting) return
+    this.paths.begin(s)
     const players = online(s)
     for (const [id, u] of this.pads) {
       if (this.localSeat && this.localSeat !== id) continue
@@ -929,7 +939,7 @@ export class Shift {
         u.coast = false
       }
       const wasUp = !p.slip
-      walk(p, u, 1 / tune.hz, players, s)
+      walk(p, u, 1 / tune.hz, players, s, now, this.paths)
       if (waiting) continue
       if (wasUp && p.slip) {
         u.pending = u.queued = undefined
@@ -961,6 +971,9 @@ export class Shift {
     syncStacks(s)
     if (this.coordinator && !s.mill.running && s.mill.queue.length) start(s)
     const impacts = moveSleds(s, this.pads, this.localSeat, this.coordinator)
+    // Record every seat after moving everyone. The order of the crew
+    // cannot give one player a head start on a fresh cut.
+    this.paths.sample(s)
     this.rides.sample(s, this.coordinator)
     syncBarrels(s)
     if (impacts) {

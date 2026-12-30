@@ -721,7 +721,7 @@ function controls(s: World) {
     shiftLength(s) +
     '. With ' +
     duskTime(s) +
-    ' left, wisps appear at Wisp Fen. The risk of breaking thin ice is 20% per step, or 5% when moving slowly. Snow shoes halve both risks and keep you fast in drifts. Sleds gain speed in fresh snow. Clear the square at the bell. If everyone falls, the game ends.</p></section>'
+    ' left, wisps appear at Wisp Fen. Thin ice can break with each step (20%, or 5% at a walk). Snow shoes halve both risks. In drifts, follow an elf’s tracks or wear snow shoes to keep your speed. Sleds gain speed in fresh snow. Clear the square at the bell. If everyone falls, the game ends.</p></section>'
   )
 }
 

@@ -95,6 +95,7 @@
     "test:dream": "bash scripts/browser.sh dream",
     "test:sky": "bash scripts/browser.sh sky",
     "test:winter": "bash scripts/browser.sh winter",
+    "test:winter-trail": "pnpm preview:winter --build-only && bash scripts/browser.sh winter-trail",
     "test:wolves": "bash scripts/browser.sh wolves",
     "test:practice": "bash scripts/browser.sh practice",
     "preview:bow": "node scripts/bow-preview.mjs",

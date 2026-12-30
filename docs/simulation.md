@@ -57,7 +57,7 @@ On Medium and Hard a wolf approaches from 2 m outside the east gate three second
 * Paper curls up around each toy in stages with a positional rustle and a chime when it closes. The animation and sound follow the actual job, including scissor boosts and interruptions. Basic paper takes 3.2 seconds. Fancy paper takes 4 and a bag takes 0.75. The crew starts with basic paper. At dawn, E switches to the last paper the crew bought and kept that night. Tab at the table lets an elf preselect a finish with empty hands or wrap a loose toy immediately. Each seat remembers its choice across shifts and a same-tab reconnect until the next paper upgrade. A replay with the design locked resets the finish to basic. X closes the menu and restores mouse look without dropping the toy. Scissors in the carrier's belt move into hand at the table, remove 510 ms per valid click and return to a free belt slot on collection. Before the bow upgrade, a finished fold goes to the owner if nearby and able to carry it. Otherwise anyone can collect it at the table. Ribbon bows adds a green mat on the right and makes pickup manual. Take a parcel from the left with E. Deliver it or aim right and press E to start the 2.4-second bow job. Press E to collect the finished gift. Both mats can run at once.
 * Stage a single wrapped gift with E or carry a full big present into the delivery circle before the bell. Each toy goes to today's matching line, then the oldest matching debt, then extras. The star tracks today’s order. On Christmas Eve and on 12 Days shifts with no new order it tracks all outstanding work. Every completed toy earns one production point at the chute. Delivering a robot adds one point and delivering a console or Walkie Talkie adds two. An extra, Fancy paper and a bow each earn one point. A gift with a bow counts as fancy. These bonuses stack, including on make-up orders and toys made on a previous day. Finishing day one earns the team one additional point even at zero output. The tally awards these points once the square is clear. Spending reduces the bank and leaves the run score intact.
 * Unlock Big present under Wrapping for 6 points and craft one on the ground outside the Workbench for 8 sticks. Pack four loose toys with E. Empty-handed elves can unpack with R or lift at opposite handles within one second of each other. The two carriers use the cannon’s steering, tension and ice rules. When the centre of a full, lifted box comes within 2.75 m of the fir (40 cm inside the gold ring), its four toys enter the delivery list together. At settlement, each earns two additional copies of its production, delivery bonus and extra points, including for toys made on previous days. Order counts stay one per toy. Undelivered boxes and contents persist overnight.
-* Start with the axe recipe. Each axe costs two sticks and one stone at the Workbench. Follow each snowflake line from the center outward. The first night highlights Walk faster (4 points), which opens Sled (2 points), Millinery (4 points) and Snow shoes (13 points). Pickaxe opens Mechanical toys, which opens Electronic toys. Sharpened candy cane opens Bone knife for 2 points, Bow and Grenade. Bone knife leads to Sword and Bow leads to Shotgun. All three ore weapons also require Pickaxe. At the default 100% setting, the 28 paid designs cost 214 points altogether.
+* Start with the axe recipe. Each axe costs two sticks and one stone at the Workbench. Follow each snowflake line from the center outward. The first night highlights Walk faster (4 points), which opens Sled (2 points), Millinery (4 points) and Snow shoes (18 points). Pickaxe opens Mechanical toys, which opens Electronic toys. Sharpened candy cane opens Bone knife for 2 points, Bow and Grenade. Bone knife leads to Sword and Bow leads to Shotgun. All three ore weapons also require Pickaxe. At the default 100% setting, the 28 paid designs cost 219 points altogether.
 
 | Recipe | Inputs | Base cycle | Assist |
 | --- | --- | ---: | --- |
@@ -69,6 +69,25 @@ On Medium and Hard a wolf approaches from 2 m outside the east gate three second
 | Walkie Talkie | 4 ore, 4 sticks, 1 wisp | 7 s | Soldering iron |
 
 [Recipes and per-unit crafts](../src/game/recipes.ts), [Snowflake costs and requirements](../src/game/designs.ts), [machine timing](../src/game/machine.ts), [matching and scoring](../src/game/orders.ts) and [global tuning](../src/game/rules.ts) supply the data for both rules and interface.
+
+### First-night mobility
+
+The crew starts with an empty bank. Making and delivering exactly the opening order earns 6–11 points on Easy, 8–13 on Medium and 9–15 on Hard, depending on crew size. These totals include the one-point first-day award. Each extra car made and delivered adds two points.
+
+With the default upgrade prices, Walk faster and Snow shoes together cost 22 points. The crew needs 24 to add Sled. The table shows how many extra cars an Easy crew needs to reach each threshold after the full opening order.
+
+| Elves | Opening points | Extra cars for shoes and Walk faster | Extra cars for all three |
+| ---: | ---: | ---: | ---: |
+| 1–2 | 6 | 8 | 9 |
+| 3–4 | 7 | 8 | 9 |
+| 5 | 8 | 7 | 8 |
+| 6–7 | 9 | 7 | 8 |
+| 8–9 | 10 | 6 | 7 |
+| 10 | 11 | 6 | 7 |
+
+The twelve loose logs can supply six extra cars. For larger batches the [scripted Basic route](../tests/farming.ts) crafts an axe and cuts timber. In 100 runs with two, four, six, eight and ten elves, each crew size reached its first threshold in 180–203 seconds and its second in 205–221 seconds. The times held across five seeds and both calendars.
+
+An Easy pair finished eight extra cars in 194 seconds and nine in 205 seconds. Twelve extras took 238 seconds on seed 301, close to the 240-second bell in 12 Days. Quick Game allows 300 seconds. These timings assume coordinated gathering, production and delivery.
 
 ### Travel and orders
 
@@ -126,7 +145,11 @@ A full sled carries sixteen loose units and two riders. Push it empty-handed wit
 
 On level, packed snow a pusher reaches 6.38 m/s before upgrades. Seated elves without a pusher can reposition an unhitched sled at 2.5 m/s, falling to 0.75 m/s on steep climbs. The runners sample the height field one metre ahead and behind. Downhill assistance blends in from a 0.5% to a 2.5% grade. At full glide both driving positions share acceleration and a top speed of 13.5 m/s on packed snow. A moving sled can coast through a shallow stretch after W is released. A parked sled stays put. Braking, loss of focus and stale input cancel coasting.
 
+[The weather calendar](../src/game/campaign.ts) starts clear. Day two has a 90% chance of a storm in both Quick Game and 12 Days. Clear skies, fog and light snow each occupy one thirtieth of the roll. From day three each weather type has a 25% chance. The coordinator uses one random draw per dawn after the first, keeping later rolls for orders and wildlife in sequence.
+
 [Fresh snow](winter-storm.md#traversal) can add up to 28% to powered speed on level ground and 16% at full glide. It also increases the steering limit by up to 23%. The runners measure grade on the firm bed beneath the drifts. On foot, drifts over 24 cm slow elves in ordinary boots. The slowdown reaches 61% at 1.22 m. Snowshoes and sled pushers avoid this penalty.
+
+Each shift, elves on foot [break a trail](../src/game/snow-paths.ts) for the crew. A walker checks the snow 76 cm ahead, beyond the footfall just planted. A boot trench restores ordinary walking speed down its center. Sled tracks offer partial relief. Leaving the path or crossing a stretch that has filled with new snow brings the slowdown back. The benefit applies in either direction and never increases the dry walking speed limit. Paths last through the fight at the bell and Santa’s final attack. Fresh snow at dawn clears them. Each peer reconstructs paths from the positions it receives, so late arrivals start with unbroken snow.
 
 From day three, a tame horse can pull one sled. Push into line behind the horse and press E, or use E on foot at the gap with empty hands. Press E beside the ropes to unhitch after stopping. Both horse seats, both sled seats and the full cargo bed remain available. Only the front horse rider steers while hitched. A parked team stays together overnight.
 

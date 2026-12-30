@@ -8,6 +8,7 @@ import { hasBench } from './designs.ts'
 import { stepLength, tune } from './rules.ts'
 import { snowAngel } from './snow-angel.ts'
 import { walkingDrag } from './snowpack.ts'
+import type { SnowPaths } from './snow-paths.ts'
 import { limits, nearby, smallTrees } from './yard.ts'
 import { onDeck } from './terrain.ts'
 import {
@@ -111,18 +112,18 @@ export function resolve(p: Vec, r: number = tune.radius, s?: World, sliding?: Ve
 }
 
 // The crew's permanent upgrades apply to walking and hauling alike.
-export function walkingMultiplier(s: World, p: Vec, now = s.now, pushing = false) {
+export function walkingMultiplier(s: World, p: Vec, now = s.now, pushing = false, packed = 0) {
   let k = 1
   if (s.owned.includes('walk')) k += tune.walkGain
   if (s.owned.includes('shoes') && !indoors(p) && !onDeck(p.x, p.z) && !onIce(p.x, p.z))
     k += tune.snowGain
-  else if (!pushing) k *= walkingDrag(s, p, now)
+  else if (!pushing) k *= walkingDrag(s, p, now, packed)
   return k
 }
 
-export function speed(p: Elf, s?: World, now = s?.now ?? 0) {
+export function speed(p: Elf, s?: World, now = s?.now ?? 0, packed = 0) {
   if (!p.hp) return 0.96
-  let k = s ? walkingMultiplier(s, p, now, p.pushing) : 1
+  let k = s ? walkingMultiplier(s, p, now, p.pushing, packed) : 1
   if (s && wornHat(s, p) === 'wolfHat') k *= 1 + tune.wolfWalkGain
   if (s && Object.values(s.players).some((q) => q.on === p.id)) k *= 0.8
   if (now < p.swiftUntil) k *= 1 + tune.popsicleGain
@@ -157,6 +158,7 @@ export function walk(
   others: Elf[] = [],
   s?: World,
   now = s?.now ?? 0,
+  paths?: SnowPaths,
 ) {
   p.yaw = u.yaw
   if (snowAngel(p, now)) return
@@ -183,8 +185,9 @@ export function walk(
     if (len > 0.08) p.face = angle(u.x, u.z)
     const m = p.melee
     const planted = s && locked(p, now)
+    const packed = paths?.ahead(p, u)
     const k =
-      (speed(p, s, now) / Math.max(1, len)) * (planted ? 0.21 : s && guarding(p, now) ? 0.44 : 1)
+      (speed(p, s, now, packed) / Math.max(1, len)) * (planted ? 0.21 : s && guarding(p, now) ? 0.44 : 1)
     const step = planted && m && Math.abs(now - m.at - swings[m.kind].contact + 35) < 64 ? 1.85 : 0
     const slowing = thin && len * k <= ice.carefulSpeed && Math.hypot(p.vx, p.vz) > ice.carefulSpeed
     const grip = !slippery ? tune.acceleration : slowing ? ice.thinBrake : ice.grip

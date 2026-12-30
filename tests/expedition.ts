@@ -30,6 +30,7 @@ import {
   hasBow,
   isToy,
   type Ingredient,
+  type Item,
   type Product,
   type Toy,
   type Gear,
@@ -67,8 +68,9 @@ export const plans: Record<Strategy, Design[]> = {
     'electronic',
     'swiftMill',
     'walk',
-    'bag',
+    // The last timber and ore runs need a head start on the dusk pack.
     'shoes',
+    'bag',
     'bigChute',
   ],
   bankWisps: ['pickaxe', 'mechanical', 'electronic', 'swiftMill', 'walk', 'bag', 'shoes'],
@@ -212,7 +214,8 @@ export class Expedition {
         continue
       }
       const enemy = threats.sort((a, b) => dist(a, p) - dist(b, p))[0]
-      const friend = Object.values(s.players).find((q) => !q.hp && dist(q, p) < 12)
+      // A returning guard can see a fallen courier across the courtyard.
+      const friend = Object.values(s.players).find((q) => !q.hp && (inSquare(q) || dist(q, p) < 12))
       if (friend && !enemy && !p.impactAt && dist(p, friend) < 1.62) {
         const yaw = bearing(p, friend)
         if (!p.revive && target(p, s)?.kind === 'revive') this.t.send(id, 'e', {}, yaw)
@@ -330,7 +333,14 @@ export class Expedition {
     yield* this.wait(5)
   }
   *station(id: string, station: Vec): Script {
-    yield* this.go(id, stand(station, station === tree ? 2.48 : 1.8), station)
+    const spot = stand(station, station === tree ? 2.48 : 1.8)
+    const p = this.s.players[id]
+    // A dodge during the stop can carry us past the mat or delivery ring.
+    // Finish the move and step back into position before pressing E.
+    do {
+      yield* this.go(id, spot, station)
+      while (p.impactAt || dodging(p, this.s.now)) yield
+    } while (p.hp && dist(p, spot) > 0.6)
   }
   *route(id: string, points: Vec[], tolerance = 0.65): Script {
     for (const p of points) yield* this.go(id, p, p, tolerance)
@@ -646,6 +656,7 @@ export class Expedition {
       }
       yield
     }
+    const bundle = p.hand
     for (const waypoint of back) {
       for (const tick of this.go(id, waypoint, waypoint, 0.65)) {
         // Don't stop at the gate and push into a wolf standing on the marker.
@@ -654,6 +665,9 @@ export class Expedition {
           break
         yield tick
       }
+      // A gate attack can knock the bundle loose. After a rescue,
+      // retrieve those same wisps before continuing to the workshop.
+      if (bundle && p.hp && !p.hand) yield* this.recover(bundle, id)
     }
     yield* this.unload(id)
     this.fenTrip = seconds(s.now - begin)
@@ -687,8 +701,9 @@ export class Expedition {
         }
         continue
       }
-      const flank = { x: maker.x + 0.4, z: maker.z + 1.32 }
-      if (dist(p, flank) > 0.5) yield* this.go(id, flank, maker, 0.25)
+      // Stay within rescue range from this side. The far side can be
+      // blocked, and a hit can move the courier during a rescue.
+      if (dist(p, maker) > 1.5) yield* this.go(id, maker, maker, 1.5)
       if (!maker.hp && target(p, s)?.kind === 'revive') yield* this.press(id, 'e', {}, maker)
       yield
     }
@@ -806,12 +821,12 @@ export class Expedition {
     if (dist(b, stand(wrap, 1.8)) > 0.27) yield* this.station('b', wrap)
     yield* this.press('b', 'e', {}, mat)
   }
-  *recover(toy: Toy): Script {
-    const drop = this.s.dropped.find((d) => d.item.id === toy.id)
+  *recover(item: Item, id = 'b'): Script {
+    const drop = this.s.dropped.find((d) => d.item.id === item.id)
     assert(drop)
-    yield* this.go('b', drop, drop, 0.5)
-    yield* this.press('b', 'e', {}, drop)
-    assert.equal(this.t.b.hand, toy)
+    yield* this.go(id, drop, drop, 0.5)
+    yield* this.press(id, 'e', {}, drop)
+    assert.equal(this.s.players[id].hand, item)
   }
   *deliver(toy: Toy, parcelsLeft = 1): Script {
     const s = this.s,

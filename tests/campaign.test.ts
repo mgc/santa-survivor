@@ -9,6 +9,7 @@ import { match, starLit, wispMissing } from '../src/game/orders.ts'
 import { bearing } from '../src/game/geometry.ts'
 import { tune } from '../src/game/rules.ts'
 import { mill, wrap, bench, tree, chest, patches, wood } from '../src/game/yard.ts'
+import { campaignDays, weatherAtDawn } from '../src/game/campaign.ts'
 import { Trial } from './simulation.ts'
 import { preview } from '../src/client/signs.ts'
 import { replica } from './replica.ts'
@@ -18,6 +19,38 @@ function deliver(t: Trial, kind: Product = 'car', paper: Toy['wrap'] = 'basic') 
   p.hand = { kind, id: ++t.s.serial, wrap: paper }
   t.ok('a', 'e')
 }
+
+test('day two gives storms 90% of the roll and splits the rest evenly', () => {
+  // Sample the middle of every 1/60 bucket without depending on a lucky seed.
+  const counts = (day: number) => {
+    const n = { sun: 0, fog: 0, snow: 0, storm: 0 }
+    for (let i = 0; i < 60; i++) n[weatherAtDawn(day, (i + 0.5) / 60)]++
+    return n
+  }
+  assert.deepEqual(counts(1), { sun: 60, fog: 0, snow: 0, storm: 0 })
+  assert.deepEqual(counts(2), { sun: 2, fog: 2, snow: 2, storm: 54 })
+  assert.equal(weatherAtDawn(2, 0.1 - Number.EPSILON), 'snow')
+  assert.equal(weatherAtDawn(2, 0.1), 'storm')
+  for (let day = 3; day <= 12; day++)
+    assert.deepEqual(counts(day), { sun: 15, fog: 15, snow: 15, storm: 15 })
+})
+
+test('both calendars keep the opening sun and the next seeded roll after day two', () => {
+  for (const days of campaignDays) {
+    for (const [seed, second, third] of [
+      [1, 'storm', 'sun'],
+      [1973, 'sun', 'fog'],
+    ] as const) {
+      const t = new Trial(2, seed, 'easy', days)
+      assert.equal(t.s.weather, 'sun')
+      t.next()
+      assert.equal(t.s.weather, second)
+      t.next()
+      assert.equal(t.s.weather, third)
+      assert.equal(t.s.lastStormDay, second === 'storm' ? 2 : undefined)
+    }
+  }
+})
 
 test('three exact cars earn four points for any crew, and a fourth earns one in storage or two as an extra', () => {
   for (const crew of [2, 6])
@@ -635,6 +668,39 @@ test('forced day-one award, shared buy/refund, and a hand-crafted axe after an e
   assert.equal(s.tally, null)
 })
 
+test('night one needs 22 points for Snow shoes with Walk faster and 24 to add Sled', () => {
+  for (const [crew, extras, payout] of [
+    [2, 8, 22],
+    [4, 8, 23],
+    [2, 9, 24],
+  ]) {
+    const t = new Trial(crew)
+    const { s } = t
+    for (const o of s.orders) for (let i = 0; i < o.qty; i++) deliver(t, o.kind)
+    for (let i = 0; i < extras; i++) deliver(t)
+    s.made = s.parked.length
+    t.bell()
+    t.reveal()
+    assert.equal(s.bank, payout)
+    t.ok('a', 'buy', { choice: 'walk' })
+    t.ok('b', 'buy', { choice: 'sled' })
+    if (payout < 24) {
+      assert.match(t.send('a', 'buy', { choice: 'shoes' })!, /more point/)
+      t.ok('b', 'undo', { choice: 'sled' })
+      t.ok('a', 'buy', { choice: 'shoes' })
+      assert.equal(s.bank, payout - 22)
+      assert.match(t.send('b', 'buy', { choice: 'sled' })!, /more point/)
+    } else {
+      t.ok('a', 'buy', { choice: 'shoes' })
+      assert.equal(s.bank, 0)
+    }
+    t.unanimous()
+    assert.equal(s.day, 2)
+    assert(s.owned.includes('shoes'))
+    assert.equal(s.owned.includes('sled'), payout === 24)
+  }
+})
+
 test('snowflake branches require their inner node and can be undone only from the tips', () => {
   const forks: [Design, Design, ...Design[]][] = [
     ['walk', 'sled'],
@@ -867,7 +933,7 @@ test('all upgrades cost their listed price regardless of purchase order or refun
     { s } = t
   t.bell()
   t.reveal()
-  assert.equal(treeCost(), 214)
+  assert.equal(treeCost(), 219)
   s.bank = treeCost()
   const sequence: Design[] = [
     'pickaxe',

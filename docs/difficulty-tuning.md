@@ -6,6 +6,8 @@ Walk up to the Workbench during a campaign, press **E** or **Tab**, and select *
 
 In **Workshop**, adjust **Upgrade costs** to preview prices in Dream Upgrades. The dashed lines mark live prices. Select a branch to see the cost of each design.
 
+All six presets start at 100%. **Walk faster** costs 4 points and opens **Sled** at 2 points and **Snow shoes** at 18. The [first-night examples](simulation.md#first-night-mobility) show which combinations fit the bank. The percentage applies separately to each design.
+
 At 140%, **Bone knife** on Weapons goes from 2 to 3 points and **Millinery** on Mobility goes from 4 to 6. The materials you need to craft a knife or hat stay the same.
 
 ## Try a change
