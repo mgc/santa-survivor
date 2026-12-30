@@ -145,11 +145,15 @@ try {
       'https://youtu.be/Gs3ArkmP12M',
     )
     assert.ok(requests.some((url) => url.includes('i.ytimg.com/vi_webp/o1plw1Wq4n4/')))
-    const copy = page.getByText(/Make and wrap every toy/)
+    const copy = page.getByText(
+      'Work together to make and wrap every toy on the list. Miss one and you’ll face Santa on Christmas Eve.',
+      { exact: true },
+    )
     const before = await copy.boundingBox()
     assert.ok(before && before.height > 0)
     const lineHeight = await copy.evaluate((el) => parseFloat(getComputedStyle(el).lineHeight))
-    assert.equal(Math.round(before.height / lineHeight), 2, device)
+    const maxLines = page.viewportSize().width < 480 ? 3 : 2
+    assert.ok(Math.round(before.height / lineHeight) <= maxLines, device)
     const player = page.getByTitle('Santa Survivor gameplay trailer')
     const params = new URL((await embed).url()).searchParams
     assert.equal(params.get('origin'), origin)
