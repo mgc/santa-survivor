@@ -1,3 +1,6 @@
+// Historical scenarios for docs/campaign-balance.md. Their fixed order
+// and victory assertions describe ab9e992. Run pnpm test:balance:all
+// for the current presets and test:balance:skilled for full input runs.
 import assert from 'node:assert/strict'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'

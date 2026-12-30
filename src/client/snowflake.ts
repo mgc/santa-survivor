@@ -230,7 +230,10 @@ function sledTip(s: World) {
 }
 
 function lastNightPicks(s: World) {
-  const toy = (['mechanical', 'electronic'] as const).find((id) => !buyBlock(s, id))
+  const recipe = (['mechanical', 'electronic'] as const).find((id) => !buyBlock(s, id))
+  // After both recipe branches, give a crew saving for a faster workshop
+  // a choice alongside the best gear it can afford with the same points.
+  const workshop = recipe ?? (['swiftMill', 'bag'] as const).find((id) => !buyBlock(s, id))
   const gear = designIds
     .filter(
       (id) =>
@@ -238,16 +241,17 @@ function lastNightPicks(s: World) {
     )
     .sort((a, b) => priceFor(s, b) - priceFor(s, a))
 
-  if (toy) {
-    const pair = gear.find((id) => priceFor(s, id) + priceFor(s, toy) <= s.bank)
-    if (pair) return { gear: pair, toy }
+  if (recipe) {
+    const pair = gear.find((id) => priceFor(s, id) + priceFor(s, recipe) <= s.bank)
+    if (pair) return { gear: pair, workshop }
   }
-  return { gear: gear[0], toy }
+  return { gear: gear[0], workshop }
 }
 
 function christmasEve(s: World, saving: number) {
-  const { gear, toy } = lastNightPicks(s)
+  const { gear, workshop } = lastNightPicks(s)
   function suggestion(id: Design) {
+    const fewer = (id === 'mechanical' || id === 'electronic') && saving
     return (
       '<button class="suggestion" data-select="' +
       id +
@@ -255,15 +259,15 @@ function christmasEve(s: World, saving: number) {
       icon(id) +
       designs[id].name +
       '<b>' +
-      (id === toy && saving ? '−' + saving + (saving === 1 ? ' toy · ' : ' toys · ') : '') +
+      (fewer ? '−' + saving + (saving === 1 ? ' toy · ' : ' toys · ') : '') +
       points(priceFor(s, id)) +
       '</b></button>'
     )
   }
   return (
-    (gear || toy ? '<div class="eyebrow">Recommended</div>' : '') +
+    (gear || workshop ? '<div class="eyebrow">Recommended</div>' : '') +
     (gear ? suggestion(gear) : '') +
-    (toy ? suggestion(toy) : '') +
+    (workshop ? suggestion(workshop) : '') +
     '<p>Fill every order or prepare to fight Santa.</p>'
   )
 }
@@ -496,7 +500,7 @@ export function snowflake(send: Send) {
           ? mobilityPick(s)
           : (nextToyDesign(s) ??
             picks?.gear ??
-            picks?.toy ??
+            picks?.workshop ??
             designIds.find((k) => !buyBlock(s, k)) ??
             'sled')
       lastState = lastVotes = ''

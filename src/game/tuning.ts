@@ -12,10 +12,13 @@ export function preset(difficulty: Difficulty, days: CampaignDays): Preset {
 // Every editable leaf is a number, including day cells. Separate keys let
 // two elves change different days or ingredients in the same Automerge map.
 const targets = {
-  5: [3, 4, 6, 7, 9],
-  12: [3, 4, 5, 6, 5, 6, 6, 5, 6, 7, 6, 7],
+  5: [24, 4, 6, 7, 26],
+  12: [19, 4, 5, 6, 5, 6, 6, 5, 6, 7, 6, 21],
 }
-const longLimits = [8, 7, 7, 8, 7, 8, 9, 8, 9, 10, 9, 10]
+const limits = {
+  5: [27, 16, 16, 16, 32],
+  12: [21, 7, 7, 8, 7, 8, 9, 8, 9, 10, 9, 32],
+}
 
 export const toyFields = {
   car: ['wood'],
@@ -31,6 +34,41 @@ type RecipeKey = {
   [P in Product]: `${P}_${(typeof toyFields)[P][number] | 'seconds'}`
 }[Product]
 
+// A solo defender has no rescuer. In co-op, the first pair carries
+// most of the fight while extra players also face more reinforcements.
+const siegeRules = {
+  easy: {
+    santaSolo: 1000,
+    santaPair: tune.santaPair,
+    santaPerElf: 900,
+    soloDamage: tune.easySantaDamage,
+    santaDamage: tune.easySantaDamage,
+    soloWaveSeconds: 32,
+    waveSeconds: 14,
+    waveExponent: 91,
+  },
+  medium: {
+    santaSolo: 1200,
+    santaPair: 7600,
+    santaPerElf: 1250,
+    soloDamage: 40,
+    santaDamage: tune.santaDamage,
+    soloWaveSeconds: 42,
+    waveSeconds: 11,
+    waveExponent: 80,
+  },
+  hard: {
+    santaSolo: 12000,
+    santaPair: 24000,
+    santaPerElf: 12000,
+    soloDamage: tune.santaDamage,
+    santaDamage: tune.santaDamage,
+    soloWaveSeconds: 9,
+    waveSeconds: 9,
+    waveExponent: 100,
+  },
+}
+
 function base(difficulty: Difficulty, days: CampaignDays) {
   const long = days === 12
   const hard = difficulty === 'hard'
@@ -39,7 +77,8 @@ function base(difficulty: Difficulty, days: CampaignDays) {
     ...difficultyRules[difficulty],
     shiftSeconds: long ? 240 : tune.duration / 1000,
     duskSeconds: long ? 30 : tune.duskStart / 1000,
-    upgradeCostPercent: 100,
+    upgradeCostPercent: long ? { easy: 120, medium: 130, hard: 140 }[difficulty] : 100,
+    finalPace: { easy: long ? 102 : 110, medium: 113, hard: 135 }[difficulty],
     crewExponent: 58,
     pairCap: long ? 10 : 0,
     trioCap: long ? 13 : 0,
@@ -62,14 +101,9 @@ function base(difficulty: Difficulty, days: CampaignDays) {
     earlyBear: 40,
     lateBear: 80,
     crowChance: 80,
-    santaSolo: 2970,
-    santaPair: tune.santaPair,
-    santaPerElf: hard ? 964 : 643,
+    ...siegeRules[difficulty],
     retreatPercent: 16,
-    santaDamage: easy ? tune.easySantaDamage : tune.santaDamage,
     minionsPerElf: 135,
-    waveSeconds: 25,
-    waveExponent: 64,
   }
 }
 
@@ -90,6 +124,7 @@ export const ranges = {
   shiftSeconds: [90, 600],
   duskSeconds: [10, 90],
   upgradeCostPercent: [10, 300],
+  finalPace: [50, 200],
   goalPercent: [0, 150],
   minExtraToys: [0, 12],
   crewExponent: [0, 100],
@@ -119,9 +154,11 @@ export const ranges = {
   lateBear: [0, 100],
   crowChance: [0, 100],
   santaSolo: [100, 15000],
-  santaPair: [100, 20000],
-  santaPerElf: [0, 4000],
+  santaPair: [100, 40000],
+  santaPerElf: [0, 20000],
   retreatPercent: [1, 90],
+  soloDamage: [1, 250],
+  soloWaveSeconds: [5, 90],
   santaDamage: [1, 250],
   minionsPerElf: [0, 300],
   waveSeconds: [5, 90],
@@ -138,7 +175,7 @@ function defaults(difficulty: Difficulty, days: CampaignDays): Rules {
   const rules: Overrides = base(difficulty, days)
   for (const [i, n] of targets[days].entries()) {
     rules[`target${i + 1}`] = n
-    rules[`limit${i + 1}`] = days === 12 ? longLimits[i] : 16
+    rules[`limit${i + 1}`] = limits[days][i]
   }
   for (const k of Object.keys(toyFields) as Product[]) {
     rules[`${k}_seconds`] = recipes[k].duration / 1000
@@ -186,15 +223,22 @@ export function recipeFor(s: Tuned, k: Product): Recipe {
   return (cache[k] = { ...recipes[k], inputs, duration: rules[`${k}_seconds`] * 1000 })
 }
 
+export function santaHit(r: Rules, crew: number) {
+  return crew === 1 ? r.soloDamage : r.santaDamage
+}
+
 export function santaStats(r: Rules, crew: number) {
   const maxHp = crew < 2 ? r.santaSolo : r.santaPair + (crew - 2) * r.santaPerElf
   const retreat = Math.ceil((maxHp * r.retreatPercent) / 100)
   return { maxHp, retreat }
 }
 
-export function reinforcements(r: Rules, crew: number) {
+export function reinforcements(r: Rules, crew: number, dawnCrew = crew) {
+  // A last survivor still has teammates to revive. Solo timing belongs
+  // only to a siege that was sized for one at the final dawn.
+  const seconds = dawnCrew === 1 ? r.soloWaveSeconds : r.waveSeconds
   return {
     cap: Math.ceil(crew * (r.minionsPerElf / 100)) + 1 + r.extraEnemies,
-    interval: Math.round((r.waveSeconds * 1000) / Math.max(1, crew) ** (r.waveExponent / 100)),
+    interval: Math.round((seconds * 1000) / Math.max(1, crew) ** (r.waveExponent / 100)),
   }
 }

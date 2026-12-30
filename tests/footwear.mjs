@@ -41,7 +41,7 @@ try {
   await ready(d.crew)
   room.advance(15000)
   room.change((s) => {
-    s.bank = 28
+    s.bank = 13 // One opening point brings the pair to 4 + 6 + 4.
   })
   for (const phase of ['tally', 'snowflake']) {
     room.advance(room.s.deadline - room.s.now)
@@ -53,6 +53,7 @@ try {
     await red.page.click('[data-buy=' + id + ']')
     await both((q) => q.s.chosen[id], 'unlock ' + id)
   }
+  await both((q) => q.s.bank === 0 && q.s.chosenPrices.shoes === 4, 'shared Snowshoes price')
   for (const p of d.crew) await p.page.click('[data-ready]')
   await both(
     (q) => q.s.phase === 'working' && q.s.owned.includes('shoes') && q.s.owned.includes('skis'),

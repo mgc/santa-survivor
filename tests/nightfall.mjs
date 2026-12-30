@@ -188,11 +188,18 @@ try {
   await blue.page.click('#planning [data-select="electronic"]')
   await blue.page.click('[data-buy="electronic"]')
   await red.page.locator('#planning [data-select="electronic"]').waitFor({ state: 'detached' })
-  assert.deepEqual(await ids(), ['trap'])
+  // With four points left these are alternatives. Speeding up wrapping
+  // must not advertise a smaller quota or charge the bank just for looking.
+  assert.deepEqual(await ids(), ['trap', 'bag'])
+  const bag = red.page.locator('#planning [data-select="bag"]')
+  assert.doesNotMatch(await bag.innerText(), /−/)
+  await bag.click()
+  await red.page.locator('[data-buy="bag"]').waitFor()
+  assert.equal(red.s.bank, 4)
   await red.page.click('#planning [data-select="trap"]')
   await red.page.click('[data-buy="trap"]')
   await agree(crew, (a) => a.s.bank === 0)
-  await picks.waitFor({ state: 'detached' })
+  await picks.first().waitFor({ state: 'detached' })
   await vote()
   t.change((s) => {
     s.orders = [{ day: 5, kind: 'car', qty: 1, done: 0 }]

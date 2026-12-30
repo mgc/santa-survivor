@@ -28,6 +28,7 @@ const labels = {
   duskSeconds: ['Dusk length', 's'],
   goalPercent: ['Order increase', '%'],
   minExtraToys: ['Minimum extra toys'],
+  finalPace: ['Christmas Eve pace', '%'],
   crewExponent: ['Crew scaling', '%'],
   pairCap: ['1–2 elf cap'],
   trioCap: ['3 elf cap'],
@@ -58,7 +59,9 @@ const labels = {
   santaPair: ['Pair health', 'HP'],
   santaPerElf: ['Per extra elf', 'HP'],
   retreatPercent: ['Retreat at', '%'],
-  santaDamage: ['Base hit', 'HP'],
+  santaDamage: ['Team hit', 'HP'],
+  soloDamage: ['Solo hit', 'HP'],
+  soloWaveSeconds: ['Solo interval', 's'],
   minionsPerElf: ['Minions per elf', '%'],
   waveSeconds: ['Base interval', 's'],
   waveExponent: ['Crew scaling', '%'],
@@ -69,7 +72,7 @@ const groups = {
     [
       'Order size',
       ['goalPercent', 'minExtraToys', 'crewExponent'],
-      'Use the larger of the percentage increase or the minimum. Crew scaling is the exponent applied to crew size ÷ 2.',
+      'Day 1 adds the minimum to the crew target. Solo starts at half the pair target rounded up, plus one. Later shifts use the larger of the percentage or minimum increase.',
     ],
     [
       'Shift clock',
@@ -79,7 +82,7 @@ const groups = {
     [
       'Small crews',
       ['pairCap', 'trioCap'],
-      'After day 1, cap the adjusted base before bonuses. Set to 0 for no cap.',
+      'On middle days, cap the adjusted base before bonuses. Set to 0 for no cap.',
     ],
     [
       'Extra deliveries',
@@ -88,8 +91,8 @@ const groups = {
     ],
     [
       'Planner time budget',
-      ['marginSeconds', 'reserveSeconds', 'reserveCap'],
-      'Reserve time per remaining day up to the cap. Set the cap to 0 for no limit.',
+      ['marginSeconds', 'reserveSeconds', 'reserveCap', 'finalPace'],
+      'Reserve time on middle days only. Christmas Eve assumes Swift mill and Gift bag when sizing the order.',
     ],
   ],
   mix: [
@@ -113,7 +116,7 @@ const groups = {
     [
       'Combat',
       ['speedPercent', 'damagePercent', 'extraEnemies'],
-      'Speed and damage also affect Santa. One extra enemy adds a trail wolf, three add a bear too. Each adds a siege minion.',
+      'Speed and damage also affect Santa. One extra enemy adds a trail wolf, three add a bear too. Solo gets one of each pair of siege guards.',
     ],
     [
       'Gate wolves',
@@ -135,12 +138,12 @@ const groups = {
     ],
     [
       'Final fight',
-      ['retreatPercent', 'santaDamage'],
+      ['retreatPercent', 'santaDamage', 'soloDamage'],
       'Santa retreats at this share of his health. Enemy damage also scales his base hit.',
     ],
     [
       'Reinforcements',
-      ['minionsPerElf', 'waveSeconds', 'waveExponent'],
+      ['minionsPerElf', 'waveSeconds', 'waveExponent', 'soloWaveSeconds'],
       '100% means one minion per elf. Divide the interval by crew size raised to the scaling exponent. The first wave arrives after 14 seconds.',
     ],
   ],

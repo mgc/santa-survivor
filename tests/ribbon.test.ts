@@ -65,7 +65,7 @@ for (const paper of ['basic', 'fancy', 'bag'] as const) {
       assert.equal(a.hand, null)
       assert.equal(s.tying?.toy, toy)
       assert.deepEqual(goods(s), [toy])
-      assert.equal(unmade(s).car, 2)
+      assert.equal(unmade(s).car, s.orders[0].qty - 1)
       t.advance(tune.tieBow - 1)
       assert.match(t.send('a', 'e', {}, right)!, /Tying/)
       assert.equal(hasBow(toy), false)

@@ -4,7 +4,7 @@ import { destination, fenLead, guidance, learning } from '../src/client/guide.ts
 import { newSaw } from '../src/game/cannon-body.ts'
 import { spawnEnemy } from '../src/game/combat.ts'
 import { emergenceMs, queue } from '../src/game/machine.ts'
-import { stockYard } from '../src/game/planner.ts'
+import { offer, stockYard } from '../src/game/planner.ts'
 import { newElf } from '../src/game/player.ts'
 import { tune } from '../src/game/rules.ts'
 import { newWorld } from '../src/game/world.ts'
@@ -32,6 +32,42 @@ function morning() {
   const next = () => guidance(s, p, [], undefined, true)
   return { s, p, next }
 }
+
+test('the opening guide takes the first two logs home, teaches the axe and then suggests a train', () => {
+  const s = newWorld()
+  const p = newElf(0)
+  s.players[p.id] = p
+  s.day = 1
+  s.phase = 'working'
+  s.deadline = tune.duration
+  stockYard(s, 1)
+  s.orders = offer(s, () => 0.5, 1)
+  const tip = () => guidance(s, p, [])!.tip
+  assert.match(tip(), /Gather 2 wood for a car/)
+  s.patches.wood = 0
+  p.hand = { kind: 'bundle', id: ++s.serial, items: ['wood', 'wood'] }
+  assert.match(tip(), /chest/)
+  p.hand = null
+  s.stock.wood = 2
+  assert.match(tip(), /Queue a car/)
+  s.stock.wood = 0
+  s.orders[0].done = 1
+  s.delivered = 1
+  assert.match(tip(), /Gather 2 sticks for an axe/)
+  p.hand = { kind: 'bundle', id: ++s.serial, items: ['stick', 'stick'] }
+  assert.match(tip(), /Gather 1 stone for an axe/)
+  p.hand.items.push('stone')
+  assert.match(tip(), /craft an axe/)
+  p.hand = { kind: 'axe', id: ++s.serial }
+  assert.match(tip(), /Chop wood/)
+  p.hand = null
+  s.stock.wood = 2
+  assert.match(tip(), /Gather 1 berry for a train/)
+  s.stock.berry = 1
+  assert.match(tip(), /Queue a train/)
+  s.orders[1].done = 1
+  assert.match(tip(), /Queue a car/)
+})
 
 test('the Redwoods pin follows the log and moves on when a tree is spent', () => {
   const { s, p } = morning()

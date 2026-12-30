@@ -145,6 +145,7 @@ test('two editors merge by field, publish every preset together, and retain conc
 
 test('live changes reach host and guest but keep the current orders, clock and paid job intact', () => {
   const t = new Trial()
+  for (const o of t.s.orders) o.done = o.qty
   t.s.stock.wood = 9
   queue(t.s, 'car')
   const orders = structuredClone(t.s.orders),
@@ -293,6 +294,36 @@ test('each per-calendar document field has an editor and a reversible live overr
   }
 })
 
+test('Snowshoe prices follow the dawn crew and each preset before a per-pair crafting cost', () => {
+  for (const difficulty of ['easy', 'medium', 'hard'] as const)
+    for (const days of [5, 12] as const)
+      for (let crew = 1; crew <= 10; crew++) {
+        const t = new Trial(crew, 301, difficulty, days)
+        if (crew === 1) t.ok('a', 'solo')
+        const s = t.s
+        const percent = rulesFor(s).upgradeCostPercent
+        const base = crew === 1 ? 3 : crew <= 4 ? 4 : 5
+        const cost = Math.round((base * percent) / 100)
+        assert.equal(priceFor(s, 'shoes'), cost)
+        assert(priceFor(s, 'sled') < cost && cost < priceFor(s, 'skis'))
+        assert.equal(
+          treeCost(percent, crew),
+          designIds.reduce((n, k) => n + priceFor(s, k), 0),
+        )
+        s.bank = priceFor(s, 'walk') + cost - 1
+        t.bell()
+        t.reveal()
+        if (crew === 1 || crew === 4) t.game.join('late', s.now)
+        t.ok('a', 'buy', { choice: 'walk' })
+        assert.match(t.send('a', 'buy', { choice: 'shoes', price: 18 })!, /Price changed/)
+        t.ok('a', 'buy', { choice: 'shoes' })
+        assert.equal(s.chosenPrices.shoes, cost)
+        assert.equal(s.bank, 0)
+        t.ok('a', 'undo', { choice: 'shoes' })
+        assert.equal(s.bank, cost)
+      }
+})
+
 test('Snowflake scales each paid price and preserves the original refund through a live edit and reload', () => {
   const t = new Trial()
   t.s.bank = 12
@@ -300,9 +331,9 @@ test('Snowflake scales each paid price and preserves the original refund through
   t.reveal()
   const s = t.s
   assert.equal(s.phase, 'snowflake')
-  assert.equal(treeCost(), 225)
-  assert.equal(treeCost(140), 316)
-  assert.equal(treeCost(150), 341)
+  assert.equal(treeCost(), 211)
+  assert.equal(treeCost(140), 297)
+  assert.equal(treeCost(150), 320)
   assert.equal(upgradePrice('axe', 300), 0)
   assert.equal(upgradePrice('cane', 10), 1)
   const saved = createDoc(t.game, 'a')
@@ -343,14 +374,13 @@ test('every preset scales the complete Dream tree and refunds each purchase at i
       const saved = createDoc(t.game, 'a')
       editTuning(saved, set('upgradeCostPercent', 150, id))
       s.tuning = readTuning(saved)
-      assert.equal(priceFor(s, 'boneKnife'), 2)
-      assert.equal(priceFor(s, 'millinery'), 4)
-      assert.equal(priceFor(s, 'shoes'), 18)
+      for (const k of ['boneKnife', 'millinery', 'shoes'] as const)
+        assert.equal(priceFor(s, k), upgradePrice(k, builtIn[id].upgradeCostPercent))
       editTuning(saved, publish)
       s.tuning = readTuning(saved)
       assert.equal(priceFor(s, 'boneKnife'), 3)
       assert.equal(priceFor(s, 'millinery'), 6)
-      assert.equal(priceFor(s, 'shoes'), 27)
+      assert.equal(priceFor(s, 'shoes'), 6)
       assert.equal(priceFor(s, 'skis'), 9)
       assert.equal(priceFor(s, 'barrel'), 36)
       s.bank = treeCost(150)
@@ -391,8 +421,31 @@ const crew: Scenario = {
   pace: 'steady',
   timber: 'saw',
 }
+// Isolate resource exhaustion and locked lines from the opening and final rushes.
+const relaxed = {
+  ...builtIn['hard-12'],
+  target1: 3,
+  limit1: 8,
+  target12: 7,
+  limit12: 10,
+  upgradeCostPercent: 100,
+}
+test('forecast charges the trip and three sticks after the morning order for newly unlocked Snowshoes', () => {
+  const solo: Scenario = { ...crew, days: 5, difficulty: 'easy', crew: 1 }
+  const rules = builtIn['easy-5']
+  const walking = forecast(solo, rules, 73, false, ['walk'])
+  const equipped = forecast(solo, rules, 73, false, ['walk', 'shoes'])
+  const [first, second] = equipped.shifts
+  assert.deepEqual(first.upgrades, ['walk', 'shoes'])
+  assert.equal(first.footwear, 0)
+  assert.equal(second.footwear, 1)
+  assert.deepEqual(second.toys, walking.shifts[1].toys)
+  assert.equal(equipped.used.stick, walking.used.stick + 3)
+  assert(second.workMs > walking.shifts[1].workMs)
+})
+
 test('isolated forecasts spend finite timber and can compare redwoods with four-stick conversions', () => {
-  const rules = builtIn['hard-12']
+  const rules = relaxed
   const saw = forecast(crew, rules)
   assert.deepEqual(forecast(crew, rules), saw)
   const sticks = forecast({ ...crew, timber: 'sticks' }, rules)
@@ -421,7 +474,7 @@ test('isolated forecasts spend finite timber and can compare redwoods with four-
 })
 
 test('the 12-day forecast can clear the ledger with both designs or carry just the consoles', () => {
-  const rules = builtIn['hard-12']
+  const rules = relaxed
   const mechanical = forecast({ ...crew, strategy: 'mechanical' }, rules)
   assert.equal(mechanical.used.wisp, 0)
   assert(mechanical.used.ore > 0)
@@ -436,7 +489,7 @@ test('the 12-day forecast can clear the ledger with both designs or carry just t
 
 test('the forecast accounts for emergency bundles after exhausting base wood and saplings', () => {
   const scenario = { ...crew, crew: 10, timber: 'sticks' as const }
-  const rules = { ...builtIn['hard-12'], car_wood: 8, train_wood: 8, bird_cone: 8 }
+  const rules = { ...relaxed, target1: 12, limit1: 12, car_wood: 8, train_wood: 8, bird_cone: 8 }
   const sticks = forecast(scenario, rules)
   assert(sticks.windfall.stick > 0)
   assert.equal(sticks.used.stick, sticks.supply.stick + sticks.extraSticks + sticks.windfall.stick)
@@ -448,7 +501,7 @@ test('the forecast accounts for emergency bundles after exhausting base wood and
 
 test('the forecast changes purchases, order mix and carryover with proposed prices and pace', () => {
   const s = { ...crew, strategy: 'advanced' as const }
-  const rules = builtIn['hard-12']
+  const rules = relaxed
   const base = forecast(s, rules)
   const expensive = forecast(s, { ...rules, upgradeCostPercent: 300 })
   assert(base.shifts[0].upgrades.includes('electronic'))
@@ -472,7 +525,13 @@ test('the forecast changes purchases, order mix and carryover with proposed pric
 test('the scripted siege actually fights with the proposed health and retreat threshold', () => {
   const result = forecastFight(
     { ...crew, crew: 2 },
-    { ...builtIn['hard-12'], santaPair: 350, retreatPercent: 40 },
+    {
+      ...builtIn['hard-12'],
+      santaPair: 350,
+      retreatPercent: 40,
+      waveSeconds: 25,
+      waveExponent: 64,
+    },
   )
   assert.equal(result.initial, 350)
   assert.equal(result.retreat, 140)

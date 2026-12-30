@@ -20,6 +20,9 @@ import { nearby, smallTrees } from './yard.ts'
 
 const speed = 56
 export const ballRadius = 0.29
+export function cannonDamage(difficulty: World['difficulty'], maxHp: number) {
+  return Math.ceil(maxHp * { easy: 0.2, medium: 0.12, hard: 0.04 }[difficulty])
+}
 
 // Launch from the barrel's lip including the slope under the timber.
 export function muzzle(m: Mount, cover = 0) {
@@ -105,7 +108,8 @@ function explode(s: World, shot: Shot, hit: NonNullable<Shot['impact']>) {
       strike(s, e, e.hp, source, 1.85)
       continue
     }
-    strike(s, e, Math.ceil(e.maxHp / 2), source)
+    // A hit buys space and interrupts any attack, even on Hard.
+    strike(s, e, cannonDamage(s.difficulty, e.maxHp), source)
     e.attackAt = 0
     delete e.attack
     e.stunUntil = Math.max(e.stunUntil, s.now + 1050)

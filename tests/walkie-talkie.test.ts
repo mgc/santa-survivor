@@ -243,6 +243,7 @@ test('12 Days reserves the daily robot and console before offering a pair of rad
   s.day = 12
   s.owned.push('pickaxe', 'mechanical', 'electronic')
   Object.assign(s.stock, { ore: 24, wood: 24, berry: 12, stick: 16, cone: 6, wisp: 2 })
+  s.tuning = { active: { 'easy-12': { ...builtIn['easy-12'], limit12: 10 } }, proposed: {} }
   const draw = () => offer(s, () => 0.5, 6)
   const before = draw()
   assert.equal(demand(before)[kind], 0)

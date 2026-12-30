@@ -426,35 +426,45 @@ test('carrying turns the barrel and looking away after set-down leaves the shot 
   assert.equal(c.motion.yaw, c.parked.yaw)
 })
 
-test('one swept, arcing round hits a group, spares elves, interrupts and knocks back Santa', () => {
-  const { c, s, g, p, shoot } = scene(2, range)
-  const santa = spawnEnemy(s, 'santa', { x: -6.5, z: 0 })
-  const bear = spawnEnemy(s, 'bear', { x: -3.4, z: 2 })
-  const wolf = spawnEnemy(s, 'wolf', { x: -10.2, z: 1 })
-  const minion = spawnEnemy(s, 'minion', { x: -5, z: 4 })
-  const safe = spawnEnemy(s, 'bear', { x: 3, z: 3 })
-  santa.attackAt = s.now + 1000
-  Object.assign(p[1], { x: -5, z: 2 })
-  const hp = p[1].hp
-  shoot(0)
-  const shot = c.shot!
-  assert.equal(shot.owner, '0')
-  assert.equal(c.readyAt, shot.at + 60_000)
-  assert.ok(ballAt(shot, 100).y > shot.from.y)
-  assert.ok(ballAt(shot, 500).y < shot.from.y)
-  g.advance(s.now + 500)
-  assert.ok(shot.impact)
-  assert.ok(shot.impact.at - shot.at < 250)
-  assert.equal(santa.hp, santa.maxHp / 2)
-  assert.equal(santa.attackAt, 0)
-  assert.ok(santa.shove!.vz < 0)
-  assert.equal(bear.hp + wolf.hp + minion.hp, 0)
-  assert.equal(safe.hp, safe.maxHp)
-  assert.equal(p[1].hp, hp)
-  assert.equal(s.flashes.filter((f) => f.kind === 'cannonHit').length, 1)
-  g.advance(s.now + 50)
-  assert.equal(santa.hp, santa.maxHp / 2)
-})
+for (const [difficulty, share] of [
+  ['easy', 0.2],
+  ['medium', 0.12],
+  ['hard', 0.04],
+] as const)
+  test(
+    difficulty +
+      ' · one swept, arcing round hits a group, spares elves, interrupts and knocks back Santa',
+    () => {
+      const { c, s, g, p, shoot } = scene(2, range)
+      s.difficulty = difficulty
+      const santa = spawnEnemy(s, 'santa', { x: -6.5, z: 0 })
+      const bear = spawnEnemy(s, 'bear', { x: -3.4, z: 2 })
+      const wolf = spawnEnemy(s, 'wolf', { x: -10.2, z: 1 })
+      const minion = spawnEnemy(s, 'minion', { x: -5, z: 4 })
+      const safe = spawnEnemy(s, 'bear', { x: 3, z: 3 })
+      santa.attackAt = s.now + 1000
+      Object.assign(p[1], { x: -5, z: 2 })
+      const hp = p[1].hp
+      shoot(0)
+      const shot = c.shot!
+      assert.equal(shot.owner, '0')
+      assert.equal(c.readyAt, shot.at + 60_000)
+      assert.ok(ballAt(shot, 100).y > shot.from.y)
+      assert.ok(ballAt(shot, 500).y < shot.from.y)
+      g.advance(s.now + 500)
+      assert.ok(shot.impact)
+      assert.ok(shot.impact.at - shot.at < 250)
+      assert.equal(santa.hp, santa.maxHp - Math.ceil(santa.maxHp * share))
+      assert.equal(santa.attackAt, 0)
+      assert.ok(santa.shove!.vz < 0)
+      assert.equal(bear.hp + wolf.hp + minion.hp, 0)
+      assert.equal(safe.hp, safe.maxHp)
+      assert.equal(p[1].hp, hp)
+      assert.equal(s.flashes.filter((f) => f.kind === 'cannonHit').length, 1)
+      g.advance(s.now + 50)
+      assert.equal(santa.hp, santa.maxHp - Math.ceil(santa.maxHp * share))
+    },
+  )
 
 test('a cannonball already in flight can clear the square after the bell', () => {
   const { c, s, g, shoot } = scene(2, range)

@@ -4,6 +4,7 @@ import { demand } from '../src/game/orders.ts'
 import type { Difficulty } from '../src/game/difficulty.ts'
 import { newWorld } from '../src/game/world.ts'
 import type { Design } from '../src/game/designs.ts'
+import { rulesFor } from '../src/game/tuning.ts'
 import { tune } from '../src/game/rules.ts'
 import { duskDuration, shiftDuration, type CampaignDays } from '../src/game/campaign.ts'
 import { Expedition, seconds } from './expedition.ts'
@@ -109,7 +110,11 @@ export function stressOrders(
           // Even a full ledger gets the required toys each morning. No
           // optional delivery may be added if the work already runs over.
           if (!plan.ok) {
-            assert(required && Object.values(due).reduce((a, b) => a + b) === required, message())
+            const count = Object.values(due).reduce((a, b) => a + b)
+            if (calendar === 5) {
+              assert.equal(count, 1, message())
+              assert(budget({ ...s, orders: [] }, proposed, crew).ok, message())
+            } else assert.equal(count, required, message())
             assert.deepEqual(plan.problems, ['Shift window'], message())
           }
           if (calendar === 5 && day === 3)
@@ -118,7 +123,11 @@ export function stressOrders(
               message(),
             )
           assert(
-            (!plan.ok || plan.totalMs <= shiftDuration(calendar)) &&
+            (!plan.ok ||
+              day === 1 ||
+              (day === calendar
+                ? plan.orderMs <= (shiftDuration(calendar) * rulesFor(s).finalPace) / 100
+                : plan.totalMs <= shiftDuration(calendar))) &&
               plan.duskMs <= duskDuration(calendar),
             message(),
           )

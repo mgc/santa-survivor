@@ -7,9 +7,19 @@ import { buyBlock, priceFor, type Design } from './designs.ts'
 import { enemyDamage, type Difficulty } from './difficulty.ts'
 import { emptyStock, ingredientIds, type Stock } from './items.ts'
 import { demand, settle, stage } from './orders.ts'
-import { budget, offer, orderGoal, stockYard, workForToday, type Collection } from './planner.ts'
+import {
+  budget,
+  loadTime,
+  offer,
+  orderGoal,
+  stockYard,
+  trailMetres,
+  workForToday,
+  type Collection,
+} from './planner.ts'
 import { newElf } from './player.ts'
 import { crafts } from './recipes.ts'
+import { emergenceMs } from './machine.ts'
 import { tune } from './rules.ts'
 import { fell } from './timber.ts'
 import { preset, recipeFor, type Rules } from './tuning.ts'
@@ -28,6 +38,9 @@ export type Scenario = {
 }
 export type ForecastDay = {
   day: number
+  carry: ReturnType<typeof demand>
+  earned: number
+  bank: number
   toys: ReturnType<typeof demand>
   target: number
   requested: number
@@ -44,6 +57,8 @@ export type ForecastDay = {
   wolves: number
   crows: number
   upgrades: Design[]
+  footwear: number
+  bankedWisps: number
 }
 
 export type Forecast = {
@@ -75,29 +90,42 @@ export function upgradePlan(scenario: Scenario, rules: Rules) {
   return priority
 }
 
-function upgrade(s: World, scenario: Scenario, rules: Rules, used: Stock) {
+function upgrade(s: World, priority: readonly Design[]) {
   const bought: Design[] = []
-  for (const k of upgradePlan(scenario, rules)) {
+  for (const k of priority) {
     if (s.owned.includes(k)) continue
     if (buyBlock(s, k)) break
     s.owned.push(k)
     s.bank -= priceFor(s, k)
     bought.push(k)
   }
-  // Budget for one shared saw and one pair per wearer. Only actual
-  // construction unlocks redwood routes or a faster gathering pace.
+  return bought
+}
+
+const benchSources = patches
+  .filter((p) => !p.starter && !p.high && p.tool !== 'saw')
+  .map((p) => ({ p, metres: trailMetres(p) }))
+  .sort((a, b) => a.metres - b.metres)
+
+// The order arrives before anyone can craft last night's designs. Charge
+// the same round trips and bench time as the planner does for other tools.
+function equip(s: World, used: Stock) {
+  let ms = 0
+  const pace = tune.speed * (s.owned.includes('walk') ? 1 + tune.walkGain : 1)
   function pay(kind: 'saw' | 'shoes') {
     const cost = crafts[kind]
     const needs = ingredientIds.filter((k) => cost[k])
-    const sources = patches.filter((p) => !p.starter && !p.high && p.tool !== 'saw')
-    for (const k of needs)
-      if (sum(sources.filter((p) => p.item === k).map((p) => s.patches[p.id])) < cost[k]!)
-        return false
+    for (const k of needs) {
+      const stocks = benchSources.filter(({ p }) => p.item === k).map(({ p }) => s.patches[p.id])
+      if (sum(stocks) < cost[k]!) return false
+    }
+    ms += 6_000
     for (const k of needs) {
       let n = cost[k]!
-      for (const p of sources) {
-        if (p.item !== k) continue
+      for (const { p, metres } of benchSources) {
+        if (p.item !== k || !s.patches[p.id]) continue
         const take = Math.min(n, s.patches[p.id])
+        ms += loadTime(metres, pace, take)
         n -= take
         s.patches[p.id] -= take
         used[k] += take
@@ -113,7 +141,7 @@ function upgrade(s: World, scenario: Scenario, rules: Rules, used: Stock) {
   if (s.owned.includes('shoes'))
     for (const p of Object.values(s.players))
       if (!p.footwear && pay('shoes')) p.footwear = { kind: 'shoes', id: ++s.serial }
-  return bought
+  return ms
 }
 
 // Sample interruptions, not combat wins. Gate wolves always take a
@@ -164,7 +192,7 @@ function spend(s: World, plan: ReturnType<typeof budget>, take: Collection, used
 
 // A partial shift carries unfinished orders and their unspent inputs
 // into tomorrow. Skip work that lacks a wisp, even with spare mill time.
-function fit(s: World, due: Order[], limit: number, availableWisps: number) {
+function fit(s: World, due: Order[], limit: number, availableWisps: number, early: number) {
   const lines: Order[] = []
   for (const o of due) {
     const cost = recipeFor(s, o.kind).inputs.wisp ?? 0
@@ -181,7 +209,8 @@ function fit(s: World, due: Order[], limit: number, availableWisps: number) {
     return { lines, take, plan }
   }
   const fits = ({ plan }: ReturnType<typeof collect>) =>
-    plan.millMs <= s.deadline && !ingredientIds.some((k) => plan.shortages[k])
+    plan.millMs - early * sum(Object.values(plan.jobs)) <= s.deadline &&
+    !ingredientIds.some((k) => plan.shortages[k])
   const full = collect()
   if (fits(full)) return full
   // Starter piles expire, even for unfinished orders. When yesterday's
@@ -203,7 +232,13 @@ function fit(s: World, due: Order[], limit: number, availableWisps: number) {
   return collect()
 }
 
-export function forecast(scenario: Scenario, rules: Rules, seed = 73, sample = false): Forecast {
+export function forecast(
+  scenario: Scenario,
+  rules: Rules,
+  seed = 73,
+  sample = false,
+  priority: readonly Design[] = upgradePlan(scenario, rules),
+): Forecast {
   const { difficulty, days, crew, pace, strategy } = scenario
   const s = newWorld(0, difficulty, days)
   s.tuning = { active: { [preset(difficulty, days)]: rules }, proposed: {} }
@@ -240,7 +275,9 @@ export function forecast(scenario: Scenario, rules: Rules, seed = 73, sample = f
     for (const { item } of s.dropped.slice(before))
       if (item.kind === 'bundle') for (const k of item.items) windfall[k]++
     const toys = demand(next)
+    const carry = demand(s.orders)
     s.orders.push(...next)
+    const gearMs = equip(s, used)
     const remaining = sum(Object.values(demand(s.orders)))
     const workOrders = workForToday(s)
     const availableJobs = sum(Object.values(demand(workOrders)))
@@ -253,13 +290,18 @@ export function forecast(scenario: Scenario, rules: Rules, seed = 73, sample = f
     const bears = s.enemies.filter((e) => e.kind === 'bear').length
     const wolves = s.enemies.length - bears - raiders
     const speed = sample ? team * (0.87 + 0.26 * effort()) : factor / 1.07
-    const work = estimate.totalMs - rules.marginSeconds * 1000
+    // A courier can collect an emerging toy before it rolls out. Even
+    // fast crews need a first load of materials and one final tree trip.
+    const early = pace === 'fast' ? emergenceMs : 0
+    // A pair makes the opening lift together before starting the mill.
+    const setup = s.day === 1 && crew === 2 && estimate.lifts ? 36_000 : 14_000
+    const millFloor = estimate.millMs - early * availableJobs + (availableJobs ? setup : 0)
     // A parcel delivered in daylight can't be delayed by a dusk wolf.
     // A missing wisp, conversely, cannot arrive before the fen lights up.
     const dusk = s.deadline - rules.duskSeconds * 1000
     const finish = Math.max(
-      estimate.millMs,
-      work * speed,
+      millFloor,
+      Math.max(estimate.workMs, estimate.laborMs + gearMs / crew) * speed,
       estimate.wisp ? dusk + estimate.duskMs * speed : 0,
     )
     const workMs =
@@ -272,7 +314,7 @@ export function forecast(scenario: Scenario, rules: Rules, seed = 73, sample = f
       availableJobs,
       Math.floor((availableJobs * s.deadline) / Math.max(1, workMs)),
     )
-    const { lines, plan, take } = fit(s, workOrders, limit, availableWisps)
+    const { lines, plan, take } = fit(s, workOrders, limit, availableWisps, early)
     spend(s, plan, take, used)
     s.made = 0
     for (const o of lines)
@@ -280,7 +322,9 @@ export function forecast(scenario: Scenario, rules: Rules, seed = 73, sample = f
         s.made++
         stage(s, { id: ++s.serial, kind: o.kind, wrap: s.owned.includes('bag') ? 'bag' : 'basic' })
       }
+    const beforePoints = s.bank
     settle(s)
+    const earned = s.bank - beforePoints
     s.parked = []
     // A solo elf also needs to bank wisps before consoles become mandatory.
     // Allow one trip after work, with time to reach the fen before dusk.
@@ -297,9 +341,12 @@ export function forecast(scenario: Scenario, rules: Rules, seed = 73, sample = f
       if (canBank) s.stock.wisp += spare
     }
     for (const p of patches) if (p.starter) s.patches[p.id] = 0
-    const upgrades = s.day < days ? upgrade(s, scenario, rules, used) : []
+    const upgrades = s.day < days ? upgrade(s, priority) : []
     shifts.push({
       day: s.day,
+      carry,
+      earned,
+      bank: s.bank,
       toys,
       target,
       requested: sum(Object.values(toys)),
@@ -316,6 +363,8 @@ export function forecast(scenario: Scenario, rules: Rules, seed = 73, sample = f
       wolves,
       crows: s.crows.length,
       upgrades,
+      bankedWisps: s.stock.wisp,
+      footwear: Object.values(s.players).filter((p) => p.footwear).length,
     })
   }
   return {
