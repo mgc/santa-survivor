@@ -15,6 +15,7 @@
 | [Combat playtest](wolf-combat.md) | Guard and dodge timing, weapon comparisons and encounter checks |
 | [Wisp Fen cannon](cannon.md) | How to lift, steer and fire it, plus the rules for sharing one load across the room |
 | [Proximity voice](voice.md) | Microphone controls, [one-way audio checks](voice.md#if-only-one-player-can-hear), hearing range and snowy forest acoustics |
+| [Game analytics](analytics.md) | Privacy settings, team sizes, return rates, local preview and private Cloudflare deployment |
 
 ## Campaign
 
@@ -90,7 +91,9 @@ Override `VITE_SYNC_URL` **at build time** to use another Subduction endpoint. F
 
 For a [static deployment](#deploy-to-a-static-host-or-cdn), use a secure WebSocket endpoint. The relay must support document sync and ephemeral messages. Its service name must match its WebSocket host, including a non-default port.
 
-A room link contains its document ID. Anyone with the ID and relay access can modify shared state. Use it with trusted players. The browser keeps the last room ID in local storage and each tab keeps its own seat ID in session storage. The site only serves static files. Peers exchange the document and live updates through the relay.
+A room link contains its document ID. Anyone with the ID and relay access can modify shared state. Use it with trusted players. The browser keeps the last room ID in local storage and each tab keeps its own seat ID in session storage. Peers exchange the document and live updates through the relay.
+
+On `santa.horse`, open **Controls** during play and turn off **Share game statistics** to opt out of [milestone analytics](analytics.md). The game uses a random browser ID to count returning players. Other hosts can serve the static archive without the analytics Worker.
 
 ## Choose a difficulty
 
@@ -491,10 +494,10 @@ Pushwork prints the package’s `automerge:` URL. Add it to your Patchwork packa
 
 Cloudflare hosts [Santa Survivor](https://santa.horse/) as static files on Workers. The game runs in each browser, and the Automerge relay synchronizes rooms.
 
-Run `pnpm run deploy:worker` from the repository root to rebuild and publish the current working tree, including uncommitted changes. Wrangler uploads only `dist/`. No Git push is needed. [`wrangler.jsonc`](../wrangler.jsonc) specifies the account and the `santa-survivor` Worker. The custom domain is managed separately from this file.
+[Check for pending D1 migrations](analytics.md#deploy-an-update) before deploying. Run `pnpm run deploy:worker` from the repository root to rebuild and publish the current working tree, including uncommitted changes. Wrangler uploads `dist/` and bundles the [analytics Worker](../worker/index.ts). No Git push is needed. [`wrangler.jsonc`](../wrangler.jsonc) specifies the account, the `santa-survivor` Worker and the analytics database. The custom domain is managed separately from this file.
 
 - To check the build and Wrangler configuration without publishing, run `pnpm run deploy:worker --dry-run`.
-- On a new machine or after logging out, run `pnpm exec wrangler login --device --scopes account:read user:read workers_scripts:write` and authorize in Cloudflare. Run `pnpm exec wrangler deployments list` to check access.
+- On a new machine or after logging out, run `pnpm exec wrangler login --device --scopes account:read user:read workers_scripts:write d1:write` and authorize in Cloudflare. Run `pnpm exec wrangler deployments list` to check access.
 - After publishing, check the [campaign](https://santa.horse/) and [practice room](https://santa.horse/?practice). Press **I** in each room and check that the copied invite includes `santa.horse` and the room ID after `#`.
 
 ## Art direction

@@ -50,6 +50,10 @@ try {
     for (const w of Object.values(clients)) w.send('press', { key: 'ready' })
   })
   await wait(() => Object.values(clients).every((w) => w.s.phase === 'working'))
+  const runId = await page.evaluate(() => clients.a.s.runId)
+  assert.ok(runId && runId !== (await page.evaluate(() => clients.a.room)))
+  assert.equal(await page.evaluate(() => clients.b.s.runId), runId)
+  assert.equal(await page.evaluate(() => clients.b.s.startCrew), 2)
   await page.evaluate(() => clients.b.send('input', { x: 0, z: -1 }))
   await wait(() => clients.a.s.players.b.z < 14.6)
   // Both workers have processed real packets. A connection span per
@@ -90,6 +94,11 @@ try {
   console.log(
     'Surviving coordinator admitted another player and restored the original seat in a six-player room',
   )
+  assert.deepEqual(
+    await page.evaluate(() => [...new Set(Object.values(clients).map((w) => w.s.runId))]),
+    [runId],
+  )
+  assert.equal(await page.evaluate(() => clients.d.s.startCrew), 2)
   await page.evaluate(() => {
     for (const w of Object.values(clients)) w.terminate()
     start('red', '', true)
@@ -109,6 +118,8 @@ try {
   await wait(() => clients.blue.s.trial.kind === 'bear')
   await page.evaluate(() => clients.red.send('practice', { start: true }))
   await wait(() => clients.blue.s.drill === 'live')
+  const fight = await page.evaluate(() => clients.blue.s.runId)
+  assert.ok(fight && fight === (await page.evaluate(() => clients.red.s.runId)))
   await page.evaluate(() => {
     for (const w of [clients.red, clients.blue]) w.send('press', { key: 'draw' })
   })
@@ -150,6 +161,10 @@ try {
     ),
   )
   console.log('Simultaneous arrows merged, practice reset reached both peers')
+  assert.equal(await page.evaluate(() => clients.blue.s.runId), undefined)
+  await page.evaluate(() => clients.blue.send('practice', { start: true }))
+  await wait(() => clients.red.s.runId && clients.blue.s.runId === clients.red.s.runId)
+  assert.notEqual(await page.evaluate(() => clients.blue.s.runId), fight)
 
   // Seed a working shift with a placed sled within reach of both spawns.
   // Once the workers join, all changes come through normal game controls.

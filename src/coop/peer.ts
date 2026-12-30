@@ -7,7 +7,7 @@ import { practiceKits } from '../game/duel.ts'
 import { Practice } from '../game/practice.ts'
 import { builtIn, presets, type TuningView } from '../game/tuning.ts'
 import { tune } from '../game/rules.ts'
-import { live, victory } from '../game/world.ts'
+import { live, online, victory } from '../game/world.ts'
 import { spawn } from '../game/yard.ts'
 import type { Action, Input } from '../game/player.ts'
 import { names, readProfile, type Profile } from '../game/profile.ts'
@@ -508,6 +508,13 @@ export async function openPeer(
       }
     }
     game.step(t)
+    // A room can host many games. Only the coordinator creates the shared run ID.
+    // Keep the room link, seat IDs and browser analytics identity separate.
+    const s = game.s
+    if (game.coordinator && !s.runId && s.phase !== 'waiting' && s.drill !== 'ready') {
+      s.runId = crypto.randomUUID()
+      s.startCrew = s.dayCrew || online(s).length
+    }
     // Resolving merged damage can create a final hit and a falling animal.
     // Include those events in this tick's motion packet.
     const edits = projection.changes(game)

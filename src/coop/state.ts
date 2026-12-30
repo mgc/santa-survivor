@@ -847,6 +847,8 @@ export class Projection {
     Object.assign(s, w, {
       players,
       stats: readStats(doc, w),
+      runId: w.runId,
+      startCrew: w.startCrew,
       restartRound: w.restartRound,
       corpses: [
         ...bodies,

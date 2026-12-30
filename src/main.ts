@@ -5,6 +5,7 @@ import { combatNear, guarding, practiceKits, trials } from './game/duel.ts'
 import { carried, carriedSaw } from './game/cannon-body.ts'
 import * as T from 'three'
 import { Session } from './coop/session.ts'
+import { analytics } from './client/analytics.ts'
 import { reservationSeconds } from './coop/reopen.ts'
 import './hud.css'
 import { difficultyTuner } from './client/tuner.ts'
@@ -301,6 +302,8 @@ function press(action: Press) {
     return
   }
   if (!room || !state || !connected || !interruption.hidden || performance.now() < readyAt) return
+  if (action.key === 'ready' && ended(state) && !state.players[room.sessionId]?.ready)
+    analytics?.replay()
   if (action.key === 'click' && action.choice === undefined)
     anticipation.begin(
       state,
@@ -1271,7 +1274,8 @@ async function connect(session = new Session()) {
   } catch (e) {
     session.terminate()
     await session.prepared
-    const { title, hint, retry } = inviteError(e)
+    const { title, hint, retry, problem } = inviteError(e)
+    analytics?.error(problem)
     return fail(title, hint, retry)
   }
   rememberRoom(room)
@@ -1282,6 +1286,7 @@ async function connect(session = new Session()) {
   voice.attach(room)
   room.on('blocked', toast)
   room.on('snap', (s) => {
+    if (connected && s.players[session.sessionId]?.connected) analytics?.observe(s)
     const local = preview
     if (local) {
       preview = undefined
@@ -1297,6 +1302,7 @@ async function connect(session = new Session()) {
     }
   })
   room.on('drop', () => {
+    analytics?.error('disconnect')
     voice.pause()
     state = undefined
     prediction?.suspend()
@@ -1314,6 +1320,7 @@ async function connect(session = new Session()) {
     toast('Reconnected · Back in the workshop')
   })
   room.on('leave', () => {
+    analytics?.error('session')
     voice.leave()
     fail(
       'Disconnected',
@@ -1327,11 +1334,13 @@ async function connect(session = new Session()) {
 }
 async function boot() {
   if (targetRoom && !/^[a-zA-Z0-9_-]{1,64}$/.test(targetRoom)) {
+    analytics?.error('invite')
     return fail('This invite is invalid', 'Ask your friend to send the full invite link.')
   }
   try {
     renderer = gameRenderer(canvas)
   } catch (error) {
+    analytics?.error('webgl')
     console.error(error)
     el('main').hidden = true
     document.body.append(graphicsWarning('unavailable'))
@@ -1340,6 +1349,7 @@ async function boot() {
   // Keep consuming worker snapshots while the GPU is unavailable.
   // Release held controls immediately so a walker can't run off blind.
   canvas.addEventListener('webglcontextlost', (event) => {
+    analytics?.error('context')
     event.preventDefault()
     voice.leave()
     clear()
@@ -1423,6 +1433,7 @@ async function prepareYard(models: ReturnType<typeof loadModels>) {
   yardReady = true
 }
 boot().catch((error) => {
+  analytics?.error('boot')
   console.error(error)
   fail('Unable to open the yard', 'Reload this tab to try again.', 'Reload')
 })

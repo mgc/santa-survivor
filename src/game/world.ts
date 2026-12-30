@@ -267,6 +267,9 @@ export type World = {
   // Pin the dusk window when the shift starts, even if the preset changes.
   shiftDuskMs?: number
   round: number
+  // One opaque ID across every shift and coordinator handoff. Older rooms may lack it.
+  runId?: string
+  startCrew?: number
   restartRound?: number
   phase: Phase
   now: number

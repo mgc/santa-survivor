@@ -24,6 +24,8 @@
     "preview:redwoods": "node scripts/saw-preview.mjs --redwoods",
     "preview:horse": "node scripts/horse-preview.mjs",
     "preview:static": "vite preview --outDir dist --host 127.0.0.1 --port 4211 --strictPort",
+    "preview:analytics": "node scripts/analytics-preview.mjs",
+    "test:analytics": "node --test tests/analytics.test.ts && pnpm build:static && node tests/analytics-browser.mjs",
     "test:static": "pnpm build:static && node tests/static.mjs",
     "build:check": "tsc --noEmit && vite build --mode check --base /check/ --outDir dist-game/check",
     "start": "node scripts/coop.mjs",
@@ -148,11 +150,13 @@
     "@automerge/automerge-repo-subduction": "^3.0.0",
     "@automerge/automerge-repo-subduction-network-websocket": "^3.0.0",
     "@automerge/subduction": "0.29.0-automerge-repo-niceties.3",
+    "jose": "^6.3.1",
     "meshoptimizer": "1.3.0",
     "three": "0.188.0",
     "ws": "^8.23.4"
   },
   "devDependencies": {
+    "@cloudflare/workers-types": "5.20261217.1",
     "@gltf-transform/core": "4.5.1",
     "@gltf-transform/extensions": "4.5.1",
     "@gltf-transform/functions": "4.5.1",
