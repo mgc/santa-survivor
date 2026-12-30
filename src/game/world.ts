@@ -288,9 +288,11 @@ export type World = {
   day: number
   dayCrew: number
   weather: Weather
+  // Fractions of the shift, shared only for a fresh storm.
+  stormTiming?: { onset: number; peak: number }
   // Only the last storm crosses dawn. Drift depth is derived from the shared clock.
   lastStormDay?: number
-  // Fraction of the storm completed when a working crew was wiped out.
+  // Fraction of the shift completed when a working crew was wiped out.
   stormAtDefeat?: number
   dusk: boolean
   northWolfAt: number

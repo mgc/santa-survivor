@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { duskDuration } from './game/campaign.ts'
-import { squall } from './game/snowpack.ts'
+import { squall, weatherNow } from './game/snowpack.ts'
 import type { World } from './game/world.ts'
 import type { Elf } from './game/player.ts'
 import { cabin, deck } from './game/yard.ts'
@@ -372,9 +372,10 @@ export function lighting(s: T.Scene, renderer: T.WebGLRenderer, m: Models) {
           : world.phase === 'freedom'
             ? 0.73
             : 1
-    const storm = world.weather === 'storm',
-      fog = world.weather === 'fog',
-      snow = world.weather === 'snow'
+    const weather = weatherNow(world, now)
+    const storm = weather === 'storm',
+      fog = weather === 'fog',
+      snow = weather === 'snow'
     const intensity = squall(world, now)
     const cloud = storm ? 0.36 + 0.61 * intensity : fog ? 0.76 : snow ? 0.28 : 0
     const dusk = 4 * n * (1 - n)

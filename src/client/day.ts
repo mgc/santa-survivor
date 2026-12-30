@@ -1,4 +1,5 @@
 import { duskDuration, december } from '../game/campaign.ts'
+import { weatherNow } from '../game/snowpack.ts'
 import {
   cabinElfScale,
   indoors,
@@ -1441,7 +1442,7 @@ export function dayView(
           '</b><small>Dec ' +
           december(s) +
           ' · ' +
-          (s.dusk ? 'Dusk' : weather[s.weather]) +
+          (s.dusk ? 'Dusk' : weather[weatherNow(s, now)]) +
           '</small></div>',
       )
       timer.classList.toggle('urgent', remain < 20000)

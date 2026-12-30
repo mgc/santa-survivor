@@ -3,6 +3,7 @@ import test from 'node:test'
 import * as T from 'three'
 import { Trial } from './simulation.ts'
 import { replica } from './replica.ts'
+import { stormTiming } from '../src/game/campaign.ts'
 import { center as faceCenter } from '../src/faces/geometry.ts'
 import {
   actorRise,
@@ -13,6 +14,7 @@ import {
   snowDepth,
   squall,
   support,
+  weatherNow,
 } from '../src/game/snowpack.ts'
 import { tune } from '../src/game/rules.ts'
 import { cabin, patches, tree } from '../src/game/yard.ts'
@@ -29,7 +31,60 @@ const ridge = { x: 13.5, z: -50.5 }
 const trail = { x: 11, z: -69.5 } // Halfway along the bend above Timber Run
 const close = (a: number, b: number) => assert(Math.abs(a - b) < 1e-6, a + ' should match ' + b)
 
-test('the squall peaks before the pack finishes accumulating, even with a custom clock', () => {
+test('onset and buildup roll independently in seconds on any shift clock', () => {
+  const high = 1 - Number.EPSILON
+  for (const duration of [90_000, 240_000, 300_000, 600_000]) {
+    for (const delay of [0, 20_000]) {
+      for (const buildup of [120_000, 180_000]) {
+        const rolls = [delay ? high : 0, buildup === 120_000 ? 0 : high]
+        const { onset, peak } = stormTiming(duration, () => rolls.shift()!)
+        close(onset * duration, delay)
+        close((peak - onset) * duration, buildup)
+      }
+    }
+  }
+})
+
+test('fresh storms share the delay, wind and accumulation with existing and late seats', () => {
+  for (const days of [5, 12] as const) {
+    const delays = new Set<number>()
+    const buildups = new Set<number>()
+    for (const seed of [1000, 1002]) {
+      const t = new Trial(2, seed, 'easy', days)
+      const r = replica(t.game)
+      t.next()
+      const { stormTiming: timing, started, deadline } = t.s
+      assert(timing)
+      const delay = Math.round(timing.onset * (deadline - started))
+      const buildup = Math.round((timing.peak - timing.onset) * (deadline - started))
+      assert(delay > 0 && delay <= 20_000)
+      assert(buildup >= 120_000 && buildup <= 180_000)
+      delays.add(delay)
+      buildups.add(buildup)
+      const onset = started + delay
+      const peak = onset + buildup
+      for (const s of [t.s, r.sync(), r.join()]) {
+        assert.deepEqual(s.stormTiming, timing)
+        assert.equal(weatherNow(s, onset - 1), 'sun')
+        assert.equal(weatherNow(s, onset), 'storm')
+        assert.equal(squall(s, onset), 0)
+        assert.equal(snowCover(s, onset), 0)
+        assert(snowCover(s, onset + 1) > 0)
+        close(squall(s, onset + buildup / 2), 0.5)
+        assert(squall(s, peak - 1) < 1)
+        assert.equal(squall(s, peak), 1)
+        assert(snowCover(s, peak) < snowCover(s, deadline))
+        close(snowCover(s, deadline) * maxDepth, 1.32)
+      }
+      t.next()
+      for (const s of [t.s, r.sync(), r.join()]) assert.equal(s.stormTiming, undefined)
+    }
+    assert.equal(delays.size, 2)
+    assert.equal(buildups.size, 2)
+  }
+})
+
+test('rooms without a schedule keep the previous storm clock', () => {
   const { s } = new Trial()
   s.weather = 'storm'
   s.deadline = s.started + 71000
@@ -68,6 +123,7 @@ test('consecutive storms stay at peak wind and snowfall from the first frame on 
     for (const s of [t.s, r.sync(), r.join()]) {
       assert.equal(s.weather, 'storm')
       assert.equal(s.lastStormDay, 2)
+      assert.equal(weatherNow(s, s.started), 'storm')
       for (const at of [s.started - 1, s.started, s.started + 1000, s.deadline]) {
         close(squall(s, at), 1)
         close(snowCover(s, at), 1)
@@ -89,6 +145,7 @@ test('a wipeout freezes the storm at the fall for the crew and a fresh reader', 
   const { s } = t
   s.weather = 'storm'
   s.deadline = s.started + 71000
+  s.stormTiming = stormTiming(71000, () => 0.5)
   const at = s.started + 23500
   const wind = squall(s, at),
     cover = snowCover(s, at)
@@ -103,6 +160,7 @@ test('a wipeout freezes the storm at the fall for the crew and a fresh reader', 
   }
   t.ok('a', 'ready')
   assert.equal(r.sync().stormAtDefeat, undefined)
+  assert.equal(r.sync().stormTiming, undefined)
 })
 
 test('the Day 2 storm buries trails for two full shifts, then settles only at dawn on every seat', () => {

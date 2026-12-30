@@ -1,4 +1,4 @@
-import { squall } from './game/snowpack.ts'
+import { squall, weatherNow } from './game/snowpack.ts'
 import { duskDuration } from './game/campaign.ts'
 import { carried } from './game/cannon-body.ts'
 import { onSnow } from './game/movement.ts'
@@ -205,7 +205,8 @@ export function effects(s: T.Scene) {
           sounds.play('horse-crash', 0.82 * close(pos), 1, pan(pos))
       }
       const open = clamp((Math.hypot(me.x, me.z) - 13) / 23, 0, 1)
-      const storm = state.weather === 'storm'
+      const weather = weatherNow(state, now)
+      const storm = weather === 'storm'
       const elapsed = now - state.started
       sounds.music(state, now)
       const musician = playing && people.find(playingRecorder)
@@ -278,7 +279,7 @@ export function effects(s: T.Scene) {
             ? 0.064 + 0.102 * squall(state, now)
             : state.dusk
               ? 0.083
-              : state.weather === 'snow'
+              : weather === 'snow'
                 ? 0.061
                 : 0.032
       sounds.ambience('forest', outside ? forest * (0.85 + open * 0.49) : 0)
@@ -362,7 +363,7 @@ export function effects(s: T.Scene) {
         // each time. Birdsong recedes after dusk or in a storm.
         if (!nextRustle) nextRustle = now + 8500 + Math.random() * 5100
         if (now >= nextRustle && state.phase !== 'siege') {
-          const winter = storm || state.weather === 'snow'
+          const winter = storm || weather === 'snow'
           const choices = [
             ...(['snowfall', 'snowdrift'] as const),
             ...(winter ? (['flake'] as const) : []),

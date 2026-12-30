@@ -43,6 +43,13 @@ export function weatherAtDawn(day: number, roll: number) {
   return (['sun', 'fog', 'snow'] as const)[Math.floor((3 * roll) / nonStorm)]
 }
 
+// Roll in real time, then use the same shift fractions as the frozen defeat view.
+export function stormTiming(shiftMs: number, roll: () => number) {
+  const delay = Math.floor(roll() * 20_001)
+  const buildup = 120_000 + Math.floor(roll() * 60_001)
+  return { onset: delay / shiftMs, peak: (delay + buildup) / shiftMs }
+}
+
 // Both calendars end on December 24. Order lines keep their original shift number.
 export function december(s: { days: CampaignDays; day: number }, day = s.day) {
   return 24 - s.days + day

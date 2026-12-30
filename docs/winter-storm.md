@@ -25,7 +25,7 @@ Toggle **Snowshoes**, **Sled**, **Horse** and **Skis** with the buttons or **Shi
 
 ## Weather and ground
 
-Both campaigns start clear. The storm chance is 40% on Day 2, 80% on Day 3 and 25% thereafter. Each dawn rolls independently. If it stormed yesterday, another storm starts at full strength. Otherwise flurries become a full squall at 62% of the day. The [shared storm clock](../src/game/snowpack.ts) follows the duration of the actual shift. The wind pushes flakes, loose powder, branches, capes and chimney smoke in the same general direction. Accumulation continues to the bell. When the crew falls early, the defeat view keeps the wind and depth at that moment.
+Both campaigns start clear. The storm chance is 40% on Day 2, 80% on Day 3 and 25% thereafter. Each dawn rolls independently. If it stormed yesterday, another storm starts at full strength. Otherwise the first flakes arrive 0–20 seconds after dawn. The [shared storm clock](../src/game/snowpack.ts) gives the wind another 2–3 minutes to reach full strength. The wind pushes flakes, loose powder, branches, capes and chimney smoke in the same general direction. Snow accumulates from the first flakes to the bell. When the crew falls early, the defeat view keeps the wind and depth at that moment.
 
 After a storm on bare ground, the tallest banks grow from 1.32 m at the bell to 1.62 m the next morning. Boots compress the bottom of the trench to about 20 cm. That leaves the surrounding bank 1.42 m above the soles, level with the elf’s face. Windblown ridges cross the marked trails, where they reach up to 1.32 m. The yard approaches, gathering spots, ice, water, bridge, cabin and workshop deck stay accessible.
 

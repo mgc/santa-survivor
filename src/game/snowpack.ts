@@ -19,10 +19,22 @@ export function throughDay(s: World, now: number) {
   return clamp((now - s.started) / (s.deadline - s.started), 0, 1)
 }
 
+// The calendar holds the day's forecast even before the first flakes arrive.
+export function weatherNow(s: World, now = s.now) {
+  if (s.weather === 'storm' && s.stormTiming && throughDay(s, now) < s.stormTiming.onset)
+    return 'sun'
+  return s.weather
+}
+
+// Older rooms and fixed weather previews have no randomized schedule.
+const legacyStorm = { onset: 0, peak: 0.62 }
+
 export function squall(s: World, now = s.now) {
   if (s.weather !== 'storm') return 0
   // A storm that lasted through the night is already at full strength.
-  return s.lastStormDay === s.day - 1 ? 1 : smooth(0, 0.62, throughDay(s, now))
+  if (s.lastStormDay === s.day - 1) return 1
+  const { onset, peak } = s.stormTiming ?? legacyStorm
+  return smooth(onset, peak, throughDay(s, now))
 }
 
 // The boots stand on the compressed bottom eighth of the bank. That puts
@@ -41,7 +53,9 @@ export function settledSnow(s: World) {
 // Fraction of this shift's snowfall, independent of the overnight deposit.
 export function stormProgress(s: World, now = s.now) {
   if (s.weather !== 'storm') return 0
-  const day = throughDay(s, now)
+  // Accumulate from the first flakes to the bell, even after the wind peaks.
+  const onset = s.stormTiming?.onset ?? 0
+  const day = Math.max(0, (throughDay(s, now) - onset) / (1 - onset))
   return 0.18 * day + 0.82 * smooth(0.07, 0.94, day)
 }
 

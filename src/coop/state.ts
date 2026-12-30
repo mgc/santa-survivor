@@ -862,6 +862,7 @@ export class Projection {
       stats: readStats(doc, w),
       runId: w.runId,
       startCrew: w.startCrew,
+      stormTiming: w.stormTiming,
       lastStormDay: w.lastStormDay,
       stormAtDefeat: w.stormAtDefeat,
       restartRound: w.restartRound,

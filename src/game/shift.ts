@@ -1,9 +1,11 @@
+import { random } from '../random.ts'
 import { wispSites } from './wisps.ts'
 import {
   duskDuration,
   defaultDays,
   isCampaignDays,
   shiftDuration,
+  stormTiming,
   weatherAtDawn,
   type CampaignDays,
 } from './campaign.ts'
@@ -374,7 +376,12 @@ export class Shift {
     s.crows = this.flock.dawn(s.day, s)
     const rules = rulesFor(s)
     s.shiftDuskMs = rules.duskSeconds * 1000
-    this.phase('working', s.now + shiftDuration(s.days, rules))
+    const duration = shiftDuration(s.days, rules)
+    // Fork the dawn roll so storm timing never shifts orders, wildlife or later weather.
+    if (s.weather === 'storm' && s.lastStormDay !== s.day - 1)
+      s.stormTiming = stormTiming(duration, random(this.seed ^ 0x9e3779b9))
+    else delete s.stormTiming
+    this.phase('working', s.now + duration)
     this.stand()
     recover(s)
     start(s)
