@@ -130,12 +130,14 @@ export async function build(
     if (low) low.render(world, eye)
     else renderer.render(world, eye)
   }
-  // The tile attributes and materials are ready. Submit their programs before
-  // computing the snow heights so the driver and the CPU can work in parallel.
+  // Queue the large yard first. compileAsync polls every material on
+  // submission and again on a timer, which can stall terrain generation
+  // on ANGLE. Wait on the following smaller passes and draw the whole
+  // scene once in prepare() before the first playable frame.
   const programs = startLow
     ? []
     : [
-        renderer.compileAsync(scene, camera),
+        renderer.compile(scene, camera),
         renderer.compileAsync(loft.scene, loft.camera),
         renderer.compileAsync(loft.kitchenScene, loft.camera),
         compilePass(renderer, m.sun.shadow.map as T.WebGLRenderTarget, casters, camera, scene),

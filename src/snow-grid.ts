@@ -17,15 +17,28 @@ export const coarseStep = 6
 // Put all triangles for one square together. Consecutive squares can
 // then share a draw range, even when their neighbours use another LOD.
 function topology(step: number) {
-  const indices: number[] = []
+  // Write directly into the shared buffer. The dense grid alone has
+  // 338,688 indices. A stitched cell fans out to four sides, with one
+  // triangle per dense interval on the perimeter of the tile.
+  const regular = step === 1 || step === coarseStep
+  const n = dense / step
+  const faces = regular ? 2 * n * n : 4 * n * (n + step - 1)
+  const indices = new Uint16Array(across * faces * 3)
+  let offset = 0
+  function triangle(i: number, j: number, k: number) {
+    indices[offset++] = i
+    indices[offset++] = j
+    indices[offset++] = k
+  }
   for (let column = 0; column < across; column++) {
     const index = (x: number, z: number) => z * stride + column * dense + x
     for (let z = 0; z < dense; z += step)
       for (let x = 0; x < dense; x += step) {
-        if (step === 1 || step === coarseStep) {
+        if (regular) {
           const i = index(x, z)
           const j = i + step * stride
-          indices.push(i, j, i + step, j, j + step, i + step)
+          triangle(i, j, i + step)
+          triangle(j, j + step, i + step)
           continue
         }
         // Keep all perimeter vertices, including at a coarse/fine join.
@@ -33,7 +46,7 @@ function topology(step: number) {
         const edge = (dx: number, dz: number, ix: number, iz: number, border: boolean) => {
           const skip = border ? 1 : step
           for (let j = 0; j < step; j += skip)
-            indices.push(
+            triangle(
               mid,
               index(dx + ix * (j + skip), dz + iz * (j + skip)),
               index(dx + ix * j, dz + iz * j),
@@ -45,7 +58,7 @@ function topology(step: number) {
         edge(x, z + step, 0, -1, x === 0)
       }
   }
-  return new T.Uint16BufferAttribute(indices, 1)
+  return new T.BufferAttribute(indices, 1)
 }
 
 export function snowGrid(scene: T.Scene, surface: T.Material, icy: T.Material) {
