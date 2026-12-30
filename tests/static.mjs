@@ -39,6 +39,7 @@ const types = {
   '.js': 'text/javascript',
   '.wasm': 'application/wasm',
   '.glb': 'model/gltf-binary',
+  '.mp4': 'video/mp4',
   '.mp3': 'audio/mpeg',
   '.wav': 'audio/wav',
   '.png': 'image/png',
@@ -86,45 +87,13 @@ try {
     const page = await context.browser().newPage(devices[device])
     const requests = []
     page.on('request', (request) => requests.push(request.url()))
-    // Hold the entry module and player back. The text and poster should already work.
+    // Even the first tap should work without waiting for the game entry module.
     const pending = Promise.withResolvers()
     await page.route('**/assets/index-*.js', async (route) => {
       await pending.promise
       await route.continue()
     })
-    await page.route('https://i.ytimg.com/**', (route) =>
-      route.fulfill({ contentType: 'image/png', body: Buffer.from(files['icon-192.png']) }),
-    )
-    await page.route('https://www.youtube-nocookie.com/**', async (route) => {
-      await pending.promise
-      await route.fulfill({ contentType: 'text/html', body: '<title>Trailer</title>' })
-    })
-    await page.route('https://www.youtube.com/iframe_api', async (route) => {
-      await pending.promise
-      await route.fulfill({
-        contentType: 'text/javascript',
-        body: `
-          window.YT = {
-            Player: class {
-              constructor(frame, { events }) {
-                this.frame = frame
-                window.plays = []
-                window.blockPlayback = events.onAutoplayBlocked
-                events.onReady({ target: this })
-              }
-              mute() {
-                window.plays.push('mute')
-              }
-              playVideo() {
-                window.plays.push(getComputedStyle(this.frame).visibility)
-              }
-            }
-          }
-          window.onYouTubeIframeAPIReady()
-        `,
-      })
-    })
-    const embed = page.waitForRequest('https://www.youtube-nocookie.com/embed/o1plw1Wq4n4*')
+    const poster = page.waitForResponse('**/face-santa.jpg')
     await page.goto(origin + path, { waitUntil: 'commit' })
     const preview = page.getByRole('button', { name: 'Play trailer' })
     await preview.waitFor()
@@ -134,17 +103,28 @@ try {
     assert.equal(await meta('title'), manifest.name)
     assert.equal(await meta('description'), manifest.description)
     const image = new URL(await meta('image'))
-    assert.equal(image.protocol, 'https:')
+    assert.equal(image.href, 'https://santa.horse/face-santa.jpg')
     const art = await sharp(files[image.pathname.slice(1)]).metadata()
     assert.equal('image/' + art.format, await meta('image:type'))
     assert.equal(String(art.width), await meta('image:width'))
     assert.equal(String(art.height), await meta('image:height'))
-    await preview.locator('img').evaluate((image) => image.decode())
+    assert.equal(await meta('type'), 'video.other')
+    const video = new URL(await meta('video'))
+    assert.equal(video.href, 'https://santa.horse/santa-survivor-trailer.mp4')
+    assert.equal(await meta('video:secure_url'), video.href)
+    assert.equal(await meta('video:type'), 'video/mp4')
+    const player = page.locator('video')
+    const base = new URL('.', origin + path)
+    const localVideo = new URL(video.pathname.slice(1), base).href
+    assert.equal((await poster).url(), new URL(image.pathname.slice(1), base).href)
+    assert.equal(await player.evaluate((el) => el.src), localVideo)
+    assert.equal(await player.getAttribute('preload'), 'none')
+    assert.ok(await player.evaluate((el) => el.playsInline && el.paused && !el.autoplay))
+    assert.ok(!requests.includes(localVideo))
     assert.equal(
       await page.getByRole('link', { name: 'Extended gameplay on YouTube' }).getAttribute('href'),
       'https://youtu.be/Gs3ArkmP12M',
     )
-    assert.ok(requests.some((url) => url.includes('i.ytimg.com/vi_webp/o1plw1Wq4n4/')))
     const copy = page.getByText(
       'Work together to make the toys on the list. Miss one and you’ll face Santa.',
       { exact: true },
@@ -154,35 +134,27 @@ try {
     const lineHeight = await copy.evaluate((el) => parseFloat(getComputedStyle(el).lineHeight))
     const maxLines = page.viewportSize().width < 480 ? 3 : 2
     assert.ok(Math.round(before.height / lineHeight) <= maxLines, device)
-    const player = page.getByTitle('Santa Survivor gameplay trailer')
-    const params = new URL((await embed).url()).searchParams
-    assert.equal(params.get('origin'), origin)
-    assert.equal(params.get('playsinline'), '1')
-    assert.equal(params.get('enablejsapi'), '1')
-    assert.equal(params.has('autoplay'), false)
-    assert.match(await player.getAttribute('allow'), /\bautoplay\b/)
-    assert.ok(await player.isHidden())
     const tapEarly = device === 'iPhone 13' || device === 'Pixel 7'
-    if (tapEarly) {
-      await preview.tap()
-      assert.ok(await page.getByRole('button', { name: 'Loading trailer' }).isDisabled())
+    if (!tapEarly) {
+      pending.resolve()
+      await page.waitForLoadState('load')
+      assert.ok(!requests.includes(localVideo))
     }
+    if (device === 'Pixel 7') {
+      await page.route(localVideo, (route) => route.abort(), { times: 1 })
+      await preview.tap()
+      await page.getByRole('button', { name: 'Retry trailer' }).waitFor()
+    }
+    await page.locator('.trailer button').tap()
+    await page.waitForFunction(() => document.querySelector('video').currentTime > 0)
     pending.resolve()
     await page.waitForLoadState('load')
-    if (!tapEarly) {
-      assert.deepEqual(await page.evaluate(() => window.plays), [])
-      assert.ok(await player.isHidden())
-      await preview.tap()
-    }
-    await player.waitFor()
-    assert.deepEqual(await page.evaluate(() => window.plays), ['visible'])
-    if (tapEarly) {
-      await page.evaluate(() => {
-        window.blockPlayback()
-        window.blockPlayback()
-      })
-      assert.deepEqual(await page.evaluate(() => window.plays), ['visible', 'mute', 'visible'])
-    }
+    assert.ok(requests.includes(localVideo))
+    assert.ok(await player.evaluate((el) => el.controls && !el.paused && !el.muted))
+    assert.equal(await player.evaluate((el) => String(el.videoWidth)), await meta('video:width'))
+    assert.equal(await player.evaluate((el) => String(el.videoHeight)), await meta('video:height'))
+    assert.equal(await player.evaluate((el) => el.textTracks.length), 0)
+    assert.ok(requests.every((url) => url.startsWith(origin + '/')))
     assert.equal(await page.locator('.trailer button').count(), 0)
     assert.deepEqual(await copy.boundingBox(), before)
     const bounds = await player.boundingBox()
@@ -213,7 +185,8 @@ try {
     })
     page.on('pageerror', (error) => errors.push(error.message))
     page.on('request', (request) => {
-      if (/youtube|ytimg/.test(request.url())) errors.push('Unexpected trailer on desktop')
+      if (/youtube|ytimg|\.mp4$|face-santa\.jpg/.test(request.url()))
+        errors.push('Unexpected trailer on desktop')
     })
     page.on('response', (response) => {
       const url = new URL(response.url())

@@ -40,7 +40,7 @@ Clearing the square and a possible siege take extra time. In **Dream Upgrades**,
 
 Open the game in a desktop browser with WebGL 2. Play with a keyboard and mouse or a [controller](#controller).
 
-Phones and tablets show the [trailer](https://youtu.be/o1plw1Wq4n4) without downloading the game. Open the same invite on a computer to join the room.
+Phones and tablets show the [trailer](../public/santa-survivor-trailer.mp4) without downloading the game. Tap play to watch it inline. Open the same invite on a computer to join the room.
 
 1. Open [santa.horse](https://santa.horse/) to create a room or return to your last campaign on this site. If a friend sent you an invite, open that link to join their room.
 2. Click **Invite** or press **I** and send friends the entire link, including the `#` and room ID. If the browser blocks clipboard access, copy the selected address manually.
@@ -493,7 +493,8 @@ Publish the **contents of `dist/`** or use `santa-survivor.zip` with a host that
 
 - Use HTTPS. Serve `.wasm` as `application/wasm`, `.js` as `text/javascript` and `.webmanifest` as `application/manifest+json`. Enable Brotli or gzip for JavaScript, CSS and WebAssembly.
 - Cache hashed files in `assets/` as immutable. Revalidate `index.html` and unversioned files, including models, images and sounds.
-- For the mobile trailer, allow `https://www.youtube-nocookie.com` in `frame-src`, `https://www.youtube.com` in `script-src` and `https://i.ytimg.com` in `img-src` if you use a Content Security Policy. Include hashes for the inline startup script and styles from the built HTML.
+- Serve the mobile trailer as `video/mp4` with byte-range support. If you set a Content Security Policy, allow `media-src 'self'` and include hashes for the inline startup script and styles from the built HTML.
+- Link previews use the same 720p MP4 and fall back to `face-santa.jpg`. If you host your own copy, update the absolute `og:url`, `og:video`, `og:video:secure_url` and `og:image` URLs in `index.html` before building.
 - Browsers connect directly to the [public Subduction relay](https://automerge.org/docs/tutorial/network-sync/) by default. If you set a Content Security Policy, allow `wss://subduction.sync.inkandswitch.com` in `connect-src`, same-origin workers and WebAssembly execution. The public service is experimental. For production, set `VITE_SYNC_URL` to your own `wss://` Subduction relay **before building**.
 
 Run `pnpm preview:static` to [preview the build locally](http://127.0.0.1:4211/). With Playwright Chromium installed, `pnpm test:static` rebuilds the ZIP and checks the campaign, practice, installability and offline retry at two mount paths using a temporary local relay.
