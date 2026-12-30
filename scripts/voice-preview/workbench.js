@@ -1,23 +1,17 @@
 import { Matrix4 } from 'three'
 import { voiceMeter, meterInterval } from '../../src/client/voice-audio.ts'
 import { backgroundDip, duckBackground } from '../../src/client/voice-background.ts'
-import { pan } from '../../src/client/spatial.ts'
+import { listenerView, pan, soundDistance } from '../../src/client/spatial.ts'
 import { positionSound, spatialPanner } from '../../src/audio.ts'
 import { bench, mill } from '../../src/game/yard.ts'
-import { dist } from '../../src/game/geometry.ts'
-import { elevation } from '../../src/game/terrain.ts'
 
-export const benchView = new Matrix4().makeTranslation(
-  -bench.x,
-  -elevation(bench.x, bench.z),
-  -bench.z,
-)
+export const benchView = listenerView(new Matrix4(), bench, new Matrix4())
 
 // Listen at the bench, facing north, with the standard mill turning
 // at its unboosted speed. Restart the same four recordings for both passes.
 export async function loadWorkshop() {
   const decoder = new OfflineAudioContext(2, 1, 24000)
-  const range = dist(bench, mill)
+  const range = soundDistance(bench, mill)
   const t = (range - 4) / 22
   const level = (1 - t * t * (3 - 2 * t)) / (1 + range * 0.075)
   const side = pan(mill, 0.82)

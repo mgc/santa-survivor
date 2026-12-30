@@ -22,6 +22,7 @@ import { tune } from './game/rules.ts'
 import { spawn } from './game/yard.ts'
 import { createHud, el } from './client/hud.ts'
 import { voiceChat } from './client/voice.ts'
+import { listenerView } from './client/spatial.ts'
 import { LobbyPreview } from './client/lobby.ts'
 import { elfEditor } from './client/elf-editor.ts'
 import { freeLookTarget, inputCode, layout, movement } from './client/keys.ts'
@@ -64,7 +65,8 @@ const canvas = el<HTMLCanvasElement>('#yard'),
   interruption = el('#interrupted')
 const scene = new T.Scene(),
   follow = new Follow(),
-  camera = follow.camera
+  camera = follow.camera,
+  ears = new T.Matrix4()
 const lowPreference = 'santa-survivor:low-graphics'
 const rate = new GraphicsRate()
 let watchWelcome = false
@@ -1179,6 +1181,8 @@ function frame(time: number) {
       view,
       reducedMotion.matches,
     )
+  // Sample the view before the visual shake from a fall or impact.
+  listenerView(ears, local, camera.matrixWorld)
   if (!reducedMotion.matches && live(s)) {
     if (local.knock?.cause === 'fall' && now - local.knock.at < 530) {
       const age = Math.max(0, now - local.knock.at)
@@ -1213,12 +1217,12 @@ function frame(time: number) {
       camera.updateMatrixWorld()
     }
   }
-  voice.update(people, s, camera.matrixWorldInverse, time)
+  voice.update(people, s, ears, time)
   hud.update(s, local, people.slice(1), now, time, preview)
   updateHorseNaming(s, local.id)
   if (s.drill) drill(s, local, now)
   // The preview is a camera reference only. Reveal the actual seat first.
-  const active = art.update(view, people, now, dt, camera, hud.guide, !!preview, prediction.paths)
+  const active = art.update(view, people, now, dt, camera, ears, hud.guide, !!preview, prediction.paths)
   if (active) art.render(active, camera)
   if (editor.dialog.open && s.phase !== 'waiting' && !hud.modal) editor.dialog.close()
   editor.draw(time, dt)

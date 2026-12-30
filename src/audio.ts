@@ -465,9 +465,9 @@ export function audio() {
   }
   return {
     play,
-    updatePans(me: Vec, cameraView: Matrix4) {
+    updatePans(me: Vec, listenerView: Matrix4) {
       local = me
-      view = cameraView
+      view = listenerView
       for (const { pan, point } of moving.values()) positionSound(pan, view, point)
     },
     music,

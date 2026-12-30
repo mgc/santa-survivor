@@ -2,13 +2,7 @@ import type { Matrix4 } from 'three'
 import type { Elf } from '../game/player.ts'
 import type { World } from '../game/world.ts'
 import { muted, positionSound, spatialPanner } from '../audio.ts'
-import {
-  snowGainDb,
-  voiceCutoff,
-  voiceFilters,
-  voiceHeight,
-  voiceObstruction,
-} from './forest-acoustics.ts'
+import { snowGainDb, voiceCutoff, voiceFilters, voiceObstruction } from './forest-acoustics.ts'
 import { pan, voiceDistance, voiceGain, type VoiceConditions } from './spatial.ts'
 import { radioReceiver } from './radio.ts'
 import { radioSpeaker, squelch } from './radio-audio.ts'
@@ -161,9 +155,7 @@ export function voiceMix(
         const gain = receiver ? 0 : playback
         // Carried radios and lobby chat stay centred. Proximity is still elf-to-elf.
         const point = receiver ?? other
-        const height = other && !receiver ? other.y + voiceHeight : 0
-        const direction =
-          playback && spatial && point && point !== me ? pan(point, 1, 0, height) : undefined
+        const direction = playback && spatial && point && point !== me ? pan(point) : undefined
         positionSound(lane.pan, view, direction)
         if (gain && outdoors && other) {
           if (time >= lane.traceAt) {

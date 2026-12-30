@@ -5,7 +5,7 @@ import { alongBole, trunkSize, timberById, timberPose, footprint } from './game/
 import { live, type World } from './game/world.ts'
 import { random } from './models.ts'
 import { plumeLayer } from './plume.ts'
-import { pan } from './client/spatial.ts'
+import { pan, soundDistance } from './client/spatial.ts'
 import type { audio } from './audio.ts'
 
 // Two pooled draws cover axe chips, needles, snow clods and a ground-hugging
@@ -126,7 +126,7 @@ export function timberEffects(scene: T.Scene, sounds: Pick<ReturnType<typeof aud
           since = now - f.impact
         const at = footprint(f, p)
         const contact = alongBole(f.rest, f.yaw, f.contact)
-        const d = dist(p, at)
+        const d = soundDistance(p, at, 0)
         const small = site.item === 'stick'
         const { length } = trunkSize(id)
         const reach = small ? 30 : 63

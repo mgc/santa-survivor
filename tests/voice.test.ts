@@ -4,7 +4,11 @@ import { Matrix4, PerspectiveCamera } from 'three'
 import { snowGainDb, voiceCutoff, voiceObstruction } from '../src/client/forest-acoustics.ts'
 import { preferredMic } from '../src/client/microphone.ts'
 import {
+  earHeight,
+  headY,
+  listenerView,
   pan,
+  soundDistance,
   soundPosition,
   voiceConditions,
   voiceDistance,
@@ -14,6 +18,7 @@ import { backgroundDip } from '../src/client/voice-background.ts'
 import { voiceRates, voiceStats } from '../src/client/voice-stats.ts'
 import { validVoice, type VoiceMessage } from '../src/coop/voice.ts'
 import { bedside } from '../src/game/interior.ts'
+import { saddleDrop, saddleHeight } from '../src/game/horse.ts'
 import { fell, timberById, trunkSize } from '../src/game/timber.ts'
 import { bench, chest, fen, holly, mill, pond, split, timber, wrap } from '../src/game/yard.ts'
 import { newWorld } from '../src/game/world.ts'
@@ -223,45 +228,57 @@ test('only audible, strong, distant calls make room in the background mix', () =
   assert(backgroundDip(40, 0.1, voiceGain(40)) < call)
 })
 
-test('walking the camera past a stationary source changes its direction in both modes', () => {
+test('a source between the elf and the chase camera stays behind as the camera moves', () => {
+  const me = { x: 0, z: 0 }
   const source = pan({ x: 1, z: 3 })
   const camera = new PerspectiveCamera()
-  camera.position.set(-2, 0, 7)
+  camera.position.set(2, 4, 7)
   camera.updateMatrixWorld()
-  const view = camera.matrixWorldInverse
-  // The source is behind an elf at the origin but in front of the camera.
-  assert.deepEqual(soundPosition(view, source, true), { model: 'HRTF', x: 0.6, y: 0, z: -0.8 })
+  const view = listenerView(new Matrix4(), me, camera.matrixWorld)
+  const rear = soundPosition(view, source, true)
+  assert(rear.model === 'HRTF' && rear.x > 0 && rear.z > 0.9)
   const stereo = soundPosition(view, source, false)
-  assert.equal(stereo.model, 'equalpower')
-  assert(Math.abs((Math.asin(stereo.x) * 2) / Math.PI - 0.73 * 0.6) < 1e-10)
-  camera.position.set(4, 0, -1)
+  assert(stereo.model === 'equalpower' && stereo.x > 0)
+  camera.position.set(-1, 1, 0.5)
   camera.updateMatrixWorld()
-  assert.deepEqual(soundPosition(view, source, true), { model: 'HRTF', x: -0.6, y: 0, z: 0.8 })
-  assert.equal(soundPosition(view, source, false).x, -stereo.x)
+  listenerView(view, me, camera.matrixWorld)
+  assert.deepEqual(soundPosition(view, source, true), rear)
+  assert.deepEqual(soundPosition(view, source, false), stereo)
+  camera.rotation.y = Math.PI
+  camera.updateMatrixWorld()
+  listenerView(view, me, camera.matrixWorld)
+  const turned = soundPosition(view, source, true)
+  assert(turned.x < 0 && turned.z < -0.9)
+  assert(soundPosition(view, source, false).x < 0)
 })
 
-test('HRTF follows camera height, yaw and pitch and includes terrain and source height', () => {
+test('HRTF uses camera tilt and elf head height for terrain, jumps and the saddle', () => {
   const camera = new PerspectiveCamera()
-  camera.position.set(0, 4, 0)
-  camera.updateMatrixWorld()
-  const view = camera.matrixWorldInverse
-  const source = pan({ x: 4, z: 0 }, 1, 0, 1)
-  assert.deepEqual(soundPosition(view, source, true), { model: 'HRTF', x: 0.8, y: -0.6, z: 0 })
+  const me = { x: 0, y: 3, z: 8 }
+  const view = listenerView(new Matrix4(), me, camera.matrixWorld)
+  const source = pan({ x: 0, z: 4 })
+  const cue = soundPosition(view, source, true)
+  assert(Math.abs(cue.y + 0.6) < 1e-10 && Math.abs(cue.z + 0.8) < 1e-10)
+  assert.equal(soundDistance(me, source.at), 5)
+  assert.equal(voiceDistance(me, source.at), voiceDistance(source.at, me))
+  assert.equal(voiceDistance(me, source.at), 5)
   assert(soundPosition(view, pan(timber), true).y > 0)
-  camera.lookAt(4, 1, 0)
+  assert.equal(headY({ ...me, horse: 'front', y: saddleHeight }), saddleHeight + earHeight - saddleDrop)
+  camera.rotation.x = -Math.atan2(3, 4)
   camera.updateMatrixWorld()
+  listenerView(view, me, camera.matrixWorld)
   const front = soundPosition(view, source, true)
   assert(Math.abs(front.x) < 1e-10 && Math.abs(front.y) < 1e-10 && front.z < -0.999)
-  assert(soundPosition(view, pan(source.at), true).y < 0)
+  assert(soundPosition(view, pan(source.at, 1, 0, 0), true).y < 0)
 })
 
-test('centred audio and sources passing through the camera stay stable', () => {
-  const view = new Matrix4().makeTranslation(-1, 0, -3)
+test('close voices stay stable and a hoof directly under the listener sounds below', () => {
+  const view = listenerView(new Matrix4(), { x: 1, z: 3 }, new Matrix4())
   const center = soundPosition(view, undefined, true)
   assert.deepEqual(center, { model: 'equalpower', x: 0, y: 0, z: -1 })
   assert.deepEqual(soundPosition(view, pan({ x: 1, z: 3 }), true), center)
   assert(Math.abs(soundPosition(view, pan({ x: 1.01, z: 3 }), true).x) < 0.01)
-  const below = soundPosition(new Matrix4().makeTranslation(-1, -3, -3), pan({ x: 1, z: 3 }), true)
+  const below = soundPosition(view, pan({ x: 1, z: 3 }, 1, 0, 0), true)
   assert.deepEqual(below, { model: 'HRTF', x: 0, y: -1, z: 0 })
 })
 

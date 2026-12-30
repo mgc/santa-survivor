@@ -5,7 +5,7 @@ import { onSnow } from './game/movement.ts'
 import { indoors } from './game/interior.ts'
 import { drawTime } from './game/bow.ts'
 import * as T from 'three'
-import { clamp, dist, type Vec } from './game/geometry.ts'
+import { clamp, type Vec } from './game/geometry.ts'
 import { playingRecorder, type Elf } from './game/player.ts'
 import { quickBlade, type Melee } from './game/duel.ts'
 import { crownFor, live, projectiles, type World } from './game/world.ts'
@@ -16,7 +16,7 @@ import { timberEffects } from './timber-effects.ts'
 import { rackDelay } from './game/shotgun.ts'
 import { shotgunEffects } from './shotgun.ts'
 import { audio, screams } from './audio.ts'
-import { pan, type SoundPoint } from './client/spatial.ts'
+import { pan, soundDistance, type SoundPoint } from './client/spatial.ts'
 import { tallyCues } from './client/tally-timing.ts'
 import { elevation } from './game/terrain.ts'
 import { ice, nearbyHole, onIce, sheets, weakIce } from './game/ice.ts'
@@ -131,42 +131,46 @@ export function effects(s: T.Scene) {
       }
     },
     step(p: Elf) {
-      const vol = me?.i === p.i ? 0.138 : 0.077 / (1 + 0.19 * dist(p, me ?? p))
-      sounds.play('step', vol, 0.84 + Math.random() * 0.2, p.i === me?.i ? 0 : pan(p))
+      const vol = me?.i === p.i ? 0.138 : 0.077 / (1 + 0.19 * soundDistance(me ?? p, p, 0))
+      sounds.play('step', vol, 0.84 + Math.random() * 0.2, p.i === me?.i ? 0 : pan(p, 1, 0, 0))
     },
     plant(p: Elf, side: number) {
-      if (!me || !onSnow(p) || dist(me, p) > 22) return
+      if (!me || !onSnow(p) || soundDistance(me, p) > 22) return
       const local = me.i === p.i
-      const gain = local ? 0.12 : 0.09 / (1 + 0.19 * dist(me, p))
+      const gain = local ? 0.12 : 0.09 / (1 + 0.19 * soundDistance(me, p, 0))
       const pitch = 0.96 + 0.09 * Math.random()
       sounds.play(
         'ski-pole',
         gain,
         pitch,
-        local ? side * 0.19 : pan(p),
+        local ? side * 0.19 : pan(p, 1, 0, 0),
         0,
         side > 0 ? 0.25 : 0,
         0.25,
       )
     },
     hoof(at: Vec, hind: boolean) {
-      if (!me || dist(me, at) > 26) return
-      const volume = 1 / (1 + 0.19 * dist(me, at))
+      if (!me) return
+      const distance = soundDistance(me, at, 0)
+      if (distance > 26) return
+      const riderGain = me.horse ? 10 ** (3 / 20) : 1
+      const volume = riderGain / (1 + 0.19 * distance)
+      const hoof = pan(at, 1, 0, 0)
       const rate = (hind ? 0.69 : 0.79) + Math.random() * 0.059
-      sounds.play('step', 0.116 * volume, rate, pan(at))
-      sounds.play('clack', 0.115 * volume, rate * 0.77, pan(at), 0, 0, 0.106)
+      sounds.play('step', 0.116 * volume, rate, hoof)
+      sounds.play('clack', 0.115 * volume, rate * 0.77, hoof, 0, 0, 0.106)
     },
     // Boot contacts on the floorboards use the same stride as snow prints.
     floorStep(x: number, z: number, _yaw: number, p: Elf) {
       if (!me) return
-      const gain = p.i === me.i ? 0.225 : 0.136 / (1 + 0.15 * Math.hypot(x - me.x, z - me.z))
+      const gain = p.i === me.i ? 0.225 : 0.136 / (1 + 0.15 * soundDistance(me, { x, z }, 0))
       // Six 450 ms contacts, with enough headroom for the reflections to ring out.
       lastFloor = (lastFloor + 1 + Math.floor(Math.random() * 5)) % 6
       sounds.play(
         'floor',
         gain,
         1.11 + Math.random() * 0.14,
-        p.i === me.i ? 0 : pan({ x, z }),
+        p.i === me.i ? 0 : pan({ x, z }, 1, 0, 0),
         0,
         lastFloor * 0.45,
         0.45,
@@ -185,14 +189,15 @@ export function effects(s: T.Scene) {
       if (dawn) seen.clear()
       nextCreak = nextWarning = nextRustle = 0
     },
-    update(state: World, people: Elf[], now: number, dt: number, camera: T.Camera) {
+    update(state: World, people: Elf[], now: number, dt: number, ears: T.Matrix4) {
       me = people[0]
       const playing = live(state),
         waiting = state.phase === 'waiting',
         outside = (playing && !indoors(me)) || waiting,
         vacation = state.phase === 'vacation'
-      const close = (v: Vec) => (indoors(me!) !== indoors(v) ? 0 : 1 / (1 + 0.135 * dist(me!, v)))
-      sounds.updatePans(me, camera.matrixWorldInverse)
+      const close = (v: Vec) =>
+        indoors(me!) !== indoors(v) ? 0 : 1 / (1 + 0.135 * soundDistance(me!, v))
+      sounds.updatePans(me, ears)
       timber(state, me, now)
       const horse = state.horse
       if (horse && playing && outside) {
@@ -298,7 +303,7 @@ export function effects(s: T.Scene) {
         pan(runners),
       )
       const job = state.phase === 'working' ? state.mill.running : null
-      const range = dist(me, mill)
+      const range = soundDistance(me, mill)
       const level = job ? (1 - T.MathUtils.smoothstep(range, 4, 26)) / (1 + range * 0.075) : 0
       const pushed = job?.lastBoost ? clamp(1 - (now - job.lastBoost) / 620, 0, 1) : 0
       const rpm = (state.owned.includes('swiftMill') ? 1.14 : 0.935) + pushed * 0.18
@@ -307,7 +312,7 @@ export function effects(s: T.Scene) {
       sounds.ambience('flywheel', level * 0.316, rpm * 1.12, side)
       const fold = state.phase === 'working' && !state.fold?.toy.wrap ? state.fold : null
       const progress = fold ? clamp(1 - (fold.finish - now) / fold.duration, 0, 1) : 0
-      const nearTable = fold ? close(wrap) * (1 - T.MathUtils.smoothstep(dist(me, wrap), 4, 19)) : 0
+      const nearTable = fold ? close(wrap) * (1 - T.MathUtils.smoothstep(soundDistance(me, wrap), 4, 19)) : 0
       const snip = fold?.lastBoost ? clamp(1 - (now - fold.lastBoost) / 480, 0, 1) : 0
       const pitch = (fold?.wrap === 'bag' ? 1.18 : 0.94) + 0.15 * progress + 0.21 * snip
       sounds.ambience(
@@ -320,7 +325,7 @@ export function effects(s: T.Scene) {
         sounds.play('glitter', 0.23 * nearTable, 1.27, pan(wrap))
       const tying = state.phase === 'working' && !state.tying?.toy.bow ? state.tying : null
       if (tying) {
-        const gain = close(bowMat) * (1 - T.MathUtils.smoothstep(dist(me, bowMat), 4, 19))
+        const gain = close(bowMat) * (1 - T.MathUtils.smoothstep(soundDistance(me, bowMat), 4, 19))
         const t = 1 - (tying.finish - now) / tying.duration
         if (t >= 0.14 && changed('tie', tying.toy.id))
           sounds.play('wrap', 0.35 * gain, 1.32, pan(bowMat))
@@ -402,8 +407,8 @@ export function effects(s: T.Scene) {
           // recovery on the same sheet does not count as another entry.
           const foot = 'creak' + p.i
           if (!weakIce(p.x, p.z)) events.delete(foot)
-          else if (p.iceSteps && changed(foot, 1) && now >= nextCreak && dist(me, p) < 25) {
-            const hear = 1 - T.MathUtils.smoothstep(dist(me, p), 10, 25)
+          else if (p.iceSteps && changed(foot, 1) && now >= nextCreak && soundDistance(me, p) < 25) {
+            const hear = 1 - T.MathUtils.smoothstep(soundDistance(me, p), 10, 25)
             sounds.play('ice-creak', 0.35 * vol * hear, 1.04 + p.i * 0.028, pan(p), 0, 0, 1.17)
             nextCreak = now + 750
           }
@@ -440,12 +445,12 @@ export function effects(s: T.Scene) {
         for (const c of state.crows) {
           if (c.mode !== 'dive' || !c.mark || !c.hitAt) continue
           if (c.lockedAt && now < c.hitAt && changed('tuck' + c.id, c.lockedAt)) {
-            const near = 1 - T.MathUtils.smoothstep(dist(me, c.mark), 2, 13)
+            const near = 1 - T.MathUtils.smoothstep(soundDistance(me, c.mark), 2, 13)
             sounds.play('wings', 0.32 * near, 1.36, pan(c.mark))
           }
           const since = now - c.hitAt
           if (since < -24 || since > 135 || !changed('flight' + c.id, c.hitAt)) continue
-          const near = 1 - T.MathUtils.smoothstep(dist(me, c.mark), 2, 13)
+          const near = 1 - T.MathUtils.smoothstep(soundDistance(me, c.mark), 2, 13)
           sounds.play('wings', 0.52 * near, 0.91 + c.id * 0.095, pan(c.mark))
         }
         for (const b of state.barrels)
@@ -457,7 +462,7 @@ export function effects(s: T.Scene) {
           const hole = state.iceHoles[sheet]
           if (!hole?.victim || now - hole.at >= 550 || !changed('ice-break' + sheet, hole.at))
             continue
-          const hear = 1 - T.MathUtils.smoothstep(dist(me, hole), 14, 36)
+          const hear = 1 - T.MathUtils.smoothstep(soundDistance(me, hole), 14, 36)
           if (!hear) continue
           // Skip the sharp crack and play just the splash on re-entry.
           const first = hole.at === hole.openedAt
@@ -475,7 +480,7 @@ export function effects(s: T.Scene) {
             y = elevation(p.x, p.z) + p.y
           const load = carried(state, p.id)
           const grip = load?.grips[p.id]
-          if (load && grip && dist(p, me) < 18) {
+          if (load && grip && soundDistance(me, p) < 18) {
             const strain = load.motion.tension
             if (changed('heave' + p.i, grip.at)) {
               sounds.play('timber-strain', 0.29 * vol, 1.18, pan(p), 0, 0.045, 0.48)
@@ -580,7 +585,7 @@ export function effects(s: T.Scene) {
         }
         const running = state.mill.running
         if (running && changed('whirr', now > running.finish - 580 ? running.id : 0))
-          sounds.play('mill', 0.65 / (1 + 0.052 * dist(me, mill)), 1, pan(mill))
+          sounds.play('mill', 0.65 / (1 + 0.052 * soundDistance(me, mill)), 1, pan(mill))
         if (changed('output', state.made)) {
           burst(mill.x, 0.92, mill.z + 0.29, 43, 1.75)
           // Only a toy that lands in the chute gets a mechanical tap.
@@ -645,7 +650,7 @@ export function effects(s: T.Scene) {
             changed('windup' + i, e.attackAt) &&
             now >= nextWarning &&
             e.attackAt > now &&
-            dist(me, e) < 10.5
+            soundDistance(me, e) < 10.5
           ) {
             if (e.kind === 'minion') sounds.play('strike', 0.26 * close(e), 0.72, pan(e))
             else
@@ -658,7 +663,7 @@ export function effects(s: T.Scene) {
             nextWarning = now + 512
           }
           if (e.kind === 'wolf' || e.kind === 'bear') {
-            const danger = dist(me, e) < 14
+            const danger = soundDistance(me, e) < 14
             if (changed('warn' + e.id, danger ? 1 : 0) && !e.attackAt)
               sounds.play('growl', 0.218, e.kind === 'wolf' ? 1.27 : 0.765, pan(e))
           }
@@ -687,7 +692,7 @@ export function effects(s: T.Scene) {
             break
           case 'wolfHowl': {
             // Keep the lone opening call anchored to the trail as the listener turns.
-            const level = 0.67 / (1 + 0.012 * dist(me, f))
+            const level = 0.67 / (1 + 0.012 * soundDistance(me, f))
             // A first click may also be unlocking audio. Retry until the flash expires.
             if (!sounds.play('howl', level, 0.94, pan(f), 0, 0.93, 3.65)) seen.delete(f.id)
             break
@@ -697,7 +702,7 @@ export function effects(s: T.Scene) {
             // A knockout is also a sweep hit. Give each victim just one
             // voice, including when the last blow ends the siege.
             if (f.kind === 'sweep') {
-              sounds.play('wallop', 1.18 / (1 + 0.078 * dist(me, f)), 0.9 * jitter, side)
+              sounds.play('wallop', 1.18 / (1 + 0.078 * soundDistance(me, f)), 0.9 * jitter, side)
               if (
                 state.flashes.some(
                   (q) => q.kind === 'down' && q.at === f.at && q.victimId === f.victimId,
@@ -721,7 +726,7 @@ export function effects(s: T.Scene) {
           case 'caw': {
             // Each flock has three voices. Calls fade with distance.
             const bird = f.crowId ?? 0
-            const level = (1 - T.MathUtils.smoothstep(dist(me, f), 8, 28)) * vol
+            const level = (1 - T.MathUtils.smoothstep(soundDistance(me, f), 8, 28)) * vol
             const rate = [1.08, 0.92, 0.975][bird % 3] * jitter
             const crow = state.crows.find((c) => c.id === bird)
             if (crow?.mode === 'rise') sounds.play('wings', 0.32 * level, rate, side)
@@ -737,7 +742,7 @@ export function effects(s: T.Scene) {
           case 'crowHit':
             // The wing rush is also audible on a miss. Only contact
             // produces the short thwack and the blood event.
-            if (dist(me, f) < 16) sounds.play('slap', 0.38 * vol, 1.58 * jitter, side)
+            if (soundDistance(me, f) < 16) sounds.play('slap', 0.38 * vol, 1.58 * jitter, side)
             break
           case 'glance':
             sounds.play('slap', 0.19 * vol, 1.44 * jitter, side)
@@ -816,7 +821,7 @@ export function effects(s: T.Scene) {
             sounds.play('wolf-whine', 0.328 * vol, jitter * 0.873, side, 0.093)
             break
           case 'stomp':
-            sounds.play('stomp', 1.06 / (1 + 0.064 * dist(me, f)), 0.91 * jitter, pan(f, 0.62))
+            sounds.play('stomp', 1.06 / (1 + 0.064 * soundDistance(me, f)), 0.91 * jitter, pan(f, 0.62))
             break
           case 'coal':
             sounds.play('boom', 0.52 * vol, 1.32 * jitter, side)
@@ -833,7 +838,7 @@ export function effects(s: T.Scene) {
             break
           }
           case 'cannon': {
-            const level = 1 / (1 + 0.06 * dist(me, f))
+            const level = 1 / (1 + 0.06 * soundDistance(me, f))
             sounds.play('shotgun', level, 0.67, side)
             sounds.play('boom', level * 0.91, 0.72, side, 0.018)
             sounds.play('powder', level * 0.67, 0.79, pan(f, 0.54), 0.063)
@@ -841,19 +846,19 @@ export function effects(s: T.Scene) {
             break
           }
           case 'cannonHit':
-            sounds.play('powder', 1.13 / (1 + 0.038 * dist(me, f)), 0.91, pan(f, 0.66))
+            sounds.play('powder', 1.13 / (1 + 0.038 * soundDistance(me, f)), 0.91, pan(f, 0.66))
             sounds.play('cinder', vol * 0.81, 0.77, side)
             break
           case 'blast':
             if (f.barrelId !== undefined) {
               sounds.play(
                 'powder',
-                1.06 / (1 + 0.064 * dist(me, f)),
+                1.06 / (1 + 0.064 * soundDistance(me, f)),
                 0.96 + 0.055 * Math.random(),
                 pan(f, 0.53),
               )
             } else {
-              sounds.play('powder', 0.96 / (1 + 0.064 * dist(me, f)), 1.19 * jitter, pan(f, 0.6))
+              sounds.play('powder', 0.96 / (1 + 0.064 * soundDistance(me, f)), 1.19 * jitter, pan(f, 0.6))
               sounds.play('strike', 0.37 * vol, 1.56 * jitter, pan(f, 1, -0.32), 0.09, 0, 0.42)
               sounds.play('strike', 0.21 * vol, 1.94 * jitter, pan(f, 1, 0.32), 0.24, 0, 0.34)
             }

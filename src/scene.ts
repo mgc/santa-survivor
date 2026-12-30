@@ -235,6 +235,7 @@ export async function build(
       now: number,
       dt: number,
       camera: ChaseCamera,
+      ears: T.Matrix4,
       guide?: Guide,
       emptyLobby = false,
       paths?: PathHistory,
@@ -264,7 +265,7 @@ export async function build(
         if (s.enemies.some(indoors)) intruders ??= visitor(loft.occupants, m)
         intruders?.(s, now, dt, guests[0])
         flock(s, now, guests[0], false, parent)
-        fx.update(s, guests, now, dt, camera)
+        fx.update(s, guests, now, dt, ears)
         for (const p of guests) {
           const rig = avatars[p.i]
           rig.update(p, now, dt, guests, p.hand, null, live(s) ? fx.floorStep : undefined)
@@ -282,7 +283,7 @@ export async function build(
         people = lobbyPortrait(people, camera.position)
         lobbySlaps.update(people, now)
       }
-      fx.update(s, people, now, dt, camera)
+      fx.update(s, people, now, dt, ears)
       powderFX.update(s, now, camera)
       // Render the loft through its own lens. Leave the chase camera and
       // the valley's snow and shadow buffers untouched until dawn.

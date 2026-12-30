@@ -66,7 +66,7 @@ The sample call “Help! I’m stuck in Wisp Fen!” was made with OpenAI Sound 
 
 ## What carries across the valley
 
-The lobby and the breaks between shifts have a single centred conversation. During play, HRTF and stereo position voices and world sounds from the camera’s point of view. A friend between the camera and your elf sounds ahead of you. HRTF also follows camera tilt and height. Voice range, volume and muffling depend on the path between the elves, so moving the camera alone won’t change who can hear you. Your own Walkie Talkie stays centred. Only a Walkie Talkie call can cross the cabin door.
+The lobby and the breaks between shifts have a single centred conversation. During play, you listen from your elf’s head. The camera controls which way you hear, including when you turn or tilt the view. A friend between the camera and your elf sounds behind you. Zoom, camera shake and obstacles pushing the camera closer leave the listening point in place. Voice range, volume and muffling follow the path between the elves’ heads, including jumps, lifts and horse rides. Your own Walkie Talkie stays centred. Only a Walkie Talkie call can cross the cabin door.
 
 The game measures straight-line distance in metres, including terrain height. On a clear day, voices are full volume through 3 m, about 2.6 dB down at 10 m and 7.4 dB down at 20 m. They fade completely over the last 4 m before the 70 m limit. The [distance curve](../src/client/spatial.ts) is the same in both directions. With your elf at the workbench, the [map landmarks](../src/game/terrain.ts) give these direct levels before filtering, the volume control and spatial audio.
 
