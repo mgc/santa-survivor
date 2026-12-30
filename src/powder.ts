@@ -2,10 +2,12 @@ import * as T from 'three'
 import { barrelRadius, blastRadius } from './game/damage.ts'
 import { type Vec } from './game/geometry.ts'
 import { tune } from './game/rules.ts'
+import { snowCover, snowDepth } from './game/snowpack.ts'
 import { elevation } from './game/terrain.ts'
 import { live, type World } from './game/world.ts'
 import { glow, random } from './models.ts'
 import { plumeLayer } from './plume.ts'
+import { snowHeight } from './snow.ts'
 
 // The scale of the warning ring comes from the same rule as damage.
 // Negative time means a burning fuse. At zero the ring becomes a wave.
@@ -241,15 +243,22 @@ function charge(scene: T.Scene, seed: number, grenade = false, cannon = false) {
     root,
     id: -1,
     at: 0,
-    place(id: number, v: Vec, at: number) {
+    cover: 0,
+    place(id: number, v: Vec, at: number, cover: number) {
       this.at = at
-      if (this.id === id) return
+      // Let a lit barrel follow accumulating snow without rebuilding the
+      // whole warning mesh for a fraction of a centimetre each frame.
+      if (this.id === id && Math.abs(cover - this.cover) < 0.005) return
       this.id = id
-      const height = elevation(v.x, v.z)
+      this.cover = cover
+      const height = elevation(v.x, v.z) + snowDepth(v.x, v.z, cover)
       root.position.set(v.x, height, v.z)
       const points = snow.attributes.position
       for (let i = 0; i < points.count; i++) {
-        points.setY(i, elevation(v.x + points.getX(i), v.z + points.getZ(i)) - height + 0.081)
+        const x = v.x + points.getX(i), z = v.z + points.getZ(i)
+        const base = elevation(x, z)
+        const surface = cover ? Math.max(base, snowHeight(x, z)) + snowDepth(x, z, cover) : base
+        points.setY(i, surface - height + 0.081)
       }
       points.needsUpdate = true
     },
@@ -294,12 +303,13 @@ export function powder(scene: T.Scene) {
     update(s: World, now: number, camera: T.Camera) {
       // The shot is also in the room document. A dropped effects packet
       // must not leave the crew watching a cannonball disappear silently.
+      const cover = snowCover(s, now)
       const shot = s.cannon?.shot
       const hit = shot?.impact
-      if (hit && now >= hit.at && now - hit.at < 4340) impact.place(shot.id, hit, hit.at)
+      if (hit && now >= hit.at && now - hit.at < 4340) impact.place(shot.id, hit, hit.at, cover)
       else if (!hit) {
         const blow = s.flashes.findLast((f) => f.kind === 'cannonHit')
-        if (blow) impact.place(blow.id, blow, blow.at)
+        if (blow) impact.place(blow.id, blow, blow.at, cover)
       }
       if (impact.id >= 0) impact.update(now, camera)
       // A killing throw can win practice in the very same snapshot.
@@ -307,17 +317,17 @@ export function powder(scene: T.Scene) {
         return reset()
       const slot = (id: number) => pool.find((b) => b.id === id) ?? pool.find((b) => b.id === -1)
       for (const b of s.barrels)
-        if (b.explodeAt !== undefined) slot(b.id)?.place(b.id, b, b.explodeAt)
+        if (b.explodeAt !== undefined) slot(b.id)?.place(b.id, b, b.explodeAt, cover)
       for (const f of s.flashes) {
         if (f.kind !== 'blast' || now - f.at >= 700) continue
-        if (f.barrelId !== undefined) slot(f.barrelId)?.place(f.barrelId, f, f.at)
+        if (f.barrelId !== undefined) slot(f.barrelId)?.place(f.barrelId, f, f.at, cover)
         else {
           let burst = grenades.find((b) => b.id === f.id) ?? grenades.find((b) => b.id < 0)
           if (!burst) {
             burst = charge(scene, 8329 + grenades.length, true)
             grenades.push(burst)
           }
-          burst.place(f.id, f, f.at)
+          burst.place(f.id, f, f.at, cover)
         }
       }
       for (const b of grenades) if (b.id >= 0) b.update(now, camera)

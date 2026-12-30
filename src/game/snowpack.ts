@@ -3,7 +3,8 @@ import { iceEdge } from './ice.ts'
 import { tune } from './rules.ts'
 import { bridge, creek, deck, pond, tileTrails, trailDistance } from './terrain.ts'
 import { cabin, nearby, patches, snowPile, tree } from './yard.ts'
-import type { World } from './world.ts'
+import type { Elf } from './player.ts'
+import type { Barrel, Enemy, EnemyKind, World } from './world.ts'
 
 function smooth(a: number, b: number, x: number) {
   const t = clamp((x - a) / (b - a), 0, 1)
@@ -139,6 +140,26 @@ export const support = {
 
 export function elfSupport(shoes: boolean, sled = false, horse = false) {
   return horse ? support.horse : sled ? support.runners : shoes ? support.shoes : support.boots
+}
+
+export function enemySupport(kind: EnemyKind) {
+  return kind === 'bear' || kind === 'santa' ? support.horse : support.paws
+}
+
+// The room and late spectators can reconstruct these heights without the
+// renderer’s local footprint texture. A loose barrel sits on the surface.
+export function actorRise(s: World, p: Elf | Enemy | Barrel, cover = snowCover(s)) {
+  if (!cover) return 0
+  if ('explosive' in p) {
+    const carrier = p.carrier && s.players[p.carrier]
+    if (!carrier) return snowDepth(p.x, p.z, cover)
+    p = carrier
+  }
+  const pad =
+    'kind' in p
+      ? enemySupport(p.kind)
+      : elfSupport(s.owned.includes('shoes'), !!p.sled, !!p.horse)
+  return snowDepth(p.x, p.z, cover * pad)
 }
 
 export function wading(depth: number) {

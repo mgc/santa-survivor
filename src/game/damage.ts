@@ -12,6 +12,7 @@ import { hangingTargets, highIcicles } from './yard.ts'
 import { releaseHand, putBarrel } from './inventory.ts'
 import { clear, resolve } from './movement.ts'
 import { tune } from './rules.ts'
+import { actorRise, snowCover, snowDepth } from './snowpack.ts'
 import { elevation } from './terrain.ts'
 import { logRise } from './timber.ts'
 import type { Weapon } from './items.ts'
@@ -280,7 +281,7 @@ const snowballSpeed = 44
 const snowballGravity = 16
 
 // One arc for drawing, contact checks and trails on every client.
-export function throwPoint(g: Grenade | Snowball, at: number, out: Vec & { y: number }) {
+export function throwPoint(g: Grenade | Snowball, at: number, out: Vec & { y: number }, cover = 0) {
   const snow = 'landAt' in g
   const span = (snow ? g.landAt : g.explodeAt) - g.releaseAt
   const u = clamp((at - g.releaseAt) / span, 0, 1)
@@ -288,7 +289,7 @@ export function throwPoint(g: Grenade | Snowball, at: number, out: Vec & { y: nu
   out.x = g.from.x + (g.x - g.from.x) * u
   if (snow) out.y = g.from.y + t * (g.vy - 0.5 * snowballGravity * t)
   else {
-    const endY = elevation(g.x, g.z) + 0.14
+    const endY = elevation(g.x, g.z) + snowDepth(g.x, g.z, cover) + 0.14
     out.y = g.from.y + (endY - g.from.y) * u + 25 * (span / 1000) ** 2 * u * (1 - u)
   }
   out.z = g.from.z + (g.z - g.from.z) * u
@@ -299,6 +300,7 @@ function snowContact(s: World, g: Snowball, previous: number) {
   if (s.now < g.releaseAt) return
   const end = Math.min(s.now, g.landAt)
   const start = clamp(previous, g.releaseAt, end)
+  const cover = snowCover(s)
   const people = online(s).filter((p) => p.hp && p.id !== g.owner)
   // Sweep a slow tick in short segments so the ball can't skip a body.
   const steps = Math.max(1, Math.ceil(((end - start) * snowballSpeed) / (1000 * snowballRadius)))
@@ -308,9 +310,9 @@ function snowContact(s: World, g: Snowball, previous: number) {
     const at = start + (end - start) * (i / steps)
     if (s.phase === 'working' && at >= s.deadline) return
     throwPoint(g, at, pos)
-    const hit = (v: Vec, radius: number, height: number, base = 0) => {
+    const hit = (v: Elf | Enemy | Barrel, radius: number, height: number, base = 0) => {
       if (dist(pos, v) > radius + snowballRadius) return false
-      const dy = pos.y - elevation(v.x, v.z) - base
+      const dy = pos.y - elevation(v.x, v.z) - actorRise(s, v, cover) - base
       return dy >= -snowballRadius && dy <= height + snowballRadius && clear(pos, v, undefined, s)
     }
     if (!clear(last, pos, undefined, s)) return last
@@ -334,7 +336,7 @@ function snowContact(s: World, g: Snowball, previous: number) {
     }
     if (
       s.barrels.some((b) => hit(b, 0.43, 1.2)) ||
-      pos.y <= elevation(pos.x, pos.z) + snowballRadius ||
+      pos.y <= elevation(pos.x, pos.z) + snowDepth(pos.x, pos.z, cover) + snowballRadius ||
       at >= g.landAt
     )
       return pos
@@ -427,7 +429,8 @@ export function flightEnd(s: World, p: Elf, k: Weapon): Vec & { height?: number 
   if (k === 'snowball') {
     const hit = shotTargets(s, p, k)[0]
     if (hit) {
-      const height = 'y' in hit ? hit.y + 1.04 : 'kind' in hit && hit.kind === 'wolf' ? 0.72 : 1
+      const rise = 'height' in hit ? 0 : actorRise(s, hit)
+      const height = rise + ('y' in hit ? hit.y + 1.04 : 'kind' in hit && hit.kind === 'wolf' ? 0.72 : 1)
       // The near side of a target can be in range even when its centre isn't.
       const reach = Math.min(1, cfg.range / dist(p, hit))
       return { x: p.x + (hit.x - p.x) * reach, z: p.z + (hit.z - p.z) * reach, height }
@@ -467,10 +470,13 @@ function launchSnowball(s: World, p: Elf, toss: Omit<Snowball, 'landAt' | 'vy'>,
     (height !== undefined && !clear(from, toss, undefined, s))
   )
     Object.assign(from, { x: p.x, z: p.z })
-  const ground = elevation(toss.x, toss.z)
+  const terrain = elevation(toss.x, toss.z)
+  const ground = terrain + snowDepth(toss.x, toss.z, snowCover(s))
   const time = Math.max(0.015, dist(from, toss) / snowballSpeed)
   // Meet cover at chest height. Only an open miss aims down at the snow.
-  const aimY = ground + (height ?? (distance < snowballAim.range - 0.01 ? 1.04 : snowballRadius))
+  const aimY = height === undefined
+    ? ground + (distance < snowballAim.range - 0.01 ? 1.04 : snowballRadius)
+    : terrain + height
   const vy = (aimY - from.y) / time + 0.5 * snowballGravity * time
   let duration = time
   if (height !== undefined) {
@@ -566,7 +572,7 @@ export function fire(s: World, p: Elf, k: AttackItem, coordinator = true) {
       owner: p.id,
       from: {
         x: p.x + 0.39 * aim.x - 0.33 * aim.z,
-        y: elevation(p.x, p.z) + p.y + 1.61,
+        y: elevation(p.x, p.z) + actorRise(s, p) + p.y + 1.61,
         z: p.z + 0.39 * aim.z + 0.33 * aim.x,
       },
       releaseAt,
@@ -684,7 +690,7 @@ export function advanceArrows(s: World, times: Map<number, number>) {
         yaw: q.yaw,
         x: point.x - q.x,
         z: point.z - q.z,
-        y: point.y - elevation(q.x, q.z),
+        y: point.y - elevation(q.x, q.z) - actorRise(s, q),
       }
       const hp = q.hp
       const base = q.kind === 'santa' ? weaponStats.shotgun.damage : weaponStats.bow.damage

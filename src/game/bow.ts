@@ -2,6 +2,7 @@ import { crowPosition } from './crow-flight.ts'
 import { bearing, clamp, diff, dist, forward, gap, type Vec } from './geometry.ts'
 import { barrierGap, isBarrier, solid } from './movement.ts'
 import type { Elf } from './player.ts'
+import { actorRise, snowCover, snowDepth } from './snowpack.ts'
 import { elevation } from './terrain.ts'
 import { logRise } from './timber.ts'
 import { saddleDrop } from './horse.ts'
@@ -76,10 +77,14 @@ export function trackCrow(s: World, p: Elf) {
   }
 }
 
+function elfBase(s: World, p: Elf, cover: number) {
+  const log = p.horse || p.sled ? 0 : logRise(s, p)
+  return p.y + Math.max(log, actorRise(s, p, cover)) - (p.horse ? saddleDrop : 0)
+}
+
 function sight(s: World, p: Elf, now: number): { arrow: Arrow; crow?: number } {
   const aim = bowAim(p, now)
-  const y =
-    elevation(p.x, p.z) + p.y + (p.horse ? -saddleDrop : p.sled ? 0 : logRise(s, p)) + bowHeight
+  const y = elevation(p.x, p.z) + elfBase(s, p, snowCover(s, now)) + bowHeight
   function shot(yaw: number, angle: number): Arrow {
     const f = forward(yaw)
     return {
@@ -170,6 +175,7 @@ export function flight(a: Arrow, ms: number) {
 // Check the path from the archer through the grip too, so standing
 // flush with a wall can't put the arrow on the far side of it.
 export function trace(s: World, a: Arrow, start: number, end: number) {
+  const cover = snowCover(s)
   const bodies: {
     q: ShotTarget
     center: Vec
@@ -179,7 +185,8 @@ export function trace(s: World, a: Arrow, start: number, end: number) {
     head: boolean
   }[] = []
   function body(q: ShotTarget, low: number, high: number, radius: number, offset = 0) {
-    const base = elevation(q.x, q.z)
+    const rise = 'kind' in q || 'explosive' in q ? actorRise(s, q, cover) : 0
+    const base = elevation(q.x, q.z) + rise
     const f = forward('yaw' in q ? q.yaw : 0)
     const center = { x: q.x + f.x * offset, z: q.z + f.z * offset }
     bodies.push({ q, center, bottom: base + low, top: base + high, radius, head: offset !== 0 })
@@ -205,7 +212,7 @@ export function trace(s: World, a: Arrow, start: number, end: number) {
   }
   for (const p of Object.values(s.players)) {
     if (!p.hp || !p.connected || p.id === a.owner) continue
-    const base = p.y + (p.horse ? -saddleDrop : p.sled ? 0 : logRise(s, p))
+    const base = elfBase(s, p, cover)
     body(p, base, base + 1.8, 0.38)
   }
   for (const b of s.barrels) {
@@ -224,7 +231,8 @@ export function trace(s: World, a: Arrow, start: number, end: number) {
   function collision(ms: number) {
     const pt = flight(a, ms)
     const h = pt.y - elevation(pt.x, pt.z)
-    if (h <= 0) return true
+    const depth = snowDepth(pt.x, pt.z, cover)
+    if (h <= depth) return true
     for (const b of nearby(pt.x, pt.z)) {
       if (h > b.h || gap(pt, b) > 0) continue
       if (b.site && (s.timber[b.site]?.fall || (s.patches[b.site] === 0 && smallTrees.has(b.site))))
@@ -232,7 +240,7 @@ export function trace(s: World, a: Arrow, start: number, end: number) {
       if (!solid(b, s)) continue
       return true
     }
-    if (h < 1.7 && s.defenses.some((d) => isBarrier(d) && barrierGap(pt, d) <= 0)) return true
+    if (h < 1.7 + depth && s.defenses.some((d) => isBarrier(d) && barrierGap(pt, d) <= 0)) return true
     for (const body of bodies) {
       const { center, bottom, top, radius } = body
       if (

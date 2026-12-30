@@ -7,7 +7,7 @@ import { clamp, diff, dist, type Vec } from './game/geometry.ts'
 import { elevation, onBridge, onDeck } from './game/terrain.ts'
 import { tune } from './game/rules.ts'
 import { snowHeight } from './snow.ts'
-import { snowDepth, support } from './game/snowpack.ts'
+import { enemySupport, snowDepth, support } from './game/snowpack.ts'
 import { attackSpec, lungeReach } from './game/combat.ts'
 import type { guardRanks } from './guard-ranks.ts'
 import { fixedInstances } from './scenery-view.ts'
@@ -415,7 +415,7 @@ export function visitor(
     return { target, circle, timer }
   }
   function rig(kind: EnemyKind, template = false) {
-    const footing = kind === 'bear' || kind === 'santa' ? support.horse : support.paws
+    const footing = enemySupport(kind)
     const root = new T.Group()
     const shade = contact(
       root,

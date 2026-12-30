@@ -13,6 +13,7 @@ import { barrelRadius, bodyRadius, flash, ignite, strike } from './damage.ts'
 import { dist, forward, gap, type Vec } from './geometry.ts'
 import { barrierGap, isBarrier, solid } from './movement.ts'
 import { tune } from './rules.ts'
+import { actorRise, snowCover, snowDepth } from './snowpack.ts'
 import { elevation, limits } from './terrain.ts'
 import { recordFall, type World } from './world.ts'
 import { nearby, smallTrees } from './yard.ts'
@@ -21,8 +22,8 @@ const speed = 56
 export const ballRadius = 0.29
 
 // Launch from the barrel's lip including the slope under the timber.
-export function muzzle(m: Mount) {
-  const bed = bedding(m)
+export function muzzle(m: Mount, cover = 0) {
+  const bed = bedding(m, cover)
   const f = forward(m.yaw)
   const pitch = bed.pitch + borePitch
   const axisHeight = boreHeight * Math.cos(bed.roll)
@@ -39,7 +40,7 @@ export function muzzle(m: Mount) {
   }
 }
 export function fireCannon(s: World, c: Cannon, owner: string) {
-  const shot = (c.shot = { ...muzzle(c.motion), owner, id: ++s.serial, at: s.now })
+  const shot = (c.shot = { ...muzzle(c.motion, snowCover(s)), owner, id: ++s.serial, at: s.now })
   c.readyAt = s.now + reloadMs
   flash(s, 'cannon', shot.from, c.motion, {
     height: shot.from.y - elevation(shot.from.x, shot.from.z),
@@ -58,8 +59,10 @@ export function ballAt(shot: ReturnType<typeof muzzle>, ms: number) {
 
 function collision(s: World, q: Vec & { y: number }, at: number) {
   const height = q.y - elevation(q.x, q.z)
+  const cover = snowCover(s, at)
+  const depth = snowDepth(q.x, q.z, cover)
   if (
-    height <= ballRadius ||
+    height <= ballRadius + depth ||
     q.x <= limits.left ||
     q.x >= limits.right ||
     q.z <= limits.north ||
@@ -73,15 +76,15 @@ function collision(s: World, q: Vec & { y: number }, at: number) {
     return true
   }
   for (const b of s.defenses)
-    if (isBarrier(b) && height <= 1.7 + ballRadius && barrierGap(q, b) <= ballRadius) return true
+    if (isBarrier(b) && height <= 1.7 + depth + ballRadius && barrierGap(q, b) <= ballRadius) return true
   // A close pass through fur or a wing should count even between poses.
   for (const e of s.enemies) {
     if (!e.hp || dist(q, e) > bodyRadius(e.kind) + 0.61) continue
     const top = e.kind === 'santa' ? 4.9 : e.kind === 'wolf' ? 1.32 : e.kind === 'bear' ? 2.06 : 1.7
-    if (q.y - elevation(e.x, e.z) <= top + 0.61) return true
+    if (q.y - elevation(e.x, e.z) - actorRise(s, e, cover) <= top + 0.61) return true
   }
   for (const b of s.barrels)
-    if (dist(q, b) < 0.5 + ballRadius && height < 1.2 + ballRadius + (b.carrier ? 0.6 : 0))
+    if (dist(q, b) < 0.5 + ballRadius && height - actorRise(s, b, cover) < 1.2 + ballRadius + (b.carrier ? 0.6 : 0))
       return true
   for (const c of s.crows) {
     const bird = crowPosition(c, at)

@@ -17,6 +17,7 @@ import type { Models } from './models.ts'
 import type { Elf } from './game/player.ts'
 import type { World } from './game/world.ts'
 import { snowHeight } from './snow.ts'
+import { snowCover, snowDepth } from './game/snowpack.ts'
 import { elevation } from './game/terrain.ts'
 
 const up = new T.Vector3(0, 1, 0)
@@ -189,6 +190,7 @@ export function arrows(scene: T.Scene, shadows?: Models['shadows']) {
     actors: Map<number, ReturnType<typeof arrowMount>>,
     birds: { root: T.Object3D; inverse: T.Quaternion }[],
   ) => {
+    const cover = snowCover(s, now)
     updated.clear()
     for (const mesh of batches) mesh.count = 0
     let count = 0,
@@ -217,8 +219,8 @@ export function arrows(scene: T.Scene, shadows?: Models['shadows']) {
         if (!bird?.root.visible) continue
         position.copy(bird.root.position)
         direction.applyQuaternion(bird.inverse).applyQuaternion(bird.root.quaternion)
-      } else if (hit && at.y - elevation(at.x, at.z) < 0.01) {
-        position.y = snowHeight(at.x, at.z)
+      } else if (hit && at.y - elevation(at.x, at.z) < snowDepth(at.x, at.z, cover) + 0.01) {
+        position.y = snowHeight(at.x, at.z, cover)
         // Let the snow receive a soft contact under the buried point
         // and the lower part of the shaft, even on slopes.
         const shade = Math.min(1, (embedTime - now + hit.at) / 350)
