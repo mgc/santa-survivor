@@ -1,0 +1,7 @@
+run,segment,frames,originalFrames,candidateFrames,candidateBuilds,skippedPct,baseAverageMs,candidateAverageMs,addedTestMs,meanSavedMs
+precise,tow,337,169,168,336,0,0.282,0.243,0.002,0.039
+precise,fen10,413,207,206,0,100,0.255,0.004,0.004,0.251
+precise,fen0,413,207,206,0,100,0.274,0.004,0.004,0.27
+precise,dusk,504,252,252,504,0,0.248,0.221,0.004,0.027
+precise,approach,444,222,222,444,0,0.25,0.234,0.004,0.016
+precise,battle,2618,1309,1309,2618,0,0.229,0.212,0.004,0.017

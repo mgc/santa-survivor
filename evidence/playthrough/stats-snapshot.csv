@@ -1,0 +1,2 @@
+run,portraits,firstReadMs,laterMedianMs,readTotalMs,lastTallyMax,lastTallyOver25,scoreMax,scoreOver25,yardChanges,yardFrames,yardStatsKBs,yardDownKBs,towChanges,towFrames,towStatsKBs,towDownKBs,fen10Changes,fen10Frames,fen10StatsKBs,fen10DownKBs,battleChanges,battleFrames,battleStatsKBs,battleDownKBs,endingChanges,endingFrames,endingStatsKBs,endingDownKBs
+scores1,10,63.9,5.1,134.5,200,2,166.6,2,0,267,0.0,101.7,0,168,0.0,94.8,0,206,0.0,102.9,303,1661,7.26,104.2,0,234,0.0,6.6

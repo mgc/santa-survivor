@@ -1,0 +1,9 @@
+location,window,model,threads,seconds,paths,reflected,audioMsPerS,rendererMsPerS,mainMsPerS,hostFps,otherFpsMax,underruns
+mill,1,HRTF,3,8,90,0,113.5,508.64,189.8,60.07,1.12,0
+mill,2,equalpower,3,8,90,0,80.6,467.49,179.09,59.84,1,0
+mill,3,equalpower,3,8,90,0,80.8,459.93,187.18,59.7,1,0
+mill,4,HRTF,3,8,90,0,94.1,458.66,178.62,59.96,1.12,0
+trees,1,equalpower,3,8,90,58,95.0,509.95,186.42,59.57,1.12,0
+trees,2,HRTF,3,8,90,58,108.7,532.48,190.5,59.71,1,0
+trees,3,HRTF,3,8,90,58,106.7,499.91,180.26,60.07,1,0
+trees,4,equalpower,3,8,90,58,95.4,498.78,184.26,59.86,1.12,0

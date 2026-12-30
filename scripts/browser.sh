@@ -6,6 +6,7 @@ source scripts/graphics.sh
 suite=${1:-yard}
 runner=tests/browser.mjs
 case "$suite" in
+  playthrough) runner=tests/playthrough/run.mjs; shift ;;
   first|full) suite=yard ;;
   perf|siege|panel|regions) suite=performance ;;
   playground) runner=tests/graphics-playground.mjs; shift ;;

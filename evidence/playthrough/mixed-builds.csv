@@ -1,0 +1,5 @@
+peer,newRole,crew,poses,compactPoses,maxDifferenceM,remainingPoses,remainingCompact,statRows
+original,guest,3,180,0,0.0046,,,3
+original,host,3,180,0,0.0059,2,2,3
+compact,guest,3,180,180,0.0047,,,3
+compact,host,3,180,180,0.0048,2,2,3

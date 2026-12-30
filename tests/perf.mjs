@@ -30,54 +30,50 @@ import { isSoftwareRenderer } from '../src/graphics.ts'
 // Keep the original 51-body stress test comparable across builds.
 // Scatter the fallen enemies along the two approaches before sampling.
 const battlefield = 51
-function busyRoom(t) {
-  t.change((s, crew) => {
-    s.weather = 'snow'
-    for (const p of crew)
-      p.hand = { id: ++s.serial, kind: ['shotgun', 'bow', 'sword', 'axe', 'cane', 'saw'][p.i] }
-    const santa = s.enemies.find((q) => q.kind === 'santa')
-    Object.assign(santa, { x: -3, z: 1, readyAt: s.now + 680 })
-    for (const [x, z] of [
-      [-14, 2],
-      [-12, 4],
-      [7, -1],
-      [10, 3],
-      [12, 6],
-      [-12, 9],
-      [4, 1],
-      [-6, -3],
-    ])
-      spawnEnemy(s, 'minion', { x, z }, 300)
-    for (let i = 0; i < battlefield; i++) {
-      const spot = {
-        x: Math.cos(i * 2.4) * (2.3 + 1.72 * Math.sqrt(i)),
-        z: 3.5 + Math.sin(i * 2.4) * Math.sqrt(i),
-      }
-      const q = spawnEnemy(s, i === 0 ? 'bear' : i <= 3 ? 'wolf' : 'minion', spot)
-      q.yaw = bearing(q, { x: 0, z: 7 })
-      strike(s, q, q.hp, { x: 0, z: 7 })
-      s.enemies.pop()
+export function crowdedSiege(s) {
+  s.weather = 'snow'
+  const santa = s.enemies.find((q) => q.kind === 'santa')
+  Object.assign(santa, { x: -3, z: 1, readyAt: s.now + 680 })
+  for (const [x, z] of [
+    [-14, 2],
+    [-12, 4],
+    [7, -1],
+    [10, 3],
+    [12, 6],
+    [-12, 9],
+    [4, 1],
+    [-6, -3],
+  ])
+    spawnEnemy(s, 'minion', { x, z }, 300)
+  for (let i = 0; i < battlefield; i++) {
+    const spot = {
+      x: Math.cos(i * 2.4) * (2.3 + 1.72 * Math.sqrt(i)),
+      z: 3.5 + Math.sin(i * 2.4) * Math.sqrt(i),
     }
-    for (const [kind, x, z, yaw] of [
-      ['barricade', -7.5, 5.1, 0],
-      ['barricade', 5.1, 3.8, -0.58],
-      ['turret', -5.81, 11, 0.28],
-      ['turret', 9, 10, -0.84],
-      ['trap', -10.45, 6, 0],
-      ['trap', 6.24, 4.9, 0],
-    ]) {
-      s.defenses.push({
-        id: ++s.serial,
-        kind,
-        hp: tune.defenseHP[kind],
-        hitAt: 0,
-        fireAt: 0,
-        x,
-        z,
-        yaw,
-      })
-    }
-  })
+    const q = spawnEnemy(s, i === 0 ? 'bear' : i <= 3 ? 'wolf' : 'minion', spot)
+    q.yaw = bearing(q, { x: 0, z: 7 })
+    strike(s, q, q.hp, { x: 0, z: 7 })
+    s.enemies.pop()
+  }
+  for (const [kind, x, z, yaw] of [
+    ['barricade', -7.5, 5.1, 0],
+    ['barricade', 5.1, 3.8, -0.58],
+    ['turret', -5.81, 11, 0.28],
+    ['turret', 9, 10, -0.84],
+    ['trap', -10.45, 6, 0],
+    ['trap', 6.24, 4.9, 0],
+  ]) {
+    s.defenses.push({
+      id: ++s.serial,
+      kind,
+      hp: tune.defenseHP[kind],
+      hitAt: 0,
+      fireAt: 0,
+      x,
+      z,
+      yaw,
+    })
+  }
 }
 // The other four players follow the attack tells during a siege. They
 // can still take damage, go down or lose a hold if knocked out of reach.
@@ -114,7 +110,11 @@ export async function measure(d, report, room) {
     await agree(d.crew, (v) => Object.keys(v.s.players).length === 6)
     if (siege) {
       await eve(d, room)
-      busyRoom(room)
+      room.change((s, crew) => {
+        for (const p of crew)
+          p.hand = { id: ++s.serial, kind: ['shotgun', 'bow', 'sword', 'axe', 'cane', 'saw'][p.i] }
+        crowdedSiege(s)
+      })
       await agree(d.crew, (v) => v.s.enemies.length >= 10)
     }
     const revives = new Set()

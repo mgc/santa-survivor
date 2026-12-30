@@ -338,6 +338,8 @@ Run `pnpm test` for the game rules and Automerge merge tests. Install Chromium w
 * `node tests/pose-relay.ts` checks compact movement messages, fallback when an older tab joins and recovery after it leaves.
 * `node tests/coop.mjs` runs the built workers in Chromium. It covers movement, late joins, coordinator departure, six seats, simultaneous hits, practice reset, shared sled rides and steering handoffs.
 
+See the [ten-player playthrough profile](playthrough-performance.md) for traffic, worker CPU and frame timings in the yard, Wisp Fen, a loaded sled ride and Santa’s siege. Run `pnpm build` and then `pnpm profile:playthrough` for a fresh local campaign.
+
 Run `pnpm profile:worker` to [measure local snapshot and garbage collection costs](worker.md) in Chromium. The profiler builds its own test bundle.
 
 For a longer live check, `pnpm test:open-house` plays five full shifts with a changing crew. It takes about 34 minutes. These multiplayer reports default to `.work/`. The [seeded balance simulations](campaign-balance.md) (`pnpm test:balance`, `pnpm test:balance:12` and `pnpm test:balance:gates`) and asset validation (`pnpm validate`) also run independently of the site.
