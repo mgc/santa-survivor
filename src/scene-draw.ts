@@ -34,6 +34,12 @@ export function compilePass(
   try {
     if (lights) lights.fog = null
     renderer.setRenderTarget(target)
+    // SwiftShader can submit programs but cannot poll their link status
+    // in parallel. Avoid asking Three for an unsupported extension.
+    if (!renderer.extensions.has('KHR_parallel_shader_compile')) {
+      renderer.compile(objects, camera, lights)
+      return Promise.resolve(objects)
+    }
     return renderer.compileAsync(objects, camera, lights)
   } finally {
     if (lights) lights.fog = fog
