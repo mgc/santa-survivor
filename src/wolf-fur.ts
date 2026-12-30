@@ -1,0 +1,357 @@
+import * as T from 'three'
+import { indoors } from './game/interior.ts'
+import type { Model, Models } from './models.ts'
+import { random } from './random.ts'
+
+// Four tufts, each drawn as a handful of small locks with finer guard hairs.
+// Store pigment premultiplied by coverage to keep the mipmaps free of halos.
+function strands() {
+  const width = 96,
+    height = 160,
+    atlas = 4 * width
+  const pixels = new Uint8Array(2 * atlas * height)
+  const rand = random(41271)
+  for (let tile = 0; tile < 4; tile++) {
+    for (let clump = 0; clump < 9; clump++) {
+      const root = 0.17 + (0.66 * (clump + rand())) / 9
+      const tip = 0.5 + 0.66 * (root - 0.5) + 0.11 * (rand() - 0.5)
+      const sweep = 0.085 * (rand() - 0.5)
+      const reach = 0.66 + 0.25 * rand() - 0.47 * Math.abs(root - 0.5)
+      for (let hair = 0; hair < 7; hair++) {
+        const start = root + (rand() - 0.5) * 0.19
+        const end = tip + (rand() - 0.5) * (hair ? 0.095 : 0.36)
+        const arc = sweep + (rand() - 0.5) * 0.048
+        const shade = 0.116 + 0.849 * rand()
+        const length = Math.min(0.99, reach * (hair ? 0.76 + 0.32 * rand() : 1.24))
+        const breadth = hair ? 0.85 + rand() * 1.41 : 1.27
+        for (let y = 0; y < length * height; y++) {
+          const u = y / (length * height)
+          const x = width * (start + (end - start) * u + arc * 4 * u * (1 - u))
+          const radius = breadth * (0.5 - 0.47 * u * u) * Math.min(1, 6 * u)
+          for (let i = Math.floor(x) - 2; i <= x + 2; i++) {
+            const a = Math.min(1, radius + 0.5 - Math.abs(i + 0.5 - x))
+            if (a <= 0 || i < 1 || i >= width - 1) continue
+            const j = 2 * (y * atlas + width * tile + i)
+            pixels[j] = Math.round(255 * a + (1 - a) * pixels[j])
+            pixels[j + 1] = Math.round(255 * a * shade + (1 - a) * pixels[j + 1])
+          }
+        }
+      }
+    }
+  }
+  const map = new T.DataTexture(pixels, atlas, height, T.RGFormat)
+  map.minFilter = T.LinearMipmapLinearFilter
+  map.magFilter = T.LinearFilter
+  map.generateMipmaps = true
+  map.anisotropy = 2
+  map.needsUpdate = true
+  return map
+}
+
+// Combing follows the original tuft shapes in art/beasts.py. Coordinates
+// are in the owning joint's frame, +Z from the bridge of the nose to the tail.
+function comb(name: string, p: T.Vector3, n: T.Vector3, color: T.Vector3, flow: T.Vector3) {
+  const { x, y, z } = p
+  const side = Math.sign(x)
+  const ax = Math.abs(x)
+  if (name === 'WolfTorso') {
+    // Discard inward-facing surfaces of the overlapping shoulder locks.
+    if (
+      x * n.x + (y - 0.11) * n.y < -0.035 ||
+      (ax < 0.206 && y > -0.07 && y < 0.28 && z < -0.13)
+    )
+      return 0
+    if (z < -0.52 && y < 0.16 && color.z > 0.24) {
+      flow.set(0.29 * side, -1, 0.31)
+      return 0.143
+    }
+    flow.set(0.19 * side, 0.96 * (y - 0.33), 1)
+    return z < -0.24 || y > 0.31 ? 0.174 : 0.148
+  }
+  if (name === 'WolfBrush') {
+    if ((x - 0.065 * z) * n.x + (y + 0.35 * z) * n.y < -0.015) return 0
+    flow.set(0.18 + 0.36 * side, -0.65 + 0.38 * z, 1)
+    return 0.172
+  }
+  // Leave nose leather, sockets, lips, teeth, tongue and claws clean.
+  if (color.z < (name === 'WolfEar' ? 0.012 : 0.041) || color.x > color.z) return 0
+  if (name === 'WolfMask') {
+    if (z < -0.595 || (z < -0.25 && y < -0.096)) return 0
+    if (x * n.x + (y - 0.045) * n.y < -0.029) return 0
+    if (ax > 0.19 && z > -0.26) {
+      flow.set(0.86 * side, 2.12 * y - 0.26, 0.87)
+      return 0.133
+    }
+    if (y < 0.126 && z < -0.27) {
+      if (color.z < 0.156 && y < -0.03) return 0
+      if (ax > 0.087 && y > 0.005 && z > -0.36) return 0
+      flow.set(x * 3, 0.33, 1)
+      return 0.054
+    }
+    flow.set(3.25 * x, 0.5, 1)
+    return 0.075
+  }
+  if (name === 'WolfEar') {
+    flow.set(0.32, 1, 0.45)
+    return 0.061
+  }
+  if (name === 'WolfJaw') {
+    if (y > -0.102 || n.y > 0.01 || z < -0.432) return 0
+    flow.set(0.16 * side, -0.56, 1)
+    return 0.044
+  }
+  if (name === 'WolfPaw') {
+    if (y < 0.002) return 0
+    flow.set(0.3 * side, -0.35, -1)
+    return 0.054
+  }
+  flow.set(0.09 * side, -1, 0.21 + z)
+  return name === 'WolfThigh' ? 0.096 : 0.054
+}
+
+// Sample the indexed coat once on load. Each card occupies four short GPU
+// attributes, shared by the entire pack for the lifetime of these meshes.
+function groom(parts: Model[]) {
+  const rand = random(19171)
+  const roots: number[] = [],
+    directions: number[] = [],
+    normals: number[] = [],
+    colors: number[] = []
+  const face = new T.Triangle(),
+    shade = new T.Triangle(),
+    pigment = new T.Triangle()
+  function sample(triangle: T.Triangle, out: T.Vector3, u: number, v: number) {
+    return out
+      .copy(triangle.a)
+      .multiplyScalar(1 - u)
+      .addScaledVector(triangle.b, u - v)
+      .addScaledVector(triangle.c, v)
+  }
+  const p = new T.Vector3(),
+    n = new T.Vector3(),
+    c = new T.Vector3()
+  const flow = new T.Vector3(),
+    work = new T.Vector3()
+  for (const [joint, { name, geometry }] of parts.entries()) {
+    const { position, normal, color } = geometry.attributes
+    const faces = geometry.index!
+    const density =
+      name === 'WolfTorso' || name === 'WolfBrush'
+        ? 402
+        : name === 'WolfMask' || name === 'WolfEar'
+          ? 1710
+          : 586
+    for (let i = 0; i < faces.count; i += 3) {
+      const a = faces.getX(i),
+        b = faces.getX(i + 1),
+        d = faces.getX(i + 2)
+      face.setFromAttributeAndIndices(position, a, b, d)
+      const count = Math.floor(density * face.getArea() + rand())
+      if (!count) continue
+      shade.setFromAttributeAndIndices(normal, a, b, d)
+      pigment.setFromAttributeAndIndices(color, a, b, d)
+      for (let k = 0; k < count; k++) {
+        const u = Math.sqrt(rand()),
+          v = u * rand()
+        sample(face, p, u, v)
+        sample(shade, n, u, v).normalize()
+        sample(pigment, c, u, v)
+        const length = comb(name, p, n, c, flow) * (0.72 + 0.52 * rand())
+        if (length <= 0) continue
+        flow.addScaledVector(work.set(rand() - 0.5, rand() - 0.5, rand() - 0.5), 0.36)
+        flow.addScaledVector(n, -Math.min(0, flow.dot(n)))
+        if (flow.lengthSq() < 0.001) continue
+        flow.normalize()
+        c.multiplyScalar(255 * (0.86 + 0.28 * rand()))
+        roots.push(p.x, p.y, p.z, joint)
+        directions.push(flow.x * 32767, flow.y * 32767, flow.z * 32767, length * 32767 * 4)
+        normals.push(127 * n.x, 127 * n.y, 127 * n.z, 0)
+        colors.push(Math.min(255, c.x), Math.min(255, c.y), Math.min(255, c.z), 255 * rand())
+      }
+    }
+  }
+  // Stable subsets at lower detail. A prefix must still cover all joints.
+  const size = roots.length / 4
+  const order = new Uint32Array(size)
+  for (let i = 0; i < size; i++) {
+    const j = Math.floor(rand() * (i + 1))
+    order[i] = order[j]
+    order[j] = 4 * i
+  }
+  function pack(src: number[], dst: T.TypedArray, normalized = true) {
+    for (let i = 0; i < size; i++) {
+      const j = order[i]
+      dst[4 * i] = src[j]
+      dst[4 * i + 1] = src[j + 1]
+      dst[4 * i + 2] = src[j + 2]
+      dst[4 * i + 3] = src[j + 3]
+    }
+    return new T.InstancedBufferAttribute(dst, 4, normalized)
+  }
+  return {
+    texture: strands(),
+    position: new T.Float32BufferAttribute(
+      [-0.5, 0, 0, 0.5, 0, 0, -0.5, 0.5, 0, 0.5, 0.5, 0, -0.5, 1, 0, 0.5, 1, 0],
+      3,
+    ),
+    index: new T.Uint16BufferAttribute([0, 1, 2, 2, 1, 3, 2, 3, 4, 4, 3, 5], 1),
+    root: pack(roots, new Float32Array(roots.length), false),
+    tuft: pack(directions, new Int16Array(directions.length)),
+    coatNormal: pack(normals, new Int8Array(normals.length)),
+    color: pack(colors, new Uint8Array(colors.length)),
+  }
+}
+
+const cache = new WeakMap<Models, ReturnType<typeof groom>>()
+const fields = /* glsl */ `
+  centroid varying vec2 lockUV;
+  flat varying vec3 fiber;
+  flat varying float coverage;
+  flat varying float maskHair;
+`
+
+export function wolfFur(m: Models, parent: T.Group, parts: Model[]) {
+  const data = cache.get(m) ?? groom(parts)
+  cache.set(m, data)
+  const g = new T.InstancedBufferGeometry()
+  g.setIndex(data.index)
+  g.setAttribute('position', data.position)
+  g.setAttribute('root', data.root)
+  g.setAttribute('tuft', data.tuft)
+  g.setAttribute('normal', data.coatNormal)
+  g.setAttribute('color', data.color)
+  const dense = data.root.count
+  g.instanceCount = dense
+  const joints = parts.map((p) => p.matrixWorld)
+  const pose = new T.Vector4()
+  const mat = m.smooth.clone()
+  mat.alphaToCoverage = true
+  mat.customProgramCacheKey = () => 'wolf-fur'
+  mat.onBeforeCompile = (s, r) => {
+    m.smooth.onBeforeCompile(s, r)
+    s.uniforms.coat = { value: data.texture }
+    s.uniforms.breeze = m.breeze
+    s.uniforms.joint = { value: joints }
+    s.uniforms.pose = { value: pose }
+    const msaa = r.getContext().getContextAttributes()?.antialias
+    s.vertexShader =
+      fields +
+      /* glsl */ `
+      attribute vec4 root, tuft;
+      uniform mat4 joint[${parts.length}];
+      uniform vec4 pose;
+      uniform vec2 breeze;
+    ` +
+      s.vertexShader
+        .replace(
+          '#include <beginnormal_vertex>',
+          /* glsl */ `
+        mat4 bindPose = joint[int(root.w)];
+        vec3 objectNormal = normalize(mat3(bindPose)*normal);
+      `,
+        )
+        .replace(
+          '#include <begin_vertex>',
+          /* glsl */ `
+        float t = position.y;
+        float roll = 2.*color.a-1.;
+        vColor.a = 1.;
+        float len = .25*tuft.w;
+        vec3 stem = (bindPose*vec4(root.xyz,1.)).xyz;
+        vec3 comb = mat3(bindPose)*tuft.xyz;
+        vec3 side = cross(objectNormal,comb);
+        vec3 spread = normalize(side+.23*roll*objectNormal);
+        float mane = root.w==0. ? smoothstep(.03,.51,root.y) : 0.;
+        float lift = .33 + .11*roll + mane*.28*pose.x - .33*dot(comb,objectNormal);
+        float wave = sin(7.*breeze.x+3.4*stem.x+4.1*stem.z);
+        vec3 wind = vec3(1.,.08,.16)*breeze.y*(2.25+wave);
+        wind.y += pose.y*.093;
+        vec3 transformed = stem + len * (
+           spread * ((.71+.15*t)*position.x) + comb * t +
+           objectNormal * (t*(lift+.18*(1.-t))-.026) +
+           t*t*wind*tuft.w);
+        fiber = normalize(mat3(viewMatrix)*(comb+lift*objectNormal));
+        lockUV = vec2((float(gl_InstanceID%4)+position.x+.5)*.25,t);
+        maskHair = root.w==2. ? 1. : 0.;
+        coverage = clamp((pose.z-float(gl_InstanceID))*pose.w,0.,1.);
+      `,
+        )
+        .replace(
+          '#include <fog_vertex>',
+          /* glsl */ `
+        #include <fog_vertex>
+        // The roots facing away are buried. Keep a generous allowance
+        // for the wispy edge and the moving crest.
+        if (dot(cameraPosition-stem,objectNormal) < -.65*length(cameraPosition-stem))
+          gl_Position = vec4(2., 2., 2., 1.);
+      `,
+        )
+    s.fragmentShader =
+      fields +
+      'uniform sampler2D coat;\n' +
+      s.fragmentShader
+        .replace(
+          '#include <color_fragment>',
+          /* glsl */ `
+        #include <color_fragment>
+        vec2 sampleHair=texture2D(coat,lockUV.xy).rg;
+        float hair=sampleHair.r*coverage*smoothstep(.008,.26,lockUV.y);
+        if(hair<${msaa ? '.08' : '.41'})discard;
+        diffuseColor.a*=hair;
+        float tone=sampleHair.g/max(.02,sampleHair.r);
+        diffuseColor.rgb*=(.26+1.37*tone)*(.76+.68*lockUV.y);
+      `,
+        )
+        .replace(
+          '#include <normal_fragment_begin>',
+          /* glsl */ `
+        // Use the skin normal on both sides of a lock.
+        vec3 normal = normalize(vNormal);
+      `,
+        )
+        .replace(
+          '#include <opaque_fragment>',
+          /* glsl */ `
+        vec3 sky = mix(vec3(.49,.65,1.),vec3(1.,.79,.61),daylight);
+        float side = 1.-abs(dot(normal,dir));
+        float along = dot(fiber,normalize(dir+axis));
+        float lobe = pow(saturate(1.-along*along),9.);
+        outgoingLight += maskHair * (.14+.11*daylight+.13*side*side)*diffuseColor.rgb;
+        outgoingLight+=sqrt(diffuseColor.rgb)*sky*(.13*lobe+.19*side*side)*(.41+lockUV.y);
+        #include <opaque_fragment>
+      `,
+        )
+  }
+  const mesh = new T.Mesh(g, mat)
+  mesh.name = 'WolfFur'
+  mesh.receiveShadow = true
+  // Joint matrices already include the root. Give each wolf its own
+  // conservative bound and instance count, even though the buffers are shared.
+  mesh.matrixWorldAutoUpdate = false
+  const bounds = (g.boundingSphere = new T.Sphere(new T.Vector3(), 2.47))
+  mesh.intersectsFrustum = (f) => {
+    if (m.low) return false
+    bounds.center.setFromMatrixPosition(parent.matrixWorld)
+    bounds.center.y += 0.8
+    const dx = bounds.center.x - m.sceneryEye.x,
+      dz = bounds.center.z - m.sceneryEye.y
+    return (
+      (indoors(parent.position) || dx * dx + dz * dz < 15 * 15) && f.intersectsSphere(bounds)
+    )
+  }
+  mesh.onBeforeRender = (_, __, camera) => {
+    const d = bounds.center.distanceTo(camera.position)
+    // A moving band at the end of the list fades each tuft completely
+    // before dropping it from the draw. Thin the pack first, then the outline.
+    const near = 1 - T.MathUtils.smoothstep(d, 3, 9)
+    const fade = 1 - T.MathUtils.smoothstep(d, 10, 15)
+    pose.z = dense * (0.47 + 0.7 * near) * fade
+    pose.w = fade / (0.17 * dense)
+    g.instanceCount = Math.min(dense, Math.ceil(pose.z))
+  }
+  parent.add(mesh)
+  return (crouch: number, beat: number) => {
+    pose.x = crouch
+    pose.y = beat
+  }
+}

@@ -12,6 +12,7 @@ import type { guardRanks } from './guard-ranks.ts'
 import { fixedInstances } from './scenery-view.ts'
 import { contact, glow, Models, mix } from './models.ts'
 import { krampus } from './krampus.ts'
+import { wolfFur } from './wolf-fur.ts'
 export { coalRelease } from './krampus.ts'
 
 const smooth = T.MathUtils.smoothstep
@@ -182,6 +183,14 @@ function wolf(m: Models, parent: T.Group) {
       return { hip, shin, paw, end, side }
     }),
   )
+  const fur = wolfFur(m, parent, [
+    torso,
+    tail,
+    mask,
+    jaw,
+    ...ears.map((e) => e.ear),
+    ...legs.flatMap((l) => [l.hip, l.shin, l.paw]),
+  ])
   return (
     t: number,
     phase: number,
@@ -208,6 +217,7 @@ function wolf(m: Models, parent: T.Group) {
     const beat = Math.cos(phase * 2 - 0.61 * Math.PI) * run
     const pitch = Math.cos(phase - 0.31 * Math.PI) * run
     const crouch = smooth(wind, 0.036, 0.735) * (1 - lunge)
+    fur(crouch, beat)
     const shift = 0.149 * crouch - 0.226 * lunge + 0.109 * stagger
     const lift =
       0.781 +
@@ -614,6 +624,12 @@ export function visitor(
     const ready = rig('santa')
     ready.root.visible = false
     spare.santa.push(ready)
+  }
+  // Bind the original coat before Low can swap in simplified faces.
+  if (scene instanceof T.Scene && m.meshes.has('WolfTorso')) {
+    const ready = rig('wolf')
+    ready.root.visible = false
+    spare.wolf.push(ready)
   }
   function show(e: Enemy | Corpse) {
     let current = assigned.get(e.id)
