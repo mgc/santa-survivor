@@ -17,6 +17,7 @@ import { elevation } from './game/terrain.ts'
 import { smallTrees, stands, type Patch, type Stand } from './game/yard.ts'
 import { Models, sunLayer } from './models.ts'
 import { branchDepth, needleBounds, timberDetail, treeMaterial } from './scenery-lod.ts'
+import { cutWood } from './tree-surface.ts'
 
 // Retain the packed, painted vertices. Only the index list changes. Upper
 // boughs and the simplified shadow come directly from the standing pine.
@@ -119,6 +120,7 @@ function sawCut(m: Models, mesh: T.Mesh, radius: number) {
 export function timberModels(scene: T.Scene, m: Models) {
   const pine = treeMaterial(m.canopy(m.painted), undefined, undefined, m)
   const depth = branchDepth(m)
+  const bark = cutWood(m)
   function models(redwood: boolean) {
     const model = (name: string, crown = false) =>
       redwood ? redwoodModel(m.geometry(name), crown) : m.geometry(name)
@@ -163,13 +165,15 @@ export function timberModels(scene: T.Scene, m: Models) {
       spent.scale.set(1.24 * wide, 1.14, 1.24 * wide)
     }
     const ground = elevation(p.x, p.z)
-    const notch = m.make('TimberNotch', scene, p.x, ground, p.z)
+    const notch = m.make('TimberNotch', scene, p.x, ground, p.z, 1, bark)
     const fibres = m.make('TimberBreak', scene, p.x, ground + cutHeight, p.z)
     fibres.scale.set(wide, 1, wide)
     const pivot = new T.Group()
     pivot.scale.set(wide, tall, wide)
     scene.add(pivot)
     const trunk = m.make('TimberBole', pivot)
+    trunk.material = bark
+    spent.material = bark
     const cap = m.make('TimberCap', pivot)
     const branches = new T.Group()
     branches.position.y = 5.9
@@ -276,6 +280,7 @@ export function stemLayout(id: string) {
 export function forestModels(m: Models) {
   const canopy = m.canopy(m.painted)
   const depth = branchDepth(m)
+  const wood = cutWood(m)
   const smooth = T.MathUtils.smoothstep
   const bole = m.geometry('TimberBole')
   const base = section(m.geometry('TimberNotch'), -Infinity, cutHeight + 0.952)
@@ -357,7 +362,7 @@ export function forestModels(m: Models) {
       crown.add(caster)
     }
     const mesh = (geometry: T.BufferGeometry, parent: T.Object3D, name: string) => {
-      const part = new T.Mesh(geometry, m.painted)
+      const part = new T.Mesh(geometry, birch ? m.painted : wood)
       part.name = name
       part.castShadow = part.receiveShadow = true
       parent.add(part)

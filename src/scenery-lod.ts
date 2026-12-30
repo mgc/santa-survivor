@@ -1,6 +1,7 @@
 import * as T from 'three'
 import type { Models } from './models.ts'
 import { bendTree, windPadding } from './tree-wind.ts'
+import { treeSurface } from './tree-surface.ts'
 
 // R stores coverage, G and B carry lighting and the type of surface,
 // premultiplied by coverage to keep the background out of the mipmaps.
@@ -135,7 +136,7 @@ export function treeMaterial(
   base: T.MeshLambertMaterial,
   enter?: Band,
   exit?: Band,
-  foliage?: Pick<Models, 'needles' | 'breeze' | 'relief'>,
+  foliage?: Pick<Models, 'needles' | 'breeze' | 'relief' | 'bark' | 'powder'>,
   tied = false,
 ) {
   // Both near batches use the same vertex buffer. Fade fine shading and
@@ -221,6 +222,8 @@ export function treeMaterial(
       }
       s.uniforms.needles = { value: foliage.needles }
       s.uniforms.treeGrain = { value: foliage.relief }
+      s.uniforms.treeBark = { value: foliage.bark }
+      s.uniforms.freshPowder = foliage.powder
       bendTree(s, foliage.breeze, tied)
       // An MSAA edge may cover only one sample. Keep the needle UV
       // inside the triangle when the pixel center lies beyond the tip.
@@ -230,6 +233,7 @@ export function treeMaterial(
       s.fragmentShader =
         '#define EVERGREEN\n' +
         shootPaint +
+        treeSurface +
         'uniform sampler2D needles,treeGrain; centroid varying vec2 sprig;\n' +
         s.fragmentShader
           .replace(
@@ -240,28 +244,33 @@ export function treeMaterial(
             '#include <color_fragment>',
             `
           #include <color_fragment>
-          float ridge=0.;
+          vec3 slope=vec3(0.);
+          float frost=0.;
+          bool bark=sprig.x==0. && barkPaint(vColor.rgb);
           if(sprig.x>0.){
             vec3 cluster=texture2D(needles,sprig).rgb;
             ${msaa ? 'if(cluster.r<.16)discard;' : 'if(cluster.r < .323) discard;'}
             diffuseColor.a *= smoothstep(.048,.618,cluster.r);
             diffuseColor.rgb = shootPaint(diffuseColor.rgb,cluster);
-            ridge=treeDetail*clamp(2.7*(cluster.g-.56*cluster.r),-.42,.59);
-          } else if(vColor.r>vColor.g*1.22&&vColor.r<vColor.g*5.3&&vColor.r-vColor.b>.022){
-            // Project the timber grain around the trunk and over the roots.
-            // Two axes keep the knots continuous without a polar seam.
-            vec3 wood=brush*vec3(.467,.117,.467);
-            vec3 east=texture2D(treeGrain,wood.xy).rgb-.5;
-            vec3 north=texture2D(treeGrain,wood.zy+.431).rgb-.5;
-            float around=abs(brush.x)/(.04+abs(brush.x)+abs(brush.z));
-            vec3 bark=mix(east,north,around);
-            ridge=(.729+.271*treeDetail)*clamp(1.37*bark.b+.382*bark.r,-.4,.44);
-            diffuseColor.rgb*=1.+ridge*1.18;
+            slope.x=treeDetail*clamp(2.7*(cluster.g-.56*cluster.r),-.42,.59);
+            frost=treeDetail*smoothstep(.69,.94,cluster.b/max(.06,cluster.r));
+          } else if(treeDetail>0.&&bark) {
+            vec3 pigment=diffuseColor.rgb;
+            slope=barkPlates(brush,distanceMask.z,treeDetail,pigment);
+            diffuseColor.rgb=mix(diffuseColor.rgb,pigment,treeDetail);
           } else if(treeDetail>0.&&vColor.b>.094) {
-            vec2 slope=texture2D(treeGrain,(brush.xz+brush.y*vec2(.23,.48))*1.17).rg-.5;
-            vec2 dust=texture2D(paint,vec2(brush.x-.53*brush.z,brush.y-.37*brush.z)*1.41).rg-.5;
-            ridge=treeDetail*(slope.x*.49+slope.y*.38+dust.y);
-            diffuseColor.rgb*=1.+treeDetail*dot(dust,vec2(.261,.198));
+            // Scoured snow along the upper shoulder. The second plane
+            // keeps the hanging underside of a clump from stretching.
+            vec2 lip=brush.xz+brush.y*vec2(.23,.48);
+            vec2 crust=vec2(brush.x-.53*brush.z,brush.y-.37*brush.z);
+            vec2 drape=texture2D(treeGrain,lip*.93).rg-.5;
+            vec2 grain=texture2D(treeGrain,crust*2.73).rg-.5;
+            vec2 dust=texture2D(paint,crust*1.49).rg-.5;
+            vec2 fleck=texture2D(paint,vec2(brush.z-.31*brush.y,brush.x+.44*brush.y)*2.71).rg-.5;
+            slope=treeDetail*(vec3(drape.x,dot(drape,vec2(.23,.48)),drape.y)*.64+
+              vec3(grain,-dot(grain,vec2(.53,.37)))*.45);
+            diffuseColor.rgb*=1.+treeDetail*(dot(dust+fleck,vec2(.23,.17))+.18*drape.y);
+            frost=treeDetail*smoothstep(.142,.44,dust.y+fleck.g);
           }
         `,
           )
@@ -269,9 +278,21 @@ export function treeMaterial(
             '#include <normal_fragment_maps>',
             `
           #include <normal_fragment_maps>
-          if(sprig.x>0.) normal*=faceDirection;
-          vec3 tangent=cross(viewMatrix[1].xyz,normal);
-          normal=normalize(normal+ridge*.29*tangent);
+          if(sprig.x>0.) {
+            normal*=faceDirection;
+            normal=normalize(normal+slope.x*.36*cross(viewMatrix[1].xyz,normal));
+            if(freshPowder*treeDetail>0.) {
+              // Never fill the gaps in a needle spray. Frost binds to
+              // the individual upward-facing blades and exposed ends.
+              float exposure=.71*dot(normal,viewMatrix[1].xyz)+.32*sprig.y+.59*slope.x;
+              float load=freshPowder*treeDetail*smoothstep(.46,1.14,exposure);
+              diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.45,.56,.73),.74*load);
+              frost=max(frost,load);
+            }
+          } else if(treeDetail>0.) {
+            normal=treeNormal(normal,brush,-vViewPosition,slope);
+            if(bark) diffuseColor.rgb=dustBark(diffuseColor.rgb,normal,treeDetail);
+          }
         `,
           )
           .replace(
@@ -280,6 +301,11 @@ export function treeMaterial(
           // Transmitted light catches the tips of the thinnest green
           // shoots. The opaque snow layer above them stays cool.
           #if NUM_DIR_LIGHTS > 0
+            if(frost>0.){
+              vec3 halfRay=normalize(geometryViewDir+directionalLights[0].direction);
+              float glimmer=pow(max(0.,dot(normal,halfRay)),12.);
+              outgoingLight+=daylight*frost*(.045+.45*glimmer)*vec3(.82,.93,1.);
+            }
             if(sprig.x>0.){
               float side=max(0.,-dot(geometryViewDir,directionalLights[0].direction));
               float rim=side*side;
