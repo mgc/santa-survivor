@@ -156,6 +156,8 @@ try {
     assert(!heard.includes('clack'), 'early handoff bypasses the chute')
   await key(winner, 'e')
   await both((a) => a.s.fold?.toy.id === job.id, 'fold started')
+  // Let both 61 ms gain envelopes settle before comparing the two listeners.
+  await sleep(310)
   await Promise.all([
     measure(winner, 'near', hear),
     measure(other, 'west', (v) => hear(v) && v.pan > 0.35),
