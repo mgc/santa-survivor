@@ -130,14 +130,16 @@ export function snowGrid(scene: T.Scene, surface: T.Material, icy: T.Material) {
   const projection = new T.Matrix4()
   let details: ReturnType<typeof detailGrid> | undefined
   function update(camera: T.Camera, cover = 0, focus: Vec = camera.position) {
-    if (!simple && cover > 0.08) details ??= detailGrid(dense, stride)
-    details?.begin()
+    const close = !simple && cover > 0.08
+    if (close) details ??= detailGrid(scene, rows, high, dense, side)
+    details?.update(focus, close)
     frustum.setFromProjectionMatrix(
       projection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse),
     )
     for (const { tiles } of rows) {
       let run: T.Mesh | undefined
-      for (const { mesh, base, x, z, column, bounds } of tiles) {
+      for (const tile of tiles) {
+        const { mesh, base, x, z, column, bounds } = tile
         mesh.visible = false
         mesh.geometry = base
         const distance = (x - camera.position.x) ** 2 + (z - camera.position.z) ** 2
@@ -145,14 +147,10 @@ export function snowGrid(scene: T.Scene, surface: T.Material, icy: T.Material) {
           run = undefined
           continue
         }
-        if (
-          details &&
-          !simple &&
-          cover > 0.08 &&
-          Math.abs(x - focus.x) < 16 &&
-          Math.abs(z - focus.z) < 16
-        ) {
-          mesh.geometry = details.select(base, column)
+        const hole = details?.mask(tile)
+        if (hole) {
+          base.setIndex(hole.index)
+          base.setDrawRange(0, hole.length)
           mesh.visible = true
           run = undefined
           continue
@@ -169,7 +167,6 @@ export function snowGrid(scene: T.Scene, surface: T.Material, icy: T.Material) {
         }
       }
     }
-    details?.finish()
   }
   return { rows, finish, update, setLow }
 }

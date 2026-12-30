@@ -1,30 +1,60 @@
 import * as T from 'three'
+import type { Vec } from './game/geometry.ts'
 
-// Split close triangles three ways along each axis. Keep the original
-// 21 cm spacing on the very outside ring, so a patch can meet either
-// neighbouring LOD without a skirt or a crack. 253² fits a 16-bit index.
-export function detailGrid(steps: number, stride: number) {
+type Tile = { base: T.BufferGeometry; mesh: T.Mesh; bounds: T.Box3 }
+
+// The full snow surface uses 18 m tiles. Only subdivide the 3 × 3 blocks
+// around the player. Each 4.5 m block has 21 regular or 63 fine intervals.
+// A shift by one block reuses six of the nine meshes and their GPU buffers.
+const divisions = 4
+export function detailGrid(
+  scene: T.Scene,
+  rows: { tiles: Tile[] }[],
+  high: T.BufferAttribute,
+  dense: number,
+  side: number,
+) {
+  const stride = dense * rows.length + 1
+  const steps = dense / divisions
+  const width = side / divisions
   const n = steps * 3
   const span = n + 1
-  const triangles: number[] = []
-  const index = (x: number, z: number) => {
-    if (!x || x === n) z = 3 * Math.round(z / 3)
-    else if (!z || z === n) x = 3 * Math.round(x / 3)
-    return x + z * span
-  }
-  for (let z = 0; z < n; z++)
-    for (let x = 0; x < n; x++) {
-      const a = index(x, z),
-        b = index(x + 1, z)
-      const c = index(x, z + 1),
-        d = index(x + 1, z + 1)
-      if (a !== b && a !== c && b !== c) triangles.push(a, c, b)
-      if (d !== b && d !== c && b !== c) triangles.push(c, d, b)
-    }
-  const topology = new T.Uint16BufferAttribute(triangles, 1)
-  // Bake the barycentric weights once. On entering a new tile the
-  // static surface is interpolated from the original shared strip.
   const count = span * span
+
+  // On the outer boundary collapse two out of three edge vertices onto
+  // their neighbours. Interior joins keep the full 7 cm spacing, including
+  // at the original tile edges, so cuts cross seams without a ridge.
+  const topology = Array.from({ length: 9 }, (_, i) => {
+    const triangles = new Uint16Array(n * n * 6)
+    const edge = [0, -1, n]
+    const endX = edge[i % 3]
+    const endZ = edge[Math.floor(i / 3)]
+    const index = (x: number, z: number) => {
+      if (x === endX) z = 3 * Math.round(z / 3)
+      else if (z === endZ) x = 3 * Math.round(x / 3)
+      return x + z * span
+    }
+    let used = 0
+    function face(a: number, b: number, c: number) {
+      if (a === b || a === c || b === c) return
+      triangles[used++] = a
+      triangles[used++] = b
+      triangles[used++] = c
+    }
+    for (let z = 0; z < n; z++)
+      for (let x = 0; x < n; x++) {
+        const a = index(x, z),
+          b = index(x + 1, z)
+        const c = index(x, z + 1),
+          d = index(x + 1, z + 1)
+        face(a, c, b)
+        face(c, d, b)
+      }
+    return new T.BufferAttribute(triangles.subarray(0, used), 1)
+  })
+
+  // Bake the barycentric weights once, then interpolate only newly
+  // exposed blocks from the same attributes as the ordinary terrain.
   const corner = new Uint16Array(count),
     step = new Int8Array(count)
   const xWeight = new Float32Array(count),
@@ -43,23 +73,38 @@ export function detailGrid(steps: number, stride: number) {
     zWeight[k] = flip ? 1 - v : v
   }
 
-  function patch() {
+  const names = ['position', 'normal', 'color', 'margin']
+  const blocks = Array.from({ length: 9 }, () => {
     const geometry = new T.BufferGeometry()
     const data = new Float32Array(count * 10)
     const attributes = new T.InterleavedBuffer(data, 10).setUsage(T.DynamicDrawUsage)
-    geometry.setIndex(topology)
-    for (const [i, name] of ['position', 'normal', 'color', 'margin'].entries())
+    for (const [i, name] of names.entries())
       geometry.setAttribute(
         name,
         new T.InterleavedBufferAttribute(attributes, i === 3 ? 1 : 3, 3 * i),
       )
-    function copy(source: T.BufferGeometry, column: number) {
-      for (const [channel, name] of ['position', 'normal', 'color', 'margin'].entries()) {
-        if (!source.hasAttribute(name)) continue
-        const values = source.attributes[name].array
+    const mesh = new T.Mesh(geometry, rows[0].tiles[0].mesh.material)
+    mesh.renderOrder = 3
+    mesh.receiveShadow = true
+    scene.add(mesh)
+    const box = new T.Box3()
+    geometry.boundingSphere = new T.Sphere()
+    function fill(x: number, z: number) {
+      const row = Math.floor(z / divisions)
+      const tile = rows[row].tiles[Math.floor(x / divisions)]
+      const origin = (x + (z % divisions) * stride) * steps
+      mesh.material = tile.mesh.material
+      const left = x * width - 72,
+        top = z * width - 108
+      box.min.set(left, tile.bounds.min.y, top)
+      box.max.set(left + width, tile.bounds.max.y, top + width)
+      box.getBoundingSphere(geometry.boundingSphere!)
+      for (const [channel, name] of names.entries()) {
+        if (!tile.base.hasAttribute(name)) continue
+        const values = tile.base.attributes[name].array
         const size = channel === 3 ? 1 : 3
         for (let k = 0; k < count; k++) {
-          const a = size * (column * steps + corner[k])
+          const a = size * (origin + corner[k])
           const b = a + size * step[k],
             c = a + size * step[k] * stride
           const offset = k * 10 + 3 * channel
@@ -71,36 +116,84 @@ export function detailGrid(steps: number, stride: number) {
           }
         }
       }
-      geometry.boundingSphere = source.boundingSphere
       attributes.needsUpdate = true
     }
-    return {
-      geometry,
-      copy,
-      source: null as T.BufferGeometry | null,
-      used: false,
+    return { mesh, fill, x: -1, z: -1 }
+  })
+
+  // Up to four tiles meet the patch. Remove a rectangle from each
+  // using contiguous rows of the existing index buffer. Never duplicate
+  // or re-upload the large, immutable terrain strips.
+  const holes = Array.from({ length: 4 }, () => ({
+    index: new T.BufferAttribute(new Uint16Array(dense * dense * 6), 1).setUsage(
+      T.DynamicDrawUsage,
+    ),
+    length: 0,
+    tile: undefined as Tile | undefined,
+  }))
+  function trim(hole: (typeof holes)[number], row: number, col: number, x: number, z: number) {
+    hole.tile = rows[row].tiles[col]
+    const start = (x - col * divisions) * steps
+    const left = Math.max(0, start)
+    const right = Math.min(dense, start + 3 * steps)
+    const top = (z - row * divisions) * steps
+    const from = col * dense * dense
+    let length = 0
+    function append(a: number, b: number) {
+      if (a === b) return
+      hole.index.array.set(high.array.subarray(6 * (from + a), 6 * (from + b)), length)
+      length += (b - a) * 6
     }
+    const first = Math.max(0, top)
+    const last = Math.min(dense, top + 3 * steps)
+    append(0, first * dense)
+    for (let j = first; j < last; j++) {
+      append(j * dense, j * dense + left)
+      append(j * dense + right, (j + 1) * dense)
+    }
+    append(last * dense, dense * dense)
+    hole.length = length
+    hole.index.needsUpdate = true
   }
-  // No allocations for a room that never sees a storm. Within seven
-  // metres of the elf at most four 18 m tiles can meet.
-  const pool: ReturnType<typeof patch>[] = []
+
+  let left = -1,
+    top = -1,
+    enabled = false
+  function origin(u: number, previous: number) {
+    // Hysteresis prevents repeated uploads when straddling a block edge.
+    if (previous >= 0 && Math.abs(u - previous - 1.5) < 0.59) return previous
+    return T.MathUtils.clamp(Math.floor(u) - 1, 0, rows.length * divisions - 3)
+  }
   return {
-    begin() {
-      for (const slot of pool) slot.used = false
-    },
-    select(source: T.BufferGeometry, column: number) {
-      let slot = pool.find((p) => p.source === source)
-      if (!slot) {
-        slot = pool.find((p) => !p.used && !p.source)
-        if (!slot) pool.push((slot = patch()))
-        slot.source = source
-        slot.copy(source, column)
+    update(focus: Vec, active: boolean) {
+      if (active !== enabled) {
+        enabled = active
+        for (const block of blocks) block.mesh.visible = active
       }
-      slot.used = true
-      return slot.geometry
+      if (!enabled) return
+      const x = origin((focus.x + 72) / width, left)
+      const z = origin((focus.z + 108) / width, top)
+      if (x === left && z === top) return
+      left = x
+      top = z
+      for (let j = z; j < z + 3; j++)
+        for (let i = x; i < x + 3; i++) {
+          const slot = blocks[(i % 3) + (j % 3) * 3]
+          slot.mesh.geometry.setIndex(topology[i - x + 3 * (j - z)])
+          if (slot.x === i && slot.z === j) continue
+          slot.fill(i, j)
+          slot.x = i
+          slot.z = j
+        }
+      let used = 0
+      for (let j = Math.floor(z / divisions); j <= Math.floor((z + 2) / divisions); j++)
+        for (let i = Math.floor(x / divisions); i <= Math.floor((x + 2) / divisions); i++)
+          trim(holes[used++], j, i, x, z)
+      for (; used < holes.length; used++) holes[used].tile = undefined
     },
-    finish() {
-      for (const slot of pool) if (!slot.used) slot.source = null
+    mask(tile: Tile) {
+      if (!enabled) return
+      for (const hole of holes) if (hole.tile === tile) return hole
     },
   }
 }

@@ -6,7 +6,8 @@ import { nearIce } from '../src/game/ice.ts'
 
 const powder = new T.MeshLambertMaterial()
 const ice = new T.MeshLambertMaterial()
-const grid = snowGrid(new T.Scene(), powder, ice)
+const scene = new T.Scene()
+const grid = snowGrid(scene, powder, ice)
 for (const { tiles, position } of grid.rows) {
   for (const { x, z, column, bounds } of tiles) {
     bounds.min.set(x - side / 2, -1, z - side / 2)
@@ -148,4 +149,80 @@ test('Low joins uniformly sampled tiles and restores both ice and fine snow on t
   assert(cost(low) < cost(high) / 5)
   grid.setLow()
   assert.deepEqual(visible(), high)
+})
+
+test('the moving 7 cm patch mates with the base across tiles and reuses six blocks per step', () => {
+  const camera = new T.OrthographicCamera(-80, 80, 80, -80, 0.01, 90)
+  camera.position.set(0, 45, -36)
+  camera.up.set(0, 0, -1)
+  camera.lookAt(0, 0, -36)
+  camera.updateMatrixWorld()
+  const blocks = () =>
+    scene.children
+      .filter(
+        (mesh) =>
+          mesh.visible &&
+          mesh instanceof T.Mesh &&
+          mesh.geometry.attributes.position.isInterleavedBufferAttribute,
+      )
+      .map(
+        (mesh) =>
+          ((mesh as T.Mesh).geometry.attributes.position as T.InterleavedBufferAttribute).data
+            .version,
+      )
+
+  function check(x: number, z: number) {
+    grid.update(camera, 1, { x, z })
+    const edges = new Set<number>()
+    // Encode the regular 21 cm grid and each third into exact integers.
+    // Interior edges, even across resolution changes, must pair perfectly.
+    const width = (stride - 1) * 3
+    const span = width + 1
+    const cells = span * span
+    function edge(a: number, b: number) {
+      if (!edges.delete(b * cells + a)) edges.add(a * cells + b)
+    }
+    let area = 0
+    for (const mesh of scene.children) {
+      if (!(mesh instanceof T.Mesh) || !mesh.visible) continue
+      const g = mesh.geometry as T.BufferGeometry
+      const { start, count } = g.drawRange
+      const pos = g.attributes.position
+      const index = g.index!
+      function point(j: number) {
+        const v = index.getX(j)
+        return Math.round((pos.getZ(v) + 108) * 14) * span + Math.round((pos.getX(v) + 72) * 14)
+      }
+      for (let i = start; i < Math.min(index.count, start + count); i += 3) {
+        const a = point(i),
+          b = point(i + 1),
+          c = point(i + 2)
+        const dz = (v: number) => Math.floor(v / span) - Math.floor(a / span)
+        const twice = dz(b) * ((c % span) - (a % span)) - dz(c) * ((b % span) - (a % span))
+        assert(twice > 0)
+        area += twice
+        edge(a, b)
+        edge(b, c)
+        edge(c, a)
+      }
+    }
+    assert.equal(area, 2 * width * width)
+    assert.equal(edges.size, 4 * (stride - 1))
+    assert.equal(blocks().length, 9)
+  }
+  check(-0.02, 0.01)
+  const first = blocks()
+  grid.update(camera, 1, { x: 0.12, z: -0.07 })
+  assert.deepEqual(blocks(), first)
+  check(1, 0)
+  assert.equal(blocks().filter((version, i) => version === first[i]).length, 6)
+  check(-69.8, -99)
+  check(69.9, 26.5)
+  grid.setLow({ snow: powder, ice })
+  grid.update(camera, 1)
+  assert.deepEqual(blocks(), [])
+  grid.setLow()
+  check(13.5, -50.5)
+  grid.update(camera, 0)
+  assert.deepEqual(blocks(), [])
 })
