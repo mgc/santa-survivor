@@ -37,6 +37,7 @@ import { createEnvironment } from './environment.ts'
 import { effects } from './effects.ts'
 import { tracks } from './tracks.ts'
 import { goods, marker } from './goods.ts'
+import { trophy } from './trophy-art.ts'
 import { crewLimbs, elf } from './elf.ts'
 import { compilePass, drawPixel, prepareDraws } from './scene-draw.ts'
 import { finishWarmup } from './canvas.ts'
@@ -74,6 +75,10 @@ export async function build(
   const pose = crewLimbs(scene, m, avatars)
   const props = goods(scene, m, camera.position),
     ring = marker(scene, environment.maps.layer.beacon.value, m.powder)
+  // Fit the skins before Low can simplify the animal's source triangles.
+  // The hidden loading draw also warms the shared rigid coat shader.
+  trophy(m, m.warmup, 'wolfHead')
+  trophy(m, m.warmup, 'wolfHat')
   const hand = new T.Vector3()
   const patrol = guardRanks(scene, m)
   const enemies = visitor(scene, m, hand, patrol)

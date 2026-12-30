@@ -496,6 +496,69 @@ test('every elf switches hats at landing, shares the meshes and resets to the or
   }
 })
 
+test('wolf fur follows the head into the hand and the crafted hat onto the elf', () => {
+  const scene = new T.Scene()
+  const props = goods(scene, m)
+  const p = newElf(0)
+  const rig = elf(scene, m, 0)
+  const s = newWorld()
+  const spot = { x: 1, z: 9 }
+  const head = { kind: 'wolfHead', id: ++s.serial } as const
+  function fur(root: T.Object3D) {
+    const layers = root.getObjectsByProperty('name', 'WolfskinFur')
+    assert.equal(layers.length, 1)
+    const mesh = layers[0]
+    assert(mesh instanceof T.Mesh && mesh.geometry instanceof T.InstancedBufferGeometry)
+    assert(mesh.receiveShadow && !mesh.castShadow && mesh.material.alphaToCoverage)
+    return mesh
+  }
+  s.dropped.push({ ...spot, item: head, from: spot, at: 0 })
+  props.floorItems(s, 1000, p)
+  const original = fur(scene)
+  props.inHand(head, rig.load)
+  assert.equal(fur(rig.load), original)
+  s.dropped[0].item = { kind: 'wolfHat', id: head.id }
+  props.floorItems(s, 1100, p)
+  const loose = fur(scene)
+  assert.notEqual(loose.geometry, original.geometry)
+  assert(!rig.load.getObjectByName('WolfskinFur'))
+
+  const award = { ...spot, by: p.id, at: 1200, yaw: 0, kind: 'wolfHat' as const }
+  rig.wear(award, award.at + crownFlight() / 2)
+  scene.updateMatrixWorld()
+  const worn = fur(rig.root)
+  const flight = worn.matrixWorld.clone()
+  assert.equal(worn.geometry, loose.geometry)
+  assert.equal(worn.material, loose.material)
+  rig.wear(award, award.at + crownFlight() + 200)
+  scene.updateMatrixWorld()
+  assert(!flight.equals(worn.matrixWorld))
+  assert(worn.matrixWorld.equals(rig.hat.matrixWorld))
+
+  const camera = new T.PerspectiveCamera()
+  const countAt = (distance: number) => {
+    camera.position.setFromMatrixPosition(worn.matrixWorld).z += distance
+    camera.updateMatrixWorld()
+    worn.onBeforeRender({} as T.WebGLRenderer, scene, camera, worn.geometry, worn.material, rig.root)
+    return worn.geometry.instanceCount
+  }
+  const full = countAt(2)
+  const far = countAt(12)
+  assert(full > far && far > 0)
+  assert.equal(countAt(16), 0)
+  assert.equal(countAt(2), full)
+  const view = new T.Frustum().setFromProjectionMatrix(
+    new T.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse),
+  )
+  try {
+    m.low = true
+    assert(!worn.intersectsFrustum(view))
+  } finally {
+    m.low = false
+  }
+  assert(worn.intersectsFrustum(view))
+})
+
 test('picking up another trophy in midair cancels the first flight', () => {
   const p = newElf(0)
   const rig = elf(new T.Scene(), m, 0)

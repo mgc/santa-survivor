@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import type { Models } from './models.ts'
+import { wolfskinFur } from './wolf-fur.ts'
 
 const ivory = 0xffedc5,
   cream = 0xfff8de,
@@ -28,7 +29,7 @@ function turned(tint: number, ...profile: [number, number][]) {
 function oval(tint: number, x: number, y: number, z: number) {
   return painted(new T.SphereGeometry(1, 12, 8).scale(x, y, z), tint)
 }
-function part(m: Models, name: string, side = 1) {
+function part(m: Models, name: string, transform?: T.Matrix4) {
   const source = m.geometry(name)
   const g = new T.BufferGeometry()
   // Expand the packed normals and vertex colours before joining them
@@ -40,8 +41,8 @@ function part(m: Models, name: string, side = 1) {
     g.setAttribute(name, dst)
   }
   const faces = source.index!.clone()
-  if (side < 0) {
-    g.scale(-1, 1, 1)
+  if (transform) g.applyMatrix4(transform)
+  if (transform && transform.determinant() < 0) {
     for (let i = 0; i < faces.count; i += 3) {
       const a = faces.getX(i)
       faces.setX(i, faces.getX(i + 1))
@@ -114,33 +115,57 @@ function knife() {
   return mergeGeometries([...pieces, blade])
 }
 
-function wolfMask(m: Models) {
-  return [
-    part(m, 'WolfMask'),
-    part(m, 'WolfEyes'),
-    ...[-1, 1].map((side) => part(m, 'WolfEar', side).translate(side * 0.196, 0.219, 0.002)),
+const skins = new WeakMap<T.BufferGeometry, ReturnType<typeof wolfskinFur>>()
+
+// Bake the paint and seat the hair roots with the same transforms. The
+// jaw belongs to the head only. On the hat the brush trails over the cape.
+function wolfskin(m: Models, hat: boolean) {
+  const mask = hat
+    ? new T.Matrix4()
+        .makeRotationX(0.12)
+        .scale(new T.Vector3(0.93, 0.81, 0.79))
+        .setPosition(0, 0.135, -0.07)
+    : new T.Matrix4().makeRotationX(-0.15).scale(new T.Vector3(0.73, 0.73, 0.73))
+  const pieces = [
+    { name: 'WolfMask', matrix: mask },
+    ...[-1, 1].map((side) => ({
+      name: 'WolfEar',
+      matrix: mask
+        .clone()
+        .multiply(new T.Matrix4().makeScale(side, 1, 1).setPosition(side * 0.196, 0.219, 0.002)),
+    })),
+    hat
+      ? {
+          name: 'WolfBrush',
+          matrix: new T.Matrix4()
+            .makeRotationZ(-0.23)
+            .multiply(new T.Matrix4().makeRotationX(0.95))
+            .scale(new T.Vector3(0.7, 0.66, 0.65))
+            .setPosition(0, 0.125, 0.207),
+        }
+      : {
+          name: 'WolfJaw',
+          matrix: mask.clone().multiply(new T.Matrix4().makeTranslation(0, -0.109, -0.165)),
+        },
   ]
+  const parts = pieces.map(({ name, matrix }) => part(m, name, matrix))
+  parts.push(part(m, 'WolfEyes', mask))
+  if (hat) parts.push(...earFlaps())
+  const geometry = mergeGeometries(parts)
+  skins.set(geometry, wolfskinFur(m, pieces))
+  return geometry
 }
 
 function wolfHead(m: Models) {
-  const jaw = part(m, 'WolfJaw').translate(0, -0.109, -0.165)
-  return mergeGeometries([...wolfMask(m), jaw])
-    .scale(0.73, 0.73, 0.73)
-    .rotateX(-0.15)
+  return wolfskin(m, false)
 }
 
 function wolfHat(m: Models) {
-  // Leave the lower jaw off. The pale fangs hang either side of the
-  // forehead, with the silver-tipped brush trailing over the cape.
-  const parts = [oval(0x475271, 0.308, 0.21, 0.303).translate(0, 0.078, 0.005), ...wolfMask(m)]
-  for (const g of parts.slice(1)) g.scale(0.93, 0.81, 0.79).rotateX(0.12).translate(0, 0.135, -0.07)
-  parts.push(
-    part(m, 'WolfBrush')
-      .scale(0.7, 0.66, 0.65)
-      .rotateX(0.95)
-      .rotateZ(-0.23)
-      .translate(0, 0.125, 0.207),
-  )
+  return wolfskin(m, true)
+}
+
+function earFlaps() {
+  const parts = [oval(0x475271, 0.308, 0.21, 0.303).translate(0, 0.078, 0.005)]
   for (const side of [-1, 1]) {
     // Layer silver-tipped locks over the ear flaps.
     for (let i = 0; i < 3; i++) {
@@ -158,7 +183,7 @@ function wolfHat(m: Models) {
       )
     }
   }
-  return mergeGeometries(parts)
+  return parts
 }
 
 function crowHat(m: Models) {
@@ -212,8 +237,9 @@ function crowModel(m: Models, folded: boolean) {
         : g.rotateY(0.55).translate(0, 0.218, -0.195),
     )
   for (const s of [-1, 1]) {
-    const arm = part(m, 'CrowWing', s)
-    const fan = part(m, 'CrowFan', s)
+    const mirror = new T.Matrix4().makeScale(s, 1, 1)
+    const arm = part(m, 'CrowWing', mirror)
+    const fan = part(m, 'CrowFan', mirror)
       .scale(0.64, 1, 0.75)
       .rotateY(-0.4 * s)
       .translate(s * 0.302, 0.019, 0.018)
@@ -233,5 +259,7 @@ const shapes = { wolfHead, crowBody, wolfHat, crowHat, bone, boneKnife: knife }
 export function trophy(m: Models, parent: T.Object3D, kind: keyof typeof shapes) {
   const key = 'Trophy-' + kind
   if (!m.meshes.has(key)) m.meshes.set(key, shapes[kind](m))
-  return m.make(key, parent)
+  const item = m.make(key, parent)
+  skins.get(item.geometry)?.(item)
+  return item
 }

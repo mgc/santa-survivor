@@ -142,7 +142,7 @@ const densities: Record<string, number> = {
 
 // Sample the indexed coat once on load. Each card occupies four short GPU
 // attributes, shared by the entire pack for the lifetime of these meshes.
-function groom(parts: Model[]) {
+function groom(parts: Pick<Model, 'name' | 'geometry'>[]) {
   const rand = random(19171)
   const roots: number[] = [],
     directions: number[] = [],
@@ -216,7 +216,8 @@ function groom(parts: Model[]) {
     return new T.InstancedBufferAttribute(dst, 4, normalized)
   }
   return {
-    texture: strands(),
+    mask: parts.findIndex((p) => p.name === 'WolfMask'),
+    torso: parts.findIndex((p) => p.name === 'WolfTorso'),
     position: new T.Float32BufferAttribute(
       [-0.5, 0, 0, 0.5, 0, 0, -0.5, 0.5, 0, 0.5, 0.5, 0, -0.5, 1, 0, 0.5, 1, 0],
       3,
@@ -234,6 +235,7 @@ function groom(parts: Model[]) {
 }
 
 const cache = new WeakMap<Models, ReturnType<typeof groom>>()
+let atlas: T.DataTexture | undefined
 const fields = /* glsl */ `
   centroid varying vec2 lockUV;
   flat varying vec3 fiber;
@@ -241,9 +243,20 @@ const fields = /* glsl */ `
   flat varying float maskHair;
 `
 
-export function wolfFur(m: Models, parent: T.Group, parts: Model[]) {
-  const data = cache.get(m) ?? groom(parts)
-  cache.set(m, data)
+// Loose and worn skins share a material. Match detail() using the current
+// draw's transform, even on consecutive draws with no uniform refresh.
+const fittedPose = /* glsl */ `
+  float d = length(modelViewMatrix[3].xyz);
+  float bend = 1.-smoothstep(3.,6.,d);
+  float fade = 1.-smoothstep(10.,15.,d);
+  float limit = density*(1.17-.7*smoothstep(3.,9.,d))*fade;
+  vec4 pose = vec4(0.,0.,limit,fade/(.17*density));
+  vec3 worldStem = (modelMatrix*vec4(stem,1.)).xyz;
+`
+
+function coat(m: Models, data: ReturnType<typeof groom>, joints: T.Matrix4[]) {
+  const { mask, torso } = data
+  const rigid = torso < 0
   const g = new T.InstancedBufferGeometry()
   g.setIndex(data.index)
   g.setDrawRange(0, 12)
@@ -254,29 +267,28 @@ export function wolfFur(m: Models, parent: T.Group, parts: Model[]) {
   g.setAttribute('color', data.color)
   const dense = data.root.count
   g.instanceCount = dense
-  const joints = parts.map((p) => p.matrixWorld)
-  const torso = parts.findIndex((p) => p.name === 'WolfTorso')
-  const mask = parts.findIndex((p) => p.name === 'WolfMask')
   const pose = new T.Vector4()
   const bend = { value: 1 }
   const mat = m.smooth.clone()
   mat.alphaToCoverage = true
-  mat.customProgramCacheKey = () => 'wolf-fur'
+  mat.customProgramCacheKey = () => `wolf-fur-${joints.length}-${mask}-${torso}`
   mat.onBeforeCompile = (s, r) => {
     m.smooth.onBeforeCompile(s, r)
-    s.uniforms.coat = { value: data.texture }
+    s.uniforms.coat = { value: (atlas ??= strands()) }
     s.uniforms.breeze = m.breeze
     s.uniforms.joint = { value: joints }
-    s.uniforms.pose = { value: pose }
-    s.uniforms.bend = bend
+    if (rigid) s.uniforms.density = { value: dense }
+    else {
+      s.uniforms.pose = { value: pose }
+      s.uniforms.bend = bend
+    }
     const msaa = r.getContext().getContextAttributes()?.antialias
     s.vertexShader =
       fields +
       /* glsl */ `
       attribute vec4 root, tuft;
-      uniform mat4 joint[${parts.length}];
-      uniform vec4 pose;
-      uniform float bend;
+      uniform mat4 joint[${joints.length}];
+      ${rigid ? 'uniform float density;' : 'uniform vec4 pose; uniform float bend;'}
       uniform vec2 breeze;
     ` +
       s.vertexShader
@@ -296,19 +308,21 @@ export function wolfFur(m: Models, parent: T.Group, parts: Model[]) {
         vColor.a = 1.;
         float len = .25*tuft.w;
         vec3 stem = (bone*vec4(root.xyz,1.)).xyz;
+        ${rigid ? fittedPose : 'vec3 worldStem = stem;'}
         vec3 comb = mat3(bone)*tuft.xyz;
         vec3 side = cross(objectNormal,comb);
         vec3 spread = normalize(side+.23*roll*objectNormal);
         float mane = root.w==${torso}. ? smoothstep(.03,.51,root.y) : 0.;
         float lift = .33 + .11*roll + mane*.28*pose.x - .33*dot(comb,objectNormal);
-        float wave = sin(7.*breeze.x-3.4*stem.x-.54*stem.z);
+        float wave = sin(7.*breeze.x-3.4*worldStem.x-.54*worldStem.z);
         vec3 wind = vec3(1.,.08,.16)*breeze.y*(2.25+wave);
         wind.y += pose.y*.093;
+        ${rigid ? 'wind = transpose(mat3(modelMatrix))*wind;' : ''}
         vec3 transformed = stem + len * (
            spread * ((.71+.15*t)*position.x) + comb * t +
            objectNormal * (t*(lift+.18*bend*(1.-t))-.026) +
            t*mix(1.,t,bend)*wind*tuft.w);
-        fiber = normalize(mat3(viewMatrix)*(comb+lift*objectNormal));
+        fiber = normalize(mat3(modelViewMatrix)*(comb+lift*objectNormal));
         lockUV = vec2((float(gl_InstanceID%4)+position.x+.5)*.25,t);
         maskHair = root.w==${mask}. ? 1. : 0.;
         coverage = clamp((pose.z-float(gl_InstanceID))*pose.w,0.,1.);
@@ -320,8 +334,9 @@ export function wolfFur(m: Models, parent: T.Group, parts: Model[]) {
         #include <fog_vertex>
         // The roots facing away are buried. Keep a generous allowance
         // for the wispy edge and the moving crest.
-        vec3 view = cameraPosition-stem;
-        float facing = dot(view,objectNormal)*inversesqrt(.00001+dot(view,view));
+        vec3 view = cameraPosition-worldStem;
+        vec3 worldNormal = ${rigid ? 'normalize(mat3(modelMatrix)*objectNormal)' : 'objectNormal'};
+        float facing = dot(view,worldNormal)*inversesqrt(.00001+dot(view,view));
         coverage *= smoothstep(-.72,-.49,facing);
         if (coverage < .06) gl_Position = vec4(2., 2., 2., 1.);
       `,
@@ -362,6 +377,30 @@ export function wolfFur(m: Models, parent: T.Group, parts: Model[]) {
       `,
         )
   }
+  function detail(d: number) {
+    // Ease the centre pair onto the straight edge before dropping them.
+    bend.value = 1 - T.MathUtils.smoothstep(d, 3, 6)
+    if (bend.value > 0) g.setDrawRange(0, 12)
+    else g.setDrawRange(12, 6)
+    // A moving band at the end of the list fades each tuft completely
+    // before dropping it from the draw. Thin the pack first, then the outline.
+    const near = 1 - T.MathUtils.smoothstep(d, 3, 9)
+    const fade = 1 - T.MathUtils.smoothstep(d, 10, 15)
+    pose.z = dense * (0.47 + 0.7 * near) * fade
+    pose.w = fade / (0.17 * dense)
+    g.instanceCount = Math.min(dense, Math.ceil(pose.z))
+  }
+  return { g, mat, detail, pose }
+}
+
+export function wolfFur(m: Models, parent: T.Group, parts: Model[]) {
+  const data = cache.get(m) ?? groom(parts)
+  cache.set(m, data)
+  const { g, mat, detail, pose } = coat(
+    m,
+    data,
+    parts.map((p) => p.matrixWorld),
+  )
   const mesh = new T.Mesh(g, mat)
   mesh.name = 'WolfFur'
   mesh.receiveShadow = true
@@ -379,23 +418,32 @@ export function wolfFur(m: Models, parent: T.Group, parts: Model[]) {
       (indoors(parent.position) || dx * dx + dz * dz < 15 * 15) && f.intersectsSphere(bounds)
     )
   }
-  mesh.onBeforeRender = (_, __, camera) => {
-    const d = bounds.center.distanceTo(camera.position)
-    // Ease the centre pair onto the straight edge before dropping them.
-    bend.value = 1 - T.MathUtils.smoothstep(d, 3, 6)
-    if (bend.value > 0) g.setDrawRange(0, 12)
-    else g.setDrawRange(12, 6)
-    // A moving band at the end of the list fades each tuft completely
-    // before dropping it from the draw. Thin the pack first, then the outline.
-    const near = 1 - T.MathUtils.smoothstep(d, 3, 9)
-    const fade = 1 - T.MathUtils.smoothstep(d, 10, 15)
-    pose.z = dense * (0.47 + 0.7 * near) * fade
-    pose.w = fade / (0.17 * dense)
-    g.instanceCount = Math.min(dense, Math.ceil(pose.z))
-  }
+  mesh.onBeforeRender = (_, __, camera) => detail(bounds.center.distanceTo(camera.position))
   parent.add(mesh)
   return (crouch: number, beat: number) => {
     pose.x = crouch
     pose.y = beat
+  }
+}
+
+// Comb in the animal's original coordinates, before mirroring either ear
+// or fitting the mask to the elf. Only the four fur-bearing parts are needed.
+export function wolfskinFur(m: Models, parts: { name: string; matrix: T.Matrix4 }[]) {
+  const data = groom(parts.map(({ name }) => ({ name, geometry: m.geometry(name) })))
+  const { g, mat, detail } = coat(
+    m,
+    data,
+    parts.map((p) => p.matrix),
+  )
+  g.boundingSphere = new T.Sphere(new T.Vector3(), 1.1)
+  return (item: Model) => {
+    const mesh = new T.Mesh(g, mat)
+    mesh.name = 'WolfskinFur'
+    mesh.receiveShadow = true
+    mesh.intersectsFrustum = (f) => !m.low && f.intersectsObject(mesh)
+    const center = new T.Vector3()
+    mesh.onBeforeRender = (_, __, camera) =>
+      detail(center.setFromMatrixPosition(mesh.matrixWorld).distanceTo(camera.position))
+    item.add(mesh)
   }
 }
