@@ -8,6 +8,7 @@ import { walk } from '../game/movement.ts'
 import { playRecorder, type Control, type Elf, type Input } from '../game/player.ts'
 import { tune } from '../game/rules.ts'
 import { live, type World } from '../game/world.ts'
+import { defenseOnLanding } from './lifts.ts'
 
 const tick = 1 / tune.hz
 
@@ -25,7 +26,7 @@ function smooth(p: Elf, next: Elf, weight: number) {
   Object.assign(p, next, {
     x: MathUtils.lerp(p.x, next.x, weight),
     z: MathUtils.lerp(p.z, next.z, weight),
-    y: MathUtils.lerp(p.y, next.y, weight),
+    y: p.y > 0 && defenseOnLanding(next, p) ? next.y : MathUtils.lerp(p.y, next.y, weight),
     face: p.face + diff(next.face, p.face) * weight,
   })
 }

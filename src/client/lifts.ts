@@ -5,7 +5,22 @@ import type { Elf } from '../game/player.ts'
 
 type Position = Pick<Elf, 'x' | 'y' | 'z'>
 type Launch = Position & { duration: number; elapsed: number; up: boolean }
-type Pose = Position & Pick<Elf, 'id' | 'on'> & { height: number; launch?: Launch }
+type Defense = Pick<Elf, 'guardAt' | 'dodgeAt'>
+type Pose = Position & Defense & Pick<Elf, 'id' | 'on'> & { height: number; launch?: Launch }
+
+// Both actions require planted feet. A new room timestamp ends the visual
+// descent on the same frame, even if the landing and action arrived together.
+export function defenseOnLanding(p: Elf, previous: Defense) {
+  return (
+    p.hp > 0 &&
+    p.y === 0 &&
+    p.vy === 0 &&
+    !p.on &&
+    !p.sled &&
+    !p.horse &&
+    Math.max(p.dodgeAt, p.guardAt) > Math.max(previous.dodgeAt, previous.guardAt)
+  )
+}
 
 // The simulation changes support immediately. Render an assisted hop up to the
 // palms or down to the new footprint without moving the interaction target.
@@ -28,7 +43,8 @@ export class Lifts {
       }
       const last = this.poses[p.i]
       if (!last || last.id !== p.id) {
-        this.poses[p.i] = { id: p.id, on: p.on, height: p.y, x: p.x, y: p.y, z: p.z }
+        const { id, on, x, y, z, guardAt, dodgeAt } = p
+        this.poses[p.i] = { id, on, x, y, z, guardAt, dodgeAt, height: y }
         return p
       }
       // An existing column can itself be lifted from below.
@@ -44,6 +60,9 @@ export class Lifts {
           up: !!p.on,
         }
       }
+      if (last.launch && defenseOnLanding(p, last)) last.launch = undefined
+      last.guardAt = p.guardAt
+      last.dodgeAt = p.dodgeAt
       last.on = p.on
       last.height = p.y
       const j = last.launch
