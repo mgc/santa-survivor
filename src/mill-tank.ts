@@ -8,6 +8,7 @@ import type { World } from './game/world.ts'
 
 const mode = { idle: 0, wooden: 1, mechanical: 2, electronic: 3 } as const
 const colors = [0x69baff, 0x4bffac, 0x9676ff, 0x00eaff]
+export const doorSwingMs = 250
 
 // One curved surface for all recipes. Angle wraps at the front of a Three
 // cylinder, so the currents and particle grids must tile in that direction.
@@ -162,6 +163,12 @@ const fragment = `
 export function millTank(base: T.Object3D, m: Models, wood: T.Material) {
   const big = m.make('Wheel', base, 1.56, 2.138, -3.13, 1.23, wood)
   const small = m.make('Wheel', base, -1.56, 1.964, -3.13, 0.74, wood)
+  const left = m.make('MillDoor', base, -0.5, 0.94, -0.476, 1, wood)
+  const right = m.make('MillDoor', base, 0.5, 0.94, -0.476, 1, wood)
+  right.scale.x = -1
+  const gear = m.make('MillGear', base, -0.142, 0.88, -1.37, 1, wood)
+  const pinion = m.make('MillPinion', base, 0.268, 1.013, -1.37, 1, wood)
+  const glowInside = glow(base, 0, 1.14, -1.21, 1.68, 0xffad45)
   const inlay = m.lit.clone()
   inlay.clippingPlanes = wood.clippingPlanes
   const booster = m.make('Booster', big, 0, 0, 0, 1, inlay)
@@ -232,6 +239,17 @@ export function millTank(base: T.Object3D, m: Models, wood: T.Material) {
     else if (world.made > made) lastFlash = now
     round = world.round
     made = world.made
+    // Open ahead of the pickup window. The same completion that flashes
+    // the glass closes the doors even when an elf takes the toy early.
+    const untilSlide = job ? job.finish - emergenceMs - now : Infinity
+    const open = 1 - T.MathUtils.smoothstep(Math.min(untilSlide, now - lastFlash), 0, doorSwingMs)
+    left.rotation.y = -open * Math.PI * 0.5
+    right.rotation.y = -left.rotation.y
+    gear.visible = pinion.visible = glowInside.visible = open > 0 && !m.hidden(mill)
+    gear.rotation.z = big.rotation.z
+    // Fifteen teeth drive ten, with the pinion phased into the gaps.
+    pinion.rotation.z = -1.5 * gear.rotation.z - 0.16
+    glowInside.material.opacity = 0.94 * level * open
     const charge = job
       ? 0.54 * T.MathUtils.smoothstep(now, job.finish - emergenceMs, job.finish)
       : 0
