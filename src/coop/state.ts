@@ -159,7 +159,8 @@ function shared(s: World) {
 type Shared = ReturnType<typeof shared>
 type LegacyHole = Omit<IceHole, 'openedAt'> & { exit?: Elf['iceExit'] }
 type Counts<T> = { [K in keyof T]: Counter }
-type StatCounters = Pick<Stats, 'i' | 'ride'> & Record<Total, Counter>
+// Older rooms can be missing counters added after their campaign began.
+type StatCounters = Pick<Stats, 'i' | 'ride'> & Partial<Record<Total, Counter>>
 type Creature = Pick<Enemy, 'id' | 'kind' | 'maxHp'> & {
   // Initial approach only. Until the first motion packet arrives, a new
   // coordinator must not mistake every forest animal for a yard threat.
@@ -212,7 +213,7 @@ function counters(stock: World['stock']) {
   >
 }
 function statCounters(row: Stats) {
-  const counts = { i: row.i, ride: row.ride } as StatCounters
+  const counts: StatCounters = { i: row.i, ride: row.ride }
   for (const key of totals) counts[key] = new Counter(row[key])
   return counts
 }
@@ -222,7 +223,7 @@ function readStats(doc: GameDoc, world: Shared) {
   if (doc.stats) {
     for (const [id, stored] of Object.entries(doc.stats)) {
       const row = emptyStats(stored.i)
-      for (const key of totals) row[key] = stored[key].value
+      for (const key of totals) row[key] = stored[key]?.value ?? 0
       row.ride = stored.ride
       stats[id] = row
     }
@@ -593,7 +594,13 @@ export class Projection {
       }
       for (const key of totals) {
         const delta = row[key] - old[key]
-        if (delta) edits.push((doc) => doc.stats![id][key].increment(delta))
+        if (delta)
+          edits.push((doc) => {
+            const counts = doc.stats![id]
+            const counter = counts[key]
+            if (counter) counter.increment(delta)
+            else counts[key] = new Counter(delta)
+          })
       }
       if (old.ride < row.ride)
         edits.push((doc) => {

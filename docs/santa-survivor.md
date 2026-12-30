@@ -428,7 +428,9 @@ Let the ending play, then read down the column under each elf’s portrait. The 
 | Wood cut | Pieces of wood released by successful cuts. Both saw partners get credit. |
 | Resources gathered | Fresh materials added to a bundle by hand or picked up after harvesting. Dropping a bundle and picking it up again adds nothing. |
 | Damage inflicted | Enemy health taken by an elf’s hits, shots and explosions. Friendly fire and automatic defenses earn no credit. |
+| Most slaps | Each slap that hits a teammate, hits an enemy or lights a barrel. Lobby slaps don’t count. |
 | Longest sled ride | The longest continuous trip in metres while seated, including trips behind a horse. Pushing the sled earns no distance. |
+| Horse rides | Each time an elf mounts the horse in either seat. Taking the reins when the front rider gets off continues the same ride. |
 | Near deaths | Each time an elf goes down to zero health, including a fall through the ice. |
 | Rescues | Successful revives, ice rescues and trap releases for teammates. |
 

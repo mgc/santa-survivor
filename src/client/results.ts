@@ -20,7 +20,9 @@ const rows: [Exclude<keyof Stats, 'i'>, string, Icon, string][] = [
     'Fresh materials picked by hand or gathered from the ground',
   ],
   ['damage', 'Damage inflicted', 'sword', 'Health taken from enemies'],
+  ['slaps', 'Most slaps', 'mittens', 'Slaps landed on teammates, enemies or unlit barrels'],
   ['ride', 'Longest sled ride', 'sled', 'Distance in a single ride as a seated passenger'],
+  ['horseRides', 'Horse rides', 'horseshoe', 'Times the elf mounted the horse in either seat'],
   ['nearDeaths', 'Near deaths', 'threat', 'Times downed, including falls through the ice'],
   ['rescues', 'Rescues', 'heart', 'Teammates revived, pulled from the ice or freed from traps'],
 ]

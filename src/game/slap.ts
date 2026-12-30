@@ -67,6 +67,7 @@ export function impact(p: Elf, id: string | number | undefined, s: World, coordi
   if (!q || !p.hp || dist(p, q) > reach(q) + 0.18 || !clear(p, q, undefined, s)) return
   if ('kind' in q) {
     if (!q.hp) return
+    credit(s, p.id, 'slaps')
     const damage = mittenDamage(q.kind)
     const first = q.mitten
     if (
@@ -96,8 +97,12 @@ export function impact(p: Elf, id: string | number | undefined, s: World, coordi
       p.activity = { kind: 'slap', at: s.now, victim: q.id }
       return
     }
+    credit(s, p.id, 'slaps')
     q.hitAt = s.now
     releaseHand(s, q, p)
     lower(s, q)
-  } else if (q.carrier !== p.id) ignite(s, q, p)
+  } else if (q.carrier !== p.id && q.explodeAt === undefined) {
+    credit(s, p.id, 'slaps')
+    ignite(s, q, p)
+  }
 }

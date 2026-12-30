@@ -5,6 +5,7 @@ import { accelerate, ice, nearbyHole, onIce, type Velocity } from './ice.ts'
 import { clear, free, near, resolve } from './movement.ts'
 import { markUse, stopAt, trapped, type Control, type Elf, type HorseUse } from './player.ts'
 import { tune } from './rules.ts'
+import { credit } from './stats.ts'
 import { holly } from './terrain.ts'
 import { behindHorse, hitchedSled, hitchTarget, pullSled, setHitch } from './tow.ts'
 import type { Sled, World } from './world.ts'
@@ -263,6 +264,7 @@ function apply(s: World, h: Horse, p: Elf, order: Order) {
     m.turnRate = m.until = 0
   }
   h.riders.push(p.id)
+  credit(s, p.id, 'horseRides')
   checkpoint(h)
   seatHorse(s)
 }

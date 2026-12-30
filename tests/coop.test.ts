@@ -1299,6 +1299,25 @@ test('a guest melee hit and their concurrent arrow merge into one stat, even for
   assert.deepEqual(blue.changes(replica), [])
 })
 
+test('older crew stats keep their totals and start counting slaps and horse rides from zero', () => {
+  const host = room()
+  host.s.stats.blue.wood = 5
+  const previous = createDoc(host, 'red')
+  delete previous.stats!.blue.slaps
+  delete previous.stats!.blue.horseRides
+  const doc = A.from(previous)
+  const { projection, replica } = peer(doc)
+  const row = replica.s.stats.blue
+  assert.equal(row.slaps, 0)
+  assert.equal(row.horseRides, 0)
+  row.slaps++
+  row.horseRides++
+  const next = commit(doc, projection, replica)
+  const copy = peer(next)
+  assert.deepEqual(copy.replica.s.stats.blue, { ...host.s.stats.blue, slaps: 1, horseRides: 1 })
+  assert.deepEqual(copy.projection.changes(copy.replica), [])
+})
+
 test('a room saved without stats accepts new contributions and never persists personal records', () => {
   const previous = createDoc(room(), 'red')
   delete previous.stats

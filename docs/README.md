@@ -267,7 +267,7 @@ Clear every obligation by the final cutoff to earn **Vacation**. Any remaining s
 
 ### Crew stats
 
-After the ending, compare all seven stats under each elf’s portrait. The highest values light up in gold and earn a star, one row at a time. Ties share the star, and all-zero rows stay plain. Hover over a row label for the [counting rules](santa-survivor.md#crew-stats).
+After the ending, compare all nine stats under each elf’s portrait. The highest values light up in gold and earn a star, one row at a time. Ties share the star, and all-zero rows stay plain. Hover over a row label for the [counting rules](santa-survivor.md#crew-stats).
 
 On **Vacation** or **Freedom**, this browser remembers your highest winning run score across rooms and campaigns. Each player shares their previous best with the crew at victory. If the team beats even one of those records, everyone sees **New High Score!** A tie keeps the old record.
 

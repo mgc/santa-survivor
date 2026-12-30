@@ -56,8 +56,8 @@
   pointer-events: auto;
   width: min(97vw, clamp(38rem, 15rem + var(--elves) * 8.35rem, 66rem));
   max-height: calc(100dvh - 4.6rem);
-  padding: 0.88rem 1.36rem 0.9rem;
-  gap: 0.51rem;
+  padding: 0.72rem 1.36rem;
+  gap: 0.4rem;
   animation: show-results 0.56s cubic-bezier(0.18, 0.8, 0.3, 1) both;
 }
 #outcome .panel::after {
@@ -244,7 +244,7 @@
   margin: auto;
   max-width: 100%;
   width: 5.15rem;
-  height: 4.85rem;
+  height: min(4.85rem, 10.5vh);
   object-fit: contain;
 }
 #crew-scores thead span {
@@ -259,8 +259,8 @@
 }
 #crew-scores tbody th,
 #crew-scores td {
-  padding: 0.18rem;
-  height: 1.99rem;
+  padding: 0.08rem 0.18rem;
+  height: min(1.99rem, 4.25vh);
   border-bottom: 1px solid #b9e7ed1a;
   font: 600 max(13px, 0.95rem)/1.18 var(--sans);
   color: var(--stat-white);
@@ -274,8 +274,8 @@
 }
 #crew-scores tbody th .icon {
   margin-right: 0.56rem;
-  width: 1.46rem;
-  height: 1.46rem;
+  width: 1.36rem;
+  height: 1.36rem;
   filter: drop-shadow(0 1px 1px #02091788);
 }
 #crew-scores tbody tr:nth-child(odd) {
@@ -303,7 +303,7 @@
 /* Let the panel settle, then award each non-empty row. Ties share a beat. */
 @media (prefers-reduced-motion: no-preference) {
   #crew-scores.awarding .leader {
-    --delay: calc(640ms + var(--award) * 170ms);
+    --delay: calc(640ms + var(--award) * 130ms);
     animation: earn-gold 360ms ease-out var(--delay) backwards;
   }
   #crew-scores.awarding .leader .icon {

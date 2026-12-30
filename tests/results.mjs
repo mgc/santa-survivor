@@ -6,6 +6,7 @@ const game = await browserGame({ staged: true })
 const t = game.room
 const key = 'santa-survivor:high-score'
 const d = await driver(game, {
+  disableGpu: process.env.GPU_MODE === 'cpu',
   prepareContext: (ctx, i) =>
     ctx.addInitScript(
       ({ key, score, elf }) => {
@@ -21,10 +22,10 @@ const d = await driver(game, {
 })
 
 const stats = [
-  [12, 4, 31, 140, 18.5, 1, 3],
-  [8, 26, 39, 140, 42.8, 2, 0],
-  [9, 6, 39, 346, 24, 1, 2],
-  [6, 16, 25, 170, 42.8, 3, 1],
+  [12, 4, 31, 140, 17, 18.5, 1, 1, 3],
+  [8, 26, 39, 140, 6, 42.8, 4, 2, 0],
+  [9, 6, 39, 346, 11, 24, 0, 1, 2],
+  [6, 16, 25, 170, 7, 42.8, 3, 3, 1],
 ]
 async function win(score, siege = false) {
   t.change((s, crew) => {
@@ -33,8 +34,19 @@ async function win(score, siege = false) {
     s.made = 7
     s.orders = [{ day: s.days, kind: 'train', qty: 7, done: siege ? 6 : 7 }]
     for (const [i, p] of crew.entries()) {
-      const [presents, wood, resources, damage, ride, nearDeaths, rescues] = stats[i % stats.length]
-      Object.assign(s.stats[p.id], { presents, wood, resources, damage, ride, nearDeaths, rescues })
+      const [presents, wood, resources, damage, slaps, ride, horseRides, nearDeaths, rescues] =
+        stats[i % stats.length]
+      Object.assign(s.stats[p.id], {
+        presents,
+        wood,
+        resources,
+        damage,
+        slaps,
+        ride,
+        horseRides,
+        nearDeaths,
+        rescues,
+      })
     }
   })
   t.advance(t.s.deadline - t.s.now + 10)
@@ -67,7 +79,7 @@ async function win(score, siege = false) {
       await a.page
         .locator('#crew-scores')
         .evaluate((el) => el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight),
-      'All seven rows and every player should fit the test viewport',
+      'All nine rows and every player should fit the test viewport',
     )
   }
 }
@@ -81,13 +93,20 @@ async function replay(others = []) {
   await agree(others, (g) => g.p.ready)
   await ready(d.crew)
   for (const a of d.crew) {
-    assert(Object.values(a.s.stats).every((row) => !row.presents && !row.damage && !row.ride))
+    assert(
+      Object.values(a.s.stats).every(
+        (row) => !row.presents && !row.damage && !row.slaps && !row.ride && !row.horseRides,
+      ),
+    )
     assert(Object.values(a.s.players).every((p) => p.previousBest === undefined))
   }
 }
 
 try {
   const [red, blue] = await d.pair()
+  for (const { page } of d.crew)
+    if (await page.isVisible('#graphics-warning .dismiss'))
+      await page.click('#graphics-warning .dismiss')
   const read = (a) => a.page.evaluate((key) => localStorage.getItem(key), key)
   await ready(d.crew)
   await blue.page.emulateMedia({ reducedMotion: 'reduce' })
@@ -122,13 +141,17 @@ try {
       'Wood cut',
       'Resources gathered',
       'Damage inflicted',
+      'Most slaps',
       'Longest sled ride',
+      'Horse rides',
       'Near deaths',
       'Rescues',
     ])
-    assert.equal(await a.page.locator('td.leader').count(), 8)
+    assert.equal(await a.page.locator('td.leader').count(), 10)
     assert.equal(await a.page.locator('[data-stat="damage"] .leader').count(), 2)
+    assert.equal(await a.page.innerText('[data-stat="slaps"] .leader'), '17')
     assert.equal(await a.page.innerText('[data-stat="ride"] .leader'), '42.8 m')
+    assert.equal(await a.page.innerText('[data-stat="horseRides"] .leader'), '4')
     const motion = await a.page
       .locator('#record strong')
       .evaluate((e) => getComputedStyle(e).animationName)
@@ -224,7 +247,7 @@ try {
     assert(!faces.includes(null))
     assert(new Set(faces).size > 1)
   }
-  assert.equal(await red.page.locator('tbody td').count(), 70)
+  assert.equal(await red.page.locator('tbody td').count(), 90)
   await shot(red, 'ten-elves')
   await shot(blue, 'ten-compact')
   await blue.page.setViewportSize({ width: 640, height: 360 })
@@ -244,7 +267,7 @@ try {
   assert.equal(await read(red), '311')
   assert.equal(await read(blue), '311')
   assert.deepEqual(d.errors, [])
-  console.log('Victory records, ties, seven rows, custom portraits, replay and ten seats agreed.')
+  console.log('Victory records, ties, nine rows, custom portraits, replay and ten seats agreed.')
 } finally {
   await d.browser.close()
   await game.close()

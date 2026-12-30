@@ -2,12 +2,32 @@ import { dist } from './geometry.ts'
 import type { Elf } from './player.ts'
 import { live, type World } from './world.ts'
 
-export const totals = ['presents', 'wood', 'resources', 'damage', 'nearDeaths', 'rescues'] as const
+export const totals = [
+  'presents',
+  'wood',
+  'resources',
+  'damage',
+  'slaps',
+  'horseRides',
+  'nearDeaths',
+  'rescues',
+] as const
 export type Total = (typeof totals)[number]
 export type Stats = Record<Total, number> & { i: number; ride: number }
 
 export function emptyStats(i: number): Stats {
-  return { i, presents: 0, wood: 0, resources: 0, damage: 0, ride: 0, nearDeaths: 0, rescues: 0 }
+  return {
+    i,
+    presents: 0,
+    wood: 0,
+    resources: 0,
+    damage: 0,
+    slaps: 0,
+    ride: 0,
+    horseRides: 0,
+    nearDeaths: 0,
+    rescues: 0,
+  }
 }
 
 // A seat's ID survives a new day. Its colour slot can later belong to a

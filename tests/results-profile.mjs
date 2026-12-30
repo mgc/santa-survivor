@@ -227,7 +227,9 @@ try {
             wood: 12 + ((i * 4) % 17),
             resources: 20 + ((i * 4) % 13),
             damage: 110 + ((i * 89) % 275),
+            slaps: 5 + ((i * 7) % 17),
             ride: i % 3 === 1 ? 42.8 : 18.5,
+            horseRides: i % 5,
             nearDeaths: i % 3,
             rescues: 1 + (i % 4),
           })
@@ -281,7 +283,7 @@ try {
     const data = await page.evaluate(() => window.finishMeasurement())
     await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 })
     assert(data.visible)
-    assert.equal(await page.locator('#crew-scores tbody td').count(), count * 7)
+    assert.equal(await page.locator('#crew-scores tbody td').count(), count * 9)
     // The released version used PNGs. Include it in comparisons with
     // current builds that asynchronously copy the rendered pixels.
     const portraits = await page

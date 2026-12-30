@@ -3,6 +3,7 @@ import test from 'node:test'
 import { Projection } from '../src/coop/state.ts'
 import { spawnEnemy } from '../src/game/combat.ts'
 import { hurt, strike } from '../src/game/damage.ts'
+import { requestHorse, settleHorse } from '../src/game/horse.ts'
 import { tune } from '../src/game/rules.ts'
 import { impact } from '../src/game/slap.ts'
 import { emptyStats } from '../src/game/stats.ts'
@@ -53,6 +54,55 @@ test('a spent seat keeps its own stats even if its colour is taken by a new elf'
   assert.equal(s.stats.a.resources, 1)
 })
 
+test('slaps count at contact, including teammates and the first hit on an unlit barrel', () => {
+  const t = new Trial()
+  const { a, b, s } = t
+  t.by('a', { x: 0, z: 0 }, 0, 1.3)
+  t.by('b', { x: 0, z: 0 }, 0, 0)
+  t.ok('a', 'f')
+  assert.equal(s.stats.a.slaps, 0)
+  b.x = 4
+  t.advance(tune.cooldown)
+  assert.equal(s.stats.a.slaps, 0)
+  b.x = 0
+  t.ok('a', 'f')
+  t.advance(tune.windup)
+  assert.equal(s.stats.a.slaps, 1)
+  assert.equal(s.stats.b.slaps, 0)
+  const barrel = s.barrels[0]
+  t.by('a', barrel)
+  impact(a, barrel.id, s)
+  impact(a, barrel.id, s)
+  assert.equal(s.stats.a.slaps, 2)
+})
+
+test('horse rides count accepted mounts in either seat, including remounts but not seat changes', () => {
+  const t = new Trial(3)
+  t.next()
+  t.next()
+  const { a, b, s } = t
+  const h = s.horse!
+  t.by('a', h.motion)
+  a.hand = { kind: 'bundle', id: ++s.serial, items: ['berry'] }
+  t.ok('a', 'e')
+  assert.equal(s.stats.a.horseRides, 0)
+  t.ok('a', 'e')
+  t.by('b', h.motion, 0, -1.8)
+  requestHorse(s, b, 'ride', false)
+  assert.equal(s.stats.b.horseRides, 0)
+  settleHorse(s)
+  t.by('c', h.motion, -1.8, 0)
+  requestHorse(s, s.players.c, 'ride', true)
+  assert.equal(s.stats.c.horseRides, 0)
+  t.ok('a', 'e')
+  assert.equal(b.horse, 'front')
+  assert.equal(s.stats.b.horseRides, 1)
+  t.advance(tune.knockTime)
+  t.by('a', h.motion)
+  t.ok('a', 'e')
+  assert.equal(s.stats.a.horseRides, 2)
+})
+
 test('only actual enemy HP lost counts, including mittens, delayed shots and the Santa floor', () => {
   const t = new Trial()
   const { a, b, s } = t
@@ -68,6 +118,8 @@ test('only actual enemy HP lost counts, including mittens, delayed shots and the
   strike(s, wolf, 999, arrow)
   assert.equal(s.stats.b.damage, before)
   assert.equal(s.stats.a.damage + s.stats.b.damage, wolf.maxHp - 5)
+  assert.equal(s.stats.a.slaps, 1)
+  assert.equal(s.stats.b.slaps, 0)
   const santa = spawnEnemy(s, 'santa', { x: 9, z: 8 })
   s.retreat = santa.hp - 7
   strike(s, santa, 999, b)
