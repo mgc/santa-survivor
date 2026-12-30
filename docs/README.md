@@ -345,6 +345,7 @@ Run `pnpm build` before these suites. They use Playwright Chromium, Xvfb, xauth 
 | `pnpm test:voice` | Three browsers check WebRTC audio, microphone permission, mute, reconnect, distance, the cabin, snow damping, tree reflections and Walkie Talkies |
 | `pnpm test:tuning` | Edit shared difficulty presets, simulate a season, verify Dream prices and refunds and join a room with a pending draft |
 | `pnpm test:results` | Compare two browsers’ personal bests on both victories, check shared leaders, replay and the ten-elf layout |
+| `pnpm profile:results` | [Measure the final tally, ending, awards and replay vote](results-performance.md) in one foreground Chromium tab with nine peers at 6× CPU slowdown |
 | `pnpm test:calendar` | Choose either campaign in two browsers and check the dates, 30-second dusk, eleven upgrade votes, Vacation, replay and a full lobby with a controlled clock |
 | `pnpm test:lobby` | Delay model downloads and room creation. Check the early lobby, controls, solo cancellation, difficulty, audio, invites, playing in the snow and movement into day one |
 | `pnpm test:elf-editor` | Check private drafts, saving, blocked storage, duplicate outfits and automatic profile sharing across rooms |

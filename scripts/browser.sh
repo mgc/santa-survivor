@@ -9,7 +9,7 @@ case "$suite" in
   first|full) suite=yard ;;
   perf|siege|panel|regions) suite=performance ;;
   playground) runner=tests/graphics-playground.mjs; shift ;;
-  graphics-start|graphics-solo) runner=tests/$suite.mjs; shift ;;
+  graphics-start|graphics-solo|results-profile) runner=tests/$suite.mjs; shift ;;
   forest) runner=tests/forest-benchmark.mjs; EVIDENCE_DIR=${EVIDENCE_DIR:-.work/forest}; shift ;;
   advanced) suite=trails ;;
   hollowNorth|hollowSouth) runner=tests/fen.mjs ;;
