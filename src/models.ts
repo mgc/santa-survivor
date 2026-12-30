@@ -13,6 +13,8 @@ import {
   sceneryTravel,
 } from './scenery-lod.ts'
 import { movingShadows } from './groundlight.ts'
+import { PackedSnow } from './packed-snow.ts'
+import { ReedField, reedMaterial } from './reeds.ts'
 import { iceMirror } from './ice-mirror.ts'
 import { shadeIcicle } from './icicle.ts'
 import type { Vec } from './game/geometry.ts'
@@ -60,7 +62,8 @@ export class Models {
   needles = new T.Texture()
   bark = new T.Texture()
   readonly breeze = { value: new T.Vector2() }
-  readonly powder = { value: 0 }
+  readonly powder = new PackedSnow()
+  readonly reeds = new ReedField()
   workshop = new T.Texture()
   daylight = { value: 1 }
   readonly lamps = { value: 1 }
@@ -469,6 +472,10 @@ export class Models {
       const base = b.mat === this.painted ? paint : b.mat
       const material = band ? groundMaterial(base, band, this) : base
       const mesh = new T.InstancedMesh(this.geometry(name), material, b.matrices.length)
+      if (name === 'Reeds') {
+        mesh.material = reedMaterial(this.painted, this.reeds, this.breeze)
+        mesh.customDepthMaterial = reedMaterial(this.painted, this.reeds, this.breeze, true)
+      }
       if (band && b.shadow) mesh.customDepthMaterial = groundMaterial(b.mat, band, this, true)
       if (name === 'ConeBough') mesh.customDepthMaterial = branchDepth(this)
       b.matrices.forEach((m, i) => {
@@ -487,7 +494,7 @@ export class Models {
         b.shadow && b.matrices.length > 1
           ? new T.InstancedMesh(
               this.meshes.get(name + 'Shadow') ?? mesh.geometry,
-              material,
+              mesh.material,
               b.matrices.length,
             )
           : null
@@ -510,6 +517,7 @@ export class Models {
       const bounds = b.matrices.map((m) =>
         mesh.geometry.boundingSphere!.clone().applyMatrix4(m),
       )
+      if (name === 'Reeds') for (const sphere of bounds) sphere.radius += 0.85
       const visible = fixedInstances(mesh)
       const shadows = caster && fixedInstances(caster)
       this.scenery.push((view) => {

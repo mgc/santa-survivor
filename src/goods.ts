@@ -332,7 +332,7 @@ export function goods(scene: T.Scene, m: Models, eye?: Vec) {
     })
     const { from, yaw, tilt, ground, size, width } = piece.userData
     const turn = T.MathUtils.smoothstep(f, 0.54, 1)
-    const end = ground + snowDepth(drop.x, drop.z, m.powder.value) + 0.055 * width
+    const end = ground + snowDepth(drop.x, drop.z, m.powder.remaining(drop.x, drop.z)) + 0.055 * width
     let y = mix(from.y, end, f * f)
     if (hitAt) {
       // The central shard hits first. It tips outwards after contact.
@@ -378,7 +378,7 @@ export function goods(scene: T.Scene, m: Models, eye?: Vec) {
       const drift = drop.thrown ? 1 - (1 - f) ** 2 : drop.height && !hanging ? f ** 5 : f
       const x = mix(drop.from.x, drop.x, drift),
         z = mix(drop.from.z, drop.z, drift)
-      const h = snowHeight(x, z, m.powder.value),
+      const h = snowHeight(x, z, m.powder.remaining(x, z)),
         gear =
           isHandheldGear(drop.item) &&
           drop.item.kind !== 'wolfHead' &&

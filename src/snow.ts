@@ -353,6 +353,7 @@ export function snow(
     shape,
     update(camera: T.Camera, cover: number, focus: Vec) {
       layer.cover.value = cover
+      if (sparse) hills.geometry = models.low && !cover ? sparse : full
       grid.update(camera, cover, focus)
     },
     maps: { shade, tracks, frost, layer },

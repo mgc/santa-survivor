@@ -2,7 +2,8 @@ import * as T from 'three'
 import type { Elf } from './game/player.ts'
 import type { World } from './game/world.ts'
 import { dodging } from './game/duel.ts'
-import { snowCover, snowDepth, support } from './game/snowpack.ts'
+import { snowDepth, support } from './game/snowpack.ts'
+import type { PackedSnow } from './packed-snow.ts'
 import { elevation } from './game/terrain.ts'
 import { random } from './random.ts'
 import { clamp, type Vec } from './game/geometry.ts'
@@ -55,16 +56,79 @@ function plough(pass: T.Scene) {
   return brush
 }
 
-type Sweep = Vec & { at: number; carry: number }
+type Sweep = Vec & { at: number; carry: number; pressure: number; width: number; stride: number }
 const chunkCount = 196
+
+// A handful of transparent billboards travel with the larger fragments.
+// They expand as the powder disperses. Grain and opacity fall off at the
+// edges so the cloud breaks apart instead of drawing a row of circles.
+function powderCloud(scene: T.Scene) {
+  const plane = new T.PlaneGeometry(1, 1)
+  const g = new T.InstancedBufferGeometry()
+  const center = new T.InstancedBufferAttribute(new Float32Array(4 * chunkCount), 4)
+  center.setUsage(T.DynamicDrawUsage)
+  g.setIndex(plane.index)
+  g.setAttribute('position', plane.getAttribute('position'))
+  g.setAttribute('centerAge', center)
+  const dust = new T.Mesh(
+    g,
+    new T.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      vertexShader: `
+      attribute vec4 centerAge;
+      varying vec3 plume;
+      void main(){
+        float t=centerAge.w;
+        vec4 c=modelViewMatrix*vec4(centerAge.xyz,1.);
+        float fade=smoothstep(.022,.087,t)*(1.-smoothstep(.103,.55,t));
+        plume=vec3(2.*position.xy,fade*(1.-smoothstep(11.,25.,-c.z)));
+        c.xy+=(.161+.858*t)*position.xy;
+        gl_Position=projectionMatrix*c;
+      }`,
+      fragmentShader: `
+      varying vec3 plume;
+      void main(){
+        float a=1.-dot(plume.xy,plume.xy);
+        if(a<=0.)discard;
+        float grain=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
+        float veil=.218+.079*sin(14.*plume.x+6.*plume.y)*cos(12.*plume.y);
+        gl_FragColor=vec4(.68,.8,1.,plume.z*a*a*(veil+.138*step(.931,grain)));
+        #include <colorspace_fragment>
+      }`,
+    }),
+  )
+  dust.frustumCulled = false
+  dust.visible = false
+  scene.add(dust)
+  return {
+    center,
+    draw(count: number) {
+      dust.visible = count > 0
+      if (!count) return
+      g.instanceCount = count
+      center.needsUpdate = true
+    },
+  }
+}
 
 // Chunks split to either side of a moving body. Some roll back from the
 // lip a moment later. They fall to the compacted floor under gravity,
 // rather than hanging at a fixed height as the elf crosses a slope.
 function slough(scene: T.Scene) {
+  const mist = powderCloud(scene)
+  const crumb = new T.IcosahedronGeometry(1, 1)
+  const vertex = crumb.getAttribute('position')
+  for (let i = 0; i < vertex.count; i++) {
+    const x = vertex.getX(i),
+      y = vertex.getY(i),
+      z = vertex.getZ(i)
+    const d = 1 + 0.23 * Math.sin(11.31 * x + 9.73 * y - 3.17 * z)
+    vertex.setXYZ(i, d * x, d * y, d * z)
+  }
   const clods = new T.InstancedMesh(
-    new T.IcosahedronGeometry(1, 1),
-    new T.MeshLambertMaterial({ color: 0xbacff1, emissive: 0x202a4d }),
+    crumb,
+    new T.MeshLambertMaterial({ color: 0xc9daff, emissive: 0x3f4673 }),
     chunkCount,
   )
   clods.instanceMatrix.setUsage(T.DynamicDrawUsage)
@@ -114,16 +178,19 @@ function slough(scene: T.Scene) {
         q.vz = along * dz + across * dx
         q.vy = spill ? 0.18 + rng() * 0.51 : 0.79 + 1.89 * rng()
         q.spin = rng() * 16 - 8
-        q.size = (0.008 + rng() ** 3 * 0.042) * (0.63 + 0.52 * depth)
+        q.size = (0.006 + rng() ** 3 * 0.036) * (0.63 + 0.52 * depth)
         q.age = spill ? -0.12 * rng() : 0
       }
     },
     reset() {
       clods.count = 0
+      clods.visible = false
+      mist.draw(0)
       for (const q of chunks) q.size = 0
     },
     draw(dt: number) {
       clods.count = 0
+      let billows = 0
       for (const q of chunks) {
         if (!q.size) continue
         q.age += dt
@@ -143,13 +210,17 @@ function slough(scene: T.Scene) {
         pose.scale.set(scale, scale * 0.77, scale * 1.31)
         pose.updateMatrix()
         clods.setMatrixAt(clods.count++, pose.matrix)
+        if (q.age < 0.55 && q.size > 0.009)
+          mist.center.setXYZW(billows++, q.x, q.y + 0.034, q.z, q.age)
       }
+      mist.draw(billows)
+      clods.visible = clods.count > 0
       if (clods.count) clods.instanceMatrix.needsUpdate = true
     },
   }
 }
 
-export function snowWake(scene: T.Scene, pass: T.Scene) {
+export function snowWake(scene: T.Scene, pass: T.Scene, pack: PackedSnow) {
   const brush = plough(pass)
   const bits = slough(scene)
   const temp = new T.Object3D()
@@ -172,10 +243,25 @@ export function snowWake(scene: T.Scene, pass: T.Scene) {
       if (before) last.delete(id)
       return
     }
-    const current = before ?? { x: p.x, z: p.z, at: now, carry: 0 }
+    const pressure = cover * cut
+    const current = before ?? { x: p.x, z: p.z, at: now, carry: 0, pressure, width, stride: 0 }
+    if (
+      close &&
+      d < 0.002 &&
+      current.pressure >= pressure - 0.005 &&
+      width - current.width < 0.025
+    ) {
+      current.at = now
+      return
+    }
     const speed = clamp((d * 1000) / Math.max(1, now - current.at), 0, 12)
     if (d > 0.001 && depth > 0.12) {
-      current.carry += d * (9 + 44 * cut) * Math.min(1, depth * 1.45)
+      // Probe the snow in front of the cut. Already packed snow sends
+      // only a few crystals up when we walk back down the same trench.
+      const probe = (width * 0.41) / d
+      const pressed = pack.pressure(p.x + dx * probe, p.z + dz * probe)
+      const fresh = Math.max(0.028, 1 - pressed / pressure)
+      current.carry += d * (11 + 43 * cut) * Math.min(1, depth * 1.45) * fresh
       const count = Math.floor(current.carry)
       if (count) {
         bits.kick(p, dx / d, dz / d, speed, width, depth, cut, Math.min(16, count))
@@ -185,11 +271,16 @@ export function snowWake(scene: T.Scene, pass: T.Scene) {
     current.x = p.x
     current.z = p.z
     current.at = now
+    current.pressure = pressure
+    current.width = width
+    current.stride += d
+    if (floor === support.boots) width *= 1 + 0.056 * Math.sin(current.stride * 8.16)
     if (!before) last.set(id, current)
+    pack.press(p.x, p.z, dx, dz, width * 0.35, pressure)
     // Unused matrix lanes carry the pressure and the height of the bank.
     const bank = Math.min(1, depth * 2.7) * Math.sqrt(cut)
     temp.position.set(p.x - 0.5 * dx, p.z - 0.5 * dz, bank)
-    temp.scale.set(width, d + width, cover * cut)
+    temp.scale.set(width, d + width, pressure)
     temp.rotation.z = Math.atan2(dx, -dz)
     temp.updateMatrix()
     brush.setMatrixAt(brush.count++, temp.matrix)
@@ -197,6 +288,7 @@ export function snowWake(scene: T.Scene, pass: T.Scene) {
   function reset() {
     brush.count = 0
     last.clear()
+    pack.clear()
     bits.reset()
     cover = 0
   }
@@ -204,7 +296,7 @@ export function snowWake(scene: T.Scene, pass: T.Scene) {
     brush,
     reset,
     update(s: World, people: Elf[], now: number, dt: number) {
-      const next = snowCover(s, now)
+      const next = pack.value
       if (!next) {
         if (cover) reset()
         return
@@ -215,16 +307,10 @@ export function snowWake(scene: T.Scene, pass: T.Scene) {
         if (!p.connected || p.horse || p.on || (p.sled && !p.pushing)) continue
         const roll = dodging(p, now)
         const wide = roll || !p.hp
+        if (shoes && !wide && !p.pushing) continue
         const floor = p.pushing ? support.runners : shoes ? support.shoes : support.boots
-        const width = 1.29 + 0.77 * snowDepth(p.x, p.z, cover)
-        sweep(
-          'elf' + p.i,
-          p,
-          wide ? width + 0.33 : shoes || p.pushing ? 1.27 : width,
-          floor,
-          now,
-          p.y,
-        )
+        const width = 1.17 + 0.664 * snowDepth(p.x, p.z, cover)
+        sweep('elf' + p.i, p, wide ? width + 0.52 : p.pushing ? 1.14 : width, floor, now, p.y)
       }
       for (const e of s.enemies) {
         if (!e.hp) continue
@@ -240,6 +326,8 @@ export function snowWake(scene: T.Scene, pass: T.Scene) {
         }
       }
       bits.draw(dt)
+      // Enemies are assigned new ids as each wave arrives.
+      if (last.size > 48) for (const [key, p] of last) if (now - p.at > 270) last.delete(key)
       if (brush.count) brush.instanceMatrix.needsUpdate = true
     },
   }

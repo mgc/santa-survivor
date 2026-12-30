@@ -45,6 +45,7 @@ export function createEnvironment(
     shapeSnow: ground.shape,
     reset() {
       fraction = 0
+      m.reeds.clear()
     },
     update(s: World, people: Elf[], now: number, dt: number, camera: ChaseCamera) {
       const me = people[0]
@@ -61,6 +62,7 @@ export function createEnvironment(
       )
       m.sceneryEye.set(camera.position.x, camera.position.z)
       m.powder.value = snowCover(s, now)
+      m.reeds.update(people, dt)
       ground.update(camera, m.powder.value, me)
       scenery(camera, me, now, s)
       supplies(s, me, now, camera.position)

@@ -218,7 +218,7 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
       people: Elf[],
       item: Item | null = p.hand,
       victoryAge: number | null = null,
-      stamp?: (x: number, z: number, yaw: number, p: Elf, shoes: boolean) => void,
+      stamp?: (x: number, z: number, yaw: number, p: Elf, shoes: boolean, rest?: number) => void,
       shoes = false,
       runner?: T.Group,
       defeatAge?: number,
@@ -275,7 +275,10 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
       const cover = inside || cheering || portrait ? 0 : m.powder.value
       const depth = snowDepth(at.x, at.z, cover)
       const float = elfSupport(shoes, !!p.sled, !!p.horse)
-      const ground = elevation(at.x, at.z) + Math.max(logLift, depth * float)
+      const sinking = shoes && !p.sled && !p.horse && depth
+        ? snowDepth(at.x, at.z, m.powder.remaining(at.x, at.z))
+        : depth
+      const ground = elevation(at.x, at.z) + Math.max(logLift, Math.min(sinking, depth * float))
       // Animate the climb from this client's last drawn position. Finish
       // on the moving saddle, including the short slide into a free front seat.
       if (p.horse !== lastSeat) {
@@ -956,8 +959,10 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
             z = at.z + scale * (ankle.x * Math.sin(yaw) + ankle.z * Math.cos(yaw))
           const hard = inside || onDeck(x, z) || onBridge(x, z) || onIce(x, z)
           const sink = hard || shoes ? 0 : 0.036
-          if (logLift === 0)
-            ankle.y += clamp(snowHeight(x, z, cover * float) - sink - ground, -0.13, 0.145)
+          if (logLift === 0) {
+            const pad = shoes && depth ? Math.min(cover * float, m.powder.remaining(x,z)) : cover * float
+            ankle.y += clamp(snowHeight(x, z, pad) - sink - ground, -0.13, 0.145)
+          }
           if (!inside)
             m.shadows.cast(
               x + 0.055 * Math.sin(yaw),
@@ -968,6 +973,8 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
               yaw + d * 0.087,
             )
           if (landed && logLift === 0) stamp?.(x, z, yaw + d * 0.087, p, shoes)
+          else if (shoes && cover && run < 0.08 && !logLift)
+            stamp?.(x, z, yaw + d * 0.087, p, true, d)
         }
         const knee = joint(
           hip,

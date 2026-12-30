@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { mantleDepth } from './mantle.ts'
+import { reedDepthKey } from './reeds.ts'
 import { needleShadowProgram, treeShadowProgram, windShadowProgram } from './scenery-lod.ts'
 
 // Above QHD the extra shadow detail becomes visible and the swap
@@ -112,6 +113,11 @@ export function prepareDraws(scene: T.Scene, pose: () => void) {
       // both be outside the initial shadow camera. Request one example
       // of each deformation, matching Three's depth state.
       const key = caster.customProgramCacheKey()
+      if (!prepared.has(key) && key === reedDepthKey) {
+        prepared.add(key)
+        caster.side = T.DoubleSide
+        samples.add(new T.InstancedMesh(o.geometry, caster, 1))
+      }
       if (
         !prepared.has(key) &&
         !(o instanceof T.InstancedMesh) &&

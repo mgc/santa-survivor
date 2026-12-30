@@ -61,7 +61,7 @@ export async function build(
   const fx = effects(scene)
   const arrivals = arrivalMagic(scene)
   let lobbySlaps = new LobbySlaps()
-  const trail = tracks(renderer, scene, fx.step)
+  const trail = tracks(renderer, scene, fx.step, m.powder)
   const environment = createEnvironment(scene, m, renderer, trail.texture)
   m.flush(scene)
   m.view.filterCasters(scene)

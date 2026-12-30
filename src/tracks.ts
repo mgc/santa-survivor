@@ -3,7 +3,8 @@ import { type Elf } from './game/player.ts'
 import { type World } from './game/world.ts'
 import { blood } from './blood.ts'
 import { snowWake } from './snow-wake.ts'
-import { snowCover, snowDepth } from './game/snowpack.ts'
+import { snowCover, snowDepth, support } from './game/snowpack.ts'
+import type { PackedSnow } from './packed-snow.ts'
 import { elevation, onBridge, onDeck } from './game/terrain.ts'
 import type { HorseMotion } from './game/horse.ts'
 import { ice, onIce } from './game/ice.ts'
@@ -15,12 +16,17 @@ const angelSize = 2.24
 
 // One fixed texture covers the valley. Pressure, displaced snow and blood use
 // separate channels with MAX blending so repeated crossings never dig deeper.
-export function tracks(renderer: T.WebGLRenderer, scene: T.Scene, step: (p: Elf) => void) {
+export function tracks(
+  renderer: T.WebGLRenderer,
+  scene: T.Scene,
+  step: (p: Elf) => void,
+  pack: PackedSnow,
+) {
   const field = new T.WebGLRenderTarget(4096, 4096, { format: T.RGBAFormat, depthBuffer: false })
   const pass = new T.Scene(),
     eye = new T.Camera()
   const spray = blood(scene, pass)
-  const wake = snowWake(scene, pass)
+  const wake = snowWake(scene, pass, pack)
   const brush = new T.InstancedMesh(
     new T.PlaneGeometry(1, 1),
     new T.ShaderMaterial({
@@ -31,28 +37,40 @@ export function tracks(renderer: T.WebGLRenderer, scene: T.Scene, step: (p: Elf)
       blendEquation: T.MaxEquation,
       blendSrc: T.OneFactor,
       blendDst: T.OneFactor,
-      vertexShader: `varying vec2 q; varying float shape;
+      vertexShader: `varying vec2 q; varying float shape,cut;
   void main(){
     q=position.xy*2.;
     shape=instanceMatrix[2][2];
+    cut=instanceMatrix[3][2];
     vec2 p=(instanceMatrix*vec4(position,1.)).xy;
     gl_Position=vec4((p-vec2(0.,-36.))/72.,0.,1.);
   }`,
-      fragmentShader: `varying vec2 q; varying float shape;
+      fragmentShader: `varying vec2 q; varying float shape,cut;
   void main(){
     float l=length(vec2(q.x*1.2,max(0.,abs(q.y)-.22)*1.38));
     l+=.03*sin(q.x*23.)*cos(q.y*27.);
     float tread=step(.53,fract((q.y+.25*abs(q.x))*6.));
     float heel=(1.-smoothstep(.41,.69,l))*(.85+.15*tread);
     float rim=exp(-26.*(l-.81)*(l-.81))*(.77+.22*sin(20.*q.y));
-    if(shape>1.5){
+    float press=0.;
+    if(shape>2.5){
+      // Snowshoe frame and diagonal lacing, with a tapered tail.
+      vec2 uv=vec2(q.x*(1.07+.53*q.y),q.y);
+      float r=length(uv)+.021*cos(23.*uv.x);
+      vec2 ties=abs(fract((uv.y+vec2(.5,-.5)*uv.x)*3.5)-.5);
+      float weave=1.-smoothstep(.08,.21,min(ties.x,ties.y));
+      float frame=1.-smoothstep(.031,.159,abs(r-.649));
+      press=1.-smoothstep(.51,.95,r);
+      heel=press*(.19+.274*weave+.476*frame);
+      rim=exp(-64.*(r-.893)*(r-.893))*.7;
+    }else if(shape>1.5){
       // Round toe, open heel, compacted centre and an outer lip of powder.
       float r=length(vec2(q.x,q.y-.015));
       float openHeel=smoothstep(.18,.48,q.y-abs(q.x)*.84);
       heel=(.49+.51*smoothstep(.22,.46,r))*(1.-smoothstep(.59,.77,r))*(1.-openHeel);
       rim=exp(-66.*(r-.83)*(r-.83))*.93*(1.-openHeel);
     }
-    gl_FragColor=vec4(heel,rim,0.,0.);
+    gl_FragColor=vec4(heel,rim,0.,press*cut);
   }`,
     }),
     128,
@@ -125,13 +143,12 @@ export function tracks(renderer: T.WebGLRenderer, scene: T.Scene, step: (p: Elf)
   powder.frustumCulled = false
   scene.add(powder)
   let next = 0
-  let cover = 0
   const runners = new Map<number, { x: number; z: number }>()
   const landings = new Map<number, number>()
   const angels = new Map<number, { at: number; pressed: number }>()
   function mark(x: number, z: number, a: number, w: number, d: number, shape = 1, tool = brush) {
     if (tool.count >= tool.instanceMatrix.count || onDeck(x, z)) return
-    temp.position.set(x, z, 0)
+    temp.position.set(x, z, shape === 3 ? pack.value * (1 - support.shoes) : 0)
     // The unused third scale carries the boot/hoof selector or sweep progress.
     temp.scale.set(w, d, shape)
     temp.rotation.z = a
@@ -139,7 +156,7 @@ export function tracks(renderer: T.WebGLRenderer, scene: T.Scene, step: (p: Elf)
     tool.setMatrixAt(tool.count++, temp.matrix)
   }
   function scatter(x: number, z: number, vx: number, vz: number, count: number) {
-    const ground = elevation(x, z) + snowDepth(x, z, cover)
+    const ground = elevation(x, z) + snowDepth(x, z, pack.remaining(x, z))
     for (let n = 0; n < count; n++) {
       const i = next++ % N,
         j = i * 3
@@ -178,16 +195,34 @@ export function tracks(renderer: T.WebGLRenderer, scene: T.Scene, step: (p: Elf)
       puff(side * (0.105 + 0.71 * Math.sin(leg)), 0.021 + 0.71 * Math.cos(leg))
     }
   }
-  function stamp(x: number, z: number, a: number, p: Elf, shoes: boolean) {
+  const planted = new Map<number, { x: number; z: number; a: number; pressure: number }>()
+  function stamp(x: number, z: number, a: number, p: Elf, shoes: boolean, rest?: number) {
     if (p.y > 0.11 || p.on || p.slip || (p.sled && !p.pushing)) return
+    if (rest) {
+      // Standing shoes need two shallow pads as well. Reprint only after
+      // a turn, a step or several centimetres of additional snowfall.
+      if (!pack.value || !shoes || onIce(x, z) || onDeck(x, z)) return
+      const id = 2 * p.i + Number(rest > 0)
+      const old = planted.get(id)
+      if (
+        old &&
+        Math.abs(old.x - x) + Math.abs(old.z - z) < 0.13 &&
+        Math.abs(old.a - a) < 0.37 &&
+        pack.value - old.pressure < 0.07
+      )
+        return
+      planted.set(id, { x, z, a, pressure: pack.value })
+      mark(x, z, a, 0.51, 0.978, 3)
+      return
+    }
     if (onIce(x, z)) return scatter(x, z, p.vx, p.vz, 4)
-    mark(x, z, a, shoes ? 0.449 : 0.359, shoes ? 0.926 : 0.512)
+    mark(x, z, a, shoes ? 0.51 : 0.359, shoes ? 0.978 : 0.512, shoes ? 3 : 1)
     step(p)
     if (!onDeck(x, z)) scatter(x, z, p.vx, p.vz, 12)
   }
   function reset() {
     wake.reset()
-    cover = 0
+    planted.clear()
     spray.reset()
     runners.clear()
     landings.clear()
@@ -233,7 +268,7 @@ export function tracks(renderer: T.WebGLRenderer, scene: T.Scene, step: (p: Elf)
       scatter(x, z, m.vx, m.vz, 6 + Math.round(Math.hypot(m.vx, m.vz) * 1.42))
     },
     update(s: World, now: number, dt: number, people = Object.values(s.players)) {
-      cover = snowCover(s, now)
+      pack.value = snowCover(s, now)
       wake.update(s, people, now, dt)
       const splash = spray.update(s.blood, now)
       for (const p of people) {
