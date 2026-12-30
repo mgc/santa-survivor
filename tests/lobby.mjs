@@ -1,6 +1,6 @@
 import { browserGame } from './browser-game.mjs'
 import sharp from 'sharp'
-// Hold real requests at two points during boot, then listen to the actual
+// Hold real requests during boot, then listen to the actual
 // Web Audio outputs under both Chromium autoplay policies.
 import {
   agree,
@@ -20,6 +20,7 @@ import { icePatches } from '../src/game/ice.ts'
 import { bearing } from '../src/game/geometry.ts'
 
 const game = await browserGame()
+const paper = Promise.withResolvers()
 const models = Promise.withResolvers()
 const match = Promise.withResolvers()
 
@@ -54,6 +55,10 @@ async function hold(context, i) {
       window.fencePolled = true
       return this.TIMEOUT_EXPIRED
     }
+  })
+  await context.route('**/santa-letter.webp', async (r) => {
+    await paper.promise
+    await r.continue()
   })
   await context.route('**/models/{landmarks,grove,cast}.glb', async (r) => {
     await models.promise
@@ -510,6 +515,13 @@ try {
     assert(half >= 0.4 && half < 0.6)
     await fit(red, ['#loading', '#load-progress'])
     await page.locator('#lobby[aria-busy=true]').waitFor()
+    const letter = page.locator('#santa-letter')
+    assert(await letter.isHidden())
+    paper.resolve()
+    await letter.waitFor()
+    await page.waitForFunction(
+      () => getComputedStyle(document.querySelector('#santa-letter')).opacity === '1',
+    )
     assert(await page.locator('#yard').isHidden())
     assert(await page.locator('#roster').isHidden())
     await page.keyboard.press('h')
@@ -565,6 +577,7 @@ try {
     assert.deepEqual(d.errors, [])
     console.log('✓ When autoplay is allowed, a new guest hears the lobby before any input.')
   } finally {
+    paper.resolve()
     models.resolve()
     match.resolve()
     await d.browser.close()
