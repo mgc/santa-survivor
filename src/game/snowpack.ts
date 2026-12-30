@@ -13,7 +13,8 @@ function smooth(a: number, b: number, x: number) {
 
 // Pin the storm to the actual shift duration, including custom calendars.
 // Clearing and the final siege keep the weather reached at the bell.
-function throughDay(s: World, now: number) {
+export function throughDay(s: World, now: number) {
+  if (s.phase === 'defeat') return s.stormAtDefeat ?? 1
   if (s.phase !== 'working' || s.deadline <= s.started) return 1
   return clamp((now - s.started) / (s.deadline - s.started), 0, 1)
 }

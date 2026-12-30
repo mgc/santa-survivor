@@ -850,6 +850,7 @@ export class Projection {
       runId: w.runId,
       startCrew: w.startCrew,
       lastStormDay: w.lastStormDay,
+      stormAtDefeat: w.stormAtDefeat,
       restartRound: w.restartRound,
       corpses: [
         ...bodies,

@@ -43,6 +43,28 @@ test('the squall peaks before the pack finishes accumulating, even with a custom
   assert.equal(squall(s), 0)
 })
 
+test('a wipeout freezes the storm at the fall for the crew and a fresh reader', () => {
+  const t = new Trial(1)
+  t.ok('a', 'solo')
+  const { s } = t
+  s.weather = 'storm'
+  s.deadline = s.started + 71000
+  const at = s.started + 23500
+  const wind = squall(s, at),
+    cover = snowCover(s, at)
+  assert(wind > 0 && wind < 1 && cover > 0 && cover < 1)
+  const r = replica(t.game)
+  t.a.hp = 0
+  t.game.step(at)
+  for (const state of [s, r.sync(), r.join()]) {
+    assert.equal(state.phase, 'defeat')
+    close(squall(state, at + 90000), wind)
+    close(snowCover(state, at + 90000), cover)
+  }
+  t.ok('a', 'ready')
+  assert.equal(r.sync().stormAtDefeat, undefined)
+})
+
 test('a storm survives dawn on existing and late seats, settles and tops up without a discontinuity', () => {
   const t = new Trial()
   const r = replica(t.game)
