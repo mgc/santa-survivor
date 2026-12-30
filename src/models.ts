@@ -326,12 +326,18 @@ export class Models {
       winterShadows(s)
     }
     this.finished.onBeforeCompile = (shader, renderer) => {
-      if (this.low) return this.smooth.onBeforeCompile(shader, renderer)
-      this.painted.onBeforeCompile(shader, renderer)
-      finishSurface(shader)
+      // Three keeps one uniform table per material, even when it switches
+      // back to a cached program. Keep the High samplers in the Low table
+      // or a restored coat can bind its volume textures to the shadow unit.
       shader.uniforms.lamps = this.lamps
       shader.uniforms.firelight = { value: this.firelight }
       shader.uniforms.trail = { value: this.trail }
+      if (this.low) {
+        shader.uniforms.paint = { value: paint }
+        return this.smooth.onBeforeCompile(shader, renderer)
+      }
+      this.painted.onBeforeCompile(shader, renderer)
+      finishSurface(shader)
       shader.fragmentShader =
         lampShader +
         trailShader +
@@ -371,8 +377,8 @@ export class Models {
     // Bounce snow light onto coats in shadow. The bright embroidery
     // catches more light than the wool, even as the sun goes down.
     this.wool.onBeforeCompile = (shader, renderer) => {
-      if (this.low) return this.smooth.onBeforeCompile(shader, renderer)
       this.finished.onBeforeCompile(shader, renderer)
+      if (this.low) return
       shader.fragmentShader = shader.fragmentShader.replace(
         '#include <opaque_fragment>',
         `

@@ -5,6 +5,7 @@ import {
   agree,
   assert,
   driver,
+  freeMouse,
   keys,
   look,
   ready,
@@ -137,6 +138,27 @@ try {
       assert(sample.lip > 60 && sample.untouched > 0, 'raised rim and undisturbed snow beside it')
       if (!shoes) assert(sample.min > 198, 'continuous trench along the entire boot lane')
     }
+  }
+  if (process.env.GRAPHICS_LOW !== '1') {
+    // Exercise the same winter coat through cached and newly compiled
+    // programs. Wait for real frames after resizing before querying GL.
+    const { page } = witness
+    await page.bringToFront()
+    await freeMouse(witness)
+    await page.locator('#low-graphics').click()
+    for (const quality of ['high', 'low', 'high']) {
+      await page.locator('#modal [data-graphics=' + quality + ']').click()
+      await page.waitForFunction((high) => {
+        const canvas = document.querySelector('#yard')
+        return (canvas.width === Math.floor(innerWidth * Math.min(devicePixelRatio, 1.35))) === high
+      }, quality === 'high')
+      const error = await page.evaluate(async () => {
+        for (let i = 0; i < 4; i++) await new Promise(requestAnimationFrame)
+        return document.querySelector('#yard').getContext('webgl2').getError()
+      })
+      assert.equal(error, 0, 'coat and shadow samplers after restoring ' + quality)
+    }
+    await page.keyboard.press('h')
   }
   await save('winter', report)
   assert.deepEqual(d.errors, [])

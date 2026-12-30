@@ -10,10 +10,10 @@ export function winterWool(m: Models) {
   wool.customProgramCacheKey = () => m.wool.customProgramCacheKey() + '-winter'
   wool.onBeforeCompile = (s, renderer) => {
     m.wool.onBeforeCompile(s, renderer)
-    // The portrait studio and Low use plain wool without a paint map
-    // or the matching rest-position varying.
-    if (!s.uniforms.paint) return
+    // Keep the same live value when switching to a cached High program.
+    // The portrait studio and Low omit the rest-position varying.
     s.uniforms.frostLine = { value: frost }
+    if (m.low || !s.uniforms.paint) return
     s.fragmentShader =
       'uniform vec2 frostLine;\n' +
       s.fragmentShader.replace(
